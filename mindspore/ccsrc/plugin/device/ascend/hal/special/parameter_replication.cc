@@ -95,70 +95,71 @@ void ParamReplication::Init() {
   rank_id_ = static_cast<int>(distributed::collective::CollectiveManager::instance()->GetRankId(kHcclWorldGroup));
 }
 
+struct ExchangeDevAddr {
+  explicit ExchangeDevAddr(const GeDeviceResManager *res_mgr) : res_mgr_(res_mgr) {}
+  ~ExchangeDevAddr() {
+    if (send_dev_addr != nullptr) {
+      res_mgr_->FreeMemory(send_dev_addr);
+    }
+    if (recv_dev_addr != nullptr) {
+      res_mgr_->FreeMemory(recv_dev_addr);
+    }
+  }
+  void *send_dev_addr = nullptr;
+  void *recv_dev_addr = nullptr;
+  const GeDeviceResManager *res_mgr_;
+};
+
 int ParamReplication::DoParamInfoExchange(DataExchangeInfo *local_info, DataExchangeInfo *remote_info, int src_rank,
                                           int dst_rank) {
   size_t xchg_info_size = local_info->GetSize() * sizeof(int64_t);
-  void *xchg_info_ptr = res_mgr_->AllocateMemory(xchg_info_size, stream_id_);
-  if (xchg_info_ptr == nullptr) {
+  ExchangeDevAddr addr(res_mgr_);
+  addr.send_dev_addr = res_mgr_->AllocateMemory(xchg_info_size, stream_id_);
+  addr.recv_dev_addr = res_mgr_->AllocateMemory(xchg_info_size, stream_id_);
+  if (addr.send_dev_addr == nullptr || addr.recv_dev_addr == nullptr) {
     MS_LOG(ERROR) << "Allocate device memory of size " << xchg_info_size << " failed.";
     return 1;
   }
 
-  // exchange info parameter info:
+  // copy local free device memory and memory info from host to device
+  if (aclrtMemcpy(addr.send_dev_addr, xchg_info_size, local_info->GetData(), xchg_info_size,
+                  ACL_MEMCPY_HOST_TO_DEVICE) != ACL_SUCCESS) {
+    MS_LOG(ERROR) << "Copy exchange info from host to device fail.";
+    return 1;
+  }
+
+  // exchange info parameter info
   if (rank_id_ == src_rank) {
     // send node
     // 1. send local device memory and param info to remote
-    if (aclrtMemcpy(xchg_info_ptr, xchg_info_size, local_info->GetData(), xchg_info_size, ACL_MEMCPY_HOST_TO_DEVICE) !=
-        ACL_SUCCESS) {
-      MS_LOG(ERROR) << "Copy exchange info from host to device fail.";
-      res_mgr_->FreeMemory(xchg_info_ptr);
-      return 1;
-    }
-    hccl::HcclAdapter::GetInstance().HcclSend(xchg_info_ptr, xchg_info_size, HCCL_DATA_TYPE_INT8, dst_rank, stream_,
-                                              comm_);
-    (void)res_mgr_->SyncStream(kDefaultStreamId);
-
+    hccl::HcclAdapter::GetInstance().HcclSend(addr.send_dev_addr, xchg_info_size, HCCL_DATA_TYPE_INT8, dst_rank,
+                                              stream_, comm_);
     // 2. receive device memory and param info from remote to local
-    hccl::HcclAdapter::GetInstance().HcclRecv(xchg_info_ptr, xchg_info_size, HCCL_DATA_TYPE_INT8, dst_rank, stream_,
-                                              comm_);
-    (void)res_mgr_->SyncStream(kDefaultStreamId);
-    if (aclrtMemcpy(remote_info->GetData(), xchg_info_size, xchg_info_ptr, xchg_info_size, ACL_MEMCPY_DEVICE_TO_HOST) !=
-        ACL_SUCCESS) {
-      MS_LOG(ERROR) << "Copy exchange info from device to host fail.";
-      res_mgr_->FreeMemory(xchg_info_ptr);
-      return 1;
-    }
+    hccl::HcclAdapter::GetInstance().HcclRecv(addr.recv_dev_addr, xchg_info_size, HCCL_DATA_TYPE_INT8, dst_rank,
+                                              stream_, comm_);
   } else {
     // receive node
     // 1. receive device memory and param info from remote to local
-    hccl::HcclAdapter::GetInstance().HcclRecv(xchg_info_ptr, xchg_info_size, HCCL_DATA_TYPE_INT8, src_rank, stream_,
-                                              comm_);
-    (void)res_mgr_->SyncStream(kDefaultStreamId);
-    if (aclrtMemcpy(remote_info->GetData(), xchg_info_size, xchg_info_ptr, xchg_info_size, ACL_MEMCPY_DEVICE_TO_HOST) !=
-        ACL_SUCCESS) {
-      MS_LOG(ERROR) << "Copy exchange info from device to host fail.";
-      res_mgr_->FreeMemory(xchg_info_ptr);
-      return 1;
-    }
+    hccl::HcclAdapter::GetInstance().HcclRecv(addr.recv_dev_addr, xchg_info_size, HCCL_DATA_TYPE_INT8, src_rank,
+                                              stream_, comm_);
     // 2. send local device memory and param info to remote
-    if (aclrtMemcpy(xchg_info_ptr, xchg_info_size, local_info->GetData(), xchg_info_size, ACL_MEMCPY_HOST_TO_DEVICE) !=
-        ACL_SUCCESS) {
-      MS_LOG(ERROR) << "Copy exchange info from host to device fail.";
-      res_mgr_->FreeMemory(xchg_info_ptr);
-      return 1;
-    }
-    hccl::HcclAdapter::GetInstance().HcclSend(xchg_info_ptr, xchg_info_size, HCCL_DATA_TYPE_INT8, src_rank, stream_,
-                                              comm_);
-    (void)res_mgr_->SyncStream(stream_id_);
+    hccl::HcclAdapter::GetInstance().HcclSend(addr.send_dev_addr, xchg_info_size, HCCL_DATA_TYPE_INT8, src_rank,
+                                              stream_, comm_);
   }
-  res_mgr_->FreeMemory(xchg_info_ptr);
+  (void)res_mgr_->SyncStream(stream_id_);
 
-  for (size_t i = 0; i < local_info->GetSize(); ++i) {
-    MS_LOG(INFO) << "rank " << rank_id_ << " [" << i << "]=" << local_info->GetData()[i] << "("
-                 << remote_info->GetData()[i] << ")";
+  // copy remote free device memory and memory info from device to host
+  if (aclrtMemcpy(remote_info->GetData(), xchg_info_size, addr.recv_dev_addr, xchg_info_size,
+                  ACL_MEMCPY_DEVICE_TO_HOST) != ACL_SUCCESS) {
+    MS_LOG(ERROR) << "Copy exchange info from device to host fail.";
+    return 1;
   }
 
   if (!local_info->IsParamInfoSame(*remote_info)) {
+    for (size_t i = 0; i < local_info->GetSize(); ++i) {
+      MS_LOG(INFO) << "rank " << rank_id_ << " [" << i << "]=" << local_info->GetData()[i] << "("
+                   << remote_info->GetData()[i] << ")";
+    }
     return 1;
   }
 
