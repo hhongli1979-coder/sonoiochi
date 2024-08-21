@@ -17,16 +17,15 @@ import os
 import stat
 
 import numpy as np
-from mindspore import log as logger
 from mindspore._c_expression import security, HookType
 from mindspore._c_expression import Tensor as Tensor_
 from mindspore import _checkparam as validator
 from mindspore.common import dtype as mstype
 from mindspore.common.parameter import Parameter
 from mindspore.common.tensor import Tensor
+from mindspore.common.api import _pynative_executor
 from mindspore.ops.primitive import prim_attr_register, Primitive, PrimitiveWithInfer
-from mindspore._checkparam import check_hook_fn
-
+from mindspore._checkparam import check_hook_fn, check_cell_custom_bprop_ret
 
 SUMMARY_TENSOR_CACHE = []
 TENSORDUMP_ID = 0
@@ -279,6 +278,7 @@ class TensorDump(Primitive):
         [[2. 3. 4. 5.]
          [6. 7. 8. 9.]]
     """
+
     @prim_attr_register
     def __init__(self):
         """Initialize TensorDump."""
@@ -496,18 +496,19 @@ class HookBackward(PrimitiveWithInfer):
         (Tensor(shape=[], dtype=Float32, value= 4), Tensor(shape=[], dtype=Float32, value= 4))
     """
 
-    def __init__(self, hook_fn, cell_id=""):
+    def __init__(self, hook_fn, cell_id="", hook_type=HookType.HookBackward):
         """Initialize HookBackward."""
         super(HookBackward, self).__init__(self.__class__.__name__)
-        if not check_hook_fn("HookBackward", hook_fn):
-            return
-        if cell_id != "":
-            logger.warning(f"The args 'cell_id' of HookBackward will be removed in a future version. If the value of "
-                           f"'cell_id' is set, the hook function will not work.")
+        self.args = None
+        self.kwargs = None
+        self.output = None
+        self.instance_name = None
+        self.is_recompute = False
         self.add_prim_attr("cell_id", cell_id)
-        self.init_attrs["cell_id"] = cell_id
-        self.cell_id = cell_id
-        self.set_hook_fn(hook_fn, HookType.HookBackward)
+        if hook_type == HookType.HookBackward:
+            if not check_hook_fn("HookBackward", hook_fn):
+                return
+            self.set_hook_fn(hook_fn, hook_type)
 
     def infer_shape(self, *inputs_shape):
         if len(inputs_shape) == 1:
@@ -520,6 +521,49 @@ class HookBackward(PrimitiveWithInfer):
         if len(inputs_type) == 1:
             return inputs_type[0]
         return inputs_type
+
+    def update_bprop_func_args(self, output, *args, **kwargs):
+        self.args = args
+        self.kwargs = kwargs
+        self.output = output
+
+    def _check_grads_shape_dtype(self, inputs, grads):
+        check_cell_custom_bprop_ret(inputs, grads, self.instance_name)
+        self.args = None
+        self.kwargs = None
+        self.output = None
+
+    def register_cell_custom_bprop_func(self, bprop_fn, instance_name, is_recompute):
+        """Register cell bprop function"""
+        self.instance_name = instance_name
+        self.is_recompute = is_recompute
+
+        def run_cell_custom_bprop(grad_flag, grad):
+            inputs = self.args + tuple(self.kwargs.values())
+
+            if grad_flag:
+                _pynative_executor.new_graph(bprop_fn, *inputs)
+            # If recomputed, use inputs and dout; Otherwise, use inputs, out and dout
+            if self.is_recompute:
+                res = bprop_fn(*inputs, grad)
+            else:
+                res = bprop_fn(*inputs, self.output, grad)
+
+            if res is None:
+                raise TypeError("The python function output is none.")
+            if not isinstance(res, tuple):
+                res = (res,)
+            self._check_grads_shape_dtype(inputs, res)
+
+            if grad_flag:
+                input_grads = res
+                # Get weights is grads
+                if len(res) > len(inputs):
+                    input_grads = res[0]
+                _pynative_executor.end_graph(bprop_fn, input_grads, *inputs)
+            return res
+
+        self.set_hook_fn(run_cell_custom_bprop, HookType.CellCustomBprop)
 
 
 class Print(Primitive):

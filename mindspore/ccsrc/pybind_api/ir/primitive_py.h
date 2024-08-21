@@ -82,12 +82,13 @@ class PrimitivePy : public Primitive {
   BaseRef RunHookFunction(const VectorRef &args) const;
   BaseRef RunCellCustomBpropFunction(const py::tuple &py_args) const;
   BaseRef RunCustomOpBpropFunction(const py::tuple &py_args) const;
-  BaseRef RunCellHookFunction(const py::tuple &py_args) const;
+  BaseRef RunCellBackwardHookFunction(const py::tuple &py_args) const;
   BaseRef RunVariableHookFunction(const py::tuple &py_args) const;
   BaseRef RunComputeFunction(const VectorRef &args) const override;
   py::object RunPyComputeFunction(const py::tuple &py_args) const;
   bool HasComputeFunction() const;
   py::dict GetAttrDict();
+  void set_is_single_output(bool is_single_output) { is_single_output_ = is_single_output; }
   const py::object &GetPyObj() const { return python_obj_; }
   bool HasPyObj() const { return python_obj_.operator bool(); }
   void RunCheck(const py::tuple &args);
@@ -95,18 +96,17 @@ class PrimitivePy : public Primitive {
   py::object RunInferValue(const py::tuple &args);
   PrimitivePtr Clone() override;
   PrimitivePyAdapterPtr adapter() const { return adapter_; }
-  void set_bprop_cls_name(const std::string &name) { bprop_cls_name_ = name; }
   static void ProcessUnPairedCellHook(bool execute_hook_fn);
   static void ClearHookRes();
   bool IsPythonPrim() override { return true; }
 
  private:
+  bool is_single_output_{false};
   py::function GetComputeFunction() const;
   py::object UnpackRetValueOfCellHook(const py::object &grad_out) const;
   void CheckHookConsistency(const py::object &grad_out, const py::object &expected_grad_out,
                             const py::object &co_name) const;
   py::object python_obj_;
-  std::string bprop_cls_name_;
   PrimitivePyAdapterPtr adapter_;
   std::vector<Signature> signatures_;
   std::vector<PrimitivePyWeakPtr> bprop_cut_prims_;
@@ -128,12 +128,15 @@ class PrimitivePyAdapter {
   void DelPyAttr(const py::str &name);
   py::dict GetAttrDict();
   void SetHookFn(const py::function &hook_fn, HookType hook_type);
+  HookType hook_type() { return hook_type_; }
+  const py::function &hook_fn() { return hook_fn_; }
   void set_prim_type(const PrimType t);
   void set_const_prim(bool is_const_prim);
   void set_inplace_prim(bool inplace_prim);
   void set_const_input_indexes(const std::vector<size_t> &const_input_indexes);
   void set_signatures(const std::vector<Signature> &signatures);
   void set_instance_name(const std::string &s);
+  const std::string &instance_name() { return instance_name_; }
   void set_attached_primitive(const PrimitivePyPtr &prim);
   PrimitivePyPtr attached_primitive() const { return attached_primitive_.lock(); }
   uint64_t id() const { return id_; }

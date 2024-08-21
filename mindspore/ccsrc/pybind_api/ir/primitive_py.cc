@@ -67,10 +67,7 @@ bool ContainsWeights(const py::tuple &grads) {
   if (grads.size() < kSizeTwo) {
     return false;
   }
-  if (!py::isinstance<py::tuple>(grads[0]) && !py::isinstance<py::dict>(grads[1])) {
-    return false;
-  }
-  return true;
+  return py::isinstance<py::dict>(grads[1]);
 }
 
 struct RunPrimitivePyHookFunctionRegister {
@@ -108,7 +105,6 @@ PrimitivePy::PrimitivePy(const std::string &name) : Primitive(name, false), pyth
 PrimitivePy::PrimitivePy(const PrimitivePy &prim_py)
     : Primitive(prim_py),
       python_obj_(prim_py.python_obj_),
-      bprop_cls_name_(prim_py.bprop_cls_name_),
       adapter_(prim_py.adapter_),
       signatures_(prim_py.signatures_),
       bprop_cut_prims_(prim_py.bprop_cut_prims_),
@@ -121,12 +117,12 @@ PrimitivePy &PrimitivePy::operator=(const PrimitivePy &other) {
   }
   Primitive::operator=(other);
   python_obj_ = other.python_obj_;
-  bprop_cls_name_ = other.bprop_cls_name_;
   adapter_ = other.adapter_;
   signatures_ = other.signatures_;
   bprop_cut_prims_ = other.bprop_cut_prims_;
   hook_fn_ = other.hook_fn_;
   hook_type_ = other.hook_type_;
+  set_instance_name(adapter_->instance_name_);
   return *this;
 }
 
@@ -183,81 +179,29 @@ py::function PrimitivePy::GetTaylorRuleFunction() {
   return fn;
 }
 
-void check_bprop_input_grads(const py::tuple &py_args, const py::tuple &grads, const std::string &bprop_cls_name,
-                             int filter_args_size) {
-  if (!MsContext::GetInstance()->get_param<bool>(MS_CTX_CHECK_BPROP_FLAG)) {
-    return;
-  }
-  if (grads.size() != py_args.size() - filter_args_size) {
-    MS_EXCEPTION(TypeError) << "For user defined method 'bprop' of net '" << bprop_cls_name
-                            << "', the number of return values(gradients) should be equal to the number of input "
-                               "arguments except 'out' and 'dout', which is: "
-                            << (py_args.size() - filter_args_size) << ", but got:" << grads.size() << ".";
-  }
-  for (size_t i = 0; i < grads.size(); i++) {
-    if (py::isinstance<tensor::Tensor>(py_args[i]) || IsStubTensor(py_args[i])) {
-      if (!py::isinstance<tensor::Tensor>(grads[i]) && !IsStubTensor(grads[i])) {
-        MS_EXCEPTION(TypeError) << "For user defined method 'bprop' of net '" << bprop_cls_name << "', the " << i
-                                << "th return value(gradient of the " << i << "th argument) should be Tensor, but got "
-                                << py::cast<std::string>(grads[i].attr("__class__").attr("__name__"))
-                                << ", and the value is " << py::cast<py::str>(grads[i]) << ".";
-      }
-
-      py::object arg_dtype = py_args[i].attr("dtype");
-      py::object grad_dtype = grads[i].attr("dtype");
-      py::tuple arg_shape = py_args[i].attr("shape");
-      py::tuple grad_shape = grads[i].attr("shape");
-      if (!grad_dtype.equal(arg_dtype)) {
-        MS_EXCEPTION(TypeError) << "For user defined method 'bprop' of net '" << bprop_cls_name << "', the " << i
-                                << "th return value(gradient of the " << i
-                                << "th argument) should have the same dtype as the " << i
-                                << "th argument, which is:" << py::cast<py::str>(arg_dtype)
-                                << ", but got: " << py::cast<py::str>(grad_dtype) << ".";
-      }
-      if (!grad_shape.equal(arg_shape)) {
-        MS_EXCEPTION(ValueError) << "For user defined method 'bprop' of net '" << bprop_cls_name << "', the " << i
-                                 << "th return value(gradient of the " << i
-                                 << "th argument) should have the same shape as the " << i
-                                 << "th argument, which is:" << py::cast<py::str>(arg_shape)
-                                 << ", but got: " << py::cast<py::str>(grad_shape) << ".";
-      }
-    }
-  }
-}
-
-py::tuple check_bprop_out(const py::object &grads_obj, const py::tuple &py_args, const std::string &bprop_cls_name) {
-  py::tuple grads;
-  if (py::isinstance<py::none>(grads_obj)) {
-    MS_EXCEPTION(TypeError) << "The python function output is none.";
-  } else if (!py::isinstance<py::tuple>(grads_obj)) {
-    MS_LOG(DEBUG) << "Wrap a tuple";
-    grads = py::make_tuple(grads_obj);
-  } else {
-    grads = py::cast<py::tuple>(grads_obj);
-  }
-  if (ContainsWeights(grads)) {
-    MS_LOG(DEBUG) << "Contain weights";
-    py::tuple input_grads = py::cast<py::tuple>(grads[0]);
-    py::dict weight_grads = py::cast<py::dict>(grads[1]);
-    check_bprop_input_grads(py_args, input_grads, bprop_cls_name, 1);
-    if (weight_grads.empty()) {
-      return input_grads;
-    }
-    py::tuple all_grads(input_grads.size() + weight_grads.size());
-    for (size_t i = 0; i < input_grads.size(); ++i) {
-      all_grads[i] = input_grads[i];
-    }
-    size_t i = 0;
-    for (auto weight_grad : weight_grads) {
-      all_grads[i + input_grads.size()] = weight_grad.second;
-      ++i;
-    }
-    return all_grads;
-  } else {
+py::tuple check_bprop_out(const py::tuple &grads_obj) {
+  auto is_contain_weight = ContainsWeights(grads_obj);
+  if (!is_contain_weight) {
     MS_LOG(DEBUG) << "Not contain weights";
-    check_bprop_input_grads(py_args, grads, bprop_cls_name, kSizeTwo);
-    return grads;
+    return grads_obj;
   }
+
+  MS_LOG(DEBUG) << "Contain weights";
+  py::tuple input_grads = py::cast<py::tuple>(grads_obj[0]);
+  py::dict weight_grads = py::cast<py::dict>(grads_obj[1]);
+  if (weight_grads.empty()) {
+    return input_grads;
+  }
+  py::tuple all_grads(input_grads.size() + weight_grads.size());
+  for (size_t i = 0; i < input_grads.size(); ++i) {
+    all_grads[i] = input_grads[i];
+  }
+  size_t i = 0;
+  for (auto weight_grad : weight_grads) {
+    all_grads[i + input_grads.size()] = weight_grad.second;
+    ++i;
+  }
+  return all_grads;
 }
 
 void PrimitivePy::AddBpropCutPrim(const PrimitivePyPtr &bprop_cut_prim) {
@@ -327,40 +271,21 @@ void PrimitivePy::CheckHookConsistency(const py::object &grad_out, const py::obj
 }
 
 BaseRef PrimitivePy::RunCellCustomBpropFunction(const py::tuple &py_args) const {
-  py::tuple converted_args = ConvertCTensorToPyTensor(py_args);
-  MS_LOG(DEBUG) << "Get convert args size " << converted_args.size() << ", args are "
-                << ConvertPyObjToString(converted_args);
-  // If recompute, just discard dout; Otherwise, discat out and dout
-  bool is_recompute = HasAttr(kIsRecomputeAttr);
-  size_t non_inp_args_size = is_recompute ? kSizeOne : kSizeTwo;
+  // args just has dout
+  py::tuple input_args = ConvertCTensorToPyTensor(py_args);
+  MS_LOG(DEBUG) << "Get convert args size " << input_args.size() << ", args are " << ConvertPyObjToString(input_args);
 
-  auto inp_args_size = py_args.size() - non_inp_args_size;
-  py::tuple input_args(inp_args_size);
-  for (size_t i = 0; i < inp_args_size; ++i) {
-    input_args[i] = py_args[i];
-  }
-  MS_LOG(DEBUG) << "Get cell input arg size " << inp_args_size;
-  // Run bprop function.
   const auto &inst = pynative::PyNativeExecutor::GetInstance();
-  MS_EXCEPTION_IF_NULL(inst);
   try {
     MS_LOG(DEBUG) << "Run cell custom bprop function start.";
-    py::tuple grads;
-    if (inst->grad_flag()) {
-      inst->NewGraph(hook_fn_, input_args.cast<py::args>());
+    py::tuple grads_obj;
+    if (is_single_output_) {
+      grads_obj = hook_fn_(inst->grad_flag(), *input_args);
+    } else {
+      grads_obj = hook_fn_(inst->grad_flag(), input_args);
     }
-    py::object grads_obj = hook_fn_(*converted_args);
     MS_LOG(DEBUG) << "Get cell hook output " << ConvertPyObjToString(grads_obj);
-    grads = check_bprop_out(grads_obj, py_args, bprop_cls_name_);
-    py::object out = grads_obj;
-    // If grads.size() > inp_args_size, that means exist weights.
-    if (grads.size() > inp_args_size) {
-      MS_LOG(DEBUG) << "Get grads size " << grads.size();
-      out = py::cast<py::tuple>(grads_obj)[0];
-    }
-    if (inst->grad_flag()) {
-      inst->EndGraph(hook_fn_, out, input_args.cast<py::args>());
-    }
+    py::tuple grads = check_bprop_out(grads_obj);
     MS_LOG(DEBUG) << "Run cell custom bprop function end.";
     return std::make_shared<PyObjectRef>(grads);
   } catch (std::exception &bt) {
@@ -370,13 +295,14 @@ BaseRef PrimitivePy::RunCellCustomBpropFunction(const py::tuple &py_args) const 
 }
 
 BaseRef PrimitivePy::RunCustomOpBpropFunction(const py::tuple &py_args) const {
+  // py args include op inputs, output and dout, which must match bprop funtion format
   py::tuple converted_args = ConvertCTensorToPyTensor(py_args);
   MS_LOG(DEBUG) << "Get convert args size " << converted_args.size() << ", args are "
                 << ConvertPyObjToString(converted_args);
   try {
     MS_LOG(DEBUG) << "Run custom op bprop start";
-    py::object grads_obj = hook_fn_(*converted_args);
-    auto grads = check_bprop_out(grads_obj, py_args, bprop_cls_name_);
+    py::tuple grads_obj = hook_fn_(*converted_args);
+    auto grads = check_bprop_out(grads_obj);
     MS_LOG(DEBUG) << "Run custom op bprop end";
     return std::make_shared<PyObjectRef>(grads);
   } catch (std::exception &bt) {
@@ -384,7 +310,7 @@ BaseRef PrimitivePy::RunCustomOpBpropFunction(const py::tuple &py_args) const {
   }
 }
 
-BaseRef PrimitivePy::RunCellHookFunction(const py::tuple &py_args) const {
+BaseRef PrimitivePy::RunCellBackwardHookFunction(const py::tuple &py_args) const {
   const auto args_size = py_args.size();
   // Get the din passed to current bprop cut op.
   py::object grad_output = py_args[args_size - 1];
@@ -495,7 +421,7 @@ BaseRef PrimitivePy::RunHookFunction(const VectorRef &args) const {
   // For cell register hook
   if (hook_type_ == HookType::kBackwardPreHook || hook_type_ == HookType::kBackwardHook) {
     MS_LOG(DEBUG) << "Run cell backward hook";
-    return RunCellHookFunction(py_args);
+    return RunCellBackwardHookFunction(py_args);
   }
 
   // For custom op, which define custrcut and bprop
@@ -546,7 +472,7 @@ void PrimitivePy::CopyHookFunction(const PrimitivePyPtr &primitive_py) {
   MS_EXCEPTION_IF_NULL(primitive_py);
   SetHookFn(primitive_py->hook_fn(), primitive_py->hook_type());
   if (hook_type_ == HookType::kCellCustomBprop) {
-    set_bprop_cls_name(primitive_py->bprop_cls_name_);
+    set_instance_name(primitive_py->instance_name());
   }
 }
 

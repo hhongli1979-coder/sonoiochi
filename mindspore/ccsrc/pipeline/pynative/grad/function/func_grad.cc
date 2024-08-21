@@ -68,29 +68,21 @@ ValuePtrList PaddingGradientInput(const ValuePtr &grad, size_t output_size, size
   return gradients;
 }
 
-VectorRef GeneratePythonArgs(const OpGradInfoPtr &op_grad_info, const PrimitivePyPtr &prim) {
-  VectorRef args;
-  size_t input_size = op_grad_info->input_value.size() - op_grad_info->weight_size;
-  if (PyNativeAlgo::Common::IsHookNeedSaveInputs(prim)) {
-    for (size_t i = 0; i < input_size; ++i) {
-      (void)args.emplace_back(op_grad_info->input_value[i]);
-    }
-    // If we not need recompute, we save output.
-    if (!op_grad_info->is_need_recompute) {
-      (void)args.emplace_back(op_grad_info->out_value);
-    }
-  }
-  return args;
-}
-
-ValuePtr ValueListToValue(const ValuePtrList &values, const abstract::AbstractBasePtr &abs) {
-  if (values.size() == kSizeZero) {
+void GenerateHookGradientInputArgs(PrimitivePy *primitive_py, VectorRef *input_args, const ValuePtrList &values,
+                                   const abstract::AbstractBasePtr &abs, FuncBuilder *func_builder) {
+  MS_EXCEPTION_IF_NULL(func_builder);
+  MS_EXCEPTION_IF_NULL(input_args);
+  if (values.empty()) {
     MS_LOG(EXCEPTION) << "tensors size should not be empty!";
   }
   if (values.size() == kSizeOne && !abs->isa<abstract::AbstractSequence>()) {
-    return values[kIndex0];
+    input_args->emplace_back(func_builder->FillZeros(values[kIndex0], abs));
+    MS_EXCEPTION_IF_NULL(primitive_py);
+    primitive_py->set_is_single_output(true);
+    return;
   }
-  return std::make_shared<ValueTuple>(values);
+  // Get sequence values
+  input_args->emplace_back(func_builder->FillZeros(std::make_shared<ValueTuple>(values), abs));
 }
 
 bool IsOutputBothEmpty(const ValuePtr &input_grads, const ValuePtr &weight_grads) {
@@ -265,16 +257,11 @@ void FuncBackwardNode::Release() {
 ValuePtrList HookBackwardNode::CallBackward(const ValuePtrList &grads) {
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kRunExpanderFunc,
                                      name(), false);
-  runtime::Pipeline::Get().WaitForward();
+  runtime::Pipeline::Get().frontend_stage()->Wait();
   MS_LOG(DEBUG) << "Begin HookBackwardNode CallBackward ";
-  auto gradient = ValueListToValue(grads, out_abstract_);
-  const auto &device_target = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  // Python grad func can not process None, we need to convert None to zero tensor.
-  auto func_builder = FuncBuilder(name_, device_target, nullptr);
-  auto filled_zeros_grad = func_builder.FillZeros(gradient, out_abstract_);
-  (void)args_.emplace_back(filled_zeros_grad);
+  GenerateHookGradientInputArgs(prim_.get(), &input_args_, grads, out_abstract_, func_builder_.get());
   py::gil_scoped_acquire gil_acquire;
-  auto out = prim_->RunHookFunction(args_);
+  auto out = prim_->RunHookFunction(input_args_);
   ValuePtrList gradient_values;
   if (utils::isa<PyObjectRef>(out)) {
     PyObjectRef py_ref = utils::cast<PyObjectRef>(out);
@@ -286,14 +273,10 @@ ValuePtrList HookBackwardNode::CallBackward(const ValuePtrList &grads) {
   }
   auto gradient_tensors = PostProcess(gradient_values);
   MS_LOG(DEBUG) << "End HookBackwardNode CallBackward";
-  runtime::Pipeline::Get().WaitForward();
   return gradient_tensors;
 }
 
-void HookBackwardNode::Release() {
-  prim_ = nullptr;
-  args_.clear();
-}
+void HookBackwardNode::Release() { prim_ = nullptr; }
 
 ValuePtrList GraphBackwardNode::CallBackward(const ValuePtrList &grads) {
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kRunExpanderFunc,
@@ -386,7 +369,7 @@ bool FuncGrad::KPynativeOp(const GradParamPtr &grad_param) {
     if (handle != nullptr) {
       fn = BuildFuncBackwardNode(prim, handle->func, flatten_inputs, grad_param->op_grad_info, flatten_output_size);
     } else {
-      fn = BuildCustomBackwardNode(prim, flatten_inputs, grad_param->op_grad_info, flatten_output_size);
+      fn = BuildCustomOpBackwardNode(prim, flatten_inputs, grad_param->op_grad_info, flatten_output_size);
     }
   } else {
     PyNativeAlgo::AutoGrad::CheckRecomputeInputs(grad_param);
@@ -456,7 +439,7 @@ BackwardNodePtr FuncGrad::BuildGraphBackwardNode(const GradParamPtr &grad_param,
   bool is_jit_dynamic_shape = grad_param->is_jit_graph && grad_param->use_dynamic_shape_process;
   // Save replace info in first time
   if (!cache_hit && is_jit_dynamic_shape && grad_param->has_added_v) {
-    const auto &jit = PyNativeAlgo::Common::GetPyNativeExecutor()->grad_executor()->jit();
+    const auto &jit = PyNativeExecutor::grad_executor()->jit();
     jit->SaveForwardOutputTensorInfoInBpropGraph(bprop_graph);
   }
   VectorRef input_args;
@@ -523,7 +506,7 @@ void FuncGrad::BackPropagate() {
           MS_LOG(DEBUG) << last_variable->ToString() << ", its gradient is kNone, no need propagate!";
           continue;
         }
-        MS_LOG(DEBUG) << "Get custom bprop variable, zeros input din may be have non zeors dout";
+        MS_LOG(DEBUG) << "Get custom bprop variable, zeros input din may be have non zeros dout";
       }
       if (input_buffer.find(last_fn.get()) != input_buffer.end()) {
         Add(last_gradient, next_edge.input_index, func_impl_, &input_buffer[last_fn.get()]);
@@ -619,10 +602,10 @@ BackwardNodePtr FuncGrad::BuildFuncBackwardNode(const PrimitivePtr &prim, const 
   return fn;
 }
 
-BackwardNodePtr FuncGrad::BuildCustomBackwardNode(const PrimitivePtr &prim, const ValuePtrList &flatten_inputs,
-                                                  const OpGradInfoPtr &op_grad_info, size_t flatten_output_size) {
+BackwardNodePtr FuncGrad::BuildCustomOpBackwardNode(const PrimitivePtr &prim, const ValuePtrList &flatten_inputs,
+                                                    const OpGradInfoPtr &op_grad_info, size_t flatten_output_size) {
   MS_EXCEPTION_IF_NULL(prim);
-  MS_LOG(DEBUG) << "Try build custom bprop: " << prim->name();
+  MS_LOG(DEBUG) << "Try build custom op bprop: " << prim->name();
   {
     py::gil_scoped_acquire gil;
     auto prim_py = prim->cast<PrimitivePyPtr>();
@@ -646,10 +629,17 @@ BackwardNodePtr FuncGrad::BuildCustomBackwardNode(const PrimitivePtr &prim, cons
 BackwardNodePtr FuncGrad::BuildHookBackwardNode(const PrimitivePtr &prim, const ValuePtrList &flatten_inputs,
                                                 const OpGradInfoPtr &op_grad_info, size_t flatten_output_size) {
   MS_EXCEPTION_IF_NULL(prim);
+  static auto fun_builder = std::make_shared<FuncBuilder>(prim->name(), device_target_, nullptr);
   auto bprop_cut = PyNativeAlgo::AutoGrad::BuildBpropCutPrim(prim, op_grad_info->is_need_recompute);
-  VectorRef args = GeneratePythonArgs(op_grad_info, bprop_cut);
-  auto fn = std::make_shared<HookBackwardNode>(prim->name(), bprop_cut, std::move(args), flatten_output_size,
-                                               op_grad_info->out_abs);
+  VectorRef input_args{};
+  if (bprop_cut->hook_type() == HookType::kCustomOpBprop) {
+    size_t input_size = op_grad_info->input_value.size() - op_grad_info->weight_size;
+    for (size_t i = 0; i < input_size; ++i) {
+      input_args.emplace_back(op_grad_info->input_value[i]);
+    }
+  }
+  auto fn = std::make_shared<HookBackwardNode>(prim->name(), bprop_cut, std::move(input_args), fun_builder,
+                                               flatten_output_size, op_grad_info->out_abs);
   fn->UpdateNextEdges(flatten_inputs);
   return fn;
 }

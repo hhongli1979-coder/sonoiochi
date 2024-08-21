@@ -1358,10 +1358,15 @@ ValuePtr FuncBuilder::FillZeros(const ValuePtr &value, const abstract::AbstractB
     }
   } else if (value->isa<ValueSequence>()) {
     auto seq = value->cast<ValueSequencePtr>();
+    MS_EXCEPTION_IF_NULL(seq);
     auto abs_list = abs->cast<abstract::AbstractSequencePtr>();
     MS_EXCEPTION_IF_NULL(abs_list);
     std::vector<ValuePtr> value_list;
-    value_list.reserve(seq->value().size());
+    value_list.reserve(seq->size());
+    if (abs_list->size() != seq->size()) {
+      MS_LOG(EXCEPTION) << "Get abs size " << abs_list->size() << " should be equal to value " << seq->size()
+                        << ". abs is " << abs->ToString() << ", value is " << value->ToString();
+    }
     for (size_t i = 0; i < seq->value().size(); ++i) {
       const auto &val = seq->value()[i];
       const auto &temp_abs = abs_list->elements()[i];

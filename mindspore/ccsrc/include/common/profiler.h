@@ -114,6 +114,7 @@ enum class ProfilerEvent {
   // pybind api
   kPyNativeNewGraph,
   kPyNativeEndGraph,
+  kPyNativeCellCustomBprop,
   // Python
   kPythonObserved,
   // Capture Event
@@ -209,6 +210,7 @@ static const std::map<ProfilerEvent, std::string> kProfilerEventString = {
   // pybind api
   {ProfilerEvent::kPyNativeNewGraph, "new_graph"},
   {ProfilerEvent::kPyNativeEndGraph, "end_graph"},
+  {ProfilerEvent::kPyNativeCellCustomBprop, "cell_custom_bprop"},
   // python events
   {ProfilerEvent::kPythonObserved, "PythonObserved"},
   // Capture events

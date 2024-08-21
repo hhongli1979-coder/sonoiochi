@@ -75,7 +75,7 @@ ValuePtr CastOperation::DoNormalCast(const FrontendOpRunInfoPtr &cast_run_info, 
   (void)cast_run_info->op_grad_info->input_value.emplace_back(type_id64);
   cast_run_info->input_size = input_size;
   cast_run_info->op_grad_info->input_value_grad_type.resize(input_size);
-  PyNativeAlgo::Common::GetPyNativeExecutor()->forward_executor()->RunOpFrontend(cast_run_info);
+  PyNativeExecutor::forward_executor()->RunOpFrontend(cast_run_info);
   return cast_run_info->real_out;
 }
 
@@ -109,7 +109,7 @@ ValuePtr CastOperation::DoAutoCast(const FrontendOpRunInfoPtr &op_run_info, cons
   cast_run_info->base_op_run_info.next_input_index = index;
   cast_run_info->base_op_run_info.use_dynamic_shape_process = op_run_info->base_op_run_info.use_dynamic_shape_process;
   cast_run_info->base_op_run_info.device_target =
-    PyNativeAlgo::Common::GetPyNativeExecutor()->forward_executor()->GetCurrentDeviceTarget(cast_prim);
+    PyNativeExecutor::forward_executor()->GetCurrentDeviceTarget(cast_prim);
   bool is_dynamic_shape =
     cast_run_info->base_op_run_info.has_dynamic_output || cast_run_info->base_op_run_info.use_dynamic_shape_process;
   PyNativeAlgo::Common::GetConstInputToAttr(cast_prim, cast_run_info->base_op_run_info.op_name,
@@ -120,7 +120,7 @@ ValuePtr CastOperation::DoAutoCast(const FrontendOpRunInfoPtr &op_run_info, cons
   cast_run_info->input_size = input_size;
   cast_run_info->op_grad_info->input_value_grad_type.resize(input_size);
   cast_run_info->op_grad_info->op_prim = cast_prim;
-  PyNativeAlgo::Common::GetPyNativeExecutor()->forward_executor()->RunOpFrontend(cast_run_info);
+  PyNativeExecutor::forward_executor()->RunOpFrontend(cast_run_info);
   return cast_run_info->real_out;
 }
 

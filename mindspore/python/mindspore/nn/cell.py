@@ -20,30 +20,33 @@ import inspect
 import os
 import time
 from collections import OrderedDict
-import numpy
 
+import numpy
+from mindspore._c_expression import (init_pipeline, update_func_graph_hyper_params, Cell_, FuncGraph,
+                                     MixedPrecisionType, HookType)
+from mindspore._check_jit_forbidden_api import jit_forbidden_register
 from mindspore._checkparam import args_type_check, check_hook_fn
-from mindspore.common._auto_dynamic import is_auto_dynamic, convert_inputs_to_dynamic
-from mindspore import log as logger
-from mindspore.common.parameter import PARAMETER_NAME_DEFAULT
-from mindspore.common.hook_handle import HookHandle
-from mindspore.context import ParallelMode
-from mindspore import context
-from mindspore._c_expression import init_pipeline, update_func_graph_hyper_params, Cell_, FuncGraph, MixedPrecisionType
-from mindspore import _checkparam as Validator
 from mindspore.common import dtype as mstype
+from mindspore.common._auto_dynamic import is_auto_dynamic, convert_inputs_to_dynamic
+from mindspore.common._decorator import deprecated
+from mindspore.common._register_for_recompute import recompute_registry
 from mindspore.common.api import _cell_graph_executor, _pynative_executor, _get_args_for_run, cells_compile_cache
 from mindspore.common.api import _generate_branch_control_input, _convert_python_data, _get_args_for_run_predict
 from mindspore.common.api import _process_dyn_args, _generate_dyn_compile_args
+from mindspore.common.hook_handle import HookHandle
+from mindspore.common.parameter import PARAMETER_NAME_DEFAULT
 from mindspore.common.parameter import Parameter, ParameterTuple
 from mindspore.common.tensor import Tensor
+from mindspore.context import ParallelMode
 from mindspore.ops.operations import Cast
-from mindspore.ops.primitive import Primitive
 from mindspore.ops.operations import _inner_ops as inner
+from mindspore.ops.operations.debug_ops import HookBackward
+from mindspore.ops.primitive import Primitive
 from mindspore.parallel.shard import Shard
-from mindspore._check_jit_forbidden_api import jit_forbidden_register
-from mindspore.common._decorator import deprecated
-from mindspore.common._register_for_recompute import recompute_registry
+
+from mindspore import _checkparam as Validator
+from mindspore import context
+from mindspore import log as logger
 
 
 class Cell(Cell_):
@@ -103,8 +106,8 @@ class Cell(Cell_):
     IGNORE_LIST = ['_scope', '_cell_init_args', '_auto_prefix', '_cells', '_params', '_create_time',
                    '_func_graph_flags', '_parameter_layout_dict', '_params_list', '_phase', '_bprop_debug',
                    '_forward_pre_hook', '_forward_hook', '_backward_pre_hook', '_backward_hook',
-                   '_cell_backward_pre_hook', '_cell_backward_hook', '_is_run', '_param_prefix',
-                   '_attr_synced', 'pynative', 'requires_grad', 'cell_type']
+                   '_cell_backward_pre_hook', '_cell_backward_hook', '_cell_custom_bprop_hook', '_is_run',
+                   '_param_prefix', '_attr_synced', 'pynative', 'requires_grad', 'cell_type']
     total_instance_count = 0
 
     def __init__(self, auto_prefix=True, flags=None):
@@ -116,7 +119,6 @@ class Cell(Cell_):
         self._params_list = OrderedDict()
         self._primitives = OrderedDict()
         self.training = False
-        self.requires_grad = False
         self.pynative = False
         self._attr_synced = False
         self._param_prefix = ''
@@ -135,8 +137,6 @@ class Cell(Cell_):
         self._id = 1
         self.exist_names = set("")
         self.exist_objs = set()
-        self._recompute_cell = None
-        self.mixed_precision_type = None
         self.sig = inspect.signature(self.construct)
         init_pipeline()
 
@@ -146,23 +146,35 @@ class Cell(Cell_):
 
         if flags:
             self.add_flags(**flags)
+
         self._bprop_debug = False
+        self.requires_grad = False
+        self.has_bprop = hasattr(self, "bprop")
+        self.mixed_precision_type = None
+
+        self._dynamic_shape_inputs = None
+        self._shard_fn = None
+        self._recompute_cell = None
 
         # hook
         self._forward_pre_hook = OrderedDict()
         self._forward_hook = OrderedDict()
         self._backward_pre_hook = OrderedDict()
-        self._cell_backward_pre_hook = None
         self._backward_hook = OrderedDict()
+
+        self._cell_backward_pre_hook = None
         self._cell_backward_hook = None
+        self._cell_custom_bprop_hook = None
         self._is_recursion_hook = False
-        self._is_call_new_graph_before = False
+
+        self.internal_params = None
+        self.used_bprop_inputs = None
+        self.is_recompute = False
 
         self.cell_type = None
         self.cast = Cast()
         self._has_config_recompute = False
         self._user_parameters = []
-        self._dynamic_shape_inputs = None
         self._compile_args = None
         self.saved_dynamic_shape = None
         self._jit_config_dict = dict()
@@ -171,10 +183,6 @@ class Cell(Cell_):
         self._is_check_and_refresh = False
         self._amp_level = ""
         self._init_flag = False
-        self._shard_fn = None
-        self.has_bprop = False
-        if hasattr(self, "bprop"):
-            self.has_bprop = True
 
     def __getstate__(self):
         base = Cell_.__getstate__(self)
@@ -736,9 +744,9 @@ class Cell(Cell_):
             self._init_check()
             self._self_check()
 
-        if not (self.requires_grad or self._dynamic_shape_inputs or self.has_bprop or self.mixed_precision_type):
-            if not (self._forward_pre_hook or self._forward_hook or self._backward_pre_hook or self._backward_hook or
-                    self._shard_fn or self._recompute_cell):
+        if not (self.requires_grad or self.has_bprop or self.mixed_precision_type or self._dynamic_shape_inputs):
+            if not (self._shard_fn or self._recompute_cell or self._forward_pre_hook or self._forward_hook or
+                    self._backward_pre_hook or self._backward_hook):
                 return self.construct(*args, **kwargs)
 
             return self._run_construct(*args, **kwargs)
@@ -765,16 +773,30 @@ class Cell(Cell_):
         """
         Process cell info before call construct
         """
+        # Get new top cell
         if self.requires_grad:
-            self._is_call_new_graph_before = True
             _pynative_executor.set_grad_flag(True)
             _pynative_executor.new_graph(self, *args, **kwargs)
         elif self._dynamic_shape_inputs is not None:
             _pynative_executor.set_cell_use_dynamic_shape_process(True)
 
-        # bprop cell in middle
-        if self.has_bprop and not self._is_call_new_graph_before and _pynative_executor.grad_flag():
-            _pynative_executor.new_graph(self, *args, **kwargs)
+        # bprop cell
+        if self.has_bprop:
+            if self._cell_custom_bprop_hook is None:
+                self._cell_custom_bprop_hook = HookBackward(None, hook_type=HookType.CellCustomBprop)
+                self._cell_custom_bprop_hook.set_instance_name(self.__str__())
+                bprop_fn = getattr(self, 'bprop')
+                self.is_recompute = getattr(self, 'is_recompute', False)
+                self._cell_custom_bprop_hook.register_cell_custom_bprop_func(bprop_fn, self.__str__(),
+                                                                             self.is_recompute)
+                self.internal_params = getattr(self, 'internal_params', None)
+                self.used_bprop_inputs = getattr(self, 'used_bprop_inputs', None)
+                if self.used_bprop_inputs is not None and not isinstance(self.used_bprop_inputs, list):
+                    self.used_bprop_inputs = list(self.used_bprop_inputs)
+            _pynative_executor.process_bprop(True, self.is_recompute, self._cell_custom_bprop_hook, None,
+                                             self.internal_params,
+                                             self.used_bprop_inputs,
+                                             *args, **kwargs)
 
         # Set mixed precision
         if self.mixed_precision_type is not None:
@@ -784,14 +806,17 @@ class Cell(Cell_):
         """
         Process cell info after call construct
         """
+        # bprop cell must process after end graph
+        if self.has_bprop:
+            _pynative_executor.process_bprop(False, self.is_recompute, self._cell_custom_bprop_hook, output,
+                                             self.internal_params,
+                                             self.used_bprop_inputs, *args, **kwargs)
+            self._cell_custom_bprop_hook.update_bprop_func_args(output, *args, **kwargs)
+
         if self.requires_grad:
             _pynative_executor.end_graph(self, output, *args, **kwargs)
         elif self._dynamic_shape_inputs is not None:
             _pynative_executor.set_cell_use_dynamic_shape_process(False)
-
-        # bprop cell in middle
-        if self.has_bprop and not self._is_call_new_graph_before and _pynative_executor.grad_flag():
-            _pynative_executor.end_graph(self, output, *args, **kwargs)
 
         # mixed precision reset
         if self.mixed_precision_type is not None:
@@ -2574,7 +2599,7 @@ class Cell(Cell_):
               Therefore, when the parent cell is configured, the child cell should not be configured.
             - The outputs of cell are excluded from recomputation by default, which is based on our configuration
               experience to reduce memory footprint. If a cell has only one primitive and the primitive is wanted
-              to be set recomputed, use the recompute api of the primtive.
+              to be set recomputed, use the recompute api of the primitive.
             - When the memory remains after applying the recomputation, configuring 'mp_comm_recompute=False'
               to improve performance if necessary.
             - When the memory still not enough after applying the recompute, configuring

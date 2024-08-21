@@ -1416,4 +1416,37 @@ def check_hook_fn(hook_type, hook_fn):
     return True
 
 
+def check_cell_custom_bprop_ret(input_args, grads, instance_name):
+    if not context.get_context("check_bprop"):
+        return
+
+    input_size = len(input_args)
+    grads_size = len(grads)
+    if input_size != grads_size:
+        raise TypeError(
+            "For user defined method 'bprop' of net {instance_name}, the number of return values(gradients) "
+            "{grads_size} should be equal to the number of input {input_size}")
+
+    for i, grad in enumerate(grads):
+        if isinstance(input_args[i], Tensor_) or is_stub_tensor(input_args[i]):
+            if not isinstance(grad, Tensor_) and not is_stub_tensor(grad):
+                raise TypeError("For user defined method 'bprop' of net {instance_name}, the {i}th return "
+                                "value(gradient of the {i}th argument) should be Tensor, but got {type(grad)} and the "
+                                "value is {grad}")
+
+        arg_dtype = input_args[i].dtype
+        grad_dtype = grad.dtype
+        arg_shape = input_args[i].shape
+        grad_shape = grad.shape
+        if arg_dtype != grad_dtype:
+            raise TypeError(f"For user defined method 'bprop' of net {instance_name}, the {i}th return "
+                            f"value(gradient of the {i}th argument) should have the same dtype as the {i}th argument, "
+                            f"which is: {arg_dtype}, but got: {grad_dtype}")
+
+        if arg_shape != grad_shape:
+            raise ValueError(f"For user defined method 'bprop' of net {instance_name}, the {i}th return "
+                             f"value(gradient of the {i}th argument) should have the same shape as the {i}th argument, "
+                             f"which is: {arg_shape}, but got: {grad_shape}")
+
+
 _set_record = {}

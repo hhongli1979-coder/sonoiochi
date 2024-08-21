@@ -150,6 +150,8 @@ class GradExecutor {
 
   inline bool is_high_order_top_cell() const { return top_cell_ != nullptr && top_cell_->is_high_order_top_cell(); }
   void ChildAfterFork();
+  void ProcessBprop(bool type, bool is_recompute, const py::object &op_prim, const py::object &output,
+                    const py::list &internal_params, const py::list &used_bprop_inputs, const py::args &args);
 
  private:
   ForwardExecutorPtr forward() const;
@@ -207,8 +209,7 @@ class GradExecutor {
   void EndGraphInner(const py::object &obj, const py::object &out, const py::args &args);
   void EndGraphImpl(const InputArgsInfoPtr &input_args_info);
   void SetForwardLastNodeInfo(const ValuePtr &v) const;
-  void GetCustomBpropPrim(const py::object &obj, const py::args &args, const InputArgsInfoPtr &input_args_info);
-  void DoGradForCustomBprop(const InputArgsInfoPtr &input_args_info, const std::string &out_id) const;
+  void DoGradForCustomBprop(const FrontendOpRunInfoPtr &op_run_info) const;
   void CheckNeedCompileGraph(const InputArgsInfoPtr &input_args_info);
   void GetGradGraph(const autograd::GradAttr &grad_attr, const std::vector<tensor::BaseTensorPtr> &w_args,
                     const std::vector<size_t> &p_args);
