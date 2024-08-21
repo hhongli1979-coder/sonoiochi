@@ -18,9 +18,10 @@
 #include "hal/device/ascend_stream_manager.h"
 #include "hal/hardware/ascend_collective_comm_lib.h"
 #include "hal/hccl_adapter/hccl_adapter.h"
+#include "include/common/utils/utils.h"
 #include "transform/symbol/acl_rt_symbol.h"
 #include "transform/symbol/symbol_utils.h"
-// #include "hal/hardware/ascend_communication_group.h"
+#include "include/backend/distributed/collective/collective_manager.h"
 
 namespace mindspore {
 namespace device {
@@ -41,6 +42,7 @@ namespace ascend {
 
 namespace {
 uint64_t AlignSize(uint64_t num, uint64_t align_value) { return (num + align_value - 1) / align_value * align_value; }
+constexpr char kHcclWorldGroup[] = "hccl_world_group";
 
 class DataExchangeInfo {
  public:
@@ -93,29 +95,11 @@ class DataExchangeInfo {
   static constexpr uint64_t kInvalidParamSize = std::numeric_limits<uint64_t>::max();
 
  private:
-  static constexpr size_t kDataExchangeInfoHeadSize = 2;  // freeDeviceMemory + numberOfParameters
+  static constexpr size_t kDataExchangeInfoHeadSize = 2;  // freeDeviceMemory and numberOfParameters
   std::vector<uint64_t> data_;
   uint64_t size_sum_ = 0;
   uint64_t size_max_ = 0;
 };
-
-int GetRankId() {
-  // get rank id
-  auto var_rank_id = common::GetEnv("RANK_ID");
-  if (var_rank_id.empty()) {
-    MS_LOG(EXCEPTION) << "Environment var RANK_ID does not exist";
-  }
-  int rank_id = 0;
-  try {
-    rank_id = std::stoi(var_rank_id);
-  } catch (...) {
-    rank_id = -1;
-  }
-  if (rank_id < 0) {
-    MS_LOG(EXCEPTION) << "Ignore invalid value of environment var RANK_ID: " << var_rank_id;
-  }
-  return rank_id;
-}
 
 int DoExchangeParamInfo(DataExchangeInfo *local_info, DataExchangeInfo *remote_info, int src_rank, int dst_rank,
                         const GeDeviceResManager *res_mgr) {
@@ -127,8 +111,8 @@ int DoExchangeParamInfo(DataExchangeInfo *local_info, DataExchangeInfo *remote_i
     return 1;
   }
 
-  auto rank_id = GetRankId();
-  auto communicator = AscendCollectiveCommLib::GetInstance().HcclCommunicator("hccl_world_group");
+  auto rank_id = static_cast<int>(distributed::collective::CollectiveManager::instance()->GetRankId(kHcclWorldGroup));
+  auto communicator = AscendCollectiveCommLib::GetInstance().HcclCommunicator(kHcclWorldGroup);
   auto stream_ptr = AscendStreamMng::GetInstance().GetStream(0);
 
   // exchange info parameter info:
@@ -214,9 +198,9 @@ int ParamReplication::CopyParamsInBatches(const std::vector<tensor::TensorPtr> &
     return 1;
   }
   auto stream_ptr = AscendStreamMng::GetInstance().GetStream(0);
-  auto communicator = AscendCollectiveCommLib::GetInstance().HcclCommunicator("hccl_world_group");
+  auto communicator = AscendCollectiveCommLib::GetInstance().HcclCommunicator(kHcclWorldGroup);
 
-  auto rank_id = GetRankId();
+  auto rank_id = static_cast<int>(distributed::collective::CollectiveManager::instance()->GetRankId(kHcclWorldGroup));
   auto copy_param = [&params, &xchg_dev_ptr, &xchg_info_size, this](size_t beg_idx, bool is_send) -> size_t {
     size_t index = beg_idx;
     uint64_t sum_size = 0;
@@ -278,9 +262,9 @@ int ParamReplication::CopyParamsInBatches(const std::vector<tensor::TensorPtr> &
 int ParamReplication::CopyParamsOneByOne(const std::vector<tensor::TensorPtr> &params, int src_rank, int dst_rank) {
   constexpr uint32_t default_stream_id = 0;
   auto stream_ptr = AscendStreamMng::GetInstance().GetStream(default_stream_id);
-  auto communicator = AscendCollectiveCommLib::GetInstance().HcclCommunicator("hccl_world_group");
+  auto communicator = AscendCollectiveCommLib::GetInstance().HcclCommunicator(kHcclWorldGroup);
 
-  auto rank_id = GetRankId();
+  auto rank_id = static_cast<int>(distributed::collective::CollectiveManager::instance()->GetRankId(kHcclWorldGroup));
   if (rank_id != src_rank && rank_id != dst_rank) {
     MS_LOG(EXCEPTION) << "Neither source rank(" << src_rank << ") nor destination rank(" << dst_rank
                       << ") matches current rank id(" << rank_id << "), ignore it.";
@@ -314,7 +298,7 @@ int ParamReplication::SendRecv(const std::vector<tensor::TensorPtr> &params, int
     return 0;
   }
   // auto communicator = AscendCommunicationGroup::
-  auto communicator = AscendCollectiveCommLib::GetInstance().HcclCommunicator("hccl_world_group");
+  auto communicator = AscendCollectiveCommLib::GetInstance().HcclCommunicator(kHcclWorldGroup);
   MS_EXCEPTION_IF_NULL(communicator);
   auto stream_ptr = AscendStreamMng::GetInstance().GetStream(0);
   MS_EXCEPTION_IF_NULL(stream_ptr);
