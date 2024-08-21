@@ -2635,7 +2635,7 @@ bool KernelGraphMgr::ParseSingleKernelGraphNodesAndAttrs(const nlohmann::json &g
   MS_LOG(WARNING)<<"**********************************";
   HandleGraphInputsOutputs(graph_json, graph.get());
   MS_LOG(WARNING)<<"**********************************";
-  if(graph_json.contains(graph_json)){
+  if(graph_json.contains(kBackendFrontAnf)){
   const auto &back_to_front = graph_json[kBackendFrontAnf];
   MS_LOG(WARNING)<<"**********************************";
   for (const auto &[back_node_name, front_node_name] : back_to_front.items()) {
