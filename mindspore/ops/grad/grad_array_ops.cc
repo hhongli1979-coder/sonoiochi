@@ -1108,18 +1108,17 @@ REG_BPROP_BUILDER("StridedSlice").SetUnusedInputs({i0, i9}).SetBody(BODYFUNC(ib)
     MS_EXCEPTION(ValueError) << "For gradient of 'StridedSlice', 'begin' can not be empty";
   }
   auto begin_val = begin_arr.value();
-  MS_LOG(ERROR) << "begin_val: " << begin_val;
 
   auto end_arr = GetArrayValue<int64_t>(end->BuildValue());
   if (!end_arr.has_value()) {
     MS_EXCEPTION(ValueError) << "For gradient of 'StridedSlice', 'end' can not be empty";
   }
   auto end_val = end_arr.value();
-  MS_LOG(ERROR) << "end_val: " << end_val;
 
   ShapeVector size;
   for (size_t idx = 0; idx < begin_val.size(); ++idx) {
     size.emplace_back(end_val[idx] - begin_val[idx]);
+    MS_LOG(ERROR) << "begin and end: " << begin_val[idx] << ", " << end_val[idx] << ".";
   }
   MS_LOG(ERROR) << "size: " << size;
   auto dx = ib->Emit("SliceGrad", {dout, x, begin, ib->EmitValue(MakeValue(size))});
