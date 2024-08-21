@@ -601,8 +601,7 @@ bool MindRTBackendBase::DumpControlNode() {
   new_data_json[kDeviceName] = device_name_;
   new_data_json[kDeviceId] = device_id_;
   new_data_json[kMsExcutionMode] = ms_execution_mode_;
-  // existing_data_json[kControlNodeCache] = new_data_json;
-  (void)(existing_data_json.emplace_back({kMsExcutionMode, new_data_json}));
+  existing_data_json[kControlNodeCache] = new_data_json;
   context.Clear();
   return Common::SaveStringToFile(existing_json_cache_path, existing_data_json.dump());
 }
@@ -628,7 +627,7 @@ void MindRTBackendBase::LoadControlNode() {
   existing_json_file >> existing_data_json;
   auto control_node_json = existing_data_json[kControlNodeCache];
   try {
-    const auto &kernel_graph_json = control_node_json[kControlNodeCache];
+    const auto &kernel_graph_json = control_node_json[kKernelGraphToDeviceContext];
     for (const auto &kernelgraph : kernel_graph_json) {
       const auto &graph_id = kernelgraph[kGraphId].get<GraphId>();
       const auto &graph_device_id = kernelgraph[kKernelGraphToDeviceId].get<GraphId>();
@@ -667,12 +666,10 @@ void MindRTBackendBase::LoadControlNode() {
       if (sub_func_graph_ptr_id_json == kIsRootGraph) {
         target_graph_ptr = root_graph_;
       }
-      for (const auto &ptr_to_value_node : sub_func_graph_ptr_to_value_node) {
-        const auto &value_node_id = GetUniqueNodeId(ptr_to_value_node.second, true);
-        if (value_node_id == sub_func_graph_ptr_id_json) {
-          target_graph_ptr = ptr_to_value_node.first;
+        const auto &value_node = context.FindFrontNodeByFrontName(sub_func_graph_ptr_id_json);
+        if (value_node != nullptr) {
+          target_graph_ptr = GetValueNode<FuncGraphPtr>(value_node);
         }
-      }
       // MS_LOG(WARNING) << "target_graph_ptr: " << target_graph_ptr->ToString() << " sub_graph_ids: " << sub_graph_ids;
       func_graph_to_kernel_graph_ids_.insert(std::make_pair(target_graph_ptr, sub_graph_ids));
     }
@@ -699,7 +696,8 @@ void MindRTBackendBase::LoadControlNode() {
     MS_LOG(WARNING) << "Load control node cache success. Json path: " << existing_json_cache_path;
   } catch (std::exception &e) {
     existing_json_file.close();
-    MS_LOG(EXCEPTION) << "Fail to load control node cache. Json path: " << existing_json_cache_path;
+    MS_LOG(EXCEPTION) << "Fail to load control node cache. Json path: " << existing_json_cache_path << " error info:"<<
+     e.what();
   }
 }
 
@@ -763,6 +761,24 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
       CompileSubGraph(func_graph, device_context);
     }
     PROF_END(CompileSubGraph);
+  }
+
+  if(!use_kbk_compile_cache){
+    std::vector<KernelGraphPtr> graphs;
+    for (const auto &pair : graph_id_to_device_context_) {
+      (void)graphs.emplace_back(graph_compiler_->Fetch(pair.first));
+    }
+    MS_LOG(WARNING)<<"Start cache backend kernel graph.";
+    graph_compiler_->CacheGraphKbk(graphs);
+    if(common::GetEnv("CNM") != "1") {
+      bool is_dump_control_node_cache = DumpControlNode();
+      if (is_dump_control_node_cache) {
+        MS_LOG(WARNING) << "Dump Control Node cache success.";
+      } else {
+        MS_LOG(WARNING) << "Dump Control Node cache failed.";
+      }
+    }
+    MS_LOG(WARNING)<<"End cache backend kernel graph.";
   }
 
   // Construct the graph compiler info.
@@ -1813,14 +1829,6 @@ std::shared_ptr<GraphCompilerInfo> MindRTBackendBase::ConstructGraphCompilerInfo
       (void)name.append("-").append(std::to_string(graph_id_to_context.first));
     }
     ++graph_index;
-  }
-  MS_LOG(WARNING) << "load graph_id_to_context done:";
-  graph_compiler_->CacheGraphKbk(graphs);
-  bool is_dump_control_node_cache = DumpControlNode();
-  if (is_dump_control_node_cache) {
-    MS_LOG(WARNING) << "Dump Control Node cache success.";
-  } else {
-    MS_LOG(WARNING) << "Dump Control Node cache failed.";
   }
   auto parser = std::make_shared<ControlNodeParser>();
   const auto &root_output =

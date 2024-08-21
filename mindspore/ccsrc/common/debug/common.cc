@@ -340,33 +340,6 @@ bool Common::SaveStringToFile(const std::string filename, const std::string stri
   return true;
 }
 
-
-bool Common::AppendSaveStringToFile(const std::string filename, const std::string string_info) {
-  if (filename.size() >= PATH_MAX) {
-    MS_LOG(ERROR) << "File path " << filename << " is too long.";
-    return false;
-  }
-  auto real_path = CreatePrefixPath(filename, true);
-  if (!real_path.has_value()) {
-    MS_LOG(ERROR) << "Get real path failed. path=" << filename;
-    return false;
-  }
-
-  ChangeFileMode(real_path.value(), S_IRWXU);
-  std::ofstream ofs;
-  ofs.open(real_path.value(), std::ios::app);
-
-  if (!ofs.is_open()) {
-    MS_LOG(ERROR) << "Open dump file '" << real_path.value() << "' failed!" << ErrnoToString(errno);
-    return false;
-  }
-  ofs << string_info << std::endl;
-  ofs.close();
-  // set file mode to read only by user
-  ChangeFileMode(real_path.value(), S_IRUSR);
-  return true;
-}
-
 bool Common::FileExists(const std::string &filepath) {
   std::ifstream f(filepath);
   bool cache_file_existed = f.good();
