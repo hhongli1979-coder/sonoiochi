@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_SCATTER_H_
-#define MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_SCATTER_H_
+#ifndef MINDSPORE_OPS_INFER_OPS_FUNC_IMPL_SCATTER_H_
+#define MINDSPORE_OPS_INFER_OPS_FUNC_IMPL_SCATTER_H_
 
 #include <vector>
 #include "ops/ops_func_impl/op_func_impl.h"
@@ -30,4 +30,4 @@ class OPS_API ScatterFuncImpl : public OpFuncImpl {
 }  // namespace ops
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_SCATTER_H_
+#endif  // MINDSPORE_OPS_INFER_OPS_FUNC_IMPL_SCATTER_H_
