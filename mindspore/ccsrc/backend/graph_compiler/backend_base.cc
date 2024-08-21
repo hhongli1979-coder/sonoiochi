@@ -612,7 +612,7 @@ void MindRTBackendBase::LoadControlNode() {
   auto fg = context.FrontGraph();
   if (!fg) {
     MS_LOG(EXCEPTION) << "The frontend graph to be cached is null";
-    return;
+    return false;
   }
   auto cache_path = context.GetBackendGraphCachePath(fg);
   auto existing_json_cache_path = cache_path + kControlNodeJsonSuffix;
