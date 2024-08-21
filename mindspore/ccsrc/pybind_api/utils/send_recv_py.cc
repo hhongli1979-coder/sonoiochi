@@ -24,28 +24,18 @@
 
 namespace mindspore {
 namespace {
-DeviceContext *GetDeviceCtx() {
+int SendRecv(const std::vector<tensor::TensorPtr> &params, int src_rank, int dst_rank) {
   const auto &device_name = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  auto device_ctx = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {device_name, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+  auto device_ctx = device::DeviceContextManager::GetInstance().GetDeviceContext(device_name);
   MS_EXCEPTION_IF_NULL(device_ctx);
-
-  device_ctx->Initialize();
-  return device_ctx;
+  MS_EXCEPTION_IF_NULL(device_ctx->device_res_manager_);
+  device::DeviceContextManager::GetInstance().SyncAllStreams();
+  return device_ctx->device_res_manager_->SendRecv(params, src_rank, dst_rank);
 }
 }  // namespace
 
-int SendRecv(const std::vector<tensor::TensorPtr> &params, int src_rank, int dst_rank) {
-  auto device_ctx = GetDeviceCtx();
-  device::MultiStreamController::GetInstance()->Refresh(device_ctx);
-  (void)device::MultiStreamController::GetInstance()->SyncAllStreams(device_ctx);
-  MS_EXCEPTION_IF_NULL(device_ctx);
-  MS_EXCEPTION_IF_NULL(device_ctx->device_res_manager_);
-  return device_ctx->device_res_manager_->SendRecv(params, src_rank, dst_rank);
-}
-
 void RegSendRecv(py::module *m) {
-  (void)m->def("send_recv", &mindspore::SendRecv, "Send and receive parameters", py::arg("params"),
-               py::arg("src_rank") = -1, py::arg("dst_rank") = -1);
+  (void)m->def("send_recv", &mindspore::SendRecv, "Send and receive parameters", py::arg("params"), py::arg("src_rank"),
+               py::arg("dst_rank"));
 }
 }  // namespace mindspore
