@@ -432,6 +432,33 @@ class _Context:
                 self.set_param(ms_ctx_param.matmul_allow_tf32, gpu_config[gpu_key])
             self.gpu_config = gpu_config
 
+    def set_moe_swap_config(self, moe_swap_config):
+        """
+        Enable moe swap config.
+
+        Args:
+            jit_config (dict):
+
+                - enable_moe_swap (bool): if moe swap option is on
+                - num_experts (int): number of experts
+                - num_pe (int): number of experts per device
+        """
+        if 'enable_moe_swap' in moe_swap_config == False:
+            return
+        enable_moe_swap = moe_swap_config['enable_moe_swap']
+        if enable_moe_swap == False:
+            return
+        if 'num_experts' in moe_swap_config and 'num_pe' in moe_swap_config:
+            num_e = moe_swap_config['num_experts']
+            num_pe = moe_swap_config['num_pe']
+            if num_pe > num_e:
+                raise ValueError(f"For 'moe_swap_config', the value of argument num_pe must smaller than num_e.")
+            if num_pe < 2 or num_pe > 8:
+                raise ValueError(f"For 'moe_swap_config', the value of argument num_pe must in range [2,8].")
+        self.set_param(ms_ctx_param.enable_moe_swap. enable_moe_swap)
+        self.set_param(ms_ctx_param.num_experts, num_e)
+        self.set_param(ms_ctx_param.num_pe, num_pe)
+    
     def set_jit_config(self, jit_config):
         """
         Enable jit config.
@@ -677,6 +704,7 @@ class _Context:
         'gpu_config': set_gpu_config,
         'aoe_config': set_aoe_config,
         'jit_config': set_jit_config,
+        'moe_swap_config': set_moe_swap_config,
     }
 
     @property
@@ -834,6 +862,7 @@ class _Context:
                             "interleaved_layernorm_comm": (ms_ctx_param.interleaved_layernorm_comm, bool),
                             "enable_allreduce_slice_to_reducescatter":
                                 (ms_ctx_param.enable_allreduce_slice_to_reducescatter, bool),
+                            "enable_offloading_packed_experts": (ms_ctx_param.enable_offloading_packed_experts, bool),
                             "compute_communicate_fusion_level":
                                 (ms_ctx_param.compute_communicate_fusion_level, int),
                             "enable_flash_attention_load_balance":
