@@ -74,8 +74,13 @@ internal::OpParamPtr InternalPagedAttention::CreateOpParam(const std::vector<Ker
     q_seq_len_.clear();
     SplitStringToNum(q_seq_len_env, ',', &q_seq_len_);
   }
+  bool is_spec = !(inputs[kIndex7]->GetType()->isa<TypeNone>());
+
   for (const auto &item : q_seq_len_) {
     (void)op_param.qSeqLen.emplace_back(item);
+  }
+  if (is_spec) {
+    op_param.maskType = internal::MixParam::MaskType::MASK_TYPE_LOOK_AHEAD;
   }
   MS_LOG(INFO) << "For op PagedAttention, set param.qSeqLen = " << q_seq_len_;
 
@@ -90,8 +95,8 @@ uint64_t InternalPagedAttention::GenTilingCacheKey(const std::vector<KernelTenso
 }
 
 MS_INTERNAL_KERNEL_FACTORY_REG(PagedAttention, InternalPagedAttention);
-REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(PagedAttention, INPUT_NUM_7, INDEX_0, INDEX_1, INDEX_2, INDEX_4, INDEX_3, INDEX_5,
-                                     INDEX_6);
+REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(PagedAttention, INPUT_NUM_8, INDEX_0, INDEX_1, INDEX_2, INDEX_4, INDEX_3, INDEX_5,
+                                     INDEX_6, INDEX_7);
 REG_MS_TO_INTERNAL_OUT_TENSOR_IDX_MAP(PagedAttention, OUTPUT_NUM_1, INDEX_0);
 }  // namespace kernel
 }  // namespace mindspore
