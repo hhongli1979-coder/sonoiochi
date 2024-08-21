@@ -1115,14 +1115,12 @@ REG_BPROP_BUILDER("StridedSlice").SetUnusedInputs({i0, i9}).SetBody(BODYFUNC(ib)
   }
   auto end_val = end_arr.value();
 
-  ShapeVector size;
+  std::vector<ShapeVector> pad_list;
   for (size_t idx = 0; idx < begin_val.size(); ++idx) {
-    size.emplace_back(end_val[idx] - begin_val[idx]);
-    MS_LOG(ERROR) << "begin and end: " << begin_val[idx] << ", " << end_val[idx] << ".";
+    (void)pad_list.emplace_back(ShapeVector{begin_val[idx], x_shape_vec[idx] - end_val[idx]});
+    MS_LOG(ERROR) << "begin and end: " << begin_val[idx] << ", " << end_val[idx] << ", x_shape_vec: " << x_shape_vec[idx];
   }
-  MS_LOG(ERROR) << "size: " << size;
-  auto dx = ib->Emit("SliceGrad", {dout, x, begin, ib->EmitValue(MakeValue(size))});
-
+  auto dx = ib->Emit("Pad", {dout}, {{"paddings", MakeValue(pad_list)}});
   auto dbegin = ib->OutZeros(begin);
   auto dend = ib->OutZeros(end);
   auto dstrides = ib->OutZeros(strides);
