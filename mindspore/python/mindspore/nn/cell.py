@@ -2526,7 +2526,7 @@ class Cell(Cell_):
             return HookHandle()
         if not check_hook_fn("register_load_param_into_net_post_hook", hook_fn):
             return HookHandle()
-        handle = HookHandle(self, self._load_param_into_net_post_hook)
+        handle = HookHandle(self._load_param_into_net_post_hook)
         self._load_param_into_net_post_hook[handle.handle_id] = hook_fn
         return handle
 
@@ -2620,7 +2620,7 @@ class Cell(Cell_):
             return HookHandle()
         if not check_hook_fn("register_parameters_pre_hook", hook_fn):
             return HookHandle()    
-        handle = HookHandle(self, self._parameters_pre_hook)
+        handle = HookHandle(self._parameters_pre_hook)
         self._parameters_pre_hook[handle.handle_id] = hook_fn
         return handle
 
