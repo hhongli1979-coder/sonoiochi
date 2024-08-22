@@ -234,8 +234,8 @@ CNodePtr CreateNewCNodeForReplace(const CNodePtr &origin_node, const PrimitivePt
         continue;
       }
       if (!inputs[node_input_idx]->isa<ValueNode>()) {
-        MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, origin_node) << "For auto parallel, the " << (node_input_idx - 1) << " input of " << op_name
-                                   << " must be a value node!";
+        MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, origin_node)
+          << "For auto parallel, the " << (node_input_idx - 1) << " input of " << op_name << " must be a value node!";
       }
 
       inputs[node_input_idx] = NewValueNode(value);

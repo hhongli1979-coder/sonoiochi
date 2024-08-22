@@ -138,19 +138,22 @@ size_t GetNonMonadInputSize(const CNodePtr &cnode) {
 PrimitivePtr GetDropoutGenMaskPrim(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
   if (cnode->size() != DROPOUT_DO_MASK_CNODE_INPUT_SIZE) {
-    MS_LOG_WITH_NODE(EXCEPTION, cnode) << "The size of dropout do mask cnode's inputs must be " << DROPOUT_DO_MASK_CNODE_INPUT_SIZE;
+    MS_LOG_WITH_NODE(EXCEPTION, cnode) << "The size of dropout do mask cnode's inputs must be "
+                                       << DROPOUT_DO_MASK_CNODE_INPUT_SIZE;
   }
 
   AnfNodePtr dropout_gen_mask = cnode->input(DROPOUT_GEN_MASK_INDEX);
   MS_EXCEPTION_IF_NULL(dropout_gen_mask);
   if (!dropout_gen_mask->isa<CNode>()) {
-    MS_LOG_WITH_NODE(EXCEPTION, cnode) << "The dropout do mask cnode's input[" << DROPOUT_GEN_MASK_INDEX << "] must be a cnode";
+    MS_LOG_WITH_NODE(EXCEPTION, cnode) << "The dropout do mask cnode's input[" << DROPOUT_GEN_MASK_INDEX
+                                       << "] must be a cnode";
   }
 
   auto dropout_gen_mask_cnode = dropout_gen_mask->cast<CNodePtr>();
   size_t cnode_non_monad_size = GetNonMonadInputSize(dropout_gen_mask_cnode);
   if (cnode_non_monad_size != DROPOUT_GEN_MASK_CNODE_INPUT_SIZE) {
-    MS_LOG_WITH_NODE(EXCEPTION, dropout_gen_mask_cnode) << "The size of dropout gen mask cnode's inputs must be " << DROPOUT_GEN_MASK_CNODE_INPUT_SIZE;
+    MS_LOG_WITH_NODE(EXCEPTION, dropout_gen_mask_cnode)
+      << "The size of dropout gen mask cnode's inputs must be " << DROPOUT_GEN_MASK_CNODE_INPUT_SIZE;
   }
   if (!IsValueNode<Primitive>(dropout_gen_mask_cnode->input(0))) {
     MS_LOG_WITH_NODE(EXCEPTION, dropout_gen_mask_cnode) << "The input[0] of dropout gen mask cnode is not primitive";
@@ -169,19 +172,22 @@ PrimitivePtr GetDropoutGenMaskPrim(const CNodePtr &cnode) {
 void SetGenMaskShape(const CNodePtr &cnode, const Shape &input_slice_shape) {
   MS_EXCEPTION_IF_NULL(cnode);
   if (cnode->size() != DROPOUT_DO_MASK_CNODE_INPUT_SIZE) {
-    MS_LOG_WITH_NODE(EXCEPTION, cnode) << "The size of dropout do mask cnode's inputs must be " << DROPOUT_DO_MASK_CNODE_INPUT_SIZE;
+    MS_LOG_WITH_NODE(EXCEPTION, cnode) << "The size of dropout do mask cnode's inputs must be "
+                                       << DROPOUT_DO_MASK_CNODE_INPUT_SIZE;
   }
 
   AnfNodePtr dropout_gen_mask = cnode->input(DROPOUT_GEN_MASK_INDEX);
   MS_EXCEPTION_IF_NULL(dropout_gen_mask);
   if (!dropout_gen_mask->isa<CNode>()) {
-    MS_LOG_WITH_NODE(EXCEPTION, dropout_gen_mask) << "The dropout do mask cnode's input[" << DROPOUT_GEN_MASK_INDEX << "] must be a cnode.";
+    MS_LOG_WITH_NODE(EXCEPTION, dropout_gen_mask)
+      << "The dropout do mask cnode's input[" << DROPOUT_GEN_MASK_INDEX << "] must be a cnode.";
   }
 
   auto dropout_gen_mask_cnode = dropout_gen_mask->cast<CNodePtr>();
   size_t cnode_non_monad_size = GetNonMonadInputSize(dropout_gen_mask_cnode);
   if (cnode_non_monad_size != DROPOUT_GEN_MASK_CNODE_INPUT_SIZE) {
-    MS_LOG_WITH_NODE(EXCEPTION, dropout_gen_mask_cnode) << "The size of dropout gen mask cnode's inputs must be " << DROPOUT_GEN_MASK_CNODE_INPUT_SIZE;
+    MS_LOG_WITH_NODE(EXCEPTION, dropout_gen_mask_cnode)
+      << "The size of dropout gen mask cnode's inputs must be " << DROPOUT_GEN_MASK_CNODE_INPUT_SIZE;
   }
 
   if (!IsValueNode<ValueTuple>(dropout_gen_mask_cnode->input(1))) {
@@ -213,7 +219,8 @@ std::vector<Operator> DropoutDoMaskInfo::GetDropoutGenMaskReplaceOp(const CNodeP
   }
 
   if (cnode->size() != DROPOUT_DO_MASK_CNODE_INPUT_SIZE) {
-    MS_LOG_WITH_NODE(EXCEPTION, cnode) << "The size of dropout do mask cnode's inputs must be " << DROPOUT_DO_MASK_CNODE_INPUT_SIZE;
+    MS_LOG_WITH_NODE(EXCEPTION, cnode) << "The size of dropout do mask cnode's inputs must be "
+                                       << DROPOUT_DO_MASK_CNODE_INPUT_SIZE;
   }
 
   if (!cnode->input(DROPOUT_DO_MASK_KEEP_PROB_INDEX)->isa<ValueNode>()) {
@@ -289,7 +296,7 @@ void DropoutDoMaskInfo::ReplaceNodeInputOrAttrs() {
     }
     if (cnode->size() != DROPOUT_DO_MASK_CNODE_INPUT_SIZE) {
       MS_LOG_WITH_NODE(EXCEPTION, cnode) << name_ << ": The size of drop out do mask cnode's input is not "
-                        << DROPOUT_DO_MASK_CNODE_INPUT_SIZE;
+                                         << DROPOUT_DO_MASK_CNODE_INPUT_SIZE;
     }
     ReplaceOneOp(replace_op[0], cnode->input(DROPOUT_GEN_MASK_INDEX)->cast<CNodePtr>());
   }

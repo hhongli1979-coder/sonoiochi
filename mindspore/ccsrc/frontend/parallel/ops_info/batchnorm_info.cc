@@ -366,8 +366,9 @@ std::vector<StrategyPtr> BatchNormInfo::GenerateOpStrategies(int64_t stage_id) {
     Strategies tmp_strategy;
     Dimensions first_input_strategy = sp->GetInputDim()[0];
     if (first_input_strategy.size() < 2) {
-      MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << ": The size of first input strategy can not smaller than 2, but got "
-                        << first_input_strategy.size();
+      MS_LOG_WITH_NODE(EXCEPTION, cnode_)
+        << name_ << ": The size of first input strategy can not smaller than 2, but got "
+        << first_input_strategy.size();
     }
     Dimensions other_input_strategy = {first_input_strategy[1]};  // the strategy for 'C'
     tmp_strategy.push_back(first_input_strategy);

@@ -112,8 +112,9 @@ std::vector<int64_t> ReshapeInfo::GetInputShape(const AnfNodePtr &shape_input_no
     origin_dst_shape = GetValue<std::vector<int64_t>>(input_value_[1]);
     MS_LOG(INFO) << name_ << ": the input value is Shape op, dst shape is " << origin_dst_shape;
   } else {
-    MS_LOG_WITH_NODE(EXCEPTION, shape_input_node) << name_ << ": input shape must be either Tuple or MakeTuple cnode or Shape op, but got "
-                      << shape_input_node->fullname_with_scope();
+    MS_LOG_WITH_NODE(EXCEPTION, shape_input_node)
+      << name_ << ": input shape must be either Tuple or MakeTuple cnode or Shape op, but got "
+      << shape_input_node->fullname_with_scope();
   }
   return origin_dst_shape;
 }
@@ -238,8 +239,9 @@ bool DstShapeIsConstant(const AnfNodePtr &shape_input_node) {
     return false;
   }
 
-  MS_LOG_WITH_NODE(EXCEPTION, shape_input_node) << "The dst shape must be either Tuple or MakeTuple cnode or Shape op, but got "
-                    << shape_input_node->fullname_with_scope();
+  MS_LOG_WITH_NODE(EXCEPTION, shape_input_node)
+    << "The dst shape must be either Tuple or MakeTuple cnode or Shape op, but got "
+    << shape_input_node->fullname_with_scope();
 }
 
 void ReshapeInfo::ChangeDynamicDstShapeForSkipRedistribution(const AnfNodePtr &shape_input_node) {
@@ -263,7 +265,8 @@ void ReshapeInfo::ChangeDynamicDstShapeForSkipRedistribution(const AnfNodePtr &s
                     << ", the input shape is " << inputs_shape_[0] << ", the output shape is " << outputs_shape_[0];
     Shape input_shape = inputs_shape_[0];
     if (input_shape.size() != out_strategy.size()) {
-      MS_LOG_WITH_NODE(EXCEPTION, make_tuple_cnode) << name_ << ": the size of input shape is not equal to the size of out_strategy";
+      MS_LOG_WITH_NODE(EXCEPTION, make_tuple_cnode)
+        << name_ << ": the size of input shape is not equal to the size of out_strategy";
     }
     int64_t constant_shard_num = 1;
     for (size_t i = 0; i < input_shape.size(); ++i) {
@@ -290,8 +293,8 @@ void ReshapeInfo::ChangeDynamicDstShapeForSkipRedistribution(const AnfNodePtr &s
         }
       }
     }
-    MS_LOG_WITH_NODE(EXCEPTION, make_tuple_cnode) << name_ << ": do not support this scenes, the output shape is  " << outputs_shape_[0]
-                      << ", the out strategy is " << out_strategy;
+    MS_LOG_WITH_NODE(EXCEPTION, make_tuple_cnode) << name_ << ": do not support this scenes, the output shape is  "
+                                                  << outputs_shape_[0] << ", the out strategy is " << out_strategy;
   }
 
   // common reshape, handle the constant part of the dst shape, div by the corresponding out_strategy
@@ -307,7 +310,7 @@ void ReshapeInfo::ChangeDynamicDstShapeForSkipRedistribution(const AnfNodePtr &s
       if (origin_shape_ele > 0) {
         if (origin_shape_ele % out_strategy[i - 1] != 0) {
           MS_LOG_WITH_NODE(EXCEPTION, input_node) << name_ << ": the origin shape is " << origin_shape_ele
-                            << ", can not be div by shard size " << out_strategy[i - 1];
+                                                  << ", can not be div by shard size " << out_strategy[i - 1];
         }
         int64_t replace_shape = origin_shape_ele / out_strategy[i - 1];
         auto replace_value_ptr = MakeValue(replace_shape);

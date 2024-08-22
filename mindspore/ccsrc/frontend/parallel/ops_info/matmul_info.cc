@@ -1025,8 +1025,9 @@ std::vector<StrategyPtr> MatMulBase::GenerateOpStrategies(int64_t stage_id) {
     }
 
     if (mat_a_strategy.size() != mat_a_shape.size()) {
-      MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << ": The size of mat_a_shape and mat_a_strategy must be equal, the mat_a_shape is "
-                        << mat_a_shape << ", but the mat_a_strategy is " << mat_a_strategy;
+      MS_LOG_WITH_NODE(EXCEPTION, cnode_)
+        << name_ << ": The size of mat_a_shape and mat_a_strategy must be equal, the mat_a_shape is " << mat_a_shape
+        << ", but the mat_a_strategy is " << mat_a_strategy;
     }
 
     // broadcast

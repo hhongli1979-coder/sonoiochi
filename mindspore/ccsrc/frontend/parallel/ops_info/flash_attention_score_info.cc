@@ -147,7 +147,8 @@ void FlashAttentionScoreInfo::UpdateDropoutGenMaskSliceShapeAndSeed(const CNodeP
   input_slice_shape[input_slice_shape.size() - 1] *= BITS_NUM_PER_BYTE;  // Restores the shape of DropoutGenMask input
   size_t cnode_non_monad_size = GetNonMonadInputSize(dropout_gen_mask_cnode);
   if (cnode_non_monad_size != DROPOUT_GEN_MASK_CNODE_INPUT_SIZE) {
-    MS_LOG_WITH_NODE(EXCEPTION, dropout_gen_mask_cnode) << "The size of dropout gen mask cnode's inputs must be " << DROPOUT_GEN_MASK_CNODE_INPUT_SIZE;
+    MS_LOG_WITH_NODE(EXCEPTION, dropout_gen_mask_cnode)
+      << "The size of dropout gen mask cnode's inputs must be " << DROPOUT_GEN_MASK_CNODE_INPUT_SIZE;
   }
   if (!IsValueNode<ValueTuple>(dropout_gen_mask_cnode->input(kIndex1))) {
     MS_LOG_WITH_NODE(EXCEPTION, dropout_gen_mask_cnode) << "The input[1] of dropout gen mask cnode is not ValueTuple.";
@@ -949,10 +950,11 @@ Status FlashAttentionScoreInfo::InferSplitNumAndDevMatrixShapeByLayout() {
     s1_split_num_ = GetSplitNumByMapId(dev_matrix_shape, dev_matrix_s1_dim_);
     if (s1_split_num_ > 1 && GetSplitNumByTensorMap(dev_matrix_shape, query_seq_map) !=
                                GetSplitNumByTensorMap(dev_matrix_shape, key_seq_map) * s1_split_num_) {
-      MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << ": Cannot split the seq-dimension of key. query_seq_slice: "
-                        << GetSplitNumByTensorMap(dev_matrix_shape, query_seq_map)
-                        << ", key_seq_slice: " << GetSplitNumByTensorMap(dev_matrix_shape, key_seq_map)
-                        << ", s1_split_num: " << s1_split_num_ << " when layout is TND";
+      MS_LOG_WITH_NODE(EXCEPTION, cnode_)
+        << name_ << ": Cannot split the seq-dimension of key. query_seq_slice: "
+        << GetSplitNumByTensorMap(dev_matrix_shape, query_seq_map)
+        << ", key_seq_slice: " << GetSplitNumByTensorMap(dev_matrix_shape, key_seq_map)
+        << ", s1_split_num: " << s1_split_num_ << " when layout is TND";
     }
   } else {
     if (query_batch_map.size() != 1 || query_seq_map.size() != 1) {
@@ -1003,7 +1005,7 @@ std::vector<int64_t> FlashAttentionScoreInfo::GetSplitIdAndRank() {
   auto iter = std::find(group_devices.begin(), group_devices.end(), rank);
   if (iter == group_devices.end()) {
     MS_LOG_WITH_NODE(EXCEPTION, cnode_) << "FlashAttentionScore S1 sequence parallel get split id failed. "
-                      << "rank " << rank << " not in group " << group_devices;
+                                        << "rank " << rank << " not in group " << group_devices;
   }
   int64_t split_id = iter - group_devices.begin();
   int64_t target_split_id = s1_split_num_ - split_id - 1;
@@ -1036,7 +1038,8 @@ std::tuple<int64_t, int64_t> FlashAttentionScoreInfo::GetAttentionMaskAttrs(cons
       new_next_tokens = LongAdd(new_next_tokens, -(split_num - split_id - 1) * (q_seq_length / split_num));
       break;
     default:
-      MS_LOG_WITH_NODE(EXCEPTION, cnode_) << "Invalid sparse mode " << sparse_mode_ << ", sparse mode should be one of [0, 2, 3, 4].";
+      MS_LOG_WITH_NODE(EXCEPTION, cnode_)
+        << "Invalid sparse mode " << sparse_mode_ << ", sparse mode should be one of [0, 2, 3, 4].";
   }
   return std::make_tuple(new_pre_tokens, new_next_tokens);
 }
@@ -1187,8 +1190,9 @@ void FlashAttentionScoreInfo::LoadBalanceSplitAlongSeqDim(size_t input_index, Ge
       }
       break;
     default:
-      MS_LOG_WITH_NODE(EXCEPTION, cnode_) << "Invalid input index. Only 0(query), 3(real_shift), 4(drop_mask) and 6(attn_mask)"
-                        << "support sequence dim parallel, but got " << input_index;
+      MS_LOG_WITH_NODE(EXCEPTION, cnode_)
+        << "Invalid input index. Only 0(query), 3(real_shift), 4(drop_mask) and 6(attn_mask)"
+        << "support sequence dim parallel, but got " << input_index;
   }
 }
 
@@ -1389,8 +1393,8 @@ Status FlashAttentionScoreInfo::ComputeReplaceGraphForLoadBalance(const CNodePtr
 ReplaceGraphPtr FlashAttentionScoreInfo::replace_graph(const CNodePtr &cnode) {
   if (s1_split_num_ > 1 && enable_load_balance_) {
     if (ComputeReplaceGraphForLoadBalance(cnode) != SUCCESS) {
-      MS_LOG_WITH_NODE(EXCEPTION, cnode) << name_
-                        << ": FlashAttentionScore S1 sequence parallel with load balance get replace graph failed";
+      MS_LOG_WITH_NODE(EXCEPTION, cnode)
+        << name_ << ": FlashAttentionScore S1 sequence parallel with load balance get replace graph failed";
     }
   }
   return replace_graph_;

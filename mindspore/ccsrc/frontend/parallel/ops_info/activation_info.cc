@@ -151,8 +151,8 @@ Status ActivationOther::GetAttrs() {
 std::vector<StrategyPtr> Activation::GenerateOpStrategies(int64_t stage_id) {
   std::vector<StrategyPtr> sp_vector;
   if ((inputs_shape_.size() != ACTIVATION_INPUTS_SIZE)) {
-    MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << " : Inputs shape size(" << inputs_shape_.size() << ") or outputs shape size("
-                      << outputs_shape_.size() << "is wrong.";
+    MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << " : Inputs shape size(" << inputs_shape_.size()
+                                        << ") or outputs shape size(" << outputs_shape_.size() << "is wrong.";
   }
 
   Shape input0_split(inputs_shape_[0].size(), 1);

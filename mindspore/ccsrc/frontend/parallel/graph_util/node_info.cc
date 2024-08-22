@@ -613,7 +613,8 @@ AnfNodePtr RefParameterToActualNode(const AnfNodePtr &node,
   auto sub_graph_parameters = sub_func_graph->parameters();
   auto curr_param_iter = std::find(sub_graph_parameters.begin(), sub_graph_parameters.end(), node);
   if (curr_param_iter == sub_graph_parameters.end()) {
-    MS_LOG_WITH_NODE(EXCEPTION, node_param_ptr) << "Cannot find param " << node_param_ptr->DebugString() << " in current sub_graph";
+    MS_LOG_WITH_NODE(EXCEPTION, node_param_ptr)
+      << "Cannot find param " << node_param_ptr->DebugString() << " in current sub_graph";
   }
   size_t curr_param_index = static_cast<size_t>(curr_param_iter - sub_graph_parameters.begin());
   for (const auto &node_pair : call_cnodes_map) {

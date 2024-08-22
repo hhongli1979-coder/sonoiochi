@@ -305,8 +305,9 @@ int64_t ResizeBilinearV2Info::InferOverlapLeftSizeByRankBias(int64_t rank_bias) 
   int64_t local_left_boundary = rank_bias * origin_in_w_shape_ / w_dimension_shard_num_;
 
   if (map_left_boundary > local_left_boundary) {
-    MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << ": Invalid left overlap, the rank bias is " << rank_bias << ", the map boundary is "
-                      << map_left_boundary << ", the local boundary is " << local_left_boundary;
+    MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << ": Invalid left overlap, the rank bias is " << rank_bias
+                                        << ", the map boundary is " << map_left_boundary << ", the local boundary is "
+                                        << local_left_boundary;
   }
   return local_left_boundary - map_left_boundary;
 }
@@ -323,8 +324,9 @@ int64_t ResizeBilinearV2Info::InferOverlapRightSizeByRankBias(int64_t rank_bias)
   }
 
   if (map_right_boundary < local_right_boundary) {
-    MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << ": Invalid right overlap, the rank bias is " << rank_bias << ", the map boundary is "
-                      << map_right_boundary << ", the local boundary is " << local_right_boundary;
+    MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << ": Invalid right overlap, the rank bias is " << rank_bias
+                                        << ", the map boundary is " << map_right_boundary << ", the local boundary is "
+                                        << local_right_boundary;
   }
 
   return map_right_boundary - local_right_boundary;

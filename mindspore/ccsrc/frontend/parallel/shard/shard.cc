@@ -224,8 +224,8 @@ static void SetInputLayout(const FuncGraphPtr &func_graph, const AnfNodePtr &in_
   std::vector<AnfNodePtr> input_nodes;
   GetInputNodes(func_graph, &input_nodes);
   if (input_nodes.size() != in_strategy_size) {
-    MS_LOG_WITH_NODE(EXCEPTION, in_strategy) << "Input numbers: " << input_nodes.size()
-                      << " is not equal to in_strategy numbers: " << in_strategy_size;
+    MS_LOG_WITH_NODE(EXCEPTION, in_strategy)
+      << "Input numbers: " << input_nodes.size() << " is not equal to in_strategy numbers: " << in_strategy_size;
   }
   std::vector<std::vector<int64_t>> input_strategy;
   if (need_default_strategy) {
@@ -252,12 +252,13 @@ static void SetInputLayout(const FuncGraphPtr &func_graph, const AnfNodePtr &in_
       MS_LOG_WITH_NODE(EXCEPTION, parameter) << "check device number failed";
     }
     if (!input_strategy[i].empty() && param_shape.size() != input_strategy[i].size()) {
-      MS_LOG_WITH_NODE(EXCEPTION, parameter) << "Input dimension: " << param_shape.size()
-                        << " is not equal to in_strategy dimension: " << input_strategy[i].size() << " at index " << i;
+      MS_LOG_WITH_NODE(EXCEPTION, parameter)
+        << "Input dimension: " << param_shape.size()
+        << " is not equal to in_strategy dimension: " << input_strategy[i].size() << " at index " << i;
     }
     if (!CheckShapeStrategy(input_strategy[i], param_shape)) {
-      MS_LOG_WITH_NODE(EXCEPTION, parameter) << "Check conformance between input strategy " << input_strategy[i] << "and tensor shape "
-                        << param_shape << "failed";
+      MS_LOG_WITH_NODE(EXCEPTION, parameter) << "Check conformance between input strategy " << input_strategy[i]
+                                             << "and tensor shape " << param_shape << "failed";
     }
 
     auto to_insert_nodes_set = manager->node_users()[parameter];
@@ -270,8 +271,8 @@ static void SetInputLayout(const FuncGraphPtr &func_graph, const AnfNodePtr &in_
     }
 
     if (to_insert_nodes_set.empty()) {
-      MS_LOG_WITH_NODE(EXCEPTION, parameter) << "For input: \"" << parameter->fullname_with_scope()
-                        << "\", failed to find node to insert strategy.";
+      MS_LOG_WITH_NODE(EXCEPTION, parameter)
+        << "For input: \"" << parameter->fullname_with_scope() << "\", failed to find node to insert strategy.";
     }
     for (auto &node : to_insert_nodes_set) {
       auto to_insert_cnode = node.first->cast<CNodePtr>();
@@ -392,7 +393,7 @@ static bool SetStrategyForShard(const FuncGraphPtr &root, const std::vector<AnfN
       MS_EXCEPTION_IF_NULL(func_graph);
       if (IsEmbedShardNode(func_graph) && execution_mode == kPynativeMode) {
         MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Nested use of shard (e.g shard(shard(...), ...) is not supported in "
-                          << "PyNative mode currently, | FuncGraph: " << func_graph->ToString();
+                                           << "PyNative mode currently, | FuncGraph: " << func_graph->ToString();
       }
       // get input nodes
       std::vector<AnfNodePtr> input_nodes;

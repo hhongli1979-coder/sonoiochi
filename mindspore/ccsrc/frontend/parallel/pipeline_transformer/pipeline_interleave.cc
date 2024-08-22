@@ -151,7 +151,8 @@ ValuePtr PipelineInterleave::SetMicroBatch(const AnfNodePtr &node, int64_t micro
     auto input_shape = input_tmp.at(0);
     auto slice_batch_size = input_shape.at(batch_axis);  // betch shape
     if (slice_batch_size == 0) {
-      MS_LOG_WITH_NODE(EXCEPTION, cnode) << "slice_batch_size should be a positive integer, but got " << slice_batch_size;
+      MS_LOG_WITH_NODE(EXCEPTION, cnode) << "slice_batch_size should be a positive integer, but got "
+                                         << slice_batch_size;
     }
     micro = tuple.at(batch_axis) * micro_size / slice_batch_size;  // micro-index
   } else {
@@ -170,7 +171,7 @@ ValuePtr PipelineInterleave::SetMicroBatch(const AnfNodePtr &node, int64_t micro
       micro = 1;
     } else {
       MS_LOG_WITH_NODE(EXCEPTION, make_tuple_cnode) << "Can not find the micro info, the input op of make tuple is "
-                        << GetCNodePrimitive(make_tuple_cnode->input(1))->name();
+                                                    << GetCNodePrimitive(make_tuple_cnode->input(1))->name();
     }
   }
 
@@ -1363,7 +1364,8 @@ bool IsolatedNodeAttach(const FuncGraphPtr &root, const opt::OptimizerPtr &optim
         grad_graph = grad_node->func_graph();
       } else {
         if (grad_graph != grad_node->func_graph()) {
-          MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Got Wrong Grad graph when attached Receive's grad, Maybe don't use lazy inline.";
+          MS_LOG_WITH_NODE(EXCEPTION, cnode)
+            << "Got Wrong Grad graph when attached Receive's grad, Maybe don't use lazy inline.";
         }
       }
       std::vector<AnfNodePtr> new_get_item_input = {NewValueNode(prim::kPrimTupleGetItem), grad_node,

@@ -192,7 +192,7 @@ void BindAndInitCacheTensor(const ParamMap &param_pair_list, const ParameterPtr 
     auto cache_shape = cache_tensor->shape_c();
     if (host_shape.size() != 2 && cache_shape.size() != 2 && host_shape[1] != cache_shape[1]) {
       MS_LOG_WITH_NODE(EXCEPTION, hashmap) << "Got host shape and cache shape invalid."
-                        << "host shape:" << host_shape << ", cache shape:" << cache_shape;
+                                           << "host shape:" << host_shape << ", cache shape:" << cache_shape;
     }
     auto host_data_max_size = static_cast<size_t>(host_tensor->Size());
     auto cache_data_max_size = static_cast<size_t>(cache_tensor->Size());
@@ -452,7 +452,8 @@ CNodePtrList FindSparseGatherV2WithCache(const CNodePtrList &cnodes, const Param
         if (param_set.find(param_node) != param_set.end()) {
           sparse_gather_v2_with_cache.push_back(cnodes[i]);
         } else {
-          MS_LOG_WITH_NODE(EXCEPTION, cnodes[i]) << "EmbeddingLookup can't not support cache and no cache in the same graph.";
+          MS_LOG_WITH_NODE(EXCEPTION, cnodes[i])
+            << "EmbeddingLookup can't not support cache and no cache in the same graph.";
         }
       }
     }
@@ -481,7 +482,7 @@ AnfNodePtr FindGatherV2FromSparseGatherV2(const FuncGraphPtr &graph, const AnfNo
   }
   if (gatherv2_nodes.size() != 1) {
     MS_LOG_WITH_NODE(EXCEPTION, node) << "SparseGatherV2 with cache can only used by one of gatherv2, but got "
-                      << gatherv2_nodes.size();
+                                      << gatherv2_nodes.size();
   }
   return gatherv2_nodes[0];
 }
@@ -604,7 +605,8 @@ void ReplaceNoRefToParams(const FuncGraphPtr &graph, const AnfMap &no_ref_pipe_p
     CreateControlDepend(graph, user_node.first, dynamic_assgin_status);
   }
   if (!manager->Replace(sparse_gatherv2_indices, cache_idx_param)) {
-    MS_LOG_WITH_NODE(EXCEPTION, cache_idx_param) << "cache idx param: " << cache_idx_param->DebugString() << ", replace node failed.";
+    MS_LOG_WITH_NODE(EXCEPTION, cache_idx_param)
+      << "cache idx param: " << cache_idx_param->DebugString() << ", replace node failed.";
   }
 }
 

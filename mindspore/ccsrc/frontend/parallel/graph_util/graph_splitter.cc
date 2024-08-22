@@ -136,7 +136,8 @@ AnfNodePtr CreateReplacedOutputNode(const FuncGraphPtr &func_graph, const AnfNod
     auto kernel_with_index = common::AnfAlgo::VisitKernelWithReturnType(origin_output, kIndex0);
     auto real_output = kernel_with_index.first;
     if (!IsPrimitiveCNode(real_output, prim::kPrimMakeTuple)) {
-      MS_LOG_WITH_NODE(EXCEPTION, real_output) << "Tuple output is not a MakeTuple node: " << real_output->DebugString();
+      MS_LOG_WITH_NODE(EXCEPTION, real_output)
+        << "Tuple output is not a MakeTuple node: " << real_output->DebugString();
     }
     AnfNodePtrList tuple_inputs;
     auto tuple_elements = origin_output->abstract()->cast<abstract::AbstractTuplePtr>()->elements();
@@ -582,7 +583,7 @@ void HandleHungNodes(const FuncGraphPtr &func_graph, const NodeLabels &node_labe
   MS_EXCEPTION_IF_NULL(origin_output);
   if (node_labels.count(origin_output) == 0) {
     MS_LOG_WITH_NODE(EXCEPTION, origin_output) << "The origin output node " << origin_output->fullname_with_scope()
-                      << " should have corresponding operator label.";
+                                               << " should have corresponding operator label.";
   }
   AnfNodePtr replaced_output = nullptr;
   if (node_labels.at(origin_output) != process_label) {
@@ -897,8 +898,9 @@ CNodePtr ParameterServerMode::CreateNodeWithInterProcessEdgeOnPServer(const std:
                                                                       size_t index_of_real_input,
                                                                       uint32_t total_inputs_number) {
   if (index_of_real_input >= total_inputs_number) {
-    MS_LOG_WITH_NODE(EXCEPTION, real_input) << "The index of real input for " << many_to_one_node_name << " " << index_of_real_input
-                      << " is greater or equal to worker number " << total_inputs_number;
+    MS_LOG_WITH_NODE(EXCEPTION, real_input)
+      << "The index of real input for " << many_to_one_node_name << " " << index_of_real_input
+      << " is greater or equal to worker number " << total_inputs_number;
   }
 
   // Step 1: Create multiple inputs of new node including extra nodes.
@@ -1420,7 +1422,8 @@ OperatorLabel GraphSplitter::RecursiveSetTupeGetItemLabel(const CNodePtr &tuple_
     if (NodeHasLabel(tuple_get_item_node)) {
       return node_labels_[tuple_get_item_node];
     } else {
-      MS_LOG_WITH_NODE(EXCEPTION, tuple_get_item_node) << "TupeGetItem node " << tuple_get_item_node->fullname_with_scope() << " has no lebel.";
+      MS_LOG_WITH_NODE(EXCEPTION, tuple_get_item_node)
+        << "TupeGetItem node " << tuple_get_item_node->fullname_with_scope() << " has no lebel.";
     }
   }
 
@@ -1865,8 +1868,9 @@ InterProcessEdgeLabel GraphSplitter::GenerateEdgeLabel(const AnfNodePtr &src_nod
   }
   if (!src_node_edge_label.empty() && !dst_node_edge_label.empty()) {
     if (src_node_edge_label != dst_node_edge_label) {
-      MS_LOG_WITH_NODE(EXCEPTION, src_node) << "The edge label name of src node and dst node should be same."
-                        << src_node->fullname_with_scope() << "->" << dst_node->fullname_with_scope();
+      MS_LOG_WITH_NODE(EXCEPTION, src_node)
+        << "The edge label name of src node and dst node should be same." << src_node->fullname_with_scope() << "->"
+        << dst_node->fullname_with_scope();
     }
   }
   InterProcessEdgeLabel edge_label;
@@ -1945,8 +1949,9 @@ InOutDegreeList GraphSplitter::GenerateInOutDegreeList(const std::vector<SplitGr
 
     auto segment_first_node = nodes[0];
     if (node_labels_[segment_first_node] != segment.label) {
-      MS_LOG_WITH_NODE(EXCEPTION, segment_first_node) << "Node label " << node_labels_[segment_first_node].to_string()
-                        << " is not the same as segment label " << segment.label.to_string();
+      MS_LOG_WITH_NODE(EXCEPTION, segment_first_node)
+        << "Node label " << node_labels_[segment_first_node].to_string() << " is not the same as segment label "
+        << segment.label.to_string();
     }
 
     // Prepare for adding Depend between in-degree and out-degree of this segment because the execution order should
@@ -2040,8 +2045,9 @@ void GraphSplitter::AddDependencyBetweenSegments(const InOutDegreeList &in_out_d
         // Connect fused send nodes to the output so they will not be optimized out.
         AnfNodePtr origin_output = func_graph_->output();
         if (node_labels_.count(origin_output) == 0) {
-          MS_LOG_WITH_NODE(EXCEPTION, origin_output) << "The origin output node " << origin_output->fullname_with_scope()
-                            << " should have corresponding operator label.";
+          MS_LOG_WITH_NODE(EXCEPTION, origin_output)
+            << "The origin output node " << origin_output->fullname_with_scope()
+            << " should have corresponding operator label.";
         }
 
         // If the output is not on this process, replace it with a fake output node.
@@ -2088,8 +2094,9 @@ void GraphSplitter::EliminateExtraNodes(const InterProcessOpEdgesInfo &comm_edge
     OperatorLabel send_label = node_labels_[send_node];
     OperatorLabel recv_label = node_labels_[recv_node];
     if (send_label == recv_label) {
-      MS_LOG_WITH_NODE(EXCEPTION, send_node) << "The Send and Recv must have different label. But got Send: " << send_label.to_string()
-                        << ", Recv: " << recv_label.to_string();
+      MS_LOG_WITH_NODE(EXCEPTION, send_node)
+        << "The Send and Recv must have different label. But got Send: " << send_label.to_string()
+        << ", Recv: " << recv_label.to_string();
     }
 
     if (recv_label == this_process_label_) {
@@ -2158,8 +2165,8 @@ void GraphSplitter::AddSendRecvDependency(const InterProcessOpEdgesInfo &in_degr
     AnfNodePtrList rpc_send_list;
     for (const auto &send_src_node : depended_nodes) {
       if (src_nodes_to_send_nodes.count(send_src_node) == 0) {
-        MS_LOG_WITH_NODE(EXCEPTION, send_src_node) << "Send src node " << send_src_node->fullname_with_scope()
-                          << " has no corresponding RpcSend nodes.";
+        MS_LOG_WITH_NODE(EXCEPTION, send_src_node)
+          << "Send src node " << send_src_node->fullname_with_scope() << " has no corresponding RpcSend nodes.";
       }
       const AnfNodePtrSet &rpc_send_nodes = src_nodes_to_send_nodes.at(send_src_node);
       for (const auto &rpc_send : rpc_send_nodes) {
@@ -2211,7 +2218,7 @@ void GraphSplitter::AddDependencyForSend(const FusedInterProcessOpPairMap &fused
   AnfNodePtr origin_output = func_graph_->output();
   if (node_labels_.count(origin_output) == 0) {
     MS_LOG_WITH_NODE(EXCEPTION, origin_output) << "The origin output node " << origin_output->fullname_with_scope()
-                      << " should have corresponding operator label.";
+                                               << " should have corresponding operator label.";
   }
 
   // If the output is not on this process, replace it with a fake output node.
@@ -2234,7 +2241,8 @@ void GraphSplitter::AddDependencyForSend(const FusedInterProcessOpPairMap &fused
 bool GraphSplitter::IsNodesWithSameLabel(const AnfNodePtr &node1, const AnfNodePtr &node2) {
   if (node_labels_.count(node1) == 0 || node_labels_.count(node2) == 0) {
     MS_LOG_WITH_NODE(EXCEPTION, node1) << "Either 'node1': " << node1->fullname_with_scope()
-                      << " or 'node2': " << node2->fullname_with_scope() << " is not marked with split label.";
+                                       << " or 'node2': " << node2->fullname_with_scope()
+                                       << " is not marked with split label.";
   }
   return node_labels_[node1] == node_labels_[node2];
 }

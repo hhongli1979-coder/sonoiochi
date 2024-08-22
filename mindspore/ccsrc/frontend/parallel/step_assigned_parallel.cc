@@ -56,8 +56,9 @@ static std::shared_ptr<TensorLayout> GetOutputLayoutFromCNode(const CNodePtr &cn
   OperatorInfoPtr distribute_operator = GetDistributeOperator(cnode);
   MS_EXCEPTION_IF_NULL(distribute_operator);
   if (distribute_operator->outputs_tensor_info().size() <= output_index) {
-    MS_LOG_WITH_NODE(EXCEPTION, cnode) << "outputs_tensor_info size is  " << distribute_operator->inputs_tensor_info().size()
-                      << ", must be greater than output_index  " << output_index;
+    MS_LOG_WITH_NODE(EXCEPTION, cnode) << "outputs_tensor_info size is  "
+                                       << distribute_operator->inputs_tensor_info().size()
+                                       << ", must be greater than output_index  " << output_index;
   }
   TensorInfo tensorinfo_out = distribute_operator->outputs_tensor_info()[output_index];
   TensorLayout tensorlayout_out = tensorinfo_out.tensor_layout();
@@ -110,9 +111,10 @@ static std::shared_ptr<TensorLayout> FindPrevLayout(const AnfNodePtr &node) {
     auto tuple_index = GetTupleGetItemIndex(cnode);
     auto layout_ptr = FindPrevParallelCareNodeLayout(cnode->input(1), LongToSize(tuple_index));
     if (!layout_ptr) {
-      MS_LOG_WITH_NODE(EXCEPTION, cnode) << " Failure:FindPrevLayout failed, tuple_getitem before reshape, but there does not exit a "
-                           "parallel care node "
-                           "before tuple_getitem!";
+      MS_LOG_WITH_NODE(EXCEPTION, cnode)
+        << " Failure:FindPrevLayout failed, tuple_getitem before reshape, but there does not exit a "
+           "parallel care node "
+           "before tuple_getitem!";
     }
     return layout_ptr;
   }
@@ -607,8 +609,9 @@ static void SetParallelShape(const AnfNodePtr &parameter, const std::pair<AnfNod
     MS_LOG_WITH_NODE(EXCEPTION, cnode) << "node " << cnode->DebugString() << " 's distribute_operator is nullptr";
   }
   if (LongToSize(res.second - 1) >= distribute_operator->inputs_tensor_info().size()) {
-    MS_LOG_WITH_NODE(EXCEPTION, cnode) << "The parameter index is not in inputs_tensor_info. index = " << (res.second - 1)
-                      << ", inputs_tensor_info size = " << distribute_operator->inputs_tensor_info().size();
+    MS_LOG_WITH_NODE(EXCEPTION, cnode) << "The parameter index is not in inputs_tensor_info. index = "
+                                       << (res.second - 1) << ", inputs_tensor_info size = "
+                                       << distribute_operator->inputs_tensor_info().size();
   }
   TensorInfo tensorinfo_in = distribute_operator->inputs_tensor_info()[LongToSize(res.second - 1)];
   TensorLayout tensor_layout = tensorinfo_in.tensor_layout();
@@ -733,7 +736,8 @@ static void ExtractStrategyAndInit(const CNodePtr &cnode, const PrimitivePtr &pr
 
   MS_EXCEPTION_IF_NULL(in_strategy);
   if (op_info->Init(in_strategy, out_strategy) == FAILED) {
-    MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Failure:operator " << prim->name() << " init failed" << trace::DumpSourceLines(cnode);
+    MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Failure:operator " << prim->name() << " init failed"
+                                       << trace::DumpSourceLines(cnode);
   }
 }
 

@@ -179,14 +179,15 @@ int64_t GammaInfo::ComputeOpAndPrevEdgeParameterInvolved() {
     auto prev_op_para = p_edge->prev_operator()->ComputeOpAndPrevEdgeParameterInvolved();
     if (input_index - 1 >= is_parameter_involve_.size()) {
       MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << " has input length: " << is_parameter_involve_.size()
-                        << ", but got wrong input_index: " << input_index;
+                                          << ", but got wrong input_index: " << input_index;
     }
     if (prev_op_para == 0) {
       is_parameter_involve_[input_index - 1] = false;
     } else if (prev_op_para == 1) {
       is_parameter_involve_[input_index - 1] = true;
     } else {
-      MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << " got wrong value: " << prev_op_para << ", input_index: " << input_index;
+      MS_LOG_WITH_NODE(EXCEPTION, cnode_)
+        << name_ << " got wrong value: " << prev_op_para << ", input_index: " << input_index;
     }
     p_edge->set_parameter_involve(prev_op_para);
   }

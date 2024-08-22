@@ -261,7 +261,8 @@ ValuePtr PipelineTransformer::SetMicroBatch(const AnfNodePtr &node, int64_t micr
     auto input_shape = input_tmp.at(0);
     auto slice_batch_size = input_shape.at(batch_axis);  // betch shape
     if (slice_batch_size == 0) {
-      MS_LOG_WITH_NODE(EXCEPTION, cnode) << "slice_batch_size should be a positive integer, but got " << slice_batch_size;
+      MS_LOG_WITH_NODE(EXCEPTION, cnode) << "slice_batch_size should be a positive integer, but got "
+                                         << slice_batch_size;
     }
     micro = tuple.at(batch_axis) * micro_size / slice_batch_size;  // micro-index
   } else {
@@ -281,7 +282,7 @@ ValuePtr PipelineTransformer::SetMicroBatch(const AnfNodePtr &node, int64_t micr
       micro = 1;
     } else {
       MS_LOG_WITH_NODE(EXCEPTION, make_tuple_cnode) << "can not find the micro info, the input op of make tuple is "
-                        << GetCNodePrimitive(make_tuple_cnode->input(1))->name();
+                                                    << GetCNodePrimitive(make_tuple_cnode->input(1))->name();
     }
   }
 
@@ -440,8 +441,9 @@ void PipelineTransformer::LabelMicroBatch() {
       }
       auto micro_size = int64_t(MicroSize(data_users));
       if (is_train_ && micro_size < stage_num) {
-        MS_LOG_WITH_NODE(EXCEPTION, node_first) << "The size of micro_batch must be greater than or equal to stage_num. But got the size of "
-                          << "micro_batch is " << micro_size << " and the stage_num is " << stage_num;
+        MS_LOG_WITH_NODE(EXCEPTION, node_first)
+          << "The size of micro_batch must be greater than or equal to stage_num. But got the size of "
+          << "micro_batch is " << micro_size << " and the stage_num is " << stage_num;
       }
       micro_size_ = micro_size;
       auto batch_axis = GetBatchAxisForInput(data_users);
@@ -555,7 +557,7 @@ void PipelineTransformer::BroadCastColoring() {
         if (stage > user_node_stage) {
           if (IsValueNode<FuncGraph>(user_node->input(0))) {
             MS_LOG_WITH_NODE(EXCEPTION, user_node) << "The stage setting is incorrect. PreNode's stage:" << stage
-                              << " is larger than NextNode's stage:" << user_node_stage;
+                                                   << " is larger than NextNode's stage:" << user_node_stage;
           }
           user_node->set_user_data<NodeStageInfo>(std::make_shared<NodeStageInfo>(stage));
           need_coloring = true;
@@ -655,7 +657,7 @@ OperatorInfoPtr PipelineTransformer::CreateOpInfo(const CNodePtr &cnode, int tup
   if (ExtractUserConfigLayout(attrs, op_info->inputs_shape(), op_info->outputs_shape(), &in_tensor_layouts,
                               &out_tensor_layouts) != SUCCESS) {
     MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Failure:operator " << prim->name() << " extract configured layout failed"
-                      << trace::DumpSourceLines(cnode);
+                                       << trace::DumpSourceLines(cnode);
   }
 
   if (in_tensor_layouts.empty() && out_tensor_layouts.empty()) {
@@ -717,8 +719,8 @@ AnfNodeIndexSet GetActualOpUsers(const AnfNodePtr &node, NodeUsersMap *node_user
       auto temp_params = graph->parameters();
       auto index = user_pair.second;
       if (temp_params.size() < IntToSize(index)) {
-        MS_LOG_WITH_NODE(EXCEPTION, temp_node) << "parameter: " << temp_node->DebugString() << " out of graph: " << graph->ToString()
-                          << "'s range.";
+        MS_LOG_WITH_NODE(EXCEPTION, temp_node)
+          << "parameter: " << temp_node->DebugString() << " out of graph: " << graph->ToString() << "'s range.";
       }
       temp_node = temp_params[IntToSize(index - 1)];
     } else if (IsPrimitiveCNode(cuser, prim::kPrimLoad) || IsPrimitiveCNode(cuser, prim::kPrimCast) ||
@@ -1017,7 +1019,7 @@ AnfNodePtr PipelineTransformer::FindPipelineCareNode(const AnfNodePtr &node) con
   }
   if (!IsPipelineCareNode(cnode)) {
     MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Only PipelineSplit cared node can be a border."
-                      << " border node: " << cnode->DebugString();
+                                       << " border node: " << cnode->DebugString();
   }
   return cnode->cast<AnfNodePtr>();
 }
@@ -1211,7 +1213,8 @@ AnfNodePtr PipelineTransformer::HandleParameterGraph(const AnfNodePtr &node, con
   auto use_cnode = use_node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(use_cnode);
   if (!IsValueNode<FuncGraph>(use_cnode->input(0))) {
-    MS_LOG_WITH_NODE(EXCEPTION, use_cnode) << "Parameter must be used by a graph, but got: " << use_cnode->DebugString();
+    MS_LOG_WITH_NODE(EXCEPTION, use_cnode)
+      << "Parameter must be used by a graph, but got: " << use_cnode->DebugString();
   }
   auto use_graph = GetValueNode<FuncGraphPtr>(use_cnode->input(0));
   auto use_parameter_list = use_graph->parameters();
@@ -1310,7 +1313,8 @@ void PipelineTransformer::CutBorderForNode(const FuncGraphPtr &graph, const AnfN
       continue;
     }
     if (node_stage > user_node_stage) {
-      MS_LOG_WITH_NODE(EXCEPTION, user_node) << "node_stage: " << node_stage << " must be smaller than user_node_stage: " << user_node_stage;
+      MS_LOG_WITH_NODE(EXCEPTION, user_node)
+        << "node_stage: " << node_stage << " must be smaller than user_node_stage: " << user_node_stage;
     }
   }
 }
@@ -1339,13 +1343,14 @@ AnfNodePtr PipelineTransformer::CreateZeroseOutput(const AnfNodePtr &node, size_
   auto out_shapes = GetNodeShape(node);
   if (out_shapes.size() <= index) {
     MS_LOG_WITH_NODE(EXCEPTION, node) << "the index is out of range, the size of output_shapes is " << out_shapes.size()
-                      << ", but the index is " << index;
+                                      << ", but the index is " << index;
   }
   auto out_shape = out_shapes.at(index);
   if (std::count(out_shape.cbegin(), out_shape.cend(), DYNAMIC_DIM_VAL) > 0) {
-    MS_LOG_WITH_NODE(EXCEPTION, node) << "it is not supported that loss is not a scalar in dynamic shape and pipeline parallel "
-                         "scenarios, the output shape is "
-                      << out_shape;
+    MS_LOG_WITH_NODE(EXCEPTION, node)
+      << "it is not supported that loss is not a scalar in dynamic shape and pipeline parallel "
+         "scenarios, the output shape is "
+      << out_shape;
   }
 
   // Modify output dimension when enable data parallel since only the last stage enable VirtualOutput redistribution.

@@ -1200,8 +1200,8 @@ void OperatorInfo::ChangeMakeTupleConstant(const CNodePtr &cnode, size_t make_tu
   size_t input_dim = inputs_shape_[0].size();
   auto shard_size = strategy_->GetInputDim()[0];
   if (input_dim != shard_size.size()) {
-    MS_LOG_WITH_NODE(EXCEPTION, cnode) << name_ << ": the input dim is " << input_dim << ", but the size of strategy is "
-                      << shard_size.size();
+    MS_LOG_WITH_NODE(EXCEPTION, cnode) << name_ << ": the input dim is " << input_dim
+                                       << ", but the size of strategy is " << shard_size.size();
   }
 
   auto make_tuple = cnode->input(make_tuple_index);
@@ -1218,9 +1218,10 @@ void OperatorInfo::ChangeMakeTupleConstant(const CNodePtr &cnode, size_t make_tu
       MS_EXCEPTION_IF_ZERO("shard_size", shard_size[i]);
       auto origin_value = GetValue<int64_t>(value_node);
       if (origin_value < 0 || origin_value % shard_size[i] != 0) {
-        MS_LOG_WITH_NODE(EXCEPTION, make_tuple_cnode) << name_ << ": the origin value is " << origin_value << ", can not be div by shard size "
-                          << shard_size[i] << ", the make tuple index of this op is " << make_tuple_index
-                          << ", the input index of make_tuple is " << i + 1;
+        MS_LOG_WITH_NODE(EXCEPTION, make_tuple_cnode)
+          << name_ << ": the origin value is " << origin_value << ", can not be div by shard size " << shard_size[i]
+          << ", the make tuple index of this op is " << make_tuple_index << ", the input index of make_tuple is "
+          << i + 1;
       }
       int64_t replace_value = GetValue<int64_t>(value_node) / shard_size[i];
       auto replace_value_ptr = MakeValue(replace_value);
@@ -1228,7 +1229,8 @@ void OperatorInfo::ChangeMakeTupleConstant(const CNodePtr &cnode, size_t make_tu
       auto manager = make_tuple->func_graph()->manager();
       manager->SetEdge(make_tuple, i + 1, replace_value_node);
     } else {
-      MS_LOG_WITH_NODE(EXCEPTION, make_tuple_cnode) << name_ << ": the input of make_tuple is value node but not int64, the index is " << (i + 1);
+      MS_LOG_WITH_NODE(EXCEPTION, make_tuple_cnode)
+        << name_ << ": the input of make_tuple is value node but not int64, the index is " << (i + 1);
     }
   }
 }
@@ -2349,14 +2351,15 @@ int64_t OperatorInfo::ComputeOpAndPrevEdgeParameterInvolved() {
     auto prev_op_para = p_edge->prev_operator()->ComputeOpAndPrevEdgeParameterInvolved();
     if (input_index >= is_parameter_involve_.size()) {
       MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << " has input length: " << is_parameter_involve_.size()
-                        << ", but got wrong input_index: " << input_index;
+                                          << ", but got wrong input_index: " << input_index;
     }
     if (prev_op_para == 0) {
       is_parameter_involve_[input_index] = false;
     } else if (prev_op_para == 1) {
       is_parameter_involve_[input_index] = true;
     } else {
-      MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << " got wrong value: " << prev_op_para << ", input_index: " << input_index;
+      MS_LOG_WITH_NODE(EXCEPTION, cnode_)
+        << name_ << " got wrong value: " << prev_op_para << ", input_index: " << input_index;
     }
     p_edge->set_parameter_involve(prev_op_para);
   }
@@ -2608,7 +2611,7 @@ double OperatorInfo::GetOutputsTotalSize() {
   }
   if (outputs_type_lengths_.size() != outputs_shape_.size()) {
     MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << ": Output_lengths: " << outputs_type_lengths_.size()
-                      << " do not have the same number of outputs shape: " << outputs_shape_.size();
+                                        << " do not have the same number of outputs shape: " << outputs_shape_.size();
   }
   double sum = 0.0;
   for (size_t i = 0; i < outputs_type_lengths_.size(); ++i) {

@@ -148,7 +148,8 @@ std::vector<AnfNodePtr> CreateMirrorInput(const FuncGraphPtr &root, const Operat
     auto parameters = root->parameters();
     grad_accu = GetAccuGrad(parameters, weight_name);
     if (!grad_accu && op_name == MICRO_STEP_ALL_GATHER) {
-      MS_LOG_WITH_NODE(EXCEPTION, node) << "You should define `accu_grads` when use " << op_name << " parameter:" << weight_name;
+      MS_LOG_WITH_NODE(EXCEPTION, node) << "You should define `accu_grads` when use " << op_name
+                                        << " parameter:" << weight_name;
     }
   }
 
@@ -1085,7 +1086,7 @@ Status GetDistributeOperatorFromCNode(const CNodePtr &cnode, TensorInfo *tensor_
   }
   if (!target_cnode->has_user_data<OperatorInfo>()) {
     MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Found " << cnode->fullname_with_scope() << " previous node is "
-                      << target_cnode->fullname_with_scope() << " and it has no operator info.";
+                                       << target_cnode->fullname_with_scope() << " and it has no operator info.";
   }
 
   OperatorInfoPtr distribute_operator = GetDistributeOperator(target_cnode);

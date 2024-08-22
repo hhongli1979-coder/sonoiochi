@@ -264,11 +264,13 @@ bool IsOperatorsInTwoSeparateLoops(const CNodePtr &a_cnode, const CNodePtr &b_cn
   size_t b_loop_index = 0;
   const auto &a_fullname = a_cnode->fullname_with_scope();
   if (!GetLoopIndexFromCNode(a_cnode, &a_loop_index)) {
-    MS_LOG_WITH_NODE(EXCEPTION, a_cnode) << "The operator with fullname_with_scope: " << a_fullname << " was not included in the set.";
+    MS_LOG_WITH_NODE(EXCEPTION, a_cnode) << "The operator with fullname_with_scope: " << a_fullname
+                                         << " was not included in the set.";
   }
   const auto &b_fullname = b_cnode->fullname_with_scope();
   if (!GetLoopIndexFromCNode(b_cnode, &b_loop_index)) {
-    MS_LOG_WITH_NODE(EXCEPTION, b_cnode) << "The operator with fullname_with_scope: " << b_fullname << " was not included in the set.";
+    MS_LOG_WITH_NODE(EXCEPTION, b_cnode) << "The operator with fullname_with_scope: " << b_fullname
+                                         << " was not included in the set.";
   }
   if (a_loop_index == b_loop_index) {
     return false;
@@ -529,9 +531,9 @@ Status ConstructCostGraphNodesByUniqueId(const std::vector<AnfNodePtr> &all_node
       if (single_loop && is_in_loop && (loop_to_ops[loop_index] < operators_in_forloop.size())) {
         const auto &current_op_ptr = operators_in_forloop[loop_to_ops[loop_index]];
         if (IsFindWrong(current_op_ptr, prim->name())) {
-          MS_LOG_WITH_NODE(EXCEPTION, cnode) << "The OperatorInfo: " << current_op_ptr->name()
-                            << " does not match the Prim: " << prim->name()
-                            << ". The fullname_with_scope: " << cnode->fullname_with_scope();
+          MS_LOG_WITH_NODE(EXCEPTION, cnode)
+            << "The OperatorInfo: " << current_op_ptr->name() << " does not match the Prim: " << prim->name()
+            << ". The fullname_with_scope: " << cnode->fullname_with_scope();
         }
         loop_to_ops[loop_index]++;
         cnode->set_user_data<OperatorInfo>(current_op_ptr);
@@ -569,8 +571,9 @@ Status ConstructCostGraphNodesByUniqueId(const std::vector<AnfNodePtr> &all_node
     } else {
       // Two CNODEs' UniqueIds should not be equal
       MS_LOG_WITH_NODE(EXCEPTION, cnode) << "The CNode with UniqueId: " << cnode->UniqueId()
-                        << " and UniqueIdThroughCopy: " << cnode->UniqueIdThroughCopy()
-                        << " is set OperatorInfo: " << search_cnode->second->name() << ", Primitive: " << prim->name();
+                                         << " and UniqueIdThroughCopy: " << cnode->UniqueIdThroughCopy()
+                                         << " is set OperatorInfo: " << search_cnode->second->name()
+                                         << ", Primitive: " << prim->name();
     }
   }
 
@@ -587,7 +590,7 @@ void SetOperatorToCNode(const OperatorInfoPtr &current_op_ptr, const PrimitivePt
   } else {
     if (IsFindWrong(current_op_ptr, prim->name())) {
       MS_LOG_WITH_NODE(EXCEPTION, cnode) << "The OperatorInfo: " << current_op_ptr->name()
-                        << " does not match the Prim: " << prim->name();
+                                         << " does not match the Prim: " << prim->name();
     }
 
     // Needed by rec_parser
@@ -647,9 +650,9 @@ Status ConstructCostGraphNodesByUniqueIdTC(const std::vector<AnfNodePtr> &all_no
       if (is_op_created) {
         const auto &current_op_ptr = operators_in_forloop[loop_to_ops[loop_index]];
         if (IsFindWrong(current_op_ptr, prim->name())) {
-          MS_LOG_WITH_NODE(EXCEPTION, cnode) << "The OperatorInfo: " << current_op_ptr->name()
-                            << " does not match the Prim: " << prim->name()
-                            << ". The fullname_with_scope: " << cnode->fullname_with_scope();
+          MS_LOG_WITH_NODE(EXCEPTION, cnode)
+            << "The OperatorInfo: " << current_op_ptr->name() << " does not match the Prim: " << prim->name()
+            << ". The fullname_with_scope: " << cnode->fullname_with_scope();
         }
         loop_to_ops[loop_index]++;
         cnode->set_user_data<OperatorInfo>(current_op_ptr);
@@ -714,7 +717,8 @@ void PreProcessPreCastForSP(const OperatorInfoPtr &prev_op_info, const OperatorI
     }
     prev_op_info->ClearStrategyCost();
     if (prev_op_info->SetCostUnderStrategy(cast_stra) != SUCCESS) {
-      MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Failure: operator " << prev_op_info->name() << " SetCostUnderStrategy failed";
+      MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Failure: operator " << prev_op_info->name()
+                                         << " SetCostUnderStrategy failed";
     }
     if (edge_ptr->InitEdgeCost() != SUCCESS) {
       MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Edge cost re-initialization failed.";
@@ -956,7 +960,8 @@ std::pair<OperatorInfoPtr, bool> CreateIdentityOp(const std::string &parameter_n
       auto input_element_type = node_type->cast<mindspore::TensorTypePtr>()->element();
       std::vector<size_t> type_length = {GetLengthOfDataType(input_element_type)};
       if (tmp_identity_ptr->SetInputAndOutputTypeLength(type_length, type_length) != SUCCESS) {
-        MS_LOG_WITH_NODE(EXCEPTION, target_parameter) << "Setting input and output type length for TmpIdentityInfo failed";
+        MS_LOG_WITH_NODE(EXCEPTION, target_parameter)
+          << "Setting input and output type length for TmpIdentityInfo failed";
       }
     } else {
       MS_LOG_WITH_NODE(EXCEPTION, target_parameter) << "Unknown type: " << node_type->type_name();
@@ -964,7 +969,8 @@ std::pair<OperatorInfoPtr, bool> CreateIdentityOp(const std::string &parameter_n
 
     // Generate strategies for this TmpIdentityInfo instance;
     if (tmp_identity_ptr->GenerateStrategies(0) != SUCCESS) {
-      MS_LOG_WITH_NODE(EXCEPTION, target_parameter) << "Strategy search for Operator failed : " << tmp_identity_ptr->name();
+      MS_LOG_WITH_NODE(EXCEPTION, target_parameter)
+        << "Strategy search for Operator failed : " << tmp_identity_ptr->name();
     }
   }
   return std::make_pair(tmp_identity_ptr, new_identity);
@@ -1374,7 +1380,8 @@ void CalculateMicroBatchSize(const std::shared_ptr<Graph> &graph, const FuncGrap
     graph->micro_batch_size = total_batch_size / data_user_size;
     MS_LOG(INFO) << "In the pipeline scenario, the micro_batch_size of each stage is " << graph->micro_batch_size;
   } else {
-    MS_LOG_WITH_NODE(EXCEPTION, virtual_dataset_) << "Data user size equals to 0, which could not be divided by the total batch size";
+    MS_LOG_WITH_NODE(EXCEPTION, virtual_dataset_)
+      << "Data user size equals to 0, which could not be divided by the total batch size";
   }
 }
 

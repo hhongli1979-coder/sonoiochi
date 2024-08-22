@@ -119,6 +119,11 @@ def compile_net(net: Cell, *inputs):
 
 
 def test_exception_log_with_node_1():
+    """
+    Feature: test exception log with node
+    Description: raise error and check error msg
+    Expectation: specific error python code lines can be printed
+    """
     # fork from test_manual_gatherv2.py::test_auto_parallel_error
     context.set_auto_parallel_context(parallel_mode="auto_parallel", search_mode="dynamic_programming", device_num=2,
                                       global_rank=0)
@@ -133,6 +138,11 @@ def test_exception_log_with_node_1():
 
 
 def test_exception_log_with_node_2():
+    """
+    Feature: test exception log with node
+    Description: raise error and check error msg
+    Expectation: specific error python code lines can be printed
+    """
     # fork from test_maxpool_3d.py::test_maxpool3d_valid_mode_output_shape_cannot_div_by_strategy
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = ((1, 1, 1, 8, 1),)
@@ -150,6 +160,11 @@ def test_exception_log_with_node_2():
 
 
 def test_exception_log_with_node_3():
+    """
+    Feature: test exception log with node
+    Description: raise error and check error msg
+    Expectation: specific error python code lines can be printed
+    """
     # fork from test_conv2d.py::test_conv2d_data_parallel_invalid_stride
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = ((8, 1, 1, 1), (1, 1, 1, 1))
@@ -167,6 +182,11 @@ def test_exception_log_with_node_3():
 
 
 def test_internal_exception_log_with_node_1():
+    """
+    Feature: test internal exception log with node
+    Description: raise error and check error msg
+    Expectation: specific error python code lines can be printed
+    """
     # fork from test_finegraint_micro_interleaved.py::test_interleaved_with_add_failed
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     layout = Layout((2, 4, 2), ("dp", "mp", "interleaved_parallel"))
@@ -184,6 +204,11 @@ def test_internal_exception_log_with_node_1():
 
 
 def test_internal_exception_log_with_node_2():
+    """
+    Feature: test internal exception log with node
+    Description: raise error and check error msg
+    Expectation: specific error python code lines can be printed
+    """
     # fork from test_config_layout_for_arbitrary_ops.py::test_config_layout_for_ops_not_dividable
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=4, global_rank=0)
     layout = Layout((4, 1), ("dp", "mp"))

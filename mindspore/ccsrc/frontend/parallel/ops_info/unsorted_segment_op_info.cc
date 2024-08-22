@@ -216,8 +216,8 @@ Status UnsortedSegmentOpInfo::SetCostUnderStrategy(const StrategyPtr &strategy) 
 
 std::shared_ptr<Strategies> UnsortedSegmentOpInfo::GenerateBatchStrategies() {
   if (inputs_shape_.size() != UNSORTEDSEGMENTOP_INPUTS_SIZE) {
-    MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << ": inputs shape size must be " << UNSORTEDSEGMENTOP_INPUTS_SIZE << ", but is "
-                      << inputs_shape_.size();
+    MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << ": inputs shape size must be " << UNSORTEDSEGMENTOP_INPUTS_SIZE
+                                        << ", but is " << inputs_shape_.size();
   }
   if (GetAttrs() != SUCCESS) {
     MS_LOG_WITH_NODE(EXCEPTION, cnode_) << "GetAttrs failed!";

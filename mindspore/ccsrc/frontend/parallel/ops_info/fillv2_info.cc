@@ -90,7 +90,7 @@ void FillV2Info::ReplaceDynamicInput(const CNodePtr &cnode, const Shape &strateg
   auto dynamic_node = cnode->input(kIndex1);
   if (!IsPrimitiveCNode(dynamic_node, prim::kPrimMakeTuple)) {
     MS_LOG_WITH_NODE(EXCEPTION, cnode) << name_ << "The dynamic input must be MakeTuple cnode, but got "
-                      << dynamic_node->fullname_with_scope();
+                                       << dynamic_node->fullname_with_scope();
     return;
   }
 
@@ -108,8 +108,8 @@ void FillV2Info::ReplaceDynamicInput(const CNodePtr &cnode, const Shape &strateg
     if (value_node != nullptr && value_node->isa<Int64Imm>()) {
       auto origin_ele = GetValue<int64_t>(value_node);
       if (origin_ele % strategy[i - 1] != 0) {
-        MS_LOG_WITH_NODE(EXCEPTION, cnode) << name_ << ": the origin shape is " << origin_ele << ", can not be div by shard size "
-                          << strategy[i - 1];
+        MS_LOG_WITH_NODE(EXCEPTION, cnode)
+          << name_ << ": the origin shape is " << origin_ele << ", can not be div by shard size " << strategy[i - 1];
       }
       int64_t replace_shape = origin_ele / strategy[i - 1];
       MS_LOG(INFO) << name_ << ": replace shape from " << origin_ele << " to " << replace_shape << ", the index is "
@@ -170,7 +170,8 @@ Shape FillV2Info::GetShapeFromTensor(const tensor::TensorPtr &shape_tensor) {
   }
   auto size = shape_tensor->DataSize();
   if (size <= 0) {
-    MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << ": The size of 'input_shape' must be greater than 0, but got size " << size;
+    MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << ": The size of 'input_shape' must be greater than 0, but got size "
+                                        << size;
   }
   auto dtype = shape_tensor->data_type();
   auto data = shape_tensor->data_c();
@@ -185,14 +186,14 @@ Shape FillV2Info::GetShapeFromTensor(const tensor::TensorPtr &shape_tensor) {
     return shape;
   }
   MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << ": The dtype of 'input_shape' must be int32 or int64, but got type "
-                    << TypeIdToString(dtype);
+                                      << TypeIdToString(dtype);
 }
 
 void FillV2Info::ResetInputsShape() {
   auto input_value_shape = input_value_[0];
   if (input_value_shape == nullptr) {
     MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << ": The value of input 'shape' must be a constant. "
-                      << "If you pass this value via construct, try to define its value in __init__";
+                                        << "If you pass this value via construct, try to define its value in __init__";
   }
   MS_EXCEPTION_IF_NULL(input_value_shape);
   if (input_value_shape->isa<tensor::Tensor>()) {
@@ -207,7 +208,7 @@ void FillV2Info::ResetInputsShape() {
     return;
   }
   MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << ": The type of input 'shape' must be Tensor or Tuple, but got "
-                    << input_value_shape->type()->ToString();
+                                      << input_value_shape->type()->ToString();
 }
 
 REGISTER(FillV2Info);

@@ -312,14 +312,15 @@ static void InsertRedistribution(const RedistributionOpListPtr &redistribution_o
 static void InsertGetTensorSliceOp(const Operator &op, const CNodePtr &node, const FuncGraphPtr &func_graph,
                                    int64_t pos, const std::string &instance_name) {
   if (func_graph == nullptr) {
-    MS_LOG_WITH_NODE(EXCEPTION, node) << "InsertGetTensorSliceOp: the graph is null, the instance name is " << instance_name;
+    MS_LOG_WITH_NODE(EXCEPTION, node) << "InsertGetTensorSliceOp: the graph is null, the instance name is "
+                                      << instance_name;
   }
 
   FuncGraphManagerPtr manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
   if (pos >= SizeToLong(node->size())) {
-    MS_LOG_WITH_NODE(EXCEPTION, node) << "InsertGetTensorSliceOp: pos can't be larger than node's inputs'size, the instance name is "
-                      << instance_name;
+    MS_LOG_WITH_NODE(EXCEPTION, node)
+      << "InsertGetTensorSliceOp: pos can't be larger than node's inputs'size, the instance name is " << instance_name;
   }
   // Create new node
   AnfNodePtr pre_node = node->input(LongToSize(pos));
@@ -338,8 +339,9 @@ TensorLayout GetTensorInLayoutForNewShape(const AnfNodePtr &pre_node, std::vecto
   get_item_index.erase(get_item_index.begin());
   if (tensor_info_pos != -1) {
     if (tensor_info_pos >= SizeToInt(distribute_operator->outputs_tensor_info_new().size())) {
-      MS_LOG_WITH_NODE(EXCEPTION, pre_cnode) << "The index out of range. Node: " << pre_node->DebugString() << " index: " << tensor_info_pos
-                        << " outputs_tensor_info's size: " << distribute_operator->outputs_tensor_info().size();
+      MS_LOG_WITH_NODE(EXCEPTION, pre_cnode)
+        << "The index out of range. Node: " << pre_node->DebugString() << " index: " << tensor_info_pos
+        << " outputs_tensor_info's size: " << distribute_operator->outputs_tensor_info().size();
     }
     tensorinfo_in = distribute_operator->outputs_tensor_info_new()[IntToSize(tensor_info_pos)];
   } else {
@@ -368,8 +370,9 @@ TensorLayout GetTensorInLayout(const AnfNodePtr &pre_node, std::vector<int> get_
   }
   if (get_item_index[get_item_index.size() - 1] != -1) {
     if (get_item_index[get_item_index.size() - 1] >= SizeToInt(distribute_operator->outputs_tensor_info().size())) {
-      MS_LOG_WITH_NODE(EXCEPTION, pre_cnode) << "The index out of range. Node: " << pre_node->DebugString() << " index: " << get_item_index
-                        << " outputs_tensor_info's size: " << distribute_operator->outputs_tensor_info().size();
+      MS_LOG_WITH_NODE(EXCEPTION, pre_cnode)
+        << "The index out of range. Node: " << pre_node->DebugString() << " index: " << get_item_index
+        << " outputs_tensor_info's size: " << distribute_operator->outputs_tensor_info().size();
     }
     auto tensorinfo_in =
       distribute_operator->outputs_tensor_info()[IntToSize(get_item_index[get_item_index.size() - 1])];
@@ -676,8 +679,8 @@ static void SplitTensor(const AnfNodePtr &node, const CNodePtr &next_node, int64
   // If the shape of tensor is [] or [1], no need to split it.
   Shapes shapes = GetNodeShape(node);
   if (shapes.size() != 1) {
-    MS_LOG_WITH_NODE(EXCEPTION, next_node) << "Split tensor for " << op_info->name()
-                      << ": GetNodeShape for tensor_node, output size is not 1";
+    MS_LOG_WITH_NODE(EXCEPTION, next_node)
+      << "Split tensor for " << op_info->name() << ": GetNodeShape for tensor_node, output size is not 1";
   }
   Shape shape = shapes[0];
   std::string shape_str = ShapeToString(shape);
@@ -698,8 +701,8 @@ static void SplitTensor(const AnfNodePtr &node, const CNodePtr &next_node, int64
       MS_LOG(INFO) << op_info->name() << ": no need to split tensor for index " << (index - 1);
       return;
     }
-    MS_LOG_WITH_NODE(EXCEPTION, next_node) << op_info->name() << ": The index is out of range, index is  " << (index - 1)
-                      << ", vector size is  " << inputs_info_size;
+    MS_LOG_WITH_NODE(EXCEPTION, next_node) << op_info->name() << ": The index is out of range, index is  "
+                                           << (index - 1) << ", vector size is  " << inputs_info_size;
   }
   if (op_info->inputs_tensor_info_new().empty()) {
     TensorInfo tensor_info = op_info->inputs_tensor_info()[LongToSize(index - 1)];
@@ -753,8 +756,9 @@ static void SplitTensorList(const AnfNodePtr &node, const CNodePtr &next_node, i
   MS_EXCEPTION_IF_NULL(manager);
   if (op_info->inputs_tensor_info_new().empty()) {
     if (inputs_values.size() != op_info->inputs_tensor_info().size()) {
-      MS_LOG_WITH_NODE(EXCEPTION, next_node) << "The inputs size " << inputs_values.size() << ", is not equal to inputs shape size "
-                        << op_info->inputs_tensor_info().size();
+      MS_LOG_WITH_NODE(EXCEPTION, next_node)
+        << "The inputs size " << inputs_values.size() << ", is not equal to inputs shape size "
+        << op_info->inputs_tensor_info().size();
     }
     ScopePtr scope = next_node->scope();
     MS_EXCEPTION_IF_NULL(scope);
@@ -780,8 +784,9 @@ static void SplitTensorList(const AnfNodePtr &node, const CNodePtr &next_node, i
     }
   } else {
     if (inputs_values.size() != op_info->inputs_tensor_info_new()[index - 1]->size()) {
-      MS_LOG_WITH_NODE(EXCEPTION, next_node) << "The inputs size " << inputs_values.size() << ", is not equal to inputs shape size "
-                        << op_info->inputs_tensor_info_new()[index - 1]->size();
+      MS_LOG_WITH_NODE(EXCEPTION, next_node)
+        << "The inputs size " << inputs_values.size() << ", is not equal to inputs shape size "
+        << op_info->inputs_tensor_info_new()[index - 1]->size();
     }
     auto corresponding_tensor_info = op_info->inputs_tensor_info_new()[index - 1];
     ScopePtr scope = next_node->scope();
@@ -1008,7 +1013,8 @@ static void InsertVirtualDivOp(const VirtualDivOp &virtual_div_op, const CNodePt
 static void InsertRealDivOpToNodeInput(const CNodePtr &node, int64_t scale, const string &instance_name) {
   MS_EXCEPTION_IF_NULL(node);
   if (scale == 0) {
-    MS_LOG_WITH_NODE(EXCEPTION, node) << "Find the scale value is 0, you should check the mirror operators's group size.";
+    MS_LOG_WITH_NODE(EXCEPTION, node)
+      << "Find the scale value is 0, you should check the mirror operators's group size.";
   }
   size_t node_size = node->size();
   FuncGraphPtr func_graph = node->func_graph();
@@ -1220,7 +1226,7 @@ static CNodePtr SkipTrivialNodesMoveUp(CNodePtr node) {
       node = node->input(1)->cast<CNodePtr>();
     } else {
       MS_LOG_WITH_NODE(EXCEPTION, node) << "The node " << node->fullname_with_scope()
-                        << " is a abnormal node in inserting mirror node.";
+                                        << " is a abnormal node in inserting mirror node.";
     }
   }
 }
@@ -1235,7 +1241,8 @@ static void CreateMirrorForParam(const ParameterPtr param_ptr, OperatorVector *b
     // mirror ops is covered in not fully use opt shard case
     uint32_t group_rank_size = 0;
     if (!CommManager::GetInstance().GetRankSize(opt_shard_mirror_group, &group_rank_size)) {
-      MS_LOG_WITH_NODE(EXCEPTION, param_ptr) << "Got the group size from the group " << opt_shard_mirror_group << " failed";
+      MS_LOG_WITH_NODE(EXCEPTION, param_ptr)
+        << "Got the group size from the group " << opt_shard_mirror_group << " failed";
     }
     *backward_op = CreateMirrorOps(opt_shard_mirror_group, static_cast<size_t>(group_rank_size));
   }
@@ -1434,8 +1441,8 @@ static std::pair<AnfNodePtr, int64_t> FindSubGraph(const FuncGraphPtr &graph, co
       FuncGraphPtr graph_sub = GetValueNode<FuncGraphPtr>(graph_value_node);
       auto parameters = graph_sub->parameters();
       if (LongToSize(param_pair.second - 1) >= parameters.size()) {
-        MS_LOG_WITH_NODE(EXCEPTION, param_cnode) << "The index is out of range, index is: " << (param_pair.second - 1) << ", vector size is "
-                          << parameters.size();
+        MS_LOG_WITH_NODE(EXCEPTION, param_cnode) << "The index is out of range, index is: " << (param_pair.second - 1)
+                                                 << ", vector size is " << parameters.size();
       }
       std::pair<AnfNodePtr, int64_t> res = FindSubGraph(graph_sub, parameters[LongToSize(param_pair.second - 1)]);
       if (res.first != nullptr) {
@@ -1654,8 +1661,9 @@ static std::string SetParallelShape(const AnfNodePtr &parameter, const std::pair
   TensorLayout tensor_layout;
   if (distribute_operator->inputs_tensor_info_new().empty()) {
     if (LongToSize(res.second - 1) >= distribute_operator->inputs_tensor_info().size()) {
-      MS_LOG_WITH_NODE(EXCEPTION, cnode) << "The parameter index is not in inputs_tensor_info. index = " << (res.second - 1)
-                        << ", inputs_tensor_info size = " << distribute_operator->inputs_tensor_info().size();
+      MS_LOG_WITH_NODE(EXCEPTION, cnode) << "The parameter index is not in inputs_tensor_info. index = "
+                                         << (res.second - 1) << ", inputs_tensor_info size = "
+                                         << distribute_operator->inputs_tensor_info().size();
     }
     TensorInfo tensorinfo_in = distribute_operator->inputs_tensor_info()[LongToSize(res.second - 1)];
     tensor_layout = tensorinfo_in.tensor_layout();
@@ -1669,7 +1677,8 @@ static std::string SetParallelShape(const AnfNodePtr &parameter, const std::pair
     }
     if (tensorinfo_in->is_list()) {
       if (idx == -1) {
-        MS_LOG_WITH_NODE(EXCEPTION, cnode) << "The input of " << distribute_operator->name() << " is a list, but idx is -1.";
+        MS_LOG_WITH_NODE(EXCEPTION, cnode)
+          << "The input of " << distribute_operator->name() << " is a list, but idx is -1.";
       }
       tensor_layout = tensorinfo_in->GetElement(res.second - 1)->GetValue().tensor_layout();
     } else {
@@ -1709,7 +1718,8 @@ static std::string SetParallelShape(const AnfNodePtr &parameter, const std::pair
   ParameterPtr parameter_ptr = parameter->cast<ParameterPtr>();
   MS_EXCEPTION_IF_NULL(parameter_ptr);
   if (tensor_layout.IsInterleavedParallel()) {
-    MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, cnode) << "parameter " << parameter->ToString() << " can not set to interleaved parallel";
+    MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, cnode)
+      << "parameter " << parameter->ToString() << " can not set to interleaved parallel";
   }
   parameter_ptr->set_user_data<TensorLayout>(std::make_shared<TensorLayout>(tensor_layout));
   if (ParallelContext::GetInstance()->direct_split() && parameter_ptr->has_default()) {
@@ -2019,8 +2029,8 @@ static void ExtractStrategyAndInit(const CNodePtr &cnode, const PrimitivePtr &pr
   std::vector<std::shared_ptr<TensorLayout>> out_tensor_layouts;
   if (ExtractUserConfigLayout(attrs, op_info->inputs_shape(), op_info->outputs_shape(), &in_tensor_layouts,
                               &out_tensor_layouts) != SUCCESS) {
-    MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, cnode) << "Failure:operator " << prim->name() << " extract configured layout failed"
-                      << trace::DumpSourceLines(cnode);
+    MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, cnode)
+      << "Failure:operator " << prim->name() << " extract configured layout failed" << trace::DumpSourceLines(cnode);
   }
   if (in_tensor_layouts.empty() && out_tensor_layouts.empty()) {
     bool load_strategy_from_ckpt =
@@ -2048,7 +2058,8 @@ static void ExtractStrategyAndInit(const CNodePtr &cnode, const PrimitivePtr &pr
     MS_LOG_WITH_NODE(EXCEPTION, cnode) << "check layout for dynamic shape failed";
   }
   if (op_info->Init(in_strategy, out_strategy, in_tensor_layouts, out_tensor_layouts) == FAILED) {
-    MS_LOG(EXCEPTION) << "Failure:operator " << prim->name() << " init failed" << trace::DumpSourceLines(cnode);
+    MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Failure:operator " << prim->name() << " init failed"
+                                       << trace::DumpSourceLines(cnode);
   }
 }
 
@@ -2199,20 +2210,22 @@ static std::shared_ptr<TensorLayout> GetOutputLayoutFromCNode(const CNodePtr &cn
   TensorLayout tensorlayout_out;
   if (distribute_operator->outputs_tensor_info_new().empty()) {
     if (distribute_operator->outputs_tensor_info().size() <= output_index) {
-      MS_LOG_WITH_NODE(EXCEPTION, cnode) << "outputs_tensor_info size is  " << distribute_operator->outputs_tensor_info().size()
-                        << ", must be greater than output_index  " << output_index;
+      MS_LOG_WITH_NODE(EXCEPTION, cnode) << "outputs_tensor_info size is  "
+                                         << distribute_operator->outputs_tensor_info().size()
+                                         << ", must be greater than output_index  " << output_index;
     }
     TensorInfo tensorinfo_out = distribute_operator->outputs_tensor_info()[output_index];
     tensorlayout_out = tensorinfo_out.tensor_layout();
   } else {
     if (distribute_operator->outputs_tensor_info_new().size() <= output_index) {
-      MS_LOG_WITH_NODE(EXCEPTION, cnode) << "outputs_tensor_info size is  " << distribute_operator->outputs_tensor_info_new().size()
-                        << ", must be greater than output_index  " << output_index;
+      MS_LOG_WITH_NODE(EXCEPTION, cnode) << "outputs_tensor_info size is  "
+                                         << distribute_operator->outputs_tensor_info_new().size()
+                                         << ", must be greater than output_index  " << output_index;
     }
     auto tensorinfo_out = distribute_operator->outputs_tensor_info_new()[output_index];
     if (tensorinfo_out->is_list()) {
       MS_LOG_WITH_NODE(EXCEPTION, cnode) << "For " << cnode->DebugString() << ": the " << output_index
-                        << " out tensorinfo is a list, which does not support yet";
+                                         << " out tensorinfo is a list, which does not support yet";
     }
     tensorlayout_out = tensorinfo_out->GetValue().tensor_layout();
   }
@@ -2352,9 +2365,10 @@ std::shared_ptr<TensorLayout> FindPrevLayout(const AnfNodePtr &node, bool *is_in
     }
     auto layout_ptr = FindPrevParallelCareNodeLayout(cnode->input(1), LongToSize(tuple_index));
     if (!layout_ptr) {
-      MS_LOG_WITH_NODE(EXCEPTION, cnode) << " Failure:FindPrevLayout failed, tuple_getitem before reshape, but there does not exit a "
-                           "parallel care node "
-                           "before tuple_getitem!";
+      MS_LOG_WITH_NODE(EXCEPTION, cnode)
+        << " Failure:FindPrevLayout failed, tuple_getitem before reshape, but there does not exit a "
+           "parallel care node "
+           "before tuple_getitem!";
     }
     return layout_ptr;
   }
@@ -2520,7 +2534,8 @@ static TensorLayouts GetLossNodeGradOutputLayout(const LossNodeInfo &node_info) 
                << node_info.dout_index;
 
   if ((op_output_size == 0) || (op_output_size <= LongToSize(node_info.dout_index))) {
-    MS_LOG_WITH_NODE(EXCEPTION, loss_cnode) << "The index is  " << node_info.dout_index << ", but the size of outputs is  " << op_output_size;
+    MS_LOG_WITH_NODE(EXCEPTION, loss_cnode)
+      << "The index is  " << node_info.dout_index << ", but the size of outputs is  " << op_output_size;
   }
 
   if (!node_info.has_tuple_getitem && (op_output_size > 1)) {
@@ -2559,8 +2574,9 @@ static void SplitSens(const CNodePtr &grad_sens_node, const TensorLayout &loss_g
   bool multi_split = std::any_of(loss_tensor_map.begin(), loss_tensor_map.end(),
                                  [](const auto &tensor_map) { return tensor_map.size() != 1; });
   if ((loss_shape != sens_shape) && !multi_split) {
-    MS_LOG_WITH_NODE(EXCEPTION, grad_sens_node) << "The shape of sens is not equal to loss output, it is unsupported now. Sens shape is "
-                      << ShapeToString(sens_shape) << ", loss shape is " << ShapeToString(loss_shape);
+    MS_LOG_WITH_NODE(EXCEPTION, grad_sens_node)
+      << "The shape of sens is not equal to loss output, it is unsupported now. Sens shape is "
+      << ShapeToString(sens_shape) << ", loss shape is " << ShapeToString(loss_shape);
   }
   MS_LOG(INFO) << "The shape of sens is " << ShapeToString(sens_shape) << ", split it.";
 
@@ -2596,7 +2612,8 @@ static void SplitSens(const CNodePtr &grad_sens_node, const TensorLayout &loss_g
     if (is_dynamic) {
       return;
     }
-    MS_LOG_WITH_NODE(EXCEPTION, grad_sens_node) << "The type of sens node is not Tensor or Parameter or CNode, it is unsupported now.";
+    MS_LOG_WITH_NODE(EXCEPTION, grad_sens_node)
+      << "The type of sens node is not Tensor or Parameter or CNode, it is unsupported now.";
   }
 
   // Use _GetTensorSlice operator to split the sens tensor
@@ -3293,9 +3310,10 @@ static void InsertAllReduceForNormValue(const AnfNodePtr &res_node) {
   auto cur_stage_rank_list = g_device_manager->GetDeviceListInThisStage();
   Group cur_stage_device_list;
   if (g_device_manager->CreateGroup(cur_stage_rank_list, &cur_stage_device_list) != SUCCESS) {
-    MS_LOG_WITH_NODE(EXCEPTION, sqrt_node) << "Create the communication group for allreduce in calculating global norm failed, "
-                         "the rank_list is: "
-                      << cur_stage_rank_list;
+    MS_LOG_WITH_NODE(EXCEPTION, sqrt_node)
+      << "Create the communication group for allreduce in calculating global norm failed, "
+         "the rank_list is: "
+      << cur_stage_rank_list;
   }
   InsertAllReduceToNodeInput(sqrt_node->cast<CNodePtr>(), cur_stage_device_list.name(), PARALLEL_GLOBALNORM);
   MS_LOG(INFO) << "Insert the AllReduce for global norm value in stages succeed.";
@@ -3304,9 +3322,10 @@ static void InsertAllReduceForNormValue(const AnfNodePtr &res_node) {
     auto ranks_between_stages = g_device_manager->GetDeviceListBetweenStage();
     Group group_between_stages;
     if (g_device_manager->CreateGroup(ranks_between_stages, &group_between_stages) != SUCCESS) {
-      MS_LOG_WITH_NODE(EXCEPTION, sqrt_node) << "Create the communication group for allreduce in calculating global norm "
-                           "with pipeline parallel failed, the rank_list is: "
-                        << cur_stage_rank_list;
+      MS_LOG_WITH_NODE(EXCEPTION, sqrt_node)
+        << "Create the communication group for allreduce in calculating global norm "
+           "with pipeline parallel failed, the rank_list is: "
+        << cur_stage_rank_list;
     }
     InsertAllReduceToNodeInput(sqrt_node->cast<CNodePtr>(), group_between_stages.name(), PARALLEL_GLOBALNORM_BETWEEN);
   }
@@ -3456,7 +3475,8 @@ static void MoveMicroMirrorOutCallFunc(const FuncGraphPtr &root) {
     auto sub_graph_parameters = sub_func_graph->parameters();
     auto curr_param_iter = std::find(sub_graph_parameters.begin(), sub_graph_parameters.end(), param_anf_node);
     if (curr_param_iter == sub_graph_parameters.end()) {
-      MS_LOG_WITH_NODE(EXCEPTION, param_anf_node) << "Cannot find param " << param_anf_node->DebugString() << " in current sub_graph";
+      MS_LOG_WITH_NODE(EXCEPTION, param_anf_node)
+        << "Cannot find param " << param_anf_node->DebugString() << " in current sub_graph";
     }
     size_t curr_param_index = static_cast<size_t>(curr_param_iter - sub_graph_parameters.begin());
     AnfNodePtr call_nodes_common_param_input = nullptr;
