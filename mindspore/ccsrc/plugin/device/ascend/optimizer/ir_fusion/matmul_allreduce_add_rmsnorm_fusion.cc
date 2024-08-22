@@ -71,6 +71,9 @@ CNodePtr MatMulAllReduceAddRmsNormFusion::CreateMatMulAllReduceAddRmsNormNode(co
   MS_EXCEPTION_IF_NULL(allreduce_cnode);
   auto allreduce_prim = GetCNodePrimitive(allreduce_cnode);
   auto group_ptr = allreduce_prim->GetAttr(kAttrNameGroup);
+  auto group_str = GetValue<std::string>(group_ptr);
+  MS_LOG(WARNING) << "group_str: ";
+  MS_LOG(WARNING) << group_str;
   auto reduceOp_ptr = allreduce_prim->GetAttr(kAttrNameOp);
   auto group = CreateValueNodeWithKernelInfo(func_graph, group_ptr);
   auto reduceOp = CreateValueNodeWithKernelInfo(func_graph, reduceOp_ptr);
