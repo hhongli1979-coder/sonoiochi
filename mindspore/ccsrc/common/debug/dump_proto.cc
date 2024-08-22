@@ -15,15 +15,27 @@
  */
 #include "include/common/debug/dump_proto.h"
 #include <algorithm>
+#include <cstddef>
 #include <fstream>
 #include <map>
 #include <memory>
+#include <string>
 #include <utility>
 #include <vector>
+#include "abstract/abstract_value.h"
 #include "google/protobuf/util/json_util.h"
+#include "google/protobuf/text_format.h"
+#include "include/common/utils/anfalgo.h"
+#include "include/common/utils/utils.h"
+#include "ir/anf.h"
+#include "ir/func_graph.h"
+#include "ir/scalar.h"
+#include "ir/value.h"
 #include "proto/anf_ir.pb.h"
 #include "proto/mind_ir.pb.h"
+#include "proto/onnx.pb.h"
 #include "ir/graph_utils.h"
+#include "utils/log_adapter.h"
 #include "utils/ms_context.h"
 #include "utils/symbolic.h"
 #include "include/common/debug/anf_dump_utils.h"
@@ -635,4 +647,557 @@ void DumpIRProto(const FuncGraphPtr &, const std::string &) {
                   << "please recompile source to enable it. See help of building script.";
 }
 #endif
+
+class MsOnnxSubGraph {
+ public:
+  MsOnnxSubGraph(const FuncGraphPtr &func_graph, onnx::GraphProto *graph_proto, bool is_top = false)
+      : func_graph_(func_graph), graph_proto_(graph_proto) {
+    if (is_top) {
+      param_index_ = 0;
+    }
+  }
+  ~MsOnnxSubGraph() = default;
+
+  void ExportFuncGraph(bool export_inputs = true);
+
+ private:
+  void ExportInputs();
+  std::pair<std::string, onnx::NodeProto *> ExportPrimNode(const CNodePtr &node);
+  std::pair<std::string, onnx::NodeProto *> ExportCallNode(const CNodePtr &node);
+  std::pair<std::string, onnx::NodeProto *> ExportCNode(const CNodePtr &node);
+
+  std::string GetNodeInputName(const AnfNodePtr &node);
+
+  void ExportOutput(const AnfNodePtr &return_arg);
+
+  void ExportNodes();
+
+  static onnx::TensorProto_DataType GetOnnxDataType(TypeId type_id);
+  static void SetOpDtypeShape(onnx::NodeProto *, const AnfNodePtr &node);
+  static void SetValueInfoType(const AnfNodePtr &node, onnx::ValueInfoProto *const value_proto);
+  static void SetValueType(const AbstractBasePtr &abs_base, onnx::TypeProto *const type_proto);
+  static void ConvertTupleToTensor(const ValuePtr &value, onnx::TensorProto *tensor_proto);
+  static void SetTensorData(const ValuePtr &value, onnx::TensorProto *tensor_proto, bool is_param = false);
+  static void SetAttrValue(const ValuePtr &value, onnx::AttributeProto *onnx_attr);
+
+  std::string GenerateUniqueParameterName(const ParameterPtr &node) {
+    return std::string("%para") + std::to_string(++param_index_) + "_" + node->ToString();
+  }
+
+  std::string GenerateUniqueCNodeName() { return std::string("%") + std::to_string(node_index_++); }
+
+  std::string GenerateUniqueConstantName() { return std::string("c") + std::to_string(const_index_++); }
+
+  const FuncGraphPtr func_graph_ = nullptr;
+  onnx::GraphProto *graph_proto_ = nullptr;
+  // intermediate data
+  std::map<AnfNodePtr, std::string> node_map_;
+  size_t node_index_ = 0;
+  size_t const_index_ = 0;
+  static size_t param_index_;
+};
+
+size_t MsOnnxSubGraph::param_index_ = 0;
+
+void MsOnnxSubGraph::ExportFuncGraph(bool export_inputs) {
+  MS_LOG(INFO) << "Begin exporting onnx model for graph " << func_graph_->ToString();
+
+  // set graph name
+  graph_proto_->set_name(func_graph_->ToString());
+
+  // export inputs if graph is not inlined
+  if (export_inputs) {
+    ExportInputs();
+  }
+
+  // export computational nodes and output nodes
+  ExportNodes();
+
+  MS_LOG(INFO) << "End exporting onnx model for graph " << func_graph_->ToString();
+}
+
+void MsOnnxSubGraph::ExportInputs() {
+  for (auto &param : func_graph_->parameters()) {
+    const ParameterPtr param_ptr = dyn_cast<Parameter>(param);
+    if (param_ptr == nullptr) {
+      MS_LOG(EXCEPTION) << "Parameter '" << param->ToString() << "' could not cast to parameter.";
+    }
+
+    std::string name = GenerateUniqueParameterName(param_ptr);
+    node_map_[param_ptr] = name;
+
+    // in order to simplify display of graph, do not add weight to graph's input list
+    if (param_ptr->has_default()) {
+      continue;
+    }
+
+    // set onnx input.
+    onnx::ValueInfoProto *input_proto = graph_proto_->add_input();
+    input_proto->set_name(name);
+    SetValueInfoType(param_ptr, input_proto);
+  }
+}
+
+std::pair<std::string, onnx::NodeProto *> MsOnnxSubGraph::ExportPrimNode(const CNodePtr &node) {
+  auto prim = common::AnfAlgo::GetCNodePrimitive(node);
+  MS_EXCEPTION_IF_NULL(prim);
+
+  auto node_name = GenerateUniqueCNodeName();
+  onnx::NodeProto *node_proto = graph_proto_->add_node();
+  node_proto->set_name(node_name);
+  node_proto->set_op_type(std::string("ms:") + prim->name());
+
+  // Set inputs
+  size_t beg_idx = (prim->name() == prim::kPrimPartial->name() ? kIndex2 : kIndex1);
+  for (size_t idx = beg_idx; idx < node->inputs().size(); ++idx) {
+    auto &input = node->inputs()[idx];
+    auto input_name = GetNodeInputName(input);
+    node_proto->add_input(input_name);
+  }
+
+  // Set outputs
+  node_proto->add_output(node_name);
+
+  if (prim->name() == prim::kPrimPartial->name()) {
+    if (node->inputs().size() < kIndex2 || !IsValueNode<FuncGraph>(node->inputs()[kIndex1])) {
+      MS_LOG(EXCEPTION) << "The 1st input of Partial must be a FuncGraph";
+    }
+    FuncGraphPtr fg = GetValueNode<FuncGraphPtr>(node->inputs()[kIndex1]);
+    onnx::AttributeProto *onnx_attr_proto = node_proto->add_attribute();
+    onnx_attr_proto->set_name("graph");
+    onnx_attr_proto->set_type(onnx::AttributeProto_AttributeType_GRAPH);
+
+    MsOnnxSubGraph sub_graph(fg, onnx_attr_proto->mutable_g());
+    sub_graph.ExportFuncGraph();
+  }
+
+  // dump primitive attributes
+  for (auto &[attr_name, attr_value] : prim->attrs()) {
+    onnx::AttributeProto *onnx_attr_proto = node_proto->add_attribute();
+    onnx_attr_proto->set_name(std::string("prim:") + attr_name);
+    SetAttrValue(attr_value, onnx_attr_proto);
+  }
+
+  return std::pair{node_name, node_proto};
+}
+
+std::pair<std::string, onnx::NodeProto *> MsOnnxSubGraph::ExportCallNode(const CNodePtr &node) {
+  auto op = node->input(kIndex0);
+  MS_EXCEPTION_IF_NULL(op);
+  size_t input_idx = 0;
+
+  if (IsValueNode<FuncGraph>(op)) {
+    input_idx = 1;
+  } else if (op->isa<ValueNode>()) {
+    MS_LOG(EXCEPTION) << "Need to process call op is non-graph value node: " << op->ToString();
+  } else {
+    // op is a CNode or a parameter
+  }
+
+  // Get input first, because input maybe valuenode which need create constant node
+  std::vector<std::string> input_list;
+  // for (const auto &input : node->inputs()) {
+  for (size_t idx = input_idx; idx < node->inputs().size(); ++idx) {
+    auto &input = node->inputs()[idx];
+    auto input_name = GetNodeInputName(input);
+    input_list.push_back(input_name);
+  }
+
+  auto node_name = GenerateUniqueCNodeName();
+
+  onnx::NodeProto *node_proto = graph_proto_->add_node();
+  node_proto->set_name(node_name /*+ op_convert_info.onnx_type()*/);
+  node_proto->set_op_type(std::string("ms:") + (IsValueNode<FuncGraph>(op) ? "FunCall" : "PtrCall"));
+
+  // Set outputs
+  node_proto->add_output(node_name);
+
+  // Set inputs
+  for (const auto &input_name : input_list) {
+    node_proto->add_input(input_name);
+  }
+
+  if (IsValueNode<FuncGraph>(op)) {
+    FuncGraphPtr fg = GetValueNode<FuncGraphPtr>(op);
+    onnx::AttributeProto *onnx_attr_proto = node_proto->add_attribute();
+    onnx_attr_proto->set_name("graph");
+    onnx_attr_proto->set_type(onnx::AttributeProto_AttributeType_GRAPH);
+
+    MsOnnxSubGraph sub_graph(fg, onnx_attr_proto->mutable_g());
+    sub_graph.ExportFuncGraph();
+  }
+
+  return std::pair{node_name, node_proto};
+}
+
+/**
+ * AnfNode
+ * +-- CNode
+ * +-- ANode
+ * |   +-- Parameter
+ * |   `-- ValueNode
+ */
+void MsOnnxSubGraph::ExportNodes() {
+  constexpr size_t kIndex1 = 1;
+  std::vector<AnfNodePtr> nodes = TopoSort(func_graph_->get_return(), SuccIncoming, AlwaysInclude);
+
+  for (const AnfNodePtr &node : nodes) {
+    if (!node->isa<CNode>()) {
+      continue;
+    }
+
+    auto cnode = node->cast<CNodePtr>();
+    if (cnode == func_graph_->get_return()) {
+      ExportOutput(cnode->input(kIndex1));
+      continue;
+    }
+
+    auto [node_name, node_proto] = ExportCNode(cnode);
+    // dump cnode attributes
+    for (auto &[attr_name, attr_value] : cnode->attrs()) {
+      onnx::AttributeProto *onnx_attr_proto = node_proto->add_attribute();
+      onnx_attr_proto->set_name(std::string("node:") + attr_name);
+      SetAttrValue(attr_value, onnx_attr_proto);
+    }
+
+    // dump cnode primal attributes
+    for (auto &[attr_name, attr_value] : cnode->attrs()) {
+      onnx::AttributeProto *onnx_attr_proto = node_proto->add_attribute();
+      onnx_attr_proto->set_name(std::string("node_primal:") + attr_name);
+      SetAttrValue(attr_value, onnx_attr_proto);
+    }
+
+    // set cnode name
+    onnx::AttributeProto *cnode_name_proto = node_proto->add_attribute();
+    cnode_name_proto->set_name(std::string("cnode_name"));
+    cnode_name_proto->set_type(onnx::AttributeProto_AttributeType_STRING);
+    cnode_name_proto->set_s(node_name + "(" + cnode->ToString() + ")");
+
+    // set scope name
+    onnx::AttributeProto *scope_name_proto = node_proto->add_attribute();
+    scope_name_proto->set_name(std::string("scope_name"));
+    scope_name_proto->set_type(onnx::AttributeProto_AttributeType_STRING);
+    scope_name_proto->set_s(cnode->fullname_with_scope());
+  }
+}
+
+std::pair<std::string, onnx::NodeProto *> MsOnnxSubGraph::ExportCNode(const CNodePtr &node) {
+  if (node->inputs().size() < 1) {
+    MS_LOG(EXCEPTION) << "Inputs of apply node is empty";
+  }
+
+  if (common::AnfAlgo::IsCallNode(node)) {
+    auto node_info = ExportCallNode(node->cast<CNodePtr>());
+    SetOpDtypeShape(node_info.second, node);
+    node_map_[node] = node_info.first;
+    return node_info;
+  }
+
+  AnfNodePtr op = node->inputs()[kIndex0];
+  MS_EXCEPTION_IF_NULL(op);
+  if (!IsValueNode<Primitive>(op)) {
+    MS_LOG(EXCEPTION) << "Need to support export node with type " << op->type_name();
+  }
+
+  auto [node_name, node_proto] = ExportPrimNode(node);
+  node_map_[node] = node_name;
+
+  SetOpDtypeShape(node_proto, node);
+  return {node_name, node_proto};
+}
+
+std::string MsOnnxSubGraph::GetNodeInputName(const AnfNodePtr &node) {
+  auto iter = node_map_.find(node);
+  if (iter != node_map_.end()) {
+    if (node->isa<Parameter>() && node->cast<ParameterPtr>()->has_default()) {
+      auto param = dyn_cast<Parameter>(node);
+      auto node_name = GenerateUniqueParameterName(param);
+
+      onnx::TensorProto *initializer_proto = graph_proto_->add_initializer();
+      initializer_proto->set_name(node_name);
+      SetTensorData(param->default_param(), initializer_proto, true);
+
+      node_map_[node] = node_name;
+      return node_name;
+    }
+
+    return iter->second;
+  }
+
+  if (node->isa<CNode>() || (node->isa<Parameter>() && !node->cast<ParameterPtr>()->has_default())) {
+    MS_LOG(EXCEPTION) << "Can not find node '" << node->DebugString() << "' in node_map";
+  }
+
+  // for ValueNode or Parameter with default input, create an initializer
+  // same value can be used in several subgraphs, so create initializers in root graph
+  if (node->isa<ValueNode>()) {
+    auto node_name = GenerateUniqueConstantName();
+    auto value = node->cast<ValueNodePtr>()->value();
+
+    onnx::TensorProto *initializer_proto = graph_proto_->add_initializer();
+    initializer_proto->set_name(node_name);
+    SetTensorData(value, initializer_proto);
+
+    node_map_[node] = node_name;
+    return node_name;
+  }
+
+  MS_LOG(EXCEPTION) << "Unexpected node type " << node->type_name();
+}
+
+void MsOnnxSubGraph::ExportOutput(const AnfNodePtr &arg) {
+  auto arg_name = GetNodeInputName(arg);
+  onnx::ValueInfoProto *output_proto = graph_proto_->add_output();
+  output_proto->set_name(arg_name);
+  SetValueInfoType(arg, output_proto);
+}
+
+void MsOnnxSubGraph::SetValueInfoType(const AnfNodePtr &node, onnx::ValueInfoProto *const value_proto) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto abs_base = node->abstract();
+  if (abs_base->isa<abstract::AbstractTensor>() || abs_base->isa<abstract::AbstractSequence>()) {
+    SetValueType(abs_base, value_proto->mutable_type());
+  } else {
+    MS_LOG(WARNING) << "Not set value info for node " << node->DebugString() << " of type " << abs_base->ToString();
+  }
+}
+
+void MsOnnxSubGraph::SetValueType(const AbstractBasePtr &abs_base, onnx::TypeProto *const type_proto) {
+  if (abs_base->isa<abstract::AbstractTensor>()) {
+    auto abs_tensor = abs_base->cast<abstract::AbstractTensorPtr>();
+    auto dtype = GetOnnxDataType(abs_tensor->element()->BuildType()->type_id());
+    auto shape = abs_tensor->shape();
+
+    abstract::ShapePtr output_shape;
+    if (shape->isa<abstract::Shape>()) {
+      output_shape = dyn_cast<abstract::Shape>(shape);
+    } else {
+      MS_LOG(EXCEPTION) << "Unsupported shape: " << shape->ToString();
+    }
+
+    type_proto->mutable_tensor_type()->set_elem_type(dtype);
+    auto *shape_proto = type_proto->mutable_tensor_type()->mutable_shape();
+
+    for (const auto dim : output_shape->shape()) {
+      shape_proto->add_dim()->set_dim_value(dim);
+    }
+  } else if (abs_base->isa<abstract::AbstractSequence>()) {
+    auto abs_seq = abs_base->cast<abstract::AbstractSequencePtr>();
+    if (abs_seq->dynamic_len()) {
+      MS_LOG(WARNING) << "Ignore dynamic len " << abs_base->ToString();
+    } else {
+      for (size_t i = 0; i < abs_seq->size(); ++i) {
+        SetValueType((*abs_seq)[i], type_proto->mutable_sequence_type()->mutable_elem_type());
+        // NOTE: suppose all elelments type are same
+        break;
+      }
+    }
+  }
+}
+
+onnx::TensorProto_DataType MsOnnxSubGraph::GetOnnxDataType(TypeId type_id) {
+  // clang-format off
+  static mindspore::HashMap<int, onnx::TensorProto_DataType> type_map = {
+    {kNumberTypeBool, onnx::TensorProto_DataType_BOOL},
+    {kNumberTypeInt8, onnx::TensorProto_DataType_INT8},
+    {kNumberTypeInt16, onnx::TensorProto_DataType_INT16},
+    {kNumberTypeInt32, onnx::TensorProto_DataType_INT32},
+    {kNumberTypeInt64, onnx::TensorProto_DataType_INT64},
+    {kNumberTypeUInt8, onnx::TensorProto_DataType_UINT8},
+    {kNumberTypeUInt16, onnx::TensorProto_DataType_UINT16},
+    {kNumberTypeUInt32, onnx::TensorProto_DataType_UINT32},
+    {kNumberTypeUInt64, onnx::TensorProto_DataType_UINT64},
+    {kNumberTypeFloat16, onnx::TensorProto_DataType_FLOAT16},
+    {kNumberTypeFloat32, onnx::TensorProto_DataType_FLOAT},
+    {kNumberTypeFloat64, onnx::TensorProto_DataType_DOUBLE},
+  };
+  // clang-format on
+
+  auto iter = type_map.find(type_id);
+  if (iter == type_map.end()) {
+    MS_LOG(EXCEPTION) << "Convert type error, unsupported type " << type_id;
+  }
+
+  return iter->second;
+}
+
+void MsOnnxSubGraph::ConvertTupleToTensor(const ValuePtr &value, onnx::TensorProto *const tensor_proto) {
+  auto tuple_ptr = dyn_cast<ValueTuple>(value);
+  MS_EXCEPTION_IF_NULL(tuple_ptr);
+  if (tuple_ptr->size() == 0) {
+    // NOTE: warning
+    MS_LOG(INFO) << "Convert tuple to tensor fail, the size of converted tuple is 0.";
+    return;
+  }
+
+  ValuePtr first_element = (*tuple_ptr)[0];
+  if (!first_element->isa<Scalar>()) {  // For non-scalars x->type() contains nullptr
+    MS_LOG(EXCEPTION) << "Expected tuple elements to be scalars. Got: " << value->ToString();
+  }
+  auto type_id = first_element->type()->type_id();
+  for (size_t i = 1; i < tuple_ptr->size(); ++i) {
+    const auto element_type = (*tuple_ptr)[i]->type();
+    if (element_type == nullptr || element_type->type_id() != type_id) {
+      MS_LOG(EXCEPTION) << "Convert tuple to tensor fail, type of tuple elements is not same.";
+    }
+  }
+
+  onnx::TensorProto_DataType result_type = onnx::TensorProto_DataType_UNDEFINED;
+  if (first_element->isa<IntegerImm>()) {
+    result_type = onnx::TensorProto_DataType_INT64;
+  } else if (first_element->isa<FloatImm>()) {
+    result_type = onnx::TensorProto_DataType_FLOAT;
+  } else {
+    MS_LOG(EXCEPTION) << "Convert tuple to tensor fail, unexpected tuple element type "
+                      << first_element->type()->type_name() << ".";
+  }
+
+  tensor_proto->add_dims(static_cast<::google::protobuf::int64>(tuple_ptr->size()));
+  tensor_proto->set_data_type(result_type);
+  for (size_t i = 0; i < tuple_ptr->size(); ++i) {
+    ValuePtr elem = (*tuple_ptr)[i];
+    if (elem->isa<Int8Imm>()) {
+      tensor_proto->add_int64_data(dyn_cast<Int8Imm>(elem)->value());
+    } else if (elem->isa<Int16Imm>()) {
+      tensor_proto->add_int64_data(dyn_cast<Int16Imm>(elem)->value());
+    } else if (elem->isa<Int32Imm>()) {
+      tensor_proto->add_int64_data(dyn_cast<Int32Imm>(elem)->value());
+    } else if (elem->isa<Int64Imm>()) {
+      tensor_proto->add_int64_data(dyn_cast<Int64Imm>(elem)->value());
+    } else if (elem->isa<FP32Imm>()) {
+      tensor_proto->add_float_data(dyn_cast<FP32Imm>(elem)->value());
+    } else {
+      MS_LOG(EXCEPTION) << "Convert tuple to tensor fail, unexpected tuple element type " << elem->type()->type_name()
+                        << ".";
+    }
+  }
+}
+
+void MsOnnxSubGraph::SetTensorData(const ValuePtr &value, onnx::TensorProto *tensor_proto, bool is_param) {
+  if (value->isa<Monad>()) {
+    tensor_proto->set_data_type(onnx::TensorProto_DataType_STRING);
+    if (value->isa<UMonad>()) {
+      // attr_proto->set_type(mind_ir::AttributeProto_AttributeType_UMONAD);
+      tensor_proto->add_string_data("UMonad");
+    } else if (value->isa<IOMonad>()) {
+      tensor_proto->add_string_data("IOMonad");
+    } else {
+      MS_LOG(ERROR) << "Unsupported Monad type: " << value->type_name();
+    }
+  } else if (value->isa<BoolImm>()) {
+    auto attr_value = dyn_cast<BoolImm>(value)->value();
+    tensor_proto->set_data_type(onnx::TensorProto_DataType_BOOL);
+    tensor_proto->set_raw_data(std::to_string(attr_value));
+  } else if (value->isa<Int32Imm>()) {
+    auto attr_value = dyn_cast<Int32Imm>(value)->value();
+    tensor_proto->set_data_type(onnx::TensorProto_DataType_INT32);
+    tensor_proto->add_int32_data(attr_value);
+  } else if (value->isa<Int64Imm>()) {
+    auto attr_value = dyn_cast<Int64Imm>(value)->value();
+    tensor_proto->set_data_type(onnx::TensorProto_DataType_INT64);
+    tensor_proto->add_int64_data(attr_value);
+  } else if (value->isa<tensor::Tensor>()) {
+    auto data = dyn_cast<tensor::Tensor>(value);
+    if (!is_param) {
+      // not store parameter default data for reduce exported file size
+      tensor_proto->set_raw_data(data->data_c(), static_cast<size_t>(data->data().nbytes()));
+    }
+    auto dtype = data->data_type();
+    auto shape = data->shape_c();
+
+    tensor_proto->set_data_type(GetOnnxDataType(dtype));
+    for (const auto dim : shape) {
+      tensor_proto->add_dims(dim);
+    }
+  } else if (value->isa<ValueTuple>()) {  // Note: this is a tuple of primitives, not Tensors
+    ConvertTupleToTensor(value, tensor_proto);
+  } else {
+    MS_LOG(WARNING) << "Need to set value " << value->ToString() << " attribute for Constant node";
+  }
+}
+
+void MsOnnxSubGraph::SetAttrValue(const ValuePtr &value, onnx::AttributeProto *onnx_attr) {
+  if (value->isa<Int64Imm>()) {
+    auto attr_value = dyn_cast<Int64Imm>(value)->value();
+    onnx_attr->set_type(onnx::AttributeProto_AttributeType_INT);
+    onnx_attr->set_i(attr_value);
+  } else if (value->isa<FP32Imm>()) {
+    auto attr_value = dyn_cast<FP32Imm>(value)->value();
+    onnx_attr->set_type(onnx::AttributeProto_AttributeType_FLOAT);
+    onnx_attr->set_i(attr_value);
+  } else {
+    // onnx attribute can not express other type, convert them to string type
+    onnx_attr->set_type(onnx::AttributeProto_AttributeType_STRING);
+    onnx_attr->set_s(value->type_name() + " " + value->ToString());
+  }
+}
+
+void MsOnnxSubGraph::SetOpDtypeShape(onnx::NodeProto *onnx_node, const AnfNodePtr &node) {
+  auto abs_base = node->abstract();
+  if (abs_base->isa<abstract::AbstractTensor>()) {
+    auto abs_tensor = abs_base->cast<abstract::AbstractTensorPtr>();
+    auto base_shape = abs_tensor->GetShape();
+    MS_EXCEPTION_IF_NULL(base_shape);
+    if (!base_shape->isa<abstract::Shape>()) {
+      MS_LOG(EXCEPTION) << "Invalid shape:" << base_shape->ToString() << " in abstract:" << abs_tensor->ToString();
+    }
+    const auto &shape_ptr = base_shape->cast<abstract::ShapePtr>();
+    MS_EXCEPTION_IF_NULL(shape_ptr);
+    auto &shape = shape_ptr->shape();
+    auto dtype = abs_tensor->element()->BuildType();
+    auto attr = onnx_node->add_attribute();
+    attr->set_name("dtype_shape");
+    attr->set_type(::onnx::AttributeProto_AttributeType::AttributeProto_AttributeType_TENSOR);
+    auto tensor = attr->mutable_t();
+    tensor->set_data_type(GetOnnxDataType(dtype->type_id()));
+    for (const auto &dim : shape) {
+      tensor->add_dims(dim);
+    }
+  } else {
+    // use string to express other type
+    auto attr = onnx_node->add_attribute();
+    attr->set_name("dtype_shape");
+    attr->set_type(::onnx::AttributeProto_AttributeType::AttributeProto_AttributeType_STRING);
+    attr->set_s(abs_base->ToString());
+  }
+}
+
+class MsOnnxExporter {
+ public:
+  MsOnnxExporter() = default;
+  ~MsOnnxExporter() = default;
+
+  std::string GetOnnxProtoString(const FuncGraphPtr &func_graph);
+
+ private:
+  void InitModelInfo();
+
+  onnx::ModelProto model_;
+};
+
+std::string MsOnnxExporter::GetOnnxProtoString(const FuncGraphPtr &func_graph) {
+  if (func_graph == nullptr) {
+    return "";
+  }
+  InitModelInfo();
+  MsOnnxSubGraph root_graph(func_graph, model_.mutable_graph(), true);
+  root_graph.ExportFuncGraph();
+  std::string text;
+  google::protobuf::TextFormat::PrintToString(model_, &text);
+  return text;
+}
+
+void MsOnnxExporter::InitModelInfo() {
+  constexpr int ONNX_VERSION = 11;
+  model_.set_ir_version(onnx::IR_VERSION_2019_1_22);
+  model_.set_producer_name("MindSpore");
+  model_.set_producer_version("2.4");
+  onnx::OperatorSetIdProto *opset_proto = model_.add_opset_import();
+  opset_proto->set_version(ONNX_VERSION);
+}
+
+std::string GetMsOnnxProtoString(const FuncGraphPtr &func_graph) {
+  MsOnnxExporter exporter;
+  return exporter.GetOnnxProtoString(func_graph);
+}
 }  // namespace mindspore
