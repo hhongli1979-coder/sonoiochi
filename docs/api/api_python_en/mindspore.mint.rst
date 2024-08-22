@@ -106,6 +106,7 @@ Pointwise Operations
     mindspore.mint.erfinv
     mindspore.mint.exp
     mindspore.mint.expm1
+    mindspore.mint.fix
     mindspore.mint.floor
     mindspore.mint.log
     mindspore.mint.log1p
@@ -133,6 +134,7 @@ Pointwise Operations
     mindspore.mint.tan
     mindspore.mint.tanh
     mindspore.mint.xlogy
+    mindspore.mint.trunc
 
 Reduction Operations
 ^^^^^^^^^^^^^^^^^^^^^
