@@ -688,7 +688,7 @@ std::pair<std::vector<AnfNodePtr>, std::vector<bool>> FetchValidInputs(const Ker
   MS_EXCEPTION_IF_NULL(graph);
   std::vector<AnfNodePtr> inputs;
   std::vector<bool> valid_inputs;
-  if(graph->valid_inputs().size() != graph->inputs().size()){
+  if(graph->valid_inputs().size() < graph->inputs().size()){
     MS_LOG(WARNING)<<"Invalid input size:"<<graph->inputs().size()<<" and valid size:"<<graph->valid_inputs().size();
     return {inputs, valid_inputs};
   }
