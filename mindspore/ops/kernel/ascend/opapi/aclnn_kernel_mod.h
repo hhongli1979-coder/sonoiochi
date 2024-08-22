@@ -46,75 +46,75 @@ using AclUtil = transform::AclUtil;
 using ProcessCache = transform::ProcessCache;
 using CacheTuple = std::tuple<uint64_t, aclOpExecutor *, ProcessCache, size_t>;
 
-#define DEFINE_GET_WORKSPACE_FOR_OPS(OP_TYPE, FUNC_NAME)                                                          \
-  std::string op_type_##FUNC_NAME##_ = #OP_TYPE;                                                                  \
-  uint64_t hash_id_##FUNC_NAME##_{0};                                                                             \
-  template <typename... Args>                                                                                     \
-  void GetWorkspaceForResize##FUNC_NAME(const Args &... args) {                                                   \
-    hash_id_##FUNC_NAME##_ = transform::AclnnHash(op_type_##FUNC_NAME##_, args...);                               \
-    size_t cur_workspace = 0;                                                                                     \
-    if (hash_map_.count(hash_id_##FUNC_NAME##_)) {                                                                \
-      hash_cache_.splice(hash_cache_.begin(), hash_cache_, hash_map_[hash_id_##FUNC_NAME##_]);                    \
-      cur_workspace = std::get<3>(hash_cache_.front());                                                           \
-    } else {                                                                                                      \
-      auto [workspace, executor, cache, fail_cache] = GEN_EXECUTOR_FOR_RESIZE(op_type_##FUNC_NAME##_, args...);   \
-      cur_workspace = workspace;                                                                                  \
-      if (!fail_cache) {                                                                                          \
-        hash_cache_.emplace_front(hash_id_##FUNC_NAME##_, executor, cache, workspace);                            \
-        hash_map_[hash_id_##FUNC_NAME##_] = hash_cache_.begin();                                                  \
-      } else {                                                                                                    \
-        hash_id_##FUNC_NAME##_ = 0;                                                                               \
-        cache(true, {});                                                                                          \
-      }                                                                                                           \
-    }                                                                                                             \
-    if (hash_cache_.size() > capacity_) {                                                                         \
-      hash_map_.erase(std::get<0>(hash_cache_.back()));                                                           \
-      auto release_func = std::get<2>(hash_cache_.back());                                                        \
-      release_func(true, {});                                                                                     \
-      hash_cache_.pop_back();                                                                                     \
-    }                                                                                                             \
-                                                                                                                  \
-    if (cur_workspace != 0) {                                                                                     \
-      ops_workspace_size_map_[#FUNC_NAME] = {ops_workspace_size_idx_, cur_workspace};                             \
-      ++ops_workspace_size_idx_;                                                                                  \
-      (void)workspace_size_list_.emplace_back(cur_workspace);                                                     \
-    }                                                                                                             \
-  }                                                                                                               \
-                                                                                                                  \
-  template <typename... Args>                                                                                     \
-  std::pair<aclOpExecutor *, std::function<void()>> GetExecutor##FUNC_NAME(const Args &... args) {                \
-    if (hash_id_##FUNC_NAME##_ == 0 || !hash_map_.count(hash_id_##FUNC_NAME##_)) {                                \
-      aclOpExecutor *executor;                                                                                    \
-      std::function<void()> release_func;                                                                         \
-      std::tie(std::ignore, executor, release_func) = GEN_EXECUTOR(op_type_##FUNC_NAME##_, args...);              \
-      return std::make_pair(executor, release_func);                                                              \
-    }                                                                                                             \
-    const auto &cur_run = *hash_map_[hash_id_##FUNC_NAME##_];                                                     \
-    UPDATE_TENSOR_FOR_LAUNCH(std::get<2>(cur_run), args...);                                                      \
-    const auto &executor = std::get<1>(cur_run);                                                                  \
-    return std::make_pair(executor, nullptr);                                                                     \
-  }                                                                                                               \
-                                                                                                                  \
-  template <typename... Args>                                                                                     \
-  void RunOp##FUNC_NAME(void *stream_ptr, const std::vector<KernelTensor *> &workspace, const Args &... args) {   \
-    auto [executor, release_func] = GetExecutor##FUNC_NAME(args...);                                              \
-    const auto& iter = ops_workspace_size_map_.find(#FUNC_NAME);                                                  \
-    if (iter == ops_workspace_size_map_.end()) {                                                                  \
-      RUN_OP_API_ASYNC(op_type_##FUNC_NAME##_, nullptr, 0, executor, stream_ptr, release_func);                   \
-    } else {                                                                                                      \
-      auto workspace_size_idx = iter->second.first;                                                               \
-      auto workspace_size = iter->second.second;                                                                  \
-      if (workspace.empty() || workspace.size() <= workspace_size_idx) {                                          \
-        MS_LOG(EXCEPTION) << "Failed to allocate workspace tensor!";                                              \
-      }                                                                                                           \
-      auto workspace_tensor = workspace[workspace_size_idx];                                                      \
-      if (workspace_tensor->size() != workspace_size) {                                                           \
-        MS_LOG(EXCEPTION) << "Please check 'GetWorkSpaceInfo' and 'Launch' func. Expected workspace size is"      \
-                          << workspace_size << ", but get " << workspace_tensor->size();                          \
-      }                                                                                                           \
-      RUN_OP_API_ASYNC(op_type_##FUNC_NAME##_, workspace_tensor->device_ptr(), workspace_size, executor,          \
-                       stream_ptr, release_func);                                                                 \
-    }                                                                                                             \
+#define DEFINE_GET_WORKSPACE_FOR_OPS(OP_TYPE, FUNC_NAME)                                                             \
+  std::string op_type_##FUNC_NAME##_ = #OP_TYPE;                                                                     \
+  uint64_t hash_id_##FUNC_NAME##_{0};                                                                                \
+  template <typename... Args>                                                                                        \
+  void GetWorkspaceForResize##FUNC_NAME(const Args &... args) {                                                      \
+    hash_id_##FUNC_NAME##_ = transform::AclnnHash(op_type_##FUNC_NAME##_, args...);                                  \
+    size_t cur_workspace = 0;                                                                                        \
+    if (hash_map_.count(hash_id_##FUNC_NAME##_)) {                                                                   \
+      hash_cache_.splice(hash_cache_.begin(), hash_cache_, hash_map_[hash_id_##FUNC_NAME##_]);                       \
+      cur_workspace = std::get<3>(hash_cache_.front());                                                              \
+    } else {                                                                                                         \
+      auto [workspace, executor, cache, fail_cache] = GEN_EXECUTOR_FOR_RESIZE(op_type_##FUNC_NAME##_, args...);      \
+      cur_workspace = workspace;                                                                                     \
+      if (!fail_cache) {                                                                                             \
+        hash_cache_.emplace_front(hash_id_##FUNC_NAME##_, executor, cache, workspace);                               \
+        hash_map_[hash_id_##FUNC_NAME##_] = hash_cache_.begin();                                                     \
+      } else {                                                                                                       \
+        hash_id_##FUNC_NAME##_ = 0;                                                                                  \
+        cache(true, {}, false);                                                                                      \
+      }                                                                                                              \
+    }                                                                                                                \
+    if (hash_cache_.size() > capacity_) {                                                                            \
+      hash_map_.erase(std::get<0>(hash_cache_.back()));                                                              \
+      auto release_func = std::get<2>(hash_cache_.back());                                                           \
+      release_func(true, {}, false);                                                                                 \
+      hash_cache_.pop_back();                                                                                        \
+    }                                                                                                                \
+                                                                                                                     \
+    if (cur_workspace != 0) {                                                                                        \
+      ops_workspace_size_map_[#FUNC_NAME] = {ops_workspace_size_idx_, cur_workspace};                                \
+      ++ops_workspace_size_idx_;                                                                                     \
+      (void)workspace_size_list_.emplace_back(cur_workspace);                                                        \
+    }                                                                                                                \
+  }                                                                                                                  \
+                                                                                                                     \
+  template <typename... Args>                                                                                        \
+  std::pair<aclOpExecutor *, std::function<void()>> GetExecutor##FUNC_NAME(const Args &... args) {                   \
+    if (hash_id_##FUNC_NAME##_ == 0 || !hash_map_.count(hash_id_##FUNC_NAME##_)) {                                   \
+      aclOpExecutor *executor;                                                                                       \
+      std::function<void()> release_func;                                                                            \
+      std::tie(std::ignore, executor, release_func) = GEN_EXECUTOR(op_type_##FUNC_NAME##_, args...);                 \
+      return std::make_pair(executor, release_func);                                                                 \
+    }                                                                                                                \
+    const auto &cur_run = *hash_map_[hash_id_##FUNC_NAME##_];                                                        \
+    UPDATE_TENSOR_FOR_LAUNCH(std::get<2>(cur_run), args...);                                                         \
+    const auto &executor = std::get<1>(cur_run);                                                                     \
+    return std::make_pair(executor, nullptr);                                                                        \
+  }                                                                                                                  \
+                                                                                                                     \
+  template <typename... Args>                                                                                        \
+  void RunOp##FUNC_NAME(void *stream_ptr, const std::vector<KernelTensor *> &workspace, const Args &... args) {      \
+    auto [executor, release_func] = GetExecutor##FUNC_NAME(args...);                                                 \
+    const auto &iter = ops_workspace_size_map_.find(#FUNC_NAME);                                                     \
+    if (iter == ops_workspace_size_map_.end()) {                                                                     \
+      RUN_OP_API_ASYNC(op_type_##FUNC_NAME##_, nullptr, 0, executor, stream_ptr, release_func);                      \
+    } else {                                                                                                         \
+      auto workspace_size_idx = iter->second.first;                                                                  \
+      auto workspace_size = iter->second.second;                                                                     \
+      if (workspace.empty() || workspace.size() <= workspace_size_idx) {                                             \
+        MS_LOG(EXCEPTION) << "Failed to allocate workspace tensor!";                                                 \
+      }                                                                                                              \
+      auto workspace_tensor = workspace[workspace_size_idx];                                                         \
+      if (workspace_tensor->size() != workspace_size) {                                                              \
+        MS_LOG(EXCEPTION) << "Please check 'GetWorkSpaceInfo' and 'Launch' func. Expected workspace size is"         \
+                          << workspace_size << ", but get " << workspace_tensor->size();                             \
+      }                                                                                                              \
+      RUN_OP_API_ASYNC(op_type_##FUNC_NAME##_, workspace_tensor->device_ptr(), workspace_size, executor, stream_ptr, \
+                       release_func);                                                                                \
+    }                                                                                                                \
   }
 
 #define DEFINE_GET_WORKSPACE_FOR_RESIZE()                                                                       \
@@ -133,13 +133,13 @@ using CacheTuple = std::tuple<uint64_t, aclOpExecutor *, ProcessCache, size_t>;
         hash_map_[hash_id_] = hash_cache_.begin();                                                              \
       } else {                                                                                                  \
         hash_id_ = 0;                                                                                           \
-        cache(true, {});                                                                                        \
+        cache(true, {}, false);                                                                                 \
       }                                                                                                         \
     }                                                                                                           \
     if (hash_cache_.size() > capacity_) {                                                                       \
       hash_map_.erase(std::get<0>(hash_cache_.back()));                                                         \
       auto release_func = std::get<2>(hash_cache_.back());                                                      \
-      release_func(true, {});                                                                                   \
+      release_func(true, {}, false);                                                                            \
       hash_cache_.pop_back();                                                                                   \
     }                                                                                                           \
                                                                                                                 \
@@ -303,12 +303,12 @@ class AclnnKernelMod : public KernelMod {
     return result;
   }
 
-    template <typename T>
-    T GetRequiredAttr(const std::string &attr_name) {
-     auto attr_value = primitive_->GetAttr(attr_name);
-     return GetValue<T>(attr_value);
-        }
-    std::string GetCommName(const std::string &group);
+  template <typename T>
+  T GetRequiredAttr(const std::string &attr_name) {
+    auto attr_value = primitive_->GetAttr(attr_name);
+    return GetValue<T>(attr_value);
+  }
+  std::string GetCommName(const std::string &group);
 
   aclOpExecutor *executor_{nullptr};
   CallBackFunc release_func_{nullptr};
