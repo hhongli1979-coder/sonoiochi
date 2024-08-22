@@ -26,6 +26,8 @@
 namespace mindspore {
 namespace kernel {
 
+constexpr size_t kInputFlashAttentionScoreQueryTHRank = 2;
+
 internal::OpParamPtr InternalFlashAttentionScore::CreateOpParam(const std::vector<KernelTensor *> &inputs,
                                                                 const std::vector<KernelTensor *> &outputs) {
   auto param_ptr = std::make_shared<internal::FlashAttentionScoreParam>();
@@ -35,7 +37,17 @@ internal::OpParamPtr InternalFlashAttentionScore::CreateOpParam(const std::vecto
 
   int64_t head_num = primitive_->HasAttr("head_num") ? GetValue<int64_t>(primitive_->GetAttr("head_num"))
                                                      : inputs[kIndex10]->GetValueWithCheck<int64_t>();
-  int64_t head_dim = q_shape[kDim2] / head_num;
+  int64_t q_hidden_size = 0;
+  int64_t q_seqlen = 0;
+  if (q_shape.size() == kInputFlashAttentionScoreQueryTHRank) {
+    int64_t batch_size = kv_shape[kDim0];
+    q_hidden_size = q_shape[kDim1];
+    q_seqlen = q_shape[kDim0] / batch_size;
+  } else {
+    q_hidden_size = q_shape[kDim2];
+    q_seqlen = q_shape[kDim1];
+  }
+  int64_t head_dim = q_hidden_size / head_num;
 
   int64_t pre_tokens = primitive_->HasAttr("pre_tokens") ? GetValue<int64_t>(primitive_->GetAttr("pre_tokens"))
                                                          : inputs[kIndex13]->GetValueWithCheck<int64_t>();
@@ -76,8 +88,8 @@ internal::OpParamPtr InternalFlashAttentionScore::CreateOpParam(const std::vecto
   op_param.kvHead = kv_shape[kDim2] / head_dim;
 
   for (int64_t i = 0; i < kv_shape[kDim0]; i++) {
-    op_param.qSeqLen.emplace_back(q_shape[kDim1]);
-    op_param.kvSeqLen.emplace_back(q_shape[kDim1]);
+    op_param.qSeqLen.emplace_back(q_seqlen);
+    op_param.kvSeqLen.emplace_back(q_seqlen);
     op_param.batchRunStatus.emplace_back(1);
   }
   param_ptr->specificParam = op_param;
