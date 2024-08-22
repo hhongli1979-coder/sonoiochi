@@ -2547,8 +2547,11 @@ StopTraceReason MindGraphBuilder::BuildSubGraph(CallNode *call_node, int depth, 
 
   call_node->SetSubGraph(sg->GetGraph());
   auto sub_ret = sg->GetGraph()->GetRetVal();
-  if (sub_ret != nullptr) {
+  if (sub_ret == nullptr) {
+    MS_LOG(INFO) << "Sub-graph RetValue is null";
+  } else {
     if (!CheckBuildSubGraph(sub_ret->GetVobj()->GetPyObject())) {
+      MS_LOG(INFO) << "Check sub-graph output failed";
       call_node->SetVobj(sub_ret->GetVobj());
     } else {
       sg->FGBuilder()->SetGraphName(GetFuncGraphName(func, sg));
@@ -2562,8 +2565,14 @@ StopTraceReason MindGraphBuilder::BuildSubGraph(CallNode *call_node, int depth, 
         auto res = FGBuilder()->AddNode(sg->FGBuilder()->graph(), HandleInputArgs(args));
         if (res != nullptr) {
           MS_LOG(INFO) << "add fg node suc: ";
-          call_node->SetVobj(AObject::Convert(res));
+          if (sub_ret->GetVobj()->GetType() == AbstractObjectBase::kTypeNamedTuple) {
+            call_node->SetVobj(sub_ret->GetVobj());
+          } else {
+            call_node->SetVobj(AObject::Convert(res));
+          }
           call_node->set_abstract_wrapper(res);
+        } else {
+          MS_LOG(ERROR) << "res abstract_wrapper is null";
         }
         auto callable_obj = GetPyObject(call_node->input(0));
         if (py::isinstance<Cell>(callable_obj)) {
@@ -4430,6 +4439,37 @@ py::object MindGraphBuilder::ResolveCallable(CallNode *call_node, StopTraceReaso
 }
 
 bool MindGraphBuilder::HandleCallClass(CallNode *call_node) {
+  AObject *vobj = call_node->input(0)->GetVobj();
+  if (!vobj || vobj->GetType() != AObject::kTypeType) {
+    return false;
+  }
+  auto *abstract_type = dynamic_cast<AbstractType *>(vobj);
+  AObject::Type type = abstract_type->GetTypeType();
+  if (type == AbstractObjectBase::kTypeNamedTuple) {
+    const auto &params = call_node->getInputs();
+    // todo kw args, default args
+    std::vector<AbstractWrapperPtr> args;
+    std::transform(params.begin() + 1, params.end(), std::back_inserter(args),
+                   [](ValueNode *n) { return n->abstract_wrapper(); });
+    const AbstractWrapperPtr &abs_wrapper = fg_builder_->AddNode(prim::kPrimMakeTuple, args);
+
+    const py::object &res_obj = AbstractWrapper::ConvertToPyObject(abs_wrapper);
+    MS_LOG(WARNING) << "res abs: " << abs_wrapper->ToString();
+    MS_LOG(WARNING) << "res_obj.ptr: " << res_obj.ptr() << ", " << py::str(res_obj);
+
+    PyTypeObject *tp = reinterpret_cast<PyTypeObject *>(abstract_type->GetPyObject().ptr());
+    AObject *instance = AbstractObjectBase::MakeAObject(type, tp, res_obj.ptr());
+    MS_LOG(WARNING) << "GetPyObject: " << instance->GetPyObject().ptr();
+    if (instance == nullptr) {
+      MS_LOG(ERROR) << "Build namedtuple failed";
+      return false;
+    }
+    call_node->set_abstract_wrapper(abs_wrapper);
+    call_node->SetVobj(instance);
+    MS_LOG(WARNING) << "call_node: " << call_node << ", " << call_node->ToString();
+    return true;
+  }
+
   bool succ = GraphBuilder::HandleCallClass(call_node);
   if (!succ) {
     MS_LOG(INFO) << "Failed to handle call class";
@@ -4469,6 +4509,20 @@ AbstractWrapperPtr MindGraphBuilder::HandleGetShapeOfDynamicLengthTensor(const A
 }
 
 ValueNode *MindGraphBuilder::HandleGetattr(ValueNode *target_node, const Instr &instr) {
+  if (target_node->GetVobj()->GetType() == AbstractObjectBase::kTypeNamedTuple) {
+    auto *namedtuple = dynamic_cast<AbstractNamedTuple *>(target_node->GetVobj());
+    int idx = namedtuple->GetIdx(instr.name());
+    if (idx < 0) {
+      MS_EXCEPTION_IF_CHECK_FAIL(false, "Can not find attribute '" + instr.name() + "' index");
+    }
+    const AbstractWrapperPtr &idx_abs_wrapper = FGBuilder()->AddLocalVariable(py::int_(idx));
+    const string &op_name = pijit::GraphUtils::OpCodeToGraphName(BINARY_SUBSCR);
+    const AbstractWrapperPtr &ret_wrapper = FGBuilder()->AddMultiNode(op_name, {target_node->abstract_wrapper(), idx_abs_wrapper});
+    MS_EXCEPTION_IF_NULL(ret_wrapper);
+    auto ret = NewValueNode(AObject::Convert(ret_wrapper), instr, {target_node});
+    ret->set_abstract_wrapper(ret_wrapper);
+    return ret;
+  }
   auto attr_node = NewValueNode(target_node->get_attr(instr.name()), instr, {target_node});
   MS_EXCEPTION_IF_NULL(attr_node);
   ValueNode *graph_attr_node = nullptr;
