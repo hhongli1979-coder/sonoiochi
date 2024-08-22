@@ -342,6 +342,8 @@ nlohmann::json SaveAnfToAnfMap(const HashMap<AnfNodePtr, AnfNodePtr> &save_map) 
     const auto &second_name = GetAnfUniqueCacheName(i.second, false);
     // allow some node not to be exported to mindir.
     if (first_name.empty() || second_name.empty()) {
+      MS_LOG(WARNING)<<"First node:"<<i.first->DebugString()<<" name:"<<first_name<<" second node:"
+      <<i.second<<" name:"<<second_name;
       continue;
     }
     ret[first_name] = second_name;
@@ -2626,33 +2628,21 @@ void HandleGraphComplexAttr(const mindspore::HashMap<GraphId, std::shared_ptr<Ke
 }
 
 bool KernelGraphMgr::ParseSingleKernelGraphNodesAndAttrs(const nlohmann::json &graph_json) {
-  MS_LOG(WARNING)<<"**********************************";
   auto &context = CompileCacheContext::GetInstance();
-  MS_LOG(WARNING)<<"**********************************";
   KernelGraphPtr graph = graphs_.at(graph_json[kGraphId]);
-  MS_LOG(WARNING)<<"**********************************";
   MS_EXCEPTION_IF_NULL(graph);
-  MS_LOG(WARNING)<<"**********************************";
   HandleGraphInputsOutputs(graph_json, graph.get());
-  MS_LOG(WARNING)<<"**********************************";
   if(graph_json.contains(kBackendFrontAnf)){
   const auto &back_to_front = graph_json[kBackendFrontAnf];
-  MS_LOG(WARNING)<<"**********************************";
   for (const auto &[back_node_name, front_node_name] : back_to_front.items()) {
-  MS_LOG(WARNING)<<"**********************************";
     auto back_node = context.FindBackNodeByBackName(back_node_name);
-  MS_LOG(WARNING)<<"**********************************";
     if (!back_node) {
-  MS_LOG(WARNING)<<"**********************************";
       MS_LOG(EXCEPTION) << "The backend node is nullptr, its unique name is " << back_node_name;
     }
-  MS_LOG(WARNING)<<"**********************************";
     auto front_node = context.FindFrontNodeByFrontName(front_node_name);
-  MS_LOG(WARNING)<<"**********************************";
     if (!front_node) {
       MS_LOG(EXCEPTION) << "The frontend node is nullptr, its unique name is " << front_node_name;
     }
-  MS_LOG(WARNING)<<"**********************************";
     if (graph->FrontendNodeExistInFrontBackendMap(front_node)) {
       if (graph->BackendNodeExistInFrontBackendMap(back_node)) {
         continue;
@@ -2664,11 +2654,8 @@ bool KernelGraphMgr::ParseSingleKernelGraphNodesAndAttrs(const nlohmann::json &g
     }
   }
   }
-  MS_LOG(WARNING)<<"**********************************";
   HandleGraphSimpleAttr(graph_json, graph.get());
-  MS_LOG(WARNING)<<"**********************************";
   HandleGraphComplexAttr(graphs_, graph_json, graph.get());
-  MS_LOG(WARNING)<<"**********************************";
 
   FuncGraphManagerPtr manager = MakeManager({graph});
   if (manager) {
