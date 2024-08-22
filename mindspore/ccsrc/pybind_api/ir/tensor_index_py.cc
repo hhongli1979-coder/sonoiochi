@@ -372,7 +372,7 @@ TensorIndex TensorIndex::SliceToArray(const TensorIndex &tensor_index, const Sha
   int64_t start = slice_info.start();
   int64_t stop = slice_info.stop();
   int64_t step = slice_info.step();
-  if ((start - stop) * step >= 0) {
+  if ((start - stop) * step > 0) {
     return TensorIndex(py::bool_(false));
   }
   int64_t n_dim = SizeToLong(shape.size());
@@ -1311,7 +1311,7 @@ py::object TensorIndex::SetitemBySliceWithTensor(const ShapeVector &data_shape, 
     std::vector<int64_t> end_info(data_shape);
     std::vector<int64_t> step_info(data_shape.size(), 1);
     std::vector<pynative::SliceOpInfoPtr> slice_op_infos;
-    if (start >= stop) {
+    if (start > stop) {
       (void)data_transfer_types.emplace_back(static_cast<int>(ValueTransferType::kJustReturn));
       return py::make_tuple(py::str("view"), py::tuple(), py::tuple(), VectorToPyTuple(data_transfer_types),
                             py::tuple());
