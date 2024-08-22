@@ -56,6 +56,7 @@ file(GLOB_RECURSE MS_OPTIMIZER_910B RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "./ir_fusion/split_concat_fusion.cc"
         "./ir_fusion_infer/matmul_elemwise_fusion.cc"
         "./enhancer/eliminate_maketuple_getitem.cc"
+        "./ir_fusion/matmul_allreduce_add_rmsnorm_fusion.cc"
         )
 list(REMOVE_ITEM MS_OPTIMIZER_910B
         "mindir/ascend_vm_op_adapter.cc"

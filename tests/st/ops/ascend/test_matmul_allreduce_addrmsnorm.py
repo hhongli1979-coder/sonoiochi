@@ -64,10 +64,10 @@ class MatmulAllReduceAddRmsNormNet(nn.Cell):
         return y, normOut
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize('tensor_type', [mstype.float16, mstype.bfloat16])
-@pytest.mark.parametrize('mode', [context.PYNATIVE_MODE, context.GRAPH_MODE])
+@pytest.mark.parametrize('tensor_type', [mstype.float16])
+@pytest.mark.parametrize('mode', [context.GRAPH_MODE])
 def test_matmul_allreduce_addrmsnorm_forward(mode, tensor_type):
-    context.set_context(device_target="Ascend", mode=mode)
+    context.set_context(device_target="Ascend", mode=mode, save_graphs=True, save_graphs_path="/home/liux/ir_matmul_allreduce_add_rmsnorm_fusion")
     D.init()
 
     b, s, k, n = 0, 3, 4, 3

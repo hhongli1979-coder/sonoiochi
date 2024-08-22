@@ -24,7 +24,7 @@ namespace mindspore {
 namespace opt {
 class MatMulAllReduceAddRmsNormFusion : public PatternProcessPass {
  public:
-  explicit MatMulAllReduceAddRmsNormFusion(bool multigraph = true, const string &pass_name = "MatMulAllReduceAddRmsNorm")
+  explicit MatMulAllReduceAddRmsNormFusion(bool multigraph = true, const string &pass_name = "matmul_allreduce_add_rmsnorm_fusion")
       : PatternProcessPass(pass_name, multigraph) {
         x1_ = std::make_shared<Var>();
         x2_ = std::make_shared<Var>();
@@ -32,10 +32,10 @@ class MatMulAllReduceAddRmsNormFusion : public PatternProcessPass {
         residual_ = std::make_shared<Var>();
         gamma_ = std::make_shared<Var>();
         eps_ = std::make_shared<Var>();
-        group_ = std::make_shared<Var>();
-        reduceOp_ = std::make_shared<Var>();
-        commTurn_ = std::make_shared<Var>();
-        streamMode_ = std::make_shared<Var>();
+        // group_ = std::make_shared<Var>();
+        // reduceOp_ = std::make_shared<Var>();
+        // commTurn_ = std::make_shared<Var>();
+        // streamMode_ = std::make_shared<Var>();
       }
   ~MatMulAllReduceAddRmsNormFusion() override = default;
   const BaseRef DefinePattern() const override;
@@ -48,15 +48,15 @@ class MatMulAllReduceAddRmsNormFusion : public PatternProcessPass {
   VarPtr residual_;
   VarPtr gamma_;
   VarPtr eps_;
-  VarPtr group_;
-  VarPtr reduceOp_;
-  VarPtr commTurn_;
-  VarPtr streamMode_;
+  // VarPtr group_;
+  // VarPtr reduceOp_;
+  // VarPtr commTurn_;
+  // VarPtr streamMode_;
   const std::string kAttrNameGroup = "group";
   const std::string kAttrNameOp = "op";
 
  private:
-  virtual AnfNodePtr CreateMatMulAllReduceAddRmsNormNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node) const;  
+  virtual CNodePtr CreateMatMulAllReduceAddRmsNormNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node, const EquivPtr &equiv) const;  
 };
 
 }  // namespace opt
