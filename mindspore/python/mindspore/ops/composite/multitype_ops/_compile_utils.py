@@ -35,6 +35,8 @@ from mindspore import ops
 from mindspore.ops.primitive import _primexpr
 from mindspore import _checkparam as validator
 from mindspore.common._stub_tensor import _convert_stub
+from mindspore.ops.auto_generate.gen_ops_prim import select_ext_op, slice_ext_op, copy_ext_op, index_op, \
+    inplace_index_put_op
 
 slice_get_item = SliceGetItem()
 hyper_map = base.HyperMap()
@@ -45,7 +47,7 @@ is_parameter = IsParameter()
 getitem_tensor_index_info = GetitemTensorIndexInfo(const_utils.is_ascend())
 setitem_tensor_index_info = SetitemTensorIndexInfo(const_utils.is_ascend())
 
-selevt_view = SelectView()
+select_view = SelectView()
 copy_with_slice = CopyWithSlice()
 
 def strided_slice(data, begin_strides, end_strides, step_strides, begin_mask=0, end_mask=0, ellipsis_mask=0,
@@ -148,7 +150,7 @@ def data_update_by_ops(transfer_type, arg, data, new_index, origin_data, value=N
     elif transfer_type == ValueTransferType.kSelect:
         data = F.select(Tensor(new_index), value, data)
     elif transfer_type == ValueTransferType.kSelectView:
-        data = selevt_view(data, arg[0], arg[1])
+        data = select_view(data, arg[0], arg[1])
     elif transfer_type == ValueTransferType.kCopyView:
         value = _broadcast(F.shape(data), F.cast(value, F.dtype(data)))
         data = copy_with_slice(data, value)
@@ -217,6 +219,187 @@ def _tensor_setitem(self, index, value):
         return (self,)
     return output
 
+
+def _empty_tensor(dim_num=1):
+    """Create an empty tensor"""
+    init_func = Zero()
+    init_func.__enable_zero_dim__ = True
+    return Tensor(shape=(0,)*dim_num, dtype=mstype.int64, init=init_func)
+
+
+def _record_tensor_index(index, remain_indexes, dim):
+    """Record indexes remained to be used by aclnnIndex/aclnnIndexPut"""
+    if len(remain_indexes) > dim:
+        remain_indexes[dim] = index
+        return remain_indexes
+
+    while dim > len(remain_indexes):
+        # use empty_tensor with dim_num 9 to indicate unused dim
+        remain_indexes.append(_empty_tensor(9))
+
+    remain_indexes.append(index)
+    return remain_indexes
+
+
+def _count_indexed_dims(indexes):
+    """Count indexed dims"""
+    count = 0
+    for index in indexes:
+        if isinstance(index, Tensor):
+            if index.dtype == mstype.bool_:
+                count += index.ndim
+            else:
+                count += 1
+        elif not isinstance(index, (type(None), type(...), bool)):
+            count += 1
+    return count
+
+
+def _do_select(self: Tensor, dim: int, index: int, real_dim: int):
+    """call select view operator"""
+    dim_size = self.shape[dim]
+    if index >= dim_size or index < -dim_size:
+        raise IndexError(f"Index {index} is out of bounds for dimension {real_dim} with size {dim_size}")
+    index = index + dim_size if index < 0 else index
+    return select_ext_op(self, dim, index)
+
+
+def _do_slice(self: Tensor, dim: int, index: slice, real_dim: int):
+    """call slice view operator"""
+    start = index.start if index.start is not None else 0
+    end = index.stop if index.stop is not None else self.shape[dim]
+    step = index.step if index.step is not None else 1
+    if start == 0 and end == self.shape[dim] and step == 1:
+        return self
+    return slice_ext_op(self, dim, start, end, step)
+
+
+def _process_dim_in_multi_dim_index(prev_result, orig_tensor, index, dim, indexed_dims, real_dim, remain_indexes):
+    """Process dim in multi dim index"""
+    if isinstance(index, bool):
+        result = F.expand_dims(prev_result, dim[0])
+        index_for_bool = Tensor([0], dtype=mstype.int64) if index else _empty_tensor()
+        _record_tensor_index(index_for_bool, remain_indexes, dim[0])
+        dim[0] += 1
+        return result
+    if isinstance(index, int):
+        return _do_select(prev_result, dim[0], index, real_dim)
+    if isinstance(index, slice):
+        result = _do_slice(prev_result, dim[0], index, real_dim)
+        dim[0] += 1
+        return result
+    if isinstance(index, type(...)):
+        dim[0] += (orig_tensor.ndim - indexed_dims)
+        return prev_result
+    if index is None:
+        result = F.expand_dims(prev_result, dim[0])
+        dim[0] += 1
+        return result
+    if isinstance(index, Tensor):
+        result = prev_result
+        if index.ndim == 0 and index.dtype in mstype.int_type + mstype.uint_type + (mstype.bool_,):
+            if index.dtype in mstype.int_type + mstype.uint_type:
+                # TODO: item() here call asnumpy, prim need to support Tensor
+                return _do_select(prev_result, dim[0], index.item(), real_dim)
+            # process index with Tensor bool type
+            result = F.expand_dims(prev_result, dim[0])
+            index_for_bool = Tensor([0], dtype=mstype.int64) if index else _empty_tensor()
+            _record_tensor_index(index_for_bool, remain_indexes, dim[0])
+            dim[0] += 1
+            return result
+        _record_tensor_index(index, remain_indexes, dim[0])
+        dim[0] += 1
+        return result
+    raise IndexError(f"Invalid tensor index type {index}")
+
+
+def _process_multi_dim_index(self, indexes, remain_indexes, indexed_dims):
+    """Process indexes in tuple"""
+    self_viewed = self
+    # put dim in list to support inplace update
+    dim = [0]
+    for i, index in enumerate(indexes):
+        if isinstance(index, (list, tuple)):
+            index = Tensor(index)
+        self_viewed = _process_dim_in_multi_dim_index(self_viewed, self, index, dim, indexed_dims, i, remain_indexes)
+    return self_viewed
+
+
+def _wrap_index_to_tuple(index):
+    """Wrap index to tuple"""
+    if isinstance(index, tuple):
+        return index
+    if isinstance(index, list):
+        if len(index) < 32 and any(isinstance(i, (Tensor, list, tuple, slice, type(None), type(...))) for i in index):
+            return tuple(index)
+    return (index,)
+
+
+def _tensor_getitem_refactor(self, index):
+    """Handle tensor getitem"""
+    if isinstance(index, bool):
+        self_viewed = F.expand_dims(self, 0)
+        index_for_bool = Tensor([0], dtype=mstype.int64) if index else _empty_tensor()
+        return index_op(self_viewed, [index_for_bool,])
+    if isinstance(index, int):
+        return _do_select(self, 0, index, 0)
+    if isinstance(index, slice):
+        return _do_slice(self, 0, index, 0)
+    if index is None:
+        return F.expand_dims(self, 0)
+    if isinstance(index, type(...)):
+        return self
+    indexes = _wrap_index_to_tuple(index)
+    indexed_dims = _count_indexed_dims(indexes)
+    if self.ndim < indexed_dims:
+        raise IndexError(f"too many indices for tensor with dimension size {self.ndim}")
+    remain_indexes = []
+    self_viewed = _process_multi_dim_index(self, indexes, remain_indexes, indexed_dims)
+    if not remain_indexes:
+        return self_viewed
+    return index_op(self_viewed, remain_indexes)
+
+
+def _tensor_setitem_refactor(self, index, value):
+    """Handle tensor setitem"""
+    if not isinstance(value, Tensor):
+        if isinstance(value, (bool, int, float, list, tuple)):
+            value = Tensor(value)
+        else:
+            raise TypeError(f"Can't assign a {type(value)} to a {self.dtype}.")
+
+    if isinstance(index, bool) and index is False:
+        return self
+    if isinstance(index, type(...)):
+        copy_ext_op(self, value)
+        return self
+    if index is None or (isinstance(index, bool) and index is True):
+        self_viewed = F.expand_dims(self, 0)
+        copy_ext_op(self_viewed, value)
+        return self
+    if isinstance(index, int):
+        self_viewed = _do_select(self, 0, index, 0)
+        copy_ext_op(self_viewed, value)
+        return self
+    if isinstance(index, slice):
+        self_viewed = _do_slice(self, 0, index, 0)
+        copy_ext_op(self_viewed, value)
+        return self
+    indexes = _wrap_index_to_tuple(index)
+    indexed_dims = _count_indexed_dims(indexes)
+    if self.ndim < indexed_dims:
+        raise IndexError(f"too many indices for tensor with dimension size {self.ndim}")
+    remain_indexes = []
+    self_viewed = _process_multi_dim_index(self, indexes, remain_indexes, indexed_dims)
+    if not remain_indexes:
+        copy_ext_op(self_viewed, value)
+        return self
+    inplace_index_put_op(self_viewed, remain_indexes, value)
+    return self
+
+
+setattr(tensor_operator_registry, "__getitem_refactor__", _tensor_getitem_refactor)
+setattr(tensor_operator_registry, "__setitem_refactor__", _tensor_setitem_refactor)
 
 setattr(tensor_operator_registry, "__getitem__", _tensor_getitem)
 setattr(tensor_operator_registry, "__setitem__", _tensor_setitem)
