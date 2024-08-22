@@ -656,7 +656,8 @@ void GradExecutor::NewGraphInner(const py::object &obj, const py::args &args) {
   const auto input_args_info = GetInputArgsInfo(obj, args, is_bprop_need_get_forward_graph);
   PushInputArgsInfoStack(input_args_info);
   MS_LOG(DEBUG) << PrintPyObjInfo(obj, "Begin") << ", NewGraphInner start " << args.size() << ", cell_id "
-                << PyNativeAlgo::PyParser::GetIdByPyObj(obj) << ", input args info ptr " << input_args_info.get();
+                << PyNativeAlgo::PyParser::GetIdByPyObj(obj) << ", is custom bprop "
+                << input_args_info->has_custom_bprop << ", input args info ptr " << input_args_info.get();
 
   // Make top graph and init resource
   if (input_args_info->is_grad_topest_cell || input_args_info->is_high_order_top_cell ||
@@ -879,7 +880,8 @@ void GradExecutor::EndGraphInner(const py::object &obj, const py::object &out, c
   const auto input_args_info = input_args_info_stack_.top();
   MS_EXCEPTION_IF_NULL(input_args_info);
   MS_LOG(DEBUG) << PrintPyObjInfo(obj, "End") << ", EndGraphInner start " << args.size() << ", cell_id "
-                << PyNativeAlgo::PyParser::GetIdByPyObj(obj) << ", input args info ptr " << input_args_info.get();
+                << PyNativeAlgo::PyParser::GetIdByPyObj(obj) << ", is custom bprop "
+                << input_args_info->has_custom_bprop << ", input args info ptr " << input_args_info.get();
   if (input_args_info->is_grad_topest_cell) {
     grad_flag_ = false;
   }
@@ -990,7 +992,6 @@ void GradExecutor::DoGradForCustomBprop(const InputArgsInfoPtr &input_args_info,
     op_run_info->op_grad_info->input_value_grad_type[i] =
       PyNativeAlgo::Common::SetValueGradInfo(value, InputType::kConstant);
   }
-  op_run_info->op_grad_info->output_size = PyNativeAlgo::Common::GetValueSize(op_run_info->real_out);
   (void)PyNativeAlgo::Common::SetValueGradInfo(op_run_info->real_out, InputType::kOpOutput);
   DoOpGrad(op_run_info);
   RecordForwardGraph(op_run_info);
@@ -1582,10 +1583,10 @@ py::object GradExecutor::CheckAlreadyRun(const prim::GradOperationPtr &grad, con
   // be affected and get forward_run is true.
   // scenarios 2. If grad(net)(input) calls first, then increase 1 before MakeNewTopCell and decrease 1 in Rungrad. The
   // reason for this design is that if grad(net)(input) calls first and decrease 1 in EndGraphImpl, it will cause
-  // matching problems during RunGrad due to the presence of Gradopration information in already_run_cell_id is not the
-  // same. Gradopration information include grad order for distinguish high-order.
-  // Use flag: call_grad_api_first_ for distinguish this two scenarios. If scenarios 1 is taked, call_grad_api_first_
-  // will not take effect, otherwise, it works.
+  // matching problems during RunGrad due to the presence of GradOperation information in already_run_cell_id is not the
+  // same. GradOperation information includes grad order for distinguish high-order.
+  // Use a flag: call_grad_api_first_ for distinguish these two scenarios. If scenarios 1 are taken,
+  // call_grad_api_first_ will not take effect, otherwise, it works.
   bool neee_increase_grad_order = NeedIncreaseGradOrder(obj_id);
 
   // Include grad position
@@ -1783,7 +1784,6 @@ void GradExecutor::MakeNestedCnode(bool has_custom_bprop, const std::vector<Valu
     jit()->set_eliminate_forward(true);
   }
   op_run_info->op_grad_info->out_value = out_value;
-  op_run_info->op_grad_info->output_size = PyNativeAlgo::Common::GetValueSize(op_run_info->op_grad_info->out_value);
   op_run_info->op_grad_info->out_abs = first_grad_fg->output()->abstract();
   auto grad_param = std::make_shared<GradParam>(op_run_info->op_grad_info, use_dynamic_shape_process);
   grad_param->fg = grad_fg;

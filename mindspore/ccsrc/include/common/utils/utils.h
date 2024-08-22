@@ -150,6 +150,8 @@ constexpr auto kAttrGroupBack = "group_back";
 constexpr auto kAttrFracZGroup = "fracz_group";
 constexpr auto kAttrFracZGroupIdx = "fracz_group_idx";
 constexpr auto kAttrOp = "op";
+constexpr auto kAttrDstGlobalRank = "dst_global_rank";
+constexpr auto kAttrSrcGlobalRank = "src_global_rank";
 constexpr auto kAttrDestRank = "dest_rank";
 constexpr auto kAttrSrcRank = "src_rank";
 constexpr auto kAttrSrTag = "sr_tag";
@@ -759,6 +761,8 @@ COMMON_EXPORT size_t GetSystemFreeDiskSize(const std::string &path);
 
 COMMON_EXPORT bool IsEnableRefMode();
 COMMON_EXPORT bool IsMemoryPoolRecycle();
+
+COMMON_EXPORT AnfNodeWeakPtrList SuccDeeperWithAttrGraph(const AnfNodePtr &node);
 
 // copy once flag, and reset copy flag when step end
 COMMON_EXPORT bool SkipOrResetCopyAction(bool need_reset = false);

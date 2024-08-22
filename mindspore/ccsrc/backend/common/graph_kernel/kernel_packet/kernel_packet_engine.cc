@@ -15,12 +15,13 @@
  */
 #include "backend/common/graph_kernel/kernel_packet/kernel_packet_engine.h"
 #include "utils/anf_utils.h"
+#include "include/common/utils/anfalgo.h"
 
 namespace mindspore {
 namespace graphkernel {
 namespace packet {
 void CloneAllAbstracts(const FuncGraphPtr &func_graph) {
-  auto nodes = TopoSort(func_graph->get_return(), SuccDeeperSimple, AlwaysInclude);
+  auto nodes = TopoSort(func_graph->get_return(), SuccDeeperWithAttrGraph, AlwaysInclude);
   for (auto &node : nodes) {
     auto old_abs = node->abstract();
     if (old_abs == nullptr) {
@@ -42,6 +43,16 @@ void KernelPacketEngine::SetBaseNodeDepend(const CNodePtr &basenode) {
   }
 }
 
+void KernelPacketEngine::PreBuildQuerySubgraphDependStatus(const CNodePtr &cnode, const FuncGraphPtr &sub_fg,
+                                                           size_t begin_input_index) {
+  SymbolEngineImpl::PreBuildQuerySubgraphDependStatus(cnode, sub_fg, begin_input_index);
+  for (auto &param : sub_fg->parameters()) {
+    if (IsDependValue(param)) {
+      support_infer_ = false;
+    }
+  }
+}
+
 KernelPacketEnginePtr KernelPacketEngine::Build(const FuncGraphPtr &func_graph) {
   CloneAllAbstracts(func_graph);
   auto engine = std::make_shared<KernelPacketEngine>(func_graph);
@@ -51,6 +62,13 @@ KernelPacketEnginePtr KernelPacketEngine::Build(const FuncGraphPtr &func_graph) 
   engine->SetBaseNodeDepend(basenode);
   engine->PreBuild();
   engine->BuildImpl();
+  // todo: this is a debug env, default disable now.
+  if (common::GetEnv("MS_DEV_KP_NO_GETVALUE") == "1" &&
+      std::any_of(func_graph->parameters().begin(), func_graph->parameters().end(),
+                  [](const AnfNodePtr &p) { return p->abstract()->GetSymbolicValue() != nullptr; })) {
+    MS_LOG(INFO) << "KernelPacket should begin with shape-depend ops";
+    return nullptr;
+  }
   return engine;
 }
 }  // namespace packet

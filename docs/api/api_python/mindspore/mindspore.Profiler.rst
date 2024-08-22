@@ -51,6 +51,22 @@ mindspore.Profiler
     异常：
         - **RuntimeError** - 当CANN的版本与MindSpore版本不匹配时，生成的ascend_job_id目录结构MindSpore无法解析。
 
+    .. py:method:: add_metadata(key: str, value: str)
+
+        上报自定义metadata键值对数据。
+
+        参数：
+            - **key** (str) - metadata键值对的key。
+            - **value** (str) - metadata键值对的value。
+
+    .. py:method:: add_metadata_json(key: str, value: str)
+
+        上报自定义metadata键值对value为json字符串数据。
+
+        参数：
+            - **key** (str) - metadata键值对的key。
+            - **value** (str) - metadata键值对的value，格式为json字符串。
+
     .. py:method:: analyse(offline_path=None, pretty=False, step_list=None, mode="sync")
 
         收集和分析训练的性能数据，支持在训练中和训练后调用。样例如上所示。

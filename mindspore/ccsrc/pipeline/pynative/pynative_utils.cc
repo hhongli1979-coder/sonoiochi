@@ -1067,30 +1067,6 @@ void Common::FreeFuncGraphForwardNodes(const FuncGraphPtr &func_graph) {
   func_graph->ClearUsedForwardNodes();
 }
 
-size_t Common::GetValueSize(const ValuePtr &v) {
-  MS_EXCEPTION_IF_NULL(v);
-  if (v->isa<tensor::BaseTensor>() || v->isa<Scalar>()) {
-    return 1;
-  }
-  if (v->isa<ValueSequence>()) {
-    auto seq = v->cast<ValueSequencePtr>();
-    size_t output_size = 0;
-    for (const auto &val : seq->value()) {
-      output_size += GetValueSize(val);
-    }
-    return output_size;
-  }
-  if (v->isa<ValueDictionary>()) {
-    const auto &v_dict = v->cast<ValueDictionaryPtr>();
-    size_t output_size = 0;
-    for (const auto &val : v_dict->value()) {
-      output_size += GetValueSize(val.second);
-    }
-    return output_size;
-  }
-  return 0;
-}
-
 ValuePtr Common::CreateTensorByConstantValue(const ValuePtr &value) {
   MS_EXCEPTION_IF_NULL(value);
   MS_EXCEPTION_IF_NULL(value);
@@ -1336,6 +1312,7 @@ void PyParser::PrintTypeCastError(const ops::OpDefPtr &op_def, const py::list &o
   for (size_t index = 0; index < op_inputs.size(); ++index) {
     (void)op_type_list.emplace_back(BuilidPyInputTypeString(op_inputs[index]));
   }
+  PyNativeExecutor::GetInstance()->ClearRes();
   MS_EXCEPTION(TypeError) << ops::BuildOpErrorMsg(op_def, op_type_list);
 }
 
@@ -1770,7 +1747,6 @@ void PyBoost::DoGrad(const kernel::pyboost::OpPtr &op, const FrontendOpRunInfoPt
 
   const auto &pynative_executor = Common::GetPyNativeExecutor();
   const auto &forward = pynative_executor->forward_executor();
-  op_run_info->op_grad_info->output_size = op->outputs().size();
   if (op->output_value_simple_info() == nullptr) {
     op_run_info->op_grad_info->input_abs = op->input_abs();
     op_run_info->base_op_run_info.abstract = op->output_abs();
@@ -2362,16 +2338,15 @@ void AutoGrad::SetGradMetaData(const ValuePtr &value, const VariablePtr &variabl
   }
 }
 
-void AutoGrad::SetGradInfoForInputs(
-  const ValuePtr &value, const VariablePtr &variable,
-  std::vector<std::pair<tensor::BaseTensorPtr, AutoGradMetaDataPtr>> *param_meta_grad_info, const ParameterPtr &param) {
+void AutoGrad::SetGradInfoForInputs(const ValuePtr &value, const VariablePtr &variable,
+                                    autograd::MetaGradInfoList *param_meta_grad_info, const ParameterPtr &param) {
   if (value->isa<tensor::BaseTensor>()) {
     const auto &input_tensor = value->cast<tensor::BaseTensorPtr>();
     const auto &auto_grad_meta_data = input_tensor->auto_grad_meta_data();
     MS_EXCEPTION_IF_NULL(auto_grad_meta_data);
     auto_grad_meta_data->set_variable(variable);
     auto_grad_meta_data->set_parameter(param);
-    param_meta_grad_info->emplace_back(input_tensor, auto_grad_meta_data);
+    (*param_meta_grad_info)[input_tensor] = auto_grad_meta_data;
   } else if (value->isa<tensor::COOTensor>()) {
     const auto &coo_tensor = value->cast<tensor::COOTensorPtr>();
     const auto &indices_tensor = coo_tensor->GetIndices();

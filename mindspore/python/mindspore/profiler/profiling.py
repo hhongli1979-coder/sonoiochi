@@ -21,12 +21,12 @@ import time
 import json
 from json import JSONDecodeError
 import glob
-import subprocess
 import csv
 import socket
 from enum import Enum
 from multiprocessing import Process
 from typing import List
+from sys import getsizeof
 import numpy as np
 
 from mindspore import log as logger, context
@@ -45,7 +45,6 @@ from mindspore.profiler.common.validator.validate_path import validate_and_norma
 from mindspore.profiler.parser.framework_parser import GpuFrameWorkParser, DynamicFrameWorkParser
 from mindspore.profiler.parser.integrator import Integrator, DeviceTarget
 from mindspore.profiler.parser.ascend_analysis.function_event import CANNEvent
-from mindspore.profiler.parser.ascend_analysis.file_manager import FileManager
 from mindspore.profiler.parser.cpu_gpu_timeline_generator import GpuTimelineGenerator, CpuTimelineGenerator
 from mindspore.profiler.parser.ascend_timeline_generator import AscendTimelineGenerator
 from mindspore.profiler.parser.memory_usage_parser import MemoryUsageParser
@@ -54,7 +53,6 @@ from mindspore.profiler.parser.minddata_analyzer import MinddataProfilingAnalyze
 from mindspore.profiler.parser.minddata_pipeline_parser import \
     MinddataPipelineParser
 from mindspore.profiler.parser.step_trace_parser import GpuStepTraceParser, AscendStepTraceParser
-from mindspore.profiler.parser.msadvisor_analyzer import Msadvisor
 from mindspore.profiler.parser.profiler_info import ProfilerInfo
 from mindspore.common.api import _pynative_executor
 from mindspore.profiler.parser.ascend_msprof_exporter import AscendMsprofExporter
@@ -68,6 +66,8 @@ from mindspore.profiler.parser.ascend_hccl_generator import AscendHCCLGenerator
 from mindspore.profiler.parser.ascend_communicate_generator import AscendCommunicationGenerator
 from mindspore.profiler.parser.ascend_memory_generator import AscendMemoryGenerator
 from mindspore.profiler.parser.ascend_integrate_generator import AscendIntegrateGenerator
+from mindspore.profiler.parser.ascend_analysis.file_manager import FileManager
+
 
 INIT_OP_NAME = 'Default/InitDataSetQueue'
 
@@ -493,6 +493,9 @@ class Profiler:
         self._rank_size = 1
         self._rank_id = 0
         self._ascend_profiler = None
+        self.metadata = {}
+        self.max_str_len = 4096
+        self.max_meta_size = 50 * 1024
         self._timeline_size_limit_byte = 500 * 1024 * 1024  # 500MB
         self._parallel_strategy = True
         self._model_iteration_dict = None
@@ -959,7 +962,88 @@ class Profiler:
         self._init_profiler_info()
         ProfilerInfo.set_diff_time(self._start_time - self._monotonic_time)
         ProfilerInfo.save(self._output_path)
+        self._dump_metadata()
         logger.info("Profiling: stop time: %d", self._stop_time)
+
+    def add_metadata(self, key: str, value: str):
+        """
+        Report custom metadata key-value pair data.
+
+        Args:
+            key (str): The key to the metadata.
+            value (str): The value to the metadata.
+
+        Examples:
+            >>> from mindspore import Profiler
+            >>> # Profiler init.
+            >>> profiler = Profiler()
+            >>> # Call Profiler add_metadata
+            >>> profiler.add_metadata("test_key", "test_value")
+            >>> # Profiler end
+            >>> profiler.analyse()
+            >>>
+        """
+        if not isinstance(key, str) or not isinstance(value, str):
+            logger.warning("The key and value of metadata must be string. Skip this metadata.")
+            return
+        if not self._check_str_valid(key) or not self._check_str_valid(value):
+            logger.warning("Invalid input key or value. Skip this metadata.")
+            return
+        add_size = getsizeof(key) + getsizeof(value)
+        if getsizeof(self.metadata) + add_size < self.max_meta_size:
+            if key in self.metadata:
+                logger.warning(f"{key} is already saved as metadata, override it.")
+            self.metadata[key] = value
+        else:
+            logger.warning("Too many metadata added. Skip this metadata")
+
+    def add_metadata_json(self, key: str, value: str):
+        """
+        Report custom metadata key-value pair data with the value as a JSON string data.
+
+        Args:
+            key (str): The key to the metadata.
+            value (str): The json str format value to the metadata.
+
+        Examples:
+            >>> from mindspore import Profiler
+            >>> # Profiler init.
+            >>> profiler = Profiler()
+            >>> # Call Profiler add_metadata_json
+            >>> profiler.add_metadata_json("test_key", "{'k1': 'v1', 'k2': 'v2'}")
+            >>> # Profiler end
+            >>> profiler.analyse()
+            >>>
+        """
+        if not isinstance(key, str) or not isinstance(value, str):
+            logger.warning("The key and value of metadata must be string. Skip this metadata.")
+            return
+        if not self._check_str_valid(key) or not self._check_str_valid(value):
+            logger.warning("Invalid input key or value. Skip this metadata.")
+            return
+        add_size = getsizeof(key) + getsizeof(value)
+        if getsizeof(self.metadata) + add_size < self.max_meta_size:
+            try:
+                if key in self.metadata:
+                    logger.warning(f"{key} is already saved as metadata, override it.")
+                self.metadata[key] = json.loads(value)
+            except ValueError:
+                logger.warning("The metadata value must be json format string. Skip this metadata")
+        else:
+            logger.warning("Too many metadata added. Skip this metadata")
+
+    def _dump_metadata(self):
+        """Dump metadata to file."""
+        if not self.metadata:
+            return
+        FileManager.create_json_file(self._output_path, self.metadata, "profiler_metadata.json", indent=4)
+        self.metadata.clear()
+
+    def _check_str_valid(self, input_str: str):
+        """Check str length"""
+        if len(input_str) > self.max_str_len:
+            return False
+        return True
 
     def _set_ascend_job_id(self, ascend_job_id):
         """Set output_path for offline parsing performance data."""
@@ -1036,11 +1120,11 @@ class Profiler:
 
     def _gpu_profiler_init(self, kwargs):
         """Gpu profiler init."""
+        self._parse_parameter_for_gpu(kwargs)
         # Setup and start MindData Profiling
         if self._data_process:
             self._md_profiler = cde.GlobalContext.profiling_manager()
             self._md_profiler.init()
-        self._parse_parameter_for_gpu(kwargs)
 
         gpu_profiler = c_expression.Profiler
         self._gpu_profiler = gpu_profiler.get_instance("GPU")
@@ -1053,15 +1137,15 @@ class Profiler:
 
     def _ascend_profiler_init(self, kwargs):
         """Ascend profiler init."""
+        self._parse_parameter_for_ascend(kwargs)
         # Setup and start MindData Profiling
         if self._data_process:
             self._md_profiler = cde.GlobalContext.profiling_manager()
             self._md_profiler.init()
         self._init_time = int(time.time() * 10000000)
         logger.info("Profiling: profiling init time: %d", self._init_time)
-        self._parse_parameter_for_ascend(kwargs)
-        os.environ['DEVICE_ID'] = self._dev_id
 
+        os.environ['DEVICE_ID'] = self._dev_id
         self._ascend_profiling_options = json.dumps(self._construct_profiling_options())
         # Characters longer than 2048 are ignored, resulting in profiling option resolution errors
         if len(self._ascend_profiling_options) > 2048:
@@ -1416,6 +1500,11 @@ class Profiler:
         target_profiler_info_path = os.path.join(ascend_ms_path, f"profiler_info_{dev_id}.json")
         shutil.copy(source_profiler_info_path, target_profiler_info_path)
 
+        source_profiler_metadata_path = os.path.join(self._output_path, f"profiler_metadata.json")
+        if os.path.exists(source_profiler_metadata_path):
+            target_profiler_metadata_path = os.path.join(ascend_ms_path, f"profiler_metadata.json")
+            shutil.copy(source_profiler_metadata_path, target_profiler_metadata_path)
+
         source_timeline_path = os.path.join(self._output_path, f"ascend_timeline_display_{dev_id}.json")
         target_timeline_path = os.path.join(ascend_profiler_output_path, f"trace_view.json")
         shutil.copy(source_timeline_path, target_timeline_path)
@@ -1502,26 +1591,6 @@ class Profiler:
         finally:
             pass
 
-    def _ascend_graph_msadvisor_analyse(self, job_id):
-        """Call MSAdvisor function."""
-        logger.info("MSAdvisor starts running.")
-        msadvisor = Msadvisor(job_id, self._rank_id, self._output_path, pretty=self._pretty_json)
-        try:
-            msadvisor.analyse()
-        except FileNotFoundError as err:
-            logger.warning("MSAdvisor: command not found,"
-                           "please check if installed ascend-toolkit and set environment path correctly. %s", err)
-        except OSError as err:
-            logger.warning("Cannot execute binary file: Exec format error. %s", err)
-        except subprocess.CalledProcessError:
-            logger.warning("MSAdvisor running failed, please check MSAdvisor running log.")
-        except (ValueError, ProfilerFileNotFoundException) as err:
-            logger.warning("MSAdvisor running failed. %s", err)
-        finally:
-            pass
-        if context.get_context("mode") == context.PYNATIVE_MODE:
-            logger.warning("Pynative mode does not support MSAdvisor analyzer currently.")
-
     def _get_kernel_op_map(self, op_summary, kernels: List[CANNEvent]) -> List:
         """Get the mapping between framework operator and device kernel."""
         if not kernels:
@@ -1587,7 +1656,6 @@ class Profiler:
             self._ascend_graph_memory_analyse(points)
             self._ascend_ms_analyze(mindstudio_profiler_output)
             self._ascend_graph_hccl_analyse(mindstudio_profiler_output, steptrace)
-            self._ascend_graph_msadvisor_analyse(job_id)
             self._minddata_aicpu_analyse(self._output_path, job_id)
             ProfilerInfo.set_graph_ids(graph_ids)
         try:
