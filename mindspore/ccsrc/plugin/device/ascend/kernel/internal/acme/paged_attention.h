@@ -35,10 +35,12 @@ class AcmePagedAttention : public AcmeKernelMod {
                                const acme::OutputsImmutableInfoList &outputs,
                                const std::vector<KernelTensor *> &ms_inputs,
                                const std::vector<KernelTensor *> &ms_outputs) override;
+  bool IsNeedRecreate(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
+  uint64_t GenerateTilingKey(const std::vector<KernelTensor *> &inputs) override;
 
-  int32_t max_seq_len_{32768};
-  // std::vector<int32_t> q_seq_len_;
-  // std::vector<int32_t> kv_seq_len_;
+ private:
+  std::vector<int32_t> q_seq_len_;
+  std::vector<int32_t> kv_seq_len_;
 };
 }  // namespace kernel
 }  // namespace mindspore
