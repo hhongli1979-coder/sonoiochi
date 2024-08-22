@@ -50,6 +50,8 @@ void MatmulAllReduceAddRmsNormAscend::GetWorkSpaceInfo(const std::vector<KernelT
                                           const std::vector<KernelTensor *> &outputs) {
   auto params = MatmulAllReduceAddRmsNormGenerate(inputs, outputs);
   const auto &group_ = std::get<0>(params);
+  MS_LOG(WARNING) << "group: ";
+  MS_LOG(WARNING) << group_;
   const auto &eps_ = std::get<1>(params);
   const auto &reduceOp_ = std::get<2>(params);
   const auto &commTurn_ = std::get<3>(params);
