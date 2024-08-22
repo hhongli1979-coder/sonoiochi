@@ -715,11 +715,12 @@ bool AscendDeviceAddress::SyncDeviceToDevice(const DeviceSync *src_device_addr) 
 
 bool AscendDeviceAddress::SyncDeviceToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *src_ptr,
                                              const std::string &format) const {
+  SyncStream();
   bool ret = AsyncDeviceToDevice(shape, size, type, src_ptr, format);
   if (!ret) {
+    MS_LOG(ERROR) << "SyncDeviceToDevice failed!";
     return ret;
   }
-  SyncStream();
   return true;
 }
 
@@ -755,20 +756,25 @@ bool AscendDeviceAddress::AsyncDeviceToDevice(const ShapeVector & /* shape */, s
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id);
   MS_EXCEPTION_IF_NULL(runtime_instance);
-  bool ret;
+  aclError aclRet;
   if (mem_offloaded()) {
-    ret = runtime_instance->MemcpyAsync(loadable_mem_->offload_ptr_, src_ptr, size,
-                                        static_cast<int32_t>(ACL_MEMCPY_DEVICE_TO_HOST),
-                                        runtime_instance->compute_stream());
+    // ret = runtime_instance->MemcpyAsync(loadable_mem_->offload_ptr_, src_ptr, size,
+    //                                     static_cast<int32_t>(ACL_MEMCPY_DEVICE_TO_HOST),
+    //                                     runtime_instance->compute_stream());
+    aclRet = aclrtMemcpy(loadable_mem_->offload_ptr_, size, src_ptr, size, ACL_MEMCPY_DEVICE_TO_HOST);
+    MS_LOG(WARNING) << "call aclrtMemcpy for mem offloaded.";
   } else {
-    ret =
-      runtime_instance->MemcpyAsync(GetDevicePtr(), src_ptr, size, static_cast<int32_t>(ACL_MEMCPY_DEVICE_TO_DEVICE),
-                                    runtime_instance->compute_stream());
+    // ret =
+    //   runtime_instance->MemcpyAsync(GetDevicePtr(), src_ptr, size, static_cast<int32_t>(ACL_MEMCPY_DEVICE_TO_DEVICE),
+    //                                 runtime_instance->compute_stream());
+    aclRet = aclrtMemcpy(GetDevicePtr(), size, src_ptr, size, ACL_MEMCPY_DEVICE_TO_DEVICE);
+    MS_LOG(WARNING) << "call aclrtMemcpy.";
   }
-  if (!ret) {
-    MS_LOG(ERROR) << "MemcpyAsync failed!";
+
+  if (aclRet != ACL_ERROR_NONE) {
+    MS_LOG(ERROR) << "MemcpyAsync failed! aclRet = " << aclRet;
   }
-  return ret;
+  return (aclRet == ACL_ERROR_NONE);
 }
 
 bool AscendDeviceAddress::AsyncHostToDevice(size_t size, TypeId /* type */, const void *host_ptr) const {
