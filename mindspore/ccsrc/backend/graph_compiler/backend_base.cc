@@ -719,6 +719,17 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
 
   auto root_graph = WrapPrimitives(func_graph);
   MS_EXCEPTION_IF_NULL(root_graph);
+  for(const auto &func : root_graph->func_graphs_used_total()){
+    if(func==nullptr){
+      continue;
+    }
+    for(const auto &parameter: func->parameters()){
+      if(parameter!=nullptr){
+        MS_LOG(WARNING)<<"parameter:"<<parameter->DebugString()<<" abs:"
+        <<(parameter->abstract()==nullptr?"null":parameter->abstract()->ToString());
+      }
+    }
+  }
   bool pynative_with_jit_call_graph = func_graph->has_flag(kFlagPyNativeWithJitCallGraph);
   if (!pynative_with_jit_call_graph) {
     UnifyMindIR(root_graph);
