@@ -336,6 +336,7 @@ from mindspore.ops.function.math_func import remainder_ext as remainder
 from mindspore.ops.function.array_func import scatter_add_ext as scatter_add
 # 289
 from mindspore.ops.auto_generate import sign
+from mindspore.ops.auto_generate import select_ext as select
 
 from mindspore.ops.auto_generate import select_ext as select
 
@@ -1554,6 +1555,7 @@ __all__ = [
 
     # 610
     'nan_to_num',
+    'select'
 ]
 
 setattr(tensor_operator_registry_for_mint, 'add', add)
