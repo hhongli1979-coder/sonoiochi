@@ -1590,14 +1590,14 @@ REG_BPROP_BUILDER("IndexAdd").SetUnusedInputs({i0, i2, i3}).SetBody(BODYFUNC(ib)
   return {dout, ib->OutZeros(indices), dy};
 });
 
-REG_BPROP_BUILDER("InplaceIndexPut").SetBody(BODYFUNC(ib) {
-  auto input = ib->GetInput(kIndex0);
+REG_BPROP_BUILDER("InplaceIndexPut").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib) {
   auto indices = ib->GetInput(kIndex1);
   auto values = ib->GetInput(kIndex2);
   auto accumulate = ib->GetInput(kIndex3);
   auto dout = ib->GetInput(kIndex5);
   auto accumulate_value = GetValue<bool>(accumulate->BuildValue());
   auto zeros = ib->ZerosLikeExt(values, ib->Value(static_cast<int64_t>(ib->GetDtypeId(values))));
+
   auto values_grad = ib->Emit("Index", {dout, indices});
   auto values_shape = ib->GetShape(values);
   auto values_grad_shape = ib->GetShape(values_grad);

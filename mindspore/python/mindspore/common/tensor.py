@@ -17,6 +17,7 @@
 __all__ = ['Tensor']
 
 import abc
+import os
 import math
 import numbers
 import numpy as np
@@ -480,22 +481,28 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         return out
 
     def __getitem__(self, index):
-        out = tensor_operator_registry.get('__getitem__')(self, index)
-        if out is not self:
-            out.parent_tensor_ = self
-            out.index_of_parent_ = index
+        if os.environ.get("TENSOR_INDEX_REFACTOR") == '1':
+            out = tensor_operator_registry.get('__getitem_refactor__')(self, index)
+        else:
+            out = tensor_operator_registry.get('__getitem__')(self, index)
+            if out is not self:
+                out.parent_tensor_ = self
+                out.index_of_parent_ = index
         return out
 
     def __setitem__(self, index, value):
-        out = tensor_operator_registry.get('__setitem__')(self, index, value)
-        if isinstance(out, tuple):
-            if self.parent_tensor_ is not None and self.index_of_parent_ is not None:
-                self.parent_tensor_.__setitem__(self.index_of_parent_, out[0])
+        if os.environ.get("TENSOR_INDEX_REFACTOR") == '1':
+            _ = tensor_operator_registry.get('__setitem_refactor__')(self, index, value)
+        else:
+            out = tensor_operator_registry.get('__setitem__')(self, index, value)
+            if isinstance(out, tuple):
+                if self.parent_tensor_ is not None and self.index_of_parent_ is not None:
+                    self.parent_tensor_.__setitem__(self.index_of_parent_, out[0])
+                    return self
                 return self
-            return self
-        self.assign_value(out)
-        if self.parent_tensor_ is not None and self.index_of_parent_ is not None:
-            self.parent_tensor_.__setitem__(self.index_of_parent_, self)
+            self.assign_value(out)
+            if self.parent_tensor_ is not None and self.index_of_parent_ is not None:
+                self.parent_tensor_.__setitem__(self.index_of_parent_, self)
         return self
 
     def __gt__(self, other):
@@ -1316,6 +1323,41 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         For details, please refer to :func:`mindspore.ops.add`.
         """
         return tensor_operator_registry.get('add')(self, other)
+
+    def add_(self, other, *, alpha=1):
+        """
+        inplace update self by following compute:
+            self = self + other * alpha.
+
+        .. warning::
+            This is an experimental API that is subject to change or deletion.
+            The `other` tensor must be broadcastable with the `self` tensor. It may be of a different data type.
+
+        Args:
+            other (Tensor): the source tensor Add to self Tensor.
+            alpha (Number): no effect currently.
+
+        Returns:
+            Return self Tensor.
+
+        Supported Platforms:
+            ``Ascend``
+
+        Examples:
+            >>> import numpy as np
+            >>> from mindspore import Tensor
+            >>> a = Tensor(np.ones((2,3)).astype("float32"))
+            >>> b = Tensor(np.ones((2,3)).astype("float32"))
+            >>> a.add_(b)
+            >>> print(a)
+            [[2. 2. 2.]
+            [2. 2. 2.]]
+        """
+        if isinstance(other, (int, float)):
+            ret = tensor_operator_registry.get("adds_")(self, other, alpha)
+        else:
+            ret = tensor_operator_registry.get("add_")(self, other, alpha)
+        return ret
 
     def subtract(self, other, *, alpha=1):
         r"""
@@ -4562,6 +4604,31 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
              [0. 0.]]
         """
         return tensor_operator_registry.get('zeros')(size, dtype)
+
+    def zero_(self):
+        r"""
+        Return a tensor filled with zeros.
+
+        .. warning::
+            This is an experimental API that is subject to change or deletion.
+
+        Returns:
+            Return a tensor. Fill self tensor with zeros.
+
+        Supported Platforms:
+            ``Ascend``
+
+        Examples:
+            >>> import numpy as np
+            >>> import mindspore
+            >>> from mindspore import Tensor
+            >>> x = Tensor(np.array([2, 2]))
+            >>> output = x.zero_()
+            >>> print(output)
+            [[0. 0.]
+             [0. 0.]]
+        """
+        return tensor_operator_registry.get('zero_')(self)
 
     def new_ones(self, size, dtype=None):
         r"""
