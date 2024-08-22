@@ -32,6 +32,7 @@
 #include "mindspore/ops/op_def/framework_op_name.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "mindspore/ops/op_def/nn_optimizer_ops.h"
+#include "utils/ms_utils.h"
 
 namespace mindspore::transform {
 namespace {
@@ -96,7 +97,7 @@ std::vector<std::pair<AnfNodePtr, int>> GetOutputNodesSkipVirtualNode(const Func
     // NOTE fix: do not support trans from NC1HWC0 to ND between parameter and Switch-op/switch_layer-op
     auto momentum_var = GetMomentumVarByAccum(node, node_users_map);
     if (IsUsedBySwitch(queue_front.first, node_users_map) && (momentum_var != nullptr) &&
-        !IsUsedByConv2D(momentum_var, node_users_map)) {
+        !IsUsedByConv2D(momentum_var, node_users_map) && common::GetEnv("DISABLE_MOMENTUM") == "1") {
       return {};
     }
     std::string op_name = common::AnfAlgo::GetCNodeName(queue_front.first);
