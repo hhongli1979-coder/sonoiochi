@@ -13,14 +13,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-import re
 import numpy as np
 import pytest
 import mindspore as ms
 import mindspore.nn as nn
 from mindspore import context, Tensor, Parameter
 from mindspore.common.api import _cell_graph_executor
-from mindspore.nn import Cell, TrainOneStepCell, Momentum
+from mindspore.nn import Cell
 from mindspore.ops import operations as P
 from mindspore.common.initializer import initializer
 from mindspore.parallel.shard import Layout
@@ -111,7 +110,7 @@ class Net4(nn.Cell):
         out = self.tensor_scatter_update(out, indices, update)
         out = self.mul(out, 2)
         return out
-    
+
 
 def compile_net(net: Cell, *inputs):
     net.set_train()
@@ -142,7 +141,7 @@ def test_exception_log_with_node_2():
     _w = Tensor(np.ones([32, 16, 16, 16, 16]), dtype=ms.float32)
     _b = Tensor(np.ones([32, 16, 16, 16, 16]), dtype=ms.float32)
     net = Net2(_w, kernel_size=2, pad_mode="valid", strides=4,
-                       strategy1=strategy1, strategy2=strategy2)
+               strategy1=strategy1, strategy2=strategy2)
     with pytest.raises(RuntimeError) as exec_info:
         compile_net(net, _x, _b)
     error_info = str(exec_info.value)
@@ -159,7 +158,7 @@ def test_exception_log_with_node_3():
     _w1 = Tensor(np.ones([8, 16, 2, 2]), dtype=ms.float32)
     _b = Tensor(np.ones([32, 16, 8, 8]), dtype=ms.float32)
     net = Net3(_w1, out_channel=8, kernel_size=2, pad_mode="same", stride=(2, 2, 1, 1),
-              strategy1=strategy1, strategy2=strategy2)
+               strategy1=strategy1, strategy2=strategy2)
     with pytest.raises(RuntimeError) as exec_info:
         compile_net(net, _x, _b)
     error_info = str(exec_info.value)
