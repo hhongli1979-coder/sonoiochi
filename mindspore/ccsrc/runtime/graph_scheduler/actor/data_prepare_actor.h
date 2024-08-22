@@ -169,6 +169,7 @@ class DataPrepareActor : public DebugAwareActor {
   static std::atomic<size_t> execution_count_;
   // Flatten weights needs to prepare data every step.
   bool is_sub_data_{false};
+  bool old_status_{true};
 };  // namespace runtime
 
 using DataPrepareActorPtr = std::shared_ptr<DataPrepareActor>;
