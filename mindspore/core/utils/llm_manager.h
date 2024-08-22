@@ -20,6 +20,7 @@
 #include <string>
 #include <memory>
 #include <map>
+#include <set>
 #include <vector>
 #include "mindapi/base/macros.h"
 #include "ir/meta_tensor.h"
@@ -81,6 +82,10 @@ class MS_CORE_API LLMManager {
 
   void reset_graph_inputs();
 
+  void add_force_resize_kernel(const std::string &kernel_name);
+
+  bool need_force_resize(const std::string &kernel_name);
+
  private:
   LLMManager();
 
@@ -88,6 +93,7 @@ class MS_CORE_API LLMManager {
 
  private:
   bool inited_{false};
+  bool force_resize_kernel_{false};
   bool enable_llm_seq_length_{false};
   int32_t current_round_up_max_batch_valid_length{1024};
   int32_t seq_length_level_size_{128};
@@ -96,6 +102,7 @@ class MS_CORE_API LLMManager {
   std::vector<int32_t> current_batch_valid_length_;
   std::vector<int32_t> current_query_seq_length_;
   std::map<std::string, tensor::TensorDataPtr> graph_inputs_map_;
+  std::set<std::string> force_resize_kernel_set_{};
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_UTILS_LLM_MANAGER_H_

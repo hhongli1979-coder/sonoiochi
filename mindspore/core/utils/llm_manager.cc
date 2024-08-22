@@ -16,6 +16,8 @@
 
 #include "utils/llm_manager.h"
 
+#include <algorithm>
+#include <sstream>
 #include "utils/ms_utils.h"
 #include "utils/log_adapter.h"
 
@@ -53,7 +55,15 @@ void LLMManager::init() {
     seq_length_level_size_ = stoi(seq_length_level_size);
   }
   MS_LOG(INFO) << "LLM Manager init: use seq_length_level_size: " << seq_length_level_size_;
-
+  auto llm_force_resize_kernels_env = common::GetEnv("MS_LLM_FORCE_RESIZE_KERNELS");
+  if (!llm_force_resize_kernels_env.empty()) {
+    std::string token;
+    std::istringstream tokenStream(llm_force_resize_kernels_env);
+    while (std::getline(tokenStream, token, ',')) {
+      this->add_force_resize_kernel(token);
+    }
+  }
+  MS_LOG(INFO) << "LLM Manager init: use force reszie kernels: " << llm_force_resize_kernels_env;
   inited_ = true;
 }
 
@@ -61,8 +71,10 @@ bool LLMManager::update_round_up_max_batch_valid_length(int32_t max_seq_length) 
   if (!enable_llm_seq_length_) {
     return false;
   }
-
-  auto round_up_max_seq_length = ((max_seq_length / seq_length_level_size_) + 1) * seq_length_level_size_;
+  auto round_up_max_seq_length = max_seq_length;
+  if (seq_length_level_size_ != 1) {
+    round_up_max_seq_length = ((max_seq_length / seq_length_level_size_) + 1) * seq_length_level_size_;
+  }
   if (current_round_up_max_batch_valid_length != round_up_max_seq_length) {
     current_round_up_max_batch_valid_length = round_up_max_seq_length;
     return true;
@@ -89,4 +101,17 @@ void LLMManager::add_graph_input(const std::string &name, tensor::TensorDataPtr 
 }
 
 void LLMManager::reset_graph_inputs() { graph_inputs_map_.clear(); }
+
+void LLMManager::add_force_resize_kernel(const std::string &kernel_name) {
+  force_resize_kernel_set_.insert(kernel_name);
+  force_resize_kernel_ = true;
+}
+
+bool LLMManager::need_force_resize(const std::string &kernel_name) {
+  if (!force_resize_kernel_) {
+    return false;
+  }
+  auto it = std::find(force_resize_kernel_set_.begin(), force_resize_kernel_set_.end(), kernel_name);
+  return it != force_resize_kernel_set_.end();
+}
 }  // namespace mindspore
