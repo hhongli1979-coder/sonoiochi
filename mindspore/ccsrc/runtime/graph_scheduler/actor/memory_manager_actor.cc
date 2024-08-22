@@ -20,6 +20,7 @@
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "mindrt/include/async/async.h"
 #include "utils/log_adapter.h"
+#include "utils/ms_utils.h"
 
 namespace mindspore {
 namespace runtime {
@@ -255,7 +256,7 @@ void MemoryManagerActor::AllocateSomasMemory(SomasInfo *const somas_info, const 
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*op_context), error_info);
   }
 
-  if (!device_context->device_res_manager_->IsEnableVmm()) {
+  if (common::IsEnableAllocConfig(common::kAllocSomasWholeBlock)) {
     try {
       device::DynamicMemAllocatorDebugInfo::SetDebugInfo(from_aid.Name(), device::AllocatorType::kKernelOutput);
       auto device_ptr = device_context->device_res_manager_->AllocateMemory(somas_info->whole_block_size_);
