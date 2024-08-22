@@ -4,6 +4,7 @@ if(CMAKE_SYSTEM_NAME MATCHES "Windows")
         "thread_pool.cc"
         "fallback.cc"
         "profiler.cc"
+        "ms_backtrace.cc"
         "pynative/abstract_converter.cc"
     )
 else()
@@ -12,6 +13,7 @@ else()
         "thread_pool.cc"
         "fallback.cc"
         "profiler.cc"
+        "ms_backtrace.cc"
         "pynative/abstract_converter.cc"
     )
 endif()

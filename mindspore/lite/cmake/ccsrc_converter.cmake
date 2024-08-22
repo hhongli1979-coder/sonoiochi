@@ -29,6 +29,7 @@ if(MSLITE_ENABLE_CONVERTER)
                 ${CCSRC_DIR}/ps/ps_context.cc
                 ${CCSRC_DIR}/common/thread_pool.cc
                 ${CCSRC_DIR}/common/profiler.cc
+                ${CCSRC_DIR}/common/ms_backtrace.cc
                 ${CCSRC_DIR}/common/pynative/abstract_converter.cc
                 ${OPS_DIR}/kernel/cpu/cpu_kernel.cc
                 ${CCSRC_DIR}/distributed/cluster/dummy_cluster_context.cc
