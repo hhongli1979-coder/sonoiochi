@@ -115,11 +115,11 @@ class InternalMatmulElemUnary : public InternalMatmulElemBase {
   }
 };
 
-MS_INTERNAL_KERNEL_FACTORY_REG(FusedMatMulElemBinary, InternalMatmulElemBinary);
-REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(FusedMatMulElemBinary, INPUT_NUM_3, INDEX_0, INDEX_1, INDEX_2);
-REG_MS_TO_INTERNAL_OUT_TENSOR_IDX_MAP(FusedMatMulElemBinary, OUTPUT_NUM_1, INDEX_0);
-MS_INTERNAL_KERNEL_FACTORY_REG(FusedMatMulElemUnary, InternalMatmulElemUnary);
-REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(FusedMatMulElemUnary, INPUT_NUM_2, INDEX_0, INDEX_1);
-REG_MS_TO_INTERNAL_OUT_TENSOR_IDX_MAP(FusedMatMulElemUnary, OUTPUT_NUM_1, INDEX_0);
+MS_INTERNAL_KERNEL_FACTORY_REG(FusedMatmulElemBinary, InternalMatmulElemBinary);
+REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(FusedMatmulElemBinary, INPUT_NUM_3, INDEX_0, INDEX_1, INDEX_2);
+REG_MS_TO_INTERNAL_OUT_TENSOR_IDX_MAP(FusedMatmulElemBinary, OUTPUT_NUM_1, INDEX_0);
+MS_INTERNAL_KERNEL_FACTORY_REG(FusedMatmulElemUnary, InternalMatmulElemUnary);
+REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(FusedMatmulElemUnary, INPUT_NUM_2, INDEX_0, INDEX_1);
+REG_MS_TO_INTERNAL_OUT_TENSOR_IDX_MAP(FusedMatmulElemUnary, OUTPUT_NUM_1, INDEX_0);
 }  // namespace kernel
 }  // namespace mindspore

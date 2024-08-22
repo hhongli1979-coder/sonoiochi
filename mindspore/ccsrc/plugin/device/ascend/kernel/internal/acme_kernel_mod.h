@@ -61,6 +61,9 @@ class AcmeKernelMod : public KernelMod {
                                        const std::vector<KernelTensor *> &ms_outputs) {
     return nullptr;
   }
+
+  virtual uint64_t GenerateTilingKey(const std::vector<KernelTensor *> &inputs);
+
   acme::AcmeOpPtr acme_op_{nullptr};
   std::vector<size_t> acme_to_ms_input_indices_mapper_;
   std::vector<size_t> acme_to_ms_output_indices_mapper_;
