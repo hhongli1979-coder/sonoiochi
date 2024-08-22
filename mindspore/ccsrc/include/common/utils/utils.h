@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2023 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -419,6 +419,7 @@ constexpr char kInlineSubGraphName[] = "inline_sub_graph_name";
 constexpr char kAttrBpropAutoMonadLevel[] = "bprop_auto_monad_level";
 constexpr char kAttrSideEffectBpropAppPropagate[] = "side_effect_bprop_app_propagate";
 constexpr char kAttrSideEffectBpropApp[] = "side_effect_bprop_app";
+constexpr char kAttrSideEffectCustomBprop[] = "side_effect_custom_bprop";
 constexpr char kAttrCheckComplex[] = "check_complex";
 constexpr auto kAttrOriginOutputShape = "origin_output_shape";
 constexpr auto kAttrOriginInputShapes = "origin_input_shapes";

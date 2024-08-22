@@ -1141,9 +1141,12 @@ void GradOperation::GradByParameter(const FuncGraphPtr &k_child, const AnfNodePt
     bprop_arg = k_child->NewCNodeInOrder({NewValueNode(ones_like), f_app});
   }
   AnfNodePtr b_app = k_child->NewCNodeInOrder({bprop, bprop_arg});
+  auto b_app_cnode = b_app->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(b_app_cnode);
+  b_app_cnode->AddAttr(kAttrSideEffectCustomBprop, MakeValue(true));
   // Add sense parameter flag for bound_node_.
-  if (b_app->isa<CNode>() && sens_param_) {
-    b_app->cast<CNodePtr>()->AddAttr("sens_param_", MakeValue(true));
+  if (sens_param_) {
+    b_app_cnode->AddAttr("sens_param_", MakeValue(true));
   }
 
   CNodePtr fv_bprop = nullptr;

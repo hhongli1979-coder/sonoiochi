@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -58,6 +58,7 @@ class DFunctor : public std::enable_shared_from_this<DFunctor> {
   // Map morphism in D category to K category.
   void MapMorphism();
   FuncGraphPtr k_graph();
+  void set_k_graph(const FuncGraphPtr &k_graph) { k_graph_ = k_graph; }
   FuncGraphPtr tape();
   // Construct user defined k object.
   FuncGraphPtr KUserDefined(const FuncGraphPtr &primal);
@@ -69,6 +70,9 @@ class DFunctor : public std::enable_shared_from_this<DFunctor> {
   static void Clear();
 
   friend class PynativeDFunctor;
+
+  // Replace the primal graph with k graph
+  void EliminatePrimalGraph();
 
  private:
   // Map one morphism.
@@ -100,8 +104,6 @@ class DFunctor : public std::enable_shared_from_this<DFunctor> {
   // Update k hole with adjoint_definition, only applied in recursive case.
   void UpdateAdjoint(const AdjointPtr &adjoint_definition);
   void CallDoutHoleOnTape() const;
-  // Replace the primal graph with k graph
-  void EliminatePrimalGraph();
   // Pynative specialize
   ValueNodePtr GenNewTensor(const CNodePtr &forward_node);
   tensor::TensorPtr GenNewTensorInner(const TypePtr &type_elem, const BaseShapePtr &shape_elem);

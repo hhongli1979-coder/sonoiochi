@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2022 Huawei Technologies Co., Ltd
+ * Copyright 2020-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -175,6 +175,11 @@ FuncGraphPtr GradOneFuncGraph(const FuncGraphPtr &func_graph, const opt::Optimiz
   auto user_defined = f->KUserDefined(func_graph);
   if (user_defined != nullptr) {
     multi_graph_sink(user_defined);
+    if (func_graph->manager() == nullptr) {
+      func_graph->set_manager(resources->manager());
+    }
+    f->set_k_graph(user_defined);
+    f->EliminatePrimalGraph();
     if (is_top) {
       DFunctor::Clear();
     }
@@ -188,6 +193,7 @@ FuncGraphPtr GradOneFuncGraph(const FuncGraphPtr &func_graph, const opt::Optimiz
   res->set_attr(kAttrBpropAutoMonadLevel, MakeValue<int>(level));
   auto tape = f->tape();
   tape->set_flag(mindspore::kFuncGraphFlagBackPropEntry, true);
+  tape->set_flag(mindspore::kFuncGraphFlagReAutoMonad, true);
   if (is_top) {
     DFunctor::Clear();
   }

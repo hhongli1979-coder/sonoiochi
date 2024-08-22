@@ -985,10 +985,9 @@ static mindspore::HashMap<CNodePtr, std::vector<CNodePtr>> FindPrimalJPair(const
   for (auto &entry : primal_graph->func_graph_cnodes_index()) {
     auto cnode = entry.first->first->cast<CNodePtr>();
     auto index = entry.first->second;
-    if (index == 0) {
+    if (index == 0 && cnode->func_graph() != nullptr) {
       // To find real calling.
       auto fg = cnode->func_graph();
-      MS_EXCEPTION_IF_NULL(fg);
       const auto &iter = primal_map.find(fg);
       if (iter != primal_map.end()) {
         iter->second.push_back(cnode);
