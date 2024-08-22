@@ -125,7 +125,7 @@ def test_rms_norm_repeat_calc():
     compile_net(net, _x, _b)
 
 
-def test_rms_norm_wrong_strategy():
+def test_rms_norm_split_norm_axis():
     """
     Feature: test RmsNorm different input length strategy
     Description: test RmsNorm different input length strategy
@@ -134,6 +134,19 @@ def test_rms_norm_wrong_strategy():
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((2, 2, 4, 1), (2, 2, 4, 1))
     strategy2 = ((1, 2, 1, 2), (2, 1, 2))
+    strategy3 = ((2, 2, 4, 1), (2, 2, 4, 1))
+    net = Net(_w, strategy1, strategy2, strategy3)
+    compile_net(net, _x, _b)
+
+def test_rms_norm_split_norm_axis_mismatch():
+    """
+    Feature: test RmsNorm different input length strategy with norm_axis_mismatch
+    Description: test RmsNorm different input length strategy with norm_axis_mismatch
+    Expectation: compile failed
+    """
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
+    strategy1 = ((2, 2, 4, 1), (2, 2, 4, 1))
+    strategy2 = ((1, 2, 1, 2), (1, 1, 2))
     strategy3 = ((2, 2, 4, 1), (2, 2, 4, 1))
     net = Net(_w, strategy1, strategy2, strategy3)
     with pytest.raises(RuntimeError):
@@ -171,16 +184,15 @@ def test_rms_norm_auto_parallel_2d():
     compile_net(net, _x_2d, _b_2d)
 
 
-def test_rms_norm_wrong_strategy_2d():
+def test_rms_norm_wrong_split_norm_axis_2d():
     """
-    Feature: test RmsNorm different input length strategy with invalid axis
-    Description: test RmsNorm different input length strategy with invalid axis
-    Expectation: compile failed
+    Feature: test RmsNorm different input length strategy with splitting norm axis
+    Description: test RmsNorm different input length strategy with splitting norm axis
+    Expectation: compile success
     """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     strategy1 = ((2, 8), (2, 8))
     strategy2 = ((2, 8), (8,))
     strategy3 = ((2, 8), (2, 8))
     net = Net(_w_2d, strategy1, strategy2, strategy3)
-    with pytest.raises(RuntimeError):
-        compile_net(net, _x_2d, _b_2d)
+    compile_net(net, _x_2d, _b_2d)
