@@ -579,8 +579,6 @@ bool MindRTBackendBase::DumpControlNode() {
     } else {
       for (const auto &sub_graph : sub_func_graph_ptr_to_value_node) {
         if (sub_graph.first == func_graph_to_kernel_graph_ids.first) {
-          MS_LOG(WARNING) << "sub_graph.first:" << sub_graph.first->ToString();
-          MS_LOG(WARNING) << "final target node_id:" << GetUniqueNodeId(sub_graph.second, true);
           sub_func_graph_id[kFuncGraphPtrId] = GetUniqueNodeId(sub_graph.second, true);
         }
       }
@@ -719,17 +717,6 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
 
   auto root_graph = WrapPrimitives(func_graph);
   MS_EXCEPTION_IF_NULL(root_graph);
-  for(const auto &func : root_graph->func_graphs_used_total()){
-    if(func==nullptr){
-      continue;
-    }
-    for(const auto &parameter: func->parameters()){
-      if(parameter!=nullptr){
-        MS_LOG(WARNING)<<"parameter:"<<parameter->DebugString()<<" abs:"
-        <<(parameter->abstract()==nullptr?"null":parameter->abstract()->ToString());
-      }
-    }
-  }
   bool pynative_with_jit_call_graph = func_graph->has_flag(kFlagPyNativeWithJitCallGraph);
   if (!pynative_with_jit_call_graph) {
     UnifyMindIR(root_graph);
@@ -789,13 +776,11 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
     }
     MS_LOG(WARNING) << "Start cache backend kernel graph.";
     graph_compiler_->CacheGraphKbk(graphs);
-    if (common::GetEnv("CNM") != "1") {
-      bool is_dump_control_node_cache = DumpControlNode();
-      if (is_dump_control_node_cache) {
-        MS_LOG(WARNING) << "Dump Control Node cache success.";
-      } else {
-        MS_LOG(WARNING) << "Dump Control Node cache failed.";
-      }
+    bool is_dump_control_node_cache = DumpControlNode();
+    if (is_dump_control_node_cache) {
+      MS_LOG(WARNING) << "Dump Control Node cache success.";
+    } else {
+      MS_LOG(WARNING) << "Dump Control Node cache failed.";
     }
     MS_LOG(WARNING) << "End cache backend kernel graph.";
   }

@@ -360,7 +360,6 @@ FuncGraphPtr GetFuncGraphFromAbs(const abstract::AbstractBasePtr &abs, const Anf
 
 std::vector<FuncGraphPtr> GetFuncGraphsFromCallNode(const CNodePtr &call_node) {
   MS_EXCEPTION_IF_NULL(call_node);
-  MS_LOG(WARNING)<<"call node:"<<call_node->DebugString(2);
   auto func_node = call_node->input(0);
   if (IsPrimitiveCNode(func_node, prim::kPrimPartial)) {
     func_node = func_node->cast<CNodePtr>()->input(1);
