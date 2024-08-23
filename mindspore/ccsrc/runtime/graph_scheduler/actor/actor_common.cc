@@ -26,6 +26,7 @@
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/distributed/ps/ps_context.h"
 #include "utils/phase.h"
+#include "include/common/utils/signal_util.h"
 #ifndef BUILD_LITE
 #include "include/backend/distributed/recovery/recovery_context.h"
 #include "runtime/graph_scheduler/actor/kernel_async_launch_actor.h"
@@ -274,9 +275,8 @@ void ResetTraceMemoryStatus() {
 }
 
 bool EnableKbkSubGraphExecute() {
-  static const char kEnableKbkSubGraphExecutedEnv[] = "MS_ENABLE_KBK_SUBGRAPH_EXECUTE";
-  static bool disable_sub_graph_execute_mode = common::GetEnv(kEnableKbkSubGraphExecutedEnv) == "0";
-  if (disable_sub_graph_execute_mode) {
+  static bool disable_sub_graph_mode = common::IsDisableRuntimeConfig(common::kRuntimeKbkSubGraphMode);
+  if (disable_sub_graph_mode) {
     return false;
   }
 
@@ -292,11 +292,7 @@ bool EnableKbkSubGraphExecute() {
     return false;
   }
 
-  // Only support sub graph execution mode for inference.
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  static const bool enable_internal_kernels = ms_context->IsEnableInferBoost();
-  return enable_internal_kernels;
+  return true;
 }
 
 bool EnableRuntimePipeline() {
@@ -359,6 +355,10 @@ bool WaitRuntimePipelineFinish(const OpContext<DeviceTensor> *context, bool wait
 
   if (ActorDispatcher::enable_async_launch_kernel() && IsRunningFailed(context)) {
     MS_LOG(ERROR) << "Wait runtime pipeline finish and an error occurred: " << context->error_info_;
+
+    int this_pid = getpid();
+    MS_LOG(WARNING) << "lzylog Process " << this_pid << " receive KeyboardInterrupt signal.";
+    (void)kill(this_pid, SIGTERM);
     return false;
   }
   return true;

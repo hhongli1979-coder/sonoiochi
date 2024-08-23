@@ -154,8 +154,8 @@ void ControlActor::Run(OpContext<DeviceTensor> *const context) {
     if (type_ == KernelTransformType::kExitActor && node_ == nullptr) {
       double end_time = GetTime();
       const size_t kSecondsToMilliseconds = 1000;
-      MS_LOG(DEBUG) << "Kernel graph group exit actor:" << GetAID()
-                    << " cost time:" << (end_time - start_time_) * kSecondsToMilliseconds;
+      MS_LOG(INFO) << "lzylog Kernel graph group exit actor:" << GetAID()
+                   << " cost time:" << (end_time - start_time_) * kSecondsToMilliseconds;
     }
 
     FetchInput(context);
@@ -185,8 +185,8 @@ void ControlActor::RunOpPartial(const OpPartialPtr &partial, size_t position, Op
   (void)input_op_partials_[sequential_num].emplace_back(position, partial);
 
   auto is_run = CheckRunningCondition(context);
-  MS_LOG(DEBUG) << "Actor(" << GetAID().Name()
-                << ") receive the input op partial and check running condition:" << is_run;
+  MS_LOG(INFO) << "lzylog Actor(" << GetAID().Name()
+               << ") receive the input op partial and check running condition:" << is_run;
   if (is_run) {
     Run(context);
   }
@@ -198,8 +198,8 @@ void ControlActor::RunBranchID(int branch_id, OpContext<DeviceTensor> *const con
   input_branch_ids_[sequential_num].push(branch_id);
 
   auto is_run = CheckRunningCondition(context);
-  MS_LOG(DEBUG) << "Actor(" << GetAID().Name()
-                << ") receive the input branch id and check running condition:" << is_run;
+  MS_LOG(INFO) << "lzylog Actor(" << GetAID().Name()
+               << ") receive the input branch id and check running condition:" << is_run;
   if (is_run) {
     Run(context);
   }
@@ -339,8 +339,8 @@ void ControlActor::IncreaseDynamicRefCounts(OpContext<DeviceTensor> *const conte
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
     if (i < output_need_disable_dynamic_ref_counts_.size() && output_need_disable_dynamic_ref_counts_[i]) {
-      MS_LOG(DEBUG) << "Disable dynamic ref count for device address:" << output_data_[i].first->data_
-                    << " ptr:" << output_data_[i].first->data_->GetPtr() << " for actor:" << GetAID();
+      MS_LOG(INFO) << "lzylog Disable dynamic ref count for device address:" << output_data_[i].first->data_
+                   << " ptr:" << output_data_[i].first->data_->GetPtr() << " for actor:" << GetAID();
       output_data_[i].first->data_->UpdateFlag(device::kDeviceAddressFlagNullptr);
       continue;
     }
@@ -372,8 +372,8 @@ void ControlActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context) {
       MS_EXCEPTION_IF_NULL(input_op_data->data_);
       if (input_need_disable_dynamic_ref_counts_.find(input_op_data->index_) !=
           input_need_disable_dynamic_ref_counts_.end()) {
-        MS_LOG(DEBUG) << "Actor:" << GetAID() << " skip free dynamic ref count for:" << input_op_data->data_
-                      << " index:" << input_op_data->index_;
+        MS_LOG(INFO) << "lzylog Actor:" << GetAID() << " skip free dynamic ref count for:" << input_op_data->data_
+                     << " index:" << input_op_data->index_;
         continue;
       }
       (void)memory_free_list.emplace_back(input_op_data->data_);
@@ -498,9 +498,9 @@ void ControlActor::UpdateOutputData(OpData<DeviceTensor> *const output_data, con
 
     // Ref node may use the ptr of device tensor as the output address, so need set the ptr from data.
     device_tensor->set_ptr(data->GetMutablePtr());
-    MS_LOG(DEBUG) << "Set the ptr: " << data->GetMutablePtr()
-                  << " for the ref formal parameter: " << formal_parameter.first->DebugString()
-                  << " in the actor: " << GetAID().Name();
+    MS_LOG(INFO) << "lzylog Set the ptr: " << data->GetMutablePtr()
+                 << " for the ref formal parameter: " << formal_parameter.first->DebugString()
+                 << " in the actor: " << GetAID().Name();
   }
 }
 
@@ -545,10 +545,10 @@ CNodePtr CreateRealMakeTuple(const std::vector<DeviceTensor *> &addr_list, const
     auto abs = std::make_shared<abstract::AbstractTensor>(TypeIdToType(addr->type_id()), addr->host_shape());
     abs_list.emplace_back(abs);
     formats.emplace_back(addr->format());
-    MS_LOG(DEBUG) << "Create new abstract:" << abs->ToString();
+    MS_LOG(INFO) << "lzylog Create new abstract:" << abs->ToString();
   }
   auto tuple_abs = std::make_shared<abstract::AbstractTuple>(abs_list);
-  MS_LOG(DEBUG) << "Create abstract for real make tuple:" << tuple_abs->ToString();
+  MS_LOG(INFO) << "lzylog Create abstract for real make tuple:" << tuple_abs->ToString();
   // Set dynamic len element abstract to check the abstract is dynamic len.
   abstract::AbstractBasePtr element_abs = (abs_list.empty() ? std::make_shared<abstract::AbstractTensor>(
                                                                 TypeIdToType(TypeId::kNumberTypeInt64), ShapeVector())
@@ -620,8 +620,8 @@ void ControlActor::MergeDeviceAddress(OpContext<DeviceTensor> *const context,
   auto tuple_shape = std::make_shared<abstract::TupleShape>(shape_list);
   TypePtrList type_list(addr_list.size(), addr_list[0]->kernel_tensor()->GetType());
   auto tuple_type = std::make_shared<Tuple>(type_list);
-  MS_LOG(DEBUG) << "Create kernel tensor by shape:" << tuple_shape->ToString() << " type:" << tuple_type->ToString()
-                << " in device address:" << addr_list[0];
+  MS_LOG(INFO) << "lzylog Create kernel tensor by shape:" << tuple_shape->ToString()
+               << " type:" << tuple_type->ToString() << " in device address:" << addr_list[0];
   const auto &kernel_tensor = std::make_shared<kernel::KernelTensor>(
     tuple_shape, tuple_type, nullptr, nullptr, total_size, addr_list[0]->format(), addr_list[0]->type_id(), total_shape,
     device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
@@ -629,7 +629,7 @@ void ControlActor::MergeDeviceAddress(OpContext<DeviceTensor> *const context,
   const auto &new_device_tensor = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
   MS_EXCEPTION_IF_NULL(new_device_tensor);
 
-  MS_LOG(DEBUG) << "Create device tensor:" << new_device_tensor << " type:" << new_device_tensor->type_id();
+  MS_LOG(INFO) << "lzylog Create device tensor:" << new_device_tensor << " type:" << new_device_tensor->type_id();
   if (!device_context->device_res_manager_->AllocateMemory(new_device_tensor.get(), kDefaultStreamIndex)) {
     SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(GraphExecutionStrategy::kPipeline, *context, *device_context,
                                                 GetAID().Name(), new_device_tensor->GetSize());
@@ -656,7 +656,7 @@ void ControlActor::MergeDeviceAddress(OpContext<DeviceTensor> *const context,
   tmp_kernel_tensor->set_stream_id(addr_list[0]->stream_id());
   const auto &tmp_device_tensor = device_context->device_res_manager_->CreateDeviceAddress(tmp_kernel_tensor);
   MS_EXCEPTION_IF_NULL(tmp_device_tensor);
-  MS_LOG(DEBUG) << "Create device tensor:" << tmp_device_tensor << " type:" << tmp_device_tensor->type_id();
+  MS_LOG(INFO) << "lzylog Create device tensor:" << tmp_device_tensor << " type:" << tmp_device_tensor->type_id();
   std::shared_ptr<int64_t> max_task_id_on_stream = nullptr;
   for (size_t i = 0; i < addr_list.size(); ++i) {
     auto device_tensor_addr = addr_list[i];
@@ -690,9 +690,9 @@ void ControlActor::MergeDeviceAddress(OpContext<DeviceTensor> *const context,
   new_device_tensor->kernel_tensor()->set_task_id_on_stream(max_task_id_on_stream);
   tmp_device_tensor->set_ptr(nullptr);
   created_device_tensors_.emplace_back(new_device_tensor);
-  MS_LOG(DEBUG) << "actor:" << GetAID() << " create new device address:" << new_device_tensor
-                << " for addr list size:" << addr_list.size()
-                << " device address shape:" << new_device_tensor->host_shape();
+  MS_LOG(INFO) << "lzylog actor:" << GetAID() << " create new device address:" << new_device_tensor
+               << " for addr list size:" << addr_list.size()
+               << " device address shape:" << new_device_tensor->host_shape();
   (*device_tensor) = new_device_tensor.get();
   return;
 }
@@ -725,7 +725,8 @@ void ControlActor::MergeEmptyAddressDeviceAddress(OpContext<DeviceTensor> *const
   }
   created_device_tensors_.emplace_back(new_device_tensor);
   (*device_tensor) = new_device_tensor.get();
-  MS_LOG(DEBUG) << "actor:" << GetAID() << " create new device address:" << new_device_tensor << " for empty addr list";
+  MS_LOG(INFO) << "lzylog actor:" << GetAID() << " create new device address:" << new_device_tensor
+               << " for empty addr list";
 }
 }  // namespace runtime
 }  // namespace mindspore

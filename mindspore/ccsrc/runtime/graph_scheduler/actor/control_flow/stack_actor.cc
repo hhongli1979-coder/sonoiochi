@@ -72,25 +72,25 @@ void StackActor::Init() {
                       << " device tensor store size:" << device_tensor_store_keys_.size()
                       << " need total size:" << formal_parameters_.size() << " for actor:" << GetAID();
   }
-  MS_LOG(DEBUG) << "Stack actor input stack data num:" << input_stack_data_num_
-                << " stack partial num:" << input_stack_partials_num_ << " input data num:" << input_datas_num_
-                << " input partial num:" << input_partials_num_
-                << " device tensor store num:" << device_tensor_store_keys_.size()
-                << " local tensor num:" << local_device_tensors_.size()
-                << " formal parameter num:" << formal_parameters_.size();
+  MS_LOG(INFO) << "lzylog Stack actor input stack data num:" << input_stack_data_num_
+               << " stack partial num:" << input_stack_partials_num_ << " input data num:" << input_datas_num_
+               << " input partial num:" << input_partials_num_
+               << " device tensor store num:" << device_tensor_store_keys_.size()
+               << " local tensor num:" << local_device_tensors_.size()
+               << " formal parameter num:" << formal_parameters_.size();
 }
 
 void StackActor::RunOpData(OpData<DeviceTensor> *const input_data, OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
   MS_EXCEPTION_IF_NULL(input_data);
   MS_EXCEPTION_IF_NULL(input_data->data_);
-  MS_LOG(DEBUG) << "Actor(" << GetAID().Name() << ") receive the input data:" << input_data->data_
-                << " input index:" << input_data->index_ << ", size:" << input_data->data_->GetSize()
-                << " ptr:" << input_data->data_->GetMutablePtr()
-                << ", origin ref count:" << input_data->data_->original_ref_count()
-                << ", current ref count:" << input_data->data_->ref_count()
-                << ", dynamic ref count:" << input_data->data_->dynamic_ref_count()
-                << ", flag:" << input_data->data_->flag() << " user data:" << input_data->data_->user_data();
+  MS_LOG(INFO) << "lzylog Actor(" << GetAID().Name() << ") receive the input data:" << input_data->data_
+               << " input index:" << input_data->index_ << ", size:" << input_data->data_->GetSize()
+               << " ptr:" << input_data->data_->GetMutablePtr()
+               << ", origin ref count:" << input_data->data_->original_ref_count()
+               << ", current ref count:" << input_data->data_->ref_count()
+               << ", dynamic ref count:" << input_data->data_->dynamic_ref_count()
+               << ", flag:" << input_data->data_->flag() << " user data:" << input_data->data_->user_data();
   // The parameters from the inside of the subgraph need to be put into the stack.
   if (IntToSize(input_data->index_) < input_stack_data_num_ + device_tensor_store_keys_.size() +
                                         input_stack_partials_num_ + local_device_tensors_.size()) {
@@ -101,7 +101,8 @@ void StackActor::RunOpData(OpData<DeviceTensor> *const input_data, OpContext<Dev
   }
 
   auto is_run = CheckRunningCondition(context);
-  MS_LOG(DEBUG) << "Actor(" << GetAID().Name() << ") receive the input op data and check running condition:" << is_run;
+  MS_LOG(INFO) << "lzylog Actor(" << GetAID().Name()
+               << ") receive the input op data and check running condition:" << is_run;
   if (is_run) {
     Run(context);
   }
@@ -140,8 +141,8 @@ void StackActor::RunOpPartial(const OpPartialPtr &partial, size_t position, OpCo
   }
 
   auto is_run = CheckRunningCondition(context);
-  MS_LOG(DEBUG) << "Actor(" << GetAID().Name()
-                << ") receive the input op partial and check running condition:" << is_run;
+  MS_LOG(INFO) << "lzylog Actor(" << GetAID().Name()
+               << ") receive the input op partial and check running condition:" << is_run;
   if (is_run) {
     Run(context);
   }
@@ -395,8 +396,8 @@ void StackActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context) {
       MS_EXCEPTION_IF_NULL(input_data->data_);
       if (input_need_disable_dynamic_ref_counts_.find(input_data->index_) !=
           input_need_disable_dynamic_ref_counts_.end()) {
-        MS_LOG(DEBUG) << "Actor:" << GetAID() << " skip free dynamic ref count for:" << input_data->data_
-                      << " index:" << input_data->index_;
+        MS_LOG(INFO) << "lzylog Actor:" << GetAID() << " skip free dynamic ref count for:" << input_data->data_
+                     << " index:" << input_data->index_;
         continue;
       }
       (void)memory_free_list.emplace_back(input_data->data_);
@@ -414,8 +415,9 @@ void StackActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context) {
       if (!stack_data_pair.second.empty()) {
         if (input_need_disable_dynamic_ref_counts_.find(SizeToInt(stack_data_pair.first)) !=
             input_need_disable_dynamic_ref_counts_.end()) {
-          MS_LOG(DEBUG) << "Actor:" << GetAID() << " skip free dynamic ref count for:" << stack_data_pair.second.top()
-                        << " index:" << stack_data_pair.first;
+          MS_LOG(INFO) << "lzylog Actor:" << GetAID()
+                       << " skip free dynamic ref count for:" << stack_data_pair.second.top()
+                       << " index:" << stack_data_pair.first;
           continue;
         }
         (void)memory_free_list.emplace_back(stack_data_pair.second.top());

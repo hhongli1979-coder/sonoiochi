@@ -326,18 +326,29 @@ void SuperKernelActor::CorrectRefCount(size_t input_index, DeviceTensor *device_
 
   if (input_rec_cnt == 0) {
     // No user for this input in graph.
+    MemoryManagerActor::GetInstance()->FreeMemoryByRefCount(device_tensor, device_contexts_[0], GetAID().Name());
     return;
   }
 
   if (device_tensor->original_ref_count() != SIZE_MAX) {
-    MS_LOG(DEBUG) << "The device address: " << device_tensor
-                  << " current ref count before correct: " << device_tensor->ref_count()
-                  << ", after correct: " << (device_tensor->ref_count() + input_rec_cnt);
+    MS_LOG(DEBUG) << "The device address: " << device_tensor << ", ptr: " << device_tensor->GetPtr()
+                  << ", current ref count before correct: " << device_tensor->ref_count()
+                  << ", after correct: " << (device_tensor->ref_count() + input_rec_cnt)
+                  << ", for input index: " << input_index << "of actor: " << GetAID().Name();
+    MS_LOG(WARNING) << "lzylog The device address: " << device_tensor << ", ptr: " << device_tensor->GetPtr()
+                    << ", current ref count before correct: " << device_tensor->ref_count()
+                    << ", after correct: " << (device_tensor->ref_count() + input_rec_cnt)
+                    << ", for input index: " << input_index << "of actor: " << GetAID().Name();
     device_tensor->set_ref_count(device_tensor->ref_count() + input_rec_cnt);
   } else if (device_tensor->dynamic_ref_count() != INT32_MAX) {
-    MS_LOG(DEBUG) << "The device address: " << device_tensor
-                  << " current dynamic ref count before correct: " << device_tensor->dynamic_ref_count()
-                  << ", after correct: " << (device_tensor->dynamic_ref_count() + input_rec_cnt);
+    MS_LOG(DEBUG) << "The device address: " << device_tensor << ", ptr: " << device_tensor->GetPtr()
+                  << ", current dynamic ref count before correct: " << device_tensor->dynamic_ref_count()
+                  << ", after correct: " << (device_tensor->dynamic_ref_count() + input_rec_cnt)
+                  << ", for input index: " << input_index << "of actor: " << GetAID().Name();
+    MS_LOG(WARNING) << "lzylog The device address: " << device_tensor << ", ptr: " << device_tensor->GetPtr()
+                    << ", current dynamic ref count before correct: " << device_tensor->dynamic_ref_count()
+                    << ", after correct: " << (device_tensor->dynamic_ref_count() + input_rec_cnt)
+                    << ", for input index: " << input_index << "of actor: " << GetAID().Name();
     device_tensor->set_dynamic_ref_count(device_tensor->dynamic_ref_count() + input_rec_cnt);
   }
   // Need to decrease current ref count once.
@@ -511,6 +522,23 @@ bool SuperKernelActor::CopyHeterogeneousOutput(OpContext<DeviceTensor> *const co
   return true;
 }
 
+void SuperKernelActor::UpdateOutputAddress(
+  const std::vector<std::pair<size_t, std::vector<size_t>>> &kernel_inputs_to_actor_outputs,
+  const KernelActorPtr &kernel_actor) {
+  for (const auto &pair : kernel_inputs_to_actor_outputs) {
+    size_t kernel_input_index = pair.first;
+    DeviceTensor *real_input = kernel_actor->input_device_tensors_[kernel_input_index];
+    MS_EXCEPTION_IF_NULL(real_input);
+
+    const std::vector<size_t> &actor_output_indices = pair.second;
+    for (auto actor_output_index : actor_output_indices) {
+      auto data = output_data_[actor_output_index].first.get();
+      MS_EXCEPTION_IF_NULL(data);
+      data->data_ = real_input;
+    }
+  }
+}
+
 bool SuperKernelActor::LaunchAllKernels(OpContext<DeviceTensor> *const context) {
   size_t kernel_num = kernel_actors_.size();
   for (size_t i = 0; i < kernel_num; i++) {
@@ -537,6 +565,13 @@ bool SuperKernelActor::LaunchAllKernels(OpContext<DeviceTensor> *const context) 
       if (IsRunningFailed(context)) {
         return false;
       }
+    }
+
+    // Update output device address for Parameter as graph output case.
+    const auto &input_to_output_iter = kernel_input_to_actor_output_indices_.find(kernel.get());
+    if (input_to_output_iter != kernel_input_to_actor_output_indices_.end()) {
+      const auto &kernel_inputs_to_actor_outputs = input_to_output_iter->second;
+      UpdateOutputAddress(kernel_inputs_to_actor_outputs, kernel_actor);
     }
 
     // 2. Allocate somas memory or cached memory for this kernel.
@@ -1082,6 +1117,16 @@ void SuperKernelActor::AnalyseNodesDependence() {
                   device_tensor_store_keys_map.emplace(item.first, item.second);
                 });
 
+  size_t actor_output_num = output_data_nodes_.size();
+  HashMap<AnfNodePtr, std::vector<size_t>> output_node_to_actor_output_index;
+  output_node_to_actor_output_index.reserve(actor_output_num);
+  for (size_t i = 0; i < actor_output_num; i++) {
+    MS_EXCEPTION_IF_NULL(output_data_nodes_[i]);
+    if (output_data_nodes_[i]->isa<Parameter>()) {
+      output_node_to_actor_output_index[output_data_nodes_[i]].push_back(i);
+    }
+  }
+
   const auto &execution_order = graph_->execution_order();
   size_t kernel_num = execution_order.size();
   for (size_t i = 0; i < kernel_num; i++) {
@@ -1114,10 +1159,12 @@ void SuperKernelActor::AnalyseNodesDependence() {
         MS_EXCEPTION_IF_NULL(kernel_actor);
         (void)kernel_actor->device_tensor_store_keys_.emplace_back(j, device_tensor_store_key);
       } else if (input_node_with_idx.first->isa<Parameter>()) {
-        auto device_tensor =
-          AnfAlgo::GetMutableOutputAddr(input_node_with_idx.first, input_node_with_idx.second, false);
-        MS_EXCEPTION_IF_NULL(device_tensor);
-        UpdateRefCount(device_tensor.get(), false);
+        if (!IsOnlyDependShape(kernel, j)) {
+          auto device_tensor =
+            AnfAlgo::GetMutableOutputAddr(input_node_with_idx.first, input_node_with_idx.second, false);
+          MS_EXCEPTION_IF_NULL(device_tensor);
+          UpdateRefCount(device_tensor.get(), false);
+        }
 
         auto input_idx_iter = param_node_to_input_idx_.find(input_node_with_idx.first.get());
         if (input_idx_iter == param_node_to_input_idx_.end()) {
@@ -1133,6 +1180,11 @@ void SuperKernelActor::AnalyseNodesDependence() {
           (void)kernel_actor->device_tensor_store_keys_.emplace_back(j, device_tensor_store_key_iter->second);
         } else {
           kernel_input_to_graph_input_indices_[kernel.get()].emplace_back(j, input_node_idx);
+        }
+
+        auto output_idx_iter = output_node_to_actor_output_index.find(input_node_with_idx.first);
+        if (output_idx_iter != output_node_to_actor_output_index.end()) {
+          kernel_input_to_actor_output_indices_[kernel.get()].emplace_back(j, output_idx_iter->second);
         }
       }
     }

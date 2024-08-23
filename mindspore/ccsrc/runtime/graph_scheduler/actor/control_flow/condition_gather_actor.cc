@@ -35,7 +35,7 @@ ConditionGatherActor::~ConditionGatherActor() {
 }
 
 void ConditionGatherActor::RunBranchName(const std::string &branch_name, OpContext<DeviceTensor> *const context) {
-  MS_LOG(DEBUG) << "Condition gather actor:" << GetAID() << " branch name:" << branch_name;
+  MS_LOG(INFO) << "lzylog Condition gather actor:" << GetAID() << " branch name:" << branch_name;
   current_branch_name_ = branch_name;
   if (branch_name_to_input_data_num_.find(current_branch_name_) == branch_name_to_input_data_num_.end()) {
     input_datas_num_ = 0;
@@ -51,8 +51,8 @@ void ConditionGatherActor::RunBranchName(const std::string &branch_name, OpConte
     MS_LOG(EXCEPTION) << "No input data and input control, branch id:" << current_branch_name_
                       << " for actor:" << GetAID();
   }
-  MS_LOG(DEBUG) << "Input data num:" << input_datas_num_ << " control num:" << input_controls_num_
-                << " for actor:" << GetAID();
+  MS_LOG(INFO) << "lzylog Input data num:" << input_datas_num_ << " control num:" << input_controls_num_
+               << " for actor:" << GetAID();
 }
 
 void ConditionGatherActor::Init() {
@@ -69,15 +69,15 @@ void ConditionGatherActor::Init() {
   const auto &output_addresses = kernel_info_->output_address_list();
   const auto &somas_outputs = kernel_info_->somas_output_result();
   if (output_addresses.size() != somas_outputs.size()) {
-    MS_LOG(DEBUG) << "Invalid output address size:" << output_addresses.size()
-                  << " and somas output size:" << somas_outputs.size() << " for actor:" << GetAID();
+    MS_LOG(INFO) << "lzylog Invalid output address size:" << output_addresses.size()
+                 << " and somas output size:" << somas_outputs.size() << " for actor:" << GetAID();
   }
   for (size_t i = 0; i < output_addresses.size(); ++i) {
     auto &output_address = output_addresses[i];
     MS_EXCEPTION_IF_NULL(output_address);
     if (output_address->stream_id() != kernel_info_->stream_id()) {
-      MS_LOG(DEBUG) << "Output address : " << output_address << " stream id :" << output_address->stream_id()
-                    << " is not equal kernel info stream id : " << kernel_info_->stream_id() << ".";
+      MS_LOG(INFO) << "lzylog Output address : " << output_address << " stream id :" << output_address->stream_id()
+                   << " is not equal kernel info stream id : " << kernel_info_->stream_id() << ".";
     }
     (void)output_device_tensors_.emplace_back(output_address.get());
     // The output taken over by soma does not need to allocate memory.
@@ -90,7 +90,8 @@ void ConditionGatherActor::Init() {
       }
       // Used to keep graph output address when somas block memory free, and reused by the ref conut in other graphs.
       if (somas_graph_output_indexes_.count(i) > 0) {
-        MS_LOG(DEBUG) << "Somas keep output device address:" << output_address << " ptr:" << output_address->GetPtr();
+        MS_LOG(INFO) << "lzylog Somas keep output device address:" << output_address
+                     << " ptr:" << output_address->GetPtr();
         MS_EXCEPTION_IF_NULL(somas_info_);
         (void)somas_info_->InsertGraphOutputInfo(output_address.get(), somas_outputs[i].first, somas_outputs[i].second);
         output_address->set_from_mem_pool(true);
@@ -187,7 +188,7 @@ void ConditionGatherActor::Run(OpContext<DeviceTensor> *const context) {
     if (memory_free_list_.size() > 0) {
       SendMemoryFreeReq(context);
     }
-    MS_LOG(DEBUG) << "Launch kernel:" << kernel_->fullname_with_scope();
+    MS_LOG(INFO) << "lzylog Launch kernel:" << kernel_->fullname_with_scope();
     EraseInput(context);
     for (const auto &device_address : output_device_tensors_) {
       device_address->set_ptr(nullptr);

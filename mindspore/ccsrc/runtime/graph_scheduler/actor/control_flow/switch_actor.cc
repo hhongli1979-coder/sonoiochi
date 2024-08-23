@@ -89,7 +89,7 @@ size_t SwitchActor::GetIndex(const OpContext<DeviceTensor> *const context) const
     const auto &obj = user_data_obj->obj;
     py::gil_scoped_acquire gil_acquire;
     if (py::isinstance<py::bool_>(obj)) {
-      MS_LOG(DEBUG) << "Index:" << py::cast<bool>(obj) << " for actor:" << GetAID();
+      MS_LOG(INFO) << "lzylog Index:" << py::cast<bool>(obj) << " for actor:" << GetAID();
       return index = static_cast<int64_t>(py::cast<bool>(obj) ? 1 : 0);
     }
   }
@@ -100,16 +100,16 @@ size_t SwitchActor::GetIndex(const OpContext<DeviceTensor> *const context) const
 
   if (type_id == TypeId::kNumberTypeInt32) {
     index = static_cast<int64_t>((static_cast<int32_t *>(static_cast<void *>(buf)))[0]);
-    MS_LOG(DEBUG) << "Index:" << index << " for actor:" << GetAID();
+    MS_LOG(INFO) << "lzylog Index:" << index << " for actor:" << GetAID();
   } else if (type_id == TypeId::kNumberTypeInt64) {
     index = (static_cast<int64_t *>(static_cast<void *>(buf)))[0];
-    MS_LOG(DEBUG) << "Index:" << index << " for actor:" << GetAID();
+    MS_LOG(INFO) << "lzylog Index:" << index << " for actor:" << GetAID();
   } else if (type_id == TypeId::kNumberTypeBool) {
     bool cond = (static_cast<bool *>(static_cast<void *>(buf)))[0];
     if (cond) {
       index = 1;
     }
-    MS_LOG(DEBUG) << "Condition:" << cond << ", index:" << index << " for actor:" << GetAID();
+    MS_LOG(INFO) << "lzylog Condition:" << cond << ", index:" << index << " for actor:" << GetAID();
   } else {
     MS_LOG(ERROR) << "Index must be Int type.";
     return 0;
