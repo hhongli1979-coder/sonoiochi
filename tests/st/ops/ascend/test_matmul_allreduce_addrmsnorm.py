@@ -64,10 +64,10 @@ class MatmulAllReduceAddRmsNormNet(nn.Cell):
         return y, normOut
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize('tensor_type', [mstype.float16])
-@pytest.mark.parametrize('mode', [context.GRAPH_MODE])
+@pytest.mark.parametrize('tensor_type', [mstype.float16, mstype.bfloat16])
+@pytest.mark.parametrize('mode', [context.PYNATIVE_MODE, context.GRAPH_MODE])
 def test_matmul_allreduce_addrmsnorm_forward(mode, tensor_type):
-    context.set_context(device_target="Ascend", mode=mode, save_graphs=True, save_graphs_path="/home/liux/ir_matmul_allreduce_add_rmsnorm_fusion")
+    context.set_context(device_target="Ascend", mode=mode)
     D.init()
 
     b, s, k, n = 0, 3, 4, 3
@@ -89,11 +89,6 @@ def test_matmul_allreduce_addrmsnorm_forward(mode, tensor_type):
     expect_output = matmul_allreduce_add_rmsnormnet(x1_tensor, x2_tensor, bias_tensor, residual_tensor, gamma_tensor)
     output = matmulallreduceaddrmsnormnet(x1_tensor, x2_tensor, bias_tensor, residual_tensor, gamma_tensor, group, epsilon)
 
-    print("pass_output: ")
-    print(expect_output)
-    print("output: ")
-    print(output)
-    
     # compare
     assert np.allclose(output[0].float().asnumpy(), expect_output[0].float().asnumpy(), rtol=5e-3, atol=5e-3)
     assert np.allclose(output[1].float().asnumpy(), expect_output[1].float().asnumpy(), rtol=5e-3, atol=5e-3)
@@ -137,6 +132,37 @@ def test_matmul_allreduce_addrmsnorm_forward_dynamic_shape(mode, tensor_type):
     expect_output = matmul_allreduce_add_rmsnormnet(x1_tensor, x2_tensor, bias_tensor, residual_tensor, gamma_tensor)
     matmulallreduceaddrmsnormnet.set_inputs(x1_dyn, x2_dyn, bias_dyn, residual_dyn, gamma_dyn, group)
     output = matmulallreduceaddrmsnormnet(x1_tensor, x2_tensor, bias_tensor, residual_tensor, gamma_tensor, group)
+
+    # compare
+    assert np.allclose(output[0].float().asnumpy(), expect_output[0].float().asnumpy(), rtol=5e-3, atol=5e-3)
+    assert np.allclose(output[1].float().asnumpy(), expect_output[1].float().asnumpy(), rtol=5e-3, atol=5e-3)
+    
+
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@pytest.mark.parametrize('tensor_type', [mstype.float16, mstype.bfloat16])
+@pytest.mark.parametrize('mode', [context.GRAPH_MODE])
+def test_matmul_allreduce_addrmsnorm_forward(mode, tensor_type):
+    context.set_context(device_target="Ascend", mode=mode, save_graphs=True, save_graphs_path="/home/liux/ir_matmul_allreduce_add_rmsnorm_fusion")
+    D.init()
+
+    b, s, k, n = 0, 3, 4, 3
+    x1, x2, bias, residual, gamma = generate_random_input(3, b, s, k, n, np.float32)
+    x1_tensor = Tensor(x1, dtype=tensor_type)
+    x2_tensor = Tensor(x2, dtype=tensor_type)
+    bias_tensor = Tensor(bias, dtype=tensor_type)
+    residual_tensor = Tensor(residual, dtype=tensor_type)
+    gamma_tensor = Tensor(gamma, dtype=tensor_type)
+    group = D.HCCL_WORLD_COMM_GROUP
+    epsilon = 1e-6
+
+    # calculate
+    matmulallreduceaddrmsnormnet = MatmulAllReduceAddRmsNormNet()
+    matmul_allreduce_add_rmsnormnet = Matmul_AllReduce_Add_RmsNormNet(epsilon)
+    if mode == context.GRAPH_MODE:
+        matmulallreduceaddrmsnormnet.set_jit_config(JitConfig(jit_level="O0", infer_boost="on"))
+        matmul_allreduce_add_rmsnormnet.set_jit_config(JitConfig(jit_level="O0", infer_boost="on"))
+    expect_output = matmul_allreduce_add_rmsnormnet(x1_tensor, x2_tensor, bias_tensor, residual_tensor, gamma_tensor)
+    output = matmulallreduceaddrmsnormnet(x1_tensor, x2_tensor, bias_tensor, residual_tensor, gamma_tensor, group, epsilon)
 
     # compare
     assert np.allclose(output[0].float().asnumpy(), expect_output[0].float().asnumpy(), rtol=5e-3, atol=5e-3)

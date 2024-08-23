@@ -40,20 +40,18 @@ namespace mindspore {
 namespace opt {
 
 const BaseRef MatMulAllReduceAddRmsNormFusion::DefinePattern() const {
-  MS_LOG(WARNING) << "call MatMulAllReduceAddRmsNormFusion::DefinePattern start";
   VectorRef matmul_ref = VectorRef({prim::kPrimMatMulExt, x1_, x2_});
   VectorRef add_ref1 = VectorRef({prim::kPrimAdd, matmul_ref, bias_});
   VectorRef allreduce_ref = VectorRef({prim::kPrimAllReduce, add_ref1});
   VectorRef add_ref2 = VectorRef({prim::kPrimAdd, allreduce_ref, residual_});
   VectorRef pattern_ref = VectorRef({prim::kPrimRmsNorm, add_ref2, gamma_, eps_});
-  MS_LOG(WARNING) << "call MatMulAllReduceAddRmsNormFusion::DefinePattern end";
+
   return pattern_ref;
 }
 
 CNodePtr MatMulAllReduceAddRmsNormFusion::CreateMatMulAllReduceAddRmsNormNode(const FuncGraphPtr &func_graph,
-                                                                                const AnfNodePtr &node,
-                                                                                const EquivPtr &equiv) const {
-  MS_LOG(WARNING) << "start create MatMulAllReduceAddRmsNormNode";
+                                                                              const AnfNodePtr &node,
+                                                                              const EquivPtr &equiv) const {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(node);
 
@@ -72,8 +70,6 @@ CNodePtr MatMulAllReduceAddRmsNormFusion::CreateMatMulAllReduceAddRmsNormNode(co
   auto allreduce_prim = GetCNodePrimitive(allreduce_cnode);
   auto group_ptr = allreduce_prim->GetAttr(kAttrNameGroup);
   auto group_str = GetValue<std::string>(group_ptr);
-  MS_LOG(WARNING) << "group_str: ";
-  MS_LOG(WARNING) << group_str;
   auto reduceOp_ptr = allreduce_prim->GetAttr(kAttrNameOp);
   auto group = CreateValueNodeWithKernelInfo(func_graph, group_ptr);
   auto reduceOp = CreateValueNodeWithKernelInfo(func_graph, reduceOp_ptr);
@@ -89,14 +85,12 @@ CNodePtr MatMulAllReduceAddRmsNormFusion::CreateMatMulAllReduceAddRmsNormNode(co
   inputs = {NewValueNode(prim), x1, x2, bias, residual, gamma, eps, group, reduceOp, commTurn, streamMode};
   auto matmulallreduceaddrmsnorm_cnode = func_graph->NewCNode(inputs);
   MS_EXCEPTION_IF_NULL(matmulallreduceaddrmsnorm_cnode);
-  MS_LOG(WARNING) << "create MatMulAllReduceAddRmsNormNode success.";
 
   return matmulallreduceaddrmsnorm_cnode;
 }
 
 const AnfNodePtr MatMulAllReduceAddRmsNormFusion::Process(const FuncGraphPtr &graph, const AnfNodePtr &node,
-                                           const EquivPtr &equiv) const {
-  MS_LOG(WARNING) << "call MatMulAllReduceAddRmsNormFusion::Process start";
+                                                          const EquivPtr &equiv) const {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(equiv);
@@ -104,7 +98,6 @@ const AnfNodePtr MatMulAllReduceAddRmsNormFusion::Process(const FuncGraphPtr &gr
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   if (!ms_context->IsEnableInferBoost()) {
-    MS_LOG(WARNING) << "EnableInferBoost failed";
     return nullptr;
   }
 
@@ -113,7 +106,6 @@ const AnfNodePtr MatMulAllReduceAddRmsNormFusion::Process(const FuncGraphPtr &gr
   bool enable_matmul_allreduce_addrmsnorm =
     (std::find(enable_op_list.begin(), enable_op_list.end(), fusion_op_name) != enable_op_list.end());
   if (!enable_matmul_allreduce_addrmsnorm) {
-    MS_LOG(WARNING) << "ms_internal_enable_custom_kernel_list check failed";
     return nullptr;
   }
 
@@ -125,7 +117,6 @@ const AnfNodePtr MatMulAllReduceAddRmsNormFusion::Process(const FuncGraphPtr &gr
   auto x_dtype = common::AnfAlgo::GetPrevNodeOutputInferDataType(tensor_add, 0);
   auto residual_dtype = common::AnfAlgo::GetPrevNodeOutputInferDataType(tensor_add, 1);
   if (x_dtype != residual_dtype) {
-    MS_LOG(WARNING) << "x_dtype != residual_dtype";
     return nullptr;
   }
 
@@ -142,9 +133,6 @@ const AnfNodePtr MatMulAllReduceAddRmsNormFusion::Process(const FuncGraphPtr &gr
   auto matmulallreduceaddrmsnorm_cnode = CreateMatMulAllReduceAddRmsNormNode(graph, node, equiv);
   MS_EXCEPTION_IF_NULL(matmulallreduceaddrmsnorm_cnode);
 
-  MS_LOG(WARNING) << "match pattern success.";
-
-  // output = [y, normOut]
   std::vector<TypeId> types;
   std::vector<BaseShapePtr> shapes;
   types.push_back(add_result_types[0]);
@@ -185,8 +173,7 @@ const AnfNodePtr MatMulAllReduceAddRmsNormFusion::Process(const FuncGraphPtr &gr
   // replace
   (void)manager->Replace(tensor_add, add_result);
   (void)manager->Replace(rms_norm, rms_norm_result);
-  MS_LOG(INFO) << "MatMulAllReduce replace success";
-  MS_LOG(WARNING) << "call MatMulAllReduceAddRmsNormFusion::Process end"; 
+
   return matmulallreduceaddrmsnorm_cnode;
 }
 }  // namespace opt

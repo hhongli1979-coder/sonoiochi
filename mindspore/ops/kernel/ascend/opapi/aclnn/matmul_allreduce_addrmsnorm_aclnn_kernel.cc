@@ -63,7 +63,6 @@ bool MatmulAllReduceAddRmsNormAscend::Launch(const std::vector<KernelTensor *> &
                                              const std::vector<KernelTensor *> &workspace,
                                              const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
-  MS_LOG(WARNING) << "start to launch aclnn kernel";
   auto params = MatmulAllReduceAddRmsNormGenerate(inputs, outputs);
   const auto &group_ = std::get<0>(params);
   const auto &eps_ = std::get<1>(params);
@@ -73,6 +72,7 @@ bool MatmulAllReduceAddRmsNormAscend::Launch(const std::vector<KernelTensor *> &
 
   RunOp(stream_ptr, workspace, inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], inputs[kIndex3], inputs[kIndex4],
         eps_, group_, reduceOp_, commTurn_, streamMode_, outputs[kIndex0], outputs[kIndex1]);
+        
   return true;
 }
 
