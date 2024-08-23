@@ -155,9 +155,6 @@ const AnfNodePtr AddLayernormFusionBase::Process(const FuncGraphPtr &graph, cons
   common::AnfAlgo::SetOutputTypeAndDetailShape(types, shapes, add_layernorm.get());
   add_layernorm->set_scope(node->scope());
 
-  auto build_info = GenerateKernelBuildInfo(add_layernorm);
-  AnfAlgo::SetSelectKernelBuildInfo(build_info, add_layernorm.get());
-
   FuncGraphManagerPtr manager = graph->manager();
 
   auto prim_getitem = std::make_shared<Primitive>("TupleGetItem");
@@ -167,10 +164,6 @@ const AnfNodePtr AddLayernormFusionBase::Process(const FuncGraphPtr &graph, cons
 
   common::AnfAlgo::SetOutputTypeAndDetailShape(add_result_types, add_result_shapes, add_result.get());
   add_result->set_scope(tensor_add->scope());
-
-  build_info = GenerateKernelBuildInfo(add_result);
-  AnfAlgo::SetSelectKernelBuildInfo(build_info, add_result.get());
-
   (void)manager->Replace(tensor_add, add_result);
 
   return add_layernorm;

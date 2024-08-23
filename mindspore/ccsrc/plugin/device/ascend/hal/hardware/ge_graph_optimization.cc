@@ -1,5 +1,5 @@
 /**
- * Copyright 2023 Huawei Technologies Co., Ltd
+ * Copyright 2023-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -90,19 +90,16 @@ void GEGraphOptimization::OptimizeGEGraph(const KernelGraphPtr &graph, std::set<
   MarkRefGraph(graph);
   opt::GEBackendOptimizeACL(graph);
   opt::GEBackendOptimization(graph);
-  if (const auto &gk = graphkernel::GraphKernelFlags::GetInstance(); gk.IsEnableGraphKernel()) {
-    if (gk.kernel_generator != "DVM") {
-      graphkernel::GraphKernelOptimize(graph);
-      graph->SetExecOrderByDefault();
-    } else {
-      MS_LOG(WARNING) << "In ge graph, GraphKernel fusion is not supported for the DVM kernel_generator.";
-    }
-  }
+
+  graphkernel::GraphKernelOptimize(
+    graph, [](const graphkernel::GraphKernelFlags &gk) -> bool { return gk.kernel_generator != "DVM"; },
+    []() { MS_LOG(WARNING) << "In ge graph, GraphKernel fusion is not supported for the DVM kernel_generator."; });
+
   for (auto &child_graph : graph->child_graph_order()) {
     OptimizeGEGraph(child_graph.lock(), memo);
   }
   MS_LOG(DEBUG) << "Status record: end optimize ge graph. graph id: " << graph->graph_id();
-}
+}  // namespace ascend
 
 void GEGraphOptimization::OptimizeACLGraph(const KernelGraphPtr &graph, std::set<KernelGraphPtr> *const memo) {
   MS_EXCEPTION_IF_NULL(graph);
@@ -144,10 +141,7 @@ void GEGraphOptimization::OptimizeACLGraphAfterKernelSelect(const KernelGraphPtr
     graph->set_executable(false);
     MS_LOG(DEBUG) << "Status record: end optimize acl graph after kernel select. graph id: " << graph->graph_id();
   }
-  if (!graph->is_from_single_op() && graphkernel::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
-    graphkernel::GraphKernelOptimize(graph);
-    graph->SetExecOrderByDefault();
-  }
+  graphkernel::GraphKernelOptimize(graph);
   opt::GEBackendOptimizeACLAfterKernelSelect(graph);
   if (!graph->is_from_single_op() && graphkernel::GraphKernelFlags::GetInstance().IsEnableKernelPacket() &&
       common::AnfAlgo::IsDynamicGraph(graph)) {

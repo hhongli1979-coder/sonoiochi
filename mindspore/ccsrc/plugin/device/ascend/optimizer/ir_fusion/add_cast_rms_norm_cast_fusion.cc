@@ -117,9 +117,6 @@ const AnfNodePtr AddCastRmsNormCastFusion::Process(const FuncGraphPtr &graph, co
   common::AnfAlgo::SetOutputTypeAndDetailShape(types, shapes, add_rms_norm.get());
   add_rms_norm->set_scope(rms_norm_node->scope());
 
-  auto build_info = GenerateKernelBuildInfo(add_rms_norm);
-  AnfAlgo::SetSelectKernelBuildInfo(build_info, add_rms_norm.get());
-
   // the first element of add_rms_norm result is the original result
   auto prim_getitem = std::make_shared<Primitive>("TupleGetItem");
   std::vector<AnfNodePtr> cast_result_inputs = {NewValueNode(prim_getitem), add_rms_norm,
@@ -135,9 +132,6 @@ const AnfNodePtr AddCastRmsNormCastFusion::Process(const FuncGraphPtr &graph, co
 
   common::AnfAlgo::SetOutputTypeAndDetailShape(add_result_types, add_result_shapes, add_result.get());
   add_result->set_scope(tensor_add->scope());
-
-  build_info = GenerateKernelBuildInfo(add_result);
-  AnfAlgo::SetSelectKernelBuildInfo(build_info, add_result.get());
 
   FuncGraphManagerPtr manager = graph->manager();
   (void)manager->Replace(tensor_add, add_result);
