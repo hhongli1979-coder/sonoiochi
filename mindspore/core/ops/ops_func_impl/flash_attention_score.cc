@@ -31,6 +31,7 @@
 namespace mindspore {
 namespace ops {
 constexpr size_t kFlashAttentionScoreSoftmaxLastDim = 8;
+constexpr size_t kInputFlashAttentionScoreQueryTHRank = 2;
 constexpr size_t kInputFlashAttentionScoreQueryBSHRank = 3;
 constexpr size_t kInputFlashAttentionScoreQuerySBHRank = 3;
 constexpr size_t kInputFlashAttentionScoreQueryTNDRank = 3;
@@ -180,14 +181,24 @@ std::vector<int64_t> GetFASInfoFromInputLayout(int64_t input_layout, int64_t q_h
   int64_t kv_seq_len = -1;
   int64_t kv_head_num = -1;
   if (input_layout == FASInputLayoutMode::BSH) {
-    if (query_shape.size() != kInputFlashAttentionScoreQueryBSHRank || key_shape.size() != query_shape.size()) {
-      MS_LOG(EXCEPTION) << op_name << ": The rank of 'query' and 'key' must be "
-                        << kInputFlashAttentionScoreQueryBSHRank << ", but got " << query_shape.size() << " and "
-                        << key_shape.size();
+    int64_t q_hidden_size = 0;
+    if (query_shape.size() == kInputFlashAttentionScoreQueryBSHRank) {
+      if (key_shape.size() != query_shape.size()) {
+        MS_LOG(EXCEPTION) << op_name << ": The rank of 'query' and 'key' must be equal, but got " << query_shape.size()
+                          << " and " << key_shape.size();
+      }
+      batch_size = query_shape[0];
+      q_seq_len = query_shape[1];
+      q_hidden_size = query_shape[2];
+    } else if (query_shape.size() == kInputFlashAttentionScoreQueryTHRank) {
+      batch_size = key_shape[0];
+      q_seq_len = query_shape[0] / batch_size;
+      q_hidden_size = query_shape[1];
+    } else {
+      MS_LOG(EXCEPTION) << op_name << ": The rank of 'query' must be " << kInputFlashAttentionScoreQueryTHRank << " or " 
+                        << kInputFlashAttentionScoreQueryBSHRank << ", but got " << query_shape.size();
     }
-    batch_size = query_shape[0];
-    q_seq_len = query_shape[1];
-    auto q_hidden_size = query_shape[2];
+
     if (q_hidden_size % q_head_num != 0) {
       MS_LOG(EXCEPTION) << op_name << ": 'hidden_size` must be divisible by `head_num`, but got " << q_hidden_size
                         << " and " << q_head_num;
