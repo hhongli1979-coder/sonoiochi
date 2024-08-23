@@ -707,6 +707,7 @@ void Resource::GetCompileCacheResource(const py::list &compile_cache_dep_files, 
 }
 
 void Resource::CacheFuncGraph() const {
+  MS_LOG(WARNING)<<"recource cache funcgraph";
   FuncGraphPtr layout_fg = nullptr;
   if (parallel::IsAutoParallelCareGraph(func_graph_)) {
     layout_fg = GetResult(kStepParallelGraph).cast<FuncGraphPtr>();
