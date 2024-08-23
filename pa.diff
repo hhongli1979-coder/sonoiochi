@@ -1,0 +1,427 @@
+diff --git a/mindspore/ccsrc/backend/graph_compiler/backend_base.cc b/mindspore/ccsrc/backend/graph_compiler/backend_base.cc
+index 682242716cba2df5305b53347b5f3a6f29000a96..cb1b8b1fa01bc31c4a524124909adc3229e79ef3 100644
+--- a/mindspore/ccsrc/backend/graph_compiler/backend_base.cc
++++ b/mindspore/ccsrc/backend/graph_compiler/backend_base.cc
+@@ -44,6 +44,7 @@
+ #include "runtime/pynative/graph_adapter.h"
+ #include "pybind_api/gil_scoped_long_running.h"
+ #include "utils/log_adapter.h"
++#include "utils/llm_manager.h"
+ #ifdef ENABLE_DEBUGGER
+ #include "include/backend/debug/debugger/debugger.h"
+ #endif
+@@ -1240,6 +1241,12 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
+     ConstructOutputs(actor_set, outputs, root_graph_);
+     actor_set->output_actor_->FreeSummaryNodeMem();
+     runtime::GraphScheduler::GetInstance().ClearActorData(actor_set);
++    auto ms_context = MsContext::GetInstance();
++    MS_EXCEPTION_IF_NULL(ms_context);
++    if (ms_context->IsEnableInferBoost()) {
++      auto &llm_manager = LLMManager::GetInstance();
++      llm_manager.reset_graph_inputs();
++    }
+     PROFILER_END(start_time, runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kOutputProcess, actor_set->name_,
+                  false);
+   }
+diff --git a/mindspore/ccsrc/plugin/device/ascend/kernel/internal/internal_kernel_mod.cc b/mindspore/ccsrc/plugin/device/ascend/kernel/internal/internal_kernel_mod.cc
+index 5c7ab0bdf277c68878f97edb2f3e689b1e88c84c..539461bd43cee8699b936928f971e3dcfcda29a3 100644
+--- a/mindspore/ccsrc/plugin/device/ascend/kernel/internal/internal_kernel_mod.cc
++++ b/mindspore/ccsrc/plugin/device/ascend/kernel/internal/internal_kernel_mod.cc
+@@ -167,7 +167,7 @@ int InternalKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const s
+     }
+   }
+ 
+-  if ((op_type_ == "PagedAttention" && llm_manager.enable_multi_level_seq_length_) || op_type_ == "MatMul" ||
++  if ((op_type_ == "PagedAttention" && llm_manager.enable_llm_seq_length()) || op_type_ == "MatMul" ||
+       op_type_ == "QuantBatchMatmul" || op_type_ == "QuantLinearSparse") {
+     MS_LOG(INFO) << "Update multi_level_seq_length for Internal Op: " << op_type_;
+     auto param = CreateOpParam(inputs, outputs);
+diff --git a/mindspore/ccsrc/plugin/device/ascend/kernel/internal/paged_attention.cc b/mindspore/ccsrc/plugin/device/ascend/kernel/internal/paged_attention.cc
+index 697ec2082a921f84ed0967c42d2116e7edcfa593..8be6b4c5a3050de0383da5252dc24880c1e2750c 100644
+--- a/mindspore/ccsrc/plugin/device/ascend/kernel/internal/paged_attention.cc
++++ b/mindspore/ccsrc/plugin/device/ascend/kernel/internal/paged_attention.cc
+@@ -25,6 +25,16 @@
+ 
+ namespace mindspore {
+ namespace kernel {
++inline void SplitStringToNum(const std::string &str, char delim, std::vector<int32_t> *output_list) {
++  std::stringstream ss(str);
++  std::string item;
++  while (std::getline(ss, item, delim)) {
++    if (!item.empty() && std::all_of(item.begin(), item.end(), ::isdigit)) {
++      (void)output_list->emplace_back(std::stoi(item));
++    }
++  }
++}
++
+ internal::OpParamPtr InternalPagedAttention::CreateOpParam(const std::vector<KernelTensor *> &inputs,
+                                                            const std::vector<KernelTensor *> &outputs) {
+   internal::OpParamPtr param_ptr = std::make_shared<internal::OpParam>();
+@@ -41,16 +51,34 @@ internal::OpParamPtr InternalPagedAttention::CreateOpParam(const std::vector<Ker
+   op_param.headSize = static_cast<int32_t>(inputs[kIndex7]->GetValueWithCheck<int64_t>());
+   op_param.tor = inputs[kIndex8]->GetValueWithCheck<float>();
+   op_param.kvHead = static_cast<int32_t>(inputs[kIndex9]->GetValueWithCheck<int64_t>());
+-  // set kvSeqLen with llm_manager's round_up_max_seq_length
++
+   auto &llm_manager = LLMManager::GetInstance();
+-  max_seq_len_ = llm_manager.get_current_round_up_max_seq_length();
++  // set kvSeqLen with llm_manager's round_up_max_seq_length
++  kv_seq_len_ = llm_manager.get_current_batch_valid_length();
+   // reset kvSeqLen with env value if exists
+-  std::string max_seq_len_env = common::GetEnv("MS_INTERNAL_MAX_SEQ_LEN");
+-  if (!max_seq_len_env.empty()) {
+-    max_seq_len_ = std::stoi(max_seq_len_env);
++  std::string kv_seq_len_env = common::GetEnv("MS_INTERNAL_KV_SEQ_LEN");
++  if (!kv_seq_len_env.empty()) {
++    kv_seq_len_.clear();
++    SplitStringToNum(kv_seq_len_env, ',', &kv_seq_len_);
+   }
+-  op_param.kvSeqLen = {max_seq_len_};
+-  MS_LOG(DEBUG) << "For op PagedAttention, set param.kvSeqlen = " << max_seq_len_;
++  for (const auto &item : kv_seq_len_) {
++    (void)op_param.kvSeqLen.emplace_back(item);
++  }
++  MS_LOG(INFO) << "For op PagedAttention, set param.kvSeqlen = " << kv_seq_len_;
++
++  // set qSeqLen with llm_manager's query_seq_length
++  q_seq_len_ = llm_manager.get_current_query_seq_length();
++  // reset qSeqLen with env value if exists
++  std::string q_seq_len_env = common::GetEnv("MS_INTERNAL_Q_SEQ_LEN");
++  if (!q_seq_len_env.empty()) {
++    q_seq_len_.clear();
++    SplitStringToNum(q_seq_len_env, ',', &q_seq_len_);
++  }
++  for (const auto &item : q_seq_len_) {
++    (void)op_param.qSeqLen.emplace_back(item);
++  }
++  MS_LOG(INFO) << "For op PagedAttention, set param.qSeqLen = " << q_seq_len_;
++
+   param_ptr->specificParam = op_param;
+   return param_ptr;
+ }
+@@ -58,7 +86,7 @@ internal::OpParamPtr InternalPagedAttention::CreateOpParam(const std::vector<Ker
+ uint64_t InternalPagedAttention::GenTilingCacheKey(const std::vector<KernelTensor *> &inputs,
+                                                    const std::vector<KernelTensor *> &outputs) {
+   // User defined CacheKey, the inputs should include all the factors which will affect tiling result.
+-  return TilingCacheMgr::GetInstance().GenTilingCacheKey(kernel_name_, inputs, max_seq_len_);
++  return TilingCacheMgr::GetInstance().GenTilingCacheKey(kernel_name_, inputs, q_seq_len_, kv_seq_len_);
+ }
+ 
+ MS_INTERNAL_KERNEL_FACTORY_REG(PagedAttention, InternalPagedAttention);
+diff --git a/mindspore/ccsrc/plugin/device/ascend/kernel/internal/paged_attention.h b/mindspore/ccsrc/plugin/device/ascend/kernel/internal/paged_attention.h
+index 7860c57747aa2645de4f1b71d32fa7bbcf054fd9..8ba0ea2f35567a45bc643744b7e730b58b0a241f 100644
+--- a/mindspore/ccsrc/plugin/device/ascend/kernel/internal/paged_attention.h
++++ b/mindspore/ccsrc/plugin/device/ascend/kernel/internal/paged_attention.h
+@@ -30,9 +30,9 @@ class InternalPagedAttention : public InternalKernelMod {
+  protected:
+   internal::OpParamPtr CreateOpParam(const std::vector<KernelTensor *> &inputs,
+                                      const std::vector<KernelTensor *> &outputs);
+-  uint64_t GenTilingCacheKey(const std::vector<KernelTensor *> &inputs,
+-                                                     const std::vector<KernelTensor *> &outputs);
+-  int32_t max_seq_len_{32768};
++  uint64_t GenTilingCacheKey(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs);
++  std::vector<int32_t> q_seq_len_;
++  std::vector<int32_t> kv_seq_len_;
+ };
+ }  // namespace kernel
+ }  // namespace mindspore
+diff --git a/mindspore/ccsrc/plugin/device/ascend/kernel/internal/prebuild/aarch64/ms_kernels_internal.tar.gz b/mindspore/ccsrc/plugin/device/ascend/kernel/internal/prebuild/aarch64/ms_kernels_internal.tar.gz
+index 1a9aa07ca3e1c56b8c2623831effde10977c34be..626ae0db61ec133ddaf6aaba70bbfcc960a3ee69 100644
+--- a/mindspore/ccsrc/plugin/device/ascend/kernel/internal/prebuild/aarch64/ms_kernels_internal.tar.gz
++++ b/mindspore/ccsrc/plugin/device/ascend/kernel/internal/prebuild/aarch64/ms_kernels_internal.tar.gz
+@@ -1,3 +1,3 @@
+ version https://git-lfs.github.com/spec/v1
+-oid sha256:9485849c5fefe387a15f2c53bbbbabcec5a26139617d9da406d159958650b950
+-size 93142292
++oid sha256:cfd8f5f19263fbe0841483639d8818a4ddbf8436327bb7745f00a4616c7fe4d2
++size 93148514
+diff --git a/mindspore/ccsrc/plugin/device/ascend/kernel/internal/prebuild/x86_64/ms_kernels_internal.tar.gz b/mindspore/ccsrc/plugin/device/ascend/kernel/internal/prebuild/x86_64/ms_kernels_internal.tar.gz
+index dcf1a94ee6b98b9e274e5614ae02829d088ef600..82386a98608af8209ac6c8ad07d4f15ee10fb9c0 100644
+--- a/mindspore/ccsrc/plugin/device/ascend/kernel/internal/prebuild/x86_64/ms_kernels_internal.tar.gz
++++ b/mindspore/ccsrc/plugin/device/ascend/kernel/internal/prebuild/x86_64/ms_kernels_internal.tar.gz
+@@ -1,3 +1,3 @@
+ version https://git-lfs.github.com/spec/v1
+-oid sha256:e7d3119feb5dec61e4f9f2041db8206123074e64adabda211a5448e8bb7dae70
+-size 93131835
++oid sha256:91a45ec9fd012c1b481c92d8bb59f9fee1b23a15d4c4c950f081e0ff13561e4c
++size 93145651
+diff --git a/mindspore/ccsrc/runtime/graph_scheduler/actor/data_prepare_actor.cc b/mindspore/ccsrc/runtime/graph_scheduler/actor/data_prepare_actor.cc
+index c51efc46f84888bd522ca024b69eac776e2700e3..3c3ad57959ed936c5d71efa5de88aad6c9f01513 100644
+--- a/mindspore/ccsrc/runtime/graph_scheduler/actor/data_prepare_actor.cc
++++ b/mindspore/ccsrc/runtime/graph_scheduler/actor/data_prepare_actor.cc
+@@ -838,27 +838,54 @@ void DataPrepareActor::PrepareDataForHostTensorQueue(const std::vector<std::vect
+   host_tensor_queue_->Push(host_tensors);
+ }
+ 
+-void UpdateLLMMaxSequenceLength(const std::vector<TensorPtr> &host_tensors, bool &isDyn) {
++void RecordGraphInputs(const std::vector<TensorPtr> &host_tensors) {
+   auto &llm_manager = LLMManager::GetInstance();
+-  auto seq_length_idx = llm_manager.get_seq_length_graph_input_index();
+-  // seq_length_idx >= 0 means enable multi-level seq length
+-  if (seq_length_idx < 0) {
+-    return;
++  for (auto host_tensor : host_tensors) {
++    // host_tensor must not be nullptr
++    llm_manager.add_graph_input(host_tensor->name(), host_tensor->data_ptr());
+   }
+-  auto seq_length_tensor = host_tensors[seq_length_idx];
+-  auto seq_length_values = static_cast<int32_t *>(seq_length_tensor->data_ptr()->data());
+-  auto seq_lenght_values_num = seq_length_tensor->data().nbytes() / sizeof(int32_t);
+-  int32_t max_seq_length = 0;
+-  for (size_t i = 0; i < seq_lenght_values_num; i++) {
+-    auto v = seq_length_values[i];
+-    if (v > max_seq_length) {
+-      max_seq_length = v;
++}
++
++void UpdateLLMMaxSequenceLength(const std::vector<TensorPtr> &host_tensors, bool *isDyn) {
++  auto &llm_manager = LLMManager::GetInstance();
++  auto batch_valid_length_idx = llm_manager.get_batch_valid_length_graph_input_index();
++  // batch_valid_length_idx >= 0 means enable multi-level seq length
++  if (batch_valid_length_idx >= 0) {
++    auto seq_length_tensor = host_tensors[batch_valid_length_idx];
++    auto seq_length_values = static_cast<int32_t *>(seq_length_tensor->data_ptr()->data());
++    auto seq_length_values_num = seq_length_tensor->data().nbytes() / sizeof(int32_t);
++    std::vector<int32_t> batch_valid_length;
++    int32_t max_batch_valid_length = 0;
++    for (size_t i = 0; i < seq_length_values_num; i++) {
++      auto v = seq_length_values[i];
++      if (v > max_batch_valid_length) {
++        max_batch_valid_length = v;
++      }
++      batch_valid_length.emplace_back(v);
+     }
++    if (llm_manager.update_round_up_max_batch_valid_length(max_batch_valid_length)) {
++      MS_LOG(INFO) << "Current round_up_max_seq_length is "
++                   << llm_manager.get_current_round_up_max_batch_valid_length();
++      *isDyn = true;
++    }
++    llm_manager.set_current_batch_valid_length(batch_valid_length);
++    MS_LOG(INFO) << "Current batch_seq_length is " << llm_manager.get_current_batch_valid_length();
++  }
++
++  auto query_seq_length_idx = llm_manager.get_query_seq_length_graph_input_index();
++  // query_seq_length_idx >= 0 means enable multi-level seq length
++  if (query_seq_length_idx >= 0) {
++    auto seq_length_tensor = host_tensors[query_seq_length_idx];
++    auto seq_length_values = static_cast<int32_t *>(seq_length_tensor->data_ptr()->data());
++    auto seq_length_values_num = seq_length_tensor->data().nbytes() / sizeof(int32_t);
++    std::vector<int32_t> query_seq_length;
++    for (size_t i = 0; i < seq_length_values_num; i++) {
++      auto v = seq_length_values[i];
++      query_seq_length.emplace_back(v);
++    }
++    llm_manager.set_current_query_seq_length(query_seq_length);
++    MS_LOG(INFO) << "Current query_seq_length is " << llm_manager.get_current_query_seq_length();
+   }
+-  if (llm_manager.update_round_up_max_seq_length(max_seq_length)) {
+-    isDyn = true;
+-  }
+-  MS_LOG(INFO) << "Current round_up_max_seq_length is " << llm_manager.get_current_round_up_max_seq_length();
+ }
+ 
+ void DataPrepareActor::PrepareDataForHostTensorQueueNew(const VectorRef &args, OpContext<DeviceTensor> *const context) {
+@@ -905,6 +932,7 @@ void DataPrepareActor::PrepareDataForHostTensorQueueNew(const VectorRef &args, O
+       if (host_tensors[tensor_position] != nullptr) {
+         continue;
+       }
++      input_tensor->set_name(origin_parameter->fullname_with_scope());
+       MS_LOG(INFO) << "Set host tensor position:" << tensor_position
+                    << " for input parameter:" << origin_parameter->fullname_with_scope();
+ 
+@@ -932,7 +960,8 @@ void DataPrepareActor::PrepareDataForHostTensorQueueNew(const VectorRef &args, O
+   MS_EXCEPTION_IF_NULL(ms_context);
+   static const bool enable_infer_boost = ms_context->IsEnableInferBoost();
+   if (enable_infer_boost && has_dynamic_shape_ && EnableKbkSubGraphExecute()) {
+-    UpdateLLMMaxSequenceLength(host_tensors, isDyn);
++    RecordGraphInputs(host_tensors);
++    UpdateLLMMaxSequenceLength(host_tensors, &isDyn);
+     ActorDispatcher::set_enable_static_shape(!isDyn);
+ 
+     const auto &phase = PhaseManager::GetInstance().phase();
+diff --git a/mindspore/ccsrc/runtime/graph_scheduler/actor/super_kernel_actor.cc b/mindspore/ccsrc/runtime/graph_scheduler/actor/super_kernel_actor.cc
+index c38115751a167e0b26c17b00e52c825899579445..38b5e093a3a0fb31931fcc0b5810e0b1f5acc41e 100644
+--- a/mindspore/ccsrc/runtime/graph_scheduler/actor/super_kernel_actor.cc
++++ b/mindspore/ccsrc/runtime/graph_scheduler/actor/super_kernel_actor.cc
+@@ -491,6 +491,9 @@ void SuperKernelActor::RunGraphKernelByKernel(OpContext<DeviceTensor> *const con
+         MS_LOG(DEBUG) << "End wait runtime pipeline for kernel: " << kernel_actor->kernel_->fullname_with_scope();
+       }
+     } else {
++      if (kernel_actor->kernel_mod_->kernel_name() == "PagedAttention") {
++        kernel_actor->ResizeKernelMod();
++      }
+       Async(kernel_async_launch_aid_, &KernelAsyncLaunchActor::LaunchKernel, context, kernel_actor.get());
+     }
+   }
+diff --git a/mindspore/core/utils/llm_manager.cc b/mindspore/core/utils/llm_manager.cc
+index bfe7fb12aa66f7050be2aa7a0ab0d6eb11874153..3904b4e178edd763addf0fad7b1fd9ea2ce2abba 100644
+--- a/mindspore/core/utils/llm_manager.cc
++++ b/mindspore/core/utils/llm_manager.cc
+@@ -32,37 +32,61 @@ void LLMManager::init() {
+     return;
+   }
+ 
+-  auto llm_seq_length_idx_env = common::GetEnv("MS_LLM_SEQ_LENGTH_INDEX");
+-  if (!llm_seq_length_idx_env.empty()) {
+-    seq_length_graph_input_index_ = stoi(llm_seq_length_idx_env);
+-    enable_multi_level_seq_length_ = true;
+-    MS_LOG(INFO) << "LLM Manager init: enable multi_level_seq_length with graph input index: "
+-                 << seq_length_graph_input_index_;
++  auto llm_batch_valid_length_idx_env = common::GetEnv("MS_LLM_SEQ_LENGTH_INDEX");
++  if (!llm_batch_valid_length_idx_env.empty()) {
++    batch_valid_length_graph_input_index_ = stoi(llm_batch_valid_length_idx_env);
++    enable_llm_seq_length_ = true;
++    MS_LOG(INFO) << "LLM Manager init: enable batch_valid_length with graph input index: "
++                 << batch_valid_length_graph_input_index_;
+   }
+ 
+-  auto llm_seq_length_level_size = common::GetEnv("MS_LLM_SEQ_LENGTH_LEVEL_SIZE");
+-  if (!llm_seq_length_level_size.empty()) {
+-    seq_length_level_size_ = stoi(llm_seq_length_level_size);
++  auto llm_query_length_idx_env = common::GetEnv("MS_LLM_QUERY_LENGTH_INDEX");
++  if (!llm_query_length_idx_env.empty()) {
++    query_seq_length_graph_input_index_ = stoi(llm_query_length_idx_env);
++    enable_llm_seq_length_ = true;
++    MS_LOG(INFO) << "LLM Manager init: enable query_seq_length with graph input index: "
++                 << query_seq_length_graph_input_index_;
++  }
++
++  auto seq_length_level_size = common::GetEnv("MS_LLM_SEQ_LENGTH_LEVEL_SIZE");
++  if (!seq_length_level_size.empty()) {
++    seq_length_level_size_ = stoi(seq_length_level_size);
+   }
+   MS_LOG(INFO) << "LLM Manager init: use seq_length_level_size: " << seq_length_level_size_;
+ 
+   inited_ = true;
+ }
+ 
+-bool LLMManager::update_round_up_max_seq_length(int32_t max_seq_lenght) {
+-  if (!enable_multi_level_seq_length_) {
++bool LLMManager::update_round_up_max_batch_valid_length(int32_t max_seq_length) {
++  if (!enable_llm_seq_length_) {
+     return false;
+   }
+ 
+-  auto round_up_max_seq_length = ((max_seq_lenght / seq_length_level_size_) + 1) * seq_length_level_size_;
+-  if (current_round_up_max_seq_length_ != round_up_max_seq_length) {
+-    current_round_up_max_seq_length_ = round_up_max_seq_length;
++  auto round_up_max_seq_length = ((max_seq_length / seq_length_level_size_) + 1) * seq_length_level_size_;
++  if (current_round_up_max_batch_valid_length != round_up_max_seq_length) {
++    current_round_up_max_batch_valid_length = round_up_max_seq_length;
+     return true;
+   }
+   return false;
+ }
+ 
+-int32_t LLMManager::get_current_round_up_max_seq_length() { return current_round_up_max_seq_length_; }
++int32_t LLMManager::get_current_round_up_max_batch_valid_length() { return current_round_up_max_batch_valid_length; }
++
++int32_t LLMManager::get_batch_valid_length_graph_input_index() { return batch_valid_length_graph_input_index_; }
++
++int32_t LLMManager::get_query_seq_length_graph_input_index() { return query_seq_length_graph_input_index_; }
++
++tensor::TensorDataPtr LLMManager::get_graph_input(const std::string &name) {
++  auto it = graph_inputs_map_.find(name);
++  if (it == graph_inputs_map_.end()) {
++    return nullptr;
++  }
++  return it->second;
++}
++
++void LLMManager::add_graph_input(const std::string &name, tensor::TensorDataPtr tensor) {
++  graph_inputs_map_[name] = tensor;
++}
+ 
+-int32_t LLMManager::LLMManager::get_seq_length_graph_input_index() { return seq_length_graph_input_index_; }
++void LLMManager::reset_graph_inputs() { graph_inputs_map_.clear(); }
+ }  // namespace mindspore
+diff --git a/mindspore/core/utils/llm_manager.h b/mindspore/core/utils/llm_manager.h
+index 9f69d64e40f0fd70ed26a97941bb68fa7a50ff09..5e096621ec06480ef0d906b1d2e72ef589f91642 100644
+--- a/mindspore/core/utils/llm_manager.h
++++ b/mindspore/core/utils/llm_manager.h
+@@ -20,7 +20,11 @@
+ #include <string>
+ #include <memory>
+ #include <map>
++#include <vector>
+ #include "mindapi/base/macros.h"
++#include "ir/meta_tensor.h"
++#include "utils/log_adapter.h"
++#include "ir/tensor_data.h"
+ 
+ namespace mindspore {
+ // Current not support multi -thread use this Single Instance
+@@ -36,23 +40,46 @@ class MS_CORE_API LLMManager {
+   /// \brief Destructor.
+   ~LLMManager() = default;
+ 
+-  /// \brief Update the current round_up_max_seq_length.
++  /// \brief Update the current round_up_max_batch_valid_length.
+   ///
+-  /// \param[in] The max_seq_length of an obj to be compiled.
++  /// \param[in] The max_batch_valid_length of an obj to be compiled.
+   /// \return The result of update, if no change, return false, if change, return true
+-  bool update_round_up_max_seq_length(int32_t max_seq_lenght);
++  bool update_round_up_max_batch_valid_length(int32_t max_seq_length);
+ 
+-  /// \brief Get the current round_up_max_seq_length.
++  /// \brief Get the current round_up_max_batch_valid_length.
+   ///
+-  /// \return The current round_up_max_seq_length.
+-  int32_t get_current_round_up_max_seq_length();
++  /// \return The current round_up_max_batch_valid_length.
++  int32_t get_current_round_up_max_batch_valid_length();
+ 
+-  /// \brief Get the seq_length_graph_input_index.
++  /// \brief Get the batch_valid_length_graph_input_index.
+   ///
+-  /// \return The seq_length_graph_input_index.
+-  int32_t get_seq_length_graph_input_index();
++  /// \return The batch_valid_length_graph_input_index.
++  int32_t get_batch_valid_length_graph_input_index();
+ 
+-  bool enable_multi_level_seq_length_{false};
++  /// \brief Get the query_seq_length_graph_input_index.
++  ///
++  /// \return The query_seq_length_graph_input_index.
++  int32_t get_query_seq_length_graph_input_index();
++
++  bool enable_llm_seq_length() { return enable_llm_seq_length_; }
++
++  void set_current_batch_valid_length(const std::vector<int32_t> &batch_valid_length) {
++    current_batch_valid_length_ = batch_valid_length;
++  }
++
++  const std::vector<int32_t> &get_current_batch_valid_length() { return current_batch_valid_length_; }
++
++  void set_current_query_seq_length(const std::vector<int32_t> &query_seq_length) {
++    current_query_seq_length_ = query_seq_length;
++  }
++
++  const std::vector<int32_t> &get_current_query_seq_length() { return current_query_seq_length_; }
++
++  tensor::TensorDataPtr get_graph_input(const std::string &name);
++
++  void add_graph_input(const std::string &name, tensor::TensorDataPtr tensor);
++
++  void reset_graph_inputs();
+ 
+  private:
+   LLMManager();
+@@ -61,9 +88,14 @@ class MS_CORE_API LLMManager {
+ 
+  private:
+   bool inited_{false};
+-  int32_t current_round_up_max_seq_length_{1024};
++  bool enable_llm_seq_length_{false};
++  int32_t current_round_up_max_batch_valid_length{1024};
+   int32_t seq_length_level_size_{128};
+-  int32_t seq_length_graph_input_index_{-1};
++  int32_t batch_valid_length_graph_input_index_{-1};
++  int32_t query_seq_length_graph_input_index_{-1};
++  std::vector<int32_t> current_batch_valid_length_;
++  std::vector<int32_t> current_query_seq_length_;
++  std::map<std::string, tensor::TensorDataPtr> graph_inputs_map_;
+ };
+ }  // namespace mindspore
+ #endif  // MINDSPORE_CORE_UTILS_LLM_MANAGER_H_
