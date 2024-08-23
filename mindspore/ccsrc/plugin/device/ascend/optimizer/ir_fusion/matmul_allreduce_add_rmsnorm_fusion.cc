@@ -156,7 +156,7 @@ const AnfNodePtr MatMulAllReduceAddRmsNormFusion::Process(const FuncGraphPtr &gr
 
   auto prim_getitem = std::make_shared<Primitive>("TupleGetItem");
   std::vector<AnfNodePtr> add_result_inputs = {NewValueNode(prim_getitem), matmulallreduceaddrmsnorm_cnode,
-                                               NewValueNode(static_cast<int64_t>(0))};
+                                               NewValueNode(static_cast<int64_t>(1))};
   auto add_result = graph->NewCNode(add_result_inputs);
 
   common::AnfAlgo::SetOutputTypeAndDetailShape(add_result_types, add_result_shapes, add_result.get());
