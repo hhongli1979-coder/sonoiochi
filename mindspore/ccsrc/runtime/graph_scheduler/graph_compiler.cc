@@ -138,17 +138,24 @@ bool UseCacheToCompileGraphKBK(const FuncGraphPtr &func_graph, const device::Dev
 }
 
 bool ExportCompileCacheKBK(const FuncGraphPtr &func_graph, const device::DeviceType &device_type) {
+  MS_EXCEPTION_IF_NULL(func_graph);
   if (!CompileCacheEnable()) {
+    MS_LOG(WARNING)<<"Compile cache: disable by compile cache config.";
     return false;
   }
   auto &context = CompileCacheContext::GetInstance();
   if (context.FrontGraph() != func_graph) {
+    MS_LOG(WARNING)<<"Compile cache: disable by funcgraph:"<<func_graph->ToString()
+    <<" context front graph:"<<(context.FrontGraph()==nullptr?"null":context.FrontGraph()->ToString());
     return false;
   }
   if (device_type != device::DeviceType::kAscend) {
+    MS_LOG(WARNING)<<"Compile cache: disable by device type:"<<device_type;
     return false;
   }
   if (context.UseCompileCache()) {
+    
+    MS_LOG(WARNING)<<"Compile cache: disable by compile cache context.";
     return false;
   }
   return true;
