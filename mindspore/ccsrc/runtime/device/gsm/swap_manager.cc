@@ -219,7 +219,7 @@ bool SwapManager::SwapOutTemp(const std::pair<DeviceAddressStatus, StorageType> 
 
 void *SwapManager::AllocDeviceMemorySimply(const size_t &size, uint32_t stream_id) {
   MS_EXCEPTION_IF_NULL(device_memory_pool_);
-  return device_memory_pool_->AllocTensorMem(size + kSwapMemAlignSize, stream_id);
+  return device_memory_pool_->AllocTensorMem(size + kSwapMemAlignSize, false, false, stream_id);
 }
 
 void *SwapManager::AllocDeviceMemory(size_t size, uint32_t stream_id) {
