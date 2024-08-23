@@ -1372,7 +1372,7 @@ static int FindTryBlockEnd(int start, const CFG *cfg) {
     return list.back()->bci();
   }
   int finallyOrElseBci = list[tryForwordBci]->extra_jump()->bci();
-  if (list.size() < static_cast<unsigned int> finallyOrElseBci) {
+  if (list.size() < static_cast<unsigned int>(finallyOrElseBci)) {
     return list.back()->bci();
   }
   int precedFinallyOrElseOp = list[finallyOrElseBci - 1]->op();
