@@ -973,7 +973,7 @@ SchedulingInput ExtractSchedulingInput(const FuncGraphManagerPtr &manager, const
       }
     }
 
-    if (weight < 0) MS_LOG(EXCEPTION) << "Weight < 0, replace by SIZE_MAX";
+    if (weight < 0) MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Weight < 0, replace by SIZE_MAX";
 
     task1->AssignWeight(weight);
     MS_LOG(INFO) << "End Assign Weight";
