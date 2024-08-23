@@ -168,10 +168,10 @@ class ContiguousTensorsHandle:
                 index_end = index_start + 1
         if end is not None:
             index_end = end
-        if not isinstance(start, int) or not isinstance(end, int):
+        if not isinstance(index_start, int) or not isinstance(index_end, int):
             raise TypeError(f"slice input error.")
 
-        if start < 0 or end > len(self.tensor_list) or start >= end:
+        if index_start < 0 or index_end > len(self.tensor_list) or index_start >= index_end:
             raise ValueError(f"slice input error.")
         return _convert_python_data(slice_by_tensor_index(self.tensor_list, self.before_padding_sizes,
                                                           self.after_padding_sizes, index_start, index_end))
