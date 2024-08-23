@@ -1,5 +1,5 @@
 /**
- * Copyright 2024-2024 Huawei Technologies Co., Ltd
+ * Copyright 2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,9 +25,18 @@ namespace mindspore {
 namespace device {
 DeviceMemPtr EnhancedDynamicMemPool::AllocTensorMem(size_t size, bool from_persistent_mem, bool need_recycle,
                                                     uint32_t stream_id) {
-  MS_LOG(DEBUG) << "Allocate tensor mem, size : " << size << ", from_persistent_mem : " << from_persistent_mem
-                << ", need_recycle : " << need_recycle << ", stream_id : " << stream_id << ".";
-  auto device_addr = AbstractDynamicMemPool::AllocTensorMem(size, from_persistent_mem, need_recycle, stream_id);
+  MS_LOG(INFO) << "Allocate tensor mem, size : " << size << ", from_persistent_mem : " << from_persistent_mem
+               << ", need_recycle : " << need_recycle << ", stream_id : " << stream_id << ".";
+  LockGuard lock(lock_);
+  const auto [mem_buf, allocator] = AbstractDynamicMemPool::AllocMemBuf(size, from_persistent_mem, stream_id);
+  if (mem_buf == nullptr) {
+    return nullptr;
+  }
+
+  mem_buf->SetDebugInfo();
+  addr_mem_buf_allocators_.emplace(mem_buf->addr_, std::make_pair(mem_buf, allocator));
+
+  auto device_addr = mem_buf->addr_;
   // report memory data to profiler
 #ifdef ENABLE_DEBUGGER
   static auto profiler_inst = profiler::cpu::CPUProfiler::GetInstance();
@@ -45,17 +54,18 @@ DeviceMemPtr EnhancedDynamicMemPool::AllocTensorMem(size_t size, bool from_persi
                     << ", device address addr: " << device_addr << ", size: " << size
                     << ", from persistent mem: " << from_persistent_mem << ", need recycle: " << need_recycle;
   }
-  MS_LOG(DEBUG) << "Allocate tensor mem, return : " << device_addr << ", stat : " << mem_stat_.ToJson() << ".";
+  MS_LOG(INFO) << "Allocate tensor mem, return : " << device_addr << ", stat : " << mem_stat_.ToJson() << ".";
   return device_addr;
 }
 
 std::vector<DeviceMemPtr> EnhancedDynamicMemPool::AllocContinuousTensorMem(const std::vector<size_t> &size_list,
                                                                            uint32_t stream_id) {
-  MS_LOG(DEBUG) << "Alloc continuous tensor mem.";
+  MS_LOG(INFO) << "Alloc continuous tensor mem.";
   return AbstractDynamicMemPool::AllocContinuousTensorMem(size_list, stream_id);
 }
 
 bool EnhancedDynamicMemPool::DoFreeTensorMem(const DeviceMemPtr &device_addr) {
+  MS_LOG(INFO) << "Do free tensor mem : " << device_addr << ".";
   bool ret = AbstractDynamicMemPool ::DoFreeTensorMem(device_addr);
   if (ret) {
 // report memory data to profiler

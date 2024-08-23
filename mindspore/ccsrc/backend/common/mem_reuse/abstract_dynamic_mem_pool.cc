@@ -1,5 +1,5 @@
 /**
- * Copyright 2024-2024 Huawei Technologies Co., Ltd
+ * Copyright 2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -112,7 +112,7 @@ bool MemBuf::SyncAllEvents() {
 }
 
 MemBufAllocator::~MemBufAllocator() {
-  MS_LOG(INFO) << "MemBufAllocator : " << this << " deconstruct.";
+  MS_LOG(INFO) << "MemBufAllocator[" << this << "] : " << BriefInfo() << " deconstruct.";
   for (auto &mem_block : mem_blocks_) {
     delete mem_block;
   }
@@ -129,7 +129,7 @@ MemBufAllocator::~MemBufAllocator() {
 }
 
 void MemBufAllocator::ReleaseDeviceRes() {
-  MS_LOG(INFO) << "Release res for allocator, mem_blocks_ size : " << mem_blocks_.size() << ".";
+  MS_LOG(INFO) << "Release res for allocator : " << BriefInfo() << ", mem_blocks_ size : " << mem_blocks_.size() << ".";
   for (auto &mem_block : mem_blocks_) {
     (void)mem_block_cleaner_(mem_block);
     delete mem_block;
@@ -176,6 +176,8 @@ MemBuf *MemBufAllocator::Malloc(size_t size) {
 }
 
 bool MemBufAllocator::Free(MemBuf *mem_buf, MemBufStatus target_status) {
+  MS_LOG(INFO) << "free mem buf : " << mem_buf->ToJson();
+
   // Change mem buf status to used by event, and wait for event to free.
   if (!mem_buf->IsEventNotUsed()) {
     mem_buf->status_ = MemBufStatus::kMemBufUsedByEvent;
@@ -222,12 +224,12 @@ bool MemBufAllocator::Free(MemBuf *mem_buf, MemBufStatus target_status) {
     if (target_status == MemBufStatus::kMemBufIdle) {
       auto ret = free_mem_bufs_.erase(next_buf);
       if (ret == 0) {
-        MS_LOG(ERROR) << "Erase next buf " << next_buf->ToJson() << " failed.";
+        MS_LOG(ERROR) << "Erase next buf : " << next_buf->ToJson() << " failed.";
       }
     } else if (target_status == MemBufStatus::kMemBufEagerFree) {
       auto ret = eager_free_mem_bufs_.erase(next_buf);
       if (ret == 0) {
-        MS_LOG(ERROR) << "Erase next buf failed.";
+        MS_LOG(ERROR) << "Erase next buf : " << next_buf->ToJson() << " failed.";
       }
     }
     delete next_buf;
@@ -255,7 +257,7 @@ MemBuf *MemBufAllocator::MallocExpandBlock(size_t size) {
     } else {
       eager_free_mem_bufs_.emplace(candidate);
     }
-    MS_LOG(ERROR) << "Candidate size: " << candidate->size_ << " is less than : " << size << ".";
+    MS_LOG(ERROR) << "Candidate size: " << candidate->size_ << " is less than required size : " << size << ".";
     return nullptr;
   }
 
@@ -364,6 +366,8 @@ MemBuf *MemBufAllocator::DoMalloc(MemBuf *candidate, size_t size) {
   auto mem_block = candidate->mem_block_;
   mem_block->UpdateBorderAddr(candidate);
 
+  MS_LOG(INFO) << "malloc mem buf : " << candidate->ToJson();
+
   return candidate;
 }
 
@@ -387,7 +391,8 @@ void AbstractDynamicMemPool::ReleaseDeviceRes() {
   LockGuard lock(lock_);
   for (const auto &iter : stream_pair_mem_bufs_) {
     auto size = iter.second.size();
-    MS_LOG(ERROR) << "stream_pair_mem_bufs_ " << iter.first.first << "-" << iter.first.second << ", size : " << size;
+    MS_LOG(INFO) << "Event referred stream_pair_mem_bufs_[" << iter.first.first << "-" << iter.first.second
+                 << "], size : " << size << ".";
   }
   // Clear map of address to mem buf.
   for (const auto &iter : addr_mem_buf_allocators_) {
@@ -416,6 +421,17 @@ DeviceMemPtr AbstractDynamicMemPool::AllocTensorMem(size_t size, bool from_persi
                                                     uint32_t stream_id) {
   size_t align_size = AlignMemorySize(size);
   LockGuard lock(lock_);
+  const auto [mem_buf, allocator] = AllocMemBuf(align_size, from_persistent_mem, stream_id);
+  if (mem_buf == nullptr) {
+    return nullptr;
+  }
+
+  addr_mem_buf_allocators_.emplace(mem_buf->addr_, std::make_pair(mem_buf, allocator));
+  return mem_buf->addr_;
+}
+
+std::pair<MemBuf *, MemBufAllocator *> AbstractDynamicMemPool::AllocMemBuf(size_t align_size, bool from_persistent_mem,
+                                                                           uint32_t stream_id) {
   auto allocator = GetMemBufAllocator(align_size, from_persistent_mem, stream_id);
   auto mem_buf = allocator->Malloc(align_size);
   if (mem_buf == nullptr) {
@@ -425,7 +441,7 @@ DeviceMemPtr AbstractDynamicMemPool::AllocTensorMem(size_t size, bool from_persi
       if (IsEnableEagerFree() || IsEnableVmm()) {
         if (!SyncAllStreams()) {
           MS_LOG(INTERNAL_EXCEPTION) << "Sync all streams failed.";
-          return nullptr;
+          return std::make_pair(nullptr, nullptr);
         }
         FreeIdleMemsByEagerFree();
         mem_buf = allocator->Malloc(align_size);
@@ -433,7 +449,7 @@ DeviceMemPtr AbstractDynamicMemPool::AllocTensorMem(size_t size, bool from_persi
       if (mem_buf == nullptr) {
         mem_buf = allocator->MallocExpandBlock(align_size);
         if (mem_buf == nullptr) {
-          return nullptr;
+          return std::make_pair(nullptr, nullptr);
         }
       }
     } else {
@@ -444,9 +460,7 @@ DeviceMemPtr AbstractDynamicMemPool::AllocTensorMem(size_t size, bool from_persi
   // Update stat.
   mem_stat_.used_size_ += mem_buf->size_;
   mem_stat_.UpdatePeakSize();
-
-  addr_mem_buf_allocators_.emplace(mem_buf->addr_, std::make_pair(mem_buf, allocator));
-  return mem_buf->addr_;
+  return std::make_pair(mem_buf, allocator);
 }
 
 // This method may be slow, refact this later.
@@ -460,7 +474,6 @@ std::vector<DeviceMemPtr> AbstractDynamicMemPool::AllocContinuousTensorMem(const
     return device_addr_list;
   }
 
-  mem_stat_.used_size_ += total_size;
   device_addr_list.emplace_back(device_addr);
   if (size_list.size() == 1) {
     return device_addr_list;
@@ -617,6 +630,7 @@ void AbstractDynamicMemPool::FreePartTensorMems(const std::vector<DeviceMemPtr> 
       }
       candidates.emplace(last_mem_buf->addr_, std::make_pair(last_mem_buf, allocator));
     }
+    mem_stat_.used_size_ += keep_mem_buf->size_;
   }
   for (const auto &candidate : candidates) {
     auto mem_buf = candidate.second.first;
@@ -832,6 +846,21 @@ std::string GetPath() {
 void AbstractDynamicMemPool::DumpDynamicMemPoolStateInfo() {
   std::stringstream ss;
   ss << "The dynamic memory pool stat : " << mem_stat_.ToReadableString() << "\n";
+  struct AddrComparator {
+    bool operator()(MemBuf *const &left, MemBuf *const &right) const { return left->addr_ < right->addr_; }
+  };
+  std::map<MemBufAllocator *, std::set<MemBuf *, AddrComparator>> allocator_mem_bufs;
+  for (const auto &addr_mem_buf_allocator : addr_mem_buf_allocators_) {
+    const auto allocator = addr_mem_buf_allocator.second.second;
+    const auto mem_buf = addr_mem_buf_allocator.second.first;
+    auto &mem_bufs = allocator_mem_bufs[allocator];
+    mem_bufs.insert(mem_buf);
+  }
+
+  for (const auto &[allocator, mem_bufs] : allocator_mem_bufs) {
+    ss << "\tIn used mem buf info for " << allocator->BriefInfo() << ", mem_bufs size : " << mem_bufs.size() << "\n";
+  }
+
   for (const auto &stream_id_allocator : stream_id_allocators_) {
     ss << "stream id : " << stream_id_allocator.first.second << ", is persistent : " << stream_id_allocator.first.first
        << "\n";
@@ -920,7 +949,12 @@ size_t AbstractDynamicMemPool::ActualPeakStatistics() const {
   if (IsEnableVmm()) {
     return GetVmmUsedMemSize();
   }
-  return 0;
+
+  size_t peak_size = 0;
+  for (auto &stream_id_allocator : stream_id_allocators_) {
+    peak_size += stream_id_allocator.second->ActualPeakSize();
+  }
+  return peak_size;
 }
 
 std::unordered_map<std::string, std::size_t> AbstractDynamicMemPool::BlockCountsStatistics() const {

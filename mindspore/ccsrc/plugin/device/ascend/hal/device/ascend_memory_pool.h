@@ -26,6 +26,7 @@
 #include "utils/ms_utils.h"
 
 #include "include/backend/mem_reuse/abstract_dynamic_mem_pool.h"
+#include "include/backend/mem_reuse/enhanced_dynamic_mem_pool.h"
 #include "include/backend/mem_reuse/mem_dynamic_allocator.h"
 #include "plugin/device/ascend/hal/device/abstract_ascend_memory_pool.h"
 
@@ -44,6 +45,40 @@ class DefaultAscendMemoryPool : public AbstractAscendMemoryPool, public Abstract
   DeviceMemPtr AllocTensorMem(size_t size, bool from_persistent_mem = false, bool need_recycle = false,
                               uint32_t stream_id = kDefaultStreamIndex) override;
   void FreeTensorMem(const DeviceMemPtr &device_addr) override;
+
+  void SetMemPoolBlockSize(size_t available_device_mem_size) override {
+    return AbstractAscendMemoryPool::SetMemPoolBlockSize(available_device_mem_size);
+  }
+
+  size_t CalMemBlockAllocSize(size_t size, bool from_persistent_mem, bool need_recycle = false) override {
+    return AbstractAscendMemoryPool::CalMemBlockAllocSize(size, from_persistent_mem, need_recycle);
+  }
+
+  const bool IsEnableEagerFree() const override { return AbstractAscendMemoryPool::IsEnableEagerFree(); }
+};
+
+class DefaultEnhancedAscendMemoryPool : public AbstractAscendMemoryPool, public EnhancedDynamicMemPool {
+ public:
+  DefaultEnhancedAscendMemoryPool();
+  DefaultEnhancedAscendMemoryPool(const DefaultEnhancedAscendMemoryPool &) = delete;
+  DefaultEnhancedAscendMemoryPool &operator=(const DefaultEnhancedAscendMemoryPool &) = delete;
+  ~DefaultEnhancedAscendMemoryPool() override = default;
+
+  std::string GetMemoryPoolType() const override { return "DefaultEnhancedAscendMemoryPool"; }
+
+  DeviceMemPtr AllocTensorMem(size_t size, bool from_persistent_mem = false, bool need_recycle = false,
+                              uint32_t stream_id = kDefaultStreamIndex) override;
+  void FreeTensorMem(const DeviceMemPtr &device_addr) override;
+
+  void SetMemPoolBlockSize(size_t available_device_mem_size) override {
+    return AbstractAscendMemoryPool::SetMemPoolBlockSize(available_device_mem_size);
+  }
+
+  size_t CalMemBlockAllocSize(size_t size, bool from_persistent_mem, bool need_recycle = false) override {
+    return AbstractAscendMemoryPool::CalMemBlockAllocSize(size, from_persistent_mem, need_recycle);
+  }
+
+  const bool IsEnableEagerFree() const override { return AbstractAscendMemoryPool::IsEnableEagerFree(); }
 };
 
 class BestFitAscendMemoryPool : public AbstractAscendMemoryPool, public DynamicMemPoolBestFit {
@@ -85,7 +120,12 @@ class AscendMemoryPool {
           common::IsEnableAllocConfig(common::kAllocMemoryPool)) {
         instance_ = std::make_shared<BestFitAscendMemoryPool>();
       } else {
-        instance_ = std::make_shared<DefaultAscendMemoryPool>();
+        // Use enhanced ascend memory pool when debug is enabled.
+        if (common::GetEnv("GLOG_v") == "0") {
+          instance_ = std::make_shared<DefaultEnhancedAscendMemoryPool>();
+        } else {
+          instance_ = std::make_shared<DefaultAscendMemoryPool>();
+        }
       }
     });
     return *instance_;

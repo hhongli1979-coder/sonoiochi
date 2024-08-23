@@ -195,29 +195,7 @@ bool AbstractAscendMemoryPool::FreeDeviceMem(const DeviceMemPtr &addr) {
 }
 
 void AbstractAscendMemoryPool::ResetIdleMemBuf() const {
-  // this method is not in used currently.
-  // auto fn = [this](const MemStatusManagerPtr &mem_mng) {
-  //   MS_EXCEPTION_IF_NULL(mem_mng);
-  //   if (mem_mng->mem_block_list_.empty()) {
-  //     return;
-  //   }
-  //   const auto &stream_ids = mem_mng->GetStreamIds();
-  //   for (const auto stream_id : stream_ids) {
-  //     auto key = std::make_pair(stream_id, DynamicMemBufStatus::kMemBufIdle);
-  //     const auto &&iter = mem_mng->mem_bufs_.find(key);
-  //     if (iter == mem_mng->mem_bufs_.end()) {
-  //       continue;
-  //     }
-  //     const auto &mem_buf_map = iter->second;
-  //     for (auto &&idle_iter = mem_buf_map.begin(); idle_iter != mem_buf_map.end(); idle_iter++) {
-  //       auto &mem_buf = idle_iter->second;
-  //       MS_EXCEPTION_IF_NULL(mem_buf);
-  //       (void)CALL_ASCEND_API(aclrtMemset, mem_buf->device_addr_, mem_buf->size_, 0, mem_buf->size_);
-  //     }
-  //   }
-  // };
-  // fn(persistent_mem());
-  // fn(common_mem());
+  // Warning : This method is not in used currently, removed in next release.
 }
 
 size_t AbstractAscendMemoryPool::free_mem_size() { return AscendMemAdapter::GetInstance()->FreeDevMemSize(); }

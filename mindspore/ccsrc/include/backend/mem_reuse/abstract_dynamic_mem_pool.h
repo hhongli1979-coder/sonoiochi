@@ -77,42 +77,11 @@ class LockGuard {
   Lock *lock_;
 };
 
-struct MemBuf;
+struct MemBlock;
+
 using MemBufStatus = DynamicMemBufStatus;
-struct MemBlock {
-  MemBlock(size_t size, void *addr, uint32_t stream_id) : size_(size), addr_(addr), stream_id_(stream_id) {
-    min_addr_ = nullptr;
-    max_addr_ = nullptr;
-  }
-
-  MemBlock() = delete;
-  MemBlock(const MemBlock &) = delete;
-  MemBlock &operator=(const MemBlock &) = delete;
-
-  virtual ~MemBlock() = default;
-
-  virtual void UpdateBorderAddr(MemBuf *mem_buf) {}
-
-  std::string ToJson() {
-    JsonBuilder builder;
-    builder.Append("addr_", addr_);
-    builder.Append("size", size_);
-    builder.Append("stream_id_", stream_id_);
-    builder.Append("min_addr_", min_addr_);
-    builder.Append("max_addr_", max_addr_);
-    return builder.ToString();
-  }
-
-  size_t size_;
-  void *addr_;
-  uint32_t stream_id_;
-
-  void *min_addr_;
-  void *max_addr_;
-};
-
 struct MemBuf {
-  MemBuf(size_t size, void *addr, uint32_t stream_id, MemBlock *mem_block, MemBufStatus status);
+  explicit MemBuf(size_t size, void *addr, uint32_t stream_id, MemBlock *mem_block, MemBufStatus status);
 
   MemBuf() = delete;
   MemBuf(const MemBuf &) = delete;
@@ -191,6 +160,53 @@ struct MemBufComparator {
   bool operator()(MemBuf *const &left, MemBuf *const &right) const {
     return (left->size_ != right->size_) ? left->size_ < right->size_ : left->addr_ < right->addr_;
   }
+};
+
+struct MemBlock {
+  explicit MemBlock(size_t size, void *addr, uint32_t stream_id) : size_(size), addr_(addr), stream_id_(stream_id) {
+    min_addr_ = nullptr;
+    max_addr_ = nullptr;
+  }
+
+  MemBlock() = delete;
+  MemBlock(const MemBlock &) = delete;
+  MemBlock &operator=(const MemBlock &) = delete;
+
+  ~MemBlock() = default;
+
+  inline void UpdateBorderAddr(MemBuf *mem_buf) {
+    if (min_addr_ == nullptr) {
+      min_addr_ = mem_buf->addr_;
+    } else {
+      min_addr_ = std::min(min_addr_, mem_buf->addr_);
+    }
+    void *right_addr = reinterpret_cast<uint8_t *>(mem_buf->addr_) + mem_buf->size_;
+    max_addr_ = std::max(max_addr_, right_addr);
+  }
+
+  inline size_t ActualPeakSize() {
+    if (min_addr_ == nullptr || max_addr_ == nullptr) {
+      return 0;
+    }
+    return reinterpret_cast<uint8_t *>(max_addr_) - reinterpret_cast<uint8_t *>(min_addr_);
+  }
+
+  std::string ToJson() {
+    JsonBuilder builder;
+    builder.Append("addr_", addr_);
+    builder.Append("size", size_);
+    builder.Append("stream_id_", stream_id_);
+    builder.Append("min_addr_", min_addr_);
+    builder.Append("max_addr_", max_addr_);
+    return builder.ToString();
+  }
+
+  size_t size_;
+  void *addr_;
+  uint32_t stream_id_;
+
+  void *min_addr_;
+  void *max_addr_;
 };
 
 struct MemStat {
@@ -293,6 +309,14 @@ class MemBufAllocator {
   std::string DumpStateInfo() const;
   std::string DumpDebugInfo() const;
 
+  size_t ActualPeakSize() const {
+    size_t peak_size = 0;
+    for (auto mem_block : mem_blocks_) {
+      peak_size += mem_block->ActualPeakSize();
+    }
+    return peak_size;
+  }
+
   std::string BriefInfo() const {
     std::stringstream ss;
     ss << "Mem buf allocator, is persistent : " << is_persistent_ << ", stream id : " << stream_id_ << ".";
@@ -333,6 +357,11 @@ class BACKEND_EXPORT AbstractDynamicMemPool : virtual public DynamicMemPool {
   // The main program entry of memory alloc.
   DeviceMemPtr AllocTensorMem(size_t size, bool from_persistent_mem = false, bool need_recycle = false,
                               uint32_t stream_id = kDefaultStreamIndex) override;
+
+  // Alloc mem buf from mem pool, return mem buf and its allocator
+  std::pair<MemBuf *, MemBufAllocator *> AllocMemBuf(size_t size, bool from_persistent_mem = false,
+                                                     uint32_t stream_id = kDefaultStreamIndex);
+
   // The main program entry of continuous memory alloc.
   std::vector<DeviceMemPtr> AllocContinuousTensorMem(const std::vector<size_t> &size_list,
                                                      uint32_t stream_id = kDefaultStreamIndex) override;
