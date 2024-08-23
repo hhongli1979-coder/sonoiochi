@@ -15,6 +15,7 @@
 """optimizer"""
 from __future__ import absolute_import
 
+import functools
 import inspect
 from typing import Iterable
 import numpy as np
@@ -44,6 +45,7 @@ __all__ = ['Optimizer', 'opt_init_args_register']
 def opt_init_args_register(fn):
     """Register optimizer init args."""
 
+    @functools.wraps(fn)
     def deco(self, *args, **kwargs):
         bound_args = inspect.signature(fn).bind(self, *args, **kwargs)
         bound_args.apply_defaults()
