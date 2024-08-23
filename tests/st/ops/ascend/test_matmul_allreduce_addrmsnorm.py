@@ -141,7 +141,7 @@ def test_matmul_allreduce_addrmsnorm_forward_dynamic_shape(mode, tensor_type):
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('tensor_type', [mstype.float16, mstype.bfloat16])
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE])
-def test_matmul_allreduce_addrmsnorm_forward(mode, tensor_type):
+def test_matmul_allreduce_addrmsnorm_forward_fusion(mode, tensor_type):
     context.set_context(device_target="Ascend", mode=mode, save_graphs=True, save_graphs_path="/home/liux/ir_matmul_allreduce_add_rmsnorm_fusion")
     D.init()
 
@@ -167,4 +167,3 @@ def test_matmul_allreduce_addrmsnorm_forward(mode, tensor_type):
     # compare
     assert np.allclose(output[0].float().asnumpy(), expect_output[0].float().asnumpy(), rtol=5e-3, atol=5e-3)
     assert np.allclose(output[1].float().asnumpy(), expect_output[1].float().asnumpy(), rtol=5e-3, atol=5e-3)
-    
