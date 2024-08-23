@@ -413,6 +413,19 @@ void GraphAdapter::ReplaceGraphParameterProperties(const KernelGraphPtr &graph,
       auto abstract = parameter->abstract();
       MS_EXCEPTION_IF_NULL(abstract);
       auto shape = abstract->BuildShape();
+
+      MS_EXCEPTION_IF_NULL(address);
+      if (address->kernel_tensor() != nullptr) {
+        const auto &address_shape = address->kernel_tensor()->GetShape();
+        if (address_shape != nullptr && shape &&
+            ((*address_shape) != (*shape) || input_tensor->shape() != shape->GetShapeVector())) {
+          MS_LOG(WARNING) << "lzylog find invalid shape for node: " << parameter->fullname_with_scope()
+                          << ", debug name: " << parameter->DebugString()
+                          << ", device address shape: " << address_shape->ToString()
+                          << ", tensor shape: " << input_tensor->shape() << ", abs shape : " << shape->ToString();
+        }
+      }
+
       auto new_abs = std::make_shared<abstract::AbstractTensor>(TypeIdToType(address->type_id()), shape);
       parameter->set_abstract(new_abs);
     }

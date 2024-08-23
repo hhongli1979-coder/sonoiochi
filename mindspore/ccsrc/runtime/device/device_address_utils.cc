@@ -110,6 +110,19 @@ bool DeviceAddressUtils::NodeDeviceAddressExist(const DeviceContext *device_cont
   if (AnfAlgo::OutputAddrExist(node, index)) {
     const auto address = AnfAlgo::GetMutableOutputAddr(node, index, false);
     MS_EXCEPTION_IF_NULL(address);
+    if (address->kernel_tensor() != nullptr) {
+      const auto &address_shape = address->kernel_tensor()->GetShape();
+      const auto &abs_shape = session::AnfRuntimeAlgorithm::GetNodeAbstractByIndex(node, index)->GetShape();
+      if (address_shape != nullptr && (*address_shape) != (*abs_shape)) {
+        AnfAlgo::SetOutputAddr(nullptr, index, node.get());
+        MS_LOG(EXCEPTION) << "lzylog find invalid shape for node: " << node->fullname_with_scope()
+                          << ", debug name: " << node->DebugString()
+                          << ", device address shape: " << address_shape->ToString()
+                          << ", abs shape : " << abs_shape->ToString();
+        return false;
+      }
+    }
+
     CreateKernelTensor(address, session::AnfRuntimeAlgorithm::GetNodeAbstractByIndex(node, index));
     return address->GetDeviceType() == device_context->GetDeviceType();
   }
@@ -269,7 +282,8 @@ void DeviceAddressUtils::CreateParameterDeviceAddress(const DeviceContext *devic
       device_address->SetNodeIndex(item, index);
       device_address->set_from_persistent_mem(item->isa<Parameter>());
       MS_LOG(DEBUG) << "Create addr for node:" << common::AnfAlgo::GetNodeDebugString(item)
-                    << " addr:" << device_address << " type:" << device_address->type_id();
+                    << ", fullname: " << item->fullname_with_scope() << ", addr:" << device_address
+                    << " type:" << device_address->type_id() << ", kernel tensor: " << kernel_tensor->ToString();
       AnfAlgo::SetOutputAddr(device_address, index, item.get());
     }
   }

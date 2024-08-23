@@ -798,6 +798,22 @@ void KernelActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *const context)
   // Collect the inputs from device tensor store.
   FetchInputByTensorStore(&input_device_tensors_, &input_kernel_tensors_, &input_kernel_tensors_for_infer_,
                           &memory_free_list_, context);
+  if (AnfUtils::GetCNodeName(kernel_) == "Conv2D") {
+    for (size_t i = 0; i < input_kernel_tensors_.size(); i++) {
+      MS_LOG(WARNING) << "lzylog kernel: " << kernel_->fullname_with_scope() << " input[" << i
+                      << "] kernel tensor: " << input_kernel_tensors_[i]->ToString()
+                      << ", address : " << input_device_tensors_[i];
+    }
+
+    if (!device_tensor_store_keys_.empty()) {
+      for (auto &item : device_tensor_store_keys_) {
+        MS_LOG(WARNING) << "lzylog kernel: " << kernel_->fullname_with_scope()
+                        << " device tensor store key: input index: " << item.first
+                        << ", key value name: " << item.second->fullname_with_scope()
+                        << ", debug name: " << item.second->DebugString() << ", node: " << item.second;
+      }
+    }
+  }
 }
 
 void KernelActor::FetchOutputDeviceTensor(OpContext<DeviceTensor> *const context) {

@@ -952,18 +952,41 @@ const KernelTensorPtr &AnfRuntimeAlgorithm::GetOrCreateOutputKernelTensor(const 
   auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
   MS_EXCEPTION_IF_NULL(kernel_info);
 
+  auto [shape, type, value] = GetAbstractInfo(node, output_idx);
+  MS_EXCEPTION_IF_NULL(shape);
   // Get output kernel tensor in device address if exists.
   if (kernel_info->OutputAddrExist(output_idx)) {
     const auto &kt = kernel_info->GetOutputAddr(output_idx)->kernel_tensor();
-    return kt;
+    MS_EXCEPTION_IF_NULL(kt);
+
+    const auto &kt_shape = kt->GetShape();
+    if (kt_shape != nullptr && (*kt_shape) != (*shape)) {
+      MS_LOG(EXCEPTION) << "lzylog find invalid shape for node: " << node->fullname_with_scope()
+                        << ", debug name: " << node->DebugString() << ", wrong shape: " << kt_shape->ToString()
+                        << ", abs shape : " << shape->ToString()
+                        << ", wrong shape device address: " << kernel_info->GetOutputAddr(output_idx);
+      kernel_info->SetOutputAddr(nullptr, output_idx);
+    } else {
+      return kt;
+    }
   }
 
   // Get output kernel tensor if exists.
   if (kernel_info->OutputKernelTensorExist(output_idx)) {
-    return kernel_info->GetOutputKernelTensor(output_idx);
+    const auto &kt = kernel_info->GetOutputKernelTensor(output_idx);
+    MS_EXCEPTION_IF_NULL(kt);
+
+    const auto &kt_shape = kt->GetShape();
+    if (kt_shape != nullptr && (*kt_shape) != (*shape)) {
+      kernel_info->SetOutputKernelTensor(nullptr, output_idx);
+      MS_LOG(WARNING) << "lzylog find invalid shape for node: " << node->fullname_with_scope()
+                      << ", debug name: " << node->DebugString() << ", wrong shape: " << kt_shape->ToString()
+                      << ", abs shape : " << shape->ToString();
+    } else {
+      return kt;
+    }
   }
 
-  auto [shape, type, value] = GetAbstractInfo(node, output_idx);
   auto kernel_tensor = std::make_shared<KernelTensor>(shape, type, value);
   // Handle the format diff between host and device, need set format before Resize KernelMod.
   kernel_tensor->SetStringFormat(GetOutputFormat(node, output_idx));
