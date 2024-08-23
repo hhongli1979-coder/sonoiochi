@@ -137,6 +137,7 @@ const AnfNodePtr MatMulAllReduceAddRmsNormFusion::Process(const FuncGraphPtr &gr
 
   MS_LOG(WARNING) << "match pattern success.";
 
+  // output = [y, normOut]
   std::vector<TypeId> types;
   std::vector<BaseShapePtr> shapes;
   types.push_back(add_result_types[0]);
@@ -147,29 +148,29 @@ const AnfNodePtr MatMulAllReduceAddRmsNormFusion::Process(const FuncGraphPtr &gr
     shapes.push_back(AnfAlgo::GetOutputDetailShape(node, i));
   }
   
-
   common::AnfAlgo::SetOutputTypeAndDetailShape(types, shapes, matmulallreduceaddrmsnorm_cnode.get());
   matmulallreduceaddrmsnorm_cnode->set_scope(node->scope());
 
   auto build_info = GenerateKernelBuildInfo(matmulallreduceaddrmsnorm_cnode);
   AnfAlgo::SetSelectKernelBuildInfo(build_info, matmulallreduceaddrmsnorm_cnode.get());
 
-  auto prim_getitem = std::make_shared<Primitive>("TupleGetItem");
-  std::vector<AnfNodePtr> add_result_inputs = {NewValueNode(prim_getitem), matmulallreduceaddrmsnorm_cnode,
-                                               NewValueNode(static_cast<int64_t>(1))};
-  auto add_result = graph->NewCNode(add_result_inputs);
+//   auto prim_getitem = std::make_shared<Primitive>("TupleGetItem");
+//   std::vector<AnfNodePtr> add_result_inputs = {NewValueNode(prim_getitem), matmulallreduceaddrmsnorm_cnode,
+//                                                NewValueNode(static_cast<int64_t>(1))};
+//   auto add_result = graph->NewCNode(add_result_inputs);
 
-  common::AnfAlgo::SetOutputTypeAndDetailShape(add_result_types, add_result_shapes, add_result.get());
-  add_result->set_scope(tensor_add->scope());
+//   common::AnfAlgo::SetOutputTypeAndDetailShape(add_result_types, add_result_shapes, add_result.get());
+//   add_result->set_scope(tensor_add->scope());
 
-  build_info = GenerateKernelBuildInfo(add_result);
-  AnfAlgo::SetSelectKernelBuildInfo(build_info, add_result.get());
+//   build_info = GenerateKernelBuildInfo(add_result);
+//   AnfAlgo::SetSelectKernelBuildInfo(build_info, add_result.get());
 
 
   FuncGraphManagerPtr manager = graph->manager();
 
   // replace
-  (void)manager->Replace(tensor_add, add_result);
+//   (void)manager->Replace(tensor_add, add_result);
+  (void)manager->Replace(node, matmulallreduceaddrmsnorm_cnode);
   MS_LOG(INFO) << "MatMulAllReduce replace success";
 
   MS_LOG(WARNING) << "call MatMulAllReduceAddRmsNormFusion::Process end"; 
