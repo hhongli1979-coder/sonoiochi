@@ -119,7 +119,9 @@ const AnfNodePtr MatMulAllReduceAddRmsNormFusion::Process(const FuncGraphPtr &gr
 
   auto tensor_add = common::AnfAlgo::GetInputNode(utils::cast<CNodePtr>(node), 0);
   MS_EXCEPTION_IF_NULL(tensor_add);
-
+  auto rms_norm = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(rms_norm);
+  
   auto x_dtype = common::AnfAlgo::GetPrevNodeOutputInferDataType(tensor_add, 0);
   auto residual_dtype = common::AnfAlgo::GetPrevNodeOutputInferDataType(tensor_add, 1);
   if (x_dtype != residual_dtype) {
@@ -131,6 +133,11 @@ const AnfNodePtr MatMulAllReduceAddRmsNormFusion::Process(const FuncGraphPtr &gr
   std::vector<BaseShapePtr> add_result_shapes;
   add_result_types.push_back(common::AnfAlgo::GetOutputInferDataType(tensor_add, 0));
   add_result_shapes.push_back(AnfAlgo::GetOutputDetailShape(tensor_add, 0));
+
+  std::vector<TypeId> rms_norm_result_types;
+  std::vector<BaseShapePtr> rms_norm_result_shapes;
+  rms_norm_result_types.push_back(common::AnfAlgo::GetOutputInferDataType(rms_norm, 0));
+  rms_norm_result_shapes.push_back(AnfAlgo::GetOutputDetailShape(rms_norm, 0));
 
   auto matmulallreduceaddrmsnorm_cnode = CreateMatMulAllReduceAddRmsNormNode(graph, node, equiv);
   MS_EXCEPTION_IF_NULL(matmulallreduceaddrmsnorm_cnode);
@@ -154,25 +161,31 @@ const AnfNodePtr MatMulAllReduceAddRmsNormFusion::Process(const FuncGraphPtr &gr
   auto build_info = GenerateKernelBuildInfo(matmulallreduceaddrmsnorm_cnode);
   AnfAlgo::SetSelectKernelBuildInfo(build_info, matmulallreduceaddrmsnorm_cnode.get());
 
-//   auto prim_getitem = std::make_shared<Primitive>("TupleGetItem");
-//   std::vector<AnfNodePtr> add_result_inputs = {NewValueNode(prim_getitem), matmulallreduceaddrmsnorm_cnode,
-//                                                NewValueNode(static_cast<int64_t>(1))};
-//   auto add_result = graph->NewCNode(add_result_inputs);
+  auto prim_getitem1 = std::make_shared<Primitive>("TupleGetItem");
+  std::vector<AnfNodePtr> add_result_inputs = {NewValueNode(prim_getitem1), matmulallreduceaddrmsnorm_cnode,
+                                               NewValueNode(static_cast<int64_t>(0))};
+  auto add_result = graph->NewCNode(add_result_inputs);
 
-//   common::AnfAlgo::SetOutputTypeAndDetailShape(add_result_types, add_result_shapes, add_result.get());
-//   add_result->set_scope(tensor_add->scope());
+  common::AnfAlgo::SetOutputTypeAndDetailShape(add_result_types, add_result_shapes, add_result.get());
+  add_result->set_scope(tensor_add->scope());
 
-//   build_info = GenerateKernelBuildInfo(add_result);
-//   AnfAlgo::SetSelectKernelBuildInfo(build_info, add_result.get());
+  auto prim_getitem2 = std::make_shared<Primitive>("TupleGetItem");
+  std::vector<AnfNodePtr> rms_norm_result_inputs = {NewValueNode(prim_getitem2), matmulallreduceaddrmsnorm_cnode,
+                                               NewValueNode(static_cast<int64_t>(1))};
+  auto rms_norm_result = graph->NewCNode(rms_norm_result_inputs);
 
+  common::AnfAlgo::SetOutputTypeAndDetailShape(rms_norm_result_types, rms_norm_result_shapes, rms_norm_result.get());
+  rms_norm_result->set_scope(rms_norm->scope());
+
+  build_info = GenerateKernelBuildInfo(rms_norm_result);
+  AnfAlgo::SetSelectKernelBuildInfo(build_info, rms_norm_result.get());
 
   FuncGraphManagerPtr manager = graph->manager();
 
   // replace
-//   (void)manager->Replace(tensor_add, add_result);
-  (void)manager->Replace(node, matmulallreduceaddrmsnorm_cnode);
+  (void)manager->Replace(tensor_add, add_result);
+  (void)manager->Replace(rms_norm, rms_norm_result);
   MS_LOG(INFO) << "MatMulAllReduce replace success";
-
   MS_LOG(WARNING) << "call MatMulAllReduceAddRmsNormFusion::Process end"; 
   return matmulallreduceaddrmsnorm_cnode;
 }
