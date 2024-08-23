@@ -235,14 +235,7 @@ bool Debugger::CheckDebuggerDumpEnabled() const {
 }
 
 bool Debugger::CheckDebuggerEnabled() const {
-  // get env variables to configure debugger
-  std::string env_enable_str = common::GetEnv("ENABLE_MS_DEBUGGER");
-  if (!env_enable_str.empty()) {
-    (void)std::transform(env_enable_str.begin(), env_enable_str.end(), env_enable_str.begin(), ::tolower);
-    if ((env_enable_str == "1" || env_enable_str == "true") && device_target_ != kCPUDevice) {
-      return true;
-    }
-  }
+  // Delete debugger since MindSpore2.4.
   return false;
 }
 
