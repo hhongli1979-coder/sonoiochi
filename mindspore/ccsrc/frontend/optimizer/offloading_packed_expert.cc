@@ -152,7 +152,7 @@ void FindAlltoallNodePairs(const FuncGraphManagerPtr &manager, const std::vector
     if (!IsPrimitiveCNode(cnode)) {
       continue;
     }
-    if (!GetCNodePrimitive(cnode)->HasAttr("expert_num") || ! GetCNodePrimitive(cnode)->HasAttr("pe_num")) {
+    if (!GetCNodePrimitive(cnode)->HasAttr("expert_num") || !GetCNodePrimitive(cnode)->HasAttr("pe_num")) {
       continue;
     }
     pe_num = GetValue<int64_t>(GetCNodePrimitive(cnode)->GetAttr("pe_num"));
@@ -161,7 +161,7 @@ void FindAlltoallNodePairs(const FuncGraphManagerPtr &manager, const std::vector
     if (std::find(visited_marked_nodes.begin(), visited_marked_nodes.end(), cnode) != visited_marked_nodes.end()) {
       continue;
     }
- 
+
     visited_marked_nodes.push_back(cnode);
     auto alltoall_pair = FindAlltoallPair(manager, cnode, &visited_marked_nodes);
     if (alltoall_pair.first == nullptr || alltoall_pair.second == nullptr) {
@@ -280,10 +280,8 @@ void NewTupleGetItemNodes(const AnfNodePtr &input_node, size_t split_num, std::v
 
 // We implement SplitLoadNode to debug
 void SplitLoadNode(const std::vector<CNodePtr> &calc_cnodes, size_t split_num, 
-                   std::vector<std::vector<AnfNodePtr>> *split_load_nodes){
-  size_t load_cnode_idx = 0;
+                   std::vector<std::vector<AnfNodePtr>> *split_load_nodes) {
   for (size_t i = 0; i < calc_cnodes.size(); i++) {
-    size_t split_dim = 0;
     auto _cnode = calc_cnodes[i];
     if (IsPrimitiveCNode(_cnode, prim::kPrimLoad)) {
       std::vector<AnfNodePtr> getitem_nodes;
@@ -291,7 +289,6 @@ void SplitLoadNode(const std::vector<CNodePtr> &calc_cnodes, size_t split_num,
       NewTupleGetItemNodes(split, split_num, &getitem_nodes);
 
       split_load_nodes->push_back(getitem_nodes);
-      load_cnode_idx += 1;
     }
   }
 }
@@ -313,50 +310,14 @@ size_t GetSplitIdx(const std::vector<int64_t> &shape, size_t packed_expert_num) 
   return idx;
 }
 
-
-CNodePtr CloneFrontAlltoAllNode(const AnfNodePtr &input_node, const AnfNodePtr &new_input_node, size_t packed_expert_num) {
+CNodePtr CloneFrontAlltoAllNode(const AnfNodePtr &input_node, const AnfNodePtr &new_input_node,
+				size_t packed_expert_num) {
   MS_EXCEPTION_IF_NULL(input_node);
   MS_EXCEPTION_IF_NULL(new_input_node);
   if (packed_expert_num == 0) {
     MS_LOG(INTERNAL_EXCEPTION) << "packed_expert_num should not be zero.";
   }
-  
-  std::vector<AnfNodePtr> new_inputs;
-  auto input_cnode = input_node->cast<CNodePtr>();
-  auto inputs = input_cnode->inputs();
-  for (size_t i = 0; i < inputs.size(); i++) {
-    auto input = inputs[i];
-    if (input->isa<CNode>()) {
-      new_inputs.push_back(new_input_node->cast<CNodePtr>());
-    } else if (input->isa<ValueNode>()) {
-      ValueNodePtr new_value_node = NewValueNode(GetValueNode(input));
-      new_inputs.push_back(new_value_node);
-    } else if (input->isa<Parameter>()) {
-      new_inputs.push_back(input);
-    }
-  }
-  
-  auto alltoall = input_node->func_graph()->NewCNode(new_inputs);
-  MS_EXCEPTION_IF_NULL(alltoall);
 
-  std::vector<TypeId> dtypes = {common::AnfAlgo::GetOutputInferDataType(input_cnode, 0)};
-  auto shape = common::AnfAlgo::GetOutputInferShape(input_cnode, 0);
-  size_t split_idx = GetSplitIdx(shape, packed_expert_num);
-  shape[split_idx] /= SizeToLong(packed_expert_num);
-  std::vector<ShapeVector> shapes(1, shape);
-  common::AnfAlgo::SetOutputInferTypeAndShape(dtypes, shapes, alltoall.get());
-
-  alltoall->set_scope(input_cnode->scope());
-  return alltoall;
-}
-
-CNodePtr CloneBackAlltoAllNode(const AnfNodePtr &input_node, const AnfNodePtr &new_input_node, size_t packed_expert_num) {
-  MS_EXCEPTION_IF_NULL(input_node);
-  MS_EXCEPTION_IF_NULL(new_input_node);
-  if (packed_expert_num == 0) {
-    MS_LOG(INTERNAL_EXCEPTION) << "packed_expert_num should not be zero.";
-  }
-  
   std::vector<AnfNodePtr> new_inputs;
   auto input_cnode = input_node->cast<CNodePtr>();
   auto inputs = input_cnode->inputs();
@@ -386,8 +347,45 @@ CNodePtr CloneBackAlltoAllNode(const AnfNodePtr &input_node, const AnfNodePtr &n
   return alltoall;
 }
 
+CNodePtr CloneBackAlltoAllNode(const AnfNodePtr &input_node, const AnfNodePtr &new_input_node,
+			       size_t packed_expert_num) {
+  MS_EXCEPTION_IF_NULL(input_node);
+  MS_EXCEPTION_IF_NULL(new_input_node);
+  if (packed_expert_num == 0) {
+    MS_LOG(INTERNAL_EXCEPTION) << "packed_expert_num should not be zero.";
+  }
 
-CNodePtr CloneReshapeNode(const AnfNodePtr &input_node, mindspore::HashMap<CNodePtr, CNodePtr> &cnode_map, size_t scale_factor, size_t node_idx) {
+  std::vector<AnfNodePtr> new_inputs;
+  auto input_cnode = input_node->cast<CNodePtr>();
+  auto inputs = input_cnode->inputs();
+  for (size_t i = 0; i < inputs.size(); i++) {
+    auto input = inputs[i];
+    if (input->isa<CNode>()) {
+      new_inputs.push_back(new_input_node->cast<CNodePtr>());
+    } else if (input->isa<ValueNode>()) {
+      ValueNodePtr new_value_node = NewValueNode(GetValueNode(input));
+      new_inputs.push_back(new_value_node);
+    } else if (input->isa<Parameter>()) {
+      new_inputs.push_back(input);
+    }
+  }
+
+  auto alltoall = input_node->func_graph()->NewCNode(new_inputs);
+  MS_EXCEPTION_IF_NULL(alltoall);
+
+  std::vector<TypeId> dtypes = {common::AnfAlgo::GetOutputInferDataType(input_cnode, 0)};
+  auto shape = common::AnfAlgo::GetOutputInferShape(input_cnode, 0);
+  size_t split_idx = GetSplitIdx(shape, packed_expert_num);
+  shape[split_idx] /= SizeToLong(packed_expert_num);
+  std::vector<ShapeVector> shapes(1, shape);
+  common::AnfAlgo::SetOutputInferTypeAndShape(dtypes, shapes, alltoall.get());
+
+  alltoall->set_scope(input_cnode->scope());
+  return alltoall;
+}
+
+CNodePtr CloneReshapeNode(const AnfNodePtr &input_node, mindspore::HashMap<CNodePtr, CNodePtr> &cnode_map,
+			  size_t scale_factor, size_t node_idx) {
   MS_EXCEPTION_IF_NULL(input_node);
   if (scale_factor == 0) {
     MS_LOG(INTERNAL_EXCEPTION) << "scale_factor should not be zero.";
@@ -405,7 +403,7 @@ CNodePtr CloneReshapeNode(const AnfNodePtr &input_node, mindspore::HashMap<CNode
     } else if (input->isa<ValueNode>()) {
       ValueNodePtr new_value_node = NewValueNode(GetValueNode(input));
       new_inputs.push_back(new_value_node);
-    }  else if (input->isa<Parameter>()) {
+    } else if (input->isa<Parameter>()) {
       MS_LOG(INTERNAL_EXCEPTION) << "The input of reshape cnode should not be parameter, checking please.";
     }
   }
@@ -418,7 +416,7 @@ CNodePtr CloneReshapeNode(const AnfNodePtr &input_node, mindspore::HashMap<CNode
   if (node_idx == 0 || node_idx == 3) {
     scale_dim = 1;
   }
-  
+
   ShapeVector new_shape;
   for (size_t j = 0; j < value_ptr_vec.size(); j++) {
     auto shape_value = GetValue<int64_t>(value_ptr_vec[j]);
@@ -427,7 +425,7 @@ CNodePtr CloneReshapeNode(const AnfNodePtr &input_node, mindspore::HashMap<CNode
     }
     new_shape.push_back(shape_value);
   }
-  new_inputs[kIndex2] =  NewValueNode(MakeValue(new_shape));
+  new_inputs[kIndex2] = NewValueNode(MakeValue(new_shape));
 
   auto reshape_cnode = input_node->func_graph()->NewCNode(new_inputs);
   MS_EXCEPTION_IF_NULL(reshape_cnode);
@@ -441,7 +439,8 @@ CNodePtr CloneReshapeNode(const AnfNodePtr &input_node, mindspore::HashMap<CNode
   return reshape_cnode;
 }
 
-CNodePtr CloneCompNode(const AnfNodePtr &input_node, mindspore::HashMap<CNodePtr, CNodePtr> &cnode_map, size_t scale_factor) {
+CNodePtr CloneCompNode(const AnfNodePtr &input_node, mindspore::HashMap<CNodePtr, CNodePtr> &cnode_map,
+		       size_t scale_factor) {
   MS_EXCEPTION_IF_NULL(input_node);
   if (scale_factor == 0) {
     MS_LOG(INTERNAL_EXCEPTION) << "scale_factor should not be zero.";
@@ -460,7 +459,7 @@ CNodePtr CloneCompNode(const AnfNodePtr &input_node, mindspore::HashMap<CNodePtr
       new_inputs.push_back(input);
     }
   }
-  
+
   auto comp_cnode = input_node->func_graph()->NewCNode(new_inputs);
   MS_EXCEPTION_IF_NULL(comp_cnode);
 
@@ -492,9 +491,8 @@ size_t FindAlltoallIndex(const std::vector<CNodePtr> &origin_nodes_topological, 
   return LongToSize(idx);
 }
 
-
 void tranverse_all2all(std::set<size_t> &order_group, const std::vector<CNodePtr> &origin_nodes_topological,
-          const CNodePtr &start_node, size_t front_alltoall_idx, size_t back_alltoall_idx) {
+        	       const CNodePtr &start_node, size_t front_alltoall_idx, size_t back_alltoall_idx) {
   auto inputs2 = start_node->inputs();
   if (inputs2.empty()) {
     return;
@@ -513,17 +511,17 @@ void tranverse_all2all(std::set<size_t> &order_group, const std::vector<CNodePtr
     return;
   }
 
-   for (size_t j = 0; j < inputs2.size(); j++) {
-      auto input = inputs2[j];
-      if (input->isa<CNode>()) {
-        auto node_to_find = input->cast<CNodePtr>();
-        auto idx = FindAlltoallIndex(origin_nodes_topological, node_to_find);
-        if (idx < back_alltoall_idx && idx > front_alltoall_idx) {
-          order_group.insert(idx);
-        }
-        tranverse_all2all(order_group, origin_nodes_topological, node_to_find, front_alltoall_idx, back_alltoall_idx);
+  for (size_t j = 0; j < inputs2.size(); j++) {
+    auto input = inputs2[j];
+    if (input->isa<CNode>()) {
+      auto node_to_find = input->cast<CNodePtr>();
+      auto idx = FindAlltoallIndex(origin_nodes_topological, node_to_find);
+      if (idx < back_alltoall_idx && idx > front_alltoall_idx) {
+        order_group.insert(idx);
       }
-   }
+      tranverse_all2all(order_group, origin_nodes_topological, node_to_find, front_alltoall_idx, back_alltoall_idx);
+    }
+  }
 }
 
 const std::vector<CNodePtr> FindCNodesAmongAlltoall(const std::vector<CNodePtr> &origin_nodes_topological,
@@ -550,27 +548,29 @@ CNodePtr CreateDependNode(const AnfNodePtr &src_node, const AnfNodePtr &rely_nod
   return depend_node;
 }
 
-void ClonePackedExpertScaledCompGraph(const std::vector<CNodePtr> &old_cnodes, const std::vector<std::vector<AnfNodePtr>> &split_load_nodes, 
-                                      size_t branch_idx, const AnfNodePtr &input_node, size_t scale_factor,
-                                      std::vector<AnfNodePtr> *new_nodes, std::vector<AnfNodePtr> &allgather_nodes, AnfNodePtr &last_batchmatmul_node,
-                                      const std::vector<AnfNodePtr> &back_matmul_compute_branches, std::vector<CNodePtr> &first_split_comm_branches) {
+void ClonePackedExpertScaledCompGraph(const std::vector<CNodePtr> &old_cnodes,
+				      const std::vector<std::vector<AnfNodePtr>> &split_load_nodes, size_t branch_idx,
+				      const AnfNodePtr &input_node, size_t scale_factor,
+                                      std::vector<AnfNodePtr> *new_nodes, std::vector<AnfNodePtr> &allgather_nodes,
+				      AnfNodePtr &last_batchmatmul_node,
+                                      const std::vector<AnfNodePtr> &back_matmul_compute_branches,
+				      std::vector<CNodePtr> &first_split_comm_branches) {
   mindspore::HashMap<CNodePtr, CNodePtr> cnode_map;
   auto input_cnode = input_node->cast<CNodePtr>();
   auto old_input_node = old_cnodes[0]->input(1);
   auto old_input_cnode = old_input_node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(old_input_cnode);
   cnode_map[old_input_cnode] = input_cnode;
-  
   size_t reshape_cnt = 0;
   size_t load_cnode_cnt = 0;
   CNodePtr first_split = nullptr;
-    
+
   for (size_t i = 0; i < old_cnodes.size(); i++) { 
     CNodePtr new_cnode;
     auto cnode = old_cnodes[i];
 
     auto graph_input_shape = common::AnfAlgo::GetOutputInferShape(cnode, 0);
-    
+
     if (IsPrimitiveCNode(cnode, prim::kPrimLoad)) {
       cnode_map[cnode] = split_load_nodes[load_cnode_cnt][branch_idx]->cast<CNodePtr>();
       new_nodes->push_back(split_load_nodes[load_cnode_cnt][branch_idx]);
@@ -579,8 +579,7 @@ void ClonePackedExpertScaledCompGraph(const std::vector<CNodePtr> &old_cnodes, c
     } else if (IsPrimitiveCNode(cnode, prim::kPrimReshape)) {
       new_cnode = CloneReshapeNode(cnode, cnode_map, scale_factor, reshape_cnt);
       reshape_cnt += 1;
-    } 
-    else {
+    } else {
       new_cnode = CloneCompNode(cnode, cnode_map, scale_factor);
     }
     if (IsPrimitiveCNode(new_cnode, prim::kPrimAllGather)) {
@@ -596,7 +595,7 @@ void ClonePackedExpertScaledCompGraph(const std::vector<CNodePtr> &old_cnodes, c
     }
 
     if (IsPrimitiveCNode(new_cnode, prim::kPrimBatchMatMul)) {
-        last_batchmatmul_node = new_cnode;
+      last_batchmatmul_node = new_cnode;
     }
     graph_input_shape = common::AnfAlgo::GetOutputInferShape(new_cnode, 0);
     MS_LOG(WARNING) << "graph_input_shape: " << graph_input_shape;
@@ -610,19 +609,19 @@ CNodePtr CreateReplaceGraph(const FuncGraphManagerPtr &manager, const std::vecto
   auto front_alltoall = alltoall_pair.first;
   auto back_alltoall = alltoall_pair.second;
   auto graph_input = front_alltoall->input(1);
-  
+
   size_t front_split_dim = GetSplitDimFromAlltoall(front_alltoall);
-  
-  auto graph_input_shape = common::AnfAlgo::GetOutputInferShape(graph_input, 0);
+
   size_t split_expert_num = LongToSize(graph_input_shape[front_split_dim]);
   auto front_split_for_each_expert = NewSplitNode(graph_input, front_split_dim, split_expert_num);
 
   std::vector<int64_t> front_reorder_experts_idx = ope_info->GetFrontReorderExpertsIdx();
-  
+
   std::vector<int64_t> back_reorder_experts_idx = ope_info->GetBackReorderExpertsIdx();
-  
+
   std::vector<AnfNodePtr> front_reorder_experts_getitem_nodes;
-  MakeSortedSplitGetItemNodes(front_split_for_each_expert, front_reorder_experts_idx, &front_reorder_experts_getitem_nodes);
+  MakeSortedSplitGetItemNodes(front_split_for_each_expert, front_reorder_experts_idx,
+		  	      &front_reorder_experts_getitem_nodes);
   auto front_reorder_experts_maketuple = NewMakeTupleNode(front_reorder_experts_getitem_nodes);
   auto front_reorder_experts_concat = NewConcatNode(front_reorder_experts_maketuple, front_split_dim, split_expert_num);
 
@@ -634,55 +633,51 @@ CNodePtr CreateReplaceGraph(const FuncGraphManagerPtr &manager, const std::vecto
   std::vector<AnfNodePtr> allgather_comm_branches;
   std::vector<CNodePtr> first_split_comm_branches;
   std::vector<AnfNodePtr> back_matmul_compute_branches;
-
   std::vector<AnfNodePtr> packed_expert_branch_output_nodes; 
   auto old_comp_cnodes = FindCNodesAmongAlltoall(origin_nodes_topological, alltoall_pair);
   std::vector<std::vector<AnfNodePtr>> split_load_nodes;
   size_t split_load_num = split_packed_expert_num;
   SplitLoadNode(old_comp_cnodes, split_load_num, &split_load_nodes);
-  
+
   size_t back_concat_dim = GetConcatDimFromAlltoall(back_alltoall);
 
   for (size_t i = 0; i < split_packed_expert_num; i++) {
     auto getitem_packed_expert_tokens = NewTupleGetItemNode(split_for_packed_expert, i);
 
     if (i > 0 && allgather_comm_branches.size() > i - 1) {
-      getitem_packed_expert_tokens = CreateDependNode(getitem_packed_expert_tokens, allgather_comm_branches[i-1]);
+      getitem_packed_expert_tokens = CreateDependNode(getitem_packed_expert_tokens, allgather_comm_branches[i - 1]);
     }
-    auto front_packed_expert_all2all = CloneFrontAlltoAllNode(front_alltoall, getitem_packed_expert_tokens, split_packed_expert_num);
+    auto front_packed_expert_all2all =
+      CloneFrontAlltoAllNode(front_alltoall, getitem_packed_expert_tokens, split_packed_expert_num);
     front_all2all_comm_branches.push_back(front_packed_expert_all2all);
 
     std::vector<AnfNodePtr> new_comp_nodes;
     AnfNodePtr last_batchmatmul_node = nullptr;
     ClonePackedExpertScaledCompGraph(old_comp_cnodes, split_load_nodes, LongToSize(i), front_packed_expert_all2all, 
-                                    split_packed_expert_num, &new_comp_nodes, allgather_comm_branches, last_batchmatmul_node,
-                                    back_matmul_compute_branches, first_split_comm_branches);
+                                     split_packed_expert_num, &new_comp_nodes, allgather_comm_branches,
+				     last_batchmatmul_node, back_matmul_compute_branches, first_split_comm_branches);
 
     back_matmul_compute_branches.push_back(last_batchmatmul_node);
-    
-    auto back_packed_expert_all2all = CloneBackAlltoAllNode(back_alltoall, new_comp_nodes.back(), split_packed_expert_num);
+
+    auto back_packed_expert_all2all =
+      CloneBackAlltoAllNode(back_alltoall, new_comp_nodes.back(), split_packed_expert_num);
     back_all2all_comm_branches.push_back(back_packed_expert_all2all);
     packed_expert_branch_output_nodes.push_back(back_packed_expert_all2all);
-
-    auto graph_input_shape = common::AnfAlgo::GetOutputInferShape(back_packed_expert_all2all, 0);
   }
 
   auto maketuple_packed_expert_branch_output = NewMakeTupleNode(packed_expert_branch_output_nodes);
-  graph_input_shape = common::AnfAlgo::GetOutputInferShape(maketuple_packed_expert_branch_output, 0);
 
-  auto concat_packed_expert_branch_output = NewConcatNode(maketuple_packed_expert_branch_output, back_concat_dim, split_packed_expert_num);
-  graph_input_shape = common::AnfAlgo::GetOutputInferShape(concat_packed_expert_branch_output, 0);
+  auto concat_packed_expert_branch_output =
+    NewConcatNode(maketuple_packed_expert_branch_output, back_concat_dim, split_packed_expert_num);
 
   auto back_split_for_each_expert = NewSplitNode(concat_packed_expert_branch_output, back_concat_dim, split_expert_num);
-  graph_input_shape = common::AnfAlgo::GetOutputInferShape(back_split_for_each_expert, 0);
 
   std::vector<AnfNodePtr> back_reorder_experts_getitem_nodes;
-  MakeSortedSplitGetItemNodes(back_split_for_each_expert, back_reorder_experts_idx, &back_reorder_experts_getitem_nodes);
+  MakeSortedSplitGetItemNodes(back_split_for_each_expert, back_reorder_experts_idx,
+		  	      &back_reorder_experts_getitem_nodes);
   auto back_reorder_experts_maketuple = NewMakeTupleNode(back_reorder_experts_getitem_nodes);
-  graph_input_shape = common::AnfAlgo::GetOutputInferShape(back_reorder_experts_maketuple, 0);
 
   auto back_reorder_experts_concat = NewConcatNode(back_reorder_experts_maketuple, back_concat_dim, split_expert_num);
-  graph_input_shape = common::AnfAlgo::GetOutputInferShape(back_reorder_experts_concat, 0);
 
   return back_reorder_experts_concat;
 }
@@ -712,12 +707,12 @@ bool CheckUserSettings(const FuncGraphPtr &fg, OpeInfo *ope_info) {
   }
 
   if (!MsContext::GetInstance()->IsKByKExecutorMode()) {
-    MS_LOG(WARNING) << "To activate the pass, KByKExecutorMode should be actived";
+    MS_LOG(WARNING) << "To activate the pass, KByKExecutorMode should be activated";
     return false;
   }
 
   if (!MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_OFFLOADING_PACKED_EXPERTS)) {
-    MS_LOG(WARNING) << "To activate the pass, enable_offloading_packed_experts should be actived";
+    MS_LOG(WARNING) << "To activate the pass, enable_offloading_packed_experts should be activated";
     return false;
   }
 
@@ -760,10 +755,10 @@ bool SetOffloadingPackedExpert(const FuncGraphPtr &func_graph) {
 
   auto manager = func_graph->manager();
   auto graphs = manager->func_graphs();
-  MS_LOG(DEBUG) << "subgraphs size: " << graphs.size();
+MS_LOG(DEBUG) << "subgraphs size: " << graphs.size();
   bool res = false;
   for (const auto &each_graph : graphs) {
-    if(SetOffloadingPackedExpertsForEachGraph(each_graph, ope_info)) {
+    if (SetOffloadingPackedExpertsForEachGraph(each_graph, ope_info)) {
       res = true;
     }
   }

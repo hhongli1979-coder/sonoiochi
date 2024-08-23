@@ -64,23 +64,23 @@ class OffloadingPackedExpertInfo {
   std::vector<int64_t> front_reorder_experts_idx_;
   std::vector<int64_t> back_reorder_experts_idx_;
 
-  void FrontReorderIdx(std::vector<int64_t> &v) {
+  void FrontReorderIdx(std::vector<int64_t> *v) {
     for (int64_t i = 0; i < pe_num_; i++) {
       for (int64_t j = 0; j < expert_num_/pe_num_; j++) {
-        v.push_back(i + j * pe_num_);
+        v->push_back(i + j * pe_num_);
     }
     }
   }
-  void SetFrontReorderExpertsIdx() {FrontReorderIdx(front_reorder_experts_idx_);}
+  void SetFrontReorderExpertsIdx() {FrontReorderIdx(&front_reorder_experts_idx_);}
 
-  void BackReorderIdx(std::vector<int64_t> &v) {
+  void BackReorderIdx(std::vector<int64_t> *v) {
     for (int64_t i = 0; i < expert_num_/pe_num_; i++) {
       for (int64_t j = 0; j < pe_num_; j++) {
-        v.push_back(i + j * (expert_num_/pe_num_));
+        v->push_back(i + j * (expert_num_/pe_num_));
     }
     }
   }
-  void SetBackReorderExpertsIdx() {BackReorderIdx(back_reorder_experts_idx_);}
+  void SetBackReorderExpertsIdx() {BackReorderIdx(&back_reorder_experts_idx_);}
 
 };
 }  // namespace opt
