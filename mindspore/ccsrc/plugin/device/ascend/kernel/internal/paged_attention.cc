@@ -74,13 +74,17 @@ internal::OpParamPtr InternalPagedAttention::CreateOpParam(const std::vector<Ker
     q_seq_len_.clear();
     SplitStringToNum(q_seq_len_env, ',', &q_seq_len_);
   }
-  bool is_spec = !(inputs[kIndex5]->GetType()->isa<TypeNone>());
 
-  for (const auto &item : q_seq_len_) {
-    (void)op_param.qSeqLen.emplace_back(item);
-  }
-  if (is_spec) {
-    op_param.maskType = internal::MixParam::MaskType::MASK_TYPE_LOOK_AHEAD;
+  bool no_need_lookahead = std::all_of(q_seq_len_.begin(), q_seq_len_.end(), [](int32_t seq_len) {return seq_len == 1; });
+  if (!no_need_lookahead) {
+    bool is_spec = !(inputs[kIndex5]->GetType()->isa<TypeNone>());
+
+    for (const auto &item : q_seq_len_) {
+      (void)op_param.qSeqLen.emplace_back(item);
+    }
+    if (is_spec) {
+      op_param.maskType = internal::MixParam::MaskType::MASK_TYPE_LOOK_AHEAD;
+    }
   }
   MS_LOG(INFO) << "For op PagedAttention, set param.qSeqLen = " << q_seq_len_;
 
