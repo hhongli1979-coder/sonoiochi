@@ -132,7 +132,6 @@ def test_exception_log_with_node_1():
     _b = Tensor(np.ones([64, 8]), dtype=ms.float32)
     with pytest.raises(RuntimeError) as exec_info:
         compile_net(net, _x, _b)
-    # check error python line in error msg
     error_info = str(exec_info.value)
     index = error_info.find('self.gatherv2(self.param, x, self.axis)')
     assert index != -1
