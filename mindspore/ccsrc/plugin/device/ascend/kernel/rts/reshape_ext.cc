@@ -18,6 +18,7 @@
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "kernel/framework_utils.h"
+#include "runtime/device/ms_device_shape_transfer.h"
 
 namespace mindspore {
 namespace kernel {
@@ -65,6 +66,31 @@ bool ReshapeExtKernel::Launch(const std::vector<KernelTensor *> &inputs, const s
   }
 
   return true;
+}
+
+int ReshapeExtKernel::Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
+  auto ret = KernelMod::Resize(inputs, outputs);
+  if (ret != 0) {
+    MS_LOG(ERROR) << "op " << kernel_name_ << " invoke resize failed";
+    return KRET_RESIZE_FAILED;
+  }
+  MS_LOG(ERROR) << "before kernel_name_: " << kernel_name_ << ", output_size_list_: " << output_size_list_;
+  // update output_size_list_
+  if (outputs[0]->GetStringFormat() == kOpFormat_FRAC_NZ) {
+    auto &output = outputs[0];
+    MS_EXCEPTION_IF_NULL(output);
+    auto output_size = output->GetShapeVector().size();
+    auto input_size = inputs[0]->GetShapeVector().size();
+    auto shape = (output_size > input_size) ? output->GetShapeVector() : inputs[0]->GetShapeVector();
+    auto dev_shape = trans::TransShapeToDevice(shape, output->GetStringFormat(), output->dtype_id());
+    auto type_size = GetTypeByte(TypeIdToType(output->dtype_id()));
+    auto tensor_size = dev_shape.empty()
+                       ? std::accumulate(shape.begin(), shape.end(), type_size, std::multiplies<size_t>())
+                       : std::accumulate(dev_shape.begin(), dev_shape.end(), type_size, std::multiplies<size_t>());
+    output_size_list_[0] = tensor_size;
+  }
+  MS_LOG(ERROR) << "after kernel_name_: " << kernel_name_ << ", output_size_list_: " << output_size_list_;
+  return KRET_OK;
 }
 }  // namespace kernel
 }  // namespace mindspore

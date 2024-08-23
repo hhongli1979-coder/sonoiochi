@@ -149,7 +149,9 @@ int InternalKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const s
     if (outputs[i]->GetStringFormat() == kOpFormat_FRAC_NZ) {
       auto &output = outputs[i];
       MS_EXCEPTION_IF_NULL(output);
-      auto shape = output->GetShapeVector();
+      auto output_size = output->GetShapeVector().size();
+      auto input_size = inputs[0]->GetShapeVector().size();
+      auto shape = (output_size > input_size) ? output->GetShapeVector() : inputs[0]->GetShapeVector();
       auto dev_shape = trans::TransShapeToDevice(shape, output->GetStringFormat(), output->dtype_id());
       auto type_size = GetTypeByte(TypeIdToType(output->dtype_id()));
       auto tensor_size = dev_shape.empty()

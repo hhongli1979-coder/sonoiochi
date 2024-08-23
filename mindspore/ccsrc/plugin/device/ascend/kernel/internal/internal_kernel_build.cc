@@ -57,6 +57,10 @@ namespace kernel {
 namespace {
 static const char k310PKey[] = "Ascend310P";
 
+// %0 nz, %1 nz
+// needn't nz->nd
+// elementwise(%0:nz/nd, %1:nz/nd)
+
 // unordered_map value vector<vector<size_t>> mean:
 // the first vector is input_idx, the second is output_idx
 static const std::unordered_map<std::string, std::vector<std::vector<size_t> > > kNzFormatOpsList = {
@@ -89,6 +93,17 @@ bool IsAscend310PSoc() {
     return true;
   }
   return false;
+}
+// elementwise and activation op list
+static const std::unordered_set<std::string> kElementWiseOpsList = {kAddOpName, kMulOpName, kDivOpName, kSubOpName, "Split",
+                                                                    "SiLU",     "FastGeLU", "QuantV2", "Swiglu"};
+
+bool IsElementWise(const AnfNodePtr &node) {
+  if (node == nullptr || !node->isa<CNode>()) {
+    return false;
+  }
+  auto name = AnfUtils::GetCNodeName(node);
+  return kElementWiseOpsList.find(name) != kElementWiseOpsList.end();
 }
 
 int64_t GetSpecialFormat(const AnfNodePtr &cur_node, const AnfNodePtr &input_node, const size_t input_idx) {
@@ -175,8 +190,52 @@ void GetValidKernelBuildInfoWithInternalFormat(const AnfNodePtr &node, std::vect
     }
   }
 
+  if (AnfUtils::GetCNodeName(node) == kReshapeExtOpName || AnfUtils::GetCNodeName(node) == kReshapeOpName) {
+    auto first_kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(node, 0);
+    std::string first_input_format =
+      AnfAlgo::GetOutputFormat(first_kernel_with_index.first, first_kernel_with_index.second);
+    if (first_input_format == kOpFormat_FRAC_NZ) {
+      input_formats->at(0) = kOpFormat_FRAC_NZ;
+      output_formats->at(0) = kOpFormat_FRAC_NZ;
+    }
+  }
+
   std::vector<size_t> special_inputs;
   std::vector<int64_t> special_format_inputs;
+  if (IsElementWise(node)) {
+    if (input_num == 1) {
+      auto kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(node, 0);
+      std::string input_format = AnfAlgo::GetOutputFormat(kernel_with_index.first, kernel_with_index.second);
+      if (input_format == kOpFormat_FRAC_NZ) {
+        input_formats->at(0) = kOpFormat_FRAC_NZ;
+        output_formats->at(0) = kOpFormat_FRAC_NZ;
+      }
+    }
+    if (input_num == 2) {
+      auto first_kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(node, 0);
+      auto second_kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(node, 1);
+      std::string first_input_format =
+        AnfAlgo::GetOutputFormat(first_kernel_with_index.first, first_kernel_with_index.second);
+      std::string second_input_format =
+        AnfAlgo::GetOutputFormat(second_kernel_with_index.first, second_kernel_with_index.second);
+      if ((first_input_format == second_input_format) && (second_input_format == kOpFormat_FRAC_NZ)) {
+        input_formats->at(0) = kOpFormat_FRAC_NZ;
+        input_formats->at(1) = kOpFormat_FRAC_NZ;
+        output_formats->at(0) = kOpFormat_FRAC_NZ;
+      }
+    }
+    if (AnfUtils::GetCNodeName(node) == "SplitWithSize" || AnfUtils::GetCNodeName(node) == "Split" ||AnfUtils::GetCNodeName(node) == "Swiglu") {
+      auto kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(node, 0);
+      std::string input_format = AnfAlgo::GetOutputFormat(kernel_with_index.first, kernel_with_index.second);
+      if (input_format == kOpFormat_FRAC_NZ) {
+        input_formats->at(0) = kOpFormat_FRAC_NZ;
+        for(size_t index_i = 0; index_i < output_formats->size(); index_i++){
+          output_formats->at(index_i) = kOpFormat_FRAC_NZ;
+        }
+      }
+    }
+  }
+
   for (size_t i = 0; i < input_num; ++i) {
     auto kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(node, i);
     std::string input_format = AnfAlgo::GetOutputFormat(kernel_with_index.first, kernel_with_index.second);
