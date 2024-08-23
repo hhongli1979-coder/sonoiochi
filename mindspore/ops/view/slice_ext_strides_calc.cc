@@ -76,7 +76,7 @@ TensorStorageInfoPtrList SliceExtCalc(const PrimitivePtr &prim, const std::vecto
   new_shape[dim] = (len + step - 1) / step;
   auto new_strides = old_strides;
   new_strides[dim] *= step;
-  size_t new_storage_offset = old_tensor_info->old_offset + LongToSize(start * new_strides[dim]);
+  size_t new_storage_offset = old_tensor_info->old_offset + LongToSize(start * old_strides[dim]);
 
   auto new_storage_info =
     std::make_shared<TensorStorageInfo>(new_shape, new_strides, new_storage_offset, old_tensor_info->ori_shape,
