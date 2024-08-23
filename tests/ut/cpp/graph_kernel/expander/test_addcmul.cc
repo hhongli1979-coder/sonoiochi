@@ -59,8 +59,6 @@ TEST_P(TestAddcmulExpander, addcmul) {
   auto nodes = TopoSort(c.GetGraph()->get_return());
   for (const auto &node : nodes) {
     if (node != nullptr && AnfUtils::IsGraphKernel(node)) {
-      auto rstd_shape = param.x1_shape;
-      rstd_shape[rstd_shape.size() - 1] = 1;
       CompareShapeAndType(node, 0, param.expect_shape, param.type->type_id());
     }
   }
