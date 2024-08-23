@@ -969,6 +969,9 @@ void CodeBreakGenerator::BreakAtBlock(CodeGenerator *code_gen, int untracked_bci
 py::object GeneratePartialFunc(int top_argc, const std::vector<Graph *> &need_pack) {
   py::object code;
   int argc = 0;
+  int offset = top_argc;
+  std::vector<std::unique_ptr<Instr>> oper;
+
   for (auto iter = need_pack.rbegin(), end = need_pack.rend(); iter != end; ++iter) {
     Graph *g = *iter;
     PyCodeWrapper co(g->GetCodeObj());
@@ -979,13 +982,11 @@ py::object GeneratePartialFunc(int top_argc, const std::vector<Graph *> &need_pa
     const auto &break_point_node = info.break_point_node_;
     int break_bci = info.bci_;
     int alive_size = info.alive_nodes_.size();
+    int alive_local_size = alive_local.size();
+    int stack_effect = PyCompile_OpcodeStackEffect(break_point->op(), break_point->arg());
     alive_size -= g->GetSideEffect()->GetRequiredNodes().size();
 
     // make partial func call if break point is call
-    int activate_argc = alive_size;
-    argc += activate_argc;
-
-    std::vector<std::unique_ptr<Instr>> oper;
     if (code.ptr() != nullptr) {
       py::object func = GraphBuilder::FindPyFunc(break_point_node->input(0)->GetVobj());
       MS_EXCEPTION_IF_NULL(func.ptr());
@@ -999,27 +1000,38 @@ py::object GeneratePartialFunc(int top_argc, const std::vector<Graph *> &need_pa
       MapAdd(g->GetGlobals(), key, func);
       oper.push_back(std::make_unique<Instr>(LOAD_GLOBAL, 0, key));
       for (int i = 0; i < new_code->co_argcount; ++i) {
-        oper.push_back(std::make_unique<Instr>(LOAD_FAST, i + activate_argc));
+        oper.push_back(std::make_unique<Instr>(LOAD_FAST, offset + i));
       }
       oper.push_back(std::make_unique<Instr>(CALL_FUNCTION, new_code->co_argcount));
     }
 
-    // calculate stack effect of break point and copy other instructions
-    int stack_effect = PyCompile_OpcodeStackEffect(break_point->op(), break_point->arg());
+    int activate_argc = alive_size;
+    argc += activate_argc;
+    offset -= activate_argc;
     activate_argc += stack_effect;
-    auto res = MakeUntrackedCodeHelper(pool, break_bci + 1, activate_argc, alive_local);
-    if (code.ptr() != nullptr) {
-      auto i_iter = res.begin() + (activate_argc - static_cast<int>(alive_local.size()));
-      res.insert(i_iter, std::make_move_iterator(oper.begin()), std::make_move_iterator(oper.end()));
-    } else {
+
+    int stack_off = (activate_argc - alive_local_size) - 1;  // break point return value stack offset
+    if (iter == need_pack.rbegin()) {
+      // bottom
       argc += stack_effect;
+      offset -= stack_effect;
+    } else if ((iter + 1) != need_pack.rend()) {
+      oper.push_back(std::make_unique<Instr>(STORE_FAST, offset + stack_off));
+    }
+    auto res = MakeUntrackedCodeHelper(pool, break_bci + 1, activate_argc, alive_local);
+    if ((iter + 1) == need_pack.rend()) {
+      // top, stack value is break point return value, so no need load
+      res.erase(res.begin() + stack_off);
+      res.insert(res.begin() + stack_off, std::make_move_iterator(oper.begin()), std::make_move_iterator(oper.end()));
     }
 
     CodeGenerator::EraseUnusedInstr(&res);
+    int co_argcount = alive_size + (iter == need_pack.rbegin() ? stack_effect : 0);
+    co_argcount = iter + 1 == need_pack.rend() ? top_argc : co_argcount;
     CodeGenerator::Code ccode = {
-      argc,
+      co_argcount,
       0,
-      std::max(argc, co.LocalSize()),
+      std::max(co_argcount, co.LocalSize()),
       static_cast<int>(co.ptr()->co_flags & ~(CO_VARARGS | CO_VARKEYWORDS)),
       break_point->line(),
       std::move(res),
