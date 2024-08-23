@@ -40,6 +40,7 @@ namespace ops {
 abstract::BaseShapePtr MatmulAllReduceAddRmsNormFuncImpl::InferShape(const PrimitivePtr &primitive,
                                   const std::vector<AbstractBasePtr> &input_args) const {
   MS_EXCEPTION_IF_NULL(primitive);
+  MS_LOG(WARNING) << "start to call InferShape";
   auto x1_shapePtr = input_args[kInputIndex0]->GetShape();
   auto x2_shapePtr = input_args[kInputIndex1]->GetShape();
   auto bias_shapePtr = input_args[kInputIndex2]->GetShape();
@@ -76,6 +77,7 @@ abstract::BaseShapePtr MatmulAllReduceAddRmsNormFuncImpl::InferShape(const Primi
 TypePtr MatmulAllReduceAddRmsNormFuncImpl::InferType(const PrimitivePtr &primitive,
                                                      const std::vector<AbstractBasePtr> &input_args) const {
   MS_EXCEPTION_IF_NULL(primitive);
+  MS_LOG(WARNING) << "start to call InferType";
   auto residual_typePtr = input_args[kInputIndex3]->GetType();
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);

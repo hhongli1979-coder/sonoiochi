@@ -139,13 +139,14 @@ const AnfNodePtr MatMulAllReduceAddRmsNormFusion::Process(const FuncGraphPtr &gr
 
   std::vector<TypeId> types;
   std::vector<BaseShapePtr> shapes;
-  types.push_back(add_result_types[0]);
-  shapes.push_back(add_result_shapes[0]);
+  
   size_t output_num = AnfAlgo::GetOutputElementNum(node);
   for (size_t i = 0; i < output_num - 1; i++) {
     types.push_back(common::AnfAlgo::GetOutputInferDataType(node, i));
     shapes.push_back(AnfAlgo::GetOutputDetailShape(node, i));
   }
+  types.push_back(add_result_types[0]);
+  shapes.push_back(add_result_shapes[0]);
 
   common::AnfAlgo::SetOutputTypeAndDetailShape(types, shapes, matmulallreduceaddrmsnorm_cnode.get());
   matmulallreduceaddrmsnorm_cnode->set_scope(node->scope());
@@ -155,7 +156,7 @@ const AnfNodePtr MatMulAllReduceAddRmsNormFusion::Process(const FuncGraphPtr &gr
 
   auto prim_getitem = std::make_shared<Primitive>("TupleGetItem");
   std::vector<AnfNodePtr> add_result_inputs = {NewValueNode(prim_getitem), matmulallreduceaddrmsnorm_cnode,
-                                               NewValueNode(static_cast<int64_t>(0))};
+                                               NewValueNode(static_cast<int64_t>(1))};
   auto add_result = graph->NewCNode(add_result_inputs);
 
   common::AnfAlgo::SetOutputTypeAndDetailShape(add_result_types, add_result_shapes, add_result.get());
