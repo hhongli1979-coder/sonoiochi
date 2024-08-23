@@ -2766,7 +2766,7 @@ std::shared_ptr<KernelGraph> KernelGraphMgr::ConstructMultiKernelGraphByCache(
         <<" front node:"<<(front_node==nullptr?"null":front_node->DebugString());
         continue;
       }
-      if(front_parameters.find(front_node) == front_parameters.end()){
+      if(front_parameters.find(front_node) == front_parameters.end() ||front_node->cast<ParameterPtr>()->has_default()){
         continue;
       }
       front_node->cast<ParameterPtr>()->set_default_param(parameter->cast<ParameterPtr>()->default_param());
