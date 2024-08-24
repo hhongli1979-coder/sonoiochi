@@ -333,6 +333,10 @@ from mindspore.ops.function.math_func import tan
 from mindspore.ops.auto_generate import trace_ext as trace
 
 
+# 610
+from mindspore.ops.function.math_func import nan_to_num
+
+
 def add(input, other, *, alpha=1):
     r"""
     Adds scaled other value to input Tensor.
@@ -1431,6 +1435,8 @@ __all__ = [
 
     # 305
 
+    # 610
+    'nan_to_num',
 ]
 __all__.extend(functional.__all__)
 __all__.extend(nn.__all__)
