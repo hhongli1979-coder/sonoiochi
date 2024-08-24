@@ -2925,9 +2925,6 @@ std::vector<KernelGraphPtr> KernelGraphMgr::ConstructKernelGraph(std::vector<Ker
       name_to_params_[ele.first] = std::weak_ptr<AnfNode>(node);
     }
   });
-  if(!all_out_graph->empty() && all_out_graph->front()!=nullptr){
-  UpdateDefaultParamForFrontParameter(all_out_graph->front());
-  }
   context.SetBackNameToBackNode(name_to_node);
   // the value of attr "shared_name" will changed every time, so reset GetNext shared_name
   ResetGetNextSharedName(all_out_graph->front());
@@ -2935,6 +2932,9 @@ std::vector<KernelGraphPtr> KernelGraphMgr::ConstructKernelGraph(std::vector<Ker
     MS_LOG(EXCEPTION) << "Parse kernel graph nodes and attrs failed.";
   }
 
+  if(!all_out_graph->empty() && all_out_graph->front()!=nullptr){
+  UpdateDefaultParamForFrontParameter(all_out_graph->front());
+  }
 #ifdef ENABLE_DUMP_IR
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
