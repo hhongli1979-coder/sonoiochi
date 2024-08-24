@@ -1500,6 +1500,7 @@ bool CacheMultiKernelGraph(const std::vector<KernelGraphPtr> &kernel_graphs) {
     if(node==nullptr || (!node->isa<CNode>())){
       continue;
     }
+    MS_LOG(WARNING)<<"node:"<<node->DebugString();
     const auto &cnode = node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
     if (cnode->HasAttr(kAttrReplaceRealKernelInBackend)) {
