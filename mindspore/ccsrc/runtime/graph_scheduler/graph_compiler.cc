@@ -698,6 +698,10 @@ std::pair<bool, GraphId> GraphCompiler::CompileGraphForKernelRunModeUseCache(con
   MS_LOG(INFO) << "Status record: start use cache to compile graph kbk.";
   std::vector<KernelGraphPtr> all_graphs;
   auto graphs = session_->ConstructKernelGraph(&all_graphs);
+  if(graphs.empty()){
+    MS_LOG(ERROR)<<"Invalid compile cache for:"<<func_graph->ToString();
+    return {false, 0};
+  }
   auto post_compile = [this, device_context, context](const KernelGraphPtr &graph) {
     use_cache_to_compile_graph_ = true;
     // Create event before create kernelmod
@@ -741,9 +745,9 @@ std::pair<bool, GraphId> GraphCompiler::CompileGraphForKernelRunModeUseCache(con
 #endif
     graph->EnableRuntimeCache();
   };
-  if(func_graph->func_graphs_used_total().empty() || graphs.size()<=1){
+  if(func_graph->func_graphs_used_total().empty() || graphs.size()==1){
     MS_LOG(WARNING)<<"Compie Single backend graph for:"<<func_graph->ToString();
-    post_compile(graph);
+    post_compile(graphs[0]);
   } else {
     MS_LOG(WARNING)<<"Compie multi backend graph for:"<<func_graph->ToString();
     for(const auto &graph : all_graphs){
