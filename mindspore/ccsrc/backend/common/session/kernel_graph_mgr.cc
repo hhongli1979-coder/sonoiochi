@@ -1501,8 +1501,8 @@ bool CacheMultiKernelGraph(const std::vector<KernelGraphPtr> &kernel_graphs) {
     std::vector<AnfNodePtr> isolated_nodes;
     GetIsolatedNodes(kernel_graph, &isolated_nodes);
 
-    const std::string &mindir_path = GetKernelraphMindIRPath(kernel_graph, cache_path);
-    if (!DumpBinaryProto(kernel_graph, {}, isoGlated_nodes, mindir_path)) {
+    const std::string &mindir_path = GetKernelGraphMindIRPath(kernel_graph, cache_path);
+    if (!DumpBinaryProto(kernel_graph, {}, isolated_nodes, mindir_path)) {
       MS_LOG(ERROR) << "Failed to cache kernel graph:" << kernel_graph->ToString()
                     << " to mindir:" << func_graph->ToString();
       return false;
