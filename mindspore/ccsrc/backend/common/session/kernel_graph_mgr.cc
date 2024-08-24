@@ -1523,6 +1523,7 @@ bool CacheMultiKernelGraph(const std::vector<KernelGraphPtr> &kernel_graphs) {
     model_json[kernel_graph->ToString()] = graph_json;
   } 
   model_json[kKernelGraphNum] = kernel_graphs.size();
+  CacheFrontGraphInfo(func_graph, &model_json);
   const std::string &json_path = cache_path + kJsonSuffix;
   Common::SaveStringToFile(json_path, model_json.dump());
   return true;
