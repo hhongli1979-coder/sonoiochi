@@ -2712,7 +2712,8 @@ void ResetGetNextSharedName(const FuncGraphPtr &graph) {
   }
 }
 
-std::vector<KernelGraphPtr> ConstructMultiKernelGraphByCache(const nlohmann::json &model_json) {
+std::vector<KernelGraphPtr> KernelGraphMgr::ConstructMultiKernelGraphByCache(
+  const nlohmann::json &model_json) {
   auto &context = CompileCacheContext::GetInstance();
   auto func_graph = context.FrontGraph();
   if (func_graph == nullptr) {
