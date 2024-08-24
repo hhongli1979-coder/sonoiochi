@@ -25,6 +25,16 @@
 
 namespace mindspore {
 namespace kernel {
+inline void SplitStringToNum(const std::string &str, char delim, std::vector<int32_t> *output_list) {
+  std::stringstream ss(str);
+  std::string item;
+  while (std::getline(ss, item, delim)) {
+    if (!item.empty() && std::all_of(item.begin(), item.end(), ::isdigit)) {
+      (void)output_list->emplace_back(std::stoi(item));
+    }
+  }
+}
+
 internal::OpParamPtr InternalPagedAttention::CreateOpParam(const std::vector<KernelTensor *> &inputs,
                                                            const std::vector<KernelTensor *> &outputs) {
   internal::OpParamPtr param_ptr = std::make_shared<internal::OpParam>();
@@ -38,19 +48,46 @@ internal::OpParamPtr InternalPagedAttention::CreateOpParam(const std::vector<Ker
     op_param.mixType = internal::MixParam::MixType::MIX_PAGED_ATTENTION_MASK_ND;
   }
 
-  op_param.headSize = static_cast<int32_t>(inputs[kIndex5]->GetValueWithCheck<int64_t>());
-  op_param.tor = inputs[kIndex6]->GetValueWithCheck<float>();
-  op_param.kvHead = static_cast<int32_t>(inputs[kIndex7]->GetValueWithCheck<int64_t>());
-  // set kvSeqLen with llm_manager's round_up_max_seq_length
+  op_param.headSize = static_cast<int32_t>(inputs[kIndex7]->GetValueWithCheck<int64_t>());
+  op_param.tor = inputs[kIndex8]->GetValueWithCheck<float>();
+  op_param.kvHead = static_cast<int32_t>(inputs[kIndex9]->GetValueWithCheck<int64_t>());
+
   auto &llm_manager = LLMManager::GetInstance();
-  max_seq_len_ = llm_manager.get_current_round_up_max_seq_length();
+  // set kvSeqLen with llm_manager's round_up_max_seq_length
+  kv_seq_len_ = llm_manager.get_current_batch_valid_length();
   // reset kvSeqLen with env value if exists
-  std::string max_seq_len_env = common::GetEnv("MS_INTERNAL_MAX_SEQ_LEN");
-  if (!max_seq_len_env.empty()) {
-    max_seq_len_ = std::stoi(max_seq_len_env);
+  std::string kv_seq_len_env = common::GetEnv("MS_INTERNAL_KV_SEQ_LEN");
+  if (!kv_seq_len_env.empty()) {
+    kv_seq_len_.clear();
+    SplitStringToNum(kv_seq_len_env, ',', &kv_seq_len_);
   }
-  op_param.kvSeqLen = {max_seq_len_};
-  MS_LOG(DEBUG) << "For op PagedAttention, set param.kvSeqlen = " << max_seq_len_;
+  for (const auto &item : kv_seq_len_) {
+    (void)op_param.kvSeqLen.emplace_back(item);
+  }
+  MS_LOG(INFO) << "For op PagedAttention, set param.kvSeqlen = " << kv_seq_len_;
+
+  // set qSeqLen with llm_manager's query_seq_length
+  q_seq_len_ = llm_manager.get_current_query_seq_length();
+  // reset qSeqLen with env value if exists
+  std::string q_seq_len_env = common::GetEnv("MS_INTERNAL_Q_SEQ_LEN");
+  if (!q_seq_len_env.empty()) {
+    q_seq_len_.clear();
+    SplitStringToNum(q_seq_len_env, ',', &q_seq_len_);
+  }
+
+  bool no_need_lookahead = std::all_of(q_seq_len_.begin(), q_seq_len_.end(), [](int32_t seq_len) {return seq_len == 1; });
+  if (!no_need_lookahead) {
+    bool is_spec = !(inputs[kIndex5]->GetType()->isa<TypeNone>());
+
+    for (const auto &item : q_seq_len_) {
+      (void)op_param.qSeqLen.emplace_back(item);
+    }
+    if (is_spec) {
+      op_param.maskType = internal::MixParam::MaskType::MASK_TYPE_LOOK_AHEAD;
+    }
+  }
+  MS_LOG(INFO) << "For op PagedAttention, set param.qSeqLen = " << q_seq_len_;
+
   param_ptr->specificParam = op_param;
   return param_ptr;
 }
@@ -58,11 +95,11 @@ internal::OpParamPtr InternalPagedAttention::CreateOpParam(const std::vector<Ker
 uint64_t InternalPagedAttention::GenTilingCacheKey(const std::vector<KernelTensor *> &inputs,
                                                    const std::vector<KernelTensor *> &outputs) {
   // User defined CacheKey, the inputs should include all the factors which will affect tiling result.
-  return TilingCacheMgr::GetInstance().GenTilingCacheKey(kernel_name_, inputs, max_seq_len_);
+  return TilingCacheMgr::GetInstance().GenTilingCacheKey(kernel_name_, inputs, q_seq_len_, kv_seq_len_);
 }
 
 MS_INTERNAL_KERNEL_FACTORY_REG(PagedAttention, InternalPagedAttention);
-REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(PagedAttention, INPUT_NUM_5, INDEX_0, INDEX_1, INDEX_2, INDEX_4, INDEX_3);
+REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(PagedAttention, INPUT_NUM_6, INDEX_0, INDEX_1, INDEX_2, INDEX_4, INDEX_3, INDEX_5);
 REG_MS_TO_INTERNAL_OUT_TENSOR_IDX_MAP(PagedAttention, OUTPUT_NUM_1, INDEX_0);
 }  // namespace kernel
 }  // namespace mindspore
