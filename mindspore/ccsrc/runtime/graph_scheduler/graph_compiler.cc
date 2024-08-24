@@ -767,7 +767,11 @@ GraphId GraphCompiler::CompileWholeGraphForGraphRunMode(const FuncGraphPtr &func
   KernelGraphPtr root_graph;
   bool need_return_ahead = false;
   if (UseCacheToCompileGraph(func_graph, device_target)) {
-    root_graph = session_->ConstructKernelGraph(&all_graphs);
+    const auto &graphs = session_->ConstructKernelGraph(&all_graphs);
+    if(graphs.empty()){
+      MS_LOG(EXCEPTION)<<"Failed to construct kernel graph for:"<<func_graph->ToString();
+    }
+    root_graph = graphs[0];
     use_cache_to_compile_graph_ = true;
   } else {
     root_graph = ConstructKernelGraphForGraphRunMode(func_graph, device_context, &all_graphs, &need_return_ahead);

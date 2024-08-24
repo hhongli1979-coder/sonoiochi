@@ -1501,8 +1501,8 @@ bool CacheMultiKernelGraph(const std::vector<KernelGraphPtr> &kernel_graphs) {
     std::vector<AnfNodePtr> isolated_nodes;
     GetIsolatedNodes(kernel_graph, &isolated_nodes);
 
-    const std::string &mindir_path = GetKernelGraphMindIRPath(kernel_graph, cache_path);
-    if (!DumpBinaryProto(kernel_graph, {}, isolated_nodes, mindir_path)) {
+    const std::string &mindir_path = GetKernelraphMindIRPath(kernel_graph, cache_path);
+    if (!DumpBinaryProto(kernel_graph, {}, isoGlated_nodes, mindir_path)) {
       MS_LOG(ERROR) << "Failed to cache kernel graph:" << kernel_graph->ToString()
                     << " to mindir:" << func_graph->ToString();
       return false;
@@ -2712,13 +2712,14 @@ void ResetGetNextSharedName(const FuncGraphPtr &graph) {
   }
 }
 
-std::shared_ptr<KernelGraph> KernelGraphMgr::ConstructMultiKernelGraphByCache(
-  const nlohmann::json &model_json, std::vector<KernelGraphPtr> *all_out_graph) {
+std::vector<KernelGraphPtr> KernelGraphMgr::ConstructMultiKernelGraphByCache(
+  const nlohmann::json &model_json) {
   auto &context = CompileCacheContext::GetInstance();
   auto func_graph = context.FrontGraph();
   if (func_graph == nullptr) {
     MS_LOG(EXCEPTION) << "Failed to get front graph.";
   }
+  std::vector<KernelGraphPtr> all_out_graph;
   auto cache_path = context.GetBackendGraphCachePath(func_graph);
   MindIRLoader mindir_loader;
   std::set<AnfNodePtr> front_parameters;
@@ -2738,7 +2739,7 @@ std::shared_ptr<KernelGraph> KernelGraphMgr::ConstructMultiKernelGraphByCache(
     kernel_graph->set_graph_id(graph_json[kGraphId]);
     ++graph_sum_;
     graphs_[graph_json[kGraphId]] = kernel_graph;
-    all_out_graph->push_back(kernel_graph);
+    all_out_graph.push_back(kernel_graph);
 
     std::string mindir_path = GetKernelGraphMindIRPath(kernel_graph, cache_path);
     auto real_path = Common::CreatePrefixPath(mindir_path, true);
@@ -2831,10 +2832,10 @@ std::shared_ptr<KernelGraph> KernelGraphMgr::ConstructMultiKernelGraphByCache(
     }
   }
 #endif
-  return all_out_graph->front();
+  return all_out_graph;
 }
 
-std::shared_ptr<KernelGraph> KernelGraphMgr::ConstructKernelGraph(std::vector<KernelGraphPtr> *all_out_graph) {
+std::vector<KernelGraphPtr> KernelGraphMgr::ConstructKernelGraph(std::vector<KernelGraphPtr> *all_out_graph) {
   MS_LOG(WARNING) << "Use the compile cache to construct kernel graph, Be aware of correctness risks.";
   auto &context = CompileCacheContext::GetInstance();
   auto frontend_graph = context.FrontGraph();
@@ -2850,7 +2851,7 @@ std::shared_ptr<KernelGraph> KernelGraphMgr::ConstructKernelGraph(std::vector<Ke
   }
   if (!frontend_graph->func_graphs_used_total().empty() && model_json.contains(kKernelGraphNum)
   && model_json[kKernelGraphNum]>1) {
-    return ConstructMultiKernelGraphByCache(model_json, all_out_graph);
+    return ConstructMultiKernelGraphByCache(model_json);
   }
   // construct kernel graph and its params that exist correspond frontend param
   mindspore::HashMap<std::string, AnfNodePtr> name_to_node;
@@ -2933,7 +2934,7 @@ std::shared_ptr<KernelGraph> KernelGraphMgr::ConstructKernelGraph(std::vector<Ke
 #endif
   MS_LOG(WARNING)
     << "Use the compile cache to construct kernel graph success, and will execute the preprocess before run directly.";
-  return all_out_graph->front();
+  return {all_out_graph->front()};
 }
 
 void KernelGraphMgr::SetInputNodeUsage(const KernelGraphPtr &graph, const FuncGraphManagerPtr &manager) const {
