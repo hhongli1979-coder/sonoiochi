@@ -33,6 +33,7 @@
 #include "pipeline/jit/ps/action.h"
 #include "pipeline/jit/ps/parse/resolve.h"
 #include "pipeline/jit/ps/static_analysis/prim.h"
+#include "pipeline/jit/ps/static_analysis/primitive_function.h"
 #include "frontend/operator/ops.h"
 #include "utils/ms_exception.h"
 #include "utils/compile_config.h"
@@ -1205,13 +1206,10 @@ EvaluatorPtr GetPrimEvaluator(const PrimitivePtr &prim, const AnalysisEnginePtr 
   }
 
   if (prim->isa<prim::DoTransPrimitiveFunction>()) {
-    return std::make_shared<DoTransPrimitiveFunctionEvaluator>(prim);
+    return std::make_shared<DoTransPrimitiveFunctionEvaluator>(prim->cast<prim::DoTransPrimitiveFunctionPtr>());
   }
   // Primitive is defined in OpTable.
   if (mindspore::ops::IsPrimitiveFunction(prim->name())) {
-    if (prim->isa<PrimitivePy>()) {
-      return std::make_shared<PrimitiveArgsToInputsEvaluator>(prim);
-    }
     return std::make_shared<PrimitiveFunctionEvaluator>(prim);
   }
 

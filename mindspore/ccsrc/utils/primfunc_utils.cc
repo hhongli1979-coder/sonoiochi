@@ -18,7 +18,7 @@
 #include "include/common/utils/convert_utils_py.h"
 
 namespace mindspore::ops {
-std::string EnumToString(OP_DTYPE dtype) {
+std::string OpDtypeToString(OP_DTYPE dtype) {
   static const std::unordered_map<OP_DTYPE, std::string> kEnumToStringMap = {
     {OP_DTYPE::DT_BOOL, "bool"},
     {OP_DTYPE::DT_INT, "int"},
@@ -51,114 +51,6 @@ std::string EnumToString(OP_DTYPE dtype) {
   return it->second;
 }
 
-namespace {
-template <typename T>
-bool ValidateSequenceType(const AbstractBasePtr &abs_seq, OP_DTYPE type_elem) {
-  if (!abs_seq->isa<T>()) {
-    return false;
-  }
-  if (type_elem == OP_DTYPE::DT_ANY) {
-    return true;
-  }
-  auto abs = abs_seq->cast<abstract::AbstractSequencePtr>();
-  MS_EXCEPTION_IF_NULL(abs);
-  if (abs->dynamic_len()) {
-    return true;
-  }
-  for (const auto &abs_elem : abs->elements()) {
-    if (!ValidateArgsType(abs_elem, type_elem)) {
-      return false;
-    }
-  }
-  return true;
-}
-
-bool ValidateArgsSequenceType(const AbstractBasePtr &abs_arg, OP_DTYPE type_arg) {
-  switch (static_cast<int>(type_arg)) {
-    case OP_DTYPE::DT_TUPLE_BOOL: {
-      return ValidateSequenceType<abstract::AbstractTuple>(abs_arg, OP_DTYPE::DT_BOOL);
-    }
-    case OP_DTYPE::DT_TUPLE_INT: {
-      return ValidateSequenceType<abstract::AbstractTuple>(abs_arg, OP_DTYPE::DT_INT);
-    }
-    case OP_DTYPE::DT_TUPLE_FLOAT: {
-      return ValidateSequenceType<abstract::AbstractTuple>(abs_arg, OP_DTYPE::DT_FLOAT);
-    }
-    case OP_DTYPE::DT_TUPLE_NUMBER: {
-      return ValidateSequenceType<abstract::AbstractTuple>(abs_arg, OP_DTYPE::DT_NUMBER);
-    }
-    case OP_DTYPE::DT_TUPLE_TENSOR: {
-      return ValidateSequenceType<abstract::AbstractTuple>(abs_arg, OP_DTYPE::DT_TENSOR);
-    }
-    case OP_DTYPE::DT_TUPLE_STR: {
-      return ValidateSequenceType<abstract::AbstractTuple>(abs_arg, OP_DTYPE::DT_STR);
-    }
-    case OP_DTYPE::DT_TUPLE_ANY: {
-      return ValidateSequenceType<abstract::AbstractTuple>(abs_arg, OP_DTYPE::DT_ANY);
-    }
-    case OP_DTYPE::DT_LIST_BOOL: {
-      return ValidateSequenceType<abstract::AbstractList>(abs_arg, OP_DTYPE::DT_BOOL);
-    }
-    case OP_DTYPE::DT_LIST_INT: {
-      return ValidateSequenceType<abstract::AbstractList>(abs_arg, OP_DTYPE::DT_INT);
-    }
-    case OP_DTYPE::DT_LIST_FLOAT: {
-      return ValidateSequenceType<abstract::AbstractList>(abs_arg, OP_DTYPE::DT_FLOAT);
-    }
-    case OP_DTYPE::DT_LIST_NUMBER: {
-      return ValidateSequenceType<abstract::AbstractList>(abs_arg, OP_DTYPE::DT_NUMBER);
-    }
-    case OP_DTYPE::DT_LIST_TENSOR: {
-      return ValidateSequenceType<abstract::AbstractList>(abs_arg, OP_DTYPE::DT_TENSOR);
-    }
-    case OP_DTYPE::DT_LIST_STR: {
-      return ValidateSequenceType<abstract::AbstractList>(abs_arg, OP_DTYPE::DT_STR);
-    }
-    case OP_DTYPE::DT_LIST_ANY: {
-      return ValidateSequenceType<abstract::AbstractList>(abs_arg, OP_DTYPE::DT_ANY);
-    }
-    default: {
-      MS_EXCEPTION(ValueError) << "Unknown op dtype " << EnumToString(type_arg);
-    }
-  }
-}
-}  // namespace
-
-bool ValidateArgsType(const AbstractBasePtr &abs_arg, OP_DTYPE type_arg) {
-  auto abs_type = abs_arg->BuildType();
-  MS_EXCEPTION_IF_NULL(abs_type);
-  switch (static_cast<int>(type_arg)) {
-    case OP_DTYPE::DT_ANY: {
-      return true;
-    }
-    case OP_DTYPE::DT_BOOL: {
-      return abs_arg->isa<abstract::AbstractScalar>() && abs_type->isa<Bool>();
-    }
-    case OP_DTYPE::DT_INT: {
-      return abs_arg->isa<abstract::AbstractScalar>() && (abs_type->isa<Int>() || abs_type->isa<UInt>());
-    }
-    case OP_DTYPE::DT_FLOAT: {
-      return abs_arg->isa<abstract::AbstractScalar>() && (abs_type->isa<Float>() || abs_type->isa<BFloat>());
-    }
-    case OP_DTYPE::DT_NUMBER: {
-      return abs_arg->isa<abstract::AbstractScalar>() && abs_type->isa<Number>();
-    }
-    case OP_DTYPE::DT_STR: {
-      return abs_arg->isa<abstract::AbstractScalar>() && abs_type->isa<String>();
-    }
-    case OP_DTYPE::DT_TENSOR: {
-      return abs_arg->isa<abstract::AbstractTensor>();
-    }
-    case OP_DTYPE::DT_TYPE: {
-      return abs_arg->isa<abstract::AbstractType>() && abs_type->isa<Type>();
-    }
-    default: {
-      return ValidateArgsSequenceType(abs_arg, type_arg);
-    }
-  }
-  return false;
-}
-
 static inline std::string GetRealTypeByHandler(const std::string &type, const std::string &handler) {
   if (handler.empty()) {
     return type;
@@ -170,7 +62,7 @@ static inline std::string GetRealTypeByHandler(const std::string &type, const st
 }
 
 static inline std::string GetRealInputType(const ops::OpInputArg &op_arg) {
-  return GetRealTypeByHandler(EnumToString(op_arg.arg_dtype_), op_arg.arg_handler_);
+  return GetRealTypeByHandler(OpDtypeToString(op_arg.arg_dtype_), op_arg.arg_handler_);
 }
 
 static inline std::vector<std::string> GetRealTypes(const std::vector<std::string> &op_type_list,
@@ -193,13 +85,13 @@ std::string BuildOpErrorMsg(const OpDefPtr &op_def, const std::vector<std::strin
     if (op_arg.as_init_arg_) {
       init_arg_ss << op_arg.arg_name_ << "=<";
       for (const auto &dtype : op_arg.cast_dtype_) {
-        init_arg_ss << EnumToString(dtype) << ", ";
+        init_arg_ss << OpDtypeToString(dtype) << ", ";
       }
       init_arg_ss << GetRealInputType(op_arg) << ">, ";
     } else {
       input_arg_ss << op_arg.arg_name_ << "=<";
       for (const auto &dtype : op_arg.cast_dtype_) {
-        input_arg_ss << EnumToString(dtype) << ", ";
+        input_arg_ss << OpDtypeToString(dtype) << ", ";
       }
       input_arg_ss << GetRealInputType(op_arg) << ">, ";
     }
@@ -239,28 +131,6 @@ std::string BuildOpErrorMsg(const OpDefPtr &op_def, const std::vector<std::strin
      << real_input_arg_str << ")\"." << std::endl;
   ss << "The valid calling should be: " << std::endl;
   ss << "\"" << op_def->name_ << "(" << init_arg_str << ")(" << input_arg_str << ")\".";
-  return ss.str();
-}
-
-std::string BuildOpInputsErrorMsg(const OpDefPtr &op_def, const std::string &arg_name, const TypePtr &arg_type) {
-  MS_EXCEPTION_IF_NULL(arg_type);
-  std::stringstream inputs_ss;
-  for (const auto &op_arg : op_def->args_) {
-    if (op_arg.as_init_arg_) {
-      continue;
-    }
-    inputs_ss << op_arg.arg_name_ << "=<";
-    for (const auto &dtype : op_arg.cast_dtype_) {
-      inputs_ss << EnumToString(dtype) << ", ";
-    }
-    inputs_ss << GetRealInputType(op_arg) << ">, ";
-  }
-  constexpr size_t truncate_offset = 2;
-  auto inputs_str = inputs_ss.str();
-  inputs_str = inputs_str.empty() ? "" : inputs_str.replace(inputs_str.end() - truncate_offset, inputs_str.end(), "");
-  std::stringstream ss;
-  ss << "Failed calling " << op_def->name_ << " with \"" << arg_name << "=" << arg_type->ToString() << "\".";
-  ss << "\nThe valid calling should be: \"" << inputs_str << "\".";
   return ss.str();
 }
 }  // namespace mindspore::ops
