@@ -1439,6 +1439,13 @@ CNodePtr KernelGraphMgr::CreateSwitchInput(const CNodePtr &cnode, const AnfNodeP
 }
 
 namespace {
+constexpr auto kKernelGraphNum = "kernel_graph_num";
+constexpr auto kBackendFrontAnfExt = "backend_front_anf_ext";
+constexpr auto kIncludeNotCutAttrAnf = "include_not_cut_attr_anf";
+constexpr auto kIncludeRealBackendAttrAnf = "include_real_backend_flag_anf";
+bool IsValidGraphKey(const std::string &graph_name){
+  return graph_name != "ControlNodeCache" && graph_name != kIncludeNotCutAttrAnf && graph_name != kIncludeRealBackendAttrAnf && graph_name != kKernelGraphNum;
+}
 void CacheFrontGraphInfo(const FuncGraphPtr &func_graph, nlohmann::json *model_json) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(model_json);
@@ -1479,10 +1486,6 @@ std::string GetKernelGraphMindIRPath(const KernelGraphPtr &graph, const std::str
   MS_EXCEPTION_IF_NULL(graph);
   return file_name + "_" + std::to_string(graph->graph_id()) + kMindIrSuffix;
 }
-constexpr auto kKernelGraphNum = "kernel_graph_num";
-constexpr auto kBackendFrontAnfExt = "backend_front_anf_ext";
-constexpr auto kIncludeNotCutAttrAnf = "include_not_cut_attr_anf";
-constexpr auto kIncludeRealBackendAttrAnf = "include_real_backend_flag_anf";
 bool CacheMultiKernelGraph(const std::vector<KernelGraphPtr> &kernel_graphs) {
   nlohmann::json model_json;
   auto &context = CompileCacheContext::GetInstance();
@@ -2673,7 +2676,7 @@ bool KernelGraphMgr::ParseSingleKernelGraphNodesAndAttrs(const nlohmann::json &g
 
 bool KernelGraphMgr::ParseKernelGraphNodesAndAttrs(const nlohmann::json &model_json) {
   for (auto &[graph_name, graph_json] : model_json.items()) {
-    if (graph_name == "ControlNodeCache") {
+    if (!IsValidGraphKey(graph_name)) {
       continue;
     }
     MS_LOG(DEBUG) << "Parse graph " << graph_name << " nodes and attrs.";
@@ -2710,7 +2713,7 @@ std::shared_ptr<KernelGraph> KernelGraphMgr::ConstructMultiKernelGraphByCache(
     const auto &graph_name = pair.key();
     const auto &graph_json = pair.value();
     MS_LOG(WARNING)<<"key:"<<graph_name<<"value:"<<graph_json;
-    if (graph_name == "ControlNodeCache" || graph_name == kIncludeNotCutAttrAnf ||graph_name == kIncludeRealBackendAttrAnf ||graph_name == kKernelGraphNum) {
+    if (!IsValidGraphKey(graph_name)) {
       continue;
     }
     if (!graph_json.contains(kGraphId)) {
@@ -2844,7 +2847,7 @@ std::shared_ptr<KernelGraph> KernelGraphMgr::ConstructKernelGraph(std::vector<Ke
   });
   MS_LOG(DEBUG) << "Construct kernel graph and its params that exist correspond frontend param.";
   for (auto iter = model_json.begin(); iter != model_json.end(); ++iter) {
-    if (iter.key() == "ControlNodeCache") {
+    if (!IsValidGraphKey(iter.key())) {
       continue;
     }
     auto kernel_graph = NewKernelGraph();
