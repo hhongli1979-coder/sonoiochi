@@ -1529,12 +1529,12 @@ bool CacheMultiKernelGraph(const std::vector<KernelGraphPtr> &kernel_graphs) {
       !output_pair.first.first->cast<CNodePtr>()->HasPrimalAttr("backend_add_tensor_move")){
         continue;
       }
-       if(output_pair.second.first->func_graph()==nullptr || output_pair.second.first->func_graph()->return_node()==nullptr){
+       if(output_pair.first.first->func_graph()==nullptr || output_pair.first.first->func_graph()->return_node()==nullptr){
         MS_LOG(WARNING)<<"No funcgraph in cnode:"<<output_pair.second.first->DebugString();
        }
-       const auto &front_return_name = GetAnfUniqueCacheName(output_pair.second.first->func_graph()->return_node(), false);
+       const auto &front_return_name = GetAnfUniqueCacheName(output_pair.first.first->func_graph()->return_node(), false);
       if(front_return_name.empty()){
-        MS_LOG(WARNING)<<"Failed to get name for return node:"<<output_pair.second.first->func_graph()->return_node()->DebugString();
+        MS_LOG(WARNING)<<"Failed to get name for return node:"<<output_pair.first.first->func_graph()->return_node()->DebugString();
         continue;
       }
       const auto &key = GetAnfUniqueCacheName(output_pair.second.first, false);
