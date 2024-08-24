@@ -2682,6 +2682,19 @@ bool KernelGraphMgr::ParseKernelGraphNodesAndAttrs(const nlohmann::json &model_j
     MS_LOG(DEBUG) << "Parse graph " << graph_name << " nodes and attrs.";
     ParseSingleKernelGraphNodesAndAttrs(graph_json);
   }
+  if(model_json.contains(kIncludeNotCutAttrAnf)) {
+    for (const auto &front_node_name : model_json[kIncludeNotCutAttrAnf]) {
+      auto front_node = context.FindFrontNodeByFrontName(front_node_name);
+      if (front_node==nullptr || (!front_node->isa<CNode>())) {
+        MS_LOG(WARNING) << "The frontend node is nullptr, its unique name is " << front_node_name
+        <<" in graph:"<<func_graph->ToString();
+        continue;
+      }
+      front_node->cast<CNodePtr>()->AddPrimalAttr(kAttrNotCut, MakeValue(true));
+      MS_LOG(WARNING) << "Add not cut attr for front node:" << front_node->DebugString();
+    }
+  }
+  
   return true;
 }
 
