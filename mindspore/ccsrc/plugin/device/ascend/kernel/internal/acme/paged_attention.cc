@@ -40,49 +40,50 @@ acme::AcmeOpPtr AcmePagedAttention::CreateKernel(const acme::InputsImmutableInfo
     MS_LOG(EXCEPTION) << "For op " << kernel_name_ << ", inputs number should be larger than " << kIndex9
                       << ", but got " << ms_inputs.size();
   }
-
   acme::PagedAttentionParam param;
   param.head_num = static_cast<int32_t>(ms_inputs[kIndex7]->GetValueWithCheck<int64_t>());
   param.tor = ms_inputs[kIndex8]->GetValueWithCheck<float>();
   param.kv_head_num = static_cast<int32_t>(ms_inputs[kIndex9]->GetValueWithCheck<int64_t>());
-  // set kvSeqLen with llm_manager's round_up_max_seq_length
+
   auto &llm_manager = LLMManager::GetInstance();
-  max_seq_len_ = llm_manager.get_current_round_up_max_batch_valid_length();
-  // reset kvSeqLen with env value if exists
-  std::string max_seq_len_env = common::GetEnv("MS_INTERNAL_MAX_SEQ_LEN");
-  if (!max_seq_len_env.empty()) {
-    max_seq_len_ = std::stoi(max_seq_len_env);
+  // set kv_seq_len with llm_manager's round_up_max_seq_length
+  kv_seq_len_ = llm_manager.get_current_batch_valid_length();
+  // reset kv_seq_len with env value if exists
+  std::string kv_seq_len_env = common::GetEnv("MS_INTERNAL_KV_SEQ_LEN");
+  if (!kv_seq_len_env.empty()) {
+    kv_seq_len_.clear();
+    SplitStringToNum(kv_seq_len_env, ',', &kv_seq_len_);
   }
-  param.max_kv_seq_len = max_seq_len_;
-  MS_LOG(DEBUG) << "For op PagedAttention, set param.kvSeqlen = " << max_seq_len_;
+  for (const auto &item : kv_seq_len_) {
+    (void)param.kv_seq_len.emplace_back(item);
+  }
+  MS_LOG(INFO) << "For op PagedAttention, set param.kvSeqlen = " << kv_seq_len_;
 
-  // // set kvSeqLen with llm_manager's round_up_max_seq_length
-  // kv_seq_len_ = llm_manager.get_current_batch_valid_length();
-  // // reset kvSeqLen with env value if exists
-  // std::string kv_seq_len_env = common::GetEnv("MS_INTERNAL_KV_SEQ_LEN");
-  // if (!kv_seq_len_env.empty()) {
-  //   kv_seq_len_.clear();
-  //   SplitStringToNum(kv_seq_len_env, ',', &kv_seq_len_);
-  // }
-  // for (const auto &item : kv_seq_len_) {
-  //   (void)param.kvSeqLen.emplace_back(item);
-  // }
-  // MS_LOG(INFO) << "For op PagedAttention, set param.kvSeqlen = " << kv_seq_len_;
-
-  // // set qSeqLen with llm_manager's query_seq_length
-  // q_seq_len_ = llm_manager.get_current_query_seq_length();
-  // // reset qSeqLen with env value if exists
-  // std::string q_seq_len_env = common::GetEnv("MS_INTERNAL_Q_SEQ_LEN");
-  // if (!q_seq_len_env.empty()) {
-  //   q_seq_len_.clear();
-  //   SplitStringToNum(q_seq_len_env, ',', &q_seq_len_);
-  // }
-  // for (const auto &item : q_seq_len_) {
-  //   (void)param.qSeqLen.emplace_back(item);
-  // }
-  // MS_LOG(INFO) << "For op PagedAttention, set param.qSeqLen = " << q_seq_len_;
+  // set q_seq_len with llm_manager's query_seq_length
+  q_seq_len_ = llm_manager.get_current_query_seq_length();
+  // reset q_seq_len with env value if exists
+  std::string q_seq_len_env = common::GetEnv("MS_INTERNAL_Q_SEQ_LEN");
+  if (!q_seq_len_env.empty()) {
+    q_seq_len_.clear();
+    SplitStringToNum(q_seq_len_env, ',', &q_seq_len_);
+  }
+  for (const auto &item : q_seq_len_) {
+    (void)param.q_seq_len.emplace_back(item);
+  }
+  MS_LOG(INFO) << "For op PagedAttention, set param.q_seq_len = " << q_seq_len_;
 
   return acme::CreatePagedAttentionOp(inputs_ii, outputs_ii, param, acme::kAcmePagedAttentionOpName);
+}
+
+bool AcmePagedAttention::IsNeedRecreate(const std::vector<KernelTensor *> &inputs,
+                                        const std::vector<KernelTensor *> &outputs) {
+  // (todo) if q_seq_len_ or kv_seq_len_ changed , need to recreate
+  return true;
+}
+
+uint64_t AcmePagedAttention::GenerateTilingKey(const std::vector<KernelTensor *> &inputs) {
+  // User defined CacheKey, the inputs should include all the factors which will affect tiling result.
+  return AcmeTilingCache::GenerateKey(kernel_name_, inputs, q_seq_len_, kv_seq_len_);
 }
 
 MS_ACME_KERNEL_FACTORY_REG(PagedAttention, acme::kAcmePagedAttentionOpName, AcmePagedAttention);
