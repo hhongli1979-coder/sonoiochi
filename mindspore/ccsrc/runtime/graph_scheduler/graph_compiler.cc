@@ -750,7 +750,7 @@ bool GraphCompiler::CompileGraphForKernelRunModeUseCache(const FuncGraphPtr &fun
     post_compile(graphs[0]);
   } else {
     MS_LOG(WARNING)<<"Compie multi backend graph for:"<<func_graph->ToString();
-    for(const auto &graph : all_graphs){
+    for(const auto &graph : graphs){
       MS_EXCEPTION_IF_NULL(graph);
       post_compile(graph);
     }
