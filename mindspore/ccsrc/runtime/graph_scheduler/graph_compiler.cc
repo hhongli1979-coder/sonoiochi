@@ -755,7 +755,7 @@ std::pair<bool, GraphId> GraphCompiler::CompileGraphForKernelRunModeUseCache(con
       post_compile(graph);
     }
   }
-  MS_LOG(INFO) << "Status record: end use cache to compile graph kbk. graph id: " << graph->graph_id();
+  MS_LOG(INFO) << "Status record: end use cache to compile graph kbk for: " << func_graph->ToString();
   return {true, graph->graph_id()};
 }
 
