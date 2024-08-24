@@ -342,8 +342,8 @@ nlohmann::json SaveAnfToAnfMap(const HashMap<AnfNodePtr, AnfNodePtr> &save_map) 
     const auto &second_name = GetAnfUniqueCacheName(i.second, false);
     // allow some node not to be exported to mindir.
     if (first_name.empty() || second_name.empty()) {
-      MS_LOG(WARNING)<<"First node:"<<i.first->DebugString()<<" name:"<<first_name<<" second node:"
-      <<i.second<<" name:"<<second_name;
+      MS_LOG(WARNING)<<"First node:"<<(i.first==nullptr?"null":i.first->DebugString())<<" name:"<<first_name<<" second node:"
+      <<(i.second==nullptr?"null":i.second->DebugString())<<" name:"<<second_name;
       continue;
     }
     ret[first_name] = second_name;
@@ -371,6 +371,8 @@ std::vector<nlohmann::json> SaveAnfToAnfIndexMap(const HashMap<AnfNodePtr, AnfWi
     const auto &second_name = GetAnfUniqueCacheName(i.second.first, false);
     // allow some node not to be exported to mindir.
     if (first_name.empty() || second_name.empty()) {
+      MS_LOG(WARNING)<<"First node:"<<(i.first==nullptr?"null":i.first->DebugString())<<" name:"<<first_name<<" second node:"
+      <<(i.second.first==nullptr?"null":i.second.first->DebugString())<<" name:"<<second_name;
       continue;
     }
     iter_json.push_back(first_name);
@@ -389,6 +391,8 @@ std::vector<nlohmann::json> SaveAnfIndexToAnfIndexMap(const std::map<AnfWithOutI
     const auto &second_name = GetAnfUniqueCacheName(i.second.first, false);
     // allow some node not to be exported to mindir.
     if (first_name.empty() || second_name.empty()) {
+      MS_LOG(WARNING)<<"First node:"<<(i.first.first==nullptr?"null":i.first.first->DebugString())<<" name:"<<first_name<<" second node:"
+      <<(i.second.first==nullptr?"null":i.second.first->DebugString())<<" name:"<<second_name;
       continue;
     }
     iter_json.push_back(first_name);
