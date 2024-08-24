@@ -2687,8 +2687,7 @@ bool KernelGraphMgr::ParseKernelGraphNodesAndAttrs(const nlohmann::json &model_j
       auto &context = CompileCacheContext::GetInstance();
       auto front_node = context.FindFrontNodeByFrontName(front_node_name);
       if (front_node==nullptr || (!front_node->isa<CNode>())) {
-        MS_LOG(WARNING) << "The frontend node is nullptr, its unique name is " << front_node_name
-        <<" in graph:"<<func_graph->ToString();
+        MS_LOG(WARNING) << "The frontend node is nullptr, its unique name is " << front_node_name;
         continue;
       }
       front_node->cast<CNodePtr>()->AddPrimalAttr(kAttrNotCut, MakeValue(true));
