@@ -2714,6 +2714,11 @@ void ResetGetNextSharedName(const FuncGraphPtr &graph) {
 
 void UpdateDefaultParamForFrontParameter(const KernelGraphPtr &kernel_graph){
   MS_EXCEPTION_IF_NULL(kernel_graph);
+  auto &context = CompileCacheContext::GetInstance();
+  auto func_graph = context.FrontGraph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  std::set<AnfNodePtr> front_parameters;
+  std::for_each(func_graph->parameters().begin(),func_graph->parameters().end(),[&front_parameters](const AnfNodePtr &parameter){front_parameters.emplace(parameter);});
     for(const auto &parameter : kernel_graph->parameters()){
       if(parameter == nullptr || (!parameter->isa<Parameter>() || (!parameter->cast<ParameterPtr>()->has_default()))){
         continue;
@@ -2743,8 +2748,6 @@ std::vector<KernelGraphPtr> KernelGraphMgr::ConstructMultiKernelGraphByCache(
   std::vector<KernelGraphPtr> all_out_graph;
   auto cache_path = context.GetBackendGraphCachePath(func_graph);
   MindIRLoader mindir_loader;
-  std::set<AnfNodePtr> front_parameters;
-  std::for_each(func_graph->parameters().begin(),func_graph->parameters().end(),[&front_parameters](const AnfNodePtr &parameter){front_parameters.emplace(parameter);});
   for (const auto &pair : model_json.items()) {
     const auto &graph_name = pair.key();
     const auto &graph_json = pair.value();
