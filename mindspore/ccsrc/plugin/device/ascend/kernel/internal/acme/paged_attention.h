@@ -25,6 +25,8 @@
 
 namespace mindspore {
 namespace kernel {
+void SetSeqLenVectorFromLLMManager(std::vector<int32_t> *kv_seq_len, std::vector<int32_t> *q_seq_len);
+
 class AcmePagedAttention : public AcmeKernelMod {
  public:
   AcmePagedAttention() : AcmeKernelMod() {}

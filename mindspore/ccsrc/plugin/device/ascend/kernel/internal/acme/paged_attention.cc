@@ -32,6 +32,29 @@ inline void SplitStringToNum(const std::string &str, char delim, std::vector<int
   }
 }
 
+void SetSeqLenVectorFromLLMManager(std::vector<int32_t> *kv_seq_len, std::vector<int32_t> *q_seq_len) {
+  auto &llm_manager = LLMManager::GetInstance();
+  // set kv_seq_len with llm_manager's round_up_max_seq_length
+  *kv_seq_len = llm_manager.get_current_batch_valid_length();
+  // reset kv_seq_len with env value if exists
+  std::string kv_seq_len_env = common::GetEnv("MS_INTERNAL_KV_SEQ_LEN");
+  if (!kv_seq_len_env.empty()) {
+    kv_seq_len->clear();
+    SplitStringToNum(kv_seq_len_env, ',', kv_seq_len);
+  }
+  MS_LOG(INFO) << "For op PagedAttention, set param.kvSeqlen = " << *kv_seq_len;
+
+  // set q_seq_len with llm_manager's query_seq_length
+  *q_seq_len = llm_manager.get_current_query_seq_length();
+  // reset q_seq_len with env value if exists
+  std::string q_seq_len_env = common::GetEnv("MS_INTERNAL_Q_SEQ_LEN");
+  if (!q_seq_len_env.empty()) {
+    q_seq_len->clear();
+    SplitStringToNum(q_seq_len_env, ',', q_seq_len);
+  }
+  MS_LOG(INFO) << "For op PagedAttention, set param.q_seq_len = " << *q_seq_len;
+}
+
 acme::AcmeOpPtr AcmePagedAttention::CreateKernel(const acme::InputsImmutableInfoList &inputs_ii,
                                                  const acme::OutputsImmutableInfoList &outputs_ii,
                                                  const std::vector<KernelTensor *> &ms_inputs,
@@ -44,33 +67,15 @@ acme::AcmeOpPtr AcmePagedAttention::CreateKernel(const acme::InputsImmutableInfo
   param.head_num = static_cast<int32_t>(ms_inputs[kIndex7]->GetValueWithCheck<int64_t>());
   param.tor = ms_inputs[kIndex8]->GetValueWithCheck<float>();
   param.kv_head_num = static_cast<int32_t>(ms_inputs[kIndex9]->GetValueWithCheck<int64_t>());
+  param.mask_type = acme::PagedAttentionParam::MaskType::kMaskTypeNone;
 
-  auto &llm_manager = LLMManager::GetInstance();
-  // set kv_seq_len with llm_manager's round_up_max_seq_length
-  kv_seq_len_ = llm_manager.get_current_batch_valid_length();
-  // reset kv_seq_len with env value if exists
-  std::string kv_seq_len_env = common::GetEnv("MS_INTERNAL_KV_SEQ_LEN");
-  if (!kv_seq_len_env.empty()) {
-    kv_seq_len_.clear();
-    SplitStringToNum(kv_seq_len_env, ',', &kv_seq_len_);
-  }
+  SetSeqLenVectorFromLLMManager(&kv_seq_len_, &q_seq_len_);
   for (const auto &item : kv_seq_len_) {
     (void)param.kv_seq_len.emplace_back(item);
-  }
-  MS_LOG(INFO) << "For op PagedAttention, set param.kvSeqlen = " << kv_seq_len_;
-
-  // set q_seq_len with llm_manager's query_seq_length
-  q_seq_len_ = llm_manager.get_current_query_seq_length();
-  // reset q_seq_len with env value if exists
-  std::string q_seq_len_env = common::GetEnv("MS_INTERNAL_Q_SEQ_LEN");
-  if (!q_seq_len_env.empty()) {
-    q_seq_len_.clear();
-    SplitStringToNum(q_seq_len_env, ',', &q_seq_len_);
   }
   for (const auto &item : q_seq_len_) {
     (void)param.q_seq_len.emplace_back(item);
   }
-  MS_LOG(INFO) << "For op PagedAttention, set param.q_seq_len = " << q_seq_len_;
 
   return acme::CreatePagedAttentionOp(inputs_ii, outputs_ii, param, acme::kAcmePagedAttentionOpName);
 }
