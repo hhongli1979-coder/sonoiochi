@@ -752,9 +752,10 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
   MS_EXCEPTION_IF_NULL(device_context);
   device_context->Initialize();
   device_context->device_res_manager_->BindDeviceToCurrentThread(false);
-
-  bool use_kbk_compile_cache = CompileGraphsByKbkCache(func_graph, device_context);
-
+bool use_kbk_compile_cache = false;
+if(common::GetEnv("CNM") == "1") {
+   use_kbk_compile_cache = CompileGraphsByKbkCache(func_graph, device_context);
+}
   if (!use_kbk_compile_cache) {
     // Current only ascend do need do checkout in PartitionGraph
     bool all_support = device_context->PartitionGraph(func_graph);
@@ -776,6 +777,7 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
     PROF_END(CompileSubGraph);
   }
 
+if(common::GetEnv("CNM") == "1") {
   if (!use_kbk_compile_cache) {
     std::vector<KernelGraphPtr> graphs;
     for (const auto &pair : graph_id_to_device_context_) {
@@ -791,7 +793,7 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
     }
     MS_LOG(WARNING) << "End cache backend kernel graph.";
   }
-
+}
   // Construct the graph compiler info.
   auto graph_compiler_info = ConstructGraphCompilerInfo(root_graph);
   MS_LOG(WARNING) << "Status record: construct the graph compiler info.";
