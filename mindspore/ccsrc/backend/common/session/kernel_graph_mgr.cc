@@ -2712,6 +2712,27 @@ void ResetGetNextSharedName(const FuncGraphPtr &graph) {
   }
 }
 
+void UpdateDefaultParamForFrontParameter(const KernelGraphPtr &kernel_graph){
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+    for(const auto &parameter : kernel_graph->parameters()){
+      if(parameter == nullptr || (!parameter->isa<Parameter>() || (!parameter->cast<ParameterPtr>()->has_default()))){
+        continue;
+      }
+      const auto &front_node = kernel_graph->GetFrontAnfByBackendAnf(parameter);
+      if(front_node == nullptr || (!front_node->isa<Parameter>())) {
+        MS_LOG(WARNING)<<"Failed to get front node by backend parameter:"<<parameter->DebugString()
+        <<" front node:"<<(front_node==nullptr?"null":front_node->DebugString());
+        continue;
+      }
+      if(front_parameters.find(front_node) == front_parameters.end() ||front_node->cast<ParameterPtr>()->has_default()){
+        continue;
+      }
+      front_node->cast<ParameterPtr>()->set_default_param(parameter->cast<ParameterPtr>()->default_param());
+      MS_LOG(WARNING)<<"After load parameter:"<<parameter->DebugString()<<" set default value to front node:"
+      <<front_node->DebugString();
+    }
+}
+
 std::vector<KernelGraphPtr> KernelGraphMgr::ConstructMultiKernelGraphByCache(
   const nlohmann::json &model_json) {
   auto &context = CompileCacheContext::GetInstance();
@@ -2776,26 +2797,12 @@ std::vector<KernelGraphPtr> KernelGraphMgr::ConstructMultiKernelGraphByCache(
         MS_LOG(WARNING)<<"Add front node:"<<front_node->DebugString()<<" to front backend map in graph:"<<kernel_graph->ToString();
       }
     }
-
-    for(const auto &parameter : kernel_graph->parameters()){
-      if(parameter == nullptr || (!parameter->isa<Parameter>() || (!parameter->cast<ParameterPtr>()->has_default()))){
-        continue;
-      }
-      const auto &front_node = kernel_graph->GetFrontAnfByBackendAnf(parameter);
-      if(front_node == nullptr || (!front_node->isa<Parameter>())) {
-        MS_LOG(WARNING)<<"Failed to get front node by backend parameter:"<<parameter->DebugString()
-        <<" front node:"<<(front_node==nullptr?"null":front_node->DebugString());
-        continue;
-      }
-      if(front_parameters.find(front_node) == front_parameters.end() ||front_node->cast<ParameterPtr>()->has_default()){
-        continue;
-      }
-      front_node->cast<ParameterPtr>()->set_default_param(parameter->cast<ParameterPtr>()->default_param());
-      MS_LOG(WARNING)<<" after load parameter:"<<parameter->DebugString()<<" set default value to front node:"
-      <<front_node->DebugString();
-    }
+    UpdateDefaultParamForFrontParameter(kernel_graph);
   }
-  
+
+
+
+
   if(model_json.contains(kIncludeNotCutAttrAnf)) {
     for (const auto &front_node_name : model_json[kIncludeNotCutAttrAnf]) {
       auto front_node = context.FindFrontNodeByFrontName(front_node_name);
@@ -2915,6 +2922,9 @@ std::vector<KernelGraphPtr> KernelGraphMgr::ConstructKernelGraph(std::vector<Ker
       name_to_params_[ele.first] = std::weak_ptr<AnfNode>(node);
     }
   });
+  if(!all_out_graph->empty() && all_out_graph->front()!=nullptr){
+  UpdateDefaultParamForFrontParameter(all_out_graph->front());
+  }
   context.SetBackNameToBackNode(name_to_node);
   // the value of attr "shared_name" will changed every time, so reset GetNext shared_name
   ResetGetNextSharedName(all_out_graph->front());
