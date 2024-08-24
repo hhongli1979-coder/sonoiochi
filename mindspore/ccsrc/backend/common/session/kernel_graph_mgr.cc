@@ -2843,6 +2843,7 @@ std::vector<KernelGraphPtr> KernelGraphMgr::ConstructMultiKernelGraphByCache(
             MS_LOG(EXCEPTION)<<"Invalid cnode:"<<cnode->DebugString();
           }
           kernel_graph->AddFrontOutPairs({cnode->input(1),0},{backend_node,0});
+          kernel_graph->FrontBackendMapAdd(cnode->input(1), backend_node);
           MS_LOG(WARNING)<<"Add front node:"<<cnode->input(1)->DebugString()<<" to backend output:"
           <<backend_node->DebugString();
         }
