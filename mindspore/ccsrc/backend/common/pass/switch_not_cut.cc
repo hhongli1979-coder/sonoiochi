@@ -72,6 +72,7 @@ bool IsValidInlinePartial(const AnfNodePtr &node, std::set<FuncGraphPtr> *checke
         sub_graph->NewCNode({NewValueNode(std::make_shared<Primitive>(prim::kPrimTensorMove->name())), output_node});
       MS_EXCEPTION_IF_NULL(tensor_move);
       tensor_move->set_abstract(abstract->Clone());
+      tensor_move->AddPrimalAttr("backend_add_tensor_move", MakeValue(true));
       const auto &mng = sub_graph->manager();
       if (mng == nullptr) {
         MS_LOG(WARNING) << "Manager is null in funcgraph:" << sub_graph->ToString();

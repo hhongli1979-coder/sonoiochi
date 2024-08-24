@@ -1441,6 +1441,7 @@ CNodePtr KernelGraphMgr::CreateSwitchInput(const CNodePtr &cnode, const AnfNodeP
 namespace {
 constexpr auto kKernelGraphNum = "kernel_graph_num";
 constexpr auto kBackendFrontAnfExt = "backend_front_anf_ext";
+constexpr auto kBackendAddTensorMove = "backend_add_tensor_move";
 constexpr auto kIncludeNotCutAttrAnf = "include_not_cut_attr_anf";
 constexpr auto kIncludeRealBackendAttrAnf = "include_real_backend_flag_anf";
 bool IsValidGraphKey(const std::string &graph_name){
@@ -1519,6 +1520,32 @@ bool CacheMultiKernelGraph(const std::vector<KernelGraphPtr> &kernel_graphs) {
         ret.emplace_back(first_name);
       }
     }
+    
+    nlohmann::json tensor_move_json;
+    for(const auto &output_pair : kernel_graph->front_node_to_graph_output_map()) {
+      if(output_pair.first.first==nullptr || output_pair.second.first==nullptr || 
+      !common::AnfAlgo::CheckPrimitiveType(output_pair.first.first, prim::kPrimTensorMove) ||
+      !common::AnfAlgo::CheckPrimitiveType(output_pair.second.first, prim::kPrimTensorMove) ||
+      !output_pair.first.first->cast<CNodePtr>()->HasPrimalAttr("backend_add_tensor_move")){
+        continue;
+      }
+       if(output_pair.second.first->func_graph()==nullptr || output_pair.second.first->func_graph()->return_node()==nullptr){
+        MS_LOG(WARNING)<<"No funcgraph in cnode:"<<output_pair.second.first->DebugString();
+       }
+       const auto &front_return_name = GetAnfUniqueCacheName(output_pair.second.first->func_graph()->return_node(), false);
+      if(front_return_name.empty()){
+        MS_LOG(WARNING)<<"Failed to get name for return node:"<<output_pair.second.first->func_graph()->return_node()->DebugString();
+        continue;
+      }
+      const auto &key = GetAnfUniqueCacheName(output_pair.second.first, false);
+      if(key.empty()){
+        MS_LOG(WARNING)<<"Failed to get name for backend tensormove node:"<<output_pair.second.first->DebugString();
+        continue;
+      }
+      tensor_move_json[key]= front_return_name;
+      MS_LOG(WARNING)<<"Add tensor move key:"<<key<<" value:"<<front_return_name;
+    }
+    graph_json[kBackendAddTensorMove] = tensor_move_json;
     graph_json[kBackendFrontAnfExt] = ret;
     model_json[kernel_graph->ToString()] = graph_json;
   } 
@@ -2798,6 +2825,25 @@ std::vector<KernelGraphPtr> KernelGraphMgr::ConstructMultiKernelGraphByCache(
         } 
         kernel_graph->FrontBackendMapAdd(front_node, front_node);
         MS_LOG(WARNING)<<"Add front node:"<<front_node->DebugString()<<" to front backend map in graph:"<<kernel_graph->ToString();
+      }
+    }
+    if(graph_json.contains(kBackendAddTensorMove)){
+      for (const auto &[backend_name, front_name] : graph_json[kBackendAddTensorMove].items()) {
+        auto backend_node = context.FindBackNodeByBackName(backend_name);
+        auto front_node = context.FindFrontNodeByFrontName(front_name);
+        if(backend_node==nullptr||front_node==nullptr){
+          MS_LOG(WARNING)<<"Failed to get front node:"<<(front_node==nullptr?"null":front_node->DebugString())<<" or backend node:"<<(backend_node==nullptr?"null":backend_node->DebugString());
+          continue;
+        }
+          MS_LOG(WARNING)<<"Front node:"<<front_node->DebugString()<<" backend node:"<<backend_node->DebugString();
+        if(common::AnfAlgo::CheckPrimitiveType(front_node, prim::kPrimReturn)){
+          const auto &cnode = front_node->cast<CNodePtr>();
+          MS_EXCEPTION_IF_NULL(cnode);
+          if(cnode->size()<=2 || cnode->input(1)== nullptr|| !common::AnfAlgo::CheckPrimitiveType(cnode->input(1), prim::kPrimTensorMove)){
+            MS_LOG(EXCEPTION)<<"Invalid cnode:"<<cnode->DebugString();
+          }
+          kernel_graph->AddFrontOutPairs({cnode->input(1),0},{backend_node,0});
+        }
       }
     }
     UpdateDefaultParamForFrontParameter(kernel_graph);
