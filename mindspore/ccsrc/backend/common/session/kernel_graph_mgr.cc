@@ -2684,6 +2684,7 @@ bool KernelGraphMgr::ParseKernelGraphNodesAndAttrs(const nlohmann::json &model_j
   }
   if(model_json.contains(kIncludeNotCutAttrAnf)) {
     for (const auto &front_node_name : model_json[kIncludeNotCutAttrAnf]) {
+      auto &context = CompileCacheContext::GetInstance();
       auto front_node = context.FindFrontNodeByFrontName(front_node_name);
       if (front_node==nullptr || (!front_node->isa<CNode>())) {
         MS_LOG(WARNING) << "The frontend node is nullptr, its unique name is " << front_node_name
