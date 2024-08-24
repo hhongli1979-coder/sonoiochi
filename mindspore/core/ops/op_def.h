@@ -24,6 +24,9 @@
 #include "mindspore/core/ops/ops_func_impl/op_func_impl.h"
 namespace mindspore::ops {
 
+	// this is for py39 package
+	//
+
 enum OP_DTYPE : int64_t {
   DT_BEGIN = 0,
   DT_BOOL,
