@@ -2839,10 +2839,12 @@ std::vector<KernelGraphPtr> KernelGraphMgr::ConstructMultiKernelGraphByCache(
         if(common::AnfAlgo::CheckPrimitiveType(front_node, prim::kPrimReturn)){
           const auto &cnode = front_node->cast<CNodePtr>();
           MS_EXCEPTION_IF_NULL(cnode);
-          if(cnode->size()<=2 || cnode->input(1)== nullptr|| !common::AnfAlgo::CheckPrimitiveType(cnode->input(1), prim::kPrimTensorMove)){
+          if(cnode->size()<=1 || cnode->input(1)== nullptr|| !common::AnfAlgo::CheckPrimitiveType(cnode->input(1), prim::kPrimTensorMove)){
             MS_LOG(EXCEPTION)<<"Invalid cnode:"<<cnode->DebugString();
           }
           kernel_graph->AddFrontOutPairs({cnode->input(1),0},{backend_node,0});
+          MS_LOG(WARNING)<<"Add front node:"<<cnode->input(1)->DebugString()<<" to backend output:"
+          <<backend_node->DebugString();
         }
       }
     }
