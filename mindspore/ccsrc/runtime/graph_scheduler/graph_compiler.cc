@@ -686,21 +686,21 @@ void GraphCompiler::CacheGraphKbk(const std::vector<KernelGraphPtr> &graphs) {
   }
 }
 
-std::pair<bool, GraphId> GraphCompiler::CompileGraphForKernelRunModeUseCache(const FuncGraphPtr &func_graph,
+bool GraphCompiler::CompileGraphForKernelRunModeUseCache(const FuncGraphPtr &func_graph,
                                                                              const DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(session_);
   MS_EXCEPTION_IF_NULL(func_graph);
   const auto &context = MsContext::GetInstance();
   if (!UseCacheToCompileGraphKBK(func_graph, device_context->GetDeviceType())) {
     export_kbk_compile_cache_ = UpdateCacheFlag(func_graph, device_context);
-    return {false, 0};
+    return false;
   }
   MS_LOG(INFO) << "Status record: start use cache to compile graph kbk.";
   std::vector<KernelGraphPtr> all_graphs;
   auto graphs = session_->ConstructKernelGraph(&all_graphs);
   if(graphs.empty()){
     MS_LOG(ERROR)<<"Invalid compile cache for:"<<func_graph->ToString();
-    return {false, 0};
+    return false;
   }
   auto post_compile = [this, device_context, context](const KernelGraphPtr &graph) {
     use_cache_to_compile_graph_ = true;
@@ -756,7 +756,7 @@ std::pair<bool, GraphId> GraphCompiler::CompileGraphForKernelRunModeUseCache(con
     }
   }
   MS_LOG(INFO) << "Status record: end use cache to compile graph kbk for: " << func_graph->ToString();
-  return {true, graph->graph_id()};
+  return true;
 }
 
 GraphId GraphCompiler::CompileWholeGraphForGraphRunMode(const FuncGraphPtr &func_graph,

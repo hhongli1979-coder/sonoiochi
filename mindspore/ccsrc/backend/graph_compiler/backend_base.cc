@@ -483,15 +483,12 @@ void BuildSymbolEngine(const FuncGraphPtr &func_graph, device::RunMode run_mode)
 }  // namespace
 
 bool MindRTBackendBase::CompileGraphsByKbkCache(const FuncGraphPtr &func_graph, DeviceContext *device_context) {
-  // try to use kbk compile cache
-  std::pair<bool, GraphId> res = graph_compiler_->CompileGraphForKernelRunModeUseCache(func_graph, device_context);
-  if (res.first) {
+  if (graph_compiler_->CompileGraphForKernelRunModeUseCache(func_graph, device_context)) {
     MS_LOG(WARNING) << "Status record: use backend compile cache.";
     bool isLoadControlNode = LoadControlNode();
     if (!isLoadControlNode) {
       return false;
     }
-    // graph_id_to_device_context_[res.second] = device_context;
     MS_LOG(WARNING) << "Status record: Load control node backend cache success, End to use backend compile cache.";
     return true;
   }
