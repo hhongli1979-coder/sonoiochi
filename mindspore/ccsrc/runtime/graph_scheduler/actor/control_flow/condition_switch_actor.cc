@@ -188,6 +188,7 @@ void ConditionSwitchActor::FetchInput(OpContext<DeviceTensor> *const context) {
       std::string error_info =
         GetAID().Name() + " get device tensor store failed: " + device_tensor_store_key.second->DebugString() +
         ", device type:" + std::to_string(static_cast<int>(device_contexts_[0]->GetDeviceType()));
+      MS_LOG(WARNING)<<error_info;
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
 
