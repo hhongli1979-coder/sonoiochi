@@ -1407,7 +1407,7 @@ void DataPrepareActor::PrepareDeviceTensorStoreForControlNode(const ControlNodeP
     MS_EXCEPTION_IF_NULL(node);
     MS_LOG(INFO) << "Prepare device data for weight node by root graph parameter:"
                  << front_parameter->fullname_with_scope() << ", backend node:" << node->DebugString()
-                 << ", device type:" << device_tensors[0]->GetDeviceType();
+                 << ", device type:" << device_tensors[0]->GetDeviceType()<<" tensor:"<<tensor->ToString();
     if (host_tensor_address == nullptr) {
       tensor->set_device_address(device_tensors[0]);
       auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
