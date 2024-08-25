@@ -732,6 +732,11 @@ enum class InputType {
   kUnkown,
 };
 
+// MoveTo dst string
+constexpr auto kToNup = "NPU";
+constexpr auto kToCpu = "CPU";
+constexpr auto kToDisk = "Disk";
+
 // Return vec<filename, line number, function name>
 COMMON_EXPORT std::vector<std::tuple<std::string, int, std::string>> GetPythonStack_();
 COMMON_EXPORT std::string GetPythonStackStr_();
