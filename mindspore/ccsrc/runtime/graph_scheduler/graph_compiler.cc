@@ -715,7 +715,7 @@ bool GraphCompiler::CompileGraphForKernelRunModeUseCache(const FuncGraphPtr &fun
 #endif
     graph->EnableRuntimeCache();
     
-    MS_LOG(WARNING)<<"Execution order size:"<<graph->execution_order.size()<<" for graph:"<<graph->ToString();
+    MS_LOG(WARNING)<<"Execution order size:"<<graph->execution_order().size()<<" for graph:"<<graph->ToString();
     for(const auto &kernel : graph->execution_order()) {
       MS_LOG(WARNING)<<"Execution order 2 for graph:"<<graph->ToString()<<" kernel:"<<kernel->fullname_with_scope();
     }
