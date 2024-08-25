@@ -948,8 +948,13 @@ void GeKernelExecutor::CreateKernel(const std::vector<CNodePtr> &nodes) const {
   if (!ret) {
     MS_LOG(EXCEPTION) << "Kernel build error.";
   }
-  GEGraphOptimization::GetInstance().OptimizeACLGraphAfterCreateKernel(kernel_graph);
-  OptimizeExecutionOrder(NOT_NULL(func_graph));
+
+  if (!kernel_graph->is_from_cache()) {
+    GEGraphOptimization::GetInstance().OptimizeACLGraphAfterCreateKernel(kernel_graph);
+    OptimizeExecutionOrder(NOT_NULL(func_graph));
+  } else {
+    MS_LOG(INFO) << "Skip optimize after create kernel for:" << kernel_graph->ToString();
+  }
   PROF_END(create_kernel);
   profiler::CollectHostInfo("Ascend", "CreateKernel", "CreateGeKernel", 1, 0, 1);
   MS_LOG(DEBUG) << "Status record: end create kernel.";
