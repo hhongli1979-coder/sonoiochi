@@ -2674,10 +2674,7 @@ bool KernelGraphMgr::ParseKernelGraphNodesAndAttrs(const nlohmann::json &model_j
     MS_LOG(DEBUG) << "Parse graph " << graph_name << " nodes and attrs.";
     ParseSingleKernelGraphNodesAndAttrs(graph_json);
   }  
-  
-  for(const auto &kernel : graph->execution_order()){
-    MS_LOG(WARNING)<<"Execution order 7 compile:"<<kernel->fullname_with_scope();
-  }
+
   if(model_json.contains(kIncludeNotCutAttrAnf)) {
     for (const auto &front_node_name : model_json[kIncludeNotCutAttrAnf]) {
       auto &context = CompileCacheContext::GetInstance();
@@ -2689,9 +2686,6 @@ bool KernelGraphMgr::ParseKernelGraphNodesAndAttrs(const nlohmann::json &model_j
       front_node->cast<CNodePtr>()->AddPrimalAttr(kAttrNotCut, MakeValue(true));
       MS_LOG(WARNING) << "Add not cut attr for front node:" << front_node->DebugString();
     }
-  }
-  for(const auto &kernel : graph->execution_order()){
-    MS_LOG(WARNING)<<"Execution order 8 compile:"<<kernel->fullname_with_scope();
   }
   return true;
 }
@@ -3001,7 +2995,7 @@ std::vector<KernelGraphPtr> KernelGraphMgr::ConstructKernelGraph(std::vector<Ker
     MS_LOG(EXCEPTION) << "Parse kernel graph nodes and attrs failed.";
   }
 
-  for(const auto &kernel : graph->execution_order()){
+  for(const auto &kernel : all_out_graph->front()->execution_order()){
     MS_LOG(WARNING)<<"Execution order 9 compile:"<<kernel->fullname_with_scope();
   }
   if(!all_out_graph->empty() && all_out_graph->front()!=nullptr){
@@ -3018,7 +3012,7 @@ std::vector<KernelGraphPtr> KernelGraphMgr::ConstructKernelGraph(std::vector<Ker
   }
 #endif
 
-  for(const auto &kernel : graph->execution_order()){
+  for(const auto &kernel : all_out_graph->front()->execution_order()){
     MS_LOG(WARNING)<<"Execution order 10 compile:"<<kernel->fullname_with_scope();
   }
   MS_LOG(WARNING)
