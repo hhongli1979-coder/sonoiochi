@@ -423,73 +423,110 @@ class MSANFModelParser {
 
 ValuePtr MSANFModelParser::GetValueFromAttributeProto(const mind_ir::AttributeProto &attr_proto) {
   auto attr_name = attr_proto.name();
+  MS_LOG(WARNING)<<"********************************";
   switch (attr_proto.type()) {
+  MS_LOG(WARNING)<<"********************************";
     case mind_ir::AttributeProto_AttributeType_TENSORS: {
+  MS_LOG(WARNING)<<"********************************";
       mind_ir::TensorProto tensor_proto = attr_proto.tensors(0);
       if (tensor_proto.has_raw_data()) {
+  MS_LOG(WARNING)<<"********************************";
         // For real tensor.
         tensor::TensorPtr tensor_info = GenerateTensorPtrFromTensorProto(tensor_proto);
+  MS_LOG(WARNING)<<"********************************";
         if (tensor_info == nullptr) {
+  MS_LOG(WARNING)<<"********************************";
           MS_LOG(ERROR) << "Failed to get the tensor for ValueNode.";
           return nullptr;
         }
+  MS_LOG(WARNING)<<"********************************";
         return tensor_info;
+  MS_LOG(WARNING)<<"********************************";
       } else if (tensor_proto.name() == kGraphInputQuantParam) {
+  MS_LOG(WARNING)<<"********************************";
         auto quantization_param_vector = GenerateQuantizationParam(tensor_proto);
+  MS_LOG(WARNING)<<"********************************";
         if (!quantization_param_vector.empty()) {
+  MS_LOG(WARNING)<<"********************************";
           return quantization_param_vector[0];
         }
+  MS_LOG(WARNING)<<"********************************";
       } else {
+  MS_LOG(WARNING)<<"********************************";
         // For data type.
         const int attr_tensor_type = tensor_proto.data_type();
+  MS_LOG(WARNING)<<"********************************";
         auto iter = kDefaultValueSwitchMap.find(attr_tensor_type);
+  MS_LOG(WARNING)<<"********************************";
         if (iter == kDefaultValueSwitchMap.end()) {
+  MS_LOG(WARNING)<<"********************************";
           MS_LOG(ERROR) << "Obtain ValueNode attr in type-form has not support input type: " << attr_tensor_type;
           return nullptr;
         }
+  MS_LOG(WARNING)<<"********************************";
         return TypeIdToType(iter->second);
       }
+  MS_LOG(WARNING)<<"********************************";
       MS_LOG(ERROR) << "Failed to get the tensor for value.";
       return nullptr;
     }
+  MS_LOG(WARNING)<<"********************************";
     case mind_ir::AttributeProto_AttributeType_NONE: {
+  MS_LOG(WARNING)<<"********************************";
       return kNone;
     }
     case mind_ir::AttributeProto_AttributeType_TUPLE:
     case mind_ir::AttributeProto_AttributeType_LIST: {
+  MS_LOG(WARNING)<<"********************************";
       auto sequence_value = ObtainValueInSequenceForm(attr_proto);
+  MS_LOG(WARNING)<<"********************************";
       if (sequence_value == nullptr) {
+  MS_LOG(WARNING)<<"********************************";
         MS_LOG(ERROR) << "Failed to get sequence value for " << attr_name;
         return nullptr;
       }
+  MS_LOG(WARNING)<<"********************************";
       return sequence_value;
     }
     case mind_ir::AttributeProto_AttributeType_DICT: {
+  MS_LOG(WARNING)<<"********************************";
       auto dict_value = ObtainValueInDictionaryForm(attr_proto);
+  MS_LOG(WARNING)<<"********************************";
       if (dict_value == nullptr) {
+  MS_LOG(WARNING)<<"********************************";
         MS_LOG(ERROR) << "Failed to get dictionary value for " << attr_name;
         return nullptr;
       }
+  MS_LOG(WARNING)<<"********************************";
       return dict_value;
     }
     case mind_ir::AttributeProto_AttributeType_FUNCTOR: {
+  MS_LOG(WARNING)<<"********************************";
       auto functor_value = GenerateFunctorValue(attr_proto.functor());
+  MS_LOG(WARNING)<<"********************************";
       if (functor_value == nullptr) {
+  MS_LOG(WARNING)<<"********************************";
         MS_LOG(ERROR) << "Failed to get functor value for " << attr_name;
         return nullptr;
       }
+  MS_LOG(WARNING)<<"********************************";
       return functor_value;
     }
     case mind_ir::AttributeProto_AttributeType_GRAPH: {
+  MS_LOG(WARNING)<<"********************************";
       auto graph_value = GenerateFuncGraphValue(attr_proto.g());
+  MS_LOG(WARNING)<<"********************************";
       if (graph_value == nullptr) {
+  MS_LOG(WARNING)<<"********************************";
         MS_LOG(ERROR) << "Failed to get graph value for " << attr_name;
         return nullptr;
       }
       return graph_value;
     }
     default: {
+  MS_LOG(WARNING)<<"********************************";
       ValuePtr value = ObtainCNodeAttrInSingleScalarForm(attr_proto);
+  MS_LOG(WARNING)<<"********************************";
       if (value == nullptr) {
         MS_LOG(ERROR) << "Can not get the value for attr: " << attr_name;
         return nullptr;
@@ -1269,30 +1306,49 @@ bool MSANFModelParser::ObtainCNodeAttrInTensorForm(const PrimitivePtr &prim,
 
 bool MSANFModelParser::SetPrimitiveAttrWithType(const PrimitivePtr &prim, const mind_ir::AttributeProto &attr_proto) {
   MS_EXCEPTION_IF_NULL(prim);
+  MS_LOG(WARNING)<<"********************************";
   const std::string &attr_name = attr_proto.name();
+  MS_LOG(WARNING)<<"********************************";
   auto value = GetValueFromAttributeProto(attr_proto);
+  MS_LOG(WARNING)<<"********************************";
   if (value == nullptr) {
+  MS_LOG(WARNING)<<"********************************";
     MS_LOG(ERROR) << "Failed to get value from proto.\n proto info:" << attr_proto.name();
+  MS_LOG(WARNING)<<"********************************";
     return false;
   }
+  MS_LOG(WARNING)<<"********************************";
   const std::string &op_type = prim->name();
+  MS_LOG(WARNING)<<"********************************";
   if (is_kernel_graph_) {
+  MS_LOG(WARNING)<<"********************************";
     (void)prim->AddAttr(attr_name, value);
+  MS_LOG(WARNING)<<"********************************";
     return true;
   }
+  MS_LOG(WARNING)<<"********************************";
   CheckAndConvertUtils::ConvertAttrValueInLoad(op_type, attr_name, &value);
   // Compatible with older versions.
+  MS_LOG(WARNING)<<"********************************";
   if (op_type == "HistogramFixedWidth" && attr_name == "dtype" && value->isa<StringImm>()) {
+  MS_LOG(WARNING)<<"********************************";
     auto str_dtype = GetValue<std::string>(value);
+  MS_LOG(WARNING)<<"********************************";
     if (str_dtype == "int32") {
+  MS_LOG(WARNING)<<"********************************";
       int64_t index = 3;
+  MS_LOG(WARNING)<<"********************************";
       (void)prim->AddAttr(attr_name, MakeValue<int64_t>(index));
+  MS_LOG(WARNING)<<"********************************";
     }
+  MS_LOG(WARNING)<<"********************************";
     MS_EXCEPTION(NotSupportError)
       << "The primtive[HistogramFixedWidth] not supported only support attribute[dtype] is 'int32',but got"
       << value->ToString();
   }
+  MS_LOG(WARNING)<<"********************************";
   (void)prim->AddAttr(attr_name, value);
+  MS_LOG(WARNING)<<"********************************";
   return true;
 }
 
