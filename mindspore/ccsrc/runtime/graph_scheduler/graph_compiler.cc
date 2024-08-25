@@ -671,21 +671,15 @@ bool GraphCompiler::CompileGraphForKernelRunModeUseCache(const FuncGraphPtr &fun
   }
   const auto &context = MsContext::GetInstance();
   auto post_compile = [this, device_context, context](const KernelGraphPtr &graph) {
-    
-  for(const auto &kernel : graph->execution_order()){
-    MS_LOG(WARNING)<<"Execution order 6 compile:"<<kernel->fullname_with_scope();
-  }
     use_cache_to_compile_graph_ = true;
     // Create event before create kernelmod
     device_context->GetKernelExecutor(false)->CreateEventForCache(graph);
     PROF_START(CreateKernel);
-    for(const auto &kernel : graph->execution_order()){
-    MS_LOG(WARNING)<<"Execution order before create kernel:"<<kernel->fullname_with_scope();
+    MS_LOG(WARNING)<<"Execution order size:"<<execution_order.size()<<" for graph:"<<graph->ToString();
+    for(const auto &kernel : graph->execution_order()) {
+      MS_LOG(WARNING)<<"Execution order 1 for graph:"<<graph->ToString()<<" kernel:"<<kernel->fullname_with_scope();
     }
     device_context->GetKernelExecutor(false)->CreateKernel(graph->execution_order());
-    for(const auto &kernel : graph->execution_order()){
-    MS_LOG(WARNING)<<"Execution order after create kernel:"<<kernel->fullname_with_scope();
-    }
     PROF_END(CreateKernel);
 #ifdef WITH_BACKEND
     if (!graph->is_from_single_op()) {
@@ -720,9 +714,6 @@ bool GraphCompiler::CompileGraphForKernelRunModeUseCache(const FuncGraphPtr &fun
     }
 #endif
     graph->EnableRuntimeCache();
-    for(const auto &kernel : graph->execution_order()){
-    MS_LOG(WARNING)<<"Execution order after compile:"<<kernel->fullname_with_scope();
-    }
   };
   if(func_graph->func_graphs_used_total().empty() || graphs.size()==1){
     MS_LOG(WARNING)<<"Compie Single backend graph for:"<<func_graph->ToString();
@@ -734,6 +725,10 @@ bool GraphCompiler::CompileGraphForKernelRunModeUseCache(const FuncGraphPtr &fun
       post_compile(graph);
     }
   }
+    MS_LOG(WARNING)<<"Execution order size:"<<execution_order.size()<<" for graph:"<<graph->ToString();
+    for(const auto &kernel : graph->execution_order()) {
+      MS_LOG(WARNING)<<"Execution order 2 for graph:"<<graph->ToString()<<" kernel:"<<kernel->fullname_with_scope();
+    }
   MS_LOG(INFO) << "Status record: end use cache to compile graph kbk for: " << func_graph->ToString();
   return true;
 }
