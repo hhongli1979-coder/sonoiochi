@@ -425,7 +425,6 @@ ValuePtr MSANFModelParser::GetValueFromAttributeProto(const mind_ir::AttributePr
   auto attr_name = attr_proto.name();
   MS_LOG(WARNING)<<"********************************";
   switch (attr_proto.type()) {
-  MS_LOG(WARNING)<<"********************************";
     case mind_ir::AttributeProto_AttributeType_TENSORS: {
   MS_LOG(WARNING)<<"********************************";
       mind_ir::TensorProto tensor_proto = attr_proto.tensors(0);
