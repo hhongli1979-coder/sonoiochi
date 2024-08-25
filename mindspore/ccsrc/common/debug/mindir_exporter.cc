@@ -27,6 +27,7 @@
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "mindspore/ops/op_def/structure_ops.h"
 #include "include/common/utils/compile_cache_context.h"
+#include "pipeline/jit/ps/static_analysis/async_eval_result.h"
 
 namespace {
 using mindspore::CNodePtr;
@@ -120,6 +121,9 @@ bool IrExportBuilder::SetAbstractFuncToAttributeProto(const abstract::AbstractBa
     auto node_ptr = abstract->cast<abstract::PartialAbstractClosurePtr>()->node();
     MS_EXCEPTION_IF_NULL(node_ptr);
     attr_proto->set_s(GetUniqueNodeName(node_ptr));
+  } else if (abstract->isa<abstract::AsyncAbstractFuncAtom>()) {
+    auto real_abstract = abstract->cast<abstract::AbstractFunctionPtr>()->GetUnique();
+    return SetAbstractFuncToAttributeProto(real_abstract, attr_proto);
   } else if (abstract->isa<abstract::AbstractFuncUnion>()) {
     attr_proto->set_type(mind_ir::AttributeProto_AttributeType_UNIONFUNCCLOSURE);
     auto visit_func = [this, &attr_proto](const abstract::AbstractFuncAtomPtr &poss) {
@@ -1207,6 +1211,10 @@ bool IrExportBuilder::BuildCNode(const CNodePtr &node, mind_ir::GraphProto *cons
   node_proto->set_domain(node->fullname_with_scope());
   AnfNodePtr op = node->input(0);
   std::string type_name = GetOpTypeName(op);
+  if(IsValueNode<FuncGraph>(node->input(0))){
+  std::string aa_name = GetUniqueNodeName(node->input(0));
+  node->input(0)->set_user_data<std::string>(kUniqueCacheName, std::make_shared<std::string>(aa_name));
+  }
   if (type_name.empty()) {
     MS_LOG(ERROR) << "Get op type name for " << op->DebugString() << " failed.";
     return false;

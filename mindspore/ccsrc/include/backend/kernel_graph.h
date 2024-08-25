@@ -205,6 +205,12 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   // get front anf by backend anf
   AnfNodePtr GetFrontAnfByBackendAnf(const AnfNodePtr &backend_anf) const;
   const mindspore::HashMap<AnfNodePtr, AnfNodePtr> &backend_front_anf_map() const { return backend_front_anf_map_; }
+  const mindspore::HashMap<AnfNodePtr, AnfWithOutIndex> tuple_backend_front_anf_index_map() const {
+    return tuple_backend_front_anf_index_map_;
+  }
+  void set_tuple_backend_front_anf_index_map(const mindspore::HashMap<AnfNodePtr, AnfWithOutIndex> &tuple_backend_front_anf_index_map) {
+    tuple_backend_front_anf_index_map_ = tuple_backend_front_anf_index_map;
+  }
   // check backend node whether exist in map
   bool BackendNodeExistInFrontBackendMap(const AnfNodePtr &backend_anf);
   // get value node by tensor
