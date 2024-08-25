@@ -2917,7 +2917,10 @@ std::vector<KernelGraphPtr> KernelGraphMgr::ConstructKernelGraph(std::vector<Ker
     all_out_graph->push_back(kernel_graph);
     const auto &graph_name = kernel_graph->ToString();
     if (!model_json.contains(graph_name)) {
-      MS_LOG(EXCEPTION) << "Load graph " << graph_name << " from json failed.";
+      for (auto iter = model_json.begin(); iter != model_json.end(); ++iter) {
+        MS_LOG(WARNING)<<"Json contain key:"<<iter.key();
+      }
+      MS_LOG(EXCEPTION) << "Load graph " << graph_name << " from json failed, json.";
     }
     auto &graph_json = model_json[graph_name];
     if (!graph_json.contains(kCorrespondFrontendGraph)) {
