@@ -727,7 +727,6 @@ constexpr auto kDeviceName = "device_name";
 constexpr auto kDeviceId = "device_id";
 constexpr auto kIsRootGraph = "CompileCacheFuncGraph";
 constexpr auto kMsExcutionMode = "ms_excution_mode";
-constexpr auto kUniqueCacheName = "UniqueCacheName";
 constexpr auto kControlNodeCache = "ControlNodeCache";
 constexpr auto kTupleBackendFrontAnfIndex = "tuple_backend_front_anf_index_map";
 constexpr auto kKernelGraphNum = "kernel_graph_num";
