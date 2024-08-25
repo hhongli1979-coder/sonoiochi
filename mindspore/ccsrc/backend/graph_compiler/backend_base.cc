@@ -490,13 +490,12 @@ void BuildSymbolEngine(const FuncGraphPtr &func_graph, device::RunMode run_mode)
 }  // namespace
 
 bool MindRTBackendBase::CompileGraphsByKbkCache(const FuncGraphPtr &func_graph, DeviceContext *device_context) {
+  MS_EXCEPTION_IF_NULL(graph_compiler_);
   if (graph_compiler_->CompileGraphForKernelRunModeUseCache(func_graph, device_context)) {
-    MS_LOG(WARNING) << "Status record: use backend compile cache.";
     bool isLoadControlNode = LoadControlNode();
     if (!isLoadControlNode) {
       return false;
     }
-    MS_LOG(WARNING) << "Status record: Load control node backend cache success, End to use backend compile cache.";
     return true;
   }
   return false;
@@ -711,6 +710,55 @@ bool MindRTBackendBase::LoadControlNode() {
   return true;
 }
 
+namespace {
+bool UseCacheToCompileGraphKBK(const FuncGraphPtr &func_graph, const device::DeviceType &device_type) {
+  if (!CompileCacheEnable()) {
+    return false;
+  }
+  if (!common::IsEnableRuntimeConfig(common::kRuntimeCache)) {
+    return false;
+  }
+  auto &context = CompileCacheContext::GetInstance();
+  if (context.FrontGraph() != func_graph) {
+    return false;
+  }
+  if (device_type != device::DeviceType::kAscend) {
+    return false;
+  }
+  if (!context.UseCompileCache()) {
+    return false;
+  }
+  return true;
+}
+
+bool ExportCompileCacheKBK(const FuncGraphPtr &func_graph, const device::DeviceType &device_type) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  if (!CompileCacheEnable()) {
+    MS_LOG(WARNING)<<"Compile cache: disable by compile cache config.";
+    return false;
+  }
+  if (!common::IsEnableRuntimeConfig(common::kRuntimeCache)) {
+    return false;
+  }
+  auto &context = CompileCacheContext::GetInstance();
+  if (context.FrontGraph() != func_graph) {
+    MS_LOG(WARNING)<<"Compile cache: disable by funcgraph:"<<func_graph->ToString()
+    <<" context front graph:"<<(context.FrontGraph()==nullptr?"null":context.FrontGraph()->ToString());
+    return false;
+  }
+  if (device_type != device::DeviceType::kAscend) {
+    MS_LOG(WARNING)<<"Compile cache: disable by device type:"<<device_type;
+    return false;
+  }
+  if (context.UseCompileCache()) {
+    
+    MS_LOG(WARNING)<<"Compile cache: disable by compile cache context.";
+    return false;
+  }
+  return true;
+}
+}
+
 const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph) {
   WaitTaskFinish();
   MS_EXCEPTION_IF_NULL(graph_compiler_);
@@ -758,8 +806,11 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
   func_graph_to_kernel_graph_ids_.clear();
   control_nodes_.clear();
 
-  bool use_kbk_compile_cache = CompileGraphsByKbkCache(func_graph, device_context);
-  if (!use_kbk_compile_cache) {
+  bool use_kbk_compile_cache = false;
+  if (UseCacheToCompileGraphKBK(func_graph, device_context->GetDeviceType())) {
+    use_kbk_compile_cache = CompileGraphsByKbkCache(func_graph, device_context);
+  }
+  if(!use_kbk_compile_cache) {
     // Current only ascend do need do checkout in PartitionGraph
     bool all_support = device_context->PartitionGraph(func_graph);
     PROF_START(CompileSubGraph);
@@ -779,18 +830,9 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
       CompileSubGraph(func_graph);
     }
     PROF_END(CompileSubGraph);
-
-    std::vector<KernelGraphPtr> graphs;
-    for (const auto &pair : graph_id_to_device_context_) {
-      (void)graphs.emplace_back(graph_compiler_->Fetch(pair.first));
-    }
-    MS_LOG(WARNING) << "Start cache backend kernel graph.";
-    graph_compiler_->CacheGraphKbk(graphs);
-    MS_LOG(WARNING) << "End cache backend kernel graph.";
   }
 
-if(common::GetEnv("CNM") == "1") {
-  if (!use_kbk_compile_cache) {
+  if (ExportCompileCacheKBK(func_graph, device_context->GetDeviceType()) && !use_kbk_compile_cache) {
     std::vector<KernelGraphPtr> graphs;
     for (const auto &pair : graph_id_to_device_context_) {
       (void)graphs.emplace_back(graph_compiler_->Fetch(pair.first));
@@ -805,7 +847,7 @@ if(common::GetEnv("CNM") == "1") {
     }
     MS_LOG(WARNING) << "End cache backend kernel graph.";
   }
-}
+
   // Construct the graph compiler info.
   auto graph_compiler_info = ConstructGraphCompilerInfo(root_graph);
   MS_LOG(WARNING) << "Status record: construct the graph compiler info.";

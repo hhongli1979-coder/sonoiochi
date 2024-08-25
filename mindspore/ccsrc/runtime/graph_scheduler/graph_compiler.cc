@@ -120,53 +120,6 @@ bool UseCacheToCompileGraph(const FuncGraphPtr &func_graph, const device::Device
   return true;
 }
 
-bool UseCacheToCompileGraphKBK(const FuncGraphPtr &func_graph, const device::DeviceType &device_type) {
-  if (!CompileCacheEnable()) {
-    return false;
-  }
-  if (!common::IsEnableRuntimeConfig(common::kRuntimeCache)) {
-    return false;
-  }
-  auto &context = CompileCacheContext::GetInstance();
-  if (context.FrontGraph() != func_graph) {
-    return false;
-  }
-  if (device_type != device::DeviceType::kAscend) {
-    return false;
-  }
-  if (!context.UseCompileCache()) {
-    return false;
-  }
-  return true;
-}
-
-bool ExportCompileCacheKBK(const FuncGraphPtr &func_graph, const device::DeviceType &device_type) {
-  MS_EXCEPTION_IF_NULL(func_graph);
-  if (!CompileCacheEnable()) {
-    MS_LOG(WARNING)<<"Compile cache: disable by compile cache config.";
-    return false;
-  }
-  if (!common::IsEnableRuntimeConfig(common::kRuntimeCache)) {
-    return false;
-  }
-  auto &context = CompileCacheContext::GetInstance();
-  if (context.FrontGraph() != func_graph) {
-    MS_LOG(WARNING)<<"Compile cache: disable by funcgraph:"<<func_graph->ToString()
-    <<" context front graph:"<<(context.FrontGraph()==nullptr?"null":context.FrontGraph()->ToString());
-    return false;
-  }
-  if (device_type != device::DeviceType::kAscend) {
-    MS_LOG(WARNING)<<"Compile cache: disable by device type:"<<device_type;
-    return false;
-  }
-  if (context.UseCompileCache()) {
-    
-    MS_LOG(WARNING)<<"Compile cache: disable by compile cache context.";
-    return false;
-  }
-  return true;
-}
-
 bool ExportCompileCache(const FuncGraphPtr &func_graph, const device::DeviceType &device_type) {
   if (!EnableBackendCompileCache(func_graph, device_type)) {
     return false;
@@ -485,15 +438,6 @@ void RecursiveSetRunMode(const KernelGraphPtr &graph, std::set<KernelGraphPtr> *
     RecursiveSetRunMode(child_graph_ptr, memo);
   }
 }
-
-bool UpdateCacheFlag(const FuncGraphPtr &func_graph, const DeviceContext *device_context) {
-  MS_EXCEPTION_IF_NULL(func_graph);
-  MS_EXCEPTION_IF_NULL(device_context);
-  if (ExportCompileCacheKBK(func_graph, device_context->GetDeviceType())) {
-    return true;
-  }
-  return false;
-}
 }  // namespace
 
 GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment,
@@ -711,20 +655,13 @@ KernelGraphPtr GraphCompiler::ConstructKernelGraphForGraphRunMode(const FuncGrap
 }
 
 void GraphCompiler::CacheGraphKbk(const std::vector<KernelGraphPtr> &graphs) {
-  if (export_kbk_compile_cache_) {
     session_->CacheKernelGraph(graphs);
-  }
 }
 
 bool GraphCompiler::CompileGraphForKernelRunModeUseCache(const FuncGraphPtr &func_graph,
                                                                              const DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(session_);
   MS_EXCEPTION_IF_NULL(func_graph);
-  const auto &context = MsContext::GetInstance();
-  if (!UseCacheToCompileGraphKBK(func_graph, device_context->GetDeviceType())) {
-    export_kbk_compile_cache_ = UpdateCacheFlag(func_graph, device_context);
-    return false;
-  }
   MS_LOG(INFO) << "Status record: start use cache to compile graph kbk.";
   std::vector<KernelGraphPtr> all_graphs;
   auto graphs = session_->ConstructKernelGraph(&all_graphs);
@@ -732,6 +669,7 @@ bool GraphCompiler::CompileGraphForKernelRunModeUseCache(const FuncGraphPtr &fun
     MS_LOG(ERROR)<<"Invalid compile cache for:"<<func_graph->ToString();
     return false;
   }
+  const auto &context = MsContext::GetInstance();
   auto post_compile = [this, device_context, context](const KernelGraphPtr &graph) {
     use_cache_to_compile_graph_ = true;
     // Create event before create kernelmod
