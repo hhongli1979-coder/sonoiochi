@@ -680,6 +680,10 @@ bool GraphCompiler::CompileGraphForKernelRunModeUseCache(const FuncGraphPtr &fun
       MS_LOG(WARNING)<<"Execution order 1 for graph:"<<graph->ToString()<<" kernel:"<<kernel->fullname_with_scope();
     }
     device_context->GetKernelExecutor(false)->CreateKernel(graph->execution_order());
+    MS_LOG(WARNING)<<"Execution order size:"<<graph->execution_order().size()<<" for graph:"<<graph->ToString();
+    for(const auto &kernel : graph->execution_order()) {
+      MS_LOG(WARNING)<<"Execution order 2 for graph:"<<graph->ToString()<<" kernel:"<<kernel->fullname_with_scope();
+    }
     PROF_END(CreateKernel);
 #ifdef WITH_BACKEND
     if (!graph->is_from_single_op()) {
@@ -717,7 +721,7 @@ bool GraphCompiler::CompileGraphForKernelRunModeUseCache(const FuncGraphPtr &fun
     
     MS_LOG(WARNING)<<"Execution order size:"<<graph->execution_order().size()<<" for graph:"<<graph->ToString();
     for(const auto &kernel : graph->execution_order()) {
-      MS_LOG(WARNING)<<"Execution order 2 for graph:"<<graph->ToString()<<" kernel:"<<kernel->fullname_with_scope();
+      MS_LOG(WARNING)<<"Execution order 3 for graph:"<<graph->ToString()<<" kernel:"<<kernel->fullname_with_scope();
     }
   };
   if(func_graph->func_graphs_used_total().empty() || graphs.size()==1){

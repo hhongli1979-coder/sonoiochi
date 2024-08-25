@@ -943,13 +943,39 @@ void GeKernelExecutor::CreateKernel(const std::vector<CNodePtr> &nodes) const {
   MS_LOG(DEBUG) << "Status record: start create kernel.";
   profiler::CollectHostInfo("Ascend", "CreateKernel", "CreateGeKernel", 1, 0, 0);
   PROF_START(create_kernel);
+  
+  MS_LOG(WARNING)<<"Execution order size:"<<nodes.size()<<" forgraph:"<<kernel_graph->ToString();
+  for(const auto &kernel : nodes) {
+    MS_LOG(WARNING)<<"Execution order 2.1 for graph:"<<kernel_graph->ToString()<<" kernel:"<<kernel->fullname_with_scope();
+  }
+  
   SetKernelInfoBeforeCreateKernel(nodes);
+    MS_LOG(WARNING)<<"Execution order size:"<<nodes.size()<<" forgraph:"<<kernel_graph->ToString();
+  for(const auto &kernel : nodes) {
+    MS_LOG(WARNING)<<"Execution order 2.2 for graph:"<<kernel_graph->ToString()<<" kernel:"<<kernel->fullname_with_scope();
+  }
   auto ret = GenerateKernelMod(nodes, graph_executor_);
+    MS_LOG(WARNING)<<"Execution order size:"<<nodes.size()<<" forgraph:"<<kernel_graph->ToString();
+  for(const auto &kernel : nodes) {
+    MS_LOG(WARNING)<<"Execution order 2.3 for graph:"<<kernel_graph->ToString()<<" kernel:"<<kernel->fullname_with_scope();
+  }
   if (!ret) {
     MS_LOG(EXCEPTION) << "Kernel build error.";
   }
   GEGraphOptimization::GetInstance().OptimizeACLGraphAfterCreateKernel(kernel_graph);
+    MS_LOG(WARNING)<<"Execution order size:"<<nodes.size()<<" forgraph:"<<kernel_graph->ToString();
+  for(const auto &kernel : nodes) {
+    MS_LOG(WARNING)<<"Execution order 2.3 for graph:"<<kernel_graph->ToString()<<" kernel:"<<kernel->fullname_with_scope();
+  }
+    MS_LOG(WARNING)<<"Execution order size:"<<nodes.size()<<" forgraph:"<<kernel_graph->ToString();
+  for(const auto &kernel : nodes) {
+    MS_LOG(WARNING)<<"Execution order 2.4 for graph:"<<kernel_graph->ToString()<<" kernel:"<<kernel->fullname_with_scope();
+  }
   OptimizeExecutionOrder(NOT_NULL(func_graph));
+  MS_LOG(WARNING)<<"Execution order size:"<<nodes.size()<<" forgraph:"<<kernel_graph->ToString();
+  for(const auto &kernel : nodes) {
+    MS_LOG(WARNING)<<"Execution order 2.5 for graph:"<<kernel_graph->ToString()<<" kernel:"<<kernel->fullname_with_scope();
+  }
   PROF_END(create_kernel);
   profiler::CollectHostInfo("Ascend", "CreateKernel", "CreateGeKernel", 1, 0, 1);
   MS_LOG(DEBUG) << "Status record: end create kernel.";
