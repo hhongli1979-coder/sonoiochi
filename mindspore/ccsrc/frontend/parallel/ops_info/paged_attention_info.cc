@@ -19,14 +19,18 @@
 
 namespace mindspore {
 namespace parallel {
-// PagedAttention has 5 inputs
-// query:         (batch, seq_len, hidden_size)
-// key_cache:     (block_size, num_blocks, num_head, head_dim)
-// value_cache:   (block_size, num_blocks, num_head, head_dim)
-// block_tables:  (batch, max_num_block_per_batch)
-// context_lens:  (batch * seq_len)
+// PagedAttention has 9 inputs
+// query:           (batch, seq_len, hidden_size)
+// key_cache:       (block_size, num_blocks, num_head, head_dim)
+// value_cache:     (block_size, num_blocks, num_head, head_dim)
+// block_tables:    (batch, max_num_block_per_batch)
+// context_lens:    (batch * seq_len)
+// antiquant_scale: (2, num_head * head_dim)
+// antiquant_offset:(2, num_head * head_dim)
+// attn_mask:       (num_tokens, max_kv_seq_len)
+// q_seq_lens:      (batch, )
 // ------------------------------
-// output:        (batch, seq_len, hidden_size)
+// output:          (batch, seq_len, hidden_size)
 
 // split strategy
 // num_blocks is not able to split
@@ -107,6 +111,8 @@ Status PagedAttentionInfo::InferTensorMap() {
   Shape block_tensor_map{4, -1};
   Shape context_tensor_map{-1};
   Shape antiquant_tensor_map{-1, 0};
+  Shape attn_mask_tensor_map{-1, -1};
+  Shape qlen_tensor_map{-1};
 
   inputs_tensor_map_.emplace_back(query_tensor_map);
   inputs_tensor_map_.emplace_back(cache_tensor_map);
@@ -114,9 +120,14 @@ Status PagedAttentionInfo::InferTensorMap() {
   inputs_tensor_map_.emplace_back(block_tensor_map);
   inputs_tensor_map_.emplace_back(context_tensor_map);
   constexpr size_t antiquant_input_size = 7;
-  if (strategy()->GetInputDim().size() == antiquant_input_size) {
+  if (strategy()->GetInputDim().size() >= antiquant_input_size) {
     inputs_tensor_map_.emplace_back(antiquant_tensor_map);
     inputs_tensor_map_.emplace_back(antiquant_tensor_map);
+  }
+  constexpr size_t lookahead_input_size = 9;
+  if (strategy()->GetInputDim().size() >= lookahead_input_size) {
+    inputs_tensor_map_.emplace_back(attn_mask_tensor_map);
+    inputs_tensor_map_.emplace_back(qlen_tensor_map);
   }
   Shape out_tensor_map{4, 1, 0};
   outputs_tensor_map_.emplace_back(out_tensor_map);
