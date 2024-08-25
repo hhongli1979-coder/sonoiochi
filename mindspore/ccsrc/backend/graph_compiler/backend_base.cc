@@ -728,6 +728,11 @@ bool UseCacheToCompileGraphKBK(const FuncGraphPtr &func_graph, const device::Dev
   if (!context.UseCompileCache()) {
     return false;
   }
+  auto context_ptr = MsContext::GetInstance();
+  if(context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
+    MS_LOG(WARNING)<<"Dump compile cache: disable by not graph execution mode.";
+    return false;
+  }
   return true;
 }
 
@@ -751,8 +756,12 @@ bool ExportCompileCacheKBK(const FuncGraphPtr &func_graph, const device::DeviceT
     return false;
   }
   if (context.UseCompileCache()) {
-    
     MS_LOG(WARNING)<<"Compile cache: disable by compile cache context.";
+    return false;
+  }
+  auto context_ptr = MsContext::GetInstance();
+  if(context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
+    MS_LOG(WARNING)<<"Compile cache: disable by not graph execution mode.";
     return false;
   }
   return true;
