@@ -962,6 +962,8 @@ void GeKernelExecutor::CreateKernel(const std::vector<CNodePtr> &nodes) const {
   if (!ret) {
     MS_LOG(EXCEPTION) << "Kernel build error.";
   }
+  
+  if (!kernel_graph->is_from_cache()){
   GEGraphOptimization::GetInstance().OptimizeACLGraphAfterCreateKernel(kernel_graph);
     MS_LOG(WARNING)<<"Execution order size:"<<nodes.size()<<" forgraph:"<<kernel_graph->ToString();
   for(const auto &kernel : nodes) {
@@ -971,7 +973,6 @@ void GeKernelExecutor::CreateKernel(const std::vector<CNodePtr> &nodes) const {
   for(const auto &kernel : nodes) {
     MS_LOG(WARNING)<<"Execution order 2.4 for graph:"<<kernel_graph->ToString()<<" kernel:"<<kernel->fullname_with_scope();
   }
-  if (!kernel_graph->is_from_cache()){
   OptimizeExecutionOrder(NOT_NULL(func_graph));
   }
   MS_LOG(WARNING)<<"Execution order size:"<<nodes.size()<<" forgraph:"<<kernel_graph->ToString();
