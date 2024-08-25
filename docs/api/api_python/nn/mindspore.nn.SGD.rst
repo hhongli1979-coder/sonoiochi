@@ -5,7 +5,7 @@ mindspore.nn.SGD
 
     随机梯度下降的实现。动量可选。
 
-    SGD相关介绍参见 `SGD <https://en.wikipedia.org/wiki/Stochastic_gradient_dencent>`_ 。
+    SGD相关介绍参见 `SGD <https://en.wikipedia.org/wiki/Stochastic_gradient_descent>`_ 。
 
     Nesterov动量公式参见论文 `On the importance of initialization and momentum in deep learning <http://proceedings.mlr.press/v28/sutskever13.html>`_ 。
 
