@@ -2779,6 +2779,7 @@ std::vector<KernelGraphPtr> KernelGraphMgr::ConstructMultiKernelGraphByCache(
     auto kernel_graph = std::make_shared<KernelGraph>();
     MS_EXCEPTION_IF_NULL(kernel_graph);
     kernel_graph->set_graph_id(graph_json[kGraphId]);
+    kernel_graph->set_is_from_cache(true);
     ++graph_sum_;
     graphs_[graph_json[kGraphId]] = kernel_graph;
     all_out_graph.push_back(kernel_graph);
@@ -2916,6 +2917,7 @@ std::vector<KernelGraphPtr> KernelGraphMgr::ConstructKernelGraph(std::vector<Ker
       continue;
     }
     auto kernel_graph = NewKernelGraph();
+    kernel_graph->set_is_from_cache(true);
     all_out_graph->push_back(kernel_graph);
     const auto &graph_name = kernel_graph->ToString();
     if (!model_json.contains(graph_name)) {
