@@ -527,12 +527,17 @@ ValuePtr MSANFModelParser::GetValueFromAttributeProto(const mind_ir::AttributePr
       ValuePtr value = ObtainCNodeAttrInSingleScalarForm(attr_proto);
   MS_LOG(WARNING)<<"********************************";
       if (value == nullptr) {
+  MS_LOG(WARNING)<<"********************************";
         MS_LOG(ERROR) << "Can not get the value for attr: " << attr_name;
+  MS_LOG(WARNING)<<"********************************";
         return nullptr;
+  MS_LOG(WARNING)<<"********************************";
       }
+  MS_LOG(WARNING)<<"********************************"<<value->ToString();
       return value;
     }
   }
+  MS_LOG(WARNING)<<"********************************";
 }
 
 FuncGraphPtr MSANFModelParser::GenerateFuncGraphValue(const mind_ir::GraphProto &graph_proto) {
