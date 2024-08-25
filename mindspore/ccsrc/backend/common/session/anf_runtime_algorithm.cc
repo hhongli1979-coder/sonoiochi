@@ -2438,6 +2438,7 @@ std::vector<size_t> AnfRuntimeAlgorithm::GetLaunchIgnoredInputAddressIdx(const A
   for (size_t input_idx = 0; input_idx < input_num; ++input_idx) {
     if (std::find(launch_ignored_input_idx.begin(), launch_ignored_input_idx.end(), input_idx) !=
         launch_ignored_input_idx.end()) {
+      ignored_input_addresses.emplace_back(input_idx);
       continue;
     }
 
