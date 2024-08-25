@@ -2896,9 +2896,16 @@ std::vector<KernelGraphPtr> KernelGraphMgr::ConstructMultiKernelGraphByCache(con
   return all_out_graph;
 }
 
-std::vector<KernelGraphPtr> KernelGraphMgr::ConstructSingleKernelGraphByCache(const nlohmann::json &model_json) {
+std::vector<KernelGraphPtr> KernelGraphMgr::ConstructSingleKernelGraphByCache(
+  const nlohmann::json &model_json, std::vector<KernelGraphPtr> *all_out_graph) {
   // construct kernel graph and its params that exist correspond frontend param
   auto &context = CompileCacheContext::GetInstance();
+  auto frontend_graph = context.FrontGraph();
+  if (!frontend_graph) {
+    MS_LOG(EXCEPTION) << "The frontend graph is null";
+  }
+  auto cache_path = context.GetBackendGraphCachePath(frontend_graph);
+  std::string json_path = cache_path + kJsonSuffix;
   mindspore::HashMap<std::string, AnfNodePtr> name_to_node;
   (void)std::for_each(name_to_params_.begin(), name_to_params_.end(), [&name_to_node](const auto &ele) {
     if (!ele.second.expired()) {
@@ -3009,7 +3016,7 @@ std::vector<KernelGraphPtr> KernelGraphMgr::ConstructKernelGraph(std::vector<Ker
     return ConstructMultiKernelGraphByCache(model_json);
   }
   MS_LOG(INFO) << "Construct kernel graph by cache for single graph.";
-  return ConstructSingleKernelGraphByCache(model_json);
+  return ConstructSingleKernelGraphByCache(model_json, all_out_graph);
 }
 
 void KernelGraphMgr::SetInputNodeUsage(const KernelGraphPtr &graph, const FuncGraphManagerPtr &manager) const {
