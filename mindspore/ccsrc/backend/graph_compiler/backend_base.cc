@@ -677,7 +677,7 @@ bool MindRTBackendBase::LoadBackendInfo() {
         for (const auto &graph_ids_json : sub_func_graph_id_json) {
           std::vector<GraphId> graph_ids;
           (void)(std::transform(graph_ids_json.begin(), graph_ids_json.end(), std::back_inserter(graph_ids),
-                                [](const auto &graph_id) { return graph_id.get<GraphId>(); }));
+                                [](const nlohmann::json &graph_id) { return graph_id.get<GraphId>(); }));
           sub_graph_ids.push_back(graph_ids);
         }
 
