@@ -186,7 +186,11 @@ void GEGraphOptimization::OptimizeACLGraphAfterCreateKernel(const KernelGraphPtr
     graph->set_executable(false);
     MS_LOG(DEBUG) << "Status record: end optimize acl graph after create kernel. graph id: " << graph->graph_id();
   }
-  opt::AclAfterCreateKernel(graph);
+  if (!graph->is_from_cache()){
+    opt::AclAfterCreateKernel(graph);
+  } else {
+    MS_LOG(WARNING)<<"Compile cache skip optimize after create kernel.";
+  }
   MS_LOG(DEBUG) << "Status record: end optimize acl graph after create kernel. graph id: " << graph->graph_id();
 }
 
