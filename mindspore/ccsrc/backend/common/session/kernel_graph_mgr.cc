@@ -2764,6 +2764,7 @@ void UpdateDefaultParamForFrontParameter(const KernelGraphPtr &kernel_graph) {
 
 void LoadOtherInfoForKernelGraph(const nlohmann::json &graph_json, const KernelGraphPtr &kernel_graph) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
+  auto &context = CompileCacheContext::GetInstance();
   if (graph_json.contains(kBackendFrontAnfExt)) {
     for (const auto &front_node_name : graph_json[kBackendFrontAnfExt]) {
       auto front_node = context.FindFrontNodeByFrontName(front_node_name);
@@ -2895,7 +2896,7 @@ std::vector<KernelGraphPtr> KernelGraphMgr::ConstructMultiKernelGraphByCache(con
   return all_out_graph;
 }
 
-std::vector<KernelGraphPtr> ConstructSingleKernelGraphByCache(const nlohmann::json &model_json) {
+std::vector<KernelGraphPtr> KernelGraphMgr::ConstructSingleKernelGraphByCache(const nlohmann::json &model_json) {
   // construct kernel graph and its params that exist correspond frontend param
   auto &context = CompileCacheContext::GetInstance();
   mindspore::HashMap<std::string, AnfNodePtr> name_to_node;
