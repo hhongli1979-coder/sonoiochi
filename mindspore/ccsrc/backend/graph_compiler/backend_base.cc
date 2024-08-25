@@ -502,12 +502,14 @@ std::string GetUniqueNodeId(const AnfNodePtr &node, bool must_have_unique_name =
 
 bool MindRTBackendBase::CompileGraphsByKbkCache(const FuncGraphPtr &func_graph, DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(graph_compiler_);
+  MS_LOG(WARNING) << "Status record: Start load backend kernel graph.";
   if (!graph_compiler_->CompileGraphForKernelRunModeUseCache(func_graph, device_context)) {
     return false;
   }
   if (!LoadBackendInfo()) {
     return false;
   }
+  MS_LOG(WARNING) << "Status record: End load backend kernel graph.";
   return true;
 }
 
@@ -517,16 +519,16 @@ bool MindRTBackendBase::CacheCompileGraphs() {
   for (const auto &pair : graph_id_to_device_context_) {
     (void)graphs.emplace_back(graph_compiler_->Fetch(pair.first));
   }
-  MS_LOG(INFO) << "Start cache backend kernel graph.";
+  MS_LOG(WARNING) << "Status record: Start cache backend kernel graph.";
   graph_compiler_->CacheGraphKbk(graphs);
   bool is_dump_control_node_cache = DumpBackendInfo();
   if (is_dump_control_node_cache) {
-    MS_LOG(INFO) << "Dump Control Node cache success.";
+    MS_LOG(INFO) << "Dump control node cache success.";
   } else {
-    MS_LOG(INFO) << "Dump Control Node cache failed.";
+    MS_LOG(INFO) << "Dump control node cache failed.";
     return false;
   }
-  MS_LOG(INFO) << "End cache backend kernel graph.";
+  MS_LOG(WARNING) << "Status record: End cache backend kernel graph.";
   return true;
 }
 
@@ -735,7 +737,7 @@ bool EnableKBKCompileCache(const FuncGraphPtr &func_graph, const device::DeviceT
     MS_LOG(INFO) << "Disable backend compile cache by front config.";
     return false;
   }
-  if (!common::IsEnableRuntimeConfig(common::kRuntimeCache)) {
+  if (common::IsDisableRuntimeConfig(common::kRuntimeCache)) {
     MS_LOG(INFO) << "Disable backend compile cache by backend config.";
     return false;
   }
@@ -769,27 +771,27 @@ bool ExportCompileCacheKBK(const FuncGraphPtr &func_graph, const device::DeviceT
     MS_LOG(WARNING) << "Compile cache: disable by front compile cache config.";
     return false;
   }
-  if (!common::IsEnableRuntimeConfig(common::kRuntimeCache)) {
-    MS_LOG(WARNING) << "Compile cache: disable by backend compile cache config.";
+  if (common::IsDisableRuntimeConfig(common::kRuntimeCache)) {
+    MS_LOG(INFO) << "Compile cache: disable by backend compile cache config.";
     return false;
   }
   auto &context = CompileCacheContext::GetInstance();
   if (context.FrontGraph() != func_graph) {
-    MS_LOG(WARNING) << "Compile cache: disable by funcgraph:" << func_graph->ToString() << " context front graph:"
-                    << (context.FrontGraph() == nullptr ? "null" : context.FrontGraph()->ToString());
+    MS_LOG(INFO) << "Compile cache: disable by funcgraph:" << func_graph->ToString() << " context front graph:"
+                 << (context.FrontGraph() == nullptr ? "null" : context.FrontGraph()->ToString());
     return false;
   }
   if (device_type != device::DeviceType::kAscend) {
-    MS_LOG(WARNING) << "Compile cache: disable by device type:" << device_type;
+    MS_LOG(INFO) << "Compile cache: disable by device type:" << device_type;
     return false;
   }
   if (context.UseCompileCache()) {
-    MS_LOG(WARNING) << "Compile cache: disable by compile cache context.";
+    MS_LOG(INFO) << "Compile cache: disable by compile cache context.";
     return false;
   }
   auto context_ptr = MsContext::GetInstance();
   if (context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
-    MS_LOG(WARNING) << "Compile cache: disable by not graph execution mode.";
+    MS_LOG(INFO) << "Compile cache: disable by not graph execution mode.";
     return false;
   }
   return true;
@@ -869,7 +871,7 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
 
   // Construct the graph compiler info.
   auto graph_compiler_info = ConstructGraphCompilerInfo(root_graph);
-  MS_LOG(WARNING) << "Status record: construct the graph compiler info.";
+  MS_LOG(INFO) << "Status record: construct the graph compiler info.";
   MS_EXCEPTION_IF_NULL(graph_compiler_info);
   if ((ms_execution_mode_ == kGraphMode ||
        (ms_execution_mode_ == kPynativeMode && pynative::GraphAdapter::IsPynativeGeGraphSink(root_graph_))) &&
@@ -1902,9 +1904,6 @@ std::shared_ptr<GraphCompilerInfo> MindRTBackendBase::ConstructGraphCompilerInfo
   std::vector<DeviceContext *> device_contexts;
   std::string name = "kernel_graph";
   size_t graph_index = 0;
-  for (const auto &graph_id_to_context : graph_id_to_device_context_) {
-    MS_LOG(WARNING) << "graph_id_to_context.first: " << graph_id_to_context.first;
-  }
   for (const auto &graph_id_to_context : graph_id_to_device_context_) {
     (void)graphs.emplace_back(graph_compiler_->Fetch(graph_id_to_context.first));
     (void)device_contexts.emplace_back(graph_id_to_context.second);
