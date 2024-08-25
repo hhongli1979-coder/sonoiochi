@@ -671,6 +671,10 @@ bool GraphCompiler::CompileGraphForKernelRunModeUseCache(const FuncGraphPtr &fun
   }
   const auto &context = MsContext::GetInstance();
   auto post_compile = [this, device_context, context](const KernelGraphPtr &graph) {
+    
+  for(const auto &kernel : graph->execution_order()){
+    MS_LOG(WARNING)<<"Execution order 6 compile:"<<kernel->fullname_with_scope();
+  }
     use_cache_to_compile_graph_ = true;
     // Create event before create kernelmod
     device_context->GetKernelExecutor(false)->CreateEventForCache(graph);

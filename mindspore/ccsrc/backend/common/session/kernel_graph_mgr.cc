@@ -2566,13 +2566,20 @@ void HandleGraphComplexAttr(const mindspore::HashMap<GraphId, std::shared_ptr<Ke
   }else {
     MS_LOG(INFO)<<"Empty execution order in graph:"<<graph->ToString();
   }
+
   if (graph_json.contains(kCommSubGraphIds)) {
     const auto &comm_sub_grpah_ids_json = graph_json[kCommSubGraphIds];
     for (const auto &iter : comm_sub_grpah_ids_json) {
       graph->RecordNewCommSubGraphId(iter);
     }
+  }  
+  for(const auto &kernel : graph->execution_order()){
+    MS_LOG(WARNING)<<"Execution order 1 compile:"<<kernel->fullname_with_scope();
   }
   HandleAttrAboutOtherGraph(graphs, graph_json, graph);
+  for(const auto &kernel : graph->execution_order()){
+    MS_LOG(WARNING)<<"Execution order 2 compile:"<<kernel->fullname_with_scope();
+  }
   if (graph_json.contains(kInternalParameterToFrontNode)) {
     const auto &internal_parameter_to_front_node_json = graph_json[kInternalParameterToFrontNode];
     HashMap<AnfNodePtr, AnfWithOutIndex> internal_parameter_to_front_node;
@@ -2647,7 +2654,15 @@ void HandleGraphComplexAttr(const mindspore::HashMap<GraphId, std::shared_ptr<Ke
     graph->set_summary_nodes(summary_nodes);
   }
 #endif
+
+  for(const auto &kernel : graph->execution_order()){
+    MS_LOG(WARNING)<<"Execution order 3 compile:"<<kernel->fullname_with_scope();
+  }
   HandleSwitchInlineMaps(graph_json, graph);
+  
+  for(const auto &kernel : graph->execution_order()){
+    MS_LOG(WARNING)<<"Execution order 4 compile:"<<kernel->fullname_with_scope();
+  }
   MS_LOG(INFO) << "Handle graph " << graph->ToString() << " complex attr success.";
 }
 
@@ -2660,6 +2675,9 @@ bool KernelGraphMgr::ParseKernelGraphNodesAndAttrs(const nlohmann::json &model_j
     ParseSingleKernelGraphNodesAndAttrs(graph_json);
   }  
   
+  for(const auto &kernel : graph->execution_order()){
+    MS_LOG(WARNING)<<"Execution order 7 compile:"<<kernel->fullname_with_scope();
+  }
   if(model_json.contains(kIncludeNotCutAttrAnf)) {
     for (const auto &front_node_name : model_json[kIncludeNotCutAttrAnf]) {
       auto &context = CompileCacheContext::GetInstance();
@@ -2671,6 +2689,9 @@ bool KernelGraphMgr::ParseKernelGraphNodesAndAttrs(const nlohmann::json &model_j
       front_node->cast<CNodePtr>()->AddPrimalAttr(kAttrNotCut, MakeValue(true));
       MS_LOG(WARNING) << "Add not cut attr for front node:" << front_node->DebugString();
     }
+  }
+  for(const auto &kernel : graph->execution_order()){
+    MS_LOG(WARNING)<<"Execution order 8 compile:"<<kernel->fullname_with_scope();
   }
   return true;
 }
@@ -2705,6 +2726,9 @@ bool KernelGraphMgr::ParseSingleKernelGraphNodesAndAttrs(const nlohmann::json &g
   HandleGraphSimpleAttr(graph_json, graph.get());
   HandleGraphComplexAttr(graphs_, graph_json, graph.get());
 
+  for(const auto &kernel : graph->execution_order()){
+    MS_LOG(WARNING)<<"Execution order 5 compile:"<<kernel->fullname_with_scope();
+  }
   FuncGraphManagerPtr manager = MakeManager({graph});
   if (manager) {
     manager->AddFuncGraph(graph);
@@ -2713,6 +2737,9 @@ bool KernelGraphMgr::ParseSingleKernelGraphNodesAndAttrs(const nlohmann::json &g
   graph->SetInputNodes();
   SetInputNodeUsage(graph, manager);
   graph->SetOptimizerFlag();
+  for(const auto &kernel : graph->execution_order()){
+    MS_LOG(WARNING)<<"Execution order 6 compile:"<<kernel->fullname_with_scope();
+  }
   return true;
 }
 
@@ -2974,6 +3001,9 @@ std::vector<KernelGraphPtr> KernelGraphMgr::ConstructKernelGraph(std::vector<Ker
     MS_LOG(EXCEPTION) << "Parse kernel graph nodes and attrs failed.";
   }
 
+  for(const auto &kernel : graph->execution_order()){
+    MS_LOG(WARNING)<<"Execution order 9 compile:"<<kernel->fullname_with_scope();
+  }
   if(!all_out_graph->empty() && all_out_graph->front()!=nullptr){
   UpdateDefaultParamForFrontParameter(all_out_graph->front());
   }
@@ -2987,6 +3017,10 @@ std::vector<KernelGraphPtr> KernelGraphMgr::ConstructKernelGraph(std::vector<Ker
     }
   }
 #endif
+
+  for(const auto &kernel : graph->execution_order()){
+    MS_LOG(WARNING)<<"Execution order 10 compile:"<<kernel->fullname_with_scope();
+  }
   MS_LOG(WARNING)
     << "Use the compile cache to construct kernel graph success, and will execute the preprocess before run directly.";
   return {all_out_graph->front()};
