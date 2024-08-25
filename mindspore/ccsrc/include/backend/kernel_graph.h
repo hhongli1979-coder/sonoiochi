@@ -205,6 +205,13 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   // get front anf by backend anf
   AnfNodePtr GetFrontAnfByBackendAnf(const AnfNodePtr &backend_anf) const;
   const mindspore::HashMap<AnfNodePtr, AnfNodePtr> &backend_front_anf_map() const { return backend_front_anf_map_; }
+  const mindspore::HashMap<AnfNodePtr, AnfWithOutIndex> tuple_backend_front_anf_index_map() const {
+    return tuple_backend_front_anf_index_map_;
+  }
+  void set_tuple_backend_front_anf_index_map(
+    const mindspore::HashMap<AnfNodePtr, AnfWithOutIndex> &tuple_backend_front_anf_index_map) {
+    tuple_backend_front_anf_index_map_ = tuple_backend_front_anf_index_map;
+  }
   // check backend node whether exist in map
   bool BackendNodeExistInFrontBackendMap(const AnfNodePtr &backend_anf);
   // get value node by tensor
@@ -565,6 +572,13 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   void set_has_kernel_need_user_data(bool has_kernel_need_user_data) {
     has_kernel_need_user_data_ = has_kernel_need_user_data;
   }
+
+  bool enable_kbk_sub_graph_execute() const { return enable_kbk_sub_graph_execute_; }
+  void set_enable_kbk_sub_graph_execute(bool enable_kbk_sub_graph_execute) {
+    enable_kbk_sub_graph_execute_ = enable_kbk_sub_graph_execute;
+  }
+  void set_is_from_cache(bool is_from_cache) { is_from_cache_ = is_from_cache; }
+  bool is_from_cache() { return is_from_cache_; }
   void CacheRootWeight(const std::vector<AnfNodePtr> &weights);
   const std::vector<AnfNodePtr> &GetRootWeights() const { return root_weights_; }
 
@@ -696,9 +710,12 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   bool enable_multi_stream_{false};
   // Whether this graph contains kernel which need user data.
   bool has_kernel_need_user_data_{false};
+
+  bool enable_kbk_sub_graph_execute_{true};
+
+  bool is_from_cache_{false};
   std::vector<AnfNodePtr> root_weights_;
 };
-}  // namespace session
 using KernelGraphPtr = std::shared_ptr<session::KernelGraph>;
-}  // namespace mindspore
+}  // namespace session
 #endif  // MINDSPORE_CCSRC_BACKEND_SESSION_KERNEL_GRAPH_H
