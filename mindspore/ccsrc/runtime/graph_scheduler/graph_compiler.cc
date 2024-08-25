@@ -675,7 +675,13 @@ bool GraphCompiler::CompileGraphForKernelRunModeUseCache(const FuncGraphPtr &fun
     // Create event before create kernelmod
     device_context->GetKernelExecutor(false)->CreateEventForCache(graph);
     PROF_START(CreateKernel);
+    for(const auto &kernel : graph->execution_order()){
+    MS_LOG(WARNING)<<"Execution order before create kernel:"<<kernel->fullname_with_scope();
+    }
     device_context->GetKernelExecutor(false)->CreateKernel(graph->execution_order());
+    for(const auto &kernel : graph->execution_order()){
+    MS_LOG(WARNING)<<"Execution order after create kernel:"<<kernel->fullname_with_scope();
+    }
     PROF_END(CreateKernel);
 #ifdef WITH_BACKEND
     if (!graph->is_from_single_op()) {
@@ -710,6 +716,9 @@ bool GraphCompiler::CompileGraphForKernelRunModeUseCache(const FuncGraphPtr &fun
     }
 #endif
     graph->EnableRuntimeCache();
+    for(const auto &kernel : graph->execution_order()){
+    MS_LOG(WARNING)<<"Execution order after compile:"<<kernel->fullname_with_scope();
+    }
   };
   if(func_graph->func_graphs_used_total().empty() || graphs.size()==1){
     MS_LOG(WARNING)<<"Compie Single backend graph for:"<<func_graph->ToString();
