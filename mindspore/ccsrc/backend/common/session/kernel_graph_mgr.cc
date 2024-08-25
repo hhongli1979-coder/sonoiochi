@@ -2559,6 +2559,7 @@ void HandleGraphComplexAttr(const mindspore::HashMap<GraphId, std::shared_ptr<Ke
     for (const auto &order : execution_order_json) {
       auto node = context.FindBackNodeByBackName(order);
       MS_EXCEPTION_IF_NULL(node);
+      MS_LOG(WARNING)<<"Load execution order, add node:"<<node->DebugString();
       execution_order.push_back(node->cast<CNodePtr>());
     }
     graph->set_execution_order(execution_order);
