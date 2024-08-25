@@ -841,7 +841,7 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
   bool load_compile_cache = false;
   if (EnableKBKCompileCache(func_graph, device_context->GetDeviceType())) {
     PROF_START(Load_backend_compile_cache);
-    load_compile_cache = CompileGraphsByKbkCache(func_graph, device_context);  
+    load_compile_cache = CompileGraphsByKbkCache(func_graph, device_context);
     PROF_END(Load_backend_compile_cache);
   }
   if (!load_compile_cache) {
@@ -870,8 +870,8 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
     PROF_START(save_backend_compile_cache);
     bool is_success = CacheCompileGraphs();
     PROF_END(save_backend_compile_cache);
-    if(!is_success){
-    MS_LOG(WARNING) << "Failed to cache backend graph.";
+    if (!is_success) {
+      MS_LOG(WARNING) << "Failed to cache backend graph.";
     }
   }
 
