@@ -67,6 +67,7 @@ class BACKEND_EXPORT KernelGraphMgr {
 
   std::vector<KernelGraphPtr> ConstructKernelGraph(std::vector<KernelGraphPtr> *all_out_graph);
   std::vector<KernelGraphPtr> ConstructMultiKernelGraphByCache(const nlohmann::json &model_json);
+  std::vector<KernelGraphPtr> ConstructSingleKernelGraphByCache(const nlohmann::json &model_json);
   std::shared_ptr<KernelGraph> ConstructPackKernelGraph(const FuncGraphPtr &func_graph,
                                                         std::vector<KernelGraphPtr> *all_out_graph,
                                                         DeviceType device_target);

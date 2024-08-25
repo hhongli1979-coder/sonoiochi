@@ -589,16 +589,16 @@ bool MindRTBackendBase::DumpBackendInfo() {
   std::vector<nlohmann::json> func_graph_to_kernel_graph_ids_json;
   for (const auto &pair : func_graph_to_kernel_graph_ids_) {
     nlohmann::json sub_func_graph_id;
-    const auto &func_graph = pair.first;
-    MS_EXCEPTION_IF_NULL(func_graph);
-    if (func_graph == root_graph_) {
+    const auto &sub_graph = pair.first;
+    MS_EXCEPTION_IF_NULL(sub_graph);
+    if (sub_graph == root_graph_) {
       sub_func_graph_id[kFuncGraphPtrId] = kIsRootGraph;
     } else {
-      const auto &iter = func_graph_to_value_node.find(func_graph);
+      const auto &iter = func_graph_to_value_node.find(sub_graph);
       if (iter != func_graph_to_value_node.end()) {
-        sub_func_graph_id[kFuncGraphPtrId] = GetUniqueNodeId(iter.second, true);
+        sub_func_graph_id[kFuncGraphPtrId] = GetUniqueNodeId(iter->second, true);
       } else {
-        MS_LOG(WARNING) << "Failed to get valuenode for funcgraph:" << func_graph->ToString();
+        MS_LOG(WARNING) << "Failed to get valuenode for funcgraph:" << sub_graph->ToString();
       }
     }
     sub_func_graph_id[kSubFuncGraphId] = pair.second;
@@ -676,9 +676,8 @@ bool MindRTBackendBase::LoadBackendInfo() {
         const auto &sub_func_graph_id_json = sub_func_graph_ids_json[kSubFuncGraphId];
         for (const auto &graph_ids_json : sub_func_graph_id_json) {
           std::vector<GraphId> graph_ids;
-          for (const auto &graph_id : graph_ids_json) {
-            graph_ids.push_back(graph_id.get<GraphId>());
-          }
+          std::transform(graph_ids_json.begin(), graph_ids_json.end(), std::back_inserter(graph_ids),
+                         [](auto graph_id) { return graph_id.get<GraphId>(); });
           sub_graph_ids.push_back(graph_ids);
         }
 
@@ -814,14 +813,6 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
 
   auto root_graph = WrapPrimitives(func_graph);
   MS_EXCEPTION_IF_NULL(root_graph);
-  for (const auto &parameter : root_graph->parameters()) {
-    if (parameter != nullptr && parameter->isa<Parameter>()) {
-      const auto para = parameter->cast<ParameterPtr>();
-      MS_LOG(WARNING) << "parameter:" << para->DebugString() << " has default:" << para->has_default()
-                      << " default value:"
-                      << (para->default_param() != nullptr ? para->default_param()->ToString() : "null");
-    }
-  }
   bool pynative_with_jit_call_graph = func_graph->has_flag(kFlagPyNativeWithJitCallGraph);
   if (!pynative_with_jit_call_graph) {
     UnifyMindIR(root_graph);
