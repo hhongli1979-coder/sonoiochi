@@ -895,6 +895,23 @@ std::string GetKernelGraphMindIRPath(const KernelGraphPtr &graph, const std::str
   return file_name + "_" + std::to_string(graph->graph_id()) + kMindIrSuffix;
 }
 
+void GetIsolatedNodes(const KernelGraphPtr &kg, std::vector<AnfNodePtr> *isolated_nodes) {
+  MS_EXCEPTION_IF_NULL(kg);
+  const auto &orders = kg->execution_order();
+  std::vector<AnfNodePtr> possible_isolated(orders.begin(), orders.end());
+  const auto &start = kg->get_start_label();
+  if (start && std::find(possible_isolated.begin(), possible_isolated.end(), start) == possible_isolated.end()) {
+    possible_isolated.push_back(start);
+  }
+  const auto &end = kg->get_end_goto();
+  if (end && std::find(possible_isolated.begin(), possible_isolated.end(), end) == possible_isolated.end()) {
+    possible_isolated.push_back(end);
+  }
+  auto topo_nodes = TopoSort(kg->get_return(), SuccIncoming, AlwaysInclude);
+  (void)(std::set_difference(possible_isolated.begin(), possible_isolated.end(), topo_nodes.begin(), topo_nodes.end(),
+                             std::back_inserter(*isolated_nodes)));
+}
+
 bool CacheMultiKernelGraph(const std::vector<KernelGraphPtr> &kernel_graphs) {
   nlohmann::json model_json;
   auto &context = CompileCacheContext::GetInstance();
@@ -960,7 +977,7 @@ bool CacheMultiKernelGraph(const std::vector<KernelGraphPtr> &kernel_graphs) {
       MS_LOG(INFO) << "Add tensor move key:" << key << " value:" << front_return_name;
     }
     graph_json[kBackendAddTensorMove] = tensor_move_json;
-    graph_json[kBackendFrontAnfExt] = ret;
+    graph_json[kBackendFrontAnfExt] = only_front_node_json;
     model_json[kernel_graph->ToString()] = graph_json;
   }
   model_json[kKernelGraphNum] = kernel_graphs.size();
@@ -1003,23 +1020,6 @@ void GetAllChildGraph(const KernelGraphPtr &kg, std::set<KernelGraphPtr> *visit,
   for (auto &i : order) {
     GetAllChildGraph(i.lock(), visit, graphs);
   }
-}
-
-void GetIsolatedNodes(const KernelGraphPtr &kg, std::vector<AnfNodePtr> *isolated_nodes) {
-  MS_EXCEPTION_IF_NULL(kg);
-  const auto &orders = kg->execution_order();
-  std::vector<AnfNodePtr> possible_isolated(orders.begin(), orders.end());
-  const auto &start = kg->get_start_label();
-  if (start && std::find(possible_isolated.begin(), possible_isolated.end(), start) == possible_isolated.end()) {
-    possible_isolated.push_back(start);
-  }
-  const auto &end = kg->get_end_goto();
-  if (end && std::find(possible_isolated.begin(), possible_isolated.end(), end) == possible_isolated.end()) {
-    possible_isolated.push_back(end);
-  }
-  auto topo_nodes = TopoSort(kg->get_return(), SuccIncoming, AlwaysInclude);
-  (void)(std::set_difference(possible_isolated.begin(), possible_isolated.end(), topo_nodes.begin(), topo_nodes.end(),
-                             std::back_inserter(*isolated_nodes)));
 }
 
 void HandleParamExistCorrespondFrontendParam(const KernelGraphPtr &graph) {
