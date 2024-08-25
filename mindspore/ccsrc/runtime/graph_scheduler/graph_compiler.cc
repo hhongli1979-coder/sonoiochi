@@ -710,10 +710,10 @@ bool GraphCompiler::CompileGraphForKernelRunModeUseCache(const FuncGraphPtr &fun
     graph->EnableRuntimeCache();
   };
   if (func_graph->func_graphs_used_total().empty() || graphs.size() == 1) {
-    MS_LOG(WARNING) << "Compie Single backend graph for:" << func_graph->ToString();
+    MS_LOG(INFO) << "Compie Single backend graph for:" << func_graph->ToString();
     post_compile(graphs[0]);
   } else {
-    MS_LOG(WARNING) << "Compie multi backend graph for:" << func_graph->ToString();
+    MS_LOG(INFO) << "Compie multi backend graph for:" << func_graph->ToString();
     for (const auto &graph : graphs) {
       MS_EXCEPTION_IF_NULL(graph);
       post_compile(graph);

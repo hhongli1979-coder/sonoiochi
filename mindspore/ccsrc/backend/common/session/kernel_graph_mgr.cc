@@ -2820,7 +2820,7 @@ std::vector<KernelGraphPtr> KernelGraphMgr::ConstructMultiKernelGraphByCache(con
   for (const auto &pair : model_json.items()) {
     const auto &graph_name = pair.key();
     const auto &graph_json = pair.value();
-    MS_LOG(WARNING) << "key:" << graph_name;
+    MS_LOG(DEBUG) << "key:" << graph_name;
     if (!IsValidGraphKey(graph_name)) {
       continue;
     }
@@ -2997,7 +2997,7 @@ std::vector<KernelGraphPtr> KernelGraphMgr::ConstructSingleKernelGraphByCache(
 }
 
 std::vector<KernelGraphPtr> KernelGraphMgr::ConstructKernelGraph(std::vector<KernelGraphPtr> *all_out_graph) {
-  MS_LOG(WARNING) << "Use the compile cache to construct kernel graph, Be aware of correctness risks.";
+  MS_LOG(INFO) << "Use the compile cache to construct kernel graph, Be aware of correctness risks.";
   auto &context = CompileCacheContext::GetInstance();
   auto frontend_graph = context.FrontGraph();
   if (!frontend_graph) {
