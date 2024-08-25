@@ -266,6 +266,7 @@ void MindRTBackendBase::ProcessNotSupportCnode(const FuncGraphPtr &func_graph,
 }
 
 namespace {
+constexpr auto kControlNodeJsonSuffix = ".json";
 int64_t GetTupleGetItemOutIndex(const CNodePtr &tuple_get_item) {
   MS_EXCEPTION_IF_NULL(tuple_get_item);
   if (tuple_get_item->size() != kTupleGetItemInputSize) {
@@ -488,7 +489,7 @@ void BuildSymbolEngine(const FuncGraphPtr &func_graph, device::RunMode run_mode)
   MS_LOG(INFO) << "Status record: end build symbol engine for function graph: " << func_graph->ToString();
 }
 
-bool GetUniqueNodeId(const AnfNodePtr &node, bool must_have_unique_name = true) {
+std::string GetUniqueNodeId(const AnfNodePtr &node, bool must_have_unique_name = true) {
   MS_EXCEPTION_IF_NULL(node);
   const auto &name = node->user_data<std::string>(kUniqueCacheName);
   if (must_have_unique_name && name == nullptr) {
@@ -539,7 +540,6 @@ bool MindRTBackendBase::DumpBackendInfo() {
     return false;
   }
 
-  constexpr auto kControlNodeJsonSuffix = ".json";
   auto cache_path = context.GetBackendGraphCachePath(func_graph);
   auto json_path = cache_path + kControlNodeJsonSuffix;
   MS_LOG(DEBUG) << "Json path:" << json_path;
@@ -596,7 +596,7 @@ bool MindRTBackendBase::DumpBackendInfo() {
     } else {
       const auto &iter = func_graph_to_value_node.find(func_graph);
       if (iter != func_graph_to_value_node.end()) {
-        sub_func_graph_id[kFuncGraphPtrId] = GetUniqueNodeId(sub_graph.second, true);
+        sub_func_graph_id[kFuncGraphPtrId] = GetUniqueNodeId(iter.second, true);
       } else {
         MS_LOG(WARNING) << "Failed to get valuenode for funcgraph:" << func_graph->ToString();
       }
@@ -723,7 +723,7 @@ bool MindRTBackendBase::LoadBackendInfo() {
     }
     MS_LOG(INFO) << "Load control node cache success. Json path: " << json_path;
   } catch (std::exception &e) {
-    existing_json_file.close();
+    json_stream.close();
     MS_LOG(EXCEPTION) << "Fail to load control node cache. Json path: " << json_path << " error info:" << e.what();
     return false;
   }
