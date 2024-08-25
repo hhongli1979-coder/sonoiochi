@@ -2130,8 +2130,10 @@ FuncGraphPtr MSANFModelParser::Parse(const mind_ir::ModelProto &model_proto,
   if (name_to_node) {
     anfnode_build_map_ = *name_to_node;
   }
+  MS_LOG(WARNING)<<"******************************** start Parse";
   for (int i = 0; i < model_proto.primitives_size(); ++i) {
     if (!BuildPrimitiveNode(model_proto.primitives(i))) {
+  MS_LOG(WARNING)<<"******************************** end Parse";
       MS_LOG(ERROR) << "Parse primitives info for pb file failed! " << model_proto.primitives(i).DebugString();
       return nullptr;
     }
@@ -2139,67 +2141,83 @@ FuncGraphPtr MSANFModelParser::Parse(const mind_ir::ModelProto &model_proto,
   FuncGraphPtr dstGraph = std::make_shared<FuncGraph>();
   const mind_ir::GraphProto &graphBuild = model_proto.graph();
 
+  MS_LOG(WARNING)<<"******************************** end Parse";
   // Forward declare FuncGraph name
   // Compatible with the previous proto.
   if (graphBuild.has_name()) {
     anfnode_build_map_[graphBuild.name()] = NewValueNodeWithAbstract(dstGraph);
   }
+  MS_LOG(WARNING)<<"******************************** end Parse";
   for (int i = 0; i < model_proto.functions_size(); ++i) {
     FuncGraphPtr graph = std::make_shared<FuncGraph>();
     const auto &graph_proto = model_proto.functions(i);
     if (!graph_proto.has_name()) {
+  MS_LOG(WARNING)<<"******************************** end Parse";
       MS_LOG(ERROR) << "The function has not a name. Please export mindIR again. ";
       return nullptr;
     }
     if (anfnode_build_map_.count(graph_proto.name()) > 0) {
+  MS_LOG(WARNING)<<"******************************** end Parse";
       MS_LOG(ERROR) << "There is a duplication function graph name: " << graph_proto.name();
       return nullptr;
     }
     anfnode_build_map_[graph_proto.name()] = NewValueNodeWithAbstract(graph);
   }
 
+  MS_LOG(WARNING)<<"******************************** end Parse";
   // Parser the proto.
   if (!BuildFuncGraph(dstGraph, graphBuild)) {
+  MS_LOG(WARNING)<<"******************************** end Parse";
     MS_LOG(ERROR) << "Build funcgraph failed!";
     return nullptr;
   }
 
+  MS_LOG(WARNING)<<"******************************** end Parse";
   if (!weights.empty()) {
     if (!SetValueForTopGraphParameter(dstGraph, weights)) {
+  MS_LOG(WARNING)<<"******************************** end Parse";
       MS_LOG(ERROR) << "Set value for top graph fail.";
       return nullptr;
     }
   }
+  MS_LOG(WARNING)<<"******************************** end Parse";
   bool generated_from_mindir_with_prim_func = CheckMindIRVseriosn(model_proto);
   dstGraph->set_flag("generated_from_mindir_with_prim_func", generated_from_mindir_with_prim_func);
   MS_LOG(DEBUG) << "Parse pb to build FuncGraph Success! graph: " << graphBuild.name() << ": " << dstGraph.get();
   top_graph_ = dstGraph;
+  MS_LOG(WARNING)<<"******************************** end Parse";
   for (int i = 0; i < model_proto.functions_size(); ++i) {
     const auto &graph_proto = model_proto.functions(i);
     FuncGraphPtr graph = GetValueNode<FuncGraphPtr>(anfnode_build_map_[graph_proto.name()]);
     if (!BuildFuncGraph(graph, graph_proto)) {
+  MS_LOG(WARNING)<<"******************************** end Parse";
       MS_LOG(ERROR) << "Build funcgraph failed!";
       return nullptr;
     }
     graph->set_flag("generated_from_mindir_with_prim_func", generated_from_mindir_with_prim_func);
     MS_LOG(DEBUG) << "Parse pb to build FuncGraph Success! graph: " << graph_proto.name() << ": " << graph.get();
   }
+  MS_LOG(WARNING)<<"******************************** end Parse";
   TrytoBuildCNodeAbstract();
+  MS_LOG(WARNING)<<"******************************** end Parse";
   if (name_to_node) {
     *name_to_node = anfnode_build_map_;
   }
+  MS_LOG(WARNING)<<"******************************** end Parse";
   // Release resource
   anfnode_build_map_.clear();
   // Correct the null abstract for compatibility with previous versions.
   if (!abstract_valid_ && weights.empty()) {
     CorrectFuncGraph(dstGraph);
   }
+  MS_LOG(WARNING)<<"******************************** end Parse";
   return dstGraph;
 }
 
 bool MSANFModelParser::BuildPrimitiveNodeFromProto(const mind_ir::ModelProto &model_proto) {
   // GraphKernel contains attribute with graph, so build other primitives first, than deal with the GraphKernels.
   std::vector<mind_ir::PrimitiveProto> graph_kernel_prim_proto;
+  MS_LOG(WARNING)<<"******************************** end Parse";
   for (int i = 0; i < model_proto.primitives_size(); ++i) {
     auto prim_name = model_proto.primitives(i).name();
     if (prim_name.find("GraphKernel") == 0) {
@@ -2211,6 +2229,7 @@ bool MSANFModelParser::BuildPrimitiveNodeFromProto(const mind_ir::ModelProto &mo
       }
     }
   }
+  MS_LOG(WARNING)<<"******************************** end Parse";
 
   for (size_t i = 0; i < graph_kernel_prim_proto.size(); ++i) {
     if (!BuildPrimitiveNode(graph_kernel_prim_proto[i])) {
@@ -2218,6 +2237,7 @@ bool MSANFModelParser::BuildPrimitiveNodeFromProto(const mind_ir::ModelProto &mo
       return false;
     }
   }
+  MS_LOG(WARNING)<<"******************************** end Parse";
   return true;
 }
 
