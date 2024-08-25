@@ -139,10 +139,6 @@ void ConditionSwitchActor::Run(OpContext<DeviceTensor> *const context) {
 
 void ConditionSwitchActor::CollectMemoryFreeList(size_t index) {
   memory_free_list_.clear();
-  size_t i=0;
-  for(const auto &device_address : input_device_tensors_){
-    MS_LOG(WARNING)<<"actor:"<<GetAID()<<" input:"<<i++<<" device address:"<<device_address;
-  }
   memory_free_list_.insert(memory_free_list_.end(), input_device_tensors_.begin(), input_device_tensors_.end());
   memory_free_list_.insert(memory_free_list_.end(), input_device_tensors_.begin() + 1, input_device_tensors_.end());
   for (size_t i = 0; i < branch_origin_ref_count_.size(); ++i) {
@@ -188,7 +184,6 @@ void ConditionSwitchActor::FetchInput(OpContext<DeviceTensor> *const context) {
       std::string error_info =
         GetAID().Name() + " get device tensor store failed: " + device_tensor_store_key.second->DebugString() +
         ", device type:" + std::to_string(static_cast<int>(device_contexts_[0]->GetDeviceType()));
-      MS_LOG(WARNING)<<error_info;
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
 

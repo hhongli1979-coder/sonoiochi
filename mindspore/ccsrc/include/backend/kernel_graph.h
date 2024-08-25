@@ -208,7 +208,8 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   const mindspore::HashMap<AnfNodePtr, AnfWithOutIndex> tuple_backend_front_anf_index_map() const {
     return tuple_backend_front_anf_index_map_;
   }
-  void set_tuple_backend_front_anf_index_map(const mindspore::HashMap<AnfNodePtr, AnfWithOutIndex> &tuple_backend_front_anf_index_map) {
+  void set_tuple_backend_front_anf_index_map(
+    const mindspore::HashMap<AnfNodePtr, AnfWithOutIndex> &tuple_backend_front_anf_index_map) {
     tuple_backend_front_anf_index_map_ = tuple_backend_front_anf_index_map;
   }
   // check backend node whether exist in map
@@ -576,8 +577,8 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   void set_enable_kbk_sub_graph_execute(bool enable_kbk_sub_graph_execute) {
     enable_kbk_sub_graph_execute_ = enable_kbk_sub_graph_execute;
   }
-  void set_is_from_cache(bool is_from_cache){ is_from_cache_ = is_from_cache;}
-  bool is_from_cache(){ return is_from_cache_;}
+  void set_is_from_cache(bool is_from_cache) { is_from_cache_ = is_from_cache; }
+  bool is_from_cache() { return is_from_cache_; }
   void CacheRootWeight(const std::vector<AnfNodePtr> &weights);
   const std::vector<AnfNodePtr> &GetRootWeights() const { return root_weights_; }
 

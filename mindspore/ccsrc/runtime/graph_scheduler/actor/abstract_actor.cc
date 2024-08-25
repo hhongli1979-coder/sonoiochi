@@ -22,10 +22,7 @@ namespace mindspore {
 namespace runtime {
 void AbstractActor::RunOpData(OpData<DeviceTensor> *const input_data, OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(input_data);
-  if(input_data->data_ == nullptr){
-    MS_LOG(ERROR)<<"Empty device address for actor:"<<GetAID()<<" input index:"<<input_data->index_;
-    SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "cmnm");
-  }
+  MS_EXCEPTION_IF_NULL(input_data->data_);
   // The unused data may be invalid ptr.
   if (!ActorDispatcher::enable_async_launch_kernel() && !input_data->data_->IsPtrValid() &&
       (!TEST_FLAG(input_data->data_->flag(), device::kDeviceAddressFlagNotUsed) &&

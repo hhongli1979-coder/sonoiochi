@@ -654,19 +654,17 @@ KernelGraphPtr GraphCompiler::ConstructKernelGraphForGraphRunMode(const FuncGrap
   return root_graph;
 }
 
-void GraphCompiler::CacheGraphKbk(const std::vector<KernelGraphPtr> &graphs) {
-    session_->CacheKernelGraph(graphs);
-}
+void GraphCompiler::CacheGraphKbk(const std::vector<KernelGraphPtr> &graphs) { session_->CacheKernelGraph(graphs); }
 
 bool GraphCompiler::CompileGraphForKernelRunModeUseCache(const FuncGraphPtr &func_graph,
-                                                                             const DeviceContext *device_context) {
+                                                         const DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(session_);
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_LOG(INFO) << "Status record: start use cache to compile graph kbk.";
   std::vector<KernelGraphPtr> all_graphs;
   auto graphs = session_->ConstructKernelGraph(&all_graphs);
-  if(graphs.empty()){
-    MS_LOG(ERROR)<<"Invalid compile cache for:"<<func_graph->ToString();
+  if (graphs.empty()) {
+    MS_LOG(ERROR) << "Invalid compile cache for:" << func_graph->ToString();
     return false;
   }
   const auto &context = MsContext::GetInstance();
@@ -675,15 +673,7 @@ bool GraphCompiler::CompileGraphForKernelRunModeUseCache(const FuncGraphPtr &fun
     // Create event before create kernelmod
     device_context->GetKernelExecutor(false)->CreateEventForCache(graph);
     PROF_START(CreateKernel);
-    MS_LOG(WARNING)<<"Execution order size:"<<graph->execution_order().size()<<" for graph:"<<graph->ToString();
-    for(const auto &kernel : graph->execution_order()) {
-      MS_LOG(WARNING)<<"Execution order 1 for graph:"<<graph->ToString()<<" kernel:"<<kernel->fullname_with_scope();
-    }
     device_context->GetKernelExecutor(false)->CreateKernel(graph->execution_order());
-    MS_LOG(WARNING)<<"Execution order size:"<<graph->execution_order().size()<<" for graph:"<<graph->ToString();
-    for(const auto &kernel : graph->execution_order()) {
-      MS_LOG(WARNING)<<"Execution order 2 for graph:"<<graph->ToString()<<" kernel:"<<kernel->fullname_with_scope();
-    }
     PROF_END(CreateKernel);
 #ifdef WITH_BACKEND
     if (!graph->is_from_single_op()) {
@@ -718,18 +708,13 @@ bool GraphCompiler::CompileGraphForKernelRunModeUseCache(const FuncGraphPtr &fun
     }
 #endif
     graph->EnableRuntimeCache();
-    
-    MS_LOG(WARNING)<<"Execution order size:"<<graph->execution_order().size()<<" for graph:"<<graph->ToString();
-    for(const auto &kernel : graph->execution_order()) {
-      MS_LOG(WARNING)<<"Execution order 3 for graph:"<<graph->ToString()<<" kernel:"<<kernel->fullname_with_scope();
-    }
   };
-  if(func_graph->func_graphs_used_total().empty() || graphs.size()==1){
-    MS_LOG(WARNING)<<"Compie Single backend graph for:"<<func_graph->ToString();
+  if (func_graph->func_graphs_used_total().empty() || graphs.size() == 1) {
+    MS_LOG(WARNING) << "Compie Single backend graph for:" << func_graph->ToString();
     post_compile(graphs[0]);
   } else {
-    MS_LOG(WARNING)<<"Compie multi backend graph for:"<<func_graph->ToString();
-    for(const auto &graph : graphs){
+    MS_LOG(WARNING) << "Compie multi backend graph for:" << func_graph->ToString();
+    for (const auto &graph : graphs) {
       MS_EXCEPTION_IF_NULL(graph);
       post_compile(graph);
     }
@@ -751,8 +736,8 @@ GraphId GraphCompiler::CompileWholeGraphForGraphRunMode(const FuncGraphPtr &func
   bool need_return_ahead = false;
   if (UseCacheToCompileGraph(func_graph, device_target)) {
     const auto &graphs = session_->ConstructKernelGraph(&all_graphs);
-    if(graphs.empty()){
-      MS_LOG(EXCEPTION)<<"Failed to construct kernel graph for:"<<func_graph->ToString();
+    if (graphs.empty()) {
+      MS_LOG(EXCEPTION) << "Failed to construct kernel graph for:" << func_graph->ToString();
     }
     root_graph = graphs[0];
     use_cache_to_compile_graph_ = true;
