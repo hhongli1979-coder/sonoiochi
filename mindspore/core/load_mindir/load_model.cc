@@ -2132,6 +2132,7 @@ FuncGraphPtr MSANFModelParser::Parse(const mind_ir::ModelProto &model_proto,
   }
   MS_LOG(WARNING)<<"******************************** start Parse";
   for (int i = 0; i < model_proto.primitives_size(); ++i) {
+  MS_LOG(WARNING)<<"******************************** end Parse";
     if (!BuildPrimitiveNode(model_proto.primitives(i))) {
   MS_LOG(WARNING)<<"******************************** end Parse";
       MS_LOG(ERROR) << "Parse primitives info for pb file failed! " << model_proto.primitives(i).DebugString();
@@ -2418,47 +2419,83 @@ AnfNodePtr MSANFModelParser::GetAnfNode(const std::string &node_name) {
 }
 
 bool MSANFModelParser::BuildPrimitiveNode(const mind_ir::PrimitiveProto &primitive_proto) {
+  MS_LOG(WARNING)<<"********************************";
   static auto op_primc_fns = ops::OpPrimCRegister::GetInstance().GetPrimCMap();
+  MS_LOG(WARNING)<<"********************************";
   auto &prim_type = primitive_proto.op_type();
+  MS_LOG(WARNING)<<"********************************";
   const auto &type = primitive_proto.prim_type();
+  MS_LOG(WARNING)<<"********************************";
   std::shared_ptr<Primitive> prim;
 
+  MS_LOG(WARNING)<<"********************************";
   auto it = op_primc_fns.find(prim_type);
+  MS_LOG(WARNING)<<"********************************";
   if (it != op_primc_fns.end()) {
+  MS_LOG(WARNING)<<"********************************";
     prim = it->second();
+  MS_LOG(WARNING)<<"********************************";
   } else {
+  MS_LOG(WARNING)<<"********************************";
     if (prim_type.compare(0, strlen(kDoSignaturePrimitivePrefix), kDoSignaturePrimitivePrefix) == 0) {
+  MS_LOG(WARNING)<<"********************************";
       auto op_name = prim_type.substr(strlen(kDoSignaturePrimitivePrefix));
+  MS_LOG(WARNING)<<"********************************";
       prim = std::make_shared<prim::DoSignaturePrimitive>(op_name, std::make_shared<Primitive>(op_name));
+  MS_LOG(WARNING)<<"********************************";
     } else {
+  MS_LOG(WARNING)<<"********************************";
       prim = std::make_shared<Primitive>(prim_type);
+  MS_LOG(WARNING)<<"********************************";
     }
+  MS_LOG(WARNING)<<"********************************";
   }
+  MS_LOG(WARNING)<<"********************************";
   if (type == mind_ir::PrimitiveProto_PrimType_PRIMITIVE_FUNCTION) {
+  MS_LOG(WARNING)<<"********************************";
     MS_LOG(DEBUG) << "PrimitiveFunction special node_type: " << prim_type;
+  MS_LOG(WARNING)<<"********************************";
     prim->AddAttr("primitive_function", MakeValue(true));
+  MS_LOG(WARNING)<<"********************************";
   }
+  MS_LOG(WARNING)<<"********************************";
 
   if (primitive_proto.has_instance_name()) {
+  MS_LOG(WARNING)<<"********************************";
     prim->set_instance_name(primitive_proto.instance_name());
+  MS_LOG(WARNING)<<"********************************";
   }
+  MS_LOG(WARNING)<<"********************************";
 
   // Set primitive attributes
   auto prim_to_add_attr = GetValueWithoutDoSignature(prim)->cast<PrimitivePtr>();
+  MS_LOG(WARNING)<<"********************************";
   MS_EXCEPTION_IF_NULL(prim_to_add_attr);
+  MS_LOG(WARNING)<<"********************************";
   prim_to_add_attr->set_attr("is_load", MakeValue(true));
+  MS_LOG(WARNING)<<"********************************";
   for (int i = 0; i < primitive_proto.attribute_size(); ++i) {
+  MS_LOG(WARNING)<<"********************************";
     const mind_ir::AttributeProto &attr_proto = primitive_proto.attribute(i);
+  MS_LOG(WARNING)<<"********************************";
     if (!SetPrimitiveAttrWithType(prim_to_add_attr, attr_proto)) {
+  MS_LOG(WARNING)<<"********************************";
       MS_LOG(ERROR) << "Parse prim: " << prim->ToString() << " attributes error: " << attr_proto.DebugString();
+  MS_LOG(WARNING)<<"********************************";
       return false;
     }
+  MS_LOG(WARNING)<<"********************************";
   }
+  MS_LOG(WARNING)<<"********************************";
   if (anfnode_build_map_.count(primitive_proto.name()) > 0) {
+  MS_LOG(WARNING)<<"********************************";
     MS_LOG(ERROR) << "There is a duplication primitive instance name: " << primitive_proto.name();
+  MS_LOG(WARNING)<<"********************************";
     return false;
   }
+  MS_LOG(WARNING)<<"********************************";
   anfnode_build_map_[primitive_proto.name()] = NewValueNodeWithAbstract(prim);
+  MS_LOG(WARNING)<<"********************************";
   return true;
 }
 
