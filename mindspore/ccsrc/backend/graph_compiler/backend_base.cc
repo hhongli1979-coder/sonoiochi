@@ -502,14 +502,14 @@ std::string GetUniqueNodeId(const AnfNodePtr &node, bool must_have_unique_name =
 
 bool MindRTBackendBase::CompileGraphsByKbkCache(const FuncGraphPtr &func_graph, DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(graph_compiler_);
-  MS_LOG(WARNING) << "Status record: Start load backend kernel graph.";
+  MS_LOG(INFO) << "Status record: Start load backend kernel graph.";
   if (!graph_compiler_->CompileGraphForKernelRunModeUseCache(func_graph, device_context)) {
     return false;
   }
   if (!LoadBackendInfo()) {
     return false;
   }
-  MS_LOG(WARNING) << "Status record: End load backend kernel graph.";
+  MS_LOG(INFO) << "Status record: End load backend kernel graph.";
   return true;
 }
 
@@ -519,7 +519,7 @@ bool MindRTBackendBase::CacheCompileGraphs() {
   for (const auto &pair : graph_id_to_device_context_) {
     (void)graphs.emplace_back(graph_compiler_->Fetch(pair.first));
   }
-  MS_LOG(WARNING) << "Status record: Start cache backend kernel graph.";
+  MS_LOG(INFO) << "Status record: Start cache backend kernel graph.";
   graph_compiler_->CacheGraphKbk(graphs);
   bool is_dump_control_node_cache = DumpBackendInfo();
   if (is_dump_control_node_cache) {
@@ -528,7 +528,7 @@ bool MindRTBackendBase::CacheCompileGraphs() {
     MS_LOG(INFO) << "Dump control node cache failed.";
     return false;
   }
-  MS_LOG(WARNING) << "Status record: End cache backend kernel graph.";
+  MS_LOG(INFO) << "Status record: End cache backend kernel graph.";
   return true;
 }
 
@@ -840,7 +840,9 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
 
   bool load_compile_cache = false;
   if (EnableKBKCompileCache(func_graph, device_context->GetDeviceType())) {
-    load_compile_cache = CompileGraphsByKbkCache(func_graph, device_context);
+    PROF_START(Load_backend_compile_cache);
+    load_compile_cache = CompileGraphsByKbkCache(func_graph, device_context);  
+    PROF_END(Load_backend_compile_cache);
   }
   if (!load_compile_cache) {
     // Current only ascend do need do checkout in PartitionGraph
@@ -864,9 +866,13 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
     PROF_END(CompileSubGraph);
   }
 
-  if (ExportCompileCacheKBK(func_graph, device_context->GetDeviceType()) && !load_compile_cache &&
-      !CacheCompileGraphs()) {
+  if (ExportCompileCacheKBK(func_graph, device_context->GetDeviceType()) && !load_compile_cache) {
+    PROF_START(save_backend_compile_cache);
+    bool is_success = CacheCompileGraphs();
+    PROF_END(save_backend_compile_cache);
+    if(!is_success){
     MS_LOG(WARNING) << "Failed to cache backend graph.";
+    }
   }
 
   // Construct the graph compiler info.
@@ -1826,8 +1832,7 @@ void MindRTBackendBase::ConstructOutputs(const AnfNodePtr &output_node,
   }
 
   auto outputs_num = AnfAlgo::GetOutputElementNum(output_node);
-  // The value node uses the value to be output, to avoid the host memory of value free due to value node
-  // destruction.
+  // The value node uses the value to be output, to avoid the host memory of value free due to value node destruction.
   if (output_node->isa<ValueNode>()) {
     auto value = output_node->cast<ValueNodePtr>()->value();
     MS_EXCEPTION_IF_NULL(value);
