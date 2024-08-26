@@ -23,6 +23,7 @@
 #include "utils/log_adapter.h"
 #include "utils/ms_exception.h"
 #include "include/common/profiler.h"
+#include "utils/ms_utils.h"
 
 #include "utils/profile.h"
 
@@ -99,6 +100,13 @@ void AsyncRQueue::WorkerLoop() {
 }
 
 void AsyncRQueue::Push(const AsyncTaskPtr &task) {
+  // Disable multi-stage pipeline.
+  static const bool single_thread = common::IsEnableRuntimeConfig(common::kRuntimeHostSingleThreadRun);
+  if (single_thread) {
+    task->Run();
+    return;
+  }
+
   if (worker_ == nullptr) {
     worker_ = std::make_unique<std::thread>(&AsyncRQueue::WorkerLoop, this);
   }

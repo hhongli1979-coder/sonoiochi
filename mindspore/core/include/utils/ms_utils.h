@@ -90,6 +90,7 @@ const char kRuntimeMemoryStat[] = "memory_statistics";
 const char kRuntimeCompileStat[] = "compile_statistics";
 const char kRuntimePerformanceStat[] = "performance_statistics";
 const char kRuntimePerformanceStatTopNum[] = "performance_statistics_top_num";
+const char kRuntimeHostSingleThreadRun[] = "host_single_thread_run";
 MS_CORE_API void ResetConfig(const std::string &config);
 MS_CORE_API std::string GetConfigValue(const std::string &config, const std::string &config_key);
 MS_CORE_API bool IsEnableRuntimeConfig(const std::string &runtime_config);
