@@ -502,15 +502,20 @@ std::string GetUniqueNodeId(const AnfNodePtr &node, bool must_have_unique_name =
 
 bool MindRTBackendBase::CompileGraphsByKbkCache(const FuncGraphPtr &func_graph, DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(graph_compiler_);
-  MS_LOG(INFO) << "Status record: Start load backend kernel graph.";
-  if (!graph_compiler_->CompileGraphForKernelRunModeUseCache(func_graph, device_context)) {
+  try {
+    MS_LOG(INFO) << "Status record: Start load backend kernel graph.";
+    if (!graph_compiler_->CompileGraphForKernelRunModeUseCache(func_graph, device_context)) {
+      return false;
+    }
+    if (!LoadBackendInfo()) {
+      return false;
+    }
+    MS_LOG(INFO) << "Status record: End load backend kernel graph.";
+    return true;
+  } catch (std::exception &e) {
+    MS_LOG(WARNING) << "Fail to load compile cache, error info:" << e.what();
     return false;
   }
-  if (!LoadBackendInfo()) {
-    return false;
-  }
-  MS_LOG(INFO) << "Status record: End load backend kernel graph.";
-  return true;
 }
 
 bool MindRTBackendBase::CacheCompileGraphs() {
