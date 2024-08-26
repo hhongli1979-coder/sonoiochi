@@ -308,6 +308,7 @@ class BACKEND_EXPORT AnfRuntimeAlgorithm {
 
   // Only used for ascend ops.
   static std::vector<size_t> GetLaunchIgnoredInputAddressIdx(const AnfNodePtr &node);
+  static bool IsNoRealKernelGraph(const KernelGraphPtr &kernel_graph);
 };
 }  // namespace session
 
