@@ -16,7 +16,9 @@
 """Operators for debug function."""
 
 from mindspore.ops.operations.debug_ops import Print
-from .._primitive_cache import _get_cache_prim
+from mindspore.ops._primitive_cache import _get_cache_prim
+from mindspore.common.tensor import Tensor
+from mindspore.ops import operations as P
 
 
 def print_(*input_x):
@@ -64,6 +66,92 @@ def print_(*input_x):
     return print_op(*input_x)
 
 
-__all__ = ['print_']
+
+def tensordump(file_name, tensor, mode='out'):
+    """
+    Save Tensor in numpy's npy format.
+    In Parallel situation, tensordump will dump slice of data at each rank.
+    Parameter mode is used to control tensordump behavior in parallel mode
+    In Ascend platform with graph mode , your code OpA --> OpB
+    may compiled as Opa --> RedistributionOps --> Opb
+    In case of  OpA --> OpB, the dump data of OpA's output is equal to OpB's input
+    But in case of OpA --> RedistributionOps --> OpB,
+        The dump data of OpA's output is NOT equal to OpB's input (Due to the RedistributionOps)
+    so the parameter mode is to handle this situation. Assume your python code wrote as:
+    construct(x):
+        o1 = OpA(x)
+        ops.tensordump('path', o1, mode)
+        o2 = OpB(o1);
+        return o2
+    if mode is 'out', dump data is only OpA's output
+    if mode is 'all', dump data are both OpA's output and OpB's input
+    if mode is 'in', dump data is only OpB's input
+
+
+    Note:
+        the operator of tensordump doesn't support in control flow
+        If current ParallelMode is STANDALONE, mode should only be 'out'
+        This function is used for debugging.
+        The generate npy file format is: ID_fileName_NetScopeName_dumpMode_rankID
+
+    Args:
+        file_name str: The path of the npy file saves.
+        tensor Tensor: The tensor that user want to dump
+        mode str: used to control tensordump behavior, support ['in', 'out', 'all']
+    Returns:
+        Invalid value, should be ignored.
+
+    Raises:
+        TypeError: If `file_name` is not str
+        TypeError: If `tensor` is not Tensor
+        TypeError: If `mode` is not str
+        ValueError: If `mode` is not in one of ['in', 'out', 'all']
+
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import numpy as np
+        >>> import mindspore as ms
+        >>> import time
+        >>> from mindspore import nn, Tensor, ops
+        >>> ms.set_context(mode=ms.GRAPH_MODE, device_target="Ascend")
+        >>> class Net(nn.Cell):
+        ...     def __init__(self):
+        ...         super(Net, self).__init__()
+        ...
+        ...     def construct(self, x):
+        ...         x += 1.
+        ...         ops.tensordump('add', x, 'out')
+        ...         x /= 2.
+        ...         ops.tensordump('div', x, 'all')
+        ...         x *= 5.
+        ...         ops.tensordump('mul', x, 'out')
+        ...         return x
+        ...
+        >>> x = np.array([[1, 2, 3, 4], [5, 6, 7, 8]]).astype(np.float32)
+        >>> input_x = Tensor(x)
+        >>> net = Net()
+        >>> out = net(input_x)
+        >>> time.sleep(0.5)
+        >>> add = np.load('/path/to/dumpdata.npy')
+        >>> print(add)
+        [[2. 3. 4. 5.]
+         [6. 7. 8. 9.]]
+    """
+    if not isinstance(file_name, str):
+        raise TypeError(f"Parameter file_name should only be build_in str type but got: {type(file_name)}")
+    if not isinstance(tensor, Tensor):
+        raise TypeError(f"Parameter tensor should only be Tensor type, but got: {type(tensor)}")
+    if not isinstance(mode, str):
+        raise TypeError(f"Parameter mode should only be build_in str type, but got: {type(mode)}")
+    mode_list = ['out', 'in', 'all']
+    if mode not in mode_list:
+        raise ValueError(f"Parameter mode should in {mode_list}, but got {mode}")
+    _tensordump = _get_cache_prim(P.TensorDump)(input_output=mode)
+    return _tensordump(file_name, tensor)
+
+__all__ = ['print_', 'tensordump']
 
 __all__.sort()
