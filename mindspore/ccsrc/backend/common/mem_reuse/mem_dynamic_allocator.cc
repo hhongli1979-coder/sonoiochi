@@ -26,6 +26,7 @@
 #include "utils/ms_context.h"
 #include "utils/convert_utils_base.h"
 #include "utils/ms_utils.h"
+#include "include/common/ms_backtrace.h"
 #ifdef ENABLE_DEBUGGER
 #include "plugin/device/cpu/hal/profiler/cpu_profiling.h"
 #endif
@@ -133,7 +134,8 @@ DeviceMemPtr DynamicMemPoolBestFit::AllocTensorMem(size_t size, bool from_persis
                                         TotalUsedByEventMemStatistics());
   }
 #endif
-
+  MS_LOG(ERROR) << "AllocTensorMem";
+  MS_LOG(ERROR) << boost::BackTrace::GetParsedStack(20);
   if (common::IsNeedProfileMemory()) {
     MS_LOG(WARNING) << "Need Profile Memory, Memory pool alloc, total mem: " << TotalMemStatistics()
                     << ", peak mem: " << UsedMemPeakStatistics() << ", in use mem: " << TotalUsedMemStatistics()
