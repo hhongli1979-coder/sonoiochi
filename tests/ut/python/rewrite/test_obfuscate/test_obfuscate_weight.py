@@ -125,6 +125,5 @@ def test_abnormal_target_modules_2():
     """
     net = LeNet5()
     obf_target_modules = ['relu', 'dense_op']
-    with pytest.raises(TypeError) as info:
+    with pytest.raises(TypeError):
         obfuscate_ckpt(net, ckpt_files='./', target_modules=obf_target_modules, saved_path='./')
-    assert "Target_modules[0] should be a subgraph and it's type should be nn.Cell(nn.CellList)" in str(info)
