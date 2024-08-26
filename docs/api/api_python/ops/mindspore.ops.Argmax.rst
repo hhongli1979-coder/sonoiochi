@@ -9,7 +9,7 @@
 
     **参数：**
 
-    - **axis** (int) - 指定Argmax计算轴。默认值：-1。
+    - **axis** (int) - 指定Argmax计算轴。默认值： `-1`。
     - **output_type** (:class:`mindspore.dtype`) - 指定输出数据类型。默认值： `mindspore.dtype.int32` 。
 
     **输入：**
