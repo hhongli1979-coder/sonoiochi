@@ -176,8 +176,6 @@ MemBuf *MemBufAllocator::Malloc(size_t size) {
 }
 
 bool MemBufAllocator::Free(MemBuf *mem_buf, MemBufStatus target_status) {
-  MS_LOG(INFO) << "free mem buf : " << mem_buf->ToJson();
-
   // Change mem buf status to used by event, and wait for event to free.
   if (!mem_buf->IsEventNotUsed()) {
     mem_buf->status_ = MemBufStatus::kMemBufUsedByEvent;
@@ -366,8 +364,6 @@ MemBuf *MemBufAllocator::DoMalloc(MemBuf *candidate, size_t size) {
   auto mem_block = candidate->mem_block_;
   mem_block->UpdateBorderAddr(candidate);
 
-  MS_LOG(INFO) << "malloc mem buf : " << candidate->ToJson();
-
   return candidate;
 }
 
@@ -518,14 +514,12 @@ std::vector<DeviceMemPtr> AbstractDynamicMemPool::AllocContinuousTensorMem(const
 
 // The main program entry of memory free.
 void AbstractDynamicMemPool::FreeTensorMem(const DeviceMemPtr &device_addr) {
-  MS_LOG(INFO) << "Free tensor mem : " << device_addr;
   LockGuard lock(lock_);
   DoFreeTensorMem(device_addr);
 }
 
 // The main program entry of memory free.
 bool AbstractDynamicMemPool::DoFreeTensorMem(const DeviceMemPtr &device_addr) {
-  MS_LOG(INFO) << "Do free tensor mem : " << device_addr;
   auto &&it = addr_mem_buf_allocators_.find(device_addr);
   if (it != addr_mem_buf_allocators_.end()) {
     auto allocator = it->second.second;
@@ -602,7 +596,6 @@ void AbstractDynamicMemPool::FreePartTensorMems(const std::vector<DeviceMemPtr> 
     size_t keep_end = keep_start + (size_t)keep_addr_sizes[i];
     // Check range.
     if (!(keep_start >= base_start && keep_end < base_end && keep_end > base_start && keep_end <= base_end)) {
-      // DumpDynamicMemPoolStateInfo();
       MS_LOG(ERROR) << "Check range error, base start : " << base_start << ", base end : " << base_end
                     << ", keep start : " << keep_start << ", keep end : " << keep_end << ".";
       continue;

@@ -292,11 +292,7 @@ bool EnableKbkSubGraphExecute() {
     return false;
   }
 
-  // Only support sub graph execution mode for inference.
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  static const bool enable_internal_kernels = ms_context->IsEnableInferBoost();
-  return enable_internal_kernels;
+  return true;
 }
 
 bool EnableRuntimePipeline() {
