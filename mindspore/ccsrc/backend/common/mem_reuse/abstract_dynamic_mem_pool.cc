@@ -518,12 +518,14 @@ std::vector<DeviceMemPtr> AbstractDynamicMemPool::AllocContinuousTensorMem(const
 
 // The main program entry of memory free.
 void AbstractDynamicMemPool::FreeTensorMem(const DeviceMemPtr &device_addr) {
+  MS_LOG(INFO) << "Free tensor mem : " << device_addr;
   LockGuard lock(lock_);
   DoFreeTensorMem(device_addr);
 }
 
 // The main program entry of memory free.
 bool AbstractDynamicMemPool::DoFreeTensorMem(const DeviceMemPtr &device_addr) {
+  MS_LOG(INFO) << "Do free tensor mem : " << device_addr;
   auto &&it = addr_mem_buf_allocators_.find(device_addr);
   if (it != addr_mem_buf_allocators_.end()) {
     auto allocator = it->second.second;
@@ -560,6 +562,12 @@ void AbstractDynamicMemPool::FreePartTensorMems(const std::vector<DeviceMemPtr> 
                                                 const std::vector<DeviceMemPtr> &keep_addrs,
                                                 const std::vector<size_t> &keep_addr_sizes) {
   MS_LOG(DEBUG) << "Free part tensor mems.";
+  for (auto free_addr : free_addrs) {
+    MS_LOG(INFO) << "free addr : " << free_addr;
+  }
+  for (auto keep_addr : keep_addrs) {
+    MS_LOG(INFO) << "keep addr : " << keep_addr;
+  }
   LockGuard lock(lock_);
   std::map<void *, std::pair<MemBuf *, MemBufAllocator *>> candidates;
   for (const auto &free_addr : free_addrs) {
@@ -567,9 +575,8 @@ void AbstractDynamicMemPool::FreePartTensorMems(const std::vector<DeviceMemPtr> 
     if (it != addr_mem_buf_allocators_.end()) {
       candidates.emplace(it->first, it->second);
     } else {
-      DumpDynamicMemPoolStateInfo();
-      MS_LOG(INTERNAL_EXCEPTION) << "Find address : " << free_addr << " failed.";
-      return;
+      // This is illegal routine, but level0 case entered.
+      MS_LOG(INFO) << "Find address : " << free_addr << " failed.";
     }
   }
 
@@ -583,9 +590,8 @@ void AbstractDynamicMemPool::FreePartTensorMems(const std::vector<DeviceMemPtr> 
     processed_keep_addrs.insert((size_t)keep_addr);
     auto &&it = candidates.upper_bound(keep_addr);
     if (it == candidates.begin()) {
-      DumpDynamicMemPoolStateInfo();
-      MS_LOG(INTERNAL_EXCEPTION) << "Locate keep addr : " << keep_addr << " failed.";
-      return;
+      MS_LOG(WARNING) << "Locate keep addr : " << keep_addr << " failed.";
+      continue;
     }
     auto iter = --it;
     auto mem_buf = iter->second.first;
@@ -596,10 +602,10 @@ void AbstractDynamicMemPool::FreePartTensorMems(const std::vector<DeviceMemPtr> 
     size_t keep_end = keep_start + (size_t)keep_addr_sizes[i];
     // Check range.
     if (!(keep_start >= base_start && keep_end < base_end && keep_end > base_start && keep_end <= base_end)) {
-      DumpDynamicMemPoolStateInfo();
-      MS_LOG(INTERNAL_EXCEPTION) << "Check range error, base start : " << base_start << ", base end : " << base_end
-                                 << ", keep start : " << keep_start << ", keep end : " << keep_end << ".";
-      return;
+      // DumpDynamicMemPoolStateInfo();
+      MS_LOG(ERROR) << "Check range error, base start : " << base_start << ", base end : " << base_end
+                    << ", keep start : " << keep_start << ", keep end : " << keep_end << ".";
+      continue;
     }
     // Split candidates. If keep start euqal to base start, split mem buf into two parts, or three parts.
     // First construct keep mem buf and set it into addr_mem_buf_allocators_, then process head buf and tail buf.
@@ -612,28 +618,31 @@ void AbstractDynamicMemPool::FreePartTensorMems(const std::vector<DeviceMemPtr> 
     } else {
       // Split middle mem buf.
       keep_mem_buf =
-        new MemBuf(keep_addr_sizes[i], keep_addr, mem_buf->stream_id_, mem_buf->mem_block_, MemBufStatus::kMemBufUsed);
+        new MemBuf(keep_addr_sizes[i], keep_addr, mem_buf->stream_id_, mem_buf->mem_block_, mem_buf->status_);
       keep_mem_buf->Link(mem_buf, mem_buf->next_);
       addr_mem_buf_allocators_.emplace(keep_addr, std::make_pair(keep_mem_buf, allocator));
       size_t prev_remain_size = keep_start - base_start;
       mem_buf->size_ = prev_remain_size;
     }
+    MS_LOG(INFO) << "keep_mem_buf : " << keep_mem_buf->ToJson();
     // Process last mem buf.
     if (keep_end < base_end) {
       void *last_addr = static_cast<uint8_t *>(keep_mem_buf->addr_) + keep_mem_buf->size_;
       auto last_mem_buf = new MemBuf(base_end - keep_end, last_addr, keep_mem_buf->stream_id_, keep_mem_buf->mem_block_,
-                                     MemBufStatus::kMemBufUsed);
+                                     mem_buf->status_);
       last_mem_buf->Link(keep_mem_buf, keep_mem_buf->next_);
       addr_mem_buf_allocators_.emplace(last_mem_buf->addr_, std::make_pair(last_mem_buf, allocator));
       if (candidates.count(last_mem_buf->addr_) > 0) {
         MS_LOG(INFO) << "Duplicate address : " << last_mem_buf->addr_ << ".";
       }
+      MS_LOG(INFO) << "last mem buf : " << last_mem_buf->ToJson();
       candidates.emplace(last_mem_buf->addr_, std::make_pair(last_mem_buf, allocator));
     }
     mem_stat_.used_size_ += keep_mem_buf->size_;
   }
   for (const auto &candidate : candidates) {
     auto mem_buf = candidate.second.first;
+    MS_LOG(INFO) << "Free mem buf : " << mem_buf->ToJson();
     if (!DoFreeTensorMem(mem_buf->addr_)) {
       MS_LOG(ERROR) << "Free device address failed : " << mem_buf->addr_ << ", mem_buf : " << mem_buf->ToJson() << ".";
     }
