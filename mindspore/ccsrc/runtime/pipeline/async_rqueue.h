@@ -39,8 +39,8 @@ constexpr auto kQueueCapacity = 1024;
 enum kThreadWaitLevel : int {
   kLevelUnknown = 0,
   kLevelPython,
-  kLevelGrad,
   kLevelFrontend,
+  kLevelGrad,
   kLevelBackend,
   kLevelDevice,
 };
@@ -74,6 +74,8 @@ class BACKEND_EXPORT AsyncRQueue {
 
   // Reinit resources after fork occurs.
   void ChildAfterFork();
+
+  void SetSpin(bool spin);
 
  protected:
   void WorkerLoop();

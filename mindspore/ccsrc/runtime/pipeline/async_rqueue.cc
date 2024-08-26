@@ -22,7 +22,6 @@
 #endif
 #include "utils/log_adapter.h"
 #include "utils/ms_exception.h"
-#include "mindrt/include/fork_utils.h"
 #include "include/common/profiler.h"
 
 #include "utils/profile.h"
@@ -216,8 +215,12 @@ void AsyncRQueue::ChildAfterFork() {
     MS_LOG(DEBUG) << "Release and recreate worker_.";
     (void)worker_.release();
     worker_ = std::make_unique<std::thread>(&AsyncRQueue::WorkerLoop, this);
+    thread_id_to_wait_level_.clear();
+    current_level_ = kThreadWaitLevel::kLevelUnknown;
   }
   MS_LOG(DEBUG) << "AsyncQueue reinitialize after fork done.";
 }
+
+void AsyncRQueue::SetSpin(bool spin) { tasks_queue_.set_spin(spin); }
 }  // namespace runtime
 }  // namespace mindspore

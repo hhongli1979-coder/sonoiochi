@@ -37,7 +37,7 @@
 #include "ir/dtype.h"
 #include "ir/tensor.h"
 #include "ir/kernel_tensor_value.h"
-#include "mindspore/core/ops/base_operator.h"
+#include "ops/base_operator.h"
 #include "nlohmann/json.hpp"
 #include "utils/log_adapter.h"
 #include "mindspore/ops/op_def/op_name.h"
@@ -760,6 +760,11 @@ class BACKEND_EXPORT KernelMod {
 
   virtual bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                       const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
+    return true;
+  }
+  // UpdateWeights() is for update lora weights.
+  virtual bool UpdateWeights(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
+                             const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
     return true;
   }
 
