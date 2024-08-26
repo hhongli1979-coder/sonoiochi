@@ -8,7 +8,7 @@
     如果输入Tensor的shape为 :math:`(x_1, ..., x_N)` ，则输出Tensor的shape为 :math:`(x_1, ..., x_{axis-1}, x_{axis+1}, ..., x_N)` 。
 
     参数：
-        - **axis** (int) - 指定Argmax计算轴。默认值：-1。
+        - **axis** (int) - 指定Argmax计算轴。默认值： `-1`。
         - **output_type** (:class:`mindspore.dtype`) - 指定输出数据类型。默认值： `mindspore.dtype.int32` 。
 
     输入：
