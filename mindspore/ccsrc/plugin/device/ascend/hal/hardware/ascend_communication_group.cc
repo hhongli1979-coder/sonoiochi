@@ -57,8 +57,16 @@ bool AscendCommunicationGroup::Initialize(void *root_info) {
   } else {
     group_rank = GetGroupRank(global_rank_);
   }
-  if (HcclCommInitRootInfo(static_cast<uint32_t>(group_size), &unique_id_, static_cast<uint32_t>(group_rank), &comm_) !=
-      static_cast<int32_t>(HCCL_SUCCESS)) {
+  HcclCommConfig config;
+  HcclCommConfigInit(&config);
+  std::string name = (name_ == "hccl_world_group") ? "hccl_world_init_group" : name_;
+  auto ret = strcpy_s(config.hcclCommName, sizeof(config.hcclCommName) / sizeof(config.hcclCommName[0]), name.c_str());
+  if (ret != EOK) {
+    MS_LOG(ERROR) << "Call strcpy_s failed, group name: " << name_ << ", error no (" << ret << ")";
+    return false;
+  }
+  if (HcclCommInitRootInfoConfig(static_cast<uint32_t>(group_size), &unique_id_, static_cast<uint32_t>(group_rank),
+                                 &config, &comm_) != static_cast<int32_t>(HCCL_SUCCESS)) {
     const string &error_message = ErrorManagerAdapter::GetErrorMessage(true);
     MS_LOG(ERROR) << "HcclCommInitRootInfo failed. " + error_message;
     return false;
