@@ -233,7 +233,8 @@ from mindspore.nn.layer import HShrink as Hardshrink
 from mindspore.nn.layer import HSigmoid as Hardsigmoid
 # 222
 from mindspore.nn.layer import HSwish as Hardswish
-
+# 238
+from mindspore.nn.loss import L1LossExt as L1Loss
 # 674
 from mindspore.mint.nn.layer.normalization import BatchNorm1d
 
@@ -595,11 +596,12 @@ __all__ = [
     'SELU',
     # 220
     'Hardshrink',
-
     # 221
     'Hardsigmoid',
     # 222
     'Hardswish',
+    # 238
+    'L1Loss',
     # 267
     'Mish',
     # 674
