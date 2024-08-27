@@ -28,7 +28,7 @@ namespace parallel {
 std::vector<PrimitivePtr> FindPrimtive(const FuncGraphPtr &graph, const std::string &name) {
   AnfNodePtr ret = graph->get_return();
   MS_EXCEPTION_IF_NULL(ret);
-  std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
+  std::vector<AnfNodePtr> all_nodes = TopoSort(ret, SuccDeeperSimple);
   std::vector<PrimitivePtr> prim_list;
   for (auto &node : all_nodes) {
     if (!IsValueNode<Primitive>(node)) {

@@ -111,7 +111,7 @@ void TagMicroBatchBpEndInCellShare(const FuncGraphPtr &root, const FuncGraphMana
   auto node_users_map = manager->node_users();
   AnfNodePtr ret = root->get_return();
   MS_EXCEPTION_IF_NULL(ret);
-  std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
+  std::vector<AnfNodePtr> all_nodes = TopoSort(ret, SuccDeeperSimple);
   for (const auto &node : all_nodes) {
     if (!node->isa<CNode>()) {
       continue;
@@ -192,7 +192,7 @@ void TagMicroBatchBpEnd(const FuncGraphPtr &root) {
   MS_EXCEPTION_IF_NULL(root);
   AnfNodePtr ret = root->get_return();
   MS_EXCEPTION_IF_NULL(ret);
-  std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
+  std::vector<AnfNodePtr> all_nodes = TopoSort(ret, SuccDeeperSimple);
   for (const auto &node : all_nodes) {
     if (!IsPrimitiveCNode(node)) {
       continue;
@@ -216,7 +216,7 @@ void ExtractMicroBatchBorderNodes(const FuncGraphPtr &root,
   MS_EXCEPTION_IF_NULL(root);
   AnfNodePtr ret = root->get_return();
   MS_EXCEPTION_IF_NULL(ret);
-  std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
+  std::vector<AnfNodePtr> all_nodes = TopoSort(ret, SuccDeeperSimple);
   for (const auto &node : all_nodes) {
     if (!IsPrimitiveCNode(node)) {
       continue;

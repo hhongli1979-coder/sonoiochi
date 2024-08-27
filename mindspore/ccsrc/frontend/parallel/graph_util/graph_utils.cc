@@ -1150,7 +1150,7 @@ Status MergeEntireShapeForDynamic(const FuncGraphPtr &root) {
   // Step4. Modify next nodes of TupleGetItem.
   auto ret_node = root->get_return();
   MS_EXCEPTION_IF_NULL(ret_node);
-  auto all_nodes = DeepScopedGraphSearch(ret_node);
+  auto all_nodes = TopoSort(ret_node, SuccDeeperSimple);
   std::reverse(all_nodes.begin(), all_nodes.end());
   std::set<FuncGraphPtr> graph_set = FindForwardGraphByRootNodes(all_nodes);
 

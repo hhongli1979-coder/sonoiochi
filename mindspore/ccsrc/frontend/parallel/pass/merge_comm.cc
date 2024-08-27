@@ -227,7 +227,7 @@ bool MergeComm(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) {
   MS_EXCEPTION_IF_NULL(manager);
   CNodePtr ret = root->get_return();
   MS_EXCEPTION_IF_NULL(ret);
-  std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
+  std::vector<AnfNodePtr> all_nodes = TopoSort(ret, SuccDeeperSimple);
   MergeAllGather(all_nodes, manager);
   DumpGraph(root, std::string("merge_comm"));
 

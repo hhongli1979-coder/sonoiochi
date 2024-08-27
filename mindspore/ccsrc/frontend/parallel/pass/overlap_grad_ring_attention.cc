@@ -121,7 +121,8 @@ void OverlapGradRingAttention(const FuncGraphPtr &graph) {
   std::map<std::string, AnfNodePtr> grad_send_map;
   std::map<std::string, AnfNodePtr> grad_recv_map;
   auto ret = graph->get_return();
-  auto origin_nodes_topological = DeepScopedGraphSearch(ret);
+  MS_EXCEPTION_IF_NULL(ret);
+  auto origin_nodes_topological = TopoSort(ret, SuccDeeperSimple);
   CNodePtr loss_node;
 
   FindTargetNode(&origin_nodes_topological, &grad_fa_map, &grad_recv_map, &grad_send_map, &loss_node);

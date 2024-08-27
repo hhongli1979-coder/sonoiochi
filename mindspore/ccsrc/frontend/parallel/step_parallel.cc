@@ -3821,7 +3821,7 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
   RecordFlopsOriginShape(manager);
   AnfNodePtr ret = root->get_return();
   MS_EXCEPTION_IF_NULL(ret);
-  std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
+  std::vector<AnfNodePtr> all_nodes = TopoSort(ret, SuccDeeperSimple);
   std::reverse(all_nodes.begin(), all_nodes.end());
   bool merged = MergeConcatSlice(all_nodes, manager);
   if (merged) {

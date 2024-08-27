@@ -525,7 +525,9 @@ void PipelineInterleave::ParameterColoring() {
 }
 
 void PipelineInterleave::RemoveMonadNode() {
-  auto all_nodes = DeepScopedGraphSearch(shared_cell_->get_return());
+  AnfNodePtr ret = shared_cell_->get_return();
+  MS_EXCEPTION_IF_NULL(ret);
+  auto all_nodes = TopoSort(ret, SuccDeeperSimple);
   auto node_users_map = manager_->node_users();
   for (auto &node : all_nodes) {
     if (!IsPrimitiveCNode(node, prim::kPrimUpdateState)) {
@@ -779,7 +781,7 @@ void PipelineInterleave::CutBorder() {
   MS_EXCEPTION_IF_NULL(shared_cell_);
   auto ret = shared_cell_->get_return();
   MS_EXCEPTION_IF_NULL(ret);
-  std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
+  std::vector<AnfNodePtr> all_nodes = TopoSort(ret, SuccDeeperSimple);
   std::reverse(all_nodes.begin(), all_nodes.end());
   int64_t order = 0;
   for (auto &node : all_nodes) {
@@ -1153,7 +1155,9 @@ void PipelinePostProcess::GraphPartition(const std::vector<AnfNodePtr> &all_node
 void PipelinePostProcess::HandleSendParam() {
   auto parameters = root_->parameters();
   auto node_users_map = manager_->node_users();
-  auto nodes = DeepScopedGraphSearch(root_->get_return());
+  AnfNodePtr ret = root_->get_return();
+  MS_EXCEPTION_IF_NULL(ret);
+  auto nodes = TopoSort(ret, SuccDeeperSimple);
   for (auto &node : nodes) {
     if (!IsPrimitiveCNode(node, prim::kPrimSend)) {
       continue;
@@ -1319,7 +1323,7 @@ bool IsolatedNodeAttach(const FuncGraphPtr &root, const opt::OptimizerPtr &optim
   }
   auto ret_after = root->get_return();
   MS_EXCEPTION_IF_NULL(ret_after);
-  auto all_nodes = DeepScopedGraphSearch(ret_after);
+  auto all_nodes = TopoSort(ret_after, SuccDeeperSimple);
   const auto &node_users_map = manager->node_users();
   std::vector<AnfNodePtr> make_tuple_input = {NewValueNode(prim::kPrimMakeTuple)};
   FuncGraphPtr main_graph;

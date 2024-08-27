@@ -43,7 +43,8 @@ void SetMirrorFusion(const CNodePtr &mirror_cnode, int64_t fusion, const std::st
 }
 
 void AdjustRelatedFusionNode(const CNodePtr &ret, const std::unordered_map<std::string, CNodePtr> &comm_node_map) {
-  std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
+  MS_EXCEPTION_IF_NULL(ret);
+  std::vector<AnfNodePtr> all_nodes = TopoSort(ret, SuccDeeperSimple);
   for (const auto &related_node : all_nodes) {
     if (!IsPrimitiveCNode(related_node)) {
       continue;

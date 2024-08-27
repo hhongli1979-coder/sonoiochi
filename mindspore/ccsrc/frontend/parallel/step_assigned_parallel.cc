@@ -937,7 +937,8 @@ bool StepAssignedParallel(const FuncGraphPtr &root, const FuncGraphManagerPtr &m
   MS_LOG(INFO) << "Now entering step assigned parallel";
   TOTAL_OPS = 0;
   AnfNodePtr ret = root->get_return();
-  std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
+  MS_EXCEPTION_IF_NULL(ret);
+  std::vector<AnfNodePtr> all_nodes = TopoSort(ret, SuccDeeperSimple);
 
   if (ParallelInit(rank_id, device_num) != SUCCESS) {
     MS_LOG(EXCEPTION) << "Parallel init failed";

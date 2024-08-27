@@ -38,7 +38,7 @@ void SilentCheck::ModifySilentCheckOps() {
   auto ret = root_->get_return();
   MS_EXCEPTION_IF_NULL(ret);
   MS_EXCEPTION_IF_NULL(mng_);
-  const auto &all_nodes = DeepScopedGraphSearch(ret);
+  const auto &all_nodes = TopoSort(ret, SuccDeeperSimple);
   for (const auto &node : all_nodes) {
     if (node && !IsPrimitiveCNode(node, prim::kPrimMirrorSilentCheck)) {
       continue;

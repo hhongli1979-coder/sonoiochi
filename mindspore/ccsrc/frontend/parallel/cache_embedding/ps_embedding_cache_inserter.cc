@@ -112,7 +112,9 @@ AnfNodePtr CreateOutputNode(const FuncGraphPtr &func_graph, const AnfNodePtr &or
 
 void PsEmbeddingCacheInserter::GetEmbeddingLookupNodes() {
   MS_EXCEPTION_IF_NULL(root_graph_);
-  std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(root_graph_->get_return());
+  AnfNodePtr ret = root_graph_->get_return();
+  MS_EXCEPTION_IF_NULL(ret);
+  std::vector<AnfNodePtr> all_nodes = TopoSort(ret, SuccDeeperSimple);
   (void)std::for_each(all_nodes.begin(), all_nodes.end(), [this](const AnfNodePtr &node) {
     MS_EXCEPTION_IF_NULL(node);
     if (!node->isa<CNode>()) {
@@ -176,7 +178,9 @@ void PsEmbeddingCacheInserter::SetNodeAttr(const CNodePtr &node, const std::stri
 }
 
 void PsEmbeddingCacheInserter::SetAttrForAllNodes() const {
-  std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(root_graph_->get_return());
+  AnfNodePtr ret = root_graph_->get_return();
+  MS_EXCEPTION_IF_NULL(ret);
+  std::vector<AnfNodePtr> all_nodes = TopoSort(ret, SuccDeeperSimple);
   (void)std::for_each(all_nodes.begin(), all_nodes.end(), [this](const AnfNodePtr &node) {
     MS_EXCEPTION_IF_NULL(node);
     if (!node->isa<CNode>()) {

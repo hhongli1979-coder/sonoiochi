@@ -197,7 +197,9 @@ static bool CallGradNodes(const FuncGraphPtr &graph, const FuncGraphPtr &grad_gr
 }
 
 static FuncGraphPtr FindGradGraph(const FuncGraphPtr &root) {
-  const auto &nodes = DeepScopedGraphSearch(root->get_return());
+  AnfNodePtr ret = root->get_return();
+  MS_EXCEPTION_IF_NULL(ret);
+  const auto &nodes = TopoSort(ret, SuccDeeperSimple);
   for (const auto &node : nodes) {
     MS_EXCEPTION_IF_NULL(node);
     if (!node->isa<CNode>()) {
@@ -543,7 +545,9 @@ std::set<std::pair<AnfNodePtr, int>> FuncNodeUsersSet(const AnfNodePtr &paramete
 void HandleReceiveParam(const FuncGraphPtr &root) {
   auto parameters = root->parameters();
   auto node_users_map = root->manager()->node_users();
-  auto all_nodes = TopoSort(root->get_return(), SuccDeeperSimple);
+  AnfNodePtr ret = root->get_return();
+  MS_EXCEPTION_IF_NULL(ret);
+  auto all_nodes = TopoSort(ret, SuccDeeperSimple);
   for (auto &node : all_nodes) {
     if (!IsPrimitiveCNode(node, prim::kPrimReceive)) {
       continue;
@@ -1033,7 +1037,9 @@ void GetBorderNode(std::vector<AnfNodePtr> *forward_start, std::vector<AnfNodePt
                    std::vector<AnfNodePtr> *allreduce_params, const FuncGraphPtr &root) {
   std::list<ValuePtr> name_list = {};
   int64_t slice_index = 0;
-  auto all_nodes = DeepScopedGraphSearch(root->get_return());
+  AnfNodePtr ret = root->get_return();
+  MS_EXCEPTION_IF_NULL(ret);
+  auto all_nodes = TopoSort(ret, SuccDeeperSimple);
   for (auto &node : all_nodes) {
     if (!node->isa<CNode>() || IsPrimitiveCNode(node, prim::kPrimDepend) ||
         IsPrimitiveCNode(node, prim::kPrimZerosLike)) {
@@ -1140,7 +1146,7 @@ void Reorder(const FuncGraphPtr &root) {
   auto forward_end_before_pair = GetForwardEndBeforePair(forward_end_pair);
   auto ret_after = root->get_return();
   MS_EXCEPTION_IF_NULL(ret_after);
-  auto all_nodes = DeepScopedGraphSearch(ret_after);
+  auto all_nodes = TopoSort(ret_after, SuccDeeperSimple);
   auto manager = root->manager();
   for (auto &node : all_nodes) {
     if (!node->isa<CNode>()) {

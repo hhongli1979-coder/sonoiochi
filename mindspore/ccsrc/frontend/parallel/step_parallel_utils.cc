@@ -318,7 +318,8 @@ bool HasNestedMetaFg(const FuncGraphPtr &func_graph) {
     return false;
   }
   AnfNodePtr ret = func_graph->get_return();
-  std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
+  MS_EXCEPTION_IF_NULL(ret);
+  std::vector<AnfNodePtr> all_nodes = TopoSort(ret, SuccDeeperSimple);
   for (auto &node : all_nodes) {
     if (IsPrimitiveCNode(node, prim::kPrimJ) || IsPrimitiveCNode(node, prim::kPrimVmap) ||
         IsPrimitiveCNode(node, prim::kPrimTaylor)) {
@@ -331,7 +332,8 @@ bool HasNestedMetaFg(const FuncGraphPtr &func_graph) {
 bool IsEmbedShardNode(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
   AnfNodePtr ret = func_graph->get_return();
-  std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
+  MS_EXCEPTION_IF_NULL(ret);
+  std::vector<AnfNodePtr> all_nodes = TopoSort(ret, SuccDeeperSimple);
   return std::any_of(all_nodes.begin(), all_nodes.end(), [&func_graph](const AnfNodePtr &node) {
     return IsPrimitiveCNode(node, prim::kPrimShard) && (node->func_graph() == func_graph);
   });
@@ -769,7 +771,7 @@ RankList FindCommonMirrorGroup(const FuncGraphPtr &root) {
   AnfNodePtr ret = root->get_return();
   MS_EXCEPTION_IF_NULL(ret);
   std::vector<int64_t> common_group_list;
-  std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
+  std::vector<AnfNodePtr> all_nodes = TopoSort(ret, SuccDeeperSimple);
   bool is_first_group = true;
   for (auto &node : all_nodes) {
     MS_EXCEPTION_IF_NULL(node);
@@ -1075,7 +1077,7 @@ AnfNodePtr CreateFP16Cast(const CNodePtr &node, const AnfNodePtr &pre_node, cons
 void LabelGenMaskMicro(const FuncGraphPtr &root) {
   AnfNodePtr ret = root->get_return();
   MS_EXCEPTION_IF_NULL(ret);
-  std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
+  std::vector<AnfNodePtr> all_nodes = TopoSort(ret, SuccDeeperSimple);
   for (auto &node : all_nodes) {
     if (IsPrimitiveCNode(node, prim::kPrimDropoutDoMask)) {
       auto gen_mask_node = RealInputNode(node->cast<CNodePtr>(), 2);

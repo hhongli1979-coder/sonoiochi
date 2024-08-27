@@ -47,7 +47,8 @@ string TSepBytes(size_t n) {
 
 std::vector<AnfNodePtr> GetNodes(const FuncGraphPtr &root) {
   AnfNodePtr ret_forward = root->get_return();
-  return DeepScopedGraphSearch(ret_forward);
+  MS_EXCEPTION_IF_NULL(ret_forward);
+  return TopoSort(ret_forward, SuccDeeperSimple);
 }
 
 // Get Number of Layers ((each model has unique layers name to analyse))

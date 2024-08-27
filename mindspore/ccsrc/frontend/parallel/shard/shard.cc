@@ -460,7 +460,7 @@ bool Shard(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
 
   AnfNodePtr ret = root->get_return();
   MS_EXCEPTION_IF_NULL(ret);
-  std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
+  std::vector<AnfNodePtr> all_nodes = TopoSort(ret, SuccDeeperSimple);
   CheckGlobalDeviceManager();
   auto device_num_shard = g_device_manager->stage_device_num();
   change = SetStrategyForShard(root, all_nodes, device_num_shard);
