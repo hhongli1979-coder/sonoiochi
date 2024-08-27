@@ -1162,6 +1162,12 @@ Strategies PrepareStrategy(Graph::NodeType *node, const std::vector<std::shared_
     return PrepareAxisRelatedStrategy(node, ops, iter_ops);
   } else if (type == SPARSE_SOFTMAX_CROSS_ENTROPY_WITH_LOGITS) {
     return MakeDataParallelStrategy(node, ops, iter_ops);
+  } else if (type == ONEHOT) {
+    auto prim_anf_node = GetValueNode<PrimitivePtr>(ops[iter_ops]->cnode()->input(0));
+    auto in_stra = prim_anf_node->GetAttr(IN_STRATEGY);
+    auto in_stra_var = GetValue<std::vector<Shape>>(in_stra);
+    Dimensions sub_stra = in_stra_var.at(0);
+    return PrepareOneHot(ops[iter_ops], sub_stra, dyn_shape_tmp_fix);
   } else if (type == VIRTUAL_DATA_SET) {
     if (ParallelContext::GetInstance()->full_batch()) {
       return MakeFullBatchStrategy(node, ops, iter_ops);
@@ -2446,6 +2452,33 @@ size_t RecStrategyPropagator::CopyMainOperatorsStrategy() {
     }
     StrategyPtr sp = std::make_shared<Strategy>(0, strategies);
     ops_[i_op]->SetSelectedStrategyAndCost(sp, ops_[i_op]->selected_cost());
+
+    if (ops_[i_op]->type() == MATMUL) {
+      auto mm_in_strategy_i = graph_->nodes[iter_graph].apply.arguments[0].tensor_str.str_h;
+      auto mm_in_strategy_j = graph_->nodes[iter_graph].apply.arguments[1].tensor_str.str_w;
+      auto input_value = ops_[i_op]->input_value();
+      bool transpose_a = input_value[2]->cast<BoolImmPtr>()->value();
+      bool transpose_b = input_value[3]->cast<BoolImmPtr>()->value();
+      if (transpose_a) {
+        mm_in_strategy_i = graph_->nodes[iter_graph].apply.arguments[0].tensor_str.str_w;
+      }
+      if (transpose_b) {
+        mm_in_strategy_j = graph_->nodes[iter_graph].apply.arguments[1].tensor_str.str_h;
+      }
+
+      bool sequence_parallelism = (mm_in_strategy_i != graph_->nodes[iter_graph].tensor_parm.tensor_str.str_h) ||
+                                  (mm_in_strategy_j != graph_->nodes[iter_graph].tensor_parm.tensor_str.str_w);
+      if (sequence_parallelism) {
+        MS_LOG(INFO) << "sequence parallelism for node: " << graph_->nodes[iter_graph].name << " is needed";
+        Strategies op_strategies;
+        auto mm_out_strategy_i = FloatToLong(1 / graph_->nodes[iter_graph].tensor_parm.tensor_str.str_h);
+        auto mm_out_strategy_j = FloatToLong(1 / graph_->nodes[iter_graph].tensor_parm.tensor_str.str_w);
+        Dimensions matmul_output_strategie = {mm_out_strategy_i, mm_out_strategy_j};
+        op_strategies.push_back(matmul_output_strategie);
+        StrategyPtr strategyPtr = NewStrategy(g_device_manager->stage_id(), op_strategies);
+        ops_[i_op]->set_out_strategy(strategyPtr);
+      }
+    }
   }
 
   return changes;
