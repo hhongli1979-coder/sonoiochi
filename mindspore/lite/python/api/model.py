@@ -135,7 +135,8 @@ class Model(BaseModel):
         return res
 
     @set_env
-    def build_from_file(self, model_path, model_type, context=None, config_path="", config_dict: dict = None):
+    def build_from_file(self, model_path, model_type, context=None, config_path="", config_dict: dict = None,
+                        dec_key=None, dec_mode="AES-GCM", dec_num_parallel=64):
         """
         Load and build a model from file.
 
@@ -260,8 +261,18 @@ class Model(BaseModel):
                     raise RuntimeError(f"update configuration failed! Error is {ret.ToString()}."
                                        f"Setcion is {key}, config is {value}")
 
-        ret = self._model.build_from_file(
-            self.model_path_, model_type_, context._context._inner_context)
+        if dec_key:
+            check_isinstance("dec_key", dec_key, bytes)
+            check_isinstance("dec_mode", dec_mode, str)
+            check_isinstance("dec_num_parallel", dec_num_parallel, int)
+            if dec_mode == "":
+                raise RuntimeError(f"build_from_file failed, dec_mode is empty!")
+            ret = self._model.build_from_file_with_decrypt(
+                self.model_path_, model_type_, context._context._inner_context,
+                dec_key, len(dec_key), dec_mode, dec_num_parallel)
+        else:
+            ret = self._model.build_from_file(
+                self.model_path_, model_type_, context._context._inner_context)
         if not ret.IsOk():
             raise RuntimeError(
                 f"build_from_file failed! Error is {ret.ToString()}")

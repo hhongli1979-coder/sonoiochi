@@ -23,6 +23,8 @@
 #include "src/common/file_utils.h"
 #endif
 
+#include "utils/crypto.h"
+
 namespace mindspore {
 namespace {
 #ifdef USE_GLOG
@@ -96,6 +98,37 @@ Status Model::Build(const std::vector<char> &model_path, ModelType model_type,
     Status ret = impl_->Build(CharToString(model_path), model_type, model_context);
     if (ret != kSuccess) {
       return ret;
+    }
+    return kSuccess;
+  } catch (const std::exception &exe) {
+    MS_LOG(ERROR) << "Catch exception: " << exe.what();
+    return kCoreFailed;
+  }
+}
+
+Status Model::Build(const std::string &model_path, ModelType model_type, const std::shared_ptr<Context> &model_context,
+                    char *key, size_t key_len, const std::string &dec_mode, size_t num_parallel) {
+  size_t decrypt_len;
+  auto decrypt_data = Decrypt(&decrypt_len, model_path, reinterpret_cast<unsigned char *>(key), key_len, dec_mode);
+  if (decrypt_data == nullptr) {
+    MS_LOG(ERROR) << "Decrypt failed!";
+    return kLiteFileError;
+  }
+  try {
+    Status ret = impl_->Build(decrypt_data.get(), decrypt_len, model_type, model_context, model_path, key, key_len,
+                              dec_mode, num_parallel);
+    if (ret != kSuccess) {
+      auto sec_ret = memset_s(key, key_len, 0, key_len);
+      if (sec_ret != EOK) {
+        MS_LOG(ERROR) << "memcpy_s failed, src_len = " << key_len << ", dst_len = " << key_len << ", ret = " << sec_ret;
+        return kLiteMemoryFailed;
+      }
+      return ret;
+    }
+    auto sec_ret = memset_s(key, key_len, 0, key_len);
+    if (sec_ret != EOK) {
+      MS_LOG(ERROR) << "memcpy_s failed, src_len = " << key_len << ", dst_len = " << key_len << ", ret = " << sec_ret;
+      return kLiteMemoryFailed;
     }
     return kSuccess;
   } catch (const std::exception &exe) {

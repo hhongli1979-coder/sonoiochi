@@ -70,6 +70,24 @@ class ModelImpl {
   Status Build(const void *model_data, size_t data_size, ModelType model_type,
                const std::shared_ptr<Context> &model_context);
 
+  /// \brief Build a model from a encrypted weight file and a graph buffer so that it can run on a device.
+  ///
+  /// \param[in] model_data Define the buffer of the loaded mindir_graph
+  /// \param[in] data_size Define bytes number of model buffer.
+  /// \param[in] model_type Define The type of model file. Options: ModelType::kMindIR, ModelType::kMindIR_Lite,
+  /// ModelType::kDataFlow. Only ModelType::kMindIR is valid for Lite.
+  /// \param[in] model_context Define the context used to store options during execution.
+  /// \param[in] model_path Define the path of weight file
+  /// \param[in] key Define the buffer of decrypt key
+  /// \param[in] key_len Define the length of decrypt key
+  /// \param[in] dec_mode Define decryption mode.
+  /// \param[in] num_parallel Define the max number of threads used during decryption.
+  ///
+  /// \return Status.
+  Status Build(const void *model_data, size_t data_size, ModelType model_type,
+               const std::shared_ptr<Context> &model_context, const std::string &model_path, char *key, size_t key_len,
+               const std::string &dec_mode, size_t num_parallel);
+
   /// \brief Build a model from model file path so that it can run on a device.
   ///
   /// \param[in] model_path Define the path of a model file.
@@ -217,9 +235,29 @@ class ModelImpl {
   /// \return value of config as string type.
   Status BuildByBufferImpl(const void *model_data, size_t data_size, ModelType model_type,
                            const std::shared_ptr<Context> &model_context, const std::string &model_path = "");
+  /// \brief Model build by buffer implementation for encrypted file, unified model build flow.
+  ///
+  /// \param[in] model_data Define the buffer read from a model file.
+  /// \param[in] data_size Define bytes number of model buffer.
+  /// \param[in] model_type Define The type of model file. Options: ModelType::kMindIR, ModelType::kMindIR_Lite,
+  /// ModelType::kDataFlow. Only ModelType::kMindIR is valid for Lite. \param[in] model_context Define the context used
+  /// to store options during execution. \param[in] model_path Define the model_path, this param is used for net and
+  /// weight divided case.
+  /// \param[in] key Define the key buffer
+  /// \param[in] key_len Define the key length
+  /// \param[in] dec_mode Define
+  ///
+  /// \return value of config as string type.
+  Status BuildByBufferImpl(const void *model_data, size_t model_size, ModelType model_type,
+                           const std::shared_ptr<Context> &model_context, const std::string &model_path, char *key,
+                           size_t key_len, const std::string &dec_mode, size_t num_parallel);
 
   FuncGraphPtr LoadGraphByBufferImpl(const void *model_data, size_t data_size, ModelType model_type,
                                      const std::shared_ptr<Context> &model_context, const std::string &model_path);
+
+  FuncGraphPtr LoadGraphByBufferImpl(const void *model_data, size_t model_size, ModelType model_type,
+                                     const std::shared_ptr<Context> &model_context, const std::string &model_path,
+                                     char *key, size_t key_len, const std::string &dec_mode, size_t num_parallel);
 
   /// \brief Compare and optimize model online.
   ///
