@@ -16,9 +16,14 @@
 
 from __future__ import absolute_import
 import os
+import json
 import signal
-
-from mindspore import log
+import threading
+from mindspore.common import dtype as mstype
+from mindspore import context
+from mindspore import log as logger
+from mindspore.common.tensor import Tensor
+from mindspore.train._utils import _make_directory
 from mindspore import _checkparam as Validator
 from mindspore.train.serialization import load_checkpoint, save_checkpoint, export
 from mindspore.train.callback._callback import Callback
@@ -33,6 +38,14 @@ class OnRequestExit(Callback):
     After the training process executes the current step, saves the current training status,
     including checkpoint and mindir, and then exit the training process.
 
+    Additionally, this callback function supports reading a configuration file from a specified directory
+    at the end of each step. If the configuration file contains a graceful exit flag, it will saves a checkpoint
+    and exits the training process.
+
+    Note:
+        The configuration file is a JSON file, and check ``{"GracefulExit": 1}`` in the JSON file.
+        Need the environment variable ``MS_ENABLE_GRACEFUL_EXIT=1`` .
+
     Args:
         save_ckpt (bool): Whether save the checkpoint before the training process exit. Default: ``True`` .
         save_mindir (bool): Whether save the mindir before the training process exit. Default: ``True`` .
@@ -41,6 +54,7 @@ class OnRequestExit(Callback):
         directory (str): The directory save checkpoint and mindir. Default: ``'./'`` .
         sig (int): The user registered exit signal, it must be a captureable and negligible signal.
             When the process receives the signal, exits the training or eval process. Default: ``signal.SIGTERM`` .
+        config_file (str): The configuration file to save checkpoint and exit training process. Default: ``None`` .
 
     Raises:
         ValueError: If the 'save_ckpt' is not a bool.
@@ -67,20 +81,26 @@ class OnRequestExit(Callback):
         >>> model.train(10, dataset, callbacks=on_request_exit)
     """
 
-    def __init__(self, save_ckpt=True, save_mindir=True, file_name='Net', directory='./', sig=signal.SIGTERM):
+    def __init__(self, save_ckpt=True, save_mindir=True, file_name='Net', directory='./', config_file=None,
+                 sig=signal.SIGTERM):
         super(OnRequestExit, self).__init__()
         self.save_ckpt = Validator.check_isinstance('save_ckpt', save_ckpt, bool)
         self.save_mindir = Validator.check_isinstance('save_mindir', save_mindir, bool)
-        if self.save_ckpt or self.save_mindir:
-            file_name = Validator.check_isinstance('file_name', file_name, str)
-            directory = Validator.check_isinstance('directory', directory, str)
-            os.makedirs(os.path.abspath(directory), exist_ok=True)
-            self.train_file_path = os.path.abspath(os.path.join(directory, f"{file_name}_train"))
-            self.eval_file_path = os.path.abspath(os.path.join(directory, f"{file_name}_eval"))
         self.sig = Validator.check_isinstance('sig', sig, int)
         if hasattr(signal, "SIGKILL") and self.sig == signal.SIGKILL:
             raise ValueError("Not support send exit request by signal SIGKILL.")
-        self.exit = False
+        self.exit = False  # used signal to exit the training process
+        self.elegant_flag = False
+        self.lock = threading.Lock()
+        self.save_path = directory
+        self.key = "GracefulExit"
+        self.remote_config_file = config_file  # used config file to save checkpoint and exit training process
+        self.used_graceful = os.environ.get("MS_ENABLE_GRACEFUL_EXIT") == "1" and config_file is not None
+        if self.save_ckpt or self.save_mindir:
+            self.train_name, self.eval_name = self._get_save_path(file_name)
+        if self.used_graceful and not self._check_config_info():
+            logger.warning(f"Parse json file failed, can not use graceful exit")
+            self.used_graceful = False
 
     def on_train_begin(self, run_context):
         """
@@ -91,22 +111,30 @@ class OnRequestExit(Callback):
                 For more details, please refer to :class:`mindspore.train.RunContext`.
         """
         signal.signal(self.sig, self._handle_signal)
-        if self.save_ckpt and os.path.isfile(f"{self.train_file_path}.ckpt"):
+        if self.save_ckpt and os.path.isfile(f"{self.train_name}.ckpt"):
             cb_params = run_context.original_args()
             train_net = cb_params.train_network
-            load_checkpoint(f"{self.train_file_path}.ckpt", net=train_net)
+            load_checkpoint(f"{self.train_name}.ckpt", net=train_net)
+
+    def on_train_step_begin(self, run_context):
+        """
+        Gracefully exit training process after check the exit config file or exit signal.
+        Args:
+            run_context (RunContext): Context information of the model.
+                For more details, please refer to :class:`mindspore.train.RunContext`.
+        """
+        self._do_step_begin(run_context)
 
     def on_train_step_end(self, run_context):
         """
-        When the train step end, if received the exit signal, set the 'run_context' attribute '_stop_requested' to True.
-        Then exit the training process after this step training.
+        When the train step end, if received the exit signal, set attribute '_stop_requested'
+        of the 'run_context' to True. Then exit the training process after this step training.
 
         Args:
             run_context (RunContext): Include some information of the model.
                 For more details, please refer to :class:`mindspore.train.RunContext`.
         """
-        if self.exit:
-            run_context.request_stop()
+        self._do_step_end(run_context)
 
     def on_train_epoch_end(self, run_context):
         """
@@ -118,8 +146,7 @@ class OnRequestExit(Callback):
             run_context (RunContext): Include some information of the model.
                 For more details, please refer to :class:`mindspore.train.RunContext`.
         """
-        if self.exit:
-            run_context.request_stop()
+        self._do_step_end(run_context)
 
     def on_train_end(self, run_context):
         """
@@ -135,10 +162,10 @@ class OnRequestExit(Callback):
         cb_params = run_context.original_args()
         train_net = cb_params.train_network
         if self.save_ckpt:
-            save_checkpoint(train_net, ckpt_file_name=self.train_file_path)
+            save_checkpoint(train_net, ckpt_file_name=self.train_name)
         if self.save_mindir:
             inputs = cb_params.train_dataset_element
-            export(train_net, *inputs, file_name=self.train_file_path, file_format='MINDIR')
+            export(train_net, *inputs, file_name=self.train_name, file_format='MINDIR')
 
     def on_eval_begin(self, run_context):
         """
@@ -153,15 +180,15 @@ class OnRequestExit(Callback):
             return
         cb_params = run_context.original_args()
         eval_net = cb_params.eval_network
-        if os.path.isfile(f"{self.eval_file_path}.ckpt"):
-            load_checkpoint(f"{self.eval_file_path}.ckpt", net=eval_net)
-        elif os.path.isfile(f"{self.train_file_path}.ckpt"):
-            load_checkpoint(f"{self.train_file_path}.ckpt", net=eval_net)
+        if os.path.isfile(f"{self.eval_name}.ckpt"):
+            load_checkpoint(f"{self.eval_name}.ckpt", net=eval_net)
+        elif os.path.isfile(f"{self.train_name}.ckpt"):
+            load_checkpoint(f"{self.train_name}.ckpt", net=eval_net)
 
     def on_eval_step_end(self, run_context):
         """
-        When the eval step end, if received the exit signal, set the 'run_context' attribute '_stop_requested' to True.
-        Then exit the eval process after this step eval.
+        When the eval step end, if received the exit signal, set attribute '_stop_requested' of the
+        'run_context' to True. Then exit the eval process after this step eval.
 
         Args:
             run_context (RunContext): Include some information of the model.
@@ -184,12 +211,82 @@ class OnRequestExit(Callback):
         cb_params = run_context.original_args()
         eval_net = cb_params.eval_network
         if self.save_ckpt:
-            save_checkpoint(eval_net, ckpt_file_name=self.eval_file_path)
+            save_checkpoint(eval_net, ckpt_file_name=self.eval_name)
         if self.save_mindir:
             inputs = cb_params.eval_dataset_element
-            export(eval_net, *inputs, file_name=self.eval_file_path, file_format='MINDIR')
+            export(eval_net, *inputs, file_name=self.eval_name, file_format='MINDIR')
 
     def _handle_signal(self, signum, frame):
         """Handle the received signal"""
-        log.debug(f"signum: {signum}, frame: {frame}")
+        logger.debug(f"signum: {signum}, frame: {frame}")
         self.exit = True
+
+    def _do_step_end(self, run_context):
+        """
+        Check if needed graceful exit at the step end, and save the checkpoint.
+        Args:
+            run_context (RunContext): Include some information of the model.
+                For more details, please refer to :class:`mindspore.train.RunContext`.
+        """
+        with self.lock:
+            # no config file and no exit signal
+            if not self.used_graceful and not self.exit:
+                return
+            logger.info("Gracefully exiting training process on step begin.")
+            call_params = run_context.original_args()
+            net = call_params.train_network
+            for _, param in net.parameters_and_names():
+                if param.name == "graceful_exit" and param.asnumpy() == True:  # pylint: disable=C0121
+                    logger.warning("Graceful exit is triggered, stop training.")
+                    if self.save_ckpt:
+                        save_checkpoint(net, self.train_name)
+                    if self.save_mindir:
+                        inputs = call_params.eval_dataset_element
+                        export(net, *inputs, file_name=self.train_name, file_format='MINDIR')
+                    run_context.request_stop()
+
+    def _do_step_begin(self, run_context):
+        """
+        Check for graceful exit configuration at the step begin.
+        Args:
+            run_context (RunContext): Include some information of the model.
+                For more details, please refer to :class:`mindspore.train.RunContext`.
+        """
+        with self.lock:
+            # check remote config file or signal
+            if not self.used_graceful and not self.exit:
+                return
+            logger.info("Update AllReduce input tensor after detected the graceful exit signal.")
+            self.elegant_flag = True
+            call_params = run_context.original_args()
+            net = call_params.train_network
+            for _, param in net.parameters_and_names():
+                if param.name == "graceful_init":
+                    param.set_data(Tensor([1], mstype.int32))
+                    break
+
+    def _check_config_info(self):
+        """check json config info"""
+        if os.path.exists(self.remote_config_file):
+            with open(self.remote_config_file, "r") as f:
+                try:
+                    config_info = json.load(f)
+                except json.JSONDecodeError as e:
+                    logger.warning(f"Parse json file failed: {e}, please check json file: {self.remote_config_file}")
+                    return False
+                if self.key in config_info and config_info[self.key] == 1:
+                    return True
+        return False
+
+    def _get_save_path(self, file_name):
+        """path to save checkpoint files or mindir files"""
+        device_id = context.get_context("device_id")
+        if self.save_path is None:
+            train = r"rank_" + str(device_id) + f"/{file_name}_train"
+            eval = r"rank_" + str(device_id) + f"/{file_name}_train"
+            return os.path.join(os.getcwd(), train), os.path.join(os.getcwd(), eval)
+        save_path = _make_directory(self.save_path)
+        save_path = os.path.join(save_path, r"rank_" + str(device_id))
+        train = f"/{file_name}_train"
+        eval = f"/{file_name}_eval"
+        return os.path.join(save_path, train), os.path.join(save_path, eval)
