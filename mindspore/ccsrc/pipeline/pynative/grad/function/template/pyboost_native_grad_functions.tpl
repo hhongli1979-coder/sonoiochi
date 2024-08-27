@@ -55,7 +55,7 @@ NodePtr NativeFunc::RunOpDeprecated(const PrimitivePtr &prim, const NodePtrList 
   abs_list.reserve(inputs.size());
   input_masks.reserve(inputs.size());
   for (const auto &input : inputs) {
-    (void)input_values.emplace_back(input->Value());
+    (void)input_values.emplace_back(PyNativeAlgo::Common::ConvertToContiguousValue(input->Value(), false));
     (void)abs_list.emplace_back(input->abstract());
     (void)input_masks.emplace_back(input->input_type());
   }

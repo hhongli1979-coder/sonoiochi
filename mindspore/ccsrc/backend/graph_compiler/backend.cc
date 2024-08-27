@@ -45,6 +45,7 @@
 #include "runtime/pynative/op_runner.h"
 #include "runtime/pynative/graph_adapter.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
+#include "kernel/common/pyboost/auto_generate/contiguous.h"
 #include "runtime/pynative/op_function/pyboost_grad_functions.h"
 #include "include/backend/distributed/recovery/recovery_context.h"
 #include "pybind_api/gil_scoped_long_running.h"
@@ -366,6 +367,31 @@ void RunControlOperator(const std::shared_ptr<GraphCompiler> &graph_compiler,
     }
   }
 }
+
+tensor::BaseTensorPtr ContiguousTensor(const tensor::BaseTensorPtr &tensor) {
+  auto device_address = std::static_pointer_cast<device::DeviceAddress>(tensor->device_address());
+  MS_EXCEPTION_IF_NULL(device_address);
+
+  const auto &device_target = device_address->device_name();
+  auto contiguous_op = CREATE_PYBOOST_OP(Contiguous, device_target);
+  return contiguous_op->Call(tensor);
+}
+
+void ContiguousOpInput(const session::BackendOpRunInfoPtr &op_run_info) {
+  auto &inputs = op_run_info->base_op_run_info.expanded_input_values;
+  size_t input_size = inputs.size();
+  for (size_t i = 0; i < input_size; ++i) {
+    const auto &input = inputs[i];
+    if (!input->isa<tensor::BaseTensor>()) {
+      continue;
+    }
+    auto tensor = input->cast<tensor::BaseTensorPtr>();
+    if (tensor->storage_info() == nullptr) {
+      continue;
+    }
+    inputs[i] = ContiguousTensor(tensor);
+  }
+}
 }  // namespace
 
 void CreateKernelTensor(const std::vector<std::vector<tensor::TensorPtr>> &input_tensors,
@@ -623,6 +649,7 @@ void MindRTBackend::RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_i
             op_run_info->op_prim = std::make_shared<Primitive>(*op_run_info->op_prim);
             AnfAlgo::SetDynamicAttrToPrim(op_run_info->op_prim);
           }
+          ContiguousOpInput(op_run_info);
           op_backend_.Run(op_run_info, device_name_, device_id_, &op_outputs);
         }
       }
