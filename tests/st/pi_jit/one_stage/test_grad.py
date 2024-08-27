@@ -14,7 +14,6 @@
 # ============================================================================
 """Test basic operation with one stage"""
 import pytest
-from tests.mark_utils import arg_mark
 import math
 import numpy as np
 import mindspore.nn as nn
@@ -25,6 +24,7 @@ from mindspore.common.api import jit
 from mindspore.ops.composite import GradOperation
 from mindspore.common.parameter import ParameterTuple
 from mindspore._c_expression import jit_mode_pi_enable, jit_mode_pi_disable, get_code_extra
+from tests.mark_utils import arg_mark
 
 
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
