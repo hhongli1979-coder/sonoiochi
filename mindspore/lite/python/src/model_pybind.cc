@@ -184,8 +184,9 @@ void ModelPyBind(const py::module &m) {
          py::overload_cast<const void *, size_t, ModelType, const std::shared_ptr<Context> &, const Key &,
                            const std::string &, const std::string &>(&Model::Build))
     .def("build_from_file_with_decrypt",
-         py::overload_cast<const std::string &, ModelType, const std::shared_ptr<Context> &, const Key &,
-                           const std::string &, const std::string &>(&Model::Build))
+         py::overload_cast<const std::string &, ModelType, const std::shared_ptr<Context> &, char *, size_t,
+                           const std::string &, size_t>(&Model::Build),
+         py::call_guard<py::gil_scoped_release>())
     .def("load_config", py::overload_cast<const std::string &>(&Model::LoadConfig))
     .def("update_config", &PyModelUpdateConfig)
     .def("resize", &PyModelResize)
