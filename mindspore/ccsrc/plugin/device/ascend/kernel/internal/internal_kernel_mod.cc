@@ -22,7 +22,6 @@
 #include "plugin/device/ascend/kernel/internal/internal_kernel_in_out_map.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "acl/acl_rt.h"
-#include "utils/llm_manager.h"
 
 namespace mindspore {
 namespace kernel {
@@ -137,7 +136,6 @@ bool InternalKernelMod::Init(const std::vector<KernelTensor *> &inputs, const st
 }
 
 int InternalKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
-  auto &llm_manager = LLMManager::GetInstance();
   auto ret = KernelMod::Resize(inputs, outputs);
   if (ret != 0) {
     MS_LOG(ERROR) << "op " << op_type_ << " invoke resize failed";
