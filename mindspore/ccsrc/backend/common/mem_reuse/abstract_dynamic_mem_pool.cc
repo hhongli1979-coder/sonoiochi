@@ -431,8 +431,15 @@ std::pair<MemBuf *, MemBufAllocator *> AbstractDynamicMemPool::AllocMemBuf(size_
   auto allocator = GetMemBufAllocator(align_size, from_persistent_mem, stream_id);
   auto mem_buf = allocator->Malloc(align_size);
   if (mem_buf == nullptr) {
-    auto another_allocator = GetMemBufAllocator(align_size, !from_persistent_mem, stream_id);
-    mem_buf = another_allocator->Malloc(align_size);
+    // Enable malloc from another allocator when from_persisatent_mem is true and vmm is not enabled.
+    if (!IsEnableVmm() && from_persistent_mem) {
+      auto another_allocator = GetMemBufAllocator(align_size, !from_persistent_mem, stream_id);
+      mem_buf = another_allocator->Malloc(align_size);
+      if (mem_buf != nullptr) {
+        allocator = another_allocator;
+      }
+    }
+
     if (mem_buf == nullptr) {
       if (IsEnableEagerFree() || IsEnableVmm()) {
         if (!SyncAllStreams()) {
@@ -448,8 +455,6 @@ std::pair<MemBuf *, MemBufAllocator *> AbstractDynamicMemPool::AllocMemBuf(size_
           return std::make_pair(nullptr, nullptr);
         }
       }
-    } else {
-      allocator = another_allocator;
     }
   }
 
