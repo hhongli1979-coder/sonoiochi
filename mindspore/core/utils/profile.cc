@@ -161,7 +161,7 @@ void Profile::Print() {
   std::ostringstream oss;
   PrintProfile(oss, *ctx_ptr_->time_info_);
   // Here use printf to output profile info, not use MS_LOG(INFO) since when open log, it affects performance
-  std::cout << oss.str() << std::endl;
+//  std::cout << oss.str() << std::endl;
 }
 
 // Start a step in the current context with the given name.
