@@ -1,4 +1,5 @@
-from mindspore import nn, Tensor, float32, context
+from mindspore import nn, Tensor, context
+from mindspore.common import dtype as mstype
 from collections import OrderedDict
 import numpy as np
 
@@ -38,12 +39,13 @@ def summary_string(net, input_size, batch_size=-1, device_target="GPU", device_i
                 summary[m_key]["output_shape"][0] = batch_size
 
             params = 0
-            if hasattr(cell, "weight") and hasattr(cell.weight, "size"):
-                params += cell.weight.numel()
-                summary[m_key]["trainable"] = cell.weight.requires_grad
-            if hasattr(cell, "bias") and hasattr(cell.bias, "size"):
-                params += cell.bias.numel()
-            summary[m_key]["nb_params"] = params
+            trainable_params = 0
+            for param in cell.get_parameters(expand = False):
+                params += param.data.numel() 
+            for param in cell.trainable_params(recurse = False):
+                trainable_params += param.data.numel()
+            summary[m_key]["net_params"] = params
+            summary[m_key]["trainable_params"] = trainable_params
 
         if not isinstance(cell, (nn.SequentialCell, nn.CellList)):
             hooks.append(cell.register_forward_hook(hook))
@@ -52,7 +54,7 @@ def summary_string(net, input_size, batch_size=-1, device_target="GPU", device_i
     net.apply(register_hook)
 
     if dtypes is None:
-        dtypes = [float32] * len(input_size)
+        dtypes = [mstype.float32] * len(input_size)
 
     # input_size may have multiple inputs
     if isinstance(input_size, tuple):
@@ -84,13 +86,11 @@ def summary_string(net, input_size, batch_size=-1, device_target="GPU", device_i
         line_new = "{:>20}  {:>25} {:>15}".format(
             layer,
             str(summary[layer]["output_shape"]),
-            "{0:,}".format(summary[layer]["nb_params"]),
+            "{0:,}".format(summary[layer]["net_params"]),
         )
-        total_params += summary[layer]["nb_params"]
+        total_params += summary[layer]["net_params"]
+        trainable_params += summary[layer]["trainable_params"]
         total_output += np.prod(summary[layer]["output_shape"])
-        if "trainable" in summary[layer]:
-            if summary[layer]["trainable"] == True:
-                trainable_params += summary[layer]["nb_params"]
         summary_str += line_new + "\n"
     
     # assume 4 bytes/number (float on GPU).

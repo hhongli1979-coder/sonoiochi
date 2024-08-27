@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2024 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,6 +13,6 @@
 # limitations under the License.
 # ============================================================================
 """.. MindSpore summary package."""
-from .netsummary import summary, summary_string
+from mindspore.mindspore_summary.netsummary import summary, summary_string
 
 __all__ = ["summary", "summary_string"]
