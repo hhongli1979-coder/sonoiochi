@@ -32,11 +32,9 @@ bool InternalPagedAttention::Init(const std::vector<KernelTensor *> &inputs,
   MS_EXCEPTION_IF_NULL(ms_context);
   auto &enable_op_list = ms_context->ms_internal_enable_custom_kernel_list();
   enable_custom_pa_ = (std::find(enable_op_list.begin(), enable_op_list.end(), kernel_name_) != enable_op_list.end());
-  if (!enable_custom_pa_) {
-    auto &llm_manager = LLMManager::GetInstance();
-    llm_manager.add_force_resize_kernel(kernel_name_);
-    MS_LOG(INFO) << "Force op '" << kernel_name_ << "' to be resized to update op param 'seq_len'";
-  }
+  auto &llm_manager = LLMManager::GetInstance();
+  llm_manager.add_force_resize_kernel(kernel_name_);
+  MS_LOG(INFO) << "Force op '" << kernel_name_ << "' to be resized to update op param 'seq_len'";
   return InternalKernelMod::Init(inputs, outputs);
 }
 
