@@ -1009,8 +1009,8 @@ bool GeGraphExecutor::CompileGraph(const KernelGraphPtr &graph,
 
 void GeGraphExecutor::AddRefCorrespondPairs(const KernelGraphPtr &graph,
                                             const std::vector<std::pair<uint32_t, uint32_t>> &io_indexes) const {
-  MS_LOG(INFO) << "Start convert io_indexes to ref_map, kernel graph: " << graph->ToString();
   MS_EXCEPTION_IF_NULL(graph);
+  MS_LOG(INFO) << "Start convert io_indexes to ref_map, kernel graph: " << graph->ToString();
 
   std::map<session::AnfWithOutIndex, session::AnfWithOutIndex> ref_out_in_map = {};
   auto graph_inputs_all = graph->parameters();
