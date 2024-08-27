@@ -495,6 +495,8 @@ void SuperKernelActor::RunGraphKernelByKernel(OpContext<DeviceTensor> *const con
       auto &llm_manager = LLMManager::GetInstance();
       if (llm_manager.need_force_resize(kernel_actor->kernel_mod_->kernel_name())) {
         kernel_actor->ResizeKernelMod();
+        kernel_actor->FetchOutputDeviceTensor(context);
+        kernel_actor->FetchWorkspaceDeviceTensor();
       }
       Async(kernel_async_launch_aid_, &KernelAsyncLaunchActor::LaunchKernel, context, kernel_actor.get());
     }
