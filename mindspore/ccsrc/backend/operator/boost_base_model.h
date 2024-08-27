@@ -18,7 +18,6 @@
 #include <optional>
 #include <vector>
 #include <string>
-#include "plugin/factory/ms_factory.h"
 #include "ir/tensor.h"
 #include "include/backend/visible.h"
 namespace mindspore {

@@ -73,13 +73,11 @@ if(ENABLE_D)
             )
         endif()
     endif()
-    if(DEFINED ENV{ATB_MODEL_HOME_PATH})
-        install(
-            TARGETS ms_atb_boost
-            DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
-            COMPONENT mindspore
-        )
-    endif()
+    install(
+        TARGETS ms_atb_boost
+        DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
+        COMPONENT mindspore
+    )
     install(
             TARGETS hccl_plugin
             DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
