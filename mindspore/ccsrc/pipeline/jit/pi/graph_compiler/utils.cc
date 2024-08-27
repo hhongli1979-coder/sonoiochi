@@ -152,6 +152,7 @@ std::string GraphUtils::OpCodeToGraphName(int op_code) {
                                                             {BINARY_MULTIPLY, "mul"},
                                                             {BINARY_MODULO, "mod"},
                                                             {BINARY_ADD, "add"},
+							    {UNARY_INVERT, "invert"},
                                                             {BINARY_SUBTRACT, "sub"},
                                                             {BINARY_SUBSCR, "getitem"},
                                                             {BINARY_FLOOR_DIVIDE, "floordiv"},
