@@ -70,6 +70,13 @@ bool AcmeKernelMod::Init(const std::vector<KernelTensor *> &inputs, const std::v
     }
   }
 
+  // find NZ format output to do extra resize
+  for (size_t i = 0; i < outputs.size(); i++) {
+    if (outputs[i]->GetStringFormat() == kOpFormat_FRAC_NZ) {
+      nz_output_indices_.emplace_back(i);
+    }
+  }
+
   return true;
 }
 
@@ -232,6 +239,20 @@ int AcmeKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const std::
   if (ret != KRET_OK) {
     MS_LOG(ERROR) << "Kernel " << kernel_name_ << " Resize failed";
     return ret;
+  }
+
+  // update NZ format output output_size
+  for (size_t i = 0; i < nz_output_indices_.size(); ++i) {
+    auto index = nz_output_indices_[i];
+    auto &output = outputs[index];
+    MS_EXCEPTION_IF_NULL(output);
+    auto shape = output->GetShapeVector();
+    auto dev_shape = trans::TransShapeToDevice(shape, kOpFormat_FRAC_NZ, output->dtype_id());
+    auto type_size = GetTypeByte(TypeIdToType(output->dtype_id()));
+    auto tensor_size = dev_shape.empty()
+                          ? std::accumulate(shape.begin(), shape.end(), type_size, std::multiplies<size_t>())
+                          : std::accumulate(dev_shape.begin(), dev_shape.end(), type_size, std::multiplies<size_t>());
+    output_size_list_[index] = tensor_size;
   }
 
   GetAcmeKernel(inputs, outputs);
