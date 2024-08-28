@@ -71,45 +71,47 @@ def tensordump(file_name, tensor, mode='out'):
     """
     Save Tensor in numpy's npy format.
     In Parallel situation, tensordump will dump slice of data at each rank.
-    Parameter mode is used to control tensordump behavior in parallel mode
-    In Ascend platform with graph mode , your code OpA --> OpB
-    may compiled as Opa --> RedistributionOps --> Opb
-    In case of  OpA --> OpB, the dump data of OpA's output is equal to OpB's input
+    Parameter mode is used to control tensordump behavior in parallel mode.
+    In Ascend platform with graph mode, your code OpA --> OpB may compiled as OpA --> RedistributionOps --> OpB.
+    In case of OpA --> OpB, the dump data of OpA's output is equal to OpB's input.
     But in case of OpA --> RedistributionOps --> OpB,
-        The dump data of OpA's output is NOT equal to OpB's input (Due to the RedistributionOps)
-    so the parameter mode is to handle this situation. Assume your python code wrote as:
-    construct(x):
-        o1 = OpA(x)
-        ops.tensordump('path', o1, mode)
-        o2 = OpB(o1);
-        return o2
-    if mode is 'out', dump data is only OpA's output
-    if mode is 'all', dump data are both OpA's output and OpB's input
-    if mode is 'in', dump data is only OpB's input
-
+    The dump data of OpA's output is NOT equal to OpB's input (Due to the RedistributionOps).
+    So the parameter mode is to handle this situation.
+    Assume your python code wrote as:
+    >>> construct(x):
+    ...     o1 = OpA(x)
+    ...     ops.tensordump('path', o1, mode)
+    ...     o2 = OpB(o1)
+    ...     return o2
+    If the mode is 'out', the dump data contains only OpA's output.
+    if the mode is 'all', the dump data contains both OpA's output and OpB's input.
+    If the mode is 'in', the dump data contains only OpB's output.
 
     Note:
-        the operator of tensordump doesn't support in control flow
-        If current ParallelMode is STANDALONE, mode should only be 'out'
+        The operator of tensordump doesn't support in control flow.
+        If current ParallelMode is STANDALONE, mode should only be 'out'.
+        Parameter mode will be set to 'out' if user doesn't config it.
         This function is used for debugging.
-        The generate npy file format is: ID_fileName_NetScopeName_dumpMode_rankID
+        The generate npy file format is: ID_fileName_netScopeName_dumpMode_rankID.
 
     Args:
-        file_name str: The path of the npy file saves.
-        tensor Tensor: The tensor that user want to dump
-        mode str: used to control tensordump behavior, support ['in', 'out', 'all']
+        file_name (str): The path of the npy file saves.
+        tensor (Tensor): The tensor that user want to dump.
+        mode (str): used to control tensordump behavior, support ['in', 'out', 'all'].
+
+
     Returns:
         Invalid value, should be ignored.
 
     Raises:
-        TypeError: If `file_name` is not str
-        TypeError: If `tensor` is not Tensor
-        TypeError: If `mode` is not str
-        ValueError: If `mode` is not in one of ['in', 'out', 'all']
+        TypeError: If `file_name` is not str.
+        TypeError: If `tensor` is not Tensor.
+        TypeError: If `mode` is not str.
+        ValueError: If `mode` is not in one of ['in', 'out', 'all'].
 
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``Ascend``
 
     Examples:
         >>> import numpy as np
