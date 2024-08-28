@@ -248,6 +248,7 @@ Normalization Layers
     mindspore.mint.nn.BatchNorm2d
     mindspore.mint.nn.BatchNorm3d
     mindspore.mint.nn.GroupNorm
+    mindspore.mint.nn.LayerNorm
 
 Non-linear Activations (weighted sum, nonlinearity)
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
