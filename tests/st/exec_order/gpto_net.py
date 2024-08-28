@@ -67,5 +67,4 @@ def test_gpto_net():
     model = ms.Model(network)
     model.train(1, dataset)
 
-
 test_gpto_net()
