@@ -334,6 +334,15 @@ CNodePtr NewReluNode(const AnfNodePtr &left_node, const AnfNodePtr &node) {
   return relu_node;
 }
 
+CNodePtr NewStopGradientNode(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  std::vector<AnfNodePtr> stop_gradient_inputs = {NewValueNode(std::make_shared<Primitive>("StopGradient")), node};
+  auto stop_gradient_node = node->func_graph()->NewCNode(stop_gradient_inputs);
+  MS_EXCEPTION_IF_NULL(stop_gradient_node);
+  stop_gradient_node->set_scope(node->scope());
+  return stop_gradient_node;
+}
+
 tensor::TensorPtr make_mask_tensor(TypeId type_id, ShapeVector shape, uint8_t value, bool is_causle) {
   tensor::TensorPtr mask_tensor = std::make_shared<mindspore::tensor::Tensor>(type_id, shape);
   int64_t tensor_size = SizeToLong(mask_tensor->data().size());
@@ -730,7 +739,7 @@ void UpdateAttentionOutput(CNodePtr *history_max, CNodePtr *history_sum, CNodePt
   }
   (*acc_attention) = NewCastNode(*acc_attention, TypeId::kNumberTypeFloat32);
   attention_output = NewCastNode(attention_output, TypeId::kNumberTypeFloat32);
-  auto weighted_history = NewMulNode(e_m_h_div_concat, *acc_attention);
+  auto weighted_history = NewStopGradientNode(NewMulNode(e_m_h_div_concat, *acc_attention));
   auto weighted_attention = NewMulNode(e_m_i_div_concat, attention_output);
   (*acc_attention) = NewAddNode(weighted_history, weighted_attention);
   common::AnfAlgo::SetNodeAttr(kAttrAccumulatedAttention, MakeValue(1), *acc_attention);
@@ -1270,7 +1279,7 @@ CNodePtr CreateReplaceFlashSPGraph(const FuncGraphManagerPtr &manager,
 void SetFAInputs(const AnfNodePtr &query_node, const AnfNodePtr &key_node, const AnfNodePtr &value_node,
                  const AnfNodePtr &attn_node, const std::shared_ptr<OperatorInfo> &operator_info,
                  const vector<AnfNodePtr> &eod_masks, int64_t sp_num, int64_t index, int64_t pos, const Shape &shape,
-                 std::vector<AnfNodePtr> *fa_inputs) {
+                 std::vector<AnfNodePtr> *fa_inputs, AnfNodePtr *first_actual_mask, AnfNodePtr *full_mask) {
   AnfNodePtr actual_mask;
   auto pos_index = GetUDMaskIndex(index, pos, sp_num);
   if (query_node != nullptr) {
@@ -1286,7 +1295,20 @@ void SetFAInputs(const AnfNodePtr &query_node, const AnfNodePtr &key_node, const
   } else if (IsValueNode<None>(attn_node) && !eod_masks.empty()) {  // eod reset attention mask
     actual_mask = eod_masks[pos_index];
   } else {
-    actual_mask = GetActualMask(index, pos, TypeId::kNumberTypeUInt8, shape);
+    if (index == 0) {
+      (*fa_inputs)[ops::FlashAttentionScoreInputIndex::kFlashAttentionScoreInputSparseModeIndex] = CreatInt64Imm(3);
+      actual_mask = *first_actual_mask;
+    } else {
+      (*fa_inputs)[ops::FlashAttentionScoreInputIndex::kFlashAttentionScoreInputSparseModeIndex] = CreatInt64Imm(0);
+      actual_mask = (*fa_inputs)[ops::FlashAttentionScoreInputIndex::kFlashAttentionScoreInputPaddingMaskIndex];
+      if (index > pos) {
+        actual_mask = *full_mask;
+        (*fa_inputs)[ops::FlashAttentionScoreInputIndex::kFlashAttentionScoreInputAttnMaskIndex] = actual_mask;
+        (*fa_inputs)[ops::FlashAttentionScoreInputIndex::kFlashAttentionScoreInputSparseModeIndex] = CreatInt64Imm(4);
+        (*fa_inputs)[ops::FlashAttentionScoreInputIndex::kFlashAttentionScoreInputPreTokensIndex] = CreatInt64Imm(0);
+        (*fa_inputs)[ops::FlashAttentionScoreInputIndex::kFlashAttentionScoreInputNextTokensIndex] = CreatInt64Imm(0);
+      }
+    }
   }
   if (actual_mask != nullptr) {
     (*fa_inputs)[ops::FlashAttentionScoreInputIndex::kFlashAttentionScoreInputAttnMaskIndex] = actual_mask;
@@ -1328,7 +1350,10 @@ CNodePtr CreateReplaceRingAttentionGraphByAllToAllv(const FuncGraphManagerPtr &m
   }
   CNodePtr local_fa_node, kv_received_tuple, softmax_max, softmax_sum, softmax_out, attention_output;
   CNodePtr history_max, history_sum, acc_attention;
-  AnfNodePtr actual_mask;
+  AnfNodePtr actual_mask, first_actual_mask, full_mask;
+  first_actual_mask = GetActualMask(0, pos, TypeId::kNumberTypeUInt8, {2048, 2048});
+  auto full_mask_tensor = make_mask_tensor(TypeId::kNumberTypeUInt8, {2048, 2048}, 0, true);
+  full_mask = NewValueNode(MakeValue(full_mask_tensor));
   for (int i = 0; i < sp_num; ++i) {
     // i: the epoch of flash_sp; rank_id:
     // fa_s1:shape[0]  fa_s2:shape[1]
@@ -1344,7 +1369,7 @@ CNodePtr CreateReplaceRingAttentionGraphByAllToAllv(const FuncGraphManagerPtr &m
                                                   neigh_shape, output_type_id);
     }
     SetFAInputs(nullptr, key_node, value_node, attn_node, operator_info, eod_masks, sp_num, i, pos, Shape{fa_s1, fa_s2},
-                &fa_inputs);
+                &fa_inputs, &first_actual_mask, &full_mask);
     local_fa_node = NewFlashAttentionScoreNode(fa_inputs, fa_index, i, true);
     common::AnfAlgo::CopyNodeAttrs(fa_score_node, local_fa_node);
 
@@ -1376,17 +1401,13 @@ CNodePtr CreateReplaceRingAttentionGraphByAllToAllv(const FuncGraphManagerPtr &m
 }
 
 void CreateCommNodeForRA(const AnfNodePtr &query_node, const AnfNodePtr &value_node, const CNodePtr &last_fa_node,
-                         const CNodePtr &last_send_node, const CNodePtr &last_recv_node,
-                         const AnfNodePtr &tmp_param_node, int64_t pos, int64_t send_rank_id, int64_t recv_rank_id,
-                         int fa_index, TypeId output_type_id, size_t step, const Shape &kv_shape, AnfNodePtr *key_node,
-                         CNodePtr *send_node, CNodePtr *recv_node) {
+                         const CNodePtr &last_send_node, const CNodePtr &last_recv_node, const CNodePtr &tmp_param,
+                         int64_t pos, int64_t send_rank_id, int64_t recv_rank_id, int fa_index, TypeId output_type_id,
+                         size_t step, const Shape &kv_shape, AnfNodePtr *key_node, CNodePtr *send_node,
+                         CNodePtr *recv_node) {
   std::vector<AnfNodePtr> kv_nodes = {*key_node, value_node};
   auto kv_tuple = NewMakeTupleNode(kv_nodes);
   auto kv_concat_tuple = NewConcatNode(kv_tuple, 0);
-  CNodePtr tmp_param;
-  if (tmp_param_node != nullptr) {
-    tmp_param = NewReluNode(tmp_param_node, kv_concat_tuple);
-  }
   auto neigh_shape = kv_shape;
   neigh_shape[kIndex0] = neigh_shape[kIndex0] * kIndex2;
   if (pos % kIndex2 == kIndex0) {
@@ -1396,15 +1417,16 @@ void CreateCommNodeForRA(const AnfNodePtr &query_node, const AnfNodePtr &value_n
     auto depend_node = (tmp_param == nullptr ? *send_node : CreateDepend(tmp_param, *send_node));
     *recv_node =
       NewReceiveNode(depend_node, 0, recv_rank_id, neigh_shape, output_type_id, g_device_manager->world_group());
-    *key_node = CreateDepend(*key_node, *recv_node);
+    *key_node = CreateDepends(*key_node, {kv_concat_tuple, *recv_node});
   } else {
-    auto depend_node =
-      (tmp_param == nullptr ? query_node : CreateDepends(tmp_param, {last_fa_node, last_send_node, last_recv_node}));
+    auto depend_node = (tmp_param == nullptr
+                          ? query_node
+                          : CreateDepends(tmp_param, {kv_concat_tuple, last_fa_node, last_send_node, last_recv_node}));
     *recv_node =
       NewReceiveNode(depend_node, 0, recv_rank_id, neigh_shape, output_type_id, g_device_manager->world_group());
     *send_node = NewSendNode(CreateDepend(kv_concat_tuple, *recv_node), 0, send_rank_id, neigh_shape, output_type_id,
                              g_device_manager->world_group());
-    *key_node = CreateDepend(*key_node, *send_node);
+    *key_node = CreateDepends(*key_node, {kv_concat_tuple, *send_node});
   }
   (*send_node)->AddPrimalAttr(RING_ATTENTION_INDEX, MakeValue<std::string>(GetFlashIndexString(fa_index, step)));
   (*recv_node)->AddPrimalAttr(RING_ATTENTION_INDEX, MakeValue<std::string>(GetFlashIndexString(fa_index, step)));
@@ -1451,26 +1473,35 @@ CNodePtr CreateReplaceRingAttentionGraphBySendRecv(const FuncGraphManagerPtr &ma
   CNodePtr history_max, history_sum, acc_attention, last_fa_node, last_comm_node, send_node, recv_node;
   CNodePtr last_send_node;
   CNodePtr last_recv_node;
-  AnfNodePtr actual_mask;
+  AnfNodePtr actual_mask, first_actual_mask, full_mask;
+  first_actual_mask = GetActualMask(0, pos, TypeId::kNumberTypeUInt8, {2048, 2048});
+  auto full_mask_tensor = make_mask_tensor(TypeId::kNumberTypeUInt8, {2048, 2048}, 0, true);
+  full_mask = NewValueNode(MakeValue(full_mask_tensor));
+  CNodePtr tmp_param;
+  if (tmp_param_node != nullptr) {
+    tmp_param = NewReluNode(tmp_param_node, fa_score_node);
+  }
   for (size_t i = 0; i < sp_num; ++i) {
     if (i > 0) {
-      last_recv_node = CreateDepends(last_recv_node, {last_fa_node});
+      last_recv_node = CreateDepends(last_recv_node, {last_fa_node, last_send_node});
       auto kv_split = NewSplitNode(last_recv_node, kIndex0, kIndex2);
       key_node = NewTupleGetItemNode(kv_split, kIndex0);
       value_node = NewTupleGetItemNode(kv_split, kIndex1);
     }
 
     if (i != sp_num - kIndex1) {
-      CreateCommNodeForRA(query_node, value_node, last_fa_node, last_send_node, last_recv_node, tmp_param_node, pos,
+      CreateCommNodeForRA(query_node, value_node, last_fa_node, last_send_node, last_recv_node, tmp_param, pos,
                           send_rank_id, recv_rank_id, fa_index, output_type_id, i, kv_shape, &key_node, &send_node,
                           &recv_node);
     }
 
     key_node = CreateDepends(key_node, {last_fa_node, last_send_node, last_recv_node});
     SetFAInputs(query_node, key_node, value_node, attn_node, operator_info, eod_masks, sp_num, i, pos,
-                Shape{fa_s1, fa_s2}, &fa_inputs);
+                Shape{fa_s1, fa_s2}, &fa_inputs, &first_actual_mask, &full_mask);
     local_fa_node = NewFlashAttentionScoreNode(fa_inputs, fa_index, i, false);
     common::AnfAlgo::CopyNodeAttrs(fa_score_node, local_fa_node);
+    local_fa_node->AddPrimalAttr("sp_num", MakeValue<int64_t>(sp_num));
+    local_fa_node->set_user_data<parallel::OperatorInfo>(operator_info);
     last_fa_node = local_fa_node;
     last_send_node = send_node;
     last_recv_node = recv_node;
@@ -1548,9 +1579,11 @@ bool SetFlashSP(const FuncGraphPtr &func_graph) {
   AnfNodePtr tmp_param;
   for (auto param : params) {
     if (RefParameterToActualParameter(param) != nullptr && !ParameterIsCloned(param)) {
-      if (tmp_param == nullptr || param->fullname_with_scope().find("bias") != std::string::npos ||
-          param->fullname_with_scope().find("feed_forward") != std::string::npos ||
-          param->fullname_with_scope().find("weight") != std::string::npos) {
+      if (tmp_param == nullptr && (param->fullname_with_scope().find("feed_forward") != std::string::npos ||
+                                   param->fullname_with_scope().find("weight") != std::string::npos)) {
+        tmp_param = param;
+      }
+      if (param->fullname_with_scope().find("norm_out") != std::string::npos) {
         tmp_param = param;
       }
     }
