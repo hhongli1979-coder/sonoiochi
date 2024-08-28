@@ -85,6 +85,7 @@ class AcmeKernelMod : public KernelMod {
   uint64_t last_key_{0};
   TilingCacheItemPtr last_item_{nullptr};
   std::vector<size_t> recreate_cared_indices_;
+  std::vector<size_t> nz_output_indices_;
   std::string fullname_;
   SimpleSpinLock lock_;
 };
