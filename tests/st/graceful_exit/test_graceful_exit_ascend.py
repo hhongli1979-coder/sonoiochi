@@ -142,7 +142,7 @@ def test_graceful_exit_ascend_8p():
     tmp = r"rank_" + str(device_id)
 
     reset_json = os.path.join(os.getcwd(), tmp + "/reset.json")
-    ckpt = os.path.join(os.getcwd(), tmp + "/graceful_exit.ckpt")
+    ckpt = os.path.join(os.getcwd(), tmp + "LeNet_train.ckpt")
     if not os.path.exists(reset_json):
         os.mkdir(os.path.join(os.getcwd(), tmp))
         with open(reset_json, "w") as f:
@@ -152,7 +152,7 @@ def test_graceful_exit_ascend_8p():
         os.remove(ckpt)
 
     # callback and train
-    cb = OnRequestExit()
+    cb = OnRequestExit(file_name="LeNet")
     cb.remote_config_file = reset_json
     model.train(1, ds_train, callbacks=[cb, LossMonitor()], dataset_sink_mode=False)
 
