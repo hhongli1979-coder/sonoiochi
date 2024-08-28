@@ -1253,7 +1253,7 @@ void DeviceAddressUtils::CreateOutputTensorAddress(const DeviceContext *device_c
         device_context->device_context_key().device_name_, device_context->device_context_key().device_id_, kDefaultStreamIndex);
     MS_EXCEPTION_IF_NULL(device_address);
     tensor->set_device_address(device_address);
-    MS_LOG(DEBUG) << "Create output tensor device address " << device_address << " for " << i
+    MS_LOG(DEBUG) << "Create output tensor device address " << device_address << " for "
                   << "th output, Shape: " << tensor->shape()
                   << ", Type: " << TypeIdToType(tensor->data_type())->ToString() << ", Size:" << tensor_size;
 }
