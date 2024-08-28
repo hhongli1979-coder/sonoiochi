@@ -322,8 +322,10 @@ class MemBufAllocator {
     ss << "Mem buf allocator, is persistent : " << is_persistent_ << ", stream id : " << stream_id_ << ".";
     return ss.str();
   }
+#ifdef WITH_BACKEND
 
  protected:
+#endif
   inline MemBuf *MapAndSplitMemBuf(MemBuf *candidate, size_t size);
   inline MemBlock *ExpandBlock(size_t size);
 
@@ -420,8 +422,13 @@ class BACKEND_EXPORT AbstractDynamicMemPool : virtual public DynamicMemPool {
   const bool IsEnableVmm() const override { return enable_vmm_; }
   void SetEnableVmm(bool enable_vmm) { enable_vmm_ = enable_vmm; }
   const size_t FreeIdleMemsByEagerFree() override;
+#ifdef WITH_BACKEND
 
  protected:
+#else
+
+ public:
+#endif
   std::map<std::pair<bool, uint32_t>, MemBufAllocatorPtr> stream_id_allocators_;
   std::unordered_map<void *, std::pair<MemBuf *, MemBufAllocator *>> addr_mem_buf_allocators_;
   std::unordered_map<std::pair<uint32_t, uint32_t>, std::set<MemBuf *>, pair_hash> stream_pair_mem_bufs_;
@@ -433,6 +440,7 @@ class BACKEND_EXPORT AbstractDynamicMemPool : virtual public DynamicMemPool {
 
   size_t eager_free_count_{0};
   size_t last_eager_free_count_{0};
+  size_t last_vmm_used_size_{0};
   Lock lock_;
 };
 
@@ -477,4 +485,4 @@ class BACKEND_EXPORT SimpleDynamicMemPool : public DynamicMemPool {
 };
 }  // namespace device
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_MEM_REUSE_MEM_DYNAMIC_ALLOCATOR_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_MEM_REUSE_ABSTRACT_DYNAMIC_MEM_POOL_H_
