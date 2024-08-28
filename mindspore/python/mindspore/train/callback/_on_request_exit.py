@@ -96,6 +96,7 @@ class OnRequestExit(Callback):
         self.key = "GracefulExit"
         self.remote_config_file = config_file  # used config file to save checkpoint and exit training process
         self.used_graceful = os.environ.get("MS_ENABLE_GRACEFUL_EXIT") == "1" and config_file is not None
+        self.stop_train = False
         if self.save_ckpt or self.save_mindir:
             self.train_name, self.eval_name = self._get_save_path(file_name)
         if self.used_graceful and not self._check_config_info():
@@ -230,7 +231,7 @@ class OnRequestExit(Callback):
         """
         with self.lock:
             # no config file and no exit signal
-            if not self.used_graceful and not self.exit:
+            if (not self.used_graceful and not self.exit) or self.stop_train:
                 return
             logger.info("Gracefully exiting training process on step begin.")
             call_params = run_context.original_args()
@@ -241,9 +242,10 @@ class OnRequestExit(Callback):
                     if self.save_ckpt:
                         save_checkpoint(net, self.train_name)
                     if self.save_mindir:
-                        inputs = call_params.eval_dataset_element
+                        inputs = call_params.train_dataset_element
                         export(net, *inputs, file_name=self.train_name, file_format='MINDIR')
                     run_context.request_stop()
+                    self.stop_train = True
 
     def _do_step_begin(self, run_context):
         """
@@ -282,11 +284,10 @@ class OnRequestExit(Callback):
         """path to save checkpoint files or mindir files"""
         device_id = context.get_context("device_id")
         if self.save_path is None:
-            train = r"rank_" + str(device_id) + f"/{file_name}_train"
-            eval = r"rank_" + str(device_id) + f"/{file_name}_train"
-            return os.path.join(os.getcwd(), train), os.path.join(os.getcwd(), eval)
-        save_path = _make_directory(self.save_path)
-        save_path = os.path.join(save_path, r"rank_" + str(device_id))
-        train = f"/{file_name}_train"
-        eval = f"/{file_name}_eval"
-        return os.path.join(save_path, train), os.path.join(save_path, eval)
+            tmp = os.path.join(os.getcwd(), r"rank_" + str(device_id))
+            path_ = _make_directory(tmp)
+            return os.path.join(path_, f"{file_name}_train"), os.path.join(path_, f"{file_name}_eval")
+
+        save_path = os.path.join(self.save_path, r"rank_" + str(device_id))
+        save_path = _make_directory(save_path)
+        return os.path.join(save_path, f"{file_name}_train"), os.path.join(save_path, f"{file_name}_eval")
