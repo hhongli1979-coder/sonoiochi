@@ -21,7 +21,7 @@ os.environ['ASCEND_HOME_PATH'] = "/usr/local/Ascend/latest"
 TOELERANCE = 5e-2
 PEAK_MEMORY_NAME = "Actual peak memory usage (with fragments):"
 
-
+# test
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='allcards', essential_mark='essential')
 def test_baichuan_4p_bs4():
     """
