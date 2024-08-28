@@ -39,6 +39,7 @@
 namespace mindspore {
 namespace runtime {
 void DebugActor::ACLDump(uint32_t device_id, const std::vector<KernelGraphPtr> &graphs, bool is_kbyk) {
+  MS_LOG(WARNING) << "In acl dump";
   std::vector<std::string> all_kernel_names;
   for (const auto &graph : graphs) {
     auto all_kernels = graph->execution_order();
@@ -56,6 +57,11 @@ void DebugActor::ACLDump(uint32_t device_id, const std::vector<KernelGraphPtr> &
     is_dataset_sink = graph->IsDatasetGraph();
   }
   auto enable_ge_dump = common::GetEnv("ENABLE_MS_GE_DUMP");
+  std::string is_async = DumpJsonParser::GetInstance().async_dump_enabled()? "async dump": "not async dump";
+  MS_LOG(WARNING) << "async dump status" << is_async;
+  MS_LOG(WARNING) << "ENV ENABLE_MS_GE_DUMP: " << enable_ge_dump;
+  std::string is_iter = DumpJsonParser::GetInstance().IsDumpIter(step_count_num)? "is iter": "is not iter";
+  MS_LOG(WARNING) << "is iter status: " < is_iter;
   if (DumpJsonParser::GetInstance().async_dump_enabled() &&
       ((DumpJsonParser::GetInstance().IsDumpIter(step_count_num) && is_kbyk) || (enable_ge_dump != "1" && !is_kbyk))) {
     bool is_init = false;
@@ -216,10 +222,15 @@ void DebugActor::DebugOnStepBegin(const std::vector<KernelGraphPtr> &graphs,
   std::string backend = context->backend_policy();
   device_ctx_ = device_contexts[0];
   auto profiler = profiler::Profiler::GetInstance(kAscendDevice);
+  MS_LOG(WARNING) << "qzx REACH HERE1";
+  std::string is_not_profiling = profiler == nullptr ? "is not profiling": "is profiling";
+  std::string is_profiling_initilize = (profiler == nullptr || !profiler->IsInitialized())? "initial": "not initial";
+  MS_LOG(WARNING) << "profiling status: " << is_not_profiling << "prof initialize status: " << is_profiling_initilize;
   if ((profiler == nullptr || !profiler->IsInitialized()) &&
       device_ctx_->GetDeviceType() == device::DeviceType::kAscend) {
     auto device_id = context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
     if (common::GetEnv("ENABLE_MS_GE_DUMP") != "1") {
+      MS_LOG(WARNING) << "qzx REACH HERE2";
       ACLDump(device_id, graphs, is_kbyk);
     }
   }
