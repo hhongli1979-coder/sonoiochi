@@ -13,7 +13,6 @@
 # limitations under the License.
 # ============================================================================
 
-import os
 import numpy as np
 import math
 import pytest
@@ -21,8 +20,116 @@ import pytest
 import mindspore as ms
 from mindspore.ops.operations.nn_ops import PagedAttention, PagedAttentionMask
 from mindspore.nn import Cell
-from mindspore import context
-from tests.mark_utils import arg_mark
+from mindspore import context, Profiler
+
+I8MIN = -128
+I8MAX = 127
+I8DIFF = I8MAX - I8MIN
+BLOCK_SIZE_SET = (16, 32, 64, 128)
+DIM_SET = (16, 32, 64, 128, 256)
+LAYOUT_SET = ("BSH", "BNSD")
+INPUT_TYPE_SET = ("float16", "float32")
+
+
+def data2uint8(data: np.ndarray):
+    # left is low and right is high
+    tmp = data.astype(bool).astype(np.uint8).flatten()
+    assert tmp.shape[0] % 8 == 0
+    tmp = np.reshape(tmp, newshape=(-1, 8))  # b, 8
+    for i in range(8):
+        tmp[:, i] = tmp[:, i] * 2 ** i
+    res = np.sum(tmp, axis=-1).astype(np.uint8)
+    return res
+
+
+def uint82data(data: np.ndarray):
+    # left is low and right is high
+    assert data.dtype == np.uint8
+    tmp = data.flatten()
+    res = np.zeros(shape=(tmp.shape[0], 8)).astype(np.uint8)
+    for i in range(8):
+        res[:, i] = tmp & 1
+        tmp = tmp >> 1
+    res = res.flatten()
+    return res
+
+
+def rerandom(data: np.ndarray):
+    val_max = np.max(np.abs(data))
+    rand = np.random.uniform(low=val_max * -0.1, high=val_max * 0.1, size=data.shape)
+    rand = rand.astype(data.dtype)
+    res = data + rand
+    return res
+
+
+def quant(data: np.ndarray, dtype, rerand=True):
+    assert data.ndim > 2
+    if data.dtype in (np.uint8, np.int8):
+        data = data.astype(np.float32)
+    val_min = np.min(data, axis=(0, 1), keepdims=True)
+    val_max = np.max(data, axis=(0, 1), keepdims=True)
+    val_diff = val_max - val_min
+    val_diff = np.where(val_diff == 0, I8DIFF, val_diff)
+    quant_scale = I8DIFF / val_diff
+    antiquant_scale = val_diff / I8DIFF
+    quant_offset = (val_max * I8MIN - val_min * I8MAX) / val_diff
+    antiquant_offset = -quant_offset
+    quant_int8 = data * quant_scale + quant_offset
+    legal_min = np.min(quant_int8)
+    legal_max = np.max(quant_int8)
+    if legal_min < I8MIN - 1:
+        raise Exception("[Error] min of quant_int8 is %f" % legal_min)
+    if legal_max > I8MAX + 1:
+        raise Exception("[Error] max of quant_int8 is %f" % legal_max)
+    if rerand:
+        antiquant_scale = rerandom(antiquant_scale)
+        antiquant_offset = rerandom(antiquant_offset)
+    quant_int8 = quant_int8.astype(np.int8)
+    antiquant_scale = antiquant_scale.astype(dtype)
+    antiquant_offset = antiquant_offset.astype(dtype)
+    return quant_int8, antiquant_scale, antiquant_offset
+
+
+def antiquant(quant_int8, antiquant_scale, antiquant_offset, dtype):
+    res = (quant_int8.astype(dtype) + antiquant_offset) * antiquant_scale
+    return res
+
+
+def concat_zeros(data: np.ndarray, axis: int, size: int):
+    add_shape = list(data.shape)
+    add_shape[axis] = size
+    zeros = np.zeros(shape=add_shape, dtype=data.dtype)
+    res = np.concatenate([data, zeros], axis=axis)
+    return res
+
+
+def sq2multi(data: np.ndarray, axis: int, sq: np.ndarray):
+    b = sq.shape[0]
+    assert sq.ndim == 1  # (b,)
+    assert data.shape[axis] == np.sum(sq)
+    res = list()
+    cnt = 0
+    for i in range(b):
+        string = [":"] * data.ndim
+        string[axis] = "%d: %d" % (cnt, cnt + sq[i])
+        cnt += sq[i]
+        string = "data[" + ", ".join(string) + "]"
+        res.append(eval(string))
+    return res
+
+
+def skv2multi(data: np.ndarray, axis: int, skv: np.ndarray):
+    b = skv.shape[0]
+    assert skv.ndim == 1  # (b,)
+    assert data.shape[0] == b  # same batch
+    res = list()
+    for i in range(b):
+        string = [":"] * data.ndim
+        string[0] = "i"
+        string[axis] = ":%d" % skv[i]
+        string = "data[" + ", ".join(string) + "]"
+        res.append(eval(string))
+    return res
 
 
 class PagedAttentionNet(Cell):
@@ -46,210 +153,398 @@ class PagedAttentionMaskNet(Cell):
 class PagedAttentionTest:
     def __init__(self, i_test: dict):
         self.i_test = i_test
-        self.i_construct = None
-        self.i_init = None
-        self.o_golden = None  # o_golden is the golden outputs to be compared
-        self.o_ascend = None  # o_ascend is the outputs from Ascend
-        self.calc_expect_func(**i_test)
+        self.gen = dict()
+        self.load = dict()
+        self.i_construct = dict()
+        self.i_init = dict()
+        self.o_ascend = dict()
+        np.random.seed(0)  # lock Skv
+        self.calc_expect_func()
         self.calc_actual_func()
         self.compare()
 
-    def calc_expect_func(self, input_type, layout: str, batch: int, q_heads: int,
-                         kv_heads: int, max_seq: int, embed: int, q_seqlen: int,
-                         block_size=16, drop_prop=0.0, low_tri=False,
-                         is_amask=False, is_alibi=False, rand_kv_seqlen=False):
-        num_groups = q_heads // kv_heads
-        bs = batch * max_seq
-        assert bs % block_size == 0
-        blk_cnt = bs // block_size
+    def calc_expect_func(self):
+        # get parameters
+        b = self.i_test["b"]
+        multi_sq = False
+        sq = self.i_test["sq"]
+        if isinstance(sq, int):
+            pass
+        elif isinstance(sq, list):
+            multi_sq = True
+            sq = np.array(sq, dtype=np.int32)
+            if sq.shape != (b,):
+                raise Exception("[Error] sq.shape can only be "
+                    "(b,) but got %s" % sq.shape)
+        else:
+            raise Exception("[Error] sq can only be "
+                "int/list[int] but got %s" % sq)
+        max_skv = self.i_test["max_skv"]
+        multi_skv = False
+        skv = self.i_test["skv"]
+        if skv == "max":
+            skv = max_skv
+        elif isinstance(skv, int):
+            pass
+        elif isinstance(skv, list):
+            multi_skv = True
+            skv = np.array(skv, dtype=np.int32)
+            if skv.shape != (b,):
+                raise Exception("[Error] skv.shape can only be "
+                    "(b,) but got %s" % skv.shape)
+        elif skv == "rand-1":
+            skv = int(np.random.randint(1, max_skv, 1)[0])
+        elif skv == "rand-b":
+            multi_skv = True
+            skv = np.random.randint(1, max_skv, b).astype(np.int32)
+        else:
+            raise Exception("[Error] skv can only be "
+                "max/int/list[int]/rand-1/rand-b but got %s" % skv)
+        multi_seq = multi_sq or multi_skv
+        if multi_seq:
+            if not multi_sq:
+                sq = np.array([sq] * b, dtype=np.int32)
+            if not multi_skv:
+                skv = np.array([skv] * b, dtype=np.int32)
+        diff_skv = max_skv - skv  # int or tensor
+        nq = self.i_test["nq"]
+        n = self.i_test["nkv"]
+        g = nq // n
+        d = self.i_test["d"]
+        if d not in DIM_SET:
+            raise Exception("[Error] embed can only be %s, but got %d" % (
+                DIM_SET, d))
+        bs = b * max_skv
+        block_size = self.i_test["blk_sz"]
+        if block_size not in BLOCK_SIZE_SET:
+            raise Exception("[Error] block size can only be %s, but got %d" % (
+                BLOCK_SIZE_SET, block_size))
+        if bs % block_size:
+            raise Exception("[Error] bs mod block_size can only be 0, but got %d mod %d = %d" % (
+                bs, block_size, bs % block_size))
+        if d == 256 and block_size == 128:
+            raise Exception("[Error] d == 256 and block_size == 128 are not legal, try block_size = 64")
+        drop_prop = self.i_test["drop_prop"]
         assert 0.0 <= drop_prop <= 1.0
-        is_dropout = bool(drop_prop)
-        if input_type in {"float32", np.float32}:
-            ms_type = ms.bfloat16
-        elif input_type in {"float16", np.float16}:
-            ms_type = ms.float16
+        if drop_prop > 0.0:
+            is_dropout = True
         else:
-            raise Exception("Wrong input_type = %s" % input_type)
-        if is_alibi:
-            self.i_construct = {
-                "query": None,  # dtype: tensor
-                "key_cache": None,  # dtype: tensor
-                "value_cache": None,  # dtype: tensor
-                "block_tables": None,  # dtype: tensor
-                "context_lens": None,  # dtype: tensor
-                "alibi_mask": None  # dtype: tensor
-            }
-        else:
-            self.i_construct = {
-                "query": None,  # dtype: tensor
-                "key_cache": None,  # dtype: tensor
-                "value_cache": None,  # dtype: tensor
-                "block_tables": None,  # dtype: tensor
-                "context_lens": None  # dtype: tensor
-            }
-        self.i_init = {
-            "head_num": q_heads,  # dtype: int
-            "scale_value": 1 / math.sqrt(float(embed)),  # dtype: float
-            "kv_head_num": kv_heads  # dtype: int
-        }
-        self.o_golden = {
-            "attention_out": None,  # dtype: tensor
-        }
+            is_dropout = False
+        layout = self.i_test["layout"]
+        if layout not in LAYOUT_SET:
+            raise Exception("[Error] layout can only be %s, but got %s" % (
+                LAYOUT_SET, layout))
+        input_type = self.i_test["type"]
+        if input_type not in INPUT_TYPE_SET:
+            raise Exception("[Error] input_type can only be %s, but got %s" % (
+                INPUT_TYPE_SET, input_type))
+
         np.random.seed(0)
-        if rand_kv_seqlen:
-            randnum = np.random.randint(1, max_seq, 1)
-            kv_seqlen = np.ones((batch,)) * randnum
-            kv_seqlen = kv_seqlen.astype(np.int32)
-        else:
-            kv_seqlen = np.ones((batch,)) * max_seq
-            kv_seqlen = kv_seqlen.astype(np.int32)
-        q = np.random.uniform(-1.0, 1.0, size=(batch, q_heads, q_seqlen, embed)).astype(np.float16).astype(np.float32)
-        k = np.random.uniform(-1.0, 1.0, size=(batch, kv_heads, max_seq, embed)).astype(np.float16).astype(np.float32)
-        v = np.random.uniform(-1.0, 1.0, size=(batch, kv_heads, max_seq, embed)).astype(np.float16).astype(np.float32)
-        if is_alibi:
-            alibi = np.random.uniform(-10.0, 0.0, size=(
-                batch, q_heads, q_seqlen, max_seq)).astype(np.float16).astype(np.float32)
-
-        dropout_uint8 = np.zeros(batch * q_seqlen * max_seq >> 3).astype(np.uint8)
-        amask = np.ones(shape=(batch, q_seqlen, max_seq)).astype(np.float16).astype(
-            np.float32)
-        amask = np.triu(amask, 1)  # 下三角
+        amask = None
         dmask = None
-        if is_dropout:
-            dmask = np.random.uniform(size=(batch * max_seq * max_seq)) > drop_prop
-            masks = (0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80)
-            j = 0
-            for i in range(batch * q_seqlen * max_seq >> 3):
-                for m in masks:
-                    if dmask[j]:
-                        dropout_uint8[i] = dropout_uint8[i] | m
-                    j += 1
-            dmask = dmask.reshape(batch, q_seqlen, max_seq)
+        alibi = None
+        if layout == "BSH":
+            if multi_seq:
+                sz_q = [np.sum(sq), n, g, d]
+            else:
+                sz_q = [b, sq, n, g, d]
+        else:  # BNSD
+            if multi_seq:
+                sz_q = [n, g, np.sum(sq), d]
+            else:
+                sz_q = [b, n, g, sq, d]
+        q = np.random.uniform(-1.0, 1.0, size=sz_q)
+        # BSH of k and v in pa
+        k = np.random.uniform(-1.0, 1.0, size=[b, max_skv, n, 1, d])
+        v = np.random.uniform(-1.0, 1.0, size=[b, max_skv, n, 1, d])
+        q = q.astype(np.float16).astype(input_type)
+        k = k.astype(np.float16).astype(input_type)
+        v = v.astype(np.float16).astype(input_type)
+        if self.i_test["is_quant"]:
+            k, k_anti_scale, k_anti_offset = quant(k, np.float16)
+            v, v_anti_scale, v_anti_offset = quant(v, np.float16)
+            antiquant_scale = np.stack([k_anti_scale, v_anti_scale], axis=0)
+            antiquant_offset = np.stack([k_anti_offset, v_anti_offset], axis=0)
+        if multi_seq:
+            context_lens = np.stack([skv, sq], axis=0)
+        else:
+            context_lens = np.ones((b,)).astype(np.int32) * skv
+        q_seqlen_output = np.ones(b).astype(np.int32) * sq
+        # table
+        max_num_blocks_per_query = max_skv // block_size
+        table = np.arange(b * max_num_blocks_per_query).astype(np.int32)
+        table = np.reshape(table, newshape=(b, max_num_blocks_per_query))
+        # save data
+        self.gen["query"] = q.copy()
+        self.gen["key_cache"] = k.copy()
+        self.gen["value_cache"] = v.copy()
+        if self.i_test["is_quant"]:
+            self.gen["antiquant_scale"] = antiquant_scale.copy()
+            self.gen["antiquant_offset"] = antiquant_offset.copy()
+        self.gen["context_lens"] = context_lens.copy()
+        self.gen["sq"] = q_seqlen_output.copy()
+        self.gen["block_tables"] = table.copy()
+        if self.i_test["is_alibi"]:
+            if multi_seq:
+                sz_alibi = [n, g, np.sum(sq), max_skv]
+            else:
+                sz_alibi = [b, n, g, sq, max_skv]
+            alibi = np.random.uniform(-10.0, 0.0, size=sz_alibi)
+            alibi = alibi.astype(np.float16).astype(input_type)
+            self.gen["alibi_mask"] = alibi.copy()
+        if self.i_test["is_amask"]:
+            if multi_seq:
+                sz_amask = [1, 1, np.sum(sq), max_skv]
+            else:
+                sz_amask = [b, 1, 1, sq, max_skv]
+            amask = np.random.randint(0, 2, size=sz_amask)
+            amask = amask.astype(np.float16)
+            self.gen["attn_mask"] = amask.copy()
+        if is_dropout:  # 0 is drop, 1 is keep
+            if multi_seq:
+                sz_dmask = [1, 1, np.sum(sq), max_skv]
+            else:
+                sz_dmask = [b, 1, 1, sq, max_skv]
+            dmask = np.random.uniform(size=sz_dmask) > drop_prop
+            dmask_uint8 = data2uint8(dmask)
+            self.gen["drop_mask"] = dmask_uint8.copy()
 
-        q_offset = 0
-        k_offset = 0
-        v_offset = 0
+        if self.i_test["is_quant"]:  # antiquant
+            anti_shape = [2, 1, 1] + list(k.shape)[2:]
+            antiquant_scale = np.reshape(antiquant_scale, anti_shape)
+            antiquant_offset = np.reshape(antiquant_offset, anti_shape)
+            k_anti_scale = antiquant_scale[0]
+            v_anti_scale = antiquant_scale[1]
+            k_anti_offset = antiquant_offset[0]
+            v_anti_offset = antiquant_offset[1]
+            k = antiquant(k, k_anti_scale, k_anti_offset, np.float16)
+            v = antiquant(v, v_anti_scale, v_anti_offset, np.float16)
 
-        s = None
-        _p = None
-        out = None
-        _score_max = None
-        _score_sum = None
+        if multi_seq:
+            if layout == "BSH":
+                q = np.transpose(q, axes=(1, 2, 0, 3))  # [np.sum(sq), n, g, d] to [n, g, np.sum(sq), d]
+            # BSH of k and v in pa
+            k = np.transpose(k, axes=(0, 2, 3, 1, 4))  # [b, n, 1, max_skv, d]
+            v = np.transpose(v, axes=(0, 2, 3, 1, 4))  # [b, n, 1, max_skv, d]
+            # tensor to list
+            q = sq2multi(q, 2, sq)  # [n, g, np.sum(sq), d] to [n, g, sq, d] * b
+            k = skv2multi(k, 3, skv)  # [b, n, 1, max_skv, d] to [n, 1, skv, d] * b
+            v = skv2multi(v, 3, skv)  # [b, n, 1, max_skv, d] to [n, 1, skv, d] * b
+            if self.i_test["is_alibi"]:
+                # [n, g, np.sum(sq), max_skv] to [n, g, sq, max_skv] * b
+                alibi = sq2multi(alibi, 2, sq)
+                for i in range(b):
+                    if diff_skv[i]:  # max_skv to skv
+                        alibi[i] = alibi[i][:, :, :, :skv[i]]  # [n, g, sq, skv]
+            if self.i_test["is_amask"]:
+                # [1, 1, np.sum(sq), max_skv] to [1, 1, sq, max_skv] * b
+                amask = sq2multi(amask, 2, sq)
+                for i in range(b):
+                    if diff_skv[i]:  # max_skv to skv
+                        amask[i] = amask[i][:, :, :, :skv[i]]  # [1, 1, sq, skv]
+            if is_dropout:  # 0 is drop, 1 is keep
+                # [1, 1, np.sum(sq), max_skv] to [1, 1, sq, max_skv] * b
+                dmask = sq2multi(dmask, 2, sq)
+                for i in range(b):
+                    if diff_skv[i]:  # max_skv to skv
+                        dmask[i] = dmask[i][:, :, :, :skv[i]]  # [1, 1, sq, skv]
 
-        for idx in range(batch):
-            for hidx in range(q_heads):
-                kv_hidx = hidx // num_groups
-                q_s = q_seqlen
-                q_slice = q[idx, hidx, :, :]
-                k_slice = k[idx, kv_hidx, 0:kv_seqlen[0], :]
-                k_slice_t = np.transpose(k_slice, (1, 0))  # get K^T
-                v_slice = v[idx, kv_hidx, 0:kv_seqlen[0], :]
+            s0 = [None] * b
+            score_max = [None] * b
+            score_sum = [None] * b
+            p = [None] * b
+            o = [None] * b
+            for i in range(b):
+                # np.matmul of float32 is faster 600 times than float16
+                q[i] = q[i].astype(np.float32)
+                k[i] = k[i].astype(np.float32)
+                v[i] = v[i].astype(np.float32)
+
+                k_t = np.transpose(k[i], axes=(0, 1, 3, 2))  # [n, 1, d, skv]
+
+                s0[i] = np.matmul(q[i], k_t)  # [n, g, sq, skv]
+
+                tor = np.float32(math.sqrt(1.0 * d))
+                s1 = s0[i] / tor
+                if self.i_test["is_alibi"]:
+                    s1 = s1 + alibi[i].astype(np.float32)
+                if self.i_test["is_amask"]:
+                    s1 = s1 - amask[i].astype(np.float32) * np.float32(10000)
+
+                score_max[i] = np.max(s1, axis=-1, keepdims=True)  # [n, g, sq, 1]
+
+                s2 = s1 - score_max[i]  # [n, g, sq, skv]
+
+                s3 = np.exp(s2)  # [n, g, sq, skv]
                 if is_dropout:
-                    dmask_slice = dmask[idx, :, :]
-                if low_tri | is_amask:
-                    amask_slice = amask[idx, :, :]
-                score = np.matmul(q_slice, k_slice_t)
-                if s is None:
-                    s = score.reshape([-1,])
-                else:
-                    s = np.concatenate((s, score.reshape([-1,])), 0)
+                    s3 = s3 * dmask[i].astype(np.float32) / (1 - np.float32(drop_prop))
 
-                tor = np.float16(math.sqrt(1.0 * embed))
-                score = score / tor
-                if is_alibi:
-                    alibi_slice = alibi[idx, hidx, :, :kv_seqlen[0]]
-                    score = score + alibi_slice
-                if low_tri | is_amask:
-                    for i in range(q_s):
-                        score[i][:] = score[i][:] - amask_slice[i][:] * 10000
-                score_max = np.max(score, axis=-1)
-                if _score_max is None:
-                    _score_max = score_max.reshape([-1,])
-                else:
-                    _score_max = np.concatenate((_score_max, score_max.reshape([-1,])), 0)
-                score = score - score_max.reshape((q_s, 1))
-                score_exp = np.exp(score)
+                score_sum[i] = np.sum(s3, axis=-1, keepdims=True)  # [n, g, sq, 1]
 
-                if is_dropout:
-                    score_exp = score_exp * dmask_slice / (1 - drop_prop)
+                p[i] = s3 / score_sum[i]  # [n, g, sq, skv]
 
-                score_sum = np.sum(score_exp, axis=-1)
-                if _score_sum is None:
-                    _score_sum = score_sum.reshape([-1,])
-                else:
-                    _score_sum = np.concatenate((_score_sum, score_sum.reshape([-1,])), 0)
+                o[i] = np.matmul(p[i], v[i])  # [n, g, sq, d]
+                o[i] = o[i].astype(input_type)
 
-                p = score_exp / score_sum.reshape((q_s, 1))
+                if diff_skv[i]:
+                    s0[i] = concat_zeros(s0[i], 3, diff_skv[i])  # [n, g, sq, max_skv]
+                    p[i] = concat_zeros(p[i], 3, diff_skv[i])  # [n, g, sq, max_skv]
 
-                if _p is None:
-                    _p = p.reshape([-1,])
-                else:
-                    _p = np.concatenate((_p, p.reshape([-1,])), 0)
+            s0 = np.concatenate(s0, axis=2)  # [n, g, np.sum(sq), skv]
+            score_max = np.concatenate(score_max, axis=2)  # [n, g, np.sum(sq), 1]
+            score_sum = np.concatenate(score_sum, axis=2)  # [n, g, np.sum(sq), 1]
+            p = np.concatenate(p, axis=2)  # [n, g, np.sum(sq), max_skv]
+            o = np.concatenate(o, axis=2)  # [n, g, np.sum(sq), d]
+            if layout == "BSH":
+                o = np.transpose(o, axes=(2, 0, 1, 3))  # [np.sum(sq), n, g, d]
 
-                o = np.matmul(p, v_slice)
-                o = o.reshape(q_s, embed)
-                o = np.ascontiguousarray(o)
+        else:  # else of multi_seq
+            if diff_skv:  # max_skv to skv
+                # BSH of k and v in pa
+                k = k[:, :skv, :, :, :]  # [b, skv, n, 1, d]
+                v = v[:, :skv, :, :, :]  # [b, skv, n, 1, d]
+                if self.i_test["is_alibi"]:
+                    alibi = alibi[:, :, :, :, :skv]  # [b, n, g, sq, skv]
+                if self.i_test["is_amask"]:
+                    amask = amask[:, :, :, :, :skv]  # [b, 1, 1, sq, skv]
+                if is_dropout:  # 0 is drop, 1 is keep
+                    dmask = dmask[:, :, :, :, :skv]  # [b, 1, 1, sq, skv]
 
-                if out is None:
-                    out = o
-                else:
-                    out = np.concatenate((out, o), 0)
+            if layout == "BSH":
+                q = np.transpose(q, axes=(0, 2, 3, 1, 4))  # [b, n, g, sq, d]
+            # BSH of k and v in pa
+            k = np.transpose(k, axes=(0, 2, 3, 1, 4))  # [b, n, 1, skv, d]
+            v = np.transpose(v, axes=(0, 2, 3, 1, 4))  # [b, n, 1, skv, d]
 
-                q_offset += q_s
-                k_offset += max_seq
-                v_offset += max_seq
+            # np.matmul of float32 is faster 600 times than float16
+            q = q.astype(np.float32)
+            k = k.astype(np.float32)
+            v = v.astype(np.float32)
 
-        table = np.zeros(shape=(batch, max_seq // block_size))
-        for bidx in range(batch):
-            for sidx in range(max_seq // block_size):
-                table[bidx][sidx] = bidx * max_seq // block_size \
-                                    + sidx
-        self.i_construct["block_tables"] = ms.Tensor(table.astype(np.int32))
+            k_t = np.transpose(k, axes=(0, 1, 2, 4, 3))  # [b, n, 1, d, skv]
 
-        if layout == "BSH":  # BNSD to BSH of o
-            q_bsh = np.zeros((batch, q_seqlen, q_heads * embed))
-            k_bsh = np.zeros((batch, max_seq, kv_heads * embed))
-            v_bsh = np.zeros((batch, max_seq, kv_heads * embed))
-            o_bsh = np.zeros((batch, q_seqlen, q_heads * embed))
-            out = out.reshape(batch, q_heads, q_seqlen, embed)
+            s0 = np.matmul(q, k_t)  # [b, n, g, sq, skv]
 
-            for bidx in range(batch):
-                for sidx in range(q_seqlen):
-                    for hidx in range(embed * q_heads):
-                        q_bsh[bidx][sidx][hidx] = q[bidx][hidx // embed][sidx][hidx % embed]
-                        o_bsh[bidx][sidx][hidx] = out[bidx][hidx // embed][sidx][hidx % embed]
-                for sidx in range(max_seq):
-                    for hidx in range(embed * kv_heads):
-                        k_bsh[bidx][sidx][hidx] = k[bidx][hidx // embed][sidx][hidx % embed]
-                        v_bsh[bidx][sidx][hidx] = v[bidx][hidx // embed][sidx][hidx % embed]
-            self.i_construct["query"] = ms.Tensor(q_bsh).astype(ms_type)
-            self.o_golden["attention_out"] = o_bsh.astype(input_type)
-        else:  # BNSD of o
-            out = out.reshape(batch, q_heads, q_seqlen, embed)
-            self.o_golden["attention_out"] = out.astype(input_type)
-            self.i_construct["query"] = ms.Tensor(q).astype(ms_type)
-            k_bsh = np.zeros((batch, max_seq, kv_heads * embed))
-            v_bsh = np.zeros((batch, max_seq, kv_heads * embed))
-            for bidx in range(batch):
-                for sidx in range(max_seq):
-                    for hidx in range(embed * kv_heads):
-                        k_bsh[bidx][sidx][hidx] = k[bidx][hidx // embed][sidx][
-                            hidx % embed]
-                        v_bsh[bidx][sidx][hidx] = v[bidx][hidx // embed][sidx][
-                            hidx % embed]
-        k_bsh = k_bsh.reshape(blk_cnt, block_size, kv_heads, embed)
-        v_bsh = v_bsh.reshape(blk_cnt, block_size, kv_heads, embed)
-        self.i_construct["key_cache"] = ms.Tensor(k_bsh).astype(ms_type)
-        self.i_construct["value_cache"] = ms.Tensor(v_bsh).astype(ms_type)
+            tor = np.float32(math.sqrt(1.0 * d))
+            s1 = s0 / tor
+            if self.i_test["is_alibi"]:
+                s1 = s1 + alibi.astype(np.float32)
+            if self.i_test["is_amask"]:
+                s1 = s1 - amask.astype(np.float32) * np.float32(10000)
 
-        if is_alibi:
-            self.i_construct["alibi_mask"] = ms.Tensor(alibi).astype(ms_type)
+            score_max = np.max(s1, axis=-1, keepdims=True)  # [b, n, g, sq, 1]
 
-        self.i_construct["context_lens"] = ms.Tensor(kv_seqlen.astype(np.int32))
+            s2 = s1 - score_max  # [b, n, g, sq, skv]
+
+            s3 = np.exp(s2)  # [b, n, g, sq, skv]
+            if is_dropout:
+                s3 = s3 * dmask.astype(np.float32) / (1 - np.float32(drop_prop))
+
+            score_sum = np.sum(s3, axis=-1, keepdims=True)  # [b, n, g, sq, 1]
+
+            p = s3 / score_sum  # [b, n, g, sq, skv]
+
+            o = np.matmul(p, v)  # [b, n, g, sq, d]
+            o = o.astype(input_type)
+
+            if layout == "BSH":
+                o = np.transpose(o, axes=(0, 3, 1, 2, 4))  # [b, sq, n, g, d]
+
+            if diff_skv:
+                s0 = concat_zeros(s0, 4, diff_skv)  # [b, n, g, sq, max_skv]
+                p = concat_zeros(p, 4, diff_skv)  # [b, n, g, sq, max_skv]
+
+        self.gen["s"] = s0.astype(np.float32).copy()
+        self.gen["score_max"] = score_max.astype(np.float32).copy()
+        self.gen["score_sum"] = score_sum.astype(np.float32).copy()
+        self.gen["p"] = p.astype(np.float32).copy()
+        self.gen["attention_out"] = o.copy()
 
     def calc_actual_func(self):
-        if "ASCEND_HOME_PATH" not in os.environ:
-            os.environ['ASCEND_HOME_PATH'] = "/usr/local/Ascend/latest"
+        if self.i_test["type"] == "float32":
+            q_type = ms.bfloat16
+        else:  # float16
+            q_type = ms.float16
+        if self.i_test["is_quant"]:
+            kv_type = ms.int8
+        else:  # not quant
+            kv_type = q_type
+        
+        if "is_alibi" in self.i_test.keys() and self.i_test["is_alibi"]:
+            self.i_construct = {
+                "query": None,
+                "key_cache": None,
+                "value_cache": None,
+                "block_tables": None,
+                "context_lens": None,
+                "antiquant_scale": None,
+                "antiquant_offset": None,
+                "alibi_mask": None
+            }
+        else:
+            self.i_construct = {
+                "query": None,
+                "key_cache": None,
+                "value_cache": None,
+                "block_tables": None,
+                "context_lens": None,
+                "antiquant_scale": None,
+                "antiquant_offset": None,
+                "attn_mask": None
+            }
+        # query
+        if self.i_test["layout"] == "BSH":
+            b, sq, n, g, d = self.gen["query"].shape
+            query = np.reshape(self.gen["query"], newshape=[b, sq, n * g * d])
+        else:  # BNSD
+            b, n, g, sq, d = self.gen["query"].shape
+            query = np.reshape(self.gen["query"], newshape=[b, n * g, sq, d])
+        self.i_construct["query"] = ms.Tensor(query, dtype=q_type)
+        # key_cache value_cache
+        b, max_skv, n, _, d = self.gen["key_cache"].shape
+        block_size = self.i_test["blk_sz"]
+        block_num = b * max_skv // block_size
+        key_cache = np.reshape(
+            self.gen["key_cache"],
+            newshape=[block_num, block_size, n, d])
+        value_cache = np.reshape(
+            self.gen["value_cache"],
+            newshape=[block_num, block_size, n, d])
+        self.i_construct["key_cache"] = ms.Tensor(key_cache, dtype=kv_type)
+        self.i_construct["value_cache"] = ms.Tensor(value_cache, dtype=kv_type)
+        # block_tables
+        self.i_construct["block_tables"] = ms.Tensor(self.gen["block_tables"])
+        # context_lens
+        self.i_construct["context_lens"] = ms.Tensor(self.gen["context_lens"])
+        # quant
+        if "antiquant_scale" in self.gen and "antiquant_offset" in self.gen:
+            self.i_construct["antiquant_scale"] = ms.Tensor(self.gen["antiquant_scale"])
+            self.i_construct["antiquant_offset"] = ms.Tensor(self.gen["antiquant_offset"])
+        # alibi_mask
+        if "alibi_mask" in self.gen:
+            b, n, g, sq, max_skv = self.gen["alibi_mask"].shape
+            alibi_mask = np.reshape(
+                self.gen["alibi_mask"],
+                newshape=[b, n * g, sq, max_skv])
+            self.i_construct["alibi_mask"] = ms.Tensor(alibi_mask, dtype=q_type)
+        # attn_mask
+        if "attn_mask" in self.gen:
+            b, _, _, sq, max_skv = self.gen["attn_mask"].shape
+            attn_mask = np.reshape(
+                self.gen["attn_mask"],
+                newshape=[b, sq, max_skv])
+            self.i_construct["attn_mask"] = ms.Tensor(attn_mask, dtype=ms.float16)
+
+        self.i_init = {
+            "head_num": self.i_test["nq"],  # dtype: int
+            "scale_value": 1 / math.sqrt(self.i_test["d"]),  # dtype: float
+            "kv_head_num": self.i_test["nkv"]  # dtype: int
+        }
+
+        self.o_ascend = {
+            "attention_out": None,  # dtype: tensor
+        }
+
         context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
         context.set_context(jit_config={"jit_level": "O0", "infer_boost": "on"})
         if "is_alibi" in self.i_test.keys() and self.i_test["is_alibi"]:
@@ -257,15 +552,23 @@ class PagedAttentionTest:
         else:
             net = PagedAttentionNet(**self.i_init)
 
-        self.o_ascend = net(*tuple(self.i_construct.values()))
+        if "msprof" in self.i_test and self.i_test["msprof"]:
+            profiler = Profiler(start_profile=False, output_path="./profiler", data_simplification=False)
+            profiler.start()
+            for i in range(self.i_test["msprof"]):
+                self.o_ascend["attention_out"] = net(*tuple(self.i_construct.values()))
+            profiler.stop()
+            profiler.analyse()
+        else:
+            self.o_ascend["attention_out"] = net(*tuple(self.i_construct.values()))
 
     def compare(self):
-        actual = self.o_ascend
-        if self.i_test["input_type"] in {"float32", np.float32}:
+        expect = self.gen["attention_out"]
+        actual = self.o_ascend["attention_out"]
+        if self.i_test["type"] in {"float32", np.float32}:
             actual = actual.to(ms.float32)
         actual = actual.numpy()
-        expect = self.o_golden["attention_out"]
-        assert actual.shape == expect.shape
+        actual = np.reshape(actual, newshape=expect.shape)
         actual = actual.flatten()
         expect = expect.flatten()
         data = [actual, expect]
@@ -286,159 +589,151 @@ class PagedAttentionTest:
                 err_cnt, expect.shape[0], err_ratio))
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.env_onecard
 def test_paged_attention_bnsd():
-    """
-    Feature: test FlashAttentionScore op in kbk enabling infer_boost
-    Description: test FlashAttentionScore op in BNSD.
-    Expectation: the result is correct
-    """
     i_test = {
-        "input_type": "float32",
+        "type": "float32",
         "layout": "BNSD",
-        "batch": 2,
-        "q_heads": 9,
-        "kv_heads": 3,
-        "max_seq": 512,
-        "embed": 128,
-        "q_seqlen": 1,
-        "block_size": 16,
+        "b": 2,
+        "sq": 1,
+        "skv": "max",
+        "max_skv": 512,
+        "nq": 9,
+        "nkv": 3,
+        "d": 128,
+        "blk_sz": 16,
         "drop_prop": 0.0,
-        "low_tri": False,
-        "is_amask": False,
+        "is_quant": False,
         "is_alibi": False,
-        "rand_kv_seqlen": False
-    }
-    PagedAttentionTest(i_test)
-
-
-@pytest.mark.skip
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-def test_paged_attention_bsh_256():
-    """
-    Feature: test FlashAttentionScore op in kbk enabling infer_boost
-    Description: test FlashAttentionScore op in BSH.
-    Expectation: the result is correct
-    """
-    i_test = {
-        "input_type": "float16",
-        "layout": "BSH",
-        "batch": 2,
-        "q_heads": 9,
-        "kv_heads": 3,
-        "max_seq": 1024,
-        "embed": 256,
-        "q_seqlen": 1,
-        "block_size": 16,
-        "drop_prop": 0.0,
-        "low_tri": False,
         "is_amask": False,
-        "is_alibi": True,
-        "rand_kv_seqlen": True
+        "blk_sparse": 0,
+        "msprof": 0
     }
     PagedAttentionTest(i_test)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
-def test_paged_attention_longseq():
-    """
-    Feature: test FlashAttentionScore op in kbk enabling infer_boost
-    Description: test FlashAttentionScore op with long sequence.
-    Expectation: the result is correct
-    """
-    i_test = {
-        "input_type": "float16",
-        "layout": "BSH",
-        "batch": 1,
-        "q_heads": 14,
-        "kv_heads": 2,
-        "max_seq": 8192,
-        "embed": 128,
-        "q_seqlen": 1,
-        "block_size": 128,
-        "drop_prop": 0.0,
-        "low_tri": False,
-        "is_amask": False,
-        "is_alibi": False,
-        "rand_kv_seqlen": False
-    }
-    PagedAttentionTest(i_test)
-
-
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
-def test_paged_attention_rand0():
-    """
-    Feature: test FlashAttentionScore op in kbk enabling infer_boost
-    Description: test FlashAttentionScore op with random sequence.
-    Expectation: the result is correct
-    """
-    i_test = {
-        "input_type": "float16",
-        "layout": "BSH",
-        "batch": 1,
-        "q_heads": 14,
-        "kv_heads": 2,
-        "max_seq": 8192,
-        "embed": 128,
-        "q_seqlen": 1,
-        "block_size": 128,
-        "drop_prop": 0.0,
-        "low_tri": False,
-        "is_amask": False,
-        "is_alibi": False,
-        "rand_kv_seqlen": True
-    }
-    PagedAttentionTest(i_test)
-
-
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.env_onecard
 def test_paged_attention_fd_long():
-    """
-    Feature: test FlashAttentionScore op in kbk enabling infer_boost
-    Description: test FlashAttentionScore op with extra long seq.
-    Expectation: the result is correct
-    """
     i_test = {
-        "input_type": "float16",
+        "type": "float16",
         "layout": "BSH",
-        "batch": 1,
-        "q_heads": 2,
-        "kv_heads": 1,
-        "max_seq": 20032,
-        "embed": 128,
-        "q_seqlen": 1,
-        "block_size": 64,
+        "b": 1,
+        "sq": 6,
+        "skv": "max",
+        "max_skv": 20032,
+        "nq": 2,
+        "nkv": 1,
+        "d": 128,
+        "blk_sz": 64,
         "drop_prop": 0.0,
-        "low_tri": False,
-        "is_amask": False,
+        "is_quant": False,
         "is_alibi": False,
-        "rand_kv_seqlen": False
+        "is_amask": False,
+        "blk_sparse": 0,
+        "msprof": 0
     }
     PagedAttentionTest(i_test)
 
 
-@pytest.mark.skip
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-def test_paged_attention_fd_bsh_alibi():
-    """
-    Feature: test FlashAttentionScore op in kbk enabling infer_boost
-    Description: test FlashAttentionScore op with alibi_mask.
-    Expectation: the result is correct
-    """
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.env_onecard
+def test_paged_attention_quant0():
     i_test = {
-        "input_type": "float16",
+        "type": "float16",
         "layout": "BSH",
-        "batch": 2,
-        "q_heads": 9,
-        "kv_heads": 3,
-        "max_seq": 6144,
-        "embed": 128,
-        "q_seqlen": 1,
-        "block_size": 128,
+        "b": 2,
+        "sq": 1,
+        "skv": "rand-1",
+        "max_skv": 1024,
+        "nq": 9,
+        "nkv": 3,
+        "d": 128,
+        "blk_sz": 128,
         "drop_prop": 0.0,
-        "low_tri": False,
+        "is_quant": True,
+        "is_alibi": False,
         "is_amask": False,
-        "is_alibi": True,
-        "rand_kv_seqlen": False
+        "blk_sparse": 0,
+        "msprof": 0
+    }
+    PagedAttentionTest(i_test)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.env_onecard
+def test_paged_attention_quant1():
+    i_test = {
+        "type": "float16",
+        "layout": "BSH",
+        "b": 1,
+        "sq": 1,
+        "skv": 63,
+        "max_skv": 8192,
+        "nq": 32,
+        "nkv": 32,
+        "d": 128,
+        "blk_sz": 16,
+        "drop_prop": 0.0,
+        "is_quant": True,
+        "is_alibi": False,
+        "is_amask": False,
+        "blk_sparse": 0,
+        "msprof": 0
+    }
+    PagedAttentionTest(i_test)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.env_onecard
+def test_paged_attention_lookahead0():
+    i_test = {
+        "type": "float16",
+        "layout": "BSH",
+        "b": 1,
+        "sq": 32,
+        "skv": "max",
+        "max_skv": 8192,
+        "nq": 8,
+        "nkv": 8,
+        "d": 128,
+        "blk_sz": 128,
+        "drop_prop": 0.0,
+        "is_quant": False,
+        "is_alibi": False,
+        "is_amask": True,
+        "blk_sparse": 0,
+        "msprof": 0
+    }
+    PagedAttentionTest(i_test)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.env_onecard
+def test_paged_attention_lookahead1():
+    i_test = {
+        "type": "float16",
+        "layout": "BSH",
+        "b": 2,
+        "sq": 11,
+        "skv": "rand-1",
+        "max_skv": 1024,
+        "nq": 9,
+        "nkv": 3,
+        "d": 256,
+        "blk_sz": 16,
+        "drop_prop": 0.0,
+        "is_quant": False,
+        "is_alibi": False,
+        "is_amask": True,
+        "blk_sparse": 0,
+        "msprof": 0
     }
     PagedAttentionTest(i_test)
