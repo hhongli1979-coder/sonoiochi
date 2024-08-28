@@ -45,6 +45,7 @@ file(GLOB_RECURSE CORE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
   "abstract/*.cc"
   "base/*.cc"
   "ir/*.cc"
+  "ir/refactor/*.cc"
   "utils/*.cc"
   "load_mindir/*.cc"
   "mindapi/src/*.cc"
