@@ -27,7 +27,7 @@ namespace kernel {
 
 class DropoutGradExtAscend : public AclnnKernelMod {
  public:
-  DropoutGradExtAscend() : AclnnKernelMod(std::move("aclnnDropoutBackward")) {}
+  DropoutGradExtAscend() : AclnnKernelMod(std::move("aclnnDropoutDoMask")) {}
   ~DropoutGradExtAscend() = default;
   bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
               const std::vector<KernelTensor *> &outputs, void *stream_ptr) override;
@@ -35,8 +35,6 @@ class DropoutGradExtAscend : public AclnnKernelMod {
 
  private:
   DEFINE_GET_WORKSPACE_FOR_RESIZE()
-  const std::string dropout_do_mask_{"aclnnDropoutDoMask"};
-  uint64_t do_mask_hash_id_{0};
   double p_value_;
 };
 }  // namespace kernel

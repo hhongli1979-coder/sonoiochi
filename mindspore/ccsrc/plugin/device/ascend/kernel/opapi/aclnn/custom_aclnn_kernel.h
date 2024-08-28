@@ -46,38 +46,16 @@ class CustomAclnnKernelMod : public AclnnKernelMod {
   void GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                         const std::vector<KernelTensor *> &outputs) override {
     const auto &res_tuple = this->GetKernelTuple<N>(inputs, outputs);
-    std::apply(
-      [this](const auto &... args) {
-        hash_id_ = transform::CalcOpApiHash(op_type_, args...);
-        if (cache_hash_.count(hash_id_) == 0) {
-          const bool use_huge_pages = false;
-          auto return_value = GEN_EXECUTOR_CUST(op_type_, use_huge_pages, args...);
-          UpdateWorkspace(return_value);
-        } else {
-          auto return_value = GEN_EXECUTOR_BOOST(op_type_, hash_id_, args...);
-          UpdateWorkspace(return_value);
-        }
-      },
-      res_tuple);
+    std::apply([this](const auto &... args) { GetWorkspaceForResize(args...); }, res_tuple);
   }
   bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
               const std::vector<KernelTensor *> &outputs, void *stream_ptr) override {
-    ParseGenExecutor(GenExecutor(inputs, outputs));
-    RunOp(stream_ptr, workspace);
+    RunOp(stream_ptr, workspace, inputs, outputs);
     return true;
   }
 
  private:
   DEFINE_GET_WORKSPACE_FOR_RESIZE()
-  template <typename... Ts>
-  auto GenExecutor(const std::vector<Ts> &... vecs) {
-    const auto &op_type = this->op_type_;
-    const auto &hash_id = this->hash_id_;
-    const auto &res_tuple = this->GetKernelTuple<N>(vecs...);
-    auto executor_info = std::apply(
-      [&op_type, &hash_id](const auto &... args) { return GEN_EXECUTOR_BOOST(op_type, hash_id, args...); }, res_tuple);
-    return executor_info;
-  }
 };
 
 inline std::shared_ptr<AclnnKernelMod> GetCustomAclNNKernelMod(const AnfNodePtr &anf_node) {
