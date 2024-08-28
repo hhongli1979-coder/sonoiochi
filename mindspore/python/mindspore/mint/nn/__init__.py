@@ -104,7 +104,7 @@ from mindspore.nn.layer import LogSoftmaxExt as LogSoftmax
 
 # 40
 from mindspore.mint.nn.layer.normalization import GroupNorm
-
+from mindspore.mint.nn.layer.normalization import LayerNorm
 # 41
 
 # 42
