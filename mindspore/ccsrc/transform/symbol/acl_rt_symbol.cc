@@ -115,6 +115,9 @@ void LoadAclRtApiSymbol(const std::string &ascend_path) {
   aclrtSetExceptionInfoCallback_ = DlsymAscendFuncObj(aclrtSetExceptionInfoCallback, handler);
   aclrtSetOpExecuteTimeOut_ = DlsymAscendFuncObj(aclrtSetOpExecuteTimeOut, handler);
   aclrtSetOpWaitTimeout_ = DlsymAscendFuncObj(aclrtSetOpWaitTimeout, handler);
+  std::unordered_set<std::string> disable_310_version = {"ascend310p", "ascend310b"};
+  RegisterApiDisablePlatform("aclrtSetOpExecuteTimeOut", disable_310_version);
+  RegisterApiDisablePlatform("aclrtSetOpWaitTimeout", disable_310_version);
   aclrtSetStreamFailureMode_ = DlsymAscendFuncObj(aclrtSetStreamFailureMode, handler);
   aclrtStreamQuery_ = DlsymAscendFuncObj(aclrtStreamQuery, handler);
   aclrtStreamWaitEvent_ = DlsymAscendFuncObj(aclrtStreamWaitEvent, handler);

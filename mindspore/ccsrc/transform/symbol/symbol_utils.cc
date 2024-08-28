@@ -25,6 +25,17 @@
 #include "transform/symbol/acl_tdt_symbol.h"
 #include "transform/symbol/symbol_utils.h"
 
+std::unordered_map<std::string, std::unordered_set<std::string>> g_ascend_api_disable_platform;
+std::string g_soc_name_;
+template <typename Function>
+bool HasAscendApi(Function f, const char *func_name) {
+  auto map_iter = g_ascend_api_disable_platform.find(std::string(g_soc_name_));
+  if (map_iter != g_ascend_api_disable_platform.end() && map_iter->second.find(g_soc_name_) != map_iter->second.end()) {
+    return false;
+  }
+  return f != nullptr;
+}
+
 namespace mindspore {
 namespace transform {
 
@@ -51,6 +62,12 @@ std::string GetAscendPath() {
     MS_EXCEPTION(ValueError) << "Get ascend path failed, please check the run package.";
   }
   return path_tmp.substr(0, pos);
+}
+
+void SetSocVersionName(std::string soc_version) { g_soc_name_ = soc_version; }
+
+void RegisterApiDisablePlatform(std::string api_name, std::unordered_set<std::string> disbale_platform) {
+  g_ascend_api_disable_platform.insert({api_name, disbale_platform});
 }
 
 void LoadAscendApiSymbols() {
