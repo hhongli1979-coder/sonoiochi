@@ -28,9 +28,20 @@ acme::AcmeOpPtr AcmePagedAttentionMask::CreateKernel(const acme::InputsImmutable
   acme::PagedAttentionParam param;
   return acme::CreatePagedAttentionOp(inputs_ii, outputs_ii, param, acme::kAcmePagedAttentionOpName);
 }
-// MS_ACME_KERNEL_FACTORY_REG(PagedAttentionMask, acme::kAcmePagedAttentionOpName, AcmePagedAttentionMask);
-// REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(PagedAttentionMask, INPUT_NUM_8, INDEX_0, INDEX_1, INDEX_2, INDEX_3, INDEX_4,
-//                                      INDEX_5, INDEX_6, INDEX_7);
-// REG_MS_TO_INTERNAL_OUT_TENSOR_IDX_MAP(PagedAttentionMask, OUTPUT_NUM_1, INDEX_0);
+MS_ACME_KERNEL_FACTORY_REG(PagedAttentionMask, acme::kAcmePagedAttentionOpName, AcmePagedAttentionMask);
+REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(PagedAttentionMask, INPUT_NUM_11,
+                                     INDEX_0,   // query
+                                     INDEX_1,   // key_cache
+                                     INDEX_2,   // value_cache
+                                     INDEX_3,   // block_tables
+                                     INDEX_4,   // context_lens
+                                     INDEX_10,  // attn_mask
+                                     INDEX_5,   // antiquant_scale1
+                                     INDEX_6,   // antiquant_offset1
+                                     INDEX_7,   // antiquant_scale2
+                                     INDEX_8,   // antiquant_offset2
+                                     INDEX_9    // alibi_mask
+);
+REG_MS_TO_INTERNAL_OUT_TENSOR_IDX_MAP(PagedAttentionMask, OUTPUT_NUM_1, INDEX_0);
 }  // namespace kernel
 }  // namespace mindspore

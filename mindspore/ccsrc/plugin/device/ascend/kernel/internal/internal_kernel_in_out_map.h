@@ -36,6 +36,11 @@ namespace kernel {
 #define INPUT_NUM_8 8
 #define INPUT_NUM_9 9
 #define INPUT_NUM_10 10
+#define INPUT_NUM_11 11
+#define INPUT_NUM_12 12
+#define INPUT_NUM_13 13
+#define INPUT_NUM_14 14
+#define INPUT_NUM_15 15
 #define OUTPUT_NUM_1 1
 #define OUTPUT_NUM_2 2
 #define OUTPUT_NUM_3 3
@@ -52,6 +57,12 @@ namespace kernel {
 #define INDEX_7 7
 #define INDEX_8 8
 #define INDEX_9 9
+#define INDEX_10 10
+#define INDEX_11 11
+#define INDEX_12 12
+#define INDEX_13 13
+#define INDEX_14 14
+#define INDEX_15 15
 enum InternalKernelMapDtype : int { INTERNEL_KERNEL_MAP_INPUT = 0, INTERNEL_KERNEL_MAP_OUTPUT = 1 };
 class InternalKernelModInOutMap {
  public:

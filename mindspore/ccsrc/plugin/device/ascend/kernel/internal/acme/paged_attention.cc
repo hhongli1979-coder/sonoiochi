@@ -36,15 +36,14 @@ acme::AcmeOpPtr AcmePagedAttention::CreateKernel(const acme::InputsImmutableInfo
                                                  const acme::OutputsImmutableInfoList &outputs_ii,
                                                  const std::vector<KernelTensor *> &ms_inputs,
                                                  const std::vector<KernelTensor *> &ms_outputs) {
-  if (ms_inputs.size() <= kIndex9) {
-    MS_LOG(EXCEPTION) << "For op " << kernel_name_ << ", inputs number should be larger than " << kIndex9
+  if (ms_inputs.size() <= INPUT_NUM_9) {  // this check includes pa_mask
+    MS_LOG(EXCEPTION) << "For op " << kernel_name_ << ", inputs number should be larger than " << INPUT_NUM_9
                       << ", but got " << ms_inputs.size();
   }
   acme::PagedAttentionParam param;
-  param.head_num = static_cast<int32_t>(ms_inputs[kIndex7]->GetValueWithCheck<int64_t>());
-  param.tor = ms_inputs[kIndex8]->GetValueWithCheck<float>();
-  param.kv_head_num = static_cast<int32_t>(ms_inputs[kIndex9]->GetValueWithCheck<int64_t>());
-
+  param.head_num = static_cast<int32_t>(ms_inputs[kIndex11]->GetValueWithCheck<int64_t>());
+  param.tor = ms_inputs[kIndex12]->GetValueWithCheck<float>();
+  param.kv_head_num = static_cast<int32_t>(ms_inputs[kIndex13]->GetValueWithCheck<int64_t>());
   auto &llm_manager = LLMManager::GetInstance();
   // set kv_seq_len with llm_manager's round_up_max_seq_length
   kv_seq_len_ = llm_manager.get_current_batch_valid_length();
@@ -86,10 +85,20 @@ uint64_t AcmePagedAttention::GenerateTilingKey(const std::vector<KernelTensor *>
   return AcmeTilingCache::GenerateKey(kernel_name_, inputs, q_seq_len_, kv_seq_len_);
 }
 
-// MS_ACME_KERNEL_FACTORY_REG(PagedAttention, acme::kAcmePagedAttentionOpName, AcmePagedAttention);
-// REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(PagedAttention, INPUT_NUM_7, INDEX_0, INDEX_1, INDEX_2, INDEX_3, INDEX_4,
-// INDEX_5,
-//                                      INDEX_6);
-// REG_MS_TO_INTERNAL_OUT_TENSOR_IDX_MAP(PagedAttention, OUTPUT_NUM_1, INDEX_0);
+MS_ACME_KERNEL_FACTORY_REG(PagedAttention, acme::kAcmePagedAttentionOpName, AcmePagedAttention);
+REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(PagedAttention, INPUT_NUM_11,
+                                     INDEX_0,   // query
+                                     INDEX_1,   // key_cache
+                                     INDEX_2,   // value_cache
+                                     INDEX_3,   // block_tables
+                                     INDEX_4,   // context_lens
+                                     INDEX_10,  // attn_mask
+                                     INDEX_5,   // antiquant_scale1
+                                     INDEX_6,   // antiquant_offset1
+                                     INDEX_7,   // antiquant_scale2
+                                     INDEX_8,   // antiquant_offset2
+                                     INDEX_9    // alibi_mask
+);
+REG_MS_TO_INTERNAL_OUT_TENSOR_IDX_MAP(PagedAttention, OUTPUT_NUM_1, INDEX_0);
 }  // namespace kernel
 }  // namespace mindspore
