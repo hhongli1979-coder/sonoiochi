@@ -641,6 +641,17 @@ void TensorPy::SetDeviceAddress(const Tensor &tensor, uintptr_t addr, const Shap
   }
 }
 
+const void *TensorPy::GetDeviceAddress(const Tensor &tensor) {
+  if (MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kAscendDevice) {
+    MS_LOG(EXCEPTION) << "get_device_address now only support Ascend backend!";
+  }
+
+  auto device_sync_ = tensor.device_address();
+  MS_EXCEPTION_IF_NULL(device_sync_);
+  auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(device_sync_);
+  return device_address->GetPtr();
+}
+
 TensorPtr TensorPy::MoveTo(const Tensor &self, const std::string &to, bool blocking) {
   py::gil_scoped_release gil_release;
   MS_LOG(INFO) << "Try move tensor to " << to;
@@ -1033,6 +1044,7 @@ void RegMetaTensor(const py::module *m) {
     .def("__repr__", &Tensor::ToStringRepr)
     .def("_offload", &TensorPy::Offload)
     .def("set_device_address", &TensorPy::SetDeviceAddress, py::arg("addr"), py::arg("shape"), py::arg("dtype"))
+    .def("get_device_address", &TensorPy::GetDeviceAddress)
     .def(
       py::pickle(
         [](const Tensor &t) {  // __getstate__
