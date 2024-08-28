@@ -1371,6 +1371,7 @@ Status MatMul::ComputeReplaceGraphForInterleaved(const CNodePtr &cnode) {
     if (enable_nd_tp_ && three_d_tp_) {
       MS_LOG(EXCEPTION) << "Only 1D/2D TP supoort interleave, but now is 3D TP.";
     } else if (enable_nd_tp_) {
+      // ndtp replace graph node
       auto ndtp_matmul = GetInputOutputNodeForNDTP(cnode, tuple_get_item, &gen_g, &input_nodes);
       virtual_converter_end_inputs_vector.push_back(ndtp_matmul);
     } else {
