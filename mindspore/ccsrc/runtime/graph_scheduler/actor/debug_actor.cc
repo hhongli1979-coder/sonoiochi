@@ -61,7 +61,7 @@ void DebugActor::ACLDump(uint32_t device_id, const std::vector<KernelGraphPtr> &
   MS_LOG(WARNING) << "async dump status" << is_async;
   MS_LOG(WARNING) << "ENV ENABLE_MS_GE_DUMP: " << enable_ge_dump;
   std::string is_iter = DumpJsonParser::GetInstance().IsDumpIter(step_count_num)? "is iter": "is not iter";
-  MS_LOG(WARNING) << "is iter status: " < is_iter;
+  MS_LOG(WARNING) << "is iter status: " << is_iter;
   if (DumpJsonParser::GetInstance().async_dump_enabled() &&
       ((DumpJsonParser::GetInstance().IsDumpIter(step_count_num) && is_kbyk) || (enable_ge_dump != "1" && !is_kbyk))) {
     bool is_init = false;
