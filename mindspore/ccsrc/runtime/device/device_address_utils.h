@@ -72,7 +72,10 @@ class BACKEND_EXPORT DeviceAddressUtils {
   // Overloading
   static void CreateInputTensorAddress(const DeviceContext *device_context, size_t stream_id, size_t index,
                                        const tensor::BaseTensorPtr &tensor);
+  static void CreateInputTensorAddress(const DeviceContext *device_context,
+                                       const tensor::BaseTensorPtr &tensor);
   static void MallocForInput(const DeviceContext *device_context, const tensor::BaseTensorPtr &tensor, bool is_view);
+  static void MallocForInput(const DeviceContext *device_context, const tensor::BaseTensorPtr &tensor);
   static void MallocForInput(const DeviceContext *device_context, const std::optional<tensor::BaseTensorPtr> &val,
                              bool is_view);
   static void MallocForInput(const DeviceContext *device_context, const std::vector<tensor::BaseTensorPtr> &tensors,
@@ -128,10 +131,16 @@ class BACKEND_EXPORT DeviceAddressUtils {
 
   static void CreateOutputTensorAddress(const DeviceContext *device_context, size_t stream_id,
                                         const std::vector<tensor::BaseTensorPtr> &outputs);
+
+  static void CreateOutputTensorAddress(const DeviceContext *device_context,
+                                        const tensor::BaseTensorPtr &output);
+
   static void CreateOutputTensorAddress(const DeviceContext *device_context, size_t stream_id,
                                         const tensor::BaseTensorPtr &output_tensor, size_t size);
 
   static void MallocForOutputs(const DeviceContext *device_context, const std::vector<tensor::BaseTensorPtr> &outputs);
+
+  static void MallocForOutput(const DeviceContext *device_context, const tensor::BaseTensorPtr &output);
 
   static device::DeviceAddressPtr CreateWorkspaceAddressWithoutKernelTensor(const DeviceContext *device_context,
                                                                             size_t stream_id,

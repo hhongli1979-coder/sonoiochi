@@ -2,8 +2,8 @@
 // Created by jojo on 24-8-28.
 //
 
-#include "include/ir/refactor/operators.h"
-#include "include/ir/refactor/op_reg.h"
+#include "mindspore/core/include/ir/refactor/operators.h"
+#include "mindspore/core/include/ir/refactor/op_reg.h"
 
 namespace mindspore {
 namespace ops {

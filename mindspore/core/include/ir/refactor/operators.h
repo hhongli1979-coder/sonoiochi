@@ -6,7 +6,7 @@
 #define MINDSPORE_MINDSPORE_CORE_INCLUDE_IR_REFACTOR_OPERATORS_H_
 
 #include <functional>
-#include "include/mindapi/base/macros.h"
+#include "mindspore/core/include/mindapi/base/macros.h"
 
 namespace mindspore {
 namespace tensor {

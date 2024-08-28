@@ -892,6 +892,68 @@ void DeviceAddressUtils::CreateInputTensorAddress(const DeviceContext *device_co
                 << ", Size:" << tensor_size;
 }
 
+void DeviceAddressUtils::CreateInputTensorAddress(const DeviceContext *device_context,
+                                                  const tensor::BaseTensorPtr &tensor) {
+  MS_EXCEPTION_IF_NULL(device_context);
+  MS_EXCEPTION_IF_NULL(tensor);
+
+  auto addr = tensor->device_address();
+  if (addr != nullptr) {
+    auto device_address = std::static_pointer_cast<device::DeviceAddress>(addr);
+
+    if (device_address->GetDeviceType() == device_context->GetDeviceType()) {
+      MS_LOG(DEBUG) << "Already have device address of tensor " << tensor->id();
+      return;
+    }
+    MS_LOG(DEBUG) << "Input tensor device type is " << device_address->GetDeviceType()
+                  << " but current device context is " << device_context->GetDeviceType();
+    tensor->data_sync();
+    tensor->set_device_address(nullptr);
+  }
+  auto tensor_size = LongToSize(tensor->data().nbytes());
+  const auto &format = GetFormatByTensorShape(device_context, tensor->shape());
+  auto device_address = device_context->device_res_manager_->CreateDeviceAddress(
+      nullptr, tensor_size, tensor->shape(), format, tensor->data_type(),
+      device_context->device_context_key().device_name_, device_context->device_context_key().device_id_,
+      kDefaultStreamIndex);
+
+  MS_EXCEPTION_IF_NULL(device_address);
+  device_address->set_from_persistent_mem(tensor->is_parameter());
+  tensor->set_device_address(device_address);
+  MS_LOG(DEBUG) << "Create input tensor device address " << device_address << " for "
+                << "th input, Shape: " << tensor->shape() << ", Type: " << TypeIdToType(tensor->data_type())->ToString()
+                << ", Size:" << tensor_size;
+}
+
+void DeviceAddressUtils::MallocForInput(const DeviceContext *device_context,
+                                        const tensor::BaseTensorPtr &tensor) {
+  MS_EXCEPTION_IF_NULL(tensor);
+  const auto &device_sync = tensor->device_address();
+  auto device_address = std::static_pointer_cast<device::DeviceAddress>(device_sync);
+  MS_EXCEPTION_IF_NULL(device_address);
+
+  if (device::tracker::MemTrackerManager::GetInstance().IsEnabled()) {
+    auto mem_type =
+        tensor->is_parameter() ? device::tracker::MemType::kWeight : device::tracker::MemType::kPyNativeInput;
+    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", mem_type, device_address->GetSize(),
+                                                   device_address.get());
+  }
+  if (device_address->GetMutablePtr() != nullptr) {
+    return;
+  } else {
+    if (!device_context->device_res_manager_->AllocateMemory(device_address.get())) {
+      MS_LOG(EXCEPTION) << "Allocate memory failed";
+    }
+  }
+
+  auto tensor_size = LongToSize(tensor->data().nbytes());
+  runtime::Pipeline::Get().launch_stage()->Wait();
+  if (!device_address->SyncHostToDevice(tensor->shape(), tensor_size, tensor->data_type(), device_address->format(),
+                                        tensor->data_ptr())) {
+    MS_LOG(EXCEPTION) << "SyncHostToDevice failed";
+  }
+}
+
 void DeviceAddressUtils::MallocForInput(const DeviceContext *device_context, const tensor::BaseTensorPtr &tensor,
                                         bool is_view) {
   MS_EXCEPTION_IF_NULL(tensor);
@@ -1181,6 +1243,21 @@ void DeviceAddressUtils::CreateOutputTensorAddress(const DeviceContext *device_c
   }
 }
 
+void DeviceAddressUtils::CreateOutputTensorAddress(const DeviceContext *device_context,
+                                                   const tensor::BaseTensorPtr &tensor) {
+    MS_EXCEPTION_IF_NULL(tensor);
+    auto tensor_size = LongToSize(tensor->data().nbytes());
+    const auto &format = GetFormatByTensorShape(device_context, tensor->shape());
+    auto device_address = device_context->device_res_manager_->CreateDeviceAddress(
+        nullptr, tensor_size, tensor->shape(), format, tensor->data_type(),
+        device_context->device_context_key().device_name_, device_context->device_context_key().device_id_, kDefaultStreamIndex);
+    MS_EXCEPTION_IF_NULL(device_address);
+    tensor->set_device_address(device_address);
+    MS_LOG(DEBUG) << "Create output tensor device address " << device_address << " for " << i
+                  << "th output, Shape: " << tensor->shape()
+                  << ", Type: " << TypeIdToType(tensor->data_type())->ToString() << ", Size:" << tensor_size;
+}
+
 void DeviceAddressUtils::CreateOutputTensorAddress(const DeviceContext *device_context, size_t stream_id,
                                                    const tensor::BaseTensorPtr &output_tensor, size_t size) {
   MS_EXCEPTION_IF_NULL(device_context);
@@ -1231,6 +1308,20 @@ void DeviceAddressUtils::MallocForOutputs(const DeviceContext *device_context,
     if (!device_context->device_res_manager_->AllocateMemory(device_address.get())) {
       MS_LOG(EXCEPTION) << "Allocate memory failed";
     }
+  }
+}
+
+void DeviceAddressUtils::MallocForOutput(const DeviceContext *device_context,
+                                         const tensor::BaseTensorPtr &output) {
+  auto device_address = std::static_pointer_cast<device::DeviceAddress>(output->device_address());
+  if (device_address->GetPtr() != nullptr) {
+    // ref output
+    return;
+  }
+  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", device::tracker::MemType::kPyNativeOutput,
+                                                 device_address->GetSize(), device_address.get());
+  if (!device_context->device_res_manager_->AllocateMemory(device_address.get())) {
+    MS_LOG(EXCEPTION) << "Allocate memory failed";
   }
 }
 
