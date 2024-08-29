@@ -29,6 +29,9 @@
 namespace mindspore {
 namespace parallel {
 bool StepAllreduceFusion(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) {
+  MS_LOG(WARNING) << "XXL StepAllreduceFusion BEFORE";
+  return 1 == 2;
+  MS_LOG(WARNING) << "XXL StepAllreduceFusion AFTER";
   MS_EXCEPTION_IF_NULL(root);
   MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
   bool enable_all_reduce_fusion = ParallelContext::GetInstance()->enable_all_reduce_fusion();
