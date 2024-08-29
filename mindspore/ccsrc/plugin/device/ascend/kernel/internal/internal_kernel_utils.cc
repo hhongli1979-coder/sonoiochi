@@ -114,10 +114,10 @@ inline void SplitStringToNum(const std::string &str, char delim, std::vector<int
 
 void GetSeqLenFromGraphInputOrEnv(const std::string &kernel_name, const std::string &tensor_name,
                                   const std::string &env_name, std::vector<int32_t> *seq_len) {
+  seq_len->clear();
   std::string seq_len_env = common::GetEnv(env_name);
   if (!seq_len_env.empty()) {
     // first use env value to set seq_len if exists
-    seq_len->clear();
     SplitStringToNum(seq_len_env, ',', seq_len);
     MS_LOG(INFO) << "For op '" << kernel_name << "', set param seq_len with env '" << env_name << "' as " << (*seq_len);
     return;
@@ -126,7 +126,6 @@ void GetSeqLenFromGraphInputOrEnv(const std::string &kernel_name, const std::str
   auto seq_length_tensor = llm_manager.get_graph_input(tensor_name);
   if (seq_length_tensor != nullptr) {
     // then use graph_input tensor value to set seq_len if saved
-    seq_len->clear();
     auto seq_length_values = static_cast<int32_t *>(seq_length_tensor->data());
     auto seq_length_values_num = seq_length_tensor->nbytes() / sizeof(int32_t);
     for (size_t i = 0; i < seq_length_values_num; i++) {
@@ -136,7 +135,7 @@ void GetSeqLenFromGraphInputOrEnv(const std::string &kernel_name, const std::str
                  << (*seq_len);
     return;
   }
-  MS_LOG(INFO) << "For op '" << kernel_name << "', if custom op is not used, param seq_len must be set, but '"
+  MS_LOG(INFO) << "For op '" << kernel_name << "', if custom op disabled, param seq_len must be set, but '"
                << tensor_name << "' is not in graph_input, and env '" << env_name << "' is not set";
 }
 

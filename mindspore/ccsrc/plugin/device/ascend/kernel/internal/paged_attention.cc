@@ -57,18 +57,22 @@ internal::OpParamPtr InternalPagedAttention::CreateOpParam(const std::vector<Ker
 
   if (!enable_custom_pa_) {
     GetSeqLenFromGraphInputOrEnv(kernel_name_, "batch_valid_length", "MS_INTERNAL_KV_SEQ_LEN", &kv_seq_len_);
-    GetSeqLenFromGraphInputOrEnv(kernel_name_, "q_seq_lens", "MS_INTERNAL_Q_SEQ_LEN", &q_seq_len_);
-  }
-  for (const auto &item : kv_seq_len_) {
-    (void)op_param.kvSeqLen.emplace_back(item);
-  }
-  for (const auto &item : q_seq_len_) {
-    (void)op_param.qSeqLen.emplace_back(item);
+    for (const auto &item : kv_seq_len_) {
+      (void)op_param.kvSeqLen.emplace_back(item);
+    }
   }
 
-  // input attn_mask is not None
-  if (!(inputs[kIndex7]->GetType()->isa<TypeNone>())) {
-    op_param.maskType = internal::MixParam::MaskType::MASK_TYPE_LOOK_AHEAD;
+  GetSeqLenFromGraphInputOrEnv(kernel_name_, "q_seq_lens", "MS_INTERNAL_Q_SEQ_LEN", &q_seq_len_);
+  bool no_need_lookahead =
+    std::all_of(q_seq_len_.begin(), q_seq_len_().end(), [](int32_t seq_len) { return seq_len == 1; });
+  if (!no_need_lookahead) {
+    for (const auto &item : q_seq_len_) {
+      (void)op_param.qSeqLen.emplace_back(item);
+    }
+    // input attn_mask is not None
+    if (!(inputs[kIndex7]->GetType()->isa<TypeNone>())) {
+      op_param.maskType = internal::MixParam::MaskType::MASK_TYPE_LOOK_AHEAD;
+    }
   }
 
   param_ptr->specificParam = op_param;
