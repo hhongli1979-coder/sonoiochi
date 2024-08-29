@@ -25,6 +25,30 @@ from tests.mark_utils import arg_mark
 context.set_context(mode=context.GRAPH_MODE)
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_invert_operation_int():
+    """
+    Feature: simple expression
+    Description: test invert operator.
+    Expectation: No exception.
+    """
+    class InvertNet(nn.Cell):
+        @jit(mode="PIJit")
+        def construct(self, x):
+            return ~x
+
+    context.set_context(mode=context.PYNATIVE_MODE)
+    invert = InvertNet()
+    x = 1
+    jit_mode_pi_disable()
+    pynative_x = invert(x)
+    jit_mode_pi_enable()
+    pijit_x = invert(x)
+    jcr = get_code_extra(InvertNet.construct.__wrapped__)
+    assert jcr["break_count_"] == 0
+    assert pynative_x == pijit_x
+    jit_mode_pi_disable()
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_invert_operation_bool():
     """
     Feature: simple expression
@@ -50,7 +74,7 @@ def test_invert_operation_bool():
     assert jcr["break_count_"] == 0
     assert pynative_x == pijit_x
     assert pynative_y == pijit_y
-    jit_mode_pi_disable
+    jit_mode_pi_disable()
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_invert_operation_tensor():
@@ -75,7 +99,7 @@ def test_invert_operation_tensor():
     assert jcr["break_count_"] == 0
     ret = pynative_x == pijit_x
     assert ms.ops.all(ret).item()
-    jit_mode_pi_disable
+    jit_mode_pi_disable()
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_invert_operation_tensor_bool():
@@ -100,8 +124,7 @@ def test_invert_operation_tensor_bool():
     assert jcr["break_count_"] == 0
     ret = pynative_x == pijit_x
     assert ms.ops.all(ret).item()
-    jit_mode_pi_disable
-
+    jit_mode_pi_disable()
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_invert_operation_float():
@@ -124,4 +147,4 @@ def test_invert_operation_float():
     jcr = get_code_extra(InvertNet.construct.__wrapped__)
     assert jcr["break_count_"] == 0
     assert "bad operand type for unary ~:" in str(err)
-    jit_mode_pi_disable
+    jit_mode_pi_disable()
