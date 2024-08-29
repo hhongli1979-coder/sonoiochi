@@ -36,7 +36,9 @@ std::shared_ptr<KernelPlugin> GetKernelPLugin() {
   // tryp load so file
   std::string cur_so_path;
   auto ret = plugin_loader::PluginLoader::GetPluginPath(&cur_so_path);
-  MS_LOG(ERROR) << "get so path " << cur_so_path << " return " << ret;
+  if (!ret) {
+    MS_LOG(EXCEPTION) << "get so path " << cur_so_path << " failed.";
+  }
   auto targe_so_path = cur_so_path + "/ascend/" + "libmindspore_internal_kernels.so";
 
   std::stringstream dlopen_error_msg;
