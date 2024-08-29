@@ -26,15 +26,17 @@ class InternalFlashAttentionScore : public InternalKernelMod {
  public:
   InternalFlashAttentionScore() : InternalKernelMod("FlashAttentionScore") {}
   ~InternalFlashAttentionScore() = default;
-  bool Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
-  int Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
 
  protected:
+  bool Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
+  uint64_t GenTilingCacheKey(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs);
   internal::OpParamPtr CreateOpParam(const std::vector<KernelTensor *> &inputs,
                                      const std::vector<KernelTensor *> &outputs);
 
  private:
   bool enable_internal_fa_{false};
+  std::vector<int32_t> q_seq_len_;
+  std::vector<int32_t> kv_seq_len_;
 };
 }  // namespace kernel
 }  // namespace mindspore

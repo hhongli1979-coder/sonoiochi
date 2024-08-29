@@ -25,7 +25,7 @@
 #include "runtime/hardware/device_context_manager.h"
 #include "runtime/device/auto_mem_offload.h"
 #include "runtime/device/device_address_utils.h"
-#include "mindrt/include/async/async.h"
+#include "async/async.h"
 #include "utils/log_adapter.h"
 #include "utils/phase.h"
 #include "utils/llm_manager.h"
@@ -647,6 +647,7 @@ TensorPtr DataPrepareActor::FetchInputTensor(const std::vector<TensorPtr> &tenso
     // The tensor needs to be converted to contiguous before being given to the actors.
     // After the view feature is supported in the graph mode, the following code will be deleted.
     DeviceAddressUtils::ConvertContiguousTensorSync(tensor);
+    runtime::DeviceAddressUtils::CreateKernelTensor(tensor);
     return tensor;
   }
 
@@ -662,6 +663,7 @@ TensorPtr DataPrepareActor::FetchInputTensor(const std::vector<TensorPtr> &tenso
   // The tensor needs to be converted to contiguous before being given to the actors.
   // After the view feature is supported in the graph mode, the following code will be deleted.
   DeviceAddressUtils::ConvertContiguousTensorSync(tensor);
+  runtime::DeviceAddressUtils::CreateKernelTensor(tensor);
   return tensor;
 }
 
@@ -685,6 +687,7 @@ TensorPtr DataPrepareActor::FetchInputTensorByArg(const VectorRef &args, size_t 
   // The tensor needs to be converted to contiguous before being given to the actors.
   // After the view feature is supported in the graph mode, the following code will be deleted.
   DeviceAddressUtils::ConvertContiguousTensorSync(tensor);
+  runtime::DeviceAddressUtils::CreateKernelTensor(tensor);
 
   if (tensor != nullptr && tensor->update_value_callback() == nullptr && tensor->is_parameter()) {
     static auto callback = [](const tensor::Tensor *tensor) { tensors_need_reprepare_.insert(tensor); };
@@ -835,53 +838,15 @@ void DataPrepareActor::PrepareDataForHostTensorQueue(const std::vector<std::vect
   host_tensor_queue_->Push(host_tensors);
 }
 
-void RecordGraphInputs(const std::vector<TensorPtr> &host_tensors) {
+void DataPrepareActor::RecordGraphInputs(const std::vector<TensorPtr> &host_tensors,
+                                         const std::vector<size_t> &host_param_indexes) {
   auto &llm_manager = LLMManager::GetInstance();
-  for (auto host_tensor : host_tensors) {
+  for (size_t i = 0; i < host_tensors.size(); ++i) {
+    auto host_tensor = host_tensors[i];
+    auto param_index = host_param_indexes[i];
+    const auto &origin_parameter = graph_compiler_info_->origin_parameters_order_[param_index];
     // host_tensor must not be nullptr
-    llm_manager.add_graph_input(host_tensor->name(), host_tensor->data_ptr());
-  }
-}
-
-void UpdateLLMMaxSequenceLength(const std::vector<TensorPtr> &host_tensors, bool *isDyn) {
-  auto &llm_manager = LLMManager::GetInstance();
-  auto batch_valid_length_idx = llm_manager.get_batch_valid_length_graph_input_index();
-  // batch_valid_length_idx >= 0 means enable multi-level seq length
-  if (batch_valid_length_idx >= 0) {
-    auto seq_length_tensor = host_tensors[batch_valid_length_idx];
-    auto seq_length_values = static_cast<int32_t *>(seq_length_tensor->data_ptr()->data());
-    auto seq_length_values_num = seq_length_tensor->data().nbytes() / sizeof(int32_t);
-    std::vector<int32_t> batch_valid_length;
-    int32_t max_batch_valid_length = 0;
-    for (size_t i = 0; i < seq_length_values_num; i++) {
-      auto v = seq_length_values[i];
-      if (v > max_batch_valid_length) {
-        max_batch_valid_length = v;
-      }
-      batch_valid_length.emplace_back(v);
-    }
-    if (llm_manager.update_round_up_max_batch_valid_length(max_batch_valid_length)) {
-      MS_LOG(INFO) << "Current round_up_max_seq_length is "
-                   << llm_manager.get_current_round_up_max_batch_valid_length();
-      *isDyn = true;
-    }
-    llm_manager.set_current_batch_valid_length(batch_valid_length);
-    MS_LOG(INFO) << "Current batch_seq_length is " << llm_manager.get_current_batch_valid_length();
-  }
-
-  auto query_seq_length_idx = llm_manager.get_query_seq_length_graph_input_index();
-  // query_seq_length_idx >= 0 means enable multi-level seq length
-  if (query_seq_length_idx >= 0 && IntToSize(query_seq_length_idx) < host_tensors.size()) {
-    auto seq_length_tensor = host_tensors[query_seq_length_idx];
-    auto seq_length_values = static_cast<int32_t *>(seq_length_tensor->data_ptr()->data());
-    auto seq_length_values_num = seq_length_tensor->data().nbytes() / sizeof(int32_t);
-    std::vector<int32_t> query_seq_length;
-    for (size_t i = 0; i < seq_length_values_num; i++) {
-      auto v = seq_length_values[i];
-      query_seq_length.emplace_back(v);
-    }
-    llm_manager.set_current_query_seq_length(query_seq_length);
-    MS_LOG(INFO) << "Current query_seq_length is " << llm_manager.get_current_query_seq_length();
+    llm_manager.add_graph_input(origin_parameter->fullname_with_scope(), host_tensor->data_ptr());
   }
 }
 
@@ -890,8 +855,10 @@ void DataPrepareActor::PrepareDataForHostTensorQueueNew(const VectorRef &args, O
   size_t host_data_size = host_data_source_actor_->data_nodes().size();
   size_t current_data_num = 0;
   std::vector<TensorPtr> host_tensors;
+  std::vector<size_t> host_param_indexes;
   host_tensors.resize(host_data_size);
   host_tensors_.resize(host_data_size);
+  host_param_indexes.resize(host_data_size);
   bool isDyn = false;
   // Fill host tensors.
   for (size_t i = 0; i < graph_compiler_info_->origin_parameters_order_.size(); ++i) {
@@ -940,6 +907,7 @@ void DataPrepareActor::PrepareDataForHostTensorQueueNew(const VectorRef &args, O
       }
       host_tensors_[tensor_position] = input_tensor->shape();
       host_tensors[tensor_position] = input_tensor;
+      host_param_indexes[tensor_position] = i;
       ++current_data_num;
 
       UpdateDynamicShapeAndSize(origin_to_backend_pair.second.first, input_tensor);
@@ -956,22 +924,23 @@ void DataPrepareActor::PrepareDataForHostTensorQueueNew(const VectorRef &args, O
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   static const bool enable_infer_boost = ms_context->IsEnableInferBoost();
-  if (enable_infer_boost && has_dynamic_shape_ && EnableKbkSubGraphExecute()) {
-    RecordGraphInputs(host_tensors);
-    UpdateLLMMaxSequenceLength(host_tensors, &isDyn);
-    ActorDispatcher::set_enable_static_shape(!isDyn);
+  if (enable_infer_boost && EnableKbkSubGraphExecute()) {
+    RecordGraphInputs(host_tensors, host_param_indexes);
+    if (has_dynamic_shape_) {
+      ActorDispatcher::set_enable_static_shape(!isDyn);
 
-    const auto &phase = PhaseManager::GetInstance().phase();
-    bool is_increment_graph = (phase.find("increment") != std::string::npos);
-    if (EnableTraceMemory() && is_increment_graph) {
-      if (continuous_memory_alloc_list_list_.size() > 0) {
-        MS_LOG(EXCEPTION)
-          << "Can not support continuous memory allocate in dynamic shape graph when enable trace memory.";
-      }
-      if (!ActorDispatcher::enable_static_shape()) {
-        ActorDispatcher::set_enable_trace_dynamic_memory(true);
-      } else {
-        ActorDispatcher::set_enable_use_trace_memory(true);
+      const auto &phase = PhaseManager::GetInstance().phase();
+      bool is_increment_graph = (phase.find("increment") != std::string::npos);
+      if (EnableTraceMemory() && is_increment_graph) {
+        if (continuous_memory_alloc_list_list_.size() > 0) {
+          MS_LOG(EXCEPTION)
+            << "Can not support continuous memory allocate in dynamic shape graph when enable trace memory.";
+        }
+        if (!ActorDispatcher::enable_static_shape()) {
+          ActorDispatcher::set_enable_trace_dynamic_memory(true);
+        } else {
+          ActorDispatcher::set_enable_use_trace_memory(true);
+        }
       }
     }
   }
@@ -1004,8 +973,7 @@ void DataPrepareActor::PrepareDataForValueNodeTensor(const ValueNodePtr &node, c
     CopyDataFromDeviceTensorStore(front_node, node, device_tensor, device_context, context);
     return;
   }
-  MS_LOG(INFO) << "Prepare device data for value node: " << node->DebugString() << ", output index: " << 0
-               << " device address:" << device_tensor;
+
   tensor->set_device_address(device_tensor);
   UpdateRefCount(device_tensor.get(), true);
 
@@ -1180,7 +1148,7 @@ void DataPrepareActor::PrepareDataForSequenceAndScalarValue(const ValueNodePtr &
   }
 
   UpdateRefCount(device_tensor.get(), true);
-  MS_LOG(INFO) << "Prepare device data for value node: " << node->DebugString();
+  MS_LOG(DEBUG) << "Prepare device data for value node: " << node->DebugString();
   device::DynamicMemAllocatorDebugInfo::SetDebugInfo(node->fullname_with_scope(), device::AllocatorType::kConstantValue,
                                                      0);
   // 1. Allocate device memory for value node.
@@ -1287,6 +1255,28 @@ void DataPrepareActor::CopyDataFromDeviceTensorStore(const AnfNodePtr &front_nod
   }
 }
 
+namespace {
+bool NeedAllocDeviceMemory(const DeviceTensorPtr &device_tensor, const AnfNodePtr &backend_node,
+                           const AnfNodePtr &front_node) {
+  // If front_node has more than one device tensor, it means the node may used in multi graphs.
+  // so we will clear the device address flag of ignore.
+  const auto &device_tensors = DeviceTensorStore::GetInstance().Fetch(front_node.get());
+  if (TEST_FLAG(device_tensor->flag(), device::kDeviceAddressFlagIgnoreDevicePtr) && device_tensors.size() > 1) {
+    device_tensor->ClearFlag(device::kDeviceAddressFlagIgnoreDevicePtr);
+    MS_LOG(INFO) << "Clear ignore flag for device tensor:" << device_tensor
+                 << " in parameter:" << backend_node->DebugString();
+    return true;
+  }
+  // If node address has flag ignore, we will not prepare device data for it.
+  if (TEST_FLAG(device_tensor->flag(), device::kDeviceAddressFlagIgnoreDevicePtr)) {
+    MS_LOG(DEBUG) << "Skip alloc device memory for parameter:" << backend_node->DebugString()
+                  << " device address:" << device_tensor;
+    return false;
+  }
+  return true;
+}
+}  // namespace
+
 // Prepare the device data for persistent device tensor of weight node from host tensor.
 void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, const AnfNodePtr &front_node,
                                                 const TensorPtr &tensor, const DeviceContext *device_context,
@@ -1312,6 +1302,9 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
 
   auto device_tensor = AnfAlgo::GetMutableOutputAddr(backend_node, 0, false);
   MS_EXCEPTION_IF_NULL(device_tensor);
+  if (!NeedAllocDeviceMemory(device_tensor, backend_node, front_node)) {
+    return;
+  }
   auto host_tensor_address = std::dynamic_pointer_cast<DeviceTensor>(tensor->device_address());
   // Use the device address of host tensor to set device tensor.
   bool is_need_sync = IsNeedSync(tensor, &is_sub_data_);
