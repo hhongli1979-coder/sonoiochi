@@ -20,7 +20,7 @@
 #include "mindspore/ops/op_def/nn_ops.h"
 #include "ir/graph_utils.h"
 #include "include/common/utils/utils.h"
-#include "include/common/utils/parallel_context.h"
+#include "utils/parallel_context.h"
 
 namespace mindspore {
 namespace opt {

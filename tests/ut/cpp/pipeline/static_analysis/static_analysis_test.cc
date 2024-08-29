@@ -32,7 +32,7 @@
 #include "pipeline/jit/ps/static_analysis/prim.h"
 #include "pipeline/static_analysis/helper.h"
 #include "utils/log_adapter.h"
-#include "include/common/debug/anf_ir_dump.h"
+#include "utils/anf_ir_dump.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
 
 namespace mindspore {

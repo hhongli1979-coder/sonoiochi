@@ -31,7 +31,7 @@
 #include "include/api/format.h"
 #include "include/backend/visible.h"
 #include "include/common/utils/utils.h"
-#include "include/common/utils/convert_utils.h"
+#include "utils/convert_utils.h"
 #include "include/backend/device_synchronizer.h"
 #include "ir/anf.h"
 #include "ir/dtype.h"

@@ -14,11 +14,11 @@
  * limitations under the License.
  */
 
-#include "include/common/utils/comm_manager.h"
+#include "utils/comm_manager.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
 #include "hccl/hcom.h"
 #include "utils/ms_context.h"
-#include "include/common/utils/parallel_context.h"
+#include "utils/parallel_context.h"
 #include "include/common/utils/utils.h"
 #include "include/backend/distributed/init.h"
 #include "mindspore/ops/op_def/ascend_op_name.h"

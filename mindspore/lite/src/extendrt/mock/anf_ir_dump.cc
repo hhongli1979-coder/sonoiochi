@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "include/common/debug/anf_ir_dump.h"
+#include "utils/anf_ir_dump.h"
 
 namespace mindspore {
 #define PrintDeprecatedLog                                                          \
@@ -25,11 +25,11 @@ namespace mindspore {
   MS_LOG(WARNING) << "The functionality of dumping function graph IR is disabled, " \
                   << "please recompile source to enable it. See help of building script.";
 
-void DumpIR(const std::string &, const FuncGraphPtr &, bool, LocDumpMode, const std::string &) { PrintDeprecatedLog }
+void DumpIR(const std::string &, const FuncGraphPtr &, bool) { PrintDeprecatedLog }
 
-void DumpIR(std::ostringstream &, const FuncGraphPtr &, bool, LocDumpMode) { PrintDeprecatedLog }
+void DumpIR(std::ostringstream &, const FuncGraphPtr &, bool) { PrintDeprecatedLog }
 
-void DumpIRForRDR(const std::string &, const FuncGraphPtr &, bool, LocDumpMode) { PrintDeprecatedLog }
+void DumpIRForRDR(const std::string &, const FuncGraphPtr &, bool) { PrintDeprecatedLog }
 
 #undef PrintDeprecatedLog
 }  // namespace mindspore

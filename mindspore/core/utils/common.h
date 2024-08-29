@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_INCLUDE_COMMON_DEBUG_COMMON_H_
-#define MINDSPORE_CCSRC_INCLUDE_COMMON_DEBUG_COMMON_H_
+#ifndef MINDSPORE_CORE_UTILS_COMMON_H_
+#define MINDSPORE_CORE_UTILS_COMMON_H_
 
 #include <string>
 #include <optional>
@@ -23,10 +23,9 @@
 #if defined(SYSTEM_ENV_POSIX)
 #include <mutex>
 #endif
-#include "include/common/visible.h"
-#include "include/common/utils/contract.h"
+#include "utils/contract.h"
 #include "utils/ms_context.h"
-#include "include/common/utils/comm_manager.h"
+#include "utils/comm_manager.h"
 #include "utils/system/base.h"
 
 namespace mindspore {
@@ -34,7 +33,7 @@ static const int MAX_DIRECTORY_LENGTH = 1024;
 static const int MAX_FILENAME_LENGTH = 128;
 static const int MAX_OS_FILENAME_LENGTH = 255;
 
-class COMMON_EXPORT Common {
+class MS_CORE_API Common {
  public:
   Common() = default;
   ~Common() = default;
@@ -117,4 +116,4 @@ inline std::string ErrnoToString(const int error_number) {
   return ret_info.str();
 }
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_INCLUDE_COMMON_DEBUG_COMMON_H_
+#endif  // MINDSPORE_CORE_UTILS_COMMON_H_

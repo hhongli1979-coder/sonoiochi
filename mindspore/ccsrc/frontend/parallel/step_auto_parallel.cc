@@ -43,7 +43,7 @@
 #include "frontend/parallel/step_parallel_utils.h"
 #include "frontend/parallel/dynamic_shape/dynamic_shape.h"
 #include "frontend/parallel/strategy_checkpoint/parallel_strategy_checkpoint.h"
-#include "include/common/utils/parallel_context.h"
+#include "utils/parallel_context.h"
 #include "ir/anf.h"
 #include "ir/param_info.h"
 #include "ir/tensor.h"

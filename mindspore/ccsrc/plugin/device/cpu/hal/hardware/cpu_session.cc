@@ -40,7 +40,7 @@
 #include "backend/common/graph_kernel/adapter/graph_kernel_optimization.h"
 #include "backend/common/pass/replace_node_by_proxy.h"
 #include "backend/common/pass/erase_visit_attr.h"
-#include "include/common/debug/anf_ir_dump.h"
+#include "utils/anf_ir_dump.h"
 #include "backend/common/optimizer/common_backend_optimization.h"
 #include "include/common/debug/dump_proto.h"
 #include "kernel/graph_kernel_info.h"

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_STREAM_UTIL_H_
-#define MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_STREAM_UTIL_H_
+#ifndef MINDSPORE_CORE_UTILS_STREAM_UTIL_H_
+#define MINDSPORE_CORE_UTILS_STREAM_UTIL_H_
 namespace mindspore {
 constexpr auto kDefaultStreamIndex = 0;
 constexpr auto kWorldGroupStreamIndex = 1;

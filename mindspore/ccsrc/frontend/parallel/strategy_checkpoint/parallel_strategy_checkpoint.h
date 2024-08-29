@@ -23,7 +23,7 @@
 #include <utility>
 #include "utils/hash_map.h"
 #include "frontend/parallel/strategy.h"
-#include "include/common/utils/parallel_context.h"
+#include "utils/parallel_context.h"
 #include "frontend/parallel/tensor_layout/tensor_layout.h"
 #include "frontend/parallel/tensor_layout/tensor_info.h"
 #include "frontend/parallel/strategy_checkpoint/strategy_checkpoint_info.h"

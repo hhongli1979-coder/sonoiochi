@@ -26,7 +26,7 @@
 #include "base/base.h"
 #include "include/common/utils/python_adapter.h"
 #include "include/common/utils/convert_utils_py.h"
-#include "include/common/utils/parallel_context.h"
+#include "utils/parallel_context.h"
 #include "frontend/parallel/graph_util/node_info.h"
 #include "ir/anf.h"
 #include "ir/value.h"

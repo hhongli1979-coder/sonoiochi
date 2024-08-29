@@ -17,7 +17,7 @@
 #include "plugin/device/ascend/optimizer/ir_fission/unsorted_segment_sum_d_fission.h"
 #include "common/backend_common_test.h"
 #include "common/py_func_graph_fetcher.h"
-#include "include/common/debug/anf_ir_dump.h"
+#include "utils/anf_ir_dump.h"
 #include "plugin/device/ascend/optimizer/mindir/ascend_vm_op_adapter.h"
 
 namespace mindspore {

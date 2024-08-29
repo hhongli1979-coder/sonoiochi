@@ -23,7 +23,7 @@
 #include "frontend/optimizer/irpass.h"
 #include "frontend/optimizer/optimizer.h"
 #include "frontend/optimizer/anf_visitor.h"
-#include "include/common/utils/parallel_context.h"
+#include "utils/parallel_context.h"
 #include "ir/func_graph.h"
 
 namespace mindspore {

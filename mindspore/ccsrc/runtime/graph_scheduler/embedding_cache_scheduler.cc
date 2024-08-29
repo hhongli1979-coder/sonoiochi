@@ -29,7 +29,7 @@
 #include "runtime/graph_scheduler/device_tensor_store.h"
 #include "include/backend/distributed/embedding_cache/embedding_cache_utils.h"
 #include "utils/ms_context.h"
-#include "include/common/utils/parallel_context.h"
+#include "utils/parallel_context.h"
 
 namespace mindspore {
 namespace runtime {

@@ -25,7 +25,7 @@
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "include/backend/debug/data_dump/e2e_dump.h"
 #include "include/backend/debug/debugger/debugger.h"
-#include "include/common/debug/anf_dump_utils.h"
+#include "utils/anf_dump_utils.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/config_manager.h"
 #include "kernel/kernel.h"

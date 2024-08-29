@@ -21,7 +21,7 @@
 #include "utils/ms_context.h"
 #include "transform/acl_ir/acl_convert.h"
 #include "transform/acl_ir/acl_allocator.h"
-#include "include/common/debug/common.h"
+#include "utils/common.h"
 #include "utils/file_utils.h"
 #include "include/common/profiler.h"
 #include "transform/acl_ir/op_api_util.h"

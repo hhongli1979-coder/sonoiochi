@@ -17,7 +17,7 @@
 #include "plugin/device/ascend/optimizer/ir_fusion/histogram_fixed_width_fusion.h"
 
 #include "include/common/utils/anfalgo.h"
-#include "include/common/utils/convert_utils.h"
+#include "utils/convert_utils.h"
 #include "mindspore/ops/op_def/structure_ops.h"
 
 namespace mindspore {

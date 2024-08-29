@@ -33,7 +33,7 @@
 #include "kernel/oplib/oplib.h"
 #include "kernel/format_utils.h"
 #include "mindapi/base/type_id.h"
-#include "mindspore/ccsrc/include/common/debug/common.h"
+#include "utils/common.h"
 #include "nlohmann/json.hpp"
 #include "mindspore/ops/op_def/array_op_name.h"
 #include "mindspore/ops/op_def/conv_pool_op_name.h"

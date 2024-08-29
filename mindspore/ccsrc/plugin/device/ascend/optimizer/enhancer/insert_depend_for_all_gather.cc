@@ -21,7 +21,7 @@
 #include "include/common/utils/utils.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
-#include "include/common/utils/parallel_context.h"
+#include "utils/parallel_context.h"
 
 namespace mindspore {
 namespace opt {

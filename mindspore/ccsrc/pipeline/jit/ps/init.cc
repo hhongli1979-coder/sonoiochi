@@ -30,7 +30,7 @@
 #include "include/common/utils/mpi/mpi_config.h"
 #include "utils/ms_utils.h"
 #include "utils/ms_context.h"
-#include "include/common/utils/parallel_context.h"
+#include "utils/parallel_context.h"
 #include "include/common/utils/offload_context.h"
 #include "frontend/parallel/costmodel_context.h"
 #if ((defined ENABLE_CPU) && (!defined _WIN32))

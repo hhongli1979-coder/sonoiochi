@@ -29,7 +29,7 @@
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "runtime/pynative/op_runtime_info.h"
 #include "runtime/pynative/op_compiler.h"
-#include "include/common/utils/convert_utils.h"
+#include "utils/convert_utils.h"
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
 #include "backend/common/optimizer/common_backend_optimization.h"
 #include "utils/ms_context.h"
@@ -39,13 +39,10 @@
 #include "include/backend/optimizer/helper.h"
 #include "base/base_ref_utils.h"
 #include "include/common/debug/dump_proto.h"
-#include "include/common/utils/parallel_context.h"
+#include "utils/parallel_context.h"
 #include "plugin/device/cpu/hal/hardware/cpu_device_context.h"
 #ifdef ENABLE_DEBUGGER
 #include "include/backend/debug/debugger/debugger.h"
-#endif
-#ifdef ENABLE_DUMP_IR
-#include "include/common/debug/anf_ir_dump.h"
 #endif
 #ifndef ENABLE_SECURITY
 #include "include/backend/debug/data_dump/dump_json_parser.h"

@@ -25,7 +25,7 @@ add_dependencies(mindir_serializer_mid fbs_src fbs_inner_src)
 file(STRINGS "${TOP_DIR}/version.txt" VERSION)
 add_definitions(-DVERSION=\"${VERSION}\")
 add_library(ccsrc_debug_common_mid_ OBJECT
-        ${CCSRC_DIR}/common/debug/common.cc
+        ${CORE_DIR}/utils/common.cc
         ${CCSRC_DIR}/utils/compile_cache_context.cc
         ${CCSRC_DIR}/common/debug/mindir_exporter.cc
         )

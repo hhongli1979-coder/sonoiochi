@@ -26,7 +26,7 @@
 #include "include/common/utils/python_adapter.h"
 #endif
 #include "include/common/utils/compile_cache_context.h"
-#include "include/common/debug/common.h"
+#include "utils/common.h"
 
 namespace mindspore {
 namespace transform {

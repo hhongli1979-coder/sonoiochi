@@ -22,7 +22,7 @@
 #include <utility>
 #include <vector>
 
-#include "include/common/utils/parallel_context.h"
+#include "utils/parallel_context.h"
 
 namespace mindspore {
 namespace parallel {

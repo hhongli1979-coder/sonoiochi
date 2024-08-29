@@ -25,7 +25,7 @@
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/offload_context.h"
 #include "include/backend/distributed/collective/collective_manager.h"
-#include "include/common/utils/comm_manager.h"
+#include "utils/comm_manager.h"
 #include "runtime/device/gsm/swap_strategy_builder.h"
 #include "runtime/device/memory_offload_strategy.h"
 #include "runtime/graph_scheduler/scheduler_helper.h"

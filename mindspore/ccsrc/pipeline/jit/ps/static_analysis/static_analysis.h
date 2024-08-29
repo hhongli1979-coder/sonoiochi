@@ -41,7 +41,7 @@
 #include "abstract/analysis_context.h"
 #include "abstract/abstract_function.h"
 #include "pipeline/jit/ps/parse/parse.h"
-#include "include/common/debug/anf_ir_dump.h"
+#include "utils/anf_ir_dump.h"
 
 namespace mindspore {
 namespace abstract {

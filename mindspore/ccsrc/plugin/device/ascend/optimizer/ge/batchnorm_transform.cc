@@ -25,7 +25,7 @@
 #include "mindspore/ops/op_def/nn_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "include/backend/anf_runtime_algorithm.h"
-#include "include/common/utils/convert_utils.h"
+#include "utils/convert_utils.h"
 using std::vector;
 
 namespace mindspore {

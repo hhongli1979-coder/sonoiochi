@@ -31,7 +31,7 @@
 #include "frontend/operator/ops.h"
 #include "frontend/optimizer/ad/dfunctor.h"
 #include "frontend/parallel/step_parallel_utils.h"
-#include "include/common/utils/parallel_context.h"
+#include "utils/parallel_context.h"
 #include "utils/ms_utils.h"
 
 namespace mindspore {

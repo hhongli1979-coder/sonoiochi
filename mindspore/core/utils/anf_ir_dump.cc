@@ -13,12 +13,16 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "include/common/debug/anf_ir_dump.h"
+#include "utils/anf_ir_dump.h"
 #if defined(_WIN32) || defined(_WIN64)
 #include <stdlib.h>
 #endif
 #include <fstream>
 #include <iomanip>
+#include <set>
+#include <utility>
+#include <algorithm>
+#include <list>
 #include <nlohmann/json.hpp>
 #include "mindspore/ops/op_def/structure_ops.h"
 #include "utils/label.h"
@@ -32,15 +36,16 @@
 #include "ir/value.h"
 #include "utils/trace_base.h"
 #include "utils/anf_utils.h"
-#include "include/common/utils/anfalgo.h"
-#include "include/common/debug/anf_dump_utils.h"
+#include "utils/anf_dump_utils.h"
 #include "mindspore/core/utils/file_utils.h"
 #include "ir/meta_func_graph.h"
-#include "pipeline/jit/ps/parse/resolve.h"
-#include "frontend/operator/composite/composite.h"
-#include "frontend/expander/bprop/bprop_meta_func_graph.h"
-#include "frontend/operator/composite/vmap.h"
-#include "frontend/operator/composite/map.h"
+#include "abstract/abstract_function.h"
+#include "mindspore/ops/op_def/array_op_name.h"
+#include "mindspore/ops/op_def/other_op_name.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/ascend_op_name.h"
+#include "mindspore/ops/op_def/nn_optimizer_op_name.h"
+#include "mindspore/ops/op_def/lite_op_name.h"
 
 using MetaFuncGraph = mindspore::MetaFuncGraph;
 using MetaFuncGraphPtr = std::shared_ptr<MetaFuncGraph>;
@@ -56,203 +61,18 @@ enum FormatLevel : int {
   kFullyLevel,
 };
 
-void GetMultitypeFuncGraphText(const prim::MultitypeFuncGraphPtr &mt_func_graph, std::ostringstream &oss) {
-  auto py_funcs = mt_func_graph->GetPyFunctions();
-  if (py_funcs.empty()) {
-    oss << "";
-    return;
+bool IsCommunicationOp(const AnfNodePtr &node) {
+  static const std::set<std::string> kCommunicationOpNames = {
+    kAllReduceOpName,       kAllGatherOpName,       kBroadcastOpName, kReduceScatterOpName,     kSendOpName,
+    kReceiveOpName,         kAlltoAllOpName,        kAllToAllOpName,  kAllToAllvOpName,         kMuxReceiveOpName,
+    kMuxSendOpName,         kReduceOpName,          kBarrierOpName,   kCollectiveScatterOpName, kCollectiveGatherOpName,
+    kMatMulAllReduceOpName, kBatchISendIRecvOpName, kAlltoAllVOpName, kAlltoAllVGEOpName};
+  MS_EXCEPTION_IF_NULL(node);
+  if (!node->isa<CNode>()) {
+    return false;
   }
-  oss << "{";
-  bool is_first = true;
-  for (const auto &py_func : py_funcs) {
-    if (is_first) {
-      is_first = false;
-    } else {
-      oss << ", ";
-    }
-    oss << "(";
-    for (size_t i = 0; i < py_func.first.size(); ++i) {
-      if (i > 0) {
-        oss << ", ";
-      }
-      oss << py_func.first[i]->DumpText();
-    }
-    oss << ")";
-  }
-  oss << "}";
-}
-
-inline bool Skip(const MetaFuncGraphPtr &meta_func_graph) {
-  return meta_func_graph->isa<prim::Tail>() || meta_func_graph->isa<prim::MakeTupleGradient>() ||
-         meta_func_graph->isa<prim::MakeListGradient>() || meta_func_graph->isa<prim::MakeDictGradient>() ||
-         meta_func_graph->isa<prim::TupleAdd>() || meta_func_graph->isa<prim::SequenceSliceGetItem>() ||
-         meta_func_graph->isa<prim::ListSliceSetItem>() || meta_func_graph->isa<prim::UnpackCall>() ||
-         meta_func_graph->isa<prim::ZipOperation>() || meta_func_graph->isa<prim::ListAppend>() ||
-         meta_func_graph->isa<prim::ListInsert>() || meta_func_graph->isa<prim::DoSignatureMetaFuncGraph>() ||
-         meta_func_graph->isa<prim::VmapMatchOutAxis>() || meta_func_graph->isa<prim::VmapGeneralPreprocess>() ||
-         meta_func_graph->isa<prim::GradAux>() || meta_func_graph->isa<prim::PyExecuteGradient>() ||
-         meta_func_graph->isa<prim::MutableGradient>() || meta_func_graph->isa<prim::ZerosLike>() ||
-         meta_func_graph->isa<prim::ListAdd>() || meta_func_graph->isa<prim::StarredGetItem>() ||
-         meta_func_graph->isa<prim::StarredUnpack>() || meta_func_graph->isa<prim::StarredUnpackMerge>() ||
-         meta_func_graph->isa<prim::IterConverter>() || meta_func_graph->isa<prim::HasNext>() ||
-         meta_func_graph->isa<prim::Next>() || meta_func_graph->isa<prim::ForHalfUnrollLess>();
-}
-
-void GetMetaFuncGraphText(const MetaFuncGraphPtr &meta_func_graph, std::ostringstream &oss) {
-  if (meta_func_graph == nullptr) {
-    oss << "";
-    return;
-  }
-
-  oss << meta_func_graph->type_name() << "_" << meta_func_graph->name();
-
-  if (meta_func_graph->isa<prim::MultitypeFuncGraph>()) {
-    prim::MultitypeFuncGraphPtr mt_func_graph = meta_func_graph->cast<prim::MultitypeFuncGraphPtr>();
-    GetMultitypeFuncGraphText(mt_func_graph, oss);
-  } else if (meta_func_graph
-               ->isa<prim::HyperMapPy>()) {  // This statement must before 'meta_graph->isa<prim::HyperMap>()'
-    auto hyper_map = meta_func_graph->cast<prim::HyperMapPyPtr>();
-    if (hyper_map->GetFnLeaf() != nullptr) {
-      oss << "{fn_leaf: ";
-      GetMetaFuncGraphText(hyper_map->GetFnLeaf(), oss);
-      oss << "}";
-    }
-  } else if (meta_func_graph->isa<prim::HyperMap>()) {
-    auto hyper_map = meta_func_graph->cast<prim::HyperMapPtr>();
-    if (hyper_map->GetFnLeaf() != nullptr) {
-      oss << "{fn_leaf: ";
-      GetMetaFuncGraphText(hyper_map->GetFnLeaf(), oss);
-      oss << "}";
-    }
-  } else if (meta_func_graph->isa<prim::MapPy>()) {  // This statement must before 'meta_graph->isa<prim::Map>()'
-    auto map = meta_func_graph->cast<prim::MapPyPtr>();
-    if (map->GetFnLeaf() != nullptr) {
-      oss << "{fn_leaf: ";
-      GetMetaFuncGraphText(map->GetFnLeaf(), oss);
-      oss << "}";
-    }
-  } else if (meta_func_graph->isa<prim::Map>()) {
-    auto map = meta_func_graph->cast<prim::MapPtr>();
-    if (map->GetFnLeaf() != nullptr) {
-      oss << "{fn_leaf: ";
-      GetMetaFuncGraphText(map->GetFnLeaf(), oss);
-      oss << "}";
-    }
-  } else if (meta_func_graph->isa<prim::GradOperation>()) {
-    prim::GradOperationPtr grad_op = meta_func_graph->cast<prim::GradOperationPtr>();
-    oss << "{get_all: " << grad_op->get_all_ << ", get_by_list: " << grad_op->get_by_list_
-        << ", sens_param: " << grad_op->sens_param_ << "}";
-  } else if (meta_func_graph->isa<prim::VmapGeneralRule>()) {
-    prim::VmapGeneralRulePtr general_rule_fg = meta_func_graph->cast<prim::VmapGeneralRulePtr>();
-    oss << "{prim: " << general_rule_fg->prim_name() << ", axis_size: " << general_rule_fg->axis_size() << "}";
-  } else if (meta_func_graph->isa<expander::bprop::BpropMetaFuncGraph>()) {
-    oss << "{" << meta_func_graph->name() << "}";
-  } else if (Skip(meta_func_graph)) {
-    // Do nothing.
-  } else {
-    MS_LOG(INTERNAL_EXCEPTION) << "Unknown MetaFuncGraph type " << meta_func_graph->type_name();
-  }
-}
-
-void GetPrimitiveText(const PrimitivePtr &prim, std::ostringstream &oss) {
-  if (!prim->instance_name().empty()) {
-    oss << " {";
-    oss << "instance name"
-        << ": ";
-    oss << prim->instance_name();
-    oss << "}";
-  }
-  auto attrs = prim->attrs();
-  if (!attrs.empty()) {
-    oss << " primitive_attrs: {";
-    oss << prim->GetAttrsText();
-    oss << "}";
-  }
-
-  if (prim->isa<prim::DoSignaturePrimitive>()) {
-    auto do_signature = dyn_cast<prim::DoSignaturePrimitive>(prim);
-    auto &func = do_signature->function();
-    if (func->isa<Primitive>()) {
-      auto sig_prim = dyn_cast<Primitive>(func);
-      oss << sig_prim->GetAttrsText();
-    } else {
-      oss << func->ToString();
-    }
-  }
-}
-
-void GetSequenceText(const ValuePtr &value, const std::shared_ptr<SubGraphIRInfo> &gsub) {
-  // Output ValueList, ValueTuple
-  ValueSequencePtr seq = dyn_cast<ValueSequence>(value);
-  MS_EXCEPTION_IF_NULL(seq);
-  MS_EXCEPTION_IF_NULL(value);
-  bool is_tuple = value->isa<ValueTuple>();
-  gsub->buffer << (is_tuple ? "(" : "[");
-  bool first_flag = true;
-  for (auto elem : seq->value()) {
-    if (first_flag) {
-      first_flag = false;
-    } else {
-      gsub->buffer << ", ";
-    }
-    GetValueText(elem, gsub);
-  }
-  gsub->buffer << (is_tuple ? ")" : "]");
-}
-
-void GetDictText(const ValuePtr &value, const std::shared_ptr<SubGraphIRInfo> &gsub) {
-  MS_EXCEPTION_IF_NULL(value);
-  ValueDictionaryPtr dict = value->cast<ValueDictionaryPtr>();
-  gsub->buffer << "{";
-  bool first_flag = true;
-  for (const auto &elem : dict->value()) {
-    if (first_flag) {
-      first_flag = false;
-    } else {
-      gsub->buffer << ", ";
-    }
-    gsub->buffer << "\"" << elem.first->ToString() << "\": ";
-    GetValueText(elem.second, gsub);
-  }
-  gsub->buffer << "}";
-}
-
-void GetOtherValueText(const ValuePtr &value, std::ostringstream &oss) {
-  oss << value->type_name() << "[" << value->ToString() << "]";
-}
-
-static bool CanUseDumpText(const ValuePtr &value) {
-  return (value->isa<RefKey>() || value->isa<Scalar>() || value->isa<StringImm>() || value->isa<tensor::Tensor>() ||
-          value->isa<parse::Symbol>() || value->isa<None>() || value->isa<Null>() || value->isa<ValueSlice>() ||
-          value->isa<Type>() || value->isa<KeywordArg>() || value->isa<SymbolicKeyInstance>());
-}
-
-void GetValueText(const ValuePtr &value, const std::shared_ptr<SubGraphIRInfo> &gsub) {
-  MS_EXCEPTION_IF_NULL(value);
-  if (value->isa<Primitive>()) {
-    GetPrimitiveText(value->cast<PrimitivePtr>(), gsub->buffer);
-    return;
-  }
-  if (value->isa<MetaFuncGraph>()) {
-    MetaFuncGraphPtr meta_func_graph = value->cast<MetaFuncGraphPtr>();
-    GetMetaFuncGraphText(meta_func_graph, gsub->buffer);
-    return;
-  }
-  if (value->isa<ValueSequence>()) {
-    GetSequenceText(value, gsub);
-    return;
-  }
-  if (value->isa<ValueDictionary>()) {
-    GetDictText(value, gsub);
-    return;
-  }
-  if (CanUseDumpText(value)) {
-    gsub->buffer << value->DumpText();
-    return;
-  } else {
-    GetOtherValueText(value, gsub->buffer);
-    return;
-  }
+  auto kernel_name = AnfUtils::GetCNodeName(node);
+  return (kCommunicationOpNames.find(kernel_name) != kCommunicationOpNames.end());
 }
 
 void PrintTupleNodeUsedFlags(std::ostringstream &buffer, const abstract::AbstractSequencePtr &sequence_abs) {
@@ -532,7 +352,7 @@ int32_t DumpParams(const FuncGraphPtr &graph, std::ostringstream &buffer, Ordere
     if (kernel_info != nullptr && kernel_info->has_build_info()) {
       buffer << "  :  ";
       buffer << AnfDumpHandler::PrintOutputTypeShapeFormat(param);
-      buffer << "  :  IsWeight: " << std::boolalpha << common::AnfAlgo::IsParameterWeight(parameter_ptr);
+      buffer << "  :  IsWeight: " << std::boolalpha << parameter_ptr->has_default();
     }
     buffer << std::endl;
 
@@ -598,7 +418,7 @@ void DumpOperator(const AnfNodePtr &node, const std::shared_ptr<SubGraphIRInfo> 
       if (value->isa<Primitive>()) {
         gsub->buffer << value->ToString();
       } else {
-        GetValueText(value, gsub);
+        gsub->buffer << value->ToString();
       }
     }
   } else {
@@ -666,7 +486,7 @@ void DumpOperands(const AnfNodePtr &node, const OrderedMap<AnfNodePtr, int32_t> 
         }
       } else if (in->isa<ValueNode>() && !IsValueNode<FuncGraph>(in)) {
         // ValueNode except FuncGraph.
-        GetValueText(GetValueNode(in), gsub);
+        gsub->buffer << GetValueNode(in)->ToString();
       } else if (IsValueNode<FuncGraph>(in)) {
         FuncGraphPtr fg = GetValueNode<FuncGraphPtr>(in);
         if (fg == nullptr) {
@@ -718,11 +538,7 @@ void DumpAttrs(const mindspore::HashMap<std::string, ValuePtr> &attrs, const std
     if (attr.second == nullptr) {
       gsub->buffer << "null";
     } else {
-      if (CanUseDumpText(attr.second)) {
-        gsub->buffer << attr.second->DumpText();
-      } else {
-        gsub->buffer << attr.second->ToString();
-      }
+      gsub->buffer << attr.second->ToString();
     }
   }
 }
@@ -1378,8 +1194,8 @@ nlohmann::ordered_json ToJson(const CNodePtr &para_node, const int64_t global_ra
     group_name = GetValue<std::string>(prim->GetAttr(group));
   }
   args["comm_group_name"] = group_name;
-  if (prim->HasAttr(kAttrGroupRankIds)) {
-    auto value_ptr = prim->GetAttr(kAttrGroupRankIds);
+  if (prim->HasAttr("group_rank_ids")) {
+    auto value_ptr = prim->GetAttr("group_rank_ids");
     args["comm_group_rank_ids"] = value_ptr->ToString();
     if (group_map.find(group_name) != group_map.end()) {
       std::ostringstream oss;
@@ -1390,13 +1206,13 @@ nlohmann::ordered_json ToJson(const CNodePtr &para_node, const int64_t global_ra
       args["comm_group_rank_ids"] = oss.str();
     }
   }
-  if (prim->HasAttr(kAttrSrcRank) && prim->HasAttr(kAttrSrTag)) {
-    args["src_rank"] = std::to_string(GetValue<int64_t>(prim->GetAttr(kAttrSrcRank)));
-    args["sr_tag"] = std::to_string(GetValue<int64_t>(prim->GetAttr(kAttrSrTag)));
+  if (prim->HasAttr("src_rank") && prim->HasAttr("sr_tag")) {
+    args["src_rank"] = std::to_string(GetValue<int64_t>(prim->GetAttr("src_rank")));
+    args["sr_tag"] = std::to_string(GetValue<int64_t>(prim->GetAttr("sr_tag")));
   }
-  if (prim->HasAttr(kAttrDestRank) && prim->HasAttr(kAttrSrTag)) {
-    args["dest_rank"] = std::to_string(GetValue<int64_t>(prim->GetAttr(kAttrDestRank)));
-    args["sr_tag"] = std::to_string(GetValue<int64_t>(prim->GetAttr(kAttrSrTag)));
+  if (prim->HasAttr("dest_rank") && prim->HasAttr("sr_tag")) {
+    args["dest_rank"] = std::to_string(GetValue<int64_t>(prim->GetAttr("dest_rank")));
+    args["sr_tag"] = std::to_string(GetValue<int64_t>(prim->GetAttr("sr_tag")));
   }
   return args;
 }
@@ -1411,7 +1227,7 @@ void DumpParallelInfo(const FuncGraphPtr &graph, size_t *op_id, nlohmann::ordere
     if (IsValueNode<FuncGraph>(node->input(0))) {
       FuncGraphPtr sub_graph = node->input(0)->cast<ValueNodePtr>()->value()->cast<FuncGraphPtr>();
       DumpParallelInfo(sub_graph, op_id, args, global_rank_id, group_map);
-    } else if (common::AnfAlgo::IsCommunicationOp(node)) {
+    } else if (IsCommunicationOp(node)) {
       (*args)[std::to_string(*op_id)] = ToJson(node, global_rank_id, group_map);
       *op_id = *op_id + 1;
     } else if (node->input(0)->isa<CNode>() && node->input(0)->abstract() != nullptr) {

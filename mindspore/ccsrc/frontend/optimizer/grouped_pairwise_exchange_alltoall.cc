@@ -30,7 +30,7 @@
 #include "utils/anf_utils.h"
 #include "include/common/utils/utils.h"
 #include "include/common/utils/anfalgo.h"
-#include "include/common/utils/parallel_context.h"
+#include "utils/parallel_context.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "frontend/parallel/ops_info/operator_info.h"
 #include "frontend/parallel/tensor_layout/tensor_info.h"

@@ -28,9 +28,9 @@
 #include <utility>
 #include <vector>
 #include "base/base.h"
-#include "include/common/utils/contract.h"
-#include "include/common/utils/utils.h"
-#include "include/common/visible.h"
+#include "utils/contract.h"
+#include "mindspore/ccsrc/include/common/utils/utils.h"
+#include "mindspore/ccsrc/include/common/visible.h"
 #include "ir/anf.h"
 #include "ir/dtype.h"
 #include "ir/func_graph.h"

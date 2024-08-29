@@ -21,7 +21,7 @@
 #include <limits>
 #include <algorithm>
 #include "transform/acl_ir/acl_adapter_info.h"
-#include "include/common/utils/convert_utils.h"
+#include "utils/convert_utils.h"
 #include "transform/acl_ir/acl_helper.h"
 #include "ops_utils/op_utils.h"
 #include "include/backend/device_address.h"

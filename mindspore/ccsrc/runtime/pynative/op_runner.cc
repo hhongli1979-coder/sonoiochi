@@ -28,7 +28,7 @@
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/backend/optimizer/helper.h"
 #include "include/backend/device_type.h"
-#include "include/common/utils/convert_utils.h"
+#include "utils/convert_utils.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "runtime/device/device_address_utils.h"
 #include "runtime/pynative/op_runtime_info.h"

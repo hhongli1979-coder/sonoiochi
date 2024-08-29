@@ -17,7 +17,7 @@
 #include "mindspore/ops/op_def/nn_ops.h"
 #include "ir/anf.h"
 #include "ir/tensor.h"
-#include "include/common/debug/anf_ir_dump.h"
+#include "utils/anf_ir_dump.h"
 #include "common/py_func_graph_fetcher.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/backend/optimizer/optimizer.h"

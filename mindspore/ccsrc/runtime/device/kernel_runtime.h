@@ -24,7 +24,7 @@
 #include <unordered_set>
 #include "include/backend/device_address.h"
 #include "ir/tensor.h"
-#include "include/common/utils/convert_utils.h"
+#include "utils/convert_utils.h"
 #ifdef ENABLE_DEBUGGER
 #include "include/backend/debug/debugger/debugger.h"
 #endif

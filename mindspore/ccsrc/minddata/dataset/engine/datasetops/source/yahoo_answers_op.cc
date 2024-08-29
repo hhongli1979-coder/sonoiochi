@@ -15,7 +15,7 @@
  */
 #include "minddata/dataset/engine/datasetops/source/yahoo_answers_op.h"
 
-#include "include/common/debug/common.h"
+#include "utils/common.h"
 #include "minddata/dataset/core/config_manager.h"
 #include "minddata/dataset/engine/execution_tree.h"
 #include "minddata/dataset/engine/jagged_connector.h"

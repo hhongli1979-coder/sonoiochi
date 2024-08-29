@@ -15,7 +15,7 @@
  */
 #include "cxx_api/utils.h"
 #include <string>
-#include "mindspore/ccsrc/include/common/utils/comm_manager.h"
+#include "utils/comm_manager.h"
 #include "frontend/parallel/strategy_checkpoint/parallel_strategy_checkpoint.h"
 namespace mindspore {
 bool CreateGroupsByCkptFile(const std::string &file) {

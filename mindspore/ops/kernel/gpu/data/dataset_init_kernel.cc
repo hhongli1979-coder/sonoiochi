@@ -19,7 +19,7 @@
 #include "kernel/common_utils.h"
 #include "include/backend/data_queue/data_queue_mgr.h"
 #include "plugin/device/gpu/hal/device/gpu_memory_allocator.h"
-#include "include/common/utils/convert_utils.h"
+#include "utils/convert_utils.h"
 
 namespace mindspore {
 namespace kernel {

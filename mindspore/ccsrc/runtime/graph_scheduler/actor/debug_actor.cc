@@ -31,7 +31,7 @@
 #include "debug/debugger/debugger_utils.h"
 #endif
 #include "debug/data_dump/data_dumper.h"
-#include "include/common/debug/common.h"
+#include "utils/common.h"
 #include "utils/file_utils.h"
 #include "include/backend/debug/profiler/profiling.h"
 #include "mindspore/ops/op_def/nn_op_name.h"

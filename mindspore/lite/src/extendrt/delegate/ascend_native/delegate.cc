@@ -28,7 +28,7 @@
 #include "extendrt/delegate/ascend_native/ascend_native_impl/utils.h"
 #include "extendrt/delegate/ascend_native/ops/ascend_native_stub.h"
 #include "extendrt/delegate/factory.h"
-#include "include/common/utils/convert_utils.h"
+#include "utils/convert_utils.h"
 
 #include "infer/encoder_layer.h"
 #include "infer/cxx_api/mul_fusion.h"

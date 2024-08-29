@@ -16,7 +16,7 @@
 
 #include <regex>
 #include "frontend/parallel/graph_util/graph_info.h"
-#include "include/common/debug/anf_ir_dump.h"
+#include "utils/anf_ir_dump.h"
 #include "include/common/debug/draw.h"
 #include "utils/ms_context.h"
 #include "ir/graph_utils.h"

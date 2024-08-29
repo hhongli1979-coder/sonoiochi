@@ -24,7 +24,7 @@
 #include "include/backend/kernel_info.h"
 #include "include/backend/optimizer/helper.h"
 #include "include/common/utils/anfalgo.h"
-#include "include/common/utils/parallel_context.h"
+#include "utils/parallel_context.h"
 #include "ir/graph_utils.h"
 #include "kernel/kernel_build_info.h"
 #include "mindspore/ops/op_def/framework_ops.h"

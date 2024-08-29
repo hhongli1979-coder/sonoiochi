@@ -35,7 +35,7 @@
 #include "utils/file_utils.h"
 #include "utils/log_adapter.h"
 #include "utils/system/env.h"
-#include "mindspore/ccsrc/include/common/debug/common.h"
+#include "utils/common.h"
 
 namespace mindspore::graphkernel {
 bool SaveJsonInfo(const std::string &json_name, const std::string &info) {

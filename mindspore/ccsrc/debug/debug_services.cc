@@ -31,9 +31,9 @@
 #include "openssl/md5.h"
 #include "pybind11/stl.h"
 #ifndef OFFLINE_DBG_MODE
-#include "include/common/debug/common.h"
+#include "utils/common.h"
 #include "include/backend/debug/debugger/debugger.h"
-#include "include/common/debug/anf_dump_utils.h"
+#include "utils/anf_dump_utils.h"
 #include "include/common/utils/anfalgo.h"
 #endif
 #include "debug/utils.h"

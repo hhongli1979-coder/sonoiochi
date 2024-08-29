@@ -23,7 +23,7 @@
 #include <memory>
 #include "ir/dtype.h"
 #include "hccl/base.h"
-#include "include/common/utils/contract.h"
+#include "utils/contract.h"
 #include "hccl/hccl_types.h"
 #include "utils/shape_utils.h"
 #include "kernel/kernel.h"

@@ -20,7 +20,7 @@
 #include <algorithm>
 #include <complex>
 
-#include "include/common/utils/convert_utils.h"
+#include "utils/convert_utils.h"
 #include "include/common/utils/utils.h"
 #include "utils/shape_utils.h"
 #include "transform/graph_ir/op_adapter_util.h"

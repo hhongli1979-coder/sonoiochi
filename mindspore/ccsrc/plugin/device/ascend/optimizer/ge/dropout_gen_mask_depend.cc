@@ -21,7 +21,7 @@
 #include "ir/graph_utils.h"
 #include "include/backend/optimizer/helper.h"
 #include "include/common/utils/utils.h"
-#include "include/common/utils/parallel_context.h"
+#include "utils/parallel_context.h"
 #include "include/common/utils/anfalgo.h"
 
 namespace mindspore {

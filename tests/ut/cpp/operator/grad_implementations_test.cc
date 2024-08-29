@@ -22,7 +22,7 @@
 #include "common/py_func_graph_fetcher.h"
 #include "frontend/optimizer/ad/dfunctor.h"
 #include "include/common/debug/draw.h"
-#include "include/common/utils/convert_utils.h"
+#include "utils/convert_utils.h"
 #include "ir/manager.h"
 #include "ir/value.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"

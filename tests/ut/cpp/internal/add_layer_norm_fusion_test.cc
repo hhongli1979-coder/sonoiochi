@@ -18,7 +18,7 @@
 #include "common/common_test.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/add_layer_norm_fusion.h"
 #include "include/common/utils/anfalgo.h"
-#include "include/common/debug/anf_ir_dump.h"
+#include "utils/anf_ir_dump.h"
 #include "utils/phase.h"
 #include "pre_activate/common/pattern_to_pattern_pass_utils.h"
 

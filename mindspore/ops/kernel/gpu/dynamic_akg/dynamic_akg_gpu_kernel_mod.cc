@@ -25,7 +25,7 @@
 #include "nlohmann/json.hpp"
 #include "utils/ms_utils.h"
 #include "kernel/framework_utils.h"
-#include "mindspore/ccsrc/include/common/debug/common.h"
+#include "utils/common.h"
 #include "plugin/device/gpu/hal/device/gpu_common.h"
 
 namespace mindspore {

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 #include "include/common/debug/rdr/base_recorder.h"
-#include "include/common/debug/common.h"
-#include "include/common/utils/comm_manager.h"
+#include "utils/common.h"
+#include "utils/comm_manager.h"
 #include "include/common/debug/env_config_parser.h"
 
 namespace mindspore {

@@ -25,7 +25,7 @@
 #include "ir/anf.h"
 #include "kernel/common_utils.h"
 #include "runtime/device/ms_device_shape_transfer.h"
-#include "include/common/utils/convert_utils.h"
+#include "utils/convert_utils.h"
 #include "mindspore/core/symbolic_shape/utils.h"
 #include "mindspore/core/symbolic_shape/symbol_engine.h"
 #include "abstract/abstract_value.h"

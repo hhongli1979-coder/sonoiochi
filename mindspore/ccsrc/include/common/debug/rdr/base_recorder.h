@@ -19,7 +19,7 @@
 #include <string>
 #include <sstream>
 #include <iomanip>
-#include "include/common/debug/common.h"
+#include "utils/common.h"
 #include "include/common/visible.h"
 #include "utils/log_adapter.h"
 

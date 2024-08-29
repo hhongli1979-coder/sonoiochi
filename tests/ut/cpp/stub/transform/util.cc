@@ -21,7 +21,7 @@
 #include <map>
 
 #include "securec/include/securec.h"
-#include "include/common/utils/convert_utils.h"
+#include "utils/convert_utils.h"
 #include "include/common/utils/utils.h"
 #include "transform/graph_ir/df_graph_manager.h"
 #include "transform/graph_ir/op_adapter_map.h"

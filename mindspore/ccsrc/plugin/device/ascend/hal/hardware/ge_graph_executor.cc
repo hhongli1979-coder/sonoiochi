@@ -26,7 +26,7 @@
 #include "include/transform/graph_ir/utils.h"
 #include "include/common/utils/utils.h"
 #include "include/common/debug/draw.h"
-#include "include/common/debug/anf_ir_dump.h"
+#include "utils/anf_ir_dump.h"
 #include "include/common/utils/scoped_long_running.h"
 #include "abstract/abstract_value.h"
 #include "include/backend/kernel_graph.h"

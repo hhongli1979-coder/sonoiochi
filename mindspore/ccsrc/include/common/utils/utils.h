@@ -31,8 +31,8 @@
 #include <vector>
 #include <tuple>
 
-#include "include/common/visible.h"
-#include "include/common/utils/stream_util.h"
+#include "mindspore/ccsrc/include/common/visible.h"
+#include "utils/stream_util.h"
 #include "ir/dtype/type.h"
 #include "utils/log_adapter.h"
 

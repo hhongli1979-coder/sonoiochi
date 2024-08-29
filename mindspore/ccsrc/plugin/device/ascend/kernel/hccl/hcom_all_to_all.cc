@@ -18,7 +18,7 @@
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
-#include "include/common/utils/comm_manager.h"
+#include "utils/comm_manager.h"
 #include "utils/ms_context.h"
 
 namespace mindspore::kernel {

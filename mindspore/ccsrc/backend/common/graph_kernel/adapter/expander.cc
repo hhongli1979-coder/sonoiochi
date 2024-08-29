@@ -44,7 +44,7 @@
 #include "backend/common/pass/inplace_assign_for_custom_op.h"
 #include "kernel/common_utils.h"
 #include "utils/ms_context.h"
-#include "include/common/debug/anf_ir_dump.h"
+#include "utils/anf_ir_dump.h"
 #include "ir/func_graph_cloner.h"
 #include "mindspore/ops/op_def/op_name.h"
 

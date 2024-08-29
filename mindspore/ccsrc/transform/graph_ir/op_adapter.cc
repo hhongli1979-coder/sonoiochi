@@ -22,7 +22,7 @@
 #include "utils/check_convert_utils.h"
 #include "op_proto/inc/split_combination_ops.h"
 #include "graph/operator_factory.h"
-#include "include/common/utils/convert_utils.h"
+#include "utils/convert_utils.h"
 #include "utils/anf_utils.h"
 #include "include/common/utils/anfalgo.h"
 

@@ -20,7 +20,7 @@
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "include/common/utils/utils.h"
 #include "include/backend/anf_runtime_algorithm.h"
-#include "include/common/utils/parallel_context.h"
+#include "utils/parallel_context.h"
 #include "mindspore/ops/op_def/other_ops.h"
 #include "utils/ms_context.h"
 

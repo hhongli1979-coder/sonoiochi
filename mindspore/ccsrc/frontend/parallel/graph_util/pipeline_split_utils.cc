@@ -20,7 +20,7 @@
 #include <memory>
 #include <queue>
 #include <set>
-#include "include/common/utils/comm_manager.h"
+#include "utils/comm_manager.h"
 #include "frontend/parallel/device_manager.h"
 #include "frontend/parallel/graph_util/generate_graph.h"
 #include "frontend/parallel/graph_util/node_info.h"
@@ -29,7 +29,7 @@
 #include "frontend/parallel/step_parallel_utils.h"
 #include "frontend/parallel/dynamic_shape/dynamic_shape.h"
 #include "frontend/parallel/graph_util/fold_pipeline_split_utils.h"
-#include "include/common/utils/parallel_context.h"
+#include "utils/parallel_context.h"
 #include "ir/value.h"
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"

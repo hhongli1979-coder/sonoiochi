@@ -20,7 +20,7 @@
 #include "include/backend/kernel_info.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "kernel/oplib/oplib.h"
-#include "include/common/debug/anf_ir_dump.h"
+#include "utils/anf_ir_dump.h"
 #include "utils/ms_context.h"
 #include "include/common/utils/anfalgo.h"
 

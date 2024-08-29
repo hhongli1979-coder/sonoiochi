@@ -23,7 +23,7 @@
 #include <utility>
 #include "kernel/cpu/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
-#include "include/common/utils/convert_utils.h"
+#include "utils/convert_utils.h"
 
 namespace mindspore {
 namespace kernel {

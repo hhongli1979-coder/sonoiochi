@@ -35,7 +35,7 @@
 #include "ir/quantization_param.h"
 #include "proto/mind_ir.pb.h"
 #include "utils/check_convert_utils.h"
-#include "include/common/debug/common.h"
+#include "utils/common.h"
 #include "include/common/visible.h"
 #include "utils/ms_utils.h"
 #include "include/common/utils/utils.h"

@@ -34,7 +34,7 @@
 #include "pybind_api/ir/primitive_py.h"
 #include "utils/ms_context.h"
 #include "include/common/utils/utils.h"
-#include "include/common/debug/anf_ir_dump.h"
+#include "utils/anf_ir_dump.h"
 #include "ir/func_graph_cloner.h"
 
 namespace mindspore {

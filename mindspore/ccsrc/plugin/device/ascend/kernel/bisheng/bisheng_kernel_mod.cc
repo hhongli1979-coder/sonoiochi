@@ -21,7 +21,7 @@
 #include <fstream>
 #include "utils/log_adapter.h"
 #include "utils/file_utils.h"
-#include "include/common/debug/common.h"
+#include "utils/common.h"
 #include "plugin/device/ascend/hal/device/ge_runtime/task_info.h"
 #include "plugin/device/ascend/hal/device/ascend_memory_manager.h"
 #include "transform/symbol/acl_rt_symbol.h"

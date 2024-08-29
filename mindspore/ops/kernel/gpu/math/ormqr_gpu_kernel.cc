@@ -20,7 +20,7 @@
 #include <utility>
 #include <vector>
 #include "abstract/utils.h"
-#include "include/common/utils/convert_utils.h"
+#include "utils/convert_utils.h"
 #include "kernel/common_utils.h"
 #include "kernel/gpu/cuda_impl/cuda_ops/complex.h"
 #include "kernel/gpu/cuda_impl/cuda_ops/real_to_complex_impl.cuh"
