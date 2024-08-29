@@ -64,7 +64,7 @@ internal::OpParamPtr InternalPagedAttention::CreateOpParam(const std::vector<Ker
 
   GetSeqLenFromGraphInputOrEnv(kernel_name_, "q_seq_lens", "MS_INTERNAL_Q_SEQ_LEN", &q_seq_len_);
   bool no_need_lookahead =
-    std::all_of(q_seq_len_.begin(), q_seq_len_().end(), [](int32_t seq_len) { return seq_len == 1; });
+    std::all_of(q_seq_len_.begin(), q_seq_len_.end(), [](int32_t seq_len) { return seq_len == 1; });
   if (!no_need_lookahead) {
     for (const auto &item : q_seq_len_) {
       (void)op_param.qSeqLen.emplace_back(item);
