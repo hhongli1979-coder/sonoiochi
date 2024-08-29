@@ -11,16 +11,24 @@
 
 #include "pybind11/numpy.h"
 
-#include "ir/tensor.h"
+#include "mindspore/core/include/ir/refactor/ms_tensor.h"
 #include "include/common/np_dtype/np_dtypes.h"
 
 namespace py = pybind11;
 
 namespace mindspore {
 namespace tensor {
-class MsTensorPy {
+class MsTensorPy final {
  public:
-  MsTensorPy() = default;
+  MsTensorPy();
+  explicit MsTensorPy(MsTensor &&ms_tensor) : c_tensor_(std::make_unique<MsTensor>(std::move(ms_tensor))) {}
+
+  // New MsTensorPy and init c_tensor_;
+
+  MsTensorPy add(const MsTensorPy &other);
+
+ private:
+  std::unique_ptr<MsTensor> c_tensor_;
 };
 }
 }
