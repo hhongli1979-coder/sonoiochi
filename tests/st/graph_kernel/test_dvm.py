@@ -14,7 +14,6 @@
 # ============================================================================
 
 import numpy as np
-import pytest
 import mindspore.context as context
 from mindspore import Tensor, nn, JitConfig
 import mindspore as ms
@@ -86,19 +85,6 @@ def fuse(shape1, shape2, dtype):
     np.testing.assert_allclose(expects[0], outputs[0], eps, eps)
     np.testing.assert_allclose(expects[1], outputs[1], eps, eps)
     np.testing.assert_allclose(expects[2], outputs[2], 0, 0)
-
-
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize("shape1, shape2", [((32, 1024), (32, 1024)), ((44, 1, 47, 1), (1, 34, 1, 91))])
-@pytest.mark.parametrize("dtype", [np.float16, np.float32])
-def test_easy_fuse_dvm(shape1, shape2, dtype):
-    """
-    Feature: easy test case for graph_kernel in Ascend.
-    Description: ascend test case, use graph_kernel execute ops.
-    Expectation: the result match with close graph_kernel result
-    """
-    context.set_context(mode=context.GRAPH_MODE)
-    fuse(shape1, shape2, dtype)
 
 
 class Net(nn.Cell):

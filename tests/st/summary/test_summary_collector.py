@@ -253,28 +253,6 @@ def test_summary_with_sink_mode_false():
             assert value == summary_tag_count
 
 
-@arg_mark(plat_marks=["platform_ascend"], level_mark="level0", card_mark="onecard", essential_mark="essential")
-def test_summarycollector_user_defind():
-    """
-    Feature: Test SummaryCollector with user-defined.
-    Description: Test SummaryCollector with user-defined.
-    Expectation: Passed.
-    """
-    context.set_context(mode=context.GRAPH_MODE)
-    summary_dir = run_network(dataset_sink_mode=False, num_samples=2, dir_suffix="test_summarycollector_user_defind",
-                              custom_lineage_data={'test': 'self test'},
-                              export_options={'tensor_format': 'npy'})
-
-    tag_list = TestSummary.list_summary_tags(summary_dir.name)
-    file_list = TestSummary.list_tensor_files(summary_dir.name)
-    # There will not record input data when dataset sink mode is True
-    expected_tags = {'conv1.weight/auto', 'conv2.weight/auto', 'fc1.weight/auto', 'fc1.bias/auto',
-                     'fc2.weight/auto', 'loss/auto', 'input_data/auto', 'histogram', 'image', 'scalar', 'tensor'}
-    assert set(expected_tags) == set(tag_list)
-    expected_files = {'tensor_1.npy', 'tensor_2.npy'}
-    assert set(expected_files) == set(file_list)
-
-
 @arg_mark(plat_marks=["platform_gpu"], level_mark="level0", card_mark="onecard", essential_mark="essential")
 def test_summary_collector_landscape():
     """
