@@ -50,6 +50,13 @@ MsTensorPy MsTensorPy::MakeTensor(const py::array &input, const TypePtr &type_pt
   return MsTensorPy(std::make_shared<Tensor>(data_type, shape, buf.ptr, buf_type));
 }
 
+py::array MsTensorPy::SyncAsNumpy() {
+  if (c_tensor_->impl()->isa<tensor::Tensor>()) {
+    return TensorPy::SyncAsNumpy(*c_tensor_->impl()->cast<tensor::TensorPtr>());
+  }
+  return TensorPy::SyncAsNumpy(Tensor(*c_tensor_->impl()));
+}
+
 py::object MsTensorPy::add(const MsTensorPy &other) {
   MS_EXCEPTION_IF_NULL(c_tensor_);
   return py::cast(MsTensorPy(c_tensor_->add(*other.c_tensor_)));
@@ -63,6 +70,19 @@ void RegMsTensorPy(const py::module *m) {
              return MsTensorPy::MakeTensor(py::array(input), type_ptr);
            }),
            py::arg("input"), py::arg("dtype") = nullptr)
+      .def("__str__", &MsTensorPy::SyncAsNumpy, R"mydelimiter(
+                             Convert tensor to numpy.ndarray.
+
+                             Returns:
+                                 numpy.ndarray.
+
+                             Examples:
+                                 >>> data = mindspore.Tensor(np.ones((2, 3)))
+                                 >>> array = data.asnumpy()
+                                 >>> array
+                                 array([[1., 1., 1.],
+                                        [1., 1., 1.]])
+                             )mydelimiter")
       .def("add", &MsTensorPy::add, py::return_value_policy::move);
 }
 }
