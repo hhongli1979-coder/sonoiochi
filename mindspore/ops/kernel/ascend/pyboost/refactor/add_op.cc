@@ -9,6 +9,7 @@
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "include/common/profiler.h"
 #include "runtime/pynative/op_executor.h"
+#include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 
 namespace mindspore {
 namespace kernel {
