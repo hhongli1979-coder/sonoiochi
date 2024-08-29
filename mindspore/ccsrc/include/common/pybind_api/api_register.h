@@ -59,6 +59,7 @@ void RegPIJitInterface(py::module *m);
 
 namespace tensor {
 void RegMetaTensor(const py::module *m);
+void RegMsTensorPy(const py::module *m);
 void RegCSRTensor(const py::module *m);
 void RegCOOTensor(const py::module *m);
 void RegRowTensor(const py::module *m);
