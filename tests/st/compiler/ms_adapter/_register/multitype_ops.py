@@ -35,6 +35,7 @@ from mindspore.ops.composite.multitype_ops.in_impl import in_
 from mindspore.ops.composite.multitype_ops.not_in_impl import not_in_
 from mindspore.ops.composite.multitype_ops.getitem_impl import getitem
 from mindspore.ops.composite.multitype_ops.setitem_impl import setitem
+from mindspore.ops.composite.multitype_ops.invert_impl import invert
 from tests.st.compiler.ms_adapter._register import utils
 
 
