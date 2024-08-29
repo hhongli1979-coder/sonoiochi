@@ -703,7 +703,7 @@ class Profiler:
             if not self._has_started_twice:
                 self._has_started = True
         else:
-            raise RuntimeError("The profiler has already started. Do not turn on again in the open state.")
+            raise RuntimeError("The profiler has already started. Do not turn on again in the open state. ")
 
         self._cpu_profiler.step_profiling_enable(True)
         if self._op_time:
