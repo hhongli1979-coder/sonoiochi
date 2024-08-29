@@ -85,7 +85,8 @@ void RegMsTensorPy(const py::module *m) {
                                  array([[1., 1., 1.],
                                         [1., 1., 1.]])
                              )mydelimiter")
-      .def("add", &MsTensorPy::add, py::return_value_policy::move);
+      .def("add", &MsTensorPy::add, py::return_value_policy::move)
+      .def("__add__", &MsTensorPy::add, py::return_value_policy::move);
 }
 }
 }
