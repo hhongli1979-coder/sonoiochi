@@ -21,7 +21,7 @@ void RegMsTensorPy(const py::module *m) {
   (void) py::class_<MsTensorPy>
   (*m, "MsTensor")
       .def(py::init<>([](){return MsTensorPy();}))
-      .def("add", &MsTensorPy::add);
+      .def("add", &MsTensorPy::add, py::return_value_policy::move);
 }
 }
 }
