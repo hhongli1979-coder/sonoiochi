@@ -146,6 +146,7 @@ void RegMsContext(const py::module *m) {
     .value("need_ckpt", MsCtxParam::MS_CTX_NEED_CKPT)
     .value("save_checkpoint_steps", MsCtxParam::MS_CTX_SAVE_CKPT_STEPS)
     .value("last_triggered_step", MsCtxParam::MS_CTX_LAST_TRIGGERED_STEP)
+    .value("hccl_watchdog", MsCtxParam::MS_CTX_ENABLE_HCCL_WATCHDOG)
     .value("enable_flash_attention_load_balance", MsCtxParam::MS_CTX_ENABLE_FLASH_ATTENTION_LOAD_BALANCE)
     .value("enable_offloading_packed_experts", MsCtxParam::MS_CTX_ENABLE_OFFLOADING_PACKED_EXPERTS)
     .value("op_debug_option", MsCtxParam::MS_CTX_OP_DEBUG_OPTION);
