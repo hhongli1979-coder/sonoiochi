@@ -243,7 +243,7 @@ bool TestLoadDynamicLib(const std::string &plugin_file, std::string *err_msg) {
 }  // namespace
 namespace plugin_loader {
 bool PluginLoader::LoadDynamicLib(const std::string &plugin_file, std::map<std::string, void *> *all_handles,
-                                  std::stringstream *err_msg) {
+                                  std::stringstream *err_msg, const bool flag) {
   MS_EXCEPTION_IF_NULL(all_handles);
   MS_EXCEPTION_IF_NULL(err_msg);
   void *handle = nullptr;
@@ -253,7 +253,9 @@ bool PluginLoader::LoadDynamicLib(const std::string &plugin_file, std::map<std::
   handle = LoadLibraryEx(plugin_file.c_str(), NULL, LOAD_WITH_ALTERED_SEARCH_PATH);
   err_msg_str = std::to_string(GetLastError());
 #elif defined(__linux__)
-  if (TestLoadDynamicLib(plugin_file, &err_msg_str)) {
+  if (flag) {
+    handle = dlopen(plugin_file.c_str(), RTLD_LAZY | RTLD_LOCAL);
+  } else if (TestLoadDynamicLib(plugin_file, &err_msg_str)) {
     handle = dlopen(plugin_file.c_str(), RTLD_LAZY | RTLD_LOCAL);
   }
 #else  // macos
@@ -437,7 +439,12 @@ void DeviceContextManager::LoadPlugin() {
     }
     for (auto iter = file_names.rbegin(); iter != file_names.rend();) {
       const auto &file_name = *(iter++);
-      auto ret = plugin_loader::PluginLoader::LoadDynamicLib(file_name, &plugin_maps_, &dlopen_error_msg_);
+      bool ret;
+      if (file_name.find("gpu") != string::npos && plugin_name == kGpuPluginName) {
+        ret = plugin_loader::PluginLoader::LoadDynamicLib(file_name, &plugin_maps_, &dlopen_error_msg_, true);
+      } else {
+        ret = plugin_loader::PluginLoader::LoadDynamicLib(file_name, &plugin_maps_, &dlopen_error_msg_);
+      }
       if (ret) {
         if (iter != file_names.rend()) {
           MS_LOG(INFO) << "Load " << plugin_name << " plugin file " << file_name
