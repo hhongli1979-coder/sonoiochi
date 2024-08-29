@@ -26,7 +26,7 @@ class MsTensorPy final {
   // New MsTensorPy and init c_tensor_;
   static MsTensorPy MakeTensor(const py::array &input, const TypePtr &type_ptr = nullptr);
 
-  py::array SyncAsNumpy();
+  py::str ToString();
 
   py::object add(const MsTensorPy &other);
 

@@ -50,11 +50,11 @@ MsTensorPy MsTensorPy::MakeTensor(const py::array &input, const TypePtr &type_pt
   return MsTensorPy(std::make_shared<Tensor>(data_type, shape, buf.ptr, buf_type));
 }
 
-py::array MsTensorPy::SyncAsNumpy() {
+py::str MsTensorPy::ToString() {
   if (c_tensor_->impl()->isa<tensor::Tensor>()) {
-    return TensorPy::SyncAsNumpy(*c_tensor_->impl()->cast<tensor::TensorPtr>());
+    return py::str(TensorPy::SyncAsNumpy(*c_tensor_->impl()->cast<tensor::TensorPtr>()));
   }
-  return TensorPy::SyncAsNumpy(Tensor(*c_tensor_->impl()));
+  return py::str(TensorPy::SyncAsNumpy(Tensor(*c_tensor_->impl())));
 }
 
 py::object MsTensorPy::add(const MsTensorPy &other) {
@@ -70,7 +70,7 @@ void RegMsTensorPy(const py::module *m) {
              return MsTensorPy::MakeTensor(py::array(input), type_ptr);
            }),
            py::arg("input"), py::arg("dtype") = nullptr)
-      .def("__str__", &MsTensorPy::SyncAsNumpy, R"mydelimiter(
+      .def("__str__", &MsTensorPy::ToString, R"mydelimiter(
                              Convert tensor to numpy.ndarray.
 
                              Returns:
