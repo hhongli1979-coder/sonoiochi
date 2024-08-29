@@ -7,9 +7,9 @@
 
 #include <map>
 #include <functional>
-#include "include/ir/refactor/ms_tensor.h"
-#include "include/utils/ms_context.h"
-#include "include/mindapi/base/macros.h"
+#include "mindspore/core/include/ir/refactor/ms_tensor.h"
+#include "mindspore/core/include/utils/ms_context.h"
+#include "mindspore/core/include/mindapi/base/macros.h"
 
 namespace mindspore {
 namespace ops {
