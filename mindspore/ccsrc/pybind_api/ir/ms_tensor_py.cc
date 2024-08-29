@@ -20,7 +20,8 @@ void RegMsTensorPy(const py::module *m) {
   // Define python MsTensorPy class.
   (void) py::class_<MsTensorPy>
   (*m, "MsTensor")
-      .def(py::init<>([](){return MsTensorPy();}));
+      .def(py::init<>([](){return MsTensorPy();}))
+      .def("add", &MsTensorPy::add);
 }
 }
 }
