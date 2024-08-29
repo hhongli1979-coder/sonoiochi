@@ -5,6 +5,7 @@
 #include "pybind_api/ir/ms_tensor_py.h"
 #include "include/common/pybind_api/api_register.h"
 #include "pybind_api/ir/tensor_py.h"
+#include "runtime/pipeline/pipeline.h"
 
 namespace mindspore {
 namespace tensor {
@@ -51,6 +52,7 @@ MsTensorPy MsTensorPy::MakeTensor(const py::array &input, const TypePtr &type_pt
 }
 
 py::str MsTensorPy::ToString() {
+  runtime::Pipeline::Get().WaitAll();
   if (c_tensor_->impl()->isa<tensor::Tensor>()) {
     return py::str(TensorPy::SyncAsNumpy(*c_tensor_->impl()->cast<tensor::TensorPtr>()));
   }
