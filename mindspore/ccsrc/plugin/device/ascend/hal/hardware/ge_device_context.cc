@@ -35,7 +35,7 @@
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "include/common/utils/compile_cache_context.h"
-#include "mindspore/core/utils/file_utils.h"
+#include "utils/file_utils.h"
 #include "plugin/device/ascend/hal/device/dump/ascend_dump.h"
 #include "plugin/device/ascend/optimizer/ge_backend_optimization.h"
 #include "transform/symbol/acl_base_symbol.h"
@@ -362,6 +362,9 @@ void GeDeviceContext::GetGeOptions(const std::shared_ptr<MsContext> &ms_context_
     (*ge_options)["ge.opDebugLevel"] = op_debug_level;
     MS_LOG(INFO) << "Use MS_COMPILER_OP_LEVEL, op debug level:" << op_debug_level;
   }
+
+  // Enable the global variable acc may cause accuracy problems in train+eval
+  (*ge_options)["ge.exec.variable_acc"] = "0";
 
   // ge heterogeneous mode
   if (ms_context_ptr->get_param<bool>(MS_CTX_ENABLE_GE_HETEROGENOUS)) {

@@ -31,7 +31,7 @@
 #include "ir/primitive.h"
 #include "mindapi/base/shared_ptr.h"
 #include "mindapi/ir/value.h"
-#include "mindapi/src/helper.h"
+#include "mindapi/helper.h"
 #include "mindspore/ops/op_def/nn_ops.h"
 #include "infer/ops_func_impl/layer_norm_grad_grad.h"
 #include "mindspore/ops/op_def/op_name.h"
@@ -48,7 +48,6 @@ constexpr int64_t kInputNum = 10;
 
 TypePtr LayerNormGradGradFuncImpl::InferType(const PrimitivePtr &primitive,
                                              const std::vector<AbstractBasePtr> &input_args) const {
-  MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
   (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kEqual,
                                            SizeToLong(kInputNum), op_name);

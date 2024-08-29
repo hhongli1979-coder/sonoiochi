@@ -45,7 +45,6 @@
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
 #include "include/common/pynative/abstract_converter.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
-#include "runtime/device/ms_device_shape_transfer.h"
 
 namespace mindspore {
 namespace pynative {
@@ -204,20 +203,6 @@ void UnsetValueAbstractCache(const ValuePtr &value) {
       UnsetValueAbstractCache(element);
     }
   }
-}
-
-bool NeedToContiguous(const TensorStorageInfoPtr &storage_info, const device::DeviceAddressPtr &device_address) {
-  MS_EXCEPTION_IF_NULL(storage_info);
-  MS_EXCEPTION_IF_NULL(device_address);
-  if (!storage_info->is_contiguous || storage_info->storage_offset > 0) {
-    // Tensor is not contiguous, or offset is not zero. Need to contiguous or copy.
-    return true;
-  }
-  if (!trans::FormatHelper::GetInstance().IsBaseFormatType(device_address->GetFormatEnum())) {
-    // Special format need to contiguous
-    return true;
-  }
-  return false;
 }
 }  // namespace
 
@@ -649,8 +634,13 @@ ValuePtr Common::ConvertToContiguousValue(const ValuePtr &v, bool requires_grad)
   if (v->isa<tensor::BaseTensor>()) {
     auto tensor = v->cast<tensor::BaseTensorPtr>();
     MS_EXCEPTION_IF_NULL(tensor);
+    if (tensor->storage_info() == nullptr) {
+      return tensor;
+    }
 
     auto contiguous_tensor = ConvertToContiguousTensor(tensor, requires_grad);
+    MS_LOG(DEBUG) << "ConvertToContiguousValue, old tensor id:" << tensor->id()
+                  << ", new tensor id:" << contiguous_tensor->id();
     return contiguous_tensor;
   }
   if (utils::isa<ValueSequence>(v)) {
@@ -677,24 +667,14 @@ ValuePtr Common::ConvertToContiguousValue(const ValuePtr &v, bool requires_grad)
 
 tensor::BaseTensorPtr Common::ConvertToContiguousTensor(const tensor::BaseTensorPtr &tensor, bool requires_grad) {
   MS_EXCEPTION_IF_NULL(tensor);
-  if (tensor->storage_info() == nullptr) {
-    return tensor;
-  }
 
   // Tensor with storage info, need covert to contiguous in no-view op.
-  auto device_address = std::static_pointer_cast<device::DeviceAddress>(tensor->device_address());
+  auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
   MS_EXCEPTION_IF_NULL(device_address);
   const auto &device_target = device_address->device_name();
 
-  if (!NeedToContiguous(tensor->storage_info(), device_address)) {
-    return tensor;
-  }
-
-  const auto &contiguous_tensor = GetContiguousTensor(tensor, device_target, requires_grad);
-  MS_LOG(DEBUG) << "ConvertToContiguousValue, old tensor id:" << tensor->id()
-                << ", new tensor id:" << contiguous_tensor->id();
-  return contiguous_tensor;
-}  // namespace PyNativeAlgo
+  return GetContiguousTensor(tensor, device_target, requires_grad);
+}
 
 tensor::BaseTensorPtr Common::ConvertStubNodeToTensor(const ValuePtr &v, bool need_contiguous, bool requires_grad) {
   const auto &tensor = StubNodeToTensor(v);
@@ -703,16 +683,13 @@ tensor::BaseTensorPtr Common::ConvertStubNodeToTensor(const ValuePtr &v, bool ne
     return tensor;
   }
 
-  auto device_address = std::static_pointer_cast<device::DeviceAddress>(tensor->device_address());
+  auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
   MS_EXCEPTION_IF_NULL(device_address);
   const auto &device_target = device_address->device_name();
   if (device_target == kAscendDevice) {
     return tensor;
   }
 
-  if (!NeedToContiguous(tensor->storage_info(), device_address)) {
-    return tensor;
-  }
   return GetContiguousTensor(tensor, device_target, requires_grad);
 }
 
@@ -1088,6 +1065,13 @@ ValuePtr Common::CreateTensorByConstantValue(const ValuePtr &value) {
   }
   MS_EXCEPTION_IF_NULL(tensor_ptr);
   return tensor_ptr;
+}
+
+bool Common::IsHookNeedSaveInputs(const PrimitivePyPtr &prim) {
+  if (prim->hook_type() == HookType::kCustomOpBprop || prim->hook_type() == HookType::kCellCustomBprop) {
+    return true;
+  }
+  return false;
 }
 
 void Common::ClearRes() { kGradAbstractConverter.clear(); }
@@ -2482,7 +2466,7 @@ void AutoGrad::CheckRecomputeInputs(const GradParamPtr &grad_param) {
 TopCellInfoPtr AutoGrad::FindPreTopcell(const GradExecutor *grad_executor, const OpGradInfoPtr &op_grad_info,
                                         const std::string &op_info, const ValuePtr &value) {
   const auto &cur_top_cell = grad_executor->top_cell();
-  // If top cell is ir grad, which must be first step and pre top cell can not be find
+  // If the top cell is ir grad, which must be the first step, and pre-top cell cannot be found
   if (cur_top_cell->is_ir_grad()) {
     // First run top cell, save op output info for replacement
     cur_top_cell->SaveTensorIdWithOpInfo(op_info, value);
@@ -2496,7 +2480,7 @@ TopCellInfoPtr AutoGrad::FindPreTopcell(const GradExecutor *grad_executor, const
     MS_LOG(DEBUG) << "Current top cell " << cur_top_cell << " is in dynamic process";
     return nullptr;
   }
-  // Not first step
+  // Not the first step
   auto pre_top_cell = grad_executor->GetAlreadyRunTopCell(cur_top_cell->already_run_cell_id());
   if (pre_top_cell == nullptr) {
     pre_top_cell = grad_executor->GetPipelineRunTopCell(cur_top_cell->already_run_cell_id());

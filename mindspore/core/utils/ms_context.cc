@@ -104,6 +104,7 @@ void MsContext::SetDeviceId() {
   auto env_device = common::GetEnv("DEVICE_ID");
   if (!env_device.empty()) {
     try {
+      MS_LOG(INFO) << "Set MS_CTX_DEVICE_ID by env DEVICE_ID to: " << env_device;
       uint32_t device_id = UlongToUint(std::stoul(env_device));
       set_param<uint32_t>(MS_CTX_DEVICE_ID, device_id);
     } catch (std::invalid_argument &e) {
@@ -704,9 +705,16 @@ inline std::string SetToString(const std::set<std::string> &kernel_list) {
 void MsContext::SetMsInternalEnableCustomKernelList() {
   const std::string kDefaultEnabledOpList =
     "MatMul,RmsNorm,Add,Sub,FlashAttentionScore,PagedAttention,AddRmsNorm,AddLayerNorm,MatMulAllReduce,"
+<<<<<<< HEAD
     "InferenceMatmulSplit,AddRmsNormQuantV2,InferenceSwiGLU,QbmmAllReduceAdd,QbmmAdd,MatmulAllReduceAddRmsNorm";
+=======
+    "InferenceMatmulSplit,AddRmsNormQuantV2,InferenceSwiGLU,QbmmAllReduceAdd,QbmmAdd";
+  const std::string k310pDefaultEnabledOpList = "QbmmAllReduceAdd,QbmmAdd";
+>>>>>>> 7df63f05e6eb03a57415aa0f2ea3df0ccd7d5877
   auto internal_op_boost_env = common::GetEnv("MS_ENABLE_INTERNAL_BOOST");
   bool is_enable_internal_op = true;
+  bool is_310p = ascend_soc_version() == "ascend310p";
+
   if (internal_op_boost_env == "off") {
     is_enable_internal_op = false;
   }
@@ -714,6 +722,9 @@ void MsContext::SetMsInternalEnableCustomKernelList() {
   std::set<std::string> enable_fusion_list;
   if (is_enable_internal_op) {
     SplitString(kDefaultEnabledOpList, ',', &enable_fusion_list);
+  }
+  if (is_310p) {
+    SplitString(k310pDefaultEnabledOpList, ',', &enable_fusion_list);
   }
 
   std::string env = common::GetEnv("MS_INTERNAL_ENABLE_CUSTOM_KERNEL_LIST");

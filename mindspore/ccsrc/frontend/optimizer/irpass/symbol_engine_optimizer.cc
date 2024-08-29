@@ -19,14 +19,14 @@
 #include <vector>
 #include <memory>
 #include <utility>
-#include "ir/pattern_matcher.h"
+#include "frontend/optimizer/pattern_matcher.h"
 #include "ir/functor.h"
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/math_ops.h"
 #include "ops/op_def.h"
 #include "include/common/utils/utils.h"
-#include "mindspore/core/symbolic_shape/symbol.h"
-#include "mindspore/core/symbolic_shape/utils.h"
+#include "symbolic_shape/symbol.h"
+#include "symbolic_shape/utils.h"
 #include "include/common/symbol_engine/symbol_engine_impl.h"
 
 namespace mindspore {

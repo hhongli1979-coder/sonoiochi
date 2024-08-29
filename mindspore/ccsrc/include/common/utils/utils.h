@@ -36,7 +36,7 @@
 #include "ir/dtype/type.h"
 #include "utils/log_adapter.h"
 
-#include "mindspore/core/ir/meta_grad_data.h"
+#include "ir/meta_grad_data.h"
 
 #ifndef MS_UNLIKELY
 #ifdef _MSC_VER
@@ -481,6 +481,7 @@ constexpr auto kHCCLWorldGroup = "hccl_world_group";
 constexpr auto kNCCLWorldGroup = "nccl_world_group";
 constexpr auto kEnvRankSize = "RANK_SIZE";
 constexpr auto kEnvRankId = "RANK_ID";
+constexpr auto kEnvDeviceId = "DEVICE_ID";
 constexpr auto kEnvLocalRankSize = "LOCAL_RANK_SIZE";
 constexpr auto kEnvLocalRankId = "LOCAL_RANK_ID";
 

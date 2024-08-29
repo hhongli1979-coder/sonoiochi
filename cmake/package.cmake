@@ -50,14 +50,6 @@ install(
     COMPONENT mindspore
 )
 
-if(ENABLE_DEBUGGER)
-    install(
-        TARGETS _mindspore_offline_debug
-        DESTINATION ${INSTALL_BASE_DIR}
-        COMPONENT mindspore
-    )
-endif()
-
 install(
     TARGETS mindspore_shared_lib
     DESTINATION ${INSTALL_LIB_DIR}
@@ -386,18 +378,6 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/dataset)
     )
 endif()
 
-if(CMAKE_SYSTEM_NAME MATCHES "Windows")
-    message("offline debugger does not support windows system temporarily")
-else()
-    if(EXISTS ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/offline_debug)
-        install(
-            DIRECTORY ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/offline_debug
-            DESTINATION ${INSTALL_PY_DIR}
-            COMPONENT mindspore
-        )
-    endif()
-endif()
-
 ## Public header files
 install(
     DIRECTORY ${CMAKE_SOURCE_DIR}/include
@@ -421,9 +401,9 @@ install(
 
 install(
     FILES
-        ${CMAKE_SOURCE_DIR}/mindspore/core/mindapi/base/format.h
-        ${CMAKE_SOURCE_DIR}/mindspore/core/mindapi/base/type_id.h
-        ${CMAKE_SOURCE_DIR}/mindspore/core/mindapi/base/types.h
+        ${CMAKE_SOURCE_DIR}/mindspore/core/include/mindapi/base/format.h
+        ${CMAKE_SOURCE_DIR}/mindspore/core/include/mindapi/base/type_id.h
+        ${CMAKE_SOURCE_DIR}/mindspore/core/include/mindapi/base/types.h
     DESTINATION ${INSTALL_BASE_DIR}/include/mindapi/base
     COMPONENT mindspore)
 

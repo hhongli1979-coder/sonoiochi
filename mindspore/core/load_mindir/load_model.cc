@@ -26,9 +26,7 @@
 #include <list>
 #include <utility>
 #include <nlohmann/json.hpp>
-#include "mindspore/ops/op_def/structure_ops.h"
-#include "mindspore/ops/op_def/sequence_ops.h"
-#include "mindspore/ops/op_def/framework_ops.h"
+#include "ir/core_ops_primitive.h"
 #include "utils/crypto.h"
 #include "utils/os.h"
 #include "ir/value.h"
@@ -1592,6 +1590,15 @@ ValuePtr MSANFModelParser::ObtainValueInSequenceForm(const mind_ir::AttributePro
           return nullptr;
         }
         (void)vec.emplace_back(sequence_value);
+        break;
+      }
+      case mind_ir::AttributeProto_AttributeType_DICT: {
+        auto dict_value = ObtainValueInDictionaryForm(elem_attr_proto);
+        if (dict_value == nullptr) {
+          MS_LOG(ERROR) << "Failed to get the dict value";
+          return nullptr;
+        }
+        (void)vec.emplace_back(dict_value);
         break;
       }
       default: {

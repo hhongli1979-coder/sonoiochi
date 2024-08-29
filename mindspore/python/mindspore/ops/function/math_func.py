@@ -3816,7 +3816,7 @@ def median_ext(input, dim=None, keepdim=False):
 
     Args:
         input (Tensor): A Tensor of any dimension whose data type is uint8, int16, int32, int64, float16 or float32.
-        dim (int, optional): The dimension need to reduce. Default: ``None`` .
+        dim (int, optional): Specify the axis for calculation. Default: ``None`` .
         keepdim (bool, optional): Whether the output tensor need to retain ``dim`` dimension or not.
             Default: ``False`` .
 
@@ -9054,7 +9054,7 @@ def any(input, axis=None, keep_dims=False):
         The `axis` with tensor type is only used for compatibility with older versions and is not recommended.
 
     Args:
-        input (Tensor): Input Tensor, has the shape :math:`(N, *)` where :math:`*` means,
+        input (Tensor): Input Tensor(bool),has the shape :math:`(N, *)` where :math:`*` means,
             any number of additional dimensions.
         axis (Union[int, tuple(int), list(int), Tensor], optional): The dimensions to reduce.
             Suppose the rank of `input` is r, `axis` must be in the range [-rank(input), rank(input)).
@@ -9076,7 +9076,7 @@ def any(input, axis=None, keep_dims=False):
 
     Raises:
         TypeError: If `keep_dims` is not a bool.
-        TypeError: If `input` is not a Tensor.
+        TypeError: If `input` is not a Tensor(bool).
         TypeError: If `axis` is not one of the following: int, tuple, list or Tensor.
 
     Supported Platforms:
@@ -9170,14 +9170,20 @@ def remainder_ext(input, other):
         Complex inputs are not supported. At least one input need to be tensor, but not both are bool tensors.
 
     Args:
-        input (Union[Tensor, numbers.Number]): The dividend.
-        other (Union[Tensor, numbers.Number]): The divisor.
+        input (Union[Tensor, numbers.Number, bool]): The dividend is a numbers.Number or
+            a bool or a tensor whose data type is
+            `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
+            `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_.
+        other (Union[Tensor, numbers.Number, bool]): The divisor is a numbers.Number or
+            a bool or a tensor whose data type is number or bool\_ when the dividend is a tensor.
+            When the dividend is Scalar, the divisor must be a Tensor whose data type is number or bool\_.
 
     Returns:
         Tensor, with dtype promoted and shape broadcasted.
 
     Raises:
-        TypeError: If `input` and `other` are not of types: (tensor, tensor), (tensor, number) or (number, tensor).
+        TypeError: If `input` and `other` are not of types: (tensor, tensor), (tensor, number), (tensor, bool),
+            (number, tensor) or (bool, tensor).
         ValueError: If `input` and `other` are not broadcastable.
 
     Supported Platforms:
@@ -9195,9 +9201,9 @@ def remainder_ext(input, other):
 
     if isinstance(input, Tensor) and isinstance(other, Tensor):
         return remainder_tensor_tensor_(input, other)
-    if isinstance(input, Tensor) and isinstance(other, numbers.Number):
+    if isinstance(input, Tensor) and isinstance(other, (float, int, bool)):
         return remainder_tensor_scalar_(input, other)
-    if isinstance(input, numbers.Number) and isinstance(other, Tensor):
+    if isinstance(input, (float, int, bool)) and isinstance(other, Tensor):
         return remainder_scalar_tensor_(input, other)
     raise TypeError(f"For 'remainder', inputs should either be two tensors, or a tensor and a scalar.")
 

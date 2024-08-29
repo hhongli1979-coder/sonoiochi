@@ -22,7 +22,7 @@
 #include <utility>
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/common/debug/dump_proto.h"
-#include "mindspore/core/ops/op_def.h"
+#include "ops/op_def.h"
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "mindspore/ops/op_def/structure_ops.h"
@@ -180,7 +180,6 @@ bool IrExportBuilder::BuildPrimitives() {
 
     // Set primitive attributes
     for (const auto &attr : prim->attrs()) {
-      MS_LOG(DEBUG) << "attr: " << attr.first << " " << attr.second->DumpText() << " " << attr.second->type_name();
       auto iter = g_export_attr_blacklist.find(attr.first);
       if (iter != g_export_attr_blacklist.end()) {
         continue;
@@ -189,6 +188,7 @@ bool IrExportBuilder::BuildPrimitives() {
         MS_LOG(ERROR) << "attr: " << attr.first << " has no value.";
         continue;
       }
+      MS_LOG(DEBUG) << "attr: " << attr.first << " " << attr.second->DumpText() << " " << attr.second->type_name();
       mind_ir::AttributeProto *attr_proto = prim_proto->add_attribute();
       attr_proto->set_name(attr.first);
       auto attr_value = attr.second;
@@ -407,7 +407,6 @@ bool IrExportBuilder::BuildFuncGraphAttrs(const FuncGraphPtr &func_graph, mind_i
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(graph_proto);
   for (const auto &attr : func_graph->attrs()) {
-    MS_LOG(DEBUG) << "attr: " << attr.first << " " << attr.second->DumpText() << " " << attr.second->type_name();
     auto iter = g_export_attr_blacklist.find(attr.first);
     if (iter != g_export_attr_blacklist.end()) {
       continue;
@@ -416,6 +415,7 @@ bool IrExportBuilder::BuildFuncGraphAttrs(const FuncGraphPtr &func_graph, mind_i
       MS_LOG(ERROR) << "attr: " << attr.first << " has no value.";
       continue;
     }
+    MS_LOG(DEBUG) << "attr: " << attr.first << " " << attr.second->DumpText() << " " << attr.second->type_name();
     mind_ir::AttributeProto *attr_proto = graph_proto->add_attribute();
     attr_proto->set_name(attr.first);
     if (!SetValueToAttributeProto(attr.second, attr_proto)) {
@@ -1569,7 +1569,8 @@ bool IrExportBuilder::SetTypeToAttributeProto_irs(const ValuePtr &value, mind_ir
       return false;
     }
   } else {
-    MS_LOG(EXCEPTION) << "Unsupported type: " << value->type_name();
+    MS_LOG(ERROR) << "Unsupported type: " << value->type_name() << ", value: " << value->ToString();
+    return false;
   }
   return true;
 }
@@ -1668,6 +1669,11 @@ bool IrExportBuilder::SetSequenceToAttributeProto(const ValueSequencePtr &value,
     if (item->isa<ValueSequence>()) {
       if (!SetSequenceToAttributeProto(item->cast<ValueSequencePtr>(), attr_values)) {
         MS_LOG(ERROR) << "Set sequence to AttributeProto failed.";
+        return false;
+      }
+    } else if (item->isa<ValueDictionary>()) {
+      if (!SetDictToAttributeProto(item->cast<ValueDictionaryPtr>(), attr_values)) {
+        MS_LOG(ERROR) << "Set dictionary to AttributeProto failed.";
         return false;
       }
     } else {
