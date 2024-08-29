@@ -133,7 +133,6 @@ class AscendMsprofDataGeneratorOld:
                         row = [row[index.get('index')] for index in self.op_summary_name.values()]
                         row[self.op_summary_name['Iteration ID']['index']] = iteration
                         row = ['0' if i == 'N/A' else i for i in row]
-                        row += ['0.000']  # Add one column for Task Start Time(us)
                         op_summary.append(tuple(row))
                     except IndexError:
                         logger.warning(f"Fail to read{file}. Will ignore this file and continue reading")
