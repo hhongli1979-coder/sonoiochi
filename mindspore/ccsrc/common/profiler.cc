@@ -78,7 +78,7 @@ ProfilerRecorder::ProfilerRecorder(ProfilerModule module, ProfilerEvent event, c
     return;
   }
   data_ = std::make_unique<Data>(module, event, profiler.GetBriefName(op_name),
-                                 !profiler.enable_by_env() && need_py_stack ? GetPythonStackStr_() : std::string(),
+                                 std::string(),
                                  profiler.GetTimeStamp(), flow_id, is_inner_event);
 }
 
