@@ -7,10 +7,13 @@
 #include "runtime/hardware/device_context_manager.h"
 #include "runtime/device/device_address_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
+#include "include/common/profiler.h"
+#include "runtime/pynative/op_executor.h"
 
 namespace mindspore {
 namespace kernel {
 namespace ascend {
+using MemBlock = kernel::pyboost::MemBlock;
 tensor::MsTensor EmptyLike(const tensor::MsTensor &input) {
   return {std::make_unique<tensor::BaseTensor>(input.data_type(), input.shape())};
 }
