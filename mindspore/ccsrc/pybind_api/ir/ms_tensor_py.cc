@@ -4,11 +4,50 @@
 
 #include "pybind_api/ir/ms_tensor_py.h"
 #include "include/common/pybind_api/api_register.h"
+#include "pybind_api/ir/tensor_py.h"
 
 namespace mindspore {
 namespace tensor {
-MsTensorPy::MsTensorPy() {
-  c_tensor_ = std::make_unique<MsTensor>(std::make_shared<BaseTensor>());
+MsTensorPy MsTensorPy::MakeTensor(const py::array &input, const TypePtr &type_ptr) {
+  py::gil_scoped_acquire acquire;
+  // Get input buffer info.
+  py::buffer_info buf = TensorPy::GetPyBufferFromPyArray(input);
+  // Check data types.
+  auto data_type = type_ptr ? type_ptr->type_id() : TypeId::kTypeUnknown;
+  auto buf_type = TensorPy::GetDataType(buf);
+  if (buf_type == TypeId::kTypeUnknown && data_type == TypeId::kTypeUnknown) {
+    MS_LOG(EXCEPTION) << "Unsupported tensor type!";
+  }
+  MS_LOG(DEBUG) << "data_type: " << data_type << ", buf_type: " << buf_type;
+  if (data_type == TypeId::kObjectTypeString || buf_type == TypeId::kObjectTypeString) {
+    return MsTensorPy(TensorPy::MakeTensorOfNumpy(input));
+  }
+  // Use buf type as data type if type_ptr not set.
+  if (data_type == TypeId::kTypeUnknown) {
+    data_type = buf_type;
+  }
+  // Convert input array to C contiguous if need.
+  std::unique_ptr<char[]> tmp_buf;
+  if (!TensorPy::IsCContiguous(input)) {
+    Py_buffer pybuf;
+    if (PyObject_GetBuffer(input.ptr(), &pybuf, PyBUF_ANY_CONTIGUOUS) != 0) {
+      MS_LOG(EXCEPTION) << "Failed to get buffer from the input!";
+    }
+    tmp_buf = std::make_unique<char[]>(pybuf.len);
+    if (PyBuffer_ToContiguous(tmp_buf.get(), &pybuf, pybuf.len, 'C') != 0) {
+      MS_LOG(EXCEPTION) << "Can't copy numpy.ndarray to a contiguous buffer.";
+    }
+    PyBuffer_Release(&pybuf);
+    buf.ptr = tmp_buf.get();
+  }
+  // Get tensor shape.
+  ShapeVector shape(buf.shape.begin(), buf.shape.end());
+  if (data_type == buf_type) {
+    // Use memory copy if input data type is the same as the required type.
+    return MsTensorPy(std::make_shared<Tensor>(data_type, shape, buf.ptr, buf.size * buf.itemsize));
+  }
+  // Create tensor with data type converted.
+  return MsTensorPy(std::make_shared<Tensor>(data_type, shape, buf.ptr, buf_type));
 }
 
 py::object MsTensorPy::add(const MsTensorPy &other) {
@@ -19,8 +58,11 @@ py::object MsTensorPy::add(const MsTensorPy &other) {
 void RegMsTensorPy(const py::module *m) {
   // Define python MsTensorPy class.
   (void) py::class_<MsTensorPy>
-  (*m, "MsTensor")
-      .def(py::init<>([](){return MsTensorPy();}))
+      (*m, "MsTensor")
+      .def(py::init([](const py::list &input, const TypePtr &type_ptr) {
+             return MsTensorPy::MakeTensor(py::array(input), type_ptr);
+           }),
+           py::arg("input"), py::arg("dtype") = nullptr)
       .def("add", &MsTensorPy::add, py::return_value_policy::move);
 }
 }

@@ -56,7 +56,7 @@ constexpr ssize_t kPyBufItemSize2 = 2;
 constexpr ssize_t kPyBufItemSize4 = 4;
 constexpr ssize_t kPyBufItemSize8 = 8;
 
-static TypeId GetDataType(const py::buffer_info &buf) {
+TypeId TensorPy::GetDataType(const py::buffer_info &buf) {
   if (buf.format.size() == 1) {
     switch (buf.format.front()) {
       case 'e':
@@ -172,7 +172,7 @@ static std::string GetPyTypeFormat(TypeId data_type) {
   }
 }
 
-static bool IsCContiguous(const py::array &input) {
+bool TensorPy::IsCContiguous(const py::array &input) {
   auto flags = static_cast<unsigned int>(input.flags());
   return (flags & static_cast<unsigned int>(pybind11::detail::npy_api::NPY_ARRAY_C_CONTIGUOUS_)) != 0;
 }
