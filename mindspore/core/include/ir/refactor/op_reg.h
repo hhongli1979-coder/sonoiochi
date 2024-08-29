@@ -38,7 +38,11 @@ class MS_CORE_API AddOp {
     return iter->second;
   }
 
-  static std::map<DispatchKey, CallFunc> call_funcs_;
+  inline static void RegCallFunc(DispatchKey key, CallFunc &&func) {
+    call_funcs_[key] = std::move(func);
+  }
+
+  inline static std::map<DispatchKey, CallFunc> call_funcs_;
 };
 }
 }

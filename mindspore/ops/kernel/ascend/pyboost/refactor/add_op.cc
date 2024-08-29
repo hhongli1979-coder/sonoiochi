@@ -2,6 +2,7 @@
 // Created by jojo on 24-8-28.
 //
 
+#include "mindspore/core/include/ir/refactor/op_reg.h"
 #include "mindspore/ops/kernel/ascend/pyboost/refactor/add_op.h"
 #include "runtime/hardware/device_context.h"
 #include "runtime/hardware/device_context_manager.h"
