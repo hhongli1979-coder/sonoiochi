@@ -57,6 +57,15 @@ tensor::MsTensor AddCall(const tensor::MsTensor &self, const tensor::MsTensor &o
   // auto grad.
   return out;
 }
+
+class RegOp {
+ public:
+  RegOp() {
+    mindspore::ops::AddOp::RegCallFunc(ops::DispatchKey::kAscend, AddCall);
+  }
+};
+
+static auto reg_op = RegOp();
 }
 }
 }
