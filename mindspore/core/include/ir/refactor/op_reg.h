@@ -22,6 +22,10 @@ enum DispatchKey : int {
 std::map<std::string, DispatchKey> StrToKey =
     {{kCPUDevice, DispatchKey::kCPU}, {kGPUDevice, DispatchKey::kGPU}, {kAscendDevice, DispatchKey::kAscend}};
 
+/////////////////////////////////////////////
+/////// Auto Generate Register Functions ////
+/////////////////////////////////////////////
+
 class MS_CORE_API AddOp {
  public:
   using CallFunc = std::function<tensor::MsTensor(const tensor::MsTensor &, const tensor::MsTensor &)>;

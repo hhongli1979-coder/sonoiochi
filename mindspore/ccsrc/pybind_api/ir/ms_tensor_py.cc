@@ -59,6 +59,10 @@ py::str MsTensorPy::ToString() {
   return py::str(TensorPy::SyncAsNumpy(Tensor(*c_tensor_->impl())));
 }
 
+///////////////////////////////////////
+///// Auto Generate py functions //////
+///////////////////////////////////////
+
 py::object MsTensorPy::add(const MsTensorPy &other) {
   MS_EXCEPTION_IF_NULL(c_tensor_);
   return py::cast(MsTensorPy(c_tensor_->add(*other.c_tensor_)));

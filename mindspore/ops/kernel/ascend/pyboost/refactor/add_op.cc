@@ -43,6 +43,10 @@ void MallocOutput(const tensor::MsTensor &tensor) {
   runtime::DeviceAddressUtils::MallocForOutput(device_context, tensor.impl());
 }
 
+/////////////////////////////////////////
+////// Operator Detail Implemention /////
+/////////////////////////////////////////
+
 tensor::MsTensor AddCall(const tensor::MsTensor &self, const tensor::MsTensor &other) {
   auto out = EmptyLike(self);
 
