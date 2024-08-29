@@ -23,7 +23,7 @@
 #include "abstract/utils.h"
 #include "base/base.h"
 #include "mindapi/base/shape_vector.h"
-#include "mindapi/src/helper.h"
+#include "mindapi/helper.h"
 #include "mindspore/ops/op_def/nn_ops.h"
 #include "op_def/op_name.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
@@ -80,7 +80,7 @@ TypePtr MatmulAllReduceAddRmsNormFuncImpl::InferType(const PrimitivePtr &primiti
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   std::vector<TypePtr> types_list = {residual_typePtr, residual_typePtr};
-  
+
   return std::make_shared<Tuple>(types_list);
 }
 
