@@ -327,6 +327,18 @@ MbufDataHandler::~MbufDataHandler() {
   }
 }
 
+void MbufDataHandler::CleanChannel() {
+  if (acl_handle_ == nullptr) {
+    return;
+  }
+
+  aclError status = CALL_ASCEND_API(acltdtCleanChannel, acl_handle_);
+  if (status != ACL_SUCCESS) {
+    MS_LOG(ERROR) << "Clean channel " << channel_name_ << " failed with errror code: " << status;
+  }
+  MS_LOG(INFO) << "Clean channel " << channel_name_ << " successfully.";
+}
+
 bool MbufDataHandler::ReceiveAndProcessData(ScopeAclTdtDataset *dataset) {
   aclError status = CALL_ASCEND_API(acltdtReceiveTensor, acl_handle_, dataset->Get(), timeout_);
   if (status != ACL_SUCCESS) {
