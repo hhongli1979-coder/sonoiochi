@@ -44,6 +44,7 @@ namespace pynative {
 enum class RunOpArgsEnum : size_t { PY_PRIM = 0, PY_NAME, PY_INPUTS, PY_ARGS_NUM };
 namespace {
 const std::set<std::string> kVmOperators = {"InsertGradientOf", "StopGradient", "HookBackward", "CellBackwardHook"};
+const char kHookBackward[] = "HookBackward";
 constexpr char kBegin[] = "Begin";
 constexpr char kEnd[] = "End";
 constexpr auto kOpNameCustom = "Custom";
@@ -730,6 +731,7 @@ ValuePtr ForwardExecutor::RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) con
   MS_LOG(DEBUG) << "RunOpInVM start";
   MS_EXCEPTION_IF_NULL(op_run_info);
   op_run_info->run_in_vm = true;
+  op_run_info->op_grad_info->is_vm_grad = true;
   if (op_run_info->requires_grad) {
     for (size_t i = 0; i < op_run_info->input_size; i++) {
       op_run_info->op_grad_info->input_value_grad_type[i] =
@@ -844,7 +846,7 @@ void ForwardExecutor::CreateInputAddressForViewOp(const tensor::BaseTensorPtr &i
   const auto &device_context = runtime::OpRunner::GetDeviceContext(op_run_info->base_op_run_info.device_target);
   MS_EXCEPTION_IF_NULL(device_context);
 
-  // If the address exists means address is not from pool, no need to create adderss repeatedly.
+  // If the address exists means address is not from pool, no need to create address repeatedly.
   // Just copy data.
   if (!is_cpu_address_exist) {
     MS_LOG(DEBUG) << "Input_tensor address is nullptr, need create address.";

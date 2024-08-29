@@ -69,7 +69,7 @@ void SaveForwardTensorForReplace(const ValueNodePtr &value_node, const TensorIdW
 
 tensor::BaseTensorPtr GetTensorFromOutValue(size_t index, const ValuePtr &v) {
   MS_EXCEPTION_IF_NULL(v);
-  // Only one outpout
+  // Only one output
   if (index == kIndex0) {
     if (v->isa<tensor::BaseTensor>()) {
       return v->cast<tensor::BaseTensorPtr>();
@@ -98,7 +98,7 @@ void UpdatePreTensorInfo(const tensor::BaseTensorPtr &new_tensor, const tensor::
   if (device_address == nullptr) {
     return;
   }
-  auto forward = PyNativeAlgo::Common::GetPyNativeExecutor()->forward_executor();
+  auto forward = PyNativeExecutor::forward_executor();
   if (forward->device_target() != kCPUDevice && device_address->GetDeviceType() != device::DeviceType::kCPU) {
     old_tensor->set_device_address(device_address);
     return;

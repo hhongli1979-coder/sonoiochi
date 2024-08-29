@@ -268,7 +268,7 @@ bool IrGrad::KPynativeOp(const GradParamPtr &grad_param) {
     // cppcheck-suppress unreadVariable
     if (MS_UNLIKELY(!ret || outputs.empty())) {
       MS_LOG(DEBUG) << "Expander has no bprop of this prim: " << prim->name();
-      ir_bprop_->BuildCustomBpropCNode(input_node, prim, &outputs);
+      ir_bprop_->BuildCustomOpBpropCNode(input_node, prim, &outputs);
     }
   } else {
     variable_adjoint->set_is_custom_op_variable(true);
@@ -344,7 +344,7 @@ CNodePtr IrGrad::GetBPropCNode(const GradParamPtr &grad_param, const AnfNodePtrL
   bool is_jit_dynamic_shape = grad_param->is_jit_graph && grad_param->use_dynamic_shape_process;
   // Save replace info in first time
   if (!cache_hit && is_jit_dynamic_shape && grad_param->has_added_v) {
-    const auto &jit = PyNativeAlgo::Common::GetPyNativeExecutor()->grad_executor()->jit();
+    const auto &jit = PyNativeExecutor::grad_executor()->jit();
     jit->SaveForwardOutputTensorInfoInBpropGraph(bprop_graph);
   }
 

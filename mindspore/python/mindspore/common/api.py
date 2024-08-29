@@ -1495,6 +1495,27 @@ class _PyNativeExecutor:
         """
         return self._executor.grad(grad, obj, weights, grad_position, *args)
 
+    def process_bprop(self, type, is_recompute, hook_backward_prim, output, internal_params, used_bprop_inputs, *args,
+                      **kwargs):
+        """
+        Process cell bprop.
+
+        Args:
+            type (bool): use for bprop count.
+            is_recompute (bool): is recomputed.
+            hook_backward_prim (primitive): HookBackward prim.
+            output (tensor, tuple[tensor]): output of the cell.
+            internal_params (int): args include weights.
+            used_bprop_inputs (int): args used in bprop.
+            args (tuple): Function or cell input arguments.
+            kwargs (dict): keyword arguments.
+
+        Return:
+            None.
+        """
+        self._executor.process_bprop(type, is_recompute, hook_backward_prim, output, internal_params, used_bprop_inputs,
+                                     *args, *(kwargs.values()))
+
     def clear_res(self):
         """
         Clean resource for _PyNativeExecutor.

@@ -169,9 +169,9 @@ std::pair<bool, FuncGraphPtr> IrBprop::GetBpropGraph(const GradParamPtr &grad_pa
   return std::make_pair(cache_hit, GetBpropGraphFromExpander(grad_param));
 }
 
-void IrBprop::BuildCustomBpropCNode(const CNodePtr &cnode, const PrimitivePtr &prim, std::vector<CNodePtr> *outputs) {
+void IrBprop::BuildCustomOpBpropCNode(const CNodePtr &cnode, const PrimitivePtr &prim, std::vector<CNodePtr> *outputs) {
   MS_EXCEPTION_IF_NULL(prim);
-  MS_LOG(DEBUG) << "Try build custom bprop: " << prim->name();
+  MS_LOG(DEBUG) << "Try build op custom bprop: " << prim->name();
   {
     py::gil_scoped_acquire gil;
     auto prim_py = prim->cast<PrimitivePyPtr>();
@@ -189,33 +189,37 @@ void IrBprop::BuildCustomBpropCNode(const CNodePtr &cnode, const PrimitivePtr &p
     }
     (void)prim_py->SetHookFn(fn, HookType::kCustomOpBprop);
   }
-  BuildBPropCutCNode(cnode, prim, outputs);
+  BuildBPropCutCNode(cnode, prim, outputs, 0, false);
 }
 
 void IrBprop::BuildBPropCutCNode(const CNodePtr &cnode, const PrimitivePtr &prim, std::vector<CNodePtr> *outputs,
                                  size_t weight_size, bool is_need_recompute) {
   MS_EXCEPTION_IF_NULL(prim);
   auto bprop_cut = PyNativeAlgo::AutoGrad::BuildBpropCutPrim(prim, is_need_recompute);
-  size_t origin_input_size = cnode->size() - kOutAndDoutNum - weight_size;
-  // Create gradient outputs cnode
   AnfNodePtrList inputs{NewValueNode(bprop_cut)};
-  if (PyNativeAlgo::Common::IsHookNeedSaveInputs(bprop_cut)) {
+  // Custom op need add input
+  size_t origin_input_size = cnode->size() - kOutAndDoutNum - weight_size;
+  if (bprop_cut->hook_type() == HookType::kCustomOpBprop) {
+    // Add inputs node
     for (size_t i = 1; i < origin_input_size; ++i) {
       (void)inputs.emplace_back(cnode->input(i));
     }
+    // Add output node
     if (!is_need_recompute) {
       // If not recompute, we should add out as bprop input.
       (void)inputs.emplace_back(cnode->input(cnode->size() - kOutAndDoutNum));
     }
   }
-  (void)inputs.emplace_back(cnode->input(cnode->size() - 1));
+  // Add dout cnode
+  inputs.emplace_back(cnode->input(cnode->size() - 1));
   auto bprop_cut_cnode = ad_param_->tape_->FuncGraph::NewCNode(inputs);
+  AddUser(cnode->input(cnode->size() - 1), bprop_cut_cnode, bprop_cut_cnode->size() - 1);
+
   AbstractBasePtrList abs_list;
   // Only add last input dout to user.
-  AddUser(cnode->input(cnode->size() - 1), bprop_cut_cnode, bprop_cut_cnode->size() - 1);
   for (size_t i = 1; i < cnode->size() - kOutAndDoutNum; ++i) {
-    // Input may be parameter, we need add to user map.
-    if (i < origin_input_size && PyNativeAlgo::Common::IsHookNeedSaveInputs(bprop_cut)) {
+    // Input may be parameter, we need adding to user map.
+    if (bprop_cut->hook_type() == HookType::kCustomOpBprop && i < origin_input_size) {
       AddUser(cnode->input(i), bprop_cut_cnode, i);
     }
     auto din = ad_param_->tape_->FuncGraph::NewCNode(
@@ -767,7 +771,7 @@ void IrBprop::GradCNode(const PrimitivePtr &prim, const CNodePtr &cnode, const G
   if (!ret || outputs.empty()) {
     // Get bprop by python custom
     MS_LOG(DEBUG) << "Expander has no bprop of this node: " << input_node->DebugString();
-    BuildCustomBpropCNode(input_node, prim, &outputs);
+    BuildCustomOpBpropCNode(input_node, prim, &outputs);
   }
 
   auto fn = std::make_shared<IrFunctionNode>(ad_param_->tape_, dout);

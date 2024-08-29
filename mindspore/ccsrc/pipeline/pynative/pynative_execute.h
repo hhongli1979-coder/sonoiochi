@@ -60,6 +60,8 @@ class PyNativeExecutor : public std::enable_shared_from_this<PyNativeExecutor> {
   py::object RealRunOp(const py::args &args) const;
   void SetAsyncForGraph(bool flag) const;
   py::object CallConstantFolding(const py::args &args) const;
+  void ProcessBprop(bool type, bool is_recompute, const py::object &op_prim, const py::object &output,
+                    const py::tuple &internal_params, const py::tuple &used_bprop_inputs, const py::args &args) const;
   bool grad_flag() const;
   void set_grad_flag(bool flag) const;
   bool enable_grad() const;
