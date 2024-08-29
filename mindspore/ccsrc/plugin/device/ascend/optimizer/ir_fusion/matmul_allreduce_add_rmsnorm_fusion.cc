@@ -32,7 +32,7 @@
 #include "mindspore/ops/infer/ops_func_impl/matmul_allreduce_addrmsnorm.h"
 #include "plugin/device/ascend/optimizer/common/gllo_utils.h"
 #include "ops_utils/op_utils.h"
-#include "mindspore/core/ir/anf.h"
+#include "ir/anf.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 
 
