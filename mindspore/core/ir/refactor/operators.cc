@@ -9,7 +9,9 @@ namespace mindspore {
 namespace ops {
 tensor::MsTensor add_Tensor::add(const tensor::MsTensor &self, const tensor::MsTensor &other) {
   MS_LOG(DEBUG) << "call mindspore::ops::add_Tensor::add";
-  return AddOp::GetCallFun(AddOp::GetDispatchKey())(self, other);
+  return {std::make_shared<tensor::BaseTensor>()};
+  // TODO: register ascend kernel.
+  // return AddOp::GetCallFun(AddOp::GetDispatchKey())(self, other);
 }
 }
 }

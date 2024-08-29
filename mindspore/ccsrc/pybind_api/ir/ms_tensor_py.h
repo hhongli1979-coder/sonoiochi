@@ -25,7 +25,7 @@ class MsTensorPy final {
 
   // New MsTensorPy and init c_tensor_;
 
-  MsTensorPy add(const MsTensorPy &other);
+  py::object add(const MsTensorPy &other);
 
  private:
   std::unique_ptr<MsTensor> c_tensor_;
