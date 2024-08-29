@@ -525,6 +525,9 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
     }
     return iter->second;
   }
+  void AddToTupleBackendFrontAnfIndexMap(const AnfNodePtr &back_node, const AnfWithOutIndex &front_node) {
+    tuple_backend_front_anf_index_map_[back_node] = front_node;
+  }
   const HashMap<AnfNodePtr, AnfWithOutIndex> &InternalParameterToFrontNodeMap() const {
     return internal_parameter_to_front_node_map_;
   }
@@ -711,11 +714,14 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   // Whether this graph contains kernel which need user data.
   bool has_kernel_need_user_data_{false};
 
+  // Whether this graph could be executed as kbk graph mode which disable kernel actor message mechanism.
+  // Note: Will be deleted in the future, after runtime refactor for kbk finish.
   bool enable_kbk_sub_graph_execute_{true};
 
   bool is_from_cache_{false};
   std::vector<AnfNodePtr> root_weights_;
 };
-using KernelGraphPtr = std::shared_ptr<session::KernelGraph>;
 }  // namespace session
+using KernelGraphPtr = std::shared_ptr<session::KernelGraph>;
+}  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_BACKEND_SESSION_KERNEL_GRAPH_H

@@ -435,26 +435,6 @@ GraphId CompileAnyTypeInputGraph(const KernelGraphPtr &graph, const AnfNodePtrLi
   DeviceAddressUtils::CreateGraphOutputDeviceAddress(device_context, graph);
   return graph->graph_id();
 }
-
-void RecursiveSetRunMode(const KernelGraphPtr &graph, std::set<KernelGraphPtr> *memo) {
-  if (memo->find(graph) != memo->end()) {
-    return;
-  }
-  memo->insert(graph);
-  MS_LOG(INFO) << "Kernel graph: " << graph->ToString()
-               << ", set run mode:" << device::run_mode_to_name_map.at(graph->RunMode());
-  for (auto &child_graph : graph->child_graph_order()) {
-    auto child_graph_ptr = child_graph.lock();
-    MS_EXCEPTION_IF_NULL(child_graph_ptr);
-    auto run_mode = graph->RunMode();
-    if (run_mode == device::RunMode::kHybridMode && child_graph_ptr->need_inline()) {
-      child_graph_ptr->set_run_mode(device::RunMode::kGraphMode);
-    } else {
-      child_graph_ptr->set_run_mode(run_mode);
-    }
-    RecursiveSetRunMode(child_graph_ptr, memo);
-  }
-}
 }  // namespace
 
 GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment,
