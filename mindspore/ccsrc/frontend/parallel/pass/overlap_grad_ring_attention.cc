@@ -459,6 +459,74 @@ void GetCommInfo(int64_t *send_rank_id, int64_t *recv_rank_id, std::shared_ptr<O
   (*recv_rank_id) = rankList[((*pos) + 1) % rankList.size()];
   (*send_rank_id) = rankList[((*pos) + rankList.size() - 1) % rankList.size()];
 }
+
+void CreateCommForRAGrad(const FuncGraphPtr &graph, const CNodePtr &pre_grad_recv_kv_node,
+                         const CNodePtr &pre_grad_send_kv_node, const CNodePtr &last_fa_grad, const CNodePtr &loss_node,
+                         int64_t pos, int64_t send_rank_id, int64_t recv_rank_id, const Shape &neigh_shape,
+                         TypeId output_type_id, CNodePtr *grad_fa_node, CNodePtr *grad_recv_node,
+                         CNodePtr *grad_send_node, AnfNodePtr *send_node, AnfNodePtr *recv_node) {
+  auto manager = graph->manager();
+  auto kv_split = NewSplitNode(pre_grad_recv_kv_node, kIndex0, kIndex2);
+  auto key_node = NewTupleGetItemNode(kv_split, kIndex0);
+  auto value_node = NewTupleGetItemNode(kv_split, kIndex1);
+  std::vector<AnfNodePtr> kv_nodes = {key_node, value_node};
+  auto kv_tuple = NewMakeTupleNode(kv_nodes);
+  auto kv_concat = NewConcatNode(kv_tuple, 0);
+
+  key_node = CreateDepend(key_node, last_fa_grad, *grad_send_node);  // cur fa wait pre fa
+  kv_concat = CreateDepend(kv_concat, last_fa_grad, kv_concat);
+  if (pos % kIndex2 == 0) {
+    kv_concat = CreateDepend(kv_concat, *grad_recv_node, *grad_send_node);
+    *send_node = NewSendNode(CreateDepend(kv_concat, pre_grad_recv_kv_node, *grad_send_node), 0, send_rank_id,
+                             neigh_shape, output_type_id, g_device_manager->world_group());
+    *recv_node =
+      NewReceiveNode(*send_node, 0, recv_rank_id, neigh_shape, output_type_id, g_device_manager->world_group());
+    auto grad_send_input = (*grad_send_node)->input(1);
+    grad_send_input = CreateDepend(grad_send_input, pre_grad_recv_kv_node, *grad_send_node);
+    grad_send_input = CreateDepend(grad_send_input, loss_node, *grad_send_node);
+    manager->SetEdge(*grad_send_node, 1, grad_send_input);
+    WaitForAllInputs(grad_send_node, grad_fa_node, graph);
+    WaitForAllInputs(grad_fa_node, grad_send_node, graph);
+
+    // ensure grad split which is output of receive(grad send) sort after fa
+    manager->Replace(*grad_send_node, CreateDepend(*grad_send_node, *grad_fa_node, *grad_send_node));
+
+    auto grad_recv_input = (*grad_recv_node)->input(1);
+    manager->SetEdge(*grad_recv_node, 1, CreateDepend(grad_recv_input, *grad_send_node, *grad_recv_node));
+
+    // ensure fa sort after current grad send/recv
+    key_node = CreateDepend(key_node, *grad_recv_node, *grad_recv_node);
+    manager->SetEdge(*grad_fa_node, kIndex2, key_node);
+    manager->SetEdge(*grad_fa_node, kIndex3, value_node);
+
+    manager->Replace(*grad_fa_node, CreateDepend(*grad_fa_node, *grad_recv_node, *grad_fa_node));
+  } else {
+    kv_concat = CreateDepend(kv_concat, *grad_send_node, *grad_send_node);
+    *recv_node = NewReceiveNode(CreateDepend(kv_concat, pre_grad_send_kv_node, kv_concat), 0, recv_rank_id, neigh_shape,
+                                output_type_id, g_device_manager->world_group());
+    *send_node = NewSendNode(CreateDepend(kv_concat, *recv_node, kv_concat), 0, send_rank_id, neigh_shape,
+                             output_type_id, g_device_manager->world_group());
+    auto grad_recv_input = (*grad_recv_node)->input(1);
+    grad_recv_input = CreateDepend(grad_recv_input, pre_grad_send_kv_node, *grad_recv_node);
+    grad_recv_input = CreateDepend(grad_recv_input, loss_node, *grad_recv_node);
+    manager->SetEdge(*grad_recv_node, 1, grad_recv_input);
+    WaitForAllInputs(grad_recv_node, grad_fa_node, graph);
+    WaitForAllInputs(grad_fa_node, grad_recv_node, graph);
+
+    // ensure grad split which is output of receive(grad send) sort after fa
+    manager->Replace(*grad_send_node, CreateDepend(*grad_send_node, *grad_fa_node, *grad_send_node));
+
+    auto grad_send_input = (*grad_send_node)->input(1);
+    manager->SetEdge(*grad_send_node, 1, CreateDepend(grad_send_input, *grad_recv_node, *grad_send_node));
+
+    // ensure fa sort after current grad send/recv
+    key_node = CreateDepend(key_node, *grad_send_node, *grad_send_node);
+    manager->SetEdge(*grad_fa_node, kIndex2, key_node);
+    manager->SetEdge(*grad_fa_node, kIndex3, value_node);
+
+    manager->Replace(*grad_fa_node, CreateDepend(*grad_fa_node, *grad_send_node, *grad_fa_node));
+  }
+}
 }  // namespace
 
 void DynOverlapGradRingAttention(const FuncGraphPtr &graph) {
@@ -582,90 +650,35 @@ void StaticOverlapGradRingAttention(const FuncGraphPtr &graph) {
 
   for (auto it = grad_fa_map.rbegin(); it != grad_fa_map.rend(); ++it) {
     auto grad_fa_node = it->second->cast<CNodePtr>();
-    CNodePtr grad_recv_node = nullptr, grad_send_node = nullptr;
+    auto output_type_id = common::AnfAlgo::GetOutputInferDataType(grad_fa_node, kIndex3);
+    auto new_str = GetNewStr(it->first);
+
+    CNodePtr grad_recv_node;
+    CNodePtr grad_send_node;
     if (grad_recv_map.find(it->first) != grad_recv_map.end() && grad_send_map.find(it->first) != grad_send_map.end()) {
       grad_recv_node = grad_recv_map.at(it->first)->cast<CNodePtr>();
       grad_send_node = grad_send_map.at(it->first)->cast<CNodePtr>();
     }
 
-    CNodePtr pre_grad_recv_node = nullptr, pre_grad_send_node = nullptr;
-    auto new_str = GetNewStr(it->first);
-    GetPreNode(&pre_grad_recv_node, &pre_grad_send_node, new_str, &grad_recv_map, &grad_send_map);
-
-    auto output_type_id = common::AnfAlgo::GetOutputInferDataType(grad_fa_node, kIndex3);
     if (grad_recv_node == nullptr || grad_send_node == nullptr) {
       GradFirstStepCommKV(it->first, &fa_map, graph, &grad_fa_node, pos, send_rank_id, recv_rank_id, neigh_shape,
                           output_type_id, &grad_send_kv_map, &grad_recv_kv_map);
       continue;
     }
-    CNodePtr pre_grad_recv_kv_node, pre_grad_send_kv_node, key_node, value_node;
+
+    CNodePtr pre_grad_recv_kv_node;
+    CNodePtr pre_grad_send_kv_node;
     GetPreNode(&pre_grad_recv_kv_node, &pre_grad_send_kv_node, new_str, &grad_recv_kv_map, &grad_send_kv_map);
+    auto pre_fa_grad = grad_fa_map.at(new_str)->cast<CNodePtr>();
 
-    auto kv_split = NewSplitNode(pre_grad_recv_kv_node, kIndex0, kIndex2);
-    key_node = NewTupleGetItemNode(kv_split, kIndex0);
-    value_node = NewTupleGetItemNode(kv_split, kIndex1);
-    std::vector<AnfNodePtr> kv_nodes = {key_node, value_node};
-    auto kv_tuple = NewMakeTupleNode(kv_nodes);
-    auto kv_concat = NewConcatNode(kv_tuple, 0);
-    key_node = CreateDepend(key_node, grad_fa_map.at(new_str)->cast<CNodePtr>(), grad_send_node);
-
-    manager->SetEdge(grad_fa_node, 2, key_node);
-    manager->SetEdge(grad_fa_node, 3, value_node);
-    AnfNodePtr send_node, recv_node;
-    if (pos % kIndex2 == 0) {
-      CNodePtr last_fa_grad = grad_fa_map.at(new_str)->cast<CNodePtr>();
-      kv_concat = CreateDepend(kv_concat, last_fa_grad, kv_concat);
-      kv_concat = CreateDepend(kv_concat, grad_recv_node, grad_send_node);
-
-      send_node = NewSendNode(CreateDepend(kv_concat, pre_grad_recv_kv_node, grad_send_node), 0, send_rank_id,
-                              neigh_shape, output_type_id, g_device_manager->world_group());
-      recv_node =
-        NewReceiveNode(send_node, 0, recv_rank_id, neigh_shape, output_type_id, g_device_manager->world_group());
-      auto grad_send_input = grad_send_node->input(1);
-      grad_send_input = CreateDepend(grad_send_input, pre_grad_recv_kv_node, grad_send_node);
-      grad_send_input = CreateDepend(grad_send_input, loss_node, grad_send_node);
-      manager->SetEdge(grad_send_node, 1, grad_send_input);
-      WaitForAllInputs(&grad_send_node, &grad_fa_node, graph);
-      WaitForAllInputs(&grad_fa_node, &grad_send_node, graph);
-
-      if (pre_grad_recv_node != nullptr) {
-        auto grad_send_input_new = grad_send_node->input(1);
-        manager->SetEdge(grad_send_node, 1, CreateDepend(grad_send_input_new, pre_grad_recv_node, grad_send_node));
-      }
-
-      auto grad_recv_input = grad_recv_node->input(1);
-      manager->SetEdge(grad_recv_node, 1, CreateDepend(grad_recv_input, grad_send_node, grad_recv_node));
-
-      manager->Replace(grad_recv_node, CreateDepend(grad_recv_node, grad_fa_node, grad_recv_node));
-
-      std::vector<AnfNodePtr> depend3_inputs{NewValueNode(prim::kPrimDepend), grad_fa_node, grad_recv_node};
-      manager->Replace(grad_fa_node, CreateDepend(grad_fa_node, grad_recv_node, grad_fa_node));
-    } else {
-      kv_concat = CreateDepend(kv_concat, grad_send_node, grad_send_node);
-      recv_node = NewReceiveNode(CreateDepend(kv_concat, pre_grad_send_kv_node, kv_concat), 0, recv_rank_id,
-                                 neigh_shape, output_type_id, g_device_manager->world_group());
-      send_node = NewSendNode(CreateDepend(kv_concat, recv_node, kv_concat), 0, send_rank_id, neigh_shape,
-                              output_type_id, g_device_manager->world_group());
-      auto grad_recv_input = grad_recv_node->input(1);
-      grad_recv_input = CreateDepend(grad_recv_input, pre_grad_send_kv_node, grad_recv_node);
-      grad_recv_input = CreateDepend(grad_recv_input, loss_node, grad_recv_node);
-      manager->SetEdge(grad_recv_node, 1, grad_recv_input);
-      WaitForAllInputs(&grad_recv_node, &grad_fa_node, graph);
-      WaitForAllInputs(&grad_fa_node, &grad_recv_node, graph);
-      if (pre_grad_send_node != nullptr) {
-        auto grad_recv_input_new = grad_recv_node->input(1);
-        manager->SetEdge(grad_recv_node, 1, CreateDepend(grad_recv_input_new, pre_grad_send_node, grad_recv_node));
-      }
-
-      auto grad_send_input = grad_send_node->input(1);
-      manager->SetEdge(grad_send_node, 1, CreateDepend(grad_send_input, grad_recv_node, grad_send_node));
-
-      manager->Replace(grad_send_node, CreateDepend(grad_send_node, grad_fa_node, grad_send_node));
-
-      manager->Replace(grad_fa_node, CreateDepend(grad_fa_node, grad_send_node, grad_fa_node));
-    }
+    AnfNodePtr send_node;
+    AnfNodePtr recv_node;
+    CreateCommForRAGrad(graph, pre_grad_recv_kv_node, pre_grad_send_kv_node, pre_fa_grad, loss_node, pos, send_rank_id,
+                        recv_rank_id, neigh_shape, output_type_id, &grad_fa_node, &grad_recv_node, &grad_send_node,
+                        &send_node, &recv_node);
     common::AnfAlgo::SetNodeAttr(RING_ATTENTION_INDEX, MakeValue<std::string>(it->first + "grad"), send_node);
     common::AnfAlgo::SetNodeAttr(RING_ATTENTION_INDEX, MakeValue<std::string>(it->first + "grad"), recv_node);
+
     if (!IsFwdBeginningNode(it->first)) {
       grad_send_kv_map.insert({it->first, send_node});
       grad_recv_kv_map.insert({it->first, recv_node});
