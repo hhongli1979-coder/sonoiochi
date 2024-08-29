@@ -38,6 +38,8 @@ void RegMsContext(const py::module *m);
 void RegSecurity(py::module *m);
 void RegForkUtils(py::module *m);
 void RegRandomSeededGenerator(py::module *m);
+void RegSendRecv(py::module *m);
+void RegCleanTdtChannel(py::module *m);
 
 namespace hal {
 void RegStream(py::module *m);
