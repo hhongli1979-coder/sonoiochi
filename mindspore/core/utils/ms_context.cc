@@ -705,12 +705,7 @@ inline std::string SetToString(const std::set<std::string> &kernel_list) {
 void MsContext::SetMsInternalEnableCustomKernelList() {
   const std::string kDefaultEnabledOpList =
     "MatMul,RmsNorm,Add,Sub,FlashAttentionScore,PagedAttention,AddRmsNorm,AddLayerNorm,MatMulAllReduce,"
-<<<<<<< HEAD
     "InferenceMatmulSplit,AddRmsNormQuantV2,InferenceSwiGLU,QbmmAllReduceAdd,QbmmAdd,MatmulAllReduceAddRmsNorm";
-=======
-    "InferenceMatmulSplit,AddRmsNormQuantV2,InferenceSwiGLU,QbmmAllReduceAdd,QbmmAdd";
-  const std::string k310pDefaultEnabledOpList = "QbmmAllReduceAdd,QbmmAdd";
->>>>>>> 7df63f05e6eb03a57415aa0f2ea3df0ccd7d5877
   auto internal_op_boost_env = common::GetEnv("MS_ENABLE_INTERNAL_BOOST");
   bool is_enable_internal_op = true;
   bool is_310p = ascend_soc_version() == "ascend310p";
