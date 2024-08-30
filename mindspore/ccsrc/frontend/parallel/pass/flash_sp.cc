@@ -1676,15 +1676,32 @@ bool FlashSPSendRecvNodeAttach(const FuncGraphPtr &root, const opt::OptimizerPtr
     } else {
       origin_index = GetValue<std::string>(forward_cnode->GetPrimalAttr(FLASH_INDEX));
     }
-    MS_LOG(INFO) << "origin_index:" << origin_index<<",forward_cnode:"<< forward_cnode>DebugString();
+    MS_LOG(INFO) << "origin_index:" << origin_index;
     if (IsPrimitiveCNode(forward_cnode, prim::kPrimFlashAttentionScore)) {
-      auto fa_bprop_get_item = GetDoutGetItemByFuncGraphNode(node, node_users_map);
-      MS_EXCEPTION_IF_NULL(fa_bprop_get_item);
+      // auto fa_bprop_get_item = GetDoutGetItemByFuncGraphNode(node, node_users_map);
+      // MS_EXCEPTION_IF_NULL(fa_bprop_get_item);
       if (GetStepIndex(origin_index) == 0) {
-        MS_LOG(INFO) << "Find the fa bprop getitem node to attached: " << fa_bprop_get_item->DebugString()
-                     << ", the relative forward node: " << forward_cnode->DebugString();
+        // MS_LOG(INFO) << "Find the fa bprop getitem node to attached: " << fa_bprop_get_item->DebugString()
+        //              << ", the relative forward node: " << forward_cnode->DebugString();
         int fa_index = GetFaIndex(origin_index);
-        index_fa_bprop_getitem_map.insert({fa_index, fa_bprop_get_item});
+        // 拿到fa的输入
+        auto cnode_input_q_get = cnode->input(1)->cast<CNodePtr>();
+        if (!IsPrimitiveCNode(cnode_input_q_get, prim::kPrimTupleGetItem)) {
+            continue;
+        }
+        auto index = GetTupleGetItemIndex(cnode_input_q_get);
+        if (index == 0) {
+          auto cnode_input_graph_node= cnode_input_q_get->input(1)->cast<CNodePtr>();
+          if (!IsValueNode<FuncGraph>(cnode_input_graph_node->input(0))) {
+            continue;
+          }
+          auto fa_input1_bprop_get_item = GetDoutGetItemByFuncGraphNode(cnode_input_graph_node, node_users_map);
+          MS_EXCEPTION_IF_NULL(fa_input1_bprop_get_item);
+          index_fa_bprop_getitem_map.insert({fa_index, fa_input1_bprop_get_item});
+        }
+        // 拿到fa的输入
+
+        // index_fa_bprop_getitem_map.insert({fa_index, fa_bprop_get_item});
       }
       continue;
     }
