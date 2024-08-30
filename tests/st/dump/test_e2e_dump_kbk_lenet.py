@@ -122,7 +122,7 @@ def run_trans_flag(test_name):
         dump_data_path = os.path.join(dump_path, 'rank_0', 'Net', '0', '0')
         assert os.path.exists(dump_data_path)
         if test_name == "test_e2e_dump_trans_true":
-            output_name = "BiasAdd.Default_fc3-Dense_BiasAdd-op5.0.0.*.output.0.DefaultFormat.npy"
+            output_name = "BiasAdd.Default_fc3-Dense_BiasAdd-op5.0.0.*.output.0.DefaultFormat.*.npy"
             output_path = glob.glob(os.path.join(dump_data_path, output_name))[0]
             real_path = os.path.realpath(output_path)
             output = np.load(real_path)
@@ -131,7 +131,7 @@ def run_trans_flag(test_name):
         del os.environ['MINDSPORE_DUMP_CONFIG']
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 @security_off_wrap
 def test_ascend_kernel_by_kernel_lenet():
     """
