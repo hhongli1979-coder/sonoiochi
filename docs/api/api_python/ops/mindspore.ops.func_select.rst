@@ -3,7 +3,7 @@ mindspore.ops.select
 
 .. py:function:: mindspore.ops.select(condition, input, other)
 
-    根据条件判断Tensor中的元素的值，来决定输出中的相应元素是从 `input` （如果元素值为True）还是从 `other` （如果元素值为False）中选择。
+    根据条件判断Tensor中的元素的值，来决定输出中的相应元素是从 `input` （如果元素值为True）还是从 `other` （如果元素值为False）中选择。具体计算过程可以参考 `前向模式自动微分 <https://www.mindspore.cn/docs/zh-CN/r2.3.1/design/programming_paradigm.html#%E5%89%8D%E5%90%91%E8%87%AA%E5%8A%A8%E5%BE%AE%E5%88%86>`。
 
     该算法可以被定义为：
 
@@ -18,10 +18,10 @@ mindspore.ops.select
         - **condition** (Tensor[bool]) - 条件Tensor，决定选择哪一个元素，shape是 :math:`(x_1, x_2, ..., x_N, ..., x_R)`。
         - **input** (Union[Tensor, int, float]) - 第一个被选择的Tensor或者数字。
           如果input是一个Tensor，那么shape是或者可以被广播为 :math:`(x_1, x_2, ..., x_N, ..., x_R)`。
-          如果input是int或者float，那么将会被转化为int32或者float32类型，并且被广播为与y相同的shape。x和y中至少要有一个Tensor。
+          如果input是int或者float，那么将会被转化为int32或者float32类型，并且被广播为与y相同的shape。input和other中至少要有一个Tensor。
         - **other** (Union[Tensor, int, float]) - 第二个被选择的Tensor或者数字。
           如果other是一个Tensor，那么shape是或者可以被广播为 :math:`(x_1, x_2, ..., x_N, ..., x_R)`。
-          如果other是int或者float，那么将会被转化为int32或者float32类型，并且被广播为与x相同的shape。x和y中至少要有一个Tensor。
+          如果other是int或者float，那么将会被转化为int32或者float32类型，并且被广播为与x相同的shape。input和other中至少要有一个Tensor。
 
     返回：
         Tensor，与 `condition` 的shape相同。

@@ -2,7 +2,7 @@ select:
     description: |
         The conditional tensor determines whether the corresponding element in the output must be
         selected from `input` (if True) or `other` (if False) based on the value of each
-        element.
+        element. The calculation process can be referred to: [forward-mode differentiation](https://www.mindspore.cn/docs/en/master/design/programming_paradigm.html#forward-mode-ad)
 
         It can be defined as:
 
