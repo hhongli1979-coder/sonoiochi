@@ -30,6 +30,7 @@
 namespace mindspore {
 namespace parallel {
 bool SetFlashSP(const FuncGraphPtr &func_graph);
+bool FlashSPSendRecvNodeAttach(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer);
 
 class FlashSPInfo {
  public:
