@@ -551,8 +551,7 @@ void ClonePackedExpertScaledCompGraph(const std::vector<CNodePtr> &old_cnodes,
                                       const std::vector<std::vector<AnfNodePtr>> &split_load_nodes, size_t branch_idx,
                                       const AnfNodePtr &input_node, size_t scale_factor,
                                       std::vector<AnfNodePtr> *new_nodes, std::vector<AnfNodePtr> *allgather_nodes,
-                                      AnfNodePtr last_batchmatmul_node,
-                                      const std::vector<AnfNodePtr> &back_matmul_compute_branches,
+                                      std::vector<AnfNodePtr> *back_matmul_compute_branches,
                                       std::vector<CNodePtr> *first_split_comm_branches) {
   mindspore::HashMap<CNodePtr, CNodePtr> cnode_map;
   auto input_cnode = input_node->cast<CNodePtr>();
@@ -563,6 +562,7 @@ void ClonePackedExpertScaledCompGraph(const std::vector<CNodePtr> &old_cnodes,
   size_t reshape_cnt = 0;
   size_t load_cnode_cnt = 0;
   CNodePtr first_split = nullptr;
+  AnfNodePtr last_batchmatmul_node = nullptr;
 
   for (size_t i = 0; i < old_cnodes.size(); i++) {
     CNodePtr new_cnode;
@@ -585,10 +585,10 @@ void ClonePackedExpertScaledCompGraph(const std::vector<CNodePtr> &old_cnodes,
       allgather_nodes->push_back(new_cnode);
     }
 
-    if (!back_matmul_compute_branches.empty() && IsPrimitiveCNode(new_cnode, prim::kPrimSplit)) {
+    if (!back_matmul_compute_branches->empty() && IsPrimitiveCNode(new_cnode, prim::kPrimSplit)) {
       if (first_split == nullptr) {
         first_split = new_cnode;
-        new_cnode = CreateDependNode(new_cnode, back_matmul_compute_branches.back());
+        new_cnode = CreateDependNode(new_cnode, back_matmul_compute_branches->back());
         first_split_comm_branches->push_back(first_split);
       }
     }
@@ -601,6 +601,7 @@ void ClonePackedExpertScaledCompGraph(const std::vector<CNodePtr> &old_cnodes,
     cnode_map[cnode] = new_cnode;
     new_nodes->push_back(new_cnode);
   }
+  back_matmul_compute_branches->push_back(last_batchmatmul_node);
 }
 
 CNodePtr CreateReplaceGraph(const FuncGraphManagerPtr &manager, const std::vector<CNodePtr> &origin_nodes_topological,
@@ -651,12 +652,9 @@ CNodePtr CreateReplaceGraph(const FuncGraphManagerPtr &manager, const std::vecto
     front_all2all_comm_branches.push_back(front_packed_expert_all2all);
 
     std::vector<AnfNodePtr> new_comp_nodes;
-    AnfNodePtr last_batchmatmul_node = nullptr;
     ClonePackedExpertScaledCompGraph(old_comp_cnodes, split_load_nodes, LongToSize(i), front_packed_expert_all2all,
                                      split_packed_expert_num, &new_comp_nodes, &allgather_comm_branches,
-                                     last_batchmatmul_node, back_matmul_compute_branches, &first_split_comm_branches);
-
-    back_matmul_compute_branches.push_back(last_batchmatmul_node);
+                                     &back_matmul_compute_branches, &first_split_comm_branches);
 
     auto back_packed_expert_all2all =
       CloneBackAlltoAllNode(back_alltoall, new_comp_nodes.back(), split_packed_expert_num);
