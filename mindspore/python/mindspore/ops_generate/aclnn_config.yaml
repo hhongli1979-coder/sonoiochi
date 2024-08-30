@@ -107,7 +107,7 @@ LogSoftmaxGrad: 'aclnnLogSoftmaxBackward'
 # 15
 
 # 16
-
+InplaceIndexPut: 'aclnnIndexPutImpl'
 # 17
 
 # 18
