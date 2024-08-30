@@ -205,34 +205,27 @@ AnfNodePtr MatMulAllReduceFusion::CreateMatMulAllReduceNode(const FuncGraphPtr &
 const AnfNodePtr MatMulAllReduceFusion::Process(const mindspore::FuncGraphPtr &func_graph,
                                                 const mindspore::AnfNodePtr &node,
                                                 const mindspore::EquivPtr &equiv) const {
-  if (isKbkAclnnMode()) {
-    const std::string mc2_conf = common::GetRunTimeConfigValue(common::kMC2Conf);
-    const std::set<std::string> validFusionModes = {
-      kKbKMC2NotFusion,
-      kKbKMC2FusionForward,
-      kKbKMC2FusionBackend,
-      kKbKMC2FusionFull,
-    };
-    if (mc2_conf == kKbKMC2NotFusion || mc2_conf.empty()) {
-      MS_LOG(DEBUG) << "In kbk mode, MC2 fusion level is " << kKbKMC2NotFusion << " or empty, not enable fusion.";
+  if (IsKbkAclnnMode()) {
+    auto ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
+    auto mc2_fusion_level = ms_context->get_param<int>(MS_CTX_COMPUTE_COMMUNICATE_FUSION_LEVEL);
+    if (mc2_fusion_level != kMC2NotFusion && mc2_fusion_level != kMC2FusionForward &&
+        mc2_fusion_level != kMC2FusionBackward && mc2_fusion_level != kMC2FusionFull) {
+      MS_LOG(DEBUG) << "In KBK mode MC2 fusion level is " << mc2_fusion_level << ", only support 0, 1, 2, 3.";
+      return nullptr;
+    }
+    if (mc2_fusion_level == kMC2NotFusion) {
+      MS_LOG(DEBUG) << "MC2 fusion level is 0, not enable fusion.";
       return nullptr;
     }
 
-    if (validFusionModes.find(mc2_conf) == validFusionModes.end()) {
-      MS_LOG(DEBUG) << "In kbk mode, MC2 fusion level is " << mc2_conf << ", not enable fusion.";
+    if (mc2_fusion_level == kMC2FusionForward && !IsForwardNode(node)) {
+      MS_LOG(DEBUG) << "MC2 fusion level is " << kMC2FusionForward << ", only apply to forward node. Skip node "
+                    << node->fullname_with_scope();
       return nullptr;
     }
-
-    if (mc2_conf == kKbKMC2FusionForward && !IsForwardNode(node)) {
-      MS_LOG(DEBUG) << "In kbk mode, MC2 fusion level is " << kKbKMC2FusionForward
-                    << ", only apply to forward node. Skip node " << node->fullname_with_scope();
-      return nullptr;
-    }
-
-    if (mc2_conf == kKbKMC2FusionBackend && !(IsBpropNode(node) || IsRecomputeNode(node))) {
-      MS_LOG(DEBUG) << "In kbk mode, MC2 fusion level is " << kKbKMC2FusionBackend
-                    << ", only apply to bprop and recompute node. "
-                       "Skip node "
+    if (mc2_fusion_level == kMC2FusionBackward && !(IsBpropNode(node) || IsRecomputeNode(node))) {
+      MS_LOG(DEBUG) << "MC2 fusion level is " << kMC2FusionBackward << ", only apply to backward node. Skip node "
                     << node->fullname_with_scope();
       return nullptr;
     }
