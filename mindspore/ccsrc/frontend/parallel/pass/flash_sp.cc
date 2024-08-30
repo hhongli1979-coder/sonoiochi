@@ -1567,6 +1567,69 @@ static bool NeedRASendRecvAttach(const FuncGraphManagerPtr &manager) {
   return true;
 }
 
+static int GetFaIndex(const std::string ring_attention_index) {
+  size_t underscore_pos = ring_attention_index.find('_');
+  if (underscore_pos == std::string::npos) {
+    MS_LOG(EXCEPTION) << "Flash_Index ERROR";
+  }
+
+  std::string first_number_str = ring_attention_index.substr(0, underscore_pos);
+  return std::stoi(first_number_str);
+}
+
+static int GetStepIndex(const std::string ring_attention_index) {
+  size_t underscore_pos = ring_attention_index.find('_');
+  if (underscore_pos == std::string::npos) {
+    MS_LOG(EXCEPTION) << "Flash_Index ERROR";
+  }
+  std::string second_number_str = ring_attention_index.substr(underscore_pos + 1);
+  return std::stoi(second_number_str);
+}
+
+// Get the bprop subgraph node used in the main grad graph, by the FuncGraphPtr node which contains forward node and
+// bprop subgraph.
+static AnfNodePtr GetDoutGetItemByFuncGraphNode(const AnfNodePtr &node, const NodeUsersMap &node_users_map) {
+  auto call_node_users = node_users_map.at(node);
+  CNodePtr usr_node;
+  for (auto &node_user_pair : call_node_users) {
+    auto node_usr = node_user_pair.first->cast<CNodePtr>();
+    if (!IsPrimitiveCNode(node_usr, prim::kPrimTupleGetItem)) {
+      continue;
+    }
+    auto index = GetTupleGetItemIndex(node_usr);
+    if (index == 1) {
+      usr_node = node_usr;
+    }
+  }
+  if (usr_node == nullptr || !IsPrimitiveCNode(usr_node, prim::kPrimTupleGetItem)) {
+    return nullptr;
+  }
+  auto get_item_usrs = node_users_map.at(usr_node);
+  if (get_item_usrs.size() == 0) {
+    return nullptr;
+  } else if (get_item_usrs.size() != 1) {
+    MS_LOG(WARNING) << "Get Multi grad usrs. Use first.";
+  }
+  // Get the bprop subgraph node used in the main grad graph.
+  auto bprop_node = get_item_usrs.begin()->first;
+  auto bprop_users = node_users_map.at(bprop_node);
+  if (bprop_users.size() == 0) {
+    return nullptr;
+  } else {
+    for (auto &bprop_user_pair : bprop_users) {
+      auto bprop_usr = bprop_user_pair.first->cast<CNodePtr>();
+      if (!IsPrimitiveCNode(bprop_usr, prim::kPrimTupleGetItem)) {
+        continue;
+      }
+      auto index = GetTupleGetItemIndex(bprop_usr);
+      if (index == 1) {
+        return bprop_usr;
+      }
+    }
+  }
+  return nullptr;
+}
+
 bool FlashSPSendRecvNodeAttach(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) {
   if (root->has_flag(FLASH_SP_SEND_RECV_HAS_ATTACHED)) {
     return false;
@@ -1581,9 +1644,12 @@ bool FlashSPSendRecvNodeAttach(const FuncGraphPtr &root, const opt::OptimizerPtr
   MS_EXCEPTION_IF_NULL(ret_after);
   auto all_nodes = DeepScopedGraphSearch(ret_after);
   const auto &node_users_map = manager->node_users();
-  std::vector<AnfNodePtr> make_tuple_input = {NewValueNode(prim::kPrimMakeTuple)};
+  // std::vector<AnfNodePtr> make_tuple_input = {NewValueNode(prim::kPrimMakeTuple)};
   FuncGraphPtr main_graph;
   FuncGraphPtr grad_graph;
+  std::map<int, AnfNodePtr> index_fa_bprop_getitem_map;
+  std::map<int, std::vector<AnfNodePtr>> index_make_tuple_input_map;
+
   for (auto &node : all_nodes) {
     if (!node->isa<CNode>()) {
       continue;
@@ -1599,76 +1665,92 @@ bool FlashSPSendRecvNodeAttach(const FuncGraphPtr &root, const opt::OptimizerPtr
       continue;
     }
     auto output_tuple_cnode = sub_graph_output->cast<CNodePtr>();
-    auto forward_comm_cnode = output_tuple_cnode->input(1)->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(forward_comm_cnode);
-    if (!IsPrimitiveCNode(forward_comm_cnode, prim::kPrimReceive) &&
-        !IsPrimitiveCNode(forward_comm_cnode, prim::kPrimSend)) {  // Forward_op in subgraph is Recv
+    auto forward_cnode = output_tuple_cnode->input(1)->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(forward_cnode);
+    std::string origin_index;
+    if (!forward_cnode->HasPrimalAttr(RING_ATTENTION_INDEX) && !forward_cnode->HasPrimalAttr(FLASH_INDEX)) {
       continue;
     }
-    if (!forward_comm_cnode->HasPrimalAttr(RING_ATTENTION_INDEX) && !forward_comm_cnode->HasPrimalAttr(FLASH_INDEX)) {
-      continue;
-    }
-    MS_LOG(INFO) << "Start to Handle the RA/FlashSP Send/Recv grad attaching for: "
-                 << forward_comm_cnode->DebugString();
-    auto call_node_users = node_users_map.at(node);
-    CNodePtr usr_node;
-    for (auto &node_user_pair : call_node_users) {
-      auto node_usr = node_user_pair.first->cast<CNodePtr>();
-      if (!IsPrimitiveCNode(node_usr, prim::kPrimTupleGetItem)) {
-        continue;
-      }
-      auto index = GetTupleGetItemIndex(node_usr);
-      if (index == 1) {
-        usr_node = node_usr;
-      }
-    }
-    if (usr_node == nullptr || !IsPrimitiveCNode(usr_node, prim::kPrimTupleGetItem)) {
-      continue;
-    }
-    auto get_item_usrs = node_users_map.at(usr_node);
-    if (get_item_usrs.size() == 0) {
-      continue;
-    } else if (get_item_usrs.size() != 1) {
-      MS_LOG(WARNING) << "Get Multi grad usrs. Use first.";
-    }
-    // Get the bprop subgraph node used in the main grad graph.
-    auto comm_bprop_node = get_item_usrs.begin()->first;
-    MS_EXCEPTION_IF_NULL(comm_bprop_node);
-    if (grad_graph == nullptr) {
-      grad_graph = comm_bprop_node->func_graph();
+    if (forward_cnode->HasPrimalAttr(RING_ATTENTION_INDEX)) {
+      origin_index = GetValue<std::string>(forward_cnode->GetPrimalAttr(RING_ATTENTION_INDEX));
     } else {
-      if (grad_graph != comm_bprop_node->func_graph()) {
+      origin_index = GetValue<std::string>(forward_cnode->GetPrimalAttr(FLASH_INDEX));
+    }
+    MS_LOG(INFO) << "origin_index:" << origin_index<<",forward_cnode:"<< forward_cnode>DebugString();
+    if (IsPrimitiveCNode(forward_cnode, prim::kPrimFlashAttentionScore)) {
+      auto fa_bprop_get_item = GetDoutGetItemByFuncGraphNode(node, node_users_map);
+      MS_EXCEPTION_IF_NULL(fa_bprop_get_item);
+      if (GetStepIndex(origin_index) == 0) {
+        MS_LOG(INFO) << "Find the fa bprop getitem node to attached: " << fa_bprop_get_item->DebugString()
+                     << ", the relative forward node: " << forward_cnode->DebugString();
+        int fa_index = GetFaIndex(origin_index);
+        index_fa_bprop_getitem_map.insert({fa_index, fa_bprop_get_item});
+      }
+      continue;
+    }
+    if (!IsPrimitiveCNode(forward_cnode, prim::kPrimReceive)) {  // Forward_op in subgraph is Recv
+      continue;
+    }
+
+    // MS_LOG(INFO) << "Start to Handle the RA/FlashSP Send/Recv grad attaching for: " << forward_cnode->DebugString();
+    auto comm_bprop_get_item = GetDoutGetItemByFuncGraphNode(node, node_users_map);
+    MS_EXCEPTION_IF_NULL(comm_bprop_get_item);
+    MS_LOG(INFO) << "Find the comm bprop getitem node to be attached: " << comm_bprop_get_item->DebugString()
+                 << ", the relative forward node: " << forward_cnode->DebugString();
+    // make_tuple_input.emplace_back(comm_bprop_get_item);
+    if (index_make_tuple_input_map.find(GetFaIndex(origin_index)) == index_make_tuple_input_map.end()) {
+      MS_LOG(INFO) << "index_make_tuple_input_map empty for: " << GetFaIndex(origin_index);
+      int fa_index = GetFaIndex(origin_index);
+      std::vector<AnfNodePtr> new_make_tuple_input = {NewValueNode(prim::kPrimMakeTuple), comm_bprop_get_item};
+      index_make_tuple_input_map.insert({fa_index, new_make_tuple_input});
+    } else {
+      MS_LOG(INFO) << "make_tuple_input.emplace_back for: " << GetFaIndex(origin_index);
+      auto &make_tuple_input = index_make_tuple_input_map.at(GetFaIndex(origin_index));
+      make_tuple_input.emplace_back(comm_bprop_get_item);
+    }
+    if (grad_graph == nullptr) {
+      grad_graph = comm_bprop_get_item->func_graph();
+    } else {
+      if (grad_graph != comm_bprop_get_item->func_graph()) {
         MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Got Wrong Grad graph when attaching RA/FlashSP Send/Recv grad.";
       }
     }
-    auto comm_bprop_users = node_users_map.at(comm_bprop_node);
-    if (comm_bprop_users.size() == 0) {
-      continue;
-    } else {
-      for (auto &bprop_user_pair : comm_bprop_users) {
-        auto bprop_usr = bprop_user_pair.first->cast<CNodePtr>();
-        if (!IsPrimitiveCNode(bprop_usr, prim::kPrimTupleGetItem)) {
-          continue;
-        }
-        auto index = GetTupleGetItemIndex(bprop_usr);
-        if (index == 1) {
-          MS_LOG(INFO) << "Find the dout getitem node to be attached: " << bprop_usr->DebugString();
-          make_tuple_input.emplace_back(bprop_usr);
-        }
-      }
-    }
   }
-  if (make_tuple_input.size() <= 1) {
+
+  if (index_fa_bprop_getitem_map.empty()) {
     MS_LOG(INFO) << "No RA/FlashSP Send/Recv grad is found to be attached.";
     return false;
   }
-  auto make_tuple = grad_graph->NewCNode(make_tuple_input);
-  MS_EXCEPTION_IF_NULL(make_tuple);
-  std::vector<AnfNodePtr> attach_node_input = {NewValueNode(prim::kPrimDepend), grad_graph->output(), make_tuple};
-  auto attach_node = grad_graph->NewCNode(attach_node_input);
-  MS_EXCEPTION_IF_NULL(attach_node);
-  MS_LOG(INFO) << "Attach_node for RA/FlashSP Send/Recv grad node: " << attach_node->DebugString();
-  manager->Replace(grad_graph->output(), attach_node);
+  for (auto &index_fa_bprop_getitem : index_fa_bprop_getitem_map) {
+    auto index = index_fa_bprop_getitem.first;
+    auto fa_bprop_getitem = index_fa_bprop_getitem.second;
+    MS_LOG(INFO) << "fa_bprop_getitem: " << fa_bprop_getitem->DebugString();
+    MS_LOG(INFO) << "fa index: " << index;
+    auto make_tuple_input = index_make_tuple_input_map.at(index);
+    MS_LOG(INFO) << "make_tuple_input.size: " << make_tuple_input.size();
+    MS_LOG(INFO) << "make_tuple_input: " << make_tuple_input;
+    auto make_tuple = grad_graph->NewCNode(make_tuple_input);
+    MS_LOG(INFO) << "make_tuple: " << make_tuple->DebugString();
+
+    MS_EXCEPTION_IF_NULL(make_tuple);
+    std::vector<AnfNodePtr> attach_node_input = {NewValueNode(prim::kPrimDepend), fa_bprop_getitem, make_tuple};
+    auto attach_node = grad_graph->NewCNode(attach_node_input);
+    MS_EXCEPTION_IF_NULL(attach_node);
+    MS_LOG(INFO) << "Attach_node for RA/FlashSP Send/Recv grad node: " << attach_node->DebugString();
+    manager->Replace(fa_bprop_getitem, attach_node);
+  }
+
+  // if (make_tuple_input.size() <= 1) {
+  //   MS_LOG(INFO) << "No RA/FlashSP Send/Recv grad is found to be attached.";
+  //   return false;
+  // }
+  // auto make_tuple = grad_graph->NewCNode(make_tuple_input);
+  // MS_EXCEPTION_IF_NULL(make_tuple);
+  // std::vector<AnfNodePtr> attach_node_input = {NewValueNode(prim::kPrimDepend), grad_graph->output(), make_tuple};
+  // auto attach_node = grad_graph->NewCNode(attach_node_input);
+  // MS_EXCEPTION_IF_NULL(attach_node);
+  // MS_LOG(INFO) << "Attach_node for RA/FlashSP Send/Recv grad node: " << attach_node->DebugString();
+  // manager->Replace(grad_graph->output(), attach_node);
   return true;
 }
 }  // namespace parallel
