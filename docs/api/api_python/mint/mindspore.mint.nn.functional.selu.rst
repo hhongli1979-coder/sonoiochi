@@ -19,7 +19,7 @@ mindspore.mint.nn.functional.selu
 
     更多详细信息，请参见 `Self-Normalizing Neural Networks <https://arxiv.org/abs/1706.02515>`_ 。
 
-    SELU函数图：
+    SELU激活函数图：
 
     .. image:: ../images/SeLU.png
         :align: center
