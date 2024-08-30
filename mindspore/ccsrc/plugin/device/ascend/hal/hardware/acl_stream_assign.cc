@@ -125,6 +125,7 @@ void AclStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &kernel_graph,
         input_multi_graph_safe = false;
       }
     }
+    
     if (input_multi_graph_safe) {
       node->AddAttr(kAttrInputMultiStreamSafe, MakeValue(true));
     }
