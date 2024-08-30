@@ -2412,12 +2412,11 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
         .. warning::
             This is an experimental API that is subject to change or deletion.
+            The `src` tensor must be broadcastable with the `self` tensor. It may be of a different data type.
 
         Args:
             src (Tensor): the source tensor to copy from.
-            non_blocking (bool): if True and this copy is between CPU and NPU,
-                the copy may occur asynchronously with respect to the host.
-                For other cases, this argument has no effect.
+            non_blocking (bool): no effect currently.
 
         Returns:
             Return self Tensor.
@@ -2425,17 +2424,19 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         Supported Platforms:
             ``Ascend``
 
-        examples:
+        Examples:
             >>> import numpy as np
             >>> from mindspore import Tensor
             >>> a = Tensor(np.ones((3,3)).astype("float32"))
             >>> b = Tensor(np.zeros((3,3)).astype("float32"))
-            >>> a.copy(b)
+            >>> a.copy_(b)
             >>> print(a)
             [[0. 0. 0.]
             [0. 0. 0.]
             [0. 0. 0.]]
         """
+        if non_blocking:
+            logger.warning(f"'non_blocking' == True has no effect")
         return tensor_operator_registry.get("copy_")(self, src)
 
     def max(self, axis=None, keepdims=False, *, initial=None, where=True, return_indices=False):
@@ -4754,6 +4755,58 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         validator.check_value_type('accumulate', accumulate, bool, 'Tensor.index_put')
         _index_put = tensor_operator_registry.get('index_put')(0 if accumulate is False else 1)
         return _index_put(self, values, indices)
+
+
+    def index_put_(self, indices, values, accumulate=False):
+        r"""
+        Returns a Tensor. According to the index number of `indices` ,
+        replace the value corresponding to the "self Tensor" with the value in `values`.
+
+        Args:
+            indices (tuple[Tensor], list[Tensor]): the indices of type int32 or int64, used to index into the "self
+                Tensor". The rank of tensors in indices should be 1-D, size of indices should <= "self Tensor".rank
+                and the tensors in indices should be broadcastable.
+            values (Tensor): 1-D Tensor of the same type as "self Tensor". if size == 1 will be broadcast
+            accumulate (bool): If `accumulate` is True, the elements in values are added to "self Tensor",
+                else the elements in `values` replace the corresponding element in the "self Tensor".
+                Default: ``False``.
+
+        Returns:
+            Tensor, with the same type and shape as the "self Tensor".
+
+        Raises:
+            TypeError: If the dtype of the "self Tensor" is not equal to the dtype of `values`.
+            TypeError: If the dtype of `indices` is not tuple[Tensor], list[Tensor].
+            TypeError: If the dtype of tensors in `indices` are not int32 or int64.
+            TypeError: If the dtype of tensors in `indices` are inconsistent.
+            TypeError: If the dtype of `accumulate` is not bool.
+            ValueError: If rank(`values`) is not 1-D.
+            ValueError: If size(`values`) is not 1 or max size of the tensors in `indices` when
+                rank("self Tensor") == size(`indices`).
+            ValueError: If size(`values`) is not 1 or "self Tensor".shape[-1] when
+                rank("self Tensor") > size(`indices`).
+            ValueError: If the rank of tensors in `indices` is not 1-D.
+            ValueError: If the tensors in `indices` is not be broadcastable.
+            ValueError: If size(`indices`) > rank("self Tensor").
+
+        Supported Platforms:
+            ``Ascend`` ``CPU``
+
+        Examples:
+            >>> import numpy as np
+            >>> import mindspore
+            >>> from mindspore import Tensor
+            >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6]]).astype(np.int32))
+            >>> values = Tensor(np.array([3]).astype(np.int32))
+            >>> indices = [Tensor(np.array([0, 1, 1]).astype(np.int32)), Tensor(np.array([1, 2, 1]).astype(np.int32))]
+            >>> accumulate = True
+            >>> output = x.index_put_(indices, values, accumulate)
+            >>> print(output)
+            [[1 5 3]
+            [4 8 9]]
+        """
+        index_put_ = tensor_operator_registry.get('index_put_')
+        return index_put_(self, indices, values, accumulate)
 
 
     def move_to(self, to, blocking=True):
