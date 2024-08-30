@@ -55,16 +55,16 @@ void ConditionSwitchActor::Init() {
     }
     output_data_by_output_index_[from_index].emplace_back(output_data.get());
   }
-  MS_LOG(DEBUG) << "Condition switch actor:" << GetAID() << " init: branch name:" << branch_names_
-                << " branch origin ref count:" << branch_origin_ref_count_
-                << " output data branch index:" << output_data_branch_indexes_
-                << " output control branch index:" << output_control_branch_indexes_;
+  MS_LOG(INFO) << "lzylog Condition switch actor:" << GetAID() << " init: branch name:" << branch_names_
+               << " branch origin ref count:" << branch_origin_ref_count_
+               << " output data branch index:" << output_data_branch_indexes_
+               << " output control branch index:" << output_control_branch_indexes_;
 }
 
 void ConditionSwitchActor::SendOutput(OpContext<DeviceTensor> *const context, size_t index) {
   MS_EXCEPTION_IF_NULL(gather_aid_);
-  MS_LOG(DEBUG) << "condition actor run for index:" << index << " branch name:" << branch_names_[index]
-                << " for actor:" << GetAID();
+  MS_LOG(INFO) << "lzylog condition actor run for index:" << index << " branch name:" << branch_names_[index]
+               << " for actor:" << GetAID();
   ActorDispatcher::Send(*gather_aid_, &ConditionGatherActor::RunBranchName, branch_names_[index], context);
 
   if (output_data_arrows_.size() != output_data_nodes_.size() || output_data_nodes_.size() != output_data_.size() ||
@@ -115,7 +115,7 @@ void ConditionSwitchActor::Run(OpContext<DeviceTensor> *const context) {
     if (common::IsNeedProfileMemory()) {
       index = true;
     }
-    MS_LOG(DEBUG) << "Index:" << index << " for actor:" << GetAID();
+    MS_LOG(INFO) << "lzylog Index:" << index << " for actor:" << GetAID();
     if (index >= branch_names_.size()) {
       std::string error_info = "Invalid index:" + std::to_string(index) +
                                " and branch size:" + std::to_string(branch_names_.size()) +
@@ -127,7 +127,7 @@ void ConditionSwitchActor::Run(OpContext<DeviceTensor> *const context) {
     if (memory_free_list_.size() > 0) {
       SendMemoryFreeReq(context);
     }
-    MS_LOG(DEBUG) << "Launch kernel:" << kernel_->fullname_with_scope() << " by index:" << index;
+    MS_LOG(INFO) << "lzylog Launch kernel:" << kernel_->fullname_with_scope() << " by index:" << index;
     SendOutput(context, index);
   } catch (const std::exception &e) {
     MsException::Instance().SetException();
@@ -149,7 +149,7 @@ void ConditionSwitchActor::CollectMemoryFreeList(size_t index) {
       MS_LOG(EXCEPTION) << "Invalid origin ref count size:" << branch_origin_ref_count_[i]
                         << " and input size:" << input_device_tensors_.size() << " for actor:" << GetAID();
     }
-    MS_LOG(DEBUG) << "Free memory for branch:" << i << " for actor:" << GetAID();
+    MS_LOG(INFO) << "lzylog Free memory for branch:" << i << " for actor:" << GetAID();
     for (size_t j = 0; j < branch_origin_ref_count_[i].size(); ++j) {
       std::fill_n(back_inserter(memory_free_list_), branch_origin_ref_count_[i][j], input_device_tensors_[j + 1]);
     }

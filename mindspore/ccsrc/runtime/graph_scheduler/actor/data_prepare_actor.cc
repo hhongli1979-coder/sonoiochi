@@ -1250,6 +1250,9 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
         host_tensor_address->set_flag(device_tensor->flag());
         DeviceAddressUtils::UpdateDeviceAddressHostInfoByNode(host_tensor_address, backend_node, 0);
         AnfAlgo::SetOutputAddr(host_tensor_address, 0, backend_node.get());
+        MS_LOG(DEBUG) << "Update device address to: " << host_tensor_address
+                      << " for backend node: " << backend_node->fullname_with_scope()
+                      << ", frontend node: " << front_node->fullname_with_scope();
       }
     }
   }

@@ -31,9 +31,9 @@ void EntranceActor::RunOpControl(AID *const input_control, OpContext<DeviceTenso
   }
 
   auto is_run = CheckRunningCondition(context);
-  MS_LOG(DEBUG) << "Actor(" << GetAID().Name()
-                << ") receive the input op control and check running condition:" << is_run
-                << ", loop body execution:" << is_loop_body_execution_;
+  MS_LOG(INFO) << "lzylog Actor(" << GetAID().Name()
+               << ") receive the input op control and check running condition:" << is_run
+               << ", loop body execution:" << is_loop_body_execution_;
   if (is_run) {
     Run(context);
   }
@@ -46,9 +46,9 @@ void EntranceActor::RunOpRealParameterWithBranchID(const OpRealParameterWithBran
   (void)real_parameters_with_branch_id_[sequential_num].emplace(real_parameter_with_branch_id);
 
   auto is_run = CheckRunningCondition(context);
-  MS_LOG(DEBUG) << "Actor(" << GetAID().Name()
-                << ") receive the input op data with branch id and check running condition:" << is_run
-                << ", loop body execution:" << is_loop_body_execution_;
+  MS_LOG(INFO) << "lzylog Actor(" << GetAID().Name()
+               << ") receive the input op data with branch id and check running condition:" << is_run
+               << ", loop body execution:" << is_loop_body_execution_;
   if (is_run) {
     Run(context);
   }
@@ -57,8 +57,8 @@ void EntranceActor::RunOpRealParameterWithBranchID(const OpRealParameterWithBran
 void EntranceActor::ClearDataOnStepEnd(AID *const input_control, OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
   MS_EXCEPTION_IF_NULL(input_control);
-  MS_LOG(DEBUG) << "Actor(" << GetAID().Name()
-                << ") receive the message of clearing data from:" << input_control->Name() << ".";
+  MS_LOG(INFO) << "lzylog Actor(" << GetAID().Name()
+               << ") receive the message of clearing data from:" << input_control->Name() << ".";
 
   is_loop_body_execution_ = false;
 

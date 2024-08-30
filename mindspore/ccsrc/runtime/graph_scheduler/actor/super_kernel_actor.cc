@@ -326,18 +326,29 @@ void SuperKernelActor::CorrectRefCount(size_t input_index, DeviceTensor *device_
 
   if (input_rec_cnt == 0) {
     // No user for this input in graph.
+    MemoryManagerActor::GetInstance()->FreeMemoryByRefCount(device_tensor, device_contexts_[0], GetAID().Name());
     return;
   }
 
   if (device_tensor->original_ref_count() != SIZE_MAX) {
-    MS_LOG(DEBUG) << "The device address: " << device_tensor
-                  << " current ref count before correct: " << device_tensor->ref_count()
-                  << ", after correct: " << (device_tensor->ref_count() + input_rec_cnt);
+    MS_LOG(DEBUG) << "The device address: " << device_tensor << ", ptr: " << device_tensor->GetPtr()
+                  << ", current ref count before correct: " << device_tensor->ref_count()
+                  << ", after correct: " << (device_tensor->ref_count() + input_rec_cnt)
+                  << ", for input index: " << input_index << "of actor: " << GetAID().Name();
+    MS_LOG(WARNING) << "lzylog The device address: " << device_tensor << ", ptr: " << device_tensor->GetPtr()
+                    << ", current ref count before correct: " << device_tensor->ref_count()
+                    << ", after correct: " << (device_tensor->ref_count() + input_rec_cnt)
+                    << ", for input index: " << input_index << "of actor: " << GetAID().Name();
     device_tensor->set_ref_count(device_tensor->ref_count() + input_rec_cnt);
   } else if (device_tensor->dynamic_ref_count() != INT32_MAX) {
-    MS_LOG(DEBUG) << "The device address: " << device_tensor
-                  << " current dynamic ref count before correct: " << device_tensor->dynamic_ref_count()
-                  << ", after correct: " << (device_tensor->dynamic_ref_count() + input_rec_cnt);
+    MS_LOG(DEBUG) << "The device address: " << device_tensor << ", ptr: " << device_tensor->GetPtr()
+                  << ", current dynamic ref count before correct: " << device_tensor->dynamic_ref_count()
+                  << ", after correct: " << (device_tensor->dynamic_ref_count() + input_rec_cnt)
+                  << ", for input index: " << input_index << "of actor: " << GetAID().Name();
+    MS_LOG(WARNING) << "lzylog The device address: " << device_tensor << ", ptr: " << device_tensor->GetPtr()
+                    << ", current dynamic ref count before correct: " << device_tensor->dynamic_ref_count()
+                    << ", after correct: " << (device_tensor->dynamic_ref_count() + input_rec_cnt)
+                    << ", for input index: " << input_index << "of actor: " << GetAID().Name();
     device_tensor->set_dynamic_ref_count(device_tensor->dynamic_ref_count() + input_rec_cnt);
   }
   // Need to decrease current ref count once.
@@ -1148,10 +1159,12 @@ void SuperKernelActor::AnalyseNodesDependence() {
         MS_EXCEPTION_IF_NULL(kernel_actor);
         (void)kernel_actor->device_tensor_store_keys_.emplace_back(j, device_tensor_store_key);
       } else if (input_node_with_idx.first->isa<Parameter>()) {
-        auto device_tensor =
-          AnfAlgo::GetMutableOutputAddr(input_node_with_idx.first, input_node_with_idx.second, false);
-        MS_EXCEPTION_IF_NULL(device_tensor);
-        UpdateRefCount(device_tensor.get(), false);
+        if (!IsOnlyDependShape(kernel, j)) {
+          auto device_tensor =
+            AnfAlgo::GetMutableOutputAddr(input_node_with_idx.first, input_node_with_idx.second, false);
+          MS_EXCEPTION_IF_NULL(device_tensor);
+          UpdateRefCount(device_tensor.get(), false);
+        }
 
         auto input_idx_iter = param_node_to_input_idx_.find(input_node_with_idx.first.get());
         if (input_idx_iter == param_node_to_input_idx_.end()) {

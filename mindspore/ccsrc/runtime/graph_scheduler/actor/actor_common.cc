@@ -26,6 +26,7 @@
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/distributed/ps/ps_context.h"
 #include "utils/phase.h"
+#include "include/common/utils/signal_util.h"
 #ifndef BUILD_LITE
 #include "include/backend/distributed/recovery/recovery_context.h"
 #include "runtime/graph_scheduler/actor/kernel_async_launch_actor.h"
@@ -354,6 +355,10 @@ bool WaitRuntimePipelineFinish(const OpContext<DeviceTensor> *context, bool wait
 
   if (ActorDispatcher::enable_async_launch_kernel() && IsRunningFailed(context)) {
     MS_LOG(ERROR) << "Wait runtime pipeline finish and an error occurred: " << context->error_info_;
+
+    int this_pid = getpid();
+    MS_LOG(WARNING) << "lzylog Process " << this_pid << " receive KeyboardInterrupt signal.";
+    (void)kill(this_pid, SIGTERM);
     return false;
   }
   return true;

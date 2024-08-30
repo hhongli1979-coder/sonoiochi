@@ -72,7 +72,7 @@ void ExitActor::FetchInput(OpContext<DeviceTensor> *const context) {
     }
   } else {
     // The branch id need merge device address.
-    MS_LOG(DEBUG) << "Exit actor:" << GetAID() << " merge output";
+    MS_LOG(INFO) << "lzylog Exit actor:" << GetAID() << " merge output";
     MergeDynamiclenDeviceAddress(context);
   }
 }
@@ -266,16 +266,17 @@ bool ExitActor::IsNeedCopyDeviceAddress(DeviceTensor *const input_device_tensor,
     const auto &node = input_device_tensor->GetNodeIndex().first;
     if (node != nullptr) {
       if (!node->isa<CNode>()) {
-        MS_LOG(DEBUG) << "Input device address:" << input_device_tensor << " ptr:" << input_device_tensor->GetPtr()
-                      << " for node:" << node->DebugString() << " is not need replace ptr for actor:" << GetAID();
+        MS_LOG(INFO) << "lzylog Input device address:" << input_device_tensor
+                     << " ptr:" << input_device_tensor->GetPtr() << " for node:" << node->DebugString()
+                     << " is not need replace ptr for actor:" << GetAID();
         return false;
       }
       const auto &iter = ref_out_in_map_.find(input_device_tensor->GetNodeIndex());
       if (iter != ref_out_in_map_.end() && iter->second.first != nullptr && (!iter->second.first->isa<CNode>())) {
-        MS_LOG(DEBUG) << "Input device address:" << input_device_tensor << " ptr:" << input_device_tensor->GetPtr()
-                      << " for node:" << node->DebugString()
-                      << " is a ref node of:" << iter->second.first->DebugString()
-                      << " not need replace ptr for actor:" << GetAID();
+        MS_LOG(INFO) << "lzylog Input device address:" << input_device_tensor
+                     << " ptr:" << input_device_tensor->GetPtr() << " for node:" << node->DebugString()
+                     << " is a ref node of:" << iter->second.first->DebugString()
+                     << " not need replace ptr for actor:" << GetAID();
         return false;
       }
     }
@@ -351,11 +352,10 @@ void ExitActor::CopyDeviceAddress(OpContext<DeviceTensor> *const context) {
     new_kernel_tensor->set_device_ptr(nullptr);
     DeviceTensorPtr new_device_tensor = device_context->device_res_manager_->CreateDeviceAddress(new_kernel_tensor);
     MS_EXCEPTION_IF_NULL(new_device_tensor);
-    MS_LOG(DEBUG) << "Actor:" << GetAID() << " create new device tensor:" << new_device_tensor
-                  << " type:" << new_device_tensor->type_id() << " by input device tensor:" << input_device_tensor
-                  << " shape:"
-                  << (kernel_tensor->GetShape() == nullptr ? "null" : kernel_tensor->GetShape()->ToString())
-                  << (kernel_tensor->GetType() == nullptr ? "null" : kernel_tensor->GetType()->ToString());
+    MS_LOG(INFO) << "lzylog Actor:" << GetAID() << " create new device tensor:" << new_device_tensor
+                 << " type:" << new_device_tensor->type_id() << " by input device tensor:" << input_device_tensor
+                 << " shape:" << (kernel_tensor->GetShape() == nullptr ? "null" : kernel_tensor->GetShape()->ToString())
+                 << (kernel_tensor->GetType() == nullptr ? "null" : kernel_tensor->GetType()->ToString());
     const auto &swap_manager = device_context->device_res_manager_->swap_manager();
     if (swap_manager != nullptr) {
       swap_manager->AddSwappableTensor(new_device_tensor);
@@ -391,10 +391,10 @@ void ExitActor::CopyDeviceAddress(OpContext<DeviceTensor> *const context) {
         new_device_tensor->set_from_mem_pool(true);
       }
     }
-    MS_LOG(DEBUG) << GetAID().Name() << " creates the dynamic ref device address:" << new_device_tensor.get()
-                  << ", ptr:" << new_device_tensor->GetPtr()
-                  << ", from node:" << node_with_index.first->fullname_with_scope()
-                  << " with index:" << node_with_index.second;
+    MS_LOG(INFO) << GetAID().Name() << " lzylog creates the dynamic ref device address:" << new_device_tensor.get()
+                 << ", ptr:" << new_device_tensor->GetPtr()
+                 << ", from node:" << node_with_index.first->fullname_with_scope()
+                 << " with index:" << node_with_index.second;
   }
   input_device_tensors_.swap(new_device_tensors);
   UpdateDeviceOutputData();
