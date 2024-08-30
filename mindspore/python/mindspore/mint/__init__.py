@@ -335,6 +335,9 @@ from mindspore.ops.function.math_func import tan
 
 from mindspore.ops.auto_generate import trace_ext as trace
 
+# 304
+from mindspore.ops.function.array_func import tril_ext as tril
+
 # 538
 from mindspore.ops.function.math_func import histc_ext as histc
 
@@ -1440,6 +1443,7 @@ __all__ = [
     'tan',
     'trace',
     # 304
+    'tril',
 
     # 305
 
