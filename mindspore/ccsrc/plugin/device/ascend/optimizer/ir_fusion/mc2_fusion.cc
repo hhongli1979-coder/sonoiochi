@@ -13,9 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <set>
 #include "plugin/device/ascend/optimizer/ir_fusion/mc2_fusion.h"
 #include <memory>
 #include <algorithm>
+#include "base/base.h"
 #include "plugin/device/ascend/optimizer/common/gllo_utils.h"
 #include "include/common/utils/anfalgo.h"
 #include "utils/ms_context.h"
@@ -54,6 +56,23 @@ bool IsBpropNode(const AnfNodePtr &node) {
     return false;
   }
   return node->fullname_with_scope().find("Gradients") == 0;
+}
+
+bool isKbkMode() {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  return ms_context->IsKByKExecutorMode();
+}
+
+ShapeVector GetShape(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto base_shape = node->abstract()->GetShape();
+  if (base_shape->isa<abstract::Shape>()) {
+    auto shape_ptr = base_shape->cast<abstract::ShapePtr>();
+    MS_EXCEPTION_IF_NULL(shape_ptr);
+    return shape_ptr->shape();
+  }
+  return {};
 }
 
 // Return true if rank_ids is a continuous 8p group.
@@ -197,16 +216,40 @@ CNodePtr MatmulReduceScatterFusion::CreateFusionCNode(const FuncGraphPtr &func_g
   auto matmul_reduce_scatter_prim = prim::kPrimMatmulReduceScatter->Clone();
   MS_CHECK_TRUE_RET(matmul_reduce_scatter_prim, {});
 
+  auto is_trans_a = GetInputValueFromCNode<bool>(matmul_cnode, kIndex3);
+  auto is_trans_b = GetInputValueFromCNode<bool>(matmul_cnode, kIndex4);
+
   // add attr
   auto reduce_scatter_prim = GetCNodePrimitive(reduce_scatter_cnode);
   auto rank_list_attr = reduce_scatter_prim->GetAttr(kAttrRankList);
-  MS_CHECK_TRUE_RET(rank_list_attr != nullptr, {});
-  auto rank_list = GetValue<std::vector<uint32_t>>(rank_list_attr);
-  // Only support 8p comm group currently.
-  MS_CHECK_TRUE_RET(IsSingleNodeCommGroup(rank_list), {});
+  if (!isKbkMode()) {
+    MS_CHECK_TRUE_RET(rank_list_attr != nullptr, {});
+    auto rank_list = GetValue<std::vector<uint32_t>>(rank_list_attr);
+    // Only support 8p comm group currently.
+    MS_CHECK_TRUE_RET(IsSingleNodeCommGroup(rank_list), {});
+  } else {
+    // X1, X2 only support two dimensions
+    auto input_x_shape = GetShape(input_x);
 
-  auto is_trans_a = GetInputValueFromCNode<bool>(matmul_cnode, kIndex3);
-  auto is_trans_b = GetInputValueFromCNode<bool>(matmul_cnode, kIndex4);
+    // Check if both inputs are 2-dimensional
+    MS_CHECK_TRUE_RET(input_x_shape.size() == kSizeTwo, {});
+    MS_CHECK_TRUE_RET(GetShape(input_w).size() == kSizeTwo, {});
+
+    // Define valid range for the second dimension [256, 65535)
+    constexpr int64_t kMaxValue = 65535;
+    constexpr int64_t kMinValue = 256;
+    int64_t input_x_dim1 = input_x_shape[kIndex1];
+    if (input_x_dim1 >= kMaxValue || input_x_dim1 < kMinValue) {
+      MS_LOG(WARNING) << "The second dimension of input_x is " << input_x_dim1
+                      << ", but aclnnMatmulReduceScatter required should be between " << kMinValue
+                      << " (inclusive) and " << kMaxValue << " (exclusive).";
+      return nullptr;
+    }
+
+    // Ensure is_trans_a is false
+    MS_CHECK_TRUE_RET(!is_trans_a, {});
+  }
+
   matmul_reduce_scatter_prim->AddAttr(kAttrGroup, reduce_scatter_prim->GetAttr(kAttrGroup));
   matmul_reduce_scatter_prim->AddAttr(kAttrRankSize, reduce_scatter_prim->GetAttr(kAttrRankSize));
   matmul_reduce_scatter_prim->AddAttr(kAttrReduceOp, reduce_scatter_prim->GetAttr(kAttrOp));
@@ -273,10 +316,30 @@ CNodePtr AllGatherMatmulFusion::CreateFusionCNode(const FuncGraphPtr &func_graph
   // add attr
   auto all_gather_prim = GetCNodePrimitive(all_gather_cnode);
   auto rank_list_attr = all_gather_prim->GetAttr(kAttrRankList);
-  MS_CHECK_TRUE_RET(rank_list_attr != nullptr, {});
-  auto rank_list = GetValue<std::vector<uint32_t>>(rank_list_attr);
+  if (!isKbkMode()) {
+    MS_CHECK_TRUE_RET(rank_list_attr != nullptr, {});
+    auto rank_list = GetValue<std::vector<uint32_t>>(rank_list_attr);
+    // Only support 8p comm group currently.
+    MS_CHECK_TRUE_RET(IsSingleNodeCommGroup(rank_list), {});
+  } else {
+    // X1, X2 only support two dimensions
+    auto input_x_shape = GetShape(input_x);
 
-  MS_CHECK_TRUE_RET(IsSingleNodeCommGroup(rank_list), {});  // Only support 8p comm group currently.
+    // Check if both inputs are 2-dimensional
+    MS_CHECK_TRUE_RET(input_x_shape.size() == kSizeTwo, {});
+    MS_CHECK_TRUE_RET(GetShape(input_w).size() == kSizeTwo, {});
+
+    // Define valid range for the second dimension [256, 65535)
+    constexpr int64_t kMaxValue = 65535;
+    constexpr int64_t kMinValue = 256;
+    int64_t input_x_dim1 = input_x_shape[kIndex1];
+    if (input_x_dim1 >= kMaxValue || input_x_dim1 < kMinValue) {
+      MS_LOG(WARNING) << "The second dimension of input_x is " << input_x_dim1
+                      << ", but aclnnAllGatherMatmul required should be between " << kMinValue << " (inclusive) and "
+                      << kMaxValue << " (exclusive).";
+      return nullptr;
+    }
+  }
 
   auto is_trans_a = GetInputValueFromCNode<bool>(matmul_cnode, kIndex3);
   auto is_trans_b = GetInputValueFromCNode<bool>(matmul_cnode, kIndex4);
