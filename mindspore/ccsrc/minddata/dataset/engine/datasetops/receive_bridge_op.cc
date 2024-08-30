@@ -102,7 +102,8 @@ Status ReceiveBridgeOp::MonitorIndependentDatasetProcess() {
     }
 
     // get error flag from dataset independent process
-    if (msg_queue_.MsgRcv(111, IPC_NOWAIT) > 0) {
+    int64_t mtype = 111;
+    if (msg_queue_.MsgRcv(mtype, IPC_NOWAIT) > 0) {
       MS_LOG(ERROR) << "The independent dataset process occur errors.";
       break;
     }
