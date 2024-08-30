@@ -22,5 +22,5 @@ mindspore.mint.nn.functional.log_softmax
         Tensor，和输入Tensor的shape相同。
 
     异常：
-        - **TypeError** - 如果 `input` 不是Tensor。
+        - **TypeError** - `dim` 不是int。
         - **ValueError** - 如果 `dim` 超出范围[-len(input.shape), len(input.shape))。
