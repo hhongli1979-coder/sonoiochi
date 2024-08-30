@@ -1,0 +1,22 @@
+#operator inplace_index_put
+inplace_index_put:
+    args:
+        input:
+            dtype: tensor
+        indices:
+            dtype: tuple[tensor]
+            type_cast: list[tensor]
+        values:
+            dtype: tensor
+        accaccumulate:
+            dtype: bool
+            default: False
+    returns:
+        output:
+            dtype: tensor
+            inplace: input
+    function:
+        name: index_put_
+    dispatch:
+        enable: True
+        Ascend: InplaceIndexPutAscend
