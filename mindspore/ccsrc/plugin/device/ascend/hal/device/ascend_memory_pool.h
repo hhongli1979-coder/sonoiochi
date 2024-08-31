@@ -29,6 +29,7 @@
 #include "include/backend/mem_reuse/enhanced_dynamic_mem_pool.h"
 #include "include/backend/mem_reuse/mem_dynamic_allocator.h"
 #include "plugin/device/ascend/hal/device/abstract_ascend_memory_pool.h"
+#include "plugin/device/ascend/hal/profiler/ascend_profiling.h"
 
 namespace mindspore {
 namespace device {
@@ -103,7 +104,7 @@ class AscendMemoryPool {
     std::call_once(flag, [&]() {
       // New memory pool not support mem tracker / mem profiler / GE currently.
       if (common::IsDisableRuntimeConfig(common::kRuntimeGeKernel) ||
-          MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PROF_MEM) ||
+          mindspore::profiler::ascend::AscendProfiler::GetInstance()->GetEnableFlag() ||
           common::IsEnableAllocConfig(common::kAllocMemoryTracker) ||
           common::IsEnableAllocConfig(common::kAllocMemoryPool)) {
         instance_ = std::make_shared<BestFitAscendMemoryPool>();
