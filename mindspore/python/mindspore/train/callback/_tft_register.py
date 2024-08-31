@@ -38,10 +38,10 @@ def _save_checkpoint_on_failure(step, save_info, args, cb_ctx):
     cur_rank = get_rank()
     append_dict = {}
     append_dict["cur_epoch_num"] = cb_params.cur_epoch_num
-    append_dict["cur_step_num"] = int((cb_params.cur_step_num - 1) % cb_params.batch_num + 1)
+    append_dict["cur_step_num"] = int((step - 1) % cb_params.batch_num + 1)
     append_dict["cur_rank"] = cur_rank
     append_dict["batch_num"] = cb_params.batch_num
-    append_dict["global_step"] = cb_params.cur_step_num
+    append_dict["global_step"] = step
 
     ckpt_file = f"iteration-{str(append_dict['cur_epoch_num'])}_{str(append_dict['cur_step_num'])}.ckpt"
     cur_ckpt_dir = _get_ckpt_dir(step, ckpt_save_path, True) + "/rank_" + str(cur_rank)
