@@ -112,17 +112,32 @@ py::object Pyboost_Pow_Base(const PrimitivePtr &prim, const py::list &args) {
   op_run_info->stub_output = node.second;
   op_run_info->source_type = converter.source_type();
 
-  // Parse case:
-  //// case 1: PowTensorTensor
-  auto input = converter.ToTensor(args, kIndex0);
-  auto exponent = converter.ToTensor(args, kIndex1);
-  PowTensorTensorDiapatcher(input, exponent, op_run_info);
-
-  //// case 2: PowTensorScalar
-  // auto input = convert.ToTensor(args, kIndex0);
-  // auto exponent = converter.ToScalar(args, kIndex1);
-  // PowTensorScalarDispatcher(input, exponent, op_run_info);
-
+  static PythonArgParser parser({
+    "pow(Tensor input, Tensor exponent)",
+    "pow(Scalar self, Tensor exponent)",
+    "pow(Tensor input, Scalar exponent)",
+  });
+  parser.parser(args, converter);
+  switch (converter.idx){
+    case 0: {
+      // pow(Tensor self, Tensor exponent) -> Tensor
+      auto input = converter.ToTensor(args, kIndex0);
+      auto exponent = converter.ToTensor(args, kIndex1);
+      PowTensorTensorDiapatcher(input, exponent, op_run_info);
+    }
+    case 1: {
+      // pow(Tensor self, Scalar exponent) -> Tensor
+      auto input = convert.ToTensor(args, kIndex0);
+      auto exponent = converter.ToScalar(args, kIndex1);
+      PowTensorScalarDispatcher(input, exponent, op_run_info);
+    }
+    case 2: {
+      // pow(Scalar self, Tensor exponent) -> Tensor
+      auto input = convert.ToScalar(args, kIndex0);
+      auto exponent = converter.ToTensor(args, kIndex1);
+      PowScalarTensorDispatcher(input, exponent, op_run_info);
+    }
+  }
   MS_LOG(DEBUG) << "Run Pyboost_Pow end";
   return node.first;
 #else

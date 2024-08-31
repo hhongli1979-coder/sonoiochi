@@ -1,0 +1,37 @@
+#operator pow
+pow:
+    args:
+        input:
+            dtype: tensor
+        exponent:
+            dtype: tensor
+    returns:
+        y:
+            dtype: tensor
+    variants: function, method
+    dispatch:
+        enable: True
+pow:
+    args:
+        input:
+            dtype: tensor
+        exponent:
+            dtype: number
+    returns:
+        y:
+            dtype: tensor
+    variants: function, method
+    dispatch:
+        enable: True
+pow:
+    args:
+        input:
+            dtype: number
+        exponent:
+            dtype: tensor
+    returns:
+        y:
+            dtype: tensor
+    variants: function
+    dispatch:
+        enable: True

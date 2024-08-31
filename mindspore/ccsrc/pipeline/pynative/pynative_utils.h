@@ -262,6 +262,77 @@ struct GradCommon {
 };
 };  // namespace PyNativeAlgo
 
+// 单个形参
+struct FunctionParameter{
+  // 解析形参属性
+  FunctionParameter(const std::string& fmt, bool keyword_only);
+  // 类型检查
+  bool check(PyObject* obj, std::vector<py::handle> &overloaded_args, int argnum);
+  // 根据类型，从str中解析默认值
+  void set_default_str(const std::string& str);
+  std::string type_name() const;
+
+  ParameterType type_;  // 形参类型
+  bool optional;
+  bool allow_none;
+  bool keyword_only;    // 是否有默认值
+  int size;             // type为数组类型时的数组长度
+  std::string name;       // 参数名
+  PyObject *python_name;  // 参数名PyUnicode_InternFromString(name.c_str())
+  at::SmallVector<PyObject *, 5> numpy_python_names; // 参数名兼容例如 dim->axis的映射，可见torch numpy_compatibility_arg_names
+  at::Scalar default_scalar;
+  std::vector<int64_t> default_intlist;
+  std::string default_string;
+  union {
+    bool default_bool;
+    int64_t default_int;
+    double default_double;
+    double default_complex[2];
+    at::ScalarType default_scalartype;
+    at::Layout default_layout;
+  };
+}
+
+// 解析单个overload
+struct FunctionSignature{
+  // 解析单个overload,并保存index用于后续匹配
+  explicit FunctionSignature(const std::string& fmt, int index);
+
+  // 匹配实际入参
+  bool parse(const py::list &args);
+
+  std::string toString() const;
+
+  std::string name;
+  std::vector<FunctionParameter> params;
+  size_t min_args;
+  size_t max_args;
+  size_t max_pos_args;
+  int index;
+  bool hidden;
+  bool deprecated;
+  bool disable_torch_function;
+}
+
+// 解析器, 承载单个api的所有overload
+struct PythonArgParser {
+  // 初始化时，解析模式串，将所有api有效重载存下
+  explicit PythonArgParser(std::vector<std::string> fmts);
+  // 匹配实际入参
+  template<int N>
+  inline Converter parse(const py::list &args);
+
+private:
+  // 类型不匹配报错
+  void print_error(const py::list &args);
+  // 被parse调用
+  PythonArgs raw_parse(const py::list &args);
+
+  std::vector<FunctionSignature> signatures_; // api的所有有效重载
+  std::string function_name;                  // api名
+  size_t max_args;                            // 最大入参数
+};
+
 void DispatchOp(const std::shared_ptr<runtime::AsyncTask> &task);
 }  // namespace pynative
 }  // namespace mindspore
