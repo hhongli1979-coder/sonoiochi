@@ -87,5 +87,12 @@ bool EnhancedDynamicMemPool::DoFreeTensorMem(const DeviceMemPtr &device_addr) {
   }
   return ret;
 }
+
+void EnhancedDynamicMemPool::FreePartTensorMems(const std::vector<DeviceMemPtr> &free_addrs,
+                                                const std::vector<DeviceMemPtr> &keep_addrs,
+                                                const std::vector<size_t> &keep_addr_sizes) {
+  MS_LOG(DEBUG) << "Free part tensor mems.";
+  AbstractDynamicMemPool::FreePartTensorMems(free_addrs, keep_addrs, keep_addr_sizes);
+}
 }  // namespace device
 }  // namespace mindspore

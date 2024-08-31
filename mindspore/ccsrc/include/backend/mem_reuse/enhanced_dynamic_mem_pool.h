@@ -17,29 +17,12 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_MEM_REUSE_ENHANCED_DYNAMIC_MEM_POOL_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_MEM_REUSE_ENHANCED_DYNAMIC_MEM_POOL_H_
 
-#include <algorithm>
-#include <functional>
-#include <list>
-#include <map>
-#include <memory>
-#include <mutex>
-#include <random>
-#include <set>
-#include <string>
-#include <thread>
-#include <tuple>
-#include <unordered_map>
-#include <utility>
 #include <vector>
 
 #include "utils/ms_utils.h"
 #include "include/backend/mem_reuse/abstract_dynamic_mem_pool.h"
 #include "include/backend/visible.h"
 #include "include/common/utils/stream_util.h"
-#include "ir/device_event.h"
-#ifdef __APPLE__
-#include "mindrt/include/async/spinlock.h"
-#endif
 
 namespace mindspore {
 namespace device {
@@ -55,6 +38,9 @@ class BACKEND_EXPORT EnhancedDynamicMemPool : public AbstractDynamicMemPool {
                                                      uint32_t stream_id = kDefaultStreamIndex) override;
 
   bool DoFreeTensorMem(const DeviceMemPtr &device_addr) override;
+
+  void FreePartTensorMems(const std::vector<DeviceMemPtr> &free_addrs, const std::vector<DeviceMemPtr> &keep_addrs,
+                          const std::vector<size_t> &keep_addr_sizes) override;
 };
 }  // namespace device
 }  // namespace mindspore
