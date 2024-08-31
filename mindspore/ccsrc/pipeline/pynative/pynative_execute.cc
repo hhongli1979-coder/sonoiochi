@@ -273,6 +273,8 @@ void PyNativeExecutor::SetIsRunRecompute(bool is_runing_recompute) const {
   grad_executor()->set_is_run_recompute(is_runing_recompute);
 }
 
+bool PyNativeExecutor::IsRunRecompute() { return grad_executor()->is_run_recompute(); }
+
 void PyNativeExecutor::set_forward_use_dynamic_shape_process(bool flag) const {
   grad_executor()->set_forward_use_dynamic_shape_process(flag);
 #ifndef ENABLE_SECURITY
@@ -363,7 +365,8 @@ void RegPyNativeExecutor(const py::module *m) {
     .def("set_kernel_build_server_dir", &PyNativeExecutor::set_kernel_build_server_dir,
          py::arg("kernel_build_server_dir") = py::str(""), "set kernel build server directory path.")
     .def("set_jit_compile_status", &PyNativeExecutor::SetJitCompileStatus, "set jit compile status.")
-    .def("set_is_run_recompute", &PyNativeExecutor::SetIsRunRecompute, "set grad is in recompile status.")
+    .def("set_is_run_recompute", &PyNativeExecutor::SetIsRunRecompute, "set grad is in recompute status.")
+    .def("is_run_recompute", &PyNativeExecutor::IsRunRecompute, "grad is in recompute status.")
     .def("real_run_op", &PyNativeExecutor::RealRunOp, "run op synchronously")
     .def("run_op_async", &PyNativeExecutor::RunOpStub, "run op asynchronously")
     .def("set_async_for_graph", &PyNativeExecutor::SetAsyncForGraph, py::arg("flag") = py::bool_(false),

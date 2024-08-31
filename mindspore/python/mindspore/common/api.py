@@ -1610,6 +1610,17 @@ class _PyNativeExecutor:
         """
         self._executor.set_is_run_recompute(status)
 
+    def is_run_recompute(self):
+        """
+        recompute grad status
+
+        Args:
+            status(bool): grad is in recompute status
+        Return:
+            None.
+        """
+        return self._executor.is_run_recompute()
+
     def set_cell_use_dynamic_shape_process(self, flag):
         """
         Set the dynamic shape flag of eval process.

@@ -85,6 +85,7 @@ class PyNativeExecutor : public std::enable_shared_from_this<PyNativeExecutor> {
   void WorkerJoin();
   void SetJitCompileStatus(bool is_compiling, const std::string &phase) const;
   void SetIsRunRecompute(bool is_runing_recompute) const;
+  bool IsRunRecompute();
   void ParentBeforeFork();
   void ChildAfterFork();
   py::object RunSliceOpStub(const std::vector<ValuePtr> &input_v,

@@ -2591,6 +2591,7 @@ class Cell(Cell_):
         """
         if context.get_context("mode") == context.PYNATIVE_MODE:
             self._recompute_cell = recompute_registry.get()(self.construct)
+            self.add_flags_recursive(_has_config_recompute=True)
             return
         self._recompute()
         if 'mp_comm_recompute' in kwargs.keys():

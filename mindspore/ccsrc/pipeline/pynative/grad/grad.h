@@ -90,6 +90,7 @@ class GradExecutor {
   inline void set_enable_grad(bool enable_grad) { enable_grad_ = enable_grad; }
   inline bool RequiresGrad() const { return enable_grad() && grad_flag(); }
   inline void set_is_run_recompute(bool is_run_recompute) { is_run_recompute_ = is_run_recompute; }
+  inline bool is_run_recompute() { return is_run_recompute_; }
   // Construct grad graph for jit
   inline size_t custom_bprop_cell_count() const { return custom_bprop_cell_count_; }
   TopCellIdWithTopCell &already_run_top_cell() { return already_run_top_cell_; }
