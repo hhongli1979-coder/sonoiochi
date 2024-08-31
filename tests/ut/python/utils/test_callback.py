@@ -604,8 +604,11 @@ def test_graceful_exit():
     Description: test graceful exit callback.
     Expectation: run success
     """
+    os.environ["MS_ENABLE_GRACEFUL_EXIT"] = '1'
     context.set_context(mode=context.GRAPH_MODE, device_target='Ascend')
     net = LossNet()
+    optimizer = Momentum(net.trainable_params(), learning_rate=0.1, momentum=0.9)
+    net = TrainOneStepCell(net, optimizer)
     input_data = Tensor(np.random.randint(0, 255, [1, 3, 224, 224]).astype(np.float32))
     input_label = Tensor(np.random.randint(0, 3, [1, 3]).astype(np.float32))
     net(input_data, input_label)
@@ -616,18 +619,19 @@ def test_graceful_exit():
     cb_params.cur_step_num = 2
     cb_params.batch_num = 2
     cb_params.train_network = net
+
     run_context = RunContext(cb_params)
 
     # cb function
-    graceful_cb = OnRequestExit()
-    assert graceful_cb.elegant_flag is False
+    graceful_cb = OnRequestExit(save_ckpt=False, save_mindir=False, config_file="./reset.json")
     assert graceful_cb.save_path == "./"
-    os.environ["MS_ENABLE_GRACEFUL_EXIT"] = '1'
-    graceful_cb.remote_config_file = "./reset.json"
+    assert graceful_cb.use_graceful is True
     ret = graceful_cb.remote_config_file == "./reset.json"
     assert ret is True
-    graceful_cb.on_train_step_end(run_context)
+    assert graceful_cb.is_distributed is False
+    # 1. single device
     graceful_cb.on_train_step_begin(run_context)
+    graceful_cb.on_train_step_end(run_context)
     del os.environ["MS_ENABLE_GRACEFUL_EXIT"]
 
 
@@ -655,7 +659,7 @@ def test_mindio_ttp_adapter():
             ckpt_save_path='./ckpt'
         )
     context.set_context(mode=context.GRAPH_MODE, device_target='Ascend')
-    #case 3: not have TFT package, raise ERROR
+    # case 3: not have TFT package, raise ERROR
     with pytest.raises(ModuleNotFoundError):
         mindio_cb = TFTRegister(
             ctrl_rank_id=0,
