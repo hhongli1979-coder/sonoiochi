@@ -374,13 +374,14 @@ Strategies PrepareFillV2(const std::shared_ptr<OperatorInfo> &op, Dimensions bas
   return strategies;
 }
 
-void AddStrategyElements(Dimensions &strategy, float str_h, float str_w, bool condition) {
+void AddStrategyElements(Dimensions *strategy, float str_h, float str_w, bool condition) {
+  MS_EXCEPTION_IF_NULL(strategy);
   if (condition) {
-    strategy.push_back(static_cast<int64_t>(1.0 / str_w));
-    strategy.push_back(static_cast<int64_t>(1.0 / str_h));
+    strategy->push_back(static_cast<int64_t>(1.0 / str_w));
+    strategy->push_back(static_cast<int64_t>(1.0 / str_h));
   } else {
-    strategy.push_back(static_cast<int64_t>(1.0 / str_h));
-    strategy.push_back(static_cast<int64_t>(1.0 / str_w));
+    strategy->push_back(static_cast<int64_t>(1.0 / str_h));
+    strategy->push_back(static_cast<int64_t>(1.0 / str_w));
   }
 }
 
@@ -388,7 +389,7 @@ Dimensions PrepareMatMulStrategy(Graph::NodeType *node, bool transpose_a, bool t
   Dimensions strategy;
   double str_h = node->apply.arguments[iter_op_inputs].tensor_str.str_h;
   double str_w = node->apply.arguments[iter_op_inputs].tensor_str.str_w;
-  AddStrategyElements(strategy, str_h, str_w,
+  AddStrategyElements(&strategy, str_h, str_w,
                       (transpose_a && iter_op_inputs == 0) || (transpose_b && iter_op_inputs == 1));
   return strategy;
 }
@@ -472,7 +473,7 @@ Dimensions PrepareBatchMatMulStrategy(Graph::NodeType *node, const bool transpos
   }
   double str_h = node->apply.arguments[iter_op_inputs].tensor_str.str_h;
   double str_w = node->apply.arguments[iter_op_inputs].tensor_str.str_w;
-  AddStrategyElements(strategy, str_h, str_w,
+  AddStrategyElements(&strategy, str_h, str_w,
                       (transpose_a && iter_op_inputs == 0) || (transpose_b && iter_op_inputs == 1));
   return strategy;
 }
@@ -636,28 +637,31 @@ std::vector<int64_t> FindAxisProperty(const std::shared_ptr<OperatorInfo> &op) {
   return axis_list;
 }
 
-void ProtectStrategy(Strategies &strategies, const Shapes &inputs_shape) {
+void ProtectStrategy(Strategies *strategies, const Shapes &inputs_shape) {
+  MS_EXCEPTION_IF_NULL(strategies);
   for (size_t i = 0; i < inputs_shape.size(); i++) {
     for (size_t j = 0; j < inputs_shape[i].size(); j++) {
-      if (strategies[i][j] > inputs_shape[i][j] || inputs_shape[i][j] % strategies[i][j] != 0) {
-        strategies[i][j] = 1;
+      if ((*strategies)[i][j] > inputs_shape[i][j] || inputs_shape[i][j] % (*strategies)[i][j] != 0) {
+        (*strategies)[i][j] = 1;
       }
     }
   }
 }
 
-void AdjustAxisStrategy(int64_t &axis, const Shapes &inputs_shape, Strategies &strategies, const std::string &op_name) {
-  if (axis < 0) {
+void AdjustAxisStrategy(int64_t *axis, const Shapes &inputs_shape, Strategies *strategies, const std::string &op_name) {
+  MS_EXCEPTION_IF_NULL(strategies);
+  MS_EXCEPTION_IF_NULL(axis);
+  if (*axis < 0) {
     int64_t input_dim = SizeToLong(inputs_shape[0].size());
-    axis += input_dim;
+    *axis += input_dim;
   }
 
-  if (axis >= SizeToLong(strategies[0].size()) || axis < 0) {
+  if (*axis >= SizeToLong((*strategies)[0].size()) || *axis < 0) {
     MS_LOG(EXCEPTION) << op_name << ": axis value is out of range.";
   }
 
-  if (strategies[0][LongToSize(axis)] != 1) {
-    strategies[0][LongToSize(axis)] = 1;
+  if ((*strategies)[0][LongToSize(*axis)] != 1) {
+    (*strategies)[0][LongToSize(*axis)] = 1;
     MS_LOG(INFO) << op_name << ": adjust strategy to 1 on axis " << axis;
   }
 }
@@ -668,10 +672,10 @@ Strategies PrepareSoftMax(const std::shared_ptr<OperatorInfo> &op, Dimensions ba
   std::vector<int64_t> axis_list = FindAxisProperty(op);
 
   for (auto &axis : axis_list) {
-    AdjustAxisStrategy(axis, op->inputs_shape(), strategies, op->name());
+    AdjustAxisStrategy(&axis, op->inputs_shape(), &strategies, op->name());
   }
 
-  ProtectStrategy(strategies, op->inputs_shape());
+  ProtectStrategy(&strategies, op->inputs_shape());
 
   return strategies;
 }
@@ -704,7 +708,7 @@ Strategies PrepareLayerNorm(const std::shared_ptr<OperatorInfo> &op, Dimensions 
   }
 
   for (auto &axis : axis_list) {
-    AdjustAxisStrategy(axis, op->inputs_shape(), strategies, op->name());
+    AdjustAxisStrategy(&axis, op->inputs_shape(), &strategies, op->name());
   }
   Dimensions d = {1};
   strategies.push_back(d);
@@ -1041,11 +1045,12 @@ Dimensions MakeStrategy(const std::vector<std::shared_ptr<OperatorInfo>> &ops, c
   return strategy;
 }
 
-void ResetTensorStr(TensorParam &tensor_parm) {
-  tensor_parm.tensor_str.str_n = 1.0;
-  tensor_parm.tensor_str.str_c = 1.0;
-  tensor_parm.tensor_str.str_h = 1.0;
-  tensor_parm.tensor_str.str_w = 1.0;
+void ResetTensorStr(TensorParam *tensor_parm) {
+  MS_EXCEPTION_IF_NULL(tensor_parm);
+  tensor_parm->tensor_str.str_n = 1.0;
+  tensor_parm->tensor_str.str_c = 1.0;
+  tensor_parm->tensor_str.str_h = 1.0;
+  tensor_parm->tensor_str.str_w = 1.0;
 }
 
 Strategies MakeDataParallelStrategy(Graph::NodeType *node, const std::vector<std::shared_ptr<OperatorInfo>> &ops,
@@ -1068,7 +1073,7 @@ Strategies MakeDataParallelStrategy(Graph::NodeType *node, const std::vector<std
     Dimensions strategy = MakeStrategy(ops, iter_ops, iter_op_inputs, true);
     strategies.push_back(strategy);
   }
-  ResetTensorStr(node->tensor_parm);
+  ResetTensorStr(&node->tensor_parm);
 
   // Update data parallel strategy.
   if (ops[iter_ops]->outputs_shape().size() == SIZE_ZERO) {
@@ -1107,7 +1112,7 @@ Strategies MakeFullBatchStrategy(Graph::NodeType *node, const std::vector<std::s
     Dimensions strategy = MakeStrategy(ops, iter_ops, iter_op_inputs, false);
     strategies.push_back(strategy);
   }
-  ResetTensorStr(node->tensor_parm);
+  ResetTensorStr(&node->tensor_parm);
 
   return strategies;
 }
@@ -1751,7 +1756,7 @@ Strategies CheckBroadcast(const std::shared_ptr<OperatorInfo> &op, Dimensions st
   } else {  // Broadcasting can be ignored or No broadcasting needs to be applied.
     strategies = CheckDivisible(op, strategy);
   }
-  ProtectStrategy(strategies, op->inputs_shape());
+  ProtectStrategy(&strategies, op->inputs_shape());
 
   return strategies;
 }
@@ -2166,9 +2171,10 @@ std::pair<size_t, size_t> FindUserIndex(const AnfNodePtr &user,
 }
 
 void ProcessParameterNode(const AnfNodePtr &node,
-                          std::map<std::string, std::vector<std::pair<size_t, size_t>>> &param_users,
+                          std::map<std::string, std::vector<std::pair<size_t, size_t>>> *param_users,
                           const std::vector<std::vector<size_t>> &input_tensor_names, const std::vector<OpPtr> &ops,
                           const std::vector<AnfNodePtr> &all_nodes) {
+  MS_EXCEPTION_IF_NULL(param_users);
   ParameterUsersInfo parameter_users_info = FindParameterUsers(node, IsParallelCareNode, all_nodes);
   auto users_set = parameter_users_info.second.second;
 
@@ -2181,7 +2187,7 @@ void ProcessParameterNode(const AnfNodePtr &node,
     MS_LOG(INFO) << "with ID: " << user.first->UniqueId() << " and name: " << user.first->UniqueName();
     auto user_index = FindUserIndex(user.first, input_tensor_names, ops);
     if (user_index.first != SIZE_MAX) {
-      param_users[parameter_users_info.first].push_back(user_index);
+      (*param_users)[parameter_users_info.first].push_back(user_index);
     }
   }
 }
@@ -2195,7 +2201,7 @@ std::map<std::string, std::vector<std::pair<size_t, size_t>>> RecStrategyPropaga
 
   for (const auto &node : all_nodes) {
     if (node->isa<Parameter>()) {
-      ProcessParameterNode(node, param_users, input_tensor_names_, ops_, all_nodes);
+      ProcessParameterNode(node, &param_users, input_tensor_names_, ops_, all_nodes);
     }
   }
 
