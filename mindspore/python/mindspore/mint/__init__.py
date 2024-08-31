@@ -333,11 +333,14 @@ from mindspore.ops.function.math_func import tan
 
 from mindspore.ops.auto_generate import trace_ext as trace
 
+from mindspore.ops.function.array_func import reshape
+
 # 304
 from mindspore.ops.function.array_func import tril_ext as tril
 
 # 538
 from mindspore.ops.function.math_func import histc_ext as histc
+
 
 def add(input, other, *, alpha=1):
     r"""
@@ -1439,6 +1442,7 @@ __all__ = [
     # 301
     'tan',
     'trace',
+    'reshape',
     # 304
     'tril',
 
@@ -1446,7 +1450,6 @@ __all__ = [
 
     # 538
     'histc',
-
 ]
 __all__.extend(functional.__all__)
 __all__.extend(nn.__all__)
