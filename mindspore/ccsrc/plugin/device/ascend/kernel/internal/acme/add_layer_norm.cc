@@ -25,17 +25,15 @@ acme::AcmeOpPtr AcmeAddLayerNorm::CreateKernel(const acme::InputsImmutableInfoLi
                                                const acme::OutputsImmutableInfoList &outputs_ii,
                                                const std::vector<KernelTensor *> &ms_inputs,
                                                const std::vector<KernelTensor *> &ms_outputs) {
-  auto beginNormAxis = ms_inputs[kIndex4]->GetValueWithCheck<int64_t>();
-  auto beginParamsAxis = ms_inputs[kIndex5]->GetValueWithCheck<int64_t>();
-  if (beginNormAxis != -1 || beginParamsAxis != -1) {
-    MS_LOG(EXCEPTION) << "beginNormAxis and beginParamsAxis must both be -1, but get beginNormAxis: '" << beginNormAxis
-                      << " and beginParamsAxis: " << beginParamsAxis;
-  }
   acme::NormParam param;
-  param.eps = ms_inputs[kIndex6]->GetValueWithCheck<float>();
+  param.eps = ms_inputs[kIndex4]->GetValueWithCheck<float>();
 
   MS_LOG(INFO) << "Create kernel: " << acme::kAcmeAddLayerNormOpName << " eps: " << param.eps;
   return acme::CreateAddLayerNormOp(inputs_ii, outputs_ii, param, acme::kAcmeAddLayerNormOpName);
 }
+
+MS_ACME_KERNEL_FACTORY_REG(AddLayerNorm, acme::kAcmeAddLayerNormOpName, AcmeAddLayerNorm);
+REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(AddLayerNorm, INPUT_NUM_4, INDEX_0, INDEX_1, INDEX_2, INDEX_3);
+REG_MS_TO_INTERNAL_OUT_TENSOR_IDX_MAP(AddLayerNorm, OUTPUT_NUM_4, INDEX_0, INDEX_1, INDEX_2, INDEX_3);
 }  // namespace kernel
 }  // namespace mindspore
