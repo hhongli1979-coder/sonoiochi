@@ -26,13 +26,10 @@ CompileConfigManager &CompileConfigManager::GetInstance() noexcept {
 }
 
 void CompileConfigManager::CollectCompileConfig() {
-  if (collect_finished_) {
-    return;
-  }
   if (collect_func_ == nullptr) {
     MS_LOG(INTERNAL_EXCEPTION) << "Compile config not registered.";
   }
-  MS_LOG(DEBUG) << "To collect all compile configs.";
+  MS_LOG(DEBUG) << "To collect all compile configs. collect_finished: " << collect_finished_;
   compile_config_ = collect_func_();
   collect_finished_ = true;
 }

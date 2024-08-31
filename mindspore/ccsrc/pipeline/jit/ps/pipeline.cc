@@ -1160,6 +1160,8 @@ bool GraphExecutorPy::CompileInner(const FuncGraphPtr &graph, const py::tuple &a
   ms_context->SetCellReuseLevel(CellReuseLevel::kNoCellReuse);
   PhaseManager::GetInstance().set_phase(phase);
   phase_ = phase;
+  // Reset configure
+  CompileConfigManager::GetInstance().CollectCompileConfig();
 
   ExecutorInfoPtr executor_info = std::make_shared<ExecutorInfo>();
   ResourcePtr resource = std::make_shared<Resource>();
