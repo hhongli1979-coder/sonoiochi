@@ -26,6 +26,7 @@ from mindspore.common.dump import set_dump
 from mindspore.common.parameter import Parameter, ParameterTuple
 from mindspore.common.seed import set_seed, get_seed
 from mindspore.common.tensor import Tensor, tensor
+from mindspore.common.ms_tensor import MsTensorPy
 from mindspore.common.sparse_tensor import RowTensor, RowTensorInner, SparseTensor, COOTensor, CSRTensor
 from mindspore.common.mutable import mutable
 from mindspore.common.jit_config import JitConfig
@@ -67,7 +68,7 @@ __all__ = [
 ]
 
 __all__.extend([
-    "tensor", "Tensor", "RowTensor", "SparseTensor", "COOTensor", "CSRTensor",  # tensor
+    "tensor", "Tensor", "MsTensorPy", "RowTensor", "SparseTensor", "COOTensor", "CSRTensor",  # tensor
     "ms_function", "ms_class", 'jit', 'jit_class', '_no_grad',  # api
     "Parameter", "ParameterTuple",  # parameter
     "dtype",

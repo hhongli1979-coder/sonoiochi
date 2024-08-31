@@ -158,6 +158,10 @@ class TensorPy {
   static TensorPtr MoveTo(const Tensor &self, const std::string &to, bool blocking = True);
 
   static void SetDeviceAddress(const Tensor &tensor, uintptr_t addr, const ShapeVector &shape, const TypePtr type_ptr);
+
+
+  static TypeId GetDataType(const py::buffer_info &buf);
+  static bool IsCContiguous(const py::array &input);
 };
 
 // CSRTensor python wrapper and adapter class.
