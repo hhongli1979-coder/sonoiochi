@@ -321,3 +321,6 @@ MishExt: 'aclnnMish'
 MishGradExt: 'aclnnMishBackward'
 
 # 301
+
+# 538
+HistcExt: 'aclnnHistc'
