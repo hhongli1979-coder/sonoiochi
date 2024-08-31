@@ -25,7 +25,8 @@ from mindspore.ops import operations as OPS
 context.set_context(mode=context.GRAPH_MODE)
 
 
-def generate_inputs(dims, optinal_inputs, input_layout='BSH', sparse_mode=0, is_ifa=False):
+def generate_inputs(dims, optinal_inputs, input_layout='BSH', sparse_mode=0, is_ifa=False, antiquant_scale_v=None,
+                    antiquant_offset_v=None, kv_type=np.float16):
     B, N, S, D = dims
     has_pse_shift, has_atten_mask, has_actual_seq_lengths, has_actual_seq_lengths_kv, has_deq_scale1, \
     has_quant_scale1, has_deq_scale2, has_quant_scale2, has_quant_offset2, has_antiquant_scale, has_antiquant_offset, \
@@ -39,8 +40,8 @@ def generate_inputs(dims, optinal_inputs, input_layout='BSH', sparse_mode=0, is_
     deq_scale2 = Tensor(1, dtype=mindspore.uint64) if has_deq_scale2 else None
     quant_scale2 = Tensor(1, dtype=mindspore.float32) if has_quant_scale2 else None
     quant_offset2 = Tensor(1, dtype=mindspore.float32) if has_quant_offset2 else None
-    antiquant_scale = Tensor(1, dtype=mindspore.float32) if has_antiquant_scale else None
-    antiquant_offset = Tensor(1, dtype=mindspore.float32) if has_antiquant_offset else None
+    antiquant_scale = antiquant_scale_v if has_antiquant_scale else None
+    antiquant_offset = antiquant_offset_v if has_antiquant_offset else None
     block_table = Tensor(1, dtype=mindspore.float32) if has_block_table else None
     query_padding_size = Tensor(1, dtype=mindspore.float32) if has_query_padding_size else None
     kv_padding_size = Tensor(1, dtype=mindspore.float32) if has_kv_padding_size else None
@@ -50,8 +51,8 @@ def generate_inputs(dims, optinal_inputs, input_layout='BSH', sparse_mode=0, is_
     if input_layout == 'BSH':
         H = N * D
         query = Tensor(np.ones((B, Q_S, H), dtype=np.float16))
-        key = Tensor(np.ones((B, S, H), dtype=np.float16))
-        value = Tensor(np.ones((B, S, H), dtype=np.float16))
+        key = Tensor(np.ones((B, S, H), dtype=kv_type))
+        value = Tensor(np.ones((B, S, H), dtype=kv_type))
         if has_atten_mask:
             attn_mask = Tensor(np.ones((B, Q_S, S)), dtype=mindspore.float16) if sparse_mode == 0 else Tensor(
                 np.ones((1, 2048, 2048)), dtype=mindspore.float16)
@@ -62,8 +63,8 @@ def generate_inputs(dims, optinal_inputs, input_layout='BSH', sparse_mode=0, is_
                       antiquant_offset, block_table, query_padding_size, kv_padding_size)
     elif input_layout == 'BNSD':
         query = Tensor(np.ones((B, N, Q_S, D), dtype=np.float16))
-        key = Tensor(np.ones((B, N, S, D), dtype=np.float16))
-        value = Tensor(np.ones((B, N, S, D), dtype=np.float16))
+        key = Tensor(np.ones((B, N, S, D), dtype=kv_type))
+        value = Tensor(np.ones((B, N, S, D), dtype=kv_type))
         if has_atten_mask:
             attn_mask = Tensor(np.ones((B, Q_S, S)), dtype=mindspore.float16) if sparse_mode == 0 else Tensor(
                 np.ones((1, 2048, 2048)), dtype=mindspore.float16)
@@ -74,8 +75,8 @@ def generate_inputs(dims, optinal_inputs, input_layout='BSH', sparse_mode=0, is_
                       antiquant_offset, block_table, query_padding_size, kv_padding_size)
     elif input_layout == 'BSND':
         query = Tensor(np.ones((B, Q_S, N, D), dtype=np.float16))
-        key = Tensor(np.ones((B, S, N, D), dtype=np.float16))
-        value = Tensor(np.ones((B, S, N, D), dtype=np.float16))
+        key = Tensor(np.ones((B, S, N, D), dtype=kv_type))
+        value = Tensor(np.ones((B, S, N, D), dtype=kv_type))
         if has_atten_mask:
             attn_mask = Tensor(np.ones((B, Q_S, S)), dtype=mindspore.float16) if sparse_mode == 0 else Tensor(
                 np.ones((1, 2048, 2048)), dtype=mindspore.float16)
@@ -109,6 +110,10 @@ def generate_strategy(dp, mp, optinal_inputs, input_layout='BSH', sparse_mode=0,
             stra += ((dp,),)
         if has_actual_seq_lengths_kv:
             stra += ((dp,),)
+        if has_antiquant_scale:
+            stra += ((dp, kv_sp, mp),)
+        if has_antiquant_offset:
+            stra += ((dp, kv_sp, mp),)
     if input_layout == 'BNSD':
         stra = ((dp, mp, q_sp, 1), ((dp, mp, kv_sp, 1),), ((dp, mp, kv_sp, 1),))
         if has_pse_shift:
@@ -121,6 +126,10 @@ def generate_strategy(dp, mp, optinal_inputs, input_layout='BSH', sparse_mode=0,
             stra += ((dp,),)
         if has_actual_seq_lengths_kv:
             stra += ((dp,),)
+        if has_antiquant_scale:
+            stra += ((dp, mp, kv_sp, 1),)
+        if has_antiquant_offset:
+            stra += ((dp, mp, kv_sp, 1),)
     if input_layout == 'BSND':
         stra = ((dp, q_sp, mp, 1), ((dp, kv_sp, mp, 1),), ((dp, kv_sp, mp, 1),))
         if has_pse_shift:
@@ -133,8 +142,12 @@ def generate_strategy(dp, mp, optinal_inputs, input_layout='BSH', sparse_mode=0,
             stra += ((dp,),)
         if has_actual_seq_lengths_kv:
             stra += ((dp,),)
+        if has_antiquant_scale:
+            stra += ((dp, kv_sp, mp, 1),)
+        if has_antiquant_offset:
+            stra += ((dp, kv_sp, mp, 1),)
     for i in [has_deq_scale1, has_quant_scale1, has_deq_scale2, has_quant_scale2, has_quant_offset2,\
-              has_antiquant_scale, has_antiquant_offset, has_block_table, has_query_padding_size, has_kv_padding_size]:
+              has_block_table, has_query_padding_size, has_kv_padding_size]:
         if i:
             stra += ((),)
     return stra
@@ -243,6 +256,35 @@ def test_fused_infer_attention_score_semi_auto_parallel(input_layout, strategys)
     dims = [B, N, S, D]
     inputs = generate_inputs(dims, optinal_inputs, input_layout=input_layout)
     strategies = generate_strategy(dp, mp, optinal_inputs, input_layout=input_layout)
+    net = Net(N, input_layout=input_layout, strategy=strategies)
+    compile_net(net, *inputs)
+
+
+def test_fused_infer_attention_score_antiquant_semi_auto_parallel():
+    """
+    Feature: test FusedInferAttentionScore semi parallel
+    Description: semi parallel
+    Expectation: compile success
+    """
+    set_auto_parallel_context(device_num=8, global_rank=0)
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
+    input_layout = 'BSH'
+    strategys = (1, 2, 1)
+    B, N, S, D = 1, 5, 1024, 128
+    dp = strategys[0]
+    mp = strategys[1]
+    sp = strategys[2]
+    optinal_inputs = [False, True, False, False, False, False, False,
+                      False, False, True, True, False, False, False]
+    dims = [B, N, S, D]
+    antiquant_s = np.random.rand(2, B, S).astype(np.float32)
+    antiquant_o = np.random.rand(2, B, S).astype(np.float32)
+    antiquant_scale = Tensor(antiquant_s, dtype=mindspore.float32)
+    antiquant_offset = Tensor(antiquant_o, dtype=mindspore.float32)
+    inputs = generate_inputs(dims, optinal_inputs, input_layout=input_layout,
+                             antiquant_scale_v=antiquant_scale, antiquant_offset_v=antiquant_offset,
+                             kv_type=np.int8)
+    strategies = generate_strategy(dp, mp, optinal_inputs, input_layout=input_layout, sp=sp)
     net = Net(N, input_layout=input_layout, strategy=strategies)
     compile_net(net, *inputs)
 
