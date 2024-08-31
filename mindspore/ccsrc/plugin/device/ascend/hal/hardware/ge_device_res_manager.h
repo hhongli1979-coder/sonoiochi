@@ -145,6 +145,9 @@ class GeDeviceResManager : public DeviceResManager {
                                             size_t end) override;
   TensorPtr GetSliceByPaddingShapeHandle(const tensor::TensorPtr &first_tensor, size_t start, size_t end) override;
 
+  // ge memory repair interface
+  int PaRemapped(uint64_t va, uint64_t len) const override;
+
   DeviceEventPtr CreateRuntimeEvent(bool enable_blocking, bool enable_record_wait);
   DeviceEventPtr CreateEventWithFlag(bool enable_timing, bool blocking) override;
 

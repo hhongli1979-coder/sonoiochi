@@ -16,9 +16,13 @@
 
 #include "transform/graph_ir/graph_runner.h"
 #include <algorithm>
+#include <cstdint>
+#include <fstream>
 #include <string>
 #include <memory>
 #include <set>
+#include <utility>
+#include "utils/ms_utils.h"
 
 #ifndef ENABLE_LITE_ACL
 #include "pybind11/pybind11.h"
@@ -410,6 +414,21 @@ Status GraphRunner::UnregisterExternalAllocator(const void *const stream) {
   return Status::SUCCESS;
 }
 
+int GraphRunner::PaRemapped(void *va, size_t len) {
+  if (memory_map_.count(va) == 0) {
+    MS_LOG(INFO) << "Address " << va << " does not exist in allocated memory map.";
+    return 0;
+  }
+  if (sess_ == nullptr) {
+    MS_LOG(INFO) << "GE session is nullptr";
+    return 0;
+  }
+  MS_LOG(WARNING) << "@@@@@@ begin call ge::session::PaRemapped......";
+  auto ret_val = sess_->PaRemapped(reinterpret_cast<uint64_t>(va), 0, len);
+  MS_LOG(WARNING) << "@@@@@@ Call session PaRemapped for address " << va << " return " << ret_val << ".";
+  return ret_val;
+}
+
 Status GraphRunner::CompileGraph(const RunOptions &options) {
   DfGraphWrapperPtr wrap_ptr = nullptr;
   auto name = options.name;
@@ -452,6 +471,21 @@ Status GraphRunner::CompileGraph(const RunOptions &options, ::ge::CompiledGraphS
   return Status::SUCCESS;
 }
 
+void RecordMemInfo(const void *memory, const GeMemInfo &mem_info) {
+  auto mem_info_file = common::GetEnv("MS_DEV_GE_MEM_INFO");
+  if (mem_info_file.empty()) {
+    return;
+  }
+  std::ofstream ofs(mem_info_file);
+  if (!ofs.is_open()) {
+    MS_LOG(ERROR) << "Open file " << mem_info_file << " for writing error.";
+    return;
+  }
+  ofs << reinterpret_cast<uint64_t>(memory) << " " << mem_info.size << " "
+      << (mem_info.type == GeMemType::kConstant ? "Constant" : "Feature");
+  ofs.close();
+}
+
 Status GraphRunner::SetConstMemory(const RunOptions &options, const void *const memory, size_t size) {
   DfGraphWrapperPtr wrap_ptr = nullptr;
   auto name = options.name;
@@ -464,6 +498,8 @@ Status GraphRunner::SetConstMemory(const RunOptions &options, const void *const 
     MS_LOG(ERROR) << "Call GE SetGraphConstMemoryBase Failed, ret is: " << ge_ret;
     return Status::FAILED;
   }
+  memory_map_.emplace(const_cast<void *>(memory), GeMemInfo{.size = size, .type = GeMemType::kConstant});
+  RecordMemInfo(memory, GeMemInfo{.size = size, .type = GeMemType::kConstant});
   return Status::SUCCESS;
 }
 
@@ -479,6 +515,8 @@ Status GraphRunner::UpdateFeatureMemory(const RunOptions &options, const void *c
     MS_LOG(ERROR) << "Call GE SetGraphConstMemoryBase Failed, ret is: " << ge_ret;
     return Status::FAILED;
   }
+  memory_map_.emplace(const_cast<void *>(memory), GeMemInfo{.size = size, .type = GeMemType::kFeature});
+  RecordMemInfo(memory, GeMemInfo{.size = size, .type = GeMemType::kFeature});
   return Status::SUCCESS;
 }
 

@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_GRAPH_RUNNER_H_
 #define MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_GRAPH_RUNNER_H_
 
+#include <cstddef>
 #include <vector>
 #include <memory>
 #include <string>
@@ -27,6 +28,16 @@
 
 namespace mindspore {
 namespace transform {
+enum class GeMemType : int {
+  kConstant,
+  kFeature,
+};
+
+struct GeMemInfo {
+  size_t size;
+  GeMemType type;
+};
+
 class GraphRunner {
  public:
   explicit GraphRunner(const GraphRunnerOptions &options);
@@ -46,6 +57,7 @@ class GraphRunner {
   Status RegisterExternalAllocator(const void *const stream, GeAllocatorPtr allocator);
   Status UnregisterExternalAllocator(const void *const stream);
   const bool IsAllocatorRegistered() const { return is_allocator_registered; }
+  int PaRemapped(void *va, size_t len);
 
  private:
   Status GetWrapper(const std::string &name, DfGraphWrapperPtr *wrapper) const;
@@ -54,6 +66,7 @@ class GraphRunner {
   transform::GraphRunnerOptions options_;
   DfGraphManager &graph_manager_;
   bool is_allocator_registered = false;
+  std::map<void *, GeMemInfo> memory_map_;
 };
 }  // namespace transform
 }  // namespace mindspore

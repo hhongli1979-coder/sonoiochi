@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_HARDWARE_DEVICE_CONTEXT_H_
 #define MINDSPORE_CCSRC_RUNTIME_HARDWARE_DEVICE_CONTEXT_H_
 
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <string>
@@ -304,6 +305,9 @@ class BACKEND_EXPORT DeviceResManager {
 
   // Destroy all device events.
   virtual bool DestroyAllEvents();
+
+  // Send and receive parameters.
+  virtual int PaRemapped(uint64_t va, uint64_t len) const { MS_LOG(EXCEPTION) << "PaRemapped is not supported."; }
 
   // Dynamically load collective communication library.
   // Currently, four types are supported: OpenMPI and self developed framework for CPU. NCCL for GPU. HCCL for Ascend.
