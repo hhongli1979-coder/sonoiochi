@@ -420,6 +420,19 @@ double CostMatMul::GetMaxCostIn(const OperatorRec &op) {
   return *max_element(cost_in.begin(), cost_in.end());
 }
 
+void updateTensors(std::vector<double*> input_values, double* output_value, StrategyRec& str, double cost_in) {
+    for (auto* input_value : input_values) {
+        if (input_value) {
+            *input_value /= FACTOR_TWO;
+        }
+    }
+    if (output_value) {
+        *output_value /= FACTOR_TWO;
+    }
+    str.cut_counter += 1;
+    str.cost += cost_in;
+}
+
 // Chose strategy for MatMul
 StrategyRec CostMatMul::ChoseStr(const std::vector<double> &cost_op, StrategyRec str) const {
   MS_LOG(INFO) << "The costs of cutting the I-axis/J-axis/K-axis/no_cut are : " << cost_op;
@@ -430,26 +443,17 @@ StrategyRec CostMatMul::ChoseStr(const std::vector<double> &cost_op, StrategyRec
 
   switch (min_position) {
     case 0:
-      str.inputTensor[0].str_h /= FACTOR_TWO;
-      str.outputTensor.str_h   /= FACTOR_TWO;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_i_;
+      updateTensors({&str.inputTensor[0].str_h}, &str.outputTensor.str_h, str, cost_in_i_);
       MS_LOG(INFO) << "The I-axis is chosen to cut";
       break;
 
     case 1:
-      str.inputTensor[1].str_w /= FACTOR_TWO;
-      str.outputTensor.str_w   /= FACTOR_TWO;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_j_;
+      updateTensors({&str.inputTensor[1].str_w}, &str.outputTensor.str_w, str, cost_in_j_);
       MS_LOG(INFO) << "The J-axis is chosen to cut";
       break;
 
     case INDEX_TWO:
-      str.inputTensor[0].str_w /= FACTOR_TWO;
-      str.inputTensor[1].str_h /= FACTOR_TWO;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_k_;
+      updateTensors({&str.inputTensor[0].str_w, &str.inputTensor[1].str_h}, nullptr, str, cost_in_k_);
       MS_LOG(INFO) << "The K-axis is chosen to cut";
       break;
 
@@ -660,34 +664,27 @@ StrategyRec CostBatchMatMul::ChoseStr(const std::vector<double> &cost_op, Strate
 
   switch (min_position) {
     case 0:
-      str.inputTensor[0].str_n /= FACTOR_TWO;
-      str.inputTensor[1].str_n /= FACTOR_TWO;
-      str.outputTensor.str_n   /= FACTOR_TWO;
+      updateTensors({&str.inputTensor[0].str_n, &str.inputTensor[1].str_n}, &str.outputTensor.str_n, str, 0.0);
       MS_LOG(INFO) << "The Batch-axis is chosen to cut";
       break;
 
     case 1:
-      str.inputTensor[0].str_c /= FACTOR_TWO;
-      str.inputTensor[1].str_c /= FACTOR_TWO;
-      str.outputTensor.str_c   /= FACTOR_TWO;
+      updateTensors({&str.inputTensor[0].str_c, &str.inputTensor[1].str_c}, &str.outputTensor.str_c, str, 0.0);
       MS_LOG(INFO) << "The Expert-axis is chosen to cut";
       break;
 
     case INDEX_TWO:
-      str.inputTensor[0].str_h /= FACTOR_TWO;
-      str.outputTensor.str_h   /= FACTOR_TWO;
+      updateTensors({&str.inputTensor[0].str_h}, &str.outputTensor.str_h, str, 0.0);
       MS_LOG(INFO) << "The I-axis is chosen to cut";
       break;
 
     case INDEX_THREE:
-      str.inputTensor[1].str_w /= FACTOR_TWO;
-      str.outputTensor.str_w   /= FACTOR_TWO;
+      updateTensors({&str.inputTensor[1].str_w}, &str.outputTensor.str_w, str, 0.0);
       MS_LOG(INFO) << "The J-axis is chosen to cut";
       break;
 
     case INDEX_FOUR:
-      str.inputTensor[0].str_w /= FACTOR_TWO;
-      str.inputTensor[1].str_h /= FACTOR_TWO;
+      updateTensors({&str.inputTensor[0].str_w, &str.inputTensor[1].str_h}, nullptr, str, 0.0);
       MS_LOG(INFO) << "The K-axis is chosen to cut";
       break;
 
@@ -813,50 +810,31 @@ StrategyRec CostConvolution::ChoseStr(const std::vector<double> &cost_op, Strate
 
   switch (min_position) {
     case 0:
-      str.inputTensor[0].str_n /= FACTOR_TWO;
-      str.outputTensor.str_n   /= FACTOR_TWO;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_b_;
+      updateTensors({&str.inputTensor[0].str_n}, &str.outputTensor.str_n, str, cost_in_b_);
       break;
 
     case 1:
-      str.inputTensor[0].str_h /= FACTOR_TWO;
-      str.outputTensor.str_h   /= FACTOR_TWO;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_i_;
+      updateTensors({&str.inputTensor[0].str_h}, &str.outputTensor.str_h, str, cost_in_i_);
       break;
 
     case INDEX_TWO:
-      str.inputTensor[0].str_w /= FACTOR_TWO;
-      str.outputTensor.str_w   /= FACTOR_TWO;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_j_;
+      updateTensors({&str.inputTensor[0].str_w}, &str.outputTensor.str_w, str, cost_in_j_);
       break;
 
     case INDEX_THREE:
-      str.inputTensor[1].str_n /= FACTOR_TWO;
-      str.outputTensor.str_c   /= FACTOR_TWO;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_k_;
+      updateTensors({&str.inputTensor[1].str_n}, &str.outputTensor.str_c, str, cost_in_k_);
       break;
 
     case INDEX_FOUR:
-      str.inputTensor[1].str_h /= FACTOR_TWO;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_di_;
+      updateTensors({&str.inputTensor[1].str_h}, nullptr, str, cost_in_di_);
       break;
 
     case INDEX_FIVE:
-      str.inputTensor[1].str_w /= FACTOR_TWO;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_dj_;
+      updateTensors({&str.inputTensor[1].str_w}, nullptr, str, cost_in_dj_);
       break;
 
     case INDEX_SIX:
-      str.inputTensor[0].str_c /= FACTOR_TWO;
-      str.inputTensor[1].str_c /= FACTOR_TWO;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_q_;
+      updateTensors({&str.inputTensor[0].str_c, &str.inputTensor[1].str_c}, nullptr, str, cost_in_q_);
       break;
 
     default:
@@ -903,31 +881,19 @@ StrategyRec CostPooling::ChoseStr(const std::vector<double> &cost_op, StrategyRe
 
   switch (min_position) {
     case 0:
-      str.inputTensor[0].str_n /= FACTOR_TWO;
-      str.outputTensor.str_n   /= FACTOR_TWO;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_;
+      updateTensors({&str.inputTensor[0].str_n}, &str.outputTensor.str_n, str, cost_in_);
       break;
 
     case 1:
-      str.inputTensor[0].str_c /= FACTOR_TWO;
-      str.outputTensor.str_c   /= FACTOR_TWO;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_;
+      updateTensors({&str.inputTensor[0].str_c}, &str.outputTensor.str_c, str, cost_in_);
       break;
 
     case INDEX_TWO:
-      str.inputTensor[0].str_h /= FACTOR_TWO;
-      str.outputTensor.str_h   /= FACTOR_TWO;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_;
+      updateTensors({&str.inputTensor[0].str_h}, &str.outputTensor.str_h, str, cost_in_);
       break;
 
     case INDEX_THREE:
-      str.inputTensor[0].str_w /= FACTOR_TWO;
-      str.outputTensor.str_w   /= FACTOR_TWO;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_;
+      updateTensors({&str.inputTensor[0].str_w}, &str.outputTensor.str_w, str, cost_in_);
       break;
 
     default:
@@ -945,35 +911,19 @@ StrategyRec CostTensorAdd::ChoseStr(const std::vector<double> &cost_op, Strategy
 
   switch (min_position) {
     case 0:
-      str.inputTensor[0].str_n /= FACTOR_TWO;
-      str.inputTensor[1].str_n /= FACTOR_TWO;
-      str.outputTensor.str_n   /= FACTOR_TWO;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_;
+      updateTensors({&str.inputTensor[0].str_n, &str.inputTensor[1].str_n}, &str.outputTensor.str_n, str, cost_in_);
       break;
 
     case 1:
-      str.inputTensor[0].str_c /= FACTOR_TWO;
-      str.inputTensor[1].str_c /= FACTOR_TWO;
-      str.outputTensor.str_c   /= FACTOR_TWO;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_;
+      updateTensors({&str.inputTensor[0].str_c, &str.inputTensor[1].str_c}, &str.outputTensor.str_c, str, cost_in_);
       break;
 
     case INDEX_TWO:
-      str.inputTensor[0].str_h /= FACTOR_TWO;
-      str.inputTensor[1].str_h /= FACTOR_TWO;
-      str.outputTensor.str_h   /= FACTOR_TWO;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_;
+      updateTensors({&str.inputTensor[0].str_h, &str.inputTensor[1].str_h}, &str.outputTensor.str_h, str, cost_in_);
       break;
 
     case INDEX_THREE:
-      str.inputTensor[0].str_w /= FACTOR_TWO;
-      str.inputTensor[1].str_w /= FACTOR_TWO;
-      str.outputTensor.str_w   /= FACTOR_TWO;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_;
+      updateTensors({&str.inputTensor[0].str_w, &str.inputTensor[1].str_w}, &str.outputTensor.str_w, str, cost_in_);
       break;
 
     default:
@@ -996,32 +946,19 @@ StrategyRec CostBiasAdd::ChoseStr(const std::vector<double> &cost_op, StrategyRe
 
   switch (min_position) {
     case 0:
-      str.inputTensor[0].str_n /= FACTOR_TWO;
-      str.outputTensor.str_n   /= FACTOR_TWO;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_;
+      updateTensors({&str.inputTensor[0].str_n}, &str.outputTensor.str_n, str, cost_in_);
       break;
 
     case 1:
-      str.inputTensor[0].str_c /= FACTOR_TWO;
-      str.outputTensor.str_c   /= FACTOR_TWO;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_;
+      updateTensors({&str.inputTensor[0].str_c}, &str.outputTensor.str_c, str, cost_in_);
       break;
 
     case INDEX_TWO:
-      str.inputTensor[0].str_h /= FACTOR_TWO;
-      str.outputTensor.str_h   /= FACTOR_TWO;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_;
+      updateTensors({&str.inputTensor[0].str_h}, &str.outputTensor.str_h, str, cost_in_);
       break;
 
     case INDEX_THREE:
-      str.inputTensor[0].str_w /= FACTOR_TWO;
-      str.inputTensor[1].str_w /= FACTOR_TWO;
-      str.outputTensor.str_w   /= FACTOR_TWO;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_;
+      updateTensors({&str.inputTensor[0].str_w, &str.inputTensor[1].str_w}, &str.outputTensor.str_w, str, cost_in_);
       break;
 
     default:
@@ -1082,31 +1019,19 @@ StrategyRec CostCommon::ChoseStr(const std::vector<double> &cost_op, StrategyRec
 
   switch (min_position) {
     case 0:
-      str.inputTensor[0].str_n /= FACTOR_TWO;
-      str.outputTensor.str_n   /= FACTOR_TWO;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_;
+      updateTensors({&str.inputTensor[0].str_n}, &str.outputTensor.str_n, str, cost_in_);
       break;
 
     case 1:
-      str.inputTensor[0].str_c /= FACTOR_TWO;
-      str.outputTensor.str_c   /= FACTOR_TWO;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_;
+      updateTensors({&str.inputTensor[0].str_c}, &str.outputTensor.str_c, str, cost_in_);
       break;
 
     case INDEX_TWO:
-      str.inputTensor[0].str_h /= FACTOR_TWO;
-      str.outputTensor.str_h   /= FACTOR_TWO;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_;
+      updateTensors({&str.inputTensor[0].str_h}, &str.outputTensor.str_h, str, cost_in_);
       break;
 
     case INDEX_THREE:
-      str.inputTensor[0].str_w /= FACTOR_TWO;
-      str.outputTensor.str_w   /= FACTOR_TWO;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_;
+      updateTensors({&str.inputTensor[0].str_w}, &str.outputTensor.str_w, str, cost_in_);
       break;
 
     default:
@@ -1161,31 +1086,19 @@ StrategyRec CostBatchParallel::ChoseStr(const std::vector<double> &cost_op, Stra
 
   switch (min_position) {
     case 0:
-      str.inputTensor[0].str_n /= FACTOR_TWO;
-      str.outputTensor.str_n   /= FACTOR_TWO;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_;
+      updateTensors({&str.inputTensor[0].str_n}, &str.outputTensor.str_n, str, cost_in_);
       break;
 
     case 1:
-      str.inputTensor[0].str_c /= FACTOR_TWO;
-      str.outputTensor.str_c   /= FACTOR_TWO;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_;
+      updateTensors({&str.inputTensor[0].str_c}, &str.outputTensor.str_c, str, cost_in_);
       break;
 
     case INDEX_TWO:
-      str.inputTensor[0].str_h /= FACTOR_TWO;
-      str.outputTensor.str_h   /= FACTOR_TWO;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_;
+      updateTensors({&str.inputTensor[0].str_h}, &str.outputTensor.str_h, str, cost_in_);
       break;
 
     case INDEX_THREE:
-      str.inputTensor[0].str_w /= FACTOR_TWO;
-      str.outputTensor.str_w   /= FACTOR_TWO;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_;
+      updateTensors({&str.inputTensor[0].str_w}, &str.outputTensor.str_w, str, cost_in_);
       break;
 
     default:
@@ -1203,32 +1116,19 @@ StrategyRec CostSoftmaxCrossEntropyWithLogits::ChoseStr(const std::vector<double
 
   switch (min_position) {
     case 0:
-      str.inputTensor[0].str_n /= FACTOR_TWO;
-      str.inputTensor[1].str_n /= FACTOR_TWO;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_;
+      updateTensors({&str.inputTensor[0].str_n, &str.inputTensor[1].str_n}, nullptr, str, cost_in_);
       break;
 
     case 1:
-      str.inputTensor[0].str_c /= FACTOR_TWO;
-      str.inputTensor[1].str_c /= FACTOR_TWO;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_;
+      updateTensors({&str.inputTensor[0].str_c, &str.inputTensor[1].str_c}, nullptr, str, cost_in_);
       break;
 
     case INDEX_TWO:
-      str.inputTensor[0].str_h /= FACTOR_TWO;
-      str.inputTensor[1].str_h /= FACTOR_TWO;
-      str.outputTensor.str_w   /= FACTOR_TWO;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_;
+      updateTensors({&str.inputTensor[0].str_h, &str.inputTensor[1].str_h}, &str.outputTensor.str_w, str, cost_in_);
       break;
 
     case INDEX_THREE:
-      str.inputTensor[0].str_w /= FACTOR_TWO;
-      str.inputTensor[1].str_w /= FACTOR_TWO;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_;
+      updateTensors({&str.inputTensor[0].str_w, &str.inputTensor[1].str_w}, nullptr, str, cost_in_);
       break;
 
     default:
