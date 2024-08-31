@@ -20,7 +20,7 @@
 #include <vector>
 #include <memory>
 #include <unordered_map>
-#include "mindspore/core/ir/primitive.h"
+#include  "ir/primitive.h"
 #include "kernel/kernel.h"
 #include "acme/include/acme.h"
 #include "plugin/device/ascend/kernel/internal/acme/tiling_mem_mgr.h"

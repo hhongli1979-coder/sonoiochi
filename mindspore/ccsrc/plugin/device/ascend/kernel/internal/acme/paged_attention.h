@@ -31,6 +31,7 @@ class AcmePagedAttention : public AcmeKernelMod {
   ~AcmePagedAttention() = default;
 
  protected:
+  bool Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
   acme::AcmeOpPtr CreateKernel(const acme::InputsImmutableInfoList &inputs,
                                const acme::OutputsImmutableInfoList &outputs,
                                const std::vector<KernelTensor *> &ms_inputs,
@@ -39,6 +40,7 @@ class AcmePagedAttention : public AcmeKernelMod {
   uint64_t GenerateTilingKey(const std::vector<KernelTensor *> &inputs) override;
 
  private:
+  bool enable_custom_pa_{false};
   std::vector<int32_t> q_seq_len_;
   std::vector<int32_t> kv_seq_len_;
 };
