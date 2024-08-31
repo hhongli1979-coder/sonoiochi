@@ -37,6 +37,10 @@ class SilentCheckV2 : public Pass {
 
  private:
   void GetLossScale();
+  // find get next node from root graph
+  AnfNodePtr FindGetNextNode();
+  CNodePtr GetLastGradNode(const FuncGraphPtr &func_graph, const AnfNodePtr &start_node);
+  CNodePtr GetLastGradNode(const FuncGraphPtr &func_graph);
   AnfNodePtr CreateSlientCheckNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node);
 
   FuncGraphPtr root_ = nullptr;
