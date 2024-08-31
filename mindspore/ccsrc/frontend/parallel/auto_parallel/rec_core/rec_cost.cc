@@ -148,19 +148,24 @@ bool isAdjacent(const Shape4D &incoming_shape, const Shape4D &current_shape, con
   return SameShape(incoming_shape, current_shape);
 }
 
+double CalculateCostIfAdjacent(bool adjacent,
+                               const std::vector<std::pair<std::string, StrategyRec>>& node_name_to_strategy,
+                               const std::vector<std::vector<float>>& mode,
+                               size_t i_strategy, size_t i_node, double tensor_value,
+                               bool is_search_forward, int64_t loop) {
+    if (adjacent) {
+        return CostRedisWithAdjacentNode(node_name_to_strategy, mode, i_strategy, i_node, tensor_value, is_search_forward, loop);
+    }
+
+    return 0.0;
+}
+
 // Compute redistributed cost
 double CostRedis(const Graph::NodeType &node,
                  const std::vector<std::pair<std::string, StrategyRec>> &node_name_to_strategy,
                  const std::vector<std::vector<float>> &mode, const Graph &graph, int64_t loop) {
   // Store value of cost redist
   double cost_redis = 0;
-
-  // Number of current strategies.
-  size_t num_strategy = node_name_to_strategy.size();
-
-  // Number of node-in and node-out
-  size_t num_node_in = node.node_in.size();
-  size_t num_node_out = node.node_out.size();
 
   // Set tensor edge value with original tensor shape and cutting times.
   double input_tensor = node.apply.arguments[0].tensor_shape.shape_n * node.apply.arguments[0].tensor_str.str_n *
@@ -174,9 +179,9 @@ double CostRedis(const Graph::NodeType &node,
                          node.tensor_parm.tensor_shape.shape_w * node.tensor_parm.tensor_str.str_w;
 
   // For each strategy candidate
-  for (size_t i_strategy = 0; i_strategy < num_strategy; i_strategy++) {
-    // Find its forward nodes
-    for (size_t i_node = 0; i_node < num_node_in; i_node++) {
+  for (size_t i_strategy = 0; i_strategy < node_name_to_strategy.size(); i_strategy++) {
+    // Process forward nodes
+    for (size_t i_node = 0; i_node < node.node_in.size(); i_node++) {
       if (graph.nodes[node.node_in[i_node]].name == node_name_to_strategy[i_strategy].first) {
         bool adjacent = false;
         for (auto out_node : graph.nodes[node.node_in[i_node]].node_out) {
@@ -189,20 +194,16 @@ double CostRedis(const Graph::NodeType &node,
                                   node.apply.arguments[i_node].tensor_shape, transpose_combined, reshape_combined);
             MS_LOG(INFO) << "Node " << node.name << " and Node " << graph.nodes[node.node_in[i_node]].name
                          << " adjacency: " << adjacent;
-            if (adjacent) {
-              bool is_search_forward = true;
-              auto tmp = CostRedisWithAdjacentNode(node_name_to_strategy, mode, i_strategy, i_node, input_tensor,
-                                                   is_search_forward, loop);
-              cost_redis += tmp;
-              break;
-            }
+            
+            bool is_search_forward = true;
+            cost_redis += CalculateCostIfAdjacent(adjacent, node_name_to_strategy, mode, i_strategy, i_node, input_tensor, is_search_forward, loop);
           }
         }
       }
     }
 
-    // Find its backward nodes
-    for (size_t i_node = 0; i_node < num_node_out; i_node++) {
+    // Process backward nodes
+    for (size_t i_node = 0; i_node < node.node_out.size(); i_node++) {
       if (graph.nodes[node.node_out[i_node].idx].name == node_name_to_strategy[i_strategy].first) {
         for (size_t i = 0; i < MAX_INPUT_NUM; i++) {
           bool adjacent = false;
@@ -215,18 +216,14 @@ double CostRedis(const Graph::NodeType &node,
                                 transpose_combined, reshape_combined);
           MS_LOG(INFO) << "Node " << node.name << " and Node " << graph.nodes[node.node_out[i_node].idx].name
                        << " adjacency: " << adjacent;
-          if (adjacent) {
-            bool is_search_forward = false;
-            auto tmp = CostRedisWithAdjacentNode(node_name_to_strategy, mode, i_strategy, i_node, output_tensor,
-                                                 is_search_forward, loop);
-            cost_redis += tmp;
-            break;
-          }
+          
+          bool is_search_forward = false;
+          cost_redis += CalculateCostIfAdjacent(adjacent, node_name_to_strategy, mode, i_strategy, i_node, output_tensor, is_search_forward, loop);
         }
       }
     }
 
-    // Calculate the Redis Cost of node_in_aux
+    // Process auxiliary forward nodes
     for (size_t i_node = 0; i_node < node.node_in_aux.size(); i_node++) {
       size_t index = node.node_in_aux_idx[i_node];
       if (graph.nodes[node.node_in_aux[i_node]].name == node_name_to_strategy[i_strategy].first) {
@@ -241,13 +238,9 @@ double CostRedis(const Graph::NodeType &node,
                                   node.apply.arguments[index].tensor_shape, transpose_combined, reshape_combined);
             MS_LOG(INFO) << "Node " << node.name << " and Node " << graph.nodes[node.node_in_aux[i_node]].name
                          << " adjacency: " << adjacent;
-            if (adjacent) {
-              bool is_search_forward = true;
-              auto tmp = CostRedisWithAdjacentNode(node_name_to_strategy, mode, i_strategy, index, input_tensor,
-                                                   is_search_forward, loop);
-              cost_redis += tmp;
-              break;
-            }
+            
+            bool is_search_forward = true;
+            cost_redis += CalculateCostIfAdjacent(adjacent, node_name_to_strategy, mode, i_strategy, index, input_tensor, is_search_forward, loop);
           }
         }
       }
