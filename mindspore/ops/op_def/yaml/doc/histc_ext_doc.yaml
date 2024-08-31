@@ -22,7 +22,7 @@ histc_ext:
 
     Raises:
         TypeError: If `input` is not a Tensor.
-        TypeError: If `input` datatype not in support list.
+        TypeError: If `input` datatype is not in support list.
         TypeError: If attr `min` or `max` is not float or int.
         TypeError: If attr `bins` is not int.
         ValueError: If attr value `min` > `max`.
