@@ -68,7 +68,7 @@ from mindspore.parallel._parallel_serialization import _convert_to_list, _conver
 from mindspore.parallel._ps_context import _set_checkpoint_load_status, _store_warm_up_ptr_by_tensor, \
     _store_warm_up_ptr_by_tensor_list, _cache_enable
 from mindspore.parallel.checkpoint_transform import sync_pipeline_shared_parameters
-from mindspore.train._utils import read_proto
+from mindspore.train._utils import read_proto, get_parameter_redundancy
 from mindspore._c_expression import load_mindir, _encrypt, _decrypt, _is_cipher_file, dynamic_obfuscate_mindir, \
     split_mindir, split_dynamic_mindir
 from mindspore.common.generator import Generator
@@ -165,6 +165,9 @@ def get_ckpt_path_with_strategy(cur_ckpt_path, cur_strategy_path):
         >>> ckpt_file_new = get_ckpt_path_with_strategy(5, ckpt_file, stragegy_file, net)
         >>> print(ckpt_file_new)
     """
+    if os.path.isfile(cur_ckpt_path):
+        return cur_ckpt_path
+
     dp = _get_cur_rank_dp(cur_strategy_path)
     cur_rank = get_rank()
     for i in dp:
@@ -506,6 +509,13 @@ def _check_save_obj_and_ckpt_file_name(save_obj, ckpt_file_name, format):
     if not ckpt_file_name.endswith(format):
         ckpt_file_name += f".{format}"
     return ckpt_file_name
+
+def _check_format_and_other_params(format, enc_key, enc_mode, crc_check=False, async_save=False, map_param_inc=False,
+                                   global_step_num=None):
+    param_not_default = (enc_key is not None or enc_mode != "AES-GCM" or crc_check or async_save
+                         or map_param_inc or global_step_num is not None)
+    if format == "safetensors" and param_not_default:
+        raise ValueError("For 'save_checkpoint', when format is 'safetensors', other param must be default.")
 
 def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
                     async_save=False, append_dict=None, enc_key=None, enc_mode="AES-GCM", choice_func=None,
