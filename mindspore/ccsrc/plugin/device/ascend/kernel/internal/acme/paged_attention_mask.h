@@ -25,7 +25,25 @@
 
 namespace mindspore {
 namespace kernel {
-DECLARE_ACME_KERNEL_MOD(PagedAttentionMask)
+class AcmePagedAttentionMask : public AcmeKernelMod {
+ public:
+  AcmePagedAttentionMask() : AcmeKernelMod() {}
+  ~AcmePagedAttentionMask() = default;
+
+ protected:
+  bool Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
+  acme::AcmeOpPtr CreateKernel(const acme::InputsImmutableInfoList &inputs,
+                               const acme::OutputsImmutableInfoList &outputs,
+                               const std::vector<KernelTensor *> &ms_inputs,
+                               const std::vector<KernelTensor *> &ms_outputs) override;
+  bool IsNeedRecreate(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
+  uint64_t GenerateTilingKey(const std::vector<KernelTensor *> &inputs) override;
+
+ private:
+  bool enable_custom_pa_mask_{false};
+  std::vector<int32_t> q_seq_len_;
+  std::vector<int32_t> kv_seq_len_;
+};
 }  // namespace kernel
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_BACKEND_KERN
