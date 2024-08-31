@@ -367,15 +367,15 @@ Status PartitionForAllDevices(size_t num_device, double device_memory, const std
     MS_LOG(EXCEPTION) << "ERROR: Number of devices can't be " << num_device << ".";
   }
 
-  if (num_device > 1024) {
-    MS_LOG(EXCEPTION) << "ERROR: Number of devices can't be larger than 1024.";
+  if (num_device > MAX_NUM_DEVICES) {
+    MS_LOG(EXCEPTION) << "ERROR: Number of devices can't be larger than <<" << MAX_NUM_DEVICES << " .";
   }
 
   MS_EXCEPTION_IF_NULL(graph);
 
   // Comopute iter times
   int64_t iter_times = static_cast<int64_t>(log2(num_device));
-  if (iter_times > 10) {
+  if (iter_times > INT64_TEN) {
     MS_LOG(EXCEPTION) << "ERROR: Number of iter_times can't be larger than 10.";
   }
 
@@ -501,7 +501,7 @@ Graph::NodeType ApplyStrToTensor(Graph::NodeType Node) {
   Node.tensor_parm.tensor_str.str_w = Node.apply.str.outputTensor.str_w;
 
   // Set input tensors' tersor_parm
-  for (int64_t i = 0; i < 2; i++) {
+  for (int64_t i = 0; i < INT64_TWO; i++) {
     Node.apply.arguments[i].tensor_str.str_n = Node.apply.str.inputTensor[i].str_n;
     Node.apply.arguments[i].tensor_str.str_c = Node.apply.str.inputTensor[i].str_c;
     Node.apply.arguments[i].tensor_str.str_h = Node.apply.str.inputTensor[i].str_h;
@@ -526,7 +526,7 @@ void DevicesMemoryControl(const size_t num_device, const double device_memory, c
         MS_LOG(INFO) << "Skip device mem control. Found an operator with user-defined strategy: " << Node.name;
         continue;
       }
-      for (int64_t index = 0; index < 2; index++) {
+      for (int64_t index = 0; index < INT64_TWO; index++) {
         used_memory += Node.apply.arguments[index].tensor_str.str_n * Node.apply.arguments[index].tensor_shape.shape_n *
                        Node.apply.arguments[index].tensor_str.str_c * Node.apply.arguments[index].tensor_shape.shape_c *
                        Node.apply.arguments[index].tensor_str.str_h * Node.apply.arguments[index].tensor_shape.shape_h *
@@ -546,7 +546,7 @@ size_t GetDataTypeSize(const TensorType &type) {
     case kInt8:
       return sizeof(int64_t);
     case kFloat16:
-      return sizeof(float) / 2;
+      return sizeof(float) / SIZE_TWO;
     case kFloat32:
       return sizeof(float);
     case kDouble64:

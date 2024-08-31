@@ -63,7 +63,7 @@ std::vector<int64_t> ReshapeDecompose(std::vector<int64_t> input_shape, std::vec
       if (output_shape[output_index] != 0 && (input_shape[input_index] % output_shape[output_index] == 0)) {
         input_shape[input_index] /= output_shape[output_index];
         output_shape[output_index] = 1;
-        dependency[output_index] = input_index;
+        dependency[output_index] = static_cast<int64_t>(input_index);
       }
       output_index++;
       if (input_shape[input_index] == 1) {
@@ -88,7 +88,7 @@ std::vector<std::vector<int64_t>> ReshapeDecomToCombine(const std::vector<int64_
   }
   auto dependency_index = 0;
   auto output_index = 0;
-  for (auto combine_index = 0; combine_index < 4; combine_index++) {
+  for (auto combine_index = 0; combine_index < INT64_FOUR; combine_index++) {
     std::vector<int64_t> tmp;
     while (combine_index == dependency[dependency_index]) {
       while (combine_index == dependency[dependency_index]) {
@@ -417,7 +417,7 @@ void MakeEdge(const std::vector<std::vector<std::string>> &input_tensor_names, c
   for (size_t iter_i = 0; iter_i < input_tensor_names.size(); iter_i++) {
     for (size_t iter_j = 1; iter_j < input_tensor_names[iter_i].size(); iter_j++) {
       size_t head_node_index = GetIndexInInputTensorNames(input_tensor_names, input_tensor_names[iter_i][iter_j]);
-      if (head_node_index < SIZE_MAX / 2 && head_node_index != iter_i) {
+      if (head_node_index < SIZE_MAX / SIZE_TWO && head_node_index != iter_i) {
         graph->nodes[iter_i].node_in.push_back(head_node_index);
         NodeDep iter_node;
         iter_node.idx = iter_i;
@@ -748,7 +748,7 @@ std::shared_ptr<Graph> EliminateGraph(const std::shared_ptr<Graph> &graph,
   }
   std::shared_ptr<Graph> new_graph = std::make_shared<Graph>();
   for (size_t i = 0; i < graph->nodes.size(); i++) {
-    if (index_list->at(i) > SIZE_MAX / 2) {
+    if (index_list->at(i) > SIZE_MAX / SIZE_TWO) {
       continue;
     }
     new_graph->nodes.push_back(graph->nodes[i]);

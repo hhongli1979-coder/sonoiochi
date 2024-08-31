@@ -421,11 +421,11 @@ Strategies PreparePropagateBatchMatMul(const std::shared_ptr<OperatorInfo> &op, 
 
   // first input
   if (!transpose_a) {
-    first_input_dim[first_input_size - 1] = 1;                                  // k axis
-    first_input_dim[first_input_size - 2] = basic_stra[basic_stra.size() - 2];  // i axis
+    first_input_dim[first_input_size - 1] = 1;                                          // k axis
+    first_input_dim[first_input_size - INDEX_TWO] = basic_stra[basic_stra.size() - 2];  // i axis
   } else {
-    first_input_dim[first_input_size - 2] = 1;                                  // k axis
-    first_input_dim[first_input_size - 1] = basic_stra[basic_stra.size() - 2];  // i axis
+    first_input_dim[first_input_size - INDEX_TWO] = 1;                                  // k axis
+    first_input_dim[first_input_size - 1] = basic_stra[basic_stra.size() - 2];          // i axis
   }
 
   for (size_t idx = 3; idx <= first_input_size; idx++) {
@@ -434,11 +434,11 @@ Strategies PreparePropagateBatchMatMul(const std::shared_ptr<OperatorInfo> &op, 
 
   // second input
   if (!transpose_b) {
-    second_input_dim[second_input_size - 2] = 1;                                  // k axis
-    second_input_dim[second_input_size - 1] = basic_stra[basic_stra.size() - 1];  // j axis
+    second_input_dim[second_input_size - INDEX_TWO] = 1;                                 // k axis
+    second_input_dim[second_input_size - 1] = basic_stra[basic_stra.size() - 1];         // j axis
   } else {
-    second_input_dim[second_input_size - 1] = 1;                                  // k axis
-    second_input_dim[second_input_size - 2] = basic_stra[basic_stra.size() - 1];  // j axis
+    second_input_dim[second_input_size - 1] = 1;                                         // k axis
+    second_input_dim[second_input_size - INDEX_TWO] = basic_stra[basic_stra.size() - 1]; // j axis
   }
 
   for (size_t idx = 3; idx <= second_input_size; idx++) {
@@ -519,7 +519,7 @@ Strategies PrepareStandAlone(const std::shared_ptr<OperatorInfo> &op) {
 }
 
 Strategies PrepareDataParallel(const std::shared_ptr<OperatorInfo> &op, Dimensions basic_stra, bool dyn_shape_tmp_fix) {
-  size_t numDev = g_device_manager->stage_device_num();
+  size_t numDev = LongToSize(g_device_manager->stage_device_num());
 
   Strategies strategies;
   Dimensions strategy;
@@ -1182,16 +1182,16 @@ Strategies PrepareStrategy(Graph::NodeType *node, const std::vector<std::shared_
 float CheckVirtualDatasetStrategy(Graph::NodeType *node) {
   // The values for str can only be 1.0, 0.5, 0.25, 0.125…
   // We want to find out the first str that is smaller than 1
-  if (node->tensor_parm.tensor_str.str_n < 0.9) {
+  if (node->tensor_parm.tensor_str.str_n < EPS_ZERO_POINT_NINE) {
     return node->tensor_parm.tensor_str.str_n;
   }
-  if (node->tensor_parm.tensor_str.str_c < 0.9) {
+  if (node->tensor_parm.tensor_str.str_c < EPS_ZERO_POINT_NINE) {
     return node->tensor_parm.tensor_str.str_c;
   }
-  if (node->tensor_parm.tensor_str.str_h < 0.9) {
+  if (node->tensor_parm.tensor_str.str_h < EPS_ZERO_POINT_NINE) {
     return node->tensor_parm.tensor_str.str_h;
   }
-  if (node->tensor_parm.tensor_str.str_w < 0.9) {
+  if (node->tensor_parm.tensor_str.str_w < EPS_ZERO_POINT_NINE) {
     return node->tensor_parm.tensor_str.str_w;
   }
   return 1.0;
@@ -1379,7 +1379,7 @@ Dimensions PrepareCumOutputStrategy(const std::shared_ptr<OperatorInfo> &op) {
 
   // axis_input can be negative, in which case the index is computed backward from the shape size.
   if (axis_input < 0) {
-    axis_input = op->inputs_shape()[0].size() + axis_input + 1;
+    axis_input = static_cast<int64_t>(op->inputs_shape()[0].size()) + axis_input + 1;
   }
 
   // The strategy of the cumulated axis will be assigned 1, the others take the strategies of corresponding dimensions.
@@ -1435,7 +1435,7 @@ Dimensions PrepareCumInputStrategy(const std::vector<std::shared_ptr<OperatorInf
   size_t n_dim = op_strategy->GetInputDim()[i_input].size();
 
   if (axis_input < 0) {
-    axis_input = n_dim + LongToSize(axis_input);
+    axis_input = n_dim + axis_input;
   }
 
   MS_EXCEPTION_IF_CHECK_FAIL(axis_input >= 0, "Input axis is lower than 0");
@@ -1553,7 +1553,7 @@ Dimensions ModifyStrategyIfSqueezeIncoming(const std::vector<std::shared_ptr<Ope
 
   auto axis_list = GetAxisList(ops, SizeToLong(incoming_op_index));
   for (auto axis : axis_list) {
-    axis = (axis < 0) ? (strategy.size() + axis) : axis;
+    axis = (axis < 0) ? (static_cast<int64_t>(strategy.size()) + axis) : axis;
     auto it = find(stra_dim_list.begin(), stra_dim_list.end(), axis);
     if (it == stra_dim_list.end()) {
       MS_LOG(EXCEPTION) << "Failure: Can not find dimension indexes in Axis.";
@@ -1649,7 +1649,8 @@ Dimensions ModifyStrategyIfArgIncoming(const std::shared_ptr<OperatorInfo> &op, 
 
 Dimensions ModifyStrategyIfFlattenIncoming(const std::shared_ptr<OperatorInfo> &op, Dimensions strategy) {
   Dimensions new_strategy;
-  int start_dim = 1, end_dim = strategy.size() - 1;
+  int64_t start_dim = 1;
+  int64_t end_dim = static_cast<int64_t>(strategy.size()) - 1;
   auto start_dim_iter = op->attrs().find("start_dim");
   if (start_dim_iter != op->attrs().end()) {
     start_dim = GetValue<int64_t>(start_dim_iter->second);
@@ -1659,17 +1660,17 @@ Dimensions ModifyStrategyIfFlattenIncoming(const std::shared_ptr<OperatorInfo> &
     end_dim = GetValue<int64_t>(end_dim_iter->second);
   }
 
-  for (int idx = 0; idx < start_dim; idx++) {
+  for (auto idx = 0; idx < start_dim; idx++) {
     new_strategy.push_back(strategy[idx]);
   }
 
   int flatten_strategy = 1;
-  for (int idx = start_dim; idx < end_dim + 1; idx++) {
+  for (auto idx = start_dim; idx < end_dim + 1; idx++) {
     flatten_strategy *= strategy[idx];
   }
   new_strategy.push_back(flatten_strategy);
   if (IntToSize(end_dim + 1) < strategy.size()) {
-    for (size_t idx = end_dim + 1; idx < strategy.size(); idx++) {
+    for (auto idx = end_dim + 1; idx < static_cast<int64_t>(strategy.size()); idx++) {
       new_strategy.push_back(strategy[idx]);
     }
   }
@@ -2226,7 +2227,7 @@ void RecStrategyPropagator::SetParamStrategy() {
           ratio += param_shape[idx] / strategy[idx];
         }
 
-        int cut_num = DevicesForDimensions(strategy);
+        int cut_num = static_cast<int>(DevicesForDimensions(strategy));
         if (cut_num >= max_stra_cut_num && ratio < max_stra_cut_ratio) {
           max_stra_cut_num = cut_num;
           max_stra_cut_ratio = ratio;
@@ -2248,7 +2249,7 @@ Strategies MakeGatherStratFromParam(const std::shared_ptr<OperatorInfo> &op, Dim
   if (param_strategy.at(LongToSize(axis)) == 1) {
     size_t num_device_used = 1;
     for (size_t i = 0; i < param_strategy.size(); i++) {
-      num_device_used *= param_strategy[i];
+      num_device_used *= static_cast<size_t>(param_strategy[i]);
     }
     MS_EXCEPTION_IF_ZERO("num_device_used", num_device_used);
     index_strategy.push_back(g_device_manager->stage_device_num() / num_device_used);
@@ -2318,11 +2319,11 @@ size_t RecStrategyPropagator::ApplyParamStrategy() {
             continue;
           }
           if (param.first.find(".output.ffn.mapping.bias") != std::string::npos) {
-            ApplyStrategy(user.first, GatherForDynamicShape(ops_[user.first], 3));
+            ApplyStrategy(user.first, GatherForDynamicShape(ops_[user.first], INT64_THREE));
             continue;
           }
           if (param.first.find(".output.ffn.mapping.weight") != std::string::npos) {
-            ApplyStrategy(user.first, GatherForDynamicShape(ops_[user.first], 2));
+            ApplyStrategy(user.first, GatherForDynamicShape(ops_[user.first], INT64_TWO));
             continue;
           }
           // This Gather uses shared parameter, but it is not treated as using shared parameter.
@@ -2388,7 +2389,8 @@ size_t RecStrategyPropagator::ModifyParamSharingOpsStrategy() {
             }
 
             Strategies strategies;
-            Dimensions param_strategy, index_strategy;
+            Dimensions param_strategy;
+	    Dimensions index_strategy;
 
             param_strategy = str_j;
 
@@ -2597,7 +2599,7 @@ void RecStrategyPropagator::GenerateStrategyV1() {
         Strategies strategies;
         auto assign_input_0_shape = op->inputs_shape()[0];
         Dimensions assign_input_0_strategy(assign_input_0_shape.size(), 1);
-        size_t num_device = LongToSize(g_device_manager->stage_device_num());
+	auto num_device = g_device_manager->stage_device_num();
         if (assign_input_0_shape[1] > 0 && assign_input_0_shape[1] % num_device == 0) {
           assign_input_0_strategy[1] = num_device;
         }
