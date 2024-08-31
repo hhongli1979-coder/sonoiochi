@@ -63,10 +63,9 @@ py::object MsTensorPy::MakePythonTensor(MsTensor &&ms_tensor) {
   auto m = py::module::import("mindspore.common");
   py::object py_tensor_class = m.attr("MsTensorPy");
   auto ms_tensor_py = py_tensor_class();
-  PyObject *obj = ms_tensor_py.ptr();
-  auto ms_tensor_obj = (MsTensorPy *) obj;
-  MS_EXCEPTION_IF_NULL(ms_tensor_obj);
-  ms_tensor_obj->c_tensor_ = std::make_unique<MsTensor>(std::move(ms_tensor));
+  auto obj_ptr = ms_tensor_py.cast<MsTensorPy *>();
+  MS_EXCEPTION_IF_NULL(obj_ptr);
+  obj_ptr->c_tensor_ = std::make_unique<MsTensor>(std::move(ms_tensor));
   return ms_tensor_py;
 }
 
