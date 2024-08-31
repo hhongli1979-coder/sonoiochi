@@ -339,6 +339,9 @@ from mindspore.ops.auto_generate import trace_ext as trace
 # 610
 from mindspore.ops.function.math_func import nan_to_num
 
+# 709
+from mindspore.ops.function.array_func import reshape
+
 
 def add(input, other, *, alpha=1):
     r"""
@@ -1444,6 +1447,9 @@ __all__ = [
 
     # 610
     'nan_to_num',
+
+    # 709
+    'reshape',
 ]
 __all__.extend(functional.__all__)
 __all__.extend(nn.__all__)
