@@ -41,75 +41,9 @@ MemBuf::MemBuf(size_t size, void *addr, uint32_t stream_id, MemBlock *mem_block,
       addr_(addr),
       stream_id_(stream_id),
       mem_block_(mem_block),
-      status_(status),
-      events_(nullptr) {}
+      status_(status) {}
 
 MemBuf::~MemBuf() {}
-
-// Record event on mem buf.
-bool MemBuf::RecordEvent(int64_t task_id_on_stream, uint32_t user_stream_id, const DeviceEventPtr &event) {
-  MS_LOG(DEBUG) << "Record event for : " << addr_ << ".";
-  if (events_ == nullptr) {
-    events_ = std::make_shared<std::map<uint32_t, std::shared_ptr<std::list<TaskIdOnStreamEvent>>>>();
-  }
-  std::shared_ptr<std::list<TaskIdOnStreamEvent>> event_list = nullptr;
-  auto iter = events_->find(user_stream_id);
-  if (iter == events_->end()) {
-    event_list = std::make_shared<std::list<TaskIdOnStreamEvent>>();
-    (void)events_->emplace(user_stream_id, event_list);
-  } else {
-    event_list = iter->second;
-  }
-  (void)event_list->emplace_back(task_id_on_stream, event);
-  return true;
-}
-
-// Release events on mem buf.
-bool MemBuf::WaitEvent(uint32_t task_id_on_stream, uint32_t user_stream_id) {
-  if (events_ == nullptr) {
-    return false;
-  }
-  auto iter = events_->find(user_stream_id);
-  if (iter == events_->end()) {
-    return false;
-  }
-  auto &event_list = iter->second;
-  // Pop all element in list that not bigger than task_id_on_stream.
-  while (!event_list->empty() && event_list->front().first <= task_id_on_stream) {
-    event_list->pop_front();
-  }
-  // Remove list if event list is empty.
-  if (event_list->empty()) {
-    (void)events_->erase(iter);
-  }
-  return true;
-}
-
-// Sync all events that bound on mem buf.
-bool MemBuf::SyncAllEvents() {
-  if (IsEventNotUsed()) {
-    return false;
-  }
-
-  for (auto iter = events_->begin(); iter != events_->end();) {
-    auto &event_list = iter->second;
-    for (auto list_iter = event_list->begin(); list_iter != event_list->end();) {
-      auto &event = list_iter->second;
-      // Sync event if event is not arrived.
-      if (!event->QueryEvent()) {
-        event->SyncEvent();
-      }
-      list_iter = event_list->erase(list_iter);
-    }
-    if (event_list->empty()) {
-      // list is empty, erase list in map.
-      iter = events_->erase(iter);
-    } else {
-      MS_LOG(INTERNAL_EXCEPTION) << "Event list is not empty.";
-    }
-  }
-  return events_->empty();
-}
 
 MemBufAllocator::~MemBufAllocator() {
   MS_LOG(INFO) << "MemBufAllocator[" << this << "] : " << BriefInfo() << " deconstruct.";
@@ -643,7 +577,7 @@ void AbstractDynamicMemPool::FreePartTensorMems(const std::vector<DeviceMemPtr> 
 MemBufAllocatorPtr AbstractDynamicMemPool::GenerateAllocator(bool is_persistent, uint32_t stream_id) {
   MS_LOG(INFO) << "Generate allocator, is persistent : " << is_persistent << ", stream id : " << stream_id << ".";
   std::function<MemBlock *(size_t)> mem_block_expander = [&, is_persistent = is_persistent,
-                                                          stream_id = stream_id](size_t size) -> MemBlock * {
+                                                          stream_id = stream_id](size_t size) {
     size_t block_size = CalMemBlockAllocSize(size, is_persistent);
     DeviceMemPtr addr = nullptr;
     size_t alloc_size;
@@ -662,12 +596,14 @@ MemBufAllocatorPtr AbstractDynamicMemPool::GenerateAllocator(bool is_persistent,
                         << ".";
       }
     }
+    MemBlock *mem_block = nullptr;
     if (alloc_size == 0) {
-      return nullptr;
+      return mem_block;
     }
-    MS_LOG(INFO) << "Malloc mem block : " << addr << ", size : " << size << ", alloc size : " << alloc_size << ".";
     mem_stat_.alloc_size_ += alloc_size;
-    return new MemBlock(alloc_size, addr, stream_id);
+    mem_block = new MemBlock(alloc_size, addr, stream_id);
+    MS_LOG(INFO) << "Malloc mem block : " << mem_block->ToJson() << ".";
+    return mem_block;
   };
 
   std::function<bool(MemBlock *)> mem_block_cleaner = [&](MemBlock *mem_block) {
@@ -916,7 +852,8 @@ void AbstractDynamicMemPool::DumpDynamicMemPoolDebugInfo() {
 
   // Write info file.
   static std::atomic<size_t> file_count = 0;
-  auto file_path_opt = Common::CreatePrefixPath(GetPath() + "/MemoryDebugInfo" + std::to_string(file_count++) + ".txt");
+  auto file_path_str = GetPath() + "/MemoryDebugInfo" + std::to_string(file_count++) + ".txt";
+  auto file_path_opt = Common::CreatePrefixPath(file_path_str);
   ChangeFileMode(file_path_opt.value(), S_IWUSR | S_IRUSR);
   std::ofstream debug_info_file(file_path_opt.value());
   debug_info_file << ss.str();

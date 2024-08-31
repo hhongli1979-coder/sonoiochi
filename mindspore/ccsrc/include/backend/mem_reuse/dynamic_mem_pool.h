@@ -226,7 +226,24 @@ class DynamicMemAllocatorDebugInfo {
 };
 
 using TaskIdOnStreamEvent = std::pair<int64_t, DeviceEventPtr>;
-struct DynamicMemBuf {
+struct EventBase {
+  // Record event on mem buf.
+  bool RecordEvent(int64_t task_id_on_stream, uint32_t user_stream_id, const DeviceEventPtr &event);
+
+  // Release events on mem buf.
+  bool WaitEvent(uint32_t task_id_on_stream, uint32_t user_stream_id);
+
+  // Indicates if mem buf used by event, return true when no event bind on mem buf.
+  bool IsEventNotUsed();
+
+  // Sync all events that bound on mem buf.
+  bool SyncAllEvents();
+
+  // Parameter: user_stream_id, list of <task_id_on_stream, event>.
+  std::shared_ptr<std::unordered_map<uint32_t, std::shared_ptr<std::list<TaskIdOnStreamEvent>>>> events_{nullptr};
+};
+
+struct DynamicMemBuf : public EventBase {
   DynamicMemBuf(DeviceMemPtr addr, DynamicMemBufStatus status, size_t size, uint32_t stream_id)
       : device_addr_(addr), status_(status), size_(size), stream_id_(stream_id) {}
   DynamicMemBuf(DeviceMemPtr addr, DynamicMemBufStatus status, size_t size, uint32_t stream_id,
@@ -240,18 +257,6 @@ struct DynamicMemBuf {
   DynamicMemBuf(const DynamicMemBuf &) = delete;
   DynamicMemBuf &operator=(const DynamicMemBuf &) = delete;
 
-  // Record event on mem buf.
-  bool RecordEvent(int64_t task_id_on_stream, uint32_t user_stream_id, const DeviceEventPtr &event);
-
-  // Release events on mem buf.
-  bool WaitEvent(uint32_t task_id_on_stream, uint32_t user_stream_id);
-
-  // Indicates if mem buf used by event, return true when no event bind on mem buf.
-  bool IsEventNotUsed();
-
-  // Sync all events that bound on mem buf.
-  bool SyncAllEvents();
-
   DeviceMemPtr device_addr_;
   DynamicMemBufStatus status_;
   size_t size_;
@@ -261,9 +266,6 @@ struct DynamicMemBuf {
   // Debug info.
   std::string allocator_name_;
   AllocatorType allocator_type_{AllocatorType::kOther};
-
-  // Parameter: user_stream_id, list of <task_id_on_stream, event>.
-  std::shared_ptr<std::unordered_map<uint32_t, std::shared_ptr<std::list<TaskIdOnStreamEvent>>>> events_{nullptr};
 };
 
 class DynamicMemBlock {

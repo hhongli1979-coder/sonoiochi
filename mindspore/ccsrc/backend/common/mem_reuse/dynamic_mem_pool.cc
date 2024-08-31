@@ -83,7 +83,7 @@ size_t MemStatusManager::CalActualPeak() {
   return actual_peak;
 }
 
-bool DynamicMemBuf::RecordEvent(int64_t task_id_on_stream, uint32_t user_stream_id, const DeviceEventPtr &event) {
+bool EventBase::RecordEvent(int64_t task_id_on_stream, uint32_t user_stream_id, const DeviceEventPtr &event) {
   MS_EXCEPTION_IF_NULL(event);
   if (events_ == nullptr) {
     events_ = std::make_shared<std::unordered_map<uint32_t, std::shared_ptr<std::list<TaskIdOnStreamEvent>>>>();
@@ -101,7 +101,7 @@ bool DynamicMemBuf::RecordEvent(int64_t task_id_on_stream, uint32_t user_stream_
   return true;
 }
 
-bool DynamicMemBuf::WaitEvent(uint32_t task_id_on_stream, uint32_t user_stream_id) {
+bool EventBase::WaitEvent(uint32_t task_id_on_stream, uint32_t user_stream_id) {
   if (events_ == nullptr) {
     return false;
   }
@@ -122,9 +122,9 @@ bool DynamicMemBuf::WaitEvent(uint32_t task_id_on_stream, uint32_t user_stream_i
   return true;
 }
 
-bool DynamicMemBuf::IsEventNotUsed() { return events_ == nullptr ? true : events_->empty(); }
+bool EventBase::IsEventNotUsed() { return events_ == nullptr ? true : events_->empty(); }
 
-bool DynamicMemBuf::SyncAllEvents() {
+bool EventBase::SyncAllEvents() {
   if (IsEventNotUsed()) {
     return false;
   }
