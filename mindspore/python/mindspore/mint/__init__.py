@@ -336,6 +336,9 @@ from mindspore.ops.auto_generate import trace_ext as trace
 # 304
 from mindspore.ops.function.array_func import tril_ext as tril
 
+# 709
+from mindspore.ops.function.array_func import reshape
+
 
 def add(input, other, *, alpha=1):
     r"""
@@ -1442,6 +1445,10 @@ __all__ = [
 
     # 305
 
+    # 610
+
+    # 709
+    'reshape',
 ]
 __all__.extend(functional.__all__)
 __all__.extend(nn.__all__)
