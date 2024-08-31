@@ -128,44 +128,44 @@ const std::vector<std::pair<KernelAttr, NanToNumCpuKernelMod::KernelRunFunc>> &N
   static const std::vector<std::pair<KernelAttr, NanToNumCpuKernelMod::KernelRunFunc>> func_list = {
     {KernelAttr()
        .AddInputAttr(kNumberTypeFloat16)
-       .AddOptionalInputAttr(kNumberTypeFloat16)
-       .AddOptionalInputAttr(kNumberTypeFloat16)
-       .AddOptionalInputAttr(kNumberTypeFloat16)
+       .AddOptionalInputAttr(kObjectTypeNumber, kNumberTypeFloat16)
+       .AddOptionalInputAttr(kObjectTypeNumber, kNumberTypeFloat16)
+       .AddOptionalInputAttr(kObjectTypeNumber, kNumberTypeFloat16)
        .AddOutputAttr(kNumberTypeFloat16),
      &NanToNumCpuKernelMod::LaunchKernel<float16>},
-     {KernelAttr()
+    {KernelAttr()
        .AddInputAttr(kNumberTypeFloat16)
-       .AddOptionalInputAttr(kNumberTypeFloat32)
-       .AddOptionalInputAttr(kNumberTypeFloat32)
-       .AddOptionalInputAttr(kNumberTypeFloat32)
+       .AddOptionalInputAttr(kObjectTypeNumber, kNumberTypeFloat32)
+       .AddOptionalInputAttr(kObjectTypeNumber, kNumberTypeFloat32)
+       .AddOptionalInputAttr(kObjectTypeNumber, kNumberTypeFloat32)
        .AddOutputAttr(kNumberTypeFloat16),
      &NanToNumCpuKernelMod::LaunchKernel<float16>},
-     {KernelAttr()
+    {KernelAttr()
        .AddInputAttr(kNumberTypeFloat16)
-       .AddOptionalInputAttr(kNumberTypeFloat64)
-       .AddOptionalInputAttr(kNumberTypeFloat64)
-       .AddOptionalInputAttr(kNumberTypeFloat64)
+       .AddOptionalInputAttr(kObjectTypeNumber, kNumberTypeFloat64)
+       .AddOptionalInputAttr(kObjectTypeNumber, kNumberTypeFloat64)
+       .AddOptionalInputAttr(kObjectTypeNumber, kNumberTypeFloat64)
        .AddOutputAttr(kNumberTypeFloat16),
      &NanToNumCpuKernelMod::LaunchKernel<float16>},
     {KernelAttr()
        .AddInputAttr(kNumberTypeFloat32)
-       .AddOptionalInputAttr(kNumberTypeFloat16)
-       .AddOptionalInputAttr(kNumberTypeFloat16)
-       .AddOptionalInputAttr(kNumberTypeFloat16)
+       .AddOptionalInputAttr(kObjectTypeNumber, kNumberTypeFloat16)
+       .AddOptionalInputAttr(kObjectTypeNumber, kNumberTypeFloat16)
+       .AddOptionalInputAttr(kObjectTypeNumber, kNumberTypeFloat16)
        .AddOutputAttr(kNumberTypeFloat32),
      &NanToNumCpuKernelMod::LaunchKernel<float>},
-     {KernelAttr()
+    {KernelAttr()
        .AddInputAttr(kNumberTypeFloat32)
-       .AddOptionalInputAttr(kNumberTypeFloat32)
-       .AddOptionalInputAttr(kNumberTypeFloat32)
-       .AddOptionalInputAttr(kNumberTypeFloat32)
+       .AddOptionalInputAttr(kObjectTypeNumber, kNumberTypeFloat32)
+       .AddOptionalInputAttr(kObjectTypeNumber, kNumberTypeFloat32)
+       .AddOptionalInputAttr(kObjectTypeNumber, kNumberTypeFloat32)
        .AddOutputAttr(kNumberTypeFloat32),
      &NanToNumCpuKernelMod::LaunchKernel<float>},
-     {KernelAttr()
+    {KernelAttr()
        .AddInputAttr(kNumberTypeFloat32)
-       .AddOptionalInputAttr(kNumberTypeFloat64)
-       .AddOptionalInputAttr(kNumberTypeFloat64)
-       .AddOptionalInputAttr(kNumberTypeFloat64)
+       .AddOptionalInputAttr(kObjectTypeNumber, kNumberTypeFloat64)
+       .AddOptionalInputAttr(kObjectTypeNumber, kNumberTypeFloat64)
+       .AddOptionalInputAttr(kObjectTypeNumber, kNumberTypeFloat64)
        .AddOutputAttr(kNumberTypeFloat32),
      &NanToNumCpuKernelMod::LaunchKernel<float>}};
   return func_list;
