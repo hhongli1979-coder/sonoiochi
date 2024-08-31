@@ -149,15 +149,15 @@ bool isAdjacent(const Shape4D &incoming_shape, const Shape4D &current_shape, con
 }
 
 double CalculateCostIfAdjacent(bool adjacent,
-                               const std::vector<std::pair<std::string, StrategyRec>>& node_name_to_strategy,
-                               const std::vector<std::vector<float>>& mode,
-                               size_t i_strategy, size_t i_node, double tensor_value,
-                               bool is_search_forward, int64_t loop) {
-    if (adjacent) {
-        return CostRedisWithAdjacentNode(node_name_to_strategy, mode, i_strategy, i_node, tensor_value, is_search_forward, loop);
-    }
+                               const std::vector<std::pair<std::string, StrategyRec>> &node_name_to_strategy,
+                               const std::vector<std::vector<float>> &mode, size_t i_strategy, size_t i_node,
+                               double tensor_value, bool is_search_forward, int64_t loop) {
+  if (adjacent) {
+    return CostRedisWithAdjacentNode(node_name_to_strategy, mode, i_strategy, i_node, tensor_value, is_search_forward,
+                                     loop);
+  }
 
-    return 0.0;
+  return 0.0;
 }
 
 // Compute redistributed cost
@@ -194,9 +194,10 @@ double CostRedis(const Graph::NodeType &node,
                                   node.apply.arguments[i_node].tensor_shape, transpose_combined, reshape_combined);
             MS_LOG(INFO) << "Node " << node.name << " and Node " << graph.nodes[node.node_in[i_node]].name
                          << " adjacency: " << adjacent;
-            
+
             bool is_search_forward = true;
-            cost_redis += CalculateCostIfAdjacent(adjacent, node_name_to_strategy, mode, i_strategy, i_node, input_tensor, is_search_forward, loop);
+            cost_redis += CalculateCostIfAdjacent(adjacent, node_name_to_strategy, mode, i_strategy, i_node,
+                                                  input_tensor, is_search_forward, loop);
           }
         }
       }
@@ -216,9 +217,10 @@ double CostRedis(const Graph::NodeType &node,
                                 transpose_combined, reshape_combined);
           MS_LOG(INFO) << "Node " << node.name << " and Node " << graph.nodes[node.node_out[i_node].idx].name
                        << " adjacency: " << adjacent;
-          
+
           bool is_search_forward = false;
-          cost_redis += CalculateCostIfAdjacent(adjacent, node_name_to_strategy, mode, i_strategy, i_node, output_tensor, is_search_forward, loop);
+          cost_redis += CalculateCostIfAdjacent(adjacent, node_name_to_strategy, mode, i_strategy, i_node,
+                                                output_tensor, is_search_forward, loop);
         }
       }
     }
@@ -238,9 +240,10 @@ double CostRedis(const Graph::NodeType &node,
                                   node.apply.arguments[index].tensor_shape, transpose_combined, reshape_combined);
             MS_LOG(INFO) << "Node " << node.name << " and Node " << graph.nodes[node.node_in_aux[i_node]].name
                          << " adjacency: " << adjacent;
-            
+
             bool is_search_forward = true;
-            cost_redis += CalculateCostIfAdjacent(adjacent, node_name_to_strategy, mode, i_strategy, index, input_tensor, is_search_forward, loop);
+            cost_redis += CalculateCostIfAdjacent(adjacent, node_name_to_strategy, mode, i_strategy, index,
+                                                  input_tensor, is_search_forward, loop);
           }
         }
       }
@@ -386,7 +389,7 @@ StrategyRec CostMatMul::GetOptimalStr(const Graph::NodeType &node,
     cost_op.push_back(total_cost_if_no_cut);
   }
 
-  std::for_each(cost_op.begin(), cost_op.end(), [](double &cost) {cost = std::abs(cost);});
+  std::for_each(cost_op.begin(), cost_op.end(), [](double &cost) { cost = std::abs(cost); });
 
   return ChoseStr(cost_op, node.apply.str);
 }
@@ -411,17 +414,17 @@ double CostMatMul::GetMaxCostIn(const OperatorRec &op) {
   return *max_element(cost_in.begin(), cost_in.end());
 }
 
-void updateTensors(std::vector<double*> input_values, double* output_value, StrategyRec& str, double cost_in) {
-    for (auto* input_value : input_values) {
-        if (input_value) {
-            *input_value /= FACTOR_TWO;
-        }
+void updateTensors(std::vector<double *> input_values, double *output_value, StrategyRec &str, double cost_in) {
+  for (auto *input_value : input_values) {
+    if (input_value) {
+      *input_value /= FACTOR_TWO;
     }
-    if (output_value) {
-        *output_value /= FACTOR_TWO;
-    }
-    str.cut_counter += 1;
-    str.cost += cost_in;
+  }
+  if (output_value) {
+    *output_value /= FACTOR_TWO;
+  }
+  str.cut_counter += 1;
+  str.cost += cost_in;
 }
 
 // Chose strategy for MatMul
@@ -622,7 +625,7 @@ StrategyRec CostBatchMatMul::GetOptimalStr(
     cost_op.push_back(total_cost_if_no_cut);
   }
 
-  std::for_each(cost_op.begin(), cost_op.end(), [](double &cost) {cost = std::abs(cost);});
+  std::for_each(cost_op.begin(), cost_op.end(), [](double &cost) { cost = std::abs(cost); });
 
   return ChoseStr(cost_op, node.apply.str);
 }
