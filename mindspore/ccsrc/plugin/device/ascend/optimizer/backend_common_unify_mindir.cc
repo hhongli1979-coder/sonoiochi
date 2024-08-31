@@ -147,8 +147,11 @@ void GetBackendCommonUnifyMindIRPassManager(PassManagerPtr *unify_mindir_pm) {
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::AllGatherMatmulFusion>());
   // kbk aclnn
   bool enable_lccl = device::ascend::EnableLccl();
-  if (is_kbk_mode && !enable_lccl) {
-    (*unify_mindir_pm)->AddPass(std::make_shared<opt::MatMulAllReduceFusion>());
+  if (is_kbk_mode) {
+    (*unify_mindir_pm)->AddPass(std::make_shared<opt::QuantBatchMatmulAllReduceFusion>());
+    if (!enable_lccl) {
+      (*unify_mindir_pm)->AddPass(std::make_shared<opt::MatMulAllReduceFusion>());
+    }
   }
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::CentralizationMindIR>());
 #ifdef ENABLE_INTERNAL_KERNELS
