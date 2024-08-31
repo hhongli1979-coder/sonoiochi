@@ -20,7 +20,8 @@ namespace mindspore {
 namespace tensor {
 class MsTensorPy final {
  public:
-  MsTensorPy(BaseTensorPtr tensor) : c_tensor_(std::make_unique<MsTensor>(std::move(tensor))) {}
+  MsTensorPy() = default;
+  explicit MsTensorPy(BaseTensorPtr tensor) : c_tensor_(std::make_unique<MsTensor>(std::move(tensor))) {}
   explicit MsTensorPy(MsTensor &&ms_tensor) : c_tensor_(std::make_unique<MsTensor>(std::move(ms_tensor))) {}
 
   // New MsTensorPy and init c_tensor_;
