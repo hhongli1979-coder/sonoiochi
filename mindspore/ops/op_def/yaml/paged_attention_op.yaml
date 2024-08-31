@@ -11,10 +11,22 @@ paged_attention:
       dtype: tensor
     context_lens:
       dtype: tensor
-    antiquant_scale:
+    antiquant_scale1:
       dtype: tensor
       default: None
-    antiquant_offset:
+    antiquant_offset1:
+      dtype: tensor
+      default: None
+    antiquant_scale2:
+      dtype: tensor
+      default: None
+    antiquant_offset2:
+      dtype: tensor
+      default: None
+    alibi_mask:
+      dtype: tensor
+      default: None
+    attn_mask:
       dtype: tensor
       default: None
     head_num:

@@ -24,7 +24,7 @@
 #include <vector>
 #include "mindapi/base/types.h"
 #include "ops/base_operator.h"
-#include "mindspore/core/ops/ops_func_impl/op_func_impl.h"
+#include "ops/ops_func_impl/op_func_impl.h"
 
 namespace mindspore {
 namespace ops {
@@ -34,15 +34,19 @@ enum PagedAttentionInputIndex : size_t {
   kPagedAttentionInputValueCacheIndex,
   kPagedAttentionInputBlockTablesIndex,
   kPagedAttentionInputContextLensIndex,
-  kPagedAttentionInputAntiquantScaleIndex,
-  kPagedAttentionInputAntiquantOffsetIndex,
+  kPagedAttentionInputAntiquantScale1Index,
+  kPagedAttentionInputAntiquantOffset1Index,
+  kPagedAttentionInputAntiquantScale2Index,
+  kPagedAttentionInputAntiquantOffset2Index,
+  kPagedAttentionInputAlibiMaskIndex,
+  kPagedAttentionInputAttnMaskIndex,
   kPagedAttentionInputNumHeadIndex,
   kPagedAttentionInputScaleValueIndex,
   kPagedAttentionInputNumKVHeadIndex,
   kPagedAttentionInputsNum
 };
 
-class OPS_API PagedAttentionFuncImpl : public OpFuncImpl {
+class MIND_API PagedAttentionFuncImpl : public OpFuncImpl {
  public:
   BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
   TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;

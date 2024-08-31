@@ -16,8 +16,8 @@
 
 #include "infer/ops_func_impl/paged_attention.h"
 #include "utils/check_convert_utils.h"
-#include "infer/ops_func_impl/common_infer_fns.h"
 #include "utils/ms_context.h"
+#include "infer/ops_func_impl/common_infer_fns.h"
 
 namespace mindspore {
 namespace ops {
@@ -63,13 +63,26 @@ TypePtr PagedAttentionFuncImpl::InferType(const PrimitivePtr &primitive,
   auto output_dtype = CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, op_name);
 
   //  check antiquant scale and offset's dtype when they are NOT None
-  if (enable_infer_boost && !IsOptionalInputNone(input_args[kPagedAttentionInputAntiquantScaleIndex]) &&
-      !IsOptionalInputNone(input_args[kPagedAttentionInputAntiquantOffsetIndex])) {
-    std::map<std::string, TypePtr> antiquant_types;
-    const std::set<TypePtr> antiquant_valid_types = {kFloat16};
-    (void)antiquant_types.emplace("antiquant_scale", input_args[kPagedAttentionInputAntiquantScaleIndex]->GetType());
-    (void)antiquant_types.emplace("antiquant_offset", input_args[kPagedAttentionInputAntiquantOffsetIndex]->GetType());
-    (void)CheckAndConvertUtils::CheckTensorTypeSame(antiquant_types, antiquant_valid_types, op_name);
+  if (enable_infer_boost && !IsOptionalInputNone(input_args[kPagedAttentionInputAntiquantScale1Index]) &&
+      !IsOptionalInputNone(input_args[kPagedAttentionInputAntiquantOffset1Index]) &&
+      !IsOptionalInputNone(input_args[kPagedAttentionInputAntiquantScale2Index]) &&
+      !IsOptionalInputNone(input_args[kPagedAttentionInputAntiquantOffset2Index])) {
+    // std::map<std::string, TypePtr> antiquant_types;
+    const std::set<TypePtr> antiquant_valid_types = {kFloat16, kInt64, kInt32};
+    // (void)antiquant_types.emplace("antiquant_scale1", );
+    // (void)antiquant_types.emplace("antiquant_offset1",
+    //                               input_args[kPagedAttentionInputAntiquantOffset1Index]->GetType());
+    (void)CheckAndConvertUtils::CheckTensorTypeValid(
+      "antiquant_scale1", input_args[kPagedAttentionInputAntiquantScale1Index]->GetType(), {kFloat16, kInt64}, op_name);
+    (void)CheckAndConvertUtils::CheckTensorTypeValid("antiquant_offset1",
+                                                     input_args[kPagedAttentionInputAntiquantOffset1Index]->GetType(),
+                                                     {kFloat16, kInt32}, op_name);
+    (void)CheckAndConvertUtils::CheckTensorTypeValid(
+      "antiquant_scale2", input_args[kPagedAttentionInputAntiquantScale2Index]->GetType(), {kFloat16, kInt64}, op_name);
+    (void)CheckAndConvertUtils::CheckTensorTypeValid("antiquant_offset2",
+                                                     input_args[kPagedAttentionInputAntiquantOffset2Index]->GetType(),
+                                                     {kFloat16, kInt32}, op_name);
+    // (void)CheckAndConvertUtils::CheckTensorTypeSame(antiquant_types, antiquant_valid_types, op_name);
   }
 
   auto block_tables_type = input_args[kPagedAttentionInputBlockTablesIndex]->GetType();
