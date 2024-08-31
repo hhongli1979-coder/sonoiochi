@@ -82,7 +82,7 @@ class ParamReplication {
 
  private:
   const GeDeviceResManager *res_mgr_;
-  uint32_t stream_id_ = 0;
+  size_t stream_id_ = 0;
   aclrtStream stream_ = nullptr;
   HcclComm comm_ = nullptr;
   int rank_id_ = -1;
