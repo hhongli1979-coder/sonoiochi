@@ -2161,6 +2161,37 @@ size_t RecStrategyPropagator::GenerateRemainingOperatorStrategy() {
   return changes;
 }
 
+std::pair<size_t, size_t> FindUserIndex(const AnfNodePtr &user, const std::vector<std::vector<size_t>> &input_tensor_names, const std::vector<OpPtr> &ops) {
+    std::pair<size_t, size_t> user_index = std::make_pair(SIZE_MAX, SIZE_MAX);
+    for (size_t i = 0; i < input_tensor_names.size(); ++i) {
+        if (input_tensor_names[i][0] == user->UniqueId()) {
+            size_t input_index = (ops[i]->type() == MATMUL || ops[i]->type() == BATCH_MATMUL) ? 1 : 0;
+            return std::make_pair(i, input_index);
+        }
+    }
+    return user_index;
+}
+
+void ProcessParameterNode(const AnfNodePtr &node, std::map<std::string, std::vector<std::pair<size_t, size_t>>> &param_users,
+                          const std::vector<std::vector<size_t>> &input_tensor_names, const std::vector<OpPtr> &ops,
+                          const std::vector<AnfNodePtr> &all_nodes) {
+    ParameterUsersInfo parameter_users_info = FindParameterUsers(node, IsParallelCareNode, all_nodes);
+    auto users_set = parameter_users_info.second.second;
+
+    if (users_set.empty()) {
+        return;
+    }
+
+    MS_LOG(INFO) << "Parameter " << parameter_users_info.first << " has " << users_set.size() << " users.";
+    for (auto &user : users_set) {
+        MS_LOG(INFO) << "with ID: " << user.first->UniqueId() << " and name: " << user.first->UniqueName();
+        auto user_index = FindUserIndex(user.first, input_tensor_names, ops);
+        if (user_index.first != SIZE_MAX) {
+            param_users[parameter_users_info.first].push_back(user_index);
+        }
+    }
+}
+
 // param_name equals to (operator index * input index)
 std::map<std::string, std::vector<std::pair<size_t, size_t>>> RecStrategyPropagator::GetParamUsers() {
   std::map<std::string, std::vector<std::pair<size_t, size_t>>> param_users;
@@ -2168,31 +2199,10 @@ std::map<std::string, std::vector<std::pair<size_t, size_t>>> RecStrategyPropaga
   AnfNodePtr ret = root_->get_return();
   std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
 
-  for (auto &node : all_nodes) {
-    if (node->isa<Parameter>()) {
-      ParameterUsersInfo parameter_users_info = FindParameterUsers(node, IsParallelCareNode, all_nodes);
-      auto users_set = parameter_users_info.second.second;
-      if (users_set.size() >= 1) {
-        MS_LOG(INFO) << "Parameter " << parameter_users_info.first << " has " << users_set.size() << " users.";
-        for (auto &user : users_set) {
-          MS_LOG(INFO) << "with ID: " << user.first->UniqueId() << " and name: " << user.first->UniqueName();
-
-          std::pair<size_t, size_t> user_index = std::make_pair(SIZE_MAX, SIZE_MAX);
-          for (size_t i = 0; i < input_tensor_names_.size(); i++) {
-            if (input_tensor_names_[i][0] == user.first->UniqueId()) {
-              size_t input_index = 0;
-              if ((ops_[i]->type() == MATMUL) || (ops_[i]->type() == BATCH_MATMUL)) {
-                input_index = 1;
-              }
-              user_index = std::make_pair(i, input_index);
-            }
-          }
-          if (user_index.first != SIZE_MAX) {
-            param_users[parameter_users_info.first].push_back(user_index);
-          }
-        }
+  for (const auto &node : all_nodes) {
+      if (node->isa<Parameter>()) {
+          ProcessParameterNode(node, param_users, input_tensor_names_, ops_, all_nodes);
       }
-    }
   }
 
   return param_users;
@@ -2358,6 +2368,50 @@ size_t RecStrategyPropagator::ApplyParamStrategy() {
   return changes;
 }
 
+void ModifySharingParamGatherStrategy(std::vector<size_t> tensor, size_t op_i){
+  for (auto op_j : tensor) {
+    if (op_i != op_j) {
+      Dimensions str_j;
+      if (ops_[op_j]->type() == CAST) {
+        str_j = ops_[op_j]->selected_strategy()->GetInputDim()[0];
+      } else if (ops_[op_j]->type() == MATMUL) {
+        str_j = ops_[op_j]->selected_strategy()->GetInputDim()[1];
+      } else if (ops_[op_j]->type() == MUL) {
+        str_j = ops_[op_j]->selected_strategy()->GetInputDim()[0];
+      } else {
+        continue;
+      }
+
+      Strategies strategies;
+      Dimensions param_strategy;
+      Dimensions index_strategy;
+
+      param_strategy = str_j;
+
+      size_t num_device_used = 1;
+      for (size_t i = 0; i < str_j.size(); i++) {
+        num_device_used *= LongToSize(str_j[i]);
+      }
+      MS_EXCEPTION_IF_ZERO("num_device_used", num_device_used);
+      index_strategy.push_back(g_device_manager->stage_device_num() / num_device_used);
+
+      for (size_t i = 1; i < ops_[op_i]->inputs_shape()[1].size(); ++i) {
+        index_strategy.push_back(1);
+      }
+
+      strategies.push_back(param_strategy);
+      strategies.push_back(index_strategy);
+
+      MS_LOG(INFO) << "Changing strategy of " << ops_[op_i]->name() << " with " << ops_[op_j]->name();
+      MS_LOG(INFO) << ops_[op_i]->name() << " assigned strategy " << StrategyToString(strategies)
+                    << " from ModifyParamSharingOpsStrategy";
+
+      ApplyStrategy(op_i, strategies);
+      ++changes;
+    }
+  }
+}
+
 size_t RecStrategyPropagator::ModifyParamSharingOpsStrategy() {
   size_t changes = 0;
 
@@ -2375,47 +2429,7 @@ size_t RecStrategyPropagator::ModifyParamSharingOpsStrategy() {
   for (auto tensor : shared_tensors_ops_) {
     for (auto op_i : tensor) {
       if (ops_[op_i]->type() == GATHERV2) {
-        for (auto op_j : tensor) {
-          if (op_i != op_j) {
-            Dimensions str_j;
-            if (ops_[op_j]->type() == CAST) {
-              str_j = ops_[op_j]->selected_strategy()->GetInputDim()[0];
-            } else if (ops_[op_j]->type() == MATMUL) {
-              str_j = ops_[op_j]->selected_strategy()->GetInputDim()[1];
-            } else if (ops_[op_j]->type() == MUL) {
-              str_j = ops_[op_j]->selected_strategy()->GetInputDim()[0];
-            } else {
-              continue;
-            }
-
-            Strategies strategies;
-            Dimensions param_strategy;
-	    Dimensions index_strategy;
-
-            param_strategy = str_j;
-
-            size_t num_device_used = 1;
-            for (size_t i = 0; i < str_j.size(); i++) {
-              num_device_used *= LongToSize(str_j[i]);
-            }
-            MS_EXCEPTION_IF_ZERO("num_device_used", num_device_used);
-            index_strategy.push_back(g_device_manager->stage_device_num() / num_device_used);
-
-            for (size_t i = 1; i < ops_[op_i]->inputs_shape()[1].size(); ++i) {
-              index_strategy.push_back(1);
-            }
-
-            strategies.push_back(param_strategy);
-            strategies.push_back(index_strategy);
-
-            MS_LOG(INFO) << "Changing strategy of " << ops_[op_i]->name() << " with " << ops_[op_j]->name();
-            MS_LOG(INFO) << ops_[op_i]->name() << " assigned strategy " << StrategyToString(strategies)
-                         << " from ModifyParamSharingOpsStrategy";
-
-            ApplyStrategy(op_i, strategies);
-            ++changes;
-          }
-        }
+        ModifySharingParamGatherStrategy(tensor, op_i);
       }
     }
   }

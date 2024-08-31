@@ -386,9 +386,7 @@ StrategyRec CostMatMul::GetOptimalStr(const Graph::NodeType &node,
     cost_op.push_back(total_cost_if_no_cut);
   }
 
-  for (auto &cost : cost_op) {
-    cost = std::abs(cost);
-  }
+  std::for_each(cost_op.begin(), cost_op.end(), [](double &cost) {cost = std::abs(cost);});
 
   return ChoseStr(cost_op, node.apply.str);
 }
@@ -624,9 +622,7 @@ StrategyRec CostBatchMatMul::GetOptimalStr(
     cost_op.push_back(total_cost_if_no_cut);
   }
 
-  for (auto &cost : cost_op) {
-    cost = std::abs(cost);
-  }
+  std::for_each(cost_op.begin(), cost_op.end(), [](double &cost) {cost = std::abs(cost);});
 
   return ChoseStr(cost_op, node.apply.str);
 }
