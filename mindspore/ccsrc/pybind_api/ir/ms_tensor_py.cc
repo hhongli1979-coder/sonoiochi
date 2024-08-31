@@ -59,13 +59,22 @@ py::str MsTensorPy::ToString() {
   return py::str(TensorPy::SyncAsNumpy(Tensor(*c_tensor_->impl())));
 }
 
+py::object MsTensorPy::MakePythonTensor(MsTensor &&ms_tensor) {
+  auto m = py::module::import("mindspore.common");
+  py::object py_tensor_class = m.attr("MsTensorPy");
+  auto ms_tensor_py = py_tensor_class();
+  auto python_tensor = py::cast<MsTensorPy>(std::move(ms_tensor_py));
+  python_tensor.c_tensor_ = std::make_unique<MsTensor>(std::move(ms_tensor));
+  return py::cast(python_tensor);
+}
+
 ///////////////////////////////////////
 ///// Auto Generate py functions //////
 ///////////////////////////////////////
 
 py::object MsTensorPy::add(const MsTensorPy &other) {
   MS_EXCEPTION_IF_NULL(c_tensor_);
-  return py::cast(MsTensorPy(c_tensor_->add(*other.c_tensor_)));
+  return MakePythonTensor(c_tensor_->add(*other.c_tensor_));
 }
 
 void RegMsTensorPy(const py::module *m) {
