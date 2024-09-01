@@ -31,79 +31,68 @@
 
 namespace mindspore {
 namespace parallel {
-// Get the target node's weight for sorting.
-double GetWeights(const Graph::NodeType &node) {
+
+double GetMainOperatorWeights(const Graph::NodeType &node) {
   const OperatorRec &op = node.apply;
 
   if (op.op_type == OperatorType::kRecMatMul) {
-    // For MatMul
     auto cost_ptr = std::make_shared<CostMatMul>();
-
     return cost_ptr->GetMaxCostIn(op);
   } else if (op.op_type == OperatorType::kRecBatchMatMul) {
-    // For BatchMatMul
     auto cost_ptr = std::make_shared<CostBatchMatMul>();
-
     return cost_ptr->GetMaxCostIn(node);
   } else if (op.op_type == OperatorType::kRecConvolution) {
-    // For Convolution
     auto cost_ptr = std::make_shared<CostConvolution>();
-
     return cost_ptr->GetMinCostIn(node);
   } else if (op.op_type == OperatorType::kRecPooling) {
-    // For Pooling
     auto cost_ptr = std::make_shared<CostPooling>();
-
     return cost_ptr->GetMinCostIn();
   } else if (op.op_type == OperatorType::kRecElmWiseOp) {
-    // For TensorAdd
     auto cost_ptr = std::make_shared<CostTensorAdd>();
-
     return cost_ptr->GetMinCostIn();
-  } else if (op.op_type == OperatorType::kRecReLU) {
-    // For Activation
+  } else if (op.op_type == OperatorType::kRecReLU || op.op_type == OperatorType::kRecLog ||
+             op.op_type == OperatorType::kRecExp || op.op_type == OperatorType::kRecAdd ||
+             op.op_type == OperatorType::kRecSub || op.op_type == OperatorType::kRecMul ||
+             op.op_type == OperatorType::kRecDiv || op.op_type == OperatorType::kRecSqueeze ||
+             op.op_type == OperatorType::kRecCast) {
     auto cost_ptr = std::make_shared<CostCommon>();
-
     return cost_ptr->GetMinCostIn();
   } else if (op.op_type == OperatorType::kRecReshape) {
-    // For Reshape
     auto cost_ptr = std::make_shared<CostReshape>();
-
     return cost_ptr->GetMinCostIn();
   } else if (op.op_type == OperatorType::kRecBiasAdd) {
-    // For BiasAdd
     auto cost_ptr = std::make_shared<CostBiasAdd>();
-
     return cost_ptr->GetMinCostIn();
-  } else if (op.op_type == OperatorType::kRecLog || op.op_type == OperatorType::kRecExp ||
-             op.op_type == OperatorType::kRecAdd || op.op_type == OperatorType::kRecSub ||
-             op.op_type == OperatorType::kRecMul || op.op_type == OperatorType::kRecDiv ||
-             op.op_type == OperatorType::kRecSqueeze || op.op_type == OperatorType::kRecCast) {
-    // For element-wise op
-    auto cost_ptr = std::make_shared<CostCommon>();
-
-    return cost_ptr->GetMinCostIn();
-  } else if (op.op_type == OperatorType::kRecBatchNorm || op.op_type == OperatorType::kRecOneHot ||
-             op.op_type == OperatorType::kRecPReLU || op.op_type == OperatorType::kRecUnsortedSegmentOp ||
-             op.op_type == OperatorType::kRecSoftmax || op.op_type == OperatorType::kRecBatchParallel ||
-             op.op_type == OperatorType::kRecSparseSoftmaxCrossEntropyWithLogits ||
-             op.op_type == OperatorType::kRecSoftmaxCrossEntropyWithLogits) {
-    // For BatchParallel op
-    auto cost_ptr = std::make_shared<CostBatchParallel>();
-
-    return cost_ptr->GetMaxCostIn();
-  } else if (op.op_type == OperatorType::kRecUnknownType) {
-    // For Unknown type
-    return 0.0;
-  } else if (op.op_type == OperatorType::kRecVirtual) {
-    // For Unknown type
-    return 0.0;
-  } else if (op.op_type == OperatorType::kRecStandAlone) {
-    // For StandAlone type
-    return 0.0;
-  } else {
-    MS_LOG(EXCEPTION) << "Failure: GetOperatorWeight failed.";
   }
+
+  return 0.0;
+}
+
+double GetOtherOperatorWeights(const OperatorRec &op) {
+  if (op.op_type == OperatorType::kRecBatchNorm || op.op_type == OperatorType::kRecOneHot ||
+      op.op_type == OperatorType::kRecPReLU || op.op_type == OperatorType::kRecUnsortedSegmentOp ||
+      op.op_type == OperatorType::kRecSoftmax || op.op_type == OperatorType::kRecBatchParallel ||
+      op.op_type == OperatorType::kRecSparseSoftmaxCrossEntropyWithLogits ||
+      op.op_type == OperatorType::kRecSoftmaxCrossEntropyWithLogits) {
+    auto cost_ptr = std::make_shared<CostBatchParallel>();
+    return cost_ptr->GetMaxCostIn();
+  } else if (op.op_type == OperatorType::kRecUnknownType || op.op_type == OperatorType::kRecVirtual ||
+             op.op_type == OperatorType::kRecStandAlone) {
+    return 0.0;
+  }
+
+  MS_LOG(EXCEPTION) << "Failure: GetOperatorWeight failed.";
+}
+
+double GetWeights(const Graph::NodeType &node) {
+  const OperatorRec &op = node.apply;
+
+  double weight = GetMainOperatorWeights(node);
+  if (weight != 0.0) {
+    return weight;
+  }
+
+  return GetOtherOperatorWeights(op);
 }
 
 // Sort all the nodes by their weights
@@ -144,166 +133,165 @@ std::vector<size_t> SortByWeight(const std::shared_ptr<Graph> &graph) {
   return node_index_by_weights;
 }
 
-// Get optimal strategy to partition the target node
-StrategyRec PartitionNode(Graph::NodeType node,
-                          const std::vector<std::pair<std::string, StrategyRec>> &node_name_to_strategy,
-                          const std::shared_ptr<Graph> &graph, const bool isTraining, int64_t loop) {
-  bool enable_conv_chw_partition = false;
-  MS_EXCEPTION_IF_NULL(graph);
-
-  if (node.apply.op_type == OperatorType::kRecMatMul) {
-    if (graph->dyn_shape_tmp_fix) {
-      if (node.param_name.find(".projection.weight") != std::string::npos) {
-        node.apply.str.inputTensor[0].str_w /= SIZE_TWO;
-        node.apply.str.inputTensor[1].str_h /= SIZE_TWO;
-        return node.apply.str;
-      }
-      if (node.param_name.find(".mapping.weight") != std::string::npos) {
-        node.apply.str.inputTensor[1].str_w /= SIZE_TWO;
-        node.apply.str.outputTensor.str_w /= SIZE_TWO;
-        return node.apply.str;
-      }
-      if (node.param_name.find(".attention.dense2.weight") != std::string::npos) {
-        node.apply.str.inputTensor[1].str_w /= SIZE_TWO;
-        node.apply.str.outputTensor.str_w /= SIZE_TWO;
-        return node.apply.str;
-      }
-      if (node.param_name.find(".attention_norm.weight") != std::string::npos) {
-        node.apply.str.inputTensor[1].str_w /= SIZE_TWO;
-        node.apply.str.outputTensor.str_w /= SIZE_TWO;
-        return node.apply.str;
-      }
-      if (node.param_name.find(".norm_out.weight") != std::string::npos) {
-        return node.apply.str;
+bool IsBatchMatMlSameInputs(Graph::NodeType *node) {
+  bool same_inputs = false;
+  for (size_t idx = 0; idx < node->node_in.size(); idx++) {
+    if (idx == node->node_in.size() - 1) {
+      break;
+    }
+    for (size_t idx_bis = idx + 1; idx_bis < node->node_in.size(); idx_bis++) {
+      if (node->node_in[idx] == node->node_in[idx_bis]) {
+        same_inputs = true;
+        break;
       }
     }
+    if (same_inputs) {
+      break;
+    }
+  }
+  return same_inputs;
+}
 
-    // For MatMul
-    auto cost_ptr = std::make_shared<CostMatMul>();
+bool HandleDynamicShapeFix(Graph::NodeType *node, const std::shared_ptr<Graph> &graph) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (!graph->dyn_shape_tmp_fix) {
+    return false;
+  }
 
-    return cost_ptr->GetOptimalStr(node, node_name_to_strategy, *graph, isTraining, loop);
-  } else if (node.apply.op_type == OperatorType::kRecBatchMatMul) {
-    if (graph->dyn_shape_tmp_fix) {
-      if (node.param_name.find(".projection.weight") != std::string::npos) {
-        node.apply.str.inputTensor[0].str_w /= SIZE_TWO;
-        node.apply.str.inputTensor[1].str_h /= SIZE_TWO;
-        return node.apply.str;
-      }
-      if (node.param_name.find(".mapping.weight") != std::string::npos) {
-        node.apply.str.inputTensor[1].str_w /= SIZE_TWO;
-        node.apply.str.outputTensor.str_w /= SIZE_TWO;
-        return node.apply.str;
-      }
+  const auto &param_name = node->param_name;
 
-      bool same_inputs = false;
-      bool projection_bias_bmm = false;
-      bool mapping_bias_bmm = false;
-      for (size_t idx = 0; idx < node.node_in.size(); idx++) {
-        if (idx == node.node_in.size() - 1) {
-          break;
-        }
-        for (size_t idx_bis = idx + 1; idx_bis < node.node_in.size(); idx_bis++) {
-          if (node.node_in[idx] == node.node_in[idx_bis]) {
-            same_inputs = true;
-            break;
-          }
-        }
-        if (same_inputs) {
-          break;
-        }
-      }
-      if (same_inputs) {
-        return node.apply.str;
-      }
-
-      for (size_t idx = 0; idx < node.node_in.size(); idx++) {
-        auto incoming_node_idx = node.node_in[idx];
-        if (graph->nodes[incoming_node_idx].param_name.find(".projection.bias") != std::string::npos) {
-          projection_bias_bmm = true;
-          break;
-        }
-        if (graph->nodes[incoming_node_idx].param_name.find(".mapping.bias") != std::string::npos) {
-          mapping_bias_bmm = true;
-          break;
-        }
-      }
-      if (projection_bias_bmm) {
-        node.apply.str.inputTensor[0].str_w /= SIZE_TWO;
-        node.apply.str.inputTensor[1].str_h /= SIZE_TWO;
-        return node.apply.str;
-      }
-      if (mapping_bias_bmm) {
-        node.apply.str.inputTensor[1].str_w /= SIZE_TWO;
-        node.apply.str.outputTensor.str_w /= SIZE_TWO;
-        return node.apply.str;
-      }
+  if (node->apply.op_type == OperatorType::kRecMatMul) {
+    if (param_name.find(".projection.weight") != std::string::npos) {
+      node->apply.str.inputTensor[0].str_w /= SIZE_TWO;
+      node->apply.str.inputTensor[1].str_h /= SIZE_TWO;
+      return true;
+    }
+    if (param_name.find(".mapping.weight") != std::string::npos ||
+        param_name.find(".attention.dense2.weight") != std::string::npos ||
+        param_name.find(".attention_norm.weight") != std::string::npos) {
+      node->apply.str.inputTensor[1].str_w /= SIZE_TWO;
+      node->apply.str.outputTensor.str_w /= SIZE_TWO;
+      return true;
+    }
+    if (param_name.find(".norm_out.weight") != std::string::npos) {
+      return true;
+    }
+  } else if (node->apply.op_type == OperatorType::kRecBatchMatMul) {
+    if (param_name.find(".projection.weight") != std::string::npos) {
+      node->apply.str.inputTensor[0].str_w /= SIZE_TWO;
+      node->apply.str.inputTensor[1].str_h /= SIZE_TWO;
+      return true;
+    }
+    if (param_name.find(".mapping.weight") != std::string::npos) {
+      node->apply.str.inputTensor[1].str_w /= SIZE_TWO;
+      node->apply.str.outputTensor.str_w /= SIZE_TWO;
+      return true;
     }
 
-    // For BatchMatMul
-    auto cost_ptr = std::make_shared<CostBatchMatMul>();
+    bool same_inputs = IsBatchMatMlSameInputs(node);
+    if (same_inputs) {
+      return true;
+    }
 
-    return cost_ptr->GetOptimalStr(node, node_name_to_strategy, *graph, isTraining);
-  } else if (node.apply.op_type == OperatorType::kRecConvolution) {
-    // For Convolution
-    auto cost_ptr = std::make_shared<CostConvolution>();
+    bool projection_bias_bmm = false;
+    bool mapping_bias_bmm = false;
+    for (size_t idx = 0; idx < node->node_in.size(); idx++) {
+      auto incoming_node_idx = node->node_in[idx];
+      if (graph->nodes[incoming_node_idx].param_name.find(".projection.bias") != std::string::npos) {
+        projection_bias_bmm = true;
+        break;
+      }
+      if (graph->nodes[incoming_node_idx].param_name.find(".mapping.bias") != std::string::npos) {
+        mapping_bias_bmm = true;
+        break;
+      }
+    }
+    if (projection_bias_bmm) {
+      node->apply.str.inputTensor[0].str_w /= SIZE_TWO;
+      node->apply.str.inputTensor[1].str_h /= SIZE_TWO;
+      return true;
+    }
+    if (mapping_bias_bmm) {
+      node->apply.str.inputTensor[1].str_w /= SIZE_TWO;
+      node->apply.str.outputTensor.str_w /= SIZE_TWO;
+      return true;
+    }
+  }
 
-    return cost_ptr->GetOptimalStr(node, node_name_to_strategy, *graph, enable_conv_chw_partition);
-  } else if (node.apply.op_type == OperatorType::kRecPooling) {
-    // For Pooling
-    auto cost_ptr = std::make_shared<CostPooling>();
+  return false;
+}
 
-    return cost_ptr->GetOptimalStr(node, node_name_to_strategy, *graph);
-  } else if (node.apply.op_type == OperatorType::kRecElmWiseOp) {
-    // For TensorAdd
-    auto cost_ptr = std::make_shared<CostTensorAdd>();
-
-    return cost_ptr->GetOptimalStr(node, node_name_to_strategy, *graph);
-  } else if (node.apply.op_type == OperatorType::kRecReLU) {
-    // For Activation
+StrategyRec HandleSpecificOperators(Graph::NodeType node,
+                                    const std::vector<std::pair<std::string, StrategyRec>> &node_name_to_strategy,
+                                    const std::shared_ptr<Graph> &graph) {
+  if (node.apply.op_type == OperatorType::kRecLog || node.apply.op_type == OperatorType::kRecExp ||
+      node.apply.op_type == OperatorType::kRecAdd || node.apply.op_type == OperatorType::kRecSub ||
+      node.apply.op_type == OperatorType::kRecMul || node.apply.op_type == OperatorType::kRecDiv ||
+      node.apply.op_type == OperatorType::kRecSqueeze || node.apply.op_type == OperatorType::kRecCast) {
     auto cost_ptr = std::make_shared<CostCommon>();
-
-    return cost_ptr->GetOptimalStr(node, node_name_to_strategy, *graph);
-  } else if (node.apply.op_type == OperatorType::kRecReshape) {
-    // For Reshape
-    auto cost_ptr = std::make_shared<CostReshape>();
-
-    return cost_ptr->GetOptimalStr(node);
-  } else if (node.apply.op_type == OperatorType::kRecBiasAdd) {
-    // For BiasAdd
-    auto cost_ptr = std::make_shared<CostBiasAdd>();
-
-    return cost_ptr->GetOptimalStr(node, node_name_to_strategy, *graph);
-  } else if (node.apply.op_type == OperatorType::kRecLog || node.apply.op_type == OperatorType::kRecExp ||
-             node.apply.op_type == OperatorType::kRecAdd || node.apply.op_type == OperatorType::kRecSub ||
-             node.apply.op_type == OperatorType::kRecMul || node.apply.op_type == OperatorType::kRecDiv ||
-             node.apply.op_type == OperatorType::kRecSqueeze || node.apply.op_type == OperatorType::kRecCast) {
-    // For element-wise op
-    auto cost_ptr = std::make_shared<CostCommon>();
-
     return cost_ptr->GetOptimalStr(node, node_name_to_strategy, *graph);
   } else if (node.apply.op_type == OperatorType::kRecBatchNorm || node.apply.op_type == OperatorType::kRecOneHot ||
              node.apply.op_type == OperatorType::kRecPReLU || node.apply.op_type == kRecSoftmax ||
              node.apply.op_type == OperatorType::kRecSparseSoftmaxCrossEntropyWithLogits ||
              node.apply.op_type == kRecUnsortedSegmentOp || node.apply.op_type == OperatorType::kRecBatchParallel ||
              node.apply.op_type == OperatorType::kRecVirtual) {
-    // For BatchParallel type
     auto cost_ptr = std::make_shared<CostBatchParallel>();
     return cost_ptr->GetOptimalStr(node);
+  } else if (node.apply.op_type == OperatorType::kRecUnknownType ||
+             node.apply.op_type == OperatorType::kRecStandAlone) {
+    return StrategyRec();
+  }
+
+  MS_LOG(EXCEPTION) << "Failure: Partition Operator failed.";
+}
+
+StrategyRec HandleCommonOperators(Graph::NodeType node,
+                                  const std::vector<std::pair<std::string, StrategyRec>> &node_name_to_strategy,
+                                  const std::shared_ptr<Graph> &graph, const bool isTraining, int64_t loop) {
+  if (node.apply.op_type == OperatorType::kRecMatMul) {
+    auto cost_ptr = std::make_shared<CostMatMul>();
+    return cost_ptr->GetOptimalStr(node, node_name_to_strategy, *graph, isTraining, loop);
+  } else if (node.apply.op_type == OperatorType::kRecBatchMatMul) {
+    auto cost_ptr = std::make_shared<CostBatchMatMul>();
+    return cost_ptr->GetOptimalStr(node, node_name_to_strategy, *graph, isTraining);
+  } else if (node.apply.op_type == OperatorType::kRecConvolution) {
+    bool enable_conv_chw_partition = false;
+    auto cost_ptr = std::make_shared<CostConvolution>();
+    return cost_ptr->GetOptimalStr(node, node_name_to_strategy, *graph, enable_conv_chw_partition);
+  } else if (node.apply.op_type == OperatorType::kRecPooling) {
+    auto cost_ptr = std::make_shared<CostPooling>();
+    return cost_ptr->GetOptimalStr(node, node_name_to_strategy, *graph);
+  } else if (node.apply.op_type == OperatorType::kRecElmWiseOp) {
+    auto cost_ptr = std::make_shared<CostTensorAdd>();
+    return cost_ptr->GetOptimalStr(node, node_name_to_strategy, *graph);
+  } else if (node.apply.op_type == OperatorType::kRecReLU) {
+    auto cost_ptr = std::make_shared<CostCommon>();
+    return cost_ptr->GetOptimalStr(node, node_name_to_strategy, *graph);
+  } else if (node.apply.op_type == OperatorType::kRecReshape) {
+    auto cost_ptr = std::make_shared<CostReshape>();
+    return cost_ptr->GetOptimalStr(node);
+  } else if (node.apply.op_type == OperatorType::kRecBiasAdd) {
+    auto cost_ptr = std::make_shared<CostBiasAdd>();
+    return cost_ptr->GetOptimalStr(node, node_name_to_strategy, *graph);
   } else if (node.apply.op_type == OperatorType::kRecSoftmaxCrossEntropyWithLogits) {
-    // For SoftmaxCrossEntropyWithLogits type
     auto cost_ptr = std::make_shared<CostSoftmaxCrossEntropyWithLogits>();
     return cost_ptr->GetOptimalStr(node);
-  } else if (node.apply.op_type == OperatorType::kRecUnknownType) {
-    // For Unknown type
-    StrategyRec default_strategy;
-    return default_strategy;
-  } else if (node.apply.op_type == OperatorType::kRecStandAlone) {
-    // For stand_alone type
-    StrategyRec default_strategy;
-    return default_strategy;
   } else {
-    MS_LOG(EXCEPTION) << "Failure: Partition Operator failed.";
+    return HandleSpecificOperators(node, node_name_to_strategy, graph);
   }
+}
+
+// Get optimal strategy to partition the target node
+StrategyRec PartitionNode(Graph::NodeType node,
+                          const std::vector<std::pair<std::string, StrategyRec>> &node_name_to_strategy,
+                          const std::shared_ptr<Graph> &graph, const bool isTraining, int64_t loop) {
+  MS_EXCEPTION_IF_NULL(graph);
+
+  if (HandleDynamicShapeFix(&node, graph)) {
+    return node.apply.str;
+  }
+
+  return HandleCommonOperators(node, node_name_to_strategy, graph, isTraining, loop);
 }
 
 StrategyRec GetOneLoopStrategy(size_t op_inputs_num, const StrategyRec &old_str, StrategyRec new_str) {
@@ -360,6 +348,31 @@ void PartitionPipelineStages(double device_memory, const std::shared_ptr<Graph> 
   }
 }
 
+TensorStr4D DecomposeStrategy(const TensorStr4D &tensor_str) {
+  TensorStr4D result;
+  std::vector<float> strategy = {
+    static_cast<float>(1.0f / tensor_str.str_n), static_cast<float>(1.0f / tensor_str.str_c),
+    static_cast<float>(1.0f / tensor_str.str_h), static_cast<float>(1.0f / tensor_str.str_w)};
+
+  for (size_t index = 0; index < strategy.size(); ++index) {
+    while (strategy[index] > 1) {
+      std::vector<float> tmp_vector(SIZE_FOUR, 1);
+      tmp_vector[index] /= INT64_TWO;
+      strategy[index] /= INT64_TWO;
+
+      TensorStr4D tmp_strategy;
+      tmp_strategy.str_n = tmp_vector[INDEX_ZERO];
+      tmp_strategy.str_c = tmp_vector[INDEX_ONE];
+      tmp_strategy.str_h = tmp_vector[INDEX_TWO];
+      tmp_strategy.str_w = tmp_vector[INDEX_THREE];
+
+      result.decomposed_custom_strategy.push_back(tmp_strategy);
+    }
+  }
+
+  return result;
+}
+
 // Partition graph into all devices.
 Status PartitionForAllDevices(size_t num_device, double device_memory, const std::shared_ptr<Graph> &graph,
                               bool isTraining, const FuncGraphPtr &root) {
@@ -389,52 +402,16 @@ Status PartitionForAllDevices(size_t num_device, double device_memory, const std
 
     // temp vector to map nodename to its strategy.
     std::vector<std::pair<std::string, StrategyRec>> node_name_to_strategy;
-    for (auto node : graph->nodes) {
+    for (const auto &node : graph->nodes) {
       if (node.interfered_sapp) {
         StrategyRec str;
-        for (size_t i = 0; i < node.node_in.size(); i++) {
-          str.inputTensor[i] = node.apply.arguments[i].tensor_str;
-          // Splits the custom input strategy into strategy that SAPP understands
-          std::vector<float> strategy = {static_cast<float>(1.0f / node.apply.arguments[i].tensor_str.str_n),
-                                         static_cast<float>(1.0f / node.apply.arguments[i].tensor_str.str_c),
-                                         static_cast<float>(1.0f / node.apply.arguments[i].tensor_str.str_h),
-                                         static_cast<float>(1.0f / node.apply.arguments[i].tensor_str.str_w)};
-          for (size_t index = 0; index < strategy.size(); index++) {
-            while (strategy[index] > 1) {
-              std::vector<float> tmp_vector(SIZE_FOUR, 1);
-              tmp_vector[index] /= INT64_TWO;
-              strategy[index] /= INT64_TWO;
-              TensorStr4D tmp_strategy;
-              tmp_strategy.str_n = tmp_vector[INDEX_ZERO];
-              tmp_strategy.str_c = tmp_vector[INDEX_ONE];
-              tmp_strategy.str_h = tmp_vector[INDEX_TWO];
-              tmp_strategy.str_w = tmp_vector[INDEX_THREE];
-              str.inputTensor[i].decomposed_custom_strategy.push_back(tmp_strategy);
-            }
-          }
+        // Splits the custom input strategy into strategy that SAPP understands
+        for (size_t i = 0; i < node.node_in.size(); ++i) {
+          str.inputTensor[i] = DecomposeStrategy(node.apply.arguments[i].tensor_str);
         }
-        str.outputTensor = node.tensor_parm.tensor_str;
         // Splits the custom output strategy into strategy that SAPP understands
-        std::vector<float> strategy = {static_cast<float>(1.0f / node.tensor_parm.tensor_str.str_n),
-                                       static_cast<float>(1.0f / node.tensor_parm.tensor_str.str_c),
-                                       static_cast<float>(1.0f / node.tensor_parm.tensor_str.str_h),
-                                       static_cast<float>(1.0f / node.tensor_parm.tensor_str.str_w)};
-        for (size_t index = 0; index < strategy.size(); index++) {
-          while (strategy[index] > 1) {
-            std::vector<float> tmp_vector(SIZE_FOUR, 1);
-            tmp_vector[index] /= INT64_TWO;
-            strategy[index] /= INT64_TWO;
-            TensorStr4D tmp_strategy;
-            tmp_strategy.str_n = tmp_vector[INDEX_ZERO];
-            tmp_strategy.str_c = tmp_vector[INDEX_ONE];
-            tmp_strategy.str_h = tmp_vector[INDEX_TWO];
-            tmp_strategy.str_w = tmp_vector[INDEX_THREE];
-            str.outputTensor.decomposed_custom_strategy.push_back(tmp_strategy);
-          }
-        }
-
-        auto node_name_to_str = std::pair<std::string, StrategyRec>(node.name, str);
-        node_name_to_strategy.push_back(node_name_to_str);
+        str.outputTensor = DecomposeStrategy(node.tensor_parm.tensor_str);
+        node_name_to_strategy.emplace_back(node.name, str);
       }
     }
 

@@ -414,7 +414,7 @@ double CostMatMul::GetMaxCostIn(const OperatorRec &op) {
   return *max_element(cost_in.begin(), cost_in.end());
 }
 
-void updateTensors(std::vector<double *> input_values, double *output_value, StrategyRec *str, double cost_in) {
+void updateTensors(std::vector<float *> input_values, float *output_value, StrategyRec *str, double cost_in) {
   MS_EXCEPTION_IF_NULL(output_value);
   MS_EXCEPTION_IF_NULL(str);
   for (auto *input_value : input_values) {
@@ -434,19 +434,23 @@ StrategyRec CostMatMul::ChoseStr(const std::vector<double> &cost_op, StrategyRec
     return str;
   }
 
+  std::vector<float *> input_values;
   switch (min_position) {
     case 0:
-      updateTensors(std::vector<double*>{&str.inputTensor[0].str_h}, &str.outputTensor.str_h, &str, cost_in_i_);
+      input_values = {&str.inputTensor[0].str_h};
+      updateTensors(input_values, &str.outputTensor.str_h, &str, cost_in_i_);
       MS_LOG(INFO) << "The I-axis is chosen to cut";
       break;
 
     case 1:
-      updateTensors(std::vector<double*>{&str.inputTensor[1].str_w}, &str.outputTensor.str_w, &str, cost_in_j_);
+      input_values = {&str.inputTensor[1].str_w};
+      updateTensors(input_values, &str.outputTensor.str_w, &str, cost_in_j_);
       MS_LOG(INFO) << "The J-axis is chosen to cut";
       break;
 
     case INDEX_TWO:
-      updateTensors(std::vector<double*>{&str.inputTensor[0].str_w, &str.inputTensor[1].str_h}, nullptr, &str, cost_in_k_);
+      input_values = {&str.inputTensor[0].str_w, &str.inputTensor[1].str_h};
+      updateTensors(input_values, nullptr, &str, cost_in_k_);
       MS_LOG(INFO) << "The K-axis is chosen to cut";
       break;
 
@@ -653,29 +657,35 @@ StrategyRec CostBatchMatMul::ChoseStr(const std::vector<double> &cost_op, Strate
   str.cut_counter += 1;
   str.cost = str.cost + cost_op[min_position];
 
+  std::vector<float *> input_values;
   switch (min_position) {
     case 0:
-      updateTensors(std::vector<double*>{&str.inputTensor[0].str_n, &str.inputTensor[1].str_n}, &str.outputTensor.str_n, &str, 0.0);
+      input_values = {&str.inputTensor[0].str_n, &str.inputTensor[1].str_n};
+      updateTensors(input_values, &str.outputTensor.str_n, &str, 0.0);
       MS_LOG(INFO) << "The Batch-axis is chosen to cut";
       break;
 
     case 1:
-      updateTensors(std::vector<double*>{&str.inputTensor[0].str_c, &str.inputTensor[1].str_c}, &str.outputTensor.str_c, &str, 0.0);
+      input_values = {&str.inputTensor[0].str_c, &str.inputTensor[1].str_c};
+      updateTensors(input_values, &str.outputTensor.str_c, &str, 0.0);
       MS_LOG(INFO) << "The Expert-axis is chosen to cut";
       break;
 
     case INDEX_TWO:
-      updateTensors(std::vector<double*>{&str.inputTensor[0].str_h}, &str.outputTensor.str_h, &str, 0.0);
+      input_values = {&str.inputTensor[0].str_h};
+      updateTensors(input_values, &str.outputTensor.str_h, &str, 0.0);
       MS_LOG(INFO) << "The I-axis is chosen to cut";
       break;
 
     case INDEX_THREE:
-      updateTensors(std::vector<double*>{&str.inputTensor[1].str_w}, &str.outputTensor.str_w, &str, 0.0);
+      input_values = {&str.inputTensor[1].str_w};
+      updateTensors(input_values, &str.outputTensor.str_w, &str, 0.0);
       MS_LOG(INFO) << "The J-axis is chosen to cut";
       break;
 
     case INDEX_FOUR:
-      updateTensors(std::vector<double*>{&str.inputTensor[0].str_w, &str.inputTensor[1].str_h}, nullptr, &str, 0.0);
+      input_values = {&str.inputTensor[0].str_w, &str.inputTensor[1].str_h};
+      updateTensors(input_values, nullptr, &str, 0.0);
       MS_LOG(INFO) << "The K-axis is chosen to cut";
       break;
 
@@ -799,33 +809,41 @@ StrategyRec CostConvolution::ChoseStr(const std::vector<double> &cost_op, Strate
     return str;
   }
 
+  std::vector<float *> input_values;
   switch (min_position) {
     case 0:
-      updateTensors(std::vector<double*>{&str.inputTensor[0].str_n}, &str.outputTensor.str_n, &str, cost_in_b_);
+      input_values = {&str.inputTensor[0].str_n};
+      updateTensors(input_values, &str.outputTensor.str_n, &str, cost_in_b_);
       break;
 
     case 1:
-      updateTensors(std::vector<double*>{&str.inputTensor[0].str_h}, &str.outputTensor.str_h, &str, cost_in_i_);
+      input_values = {&str.inputTensor[0].str_h};
+      updateTensors(input_values, &str.outputTensor.str_h, &str, cost_in_i_);
       break;
 
     case INDEX_TWO:
-      updateTensors(std::vector<double*>{&str.inputTensor[0].str_w}, &str.outputTensor.str_w, &str, cost_in_j_);
+      input_values = {&str.inputTensor[0].str_w};
+      updateTensors(input_values, &str.outputTensor.str_w, &str, cost_in_j_);
       break;
 
     case INDEX_THREE:
-      updateTensors(std::vector<double*>{&str.inputTensor[1].str_n}, &str.outputTensor.str_c, &str, cost_in_k_);
+      input_values = {&str.inputTensor[1].str_n};
+      updateTensors(input_values, &str.outputTensor.str_c, &str, cost_in_k_);
       break;
 
     case INDEX_FOUR:
-      updateTensors(std::vector<double*>{&str.inputTensor[1].str_h}, nullptr, &str, cost_in_di_);
+      input_values = {&str.inputTensor[1].str_h};
+      updateTensors(input_values, nullptr, &str, cost_in_di_);
       break;
 
     case INDEX_FIVE:
-      updateTensors(std::vector<double*>{&str.inputTensor[1].str_w}, nullptr, &str, cost_in_dj_);
+      input_values = {&str.inputTensor[1].str_w};
+      updateTensors(input_values, nullptr, &str, cost_in_dj_);
       break;
 
     case INDEX_SIX:
-      updateTensors(std::vector<double*>{&str.inputTensor[0].str_c, &str.inputTensor[1].str_c}, nullptr, &str, cost_in_q_);
+      input_values = {&str.inputTensor[0].str_c, &str.inputTensor[1].str_c};
+      updateTensors(input_values, nullptr, &str, cost_in_q_);
       break;
 
     default:
@@ -870,21 +888,26 @@ StrategyRec CostPooling::ChoseStr(const std::vector<double> &cost_op, StrategyRe
     return str;
   }
 
+  std::vector<float *> input_values;
   switch (min_position) {
     case 0:
-      updateTensors(std::vector<double*>{&str.inputTensor[0].str_n}, &str.outputTensor.str_n, &str, cost_in_);
+      input_values = {&str.inputTensor[0].str_n};
+      updateTensors(input_values, &str.outputTensor.str_n, &str, cost_in_);
       break;
 
     case 1:
-      updateTensors(std::vector<double*>{&str.inputTensor[0].str_c}, &str.outputTensor.str_c, &str, cost_in_);
+      input_values = {&str.inputTensor[0].str_c};
+      updateTensors(input_values, &str.outputTensor.str_c, &str, cost_in_);
       break;
 
     case INDEX_TWO:
-      updateTensors(std::vector<double*>{&str.inputTensor[0].str_h}, &str.outputTensor.str_h, &str, cost_in_);
+      input_values = {&str.inputTensor[0].str_h};
+      updateTensors(input_values, &str.outputTensor.str_h, &str, cost_in_);
       break;
 
     case INDEX_THREE:
-      updateTensors(std::vector<double*>{&str.inputTensor[0].str_w}, &str.outputTensor.str_w, &str, cost_in_);
+      input_values = {&str.inputTensor[0].str_w};
+      updateTensors(input_values, &str.outputTensor.str_w, &str, cost_in_);
       break;
 
     default:
@@ -900,21 +923,26 @@ StrategyRec CostTensorAdd::ChoseStr(const std::vector<double> &cost_op, Strategy
     return str;
   }
 
+  std::vector<float *> input_values;
   switch (min_position) {
     case 0:
-      updateTensors(std::vector<double*>{&str.inputTensor[0].str_n, &str.inputTensor[1].str_n}, &str.outputTensor.str_n, &str, cost_in_);
+      input_values = {&str.inputTensor[0].str_n, &str.inputTensor[1].str_n};
+      updateTensors(input_values, &str.outputTensor.str_n, &str, cost_in_);
       break;
 
     case 1:
-      updateTensors(std::vector<double*>{&str.inputTensor[0].str_c, &str.inputTensor[1].str_c}, &str.outputTensor.str_c, &str, cost_in_);
+      input_values = {&str.inputTensor[0].str_c, &str.inputTensor[1].str_c};
+      updateTensors(input_values, &str.outputTensor.str_c, &str, cost_in_);
       break;
 
     case INDEX_TWO:
-      updateTensors(std::vector<double*>{&str.inputTensor[0].str_h, &str.inputTensor[1].str_h}, &str.outputTensor.str_h, &str, cost_in_);
+      input_values = {&str.inputTensor[0].str_h, &str.inputTensor[1].str_h};
+      updateTensors(input_values, &str.outputTensor.str_h, &str, cost_in_);
       break;
 
     case INDEX_THREE:
-      updateTensors(std::vector<double*>{&str.inputTensor[0].str_w, &str.inputTensor[1].str_w}, &str.outputTensor.str_w, &str, cost_in_);
+      input_values = {&str.inputTensor[0].str_w, &str.inputTensor[1].str_w};
+      updateTensors(input_values, &str.outputTensor.str_w, &str, cost_in_);
       break;
 
     default:
@@ -935,21 +963,26 @@ StrategyRec CostBiasAdd::ChoseStr(const std::vector<double> &cost_op, StrategyRe
     return str;
   }
 
+  std::vector<float *> input_values;
   switch (min_position) {
     case 0:
-      updateTensors(std::vector<double*>{&str.inputTensor[0].str_n}, &str.outputTensor.str_n, &str, cost_in_);
+      input_values = {&str.inputTensor[0].str_n};
+      updateTensors(input_values, &str.outputTensor.str_n, &str, cost_in_);
       break;
 
     case 1:
-      updateTensors(std::vector<double*>{&str.inputTensor[0].str_c}, &str.outputTensor.str_c, &str, cost_in_);
+      input_values = {&str.inputTensor[0].str_c};
+      updateTensors(input_values, &str.outputTensor.str_c, &str, cost_in_);
       break;
 
     case INDEX_TWO:
-      updateTensors(std::vector<double*>{&str.inputTensor[0].str_h}, &str.outputTensor.str_h, &str, cost_in_);
+      input_values = {&str.inputTensor[0].str_h};
+      updateTensors(input_values, &str.outputTensor.str_h, &str, cost_in_);
       break;
 
     case INDEX_THREE:
-      updateTensors(std::vector<double*>{&str.inputTensor[0].str_w, &str.inputTensor[1].str_w}, &str.outputTensor.str_w, &str, cost_in_);
+      input_values = {&str.inputTensor[0].str_w, &str.inputTensor[1].str_w};
+      updateTensors(input_values, &str.outputTensor.str_w, &str, cost_in_);
       break;
 
     default:
@@ -1008,21 +1041,26 @@ StrategyRec CostCommon::ChoseStr(const std::vector<double> &cost_op, StrategyRec
     return str;
   }
 
+  std::vector<float *> input_values;
   switch (min_position) {
     case 0:
-      updateTensors(std::vector<double*>{&str.inputTensor[0].str_n}, &str.outputTensor.str_n, &str, cost_in_);
+      input_values = {&str.inputTensor[0].str_n};
+      updateTensors(input_values, &str.outputTensor.str_n, &str, cost_in_);
       break;
 
     case 1:
-      updateTensors(std::vector<double*>{&str.inputTensor[0].str_c}, &str.outputTensor.str_c, &str, cost_in_);
+      input_values = {&str.inputTensor[0].str_c};
+      updateTensors(input_values, &str.outputTensor.str_c, &str, cost_in_);
       break;
 
     case INDEX_TWO:
-      updateTensors(std::vector<double*>{&str.inputTensor[0].str_h}, &str.outputTensor.str_h, &str, cost_in_);
+      input_values = {&str.inputTensor[0].str_h};
+      updateTensors(input_values, &str.outputTensor.str_h, &str, cost_in_);
       break;
 
     case INDEX_THREE:
-      updateTensors(std::vector<double*>{&str.inputTensor[0].str_w}, &str.outputTensor.str_w, &str, cost_in_);
+      input_values = {&str.inputTensor[0].str_w};
+      updateTensors(input_values, &str.outputTensor.str_w, &str, cost_in_);
       break;
 
     default:
@@ -1075,21 +1113,26 @@ StrategyRec CostBatchParallel::ChoseStr(const std::vector<double> &cost_op, Stra
     return str;
   }
 
+  std::vector<float *> input_values;
   switch (min_position) {
     case 0:
-      updateTensors(std::vector<double*>{&str.inputTensor[0].str_n}, &str.outputTensor.str_n, &str, cost_in_);
+      input_values = {&str.inputTensor[0].str_n};
+      updateTensors(input_values, &str.outputTensor.str_n, &str, cost_in_);
       break;
 
     case 1:
-      updateTensors(std::vector<double*>{&str.inputTensor[0].str_c}, &str.outputTensor.str_c, &str, cost_in_);
+      input_values = {&str.inputTensor[0].str_c};
+      updateTensors(input_values, &str.outputTensor.str_c, &str, cost_in_);
       break;
 
     case INDEX_TWO:
-      updateTensors(std::vector<double*>{&str.inputTensor[0].str_h}, &str.outputTensor.str_h, &str, cost_in_);
+      input_values = {&str.inputTensor[0].str_h};
+      updateTensors(input_values, &str.outputTensor.str_h, &str, cost_in_);
       break;
 
     case INDEX_THREE:
-      updateTensors(std::vector<double*>{&str.inputTensor[0].str_w}, &str.outputTensor.str_w, &str, cost_in_);
+      input_values = {&str.inputTensor[0].str_w};
+      updateTensors(input_values, &str.outputTensor.str_w, &str, cost_in_);
       break;
 
     default:
@@ -1105,21 +1148,26 @@ StrategyRec CostSoftmaxCrossEntropyWithLogits::ChoseStr(const std::vector<double
     return str;
   }
 
+  std::vector<float *> input_values;
   switch (min_position) {
     case 0:
-      updateTensors(std::vector<double*>{&str.inputTensor[0].str_n, &str.inputTensor[1].str_n}, nullptr, &str, cost_in_);
+      input_values = {&str.inputTensor[0].str_n, &str.inputTensor[1].str_n};
+      updateTensors(input_values, nullptr, &str, cost_in_);
       break;
 
     case 1:
-      updateTensors(std::vector<double*>{&str.inputTensor[0].str_c, &str.inputTensor[1].str_c}, nullptr, &str, cost_in_);
+      input_values = {&str.inputTensor[0].str_c, &str.inputTensor[1].str_c};
+      updateTensors(input_values, nullptr, &str, cost_in_);
       break;
 
     case INDEX_TWO:
-      updateTensors(std::vector<double*>{&str.inputTensor[0].str_h, &str.inputTensor[1].str_h}, &str.outputTensor.str_w, &str, cost_in_);
+      input_values = {&str.inputTensor[0].str_h, &str.inputTensor[1].str_h};
+      updateTensors(input_values, &str.outputTensor.str_w, &str, cost_in_);
       break;
 
     case INDEX_THREE:
-      updateTensors(std::vector<double*>{&str.inputTensor[0].str_w, &str.inputTensor[1].str_w}, nullptr, &str, cost_in_);
+      input_values = {&str.inputTensor[0].str_w, &str.inputTensor[1].str_w};
+      updateTensors(input_values, nullptr, &str, cost_in_);
       break;
 
     default:

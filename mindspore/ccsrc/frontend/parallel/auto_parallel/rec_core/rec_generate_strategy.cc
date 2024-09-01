@@ -2157,22 +2157,10 @@ size_t RecStrategyPropagator::GenerateRemainingOperatorStrategy() {
   return changes;
 }
 
-std::pair<size_t, size_t> FindUserIndex(const AnfNodePtr &user,
-                                        const std::vector<std::vector<size_t>> &input_tensor_names,
-                                        const std::vector<OpPtr> &ops) {
-  std::pair<size_t, size_t> user_index = std::make_pair(SIZE_MAX, SIZE_MAX);
-  for (size_t i = 0; i < input_tensor_names.size(); ++i) {
-    if (input_tensor_names[i][0] == user->UniqueId()) {
-      size_t input_index = (ops[i]->type() == MATMUL || ops[i]->type() == BATCH_MATMUL) ? 1 : 0;
-      return std::make_pair(i, input_index);
-    }
-  }
-  return user_index;
-}
-
 void ProcessParameterNode(const AnfNodePtr &node,
                           std::map<std::string, std::vector<std::pair<size_t, size_t>>> *param_users,
-                          const std::vector<std::vector<size_t>> &input_tensor_names, const std::vector<OpPtr> &ops,
+                          const std::vector<std::vector<std::string>> &input_tensor_names,
+                          const std::vector<std::shared_ptr<OperatorInfo>> &ops,
                           const std::vector<AnfNodePtr> &all_nodes) {
   MS_EXCEPTION_IF_NULL(param_users);
   ParameterUsersInfo parameter_users_info = FindParameterUsers(node, IsParallelCareNode, all_nodes);
@@ -2185,7 +2173,16 @@ void ProcessParameterNode(const AnfNodePtr &node,
   MS_LOG(INFO) << "Parameter " << parameter_users_info.first << " has " << users_set.size() << " users.";
   for (auto &user : users_set) {
     MS_LOG(INFO) << "with ID: " << user.first->UniqueId() << " and name: " << user.first->UniqueName();
-    auto user_index = FindUserIndex(user.first, input_tensor_names, ops);
+    std::pair<size_t, size_t> user_index = std::make_pair(SIZE_MAX, SIZE_MAX);
+    for (size_t i = 0; i < input_tensor_names.size(); i++) {
+      if (input_tensor_names[i][0] == user.first->UniqueId()) {
+        size_t input_index = 0;
+        if ((ops[i]->type() == MATMUL) || (ops[i]->type() == BATCH_MATMUL)) {
+          input_index = 1;
+        }
+        user_index = std::make_pair(i, input_index);
+      }
+    }
     if (user_index.first != SIZE_MAX) {
       (*param_users)[parameter_users_info.first].push_back(user_index);
     }
@@ -2368,7 +2365,8 @@ size_t RecStrategyPropagator::ApplyParamStrategy() {
   return changes;
 }
 
-void ModifySharingParamGatherStrategy(std::vector<size_t> tensor, size_t op_i) {
+size_t RecStrategyPropagator::ModifySharingParamGatherStrategy(std::vector<size_t> tensor, size_t op_i) {
+  size_t changes = 0;
   for (auto op_j : tensor) {
     if (op_i != op_j) {
       Dimensions str_j;
@@ -2410,6 +2408,7 @@ void ModifySharingParamGatherStrategy(std::vector<size_t> tensor, size_t op_i) {
       ++changes;
     }
   }
+  return changes;
 }
 
 size_t RecStrategyPropagator::ModifyParamSharingOpsStrategy() {
@@ -2429,7 +2428,7 @@ size_t RecStrategyPropagator::ModifyParamSharingOpsStrategy() {
   for (auto tensor : shared_tensors_ops_) {
     for (auto op_i : tensor) {
       if (ops_[op_i]->type() == GATHERV2) {
-        ModifySharingParamGatherStrategy(tensor, op_i);
+        changes += ModifySharingParamGatherStrategy(tensor, op_i);
       }
     }
   }
