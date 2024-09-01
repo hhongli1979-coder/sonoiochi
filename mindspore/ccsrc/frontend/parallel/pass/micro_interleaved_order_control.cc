@@ -102,6 +102,23 @@ std::unordered_map<int64_t, std::vector<CNodePtr>> ExtractBlockIdCommNode(
   return result_map;
 }
 
+bool IsSameMicroBatch(const AnfNodePtr &node1, const AnfNodePtr &node2) {
+  auto is_accumulation = parallel::ParallelContext::GetInstance()->pipeline_stage_split_num() > 1 ||
+                         parallel::ParallelContext::GetInstance()->grad_accumulation_step() > 1;
+  if (!is_accumulation) {
+    return true;
+  }
+  auto cnode1 = node1->cast<CNodePtr>();
+  auto cnode2 = node2->cast<CNodePtr>();
+  if (!cnode1 || !cnode2) {
+    return true;
+  }
+  if (!cnode1->HasPrimalAttr(MICRO) || !cnode2->HasPrimalAttr(MICRO)) {
+    return true;
+  }
+  return GetValue<int64_t>(cnode1->GetPrimalAttr(MICRO)) == GetValue<int64_t>(cnode2->GetPrimalAttr(MICRO));
+}
+
 bool ExtractInterLeavedCommNode(const std::vector<CNodePtr> &origin_nodes_topological, bool is_forward,
                                 interleaved_node_pair_vector *micro_interleaved_fp_bp_node_list, int64_t block_id = -1,
                                 std::string block_index = "micro") {
@@ -191,6 +208,9 @@ void InsertDepend(const FuncGraphManagerPtr &manager, const CNodePtr &comm_node_
       pair.first->cast<CNodePtr>()->AddAttr(INTERLEAVED_OVERLAP_MATMUL, MakeValue(comm_id));
       break;
     }
+  }
+  if (!IsSameMicroBatch(comm_node_b, next_comm_node_a_input_node)) {
+    return;
   }
   std::vector<AnfNodePtr> depend2_inputs{NewValueNode(prim::kPrimDepend), comm_node_b, next_comm_node_a_input_node};
   auto depend_node2 = next_comm_node_a_input_node->func_graph()->NewCNode(depend2_inputs);
