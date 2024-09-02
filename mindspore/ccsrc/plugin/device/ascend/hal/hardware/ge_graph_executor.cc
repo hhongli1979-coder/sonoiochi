@@ -620,7 +620,7 @@ bool GeGraphExecutor::CompileGraph(const KernelGraphPtr &graph,
       }
     }
     GraphSummary summary(ge_graph_summary);
-    MS_LOG(INFO) << "Graph " << run_options.name << " summary: " << summary.ToString();
+    MS_LOG(ERROR) << "Graph " << run_options.name << " summary: " << summary.ToString();
     ge_message_manager_.SetSummary(run_options.name, summary);
     ge_message_manager_.SetFeatureMemory(run_options.name, summary.fixed_memory_size);
     ge_message_manager_.SetStream(run_options.name, summary.stream_num);
@@ -1039,7 +1039,7 @@ std::vector<GeTensor> GeGraphExecutor::CreateInputGeTensorList(const std::vector
       }
     }
 
-    MS_LOG(DEBUG) << "For graph: " << graph->ToString() << ", update input GeTensor[" << index
+    MS_LOG(ERROR) << "For graph: " << graph->ToString() << ", update input GeTensor[" << index
                   << "], shape: " << tensor->GetShapeVector() << ", tensor_size: " << tensor->size()
                   << ", dtype: " << tensor->dtype_id() << ", ptr: " << tensor->device_ptr()
                   << ", pointer_ref_count: " << tensor->pointer_ref_count();
@@ -1088,7 +1088,7 @@ std::vector<GeTensor> GeGraphExecutor::CreateOutputGeTensorList(const std::vecto
         MS_LOG(EXCEPTION) << "Set ge tensor addr failed! addr size is " << tensor->size();
       }
     }
-    MS_LOG(DEBUG) << "For graph: " << graph->ToString() << ", update output GeTensor[" << index
+    MS_LOG(ERROR) << "For graph: " << graph->ToString() << ", update output GeTensor[" << index
                   << "], shape: " << tensor->GetShapeVector() << ", tensor_size: " << tensor->size()
                   << ", dtype: " << tensor->dtype_id() << ", ptr: " << tensor->device_ptr()
                   << ", pointer_ref_count: " << tensor->pointer_ref_count();
