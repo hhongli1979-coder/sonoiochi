@@ -58,10 +58,25 @@
 #include "frontend/parallel/pass/flash_sp.h"
 #include "frontend/parallel/parameter_manager.h"
 
+struct FaGradCompareMethod {
+  bool operator()(const std::string &a, const std::string &b) const {
+    int a_1, a_2, b_1, b_2;
+    std::istringstream a_stream(a);
+    std::istringstream b_stream(b);
+    char underline;
+    a_stream >> a_1 >> underline >> a_2;
+    b_stream >> b_1 >> underline >> b_2;
+
+    if (a_1 < b_1) return true;
+    if (a_1 > b_1) return false;
+
+    return a_2 < b_2;
+  }
+};
+
 namespace mindspore {
 namespace parallel {
 namespace {
-
 std::string GetNewStr(std::string origin_str) {
   size_t underscore_pos = origin_str.find('_');
   if (underscore_pos == std::string::npos) {
@@ -100,8 +115,9 @@ std::string GetFirstStr(std::string origin_str, int64_t sp_num) {
 }
 
 void FindTargetNode(std::vector<AnfNodePtr> *origin_nodes_topological, std::map<std::string, AnfNodePtr> *fwd_fas,
-                    std::map<std::string, AnfNodePtr> *grad_fa_map, std::map<std::string, AnfNodePtr> *grad_recv_map,
-                    std::map<std::string, AnfNodePtr> *grad_send_map, CNodePtr *loss_node) {
+                    std::map<std::string, AnfNodePtr, FaGradCompareMethod> *grad_fa_map,
+                    std::map<std::string, AnfNodePtr> *grad_recv_map, std::map<std::string, AnfNodePtr> *grad_send_map,
+                    CNodePtr *loss_node) {
   auto pipeline_stages = ParallelContext::GetInstance()->pipeline_stage_split_num();
   for (auto &anf_node : *origin_nodes_topological) {
     CNodePtr node = anf_node->cast<CNodePtr>();
@@ -127,7 +143,7 @@ void FindTargetNode(std::vector<AnfNodePtr> *origin_nodes_topological, std::map<
         continue;
       }
       auto flash_index = GetValue<std::string>(node->GetPrimalAttr(RING_ATTENTION_INDEX));
-      (*grad_fa_map).insert({flash_index, node});
+      (*grad_fa_map)[flash_index] = node;
     }
 
     if (IsPrimitiveCNode(node, prim::kPrimSend)) {
@@ -381,7 +397,7 @@ std::shared_ptr<OperatorInfo> GetAttentionInfo(const std::map<std::string, AnfNo
   return operator_info;
 }
 
-void ChangeFAGradInput(std::map<std::string, AnfNodePtr> *grad_fa_map, const FuncGraphPtr &graph) {
+void ChangeFAGradInput(std::map<std::string, AnfNodePtr, FaGradCompareMethod> *grad_fa_map, const FuncGraphPtr &graph) {
   auto manager = graph->manager();
   for (auto it = (*grad_fa_map).rbegin(); it != (*grad_fa_map).rend(); ++it) {
     auto cur_grad_fa_node = it->second->cast<CNodePtr>();
@@ -558,7 +574,8 @@ void DynOverlapGradRingAttention(const FuncGraphPtr &graph) {
 
 void StaticOverlapGradRingAttention(const FuncGraphPtr &graph) {
   auto manager = graph->manager();
-  std::map<std::string, AnfNodePtr> fa_map, grad_fa_map, grad_send_map, grad_recv_map;
+  std::map<std::string, AnfNodePtr> fa_map, grad_send_map, grad_recv_map;
+  std::map<std::string, AnfNodePtr, FaGradCompareMethod> grad_fa_map;
   auto ret = graph->get_return();
   auto origin_nodes_topological = DeepScopedGraphSearch(ret);
   CNodePtr loss_node;
@@ -602,8 +619,8 @@ void StaticOverlapGradRingAttention(const FuncGraphPtr &graph) {
     GetPreNode(&pre_grad_recv_kv_node, &pre_grad_send_kv_node, new_str, &grad_recv_kv_map, &grad_send_kv_map);
 
     auto kv_split = NewSplitNode(pre_grad_recv_kv_node, kIndex0, kIndex2);
-    key_node = NewTupleGetItemNode(kv_split, kIndex0);
-    value_node = NewTupleGetItemNode(kv_split, kIndex1);
+    auto key_node = NewTupleGetItemNode(kv_split, kIndex0);
+    auto value_node = NewTupleGetItemNode(kv_split, kIndex1);
     std::vector<AnfNodePtr> kv_nodes = {key_node, value_node};
     auto kv_tuple = NewMakeTupleNode(kv_nodes);
     auto kv_concat = NewConcatNode(kv_tuple, 0);
