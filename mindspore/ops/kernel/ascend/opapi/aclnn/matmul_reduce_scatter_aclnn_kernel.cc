@@ -50,6 +50,7 @@ bool MatmulReduceScatterAscend::Launch(const std::vector<KernelTensor *> &inputs
 
   input_a_.first = inputs[kIndex0];
   input_b_.first = inputs[kIndex1];
+  hash_id_ = 0;
   RunOp(stream_ptr, workspace, input_a_, input_b_, nullptr, hccl_inner_comm_name_, reduce_op_, comm_turn_, stream_mode_,
         outputs[kIndex0]);
   return true;

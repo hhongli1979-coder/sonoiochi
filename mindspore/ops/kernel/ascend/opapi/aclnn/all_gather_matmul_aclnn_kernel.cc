@@ -45,8 +45,7 @@ void AllGatherMatmulAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &
   input_b_ = std::pair<KernelTensor *, bool>(inputs[kIndex1], trans_b_);
   GetWorkspaceForResize(input_a_, input_b_, nullptr, hccl_inner_comm_name_, gather_index_, comm_turn_, stream_mode_,
                         outputs[kIndex0], outputs[kIndex1]);
-}
-
+};
 bool AllGatherMatmulAscend::Launch(const std::vector<KernelTensor *> &inputs,
                                    const std::vector<KernelTensor *> &workspace,
                                    const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
@@ -54,6 +53,7 @@ bool AllGatherMatmulAscend::Launch(const std::vector<KernelTensor *> &inputs,
 
   input_a_.first = inputs[kIndex0];
   input_b_.first = inputs[kIndex1];
+  hash_id_ = 0;
   RunOp(stream_ptr, workspace, input_a_, input_b_, nullptr, hccl_inner_comm_name_, gather_index_, comm_turn_,
         stream_mode_, outputs[kIndex0], outputs[kIndex1]);
   return true;
