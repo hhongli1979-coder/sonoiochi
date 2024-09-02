@@ -13,7 +13,6 @@
 # limitations under the License.
 
 import numpy as np
-import subprocess
 
 import mindspore as ms
 import mindspore.nn as nn
@@ -23,6 +22,7 @@ from mindspore.ops import operations as P
 from mindspore.ops import composite as C
 from mindspore.parallel.shard import Layout
 from mindspore.parallel import set_algo_parameters
+from parallel.utils.utils import check_layout_config
 from tests.ut.python.ops.test_math_ops import VirtualLoss
 
 def compile_net(net, input_x):
@@ -73,12 +73,6 @@ class NetTwoMatMul(nn.Cell):
         out1 = self.matmul1(y, self.w1)
         out2 = self.matmul2(out1, self.w2)
         return self.relu(out2) + y_new
-
-def check_layout_config(param, file, *configs):
-    output = subprocess.check_output(["grep -r '%s' %s" % (param, file)], shell=True)
-    out = str(output, 'utf-8').strip()
-    for config in configs:
-        assert config in out
 
 def test_layout_in_node_prim_attrs_correct():
     """

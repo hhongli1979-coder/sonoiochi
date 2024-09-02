@@ -294,7 +294,7 @@ void InitCostGraph() {
   ignore_candidate_.clear();
 }
 
-void SetLayoutToOperater(const OperatorInfoPtr &operator_info, mindspore::HashMap<std::string, ValuePtr> attrs) {
+void SetLayoutToOperater(const OperatorInfoPtr &operator_info, const mindspore::HashMap<std::string, ValuePtr> attrs) {
   StrategyPtr strategyPtr;
   std::vector<std::shared_ptr<TensorLayout>> in_tensor_layouts;
   std::vector<std::shared_ptr<TensorLayout>> out_tensor_layouts;
