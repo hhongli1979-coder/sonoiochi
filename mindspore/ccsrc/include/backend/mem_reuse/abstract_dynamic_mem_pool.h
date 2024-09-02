@@ -36,6 +36,8 @@
 
 namespace mindspore {
 namespace device {
+constexpr size_t kDecimalPrecision = 3;
+
 class AbstractDynamicMemPool;
 
 struct JsonBuilder {
@@ -80,7 +82,7 @@ class LockGuard {
 struct MemBlock;
 
 using MemBufStatus = DynamicMemBufStatus;
-struct MemBuf {
+struct MemBuf : EventBase {
   explicit MemBuf(size_t size, void *addr, uint32_t stream_id, MemBlock *mem_block, MemBufStatus status);
 
   MemBuf() = delete;
@@ -88,18 +90,6 @@ struct MemBuf {
   MemBuf &operator=(const MemBuf &) = delete;
 
   ~MemBuf();
-
-  // Record event on mem buf.
-  bool RecordEvent(int64_t task_id_on_stream, uint32_t user_stream_id, const DeviceEventPtr &event);
-
-  // Release events on mem buf.
-  bool WaitEvent(uint32_t task_id_on_stream, uint32_t user_stream_id);
-
-  // Indicates if mem buf used by event, return true when no event bind on mem buf.
-  inline bool IsEventNotUsed() { return events_ == nullptr ? true : events_->empty(); }
-
-  // Sync all events that bound on mem buf.
-  bool SyncAllEvents();
 
   inline void Link(MemBuf *prev, MemBuf *next) {
     if (prev != nullptr) {
@@ -151,9 +141,6 @@ struct MemBuf {
 
   std::string owner_name_;
   AllocatorType alloc_type_{AllocatorType::kOther};
-
-  // Parameter: user_stream_id, list of <task_id_on_stream, event>.
-  std::shared_ptr<std::map<uint32_t, std::shared_ptr<std::list<TaskIdOnStreamEvent>>>> events_;
 };
 
 struct MemBufComparator {
@@ -260,7 +247,7 @@ struct MemStat {
 
   std::string Format(size_t size) const {
     auto str = std::to_string(size * 1.0 / kMBToByte);
-    return str.substr(0, str.find(".") + 3) + "MB";
+    return str.substr(0, str.find(".") + kDecimalPrecision) + "MB";
   }
 
   size_t used_size_;

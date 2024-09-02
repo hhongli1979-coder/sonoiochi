@@ -30,15 +30,16 @@ DeviceMemPtr EnhancedDynamicMemPool::AllocTensorMem(size_t size, bool from_persi
   LockGuard lock(lock_);
   const auto [mem_buf, allocator] = AbstractDynamicMemPool::AllocMemBuf(size, from_persistent_mem, stream_id);
   if (mem_buf == nullptr) {
+    MS_LOG(DEBUG) << "Allocate tensor mem, return nullptr.";
     return nullptr;
   }
 
   mem_buf->SetDebugInfo();
   addr_mem_buf_allocators_.emplace(mem_buf->addr_, std::make_pair(mem_buf, allocator));
-
   auto device_addr = mem_buf->addr_;
-  // report memory data to profiler
+
 #ifdef ENABLE_DEBUGGER
+  // Cpu profiler record.
   static auto profiler_inst = profiler::cpu::CPUProfiler::GetInstance();
   MS_EXCEPTION_IF_NULL(profiler_inst);
   if (profiler_inst->GetEnableFlag() && profiler_inst->GetProfileMemoryFlag()) {
@@ -47,6 +48,7 @@ DeviceMemPtr EnhancedDynamicMemPool::AllocTensorMem(size_t size, bool from_persi
   }
 #endif
 
+  // Adapt for dry run.
   if (common::IsNeedProfileMemory()) {
     MS_LOG(WARNING) << "Need Profile Memory, Memory pool alloc, total mem: " << TotalMemStatistics()
                     << ", peak mem: " << UsedMemPeakStatistics() << ", in use mem: " << TotalUsedMemStatistics()
@@ -54,6 +56,7 @@ DeviceMemPtr EnhancedDynamicMemPool::AllocTensorMem(size_t size, bool from_persi
                     << ", device address addr: " << device_addr << ", size: " << size
                     << ", from persistent mem: " << from_persistent_mem << ", need recycle: " << need_recycle;
   }
+
   MS_LOG(DEBUG) << "Allocate tensor mem, return : " << device_addr << ", stat : " << mem_stat_.ToJson() << ".";
   return device_addr;
 }
@@ -68,8 +71,8 @@ bool EnhancedDynamicMemPool::DoFreeTensorMem(const DeviceMemPtr &device_addr) {
   MS_LOG(DEBUG) << "Do free tensor mem : " << device_addr << ".";
   bool ret = AbstractDynamicMemPool ::DoFreeTensorMem(device_addr);
   if (ret) {
-// report memory data to profiler
 #ifdef ENABLE_DEBUGGER
+    // Cpu profiler record.
     static auto profiler_inst = profiler::cpu::CPUProfiler::GetInstance();
     MS_EXCEPTION_IF_NULL(profiler_inst);
     if (profiler_inst->GetEnableFlag() && profiler_inst->GetProfileMemoryFlag()) {
@@ -78,6 +81,7 @@ bool EnhancedDynamicMemPool::DoFreeTensorMem(const DeviceMemPtr &device_addr) {
     }
 #endif
 
+    // Adapt for dry run.
     if (common::IsNeedProfileMemory()) {
       MS_LOG(WARNING) << "Need Profile Memory, Memory pool free, total mem: " << TotalMemStatistics()
                       << ", peak mem: " << UsedMemPeakStatistics() << ", in use mem: " << TotalUsedMemStatistics()
