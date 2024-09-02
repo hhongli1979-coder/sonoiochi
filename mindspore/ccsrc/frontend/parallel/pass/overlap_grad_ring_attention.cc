@@ -472,9 +472,6 @@ void DynOverlapGradRingAttention(const FuncGraphPtr &graph) {
 
   DynFindTargetNode(&origin_nodes_topological, &grad_fa_map, &grad_recv_map, &grad_send_map, &loss_node);
   for (auto it = grad_send_map.begin(); it != grad_send_map.end(); ++it) {
-    // if (grad_fa_map.find(it->first) == grad_fa_map.end() || grad_recv_map.find(it->first) == grad_recv_map.end()) {
-    //   continue;
-    // }
     auto grad_fa_node = grad_fa_map.at(it->first)->cast<CNodePtr>();
     auto grad_recv_node = grad_recv_map.at(it->first)->cast<CNodePtr>();
     auto grad_send_node = it->second->cast<CNodePtr>();
@@ -485,7 +482,6 @@ void DynOverlapGradRingAttention(const FuncGraphPtr &graph) {
     GetPreNode(&pre_grad_recv_node, &pre_grad_send_node, new_str, &grad_recv_map, &grad_send_map);
 
     auto grad_recv_pos = GetValue<int64_t>(grad_recv_node->GetPrimalAttr(RING_ATTENTION_POS));
-    // auto grad_send_pos = GetValue<int64_t>(grad_send_node->GetPrimalAttr(RING_ATTENTION_POS));
     if (grad_recv_pos % kIndex2 == 0) {
       auto grad_send_input = grad_send_node->input(1);
       for (size_t i = 0; i < grad_fa_node->size(); i++) {
@@ -548,9 +544,7 @@ void DynOverlapGradRingAttention(const FuncGraphPtr &graph) {
 
       auto grad_send_input = grad_send_node->input(1);
       manager->SetEdge(grad_send_node, 1, CreateDepend(grad_send_input, grad_recv_node, grad_send_node));
-
       manager->Replace(grad_send_node, CreateDepend(grad_send_node, grad_fa_node, grad_send_node));
-
       manager->Replace(grad_fa_node, CreateDepend(grad_fa_node, grad_send_node, grad_fa_node));
     }
   }
