@@ -36,14 +36,28 @@ def _save_checkpoint_on_failure(step, save_info, args, cb_ctx):
     ckpt_save_path = cb_ctx.ckpt_save_path
     cb_params = args
     cur_rank = get_rank()
-    append_dict = {}
-    append_dict["cur_epoch_num"] = cb_params.cur_epoch_num
-    append_dict["cur_step_num"] = int((step - 1) % cb_params.batch_num + 1)
-    append_dict["cur_rank"] = cur_rank
-    append_dict["batch_num"] = cb_params.batch_num
-    append_dict["global_step"] = step
+    cur_step_num = cb_params.cur_step_num
+    cur_epoch_num = cb_params.cur_epoch_num
+    batch_num = cb_params.batch_num
+    if cur_step_num > step:
+        cur_epoch_num = (step - 1) // batch_num + 1
+    step_num_in_epoch = int((step - 1) % batch_num + 1)
 
-    ckpt_file = f"iteration-{str(append_dict['cur_epoch_num'])}_{str(append_dict['cur_step_num'])}.ckpt"
+    append_dict = {}
+    append_dict["epoch_num"] = cur_epoch_num
+    append_dict["step_num"] = step
+    append_dict["cur_rank"] = cur_rank
+    append_dict["batch_num"] = batch_num
+
+    if cb_params.optimizer is not None:
+        append_dict["global_step"] = cb_params.optimizer.global_step
+    else:
+        append_dict["global_step"] = cb_params.network.optimizer.global_step
+    outputs = cb_params.net_outputs
+    if isinstance(outputs, (tuple, list)) and len(outputs) >= 3:
+        append_dict["loss_scale"] = outputs[2]
+
+    ckpt_file = f"ttp_rank_{str(cur_rank)}-{str(cur_epoch_num)}_{str(step_num_in_epoch)}.ckpt"
     cur_ckpt_dir = _get_ckpt_dir(step, ckpt_save_path, True) + "/rank_" + str(cur_rank)
     os.makedirs(cur_ckpt_dir, exist_ok=True)
     cur_file = os.path.join(cur_ckpt_dir, ckpt_file)
@@ -68,14 +82,14 @@ class TFTRegister(Callback):
     This callback will execute TFT operations during training process, such as TFT init, report and exception handle.
 
     Note:
-        Required for Ascend GE mode only. And sink size must be equal to 1.
+        Required for Ascend graph mode only. And sink size must be less than or equal to 1.
 
     Args:
-        ctrl_rank_id (int): TFT controller's rank id, used for init TFT controller.
+        ctrl_rank_id (int): TFT controller's running rank_id, used for init TFT controller.
         ctrl_ip (str): TFT controller's ip address, used for init TFT controller.
         ctrl_port (int): TFT controller's ip port, used for init TFT controller and processor.
         ckpt_save_path (str): Checkpoint save directory when failure occurs, checkpoint file will save to directory
-           named tft_saved_checkpoints-{cur_epoch_num}_{cur_step_num} under this directory.
+           named ttp_saved_checkpoints-step_{cur_step_num} under this directory.
 
     Raises:
         Exception: TFT init failed.
@@ -235,7 +249,6 @@ class TFTRegister(Callback):
 
     def on_train_step_end(self, run_context):
         """
-        Init TFT Controller only once after first step finished.
         And report status to MindIO TFT after every step finished.
 
         Args:
