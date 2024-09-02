@@ -24,6 +24,21 @@
 namespace mindspore {
 namespace kernel {
 namespace {
+#define TypeB kNumberTypeBool
+#define F64 kNumberTypeFloat64
+#define F32 kNumberTypeFloat32
+#define F16 kNumberTypeFloat16
+#define I8 kNumberTypeInt8
+#define I16 kNumberTypeInt16
+#define I32 kNumberTypeInt32
+#define I64 kNumberTypeInt64
+#define U8 kNumberTypeUInt8
+#define U16 kNumberTypeUInt16
+#define U32 kNumberTypeUInt32
+#define U64 kNumberTypeUInt64
+#define C64 kNumberTypeComplex64
+#define C128 kNumberTypeComplex128
+
 using float_complex = std::complex<float>;
 using double_complex = std::complex<double>;
 constexpr size_t kSelectInputsNum = 3;
@@ -90,89 +105,85 @@ bool SelectCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
 using selectPair = std::pair<KernelAttr, SelectCpuKernelMod::KernelRunFunc>;
 const std::vector<selectPair> &SelectCpuKernelMod::GetFuncList() const {
   static const std::vector<std::pair<KernelAttr, SelectCpuKernelMod::KernelRunFunc>> func_list = {
-    {KernelAttr()
-       .AddInputAttr(kNumberTypeBool)
-       .AddInputAttr(kNumberTypeFloat32)
-       .AddInputAttr(kNumberTypeFloat32)
-       .AddOutputAttr(kNumberTypeFloat32),
+    {KernelAttr().AddInputAttr(TypeB).AddInputAttr(F32).AddInputAttr(F32).AddOutputAttr(F32),
      &SelectCpuKernelMod::LaunchKernel<float>},
-    {KernelAttr()
-       .AddInputAttr(kNumberTypeBool)
-       .AddInputAttr(kNumberTypeFloat64)
-       .AddInputAttr(kNumberTypeFloat64)
-       .AddOutputAttr(kNumberTypeFloat64),
+    {KernelAttr().AddInputAttr(TypeB).AddInputAttr(F64).AddInputAttr(F64).AddOutputAttr(F64),
      &SelectCpuKernelMod::LaunchKernel<double>},
-    {KernelAttr()
-       .AddInputAttr(kNumberTypeBool)
-       .AddInputAttr(kNumberTypeFloat16)
-       .AddInputAttr(kNumberTypeFloat16)
-       .AddOutputAttr(kNumberTypeFloat16),
+    {KernelAttr().AddInputAttr(TypeB).AddInputAttr(F64).AddInputAttr(F32).AddOutputAttr(F64),
+     &SelectCpuKernelMod::LaunchKernel<double>},
+    {KernelAttr().AddInputAttr(TypeB).AddInputAttr(F32).AddInputAttr(F64).AddOutputAttr(F64),
+     &SelectCpuKernelMod::LaunchKernel<double>},
+    {KernelAttr().AddInputAttr(TypeB).AddInputAttr(F16).AddInputAttr(F16).AddOutputAttr(F16),
      &SelectCpuKernelMod::LaunchKernel<float16>},
-    {KernelAttr()
-       .AddInputAttr(kNumberTypeBool)
-       .AddInputAttr(kNumberTypeInt8)
-       .AddInputAttr(kNumberTypeInt8)
-       .AddOutputAttr(kNumberTypeInt8),
+    {KernelAttr().AddInputAttr(TypeB).AddInputAttr(F16).AddInputAttr(F32).AddOutputAttr(F16),
+     &SelectCpuKernelMod::LaunchKernel<float16>},
+    {KernelAttr().AddInputAttr(TypeB).AddInputAttr(F32).AddInputAttr(F16).AddOutputAttr(F16),
+     &SelectCpuKernelMod::LaunchKernel<float16>},
+    {KernelAttr().AddInputAttr(TypeB).AddInputAttr(I8).AddInputAttr(I8).AddOutputAttr(I8),
      &SelectCpuKernelMod::LaunchKernel<int8_t>},
-    {KernelAttr()
-       .AddInputAttr(kNumberTypeBool)
-       .AddInputAttr(kNumberTypeInt16)
-       .AddInputAttr(kNumberTypeInt16)
-       .AddOutputAttr(kNumberTypeInt16),
+    {KernelAttr().AddInputAttr(TypeB).AddInputAttr(I8).AddInputAttr(F32).AddOutputAttr(I8),
+     &SelectCpuKernelMod::LaunchKernel<int8_t>},
+    {KernelAttr().AddInputAttr(TypeB).AddInputAttr(F32).AddInputAttr(I8).AddOutputAttr(I8),
+     &SelectCpuKernelMod::LaunchKernel<int8_t>},
+    {KernelAttr().AddInputAttr(TypeB).AddInputAttr(I16).AddInputAttr(I16).AddOutputAttr(I16),
      &SelectCpuKernelMod::LaunchKernel<int16_t>},
-    {KernelAttr()
-       .AddInputAttr(kNumberTypeBool)
-       .AddInputAttr(kNumberTypeInt32)
-       .AddInputAttr(kNumberTypeInt32)
-       .AddOutputAttr(kNumberTypeInt32),
+    {KernelAttr().AddInputAttr(TypeB).AddInputAttr(I16).AddInputAttr(F32).AddOutputAttr(I16),
+     &SelectCpuKernelMod::LaunchKernel<int16_t>},
+    {KernelAttr().AddInputAttr(TypeB).AddInputAttr(F32).AddInputAttr(I16).AddOutputAttr(I16),
+     &SelectCpuKernelMod::LaunchKernel<int16_t>},
+    {KernelAttr().AddInputAttr(TypeB).AddInputAttr(I32).AddInputAttr(I32).AddOutputAttr(I32),
      &SelectCpuKernelMod::LaunchKernel<int32_t>},
-    {KernelAttr()
-       .AddInputAttr(kNumberTypeBool)
-       .AddInputAttr(kNumberTypeInt64)
-       .AddInputAttr(kNumberTypeInt64)
-       .AddOutputAttr(kNumberTypeInt64),
+    {KernelAttr().AddInputAttr(TypeB).AddInputAttr(I32).AddInputAttr(F32).AddOutputAttr(I32),
+     &SelectCpuKernelMod::LaunchKernel<int32_t>},
+    {KernelAttr().AddInputAttr(TypeB).AddInputAttr(F32).AddInputAttr(I32).AddOutputAttr(I32),
+     &SelectCpuKernelMod::LaunchKernel<int32_t>},
+    {KernelAttr().AddInputAttr(TypeB).AddInputAttr(I64).AddInputAttr(I64).AddOutputAttr(I64),
      &SelectCpuKernelMod::LaunchKernel<int64_t>},
-    {KernelAttr()
-       .AddInputAttr(kNumberTypeBool)
-       .AddInputAttr(kNumberTypeUInt8)
-       .AddInputAttr(kNumberTypeUInt8)
-       .AddOutputAttr(kNumberTypeUInt8),
+    {KernelAttr().AddInputAttr(TypeB).AddInputAttr(I64).AddInputAttr(F32).AddOutputAttr(I64),
+     &SelectCpuKernelMod::LaunchKernel<int64_t>},
+    {KernelAttr().AddInputAttr(TypeB).AddInputAttr(F32).AddInputAttr(I64).AddOutputAttr(I64),
+     &SelectCpuKernelMod::LaunchKernel<int64_t>},
+    {KernelAttr().AddInputAttr(TypeB).AddInputAttr(U8).AddInputAttr(U8).AddOutputAttr(U8),
      &SelectCpuKernelMod::LaunchKernel<uint8_t>},
-    {KernelAttr()
-       .AddInputAttr(kNumberTypeBool)
-       .AddInputAttr(kNumberTypeUInt16)
-       .AddInputAttr(kNumberTypeUInt16)
-       .AddOutputAttr(kNumberTypeUInt16),
+    {KernelAttr().AddInputAttr(TypeB).AddInputAttr(U8).AddInputAttr(F32).AddOutputAttr(U8),
+     &SelectCpuKernelMod::LaunchKernel<uint8_t>},
+    {KernelAttr().AddInputAttr(TypeB).AddInputAttr(F32).AddInputAttr(U8).AddOutputAttr(U8),
+     &SelectCpuKernelMod::LaunchKernel<uint8_t>},
+    {KernelAttr().AddInputAttr(TypeB).AddInputAttr(U16).AddInputAttr(U16).AddOutputAttr(U16),
      &SelectCpuKernelMod::LaunchKernel<uint16_t>},
-    {KernelAttr()
-       .AddInputAttr(kNumberTypeBool)
-       .AddInputAttr(kNumberTypeUInt32)
-       .AddInputAttr(kNumberTypeUInt32)
-       .AddOutputAttr(kNumberTypeUInt32),
+    {KernelAttr().AddInputAttr(TypeB).AddInputAttr(U16).AddInputAttr(F32).AddOutputAttr(U16),
+     &SelectCpuKernelMod::LaunchKernel<uint16_t>},
+    {KernelAttr().AddInputAttr(TypeB).AddInputAttr(F32).AddInputAttr(U16).AddOutputAttr(U16),
+     &SelectCpuKernelMod::LaunchKernel<uint16_t>},
+    {KernelAttr().AddInputAttr(TypeB).AddInputAttr(U32).AddInputAttr(U32).AddOutputAttr(U32),
      &SelectCpuKernelMod::LaunchKernel<uint32_t>},
-    {KernelAttr()
-       .AddInputAttr(kNumberTypeBool)
-       .AddInputAttr(kNumberTypeUInt64)
-       .AddInputAttr(kNumberTypeUInt64)
-       .AddOutputAttr(kNumberTypeUInt64),
+    {KernelAttr().AddInputAttr(TypeB).AddInputAttr(U32).AddInputAttr(F32).AddOutputAttr(U32),
+     &SelectCpuKernelMod::LaunchKernel<uint32_t>},
+    {KernelAttr().AddInputAttr(TypeB).AddInputAttr(F32).AddInputAttr(U32).AddOutputAttr(U32),
+     &SelectCpuKernelMod::LaunchKernel<uint32_t>},
+    {KernelAttr().AddInputAttr(TypeB).AddInputAttr(U64).AddInputAttr(U64).AddOutputAttr(U64),
      &SelectCpuKernelMod::LaunchKernel<uint64_t>},
-    {KernelAttr()
-       .AddInputAttr(kNumberTypeBool)
-       .AddInputAttr(kNumberTypeBool)
-       .AddInputAttr(kNumberTypeBool)
-       .AddOutputAttr(kNumberTypeBool),
+    {KernelAttr().AddInputAttr(TypeB).AddInputAttr(U64).AddInputAttr(F32).AddOutputAttr(U64),
+     &SelectCpuKernelMod::LaunchKernel<uint64_t>},
+    {KernelAttr().AddInputAttr(TypeB).AddInputAttr(F32).AddInputAttr(U64).AddOutputAttr(U64),
+     &SelectCpuKernelMod::LaunchKernel<uint64_t>},
+    {KernelAttr().AddInputAttr(TypeB).AddInputAttr(TypeB).AddInputAttr(TypeB).AddOutputAttr(TypeB),
      &SelectCpuKernelMod::LaunchKernel<bool>},
-    {KernelAttr()
-       .AddInputAttr(kNumberTypeBool)
-       .AddInputAttr(kNumberTypeComplex64)
-       .AddInputAttr(kNumberTypeComplex64)
-       .AddOutputAttr(kNumberTypeComplex64),
+    {KernelAttr().AddInputAttr(TypeB).AddInputAttr(TypeB).AddInputAttr(F32).AddOutputAttr(TypeB),
+     &SelectCpuKernelMod::LaunchKernel<bool>},
+    {KernelAttr().AddInputAttr(TypeB).AddInputAttr(F32).AddInputAttr(TypeB).AddOutputAttr(TypeB),
+     &SelectCpuKernelMod::LaunchKernel<bool>},
+    {KernelAttr().AddInputAttr(TypeB).AddInputAttr(C64).AddInputAttr(C64).AddOutputAttr(C64),
      &SelectCpuKernelMod::LaunchKernel<float_complex>},
-    {KernelAttr()
-       .AddInputAttr(kNumberTypeBool)
-       .AddInputAttr(kNumberTypeComplex128)
-       .AddInputAttr(kNumberTypeComplex128)
-       .AddOutputAttr(kNumberTypeComplex128),
+    {KernelAttr().AddInputAttr(TypeB).AddInputAttr(C64).AddInputAttr(F32).AddOutputAttr(C64),
+     &SelectCpuKernelMod::LaunchKernel<float_complex>},
+    {KernelAttr().AddInputAttr(TypeB).AddInputAttr(F32).AddInputAttr(C64).AddOutputAttr(C64),
+     &SelectCpuKernelMod::LaunchKernel<float_complex>},
+    {KernelAttr().AddInputAttr(TypeB).AddInputAttr(C128).AddInputAttr(C128).AddOutputAttr(C128),
+     &SelectCpuKernelMod::LaunchKernel<double_complex>},
+    {KernelAttr().AddInputAttr(TypeB).AddInputAttr(C128).AddInputAttr(F32).AddOutputAttr(C128),
+     &SelectCpuKernelMod::LaunchKernel<double_complex>},
+    {KernelAttr().AddInputAttr(TypeB).AddInputAttr(F32).AddInputAttr(C128).AddOutputAttr(C128),
      &SelectCpuKernelMod::LaunchKernel<double_complex>}};
   return func_list;
 }
