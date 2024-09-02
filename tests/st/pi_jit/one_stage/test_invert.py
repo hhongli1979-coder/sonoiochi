@@ -124,7 +124,6 @@ def test_invert_operation_tensor_bool():
     assert ms.ops.all(ret).item()
     jit_mode_pi_disable()
 
-
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_invert_operation_float():
     """

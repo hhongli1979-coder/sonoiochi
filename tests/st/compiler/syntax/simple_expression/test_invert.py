@@ -71,7 +71,7 @@ def test_invert_operation_tensor():
         def construct(self, x):
             return ~x
     invert = InvertNet()
-    x = Tensor([1,2,3,4])
+    x = Tensor([1, 2, 3, 4])
     jit_x = invert(x)
     ret = Tensor([False, False, False, False])
     ret = ret == jit_x
