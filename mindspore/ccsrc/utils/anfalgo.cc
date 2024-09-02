@@ -957,6 +957,7 @@ bool IsTupleInTupleValueNode(const AnfNodePtr &node) {
 
 TypeId AnfAlgo::GetOutputInferDataType(const AnfNodePtr &node, size_t output_idx) {
   MS_EXCEPTION_IF_NULL(node);
+  MS_LOG(WARNING) << "GetOutputInferDataType: " << node->fullname_with_scope() << ", output_idx: " << output_idx;
   if (IsCallNode(node) || IsTupleInTupleValueNode(node)) {
     if (node->abstract() == nullptr) {
       MS_LOG(INTERNAL_EXCEPTION) << "Empty abstract of call node:" << node->DebugString();

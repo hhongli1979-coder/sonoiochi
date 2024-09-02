@@ -237,7 +237,9 @@ void SelectKernel(const KernelGraphPtr &kernel_graph, std::set<KernelGraphPtr> *
   memo->insert(kernel_graph);
   const auto &kernels = kernel_graph->execution_order();
   for (const auto &kernel : kernels) {
+    MS_LOG(WARNING) << "SelectKernel begin: " << kernel->fullname_with_scope();
     SelectKernelInfo(kernel_graph, kernel);
+    MS_LOG(WARNING) << "SelectKernel end: " << kernel->fullname_with_scope();
   }
   if (!kernel_graph->is_from_single_op()) {
     kernel_graph->SetKernelObjectTypesForUnrealNodes();
