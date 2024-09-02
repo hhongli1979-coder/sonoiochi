@@ -13,7 +13,6 @@
 # limitations under the License.
 # ============================================================================
 import os
-import pytest
 from mindspore import context
 from tests.st.utils import test_utils
 from tests.mark_utils import arg_mark
@@ -171,7 +170,6 @@ def test_hccl_all_to_all_v():
 
 
 @arg_mark(plat_marks=["platform_ascend"], level_mark="level0", card_mark="allcards", essential_mark="essential")
-@pytest.mark.skip(reason="to be fixed")
 def test_entry_hccl_allreduce_fusion_by_attr():
     """
     Feature: msrun allreduce fusion test case.
