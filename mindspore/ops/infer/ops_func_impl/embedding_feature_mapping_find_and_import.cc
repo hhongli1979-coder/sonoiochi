@@ -41,10 +41,6 @@ EmbeddingFeatureMappingInferFeatureIdAndOffsetIdShapes(const PrimitivePtr &primi
   }
 
   auto table_num = SizeOf(table_name_shape);
-  if (table_num != kIndex1) {
-    MS_EXCEPTION(ValueError) << "For " << primitive->name()
-                             << ", the cases have not been supported where table_num is not 1, but got " << table_num;
-  }
   auto feature_size_opt = GetArrayValue<int64_t>(input_args[feature_size_idx]);
   abstract::BaseShapePtrList shapes;
   // feature_id shapes
@@ -90,8 +86,10 @@ std::tuple<TypePtrList, size_t> EmbeddingFeatureMappingInferFeatureIdAndOffsetId
 BaseShapePtr EmbeddingFeatureMappingFindFuncImpl::InferShape(const PrimitivePtr &primitive,
                                                              const std::vector<AbstractBasePtr> &input_args) const {
   abstract::BaseShapePtrList shapes;
-  std::tie(shapes, std::ignore, std::ignore) =
+  size_t table_num;
+  std::tie(shapes, std::ignore, table_num) =
     EmbeddingFeatureMappingInferFeatureIdAndOffsetIdShapes(primitive, input_args, kIndex0, kIndex1);
+  (void)primitive->AddAttr("dyn_output_sizes", MakeValue(std::vector<int64_t>{table_num, table_num}));
   return std::make_shared<abstract::TupleShape>(std::move(shapes));
 }
 
@@ -107,6 +105,7 @@ BaseShapePtr EmbeddingFeatureMappingImportFuncImpl::InferShape(const PrimitivePt
                                                                const std::vector<AbstractBasePtr> &input_args) const {
   auto [shapes, feature_size_opt, table_num] =
     EmbeddingFeatureMappingInferFeatureIdAndOffsetIdShapes(primitive, input_args, kIndex1, kIndex2);
+  (void)primitive->AddAttr("dyn_output_sizes", MakeValue(std::vector<int64_t>{table_num, table_num, table_num}));
   // value shapes
   auto embedding_dim_opt = GetArrayValue<int64_t>(input_args[kIndex3]);
   if (MS_LIKELY(feature_size_opt.has_value() && embedding_dim_opt.has_value())) {
