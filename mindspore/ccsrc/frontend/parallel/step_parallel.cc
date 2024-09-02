@@ -287,23 +287,22 @@ std::pair<CNodePtr, CNodePtr> FindDumpAndDumpPrev(const CNodePtr &node, int pos,
 void InsertNewTensorDump(const CNodePtr &dump_cnode, const CNodePtr &last_insert_op, const CNodePtr &node,
                          const FuncGraphPtr &func_graph, const ScopePtr &scope, const std::string &dump_mode) {
   // Create New TensorDump Node to display the input of node
-  const auto scope_name = scope->name();
   FuncGraphManagerPtr manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
   const uint32_t src_rank = LongToUint(mindspore::parallel::ParallelContext::GetInstance()->global_rank());
   std::string rank_str = string("_rank_") + std::to_string(src_rank);
-  std::string last_level_scope;
-  auto p = scope_name.find_last_of('/');
-  if (p != std::string::npos) {
-    last_level_scope = "_" + scope_name.substr(p + 1) + "_";
-  } else {
-    last_level_scope = "_Default_";
-  }
   ValuePtr v = GetValueNode(dump_cnode->input(1));
-  MS_EXCEPTION_IF_NULL(v);
-  std::string name = GetValue<std::string>(v) + last_level_scope + dump_mode + rank_str;
-  ValueNodePtr name_value = NewValueNode(name);
-  auto new_dump_node = func_graph->NewCNode({NewValueNode(prim::kPrimTensorDump->Clone()), name_value, last_insert_op});
+  auto dump_cnode_filepath = GetValue<std::string>(v);
+  size_t p = dump_cnode_filepath.rfind(".npy");
+  if (p != std::string::npos) {
+    dump_cnode_filepath.erase(p);
+  }
+  ValueNodePtr name_value = NewValueNode(std::string(""));
+  auto new_dump_node = func_graph->NewCNode(
+    {NewValueNode(prim::kPrimTensorDump->Clone()), name_value, last_insert_op, NewValueNode(kIOMonad)});
+  std::string node_loc_str = "_" + new_dump_node->ToString() + "_";
+  std::string name = dump_cnode_filepath + node_loc_str + dump_mode + rank_str;
+  name_value->set_value(MakeValue(name));
   // ops of update_state and depend are used to keep sequence
   auto monad_node = NewValueNode(kIOMonad);
   auto new_update_state_node = func_graph->NewCNode({NewValueNode(prim::kPrimUpdateState), monad_node, new_dump_node});

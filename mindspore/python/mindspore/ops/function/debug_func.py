@@ -70,75 +70,86 @@ def print_(*input_x):
 def tensordump(file_name, tensor, mode='out'):
     """
     Save Tensor in numpy's npy format.
-    In Parallel situation, tensordump will dump slice of data at each rank.
-    Parameter mode is used to control tensordump behavior in parallel mode
-    In Ascend platform with graph mode , your code OpA --> OpB
-    may compiled as Opa --> RedistributionOps --> Opb
-    In case of  OpA --> OpB, the dump data of OpA's output is equal to OpB's input
-    But in case of OpA --> RedistributionOps --> OpB,
-        The dump data of OpA's output is NOT equal to OpB's input (Due to the RedistributionOps)
-    so the parameter mode is to handle this situation. Assume your python code wrote as:
-    construct(x):
-        o1 = OpA(x)
-        ops.tensordump('path', o1, mode)
-        o2 = OpB(o1);
-        return o2
-    if mode is 'out', dump data is only OpA's output
-    if mode is 'all', dump data are both OpA's output and OpB's input
-    if mode is 'in', dump data is only OpB's input
 
+    In Parallel situation, tensordump will dump slice of data at each rank.
+
+    In Ascend platform with graph mode,
+    Your code OpA --> OpB may compiled as OpA --> RedistributionOps --> OpB.
+
+    Note: The redistribution operator is introduced,
+    Due to inter-device communication and shard strategies in the static graph parallel scenario.
+
+    In case of OpA --> OpB, the dump data of OpA's output is equal to OpB's input.
+
+    But in case of OpA --> RedistributionOps --> OpB,
+    The dump data of OpA's output is not equal to OpB's input (Due to the redistribution operators).
+    So the parameter mode is to handle this situation.
+
+    Assuming OpA's output is used as both tensordump's input parameter and OpB's input parameter.
+    Different requirements of saving dump data can be achieved by configuring parameter mode:
+
+    - If the mode is 'out', the dump data contains only OpA's output slice.
+    - If the mode is 'all', the dump data contains both OpA's output slice and OpB's input slice.
+    - If the mode is 'in', the dump data contains only OpB's input slice.
+
+    For mode 'all' or 'in', the input slice npy file format is: id_fileName_cNodeID_dumpMode_rankID.npy.
+
+    For mode 'out' or 'all' the output slice npy file format is: id_filename.npy.
+
+    - id: An auto increment ID.
+    - fileName: Value of the parameter file_name
+      (if parameter file_name is a user-specified path, the value of fileName is the last level of the path).
+    - cNodeID: The cnode ID in ir graph of step_parallel_end.ir.
+    - dumpMode: Value of the parameter mode.
+    - rankID: Logical device id.
 
     Note:
-        the operator of tensordump doesn't support in control flow
-        If current ParallelMode is STANDALONE, mode should only be 'out'
-        This function is used for debugging.
-        The generate npy file format is: ID_fileName_NetScopeName_dumpMode_rankID
+        - The operator of tensordump doesn't support in control flow.
+        - If current parallel mode is STAND_ALONE, mode should only be 'out'.
+        - Parameter mode will be set to 'out' if user doesn't configure it.
+        - This function is used for debugging.
 
     Args:
-        file_name str: The path of the npy file saves.
-        tensor Tensor: The tensor that user want to dump
-        mode str: used to control tensordump behavior, support ['in', 'out', 'all']
-    Returns:
-        Invalid value, should be ignored.
+        - file_name (str): The path of the npy file saves.
+        - tensor (Tensor): The tensor that user want to dump.
+        - mode (str): Used to control tensordump behavior, available value is one of ['in', 'out', 'all'].
 
     Raises:
-        TypeError: If `file_name` is not str
-        TypeError: If `tensor` is not Tensor
-        TypeError: If `mode` is not str
-        ValueError: If `mode` is not in one of ['in', 'out', 'all']
-
+        - TypeError: If `file_name` is not str.
+        - TypeError: If `tensor` is not Tensor.
+        - TypeError: If `mode` is not str.
+        - ValueError: If `mode` is not in one of ['in', 'out', 'all'].
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``Ascend``
 
     Examples:
         >>> import numpy as np
         >>> import mindspore as ms
         >>> import time
         >>> from mindspore import nn, Tensor, ops
+        >>> from mindspore.ops import operations as P
         >>> ms.set_context(mode=ms.GRAPH_MODE, device_target="Ascend")
         >>> class Net(nn.Cell):
-        ...     def __init__(self):
+        ...     def __init__(self, strategy1, strategy2):
         ...         super(Net, self).__init__()
+        ...         self.matmul1 = P.MatMul().shard(strategy1)
+        ...         self.matmul2 = P.MatMul().shard(strategy2)
         ...
-        ...     def construct(self, x):
-        ...         x += 1.
-        ...         ops.tensordump('add', x, 'out')
-        ...         x /= 2.
-        ...         ops.tensordump('div', x, 'all')
-        ...         x *= 5.
-        ...         ops.tensordump('mul', x, 'out')
-        ...         return x
+        ...     def construct(self, x, y, b):
+        ...         out1 = self.matmul1(x, y)
+        ...         ops.tensordump('dumps/mul1_mul2.npy', out1, 'all')
+        ...         out2 = self.matmul2(out1, b)
+        ...         return out2
         ...
-        >>> x = np.array([[1, 2, 3, 4], [5, 6, 7, 8]]).astype(np.float32)
-        >>> input_x = Tensor(x)
-        >>> net = Net()
-        >>> out = net(input_x)
-        >>> time.sleep(0.5)
-        >>> add = np.load('/path/to/dumpdata.npy')
-        >>> print(add)
-        [[2. 3. 4. 5.]
-         [6. 7. 8. 9.]]
+        >>> context.set_auto_parallel_context(device_num=8, global_rank=0, gradients_mean=True)
+        >>> context.set_auto_parallel_context(parallel_mode='semi_auto_parallel')
+        >>> strategy1 = ((4, 2), (2, 1))
+        >>> strategy2 = ((2, 4), (4, 1))
+        >>> net = Net(strategy1, strategy2)
+        >>> out = net(x, y, b)
+        >>> matmul1_output_slice = np.load('0_mul1_mul2.npy')                       # load matmul1's output slice
+        >>> matmul2_input_slice = np.load('1_mul1_mul2_CNode_64_all_rank_0.npy')    # load matmul2's input slice
     """
     if not isinstance(file_name, str):
         raise TypeError(f"Parameter file_name should only be build_in str type but got: {type(file_name)}")
