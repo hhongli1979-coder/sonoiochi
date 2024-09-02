@@ -59,7 +59,6 @@ class ReplayBufferFactory {
     if (iter == map_handle_to_instances_.end()) {
       MS_LOG(EXCEPTION) << "Replay buffer with handle " << handle << " not exist.";
     }
-
     return iter->second;
   }
 

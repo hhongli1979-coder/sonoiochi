@@ -883,6 +883,7 @@ void AddVisitedNode(std::queue<std::pair<std::shared_ptr<AnfNode>, int>> *visite
   }
   auto node_users = node_users_map.at(key_node);
   for (auto &node_user : node_users) {
+    MS_EXCEPTION_IF_NULL(node_user.first);
     auto cnode = node_user.first->cast<CNodePtr>();
     if (!cnode || IsSomePrimitiveList(cnode, {MAKE_TUPLE, UPDATESTATE})) {
       continue;
@@ -953,6 +954,7 @@ AnfNodePtr GetChildCastNode(const AnfNodePtr &node_ptr, const NodeUsersMap &node
   }
   auto users = node_users_map.at(node_ptr);
   for (auto &node_user : users) {
+    MS_EXCEPTION_IF_NULL(node_user.first);
     cnode = node_user.first->cast<CNodePtr>();
     if (!cnode || !cnode->in_forward_flag()) {
       continue;
