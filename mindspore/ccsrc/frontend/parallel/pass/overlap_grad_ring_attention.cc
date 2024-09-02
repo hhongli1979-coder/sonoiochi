@@ -409,10 +409,6 @@ void ChangeFAGradInput(std::map<std::string, AnfNodePtr, FaGradCompareMethod> *g
     }
     auto first_grad_first_fa_node = (*grad_fa_map).at(first_str)->cast<CNodePtr>();
     manager->SetEdge(cur_grad_fa_node, 4, first_grad_first_fa_node->input(4));
-    manager->SetEdge(cur_grad_fa_node, 9, first_grad_first_fa_node->input(9));
-    manager->SetEdge(cur_grad_fa_node, 10, first_grad_first_fa_node->input(10));
-    manager->SetEdge(cur_grad_fa_node, 11, first_grad_first_fa_node->input(11));
-    manager->SetEdge(cur_grad_fa_node, 12, first_grad_first_fa_node->input(12));
   }
 }
 
