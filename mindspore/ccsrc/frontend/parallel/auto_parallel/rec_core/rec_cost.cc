@@ -38,7 +38,7 @@ double costOfDistributing(const TensorParam &t) {
   return (static_cast<double>(t.tensor_shape.shape_n) * t.tensor_str.str_n *
           static_cast<double>(t.tensor_shape.shape_c) * t.tensor_str.str_c *
           static_cast<double>(t.tensor_shape.shape_h) * t.tensor_str.str_h *
-          static_cast<double>(t.tensor_shape.shape_w) * t.tensor_str.str_w / 2.0);
+          static_cast<double>(t.tensor_shape.shape_w) * t.tensor_str.str_w / FACTOR_TWO);
 }
 
 double minNodeSize(const Graph::NodeType &node) {
@@ -148,19 +148,24 @@ bool isAdjacent(const Shape4D &incoming_shape, const Shape4D &current_shape, con
   return SameShape(incoming_shape, current_shape);
 }
 
+double CalculateCostIfAdjacent(bool adjacent,
+                               const std::vector<std::pair<std::string, StrategyRec>> &node_name_to_strategy,
+                               const std::vector<std::vector<float>> &mode, size_t i_strategy, size_t i_node,
+                               double tensor_value, bool is_search_forward, int64_t loop) {
+  if (adjacent) {
+    return CostRedisWithAdjacentNode(node_name_to_strategy, mode, i_strategy, i_node, tensor_value, is_search_forward,
+                                     loop);
+  }
+
+  return 0.0;
+}
+
 // Compute redistributed cost
 double CostRedis(const Graph::NodeType &node,
                  const std::vector<std::pair<std::string, StrategyRec>> &node_name_to_strategy,
                  const std::vector<std::vector<float>> &mode, const Graph &graph, int64_t loop) {
   // Store value of cost redist
   double cost_redis = 0;
-
-  // Number of current strategies.
-  size_t num_strategy = node_name_to_strategy.size();
-
-  // Number of node-in and node-out
-  size_t num_node_in = node.node_in.size();
-  size_t num_node_out = node.node_out.size();
 
   // Set tensor edge value with original tensor shape and cutting times.
   double input_tensor = node.apply.arguments[0].tensor_shape.shape_n * node.apply.arguments[0].tensor_str.str_n *
@@ -174,9 +179,9 @@ double CostRedis(const Graph::NodeType &node,
                          node.tensor_parm.tensor_shape.shape_w * node.tensor_parm.tensor_str.str_w;
 
   // For each strategy candidate
-  for (size_t i_strategy = 0; i_strategy < num_strategy; i_strategy++) {
-    // Find its forward nodes
-    for (size_t i_node = 0; i_node < num_node_in; i_node++) {
+  for (size_t i_strategy = 0; i_strategy < node_name_to_strategy.size(); i_strategy++) {
+    // Process forward nodes
+    for (size_t i_node = 0; i_node < node.node_in.size(); i_node++) {
       if (graph.nodes[node.node_in[i_node]].name == node_name_to_strategy[i_strategy].first) {
         bool adjacent = false;
         for (auto out_node : graph.nodes[node.node_in[i_node]].node_out) {
@@ -189,20 +194,17 @@ double CostRedis(const Graph::NodeType &node,
                                   node.apply.arguments[i_node].tensor_shape, transpose_combined, reshape_combined);
             MS_LOG(INFO) << "Node " << node.name << " and Node " << graph.nodes[node.node_in[i_node]].name
                          << " adjacency: " << adjacent;
-            if (adjacent) {
-              bool is_search_forward = true;
-              auto tmp = CostRedisWithAdjacentNode(node_name_to_strategy, mode, i_strategy, i_node, input_tensor,
-                                                   is_search_forward, loop);
-              cost_redis += tmp;
-              break;
-            }
+
+            bool is_search_forward = true;
+            cost_redis += CalculateCostIfAdjacent(adjacent, node_name_to_strategy, mode, i_strategy, i_node,
+                                                  input_tensor, is_search_forward, loop);
           }
         }
       }
     }
 
-    // Find its backward nodes
-    for (size_t i_node = 0; i_node < num_node_out; i_node++) {
+    // Process backward nodes
+    for (size_t i_node = 0; i_node < node.node_out.size(); i_node++) {
       if (graph.nodes[node.node_out[i_node].idx].name == node_name_to_strategy[i_strategy].first) {
         for (size_t i = 0; i < MAX_INPUT_NUM; i++) {
           bool adjacent = false;
@@ -215,18 +217,15 @@ double CostRedis(const Graph::NodeType &node,
                                 transpose_combined, reshape_combined);
           MS_LOG(INFO) << "Node " << node.name << " and Node " << graph.nodes[node.node_out[i_node].idx].name
                        << " adjacency: " << adjacent;
-          if (adjacent) {
-            bool is_search_forward = false;
-            auto tmp = CostRedisWithAdjacentNode(node_name_to_strategy, mode, i_strategy, i_node, output_tensor,
-                                                 is_search_forward, loop);
-            cost_redis += tmp;
-            break;
-          }
+
+          bool is_search_forward = false;
+          cost_redis += CalculateCostIfAdjacent(adjacent, node_name_to_strategy, mode, i_strategy, i_node,
+                                                output_tensor, is_search_forward, loop);
         }
       }
     }
 
-    // Calculate the Redis Cost of node_in_aux
+    // Process auxiliary forward nodes
     for (size_t i_node = 0; i_node < node.node_in_aux.size(); i_node++) {
       size_t index = node.node_in_aux_idx[i_node];
       if (graph.nodes[node.node_in_aux[i_node]].name == node_name_to_strategy[i_strategy].first) {
@@ -241,13 +240,10 @@ double CostRedis(const Graph::NodeType &node,
                                   node.apply.arguments[index].tensor_shape, transpose_combined, reshape_combined);
             MS_LOG(INFO) << "Node " << node.name << " and Node " << graph.nodes[node.node_in_aux[i_node]].name
                          << " adjacency: " << adjacent;
-            if (adjacent) {
-              bool is_search_forward = true;
-              auto tmp = CostRedisWithAdjacentNode(node_name_to_strategy, mode, i_strategy, index, input_tensor,
-                                                   is_search_forward, loop);
-              cost_redis += tmp;
-              break;
-            }
+
+            bool is_search_forward = true;
+            cost_redis += CalculateCostIfAdjacent(adjacent, node_name_to_strategy, mode, i_strategy, index,
+                                                  input_tensor, is_search_forward, loop);
           }
         }
       }
@@ -393,9 +389,7 @@ StrategyRec CostMatMul::GetOptimalStr(const Graph::NodeType &node,
     cost_op.push_back(total_cost_if_no_cut);
   }
 
-  for (auto &cost : cost_op) {
-    cost = std::abs(cost);
-  }
+  std::for_each(cost_op.begin(), cost_op.end(), [](double &cost) { cost = std::abs(cost); });
 
   return ChoseStr(cost_op, node.apply.str);
 }
@@ -420,40 +414,47 @@ double CostMatMul::GetMaxCostIn(const OperatorRec &op) {
   return *max_element(cost_in.begin(), cost_in.end());
 }
 
+void updateTensors(std::vector<float *> input_values, float *output_value, StrategyRec *str, double cost_in) {
+  MS_EXCEPTION_IF_NULL(output_value);
+  MS_EXCEPTION_IF_NULL(str);
+  for (auto *input_value : input_values) {
+    MS_EXCEPTION_IF_NULL(input_value);
+    *input_value /= FACTOR_TWO;
+  }
+  *output_value /= FACTOR_TWO;
+  str->cut_counter += 1;
+  str->cost += cost_in;
+}
+
 // Chose strategy for MatMul
 StrategyRec CostMatMul::ChoseStr(const std::vector<double> &cost_op, StrategyRec str) const {
   MS_LOG(INFO) << "The costs of cutting the I-axis/J-axis/K-axis/no_cut are : " << cost_op;
   uint64_t min_position = LongToUlong(min_element(cost_op.begin(), cost_op.end()) - cost_op.begin());
-  if (cost_op[min_position] > (DOUBLE_MAX - 0.1)) {
+  if (cost_op[min_position] > (DOUBLE_MAX - EPS_ZERO_POINT_ONE)) {
     return str;
   }
 
+  std::vector<float *> input_values;
   switch (min_position) {
     case 0:
-      str.inputTensor[0].str_h /= 2.0;
-      str.outputTensor.str_h /= 2.0;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_i_;
+      input_values = {&str.inputTensor[0].str_h};
+      updateTensors(input_values, &str.outputTensor.str_h, &str, cost_in_i_);
       MS_LOG(INFO) << "The I-axis is chosen to cut";
       break;
 
     case 1:
-      str.inputTensor[1].str_w /= 2.0;
-      str.outputTensor.str_w /= 2.0;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_j_;
+      input_values = {&str.inputTensor[1].str_w};
+      updateTensors(input_values, &str.outputTensor.str_w, &str, cost_in_j_);
       MS_LOG(INFO) << "The J-axis is chosen to cut";
       break;
 
-    case 2:
-      str.inputTensor[0].str_w /= 2.0;
-      str.inputTensor[1].str_h /= 2.0;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_k_;
+    case INDEX_TWO:
+      input_values = {&str.inputTensor[0].str_w, &str.inputTensor[1].str_h};
+      updateTensors(input_values, nullptr, &str, cost_in_k_);
       MS_LOG(INFO) << "The K-axis is chosen to cut";
       break;
 
-    case 3:
+    case INDEX_THREE:
       MS_LOG(INFO) << "Choose NOT to cut";
       break;
 
@@ -627,9 +628,7 @@ StrategyRec CostBatchMatMul::GetOptimalStr(
     cost_op.push_back(total_cost_if_no_cut);
   }
 
-  for (auto &cost : cost_op) {
-    cost = std::abs(cost);
-  }
+  std::for_each(cost_op.begin(), cost_op.end(), [](double &cost) { cost = std::abs(cost); });
 
   return ChoseStr(cost_op, node.apply.str);
 }
@@ -650,48 +649,47 @@ double CostBatchMatMul::GetMaxCostIn(const Graph::NodeType &node) {
 // Chose strategy for BatchMatMul
 StrategyRec CostBatchMatMul::ChoseStr(const std::vector<double> &cost_op, StrategyRec str) const {
   MS_LOG(INFO) << "The costs of cutting the Batch-axis/Expert-axis/I-axis/J-axis/K-axis/no_cut are : " << cost_op;
-  uint64_t min_position = min_element(cost_op.begin(), cost_op.end()) - cost_op.begin();
-  if (cost_op[min_position] > (DOUBLE_MAX - 0.1)) {
+  int64_t min_position = min_element(cost_op.begin(), cost_op.end()) - cost_op.begin();
+  if (cost_op[min_position] > (DOUBLE_MAX - EPS_ZERO_POINT_ONE)) {
     return str;
   }
 
   str.cut_counter += 1;
   str.cost = str.cost + cost_op[min_position];
 
+  std::vector<float *> input_values;
   switch (min_position) {
     case 0:
-      str.inputTensor[0].str_n /= 2.0;
-      str.inputTensor[1].str_n /= 2.0;
-      str.outputTensor.str_n /= 2.0;
+      input_values = {&str.inputTensor[0].str_n, &str.inputTensor[1].str_n};
+      updateTensors(input_values, &str.outputTensor.str_n, &str, 0.0);
       MS_LOG(INFO) << "The Batch-axis is chosen to cut";
       break;
 
     case 1:
-      str.inputTensor[0].str_c /= 2.0;
-      str.inputTensor[1].str_c /= 2.0;
-      str.outputTensor.str_c /= 2.0;
+      input_values = {&str.inputTensor[0].str_c, &str.inputTensor[1].str_c};
+      updateTensors(input_values, &str.outputTensor.str_c, &str, 0.0);
       MS_LOG(INFO) << "The Expert-axis is chosen to cut";
       break;
 
-    case 2:
-      str.inputTensor[0].str_h /= 2.0;
-      str.outputTensor.str_h /= 2.0;
+    case INDEX_TWO:
+      input_values = {&str.inputTensor[0].str_h};
+      updateTensors(input_values, &str.outputTensor.str_h, &str, 0.0);
       MS_LOG(INFO) << "The I-axis is chosen to cut";
       break;
 
-    case 3:
-      str.inputTensor[1].str_w /= 2.0;
-      str.outputTensor.str_w /= 2.0;
+    case INDEX_THREE:
+      input_values = {&str.inputTensor[1].str_w};
+      updateTensors(input_values, &str.outputTensor.str_w, &str, 0.0);
       MS_LOG(INFO) << "The J-axis is chosen to cut";
       break;
 
-    case 4:
-      str.inputTensor[0].str_w /= 2.0;
-      str.inputTensor[1].str_h /= 2.0;
+    case INDEX_FOUR:
+      input_values = {&str.inputTensor[0].str_w, &str.inputTensor[1].str_h};
+      updateTensors(input_values, nullptr, &str, 0.0);
       MS_LOG(INFO) << "The K-axis is chosen to cut";
       break;
 
-    case 5:
+    case INDEX_FIVE:
       MS_LOG(INFO) << "Choose NOT to cut";
       break;
 
@@ -742,9 +740,9 @@ StrategyRec CostConvolution::GetOptimalStr(
   int64_t tensor_out = output_tensor_h * output_tensor_w * output_tensor_n * output_tensor_c;
 
   std::vector<double> cost_op;
-  cost_op.reserve(7);
+  cost_op.reserve(INDEX_SEVEN);
 
-  if (input_tensor_n < 2 || input_tensor_n % 2 != 0) {
+  if (input_tensor_n < INT64_TWO || input_tensor_n % INT64_TWO != 0) {
     cost_op.push_back(DOUBLE_MAX);
   } else {
     std::vector<std::vector<float>> mode = {{0.5, 1, 1, 1}, {1, 1, 1, 1}, {0.5, 1, 1, 1}};
@@ -754,7 +752,7 @@ StrategyRec CostConvolution::GetOptimalStr(
   cost_op.push_back(DOUBLE_MAX);
   cost_op.push_back(DOUBLE_MAX);
 
-  if (channel_partition == false || tensor_filter < 2 || tensor_filter % 2 != 0) {
+  if (channel_partition == false || tensor_filter < INT64_TWO || tensor_filter % INT64_TWO != 0) {
     cost_op.push_back(DOUBLE_MAX);
   } else {
     std::vector<std::vector<float>> mode = {{1, 1, 1, 1}, {0.5, 1, 1, 1}, {1, 0.5, 1, 1}};
@@ -764,7 +762,7 @@ StrategyRec CostConvolution::GetOptimalStr(
   cost_op.push_back(DOUBLE_MAX);
   cost_op.push_back(DOUBLE_MAX);
 
-  if (channel_partition == false || tensor_filter_c < 2 || tensor_filter_c % 2 != 0) {
+  if (channel_partition == false || tensor_filter_c < INT64_TWO || tensor_filter_c % INT64_TWO != 0) {
     cost_op.push_back(DOUBLE_MAX);
   } else {
     std::vector<std::vector<float>> mode = {{1, 0.5, 1, 1}, {1, 0.5, 1, 1}, {1, 1, 1, 1}};
@@ -807,56 +805,45 @@ double CostConvolution::GetMinCostIn(const Graph::NodeType &node) {
 // Chose strategy for Conv
 StrategyRec CostConvolution::ChoseStr(const std::vector<double> &cost_op, StrategyRec str) const {
   uint64_t min_position = LongToUlong(min_element(cost_op.begin(), cost_op.end()) - cost_op.begin());
-  if (cost_op[min_position] > (DOUBLE_MAX - 0.1)) {
+  if (cost_op[min_position] > (DOUBLE_MAX - EPS_ZERO_POINT_ONE)) {
     return str;
   }
 
+  std::vector<float *> input_values;
   switch (min_position) {
     case 0:
-      str.inputTensor[0].str_n /= 2.0;
-      str.outputTensor.str_n /= 2.0;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_b_;
+      input_values = {&str.inputTensor[0].str_n};
+      updateTensors(input_values, &str.outputTensor.str_n, &str, cost_in_b_);
       break;
 
     case 1:
-      str.inputTensor[0].str_h /= 2.0;
-      str.outputTensor.str_h /= 2.0;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_i_;
+      input_values = {&str.inputTensor[0].str_h};
+      updateTensors(input_values, &str.outputTensor.str_h, &str, cost_in_i_);
       break;
 
-    case 2:
-      str.inputTensor[0].str_w /= 2.0;
-      str.outputTensor.str_w /= 2.0;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_j_;
+    case INDEX_TWO:
+      input_values = {&str.inputTensor[0].str_w};
+      updateTensors(input_values, &str.outputTensor.str_w, &str, cost_in_j_);
       break;
 
-    case 3:
-      str.inputTensor[1].str_n /= 2.0;
-      str.outputTensor.str_c /= 2.0;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_k_;
+    case INDEX_THREE:
+      input_values = {&str.inputTensor[1].str_n};
+      updateTensors(input_values, &str.outputTensor.str_c, &str, cost_in_k_);
       break;
 
-    case 4:
-      str.inputTensor[1].str_h /= 2.0;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_di_;
+    case INDEX_FOUR:
+      input_values = {&str.inputTensor[1].str_h};
+      updateTensors(input_values, nullptr, &str, cost_in_di_);
       break;
 
-    case 5:
-      str.inputTensor[1].str_w /= 2.0;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_dj_;
+    case INDEX_FIVE:
+      input_values = {&str.inputTensor[1].str_w};
+      updateTensors(input_values, nullptr, &str, cost_in_dj_);
       break;
 
-    case 6:
-      str.inputTensor[0].str_c /= 2.0;
-      str.inputTensor[1].str_c /= 2.0;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_q_;
+    case INDEX_SIX:
+      input_values = {&str.inputTensor[0].str_c, &str.inputTensor[1].str_c};
+      updateTensors(input_values, nullptr, &str, cost_in_q_);
       break;
 
     default:
@@ -874,14 +861,14 @@ StrategyRec CostPooling::GetOptimalStr(const Graph::NodeType &node,
 
   std::vector<double> cost_op;
 
-  if (tensor_n < 2 || tensor_n % 2 != 0) {
+  if (tensor_n < INT64_TWO || tensor_n % INT64_TWO != 0) {
     cost_op.push_back(DOUBLE_MAX);
   } else {
     std::vector<std::vector<float>> mode = {{0.5, 1, 1, 1}, {0.5, 1, 1, 1}, {0.5, 1, 1, 1}};
     cost_op.push_back(cost_in_ + CostRedis(node, node_name_to_strategy, mode, graph));
   }
 
-  if (tensor_c < 2 || tensor_c % 2 != 0) {
+  if (tensor_c < INT64_TWO || tensor_c % INT64_TWO != 0) {
     cost_op.push_back(DOUBLE_MAX);
   } else {
     std::vector<std::vector<float>> mode = {{1, 0.5, 1, 1}, {1, 0.5, 1, 1}, {1, 0.5, 1, 1}};
@@ -897,37 +884,30 @@ StrategyRec CostPooling::GetOptimalStr(const Graph::NodeType &node,
 // Chose strategy for Pooling
 StrategyRec CostPooling::ChoseStr(const std::vector<double> &cost_op, StrategyRec str) const {
   uint64_t min_position = LongToUlong(min_element(cost_op.begin(), cost_op.end()) - cost_op.begin());
-  if (cost_op[min_position] > (DOUBLE_MAX - 0.1)) {
+  if (cost_op[min_position] > (DOUBLE_MAX - EPS_ZERO_POINT_ONE)) {
     return str;
   }
 
+  std::vector<float *> input_values;
   switch (min_position) {
     case 0:
-      str.inputTensor[0].str_n /= 2.0;
-      str.outputTensor.str_n /= 2.0;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_;
+      input_values = {&str.inputTensor[0].str_n};
+      updateTensors(input_values, &str.outputTensor.str_n, &str, cost_in_);
       break;
 
     case 1:
-      str.inputTensor[0].str_c /= 2.0;
-      str.outputTensor.str_c /= 2.0;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_;
+      input_values = {&str.inputTensor[0].str_c};
+      updateTensors(input_values, &str.outputTensor.str_c, &str, cost_in_);
       break;
 
-    case 2:
-      str.inputTensor[0].str_h /= 2.0;
-      str.outputTensor.str_h /= 2.0;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_;
+    case INDEX_TWO:
+      input_values = {&str.inputTensor[0].str_h};
+      updateTensors(input_values, &str.outputTensor.str_h, &str, cost_in_);
       break;
 
-    case 3:
-      str.inputTensor[0].str_w /= 2.0;
-      str.outputTensor.str_w /= 2.0;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_;
+    case INDEX_THREE:
+      input_values = {&str.inputTensor[0].str_w};
+      updateTensors(input_values, &str.outputTensor.str_w, &str, cost_in_);
       break;
 
     default:
@@ -939,41 +919,30 @@ StrategyRec CostPooling::ChoseStr(const std::vector<double> &cost_op, StrategyRe
 // Chose strategy for Add
 StrategyRec CostTensorAdd::ChoseStr(const std::vector<double> &cost_op, StrategyRec str) {
   uint64_t min_position = LongToUlong(min_element(cost_op.begin(), cost_op.end()) - cost_op.begin());
-  if (cost_op[min_position] > (DOUBLE_MAX - 0.1)) {
+  if (cost_op[min_position] > (DOUBLE_MAX - EPS_ZERO_POINT_ONE)) {
     return str;
   }
 
+  std::vector<float *> input_values;
   switch (min_position) {
     case 0:
-      str.inputTensor[0].str_n /= 2.0;
-      str.inputTensor[1].str_n /= 2.0;
-      str.outputTensor.str_n /= 2.0;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_;
+      input_values = {&str.inputTensor[0].str_n, &str.inputTensor[1].str_n};
+      updateTensors(input_values, &str.outputTensor.str_n, &str, cost_in_);
       break;
 
     case 1:
-      str.inputTensor[0].str_c /= 2.0;
-      str.inputTensor[1].str_c /= 2.0;
-      str.outputTensor.str_c /= 2.0;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_;
+      input_values = {&str.inputTensor[0].str_c, &str.inputTensor[1].str_c};
+      updateTensors(input_values, &str.outputTensor.str_c, &str, cost_in_);
       break;
 
-    case 2:
-      str.inputTensor[0].str_h /= 2.0;
-      str.inputTensor[1].str_h /= 2.0;
-      str.outputTensor.str_h /= 2.0;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_;
+    case INDEX_TWO:
+      input_values = {&str.inputTensor[0].str_h, &str.inputTensor[1].str_h};
+      updateTensors(input_values, &str.outputTensor.str_h, &str, cost_in_);
       break;
 
-    case 3:
-      str.inputTensor[0].str_w /= 2.0;
-      str.inputTensor[1].str_w /= 2.0;
-      str.outputTensor.str_w /= 2.0;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_;
+    case INDEX_THREE:
+      input_values = {&str.inputTensor[0].str_w, &str.inputTensor[1].str_w};
+      updateTensors(input_values, &str.outputTensor.str_w, &str, cost_in_);
       break;
 
     default:
@@ -990,38 +959,30 @@ StrategyRec CostReshape::ChoseStr(StrategyRec str) const { return str; }
 // Chose strategy for BiasAdd
 StrategyRec CostBiasAdd::ChoseStr(const std::vector<double> &cost_op, StrategyRec str) {
   uint64_t min_position = LongToUlong(min_element(cost_op.begin(), cost_op.end()) - cost_op.begin());
-  if (cost_op[min_position] > (DOUBLE_MAX - 0.1)) {
+  if (cost_op[min_position] > (DOUBLE_MAX - EPS_ZERO_POINT_ONE)) {
     return str;
   }
 
+  std::vector<float *> input_values;
   switch (min_position) {
     case 0:
-      str.inputTensor[0].str_n /= 2.0;
-      str.outputTensor.str_n /= 2.0;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_;
+      input_values = {&str.inputTensor[0].str_n};
+      updateTensors(input_values, &str.outputTensor.str_n, &str, cost_in_);
       break;
 
     case 1:
-      str.inputTensor[0].str_c /= 2.0;
-      str.outputTensor.str_c /= 2.0;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_;
+      input_values = {&str.inputTensor[0].str_c};
+      updateTensors(input_values, &str.outputTensor.str_c, &str, cost_in_);
       break;
 
-    case 2:
-      str.inputTensor[0].str_h /= 2.0;
-      str.outputTensor.str_h /= 2.0;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_;
+    case INDEX_TWO:
+      input_values = {&str.inputTensor[0].str_h};
+      updateTensors(input_values, &str.outputTensor.str_h, &str, cost_in_);
       break;
 
-    case 3:
-      str.inputTensor[0].str_w /= 2.0;
-      str.inputTensor[1].str_w /= 2.0;
-      str.outputTensor.str_w /= 2.0;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_;
+    case INDEX_THREE:
+      input_values = {&str.inputTensor[0].str_w, &str.inputTensor[1].str_w};
+      updateTensors(input_values, &str.outputTensor.str_w, &str, cost_in_);
       break;
 
     default:
@@ -1042,28 +1003,28 @@ StrategyRec CostCommon::GetOptimalStr(const Graph::NodeType &node,
 
   std::vector<double> cost_op;
 
-  if (tensor_n < 2 || tensor_n % 2 != 0) {
+  if (tensor_n < INT64_TWO || tensor_n % INT64_TWO != 0) {
     cost_op.push_back(DOUBLE_MAX);
   } else {
     std::vector<std::vector<float>> mode = {{0.5, 1, 1, 1}, {0.5, 1, 1, 1}, {0.5, 1, 1, 1}};
     cost_op.push_back(cost_in_ + CostRedis(node, node_name_to_strategy, mode, graph));
   }
 
-  if (tensor_c < 2 || tensor_c % 2 != 0) {
+  if (tensor_c < INT64_TWO || tensor_c % INT64_TWO != 0) {
     cost_op.push_back(DOUBLE_MAX);
   } else {
     std::vector<std::vector<float>> mode = {{1, 0.5, 1, 1}, {1, 0.5, 1, 1}, {1, 0.5, 1, 1}};
     cost_op.push_back(cost_in_ + CostRedis(node, node_name_to_strategy, mode, graph));
   }
 
-  if (tensor_h < 2 || tensor_h % 2 != 0) {
+  if (tensor_h < INT64_TWO || tensor_h % INT64_TWO != 0) {
     cost_op.push_back(DOUBLE_MAX);
   } else {
     std::vector<std::vector<float>> mode = {{1, 1, 0.5, 1}, {1, 1, 0.5, 1}, {1, 1, 0.5, 1}};
     cost_op.push_back(cost_in_ + CostRedis(node, node_name_to_strategy, mode, graph));
   }
 
-  if (tensor_w < 2 || tensor_w % 2 != 0) {
+  if (tensor_w < INT64_TWO || tensor_w % INT64_TWO != 0) {
     cost_op.push_back(DOUBLE_MAX);
   } else {
     std::vector<std::vector<float>> mode = {{1, 1, 1, 0.5}, {1, 1, 1, 0.5}, {1, 1, 1, 0.5}};
@@ -1076,37 +1037,30 @@ StrategyRec CostCommon::GetOptimalStr(const Graph::NodeType &node,
 // Chose strategy for Common op
 StrategyRec CostCommon::ChoseStr(const std::vector<double> &cost_op, StrategyRec str) {
   uint64_t min_position = LongToUlong(min_element(cost_op.begin(), cost_op.end()) - cost_op.begin());
-  if (cost_op[min_position] > (DOUBLE_MAX - 0.1)) {
+  if (cost_op[min_position] > (DOUBLE_MAX - EPS_ZERO_POINT_ONE)) {
     return str;
   }
 
+  std::vector<float *> input_values;
   switch (min_position) {
     case 0:
-      str.inputTensor[0].str_n /= 2.0;
-      str.outputTensor.str_n /= 2.0;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_;
+      input_values = {&str.inputTensor[0].str_n};
+      updateTensors(input_values, &str.outputTensor.str_n, &str, cost_in_);
       break;
 
     case 1:
-      str.inputTensor[0].str_c /= 2.0;
-      str.outputTensor.str_c /= 2.0;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_;
+      input_values = {&str.inputTensor[0].str_c};
+      updateTensors(input_values, &str.outputTensor.str_c, &str, cost_in_);
       break;
 
-    case 2:
-      str.inputTensor[0].str_h /= 2.0;
-      str.outputTensor.str_h /= 2.0;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_;
+    case INDEX_TWO:
+      input_values = {&str.inputTensor[0].str_h};
+      updateTensors(input_values, &str.outputTensor.str_h, &str, cost_in_);
       break;
 
-    case 3:
-      str.inputTensor[0].str_w /= 2.0;
-      str.outputTensor.str_w /= 2.0;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_;
+    case INDEX_THREE:
+      input_values = {&str.inputTensor[0].str_w};
+      updateTensors(input_values, &str.outputTensor.str_w, &str, cost_in_);
       break;
 
     default:
@@ -1125,25 +1079,25 @@ StrategyRec CostBatchParallel::GetOptimalStr(const Graph::NodeType &node) {
 
   std::vector<double> cost_op;
 
-  if (tensor_n < 2 || tensor_n % 2 != 0) {
+  if (tensor_n < INT64_TWO || tensor_n % INT64_TWO != 0) {
     cost_op.push_back(DOUBLE_MAX);
   } else {
     cost_op.push_back(cost_in_);
   }
 
-  if (tensor_c < 2 || tensor_c % 2 != 0) {
+  if (tensor_c < INT64_TWO || tensor_c % INT64_TWO != 0) {
     cost_op.push_back(DOUBLE_MAX);
   } else {
     cost_op.push_back(cost_in_);
   }
 
-  if (tensor_h < 2 || tensor_h % 2 != 0) {
+  if (tensor_h < INT64_TWO || tensor_h % INT64_TWO != 0) {
     cost_op.push_back(DOUBLE_MAX);
   } else {
     cost_op.push_back(cost_in_);
   }
 
-  if (tensor_w < 2 || tensor_w % 2 != 0) {
+  if (tensor_w < INT64_TWO || tensor_w % INT64_TWO != 0) {
     cost_op.push_back(DOUBLE_MAX);
   } else {
     cost_op.push_back(cost_in_);
@@ -1155,37 +1109,30 @@ StrategyRec CostBatchParallel::GetOptimalStr(const Graph::NodeType &node) {
 // Chose strategy for BatchParallel op
 StrategyRec CostBatchParallel::ChoseStr(const std::vector<double> &cost_op, StrategyRec str) {
   uint64_t min_position = LongToUlong(min_element(cost_op.begin(), cost_op.end()) - cost_op.begin());
-  if (cost_op[min_position] > (DOUBLE_MAX - 0.1)) {
+  if (cost_op[min_position] > (DOUBLE_MAX - EPS_ZERO_POINT_ONE)) {
     return str;
   }
 
+  std::vector<float *> input_values;
   switch (min_position) {
     case 0:
-      str.inputTensor[0].str_n /= 2.0;
-      str.outputTensor.str_n /= 2.0;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_;
+      input_values = {&str.inputTensor[0].str_n};
+      updateTensors(input_values, &str.outputTensor.str_n, &str, cost_in_);
       break;
 
     case 1:
-      str.inputTensor[0].str_c /= 2.0;
-      str.outputTensor.str_c /= 2.0;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_;
+      input_values = {&str.inputTensor[0].str_c};
+      updateTensors(input_values, &str.outputTensor.str_c, &str, cost_in_);
       break;
 
-    case 2:
-      str.inputTensor[0].str_h /= 2.0;
-      str.outputTensor.str_h /= 2.0;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_;
+    case INDEX_TWO:
+      input_values = {&str.inputTensor[0].str_h};
+      updateTensors(input_values, &str.outputTensor.str_h, &str, cost_in_);
       break;
 
-    case 3:
-      str.inputTensor[0].str_w /= 2.0;
-      str.outputTensor.str_w /= 2.0;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_;
+    case INDEX_THREE:
+      input_values = {&str.inputTensor[0].str_w};
+      updateTensors(input_values, &str.outputTensor.str_w, &str, cost_in_);
       break;
 
     default:
@@ -1197,38 +1144,30 @@ StrategyRec CostBatchParallel::ChoseStr(const std::vector<double> &cost_op, Stra
 // Chose strategy for CostSoftmaxCrossEntropyWithLogits
 StrategyRec CostSoftmaxCrossEntropyWithLogits::ChoseStr(const std::vector<double> &cost_op, StrategyRec str) {
   uint64_t min_position = LongToUlong(min_element(cost_op.begin(), cost_op.end()) - cost_op.begin());
-  if (cost_op[min_position] > (DOUBLE_MAX - 0.1)) {
+  if (cost_op[min_position] > (DOUBLE_MAX - EPS_ZERO_POINT_ONE)) {
     return str;
   }
 
+  std::vector<float *> input_values;
   switch (min_position) {
     case 0:
-      str.inputTensor[0].str_n /= 2.0;
-      str.inputTensor[1].str_n /= 2.0;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_;
+      input_values = {&str.inputTensor[0].str_n, &str.inputTensor[1].str_n};
+      updateTensors(input_values, nullptr, &str, cost_in_);
       break;
 
     case 1:
-      str.inputTensor[0].str_c /= 2.0;
-      str.inputTensor[1].str_c /= 2.0;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_;
+      input_values = {&str.inputTensor[0].str_c, &str.inputTensor[1].str_c};
+      updateTensors(input_values, nullptr, &str, cost_in_);
       break;
 
-    case 2:
-      str.inputTensor[0].str_h /= 2.0;
-      str.inputTensor[1].str_h /= 2.0;
-      str.outputTensor.str_w /= 2.0;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_;
+    case INDEX_TWO:
+      input_values = {&str.inputTensor[0].str_h, &str.inputTensor[1].str_h};
+      updateTensors(input_values, &str.outputTensor.str_w, &str, cost_in_);
       break;
 
-    case 3:
-      str.inputTensor[0].str_w /= 2.0;
-      str.inputTensor[1].str_w /= 2.0;
-      str.cut_counter += 1;
-      str.cost = str.cost + cost_in_;
+    case INDEX_THREE:
+      input_values = {&str.inputTensor[0].str_w, &str.inputTensor[1].str_w};
+      updateTensors(input_values, nullptr, &str, cost_in_);
       break;
 
     default:

@@ -122,8 +122,16 @@ constexpr size_t INDEX_THREE = 3;
 constexpr size_t INDEX_FOUR = 4;
 constexpr size_t INDEX_FIVE = 5;
 constexpr size_t INDEX_SIX = 6;
+constexpr size_t INDEX_SEVEN = 7;
 constexpr int64_t INT64_TWO = 2;
+constexpr int64_t INT64_THREE = 3;
+constexpr int64_t INT64_FOUR = 4;
 constexpr int64_t INT64_EIGHT = 8;
+constexpr int64_t INT64_TEN = 10;
+constexpr double FACTOR_TWO = 2.0;
+constexpr double EPS_ZERO_POINT_ONE  = 0.1;
+constexpr double EPS_ZERO_POINT_NINE = 0.9;
+constexpr size_t MAX_NUM_DEVICES = 1024;
 
 constexpr char AUTO_PARALLEL_FINISH_PRE_ACTION[] = "auto_parallel_finish_pre_action";
 constexpr char AUTO_PARALLEL_RUN_ONCE_ONLY[] = "auto_parallel_run_once_only";

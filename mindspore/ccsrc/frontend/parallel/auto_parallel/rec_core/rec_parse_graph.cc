@@ -63,7 +63,7 @@ std::vector<int64_t> ReshapeDecompose(std::vector<int64_t> input_shape, std::vec
       if (output_shape[output_index] != 0 && (input_shape[input_index] % output_shape[output_index] == 0)) {
         input_shape[input_index] /= output_shape[output_index];
         output_shape[output_index] = 1;
-        dependency[output_index] = input_index;
+        dependency[output_index] = static_cast<int64_t>(input_index);
       }
       output_index++;
       if (input_shape[input_index] == 1) {
@@ -88,7 +88,7 @@ std::vector<std::vector<int64_t>> ReshapeDecomToCombine(const std::vector<int64_
   }
   auto dependency_index = 0;
   auto output_index = 0;
-  for (auto combine_index = 0; combine_index < 4; combine_index++) {
+  for (auto combine_index = 0; combine_index < INT64_FOUR; combine_index++) {
     std::vector<int64_t> tmp;
     while (combine_index == dependency[dependency_index]) {
       while (combine_index == dependency[dependency_index]) {
@@ -203,57 +203,63 @@ void HandleMatMulTranspose(const std::vector<std::shared_ptr<OperatorInfo>> &ops
   }
 }
 
+OperatorType GetOperatorType(const std::shared_ptr<OperatorInfo> &op) {
+  auto pos = op->name().find("Info");
+  auto name = op->name().substr(0, pos);
+  auto op_type = op->type();
+  auto idx = DictOpType.find(op_type);
+
+  if (idx != DictOpType.end()) {
+    return DictOpType.at(op_type);
+  } else if (name == STAND_ALONE) {
+    MS_LOG(INFO) << op->type() << ": standalone operator.";
+    return OperatorType::kRecStandAlone;
+  } else if (name == BATCH_PARALLEL) {
+    MS_LOG(INFO) << op->type() << ": batch parallel operator.";
+    return OperatorType::kRecBatchParallel;
+  } else {
+    MS_LOG(INFO) << op->name() << ": Unknown operator type " << op_type;
+    return OperatorType::kRecUnknownType;
+  }
+}
+
+TensorParam SetTensorParam(const std::vector<Shape> &output_shape) {
+  if (output_shape.empty()) {
+    MS_LOG(EXCEPTION) << "outputs shape is empty : " << output_shape;
+  } else {
+    size_t shape_size = output_shape[0].size();
+    switch (shape_size) {
+      case SIZE_FOUR:
+        return MakeTensor(output_shape[0][0], output_shape[0][1], output_shape[0][2], output_shape[0][3]);
+      case SIZE_THREE:
+        return MakeTensor(1, output_shape[0][0], output_shape[0][1], output_shape[0][2]);
+      case SIZE_TWO:
+        return MakeTensor(1, 1, output_shape[0][0], output_shape[0][1]);
+      case SIZE_ONE:
+        return MakeTensor(1, 1, 1, output_shape[0][0]);
+      case SIZE_ZERO:
+        return MakeTensor(1, 1, 1, 1);
+      default:
+        MS_LOG(WARNING) << "Output tensor shape is unexpected, return default tensor shape (1,1,1,1)";
+        return MakeTensor(1, 1, 1, 1);
+    }
+  }
+}
+
 Graph::NodeType MakeNewOperator(const std::vector<std::shared_ptr<OperatorInfo>> &ops, size_t iter_ops) {
   MS_LOG(INFO) << "Creating Node " << ops[iter_ops]->name() << "...";
   Graph::NodeType NewOp;
   NewOp.name = ops[iter_ops]->name();
   NewOp.info = InfoType::kApplication;
-
-  auto pos = ops[iter_ops]->name().find("Info");
-  auto name = ops[iter_ops]->name().substr(0, pos);
-  auto op_type = ops[iter_ops]->type();
-  auto idx = DictOpType.find(op_type);
-  if (idx != DictOpType.end()) {
-    NewOp.apply.op_type = DictOpType.at(op_type);
-  } else if (name == STAND_ALONE) {
-    MS_LOG(INFO) << ops[iter_ops]->type() << ": standalone operator.";
-    NewOp.apply.op_type = OperatorType::kRecStandAlone;
-  } else if (name == BATCH_PARALLEL) {
-    MS_LOG(INFO) << ops[iter_ops]->type() << ": batch parallel operator.";
-    NewOp.apply.op_type = OperatorType::kRecBatchParallel;
-  } else {
-    NewOp.apply.op_type = OperatorType::kRecUnknownType;
-    MS_LOG(INFO) << ops[iter_ops]->name() << ": Unknown operator type " << op_type;
-  }
-
-  if (ops[iter_ops]->outputs_shape().size() == SIZE_ZERO) {
-    MS_LOG(EXCEPTION) << ops[iter_ops]->name() << " outputs shape is empty.";
-  }
-
-  if (ops[iter_ops]->outputs_shape()[0].size() == SIZE_FOUR) {
-    NewOp.tensor_parm = MakeTensor(ops[iter_ops]->outputs_shape()[0][0], ops[iter_ops]->outputs_shape()[0][1],
-                                   ops[iter_ops]->outputs_shape()[INDEX_ZERO][INDEX_TWO],
-                                   ops[iter_ops]->outputs_shape()[INDEX_ZERO][INDEX_THREE]);
-  } else if (ops[iter_ops]->outputs_shape()[0].size() == SIZE_THREE) {
-    NewOp.tensor_parm = MakeTensor(1, ops[iter_ops]->outputs_shape()[0][0], ops[iter_ops]->outputs_shape()[0][1],
-                                   ops[iter_ops]->outputs_shape()[INDEX_ZERO][INDEX_TWO]);
-  } else if (ops[iter_ops]->outputs_shape()[0].size() == SIZE_TWO) {
-    NewOp.tensor_parm = MakeTensor(1, 1, ops[iter_ops]->outputs_shape()[0][0], ops[iter_ops]->outputs_shape()[0][1]);
-  } else if (ops[iter_ops]->outputs_shape()[0].size() == SIZE_ONE) {
-    NewOp.tensor_parm = MakeTensor(1, 1, 1, ops[iter_ops]->outputs_shape()[0][0]);
-  } else if (ops[iter_ops]->outputs_shape()[0].size() == SIZE_ZERO) {
-    NewOp.tensor_parm = MakeTensor(1, 1, 1, 1);
-  } else {
-    MS_LOG(WARNING) << ops[iter_ops]->name() << ": output tensor shape is unexpected.";
-  }
+  NewOp.apply.op_type = GetOperatorType(ops[iter_ops]);
+  NewOp.tensor_parm = SetTensorParam(ops[iter_ops]->outputs_shape());
 
   CompleteOperatorInputs(ops, iter_ops, &NewOp);
 
   auto prim_anf_node = GetValueNode<PrimitivePtr>(ops[iter_ops]->cnode()->input(0));
   auto sapp_env = getenv(INTERFERED_SAPP);
-
   if (sapp_env != nullptr && std::string(sapp_env) == "1") {
-    MS_LOG(INFO) << "environment variable INTERFERED_SAPP is set.";
+    MS_LOG(INFO) << "environment variable MS_INTERFERED_SAPP is set.";
     auto out_stra = prim_anf_node->GetAttr(OUT_STRATEGY);
     if (out_stra != nullptr) {
       NewOp.interfered_sapp = true;
@@ -417,7 +423,7 @@ void MakeEdge(const std::vector<std::vector<std::string>> &input_tensor_names, c
   for (size_t iter_i = 0; iter_i < input_tensor_names.size(); iter_i++) {
     for (size_t iter_j = 1; iter_j < input_tensor_names[iter_i].size(); iter_j++) {
       size_t head_node_index = GetIndexInInputTensorNames(input_tensor_names, input_tensor_names[iter_i][iter_j]);
-      if (head_node_index < SIZE_MAX / 2 && head_node_index != iter_i) {
+      if (head_node_index < SIZE_MAX / SIZE_TWO && head_node_index != iter_i) {
         graph->nodes[iter_i].node_in.push_back(head_node_index);
         NodeDep iter_node;
         iter_node.idx = iter_i;
@@ -603,6 +609,31 @@ void EliminateAuxOutgoingInput(size_t node_index, const std::shared_ptr<Graph> &
   }
 }
 
+void EraseAuxInputAndIndex(std::vector<size_t> *aux_inputs, std::vector<size_t> *aux_input_indices,
+                           std::vector<size_t>::iterator it, size_t index) {
+  if (aux_inputs->size() > index) {
+    (void)aux_inputs->erase(it);
+  } else {
+    MS_LOG(DEBUG) << "Trying to erase vector element at index " << index << ", out of range!";
+  }
+
+  if (aux_input_indices->size() > index) {
+    (void)aux_input_indices->erase(aux_input_indices->begin() + index);
+  } else {
+    MS_LOG(DEBUG) << "Trying to erase vector element at index " << index << ", out of range!";
+  }
+}
+
+void AddAuxInputToOutgoing(std::vector<size_t> *aux_inputs, std::vector<size_t> *aux_input_indices, size_t aux_input,
+                           size_t index) {
+  aux_inputs->push_back(aux_input);
+  if (aux_input_indices->size() > index) {
+    aux_input_indices->push_back(aux_input_indices->at(index));
+  } else {
+    MS_LOG(DEBUG) << "Trying to index vector element at index " << index << ", out of range!";
+  }
+}
+
 void EliminateAuxOutgoingAuxInput(size_t node_index, const std::shared_ptr<Graph> &graph, size_t i) {
   MS_EXCEPTION_IF_NULL(graph);
   auto *outgoing_auxinputs = &graph->nodes[graph->nodes[node_index].node_out[i].idx].node_in_aux;
@@ -610,77 +641,56 @@ void EliminateAuxOutgoingAuxInput(size_t node_index, const std::shared_ptr<Graph
   auto *outgoing_auxinputs_index = &graph->nodes[graph->nodes[node_index].node_out[i].idx].node_in_aux_idx;
   // Check if the current node is the aux_input operator of the current node's output operator
   auto it = find(outgoing_auxinputs->begin(), outgoing_auxinputs->end(), node_index);
+  if (it == outgoing_auxinputs->end()) {
+    return;
+  }
   size_t index_entree = LongToSize(std::distance(outgoing_auxinputs->begin(), it));
-  if (it != outgoing_auxinputs->end()) {
-    if (graph->nodes[node_index].node_in.size() > 0) {
-      // If the current node has input operator, and if the input[0] of the current node is in
-      // the input of the output operator of the current node, then delete it
-      // from the aux_input of the output of the current node, otherwise add the input[0]
-      // to the auxinput of the output of the current node
-      auto exist_in_outgoing_inputs =
-        find(graph->nodes[graph->nodes[node_index].node_out[i].idx].node_in.begin(),
-             graph->nodes[graph->nodes[node_index].node_out[i].idx].node_in.end(), graph->nodes[node_index].node_in[0]);
-      if (exist_in_outgoing_inputs != graph->nodes[graph->nodes[node_index].node_out[i].idx].node_in.end()) {
-        index_entree = LongToSize(std::distance(outgoing_auxinputs->begin(), it));
-        if (outgoing_auxinputs_index->size() > index_entree) {
-          (void)outgoing_auxinputs_index->erase(outgoing_auxinputs_index->begin() + index_entree);
-        } else {
-          MS_LOG(DEBUG) << "Trying to erase vector element at index " << index_entree << ", out of range!";
-        }
-        if (outgoing_auxinputs->size() > index_entree) {
-          (void)outgoing_auxinputs->erase(it);
-        } else {
-          MS_LOG(DEBUG) << "Trying to erase vector element at index " << index_entree << ", out of range!";
-        }
-      } else {
-        size_t idx = LongToSize(std::distance(outgoing_auxinputs->begin(), it));
-        if (outgoing_auxinputs->size() > idx) {
-          outgoing_auxinputs->at(idx) = graph->nodes[node_index].node_in[0];
-        } else {
-          MS_LOG(DEBUG) << "Trying to index vector element at index " << idx << ", out of range!";
-        }
-        index_entree = LongToSize(std::distance(
-          outgoing_auxinputs->begin(),
-          find(outgoing_auxinputs->begin(), outgoing_auxinputs->end(), graph->nodes[node_index].node_in[0])));
-      }
-      // Determine whether the other input operator of the current node is in the input of the output operator,
-      // and if not, add it to the aux_input of the output operator
-      for (size_t j = 1; j < graph->nodes[node_index].node_in.size(); j++) {
-        exist_in_outgoing_inputs = find(graph->nodes[graph->nodes[node_index].node_out[i].idx].node_in.begin(),
-                                        graph->nodes[graph->nodes[node_index].node_out[i].idx].node_in.end(),
-                                        graph->nodes[node_index].node_in[j]);
-        if (exist_in_outgoing_inputs == graph->nodes[graph->nodes[node_index].node_out[i].idx].node_in.end()) {
-          outgoing_auxinputs->push_back(graph->nodes[node_index].node_in[j]);
-          if (outgoing_auxinputs_index->size() > index_entree) {
-            outgoing_auxinputs_index->push_back(outgoing_auxinputs_index->at(index_entree));
-          } else {
-            MS_LOG(DEBUG) << "Trying to index vector element at index " << index_entree << ", out of range!";
-          }
-        }
-      }
-      // Determine if the aux_input operator of the current node is in the input of the output operator,
-      // and if not, add it to the aux_input of the output operator
-      for (size_t j = 0; j < graph->nodes[node_index].node_in_aux.size(); j++) {
-        exist_in_outgoing_inputs = find(graph->nodes[graph->nodes[node_index].node_out[i].idx].node_in.begin(),
-                                        graph->nodes[graph->nodes[node_index].node_out[i].idx].node_in.end(),
-                                        graph->nodes[node_index].node_in_aux[j]);
-        if (exist_in_outgoing_inputs == graph->nodes[graph->nodes[node_index].node_out[i].idx].node_in.end()) {
-          outgoing_auxinputs->push_back(graph->nodes[node_index].node_in_aux[j]);
-          outgoing_auxinputs_index->push_back(outgoing_auxinputs_index->at(index_entree));
-        }
-      }
+  if (!graph->nodes[node_index].node_in.empty()) {
+    // If the current node has input operator, and if the input[0] of the current node is in
+    // the input of the output operator of the current node, then delete it
+    // from the aux_input of the output of the current node, otherwise add the input[0]
+    // to the auxinput of the output of the current node
+    auto exist_in_outgoing_inputs =
+      find(graph->nodes[graph->nodes[node_index].node_out[i].idx].node_in.begin(),
+           graph->nodes[graph->nodes[node_index].node_out[i].idx].node_in.end(), graph->nodes[node_index].node_in[0]);
+    if (exist_in_outgoing_inputs != graph->nodes[graph->nodes[node_index].node_out[i].idx].node_in.end()) {
+      index_entree = LongToSize(std::distance(outgoing_auxinputs->begin(), it));
+      EraseAuxInputAndIndex(outgoing_auxinputs, outgoing_auxinputs_index, it, index_entree);
     } else {
-      if (outgoing_auxinputs_index->size() > index_entree) {
-        (void)outgoing_auxinputs_index->erase(outgoing_auxinputs_index->begin() + index_entree);
+      size_t idx = LongToSize(std::distance(outgoing_auxinputs->begin(), it));
+      if (outgoing_auxinputs->size() > idx) {
+        outgoing_auxinputs->at(idx) = graph->nodes[node_index].node_in[0];
       } else {
-        MS_LOG(DEBUG) << "Trying to erase vector element at index " << index_entree << ", out of range!";
+        MS_LOG(DEBUG) << "Trying to index vector element at index " << idx << ", out of range!";
       }
-      if (outgoing_auxinputs->size() > index_entree) {
-        (void)outgoing_auxinputs->erase(it);
-      } else {
-        MS_LOG(DEBUG) << "Trying to erase vector element at index " << index_entree << ", which is out of range.";
+      index_entree = LongToSize(std::distance(
+        outgoing_auxinputs->begin(),
+        find(outgoing_auxinputs->begin(), outgoing_auxinputs->end(), graph->nodes[node_index].node_in[0])));
+    }
+    // Determine whether the other input operator of the current node is in the input of the output operator,
+    // and if not, add it to the aux_input of the output operator
+    for (size_t j = 1; j < graph->nodes[node_index].node_in.size(); j++) {
+      exist_in_outgoing_inputs =
+        find(graph->nodes[graph->nodes[node_index].node_out[i].idx].node_in.begin(),
+             graph->nodes[graph->nodes[node_index].node_out[i].idx].node_in.end(), graph->nodes[node_index].node_in[j]);
+      if (exist_in_outgoing_inputs == graph->nodes[graph->nodes[node_index].node_out[i].idx].node_in.end()) {
+        AddAuxInputToOutgoing(outgoing_auxinputs, outgoing_auxinputs_index, graph->nodes[node_index].node_in[j],
+                              index_entree);
       }
     }
+    // Determine if the aux_input operator of the current node is in the input of the output operator,
+    // and if not, add it to the aux_input of the output operator
+    for (size_t j = 0; j < graph->nodes[node_index].node_in_aux.size(); j++) {
+      exist_in_outgoing_inputs = find(graph->nodes[graph->nodes[node_index].node_out[i].idx].node_in.begin(),
+                                      graph->nodes[graph->nodes[node_index].node_out[i].idx].node_in.end(),
+                                      graph->nodes[node_index].node_in_aux[j]);
+      if (exist_in_outgoing_inputs == graph->nodes[graph->nodes[node_index].node_out[i].idx].node_in.end()) {
+        AddAuxInputToOutgoing(outgoing_auxinputs, outgoing_auxinputs_index, graph->nodes[node_index].node_in_aux[j],
+                              index_entree);
+      }
+    }
+  } else {
+    EraseAuxInputAndIndex(outgoing_auxinputs, outgoing_auxinputs_index, it, index_entree);
   }
 }
 
@@ -748,7 +758,7 @@ std::shared_ptr<Graph> EliminateGraph(const std::shared_ptr<Graph> &graph,
   }
   std::shared_ptr<Graph> new_graph = std::make_shared<Graph>();
   for (size_t i = 0; i < graph->nodes.size(); i++) {
-    if (index_list->at(i) > SIZE_MAX / 2) {
+    if (index_list->at(i) > SIZE_MAX / SIZE_TWO) {
       continue;
     }
     new_graph->nodes.push_back(graph->nodes[i]);
