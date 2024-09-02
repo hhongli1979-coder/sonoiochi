@@ -63,7 +63,7 @@ def reshard(tensor, layout):
         ...         self.relu = ops.ReLU()
         ...     def construct(self, x, layout):
         ...         x = self.relu(x)
-        ...         x_reshard = ops.reshard(x, self.layout)
+        ...         x_reshard = ops.reshard(x, layout)
         ...         y = Tensor(np.ones(shape=(128, 128)), dtype=ms.float32)
         ...         x = self.matmul(x_reshard, y)
         ...         return x
