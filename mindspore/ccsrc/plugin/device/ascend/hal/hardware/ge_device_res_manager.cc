@@ -404,7 +404,7 @@ bool GeDeviceResManager::LoadCollectiveCommLib() {
   // Load Multi ascend collective communication lib using dynamic library.
   collective_comm_lib_ = &MultiAscendCollectiveCommLib::GetInstance();
   MS_EXCEPTION_IF_NULL(collective_comm_lib_);
-  MS_LOG(WARNING) << "Loading MACCL collective library successfully.";
+  MS_LOG(INFO) << "Loading MACCL collective library successfully.";
   return true;
 }
 
