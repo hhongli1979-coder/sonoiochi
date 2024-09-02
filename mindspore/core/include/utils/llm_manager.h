@@ -48,6 +48,7 @@ class MS_CORE_API LLMManager {
   void reset_graph_inputs();
 
   void add_force_resize_kernel(const std::string &kernel_name);
+  void remove_force_resize_kernel(const std::string &kernel_name);
 
   bool need_force_resize(const std::string &kernel_name);
 

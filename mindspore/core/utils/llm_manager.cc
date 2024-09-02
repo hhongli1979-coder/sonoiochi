@@ -46,6 +46,13 @@ void LLMManager::add_force_resize_kernel(const std::string &kernel_name) {
   force_resize_kernel_ = true;
 }
 
+void LLMManager::remove_force_resize_kernel(const std::string &kernel_name) {
+  (void)force_resize_kernel_set_.erase(kernel_name);
+  if (force_resize_kernel_set_.empty()) {
+    force_resize_kernel_ = false;
+  }
+}
+
 bool LLMManager::need_force_resize(const std::string &kernel_name) {
   if (!force_resize_kernel_) {
     return false;
