@@ -16,6 +16,21 @@ endif()
 
 set(BUILTIN_OPP_PATH ${KERNEL_OPC_PATH}/opp/built-in/op_impl/ai_core/tbe)
 
+set(VERSION_INFO_FILE "${ASCEND_CANN_PACKAGE_PATH}/compiler/version.info")
+file(READ "${VERSION_INFO_FILE}" first_line LIMIT 1024)
+string(REGEX MATCH "Version=([0-9]+\\.[0-9]+\\.T[0-9]+\\.[0-9]+\\.[A-Za-z0-9]+)" version_match "${first_line}")
+set(VERSION_INFO "${CMAKE_MATCH_1}")
+message("Extracted version info: ${VERSION_INFO}")
+string(SUBSTRING "${VERSION_INFO}" 0 3 CANN_VERSION)
+string(LENGTH "${VERSION_INFO}" VERSION_LENGTH)
+math(EXPR last_three_start "${VERSION_LENGTH} - 3")
+string(SUBSTRING "${VERSION_INFO}" ${last_three_start} -1 B_VERSION)
+message("Extracted cann version: ${CANN_VERSION}")
+message("Extracted b version: ${B_VERSION}")
+set(910_93_SUPPORT_CANN_VERSION "7.5")
+set(910_93_SUPPORT_B_VERSION "060")
+
+
 foreach(compute_unit ${ASCEND_COMPUTE_UNIT})
   # generate aic-${compute_unit}-ops-info.json
   add_ops_info_target(
@@ -49,7 +64,10 @@ foreach(compute_unit ${ASCEND_COMPUTE_UNIT})
   endif()
 
   if(${ENABLE_BINARY_PACKAGE} AND NOT ${ENABLE_CROSS_COMPILE} AND EXISTS ${OPC_PATH}
-    AND(${compute_unit} STREQUAL "ascend910b" OR ${compute_unit} STREQUAL "ascend910c"))
+          AND(${compute_unit} STREQUAL "ascend910b"
+          OR (${compute_unit} STREQUAL "ascend910c"
+            AND ${CANN_VERSION} STREQUAL ${910_93_SUPPORT_CANN_VERSION}
+            AND ${B_VERSION} STRGREATER_EQUAL ${910_93_SUPPORT_B_VERSION})))
     add_bin_compile_target(TARGET ascendc_bin_${compute_unit}
       OPS_INFO ${ASCEND_AUTOGEN_PATH}/aic-${compute_unit}-ops-info.ini
       IMPL_DIR ${CMAKE_CURRENT_SOURCE_DIR}
