@@ -132,7 +132,7 @@ class BACKEND_EXPORT OpRunner : public std::enable_shared_from_this<OpRunner> {
     std::static_pointer_cast<device::DeviceAddress>(tensor->device_address())->address_common()->shape_vector_ = shape;
   }
 
-  void CreateOutputSimpleInfoForView() {
+  void CreateOutputSimpleInfo() {
     if (output_value_simple_info_ != nullptr || output_abs_ != nullptr) {
       MS_LOG(DEBUG) << "op:" << primitive_->name() << ", already have simple-info or output_abs.";
       return;

@@ -921,18 +921,18 @@ void ForwardExecutor::CreateInputAddressForViewOp(const tensor::BaseTensorPtr &i
   op_backend_->RunAllocMemTask(device_context, input_tensor, EnablePipeline(""), is_cpu_address_exist);
 }
 
-device::DeviceAddressPtr ForwardExecutor::TensorContiguousCallback(const DeviceSyncPtr &device_address,
-                                                                   const TensorStorageInfoPtr &storage_info) {
+BaseTensorPtr ForwardExecutor::TensorContiguousCallback(const BaseTensorPtr &tensor) {
+  const auto &device_address = tensor->device_address();
   MS_EXCEPTION_IF_NULL(device_address);
   // Gil might be release  by ACL, so release here to reduce conflict
   auto device_addr = std::dynamic_pointer_cast<device::DeviceAddress>(device_address);
   MS_EXCEPTION_IF_NULL(device_addr);
-  if (storage_info == nullptr) {
-    return device_addr;
+  if (device_addr->GetTensorStorageInfo() == nullptr) {
+    return tensor;
   }
 
   // as_numpy sync promise contiguous run_sync
-  return runtime::DeviceAddressUtils::ConvertContiguousDeviceAddress(nullptr, device_addr, true);
+  return runtime::DeviceAddressUtils::ConvertContiguousTensor(nullptr, tensor, true);
 }
 
 void ForwardExecutor::PrepareOpInputs(const FrontendOpRunInfoPtr &op_run_info) {
@@ -953,9 +953,8 @@ void ForwardExecutor::CreateViewOutputTensor(const FrontendOpRunInfoPtr &op_run_
   MS_EXCEPTION_IF_NULL(storage_info);
   auto output_tensor = std::make_shared<tensor::Tensor>(input_tensor->data_type(), storage_info->shape);
   output_tensor->set_need_pipeline_sync(true);
-  output_tensor->set_contiguous_callback([this](const DeviceSyncPtr &device_address) -> DeviceSyncPtr {
-    return TensorContiguousCallback(device_address, device_address->GetTensorStorageInfo());
-  });
+  output_tensor->set_contiguous_callback(
+    [this](const BaseTensorPtr &tensor) -> BaseTensorPtr { return TensorContiguousCallback(tensor); });
 
   auto input_device_address = std::dynamic_pointer_cast<device::DeviceAddress>(input_tensor->device_address());
   MS_EXCEPTION_IF_NULL(input_device_address);
