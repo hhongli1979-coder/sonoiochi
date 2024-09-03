@@ -59,6 +59,7 @@
 #include "plugin/device/ascend/optimizer/ir_fusion/flash_attention_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/add_layer_norm_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/add_rms_norm_fusion.h"
+#include "plugin/device/ascend/optimizer/ir_fusion/matmul_allreduce_add_rmsnorm_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/rms_norm_quant_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/add_rms_norm_quant_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/add_cast_rms_norm_cast_fusion.h"
@@ -176,6 +177,7 @@ void GetBackendCommonUnifyMindIRPassManager(PassManagerPtr *unify_mindir_pm) {
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::MatmulElemGeluFusion>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::QbmmAddFusion>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::QbmmAllReduceAddFusion>());
+  (*unify_mindir_pm)->AddPass(std::make_shared<opt::MatMulAllReduceAddRmsNormFusion>());
 #endif  // ENABLE_INTERNAL_KERNELS
 }
 

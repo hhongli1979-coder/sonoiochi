@@ -39,6 +39,7 @@
 #include "utils/ms_context.h"
 #include "utils/shape_utils.h"
 #include "mindspore/ops/op_def/math_ops.h"
+#include "ops/ops_func_impl/simple_infer.h"
 
 namespace mindspore {
 namespace ops {
@@ -100,6 +101,8 @@ TypePtrList AddLayerNormV2FuncImpl::InferType(const PrimitivePtr &primitive, con
   const auto &mean_var_type = std::make_shared<TensorType>(kFloat32);
   return {x_tensor->Dtype(), mean_var_type, mean_var_type, x_tensor->Dtype()};
 }
+
+REGISTER_SIMPLE_INFER(kNameAddLayerNormV2, AddLayerNormV2FuncImpl)
 
 }  // namespace ops
 }  // namespace mindspore
