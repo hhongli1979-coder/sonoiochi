@@ -148,12 +148,11 @@ class BACKEND_EXPORT DeviceAddressUtils {
                                                       const ShapeVector &real_shape, const size_t &stream_id);
 
   // Convert tensor to contiguous tensor.
-  static void ConvertContiguousTensorSync(const tensor::BaseTensorPtr &tensor);
+  static tensor::BaseTensorPtr ConvertContiguousTensorSync(const tensor::BaseTensorPtr &tensor);
 
-  // Convert old_device_address to contiguous device address.
-  static device::DeviceAddressPtr ConvertContiguousDeviceAddress(const DeviceContext *device_context,
-                                                                 const device::DeviceAddressPtr &old_device_address,
-                                                                 bool is_sync);
+  // Convert old_tensor to contiguous.
+  static tensor::BaseTensorPtr ConvertContiguousTensor(const DeviceContext *device_context,
+                                                       const tensor::BaseTensorPtr &old_tensor, bool is_sync);
 
   template <typename... T>
   static void ProcessCrossStreamAddress(const std::string &op_name, const DeviceContext *device_context,

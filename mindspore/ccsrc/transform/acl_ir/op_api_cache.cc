@@ -52,7 +52,7 @@ void Gather(mindspore::kernel::KernelTensor *tensor) {
 
 void Gather(const device::DeviceAddressPtr &device_address) {
   if (device_address == nullptr) {
-    MemcpyToBuf("None", kSize);
+    MemcpyToBuf("None", kSizeFive);
     return;
   }
 
