@@ -2501,8 +2501,9 @@ Status GetLayoutFromAttrValue(const ValuePtr &layout_item, std::vector<std::stri
   return SUCCESS;
 }
 
-void ConvertLayoutToStrategy(Dimensions *sub_strategy_vec, std::vector<std::string> alias_name,
-                             std::vector<int64_t> device_matrix, std::vector<std::vector<int64_t>> tensor_map) {
+void ConvertLayoutToStrategy(Dimensions *sub_strategy_vec, const std::vector<std::string> &alias_name,
+                             const std::vector<int64_t> &device_matrix,
+                             const std::vector<std::vector<int64_t>> &tensor_map) {
   const int64_t alias_len = (int64_t)alias_name.size() - 1;
   for (const auto sub_tensor_map : tensor_map) {
     auto dim_strategy = 1;
