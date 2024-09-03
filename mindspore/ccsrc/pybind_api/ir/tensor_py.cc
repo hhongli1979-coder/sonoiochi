@@ -477,7 +477,7 @@ void MemCopyFromCacheToHost(void *hashmap_addr, void *host_addr, void *cache_add
 
 void TensorPy::FlushFromCache(const Tensor &tensor) {
   py::gil_scoped_release gil_release;
-  tensor.data_sync();
+  const_cast<Tensor &>(tensor).data_sync();
 
   if (tensor.cache_enable()) {
     MS_LOG(INFO) << tensor.ToString() << " is cache enable.";
@@ -515,7 +515,7 @@ py::bytes TensorPy::GetBytes(const Tensor &tensor) {
     const_cast<Tensor &>(tensor).set_copy_done_flag(false);
     return py::bytes(static_cast<const char *>(tensor.data_c()), tensor.Size());
   }
-  tensor.data_sync();
+  const_cast<Tensor &>(tensor).data_sync();
   return py::bytes(static_cast<const char *>(tensor.data_c()), tensor.Size());
 }
 
@@ -590,6 +590,7 @@ py::array TensorPy::SyncAsNumpy(const Tensor &tensor) {
       tensor_for_copy.data_sync();
     }
     const_cast<Tensor &>(tensor).set_copy_done_flag(false);
+    const_cast<Tensor &>(tensor).data_sync();
 
     // To be deleted
     // Release device address of graph output tensor.
@@ -621,7 +622,7 @@ py::array TensorPy::AsNumpy(const Tensor &tensor) {
 
 void TensorPy::Offload(const Tensor &tensor) {
   py::gil_scoped_release gil_release;
-  tensor.data_sync();
+  const_cast<Tensor &>(tensor).data_sync();
 
   // Release device address of graph output tensor.
   const_cast<Tensor &>(tensor).set_device_address(nullptr);

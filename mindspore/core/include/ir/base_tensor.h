@@ -811,7 +811,7 @@ class MS_CORE_API BaseTensor : public MetaTensor {
 
   /// \brief To synchronize data with the device, you need to wait for the data to be valid.
   ///
-  void data_sync(bool need_wait = true) const;
+  void data_sync(bool need_wait = true);
 
   /// \brief Get the internal data object.
   ///
@@ -908,7 +908,7 @@ class MS_CORE_API BaseTensor : public MetaTensor {
   /// \brief Set contiguous callback function to this BaseTensor
   ///
   /// \param[in] contiguous_callback The callback from backend when need to make tensor contiguous.
-  void set_contiguous_callback(const std::function<DeviceSyncPtr(const DeviceSyncPtr &)> &contiguous_callback) {
+  void set_contiguous_callback(const std::function<BaseTensorPtr(const BaseTensorPtr &)> &contiguous_callback) {
     contiguous_callback_ = contiguous_callback;
   }
 
@@ -990,6 +990,11 @@ class MS_CORE_API BaseTensor : public MetaTensor {
   ///
   void ExecuteLazyTask() const;
 
+  /// \brief Execute contiguous task.
+  ///
+  /// \return [BaseTensorPtr] The contiguous tensor.
+  BaseTensorPtr ExecuteContiguousTask();
+
  protected:
   bool is_forward_output_{false};
   bool used_in_bprop_graph_{false};
@@ -998,11 +1003,12 @@ class MS_CORE_API BaseTensor : public MetaTensor {
   mutable DeviceSyncPtr device_sync_{nullptr};
   mutable TensorSyncStatus sync_status_{kNeedSyncHostToDevice};
   AutoGradMetaDataPtr auto_grad_meta_data_{nullptr};
-  TensorDataPtr data_{nullptr};
+  std::weak_ptr<abstract::AbstractBase> abstract_;
+  mutable TensorDataPtr data_{nullptr};
   // Tensor base shape which contain dynamic shape info.
   BaseShapePtr base_shape_ptr_{nullptr};
   inline static std::function<void(void)> lazy_callback_{nullptr};
-  std::function<DeviceSyncPtr(const DeviceSyncPtr &)> contiguous_callback_{nullptr};
+  std::function<BaseTensorPtr(const BaseTensorPtr &)> contiguous_callback_{nullptr};
 };
 
 // Convert shape vector to string.
