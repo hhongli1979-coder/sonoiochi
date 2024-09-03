@@ -28,6 +28,9 @@
 
 namespace mindspore {
 namespace parallel {
+
+constexpr char FUNC_TYPE[] = "func_type";
+
 Status SelfDefineShardInfo::CheckStrategy(const StrategyPtr &strategy) {
   MS_LOG(ERROR) << "self define shard op " << name_ << " only support config layout rather than strategy";
   return FAILED;
@@ -306,6 +309,19 @@ Status CustomInfo::CheckInputLayout() {
   if (CheckLayout(inputs_shape_new_, inputs_tensor_info_new_, "input") != SUCCESS) {
     MS_LOG(ERROR) << name_ << " check input layout failed";
     return FAILED;
+  }
+  return SUCCESS;
+}
+
+Status CustomInfo::GetAttrs() {
+  auto func_type_iter = attrs_.find(FUNC_TYPE);
+  if (func_type_iter == attrs_.end()) {
+    MS_LOG(ERROR) << name_ << ": Can not find func_type attribute";
+    return FAILED;
+  }
+  auto func_type = func_type_iter->second->cast<StringImmPtr>()->value();
+  if ((func_type != "pyfunc") && func_type != "aot") {
+    MS_LOG(ERROR) << name_ << ": The func_type attribute must be 'pyfunc' or 'aot', but got " << func_type;
   }
   return SUCCESS;
 }

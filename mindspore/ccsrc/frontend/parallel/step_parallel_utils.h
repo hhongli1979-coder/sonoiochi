@@ -89,8 +89,9 @@ OperatorInfoPtr CreateOperatorInfoForNewShape(const CNodePtr &cnode);
 std::string GetPrimName(const CNodePtr &node);
 std::shared_ptr<Value> GetAttrsFromAnfNode(const std::shared_ptr<AnfNode> &node, const string &key);
 std::string CreateInstanceName(const CNodePtr &node, size_t index);
-TensorInfo GetInputsTensorInfo(const std::pair<AnfNodePtr, int64_t> &param_info);
+std::vector<TensorInfo> GetInputsTensorInfo(const std::pair<AnfNodePtr, int64_t> &param_info);
 std::pair<AnfNodePtr, int> CheckMakeTupleSplit(const AnfNodePtr &node, const FuncGraphManagerPtr &manager);
+bool IsSameTensorInfo(const std::vector<TensorInfo> &a, const std::vector<TensorInfo> &b);
 bool IsControlFlowNode(const AnfNodePtr &node);
 int64_t GetTupleGetItemIndex(const CNodePtr &cnode);
 std::pair<AnfNodePtr, int64_t> GetRealKernelNode(const AnfNodePtr &node, int64_t get_item_index,
