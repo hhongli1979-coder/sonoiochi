@@ -1099,6 +1099,7 @@ void AugmentCostGraph(const std::vector<AnfNodePtr> &all_nodes) {
 }
 
 void ReshapeCostCompute(const std::vector<AnfNodePtr> &all_nodes) {
+  //test
   mindspore::HashSet<std::string> op_cache;
   for (const auto &node : all_nodes) {
     auto cnode = node->cast<CNodePtr>();
