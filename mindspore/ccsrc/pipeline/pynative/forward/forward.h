@@ -38,6 +38,8 @@ namespace pynative {
 class GradExecutor;
 using GradExecutorPtr = std::shared_ptr<GradExecutor>;
 using GradExecutorWeakPtr = std::weak_ptr<GradExecutor>;
+using BaseTensor = tensor::BaseTensor;
+using BaseTensorPtr = tensor::BaseTensorPtr;
 
 class ME_EXPORT ForwardExecutor {
  public:
@@ -127,8 +129,7 @@ class ME_EXPORT ForwardExecutor {
 
   bool ProcessViewOp(const FrontendOpRunInfoPtr &op_run_info, const ops::StridesCalcFunc &func_info,
                      bool is_tuple_output);
-  device::DeviceAddressPtr TensorContiguousCallback(const DeviceSyncPtr &device_address,
-                                                    const TensorStorageInfoPtr &storage_info);
+  BaseTensorPtr TensorContiguousCallback(const BaseTensorPtr &tensor);
 
   void CreateViewOutputTensor(const FrontendOpRunInfoPtr &op_run_info, const tensor::BaseTensorPtr &input_tensor,
                               const TensorStorageInfoPtr &storage_info, runtime::KernelTaskType task_type);
