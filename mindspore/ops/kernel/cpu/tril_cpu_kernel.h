@@ -20,7 +20,7 @@
 #include <vector>
 #include <memory>
 #include <map>
-#include "infer/ops_func_impl/tril.h"
+#include "infer/tril.h"
 #include "kernel/cpu/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
 

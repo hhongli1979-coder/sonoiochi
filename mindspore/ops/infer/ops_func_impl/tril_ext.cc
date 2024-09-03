@@ -13,15 +13,16 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "infer/ops_func_impl/tril.h"
+#include "infer/ops_func_impl/tril_ext.h"
 #include <memory>
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "utils/check_convert_utils.h"
+#include "ops/ops_func_impl/simple_infer.h"
 
 namespace mindspore {
 namespace ops {
-BaseShapePtr TrilFuncImpl::InferShape(const PrimitivePtr &primitive,
-                                      const std::vector<AbstractBasePtr> &input_args) const {
+BaseShapePtr TrilExtFuncImpl::InferShape(const PrimitivePtr &primitive,
+                                         const std::vector<AbstractBasePtr> &input_args) const {
   auto input_shape_vec = input_args[0]->GetShape()->GetShapeVector();
   if (MS_UNLIKELY(IsDynamicRank(input_shape_vec))) {
     return std::make_shared<abstract::TensorShape>(ShapeVector{abstract::TensorShape::kShapeRankAny});
@@ -33,14 +34,32 @@ BaseShapePtr TrilFuncImpl::InferShape(const PrimitivePtr &primitive,
   return std::make_shared<abstract::Shape>(input_shape_vec);
 }
 
-TypePtr TrilFuncImpl::InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
-  MS_EXCEPTION_IF_NULL(primitive);
-  MS_EXCEPTION_IF_NULL(input_args[0]);
+TypePtr TrilExtFuncImpl::InferType(const PrimitivePtr &primitive,
+                                   const std::vector<AbstractBasePtr> &input_args) const {
   auto input_type = input_args[0]->GetType();
-  MS_EXCEPTION_IF_NULL(input_type);
   (void)CheckAndConvertUtils::CheckTensorTypeValid("input", input_type, common_valid_types_with_bool,
                                                    primitive->name());
-  return input_type->Clone();
+  return input_type;
 }
+
+ShapeArray TrilExtFuncImpl::InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
+  const auto &x_tensor = input_values[kIndex0]->cast<tensor::BaseTensorPtr>();
+  MS_EXCEPTION_IF_NULL(x_tensor);
+  auto &input_shape_vec = x_tensor->shape();
+  const int64_t kMinShapeSize = 2;
+  auto input_shape_rank = SizeToLong(input_shape_vec.size());
+  (void)CheckAndConvertUtils::CheckInteger("input's rank", input_shape_rank, kGreaterEqual, kMinShapeSize,
+                                           primitive->name());
+  return {x_tensor->shape()};
+}
+
+TypePtrList TrilExtFuncImpl::InferType(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
+  const auto &x_tensor = input_values[kIndex0]->cast<tensor::BaseTensorPtr>();
+  MS_EXCEPTION_IF_NULL(x_tensor);
+  auto input_type = x_tensor->Dtype();
+  return {input_type};
+}
+
+REGISTER_SIMPLE_INFER(kNameTrilExt, TrilExtFuncImpl)
 }  // namespace ops
 }  // namespace mindspore

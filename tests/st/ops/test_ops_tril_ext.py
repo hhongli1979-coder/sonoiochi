@@ -15,8 +15,8 @@
 import pytest
 import numpy as np
 import mindspore as ms
-from mindspore import context, Tensor
-from mindspore.ops import tril
+from mindspore import Tensor
+from mindspore.mint import tril
 from tests.st.utils import test_utils
 from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
 from tests.mark_utils import arg_mark
@@ -46,18 +46,19 @@ def tril_vmap_func(x, k):
     return ms.ops.vmap(tril_forward_func, in_axes=(0, None), out_axes=(0,))(x, k)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0',
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0',
           card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize("mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 @pytest.mark.parametrize("k", [0, 1, -1])
 def test_tril_normal(mode, k):
     """
     Feature: test tril operator
-    Description: test tril run by pyboostf
+    Description: test tril run by pyboost
     Expectation: success
     """
-    context.set_context(mode=mode)
-
+    if mode == ms.GRAPH_MODE:
+        ms.set_context(jit_level='O0')
+    ms.context.set_context(mode=mode, device_target="Ascend")
     ## forward
     np_array = np.random.rand(7, 4, 6, 2)
     x = Tensor(np_array, ms.float32)
@@ -67,7 +68,6 @@ def test_tril_normal(mode, k):
     assert np.allclose(output.asnumpy(), expect)
 
     ## backward
-    context.set_context(mode=mode)
     np_array = np.random.rand(2, 3, 4).astype(np.float32)
     x = Tensor(np_array, ms.float32)
     output = tril_backward_func(x, k)
@@ -75,7 +75,7 @@ def test_tril_normal(mode, k):
     assert np.allclose(output.asnumpy(), expect)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1',
           card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize("mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 @pytest.mark.parametrize("k", [0, 1, -1])
@@ -85,7 +85,9 @@ def test_ops_tril_vmap(mode, k):
     Description: test function tril vmap feature.
     Expectation: expect correct result.
     """
-    context.set_context(mode=mode)
+    if mode == ms.GRAPH_MODE:
+        ms.set_context(jit_level='O0')
+    ms.context.set_context(mode=mode, device_target="Ascend")
     x = generate_random_input((2, 3, 4, 5), np.float32)
     k = k
     output = tril_vmap_func(Tensor(x), k)
@@ -101,7 +103,9 @@ def test_tril_bfloat16(mode):
     Description: test tril run by pyboost
     Expectation: success
     """
-    context.set_context(mode=mode)
+    if mode == ms.GRAPH_MODE:
+        ms.set_context(jit_level='O0')
+    ms.context.set_context(mode=mode, device_target="Ascend")
     np_array = np.random.rand(2, 3, 4)
     x = Tensor(np_array, ms.bfloat16)
     k = 0
@@ -110,7 +114,7 @@ def test_tril_bfloat16(mode):
     assert np.allclose(output.float().asnumpy(), expect, rtol=4e-3, atol=4e-3)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1',
           card_mark='onecard', essential_mark='unessential')
 def test_tril_dynamic():
     """
@@ -120,4 +124,4 @@ def test_tril_dynamic():
     """
     input_case1 = Tensor(np.random.rand(3, 4, 5, 6).astype(np.float32))
     input_case2 = Tensor(np.random.rand(3, 4).astype(np.float32))
-    TEST_OP(tril_forward_func, [[input_case1, 0], [input_case2, 1]], 'tril')
+    TEST_OP(tril_forward_func, [[input_case1, 0], [input_case2, 1]], 'tril_ext', disable_mode=['GRAPH_MODE'])

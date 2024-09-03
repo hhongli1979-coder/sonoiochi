@@ -30,7 +30,7 @@
 #include "infer/where.h"
 #include "infer/unique.h"
 #include "infer/ops_func_impl/triu.h"
-#include "infer/ops_func_impl/tril.h"
+#include "infer/tril.h"
 #include "infer/sparse_to_dense.h"
 #include "infer/sparse_segment_sum.h"
 #include "infer/sparse_reshape.h"

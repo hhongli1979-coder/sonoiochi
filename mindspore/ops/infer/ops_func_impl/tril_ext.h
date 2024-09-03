@@ -13,23 +13,25 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_TRIL_H_
-#define MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_TRIL_H_
+#ifndef MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_TRIL_EXT_H_
+#define MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_TRIL_EXT_H_
 
 #include <vector>
 #include "mindspore/core/ops/ops_func_impl/op_func_impl.h"
 
 namespace mindspore {
 namespace ops {
-class OPS_API TrilFuncImpl : public OpFuncImpl {
+class OPS_API TrilExtFuncImpl : public OpFuncImpl {
  public:
-  TrilFuncImpl() = default;
-  ~TrilFuncImpl() = default;
+  TrilExtFuncImpl() = default;
+  ~TrilExtFuncImpl() = default;
 
   BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
-
   TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
+  // simply infer
+  ShapeArray InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const override;
+  TypePtrList InferType(const PrimitivePtr &primitive, const ValuePtrList &input_values) const override;
 };
 }  // namespace ops
 }  // namespace mindspore
-#endif  // MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_TRIL_H_
+#endif  // MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_TRIL_EXT_H_
