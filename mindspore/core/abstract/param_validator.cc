@@ -116,6 +116,7 @@ TypePtr CheckScalarType(const AbstractScalarPtr &scalar, const TypePtrList &acce
 // new function
 void CheckShapeSame(const std::string &op, const AbstractBasePtr &tensor_base, const AbstractBasePtr &tensor) {
   MS_EXCEPTION_IF_NULL(tensor_base);
+  MS_EXCEPTION_IF_NULL(tensor_base->GetType());
   if (tensor_base->GetType()->object_type() != kObjectTypeTensorType) {
     MS_EXCEPTION(TypeError) << "For primitive[" << op << "], the first input should be tensor type, but got "
                             << tensor_base->GetType()->ToString() << ".";
