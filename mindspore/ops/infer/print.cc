@@ -132,6 +132,7 @@ class PrintInfer : public abstract::OpInferBase {
  public:
   BaseShapePtr InferShape(const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args) const override {
+    MS_LOG(ERROR) << "For ops.Print, the shape of first tensor is: " << input_args[0]->GetShape()->GetShapeVector();
     ShapeVector shape = {1};
     return std::make_shared<abstract::Shape>(shape);
   }
