@@ -23,6 +23,7 @@ from mindspore.common.api import _cell_graph_executor
 from mindspore.ops import operations as P
 from mindspore.parallel.shard import Layout
 from mindspore import Symbol
+from mindspore.nn.wrap.cell_wrapper import _TrainGradAccuStepCell
 from parallel.utils.utils import ParallelValidator
 
 
@@ -209,6 +210,64 @@ def test_custom_op_all_tensor_no_tuple_param():
     assert validator.check_node_inputs_has('Custom-0', ['_MirrorOperator-1', '_MirrorOperator-2'])
 
 
+def test_custom_op_all_tensor_no_tuple_param_grad_accu():
+    """
+    Feature: Test custom op param and tensor (mirror).
+    Description: Test custom op with tensor and parameter inputs.
+    Expectation: allreduce inserted
+    """
+
+    def bprob_tuple_param(x, y, z, out, dout):
+        dz = dout * (out / z)
+        dq = dout * (out / (x + y))
+        dx = dq
+        dy = dq
+        return dx, dy, dz
+
+    def python_add_mul_tuple_param(x, y, z):
+        q = x + y
+        out = q * z
+        return out
+
+    class Net(nn.Cell):
+        def __init__(self, in_layout=None, out_layout=None):
+            super(Net, self).__init__()
+            np.random.seed(5)
+            self.matmul_weight = Parameter(Tensor(np.random.rand(1, 8).astype(np.float32)), name="matmul_weight")
+            self.custom_weight1 = Parameter(Tensor(np.random.rand(8, 8).astype(np.float32)), name="custom_weight1")
+            self.custom_weight2 = Parameter(Tensor(np.random.rand(8, 8).astype(np.float32)), name="custom_weight2")
+            self.matmul = P.MatMul()
+            self.custom_op = P.Custom(python_add_mul_tuple_param, lambda x, y, z: x, lambda x, y, z: x,
+                                      func_type="pyfunc",
+                                      bprop=bprob_tuple_param)
+            self.custom_op.shard(in_layout, out_layout)
+            self.relu = P.ReLU()
+
+        def construct(self, x):
+            x = self.matmul(x, self.matmul_weight)
+            x = self.relu(x)
+            out = self.custom_op(x, self.custom_weight1, self.custom_weight2)
+            out = self.relu(out)
+            return out
+
+    x = Tensor(np.random.rand(16, 1).astype(np.float32))
+    context.reset_auto_parallel_context()
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, dataset_strategy="full_batch")
+    layout = Layout((4, 2), ("dp", "mp"))
+    in_layout = (
+        layout("dp", "None"), layout("dp", "None"),
+        layout("dp", "None"))
+    out_layout = (layout("dp", "None"),)
+    parallel_net = nn.GradAccumulationCell(Net(in_layout, out_layout), 2)
+    optimizer = Momentum(parallel_net.trainable_params(), learning_rate=0.1, momentum=0.9)
+    train_net = _TrainGradAccuStepCell(parallel_net, optimizer)
+    train_net.set_train()
+    phase, _ = _cell_graph_executor.compile(train_net, x)
+    validator = ParallelValidator(parallel_net, phase)
+    assert validator.check_node_inputs_has('Load-1', ['_MirrorMicroStepOperator-1'])
+    assert validator.check_node_inputs_has('Load-2', ['_MirrorMicroStepOperator-2'])
+
+
 def test_custom_op_all_tensor_single_tuple():
     """
     Feature: Test custom op param and tensor (mirror).
@@ -370,6 +429,53 @@ def test_custom_op_all_tensor_no_tuple():
     phase = compile_net(parallel_net, x, y, z)
     validator = ParallelValidator(parallel_net, phase)
     assert validator.check_node_inputs_has('MatMul-0', ['_MirrorOperator-0'])
+
+
+def test_custom_op_all_tensor_reduce():
+    """
+    Feature: Test custom op param and tensor (mirror).
+    Description: Test custom op with tensor and parameter inputs.
+    Expectation: allreduce inserted
+    """
+
+    def bprob(x, out, dout):
+        dout = dout.expand_dims(-1)
+        return (dout * x,)
+
+    def python_add_mul(x):
+        out = np.mean(x, -1)
+        return out
+
+    class Net(nn.Cell):
+        def __init__(self, in_layout=None, out_layout=None):
+            super(Net, self).__init__()
+            np.random.seed(5)
+            self.matmul_weight = Parameter(Tensor(np.random.rand(1, 8).astype(np.float32)), name="matmul_weight")
+            self.matmul = P.MatMul()
+            self.custom_op = P.Custom(python_add_mul, lambda x: x[:-1], lambda x: x,
+                                      func_type="pyfunc",
+                                      bprop=bprob)
+            self.custom_op.shard(in_layout, out_layout)
+            self.relu = P.ReLU()
+
+        def construct(self, x):
+            x = self.matmul(x, self.matmul_weight)
+            x = self.relu(x)
+            out = self.custom_op(x)
+            out = self.relu(out)
+            return out
+
+    x = Tensor(np.random.rand(8, 1).astype(np.float32))
+
+    context.reset_auto_parallel_context()
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, dataset_strategy="full_batch")
+    layout = Layout((4, 2), ("dp", "mp"))
+    in_layout = (layout("dp", "None"),)
+    out_layout = (layout("dp"),)
+    parallel_net = Net(in_layout, out_layout)
+    phase = compile_net(parallel_net, x)
+    validator = ParallelValidator(parallel_net, phase)
+    assert validator.check_node_inputs_has('Custom-0', ['AllGather-0'])
 
 
 def test_custom_op_one_scalar():

@@ -70,6 +70,7 @@ class CustomInfo : public SelfDefineShardInfo {
 
  protected:
   Status CheckInputLayout() override;
+  Status GetAttrs() override;
 };
 
 }  // namespace parallel

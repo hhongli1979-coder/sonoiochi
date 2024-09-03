@@ -151,27 +151,39 @@ bool HasBackward(const FuncGraphPtr &root) {
   return false;
 }
 
-TensorInfo GetInputsTensorInfo(const std::pair<AnfNodePtr, int64_t> &param_info) {
+std::vector<TensorInfo> GetInputsTensorInfo(const std::pair<AnfNodePtr, int64_t> &param_info) {
   auto user_cnode = param_info.first->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(user_cnode);
   auto user_input_index = param_info.second;
   OperatorInfoPtr op_info = user_cnode->user_data<OperatorInfo>();
   MS_EXCEPTION_IF_NULL(op_info);
 
-  TensorInfo tensor_info;
+  std::vector<TensorInfo> tensor_info_vector;
   if (IsPrimitiveCNode(user_cnode, prim::kPrimSend)) {
     auto param_index = IntToSize(GetValue<int>(user_cnode->GetPrimalAttr(PARAM_INDEX)));
-    tensor_info = op_info->inputs_tensor_info()[param_index];
+    auto tensor_info = op_info->inputs_tensor_info()[param_index];
+    tensor_info_vector.push_back(tensor_info);
   } else {
-    size_t input_tensor_info_size = op_info->inputs_tensor_info().size();
-    if (SizeToLong(input_tensor_info_size) <= user_input_index - 1) {
-      MS_LOG_WITH_NODE(EXCEPTION, user_cnode)
-        << op_info->name() << ": the size of inputs tensor info is " << input_tensor_info_size << ", but the index is "
-        << (user_input_index - 1);
+    if (op_info->inputs_tensor_info_new().empty()) {
+      size_t input_tensor_info_size = op_info->inputs_tensor_info().size();
+      if (SizeToLong(input_tensor_info_size) <= user_input_index - 1) {
+        MS_LOG_WITH_NODE(EXCEPTION, user_cnode)
+          << op_info->name() << ": the size of inputs tensor info is " << input_tensor_info_size
+          << ", but the index is " << (user_input_index - 1);
+      }
+      auto tensor_info = op_info->inputs_tensor_info()[LongToSize(user_input_index - 1)];
+      tensor_info_vector.push_back(tensor_info);
+    } else {
+      size_t input_tensor_info_size = op_info->inputs_tensor_info_new().size();
+      if (SizeToLong(input_tensor_info_size) <= user_input_index - 1) {
+        MS_LOG_WITH_NODE(EXCEPTION, user_cnode)
+          << op_info->name() << ": the size of inputs tensor info is " << input_tensor_info_size
+          << ", but the index is " << (user_input_index - 1);
+      }
+      tensor_info_vector = op_info->inputs_tensor_info_new()[LongToSize(user_input_index - 1)]->GetAllElements();
     }
-    tensor_info = op_info->inputs_tensor_info()[LongToSize(user_input_index - 1)];
   }
-  return tensor_info;
+  return tensor_info_vector;
 }
 
 static bool IsRealKernelNode(const AnfNodePtr &node) {
@@ -250,6 +262,85 @@ static bool IsWhileGraph(const FuncGraphPtr &cur_fg, const FuncGraphPtr &fg) {
   return false;
 }
 
+static RankList GetDevListByTensorMapValue(DeviceMatrix dev_matrix, int64_t tensor_map_value, size_t dev_matrix_size) {
+  RankList rank_list;
+  if (tensor_map_value >= SizeToLong(dev_matrix_size) || tensor_map_value < MAP_NONE) {
+    MS_LOG(ERROR) << "The size of dev_matrix is " << dev_matrix_size << ", but the tensor map value is "
+                  << tensor_map_value;
+    return rank_list;
+  }
+
+  if (tensor_map_value == MAP_NONE) {
+    rank_list.push_back(g_device_manager->global_rank());
+    return rank_list;
+  }
+
+  uint64_t dim = dev_matrix_size - LongToSize(tensor_map_value) - 1;
+  if (dev_matrix.GetDevicesAlongDim(dim, &rank_list) != SUCCESS) {
+    MS_LOG(ERROR) << "Get devices along dim failed";
+  }
+
+  return rank_list;
+}
+
+static bool IsSameTensorLayout(const TensorLayout &a, const TensorLayout &b) {
+  if (!a.IsSameTensorShape(b)) {
+    return false;
+  }
+  if (a.IsSameDeviceArrangement(b) && a.IsSameTensorMap(b)) {
+    return true;
+  }
+
+  Shape a_tensor_map = a.tensor_map().array();
+  Shape b_tensor_map = b.tensor_map().array();
+  if (a_tensor_map.size() != b_tensor_map.size()) {
+    return false;
+  }
+
+  CheckGlobalDeviceManager();
+  int64_t rank = g_device_manager->global_rank();
+  DeviceMatrix a_dev_matrix(rank, g_device_manager->GetDeviceListInThisStage(), a.device_arrangement().array());
+  DeviceMatrix b_dev_matrix(rank, g_device_manager->GetDeviceListInThisStage(), b.device_arrangement().array());
+  size_t a_dev_mat_size = a.device_arrangement().array().size();
+  size_t b_dev_mat_size = b.device_arrangement().array().size();
+
+  for (size_t i = 0; i < a_tensor_map.size(); ++i) {
+    if (a_tensor_map[i] == MAP_NONE && b_tensor_map[i] == MAP_NONE) {
+      continue;
+    }
+
+    RankList a_dev_list_by_dim = GetDevListByTensorMapValue(a_dev_matrix, a_tensor_map[i], a_dev_mat_size);
+    RankList b_dev_list_by_dim = GetDevListByTensorMapValue(b_dev_matrix, b_tensor_map[i], b_dev_mat_size);
+    if (a_dev_list_by_dim.empty() || b_dev_list_by_dim.empty()) {
+      MS_LOG(EXCEPTION) << "Can not get device list by tensor map value, these layouts are " << a.ToString()
+                        << std::endl
+                        << " and " << b.ToString();
+    }
+
+    if (a_dev_list_by_dim != b_dev_list_by_dim) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+bool IsSameTensorInfo(const std::vector<TensorInfo> &a, const std::vector<TensorInfo> &b) {
+  if (a.size() != b.size()) {
+    MS_LOG(ERROR) << "The size of tensor info is different, they are " << a.size() << " and " << b.size()
+                  << ", which means that one input is tuple, but another input is not";
+    return false;
+  }
+  for (size_t i = 0; i < a.size(); ++i) {
+    if (!IsSameTensorLayout(a[i].tensor_layout(), b[i].tensor_layout())) {
+      MS_LOG(ERROR) << "The " << i << "th tensor layout is different, they are " << a[i].tensor_layout().ToString()
+                    << " and " << b[i].tensor_layout().ToString();
+      return false;
+    }
+  }
+  return true;
+}
+
 std::pair<AnfNodePtr, int> CheckMakeTupleSplit(const AnfNodePtr &node, const FuncGraphManagerPtr &manager) {
   auto node_users = manager->node_users()[node];
   if (node_users.size() == 1) {
@@ -257,7 +348,7 @@ std::pair<AnfNodePtr, int> CheckMakeTupleSplit(const AnfNodePtr &node, const Fun
   }
 
   bool is_first_tensor_info = true;
-  TensorInfo first_tensor_info;
+  std::vector<TensorInfo> first_tensor_info;
   AnfNodePtr first_node;
   int corresponding_input_pos;
   for (auto &node_user : node_users) {
@@ -274,7 +365,7 @@ std::pair<AnfNodePtr, int> CheckMakeTupleSplit(const AnfNodePtr &node, const Fun
       corresponding_input_pos = node_user.second;
       continue;
     }
-    if (first_tensor_info == tensor_info) {
+    if (IsSameTensorInfo(first_tensor_info, tensor_info)) {
       continue;
     } else {
       MS_LOG_WITH_NODE(EXCEPTION, node) << "The node: " << node->DebugString()
@@ -474,7 +565,7 @@ std::vector<std::pair<AnfNodePtr, int>> NextNodeUsers(const AnfNodePtr &node) {
         return false;
       }
       auto tensor_info = GetInputsTensorInfo(pair);
-      return !tensor_info.tensor_layout().IsInterleavedParallel();
+      return !tensor_info[0].tensor_layout().IsInterleavedParallel();
     });
   }
   return node_set;
@@ -624,6 +715,7 @@ Shapes GetNodeShape(const AnfNodePtr &node) {
     MS_LOG_WITH_NODE(EXCEPTION, node) << "GetNodeShape: " << node->ToString() << " shape_ptr is nullptr, full name is "
                                       << node->fullname_with_scope();
   }
+  MS_LOG(DEBUG) << "For node " << node->DebugString() << ", its base_shape_ptr is " << base_shape_ptr->ToString();
   auto tuple_shape_ptr = dyn_cast<abstract::SequenceShape>(base_shape_ptr);
   if (tuple_shape_ptr != nullptr) {
     if (tuple_shape_ptr->size() == 0) {
@@ -1426,6 +1518,7 @@ std::pair<std::vector<Shapes>, std::vector<Symbols>> ExtractShapeAndSymbol(const
   const int min_size = 2;
   size_t inputs_size = all_inputs.size();
   for (size_t i = 1; i < inputs_size; ++i) {
+    MS_LOG(DEBUG) << "extract " << i << "th shape for node " << node->DebugString();
     Shapes input_shapes;
     Symbols input_symbols;
     AnfNodePtr input = all_inputs[i];
@@ -1460,6 +1553,7 @@ std::pair<std::vector<Shapes>, std::vector<Symbols>> ExtractShapeAndSymbol(const
         input_symbols = GetNodeSymbol(input);
       }
     } else {
+      MS_LOG(DEBUG) << "Shape is not extracted";
       continue;
     }
     if (input_shapes.size() != 1) {
@@ -1471,6 +1565,7 @@ std::pair<std::vector<Shapes>, std::vector<Symbols>> ExtractShapeAndSymbol(const
         MS_LOG_WITH_NODE(EXCEPTION, input) << "ExtractShape: Get input shape failed";
       }
     }
+    MS_LOG(DEBUG) << "Shape is " << input_shapes[0];
     shape_inputs.push_back(input_shapes[0]);
     symbol_inputs.push_back(input_symbols[0]);
   }
