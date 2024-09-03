@@ -15,6 +15,7 @@
 """Transform distributed safetensors"""
 from __future__ import absolute_import
 
+import json
 import os
 import time
 import glob
@@ -721,7 +722,7 @@ def _transform_parallel_safetensor(rank_id, param_total_dict, param_attr_dict, s
     device_num = -1
     param_total_dict_keys = list(param_total_dict.keys()) if param_total_dict_keys is None else param_total_dict_keys
     for param_name in param_total_dict_keys:
-        tensor_shape = list(param_total_dict[param_name].values())[0].shape
+        tensor_shape = next(iter(param_total_dict[param_name].values())).get_shape()
         from_dev_matrix = [1]
         from_tensor_map = [-1] * len(tensor_shape)
         from_opt_shard_step = 0
@@ -787,5 +788,50 @@ def _transform_parallel_safetensor(rank_id, param_total_dict, param_attr_dict, s
     return transform_param_dict
 
 
+def load_parallel_checkpoint(total_safetensors_dir, dst_strategy_file, dst_safetensors_dir, rank_id=0, net=None):
+    """
+    Transform distributed checkpoint from source sharding strategy to destination sharding strategy by rank.
+    """
+    _make_dir(dst_safetensors_dir, "path")
+    file_list = os.listdir(total_safetensors_dir)
+    json_files = [file for file in file_list if file.endswith('.json')]
+    if len(json_files) != 1:
+        raise ValueError(f"For 'load_parallel_checkpoint', the number of json files in 'total_safetensors_dir' "
+                         f"must be 1, but got {len(json_files)}.")
+    param_name_json = os.path.join(total_safetensors_dir, json_files[0])
+    with open(param_name_json, 'r') as f:
+        param_name_map = json.load(f)
+
+    if not isinstance(rank_id, int):
+        raise TypeError("The rank_id should be a int.")
+    src_strategy_file = None
+    param_total_dict = defaultdict(dict)
+    param_attr_dict = defaultdict(dict)
+    param_type_dict = defaultdict(dict)
+
+    src_strategy_list, dst_strategy_list = _extract_src_dst_layout_map(rank_id, src_strategy_file, dst_strategy_file)
+
+    dst_stage_device_num = np.prod(dst_strategy_list.get(list(dst_strategy_list.keys())[0])[0]) if dst_strategy_list \
+                                                                                                   is not None else 1
+    param_list = dst_strategy_list.keys()
+    for param_name in param_list:
+        if param_name not in param_name_map:
+            continue
+        file_name = os.path.join(total_safetensors_dir, param_name_map[param_name])
+        with safe_open(file_name, framework="np") as f:
+            output = f.get_slice(param_name)
+            src_rank = 0
+            param_total_dict[param_name][src_rank] = output
+            param_attr_dict[param_name][src_rank] = (True, False)
+            local_rank_id = rank_id % dst_stage_device_num
+    transform_param_dict = _transform_parallel_safetensor(local_rank_id, param_total_dict,
+                                                          param_attr_dict, src_strategy_list, dst_strategy_list)
+    if net is not None:
+        param_not_load, ckpt_not_load = ms.load_param_into_net(net, transform_param_dict)
+        return param_not_load, ckpt_not_load
+    else:
+        save_file(transform_param_dict, os.path.join(dst_safetensors_dir, "rank{rank_id}.safetensors"))
+
+
 __all__ = ["_transform_safetensors", "transform_safetensors_by_stage",
-           "transform_safetensors_by_rank", "ckpt_to_safetensors", "safetensors_to_ckpt"]
+           "transform_safetensors_by_rank", "ckpt_to_safetensors", "safetensors_to_ckpt", "load_parallel_checkpoint"]

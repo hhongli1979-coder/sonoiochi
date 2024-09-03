@@ -591,7 +591,7 @@ def _apply_operator(operator_name):
             The data of tensor after apply operator.
         """
         if not isinstance(numpy_data, np.ndarray):
-            raise TypeError("The data should be a numpy.ndarray.")
+            numpy_data = numpy_data[:]
         _check_operator(reshape_op)
         return np.reshape(numpy_data, reshape_op[1])
 
@@ -629,8 +629,6 @@ def _apply_operator(operator_name):
         Returns:
             The data of tensor after apply operator.
         """
-        if not isinstance(numpy_data, np.ndarray):
-            raise TypeError("The data should be a numpy.ndarray.")
         _check_operator(slice_op)
         if len(slice_op[1]) % 3 != 0:
             raise ValueError("The slice operator information is wrong.")
