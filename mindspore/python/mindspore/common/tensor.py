@@ -143,6 +143,8 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             Default: ``False`` .
         const_arg (bool): Whether the tensor is a constant when it is used for the argument of a network.
             Default: ``False`` .
+        device(str): It is used to specify the device where the tensor is stored. Only ``"CPU"`` is supported.
+            Default: ``None`` .
 
     Outputs:
         Tensor.
@@ -205,7 +207,8 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
     """
     delta_seed = 0
 
-    def __init__(self, input_data=None, dtype=None, shape=None, init=None, internal=False, const_arg=False):
+    def __init__(self, input_data=None, dtype=None, shape=None, init=None, internal=False, const_arg=False,
+                 device=None):
         self.init_finished = False
         if isinstance(input_data, (Tensor, Tensor_)) and dtype is not None:
             logger.info("It is suggested to use 'Tensor.astype()' to convert the dtype of a Tensor.")
@@ -263,6 +266,9 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
                     else:
                         Tensor_.__init__(self, input_data)
                     validator.check_value_type('const_arg', const_arg, bool, 'Tensor')
+
+        if device is not None and device != "CPU":
+            raise ValueError(f"Only 'CPU' is supported for device, but got ${device}.")
 
         self.const_arg = const_arg
         self.virtual_flag = False
@@ -746,6 +752,22 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         if self.ndim <= 1:
             return self
         return self.transpose()
+
+
+    @property
+    def device(self):
+        """
+        Return the current tensor storage location
+        Examples:
+            >>> from mindspore import Tensor, Parameter
+            >>> import numpy as np
+            >>> x = Tensor(np.array([[1, 2], [3, 4]], dtype=np.float32))
+            >>> y = x.move_to("CPU")
+            >>> print(y.device)
+            "CPU"
+        """
+        return self._device
+
 
     @staticmethod
     def from_numpy(array):
@@ -4731,7 +4753,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         Copy Tensor to target device synchronously or asynchronously, default synchronously. only support PyNative mode.
 
         Args:
-            to (str): a string type value, one of ``"Ascend"``, ``"GPU"``, ``"CPU"``.
+            to (str): a string type value, one of ``"NPU"``, ``"GPU"``, ``"CPU"``.
             blocking (bool): a bool type value, using synchronous copy or asynchronous copy.
                 Default: ``True`` , synchronous copy.
 
@@ -4740,7 +4762,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
         Raises:
             ValueError: If the type of `blocking` is not bool type.
-            ValueError: If the value of `to` is not one of ``"Ascend"``, ``"GPU"``, ``"CPU"``.
+            ValueError: If the value of `to` is not one of ``"NPU"``, ``"GPU"``, ``"CPU"``.
             ValueError: If the run mode is not PyNative mode.
 
         Supported Platforms:
@@ -4752,6 +4774,13 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             >>> x = ms.Tensor([1, 2, 3], ms.int64)
             >>> new_tensor = x.move_to("CPU")
         """
+        if to == "Ascend":
+            to = "Npu"
+            logger.warning("'Ascend' is deprecated and will be removed in future version. "
+                           "For 'Tensor.move_to', please set the argument 'to' "
+                           "to 'CPU', 'GPU' or 'NPU',if you set it to 'Ascend', it will be automatically "
+                           "changed to 'NPU'.")
+
         if not isinstance(blocking, bool):
             raise ValueError(f"The type of 'blocking' must be bool, but got {blocking}")
         if to not in ("Ascend", "GPU", "CPU"):
@@ -4759,7 +4788,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         mode = context.get_context("mode")
         if mode != context.PYNATIVE_MODE:
             raise ValueError(f"The method of 'move_to' only supported in pynative mode, but got: {mode}.")
-        return Tensor(Tensor_.move_to(self, to, blocking))
+        return Tensor(Tensor_.move_to(self, to, blocking), device="CPU" if to == "CPU" else None)
 
 
     def _offload(self):
