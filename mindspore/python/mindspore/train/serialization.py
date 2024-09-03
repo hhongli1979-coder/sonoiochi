@@ -20,6 +20,7 @@ from __future__ import division
 import binascii
 import json
 import os
+import re
 import shutil
 import stat
 from threading import RLock
@@ -138,40 +139,37 @@ def _get_cur_rank_dp(parameter_layout_dict):
 
 def get_ckpt_path_with_strategy(cur_ckpt_path, cur_strategy_path):
     """
-    Find ckpt file path of current rank id. If file path not exist, will try to find path from backup rank.
+    Find available checkpoint file path from all backup checkpoint files of current rank.
+    It suppose that checkpoint path contains substring 'rank_{rank_id}' which is used to
+    distinguish between different path.If cur_ckpt_path doesn't have 'rank_{rank_id}' substring, will return
+    cur_ckpt_path itself when cur_ckpt_path is exist, otherwise return None.
 
     Note:
        This API must be called after the communication is initialized because the cluster information
        needs to be obtained internally.
 
     Args:
-        cur_ckpt_path (str): the checkpoint file which cur rank needs.
+        cur_ckpt_path (str): the checkpoint file path which cur rank needs.
         cur_strategy_path (str): strategy file path for current rank.
 
     Returns:
-        String, if found, return checkpoint file path.
-        None, if not found file path, return None.
+        - new_ckpt_file (String), if found available checkpoint file , return it.
+        - None, if not found available checkpoint, return None.
 
     Examples:
-        >>> import numpy as np
-        >>> from mindspore import nn
-        >>> from mindspore.train import Model, TFTRegister
-        >>> from mindspore import dataset as ds
+        >>> from mindspore import get_ckpt_path_with_strategy
         >>> ms.set_context(mode=ms.GRAPH_MODE)
         >>> ms.set_auto_parallel_context(parallel_mode=ms.ParallelMode.DATA_PARALLEL, gradients_mean=True)
         >>> init()
         >>> ckpt_file= "./rank_5/iteration-1_40.ckpt"
         >>> strategy_file = "./src_pipeline_strategys/src_strategy_5.ckpt"
-        >>> ckpt_file_new = get_ckpt_path_with_strategy(5, ckpt_file, stragegy_file, net)
+        >>> ckpt_file_new = get_ckpt_path_with_strategy(ckpt_file, stragegy_file)
         >>> print(ckpt_file_new)
     """
-    if os.path.isfile(cur_ckpt_path):
-        return cur_ckpt_path
-
     dp = _get_cur_rank_dp(cur_strategy_path)
-    cur_rank = get_rank()
+    pattern = r'rank_\d+'
     for i in dp:
-        new_ckpt_path = cur_ckpt_path.replace(f"rank_{cur_rank}", f"rank_{str(i)}")
+        new_ckpt_path = re.sub(pattern, f"rank_{str(i)}", cur_ckpt_path)
         if not os.path.isfile(new_ckpt_path):
             continue
         return new_ckpt_path
