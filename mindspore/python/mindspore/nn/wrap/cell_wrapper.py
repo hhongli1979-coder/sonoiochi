@@ -415,9 +415,9 @@ class TrainOneStepCell(Cell):
                 group = server_group_name
             self.grad_reducer = DistributedGradReducer(self.weights, self.mean, self.degree, group=group)
         self._get_attr_from_cell(network)
-        self.graceful_exit = ExitByRequest()
         self.use_graceful_exit = os.environ.get("MS_ENABLE_GRACEFUL_EXIT") == "1"
         if self.use_graceful_exit:
+            self.graceful_exit = ExitByRequest()
             self.exit_param = Parameter(Tensor(False, mstype.bool_), name="graceful_exit")  # update by reduce value
             self.init_param = Parameter(Tensor([0], mstype.int32), name="graceful_init")  # update by config file
 
