@@ -20,7 +20,7 @@ from mindspore._c_expression import LlmBoostBinder
 from mindspore.experimental.llm_boost.register import LlmBoostRegister, LlmBoostType
 
 
-@LlmBoostRegister.register(LlmBoostType.DEFAULT, "Llama")
+@LlmBoostRegister.register(LlmBoostType.BUILDIN, "Llama")
 class LlamaBoost(AtbBoostBase):
     """LlamaBoost class"""
 
