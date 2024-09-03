@@ -335,9 +335,10 @@ void KernelGraph::CreateKernelInfoFromNewParameter(const CNodePtr &cnode) const 
 
 void KernelGraph::ResetAssignInputFeatureMapFlag(const CNodePtr &cnode) const {
   if (kOpAssignKernelNameList.find(common::AnfAlgo::GetCNodeName(cnode)) == kOpAssignKernelNameList.end()) {
-    MS_LOG(EXCEPTION) << "Only supported to change the node [Assign , AssignSub, AssignAdd] node's input feature map "
-                         "flag but got the node :"
-                      << cnode->DebugString();
+    MS_LOG_WITH_NODE(EXCEPTION, cnode)
+      << "Only supported to change the node [Assign , AssignSub, AssignAdd] node's input feature map "
+         "flag but got the node :"
+      << cnode->DebugString();
   }
   auto input_node = common::AnfAlgo::GetInputNode(cnode, 0);
   MS_EXCEPTION_IF_NULL(input_node);
@@ -1181,6 +1182,12 @@ void KernelGraph::CacheGraphOutputToFrontNodeWithIndex(const AnfNodePtrList &bac
   }
 }
 
+bool IsTupleGetItemOutputDynamicSequence(const CNodePtr &get_item, size_t index) {
+  return index == 0 && get_item != nullptr && get_item->abstract() != nullptr &&
+         get_item->abstract()->isa<abstract::AbstractSequence>() &&
+         get_item->abstract()->cast<abstract::AbstractSequencePtr>()->dynamic_len();
+}
+
 kernel::KernelObjectType GetTupleGetItemOutputKernelObjectType(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   auto tuple_get_item = node->cast<CNodePtr>();
@@ -1207,6 +1214,9 @@ kernel::KernelObjectType GetTupleGetItemOutputKernelObjectType(const AnfNodePtr 
       const auto &sequence_abstract = input_node->abstract()->cast<abstract::AbstractSequencePtr>();
       MS_EXCEPTION_IF_NULL(sequence_abstract);
       if (sequence_abstract->dynamic_len()) {
+        if (IsTupleGetItemOutputDynamicSequence(tuple_get_item, output_idx)) {
+          return KernelObjectType::TUPLE;
+        }
         MS_EXCEPTION_IF_NULL(sequence_abstract->dynamic_len_element_abs());
         return kernel::TypeIdToKernelObjectType(
           AnfAlgo::GetAbstractObjectType(sequence_abstract->dynamic_len_element_abs()));
@@ -1215,9 +1225,9 @@ kernel::KernelObjectType GetTupleGetItemOutputKernelObjectType(const AnfNodePtr 
           return kernel::TypeIdToKernelObjectType(
             AnfAlgo::GetAbstractObjectType(sequence_abstract->elements()[output_idx]));
         } else {
-          MS_LOG(EXCEPTION) << "Invalid index:" << output_idx << " for abstract:" << sequence_abstract->ToString()
-                            << " in node:" << input_node->fullname_with_scope()
-                            << " real node:" << node->fullname_with_scope();
+          MS_LOG_WITH_NODE(EXCEPTION, input_node)
+            << "Invalid index:" << output_idx << " for abstract:" << sequence_abstract->ToString()
+            << " in node:" << input_node->fullname_with_scope() << " real node:" << node->fullname_with_scope();
         }
       }
     }
@@ -1484,8 +1494,8 @@ std::vector<abstract::AbstractBasePtr> FetchInputAbstracts(const CNodePtr &cnode
     MS_EXCEPTION_IF_NULL(input);
     const auto &abstract = input->abstract();
     if (abstract == nullptr) {
-      MS_LOG(EXCEPTION) << "Invalid abstract for input:" << input->DebugString()
-                        << " for node:" << cnode->fullname_with_scope() << " input index:" << i;
+      MS_LOG_WITH_NODE(EXCEPTION, input) << "Invalid abstract for input:" << input->DebugString()
+                                         << " for node:" << cnode->fullname_with_scope() << " input index:" << i;
     }
     MS_LOG(DEBUG) << "Add abstract:" << abstract->ToString() << " for input:" << input->DebugString();
     abstracts.emplace_back(abstract);
@@ -1517,8 +1527,8 @@ void KernelGraph::InferType() {
     MS_EXCEPTION_IF_NULL(primitive);
     auto abstract_opt = abstract::TryInferAbstract(primitive, abstracts);
     if (!abstract_opt.has_value()) {
-      MS_LOG(EXCEPTION) << "Failed to infer for primitive:" << primitive->ToString()
-                        << " in node:" << cnode->fullname_with_scope();
+      MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Failed to infer for primitive:" << primitive->ToString()
+                                         << " in node:" << cnode->fullname_with_scope();
     }
     auto abstract = abstract_opt.value();
     MS_LOG(INFO) << "Set abstract:" << abstract->ToString() << " for node:" << cnode->DebugString();

@@ -206,6 +206,12 @@ std::vector<DeviceMemPtr> DynamicMemPoolBestFit::AllocContinuousTensorMem(const 
     mem_block->update_border_addr(mem_buf->device_addr_, AddressOffset(mem_buf->device_addr_, mem_buf->size_));
     device_addr_list.emplace_back(buf_addr);
     buf_addr = AddressOffset(buf_addr, i);
+    if (device::tracker::MemTrackerManager::GetInstance().IsEnabled()) {
+      if (continuous_mem_buf->device_addr_ != device_addr)
+        device::tracker::CALL_MEMORY_TRACKER(AllocMemBlock, continuous_mem_buf->device_addr_, i, GetMemoryPoolType(),
+                                             ActualPeakStatistics(), TotalUsedMemStatistics(), TotalMemStatistics(),
+                                             stream_id);
+    }
   }
   // Update the size of the last memory buf.
   continuous_mem_buf->size_ += rest_size;
@@ -823,13 +829,14 @@ void DynamicMemPoolBestFit::KeepTensorMemByAddr(const DeviceMemPtr &device_addr,
   MS_EXCEPTION_IF_NULL(device_addr);
   // Fetch the memblock and membuf by the device address.
   auto [mem_block, mem_buf, mem_mng] = FindByKeepAddr(device_addr);
+  MS_EXCEPTION_IF_NULL(mem_block);
+  MS_EXCEPTION_IF_NULL(mem_buf);
+  MS_EXCEPTION_IF_NULL(mem_mng);
   if (device::tracker::MemTrackerManager::GetInstance().IsEnabled()) {
     device::tracker::CALL_MEMORY_TRACKER(AllocMemBlock, device_addr, size, GetMemoryPoolType(), ActualPeakStatistics(),
                                          TotalUsedMemStatistics(), TotalMemStatistics(), mem_block->stream_id_);
   }
-  MS_EXCEPTION_IF_NULL(mem_block);
-  MS_EXCEPTION_IF_NULL(mem_buf);
-  MS_EXCEPTION_IF_NULL(mem_mng);
+
   if (mem_buf->status_ != DynamicMemBufStatus::kMemBufIdle) {
     DumpDynamicMemPoolDebugInfo();
     MS_LOG(EXCEPTION) << "The membuf status isn't idle for addr:" << device_addr << ", size:" << size

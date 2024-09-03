@@ -51,7 +51,7 @@ def _check_input_data_type(input_data):
                     np.float16, np.float32, np.float64, np.bool_, np.str_, np.complex64, np.complex128)
     if isinstance(input_data, np.ndarray) and input_data.dtype not in valid_dtypes and \
             input_data.dtype.kind != 'U' and input_data.dtype.kind != 'S' and \
-            input_data.dtype.kind != 'T':  # Support dtype np.str_ and npy_bfloat16
+            not (input_data.dtype.kind == 'V' and input_data.dtype.char == 'E'):  # Support np.str_ and np.bfloat16
         new_line = '\n'
         for index, x in np.ndenumerate(input_data):
             if np.array(x).dtype not in valid_dtypes:
@@ -89,7 +89,7 @@ def tensor(input_data=None, dtype=None, shape=None, init=None, internal=False, c
 
     The difference between it and the Tensor class is that it adds
     `Annotation
-    <https://www.mindspore.cn/docs/en/master/design/dynamic_graph_and_static_graph.html?#annotation-type>`_
+    <https://www.mindspore.cn/docs/en/master/model_train/program_form/static_graph.html#annotation-type>`_
     which can prevent the generation of AnyType compared to the Tensor class.
 
     The arguments and return values are the same as the Tensor class. Also see: :class:`mindspore.Tensor`.
@@ -143,6 +143,8 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             Default: ``False`` .
         const_arg (bool): Whether the tensor is a constant when it is used for the argument of a network.
             Default: ``False`` .
+        device(str): This parameter is reserved and does not need to be configured.
+            Default: ``None`` .
 
     Outputs:
         Tensor.
@@ -205,7 +207,8 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
     """
     delta_seed = 0
 
-    def __init__(self, input_data=None, dtype=None, shape=None, init=None, internal=False, const_arg=False):
+    def __init__(self, input_data=None, dtype=None, shape=None, init=None, internal=False, const_arg=False,
+                 device=None):
         self.init_finished = False
         if isinstance(input_data, (Tensor, Tensor_)) and dtype is not None:
             logger.info("It is suggested to use 'Tensor.astype()' to convert the dtype of a Tensor.")
@@ -263,6 +266,9 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
                     else:
                         Tensor_.__init__(self, input_data)
                     validator.check_value_type('const_arg', const_arg, bool, 'Tensor')
+
+        if device is not None and device != "CPU":
+            raise ValueError(f"Only 'CPU' is supported for device, but got ${device}.")
 
         self.const_arg = const_arg
         self.virtual_flag = False
@@ -2409,9 +2415,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
         Args:
             src (Tensor): the source tensor to copy from.
-            non_blocking (bool): if True and this copy is between CPU and NPU,
-                the copy may occur asynchronously with respect to the host.
-                For other cases, this argument has no effect.
+            non_blocking (bool): no effect currently.
 
         Returns:
             Return self Tensor.
@@ -3251,10 +3255,10 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
     def uniform(self, from_=0., to=1., generator=None):
         r"""
-        Generates random numbers in the half-open interval [from_, to).
+        Generates random numbers in the half-open interval [from\_, to).
 
         Args:
-            from_ (number): The lower bound of the interval.
+            from\_ (number): The lower bound of the interval.
             to (number): The upper bound of the interval.
             generator (Generator, optional): The random seed. Default: None.
 
@@ -4792,7 +4796,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         mode = context.get_context("mode")
         if mode != context.PYNATIVE_MODE:
             raise ValueError(f"The method of 'move_to' only supported in pynative mode, but got: {mode}.")
-        return Tensor(Tensor_.move_to(self, to, blocking))
+        return Tensor(Tensor_.move_to(self, to, blocking), device="CPU" if to == "CPU" else None)
 
 
     def _offload(self):

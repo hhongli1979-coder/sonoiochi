@@ -310,7 +310,8 @@ KernelWithIndex VisitKernelWithReturnTypeForTupleGetItem(const AnfNodePtr &anf_n
     return common::AnfAlgo::VisitKernelWithReturnType(make_tuple_inputs[make_tuple_input_index], index, skip_nop_node,
                                                       return_types);
   }
-  if (common::AnfAlgo::IsCallNode(item_with_index_tmp.first) || item_with_index_tmp.first->isa<Parameter>()) {
+  if (common::AnfAlgo::IsCallNode(item_with_index_tmp.first) || item_with_index_tmp.first->isa<Parameter>() ||
+      IsPrimitiveCNode(item_with_index_tmp.first, prim::kPrimBpropCut)) {
     size_t real_index = item_with_index_tmp.second;
     if (abs == nullptr) {
       abs = item_with_index_tmp.first->abstract();
@@ -1242,7 +1243,7 @@ bool AnfAlgo::IsCommunicationOp(const AnfNodePtr &node) {
     kAllReduceOpName,       kAllGatherOpName,       kBroadcastOpName, kReduceScatterOpName,     kSendOpName,
     kReceiveOpName,         kAlltoAllOpName,        kAllToAllOpName,  kAllToAllvOpName,         kMuxReceiveOpName,
     kMuxSendOpName,         kReduceOpName,          kBarrierOpName,   kCollectiveScatterOpName, kCollectiveGatherOpName,
-    kMatMulAllReduceOpName, kBatchISendIRecvOpName, kAlltoAllVOpName};
+    kMatMulAllReduceOpName, kBatchISendIRecvOpName, kAlltoAllVOpName, kAlltoAllVGEOpName};
   MS_EXCEPTION_IF_NULL(node);
   if (!node->isa<CNode>()) {
     return false;
@@ -2383,6 +2384,9 @@ bool AnfAlgo::IsTypeTransformOp(const std::string &op_name) {
 abstract::BaseShapePtr AnfAlgo::GetDynamicSequenceShape(const AnfNodePtr &node, size_t output_idx) {
   MS_EXCEPTION_IF_NULL(node);
   abstract::AbstractSequencePtr sequence_abs = nullptr;
+  if (node->abstract() == nullptr) {
+    MS_LOG(INTERNAL_EXCEPTION) << "Empty abstract in node:" << node->DebugString() << " for dynamic sequence shape.";
+  }
   if (node->Shape() == nullptr || (!node->Shape()->isa<abstract::DynamicSequenceShape>())) {
     MS_LOG(INFO) << "node:" << node->fullname_with_scope() << " index:" << output_idx
                  << " abs:" << node->abstract()->ToString();
@@ -2404,9 +2408,6 @@ abstract::BaseShapePtr AnfAlgo::GetDynamicSequenceShape(const AnfNodePtr &node, 
     }
     sequence_abs = sub_abs->cast<abstract::AbstractSequencePtr>();
   } else {
-    if (node->abstract() == nullptr) {
-      MS_LOG(INTERNAL_EXCEPTION) << "Empty abstract in node:" << node->DebugString() << " for dynamic sequence shape.";
-    }
     if (!node->abstract()->isa<abstract::AbstractSequence>()) {
       MS_LOG(INTERNAL_EXCEPTION) << "Not sequence abstract in node:" << node->DebugString()
                                  << " for dynamic sequence shape.";

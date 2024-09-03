@@ -183,12 +183,26 @@ RankList FlashAttentionScoreInfo::GetSPRankList() {
   int64_t rank = g_device_manager->global_rank();
   DeviceMatrix dev_matrix(rank, stage_device_list_, dev_matrix_shape_);
   RankList group_devices;
-  int64_t seq_dim = SizeToLong(dev_matrix_shape_.size()) - dev_matrix_s1_dim_ - 1;
+  int64_t dev_matrix_s1_dim_real = dev_matrix_s1_dim_;
+  switch (input_layout_) {
+    case FASInputLayoutMode::BSH:
+      dev_matrix_s1_dim_real = inputs_tensor_map_[ops::kFlashAttentionScoreInputQueryIndex][1];
+      break;
+    case FASInputLayoutMode::SBH:
+      dev_matrix_s1_dim_real = inputs_tensor_map_[ops::kFlashAttentionScoreInputQueryIndex][0];
+      break;
+    case FASInputLayoutMode::BNSD:
+      dev_matrix_s1_dim_real = inputs_tensor_map_[ops::kFlashAttentionScoreInputQueryIndex][2];
+      break;
+    case FASInputLayoutMode::BSND:
+      dev_matrix_s1_dim_real = inputs_tensor_map_[ops::kFlashAttentionScoreInputQueryIndex][1];
+      break;
+    default:
+      break;
+  }
+  int64_t seq_dim = SizeToLong(dev_matrix_shape_.size()) - dev_matrix_s1_dim_real - 1;
   if (dev_matrix.GetDevicesAlongDim(seq_dim, &group_devices) != SUCCESS) {
     MS_LOG(ERROR) << name_ << " get group devices along dim " << seq_dim << " failed.";
-  }
-  if (repeated_calc_num_ > 1) {
-    MS_LOG(EXCEPTION) << "ring attention only support full split currently";
   }
   return group_devices;
 }
@@ -683,7 +697,7 @@ Status FlashAttentionScoreInfo::CheckInputInRingAttention() {
     MS_LOG(ERROR) << "Ring attention currently only supports sparse mode 0";
     return FAILED;
   }
-  if (keep_prob_ != 1.0) {
+  if (!common::IsFloatEqual(keep_prob_, 1.0)) {
     MS_LOG(ERROR) << "Ring attention currently only supports keep prob 1.0";
   }
   if (is_input_passed_[ops::kFlashAttentionScoreInputAttnMaskIndex] && (enable_flash_sp_ || enable_load_balance_)) {
@@ -997,6 +1011,9 @@ std::vector<int64_t> FlashAttentionScoreInfo::GetSplitIdAndRank() {
   DeviceMatrix dev_matrix(rank, stage_device_list_, dev_matrix_shape_);
   RankList group_devices;
   int64_t seq_dim = SizeToLong(dev_matrix_shape_.size()) - dev_matrix_s1_dim_ - 1;
+  if (repeated_calc_num_ > 1 && repeated_num_in_dev_matrix_right()) {
+    seq_dim -= 1;
+  }
   if (dev_matrix.GetDevicesAlongDim(seq_dim, &group_devices) != SUCCESS) {
     MS_LOG(ERROR) << name_ << " get group devices along dim " << seq_dim << " failed.";
   }
@@ -1292,6 +1309,7 @@ Status FlashAttentionScoreInfo::ComputeReplaceGraphForLoadBalance(const CNodePtr
   int64_t target_split_id = split_info[kIndex3];
   Group group;
   RankList swap_group_devices = {rank_id, target_rank_id};
+  std::sort(swap_group_devices.begin(), swap_group_devices.end());
   if (g_device_manager->CreateGroup(swap_group_devices, &group) != SUCCESS) {
     MS_LOG(ERROR) << "Create communication group for " << swap_group_devices << " failed";
     return FAILED;

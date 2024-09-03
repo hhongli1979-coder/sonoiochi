@@ -1575,6 +1575,7 @@ static std::shared_ptr<TensorLayout> FindParameterNextLayout(const AnfNodePtr &n
                     << MAX_RECURSIVE_DEPTH;
     return nullptr;
   }
+  MS_EXCEPTION_IF_NULL(node);
   FuncGraphManagerPtr manager = node->func_graph()->manager();
   MS_EXCEPTION_IF_NULL(manager);
   AnfNodeIndexSet node_set = manager->node_users()[node];
@@ -1617,6 +1618,7 @@ static std::shared_ptr<TensorLayout> FindParameterNextLayout(const AnfNodePtr &n
         continue;
       }
       StrategyPtr strategy = ExtractStrategy(attrs_temp[IN_STRATEGY]);
+      MS_EXCEPTION_IF_NULL(strategy);
       Strategies stra = strategy->GetInputDim();
       Dimensions input_strategy = stra.at(0);
 

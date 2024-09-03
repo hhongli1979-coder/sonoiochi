@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <set>
+
 #include "runtime/graph_scheduler/actor/data_prepare_actor.h"
 #include "runtime/graph_scheduler/actor/memory_manager_actor.h"
 #include "runtime/graph_scheduler/actor/kernel_actor.h"
@@ -100,6 +101,21 @@ device::StorageInfo GetStorageInfo(const TensorPtr &host_tensor, const DeviceTen
   return {offload_ptr, ""};
 }
 
+void SetStorageInfo(const TensorPtr &host_tensor, const DeviceTensorPtr &device_tensor,
+                    const DeviceContext *device_context, const AnfNodePtr &node) {
+  const auto storage_info = GetStorageInfo(host_tensor, device_tensor, device_context);
+  const auto hete_info = device_tensor->kernel_tensor()->heterogeneous_info();
+  const bool is_param_offload =
+    hete_info != nullptr && hete_info->need_alloc_hete_res_ != kernel::NeedAllocateHeteRes::NoNeedHeteRes;
+  if (!is_param_offload) {
+    device_tensor->SetStorageInfo(storage_info);
+  } else {
+    MS_LOG(INFO) << "No need sync for heterogeneous device tensor, node name: " << node->fullname_with_scope();
+    hete_info->host_ptr_ = storage_info.host_ptr_;
+    hete_info->file_name_ = storage_info.file_name_;
+  }
+}
+
 void UpdateTracker(const std::string &task_name, const AnfNodePtr &node, const std::string &graph_str,
                    device::tracker::MemType mem_type, const DeviceTensorPtr &device_tensor) {
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, task_name, node->fullname_with_scope(), graph_str);
@@ -171,7 +187,7 @@ void SyncTensorData(const TensorPtr &host_tensor, const DeviceTensorPtr &device_
       host_shape = real_host_tensor->shape();
     }
     if (taken_over_by_swap_manager) {
-      device_tensor->SetStorageInfo(GetStorageInfo(real_host_tensor, device_tensor, device_context));
+      SetStorageInfo(real_host_tensor, device_tensor, device_context, node);
     } else if (!device_tensor->SyncHostToDevice(host_shape, host_tensor_size, host_tensor_type,
                                                 real_host_tensor->device_info().host_format_,
                                                 real_host_tensor->data_ptr())) {
@@ -180,40 +196,6 @@ void SyncTensorData(const TensorPtr &host_tensor, const DeviceTensorPtr &device_
                                ", host tensor type: " + std::to_string(static_cast<int>(host_tensor_type)) +
                                ", device tensor size: " + std::to_string(device_tensor->GetSize());
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy, (*context), error_info);
-    }
-  }
-}
-
-void FetchContinuousMemoryInfo(const CNodePtr &node, std::vector<DeviceTensorPtr> *const addr_list,
-                               std::vector<size_t> *const size_list, size_t *const total_size, bool is_input) {
-  MS_EXCEPTION_IF_NULL(node);
-  MS_EXCEPTION_IF_NULL(addr_list);
-  MS_EXCEPTION_IF_NULL(size_list);
-  MS_EXCEPTION_IF_NULL(total_size);
-
-  (*addr_list).clear();
-  (*size_list).clear();
-  *total_size = 0;
-
-  if (is_input) {
-    const auto &intput_sizes = AnfAlgo::GetNodeInputSizeList(node);
-    for (size_t i = 0; i < intput_sizes.size(); ++i) {
-      const auto &device_tensor = AnfAlgo::GetPrevNodeMutableOutputAddr(node, i, false);
-      MS_EXCEPTION_IF_NULL(device_tensor);
-      *total_size += intput_sizes[i];
-      (void)size_list->emplace_back(intput_sizes[i]);
-      (void)addr_list->emplace_back(device_tensor);
-    }
-  } else {
-    const auto &kernel_mod = AnfAlgo::GetKernelMod(node);
-    MS_EXCEPTION_IF_NULL(kernel_mod);
-    const auto &output_sizes = kernel_mod->GetOutputSizeList();
-    for (size_t i = 0; i < output_sizes.size(); ++i) {
-      const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(node, i, false);
-      MS_EXCEPTION_IF_NULL(device_tensor);
-      *total_size += output_sizes[i];
-      (void)size_list->emplace_back(output_sizes[i]);
-      (void)addr_list->emplace_back(device_tensor);
     }
   }
 }
@@ -386,33 +368,6 @@ void DataPrepareActor::Init() {
       break;
     }
   }
-
-  for (auto &iter : continuous_memory_nodes_) {
-    size_t total_size = 0;
-    std::vector<size_t> size_list;
-    std::vector<DeviceTensorPtr> addr_list;
-    // Inputs need continuous memory.
-    if (iter.second.first) {
-      const auto &cnode = iter.first.first;
-      FetchContinuousMemoryInfo(cnode, &addr_list, &size_list, &total_size, true);
-      (void)continuous_memory_alloc_list_list_.emplace_back(addr_list);
-      (void)size_list_list_.emplace_back(size_list);
-      (void)stream_id_list_.emplace_back(kDefaultStreamIndex);
-      (void)total_size_list_.emplace_back(total_size);
-      (void)continuous_memory_device_contexts_.emplace_back(iter.first.second);
-    }
-
-    // Outputs need continuous memory.
-    if (iter.second.second) {
-      const auto &cnode = iter.first.first;
-      FetchContinuousMemoryInfo(cnode, &addr_list, &size_list, &total_size, false);
-      (void)continuous_memory_alloc_list_list_.emplace_back(addr_list);
-      (void)size_list_list_.emplace_back(size_list);
-      (void)stream_id_list_.emplace_back(kDefaultStreamIndex);
-      (void)total_size_list_.emplace_back(total_size);
-      (void)continuous_memory_device_contexts_.emplace_back(iter.first.second);
-    }
-  }
 }
 
 void DataPrepareActor::UpdateDynamicShapeAndSize(const AnfNodePtr &input_node, const TensorPtr &input_tensor) const {
@@ -581,12 +536,7 @@ void DataPrepareActor::PrepareData(const std::vector<std::vector<TensorPtr>> &in
   PROFILER_END(start_time, runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kPreLaunch, GetAID().Name(),
                false);
 
-  // Allocate continuous memory and send output to trigger the step running.
-  if (continuous_memory_alloc_list_list_.size() > 0) {
-    SendMemoryAllocReq(context);
-  } else {
-    PostRun(context);
-  }
+  PostRun(context);
 }
 
 void DataPrepareActor::SendDebugReq(OpContext<DeviceTensor> *const context) {
@@ -607,35 +557,6 @@ void DataPrepareActor::SendProfilerReq(OpContext<DeviceTensor> *const context) {
 
 void DataPrepareActor::OnDebugFinish(OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
-  if (continuous_memory_alloc_list_list_.size() > 0) {
-    SendMemoryAllocReq(context);
-  } else {
-    PostRun(context);
-  }
-}
-
-void DataPrepareActor::SendMemoryAllocReq(OpContext<DeviceTensor> *const context) {
-  // Allocate continuous memory in the begin of the step running.
-  if (ActorDispatcher::is_memory_allocation_sync()) {
-    if (!ActorDispatcher::enable_use_trace_memory()) {
-      ActorDispatcher::SendSync(memory_manager_aid_, &MemoryManagerActor::AllocateContinuousMemory,
-                                &continuous_memory_alloc_list_list_, &size_list_list_, &stream_id_list_,
-                                &total_size_list_, &continuous_memory_device_contexts_, context, GetAID());
-    }
-    OnMemoryAllocFinish(context);
-  } else {
-    ActorDispatcher::Send(memory_manager_aid_, &MemoryManagerActor::AllocateContinuousMemory,
-                          &continuous_memory_alloc_list_list_, &size_list_list_, &stream_id_list_, &total_size_list_,
-                          &continuous_memory_device_contexts_, context, GetAID());
-  }
-}
-
-void DataPrepareActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
-  MS_EXCEPTION_IF_NULL(context);
-  if (IsRunningFailed(context)) {
-    return;
-  }
-
   PostRun(context);
 }
 
@@ -838,53 +759,15 @@ void DataPrepareActor::PrepareDataForHostTensorQueue(const std::vector<std::vect
   host_tensor_queue_->Push(host_tensors);
 }
 
-void RecordGraphInputs(const std::vector<TensorPtr> &host_tensors) {
+void DataPrepareActor::RecordGraphInputs(const std::vector<TensorPtr> &host_tensors,
+                                         const std::vector<size_t> &host_param_indexes) {
   auto &llm_manager = LLMManager::GetInstance();
-  for (auto host_tensor : host_tensors) {
+  for (size_t i = 0; i < host_tensors.size(); ++i) {
+    auto host_tensor = host_tensors[i];
+    auto param_index = host_param_indexes[i];
+    const auto &origin_parameter = graph_compiler_info_->origin_parameters_order_[param_index];
     // host_tensor must not be nullptr
-    llm_manager.add_graph_input(host_tensor->name(), host_tensor->data_ptr());
-  }
-}
-
-void UpdateLLMMaxSequenceLength(const std::vector<TensorPtr> &host_tensors, bool *isDyn) {
-  auto &llm_manager = LLMManager::GetInstance();
-  auto batch_valid_length_idx = llm_manager.get_batch_valid_length_graph_input_index();
-  // batch_valid_length_idx >= 0 means enable multi-level seq length
-  if (batch_valid_length_idx >= 0) {
-    auto seq_length_tensor = host_tensors[batch_valid_length_idx];
-    auto seq_length_values = static_cast<int32_t *>(seq_length_tensor->data_ptr()->data());
-    auto seq_length_values_num = seq_length_tensor->data().nbytes() / sizeof(int32_t);
-    std::vector<int32_t> batch_valid_length;
-    int32_t max_batch_valid_length = 0;
-    for (size_t i = 0; i < seq_length_values_num; i++) {
-      auto v = seq_length_values[i];
-      if (v > max_batch_valid_length) {
-        max_batch_valid_length = v;
-      }
-      batch_valid_length.emplace_back(v);
-    }
-    if (llm_manager.update_round_up_max_batch_valid_length(max_batch_valid_length)) {
-      MS_LOG(INFO) << "Current round_up_max_seq_length is "
-                   << llm_manager.get_current_round_up_max_batch_valid_length();
-      *isDyn = true;
-    }
-    llm_manager.set_current_batch_valid_length(batch_valid_length);
-    MS_LOG(INFO) << "Current batch_seq_length is " << llm_manager.get_current_batch_valid_length();
-  }
-
-  auto query_seq_length_idx = llm_manager.get_query_seq_length_graph_input_index();
-  // query_seq_length_idx >= 0 means enable multi-level seq length
-  if (query_seq_length_idx >= 0) {
-    auto seq_length_tensor = host_tensors[query_seq_length_idx];
-    auto seq_length_values = static_cast<int32_t *>(seq_length_tensor->data_ptr()->data());
-    auto seq_length_values_num = seq_length_tensor->data().nbytes() / sizeof(int32_t);
-    std::vector<int32_t> query_seq_length;
-    for (size_t i = 0; i < seq_length_values_num; i++) {
-      auto v = seq_length_values[i];
-      query_seq_length.emplace_back(v);
-    }
-    llm_manager.set_current_query_seq_length(query_seq_length);
-    MS_LOG(INFO) << "Current query_seq_length is " << llm_manager.get_current_query_seq_length();
+    llm_manager.add_graph_input(origin_parameter->fullname_with_scope(), host_tensor->data_ptr());
   }
 }
 
@@ -893,8 +776,10 @@ void DataPrepareActor::PrepareDataForHostTensorQueueNew(const VectorRef &args, O
   size_t host_data_size = host_data_source_actor_->data_nodes().size();
   size_t current_data_num = 0;
   std::vector<TensorPtr> host_tensors;
+  std::vector<size_t> host_param_indexes;
   host_tensors.resize(host_data_size);
   host_tensors_.resize(host_data_size);
+  host_param_indexes.resize(host_data_size);
   bool isDyn = false;
   // Fill host tensors.
   for (size_t i = 0; i < graph_compiler_info_->origin_parameters_order_.size(); ++i) {
@@ -943,6 +828,7 @@ void DataPrepareActor::PrepareDataForHostTensorQueueNew(const VectorRef &args, O
       }
       host_tensors_[tensor_position] = input_tensor->shape();
       host_tensors[tensor_position] = input_tensor;
+      host_param_indexes[tensor_position] = i;
       ++current_data_num;
 
       UpdateDynamicShapeAndSize(origin_to_backend_pair.second.first, input_tensor);
@@ -959,22 +845,23 @@ void DataPrepareActor::PrepareDataForHostTensorQueueNew(const VectorRef &args, O
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   static const bool enable_infer_boost = ms_context->IsEnableInferBoost();
-  if (enable_infer_boost && has_dynamic_shape_ && EnableKbkSubGraphExecute()) {
-    RecordGraphInputs(host_tensors);
-    UpdateLLMMaxSequenceLength(host_tensors, &isDyn);
-    ActorDispatcher::set_enable_static_shape(!isDyn);
+  if (enable_infer_boost && EnableKbkSubGraphExecute()) {
+    RecordGraphInputs(host_tensors, host_param_indexes);
+    if (has_dynamic_shape_) {
+      ActorDispatcher::set_enable_static_shape(!isDyn);
 
-    const auto &phase = PhaseManager::GetInstance().phase();
-    bool is_increment_graph = (phase.find("increment") != std::string::npos);
-    if (EnableTraceMemory() && is_increment_graph) {
-      if (continuous_memory_alloc_list_list_.size() > 0) {
-        MS_LOG(EXCEPTION)
-          << "Can not support continuous memory allocate in dynamic shape graph when enable trace memory.";
-      }
-      if (!ActorDispatcher::enable_static_shape()) {
-        ActorDispatcher::set_enable_trace_dynamic_memory(true);
-      } else {
-        ActorDispatcher::set_enable_use_trace_memory(true);
+      const auto &phase = PhaseManager::GetInstance().phase();
+      bool is_increment_graph = (phase.find("increment") != std::string::npos);
+      if (EnableTraceMemory() && is_increment_graph) {
+        if (has_continuous_memory()) {
+          MS_LOG(EXCEPTION)
+            << "Can not support continuous memory allocate in dynamic shape graph when enable trace memory.";
+        }
+        if (!ActorDispatcher::enable_static_shape()) {
+          ActorDispatcher::set_enable_trace_dynamic_memory(true);
+        } else {
+          ActorDispatcher::set_enable_use_trace_memory(true);
+        }
       }
     }
   }

@@ -1554,7 +1554,7 @@ void PipelineTransformer::HandleGraphOutputs(const std::vector<AnfNodePtr> &node
   // Create root graph output before modify subgraph(shared cell).
   // This process order is crucial when the output of subgraph is directly used as root graph.
   auto zero_outputs = GetZeroOutputs(main_graph_);
-
+  MS_EXCEPTION_IF_NULL(zero_outputs);
   size_t ends_size = pipeline_ends.size();
   bool single_pipeline_end = ends_size == 1;
   if (single_pipeline_end) {
@@ -1796,9 +1796,9 @@ void PipelineTransformer::HandleGraphInputs(const std::vector<AnfNodePtr> &recv_
       pipeline_begins_fetched[j].push_back(begins.at(j));
     }
   }
-  auto &node_users_map = manager_->node_users();
   // relink pipeline_param_with_param_input's users to its input
   for (const auto &param : pipeline_params_with_param_input) {
+    auto node_users_map = manager_->node_users();
     const auto &users = node_users_map[param];
     auto input = param->user_data<AnfNode>(INPUT_PARAM);
     MS_EXCEPTION_IF_NULL(input);
@@ -1813,6 +1813,7 @@ void PipelineTransformer::HandleGraphInputs(const std::vector<AnfNodePtr> &recv_
     auto param = std::make_shared<Parameter>(shared_cell_);
     param->set_abstract(node->abstract()->Clone());
     newly_added_params.push_back(param);
+    auto node_users_map = manager_->node_users();
     const auto &users = node_users_map[node];
     for (const auto &user : users) {
       manager_->SetEdge(user.first, user.second, param);

@@ -232,8 +232,9 @@ class Cell(Cell_):
         Get whether cell custom bprop debug is enabled.
 
         Tutorial Examples:
-            - `Cell and Parameter - Custom Cell Reverse
-              <https://mindspore.cn/docs/en/master/model_train/custom_program/layer.html#custom-cell-reverse>`_
+            - `Custom Neural Network Layers - Custom Cell Reverse
+              <https://mindspore.cn/docs/en/master/model_train/custom_program/network_custom.html
+              #custom-cell-reverse>`_
         """
         return self._bprop_debug
 
@@ -2307,7 +2308,7 @@ class Cell(Cell_):
             ...     def __init__(self):
             ...         super(Net, self).__init__()
             ...         self.relu = nn.ReLU()
-            ...         self.handle = self.relu.register_backward_pre_hook()
+            ...         self.handle = self.relu.register_backward_pre_hook(backward_pre_hook_fn)
             ...
             ...     def construct(self, x):
             ...         x = x + x
@@ -2399,7 +2400,7 @@ class Cell(Cell_):
             ...     def __init__(self):
             ...         super(Net, self).__init__()
             ...         self.relu = nn.ReLU()
-            ...         self.handle = self.relu.register_backward_hook()
+            ...         self.handle = self.relu.register_backward_hook(backward_hook_fn)
             ...
             ...     def construct(self, x):
             ...         x = x + x

@@ -79,6 +79,7 @@ const int kOptimizeO1 = 1;
 constexpr auto kAscendVersion910 = "ascend910";
 constexpr auto kAscendVersion910b = "ascend910b";
 constexpr auto kAscendVersion910c = "ascend910c";
+constexpr auto kAscendVersion310p = "ascend310p";
 
 const std::set<std::string> kTargetSet = {kCPUDevice, kGPUDevice, kAscendDevice, kDavinciDevice};
 // The default max available device memory is 1024GB.
@@ -299,6 +300,8 @@ class MS_CORE_API MsContext {
   void SetJitLevel(const std::string &jit_level) const;
   std::string GetJitLevel() const;
   bool IsKByKExecutorMode() const;
+
+  bool UseSimulationApi() const;
 
   std::string GetLoadPluginErrorStr() const { return load_plugin_error_(); }
 

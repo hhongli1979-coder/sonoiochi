@@ -713,7 +713,7 @@ void FlattenConditionNodeInput(const KernelGraphPtr &graph) {
     auto gather_to_switch = graph->condition_gather_to_switch();
     const auto &iter = gather_to_switch.find(kernel);
     if (iter == gather_to_switch.end()) {
-      MS_LOG(EXCEPTION) << "Failed to get condition switch node for gather:" << kernel->DebugString();
+      MS_LOG_WITH_NODE(EXCEPTION, kernel) << "Failed to get condition switch node for gather:" << kernel->DebugString();
     }
     MS_EXCEPTION_IF_NULL(iter->second);
     const auto &inline_iter = graph->inline_sub_graph_kernels().find(kernel);
@@ -942,7 +942,7 @@ void GeKernelExecutor::CreateKernel(const std::vector<CNodePtr> &nodes) const {
 }
 
 kernel::KernelModPtr GeKernelExecutor::CreateKernelMod(const std::string &op_name) const {
-  // Note: Only support generage aclnn kernel mod current.
+  // Note: Only support generate aclnn kernel mod current.
   auto kernel_ptr = kernel::Factory<kernel::AclnnKernelMod>::Instance().Create(op_name);
   if (kernel_ptr == nullptr) {
     MS_LOG(WARNING) << "aclnn can't find Kernel[" << op_name << "]";
@@ -1111,6 +1111,9 @@ bool GeKernelExecutor::MemoryCopyAsync(const CNodePtr &node, const vector<Kernel
                   << " input size is:" << inputs.size() << " output size is:" << outputs.size();
   }
 
+  if (inputs[0]->size() == 0) {
+    return true;
+  }
   const auto stream = AscendStreamMng::GetInstance().GetStream(kDefaultStreamIndex);
   MS_EXCEPTION_IF_NULL(stream);
   aclError status = CALL_ASCEND_API(aclrtMemcpyAsync, outputs[0]->device_ptr(), outputs[0]->size(),
@@ -1175,8 +1178,8 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelT
   // for PyNative and KBK Sync Run mode
   auto ret = PySyncRuning(stream);
   if (!ret) {
-    MS_LOG(EXCEPTION) << "Sync run failed, detail: " << CALL_ASCEND_API(aclGetRecentErrMsg)
-                      << trace::DumpSourceLines(kernel);
+    MS_LOG_WITH_NODE(EXCEPTION, kernel) << "Sync run failed, detail: " << CALL_ASCEND_API(aclGetRecentErrMsg)
+                                        << trace::DumpSourceLines(kernel);
   }
   PROFILER_END(start_time, runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kKernelLaunch,
                kernel->fullname_with_scope(), false);
@@ -1189,16 +1192,17 @@ void AclrtLaunchCallback(void *user_data) {
   delete callback_func;
 }
 
-bool GeKernelExecutor::LaunchCallback(CallbackFunc callback_func, size_t stream_id) const {
+bool GeKernelExecutor::LaunchCallback(CallbackFunc callback_func, size_t stream_id, bool is_block) const {
   auto stream = AscendStreamMng::GetInstance().GetStream(stream_id);
   if (stream == nullptr) {
     stream_id = kDefaultStreamIndex;
     stream = AscendStreamMng::GetInstance().GetStream(stream_id);
   }
   MS_EXCEPTION_IF_NULL(stream);
+  auto block_type =
+    is_block ? aclrtCallbackBlockType::ACL_CALLBACK_BLOCK : aclrtCallbackBlockType::ACL_CALLBACK_NO_BLOCK;
   auto callback_func_ptr = new CallbackFunc(callback_func);
-  aclError ret = CALL_ASCEND_API(aclrtLaunchCallback, AclrtLaunchCallback, callback_func_ptr,
-                                 aclrtCallbackBlockType::ACL_CALLBACK_NO_BLOCK, stream);
+  aclError ret = CALL_ASCEND_API(aclrtLaunchCallback, AclrtLaunchCallback, callback_func_ptr, block_type, stream);
   MS_LOG(DEBUG) << "Launch callback for stream_id : " << stream_id << ", ret : " << ret << ".";
   if (ret) {
     delete callback_func_ptr;

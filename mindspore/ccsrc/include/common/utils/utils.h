@@ -61,6 +61,8 @@ constexpr auto kAttrSegment = "segment";
 constexpr auto kAttrAlignCorners = "align_corners";
 constexpr auto kAttrHalfPixelCenters = "half_pixel_centers";
 constexpr auto kAttrInputNames = "input_names";
+constexpr auto kAttrOptionalInputNames = "optional_input_names";
+constexpr auto kAttrType = "type";
 constexpr auto kAttrAttrNames = "attr_names";
 constexpr auto kAttrAnyTypeCast = "any_type";
 constexpr auto kAttrBins = "bins";
@@ -74,6 +76,7 @@ constexpr auto kAttrNeedCast = "need_cast";
 constexpr auto kAttrIsAiCpuKernel = "is_AICPU_kernel";
 constexpr auto kIsBackendCast = "is_backend_cast";
 constexpr auto kAttrOutputNames = "output_names";
+constexpr auto kAttrRegOpName = "reg_op_name";
 constexpr auto kAttrAsync = "async";
 constexpr auto kAttrOffload = "offload";
 constexpr auto kAttrOutIdx = "out_idx";
@@ -390,6 +393,10 @@ constexpr auto kAttrSimpleSliceInfo = "simple_slice_info";
 constexpr auto kAttrNotCut = "not_cut";
 constexpr auto kAttrNotSupportOpForDevice = "not_support_op_for_device";
 constexpr auto kAttrGraphSplitGroup = "graph_split_group";
+constexpr auto kAttrSendNumelList = "send_numel_list";
+constexpr auto kAttrSendOffsetList = "send_offset_list";
+constexpr auto kAttrRecvNumelList = "recv_numel_list";
+constexpr auto kAttrRecvOffsetList = "recv_offset_list";
 constexpr const char kAttrNeedAllGather[] = "parallel_optimizer_allgather";
 constexpr const char kAttrNodeCloseFollowing[] = "node_close_following";
 constexpr const char kAttrNodeWithoutOutput[] = "node_without_output";
@@ -444,6 +451,7 @@ constexpr auto kCustomTypePyfunc = "pyfunc";
 constexpr auto kCustomTypeTbe = "tbe";
 constexpr auto kCustomTypeAICPU = "aicpu";
 constexpr auto kCustomTypeHybrid = "hybrid";
+constexpr auto kCustomTypeCustom = "Custom";
 
 // primal attr key name
 constexpr auto kPrimalAttrForwardNodeName = "forward_node_name";
@@ -462,6 +470,9 @@ constexpr auto kPrimalAttrMirrorUserId = "mirror_user_id";
 constexpr auto kValueTargetSwitch = "target_switch";
 constexpr auto kValueTargetOther = "target_other";
 constexpr auto kValueTrue = "true";
+constexpr auto kValueFalse = "false";
+constexpr auto kValueTrueToupper = "True";
+constexpr auto kValueFalseToupper = "False";
 constexpr auto kTensorValueIsType = "tensor_value_is_type";
 constexpr auto kTensorValueIsEmpty = "tensor_value_is_empty";
 constexpr auto kTensorUserDataIsSensTensor = "is_sens_tensor";
@@ -736,6 +747,11 @@ constexpr auto kRealElementsSize = "real_elements_size";
 //   // Default
 //   kUnkown,
 // };
+
+// MoveTo dst string
+constexpr auto kToNup = "NPU";
+constexpr auto kToCpu = "CPU";
+constexpr auto kToDisk = "Disk";
 
 // Return vec<filename, line number, function name>
 COMMON_EXPORT std::vector<std::tuple<std::string, int, std::string>> GetPythonStack_();

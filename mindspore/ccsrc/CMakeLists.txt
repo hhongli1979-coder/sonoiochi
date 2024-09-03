@@ -406,6 +406,7 @@ set(COMMON_SUB_COMP
         common/debug
         common/expander
         common/symbol_engine
+        common/amp
         )
 
 foreach(_comp ${COMMON_SUB_COMP})
@@ -680,4 +681,3 @@ add_subdirectory(transform/acl_ir)
 add_subdirectory(transform/symbol)
 add_subdirectory(cxx_api)
 enable_directory_when_only_build_plugins(cxx_api)
-add_subdirectory(c_api)

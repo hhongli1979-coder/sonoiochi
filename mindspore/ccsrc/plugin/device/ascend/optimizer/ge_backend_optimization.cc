@@ -62,6 +62,7 @@
 #include "plugin/device/ascend/optimizer/ge/remove_tensor_to_scalar_or_tuple_ops.h"
 #include "plugin/device/ascend/optimizer/ge/scalar_ops_output_unify_mindir.h"
 #include "plugin/device/ascend/optimizer/ge/ge_convert_const_input_to_tensor_input.h"
+#include "plugin/device/ascend/optimizer/heterogeneous/insert_move_to.h"
 #include "backend/common/pass/insert_type_transform_op.h"
 #include "backend/common/pass/insert_tensor_move_for_communication.h"
 #include "plugin/device/ascend/optimizer/enhancer/eliminate_maketuple_getitem.h"
@@ -92,7 +93,7 @@ void GEBackendOptimization(const KernelGraphPtr &kernel_graph) {
   auto opt_ge_pm = std::make_shared<PassManager>("opt_ge_pm");
   opt_ge_pm->AddPass(std::make_shared<opt::GEConvertConstInputToTensorInput>());
   opt_ge_pm->AddPass(std::make_shared<opt::RemoveTensorToScalarOrTupleOps>());
-  opt_ge_pm->AddPass(std::make_shared<opt::AllToAllvForGE>());
+  opt_ge_pm->AddPass(std::make_shared<opt::AlltoAllVForGE>());
   opt_ge_pm->AddPass(std::make_shared<opt::FaAlltoAllvParallel>());
   opt_ge_pm->AddPass(std::make_shared<opt::InsertLoadForAllGather>());
   opt_ge_pm->AddPass(std::make_shared<opt::InsertTensorMoveForHcclOpGe>());
@@ -127,22 +128,14 @@ void GEBackendOptimization(const KernelGraphPtr &kernel_graph) {
   MS_LOG(DEBUG) << "Status record: end ascend backend optimize ge pass. graph id: " << kernel_graph->graph_id();
 }
 
-void GEBackendOptimizeACL(const KernelGraphPtr &kernel_graph) {
-  MS_EXCEPTION_IF_NULL(kernel_graph);
-  MS_LOG(DEBUG) << "Status record: start ascend backend optimize acl pass. graph id: " << kernel_graph->graph_id();
-  profiler::CollectHostInfo("Ascend", "Graph Optimization", "BackendOptimization_OptimizeACL", 0, 0, 0);
-  PROF_START(ascend_backend_optimize_acl);
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-#ifdef ENABLE_DUMP_IR
-  if (context_ptr->CanDump(kIntroductory)) {
-    std::string file_name = "hwopt_d_before_opt_acl_graph_" + std::to_string(kernel_graph->graph_id()) + ".ir";
-    DumpIR(file_name, kernel_graph, true, kWholeStack);
+void AddCommFusionForKbk(const PassManagerPtr &opt_acl_pm) {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto is_kbk = ms_context->IsKByKExecutorMode();
+  if (!is_kbk) {
+    MS_LOG(INFO) << "This not kbk mode. Do not do communication operation fusion.";
+    return;
   }
-#endif
-  auto optimizer = std::make_shared<GraphOptimizer>();
-  auto opt_acl_pm = std::make_shared<PassManager>("opt_acl_pm");
-  opt_acl_pm->AddPass(std::make_shared<SeedAdapter>());
 
   // Do communication op fusion before InsertTensorMoveForCommunication pass.
   // So these passes are before kernel select process, no need to generate kernel build info in them.
@@ -160,6 +153,26 @@ void GEBackendOptimizeACL(const KernelGraphPtr &kernel_graph) {
     opt_acl_pm->AddPass(std::make_shared<opt::ReduceScatterFusion>());
     opt_acl_pm->AddPass(std::make_shared<opt::SplitInputsForReduceScatter>());
   }
+}
+
+void GEBackendOptimizeACL(const KernelGraphPtr &kernel_graph) {
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  MS_LOG(DEBUG) << "Status record: start ascend backend optimize acl pass. graph id: " << kernel_graph->graph_id();
+  profiler::CollectHostInfo("Ascend", "Graph Optimization", "BackendOptimization_OptimizeACL", 0, 0, 0);
+  PROF_START(ascend_backend_optimize_acl);
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+#ifdef ENABLE_DUMP_IR
+  if (context_ptr->CanDump(kIntroductory)) {
+    std::string file_name = "hwopt_d_before_opt_acl_graph_" + std::to_string(kernel_graph->graph_id()) + ".ir";
+    DumpIR(file_name, kernel_graph, true, kWholeStack);
+  }
+#endif
+  auto optimizer = std::make_shared<GraphOptimizer>();
+  auto opt_acl_pm = std::make_shared<PassManager>("opt_acl_pm");
+  opt_acl_pm->AddPass(std::make_shared<SeedAdapter>());
+
+  AddCommFusionForKbk(opt_acl_pm);
 
   if (common::IsEnableRuntimeConfig(common::kRuntimeInsertTensorMove)) {
     opt_acl_pm->AddPass(std::make_shared<opt::InsertTensorMoveForHcclOpGe>());
@@ -273,11 +286,13 @@ void GEAfterInlineOptimize(const KernelGraphPtr &kernel_graph) {
     DumpIR(file_name, kernel_graph);
   }
 #endif
+  kernel_graph->SetExecOrderByDefault();
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto after_inline_pm = std::make_shared<PassManager>("after_inline_pm");
   after_inline_pm->AddPass(std::make_shared<DropoutGenMaskFusion>());
   after_inline_pm->AddPass(std::make_shared<CommonSubexpressionElimination>());
   after_inline_pm->AddPass(std::make_shared<EliminateMaketupleGetitem>());
+  after_inline_pm->AddPass(std::make_shared<InsertMoveTo>());
   optimizer->AddPassManager(after_inline_pm);
   (void)optimizer->Optimize(kernel_graph);
   kernel_graph->SetExecOrderByDefault();

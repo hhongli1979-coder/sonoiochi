@@ -14,8 +14,6 @@
 # ============================================================================
 """Profiling api file."""
 import os
-import re
-import shutil
 import stat
 import time
 import json
@@ -23,8 +21,8 @@ from json import JSONDecodeError
 import glob
 import csv
 import socket
+import multiprocessing
 from enum import Enum
-from multiprocessing import Process
 from typing import List
 from sys import getsizeof
 import numpy as np
@@ -67,7 +65,8 @@ from mindspore.profiler.parser.ascend_communicate_generator import AscendCommuni
 from mindspore.profiler.parser.ascend_memory_generator import AscendMemoryGenerator
 from mindspore.profiler.parser.ascend_integrate_generator import AscendIntegrateGenerator
 from mindspore.profiler.parser.ascend_analysis.file_manager import FileManager
-
+from mindspore.profiler.parser.ascend_analysis.path_manager import PathManager
+from mindspore.profiler.parser.ascend_analysis.constant import Constant
 
 INIT_OP_NAME = 'Default/InitDataSetQueue'
 
@@ -106,7 +105,7 @@ class DeviceSupportParam(Enum):
     ASCEND = [
         'start', 'start_profile', 'output_path', 'data_process', 'timeline_limit', 'profile_memory',
         'parallel_strategy', 'profile_communication', 'aicore_metrics', 'l2_cache', 'hbm_ddr', 'pcie', 'op_time',
-        'ascend_job_id', 'profile_framework', 'host_stack', 'profiler_level', 'data_simplification'
+        'ascend_job_id', 'profile_framework', 'with_stack', 'profiler_level', 'data_simplification'
     ]
 
 
@@ -114,7 +113,6 @@ ALWAYS_VALID_PARAM = [
     'start', 'start_profile', 'output_path', 'data_process', 'parallel_strategy', 'l2_cache',
     'hbm_ddr', 'pcie', 'ascend_job_id', 'op_time', 'profile_framework', 'profiler_level'
 ]
-
 
 ANALYSIS_ASYNC_MODE = 'async'
 ANALYSIS_SYNC_MODE = 'sync'
@@ -352,11 +350,11 @@ class Profiler:
         output_path (str, optional): Output data path. Default: ``"./data"`` .
         profiler_level (ProfilerLevel, optional): (Ascend only) The level of profiling. Default: ``None``.
 
-            - Profiler.Level0: Leanest level of profiling data collection, collects information about the elapsed
+            - ProfilerLevel.Level0: Leanest level of profiling data collection, collects information about the elapsed
               time of the computational operators on the NPU and communication large operator information.
-            - Profiler.Level1: Collect more CANN layer AscendCL data and AICore performance metrics and communication
-              mini operator information based on Level0.
-            - Profiler.Level2: Collect GE and Runtime information in CANN layer on top of Level1
+            - ProfilerLevel.Level1: Collect more CANN layer AscendCL data and AICore performance metrics and
+              communication mini operator information based on Level0.
+            - ProfilerLevel.Level2: Collect GE and Runtime information in CANN layer on top of Level1
 
         op_time (bool, optional): (Ascend/GPU) Whether to collect operators performance data. Default value: ``True``.
         profile_communication (bool, optional): (Ascend only) Whether to collect communication performance data in
@@ -365,7 +363,7 @@ class Profiler:
         profile_memory (bool, optional): (Ascend only) Whether to collect tensor memory data, collect when ``True`` .
             When using this parameter, `op_time` must be set to True. Default: ``False`` .
         parallel_strategy (bool, optional): (Ascend only) Whether to collect parallel policy performance data.
-            Default value: ``True`` .
+            Default value: ``False`` .
         start_profile (bool, optional): The start_profile parameter controls whether to enable or disable performance
             data collection based on conditions. Default: ``True`` .
         aicore_metrics (int, optional): (Ascend only) Types of AICORE performance data collected, when using this
@@ -397,7 +395,7 @@ class Profiler:
             - False: The asynchronous way. The duration of the operator is that of sending from the CPU to the GPU.
               This method can reduce the impact of adding profiler on overall training time.
         data_process (bool, optional): (Ascend/GPU) Whether to collect data to prepare performance data.
-            Default value: ``True`` .
+            Default value: ``False`` .
         timeline_limit (int, optional): (Ascend/GPU) Set the maximum storage size of the timeline file (unit M).
             When using this parameter, `op_time` must be set to True. Default value: ``500`` .
         profile_framework (str, optional): (Ascend/GPU) The host information to collect, it must be one of
@@ -413,8 +411,9 @@ class Profiler:
             If set to True, only the delivery of profiler and the original performance data in the PROF_XXX
             directory are retained to save disk space.
             Default value: ``True`` .
-        host_stack (bool, optional): (Ascend) Whether to collect frame host call stack data.
-            Default value: ``True`` .
+        with_stack (bool, optional): (Ascend) Whether to collect frame host call stack data on the Python side. This
+            data is presented in the form of a flame graph in the timeline. When using this parameter, the parameter
+            op_time must be set to True. Default value: ``False`` .
 
     Raises:
         RuntimeError: When the version of CANN does not match the version of MindSpore,
@@ -463,11 +462,6 @@ class Profiler:
         ...     # Profiler end
         ...     profiler.analyse()
     """
-
-    _hwts_output_filename_target = "output_format_data_hwts_"
-    _opcompute_output_filename_target = "output_op_compute_time_"
-    _aicpu_op_output_filename_target = "output_data_preprocess_aicpu_"
-    _has_analysed = False
     _has_initialized = False
     _ascend_profiling_options = ""
     _ascend_job_id = ""
@@ -522,7 +516,7 @@ class Profiler:
         self._pretty_json = False
         self._analyse_only = kwargs.get("analyse_only", False)
         self._data_simplification = kwargs.get("data_simplification", True)
-        self._host_stack = True
+        self._with_stack = False
         if self._msprof_enable:
             return
         self._start_time = int(time.time() * 1e6)  # us
@@ -543,20 +537,6 @@ class Profiler:
             self._decide_device_target(kwargs)
             if self.start_profile:
                 self.start()
-
-    @staticmethod
-    def _get_prof_rank(prof_path: str):
-        """get rank id."""
-        sub_dirs = os.listdir(os.path.realpath(prof_path))
-        info_json_path = ""
-        for sub_dir in sub_dirs:
-            if sub_dir.startswith("device_"):
-                device_id = sub_dir.split("_")[-1]
-                info_json_path = os.path.join(prof_path, sub_dir, f"info.json.{device_id}")
-        if not os.path.exists(info_json_path):
-            return -1
-        rank_id, _ = Profiler._parse_info_json(info_json_path)
-        return rank_id
 
     @staticmethod
     def _check_output_path(output_path):
@@ -606,30 +586,8 @@ class Profiler:
             logger.warning('Get the drvVersion error, use single-export mode instead. detail : %s', err)
             return None
 
-    @staticmethod
-    def _parse_info_json(info_file):
-        """
-        Parse info log file, get the rank id and device id of the job.
-        Args:
-             input_file (str): The file path of the parse info log file.
-
-        Returns:
-            rank id, device id
-        """
-        with open(info_file, "r") as f:
-            info_dict = json.load(f)
-
-            rank_id = info_dict.get("rank_id", 0)
-            dev_info = info_dict.get("DeviceInfo", [])
-            dev_id = dev_info[0].get("id", -1)
-
-            if int(rank_id) < 0:
-                rank_id = 0
-
-            return str(rank_id), str(dev_id)
-
     @classmethod
-    def offline_analyse(cls, path: str, pretty=False, step_list=None):
+    def offline_analyse(cls, path: str, pretty=False, step_list=None, data_simplification=True):
         """
         Analyze training performance data offline, which is invoked after performance data collection is completed.
 
@@ -639,35 +597,48 @@ class Profiler:
             pretty (bool, optional): Whether to pretty json files. Default: ``False``.
             step_list (list, optional): A list of steps that need to be analyzed. Default: ``None``.
                 By default, all steps will be analyzed.
+            data_simplification (bool, optional): Whether to enable data simplification. Default: ``True``.
 
         Examples:
             >>> from mindspore import Profiler
             >>> Profiler.offline_analyse("./profiling_path")
         """
-        profiler_path = os.path.join(path, "profiler")
-        if not os.path.exists(profiler_path):
-            raise ProfilerPathErrorException(f'There must be a profiler folder in the data path: {path}.')
-
-        rank_set = set()
-        sub_dirs = os.listdir(os.path.realpath(profiler_path))
-        for sub_dir in sub_dirs:
-            sub_path = os.path.join(profiler_path, sub_dir)
-            if os.path.isdir(sub_path) and re.match(r"^PROF_\d+_\d+_[a-zA-Z0-9]+", sub_dir):
-                rank = cls._get_prof_rank(sub_path)
-                rank_set.add(rank)
-        if not rank_set:
-            return
-
-        process_list = []
-        for rank_id in rank_set:
-            profiler = cls(analyse_only=True, rank_id=rank_id)
-            process = Process(target=profiler.analyse,
-                              args=(path, pretty, step_list))
-            process.start()
-            process_list.append(process)
-
-        for process in process_list:
-            process.join()
+        real_path = os.path.realpath(path)
+        PathManager.check_input_directory_path(real_path)
+        profiler_parent_path_list = PathManager.get_profiler_parent_path_list(real_path)
+        if not isinstance(data_simplification, bool):
+            logger.warning(f"For offline_analyse, the parameter data_simplification must be bool, "
+                           f"but got type {type(data_simplification)}, it will be set to True.")
+            data_simplification = True
+        if not profiler_parent_path_list:
+            raise ProfilerPathErrorException(f'The provided path "{path}" must have a "profiler" directory for '
+                                             f'single-device profiler data, or multiple subdirectories each containing '
+                                             f'a "profiler" directory for multi-device profiler data. ')
+        # get rank id
+        rank_list = []
+        for parent_path in profiler_parent_path_list:
+            profiler_path = os.path.join(parent_path, Constant.PROFILER_DIR)
+            rank_id = ProfilerInfo.get_rank_id(profiler_path)
+            if int(rank_id) < 0:
+                logger.error(f"Unable to get a valid rank ID in the profiler directory: {profiler_path}")
+            rank_list.append(rank_id)
+        # start offline analyse
+        if len(profiler_parent_path_list) == 1:
+            PathManager.check_directory_path_writeable(profiler_parent_path_list[0])
+            profiler = cls(analyse_only=True, rank_id=rank_list[0], data_simplification=data_simplification)
+            profiler.analyse(profiler_parent_path_list[0], pretty, step_list)
+        else:
+            # Multiprocess Parsing
+            multiprocessing.set_start_method("fork", force=True)
+            process_number = min(Constant.DEFAULT_PROCESS_NUMBER, len(profiler_parent_path_list))
+            pool = multiprocessing.Pool(processes=process_number)
+            for idx, profiler_parent_path in enumerate(profiler_parent_path_list):
+                PathManager.check_directory_path_writeable(profiler_parent_path)
+                profiling_parser = cls(analyse_only=True, rank_id=rank_list[idx],
+                                       data_simplification=data_simplification)
+                pool.apply_async(profiling_parser.analyse, args=(profiler_parent_path, pretty, step_list))
+            pool.close()
+            pool.join()
 
     def op_analyse(self, op_name, device_id=None):
         """
@@ -797,6 +768,8 @@ class Profiler:
 
         ProfilerInfo.set_parallel_info(parallel_mode, stage_num)
         if offline_path:
+            # Loads the ProfilerInfo data, avoid overwriting the data collection prof_info_x.json.
+            ProfilerInfo.load_profiler_info_dict(os.path.join(offline_path, "profiler"))
             ProfilerInfo.set_analyse_start_time(time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()))
             self._ascend_graph_analyse(offline_path=offline_path)
             ProfilerInfo.set_analyse_end_time(time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()))
@@ -900,7 +873,7 @@ class Profiler:
         ProfilerInfo.set_profiling_start_time(time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()))
         ProfilerInfo.set_system_cnt(c_expression.get_clock_syscnt())
         ProfilerInfo.set_system_time(int(c_expression.get_clock_time() * 1e3)) # cast us to ns
-        if self._host_stack:
+        if self._with_stack:
             _framework_profiler_enable_mi()
 
     def stop(self):
@@ -981,7 +954,6 @@ class Profiler:
             >>> profiler.add_metadata("test_key", "test_value")
             >>> # Profiler end
             >>> profiler.analyse()
-            >>>
         """
         if not isinstance(key, str) or not isinstance(value, str):
             logger.warning("The key and value of metadata must be string. Skip this metadata.")
@@ -1006,14 +978,14 @@ class Profiler:
             value (str): The json str format value to the metadata.
 
         Examples:
+            >>> import json
             >>> from mindspore import Profiler
             >>> # Profiler init.
             >>> profiler = Profiler()
             >>> # Call Profiler add_metadata_json
-            >>> profiler.add_metadata_json("test_key", "{'k1': 'v1', 'k2': 'v2'}")
-            >>> # Profiler end
+            >>> profiler.add_metadata_json("test_key", json.dumps({"key1": 1, "key2": 2}))
+            >>> # Profiler end, metadata will be saved in profiler_metadata.json
             >>> profiler.analyse()
-            >>>
         """
         if not isinstance(key, str) or not isinstance(value, str):
             logger.warning("The key and value of metadata must be string. Skip this metadata.")
@@ -1187,9 +1159,9 @@ class Profiler:
             "op_time": self.ENABLE_STATUS if self._op_time else self.DISABLE_STATUS,
             "profile_framework": self._profile_framework,
             "profiler_level": self.profiler_level.value if self.profiler_level else self.DISABLE_STATUS,
-            "host_stack": "on" if self._host_stack else "off"
+            "with_stack": "on" if self._with_stack else "off"
         }
-
+        ProfilerInfo.set_profiling_options(profiling_options)
         return profiling_options
 
     def _parse_parameter_for_gpu(self, kwargs):
@@ -1261,11 +1233,11 @@ class Profiler:
             pcie_enable = False
         self._pcie = self.ENABLE_STATUS if pcie_enable else self.DISABLE_STATUS
 
-        self._parallel_strategy = kwargs.pop("parallel_strategy", True)
+        self._parallel_strategy = kwargs.pop("parallel_strategy", False)
         if not isinstance(self._parallel_strategy, bool):
             logger.warning(f"For '{self.__class__.__name__}', the parameter parallel_strategy must be bool, "
-                           f"but got type {type(self._parallel_strategy)}, it will be set to True.")
-            self._parallel_strategy = True
+                           f"but got type {type(self._parallel_strategy)}, it will be set to False.")
+            self._parallel_strategy = False
 
         self.profiler_level = kwargs.pop("profiler_level", None)
         if self.profiler_level and not isinstance(self.profiler_level, ProfilerLevel):
@@ -1494,33 +1466,37 @@ class Profiler:
 
         dev_id = self._rank_id if self._device_target == DeviceTarget.ASCEND.value else self._dev_id
         ascend_profiler_output_path = os.path.join(ascend_ms_path, 'ASCEND_PROFILER_OUTPUT')
-        FileManager.make_dir_safety(ascend_profiler_output_path)
+        PathManager.make_dir_safety(ascend_profiler_output_path)
 
         source_profiler_info_path = os.path.join(self._output_path, f"profiler_info_{dev_id}.json")
         target_profiler_info_path = os.path.join(ascend_ms_path, f"profiler_info_{dev_id}.json")
-        shutil.copy(source_profiler_info_path, target_profiler_info_path)
+        PathManager.copy_file(source_profiler_info_path, target_profiler_info_path)
 
         source_profiler_metadata_path = os.path.join(self._output_path, f"profiler_metadata.json")
-        if os.path.exists(source_profiler_metadata_path):
-            target_profiler_metadata_path = os.path.join(ascend_ms_path, f"profiler_metadata.json")
-            shutil.copy(source_profiler_metadata_path, target_profiler_metadata_path)
+        target_profiler_metadata_path = os.path.join(ascend_ms_path, f"profiler_metadata.json")
+        PathManager.copy_file(source_profiler_metadata_path, target_profiler_metadata_path)
 
         source_timeline_path = os.path.join(self._output_path, f"ascend_timeline_display_{dev_id}.json")
         target_timeline_path = os.path.join(ascend_profiler_output_path, f"trace_view.json")
-        shutil.copy(source_timeline_path, target_timeline_path)
+        PathManager.copy_file(source_timeline_path, target_timeline_path)
 
         src_op_mem_file = os.path.join(self._output_path, f"operator_memory_{dev_id}.csv")
-        if os.path.exists(src_op_mem_file):
-            dst_op_mem_file = os.path.join(ascend_profiler_output_path, f"operator_memory.csv")
-            shutil.copy(src_op_mem_file, dst_op_mem_file)
+        dst_op_mem_file = os.path.join(ascend_profiler_output_path, f"operator_memory.csv")
+        PathManager.copy_file(src_op_mem_file, dst_op_mem_file)
 
-        ms_output_path = os.path.abspath(
+        ms_output_path = os.path.realpath(
             os.path.join(source_path, os.path.pardir, 'mindstudio_profiler_output'))
         static_op_mem_path = os.path.join(ms_output_path, f"static_op_mem_*.csv")
         src_static_op_mem_path = glob.glob(static_op_mem_path)
         if src_static_op_mem_path:
             dst_static_op_mem_file = os.path.join(ascend_profiler_output_path, f"static_op_mem.csv")
-            shutil.copy(src_static_op_mem_path[0], dst_static_op_mem_file)
+            PathManager.copy_file(src_static_op_mem_path[0], dst_static_op_mem_file)
+
+        src_op_statistics_path = os.path.join(ms_output_path, "op_statistic_*.csv")
+        src_op_statistics_path = glob.glob(src_op_statistics_path)
+        if src_op_statistics_path:
+            dst_op_statistics_path = os.path.join(ascend_profiler_output_path, f"op_statistic.csv")
+            PathManager.copy_file(src_op_statistics_path[0], dst_op_statistics_path)
 
         self._ascend_graph_cluster_analyse(source_path, ascend_profiler_output_path)
         self._ascend_graph_communicate_analyse(source_path, ascend_profiler_output_path)
@@ -1559,7 +1535,7 @@ class Profiler:
                                                           f"communication_matrix.json")
             communication_matrix_file_path = validate_and_normalize_path(communication_matrix_file_path)
 
-            analyze_path = os.path.abspath(os.path.join(source_path, os.path.pardir, 'analyze'))
+            analyze_path = os.path.realpath(os.path.join(source_path, os.path.pardir, 'analyze'))
             communicate_analyser = AscendCommunicationGenerator(analyze_path)
             communicate_analyser.parse()
             communicate_analyser.write(communication_file_path, communication_matrix_file_path)
@@ -1629,7 +1605,7 @@ class Profiler:
         source_path = os.path.join(self._output_path, job_id)
         self._minddata_analyse()
         if self._op_time:
-            mindstudio_profiler_output = os.path.abspath(
+            mindstudio_profiler_output = os.path.realpath(
                 os.path.join(source_path, os.path.pardir, 'mindstudio_profiler_output'))
             flag = _ascend_graph_msprof_generator(mindstudio_profiler_output, self._model_iteration_dict)
             if not flag:
@@ -1638,10 +1614,13 @@ class Profiler:
             ProfilerInfo.set_export_flag(flag)
             op_summary, op_statistic, steptrace, steptrace_model \
                 = _ascend_graph_msprof_analyse(mindstudio_profiler_output)
+            kernels = self._ascend_timeline_analyse(op_summary, steptrace, source_path, mindstudio_profiler_output)
+
             if isinstance(op_statistic, np.ndarray) and op_statistic.shape[0] == 0 or \
                     not isinstance(op_statistic, np.ndarray) and not op_statistic:
+                logger.warning('Op statistic data is empty!')
                 return
-            kernels = self._ascend_timeline_analyse(op_summary, steptrace, source_path, mindstudio_profiler_output)
+
             launch_ops = self._get_kernel_op_map(op_summary, kernels)
             self._ascend_op_analyse(op_summary, op_statistic, self._dynamic_status, launch_ops)
             graph_ids = np.unique(op_summary['Model ID']).tolist()
@@ -1659,6 +1638,7 @@ class Profiler:
             self._minddata_aicpu_analyse(self._output_path, job_id)
             ProfilerInfo.set_graph_ids(graph_ids)
         try:
+            ProfilerInfo.set_data_simplification(self._data_simplification)
             ProfilerPathManager.simplify_data(self._output_path, self._data_simplification)
         except RuntimeError as err:
             logger.error('Profilier simplify data failed, %s', str(err))
@@ -1857,7 +1837,7 @@ class Profiler:
         """Get profiling job id, which was generated by ada service.
 
         Returns:
-            str, profiling job id.
+            str, profiling job id, eg: PROF_XXX/device_*.
         """
 
         if offline_path:
@@ -1886,18 +1866,17 @@ class Profiler:
                                "profiler will ignore this job dir.", job_dir)
                 continue
 
-            prof_rank_id, prof_device_id = self._parse_info_json(info_file_path)
+            prof_rank_id = ProfilerInfo.get_rank_id(self._output_path)
+            prof_device_id = ProfilerInfo.get_device_id(prof_dir)
             job_start_time = self._parse_job_start_time(prof_dir)
 
             if offline_path:
-                if self._rank_id != prof_rank_id:
-                    continue
                 self._start_time = int(job_start_time)
             else:
                 if self._dev_id != prof_device_id and self._rank_id != prof_rank_id:
-                    logger.debug("Find profiling find job path %s, but not current training device id. "
-                                 "Current training rank id %s, but job path rank id: %s, "
-                                 "profiler will ignore this job dir.", job_dir, self._rank_id, prof_rank_id)
+                    logger.warning("Find profiling find job path %s, but not current training device id. "
+                                   "Current training rank id %s, but job path rank id: %s, "
+                                   "profiler will ignore this job dir.", job_dir, self._rank_id, prof_rank_id)
                     continue
 
                 if job_start_time < self._start_time:
@@ -2039,11 +2018,11 @@ class Profiler:
                            f"but got type {type(self._op_time)}, it will be set to True.")
             self._op_time = True
 
-        self._data_process = kwargs.pop("data_process", True)
+        self._data_process = kwargs.pop("data_process", False)
         if not isinstance(self._data_process, bool):
             logger.warning(f"For '{self.__class__.__name__}', the parameter data_process must be bool, "
-                           f"but got type {type(self._data_process)}, it will be set to True.")
-            self._data_process = True
+                           f"but got type {type(self._data_process)}, it will be set to False.")
+            self._data_process = False
 
         timeline_limit = kwargs.pop("timeline_limit", 500)
         if isinstance(timeline_limit, bool) or not isinstance(timeline_limit, int):
@@ -2060,21 +2039,17 @@ class Profiler:
             logger.warning(f"For '{self.__class__.__name__}', the parameter profile_framework must be one of ['memory',"
                            f" 'time', 'all', None], but got {self._profile_framework}, it will be set to 'all'.")
             self._profile_framework = "all"
-        if not isinstance(self._data_simplification, bool):
-            logger.warning(f"For '{self.__class__.__name__}', the parameter data_simplification must be bool, "
-                           f"but got type {type(self._data_simplification)}, it will be set to True.")
-            self._data_simplification = True
 
         if not isinstance(self._data_simplification, bool):
             logger.warning(f"For '{self.__class__.__name__}', the parameter data_simplification must be bool, "
                            f"but got type {type(self._data_simplification)}, it will be set to True.")
             self._data_simplification = True
 
-        self._host_stack = kwargs.pop("host_stack", True)
-        if not isinstance(self._host_stack, bool):
-            logger.warning(f"For '{self.__class__.__name__}', the parameter host_stack must be bool, but got "
-                           f"type {type(self._host_stack)}, it will be set to True.")
-            self._host_stack = True
+        self._with_stack = kwargs.pop("with_stack", False)
+        if not isinstance(self._with_stack, bool):
+            logger.warning(f"For '{self.__class__.__name__}', the parameter with_stack must be bool, but got "
+                           f"type {type(self._with_stack)}, it will be set to False.")
+            self._with_stack = False
 
     def _host_info_analyse(self):
         """

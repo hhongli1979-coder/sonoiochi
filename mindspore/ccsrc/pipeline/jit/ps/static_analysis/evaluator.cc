@@ -301,6 +301,7 @@ void BaseFuncGraphEvaluator::EnterStackFrame(const AnalysisEnginePtr &engine, co
   MS_EXCEPTION_IF_NULL(evaluator);
   auto new_context = new_stack_frame->current_context();
   trace::TraceGraphEvalEnter(new_context, call_conf);
+  engine->PushGraphAmpStrategy(new_stack_frame->func_graph());
 
   // Increase & Check the func graph call depth.
   // Don't check it if the user set no_recursive flag.
@@ -324,11 +325,13 @@ void BaseFuncGraphEvaluator::EnterStackFrame(const AnalysisEnginePtr &engine, co
                 << "), enter, function call depth: " << FunctionCallDepth() << " - " << StackFrameDepth();
 }
 
-void BaseFuncGraphEvaluator::LeaveStackFrame(const AnalysisEnginePtr &, const StackFramePtr &current_stack_frame) {
+void BaseFuncGraphEvaluator::LeaveStackFrame(const AnalysisEnginePtr &engine,
+                                             const StackFramePtr &current_stack_frame) {
   MS_EXCEPTION_IF_NULL(current_stack_frame);
   // Leave current func graph.
   auto current_context = current_stack_frame->current_context();
   trace::TraceGraphEvalLeave(current_context);
+  engine->PopGraphAmpStrategy();
 
   // Decrease the func graph call depth.
   DecreaseFunctionCallDepth();
@@ -489,6 +492,7 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const Abstr
   MS_EXCEPTION_IF_NULL(parent_context_);
   auto context = NewContext(parent_context_, fg, args_abs_list);
   trace::TraceGraphEvalEnter(context, out_conf);
+  engine->PushGraphAmpStrategy(fg);
 
   std::size_t nargs = fg->parameters().size();
   if (args_abs_list.size() != nargs) {
@@ -551,6 +555,7 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const Abstr
   SyncFuncGraphSideEffectFlag(fg);
 
   trace::TraceGraphEvalLeave(context);
+  engine->PopGraphAmpStrategy();
   // Decrease the func graph call depth.
   DecreaseFunctionCallDepth();
   MS_LOG(DEBUG) << this << "(" << type_name() << "/" << ToString()
