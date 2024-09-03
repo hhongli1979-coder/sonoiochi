@@ -13,18 +13,17 @@
 # limitations under the License.
 # ============================================================================
 import os
-import pytest
 from tests.mark_utils import arg_mark
 from tests.st.networks.utils import get_num_from_log
 
 os.environ["GLOG_v"] = "1"
 os.environ['ASCEND_HOME_PATH'] = "/usr/local/Ascend/latest"
+os.environ['LCCL_DETERMINISTIC'] = "1"
 TOELERANCE = 5e-2
 PEAK_MEMORY_NAME = "Actual peak memory usage (with fragments):"
 
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='allcards', essential_mark='essential')
-@pytest.mark.skip(reason="to be fixed")
 def test_baichuan_4p_bs4():
     """
     Feature: kbk predict
