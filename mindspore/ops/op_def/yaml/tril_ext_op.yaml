@@ -1,5 +1,5 @@
-#operator tril
-tril:
+#operator tril_ext
+tril_ext:
   args:
     input:
       dtype: tensor
