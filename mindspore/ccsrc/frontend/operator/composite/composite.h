@@ -88,6 +88,7 @@ class HyperMap : public MetaFuncGraph {
                                TypeId type_id, std::size_t size) const;
   AnfNodePtr HyperMapDynamicConverter(const FuncGraphPtr &func_graph, const AnfNodePtr &fn_arg,
                                       const ArgsPairList &arg_map, const TypePtr &type) const;
+  AnfNodePtr HyperMapDynamicFuncGraphBuilder(const ArgsPairList &arg_map, const TypeId type_id) const;
 
   MultitypeFuncGraphPtr fn_leaf_;
   bool reverse_;
