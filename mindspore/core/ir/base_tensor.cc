@@ -246,12 +246,17 @@ void BaseTensor::ExecuteLazyTask() const {
   if (lazy_callback_ != nullptr && (need_pipeline_sync_ || device_sync_ != nullptr)) {
     lazy_callback_();
   }
+}
 
+BaseTensorPtr BaseTensor::ExecuteContiguousTask() {
   if (contiguous_callback_ != nullptr && storage_info() != nullptr) {
-    device_sync_ = contiguous_callback_(device_address());
-    device_sync_->set_original_ref_count(SIZE_MAX);
-    device_sync_->ResetRefCount();
+    auto new_tensor = contiguous_callback_(shared_from_base<BaseTensor>());
+    if (new_tensor->contiguous_callback_ != nullptr && new_tensor->storage_info() != nullptr) {
+      MS_EXCEPTION(RuntimeError) << "The new tensor is non continuous, will infinite recursion.";
+    }
+    return new_tensor;
   }
+  return shared_from_base<BaseTensor>();
 }
 
 DeviceSyncPtr BaseTensor::device_address() const { return device_sync_; }
@@ -400,10 +405,16 @@ std::string BaseTensor::ToStringRepr() const {
   return buf.str();
 }
 
-void BaseTensor::data_sync(bool need_wait) const {
+void BaseTensor::data_sync(bool need_wait) {
   if (need_wait) {
     device_sync_ = device_address();
     ExecuteLazyTask();
+    auto new_tensor = ExecuteContiguousTask();
+    if (new_tensor.get() != this) {
+      new_tensor->data_sync();
+      data_ = new_tensor->data_;
+      return;
+    }
   }
   if (device_sync_ == nullptr) {
     return;

@@ -42,6 +42,7 @@
 #include "include/backend/device_type.h"
 #endif
 #include "runtime/pipeline/pipeline.h"
+#include "kernel/common/pyboost/auto_generate/contiguous.h"
 
 namespace mindspore {
 using tensor::TensorPtr;
@@ -1340,66 +1341,31 @@ device::DeviceAddressPtr DeviceAddressUtils::CreateWorkspaceAddress(const Device
   return device_address;
 }
 
-void DeviceAddressUtils::ConvertContiguousTensorSync(const tensor::BaseTensorPtr &tensor) {
+tensor::BaseTensorPtr DeviceAddressUtils::ConvertContiguousTensorSync(const tensor::BaseTensorPtr &tensor) {
   if (tensor == nullptr || tensor->storage_info() == nullptr) {
-    return;
+    return tensor;
   }
 
   MS_LOG(DEBUG) << "Tensor storage_info is not nullptr, need to contiguous, id:" << tensor->id();
-  const auto &new_device_address = ConvertContiguousDeviceAddress(
-    nullptr, std::static_pointer_cast<device::DeviceAddress>(tensor->device_address()), true);
-  MS_EXCEPTION_IF_NULL(new_device_address);
-  tensor->set_device_address(new_device_address);
+  return ConvertContiguousTensor(nullptr, tensor, true);
 }
 
-device::DeviceAddressPtr DeviceAddressUtils::ConvertContiguousDeviceAddress(
-  const DeviceContext *input_device_context, const device::DeviceAddressPtr &old_device_address, bool is_sync) {
+tensor::BaseTensorPtr DeviceAddressUtils::ConvertContiguousTensor(const DeviceContext *input_device_context,
+                                                                  const tensor::BaseTensorPtr &old_tensor,
+                                                                  bool is_sync) {
+  MS_EXCEPTION_IF_NULL(old_tensor);
+  const auto &old_device_address = std::static_pointer_cast<device::DeviceAddress>(old_tensor->device_address());
   MS_EXCEPTION_IF_NULL(old_device_address);
 
   const DeviceContext *device_context = input_device_context == nullptr
                                           ? runtime::OpRunner::GetDeviceContext(old_device_address->device_name())
                                           : input_device_context;
   MS_EXCEPTION_IF_NULL(device_context);
-  auto stream_id = device_context->device_res_manager_->GetCurrentStreamId();
 
   GilReleaseWithCheck release_gil;
-  const auto &old_storage_info = old_device_address->GetTensorStorageInfo();
-  MS_EXCEPTION_IF_NULL(old_storage_info);
-
-  auto address_size = GetTypeByte(TypeIdToType(old_device_address->type_id())) * SizeOf(old_storage_info->shape);
-  auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
-    nullptr, address_size, Format::DEFAULT_FORMAT, old_device_address->type_id(), old_storage_info->shape,
-    device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
-  kernel_tensor->SetType(std::make_shared<TensorType>(TypeIdToType(old_device_address->type_id())));
-  kernel_tensor->SetShape(std::make_shared<abstract::TensorShape>(old_storage_info->shape));
-  kernel_tensor->set_stream_id(stream_id);
-
-  auto new_device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
-  new_device_address->set_device_shape(old_storage_info->shape);
-  new_device_address->set_original_ref_count(SIZE_MAX);
-  new_device_address->ResetRefCount();
-
-  if (is_sync) {
-    // ExecuteKernelTask sync, need to wait until all tasks in queue are complete.
-    runtime::Pipeline::Get().WaitForward();
-    if (!device_context->GetKernelExecutor(false)->ExecuteKernelTask(
-          runtime::KernelTaskType::kCONTIGUOUS_TASK, {old_device_address}, {new_device_address}, stream_id)) {
-      MS_LOG(EXCEPTION) << "ExecuteKernelTask failed, task_type:" << runtime::KernelTaskType::kCONTIGUOUS_TASK;
-    }
-    runtime::Pipeline::Get().WaitForward();
-  } else {
-    auto async_task = [device_context, old_device_address, new_device_address, stream_id]() {
-      if (!device_context->GetKernelExecutor(false)->ExecuteKernelTask(
-            runtime::KernelTaskType::kCONTIGUOUS_TASK, {old_device_address}, {new_device_address}, stream_id)) {
-        MS_LOG(EXCEPTION) << "ExecuteKernelTask failed, task_type:" << runtime::KernelTaskType::kCONTIGUOUS_TASK;
-      }
-    };
-
-    runtime::OpExecutor::GetInstance().PushSimpleOpRunTask(
-      std::make_shared<runtime::PassthroughDeviceTask>(async_task));
-  }
-
-  return new_device_address;
+  auto contiguous_op = CREATE_PYBOOST_OP(Contiguous, device_context->device_context_key().device_name_);
+  const auto &contiguous_tensor = contiguous_op->Call(old_tensor);
+  return contiguous_tensor;
 }
 
 void DeviceAddressUtils::GetCrossStreamAddressInfoFromInput(

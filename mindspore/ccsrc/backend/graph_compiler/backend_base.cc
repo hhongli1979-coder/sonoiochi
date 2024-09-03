@@ -1485,11 +1485,13 @@ void MindRTBackendBase::ConstructOutputs(runtime::ActorSet *actor_set, VectorRef
 }
 
 void MindRTBackendBase::ContiguousArgs(const VectorRef &args, const GraphCompilerInfo &) {
-  for (const auto &arg : args) {
+  for (size_t i = 0; i < args.size(); ++i) {
+    const auto &arg = args[i];
     if (utils::isa<tensor::BaseTensorPtr>(arg)) {
       auto value = utils::cast<tensor::BaseTensorPtr>(arg);
-      runtime::DeviceAddressUtils::ConvertContiguousTensorSync(value);
-      runtime::DeviceAddressUtils::CreateKernelTensor(value);
+      const auto &new_tensor = runtime::DeviceAddressUtils::ConvertContiguousTensorSync(value);
+      runtime::DeviceAddressUtils::CreateKernelTensor(new_tensor);
+      const_cast<VectorRef &>(args).elements()[i].m_ptr = new_tensor;
     } else if (utils::isa<ValuePtr>(arg)) {
       auto value = utils::cast<ValuePtr>(arg);
       MS_EXCEPTION_IF_NULL(value);
@@ -1499,13 +1501,14 @@ void MindRTBackendBase::ContiguousArgs(const VectorRef &args, const GraphCompile
       auto value_tuple = value->cast<ValueSequencePtr>();
       MS_EXCEPTION_IF_NULL(value_tuple);
       auto tuple_value = value_tuple->value();
-      for (const auto &v : tuple_value) {
-        if (!v->isa<tensor::BaseTensor>()) {
+      for (size_t j = 0; j < tuple_value.size(); ++j) {
+        if (!tuple_value[j]->isa<tensor::BaseTensor>()) {
           continue;
         }
-        auto t = v->cast<tensor::BaseTensorPtr>();
-        runtime::DeviceAddressUtils::ConvertContiguousTensorSync(t);
-        runtime::DeviceAddressUtils::CreateKernelTensor(t);
+        auto t = tuple_value[j]->cast<tensor::BaseTensorPtr>();
+        const auto &new_tensor = runtime::DeviceAddressUtils::ConvertContiguousTensorSync(t);
+        runtime::DeviceAddressUtils::CreateKernelTensor(new_tensor);
+        tuple_value[j] = new_tensor;
       }
     }
   }
@@ -1564,15 +1567,14 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
   uint64_t start_time_ = profiler::GetClockSyscnt();
   std::vector<std::vector<tensor::TensorPtr>> input_tensors;
   if (graph_compiler_info.exist_flatten_concat_) {
+    ContiguousArgs(args, graph_compiler_info);
     input_tensors = GetRunGraphInputs(graph_compiler_info, args);
     // The tensor needs to be converted to contiguous before being given to the actors.
     // After the view feature is supported in the graph mode, the following code will be deleted.
     // Single ops(run in pynative mode) output to net(context is graph mode) input.
     (void)std::for_each(input_tensors.begin(), input_tensors.end(), [this](const auto &tensor_vec) {
-      (void)std::for_each(tensor_vec.begin(), tensor_vec.end(), [](const tensor::TensorPtr &t) {
-        runtime::DeviceAddressUtils::ConvertContiguousTensorSync(t);
-        runtime::DeviceAddressUtils::CreateKernelTensor(t);
-      });
+      (void)std::for_each(tensor_vec.begin(), tensor_vec.end(),
+                          [](const tensor::TensorPtr &t) { runtime::DeviceAddressUtils::CreateKernelTensor(t); });
     });
   }
   // Release python gil.
