@@ -2559,7 +2559,7 @@ class Cell(Cell_):
         Register parameters_and_names pre hook function for Cell object.
 
         Note:
-            - The `register_load_param_into_net_post_hook(hook_fn)` does not work in graph mode or functions decorated with 'jit'.
+            - The `register_parameters_pre_hook(hook_fn)` does not work in graph mode or functions decorated with 'jit'.
             - It should have the following signature:
                 hook_fn(cell, name_prefix, expand) -> none.  
             - 'hook_fn' must be defined as the following code.
