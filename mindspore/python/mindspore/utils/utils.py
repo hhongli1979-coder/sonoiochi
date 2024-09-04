@@ -57,7 +57,4 @@ class ExitByRequest:
             equal = self.equal(all_status, self.base)
             reduce_all = self.reduce_all(equal)
             grad = F.depend(grad, self.assign(exit_value, reduce_all))
-        else:
-            if self.equal(init_value, self.base1):
-                grad = F.depend(grad, self.assign(exit_value, self.true))
         return grad

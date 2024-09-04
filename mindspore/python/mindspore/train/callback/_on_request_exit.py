@@ -27,6 +27,8 @@ from mindspore.train._utils import _make_directory
 from mindspore import _checkparam as Validator
 from mindspore.train.serialization import load_checkpoint, save_checkpoint, export
 from mindspore.train.callback._callback import Callback
+from mindspore.parallel._utils import _get_parallel_mode
+from mindspore.context import ParallelMode
 
 
 class OnRequestExit(Callback):
@@ -34,27 +36,22 @@ class OnRequestExit(Callback):
     Respond to the user's closing request, exit the training or eval process, and save the checkpoint and mindir.
 
     Register OnRequestExit Callback before training, when the user want to exit the training process
-    and save the training data, could send the registered exit signal 'sig' to the training process.
+    and save the training data, could send the registered exit signal 'sig' to the training process or modify the
+    'GracefulExit' that a key in the json file specified by the 'config_file' to '1'.
     After the training process executes the current step, saves the current training status,
     including checkpoint and mindir, and then exit the training process.
-
-    Additionally, this callback function supports reading a configuration file from a specified directory
-    at the end of each step. If the configuration file contains a graceful exit flag, it will saves a checkpoint
-    and exits the training process.
-
-    Note:
-        The configuration file is a JSON file, and check ``{"GracefulExit": 1}`` in the JSON file.
-        Need the environment variable ``MS_ENABLE_GRACEFUL_EXIT=1`` .
 
     Args:
         save_ckpt (bool): Whether save the checkpoint before the training process exit. Default: ``True`` .
         save_mindir (bool): Whether save the mindir before the training process exit. Default: ``True`` .
         file_name (str): The saved checkpoint and mindir file name,
             the checkpoint file add suffix '.ckpt', the mindir file add suffix '.mindir'. Default: ``'Net'`` .
-        directory (str): The directory save checkpoint and mindir. Default: ``'./'`` .
+        directory (str): The path to save files. It will generate a 'rank_{id}' path by rank_id
+            to save checkpoint and mindir. Default: ``'./'`` .
         sig (int): The user registered exit signal, it must be a captureable and negligible signal.
             When the process receives the signal, exits the training or eval process. Default: ``signal.SIGTERM`` .
-        config_file (str): The configuration file to save checkpoint and exit training process. Default: ``None`` .
+        config_file (str): A json config file used to exit training process gracefully. Key: ``{"GracefulExit": 1}`` .
+            Default: ``None`` .
 
     Raises:
         ValueError: If the 'save_ckpt' is not a bool.
@@ -90,18 +87,16 @@ class OnRequestExit(Callback):
         if hasattr(signal, "SIGKILL") and self.sig == signal.SIGKILL:
             raise ValueError("Not support send exit request by signal SIGKILL.")
         self.exit = False  # used signal to exit the training process
-        self.elegant_flag = False
         self.lock = threading.Lock()
         self.save_path = directory
         self.key = "GracefulExit"
         self.remote_config_file = config_file  # used config file to save checkpoint and exit training process
-        self.used_graceful = os.environ.get("MS_ENABLE_GRACEFUL_EXIT") == "1" and config_file is not None
+        self.use_graceful = os.environ.get("MS_ENABLE_GRACEFUL_EXIT") == "1"
+        self.is_distributed = _get_parallel_mode() != ParallelMode.STAND_ALONE
         self.stop_train = False
+        self.need_do_step_end = False
         if self.save_ckpt or self.save_mindir:
             self.train_name, self.eval_name = self._get_save_path(file_name)
-        if self.used_graceful and not self._check_config_info():
-            logger.warning(f"Parse json file failed, can not use graceful exit")
-            self.used_graceful = False
 
     def on_train_begin(self, run_context):
         """
@@ -119,7 +114,9 @@ class OnRequestExit(Callback):
 
     def on_train_step_begin(self, run_context):
         """
-        Gracefully exit training process after check the exit config file or exit signal.
+        Check whether received the exit signal or
+        whether the value of 'GracefulExit' in 'config_file' was changed to '1'.
+
         Args:
             run_context (RunContext): Context information of the model.
                 For more details, please refer to :class:`mindspore.train.RunContext`.
@@ -128,8 +125,7 @@ class OnRequestExit(Callback):
 
     def on_train_step_end(self, run_context):
         """
-        When the train step end, if received the exit signal, set attribute '_stop_requested'
-        of the 'run_context' to True. Then exit the training process after this step training.
+        Save checkpoint file or mindir file according to config, and exit the training process.
 
         Args:
             run_context (RunContext): Include some information of the model.
@@ -224,16 +220,17 @@ class OnRequestExit(Callback):
 
     def _do_step_end(self, run_context):
         """
-        Check if needed graceful exit at the step end, and save the checkpoint.
+        Save the checkpoint or mindir, and then exit training process.
+
         Args:
             run_context (RunContext): Include some information of the model.
                 For more details, please refer to :class:`mindspore.train.RunContext`.
         """
         with self.lock:
-            # no config file and no exit signal
-            if (not self.used_graceful and not self.exit) or self.stop_train:
+            # save once
+            if self.stop_train or not self.need_do_step_end:
                 return
-            logger.info("Gracefully exiting training process on step begin.")
+            logger.info("Gracefully exiting training process on step end.")
             call_params = run_context.original_args()
             net = call_params.train_network
             for _, param in net.parameters_and_names():
@@ -249,27 +246,32 @@ class OnRequestExit(Callback):
 
     def _do_step_begin(self, run_context):
         """
-        Check for graceful exit configuration at the step begin.
+        Check training process exit configuration at the step begin.
+
         Args:
             run_context (RunContext): Include some information of the model.
                 For more details, please refer to :class:`mindspore.train.RunContext`.
         """
         with self.lock:
-            # check remote config file or signal
-            if not self.used_graceful and not self.exit:
+            # no env
+            if not self.use_graceful:
                 return
-            logger.info("Update AllReduce input tensor after detected the graceful exit signal.")
-            self.elegant_flag = True
-            call_params = run_context.original_args()
-            net = call_params.train_network
-            for _, param in net.parameters_and_names():
-                if param.name == "graceful_init":
-                    param.set_data(Tensor([1], mstype.int32))
-                    break
+            if self._check_config_info() or self.exit:
+                call_params = run_context.original_args()
+                net = call_params.train_network
+                for _, param in net.parameters_and_names():
+                    if not self.is_distributed and param.name == "graceful_exit":
+                        param.set_data(Tensor(True, mstype.bool_))
+                        self.need_do_step_end = True
+                        break
+                    if param.name == "graceful_init":
+                        param.set_data(Tensor([1], mstype.int32))
+                        self.need_do_step_end = True
+                        break
 
     def _check_config_info(self):
         """check json config info"""
-        if os.path.exists(self.remote_config_file):
+        if self.remote_config_file is not None and os.path.exists(self.remote_config_file):
             with open(self.remote_config_file, "r") as f:
                 try:
                     config_info = json.load(f)
