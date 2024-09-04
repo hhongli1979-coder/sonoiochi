@@ -1759,6 +1759,7 @@ CNodePtr CreateReplaceFlashSPGraph(const FuncGraphManagerPtr &manager,
       common::AnfAlgo::CopyNodeAttrs(fa_score_node, local_fa_node);
       local_fa_node->AddPrimalAttr("comm_order", MakeValue<std::string>(comm_order_str));
       local_fa_node->AddPrimalAttr("sp_num", MakeValue<int64_t>(sp_num));
+      local_fa_node->set_user_data<parallel::OperatorInfo>(operator_info);
       latest_fa_op = local_fa_node;
 
       auto cur_softmax_max = NewTupleGetItemNode(local_fa_node, kIndex0);
