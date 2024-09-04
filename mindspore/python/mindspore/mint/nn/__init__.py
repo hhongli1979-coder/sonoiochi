@@ -19,6 +19,7 @@ Predefined building blocks or computing units to construct neural networks.
 """
 from __future__ import absolute_import
 import mindspore.ops as ops
+from mindspore.mint.nn import functional as F
 from mindspore.nn.cell import Cell
 from mindspore.nn import EmbeddingExt as Embedding, MaxPool2dExt as MaxPool2d, LayerNormExt as LayerNorm, Linear
 
@@ -54,11 +55,11 @@ from mindspore.nn.layer.basic import DropoutExt as Dropout
 # 15
 
 # 16
-
+from mindspore.nn.layer import LogSoftmaxExt as LogSoftmax
 # 17
 
 # 18
-
+from mindspore.nn.layer import PReLUExt as PReLU
 # 19
 
 # 20
@@ -230,6 +231,24 @@ from mindspore.nn.layer import HShrink as Hardshrink
 from mindspore.nn.layer import HSigmoid as Hardsigmoid
 # 222
 from mindspore.nn.layer import HSwish as Hardswish
+# 238
+from mindspore.nn.loss import L1LossExt as L1Loss
+
+# 257
+
+# 258
+from mindspore.ops.function.nn_func import mse_loss_ext
+# 259
+
+# 674
+from mindspore.mint.nn.layer.normalization import BatchNorm1d
+
+# 675
+from mindspore.mint.nn.layer.normalization import BatchNorm2d
+
+# 676
+from mindspore.mint.nn.layer.normalization import BatchNorm3d
+
 
 class BCEWithLogitsLoss(Cell):
     r"""
@@ -310,6 +329,150 @@ class BCEWithLogitsLoss(Cell):
         out = self.bce_with_logits(input, target, self.weight, self.pos_weight)
         return out
 
+class SELU(Cell):
+    r"""
+    Activation function SELU (Scaled exponential Linear Unit).
+
+    Refer to :func:`mindspore.mint.nn.functional.selu` for more details.
+
+    SELU Activation Function Graph:
+
+    .. image:: ../images/SeLU.png
+        :align: center
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor, mint
+        >>> import numpy as np
+        >>> input = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
+        >>> selu = mint.nn.SELU()
+        >>> output = selu(input)
+        >>> print(output)
+        [[-1.1113307 4.202804 -1.7575096]
+        [ 2.101402 -1.7462534 9.456309 ]]
+    """
+
+    def __init__(self):
+        """Initialize SELU"""
+        super(SELU, self).__init__()
+
+    def construct(self, input):
+        return F.selu(input)
+
+
+class Mish(Cell):
+    r"""
+    Computes MISH (A Self Regularized Non-Monotonic Neural Activation Function)
+    of input tensors element-wise.
+
+    Refer to :func:`mindspore.mint.nn.functional.mish` for more details.
+
+    Mish Activation Function Graph:
+
+    .. image:: ../images/Mish.png
+        :align: center
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor, mint
+        >>> import numpy as np
+        >>> x = Tensor(np.array([[-1.1, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
+        >>> mish = mint.nn.Mish()
+        >>> output = mish(x)
+        >>> print(output)
+        [[-3.0764845e-01 3.9974124e+00 -2.6832507e-03]
+         [ 1.9439589e+00 -3.3576239e-02 8.9999990e+00]]
+    """
+    def __init__(self):
+        """Initialize Mish."""
+        super(Mish, self).__init__()
+
+    def construct(self, input):
+        return F.mish(input)
+
+
+
+class MSELoss(Cell):
+    r"""
+    Calculates the mean squared error between the predicted value and the label value.
+
+    For simplicity, let :math:`x` and :math:`y` be 1-dimensional Tensor with length :math:`N`,
+    the unreduced loss (i.e. with argument reduction set to 'none') of :math:`x` and :math:`y` is given as:
+
+    .. math::
+        \ell(x, y) = L = \{l_1,\dots,l_N\}^\top, \quad \text{with} \quad l_n = (x_n - y_n)^2.
+
+    where :math:`N` is the batch size. If `reduction` is not ``'none'``, then:
+
+    .. math::
+        \ell(x, y) =
+        \begin{cases}
+            \operatorname{mean}(L), & \text{if reduction} = \text{'mean';}\\
+            \operatorname{sum}(L),  & \text{if reduction} = \text{'sum'.}
+        \end{cases}
+
+    Args:
+        reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
+            ``'sum'`` . Default: ``'mean'`` .
+
+            - ``'none'``: no reduction will be applied.
+            - ``'mean'``: compute and return the mean of elements in the output.
+            - ``'sum'``: the output elements will be summed.
+
+    Inputs:
+        - **logits** (Tensor) - The predicted value of the input. Tensor of any dimension.
+        The data type needs to be consistent with the `labels`. It should also be broadcastable with the `labels`.
+        - **labels** (Tensor) - The input label. Tensor of any dimension.
+        The data type needs to be consistent with the `logits`. It should also be broadcastable with the `logits`.
+
+    Outputs:
+        Tensor, loss of type float. If `reduction` is ``'mean'`` or ``'sum'``, the shape of output is tensor scalar.
+        If reduction is ``'none'``, the shape of output is the broadcasted shape of **logits** and **labels** .
+
+    Raises:
+        ValueError: If `reduction` is not one of ``'mean'``, ``'sum'`` or ``'none'``.
+        ValueError: If `logits` and `labels` are not broadcastable.
+        TypeError: If `logits` and `labels` are in different data type.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor, nn
+        >>> import numpy as np
+        >>> # Case 1: logits.shape = labels.shape = (3,)
+        >>> loss = nn.MSELoss()
+        >>> logits = Tensor(np.array([1, 2, 3]), mindspore.float32)
+        >>> labels = Tensor(np.array([1, 1, 1]), mindspore.float32)
+        >>> output = loss(logits, labels)
+        >>> print(output)
+        1.6666667
+        >>> # Case 2: logits.shape = (3,), labels.shape = (2, 3)
+        >>> loss = nn.MSELoss(reduction='none')
+        >>> logits = Tensor(np.array([1, 2, 3]), mindspore.float32)
+        >>> labels = Tensor(np.array([[1, 1, 1], [1, 2, 2]]), mindspore.float32)
+        >>> output = loss(logits, labels)
+        >>> print(output)
+        [[0. 1. 4.]
+         [0. 0. 1.]]
+    """
+
+    def __init__(self, reduction='mean'):
+        super(MSELoss, self).__init__()
+        self.mse_loss = mse_loss_ext
+        self.reduction = reduction
+
+    def construct(self, input, target):
+        out = self.mse_loss(input, target, self.reduction)
+        return out
+
 
 __all__ = [
     # 1
@@ -344,11 +507,11 @@ __all__ = [
     # 15
 
     # 16
-
+    'LogSoftmax',
     # 17
 
     # 18
-
+    'PReLU',
     # 19
 
     # 20
@@ -513,12 +676,26 @@ __all__ = [
     # 99
     'AvgPool2d',
     # 100
-
+    'SELU',
     # 220
     'Hardshrink',
-
     # 221
     'Hardsigmoid',
     # 222
     'Hardswish',
+    # 238
+    'L1Loss',
+    # 267
+    'Mish',
+    # 258
+    'MSELoss',
+    # 259
+
+    # 674
+    'BatchNorm1d',
+    # 675
+    'BatchNorm2d',
+    # 676
+    'BatchNorm3d',
+
 ]

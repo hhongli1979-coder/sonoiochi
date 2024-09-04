@@ -42,14 +42,17 @@ from mindspore.ops.operations.math_ops import Ormqr
 from mindspore.ops.operations.math_ops import DivMod
 from mindspore.ops.operations.array_ops import MatrixSetDiagV3, Transpose
 from mindspore.ops.auto_generate import (minimum, maximum, mul, sin, sinc, sinh, cummax, real, conj, add, sub, cos,
-                                         cosh,
+                                         cosh, nan_to_num,
                                          matrix_exp, sqrt, rsqrt, square, trace, nextafter, abs, acos, acosh, angle,
                                          asin, asinh, atan, atan2, atanh, ceil, equal, erf, erfc, erfinv, exp, expm1,
                                          floor, floor_divide, floor_mod, gcd, greater, greater_equal, less, less_equal,
-                                         log, log1p, neg, not_equal, pow, round, isfinite, argmax_ext, mean_ext_op,
+                                         log, log1p, neg, not_equal, pow, round_op, isfinite, argmax_ext, mean_ext_op,
                                          sum_ext_op, prod_ext_op, all, matrix_inverse_ext, atan2_ext, sign, acos_ext,
                                          acosh_ext, asin_ext, asinh_ext, atan_ext, tan, median_ext_op, median_dim_op,
-                                         xlogy_op, xlogy_scalar_other_op, xlogy_scalar_self_op)
+                                         xlogy_op, xlogy_scalar_other_op, xlogy_scalar_self_op, trunc, histc_ext)
+
+
+
 from mindspore.ops.auto_generate.gen_ops_def import add_ext, sub_ext, bmm_ext
 from mindspore.ops.auto_generate import tanh
 from mindspore.nn import layer
@@ -223,7 +226,6 @@ slice_ = P.Slice()
 size_ = P.Size()
 scalar_to_tensor_ = P.ScalarToTensor()
 shape_ = P.Shape()
-sign_ = P.Sign()
 sparse_segment_mean_ = SparseSegmentMean()
 tanh_ = P.Tanh()
 tensor_round_ = P.Round()
@@ -3074,34 +3076,6 @@ def truncate_mod(x, y):
     return truncate_mod_(x, y)
 
 
-def trunc(input):
-    r"""
-    Returns a new tensor with the truncated integer values of the elements of the input tensor.
-
-    Args:
-        input (Tensor): The input tensor.
-
-    Returns:
-        Tensor, the same shape and data type as the input.
-
-    Raises:
-        TypeError: If `input` is not a Tensor.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> x = Tensor(np.array([3.4742, 0.5466, -0.8008, -3.9079]),mindspore.float32)
-        >>> output = ops.trunc(x)
-        >>> print(output)
-        [3. 0. 0. -3.]
-    """
-    return trunc_(input)
-
-
 def ldexp(x, other):
     """
     Multiplies input Tensor by :math:`2^{other}` element-wise.
@@ -3661,66 +3635,6 @@ def is_complex(input):
     if not isinstance(input, (Tensor, Tensor_)):
         raise TypeError("The input must be Tensor!")
     return input.dtype in mstype.complex_type
-
-
-def nan_to_num(input, nan=0.0, posinf=None, neginf=None):
-    """
-    Replace the `NaN`, positive infinity and negative infinity values in 'input' with the
-    specified values in `nan`, `posinf` and `neginf` respectively.
-
-    Args:
-        input (Tensor): The shape of tensor is :math:`(input_1, input_2, ..., input_R)`.
-            With float32 or float16 data type.
-        nan (float): The replace value of 'NaN'. Default value is 0.0.
-        posinf (float): the value to replace positive infinity values with. Default: ``None``,
-            replacing positive infinity with the maximum value supported by the data type of `input`.
-        neginf (float): the value to replace negative infinity values with. Default: ``None``,
-            replacing negative infinity with the minimum value supported by the data type of `input`.
-
-    Returns:
-        Tensor, has the same shape and dtype as the `input`.
-
-    Raises:
-        TypeError: If `input` is not a Tensor.
-        TypeError: If dtype of `input` is not float16 or float32.
-
-    Supported Platforms:
-        ``Ascend`` ``CPU``
-
-    Examples:
-        >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> input = Tensor(np.array([float('nan'), float('inf'), -float('inf'), 5.0]), mindspore.float32)
-        >>> output = ops.nan_to_num(input, 1.0, 2.0, 3.0)
-        >>> print(output)
-        [1.  2.  3.  5.0]
-    """
-    if not isinstance(input, (Tensor, Tensor_)):
-        raise TypeError("the input x must be Tensor!")
-    if nan is not None:
-        if not isinstance(nan, float):
-            raise TypeError("the parameter nan's dtype must be float.")
-    else:
-        nan = 0.0
-    if posinf is not None:
-        if not isinstance(posinf, float):
-            raise TypeError("the parameter posinf's dtype must be float.")
-    else:
-        if input.dtype == mstype.float16:
-            posinf = (float)(np.finfo(np.float16).max)
-        elif input.dtype == mstype.float32:
-            posinf = (float)(np.finfo(np.float32).max)
-    if neginf is not None:
-        if not isinstance(neginf, float):
-            raise TypeError("the parameter neginf's dtype must be float.")
-    else:
-        if input.dtype == mstype.float16:
-            neginf = (float)(np.finfo(np.float16).min)
-        elif input.dtype == mstype.float32:
-            neginf = (float)(np.finfo(np.float32).min)
-    _nan_to_num = _get_cache_prim(NanToNum)(nan=nan, posinf=posinf, neginf=neginf)
-    return _nan_to_num(input)
 
 
 def fmax(input, other):
@@ -8653,7 +8567,7 @@ def baddbmm(input, batch1, batch2, beta=1, alpha=1):
     return y
 
 
-def baddbmm_ext(input, batch1, batch2, beta=1, alpha=1):
+def baddbmm_ext(input, batch1, batch2, *, beta=1, alpha=1):
     r"""
     The result is the sum of the input and a batch matrix-matrix product of matrices in batch1 and batch2.
     The formula is defined as follows:
@@ -8666,33 +8580,29 @@ def baddbmm_ext(input, batch1, batch2, beta=1, alpha=1):
             :math:`(C, T, H)` Tensor, input must be broadcastable with :math:`(C, W, H)` Tensor.
         batch1 (Tensor): :math:`batch1` in the above formula. Must be 3-D Tensor, dtype is same as input.
         batch2 (Tensor): :math:`batch2` in the above formula. Must be 3-D Tensor, dtype is same as input.
+
+    Keyword Args:
         beta (Union[float, int], optional): multiplier for input. Default: ``1`` .
         alpha (Union[float, int], optional): multiplier for :math:`batch1 @ batch2`. Default: ``1`` .
-            Arguments beta and alpha must be integers when inputs of type not FloatTensor, otherwise they should
-            be a real number.
 
     Returns:
         Tensor, has the same dtype as input, shape will be :math:`(C, W, H)`.
 
     Raises:
-        TypeError: The type of `input`, `batch1`, `batch2` is not Tensor.
-        TypeError: The types of `input`, `batch1`, `batch2` are different.
-        TypeError: For inputs of type FloatTensor or DoubleTensor, \
-                    arguments beta and alpha not be real numbers, otherwise not be integers.
-        TypeError: For Baddbmm, attributes alpha and beta are not real numbers
+        TypeError: If the type of `input`, `batch1`, `batch2` is not Tensor.
+        TypeError: If the types of `input`, `batch1`, `batch2` are different.
         ValueError: If `batch1` and `batch2` are not 3-D tensors.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``Ascend``
 
     Examples:
         >>> import numpy as np
         >>> from mindspore import Tensor, ops
-        >>> from mindspore.ops.function.math_func import baddbmm_ext
         >>> input = Tensor(np.ones([1, 3, 3]).astype(np.float32))
         >>> batch1 = Tensor(np.ones([1, 3, 4]).astype(np.float32))
         >>> batch2 = Tensor(np.ones([1, 4, 3]).astype(np.float32))
-        >>> output = baddbmm_ext(input, batch1, batch2)
+        >>> output = ops.baddbmm_ext(input, batch1, batch2)
         >>> print(output)
         [[[5. 5. 5.]
           [5. 5. 5.]
@@ -11936,6 +11846,49 @@ def batch_dot(x1, x2, axes=None):
 
     return final_result
 
+def round(input, *, decimals=None):
+    r"""
+    Returns half to even of a tensor element-wise.
+
+    .. math::
+        out_i \approx input_i
+
+    .. note::
+        The input data types supported by the Ascend platform include
+        bfloat16 (not supported by 910A), float16, float32, float64, int32, and int64.
+
+    Args:
+        input (Tensor): The input tensor.
+
+    Keyword Args:
+        decimals (int, optional): Number of decimal places to round to (default: None). If decimals is negative,
+            it specifies the number of positions to the left of the decimal point. It supports converting the
+            single-element tensor to an int.
+
+    Returns:
+        Tensor, has the same shape and type as the `input`.
+
+    Raises:
+        TypeError: If `input` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> input = Tensor(np.array([0.8, 1.5, 2.3, 2.5, -4.5]), mindspore.float32)
+        >>> output = ops.round(input)
+        >>> print(output)
+        [ 1.  2.  2.  2. -4.]
+        >>> input = Tensor(np.array([0.81, 1.52, 2.35, 2.53, -4.57]), mindspore.float32)
+        >>> output = ops.round(input, 1)
+        >>> print(output)
+        [ 0.8  1.5  2.4  2.5 -4.6]
+    """
+    return round_op(input, decimals)
+
 
 __all__ = [
     'addn',
@@ -12160,6 +12113,7 @@ __all__ = [
     'accumulate_n',
     'iou',
     'baddbmm',
+    'baddbmm_ext',
     'bmm',
     'trapz',
     'cholesky',

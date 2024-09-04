@@ -43,6 +43,7 @@ Indexing, Slicing, Joining, Mutating Operations
     mindspore.mint.index_select
     mindspore.mint.masked_select
     mindspore.mint.permute
+    mindspore.mint.scatter
     mindspore.mint.scatter_add
     mindspore.mint.split
     mindspore.mint.narrow
@@ -104,21 +105,27 @@ Pointwise Operations
     mindspore.mint.erfc
     mindspore.mint.erfinv
     mindspore.mint.exp
+    mindspore.mint.expm1
+    mindspore.mint.fix
     mindspore.mint.floor
     mindspore.mint.log
+    mindspore.mint.log1p
     mindspore.mint.logical_and
     mindspore.mint.logical_not
     mindspore.mint.logical_or
     mindspore.mint.logical_xor
     mindspore.mint.mul
+    mindspore.mint.nan_to_num
     mindspore.mint.neg
     mindspore.mint.negative
     mindspore.mint.pow
     mindspore.mint.reciprocal
     mindspore.mint.remainder
     mindspore.mint.roll
+    mindspore.mint.round
     mindspore.mint.rsqrt
     mindspore.mint.sigmoid
+    mindspore.mint.sign
     mindspore.mint.sin
     mindspore.mint.sinc
     mindspore.mint.sinh
@@ -128,6 +135,7 @@ Pointwise Operations
     mindspore.mint.tan
     mindspore.mint.tanh
     mindspore.mint.xlogy
+    mindspore.mint.trunc
 
 Reduction Operations
 ^^^^^^^^^^^^^^^^^^^^^
@@ -181,9 +189,11 @@ BLAS and LAPACK Operations
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.mint.baddbmm
     mindspore.mint.bmm
     mindspore.mint.inverse
     mindspore.mint.matmul
+    mindspore.mint.trace
 
 Other Operations
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -199,11 +209,22 @@ Other Operations
     mindspore.mint.cumsum
     mindspore.mint.flatten
     mindspore.mint.flip
+    mindpsore.mint.histc
     mindspore.mint.repeat_interleave
     mindspore.mint.searchsorted
 
 mindspore.mint.nn
 ------------------
+
+Loss Functions
+^^^^^^^^^^^^^^^^^^^
+
+.. msplatwarnautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.mint.nn.L1Loss
 
 Convolution Layers
 ^^^^^^^^^^^^^^^^^^
@@ -224,6 +245,9 @@ Normalization Layers
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.mint.nn.BatchNorm1d
+    mindspore.mint.nn.BatchNorm2d
+    mindspore.mint.nn.BatchNorm3d
     mindspore.mint.nn.GroupNorm
 
 Non-linear Activations (weighted sum, nonlinearity)
@@ -237,7 +261,11 @@ Non-linear Activations (weighted sum, nonlinearity)
     mindspore.mint.nn.Hardshrink
     mindspore.mint.nn.Hardsigmoid
     mindspore.mint.nn.Hardswish
+    mindspore.mint.nn.LogSoftmax
+    mindspore.mint.nn.Mish
+    mindspore.mint.nn.PReLU
     mindspore.mint.nn.ReLU
+    mindspore.mint.nn.SELU
     mindspore.mint.nn.Softshrink
 
 Linear Layers
@@ -279,6 +307,7 @@ Loss Functions
     :template: classtemplate.rst
 
     mindspore.mint.nn.BCEWithLogitsLoss
+    mindspore.mint.nn.MSELoss
 
 mindspore.mint.nn.functional
 -----------------------------
@@ -322,7 +351,11 @@ Non-linear activation functions
     mindspore.mint.nn.functional.hardswish
     mindspore.mint.nn.functional.layer_norm
     mindspore.mint.nn.functional.leaky_relu
+    mindspore.mint.nn.functional.log_softmax
+    mindspore.mint.nn.functional.mish
+    mindspore.mint.nn.functional.prelu
     mindspore.mint.nn.functional.relu
+    mindspore.mint.nn.functional.selu
     mindspore.mint.nn.functional.sigmoid
     mindspore.mint.nn.functional.silu
     mindspore.mint.nn.functional.softmax
@@ -371,6 +404,8 @@ Loss Functions
 
     mindspore.mint.nn.functional.binary_cross_entropy
     mindspore.mint.nn.functional.binary_cross_entropy_with_logits
+    mindspore.mint.nn.functional.l1_loss
+    mindspore.mint.nn.functional.mse_loss
 
 Vision functions
 ^^^^^^^^^^^^^^^^^^
@@ -418,4 +453,8 @@ Pointwise Operations
     :template: classtemplate.rst
 
     mindspore.mint.special.erfc
+    mindspore.mint.special.expm1
+    mindspore.mint.special.log1p
+    mindspore.mint.special.log_softmax
+    mindspore.mint.special.round
     mindspore.mint.special.sinc

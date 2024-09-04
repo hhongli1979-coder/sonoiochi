@@ -253,6 +253,43 @@ REG_FALLBACK_BUILDER("SoftmaxBackward").SetBody(BODYFUNC(ib) {
   return {dx};
 });
 
+DEF_PURE_SHAPE_CALC(g_log_softmax_ext_shapecalc)
+  .SetCalc([](const ShapeArray &inputs) -> ShapeArray {
+    auto x_shape = inputs.at(kIndex0);
+    size_t ndim = x_shape.size();
+    int64_t ret;
+    if (ndim == 0 || ndim == 1 || ndim == 3) {
+      ret = 0;
+    } else {
+      ret = 1;
+    }
+    return {{ret}};
+  })
+  .SetInfer([](const ShapeArray &inputs, const HashSet<size_t> &) -> std::vector<int64_t> {
+    auto shape_out = inputs.at(kIndex0);
+    if (IsDynamicRank(shape_out)) {
+      return {-1};
+    }
+    return {1};
+  });
+
+REG_FALLBACK_BUILDER("LogSoftmaxExt").SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto dim = ib->GetInput(kIndex1);
+  auto dtype = ib->GetInput(kIndex2);
+  if (!ib->GetDtype(dtype)->isa<TypeNone>()) {
+    auto dtype_opt = GetScalarValue<int64_t>(dtype->BuildValue());
+    MS_CHECK_VALUE(dtype_opt.has_value(), "For 'MeanExt', dtype must have valid value.");
+    input = ib->Cast(input, TypeIdToType(static_cast<TypeId>(dtype_opt.value())));
+  }
+  if (ib->GetDtype(dim)->isa<TypeNone>()) {
+    dim = ib->ShapeCalc(g_log_softmax_ext_shapecalc, {input})[0];
+    dim = ib->TupleGetItem(dim, 0);
+  }
+  auto out = ib->Emit("LogSoftmax", {input, dim});
+  return {out};
+});
+
 REG_FALLBACK_BUILDER("LayerNormGradExt").SetBody(BODYFUNC(ib) {
   auto dy = ib->GetInput(kIndex0);
   auto x = ib->GetInput(kIndex1);
@@ -645,14 +682,54 @@ REG_FALLBACK_BUILDER("Scatter").SetBody(BODYFUNC(ib) {
   if (!IsValueKnown(dim_val) || !IsValueKnown(reduce_val)) {
     MS_EXCEPTION(ValueError) << "For `TensorScatterElements` op, the `dim` and `reduce` must currently be a constant!";
   }
-  std::unordered_map<int64_t, std::string> reduce_val_string{{0, "none"}, {1, "add"}};
+  auto idx_shape = ib->GetShape(index);
+  if (IsShapeNone(idx_shape)) {
+    return {input};
+  }
+  std::unordered_map<int64_t, std::string> reduce_to_string{
+    {Reduce::REDUCE_NONE, "none"}, {Reduce::ADD, "add"}, {Reduce::MULTIPLY, "mul"}};
   auto reduce_val_int = GetValue<int64_t>(reduce_val);
-  const auto iter = reduce_val_string.find(reduce_val_int);
-  if (iter == reduce_val_string.end()) {
+  const auto iter = reduce_to_string.find(reduce_val_int);
+  if (iter == reduce_to_string.end()) {
     MS_EXCEPTION(ValueError) << "For `Scatter` op, fail to convert `reduce` val `" << reduce_val_int << "` to string!";
   }
   auto reduce_string = iter->second;
   auto out = ib->Emit("TensorScatterElements", {input, index, src},
+                      {{"reduction", MakeValue<string>(reduce_string)}, {"axis", dim_val}});
+  return {out};
+});
+
+REG_FALLBACK_BUILDER("ScatterValue").SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto dim = ib->GetInput(kIndex1);
+  auto index = ib->GetInput(kIndex2);
+  auto src = ib->GetInput(kIndex3);
+  auto reduce = ib->GetInput(kIndex4);
+  auto dim_val = dim->BuildValue();
+  auto reduce_val = reduce->BuildValue();
+  if (!IsValueKnown(dim_val) || !IsValueKnown(reduce_val)) {
+    MS_EXCEPTION(ValueError) << "For `TensorScatterElements` op, the `dim` and `reduce` must currently be a constant!";
+  }
+  auto idx_shape = ib->GetShape(index);
+  if (IsShapeNone(idx_shape)) {
+    return {input};
+  }
+  NodePtr expand_shape = nullptr;
+  if (IsDynamic(idx_shape)) {
+    expand_shape = ib->Emit("Shape", {index});
+  } else {
+    expand_shape = ib->Value(idx_shape);
+  }
+  std::unordered_map<int64_t, std::string> reduce_to_string{
+    {Reduce::REDUCE_NONE, "none"}, {Reduce::ADD, "add"}, {Reduce::MULTIPLY, "mul"}};
+  auto reduce_val_int = GetValue<int64_t>(reduce_val);
+  const auto iter = reduce_to_string.find(reduce_val_int);
+  if (iter == reduce_to_string.end()) {
+    MS_EXCEPTION(ValueError) << "For `Scatter` op, fail to convert `reduce` val `" << reduce_val_int << "` to string!";
+  }
+  auto reduce_string = iter->second;
+  auto src_tensor = ib->Emit("BroadcastTo", {ib->ScalarToTensor(src, input->dtype()), expand_shape});
+  auto out = ib->Emit("TensorScatterElements", {input, index, src_tensor},
                       {{"reduction", MakeValue<string>(reduce_string)}, {"axis", dim_val}});
   return {out};
 });

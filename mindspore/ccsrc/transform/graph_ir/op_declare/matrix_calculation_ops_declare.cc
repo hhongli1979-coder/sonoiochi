@@ -185,7 +185,8 @@ REG_ADPT_DESC(L2Loss, kNameL2Loss, ADPT_DESC(L2Loss))
 
 // ScatterElements
 INPUT_MAP(ScatterElements) = {{1, INPUT_DESC(data)}, {2, INPUT_DESC(indices)}, {3, INPUT_DESC(updates)}};
-ATTR_MAP(ScatterElements) = {{"axis", ATTR_DESC(axis, AnyTraits<int64_t>())}};
+ATTR_MAP(ScatterElements) = {{"axis", ATTR_DESC(axis, AnyTraits<int64_t>())},
+                             {"reduction", ATTR_DESC(reduction, AnyTraits<std::string>())}};
 OUTPUT_MAP(ScatterElements) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(TensorScatterElements, kNameTensorScatterElements, ADPT_DESC(ScatterElements))
 REG_ADPT_DESC(ScatterElements, kNameScatterElements, ADPT_DESC(ScatterElements))
@@ -255,8 +256,9 @@ OUTPUT_MAP(MatrixDiagV3) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(MatrixDiagV3, kNameMatrixDiagV3, ADPT_DESC(MatrixDiagV3))
 
 // Tril
-INPUT_MAP(Tril) = {{1, INPUT_DESC(x)}};
-ATTR_MAP(Tril) = {{"diagonal", ATTR_DESC(diagonal, AnyTraits<int64_t>())}};
+INPUT_MAP(Tril) = {{kIndex1, INPUT_DESC(x)}};
+ATTR_MAP(Tril) = EMPTY_ATTR_MAP;
+INPUT_ATTR_MAP(Tril) = {{kIndex2, ATTR_DESC(diagonal, AnyTraits<int64_t>())}};
 OUTPUT_MAP(Tril) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Tril, kNameTril, ADPT_DESC(Tril))
 

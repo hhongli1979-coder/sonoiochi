@@ -102,6 +102,30 @@ inline NodePtr SelectScalar(BpropBuilder *ib, const NodePtr &cond, const NodePtr
   }
 }
 
+NodePtr MaybeMultiply(BpropBuilder *ib, const TypePtr &input_type, const NodePtr &t, const NodePtr &s,
+                      const std::string &arg_name) {
+  bool is_one = false;
+  auto s_ptr = s->BuildValue();
+  MS_EXCEPTION_IF_NULL(s_ptr);
+  if (!s_ptr->isa<ValueAny>()) {
+    auto s_type = ib->GetDtypeId(s);
+    if (s_type == kNumberTypeInt64) {
+      auto s_value = GetValue<int64_t>(s_ptr);
+      is_one = s_value == 1;
+    } else if (s_type == kNumberTypeFloat32) {
+      auto s_value = GetValue<float>(s_ptr);
+      is_one = s_value == 1.0;
+    } else if (s_type == kNumberTypeBool) {
+      auto s_value = GetValue<bool>(s_ptr);
+      is_one = s_value == True;
+    } else {
+      MS_EXCEPTION(TypeError) << "For Baddbmm grad " << arg_name << "'s type is wrong!";
+    }
+  }
+  auto out = is_one ? t : ib->Mul(ib->ScalarToTensor(s, input_type), t);
+  return out;
+}
+
 NodePtrList MinimumMaximumGrad(BpropBuilder *ib, const NodePtr &x, const NodePtr &y, const NodePtr &dout,
                                bool is_minimum) {
   NodePtr grad_x = nullptr;
@@ -1092,7 +1116,10 @@ REG_BPROP_BUILDER("ScalarCast").SetUnusedInputs({i0, i1, i2}).SetBody(BODYFUNC(i
   return {dx, ib->OutZeros(t)};
 });
 
-REG_BPROP_BUILDER("Sign").SetUnusedInputs({i0, i1, i2}).SetBody(ReturnZeros);
+REG_BPROP_BUILDER("Sign").SetUnusedInputs({i1, i2}).SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  return {ib->Emit("ZerosLikeExt", {input, ib->Value(static_cast<int64_t>(ib->GetDtypeId(input)))})};
+});
 
 REG_BPROP_BUILDER("Round").SetUnusedInputs({i0, i1, i2}).SetBody(ReturnZeros);
 
@@ -1172,8 +1199,11 @@ REG_BPROP_BUILDER("Log1p").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto dout = ib->GetInput(kIndex2);
   auto x_1p = ib->Add(x, ib->Tensor(1, ib->GetDtype(x)));
-  auto g = ib->Reciprocal(x_1p);
-  auto dx = ib->Mul(g, dout);
+  TypeId exp_type = ib->GetDtypeId(x);
+  if (exp_type == kNumberTypeComplex64 || exp_type == kNumberTypeComplex128) {
+    x_1p = ib->Conj(x_1p);
+  }
+  auto dx = ib->Div(dout, x_1p);
   return {dx};
 });
 
@@ -1229,11 +1259,16 @@ REG_BPROP_BUILDER("Exp").SetBody(BODYFUNC(ib) {
   return {dx};
 });
 
-REG_BPROP_BUILDER("Expm1").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("Expm1").SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
+  auto out = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex2);
-  auto g = ib->Exp(x);
-  auto dx = ib->Mul(g, dout);
+  TypeId exp_type = ib->GetDtypeId(out);
+  if (exp_type == kNumberTypeComplex64 || exp_type == kNumberTypeComplex128) {
+    out = ib->Conj(out);
+  }
+  auto out_1p = ib->Add(out, ib->Tensor(1, ib->GetDtype(out)));
+  auto dx = ib->Mul(dout, out_1p);
   return {dx};
 });
 
@@ -1912,7 +1947,12 @@ REG_BPROP_BUILDER("Hypot").SetBody(BODYFUNC(ib) {
   return {result_dx1, result_dx2};
 });
 
-REG_BPROP_BUILDER("Trunc").SetUnusedInputs({i0, i1, i2}).SetBody(ReturnZeros);
+REG_BPROP_BUILDER("Trunc").SetUnusedInputs({i0, i1, i2}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto dout = ib->GetInput(kIndex2);
+  auto zeros = ib->Emit("ZerosLikeExt", {dout, ib->Value(static_cast<int64_t>(ib->GetDtypeId(x)))});
+  return {zeros};
+});
 
 REG_BPROP_BUILDER("Ger").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   auto input_x = ib->GetInput(kIndex0);
@@ -1992,6 +2032,46 @@ REG_BPROP_BUILDER("Trace").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
   auto dout = ib->GetInput(kIndex2);
   auto shape = ib->Shape(x, true);
   auto dx = ib->Emit("TraceGrad", {dout, shape});
+  return {dx};
+});
+
+DEF_PURE_SHAPE_CALC(g_trace_ext_shapecalc)
+  .SetCalc([](const ShapeArray &inputs) -> ShapeArray {
+    auto input_shape = inputs.at(kIndex0);
+    return {input_shape};
+  })
+  .SetInfer([](const ShapeArray &inputs, const HashSet<size_t> &unknown_inputs) -> std::vector<int64_t> {
+    if (IsDynamicRank(inputs.at(kIndex0))) {
+      return {-1};
+    }
+    return {SizeToLong(inputs.at(kIndex0).size())};
+  });
+
+REG_BPROP_BUILDER("TraceExt").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto out = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex2);
+  auto shape = ib->GetShape(x);
+  auto dtype_id = ib->GetDtypeId(out);
+  NodePtr eye = nullptr;
+  TypeId eye_dtype_id = kTypeUnknown;
+  if (dtype_id == kNumberTypeBFloat16) {
+    eye_dtype_id = kNumberTypeFloat32;
+  } else {
+    eye_dtype_id = dtype_id;
+  }
+  if (IsDynamicShape(shape) || IsDynamicRank(shape)) {
+    auto shapes = ib->ShapeCalc(g_trace_ext_shapecalc, {x});
+    eye = ib->Emit("Eye",
+                   {ib->TupleGetItem(shapes[0], 0), ib->TupleGetItem(shapes[0], 1), ib->Value<int64_t>(eye_dtype_id)});
+  } else {
+    eye = ib->Emit("Eye", {ib->Value(shape[0]), ib->Value(shape[1]), ib->Value<int64_t>(eye_dtype_id)});
+  }
+  auto dx = ib->Mul(eye, dout);
+  if (dtype_id == kNumberTypeBFloat16) {
+    dx = ib->Cast(dx, kBFloat16);
+    return {dx};
+  }
   return {dx};
 });
 
@@ -3007,24 +3087,38 @@ REG_BPROP_BUILDER("Baddbmm").SetUnusedInputs({}).SetBody(BODYFUNC(ib) {
   auto beta = ib->GetInput(kIndex3);
   auto alpha = ib->GetInput(kIndex4);
   auto dout = ib->GetInput(kIndex6);
-  NodePtr input_grad;
+  NodePtr input_grad{nullptr};
+  auto input_type = ib->GetDtype(input);
   if (input->need_compute_grad_out()) {
-    auto beta_tensor = ib->ScalarToTensor(beta);
-    input_grad = ib->Mul(beta_tensor, dout);
-    auto dout_shape = ib->GetShape(dout);
-    auto input_shape = ib->GetShape(input);
-    if (input_shape != dout_shape) {
-      auto bc_axis = ib->BroadcastGradientArgs(input, dout);
-      input_grad = ib->Reshape(ib->ReduceSum(input_grad, bc_axis[0], false, true), input_shape);
+    input_grad = MaybeMultiply(ib, input_type, dout, beta, "beta");
+    auto input_shape = ib->Shape(input);
+    auto bc_axis = ib->BroadcastGradientArgs(input, dout);
+    auto bc_axis_shape_ptr = bc_axis[kIndex0]->GetShape();
+    if (bc_axis_shape_ptr->isa<abstract::DynamicSequenceShape>()) {
+      auto true_branch = [&input_grad, &bc_axis, &input_shape](Emitter *e) -> NodePtrList { return {input_grad}; };
+      auto false_branch = [&input_grad, &bc_axis, &input_shape](Emitter *e) -> NodePtrList {
+        return {e->Reshape(e->Emit("SumExt", {input_grad, bc_axis[kIndex0], e->Value(false), e->EmitValue(kNone)}),
+                           input_shape)};
+      };
+      auto cond = ib->Equal(ib->Emit("sequence_len", {bc_axis[kIndex0]}), ib->Value<int64_t>(0));
+      input_grad = ib->Conditional(cond, true_branch, false_branch);
+    } else {
+      auto bc_axis_shape = bc_axis_shape_ptr->cast<abstract::TupleShapePtr>();
+      MS_EXCEPTION_IF_NULL(bc_axis_shape);
+      if (bc_axis_shape->size() > 0) {
+        input_grad = ib->Reshape(
+          ib->Emit("SumExt", {input_grad, bc_axis[kIndex0], ib->Value(false), ib->EmitValue(kNone)}), input_shape);
+      }
     }
   } else {
     input_grad = ib->OutZeros(input);
   }
-  auto alpha_tensor = ib->ScalarToTensor(alpha);
-  auto batch1_grad = batch1->need_compute_grad_out() ? ib->Mul(alpha_tensor, ib->BatchMatMul(dout, batch2, false, true))
-                                                     : ib->OutZeros(batch1);
-  auto batch2_grad = batch2->need_compute_grad_out() ? ib->Mul(alpha_tensor, ib->BatchMatMul(batch1, dout, true, false))
-                                                     : ib->OutZeros(batch2);
+  auto batch1_grad = batch1->need_compute_grad_out()
+                       ? MaybeMultiply(ib, input_type, ib->BatchMatMul(dout, batch2, false, true), alpha, "alpha")
+                       : ib->OutZeros(batch1);
+  auto batch2_grad = batch2->need_compute_grad_out()
+                       ? MaybeMultiply(ib, input_type, ib->BatchMatMul(batch1, dout, true, false), alpha, "alpha")
+                       : ib->OutZeros(batch2);
   return {input_grad, batch1_grad, batch2_grad, ib->OutZeros(beta), ib->OutZeros(alpha)};
 });
 
