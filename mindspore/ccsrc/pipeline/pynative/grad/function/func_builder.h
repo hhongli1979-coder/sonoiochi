@@ -62,6 +62,9 @@ class FuncBuilder : public BpropBuilder {
   // to do
   NodePtr Log(const NodePtr &input);
   NodePtr Concat(const NodePtr &tensors, const NodePtr &axis) override;
+  NodePtr CopyExt(const NodePtr &variable, const NodePtr &value) override;
+  NodePtr AsStrided(const NodePtr &input, const NodePtr &size, const NodePtr &stride,
+                    const NodePtr &storage_offset) override;
 
   NodePtr Abs(const NodePtr &input) override;
   NodePtr AdamW(const NodePtr &var, const NodePtr &m, const NodePtr &v, const NodePtr &max_v, const NodePtr &gradient,

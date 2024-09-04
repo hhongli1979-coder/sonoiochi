@@ -30,6 +30,7 @@
 #include "abstract/dshape.h"
 #include "pipeline/pynative/base.h"
 #include "pipeline/pynative/pynative_utils.h"
+#include "pipeline/pynative/grad/grad_utils.h"
 #include "mindspore/ops/op_def/other_ops.h"
 
 constexpr size_t firstInIdx = 1;
@@ -1671,7 +1672,7 @@ ValuePtr DynamicOpRun(ResMgrHandle res_mgr, const FrontendOpRunInfoPtr &op_run_i
   }
   bool is_out_sequence = (op_run_info->base_op_run_info.abstract == nullptr ||
                           op_run_info->base_op_run_info.abstract->isa<mindspore::abstract::AbstractSequence>());
-  const auto &result = mindspore::pynative::PyNativeAlgo::DataConvert::VectorRefToValue(
+  const auto &result = mindspore::pynative::PyNativeAlgo::AutoGradUtil::VectorRefToValue(
     outputs, op_run_info->requires_grad, is_out_sequence);
   ms_context->set_param<bool>(mindspore::MS_CTX_ENABLE_PYNATIVE_INFER, false);
   MS_LOG(DEBUG) << "DynamicOpRun end";

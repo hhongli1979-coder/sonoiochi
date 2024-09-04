@@ -67,14 +67,22 @@ struct AsyncStatus {
   size_t custom_bprop_cell_count{0};
 };
 
+enum class OperatorType {
+  kDefault,
+  kViewOp,
+  kInplaceOp,
+};
+
 struct OpGradInfo {
   bool is_need_recompute{false};
-
   // Mark op output value whether used in bprop graph
   bool used_in_bprop_graph{false};
   // If op output value used in bprop grad and not in first step or dynamic process, need to do output value replace in
   // bprop graph
   bool need_do_forward_output_replace{true};
+  // Mark op type
+  OperatorType operator_type_{OperatorType::kDefault};
+  bool is_inplace{false};
   // If recompute, we record weight_size.
   size_t weight_size{0};
   // op index
@@ -138,7 +146,6 @@ struct FrontendOpRunInfo {
   bool output_get_by_infer_value = false;
   bool should_be_cache = false;
   bool is_jit_input = false;
-  bool is_view_op = false;
   int mix_type{0};
   size_t input_size = 0;
   // none_intit_inputs is the inputs those not defined in Primitive's __init__ function

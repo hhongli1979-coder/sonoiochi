@@ -233,7 +233,7 @@ class Cell(Cell_):
 
         Tutorial Examples:
             - `Cell and Parameter - Custom Cell Reverse
-              <https://mindspore.cn/docs/en/master/model_train/custom_program/layer.html#custom-cell-reverse>`_
+              <https://www.mindspore.cn/docs/en/master/model_train/custom_program/network_custom.html#custom-cell-reverse>`_
         """
         return self._bprop_debug
 
