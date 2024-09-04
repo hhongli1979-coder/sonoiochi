@@ -18,6 +18,7 @@ __all__ = ['Tensor']
 
 import abc
 import os
+import os
 import math
 import numbers
 import numpy as np

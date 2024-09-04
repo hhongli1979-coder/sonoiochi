@@ -2276,4 +2276,49 @@ py::object TensorIndex::SetItemIndexByIndexType(const TensorIndex &index, const 
   return output;
 }
 
+std::pair<ValuePtr, ShapeVector> TensorIndex::GetTensorValueShape(const py::object &py_data) {
+  if (IsStubTensor(py_data)) {
+    auto value = GetStubTensorValue(py_data);
+    MS_EXCEPTION_IF_NULL(value);
+    auto abs = value->ToAbstract();
+    MS_EXCEPTION_IF_NULL(abs);
+    ShapeVector data_shape = dyn_cast<abstract::Shape>(abs->BuildShape())->shape();
+    return std::pair<ValuePtr, ShapeVector>(value, data_shape);
+  }
+  if (py::isinstance<Tensor>(py_data)) {
+    auto tensor = py_data.cast<TensorPtr>();
+    MS_EXCEPTION_IF_NULL(tensor);
+    return std::pair<ValuePtr, ShapeVector>(tensor, tensor->shape());
+  }
+  MS_EXCEPTION(TypeError) << "For tensor getitem, the type of input should be tensor, but got " << py_data;
+}
+
+py::object TensorIndex::GetItemRefactor(const py::object &py_data, const py::object &py_index) {
+  ValuePtr data_value;
+  ShapeVector data_shape;
+  auto [data_value, data_shape] = GetTensorValueShape(py_data);
+
+  if (py::isinstance<py::bool_>(py_index)) {
+    // data_value: kPrimExpandDims
+    // bool_index: Tensor([1], int64) / Tensor([], int64)
+    // kPrimIndex
+  }
+  if (py::isinstance<py::int_>(py_index)) {
+  }
+  if (py::isinstance<py::int_>(py_index)) {
+  }
+  if (py::isinstance<py::slice>(py_index)) {
+  }
+  if (py::isinstance<py::none>(py_index)) {
+  }
+  if (py::isinstance<py::ellipsis>(py_index)) {
+  }
+
+  // wrap index into tuple
+
+}
+
+py::object TensorIndex::SetItemRefactor(const py::object &py_data, const py::object &py_index,
+                                        const py::object &py_value) {}
+
 }  // namespace mindspore::tensor
