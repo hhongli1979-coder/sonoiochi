@@ -851,6 +851,8 @@ void RegMetaTensor(const py::module *m) {
     .def("_flatten_tensors", Tensor::FlattenTensors, py::arg("fusion_size") = 0)
     .def("setitem_index_info", TensorIndex::SetItemIndexInfo)
     .def("getitem_index_info", TensorIndex::GetItemIndexInfo)
+    .def("__getitem_refactor_cpp__", TensorIndex::GetItemRefactor)
+    .def("__setitem_refactor_cpp__", TensorIndex::SetItemRefactor)
     .def("_is_flattened", Tensor::IsFlattened)
     .def("_get_flattened_tensors", Tensor::GetFlattenedTensors)
     .def("_get_fusion_size", Tensor::GetFusionSize)
