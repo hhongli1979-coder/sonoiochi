@@ -355,4 +355,4 @@ STATUS FunctionalizeCond::Process() {
   }
   return RET_OK;
 }
-}  // namespace mindspore::opt
+}  // namespace mindspore::opt 
