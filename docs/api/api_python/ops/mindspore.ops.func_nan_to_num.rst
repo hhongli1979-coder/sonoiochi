@@ -5,6 +5,9 @@ mindspore.ops.nan_to_num
 
     将 `input` 中的 `NaN` 、正无穷大和负无穷大值分别替换为 `nan` 、`posinf` 和 `neginf` 指定的值。
 
+    .. warning::
+        对于Ascend，仅支持 Atlas A2 训练系列产品。
+
     参数：
         - **input** (Tensor) - shape为 :math:`(input_1, input_2, ..., input_R)` 的tensor。
         - **nan** (number，可选) - 替换 `NaN` 的值。默认值为 ``0.0`` 。
