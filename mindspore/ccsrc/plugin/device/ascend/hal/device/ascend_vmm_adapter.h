@@ -63,7 +63,10 @@ class AscendVmmAdapter {
   void ClearAllMemory();
   size_t AllocDeviceMem(size_t size, DeviceMemPtr *addr);
   size_t MmapDeviceMem(const size_t size, const DeviceMemPtr addr, const size_t max_size);
+  void DumpDeviceMem(const std::string &full_file_path);
   size_t EagerFreeDeviceMem(const DeviceMemPtr addr, const size_t size);
+
+  size_t CheckEagerFreeHandles(const DeviceMemPtr addr, const size_t size);
 
   static const bool IsEnabled() {
     static bool is_enable_vmm = IsVmmEnabled();

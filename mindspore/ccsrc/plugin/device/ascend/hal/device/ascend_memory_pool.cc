@@ -197,7 +197,9 @@ size_t AscendMemoryPool::FreeDeviceMemByEagerFree(const DeviceMemPtr addr, const
   }
 
   if (IsEnableVmm()) {
-    return AscendVmmAdapter::GetInstance().EagerFreeDeviceMem(addr, size);
+    auto ret = AscendVmmAdapter::GetInstance().EagerFreeDeviceMem(addr, size);
+    (void)AscendVmmAdapter::GetInstance().CheckEagerFreeHandles(addr, size);
+    return ret;
   } else if (IsEnableEagerFree()) {
     return AscendGmemAdapter::GetInstance().EagerFreeDeviceMem(addr, size);
   } else {
@@ -212,6 +214,10 @@ size_t AscendMemoryPool::MmapDeviceMem(const size_t size, const DeviceMemPtr add
     return size;
   }
   return AscendVmmAdapter::GetInstance().MmapDeviceMem(size, addr, total_mem_size());
+}
+
+void AscendMemoryPool::DumpDeviceMem(const std::string &full_file_path) {
+  AscendVmmAdapter::GetInstance().DumpDeviceMem(full_file_path);
 }
 
 bool AscendMemoryPool::FreeDeviceMem(const DeviceMemPtr &addr) {

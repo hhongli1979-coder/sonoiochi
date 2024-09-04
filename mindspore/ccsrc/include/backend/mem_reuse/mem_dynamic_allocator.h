@@ -86,6 +86,15 @@ struct pair_hash {
   }
 };
 
+struct Operation {
+  Operation(size_t size, size_t operation, DeviceMemPtr addr) : size_(size), operation_(operation), addr_(addr) {}
+
+  size_t size_;
+  size_t operation_;
+  DeviceMemPtr addr_;
+};
+using OperationPtr = std::shared_ptr<Operation>;
+
 // The main class of dynamic memory pool.
 class BACKEND_EXPORT DynamicMemPoolBestFit {
  public:
@@ -143,6 +152,8 @@ class BACKEND_EXPORT DynamicMemPoolBestFit {
 
   void DefragMemory();
 
+  void DumpMemory();
+
   // The related interface of device memory real operation, needs override by device type.
   virtual size_t AllocDeviceMem(size_t size, DeviceMemPtr *addr) = 0;
   virtual bool FreeDeviceMem(const DeviceMemPtr &addr) = 0;
@@ -180,6 +191,7 @@ class BACKEND_EXPORT DynamicMemPoolBestFit {
   virtual size_t AllocDeviceMemByEagerFree(size_t size, DeviceMemPtr *addr) { return 0; }
   virtual size_t FreeDeviceMemByEagerFree(const DeviceMemPtr addr, const size_t size) { return 0; }
   virtual size_t MmapDeviceMem(size_t size, DeviceMemPtr addr) { return 0; }
+  virtual void DumpDeviceMem(const std::string &full_file_path) {}
   const size_t FreeIdleMemsByEagerFree();
 #ifdef WITH_BACKEND
 
@@ -254,6 +266,8 @@ class BACKEND_EXPORT DynamicMemPoolBestFit {
   bool enable_vmm_{false};
   size_t eager_free_count_{0};
   size_t last_eager_free_count_{0};
+
+  std::list<OperationPtr> operations_;
 };
 
 // Recording information for debugging the memory allocator.
