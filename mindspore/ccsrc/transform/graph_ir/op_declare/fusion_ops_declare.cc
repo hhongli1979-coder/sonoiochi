@@ -210,7 +210,7 @@ OUTPUT_MAP(GeGluV2) = {{0, OUTPUT_DESC(y)}, {1, OUTPUT_DESC(gelu)}};
 REG_ADPT_DESC(GeGluV2, "GeGluV2", ADPT_DESC(GeGluV2))
 
 // AlltoAllAllGatherBatchMatmul
-INPUT_MAP(AlltoAllAllGatherBatchMatmul) = {{1, INPUT_DESC(x)},{2, INPUT_DESC(weight)}, {3, INPUT_DESC(bias)}};
+INPUT_MAP(AlltoAllAllGatherBatchMatmul) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(weight)}, {3, INPUT_DESC(bias)}};
 ATTR_MAP(AlltoAllAllGatherBatchMatmul) = {{"group_ep", ATTR_DESC(group_ep, AnyTraits<std::string>())},
                                           {"group_tp", ATTR_DESC(group_tp, AnyTraits<std::string>())},
                                           {"ep_world_size", ATTR_DESC(ep_world_size, AnyTraits<int64_t>())},
@@ -232,5 +232,6 @@ ATTR_MAP(BatchMatmulReduceScatterAlltoAll) = {{"group_ep", ATTR_DESC(group_ep, A
                                               {"y_shard_type", ATTR_DESC(y_shard_type, AnyTraits<int64_t>())},
                                               {"transpose_weight", ATTR_DESC(transpose_weight, AnyTraits<bool>())}};
 OUTPUT_MAP(BatchMatmulReduceScatterAlltoAll) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(BatchMatmulReduceScatterAlltoAll, kNameBatchMatmulReduceScatterAlltoAll, ADPT_DESC(BatchMatmulReduceScatterAlltoAll))
+REG_ADPT_DESC(BatchMatmulReduceScatterAlltoAll, kNameBatchMatmulReduceScatterAlltoAll,
+              ADPT_DESC(BatchMatmulReduceScatterAlltoAll))
 }  // namespace mindspore::transform
