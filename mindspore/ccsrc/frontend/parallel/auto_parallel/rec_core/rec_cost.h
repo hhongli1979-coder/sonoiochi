@@ -111,13 +111,17 @@ bool SplitOnlyOneDimension(const Graph &graph, float str);
 // class CostBatchMatMul is used to compute the cost of MatMul operator.
 class CostBatchMatMul {
  public:
+  enum Axis { B, X, I, J, K, R };
   StrategyRec GetOptimalStr(const Graph::NodeType &node,
                             const std::vector<std::pair<std::string, StrategyRec>> &node_name_to_strategy,
                             const Graph &graph, const bool isTraining);
   double GetMaxCostIn(const Graph::NodeType &node);
+  static const char *AxisToString(Axis axis);
 
  private:
-  enum Axis { B, X, I, J, K, R };
+  void ComputeAndLogCost(double *cost_op, const std::vector<std::vector<float>> &mode, const Graph::NodeType &node,
+                         const std::vector<std::pair<std::string, StrategyRec>> &node_name_to_strategy,
+                         const Graph &graph, const Axis axis_name, const size_t coef = 1);
   size_t getBatchDimsSize(const OperatorRec &op);
   double cost(Axis a, const Graph::NodeType &node);
   StrategyRec ChoseStr(const std::vector<double> &cost_op, StrategyRec str) const;
