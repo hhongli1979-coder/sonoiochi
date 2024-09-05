@@ -1,0 +1,79 @@
+/**
+ * Copyright 2024 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include "kernel/cpu/pyboost/customize/sum_ext.h"
+#include "kernel/cpu/pyboost/auto_generate/cast.h"
+#include "kernel/cpu/pyboost/auto_generate/sum_ext.h"
+#include "kernel/common/pyboost/pyboost_utils.h"
+#include "kernel/common/pyboost/op_runner.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
+
+namespace mindspore {
+namespace kernel {
+namespace pyboost {
+namespace {
+void ReduceAnyCPUCall(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor, const ValuePtr &axis,
+                      const BoolImmPtr &keep_dims, const std::vector<AbstractBasePtr> &input_abs) {
+  PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor);
+  PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
+
+  PyBoostUtils::DispatchRun(
+    std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, axis, keep_dims, input_abs]() {
+      MS_LOG(DEBUG) << "For 'ReduceAny', the cpu task 'ReduceAny' start";
+      auto device_context = op->device_context();
+      const auto &outputs = op->outputs();
+      const auto primitive = std::make_shared<Primitive>(prim::kPrimReduceAny->name());
+      MS_EXCEPTION_IF_NULL(primitive);
+
+      PyBoostUtils::MallocOpInputs(device_context, input_tensor);
+      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+
+      const auto &input_address_info =
+        PyBoostUtils::GetAddressInfo(device_context, op->stream_id(), input_abs, input_tensor, axis, keep_dims);
+      const auto &output_address_info =
+        PyBoostUtils::GetAddressInfo(device_context, op->stream_id(), {op->output_abs()}, outputs);
+
+      PyBoostUtils::LaunchKernel(primitive, device_context, input_address_info, output_address_info);
+      MS_LOG(DEBUG) << "For 'ReduceAny', the cpu task 'ReduceAny' end";
+    }));
+}
+}  // namespace
+
+void ReduceAnyCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                           const std::optional<ValueTuplePtr> &axis, const BoolImmPtr &keep_dims) {
+  OpRunner::InferOpOutput(op, input_tensor, axis, keep_dims);
+
+  // If axis is None, Convert axis to empty tuple
+  ValuePtr act_axis;
+  if (axis.has_value()) {
+    act_axis = axis.value();
+  } else {
+    act_axis = MakeValue<std::vector<int64_t>>({});
+  }
+
+  BaseTensorPtr act_tensor =
+    PyBoostUtils::CastTensor(input_tensor, kNumberTypeBool, op->device_context()->device_context_key_.device_name_);
+
+  const auto skip_mode = std::make_shared<BoolImm>(false);
+
+  // Set new input abstract for ReduceSum
+  std::vector<AbstractBasePtr> new_input_abs{act_tensor->ToAbstract(), act_axis->ToAbstract(), keep_dims->ToAbstract(),
+                                             };
+  ReduceAnyCPUCall(op, act_tensor, act_axis, keep_dims, new_input_abs);
+}
+}  // namespace pyboost
+}  // namespace kernel
+}  // namespace mindspore

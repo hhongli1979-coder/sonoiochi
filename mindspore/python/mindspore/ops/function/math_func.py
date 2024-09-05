@@ -9101,8 +9101,6 @@ def any(input, axis=None, keep_dims=False):
         >>> print(output)
         [ True True]
     """
-    if axis is None:
-        axis = ()
     return _get_cache_prim(P.ReduceAny)(keep_dims)(input, axis)
 
 

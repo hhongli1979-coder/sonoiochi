@@ -1,12 +1,12 @@
 #operator reduce_any
 reduce_any:
   args:
-    x:
+    input:
       dtype: tensor
     axis:
       dtype: tuple[int]
       type_cast: int, list[int], tensor
-      default: ()
+      default: None
     keep_dims:
       dtype: bool
       default: False
@@ -18,3 +18,5 @@ reduce_any:
     disable: True
   dispatch:
     enable: True
+    Ascend: ReduceAnyAscend
+    CPU: ReduceAnyCPU
