@@ -411,11 +411,9 @@ def test_ring_attention_user_define_mask_semi_auto_parallel(input_layout):
     sp = 8
     s1 = Symbol(divisor=8)
     B, N, S, D = s1, 16, s1, 128
-    # B, N, S, D = 8, 16, 1024, 128
     query, key, value, real_shift, attn_mask, _, _ = generate_inputs(B, N, S, D,
                                                                      input_layout)
     np.random.seed(42)
-    # attn_mask = Tensor(np.random.uniform(0, 2, size=(S, S)).astype(np.uint8), dtype=ms.uint8)
     attn_mask = Tensor(shape=[S, S], dtype=ms.uint8)
     net = Net(N, input_layout=input_layout, dp=dp, mp=mp, sp=sp, enable_ring_attention=True, enable_ud_mask=True)
     net.set_inputs(query, key, value, real_shift, attn_mask)
@@ -433,7 +431,6 @@ def test_ring_attention_semi_auto_parallel_eod_reset_attn_mask(input_layout):
     dp = 1
     mp = 1
     sp = 8
-    # B, N, S, D = None, 16, 1024, 128
     s1 = Symbol(divisor=8)
     B, N, S, D = s1, 16, s1, 1024
     query, key, value, real_shift, _, actual_seq_qlen, actual_seq_kvlen = generate_inputs(B, N, S, D, input_layout)

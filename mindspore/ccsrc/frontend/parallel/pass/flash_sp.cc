@@ -1622,22 +1622,21 @@ void DynHandleFAResult(size_t actual_step, CNodePtr *acc_attention, CNodePtr *hi
 }
 
 bool IsDynamicShape(const CNodePtr &fa_score_node) {
+  MS_EXCEPTION_IF_NULL(fa_score_node);
   std::shared_ptr<OperatorInfo> operator_info = fa_score_node->user_data<parallel::OperatorInfo>();
   auto q_shape = operator_info->inputs_tensor_info()[kIndex0].tensor_layout().base_slice_shape().array();
   auto kv_shape = operator_info->inputs_tensor_info()[kIndex1].tensor_layout().base_slice_shape().array();
-  bool has_q_dyn_shape = 0, has_kv_dyn_shape = 0, has_dyn_shape = 0;
   for (size_t i = 0; i < q_shape.size(); ++i) {
     if (q_shape[i] == -1) {
-      has_q_dyn_shape = 1;
+      return true;
     }
   }
   for (size_t i = 0; i < kv_shape.size(); ++i) {
     if (kv_shape[i] == -1) {
-      has_kv_dyn_shape = 1;
+      return true;
     }
   }
-  has_dyn_shape = (has_kv_dyn_shape) || (has_q_dyn_shape);
-  return has_dyn_shape;
+  return false;
 }
 
 CNodePtr CreateReplaceFlashSPGraph(const FuncGraphManagerPtr &manager,
