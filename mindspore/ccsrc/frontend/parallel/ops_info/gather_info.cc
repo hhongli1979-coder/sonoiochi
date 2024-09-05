@@ -705,10 +705,23 @@ void ShardAxisImpl::SetAttribute(const Shape &param_strategy) {
   // Cast 2: If not repeated calculation(such as data parallel), need to set repeated num to the right,
   // as it's easy to introduce the redistribution after or before gather operation, influencing the performance.
   auto stage_device_size = g_device_manager->GetDeviceListInThisStage().size();
-  if (product_param == SizeToLong(stage_device_size) || product_param == 1) {
-    repeated_num_in_dev_matrix_right_ = true;
+
+  auto attr_iter = attrs_.find("dev_matrix_right");
+  bool user_set_flag = false;
+  bool user_set_dev_matrix_right;
+  if (attr_iter != attrs_.end()) {
+    user_set_dev_matrix_right = attr_iter->second->cast<BoolImmPtr>()->value();
+    user_set_flag = true;
+  }
+  if (user_set_flag) {
+    MS_LOG(INFO) << "For Gather operator, user set dev_matrix_right to " << user_set_dev_matrix_right;
+    repeated_num_in_dev_matrix_right_ = user_set_dev_matrix_right;
   } else {
-    repeated_num_in_dev_matrix_right_ = false;
+    if (product_param == SizeToLong(stage_device_size) || product_param == 1) {
+      repeated_num_in_dev_matrix_right_ = true;
+    } else {
+      repeated_num_in_dev_matrix_right_ = false;
+    }
   }
   MS_LOG(INFO) << "Set repeated_num_in_dev_matrix_right for gather to " << repeated_num_in_dev_matrix_right_;
 }
@@ -1173,8 +1186,19 @@ Status GatherInfo::CheckStrategy(const StrategyPtr &strategy) {
   gather_util_->set_indices_strategy(indices_strategy);
   gather_util_->set_gather_mode(gather_mode_);
   MS_LOG(INFO) << name_ << ": the gather mode is " << gather_util_->GatherModeToString();
-
-  repeated_num_in_dev_matrix_right_ = gather_util_->repeated_num_in_dev_matrix_right();  // set the base class member
+  auto attr_iter = attrs_.find("dev_matrix_right");
+  bool user_set_flag = false;
+  bool user_set_dev_matrix_right;
+  if (attr_iter != attrs_.end()) {
+    user_set_dev_matrix_right = attr_iter->second->cast<BoolImmPtr>()->value();
+    user_set_flag = true;
+  }
+  if (user_set_flag) {
+    MS_LOG(INFO) << "For Gather operator, user set dev_matrix_right to " << user_set_dev_matrix_right;
+    repeated_num_in_dev_matrix_right_ = user_set_dev_matrix_right;
+  } else {
+    repeated_num_in_dev_matrix_right_ = gather_util_->repeated_num_in_dev_matrix_right();  // set the base class member
+  }
 
   return SUCCESS;
 }
