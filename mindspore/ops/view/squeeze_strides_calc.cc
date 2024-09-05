@@ -25,14 +25,13 @@ constexpr size_t kSqueezeCalcInputsNum = 1;
 constexpr auto kSqueezedNum = 1;
 }  // namespace
 TensorStorageInfoPtrList SqueezeCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {
-  if (CheckInputsNull(inputs, kSqueezeCalcInputsNum) || !inputs[0]->isa<tensor::BaseTensor>()) {
+  if (CheckInputsNull(inputs, kSqueezeCalcInputsNum) || !inputs[0]->isa<tensor::BaseTensor>() ||
+      !inputs[1]->isa<ValueSequence>()) {
     return {};
   }
   auto tensor = inputs[0]->cast<tensor::BaseTensorPtr>();
   MS_EXCEPTION_IF_NULL(tensor);
-  auto value_str = prim->GetAttr(kAxis);
-  MS_EXCEPTION_IF_NULL(value_str);
-  auto axis = GetValue<std::vector<int64_t>>(value_str);
+  const auto &axis = GetValue<std::vector<int64_t>>(inputs[1]);
   auto old_tensor_info = GetOldTensorInfo(tensor);
   auto oldShape = old_tensor_info->old_shape;
   auto oldStrides = old_tensor_info->old_strides;
