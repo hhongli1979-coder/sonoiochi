@@ -7312,7 +7312,11 @@ __all__ = [
     'top_k',
     'deepcopy',
     'flip',
+<<<<<<< HEAD
     'view_as',
     'type_as',
+=======
+    'index',
+>>>>>>> add aclnn index
 ]
 __all__.sort()
