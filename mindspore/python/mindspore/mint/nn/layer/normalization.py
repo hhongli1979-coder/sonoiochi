@@ -30,7 +30,6 @@ from mindspore.nn.cell import Cell
 from mindspore.ops import group_norm
 from mindspore.communication import get_group_size
 from mindspore.communication._comm_helper import GlobalComm
-from mindspore.ops.function import batch_norm
 
 from ._functions import _SyncBatchNorm
 
@@ -548,25 +547,14 @@ class SyncBatchNorm(_BatchNorm):
 
         # fallback to framework BN when synchronization is not necessary
         if not need_sync:
-            if self.weight is None:
-                weight = Tensor(np.ones(self.num_features), dtype=self.dtype)
-            else:
-                weight = self.weight
-            if self.bias is None:
-                bias = Tensor(np.zeros(self.num_features), dtype=self.dtype)
-            else:
-                bias = self.bias
-            if running_mean is None or running_var is None:
-                raise ValueError(
-                    "running mean or running var can\'t be none for batch_norm.")
-            return batch_norm(input,
-                              running_mean,
-                              running_var,
-                              weight,
-                              bias,
-                              bn_training,
-                              exponential_average_factor,
-                              self.eps)
+            return mint.functional.batch_norm(input,
+                                              running_mean,
+                                              running_var,
+                                              self.weight,
+                                              self.bias,
+                                              bn_training,
+                                              exponential_average_factor,
+                                              self.eps)
         else:
             assert bn_training
             output = self.sync_batch_norm(input,
