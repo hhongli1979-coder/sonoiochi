@@ -581,7 +581,7 @@ std::pair<std::vector<AnfNodePtr>, std::vector<AnfNodePtr>> FoldPipelineTransfor
   std::vector<AnfNodePtr> receive_ops;
   auto ret = graph->get_return();
   MS_EXCEPTION_IF_NULL(ret);
-  std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
+  std::vector<AnfNodePtr> all_nodes = TopoSort(ret, SuccDeeperSimple);
   std::reverse(all_nodes.begin(), all_nodes.end());
   auto stage_num = g_device_manager->stage_num();
   if (is_train_ && (stage_num > micro_size_)) {

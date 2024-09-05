@@ -184,7 +184,8 @@ void SliceReuseRecomputedActivationNodes(const FuncGraphPtr &graph) {
   auto manager = graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
   AnfNodePtr ret = graph->get_return();
-  std::vector<AnfNodePtr> origin_nodes_topological = DeepScopedGraphSearch(ret);
+  MS_EXCEPTION_IF_NULL(ret);
+  std::vector<AnfNodePtr> origin_nodes_topological = TopoSort(ret, SuccDeeperSimple);
   for (auto &anode : origin_nodes_topological) {
     if (!anode->isa<CNode>()) {
       continue;

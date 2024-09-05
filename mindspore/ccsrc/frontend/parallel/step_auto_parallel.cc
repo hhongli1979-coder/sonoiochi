@@ -174,7 +174,8 @@ bool StepAutoParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
   MS_LOG(INFO) << "Now entering step auto parallel";
   TOTAL_OPS = 0;
   AnfNodePtr ret = root->get_return();
-  std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
+  MS_EXCEPTION_IF_NULL(ret);
+  std::vector<AnfNodePtr> all_nodes = TopoSort(ret, SuccDeeperSimple);
 
   // insert Virtual Dataset if not exist
   if (ParallelInit() != SUCCESS) {
@@ -184,7 +185,7 @@ bool StepAutoParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
     mindspore::pipeline::InsertVirtualDataset(root, all_nodes);
   }
   // redo deepscoped search again to connected the Virtual Dataset into the graph
-  all_nodes = DeepScopedGraphSearch(ret);
+  all_nodes = TopoSort(ret, SuccDeeperSimple);
 
   if (strategy_search_mode == kRecursiveProgramming &&
       ((g_device_manager->DeviceNum() & (g_device_manager->DeviceNum() - 1)) != 0)) {
@@ -200,7 +201,7 @@ bool StepAutoParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
     InsertVirtualOutput(root, all_nodes);
     AnfNodePtr ret_after = root->get_return();
     MS_EXCEPTION_IF_NULL(ret_after);
-    all_nodes = DeepScopedGraphSearch(ret_after);
+    all_nodes = TopoSort(ret_after, SuccDeeperSimple);
   }
 
   // search parallelization strategy

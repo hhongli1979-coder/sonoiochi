@@ -435,8 +435,9 @@ bool NodeHasLabel(const AnfNodePtr &node) {
 
 bool GraphHasLabel(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
-
-  std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(func_graph->get_return());
+  AnfNodePtr ret = func_graph->get_return();
+  MS_EXCEPTION_IF_NULL(ret);
+  std::vector<AnfNodePtr> all_nodes = TopoSort(ret, SuccDeeperSimple);
   // If one node has label, this graph has label. Thus it needs to be split.
   for (const auto &node : all_nodes) {
     MS_EXCEPTION_IF_NULL(node);
@@ -1207,7 +1208,9 @@ void EmbeddingCacheMode::PreBuildDistributedGraph() {
   MS_EXCEPTION_IF_NULL(node_labels_);
   node_labels_->clear();
 
-  std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(func_graph_->get_return());
+  AnfNodePtr ret = func_graph_->get_return();
+  MS_EXCEPTION_IF_NULL(ret);
+  std::vector<AnfNodePtr> all_nodes = TopoSort(ret, SuccDeeperSimple);
   (void)std::for_each(all_nodes.begin(), all_nodes.end(), [this](const AnfNodePtr &node) {
     MS_EXCEPTION_IF_NULL(node);
     if (node->isa<CNode>()) {
@@ -1339,7 +1342,9 @@ void GraphSplitter::Run() {
 
 void GraphSplitter::DyeGraph() {
   MS_EXCEPTION_IF_NULL(func_graph_);
-  std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(func_graph_->get_return());
+  AnfNodePtr ret = func_graph_->get_return();
+  MS_EXCEPTION_IF_NULL(ret);
+  std::vector<AnfNodePtr> all_nodes = TopoSort(ret, SuccDeeperSimple);
   (void)std::for_each(all_nodes.begin(), all_nodes.end(), [this](const AnfNodePtr &node) {
     MS_EXCEPTION_IF_NULL(node);
     // Mark all nodes with original label at the beginning. This means the node is supposed to be on the process with
@@ -1411,7 +1416,9 @@ std::vector<SplitGraphSegment> GraphSplitter::GenerateSplitSegments() {
 
 void GraphSplitter::ReassignTupleGetItemNodeLabel() {
   MS_EXCEPTION_IF_NULL(func_graph_);
-  AnfNodePtrList all_nodes = DeepScopedGraphSearch(func_graph_->get_return());
+  AnfNodePtr ret = func_graph_->get_return();
+  MS_EXCEPTION_IF_NULL(ret);
+  AnfNodePtrList all_nodes = TopoSort(ret, SuccDeeperSimple);
   for (const auto &node : all_nodes) {
     if (IsPrimitiveCNode(node, prim::kPrimTupleGetItem)) {
       node_labels_[node] = RecursiveSetTupeGetItemLabel(node->cast<CNodePtr>());
@@ -1445,7 +1452,9 @@ OperatorLabel GraphSplitter::RecursiveSetTupeGetItemLabel(const CNodePtr &tuple_
 
 void GraphSplitter::ProcessRefNodes() {
   MS_EXCEPTION_IF_NULL(func_graph_);
-  AnfNodePtrList all_nodes = DeepScopedGraphSearch(func_graph_->get_return());
+  AnfNodePtr ret = func_graph_->get_return();
+  MS_EXCEPTION_IF_NULL(ret);
+  AnfNodePtrList all_nodes = TopoSort(ret, SuccDeeperSimple);
   // Traverse all nodes and find each nodes with side effect.
   CNodePtrList cnodes_with_side_effect = GetSideEffectNodeList(all_nodes);
   for (const auto &cnode : cnodes_with_side_effect) {
@@ -1465,7 +1474,9 @@ void GraphSplitter::AddExtraControlEdgeAcrossProcess() { AddControlEdgeForProces
 InterProcessOpEdgesInfo GraphSplitter::GenerateInterProcessOperators() {
   InterProcessOpEdgesInfo comm_edges;
   MS_EXCEPTION_IF_NULL(func_graph_);
-  std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(func_graph_->get_return());
+  AnfNodePtr ret = func_graph_->get_return();
+  MS_EXCEPTION_IF_NULL(ret);
+  std::vector<AnfNodePtr> all_nodes = TopoSort(ret, SuccDeeperSimple);
   for (auto &node : all_nodes) {
     MS_EXCEPTION_IF_NULL(node);
     // Only support to split CNode to other process.
@@ -1610,7 +1621,9 @@ void GraphSplitter::AddControlEdgeForProcessWithoutIndegree() {
                       [this](const auto &node_label_pair) { (void)all_labels_.insert(node_label_pair.second); });
 
   std::set<OperatorLabel> labels_has_indegree;
-  AnfNodePtrList all_nodes = DeepScopedGraphSearch(func_graph_->get_return());
+  AnfNodePtr ret = func_graph_->get_return();
+  MS_EXCEPTION_IF_NULL(ret);
+  AnfNodePtrList all_nodes = TopoSort(ret, SuccDeeperSimple);
   for (const auto &node : all_nodes) {
     if (!node->isa<CNode>()) {
       continue;
@@ -1694,7 +1707,9 @@ ControlEdgeNodePair GraphSplitter::CreateControlEdgeNode(const OperatorLabel &sr
 
 void GraphSplitter::EliminateDataSyncNode() {
   MS_EXCEPTION_IF_NULL(func_graph_);
-  AnfNodePtrList all_nodes = DeepScopedGraphSearch(func_graph_->get_return());
+  AnfNodePtr ret = func_graph_->get_return();
+  MS_EXCEPTION_IF_NULL(ret);
+  AnfNodePtrList all_nodes = TopoSort(ret, SuccDeeperSimple);
   for (const auto &node : all_nodes) {
     MS_EXCEPTION_IF_NULL(node);
     if (!node->isa<CNode>()) {
@@ -1745,7 +1760,9 @@ void GraphSplitter::EliminateDataSyncNode() {
 
 void GraphSplitter::EliminateControlEdgeNode() {
   MS_EXCEPTION_IF_NULL(func_graph_);
-  AnfNodePtrList all_nodes = DeepScopedGraphSearch(func_graph_->get_return());
+  AnfNodePtr ret = func_graph_->get_return();
+  MS_EXCEPTION_IF_NULL(ret);
+  AnfNodePtrList all_nodes = TopoSort(ret, SuccDeeperSimple);
   for (const auto &node : all_nodes) {
     MS_EXCEPTION_IF_NULL(node);
     if (!node->isa<CNode>()) {

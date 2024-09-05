@@ -66,7 +66,9 @@ void GpipeInterleavedScheduler::GetBackwardBorderNode(const CNodePtr &cnode) {
 }
 
 void GpipeInterleavedScheduler::GetBorderNode() {
-  auto all_nodes = DeepScopedGraphSearch(root_->get_return());
+  AnfNodePtr ret = root_->get_return();
+  MS_EXCEPTION_IF_NULL(ret);
+  auto all_nodes = TopoSort(ret, SuccDeeperSimple);
   for (auto &node : all_nodes) {
     if (!IsPrimitiveCNode(node, prim::kPrimSend) && !IsPrimitiveCNode(node, prim::kPrimReceive)) {
       continue;

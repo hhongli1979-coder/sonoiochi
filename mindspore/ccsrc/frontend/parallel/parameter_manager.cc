@@ -1300,7 +1300,9 @@ void ResetMirrorAttr(const PrimitivePtr &prim, const RankList &new_group) {
 void HandleMirrorInAdaSum(
   const FuncGraphPtr &root,
   std::unordered_map<std::string, std::shared_ptr<TensorLayout>> *adasum_param_tensor_layout_map) {
-  std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(root->get_return());
+  AnfNodePtr ret = root->get_return();
+  MS_EXCEPTION_IF_NULL(ret);
+  std::vector<AnfNodePtr> all_nodes = TopoSort(ret, SuccDeeperSimple);
   for (auto &node : all_nodes) {
     if (!IsPrimitiveCNode(node, prim::kPrimMirror)) {
       continue;

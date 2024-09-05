@@ -2159,7 +2159,8 @@ std::map<std::string, std::vector<std::pair<size_t, size_t>>> RecStrategyPropaga
   std::map<std::string, std::vector<std::pair<size_t, size_t>>> param_users;
 
   AnfNodePtr ret = root_->get_return();
-  std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
+  MS_EXCEPTION_IF_NULL(ret);
+  std::vector<AnfNodePtr> all_nodes = TopoSort(ret, SuccDeeperSimple);
 
   for (auto &node : all_nodes) {
     if (node->isa<Parameter>()) {

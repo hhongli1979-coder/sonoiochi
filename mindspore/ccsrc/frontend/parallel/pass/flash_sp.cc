@@ -1540,7 +1540,8 @@ bool SetFlashSP(const FuncGraphPtr &func_graph) {
   auto manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
   auto ret = func_graph->get_return();
-  auto origin_nodes_topological = DeepScopedGraphSearch(ret);
+  MS_EXCEPTION_IF_NULL(ret);
+  auto origin_nodes_topological = TopoSort(ret, SuccDeeperSimple);
 
   std::vector<CNodePtr> fa_score_nodes = FindFWFlashAttentionScore(manager, origin_nodes_topological);
   bool is_changed = false;
