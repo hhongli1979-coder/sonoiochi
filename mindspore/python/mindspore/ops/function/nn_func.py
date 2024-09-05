@@ -7444,7 +7444,9 @@ def msort(input):
          [5. 6. 3.]
          [8. 9. 7.]]
     """
-    return ops.Sort(axis=0)(input)[0]
+    input_transpose = ops.Transpose()(input, (1, 0))
+    out_sort = ops.Sort()(input_transpose)[0]
+    return ops.Transpose()(out_sort, (1, 0))
 
 
 def triplet_margin_loss(anchor, positive, negative, margin=1.0, p=2, eps=1e-06, swap=False, reduction='mean'):
