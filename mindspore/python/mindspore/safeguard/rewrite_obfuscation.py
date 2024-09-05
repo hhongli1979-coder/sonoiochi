@@ -21,7 +21,6 @@ import numpy as np
 
 import mindspore as ms
 from mindspore import ops, nn
-from mindspore.common.tensor import Tensor
 from mindspore import load_checkpoint, save_checkpoint, log
 from mindspore.ops import functional as F
 from mindspore.rewrite import SymbolTree, Node, NodeType, ScopedValue
@@ -48,6 +47,70 @@ _supported_metadata_type = [
     'random',
     'rearrange'
 ]
+
+obf_medatadata_template = {
+    'name': 'obf_metadata',
+    'shape': [1,],
+    'type': 'random',
+    'save_metadata': True,
+    'metadata_op': 'invert'
+}
+
+weight_obf_template = {
+    'target': '',
+    'weight_obf_ops': [{'name': 'mul', 'input_x': 'weight', 'input_y': 'obf_metadata'}]
+}
+
+network_obf_template = {
+    'module': '',
+    'target': '',
+    'insert_new_input': [{'name': 'obf_metadata'}],
+    'insert_ops': [{'name': 'mul', 'input_x': 'weight', 'input_y': 'obf_metadata'}]
+}
+
+def _transform_target_modules(target_modules):
+    """transform target_modules to obf config"""
+    obf_config = {}
+    path = target_modules[0]
+    target_list = target_modules[1].split('|')
+    max_layers = 12
+    layers = []
+    obf_medatadata = obf_medatadata_template.copy()
+    if len(target_modules) >= 3:
+        obfuscate_layers = target_modules[2].split(':')
+        if obfuscate_layers[1] != 'all':
+            max_layers = int(obfuscate_layers[1])
+        layers = [i for i in range(0, max_layers)]
+        path_new = path.replace("blocks", "blocks/${layer}")
+        network_obf_template['insert_ops'][0]['input_y'] = "obf_metadata_${layer}"
+        weight_obf_template['weight_obf_ops'][0]['input_y'] = "obf_metadata_${layer}"
+        weight_obf_template['name'] = "obf_metadata_${layer}"
+        obf_medatadata['layers'] = layers
+    else:
+        path_new = path
+    obf_config['obf_metadata_config'] = []
+    obf_config['weight_obf_config'] = []
+    obf_config['network_obf_config'] = []
+    obf_config['obf_metadata_config'].append(obf_medatadata)
+
+    for name in target_list:
+        target_weight = path_new + '/' + name + '/weight'
+        target_bias = path_new + '/' + name + '/bias'
+        weight_obf = weight_obf_template.copy()
+        weight_obf['target'] = target_weight
+        bias_obf = weight_obf_template.copy()
+        bias_obf['target'] = target_bias
+        network_obf = network_obf_template.copy()
+        network_obf['module'] = '/' + path_new
+        network_obf['target'] = name
+        if not layers:
+            weight_obf['layers'] = layers
+            bias_obf['layers'] = layers
+            network_obf['layers'] = layers
+        obf_config['weight_obf_config'].append(weight_obf)
+        obf_config['weight_obf_config'].append(bias_obf)
+        obf_config['network_obf_config'].append(network_obf)
+    return obf_config
 
 def _get_op(op_name):
     if op_name is None:
@@ -119,10 +182,13 @@ def obfuscate_ckpt(network, ckpt_files, target_modules=None, obf_config=None, sa
         return obf_tensor
 
     def _gen_obf_metadata(config):
-        name = config.get('name', "")
+        name = config.get('name')
+        if name is None:
+            return False
         save_metadata = config.get('save_metadata', False)
         metadata_op_name = config.get('metadata_op')
-        if not config.get('layers'):
+        layers = config.get('layers')
+        if not layers:
             if not obf_metadata.get(name):
                 obf_tensor = _gen_obfuscate_tensor(config.get('shape'), config.get('type'))
                 obf_metadata[name] = obf_tensor
@@ -133,19 +199,20 @@ def obfuscate_ckpt(network, ckpt_files, target_modules=None, obf_config=None, sa
                         saved_obf_tensor = metadata_op(saved_obf_tensor)
                     if saved_obf_tensor is not None:
                         saved_metadata[name] = saved_obf_tensor.asnumpy()
-        layers = config.get('layers', [])
-        for layer in layers:
-            strTemplate = Template(name)
-            obf_name = strTemplate.safe_substitute({"layer": str(layer)})
-            obf_tensor = _gen_obfuscate_tensor(config.get('shape'), config.get('type'))
-            obf_metadata[obf_name] = obf_tensor
-            if save_metadata:
-                saved_obf_tensor = obf_tensor
-                if metadata_op_name is not None:
-                    metadata_op = _get_op(metadata_op_name)
-                    saved_obf_tensor = metadata_op(saved_obf_tensor)
-                if saved_obf_tensor is not None:
-                    saved_metadata[obf_name] = saved_obf_tensor.asnumpy()
+        else:
+            for layer in layers:
+                strTemplate = Template(name)
+                obf_name = strTemplate.safe_substitute({"layer": str(layer)})
+                obf_tensor = _gen_obfuscate_tensor(config.get('shape'), config.get('type'))
+                obf_metadata[obf_name] = obf_tensor
+                if save_metadata:
+                    saved_obf_tensor = obf_tensor
+                    if metadata_op_name is not None:
+                        metadata_op = _get_op(metadata_op_name)
+                        saved_obf_tensor = metadata_op(saved_obf_tensor)
+                    if saved_obf_tensor is not None:
+                        saved_metadata[obf_name] = saved_obf_tensor.asnumpy()
+        return True
 
     if not isinstance(network, nn.Cell):
         raise TypeError("network must be nn.Cell, but got {}.".format(type(network)))
@@ -154,8 +221,12 @@ def obfuscate_ckpt(network, ckpt_files, target_modules=None, obf_config=None, sa
     if target_modules is not None:
         log.warning("'target_modules' is deprecated from version 2.3 and "
                     "will be removed in a future version, use 'obf_config' instead.")
-    if not _check_valid_obf_config(obf_config, 'obf_metadata_config'):
-        raise ValueError("{} is not valid, please check the input 'obf_config'.".format(obf_config))
+        obf_config = _transform_target_modules(target_modules)
+    if not isinstance(obf_config, dict):
+        raise TypeError("obf_config type should be dict, but got {}.".format(type(obf_config)))
+    if not obf_config or not _check_valid_obf_config(obf_config, 'obf_metadata_config')\
+        or not _check_valid_obf_config(obf_config, 'weight_obf_config'):
+        raise ValueError("'obf_config' is empty or not valid, please check the input.")
     obf_metadata = {}
     obf_metadata_config = obf_config.get('obf_metadata_config', [])
     saved_metadata = {}
@@ -179,64 +250,75 @@ def obfuscate_ckpt(network, ckpt_files, target_modules=None, obf_config=None, sa
             for sub_ckpt_name in sub_ckpt_file_list:
                 if not sub_ckpt_name.endswith('.ckpt'):
                     continue
-                _obfuscate_single_ckpt(os.path.abspath(sub_path) + '/' + sub_ckpt_name, obf_metadata,
-                                       obf_config, new_saved_path)
+                if not _obfuscate_single_ckpt(os.path.abspath(sub_path) + '/' + sub_ckpt_name, obf_metadata,
+                                              obf_config, new_saved_path):
+                    return None
         else:
             if not ckpt_name.endswith('.ckpt'):
                 continue
-            _obfuscate_single_ckpt(os.path.abspath(ckpt_files) + '/' + ckpt_name, obf_metadata, obf_config, saved_path)
+            if not _obfuscate_single_ckpt(os.path.abspath(ckpt_files) + '/' + ckpt_name,
+                                          obf_metadata, obf_config, saved_path):
+                return None
     return saved_metadata
-
 
 def _obfuscate_single_ckpt(ckpt_name, obf_metadata, obf_config, saved_path):
     """Obfuscate single ckpt file"""
+    def _get_op_input_name(obf_op, name_key='input_x', layer=0):
+        op_name = obf_op.get('name')
+        input_name = obf_op.get(name_key)
+        if input_name is None:
+            log.error("can not find input: {} for op: {}.".format(name_key, op_name))
+            return None
+        strTemplate = Template(input_name)
+        input_name = strTemplate.safe_substitute({"layer": str(layer)})
+        return input_name
+
     def _obfuscate_param(param, obf_metadata, obf_ops, layer=0):
         param_dtype = F.dtype(param)
         obf_param = param
         for i in range(len(obf_ops)):
-            op_name = obf_ops[i].get('name', None)
+            op_name = obf_ops[i].get('name')
             if not isinstance(op_name, str):
                 raise TypeError('{} should be str type, but got {}'.format(op_name, type(op_name)))
             if op_name == 'mul':
-                input_y_name = obf_ops[i].get('input_y', None)
-                strTemplate = Template(input_y_name)
-                input_y_name = strTemplate.safe_substitute({"layer": str(layer)})
                 input_x = obf_param
-                input_y = F.cast(obf_metadata.get(input_y_name, None), param_dtype)
+                input_y_name = _get_op_input_name(obf_ops[i], 'input_y', layer)
+                input_y = obf_metadata.get(input_y_name)
+                if input_x is None or input_y is None:
+                    log.error("input_x or input_y is None")
+                    return None
+                input_y = F.cast(input_y, param_dtype)
                 obf_param = ops.mul(input_x, input_y)
             elif op_name == 'permuate':
-                input_x_name = obf_ops[i].get('input_x', None)
-                strTemplate = Template(input_x_name)
-                input_x_name = strTemplate.safe_substitute({"layer": str(layer)})
+                input_x_name = _get_op_input_name(obf_ops[i], 'input_x', layer)
                 p = obf_metadata.get(input_x_name, None)
+                if p is None or obf_param is None:
+                    log.error("input_x or param is None")
+                    return None
                 obf_param = obf_param[p]
             elif op_name == 'matmul':
-                input_x_name = obf_ops[i].get('input_x', None)
-                input_y_name = obf_ops[i].get('input_y', None)
-                strTemplate = Template(input_x_name)
-                input_x_name = strTemplate.safe_substitute({"layer": str(layer)})
-                strTemplate = Template(input_y_name)
-                input_y_name = strTemplate.safe_substitute({"layer": str(layer)})
+                input_x_name = _get_op_input_name(obf_ops[i], 'input_x', layer)
+                input_y_name = _get_op_input_name(obf_ops[i], 'input_y', layer)
                 input_x = obf_metadata.get(input_x_name, None) if input_x_name.startswith('obf_metadata') else obf_param
                 input_y = obf_metadata.get(input_y_name, None) if input_y_name.startswith('obf_metadata') else obf_param
+                if input_x is None or input_y is None:
+                    log.error("the input_x or input_y of op: {} is None.".format(op_name))
+                    return None
                 input_x = ops.transpose(input_x, (1, 0)) if obf_ops[i].get('transpose_a', False) else input_x
                 input_y = ops.transpose(input_y, (1, 0)) if obf_ops[i].get('transpose_b', False) else input_y
-                input_x = F.cast(input_x, param_dtype)
-                input_y = F.cast(input_y, param_dtype)
-                obf_param = ops.matmul(input_x, input_y)
+                obf_param = ops.matmul(F.cast(input_x, param_dtype), F.cast(input_y, param_dtype))
             else:
-                raise ValueError("unsupported op, op must be matmul or permuate or mul, but got {}."
-                                 .format(op_name))
+                log.error("unsupported op, op must be matmul or permuate or mul, but got {}."
+                          .format(op_name))
+                return None
         return obf_param
 
     try:
         ckpt_param = load_checkpoint(ckpt_name)
     except (ValueError, TypeError, OSError):
         log.error("Load checkpoint failed for file {}.".format(ckpt_name))
-        return None
+        return False
 
-    if not _check_valid_obf_config(obf_config, 'weight_obf_config'):
-        raise ValueError("{} is not valid, please check the input 'obf_config'.".format(obf_config))
     weight_obf_config = obf_config.get('weight_obf_config', [])
     for item in ckpt_param:
         item_split = item.split('.')
@@ -245,20 +327,25 @@ def _obfuscate_single_ckpt(ckpt_name, obf_metadata, obf_config, saved_path):
             if not isinstance(obf_target, dict):
                 raise TypeError('{} should be dict type, but got {}'.format(obf_target, type(obf_target)))
             target = obf_target.get('target', None)
-            layers = obf_target.get('layers', None)
+            layers = obf_target.get('layers', [])
             obf_ops = obf_target.get('weight_obf_ops', None)
             if not target or not obf_ops:
                 raise KeyError("target or obf_ops is None.")
-            if layers is not None:
-                for layer in layers:
-                    strTemplate = Template(target)
-                    target_path = strTemplate.safe_substitute({"layer": str(layer)})
-                    if target_path == param_path:
-                        obf_param = _obfuscate_param(ckpt_param[item].value(), obf_metadata, obf_ops, layer)
-                        ckpt_param[item].set_data(obf_param)
-            else:
+            if not layers:
                 if target == param_path:
                     obf_param = _obfuscate_param(ckpt_param[item].value(), obf_metadata, obf_ops)
+                    if obf_param is None:
+                        log.error("obfuscate weight {} failed.".format(item))
+                        return False
+                    ckpt_param[item].set_data(obf_param)
+            for layer in layers:
+                strTemplate = Template(target)
+                target_path = strTemplate.safe_substitute({"layer": str(layer)})
+                if target_path == param_path:
+                    obf_param = _obfuscate_param(ckpt_param[item].value(), obf_metadata, obf_ops, layer)
+                    if obf_param is None:
+                        log.error("obfuscate weight {} failed.".format(item))
+                        return False
                     ckpt_param[item].set_data(obf_param)
 
     # save the obfuscated model to saved_path
@@ -268,7 +355,7 @@ def _obfuscate_single_ckpt(ckpt_name, obf_metadata, obf_config, saved_path):
     ckpt_file_name = ckpt_name.split('/')[-1]
     obf_ckpt_file_name = ckpt_file_name.split('.')[0] + '_obf' + '.ckpt'
     save_checkpoint(obf_param_list, os.path.abspath(saved_path) + '/' + obf_ckpt_file_name)
-    return None
+    return True
 
 def load_obf_params_into_net(network, target_modules=None, obf_ratios=None, obf_config=None,
                              data_parallel_num=1, **kwargs):
@@ -328,20 +415,17 @@ def load_obf_params_into_net(network, target_modules=None, obf_ratios=None, obf_
     if not isinstance(network, nn.Cell):
         raise TypeError("network must be nn.Cell, but got {}.".format(type(network)))
     if obf_config is None:
-        if not isinstance(obf_ratios, Tensor):
-            raise TypeError("obf_ratios must be MindSpore Tensor, but got {}.".format(type(obf_ratios)))
-        if obf_ratios.size == 0:
-            raise ValueError("obf_ratios can not be empty.")
         if not _check_valid_target(network, target_modules):
             raise ValueError("{} is not exist, please check the input 'target_modules'.".format(target_modules))
         log.warning("'target_modules and obf_ratios' are deprecated from version 2.3 and "
                     "will be removed in a future version, use 'obf_config' instead.")
-    else:
-        if not isinstance(obf_config, dict):
-            raise TypeError('{} should be dict type, but got {}'.format(obf_config, type(obf_config)))
+        obf_config = _transform_target_modules(target_modules)
 
-    if not _check_valid_obf_config(obf_config, 'network_obf_config'):
-        raise ValueError("{} is not valid, please check the input 'target_modules'.".format(obf_config))
+    if not isinstance(obf_config, dict):
+        raise TypeError('{} should be dict type, but got {}'.format(obf_config, type(obf_config)))
+
+    if not obf_config or not _check_valid_obf_config(obf_config, 'network_obf_config'):
+        raise ValueError("'obf_config' is empty or not valid, please check the input.")
 
     if (not isinstance(data_parallel_num, int)) or (data_parallel_num <= 0):
         raise ValueError("data_parallel_num must be positive number, but got {}.".format(data_parallel_num))
@@ -469,8 +553,6 @@ def _check_obf_metadata_config(config):
 
 def _check_valid_obf_config(obf_config, config_type):
     """check obfuscation config"""
-    if not isinstance(obf_config, dict):
-        raise TypeError("obf_config type should be dict, but got {}.".format(type(obf_config)))
     if (not isinstance(config_type, str)) or (not config_type in _supported_config_type):
         raise ValueError("config_type must be str, and in {}, but got {}."
                          .format(str(_supported_config_type), config_type))
@@ -482,12 +564,13 @@ def _check_valid_obf_config(obf_config, config_type):
         if not isinstance(config, dict):
             raise TypeError("obf_config[][] type should be dict, but got {}.".format(type(config)))
         _check_obf_metadata_config(config)
-        layers = config.get('layers', [])
-        if not isinstance(layers, list):
-            raise TypeError("obf_config[][]['layers'] type should be list, but got {}.".format(type(layers)))
-        for layer in layers:
-            if not isinstance(layer, int):
-                raise TypeError("obf_config[][]['layers'][] type should be int, but got {}.".format(type(layer)))
+        layers = config.get('layers')
+        if layers is not None:
+            if not isinstance(layers, list):
+                raise TypeError("obf_config[][]['layers'] type should be list, but got {}.".format(type(layers)))
+            for layer in layers:
+                if not isinstance(layer, int):
+                    raise TypeError("obf_config[][]['layers'][] type should be int, but got {}.".format(type(layer)))
         target = config.get('target', "")
         if not isinstance(target, str):
             raise TypeError("obf_config[][]['target'] type should be dict, but got {}.".format(type(target)))
@@ -558,11 +641,13 @@ def _obfuscate_network(model, obf_config=None, data_parallel_num=1, **kwargs):
         """update the network once the subnet is obfuscated"""
         input_y_node = substree.get_node("input_obf_metadata")
         if input_y_node is None:
-            return
+            log.error("can not find input node: obf_metadata for net: {}.".format(subnode.get_name()))
+            return False
         if hasattr(subnode, 'get_handler'):
             subnode.get_handler().append_kwarg({"obf_metadata": input_y_node.get_targets()[0]})
         else:
             subnode.append_kwarg({"obf_metadata": input_y_node.get_targets()[0]})
+        return True
 
     def _insert_ops(stree: SymbolTree, node: Node, insert_ops: list):
         """add mul operation for original network"""
@@ -571,7 +656,7 @@ def _obfuscate_network(model, obf_config=None, data_parallel_num=1, **kwargs):
             arg_list = current_node.get_targets().copy()
             obf_metadata = stree.get_node("input_obf_metadata")
             if obf_metadata is None:
-                print(current_node)
+                raise ValueError("can not find input node: obf_metadata for net: {}.".format(current_node.get_name()))
             v: str = obf_metadata.get_targets()[0].value
             index = insert_op['input_y']
             sv: ScopedValue = ScopedValue.create_naming_value(v + f'["{index}"]')
@@ -610,24 +695,34 @@ def _obfuscate_network(model, obf_config=None, data_parallel_num=1, **kwargs):
                     find_cell_loop = True
                     full_node_name = input.get_name()
                     node_name = _remove_digit(_remove_scope(full_node_name))
-                    _process_cellcontainer_node(input, full_path+'/'+full_node_name, path+'/'+node_name, targets)
+                    if not _process_cellcontainer_node(input, full_path+'/'+full_node_name,
+                                                       path+'/'+node_name, targets):
+                        log.error("_process_cellcontainer_node for node: {} failed.".format(node_name))
+                        return False
         for c_node in ctrl.nodes():
             c_node_name = c_node.get_name()
             c_node_type = c_node.get_node_type()
             if c_node.get_node_type() == NodeType.ControlFlow:
-                _process_controlflow_node(c_node, stree, full_path+'/'+c_node_name, path, targets)
+                if not _process_controlflow_node(c_node, stree, full_path+'/'+c_node_name, path, targets):
+                    return False
             elif c_node.get_node_type() == NodeType.Tree and _is_target_module(path + '/' + c_node_name, targets):
                 sub_stree = SymbolTree(c_node.symbol_tree)
                 _insert_input(sub_stree, arg_name='obf_metadata')
                 _insert_ops_by_name(sub_stree, after_name_list=targets.get(path + '/' + c_node_name, None),
                                     module=path + '/' + c_node_name)
-                _traverse(sub_stree, full_path+'/'+c_node_name, path+'/'+c_node_name, targets)
-                _update_subnet(sub_stree, c_node)
+                if not _traverse(sub_stree, full_path+'/'+c_node_name, path+'/'+c_node_name, targets):
+                    log.error("_traverse for node: {} failed.".format(c_node_name))
+                    return False
+                if not _update_subnet(sub_stree, c_node):
+                    log.error("_update_subnet for node: {} failed.".format(c_node_name))
+                    return False
             elif find_cell_loop and c_node_type == NodeType.CallFunction and c_node_name.startswith(cell_loop_name):
                 input_y_node = stree.get_node("input_obf_metadata")
                 if input_y_node is None:
-                    return
+                    log.error("input_y_node for node: {} is None.".format(c_node_name))
+                    return False
                 c_node.append_kwarg({"obf_metadata": input_y_node.get_targets()[0]})
+        return True
 
     def _process_cellcontainer_node(node: Node, full_path: str, path: str, targets: dict):
         cellcontainer = node.get_handler() if hasattr(node, 'get_handler') else node
@@ -638,7 +733,9 @@ def _obfuscate_network(model, obf_config=None, data_parallel_num=1, **kwargs):
                 sub_stree = SymbolTree(cell_node.symbol_tree)
                 _insert_input(sub_stree, arg_name='obf_metadata')
                 _insert_ops_by_name(sub_stree, after_name_list=targets.get(path, None), module=path)
-                _traverse(sub_stree, full_path + '/' + str(i), path + '/' + str(i), targets)
+                if not _traverse(sub_stree, full_path + '/' + str(i), path + '/' + str(i), targets):
+                    return False
+        return True
 
     def _is_target_module(path, targets):
         for target_module in targets.keys():
@@ -650,7 +747,9 @@ def _obfuscate_network(model, obf_config=None, data_parallel_num=1, **kwargs):
         for node in stree.nodes():
             node_name = node.get_name()
             if node.get_node_type() == NodeType.ControlFlow:
-                _process_controlflow_node(node, stree, full_path + '/' + node_name, path, targets)
+                if not _process_controlflow_node(node, stree, full_path + '/' + node_name, path, targets):
+                    log.error("process controlflow node: {} failed.".format(node.get_name()))
+                    return False
             # elif node.get_node_type() == NodeType.CellContainer:
             #     _process_cellcontainer_node(node, full_path + '/' + node_name, path, targets)
             elif node.get_node_type() == NodeType.Tree and _is_target_module(path + '/' + node_name, targets):
@@ -658,8 +757,13 @@ def _obfuscate_network(model, obf_config=None, data_parallel_num=1, **kwargs):
                 _insert_input(sub_stree, arg_name='obf_metadata')
                 _insert_ops_by_name(sub_stree, after_name_list=targets.get(path + '/' + node_name, None),
                                     module=path + '/' + node_name)
-                _traverse(sub_stree, full_path + '/' + node_name, path + '/' + node_name, targets)
-                _update_subnet(sub_stree, node)
+                if not _traverse(sub_stree, full_path + '/' + node_name, path + '/' + node_name, targets):
+                    log.error("traverse sub_stree for node: {} failed.".format(node.get_name()))
+                    return False
+                if not _update_subnet(sub_stree, node):
+                    log.error("update subnet for node: {} failed.".format(node.get_name()))
+                    return False
+        return True
 
     def _register_denied_func_decorators(fn):
         """set the function decorators which should be denied for parse"""
@@ -693,8 +797,19 @@ def _obfuscate_network(model, obf_config=None, data_parallel_num=1, **kwargs):
     for obf_item in obf_config:
         module = obf_item.get('module', None)
         target = obf_item.get('target', None)
-        layers = obf_item.get('layers', [])
         insert_ops_info = obf_item.get('insert_ops', None)
+        layers = obf_item.get('layers', [])
+        if not layers:
+            real_insert_ops_info = []
+            if not targets.get(module, None):
+                targets[module] = []
+            if not target in targets[module]:
+                targets[module].append(target)
+            target_path = module + '/' + target
+            for op_info in insert_ops_info:
+                real_op_info = op_info.copy()
+                real_insert_ops_info.append(real_op_info)
+            insert_ops_map[target_path] = real_insert_ops_info
         for layer in layers:
             real_insert_ops_info = []
             strTemplate = Template(module)
@@ -717,6 +832,8 @@ def _obfuscate_network(model, obf_config=None, data_parallel_num=1, **kwargs):
     main_stree = SymbolTree.create(model)
     _insert_input(main_stree, arg_name='obf_metadata')
     _insert_ops_by_name(main_stree, after_name_list=targets.get(root_path, None), module=root_path)
-    _traverse(main_stree, full_path=root_path, path=root_path, targets=targets)
+    if not _traverse(main_stree, full_path=root_path, path=root_path, targets=targets):
+        log.error("_traverse for root_path: {} failed.".format(root_path))
+        return None
     new_net = main_stree.get_network()
     return new_net
