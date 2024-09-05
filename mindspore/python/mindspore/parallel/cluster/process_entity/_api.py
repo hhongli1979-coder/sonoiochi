@@ -17,6 +17,7 @@ import os
 import re
 import sys
 import subprocess
+import ipaddress
 import mindspore.log as logger
 from ._utils import _generate_cmd_args_list, _generate_cmd_args_list_with_core, _generate_url,\
                     _is_local_ip, _send_scale_num
@@ -100,10 +101,12 @@ class _ProcessManager:
         self.msn_process = None
         self.cgn_processes = []
 
+        """Throw an exception if the master_addr format is incorrect"""
+        ipaddress.ip_address(args.master_addr)
+        self.master_addr = args.master_addr
         """`is_master` flags whether the current node is the master node."""
         self.is_master = _is_local_ip(args.master_addr)
 
-        self.master_addr = args.master_addr
         self.master_port = args.master_port
 
         self.worker_num = args.worker_num
