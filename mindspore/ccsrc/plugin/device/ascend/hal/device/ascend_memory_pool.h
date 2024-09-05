@@ -105,9 +105,9 @@ class AscendMemoryPool {
         instance_ = std::make_shared<BestFitAscendMemoryPool>();
       } else {
         if (UseEnhancedMemoryPool()) {
-          instance_ = std::make_shared<DefaultEnhancedAscendMemoryPool>();
+          instance_ = std::make_shared<BestFitAscendMemoryPool>();
         } else {
-          instance_ = std::make_shared<DefaultAscendMemoryPool>();
+          instance_ = std::make_shared<BestFitAscendMemoryPool>();
         }
       }
     });
