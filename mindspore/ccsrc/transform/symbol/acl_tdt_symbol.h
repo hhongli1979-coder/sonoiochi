@@ -24,6 +24,7 @@ namespace mindspore {
 namespace transform {
 
 ORIGIN_METHOD(acltdtAddDataItem, aclError, acltdtDataset *, acltdtDataItem *)
+ORIGIN_METHOD(acltdtCleanChannel, aclError, acltdtChannelHandle *)
 ORIGIN_METHOD(acltdtCreateChannel, acltdtChannelHandle *, uint32_t, const char *)
 ORIGIN_METHOD(acltdtCreateChannelWithCapacity, acltdtChannelHandle *, uint32_t, const char *, size_t)
 ORIGIN_METHOD(acltdtCreateDataItem, acltdtDataItem *, acltdtTensorType, const int64_t *, size_t, aclDataType, void *,
@@ -48,6 +49,7 @@ ORIGIN_METHOD(acltdtSendTensor, aclError, const acltdtChannelHandle *, const acl
 ORIGIN_METHOD(acltdtStopChannel, aclError, acltdtChannelHandle *)
 
 extern acltdtAddDataItemFunObj acltdtAddDataItem_;
+extern acltdtCleanChannelFunObj acltdtCleanChannel_;
 extern acltdtCreateChannelFunObj acltdtCreateChannel_;
 extern acltdtCreateChannelWithCapacityFunObj acltdtCreateChannelWithCapacity_;
 extern acltdtCreateDataItemFunObj acltdtCreateDataItem_;

@@ -74,6 +74,8 @@ class EXPORT_WRAPPER AscendCollectiveCommLib : public CollectiveCommunicationLib
   bool DestroyHcclComm();
   std::map<std::string, HcclComm> GetAllCommunicationGroup();
 
+  bool ResumeHcclComm() override;
+
  private:
   AscendCollectiveCommLib();
   ~AscendCollectiveCommLib() override = default;
