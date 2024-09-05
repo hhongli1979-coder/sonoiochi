@@ -3,6 +3,9 @@ nan_to_num:
         Replace the `NaN`, positive infinity and negative infinity values in 'input' with the
         specified values in `nan`, `posinf` and `neginf` respectively.
 
+        .. warning::
+            For Ascend, it is only supported on Atlas A2 Training Series Products.
+
         Args:
             input (Tensor): The shape of tensor is :math:`(input_1, input_2, ..., input_R)`.
             nan (number, optional): The replace value of 'NaN'. Default value is ``0.0``.
