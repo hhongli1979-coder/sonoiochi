@@ -26,6 +26,15 @@
 
 namespace mindspore {
 namespace kernel {
+namespace {
+bool IsNeedLookAhead(const std::vector<int32_t> &q_seq_len) {
+  if (q_seq_len.empty()) {
+    return false;
+  }
+  return std::any_of(q_seq_len.begin(), q_seq_len.end(), [](int32_t seq_len) { return seq_len != 1; });
+}
+}  // namespace
+
 bool InternalPagedAttention::Init(const std::vector<KernelTensor *> &inputs,
                                   const std::vector<KernelTensor *> &outputs) {
   auto ms_context = MsContext::GetInstance();
@@ -63,9 +72,8 @@ internal::OpParamPtr InternalPagedAttention::CreateOpParam(const std::vector<Ker
   }
 
   GetSeqLenFromGraphInputOrEnv(kernel_name_, "q_seq_lens", "MS_INTERNAL_Q_SEQ_LEN", &q_seq_len_);
-  bool no_need_lookahead =
-    std::all_of(q_seq_len_.begin(), q_seq_len_.end(), [](int32_t seq_len) { return seq_len == 1; });
-  if (!no_need_lookahead) {
+
+  if (IsNeedLookAhead(q_seq_len_)) {
     for (const auto &item : q_seq_len_) {
       (void)op_param.qSeqLen.emplace_back(item);
     }
@@ -73,6 +81,9 @@ internal::OpParamPtr InternalPagedAttention::CreateOpParam(const std::vector<Ker
     if (!(inputs[kIndex7]->GetType()->isa<TypeNone>())) {
       op_param.maskType = internal::MixParam::MaskType::MASK_TYPE_LOOK_AHEAD;
     }
+  } else if (soc_ == "ascend310p") {
+    auto &llm_manager = LLMManager::GetInstance();
+    llm_manager.remove_force_resize_kernel(kernel_name_);
   }
 
   param_ptr->specificParam = op_param;
