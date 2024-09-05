@@ -582,6 +582,11 @@ def cat(tensors, dim=0):
     """
     return ops.auto_generate.cat(tensors, dim)
 
+def concat(tensors, dim=0):
+    r"""
+    Alias of mint.cat().
+    """
+    return cat(tensors, dim)
 
 def cummax(input, dim):
     r"""
@@ -1223,7 +1228,7 @@ __all__ = [
     # 44
     'cos',
     # 45
-
+    'concat',
     # 46
     'bitwise_and',
     'bitwise_or',
