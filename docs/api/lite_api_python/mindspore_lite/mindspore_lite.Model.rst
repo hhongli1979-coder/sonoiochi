@@ -5,7 +5,7 @@ mindspore_lite.Model
 
     `Model` 类定义MindSpore Lite模型，便于计算图管理。
 
-    .. py:method:: build_from_file(model_path, model_type, context=None, config_path="", config_dict: dict = None, dec_key=None, dec_mode=None, dec_num_parallel=0)
+    .. py:method:: build_from_file(model_path, model_type, context=None, config_path="", config_dict: dict = None, dec_key=None, dec_mode="AES-GCM", dec_num_parallel=0)
 
         从文件加载并构建模型。
 
@@ -51,8 +51,8 @@ mindspore_lite.Model
 
               那么配置参数字典中路径b的rank table将覆盖配置文件中的路径a的rank table。
             
-            - **dec_key** (Bytes, 可选) - 当导入密文模型时，使用该参数传入解密密钥，例如 b'1234567890ABCDEF'。默认值"None"
-            - **dec_mode** (str, 可选) - 当导入密文模型时，使用该参数指定解密模式。当前支持的解密模式包括：AES-GCM|AES-CBC|SM4-CBC，默认值"AES-GCM"
+            - **dec_key** (Bytes, 可选) - 当导入密文模型时，使用该参数传入解密密钥，例如 b'1234567890ABCDEF'。默认值"None"。
+            - **dec_mode** (str, 可选) - 当导入密文模型时，使用该参数指定解密模式。当前支持的解密模式包括：AES-GCM|AES-CBC|SM4-CBC，默认值"AES-GCM"。
             - **dec_num_parallel** (int, 可选) - 当导入密文模型时，使用该参数开启并行解密，并指定并行线程数，取值范围0~64。
 
         异常：

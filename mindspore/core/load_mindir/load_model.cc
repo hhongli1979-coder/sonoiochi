@@ -2829,12 +2829,11 @@ FuncGraphPtr MindIRLoader::LoadMindIR(const void *buffer, const size_t &size, co
 }
 
 bool MindIRLoader::LoadMindIR(const void *buffer, const size_t &size, const std::string &mindir_path,
-                              FuncGraphPtr *func_graph, std::string *user_info_string, char *key, size_t key_len,
-                              const std::string &dec_mode, size_t num_parallel) {
+                              const CryptoInfo &cryptoInfo, FuncGraphPtr *func_graph, std::string *user_info_string) {
   mind_ir::ModelProto model;
   auto ret = model.ParseFromArray(buffer, SizeToInt(size));
   if (!ret) {
-    MS_LOG(ERROR) << "ParseFromArray failed.";
+    MS_LOG(ERROR) << "ParseFromArray failed!";
     return false;
   }
   if (!CheckModelConfigureInfo(model)) {
@@ -2844,10 +2843,10 @@ bool MindIRLoader::LoadMindIR(const void *buffer, const size_t &size, const std:
   MSANFModelParser model_parser;
   InitModelParser(&model_parser, this);
   model_parser.SetMindIRPath(mindir_path);
-  model_parser.SetMindIRDecKey(reinterpret_cast<unsigned char *>(key));
-  model_parser.SetMindIRKeySize(key_len);
-  model_parser.SetMindIRDecMode(dec_mode);
-  model_parser.SetMindIRDecParallelNum(num_parallel);
+  model_parser.SetMindIRDecKey(cryptoInfo.key.key);
+  model_parser.SetMindIRKeySize(cryptoInfo.key.len);
+  model_parser.SetMindIRDecMode(cryptoInfo.mode);
+  model_parser.SetMindIRDecParallelNum(cryptoInfo.parallel_num);
   *func_graph = model_parser.Parse(model);
   std::stringstream user_info_buffer;
   // user_info to string

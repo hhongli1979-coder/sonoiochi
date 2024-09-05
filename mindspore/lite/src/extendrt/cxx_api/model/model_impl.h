@@ -85,8 +85,8 @@ class ModelImpl {
   ///
   /// \return Status.
   Status Build(const void *model_data, size_t data_size, ModelType model_type,
-               const std::shared_ptr<Context> &model_context, const std::string &model_path, char *key, size_t key_len,
-               const std::string &dec_mode, size_t num_parallel);
+               const std::shared_ptr<Context> &model_context, const std::string &model_path,
+               const CryptoInfo &cryptoInfo);
 
   /// \brief Build a model from model file path so that it can run on a device.
   ///
@@ -249,15 +249,15 @@ class ModelImpl {
   ///
   /// \return value of config as string type.
   Status BuildByBufferImpl(const void *model_data, size_t model_size, ModelType model_type,
-                           const std::shared_ptr<Context> &model_context, const std::string &model_path, char *key,
-                           size_t key_len, const std::string &dec_mode, size_t num_parallel);
+                           const std::shared_ptr<Context> &model_context, const std::string &model_path,
+                           const CryptoInfo &cryptoInfo);
 
   FuncGraphPtr LoadGraphByBufferImpl(const void *model_data, size_t data_size, ModelType model_type,
                                      const std::shared_ptr<Context> &model_context, const std::string &model_path);
 
   FuncGraphPtr LoadGraphByBufferImpl(const void *model_data, size_t model_size, ModelType model_type,
                                      const std::shared_ptr<Context> &model_context, const std::string &model_path,
-                                     char *key, size_t key_len, const std::string &dec_mode, size_t num_parallel);
+                                     const CryptoInfo &cryptoInfo);
 
   /// \brief Compare and optimize model online.
   ///

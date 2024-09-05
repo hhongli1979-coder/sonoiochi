@@ -106,37 +106,6 @@ Status Model::Build(const std::vector<char> &model_path, ModelType model_type,
   }
 }
 
-Status Model::Build(const std::string &model_path, ModelType model_type, const std::shared_ptr<Context> &model_context,
-                    char *key, size_t key_len, const std::string &dec_mode, size_t num_parallel) {
-  size_t decrypt_len;
-  auto decrypt_data = Decrypt(&decrypt_len, model_path, reinterpret_cast<unsigned char *>(key), key_len, dec_mode);
-  if (decrypt_data == nullptr) {
-    MS_LOG(ERROR) << "Decrypt failed!";
-    return kLiteFileError;
-  }
-  try {
-    Status ret = impl_->Build(decrypt_data.get(), decrypt_len, model_type, model_context, model_path, key, key_len,
-                              dec_mode, num_parallel);
-    if (ret != kSuccess) {
-      auto sec_ret = memset_s(key, key_len, 0, key_len);
-      if (sec_ret != EOK) {
-        MS_LOG(ERROR) << "memcpy_s failed, src_len = " << key_len << ", dst_len = " << key_len << ", ret = " << sec_ret;
-        return kLiteMemoryFailed;
-      }
-      return ret;
-    }
-    auto sec_ret = memset_s(key, key_len, 0, key_len);
-    if (sec_ret != EOK) {
-      MS_LOG(ERROR) << "memcpy_s failed, src_len = " << key_len << ", dst_len = " << key_len << ", ret = " << sec_ret;
-      return kLiteMemoryFailed;
-    }
-    return kSuccess;
-  } catch (const std::exception &exe) {
-    MS_LOG(ERROR) << "Catch exception: " << exe.what();
-    return kCoreFailed;
-  }
-}
-
 Status Model::Build(const std::vector<char> &model_path, ModelType model_type,
                     const std::shared_ptr<Context> &model_context, const Key &dec_key,
                     const std::vector<char> &dec_mode, const std::vector<char> &cropto_lib_path) {
@@ -237,6 +206,27 @@ Status Model::Build(const void *model_data, size_t data_size, ModelType model_ty
   MS_LOG(ERROR) << "The lib is not support Decrypt Model.";
   return kLiteError;
 #endif
+}
+
+Status Model::Build(const std::string &model_path, ModelType model_type,
+                    const std::shared_ptr<Context> &model_context, const CryptoInfo &cryptoInfo) {
+  size_t decrypt_len;
+  auto decrypt_data = Decrypt(&decrypt_len, model_path, cryptoInfo.key.key, cryptoInfo.key.len, cryptoInfo.mode);
+  if (decrypt_data == nullptr) {
+    MS_LOG(ERROR) << "Decrypt failed!";
+    return kLiteFileError;
+  }
+  try {
+    Status ret = impl_->Build(decrypt_data.get(), decrypt_len, model_type, model_context, model_path, cryptoInfo);
+    if (ret != kSuccess) {
+      MS_LOG(ERROR) << "impl_->Build failed!";
+      return ret;
+    }
+    return kSuccess;
+  } catch (const std::exception &exe) {
+    MS_LOG(ERROR) << "Catch exception: " << exe.what();
+    return kCoreFailed;
+  }
 }
 
 Status Model::Build(GraphCell graph, const std::shared_ptr<Context> &model_context,

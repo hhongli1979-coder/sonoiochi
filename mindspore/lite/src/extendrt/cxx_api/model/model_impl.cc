@@ -302,8 +302,7 @@ FuncGraphPtr ModelImpl::LoadGraphByBufferImpl(const void *model_buff, size_t mod
 
 FuncGraphPtr ModelImpl::LoadGraphByBufferImpl(const void *model_data, size_t model_size, ModelType model_type,
                                               const std::shared_ptr<Context> &model_context,
-                                              const std::string &model_path, char *key, size_t key_len,
-                                              const std::string &dec_mode, size_t num_parallel) {
+                                              const std::string &model_path, const CryptoInfo &cryptoInfo) {
   if (model_type != kMindIR) {
     MS_LOG(ERROR) << "Invalid model type";
     return nullptr;
@@ -311,7 +310,7 @@ FuncGraphPtr ModelImpl::LoadGraphByBufferImpl(const void *model_data, size_t mod
   MS_CHECK_TRUE_MSG(model_context != nullptr, nullptr, "Invalid context pointers.");
   auto status = UpdateSharingWorkspaceConfig(model_data, model_size, model_path);
   if (status != kSuccess) {
-    MS_LOG(ERROR) << "UpdateSharingWorkspaceConfig failed.";
+    MS_LOG(ERROR) << "UpdateSharingWorkspaceConfig failed!";
     return nullptr;
   }
   auto mindir_path = GetConfig(lite::kConfigModelFileSection, lite::kConfigMindIRPathKey);
@@ -340,8 +339,8 @@ FuncGraphPtr ModelImpl::LoadGraphByBufferImpl(const void *model_data, size_t mod
   {
     std::unique_lock<std::mutex> l(g_load_mindir_lock);
     MindIRLoader mindir_loader(true, nullptr, 0, kDecModeAesGcm, false);
-    auto ret = mindir_loader.LoadMindIR(model_data, model_size, weight_path, &func_graph, &user_info_string, key,
-                                        key_len, dec_mode, num_parallel);
+    auto ret =
+      mindir_loader.LoadMindIR(model_data, model_size, weight_path, cryptoInfo, &func_graph, &user_info_string);
     if (!ret || func_graph == nullptr) {
       MS_LOG(ERROR) << "Failed to load MindIR model, please check the validity of the model: " << weight_path;
       return nullptr;
@@ -516,22 +515,22 @@ Status ModelImpl::BuildByBufferImpl(const void *model_buff, size_t model_size, M
 
 Status ModelImpl::BuildByBufferImpl(const void *model_data, size_t model_size, ModelType model_type,
                                     const std::shared_ptr<Context> &model_context, const std::string &model_path,
-                                    char *key, size_t key_len, const std::string &dec_mode, size_t num_parallel) {
+                                    const CryptoInfo &cryptoInfo) {
   if (model_data == nullptr) {
-    MS_LOG(ERROR) << "The input model buffer is nullptr.";
+    MS_LOG(ERROR) << "The input model buffer is nullptr!";
     return kLiteError;
   }
   if (model_size == 0) {
-    MS_LOG(ERROR) << "The input model buffer size is 0.";
+    MS_LOG(ERROR) << "The input model buffer size is 0!";
     return kLiteError;
   }
   std::lock_guard<std::recursive_mutex> lock(mutex_);
   if (session_) {
-    MS_LOG(ERROR) << "Model has been called Build";
+    MS_LOG(ERROR) << "Model has been called Build!";
     return kLiteModelRebuild;
   }
   if (model_context == nullptr) {
-    MS_LOG(ERROR) << "Invalid context pointers.";
+    MS_LOG(ERROR) << "Invalid context pointers!";
     return kLiteError;
   }
   SetMsContext();
@@ -543,7 +542,7 @@ Status ModelImpl::BuildByBufferImpl(const void *model_data, size_t model_size, M
   UpdateProvider();
   auto status = UpdateSharingWorkspaceConfig(model_data, model_size, model_path);
   if (status != kSuccess) {
-    MS_LOG(ERROR) << "UpdateSharingWorkspaceConfig failed.";
+    MS_LOG(ERROR) << "UpdateSharingWorkspaceConfig failed!";
     return kLiteError;
   }
   auto mindir_path = GetConfig(lite::kConfigModelFileSection, lite::kConfigMindIRPathKey);
@@ -553,14 +552,14 @@ Status ModelImpl::BuildByBufferImpl(const void *model_data, size_t model_size, M
   }
   session_ = InferSession::CreateSession(model_context, config_info_);
   if (session_ == nullptr) {
-    MS_LOG(ERROR) << "Create session failed.";
+    MS_LOG(ERROR) << "Create session failed!";
     return kLiteError;
   }
   Status ret;
   if (model_type == kMindIR_Lite) {
     ret = session_->CompileGraph(model_data, model_size, &graph_id_);
     if (ret != kSuccess) {
-      MS_LOG(ERROR) << "compile graph failed.";
+      MS_LOG(ERROR) << "compile graph failed!";
       return ret;
     }
     return kSuccess;
@@ -574,8 +573,7 @@ Status ModelImpl::BuildByBufferImpl(const void *model_data, size_t model_size, M
   }
 
   if (model_type != ModelType::kDataFlow) {
-    func_graph = LoadGraphByBufferImpl(model_data, model_size, model_type, model_context, model_path, key, key_len,
-                                       dec_mode, num_parallel);
+    func_graph = LoadGraphByBufferImpl(model_data, model_size, model_type, model_context, model_path, cryptoInfo);
     if (func_graph == nullptr) {
       MS_LOG(ERROR) << "Failed to load MindIR model, please check the validity of the model: " << model_path;
       return kLiteError;
@@ -583,20 +581,20 @@ Status ModelImpl::BuildByBufferImpl(const void *model_data, size_t model_size, M
     // convert and optimize func graph to infer
     ret = ConvertGraphOnline(func_graph, model_context);
     if (ret != kSuccess) {
-      MS_LOG(ERROR) << "convert graph failed.";
+      MS_LOG(ERROR) << "convert graph failed!";
       return ret;
     }
   } else {
     // new a func graph contains a custom node, which is the data-flow graph.
     func_graph = CreateFuncGraphFromDataFlow(model_data, model_size);
     if (func_graph == nullptr) {
-      MS_LOG(ERROR) << "Create func graph failed from data flow graph.";
+      MS_LOG(ERROR) << "Create func graph failed from data flow graph!";
       return kLiteError;
     }
   }
   ret = session_->CompileGraph(func_graph, nullptr, 0, &graph_id_);
   if (ret != kSuccess) {
-    MS_LOG(ERROR) << "compile graph failed.";
+    MS_LOG(ERROR) << "compile graph failed!";
     return ret;
   }
   std::shared_lock<std::shared_mutex> build_lock(g_model_converter_lock);
@@ -657,10 +655,9 @@ Status ModelImpl::Build(const void *model_data, size_t data_size, ModelType mode
 }
 
 Status ModelImpl::Build(const void *model_data, size_t data_size, ModelType model_type,
-                        const std::shared_ptr<Context> &model_context, const std::string &model_path, char *key,
-                        size_t key_len, const std::string &dec_mode, size_t num_parallel) {
-  return BuildByBufferImpl(model_data, data_size, model_type, model_context, model_path, key, key_len, dec_mode,
-                           num_parallel);
+                        const std::shared_ptr<Context> &model_context, const std::string &model_path,
+                        const CryptoInfo &cryptoInfo) {
+  return BuildByBufferImpl(model_data, data_size, model_type, model_context, model_path, cryptoInfo);
 }
 
 Status ModelImpl::Build(const std::string &model_path, ModelType model_type,
