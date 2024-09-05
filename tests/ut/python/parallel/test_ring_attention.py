@@ -404,6 +404,7 @@ def test_flash_sp_semi_auto_parallel(input_layout):
     net = Net(N, input_layout=input_layout, dp=dp, mp=mp, sp=sp, enable_flash_sp=True)
     if os.path.exists("./rank_0"):
         shutil.rmtree("./rank_0")
+
     compile_net(net, query, key, value, real_shift, attn_mask)
     file = "./rank_0/*validate*.ir"
     para = "PrimFunc_FlashAttentionScore"
