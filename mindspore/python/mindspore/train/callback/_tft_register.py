@@ -74,11 +74,16 @@ def _rename_save_result(step, cb_ctx):
     os.rename(tmp_dir, fin_dir)
     logger.info("Finish _rename_save_result function")
 
+def _tft_exit_cb(ctx):
+    logger.error("Enter mindio ttp exit process, which means other ranks occur exception, check other ranks' logs!")
+    os._exit(1)   # pylint: disable=W0212
+
+
 
 class TFTRegister(Callback):
     """
     This callback is used to enable the TFT feature
-    `MindIO TFT <htfts://www.hiascend.com/document/detail/zh/mindx-dl/60rc1/mindio/mindiotft/mindiotft001.html>`_.
+    `MindIO TFT <https://www.hiascend.com/document/detail/zh/mindx-dl/60rc2/mindio/mindiottp/mindiottp001.html>`_.
     This callback will execute TFT operations during training process, such as TFT init, report and exception handle.
 
     Note:
@@ -210,7 +215,10 @@ class TFTRegister(Callback):
         cur_rank = get_rank()
         cb_params = run_context.original_args()
         param_layout_dict = cb_params.train_network.parameter_layout_dict
-        dp = _get_cur_rank_dp(param_layout_dict)
+        if param_layout_dict:
+            dp = _get_cur_rank_dp(param_layout_dict)
+        else:
+            dp = _get_cur_rank_dp(cb_params.train_network)
         logger.info(f"Set TFT replica with dp: {dp}.")
         replica_info = [
             {
@@ -227,6 +235,7 @@ class TFTRegister(Callback):
         logger.info("Begin to init tft.")
         self.tft.tft_register_save_ckpt_handler(_save_checkpoint_on_failure, self)
         self.tft.tft_register_rename_handler(_rename_save_result, self)
+        self.tft.tft_register_exit_handler(_tft_exit_cb, self)
 
         world_size = _get_device_num()
         cur_rank = get_rank()
