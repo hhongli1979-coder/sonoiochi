@@ -22,6 +22,7 @@ import json
 import os
 import shutil
 import stat
+import pickle
 from threading import RLock
 from multiprocessing import Process, active_children
 from collections import defaultdict, OrderedDict
@@ -309,9 +310,17 @@ def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM", map_
                     f.write('crc_num'.encode() + crc_num.to_bytes(10, byteorder='big'))
         elif format == "safetensors":
             save_dict = {}
-            for name, value in data_list.items():
+            crc_num = 0
+            for name in sorted(data_list.keys()):
+                value = data_list[name]
                 save_dict[name] = value[2].asnumpy()
-            save_file(save_dict, tmp_name)
+                if crc_check:
+                    crc_num = binascii.crc32(pickle.dumps(name), crc_num)
+                    crc_num = binascii.crc32(pickle.dumps(save_dict[name]), crc_num)
+            if crc_check:
+                save_file(save_dict, tmp_name, metadata={"crc_num": str(crc_num)})
+            else:
+                save_file(save_dict, tmp_name)
         if not os.path.exists(tmp_name):
             logger.warning(f"Rename failed, can't find {tmp_name}, it is possible that multiple processes have "
                            f"simultaneously modified a file.")
@@ -453,7 +462,7 @@ def _check_save_obj_and_ckpt_file_name(save_obj, ckpt_file_name, format):
 
 def _check_format_and_other_params(format, enc_key, enc_mode, crc_check=False, async_save=False, map_param_inc=False,
                                    global_step_num=None):
-    param_not_default = (enc_key is not None or enc_mode != "AES-GCM" or crc_check or async_save
+    param_not_default = (enc_key is not None or enc_mode != "AES-GCM" or async_save
                          or map_param_inc or global_step_num is not None)
     if format == "safetensors" and param_not_default:
         raise ValueError("For 'save_checkpoint', when format is 'safetensors', other param must be default.")
@@ -1123,8 +1132,17 @@ def _load_into_param_dict(ckpt_file_name, parameter_dict, specify_prefix, filter
     ckpt_file_name = _check_ckpt_file_name(ckpt_file_name, format)
     if format == "safetensors":
         with safe_open(ckpt_file_name, framework='np') as f:
-            for k in f.keys():
+            cal_crc_num = 0
+            for k in sorted(f.keys()):
+                if crc_check:
+                    cal_crc_num = binascii.crc32(pickle.dumps(k), cal_crc_num)
+                    cal_crc_num = binascii.crc32(pickle.dumps(f.get_tensor(k)), cal_crc_num)
                 parameter_dict[k] = Parameter(f.get_tensor(k))
+            if crc_check:
+                crc_num = int(f.metadata()["crc_num"])
+                if cal_crc_num != crc_num:
+                    raise ValueError("For 'load_checkpoint', the crc check has failed. "
+                                     "Please check whether the ckpt file is damaged.")
         return
     checkpoint_list = _parse_ckpt_proto(ckpt_file_name, dec_key, dec_mode, crc_check)
     try:
