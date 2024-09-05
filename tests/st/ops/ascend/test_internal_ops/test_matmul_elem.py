@@ -31,16 +31,6 @@ class MatMulCustom(ms.nn.Cell):
         return self.net(i0, i1)
 
 
-class MatMulReluCustom(ms.nn.Cell):
-    def __init__(self, ta, tb):
-        super().__init__()
-        self.net = ms.ops.MatMul(ta, tb)
-        self.relu = ms.ops.ReLU()
-
-    def construct(self, i0, i1):
-        return self.relu(self.net(i0, i1))
-
-
 class MatMulAddCustom(ms.nn.Cell):
     def __init__(self, ta, tb):
         super().__init__()
