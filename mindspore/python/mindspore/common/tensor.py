@@ -1339,7 +1339,10 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
     def addmm_(self, mat1, mat2, *, beta=1, alpha=1):
         r"""
-        For details, please refer to :func:`mindspore.Tensor.addmm`.
+        For details, please refer to :func:`mindspore.ops.addmm`.
+
+        .. note::
+            The output results are directly updated in the Tensor.
 
         .. warning::
             This is an experimental API that is subject to change or deletion.
