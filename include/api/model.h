@@ -97,23 +97,20 @@ class MS_API Model {
   inline Status Build(const std::string &model_path, ModelType model_type,
                       const std::shared_ptr<Context> &model_context, const Key &dec_key, const std::string &dec_mode,
                       const std::string &cropto_lib_path);
-
-  /// \brief Load and Build a model from an encrypted file
+                      
+  /// \brief Load and build a model from model buffer so that it can run on a device.
   ///
-  /// \param[in] model_path path to the encrypted model file.
+  /// \param[in] model_path Define the model path.
   /// \param[in] model_type Define The type of model file. Options: ModelType::kMindIR, ModelType::kMindIR_Lite. Only
   /// ModelType::kMindIR_Lite is valid for Device-side Inference. Cloud-side Inference supports options
   /// ModelType::kMindIR and ModelType::kMindIR_Lite, but option odelType::kMindIR_Lite will be removed in future
-  /// iterations.
-  /// \param[in] model_context Define the context used to store options during execution.
-  /// \param[in] dec_key Define the key used to decrypt the ciphertext model.
-  /// \param[in] key_len The key length.
-  /// \param[in] dec_mode Define the decryption mode. Options: AES-GCM | AES-CBC | SM4.
-  /// \param[in] num_parallel Number of parallel threads used during decryption. (0~64)
+  /// iterations. \param[in] model_context Define the context used to store options during execution. \param[in] dec_key
+  /// Define the key used to decrypt the ciphertext model. The key length is 16. \param[in] dec_mode Define the
+  /// decryption mode. Options: AES-GCM. \param[in] cropto_lib_path Define the openssl library path.
   ///
-  /// \return Status.
-  Status Build(const std::string &model_path, ModelType model_type, const std::shared_ptr<Context> &model_context,
-               char *key, size_t key_len, const std::string &dec_mode, size_t num_parallel);
+  /// \return Status. kSuccess: build success, kLiteModelRebuild: build model repeatedly, Other: other types of errors.
+  Status Build(const std::string &model_path, ModelType model_type,
+               const std::shared_ptr<Context> &model_context, const CryptoInfo &cryptoInfo);
 
   /// \brief Build a model
   ///

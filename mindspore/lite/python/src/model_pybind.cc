@@ -16,11 +16,13 @@
 #include "include/api/model.h"
 #include "include/api/model_group.h"
 #include "include/api/model_parallel_runner.h"
+#include "extendrt/cxx_api/model/model_impl.h"
 #include "src/common/log_adapter.h"
 #include "mindspore/lite/python/src/common_pybind.h"
 #include "pybind11/pybind11.h"
 #include "pybind11/stl.h"
 #include "pybind11/functional.h"
+#include "utils/crypto.h"
 
 namespace mindspore::lite {
 namespace py = pybind11;
@@ -115,6 +117,27 @@ Status PyModelUpdateWeights(Model *model, const std::vector<std::vector<MSTensor
   return kSuccess;
 }
 
+Status PyModelBuild(Model *model, const std::string &model_path, ModelType model_type,
+                    const std::shared_ptr<Context> &model_context, char *key, size_t key_len,
+                    const std::string &dec_mode, size_t num_parallel) {
+  CryptoInfo cryptoInfo = CryptoInfo(key, key_len, dec_mode, num_parallel);
+  Status ret = model->Build(model_path, model_type, model_context, cryptoInfo);
+  if (ret != kSuccess) {
+    auto sec_ret = memset_s(cryptoInfo.key.key, key_len, 0, key_len);
+    if (sec_ret != EOK) {
+      MS_LOG(ERROR) << "memcpy_s failed, src_len = " << key_len << ", dst_len = " << key_len << ", ret = " << sec_ret;
+      return kLiteMemoryFailed;
+    }
+    return ret;
+  }
+  auto sec_ret = memset_s(cryptoInfo.key.key, key_len, 0, key_len);
+  if (sec_ret != EOK) {
+    MS_LOG(ERROR) << "memcpy_s failed, src_len = " << key_len << ", dst_len = " << key_len << ", ret = " << sec_ret;
+    return kLiteMemoryFailed;
+  }
+  return ret;
+}
+
 void ModelPyBind(const py::module &m) {
   (void)py::enum_<ModelType>(m, "ModelType")
     .value("kMindIR", ModelType::kMindIR)
@@ -183,10 +206,7 @@ void ModelPyBind(const py::module &m) {
     .def("build_from_buff_with_decrypt",
          py::overload_cast<const void *, size_t, ModelType, const std::shared_ptr<Context> &, const Key &,
                            const std::string &, const std::string &>(&Model::Build))
-    .def("build_from_file_with_decrypt",
-         py::overload_cast<const std::string &, ModelType, const std::shared_ptr<Context> &, char *, size_t,
-                           const std::string &, size_t>(&Model::Build),
-         py::call_guard<py::gil_scoped_release>())
+    .def("build_from_file_with_decrypt", &PyModelBuild, py::call_guard<py::gil_scoped_release>())
     .def("load_config", py::overload_cast<const std::string &>(&Model::LoadConfig))
     .def("update_config", &PyModelUpdateConfig)
     .def("resize", &PyModelResize)

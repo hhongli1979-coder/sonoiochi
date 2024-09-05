@@ -518,10 +518,10 @@ bool InitSharedBuffs(std::vector<std::vector<char> > *block_bufs, std::vector<st
   std::vector<char> block_buf(DECRYPT_BLOCK_BUF_SIZE);
   std::vector<char> int_buf(sizeof(int32_t));
   std::vector<Byte> decrypt_block_buf(DECRYPT_BLOCK_BUF_SIZE);
-  for (size_t i = 0; i < num_threads; i++) {
-    block_bufs->emplace_back(block_buf);
-    int_bufs->emplace_back(int_buf);
-    decrypt_block_bufs->emplace_back(decrypt_block_buf);
+  for (size_t i = 0; i < num_threads; ++i) {
+    (void)block_bufs->emplace_back(block_buf);
+    (void)int_bufs->emplace_back(int_buf);
+    (void)decrypt_block_bufs->emplace_back(decrypt_block_buf);
   }
   return true;
 }
