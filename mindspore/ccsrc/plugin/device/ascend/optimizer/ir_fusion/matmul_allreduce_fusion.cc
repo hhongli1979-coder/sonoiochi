@@ -99,6 +99,40 @@ bool IsKbkAclnnMode(const KernelGraphPtr &kernel_graph) {
   return is_k_by_k_mode && !enable_lccl;
 }
 
+bool CheckKbkAclnnMode(const AnfNodePtr &node, std::shared_ptr<MsContext> ms_context) {
+  const auto &soc_version = ms_context->ascend_soc_version();
+  if (!(soc_version == "ascend910b" || soc_version == "ascend910c")) {
+    MS_LOG(WARNING) << "MC2 Unsupported soc_version: " << soc_version
+                    << ". Expected versions are 'ascend910b' or 'ascend910c'.";
+    return false;
+  }
+
+  auto mc2_fusion_level = ms_context->get_param<int>(MS_CTX_COMPUTE_COMMUNICATE_FUSION_LEVEL);
+  if (mc2_fusion_level != kMC2NotFusion && mc2_fusion_level != kMC2FusionForward &&
+      mc2_fusion_level != kMC2FusionBackward && mc2_fusion_level != kMC2FusionFull) {
+    MS_LOG(DEBUG) << "In KBK mode MC2 fusion level is " << mc2_fusion_level << ", only support 0, 1, 2, 3.";
+    return false;
+  }
+
+  if (mc2_fusion_level == kMC2NotFusion) {
+    MS_LOG(DEBUG) << "MC2 fusion level is 0, not enable fusion.";
+    return false;
+  }
+
+  if (mc2_fusion_level == kMC2FusionForward && !IsForwardNode(node)) {
+    MS_LOG(DEBUG) << "MC2 fusion level is " << kMC2FusionForward << ", only apply to forward node. Skip node "
+                  << node->fullname_with_scope();
+    return false;
+  }
+
+  if (mc2_fusion_level == kMC2FusionBackward && !(IsBpropNode(node) || IsRecomputeNode(node))) {
+    MS_LOG(DEBUG) << "MC2 fusion level is " << kMC2FusionBackward << ", only apply to backward node. Skip node "
+                  << node->fullname_with_scope();
+    return false;
+  }
+  return true;
+}
+
 bool IsNodesDTypeSameAndValid(const std::vector<AnfNodePtr> &nodes, const std::vector<TypeId> &valid_types) {
   if (nodes.empty()) {
     return true;
@@ -203,47 +237,24 @@ const AnfNodePtr MatMulAllReduceFusion::Process(const mindspore::FuncGraphPtr &f
   MS_EXCEPTION_IF_NULL(func_graph);
   auto kernel_graph = func_graph->cast<KernelGraphPtr>();
   MS_EXCEPTION_IF_NULL(kernel_graph);
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
   if (IsKbkAclnnMode(kernel_graph)) {
-    auto ms_context = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(ms_context);
-    auto mc2_fusion_level = ms_context->get_param<int>(MS_CTX_COMPUTE_COMMUNICATE_FUSION_LEVEL);
-    if (mc2_fusion_level != kMC2NotFusion && mc2_fusion_level != kMC2FusionForward &&
-        mc2_fusion_level != kMC2FusionBackward && mc2_fusion_level != kMC2FusionFull) {
-      MS_LOG(DEBUG) << "In KBK mode MC2 fusion level is " << mc2_fusion_level << ", only support 0, 1, 2, 3.";
+    if (!CheckKbkAclnnMode(node, ms_context)) {
       return nullptr;
     }
-    if (mc2_fusion_level == kMC2NotFusion) {
-      MS_LOG(DEBUG) << "MC2 fusion level is 0, not enable fusion.";
-      return nullptr;
-    }
-
-    if (mc2_fusion_level == kMC2FusionForward && !IsForwardNode(node)) {
-      MS_LOG(DEBUG) << "MC2 fusion level is " << kMC2FusionForward << ", only apply to forward node. Skip node "
-                    << node->fullname_with_scope();
-      return nullptr;
-    }
-    if (mc2_fusion_level == kMC2FusionBackward && !(IsBpropNode(node) || IsRecomputeNode(node))) {
-      MS_LOG(DEBUG) << "MC2 fusion level is " << kMC2FusionBackward << ", only apply to backward node. Skip node "
-                    << node->fullname_with_scope();
-      return nullptr;
-    }
-
   } else {
 #ifndef ENABLE_INTERNAL_KERNELS
     return nullptr;
 #else
-    auto ms_context = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(ms_context);
     if (!ms_context->IsEnableInferBoost()) {
       return nullptr;
     }
-
     auto phase = PhaseManager::GetInstance().phase();
     bool enable_lccl = device::ascend::EnableLccl();
     if (!enable_lccl || phase.rfind(kPhaseNamePrefill) == std::string::npos) {
       return nullptr;
     }
-
     auto enable_op_list = ms_context->ms_internal_enable_custom_kernel_list();
     bool enable_matmul_allreduce =
       (std::find(enable_op_list.begin(), enable_op_list.end(), kMatMulAllReduceOpName) != enable_op_list.end());
@@ -252,7 +263,6 @@ const AnfNodePtr MatMulAllReduceFusion::Process(const mindspore::FuncGraphPtr &f
     }
 #endif  // ENABLE_INTERNAL_KERNELS
   }
-
   if (func_graph == nullptr || node == nullptr) {
     return nullptr;
   }

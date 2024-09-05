@@ -168,6 +168,12 @@ const AnfNodePtr MC2FusionBase::Process(const FuncGraphPtr &func_graph, const An
       MS_LOG(DEBUG) << "In KBK mode MC2 fusion level is " << mc2_fusion_level << ", only support 0, 1, 2, 3.";
       return nullptr;
     }
+    const auto &soc_version = ms_context->ascend_soc_version();
+    if (!(soc_version == "ascend910b" || soc_version == "ascend910c")) {
+      MS_LOG(WARNING) << "MC2 Unsupported soc_version: " << soc_version
+                      << ". Expected versions are 'ascend910b' or 'ascend910c'.";
+      return nullptr;
+    }
   }
 
   auto fusion_node = CreateFusionCNode(func_graph, node, equiv);
