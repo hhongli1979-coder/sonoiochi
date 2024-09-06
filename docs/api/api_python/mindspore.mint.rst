@@ -246,6 +246,7 @@ mindspore.mint.nn
     mindspore.mint.nn.BatchNorm2d
     mindspore.mint.nn.BatchNorm3d
     mindspore.mint.nn.GroupNorm
+    mindspore.mint.nn.LayerNorm
 
 非线性激活层 (加权和，非线性)
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
