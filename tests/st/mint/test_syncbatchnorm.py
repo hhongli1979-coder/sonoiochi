@@ -385,6 +385,67 @@ def test_sync_batch_norm_forward_world_size_3_channel_3_dim_4_affine_False(mode)
 
 
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
+def test_sync_batch_norm_forward_world_size_3_channel_3_dim_4_eval_track_running_stats_False(mode):
+    """
+    Feature: Ops.
+    Description: test op sync_batch_norm.
+    Expectation: expect correct result.
+    """
+    context.set_context(mode=mode, device_target="Ascend")
+    if mode == context.GRAPH_MODE:
+        context.set_context(jit_config={"jit_level": "O0"})
+    group = "0-1-2"
+    rank_ids = [0, 1, 2]
+    create_group(group, rank_ids)
+
+    sync_batch_norm = SyncBatchNorm(
+        num_features=3, track_running_stats=False, process_group=group, dtype=mindspore.float32)
+    sync_batch_norm.set_train(False)
+    input_x = Tensor(np.linspace(0, 5, 3*3*3*3),
+                     mindspore.float32).reshape(3, 3, 3, 3)
+    output_data = sync_batch_norm(input_x)
+
+    expect_output_data = np.array([[[[-1.3966e+00, -1.3516e+00, -1.3065e+00],
+                                     [-1.2615e+00, -1.2164e+00, -1.1714e+00],
+                                     [-1.1263e+00, -1.0813e+00, -1.0362e+00]],
+
+                                    [[-1.3966e+00, -1.3516e+00, -1.3065e+00],
+                                     [-1.2615e+00, -1.2164e+00, -1.1714e+00],
+                                     [-1.1263e+00, -1.0813e+00, -1.0362e+00]],
+
+                                    [[-1.3966e+00, -1.3516e+00, -1.3065e+00],
+                                     [-1.2615e+00, -1.2164e+00, -1.1714e+00],
+                                     [-1.1263e+00, -1.0813e+00, -1.0362e+00]]],
+
+                                   [[[-1.8021e-01, -1.3516e-01, -9.0106e-02],
+                                     [-4.5053e-02, 3.3528e-08, 4.5053e-02],
+                                     [9.0106e-02, 1.3516e-01, 1.8021e-01]],
+
+                                    [[-1.8021e-01, -1.3516e-01, -9.0106e-02],
+                                     [-4.5053e-02, -2.9802e-08, 4.5053e-02],
+                                     [9.0106e-02, 1.3516e-01, 1.8021e-01]],
+
+                                    [[-1.8021e-01, -1.3516e-01, -9.0106e-02],
+                                     [-4.5053e-02, -9.3132e-08, 4.5053e-02],
+                                     [9.0106e-02, 1.3516e-01, 1.8021e-01]]],
+
+                                   [[[1.0362e+00, 1.0813e+00, 1.1263e+00],
+                                     [1.1714e+00, 1.2164e+00, 1.2615e+00],
+                                     [1.3065e+00, 1.3516e+00, 1.3966e+00]],
+
+                                    [[1.0362e+00, 1.0813e+00, 1.1263e+00],
+                                     [1.1714e+00, 1.2164e+00, 1.2615e+00],
+                                     [1.3065e+00, 1.3516e+00, 1.3966e+00]],
+
+                                    [[1.0362e+00, 1.0813e+00, 1.1263e+00],
+                                     [1.1714e+00, 1.2164e+00, 1.2615e+00],
+                                     [1.3065e+00, 1.3516e+00, 1.3966e+00]]]])
+
+    assert np.allclose(output_data.asnumpy(),
+                       expect_output_data, rtol=0.005, atol=0.005)
+
+
+@pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_sync_batch_norm_forward_world_size_3_channel_3_dim_4_track_running_stats_False(mode):
     """
     Feature: Ops.

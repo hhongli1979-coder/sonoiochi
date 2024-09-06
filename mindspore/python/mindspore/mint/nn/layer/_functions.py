@@ -1,9 +1,6 @@
-import numpy as np
 import mindspore
 from mindspore import mint
 from mindspore import ops
-from mindspore import Parameter
-from mindspore import Tensor
 from mindspore.communication.comm_func import all_gather_into_tensor
 from mindspore.nn.cell import Cell
 from mindspore.ops.auto_generate.gen_ops_prim import BatchNormReduceGrad
@@ -11,13 +8,10 @@ from mindspore.ops.auto_generate.gen_ops_prim import BatchNormElemtGrad
 
 
 class SyncBatchNormInner(Cell):
-    def __init__(self, self_num_features, self_world_size, self_mean_param, self_invstd_param, self_count_all_param):
+    def __init__(self, self_num_features, self_world_size):
         super(SyncBatchNormInner, self).__init__()
         self.num_features = self_num_features
         self.world_size = self_world_size
-        self.mean_param = self_mean_param
-        self.invstd_param = self_invstd_param
-        self.count_all_param = self_count_all_param
         self.batch_norm_reduce_grad = BatchNormReduceGrad()
         self.batch_norm_elemt_grad = BatchNormElemtGrad()
 
@@ -62,14 +56,10 @@ class SyncBatchNormInner(Cell):
             eps,
             count_all.view(-1)
         )
-        ops.assign(self.mean_param, mean)
-        ops.assign(self.invstd_param, invstd)
-        ops.assign(self.count_all_param, count_all.astype(
-            mindspore.int32).view(-1))
 
         # apply element-wise normalization
         out = mint.batch_norm_elemt(input, weight, bias, mean, invstd, eps)
-        return (out, self.mean_param, self.invstd_param, self.count_all_param)
+        return out, mean, invstd, count_all.astype(mindspore.int32).view(-1)
 
     def bprop(self, input_x, weight, bias, running_mean, running_var, eps, momentum,
               process_group, world_size, output, doutput):
@@ -136,14 +126,7 @@ class _SyncBatchNorm(Cell):
         super(_SyncBatchNorm, self).__init__()
         self.num_features = num_features
         self.world_size = world_size
-        self.mean_param = Parameter(
-            Tensor(np.empty(num_features), dtype=dtype), requires_grad=False)
-        self.invstd_param = Parameter(
-            Tensor(np.empty(num_features), dtype=dtype), requires_grad=False)
-        self.count_all_param = Parameter(
-            Tensor(np.empty(world_size), dtype=mindspore.int32), requires_grad=False)
-        self.inner = SyncBatchNormInner(
-            self.num_features, self.world_size, self.mean_param, self.invstd_param, self.count_all_param)
+        self.inner = SyncBatchNormInner(self.num_features, self.world_size)
 
     def construct(self, input, weight, bias, running_mean, running_var, eps, momentum, process_group, world_size):
         res = self.inner(input, weight, bias, running_mean,
