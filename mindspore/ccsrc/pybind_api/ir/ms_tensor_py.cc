@@ -9,6 +9,19 @@
 
 namespace mindspore {
 namespace tensor {
+struct PyObjDeleter {
+  void operator()(PyObject *object) const { Py_DECREF(object); }
+};
+using PyObjectPtr = std::unique_ptr<PyObject, PyObjDeleter>;
+PyObjectPtr SafePtr(PyObject *object) { return PyObjectPtr(object); }
+
+// Representation of a custom Python type.
+template <typename T>
+struct PyType {
+  PyObject_HEAD;
+  T value;
+};
+
 MsTensorPy MsTensorPy::MakeTensor(const py::array &input, const TypePtr &type_ptr) {
   py::gil_scoped_acquire acquire;
   // Get input buffer info.
@@ -102,6 +115,32 @@ void RegMsTensorPy(const py::module *m) {
                              )mydelimiter")
       .def("add", &MsTensorPy::add, py::return_value_policy::move)
       .def("__add__", &MsTensorPy::add, py::return_value_policy::move);
+}
+
+void RegTensorByCPython(py::module *m) {
+  PyHeapTypeObject *heap_type = reinterpret_cast<PyHeapTypeObject *>(PyType_Type.tp_alloc(&PyType_Type, 0));
+  if (!heap_type) {
+    MS_LOG(ERROR) << "heap_type is null";
+    return;
+  }
+
+  static const char *type_name = "MsTensor";
+  PyObjectPtr name  = SafePtr(PyUnicode_FromString(type_name));
+  PyObjectPtr qualname = SafePtr(PyUnicode_FromString(type_name));
+
+  heap_type->ht_name = name.release();
+  heap_type->ht_qualname = qualname.release();
+  PyTypeObject *py_type = &heap_type->ht_type;
+  py_type->tp_name = type_name;
+  py_type->tp_basicsize = sizeof(PyType<MsTensorPy>);
+  py_type->tp_flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE | Py_TPFLAGS_HEAPTYPE;
+  py_type->tp_new = PyType_GenericNew;
+  py_type->tp_doc = PyDoc_STR("MsTensor objects!!!");
+  if (PyType_Ready(py_type) < 0) {
+    MS_LOG(ERROR) << "py_type ready < 0";
+    return;
+  }
+  m->add_object("MsTensor", reinterpret_cast<PyObject *>(py_type));
 }
 }
 }
