@@ -43,7 +43,7 @@ struct TensorStorageInfo {
         ori_shape(std::move(ori_shape)),
         ori_strides(std::move(ori_strides)),
         is_contiguous(is_contiguous),
-        ori_size(std::move(ori_size)) {}
+        ori_size(ori_size) {}
 
   template <typename T>
   std::string VectorToString(const std::vector<T> &values) {
