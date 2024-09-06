@@ -117,6 +117,40 @@ void RegMsTensorPy(const py::module *m) {
       .def("__add__", &MsTensorPy::add, py::return_value_policy::move);
 }
 
+PyObject* MsTensor_pynew(
+    PyTypeObject* type,
+    PyObject* args,
+    PyObject* kwargs) {
+  std::vector<long int> input;
+  if (!PyList_Check(args)) {
+    MS_LOG(ERROR) << "not list, just return nullptr";
+    return nullptr;
+  }
+  Py_ssize_t size = PyList_Size(args);
+  for (Py_ssize_t i = 0; i < size; ++i) {
+    PyObject *item = PyList_GetItem(args, i);
+    if (item && PyLong_Check(item)) {
+      long int value = PyLong_AsLong(item);
+      if (value == -1 && PyErr_Occurred()) {
+        PyErr_Print();
+      } else {
+        input.push_back(value);
+      }
+    } else {
+      MS_LOG(ERROR) << "Not long!";
+      return nullptr;
+    }
+  }
+
+  auto t = std::make_shared<Tensor>(input);
+  PyObject* obj = type->tp_alloc(type, 0);
+  if (obj) {
+    auto v = (MsTensorPy *) obj;
+    v->c_tensor_ = std::make_unique<MsTensor>(t);
+  }
+  return obj;
+}
+
 void RegTensorByCPython(py::module *m) {
   PyHeapTypeObject *heap_type = reinterpret_cast<PyHeapTypeObject *>(PyType_Type.tp_alloc(&PyType_Type, 0));
   if (!heap_type) {
@@ -134,7 +168,7 @@ void RegTensorByCPython(py::module *m) {
   py_type->tp_name = type_name;
   py_type->tp_basicsize = sizeof(PyType<MsTensorPy>);
   py_type->tp_flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE | Py_TPFLAGS_HEAPTYPE;
-  py_type->tp_new = PyType_GenericNew;
+  py_type->tp_new = MsTensor_pynew;
   py_type->tp_doc = PyDoc_STR("MsTensor objects!!!");
   if (PyType_Ready(py_type) < 0) {
     MS_LOG(ERROR) << "py_type ready < 0";

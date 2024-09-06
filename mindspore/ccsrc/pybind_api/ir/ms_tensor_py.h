@@ -33,7 +33,6 @@ class MsTensorPy final {
 
   py::object add(const MsTensorPy &other);
 
- private:
   std::unique_ptr<MsTensor> c_tensor_;
 };
 }
