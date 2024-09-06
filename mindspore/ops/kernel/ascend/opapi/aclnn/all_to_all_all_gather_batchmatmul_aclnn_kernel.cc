@@ -18,7 +18,7 @@
 #include "include/common/utils/utils.h"
 #include "ir/tensor.h"
 #include "runtime/device/kernel_runtime.h"
-#include "kernel/ascend/opapi/aclnn/all_to_all_all_gather_batchmatmul_aclnn_kernel.cc"
+#include "kernel/ascend/opapi/aclnn/all_to_all_all_gather_batchmatmul_aclnn_kernel.h"
 namespace mindspore {
 namespace kernel {
 void AlltoAllAllGatherBatchMatmulAscend::InitializeCommunicationAttributes() {
@@ -42,7 +42,7 @@ void AlltoAllAllGatherBatchMatmulAscend::GetWorkSpaceInfo(const std::vector<Kern
   // support weight transposition
   input_x_ = std::pair<KernelTensor *, bool>(inputs[kIndex0], false);
   input_weight_ = std::pair<KernelTensor *, bool>(inputs[kIndex1], transpose_weight_);
-  GetWorkSpaceForResize(input_x_, input_weight_, nullptr, hccl_inner_comm_ep_name_, hccl_inner_comm_tp_name_,
+  GetWorkspaceForResize(input_x_, input_weight_, nullptr, hccl_inner_comm_ep_name_, hccl_inner_comm_tp_name_,
                         ep_world_size_, tp_world_size_, x_shard_type_, act_type_, stream_mode_,
                         outputs[kIndex0], outputs[kIndex1], outputs[kIndex2]);
 }
@@ -63,8 +63,3 @@ bool AlltoAllAllGatherBatchMatmulAscend::Launch(const std::vector<KernelTensor *
 MS_ACLNN_KERNEL_FACTORY_REG(AlltoAllAllGatherBatchMatmul, AlltoAllAllGatherBatchMatmulAscend);
 }  // namespace kernel
 }  // namespace mindspore
-/*
-1. #include部分相比于allgathermatmul，少一个，确认下是否需要补充
-2. 两个函数注意是否与接口对齐
-3. 输入是否调用std::pair
-*/

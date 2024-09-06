@@ -34,7 +34,7 @@
 #include "mindapi/base/shared_ptr.h"
 #include "mindapi/base/type_id.h"
 #include "mindapi/ir/value.h"
-#include "mindapi/src/helper.h"
+#include "mindapi/helper.h"
 #include "mindspore/ops/op_def/math_ops.h" // be modified
 #include "mindspore/ops/op_def/op_name.h" // be modified
 #include "ops/primitive_c.h"
@@ -43,8 +43,9 @@
 #include "utils/log_adapter.h"
 #include "utils/shape_utils.h"
 #include "utils/ms_context.h"
+#include "mindspore/ccsrc/include/common/utils/utils.h"
 
-namespace mindspace {
+namespace mindspore {
 namespace ops {
 namespace {
 enum AlltoAllAllGatherBatchMatmulInputIndex : size_t {

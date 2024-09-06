@@ -26,14 +26,14 @@
 
 namespace mindspore {
 namespace ops {
-constexpr auto KNameBatchMatmulReduceScatterAlltoAll = "BatchMatmulReduceScatterAlltoAll";
+constexpr auto kNameBatchMatmulReduceScatterAlltoAll = "BatchMatmulReduceScatterAlltoAll";
 /// \brief Fused ops for batchmatmul & reducescatter & alltoall
 /// Refer to Python API @ref mindspore.ops
 class OPS_API BatchMatmulReduceScatterAlltoAll : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(BatchMatmulReduceScatterAlltoAll);
   /// \brief Constructor.
-  BatchMatmulReduceScatterAlltoAll() : BaseOperator(KNameBatchMatmulReduceScatterAlltoAll) { InitIOName({"x", "weight", "bias"}, {"y"}); }
+  BatchMatmulReduceScatterAlltoAll() : BaseOperator(kNameBatchMatmulReduceScatterAlltoAll) { InitIOName({"x", "weight", "bias"}, {"y"}); }
 };
 AbstractBasePtr BatchMatmulReduceScatterAlltoAllInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                                       const std::vector<AbstractBasePtr> &input_args);

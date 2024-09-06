@@ -41,13 +41,13 @@ void BatchMatmulReduceScatterAlltoAllAscend::GetWorkSpaceInfo(const std::vector<
   // support weight transposition
   input_x_ = std::pair<KernelTensor *, bool>(inputs[kIndex0], false);
   input_weight_ = std::pair<KernelTensor *, bool>(inputs[kIndex1], transpose_weight_);
-  GetWorkSpaceForResize(input_x_, input_weight_, nullptr, hccl_inner_comm_ep_name_, hccl_inner_comm_tp_name_,
+  GetWorkspaceForResize(input_x_, input_weight_, nullptr, hccl_inner_comm_ep_name_, hccl_inner_comm_tp_name_,
                         ep_world_size_, tp_world_size_, y_shard_type_, stream_mode_,
                         outputs[kIndex0]);
 }
 
 bool BatchMatmulReduceScatterAlltoAllAscend::Launch(const std::vector<KernelTensor *> &inputs,
-                                                    const std::vextor<KernelTensor *> &workspace,
+                                                    const std::vector<KernelTensor *> &workspace,
                                                     const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
 

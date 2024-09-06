@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "infer/batchmatch_reduce_scatter_all_to_all.h"
+#include "infer/batchmatmul_reduce_scatter_all_to_all.h"
 
 #include <memory>
 #include <vector>
@@ -34,15 +34,16 @@
 #include "mindapi/base/shared_ptr.h"
 #include "mindapi/base/type_id.h"
 #include "mindapi/ir/value.h"
-#include "mindapi/src/helper.h"
-#include "mindspore/ops/infer/math_ops.h" // be modified
-#include "mindspore/ops/infer/op_name.h" // be modified
+#include "mindapi/helper.h"
+#include "mindspore/ops/op_def/math_ops.h" // be modified
+#include "mindspore/ops/op_def/op_name.h" // be modified
 #include "ops/primitive_c.h"
 #include "utils/check_convert_utils.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
 #include "utils/shape_utils.h"
 #include "utils/ms_context.h"
+#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore {
 namespace ops {
@@ -92,7 +93,7 @@ abstract::TupleShapePtr BatchMatmulReduceScatterAlltoAllInferShape(const Primiti
     MS_LOG(EXCEPTION) << op_name << ": The first dim both of x and weight must be equal, but got " << x_shape[0]
                       << " and " << weight_shape[0];
   }
-  if (input_args[kBatchMatmulReduceScatterAlltoAllInputBiasIndex]->Buildtype()->type_id() != kMetaTypeNone) {
+  if (input_args[kBatchMatmulReduceScatterAlltoAllInputBiasIndex]->BuildType()->type_id() != kMetaTypeNone) {
     auto bias_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kBatchMatmulReduceScatterAlltoAllInputBiasIndex]->BuildShape())[kShape];
     ShapeVector expect_bias_shape_2dim{weight_shape[0], weight_shape[weight_hidden_dim]};
     ShapeVector expect_bias_shape_3dim{weight_shape[0], 1, weight_shape[weight_hidden_dim]};
@@ -113,7 +114,7 @@ TuplePtr BatchMatmulReduceScatterAlltoAllInferType(const PrimitivePtr &primitive
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  const std::set valid_types = {KFloat16, KBFloat16};
+  const std::set valid_types = {kFloat16, kBFloat16};
   auto op_name = primitive->name();
   auto x_type = input_args[kBatchMatmulReduceScatterAlltoAllInputXIndex]->GetType();
   auto weight_type = input_args[kBatchMatmulReduceScatterAlltoAllInputWeightIndex]->GetType();
@@ -127,7 +128,7 @@ TuplePtr BatchMatmulReduceScatterAlltoAllInferType(const PrimitivePtr &primitive
   (void)types.emplace("x", input_args[kBatchMatmulReduceScatterAlltoAllInputXIndex]->BuildType());
   (void)types.emplace("weight", input_args[kBatchMatmulReduceScatterAlltoAllInputWeightIndex]->BuildType());
   if (input_args[kBatchMatmulReduceScatterAlltoAllInputBiasIndex]->BuildType()->type_id() != kMetaTypeNone) {
-    auto bias_type = input_args[kBatchMatmulReduceScatterAlltoAllInputBiasIndex]->Gettype();
+    auto bias_type = input_args[kBatchMatmulReduceScatterAlltoAllInputBiasIndex]->GetType();
     if (bias_type->isa<TensorType>()) {
       MS_LOG(EXCEPTION) << op_name << ": The input bias must be a tensor, but got " << bias_type;
     }

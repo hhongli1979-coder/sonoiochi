@@ -438,12 +438,7 @@ std::vector<int64_t> GetShapeFromStridedSliceNode(const AnfNodePtr &stridedslice
 std::vector<int64_t> GetTargetShapeFromStridedSlice(const AllReduceSliceToReduceScatterParams &params) {
   std::vector<int64_t> target_shape{};
   auto origin_shape = GetShapeFromStridedSliceNode(params.stridedslice);
-<<<<<<< HEAD
-
-  if (origin_shape.size() <= kMpIndexFromRight || origin_shape.size() > kTransposeDim) {
-=======
   if (origin_shape.size() <= kMpIndexFromRight) {
->>>>>>> c1fa8a344f8 (support allreduce + 5d strideslice to reducescatter)
     return target_shape;
   }
 
