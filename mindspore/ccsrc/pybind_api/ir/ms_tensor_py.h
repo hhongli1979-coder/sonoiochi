@@ -31,7 +31,7 @@ class MsTensorPy final {
 
   py::str ToString();
 
-  py::object add(const MsTensorPy &other);
+  PyObject *add(const MsTensorPy &other);
 
   std::unique_ptr<MsTensor> c_tensor_;
 };

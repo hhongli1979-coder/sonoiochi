@@ -22,6 +22,14 @@ struct PyType {
   T value;
 };
 
+PyObject* NewPythonObject(
+    PyTypeObject* type,
+    const TensorPtr &tensor);
+
+PyObject* NewPythonObject(
+    PyTypeObject* type,
+    MsTensor &&tensor);
+
 MsTensorPy MsTensorPy::MakeTensor(const py::array &input, const TypePtr &type_ptr) {
   py::gil_scoped_acquire acquire;
   // Get input buffer info.
@@ -82,13 +90,36 @@ py::object MsTensorPy::MakePythonTensor(MsTensor &&ms_tensor) {
   return ms_tensor_py;
 }
 
+PyObject *MakePythonTensorWithCPython(MsTensor &&ms_tensor) {
+  auto tensor_module = PyImport_ImportModule("mindspore.common.tensor");
+  if (!tensor_module)
+    return nullptr;
+
+  auto py_type = PyObject_GetAttrString(tensor_module, "Tensor");
+  if (!py_type)
+    return nullptr;
+  return NewPythonObject((PyTypeObject*)py_type, std::move(ms_tensor));
+}
+
 ///////////////////////////////////////
 ///// Auto Generate py functions //////
 ///////////////////////////////////////
 
-py::object MsTensorPy::add(const MsTensorPy &other) {
+PyObject *MsTensorPy::add(const MsTensorPy &other) {
   MS_EXCEPTION_IF_NULL(c_tensor_);
-  return MakePythonTensor(c_tensor_->add(*other.c_tensor_));
+  return MakePythonTensorWithCPython(c_tensor_->add(*other.c_tensor_));
+}
+
+PyObject *Tensor_add(PyObject* self_, PyObject* args, PyObject* kwargs) {
+  MsTensor &self = *(reinterpret_cast<MsTensorPy*>(self_)->c_tensor_);
+  if (!PyTuple_Check(args)) {
+    MS_LOG(ERROR) << "Not tuple";
+    return nullptr;
+  }
+
+  PyObject *arg = PyTuple_GetItem(args, 0);
+  const MsTensor &other = *(reinterpret_cast<MsTensorPy*>(arg)->c_tensor_);
+  return MakePythonTensorWithCPython(self.add(other));
 }
 
 void RegMsTensorPy(const py::module *m) {
@@ -155,11 +186,29 @@ PyObject* MsTensor_pynew(
   }
 
   auto t = std::make_shared<Tensor>(input);
+  return NewPythonObject(type, t);
+}
+
+PyObject* NewPythonObject(
+    PyTypeObject* type,
+    const TensorPtr &tensor) {
   PyObject* obj = type->tp_alloc(type, 0);
   if (obj) {
     auto v = (MsTensorPy *) obj;
     new (&v->c_tensor_) std::unique_ptr<MsTensor>();
-    v->c_tensor_ = std::make_unique<MsTensor>(t);
+    v->c_tensor_ = std::make_unique<MsTensor>(tensor);
+  }
+  return obj;
+}
+
+PyObject* NewPythonObject(
+    PyTypeObject* type,
+    MsTensor &&tensor) {
+  PyObject* obj = type->tp_alloc(type, 0);
+  if (obj) {
+    auto v = (MsTensorPy *) obj;
+    new (&v->c_tensor_) std::unique_ptr<MsTensor>();
+    v->c_tensor_ = std::make_unique<MsTensor>(std::move(tensor));
   }
   return obj;
 }
@@ -170,6 +219,8 @@ void RegTensorByCPython(py::module *m) {
     MS_LOG(ERROR) << "heap_type is null";
     return;
   }
+
+  static std::vector<PyMethodDef> methods = {{"__add__", (PyCFunction)&Tensor_add, METH_VARARGS, "tensor add"},};
 
   static const char *type_name = "MsTensor";
   PyObjectPtr name  = SafePtr(PyUnicode_FromString(type_name));
@@ -183,6 +234,7 @@ void RegTensorByCPython(py::module *m) {
   py_type->tp_flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE | Py_TPFLAGS_HEAPTYPE;
   py_type->tp_new = MsTensor_pynew;
   py_type->tp_doc = PyDoc_STR("MsTensor objects!!!");
+  py_type->tp_methods = methods.data();
   if (PyType_Ready(py_type) < 0) {
     MS_LOG(ERROR) << "py_type ready < 0";
     return;
