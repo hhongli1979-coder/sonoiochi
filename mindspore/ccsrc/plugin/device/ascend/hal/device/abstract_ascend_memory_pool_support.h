@@ -28,7 +28,7 @@ namespace mindspore {
 namespace device {
 namespace ascend {
 // Definition for abstract ascend memory pool support class, wrap device interface of ascend.
-class AbstractAscendMemoryPoolSupport : virtual public DynamicMemPool {
+class BACKEND_EXPORT AbstractAscendMemoryPoolSupport : virtual public DynamicMemPool {
  public:
   ~AbstractAscendMemoryPoolSupport() override = default;
 

@@ -82,7 +82,7 @@ class LockGuard {
 struct MemBlock;
 
 using MemBufStatus = DynamicMemBufStatus;
-struct MemBuf : EventBase {
+struct BACKEND_EXPORT MemBuf : EventBase {
   explicit MemBuf(size_t size, void *addr, uint32_t stream_id, MemBlock *mem_block, MemBufStatus status);
 
   MemBuf() = delete;
@@ -143,13 +143,13 @@ struct MemBuf : EventBase {
   AllocatorType alloc_type_{AllocatorType::kOther};
 };
 
-struct MemBufComparator {
+struct BACKEND_EXPORT MemBufComparator {
   bool operator()(MemBuf *const &left, MemBuf *const &right) const {
     return (left->size_ != right->size_) ? left->size_ < right->size_ : left->addr_ < right->addr_;
   }
 };
 
-struct MemBlock {
+struct BACKEND_EXPORT MemBlock {
   explicit MemBlock(size_t size, void *addr, uint32_t stream_id) : size_(size), addr_(addr), stream_id_(stream_id) {
     min_addr_ = nullptr;
     max_addr_ = nullptr;
@@ -196,7 +196,7 @@ struct MemBlock {
   void *max_addr_;
 };
 
-struct MemStat {
+struct BACKEND_EXPORT MemStat {
   MemStat() { Reset(); }
 
   MemStat(const MemStat &) = delete;
@@ -265,7 +265,7 @@ struct MemStat {
   size_t temp_alloc_size_;
 };
 
-class MemBufAllocator {
+class BACKEND_EXPORT MemBufAllocator {
  public:
   explicit MemBufAllocator(std::function<MemBlock *(size_t)> mem_block_expander,
                            std::function<bool(MemBlock *)> mem_block_cleaner,
@@ -434,46 +434,6 @@ class BACKEND_EXPORT AbstractDynamicMemPool : virtual public DynamicMemPool {
   size_t last_eager_free_count_{0};
   size_t last_vmm_used_size_{0};
   Lock lock_;
-};
-
-class BACKEND_EXPORT SimpleDynamicMemPool : public DynamicMemPool {
- public:
-  DeviceMemPtr AllocTensorMem(size_t size, bool from_persistent_mem = false, bool need_recycle = false,
-                              uint32_t stream_id = kDefaultStreamIndex) override {
-    return nullptr;
-  }
-  std::vector<DeviceMemPtr> AllocContinuousTensorMem(const std::vector<size_t> &size_list,
-                                                     uint32_t stream_id = kDefaultStreamIndex) override {
-    return {};
-  }
-  void FreeTensorMem(const DeviceMemPtr &device_addr) override {}
-  void FreePartTensorMems(const std::vector<DeviceMemPtr> &free_addrs, const std::vector<DeviceMemPtr> &keep_addrs,
-                          const std::vector<size_t> &keep_addr_sizes) override {}
-  void ReleaseDeviceRes() override {}
-  size_t AllocDeviceMem(size_t size, DeviceMemPtr *addr) override { return 0; }
-  bool FreeDeviceMem(const DeviceMemPtr &addr) override { return false; }
-
-  size_t TotalMemStatistics() const override { return 0; }
-  size_t TotalUsedMemStatistics() const override { return 0; }
-  size_t TotalUsedByEventMemStatistics() const override { return 0; }
-  size_t TotalIdleMemStatistics() const override { return 0; }
-  size_t TotalEagerFreeMemStatistics() const override { return 0; }
-  size_t UsedMemPeakStatistics() const override { return 0; }
-  size_t MaxMemAllocatedStatistics() const override { return 0; }
-  size_t MaxMemReservedStatistics() const override { return 0; }
-  size_t ActualPeakStatistics() const override { return 0; }
-  std::unordered_map<std::string, std::size_t> BlockCountsStatistics() const override { return {}; }
-  std::unordered_map<std::string, std::size_t> BlockUnitSizeStatistics() const override { return {}; }
-  std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>> CommonMemBlocksInfoStatistics()
-    const override {
-    return {};
-  }
-  std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>> PersistentMemBlocksInfoStatistics()
-    const override {
-    return {};
-  }
-  void ResetMaxMemReserved() override {}
-  void ResetMaxMemAllocated() override {}
 };
 }  // namespace device
 }  // namespace mindspore
