@@ -91,13 +91,17 @@ py::object MsTensorPy::MakePythonTensor(MsTensor &&ms_tensor) {
 }
 
 PyObject *MakePythonTensorWithCPython(MsTensor &&ms_tensor) {
-  auto tensor_module = PyImport_ImportModule("mindspore.common.tensor");
-  if (!tensor_module)
+  auto tensor_module = PyImport_ImportModule("mindspore.common.ms_tensor");
+  if (!tensor_module) {
+    MS_LOG(ERROR) << "Not found module";
     return nullptr;
+  }
 
-  auto py_type = PyObject_GetAttrString(tensor_module, "Tensor");
-  if (!py_type)
+  auto py_type = PyObject_GetAttrString(tensor_module, "MsTensorPy");
+  if (!py_type) {
+    MS_LOG(ERROR) << "Not found type";
     return nullptr;
+  }
   return NewPythonObject((PyTypeObject*)py_type, std::move(ms_tensor));
 }
 
@@ -111,15 +115,17 @@ PyObject *MsTensorPy::add(const MsTensorPy &other) {
 }
 
 PyObject *Tensor_add(PyObject* self_, PyObject* args, PyObject* kwargs) {
-  MsTensor &self = *(reinterpret_cast<MsTensorPy*>(self_)->c_tensor_);
-  if (!PyTuple_Check(args)) {
-    MS_LOG(ERROR) << "Not tuple";
-    return nullptr;
-  }
-
-  PyObject *arg = PyTuple_GetItem(args, 0);
-  const MsTensor &other = *(reinterpret_cast<MsTensorPy*>(arg)->c_tensor_);
-  return MakePythonTensorWithCPython(self.add(other));
+  // TODO: Call ADD
+//  MsTensor &self = *(reinterpret_cast<MsTensorPy*>(self_)->c_tensor_);
+//  if (!PyTuple_Check(args)) {
+//    MS_LOG(ERROR) << "Not tuple";
+//    return nullptr;
+//  }
+//
+//  PyObject *arg = PyTuple_GetItem(args, 0);
+//  const MsTensor &other = *(reinterpret_cast<MsTensorPy*>(arg)->c_tensor_);
+  MsTensor out = MsTensor(std::make_shared<BaseTensor>());
+  return MakePythonTensorWithCPython(std::move(out));
 }
 
 void RegMsTensorPy(const py::module *m) {
