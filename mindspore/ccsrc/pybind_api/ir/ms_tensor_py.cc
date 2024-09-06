@@ -121,9 +121,16 @@ PyObject* MsTensor_pynew(
     PyTypeObject* type,
     PyObject* args,
     PyObject* kwargs) {
+  if (!PyTuple_Check(args)) {
+    MS_LOG(ERROR) << "Not tuple";
+    return nullptr;
+  }
+
+  PyObject *arg = PyTuple_GetItem(args, 0);
+
   std::vector<long int> input;
-  if (!PyList_Check(args)) {
-    PyObject *repr = PyObject_Repr(args);
+  if (!PyList_Check(arg)) {
+    PyObject *repr = PyObject_Repr(arg);
     if (repr == nullptr) {
       PyErr_Print();
       return nullptr;
@@ -131,9 +138,9 @@ PyObject* MsTensor_pynew(
     MS_LOG(ERROR) << "not list, got " << PyUnicode_AsUTF8(repr);
     return nullptr;
   }
-  Py_ssize_t size = PyList_Size(args);
+  Py_ssize_t size = PyList_Size(arg);
   for (Py_ssize_t i = 0; i < size; ++i) {
-    PyObject *item = PyList_GetItem(args, i);
+    PyObject *item = PyList_GetItem(arg, i);
     if (item && PyLong_Check(item)) {
       long int value = PyLong_AsLong(item);
       if (value == -1 && PyErr_Occurred()) {
