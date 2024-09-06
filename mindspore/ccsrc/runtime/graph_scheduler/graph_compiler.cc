@@ -149,6 +149,27 @@ AnfNodePtr FetchRealNodeByNopNode(const AnfNodePtr &node) {
   return FetchRealNodeByNopNode(inputs[1]);
 }
 
+bool IsSwitchInlineNopNode(const CNodePtr &cnode) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  if (context_ptr->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) != kOptimizeO0) {
+    return std::find_if(cnode->inputs().begin(), cnode->inputs().end(), [](const auto &input) {
+             return common::AnfAlgo::CheckPrimitiveType(input, prim::kPrimConditionGather) ||
+                    common::AnfAlgo::CheckPrimitiveType(common::AnfAlgo::VisitKernelWithReturnType(input, 0).first,
+                                                        prim::kPrimConditionGather);
+           }) != cnode->inputs().end();
+  }
+  return std::find_if(cnode->inputs().begin(), cnode->inputs().end(), [](const auto &input) {
+           return common::AnfAlgo::CheckPrimitiveType(input, prim::kPrimConditionGather) ||
+                  common::AnfAlgo::CheckPrimitiveType(common::AnfAlgo::VisitKernelWithReturnType(input, 0).first,
+                                                      prim::kPrimConditionGather) ||
+                  common::AnfAlgo::CheckPrimitiveType(input, prim::kPrimConditionSwitch) ||
+                  common::AnfAlgo::CheckPrimitiveType(common::AnfAlgo::VisitKernelWithReturnType(input, 0).first,
+                                                      prim::kPrimConditionSwitch);
+         }) != cnode->inputs().end();
+}
+
 void OptimizeNopNode(KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
   std::vector<CNodePtr> nop_nodes_need_set_ref;
@@ -176,11 +197,7 @@ void OptimizeNopNode(KernelGraph *graph) {
                        const auto &real_output = common::AnfAlgo::FetchRealNodeSkipMonadControl(output);
                        return real_output == KernelWithIndex(cnode, 0);
                      }) != graph_outputs.end() ||
-        std::find_if(cnode->inputs().begin(), cnode->inputs().end(), [](const auto &input) {
-          return common::AnfAlgo::CheckPrimitiveType(input, prim::kPrimConditionGather) ||
-                 common::AnfAlgo::CheckPrimitiveType(common::AnfAlgo::VisitKernelWithReturnType(input, 0).first,
-                                                     prim::kPrimConditionGather);
-        }) != cnode->inputs().end()) {
+        IsSwitchInlineNopNode(cnode)) {
       continue;
     }
     // NopNode that does not meet the above conditions is set to Ref Node and is not deleted from the graph to avoid
@@ -275,11 +292,12 @@ void UseCacheToCompileGraphImpl(const KernelGraphPtr &graph, const DeviceContext
   MS_EXCEPTION_IF_NULL(device_context);
 
   auto &compile_cache_context = CompileCacheContext::GetInstance();
-  (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageCreateKernel, 1, 0, 0);
+  uint64_t start_time = profiler::GetClockSyscnt();
   compile_cache_context.SetFusionOpBuildInfoFlag(true);
   device_context->GetKernelExecutor(false)->CreateKernel(graph->execution_order());
   compile_cache_context.SetFusionOpBuildInfoFlag(false);
-  (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageCreateKernel, 1, 0, 1);
+  (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageCreateKernel, start_time,
+                                  profiler::GetClockSyscnt(), 1);
   // Kernels that are not supported by other device can be backed off and rebuilt on the CPU.
 #ifdef WITH_BACKEND
   if (!graph->is_from_single_op()) {
@@ -418,6 +436,26 @@ GraphId CompileAnyTypeInputGraph(const KernelGraphPtr &graph, const AnfNodePtrLi
   DeviceAddressUtils::CreateGraphOutputDeviceAddress(device_context, graph);
   return graph->graph_id();
 }
+
+void RecursiveSetRunMode(const KernelGraphPtr &graph, std::set<KernelGraphPtr> *memo) {
+  if (memo->find(graph) != memo->end()) {
+    return;
+  }
+  memo->insert(graph);
+  MS_LOG(INFO) << "Kernel graph: " << graph->ToString()
+               << ", set run mode:" << device::run_mode_to_name_map.at(graph->RunMode());
+  for (auto &child_graph : graph->child_graph_order()) {
+    auto child_graph_ptr = child_graph.lock();
+    MS_EXCEPTION_IF_NULL(child_graph_ptr);
+    auto run_mode = graph->RunMode();
+    if (run_mode == device::RunMode::kHybridMode && child_graph_ptr->need_inline()) {
+      child_graph_ptr->set_run_mode(device::RunMode::kGraphMode);
+    } else {
+      child_graph_ptr->set_run_mode(run_mode);
+    }
+    RecursiveSetRunMode(child_graph_ptr, memo);
+  }
+}
 }  // namespace
 
 GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment,
@@ -430,10 +468,11 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment,
   auto nodes = segment->nodes_;
   auto device_target = device_context->GetDeviceType();
   // Generate kernel graph.
-  (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageConstructKernelGraph, 1, 0, 0);
+  uint64_t start_time = profiler::GetClockSyscnt();
   auto kernel_graph =
     session_->ConstructKernelGraph(nodes, io_nodes.second, device_target, true, IsEnableZeroCopy(run_in_pynative));
-  (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageConstructKernelGraph, 1, 0, 1);
+  (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageConstructKernelGraph, start_time,
+                                  profiler::GetClockSyscnt(), 1);
   SetGraphDependency(kernel_graph, segment);
   return CompileGraph(kernel_graph, io_nodes, device_context, run_mode, run_in_pynative);
 }
@@ -458,6 +497,8 @@ GraphId GraphCompiler::CompileGraph(const KernelGraphPtr &kernel_graph,
   } else {
     kernel_graph->set_run_mode(run_mode);
   }
+  std::set<KernelGraphPtr> memo;
+  RecursiveSetRunMode(kernel_graph, &memo);
   auto manager = MakeManager({kernel_graph});
   if (manager) {
     manager->AddFuncGraph(kernel_graph);
@@ -529,7 +570,8 @@ GraphId GraphCompiler::CompileDynamicGraph(const GraphSegmentPtr &segment, const
   auto nodes = segment->nodes_;
   auto device_target = device_context->GetDeviceType();
   // Generate kernel graph.
-  (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageConstructKernelGraph, 1, 0, 0);
+  (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageConstructKernelGraph,
+                                  profiler::GetClockSyscnt(), 0, 1);
   const auto &kernel_graph = session_->ConstructKernelGraph(nodes, outputs, device_target, true, false);
   return CompileDynamicGraph(kernel_graph, device_context);
 }
@@ -552,6 +594,8 @@ GraphId GraphCompiler::CompileDynamicGraph(const KernelGraphPtr &kernel_graph, c
   session_->SetInputNodeUsage(kernel_graph, manager);
   kernel_graph->SetOptimizerFlag();
   kernel_graph->set_run_mode(device::RunMode::kKernelMode);
+  std::set<KernelGraphPtr> memo;
+  RecursiveSetRunMode(kernel_graph, &memo);
 
   // kernel_graph kernel does not support pynative mode now, print a warning here.
   graphkernel::GraphKernelFlags::GetInstance().CheckSupport();
@@ -704,18 +748,20 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
 #endif
     MS_EXCEPTION_IF_NULL(device_context->GetKernelExecutor(false));
     // Execute optimization pass.
-    (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageOptimizeGraph, 1, 0, 0);
+    uint64_t start_time = profiler::GetClockSyscnt();
     PROF_START(OptimizeGraph);
     device_context->GetKernelExecutor(false)->OptimizeGraph(graph);
     PROF_END(OptimizeGraph);
-    (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageOptimizeGraph, 1, 0, 1);
+    (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageOptimizeGraph, start_time,
+                                    profiler::GetClockSyscnt(), 1);
     // Generate 'KernelMod' for all kernels and set 'KernelMod' into kernel,
     // 'KernelMod' is real executive object of kernel.
-    (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageCreateKernel, 1, 0, 0);
+    start_time = profiler::GetClockSyscnt();
     PROF_START(CreateKernel);
     device_context->GetKernelExecutor(false)->CreateKernel(graph->execution_order());
     PROF_END(CreateKernel);
-    (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageCreateKernel, 1, 0, 1);
+    (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageCreateKernel, start_time,
+                                    profiler::GetClockSyscnt(), 1);
 
     // Kernels that are not supported by other device can be backed off and rebuilt on the CPU.
 #ifdef WITH_BACKEND

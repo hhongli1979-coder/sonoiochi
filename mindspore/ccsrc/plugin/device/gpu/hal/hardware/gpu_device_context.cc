@@ -21,6 +21,7 @@
 #endif
 #include <tuple>
 #include <utility>
+#include <unordered_set>
 #include "plugin/device/gpu/hal/device/kernel_info_setter.h"
 #include "plugin/device/gpu/hal/device/gpu_kernel_build.h"
 #include "plugin/device/gpu/hal/device/gpu_device_address.h"
@@ -74,6 +75,8 @@
 #include "runtime/pipeline/task/kernel_task.h"
 #include "runtime/device/move_to.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
+#include "include/common/utils/parallel_context.h"
+#include "include/backend/debug/profiler/profiling.h"
 
 namespace mindspore {
 namespace device {
@@ -234,16 +237,6 @@ void GPUDeviceResManager::Destroy() {
 }
 
 void GPUDeviceContext::Destroy() {
-#ifdef ENABLE_DEBUGGER
-  auto debugger = Debugger::GetInstance();
-  if (debugger && debugger->debugger_enabled()) {
-    debugger->SetTrainingDone(true);
-    bool ret = debugger->SendMetadata(false);
-    if (!ret) {
-      MS_LOG(ERROR) << "Failed to SendMetadata when finalize";
-    }
-  }
-#endif
   MS_EXCEPTION_IF_NULL(GetKernelExecutor(false));
   GetKernelExecutor(false)->Destroy();
   device_res_manager_->Destroy();
@@ -327,6 +320,112 @@ std::vector<void *> GPUDeviceResManager::AllocateContinuousMemory(const std::vec
     return swap_manager_->AllocDeviceContinuousMem(align_size_list, stream_id);
   }
   return mem_manager_->MallocContinuousMemFromMemPool(align_size_list, stream_id);
+}
+
+std::pair<vector<size_t>, vector<size_t>> GPUDeviceResManager::AllocDeviceMemoryForTensorList(
+  const std::vector<tensor::TensorPtr> &tensor_list, bool enable_mem_align) {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  std::unordered_set<tensor::TensorPtr> unique_list;
+  vector<size_t> before_padding_sizes;
+  for (size_t i = 0; i < tensor_list.size(); ++i) {
+    const auto &tensor = tensor_list[i];
+    if (!unique_list.insert(tensor).second) {
+      MS_LOG(EXCEPTION) << "Tensor input should be unique. Tensor[" << i << "], " << tensor->ToString();
+    }
+    auto real_size = tensor->Size();
+    if (tensor->device_address() != nullptr) {
+      const auto &device_address = std::dynamic_pointer_cast<DeviceAddress>(tensor->device_address());
+      real_size = device_address->GetSize();
+    }
+    before_padding_sizes.emplace_back(real_size);
+  }
+  std::vector<size_t> after_padding_sizes;
+  for (auto &size : before_padding_sizes) {
+    auto align_size = GPUMemoryAllocator::GetInstance().AlignMemorySize(size);
+    after_padding_sizes.emplace_back(align_size);
+  }
+  auto stream_id = DefaultStream();
+  auto device_ptr_list = AllocateContinuousMemory(before_padding_sizes, stream_id);
+  for (size_t i = 0; i < after_padding_sizes.size(); ++i) {
+    auto ret = cudaMemset(device_ptr_list[i], 0, after_padding_sizes[i]);
+    if (ret != cudaSuccess) {
+      MS_LOG(EXCEPTION) << "cudaMemcpy failed, ret[" << static_cast<int>(ret) << "], " << cudaGetErrorString(ret);
+    }
+    MS_LOG(DEBUG) << "Clear ptr:" << device_ptr_list[i] << ", size:" << after_padding_sizes[i];
+  }
+
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+
+  // create device for all tensor in tensor list
+  for (size_t i = 0; i < tensor_list.size(); ++i) {
+    const auto &tensor = tensor_list[i];
+    const auto &ptr = device_ptr_list[i];
+    auto device_address = CreateDeviceAddress(ptr, before_padding_sizes[i], tensor->shape(), Format::DEFAULT_FORMAT,
+                                              tensor->data_type(), device_name, device_id, stream_id);
+    MS_LOG(DEBUG) << "Create DeviceAddress, ptr:" << ptr << ", size:" << before_padding_sizes[i]
+                  << ", shape:" << tensor->shape() << ", data_type:" << TypeIdToString(tensor->data_type());
+    MS_EXCEPTION_IF_NULL(device_address);
+    if (tensor->device_address() == nullptr) {
+      device_address->SyncHostToDevice(before_padding_sizes[i], tensor->data_c());
+    } else {
+      device_address->SyncDeviceToDevice(tensor->device_address().get());
+    }
+    tensor->set_device_address(device_address);
+  }
+  return std::make_pair(before_padding_sizes, after_padding_sizes);
+}
+
+tensor::TensorPtr GPUDeviceResManager::GetSliceByTensorListIndexHandle(
+  const std::vector<tensor::TensorPtr> &tensor_list, const std::vector<size_t> &before_padding_size,
+  const std::vector<size_t> &after_padding_size, size_t start, size_t end) {
+  if (start >= tensor_list.size() || end > tensor_list.size()) {
+    MS_EXCEPTION(ValueError) << "start:" << start << ", end:" << end << ", but tensor_list size:" << tensor_list.size();
+  }
+  size_t size = std::accumulate(after_padding_size.begin() + start, after_padding_size.begin() + end - 1,
+                                before_padding_size[end - 1]);
+  ShapeVector shape = {int64_t(size / UnitSizeInBytes(tensor_list[start]->data_type()))};
+  auto tensor = std::make_shared<tensor::Tensor>(tensor_list[start]->data_type(), shape);
+  MS_EXCEPTION_IF_NULL(tensor_list[start]->device_address());
+  auto ptr = tensor_list[start]->device_address()->GetMutablePtr();
+
+  auto stream_id = DefaultStream();
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+
+  auto device_address = CreateDeviceAddress(ptr, size, shape, Format::DEFAULT_FORMAT, tensor->data_type(), device_name,
+                                            device_id, stream_id);
+  tensor->set_device_address(device_address);
+  return tensor;
+}
+
+tensor::TensorPtr GPUDeviceResManager::GetSliceByPaddingShapeHandle(const tensor::TensorPtr &first_tensor, size_t start,
+                                                                    size_t end) {
+  auto type_id = first_tensor->data_type();
+  auto type_size = UnitSizeInBytes(type_id);
+  size_t tensor_size = (end - start) * type_size;
+  ShapeVector shape = {static_cast<int64_t>(end - start)};
+  auto tensor = std::make_shared<tensor::Tensor>(type_id, shape);
+  MS_EXCEPTION_IF_NULL(first_tensor->device_address());
+  auto ptr = first_tensor->device_address()->GetMutablePtr();
+  auto offset_size = start * type_size;
+
+  auto stream_id = DefaultStream();
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+
+  auto device_address = CreateDeviceAddress(reinterpret_cast<uint8_t *>(ptr) + offset_size, tensor_size, shape,
+                                            Format::DEFAULT_FORMAT, type_id, device_name, device_id, stream_id);
+  MS_LOG(DEBUG) << "Create DeviceAddress, offset size to ptr0:" << offset_size << ", tensor_size:" << tensor_size
+                << ", shape:" << shape << ", data_type:" << TypeIdToString(type_id);
+  tensor->set_device_address(device_address);
+  return tensor;
 }
 
 // Relevant function to manage memory statistics
@@ -465,17 +564,18 @@ void GPUKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
 
 void GPUKernelExecutor::OptimizeGraphWithoutDeviceInfo(const KernelGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
-  (void)profiler::CollectHostInfo(kModelNameGPU, kEventOptimizeGraph, kStageOptimizeWithoutDeviceInfo, 1, 0, 0);
+  uint64_t start_time = profiler::GetClockSyscnt();
   // Operator fusion optimization.
   FuseOperators(graph);
-  (void)profiler::CollectHostInfo(kModelNameGPU, kEventOptimizeGraph, kStageOptimizeWithoutDeviceInfo, 1, 0, 1);
+  (void)profiler::CollectHostInfo(kModelNameGPU, kEventOptimizeGraph, kStageOptimizeWithoutDeviceInfo, start_time,
+                                  profiler::GetClockSyscnt(), 1);
 }
 
 void GPUKernelExecutor::OptimizeGraphWithDeviceInfo(const KernelGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  (void)profiler::CollectHostInfo(kModelNameGPU, kEventOptimizeGraph, kStageOptimizeWithDeviceInfo, 1, 0, 0);
+  uint64_t start_time = profiler::GetClockSyscnt();
   // Graph optimization relevant to device data format
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>();
@@ -505,17 +605,15 @@ void GPUKernelExecutor::OptimizeGraphWithDeviceInfo(const KernelGraphPtr &graph)
     }
   }
 
-  pm->AddPass(std::make_shared<opt::AllReduceFusion>());
   pm->AddPass(std::make_shared<opt::AdjustDependForParallelOptimizerRecomputeAllGather>());
-  pm->AddPass(std::make_shared<opt::AllGatherFusion>());
-  pm->AddPass(std::make_shared<opt::ConcatOutputsForAllGather>());
   pm->AddPass(std::make_shared<opt::GetitemTuple>());
   pm->AddPass(std::make_shared<opt::ReducePrecisionFusion>("reduce_precision"));
   pm->AddPass(std::make_shared<opt::InsertTensorMoveForCommunication>());
   optimizer->AddPassManager(pm);
   (void)optimizer->Optimize(graph);
   graph->SetExecOrderByDefault();
-  (void)profiler::CollectHostInfo(kModelNameGPU, kEventOptimizeGraph, kStageOptimizeWithDeviceInfo, 1, 0, 1);
+  (void)profiler::CollectHostInfo(kModelNameGPU, kEventOptimizeGraph, kStageOptimizeWithDeviceInfo, start_time,
+                                  profiler::GetClockSyscnt(), 1);
 }
 
 void GPUKernelExecutor::FuseOperators(const KernelGraphPtr &graph) const {
@@ -547,6 +645,18 @@ void GPUKernelExecutor::FuseOperators(const KernelGraphPtr &graph) const {
     pm->AddPass(std::make_shared<opt::NeighborExchangeV2Fusion>());
     pm->AddPass(std::make_shared<opt::NeighborExchangeV2GradFusion>());
     pm->AddPass(std::make_shared<opt::BiasDropoutAddFusion>());
+
+    // Do communication op fusion before InsertTensorMoveForCommunication pass.
+    // So these passes are before kernel select process, no need to generate kernel build info in them.
+    if (parallel::ParallelContext::GetInstance()->enable_all_reduce_fusion()) {
+      MS_LOG(INFO) << "Parallel comm_fusion of AllReduce is enabled.";
+      pm->AddPass(std::make_shared<opt::AllReduceFusion>());
+    }
+    if (parallel::ParallelContext::GetInstance()->enable_all_gather_fusion()) {
+      MS_LOG(INFO) << "Parallel comm_fusion of AllGather is enabled.";
+      pm->AddPass(std::make_shared<opt::AllGatherFusion>());
+      pm->AddPass(std::make_shared<opt::ConcatOutputsForAllGather>());
+    }
   }
   pm->AddPass(std::make_shared<opt::DynamicSequenceOpsAdaptation>());
   optimizer->AddPassManager(pm);
@@ -841,7 +951,7 @@ void GPUKernelExecutor::UpdateKernelRefInfo(const KernelGraphPtr &graph) const {
 }
 
 void GPUKernelExecutor::SetOperatorInfo(const KernelGraphPtr &graph) const {
-  (void)profiler::CollectHostInfo(kModelNameGPU, kEventOptimizeGraph, kStageSetKernelInfo, 1, 0, 0);
+  uint64_t start_time = profiler::GetClockSyscnt();
   auto mng = graph->manager();
   if (mng == nullptr) {
     mng = Manage(graph, true);
@@ -866,7 +976,8 @@ void GPUKernelExecutor::SetOperatorInfo(const KernelGraphPtr &graph) const {
     graphkernel::BindValueToGraph().Run(graph);
     graph->SetExecOrderByDefault();
   }
-  (void)profiler::CollectHostInfo(kModelNameGPU, kEventOptimizeGraph, kStageSetKernelInfo, 1, 0, 1);
+  (void)profiler::CollectHostInfo(kModelNameGPU, kEventOptimizeGraph, kStageSetKernelInfo, start_time,
+                                  profiler::GetClockSyscnt(), 1);
 }
 
 kernel::KernelModPtr GPUKernelExecutor::CreateKernelMod(const std::string &op_name) const {

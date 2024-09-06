@@ -5,7 +5,7 @@ set(MSLITE_MERGE_DISABLE on)
 if(MSLITE_ENABLE_MODEL_ENCRYPTION AND MSLITE_DEPS_OPENSSL)
     add_compile_definitions(ENABLE_OPENSSL)
 endif()
-
+set(PYTHON_VERSION ${Python3_VERSION_MAJOR}.${Python3_VERSION_MINOR})
 set(SRC_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../src)
 
 if(ENABLE_GPU)
@@ -49,6 +49,7 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/parser/unused_node_remove_pass.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/parser/conv1d_inout_adjust.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/parser/conv2d_transpose_input_adjust.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/parser/einsum_adjust.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/parser/inputs_adjust.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/parser/unify_format.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/adapter/acl/plugin/acl_pass_plugin.cc
@@ -261,7 +262,6 @@ if(MSLITE_ENABLE_MINDRT)
     add_compile_definitions(ENABLE_MINDRT)
     include_directories(${CORE_DIR}/mindrt)
     include_directories(${CORE_DIR}/mindrt/include)
-    include_directories(${CORE_DIR}/mindrt/src/)
 
     set(LITE_SRC
             ${LITE_SRC}
@@ -389,6 +389,9 @@ target_link_libraries(mindspore_converter
         coder_mid
         mindir_serializer_mid
         )
+if(PYTHON_VERSION MATCHES "3.11")
+  target_link_libraries(mindspore_converter ${PYTHON_LIBRARIES})
+endif()
 
 if(NOT MSLITE_SIMPLEST_CLOUD_INFERENCE)
     target_link_libraries(mindspore_converter decomposer_mid)

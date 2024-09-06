@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#include "mindspore/core/symbolic_shape/int_symbol.h"
-#include "mindspore/core/symbolic_shape/utils.h"
+#include "symbolic_shape/int_symbol.h"
+#include "symbolic_shape/utils.h"
 
 namespace mindspore {
 namespace symshape {
@@ -83,6 +83,22 @@ void IntSymbol::UpdateImpl(const SymbolPtr &s) {
   has_data_ = true;
 }
 
+void IntSymbol::SetPositive() {
+  if (has_data_) {
+    // in some case, there is item "0" in shape.
+    if (value_ < 0) {
+      MS_LOG(INTERNAL_EXCEPTION) << "The symbol " << ToString() << " can not be set to positive.";
+    }
+    return;
+  }
+  if (is_less_equal(0)) {
+    MS_LOG(INTERNAL_EXCEPTION) << "The symbol " << ToString() << " can not be set to positive.";
+  }
+  if (!is_positive()) {
+    SetRangeMin(1);
+  }
+}
+
 bool IntSymbol::operator==(const Symbol &s) const {
   if (this == &s) {
     return true;
@@ -126,6 +142,51 @@ bool IntSymbol::is_divisible_by(int64_t d) const {
 
 bool IntSymbol::is_divisible_by(const IntSymbolPtr &d) const {
   return (d->HasData() && is_divisible_by(d->value())) || (this->HasData() && value() == 0) || this->EqualsTo(d);
+}
+
+bool IntSymbol::is_subset_of(const IntSymbol *other, bool strict) const {
+  if (*this == *other) {
+    return true;
+  }
+  if (this->is_const()) {
+    auto v = this->value();
+    if (other->is_const()) {
+      return v == other->value();
+    }
+    if ((other->range_min() <= v) && (v <= other->range_max())) {
+      if (strict && other->math_info_.relation_expr_.s != nullptr) {
+        // other = a * s + b, check v in {other}
+        auto s = other->math_info_.relation_expr_.s;
+        auto a = other->math_info_.relation_expr_.a;
+        auto b = other->math_info_.relation_expr_.b;
+        auto tmp = (Frac(v) - b) / a;
+        return tmp.is_int() && IntSymbol::Make(tmp.x())->is_subset_of(s.get(), strict);
+      }
+      // v in {other.d * N + other.r}
+      return (v - other->remainder()) % other->divisor() == 0;
+    }
+    return false;
+  }
+  if (other->is_const()) {
+    return false;
+  }
+  if (strict) {
+    if (this->math_info_.relation_expr_.s != other->math_info_.relation_expr_.s &&
+        other->math_info_.relation_expr_.s != nullptr) {
+      return false;
+    }
+  }
+  if (this->range_min() < other->range_min() || this->range_max() > other->range_max()) {
+    return false;
+  }
+  auto d1 = this->divisor();
+  auto r1 = this->remainder();
+  auto d2 = other->divisor();
+  auto r2 = other->remainder();
+  if (r1 == r2) {
+    return d1 % d2 == 0;
+  }
+  return false;
 }
 }  // namespace symshape
 }  // namespace mindspore

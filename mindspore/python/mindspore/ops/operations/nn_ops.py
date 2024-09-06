@@ -30,6 +30,7 @@ from mindspore.ops.primitive import Primitive
 from mindspore.ops.primitive import PrimitiveWithInfer
 from mindspore.ops.primitive import PrimitiveWithCheck
 from mindspore.ops.primitive import prim_attr_register
+from mindspore.run_check._check_version import AscendEnvChecker
 from ..auto_generate import (CeLU, Flatten, LogSoftmax, ReLU, ReLU6, Dense, Tanh,
                              Elu, Sigmoid, Softmax, SoftplusExt, HSwish, HSigmoid, AvgPool, BiasAdd,
                              NLLLoss, OneHot, GeLU, FastGeLU, PReLU, RmsNorm,
@@ -38,7 +39,7 @@ from ..auto_generate import (CeLU, Flatten, LogSoftmax, ReLU, ReLU6, Dense, Tanh
                              FlashAttentionScore, Embedding, UpsampleNearest1D, UpsampleNearest2D,
                              UpsampleNearest3D, UpsampleTrilinear3D,
                              UpsampleBilinear2D, UpsampleLinear1D,
-                             BinaryCrossEntropy, BCEWithLogitsLoss)
+                             BinaryCrossEntropy, BCEWithLogitsLoss, SoftShrink)
 from .manually_defined import BatchNorm
 
 
@@ -453,7 +454,7 @@ class ReLUV3(Primitive):
     Inputs:
         - **input_x** (Tensor) - Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
           additional dimensions, data type is
-          `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_.
+          `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_.
 
     Outputs:
         Tensor of shape :math:`(N, *)`, with the same type and shape as the `input_x`.
@@ -567,8 +568,6 @@ class SeLU(Primitive):
     def __init__(self):
         """Initialize SeLU"""
         self.init_prim_io_names(inputs=['input_x'], outputs=['output'])
-
-
 
 
 class FusedBatchNorm(Primitive):
@@ -7464,43 +7463,6 @@ class Dilation2D(Primitive):
         self.add_prim_attr('dilation', self.dilation)
 
 
-class SoftShrink(Primitive):
-    r"""
-    Applies the SoftShrink function element-wise.
-
-    Refer to :func:`mindspore.ops.softshrink` for more details.
-
-    Args:
-        lambd(float, optional): The :math:`\lambda` must be no less than zero. Default: ``0.5`` .
-
-    Inputs:
-        - **input_x** (Tensor) - The input of soft shrink with data type of float16 or float32.
-
-    Outputs:
-        Tensor, has the same shape and data type as `input_x`.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> input_x = Tensor(np.array([[ 0.5297,  0.7871,  1.1754], [ 0.7836,  0.6218, -1.1542]]), mindspore.float16)
-        >>> softshrink = ops.SoftShrink()
-        >>> output = softshrink(input_x)
-        >>> print(output)
-        [[ 0.02979  0.287    0.676  ]
-         [ 0.2837   0.1216  -0.6543 ]]
-    """
-
-    @prim_attr_register
-    def __init__(self, lambd=0.5):
-        """Initialize SoftShrink"""
-        validator.check_value_type("lambd", lambd, [float], self.name)
-        validator.check_number("lambd", lambd, 0, validator.GE, self.name)
-
-
 class ApplyAdagradDA(Primitive):
     r"""
     Update `var` according to the proximal adagrad scheme.
@@ -9665,8 +9627,15 @@ class AllFinite(Primitive):
     r"""
     Check all gradients is finite.
     """
+
     @prim_attr_register
     def __init__(self):
         """Initialize"""
         self.init_prim_io_names(inputs=['gradients'],
                                 outputs=["is_finite"])
+        if context.get_context("device_target") == "Ascend":
+            checker = AscendEnvChecker(None)
+            if not checker.check_custom_version():
+                raise RuntimeError(
+                    "The version of Ascend AI software package installed "
+                    "in the current environment does not support AllFinite.")

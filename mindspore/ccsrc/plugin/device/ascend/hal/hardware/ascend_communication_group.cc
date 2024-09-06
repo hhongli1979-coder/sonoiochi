@@ -17,7 +17,7 @@
 #include "plugin/device/ascend/hal/hardware/ascend_communication_group.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
-#include "mindspore/core/utils/ms_context.h"
+#include "utils/ms_context.h"
 #include "transform/symbol/acl_rt_symbol.h"
 #include "transform/symbol/acl_symbol.h"
 #include "transform/symbol/symbol_utils.h"
@@ -31,7 +31,10 @@ AscendCommunicationGroup::AscendCommunicationGroup(const std::string &name, cons
     : CommunicationGroup(name, group_ranks, global_rank, local_group_rank, local_group_size),
       unique_id_({}),
       comm_(nullptr) {
-  (void)memset_s(inner_comm_name_, INNER_COMM_NAME_MAX_LENGTH, 0x00, INNER_COMM_NAME_MAX_LENGTH);
+  auto ret = memset_s(inner_comm_name_, INNER_COMM_NAME_MAX_LENGTH, 0x00, INNER_COMM_NAME_MAX_LENGTH);
+  if (ret != EOK) {
+    MS_LOG(ERROR) << "memset_s errorno: " << ret;
+  }
 }
 
 bool AscendCommunicationGroup::Initialize(void *root_info) {

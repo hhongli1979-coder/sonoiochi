@@ -49,11 +49,12 @@ bool DisableRunOpAsync(const OpCompilerInfoPtr &op_compiler_info, const session:
 #endif
 }
 
-void WaitBackendQueue() {
+void WaitTasksFinish() {
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kWaitTaskFinish,
                                      runtime::kDefaultOpName);
   GilReleaseWithCheck gil_release;
   runtime::Pipeline::Get().backend_stage()->Wait();
+  runtime::Pipeline::Get().launch_stage()->Wait();
 }
 
 }  // namespace
@@ -117,7 +118,7 @@ void OpBackend::RunOpImpl(bool single_op_cache_hit, const OpCompilerInfoPtr &op_
 
   MS_LOG(DEBUG) << "Async exec disabled, op: " << op_run_info->base_op_run_info.op_name;
   if (!op_executor.RunQueueEmpty()) {
-    WaitBackendQueue();
+    WaitTasksFinish();
   }
   if (!single_op_cache_hit) {
     pynative::OpCompiler::GetInstance().KernelBuild(op_compiler_info, device_context, false);
@@ -172,7 +173,7 @@ void OpBackend::RunOpImplDynamic(bool single_op_cache_hit, const OpCompilerInfoP
   MS_LOG(DEBUG) << "Async exec disabled, op: " << op_run_info->base_op_run_info.op_name;
   auto &op_executor = runtime::OpExecutor::GetInstance();
   if (!op_executor.RunQueueEmpty()) {
-    WaitBackendQueue();
+    WaitTasksFinish();
   }
   auto input_tensors = runtime::OpRunner::GetTensorWithoutValueMask(op_run_info);
   runtime::DynamicOpRunner::UpdateInputDeviceAddress(op_compiler_info, input_tensors, true);
@@ -225,8 +226,8 @@ void OpBackend::OpRunCallback(const std::shared_ptr<runtime::OpTaskContext> &con
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto infer_flag = ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER);
-  ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, context->is_pynative_infer());
   MS_EXCEPTION_IF_NULL(context);
+  ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, context->is_pynative_infer());
   runtime::OpRunner::RunSingleOpGraph(context->op_run_info(), context->op_compiler_info(),
                                       runtime::OpRunner::GetTensorWithoutValueMask(context->op_run_info()));
 
@@ -269,13 +270,12 @@ void OpBackend::OpRunCallbackDynamic(const std::shared_ptr<runtime::OpTaskContex
   MS_LOG(DEBUG) << "OpRunCallback start";
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
+  MS_EXCEPTION_IF_NULL(context);
   auto infer_flag = ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER);
   ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, context->is_pynative_infer());
 
-  MS_EXCEPTION_IF_NULL(context);
   runtime::DynamicOpRunner::RunSingleOpGraph(context->op_run_info(), context->op_compiler_info(),
                                              runtime::OpRunner::GetTensorWithoutValueMask(context->op_run_info()));
-
   MS_EXCEPTION_IF_NULL(context->op_run_info());
   if (!context->op_run_info()->is_infer) {
     post_run_.ReleaseForwardOpOutput(context->op_run_info()->base_op_run_info.expanded_input_values);
@@ -593,7 +593,7 @@ void ViewBackend::RunViewKernelTask(const pynative::BaseOpRunInfo &base_op_run_i
     RunViewKernelTaskAsyncImpl(task_type, device_context, input_addr_list, output_addr_list,
                                base_op_run_info.stream_id);
   } else {
-    WaitBackendQueue();
+    WaitTasksFinish();
     runtime::OpRunner::LaunchKernelTask(task_type, device_context, input_addr_list, output_addr_list,
                                         base_op_run_info.stream_id);
   }
@@ -602,7 +602,7 @@ void ViewBackend::RunViewKernelTask(const pynative::BaseOpRunInfo &base_op_run_i
 void ViewBackend::RunAllocMemTask(DeviceContext *device_context, const tensor::BaseTensorPtr &tensor, bool enable_async,
                                   bool is_cpu_address_exist) const {
   if (!enable_async) {
-    WaitBackendQueue();
+    WaitTasksFinish();
     return AllocateMemForTensor(tensor, device_context, is_cpu_address_exist);
   }
   auto alloc_mem_func = [this, device_context, tensor, is_cpu_address_exist]() {

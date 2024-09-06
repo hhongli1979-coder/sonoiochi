@@ -202,8 +202,11 @@ Status OperatorInfo::CheckStrategyValue(const StrategyPtr &strategy, const Shape
 
 void OperatorInfo::ResetQueueMember() {
   inputs_tensor_info_.clear();
+  inputs_tensor_info_new_.clear();
   outputs_tensor_info_.clear();
+  outputs_tensor_info_new_.clear();
   outputs_tensor_map_.clear();
+  outputs_tensor_map_new_.clear();
   out_dev_matrix_shape_.clear();
   forward_op_.clear();
   mirror_ops_.clear();
@@ -213,6 +216,7 @@ void OperatorInfo::ResetQueueMember() {
   virtual_div_op_.clear();
   if (!is_layout_config_) {
     inputs_tensor_map_.clear();
+    inputs_tensor_map_new_.clear();
     dev_matrix_shape_.clear();
   }
   strategy_ = nullptr;
@@ -443,6 +447,7 @@ Status OperatorInfo::InferAttrs() {
     return FAILED;
   }
 
+  use_shape_base_ = true;
   self_define_shard_ = IsSelfDefineShard();
   is_dynamic_shape_ = IsDynamicShape();
   is_dynamic_rank_ = IsDynamicRank();
@@ -571,11 +576,10 @@ TensorInfoBasePtr CreateTensorInfo(const Shape &device_matrix, const ShapeBasePt
 Status OperatorInfo::InferTensorInfoNew() {
   size_t real_input_index = 0;
   for (size_t i = 0; i < inputs_tensor_map_new_.size(); ++i) {
-    // Insert placeholder TensorInfo for optional input
-    while (real_input_index < input_value_.size() && input_value_[real_input_index] != nullptr &&
-           input_value_[real_input_index]->isa<None>()) {
+    // noshape insert default tenosor info
+    if (inputs_shape_new_[i]->size() == 0) {
       (void)inputs_tensor_info_new_.emplace_back(std::make_shared<TensorInfoValue>(TensorInfo()));
-      ++real_input_index;
+      continue;
     }
     auto input_tensor_info = CreateTensorInfo(dev_matrix_shape_, inputs_shape_new_[i], inputs_tensor_map_new_[i]);
     inputs_tensor_info_new_.emplace_back(input_tensor_info);
@@ -1206,27 +1210,31 @@ void OperatorInfo::ChangeMakeTupleConstant(const CNodePtr &cnode, size_t make_tu
 
   auto make_tuple = cnode->input(make_tuple_index);
   auto make_tuple_cnode = make_tuple->cast<CNodePtr>();
+  size_t diff_len = outputs_shape_[0].size() - input_dim;  // right align for BroadcastTo
   for (size_t i = 0; i < input_dim; ++i) {
     if (shard_size[i] <= 1) {
       continue;
     }
-    auto value_node = GetValueNode(make_tuple_cnode->input(i + 1));
+    auto value_node = GetValueNode(make_tuple_cnode->input(i + diff_len + 1));
     if (value_node == nullptr) {
       std::string instance_name = name_ + "div";
-      InsertDivOpToNodeInput(make_tuple_cnode, shard_size[i], i + 1, instance_name);
+      InsertDivOpToNodeInput(make_tuple_cnode, shard_size[i], i + diff_len + 1, instance_name);
     } else if (value_node->isa<Int64Imm>()) {
       MS_EXCEPTION_IF_ZERO("shard_size", shard_size[i]);
       auto origin_value = GetValue<int64_t>(value_node);
-      if (origin_value < 0 || origin_value % shard_size[i] != 0) {
+      if (origin_value < 0) {  // such as BroadcastTo, the dst_shape maybe has -1
+        continue;
+      }
+      if (origin_value % shard_size[i] != 0) {
         MS_LOG(EXCEPTION) << name_ << ": the origin value is " << origin_value << ", can not be div by shard size "
                           << shard_size[i] << ", the make tuple index of this op is " << make_tuple_index
-                          << ", the input index of make_tuple is " << i + 1;
+                          << ", the input index of make_tuple is " << i + diff_len + 1;
       }
       int64_t replace_value = GetValue<int64_t>(value_node) / shard_size[i];
       auto replace_value_ptr = MakeValue(replace_value);
       auto replace_value_node = std::make_shared<ValueNode>(replace_value_ptr);
       auto manager = make_tuple->func_graph()->manager();
-      manager->SetEdge(make_tuple, i + 1, replace_value_node);
+      manager->SetEdge(make_tuple, i + diff_len + 1, replace_value_node);
     } else {
       MS_LOG(EXCEPTION) << name_ << ": the input of make_tuple is value node but not int64, the index is " << (i + 1);
     }
@@ -1299,6 +1307,22 @@ Status OperatorInfo::Init(const StrategyPtr &in_strategy, const StrategyPtr &out
                           const std::vector<std::shared_ptr<TensorLayout>> &out_tensor_layouts) {
   if (!in_tensor_layouts.empty()) {
     return InitWithTensorLayout(in_tensor_layouts, out_tensor_layouts);
+  }
+
+  if (InitWithAutoRepeatCalc(in_strategy, out_strategy) != SUCCESS) {
+    MS_LOG(ERROR) << name_ << " : Init failed.";
+    return FAILED;
+  }
+
+  MS_LOG(INFO) << name_ << " : Init success.";
+  return SUCCESS;
+}
+
+Status OperatorInfo::Init(const StrategyPtr &in_strategy, const StrategyPtr &out_strategy,
+                          const std::vector<TensorLayoutBasePtr> &in_tensor_layouts,
+                          const std::vector<TensorLayoutBasePtr> &out_tensor_layouts) {
+  if (!in_tensor_layouts.empty()) {
+    return InitWithTensorLayoutForNewShape(in_tensor_layouts, out_tensor_layouts);
   }
 
   if (InitWithAutoRepeatCalc(in_strategy, out_strategy) != SUCCESS) {
@@ -1531,6 +1555,85 @@ Status OperatorInfo::InitWithTensorLayout(const std::vector<std::shared_ptr<Tens
   if (outputs_tensor_info_.size() != outputs_shape_.size()) {
     MS_LOG(ERROR) << name_ << ": the output tensor layout num " << outputs_tensor_info_.size()
                   << " dose not match the output num " << outputs_shape_.size();
+    return FAILED;
+  }
+
+  if (CheckOutputLayout() != SUCCESS) {
+    MS_LOG(ERROR) << name_ << ": CheckLayout failed.";
+    return FAILED;
+  }
+
+  // Need be override
+  if (InferForwardCommunicationByLayout() != SUCCESS) {
+    MS_LOG(ERROR) << name_ << ": InferForwardCommunication failed.";
+    return FAILED;
+  }
+
+  if (InferMirrorOpsByLayout() != SUCCESS) {
+    MS_LOG(ERROR) << name_ << ": InferMirrorOps failed.";
+    return FAILED;
+  }
+  if (InferVirtualDivOpsByLayout() != SUCCESS) {
+    MS_LOG(ERROR) << name_ << ": InferVirtualDivOps failed.";
+    return FAILED;
+  }
+  return SUCCESS;
+}
+
+Status OperatorInfo::InitWithTensorLayoutForNewShape(const std::vector<TensorLayoutBasePtr> &in_tensor_layouts,
+                                                     const std::vector<TensorLayoutBasePtr> &out_tensor_layouts) {
+  ResetQueueMember();
+  if (InferAttrs() != SUCCESS) {
+    MS_LOG(ERROR) << name_ << ": InferAttrs failed.";
+    return FAILED;
+  }
+
+  size_t real_input_index = 0;
+  for (const auto &input_layout : in_tensor_layouts) {
+    // Insert placeholder TensorInfo for optional input
+    while (real_input_index < input_value_.size() && input_value_[real_input_index] != nullptr &&
+           input_value_[real_input_index]->isa<None>()) {
+      (void)inputs_tensor_info_new_.emplace_back(std::make_shared<TensorInfoValue>(TensorInfo()));
+      ++real_input_index;
+    }
+    if (input_layout->no_shape_layout()) {
+      if (input_layout->is_list()) {
+        std::vector<TensorInfoBasePtr> info_list(input_layout->size(), std::make_shared<TensorInfoValue>(TensorInfo()));
+        inputs_tensor_info_new_.emplace_back(std::make_shared<TensorInfoList>(info_list));
+      } else {
+        inputs_tensor_info_new_.emplace_back(std::make_shared<TensorInfoValue>(TensorInfo()));
+      }
+    } else if (input_layout->is_list()) {
+      inputs_tensor_info_new_.emplace_back(std::make_shared<TensorInfoList>(input_layout));
+    } else {
+      inputs_tensor_info_new_.emplace_back(std::make_shared<TensorInfoValue>(input_layout));
+    }
+    ++real_input_index;
+  }
+  if (CheckInputLayout() != SUCCESS) {
+    MS_LOG(ERROR) << name_ << ": CheckInputLayout failed.";
+    return FAILED;
+  }
+  for (const auto &output_layout : out_tensor_layouts) {
+    if (output_layout->is_list()) {
+      outputs_tensor_info_new_.emplace_back(std::make_shared<TensorInfoList>(output_layout));
+    } else {
+      outputs_tensor_info_new_.emplace_back(std::make_shared<TensorInfoValue>(output_layout));
+    }
+  }
+
+  if (outputs_tensor_info_new_.size() != outputs_shape_new_.size()) {
+    outputs_tensor_info_new_.clear();
+    // Need be override
+    if (InferOutputTensorInfo() != SUCCESS) {
+      MS_LOG(ERROR) << name_ << ": InferOutputTensorLayout failed.";
+      return FAILED;
+    }
+  }
+
+  if (outputs_tensor_info_new_.size() != outputs_shape_new_.size()) {
+    MS_LOG(ERROR) << name_ << ": the output tensor layout num " << outputs_tensor_info_new_.size()
+                  << " dose not match the output num " << outputs_shape_new_.size();
     return FAILED;
   }
 
@@ -2179,7 +2282,8 @@ Status GenerateStrategiesWithBroadcast(int64_t stage_id, const Shapes &inputs_sh
 }
 
 Status OperatorInfo::SetCostUnderStrategyBase(const StrategyPtr &strategy) {
-  if (InitForCostModel(strategy, nullptr) == FAILED) {
+  StrategyPtr out_strategy = out_strategy_;
+  if (InitForCostModel(strategy, out_strategy) == FAILED) {
     MS_LOG(DEBUG) << name_ << ": Initialization under the strategy failed.";
     return FAILED;
   }
@@ -2264,6 +2368,20 @@ StrategyPtr OperatorInfo::GetStrategyFromSWCByOutputLayout(const TensorLayout &o
 
 bool OperatorInfo::IsReshape() const {
   if (name_.find(RESHAPEINFO) != std::string::npos) {
+    return true;
+  }
+  return false;
+}
+
+bool OperatorInfo::IsVirtualOutput() const {
+  if (name_.find(VIRTUALOUTPUTINFO) != std::string::npos) {
+    return true;
+  }
+  return false;
+}
+
+bool OperatorInfo::IsConcat() const {
+  if (name_.find(CONCATINFO) != std::string::npos) {
     return true;
   }
   return false;

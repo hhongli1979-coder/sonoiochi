@@ -139,7 +139,7 @@ class AnfExporter {
                                   OrderedMap<AnfNodePtr, int32_t> *para_map = nullptr);
 
   OrderedMap<FuncGraphPtr, ParamIndexMap> exported_;
-  bool is_top_graph_;
+  bool is_top_graph_{false};
 
  private:
   int param_index_;
@@ -147,6 +147,8 @@ class AnfExporter {
   bool export_used_ = true;       // whether export function graphs used in current exporting function graph
   bool check_integrity_ = false;  // whether check integrity or not, when dumping ir for loading, must set it to true
 };
+
+COMMON_EXPORT void GetSubgraphAttrAsString(const FuncGraphPtr &func_graph, std::ostringstream &oss);
 
 COMMON_EXPORT void ExportIR(const std::string &filename, const FuncGraphPtr &func_graph);
 }  // namespace mindspore

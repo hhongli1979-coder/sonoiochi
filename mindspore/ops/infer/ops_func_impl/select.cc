@@ -31,7 +31,7 @@
 #include "ir/primitive.h"
 #include "ir/tensor.h"
 #include "mindapi/base/type_id.h"
-#include "mindapi/src/helper.h"
+#include "mindapi/helper.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "mindspore/ops/op_def/op_name.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
@@ -49,14 +49,6 @@ using double_complex = std::complex<double>;
 
 abstract::BaseShapePtr SelectFuncImpl::InferShape(const PrimitivePtr &prim,
                                                   const std::vector<AbstractBasePtr> &input_args) const {
-  if (input_args.size() < kSelectInputLen) {
-    MS_LOG(EXCEPTION) << "For " << prim->name() << ", the input size should be at least" << kSelectInputLen
-                      << " but got " << input_args.size();
-  }
-  for (size_t i = 0; i < kSelectInputLen; ++i) {
-    MS_EXCEPTION_IF_NULL(input_args[i]);
-    MS_EXCEPTION_IF_NULL(input_args[i]->GetShape());
-  }
   auto cond_shape = input_args[kSelectCondIndex]->GetShape()->GetShapeVector();
   auto x_shape = input_args[kSelectXIndex]->GetShape()->GetShapeVector();
   auto y_shape = input_args[kSelectYIndex]->GetShape()->GetShapeVector();
@@ -86,32 +78,21 @@ ShapeArray SelectFuncImpl::InferShape(const PrimitivePtr &primitive, const Value
 }
 
 TypePtr SelectFuncImpl::InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) const {
-  const auto &prim_name = prim->name();
-  if (input_args.size() < kSelectInputLen) {
-    MS_LOG(EXCEPTION) << "For " << prim->name() << ", the input size should be at least" << kSelectInputLen
-                      << " but got " << input_args.size();
-  }
-  for (const auto &item : input_args) {
-    MS_EXCEPTION_IF_NULL(item);
-  }
   auto x_type = input_args[kSelectXIndex]->GetType();
   auto y_type = input_args[kSelectYIndex]->GetType();
-  auto cond_type = input_args[kSelectCondIndex]->GetType();
-  MS_EXCEPTION_IF_NULL(x_type);
-  MS_EXCEPTION_IF_NULL(y_type);
-
-  (void)CheckAndConvertUtils::CheckTensorTypeValid("x_type", x_type, common_valid_types_with_complex_and_bool,
-                                                   prim_name);
-  (void)CheckAndConvertUtils::CheckTensorTypeValid("y_type", y_type, common_valid_types_with_complex_and_bool,
-                                                   prim_name);
-  (void)CheckAndConvertUtils::CheckTensorTypeValid("cond", cond_type, {kBool}, prim_name);
-  return x_type->Clone();
+  auto promote_type = PromoteType(x_type, y_type, prim->name());
+  return {std::make_shared<TensorType>(promote_type)};
 }
 
 TypePtrList SelectFuncImpl::InferType(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
   const auto &x_tensor = input_values[kSelectXIndex]->cast<tensor::BaseTensorPtr>();
   MS_EXCEPTION_IF_NULL(x_tensor);
-  return {x_tensor->Dtype()};
+  auto x_type = x_tensor->Dtype();
+  const auto &y_tensor = input_values[kSelectYIndex]->cast<tensor::BaseTensorPtr>();
+  MS_EXCEPTION_IF_NULL(y_tensor);
+  auto y_type = y_tensor->Dtype();
+  auto promote_type = PromoteType(x_type, y_type, primitive->name());
+  return {promote_type};
 }
 REGISTER_SIMPLE_INFER(kNameSelect, SelectFuncImpl)
 }  // namespace ops

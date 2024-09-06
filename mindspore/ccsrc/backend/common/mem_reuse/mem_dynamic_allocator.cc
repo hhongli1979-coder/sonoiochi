@@ -206,6 +206,12 @@ std::vector<DeviceMemPtr> DynamicMemPoolBestFit::AllocContinuousTensorMem(const 
     mem_block->update_border_addr(mem_buf->device_addr_, AddressOffset(mem_buf->device_addr_, mem_buf->size_));
     device_addr_list.emplace_back(buf_addr);
     buf_addr = AddressOffset(buf_addr, i);
+    if (device::tracker::MemTrackerManager::GetInstance().IsEnabled()) {
+      if (continuous_mem_buf->device_addr_ != device_addr)
+        device::tracker::CALL_MEMORY_TRACKER(AllocMemBlock, continuous_mem_buf->device_addr_, i, GetMemoryPoolType(),
+                                             ActualPeakStatistics(), TotalUsedMemStatistics(), TotalMemStatistics(),
+                                             stream_id);
+    }
   }
   // Update the size of the last memory buf.
   continuous_mem_buf->size_ += rest_size;
@@ -326,7 +332,7 @@ void DynamicMemPoolBestFit::SetMemPoolBlockSize(size_t available_device_mem_size
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   float mem_block_size = ms_context->get_param<float>(MS_CTX_MEMPOOL_BLOCK_SIZE);
-  if (mem_block_size == kDefaultMempoolBlockSize) {
+  if (std::fabs(mem_block_size - kDefaultMempoolBlockSize) <= std::numeric_limits<float>::epsilon()) {
     return;
   }
 
@@ -539,6 +545,10 @@ const size_t DynamicMemPoolBestFit::FreeIdleMemsByEagerFree() {
   if (is_enable_memory_statistics) {
     std::cout << "Total eager free memory : " << free_size << ", real free : " << real_free_size
               << ", not free size: " << (free_size - real_free_size) << "." << std::endl;
+  }
+  if (real_free_size > kGBToByte) {
+    MS_LOG(WARNING) << "Eager free count : " << eager_free_count_ << ", free memory : " << free_size
+                    << ", real free : " << real_free_size << ", not free size: " << (free_size - real_free_size) << ".";
   }
   MS_LOG(INFO) << "Eager free count : " << eager_free_count_ << ", free memory : " << free_size
                << ", real free : " << real_free_size << ", not free size: " << (free_size - real_free_size) << ".";
@@ -823,13 +833,14 @@ void DynamicMemPoolBestFit::KeepTensorMemByAddr(const DeviceMemPtr &device_addr,
   MS_EXCEPTION_IF_NULL(device_addr);
   // Fetch the memblock and membuf by the device address.
   auto [mem_block, mem_buf, mem_mng] = FindByKeepAddr(device_addr);
+  MS_EXCEPTION_IF_NULL(mem_block);
+  MS_EXCEPTION_IF_NULL(mem_buf);
+  MS_EXCEPTION_IF_NULL(mem_mng);
   if (device::tracker::MemTrackerManager::GetInstance().IsEnabled()) {
     device::tracker::CALL_MEMORY_TRACKER(AllocMemBlock, device_addr, size, GetMemoryPoolType(), ActualPeakStatistics(),
                                          TotalUsedMemStatistics(), TotalMemStatistics(), mem_block->stream_id_);
   }
-  MS_EXCEPTION_IF_NULL(mem_block);
-  MS_EXCEPTION_IF_NULL(mem_buf);
-  MS_EXCEPTION_IF_NULL(mem_mng);
+
   if (mem_buf->status_ != DynamicMemBufStatus::kMemBufIdle) {
     DumpDynamicMemPoolDebugInfo();
     MS_LOG(EXCEPTION) << "The membuf status isn't idle for addr:" << device_addr << ", size:" << size
@@ -1245,6 +1256,9 @@ size_t DynamicMemPoolBestFit::MaxMemReservedStatistics() const {
          common_mem_->mps_.temp_total_mem_size_ - persistent_mem_->mps_.temp_total_mem_size_;
 }
 size_t DynamicMemPoolBestFit::ActualPeakStatistics() const {
+  if (IsEnableVmm()) {
+    return GetVmmUsedMemSize();
+  }
   return common_mem_->CalActualPeak() + persistent_mem_->CalActualPeak();
 }
 std::unordered_map<std::string, std::size_t> DynamicMemPoolBestFit::BlockCountsStatistics() const {

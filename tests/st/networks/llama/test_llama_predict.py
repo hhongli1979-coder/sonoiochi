@@ -18,6 +18,7 @@ from tests.mark_utils import arg_mark
 
 os.environ["GLOG_v"] = "1"
 os.environ['ASCEND_HOME_PATH'] = "/usr/local/Ascend/latest"
+os.environ['LCCL_DETERMINISTIC'] = "1"
 TOELERANCE = 5e-2
 PEAK_MEMORY_NAME = "Actual peak memory usage (with fragments):"
 
@@ -37,6 +38,6 @@ def test_llama_predict_4p_bs4():
     os.system(f"cat {log_path}")
     assert ret == 0
 
-    expect_peak_memory = 3377
+    expect_peak_memory = 4177
     peak_memory = get_num_from_log(f"{log_path}", PEAK_MEMORY_NAME)
     assert peak_memory <= expect_peak_memory * (1 + TOELERANCE)

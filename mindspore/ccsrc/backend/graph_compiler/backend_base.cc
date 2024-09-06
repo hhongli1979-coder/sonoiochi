@@ -26,6 +26,7 @@
 #include "pipeline/jit/ps/parse/data_converter.h"
 #include "backend/graph_compiler/transform.h"
 #include "backend/common/pass/erase_invalid_micro_depend.h"
+#include "backend/common/pass/silent_check_v2.h"
 #include "backend/common/pass/erase_not_cut_attr.h"
 #include "backend/common/pass/switch_not_cut.h"
 #include "include/backend/distributed/recovery/recovery_context.h"
@@ -44,6 +45,7 @@
 #include "runtime/pynative/graph_adapter.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "utils/log_adapter.h"
+#include "utils/llm_manager.h"
 #ifdef ENABLE_DEBUGGER
 #include "include/backend/debug/debugger/debugger.h"
 #endif
@@ -228,9 +230,10 @@ MindRTBackendBase::MindRTBackendBase(const std::string &backend_name, const std:
   const auto &device_context =
     device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name, device_id});
   MS_EXCEPTION_IF_NULL(device_context);
-  (void)profiler::CollectHostInfo(kModelNameRuntime, kEventDeviceInit, kStageDeviceInit, 1, 0, 0);
+  uint64_t start_time = profiler::GetClockSyscnt();
   device_context->Initialize();
-  (void)profiler::CollectHostInfo(kModelNameRuntime, kEventDeviceInit, kStageDeviceInit, 1, 0, 1);
+  (void)profiler::CollectHostInfo(kModelNameRuntime, kEventDeviceInit, kStageDeviceInit, start_time,
+                                  profiler::GetClockSyscnt(), 1);
   device_id_ = device_context->device_context_key().device_id_;
 #ifdef ENABLE_DEBUGGER
   SetDebuggerInit();
@@ -491,8 +494,15 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
   MS_EXCEPTION_IF_NULL(graph_compiler_);
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_LOG(INFO) << "Status record: start compile function graph: " << func_graph->ToString();
-  (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageCompileGraphs, 1, 0, 0);
+  uint64_t start_time = profiler::GetClockSyscnt();
   PROF_START(compile_backend_graph);
+
+  const auto &device_context =
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name_, device_id_});
+  MS_EXCEPTION_IF_NULL(device_context);
+  device_context->Initialize();
+  device_context->device_res_manager_->BindDeviceToCurrentThread(false);
+  auto run_mode = device_context->GetRunMode(func_graph);
 
   auto root_graph = WrapPrimitives(func_graph);
   MS_EXCEPTION_IF_NULL(root_graph);
@@ -519,31 +529,24 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
   func_graph_to_kernel_graph_ids_.clear();
   control_nodes_.clear();
 
-  const auto &device_context =
-    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name_, device_id_});
-  MS_EXCEPTION_IF_NULL(device_context);
-  device_context->Initialize();
-  device_context->device_res_manager_->BindDeviceToCurrentThread(false);
-
   // Current only ascend do need do checkout in PartitionGraph
   bool all_support = device_context->PartitionGraph(func_graph);
   PROF_START(CompileSubGraph);
   if (all_support) {
-    auto run_mode = device_context->GetRunMode(func_graph);
     if (run_mode == device::RunMode::kGraphMode && pynative::GraphAdapter::PyNativeEnableTaskSink(func_graph)) {
       auto graph_id = graph_compiler_->CompileWholeGraphForGraphRunMode(func_graph, device_context);
       graph_id_to_device_context_[graph_id] = device_context;
     } else {
       // Build symbol engine for root graph before partition graph
-      BuildSymbolEngine(func_graph, device::RunMode::kKernelMode);
-      CompileSubGraph(func_graph, device::RunMode::kKernelMode);
+      BuildSymbolEngine(func_graph, run_mode);
+      CompileSubGraph(func_graph);
     }
   } else {
     if (NeedCheckMultiTarget(func_graph, ms_execution_mode_)) {
       ProcessNotSupportCnode(func_graph, device_context->GetDeviceType(), mindspore::device::DeviceType::kCPU);
     }
     // Build symbol engine for root graph before partition graph
-    BuildSymbolEngine(func_graph, device_context->GetRunMode(func_graph));
+    BuildSymbolEngine(func_graph, run_mode);
     CompileSubGraph(func_graph);
   }
   PROF_END(CompileSubGraph);
@@ -564,14 +567,15 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
   }
   const ActorInfo &actor_info = graph_compiler_info->name_;
   (void)actor_to_graph_compiler_info_.emplace(graph_compiler_info->name_, std::move(graph_compiler_info));
-  PROF_END(compile_backend_graph);
 
   for (const auto &graph_id_to_context : graph_id_to_device_context_) {
     auto context = graph_id_to_context.second;
     device::MultiStreamController::GetInstance()->Refresh(context);
   }
 
-  (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageCompileGraphs, 1, 0, 1);
+  PROF_END(compile_backend_graph);
+  (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageCompileGraphs, start_time,
+                                  profiler::GetClockSyscnt(), 1);
   MS_LOG(INFO) << "Status record: end compile function graph: " << func_graph->ToString()
                << ", produce actor: " << actor_info;
   return actor_info;
@@ -610,8 +614,13 @@ bool HasSwitchNode(const FuncGraphPtr &func_graph) {
 }
 
 bool IsNodeValid(const AnfNodePtr &node) {
-  if (node != nullptr && common::AnfAlgo::IsNodeOutputDynamicShape(node)) {
+  if (node == nullptr) {
+    return false;
+  } else if (common::AnfAlgo::IsNodeOutputDynamicShape(node)) {
     MS_LOG(INFO) << "Disable switch inline for dynamic shape node:" << node->DebugString();
+    return false;
+  } else if (node->isa<CNode>() && common::AnfAlgo::IsTypeTransformOp(common::AnfAlgo::GetCNodeName(node))) {
+    MS_LOG(INFO) << "Disable switch inline for backoff node:" << node->DebugString();
     return false;
   } else if (common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimPartial)) {
     const auto &cnode = node->cast<CNodePtr>();
@@ -842,6 +851,9 @@ void MindRTBackendBase::UnifyMindIR(const FuncGraphPtr &root_graph) const {
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto unify_mindir_pm = std::make_shared<opt::PassManager>("unify_mindir_pm");
   unify_mindir_pm->AddPass(std::make_shared<opt::EraseInvalidMicroDepend>());
+  if (opt::IsNpuAsdEnable()) {
+    unify_mindir_pm->AddPass(std::make_shared<opt::SilentCheckV2>(root_graph));
+  }
   if (common::AnfAlgo::IsDynamicGraph(root_graph)) {
     unify_mindir_pm->AddPass(std::make_shared<opt::EraseNotCutAttr>());
   }
@@ -890,11 +902,12 @@ void MindRTBackendBase::CompileSubGraph(const FuncGraphPtr &func_graph, device::
 void MindRTBackendBase::CompileGraph(const FuncGraphPtr &func_graph, device::RunMode run_mode) {
   MS_EXCEPTION_IF_NULL(func_graph);
   if (!func_graph->has_flag(kFlagIsPyNativeBpropKernelGraph)) {
-    (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageGraphPartition, 1, 0, 0);
+    uint64_t start_time = profiler::GetClockSyscnt();
     // Split graph to segments.
     MS_EXCEPTION_IF_NULL(graph_partition_);
     const auto &segments = graph_partition_->Partition(func_graph);
-    (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageGraphPartition, 1, 0, 1);
+    (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageGraphPartition, start_time,
+                                    profiler::GetClockSyscnt(), 1);
     MS_LOG(INFO) << "Compile graph: " << func_graph->ToString() << ", Split segments size: " << segments.size();
 
     // Foreach the segments to compile graph.
@@ -1206,7 +1219,7 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
   }
 
   MS_LOG(INFO) << "Status record: start run actor: " << actor_info;
-  (void)profiler::CollectHostInfo(kModelNameRuntime, kEventRunGraph, kStageRunGraph, 1, 0, 0);
+  uint64_t start_time_ = profiler::GetClockSyscnt();
   std::vector<std::vector<tensor::TensorPtr>> input_tensors;
   if (graph_compiler_info.exist_flatten_concat_) {
     input_tensors = GetRunGraphInputs(graph_compiler_info, args);
@@ -1235,12 +1248,19 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
     ConstructOutputs(actor_set, outputs, root_graph_);
     actor_set->output_actor_->FreeSummaryNodeMem();
     runtime::GraphScheduler::GetInstance().ClearActorData(actor_set);
+    auto ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
+    if (ms_context->IsEnableInferBoost()) {
+      auto &llm_manager = LLMManager::GetInstance();
+      llm_manager.reset_graph_inputs();
+    }
     PROFILER_END(start_time, runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kOutputProcess, actor_set->name_,
                  false);
   }
   // Close abstract_lock for dynamic_shape
   AnfUtils::CloseAbstractLock();
-  (void)profiler::CollectHostInfo(kModelNameRuntime, kEventRunGraph, kStageRunGraph, 1, 0, 1);
+  (void)profiler::CollectHostInfo(kModelNameRuntime, kEventRunGraph, kStageRunGraph, start_time_,
+                                  profiler::GetClockSyscnt(), 1);
   MS_LOG(INFO) << "Status record: end run actor: " << actor_info;
 }
 
@@ -1522,7 +1542,8 @@ void MindRTBackendBase::ConstructOutputs(const AnfNodePtr &output_node,
     return;
   }
 
-  if (common::AnfAlgo::IsCallNode(output_node)) {
+  if (common::AnfAlgo::IsCallNode(output_node) ||
+      (output_node->abstract() != nullptr && output_node->abstract()->isa<abstract::AbstractSequence>())) {
     auto abstract = output_node->abstract();
     MS_EXCEPTION_IF_NULL(abstract);
     outputs->emplace_back(ConstructOutputByAbstract(abstract, output_tensors, output_position, tuple_tensors));
@@ -1606,7 +1627,8 @@ std::shared_ptr<GraphCompilerInfo> MindRTBackendBase::ConstructGraphCompilerInfo
   auto strategy = runtime::GraphExecutionStrategy::kPipeline;
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  if (context_ptr->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) != kOptimizeO0) {
+  if (context_ptr->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) != kOptimizeO0 ||
+      context_ptr->get_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD)) {
     strategy = runtime::GraphExecutionStrategy::kPipelineWithExecutionOrder;
   }
   auto compile_func = [graph_compiler = this->graph_compiler_](

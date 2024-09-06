@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "mindspore/core/symbolic_shape/operation_builder.h"
+#include "symbolic_shape/operation_builder.h"
 #include "mindspore/ops/infer/ops_func_impl/flash_attention_score.h"
 #include "mindspore/ops/op_def/op_enum.h"
 #include "mindspore/ccsrc/include/common/utils/utils.h"
@@ -77,6 +77,10 @@ REG_SYMBOL_OP_BUILDER("FlashAttentionScore")
     return depends;
   })
   .SetShapeFunc(FlashAttentionScoreShapeBuilder);
+
+REG_SYMBOL_OP_BUILDER("FlashAttentionScoreGrad")
+  .SetShapeDepend({DependOn::kShape, DependOn::kShape, DependOn::kShape, DependOn::kNone, DependOn::kShape})
+  .SetShapeFunc([](OperationBuilder *b) { return ListSymbol::Make(b->GetSymbolsOfDepend()); });
 }  // namespace ops
 }  // namespace symshape
 }  // namespace mindspore

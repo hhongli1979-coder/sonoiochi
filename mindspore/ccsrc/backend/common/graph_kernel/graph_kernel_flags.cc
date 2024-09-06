@@ -170,8 +170,11 @@ class FlagRegister {
 }  // namespace
 
 bool GraphKernelFlags::IsEnableKernelPacket() const {
-  // Default disable kernelpacket now.
-  // todo: default enable when jit_level is O1.
+  // when jit_level is O1 (enable dvm), default enable kernel packet, user can use the environment to disable it.
+  // whne jit_level is O0, default disable kernel packet, user can use the environment to enable it.
+  if (IsEnableGraphKernel()) {
+    return common::GetEnv("MS_DEV_ENABLE_KERNEL_PACKET") != "off";
+  }
   return common::GetEnv("MS_DEV_ENABLE_KERNEL_PACKET") == "on";
 }
 
@@ -307,6 +310,11 @@ void GraphKernelFlags::Refresh() {
   if (IsEnableGraphKernel()) {
     MS_LOG(INFO) << "graph_kernel_flags = \"" << flags_cache_ << "\", all flags: " << DumpAllFlags();
   }
+  // if set MS_DEV_RUNTIME_CONF, will print jit_level, reuse this env to print graph kernel flag
+  static std::string is_enable_runtime_cfg = common::GetEnv(common::kRuntimeConf);
+  if (!is_enable_runtime_cfg.empty()) {
+    std::cout << "graph_kernel_flags = \"" << flags_cache_ << "\"" << std::endl;
+  }
 }
 
 void GraphKernelFlags::RegisterFlags(std::map<std::string, std::string> *flag_map) {
@@ -384,6 +392,7 @@ void GraphKernelFlags::RegisterFlags(std::map<std::string, std::string> *flag_ma
   reg.AddFlag("disable_cce_lib_ops", &disable_cce_lib_ops);
   reg.AddFlag("enable_packet_ops_only", &enable_packet_ops_only);
   reg.AddFlag("disable_packet_ops", &disable_packet_ops);
+  reg.AddFlag("disable_matmul_post_fusion", &disable_matmul_post_fusion);
 
   if (enable_dynamic_shape_fusion && !is_ascend) {
     kernel_generator = "AKG_V2";
@@ -403,6 +412,12 @@ void GraphKernelFlags::RegisterFlags(std::map<std::string, std::string> *flag_ma
       << "For Graph Kernel Fusion, the flag '--enable_auto_tensor_inplace' set in 'graph_kernel_flags' is "
          "not supported on Ascend and will be turned off now";
     enable_auto_tensor_inplace = false;
+  }
+  if (is_ascend && enable_parallel_fusion) {
+    std::cout
+      << "[WARNING] The flag '--enable_parallel_fusion' set in 'graph_kernel_flags' will enable parallel fusion, "
+         "which is an experimental feature, please check if 'graph_kernel_flags' is purposely set."
+      << std::endl;
   }
 }
 
@@ -457,6 +472,7 @@ std::string GraphKernelFlags::DumpAllFlags() const {
   json["disable_cce_lib_ops"] = disable_cce_lib_ops;
   json["enable_packet_ops_only"] = enable_packet_ops_only;
   json["disable_packet_ops"] = disable_packet_ops;
+  json["disable_matmul_post_fusion"] = disable_matmul_post_fusion;
 
   return json.dump();
 }

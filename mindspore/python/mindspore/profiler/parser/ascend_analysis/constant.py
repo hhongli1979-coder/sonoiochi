@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """Constant value for ascend profiling parser."""
+import os
 
 
 class Constant:
@@ -25,6 +26,7 @@ class Constant:
     COMPLETE_EVENT = 'X'
     FLOW_OP = "flow"
     INVALID_FLOW_ID = 18446744073709551615
+    DEFAULT_PROCESS_NUMBER = os.cpu_count() // 2
 
     # file authority
     MAX_FILE_SIZE = 1024 * 1024 * 1024 * 10
@@ -44,6 +46,7 @@ class Constant:
     MODULE_HIERARCHY = "Module Hierarchy"
     FLOPS = "flops"
     NAME = "name"
+    CUSTOM_INFO = "custom_info"
 
     # trace constant
     PROCESS_NAME = "process_name"
@@ -51,3 +54,18 @@ class Constant:
     PROCESS_SORT = "process_sort_index"
     THREAD_NAME = "thread_name"
     THREAD_SORT = "thread_sort_index"
+
+    # dir name
+    FRAMEWORK_DIR = "FRAMEWORK"
+    PROFILER_DIR = "profiler"
+    TOP_SCOPE_NAMES = ('Default', 'Gradients', 'recompute_Default')
+
+    # the index of modules of timeline
+    MINDSPORE = 1
+    CPU_OP = 2
+    CANN = 3
+    SCOPE_LAYLER = 4
+    ASCEND_HARDWARE = 5
+    HCCL = 6
+    OVERLAP = 7
+    OTHERWISE = 8

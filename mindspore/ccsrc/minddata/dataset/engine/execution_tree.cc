@@ -24,7 +24,7 @@
 #include "minddata/dataset/engine/perf/info_collector.h"
 #include "minddata/dataset/util/task_manager.h"
 #ifdef WITH_BACKEND
-#include "mindspore/core/utils/numa_interface.h"
+#include "utils/numa_interface.h"
 #include "utils/ms_context.h"
 #endif
 
@@ -150,7 +150,7 @@ void ExecutionTree::PrintNode(std::ostream &out, const std::shared_ptr<DatasetOp
 
 // Start the execution of the tree
 Status ExecutionTree::Launch() {
-  RETURN_IF_NOT_OK(CollectPipelineInfoStart("Pipeline", "Launch"));
+  uint64_t start_time = GetSyscnt();
   // opencv limit too many threads
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__) && !defined(ENABLE_ANDROID)
 #ifdef WITH_BACKEND
@@ -187,6 +187,16 @@ Status ExecutionTree::Launch() {
   std::ostringstream ss;
   ss << *this;
   MS_LOG(INFO) << "Printing the tree before launch tasks:\n" << ss.str();
+
+  // By default, Python uses fork() to create child processes, which will
+  // inherit all the resources of the parent process, including the state
+  // of locks. So we should create all the child processes first, make sure
+  // the main process is in single-threaded and lock-free, and then create
+  // all the DatasetOp threads.
+  for (auto itr = this->begin(); itr != this->end(); ++itr) {
+    RETURN_IF_NOT_OK(itr->Launch());
+  }
+
   for (auto itr = this->begin(); itr != this->end(); ++itr) {
     // An inlined operator is one that has an output connector size of 0, and it does not
     // require a thread to execute.  Instead, the work of this operator is executed inlined
@@ -194,7 +204,6 @@ Status ExecutionTree::Launch() {
     // the launching tree/user thread.  Do not exec any thread for an inlined op.
     // Set the state of the Operator as running. This only matters in Leaf ops, CacheOp and TakeOp
     itr->state_ = DatasetOp::OpState::kDeOpRunning;
-    itr->Launch();
     if (!itr->inlined()) {
       RETURN_IF_NOT_OK(tg_->CreateAsyncTask(itr->NameWithID(), std::ref(*itr), nullptr, itr->id()));
       // Set if this task group has data queue op
@@ -205,7 +214,7 @@ Status ExecutionTree::Launch() {
   }
 
   tree_state_ = kDeTStateExecuting;
-  RETURN_IF_NOT_OK(CollectPipelineInfoEnd("Pipeline", "Launch"));
+  RETURN_IF_NOT_OK(CollectPipelineInfo("Pipeline", "Launch", start_time));
   return Status::OK();
 }
 

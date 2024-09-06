@@ -53,9 +53,9 @@ void ParallelContext::Reset() {
   parallel_mode_ = kStandalone;
   parameter_broadcast_ = false;
   parameter_broadcast_is_set_ = false;
-  enable_all_reduce_fusion_ = true;
-  enable_all_gather_fusion_ = true;
-  enable_reduce_scatter_fusion_ = true;
+  enable_all_reduce_fusion_ = false;
+  enable_all_gather_fusion_ = false;
+  enable_reduce_scatter_fusion_ = false;
   strategy_json_config_file_type_ = "";
   strategy_json_config_file_path_ = "";
   strategy_json_config_file_mode_ = "";
@@ -96,6 +96,7 @@ void ParallelContext::Reset() {
   pipeline_interleave_ = false;
   pipeline_scheduler_ = kPipeline1F1B;
   auto_pipeline_ = false;
+  dump_local_norm_ = false;
 }
 
 void ParallelContext::set_device_num(int64_t device_num) {
@@ -331,4 +332,7 @@ void ParallelContext::set_stra_file_only_trainable_params(const bool stra_file_o
 }
 
 void ParallelContext::set_sharding_propagation(const bool stra_pto) { sharding_propagation_ = stra_pto; }
+
+void ParallelContext::set_dump_local_norm(const bool dump_ln) { dump_local_norm_ = dump_ln; }
+
 }  // namespace mindspore::parallel

@@ -26,9 +26,7 @@
 #include <list>
 #include <utility>
 #include <nlohmann/json.hpp>
-#include "mindspore/ops/op_def/structure_ops.h"
-#include "mindspore/ops/op_def/sequence_ops.h"
-#include "mindspore/ops/op_def/framework_ops.h"
+#include "ir/core_ops_primitive.h"
 #include "utils/crypto.h"
 #include "utils/os.h"
 #include "ir/value.h"
@@ -1594,6 +1592,15 @@ ValuePtr MSANFModelParser::ObtainValueInSequenceForm(const mind_ir::AttributePro
         (void)vec.emplace_back(sequence_value);
         break;
       }
+      case mind_ir::AttributeProto_AttributeType_DICT: {
+        auto dict_value = ObtainValueInDictionaryForm(elem_attr_proto);
+        if (dict_value == nullptr) {
+          MS_LOG(ERROR) << "Failed to get the dict value";
+          return nullptr;
+        }
+        (void)vec.emplace_back(dict_value);
+        break;
+      }
       default: {
         // For string and scalar.
         auto scalar_value = ParseAttrInScalarForm(elem_attr_proto, 0);
@@ -2066,9 +2073,7 @@ bool MSANFModelParser::BuildFuncGraph(const FuncGraphPtr &output_graph, const mi
   MS_EXCEPTION_IF_NULL(context);
   const bool force_no_inline = common::IsDisableRuntimeConfig(common::kRuntimeInline);
   if (output_graph->has_flag(FUNC_GRAPH_FLAG_CELL_REUSE)) {
-    const bool enable_ge = context->backend_policy() == "ge";
-    auto cell_reuse_level =
-      (enable_ge && !context->IsKByKExecutorMode()) ? CellReuseLevel::kNoInline : CellReuseLevel::kLazyInline;
+    auto cell_reuse_level = CellReuseLevel::kLazyInline;
     if (force_no_inline) {
       cell_reuse_level = CellReuseLevel::kNoInline;
     }

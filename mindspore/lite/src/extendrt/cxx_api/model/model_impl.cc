@@ -30,7 +30,7 @@
 #include "extendrt/cxx_api/dlutils.h"
 #include "extendrt/cxx_api/file_utils.h"
 #include "extendrt/utils/tensor_utils.h"
-#include "mindspore/core/utils/ms_context.h"
+#include "utils/ms_context.h"
 #include "extendrt/mindir_loader/mindir_model/mindir_model_util.h"
 #include "src/extendrt/convert/runtime_convert.h"
 #include "src/common/config_file.h"
@@ -38,7 +38,7 @@
 #include "mindapi/ir/func_graph.h"
 #include "mindapi/base/base.h"
 #include "src/extendrt/delegate/graph_executor/litert/func_graph_reuse_manager.h"
-#include "mindspore/core/load_mindir/load_model.h"
+#include "load_mindir/load_model.h"
 #include "src/extendrt/delegate/plugin/tensorrt_executor_plugin.h"
 #include "src/extendrt/kernel/ascend/plugin/ascend_kernel_plugin.h"
 #include "utils/ms_utils_secure.h"
@@ -676,9 +676,9 @@ MSTensor ModelImpl::GetOutputByTensorName(const std::string &name) {
 }
 
 Status ModelImpl::UpdateWeights(const std::vector<std::vector<MSTensor>> &weights) {
+  MS_CHECK_TRUE_MSG(session_ != nullptr, kLiteError, "Session is null, please build model first!");
   size_t weights_size = weights.size();
   std::vector<std::vector<mindspore::tensor::TensorPtr>> new_weights(weights_size);
-
   for (size_t i = 0; i < weights_size; ++i) {
     new_weights[i] = TensorUtils::MSTensorToTensorPtr(weights[i]);
   }

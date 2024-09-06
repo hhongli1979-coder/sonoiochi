@@ -136,64 +136,6 @@ class _MathBinaryOp(_BinaryOp):
         real_shape = [dim if cmp_dim > 0 else cmp_dim for dim, cmp_dim in zip(shape_value, cmp_shape)]
         return tuple(real_shape)
 
-class SilentCheck(Primitive):
-    """
-    Implement SilentCheck on `pre_val`, `min_val`, `max_val`, `result` and
-    update them inplace with given parameters.
-
-    Args:
-        c_min_steps (int): an int determines...
-
-        c_thresh_l1 (float): a float determines...
-
-        c_coeff_l1 (float): a float determines...
-
-        c_thresh_l2 (float): a float determines...
-
-        c_coeff_l2 (float): a float determines...
-
-    Inputs:
-        - **val** (Tensor) - Tensor with dtype float32.
-        - **input_grad** (Parameter) - Tensor with dtype float32.
-        - **pre_val** (Parameter) - Input Parameter with dtype float32.
-        - **min_val** (Parameter) - Input Parameter with dtype float32.
-        - **max_val** (Parameter) - Input Parameter with dtype float32.
-        - **val_counter** (Parameter) - Input Parameter with dtype int32.
-
-    Outputs:
-        Tuple of 5 Tensors, the updated parameters.
-        - **input_grad** (Tensor) - Tensor with dtype float32.
-        - **pre_val** (Tensor) - Tensor with dtype float32.
-        - **min_val** (Tensor) - Tensor with dtype float32.
-        - **max_val** (Tensor) - Tensor with dtype float32.
-        - **result** (Tensor) - Tensor with dtype int32.
-
-    Raises:
-        TypeError: If `val` is not Tensor with dtype float32.
-        TypeError: If `result` is not Tensor with dtype int32.
-        TypeError: If `pre_val`, `min_val`, `max_val`, `input_grad` are not all Parameter type with dtype float32.
-        TypeError: If `c_thresh_l1` or `c_coeff_l1` is not a float number.
-        TypeError: If `c_min_steps` is not an int number.
-
-    Supported Platforms:
-        ``Ascend``
-
-    Examples:
-        >>> from mindspore.ops.operations.math_ops import SilentCheck
-        >>> silent_check = SilentCheck()
-        xxx
-    """
-
-    @prim_attr_register
-    def __init__(self, c_min_steps, c_thresh_l1, c_coeff_l1, c_thresh_l2, c_coeff_l2):
-        """Initialize SilentCheck."""
-        validator.check_value_type("c_min_steps", c_min_steps, [int], self.name)
-        validator.check_value_type("c_thresh_l1", c_thresh_l1, [float], self.name)
-        validator.check_value_type("c_coeff_l1", c_coeff_l1, [float], self.name)
-        validator.check_value_type("c_thresh_l2", c_thresh_l2, [float], self.name)
-        validator.check_value_type("c_coeff_l2", c_coeff_l2, [float], self.name)
-        self.add_prim_attr('side_effect_mem', True)
-
 
 class _BitwiseBinaryOp(_MathBinaryOp):
     """
@@ -1041,8 +983,8 @@ class Sub(_MathBinaryOp):
     Inputs:
         - **x** (Union[Tensor, number.Number, bool]) - The first input is a number.Number or
           a bool or a tensor whose data type is
-          `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
-          `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_.
+          `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_ or
+          `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_.
         - **y** (Union[Tensor, number.Number, bool]) - The second input, when the first input is a Tensor,
           the second input should be a number.Number or bool value, or a Tensor whose data type is number or bool.
 
@@ -1440,8 +1382,8 @@ class DivNoNan(Primitive):
     Inputs:
         - **x1** (Union[Tensor, number.Number, bool]) - The first input is a number.Number or
           a bool or a tensor whose data type is
-          `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
-          `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_.
+          `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_ or
+          `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_.
         - **x2** (Union[Tensor, number.Number, bool]) - The second input is a number.Number or
           a bool when the first input is a bool or a tensor whose data type is number or bool\_.
           When the first input is Scalar, the second input must be a Tensor whose data type is number or bool\_.
@@ -2562,15 +2504,15 @@ class Sign(Primitive):
 
 class Tan(Primitive):
     r"""
-    Computes tangent of `x` element-wise.
+    Computes tangent of `input` element-wise.
 
     Refer to :func:`mindspore.ops.tan` for more details.
 
     Inputs:
-        - **x** (Tensor) - Input tensor of any dimension.
+        - **input** (Tensor) - Input tensor of any dimension.
 
     Outputs:
-        Tensor, has the same shape as `x`.
+        Tensor, has the same shape as `input`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -2589,7 +2531,7 @@ class Tan(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize Tan"""
-        self.init_prim_io_names(inputs=['x'], outputs=['y'])
+        self.init_prim_io_names(inputs=['input'], outputs=['output'])
 
 
 class SquareSumAll(Primitive):

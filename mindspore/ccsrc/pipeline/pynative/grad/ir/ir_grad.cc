@@ -344,8 +344,8 @@ CNodePtr IrGrad::GetBPropCNode(const GradParamPtr &grad_param, const AnfNodePtrL
   bool is_jit_dynamic_shape = grad_param->is_jit_graph && grad_param->use_dynamic_shape_process;
   // Save replace info in first time
   if (!cache_hit && is_jit_dynamic_shape && grad_param->has_added_v) {
-    const auto &jit = PyNativeAlgo::Common::GetPyNativeExecutor()->grad_executor()->jit();
-    jit->SaveForwardOutputTensorInfoInBpropGraph(bprop_graph);
+    const auto &jit = PyNativeExecutor::grad_executor()->jit();
+    jit->SaveForwardOutputTensorInfoInBpropGraph(bprop_graph, grad_param->graph_cache_key);
   }
 
   // Call by tape_
@@ -427,7 +427,7 @@ CNodePtr IrGrad::ConstructBpropGraphInput(const GradParamPtr &grad_param, const 
   AnfNodePtrList node_list;
   (void)node_list.emplace_back(NewValueNode(grad_param->op_grad_info->op_prim));
   if (grad_by_value_ || is_custom_prim) {
-    // If recompute, we do not push weight data to cnode inputs.
+    // If recomputed, we do not push weight data to cnode inputs.
     for (size_t i = 0; i < grad_param->input_size; ++i) {
       if (PyNativeAlgo::Common::IsParam(grad_param->op_grad_info->input_value_grad_type[i])) {
         // To solve the input is a tuple like (parameter, ...)
@@ -592,7 +592,7 @@ void IrGrad::UpdateSensParameter(const ValuePtr &value) {
     if (auto_grad_meta_data->input_type() == InputType::kParameter && variable == nullptr) {
       (void)ir_bprop_->AddParameterNode(sens_tensor,
                                         PyNativeAlgo::Common::SetAbstractValueToAnyValue(sens_tensor->ToAbstract()));
-      param_meta_grad_info_.emplace_back(sens_tensor, auto_grad_meta_data);
+      param_meta_grad_info_[sens_tensor] = auto_grad_meta_data;
     }
   } else if (value->isa<ValueSequence>()) {
     const auto &value_seq = value->cast<ValueSequencePtr>()->value();

@@ -23,6 +23,7 @@
 #include <string>
 #include <map>
 #include "utils/hash_map.h"
+#include "utils/ms_context.h"
 #include "transform/graph_ir/op_adapter_util.h"
 #include "transform/graph_ir/op_adapter_base.h"
 #include "include/common/utils/utils.h"
@@ -106,7 +107,7 @@ class OpAdapterImpl {
   void updateInputDesc(const OperatorPtr &op, const AnfNodePtr &node);
   void updateOutputDesc(const OperatorPtr &op, const abstract::BaseShapePtr &shp, const TypePtr &type,
                         const AnfNodePtr &node);
-  int setAttr(const OperatorPtr &op, const std::string &attr_key, const ValuePtr &attr_value);
+  int setAttr(const OperatorPtr &op, const std::string &attr_key, const ValuePtr &attr_value, bool is_ref = false);
   int SetCustomOpAttr(const CusOperatorPtr &op, const PrimitivePtr &prim) const;
   int SetNormalOpAttr(const OperatorPtr &op, const PrimitivePtr &prim);
   int SetNoFoldingOpAttr(const OperatorPtr &op, const PrimitivePtr &prim);
@@ -218,7 +219,16 @@ class OpAdapter : public BaseOpAdapter {
 
       MS_LOG(INFO) << "create_dyn_output for node:" << anf->fullname_with_scope() << ", type:" << type->ToString()
                    << ", num:" << num;
-      dyn_output_map_.begin()->second.create_dyn_output(op, static_cast<unsigned int>(num));
+      if (dyn_output_map_.size() > 1) {
+        for (auto &[idx, output_desc] : dyn_output_map_) {
+          // To Do
+          // Now, the output num of each dynamic output should be one.
+          MS_LOG(INFO) << "ES, create_dyn_output for node:" << anf->fullname_with_scope() << ", idx:" << idx;
+          output_desc.create_dyn_output(op, static_cast<unsigned int>(1));
+        }
+      } else {
+        dyn_output_map_.begin()->second.create_dyn_output(op, static_cast<unsigned int>(num));
+      }
     }
     return op;
   }
@@ -237,7 +247,16 @@ class OpAdapter : public BaseOpAdapter {
     // set dynamic output num if op use DYNAMIC_OUTPUT
     if ((op != nullptr) && (!dyn_output_map_.empty())) {
       MS_LOG(DEBUG) << "create_dyn_output for node:" << op->GetName() << ", num:" << dyn_output_size;
-      dyn_output_map_.begin()->second.create_dyn_output(op, static_cast<unsigned int>(dyn_output_size));
+      if (dyn_output_map_.size() > 1) {
+        for (auto &[idx, output_desc] : dyn_output_map_) {
+          // To Do
+          // Now, the output num of each dynamic output should be one.
+          MS_LOG(INFO) << "ES, create_dyn_output for node:" << op->GetName() << ", idx:" << idx;
+          output_desc.create_dyn_output(op, static_cast<unsigned int>(1));
+        }
+      } else {
+        dyn_output_map_.begin()->second.create_dyn_output(op, static_cast<unsigned int>(dyn_output_size));
+      }
     }
   }
 
@@ -249,7 +268,7 @@ class OpAdapter : public BaseOpAdapter {
       op = GenerateNormalOp(anf);
     }
     if (op == nullptr) {
-      MS_LOG(EXCEPTION) << "Can not generate op for " << anf->fullname_with_scope();
+      MS_LOG_WITH_NODE(EXCEPTION, anf) << "Can not generate op for " << anf->fullname_with_scope();
     }
     return op;
   }
@@ -274,7 +293,7 @@ class OpAdapter : public BaseOpAdapter {
     OperatorPtr op = nullptr;
     op = GenerateDynamicOutputOp(anf);
     if (op == nullptr) {
-      MS_LOG(EXCEPTION) << "Can not generate op for " << anf->fullname_with_scope();
+      MS_LOG_WITH_NODE(EXCEPTION, anf) << "Can not generate op for " << anf->fullname_with_scope();
     }
     return op;
   }
@@ -404,7 +423,8 @@ class OpAdapter : public BaseOpAdapter {
     impl_->updateOutputDesc(op, shp, type, node);
   }
 
-  int setAttr(const OperatorPtr &op, const std::string &attrKey, const ValuePtr &attrValue) override {
+  int setAttr(const OperatorPtr &op, const std::string &attrKey, const ValuePtr &attrValue,
+              bool is_ref = false) override {
     return impl_->setAttr(op, attrKey, attrValue);
   }
 
@@ -451,6 +471,11 @@ class OpAdapter : public BaseOpAdapter {
     return v;
   }
 
+  template <typename S>
+  static GeTensor ConvertAnyWithRef(const ValuePtr &value, const AnyTraits<S> &) {
+    MS_LOG(EXCEPTION) << "ConvertAnyWithRef does not support type " << typeid(S).name();
+  }
+
   // specialization for reverse bool
   static bool ConvertAny(const ValuePtr &value, const AnyTraits<bool> &, bool reverse) {
     return reverse != GetValueWithCheck<bool>(value);
@@ -465,6 +490,11 @@ class OpAdapter : public BaseOpAdapter {
   static GeTensor ConvertAny(const ValuePtr &value, const AnyTraits<mindspore::tensor::Tensor> &traits) {
     // To-DO the format may read from ME tensor
     return ConvertAnyUtil(value, traits);
+  }
+
+  static GeTensor ConvertAnyWithRef(const ValuePtr &value, const AnyTraits<mindspore::tensor::Tensor> &traits) {
+    // To-DO the format may read from ME tensor
+    return ConvertAnyUtilWithRef(value, traits);
   }
 
   // specialization for int
@@ -726,7 +756,8 @@ class OpAdapter : public BaseOpAdapter {
 
   static OperatorPtr getOp() {
     if (op_ == nullptr) {
-      if (!::ge::OperatorFactory::IsExistOp(op_type_)) {
+      static auto use_simu = MsContext::GetInstance()->UseSimulationApi();
+      if (!use_simu && !::ge::OperatorFactory::IsExistOp(op_type_)) {
         MS_LOG(EXCEPTION) << "OperatorFactory is not exist, op type: " << op_type_;
       }
       auto op = ::ge::OperatorFactory::CreateOperator("", op_type_);

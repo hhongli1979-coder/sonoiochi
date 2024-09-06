@@ -456,7 +456,7 @@ Status ReshapeInfo::ComputeReplaceOp() {
       tensor_redistribution->set_original_reshape_shape(nullptr);
       redistribution_oplist_ptr = tensor_redistribution->InferTensorRedistributionOperatorList();
     }
-    if (!is_generating_costs_ && !tensor_redistribution->IsAssembledStaticShape()) {
+    if (!is_generating_costs_ && !is_multi_dynamic_reshape && !tensor_redistribution->IsAssembledStaticShape()) {
       redistribution_oplist_ptr = TensorTransform::GetInstance()->OptimizeTensorRedistributionOperatorList(
         redistribution_oplist_ptr, tensor_redistribution->input_shape());
     }
@@ -837,7 +837,8 @@ int64_t ReshapeInfo::GetSWCIndexByOutputLayoutWithZeroComm(const TensorLayout &o
     }
   }
   if (index_computation.empty()) {
-    MS_LOG(WARNING) << "There in no available strategy for zero communication cost for reshape: " << name();
+    MS_LOG(WARNING) << "There is no available strategy for zero communication cost for reshape: " << name()
+                    << ", which may cause error.";
     return -1;
   }
   if (index_computation.size() > 1) {
@@ -858,7 +859,8 @@ int64_t ReshapeInfo::GetSWCIndexByOutputLayoutWithMiniComm(const TensorLayout &o
     }
   }
   if (index_comm.empty()) {
-    MS_LOG(ERROR) << "There in no available strategy for zero communication cost for reshape: " << name();
+    MS_LOG(WARNING) << "There is no available strategy for zero communication cost for reshape: " << name()
+                    << ", which may cause error.";
     return -1;
   }
   if (index_comm.size() > 1) {
@@ -880,7 +882,8 @@ int64_t ReshapeInfo::GetSWCIndexByInputLayoutWithZeroComm(const TensorLayout &in
     }
   }
   if (index_computation.empty()) {
-    MS_LOG(WARNING) << "There in no available strategy for zero communication cost for reshape: " << name();
+    MS_LOG(WARNING) << "There is no available strategy for zero communication cost for reshape: " << name()
+                    << ", which may cause error.";
     return -1;
   }
   if (index_computation.size() > 1) {
@@ -901,7 +904,8 @@ int64_t ReshapeInfo::GetSWCIndexByInputLayoutWithMiniComm(const TensorLayout &in
     }
   }
   if (index_comm.empty()) {
-    MS_LOG(ERROR) << "There in no available strategy for zero communication cost for reshape: " << name();
+    MS_LOG(WARNING) << "There is no available strategy for zero communication cost for reshape: " << name()
+                    << ", which may cause error.";
     return -1;
   }
   if (index_comm.size() > 1) {

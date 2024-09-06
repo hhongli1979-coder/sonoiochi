@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "mindspore/core/symbolic_shape/operation_builder.h"
+#include "symbolic_shape/operation_builder.h"
 #include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore {
@@ -28,6 +28,10 @@ REG_SYMBOL_OP_BUILDER("RmsNorm").SetShapeDepend({DependOn::kShape}).SetShapeFunc
   rstd_shape.back() = IntSymbol::Make(1LL);
   return ListSymbol::Make(SymbolPtrList{inp, ListSymbol::Make(std::move(rstd_shape))});
 });
+
+REG_SYMBOL_OP_BUILDER("RmsNormGrad")
+  .SetShapeDepend({DependOn::kNone, DependOn::kShape, DependOn::kNone, DependOn::kShape})
+  .SetShapeFunc([](OperationBuilder *b) { return ListSymbol::Make(b->GetSymbolsOfDepend()); });
 }  // namespace ops
 }  // namespace symshape
 }  // namespace mindspore

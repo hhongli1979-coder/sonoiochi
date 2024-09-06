@@ -21,7 +21,7 @@
 #include <string>
 #include <vector>
 #include "include/common/utils/utils.h"
-#include "mindapi/src/helper.h"
+#include "mindapi/helper.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "mindspore/ops/op_def/framework_ops.h"
@@ -79,6 +79,9 @@ AbstractBasePtr ConstSliceToIndices(const std::vector<int64_t> &init_by_none, co
   int64_t start = slice_ptr->start();
   int64_t stop = slice_ptr->stop();
   int64_t step = slice_ptr->step();
+  if (step == 0) {
+    MS_LOG(EXCEPTION) << "For 'slice', 'strides' cannot contain 0";
+  }
   std::vector<int64_t> indices;
   if (step > 0) {
     for (int64_t i = start; i < stop; i += step) {

@@ -37,7 +37,7 @@
 #include "ir/dtype.h"
 #include "ir/tensor.h"
 #include "ir/kernel_tensor_value.h"
-#include "mindspore/core/ops/base_operator.h"
+#include "ops/base_operator.h"
 #include "nlohmann/json.hpp"
 #include "utils/log_adapter.h"
 #include "mindspore/ops/op_def/op_name.h"
@@ -66,6 +66,7 @@ enum KernelType : int {
   ACL_KERNEL,
   OPAPI_KERNEL,
   INTERNAL_KERNEL,
+  GE_KERNEL,
 };
 
 // PointerRefCount encapsulates pointer and reference count-related operations, and supports custom deleter to free
@@ -143,24 +144,43 @@ class PointerRefCount {
       original_ref_count_--;
     }
   }
+
+  void IncreaseRefCount(size_t increase_cnt) {
+    if (ref_count() < SIZE_MAX && (SIZE_MAX - ref_count()) > increase_cnt) {
+      ref_count_ += increase_cnt;
+      return;
+    }
+    MS_LOG(EXCEPTION) << "The reference count is:" << ref_count() << ", and can't add: " << increase_cnt << " more.";
+  }
   size_t DecreaseRefCount() { return --ref_count_; }
   void ResetRefCount() { ref_count_ = original_ref_count_; }
 
   // The related interface of dynamic reference count operation.
   void set_dynamic_ref_count(int32_t dynamic_ref_count) { dynamic_ref_count_ = dynamic_ref_count; }
   int32_t dynamic_ref_count() const { return dynamic_ref_count_; }
+
+  void IncreaseDynamicRefCount(const std::string &op_object, int32_t increase_cnt) {
+    if (dynamic_ref_count_ < INT32_MAX && (INT32_MAX - dynamic_ref_count_) > increase_cnt) {
+      auto ret = dynamic_ref_count_.fetch_add(increase_cnt) + increase_cnt;
+      MS_LOG(DEBUG) << op_object << " increases dynamic ref count to:" << ret << " for ptr:" << ptr();
+      return;
+    }
+    MS_LOG(EXCEPTION) << "The dynamic reference count is:" << dynamic_ref_count_ << ", and can't add: " << increase_cnt
+                      << " more.";
+  }
   void IncreaseDynamicRefCount(const std::string &op_object) {
     if (dynamic_ref_count_ < INT32_MAX) {
-      (void)++dynamic_ref_count_;
-      MS_LOG(DEBUG) << op_object << " increases dynamic ref count to:" << dynamic_ref_count_ << " for ptr:" << ptr();
+      auto ret = ++dynamic_ref_count_;
+      MS_LOG(DEBUG) << op_object << " increases dynamic ref count to:" << ret << " for ptr:" << ptr();
     }
   }
   int32_t DecreaseDynamicRefCount(const std::string &op_object) {
     if (dynamic_ref_count_ <= 0) {
       MS_LOG(EXCEPTION) << "The dynamic reference count is invalid value:" << dynamic_ref_count_;
     }
-    MS_LOG(DEBUG) << op_object << " The dynamic ref count decreases to:" << dynamic_ref_count_ << " for ptr:" << ptr();
-    return --dynamic_ref_count_;
+    auto ret = --dynamic_ref_count_;
+    MS_LOG(DEBUG) << op_object << " The dynamic ref count decreases to:" << ret << " for ptr:" << ptr();
+    return ret;
   }
 
   // Get pointer resource destructor.
@@ -339,6 +359,20 @@ struct AddressCommon {
   bool managed_by_somas_{false};
 };
 using AddressCommonPtr = std::shared_ptr<AddressCommon>;
+
+enum class NeedAllocateHeteRes : int64_t { NoNeedHeteRes = 0, NeedHostMem = 1, NeedDiskFile = 2 };
+
+struct HeterogeneousInfo {
+  // Address on cpu ddr when the KernelTensor is stored on CPU.
+  void *host_ptr_;
+  // File name when the KernelTensor is stored on Disk.
+  std::string file_name_;
+  // Token for unfinished async io.
+  std::optional<size_t> aio_token_;
+  // Mark which heterogeneous resource should be allocated.
+  NeedAllocateHeteRes need_alloc_hete_res_{NeedAllocateHeteRes::NoNeedHeteRes};
+};
+using HeterogeneousInfoPtr = std::shared_ptr<HeterogeneousInfo>;
 
 // KernelTensor is used to express input and output parameters of kernels.
 // KernelTensor is a generalized Tensor semantics, which can represent not only Tensor, but also the meta-information
@@ -623,6 +657,10 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
     device_synchronizer_ = device_synchronizer;
   }
 
+  HeterogeneousInfoPtr heterogeneous_info() const { return hete_info_; }
+
+  void set_heterogeneous_info(HeterogeneousInfoPtr hete_info) { hete_info_ = hete_info; }
+
   // Clone a new KernelTensor from this.
   std::shared_ptr<KernelTensor> CloneKernelTensor() { return std::make_shared<KernelTensor>(*this); }
 
@@ -711,6 +749,9 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
 
   // address basic info
   AddressCommonPtr address_common_{nullptr};
+
+  // heterogeneous info
+  HeterogeneousInfoPtr hete_info_{nullptr};
 };
 using KernelTensorPtr = std::shared_ptr<KernelTensor>;
 
@@ -760,6 +801,11 @@ class BACKEND_EXPORT KernelMod {
 
   virtual bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                       const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
+    return true;
+  }
+  // UpdateWeights() is for update lora weights.
+  virtual bool UpdateWeights(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
+                             const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
     return true;
   }
 

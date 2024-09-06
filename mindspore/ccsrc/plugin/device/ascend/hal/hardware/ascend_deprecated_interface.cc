@@ -32,7 +32,7 @@
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "plugin/device/ascend/hal/profiler/parallel_strategy_profiling.h"
 #include "cxx_api/graph/acl/acl_env_guard.h"
-#include "mindspore/core/utils/singleton.h"
+#include "utils/singleton.h"
 #include "utils/ms_context.h"
 #include "plugin/device/ascend/hal/device/tensorsummary_utils.h"
 #include "plugin/device/ascend/hal/device/tensordump_utils.h"
@@ -252,6 +252,10 @@ bool AscendDeprecatedInterface::OpenTsd(const std::shared_ptr<MsContext> &ms_con
   std::unique_lock<std::mutex> lock(g_tsd_mutex);
   MS_EXCEPTION_IF_NULL(ms_context_ptr);
   if (ms_context_ptr->get_param<bool>(MS_CTX_IS_PYNATIVE_GE_INIT)) {
+    return true;
+  }
+
+  if (ms_context_ptr->UseSimulationApi()) {
     return true;
   }
 

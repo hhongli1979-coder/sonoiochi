@@ -36,10 +36,10 @@ from mindspore.ops.auto_generate import OnesLikeExt, ZerosLikeExt, FillScalar, F
     Unique2, SortExt, NonZero, NonZeroExt
 from mindspore.ops.auto_generate.gen_ops_prim import SplitTensor
 from mindspore.ops.auto_generate.gen_ops_prim import SplitWithSize, RepeatInterleaveInt, RepeatInterleaveTensor
+from mindspore.ops.auto_generate.pyboost_inner_prim import _PyboostSearchSortedPrim
 
 from mindspore.ops.operations.array_ops import (
     UniqueConsecutive,
-    SearchSorted,
     MatrixDiagV3,
     MatrixDiagPartV3,
     MatrixSetDiagV3,
@@ -104,6 +104,7 @@ scatter_min_ = P.ScatterMin()
 scatter_mul_ = P.ScatterMul()
 scatter_nd_ = P.ScatterNd()
 scatter_update_ = P.ScatterUpdate()
+search_sorted_ = _PyboostSearchSortedPrim()
 shape_ = P.Shape()
 split_tensor = SplitTensor()
 split_with_size = SplitWithSize()
@@ -721,8 +722,8 @@ def fill(type, shape, value):  # pylint: disable=redefined-outer-name
 
     Args:
         type (mindspore.dtype): The specified type of output tensor. The data type only supports
-            `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ and
-            `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ .
+            `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_ and
+            `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_ .
         shape (Union(Tensor, tuple[int])): The specified shape of output tensor.
         value (Union(Tensor, number.Number, bool)): Value to fill the returned tensor.
 
@@ -1287,6 +1288,9 @@ def unique_with_pad(x, pad_num):
     the UniqueWithPad operator will fill the `y` Tensor with the `pad_num` specified by the user
     to make it have the same shape as the Tensor `idx`.
 
+    .. warning::
+        :func:`mindspore.ops.unique_with_pad` is deprecated from version 2.4 and will be removed in a future version.
+
     Args:
         x (Tensor): The tensor need to be unique. Must be 1-D vector with types: int32, int64.
         pad_num (int): Pad num. The data type is an int.
@@ -1299,10 +1303,10 @@ def unique_with_pad(x, pad_num):
 
     Raises:
         TypeError: If dtype of `x` is neither int32 nor int64.
-        ValueError: If length of shape of `x` is not equal to 1.
+        ValueError: If `x` is not a 1-D Tensor.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        Deprecated
 
     Examples:
         >>> import mindspore
@@ -1439,8 +1443,7 @@ def searchsorted(sorted_sequence, values, *, out_int32=False, right=False, side=
                          f"got side of left while right was True.")
     if side == "right":
         right = True
-    search_sorted_ = SearchSorted(dtype, right)
-    return search_sorted_(sorted_sequence, values, sorter)
+    return search_sorted_(sorted_sequence, values, sorter, dtype, right)
 
 
 def ger(input, vec2):
@@ -1490,7 +1493,7 @@ def size(input_x):
 
     Args:
         input_x (Tensor): Input parameters, the shape of tensor is :math:`(x_1, x_2, ..., x_R)`. The data type is
-            `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_.
+            `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_.
 
     Returns:
         int. A scalar representing the elements' size of `input_x`, tensor is the number of elements
@@ -6514,6 +6517,14 @@ def _cal_reshape(x_shape, rep, axis):
     return tuple(x_reshape)
 
 
+@_primexpr
+def _check_rank_range(x_rank, limit, arg_name, op_name):
+    if x_rank > limit:
+        raise ValueError(
+            f"For {op_name}, the rank of {arg_name} should be less than or equal to {limit}, but got {x_rank}.")
+    return x_rank
+
+
 def repeat_interleave(input, repeats, axis=None):
     """
     Repeat elements of a tensor along an axis, like `numpy.repeat`.
@@ -6599,9 +6610,13 @@ def repeat_elements(x, rep, axis=0):
     """
     Repeat elements of a tensor along an axis, like `numpy.repeat` .
 
+    Note:
+        It is recommended to use :func:'mindspore.mint.repeat_interleave', the dimension of input 'x' can support
+        a maximum of 8, and get better performance.
+
     Args:
-        x (Tensor): The tensor to repeat values for. Must be of type: float16,
-            float32, int8, uint8, int16, int32, or int64.
+        x (Tensor): The tensor to repeat values for. Must be of type: float16, float32, int8, uint8, int16, int32,
+            or int64. The rank of `x` must be less than or equal to 7.
         rep (int): The number of times to repeat, must be positive.
         axis (int): The axis along which to repeat. Default: 0.
 
@@ -6609,6 +6624,9 @@ def repeat_elements(x, rep, axis=0):
         One tensor with values repeated along the specified axis. If x has shape
         :math:`(s1, s2, ..., sn)` and axis is i, the output will have shape :math:`(s1, s2, ..., si * rep, ..., sn)`.
         The output type will be the same as the type of `x`.
+
+    Raises:
+        ValueError: If the rank of `x` is greater than 7.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -6636,6 +6654,7 @@ def repeat_elements(x, rep, axis=0):
     rep = _check_positive_int(rep, "rep", "repeat_elements")
     axis = _check_is_int(axis, "axis", "repeat_elements")
     x_rank = rank_(x)
+    x_rank = _check_rank_range(x_rank, 7, "x", "repeat_elements")
     axis = _check_axis_range(axis, x_rank, "axis", "repeat_elements")
     axis = axis + x.ndim if axis < 0 else axis
     expand_axis = axis + 1

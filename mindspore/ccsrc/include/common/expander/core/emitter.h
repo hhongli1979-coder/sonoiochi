@@ -100,6 +100,10 @@ class COMMON_EXPORT Emitter {
   NodePtr RealDiv(const NodePtr &lhs, const NodePtr &rhs) {
     return UnifyDtypeAndEmit(mindspore::kRealDivOpName, lhs, rhs);
   }
+  NodePtr DivMod(const NodePtr &lhs, const NodePtr &rhs, int64_t rounding_mode) {
+    auto [a, b] = UnifyDtype(lhs, rhs);
+    return Emit(kDivModOpName, {a, b, Value(rounding_mode)});
+  }
   NodePtr Mod(const NodePtr &lhs, const NodePtr &rhs) { return UnifyDtypeAndEmit("Mod", lhs, rhs); }
   virtual NodePtr Pow(const NodePtr &lhs, const NodePtr &rhs) { return UnifyDtypeAndEmit(kPowOpName, lhs, rhs); }
   virtual NodePtr MatMul(const NodePtr &a, const NodePtr &b, bool transpose_a = false, bool transpose_b = false);
@@ -242,7 +246,7 @@ class COMMON_EXPORT Emitter {
     return Emit("DynamicBroadcastTo", {value_tensor, shape});
   }
 
-  NodePtr Shape(const NodePtr &node, bool tensor = false) {
+  virtual NodePtr Shape(const NodePtr &node, bool tensor = false) {
     auto shape = node->shape();
     if (tensor) {
       return IsDynamic(shape) ? Emit("TensorShape", {node}) : Tensor(shape);
@@ -878,9 +882,10 @@ class COMMON_EXPORT Emitter {
     return Emit("MoeFinalizeRouting", {expanded_x, x1, x2, bias, scales, expanded_row_idx, expanded_expert_idx});
   }
   virtual NodePtr QuantBatchMatmul(const NodePtr &x1, const NodePtr &x2, const NodePtr &scale, const NodePtr &offset,
-                                   const NodePtr &bias, const NodePtr &transpose_x1, const NodePtr &transpose_x2,
-                                   const NodePtr &dtype) {
-    return Emit("QuantBatchMatmul", {x1, x2, scale, offset, bias, transpose_x1, transpose_x2, dtype});
+                                   const NodePtr &bias, const NodePtr &pertokenScaleOptional,
+                                   const NodePtr &transpose_x1, const NodePtr &transpose_x2, const NodePtr &dtype) {
+    return Emit("QuantBatchMatmul",
+                {x1, x2, scale, offset, bias, pertokenScaleOptional, transpose_x1, transpose_x2, dtype});
   }
   virtual NodePtr QuantV2(const NodePtr &x, const NodePtr &scale, const NodePtr &offset, const NodePtr &sqrt_mode,
                           const NodePtr &rounding_mode, const NodePtr &dst_type) {

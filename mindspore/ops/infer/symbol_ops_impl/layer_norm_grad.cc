@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "mindspore/core/symbolic_shape/operation_builder.h"
+#include "symbolic_shape/operation_builder.h"
 #include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore {
@@ -24,6 +24,14 @@ REG_SYMBOL_OP_BUILDER("LayerNormGrad")
   .SetShapeFunc([](OperationBuilder *b) {
     auto x = b->GetInputShape(kIndex0);
     auto gamma = b->GetInputShape(kIndex4);
+    return ListSymbol::Make({x, gamma, gamma});
+  });
+REG_SYMBOL_OP_BUILDER("LayerNormGradExt")
+  .SetShapeDepend({DependOn::kNone, DependOn::kShape, DependOn::kNone, DependOn::kNone, DependOn::kNone,
+                   DependOn::kShape})
+  .SetShapeFunc([](OperationBuilder *b) {
+    auto x = b->GetInputShape(kIndex1);
+    auto gamma = b->GetInputShape(kIndex5);
     return ListSymbol::Make({x, gamma, gamma});
   });
 }  // namespace ops

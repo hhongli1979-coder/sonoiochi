@@ -175,11 +175,28 @@ REG_STRING_TO_ENUM_COMMON(grid_sampler_padding_mode, StrToGridSamplerPaddingMode
 REG_STRING_TO_ENUM_COMMON(k_v_cache_align_mode,
                           StrToEnumMap{{"LEFT", KVCacheAlignMode::LEFT}, {"RIGHT", KVCacheAlignMode::RIGHT}})
 
+// FAS input_layout
 REG_STRING_TO_ENUM_COMMON(fas_input_layout_mode, StrToEnumMap{{"BSH", FASInputLayoutMode::BSH},
                                                               {"BNSD", FASInputLayoutMode::BNSD},
                                                               {"SBH", FASInputLayoutMode::SBH},
                                                               {"BSND", FASInputLayoutMode::BSND},
-                                                              {"TND", FASInputLayoutMode::TND}})
+                                                              {"TND", FASInputLayoutMode::TND},
+                                                              {"NSD", FASInputLayoutMode::NSD},
+                                                              {"SH", FASInputLayoutMode::SH}})
+
+// DriverName
+REG_STRING_TO_ENUM_COMMON(driver_name, StrToEnumMap{{"GELS", DriverName::GELS},
+                                                    {"GELSY", DriverName::GELSY},
+                                                    {"GELSD", DriverName::GELSD},
+                                                    {"GELSS", DriverName::GELSS}})
+// ErrorMode
+REG_STRING_TO_ENUM_SPECIAL(error_mode, StrToEnumMap{{"CYCLE", ErrorMode::CYCLE}, {"SPECIFIC", ErrorMode::SPECIFIC}});
+
+// FlipMode
+REG_STRING_TO_ENUM_SPECIAL(flip_mode, StrToEnumMap{{"BITFLIP", FlipMode::BITFLIP},
+                                                   {"BITFLIP_DESIGNED", FlipMode::BITFLIP_DESIGNED},
+                                                   {"MULTIPLY", FlipMode::MULTIPLY},
+                                                   {"MULTIPLY_MAX", FlipMode::MULTIPLY_MAX}});
 }  // namespace
 
 int64_t StringToEnumImpl(const std::string &op_name, const std::string &arg_name, const std::string &enum_string) {

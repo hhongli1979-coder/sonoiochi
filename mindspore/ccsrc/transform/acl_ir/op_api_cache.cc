@@ -18,6 +18,8 @@
 
 namespace mindspore::transform {
 namespace {
+constexpr size_t kSize = 5;
+
 void Gather(mindspore::kernel::KernelTensor *tensor) {
   if (tensor == nullptr || tensor->type_id() == kMetaTypeNone) {
     MemcpyToBuf("None", kSizeFive);
@@ -50,7 +52,7 @@ void Gather(mindspore::kernel::KernelTensor *tensor) {
 
 void Gather(const device::DeviceAddressPtr &device_address) {
   if (device_address == nullptr) {
-    MemcpyToBuf("None", 5);
+    MemcpyToBuf("None", kSize);
     return;
   }
 
@@ -113,6 +115,7 @@ void Gather(const mindspore::tensor::BaseTensorPtr &tensor) {
 }  // namespace
 thread_local char g_hash_buf[g_hash_buf_size];
 thread_local int g_hash_offset = 0;
+bool cache_unavailable_first_print = true;
 
 typedef void (*AddTensorAddrToCachedList)(void *addr);
 
@@ -502,6 +505,22 @@ void GatherHash(const std::optional<tensor::TensorPtr> &tensor) {
 }
 
 void GatherHash(const std::vector<tensor::TensorPtr> &tensors) {
+  for (const auto &tensor : tensors) {
+    GatherHash(tensor);
+  }
+}
+
+void GatherHash(const mindspore::tensor::BaseTensorPtr &tensor) { Gather(tensor); }
+
+void GatherHash(const std::optional<tensor::BaseTensorPtr> &tensor) {
+  // "ot" for optional tensor
+  MemcpyToBuf("ot", 2);
+  if (tensor.has_value()) {
+    GatherHash(tensor.value());
+  }
+}
+
+void GatherHash(const std::vector<tensor::BaseTensorPtr> &tensors) {
   for (const auto &tensor : tensors) {
     GatherHash(tensor);
   }

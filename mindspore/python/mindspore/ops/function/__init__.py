@@ -396,6 +396,7 @@ from .math_func import (
     kron,
     rot90,
     remainder,
+    remainder_ext,
     iou,
     bmm,
     trapz,
@@ -728,6 +729,18 @@ from .fft_func import (
     ifftshift,
     rfft,
     irfft,
+    rfft2,
+    irfft2,
+    rfftn,
+    irfftn,
+    hfft,
+    ihfft,
+    hfft2,
+    ihfft2,
+    hfftn,
+    ihfftn,
+    fftfreq,
+    rfftfreq
 )
 from .other_func import (
     depend,

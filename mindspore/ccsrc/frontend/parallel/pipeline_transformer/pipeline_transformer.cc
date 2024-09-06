@@ -46,7 +46,7 @@
 #include "include/common/utils/comm_manager.h"
 #include "utils/ms_context.h"
 #include "utils/tensor_construct_utils.h"
-#include "mindspore/core/utils/parallel_node_check.h"
+#include "frontend/parallel/parallel_node_check.h"
 #include "include/common/debug/anf_ir_dump.h"
 
 namespace mindspore {
@@ -86,6 +86,19 @@ static AbstractBasePtr GetRealAbstract(const AnfNodePtr &node) {
     return input->abstract();
   }
   return node->abstract();
+}
+
+void PipelineTransformer::BroadCastGraphStage(const FuncGraphPtr &fg) {
+  auto stage = fg->stage();
+  auto value_nodes = fg->value_nodes();
+  for (const auto &value_pair : value_nodes) {
+    auto node = value_pair.first;
+    if (IsValueNode<FuncGraph>(node)) {
+      auto sub_graph = GetValueNode<FuncGraphPtr>(node);
+      sub_graph->set_stage(stage);
+      BroadCastGraphStage(sub_graph);
+    }
+  }
 }
 
 FuncGraphPtr FindNodeGraph(const CNodePtr &cnode) {
@@ -558,6 +571,7 @@ void PipelineTransformer::BroadCastColoring() {
     if (fg == root_ || fg == main_graph_ || fg == shared_cell_) {
       continue;
     }
+    BroadCastGraphStage(fg);
     auto all_nodes = fg->nodes();
     for (auto node : all_nodes) {
       if (node->user_data<NodeStageInfo>() != nullptr) {
@@ -707,8 +721,7 @@ AnfNodeIndexSet GetActualOpUsers(const AnfNodePtr &node, NodeUsersMap *node_user
                           << "'s range.";
       }
       temp_node = temp_params[IntToSize(index - 1)];
-    } else if (IsPrimitiveCNode(cuser, prim::kPrimLoad) || IsPrimitiveCNode(cuser, prim::kPrimCast) ||
-               IsPrimitiveCNode(cuser, prim::kPrimMirrorSilentCheck)) {
+    } else if (IsPrimitiveCNode(cuser, prim::kPrimLoad) || IsPrimitiveCNode(cuser, prim::kPrimCast)) {
       temp_node = cuser;
     }
     if (temp_node) {
@@ -1540,7 +1553,7 @@ void PipelineTransformer::HandleGraphOutputs(const std::vector<AnfNodePtr> &node
   // Create root graph output before modify subgraph(shared cell).
   // This process order is crucial when the output of subgraph is directly used as root graph.
   auto zero_outputs = GetZeroOutputs(main_graph_);
-
+  MS_EXCEPTION_IF_NULL(zero_outputs);
   size_t ends_size = pipeline_ends.size();
   bool single_pipeline_end = ends_size == 1;
   if (single_pipeline_end) {
@@ -1782,9 +1795,9 @@ void PipelineTransformer::HandleGraphInputs(const std::vector<AnfNodePtr> &recv_
       pipeline_begins_fetched[j].push_back(begins.at(j));
     }
   }
-  auto &node_users_map = manager_->node_users();
   // relink pipeline_param_with_param_input's users to its input
   for (const auto &param : pipeline_params_with_param_input) {
+    auto node_users_map = manager_->node_users();
     const auto &users = node_users_map[param];
     auto input = param->user_data<AnfNode>(INPUT_PARAM);
     MS_EXCEPTION_IF_NULL(input);
@@ -1799,6 +1812,7 @@ void PipelineTransformer::HandleGraphInputs(const std::vector<AnfNodePtr> &recv_
     auto param = std::make_shared<Parameter>(shared_cell_);
     param->set_abstract(node->abstract()->Clone());
     newly_added_params.push_back(param);
+    auto node_users_map = manager_->node_users();
     const auto &users = node_users_map[node];
     for (const auto &user : users) {
       manager_->SetEdge(user.first, user.second, param);

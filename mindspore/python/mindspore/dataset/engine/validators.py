@@ -27,7 +27,7 @@ from ..core.validator_helpers import parse_user_args, type_check, type_check_lis
     INT32_MAX, check_valid_detype, check_dir, check_file, check_sampler_shuffle_shard_options, \
     validate_dataset_param_value, check_padding_options, \
     check_num_parallel_workers, check_columns, check_pos_int32, check_valid_str, check_dataset_num_shards_shard_id, \
-    check_valid_list_tuple, check_int32
+    check_valid_list_tuple, check_int32, check_independent_mode
 
 from . import datasets
 from . import samplers
@@ -1035,6 +1035,7 @@ def check_minddataset(method):
         check_sampler_shuffle_shard_options(param_dict)
 
         check_padding_options(param_dict)
+        check_cache_option(param_dict.get('cache'))
         return method(self, *args, **kwargs)
 
     return new_method
@@ -1114,7 +1115,9 @@ def check_generatordataset(method):
         nreq_param_bool = ["shuffle", "python_multiprocessing"]
         validate_dataset_param_value(nreq_param_bool, param_dict, bool)
 
-        check_value(param_dict.get("max_rowsize"), [-1, INT32_MAX], "max_rowsize")
+        max_rowsize = param_dict.get("max_rowsize")
+        if max_rowsize is not None:
+            check_value(max_rowsize, [-1, INT32_MAX], "max_rowsize")
 
         num_shards = param_dict.get("num_shards")
         shard_id = param_dict.get("shard_id")
@@ -1282,7 +1285,7 @@ def get_batch_kwargs_from_dict(param_dict):
         input_columns = param_dict.get("input_columns", None)
         output_columns = param_dict.get("output_columns", None)
         python_multiprocessing = param_dict.get("python_multiprocessing", False)
-        max_rowsize = param_dict.get("max_rowsize", 16)
+        max_rowsize = param_dict.get("max_rowsize", None)
     return per_batch_map, input_columns, output_columns, python_multiprocessing, max_rowsize
 
 
@@ -1373,6 +1376,19 @@ def check_sync_wait(method):
         type_check(condition_name, (str,), "condition_name")
         type_check(num_batch, (int,), "num_batch")
 
+        check_independent_mode("Dataset sync wait")
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_sync_update(method):
+    """check the input arguments of sync_update."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        check_independent_mode("Dataset sync update")
         return method(self, *args, **kwargs)
 
     return new_method
@@ -1398,7 +1414,7 @@ def get_map_kwargs_from_dict(param_dict):
     """get map operation kwargs parameters."""
     if param_dict is not None:
         python_multiprocessing = param_dict.get("python_multiprocessing", False)
-        max_rowsize = param_dict.get("max_rowsize", 16)
+        max_rowsize = param_dict.get("max_rowsize", None)
         cache = param_dict.get("cache", None)
         callbacks = param_dict.get("callbacks", None)
         offload = param_dict.get("offload", None)
@@ -1407,16 +1423,17 @@ def get_map_kwargs_from_dict(param_dict):
 
 def check_max_rowsize(max_rowsize):
     """check the max_rowsize"""
-    type_check(max_rowsize, (int, list), "max_rowsize")
-    if isinstance(max_rowsize, int):
-        type_check(max_rowsize, (int,), "max_rowsize")
-        check_value(max_rowsize, [-1, INT32_MAX], "max_rowsize")
-    elif isinstance(max_rowsize, list) and len(max_rowsize) == 2:
-        for index, value in enumerate(max_rowsize):
-            type_check(value, (int,), "max_rowsize[{}]".format(index))
-            check_value(value, [-1, INT32_MAX], "max_rowsizei[{}]".format(index))
-    else:
-        raise TypeError("max_rowsize should be a single integer or a list[in_rowsize, out_rowsize] of length 2.")
+    if max_rowsize is not None:
+        type_check(max_rowsize, (int, list), "max_rowsize")
+        if isinstance(max_rowsize, int):
+            type_check(max_rowsize, (int,), "max_rowsize")
+            check_value(max_rowsize, [-1, INT32_MAX], "max_rowsize")
+        elif isinstance(max_rowsize, list) and len(max_rowsize) == 2:
+            for index, value in enumerate(max_rowsize):
+                type_check(value, (int,), "max_rowsize[{}]".format(index))
+                check_value(value, [-1, INT32_MAX], "max_rowsizei[{}]".format(index))
+        else:
+            raise TypeError("max_rowsize should be a single integer or a list[in_rowsize, out_rowsize] of length 2.")
 
 
 def check_map(method):
@@ -1477,12 +1494,14 @@ def check_map(method):
         check_max_rowsize(max_rowsize)
         if offload is not None:
             type_check(offload, (bool,), "offload")
+            check_independent_mode("Dataset Offload", offload)
 
         if callbacks is not None:
             if isinstance(callbacks, (list, tuple)):
                 type_check_list(callbacks, (DSCallback,), "callbacks")
             else:
                 type_check(callbacks, (DSCallback,), "callbacks")
+            check_independent_mode("Dataset Callbacks")
 
         for param_name, param in zip(nreq_param_columns, [input_columns, output_columns]):
             if param is not None:
@@ -2020,6 +2039,7 @@ def check_cache_option(cache):
     """Sanity check for cache parameter"""
     if cache is not None:
         type_check(cache, (cache_client.DatasetCache,), "cache")
+        check_independent_mode("Dataset Cache")
 
 
 def check_to_device_send(method):

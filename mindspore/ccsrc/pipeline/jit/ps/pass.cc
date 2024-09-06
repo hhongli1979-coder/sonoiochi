@@ -36,6 +36,7 @@
 #include "frontend/optimizer/irpass.h"
 #include "frontend/optimizer/graph_transform.h"
 #include "frontend/optimizer/auto_monad_eliminate.h"
+#include "frontend/optimizer/utils.h"
 #include "include/common/fallback.h"
 #include "include/common/utils/parallel_context.h"
 #include "frontend/parallel/dynamic_shape/dynamic_shape.h"
@@ -52,6 +53,7 @@
 #include "frontend/parallel/shard/shard.h"
 #include "frontend/parallel/pass/optimize_parallel_allgather_comm.h"
 #include "frontend/parallel/pass/label_micro_interleaved_index.h"
+#include "frontend/parallel/pass/dataset_reader_optimizer.h"
 #include "frontend/parallel/pass/label_fine_grained_interleaved_index.h"
 #include "frontend/parallel/pass/reorder_send_recv_between_fp_bp.h"
 #include "frontend/parallel/pass/micro_interleaved_order_control.h"
@@ -65,7 +67,6 @@
 #include "frontend/parallel/pass/bias_add_comm_swap.h"
 #include "frontend/parallel/pass/matmul_add_comm_reduction.h"
 #include "frontend/parallel/pass/allreduce_slice_to_reducescatter.h"
-#include "frontend/parallel/pass/comp_comm_scheduling.h"
 #include "frontend/parallel/pass/overlap_opt_shard_in_pipeline.h"
 #include "frontend/parallel/pass/slice_activation_in_cell_share_recompute.h"
 #include "frontend/parallel/pass/handle_group_info.h"
@@ -82,6 +83,7 @@
 #include "frontend/optimizer/irpass/recompute.h"
 #include "frontend/optimizer/slice_activation_in_recompute.h"
 #include "frontend/optimizer/grouped_pairwise_exchange_alltoall.h"
+#include "frontend/parallel/pass/offloading_packed_expert.h"
 #include "frontend/optimizer/comm_op_attrs.h"
 #include "frontend/optimizer/process_send_recv_for_ge.h"
 #include "frontend/optimizer/environ_conversion.h"
@@ -304,7 +306,7 @@ FuncGraphPtr FinalBpropGraphPass(const ResourcePtr &resource, bool has_control_f
   opt::OptPassConfig inline_opt = opt::OptPassConfig({
     irpass.inline_,
   });
-  map.emplace_back("ad_inline", inline_opt);
+  (void)map.emplace_back("ad_inline", inline_opt);
 
   opt::OptPassConfig grad_graph_opt = opt::OptPassConfig({
     irpass.tuple_list_get_item_eliminator_,
@@ -525,7 +527,7 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
      {"get_grad_eliminate_", get_grad},
      {"virtual_output", opt::OptPassConfig({irpass.virtual_output_eliminate_})},
      {"merge_forward", opt::OptPassConfig(ad::MergeForward)},
-     {"cell_reuse_recompute_pass", opt::OptPassConfig(opt::irpass::AddRecomputeNodes)},
+     {"cell_reuse_recompute_pass", opt::OptPassConfig(opt::irpass::Recomputation())},
      {"cell_reuse_handle_not_recompute_node_pass", cell_reuse_handle_not_recompute_node_pass},
      {"before_grad", before_grad},
      {"meta_fg_expand", opt::OptPassConfig(opt::irpass::ExpandMetaFg())},
@@ -767,7 +769,7 @@ bool OptPassGradEpilogueGroup(const ResourcePtr &resource) { return OptPassGroup
 bool AddRecomputationPass(const ResourcePtr &resource) {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  if (context->CellReuseLevel() != CellReuseLevel::kNoCellReuse) {
+  if (opt::RecomputeBeforeInline()) {
     return true;
   }
   MS_EXCEPTION_IF_NULL(resource);
@@ -784,6 +786,23 @@ bool SliceRecomputeActivationPass(const ResourcePtr &resource) {
 bool GroupedPairwiseExchangeAllToAllPass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   opt::SetGroupedPairwiseExchangeAllToAll(resource);
+  return true;
+}
+
+bool OffloadingPackedExpertFrontPass2(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  FuncGraphPtr func_graph = resource->func_graph();
+  bool res = parallel::SetOffloadingPackedExpert(func_graph);
+  if (res) {
+    abstract::AbstractBasePtrList args_abs;
+    const auto parameters = func_graph->parameters();
+    (void)std::transform(parameters.begin(), parameters.end(), std::back_inserter(args_abs),
+                         [](const AnfNodePtr &p) -> AbstractBasePtr { return p->abstract(); });
+    FuncGraphPtr new_fg = pipeline::Renormalize(resource, func_graph, args_abs);
+    resource->set_func_graph(new_fg);
+    resource->set_args_abs(args_abs);
+  }
+
   return true;
 }
 
@@ -835,6 +854,7 @@ bool AssignAddOpt(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(func_graph);
   parallel::AssignAddOpt(func_graph);
   auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
   auto enable_concat_eliminate = ms_context->get_param<bool>(MS_CTX_ENABLE_CONCAT_ELIMINATE_OPT);
   if (!enable_concat_eliminate) {
     return true;
@@ -848,6 +868,7 @@ bool AssignAddOpt(const ResourcePtr &resource) {
 bool PartialUnusedArgsEliminatePass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   FuncGraphPtr func_graph = resource->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
   auto opt = opt::irpass::PartialUnusedArgsEliminate();
   auto changed = opt(func_graph);
   if (changed) {
@@ -891,12 +912,6 @@ bool BiasAddCommSwap(const ResourcePtr &resource) {
 bool ReorderSendRecvBetweenFpBpPass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   parallel::ReorderSendRecvBetweenFpBp(resource->func_graph());
-  return true;
-}
-
-bool CompCommSchedulingPass(const ResourcePtr &resource) {
-  MS_EXCEPTION_IF_NULL(resource);
-  opt::CompCommScheduling(resource->func_graph());
   return true;
 }
 
@@ -956,6 +971,7 @@ bool OverlapOptShardInPipelinePass(const ResourcePtr &resource) {
 
 bool BeginEndOverlapInlinePass(const ResourcePtr &resource) {
   auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
   auto is_enable = ms_context->get_param<bool>(MS_CTX_ENABLE_BEGIN_END_INLINE_OPT);
   if (!is_enable) {
     return true;
@@ -1064,6 +1080,33 @@ bool CconvPass(const ResourcePtr &resource) {
   return true;
 }
 
+bool ControlDataBroadcastOrderPass(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  auto graph = resource->func_graph();
+  parallel::ControlOptShardCommAndDataBroadcastOrder(graph);
+  parallel::ControlPipelineCommAndDataBroadcastOrder(graph);
+  return true;
+}
+
+bool DatasetRepeatReaderOptPass(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  auto root = resource->func_graph();
+  auto manager = resource->manager();
+  auto parallel_context = parallel::ParallelContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(parallel_context);
+  auto parallel_mode = parallel_context->parallel_mode();
+  if (parallel_mode != parallel::kSemiAutoParallel && parallel_mode != parallel::kAutoParallel) {
+    MS_LOG(INFO) << "Only auto_parallel and semi_auto_parallel support dataset repeat optimizer.";
+    return true;
+  }
+  auto dataset_opt = std::make_shared<parallel::DatasetReaderOptimizer>(manager, root);
+  if (!dataset_opt->Init()) {
+    return true;
+  }
+  dataset_opt->BroadcastDataset();
+  return true;
+}
+
 bool PipelineSplitPass(const ResourcePtr &resource) { return PipelineSplit(resource); }
 
 bool ParallelVirtualDatasetPass(const ResourcePtr &resource) { return ParallelVirtualDataset(resource); }
@@ -1108,6 +1151,7 @@ bool AutoParallelPass(const ResourcePtr &resource) {
 bool AutoParallelSymbolPassWithReNormalize(const ResourcePtr &resource) {
   // 1, auto parallel; 2, dynamic shape
   auto func_graph = resource->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
   if (!parallel::IsParallelDynamicShape(func_graph)) {
     return true;
   }
@@ -1285,13 +1329,14 @@ std::vector<PassItem> kVmPasses = {
   {"ForceFp32Comm", ForceFp32Comm},
   {"remove_cast_before_assign_add", RemoveCastBeforeAssignAdd},
   {"full_micro_interleaved_order_control", FullMicroInterLeavedOrderControlPass},
-  {"comp_comm_scheduling", CompCommSchedulingPass},
   {"reorder_send_recv_between_fp_bp", ReorderSendRecvBetweenFpBpPass},
   {"comm_op_add_attrs", CommOpAddAttrs},
   {"add_comm_op_reuse_tag", AddCommOpReusePass},
   {"overlap_opt_shard_in_pipeline", OverlapOptShardInPipelinePass},
   {"overlap_opt_shard_grad_in_pipeline", OverlapOptShardGradInPipelinePass},
+  {"control_data_broadcast_order", ControlDataBroadcastOrderPass},
   {"grouped_pairwise_exchange_alltoall", GroupedPairwiseExchangeAllToAllPass},
+  {"offloading_packed_experts", OffloadingPackedExpertFrontPass2},
   {"overlap_recompute_and_grad_model_parallel", OverlapRecomputeAndGradModelParallel},
   {"overlap_grad_matmul_and_grad_allreduce", OverlapGradMatmulAndGradAllreduce},
   {"overlap_recompute_allgather_and_fa_grad", OverlapRecomputeAllGatherAndFlashAttentionGradPass},

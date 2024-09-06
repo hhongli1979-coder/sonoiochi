@@ -28,7 +28,7 @@ namespace ops {
 OPS_API int64_t StringToEnumImpl(const std::string &op_name, const std::string &arg_name,
                                  const std::string &enum_string);
 
-// Only the current mindspore/core/mindapi/base/types.h and other files do not have
+// Only the current mindspore/core/include/mindapi/base/types.h and other files do not have
 // corresponding enumerations and then add new enumerations.
 // The `enum` is used here instead of `enum class` because the current backend enum is
 // represented by `int`. The `enum` is more convenient than `enum class` compare with int.
@@ -48,7 +48,11 @@ enum GridSamplerPaddingMode : int64_t { ZEROS = 0, BORDER = 1, REFLECTION = 2 };
 
 enum KVCacheAlignMode : int64_t { RIGHT = 0, LEFT = 1 };
 
-enum FASInputLayoutMode : int64_t { BSH = 0, BNSD = 1, SBH = 2, BSND = 3, TND = 4 };
+enum FASInputLayoutMode : int64_t { BSH = 0, BNSD = 1, SBH = 2, BSND = 3, TND = 4, NSD = 5, SH = 6 };
+
+enum ErrorMode : int64_t { CYCLE = 0, SPECIFIC = 1 };
+
+enum FlipMode : int64_t { BITFLIP = 0, BITFLIP_DESIGNED = 1, MULTIPLY = 2, MULTIPLY_MAX = 3 };
 }  // namespace ops
 }  // namespace mindspore
 #endif  //  MINDSPORE_CORE_OPS_ENUM_H_

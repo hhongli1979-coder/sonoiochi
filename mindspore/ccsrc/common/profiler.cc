@@ -77,8 +77,8 @@ ProfilerRecorder::ProfilerRecorder(ProfilerModule module, ProfilerEvent event, c
   if (!profiler.profiler_enable()) {
     return;
   }
-  data_ = std::make_unique<Data>(module, event, op_name, profiler.GetBriefName(op_name),
-                                 !profiler.enable_by_env() && need_py_stack ? GetPythonStackStr_() : std::string(),
+
+  data_ = std::make_unique<Data>(module, event, op_name, profiler.GetBriefName(op_name), std::string(),
                                  profiler.GetTimeStamp(), flow_id, is_inner_event);
 }
 
@@ -241,10 +241,7 @@ void ProfilerAnalyzer::RecordData(const ProfilerDataPtr &data) noexcept {
   }
   if (mi_profiler_enable_) {
 #if defined(ENABLE_DEBUGGER)
-    auto ascend_profiler = mindspore::profiler::Profiler::GetInstance(kAscendDevice);
-    if (ascend_profiler != nullptr && ascend_profiler->EnableHostStack()) {
-      profiler::ascend::ProfilingFrameworkData::RecordHostProfile(data, step_);
-    }
+    profiler::ascend::ProfilingFrameworkData::RecordHostProfile(data);
 #endif
   }
 #endif

@@ -24,6 +24,7 @@
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "pipeline/pynative/pynative_utils.h"
 #include "pybind_api/gil_scoped_long_running.h"
+#include "include/common/amp/amp.h"
 #include "include/common/utils/python_fallback_running.h"
 #include "backend/graph_compiler/transform.h"
 #include "utils/ms_context.h"
@@ -241,12 +242,30 @@ void EmplaceSliceInputs(const FrontendOpRunInfoPtr &op_run_info, const std::vect
 }
 
 size_t GetCurStreamId(const std::string &device_target) {
-  auto stream_id = kDefaultStreamIndex;
+  size_t stream_id = kDefaultStreamIndex;
 #ifndef ENABLE_TEST
   auto device_ctx = runtime::OpRunner::GetDeviceContext(device_target);
   stream_id = device_ctx->device_res_manager_->GetCurrentStreamId();
 #endif
   return stream_id;
+}
+
+bool GetMixprecisionTypeFromStrategy(const FrontendOpRunInfoPtr &op_run_info) {
+  MS_EXCEPTION_IF_NULL(op_run_info);
+  auto cur_amp_Strategy = amp::GetCurrentAmpStrategy();
+  if (cur_amp_Strategy == nullptr || cur_amp_Strategy->GetAmpLevel() == amp::AmpLevel::O0) {
+    return false;
+  }
+  const auto &op_cast_strategy_info =
+    GetPrimCastStrategyInfo(cur_amp_Strategy, op_run_info->op_grad_info->op_prim->name());
+  if (op_cast_strategy_info.strategy == amp::Ignore) {
+    return false;
+  }
+  if (op_cast_strategy_info.strategy == amp::AutoPromote) {
+    op_run_info->mix_type = kAutoPromote;
+  }
+  op_run_info->mix_precision_type = op_cast_strategy_info.dtype;
+  return true;
 }
 }  // namespace
 
@@ -377,7 +396,6 @@ void ForwardExecutor::CreateViewOpOutputs(const FrontendOpRunInfoPtr &op_run_inf
 
   if (is_single_tensor_output) {
     op_run_info->real_out = op_run_info->base_op_run_info.output_tensors[0];
-    op_run_info->op_grad_info->output_size = 1;
   } else {
     std::vector<ValuePtr> output_values;
     (void)std::transform(op_run_info->base_op_run_info.output_tensors.begin(),
@@ -387,7 +405,6 @@ void ForwardExecutor::CreateViewOpOutputs(const FrontendOpRunInfoPtr &op_run_inf
                            return t;
                          });
     op_run_info->real_out = std::make_shared<ValueTuple>(output_values);
-    op_run_info->op_grad_info->output_size = output_values.size();
   }
 
   UpdateOutputStubNodeValue(op_run_info);
@@ -699,7 +716,6 @@ VectorRef ForwardExecutor::RunOpBackendInner(const FrontendOpRunInfoPtr &op_run_
       OpCompiler::GetInstance().IsInvalidInferResultOp(op_run_info->base_op_run_info.op_name)) {
     op_run_info->base_op_run_info.abstract = backend_op_run_info->base_op_run_info.abstract;
   }
-  op_run_info->op_grad_info->output_size = outputs.size();
   ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, false);
   MS_LOG(DEBUG) << "RunOpBackendInner end";
   return outputs;
@@ -747,7 +763,6 @@ ValuePtr ForwardExecutor::RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) con
     }
     auto result_v = ConstructOutputInVM(result);
     if (op_run_info->requires_grad) {
-      op_run_info->op_grad_info->output_size = result.size();
       (void)PyNativeAlgo::Common::SetValueGradInfo(result_v, InputType::kOpOutput);
     }
     MS_LOG(DEBUG) << "RunOpInVM end";
@@ -774,18 +789,18 @@ ValuePtr ForwardExecutor::RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) con
   if (op_run_info->requires_grad) {
     (void)PyNativeAlgo::Common::SetValueGradInfo(result_v, InputType::kOpOutput);
   }
-  op_run_info->op_grad_info->output_size = PyNativeAlgo::Common::GetValueSize(result_v);
   MS_LOG(DEBUG) << "RunOpInVM end";
   return result_v;
 }
 
 bool ForwardExecutor::CellNotSetMixedPrecision(const FrontendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(op_run_info);
-  if (mix_precision_type_stack_.empty() || mix_precision_type_stack_.top() == kNotSet) {
-    return true;
+  if (!mix_precision_type_stack_.empty() && mix_precision_type_stack_.top() != kNotSet) {
+    op_run_info->mix_type = mix_precision_type_stack_.top();
+    return false;
   }
-  op_run_info->mix_type = mix_precision_type_stack_.top();
-  return false;
+  // get mix_precision_type from amp strategy stack
+  return !GetMixprecisionTypeFromStrategy(op_run_info);
 }
 
 void ForwardExecutor::ExecuteLazyTask() const {

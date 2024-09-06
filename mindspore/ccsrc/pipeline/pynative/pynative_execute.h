@@ -26,12 +26,12 @@
 #include "pybind11/pybind11.h"
 #include "frontend/operator/composite/composite.h"
 #include "ir/anf.h"
-#include "mindrt/include/fork_utils.h"
+#include "include/fork_utils.h"
 
 namespace mindspore::pynative {
 namespace py = pybind11;
 
-class PyNativeExecutor : public std::enable_shared_from_this<PyNativeExecutor> {
+class ME_EXPORT PyNativeExecutor : public std::enable_shared_from_this<PyNativeExecutor> {
  public:
   static const std::shared_ptr<PyNativeExecutor> &GetInstance() {
     std::lock_guard<std::mutex> i_lock(instance_lock_);

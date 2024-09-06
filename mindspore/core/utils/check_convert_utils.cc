@@ -35,7 +35,6 @@
 #include "mindapi/base/format.h"
 #include "mindapi/base/type_id.h"
 #include "mindapi/base/types.h"
-#include "mindspore/ops/op_def/op_name.h"
 #include "utils/convert_utils_base.h"
 #include "utils/ms_context.h"
 #include "utils/value_utils.h"
@@ -102,28 +101,33 @@ AttrConverterPair DataFormatConverter(DataFormatToEnumMap, DataFormatToStrMap);
 AttrConverterPair PadModeConverter(PadModToEnumMap, PadModToStrMap);
 AttrConverterPair PadModeUpperConverter(PadModToEnumUpperMap, PadModToStrUpperMap);
 AttrConverterPair ReductionConverter(ReductionToEnumMap, ReductionToStrMap);
-
+namespace {
+constexpr auto kFormat = "format";
+constexpr auto kPadMode = "pad_mode";
+constexpr auto kDataFormat = "data_format";
+constexpr auto kReduction = "reduction";
+}  // namespace
 static std::map<std::string, AttrConverterPair> FormatAndPadAttrMap = {
-  {ops::kFormat, DataFormatConverter},
-  {ops::kPadMode, PadModeConverter},
+  {kFormat, DataFormatConverter},
+  {kPadMode, PadModeConverter},
 };
 
 static std::map<std::string, AttrConverterPair> FormatAndPadUpperAttrMap = {
-  {ops::kFormat, DataFormatConverter},
-  {ops::kPadMode, PadModeUpperConverter},
+  {kFormat, DataFormatConverter},
+  {kPadMode, PadModeUpperConverter},
 };
 
 static std::map<std::string, AttrConverterPair> DataFormatMap = {
-  {ops::kFormat, DataFormatConverter},
+  {kFormat, DataFormatConverter},
 };
 
 static std::map<std::string, AttrConverterPair> FormatAndDataFormatMap = {
-  {ops::kFormat, DataFormatConverter},
-  {ops::kDataFormat, DataFormatConverter},
+  {kFormat, DataFormatConverter},
+  {kDataFormat, DataFormatConverter},
 };
 
 static std::map<std::string, AttrConverterPair> ReductionMap = {
-  {ops::kReduction, ReductionConverter},
+  {kReduction, ReductionConverter},
 };
 
 static std::map<std::string, std::map<std::string, AttrConverterPair>> PrimAttrConvertMap = {
@@ -310,7 +314,7 @@ void CheckAndConvertUtils::GetFormatStringVal(const PrimitivePtr &prim, std::str
     MS_LOG(DEBUG) << "Prim or format is nullptr.";
     return;
   }
-  auto value_ptr = prim->GetAttr(ops::kFormat);
+  auto value_ptr = prim->GetAttr(kFormat);
   if (value_ptr == nullptr) {
     MS_LOG(DEBUG) << "Val is nullptr! op type = " << prim->name();
     return;
@@ -526,8 +530,11 @@ bool CheckAndConvertUtils::CheckValueSame(const ValuePtr &value_1, const ValuePt
     return false;
   }
   if (value_1->isa<tensor::BaseTensor>()) {
+    auto value_1_ptr = value_1->cast_ptr<tensor::BaseTensor>();
+    MS_EXCEPTION_IF_NULL(value_1_ptr);
     auto list_tensor_value = value_2->cast_ptr<tensor::BaseTensor>();
-    return value_1->cast_ptr<tensor::BaseTensor>()->ValueEqual(*list_tensor_value);
+    MS_EXCEPTION_IF_NULL(list_tensor_value);
+    return value_1_ptr->ValueEqual(*list_tensor_value);
   }
   return *value_1 == *value_2;
 }
@@ -1271,7 +1278,7 @@ std::vector<pyfloat> CheckAndConvertUtils::CheckListOrTupleFloat(const std::stri
     });
     if (is_correct) {
       const auto &arr_value = GetArrayValue<pyfloat>(abs);
-      if (arr_value->HasUnknownValue()) {
+      if (!arr_value.has_value() || arr_value->HasUnknownValue()) {
         MS_EXCEPTION(ValueError) << "For primitive[" << prim_name << "], there are unknown values in the " << arg_name
                                  << ", please handle this case before calling this function.";
       }
@@ -1347,7 +1354,7 @@ std::vector<int64_t> CheckAndConvertUtils::CheckIntOrTupleInt(const std::string 
                               << abs->ToString();
     } else if (type_list.front()->type_id() == kNumberTypeInt64) {
       const auto &arr_value = GetArrayValue<int64_t>(abs);
-      if (arr_value->HasUnknownValue()) {
+      if (!arr_value.has_value() || arr_value->HasUnknownValue()) {
         MS_EXCEPTION(ValueError) << "For primitive[" << prim_name << "], there are unknown values in the " << arg_name
                                  << ", please handle this case before calling this function.";
       }
@@ -1429,6 +1436,10 @@ std::vector<int64_t> CheckAndConvertUtils::CheckTupleInt(const std::string &arg_
   } else if (attr->isa<KernelTensorValue>()) {
     // to_do: check type of the KernelTensorValue is int64
     auto data_opt = GetArrayValue<int64_t>(attr);
+    if (!data_opt.has_value()) {
+      MS_EXCEPTION(TypeError) << "For primitive[" << prim_name << "], the " << arg_name
+                              << " must be a tuple with all Int elements, but got " << attr->type_name();
+    }
     const auto &data_array = data_opt.value();
     result = data_array.ToVector();
   } else {
@@ -1455,6 +1466,10 @@ std::vector<int64_t> CheckAndConvertUtils::CheckListInt(const std::string &arg_n
   } else if (attr->isa<KernelTensorValue>()) {
     // to_do: check type of the KernelTensorValue is int64
     auto data_opt = GetArrayValue<int64_t>(attr);
+    if (!data_opt.has_value()) {
+      MS_EXCEPTION(TypeError) << "For primitive[" << prim_name << "], the " << arg_name
+                              << " must be a list with all Int elements, but got " << attr->ToString();
+    }
     const auto &data_array = data_opt.value();
     result = data_array.ToVector();
   } else {

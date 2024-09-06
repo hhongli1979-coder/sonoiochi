@@ -1,5 +1,5 @@
 /**
- * Copyright 2023 Huawei Technologies Co., Ltd
+ * Copyright 2023-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -43,6 +43,8 @@ void GetValidKernelBuildInfoWithInternalFormat(const AnfNodePtr &node, std::vect
 #include "plugin/device/ascend/kernel/internal/internal_kernel_utils.h"
 #include "plugin/device/ascend/kernel/internal/internal_kernel_in_out_map.h"
 #include "plugin/device/ascend/hal/device/kernel_select_ascend.h"
+#include "plugin/device/ascend/kernel/internal/acme_kernel_mod.h"
+#include "plugin/device/ascend/kernel/internal/acme/acme_helper.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "plugin/factory/ms_factory.h"
@@ -51,18 +53,18 @@ void GetValidKernelBuildInfoWithInternalFormat(const AnfNodePtr &node, std::vect
 #include "mindspore/ops/op_def/nn_op_name.h"
 #include "acl/acl_base.h"
 #include "transform/acl_ir/acl_helper.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
 
 namespace mindspore {
 namespace kernel {
 namespace {
-static const char k310PKey[] = "Ascend310P";
-
 // unordered_map value vector<vector<size_t>> mean:
 // the first vector is input_idx, the second is output_idx
-static const std::unordered_map<std::string, std::vector<std::vector<size_t> > > kNzFormatOpsList = {
+static std::unordered_map<std::string, std::vector<std::vector<size_t> > > kNzFormatOpsList = {
   {kMatMulOpName, {{0, 1}, {0}}},
+  {"QuantLinearSparse", {{0}, {0}}},
   {"QuantBatchMatmul", {{0, 1}, {0}}},
-  {kPagedAttentionOpName, {{0, 1, 2}, {0}}},
+  {kPagedAttentionOpName, {{0, 1, 2, 7}, {0}}},
   {kFlashAttentionScoreOpName, {{0, 1, 2, 6}, {3}}},
   {kReshapeAndCacheOpName, {{2, 3}, {}}}};
 
@@ -77,18 +79,6 @@ static const std::unordered_map<std::string, std::unordered_map<size_t, int64_t>
     {1, internal::TransDataParam::ATTENTION_INPUT_QKV},
     {2, internal::TransDataParam::ATTENTION_INPUT_QKV},
     {6, internal::TransDataParam::ATTENTION_INPUT_MASK}}}};
-
-bool IsAscend310PSoc() {
-  const char *soc_name_c = aclrtGetSocName();
-  if (soc_name_c == nullptr) {
-    return false;
-  }
-  std::string soc_name(soc_name_c);
-  if (soc_name.find(k310PKey) != std::string::npos) {
-    return true;
-  }
-  return false;
-}
 
 int64_t GetSpecialFormat(const AnfNodePtr &cur_node, const AnfNodePtr &input_node, const size_t input_idx) {
   MS_EXCEPTION_IF_NULL(cur_node);
@@ -147,6 +137,23 @@ bool NeedSetParameterFormat(const AnfNodePtr &input_node, const std::string &new
   }
   return false;
 }
+
+void UpdateNzFormatOpsList(const AnfNodePtr &node) {
+  auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  if (AnfUtils::GetCNodeName(node) == prim::kPrimGroupedMatmul->name() &&
+      common::AnfAlgo::HasNodeAttr(kAttrDynInputSizes, cnode)) {
+    auto dyn_input_sizes = common::AnfAlgo::GetNodeAttr<std::vector<int64_t> >(cnode, kAttrDynInputSizes);
+    if (!dyn_input_sizes.empty()) {
+      auto weight_num = static_cast<size_t>(dyn_input_sizes[0]);
+      std::vector<size_t> input_idx;
+      for (size_t i = weight_num; i < weight_num * 2; ++i) {
+        input_idx.emplace_back(i);
+      }
+      kNzFormatOpsList[prim::kPrimGroupedMatmul->name()] = {input_idx, {}};
+    }
+  }
+}
 }  // namespace
 
 void GetValidKernelBuildInfoWithInternalFormat(const AnfNodePtr &node, std::vector<std::string> *input_formats,
@@ -155,12 +162,8 @@ void GetValidKernelBuildInfoWithInternalFormat(const AnfNodePtr &node, std::vect
   MS_EXCEPTION_IF_NULL(input_formats);
   MS_EXCEPTION_IF_NULL(output_formats);
 
-  bool is_310p = IsAscend310PSoc();
-  if (!is_310p) {
-    return;
-  }
-
   size_t input_num = common::AnfAlgo::GetInputTensorNum(node);
+  UpdateNzFormatOpsList(node);
 
   auto format_idx_iter = kNzFormatOpsList.find(AnfUtils::GetCNodeName(node));
   if (format_idx_iter != kNzFormatOpsList.end()) {
@@ -178,6 +181,14 @@ void GetValidKernelBuildInfoWithInternalFormat(const AnfNodePtr &node, std::vect
   std::vector<int64_t> special_format_inputs;
   for (size_t i = 0; i < input_num; ++i) {
     auto kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(node, i);
+    auto first_node = kernel_with_index.first;
+    if (first_node->isa<ValueNode>()) {
+      auto value_node = first_node->cast<ValueNodePtr>();
+      auto value = value_node->value();
+      if (value->isa<None>()) {
+        continue;
+      }
+    }
     std::string input_format = AnfAlgo::GetOutputFormat(kernel_with_index.first, kernel_with_index.second);
     input_format = NeedSetParameterFormat(kernel_with_index.first, input_formats->at(i), input_format)
                      ? input_formats->at(i)
@@ -212,8 +223,15 @@ KernelModPtr InternalKernelBuild(const AnfNodePtr &anf_node) {
   std::string op_fullname = anf_node->fullname_with_scope();
   std::string opname = common::AnfAlgo::GetCNodeName(anf_node);
   // Easy to compare accuracy and performance, later changed to debug
-  MS_LOG(INFO) << "internal op [" << opname << "]";
-  auto kernel_ptr = Factory<InternalKernelMod>::Instance().Create(opname);
+  KernelModPtr kernel_ptr;
+  if (Factory<AcmeKernelMod>::Instance().IsRegistered(opname)) {
+    MS_LOG(INFO) << "Supported by AcmeKernel: " << opname;
+    kernel_ptr = std::static_pointer_cast<KernelMod>(Factory<AcmeKernelMod>::Instance().Create(opname));
+  } else {
+    MS_LOG(INFO) << "Supported by InternalKernel [" << opname << "]";
+    kernel_ptr = std::static_pointer_cast<KernelMod>(Factory<InternalKernelMod>::Instance().Create(opname));
+  }
+
   if (kernel_ptr == nullptr) {
     MS_LOG(ERROR) << "internal can't find Kernel[" << opname << "]";
     return nullptr;
@@ -222,9 +240,8 @@ KernelModPtr InternalKernelBuild(const AnfNodePtr &anf_node) {
   std::vector<KernelTensor *> input_kernel_tensors = AnfAlgo::GetOrCreateAllInputKernelTensors(anf_node);
   std::vector<KernelTensor *> output_kernel_tensors = AnfAlgo::GetOrCreateAllOutputKernelTensors(anf_node);
 
-  if (!std::static_pointer_cast<KernelMod>(kernel_ptr)
-         ->Init(common::AnfAlgo::GetCNodePrimitive(anf_node), input_kernel_tensors, output_kernel_tensors)) {
-    MS_LOG_WITH_NODE(EXCEPTION, anf_node) << "#dmsg#Kernel build failed:#dmsg#Initialize aclnn kernel op["
+  if (!kernel_ptr->Init(common::AnfAlgo::GetCNodePrimitive(anf_node), input_kernel_tensors, output_kernel_tensors)) {
+    MS_LOG_WITH_NODE(EXCEPTION, anf_node) << "#dmsg#Kernel build failed:#dmsg#Initialize internal kernel op["
                                           << anf_node->fullname_with_scope() << "] failed.";
   }
 
@@ -232,7 +249,7 @@ KernelModPtr InternalKernelBuild(const AnfNodePtr &anf_node) {
   MS_EXCEPTION_IF_NULL(cnode);
   if (CheckResizeCondition(cnode)) {
     if (kernel_ptr->Resize(input_kernel_tensors, output_kernel_tensors) == KRET_RESIZE_FAILED) {
-      MS_LOG(EXCEPTION) << "#dmsg#Kernel build failed:#dmsg#hostapi kernel op[" << cnode->fullname_with_scope()
+      MS_LOG(EXCEPTION) << "#dmsg#Kernel build failed:#dmsg#internal kernel op[" << cnode->fullname_with_scope()
                         << "] Resize failed.";
     }
   }
@@ -261,6 +278,17 @@ void GetMsTypesList(const CNodePtr &kernel, std::vector<TypeId> *ms_in_dtypes, s
 bool IsRegisteredInternalKernel(const AnfNodePtr &anf_node) {
   MS_EXCEPTION_IF_NULL(anf_node);
   std::string opname = common::AnfAlgo::GetCNodeName(anf_node);
+  auto cnode = anf_node->cast<CNodePtr>();
+  std::vector<TypeId> ms_in_dtypes;
+  std::vector<TypeId> ms_out_dtypes;
+  GetMsTypesList(cnode, &ms_in_dtypes, &ms_out_dtypes);
+  if (Factory<AcmeKernelMod>::Instance().IsRegistered(opname)) {
+    auto acme_op_name = TransAcmeOpName(opname);
+    auto acme_in_dtypes = InternalKernelModInOutMap::GetInstance()->MapAcmeInputDtypes(opname, ms_in_dtypes);
+    auto acme_out_dtypes = InternalKernelModInOutMap::GetInstance()->MapAcmeOutputDtypes(opname, ms_out_dtypes);
+    return acme::IsAcmeKernelDtypesSupported(acme_op_name, acme_in_dtypes, acme_out_dtypes);
+  }
+
   if (Factory<InternalKernelMod>::Instance().IsRegistered(opname)) {
     if (opname == kReshapeOpName) {
       return true;
@@ -271,10 +299,7 @@ bool IsRegisteredInternalKernel(const AnfNodePtr &anf_node) {
       MS_LOG(INFO) << "internal can't find Kernel[" << opname << "]";
       return false;
     }
-    std::vector<TypeId> ms_in_dtypes;
-    std::vector<TypeId> ms_out_dtypes;
-    auto cnode = anf_node->cast<CNodePtr>();
-    GetMsTypesList(cnode, &ms_in_dtypes, &ms_out_dtypes);
+
     check_param->in_dtypes_ = InternalKernelModInOutMap::GetInstance()->MapInternelInputDtypes(opname, ms_in_dtypes);
     check_param->out_dtypes_ = InternalKernelModInOutMap::GetInstance()->MapInternelOutputDtypes(opname, ms_out_dtypes);
     return internal::IsInternalKernelDtypesSupported(check_param);

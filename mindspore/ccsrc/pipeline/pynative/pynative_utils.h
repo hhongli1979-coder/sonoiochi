@@ -89,7 +89,6 @@ struct Common {
   static void FreeFuncGraphForwardNodes(const FuncGraphPtr &func_graph);
   static tensor::BaseTensorPtr ConvertToContiguousTensor(const tensor::BaseTensorPtr &tensor, bool requires_grad);
   static ValuePtr ConvertToContiguousValue(const ValuePtr &v, bool requires_grad);
-  static size_t GetValueSize(const ValuePtr &v);
   static ValuePtr CreateTensorByConstantValue(const ValuePtr &value);
 
   template <typename T>
@@ -116,6 +115,7 @@ struct Common {
     }
     return buf.str().erase(buf.str().size() - end_char_size);
   }
+  static bool IsHookNeedSaveInputs(const PrimitivePyPtr &prim);
   static void ClearRes();
 };
 
@@ -233,10 +233,9 @@ struct AutoGrad {
   static AnfNodePtr BuildSparseTensorNode(const KernelGraphPtr &tape, const ValuePtr &sparse_value,
                                           const AnfNodePtr &dout_value_node);
   static void SetGradMetaData(const ValuePtr &value, const VariablePtr &variable, const ParameterPtr &param = nullptr);
-  static void SetGradInfoForInputs(
-    const ValuePtr &value, const VariablePtr &variable,
-    std::vector<std::pair<tensor::BaseTensorPtr, AutoGradMetaDataPtr>> *param_meta_grad_info,
-    const ParameterPtr &param = nullptr);
+  static void SetGradInfoForInputs(const ValuePtr &value, const VariablePtr &variable,
+                                   autograd::MetaGradInfoList *param_meta_grad_info,
+                                   const ParameterPtr &param = nullptr);
 
   // Create fake bprop
   static void BuildFakeBpropCNode(const CNodePtr &cnode, std::vector<CNodePtr> *outputs);
@@ -244,10 +243,10 @@ struct AutoGrad {
                                         const GraphCallCondition &graph_call_condition);
   static PrimitivePyPtr BuildBpropCutPrim(const PrimitivePtr &prim, bool is_need_recompute = false);
   static void CheckRecomputeInputs(const GradParamPtr &grad_param);
-  static TopCellInfoPtr FindPreTopcell(const GradExecutor *grad_executor, const OpGradInfoPtr &op_grad_info,
-                                       const std::string &op_info, const ValuePtr &value);
+  static TopCellInfo *FindPreTopcell(const GradExecutor *grad_executor, const OpGradInfoPtr &op_grad_info,
+                                     const std::string &op_info, const ValuePtr &value);
   static void UpdateGradOpInfo(const GradExecutor *grad_executor, const OpGradInfoPtr &op_grad_info,
-                               const TopCellInfoPtr &pre_top_cell, bool is_jit_graph);
+                               TopCellInfo *pre_top_cell, bool is_jit_graph);
   static void ClearAutoGradStaticCache();
   static void CheckAndSetAbstract(const OpGradInfoPtr &op_grad_info);
   static void CacheOutputAbstract(const ValuePtr &v, const abstract::AbstractBasePtr &abs);
@@ -256,6 +255,7 @@ struct AutoGrad {
 // Some common functions used in both jit and PackFunc grad
 struct GradCommon {
   static bool IsRealOp(const AnfNodePtr &cnode);
+  static bool HasTensorOutput(const abstract::AbstractBasePtr &abs);
   static void GetUsedCNodeInBpropGraph(const CNodePtr &cnode, const mindspore::HashSet<size_t> &unused_inputs,
                                        AnfNodePtrList *node_list);
   static void SetForward(const AnfNodePtrList &node_list);

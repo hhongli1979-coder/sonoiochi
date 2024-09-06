@@ -1,10 +1,10 @@
 ## common setting
-include_directories(${CMAKE_SOURCE_DIR}/mindspore/core)
+include_directories(${CMAKE_SOURCE_DIR}/mindspore/core/include)
+include_directories(${CMAKE_SOURCE_DIR}/mindspore/core/mindrt)
+include_directories(${CMAKE_SOURCE_DIR}/mindspore/core/mindrt/include)
 include_directories(${CMAKE_SOURCE_DIR}/mindspore/ops)
 include_directories(${CMAKE_CURRENT_SOURCE_DIR})
 include_directories(${CMAKE_BINARY_DIR})
-include_directories(${CMAKE_SOURCE_DIR}/mindspore/core/mindrt/include)
-include_directories(${CMAKE_SOURCE_DIR}/mindspore/core/mindrt/src)
 
 set(MS_OPS_KERNEL_DIR "${CMAKE_SOURCE_DIR}/mindspore/ops/kernel")
 
@@ -284,8 +284,6 @@ if(ENABLE_DEBUGGER)
     include_directories("${CMAKE_BINARY_DIR}/debug/debugger")
     file(GLOB_RECURSE DEBUGGER_PROTO_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "debug/debugger/debug_graph.proto")
     ms_protobuf_generate(DEBUGGER_PROTO_SRCS DEBUGGER_PROTO_HDRS ${DEBUGGER_PROTO_LIST})
-    file(GLOB_RECURSE DEBUGGER_GRPC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "debug/debugger/debug_grpc.proto")
-    ms_grpc_generate(DEBUGGER_GRPC_SRCS DEBUGGER_GRPC_HDRS ${DEBUGGER_GRPC_LIST})
     file(GLOB_RECURSE DUMP_DATA_PROTO_LIST FOLLOW_SYMLINKS "${ASCEND_PATH}/latest/include/proto/dump_data.proto")
     list(LENGTH DUMP_DATA_PROTO_LIST PROTO_LEN)
     if(PROTO_LEN EQUAL 0)
@@ -294,7 +292,6 @@ if(ENABLE_DEBUGGER)
     endif()
     ms_protobuf_generate(DUMP_DATA_PROTO_SRCS DUMP_DATA_PROTO_HDRS ${DUMP_DATA_PROTO_LIST})
     list(APPEND MINDSPORE_PROTO_LIST ${DEBUGGER_PROTO_SRCS})
-    list(APPEND MINDSPORE_PROTO_LIST ${DEBUGGER_GRPC_SRCS})
     list(APPEND MINDSPORE_PROTO_LIST ${DUMP_DATA_PROTO_SRCS})
 endif()
 
@@ -409,6 +406,7 @@ set(COMMON_SUB_COMP
         common/debug
         common/expander
         common/symbol_engine
+        common/amp
         )
 
 foreach(_comp ${COMMON_SUB_COMP})
@@ -683,4 +681,3 @@ add_subdirectory(transform/acl_ir)
 add_subdirectory(transform/symbol)
 add_subdirectory(cxx_api)
 enable_directory_when_only_build_plugins(cxx_api)
-add_subdirectory(c_api)

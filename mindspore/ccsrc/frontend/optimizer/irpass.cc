@@ -38,7 +38,7 @@
 #include "frontend/optimizer/irpass/stopgrad_eliminate.h"
 #include "frontend/optimizer/irpass/incorporate_call.h"
 #include "frontend/optimizer/irpass/item_tuple_or_list_eliminate.h"
-#include "frontend/optimizer/irpass/seqence_to_sequence_op_eliminate.h"
+#include "frontend/optimizer/irpass/sequence_to_sequence_op_eliminate.h"
 #include "frontend/optimizer/irpass/item_dict_eliminate.h"
 #include "frontend/optimizer/irpass/merge_addn.h"
 #include "frontend/optimizer/irpass/accumulaten_eliminate.h"
@@ -258,10 +258,10 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
                                              prim::kPrimAShardIdentity);
 
   // PipelineSplit
-  parallel_virtual_node_ = MakeSubstitution(
-    std::make_shared<ParallelVirtualNodeEliminater>(), "parallel_virtual_node",
-    {prim::kPrimVirtualAssignAdd, prim::kPrimVirtualPipelineEnd, prim::kPrimVirtualAccuGrad, prim::kPrimMirrorMicroStep,
-     prim::kPrimVirtualAdd, prim::kPrimMirrorMiniStep, prim::kPrimMirrorSilentCheck});
+  parallel_virtual_node_ =
+    MakeSubstitution(std::make_shared<ParallelVirtualNodeEliminater>(), "parallel_virtual_node",
+                     {prim::kPrimVirtualAssignAdd, prim::kPrimVirtualPipelineEnd, prim::kPrimVirtualAccuGrad,
+                      prim::kPrimMirrorMicroStep, prim::kPrimVirtualAdd, prim::kPrimMirrorMiniStep});
 
   // Convert
   print_tuple_wrapper_ =

@@ -37,7 +37,7 @@
 #include "mindapi/base/shared_ptr.h"
 #include "mindapi/base/type_id.h"
 #include "mindapi/ir/value.h"
-#include "mindapi/src/helper.h"
+#include "mindapi/helper.h"
 #include "mindspore/ops/op_def/random_ops.h"
 #include "mindspore/ops/op_def/op_name.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
@@ -135,6 +135,8 @@ int64_t RandomCategorical::get_seed() const {
 
 AbstractBasePtr RandomCategoricalInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                        const std::vector<AbstractBasePtr> &input_args) {
+  const int64_t kInputsNum = 3;
+  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kInputsNum, primitive->name());
   auto infertype = RandomCategoricalInferType(primitive, input_args);
   auto infershape = RandomCategoricalInferShape(primitive, input_args);
   return abstract::MakeAbstract(infershape, infertype);

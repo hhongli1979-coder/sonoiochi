@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2023 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -213,6 +213,7 @@ using ZerosLikeCost = CastCost;
 using OnesLikeCost = CastCost;
 using RangeCost = CastCost;
 using SplitCost = CastCost;
+using QuantLinearSparseCost = CastCost;
 using ScatterUpdateCost = CastCost;
 using RandomDistributeCost = CastCost;
 using FillV2Cost = CastCost;
@@ -224,6 +225,8 @@ using IsFiniteCost = CastCost;
 using RintCost = CastCost;
 using GammaCost = CastCost;
 using LinSpaceCost = CastCost;
+using FFTCost = CastCost;
+using TraceV2Cost = CastCost;
 
 class SqrtCost : public CastCost {
  public:
@@ -673,6 +676,7 @@ using InplaceAddCost = SubCost;
 using InplaceSubCost = InplaceAddCost;
 using InplaceUpdateCost = InplaceAddCost;
 using MaskedFillCost = SubCost;
+using GatherEodMaskV2Cost = SubCost;
 
 class MulCost : public SubCost {
  public:

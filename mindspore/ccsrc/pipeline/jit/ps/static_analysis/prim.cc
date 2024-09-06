@@ -64,7 +64,6 @@
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
 #include "utils/ms_utils.h"
-#include "utils/parallel_node_check.h"
 #include "utils/shape_utils.h"
 #include "utils/symbolic.h"
 #include "utils/compile_config.h"
@@ -527,43 +526,6 @@ EvalResultPtr SwitchEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList
     return eval_result;
   }
   MS_LOG(EXCEPTION) << "Not support this condition value: " << cond_abstract->GetValueTrack()->ToString();
-}
-
-EvalResultPtr SwitchLayerEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
-                                        const AnfNodeConfigPtr &out_conf) {
-  MS_EXCEPTION_IF_NULL(engine);
-  AbstractBasePtrList args_abs_list;
-  MS_EXCEPTION_IF_NULL(out_conf);
-  MS_EXCEPTION_IF_NULL(out_conf->node());
-  if (!out_conf->node()->isa<CNode>()) {
-    MS_LOG(INTERNAL_EXCEPTION) << "Node of out_conf should be CNode";
-  }
-  auto out_cnode = out_conf->node()->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(out_cnode);
-  if (out_cnode->empty() || (out_cnode->size() - 1) != args_conf_list.size()) {
-    MS_LOG(EXCEPTION) << "For 'SwitchLayer',"
-                      << " the args size should equal to inputs size minus 1, but args size " << args_conf_list.size()
-                      << ", inputs size " << out_cnode->size();
-  }
-
-  // Inputs: condition, true branch, false branch
-  constexpr auto switch_input_size = 3;
-  if (args_conf_list.size() != switch_input_size) {
-    MS_LOG(EXCEPTION) << "SwitchLayer evaluator requires 3 parameters, while the input size is " << args_abs_list.size()
-                      << ".";
-  }
-  auto eval_func = [](const ConfigPtr &conf) -> AbstractBasePtr {
-    MS_EXCEPTION_IF_NULL(conf);
-    const auto &eval_result = conf->ObtainEvalResult();
-    MS_EXCEPTION_IF_NULL(eval_result);
-    auto abs = eval_result->abstract();
-    MS_EXCEPTION_IF_NULL(abs);
-    return abs;
-  };
-  auto cond_abstract = eval_func(args_conf_list[0]);
-  ValuePtr cond_value = cond_abstract->GetValueTrack();
-  MS_EXCEPTION_IF_NULL(cond_value);
-  MS_LOG(EXCEPTION) << "Not support this condition value: " << cond_value->ToString();
 }
 
 namespace {
@@ -1548,7 +1510,7 @@ void CheckObjAttrValid(const TypePtr &data_type, const std::string &item_name, c
                       << "Try to use the '" << data_type_str << "." << item_name << "' externally "
                       << "such as initialized in the method '__init__' before assigning"
                       << ".\nFor more details, please refer to "
-                      << "https://www.mindspore.cn/docs/zh-CN/master/design/dynamic_graph_and_static_graph.html \n";
+                      << "https://www.mindspore.cn/docs/zh-CN/master/model_train/program_form/overview.html \n";
   }
 }
 
@@ -3180,7 +3142,9 @@ EvalResultPtr MakeListEvaluator::EvalPrim(const AnalysisEnginePtr &, const Abstr
   MS_LOG(DEBUG) << "Generate python object for new value node.";
   if (fallback::EnableFallbackListDictInplace()) {
     py::object py_list_obj = fallback::GeneratePyObj(abs);
-    fallback::AttachPyObjToAbs(abs, py_list_obj, true);
+    if (py_list_obj.ptr() != nullptr) {
+      fallback::AttachPyObjToAbs(abs, py_list_obj, true);
+    }
   }
   auto res = std::make_shared<EvalResult>(abs, std::make_shared<AttrValueMap>());
   evaluator_cache_mgr_->SetValue(args_abs_list, res);
@@ -4244,6 +4208,8 @@ class RaiseEvaluator : public TransitionPrimEvaluator {
       AbstractBasePtr res = std::make_shared<AbstractNegligible>();
       cnode->set_has_side_effect_node(true);
       cur_graph->set_has_side_effect_node(true);
+      MS_LOG(DEBUG) << "Found side-effect, cnode: " << cnode->DebugString()
+                    << ", func_graph: " << cur_graph->ToString();
       auto infer_result = std::make_shared<EvalResult>(res, std::make_shared<AttrValueMap>());
       evaluator_cache_mgr_->SetValue(args_abs_list, infer_result);
       return infer_result;

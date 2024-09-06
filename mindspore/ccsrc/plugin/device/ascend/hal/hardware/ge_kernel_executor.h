@@ -49,7 +49,7 @@ class GeKernelExecutor : public KernelExecutor {
   void CreateKernel(const std::vector<CNodePtr> &nodes) const override;
 
   // Generate 'KernelMod' by operator name.
-  // Note: Only support generage aclnn kernel mod current.
+  // Note: Only support generate aclnn kernel mod current.
   kernel::KernelModPtr CreateKernelMod(const std::string &op_name) const override;
 
   // Adjust kernel graph before run graph, used in Graph Mode.
@@ -59,12 +59,13 @@ class GeKernelExecutor : public KernelExecutor {
   bool LaunchKernel(const CNodePtr &kernel, const std::vector<KernelTensor *> &inputs,
                     const std::vector<KernelTensor *> &workspace, const std::vector<KernelTensor *> &outputs,
                     KernelMod *kernel_mod, void *stream) const override;
-  bool LaunchCallback(CallbackFunc callback_func, size_t stream_id) const;
+  bool LaunchCallback(CallbackFunc callback_func, size_t stream_id, bool is_block = false) const;
 
   // Unify the MindIR, the default behavior uses the common unified MindIR.
   void UnifyMindIR(const KernelGraphPtr &graph) const override;
   void AddMindIRPass(const KernelGraphPtr &graph) const override;
   void OptimizeExecutionOrder(const FuncGraphPtr &graph) const;
+  void AllocGraphFixedMemory() const override;
 
   // Get rank id for distributed training.
   uint32_t GetRankID() const override { return 0; }
@@ -73,7 +74,7 @@ class GeKernelExecutor : public KernelExecutor {
                          const device::DeviceAddressPtrList &output_addr_list, const size_t &stream_id) const override;
 
  private:
-  static void DoSomas(const FuncGraphPtr &graph, const std::vector<std::pair<CNodePtr, CNodePtr>> &sched_events);
+  static void DoSomas(const FuncGraphPtr &graph);
   static void DoStreamAssign(const KernelGraphPtr &kernel_graph,
                              const std::vector<std::pair<CNodePtr, CNodePtr>> &sched_events);
   // launch

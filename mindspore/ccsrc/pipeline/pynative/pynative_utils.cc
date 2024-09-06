@@ -31,6 +31,7 @@
 #include "include/common/utils/primfunc_utils.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "pipeline/jit/ps/parse/resolve.h"
+#include "pipeline/jit/ps/pipeline.h"
 #include "include/common/utils/stub_tensor.h"
 #include "frontend/expander/bprop/bprop.h"
 #include "frontend/optimizer/environ_conversion.h"
@@ -45,7 +46,6 @@
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
 #include "include/common/pynative/abstract_converter.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
-#include "runtime/device/ms_device_shape_transfer.h"
 
 namespace mindspore {
 namespace pynative {
@@ -163,6 +163,7 @@ const mindspore::HashSet<std::string> kNotRealOP{
   kLoadOpName,
   kDependOpName,
   kReturnOpName,
+  kShapeOpName,
   kNPUAllocFloatStatusOpName,
   kNPUGetFloatStatusOpName,
   kNPUClearFloatStatusOpName,
@@ -204,20 +205,6 @@ void UnsetValueAbstractCache(const ValuePtr &value) {
       UnsetValueAbstractCache(element);
     }
   }
-}
-
-bool NeedToContiguous(const TensorStorageInfoPtr &storage_info, const device::DeviceAddressPtr &device_address) {
-  MS_EXCEPTION_IF_NULL(storage_info);
-  MS_EXCEPTION_IF_NULL(device_address);
-  if (!storage_info->is_contiguous || storage_info->storage_offset > 0) {
-    // Tensor is not contiguous, or offset is not zero. Need to contiguous or copy.
-    return true;
-  }
-  if (!trans::FormatHelper::GetInstance().IsBaseFormatType(device_address->GetFormatEnum())) {
-    // Special format need to contiguous
-    return true;
-  }
-  return false;
 }
 }  // namespace
 
@@ -649,8 +636,13 @@ ValuePtr Common::ConvertToContiguousValue(const ValuePtr &v, bool requires_grad)
   if (v->isa<tensor::BaseTensor>()) {
     auto tensor = v->cast<tensor::BaseTensorPtr>();
     MS_EXCEPTION_IF_NULL(tensor);
+    if (tensor->storage_info() == nullptr) {
+      return tensor;
+    }
 
     auto contiguous_tensor = ConvertToContiguousTensor(tensor, requires_grad);
+    MS_LOG(DEBUG) << "ConvertToContiguousValue, old tensor id:" << tensor->id()
+                  << ", new tensor id:" << contiguous_tensor->id();
     return contiguous_tensor;
   }
   if (utils::isa<ValueSequence>(v)) {
@@ -677,24 +669,14 @@ ValuePtr Common::ConvertToContiguousValue(const ValuePtr &v, bool requires_grad)
 
 tensor::BaseTensorPtr Common::ConvertToContiguousTensor(const tensor::BaseTensorPtr &tensor, bool requires_grad) {
   MS_EXCEPTION_IF_NULL(tensor);
-  if (tensor->storage_info() == nullptr) {
-    return tensor;
-  }
 
   // Tensor with storage info, need covert to contiguous in no-view op.
-  auto device_address = std::static_pointer_cast<device::DeviceAddress>(tensor->device_address());
+  auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
   MS_EXCEPTION_IF_NULL(device_address);
   const auto &device_target = device_address->device_name();
 
-  if (!NeedToContiguous(tensor->storage_info(), device_address)) {
-    return tensor;
-  }
-
-  const auto &contiguous_tensor = GetContiguousTensor(tensor, device_target, requires_grad);
-  MS_LOG(DEBUG) << "ConvertToContiguousValue, old tensor id:" << tensor->id()
-                << ", new tensor id:" << contiguous_tensor->id();
-  return contiguous_tensor;
-}  // namespace PyNativeAlgo
+  return GetContiguousTensor(tensor, device_target, requires_grad);
+}
 
 tensor::BaseTensorPtr Common::ConvertStubNodeToTensor(const ValuePtr &v, bool need_contiguous, bool requires_grad) {
   const auto &tensor = StubNodeToTensor(v);
@@ -703,16 +685,13 @@ tensor::BaseTensorPtr Common::ConvertStubNodeToTensor(const ValuePtr &v, bool ne
     return tensor;
   }
 
-  auto device_address = std::static_pointer_cast<device::DeviceAddress>(tensor->device_address());
+  auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
   MS_EXCEPTION_IF_NULL(device_address);
   const auto &device_target = device_address->device_name();
   if (device_target == kAscendDevice) {
     return tensor;
   }
 
-  if (!NeedToContiguous(tensor->storage_info(), device_address)) {
-    return tensor;
-  }
   return GetContiguousTensor(tensor, device_target, requires_grad);
 }
 
@@ -1067,30 +1046,6 @@ void Common::FreeFuncGraphForwardNodes(const FuncGraphPtr &func_graph) {
   func_graph->ClearUsedForwardNodes();
 }
 
-size_t Common::GetValueSize(const ValuePtr &v) {
-  MS_EXCEPTION_IF_NULL(v);
-  if (v->isa<tensor::BaseTensor>() || v->isa<Scalar>()) {
-    return 1;
-  }
-  if (v->isa<ValueSequence>()) {
-    auto seq = v->cast<ValueSequencePtr>();
-    size_t output_size = 0;
-    for (const auto &val : seq->value()) {
-      output_size += GetValueSize(val);
-    }
-    return output_size;
-  }
-  if (v->isa<ValueDictionary>()) {
-    const auto &v_dict = v->cast<ValueDictionaryPtr>();
-    size_t output_size = 0;
-    for (const auto &val : v_dict->value()) {
-      output_size += GetValueSize(val.second);
-    }
-    return output_size;
-  }
-  return 0;
-}
-
 ValuePtr Common::CreateTensorByConstantValue(const ValuePtr &value) {
   MS_EXCEPTION_IF_NULL(value);
   MS_EXCEPTION_IF_NULL(value);
@@ -1112,6 +1067,13 @@ ValuePtr Common::CreateTensorByConstantValue(const ValuePtr &value) {
   }
   MS_EXCEPTION_IF_NULL(tensor_ptr);
   return tensor_ptr;
+}
+
+bool Common::IsHookNeedSaveInputs(const PrimitivePyPtr &prim) {
+  if (prim->hook_type() == HookType::kCustomOpBprop || prim->hook_type() == HookType::kCellCustomBprop) {
+    return true;
+  }
+  return false;
 }
 
 void Common::ClearRes() { kGradAbstractConverter.clear(); }
@@ -1336,6 +1298,7 @@ void PyParser::PrintTypeCastError(const ops::OpDefPtr &op_def, const py::list &o
   for (size_t index = 0; index < op_inputs.size(); ++index) {
     (void)op_type_list.emplace_back(BuilidPyInputTypeString(op_inputs[index]));
   }
+  PyNativeExecutor::GetInstance()->ClearRes();
   MS_EXCEPTION(TypeError) << ops::BuildOpErrorMsg(op_def, op_type_list);
 }
 
@@ -1720,7 +1683,12 @@ PrimitivePtr PyBoost::ConvertPrimitive(const py::object &obj) {
   auto prim = adapter->attached_primitive();
   if (prim == nullptr) {
 #ifndef ENABLE_TEST
-    return std::make_shared<Primitive>(adapter->name(), adapter->attrs());
+    // Custom operator's infer type and backpropagation are defined on the Python side.
+    if (adapter->name() != kCustomOpName) {
+      return std::make_shared<Primitive>(adapter->name(), adapter->attrs());
+    }
+    prim = std::make_shared<PrimitivePy>(obj);
+    adapter->set_attached_primitive(prim);
 #else
     prim = std::make_shared<PrimitivePy>(obj);
     adapter->set_attached_primitive(prim);
@@ -1770,7 +1738,6 @@ void PyBoost::DoGrad(const kernel::pyboost::OpPtr &op, const FrontendOpRunInfoPt
 
   const auto &pynative_executor = Common::GetPyNativeExecutor();
   const auto &forward = pynative_executor->forward_executor();
-  op_run_info->op_grad_info->output_size = op->outputs().size();
   if (op->output_value_simple_info() == nullptr) {
     op_run_info->op_grad_info->input_abs = op->input_abs();
     op_run_info->base_op_run_info.abstract = op->output_abs();
@@ -2362,16 +2329,15 @@ void AutoGrad::SetGradMetaData(const ValuePtr &value, const VariablePtr &variabl
   }
 }
 
-void AutoGrad::SetGradInfoForInputs(
-  const ValuePtr &value, const VariablePtr &variable,
-  std::vector<std::pair<tensor::BaseTensorPtr, AutoGradMetaDataPtr>> *param_meta_grad_info, const ParameterPtr &param) {
+void AutoGrad::SetGradInfoForInputs(const ValuePtr &value, const VariablePtr &variable,
+                                    autograd::MetaGradInfoList *param_meta_grad_info, const ParameterPtr &param) {
   if (value->isa<tensor::BaseTensor>()) {
     const auto &input_tensor = value->cast<tensor::BaseTensorPtr>();
     const auto &auto_grad_meta_data = input_tensor->auto_grad_meta_data();
     MS_EXCEPTION_IF_NULL(auto_grad_meta_data);
     auto_grad_meta_data->set_variable(variable);
     auto_grad_meta_data->set_parameter(param);
-    param_meta_grad_info->emplace_back(input_tensor, auto_grad_meta_data);
+    (*param_meta_grad_info)[input_tensor] = auto_grad_meta_data;
   } else if (value->isa<tensor::COOTensor>()) {
     const auto &coo_tensor = value->cast<tensor::COOTensorPtr>();
     const auto &indices_tensor = coo_tensor->GetIndices();
@@ -2504,10 +2470,10 @@ void AutoGrad::CheckRecomputeInputs(const GradParamPtr &grad_param) {
   }
 }
 
-TopCellInfoPtr AutoGrad::FindPreTopcell(const GradExecutor *grad_executor, const OpGradInfoPtr &op_grad_info,
-                                        const std::string &op_info, const ValuePtr &value) {
+TopCellInfo *AutoGrad::FindPreTopcell(const GradExecutor *grad_executor, const OpGradInfoPtr &op_grad_info,
+                                      const std::string &op_info, const ValuePtr &value) {
   const auto &cur_top_cell = grad_executor->top_cell();
-  // If top cell is ir grad, which must be first step and pre top cell can not be find
+  // If the top cell is ir grad, which must be the first step, and pre-top cell cannot be found
   if (cur_top_cell->is_ir_grad()) {
     // First run top cell, save op output info for replacement
     cur_top_cell->SaveTensorIdWithOpInfo(op_info, value);
@@ -2521,19 +2487,16 @@ TopCellInfoPtr AutoGrad::FindPreTopcell(const GradExecutor *grad_executor, const
     MS_LOG(DEBUG) << "Current top cell " << cur_top_cell << " is in dynamic process";
     return nullptr;
   }
-  // Not first step
-  auto pre_top_cell = grad_executor->GetAlreadyRunTopCell(cur_top_cell->already_run_cell_id());
-  if (pre_top_cell == nullptr) {
-    pre_top_cell = grad_executor->GetPipelineRunTopCell(cur_top_cell->already_run_cell_id());
-    MS_EXCEPTION_IF_NULL(pre_top_cell);
-  }
+  // Not the first step
+  auto pre_top_cell = grad_executor->pre_top_cell();
+  MS_EXCEPTION_IF_NULL(pre_top_cell);
   const auto &op_info_with_tensor_object = pre_top_cell->replace_info().op_info_with_tensor_object;
   op_grad_info->used_in_bprop_graph = op_info_with_tensor_object.find(op_info) != op_info_with_tensor_object.end();
   return pre_top_cell;
 }
 
 void AutoGrad::UpdateGradOpInfo(const GradExecutor *grad_executor, const OpGradInfoPtr &op_grad_info,
-                                const TopCellInfoPtr &pre_top_cell, bool is_jit_graph) {
+                                TopCellInfo *pre_top_cell, bool is_jit_graph) {
   MS_EXCEPTION_IF_NULL(op_grad_info);
   MS_EXCEPTION_IF_NULL(grad_executor);
   const auto &top_cell = grad_executor->top_cell();
@@ -2542,8 +2505,7 @@ void AutoGrad::UpdateGradOpInfo(const GradExecutor *grad_executor, const OpGradI
   }
   if (op_grad_info->need_do_forward_output_replace && op_grad_info->used_in_bprop_graph) {
     MS_EXCEPTION_IF_NULL(pre_top_cell);
-    top_cell->UpdateTopCellForwardTensorInfoInBpropGraph(op_grad_info->op_info, op_grad_info->out_value,
-                                                         pre_top_cell.get());
+    top_cell->UpdateTopCellForwardTensorInfoInBpropGraph(op_grad_info->op_info, op_grad_info->out_value, pre_top_cell);
   }
 }
 
@@ -2556,6 +2518,27 @@ bool GradCommon::IsRealOp(const AnfNodePtr &cnode) {
     return false;
   }
   return kNotRealOP.find(prim->name()) == kNotRealOP.end();
+}
+
+bool GradCommon::HasTensorOutput(const abstract::AbstractBasePtr &abs) {
+  MS_EXCEPTION_IF_NULL(abs);
+  if (abs->isa<abstract::AbstractTensor>()) {
+    return true;
+  }
+  if (abs->isa<abstract::AbstractSequence>()) {
+    const auto &abs_seq = abs->cast<abstract::AbstractSequencePtr>()->elements();
+    return std::any_of(abs_seq.begin(), abs_seq.end(),
+                       [](const abstract::AbstractBasePtr &abs) { return HasTensorOutput(abs); });
+  }
+  if (abs->isa<abstract::AbstractDictionary>()) {
+    auto dic_s = abs->cast<abstract::AbstractDictionaryPtr>();
+    return std::any_of(dic_s->elements().begin(), dic_s->elements().end(),
+                       [](const auto &key_value_pair) { return HasTensorOutput(key_value_pair.second); });
+  }
+  if (abs->isa<abstract::AbstractCSRTensor>() || abs->isa<abstract::AbstractCOOTensor>()) {
+    return true;
+  }
+  return false;
 }
 
 void GradCommon::SetForward(const AnfNodePtrList &node_list) {
@@ -2584,13 +2567,15 @@ void GradCommon::GetUsedCNodeInBpropGraph(const CNodePtr &cnode, const mindspore
       if (IsPrimitive(input_c, prim::kPrimMakeTuple)) {
         size_t tuple_input_num = input_c->size() - 1;
         for (size_t j = 0; j < tuple_input_num; ++j) {
-          if (auto f_node = common::AnfAlgo::VisitKernel(input_c, j).first; f_node->isa<CNode>() && IsRealOp(f_node)) {
+          if (auto f_node = common::AnfAlgo::VisitKernel(input_c, j).first;
+              f_node->isa<CNode>() && IsRealOp(f_node) && HasTensorOutput(f_node->abstract())) {
             MS_LOG(DEBUG) << "Get used input node " << f_node->DebugString();
             (void)node_list->emplace_back(f_node);
           }
         }
       } else {
-        if (auto f_node = common::AnfAlgo::VisitKernel(input_c, 0).first; f_node->isa<CNode>() && IsRealOp(f_node)) {
+        if (auto f_node = common::AnfAlgo::VisitKernel(input_c, 0).first;
+            f_node->isa<CNode>() && IsRealOp(f_node) && HasTensorOutput(f_node->abstract())) {
           MS_LOG(DEBUG) << "Get used input node " << f_node->DebugString();
           (void)node_list->emplace_back(f_node);
         }
@@ -2598,7 +2583,7 @@ void GradCommon::GetUsedCNodeInBpropGraph(const CNodePtr &cnode, const mindspore
     }
   }
   // Check output used in single op bprop graph
-  if (unused_inputs.find(cnode->size() - 1) == unused_inputs.end()) {
+  if (unused_inputs.find(cnode->size() - 1) == unused_inputs.end() && HasTensorOutput(cnode->abstract())) {
     MS_LOG(DEBUG) << "Get used output node " << cnode->DebugString();
     (void)node_list->emplace_back(cnode);
   }

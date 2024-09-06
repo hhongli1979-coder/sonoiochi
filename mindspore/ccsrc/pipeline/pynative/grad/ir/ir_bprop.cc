@@ -76,7 +76,7 @@ bool ProcessMonadNode(const PrimitivePtr &prim, const CNodePtr &cnode, const Gra
     cnode->set_inputs(inputs);
   }
   MS_EXCEPTION_IF_NULL(grad_param);
-  // Jit graph contain monad op
+  // Jit graph contains monad op
   if (grad_param->is_jit_graph) {
     for (size_t i = 1; i < cnode->size(); ++i) {
       cnode->set_input(i, common::AnfAlgo::VisitKernelWithReturnType(cnode->input(i), 0, false,
@@ -199,22 +199,23 @@ void IrBprop::BuildBPropCutCNode(const CNodePtr &cnode, const PrimitivePtr &prim
   size_t origin_input_size = cnode->size() - kOutAndDoutNum - weight_size;
   // Create gradient outputs cnode
   AnfNodePtrList inputs{NewValueNode(bprop_cut)};
-  for (size_t i = 1; i < origin_input_size; ++i) {
-    (void)inputs.emplace_back(cnode->input(i));
-  }
-  if (!is_need_recompute) {
-    // If not recompute, we should add out as bprop input.
-    (void)inputs.emplace_back(cnode->input(cnode->size() - kOutAndDoutNum));
+  if (PyNativeAlgo::Common::IsHookNeedSaveInputs(bprop_cut)) {
+    for (size_t i = 1; i < origin_input_size; ++i) {
+      (void)inputs.emplace_back(cnode->input(i));
+    }
+    if (!is_need_recompute) {
+      // If not recompute, we should add out as bprop input.
+      (void)inputs.emplace_back(cnode->input(cnode->size() - kOutAndDoutNum));
+    }
   }
   (void)inputs.emplace_back(cnode->input(cnode->size() - 1));
-
   auto bprop_cut_cnode = ad_param_->tape_->FuncGraph::NewCNode(inputs);
   AbstractBasePtrList abs_list;
   // Only add last input dout to user.
   AddUser(cnode->input(cnode->size() - 1), bprop_cut_cnode, bprop_cut_cnode->size() - 1);
   for (size_t i = 1; i < cnode->size() - kOutAndDoutNum; ++i) {
     // Input may be parameter, we need add to user map.
-    if (i < origin_input_size) {
+    if (i < origin_input_size && PyNativeAlgo::Common::IsHookNeedSaveInputs(bprop_cut)) {
       AddUser(cnode->input(i), bprop_cut_cnode, i);
     }
     auto din = ad_param_->tape_->FuncGraph::NewCNode(
@@ -229,20 +230,22 @@ void IrBprop::BuildBPropCutCNode(const CNodePtr &cnode, const PrimitivePtr &prim
   bprop_graph_run_by_single_op_ = true;
 }
 
-AnfNodePtr IrBprop::MapParameter(
-  const ValuePtr &value, const abstract::AbstractBasePtr &abs,
-  std::vector<std::pair<tensor::BaseTensorPtr, AutoGradMetaDataPtr>> *param_meta_grad_info) {
+AnfNodePtr IrBprop::MapParameter(const ValuePtr &value, const abstract::AbstractBasePtr &abs,
+                                 MetaGradInfoList *param_meta_grad_info) {
   if (value->isa<tensor::BaseTensor>()) {
     const auto &tensor = value->cast<tensor::BaseTensorPtr>();
     const auto &auto_grad_meta_data = tensor->auto_grad_meta_data();
-    MS_EXCEPTION_IF_NULL(auto_grad_meta_data);
+    if (auto_grad_meta_data == nullptr) {
+      MS_LOG(DEBUG) << "The tensor is a constant value, not a parameter!";
+      return PyNativeAlgo::Common::CreateValueNodeByValue(tensor, abs);
+    }
     const auto &param = auto_grad_meta_data->parameter();
     if (param != nullptr) {
       // In dynamic shape scenario, abs my be need change
       param->set_abstract(abs);
       return param;
     }
-    param_meta_grad_info->emplace_back(tensor, auto_grad_meta_data);
+    (*param_meta_grad_info)[tensor] = auto_grad_meta_data;
     set_bprop_graph_run_by_single_op(auto_grad_meta_data->is_register_hook());
     if (auto_grad_meta_data->input_type() == InputType::kParameter &&
         PyNativeAlgo::Common::IsParamRequiresGrad(tensor)) {
@@ -359,22 +362,23 @@ void IrBprop::BackPropagate() {
   MS_LOG(DEBUG) << "Is running recompute grad " << is_run_recompute_;
   for (auto iter = last_node_reverse_iter; iter != ad_param_->variable_adjoint_set_.rend(); ++iter) {
     const auto &variable = *iter;
+    const auto &fn = variable->ir_function_node();
     if (!variable->is_need_propagate() || !variable->is_need_grad()) {
       MS_LOG(DEBUG) << "No need grad, variable is: " << variable->ToString();
+      LeafNodeButHasTensorHook(variable, fn);
       continue;
     }
     if (static_cast<bool>(MS_UNLIKELY(variable->is_fake_bprop()))) {
       MS_LOG(EXCEPTION) << "Illegal primitive " << variable->fake_prim_name() << "'s bprop not defined";
     }
     MS_LOG(DEBUG) << "Begin backpropagate: " << variable->ToString();
-    const auto &fn = variable->ir_function_node();
     // If zeroslike not used in funcgraph, we need replace the zeroslike placeholder with real zeroslike value.
     if (static_cast<bool>(MS_UNLIKELY(PyNativeAlgo::AutoGrad::IsZerosLikeNode(fn->accumulate_dout())))) {
       fn->set_accumulate_dout(PyNativeAlgo::AutoGrad::BuildSpecialNode(
         fn->tape(), variable->out_value(), fn->accumulate_dout()->abstract(), SpecialType::kZerosLikeType));
     }
-    // If register hook by weight, and weight in recompute cell.So, hook will execute, which is not expect.
-    if (!is_run_recompute_) {
+    // If register hook by weight, and weight in recomputed cell.So, hook will execute, which is not expected.
+    if (!is_run_recompute_ || !variable->is_leaf()) {
       fn->set_accumulate_dout(pass_forward_->PassBackwardHook(variable->out_value(), fn->accumulate_dout()));
     }
     // Replace real dout to fake dout, update replace result to eliminate tuplegetitem
@@ -405,7 +409,14 @@ void IrBprop::BackPropagate() {
   MS_LOG(DEBUG) << "End BackPropagate";
 }
 
-OrderedSet<IrVariablePtr>::reverse_iterator IrBprop::GetLastNodeReverseIter() {
+void IrBprop::LeafNodeButHasTensorHook(const IrVariablePtr &variable, const IrFunctionNodePtr &fn) const {
+  if (!variable->is_leaf()) {
+    return;
+  }
+  fn->set_accumulate_dout(pass_forward_->PassBackwardHook(variable->out_value(), fn->accumulate_dout()));
+}
+
+OrderedSet<IrVariablePtr>::reverse_iterator IrBprop::GetLastNodeReverseIter() const {
   for (auto iter = ad_param_->variable_adjoint_set_.rbegin(); iter != ad_param_->variable_adjoint_set_.rend(); ++iter) {
     if (*iter == ad_param_->last_variable_) {
       ad_param_->last_variable_->set_is_need_propagate(true);

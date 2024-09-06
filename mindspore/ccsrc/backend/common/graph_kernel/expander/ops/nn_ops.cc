@@ -105,7 +105,7 @@ REG_EXPANDER_FUNC("SoftmaxBackward").SetBody(BODYFUNC(ib) {
   return {result};
 });
 
-REG_EXPANDER_FUNC("ApplyMomentum").SetBody(BODYFUNC(ib) {
+REG_EXPANDER_FUNC("ApplyMomentum").SetRealOutputIndices({1}).SetBody(BODYFUNC(ib) {
   auto weight = ib->input(kIndex0);
   auto accumulate = ib->input(kIndex1);
   auto lr = ib->input(kIndex2);
@@ -125,7 +125,7 @@ REG_EXPANDER_FUNC("ApplyMomentum").SetBody(BODYFUNC(ib) {
 
 REG_EXPANDER_FUNC("Adam").SetBody(BODYFUNC(ib) {
   // Check Inputs and Attrs
-  if (!CheckAttrs(ib, {"use_nesterov"})) {
+  if (!CheckAttrs(ib, {"use_nesterov"}) || !CheckAllFormatsSame(ib)) {
     return {};
   }
   const auto &var = ib->input(0);
@@ -136,13 +136,22 @@ REG_EXPANDER_FUNC("Adam").SetBody(BODYFUNC(ib) {
   // Expand
   const auto &m = ib->input(1);
   const auto &v = ib->input(2);
-  const auto &beta1_power = ib->input(3);
-  const auto &beta2_power = ib->input(4);
-  const auto &lr = ib->input(5);
-  const auto &beta1 = ib->input(6);
-  const auto &beta2 = ib->input(7);
-  const auto &epsilon = ib->input(8);
+  auto beta1_power = ib->input(3);
+  auto beta2_power = ib->input(4);
+  auto lr = ib->input(5);
+  auto beta1 = ib->input(6);
+  auto beta2 = ib->input(7);
+  auto epsilon = ib->input(8);
   const auto &grad = ib->input(9);
+  if (var->GetDtype() != TypeIdToType(kNumberTypeFloat32)) {
+    auto dtype = var->GetDtype();
+    beta1_power = ib->Cast(beta1_power, dtype);
+    beta2_power = ib->Cast(beta2_power, dtype);
+    lr = ib->Cast(lr, dtype);
+    beta1 = ib->Cast(beta1, dtype);
+    beta2 = ib->Cast(beta2, dtype);
+    epsilon = ib->Cast(epsilon, dtype);
+  }
 
   // calc m_new : m_new = beta1 * m + (1 - beta1) * grad
   auto m_b = ib->Mul(beta1, m);
@@ -203,15 +212,6 @@ REG_EXPANDER_FUNC("DropoutGrad").SetBody(BODYFUNC(ib) {
 });
 
 REG_EXPANDER_FUNC("BiasAdd").SetBody(BODYFUNC(ib) {
-  // Check Inputs
-  auto it = std::find_if(ib->inputs().cbegin(), ib->inputs().cend(), [](auto &input) {
-    return input->GetDtype() != TypeIdToType(kNumberTypeFloat32) &&
-           input->GetDtype() != TypeIdToType(kNumberTypeFloat16);
-  });
-  if (it != std::end(ib->inputs())) {
-    MS_LOG(INFO) << "In BiasAdd, input's dtype must be float16 or float32, But input's type is " << (*it)->GetDtype();
-    return {};
-  }
   // Expand
   auto input_x = ib->input(0);
   auto input_y = ib->input(1);
@@ -239,5 +239,72 @@ REG_EXPANDER_FUNC("BiasAdd").SetBody(BODYFUNC(ib) {
   }
   auto result = ib->Add(input_x, input_y);
   return {result};
+});
+
+REG_EXPANDER_FUNC("RmsNorm").SetBody(BODYFUNC(ib) {
+  auto x = ib->input(kIndex0);
+  auto x_shape = x->GetShape();
+  if (IsDynamicRank(x_shape) || x_shape.empty() || x_shape.back() <= 0) {
+    MS_LOG(DEBUG) << "Skip shape: " << x_shape;
+    return {};
+  }
+  auto gamma = ib->input(kIndex1);
+  auto eps = ib->input(kIndex2);
+
+  auto compute_type = kNumberTypeFloat32;
+  auto x_type = x->GetDtype()->type_id();
+  auto need_cast = x_type != compute_type;
+  if (need_cast) {
+    x = ib->Cast(x, compute_type);
+    gamma = ib->Cast(gamma, compute_type);
+  }
+  auto x2 = ib->Mul(x, x);
+  auto x2_mean = ib->ReduceSum(ib->Mul(x2, ib->Tensor(1.0 / x_shape.back(), x->GetDtype())), ib->Value(ShapeVector{-1}),
+                               ib->Value(true));  // mean square of x
+  auto rstd = ib->Rsqrt(ib->Add(x2_mean, eps));
+  auto x_scale = ib->Mul(x, rstd);
+  auto y = ib->Mul(x_scale, gamma);
+  if (need_cast) {
+    y = ib->Cast(y, x_type);
+  }
+  return {y, rstd};
+});
+
+REG_EXPANDER_FUNC("RmsNormGrad").SetBody(BODYFUNC(ib) {
+  auto x = ib->input(kIndex1);
+  auto x_shape = x->GetShape();
+  if (IsDynamicRank(x_shape) || x_shape.empty() || x_shape.back() <= 0) {
+    MS_LOG(DEBUG) << "Skip shape: " << x_shape;
+    return {};
+  }
+  auto dy = ib->input(kIndex0);
+  auto rstd = ib->input(kIndex2);
+  auto gamma = ib->input(kIndex3);
+
+  auto compute_type = kNumberTypeFloat32;
+  auto x_type = x->GetDtype()->type_id();
+  auto need_cast = x_type != compute_type;
+  if (need_cast) {
+    dy = ib->Cast(dy, compute_type);
+    x = ib->Cast(x, compute_type);
+    gamma = ib->Cast(gamma, compute_type);
+  }
+  ShapeVector reduce_axis;
+  for (int64_t i = 0; i < SizeToLong(x_shape.size()) - 1; ++i) {
+    reduce_axis.push_back(i);
+  }
+  // dgamma
+  auto x_rstd = ib->Mul(x, rstd);
+  auto dgamma = ib->ReduceSum(ib->Mul(dy, x_rstd), ib->Value(reduce_axis), ib->Value(false));
+  // dx
+  auto dy_gamma = ib->Mul(dy, gamma);
+  auto dy_gamma_sum = ib->ReduceSum(ib->Mul(x, dy_gamma), ib->Value(ShapeVector{-1}), ib->Value(true));
+  auto t0 = ib->Mul(ib->Mul(ib->Mul(rstd, rstd), rstd), dy_gamma_sum);
+  auto t1 = ib->Mul(t0, ib->Tensor(-1.0 / x_shape.back(), x->GetDtype()));
+  auto dx = ib->Add(ib->Mul(t1, x), ib->Mul(rstd, dy_gamma));
+  if (need_cast) {
+    dx = ib->Cast(dx, x_type);
+  }
+  return {dx, dgamma};
 });
 }  // namespace mindspore::graphkernel::expander

@@ -29,7 +29,7 @@
 
 namespace mindspore::graphkernel {
 const std::unordered_set<std::string> &ProactiveFallbackExpander::GetFallbackOps() {
-  static const std::unordered_set<std::string> fallback_ops_list_ = {"AddExt", "SubExt"};
+  static const std::unordered_set<std::string> fallback_ops_list_ = {"AddExt", "SubExt", "SumExt"};
   return fallback_ops_list_;
 }
 
@@ -70,8 +70,8 @@ bool ProactiveFallbackExpander::Run(const FuncGraphPtr &func_graph) {
         auto vnode = input->cast<ValueNodePtr>();
         auto value = vnode->value();
         MS_EXCEPTION_IF_NULL(value);
-        if (value->isa<tensor::Tensor>()) {
-          auto tensor = value->cast<tensor::TensorPtr>();
+        if (value->isa<tensor::BaseTensor>()) {
+          auto tensor = value->cast<tensor::BaseTensorPtr>();
           info_builder->SetOutputsFormat(std::vector<std::string>{kOpFormat_DEFAULT});
           info_builder->SetOutputsDeviceType(std::vector<TypeId>{tensor->Dtype()->type_id()});
         } else if (value->isa<Scalar>()) {
@@ -95,7 +95,7 @@ bool ProactiveFallbackExpander::Run(const FuncGraphPtr &func_graph) {
     expander::FallbackIRBuilder ib(prim_name, cnode->func_graph(), func);
     const auto *handle = expander::IRBuilderFactory::Instance().GetBuilder(prim_name);
     if (handle == nullptr) {
-      MS_LOG(EXCEPTION) << "No fallback handle for node: " << cnode->fullname_with_scope();
+      MS_LOG_WITH_NODE(EXCEPTION, cnode) << "No fallback handle for node: " << cnode->fullname_with_scope();
       return false;
     }
     auto output = ib.Run(cnode, *handle);

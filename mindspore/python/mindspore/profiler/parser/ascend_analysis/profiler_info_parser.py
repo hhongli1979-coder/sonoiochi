@@ -93,8 +93,7 @@ class ProfilerInfoParser:
             cls._get_msprof_timestamp(cls._source_prof_path)
             cls._loaded_frequency = True
         start_ns = cls.__get_timestamp(syscnt)
-        start_us = Decimal(start_ns * Constant.NS_TO_US)
-        return start_us
+        return Decimal(start_ns).quantize(Decimal('0.000')) * Decimal(Constant.NS_TO_US).quantize(Decimal('0.000'))
 
     @classmethod
     def _get_msprof_timestamp(cls, source_path):
