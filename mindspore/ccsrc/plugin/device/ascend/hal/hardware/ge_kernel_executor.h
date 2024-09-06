@@ -22,7 +22,6 @@
 #include <string>
 #include <set>
 #include <map>
-#include <utility>
 #include "runtime/hardware/device_context.h"
 #include "runtime/device/memory_manager.h"
 #include "runtime/device/kernel_runtime.h"
@@ -49,7 +48,7 @@ class GeKernelExecutor : public KernelExecutor {
   void CreateKernel(const std::vector<CNodePtr> &nodes) const override;
 
   // Generate 'KernelMod' by operator name.
-  // Note: Only support generate aclnn kernel mod current.
+  // Note: Only support generage aclnn kernel mod current.
   kernel::KernelModPtr CreateKernelMod(const std::string &op_name) const override;
 
   // Adjust kernel graph before run graph, used in Graph Mode.
@@ -59,13 +58,12 @@ class GeKernelExecutor : public KernelExecutor {
   bool LaunchKernel(const CNodePtr &kernel, const std::vector<KernelTensor *> &inputs,
                     const std::vector<KernelTensor *> &workspace, const std::vector<KernelTensor *> &outputs,
                     KernelMod *kernel_mod, void *stream) const override;
-  bool LaunchCallback(CallbackFunc callback_func, size_t stream_id, bool is_block = false) const;
+  bool LaunchCallback(CallbackFunc callback_func, size_t stream_id) const;
 
   // Unify the MindIR, the default behavior uses the common unified MindIR.
   void UnifyMindIR(const KernelGraphPtr &graph) const override;
   void AddMindIRPass(const KernelGraphPtr &graph) const override;
   void OptimizeExecutionOrder(const FuncGraphPtr &graph) const;
-  void AllocGraphFixedMemory() const override;
 
   // Get rank id for distributed training.
   uint32_t GetRankID() const override { return 0; }
@@ -75,8 +73,7 @@ class GeKernelExecutor : public KernelExecutor {
 
  private:
   static void DoSomas(const FuncGraphPtr &graph);
-  static void DoStreamAssign(const KernelGraphPtr &kernel_graph,
-                             const std::vector<std::pair<CNodePtr, CNodePtr>> &sched_events);
+  static void DoStreamAssign(const KernelGraphPtr &kernel_graph);
   // launch
   bool MemoryCopyAsync(const CNodePtr &node, const vector<KernelTensor *> &inputs,
                        const vector<KernelTensor *> &outputs) const;

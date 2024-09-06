@@ -74,7 +74,6 @@ int ReverseV2CpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
   input_shape_ = inputs[kIndex0]->GetShapeVector();
   input_dims_ = SizeToLong(input_shape_.size());
   auto axis_vec = inputs[kIndex1]->GetValueWithCheck<std::vector<int64_t>>();
-  axis_.clear();
   (void)std::transform(axis_vec.begin(), axis_vec.end(), std::inserter(axis_, axis_.begin()),
                        [input_dims = input_dims_](int64_t x) { return x >= 0 ? x : input_dims + x; });
   axis_dims_ = SizeToLong(axis_.size());
@@ -90,12 +89,9 @@ bool ReverseV2CpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inpu
                                          const std::vector<KernelTensor *> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kReverseV2InputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kReverseV2OutputsNum, kernel_name_);
+
   auto input_data = reinterpret_cast<T *>(inputs[0]->device_ptr());
   auto output_data = reinterpret_cast<T *>(outputs[0]->device_ptr());
-  if (input_shape_.empty()) {
-    *output_data = *input_data;
-    return true;
-  }
   int64_t num_element = 1;
   for (int64_t i = 0; i < input_dims_; ++i) {
     num_element *= input_shape_[i];

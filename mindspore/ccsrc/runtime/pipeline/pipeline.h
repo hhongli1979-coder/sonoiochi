@@ -19,7 +19,6 @@
 #include "utils/ms_utils.h"
 #include "include/backend/visible.h"
 #include "runtime/pipeline/async_rqueue.h"
-#include "runtime/pipeline/async_hqueue.h"
 
 namespace mindspore {
 namespace runtime {
@@ -28,14 +27,8 @@ class BACKEND_EXPORT Pipeline {
   static Pipeline &Get();
 
   const AsyncRQueuePtr &frontend_stage() const { return frontend_stage_; }
-  const AsyncRQueuePtr &bprop_stage() const { return bprop_stage_; }
   const AsyncRQueuePtr &backend_stage() const { return backend_stage_; }
   const AsyncRQueuePtr &launch_stage() const { return launch_stage_; }
-  void SetSpin(bool spin);
-
-  void WaitAll();
-  // No need to wait bprop queue finish.
-  void WaitForward();
 
  private:
   Pipeline();
@@ -44,8 +37,6 @@ class BACKEND_EXPORT Pipeline {
 
   // Infer and create output tensor.
   AsyncRQueuePtr frontend_stage_;
-  // Bprop tasks.
-  AsyncRQueuePtr bprop_stage_;
   // Malloc and free.
   AsyncRQueuePtr backend_stage_;
   // Launch kernel.

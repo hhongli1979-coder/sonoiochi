@@ -18,13 +18,12 @@
 #include <memory>
 #include <string>
 
-#include "mindapi/helper.h"
+#include "mindapi/src/helper.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "infer/list_greater.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "infer/tuple_greater.h"
 #include "utils/check_convert_utils.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore {
 namespace ops {

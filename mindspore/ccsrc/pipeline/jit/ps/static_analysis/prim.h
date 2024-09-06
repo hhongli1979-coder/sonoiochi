@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2024 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,7 +29,6 @@
 #include "abstract/ops/primitive_infer_map.h"
 #include "ops/op_def.h"
 #include "ops/ops_frontend_func_impl.h"
-#include "include/common/visible.h"
 
 namespace mindspore {
 namespace abstract {
@@ -208,6 +207,19 @@ class SwitchEvaluator final : public Evaluator {
   }
 };
 
+class SwitchLayerEvaluator final : public Evaluator {
+ public:
+  SwitchLayerEvaluator() : Evaluator("SwitchLayerEvaluator") {}
+  ~SwitchLayerEvaluator() override = default;
+  MS_DECLARE_PARENT(SwitchLayerEvaluator, Evaluator);
+  EvalResultPtr Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
+                    const AnfNodeConfigPtr &out_conf) override;
+
+  EvalResultPtr Eval(AnalysisEnginePtr, const AbstractBasePtrList &, const AnfNodeConfigPtr &) override {
+    MS_LOG(INTERNAL_EXCEPTION) << "Eval() should not be called, Run() method should be called";
+  }
+};
+
 class PrimitiveArgsToInputsEvaluator : public TransitionPrimEvaluator {
  public:
   explicit PrimitiveArgsToInputsEvaluator(const PrimitivePtr primitive)
@@ -297,13 +309,11 @@ bool IsSubtype(const AbstractBasePtr x, const TypePtr model);
 void ClearPrimEvaluatorMap();
 
 py::dict ConvertAbstractToPython(const AbstractBasePtr &abs_base, bool only_convert_value = false);
-ME_EXPORT py::tuple PreparePyInputs(const AbstractBasePtrList &args);
-ME_EXPORT AbstractBasePtr PyInferRes2Abstract(const PrimitivePyPtr &prim_py, const py::dict &output);
+py::tuple PreparePyInputs(const AbstractBasePtrList &args);
+AbstractBasePtr PyInferRes2Abstract(const PrimitivePyPtr &prim_py, const py::dict &output);
 
 // Get the __init__() arguments of the PrimitivePy object.
 AnfNodePtrList GetPrimitiveInitArgs(const PrimitivePyPtr &prim_py, const ops::OpDef *op_def);
-
-bool ValidateArgSpecialType(const std::string &op_name, const AbstractBasePtr &abs, const ops::OpInputArg &op_arg);
 
 // Process the primitive's arguments (such as dtype auto-cast, add argument with default-value...),
 // then generate the primitive CNode and add it to graph.

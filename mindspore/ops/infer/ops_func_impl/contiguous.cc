@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 #include "infer/ops_func_impl/contiguous.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore {
 namespace ops {

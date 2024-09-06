@@ -25,12 +25,12 @@
 #include <string>
 #include <algorithm>
 
-#include "mindspore/ops/op_def/sequence_ops.h"
-#include "mindspore/ops/op_def/other_ops.h"
-#include "mindspore/ops/op_def/nn_optimizer_ops.h"
-#include "mindspore/ops/op_def/nn_ops.h"
-#include "mindspore/ops/op_def/array_ops.h"
-#include "mindspore/ops/op_def/framework_ops.h"
+#include "op_def/sequence_ops.h"
+#include "op_def/other_ops.h"
+#include "op_def/nn_optimizer_ops.h"
+#include "op_def/nn_ops.h"
+#include "op_def/array_ops.h"
+#include "op_def/framework_ops.h"
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
 #include "include/backend/optimizer/helper.h"
@@ -115,12 +115,10 @@ ParamSet FindParamCacheEnable(const FuncGraphPtr &graph) {
   auto parameters = graph->parameters();
   auto params_size = parameters.size();
   for (size_t i = 0; i < params_size; ++i) {
-    if (parameters[i]->isa<Parameter>()) {
-      auto param = parameters[i]->cast<ParameterPtr>();
-      auto param_info = param->param_info();
-      if (param_info && param_info->cache_enable()) {
-        parameter_cache_enable_set.insert(param);
-      }
+    auto param = parameters[i]->cast<ParameterPtr>();
+    auto param_info = param->param_info();
+    if (param_info && param_info->cache_enable()) {
+      parameter_cache_enable_set.insert(param);
     }
   }
   return parameter_cache_enable_set;

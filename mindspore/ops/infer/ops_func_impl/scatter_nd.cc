@@ -18,7 +18,7 @@
 #include <set>
 #include <utility>
 #include <memory>
-#include "mindapi/helper.h"
+#include "mindapi/src/helper.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "utils/check_convert_utils.h"
 
@@ -92,14 +92,8 @@ void ScatterNdCheckShape(const PrimitivePtr &prim, const BaseShapePtr &indices_s
 BaseShapePtr ScatterNdFuncImpl::InferShape(const PrimitivePtr &prim,
                                            const std::vector<AbstractBasePtr> &input_args) const {
   ShapeVector output_shape{};
-  MS_EXCEPTION_IF_NULL(input_args[kInputIndex0]);
-  MS_EXCEPTION_IF_NULL(input_args[kInputIndex0]->GetShape());
   auto indices_shape_base = input_args[kInputIndex0]->GetShape();
-  MS_EXCEPTION_IF_NULL(input_args[kInputIndex1]);
-  MS_EXCEPTION_IF_NULL(input_args[kInputIndex1]->GetShape());
   auto updates_shape_base = input_args[kInputIndex1]->GetShape();
-  MS_EXCEPTION_IF_NULL(input_args[kInputIndex2]);
-  MS_EXCEPTION_IF_NULL(input_args[kInputIndex2]->GetShape());
   auto shape_base = input_args[kInputIndex2]->GetShape();
   const auto &indices_shape = indices_shape_base->GetShapeVector();
   const auto &updates_shape = updates_shape_base->GetShapeVector();
@@ -120,7 +114,7 @@ BaseShapePtr ScatterNdFuncImpl::InferShape(const PrimitivePtr &prim,
       if (shape_tuple.IsValueUnknown(i)) {
         output_shape.emplace_back(abstract::Shape::kShapeDimAny);
       } else {
-        if (shape_tuple[i] <= 0) {
+        if (!(shape_tuple[i] > 0)) {
           MS_EXCEPTION(ValueError) << "For 'ScatterNd', the input [shape] should be a tuple with all positive item. "
                                       "But got: "
                                    << shape_tuple.ToString();
@@ -151,10 +145,8 @@ BaseShapePtr ScatterNdFuncImpl::InferShape(const PrimitivePtr &prim,
 }
 
 TypePtr ScatterNdFuncImpl::InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) const {
-  MS_EXCEPTION_IF_NULL(input_args[kInputIndex1]);
-  MS_EXCEPTION_IF_NULL(input_args[kInputIndex1]->GetType());
   auto dtype = input_args[kInputIndex1]->GetType();
-  return dtype;
+  return dtype->Clone();
 }
 }  // namespace ops
 }  // namespace mindspore

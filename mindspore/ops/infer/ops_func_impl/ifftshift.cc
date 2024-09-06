@@ -17,7 +17,6 @@
 #include "infer/ops_func_impl/ifftshift.h"
 #include "utils/check_convert_utils.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore {
 namespace ops {
@@ -32,7 +31,7 @@ TypePtr IFFTShiftFuncImpl::InferType(const PrimitivePtr &primitive,
                                      const std::vector<AbstractBasePtr> &input_args) const {
   MS_EXCEPTION_IF_NULL(input_args[kIndex0]);
   MS_EXCEPTION_IF_NULL(input_args[kIndex0]->GetType());
-  return input_args[kIndex0]->GetType();
+  return input_args[kIndex0]->GetType()->Clone();
 }
 
 int32_t IFFTShiftFuncImpl::CheckValidation(const PrimitivePtr &primitive,

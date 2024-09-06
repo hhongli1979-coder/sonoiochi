@@ -18,9 +18,9 @@
 
 #include "mindapi/base/shared_ptr.h"
 #include "mindapi/ir/value.h"
-#include "mindapi/helper.h"
+#include "mindapi/src/helper.h"
 #include "mindspore/ops/op_def/array_ops.h"
-#include "mindspore/ops/op_def/op_name.h"
+#include "op_def/op_name.h"
 #include "ops/primitive_c.h"
 #include "utils/log_adapter.h"
 #include "mindapi/ir/type.h"
@@ -66,10 +66,7 @@ void ArgMinFusion::set_output_type(const TypeId output_type) {
 int64_t ArgMinFusion::get_axis() const { return GetValue<int64_t>(GetAttr(kAxis)); }
 
 TypeId ArgMinFusion::get_output_type() const {
-  auto output_type = GetAttr(kOutputType);
-  MS_EXCEPTION_IF_NULL(output_type);
-  auto type_ptr = output_type->cast<api::TensorTypePtr>()->element();
-  MS_EXCEPTION_IF_NULL(type_ptr);
+  auto type_ptr = GetAttr(kOutputType)->cast<api::TensorTypePtr>()->element();
   return type_ptr->type_id();
 }
 }  // namespace ops

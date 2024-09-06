@@ -20,9 +20,9 @@
 #include <utility>
 #include <algorithm>
 
-#include "mindspore/ops/op_def/sequence_ops.h"
-#include "mindspore/ops/op_def/array_ops.h"
-#include "mindspore/ops/op_def/framework_ops.h"
+#include "op_def/sequence_ops.h"
+#include "op_def/array_ops.h"
+#include "op_def/framework_ops.h"
 #include "ir/param_info.h"
 #include "ir/meta_tensor.h"
 #include "include/common/utils/python_adapter.h"
@@ -71,7 +71,6 @@ AnfNodePtr GetRealInput(const AnfNodePtr &input) {
 // The returned boolean vector should be the same order of the inputs, thus its implementation
 // is closely consistent with ExtractShape() in step_parallel.cc
 std::vector<bool> ExtractInputParameterByNode(const CNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node);
   std::vector<bool> is_parameter;
   std::vector<AnfNodePtr> node_inputs{node->inputs()};
   // input is a ValueList or ValueTuple, then all inputs are not parameter.
@@ -203,7 +202,6 @@ std::vector<size_t> ExtractInputElementLength(const CNodePtr &node, std::vector<
   std::vector<size_t> inputs_type_len;
   // extract input element length
   for (auto &input : node_inputs) {
-    MS_EXCEPTION_IF_NULL(input);
     if (HasAbstractMonad(input)) {
       continue;
     }
@@ -228,7 +226,6 @@ std::vector<size_t> ExtractInputElementLength(const CNodePtr &node, std::vector<
 }
 
 std::vector<AnfNodePtr> extra_input_for_ifa(CNodePtr node, std::vector<AnfNodePtr> node_input) {
-  MS_EXCEPTION_IF_NULL(node);
   ValueNodePtr anf_node = node->input(0)->cast<ValueNodePtr>();
   if (!anf_node) {
     return node_input;
@@ -371,7 +368,6 @@ bool FindReshape(const CNodePtr &cnode, mindspore::HashSet<std::string> *op_cach
     return false;
   }
   ValueNodePtr prim_anf_node = cnode->input(0)->cast<ValueNodePtr>();
-  MS_EXCEPTION_IF_NULL(prim_anf_node);
   PrimitivePtr prim = GetValueNode<PrimitivePtr>(prim_anf_node);
   MS_EXCEPTION_IF_NULL(prim);
   if (prim->name() == RESHAPE) {
@@ -401,7 +397,6 @@ bool FindReshapePreNodeCrossParam(const AnfNodePtr &node, OperatorInfoPtr *pre_o
     return true;
   }
   auto temp_node = fg_map.begin()->first->first->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(temp_node);
   auto prev_node = temp_node->input(param_index + 1);
   return FindReshapePreNodeStraCosts(prev_node, pre_operator_info, is_prev_param, out_index, ++curr_depth);
 }
@@ -419,14 +414,11 @@ bool FindReshapePreNodeStraCosts(const AnfNodePtr &node, OperatorInfoPtr *pre_op
     return FindReshapePreNodeCrossParam(node, pre_operator_info, is_prev_param, out_index, curr_depth);
   }
   if (!node->isa<CNode>()) {
-    MS_LOG(WARNING) << "Reshape's previous node found is not a cnode";
     return false;
   }
   CNodePtr cnode = node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(cnode);
   FindPreNodeCrossFuncGraph(&cnode, *out_index);
   if (!IsValueNode<Primitive>(cnode->input(0))) {
-    MS_LOG(WARNING) << "Reshape's previous node doesn't have value";
     return false;
   }
   auto node_op_info = cnode->user_data<OperatorInfo>();
@@ -436,9 +428,7 @@ bool FindReshapePreNodeStraCosts(const AnfNodePtr &node, OperatorInfoPtr *pre_op
     return true;
   }
   ValueNodePtr prim_anf_node = cnode->input(0)->cast<ValueNodePtr>();
-  MS_EXCEPTION_IF_NULL(prim_anf_node);
   PrimitivePtr prim = prim_anf_node->value()->cast<PrimitivePtr>();
-  MS_EXCEPTION_IF_NULL(prim);
   if (prim->name() == prim::kPrimTupleGetItem->name()) {
     *out_index = GetTupleGetItemIndex(cnode);
     // find tuple_get_item's previous node
@@ -506,12 +496,6 @@ void FindReshapeNextNodeStraCosts(const CNodePtr &cnode,
       *is_next_reshape = true;
       continue;
     }
-
-    if (IsPrimitiveCNode(use_apply, prim::kPrimMakeTuple)) {
-      MS_LOG(INFO) << "FindNextLayout prim is MakeTuple, stop searching.";
-      continue;
-    }
-
     ValueNodePtr prim_anf_node = use_apply->input(0)->cast<ValueNodePtr>();
     MS_EXCEPTION_IF_NULL(prim_anf_node);
     PrimitivePtr node_prim = prim_anf_node->value()->cast<PrimitivePtr>();
@@ -532,8 +516,6 @@ void FindReshapeNextNodeStraCosts(const CNodePtr &cnode,
 
     FindReshapeNextNodeStraCosts(use_apply, next_ops_index, is_next_reshape, ++curr_depth);
   }
-
-  return;
 }
 
 void SetUserAttrs(const mindspore::HashMap<std::string, ValuePtr> &origin_prim_attrs, const PrimitivePtr &self_prim) {
@@ -556,7 +538,6 @@ Status TransValueSequeueToVector(const ValuePtr &input_value, std::vector<int64_
     return FAILED;
   }
   ValueSequeuePtr value_seq = input_value->cast<ValueSequeuePtr>();
-  MS_EXCEPTION_IF_NULL(value_seq);
   for (auto &element : value_seq->value()) {
     MS_EXCEPTION_IF_NULL(element);
     if (element->isa<Int64Imm>()) {

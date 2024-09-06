@@ -22,10 +22,10 @@
 #include <utility>
 #include "include/common/utils/utils.h"
 #include "ir/anf.h"
-#include "mindspore/ops/op_def/sequence_ops.h"
-#include "mindspore/ops/op_def/math_ops.h"
-#include "mindspore/ops/op_def/array_ops.h"
-#include "mindspore/ops/op_def/framework_ops.h"
+#include "op_def/sequence_ops.h"
+#include "op_def/math_ops.h"
+#include "op_def/array_ops.h"
+#include "op_def/framework_ops.h"
 #include "include/common/utils/convert_utils.h"
 #include "ir/functor.h"
 #include "ops/primitive_c.h"
@@ -105,6 +105,9 @@ PrimitivePtr Emitter::NewPrimitive(const std::string &op_name, const DAttr &attr
   PrimitivePtr prim = nullptr;
   if (mindspore::ops::IsPrimitiveFunction(op_name)) {
     prim = std::make_shared<Primitive>(op_name);
+    if (!attrs.empty()) {
+      prim->SetAttrs(attrs);
+    }
   } else {
     auto &func = Emitter::primc_func_cache()[op_name];
     if (func == nullptr) {
@@ -236,10 +239,10 @@ NodePtr Emitter::Tile(const NodePtr &node, const NodePtr &dims) {
 }
 
 NodePtr Emitter::BroadcastTo(const NodePtr &x, const NodePtr &y) {
-  // y must be NodePtr of Tensor
   if (IsDynamic(x->shape()) || IsDynamic(y->shape())) {
     return Emit("BroadcastTo", {x, Shape(y)});
   }
+
   return x->shape() == y->shape() ? x : Emit("BroadcastTo", {x, Shape(y)});
 }
 
@@ -434,7 +437,7 @@ NodePtr Emitter::SumExt(const NodePtr &input, const NodePtr &axis, const NodePtr
   auto dtype = Value(static_cast<int64_t>(input_dtype_id));
   MS_EXCEPTION_IF_NULL(dtype);
 
-  return SumExt(input, axis, keep_dims, dtype);
+  return Emit("SumExt", {input, axis, keep_dims, dtype});
 }
 
 NodePtr Emitter::Gather(const NodePtr &params, const NodePtr &indices, const NodePtr &axis, int64_t batch_dims) {

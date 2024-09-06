@@ -29,14 +29,13 @@
 #include "ir/dtype/number.h"
 #include "ir/primitive.h"
 #include "ir/value.h"
-#include "mindapi/helper.h"
+#include "mindapi/src/helper.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "ops/primitive_c.h"
 #include "utils/check_convert_utils.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore {
 namespace ops {

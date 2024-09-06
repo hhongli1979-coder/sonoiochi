@@ -35,12 +35,12 @@
 #include "frontend/parallel/step_parallel_utils.h"
 #include "ir/anf.h"
 #include "ir/graph_utils.h"
-#include "mindspore/ops/op_def/other_ops.h"
-#include "mindspore/ops/op_def/array_ops.h"
-#include "mindspore/ops/op_def/framework_ops.h"
+#include "op_def/other_ops.h"
+#include "op_def/array_ops.h"
+#include "op_def/framework_ops.h"
 #include "include/common/utils/comm_manager.h"
 #include "utils/ms_context.h"
-#include "frontend/parallel/parallel_node_check.h"
+#include "utils/parallel_node_check.h"
 
 namespace mindspore {
 namespace parallel {

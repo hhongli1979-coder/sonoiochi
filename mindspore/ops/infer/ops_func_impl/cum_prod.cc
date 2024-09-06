@@ -19,7 +19,6 @@
 #include "utils/check_convert_utils.h"
 #include "ops/ops_frontend_func_impl.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore {
 namespace ops {
@@ -35,7 +34,9 @@ BaseShapePtr CumProdFuncImpl::InferShape(const PrimitivePtr &primitive,
   }
   auto rank = SizeToLong(x_shape_vec.size());
   (void)CheckAndConvertUtils::CheckInteger("rank of 'x'", rank, kGreaterThan, 0, primitive->name());
-  auto axis = input_args[kIndex1]->GetValue();
+  auto axis_ptr = input_args[kIndex1];
+  MS_EXCEPTION_IF_NULL(axis_ptr);
+  auto axis = axis_ptr->GetValue();
   auto axis_opt = GetScalarValue<int64_t>(axis);
   if (axis_opt.has_value()) {
     auto axis_value = axis_opt.value();
@@ -48,7 +49,8 @@ BaseShapePtr CumProdFuncImpl::InferShape(const PrimitivePtr &primitive,
 
 TypePtr CumProdFuncImpl::InferType(const PrimitivePtr &primitive,
                                    const std::vector<AbstractBasePtr> &input_args) const {
-  return input_args[kInputIndex0]->GetType();
+  auto x_type = input_args[kInputIndex0]->GetType();
+  return x_type->Clone();
 }
 
 class OPS_API CumProdFrontendFuncImpl : public OpFrontendFuncImpl {

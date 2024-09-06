@@ -20,7 +20,6 @@
 #include "utils/check_convert_utils.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "ops/ops_func_impl/simple_infer.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore {
 namespace ops {
@@ -58,6 +57,9 @@ size_t CalCrossDimFromDefaultValue(const ShapeVector &input_shape, const ShapeVe
 
 BaseShapePtr CrossFuncImpl::InferShape(const PrimitivePtr &primitive,
                                        const std::vector<AbstractBasePtr> &input_args) const {
+  for (const auto &item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
   auto input_shape_ptr = input_args[kInputIndex0]->GetShape();
   auto other_shape_ptr = input_args[kInputIndex1]->GetShape();
   // support dynamic rank
@@ -78,6 +80,7 @@ BaseShapePtr CrossFuncImpl::InferShape(const PrimitivePtr &primitive,
 }
 
 TypePtr CrossFuncImpl::InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
+  MS_EXCEPTION_IF_NULL(input_args[kIndex0]);
   auto input_type = input_args[kIndex0]->GetType();
   return input_type;
 }

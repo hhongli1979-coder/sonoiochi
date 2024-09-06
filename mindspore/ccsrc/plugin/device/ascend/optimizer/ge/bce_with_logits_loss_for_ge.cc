@@ -18,12 +18,12 @@
 #include <memory>
 #include <unordered_map>
 #include <unordered_set>
-#include "mindspore/ops/op_def/array_ops.h"
+#include "op_def/array_ops.h"
 #include "include/common/utils/anfalgo.h"
 #include "ops_utils/op_utils.h"
-#include "mindspore/ops/op_def/auto_generate/gen_ops_name.h"
+#include "op_def/auto_generate/gen_ops_name.h"
 #include "include/backend/anf_runtime_algorithm.h"
-#include "mindspore/ops/op_def/nn_ops.h"
+#include "op_def/nn_ops.h"
 
 namespace mindspore {
 namespace opt {

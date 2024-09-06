@@ -12,13 +12,15 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-import mindspore.context as context
+from tests.mark_utils import arg_mark
+
 import numpy as np
+import pytest
 
 import mindspore as ms
 from mindspore import Tensor
+import mindspore.context as context
 from mindspore.ops import operations as P
-from tests.mark_utils import arg_mark
 
 
 def test_int_tensor_api():
@@ -34,8 +36,7 @@ def test_int_tensor_api():
     assert dtype_op(output) == ms.int32
 
 
-@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_int_tensor_api_modes():
     """
     Feature: test int tensor API for different modes.

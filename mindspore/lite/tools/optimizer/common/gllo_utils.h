@@ -43,7 +43,6 @@ namespace opt {
 constexpr auto kInferDone = "infer_done";
 // used for control_flow op(while and if), which corresponding value is a boolean vec.
 constexpr auto kInferFlags = "infer_flags";
-inline constexpr int kInputIndexZero = 0;
 inline constexpr int kInputIndexOne = 1;
 inline constexpr int kInputIndexTwo = 2;
 inline constexpr int kInputIndexThree = 3;
@@ -141,10 +140,6 @@ ParameterPtr BuildFloat16VecParameterNode(const FuncGraphPtr &func_graph, const 
                                           const std::string &node_name);
 
 ParameterPtr BuildFloatVec2DParameterNode(const FuncGraphPtr &func_graph, const std::vector<std::vector<float>> &data,
-                                          const std::string &node_name);
-
-ParameterPtr BuildFloatVec3DParameterNode(const FuncGraphPtr &func_graph,
-                                          const std::vector<std::vector<std::vector<float>>> &data,
                                           const std::string &node_name);
 
 CNodePtr GenTransposeNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_node, const std::vector<int> &perm,

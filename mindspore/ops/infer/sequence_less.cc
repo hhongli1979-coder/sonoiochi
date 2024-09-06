@@ -16,14 +16,13 @@
 #include <algorithm>
 #include <memory>
 #include <string>
-#include "mindapi/helper.h"
+#include "mindapi/src/helper.h"
 #include "infer/list_le.h"
 #include "infer/list_lt.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "infer/tuple_le.h"
 #include "infer/tuple_lt.h"
 #include "utils/check_convert_utils.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore {
 namespace ops {

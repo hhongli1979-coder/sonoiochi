@@ -12,15 +12,17 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+from tests.mark_utils import arg_mark
+
+import numpy as np
+import pytest
+
 import mindspore.context as context
 import mindspore.nn as nn
-import numpy as np
+from mindspore import Tensor
 from mindspore.common.parameter import ParameterTuple
 from mindspore.ops.composite import GradOperation
 from mindspore.ops.operations import nn_ops as ops
-
-from mindspore import Tensor
-from tests.mark_utils import arg_mark
 
 
 class Dense(nn.Cell):
@@ -43,8 +45,7 @@ class DenseGrad(nn.Cell):
         return self.grad(self.network, self.params)(*inputs)
 
 
-@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_1d_forward():
     """
     Feature: Test dense 1d.
@@ -83,8 +84,7 @@ def test_1d_forward():
     assert np.abs(out_ms - out_np).mean() < error
 
 
-@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_3d_forward():
     """
     Feature: Test dense 3d forward.
@@ -123,8 +123,7 @@ def test_3d_forward():
     assert np.abs(out_ms - out_np).mean() < error
 
 
-@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_1d_backward():
     """
     Feature: Test dense 1d backward.
@@ -182,8 +181,7 @@ def test_1d_backward():
     assert np.abs(db_ms - db_np).mean() < error
 
 
-@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_3d_backward():
     """
     Feature: Test dense 3d backward.
@@ -241,8 +239,7 @@ def test_3d_backward():
     assert np.abs(db_ms - db_np).mean() < error
 
 
-@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_1d_complex64_backward():
     """
     Feature: Test dense 1d complex64 backward.
@@ -277,8 +274,7 @@ def test_1d_complex64_backward():
     assert np.abs(db_ms - db_np).mean() < error
 
 
-@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_2d_complex128_backward():
     """
     Feature: Test dense 2d complex128 backward.
@@ -313,8 +309,7 @@ def test_2d_complex128_backward():
     assert np.abs(db_ms - db_np).mean() < error
 
 
-@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_2d_dtypes_forward():
     """
     Feature: Test dense 2d dtypes forward.

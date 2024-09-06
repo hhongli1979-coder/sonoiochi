@@ -16,7 +16,7 @@
 
 #include "infer/ops_func_impl/eltwise_op.h"
 #include <vector>
-#include "mindspore/ops/op_def/op_name.h"
+#include "op_def/op_name.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "utils/check_convert_utils.h"
 
@@ -41,7 +41,8 @@ BaseShapePtr EltwiseOpFuncImpl::InferShapeWithCheck(const PrimitivePtr &primitiv
 
 TypePtr EltwiseOpFuncImpl::InferType(const PrimitivePtr &primitive,
                                      const std::vector<AbstractBasePtr> &input_args) const {
-  return input_args[kInputIndex0]->GetType();
+  auto input_type = input_args[kInputIndex0]->GetType();
+  return input_type->Clone();
 }
 
 ShapeArray EltwiseOpFuncImpl::InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {

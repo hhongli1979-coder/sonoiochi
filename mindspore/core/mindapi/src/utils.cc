@@ -15,7 +15,7 @@
  */
 
 #include "mindapi/ir/utils.h"
-#include "mindapi/helper.h"
+#include "mindapi/src/helper.h"
 #include "ir/anf.h"
 #include "ir/value.h"
 #include "ir/func_graph_cloner.h"

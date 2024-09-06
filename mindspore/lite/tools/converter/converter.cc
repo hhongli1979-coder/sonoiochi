@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2024 Huawei Technologies Co., Ltd
+ * Copyright 2020-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -89,7 +89,6 @@ constexpr auto kEncryption = "encryption";
 constexpr auto kInputDataType = "inputDataType";
 constexpr auto kOutputDataType = "outputDataType";
 constexpr auto kInfer = "infer";
-constexpr size_t kMaxDimNum = 128;
 std::map<std::string, FmkType> StrToEnumFmkTypeMap = {
   {"CAFFE", FmkType::kFmkTypeCaffe},  {"MINDIR", FmkType::kFmkTypeMs}, {"TFLITE", FmkType::kFmkTypeTflite},
   {"ONNX", FmkType::kFmkTypeOnnx},    {"TF", FmkType::kFmkTypeTf},     {"PYTORCH", FmkType::kFmkTypePytorch},
@@ -197,17 +196,17 @@ int InitModelInputShape(const std::string &value, const std::shared_ptr<Converte
       name += ":" + string_split[i];
     }
     if (name.empty()) {
-      MS_LOG(ERROR) << "input tensor name is empty!";
+      MS_LOG(ERROR) << "input tensor name is empty";
       return lite::RET_INPUT_PARAM_INVALID;
     }
     auto dim_strs = string_split[string_split.size() - 1];
     if (dim_strs.empty()) {
-      MS_LOG(ERROR) << "input tensor dim string is empty!";
+      MS_LOG(ERROR) << "input tensor dim string is empty";
       return lite::RET_INPUT_PARAM_INVALID;
     }
     auto dims = lite::StrSplit(dim_strs, std::string(","));
     if (dims.empty()) {
-      MS_LOG(ERROR) << "input tensor dim is empty!";
+      MS_LOG(ERROR) << "input tensor dim is empty";
       return lite::RET_INPUT_PARAM_INVALID;
     }
     for (const auto &dim : dims) {
@@ -430,7 +429,7 @@ int ConverterImpl::InitConfigParam(const std::shared_ptr<ConverterPara> &param,
     ret = config_parser.ParseConfigParam(&param->config_param);
   }
   if (ret != RET_OK || parse_map_ret != RET_OK) {
-    MS_LOG(ERROR) << "Parse config param failed!";
+    MS_LOG(ERROR) << "Parse config param failed.";
     return ret;
   }
   ret = ParseParam(&config_parser, param, model_param_infos, maps);
@@ -1008,17 +1007,6 @@ int ConverterImpl::UnifyInputShape(const std::shared_ptr<ConverterPara> &param) 
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ParseStringInputShape failed! ret:" << ret << "!";
     return ret;
-  }
-  if (ShapeMapIsDynamicShape(input_shape_config)) {
-    size_t dim_num = 0;
-    for (auto &shape : input_shape_config) {
-      dim_num += shape.second.size();
-    }
-    if (dim_num > kMaxDimNum) {
-      MS_LOG(ERROR) << "The dynamic dim model supports a maximum total winput shape of 128! Current num:" << dim_num
-                    << "!";
-      return RET_ERROR;
-    }
   }
   if (!input_shape_param.empty() && !input_shape_config.empty()) {
     bool compare_res = CompareInputShape(input_shape_param, input_shape_config);

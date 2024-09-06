@@ -20,7 +20,8 @@
 #include <memory>
 #include <algorithm>
 #include <string>
-#include "ir/core_ops_primitive.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "ir/func_graph.h"
 #include "abstract/abstract_function.h"
 #include "abstract/abstract_value.h"

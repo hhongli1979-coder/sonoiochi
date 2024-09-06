@@ -17,7 +17,6 @@
 #include "include/common/utils/utils.h"
 #include "utils/ms_context.h"
 #include "frontend/expander/bprop/common_utils.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore::expander::bprop {
 REG_BPROP_BUILDERS_BEGIN(GradQuantOps)

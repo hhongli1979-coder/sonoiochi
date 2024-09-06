@@ -21,12 +21,11 @@
 #include <set>
 #include "infer/scalar_graph_holder.h"
 #include "abstract/ops/primitive_infer_map.h"
-#include "mindspore/ops/op_def/array_ops.h"
-#include "mindspore/ops/op_def/op_name.h"
+#include "op_def/array_ops.h"
+#include "op_def/op_name.h"
 #include "utils/check_convert_utils.h"
 #include "ops/primitive_c.h"
-#include "mindapi/helper.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {

@@ -15,7 +15,6 @@
  */
 #include "mindspore/ops/infer/symbol_ops_impl/common.h"
 #include "mindspore/ops/infer/symbol_ops_impl/scalar_add.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore {
 namespace symshape {
@@ -40,8 +39,9 @@ SymbolPtr PadV3::Eval() {
     return GenVList();
   }
   if (padding->size() % kNum2 != 0 || padding->size() > input->size() * kNum2) {
-    MS_LOG(INTERNAL_EXCEPTION) << "For 'PadV3', the padding size should be even number and less-equal to "
-                               << (input->size() * kNum2) << ", but got " << padding->size();
+    MS_LOG(INFO) << "For 'PadV3', the padding size should be even number and less-equal to " << (input->size() * kNum2)
+                 << ", but got " << padding->size();
+    return nullptr;
   }
   DoNotEvalOnRun();
 

@@ -13,19 +13,13 @@
 # limitations under the License.
 # ============================================================================
 """Test call class to create instance"""
-import sys  
-import pytest 
+import pytest
 from mindspore import Tensor
 from mindspore import context
 from mindspore.common.api import jit
 from ..share.utils import match_array, assert_executed_by_graph_mode
 from tests.mark_utils import arg_mark
 
-@pytest.fixture(autouse=True)  
-def skip_if_python_version_too_high():  
-    if sys.version_info >= (3, 11):  
-        pytest.skip("Skipping tests on Python 3.11 and higher.") 
-        
 cfg = {
     "compile_by_trace": True,
 }
@@ -45,7 +39,9 @@ def test_create_tensor():
     context.set_context(mode=context.PYNATIVE_MODE)
 
     expect = fn()
-    actual = jit(fn, mode="PIJit", jit_config=cfg)()
+
+    jit(fn, mode="PIJit", jit_config=cfg)
+    actual = fn()
 
     match_array(actual.asnumpy(), expect.asnumpy())
     assert_executed_by_graph_mode(fn)
@@ -66,7 +62,9 @@ def test_create_tensor_list():
     context.set_context(mode=context.PYNATIVE_MODE)
 
     expect = fn()
-    actual = jit(fn, mode="PIJit", jit_config=cfg)()
+
+    jit(fn, mode="PIJit", jit_config=cfg)
+    actual = fn()
 
     assert isinstance(actual, list)
     assert len(actual) == 2

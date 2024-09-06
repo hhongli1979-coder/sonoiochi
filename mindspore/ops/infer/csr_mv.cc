@@ -26,13 +26,12 @@
 #include "ir/anf.h"
 #include "ir/primitive.h"
 #include "mindapi/base/shape_vector.h"
-#include "mindapi/helper.h"
+#include "mindapi/src/helper.h"
 #include "mindspore/ops/op_def/sparse_ops.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "ops/primitive_c.h"
 #include "utils/anf_utils.h"
 #include "utils/log_adapter.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore {
 namespace ops {

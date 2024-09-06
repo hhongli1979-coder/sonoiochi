@@ -19,13 +19,12 @@
 #include <sstream>
 #include "infer/prompt_flash_attention.h"
 #include "abstract/ops/primitive_infer_map.h"
-#include "mindspore/ops/op_def/nn_ops.h"
+#include "op_def/nn_ops.h"
 #include "utils/check_convert_utils.h"
 #include "utils/shape_utils.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "ops/primitive_c.h"
-#include "mindapi/helper.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {

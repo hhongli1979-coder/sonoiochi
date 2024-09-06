@@ -18,10 +18,9 @@
 #include <memory>
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "ir/dtype.h"
-#include "mindspore/ops/op_def/op_name.h"
+#include "op_def/op_name.h"
 #include "utils/check_convert_utils.h"
 #include "ops/ops_func_impl/simple_infer.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore {
 namespace ops {
@@ -31,6 +30,7 @@ BaseShapePtr CastFuncImpl::InferShape(const PrimitivePtr &primitive,
 }
 
 TypePtr CastFuncImpl::InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
+  MS_EXCEPTION_IF_NULL(primitive);
   const auto prim_name = primitive->name();
   (void)CheckAndConvertUtils::CheckTypeValid("x", input_args[kIndex0]->GetType(),
                                              common_valid_types_with_complex_and_bool, prim_name);

@@ -24,9 +24,9 @@
 #include "include/common/utils/parallel_context.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
-#include "mindspore/ops/op_def/sequence_ops.h"
-#include "mindspore/ops/op_def/other_ops.h"
-#include "mindspore/ops/op_def/framework_ops.h"
+#include "op_def/sequence_ops.h"
+#include "op_def/other_ops.h"
+#include "op_def/framework_ops.h"
 #include "utils/ms_context.h"
 
 namespace mindspore::opt {
@@ -46,6 +46,7 @@ bool IsCommOps(const AnfNodePtr &node) {
                                                      prim::kPrimReduceScatter,
                                                      prim::kPrimAlltoAll,
                                                      prim::kPrimAllSwap,
+                                                     prim::kPrimAllToAllv,
                                                      prim::kPrimNeighborExchange,
                                                      prim::kPrimNeighborExchangeV2,
                                                      prim::kPrimNeighborExchangeV2Grad,
@@ -328,6 +329,10 @@ void ProcessSendRecvForGE(const FuncGraphPtr &graph) {
   if (!is_enable_ge || no_cell_reuse) {
     return;
   }
+  if (context->IsKByKExecutorMode()) {
+    AddAllGatherRecvDepend(graph);
+    return;
+  }
   auto parallel_context = parallel::ParallelContext::GetInstance();
   MS_EXCEPTION_IF_NULL(parallel_context);
   auto stages = parallel_context->pipeline_stage_split_num();
@@ -378,11 +383,6 @@ void ProcessSendRecvForGE(const FuncGraphPtr &graph) {
     }
   }
 
-  if (context->IsKByKExecutorMode()) {
-    return;
-  }
-  if (common::IsDisableRuntimeConfig(common::kRuntimeGeKernel)) {
-    ProcessSpecialNodes(graph, all_nodes, send_cnt);
-  }
+  ProcessSpecialNodes(graph, all_nodes, send_cnt);
 }
 }  // namespace mindspore::opt

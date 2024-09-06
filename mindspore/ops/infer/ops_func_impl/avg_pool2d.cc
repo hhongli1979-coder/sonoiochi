@@ -23,14 +23,13 @@
 #include <utility>
 
 #include "ir/dtype/number.h"
-#include "mindspore/ops/op_def/auto_generate/gen_ops_name.h"
-#include "mindspore/ops/op_def/op_name.h"
+#include "op_def/auto_generate/gen_ops_name.h"
+#include "op_def/op_name.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "mindapi/base/types.h"
 #include "utils/check_convert_utils.h"
 #include "utils/convert_utils_base.h"
 #include "ops/ops_func_impl/simple_infer.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore {
 namespace ops {

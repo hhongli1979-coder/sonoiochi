@@ -17,7 +17,6 @@
 #include "infer/ops_func_impl/floor_mod.h"
 #include "utils/check_convert_utils.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore {
 namespace ops {
@@ -67,7 +66,7 @@ TypePtr FloorModFuncImpl::InferType(const PrimitivePtr &primitive,
     }
   }
 
-  return type_x;
+  return type_x->Clone();
 }
 }  // namespace ops
 }  // namespace mindspore

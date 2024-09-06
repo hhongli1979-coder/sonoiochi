@@ -14,6 +14,7 @@
 # ============================================================================
 import os
 import shutil
+import csv
 from tests.mark_utils import arg_mark
 
 
@@ -38,7 +39,7 @@ class CheckProfilerFiles:
         self.device_target = device_target
         if device_target == "Ascend":
             self._check_d_profiling_file()
-            self._check_host_profiling_file(profile_framework=profile_framework)
+        self._check_host_profiling_file(profile_framework=profile_framework)
 
     def _check_d_profiling_file(self):
         """Check Ascend profiling file."""
@@ -54,11 +55,24 @@ class CheckProfilerFiles:
             assert os.path.isfile(result_file)
 
     def _check_host_profiling_file(self, profile_framework='all'):
-        dataset_csv = os.path.join(self.profiler_path, f'dataset_{self.rank_id}.csv')
+        host_dir = os.path.join(self.profiler_path, 'host_info')
+        if profile_framework is None:
+            assert not os.path.exists(host_dir)
+            return
+        timeline_file = os.path.join(host_dir, f'timeline_{self.rank_id}.json')
         if profile_framework in ['all', 'time']:
-            assert os.path.isfile(dataset_csv)
+            assert os.path.isfile(timeline_file)
         else:
-            assert not os.path.exists(dataset_csv)
+            assert not os.path.exists(timeline_file)
+        csv_file = os.path.join(host_dir, f'host_info_{self.rank_id}.csv')
+        assert os.path.isfile(csv_file)
+        with open(csv_file, 'r') as f:
+            f_reader = csv.reader(f)
+            header = next(f_reader)
+            assert header == ['tid', 'pid', 'parent_pid', 'module_name', 'event', 'stage', 'level', 'start_end',
+                              'custom_info', 'memory_usage(kB)', 'time_stamp(us)']
+            for row in f_reader:
+                assert len(row) == 11
 
 
 class TestProfilerAsyncAnalysis:

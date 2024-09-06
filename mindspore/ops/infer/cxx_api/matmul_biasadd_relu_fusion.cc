@@ -15,10 +15,9 @@
  */
 
 #include "infer/cxx_api/matmul_biasadd_relu_fusion.h"
-#include "mindapi/helper.h"
+#include "mindapi/src/helper.h"
 #include "ops/primitive_c.h"
 #include "utils/log_adapter.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore {
 namespace ops {

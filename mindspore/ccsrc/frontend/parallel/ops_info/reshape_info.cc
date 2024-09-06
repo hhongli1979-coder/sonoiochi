@@ -415,12 +415,7 @@ Status ReshapeInfo::ComputeReplaceOp() {
     TensorRedistributionPtr tensor_redistribution =
       this->CreateReshapeTensorRedistribution(!is_generating_costs_, true);
     tensor_redistribution->SetPreAndNextCNode(reshape_input, this->cnode_);
-    Shape output_tensor_shape = this->output_layout_.tensor_shape().array();
-
-    bool is_multi_dynamic_reshape =
-      this->input_layout_.tensor_shape().array().size() != this->output_layout_.tensor_shape().array().size() &&
-      std::count(output_tensor_shape.begin(), output_tensor_shape.end(), -1) > 1;
-    if (tensor_redistribution->Init(input_layout_, output_layout_, dev_list, is_multi_dynamic_reshape) == FAILED) {
+    if (tensor_redistribution->Init(input_layout_, output_layout_, dev_list) == FAILED) {
       if (is_generating_costs_) {
         MS_LOG(DEBUG) << name_ << ": tensor_redistribution init failed.";
       } else {
@@ -432,7 +427,9 @@ Status ReshapeInfo::ComputeReplaceOp() {
     MS_LOG(DEBUG) << name_ << ": output " << output_layout_.ToString();
     MS_LOG(DEBUG) << name_ << ": dev_list " << dev_list.size();
     RedistributionOpListPtr redistribution_oplist_ptr;
-    if (is_multi_dynamic_reshape) {
+    Shape output_tensor_shape = this->output_layout_.tensor_shape().array();
+    if (this->input_layout_.tensor_shape().array().size() != this->output_layout_.tensor_shape().array().size() &&
+        std::count(output_tensor_shape.begin(), output_tensor_shape.end(), -1) > 1) {
       // If only one axis is sharded, and it's const axis, use past solution.
       if (SpecialPatternInTransformer(this->input_layout_, this->output_layout_)) {
         MS_LOG(INFO) << "Match special pattern in transformer.";
@@ -456,7 +453,7 @@ Status ReshapeInfo::ComputeReplaceOp() {
       tensor_redistribution->set_original_reshape_shape(nullptr);
       redistribution_oplist_ptr = tensor_redistribution->InferTensorRedistributionOperatorList();
     }
-    if (!is_generating_costs_ && !is_multi_dynamic_reshape && !tensor_redistribution->IsAssembledStaticShape()) {
+    if (!is_generating_costs_ && !tensor_redistribution->IsAssembledStaticShape()) {
       redistribution_oplist_ptr = TensorTransform::GetInstance()->OptimizeTensorRedistributionOperatorList(
         redistribution_oplist_ptr, tensor_redistribution->input_shape());
     }
@@ -593,8 +590,7 @@ Status ReshapeInfo::InferTensorInfo() {
     return SUCCESS;
   }
 
-  TensorLayouts inputs_layout;
-  TensorLayouts outputs_layout;
+  TensorLayouts inputs_layout, outputs_layout;
   if (InferTensorLayout(&inputs_layout, &outputs_layout) != SUCCESS) {
     return FAILED;
   }
@@ -837,8 +833,7 @@ int64_t ReshapeInfo::GetSWCIndexByOutputLayoutWithZeroComm(const TensorLayout &o
     }
   }
   if (index_computation.empty()) {
-    MS_LOG(WARNING) << "There is no available strategy for zero communication cost for reshape: " << name()
-                    << ", which may cause error.";
+    MS_LOG(WARNING) << "There in no available strategy for zero communication cost for reshape: " << name();
     return -1;
   }
   if (index_computation.size() > 1) {
@@ -859,8 +854,7 @@ int64_t ReshapeInfo::GetSWCIndexByOutputLayoutWithMiniComm(const TensorLayout &o
     }
   }
   if (index_comm.empty()) {
-    MS_LOG(WARNING) << "There is no available strategy for zero communication cost for reshape: " << name()
-                    << ", which may cause error.";
+    MS_LOG(ERROR) << "There in no available strategy for zero communication cost for reshape: " << name();
     return -1;
   }
   if (index_comm.size() > 1) {
@@ -882,8 +876,7 @@ int64_t ReshapeInfo::GetSWCIndexByInputLayoutWithZeroComm(const TensorLayout &in
     }
   }
   if (index_computation.empty()) {
-    MS_LOG(WARNING) << "There is no available strategy for zero communication cost for reshape: " << name()
-                    << ", which may cause error.";
+    MS_LOG(WARNING) << "There in no available strategy for zero communication cost for reshape: " << name();
     return -1;
   }
   if (index_computation.size() > 1) {
@@ -904,8 +897,7 @@ int64_t ReshapeInfo::GetSWCIndexByInputLayoutWithMiniComm(const TensorLayout &in
     }
   }
   if (index_comm.empty()) {
-    MS_LOG(WARNING) << "There is no available strategy for zero communication cost for reshape: " << name()
-                    << ", which may cause error.";
+    MS_LOG(ERROR) << "There in no available strategy for zero communication cost for reshape: " << name();
     return -1;
   }
   if (index_comm.size() > 1) {

@@ -21,7 +21,6 @@ namespace mindspore {
 namespace symshape {
 namespace ops {
 void InferShapeOp::SetPositive(const ListSymbol *list) {
-  MS_EXCEPTION_IF_NULL(list);
   for (auto &s : list->symbols()) {
     auto list_s = s->as_noexcept<ListSymbol>();
     if (list_s != nullptr) {
@@ -29,7 +28,9 @@ void InferShapeOp::SetPositive(const ListSymbol *list) {
     } else {
       auto int_s = s->as_noexcept<IntSymbol>();
       MS_EXCEPTION_IF_NULL(int_s);
-      int_s->SetPositive();
+      if (!int_s->is_positive()) {
+        int_s->SetRangeMin(1);
+      }
     }
   }
 }
@@ -46,11 +47,12 @@ SymbolPtr TransValueToShape(OperationBuilder *b) {
 }
 
 template <typename OP>
-void Accumulate(const SymbolPtrList &symbols, const OperationEmitter &e, SymbolPtr *out_var, int64_t *out_const) {
+SymbolPtr Accumulate(const SymbolPtrList &symbols, const OperationEmitter &e) {
   SymbolPtr vars = nullptr;
   int64_t constv = std::is_same_v<OP, ScalarAdd> ? 0 : 1;
   for (size_t i = 0; i < symbols.size(); i++) {
     auto s = symbols[i]->as_sptr<IntSymbol>();
+    MS_EXCEPTION_IF_NULL(s);
     if (s->HasData()) {
       if (std::is_same_v<OP, ScalarAdd>) {
         constv += s->value();
@@ -63,15 +65,13 @@ void Accumulate(const SymbolPtrList &symbols, const OperationEmitter &e, SymbolP
       vars = e.Emit(std::make_shared<OP>(vars, s));
     }
   }
-  if (out_const != nullptr) {
-    *out_const = constv;
+  if (vars == nullptr) {
+    return IntSymbol::Make(constv);
   }
-  if (out_var != nullptr) {
-    *out_var = vars;
-  }
+  return e.Emit(std::make_shared<OP>(vars, IntSymbol::Make(constv)));
 }
-template void Accumulate<ScalarAdd>(const SymbolPtrList &, const OperationEmitter &, SymbolPtr *, int64_t *);
-template void Accumulate<ScalarMul>(const SymbolPtrList &, const OperationEmitter &, SymbolPtr *, int64_t *);
+template SymbolPtr Accumulate<ScalarAdd>(const SymbolPtrList &, const OperationEmitter &);
+template SymbolPtr Accumulate<ScalarMul>(const SymbolPtrList &, const OperationEmitter &);
 }  // namespace ops
 }  // namespace symshape
 }  // namespace mindspore

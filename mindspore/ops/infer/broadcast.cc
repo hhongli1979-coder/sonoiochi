@@ -17,7 +17,7 @@
 #include "infer/broadcast.h"
 #include <set>
 #include "mindapi/ir/value.h"
-#include "mindspore/ops/op_def/op_name.h"
+#include "op_def/op_name.h"
 #include "ops/primitive_c.h"
 #include "utils/check_convert_utils.h"
 #include "utils/log_adapter.h"
@@ -30,9 +30,9 @@
 #include "ir/primitive.h"
 #include "mindapi/base/shape_vector.h"
 #include "mindapi/base/shared_ptr.h"
-#include "mindapi/helper.h"
+#include "mindapi/src/helper.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
-#include "mindspore/ops/op_def/array_ops.h"
+#include "op_def/array_ops.h"
 #include "utils/ms_context.h"
 
 namespace mindspore {

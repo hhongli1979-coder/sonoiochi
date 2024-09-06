@@ -434,8 +434,8 @@ class ReLU(Cell):
         super(ReLU, self).__init__()
         self.relu = P.ReLU()
 
-    def construct(self, input):
-        return self.relu(input)
+    def construct(self, x):
+        return self.relu(x)
 
 
 class ReLU6(Cell):
@@ -1166,7 +1166,7 @@ class PReLU(Cell):
 
 class HSwish(Cell):
     r"""
-    Applies Hard Swish activation function element-wise.
+    Applies hswish-type activation element-wise.
 
     Hard swish is defined as:
 
@@ -1218,9 +1218,9 @@ class HSwish(Cell):
 
 class HSigmoid(Cell):
     r"""
-    Applies Hard Sigmoid activation function element-wise.
+    Applies Hard sigmoid activation function element-wise.
 
-    Hard Sigmoid is defined as:
+    Hard sigmoid is defined as:
 
     .. math::
         \text{Hardsigmoid}(input) =
@@ -1381,22 +1381,21 @@ class SoftShrink(Cell):
         :align: center
 
     Args:
-        lambd (number, optional): The threshold :math:`\lambda` defined by the Soft Shrink formula.
-            It should be greater than or equal to 0, default: ``0.5`` .
+        lambd (float): the :math:`\lambda` must be no less than zero for the SoftShrink formulation.
+            Default: ``0.5`` .
 
     Inputs:
-        - **input** (Tensor) - The input of Soft Shrink. Supported dtypes:
-
-          - Ascend: float16, float32, bfloat16.
-          - CPU/GPU: float16, float32.
+        - **input_x** (Tensor) - The input of SoftShrink with data type of float16 or float32.
+          Any number of additional dimensions.
 
     Outputs:
-        Tensor, the same shape and data type as the input.
+        Tensor, has the same shape and data type as `input_x`.
 
     Raises:
-        TypeError: If `lambd` is not a float, int or bool.
-        TypeError: If `input` is not a tensor.
-        TypeError: If dtype of `input` is not float16, float32 or bfloat16.
+        TypeError: If lambd is not a float.
+        TypeError: If input_x is not a Tensor.
+        TypeError: If dtype of input_x is neither float16 nor float32.
+        ValueError: If lambd is less than 0.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -1405,9 +1404,9 @@ class SoftShrink(Cell):
         >>> import mindspore
         >>> from mindspore import Tensor, nn
         >>> import numpy as np
-        >>> input = Tensor(np.array([[ 0.5297,  0.7871,  1.1754], [ 0.7836,  0.6218, -1.1542]]), mindspore.float16)
+        >>> input_x = Tensor(np.array([[ 0.5297,  0.7871,  1.1754], [ 0.7836,  0.6218, -1.1542]]), mindspore.float16)
         >>> softshrink = nn.SoftShrink()
-        >>> output = softshrink(input)
+        >>> output = softshrink(input_x)
         >>> print(output)
         [[ 0.02979  0.287    0.676  ]
          [ 0.2837   0.1216  -0.6543 ]]
@@ -1417,8 +1416,8 @@ class SoftShrink(Cell):
         super(SoftShrink, self).__init__()
         self.softshrink = P.SoftShrink(lambd)
 
-    def construct(self, input):
-        output = self.softshrink(input)
+    def construct(self, input_x):
+        output = self.softshrink(input_x)
         return output
 
 

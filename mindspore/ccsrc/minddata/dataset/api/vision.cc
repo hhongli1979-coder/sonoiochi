@@ -36,9 +36,7 @@
 #include "minddata/dataset/kernels/ir/vision/cutmix_batch_ir.h"
 #include "minddata/dataset/kernels/ir/vision/cutout_ir.h"
 #include "minddata/dataset/kernels/ir/vision/decode_ir.h"
-#ifdef ENABLE_FFMPEG
 #include "minddata/dataset/kernels/ir/vision/decode_video_ir.h"
-#endif
 #include "minddata/dataset/kernels/ir/vision/equalize_ir.h"
 #include "minddata/dataset/kernels/ir/vision/erase_ir.h"
 #include "minddata/dataset/kernels/ir/vision/gaussian_blur_ir.h"
@@ -101,15 +99,13 @@
 
 #ifndef ENABLE_ANDROID
 #include "minddata/dataset/kernels/image/image_utils.h"
-#endif
-#if !defined(ENABLE_ANDROID) && defined(ENABLE_FFMPEG)
 #include "minddata/dataset/kernels/image/video_utils.h"
 #endif
 #include "minddata/dataset/kernels/ir/validators.h"
 
 // Typecast between mindspore::DataType and dataset::DataType
 #include "minddata/dataset/core/type_id.h"
-#include "ir/dtype/type_id.h"
+#include "mindspore/core/ir/dtype/type_id.h"
 
 namespace mindspore {
 namespace dataset {
@@ -387,7 +383,7 @@ std::shared_ptr<TensorOperation> Decode::Parse(const MapTargetDevice &env) {
   return nullptr;
 }
 
-#if !defined(ENABLE_ANDROID) && defined(ENABLE_FFMPEG)
+#ifndef ENABLE_ANDROID
 // DecodeVideo Transform Operation.
 DecodeVideo::DecodeVideo() {}
 
@@ -1204,7 +1200,6 @@ Status ReadImage(const std::string &filename, mindspore::MSTensor *output, Image
   return Status::OK();
 }
 
-#ifdef ENABLE_FFMPEG
 // ReadVideo Function.
 Status ReadVideo(const std::string &filename, mindspore::MSTensor *video_output, mindspore::MSTensor *audio_output,
                  std::map<std::string, std::string> *metadata_output, float start_pts, float end_pts,
@@ -1248,7 +1243,6 @@ Status ReadVideoTimestamps(const std::string &filename, std::tuple<std::vector<f
   *output = std::make_tuple(pts_float_vector, video_fps);
   return Status::OK();
 }
-#endif
 #endif  // not ENABLE_ANDROID
 
 // Rescale Transform Operation.

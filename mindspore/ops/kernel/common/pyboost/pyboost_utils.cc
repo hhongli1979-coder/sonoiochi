@@ -25,7 +25,6 @@
 #include "ops/ops_frontend_func_impl.h"
 #include "ops/op_def.h"
 #include "runtime/pynative/op_executor.h"
-#include "runtime/pipeline/pipeline.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "mindspore/ops/kernel/cpu/cpu_kernel.h"
 #include "kernel/common/pyboost/auto_generate/cast.h"
@@ -35,17 +34,17 @@ namespace mindspore {
 namespace kernel {
 namespace pyboost {
 namespace {
-void CreateTensor(const TypeId &type_id, const ShapeVector &shape_vector, const AbstractBasePtr &abstract_tensor,
+void CreateTensor(const TypePtr &type, const ShapeVector &shape_vector, const AbstractBasePtr &abstract_tensor,
                   std::vector<tensor::BaseTensorPtr> *outputs) {
-  auto output_tensor = std::make_shared<tensor::BaseTensor>(type_id, shape_vector);
+  auto output_tensor = std::make_shared<tensor::BaseTensor>(type->type_id(), shape_vector);
   output_tensor->set_abstract(abstract_tensor);
   output_tensor->set_need_pipeline_sync(true);
   (void)outputs->emplace_back(output_tensor);
   MS_LOG(DEBUG) << "Create output tensor " << output_tensor->ToString();
 }
 
-void CreateTensor(const TypeId &type_id, const ShapeVector &shape_vector, std::vector<tensor::BaseTensorPtr> *outputs) {
-  auto output_tensor = std::make_shared<tensor::BaseTensor>(type_id, shape_vector);
+void CreateTensor(const TypePtr &type, const ShapeVector &shape_vector, std::vector<tensor::BaseTensorPtr> *outputs) {
+  auto output_tensor = std::make_shared<tensor::BaseTensor>(type->type_id(), shape_vector);
   output_tensor->set_need_pipeline_sync(true);
   (void)outputs->emplace_back(output_tensor);
   MS_LOG(DEBUG) << "Create output tensor " << output_tensor->ToString();
@@ -56,14 +55,6 @@ AbstractBasePtr ToAbstractNoValue(const tensor::BaseTensorPtr &tensor) {
   auto abs = tensor->GetAbstractCache();
   abs->set_value(kValueAny);
   return abs;
-}
-
-void PyBoostUtils::CreateOutputTensor(const TypeId &type_id, const ShapeVector &shape_vector,
-                                      std::vector<tensor::BaseTensorPtr> *outputs) {
-  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative,
-                                     runtime::ProfilerEvent::kPyBoostCreateOutputTensor,
-                                     runtime::ProfilerRecorder::kNoName, false);
-  CreateTensor(type_id, shape_vector, outputs);
 }
 
 void PyBoostUtils::CreateOutputTensor(const AbstractBasePtr &abstract, std::vector<tensor::BaseTensorPtr> *outputs) {
@@ -86,12 +77,12 @@ void PyBoostUtils::CreateOutputTensor(const AbstractBasePtr &abstract, std::vect
       MS_LOG(EXCEPTION) << "AbstractTensor shape is valid " << shape->ToString();
     }
     const auto &shape_vector = shape->cast<abstract::ShapePtr>()->shape();
-    CreateTensor(type->type_id(), shape_vector, abstract_tensor, outputs);
+    CreateTensor(type, shape_vector, abstract_tensor, outputs);
   } else if (abstract->isa<abstract::AbstractScalar>()) {
     const auto &scalar = abstract->cast<abstract::AbstractScalarPtr>();
     const auto &type = scalar->GetTypeTrack();
     MS_LOG(DEBUG) << "Create scalar tensor type " << type->ToString();
-    CreateTensor(type->type_id(), {}, nullptr, outputs);
+    CreateTensor(type, {}, nullptr, outputs);
   } else {
     MS_LOG(EXCEPTION) << "Not support abstract " << abstract->ToString();
   }
@@ -142,8 +133,7 @@ void PyBoostUtils::CreateOutputTensor(const ValueSimpleInfoPtr &output_value_sim
   for (size_t i = 0; i < elem_size; ++i) {
     MS_LOG(DEBUG) << "Get tensor shape " << output_value_simple_info->shape_vector_[i] << ", type "
                   << TypeIdToType(output_value_simple_info->dtype_vector_[i]->type_id())->ToString();
-    CreateTensor(output_value_simple_info->dtype_vector_[i]->type_id(), output_value_simple_info->shape_vector_[i],
-                 outputs);
+    CreateTensor(output_value_simple_info->dtype_vector_[i], output_value_simple_info->shape_vector_[i], outputs);
   }
 }
 
@@ -209,7 +199,7 @@ DeviceSyncPtr PyBoostUtils::ContiguousByDeviceAddress(const DeviceSyncPtr &devic
         runtime::KernelTaskType::kCONTIGUOUS_TASK, {old_device_address}, {new_device_address}, stream_id)) {
     MS_LOG(EXCEPTION) << "ExecuteKernelTask failed, task_type:" << runtime::KernelTaskType::kCONTIGUOUS_TASK;
   }
-  runtime::Pipeline::Get().WaitForward();
+  runtime::OpExecutor::GetInstance().WaitAll();
   return new_device_address;
 }
 
@@ -283,7 +273,7 @@ void PyBoostUtils::DispatchRun(const std::shared_ptr<runtime::PyBoostDeviceTask>
   static auto need_sync = runtime::OpExecutor::NeedSync();
   if (need_sync && !runtime::OpExecutor::GetInstance().async_for_graph()) {
     MS_LOG(INFO) << "PyBoost sync run device task";
-    runtime::Pipeline::Get().WaitAll();
+    runtime::OpExecutor::GetInstance().WaitAll();
     task->Run();
   } else {
     runtime::ProfilerAnalyzer::GetInstance().RecordFlowData(task->task_id());
@@ -534,27 +524,10 @@ std::pair<bool, KernelAttr> GetKernelAttr(
   for (auto &output_type : outputs_types_dtypes.second) {
     (void)outputs.emplace_back(TypeIdToString(output_type));
   }
-  std::string support_types;
-  for (auto &cur_kernel_attr : support_list) {
-    auto data_pair = kernel::GetInOutDataTypesFromKernelAttr(cur_kernel_attr);
-    const auto &[input_data_types, output_data_types] = kernel::GetInOutDataTypesFromKernelAttr(cur_kernel_attr);
-    std::string input_types_str = TypeIdToString(input_data_types[0].dtype);
-    for (size_t i = 1; i < input_data_types.size(); ++i) {
-      input_types_str += " " + TypeIdToString(input_data_types[i].dtype);
-    }
-    std::string input_str = "input[" + input_types_str + "]";
-
-    std::string output_types_str = TypeIdToString(output_data_types[0].dtype);
-    for (size_t i = 1; i < output_data_types.size(); ++i) {
-      output_types_str += " " + TypeIdToString(output_data_types[i].dtype);
-    }
-    std::string output_str = "output[" + output_types_str + "]";
-    support_types += input_str + ", " + output_str + ";";
-  }
-
-  MS_EXCEPTION(TypeError) << "Select CPU operator[" << op_name
-                          << "] fail! Unsupported data type!\nThe supported data types are " << support_types
-                          << ",\n but get input[" << inputs << "], output[" << outputs << "].";
+  MS_EXCEPTION(TypeError)
+    << "Unsupported op [" << op_name << "] on CPU, input_type:" << inputs << " ,output_type:" << outputs
+    << ". Please confirm whether the device target setting is correct, "
+    << "or refer to 'mindspore.ops' at https://www.mindspore.cn to query the operator support list.";
 }
 }  // namespace
 

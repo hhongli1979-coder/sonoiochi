@@ -31,8 +31,7 @@
 #include "ir/tensor.h"
 #include "mindapi/base/shape_vector.h"
 #include "abstract/abstract_value.h"
-#include "utils/simple_info.h"
-#include "mindspore/ccsrc/include/common/visible.h"
+#include "mindspore/core/utils/simple_info.h"
 
 namespace mindspore {
 namespace stub {

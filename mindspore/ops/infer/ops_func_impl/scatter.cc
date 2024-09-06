@@ -18,7 +18,6 @@
 #include <map>
 #include <string>
 #include "utils/check_convert_utils.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore {
 namespace ops {
@@ -37,7 +36,7 @@ TypePtr ScatterFuncImpl::InferType(const PrimitivePtr &primitive,
   (void)types.emplace("src", src_type);
   (void)CheckAndConvertUtils::CheckTypeSame(types, primitive->name());
 
-  return input_args[kIndex0]->GetType();
+  return input_args[kIndex0]->GetType()->Clone();
 }
 }  // namespace ops
 }  // namespace mindspore

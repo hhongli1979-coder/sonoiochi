@@ -27,7 +27,7 @@
 #include "ir/dtype/type.h"
 #include "ir/primitive.h"
 #include "ir/value.h"
-#include "mindapi/helper.h"
+#include "mindapi/src/helper.h"
 #include "mindspore/ops/op_def/sparse_tensor_ops.h"
 #include "infer/make_cootensor.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
@@ -36,7 +36,6 @@
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
 #include "utils/shape_utils.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore {
 namespace ops {

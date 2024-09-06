@@ -14,5 +14,3 @@ logical_xor:
             dtype: tensor
     function:
         disable: True
-    dispatch:
-        enable: True

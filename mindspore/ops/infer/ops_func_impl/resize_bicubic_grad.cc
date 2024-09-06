@@ -15,18 +15,18 @@
  */
 #include "infer/ops_func_impl/resize_bicubic_grad.h"
 
-#include "mindspore/ops/ops_utils/op_utils.h"
-
 namespace mindspore {
 namespace ops {
 BaseShapePtr ResizeBicubicGradFuncImpl::InferShape(const PrimitivePtr &primitive,
                                                    const std::vector<AbstractBasePtr> &input_args) const {
-  return input_args[kIndex1]->GetShape()->Clone();
+  MS_EXCEPTION_IF_NULL(input_args[1]->GetShape());
+  return input_args[1]->GetShape()->Clone();
 }
 
 TypePtr ResizeBicubicGradFuncImpl::InferType(const PrimitivePtr &primitive,
                                              const std::vector<AbstractBasePtr> &input_args) const {
-  return input_args[kIndex1]->GetType();
+  MS_EXCEPTION_IF_NULL(input_args[1]->GetType());
+  return input_args[1]->GetType()->Clone();
 }
 }  // namespace ops
 }  // namespace mindspore

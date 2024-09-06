@@ -19,7 +19,7 @@
 
 #include <set>
 #include <vector>
-#include "ops/ops_func_impl/op_func_impl.h"
+#include "mindspore/core/ops/ops_func_impl/op_func_impl.h"
 
 namespace mindspore {
 namespace ops {

@@ -18,7 +18,6 @@
 #include "mindspore/ops/infer/symbol_ops_impl/common.h"
 #include "symbolic_shape/symbol.h"
 #include "utils/log_adapter.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore {
 namespace symshape {

@@ -17,7 +17,6 @@
 #include <algorithm>
 #include <unordered_set>
 #include <utility>
-#include <set>
 #include <tuple>
 
 #include "include/backend/anf_runtime_algorithm.h"
@@ -25,8 +24,8 @@
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/parallel_context.h"
 #include "include/common/utils/utils.h"
-#include "mindspore/ops/op_def/ascend_op_name.h"
-#include "mindspore/ops/op_def/framework_op_name.h"
+#include "op_def/ascend_op_name.h"
+#include "op_def/framework_op_name.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 
@@ -98,8 +97,7 @@ void AddStreamIdForCommunicationOp(const AnfNodePtr &node, bool is_pp_interleave
 }
 }  // namespace
 
-void AclStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &kernel_graph,
-                                   const std::vector<std::pair<CNodePtr, CNodePtr>> &sched_events) {
+void AclStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &kernel_graph) {
   auto kernels = kernel_graph->execution_order();
   if (kernels.empty()) {
     return;
@@ -108,7 +106,7 @@ void AclStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &kernel_graph,
     MS_LOG(INFO) << "Not stream assign when pynative forward.";
     return;
   }
-  std::set<uint32_t> stream_ids;
+  bool enable_multi_stream = false;
   for (const auto &node : kernels) {
     if (AnfAlgo::IsKernelSelectBackoffOp(node)) {
       continue;
@@ -134,14 +132,13 @@ void AclStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &kernel_graph,
     auto is_pp_interleave = parallel_context->pipeline_interleave();
     if (common::AnfAlgo::IsCommunicationOp(node)) {
       AddStreamIdForCommunicationOp(node, is_pp_interleave);
+      enable_multi_stream = true;
     } else {
       AnfAlgo::SetStreamId(kDefaultStreamIndex, node.get());
       common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kDefaultStreamIndex), node);
     }
-    stream_ids.insert(AnfAlgo::GetStreamId(node));
   }
-  kernel_graph->set_enable_multi_stream(stream_ids.size() > 1);
-
+  kernel_graph->set_enable_multi_stream(enable_multi_stream);
   for (size_t i = 1; i < kernels.size(); ++i) {
     if (common::AnfAlgo::GetCNodeName(kernels[i - 1]) == kMemSetOpName) {
       auto stream_id = AnfAlgo::GetStreamId(kernels[i]);
@@ -149,7 +146,7 @@ void AclStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &kernel_graph,
       common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(stream_id), kernels[i - 1]);
     }
   }
-  InsertEventForNonTaskSink(kernel_graph, sched_events);
+  InsertEventForNonTaskSink(kernel_graph);
   auto event_num = AscendStreamMng::GetInstance().cur_event_num();
   if (event_num > kEventThreshold) {
     MS_LOG(WARNING) << "The number of events is " << event_num
@@ -286,7 +283,6 @@ void AclStreamAssign::UpdateEventsToExecutionOrder(
   std::map<size_t, std::set<size_t>> no_event_streams;  // wait_stream -> record_stream
   auto exec_kernels = kernel_graph->execution_order();
   std::vector<CNodePtr> new_exec_orders;
-
   std::set<size_t> streams_set;
   for (auto &kernel : exec_kernels) {
     auto process_stream_id = AnfAlgo::GetStreamId(kernel);
@@ -347,6 +343,7 @@ void AclStreamAssign::UpdateEventsToExecutionOrder(
   for (const auto &stream : streams_set) {
     AddBoundarySendRecvKernel(kernel_graph, stream, kDefaultStreamIndex, &new_exec_orders, &no_event_streams);
   }
+
   kernel_graph->set_execution_order(new_exec_orders);
   MS_LOG(DEBUG) << "Finish UpdateEventsToExecutionOrder.";
 }
@@ -619,25 +616,12 @@ void AclStreamAssign::GenEventsForParallelOp(const NotNull<KernelGraphPtr> &kern
   MS_LOG(DEBUG) << "Finish GenEventsForParallelOp.";
 }
 
-void AclStreamAssign::InsertEventForNonTaskSink(const NotNull<KernelGraphPtr> &kernel_graph,
-                                                const std::vector<std::pair<CNodePtr, CNodePtr>> &sched_events) {
+void AclStreamAssign::InsertEventForNonTaskSink(const NotNull<KernelGraphPtr> &kernel_graph) {
   mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> kernel_send;
   mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> kernel_recv;
   mindspore::HashMap<AnfNodePtr, std::set<size_t>> producer_streams;
   AnfAlgo::SetStreamId(kDefaultStreamIndex, kernel_graph->output().get());
-
-  if (sched_events.empty()) {
-    GenEventsForParallelOp(kernel_graph, &kernel_send, &kernel_recv, &producer_streams);
-  } else {
-    // Simple logic should be this, but there seem to be many exceptions tackled in function
-    // GenEventsForParallelOp()
-    for (auto event : sched_events) {
-      const auto &send = event.first;
-      const auto &recv = event.second;
-      InsertEvents(kernel_graph, send, send, &kernel_send, &kernel_recv, recv);
-    }
-  }
-
+  GenEventsForParallelOp(kernel_graph, &kernel_send, &kernel_recv, &producer_streams);
   UpdateEventsToExecutionOrder(kernel_graph, kernel_send, kernel_recv, producer_streams);
 }
 }  // namespace ascend

@@ -17,7 +17,7 @@
 #include "kernel/cpu/mkldnn/pooling_grad_cpu_kernel.h"
 #include <functional>
 #include <unordered_map>
-#include "mindspore/ops/op_def/conv_pool_op_name.h"
+#include "op_def/conv_pool_op_name.h"
 #include "utils/profile.h"
 #include "kernel/ops_utils.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
@@ -64,7 +64,6 @@ bool PoolingGradCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
   if (kernel_name_ != kAvgPoolGradOpName) {
     if (KernelMod::primitive_->HasAttr(CEIL_MODE)) {
       ValuePtr ceil_mode = KernelMod::primitive_->GetAttr(CEIL_MODE);
-      MS_EXCEPTION_IF_NULL(ceil_mode);
       ceil_mode_ = (ceil_mode->isa<BoolImm>() && GetValue<bool>(ceil_mode)) ||
                    (ceil_mode->isa<Int64Imm>() && GetValue<int64_t>(ceil_mode) == 1);
     }

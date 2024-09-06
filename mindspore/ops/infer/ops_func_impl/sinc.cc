@@ -19,7 +19,6 @@
 #include "infer/ops_func_impl/sinc.h"
 #include "ops/ops_func_impl/simple_infer.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore::ops {
 BaseShapePtr SincFuncImpl::InferShape(const PrimitivePtr &primitive,
@@ -39,7 +38,7 @@ TypePtr SincFuncImpl::InferType(const PrimitivePtr &primitive, const std::vector
   if (is_int_or_bool) {
     return std::make_shared<TensorType>(kFloat32);
   }
-  return input_type;
+  return input_type->Clone();
 }
 TypePtrList SincFuncImpl::InferType(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
   const auto &x_tensor = input_values[kIndex0]->cast<tensor::BaseTensorPtr>();

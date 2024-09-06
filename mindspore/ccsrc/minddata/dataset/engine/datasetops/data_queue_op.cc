@@ -439,7 +439,7 @@ Status DataQueueOp::WaitForAscendQueue(size_t batch_data_len) {
   const double max_queue_memory = 2.;
   const size_t max_queue_size = 100;
   const int64_t send_interval = 1000;
-  uint64_t start_time = GetSyscnt();
+  RETURN_IF_NOT_OK(CollectOpInfoStart(this->NameWithID(), "WaitForAscend"));
   while ((row_memory + CalMbufQueueMemory(queue_size) >= max_queue_memory || queue_size >= max_queue_size) &&
          queue_size != 0) {
     RETURN_IF_INTERRUPTED();
@@ -449,7 +449,7 @@ Status DataQueueOp::WaitForAscendQueue(size_t batch_data_len) {
     queue_size = ascend_data_queue_->QueryQueueSize();
     std::this_thread::sleep_for(std::chrono::microseconds(send_interval));
   }
-  RETURN_IF_NOT_OK(CollectOpInfo(this->NameWithID(), "WaitForAscend", start_time));
+  RETURN_IF_NOT_OK(CollectOpInfoEnd(this->NameWithID(), "WaitForAscend"));
   return Status::OK();
 }
 
@@ -529,7 +529,7 @@ Status DataQueueOp::SendDataToAscend() {
         is_break_loop = true;
         continue;
       }
-      uint64_t start_time = GetSyscnt();
+      RETURN_IF_NOT_OK(CollectOpInfoStart(this->NameWithID(), "PushToAscend"));
       if (!enable_prefetch_cache_pipeline_) {
 #ifdef ENABLE_DUMP_IR
         if (ascend_data_queue_->QueueType() == "Ascend_MBUF") {
@@ -547,8 +547,7 @@ Status DataQueueOp::SendDataToAscend() {
         RETURN_IF_NOT_OK(md_channel_info_->RecordPushFirstEndTime());
       }
 #endif
-      RETURN_IF_NOT_OK(
-        CollectOpInfo(this->NameWithID(), "PushToAscend", start_time, {{"TensorRowFlags", curr_row.FlagName()}}));
+      RETURN_IF_NOT_OK(CollectOpInfoEnd(this->NameWithID(), "PushToAscend", {{"TensorRowFlags", curr_row.FlagName()}}));
       PrintEndInfoWhenFirstBatch(&first_push_flag_);
 #ifndef ENABLE_SECURITY
       ProfilingRecorder(is_profiling_enable, profiling_node, send_batch, tdt_cost, &batch_start_time, &end_time,
@@ -590,11 +589,11 @@ Status DataQueueOp::SendDataToAscend() {
 #endif
     }
 
-    uint64_t start_time = GetSyscnt();
+    RETURN_IF_NOT_OK(CollectOpInfoStart(this->NameWithID(), "PushToAscend"));
     // send epoch end flag: ACL_TENSOR_DATA_END_OF_SEQUENCE to tdt
     RETURN_IF_NOT_OK(SendEpochEndToAscend(curr_row, is_profiling_enable, &tdt_cost, &is_break_loop));
-    RETURN_IF_NOT_OK(CollectOpInfo(this->NameWithID(), "PushToAscend", start_time,
-                                   {{"TensorRowFlags", TensorRow(TensorRow::kFlagEOE).FlagName()}}));
+    RETURN_IF_NOT_OK(CollectOpInfoEnd(this->NameWithID(), "PushToAscend",
+                                      {{"TensorRowFlags", TensorRow(TensorRow::kFlagEOE).FlagName()}}));
     UpdateRepeatAndEpochCounter();
 #ifndef ENABLE_SECURITY
     RecordProfilingData(is_profiling_enable, true, &connector_size, &connector_capacity, &send_batch);
@@ -767,7 +766,6 @@ Status DataQueueOp::GetDataInfo(DATA_INFO *data_info) {
 
 Status DataQueueOp::GetMbufQueueSize(size_t *queue_size) {
 #ifdef WITH_BACKEND
-  RETURN_UNEXPECTED_IF_NULL(queue_size);
   if (TaskManager::FindMe()->Interrupted()) {
     RETURN_STATUS_ERROR(StatusCode::kMDTDTPushFailure,
                         "DataQueueOp thread had been interrupted, please check for other error messages.");
@@ -896,13 +894,13 @@ Status DataQueueOp::PushDataToGPU() {
       md_channel_info_->RecordPushStartTime();
 #endif
       // Data prefetch only when PS mode enables cache.
-      uint64_t start_time = GetSyscnt();
+      RETURN_IF_NOT_OK(CollectOpInfoStart(this->NameWithID(), "PushToGPU"));
       if (!enable_prefetch_cache_pipeline_) {
         RETURN_IF_NOT_OK(RetryPushData(items, is_profiling_enable, &push_cost));
       } else {
         PushDataToGPUCacheQueue(std::move(items));
       }
-      RETURN_IF_NOT_OK(CollectOpInfo(this->NameWithID(), "PushToGPU", start_time, {{"TensorRowFlags", "Data"}}));
+      RETURN_IF_NOT_OK(CollectOpInfoEnd(this->NameWithID(), "PushToGPU", {{"TensorRowFlags", "Data"}}));
 #ifndef ENABLE_SECURITY
       ProfilingRecorder(is_profiling_enable, profiling_node, send_batch, push_cost, &batch_start_time, &end_time,
                         gpu_connector_->capacity(), gpu_connector_->size());

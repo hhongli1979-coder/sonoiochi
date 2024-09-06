@@ -18,7 +18,6 @@
 #include "frontend/expander/bprop/bprop_irbuilder.h"
 #include "frontend/expander/bprop/common_utils.h"
 #include "include/common/utils/utils.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore::expander::bprop {
 NodePtr MatrixDiag(BpropBuilder *ib, const NodePtr &x) {
@@ -137,18 +136,6 @@ REG_BPROP_BUILDER("Svd").SetBody(BODYFUNC(ib) {
   } else {
     return {da_before_transpose};
   }
-});
-
-REG_BPROP_BUILDER("LstsqV2").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
-  auto a = ib->GetInput(kIndex0);
-  auto b = ib->GetInput(kIndex1);
-  auto driver = ib->GetInput(kIndex2);
-  auto grad_outs = ib->GetInput(kIndex4);
-  auto grad_solution = ib->TupleGetItem(grad_outs, 0);
-  auto grads = ib->Emit("LstsqV2Grad", {grad_solution, a, b});
-  auto grad_a = ib->TupleGetItem(grads, 0);
-  auto grad_b = ib->TupleGetItem(grads, 1);
-  return {grad_a, grad_b, ib->OutZeros(driver)};
 });
 REG_BPROP_BUILDERS_END
 }  // namespace mindspore::expander::bprop

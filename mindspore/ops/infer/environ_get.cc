@@ -22,14 +22,13 @@
 #include "abstract/ops/primitive_infer_map.h"
 #include "ir/anf.h"
 #include "mindapi/base/shape_vector.h"
-#include "mindapi/helper.h"
-#include "mindspore/ops/op_def/op_name.h"
+#include "mindapi/src/helper.h"
+#include "op_def/op_name.h"
 #include "ops/primitive_c.h"
 #include "utils/check_convert_utils.h"
-#include "mindspore/ops/op_def/framework_ops.h"
+#include "op_def/framework_ops.h"
 #include "ops/base_operator.h"
 #include "utils/symbolic.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore {
 namespace ops {

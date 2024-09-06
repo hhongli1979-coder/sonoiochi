@@ -37,12 +37,10 @@ class PythonIteratorConsumer : public IteratorConsumer {
 
   ~PythonIteratorConsumer() = default;
 
-  Status Init(const std::shared_ptr<DatasetNode> &root, int64_t global_step = 0, int64_t dataset_size = -1) override;
-
   /// Returns the next row in a vector format
   /// \param[out] out std::vector of Tensors
   /// \return Status error code
-  Status GetNextAsList(py::list *out);
+  Status GetNextAsList(const py::list *out);
 
   /// Returns the next row in as a map
   /// \param[out] out std::map of string to Tensor
@@ -61,7 +59,7 @@ class PythonPullBasedIteratorConsumer : public PullBasedIteratorConsumer {
   /// Returns the next row in a vector format
   /// \param[out] out std::vector of Tensors
   /// \return Status error code
-  Status GetNextAsList(py::list *out);
+  Status GetNextAsList(const py::list *out);
 
   /// Returns the next row in as a map
   /// \param[out] out std::map of string to Tensor

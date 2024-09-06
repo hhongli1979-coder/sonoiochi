@@ -45,8 +45,7 @@ class ExecOrderBuilder {
 
   bool CanVisitInput(bool visit_with_refcount, const AnfNodePtr &input, SeenNum seen);
 
-  void BuildByBFS();
-  void BuildByDFS();
+  void Build();
 
   void EnqueueReadyNodes(const AnfNodePtr &node, std::deque<AnfNodePtr> *visit_queue, bool comm_first = true);
 

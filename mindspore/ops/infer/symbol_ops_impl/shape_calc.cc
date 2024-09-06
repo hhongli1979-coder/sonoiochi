@@ -23,7 +23,6 @@
 #include "mindspore/ops/infer/symbol_ops_impl/scalar_div.h"
 #include "symbolic_shape/symbol.h"
 #include "utils/log_adapter.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore {
 namespace symshape {
@@ -244,7 +243,7 @@ SymbolPtr ShapeCalcValueBuilder(OperationBuilder *b) {
       inputs.push_back(b->GetInputShape(i));
     }
   }
-  MS_EXCEPTION_IF_NULL(b->out_abstract());
+
   auto out_hint = BuildSymbolicValue(b->out_abstract());
   return b->Emit(std::make_shared<FunctorOperation>(functor, std::move(inputs), out_hint));
 }

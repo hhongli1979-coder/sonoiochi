@@ -21,7 +21,7 @@
 #include <vector>
 #include <memory>
 #include <string>
-#include "mindspore/ops/op_def/op_name.h"
+#include "op_def/op_name.h"
 #include "utils/shape_utils.h"
 #include "abstract/dshape.h"
 #include "ir/primitive.h"
@@ -90,24 +90,6 @@ void CheckBatchMatmulInputWhetherCanBeBroadcast(const std::string &name, const S
   ShapeVector y_batch(y_shape.begin(), y_shape.end() - SizeToLong(kDim2));
   if (x_batch == y_batch) {
     return;
-  }
-
-  // todo: delete after broadcast shape is supported on cpu/gpu
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  std::string device_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (device_target == kGPUDevice || device_target == kCPUDevice) {
-    if (x_batch.size() != y_batch.size()) {
-      MS_EXCEPTION(ValueError) << "For " << name << ", inputs shape cannot be broadcast on CPU/GPU, with x shape "
-                               << x_shape << ", y shape " << y_shape;
-    }
-
-    for (size_t i = 0; i < x_batch.size(); ++i) {
-      if (x_batch[i] != y_batch[i]) {
-        MS_EXCEPTION(ValueError) << "For " << name << ", inputs shape cannot be broadcast on CPU/GPU, with x shape "
-                                 << x_shape << ", y shape " << y_shape;
-      }
-    }
   }
 
   size_t min_size = std::min(x_batch.size(), y_batch.size());
@@ -183,12 +165,7 @@ TypePtr BatchMatMulFuncImpl::InferType(const PrimitivePtr &prim, const std::vect
   (void)types.emplace("w", input_args[1]->GetType());
   (void)CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim->name());
   TypePtr x_type = input_args[0]->GetType();
-
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  std::string device_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if ((x_type->type_id() == TypeId::kNumberTypeInt8 || x_type->ToString() == "Tensor[Int8]") &&
-      device_target == kAscendDevice) {
+  if (x_type->type_id() == TypeId::kNumberTypeInt8 || x_type->ToString() == "Tensor[Int8]") {
     x_type = std::make_shared<TensorType>(kInt32);
   }
   if (prim->HasAttr("cast_type")) {

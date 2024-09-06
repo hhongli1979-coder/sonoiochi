@@ -20,7 +20,7 @@
 #include <memory>
 #include <string>
 #include <vector>
-#include "mindapi/helper.h"
+#include "mindapi/src/helper.h"
 #include "ops/base_operator.h"
 
 namespace mindspore {

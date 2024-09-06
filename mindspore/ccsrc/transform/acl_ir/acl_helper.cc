@@ -24,18 +24,18 @@
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
 #include "include/transform/graph_ir/types.h"
-#include "mindspore/ops/op_def/nn_ops.h"
-#include "mindspore/ops/op_def/array_ops.h"
-#include "mindspore/ops/op_def/conv_pool_ops.h"
-#include "mindspore/ops/op_def/structure_ops.h"
-#include "mindspore/ops/op_def/ascend_op_name.h"
-#include "mindspore/ops/op_def/image_op_name.h"
-#include "mindspore/ops/op_def/math_op_name.h"
+#include "op_def/nn_ops.h"
+#include "op_def/array_ops.h"
+#include "op_def/conv_pool_ops.h"
+#include "op_def/structure_ops.h"
+#include "op_def/ascend_op_name.h"
+#include "op_def/image_op_name.h"
+#include "op_def/math_op_name.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "transform/acl_ir/acl_adapter_info.h"
 #include "transform/acl_ir/ge_adapter_info.h"
-#include "utils/core_op_utils.h"
+#include "mindspore/core/utils/core_op_utils.h"
 
 namespace mindspore {
 namespace transform {
@@ -395,9 +395,8 @@ KernelType AclHelper::GetKernelInfoByInputs(const CNodePtr &cnode, const std::sh
         }
       }
       if (ms_proto_idx >= dyn_input_sizes.size()) {
-        MS_LOG_WITH_NODE(EXCEPTION, cnode)
-          << "Attribute " << kAttrDynInputSizes << " of " << cnode->fullname_with_scope() << " is " << dyn_input_sizes
-          << ", of which size is less than " << ms_proto_idx;
+        MS_LOG(EXCEPTION) << "Attribute " << kAttrDynInputSizes << " of " << cnode->fullname_with_scope() << " is "
+                          << dyn_input_sizes << ", of which size is less than " << ms_proto_idx;
       }
       ms_real_idx += dyn_input_sizes[ms_proto_idx];
     } else {

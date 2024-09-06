@@ -15,7 +15,6 @@
  */
 #include "mindspore/ops/infer/symbol_ops_impl/common.h"
 #include "mindspore/ops/infer/symbol_ops_impl/scalar_sub.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore {
 namespace symshape {
@@ -38,7 +37,8 @@ SymbolPtr SliceExt::Eval() {
   auto step = input_as_sptr<IntSymbol>(kIndex4);
   if (!step->EqualsTo(kSym1)) {
     // only support step is 1
-    MS_EXCEPTION(NotSupportError) << "InferSymbolicShape of SliceExt only support step=1";
+    MS_LOG(DEBUG) << "InferSymbolicShape of SliceExt only support step=1";
+    return nullptr;
   }
   if (!x->HasData()) {
     return GenVList();

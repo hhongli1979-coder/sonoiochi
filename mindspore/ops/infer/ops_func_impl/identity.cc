@@ -17,7 +17,6 @@
 #include "infer/ops_func_impl/identity.h"
 #include "utils/check_convert_utils.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore {
 namespace ops {
@@ -28,7 +27,7 @@ BaseShapePtr IdentityFuncImpl::InferShape(const PrimitivePtr &primitive,
 
 TypePtr IdentityFuncImpl::InferType(const PrimitivePtr &primitive,
                                     const std::vector<AbstractBasePtr> &input_args) const {
-  return input_args[kIndex0]->GetType();
+  return input_args[kIndex0]->GetType()->Clone();
 }
 }  // namespace ops
 }  // namespace mindspore

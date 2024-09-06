@@ -23,13 +23,12 @@
 #include "include/common/debug/common.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/comm_manager.h"
-#include "utils/file_utils.h"
-#include "utils/ms_utils.h"
-#include "mindspore/ops/op_def/ascend_op_name.h"
+#include "mindspore/core/utils/file_utils.h"
+#include "mindspore/core/utils/ms_utils.h"
+#include "op_def/ascend_op_name.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
-#include "include/backend/debug/data_dump/dump_control.h"
 
 namespace {
 constexpr auto kCommonDumpSettings = "common_dump_settings";
@@ -42,7 +41,6 @@ constexpr auto kIteration = "iteration";
 constexpr auto kInputOutput = "input_output";
 constexpr auto kKernels = "kernels";
 constexpr auto kSupportDevice = "support_device";
-constexpr auto kOverflowNumber = "overflow_number";
 constexpr auto kEnable = "enable";
 constexpr auto kOpDebugMode = "op_debug_mode";
 constexpr auto kTransFlag = "trans_flag";
@@ -53,9 +51,6 @@ constexpr auto kStatCalcMode = "stat_calc_mode";
 constexpr auto kHost = "host";
 constexpr auto kDevice = "device";
 constexpr auto kStatisticDump = "statistic";
-constexpr auto kDeviceStatPrecisionMode = "device_stat_precision_mode";
-constexpr auto kHighPrecision = "high";
-constexpr auto kLowPrecision = "low";
 constexpr auto kTensorDump = "tensor";
 constexpr auto kFullDump = "full";
 constexpr auto kFileFormat = "file_format";
@@ -143,10 +138,13 @@ void DumpJsonParser::CheckE2eSetting() {
   MS_EXCEPTION_IF_NULL(context);
   if (e2e_dump_enabled()) {
     if (!context->IsKByKExecutorMode()) {
-      MS_LOG(WARNING) << "e2e_dump_settings does not support Ascend O2 mode. Do not use e2e_dump_settings or use "
-                         "Ascend O0/O1 mode instead";
+      MS_LOG(WARNING) << "E2e dump only support kernel by kernel mode on Ascend platform.";
     }
     CheckStatCalcModeVaild();
+  } else {
+    if (dump_mode_ == static_cast<uint32_t>(DUMP_KERNELS_WITH_FLAG)) {
+      MS_LOG(EXCEPTION) << "Cell dump only support e2e dump mode. Please set dump_mode to 0 or 1.";
+    }
   }
 }
 
@@ -369,12 +367,7 @@ void DumpJsonParser::CopyMSCfgJsonToDir(uint32_t rank_id) {
 bool DumpJsonParser::GetIterDumpFlag() const { return e2e_dump_enabled_ && IsDumpIter(cur_dump_iter_); }
 
 bool DumpJsonParser::DumpEnabledForIter() const {
-  const auto &dump_control = DumpControl::GetInstance();
-  if (dump_control.dynamic_switch()) {
-    MS_LOG(INFO) << (dump_control.dump_switch() ? "Dynamic switch is on, dump for every iteration." : "Dump is end.");
-    return dump_control.dump_switch() && (e2e_dump_enabled_ || async_dump_enabled_);
-  }
-  return (e2e_dump_enabled_ || async_dump_enabled_) && IsDumpIter(cur_dump_iter_);
+  return ((e2e_dump_enabled_ || async_dump_enabled_) && IsDumpIter(cur_dump_iter_));
 }
 
 /*
@@ -510,16 +503,7 @@ void DumpJsonParser::ParseCommonDumpSetting(const nlohmann::json &content) {
       ParseOpDebugMode(*op_debug_mode);
     }
   }
-  ParseOverflowNumber(*common_dump_settings);  // The overflow number field is optional.
-  ParseSavedData(*common_dump_settings);       // saved data optional
-}
-
-void DumpJsonParser::ParseE2eSyncDumpEnable(const nlohmann::json &content) {
-  auto enable_value_iter = content.find(kEnable);
-  e2e_sync_dump_enabled_ = false;
-  if (enable_value_iter != content.end()) {
-    e2e_sync_dump_enabled_ = ParseEnable(*enable_value_iter);
-  }
+  ParseSavedData(*common_dump_settings);  // saved data optional
 }
 
 void DumpJsonParser::ParseE2eDumpSetting(const nlohmann::json &content) {
@@ -531,8 +515,7 @@ void DumpJsonParser::ParseE2eDumpSetting(const nlohmann::json &content) {
     return;
   }
 
-  e2e_dump_enabled_ = true;
-  ParseE2eSyncDumpEnable(*e2e_dump_setting);
+  auto e2e_dump_enable = CheckJsonKeyExist(*e2e_dump_setting, kEnable);
   bool set_trans_flag = CheckSelectableKeyExist(*e2e_dump_setting, kTransFlag);
   if (set_trans_flag) {
     auto trans_flag = CheckJsonKeyExist(*e2e_dump_setting, kTransFlag);
@@ -544,9 +527,8 @@ void DumpJsonParser::ParseE2eDumpSetting(const nlohmann::json &content) {
     auto save_args_flag = CheckJsonKeyExist(*e2e_dump_setting, kSaveArgs);
     save_args_flag_ = ParseEnable(*save_args_flag);
   }
-
+  e2e_dump_enabled_ = ParseEnable(*e2e_dump_enable);
   ParseStatCalcMode(*e2e_dump_setting);
-  ParseDeviceStatPrecisionMode(*e2e_dump_setting);
   if (CheckSelectableKeyExist(*e2e_dump_setting, kSampleMode)) {
     auto sample_mode = CheckJsonKeyExist(*e2e_dump_setting, kSampleMode);
     ParseSampleMode(*sample_mode);
@@ -586,30 +568,7 @@ void DumpJsonParser::ParseDumpMode(const nlohmann::json &content) {
   }
   if (dump_mode_ == static_cast<uint32_t>(DUMP_KERNELS_WITH_FLAG)) {
     if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kAscendDevice) {
-      MS_LOG(EXCEPTION) << "Set dump is only supported in Ascend async dump. Please set dump_mode to 0 or 1.";
-    }
-    if (IsGeDump()) {
-      MS_LOG(EXCEPTION) << "Set dump is not supported in GE dump. Please set dump_mode to 0 or 1.";
-    }
-  }
-}
-
-void DumpJsonParser::ParseOverflowNumber(const nlohmann::json &content) {
-  auto json_iter = content.find(kOverflowNumber);
-  if (op_debug_mode_ == static_cast<uint32_t>(DUMP_BOTH_OVERFLOW)) {
-    overflow_number_ = 0;
-    if (json_iter != content.end()) {
-      CheckJsonUnsignedType(*json_iter, kOverflowNumber);
-      overflow_number_ = *json_iter;
-      const uint32_t min_input_num = 0;
-      if (overflow_number_ < min_input_num) {
-        MS_LOG(EXCEPTION) << "Dump config parse failed, overflow_number should not be less than 0, but got "
-                          << overflow_number_;
-      }
-    }
-  } else {
-    if (json_iter != content.end()) {
-      MS_LOG(EXCEPTION) << "overflow_number only need to be set when op_debug_mode is 3.";
+      MS_LOG(EXCEPTION) << "Cell dump is only supported in Ascend async dump. Please set dump_mode to 0 or 1.";
     }
   }
 }
@@ -841,22 +800,6 @@ void DumpJsonParser::ParseStatCalcMode(const nlohmann::json &content) {
   stat_calc_mode_ = calc_mode;
 }
 
-void DumpJsonParser::ParseDeviceStatPrecisionMode(const nlohmann::json &content) {
-  auto iter = content.find(kDeviceStatPrecisionMode);
-  device_stat_precision_mode_ = kHighPrecision;
-  if (iter == content.end()) {
-    MS_LOG(INFO) << "'device_stat_precision_mode' is not set, default is " << device_stat_precision_mode_;
-    return;
-  }
-  CheckJsonStringType(*iter, kDeviceStatPrecisionMode);
-  std::string presicion_mode = *iter;
-  if (presicion_mode != kHighPrecision && presicion_mode != kLowPrecision) {
-    MS_LOG(EXCEPTION) << "Dump Json parse failed, 'device_stat_precision_mode' only supports 'high' or 'low', but got: "
-                      << presicion_mode << ". Please set 'stat_cal_mode' to 'high' or 'low'";
-  }
-  device_stat_precision_mode_ = presicion_mode;
-}
-
 void DumpJsonParser::CheckStatCalcModeVaild() {
   if (IsTensorDump() && stat_calc_mode_ == kDevice) {
     MS_LOG(WARNING) << "When 'saved_data' is 'tensor' or 'full', the device cannot be used to calculate statistics and "
@@ -937,7 +880,7 @@ void DumpJsonParser::ParseOpDebugMode(const nlohmann::json &content) {
       auto device_target = context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
       if (device_target == "CPU" || device_target == "GPU") {
         MS_LOG(WARNING) << "Abnormal dump is not supported on " << device_target
-                        << " backend, and none operator data would be saved when abnormal dump is enabled.";
+                        << " backend, and none operator data would be saved when abnormal dump is enabled. ";
       }
       if (e2e_dump_enabled_ && iteration_ != "all") {
         MS_LOG(WARNING) << "For e2e exception dump, it is not support to specify iteration, set iteration to all.";
@@ -1229,7 +1172,4 @@ bool DumpJsonParser::IsGeDump() {
   auto enable_ge_dump = common::GetEnv("ENABLE_MS_GE_DUMP");
   return enable_ge_dump == "1";
 }
-
-bool DumpJsonParser::IsDeviceStatHighPrecisionMode() const { return device_stat_precision_mode_ == kHighPrecision; }
-
 }  // namespace mindspore

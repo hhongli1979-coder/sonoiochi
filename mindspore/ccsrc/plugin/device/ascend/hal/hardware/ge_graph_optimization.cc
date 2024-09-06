@@ -17,7 +17,7 @@
 #include "plugin/device/ascend/hal/hardware/ge_graph_optimization.h"
 #include <string>
 #include <memory>
-#include "mindspore/ops/op_def/framework_ops.h"
+#include "op_def/framework_ops.h"
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/optimizer/common_backend_optimization.h"
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
@@ -99,9 +99,6 @@ void GEGraphOptimization::OptimizeGEGraph(const KernelGraphPtr &graph, std::set<
     }
   }
   for (auto &child_graph : graph->child_graph_order()) {
-    if (child_graph.lock()->has_flag(kFlagGeKernel)) {
-      continue;
-    }
     OptimizeGEGraph(child_graph.lock(), memo);
   }
   MS_LOG(DEBUG) << "Status record: end optimize ge graph. graph id: " << graph->graph_id();
@@ -126,9 +123,6 @@ void GEGraphOptimization::OptimizeACLGraph(const KernelGraphPtr &graph, std::set
   opt::AscendUnfoldInputsForSpecialNodes(graph);
   opt::GEBackendOptimizeACL(graph);
   for (auto &child_graph : graph->child_graph_order()) {
-    if (child_graph.lock()->has_flag(kFlagGeKernel)) {
-      continue;
-    }
     OptimizeACLGraph(child_graph.lock(), memo);
   }
   MS_LOG(DEBUG) << "Status record: end optimize acl graph. graph id: " << graph->graph_id();
@@ -155,39 +149,14 @@ void GEGraphOptimization::OptimizeACLGraphAfterKernelSelect(const KernelGraphPtr
     graph->SetExecOrderByDefault();
   }
   opt::GEBackendOptimizeACLAfterKernelSelect(graph);
-  if (!graph->is_from_single_op() && graphkernel::GraphKernelFlags::GetInstance().IsEnableKernelPacket() &&
-      common::AnfAlgo::IsDynamicGraph(graph)) {
+  for (auto &child_graph : graph->child_graph_order()) {
+    OptimizeACLGraphAfterKernelSelect(child_graph.lock(), memo);
+  }
+  if (!graph->is_from_single_op() && graphkernel::GraphKernelFlags::GetInstance().IsEnableKernelPacket()) {
     graphkernel::KernelPacketOptimize(graph);
     graph->SetExecOrderByDefault();
   }
-  for (auto &child_graph : graph->child_graph_order()) {
-    if (child_graph.lock()->has_flag(kFlagGeKernel)) {
-      continue;
-    }
-    OptimizeACLGraphAfterKernelSelect(child_graph.lock(), memo);
-  }
   MS_LOG(DEBUG) << "Status record: end optimize acl graph after kernel select. graph id: " << graph->graph_id();
-}
-
-void GEGraphOptimization::OptimizeACLGraphAfterCreateKernel(const KernelGraphPtr &graph) {
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  int execution_mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE);
-  // pynaitve process the pass in GEBackendOptimizeACLAfterKernelSelect
-  if (execution_mode == kPynativeMode) {
-    return;
-  }
-  MS_EXCEPTION_IF_NULL(graph);
-  MS_LOG(DEBUG) << "Status record: start optimize acl graph after create kernel. graph id: " << graph->graph_id();
-  // empty graph dont entry to backend
-  if (graph->execution_order().empty()) {
-    MS_LOG(DEBUG) << graph->ToString() << " is empty graph.";
-    AnfAlgo::InsertMakeTupleForOutput(NOT_NULL(graph));
-    graph->set_executable(false);
-    MS_LOG(DEBUG) << "Status record: end optimize acl graph after create kernel. graph id: " << graph->graph_id();
-  }
-  opt::AclAfterCreateKernel(graph);
-  MS_LOG(DEBUG) << "Status record: end optimize acl graph after create kernel. graph id: " << graph->graph_id();
 }
 
 void GEGraphOptimization::OptimizeACLGraphAfterInline(const KernelGraphPtr &graph) {
@@ -207,13 +176,12 @@ void GEGraphOptimization::OptimizeACLGraphAfterInline(const KernelGraphPtr &grap
 void GEGraphOptimization::UnifyMindIR(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_LOG(INFO) << "Status record: start unify mindir. graph id: " << graph->graph_id();
-  uint64_t start_time = profiler::GetClockSyscnt();
+  profiler::CollectHostInfo("Ascend", "Graph Optimization", "UnifyMindIR", 0, 0, 0);
   PROF_START(unify_mindir);
   opt::CommonUnifyMindIR(graph);
   opt::GEUnifyMindIR(graph);
   PROF_END(unify_mindir);
-  (void)profiler::CollectHostInfo("Ascend", "Graph Optimization", "UnifyMindIR", start_time, profiler::GetClockSyscnt(),
-                                  0);
+  profiler::CollectHostInfo("Ascend", "Graph Optimization", "UnifyMindIR", 0, 0, 1);
   MS_LOG(INFO) << "Status record: end unify mindir. graph id: " << graph->graph_id();
 }
 

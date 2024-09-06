@@ -26,7 +26,7 @@
 #include "mindspore/ops/view/view_strides_calculator.h"
 #include "runtime/device/device_address_utils.h"
 #include "kernel/common/pyboost/pyboost_kernel_extra_func.h"
-#include "utils/simple_info.h"
+#include "mindspore/core/utils/simple_info.h"
 #include "include/common/pynative/abstract_converter.h"
 
 namespace mindspore {
@@ -58,8 +58,6 @@ class BACKEND_EXPORT PyBoostUtils {
                                  const TensorStorageInfoPtrList &storage_info_list,
                                  std::vector<tensor::BaseTensorPtr> *outputs);
   static void CreateOutputTensor(const ValueSimpleInfoPtr &output_value_simple_info,
-                                 std::vector<tensor::BaseTensorPtr> *outputs);
-  static void CreateOutputTensor(const TypeId &type_id, const ShapeVector &shape_vector,
                                  std::vector<tensor::BaseTensorPtr> *outputs);
 
   // Create input device address without kernel tensor

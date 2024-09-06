@@ -20,12 +20,10 @@
 #include <map>
 #include <fstream>
 #include <iostream>
-#include "mindspore/ops/op_def/other_ops.h"
-#include "mindspore/ops/op_def/framework_ops.h"
+#include "op_def/other_ops.h"
+#include "op_def/framework_ops.h"
 #include "utils/file_utils.h"
 #include "include/backend/distributed/collective/collective_manager.h"
-#include "mindspore/ccsrc/include/common/utils/comm_manager.h"
-#include "mindspore/ccsrc/include/common/debug/common.h"
 
 namespace mindspore {
 namespace opt {

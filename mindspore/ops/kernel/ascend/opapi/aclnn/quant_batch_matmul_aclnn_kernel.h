@@ -23,10 +23,10 @@
 
 namespace mindspore {
 namespace kernel {
-class QuantMatmulV4Ascend : public AclnnKernelMod {
+class QuantMatmulV3Ascend : public AclnnKernelMod {
  public:
-  QuantMatmulV4Ascend() : AclnnKernelMod(std::move("aclnnQuantMatmulV4")) {}
-  ~QuantMatmulV4Ascend() = default;
+  QuantMatmulV3Ascend() : AclnnKernelMod(std::move("aclnnQuantMatmulV3")) {}
+  ~QuantMatmulV3Ascend() = default;
   bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
               const std::vector<KernelTensor *> &outputs, void *stream_ptr) override;
   void GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;

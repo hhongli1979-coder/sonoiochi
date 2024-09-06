@@ -29,7 +29,8 @@ TypePtr UpsampleBackwardBaseFuncImpl::InferType(const PrimitivePtr &primitive,
                                                 const std::vector<AbstractBasePtr> &input_args) const {
   MS_EXCEPTION_IF_NULL(input_args.at(0));
   auto dout_type = input_args[0]->GetType();
-  return dout_type;
+  MS_EXCEPTION_IF_NULL(dout_type);
+  return dout_type->Clone();
 }
 
 int32_t UpsampleBackwardBaseFuncImpl::CheckValidation(const PrimitivePtr &primitive,

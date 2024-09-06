@@ -21,11 +21,10 @@
 #include <string>
 #include <utility>
 
-#include "symbolic_shape/symbol.h"
-#include "symbolic_shape/utils.h"
-#include "symbolic_shape/operation.h"
-#include "symbolic_shape/operation_builder.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
+#include "mindspore/core/symbolic_shape/symbol.h"
+#include "mindspore/core/symbolic_shape/utils.h"
+#include "mindspore/core/symbolic_shape/operation.h"
+#include "mindspore/core/symbolic_shape/operation_builder.h"
 
 namespace mindspore {
 namespace symshape {
@@ -60,34 +59,9 @@ class OPS_API ScalarIntOp : public InferValueOp {
 /// \note This function will set the input value symbol to positive.
 SymbolPtr TransValueToShape(OperationBuilder *b);
 
-/// \brief accumulate int symbols, only support ScalarAdd or ScalarMul.
-/// This interface accumulates variable and constant symbols separately, and then accumulates them together.
-
-/// \brief Accumulate int symbols
-/// \tparam OP operation, only support ScalarAdd or ScalarMul
-/// \param symbols the symbols to be accumulated
-/// \param e the OperationEmitter
-/// \param[out] out_var accumulated variable symbols
-/// \param[out] out_const accumulated const symbols
+/// \brief accumulate int symbols, only support ScalarAdd or ScalarMul
 template <typename OP>
-void Accumulate(const SymbolPtrList &symbols, const OperationEmitter &e, SymbolPtr *out_var, int64_t *out_const);
-
-/// \brief Accumulate int symbols.
-///        This interface accumulates variable and constant symbols separately, and then accumulates them together.
-/// \tparam OP operation, only support ScalarAdd or ScalarMul
-/// \param symbols the symbols to be accumulated
-/// \param e the OperationEmitter
-/// \return result to accumulate all symbols
-template <typename OP>
-SymbolPtr Accumulate(const SymbolPtrList &symbols, const OperationEmitter &e) {
-  SymbolPtr vars;
-  int64_t constv;
-  Accumulate<OP>(symbols, e, &vars, &constv);
-  if (vars == nullptr) {
-    return IntSymbol::Make(constv);
-  }
-  return e.Emit(std::make_shared<OP>(vars, IntSymbol::Make(constv)));
-}
+SymbolPtr Accumulate(const SymbolPtrList &symbols, const OperationEmitter &e);
 }  // namespace ops
 }  // namespace symshape
 }  // namespace mindspore

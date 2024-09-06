@@ -36,7 +36,6 @@ class ReshapeAndCacheNet(nn.Cell):
     """
     ReshapeAndCacheNet.
     """
-
     def __init__(self):
         super().__init__()
         self.reshape_and_cache = ops.ReshapeAndCache()
@@ -97,7 +96,7 @@ def create_np_inputs(dtype=np.float16):
 
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('np_dtype', [np.float16, bfloat16, np.int8])
+@pytest.mark.parametrize('np_dtype', [np.float16, bfloat16])
 def test_reshape_and_cache_net(np_dtype):
     """
     Feature: Test ReshapeAndCache.

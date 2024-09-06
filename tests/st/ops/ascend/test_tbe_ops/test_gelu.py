@@ -20,7 +20,6 @@ from mindspore import log as logger
 from mindspore.common.tensor import Tensor
 from mindspore.nn import GELU
 from mindspore.train import Model
-from mindspore.common.api import _pynative_executor
 
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
 
@@ -52,7 +51,6 @@ def test_gelu_input_dim_0():
     input_shape = [0]
     with pytest.raises(ValueError):
         gelu_forward_cmp(input_shape)
-        _pynative_executor.sync()
 
 
 def test_gelu_input_dim_10240_1024():

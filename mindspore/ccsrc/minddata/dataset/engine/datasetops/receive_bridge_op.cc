@@ -35,11 +35,7 @@ namespace mindspore {
 namespace dataset {
 // Constructor of ReceiveBridgeOp
 ReceiveBridgeOp::ReceiveBridgeOp(int32_t op_connector_size, SharedMemoryQueue receive_queue, MessageQueue msg_queue)
-    : ParallelOp(1, op_connector_size),
-      receive_queue_(receive_queue),
-      msg_queue_(msg_queue),
-      subprocess_pid_(-1),
-      err_status_(Status::OK()) {
+    : ParallelOp(1, op_connector_size), receive_queue_(receive_queue), msg_queue_(msg_queue), subprocess_pid_(-1) {
   receive_info_.normal_row_.sample_ = 0;
   receive_info_.normal_row_.row_step_ = ReceiveBridgeOp::RowStep::kNone;
   receive_info_.eoe_row_.sample_ = 0;
@@ -92,46 +88,19 @@ void ReceiveBridgeOp::Print(std::ostream &out, bool show_all) const {
 
 Status ReceiveBridgeOp::MonitorIndependentDatasetProcess() {
   TaskManager::FindMe()->Post();
-
-  while (!tree_->isFinished()) {
-    if (mindspore::dataset::this_thread::is_interrupted()) {
-      // send message to independent process and independent process will exit
-      RETURN_IF_NOT_OK(msg_queue_.MsgSnd(kMasterReceiveBridgeOpFinishedMsg));
-
-      // sleep waiting for independent dataset process get the message queue
-      sleep(kMonitorInterval * kSleepDelays);
-
-      MS_LOG(INFO) << "Monitor thread get interrupt signal and will exit.";
+  while (true) {
+    RETURN_IF_INTERRUPTED();
+    if (MonitorSubprocess(subprocess_pid_) != Status::OK() && receive_info_.eof_row_.row_step_ == 0) {
+      MS_LOG(WARNING) << "The independent dataset process: " << std::to_string(subprocess_pid_)
+                      << " exits, and the thread of main process exits.";
       break;
     }
-
-    auto st = MonitorSubprocess(subprocess_pid_);
-    if (st != Status::OK() && receive_info_.eof_row_.row_step_ == 0) {
-      MS_LOG(INFO) << "Monitor thread detects that the independent dataset process is abnormal.";
-      err_status_ = st;
-      break;
-    }
-
-    // get error flag from dataset independent process
-    if (msg_queue_.MsgRcv(kWorkerErrorMsg, IPC_NOWAIT) > 0) {
-      MS_LOG(INFO) << "Monitor thread get err status from the independent dataset process.";
-      err_status_ = msg_queue_.DeserializeStatus();
-      break;
-    }
-
-    sleep(kMonitorInterval);  // check the independent dataset process status in every 1s
+    sleep(1);  // check the independent dataset process status in every 1s
   }
 
-  // release the message queue
+  // del the message queue id
   msg_queue_.SetReleaseFlag(true);
-
-  // this will break hung by MsgRcv which is in ReceiveBridgeOp::operator()
-  msg_queue_.ReleaseQueue();
-
-  // release the shm memory queue
-  if (receive_queue_.ReleaseCurrentShm() != Status::OK()) {
-    MS_LOG(ERROR) << "Release the shm memory failed.";
-  }
+  msg_queue_.~MessageQueue();
 
   // Quit all workers, this code might never be reached if EpochCtrl is -1.
   for (int32_t wkr_id = 0; wkr_id < num_workers_; wkr_id++) {
@@ -145,7 +114,6 @@ Status ReceiveBridgeOp::MonitorIndependentDatasetProcess() {
 Status ReceiveBridgeOp::operator()() {
   RETURN_IF_NOT_OK(RegisterAndLaunchThreads());
 
-  // start the monitor thread
   RETURN_IF_NOT_OK(tree_->AllTasks()->CreateAsyncTask(
     "ReceiveBridge-MonitorIndependentDatasetProcess",
     std::bind(&ReceiveBridgeOp::MonitorIndependentDatasetProcess, this), nullptr, id()));
@@ -154,17 +122,8 @@ Status ReceiveBridgeOp::operator()() {
   TaskManager::FindMe()->Post();
 
   // Get msg from the independent dataset process by msg_queue_
-  receive_info_.normal_row_.sample_ = 0;
   receive_info_.normal_row_.row_step_ = ReceiveBridgeOp::RowStep::kBeginReceiveMsg;
-  auto status = msg_queue_.MsgRcv(kWorkerSendDataMsg);
-  if (status != Status::OK()) {
-    if (err_status_ != Status::OK()) {
-      MS_LOG(INFO) << "The independent dataset process exit, please check the error message.";
-      return err_status_;
-    } else {
-      return status;
-    }
-  }
+  RETURN_IF_NOT_OK(msg_queue_.MsgRcv(kWorkerSendDataMsg));
   receive_info_.normal_row_.row_step_ = ReceiveBridgeOp::RowStep::kAfterReceiveMsg;
 
   TensorRow new_row;
@@ -191,17 +150,7 @@ Status ReceiveBridgeOp::operator()() {
 
       receive_info_.normal_row_.row_step_ = ReceiveBridgeOp::RowStep::kBeginReceiveMsg;
       // Get msg from the independent dataset process by msg_queue_
-      status = msg_queue_.MsgRcv(kWorkerSendDataMsg);
-      if (status != Status::OK()) {
-        if (err_status_ != Status::OK()) {
-          MS_LOG(INFO) << "The independent dataset process exit, please check the error message.";
-          return err_status_;
-        } else {
-          // if the pipeline had been interrupted, ignore the MsgRcv error
-          RETURN_IF_INTERRUPTED();
-          return status;
-        }
-      }
+      RETURN_IF_NOT_OK(msg_queue_.MsgRcv(kWorkerSendDataMsg));
       receive_info_.normal_row_.row_step_ = ReceiveBridgeOp::RowStep::kAfterReceiveMsg;
 
       RETURN_IF_NOT_OK(receive_queue_.ToTensorRow(&new_row, msg_queue_.shm_id_, msg_queue_.shm_size_));
@@ -220,17 +169,7 @@ Status ReceiveBridgeOp::operator()() {
 
     // Get msg from the independent dataset process by msg_queue_
     receive_info_.eoe_row_.row_step_ = ReceiveBridgeOp::RowStep::kBeginReceiveMsg;
-    status = msg_queue_.MsgRcv(kWorkerSendDataMsg);
-    if (status != Status::OK()) {
-      if (err_status_ != Status::OK()) {
-        MS_LOG(INFO) << "The independent dataset process exit, please check the error message.";
-        return err_status_;
-      } else {
-        // if the pipeline had been interrupted, ignore the MsgRcv error
-        RETURN_IF_INTERRUPTED();
-        return status;
-      }
-    }
+    RETURN_IF_NOT_OK(msg_queue_.MsgRcv(kWorkerSendDataMsg));
     receive_info_.eoe_row_.row_step_ = ReceiveBridgeOp::RowStep::kAfterReceiveMsg;
 
     RETURN_IF_NOT_OK(receive_queue_.ToTensorRow(&new_row, msg_queue_.shm_id_, msg_queue_.shm_size_));
@@ -258,13 +197,12 @@ Status ReceiveBridgeOp::WorkerEntry(int32_t worker_id) {
   // Handshake with TaskManager that thread creation is successful.
   TaskManager::FindMe()->Post();
 
-  uint64_t start_time = GetSyscnt();
+  RETURN_IF_NOT_OK(CollectOpInfoStart(this->NameWithID(), "ReceiveBridgeGet"));
   TensorRow in_row;
   // Fetch next data from parent node
   RETURN_IF_NOT_OK(worker_in_queues_[static_cast<const int>(worker_id)]->PopFront(&in_row));
-  RETURN_IF_NOT_OK(
-    CollectOpInfo(this->NameWithID(), "ReceiveBridgeGet", start_time, {{"TensorRowFlags", in_row.FlagName()}}));
-  start_time = GetSyscnt();
+  RETURN_IF_NOT_OK(CollectOpInfoEnd(this->NameWithID(), "ReceiveBridgeGet", {{"TensorRowFlags", in_row.FlagName()}}));
+  RETURN_IF_NOT_OK(CollectOpInfoStart(this->NameWithID(), "ReceiveBridgeProcess"));
 
   // Now that init work is done, drop into the main fetching loop.
   // receive op does not use child iterator, and it needs to manually handle eoe and eof's itself
@@ -273,7 +211,7 @@ Status ReceiveBridgeOp::WorkerEntry(int32_t worker_id) {
     // Handle special logic where row carries a ctrl flag.
     if (in_row.Flags() != TensorRow::kFlagNone) {
       RETURN_IF_NOT_OK(
-        CollectOpInfo(this->NameWithID(), "ReceiveBridgeProcess", start_time, {{"TensorRowFlags", in_row.FlagName()}}));
+        CollectOpInfoEnd(this->NameWithID(), "ReceiveBridgeProcess", {{"TensorRowFlags", in_row.FlagName()}}));
       if (in_row.quit()) {
         break;
       }
@@ -281,12 +219,11 @@ Status ReceiveBridgeOp::WorkerEntry(int32_t worker_id) {
     // Push the row onto the connector for next operator to consume.
     RETURN_IF_NOT_OK(worker_out_queues_[worker_id]->EmplaceBack(std::move(in_row)));
 
-    start_time = GetSyscnt();
+    RETURN_IF_NOT_OK(CollectOpInfoStart(this->NameWithID(), "ReceiveBridgeGet"));
     // Fetch next data from parent node
     RETURN_IF_NOT_OK(worker_in_queues_[static_cast<const int>(worker_id)]->PopFront(&in_row));
-    RETURN_IF_NOT_OK(
-      CollectOpInfo(this->NameWithID(), "ReceiveBridgeGet", start_time, {{"TensorRowFlags", in_row.FlagName()}}));
-    start_time = GetSyscnt();
+    RETURN_IF_NOT_OK(CollectOpInfoEnd(this->NameWithID(), "ReceiveBridgeGet", {{"TensorRowFlags", in_row.FlagName()}}));
+    RETURN_IF_NOT_OK(CollectOpInfoStart(this->NameWithID(), "ReceiveBridgeProcess"));
   }
 
   return Status::OK();

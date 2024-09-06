@@ -15,7 +15,7 @@
 
 #include "infer/ops_func_impl/softmax.h"
 #include "abstract/dshape.h"
-#include "mindspore/ops/op_def/op_name.h"
+#include "op_def/op_name.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/convert_utils_base.h"
@@ -36,7 +36,7 @@ TypePtr SoftmaxFuncImpl::InferType(const PrimitivePtr &primitive,
   const auto &x_type = input_args.at(kInputIndex0)->GetType();
   const std::set<TypePtr> valid_types{kBFloat16, kFloat16, kFloat32, kFloat64};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, valid_types, primitive->name());
-  return x_type;
+  return x_type->Clone();
 }
 
 int32_t SoftmaxFuncImpl::CheckValidation(const PrimitivePtr &primitive,

@@ -26,11 +26,11 @@
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/parallel_context.h"
 #include "include/common/utils/utils.h"
-#include "utils/ms_context.h"
-#include "mindspore/ops/op_def/array_op_name.h"
-#include "mindspore/ops/op_def/framework_ops.h"
-#include "mindspore/ops/op_def/math_op_name.h"
-#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/core/utils/ms_context.h"
+#include "op_def/array_op_name.h"
+#include "op_def/framework_ops.h"
+#include "op_def/math_op_name.h"
+#include "op_def/sequence_ops.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "include/backend/distributed/ps/ps_context.h"
 #endif
@@ -96,6 +96,11 @@ CNodePtr CreateTupleGetItemNode(const FuncGraphPtr &func_graph, const AnfNodePtr
                                 size_t item_index) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(node_with_tuple_output);
+  const auto &tuple_abstract = node_with_tuple_output->abstract();
+  MS_EXCEPTION_IF_NULL(tuple_abstract);
+  if (!tuple_abstract->isa<abstract::AbstractTuple>()) {
+    MS_LOG(EXCEPTION) << "Only create TupleGetItem for tuple output.";
+  }
 
   auto item_index_value_node = NewValueNode(MakeValue(UlongToLong(item_index)));
   MS_EXCEPTION_IF_NULL(item_index_value_node);
@@ -104,13 +109,6 @@ CNodePtr CreateTupleGetItemNode(const FuncGraphPtr &func_graph, const AnfNodePtr
                                                    item_index_value_node};
   CNodePtr tuple_get_item_node = func_graph->NewCNode(tuple_get_item_inputs);
   MS_EXCEPTION_IF_NULL(tuple_get_item_node);
-  const auto &tuple_abstract = node_with_tuple_output->abstract();
-  if (!tuple_abstract) {
-    return tuple_get_item_node;
-  }
-  if (!tuple_abstract->isa<abstract::AbstractTuple>()) {
-    MS_LOG(EXCEPTION) << "Only create TupleGetItem for tuple output.";
-  }
   tuple_get_item_node->set_abstract(tuple_abstract->cast<abstract::AbstractTuplePtr>()->elements()[item_index]);
   return tuple_get_item_node;
 }
@@ -126,9 +124,6 @@ CNodePtr CreateMakeTupleNode(const FuncGraphPtr &func_graph, const AnfNodePtrLis
   AbstractBasePtrList abstract_list;
   (void)std::for_each(tuple_inputs.cbegin(), tuple_inputs.cend(),
                       [&](const auto &input) { (void)abstract_list.emplace_back(input->abstract()); });
-  if (std::find_if(abstract_list.begin(), abstract_list.end(), [](auto abs) { return !abs; }) != abstract_list.end()) {
-    return make_tuple_node;
-  }
   make_tuple_node->set_abstract(std::make_shared<abstract::AbstractTuple>(abstract_list));
   return make_tuple_node;
 }
@@ -1571,7 +1566,6 @@ DataSyncNodePairList GraphSplitter::CreateDataSyncNodes(const CNodePtr &side_eff
                                                         const std::set<OperatorLabel> &diff_labels) {
   MS_EXCEPTION_IF_NULL(side_effect_node);
   MS_EXCEPTION_IF_NULL(ref);
-  MS_EXCEPTION_IF_NULL(func_graph_);
 
   DataSyncNodePairList result;
   for (const auto &label : diff_labels) {
@@ -1605,7 +1599,6 @@ DataSyncNodePairList GraphSplitter::CreateDataSyncNodes(const CNodePtr &side_eff
 }
 
 void GraphSplitter::AddControlEdgeForProcessWithoutIndegree() {
-  MS_EXCEPTION_IF_NULL(func_graph_);
   (void)std::for_each(node_labels_.begin(), node_labels_.end(),
                       [this](const auto &node_label_pair) { (void)all_labels_.insert(node_label_pair.second); });
 
@@ -1647,6 +1640,7 @@ void GraphSplitter::AddControlEdgeForProcessWithoutIndegree() {
                         });
 
     // Make tuple for all control-edge dst nodes.
+    MS_EXCEPTION_IF_NULL(func_graph_);
     auto tuple_of_control_dst_nodes = CreateMakeTupleNode(func_graph_, make_tuple_inputs);
     MS_EXCEPTION_IF_NULL(tuple_of_control_dst_nodes);
     node_labels_[tuple_of_control_dst_nodes] = default_label_;

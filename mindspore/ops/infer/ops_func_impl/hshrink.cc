@@ -16,7 +16,7 @@
 #include "infer/ops_func_impl/hshrink.h"
 #include <set>
 #include "abstract/dshape.h"
-#include "mindspore/ops/op_def/op_name.h"
+#include "op_def/op_name.h"
 #include "utils/check_convert_utils.h"
 #include "utils/log_adapter.h"
 #include "utils/shape_utils.h"
@@ -29,18 +29,24 @@ namespace ops {
 
 BaseShapePtr HShrinkFuncImpl::InferShape(const PrimitivePtr &primitive,
                                          const std::vector<AbstractBasePtr> &input_args) const {
+  // Get input tensor shape.
+  MS_EXCEPTION_IF_NULL(input_args[kInputIndex0]);
   auto in_shape = input_args[kInputIndex0]->GetShape();
+  MS_EXCEPTION_IF_NULL(in_shape);
+
   return in_shape->Clone();
 }
 
 TypePtr HShrinkFuncImpl::InferType(const PrimitivePtr &primitive,
                                    const std::vector<AbstractBasePtr> &input_args) const {
+  MS_EXCEPTION_IF_NULL(input_args[kInputIndex0]);
   auto x_type = input_args[kInputIndex0]->GetType();
+  MS_EXCEPTION_IF_NULL(x_type);
   const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kBFloat16};
   auto tensor_type = x_type->cast<TensorTypePtr>();
   auto real_type = tensor_type->element();
   (void)CheckAndConvertUtils::CheckSubClass("input_x", real_type, valid_types, primitive->name());
-  return x_type;
+  return x_type->Clone();
 }
 
 TypePtrList HShrinkFuncImpl::InferType(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {

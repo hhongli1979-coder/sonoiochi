@@ -21,10 +21,9 @@
 #include <string>
 #include <vector>
 #include <utility>
-#include <optional>
 #include "include/common/visible.h"
 #include "include/common/pynative/ring_buffer.h"
-#include "ir/base_tensor.h"
+#include "mindspore/core/ir/base_tensor.h"
 
 namespace mindspore {
 namespace pynative {
@@ -48,7 +47,6 @@ class COMMON_EXPORT AbstractConverter {
     }
     return ConvertAbstract(t.value());
   }
-  void clear() { abstract_cache_.clear(); }
 
  private:
   AbstractCache abstract_cache_;

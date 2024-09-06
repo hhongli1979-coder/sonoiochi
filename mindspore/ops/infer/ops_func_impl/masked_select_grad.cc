@@ -21,17 +21,21 @@
 #include "infer/ops_func_impl/masked_select_grad.h"
 #include "ops/ops_frontend_func_impl.h"
 #include "ops/ops_func_impl/simple_infer.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore {
 namespace ops {
 BaseShapePtr MaskedSelectGradFuncImpl::InferShape(const PrimitivePtr &primitive,
                                                   const std::vector<AbstractBasePtr> &input_args) const {
-  return BroadCastInferShape(primitive->name(), input_args);
+  for (const auto &item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
+  auto input_shape_ptr = input_args[kInputIndex0]->GetShape();
+  return input_shape_ptr->Clone();
 }
 
 TypePtr MaskedSelectGradFuncImpl::InferType(const PrimitivePtr &primitive,
                                             const std::vector<AbstractBasePtr> &input_args) const {
+  MS_EXCEPTION_IF_NULL(input_args[kIndex0]);
   return input_args[kIndex0]->GetType()->Clone();
 }
 
@@ -44,8 +48,8 @@ TypePtrList MaskedSelectGradFuncImpl::InferType(const PrimitivePtr &primitive, c
 ShapeArray MaskedSelectGradFuncImpl::InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
   const auto &input_tensor = input_values[kInputIndex0]->cast<tensor::BaseTensorPtr>();
   MS_EXCEPTION_IF_NULL(input_tensor);
-  auto broadcast_shape = BroadCastInferShape(primitive->name(), input_values);
-  return {broadcast_shape};
+  auto &input_shape = input_tensor->shape();
+  return {input_shape};
 }
 REGISTER_SIMPLE_INFER(kNameMaskedSelectGrad, MaskedSelectGradFuncImpl)
 }  // namespace ops

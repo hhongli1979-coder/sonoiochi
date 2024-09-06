@@ -15,7 +15,7 @@
 
 #include "infer/ops_func_impl/softmax_backward.h"
 #include "abstract/dshape.h"
-#include "mindspore/ops/op_def/op_name.h"
+#include "op_def/op_name.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/convert_utils_base.h"
@@ -33,7 +33,7 @@ BaseShapePtr SoftmaxBackwardFuncImpl::InferShape(const PrimitivePtr &primitive,
 TypePtr SoftmaxBackwardFuncImpl::InferType(const PrimitivePtr &primitive,
                                            const std::vector<AbstractBasePtr> &input_args) const {
   const auto &x_type = input_args.at(kInputIndex0)->GetType();
-  return x_type;
+  return x_type->Clone();
 }
 
 int32_t SoftmaxBackwardFuncImpl::CheckValidation(const PrimitivePtr &primitive,

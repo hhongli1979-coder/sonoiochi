@@ -1,4 +1,4 @@
-# Copyright 2023-2024 Huawei Technologies Co., Ltd
+# Copyright 2023 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -73,7 +73,6 @@ cust_op_lists = [
     "dataformatvecpermute",
     "depthtospace",
     "dct",
-    "dctn",
     "diag",
     "diagonal",
     "diagpart",
@@ -91,9 +90,7 @@ cust_op_lists = [
     "eye",
     "fft",
     "fft2",
-    "fftfreq",
     "fftn",
-    "fftortho",
     "fftshapecopy",
     "fftshift",
     "fftwithsize",
@@ -114,21 +111,13 @@ cust_op_lists = [
     "geqrf",
     "hammingwindow",
     "heaviside",
-    "hfft",
-    "hfft2",
-    "hfftn",
     "histogram",
     "hypot",
-    "idct",
-    "idctn",
     "identityn",
     "ifft",
     "ifft2",
     "ifftn",
     "ifftshift",
-    "ihfft",
-    "ihfft2",
-    "ihfftn",
     "igamma",
     "igammac",
     "igammagrada",
@@ -136,9 +125,7 @@ cust_op_lists = [
     "indexfill",
     "indexput",
     "irfft",
-    "irfft2",
-    "irfftn",
-    "irfftdouble",
+    "irfftgrad",
     "isinf",
     "isnan",
     "kldivloss",
@@ -156,8 +143,6 @@ cust_op_lists = [
     "logspace",
     "loguniformcandidatesampler",
     "lowerbound",
-    "lstsqv2",
-    "lstsqv2grad",
     "lusolve",
     "luunpack",
     "luunpackgrad",
@@ -228,9 +213,7 @@ cust_op_lists = [
     "resizenearestneighborv2grad",
     "reversev2",
     "rfft",
-    "rfft2",
-    "rfftn",
-    "rfftfreq",
+    "rfftgrad",
     "rgbtohsv",
     "rightshift",
     "rsqrtgrad",
@@ -260,8 +243,6 @@ cust_op_lists = [
     "tile",
     "trace",
     "tracegrad",
-    "tracev2",
-    "tracev2grad",
     "tril",
     "truncatednormal",
     "topkrouter",
@@ -275,6 +256,7 @@ cust_op_lists = [
     "flatten",
     "maxpoolv1",
     "norepeatngram",
+    "generateeodmask",
     "randint",
     "reversesequence",
     "environcreate",
@@ -284,7 +266,6 @@ cust_op_lists = [
     "layernormgradgrad",
     "pdistgrad",
     "batchnormgradgrad",
-    "generateeodmaskv2",
 ]
 
 
@@ -311,7 +292,7 @@ def parse_ini_to_obj(ini_file, aicpu_ops_info):
                 continue
             if line.startswith("["):
                 if op_name and info:  # set info for the last op
-                    aicpu_ops_info["Cust" + op_name] = info
+                    aicpu_ops_info["Cust"+op_name] = info
                 info = {}
                 op_name = line[1:-1]
                 info = {}
@@ -321,13 +302,13 @@ def parse_ini_to_obj(ini_file, aicpu_ops_info):
                 aicpu_ops_info[op_name] = info
             elif op_name:
                 key1 = line[:line.index("=")].strip()
-                key2 = line[line.index("=") + 1:].strip()
+                key2 = line[line.index("=")+1:].strip()
                 key1_0, key1_1 = key1.split(".")
                 if key1_0 not in info:
                     info[key1_0] = {}
                 info[key1_0][key1_1] = key2
         if op_name and info:
-            aicpu_ops_info["Cust" + op_name] = info
+            aicpu_ops_info["Cust"+op_name] = info
 
 
 def check_custom_op_opinfo(required_custom_op_info_keys, ops, op_key):

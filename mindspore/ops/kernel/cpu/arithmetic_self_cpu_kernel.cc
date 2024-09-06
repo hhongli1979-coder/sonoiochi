@@ -23,18 +23,18 @@
 #include <thread>
 #include <unordered_map>
 #include <utility>
-#include "mindspore/ops/op_def/array_ops.h"
-#include "mindspore/ops/op_def/framework_ops.h"
-#include "mindspore/ops/op_def/lite_ops.h"
-#include "mindspore/ops/op_def/math_ops.h"
-#include "mindspore/ops/op_def/nn_ops.h"
-#include "mindspore/ops/op_def/nn_optimizer_ops.h"
+#include "op_def/array_ops.h"
+#include "op_def/framework_ops.h"
+#include "op_def/lite_ops.h"
+#include "op_def/math_ops.h"
+#include "op_def/nn_ops.h"
+#include "op_def/nn_optimizer_ops.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "nnacl/fp32/activation_fp32.h"
 #include "nnacl/fp32/arithmetic_self_fp32.h"
 #include "nnacl/fp32/exp_fp32.h"
 #include "ops_utils/op_utils.h"
-#include "mindspore/ops/op_def/auto_generate/gen_ops_name.h"
+#include "op_def/auto_generate/gen_ops_name.h"
 
 namespace mindspore {
 namespace kernel {
@@ -174,22 +174,12 @@ void LogicalEqual(ArithmeticSelfCpuKernelFuncBool<T, S> *content, const T *in, S
 
 template <typename T, typename S>
 void LogicalNot(ArithmeticSelfCpuKernelFuncBool<T, S> *content, const T *in, S *out, size_t size) {
-  if constexpr (!((std::is_same_v<T, complex64>) || (std::is_same_v<T, complex128>))) {
-    auto task = [&in, &out](size_t start, size_t end) {
-      for (size_t i = start; i < end; i++) {
-        out[i] = !in[i];
-      }
-    };
-    ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
-  } else {
-    auto a = !(*in).real() && !(*in).imag();
-    auto task = [&a, &out](size_t start, size_t end) {
-      for (size_t i = start; i < end; i++) {
-        out[i] = a;
-      }
-    };
-    ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
-  }
+  auto task = [&in, &out](size_t start, size_t end) {
+    for (size_t i = start; i < end; i++) {
+      out[i] = !in[i];
+    }
+  };
+  ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
 }
 
 template <typename T, typename S>
@@ -452,11 +442,6 @@ void Exp(ArithmeticSelfCpuKernelFunc<T, S> *content, const T *in, S *out, size_t
   auto task = [&in, &out](size_t start, size_t end) {
     if constexpr (std::is_same_v<T, float>) {
       (void)::ExpFp32(in + start, out + start, end - start);
-      for (size_t i = start; i < end; i++) {
-        if (std::isnan(in[i])) {
-          out[i] = in[i];
-        }
-      }
       return;
     }
     for (size_t i = start; i < end; i++) {
@@ -825,24 +810,18 @@ void ArithmeticSelfCpuKernelFuncBool<T, S>::LaunchKernel(const std::vector<Kerne
   const auto *input = reinterpret_cast<T *>(inputs[0]->device_ptr());
   auto *output = reinterpret_cast<S *>(outputs[0]->device_ptr());
   const size_t lens = outputs[0]->size() / sizeof(S);
-  if constexpr ((std::is_same<T, complex64>::value) || (std::is_same<T, complex128>::value)) {
-    if (this->kernel_name_ == kLogicalNot) {
-      return LogicalNot<T, S>(this, input, output, lens);
-    }
+  if (this->kernel_name_ == kAbsOpName) {
+    return LogicalEqual<T, S>(this, input, output, lens);
+  } else if (this->kernel_name_ == kReciprocal) {
+    return Reciprocal<T, S>(this, input, output, lens);
+  } else if (this->kernel_name_ == kLogicalNot) {
+    return LogicalNot<T, S>(this, input, output, lens);
+  } else if (this->kernel_name_ == kReLU) {
+    return ReluBool<T, S>(this, input, output, lens);
+  } else if (this->kernel_name_ == kSqrt) {
+    return Sqrt<T, S>(this, input, output, lens);
   } else {
-    if (this->kernel_name_ == kAbsOpName) {
-      return LogicalEqual<T, S>(this, input, output, lens);
-    } else if (this->kernel_name_ == kReciprocal) {
-      return Reciprocal<T, S>(this, input, output, lens);
-    } else if (this->kernel_name_ == kLogicalNot) {
-      return LogicalNot<T, S>(this, input, output, lens);
-    } else if (this->kernel_name_ == kReLU) {
-      return ReluBool<T, S>(this, input, output, lens);
-    } else if (this->kernel_name_ == kSqrt) {
-      return Sqrt<T, S>(this, input, output, lens);
-    } else {
-      MS_LOG(EXCEPTION) << "For 'ArithmeticSelf', it does not support " << this->kernel_name_ << " with bool as input.";
-    }
+    MS_LOG(EXCEPTION) << "For 'ArithmeticSelf', it does not support " << this->kernel_name_ << " with bool as input.";
   }
 }
 
@@ -1158,11 +1137,7 @@ static std::map<std::string, std::vector<std::pair<KernelAttr, ArithFuncCreator>
     {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeBool),
      &CreateArithSelfFuncBool<float, bool>},
     {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeBool),
-     &CreateArithSelfFuncBool<double, bool>},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeBool),
-     &CreateArithSelfFuncBool<complex64, bool>},
-    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeBool),
-     &CreateArithSelfFuncBool<complex128, bool>}}},
+     &CreateArithSelfFuncBool<double, bool>}}},
   {kAsin,
    {{KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
      &CreateArithSelfFuncFloat16<float16, float16>},

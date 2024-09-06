@@ -64,8 +64,7 @@ class SparseApplyFtrlNet(nn.Cell):
         return out
 
 
-@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_net():
     """
     Feature: FusedSparseFtrl
@@ -91,8 +90,7 @@ def test_net():
     assert np.all(sparse_apply_ftrl.var.data.asnumpy() == expect_var)
 
 
-@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_fused_sparse_ftrl_invalid_input_shape_var_accum_not_match():
     """
     Feature: FusedSparseFtrl
@@ -115,8 +113,7 @@ def test_fused_sparse_ftrl_invalid_input_shape_var_accum_not_match():
         pass
 
 
-@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_fused_sparse_ftrl_invalid_input_shape_var_linear_not_match():
     """
     Feature: FusedSparseFtrl
@@ -139,8 +136,7 @@ def test_fused_sparse_ftrl_invalid_input_shape_var_linear_not_match():
         pass
 
 
-@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_fused_sparse_ftrl_invalid_input_shape_grad_indices_not_match():
     """
     Feature: FusedSparseFtrl
@@ -163,8 +159,7 @@ def test_fused_sparse_ftrl_invalid_input_shape_grad_indices_not_match():
         pass
 
 
-@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_fused_sparse_ftrl_invalid_input_shape_indices_rank_invalid():
     """
     Feature: FusedSparseFtrl
@@ -187,8 +182,7 @@ def test_fused_sparse_ftrl_invalid_input_shape_indices_rank_invalid():
         pass
 
 
-@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_fused_sparse_ftrl_invalid_input_shape_grad_rank_invalid():
     """
     Feature: FusedSparseFtrl
@@ -211,8 +205,7 @@ def test_fused_sparse_ftrl_invalid_input_shape_grad_rank_invalid():
         pass
 
 
-@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_fused_sparse_ftrl_invalid_input_shape_indices_grad_not_match():
     """
     Feature: FusedSparseFtrl
@@ -236,8 +229,7 @@ def test_fused_sparse_ftrl_invalid_input_shape_indices_grad_not_match():
         pass
 
 
-@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_fused_sparse_ftrl_invalid_input_type_indices_invalid():
     """
     Feature: FusedSparseFtrl
@@ -260,8 +252,7 @@ def test_fused_sparse_ftrl_invalid_input_type_indices_invalid():
         pass
 
 
-@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_fused_sparse_ftrl_invalid_input_type_indices_invalid2():
     """
     Feature: FusedSparseFtrl
@@ -283,8 +274,7 @@ def test_fused_sparse_ftrl_invalid_input_type_indices_invalid2():
         pass
 
 
-@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_fused_sparse_ftrl_invalid_input_type_gradient_invalid():
     """
     Feature: FusedSparseFtrl
@@ -306,8 +296,7 @@ def test_fused_sparse_ftrl_invalid_input_type_gradient_invalid():
         pass
 
 
-@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_fused_sparse_ftrl_dynamic():
     """
     Feature: FusedSparseFtrl
@@ -349,8 +338,7 @@ def test_fused_sparse_ftrl_dynamic():
     assert np.allclose(net.var.data.asnumpy(), expect_var)
 
 
-@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_sparse_apply_ftrl():
     """
     Feature: SparseApplyFtrl
@@ -414,8 +402,7 @@ class VmapNetSparseApplyFtrl(nn.Cell):
         return out
 
 
-@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_vmap_sparseapplyftrl():
     """
     Feature: Vmap feature on SparseApplyFtrl cpu op

@@ -18,7 +18,7 @@
 #include <vector>
 #include <memory>
 #include "infer/ops_func_impl/common_infer_fns.h"
-#include "mindspore/ops/op_def/op_name.h"
+#include "op_def/op_name.h"
 
 namespace mindspore {
 namespace ops {
@@ -29,7 +29,8 @@ BaseShapePtr EltwiseGradOpFuncImpl::InferShape(const PrimitivePtr &primitive,
 
 TypePtr EltwiseGradOpFuncImpl::InferType(const PrimitivePtr &primitive,
                                          const std::vector<AbstractBasePtr> &input_args) const {
-  return input_args[kInputIndex0]->GetType();
+  auto input_type = input_args[kInputIndex0]->GetType();
+  return input_type->Clone();
 }
 }  // namespace ops
 }  // namespace mindspore

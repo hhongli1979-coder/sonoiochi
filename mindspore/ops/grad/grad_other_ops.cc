@@ -17,7 +17,6 @@
 #include "frontend/expander/bprop/bprop_irbuilder.h"
 #include "include/common/utils/utils.h"
 #include "frontend/expander/bprop/common_utils.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore::expander::bprop {
 REG_BPROP_BUILDERS_BEGIN(GradOtherOps)
@@ -25,15 +24,6 @@ REG_BPROP_BUILDER("Assign").SetUnusedInputs({i0, i1, i2}).SetBody(BODYFUNC(ib) {
   auto y = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex3);
   return {dout, ib->OutZeros(y)};
-});
-
-REG_BPROP_BUILDER("CopyExt").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
-  auto x = ib->GetInput(kIndex0);
-  auto y = ib->GetInput(kIndex1);
-  auto y_dtype = ib->GetDtype(y);
-  auto dout = ib->GetInput(kIndex3);
-  auto res = BinopGradCommon(ib, x, y, nullptr, dout);
-  return {ib->OutZeros(x), ib->Cast(res[1], y_dtype)};
 });
 
 REG_BPROP_BUILDER("InvertPermutation").SetUnusedInputs({i0, i1, i2}).SetBody(ReturnZeros);

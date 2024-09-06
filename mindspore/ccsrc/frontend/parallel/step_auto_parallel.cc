@@ -36,7 +36,6 @@
 #include "frontend/parallel/auto_parallel/rec_core/rec_partition.h"
 #include "frontend/parallel/graph_util/graph_info.h"
 #include "frontend/parallel/graph_util/node_info.h"
-#include "frontend/parallel/graph_util/grad_accumulation_utils.h"
 #include "frontend/parallel/ops_info/reshape_info.h"
 #include "frontend/parallel/ops_info/tmp_identity_info.h"
 #include "frontend/parallel/parameter_manager.h"
@@ -48,11 +47,11 @@
 #include "ir/anf.h"
 #include "ir/param_info.h"
 #include "ir/tensor.h"
-#include "mindspore/ops/op_def/array_ops.h"
-#include "mindspore/ops/op_def/framework_ops.h"
-#include "mindspore/ops/op_def/math_ops.h"
-#include "mindspore/ops/op_def/other_ops.h"
-#include "mindspore/ops/op_def/sequence_ops.h"
+#include "op_def/array_ops.h"
+#include "op_def/framework_ops.h"
+#include "op_def/math_ops.h"
+#include "op_def/other_ops.h"
+#include "op_def/sequence_ops.h"
 #include "pipeline/jit/ps/pipeline_split.h"
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
@@ -90,8 +89,7 @@ void SearchParallelStrategy(const std::string &strategy_search_mode, const FuncG
 
 bool HasCellShard(const FuncGraphPtr &func_graph) {
   AnfNodePtr ret = func_graph->get_return();
-  MS_EXCEPTION_IF_NULL(ret);
-  std::vector<AnfNodePtr> all_nodes = TopoSort(ret, SuccDeeperSimple);
+  std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
   for (auto &node : all_nodes) {
     if (IsPrimitiveCNode(node, prim::kPrimShard) || IsPrimitiveCNode(node, prim::kPrimReshard)) {
       return true;
@@ -192,9 +190,6 @@ bool StepAutoParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
     MS_LOG(EXCEPTION)
       << "The recursive auto parallel strategy searching mode requires the device num be the power of 2.";
   }
-
-  // set grad accumulation step
-  SetGradAccumulationStep(all_nodes);
   // mark the forward cnodes, parallel only care these nodes
   MarkForwardCNode(root);
 
@@ -265,8 +260,7 @@ bool IsOperatorsInTwoSeparateLoops(const CNodePtr &a_cnode, const CNodePtr &b_cn
       (ops_in_a_loop_.find(b_op_info->name()) == ops_in_a_loop_.end())) {
     return false;
   }
-  size_t a_loop_index = 0;
-  size_t b_loop_index = 0;
+  size_t a_loop_index = 0, b_loop_index = 0;
   const auto &a_fullname = a_cnode->fullname_with_scope();
   if (!GetLoopIndexFromCNode(a_cnode, &a_loop_index)) {
     MS_LOG(EXCEPTION) << "The operator with fullname_with_scope: " << a_fullname << " was not included in the set.";
@@ -293,20 +287,6 @@ void InitCostGraph() {
   entire_costgraph->Init();
   configured_stra_ops_.clear();
   ignore_candidate_.clear();
-}
-
-void SetOutStrategyToOperator(const OperatorInfoPtr &operator_info, const PrimitivePtr &prim,
-                              mindspore::HashMap<std::string, ValuePtr> attrs) {
-  // In this case, when attrs has out_strategy, the out_strategy will be set to operator
-  StrategyPtr strategyPtr;
-  if (!OutStrategyFound(attrs)) {
-    return;
-  }
-  strategyPtr = parallel::ExtractStrategy(attrs[OUT_STRATEGY]);
-  if (strategyPtr == nullptr) {
-    return;
-  }
-  operator_info->set_out_strategy(strategyPtr);
 }
 
 void SetStrategyToOperator(const OperatorInfoPtr &operator_info, const PrimitivePtr &prim,
@@ -370,7 +350,6 @@ void AddOperatorToIgnoreCandidates(const PrimitivePtr &prim, const OperatorInfoP
 
 bool GenerateStrategiesByOperatorInfoPtr(const OperatorInfoPtr &operator_info) {
   Status retGenStra;
-  MS_EXCEPTION_IF_NULL(operator_info);
   auto attrs = operator_info->attrs();
   if (AttrFound(attrs, STRATEGY_GEN_MODE) && GetValue<std::string>(attrs[STRATEGY_GEN_MODE]) == kDataParallel) {
     MS_LOG(INFO) << "generating batch parallel strategy...";
@@ -441,9 +420,6 @@ OperatorInfoPtr CreateTheOperatorInfo(const PrimitivePtr &prim, const CNodePtr &
   // if strategy is set to load from checkpoint, it is prefer to load strategy from checkpoint .
   auto attrs = prim->attrs();
   if (ParallelContext::GetInstance()->strategy_search_mode() != kRecursiveProgramming) {
-    if (OutStrategyFound(attrs)) {
-      SetOutStrategyToOperator(operator_info, prim, attrs);
-    }
     if ((StrategyFound(attrs) && prim->name() != CAST) || load_strategy_from_ckpt) {
       SetStrategyToOperator(operator_info, prim, attrs, is_last_nodes, stra_map, strategy_key_name);
       return operator_info;
@@ -750,8 +726,6 @@ void CreateEdgeBetweenTwoOps(const OperatorInfoPtr &prev_op_info, const Operator
                              const CNodePtr &cnode, const CNodePtr &prev_cnode, const PrimitivePtr &prim,
                              const PrimitivePtr &prev_prim, size_t output_index, size_t input_index,
                              size_t *edge_count) {
-  MS_EXCEPTION_IF_NULL(prev_op_info);
-  MS_EXCEPTION_IF_NULL(node_op_info);
   std::string edge_name = prev_op_info->name() + OPERATOR_TO_OPERATOR_CONNECTOR + node_op_info->name();
   // If the edge between these two operators already has been added, then the edge will not be added again.
   if (entire_costgraph->IsEdgeInCostGraph(edge_name, output_index, input_index - 1)) {
@@ -766,7 +740,6 @@ void CreateEdgeBetweenTwoOps(const OperatorInfoPtr &prev_op_info, const Operator
     return;
   }
   const auto stra_follow = CostModelContext::GetInstance()->elementwise_stra_follow();
-  MS_EXCEPTION_IF_NULL(prev_prim);
   bool follow_strategy = (prim->name() == RESHAPE) || (prev_prim->name() == RESHAPE) ||
                          (stra_follow && IsElementWiseOperator(prev_prim->name()));
   if (follow_strategy) {
@@ -807,7 +780,6 @@ static void CreateEdgeAccrossMakeList(const CNodePtr &cnode, const PrimitivePtr 
                                       const OperatorInfoPtr &node_op_info, CNodePtr *prev_cnode,
                                       ValueNodePtr *prev_prim_anf_node, PrimitivePtr *prev_prim, size_t *edge_count) {
   MS_LOG(INFO) << "Creating edges across the 'make_list' operator.";
-  MS_EXCEPTION_IF_NULL(prev_cnode);
   const auto &sub_inputs = (*prev_cnode)->inputs();
   for (size_t j = 1; j < sub_inputs.size(); ++j) {
     *prev_cnode = sub_inputs[j]->cast<CNodePtr>();
@@ -817,7 +789,6 @@ static void CreateEdgeAccrossMakeList(const CNodePtr &cnode, const PrimitivePtr 
       continue;
     }
     *prev_prim_anf_node = (*prev_cnode)->input(0)->cast<ValueNodePtr>();
-    MS_EXCEPTION_IF_NULL(*prev_prim_anf_node);
     *prev_prim = (*prev_prim_anf_node)->value()->cast<PrimitivePtr>();
     auto prev_op_info = (*prev_cnode)->user_data<OperatorInfo>();
     CreateEdgeBetweenTwoOps(prev_op_info, node_op_info, cnode, *prev_cnode, prim, *prev_prim, 0, j, edge_count);
@@ -1007,7 +978,6 @@ void AugmentCostGraph(const std::vector<AnfNodePtr> &all_nodes) {
     std::set<std::string> target_without_duplicate;
     for (auto &target : target_set) {
       auto target_cnode = target.first->cast<CNodePtr>();
-      MS_EXCEPTION_IF_NULL(target_cnode);
       // Eliminate the ops without cost.
       if (IsSomePrimitive(target_cnode, SEND)) {
         continue;
@@ -1029,7 +999,6 @@ void AugmentCostGraph(const std::vector<AnfNodePtr> &all_nodes) {
     // Create edges between this TmpIdentityInfo instance and subsequent Operator instances
     for (auto &target : target_set) {
       auto target_cnode = target.first->cast<CNodePtr>();
-      MS_EXCEPTION_IF_NULL(target_cnode);
       auto input_index = target.second;
       auto target_op_info = target_cnode->user_data<OperatorInfo>();
       if (!target_op_info->repeated_num_in_dev_matrix_right() && tmp_identity_ptr->repeated_num_in_dev_matrix_right()) {
@@ -1085,8 +1054,7 @@ void ReshapeCostCompute(const std::vector<AnfNodePtr> &all_nodes) {
     auto operator_info = cnode->user_data<OperatorInfo>();
     bool is_prev_param = false;
     if (!FindReshapePreNodeStraCosts(pre_node, &pre_operator_info, &is_prev_param, &out_index, 0)) {
-      MS_LOG(WARNING) << "FindReshapePreNodeStraCosts for reshape failed";
-      continue;
+      MS_LOG(EXCEPTION) << "FindReshapePreNodeStraCosts for reshape failed";
     }
     // 如果是双递归的话枚举reshape和前向算子的策略
     if (ParallelContext::GetInstance()->strategy_search_mode() == kRecursiveProgramming) {
@@ -1256,7 +1224,6 @@ std::vector<std::vector<std::string>> RecInputTensorNames(const std::map<std::st
 
 CNodePtr GetInternalOperatorInfo(const CNodePtr &cnode, const ValueNodePtr &prim_anf_node) {
   auto prim = GetValueNode<PrimitivePtr>(prim_anf_node);
-  MS_EXCEPTION_IF_NULL(cnode);
   if (prim->name() == prim::kPrimTupleGetItem->name() || prim->name() == DEPEND) {
     auto prev_cnode = cnode->input(1)->cast<CNodePtr>();
     if (prev_cnode == nullptr || !IsValueNode<Primitive>(prev_cnode->input(0))) {
@@ -1275,14 +1242,12 @@ CNodePtr GetInternalOperatorInfo(const CNodePtr &cnode, const ValueNodePtr &prim
       }
       while (IsPrimitiveCNode(output, prim::kPrimMakeTuple)) {
         auto make_tuple_cnode = output->cast<CNodePtr>();
-        MS_EXCEPTION_IF_NULL(make_tuple_cnode);
         output = make_tuple_cnode->input(out_index + 1);
       }
       prev_cnode = output->cast<CNodePtr>();
     }
-    MS_EXCEPTION_IF_NULL(prev_cnode);
+
     auto prev_prim = prev_cnode->input(0)->cast<ValueNodePtr>()->value()->cast<PrimitivePtr>();
-    MS_EXCEPTION_IF_NULL(prev_prim);
     while (prev_prim->name() == prim::kPrimTupleGetItem->name() || prev_prim->name() == DEPEND) {
       prev_cnode = prev_cnode->input(1)->cast<CNodePtr>();
       if (prev_cnode == nullptr || !IsValueNode<Primitive>(prev_cnode->input(0))) {
@@ -1452,7 +1417,7 @@ void TMpInferBatchMatMul(const std::shared_ptr<Graph> &graph, Graph::NodeType *n
     if (node->node_out.size() == 0) {
       MS_LOG(EXCEPTION) << "The current BatchMatMul (" << node->name << ") does not have an outgoing node.";
     }
-    auto &outgoing_node = graph->nodes[node->node_out[0].idx];
+    auto &outgoing_node = graph->nodes[node->node_out[0]];
     if (outgoing_node.apply.arguments[0].tensor_shape.shape_c == node->tensor_parm.tensor_shape.shape_c) {
       outgoing_node.apply.arguments[0].tensor_shape.shape_c = infer_shape;
     }
@@ -1483,7 +1448,6 @@ bool HasUserConfiguredStrategy(const std::vector<std::shared_ptr<OperatorInfo>> 
 
 Status ParallelStrategyRecSearch(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &root, size_t rank_id,
                                  const size_t device_num) {
-  MS_LOG(INFO) << "Now entering Symbolic Automatic Parallel Planner";
   bool dyn_shape_tmp_fix = false;
   if (device_num > 0) {
     dyn_shape_tmp_fix = true;
@@ -1491,7 +1455,6 @@ Status ParallelStrategyRecSearch(const std::vector<AnfNodePtr> &all_nodes, const
 
   ReInitCostGraph(all_nodes, root, dyn_shape_tmp_fix);
   auto ops = entire_costgraph->GetOperators();
-
   if (dyn_shape_tmp_fix && HasUserConfiguredStrategy(ops)) {
     MS_LOG(WARNING) << "Now the split strategy will be automatically generated through SAPP, which will overwrite "
                        "the strategy that has been manually configured by the user.";

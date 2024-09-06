@@ -18,7 +18,6 @@
 #include <memory>
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "ops/ops_func_impl/simple_infer.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore {
 namespace ops {
@@ -27,7 +26,7 @@ TypePtr ZerosLikeExtFuncImpl::InferType(const PrimitivePtr &primitive,
   auto prim_name = primitive->name();
   auto dtype_type = input_args[kInputIndex1]->GetType();
   if (dtype_type->isa<TypeNone>()) {
-    return input_args[kInputIndex0]->GetType();
+    return input_args[kInputIndex0]->GetType()->Clone();
   }
   auto dtype_ptr = input_args[kInputIndex1]->GetValue();
   if (!dtype_ptr->isa<Int64Imm>()) {

@@ -23,7 +23,6 @@ from mindspore import Tensor
 from mindspore.common.parameter import Parameter
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
-from mindspore.common.api import _pynative_executor
 
 context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
 
@@ -38,8 +37,7 @@ class Net(nn.Cell):
         return out
 
 
-@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_sparseapplyadagradop_fp32():
     """
     Feature: SparseApplyAdagrad cpu op
@@ -58,8 +56,7 @@ def test_sparseapplyadagradop_fp32():
     assert np.all(accum_out.asnumpy() == expect_accum)
 
 
-@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_sparseapplyadagradop_update_slot_false():
     """
     Feature: SparseApplyAdagrad cpu op
@@ -79,8 +76,7 @@ def test_sparseapplyadagradop_update_slot_false():
     assert np.all(accum_out.asnumpy() == expect_accum)
 
 
-@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_sparseapplyadagrad_dtype_not_supported():
     """
     Feature: SparseApplyAdagrad cpu op
@@ -94,11 +90,9 @@ def test_sparseapplyadagrad_dtype_not_supported():
         indices = Tensor([0], mindspore.int32)
         sparse_apply_adagrad = Net(update_slots=True)
         sparse_apply_adagrad(var, accum, gradient, indices)
-        _pynative_executor.sync()
 
 
-@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_vmap_sparseapplyadagradop():
     """
     Feature: Vmap feature on SparseApplyAdagrad cpu op

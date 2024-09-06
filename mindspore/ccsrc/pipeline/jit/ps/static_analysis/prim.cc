@@ -41,13 +41,13 @@
 #include "include/common/utils/primfunc_utils.h"
 #include "ir/anf.h"
 #include "ir/cell.h"
-#include "mindspore/ops/op_def/arithmetic_ops.h"
-#include "mindspore/ops/op_def/comparison_ops.h"
-#include "mindspore/ops/op_def/framework_ops.h"
-#include "mindspore/ops/op_def/other_ops.h"
-#include "mindspore/ops/op_def/sequence_ops.h"
-#include "mindspore/ops/op_def/structure_ops.h"
-#include "mindspore/ops/op_def/array_op_name.h"
+#include "op_def/arithmetic_ops.h"
+#include "op_def/comparison_ops.h"
+#include "op_def/framework_ops.h"
+#include "op_def/other_ops.h"
+#include "op_def/sequence_ops.h"
+#include "op_def/structure_ops.h"
+#include "op_def/array_op_name.h"
 #include "ops_utils/op_utils.h"
 #include "pipeline/jit/ps/debug/trace.h"
 #include "pipeline/jit/ps/fallback.h"
@@ -64,6 +64,7 @@
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
 #include "utils/ms_utils.h"
+#include "utils/parallel_node_check.h"
 #include "utils/shape_utils.h"
 #include "utils/symbolic.h"
 #include "utils/compile_config.h"
@@ -73,7 +74,6 @@ using ClassTypePtr = std::shared_ptr<parse::ClassType>;
 namespace abstract {
 using mindspore::parse::PyObjectWrapper;
 
-namespace {
 mindspore::HashSet<std::string> prims_to_skip_undetermined_infer{kMakeTupleOpName,  kMakeListOpName,   kSwitchOpName,
                                                                  kEnvironSetOpName, kEnvironGetOpName, kLoadOpName,
                                                                  kUpdateStateOpName};
@@ -127,7 +127,6 @@ AnfNodePtr GetNodeAfterArgHandler(const AnfNodePtr &node, const std::string &op_
   return fg->NewCNodeInOrder(
     {NewValueNode(arg_handler_fg), NewValueNode(op_name), NewValueNode(op_arg.arg_name_), node});
 }
-}  // namespace
 
 CNodePtr DoSignatureEvaluator::GenerateNewNodeBySignatures(const ValuePtr &func,
                                                            const AbstractBasePtrList &args_abs_list,
@@ -449,7 +448,7 @@ void CheckTensorCondValid(const AbstractBasePtr &cond) {
     return;
   }
   constexpr auto num_one = 1;
-  for (size_t i = 0; i < cond_shape.size(); ++i) {
+  for (size_t i = 0; i < cond_shape.size(); i++) {
     if (cond_shape[i] != num_one && cond_shape[i] != Shape::kShapeDimAny && cond_shape[i] != Shape::kShapeRankAny) {
       MS_LOG(ERROR) << "The condition value of control flow can be a tensor with one element, "
                     << "but got tensor with shape " << base_shape->ToString();
@@ -477,7 +476,7 @@ EvalResultPtr SwitchEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList
   }
 
   // Inputs: condition, true branch, false branch
-  constexpr size_t switch_input_size = 3;
+  constexpr auto switch_input_size = 3;
   if (args_conf_list.size() != switch_input_size) {
     MS_LOG(EXCEPTION) << "Switch evaluator requires 3 parameters, while the input size is " << args_abs_list.size()
                       << ".";
@@ -526,6 +525,43 @@ EvalResultPtr SwitchEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList
     return eval_result;
   }
   MS_LOG(EXCEPTION) << "Not support this condition value: " << cond_abstract->GetValueTrack()->ToString();
+}
+
+EvalResultPtr SwitchLayerEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
+                                        const AnfNodeConfigPtr &out_conf) {
+  MS_EXCEPTION_IF_NULL(engine);
+  AbstractBasePtrList args_abs_list;
+  MS_EXCEPTION_IF_NULL(out_conf);
+  MS_EXCEPTION_IF_NULL(out_conf->node());
+  if (!out_conf->node()->isa<CNode>()) {
+    MS_LOG(INTERNAL_EXCEPTION) << "Node of out_conf should be CNode";
+  }
+  auto out_cnode = out_conf->node()->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(out_cnode);
+  if (out_cnode->empty() || (out_cnode->size() - 1) != args_conf_list.size()) {
+    MS_LOG(EXCEPTION) << "For 'SwitchLayer',"
+                      << " the args size should equal to inputs size minus 1, but args size " << args_conf_list.size()
+                      << ", inputs size " << out_cnode->size();
+  }
+
+  // Inputs: condition, true branch, false branch
+  constexpr auto switch_input_size = 3;
+  if (args_conf_list.size() != switch_input_size) {
+    MS_LOG(EXCEPTION) << "SwitchLayer evaluator requires 3 parameters, while the input size is " << args_abs_list.size()
+                      << ".";
+  }
+  auto eval_func = [](const ConfigPtr &conf) -> AbstractBasePtr {
+    MS_EXCEPTION_IF_NULL(conf);
+    const auto &eval_result = conf->ObtainEvalResult();
+    MS_EXCEPTION_IF_NULL(eval_result);
+    auto abs = eval_result->abstract();
+    MS_EXCEPTION_IF_NULL(abs);
+    return abs;
+  };
+  auto cond_abstract = eval_func(args_conf_list[0]);
+  ValuePtr cond_value = cond_abstract->GetValueTrack();
+  MS_EXCEPTION_IF_NULL(cond_value);
+  MS_LOG(EXCEPTION) << "Not support this condition value: " << cond_value->ToString();
 }
 
 namespace {
@@ -1185,22 +1221,13 @@ bool ValidateArgOptional(const AbstractBasePtr &abs_arg, const ops::OpInputArg &
 }
 }  // namespace
 
-bool ValidateArgSpecialType(const std::string &op_name, const AbstractBasePtr &abs, const ops::OpInputArg &op_arg) {
-  if (abs->isa<abstract::AbstractKeywordArg>()) {
-    MS_EXCEPTION(TypeError) << "For Primitive[" << op_name
-                            << "], only positional arguments as inputs are supported, but got " << abs->ToString();
-  }
-  return fallback::ContainsSequenceAnyType(abs) || ValidateArgOptional(abs, op_arg) ||
-         ops::ValidateArgsType(abs, op_arg.arg_dtype_);
-}
-
 PrimitiveFunctionEvaluator::PrimitiveFunctionEvaluator(const PrimitivePtr &prim_func)
     : TrivialPrimEvaluator("PrimitiveFunctionEvaluator"), prim_func_(prim_func) {
   frontend_func_impl_ = mindspore::ops::GetOpFrontendFuncImplPtr(prim_func->name());
   op_def_ = mindspore::ops::GetOpDef(prim_func->name());
 }
 
-static bool HasAbstractUndetermined(const AbstractBasePtr &abs) {
+bool HasAbstractUndetermined(const AbstractBasePtr &abs) {
   if (abs->isa<AbstractSequence>()) {
     auto abs_seq = abs->cast<abstract::AbstractSequencePtr>();
     return std::any_of(abs_seq->elements().cbegin(), abs_seq->elements().cend(), HasAbstractUndetermined);
@@ -1224,7 +1251,7 @@ void PrimitiveFunctionEvaluator::CheckArgsSizeAndType(const AbstractBasePtrList 
   }
 
   // Check inputs type.
-  for (size_t i = 0; i < op_args.size(); ++i) {
+  for (size_t i = 0; i < op_args.size(); i++) {
     if (HasAbstractUndetermined(real_abs_args[i])) {
       continue;
     }
@@ -1510,7 +1537,7 @@ void CheckObjAttrValid(const TypePtr &data_type, const std::string &item_name, c
                       << "Try to use the '" << data_type_str << "." << item_name << "' externally "
                       << "such as initialized in the method '__init__' before assigning"
                       << ".\nFor more details, please refer to "
-                      << "https://www.mindspore.cn/docs/zh-CN/master/model_train/program_form/overview.html \n";
+                      << "https://www.mindspore.cn/docs/zh-CN/master/design/dynamic_graph_and_static_graph.html \n";
   }
 }
 
@@ -1820,7 +1847,6 @@ EvalResultPtr GetEvaluatedValueForNameSpaceString(const AbstractBasePtrList &arg
 
 EvalResultPtr GenerateFuncGraphForOverriddenMethod(AnfNodePtr node, const ValuePtr &item_value,
                                                    const AnfNodeConfigPtr &out_conf) {
-  MS_EXCEPTION_IF_NULL(item_value);
   const auto &item_str = item_value->cast_ptr<StringImm>();
   FuncGraphPtr inner_fg = nullptr;
   py::object overridden_method = py::none();
@@ -2486,7 +2512,6 @@ TypePtr GetLocalArgsUniqueDtype(const AnfNodePtr &node, const AbstractBasePtrLis
 }
 
 void AddLabelsToPrimitiveFunction(const PrimitivePtr &prim_func) {
-  MS_EXCEPTION_IF_NULL(prim_func);
   auto prim_name = prim_func->name();
   py::module mod = py::module::import(parse::PYTHON_MOD_PRIMITIVE_OP_CREATE_INSTANCE_HELPER_MODULE);
   if (!py::hasattr(mod, parse::PYTHON_MOD_PRIMITIVE_OP_LABELS_DICT)) {
@@ -2554,10 +2579,18 @@ bool ValidateAndConvertArgsType(const std::string &op_name, const std::vector<op
   for (size_t i = 0; i < op_args.size(); i++) {
     auto op_arg = op_args[i];
     auto abs_arg = abs_list[i];
+    if (abs_arg->isa<abstract::AbstractKeywordArg>()) {
+      MS_EXCEPTION(TypeError) << "For Primitive[" << op_name
+                              << "], only positional arguments as inputs are supported, but got "
+                              << abs_arg->ToString();
+    }
     if (HasAbstractUndetermined(abs_arg)) {
       exist_undetermined_arg = true;
     }
-    if (ValidateArgSpecialType(op_name, abs_arg, op_arg)) {
+    if (ValidateArgOptional(abs_arg, op_arg) || ops::ValidateArgsType(abs_arg, op_arg.arg_dtype_)) {
+      continue;
+    }
+    if (fallback::ContainsSequenceAnyType(abs_arg)) {
       continue;
     }
     bool match = false;
@@ -2850,7 +2883,7 @@ EvalResultPtr DoTransPrimitiveFunctionEvaluator::EvalPrim(const AnalysisEnginePt
                               << "]', the number of inputs and init args (including default arguments) should be "
                               << op_args_size << ", but got " << args_abs_list.size() << ". ";
     }
-    for (size_t i = 0; i < op_args_size; ++i) {
+    for (size_t i = 0; i < op_args_size; i++) {
       if (op_def->args_[i].as_init_arg_) {
         ++init_args_size;
       }
@@ -2883,7 +2916,7 @@ AnfNodePtrList GetInitArgsFromUnpackCall(const prim::DoTransPrimitiveFunctionPtr
   std::map<std::string, AnfNodePtr> key_map;
   auto fg = out_conf->node()->func_graph();
   constexpr size_t inputs_start_index = 2;
-  for (size_t index = inputs_start_index; index < unpack_call_cnode->size(); ++index) {
+  for (size_t index = inputs_start_index; index < unpack_call_cnode->size(); index++) {
     auto input = unpack_call_cnode->input(index);
     AnfNodeConfigPtr config = engine->MakeConfig(input, out_conf->context(), out_conf->func_graph());
     MS_EXCEPTION_IF_NULL(config);
@@ -3134,7 +3167,8 @@ EvalResultPtr MakeListEvaluator::EvalPrim(const AnalysisEnginePtr &, const Abstr
       }
 
       (void)sequence_nodes->emplace_back(AnfNodeWeakPtr(out_conf->node()));
-      if (fallback::ContainsSequenceAnyType(abs)) {
+      bool has_any = fallback::ContainsSequenceAnyType(abs);
+      if (has_any) {
         SetSequenceElementsUseFlagsRecursively(abs, true);
       }
     }
@@ -3142,9 +3176,7 @@ EvalResultPtr MakeListEvaluator::EvalPrim(const AnalysisEnginePtr &, const Abstr
   MS_LOG(DEBUG) << "Generate python object for new value node.";
   if (fallback::EnableFallbackListDictInplace()) {
     py::object py_list_obj = fallback::GeneratePyObj(abs);
-    if (py_list_obj.ptr() != nullptr) {
-      fallback::AttachPyObjToAbs(abs, py_list_obj, true);
-    }
+    fallback::AttachPyObjToAbs(abs, py_list_obj, true);
   }
   auto res = std::make_shared<EvalResult>(abs, std::make_shared<AttrValueMap>());
   evaluator_cache_mgr_->SetValue(args_abs_list, res);
@@ -4208,8 +4240,6 @@ class RaiseEvaluator : public TransitionPrimEvaluator {
       AbstractBasePtr res = std::make_shared<AbstractNegligible>();
       cnode->set_has_side_effect_node(true);
       cur_graph->set_has_side_effect_node(true);
-      MS_LOG(DEBUG) << "Found side-effect, cnode: " << cnode->DebugString()
-                    << ", func_graph: " << cur_graph->ToString();
       auto infer_result = std::make_shared<EvalResult>(res, std::make_shared<AttrValueMap>());
       evaluator_cache_mgr_->SetValue(args_abs_list, infer_result);
       return infer_result;

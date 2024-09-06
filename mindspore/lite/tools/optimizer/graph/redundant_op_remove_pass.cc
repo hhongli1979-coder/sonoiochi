@@ -72,11 +72,8 @@ int ReplaceUpdateStateWithMonad(const FuncGraphPtr &func_graph, const CNodePtr &
 
   // find monad input node, using monad node replace UpdateState node
   auto manager = func_graph->manager();
-  MS_CHECK_TRUE_MSG(manager != nullptr, lite::RET_ERROR, "manager is nullptr");
-  if (!manager->Replace(cnode, monad_input)) {
-    MS_LOG(ERROR) << "replace node failed.";
-    return lite::RET_ERROR;
-  }
+  MS_ASSERT(manager != nullptr);
+  manager->Replace(cnode, monad_input);
   return lite::RET_OK;
 }
 
@@ -116,17 +113,11 @@ int ProcessInputIsMonad(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
     return lite::RET_NO_CHANGE;
   }
   auto manager = func_graph->manager();
-  MS_CHECK_TRUE_MSG(manager != nullptr, lite::RET_ERROR, "manager is nullptr");
+  MS_ASSERT(manager != nullptr);
   if (!utils::isa<CNode>(not_must_monad) || CheckIsAllInputsParam(not_must_monad)) {
-    if (!manager->Replace(cnode, must_monad)) {
-      MS_LOG(ERROR) << "replace node failed.";
-      return lite::RET_ERROR;
-    }
+    manager->Replace(cnode, must_monad);
   } else {
-    if (!manager->Replace(cnode, not_must_monad)) {
-      MS_LOG(ERROR) << "replace node failed.";
-      return lite::RET_ERROR;
-    }
+    manager->Replace(cnode, not_must_monad);
   }
   return lite::RET_OK;
 }
@@ -150,7 +141,7 @@ int ProcessDependencyWithTwoNodes(const FuncGraphPtr &func_graph, const CNodePtr
     MS_CHECK_TRUE_MSG(post_node != nullptr, RET_ERROR, "post_node is nullptr");
   }
   auto manager = func_graph->manager();
-  MS_CHECK_TRUE_MSG(manager != nullptr, lite::RET_ERROR, "manager is nullptr");
+  MS_ASSERT(manager != nullptr);
   auto node_users = manager->node_users()[pre_node];
   auto iter =
     std::find_if(node_users.begin(), node_users.end(),
@@ -168,10 +159,7 @@ int ProcessDependencyWithTwoNodes(const FuncGraphPtr &func_graph, const CNodePtr
   auto depend_node = func_graph->NewCNode(depend_prim_c, {post_node, pre_node});
   MS_CHECK_TRUE_MSG(depend_node != nullptr, lite::RET_ERROR, "NewCNode Failed");
   depend_node->set_fullname_with_scope(cnode->fullname_with_scope());
-  if (!manager->Replace(cnode, depend_node)) {
-    MS_LOG(ERROR) << "replace node failed.";
-    return lite::RET_ERROR;
-  }
+  manager->Replace(cnode, depend_node);
   return lite::RET_OK;
 }
 
@@ -190,18 +178,12 @@ int ProcessInputHaveDependency(const FuncGraphPtr &func_graph, const CNodePtr &c
   auto make_tuple_prim = NewValueNode(make_tuple_prim_c);
   MS_CHECK_TRUE_MSG(make_tuple_prim != nullptr, lite::RET_ERROR, "NewCNode Failed");
   auto manager = func_graph->manager();
-  MS_CHECK_TRUE_MSG(manager != nullptr, lite::RET_ERROR, "manager is nullptr");
+  MS_ASSERT(manager != nullptr);
   if (CheckPrimitiveType(cnode->input(0), prim::kPrimTranspose)) {
-    if (!manager->Replace(cnode->input(0)->cast<CNodePtr>()->input(0), make_tuple_prim)) {
-      MS_LOG(ERROR) << "replace node failed.";
-      return lite::RET_ERROR;
-    }
+    manager->Replace(cnode->input(0)->cast<CNodePtr>()->input(0), make_tuple_prim);
     return RET_OK;
   }
-  if (!manager->Replace(cnode->input(0), make_tuple_prim)) {
-    MS_LOG(ERROR) << "replace node failed.";
-    return lite::RET_ERROR;
-  }
+  manager->Replace(cnode->input(0), make_tuple_prim);
   return lite::RET_OK;
 }
 }  // namespace
@@ -316,10 +298,7 @@ int RemoveRedundantOpPass::RemoveDropoutOp(const AnfNodePtr &anf_node, const Fun
   }
   if (!utils::isa<abstract::AbstractTuplePtr>(anf_node->abstract())) {
     MS_LOG(DEBUG) << "dropout output size is one.";
-    if (!manager->Replace(anf_node, cnode->input(1))) {
-      MS_LOG(ERROR) << "replace node failed.";
-      return lite::RET_ERROR;
-    }
+    manager->Replace(anf_node, cnode->input(1));
   } else {
     auto node_users = manager->node_users()[anf_node];
     for (auto &node_user : node_users) {
@@ -338,10 +317,7 @@ int RemoveRedundantOpPass::RemoveDropoutOp(const AnfNodePtr &anf_node, const Fun
         MS_LOG(DEBUG) << "dropout's second output is useful.";
         continue;
       }
-      if (!manager->Replace(node, cnode->input(1))) {
-        MS_LOG(ERROR) << "replace node failed.";
-        return lite::RET_ERROR;
-      }
+      manager->Replace(node, cnode->input(1));
     }
   }
   return lite::RET_OK;
@@ -411,7 +387,7 @@ int RemoveRedundantOpPass::RemoveInvalidPadOp(const AnfNodePtr &anf_node, const 
           break;
         }
       }
-      if (!is_invalid) {
+      if (is_invalid == false) {
         break;
       }
     }
@@ -464,10 +440,7 @@ int RemoveRedundantOpPass::FlattenMakeTuple(const FuncGraphPtr &func_graph, cons
         MS_CHECK_TRUE_MSG(new_cnode != nullptr, RET_ERROR, "Failed to create New node.");
         new_cnode->set_abstract(cnode->abstract());
         new_cnode->set_fullname_with_scope(cnode->fullname_with_scope() + "_flatten");
-        if (!manager->Replace(cnode, new_cnode)) {
-          MS_LOG(ERROR) << "replace node failed.";
-          return lite::RET_ERROR;
-        }
+        manager->Replace(cnode, new_cnode);
       }
     } else if (opt::CheckPrimitiveType(cnode, prim::kPrimTupleGetItem)) {
       auto real_node = opt::GetTupleGetItemRealInput(cnode);
@@ -478,10 +451,7 @@ int RemoveRedundantOpPass::FlattenMakeTuple(const FuncGraphPtr &func_graph, cons
       auto real_node_as_cnode = real_node->cast<CNodePtr>();
       if (real_node_as_cnode && CheckPrimitiveType(real_node, prim::kPrimMakeTuple)) {
         auto idx = opt::GetTupleGetItemOutIndex(cnode);
-        if (!manager->Replace(cnode, real_node_as_cnode->input(idx))) {
-          MS_LOG(ERROR) << "replace node failed.";
-          return lite::RET_ERROR;
-        }
+        manager->Replace(cnode, real_node_as_cnode->input(idx));
       }
     }
   }
@@ -508,10 +478,7 @@ int RemoveRedundantOpPass::RemoveUmonad(const FuncGraphPtr &func_graph, const Fu
     auto depend_dst = cnode->input(kIndex2);
     auto depend_dst_as_cnode = depend_dst->cast<CNodePtr>();
     if (depend_dst_as_cnode && opt::CheckPrimitiveType(depend_dst_as_cnode, prim::kPrimUpdateState)) {
-      if (!manager->Replace(cnode, depend_src)) {
-        MS_LOG(ERROR) << "replace node failed.";
-        return lite::RET_ERROR;
-      }
+      manager->Replace(cnode, depend_src);
     }
   }
   return RET_OK;

@@ -30,8 +30,8 @@ void RandExtAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                      const std::vector<KernelTensor *> &outputs) {
   constexpr double from_ = 0.0;
   constexpr double to_ = 1.0;
-  seed_ = static_cast<uint64_t>(transform::ConvertKernelTensor<int64_t>(inputs[kIndex1]));
-  offset_ = static_cast<uint64_t>(transform::ConvertKernelTensor<int64_t>(inputs[kIndex2]));
+  seed_ = 0;
+  offset_ = 0;
   GetWorkspaceForResize(outputs[kIndex0], from_, to_, seed_, offset_);
 }
 
@@ -40,6 +40,9 @@ bool RandExtAscend::Launch(const std::vector<KernelTensor *> &inputs, const std:
   MS_EXCEPTION_IF_NULL(stream_ptr);
   constexpr double from_ = 0.0;
   constexpr double to_ = 1.0;
+  seed_ = static_cast<uint64_t>(transform::ConvertKernelTensor<int64_t>(inputs[kIndex1]));
+  offset_ = static_cast<uint64_t>(transform::ConvertKernelTensor<int64_t>(inputs[kIndex2]));
+
   RunOp(stream_ptr, workspace, outputs[kIndex0], from_, to_, seed_, offset_);
   return true;
 }

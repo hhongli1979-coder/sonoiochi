@@ -18,13 +18,13 @@
 
 #include <memory>
 
-#include "mindapi/helper.h"
+#include "mindapi/src/helper.h"
 #include "mindapi/base/macros.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "abstract/abstract_value.h"
 #include "abstract/ops/op_infer.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
-#include "mindspore/ops/op_def/nn_ops.h"
+#include "op_def/nn_ops.h"
 #include "ops/primitive_c.h"
 #include "infer/ops_func_impl/embedding_table_find_and_init.h"
 

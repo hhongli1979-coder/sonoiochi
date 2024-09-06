@@ -19,14 +19,13 @@
 #include "frontend/operator/ops_front_infer_function.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "include/common/profiler.h"
-#include "mindspore/ops/op_def/nn_op_name.h"
+#include "op_def/nn_op_name.h"
 #include "ops/ops_frontend_func_impl.h"
 
 namespace mindspore {
 namespace pynative {
 namespace {
 constexpr size_t kCacheThreshold = 10000;
-constexpr size_t kHalfThreshold = 5000;
 
 ValuePtr GetInferValueFromAbstract(const AbstractBasePtr &abs) {
   MS_EXCEPTION_IF_NULL(abs);
@@ -347,9 +346,7 @@ void InferOperation::SetNodeAbsCacheByValue(const FrontendOpRunInfoPtr &op_run_i
   // So, set a threshold for clear it.
   if (node_abs_cache_.size() > kCacheThreshold) {
     std::unique_lock lock(abs_mutex_);
-    auto half_it = node_abs_cache_.begin();
-    std::advance(half_it, kHalfThreshold);
-    node_abs_cache_.erase(node_abs_cache_.begin(), half_it);
+    node_abs_cache_.clear();
   }
 }
 

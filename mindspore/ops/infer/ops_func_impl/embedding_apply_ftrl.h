@@ -18,18 +18,15 @@
 #define MINDSPORE_CORE_OPS_FUNC_IMPL_EMBEDDING_APPLY_FTRL_H_
 
 #include <vector>
-#include "infer/ops_func_impl/embedding_service_optimizer.h"
+#include "mindspore/core/ops/ops_func_impl/op_func_impl.h"
 
 namespace mindspore {
 namespace ops {
-class OPS_API EmbeddingApplyFtrlFuncImpl final : public EmbeddingServiceOptimizerFuncImpl {
+class OPS_API EmbeddingApplyFtrlFuncImpl final : public OpFuncImpl {
  public:
-  EmbeddingApplyFtrlFuncImpl() { embedding_dim_index_ = 8; }
-  ~EmbeddingApplyFtrlFuncImpl() = default;
+  BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
 
- protected:
-  void CheckInputShapes(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
-  void CheckInputTypes(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
+  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
 };
 }  // namespace ops
 }  // namespace mindspore

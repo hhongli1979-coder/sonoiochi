@@ -21,13 +21,13 @@
 #include <string>
 #include <set>
 #include "kernel/framework_utils.h"
-#include "mindspore/ops/op_def/random_op_name.h"
-#include "mindspore/ops/op_def/nn_optimizer_op_name.h"
-#include "mindspore/ops/op_def/sparse_ops.h"
-#include "mindspore/ops/op_def/conv_pool_ops.h"
-#include "mindspore/ops/op_def/nn_ops.h"
-#include "mindspore/ops/op_def/array_ops.h"
-#include "mindspore/ops/op_def/framework_ops.h"
+#include "op_def/random_op_name.h"
+#include "op_def/nn_optimizer_op_name.h"
+#include "op_def/sparse_ops.h"
+#include "op_def/conv_pool_ops.h"
+#include "op_def/nn_ops.h"
+#include "op_def/array_ops.h"
+#include "op_def/framework_ops.h"
 #include "kernel/common_utils.h"
 #include "plugin/factory/ms_factory.h"
 #include "kernel/gpu/gpu_kernel.h"
@@ -42,7 +42,7 @@
 #include "utils/ms_context.h"
 #include "utils/ms_utils.h"
 #include "include/common/utils/utils.h"
-#include "mindspore/ops/op_def/op_name.h"
+#include "op_def/op_name.h"
 #include "kernel/cpu/cpu_kernel.h"
 
 namespace mindspore {
@@ -385,9 +385,8 @@ void UpdateKernelFormatInfo(const CNodePtr &kernel_node, const std::vector<TypeI
   TransformFormatPosition(&inputs_format_position, input_num);
   for (const auto &input_format_position : inputs_format_position) {
     if (input_format_position >= inputs_format->size()) {
-      MS_LOG_WITH_NODE(EXCEPTION, kernel_node)
-        << "The position [" << input_format_position << "] is out of range of the input size [" << inputs_format->size()
-        << "] #kernel_node [" << kernel_node->fullname_with_scope() << "]";
+      MS_LOG(EXCEPTION) << "The position [" << input_format_position << "] is out of range of the input size ["
+                        << inputs_format->size() << "] #kernel_node [" << kernel_node->fullname_with_scope() << "]";
     }
     (*inputs_format)[input_format_position] = cal_format;
   }

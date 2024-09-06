@@ -49,7 +49,7 @@
 #include "utils/ms_context.h"
 #include "utils/symbolic.h"
 #include "pipeline/jit/ps/pipeline.h"
-#include "frontend/parallel/parallel_node_check.h"
+#include "mindspore/core/utils/parallel_node_check.h"
 #include "frontend/parallel/step_parallel_utils.h"
 #include "mindspore/ops/op_def/nn_ops.h"
 
@@ -120,9 +120,6 @@ static ParameterUsersInfo FindParameterNodeUsers(const AnfNodePtr &node, const s
       auto load_node_users = node_user_map[candidate_node];
       for (auto &node_user : load_node_users) {
         auto cnode = node_user.first->cast<CNodePtr>();
-        if (cnode == nullptr) {
-          continue;
-        }
         std::pair<AnfNodePtr, int> child_parallel_care_node;
         if (IsSomePrimitive(cnode, UPDATESTATE) || !cnode->in_forward_flag()) {
           continue;
@@ -206,7 +203,6 @@ static bool IsUsedParameter(const FuncGraphPtr &graph, const AnfNodePtr &paramet
   }
   for (auto node_user : node_users) {
     auto use_node = node_user.first->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(use_node);
     if (IsValueNode<FuncGraph>(use_node->input(0))) {
       auto graph_sub = GetValueNode<FuncGraphPtr>(use_node->input(0));
       auto parameters = graph_sub->parameters();
@@ -215,7 +211,6 @@ static bool IsUsedParameter(const FuncGraphPtr &graph, const AnfNodePtr &paramet
     }
     if (use_node->input(0)->isa<CNode>()) {
       auto cnode = use_node->input(0)->cast<CNodePtr>();
-      MS_EXCEPTION_IF_NULL(cnode);
       if (!IsSomePrimitive(cnode, J) || !IsValueNode<FuncGraph>(cnode->input(1))) {
         return true;
       }
@@ -227,6 +222,73 @@ static bool IsUsedParameter(const FuncGraphPtr &graph, const AnfNodePtr &paramet
     return true;
   }
   return true;
+}
+
+static RankList GetDevListByTensorMapValue(DeviceMatrix dev_matrix, int64_t tensor_map_value, size_t dev_matrix_size) {
+  RankList rank_list;
+  if (tensor_map_value >= SizeToLong(dev_matrix_size) || tensor_map_value < MAP_NONE) {
+    MS_LOG(ERROR) << "The size of dev_matrix is " << dev_matrix_size << ", but the tensor map value is "
+                  << tensor_map_value;
+    return rank_list;
+  }
+
+  if (tensor_map_value == MAP_NONE) {
+    rank_list.push_back(g_device_manager->global_rank());
+    return rank_list;
+  }
+
+  uint64_t dim = dev_matrix_size - LongToSize(tensor_map_value) - 1;
+  if (dev_matrix.GetDevicesAlongDim(dim, &rank_list) != SUCCESS) {
+    MS_LOG(ERROR) << "Get devices along dim failed";
+  }
+
+  return rank_list;
+}
+
+static bool IsSameTensorLayout(const TensorLayout &a, const TensorLayout &b) {
+  if (!a.IsSameTensorShape(b)) {
+    return false;
+  }
+  if (a.IsSameDeviceArrangement(b) && a.IsSameTensorMap(b)) {
+    return true;
+  }
+
+  Shape a_tensor_map = a.tensor_map().array();
+  Shape b_tensor_map = b.tensor_map().array();
+  if (a_tensor_map.size() != b_tensor_map.size()) {
+    return false;
+  }
+
+  CheckGlobalDeviceManager();
+  int64_t rank = g_device_manager->global_rank();
+  DeviceMatrix a_dev_matrix(rank, g_device_manager->GetDeviceListInThisStage(), a.device_arrangement().array());
+  DeviceMatrix b_dev_matrix(rank, g_device_manager->GetDeviceListInThisStage(), b.device_arrangement().array());
+  size_t a_dev_mat_size = a.device_arrangement().array().size();
+  size_t b_dev_mat_size = b.device_arrangement().array().size();
+
+  for (size_t i = 0; i < a_tensor_map.size(); ++i) {
+    if (a_tensor_map[i] == MAP_NONE && b_tensor_map[i] == MAP_NONE) {
+      continue;
+    }
+
+    RankList a_dev_list_by_dim = GetDevListByTensorMapValue(a_dev_matrix, a_tensor_map[i], a_dev_mat_size);
+    RankList b_dev_list_by_dim = GetDevListByTensorMapValue(b_dev_matrix, b_tensor_map[i], b_dev_mat_size);
+    if (a_dev_list_by_dim.empty() || b_dev_list_by_dim.empty()) {
+      MS_LOG(EXCEPTION) << "Can not get device list by tensor map value, these layouts are " << a.ToString()
+                        << std::endl
+                        << " and " << b.ToString();
+    }
+
+    if (a_dev_list_by_dim != b_dev_list_by_dim) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+bool IsSameTensorInfo(const TensorInfo &a, const TensorInfo &b) {
+  return IsSameTensorLayout(a.tensor_layout(), b.tensor_layout());
 }
 
 void CheckParameterSplit(const std::vector<AnfNodePtr> &all_nodes) {
@@ -249,7 +311,9 @@ void CheckParameterSplit(const std::vector<AnfNodePtr> &all_nodes) {
         continue;
       } else {
         MS_LOG(EXCEPTION) << "The parameter: " << parameter_name
-                          << " has multiple users, but the TensorInfo are different";
+                          << " has multiple users, but the TensorInfo are different, they are "
+                          << parameter_tensor_info.tensor_layout().ToString() << std::endl
+                          << " and " << user_tensor_info.tensor_layout().ToString();
       }
     }
   }
@@ -1141,10 +1205,10 @@ void HandleAdaSumConcat(const AnfNodePtr &concat_node, const std::vector<bool> &
                         const std::string &target_param,
                         std::unordered_map<std::string, CNodePtr> *rollback_new_last_node_map,
                         std::unordered_map<std::string, CNodePtr> *rollback_origin_last_node_map) {
-  if (border_info[THIRD_BORDER_INFO_INDEX]) {
+  if (border_info[3]) {
     (*rollback_new_last_node_map)[target_param] = concat_node->cast<CNodePtr>();
   }
-  if (border_info[SECOND_BORDER_INFO_INDEX]) {
+  if (border_info[2]) {
     auto manager = concat_node->func_graph()->manager();
     AnfNodeIndexSet concat_node_user_set = manager->node_users()[concat_node];
     for (auto &node_pair : concat_node_user_set) {
@@ -1509,7 +1573,6 @@ static std::shared_ptr<TensorLayout> FindParameterNextLayout(const AnfNodePtr &n
                     << MAX_RECURSIVE_DEPTH;
     return nullptr;
   }
-  MS_EXCEPTION_IF_NULL(node);
   FuncGraphManagerPtr manager = node->func_graph()->manager();
   MS_EXCEPTION_IF_NULL(manager);
   AnfNodeIndexSet node_set = manager->node_users()[node];
@@ -1552,7 +1615,6 @@ static std::shared_ptr<TensorLayout> FindParameterNextLayout(const AnfNodePtr &n
         continue;
       }
       StrategyPtr strategy = ExtractStrategy(attrs_temp[IN_STRATEGY]);
-      MS_EXCEPTION_IF_NULL(strategy);
       Strategies stra = strategy->GetInputDim();
       Dimensions input_strategy = stra.at(0);
 

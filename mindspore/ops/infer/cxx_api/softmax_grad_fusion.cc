@@ -15,7 +15,7 @@
  */
 
 #include "infer/cxx_api/softmax_grad_fusion.h"
-#include "mindapi/helper.h"
+#include "mindapi/src/helper.h"
 #include "ops/primitive_c.h"
 #include "utils/log_adapter.h"
 

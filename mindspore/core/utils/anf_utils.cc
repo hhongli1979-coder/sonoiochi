@@ -19,23 +19,17 @@
 #include <string>
 #include <list>
 #include <algorithm>
-#include "ir/core_ops_primitive.h"
+#include "op_def/structure_ops.h"
+#include "op_def/sequence_ops.h"
+#include "op_def/other_ops.h"
+#include "op_def/framework_ops.h"
 #include "utils/trace_base.h"
 #include "utils/hash_map.h"
 #include "utils/os.h"
+#include "include/common/utils/utils.h"
 #include "utils/ms_context.h"
 
 namespace mindspore {
-constexpr auto kValueTrue = "true";
-constexpr auto kAttrDump = "dump";
-
-constexpr auto kAnfPrimitiveIndex = 0;
-constexpr auto kRealInputNodeIndexInTupleGetItem = 1;
-constexpr auto kInputNodeOutputIndexInTupleGetItem = 2;
-constexpr auto kRealInputIndexInDepend = 1;
-constexpr auto kUpdateStateRealInput = 2;
-constexpr auto kTupleGetItemInputSize = 3;
-
 namespace {
 class AbstractMutexManager {
  public:
@@ -608,8 +602,8 @@ bool AnfUtils::NeedJumpMonadOutput(const AnfNodePtr &node) {
     return false;
   }
 
-  std::vector<std::string> jump_monad_output_nodes = {kRpcRecvOpName, kPrimConditionSwitchOpName,
-                                                      kPrimConditionGatherOpName};
+  std::vector<std::string> jump_monad_output_nodes = {kRpcRecvOpName, prim::kPrimConditionSwitch->name(),
+                                                      prim::kPrimConditionGather->name()};
   if (std::find(jump_monad_output_nodes.begin(), jump_monad_output_nodes.end(), GetCNodeName(cnode)) !=
       jump_monad_output_nodes.end()) {
     return true;

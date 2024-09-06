@@ -22,7 +22,6 @@
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "runtime/device/device_address_utils.h"
 #include "kernel/common/pyboost/op_runner.h"
-#include "runtime/pipeline/pipeline.h"
 
 namespace mindspore {
 namespace kernel {
@@ -36,7 +35,7 @@ tensor::BaseTensorPtr NonZeroAscendCustomize(const std::shared_ptr<OpRunner> &op
   // set address
   PyBoostUtils::PrepareOpInputs(device_context, op->stream_id(), input_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
-  runtime::Pipeline::Get().WaitForward();
+  runtime::OpExecutor::GetInstance().WaitAll();
 
   // exec aclnnNonzero
   const auto &outputs = op->outputs();
@@ -45,11 +44,10 @@ tensor::BaseTensorPtr NonZeroAscendCustomize(const std::shared_ptr<OpRunner> &op
   // Malloc for output tensors
   PyBoostUtils::MallocOpOutputs(device_context, outputs);
   auto return_values = LAUNCH_ACLNN_SYNC(aclnnNonzero, device_context, op->stream_id(), input_tensor, outputs[0]);
-  const auto &cache_func_ptr = std::get<kIndex2>(return_values);
-  auto all_acl_tensor = cache_func_ptr(false, {}, true);
+  auto &all_acl_tensor = std::get<2>(return_values);
 
   // update shape
-  auto output_real_shape = all_acl_tensor[kIndex1];
+  auto output_real_shape = transform::UpdateOutputShape(all_acl_tensor.get<1>());
   // when case:1D-0D tensor,needs to update shape {-1,1} to {0,1}
   if (output_real_shape[0] == -1) {
     output_real_shape[0] = 0;

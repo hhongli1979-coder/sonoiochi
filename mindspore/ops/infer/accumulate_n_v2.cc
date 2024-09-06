@@ -20,7 +20,7 @@
 #include <string>
 #include <vector>
 
-#include "mindapi/helper.h"
+#include "mindapi/src/helper.h"
 #include "mindspore/ops/op_def/array_ops.h"
 #include "infer/accumulate_n_v2.h"
 #include "mindspore/ops/ops_utils/op_utils.h"

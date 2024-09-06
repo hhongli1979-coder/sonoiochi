@@ -18,12 +18,11 @@
 #include <set>
 
 #include "abstract/dshape.h"
-#include "mindspore/ops/op_def/op_name.h"
+#include "op_def/op_name.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/log_adapter.h"
 #include "utils/shape_utils.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore {
 namespace ops {
@@ -41,7 +40,7 @@ TypePtr GcdFuncImpl::InferType(const PrimitivePtr &prim, const std::vector<Abstr
   MS_EXCEPTION_IF_NULL(x1_type);
   const std::set<TypePtr> gcd_valid_types = {kInt32, kInt64};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x1", x1_type, gcd_valid_types, prim->name());
-  return x1_type;
+  return x1_type->Clone();
 }
 
 }  // namespace ops

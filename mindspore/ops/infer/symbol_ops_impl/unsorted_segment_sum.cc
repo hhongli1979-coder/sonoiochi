@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 #include "mindspore/ops/infer/symbol_ops_impl/common.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore {
 namespace symshape {
@@ -33,11 +32,6 @@ SymbolPtr UnsortedSegmentSum::Eval() {
   auto seg_ids = input_as<ListSymbol>(kIndex1);
   if (!x->HasData() || !seg_ids->HasData()) {
     return GenVList();
-  }
-  if (x->size() < seg_ids->size()) {
-    MS_EXCEPTION(ValueError)
-      << "For Operation 'UnsortedSegmentSum', the input shape rank should not less than seg_ids rank, but got "
-      << x->size() << " vs " << seg_ids->size();
   }
   DoNotEvalOnRun();
   SymbolPtrList result{input(kIndex2)};

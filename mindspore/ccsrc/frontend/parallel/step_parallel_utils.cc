@@ -45,17 +45,17 @@
 #include "include/common/utils/parallel_context.h"
 #include "ir/param_info.h"
 #include "ir/tensor.h"
-#include "mindspore/ops/op_def/array_ops.h"
-#include "mindspore/ops/op_def/framework_ops.h"
-#include "mindspore/ops/op_def/nn_ops.h"
-#include "mindspore/ops/op_def/other_ops.h"
-#include "mindspore/ops/op_def/sequence_ops.h"
-#include "frontend/parallel/parallel_node_check.h"
+#include "op_def/array_ops.h"
+#include "op_def/framework_ops.h"
+#include "op_def/nn_ops.h"
+#include "op_def/other_ops.h"
+#include "op_def/sequence_ops.h"
+#include "utils/parallel_node_check.h"
 #include "utils/hash_map.h"
 #include "utils/ms_context.h"
 #include "utils/symbolic.h"
 #include "utils/trace_base.h"
-#include "symbolic_shape/int_symbol.h"
+#include "mindspore/core/symbolic_shape/int_symbol.h"
 
 namespace mindspore {
 namespace parallel {
@@ -124,7 +124,6 @@ bool IsIgnoreSplitTensor(const CNodePtr &node, int64_t index) {
 }
 
 std::string GetPrimName(const CNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node);
   auto prim = GetCNodePrimitive(node);
   if (!prim) {
     return node->DebugString();
@@ -151,39 +150,26 @@ bool HasBackward(const FuncGraphPtr &root) {
   return false;
 }
 
-std::vector<TensorInfo> GetInputsTensorInfo(const std::pair<AnfNodePtr, int64_t> &param_info) {
+TensorInfo GetInputsTensorInfo(const std::pair<AnfNodePtr, int64_t> &param_info) {
   auto user_cnode = param_info.first->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(user_cnode);
   auto user_input_index = param_info.second;
   OperatorInfoPtr op_info = user_cnode->user_data<OperatorInfo>();
   MS_EXCEPTION_IF_NULL(op_info);
 
-  std::vector<TensorInfo> tensor_info_vector;
+  TensorInfo tensor_info;
   if (IsPrimitiveCNode(user_cnode, prim::kPrimSend)) {
     auto param_index = IntToSize(GetValue<int>(user_cnode->GetPrimalAttr(PARAM_INDEX)));
-    auto tensor_info = op_info->inputs_tensor_info()[param_index];
-    tensor_info_vector.push_back(tensor_info);
+    tensor_info = op_info->inputs_tensor_info()[param_index];
   } else {
-    if (op_info->inputs_tensor_info_new().empty()) {
-      size_t input_tensor_info_size = op_info->inputs_tensor_info().size();
-      if (SizeToLong(input_tensor_info_size) <= user_input_index - 1) {
-        MS_LOG_WITH_NODE(EXCEPTION, user_cnode)
-          << op_info->name() << ": the size of inputs tensor info is " << input_tensor_info_size
-          << ", but the index is " << (user_input_index - 1);
-      }
-      auto tensor_info = op_info->inputs_tensor_info()[LongToSize(user_input_index - 1)];
-      tensor_info_vector.push_back(tensor_info);
-    } else {
-      size_t input_tensor_info_size = op_info->inputs_tensor_info_new().size();
-      if (SizeToLong(input_tensor_info_size) <= user_input_index - 1) {
-        MS_LOG_WITH_NODE(EXCEPTION, user_cnode)
-          << op_info->name() << ": the size of inputs tensor info is " << input_tensor_info_size
-          << ", but the index is " << (user_input_index - 1);
-      }
-      tensor_info_vector = op_info->inputs_tensor_info_new()[LongToSize(user_input_index - 1)]->GetAllElements();
+    size_t input_tensor_info_size = op_info->inputs_tensor_info().size();
+    if (SizeToLong(input_tensor_info_size) <= user_input_index - 1) {
+      MS_LOG(EXCEPTION) << op_info->name() << ": the size of inputs tensor info is " << input_tensor_info_size
+                        << ", but the index is " << (user_input_index - 1);
     }
+    tensor_info = op_info->inputs_tensor_info()[LongToSize(user_input_index - 1)];
   }
-  return tensor_info_vector;
+  return tensor_info;
 }
 
 static bool IsRealKernelNode(const AnfNodePtr &node) {
@@ -211,13 +197,11 @@ std::pair<AnfNodePtr, int64_t> GetRealKernelNode(const AnfNodePtr &node, int64_t
   if (get_item_index != -1 &&
       (IsPrimitiveCNode(node, prim::kPrimMakeTuple) || IsPrimitiveCNode(node, prim::kPrimInsertGradientOf))) {
     auto make_tuple_cnode = node->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(make_tuple_cnode);
     auto make_tuple_input = make_tuple_cnode->input(LongToSize(get_item_index + 1));
     return GetRealKernelNode(make_tuple_input, -1, call_node, ignore_get_item);
   }
   if (IsControlFlowNode(node)) {
     auto switch_cnode = node->cast<CNodePtr>()->input(0)->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(switch_cnode);
     auto fg = GetValueNode<FuncGraphPtr>(switch_cnode->input(3));
     return GetRealKernelNode(fg->output(), get_item_index, call_node, ignore_get_item);
   }
@@ -262,99 +246,17 @@ static bool IsWhileGraph(const FuncGraphPtr &cur_fg, const FuncGraphPtr &fg) {
   return false;
 }
 
-static RankList GetDevListByTensorMapValue(const DeviceMatrix dev_matrix, const int64_t &tensor_map_value,
-                                           const size_t &dev_matrix_size) {
-  RankList rank_list;
-  if (tensor_map_value >= SizeToLong(dev_matrix_size) || tensor_map_value < MAP_NONE) {
-    MS_LOG(ERROR) << "The size of dev_matrix is " << dev_matrix_size << ", but the tensor map value is "
-                  << tensor_map_value;
-    return rank_list;
-  }
-
-  if (tensor_map_value == MAP_NONE) {
-    rank_list.push_back(g_device_manager->global_rank());
-    return rank_list;
-  }
-
-  uint64_t dim = dev_matrix_size - LongToSize(tensor_map_value) - 1;
-  if (dev_matrix.GetDevicesAlongDim(dim, &rank_list) != SUCCESS) {
-    MS_LOG(ERROR) << "Get devices along dim failed";
-  }
-
-  return rank_list;
-}
-
-static bool IsSameTensorLayout(const TensorLayout &a, const TensorLayout &b) {
-  if (!a.IsSameTensorShape(b)) {
-    return false;
-  }
-  if (a.IsSameDeviceArrangement(b) && a.IsSameTensorMap(b)) {
-    return true;
-  }
-
-  Shape a_tensor_map = a.tensor_map().array();
-  Shape b_tensor_map = b.tensor_map().array();
-  if (a_tensor_map.size() != b_tensor_map.size()) {
-    return false;
-  }
-
-  CheckGlobalDeviceManager();
-  int64_t rank = g_device_manager->global_rank();
-  DeviceMatrix a_dev_matrix(rank, g_device_manager->GetDeviceListInThisStage(), a.device_arrangement().array());
-  DeviceMatrix b_dev_matrix(rank, g_device_manager->GetDeviceListInThisStage(), b.device_arrangement().array());
-  size_t a_dev_mat_size = a.device_arrangement().array().size();
-  size_t b_dev_mat_size = b.device_arrangement().array().size();
-
-  for (size_t i = 0; i < a_tensor_map.size(); ++i) {
-    if (a_tensor_map[i] == MAP_NONE && b_tensor_map[i] == MAP_NONE) {
-      continue;
-    }
-
-    RankList a_dev_list_by_dim = GetDevListByTensorMapValue(a_dev_matrix, a_tensor_map[i], a_dev_mat_size);
-    RankList b_dev_list_by_dim = GetDevListByTensorMapValue(b_dev_matrix, b_tensor_map[i], b_dev_mat_size);
-    if (a_dev_list_by_dim.empty() || b_dev_list_by_dim.empty()) {
-      MS_LOG(EXCEPTION) << "Can not get device list by tensor map value, these layouts are " << a.ToString()
-                        << std::endl
-                        << " and " << b.ToString();
-    }
-
-    if (a_dev_list_by_dim != b_dev_list_by_dim) {
-      return false;
-    }
-  }
-
-  return true;
-}
-
-bool IsSameTensorInfo(const std::vector<TensorInfo> &a, const std::vector<TensorInfo> &b) {
-  if (a.size() != b.size()) {
-    MS_LOG(ERROR) << "The size of tensor info is different, they are " << a.size() << " and " << b.size()
-                  << ", which means that one input is tuple, but another input is not";
-    return false;
-  }
-  for (size_t i = 0; i < a.size(); ++i) {
-    if (!IsSameTensorLayout(a[i].tensor_layout(), b[i].tensor_layout())) {
-      MS_LOG(ERROR) << "The " << i << "th tensor layout is different, they are " << a[i].tensor_layout().ToString()
-                    << " and " << b[i].tensor_layout().ToString();
-      return false;
-    }
-  }
-  return true;
-}
-
-std::pair<AnfNodePtr, int> CheckMakeTupleSplit(const AnfNodePtr &node, const FuncGraphManagerPtr &manager) {
+AnfNodePtr CheckMakeTupleSplit(const AnfNodePtr &node, const FuncGraphManagerPtr &manager) {
   auto node_users = manager->node_users()[node];
   if (node_users.size() == 1) {
-    return std::make_pair(node_users.front().first, node_users.front().second);
+    return node_users.front().first;
   }
 
   bool is_first_tensor_info = true;
-  std::vector<TensorInfo> first_tensor_info;
+  TensorInfo first_tensor_info;
   AnfNodePtr first_node;
-  int corresponding_input_pos;
   for (auto &node_user : node_users) {
     auto user_node = node_user.first->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(user_node);
     if (!user_node->has_user_data<OperatorInfo>()) {
       continue;
     }
@@ -363,17 +265,16 @@ std::pair<AnfNodePtr, int> CheckMakeTupleSplit(const AnfNodePtr &node, const Fun
       is_first_tensor_info = false;
       first_tensor_info = tensor_info;
       first_node = node_user.first;
-      corresponding_input_pos = node_user.second;
       continue;
     }
-    if (IsSameTensorInfo(first_tensor_info, tensor_info)) {
+    if (first_tensor_info == tensor_info) {
       continue;
     } else {
       MS_LOG(EXCEPTION) << "The node: " << node->DebugString()
                         << " has multiple users, but the TensorInfo are different";
     }
   }
-  return std::make_pair(first_node, corresponding_input_pos);
+  return first_node;
 }
 
 bool IsParallelCareNode(const CNodePtr &cnode) {
@@ -432,7 +333,7 @@ bool IsEmbedShardNode(const FuncGraphPtr &func_graph) {
   });
 }
 
-Shapes GetValueListShape(const AnfNodePtr &node, bool is_new_shape_base = false) {
+Shapes GetValueListShape(const AnfNodePtr &node) {
   Shapes shapes;
   std::vector<ValuePtr> inputs_seq;
   if (IsValueNode<ValueList>(node)) {
@@ -443,11 +344,6 @@ Shapes GetValueListShape(const AnfNodePtr &node, bool is_new_shape_base = false)
     MS_LOG(EXCEPTION) << "node is either ValueList or ValueTuple";
   }
   for (auto &ele : inputs_seq) {
-    // Scalar Tuple like (1, 1)
-    if (ele->isa<Scalar>() && is_new_shape_base) {
-      shapes.push_back({});
-      continue;
-    }
     auto tensor = ele->cast<tensor::TensorPtr>();
     if (tensor == nullptr) {
       MS_LOG(WARNING) << "The value node is not a tensor";
@@ -533,19 +429,21 @@ std::vector<int> RemovePlaceholderIdx(const std::vector<int> &get_item_index) {
 void RedistributionNextNodeInMakeTuple(
   const CNodePtr &use_cnode, const std::pair<std::shared_ptr<AnfNode>, int> &node_pair,
   const std::vector<int> &get_item_index, int64_t *make_tuple_index,
-  std::vector<std::pair<std::pair<AnfNodePtr, int>, std::vector<int>>> *next_nodes) {
+  std::vector<std::pair<std::pair<AnfNodePtr, std::vector<int>>, std::vector<int>>> *next_nodes) {
   auto modified_get_item_idx = RemovePlaceholderIdx(get_item_index);
+  std::vector<int> input_index = {node_pair.second};
   if (*make_tuple_index != -1) {
-    int node_pos = IsSupportNewShapeBaseNode(use_cnode) ? node_pair.second : 1;
+    int node_pos = IsSomePrimitiveList(use_cnode, SUPPORT_NEW_SHAPEBASE_OPS) ? node_pair.second : 1;
     auto real_node = GetRealKernelNode(use_cnode->input(node_pos), -1, nullptr);
     if (IsPrimitiveCNode(real_node.first, prim::kPrimMakeTuple)) {
-      next_nodes->push_back(
-        std::make_pair(std::make_pair(real_node.first, (*make_tuple_index) + 1), modified_get_item_idx));
+      input_index.push_back(LongToInt((*make_tuple_index) + 1));
+      next_nodes->push_back(std::make_pair(std::make_pair(real_node.first, input_index), modified_get_item_idx));
       *make_tuple_index = -1;
       return;
     }
   }
-  next_nodes->push_back(std::make_pair(node_pair, modified_get_item_idx));
+  auto modified_node_pair = std::make_pair(node_pair.first, input_index);
+  next_nodes->push_back(std::make_pair(modified_node_pair, modified_get_item_idx));
 }
 
 void SetAnfNode(const AnfNodePtr &param,
@@ -566,39 +464,16 @@ std::vector<std::pair<AnfNodePtr, int>> NextNodeUsers(const AnfNodePtr &node) {
         return false;
       }
       auto tensor_info = GetInputsTensorInfo(pair);
-      return !tensor_info[0].tensor_layout().IsInterleavedParallel();
+      return !tensor_info.tensor_layout().IsInterleavedParallel();
     });
   }
   return node_set;
 }
 
-void FindFuncGraphNextNode(const CNodePtr &use_cnode, const std::pair<AnfNodePtr, int> &node_pair,
-                           const FuncGraphManagerPtr &manager, const NodeUsersMap &node_users_map,
-                           const std::vector<int> &get_item_index, int64_t make_tuple_index,
-                           std::vector<std::pair<std::pair<AnfNodePtr, int>, std::vector<int>>> *next_nodes) {
-  auto cur_fg = use_cnode->func_graph();
-  auto fg = GetValueNode<FuncGraphPtr>(use_cnode->input(0));
-  MS_EXCEPTION_IF_NULL(fg);
-  if (IsWhileGraph(cur_fg, fg)) {
-    return;
-  }
-  auto fg_parameters = fg->parameters();
-  auto param = fg_parameters[IntToSize(node_pair.second - 1)];
-  MS_EXCEPTION_IF_NULL(param);
-  if (param->has_user_data<OperatorInfo>()) {
-    next_nodes->push_back(std::make_pair(node_pair, RemovePlaceholderIdx(get_item_index)));
-    return;
-  }
-  RedistributionNextNode(param, manager, node_users_map, get_item_index, make_tuple_index, next_nodes);
-  for (const auto &next_node : *next_nodes) {
-    next_node.first.first->set_user_data<AnfNode>(FUNC_PARAM, param);
-  }
-}
-
-void RedistributionNextNode(const AnfNodePtr &node, const FuncGraphManagerPtr &manager,
-                            const NodeUsersMap &node_users_map, const std::vector<int> &get_item_index,
-                            int64_t make_tuple_index,
-                            std::vector<std::pair<std::pair<AnfNodePtr, int>, std::vector<int>>> *next_nodes) {
+void RedistributionNextNode(
+  const AnfNodePtr &node, const FuncGraphManagerPtr &manager, const NodeUsersMap &node_users_map,
+  const std::vector<int> &get_item_index, int64_t make_tuple_index,
+  std::vector<std::pair<std::pair<AnfNodePtr, std::vector<int>>, std::vector<int>>> *next_nodes) {
   MS_EXCEPTION_IF_NULL(node);
   if (node_users_map.count(node) == 0) {
     return;
@@ -608,8 +483,23 @@ void RedistributionNextNode(const AnfNodePtr &node, const FuncGraphManagerPtr &m
     auto use_cnode = node_pair.first->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(use_cnode);
     if (IsValueNode<FuncGraph>(use_cnode->input(0))) {
-      FindFuncGraphNextNode(use_cnode, node_pair, manager, node_users_map, get_item_index, make_tuple_index,
-                            next_nodes);
+      auto cur_fg = use_cnode->func_graph();
+      auto fg = GetValueNode<FuncGraphPtr>(use_cnode->input(0));
+      MS_EXCEPTION_IF_NULL(fg);
+      if (IsWhileGraph(cur_fg, fg)) {
+        continue;
+      }
+      auto fg_parameters = fg->parameters();
+      auto param = fg_parameters[IntToSize(node_pair.second - 1)];
+      MS_EXCEPTION_IF_NULL(param);
+      if (param->has_user_data<OperatorInfo>()) {
+        std::vector<int> input_index = {node_pair.second};
+        auto modified_node_pair = std::make_pair(node_pair.first, input_index);
+        next_nodes->push_back(std::make_pair(modified_node_pair, RemovePlaceholderIdx(get_item_index)));
+        continue;
+      }
+      RedistributionNextNode(param, manager, node_users_map, get_item_index, make_tuple_index, next_nodes);
+      SetAnfNode(param, next_nodes);
       continue;
     }
     if (IsPrimitiveCNode(use_cnode, prim::kPrimMakeTuple)) {
@@ -698,7 +588,6 @@ Shapes GetNodeShape(const AnfNodePtr &node) {
   }
   if (node->isa<CNode>() && !IsControlFlowNode(node)) {
     auto cnode = node->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(cnode);
     if (cnode->input(0)->isa<CNode>()) {
       if (cnode->size() < 2) {
         MS_LOG(EXCEPTION) << "GetNodeShape: " << node->ToString() << " size is smaller than 2";
@@ -716,7 +605,6 @@ Shapes GetNodeShape(const AnfNodePtr &node) {
     MS_LOG(EXCEPTION) << "GetNodeShape: " << node->ToString() << " shape_ptr is nullptr, full name is "
                       << node->fullname_with_scope();
   }
-  MS_LOG(DEBUG) << "For node " << node->DebugString() << ", its base_shape_ptr is " << base_shape_ptr->ToString();
   auto tuple_shape_ptr = dyn_cast<abstract::SequenceShape>(base_shape_ptr);
   if (tuple_shape_ptr != nullptr) {
     if (tuple_shape_ptr->size() == 0) {
@@ -748,6 +636,19 @@ Shapes GetNodeShape(const AnfNodePtr &node) {
   return shapes;
 }
 
+NewShapes TransferShapesToNewShapes(const Shapes &shapes, const bool need_create_shape_list) {
+  NewShapes s;
+  if (!need_create_shape_list) {
+    s.emplace_back(std::make_shared<ShapeValue>(shapes[0]));
+  } else {
+    std::vector<ShapeBasePtr> shapes_list;
+    std::transform(shapes.begin(), shapes.end(), std::back_inserter(shapes_list),
+                   [](const auto &shape) { return std::make_shared<ShapeValue>(shape); });
+    s.emplace_back(std::make_shared<ShapeList>(shapes_list));
+  }
+  return s;
+}
+
 ShapeBasePtr ExtractNewShapeFromShape(const abstract::BaseShapePtr &shape) {
   ShapeBasePtr out_shape;
   if (dyn_cast<abstract::Shape>(shape) != nullptr) {
@@ -766,48 +667,20 @@ ShapeBasePtr ExtractNewShapeFromShape(const abstract::BaseShapePtr &shape) {
   return out_shape;
 }
 
-void UseAbstractForValueNode(const AnfNodePtr &node, BaseShapePtr *base_shape_ptr) {
-  auto value_node = node->cast<ValueNodePtr>();
-  MS_EXCEPTION_IF_CHECK_FAIL(value_node->value() != nullptr, "ValueNode has no value.");
-  auto abstract = value_node->value()->ToAbstract();
-  MS_EXCEPTION_IF_CHECK_FAIL(abstract != nullptr, "ValueNode has no Abstract.");
-  node->set_abstract(abstract);
-  *base_shape_ptr = node->Shape();
-}
-
-bool GenerateShapeForTupleShapeNode(const std::shared_ptr<abstract::SequenceShape> &tuple_shape_ptr,
-                                    std::vector<ShapeBasePtr> *shapes) {
-  if (tuple_shape_ptr->size() == 0) {
-    std::vector<int64_t> shape_value = {0};
-    shapes->emplace_back(std::make_shared<ShapeValue>(shape_value));
-    return true;
-  }
-  auto tuple_shape = tuple_shape_ptr->shape();
-  if (tuple_shape[0]->isa<abstract::NoShape>()) {
-    std::vector<int64_t> shape_value = {SizeToLong(tuple_shape_ptr->size())};
-    shapes->emplace_back(std::make_shared<ShapeValue>(shape_value));
-    return true;
-  }
-  for (auto &shape : tuple_shape) {
-    auto each_shape = ExtractNewShapeFromShape(shape);
-    shapes->emplace_back(each_shape);
-  }
-  return false;
-}
-
 NewShapes GetNodeNewShape(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   NewShapes shapes;
   if (IsValueNode<ValueList>(node) || IsValueNode<ValueTuple>(node)) {
-    NewShapes out_new_shapes;
-    auto shapes_list = GetValueListShape(node, true);
-    std::transform(shapes_list.begin(), shapes_list.end(), std::back_inserter(out_new_shapes),
-                   [](const auto &shape) { return std::make_shared<ShapeValue>(shape); });
-    return out_new_shapes;
+    return TransferShapesToNewShapes(GetValueListShape(node), false);
   }
   BaseShapePtr base_shape_ptr = node->Shape();
   if (base_shape_ptr == nullptr && node->isa<ValueNode>()) {
-    UseAbstractForValueNode(node, &base_shape_ptr);
+    auto value_node = node->cast<ValueNodePtr>();
+    MS_EXCEPTION_IF_CHECK_FAIL(value_node->value() != nullptr, "ValueNode has no value.");
+    auto abstract = value_node->value()->ToAbstract();
+    MS_EXCEPTION_IF_CHECK_FAIL(abstract != nullptr, "ValueNode has no Abstract.");
+    node->set_abstract(abstract);
+    base_shape_ptr = node->Shape();
   }
   if (node->isa<CNode>() && !IsControlFlowNode(node)) {
     auto cnode = node->cast<CNodePtr>();
@@ -830,9 +703,20 @@ NewShapes GetNodeNewShape(const AnfNodePtr &node) {
   }
   auto tuple_shape_ptr = dyn_cast<abstract::SequenceShape>(base_shape_ptr);
   if (tuple_shape_ptr != nullptr) {
-    auto return_flag = GenerateShapeForTupleShapeNode(tuple_shape_ptr, &shapes);
-    if (return_flag) {
+    if (tuple_shape_ptr->size() == 0) {
+      std::vector<int64_t> shape_value = {0};
+      shapes.emplace_back(std::make_shared<ShapeValue>(shape_value));
       return shapes;
+    }
+    auto tuple_shape = tuple_shape_ptr->shape();
+    if (tuple_shape[0]->isa<abstract::NoShape>()) {
+      std::vector<int64_t> shape_value = {SizeToLong(tuple_shape_ptr->size())};
+      shapes.emplace_back(std::make_shared<ShapeValue>(shape_value));
+      return shapes;
+    }
+    for (auto &shape : tuple_shape) {
+      auto each_shape = ExtractNewShapeFromShape(shape);
+      shapes.emplace_back(each_shape);
     }
   } else if (base_shape_ptr->isa<abstract::DynamicSequenceShape>()) {
     std::vector<int64_t> shape_value = {-1};
@@ -883,7 +767,6 @@ RankList FindCommonMirrorGroup(const FuncGraphPtr &root) {
   std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
   bool is_first_group = true;
   for (auto &node : all_nodes) {
-    MS_EXCEPTION_IF_NULL(node);
     if (!IsPrimitiveCNode(node, prim::kPrimMirror) && !IsPrimitiveCNode(node, prim::kPrimMirrorMicroStep) &&
         !IsPrimitiveCNode(node, prim::kPrimMirrorMiniStep)) {
       continue;
@@ -994,7 +877,6 @@ void AddVisitedNode(std::queue<std::pair<std::shared_ptr<AnfNode>, int>> *visite
   }
   auto node_users = node_users_map.at(key_node);
   for (auto &node_user : node_users) {
-    MS_EXCEPTION_IF_NULL(node_user.first);
     auto cnode = node_user.first->cast<CNodePtr>();
     if (!cnode || IsSomePrimitiveList(cnode, {MAKE_TUPLE, UPDATESTATE})) {
       continue;
@@ -1019,7 +901,6 @@ std::pair<std::shared_ptr<AnfNode>, int> BFSParallelCareNode(const AnfNodePtr &n
     auto queue_node = visited.front();
     visited.pop();
     cnode = queue_node.first->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(cnode);
     if (IsParallelCareNode(cnode) || IsAutoParallelCareNode(cnode)) {
       return queue_node;
     } else if (IsValueNode<FuncGraph>(cnode->input(0))) {
@@ -1262,9 +1143,7 @@ bool IsSplittableOperator(const std::string &op_name) {
      LEFT_SHIFT, RIGHT_SHIFT, NEXT_AFTER, ZETA, REVERSEV2, LGAMMA, TRUNC, BETAINC, GCD, CHOLESKY, CONV3D, MAXPOOL_3D,
      AVGPOOL_3D, FILLV2, FAKE_QUANT_PER_LAYER, FAKE_QUANT_PER_CHANNEL, MIN_MAX_UPDATE_PER_LAYER, ASCEND_QUANTV2,
      MIN_MAX_UPDATE_PER_CHANNEL, FFN, FLASH_ATTENTION_SCORE, ASCEND_QUANT, ASCEND_DEQUANT, GRID_SAMPLER_2D, ANTI_QUANT,
-     CONVOLUTION, LIN_SPACE_EXT, ONEHOTEXT, FFTSHIFT, IFFTSHIFT, FFT, IFFT, FFT2, IFFT2, FFTN, IFFTN,
-     RFFT, IRFFT, RFFT2, IRFFT2, RFFTN, IRFFTN, HFFT, IHFFT, HFFT2, IHFFT2, HFFTN, IHFFTN, DCT, IDCT, DCTN, IDCTN,
-     SOLVE_TRIANGULAR, TRACEV2, LSTSQV2, GENERATEEODMASKV2};
+     CONVOLUTION, LIN_SPACE_EXT, ONEHOTEXT};
   // clang-format on
 
   auto iter = splittable_op.find(op_name);
@@ -1341,6 +1220,14 @@ OperatorInfoPtr OperatorInstanceByName(const std::string &name, const PrimitiveA
     MS_LOG(EXCEPTION) << "Length of name is zero!";
   }
 
+  if (name == "Custom" &&
+      (attrs.find(KAttrAsLossDivisor) == attrs.end() || attrs.find(KAttrDevMatrixShape) == attrs.end() ||
+       attrs.find(KAttrInputsTensorMap) == attrs.end() || attrs.find(KAttrOutputsTensorMap) == attrs.end())) {
+    MS_LOG(WARNING) << "The attr for parallelization settings is not found in the custom op."
+                    << "To enable auto parallelization, set the attrs including [" << KAttrAsLossDivisor << ", "
+                    << KAttrDevMatrixShape << ", " << KAttrInputsTensorMap << ", " << KAttrOutputsTensorMap << "]";
+    return nullptr;
+  }
   std::string distribute_opname = GetDisOpName(name);
   OperatorInfoPtr op_info =
     (OperatorInfoPtr)DynCreator::Instance().Create(distribute_opname, shape_list[0], shape_list[1], attrs, TOTAL_OPS);
@@ -1417,14 +1304,6 @@ static Shapes GetRefKeyNodeShape(const AnfNodePtr &node, const FuncGraphPtr &fun
   return input_shapes;
 }
 
-void ObtainRealShape(const AnfNodePtr &input, const NewShapes &local_new_shapes, ShapeBasePtr *input_new_shapes) {
-  if ((input->abstract()->isa<abstract::AbstractSequence>() || IsValueSequence(input))) {
-    *input_new_shapes = std::make_shared<ShapeList>(local_new_shapes);
-  } else {
-    *input_new_shapes = local_new_shapes[0];
-  }
-}
-
 std::pair<std::vector<NewShapes>, std::vector<Symbols>> ExtractNewShapeAndSymbol(const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   NewShapes shape_inputs;
@@ -1434,6 +1313,8 @@ std::pair<std::vector<NewShapes>, std::vector<Symbols>> ExtractNewShapeAndSymbol
   std::vector<NewShapes> shape_all;
   std::vector<Symbols> symbol_all;
   std::vector<AnfNodePtr> all_inputs = node->inputs();
+  bool need_create_shape_list = false;
+
   const int min_size = 2;
   size_t inputs_size = all_inputs.size();
   for (size_t i = 1; i < inputs_size; ++i) {
@@ -1441,7 +1322,6 @@ std::pair<std::vector<NewShapes>, std::vector<Symbols>> ExtractNewShapeAndSymbol
     Shapes input_shapes;
     Symbols input_symbols;
     AnfNodePtr input = all_inputs[i];
-    MS_LOG(DEBUG) << "The " << i << "th input shape of " << node->DebugString() << " is " << input->Shape()->ToString();
     if (HasAbstractMonad(input)) {
       continue;
     }
@@ -1456,7 +1336,6 @@ std::pair<std::vector<NewShapes>, std::vector<Symbols>> ExtractNewShapeAndSymbol
       g_RefMap[parameters[0]] = node_pair;
       MS_LOG(INFO) << "Find parameter by ref key node" << node_pair.first;
       input_shapes = GetRefKeyNodeShape(input, func_graph);
-      input_new_shapes = std::make_shared<ShapeValue>(input_shapes[0]);
       input_symbols = StaticShapesToSymbols(input_shapes);  // now the parameter can only be static shape
     } else if (input->isa<CNode>() || IsValueNode<Tensor>(input) || input->isa<Parameter>() ||
                (IsValueSequence(input) &&
@@ -1466,33 +1345,30 @@ std::pair<std::vector<NewShapes>, std::vector<Symbols>> ExtractNewShapeAndSymbol
         continue;
       }
 
-      NewShapes local_new_shapes;
       if (IsPrimitiveCNode(input, prim::kPrimShape)) {
-        local_new_shapes = GetNodeNewShape(input->cast<CNodePtr>()->input(1));
+        input_shapes = GetNodeShape(input->cast<CNodePtr>()->input(1));
         input_symbols = GetNodeSymbol(input->cast<CNodePtr>()->input(1));
       } else {
-        local_new_shapes = GetNodeNewShape(input);
+        input_shapes = GetNodeShape(input);
         input_symbols = GetNodeSymbol(input);
       }
-      ObtainRealShape(input, local_new_shapes, &input_new_shapes);
+      if ((input->abstract()->isa<abstract::AbstractSequence>() || IsValueSequence(input))) {
+        need_create_shape_list = true;
+      }
     } else if (IsValueSequence(input)) {
-      // Not in INPUT_IS_TUPLE_OR_LIST_OPS but has tuple input, like virtual data set
-      NewShapes local_new_shapes;
-      local_new_shapes = GetNodeNewShape(input);
-      input_symbols = GetNodeSymbol(input);
-      ObtainRealShape(input, local_new_shapes, &input_new_shapes);
-    } else if (input->isa<ValueNode>() && input->Shape()->isa<abstract::NoShape>()) {
-      std::vector<int64_t> shape_value = {};
-      input_new_shapes = std::make_shared<ShapeValue>(shape_value);
-      input_symbols = StaticShapesToSymbols({shape_value});
+      auto temp_input_node = input;
+      if (IsPrimitiveCNode(input, prim::kPrimShape)) {
+        temp_input_node = input->cast<CNodePtr>()->input(1);
+      }
+      need_create_shape_list = true;
+      input_shapes = GetNodeShape(temp_input_node);
+      input_symbols = GetNodeSymbol(temp_input_node);
     } else {
-      MS_LOG(INFO) << "The " << i << "th input shape of " << node->DebugString()
-                   << " does not transfer to new shape base";
       continue;
     }
-    MS_LOG(DEBUG) << "The " << i << "th input shape of " << node->DebugString() << " is "
-                  << input_new_shapes->ToString();
     // For normal shape
+    input_new_shapes = TransferShapesToNewShapes(input_shapes, need_create_shape_list)[0];
+    need_create_shape_list = false;
     shape_inputs.emplace_back(input_new_shapes);
     symbol_inputs.push_back(input_symbols[0]);
   }
@@ -1520,7 +1396,6 @@ std::pair<std::vector<Shapes>, std::vector<Symbols>> ExtractShapeAndSymbol(const
   const int min_size = 2;
   size_t inputs_size = all_inputs.size();
   for (size_t i = 1; i < inputs_size; ++i) {
-    MS_LOG(DEBUG) << "extract " << i << "th shape for node " << node->DebugString();
     Shapes input_shapes;
     Symbols input_symbols;
     AnfNodePtr input = all_inputs[i];
@@ -1555,7 +1430,6 @@ std::pair<std::vector<Shapes>, std::vector<Symbols>> ExtractShapeAndSymbol(const
         input_symbols = GetNodeSymbol(input);
       }
     } else {
-      MS_LOG(DEBUG) << "Shape is not extracted";
       continue;
     }
     if (input_shapes.size() != 1) {
@@ -1567,7 +1441,6 @@ std::pair<std::vector<Shapes>, std::vector<Symbols>> ExtractShapeAndSymbol(const
         MS_LOG(EXCEPTION) << "ExtractShape: Get input shape failed";
       }
     }
-    MS_LOG(DEBUG) << "Shape is " << input_shapes[0];
     shape_inputs.push_back(input_shapes[0]);
     symbol_inputs.push_back(input_symbols[0]);
   }
@@ -1993,31 +1866,22 @@ static ValuePtr GetMakeTupleValue(const AnfNodePtr &node) {
   return MakeValue(value_list);
 }
 
-bool IsSupportNewShapeBaseNode(const CNodePtr &node) {
+bool HasSupportedValueSequence(const CNodePtr &node) {
   const auto &all_inputs = node->inputs();
-  auto has_value_seq = std::any_of(all_inputs.begin() + 1, all_inputs.end(), [&node](const AnfNodePtr &input) {
+  return std::any_of(all_inputs.begin() + 1, all_inputs.end(), [&node](const AnfNodePtr &input) {
     bool is_abs_seq = false;
     auto abs = input->abstract();
     if (abs != nullptr) {
       is_abs_seq = abs->isa<abstract::AbstractSequence>();
     }
-    return ((is_abs_seq || IsValueSequence(input)) && IsSomePrimitiveList(node, SUPPORT_NEW_SHAPEBASE_OPS));
+    return (is_abs_seq || IsValueSequence(input)) && IsSomePrimitiveList(node, SUPPORT_NEW_SHAPEBASE_OPS);
   });
-  PrimitivePtr prim = GetValueNode<PrimitivePtr>(node->input(0));
-  MS_EXCEPTION_IF_NULL(prim);
-  auto has_self_define_shard = prim->HasAttr(SELF_DEFINE_SHARD);
-  auto is_support_new_shape_base_node =
-    has_value_seq || IsSomePrimitiveList(node, ALWAYS_NEW_SHAPEBASE_OPS) || has_self_define_shard;
-  if (is_support_new_shape_base_node) {
-    MS_LOG(INFO) << "The node is " << node->DebugString() << " supports new shape base.";
-  }
-  return is_support_new_shape_base_node;
 }
 
-OperatorInfoPtr CreateOperatorInfoForNewShape(const CNodePtr &cnode) {
+OperatorInfoPtr CreateOperatorInfoForTupleShape(const CNodePtr &cnode) {
   auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
   MS_EXCEPTION_IF_NULL(prim);
-  MS_LOG(INFO) << prim->name() << ": supports new shape base, enter new shape logic.";
+  MS_LOG(INFO) << prim->name() << ": has value sequence input, enter new shape logic.";
   std::pair<std::vector<NewShapes>, std::vector<Symbols>> shapes_and_symbols = ExtractNewShapeAndSymbol(cnode);
   auto shape_list = shapes_and_symbols.first;
   auto symbol_list = shapes_and_symbols.second;
@@ -2063,8 +1927,8 @@ OperatorInfoPtr CreateOperatorInfoForNewShape(const CNodePtr &cnode) {
 OperatorInfoPtr CreateOperatorInfo(const CNodePtr &cnode) {
   auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
   MS_EXCEPTION_IF_NULL(prim);
-  if (IsSupportNewShapeBaseNode(cnode)) {
-    return CreateOperatorInfoForNewShape(cnode);
+  if (HasSupportedValueSequence(cnode)) {
+    return CreateOperatorInfoForTupleShape(cnode);
   }
   std::pair<std::vector<Shapes>, std::vector<Symbols>> shapes_and_symbols = ExtractShapeAndSymbol(cnode);
   auto shape_list = shapes_and_symbols.first;
@@ -2424,11 +2288,6 @@ bool StrategyFound(const mindspore::HashMap<std::string, ValuePtr> &attrs) {
   return !((iter == attrs.end()) || (iter->second->type_name() == NONE));
 }
 
-bool OutStrategyFound(const mindspore::HashMap<std::string, ValuePtr> &attrs) {
-  auto iter = attrs.find(OUT_STRATEGY);
-  return !((iter == attrs.end()) || (iter->second->type_name() == NONE));
-}
-
 bool AttrFound(const mindspore::HashMap<std::string, ValuePtr> &attrs, const std::string &target) {
   auto iter = attrs.find(target);
   return !((iter == attrs.end()) || (iter->second->type_name() == NONE));
@@ -2529,7 +2388,7 @@ StrategyPtr ExtractNewStrategy(const std::vector<ValuePtr> &elements, const int6
   return strategyPtr;
 }
 
-StrategyPtr ExtractStrategy(const ValuePtr &stra, const bool use_shape_base) {
+StrategyPtr ExtractStrategy(const ValuePtr &stra) {
   if (stra == nullptr) {
     return nullptr;
   }
@@ -2545,7 +2404,7 @@ StrategyPtr ExtractStrategy(const ValuePtr &stra, const bool use_shape_base) {
   MS_LOG(INFO) << "Extract information: strategy " << stra->ToString();
   if (var->size() > 0) {
     std::vector<ValuePtr> elements = var->value();
-    if (CheckStrategyWithTupleInTuple(elements) || use_shape_base) {
+    if (CheckStrategyWithTupleInTuple(elements)) {
       return ExtractNewStrategy(elements, stage_id);
     }
     Strategies strategy;
@@ -2674,128 +2533,6 @@ Status ExtractUserConfigLayout(const mindspore::HashMap<std::string, ValuePtr> &
         return FAILED;
       }
       out_tensor_layouts->push_back(out_layout);
-    }
-  }
-  return SUCCESS;
-}
-
-Status ConvertValueToTensorLayout(const ValuePtr &layout_value, const ShapeBasePtr &shape,
-                                  TensorLayoutBasePtr *out_tensor_layout) {
-  if (layout_value->isa<ValueSequence>()) {
-    if (!shape->is_list()) {
-      MS_LOG(ERROR) << "layout is tuple in tuple, but shape is not. Please check the input shape or layout";
-      return FAILED;
-    }
-    auto layout_value_vector = layout_value->cast<ValueTuplePtr>()->value();
-    std::vector<TensorLayoutBasePtr> layout_list;
-    for (size_t i = 0; i < layout_value_vector.size(); ++i) {
-      TensorLayoutBasePtr local_tensor_layout;
-      if (ConvertValueToTensorLayout(layout_value_vector[i], shape->GetElement(SizeToLong(i)), &local_tensor_layout) !=
-          SUCCESS) {
-        return FAILED;
-      }
-      layout_list.push_back(local_tensor_layout);
-    }
-    *out_tensor_layout = std::make_shared<TensorLayoutList>(layout_list);
-  } else {
-    if (shape->is_list()) {
-      MS_LOG(ERROR) << "layout is not a tuple, but shape is tuple. Please check the input shape or layout";
-      return FAILED;
-    }
-    std::vector<int64_t> device_matrix_vector;
-    std::vector<std::vector<int64_t>> tensor_map_vector;
-    bool interleaved_parallel;
-    if (GetLayoutFromAttrValue(layout_value, &device_matrix_vector, &tensor_map_vector, &interleaved_parallel) !=
-        SUCCESS) {
-      return FAILED;
-    }
-    auto in_layout = std::make_shared<TensorLayout>();
-    if (in_layout->InitFromExtendVector(device_matrix_vector, tensor_map_vector, shape->GetValue(),
-                                        interleaved_parallel) != SUCCESS) {
-      MS_LOG(ERROR) << "The in_layout configured incorrect, device_matrix:" << device_matrix_vector
-                    << ", tensor_map:" << tensor_map_vector;
-      return FAILED;
-    }
-    *out_tensor_layout = std::make_shared<TensorLayoutValue>(in_layout);
-  }
-  return SUCCESS;
-}
-
-bool CheckNoShape(const ShapeBasePtr &shape) {
-  if (shape->is_list()) {
-    for (size_t i = 0; i < shape->size(); ++i) {
-      if (shape->GetElement(SizeToLong(i))->size() == 0) {
-        return true;
-      }
-    }
-  }
-  return shape->size() == 0;
-}
-
-Status ConvertValueTupleToTensorLayoutVector(const ValueTuplePtr &in_layout_value, const NewShapes &inputs_shape,
-                                             std::vector<TensorLayoutBasePtr> *out_tensor_layouts) {
-  std::vector<ValuePtr> layout_value_vector = in_layout_value->value();
-  if (inputs_shape.size() < layout_value_vector.size()) {
-    MS_LOG(ERROR) << "The in_layout configured for node is smaller than its input nums";
-    return FAILED;
-  }
-
-  for (size_t i = 0; i < layout_value_vector.size(); ++i) {
-    auto layout_item = layout_value_vector[i];
-    if (CheckNoShape(inputs_shape[i])) {
-      MS_LOG(INFO) << "The input " << i << " is a value tuple or scalar, set a dummy layout. is_list is "
-                   << inputs_shape[i]->is_list();
-      if (inputs_shape[i]->is_list()) {
-        out_tensor_layouts->push_back(std::make_shared<TensorLayoutList>(inputs_shape[i]->size()));
-      } else {
-        out_tensor_layouts->push_back(std::make_shared<TensorLayoutValue>());
-      }
-      continue;
-    }
-    TensorLayoutBasePtr tensor_layouts;
-    if (ConvertValueToTensorLayout(layout_item, inputs_shape[i], &tensor_layouts) != SUCCESS) {
-      return FAILED;
-    }
-    out_tensor_layouts->push_back(tensor_layouts);
-  }
-  // Clip the layout to the size of inputs_shape, the remained input will set to no shard.
-  if (layout_value_vector.size() < inputs_shape.size()) {
-    MS_LOG(INFO) << "The in_layout configured for node number is " << layout_value_vector.size()
-                 << ", which is smaller than its input nums " << inputs_shape.size() << ", set a dummy layout.";
-  }
-  for (size_t i = layout_value_vector.size(); i < inputs_shape.size(); ++i) {
-    if (inputs_shape[i]->is_list()) {
-      out_tensor_layouts->push_back(std::make_shared<TensorLayoutList>(inputs_shape[i]->size()));
-    } else {
-      out_tensor_layouts->push_back(std::make_shared<TensorLayoutValue>());
-    }
-  }
-  return SUCCESS;
-}
-
-Status ExtractUserConfigLayoutForNewShape(const mindspore::HashMap<std::string, ValuePtr> &prim_attrs,
-                                          const NewShapes &inputs_shape, const NewShapes &outputs_shape,
-                                          std::vector<TensorLayoutBasePtr> *in_tensor_layouts,
-                                          std::vector<TensorLayoutBasePtr> *out_tensor_layouts) {
-  if (prim_attrs.count(IN_LAYOUT) > 0) {
-    auto layout_value = prim_attrs.at(IN_LAYOUT);
-    if (!layout_value->isa<ValueSequence>()) {
-      MS_LOG(ERROR) << "The in_layout configured for node is not a tuple";
-      return FAILED;
-    }
-    auto layout_value_tuple = layout_value->cast<ValueTuplePtr>();
-    if (ConvertValueTupleToTensorLayoutVector(layout_value_tuple, inputs_shape, in_tensor_layouts) != SUCCESS) {
-      return FAILED;
-    }
-  }
-  if (prim_attrs.count(OUT_LAYOUT) > 0) {
-    auto layout_value = prim_attrs.at(OUT_LAYOUT);
-    if (!layout_value->isa<ValueSequence>()) {
-      MS_LOG(EXCEPTION) << "The out_layout configured for node is not a tuple";
-    }
-    auto layout_value_tuple = layout_value->cast<ValueTuplePtr>();
-    if (ConvertValueTupleToTensorLayoutVector(layout_value_tuple, outputs_shape, out_tensor_layouts) != SUCCESS) {
-      return FAILED;
     }
   }
   return SUCCESS;
@@ -3487,11 +3224,10 @@ std::vector<CNodePtr> DoSplitForNotParallelCareOpsInterleaved(const FuncGraphMan
   std::vector<AnfNodePtr> new_inputs;
   std::vector<CNodePtr> new_virtual_converter_begin_vector;
   for (size_t i = 1; i < virtual_converter_begin_input_cnode->size(); ++i) {
-    auto v_input_node = virtual_converter_begin_input_cnode->input(i);
-    if ((!IsPrimitiveCNode(v_input_node) && !IsCallFuncInputParam(v_input_node) &&
-         !(v_input_node->isa<CNode>() && IsValueNode<FuncGraph>(v_input_node->cast<CNodePtr>()->input(kIndex0)))) ||
-        IsPrimitiveCNode(v_input_node, prim::kPrimUpdateState)) {
-      new_inputs.push_back(v_input_node);
+    if ((!IsPrimitiveCNode(virtual_converter_begin_input_cnode->input(i)) &&
+         !IsCallFuncInputParam(virtual_converter_begin_input_cnode->input(i))) ||
+        IsPrimitiveCNode(virtual_converter_begin_input_cnode->input(i), prim::kPrimUpdateState)) {
+      new_inputs.push_back(virtual_converter_begin_input_cnode->input(i));
       continue;
     }
     auto new_virtual_converter_begin = CreateVirtualConverterBeginNode(virtual_converter_begin_input_cnode->input(i),
@@ -3545,31 +3281,6 @@ void SplitNotParallelCareOpsInterleaved(const FuncGraphPtr &root) {
       }
     }
   }
-  auto new_all_nodes = TopoSort(ret_after, SuccDeeperSimple);
-  auto new_node_users = manager->node_users();
-  for (const auto &node : new_all_nodes) {
-    if (!IsPrimitiveCNode(node, prim::kPrimVirtualConverterEnd)) {
-      continue;
-    }
-    auto end_cnode = node->cast<CNodePtr>();
-    auto end_users = new_node_users.at(node);
-    auto func_graph = node->func_graph();
-    for (const auto &end_user : end_users) {
-      if (!IsPrimitiveCNode(end_user.first, prim::kPrimCast)) {
-        continue;
-      }
-      auto cast_cnode = end_user.first->cast<CNodePtr>();
-      std::vector<AnfNodePtr> new_end_inputs = {end_cnode->input(kIndex0)};
-      for (size_t i = 1; i < end_cnode->size(); ++i) {
-        std::vector<AnfNodePtr> new_cast_inputs = {cast_cnode->input(kIndex0), end_cnode->input(i),
-                                                   cast_cnode->input(kIndex2)};
-        auto new_cast = func_graph->NewCNode(new_cast_inputs);
-        new_end_inputs.push_back(new_cast);
-      }
-      auto new_end = func_graph->NewCNode(new_end_inputs);
-      (void)manager->Replace(cast_cnode, new_end);
-    }
-  }
 }
 
 int64_t SendRecvInterleavedAxis(const CNodePtr &send_recv) {
@@ -3593,9 +3304,6 @@ int64_t SendRecvInterleavedAxis(const CNodePtr &send_recv) {
 }
 
 int64_t UserIsSend(const CNodePtr &cnode) {
-  if (cnode->size() <= kSizeOne) {
-    return -1;
-  }
   auto end_users = GetOutputNodesWithFilter(cnode, [&](const AnfNodePtr &anode) {
     return IsPrimitiveCNode(anode, prim::kPrimMakeTuple) || IsPrimitiveCNode(anode, prim::kPrimDepend);
   });
@@ -3692,122 +3400,6 @@ void MoveVirtualConverterEndInsideCallFunc(const FuncGraphPtr &root) {
   }
 }
 
-int64_t RemoveVirtualConverterEndInCall(const FuncGraphManagerPtr &manager, const CNodePtr &virtual_end) {
-  auto cur_cnode = virtual_end;
-  auto func_graph = virtual_end->func_graph();
-  int64_t tuple_index = -1;
-  while (true) {
-    auto node_users = manager->node_users();
-    auto next_node_pair = node_users[cur_cnode].front();
-    auto next_node = next_node_pair.first->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(next_node);
-    if (IsPrimitiveCNode(next_node, prim::kPrimMakeTuple) || IsPrimitiveCNode(next_node, prim::kPrimReturn)) {
-      auto is_tuple_output = IsPrimitiveCNode(next_node, prim::kPrimMakeTuple);
-      std::vector<AnfNodePtr> new_return_inputs = next_node->inputs();
-      new_return_inputs[kIndex0] = NewValueNode(prim::kPrimMakeTuple);
-      new_return_inputs.erase(new_return_inputs.begin() + next_node_pair.second);
-      for (size_t i = 1; i < cur_cnode->size(); ++i) {
-        new_return_inputs.insert(new_return_inputs.begin() + next_node_pair.second + i - 1, cur_cnode->input(i));
-      }
-      auto new_return_cnode = func_graph->NewCNode(new_return_inputs);
-      if (is_tuple_output) {
-        tuple_index = int64_t(next_node_pair.second) - 1;
-        (void)manager->Replace(next_node, new_return_cnode);
-      } else {
-        (void)manager->SetEdge(next_node, next_node_pair.second, new_return_cnode);
-      }
-      break;
-    }
-    std::vector<AnfNodePtr> virtual_end_inputs{NewValueNode(prim::kPrimVirtualConverterEnd)};
-    for (size_t i = 1; i < cur_cnode->size(); ++i) {
-      auto new_next_node_inputs = next_node->inputs();
-      new_next_node_inputs[next_node_pair.second] = cur_cnode->input(i);
-      auto new_next_node = func_graph->NewCNode(new_next_node_inputs);
-      virtual_end_inputs.push_back(new_next_node);
-    }
-    cur_cnode = func_graph->NewCNode(virtual_end_inputs);
-    (void)manager->Replace(next_node, cur_cnode);
-  }
-  return tuple_index;
-}
-
-void MoveVirtualConverterEndOutsideCallFunc(const FuncGraphPtr &root) {
-  auto all_nodes = TopoSort(root->get_return(), SuccDeeperSimple);
-  auto manager = root->manager();
-  for (const auto &node : all_nodes) {
-    if (!IsPrimitiveCNode(node, prim::kPrimVirtualConverterEnd)) {
-      continue;
-    }
-    auto virtual_end = node->cast<CNodePtr>();
-    if (UserIsSend(virtual_end) >= 0) {
-      continue;
-    }
-    auto end_users = GetOutputNodesWithFilter(virtual_end, [&](const AnfNodePtr &anode) {
-      return IsPrimitiveCNode(anode, prim::kPrimMakeTuple) || IsPrimitiveCNode(anode, prim::kPrimDepend);
-    });
-    if (end_users.size() == 1 && IsPrimitiveCNode(end_users.front().first, prim::kPrimReturn)) {
-      // Move down virtual_converter_end
-      auto tuple_index = RemoveVirtualConverterEndInCall(manager, virtual_end);
-      auto is_tuple_output = tuple_index >= 0;
-      auto func_graph = virtual_end->func_graph();
-      auto fg_map = func_graph->func_graph_cnodes_index();
-      auto interleave_size = virtual_end->size() - 1;
-      for (auto &fg_use : fg_map) {
-        auto fg_node = fg_use.first->first->cast<CNodePtr>();
-        auto parent_graph = fg_node->func_graph();
-        auto node_users = manager->node_users();
-        auto fg_node_users = node_users.at(fg_node);
-        // insert virtual_converter_end at call
-        if (is_tuple_output) {
-          for (const auto &fg_user_pair : fg_node_users) {
-            if (!IsPrimitiveCNode(fg_user_pair.first, prim::kPrimTupleGetItem)) {
-              continue;
-            }
-            auto get_item_node = fg_user_pair.first->cast<CNodePtr>();
-            auto index_value = get_item_node->input(kIndex2)->cast<ValueNodePtr>()->value();
-            auto index = GetValue<int64_t>(index_value);
-            if (index == tuple_index) {
-              std::vector<AnfNodePtr> virtual_end_inputs{NewValueNode(prim::kPrimVirtualConverterEnd)};
-              for (size_t i = 0; i < interleave_size; ++i) {
-                auto new_get_item_node_inputs = get_item_node->inputs();
-                auto new_index = index + int64_t(i);
-                new_get_item_node_inputs[kIndex2] = NewValueNode(MakeValue<int64_t>(new_index));
-                auto new_get_item_node = func_graph->NewCNode(new_get_item_node_inputs);
-                virtual_end_inputs.push_back(new_get_item_node);
-              }
-              auto new_virtual_end = func_graph->NewCNode(virtual_end_inputs);
-              (void)manager->Replace(get_item_node, new_virtual_end);
-            } else if (index > tuple_index) {
-              auto new_index = index + int64_t(interleave_size);
-              auto new_tuple_getitem_inputs = get_item_node->inputs();
-              new_tuple_getitem_inputs[kIndex2] = NewValueNode(MakeValue<int64_t>(new_index));
-              auto new_tuple_getitem = parent_graph->NewCNode(new_tuple_getitem_inputs);
-              (void)manager->Replace(get_item_node, new_tuple_getitem);
-            }
-          }
-          continue;
-        }
-
-        std::vector<AnfNodePtr> virtual_end_inputs{NewValueNode(prim::kPrimVirtualConverterEnd)};
-        for (size_t i = 0; i < interleave_size; ++i) {
-          std::vector<AnfNodePtr> get_item_inputs{NewValueNode(prim::kPrimTupleGetItem), fg_node,
-                                                  NewValueNode(MakeValue<int64_t>(i))};
-          auto get_item_node = parent_graph->NewCNode(get_item_inputs);
-          virtual_end_inputs.push_back(get_item_node);
-        }
-        auto virtual_end_new = parent_graph->NewCNode(virtual_end_inputs);
-        for (const auto &fg_user_pair : fg_node_users) {
-          if (IsPrimitiveCNode(fg_user_pair.first, prim::kPrimUpdateState)) {
-            manager->SetEdge(fg_user_pair.first, fg_user_pair.second, virtual_end_new->input(kIndex1));
-            continue;
-          }
-          manager->SetEdge(fg_user_pair.first, fg_user_pair.second, virtual_end_new);
-        }
-      }
-    }
-  }
-}
-
 void EraseResVirtualConverterEnd(const FuncGraphPtr &root, bool is_fine_grained) {
   AnfNodePtr new_ret_after = root->get_return();
   auto manager = root->manager();
@@ -3849,7 +3441,6 @@ void EraseResVirtualConverterEnd(const FuncGraphPtr &root, bool is_fine_grained)
 }
 
 void EraseVirtualConverter(const FuncGraphPtr &root) {
-  MoveVirtualConverterEndOutsideCallFunc(root);
   MoveVirtualConverterEndInsideCallFunc(root);
   AnfNodePtr ret_after = root->get_return();
   auto all_nodes = TopoSort(ret_after, SuccDeeperSimple);
@@ -3872,12 +3463,7 @@ void EraseVirtualConverter(const FuncGraphPtr &root) {
       auto virtual_converter_begin_input_node = virtual_converter_begin->input(kIndex1);
       auto real_node = RefParameterToActualNode(virtual_converter_begin_input_node,
                                                 [&](const CNodePtr &cnode) { return std::make_pair(false, 1); });
-      if (real_node && real_node->isa<Parameter>()) {
-        real_node =
-          RefParameterToActualNode(real_node, [&](const CNodePtr &cnode) { return std::make_pair(false, 1); });
-      }
-      if (real_node && IsPrimitiveCNode(real_node, prim::kPrimReceive) &&
-          node_users.at(virtual_converter_begin).size() > kSizeOne) {
+      if (real_node && IsPrimitiveCNode(real_node, prim::kPrimReceive)) {
         // Create Split op
         auto split_axis = SendRecvInterleavedAxis(real_node->cast<CNodePtr>());
         AnfNodePtr axis = NewValueNode(MakeValue<int64_t>(split_axis));

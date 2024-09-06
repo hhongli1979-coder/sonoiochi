@@ -16,19 +16,17 @@
 
 #include <algorithm>
 #include <cstdint>
-#include <iterator>
 #include <numeric>
 #include <vector>
 #include "ops_utils/op_utils.h"
-#include "mindspore/ops/op_def/array_op_name.h"
-#include "mindspore/ops/op_def/array_ops.h"
+#include "op_def/array_op_name.h"
+#include "op_def/array_ops.h"
 #include "frontend/expander/bprop/bprop_irbuilder.h"
 #include "frontend/expander/bprop/common_utils.h"
 #include "include/common/utils/utils.h"
 #include "ir/functor.h"
 #include "utils/check_convert_utils.h"
 #include "utils/ms_context.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore::expander::bprop {
 namespace {
@@ -86,17 +84,17 @@ inline NodePtr MinOrMaxOpGetMask(BpropBuilder *ib, const NodePtr &x, const NodeP
 NodePtr MinOrMaxOpGrad(BpropBuilder *ib, const NodePtr &x, const NodePtr &out, const NodePtr &dout) {
   auto mask = MinOrMaxOpGetMask(ib, x, out);
   auto x_zeros = ib->Zeros(x);
-  auto mask_sum = ib->SumExt(mask, ib->EmitValue(kNone), ib->Value(false), ib->EmitValue(kNone));
+  auto mask_sum = ib->Emit("SumExt", {mask, ib->EmitValue(kNone), ib->Value(false), ib->EmitValue(kNone)});
   auto grad_div_mask_sum = ib->Div(dout, ib->Cast(mask_sum, ib->GetDtype(dout)));
-  auto dx = ib->MaskedFill(x_zeros, mask, grad_div_mask_sum);
+  auto dx = ib->Emit("MaskedFill", {x_zeros, mask, grad_div_mask_sum});
   return {dx};
 }
 }  // namespace
 
 DEF_PURE_SHAPE_CALC(g_gather_drop_negative)
   .SetCalc([](const ShapeArray &inputs) -> ShapeArray {
-    auto is_pos = inputs.at(kIndex1);
-    auto gather_rank = inputs.at(kIndex0).size();
+    auto is_pos = inputs.at(1);
+    auto gather_rank = inputs.at(0).size();
     auto is_pos_rank = is_pos.size();
     std::vector<int64_t> res_shape(is_pos.begin(), is_pos.end());
     if (gather_rank > is_pos_rank) {
@@ -108,8 +106,8 @@ DEF_PURE_SHAPE_CALC(g_gather_drop_negative)
     return {res_shape};
   })
   .SetInfer([](const ShapeArray &inputs, const HashSet<size_t> &unknown_inputs) -> std::vector<int64_t> {
-    auto gather = inputs.at(kIndex0);
-    auto is_pos = inputs.at(kIndex1);
+    auto gather = inputs.at(0);
+    auto is_pos = inputs.at(1);
     if (!unknown_inputs.empty() || IsDynamicRank(gather) || IsDynamicRank(is_pos)) {
       return {-1};
     }
@@ -322,17 +320,17 @@ ShapeArray GatherReshapeShapeFunc(const ShapeArray &inputs) {
   constexpr size_t inputs_num = 5;
   MS_EXCEPTION_IF_CHECK_FAIL(inputs.size() == inputs_num, "inputs num should equal to 5.");
 
-  auto values_shape = inputs.at(kIndex0);
-  auto indices_shape = inputs.at(kIndex1);
-  auto x_shape = inputs.at(kIndex2);
-  auto axis = inputs.at(kIndex3);
+  auto values_shape = inputs.at(0);
+  auto indices_shape = inputs.at(1);
+  auto x_shape = inputs.at(2);
+  auto axis = inputs.at(3);
   MS_EXCEPTION_IF_CHECK_FAIL(axis.size() == 1, "axis should be a scalar.");
   auto axis_value = axis[0];
   if (axis_value < 0) {
     axis_value += SizeToLong(x_shape.size());
   }
 
-  auto batch_dims = inputs.at(kIndex4);
+  auto batch_dims = inputs.at(4);
   MS_EXCEPTION_IF_CHECK_FAIL(batch_dims.size() == 1, "batch_dims should be a scalar.");
   auto batch_dims_value = batch_dims[0];
 
@@ -369,10 +367,10 @@ std::vector<int64_t> GatherReshapeInferFunc(const ShapeArray &inputs, const Hash
   constexpr size_t inputs_num = 5;
   MS_EXCEPTION_IF_CHECK_FAIL(inputs.size() == inputs_num, "inputs num should equal to 5.");
 
-  auto values = inputs.at(kIndex0);
-  auto indices = inputs.at(kIndex1);
-  auto params_grad = inputs.at(kIndex2);
-  auto batch_dims = inputs.at(kIndex4);
+  auto values = inputs.at(0);
+  auto indices = inputs.at(1);
+  auto params_grad = inputs.at(2);
+  auto batch_dims = inputs.at(4);
 
   constexpr size_t return_num = 4;
   if (!invalid_indices.empty() || IsDynamicRank(values) || IsDynamicRank(indices) || IsDynamicRank(params_grad) ||
@@ -412,7 +410,7 @@ class CalBatchGatherShapeCalc : public ShapeCalcFunctor {
     batch_dims_ = GetValue<int64_t>(values->value()[1]);
   }
   ShapeArray Calc(const ShapeArray &inputs) const override {
-    auto x_shp = inputs.at(kIndex0);
+    auto x_shp = inputs.at(0);
     int64_t batch_size = 1;
     for (int64_t i = 0; i < batch_dims_; i++) {
       batch_size *= x_shp[i];
@@ -439,7 +437,7 @@ class ResizeNearestNeighborV2ShapeCalc : public ShapeCalcFunctor {
   void FromValue(const ValuePtr &value) override { is_nchw_ = GetValue<bool>(value); }
 
   ShapeArray Calc(const ShapeArray &inputs) const override {
-    auto x_shape = inputs.at(kIndex0);
+    auto x_shape = inputs.at(0);
     ShapeVector grad_in_size = (is_nchw_ ? GetShapeByRange(x_shape, 2, 4) : GetShapeByRange(x_shape, 1, 3));
     if (grad_in_size.size() != i2) {
       MS_LOG(EXCEPTION) << "For ResizeNearestNeighborV2Grad, size's rank should be 2, but got " << grad_in_size.size();
@@ -601,7 +599,7 @@ NodePtrList ConcatBpropStatic(BpropBuilder *ib, const NodePtr &dout, const Shape
   auto offsets = ConcatOffsetCal(input_shapes, axis_s);
   for (size_t i = 0; i < input_nums; ++i) {
     auto offset_value = ib->Value(offsets[i]);
-    auto slice_out = ib->Slice(dout, offset_value, ib->Value(input_shapes[i]));
+    auto slice_out = ib->Emit(kSliceOpName, {dout, offset_value, ib->Value(input_shapes[i])});
     res.push_back(slice_out);
   }
   return {ib->MakeTuple(res)};
@@ -692,7 +690,7 @@ class SortShapeCalc1 : public ShapeCalcFunctor {
     return {{k}, transposition, invert_perm};
   }
   std::vector<int64_t> Infer(const ShapeArray &inputs, const HashSet<size_t> &unknown_inputs) const override {
-    auto x = inputs.at(kIndex0);
+    auto x = inputs.at(0);
     if (!unknown_inputs.empty() || IsDynamicRank(x)) {
       return {1, -1, -1};
     }
@@ -986,7 +984,7 @@ REG_BPROP_BUILDER("Sort").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
   if (k->abstract()->isa<abstract::AbstractSequence>()) {
     if (k->input_type() == InputType::kConstant) {
       auto value = GetIntList(k);
-      k = ib->Tensor(value.at(kIndex0), kInt64);
+      k = ib->Tensor(value.at(0), kInt64);
     } else {
       k = ib->TupleGetItem(k, 0);
     }
@@ -1028,7 +1026,7 @@ REG_BPROP_BUILDER("SortExt").SetUnusedInputs({i2, i3}).SetBody(BODYFUNC(ib) {
 
   auto indices = ib->TupleGetItem(ib->GetInput(kIndex4), kIndex1);
   auto dout0 = ib->TupleGetItem(ib->GetInput(kIndex5), kIndex0);
-  auto zeros = ib->ZerosLikeExt(input, ib->Value(static_cast<int64_t>(ib->GetDtypeId(dout0))));
+  auto zeros = ib->Emit("ZerosLikeExt", {input, ib->Value(static_cast<int64_t>(ib->GetDtypeId(dout0)))});
   auto res = ib->Emit("Scatter", {zeros, dim, indices, dout0, ib->EmitValue(MakeValue<int64_t>(0))});
   return {res, ib->OutZeros(dim), ib->OutZeros(ib->GetInput(kIndex2)), ib->OutZeros(ib->GetInput(kIndex3))};
 });
@@ -1047,7 +1045,7 @@ REG_BPROP_BUILDER("Stack").SetUnusedInputs({i0, i1}).SetBody(StackBpropFunc);
 REG_BPROP_BUILDER("ReverseV2").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
   auto axis = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex3);
-  auto dx = ib->ReverseV2(dout, axis);
+  auto dx = ib->Emit("ReverseV2", {dout, axis});
   return {dx, ib->OutZeros(axis)};
 });
 
@@ -1176,7 +1174,7 @@ DEF_PURE_SHAPE_CALC(g_resize_nearest_neighbor)
     return {res};
   })
   .SetInfer([](const ShapeArray &inputs, const HashSet<size_t> &unknown_inputs) -> std::vector<int64_t> {
-    auto x = inputs.at(kIndex0);
+    auto x = inputs.at(0);
     if (!unknown_inputs.empty() || IsDynamicRank(x)) {
       return {-1};
     }
@@ -1395,7 +1393,7 @@ REG_BPROP_BUILDER("Concat").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
     NodePtrList tuple_out;
     for (size_t i = 0; i < input_nums; ++i) {
       auto input = ib->Shape(ib->TupleGetItem(x, i));
-      auto slice_out = ib->Slice(dout, concat_offset[i], input);
+      auto slice_out = ib->Emit(kSliceOpName, {dout, concat_offset[i], input});
       tuple_out.push_back(slice_out);
     }
     auto res = ib->MakeTuple(tuple_out);
@@ -1450,7 +1448,7 @@ REG_BPROP_BUILDER("TensorScatterDiv").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib)
     auto gather_update = ib->GatherNd(dout, indices);
     auto gather_x = ib->GatherNd(x, indices);
     auto mul_result = ib->Mul(update, update);
-    auto neg_result = ib->Neg(mul_result);
+    auto neg_result = ib->Emit("Neg", {mul_result});
     update_grad = ib->Mul(gather_update, (ib->Div(gather_x, neg_result)));
   } else {
     update_grad = ib->OutZeros(update);
@@ -1464,7 +1462,8 @@ REG_BPROP_BUILDER("TensorScatterSub").SetUnusedInputs({i0, i2, i3}).SetBody(BODY
   auto update = ib->GetInput(kIndex2);
   auto dout = ib->GetInput(kIndex4);
   auto dx = x->need_compute_grad_out() ? dout : ib->OutZeros(x);
-  auto update_grad = update->need_compute_grad_out() ? ib->Neg(ib->GatherNd(dout, indices)) : ib->OutZeros(update);
+  auto update_grad =
+    update->need_compute_grad_out() ? ib->Emit("Neg", {ib->GatherNd(dout, indices)}) : ib->OutZeros(update);
   return {dx, ib->OutZeros(indices), update_grad};
 });
 
@@ -1781,16 +1780,15 @@ REG_BPROP_BUILDER("Padding").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
 
 DEF_PURE_SHAPE_CALC(g_transpose)
   .SetCalc([](const ShapeArray &inputs) -> ShapeArray {
-    const auto &perm = inputs[0];
+    auto perm = inputs[0];
     std::vector<int64_t> new_perm;
-    new_perm.reserve(perm.size());
     (void)std::transform(perm.begin(), perm.end(), std::back_inserter(new_perm),
                          [&perm](const int64_t v) { return v >= 0 ? v : v + SizeToLong(perm.size()); });
     auto res_perm = InvertPermutation(new_perm);
     return {res_perm};
   })
   .SetInfer([](const ShapeArray &inputs, const HashSet<size_t> &unknown_inputs) -> std::vector<int64_t> {
-    auto x = inputs.at(kIndex0);
+    auto x = inputs.at(0);
     if (!unknown_inputs.empty() || IsDynamicRank(x)) {
       return {-1};
     }
@@ -1827,7 +1825,7 @@ REG_BPROP_BUILDER("SplitTensor").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib) 
   auto dout = ib->GetInput(kIndex4);
   auto split_int = ib->GetInput(kIndex1);
   auto axis = ib->GetInput(kIndex2);
-  auto dx = ib->Concat(dout, axis);
+  auto dx = ib->Emit("Concat", {dout, axis});
   return {dx, ib->OutZeros(split_int), ib->OutZeros(axis)};
 });
 
@@ -1835,7 +1833,7 @@ REG_BPROP_BUILDER("SplitWithSize").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib
   auto dout = ib->GetInput(kIndex4);
   auto split_sections = ib->GetInput(kIndex1);
   auto axis = ib->GetInput(kIndex2);
-  auto dx = ib->Concat(dout, axis);
+  auto dx = ib->Emit("Concat", {dout, axis});
   return {dx, ib->OutZeros(split_sections), ib->OutZeros(axis)};
 });
 
@@ -1843,16 +1841,16 @@ REG_BPROP_BUILDER("Chunk").SetUnusedInputs({i0, i1, i2, i3}).SetBody(BODYFUNC(ib
   auto chunks = ib->GetInput(kIndex1);
   auto axis = ib->GetInput(kIndex2);
   auto dout = ib->GetInput(kIndex4);
-  auto dx = ib->Concat(dout, axis);
+  auto dx = ib->Emit("Concat", {dout, axis});
   return {dx, ib->OutZeros(chunks), ib->OutZeros(axis)};
 });
 
 DEF_PURE_SHAPE_CALC(g_slice_ext)
   .SetCalc([](const ShapeArray &inputs) -> ShapeArray {
-    auto x_shape = inputs.at(kIndex0);
-    auto axis = inputs.at(kIndex1);
-    auto begin = inputs.at(kIndex2);
-    auto end = inputs.at(kIndex3);
+    auto x_shape = inputs.at(0);
+    auto axis = inputs.at(1);
+    auto begin = inputs.at(2);
+    auto end = inputs.at(3);
 
     MS_EXCEPTION_IF_CHECK_FAIL(axis.size() == 1, "axis should be a scalar.");
     auto axis_value = axis[0];
@@ -1874,15 +1872,15 @@ DEF_PURE_SHAPE_CALC(g_slice_ext)
     return {begin_shape, end_shape};
   })
   .SetInfer([](const ShapeArray &inputs, const HashSet<size_t> &unknown_inputs) -> std::vector<int64_t> {
-    auto x = inputs.at(kIndex0);
-    auto axis = inputs.at(kIndex1);
-    auto begin = inputs.at(kIndex2);
-    auto end = inputs.at(kIndex3);
+    auto x = inputs.at(0);
+    auto axis = inputs.at(1);
+    auto begin = inputs.at(2);
+    auto end = inputs.at(3);
     if (!unknown_inputs.empty() || IsDynamicRank(x) || IsDynamicRank(axis) || IsDynamicRank(begin) ||
         IsDynamicRank(end)) {
       return {-1, -1};
     }
-    auto size = SizeToLong(inputs.at(kIndex0).size());
+    auto size = SizeToLong(inputs.at(0).size());
     return {size, size};
   });
 
@@ -1894,9 +1892,10 @@ REG_BPROP_BUILDER("SliceExt").SetUnusedInputs({i5}).SetBody(BODYFUNC(ib) {
   auto step = ib->GetInput(kIndex4);
   auto dout = ib->GetInput(kIndex6);
   auto res = ib->ShapeCalc(g_slice_ext, {x, axis, begin, end}, {1, 2, 3});
-  auto dx = ib->Concat(ib->MakeTuple({ib->Zeros(res[0], ib->Value<int64_t>(ib->GetDtypeId(dout))), dout,
-                                      ib->Zeros(res[1], ib->Value<int64_t>(ib->GetDtypeId(dout)))}),
-                       axis);
+  auto dx =
+    ib->Emit(kConcatOpName, {ib->MakeTuple({ib->Emit("Zeros", {res[0], ib->Value<int64_t>(ib->GetDtypeId(dout))}), dout,
+                                            ib->Emit("Zeros", {res[1], ib->Value<int64_t>(ib->GetDtypeId(dout))})}),
+                             axis});
 
   return {dx, ib->OutZeros(axis), ib->OutZeros(begin), ib->OutZeros(end), ib->OutZeros(step)};
 });
@@ -1904,7 +1903,7 @@ REG_BPROP_BUILDER("SliceExt").SetUnusedInputs({i5}).SetBody(BODYFUNC(ib) {
 DEF_PURE_SHAPE_CALC(g_tile)
   .SetCalc([](const ShapeArray &inputs) -> ShapeArray {
     // {x_shape, dims}
-    auto r_shape = TileShape(inputs.at(kIndex1), inputs.at(kIndex0));
+    auto r_shape = TileShape(inputs.at(1), inputs.at(0));
     ShapeVector axis;
     size_t axis_sz = r_shape.size() / 2;
     axis.reserve(axis_sz);
@@ -1914,8 +1913,8 @@ DEF_PURE_SHAPE_CALC(g_tile)
     return {r_shape, axis};
   })
   .SetInfer([](const ShapeArray &inputs, const HashSet<size_t> &unknown_inputs) -> std::vector<int64_t> {
-    auto x = inputs.at(kIndex0);
-    auto dims = inputs.at(kIndex1);
+    auto x = inputs.at(0);
+    auto dims = inputs.at(1);
     if (!unknown_inputs.empty() || IsDynamicRank(x) || IsDynamicRank(dims)) {
       return {-1, -1};
     }
@@ -2185,8 +2184,7 @@ REG_BPROP_BUILDER("ConjugateTranspose").SetUnusedInputs({i0, i2}).SetBody(BODYFU
 REG_BPROP_BUILDER("Triu").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
   auto diagonal = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex3);
-
-  auto dx = ib->Triu(dout, diagonal);
+  auto dx = ib->Emit("Triu", {dout, diagonal});
   return {dx, ib->OutZeros(diagonal)};
 });
 
@@ -2266,14 +2264,7 @@ REG_BPROP_BUILDER("MaskedSelect").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   auto mask = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex3);
   auto dx = ib->Emit("MaskedSelectGrad", {x, mask, dout});
-  auto dmask = ib->ZerosLike(mask);
-  auto x_shape = ib->GetShape(x);
-  auto dx_shape = ib->GetShape(dx);
-  if (x_shape != dx_shape) {
-    return BinopGradCommon(ib, x, mask, dx, dmask);
-  } else {
-    return {dx, dmask};
-  }
+  return {dx, ib->OutZeros(mask)};
 });
 
 REG_BPROP_BUILDER("SplitV").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
@@ -2306,8 +2297,7 @@ REG_BPROP_BUILDER("Col2ImExt").SetUnusedInputs({i0, i1, i6}).SetBody(BODYFUNC(ib
   auto padding = ib->GetInput(kIndex4);
   auto stride = ib->GetInput(kIndex5);
   auto dout = ib->GetInput(kIndex7);
-
-  auto dx = ib->Col2ImGrad(dout, kernel_size, dilation, padding, stride);
+  auto dx = ib->Emit("Col2ImGrad", {dout, kernel_size, dilation, padding, stride});
   return {dx,
           ib->OutZeros(output_size),
           ib->OutZeros(kernel_size),
@@ -2318,7 +2308,7 @@ REG_BPROP_BUILDER("Col2ImExt").SetUnusedInputs({i0, i1, i6}).SetBody(BODYFUNC(ib
 
 DEF_PURE_SHAPE_CALC(g_im2col_ext)
   .SetCalc([](const ShapeArray &inputs) -> ShapeArray {
-    auto input_shape = inputs.at(kIndex0);
+    auto input_shape = inputs.at(0);
     std::vector<int64_t> output_size{input_shape.begin() + input_shape.size() - 2, input_shape.end()};
     return {output_size};
   })
@@ -2334,7 +2324,7 @@ REG_BPROP_BUILDER("Im2ColExt").SetUnusedInputs({i0, i1, i6}).SetBody(BODYFUNC(ib
   auto stride = ib->GetInput(kIndex4);
   auto dout = ib->GetInput(kIndex6);
   auto output_size = ib->ShapeCalc(g_im2col_ext, {input})[0];
-  auto dx = ib->Col2ImExt(dout, output_size, kernel_size, dilation, padding, stride);
+  auto dx = ib->Emit("Col2ImExt", {dout, output_size, kernel_size, dilation, padding, stride});
   return {dx, ib->OutZeros(kernel_size), ib->OutZeros(dilation), ib->OutZeros(padding), ib->OutZeros(stride)};
 });
 
@@ -2346,24 +2336,24 @@ REG_BPROP_BUILDER("Col2ImGrad").SetUnusedInputs({i0, i1, i6}).SetBody(BODYFUNC(i
   auto stride = ib->GetInput(kIndex4);
   auto dout = ib->GetInput(kIndex6);
   auto output_size = ib->ShapeCalc(g_im2col_ext, {input})[0];
-  auto dx = ib->Col2ImExt(dout, output_size, kernel_size, dilation, padding, stride);
+  auto dx = ib->Emit("Col2ImExt", {dout, output_size, kernel_size, dilation, padding, stride});
   return {dx, ib->OutZeros(kernel_size), ib->OutZeros(dilation), ib->OutZeros(padding), ib->OutZeros(stride)};
 });
 
 REG_BPROP_BUILDER("ExtractVolumePatches").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
   auto ksize = GetValue<std::vector<int64_t>>(ib->GetAttr("kernel_size"));
-  auto ksize_d = ksize.at(kIndex2);
-  auto ksize_h = ksize.at(kIndex3);
-  auto ksize_w = ksize.at(kIndex4);
+  auto ksize_d = ksize.at(2);
+  auto ksize_h = ksize.at(3);
+  auto ksize_w = ksize.at(4);
   auto x = ib->GetInput(kIndex0);
   auto out = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex2);
   auto x_shape = ib->GetShape(x);
-  auto x_n = x_shape.at(kIndex0);
-  auto x_c = x_shape.at(kIndex1);
-  auto x_d = x_shape.at(kIndex2);
-  auto x_h = x_shape.at(kIndex3);
-  auto x_w = x_shape.at(kIndex4);
+  auto x_n = x_shape.at(0);
+  auto x_c = x_shape.at(1);
+  auto x_d = x_shape.at(2);
+  auto x_h = x_shape.at(3);
+  auto x_w = x_shape.at(4);
   auto x_indices_num = 1 + ((x_d * x_h) * x_w);
   auto x_idx = ib->Tensor(Range(1, x_indices_num), kFloat16);
   x_idx = ib->Reshape(x_idx, {1, 1, x_d, x_h, x_w});
@@ -2374,9 +2364,9 @@ REG_BPROP_BUILDER("ExtractVolumePatches").SetUnusedInputs({i0, i1}).SetBody(BODY
   x_idx_patched = ib->Transpose(x_idx_patched, {0, 2, 3, 4, 1});
   x_idx_patched = ib->Cast(x_idx_patched, kInt32);
   auto out_shape = ib->GetShape(out);
-  auto out_d = out_shape.at(kIndex2);
-  auto out_h = out_shape.at(kIndex3);
-  auto out_w = out_shape.at(kIndex4);
+  auto out_d = out_shape.at(2);
+  auto out_h = out_shape.at(3);
+  auto out_w = out_shape.at(4);
   auto out_indices_num = ((((out_d * out_h) * out_w) * ksize_d) * ksize_h) * ksize_w;
   auto out_idx = ib->Tensor(Range(0, out_indices_num), kInt32);
   out_idx = ib->Reshape(out_idx, {1, out_d, out_h, out_w, (ksize_d * ksize_h) * ksize_w});
@@ -2568,8 +2558,8 @@ REG_BPROP_BUILDER("Expand").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
 
 DEF_PURE_SHAPE_CALC(g_segment_mean)
   .SetCalc([](const ShapeArray &inputs) -> ShapeArray {
-    auto x_rank = inputs.at(kIndex0).size();
-    auto segment_ids_shape = inputs.at(kIndex1);
+    auto x_rank = inputs.at(0).size();
+    auto segment_ids_shape = inputs.at(1);
     ShapeVector ones_shape(segment_ids_shape.begin(), segment_ids_shape.end());
     if (x_rank < 1) {
       MS_LOG(EXCEPTION) << "For SegmentMean's gradient, the rank of input x should be greater or equal to one, but got "
@@ -2580,8 +2570,8 @@ DEF_PURE_SHAPE_CALC(g_segment_mean)
     return {ones_shape};
   })
   .SetInfer([](const ShapeArray &inputs, const HashSet<size_t> &unknown_inputs) -> std::vector<int64_t> {
-    auto x = inputs.at(kIndex0);
-    auto segment_ids = inputs.at(kIndex1);
+    auto x = inputs.at(0);
+    auto segment_ids = inputs.at(1);
     if (!unknown_inputs.empty() || IsDynamicRank(x) || IsDynamicRank(segment_ids)) {
       return {-1};
     }
@@ -2623,7 +2613,7 @@ REG_BPROP_BUILDER("MaskedScatter").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
   dout = ib->Cast(dout, kFloat32);
   NodePtr dx = nullptr;
   if (x->need_compute_grad_out()) {
-    dx = ib->MaskedFill(dout, mask, ib->Tensor(0, kFloat32));
+    dx = ib->Emit("MaskedFill", {dout, mask, ib->Tensor(0, kFloat32)});
     dx = ib->Cast(dx, ib->GetDtype(x));
   } else {
     dx = ib->OutZeros(x);
@@ -2719,7 +2709,7 @@ REG_BPROP_BUILDER("RepeatInterleaveInt").SetUnusedInputs({i0}).SetBody(BODYFUNC(
   if (axis_node->isa<None>()) {
     axis = ib->Value(static_cast<int64_t>(-1));
   }
-  auto new_repeats = ib->Emitter::Reshape(ib->ScalarToTensor(repeats, kInt64), ib->Value(std::vector<int64_t>{1}));
+  auto new_repeats = ib->Reshape(ib->ScalarToTensor(repeats, kInt64), ib->Value(std::vector<int64_t>{1}));
   auto grad = ib->Emit("RepeatInterleaveGrad", {dout, new_repeats, axis});
   auto result = ib->Reshape(grad, x_shape);
   return {result, ib->OutZeros(repeats), ib->OutZeros(axis), ib->OutZeros(output_size)};
@@ -2736,34 +2726,10 @@ REG_BPROP_BUILDER("RepeatInterleaveTensor").SetUnusedInputs({i0}).SetBody(BODYFU
   if (axis_node->isa<None>()) {
     axis = ib->Value(static_cast<int64_t>(-1));
   }
-  auto grad = ib->RepeatInterleaveGrad(dout, repeats, axis);
+  auto grad = ib->Emit("RepeatInterleaveGrad", {dout, repeats, axis});
   auto result = ib->Reshape(grad, x_shape);
   return {result, ib->OutZeros(repeats), ib->OutZeros(axis), ib->OutZeros(output_size)};
 });
 
-REG_BPROP_BUILDER("GenerateEodMaskV2").SetBody(BODYFUNC(ib) {
-  const auto &all_inputs = ib->GetInputs();
-  // dx
-  NodePtrList gradients{ib->GetInput(kIndex13)};
-  // other gradients are all zeros
-  std::transform(all_inputs.begin() + i1, all_inputs.begin() + all_inputs.size() - i2, std::back_inserter(gradients),
-                 [&ib](const NodePtr &node) { return ib->OutZeros(node); });
-  return gradients;
-});
-
-REG_BPROP_BUILDER("InsertGemV2InBackward").SetBody(BODYFUNC(ib) {
-  const auto &all_inputs = ib->GetInputs();
-  // fetch dx
-  auto dout = all_inputs[all_inputs.size() - i1];
-  NodePtrList gem_inputs{dout};
-  gem_inputs.insert(gem_inputs.end(), all_inputs.begin() + i1, all_inputs.begin() + all_inputs.size() - i2);
-  auto dx = ib->Emit("GenerateEodMaskV2", gem_inputs);
-  // gradients
-  NodePtrList gradients{dx};
-  // other gradients are all zeros
-  std::transform(all_inputs.begin() + i1, all_inputs.begin() + all_inputs.size() - i2, std::back_inserter(gradients),
-                 [&ib](const NodePtr &node) { return ib->OutZeros(node); });
-  return gradients;
-});
 REG_BPROP_BUILDERS_END
 }  // namespace mindspore::expander::bprop

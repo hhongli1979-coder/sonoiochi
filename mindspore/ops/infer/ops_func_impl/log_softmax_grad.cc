@@ -17,7 +17,6 @@
 #include "infer/ops_func_impl/log_softmax_grad.h"
 #include "utils/check_convert_utils.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore {
 namespace ops {
@@ -38,7 +37,7 @@ BaseShapePtr LogSoftmaxGradFuncImpl::InferShape(const PrimitivePtr &primitive,
 
 TypePtr LogSoftmaxGradFuncImpl::InferType(const PrimitivePtr &primitive,
                                           const std::vector<AbstractBasePtr> &input_args) const {
-  return input_args[kIndex1]->GetType();
+  return input_args[kIndex1]->GetType()->Clone();
 }
 
 int32_t LogSoftmaxGradFuncImpl::CheckValidation(const PrimitivePtr &primitive,

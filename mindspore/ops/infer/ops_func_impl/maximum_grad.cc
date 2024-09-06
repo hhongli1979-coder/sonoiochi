@@ -17,7 +17,6 @@
 
 #include <memory>
 #include <utility>
-#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore {
 namespace ops {
@@ -33,7 +32,7 @@ TypePtr MaximumGradFuncImpl::InferType(const PrimitivePtr &primitive,
                                        const std::vector<AbstractBasePtr> &input_args) const {
   const auto x_type = input_args[kIndex0]->GetType();
   const auto y_type = input_args[kIndex1]->GetType();
-  std::vector<TypePtr> type_list{x_type, y_type};
+  std::vector<TypePtr> type_list{x_type->Clone(), y_type->Clone()};
   return std::make_shared<Tuple>(std::move(type_list));
 }
 }  // namespace ops

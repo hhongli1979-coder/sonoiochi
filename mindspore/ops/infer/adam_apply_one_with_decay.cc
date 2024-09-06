@@ -24,7 +24,7 @@
 #include "ir/anf.h"
 #include "ir/dtype/number.h"
 #include "mindapi/base/shape_vector.h"
-#include "mindapi/helper.h"
+#include "mindapi/src/helper.h"
 #include "ops/primitive_c.h"
 #include "utils/check_convert_utils.h"
 #include "infer/ops_func_impl/mul.h"
@@ -32,7 +32,7 @@
 #include "infer/ops_func_impl/add.h"
 #include "infer/ops_func_impl/sub.h"
 #include "infer/ops_func_impl/sqrt.h"
-#include "mindspore/ops/op_def/nn_optimizer_ops.h"
+#include "op_def/nn_optimizer_ops.h"
 #include "ops/base_operator.h"
 
 namespace mindspore {

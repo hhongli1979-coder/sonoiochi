@@ -25,7 +25,7 @@
 #include "mindspore/ops/op_def/nn_ops.h"
 #include "mindspore/ops/op_def/op_name.h"
 #include "tools/converter/ops/ops_def.h"
-#include "mindspore/ops/op_def/auto_generate/gen_lite_ops.h"
+#include "op_def/auto_generate/gen_lite_ops.h"
 #include "infer/uniform_real.h"
 #include "include/errorcode.h"
 #include "nnacl/op_base.h"
@@ -33,7 +33,7 @@
 #include "tools/optimizer/common/gllo_utils.h"
 #include "tools/common/node_util.h"
 #include "tools/lite_exporter/fetch_content.h"
-#include "abstract/utils.h"
+#include "mindspore/core/abstract/utils.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
 
 namespace mindspore::lite {

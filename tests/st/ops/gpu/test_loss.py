@@ -13,7 +13,6 @@
 # limitations under the License.
 # ============================================================================
 from tests.mark_utils import arg_mark
-
 """ test loss """
 import numpy as np
 import pytest
@@ -23,7 +22,6 @@ from mindspore.ops import operations as P
 from mindspore.nn.loss.loss import LossBase
 from mindspore.nn.loss.loss import L1Loss
 import mindspore.context as context
-
 
 class WeightedLoss(LossBase):
     def __init__(self, reduction='mean', weights=1.0):
@@ -63,16 +61,13 @@ def weighted_loss(nptype):
     diff = test_data - output.asnumpy()
     assert np.all(abs(diff) < error_range)
 
-
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_weighted_loss_float32():
     weighted_loss(np.float32)
 
-
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_weighted_loss_float64():
     weighted_loss(np.float64)
-
 
 class CustomLoss(LossBase):
     def __init__(self, reduction='mean'):
@@ -82,7 +77,6 @@ class CustomLoss(LossBase):
     def construct(self, base, target):
         x = self.abs(base - target)
         return self.get_loss(x, weights=2.0)
-
 
 def custom_loss(nptype):
     context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
@@ -98,16 +92,13 @@ def custom_loss(nptype):
     diff = test_output - output_data * 2.0
     assert np.all(abs(diff.asnumpy()) < error_range)
 
-
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_custom_loss_float16():
     custom_loss(np.float16)
 
-
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_custom_loss_float32():
     custom_loss(np.float32)
-
 
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_custom_loss_float64():

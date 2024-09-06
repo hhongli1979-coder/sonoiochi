@@ -18,7 +18,7 @@
 #include <memory>
 #include "mindapi/base/types.h"
 #include "abstract/dshape.h"
-#include "mindspore/ops/op_def/op_name.h"
+#include "op_def/op_name.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/convert_utils_base.h"
@@ -31,7 +31,7 @@ BaseShapePtr BatchNormGradFuncImpl::InferShape(const PrimitivePtr &primitive,
                                                const std::vector<AbstractBasePtr> &input_args) const {
   auto x_shape = input_args[kInputIndex1]->GetShape()->GetShapeVector();
   if (MS_LIKELY(!IsDynamicRank(x_shape))) {
-    MS_CHECK_VALUE(x_shape.size() >= kIndex2 && x_shape.size() <= kIndex4,
+    MS_CHECK_VALUE(x_shape.size() >= 2 && x_shape.size() <= 4,
                    CheckAndConvertUtils::FormatCheckInRangeMsg<int64_t>("rank of x", SizeToLong(x_shape.size()),
                                                                         kIncludeBoth, {2, 4}, primitive));
   }
@@ -44,7 +44,8 @@ TypePtr BatchNormGradFuncImpl::InferType(const PrimitivePtr &primitive,
                                          const std::vector<AbstractBasePtr> &input_args) const {
   auto x_type_ptr = input_args[kInputIndex1]->GetType();
   auto scale_type_ptr = input_args[kInputIndex2]->GetType();
-  return std::make_shared<Tuple>(std::vector<TypePtr>{x_type_ptr, scale_type_ptr, scale_type_ptr});
+  return std::make_shared<Tuple>(
+    std::vector<TypePtr>{x_type_ptr->Clone(), scale_type_ptr->Clone(), scale_type_ptr->Clone()});
 }
 
 int32_t BatchNormGradFuncImpl::CheckValidation(const PrimitivePtr &primitive,

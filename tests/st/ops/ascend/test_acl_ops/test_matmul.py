@@ -26,7 +26,6 @@ context.set_context(mode=context.PYNATIVE_MODE, device_target="Ascend")
 
 class Net(Cell):
     "MatMul network."
-
     def __init__(self):
         super(Net, self).__init__()
         self.matmul = P.MatMul()

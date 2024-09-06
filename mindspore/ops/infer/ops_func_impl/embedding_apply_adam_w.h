@@ -18,18 +18,20 @@
 #define MINDSPORE_CORE_OPS_FUNC_IMPL_EMBEDDING_APPLY_ADAMW_H_
 
 #include <vector>
-#include "infer/ops_func_impl/embedding_service_optimizer.h"
+#include "mindspore/core/ops/ops_func_impl/op_func_impl.h"
 
 namespace mindspore {
 namespace ops {
-class OPS_API EmbeddingApplyAdamWFuncImpl final : public EmbeddingServiceOptimizerFuncImpl {
+class OPS_API EmbeddingApplyAdamWFuncImpl final : public OpFuncImpl {
  public:
-  EmbeddingApplyAdamWFuncImpl() { embedding_dim_index_ = 12; }
-  ~EmbeddingApplyAdamWFuncImpl() = default;
+  BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
 
- protected:
-  void CheckInputShapes(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
-  void CheckInputTypes(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
+  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
+
+ private:
+  void CheckInputShapes(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const;
+
+  void CheckInputTypes(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const;
 };
 }  // namespace ops
 }  // namespace mindspore

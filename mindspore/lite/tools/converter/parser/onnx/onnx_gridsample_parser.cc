@@ -16,7 +16,7 @@
 
 #include "tools/converter/parser/onnx/onnx_gridsample_parser.h"
 #include <memory>
-#include "mindspore/ops/op_def/auto_generate/gen_lite_ops.h"
+#include "op_def/auto_generate/gen_lite_ops.h"
 #include "nnacl/op_base.h"
 #include "mindspore/ops/op_def/op_enum.h"
 
@@ -25,22 +25,18 @@ namespace lite {
 PrimitiveCPtr OnnxGridSampleParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
   auto prim = std::make_unique<ops::GridSampler2D>();
   MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
-  int64_t interpolation_mode = 0;
-  int64_t padding_mode = 0;
-  bool align_corners = false;
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     if (onnx_node_attr.name() == "mode") {
-      interpolation_mode = ops::StringToEnumImpl(prim->name(), "interpolation_mode", onnx_node_attr.s());
+      int64_t mode = ops::StringToEnumImpl(prim->name(), "interpolation_mode", onnx_node_attr.s());
+      prim->set_interpolation_mode(mode);
     } else if (onnx_node_attr.name() == "padding_mode") {
-      padding_mode = ops::StringToEnumImpl(prim->name(), "padding_mode", onnx_node_attr.s());
+      int64_t padding_mode = ops::StringToEnumImpl(prim->name(), "padding_mode", onnx_node_attr.s());
+      prim->set_padding_mode(padding_mode);
     } else if (onnx_node_attr.name() == "align_corners") {
-      align_corners = static_cast<bool>(onnx_node_attr.i());
+      prim->set_align_corners(static_cast<bool>(onnx_node_attr.i()));
     }
   }
 
-  prim->set_interpolation_mode(interpolation_mode);
-  prim->set_padding_mode(padding_mode);
-  prim->set_align_corners(align_corners);
   return prim->GetPrim();
 }
 

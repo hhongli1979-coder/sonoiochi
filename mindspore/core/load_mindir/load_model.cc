@@ -26,7 +26,9 @@
 #include <list>
 #include <utility>
 #include <nlohmann/json.hpp>
-#include "ir/core_ops_primitive.h"
+#include "mindspore/ops/op_def/structure_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "utils/crypto.h"
 #include "utils/os.h"
 #include "ir/value.h"
@@ -43,44 +45,15 @@
 #include "utils/ms_utils_secure.h"
 #include "abstract/abstract_function.h"
 #include "load_mindir/infer_mindir.h"
+#include "include/common/debug/common.h"
 #include "proto/mind_ir.pb.h"
 #include "google/protobuf/io/zero_copy_stream_impl.h"
-#include "utils/ms_context.h"
 
 using std::string;
 using std::vector;
 
 namespace mindspore {
 namespace {
-constexpr auto kReturnPrimNode = "_return_prim_node";
-constexpr auto kReturnNode = "_return_node";
-constexpr auto kKernelGraphTypeName = "KernelGraph";
-
-static const int MAX_DIRECTORY_LENGTH = 1024;
-static const int MAX_FILENAME_LENGTH = 128;
-static const int MAX_OS_FILENAME_LENGTH = 255;
-
-inline std::string ErrnoToString(const int error_number) {
-  std::ostringstream ret_info;
-  ret_info << " Errno: " << error_number;
-#if defined(__APPLE__)
-  char err_info[MAX_FILENAME_LENGTH];
-  (void)strerror_r(error_number, err_info, sizeof(err_info));
-  ret_info << ", ErrInfo: " << err_info;
-#elif defined(SYSTEM_ENV_POSIX)
-  char err_info[MAX_FILENAME_LENGTH];
-  char *ret = strerror_r(error_number, err_info, sizeof(err_info));
-  if (ret != nullptr) {
-    ret_info << ", ErrInfo: " << ret;
-  }
-#elif defined(SYSTEM_ENV_WINDOWS)
-  char err_info[MAX_FILENAME_LENGTH];
-  (void)strerror_s(err_info, sizeof(err_info), error_number);
-  ret_info << ", ErrInfo: " << err_info;
-#endif
-  return ret_info.str();
-}
-
 static constexpr char kConstantValueNode[] = "Constant";
 static constexpr char kQuantParam[] = "quant_param";
 static constexpr char kGraphInputQuantParam[] = "graph_input_quant_param";
@@ -1592,15 +1565,6 @@ ValuePtr MSANFModelParser::ObtainValueInSequenceForm(const mind_ir::AttributePro
         (void)vec.emplace_back(sequence_value);
         break;
       }
-      case mind_ir::AttributeProto_AttributeType_DICT: {
-        auto dict_value = ObtainValueInDictionaryForm(elem_attr_proto);
-        if (dict_value == nullptr) {
-          MS_LOG(ERROR) << "Failed to get the dict value";
-          return nullptr;
-        }
-        (void)vec.emplace_back(dict_value);
-        break;
-      }
       default: {
         // For string and scalar.
         auto scalar_value = ParseAttrInScalarForm(elem_attr_proto, 0);
@@ -2073,7 +2037,9 @@ bool MSANFModelParser::BuildFuncGraph(const FuncGraphPtr &output_graph, const mi
   MS_EXCEPTION_IF_NULL(context);
   const bool force_no_inline = common::IsDisableRuntimeConfig(common::kRuntimeInline);
   if (output_graph->has_flag(FUNC_GRAPH_FLAG_CELL_REUSE)) {
-    auto cell_reuse_level = CellReuseLevel::kLazyInline;
+    const bool enable_ge = context->backend_policy() == "ge";
+    auto cell_reuse_level =
+      (enable_ge && !context->IsKByKExecutorMode()) ? CellReuseLevel::kNoInline : CellReuseLevel::kLazyInline;
     if (force_no_inline) {
       cell_reuse_level = CellReuseLevel::kNoInline;
     }

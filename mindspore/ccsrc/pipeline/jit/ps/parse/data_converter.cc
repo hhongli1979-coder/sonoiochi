@@ -196,7 +196,7 @@ FuncGraphPtr ConvertToBpropCut(const py::object &obj) {
   std::vector<AnfNodePtr> outputs;
 
   auto fake_bprop = std::make_shared<PrimitivePy>("bprop_cut");
-  fake_bprop->SetHookFn(bprop_func, HookType::kCellCustomBprop);
+  fake_bprop->AddBackwardHookFn(0, bprop_func);
   (void)fake_bprop->AddAttr(CUSTOM_BPROP_NAME, MakeValue(true));
   outputs.push_back(NewValueNode(fake_bprop));
 
@@ -569,7 +569,7 @@ void CheckJITForbiddenAPI(const py::object &obj) {
         << "Try to use the " << obj_type << " '" << obj_module << "." << obj_name << "' externally "
         << "such as initialized in the method '__init__' before assigning"
         << ".\nFor more details, please refer to "
-        << "https://www.mindspore.cn/docs/zh-CN/master/model_train/program_form/overview.html \n";
+        << "https://www.mindspore.cn/docs/zh-CN/master/design/dynamic_graph_and_static_graph.html \n";
     // Check if the API is decoratored by @jit_forbidden_register.
     bool is_jit_forbidden_register = data_converter::IsJITForbiddenAPI(obj);
     if (is_jit_forbidden_register) {
@@ -1356,8 +1356,8 @@ ValuePtr ConvertTensorToSequence(const py::object &obj) {
   auto data = static_cast<TDE *>(GetTensorDataPtr(tensor));
   auto size = tensor->DataSize();
   std::vector<ValuePtr> value_list;
-  for (size_t i = 0; i < size; ++i) {
-    (void)value_list.emplace_back(std::make_shared<IMMTYPE>(data[i]));
+  for (size_t i = 0; i < size; i++) {
+    value_list.emplace_back(std::make_shared<IMMTYPE>(data[i]));
   }
   return std::make_shared<TD>(value_list);
 }
@@ -1420,8 +1420,8 @@ ValuePtr ConvertTensorToSequenceFloat(const py::object &obj) {
   auto data = static_cast<double *>(GetTensorDataPtr(float_tensor));
   auto size = float_tensor->DataSize();
   std::vector<ValuePtr> value_list(size);
-  for (size_t i = 0; i < size; ++i) {
-    (void)value_list.emplace_back(ConvertPythonFloatToScalarValue(data[i]));
+  for (size_t i = 0; i < size; i++) {
+    value_list.emplace_back(ConvertPythonFloatToScalarValue(data[i]));
   }
 
   return std::make_shared<TD>(value_list);
@@ -1447,18 +1447,18 @@ ValuePtr ConvertTensorToSequenceAny(const py::object &obj) {
   std::vector<ValuePtr> value_list(size);
   if (data_type == kNumberTypeInt64) {
     auto data = static_cast<int64_t *>(GetTensorDataPtr(tensor));
-    for (size_t i = 0; i < size; ++i) {
-      (void)value_list.emplace_back(std::make_shared<Int64Imm>(data[i]));
+    for (size_t i = 0; i < size; i++) {
+      value_list.emplace_back(std::make_shared<Int64Imm>(data[i]));
     }
   } else if (data_type == kNumberTypeFloat64) {
     auto data = static_cast<double *>(GetTensorDataPtr(tensor));
-    for (size_t i = 0; i < size; ++i) {
-      (void)value_list.emplace_back(ConvertPythonFloatToScalarValue(data[i]));
+    for (size_t i = 0; i < size; i++) {
+      value_list.emplace_back(ConvertPythonFloatToScalarValue(data[i]));
     }
   } else if (data_type == kNumberTypeBool) {
     auto data = static_cast<bool *>(GetTensorDataPtr(tensor));
-    for (size_t i = 0; i < size; ++i) {
-      (void)value_list.emplace_back(std::make_shared<BoolImm>(data[i]));
+    for (size_t i = 0; i < size; i++) {
+      value_list.emplace_back(std::make_shared<BoolImm>(data[i]));
     }
   } else {
     MS_LOG(ERROR) << "Can not convert Tensor with type " << TypeIdToString(data_type) << " to sequence.";

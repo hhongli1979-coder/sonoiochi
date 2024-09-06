@@ -15,7 +15,7 @@
  */
 #include "infer/hashtable_lookup.h"
 
-#include "mindapi/helper.h"
+#include "mindapi/src/helper.h"
 #include "ops/primitive_c.h"
 #include "utils/log_adapter.h"
 

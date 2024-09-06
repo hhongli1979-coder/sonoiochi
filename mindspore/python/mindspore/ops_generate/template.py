@@ -80,7 +80,7 @@ class CppTemplate:
 
 
 NEW_LINE = "\n"
-WORK_PATH = os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../../../")
+WORK_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../../")
 
 PYTHON_PRIM_TEMPLATE = CppTemplate("""
 
@@ -127,18 +127,8 @@ PYBOOST_GRAD_FUNCTION_TEMPLATE = CppTemplate.load_from_file(
     os.path.join(WORK_PATH, './mindspore/ccsrc/runtime/pynative/op_function/template/pyboost_grad_function.tpl'))
 
 PYBOOST_GRAD_HEADER_TEMPLATE = CppTemplate.load_from_file(
-    os.path.join(WORK_PATH, './mindspore/ccsrc/runtime/pynative/op_function/template/pyboost_grad_function_header.tpl'))
-
-PYBOOST_NATIVE_GRAD_FUNCTION_TEMPLATE = CppTemplate.load_from_file(
-    os.path.join(WORK_PATH, './mindspore/ccsrc/pipeline/pynative/grad/function/template/native_grad_function.tpl'))
-
-PYBOOST_NATIVE_GRAD_FUNCTIONS_TEMPLATE = CppTemplate.load_from_file(
     os.path.join(WORK_PATH,
-                 './mindspore/ccsrc/pipeline/pynative/grad/function/template/pyboost_native_grad_functions.tpl'))
-
-PYBOOST_NATIVE_GRAD_FUNCTIONS_HEADER_TEMPLATE = CppTemplate.load_from_file(
-    os.path.join(WORK_PATH,
-                 './mindspore/ccsrc/pipeline/pynative/grad/function/template/pyboost_native_grad_functions_header.tpl'))
+                 './mindspore/ccsrc/runtime/pynative/op_function/template/pyboost_grad_function_header.tpl'))
 
 GEN_OPS_DEF_HEADER_TEMPLATE = CppTemplate.load_from_file(
     os.path.join(WORK_PATH, './mindspore/python/mindspore/ops_generate/gen_ops_def_header.tpl'))
@@ -249,10 +239,3 @@ OpDef g${class_name} = {
 };
 REGISTER_PRIMITIVE_OP_DEF(${class_name}, &g${class_name});
 """)
-
-MULTI_OUTPUT_TEMPLATE = """
-ValuePtrList values;
-(void)std::transform(op->outputs().begin(), op->outputs().end(), std::back_inserter(values),
-                   [](const auto &value){ return value;});
-auto output_value = std::make_shared<ValueTuple>(values);
-"""

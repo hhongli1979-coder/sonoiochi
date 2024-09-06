@@ -15,7 +15,7 @@
  */
 
 #include "pattern_to_pattern_pass_utils.h"
-#include "mindspore/ops/op_def/math_ops.h"
+#include "op_def/math_ops.h"
 #include "include/backend/optimizer/node_pass.h"
 
 namespace mindspore {

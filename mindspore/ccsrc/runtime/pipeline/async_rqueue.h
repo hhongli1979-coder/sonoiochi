@@ -39,8 +39,8 @@ constexpr auto kQueueCapacity = 1024;
 enum kThreadWaitLevel : int {
   kLevelUnknown = 0,
   kLevelPython,
-  kLevelFrontend,
   kLevelGrad,
+  kLevelFrontend,
   kLevelBackend,
   kLevelDevice,
 };
@@ -54,8 +54,6 @@ class BACKEND_EXPORT AsyncRQueue {
 
   // Add task to the end of the queue.
   void Push(const AsyncTaskPtr &task);
-
-  bool CanPush() const;
 
   // Wait for all async task finish executing.
   void Wait();
@@ -75,8 +73,6 @@ class BACKEND_EXPORT AsyncRQueue {
   // Reinit resources after fork occurs.
   void ChildAfterFork();
 
-  void SetSpin(bool spin);
-
  protected:
   void WorkerLoop();
   void SetThreadName() const;
@@ -93,7 +89,7 @@ class BACKEND_EXPORT AsyncRQueue {
   RingQueue<AsyncTaskPtr, kQueueCapacity> tasks_queue_;
 };
 }  // namespace runtime
-using AsyncRQueuePtr = std::unique_ptr<runtime::AsyncRQueue>;
+using AsyncRQueuePtr = std::shared_ptr<runtime::AsyncRQueue>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_MINDSPORE_CCSRC_RUNTIME_PYNATIVE_ASYNC_ASYNC_R_QUEUE_H_

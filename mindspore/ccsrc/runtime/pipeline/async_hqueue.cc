@@ -21,6 +21,7 @@
 #endif
 #include "utils/log_adapter.h"
 #include "utils/ms_exception.h"
+#include "mindrt/include/fork_utils.h"
 #include "include/common/profiler.h"
 
 namespace mindspore {

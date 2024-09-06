@@ -26,15 +26,13 @@ context.set_context(mode=context.GRAPH_MODE, grad_for_scalar=True)
 context_prepare()
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level2',
-          card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level2', card_mark='onecard', essential_mark='unessential')
 def test_scalar_add():
     """
     Feature: test ScalarAdd.
     Description: inputs is dynamic scalar.
     Expectation: the result match with numpy result
     """
-
     class Net(Cell):
         def construct(self, x, y):
             return x + y
@@ -50,15 +48,13 @@ def test_scalar_add():
     fact.grad_impl()
 
 
-@arg_mark(plat_marks=['platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0',
-          card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_scalar_sub_with_diff_type():
     """
     Feature: test ScalarSub.
     Description: inputs is dynamic scalar.
     Expectation: the result match with numpy result
     """
-
     class Net(Cell):
         def construct(self, x, y):
             return x - y
@@ -70,15 +66,13 @@ def test_scalar_sub_with_diff_type():
     assert out == 1.5
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level2',
-          card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level2', card_mark='onecard', essential_mark='unessential')
 def test_scalar_sub():
     """
     Feature: test ScalarSub.
     Description: inputs is dynamic scalar.
     Expectation: the result match with numpy result
     """
-
     class Net(Cell):
         def construct(self, x, y):
             return x - y
@@ -94,15 +88,14 @@ def test_scalar_sub():
     fact.grad_impl()
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level2',
-          card_mark='onecard', essential_mark='unessential')
+
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level2', card_mark='onecard', essential_mark='unessential')
 def test_scalar_mul():
     """
     Feature: test ScalarMul.
     Description: inputs is dynamic scalar.
     Expectation: the result match with numpy result
     """
-
     class Net(Cell):
         def construct(self, x, y):
             return x * y
@@ -118,15 +111,13 @@ def test_scalar_mul():
     fact.grad_impl()
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level2',
-          card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level2', card_mark='onecard', essential_mark='unessential')
 def test_scalar_div():
     """
     Feature: test ScalarDiv.
     Description: inputs is dynamic scalar.
     Expectation: the result match with numpy result
     """
-
     class Net(Cell):
         def construct(self, x, y):
             return x / y
@@ -142,15 +133,13 @@ def test_scalar_div():
     fact.grad_impl()
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
-          card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_scalar_mod():
     """
     Feature: test ScalarMod.
     Description: inputs is dynamic scalar.
     Expectation: the result match with numpy result
     """
-
     class Net(Cell):
         def construct(self, x, y):
             return x % y
@@ -166,15 +155,13 @@ def test_scalar_mod():
     fact.grad_impl()
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
-          card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_scalar_floordiv():
     """
     Feature: test ScalarFloorDiv.
     Description: inputs is dynamic scalar.
     Expectation: the result match with numpy result
     """
-
     class Net(Cell):
         def construct(self, x, y):
             return x // y
@@ -190,15 +177,13 @@ def test_scalar_floordiv():
     fact.grad_impl()
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
-          card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_scalar_eq():
     """
     Feature: test scalar_eq.
     Description: inputs is dynamic scalar.
     Expectation: the result match with numpy result
     """
-
     class Net(Cell):
         def construct(self, x, y):
             return x == y
@@ -214,15 +199,13 @@ def test_scalar_eq():
     fact.grad_impl()
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
-          card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_scalar_ge():
     """
     Feature: test scalar_ge.
     Description: inputs is dynamic scalar.
     Expectation: the result match with numpy result
     """
-
     class Net(Cell):
         def construct(self, x, y):
             return x >= y
@@ -238,15 +221,13 @@ def test_scalar_ge():
     fact.grad_impl()
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
-          card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_scalar_gt():
     """
     Feature: test scalar_gt.
     Description: inputs is dynamic scalar.
     Expectation: the result match with numpy result
     """
-
     class Net(Cell):
         def construct(self, x, y):
             return x > y
@@ -262,15 +243,13 @@ def test_scalar_gt():
     fact.grad_impl()
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
-          card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_scalar_le():
     """
     Feature: test scalar_le.
     Description: inputs is dynamic scalar.
     Expectation: the result match with numpy result
     """
-
     class Net(Cell):
         def construct(self, x, y):
             return x <= y
@@ -286,15 +265,13 @@ def test_scalar_le():
     fact.grad_impl()
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
-          card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_scalar_lt():
     """
     Feature: test scalar_lt.
     Description: inputs is dynamic scalar.
     Expectation: the result match with numpy result
     """
-
     class Net(Cell):
         def construct(self, x, y):
             return x < y
@@ -310,15 +287,13 @@ def test_scalar_lt():
     fact.grad_impl()
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
-          card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_bool_not():
     """
     Feature: test bool_not.
     Description: inputs is dynamic scalar.
     Expectation: the result match with numpy result
     """
-
     class Net(Cell):
         def construct(self, x, y):
             return x != y
@@ -334,15 +309,13 @@ def test_bool_not():
     fact.grad_impl()
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level2',
-          card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level2', card_mark='onecard', essential_mark='unessential')
 def test_scalar_uadd():
     """
     Feature: test uadd.
     Description: inputs is dynamic scalar.
     Expectation: the result match with numpy result
     """
-
     class Net(Cell):
         def construct(self, x):
             return F.scalar_uadd(x)
@@ -357,15 +330,13 @@ def test_scalar_uadd():
     fact.grad_impl()
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level2',
-          card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level2', card_mark='onecard', essential_mark='unessential')
 def test_scalar_usub():
     """
     Feature: test uadd.
     Description: inputs is dynamic scalar.
     Expectation: the result match with numpy result
     """
-
     class Net(Cell):
         def construct(self, x):
             return F.scalar_usub(x)
@@ -380,15 +351,13 @@ def test_scalar_usub():
     fact.grad_impl()
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
-          card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_scalar_log():
     """
     Feature: test uadd.
     Description: inputs is dynamic scalar.
     Expectation: the result match with numpy result
     """
-
     class Net(Cell):
         def construct(self, x):
             return F.scalar_log(x)
@@ -403,15 +372,13 @@ def test_scalar_log():
     assert np.allclose(out, expect, rtol=1e-03, atol=1.e-8)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level2',
-          card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level2', card_mark='onecard', essential_mark='unessential')
 def test_scalar_pow():
     """
     Feature: test uadd.
     Description: inputs is dynamic scalar.
     Expectation: the result match with numpy result
     """
-
     class Net(Cell):
         def construct(self, x, y):
             return F.scalar_pow(x, y)

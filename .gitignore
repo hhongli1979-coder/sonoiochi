@@ -9,6 +9,7 @@ kernel_meta/
 somas_meta/
 trace_code_graph_*
 ms_kernels_internal/
+*.ddd
 
 # mindspore lite java
 mindspore/lite/java/.gradle/

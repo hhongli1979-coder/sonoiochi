@@ -24,7 +24,6 @@
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
 #include "ops/ops_func_impl/simple_infer.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore {
 namespace ops {

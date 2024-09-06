@@ -56,7 +56,6 @@
 
 #include "pipeline/jit/pi/external.h"
 #include "include/common/np_dtype/np_dtypes.h"
-#include "include/common/amp/amp.h"
 
 namespace py = pybind11;
 using GraphExecutorPy = mindspore::pipeline::GraphExecutorPy;
@@ -106,11 +105,13 @@ void RegProfilerManager(const py::module *m) {
 }
 
 // level: 0, for developer user, 1, for general user;
+// profile_framework: 0, all host info, 1, host memory, 2, host time;
+// start_end: 0, start flag, 1, end flag, 2, no distinguish start and end.
 // Default parameter for host profile meaning: for developer user, collect both time and memory, record timestamp.
 void RegHostProfile(py::module *m) {
-  m->def("collect_host_info", &CollectHostInfo, py::arg("module"), py::arg("event"), py::arg("stage"),
-         py::arg("start_time") = py::int_(0), py::arg("end_time") = py::int_(0), py::arg("level") = py::int_(0),
-         py::arg("custom_info") = py::dict())
+  m->def("_collect_host_info", &CollectHostInfo, py::arg("module_name"), py::arg("event"), py::arg("stage"),
+         py::arg("level") = py::int_(0), py::arg("profile_framework") = py::int_(0),
+         py::arg("start_end") = py::int_(PROFILER_RECORD_STAMP), py::arg("custom_info") = py::dict())
     .def("get_clock_time", &GetClockTime)
     .def("get_clock_syscnt", &GetClockSyscnt);
 }
@@ -163,12 +164,9 @@ void RegModule(py::module *m) {
   RegSecurity(m);
   RegForkUtils(m);
   RegNumpyTypes(m);
-  RegAmpModule(m);
-  RegStress(m);
   mindspore::hal::RegStream(m);
   mindspore::hal::RegEvent(m);
   mindspore::hal::RegMemory(m);
-  mindspore::hal::RegUtils(m);
   mindspore::pynative::RegPyNativeExecutor(m);
   mindspore::pynative::RegisterPyBoostFunction(m);
   mindspore::pijit::RegPIJitInterface(m);
@@ -565,7 +563,7 @@ PYBIND11_MODULE(_c_expression, m) {
 #ifndef ENABLE_SECURITY
     MS_LOG(INFO) << "Start mindspore.profiler...";
     try {
-      auto profiler = py::module::import("mindspore.profiler").attr("EnvProfiler")();
+      py::module profiler = py::module::import("mindspore.profiler").attr("EnvProfiler")();
       (void)profiler.attr("analyse")();
     } catch (const std::exception &e) {
       MS_LOG(ERROR) << "Failed to parse profiler data." << e.what();

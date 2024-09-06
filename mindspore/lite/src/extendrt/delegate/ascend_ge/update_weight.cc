@@ -16,11 +16,11 @@
 
 #include "extendrt/delegate/ascend_ge/update_weight.h"
 #include <string>
-#include "mindspore/ops/op_def/auto_generate/gen_lite_ops.h"
+#include "op_def/auto_generate/gen_lite_ops.h"
 #include "mindspore/ops/op_def/math_ops.h"
 #include "tools/common/string_util.h"
 #include "tools/optimizer/common/gllo_utils.h"
-#include "ir/manager.h"
+#include "mindspore/core/ir/manager.h"
 #include "tools/common/tensor_util.h"
 #include "mindspore/ops/op_def/conv_pool_ops.h"
 namespace mindspore {

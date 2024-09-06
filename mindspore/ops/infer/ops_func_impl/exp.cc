@@ -18,7 +18,6 @@
 #include <memory>
 #include <set>
 #include "utils/check_convert_utils.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore {
 namespace ops {
@@ -43,8 +42,9 @@ TypePtr ExpFuncImpl::InferType(const PrimitivePtr &primitive, const std::vector<
                                     [&input_type_id](const TypeId &type_id) { return input_type_id == type_id; });
   if (is_int_or_bool) {
     return std::make_shared<TensorType>(kFloat32);
+  } else {
+    return input_type->Clone();
   }
-  return input_type;
 }
 }  // namespace ops
 }  // namespace mindspore

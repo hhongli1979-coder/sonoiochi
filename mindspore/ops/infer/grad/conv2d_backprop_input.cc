@@ -21,12 +21,11 @@
 #include <string>
 #include <vector>
 
-#include "mindapi/helper.h"
+#include "mindapi/src/helper.h"
 #include "mindspore/ops/op_def/conv_pool_ops.h"
 #include "infer/grad/conv2d_backprop_input.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore {
 namespace ops {

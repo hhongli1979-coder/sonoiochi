@@ -13,7 +13,6 @@
 # limitations under the License.
 # ============================================================================
 from tests.mark_utils import arg_mark
-
 """smoke tests for SparseSplit"""
 import pytest
 import numpy as np

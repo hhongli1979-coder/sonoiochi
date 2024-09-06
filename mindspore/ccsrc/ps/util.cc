@@ -23,8 +23,6 @@
 #include "include/backend/distributed/ps/constants.h"
 #include "include/backend/distributed/ps/ps_context.h"
 #include "distributed/persistent/data.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
-#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace ps {

@@ -31,7 +31,7 @@
 #include "include/common/utils/parallel_context.h"
 #include "frontend/parallel/step_parallel.h"
 #include "frontend/parallel/step_parallel_utils.h"
-#include "frontend/parallel/parallel_node_check.h"
+#include "utils/parallel_node_check.h"
 
 namespace mindspore {
 namespace parallel {
@@ -40,22 +40,6 @@ constexpr char GRAD_ACCU_FORWARD_BEGIN[] = "grad_accu_forward_begin";
 constexpr char GRAD_ACCU_FORWARD_END[] = "grad_accu_forward_end";
 constexpr char GRAD_ACCU_BACKWARD_END[] = "grad_accu_backward_end";
 constexpr char FIRST_PARAMETER_CNODE[] = "first_parameter_cnode";
-
-void SetGradAccumulationStep(const std::vector<AnfNodePtr> &all_nodes) {
-  for (const auto &node : all_nodes) {
-    if (!IsPrimitiveCNode(node, prim::kPrimStridedSlice)) {
-      continue;
-    }
-    auto slice_cnode = node->cast<CNodePtr>();
-    auto slice_prim = GetCNodePrimitive(slice_cnode);
-    if (!slice_prim->HasAttr(GRAD_ACCU_NUM)) {
-      continue;
-    }
-    auto accu_step = GetValue<int64_t>(slice_prim->GetAttr(GRAD_ACCU_NUM));
-    ParallelContext::GetInstance()->set_grad_accumulation_step(accu_step);
-  }
-}
-
 void TagMicroBatchStart(const FuncGraphManagerPtr &manager, const std::vector<AnfNodePtr> &all_nodes) {
   auto node_users_map = manager->node_users();
   for (const auto &node : all_nodes) {
@@ -110,7 +94,6 @@ void TagMicroBatchEnd(const FuncGraphManagerPtr &manager, const std::vector<AnfN
 }
 
 ValuePtr SearchPreNodeMicro(const CNodePtr &cnode) {
-  MS_EXCEPTION_IF_NULL(cnode);
   if (cnode->HasPrimalAttr(MICRO)) {
     return cnode->GetPrimalAttr(MICRO);
   }
@@ -167,7 +150,6 @@ void TagMicroBatchBpEndInCellShare(const FuncGraphPtr &root, const FuncGraphMana
 }
 
 void TagMicroBatchBpEndPrim(const FuncGraphPtr &root) {
-  MS_EXCEPTION_IF_NULL(root);
   FuncGraphPtr parallel_care_graph = nullptr;
   for (auto &fg : root->manager()->func_graphs()) {
     for (auto &node : fg->nodes()) {
@@ -205,7 +187,6 @@ void TagMicroBatchBpEndPrim(const FuncGraphPtr &root) {
 }
 
 void TagMicroBatchBpEnd(const FuncGraphPtr &root) {
-  MS_EXCEPTION_IF_NULL(root);
   AnfNodePtr ret = root->get_return();
   MS_EXCEPTION_IF_NULL(ret);
   std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
@@ -229,7 +210,6 @@ void TagMicroBatchBpEnd(const FuncGraphPtr &root) {
 void ExtractMicroBatchBorderNodes(const FuncGraphPtr &root,
                                   std::unordered_map<int64_t, std::vector<CNodePtr>> *forward_start,
                                   std::unordered_map<int64_t, std::vector<CNodePtr>> *backward_end) {
-  MS_EXCEPTION_IF_NULL(root);
   AnfNodePtr ret = root->get_return();
   MS_EXCEPTION_IF_NULL(ret);
   std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
@@ -257,7 +237,6 @@ void ReorderGradAccumulation(const FuncGraphPtr &root,
   if (forward_start.empty() || backward_end.empty()) {
     MS_LOG(EXCEPTION) << "Cannot find grad_accumulation border node.";
   }
-  MS_EXCEPTION_IF_NULL(root);
   auto manager = root->manager();
   for (int64_t micro = 0; micro < ParallelContext::GetInstance()->grad_accumulation_step() - 1; ++micro) {
     if (forward_start.find(micro + 1) == forward_start.end()) {

@@ -70,6 +70,7 @@ using kernel::AddressCommon;
 using kernel::AddressCommonPtr;
 using kernel::KernelTensor;
 using kernel::KernelTensorPtr;
+
 struct StorageInfo {
   void *host_ptr_{nullptr};
   std::string file_name_{""};
@@ -102,8 +103,6 @@ constexpr size_t kDeviceAddressFlagNullptr = 8;
 
 class DeviceAddress : public mindspore::DeviceSync {
  public:
-  using ContinuousDeviceAddressesPtr = std::shared_ptr<std::vector<std::weak_ptr<DeviceAddress>>>;
-
   explicit DeviceAddress(const KernelTensorPtr &kernel_tensor)
       : kernel_tensor_(kernel_tensor), address_common_(kernel_tensor_->address_common()) {}
 
@@ -175,8 +174,6 @@ class DeviceAddress : public mindspore::DeviceSync {
       address_common_->pointer_ref_count_ = nullptr;
     }
   }
-
-  virtual bool CallAclrtMemcpy(void *dst, size_t dst_size, const void *src, size_t src_size) { return true; }
   virtual bool AsyncHostToDevice(size_t size, TypeId /* type */, const void *host_ptr) const { return true; }
 
   virtual bool AsyncHostToDevice(size_t size, const void *host_ptr) const { return true; }
@@ -309,8 +306,6 @@ class DeviceAddress : public mindspore::DeviceSync {
       address_common_->pointer_ref_count_->DecreaseOriginalRefCount();
     }
   }
-
-  void IncreaseRefCount(size_t increase_cnt) { address_common_->pointer_ref_count_->IncreaseRefCount(increase_cnt); }
   size_t DecreaseRefCount() { return address_common_->pointer_ref_count_->DecreaseRefCount(); }
 
   // The related interface of dynamic reference count operation.
@@ -319,10 +314,6 @@ class DeviceAddress : public mindspore::DeviceSync {
   }
 
   int32_t dynamic_ref_count() const { return address_common_->pointer_ref_count_->dynamic_ref_count(); }
-
-  void IncreaseDynamicRefCount(const std::string &op_object, int32_t increase_cnt) {
-    address_common_->pointer_ref_count_->IncreaseDynamicRefCount(op_object, increase_cnt);
-  }
   void IncreaseDynamicRefCount(const std::string &op_object) {
     address_common_->pointer_ref_count_->IncreaseDynamicRefCount(op_object);
   }
@@ -458,11 +449,6 @@ class DeviceAddress : public mindspore::DeviceSync {
   bool is_view() const { return is_view_; }
   AddressCommonPtr address_common() const { return address_common_; }
 
-  ContinuousDeviceAddressesPtr continuous_device_addresses() const { return continuous_device_addresses_; }
-  void set_continuous_device_addresses(const ContinuousDeviceAddressesPtr &continuous_device_addresses) {
-    continuous_device_addresses_ = continuous_device_addresses;
-  }
-
  protected:
   KernelTensorPtr kernel_tensor_{nullptr};
   // address basic info
@@ -506,9 +492,6 @@ class DeviceAddress : public mindspore::DeviceSync {
   bool need_sync_user_data_{false};
   // The specified deleter to release memory
   std::function<void(uint8_t *)> deleter_;
-
-  ContinuousDeviceAddressesPtr continuous_device_addresses_{nullptr};
-
   friend class KernelRuntime;
   friend class MemoryManager;
   friend class mindspore::device::ascend::tasksink::TaskGenerator;

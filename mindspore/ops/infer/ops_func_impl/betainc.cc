@@ -19,7 +19,7 @@
 #include <set>
 #include <string>
 #include <utility>
-#include "mindspore/ops/op_def/op_name.h"
+#include "op_def/op_name.h"
 #include "utils/check_convert_utils.h"
 #include "utils/shape_utils.h"
 
@@ -74,7 +74,7 @@ TypePtr BetaincFuncImpl::InferType(const PrimitivePtr &primitive,
   (void)args_type.emplace("b", b_type);
   (void)args_type.emplace("x", x_type);
   (void)CheckAndConvertUtils::CheckTensorTypeSame(args_type, valid_types, primitive->name());
-  return a_type;
+  return a_type->Clone();
 }
 }  // namespace ops
 }  // namespace mindspore

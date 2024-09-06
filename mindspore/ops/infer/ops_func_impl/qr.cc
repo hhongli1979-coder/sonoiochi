@@ -22,12 +22,13 @@
 #include "utils/shape_utils.h"
 #include "abstract/dshape.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
-#include "mindspore/ops/op_def/op_name.h"
+#include "op_def/op_name.h"
 #include "infer/ops_func_impl/qr.h"
 
 namespace mindspore::ops {
 BaseShapePtr QrFuncImpl::InferShape(const PrimitivePtr &primitive,
                                     const std::vector<AbstractBasePtr> &input_args) const {
+  MS_EXCEPTION_IF_NULL(input_args[kInputIndex0]->GetShape());
   auto input_shape = input_args[kInputIndex0]->GetShape()->GetShapeVector();
   auto full_matrices_opt = GetScalarValue<bool>(input_args[kInputIndex1]->GetValue());
   if (IsDynamicRank(input_shape) || !full_matrices_opt.has_value()) {
@@ -68,6 +69,7 @@ BaseShapePtr QrFuncImpl::InferShape(const PrimitivePtr &primitive,
 
 TypePtr QrFuncImpl::InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
   auto input_type = input_args[kInputIndex0]->GetType();
+  MS_EXCEPTION_IF_NULL(input_type);
   return std::make_shared<Tuple>(std::vector<TypePtr>{input_type, input_type});
 }
 }  // namespace mindspore::ops

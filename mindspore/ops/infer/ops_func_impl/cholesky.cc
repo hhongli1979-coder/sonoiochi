@@ -14,13 +14,14 @@
  * limitations under the License.
  */
 #include "infer/ops_func_impl/cholesky.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore {
 namespace ops {
 BaseShapePtr CholeskyFuncImpl::InferShape(const PrimitivePtr &primitive,
                                           const std::vector<AbstractBasePtr> &input_args) const {
+  MS_EXCEPTION_IF_NULL(input_args[kIndex0]);
   auto x_shape = input_args[kIndex0]->GetShape();
+  MS_EXCEPTION_IF_NULL(x_shape);
   auto const &x_shape_list = x_shape->GetShapeVector();
   // support dynamic rank
   if (IsDynamicRank(x_shape_list)) {
@@ -64,7 +65,9 @@ BaseShapePtr CholeskyFuncImpl::InferShape(const PrimitivePtr &primitive,
 
 TypePtr CholeskyFuncImpl::InferType(const PrimitivePtr &primitive,
                                     const std::vector<AbstractBasePtr> &input_args) const {
+  MS_EXCEPTION_IF_NULL(input_args[kIndex0]);
   auto x_type = input_args[kIndex0]->GetType();
+  MS_EXCEPTION_IF_NULL(x_type);
   return x_type;
 }
 }  // namespace ops

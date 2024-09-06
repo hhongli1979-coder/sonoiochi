@@ -16,12 +16,12 @@
 #include <memory>
 #include <vector>
 #include <string>
-#include "mindspore/ops/op_def/array_ops.h"
-#include "mindspore/ops/op_def/other_ops.h"
+#include "op_def/array_ops.h"
+#include "op_def/other_ops.h"
 #include "tools/converter/adapter/acl/mapper/tbe_op_def.h"
-#include "mindspore/ops/op_def/op_name.h"
+#include "op_def/op_name.h"
 #include "tools/converter/quantizer/quantize_util.h"
-#include "utils/anf_utils.h"
+#include "mindspore/core/utils/anf_utils.h"
 #include "tools/optimizer/graph/quant_fusion_x_offset_to_bias_pass.h"
 
 namespace mindspore::opt {

@@ -20,10 +20,10 @@
 #include "abstract/dshape.h"
 #include "abstract/ops/op_infer.h"
 #include "mindapi/base/shape_vector.h"
-#include "mindapi/helper.h"
-#include "mindspore/ops/op_def/nn_ops.h"
+#include "mindapi/src/helper.h"
+#include "op_def/nn_ops.h"
 #include "utils/check_convert_utils.h"
-#include "mindspore/ops/op_def/op_name.h"
+#include "op_def/op_name.h"
 #include "ops_utils/op_utils.h"
 #include "utils/ms_context.h"
 #include "utils/shape_utils.h"
@@ -33,6 +33,7 @@ namespace mindspore {
 namespace ops {
 BaseShapePtr LayerNormExtFuncImpl::InferShape(const PrimitivePtr &primitive,
                                               const std::vector<AbstractBasePtr> &input_args) const {
+  MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
   constexpr int64_t input_num = 5;
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, op_name);
@@ -88,6 +89,7 @@ BaseShapePtr LayerNormExtFuncImpl::InferShape(const PrimitivePtr &primitive,
 TypePtr LayerNormExtFuncImpl::InferType(const PrimitivePtr &primitive,
                                         const std::vector<AbstractBasePtr> &input_args) const {
   // outputs: output, mean_out, rstd_out
+  MS_EXCEPTION_IF_NULL(primitive);
   const std::string op_name = primitive->name();
   constexpr int64_t input_num = 5;
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, op_name);

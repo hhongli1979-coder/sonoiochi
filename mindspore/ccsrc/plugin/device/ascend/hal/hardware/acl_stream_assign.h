@@ -57,8 +57,7 @@ class AclStreamAssign {
   AclStreamAssign(const AclStreamAssign &) = delete;
   AclStreamAssign &operator=(const AclStreamAssign &) = delete;
 
-  void AssignStream(const NotNull<KernelGraphPtr> &kernel_graph,
-                    const std::vector<std::pair<CNodePtr, CNodePtr>> &sched_events);
+  void AssignStream(const NotNull<KernelGraphPtr> &kernel_graph);
 
  private:
   AclStreamAssign() = default;
@@ -77,8 +76,7 @@ class AclStreamAssign {
                               mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_recv,
                               mindspore::HashMap<AnfNodePtr, std::set<size_t>> *producer_streams);
 
-  void InsertEventForNonTaskSink(const NotNull<KernelGraphPtr> &kernel_graph,
-                                 const std::vector<std::pair<CNodePtr, CNodePtr>> &sched_events);
+  void InsertEventForNonTaskSink(const NotNull<KernelGraphPtr> &kernel_graph);
 
   void ProcessStreamForInputs(const NotNull<KernelGraphPtr> &kernel_graph, const CNodePtr &kernel,
                               const NodeIoExecInfoPtr &io_exec_info,

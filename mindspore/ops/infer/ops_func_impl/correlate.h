@@ -18,8 +18,8 @@
 #define MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_CORRELATE_H_
 
 #include <vector>
-#include "ops/ops_func_impl/op_func_impl.h"
-#include "mindspore/ops/op_def/op_name.h"
+#include "mindspore/core/ops/ops_func_impl/op_func_impl.h"
+#include "op_def/op_name.h"
 
 namespace mindspore {
 namespace ops {

@@ -12,16 +12,16 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-import mindspore.nn as nn
+from tests.mark_utils import arg_mark
+
 import numpy as np
 import pytest
-from mindspore.common import dtype as ms_type
-from mindspore.ops.functional import vmap
-
+import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore import context
 from mindspore.ops import operations as P
-from tests.mark_utils import arg_mark
+from mindspore.ops.functional import vmap
+from mindspore.common import dtype as ms_type
 
 
 class SeluNet(nn.Cell):
@@ -63,8 +63,7 @@ def selu_np_bencmark(input_x):
     return result
 
 
-@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize("data_shape", [(4,), (3, 4), (4, 5, 7)])
 @pytest.mark.parametrize("data_type", [np.int8, np.int32, np.float32, np.float16])
 def test_selu(data_shape, data_type):
@@ -87,8 +86,7 @@ def test_selu(data_shape, data_type):
     np.testing.assert_allclose(output.asnumpy(), benchmark_output, rtol=error)
 
 
-@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_selu_vmap_cpu():
     """
     Feature: test SeLU vmap on CPU.
@@ -108,8 +106,7 @@ def test_selu_vmap_cpu():
     assert np.allclose(output.asnumpy(), benchmark_output, rtol=error, atol=error)
 
 
-@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_selu_dy_shape():
     """
     Feature: Test SeLU DynamicShape.

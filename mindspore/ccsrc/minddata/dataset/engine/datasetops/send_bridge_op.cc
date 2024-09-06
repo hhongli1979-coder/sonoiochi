@@ -84,7 +84,6 @@ Status SendBridgeOp::operator()() {
 
   while (!new_row.eof()) {
     while (!new_row.eoe()) {
-      RETURN_IF_INTERRUPTED();
       // The NextWorkerID() should always 0, because SendBridgeOp is a single thread op
       RETURN_IF_NOT_OK(worker_in_queues_[NextWorkerID()]->Add(std::move(new_row)));
       RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&new_row));
@@ -117,13 +116,12 @@ Status SendBridgeOp::WorkerEntry(int32_t worker_id) {
 
   send_info_.normal_row_.sample_ = 0;
 
-  uint64_t start_time = GetSyscnt();
+  RETURN_IF_NOT_OK(CollectOpInfoStart(this->NameWithID(), "SendBridgeGet"));
   TensorRow in_row;
   // Fetch next data from parent node
   RETURN_IF_NOT_OK(worker_in_queues_[static_cast<const int>(worker_id)]->PopFront(&in_row));
-  RETURN_IF_NOT_OK(
-    CollectOpInfo(this->NameWithID(), "SendBridgeGet", start_time, {{"TensorRowFlags", in_row.FlagName()}}));
-  start_time = GetSyscnt();
+  RETURN_IF_NOT_OK(CollectOpInfoEnd(this->NameWithID(), "SendBridgeGet", {{"TensorRowFlags", in_row.FlagName()}}));
+  RETURN_IF_NOT_OK(CollectOpInfoStart(this->NameWithID(), "SendBridgeProcess"));
 
   uint64_t *current_sample = nullptr;
   SendBridgeOp::RowStep *current_step = nullptr;
@@ -132,7 +130,6 @@ Status SendBridgeOp::WorkerEntry(int32_t worker_id) {
   // send op does not use child iterator, and it needs to manually handle eoe and eof's itself
   // rather than use the base-class defaults.
   while (true) {
-    RETURN_IF_INTERRUPTED();
     // Handle special logic where row carries a ctrl flag.
     if (in_row.Flags() != TensorRow::kFlagNone) {
       if (in_row.quit()) {
@@ -185,19 +182,17 @@ Status SendBridgeOp::WorkerEntry(int32_t worker_id) {
     *current_step = SendBridgeOp::RowStep::kAfterReceiveMsg;
 
     RETURN_IF_NOT_OK(
-      CollectOpInfo(this->NameWithID(), "SendBridgeProcess", start_time, {{"TensorRowFlags", in_row.FlagName()}}));
-    start_time = GetSyscnt();
+      CollectOpInfoEnd(this->NameWithID(), "SendBridgeProcess", {{"TensorRowFlags", in_row.FlagName()}}));
+    RETURN_IF_NOT_OK(CollectOpInfoStart(this->NameWithID(), "SendBridgeGet"));
 
     // Fetch next data from parent node
     RETURN_IF_NOT_OK(worker_in_queues_[static_cast<const int>(worker_id)]->PopFront(&in_row));
 
-    RETURN_IF_NOT_OK(
-      CollectOpInfo(this->NameWithID(), "SendBridgeGet", start_time, {{"TensorRowFlags", in_row.FlagName()}}));
-    start_time = GetSyscnt();
+    RETURN_IF_NOT_OK(CollectOpInfoEnd(this->NameWithID(), "SendBridgeGet", {{"TensorRowFlags", in_row.FlagName()}}));
+    RETURN_IF_NOT_OK(CollectOpInfoStart(this->NameWithID(), "SendBridgeProcess"));
   }
 
-  RETURN_IF_NOT_OK(
-    CollectOpInfo(this->NameWithID(), "SendBridgeProcess", start_time, {{"TensorRowFlags", in_row.FlagName()}}));
+  RETURN_IF_NOT_OK(CollectOpInfoEnd(this->NameWithID(), "SendBridgeProcess", {{"TensorRowFlags", in_row.FlagName()}}));
   return Status::OK();
 }
 
@@ -217,11 +212,5 @@ Status SendBridgeOp::GetNextRowPullMode(TensorRow *const row) {
   (*row) = std::move(new_row);
   return Status::OK();
 }
-
-MessageQueue::State SendBridgeOp::MessageQueueState() { return msg_queue_.MessageQueueState(); }
-
-MessageQueue SendBridgeOp::GetMessageQueue() { return msg_queue_; }
-
-SharedMemoryQueue SendBridgeOp::GetSharedMemoryQueue() { return send_queue_; }
 }  // namespace dataset
 }  // namespace mindspore
