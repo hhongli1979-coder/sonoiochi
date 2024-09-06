@@ -19,6 +19,8 @@ import os
 import time
 import glob
 import re
+import math
+import json
 from collections import defaultdict
 
 import multiprocessing as mp
@@ -479,7 +481,7 @@ def _transform_safetensors_single(needed_rank_list_map, all_safetensor_files_map
                                   src_strategy_dict, dst_strategy_dict, origin_src_strategy_list,
                                   origin_dst_strategy_list,
                                   ckpt_prefix, dst_safetensors_dir, output_format,
-                                  _transform_param_list, pipe_param_list=None):
+                                  _transform_param_list, pipe_param_list=None, file_index=None):
     """
     Transforms safetensors files to a specified format without using parallel processing.
     """
@@ -519,8 +521,13 @@ def _transform_safetensors_single(needed_rank_list_map, all_safetensor_files_map
             transform_param_dict = _transform_parallel_safetensor(local_rank_id, param_total_dict,
                                                                   param_attr_dict, src_strategy_list, dst_strategy_list,
                                                                   param_total_dict_keys)
-            save_safetensor_file = f"{ckpt_prefix}{transform_rank}.{output_format}"
-            save_safetensor_file_dir = os.path.join(dst_safetensors_dir, "rank_{}".format(transform_rank))
+            if file_index is not None:
+                save_safetensor_file = f"{ckpt_prefix}_part{file_index}.{output_format}"
+                save_safetensor_file_dir = dst_safetensors_dir
+            else:
+                save_safetensor_file = f"{ckpt_prefix}{transform_rank}.{output_format}"
+                save_safetensor_file_dir = os.path.join(dst_safetensors_dir, "rank_{}".format(transform_rank))
+
             if not os.path.exists(save_safetensor_file_dir):
                 _make_dir(save_safetensor_file_dir, "path")
             save_file_name = os.path.join(save_safetensor_file_dir, save_safetensor_file)
@@ -787,5 +794,78 @@ def _transform_parallel_safetensor(rank_id, param_total_dict, param_attr_dict, s
     return transform_param_dict
 
 
+def merge_unified_sf(src_dir, src_strategy_file, dst_dir, file_prefix, output_format="safetensors"):
+    """Merge multiple safetensor files into a unified safetensor file."""
+    _check_transform_safetensors(src_dir, file_prefix, src_strategy_file, None)
+    _make_dir(dst_dir, "path")
+    all_safetensor_files_map = _collect_safetensor_files(src_dir)
+    src_strategy_dict = _build_searched_strategy(src_strategy_file)
+    src_stage_device_num = _get_device_num_from_strategy(src_strategy_dict)
+    dst_stage_device_num = 1
+    origin_src_strategy_list = _extract_layout_map(src_strategy_dict)
+    origin_dst_strategy_list = None
+
+    needed_rank_list_map = _find_needed_ranks(src_strategy_dict, dst_strategy_dict=None)
+    for needed_rank_list, rank in needed_rank_list_map.items():
+        for needed_rank in needed_rank_list.split("-"):
+            if int(needed_rank) not in all_safetensor_files_map:
+                raise ValueError("The safetensor file of rank{} is needed for converting rank{}'s safetensor, "
+                                 "but it is missing.".format(needed_rank, rank))
+    layout_map = _convert_to_list(src_strategy_dict)
+
+    total_size = 0
+    for _, file_name in all_safetensor_files_map.items():
+        total_size += os.path.getsize(file_name) / 1024 / 1024 / 1024
+    split_num = math.ceil(total_size / 3)
+
+    name_list = list(layout_map.keys())
+    split_list = _split_list(name_list, split_num)
+
+    # save parameter map json
+    param_name_dict = dict()
+    for index, part_list in enumerate(split_list):
+        for name in part_list:
+            param_name_dict[name] = f"{file_prefix}_part{index}.{output_format}"
+    json_str = json.dumps(param_name_dict, indent=4)
+    map_file = os.path.join(dst_dir, "param_name_map.json")
+    with open(map_file, 'w') as f:
+        f.write(json_str)
+
+    max_process = min(split_num, 100)
+    res = [i for i in range(split_num)]
+    res = _split_list(res, max_process)
+    processes = []
+
+    for i in range(max_process):
+        p = mp.Process(target=_transform_safetensors_single_semaphore, args=(
+            needed_rank_list_map, all_safetensor_files_map, src_stage_device_num, dst_stage_device_num,
+            src_strategy_dict, None, origin_src_strategy_list, origin_dst_strategy_list,
+            file_prefix, dst_dir, output_format, None, split_list, res[i]))
+        p.start()
+        processes.append(p)
+    for p in processes:
+        p.join()
+
+
+def _transform_safetensors_single_semaphore(needed_rank_list_map, all_safetensor_files_map,
+                                            src_stage_device_num,
+                                            dst_stage_device_num,
+                                            src_strategy_dict, dst_strategy_dict, origin_src_strategy_list,
+                                            origin_dst_strategy_list,
+                                            ckpt_prefix, dst_safetensors_dir, output_format,
+                                            _transform_param_list, pipe_param_list=None, file_index=None):
+    for i in file_index:
+        _transform_safetensors_single(needed_rank_list_map, all_safetensor_files_map, src_stage_device_num,
+                                      dst_stage_device_num, src_strategy_dict, dst_strategy_dict,
+                                      origin_src_strategy_list,
+                                      origin_dst_strategy_list, ckpt_prefix, dst_safetensors_dir, output_format,
+                                      _transform_param_list, pipe_param_list[i], i)
+
+
+def _split_list(split_list, split_num):
+    split_array = np.array_split(split_list, split_num)
+    return [array.tolist() for array in split_array]
+
+
 __all__ = ["_transform_safetensors", "transform_safetensors_by_stage",
-           "transform_safetensors_by_rank", "ckpt_to_safetensors", "safetensors_to_ckpt"]
+           "transform_safetensors_by_rank", "ckpt_to_safetensors", "safetensors_to_ckpt", "merge_unified_sf"]
