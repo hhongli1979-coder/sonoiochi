@@ -1,0 +1,38 @@
+{
+    "AllFinite": {
+        "dynamicRankSupport": true,
+        "simplifiedKeyMode": 0,
+        "binaryList": [
+            {
+                "coreType": 2,
+                "simplifiedKey": "AllFinite/d=0,p=0/27,2/12,2",
+                "binPath": "ascend910b/all_finite/AllFinite_86a73ff6e28d734c96bb8d3054f7dd18.o"
+            },
+            {
+                "coreType": 2,
+                "simplifiedKey": "AllFinite/d=1,p=0/27,2/12,2",
+                "binPath": "ascend910b/all_finite/AllFinite_86a73ff6e28d734c96bb8d3054f7dd18.o"
+            },
+            {
+                "coreType": 2,
+                "simplifiedKey": "AllFinite/d=0,p=0/0,2/12,2",
+                "binPath": "ascend910b/all_finite/AllFinite_576ceaeef5870c451cab59af55ea46ad.o"
+            },
+            {
+                "coreType": 2,
+                "simplifiedKey": "AllFinite/d=1,p=0/0,2/12,2",
+                "binPath": "ascend910b/all_finite/AllFinite_576ceaeef5870c451cab59af55ea46ad.o"
+            },
+            {
+                "coreType": 2,
+                "simplifiedKey": "AllFinite/d=0,p=0/1,2/12,2",
+                "binPath": "ascend910b/all_finite/AllFinite_f55e0ebaad1f2f572e43677336992fa0.o"
+            },
+            {
+                "coreType": 2,
+                "simplifiedKey": "AllFinite/d=1,p=0/1,2/12,2",
+                "binPath": "ascend910b/all_finite/AllFinite_f55e0ebaad1f2f572e43677336992fa0.o"
+            }
+        ]
+    }
+}
