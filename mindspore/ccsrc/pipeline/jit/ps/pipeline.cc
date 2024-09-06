@@ -18,6 +18,10 @@
 
 #include "pipeline/jit/ps/pipeline.h"
 
+#include <cstdio>
+#include <stdexcept>
+#include <array>
+#include <sstream>
 #include <memory>
 #include <map>
 #include <cstdlib>
@@ -1149,6 +1153,17 @@ void GraphExecutorPy::CleanCompileRes(const ResourcePtr &resource) {
   MS_LOG(INFO) << "Clean compile resource end";
 }
 
+std::string exec_out(const char* cmd) {
+  std::array<char, 128> buffer;
+  std::string result;
+  std::shared_ptr<FILE> pipe(popen(cmd, "r"), pclose);
+  if (!pipe) throw std::runtime_error("popen() failed!");
+  while (fgets(buffer.data(), buffer.size(), pipe.get()) != nullptr) {
+    result += buffer.data();
+  }
+  return result;
+}
+
 bool GraphExecutorPy::CompileInner(const FuncGraphPtr &graph, const py::tuple &args, const py::dict &kwargs,
                                    const std::string &phase, bool use_vm, bool trace_flag) {
   auto ms_context = MsContext::GetInstance();
@@ -1194,8 +1209,17 @@ bool GraphExecutorPy::CompileInner(const FuncGraphPtr &graph, const py::tuple &a
   executor_info->arg_list_size = args.size() + kwargs.size();
   executor_info->resource = resource;
   info_[phase] = executor_info;
-  pip->Run();
 
+  static const auto port_id = common::GetEnv("MS_DEV_PORT_ID");
+  std::ostringstream oss;
+  oss << "netstat -ntulp | grep " <<  port_id;
+  std::string command = oss.str();
+  MS_LOG(ERROR) << "lyl debug: command is " <<  command;
+  std::string output = exec_out(command.c_str());
+  MS_LOG(ERROR) << "lyl debug: before run" <<  "grep port res is " << output;
+  pip->Run();
+  output = exec_out(command.c_str());
+  MS_LOG(ERROR) << "lyl debug: after run: " <<  "grep port res is " << output;
   // Save the compiled graph to MsPipeLine.
   SaveCompiledGraph(phase);
   if (is_auto_parallel) {
@@ -1625,6 +1649,19 @@ void Pipeline::Run() {
   ProfileExecute(MsProfile::GetProfile(), [this, &user_graph, &last_compile_action, &already_print_profile]() {
     size_t i = 0;
     for (auto &action : actions_) {
+      // add dump port
+      static const auto input_name = common::GetEnv("MS_DEV_DUMP_PORT");
+      static const auto port_id = common::GetEnv("MS_DEV_PORT_ID");
+      auto enable_dump_port = (input_name.size() != 0);
+      if (enable_dump_port) {
+        std::ostringstream oss;
+        oss << "netstat -ntulp | grep " <<  port_id ;
+        std::string command = oss.str();
+        MS_LOG(ERROR) << "lyl debug: command is " <<  command;
+        std::string output = exec_out(command.c_str());
+        MS_LOG(ERROR) << "lyl debug: cur action : " << action.first << " grep port res is " << output;
+      }
+
 #ifdef ENABLE_TIMELINE
       DumpTime &dump_time = DumpTime::GetInstance();
       dump_time.Record(action.first, GetTime(), true);
