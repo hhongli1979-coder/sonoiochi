@@ -302,6 +302,7 @@ std::vector<TypePtr> ExtractOutputTypeByNode(const CNodePtr &node) {
   } else {
     // in this case, the output is a single tensor
     if (primary_output_type->isa<mindspore::TensorType>()) {
+      MS_LOG(ERROR) << "###Node type: " << primary_output_type->type_name();
       auto element_type = primary_output_type->cast<mindspore::TensorTypePtr>()->element();
       outputs_type.push_back(element_type);
     } else {
