@@ -161,6 +161,8 @@ bool AscendCollectiveCommLib::InitializeWatchDog(uint32_t global_rank_id, uint32
   MS_EXCEPTION_IF_NULL(context);
   if (!context->get_param<bool>(MS_CTX_ENABLE_HCCL_WATCHDOG) || !common::GetEnv(kSimulationLevel).empty()) {
     MS_LOG(INFO) << "No need watch dog if not set context or used MS_SIMULATION_LEVEL";
+    MS_LOG(ERROR) << "CONTEXT: " << context->get_param<bool>(MS_CTX_ENABLE_HCCL_WATCHDOG);
+    MS_LOG(ERROR) << "MS_SIMULATION_LEVEL: " << common::GetEnv(kSimulationLevel).empty();
     return true;
   }
   auto hcoms = GetAllCommunicationGroup();
