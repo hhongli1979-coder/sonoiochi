@@ -50,6 +50,7 @@ Tensor
     mindspore.mint.tile
     mindspore.mint.stack
     mindspore.mint.where
+    mindspore.mint.argsort
 
 随机采样
 ------------
