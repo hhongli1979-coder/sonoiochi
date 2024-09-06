@@ -158,6 +158,7 @@ PyObject* MsTensor_pynew(
   PyObject* obj = type->tp_alloc(type, 0);
   if (obj) {
     auto v = (MsTensorPy *) obj;
+    new (&v->c_tensor_) std::unique_ptr<MsTensor>();
     v->c_tensor_ = std::make_unique<MsTensor>(t);
   }
   return obj;
