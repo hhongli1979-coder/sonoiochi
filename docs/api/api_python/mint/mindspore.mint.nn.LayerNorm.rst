@@ -1,5 +1,5 @@
 mindspore.mint.nn.LayerNorm
-=================================
+===========================
 
 .. py:class:: mindspore.mint.nn.LayerNorm(normalized_shape, eps=1e-5, elementwise_affine=True, bias=True, dtype=None)
 
