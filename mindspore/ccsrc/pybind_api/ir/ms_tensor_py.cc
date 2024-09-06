@@ -123,7 +123,12 @@ PyObject* MsTensor_pynew(
     PyObject* kwargs) {
   std::vector<long int> input;
   if (!PyList_Check(args)) {
-    MS_LOG(ERROR) << "not list, just return nullptr";
+    PyObject *repr = PyObject_Repr(args);
+    if (repr == nullptr) {
+      PyErr_Print();
+      return nullptr;
+    }
+    MS_LOG(ERROR) << "not list, got " << PyUnicode_AsUTF8(repr);
     return nullptr;
   }
   Py_ssize_t size = PyList_Size(args);
