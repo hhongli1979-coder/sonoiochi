@@ -782,6 +782,7 @@ class LayerNormExt(Cell):
     Layer Normalization is widely used in recurrent neural networks. It applies
     normalization on a mini-batch of inputs for each single training case as described
     in the paper `Layer Normalization <https://arxiv.org/pdf/1607.06450.pdf>`_.
+
     Unlike Batch Normalization, Layer Normalization performs exactly the same computation at training and
     testing time. It is applied across all channels and pixel but only one batch size.
     :math:`\gamma` and :math:`\beta` are trainable scale and shift.
@@ -819,7 +820,7 @@ class LayerNormExt(Cell):
         >>> import numpy as np
         >>> x = ms.Tensor(np.ones([20, 5, 10, 10]), ms.float32)
         >>> shape1 = x.shape[1:]
-        >>> m = ms.mint.nn.LayerNorm(shape1)
+        >>> m = ms.nn.LayerNormExt(shape1)
         >>> output = m(x).shape
         >>> print(output)
         (20, 5, 10, 10)
@@ -832,7 +833,7 @@ class LayerNormExt(Cell):
                  bias=True,
                  dtype=None
                  ):
-        """Initialize LayerNorm."""
+        """Initialize LayerNormExt."""
         super(LayerNormExt, self).__init__()
         if isinstance(normalized_shape, numbers.Integral):
             # mypy error: incompatible types in assignment
