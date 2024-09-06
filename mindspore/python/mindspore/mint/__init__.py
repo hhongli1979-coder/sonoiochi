@@ -215,7 +215,7 @@ from mindspore.mint import nn, optim
 # 87
 from mindspore.ops.auto_generate import trunc
 # 88
-
+from mindspore.ops.auto_generate import argsort
 # 89
 
 # 90
@@ -1323,7 +1323,7 @@ __all__ = [
     # 87
 
     # 88
-
+    'argsort',
     # 89
 
     # 90
