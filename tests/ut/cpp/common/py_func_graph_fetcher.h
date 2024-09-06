@@ -47,6 +47,7 @@ class PyFuncGraphFetcher {
   mindspore::FuncGraphPtr CallAndParseRet(std::string func_name, T... args) {
     try {
       py::function fn = mindspore::python_adapter::CallPyFn(model_path_.c_str(), func_name.c_str(), args...);
+      MS_LOG(ERROR) << "test parse_python_code";
       mindspore::FuncGraphPtr func_graph = mindspore::parse::ParsePythonCode(fn);
       if (doResolve_) {
         std::shared_ptr<mindspore::FuncGraphManager> manager = mindspore::Manage(func_graph, false);
@@ -71,6 +72,7 @@ class PyFuncGraphFetcher {
         path = model_path;
       }
       py::function fn = mindspore::python_adapter::GetPyFn(path.c_str(), func_name.c_str());
+      MS_LOG(ERROR) << "test parse_python_code";
       mindspore::FuncGraphPtr func_graph = mindspore::parse::ParsePythonCode(fn);
       if (doResolve_) {
         std::shared_ptr<mindspore::FuncGraphManager> manager = mindspore::Manage(func_graph, false);

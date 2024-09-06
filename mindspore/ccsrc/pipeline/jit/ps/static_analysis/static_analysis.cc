@@ -306,6 +306,7 @@ EvalResultPtr ParsePyObjToFunc(const py::object &py_fn, const CNodePtr &cnode, c
   FuncGraphPtr func_fg = nullptr;
   {
     MS_LOG_TRY_CATCH_SCOPE;
+    MS_LOG(ERROR) << "test parse_python_code";
     func_fg = parse::ParsePythonCode(py_fn);
   }
   if (func_fg != nullptr) {
@@ -894,6 +895,7 @@ EvalResultPtr AnalysisEngine::ConvertClassTypeToFunc(const CNodePtr &cnode, cons
     if (py::isinstance<py::none>(py_fn)) {
       return ConvertToPyInterpretCall(cnode, conf);
     }
+    MS_LOG(ERROR) << "test parse_python_code";
     auto func_fg = parse::ParsePythonCode(py_fn);
     MS_EXCEPTION_IF_NULL(func_fg);
     func_fg->set_manager(fg->manager());

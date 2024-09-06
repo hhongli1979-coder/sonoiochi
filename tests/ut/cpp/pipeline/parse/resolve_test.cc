@@ -40,6 +40,7 @@ TEST_F(TestResolve, TestResolveApi) {
   py::function fn_ = python_adapter::GetPyFn("gtest_input.pipeline.parse.parser_test", "get_resolve_fn");
 
   // parse graph
+  MS_LOG(ERROR) << "test parse_python_code";
   FuncGraphPtr func_graph = ParsePythonCode(fn_);
   ASSERT_FALSE(nullptr == func_graph);
 
@@ -57,6 +58,8 @@ TEST_F(TestResolve, TestResolveApi) {
 TEST_F(TestResolve, TestParseGraphTestClosureResolve) {
   py::function test_fn =
     python_adapter::CallPyFn("gtest_input.pipeline.parse.parser_test", "test_reslove_closure", 123);
+  
+  MS_LOG(ERROR) << "test parse_python_code";
   FuncGraphPtr func_graph = ParsePythonCode(test_fn);
   ASSERT_TRUE(func_graph != nullptr);
   // save the func_graph to manager

@@ -1788,6 +1788,7 @@ AnfNodePtr Parser::ParseCall(const FunctionBlockPtr &block, const py::object &no
         constexpr auto adapter_convert_function = "get_adapter_convert_function";
         py::object generate_func = ast_->CallParserObjMethod(adapter_convert_function, *class_tensor_object);
         if (!py::isinstance<py::none>(generate_func)) {
+          MS_LOG(ERROR) << "test parse_python_code";
           new_call_function_node = NewValueNode(ParsePythonCode(generate_func));
         }
       }
@@ -2059,6 +2060,7 @@ AnfNodePtr TransPropertyToFunc(const FuncGraphPtr &fg, const AnfNodePtr &node, c
     MS_LOG(ERROR) << property_net_obj << " has no attribute " << attr_str;
   }
   py::object property_func_fget = property_func.attr(py::str("fget"));
+  MS_LOG(ERROR) << "test parse_python_code";
   auto inner_fg = ParsePythonCode(property_func_fget);
   std::vector<AnfNodePtr> new_inputs = {NewValueNode(inner_fg)};
   new_inputs.push_back(node);

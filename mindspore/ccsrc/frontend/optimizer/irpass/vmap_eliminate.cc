@@ -395,6 +395,7 @@ AnfNodePtr GetVmapRule(const PrimitivePtr &prim, const pipeline::ResourceBasePtr
   }
 
   if (vmap_rule_node == nullptr) {
+    MS_LOG(ERROR) << "test parse_python_code";
     vmap_rule_fg = parse::ParsePythonCode(vmap_rule_fn);
     if (vmap_rule_fg == nullptr) {
       MS_LOG(INTERNAL_EXCEPTION) << "Fail to parse vmap rule function for " << prim->name() << ".";
