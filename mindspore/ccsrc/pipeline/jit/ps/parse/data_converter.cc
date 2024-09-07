@@ -569,7 +569,7 @@ void CheckJITForbiddenAPI(const py::object &obj) {
         << "Try to use the " << obj_type << " '" << obj_module << "." << obj_name << "' externally "
         << "such as initialized in the method '__init__' before assigning"
         << ".\nFor more details, please refer to "
-        << "https://www.mindspore.cn/docs/zh-CN/master/design/dynamic_graph_and_static_graph.html \n";
+        << "https://www.mindspore.cn/docs/zh-CN/master/model_train/program_form/overview.html \n";
     // Check if the API is decoratored by @jit_forbidden_register.
     bool is_jit_forbidden_register = data_converter::IsJITForbiddenAPI(obj);
     if (is_jit_forbidden_register) {
@@ -1124,6 +1124,12 @@ inline ValuePtr ConvertPythonFloatToScalarValue(double value) {
 
 ValuePtr ConvertBool(const py::object &obj) {
   if (!py::isinstance<py::bool_>(obj)) {
+    // The mutable _Bool class inherits from int, because base class 'bool' is a marked final.
+    if (py::isinstance<py::int_>(obj) && py::hasattr(obj, "__ms_mutable_bool__")) {
+      auto obj_int64 = py::cast<int64_t>(obj);
+      bool obj_bool = obj_int64 != 0;
+      return std::make_shared<BoolImm>(obj_bool);
+    }
     return nullptr;
   }
   return PyCast<BoolImm, bool>(obj);
