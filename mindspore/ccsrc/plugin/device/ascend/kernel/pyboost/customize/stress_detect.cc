@@ -16,6 +16,8 @@
 
 #include "plugin/device/ascend/kernel/pyboost/customize/stress_detect.h"
 #include <string>
+#include <thread>
+#include <future>
 #include "kernel/pyboost/pyboost_utils.h"
 #include "plugin/device/ascend/kernel/pyboost/aclnn_utils.h"
 
@@ -23,74 +25,37 @@ namespace mindspore {
 namespace kernel {
 namespace pyboost {
 
-int LaunchAclnnWithNoInput(const std::string &aclnn_name, const device::DeviceContext *device_context,
-                           aclrtStream stream_ptr) {
+int LaunchAclnnWithNoInput(const std::string &aclnn_name, const device::DeviceContext *device_context) {
   runtime::ProfilerRecorder aclnn_profiler(runtime::ProfilerModule::kPynative,
                                            runtime::ProfilerEvent::kPyBoostLaunchAclnn, aclnn_name, false);
-  auto workspace_api_name = aclnn_name + "GetWorkspaceSize";
-  const auto get_workspace_size_func_ptr = transform::GetOpApiFunc(workspace_api_name.c_str());
-  if (get_workspace_size_func_ptr == nullptr) {
-    MS_LOG(EXCEPTION) << workspace_api_name << " not in " << transform::GetOpApiLibName() << ", please check!";
-  }
-  uint64_t workspace_size = 0;
-  transform::aclOpExecutor *executor = nullptr;
-  using OpApiFunc = int (*)(size_t *, transform::aclOpExecutor **);
-  auto func = reinterpret_cast<OpApiFunc>(get_workspace_size_func_ptr);
-  func(&workspace_size, &executor);
+  uint64_t workspace_size = 2;
+  workspace_size = workspace_size * 1024 * 1024 * 1024;
   void *workspace_addr = nullptr;
-  if (workspace_size != 0) {
-    auto workspace_device_address = runtime::DeviceAddressUtils::CreateWorkspaceAddressWithoutKernelTensor(
-      device_context, device_context->device_res_manager_->DefaultStream(), workspace_size, true);
-    if (workspace_device_address->GetMutablePtr() == nullptr) {
-      MS_LOG(WARNING) << " Can't allocate workspace memory size: " << workspace_size << " for " << aclnn_name;
-      return 0;
-    }
-    workspace_addr = workspace_device_address->GetMutablePtr();
+  auto workspace_device_address = runtime::DeviceAddressUtils::CreateWorkspaceAddressWithoutKernelTensor(
+    device_context, device_context->device_res_manager_->DefaultStream(), workspace_size, true);
+  if (workspace_device_address->GetMutablePtr() == nullptr) {
+    MS_LOG(WARNING) << " Can't allocate workspace memory size: " << workspace_size << " for " << aclnn_name;
+    return 0;
   }
+  workspace_addr = workspace_device_address->GetMutablePtr();
   const auto op_api_func = transform::GetOpApiFunc(aclnn_name.c_str());
   if (op_api_func == nullptr) {
     MS_LOG(EXCEPTION) << aclnn_name << " not in " << transform::GetOpApiLibName() << ", please check!";
   }
-  auto run_api_func = reinterpret_cast<transform::RunApiFunc>(op_api_func);
-  auto api_ret = run_api_func(workspace_addr, workspace_size, executor, stream_ptr);
+  auto run_api_func = reinterpret_cast<int (*)(int32_t, void *, uint64_t)>(op_api_func);
+  std::future<int> result = std::async(std::launch::async, run_api_func,
+                                       device_context->device_context_key().device_id_, workspace_addr, workspace_size);
+  int api_ret = result.get();
   return api_ret;
 }
 
-int StressDetectStage(const std::string &stress_stage, const device::DeviceContext *device_context) {
-  aclrtStream stream = nullptr;
-  auto ret = CALL_ASCEND_API(aclrtCreateStreamWithConfig, &stream, 0, (ACL_STREAM_FAST_LAUNCH | ACL_STREAM_FAST_SYNC));
-  if (ret != ACL_ERROR_NONE) {
-    MS_LOG(ERROR) << "Create stream failed, ret:" << ret;
-  }
-  auto result = LaunchAclnnWithNoInput(stress_stage, device_context, stream);
-  ret = CALL_ASCEND_API(aclrtDestroyStreamForce, stream);
-  if (ret != ACL_ERROR_NONE) {
-    MS_LOG(ERROR) << "Call aclrtDestroyStreamForce, ret[" << ret << "]";
-  }
-
-  return result;
-}
-
 int StressDetectKernel(const device::DeviceContext *device_context) {
-  constexpr int success = ACL_ERROR_NONE;
-  auto stage_1_result = StressDetectStage("aclnnStressDetect", device_context);
-  if (stage_1_result != success) {
-    auto recover = StressDetectStage("aclnnStressDetectRecover", device_context);
-    if (recover != ACL_ERROR_NONE) {
-      MS_LOG(EXCEPTION) << "Stress detect recover failed!";
-    }
-    return stage_1_result;
+  auto ret = LaunchAclnnWithNoInput("StressDetect", device_context);
+  constexpr int clear_device_state_fail = 574007;
+  if (ret == clear_device_state_fail) {
+    MS_LOG(EXCEPTION) << "Stress detect: clear device state fail!";
   }
-  auto stage_2_result = StressDetectStage("aclnnStressDetectWithPressure", device_context);
-  if (stage_2_result != success) {
-    auto recover = StressDetectStage("aclnnStressDetectRecover", device_context);
-    if (recover != ACL_ERROR_NONE) {
-      MS_LOG(EXCEPTION) << "Stress detect recover failed!";
-    }
-    return stage_2_result;
-  }
-
-  return success;
+  return ret;
 }
 }  // namespace pyboost
 }  // namespace kernel
