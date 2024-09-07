@@ -1005,32 +1005,30 @@ void UpdateAttentionOutput(CNodePtr *history_max, CNodePtr *history_sum, CNodePt
   auto e_m_h_div = NewDivNode(e_l_h, l);
   auto e_m_i_div = NewDivNode(e_l_i, l);
   auto e_m_h_div_split = NewSplitNode(e_m_h_div, 3, 8);
-  auto e_m_h_div_item = NewTupleGetItemNode(e_m_h_div_split, 0);
+  auto e_m_h_div_item = NewCastNode(NewTupleGetItemNode(e_m_h_div_split, 0), TypeId::kNumberTypeFloat16);
+  if (input_layout == FASInputLayoutMode::BSH) {
+    e_m_h_div_item = NewTransposeNode(e_m_h_div_item, parallel::CreateTuple({0, 2, 1, 3}));
+  }
   auto e_m_h_div_concat = NewTileNode(e_m_h_div_item, parallel::CreateTuple({1, 1, 1, fa_h1 / fa_n1}));
+  if (input_layout == FASInputLayoutMode::BSH) {
+    e_m_h_div_concat = NewReshapeNode(e_m_h_div_concat, {fa_b, fa_s1, fa_h1}, TypeId::kNumberTypeFloat16);
+  }
+
   auto e_m_i_div_split = NewSplitNode(e_m_i_div, 3, 8);
-  auto e_m_i_div_item = NewTupleGetItemNode(e_m_i_div_split, 0);
+  auto e_m_i_div_item = NewCastNode(NewTupleGetItemNode(e_m_i_div_split, 0), TypeId::kNumberTypeFloat16);
+  if (input_layout == FASInputLayoutMode::BSH) {
+    e_m_i_div_item = NewTransposeNode(e_m_i_div_item, parallel::CreateTuple({0, 2, 1, 3}));
+  }
   auto e_m_i_div_concat = NewTileNode(e_m_i_div_item, parallel::CreateTuple({1, 1, 1, fa_h1 / fa_n1}));
   if (input_layout == FASInputLayoutMode::BSH) {
-    (*acc_attention) = NewReshapeNode(*acc_attention, {fa_b, fa_s1, fa_n1, fa_h1 / fa_n1}, TypeId::kNumberTypeFloat16);
-    attention_output =
-      NewReshapeNode(attention_output, {fa_b, fa_s1, fa_n1, fa_h1 / fa_n1}, TypeId::kNumberTypeFloat16);
-    AnfNodePtr tmp_tup = parallel::CreateTuple({0, 2, 1, 3});
-    (*acc_attention) = NewTransposeNode(*acc_attention, tmp_tup);
-    attention_output = NewTransposeNode(attention_output, tmp_tup);
+    e_m_i_div_concat = NewReshapeNode(e_m_i_div_concat, {fa_b, fa_s1, fa_h1}, TypeId::kNumberTypeFloat16);
   }
-  (*acc_attention) = NewCastNode(*acc_attention, TypeId::kNumberTypeFloat32);
-  attention_output = NewCastNode(attention_output, TypeId::kNumberTypeFloat32);
   auto weighted_history = NewStopGradientNode(NewMulNode(e_m_h_div_concat, *acc_attention));
   auto weighted_attention = NewMulNode(e_m_i_div_concat, attention_output);
   (*acc_attention) = NewAddNode(weighted_history, weighted_attention);
   common::AnfAlgo::SetNodeAttr(kAttrAccumulatedAttention, MakeValue(1), *acc_attention);
   common::AnfAlgo::SetNodeAttr("FLASH_INDEX", MakeValue<std::string>(GetFlashIndexString(fa_index, index)),
                                *acc_attention);
-  if (input_layout == FASInputLayoutMode::BSH) {
-    auto tmp_tup1 = parallel::CreateTuple({0, 2, 1, 3});
-    (*acc_attention) = NewTransposeNode(*acc_attention, tmp_tup1);
-    (*acc_attention) = NewReshapeNode(*acc_attention, {fa_b, fa_s1, fa_h1}, TypeId::kNumberTypeFloat32);
-  }
   (*history_max) = temp_max;
   (*history_sum) = l;
 }
