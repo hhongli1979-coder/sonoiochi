@@ -145,6 +145,10 @@ class GraphCache {
   void operator()(bool is_release = false, const std::vector<std::vector<void *>> &address_list = {}) {
     if (is_release) {
       ReleaseConvertTypes(converted_params_);
+        static const auto aclDestroyAclOpExecutor = GET_OP_API_FUNC(aclDestroyAclOpExecutor);
+        if (aclDestroyAclOpExecutor != nullptr) {
+          aclDestroyAclOpExecutor(executor_);
+        }
     } else {
       UpdateAddressForTensor(executor_, address_list, converted_params_);
     }

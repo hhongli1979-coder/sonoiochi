@@ -781,14 +781,6 @@ inline void Release(aclTensorList *p) {
   aclDestroyTensorList(p);
 }
 
-inline void Release(aclOpExecutor *p) {
-  static const auto aclDestroyAclOpExecutor = GET_OP_API_FUNC(aclDestroyAclOpExecutor);
-  if (aclDestroyAclOpExecutor == nullptr) {
-    return;
-  }
-
-  aclDestroyAclOpExecutor(p);
-}
 
 template <typename T>
 void Release(T value) {
