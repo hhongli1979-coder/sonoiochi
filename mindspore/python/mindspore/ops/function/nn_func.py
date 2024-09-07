@@ -6234,7 +6234,7 @@ def layer_norm(input, normalized_shape, weight=None, bias=None, eps=1e-5):
     return layer_norm_ext_op(input, normalized_shape, weight, bias, eps)[0]
 
 
-def add_layernorm(x1, x2, gamma, beta, eps=1e-5, additionalOut=False):
+def add_layer_norm(x1, x2, gamma, beta, eps=1e-5, additionalOut=False):
     return add_layernorm_v2_op(x1, x2, gamma, beta, eps, additionalOut)
 
 
@@ -8438,6 +8438,7 @@ __all__ = [
     'triplet_margin_loss',
     'channel_shuffle',
     'hardsigmoid',
+    'add_layer_norm',
     'group_norm',
     'rms_norm',
 ]
