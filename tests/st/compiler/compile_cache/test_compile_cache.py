@@ -158,6 +158,7 @@ def run_compile_cache_mp(file_name, cache_path, log_file_name_first, log_file_na
     with open(log_fullname, "r") as f_first:
         data_first = f_first.read()
     assert "Check the consistency of dependency files hash failed. Execute all the compilation actions." in data_first
+    assert "[ERROR]" not in data_first
     for i in range(8):
         os.remove(f'worker_{i}.log')
     cmd = "bash run_compile_cache_mp.sh {} {} {} {}".format(file_name, cache_path, log_file_name_second,
@@ -176,6 +177,7 @@ def run_compile_cache_mp(file_name, cache_path, log_file_name_first, log_file_na
     if not has_log:
         print(f'{data_second}')
     assert has_log
+    assert "[ERROR]" not in data_second
 
     # Clean files
     shutil.rmtree(cache_path)
@@ -464,6 +466,17 @@ def test_compile_cache_pipeline_parallel_and_recompute():
     Expectation: success.
     """
     run_compile_cache_mp("run_compile_cache_mp.py", "./pp_recompute", "pp_recompute_first",
+                         "pp_recompute_second")
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='allcards', essential_mark='essential')
+def test_compile_cache_pipeline_parallel_and_recompute2():
+    """
+    Feature: Compile cache.
+    Description: Test whether pipeline parallel and recompute can successfullty with compile cache.
+    Expectation: success.
+    """
+    run_compile_cache_mp("run_compile_cache_mp2.py", "./pp_recompute", "pp_recompute_first",
                          "pp_recompute_second")
 
 
