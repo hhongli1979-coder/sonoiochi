@@ -17,10 +17,13 @@
 #define MINDSPORE_OPS_INFER_OPS_FUNC_IMPL_TRUNC_H_
 #include "mindapi/base/macros.h"
 #include "infer/ops_func_impl/eltwise_op.h"
+#include "ops/ops_func_impl/simple_infer.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_name.h"
 
 namespace mindspore {
 namespace ops {
 class OPS_API TruncFuncImpl : public EltwiseOpFuncImpl {};
+REGISTER_SIMPLE_INFER(kNameTrunc, TruncFuncImpl)
 }  // namespace ops
 }  // namespace mindspore
 
