@@ -62,6 +62,9 @@ GVAR_DEF(PrimitivePtr, kPrimReshard, std::make_shared<Primitive>("Reshard"));
 GVAR_DEF(PrimitivePtr, kPrimReusing, std::make_shared<Primitive>("Reusing"));
 // Control ops
 GVAR_DEF(PrimitivePtr, kPrimMerge, std::make_shared<Primitive>("Merge"));
+GVAR_DEF(PrimitivePtr, kPrimWhileLoop, std::make_shared<Primitive>("WhileLoop"));
+GVAR_DEF(PrimitivePtr, kPrimScan, std::make_shared<Primitive>("Scan"));
+GVAR_DEF(PrimitivePtr, kPrimForiLoop, std::make_shared<Primitive>("ForiLoop"));
 
 // Other miscellaneous
 GVAR_DEF(PrimitivePtr, kPrimEnvironSet, std::make_shared<Primitive>(kEnvironSetOpName));
@@ -127,6 +130,7 @@ GVAR_DEF(PrimitivePtr, kPrimWithExit, std::make_shared<Primitive>("with_exit"));
 GVAR_DEF(PrimitivePtr, kPrimInsertGradientOf, std::make_shared<Primitive>("InsertGradientOf"));
 GVAR_DEF(PrimitivePtr, kPrimCheckBprop, std::make_shared<Primitive>("CheckBprop"));
 GVAR_DEF(PrimitivePtr, kPrimMixedPrecisionCast, std::make_shared<Primitive>("MixedPrecisionCast"));
+GVAR_DEF(PrimitivePtr, kPrimDoUnpackCall, std::make_shared<Primitive>("DoUnpackCall"));
 
 // Sponge Ops
 GVAR_DEF(PrimitivePtr, kPrimAngleAtomEnergy, std::make_shared<Primitive>("AngleAtomEnergy"));

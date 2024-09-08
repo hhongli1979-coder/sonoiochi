@@ -46,7 +46,7 @@
 #include "runtime/hardware/device_context_manager.h"
 #include "include/backend/mem_reuse/mem_dynamic_allocator.h"
 #include "frontend/parallel/tensor_layout/tensor_transform.h"
-
+#include "pipeline/llm_boost/llm_boost_binder.h"
 #include "pybind_api/gil_scoped_long_running.h"
 
 #ifndef ENABLE_SECURITY
@@ -135,6 +135,14 @@ void RegFrameworkPythonProfileRecorder(py::module *m) {
     .def("record_end", &runtime::PythonProfilerRecorder::record_end, "record_end");
 }
 
+void RegLlmBoostBinder(const py::module *m) {
+  (void)py::class_<pipeline::LlmBoostBinder, std::shared_ptr<pipeline::LlmBoostBinder>>(*m, "LlmBoostBinder")
+    .def(py::init<const std::string &, const std::string &>())
+    .def("init", &pipeline::LlmBoostBinder::Init, "init")
+    .def("forward", &pipeline::LlmBoostBinder::Forward, "forward")
+    .def("set_kvcache", &pipeline::LlmBoostBinder::SetKVCache, "set_kvcache")
+    .def("set_weights", &pipeline::LlmBoostBinder::SetWeight, "set_weights");
+}
 }  // namespace profiler
 }  // namespace mindspore
 #endif  // ENABLE_SECURITY
@@ -165,6 +173,9 @@ void RegModule(py::module *m) {
   RegNumpyTypes(m);
   RegAmpModule(m);
   RegStress(m);
+  RegSendRecv(m);
+  RegCleanTdtChannel(m);
+  RegUCE(m);
   mindspore::hal::RegStream(m);
   mindspore::hal::RegEvent(m);
   mindspore::hal::RegMemory(m);
@@ -184,6 +195,7 @@ void RegModule(py::module *m) {
   mindspore::abstract::RegPrimitiveFrontEval();
 #endif
   mindspore::ops::RegOpEnum(m);
+  mindspore::profiler::RegLlmBoostBinder(m);
 }
 
 void RegModuleHelper(py::module *m) {
@@ -263,6 +275,12 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("check_argument_consistency", &GraphExecutorPy::CheckArgumentsConsistency, "Check equal of arguments.")
     .def("clear_compile_arguments_resource", &GraphExecutorPy::ClearCompileArgumentsResource,
          "Clear resource when phase cached.")
+    .def("set_optimize_config", &GraphExecutorPy::SetOptimizeConfig, py::arg("opt_config") = py::list(),
+         "Set the optimizer config.")
+    .def("get_optimize_config", &GraphExecutorPy::GetOptimizeConfig, "Get the optimize config.")
+    .def("set_config_passes", &GraphExecutorPy::SetConfigPasses, py::arg("passes") = py::list(),
+         "Set the optimizer passes.")
+    .def("get_running_passes", &GraphExecutorPy::GetRunningPasses, "Get the running passes.")
     .def("inc_graph_cell_count", &GraphExecutorPy::IncGraphCellCount, "Increase the count of GraphCell instance.")
     .def("dec_graph_cell_count", &GraphExecutorPy::DecGraphCellCount, "Decrease the count of GraphCell instance.");
 
@@ -383,6 +401,8 @@ PYBIND11_MODULE(_c_expression, m) {
          "Set pipeline segment split num.")
     .def("get_pipeline_segment_split_num", &ParallelContext::pipeline_segment_split_num,
          "Get pipeline segment split num.")
+    .def("set_dump_local_norm", &ParallelContext::set_dump_local_norm, "Set dump_local_norm.")
+    .def("get_dump_local_norm", &ParallelContext::dump_local_norm, "Get dump_local_norm.")
     .def("set_pipeline_interleave", &ParallelContext::set_pipeline_interleave, "Set pipeline interleave.")
     .def("get_pipeline_interleave", &ParallelContext::pipeline_interleave, "Get pipeline interleave.")
     .def("set_pipeline_scheduler", &ParallelContext::set_pipeline_scheduler, "Set pipeline scheduler.")
@@ -620,8 +640,8 @@ PYBIND11_MODULE(_c_expression, m) {
          "Get group rank by world rank.")
     .def("get_rank_id", &CollectiveManager::GetRankId, "Get the node rank id.")
     .def("get_group_size", &CollectiveManager::GetGroupSize, "Get the nodes number in the collective communication.")
-    .def("get_group_ranks", &CollectiveManager::GetGroupRanks,
-         "Get group ranks for the specified communication group.");
+    .def("get_group_ranks", &CollectiveManager::GetGroupRanks, "Get group ranks for the specified communication group.")
+    .def("resume_hccl_comm", &CollectiveManager::ResumeHcclComm, "resume hccl comm.");
 
   (void)py::class_<PSContext, std::shared_ptr<PSContext>>(m, "PSContext")
     .def_static("get_instance", &PSContext::instance, "Get PS context instance.")

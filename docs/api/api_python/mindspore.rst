@@ -95,6 +95,7 @@ mindspore
     mindspore.ckpt_to_safetensors
     mindspore.convert_model
     mindspore.export
+    mindspore.get_ckpt_path_with_strategy
     mindspore.load
     mindspore.load_checkpoint
     mindspore.load_checkpoint_async
@@ -213,3 +214,13 @@ mindspore
     :toctree: mindspore
 
     mindspore.run_check
+
+
+安全
+^^^^^^^^^
+
+.. mscnautosummary::
+    :toctree: mindspore
+
+    mindspore.obfuscate_ckpt
+    mindspore.load_obf_params_into_net

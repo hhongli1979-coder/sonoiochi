@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -106,6 +106,7 @@ const char FUNC_GRAPH_FLAG_ARGS_NO_EXPAND[] = "args_no_expand";
 const char FUNC_GRAPH_FLAG_PROXY_GRAPH[] = "proxy_graph";
 const char FUNC_GRAPH_FLAG_NO_CHILD_GRAPH[] = "no_child_graph";
 const char FUNC_GRAPH_FLAG_AMP_STRATEGY[] = "amp_strategy";
+const char FUNC_GRAPH_FLAG_ROLLED_HEADER[] = "rolled_header";
 
 const char kFuncGraphFlagUndetermined[] = "undeterminate";
 const char kFuncGraphFlagBackPropEntry[] = "back_prop_entry";
@@ -212,14 +213,24 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
     for (auto &attr : attrs) {
       attrs_[attr.first] = attr.second;
     }
+    FuncGraphManager::ChangeVersion();
   }
   bool has_flag(const std::string &key) const;
-  void set_flag(const std::string &key, bool flag) { attrs_[key] = MakeValue(flag); }
-  void erase_flag(const std::string &key) { (void)attrs_.erase(key); }
+  void set_flag(const std::string &key, bool flag) {
+    attrs_[key] = MakeValue(flag);
+    FuncGraphManager::ChangeVersion();
+  }
+  void erase_flag(const std::string &key) {
+    (void)attrs_.erase(key);
+    FuncGraphManager::ChangeVersion();
+  }
 
   bool has_attr(const std::string &key) const;
   ValuePtr get_attr(const std::string &key) const;
-  void set_attr(const std::string &key, const ValuePtr &value) { attrs_[key] = value; }
+  void set_attr(const std::string &key, const ValuePtr &value) {
+    attrs_[key] = value;
+    FuncGraphManager::ChangeVersion();
+  }
 
   void set_amp_strategy(const amp::AmpStrategyPtr &amp_strategy) { amp_strategy_ = amp_strategy; }
   amp::AmpStrategyPtr amp_strategy() const { return amp_strategy_; }
@@ -445,12 +456,19 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   void set_reserved(bool reserved) { reserved_ = reserved; }
   bool reserved() const { return reserved_; }
 
+  // Process the side effect information for func_graph.
+  void PresetCertainSideEffect();
+
  private:
   // Only used for func_graph manager to control resource free.
   void IncAttachedMngCnt() { attached_mng_cnt_++; }
   void DecAttachedMngCnt() { attached_mng_cnt_--; }
   // Clear all info from manager.
   void ClearAllResource();
+
+  bool HasIsolatedSideEffectNode();
+  bool CheckSideEffect(const AnfNodePtr &input);
+  bool IsSideEffectCNode(const AnfNodePtr &node);
 
   // Graph is manipulated by manager and others.
   friend FuncGraphManager;

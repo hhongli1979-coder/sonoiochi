@@ -481,6 +481,7 @@ from .nn_func import (
     hardshrink,
     soft_shrink,
     is_floating_point,
+    incre_flash_attention,
     intopk,
     interpolate,
     upsample,
@@ -631,6 +632,7 @@ from .grad import (
 )
 from .debug_func import (
     print_,
+    tensordump
 )
 from .image_func import (
     bounding_box_decode,

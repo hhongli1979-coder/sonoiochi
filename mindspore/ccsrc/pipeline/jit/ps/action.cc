@@ -67,6 +67,8 @@
 #include "include/backend/debug/profiler/profiling.h"
 #include "frontend/optimizer/fallback_rewriter.h"
 #include "pipeline/jit/ps/load_mindir.h"
+#include "pipeline/jit/ps/pass_config.h"
+
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "include/backend/distributed/cluster/cluster_context.h"
 #include "include/backend/distributed/ps/ps_context.h"
@@ -326,7 +328,7 @@ FuncGraphPtr ProgramSpecialize(const abstract::AnalysisEnginePtr &engine, const 
   auto manager = engine->func_graph_manager();
   MS_EXCEPTION_IF_NULL(manager);
   manager->KeepRoots({result});
-  specializer.SpecializeCNodeInput0FuncGraph();
+  specializer.SpecializeFuncGraph();
   MS_LOG(DEBUG) << "ProgramSpecialize end";
   return result;
 }
@@ -574,7 +576,7 @@ void BuildTopGraph(const FuncGraphPtr &func_graph, const py::object &input,
     (void)inputs.emplace_back(resolve_node);
     std::copy(func_graph->parameters().cbegin(), func_graph->parameters().cend(), std::back_inserter(inputs));
   } else {
-    (void)inputs.emplace_back(NewValueNode(std::make_shared<prim::UnpackCall>(parse::NAMED_METAGRAPH_UNPACKCALL)));
+    (void)inputs.emplace_back(NewValueNode(prim::kPrimDoUnpackCall));
     (void)inputs.emplace_back(resolve_node);
     if (!arg_spec.args_.empty()) {
       AnfNodePtrList args_inputs = {NewValueNode(prim::kPrimMakeTuple)};
@@ -669,7 +671,8 @@ bool ParseAction(const ResourcePtr &resource) {
 
   auto top_graph = converted_ret->cast<FuncGraphPtr>();
   if (top_graph == nullptr) {
-    MS_LOG(INTERNAL_EXCEPTION) << "Object to parse " << std::string(py::str(input)) << " is not function or cell.";
+    MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, top_graph->return_node())
+      << "Object to parse " << std::string(py::str(input)) << " is not function or cell.";
   }
   if (py::hasattr(input, parse::PYTHON_PARSE_METHOD) || py::hasattr(input, "__jit_function__")) {
     (void)std::for_each(top_graph->parameters().begin(), top_graph->parameters().end(),
@@ -700,12 +703,11 @@ bool CombineLikeGraphs(const ResourcePtr &resource) {
     MS_LOG(DEBUG) << "Start combine like graph:" << it->first << ", size:" << graphs.size();
     auto fg = graphs[0];
     FuncGraphVector func_graphs = {fg};
-    Cloner cloner(func_graphs, false, false, true, std::make_shared<TraceCopy>(),
-                  std::make_shared<TraceCombileLikeGraphs>());
+    Cloner cloner(func_graphs, false, false, true, MakeTraceInfo<TraceCopy>(), MakeTraceInfo<TraceCombileLikeGraphs>());
     cloner.Run();
     auto cloned_fg_iter = cloner.cloned_func_graphs().find(fg);
     if (cloned_fg_iter == cloner.cloned_func_graphs().end()) {
-      MS_LOG(INTERNAL_EXCEPTION) << "Clone func graph failed! " << fg->ToString();
+      MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, fg->return_node()) << "Clone func graph failed! " << fg->ToString();
     }
     auto base_graph = cloned_fg_iter->second;
     MS_LOG(DEBUG) << "Basegraph:" << base_graph->ToString();
@@ -716,7 +718,7 @@ bool CombineLikeGraphs(const ResourcePtr &resource) {
     }
     auto &cloned_nodes = cloner.cloned_nodes();
     for (auto &fv : fg->parameter_obj_nodes()) {
-      TraceGuard guard(std::make_shared<TraceCombileLikeGraphs>(fg->output()->debug_info()));
+      TraceGuard guard(MakeTraceInfo<TraceCombileLikeGraphs>(fg->output()->debug_info()));
       auto param = base_graph->add_parameter();
       MS_EXCEPTION_IF_NULL(resource->manager());
       auto &node_users = resource->manager()->node_users()[fv];
@@ -734,7 +736,7 @@ bool CombineLikeGraphs(const ResourcePtr &resource) {
     MS_LOG(DEBUG) << "Fg0 parameter_obj_nodes size :" << fg->parameter_obj_nodes().size();
 
     for (auto &g : graphs) {
-      TraceGuard guard(std::make_shared<TraceCopy>(fg->output()->debug_info()));
+      TraceGuard guard(MakeTraceInfo<TraceCopy>(fg->output()->debug_info()));
       auto &fvs = g->parameter_obj_nodes();
       std::vector<AnfNodePtr> new_node_inputs;
       new_node_inputs.push_back(NewValueNode(base_graph));
@@ -806,11 +808,11 @@ void UpdateCellFuncGraph(const FuncGraphPtr &func_graph, const FuncGraphPtr &reu
 void GeneralizeReusingGraph(const FuncGraphPtr &func_graph, const FuncGraphPtr &top_func_graph) {
   FuncGraphPtr fg = func_graph;
   FuncGraphVector func_graphs = {fg};
-  Cloner cloner(func_graphs, false, false, true, std::make_shared<TraceCopy>(), std::make_shared<TraceGraphReusing>());
+  Cloner cloner(func_graphs, false, false, true, MakeTraceInfo<TraceCopy>(), MakeTraceInfo<TraceGraphReusing>());
   cloner.Run();
   auto cloned_fg_iter = cloner.cloned_func_graphs().find(fg);
   if (cloned_fg_iter == cloner.cloned_func_graphs().end()) {
-    MS_LOG(INTERNAL_EXCEPTION) << "Clone func graph failed! " << fg->ToString();
+    MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, fg->return_node()) << "Clone func graph failed! " << fg->ToString();
   }
   auto reusing_graph = cloned_fg_iter->second;
   auto &cloned_nodes = cloner.cloned_nodes();
@@ -821,7 +823,9 @@ void GeneralizeReusingGraph(const FuncGraphPtr &func_graph, const FuncGraphPtr &
     auto param = reusing_graph->InsertFrontParameter();
     const auto &top_param = fv->cast<ParameterPtr>();
     std::string name = "CR_" + top_param->name();
-    param->debug_info()->set_name(name);
+    if (param->debug_info() != nullptr) {
+      param->debug_info()->set_name(name);
+    }
     param->set_name(name);
     param->set_abstract(top_param->abstract());
     auto &node_users = manager->node_users()[fv];
@@ -912,12 +916,14 @@ bool GraphReusingAction(const ResourcePtr &resource) {
       continue;
     }
     fg->erase_flag(FUNC_GRAPH_FLAG_CELL_LAZY_INLINE_ORDER);
-    (void)order_fgs.insert(std::make_pair(GetValue<int>(order_value), fg));
+    if (!fg->has_attr(FUNC_GRAPH_FLAG_NO_INLINE)) {
+      cell_reused = true;
+    }
+    order_fgs.insert(std::make_pair(GetValue<int>(order_value), fg));
   }
   for (auto it = order_fgs.rbegin(); it != order_fgs.rend(); ++it) {
     MS_LOG(INFO) << "Lazy_inline graph: " << it->second->ToString() << " , order: " << it->first;
     GeneralizeReusingGraph(it->second, func_graph);
-    cell_reused = true;
   }
   if (!cell_reused) {
     return true;
@@ -1162,7 +1168,7 @@ bool OptimizeAction(const ResourcePtr &resource, const std::vector<PassItem> &pa
     uint64_t start_time = profiler::GetClockSyscnt();
     auto profile_context = MsProfile::GetProfile()->Step(pass.first);
     auto pass_func = [&pass, &resource, &counter]() {
-      MS_LOG(DEBUG) << "Pass " << pass.first << " start ...";
+      MS_LOG(INFO) << "Pass " << pass.first << " start ...";
       auto result = pass.second(resource);
       if (!result) {
         MS_LOG(INTERNAL_EXCEPTION) << "Pass running to end, failed in pass:" << pass.first;
@@ -1187,7 +1193,7 @@ bool OptimizeAction(const ResourcePtr &resource, const std::vector<PassItem> &pa
       }
 #endif
       counter++;
-      MS_LOG(DEBUG) << "Pass " << pass.first << " end.";
+      MS_LOG(INFO) << "Pass " << pass.first << " end.";
     };
     ProfileExecute(profile_context, pass_func);
     (void)profiler::CollectHostInfo(kCompiler, kOptimize, pass.first, start_time, profiler::GetClockSyscnt(), 0);
@@ -1215,7 +1221,15 @@ bool VmOptimizeAction(const ResourcePtr &resource) {
     }));
   }
 #endif
-  auto ret = OptimizeAction(resource, kVmPasses);
+  bool ret;
+  auto custom_passes = opt::PassConfigure::Instance().GetPasses();
+  if (custom_passes.empty()) {
+    ret = OptimizeAction(resource, kVmPasses);
+  } else {
+    MS_LOG(INFO) << "Use custom passes, size: " << custom_passes.size();
+    ret = OptimizeAction(resource, custom_passes);
+  }
+
   TraceManager::CloseParserDebugInfoFlag();
   return ret;
 }
@@ -1310,7 +1324,8 @@ bool HasIncorporateCall(const std::vector<AnfNodePtr> &all_nodes) {
     if (IsPrimitiveCNode(cnode, prim::kPrimSwitchLayer)) {
       auto make_tuple = cnode->input(kSwitchLayerBranchesIndex);
       if (!IsPrimitiveCNode(make_tuple, prim::kPrimMakeTuple)) {
-        MS_LOG(INTERNAL_EXCEPTION) << "SwitchLayer input2 should be make_tuple, but got: " << make_tuple->DebugString();
+        MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, cnode)
+          << "SwitchLayer input2 should be make_tuple, but got: " << make_tuple->DebugString();
       }
       const auto &make_tuple_inputs = make_tuple->cast<CNodePtr>()->inputs();
       if (std::any_of(make_tuple_inputs.begin() + 1, make_tuple_inputs.end(), [](const AnfNodePtr &input) {
@@ -1930,9 +1945,6 @@ static std::vector<ActionItem> CommonPipeline(bool trace_flag) {
         (void)actions.emplace_back(std::make_pair(kCombineLikeGraphs, CombineLikeGraphs));
       }
 
-      // Make the reusable cell to be the reusable function graph
-      (void)actions.emplace_back(std::make_pair(kGraphReusing, GraphReusingAction));
-
       // Pre-Lift the func graphs.
       (void)actions.emplace_back(std::make_pair(kPreCConv, PreCConvAction));
     }
@@ -1943,9 +1955,7 @@ static std::vector<ActionItem> CommonPipeline(bool trace_flag) {
   // Auto-monad for side-effects handling.
   (void)actions.emplace_back(std::make_pair(kAutoMonad, AutoMonadAction));
 
-  if (boost_infer) {
-    (void)actions.emplace_back(std::make_pair(kGraphReusing, GraphReusingAction));
-  }
+  (void)actions.emplace_back(std::make_pair(kGraphReusing, GraphReusingAction));
 
   // Do data structure simplifications and inline.
   (void)actions.emplace_back(std::make_pair(kInline, OptInlineAction));

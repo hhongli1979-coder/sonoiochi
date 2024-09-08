@@ -269,11 +269,13 @@ bool IsOperatorsInTwoSeparateLoops(const CNodePtr &a_cnode, const CNodePtr &b_cn
   size_t b_loop_index = 0;
   const auto &a_fullname = a_cnode->fullname_with_scope();
   if (!GetLoopIndexFromCNode(a_cnode, &a_loop_index)) {
-    MS_LOG(EXCEPTION) << "The operator with fullname_with_scope: " << a_fullname << " was not included in the set.";
+    MS_LOG_WITH_NODE(EXCEPTION, a_cnode) << "The operator with fullname_with_scope: " << a_fullname
+                                         << " was not included in the set.";
   }
   const auto &b_fullname = b_cnode->fullname_with_scope();
   if (!GetLoopIndexFromCNode(b_cnode, &b_loop_index)) {
-    MS_LOG(EXCEPTION) << "The operator with fullname_with_scope: " << b_fullname << " was not included in the set.";
+    MS_LOG_WITH_NODE(EXCEPTION, b_cnode) << "The operator with fullname_with_scope: " << b_fullname
+                                         << " was not included in the set.";
   }
   if (a_loop_index == b_loop_index) {
     return false;
@@ -293,6 +295,33 @@ void InitCostGraph() {
   entire_costgraph->Init();
   configured_stra_ops_.clear();
   ignore_candidate_.clear();
+}
+
+void SetLayoutToOperater(const OperatorInfoPtr &operator_info, const mindspore::HashMap<std::string, ValuePtr> attrs) {
+  StrategyPtr strategyPtr;
+  std::vector<std::shared_ptr<TensorLayout>> in_tensor_layouts;
+  std::vector<std::shared_ptr<TensorLayout>> out_tensor_layouts;
+  if (ExtractUserConfigLayout(attrs, operator_info->inputs_shape(), operator_info->outputs_shape(), &in_tensor_layouts,
+                              &out_tensor_layouts) != SUCCESS) {
+    MS_LOG(EXCEPTION) << "Failure:operator " << operator_info->name() << " extract configured layout failed";
+  }
+  Strategies in_strategy;
+  (void)std::transform(in_tensor_layouts.begin(), in_tensor_layouts.end(), std::back_inserter(in_strategy),
+                       [](const auto &layout) { return layout->get_in_layout_strategy(); });
+  MS_LOG(INFO) << "Converted strategies from in_tensor_layouts: " << in_strategy;
+  StrategyPtr in_strategy_ptr = NewStrategy(0, in_strategy);
+  operator_info->set_strategy(in_strategy_ptr);
+  operator_info->SetCostUnderStrategy(in_strategy_ptr);
+  operator_info->set_config_by_layout(true);
+  (void)configured_stra_ops_.emplace(operator_info, in_strategy_ptr);
+  if (OutLayoutFound(attrs)) {
+    Strategies out_strategy;
+    (void)std::transform(out_tensor_layouts.begin(), out_tensor_layouts.end(), std::back_inserter(out_strategy),
+                         [](const auto &layout) { return layout->get_out_layout_strategy(); });
+    MS_LOG(INFO) << "Converted strategies from out_tensor_layouts: " << out_strategy;
+    StrategyPtr out_strategy_ptr = NewStrategy(0, out_strategy);
+    operator_info->set_out_strategy(out_strategy_ptr);
+  }
 }
 
 void SetOutStrategyToOperator(const OperatorInfoPtr &operator_info, const PrimitivePtr &prim,
@@ -441,6 +470,12 @@ OperatorInfoPtr CreateTheOperatorInfo(const PrimitivePtr &prim, const CNodePtr &
   // if strategy is set to load from checkpoint, it is prefer to load strategy from checkpoint .
   auto attrs = prim->attrs();
   if (ParallelContext::GetInstance()->strategy_search_mode() != kRecursiveProgramming) {
+    // If the user input layout (mindspore.Layout instance), convert layout to strategy, then set to the operator_info.
+    if (LayoutFound(attrs)) {
+      SetLayoutToOperater(operator_info, attrs);
+      return operator_info;
+    }
+    // If the user input strategy (tuple-like), set the strategy to the operator_info.
     if (OutStrategyFound(attrs)) {
       SetOutStrategyToOperator(operator_info, prim, attrs);
     }
@@ -462,7 +497,7 @@ OperatorInfoPtr CreateTheOperatorInfo(const PrimitivePtr &prim, const CNodePtr &
   if (use_sp_and_dataset) {
     const auto &swc_vec = operator_info->GetStrategyCost();
     if (swc_vec.empty()) {
-      MS_LOG(EXCEPTION) << "No available strategy for: " << operator_info->name();
+      MS_LOG_WITH_NODE(EXCEPTION, cnode) << "No available strategy for: " << operator_info->name();
     }
     MS_EXCEPTION_IF_NULL(swc_vec[0]->strategy_ptr);
     (void)configured_stra_ops_.emplace(operator_info, swc_vec[0]->strategy_ptr);
@@ -551,9 +586,9 @@ Status ConstructCostGraphNodesByUniqueId(const std::vector<AnfNodePtr> &all_node
       if (single_loop && is_in_loop && (loop_to_ops[loop_index] < operators_in_forloop.size())) {
         const auto &current_op_ptr = operators_in_forloop[loop_to_ops[loop_index]];
         if (IsFindWrong(current_op_ptr, prim->name())) {
-          MS_LOG(EXCEPTION) << "The OperatorInfo: " << current_op_ptr->name()
-                            << " does not match the Prim: " << prim->name()
-                            << ". The fullname_with_scope: " << cnode->fullname_with_scope();
+          MS_LOG_WITH_NODE(EXCEPTION, cnode)
+            << "The OperatorInfo: " << current_op_ptr->name() << " does not match the Prim: " << prim->name()
+            << ". The fullname_with_scope: " << cnode->fullname_with_scope();
         }
         loop_to_ops[loop_index]++;
         cnode->set_user_data<OperatorInfo>(current_op_ptr);
@@ -590,9 +625,10 @@ Status ConstructCostGraphNodesByUniqueId(const std::vector<AnfNodePtr> &all_node
       }
     } else {
       // Two CNODEs' UniqueIds should not be equal
-      MS_LOG(EXCEPTION) << "The CNode with UniqueId: " << cnode->UniqueId()
-                        << " and UniqueIdThroughCopy: " << cnode->UniqueIdThroughCopy()
-                        << " is set OperatorInfo: " << search_cnode->second->name() << ", Primitive: " << prim->name();
+      MS_LOG_WITH_NODE(EXCEPTION, cnode) << "The CNode with UniqueId: " << cnode->UniqueId()
+                                         << " and UniqueIdThroughCopy: " << cnode->UniqueIdThroughCopy()
+                                         << " is set OperatorInfo: " << search_cnode->second->name()
+                                         << ", Primitive: " << prim->name();
     }
   }
 
@@ -605,11 +641,11 @@ Status ConstructCostGraphNodesByUniqueId(const std::vector<AnfNodePtr> &all_node
 
 void SetOperatorToCNode(const OperatorInfoPtr &current_op_ptr, const PrimitivePtr &prim, const CNodePtr &cnode) {
   if (current_op_ptr == nullptr) {
-    MS_LOG(EXCEPTION) << "Find " << prim->name() << " from CostGraph failed.";
+    MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Find " << prim->name() << " from CostGraph failed.";
   } else {
     if (IsFindWrong(current_op_ptr, prim->name())) {
-      MS_LOG(EXCEPTION) << "The OperatorInfo: " << current_op_ptr->name()
-                        << " does not match the Prim: " << prim->name();
+      MS_LOG_WITH_NODE(EXCEPTION, cnode) << "The OperatorInfo: " << current_op_ptr->name()
+                                         << " does not match the Prim: " << prim->name();
     }
 
     // Needed by rec_parser
@@ -669,9 +705,9 @@ Status ConstructCostGraphNodesByUniqueIdTC(const std::vector<AnfNodePtr> &all_no
       if (is_op_created) {
         const auto &current_op_ptr = operators_in_forloop[loop_to_ops[loop_index]];
         if (IsFindWrong(current_op_ptr, prim->name())) {
-          MS_LOG(EXCEPTION) << "The OperatorInfo: " << current_op_ptr->name()
-                            << " does not match the Prim: " << prim->name()
-                            << ". The fullname_with_scope: " << cnode->fullname_with_scope();
+          MS_LOG_WITH_NODE(EXCEPTION, cnode)
+            << "The OperatorInfo: " << current_op_ptr->name() << " does not match the Prim: " << prim->name()
+            << ". The fullname_with_scope: " << cnode->fullname_with_scope();
         }
         loop_to_ops[loop_index]++;
         cnode->set_user_data<OperatorInfo>(current_op_ptr);
@@ -728,18 +764,19 @@ void PreProcessPreCastForSP(const OperatorInfoPtr &prev_op_info, const OperatorI
   if ((configured_stra_ops_.find(node_op_info) != configured_stra_ops_.end())) {
     const auto next_op_stra = configured_stra_ops_[node_op_info];
     if (edge_ptr->InitEdgeCost() != SUCCESS) {
-      MS_LOG(EXCEPTION) << "Edge cost initialization failed";
+      MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Edge cost initialization failed";
     }
     const auto cast_stra = edge_ptr->GetPrevOpStrategyByNextOpStrategyWithMiniComm(next_op_stra);
     if (cast_stra == nullptr) {
-      MS_LOG(EXCEPTION) << "No available strategy for: " << prev_op_info->name();
+      MS_LOG_WITH_NODE(EXCEPTION, cnode) << "No available strategy for: " << prev_op_info->name();
     }
     prev_op_info->ClearStrategyCost();
     if (prev_op_info->SetCostUnderStrategy(cast_stra) != SUCCESS) {
-      MS_LOG(EXCEPTION) << "Failure: operator " << prev_op_info->name() << " SetCostUnderStrategy failed";
+      MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Failure: operator " << prev_op_info->name()
+                                         << " SetCostUnderStrategy failed";
     }
     if (edge_ptr->InitEdgeCost() != SUCCESS) {
-      MS_LOG(EXCEPTION) << "Edge cost re-initialization failed.";
+      MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Edge cost re-initialization failed.";
     }
     MS_LOG(INFO) << "Set strategy for: " << prev_op_info->name() << " under the strategy of: " << node_op_info->name();
     (void)configured_stra_ops_.emplace(prev_op_info, cast_stra);
@@ -782,7 +819,7 @@ void CreateEdgeBetweenTwoOps(const OperatorInfoPtr &prev_op_info, const Operator
   // Init costs for this edge
   if (ParallelContext::GetInstance()->strategy_search_mode() != kRecursiveProgramming) {
     if (!use_sp && edge_ptr->InitEdgeCost() != SUCCESS) {
-      MS_LOG(EXCEPTION) << "Edge cost initialization failed";
+      MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Edge cost initialization failed";
     }
   }
   node_op_info->AddPrevEdge(edge_ptr);
@@ -871,7 +908,7 @@ static void ConstructCNodeCostGraphEdges(const mindspore::CNodePtr &cnode, const
           break;
         }
         if (!IsAutoParallelCareNode(prev_cnode) && !IsValueNode<FuncGraph>(prev_cnode->input(0))) {
-          MS_LOG(EXCEPTION) << "Did not create OperatorInfo for : " << prev_prim->name();
+          MS_LOG_WITH_NODE(EXCEPTION, prev_node) << "Did not create OperatorInfo for : " << prev_prim->name();
         }
         is_before_tuple_get_item = true;
       } else if (prev_prim->name() == kMakeTupleOpName) {
@@ -948,11 +985,11 @@ std::pair<OperatorInfoPtr, bool> CreateIdentityOp(const std::string &parameter_n
     MS_EXCEPTION_IF_NULL(target_parameter);
     AbstractBasePtr abstract = target_parameter->abstract();
     if (abstract == nullptr) {
-      MS_LOG(EXCEPTION) << "Failure: abstract is nullptr";
+      MS_LOG_WITH_NODE(EXCEPTION, target_parameter) << "Failure: abstract is nullptr";
     }
     auto input_shape = dyn_cast<abstract::Shape>(abstract->GetShapeTrack());
     if (input_shape == nullptr) {
-      MS_LOG(EXCEPTION) << "Failure: input_shape is nullptr";
+      MS_LOG_WITH_NODE(EXCEPTION, target_parameter) << "Failure: input_shape is nullptr";
     }
     Shape shape = input_shape->shape();
     Shapes inputs_shape = {shape};
@@ -971,22 +1008,24 @@ std::pair<OperatorInfoPtr, bool> CreateIdentityOp(const std::string &parameter_n
     MS_EXCEPTION_IF_NULL(casted_target_parameter);
     is_parameter.push_back(ParameterRequireGrad(casted_target_parameter));
     if (tmp_identity_ptr->set_is_parameter(is_parameter) != SUCCESS) {
-      MS_LOG(EXCEPTION) << "Setting parameter for TmpIdentityInfo failed";
+      MS_LOG_WITH_NODE(EXCEPTION, target_parameter) << "Setting parameter for TmpIdentityInfo failed";
     }
     auto node_type = target_parameter->Type();
     if (node_type->isa<mindspore::TensorType>()) {
       auto input_element_type = node_type->cast<mindspore::TensorTypePtr>()->element();
       std::vector<size_t> type_length = {GetLengthOfDataType(input_element_type)};
       if (tmp_identity_ptr->SetInputAndOutputTypeLength(type_length, type_length) != SUCCESS) {
-        MS_LOG(EXCEPTION) << "Setting input and output type length for TmpIdentityInfo failed";
+        MS_LOG_WITH_NODE(EXCEPTION, target_parameter)
+          << "Setting input and output type length for TmpIdentityInfo failed";
       }
     } else {
-      MS_LOG(EXCEPTION) << "Unknown type: " << node_type->type_name();
+      MS_LOG_WITH_NODE(EXCEPTION, target_parameter) << "Unknown type: " << node_type->type_name();
     }
 
     // Generate strategies for this TmpIdentityInfo instance;
     if (tmp_identity_ptr->GenerateStrategies(0) != SUCCESS) {
-      MS_LOG(EXCEPTION) << "Strategy search for Operator failed : " << tmp_identity_ptr->name();
+      MS_LOG_WITH_NODE(EXCEPTION, target_parameter)
+        << "Strategy search for Operator failed : " << tmp_identity_ptr->name();
     }
   }
   return std::make_pair(tmp_identity_ptr, new_identity);
@@ -1050,7 +1089,7 @@ void AugmentCostGraph(const std::vector<AnfNodePtr> &all_nodes) {
       bool use_sp = (ParallelContext::GetInstance()->strategy_search_mode() == kShardingPropagation) ||
                     (ParallelContext::GetInstance()->sharding_propagation());
       if (!use_sp && edge_ptr->InitEdgeCost() != SUCCESS) {
-        MS_LOG(EXCEPTION) << "Edge cost initialization failed";
+        MS_LOG_WITH_NODE(EXCEPTION, node) << "Edge cost initialization failed";
       }
       target_op_info->AddPrevEdge(edge_ptr);
       tmp_identity_ptr->AddSuccEdge(edge_ptr);
@@ -1128,7 +1167,7 @@ void ReshapeCostCompute(const std::vector<AnfNodePtr> &all_nodes) {
     if (ParallelContext::GetInstance()->strategy_search_mode() != kRecursiveProgramming) {
       if (reshape_info->GenerateStrategyCosts(pre_stra_costs, next_costs_index, out_index, is_prev_param,
                                               is_next_reshape) != SUCCESS) {
-        MS_LOG(EXCEPTION) << "Reshape generate strategy costs failed";
+        MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Reshape generate strategy costs failed";
       }
     }
   }
@@ -1224,11 +1263,20 @@ Status ParallelStrategySearch(const std::vector<AnfNodePtr> &all_nodes, const Fu
     MS_LOG(EXCEPTION) << "Init selected strategy failed.";
   }
 
-  // print the selected strategy
   for (auto &op : entire_costgraph->GetOperators()) {
+    // print the selected strategy
     StrategyPtr s_strategy = op->selected_strategy();
     if (s_strategy != nullptr) {
       MS_LOG(INFO) << op->name() << ": The strategy is: " << s_strategy->ToString();
+    }
+    // Label the cnodes of the op if they were already created
+    for (const auto cnode : op->cnodes()) {
+      cnode->AddAttr(OP_INFO_CREATED, MakeValue(true));
+    }
+    // Clear strategy if set strategy using layout
+    if (op->is_config_by_layout()) {
+      op->clear_strategy();
+      op->clear_out_strategy();
     }
   }
   // Remove some operatorInfo from the CNODEs
@@ -1397,7 +1445,8 @@ void CalculateMicroBatchSize(const std::shared_ptr<Graph> &graph, const FuncGrap
     graph->micro_batch_size = total_batch_size / data_user_size;
     MS_LOG(INFO) << "In the pipeline scenario, the micro_batch_size of each stage is " << graph->micro_batch_size;
   } else {
-    MS_LOG(EXCEPTION) << "Data user size equals to 0, which could not be divided by the total batch size";
+    MS_LOG_WITH_NODE(EXCEPTION, virtual_dataset_)
+      << "Data user size equals to 0, which could not be divided by the total batch size";
   }
 }
 
@@ -1452,7 +1501,7 @@ void TMpInferBatchMatMul(const std::shared_ptr<Graph> &graph, Graph::NodeType *n
     if (node->node_out.size() == 0) {
       MS_LOG(EXCEPTION) << "The current BatchMatMul (" << node->name << ") does not have an outgoing node.";
     }
-    auto &outgoing_node = graph->nodes[node->node_out[0]];
+    auto &outgoing_node = graph->nodes[node->node_out[0].idx];
     if (outgoing_node.apply.arguments[0].tensor_shape.shape_c == node->tensor_parm.tensor_shape.shape_c) {
       outgoing_node.apply.arguments[0].tensor_shape.shape_c = infer_shape;
     }
@@ -1483,6 +1532,7 @@ bool HasUserConfiguredStrategy(const std::vector<std::shared_ptr<OperatorInfo>> 
 
 Status ParallelStrategyRecSearch(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &root, size_t rank_id,
                                  const size_t device_num) {
+  MS_LOG(INFO) << "Now entering Symbolic Automatic Parallel Planner";
   bool dyn_shape_tmp_fix = false;
   if (device_num > 0) {
     dyn_shape_tmp_fix = true;
@@ -1490,6 +1540,7 @@ Status ParallelStrategyRecSearch(const std::vector<AnfNodePtr> &all_nodes, const
 
   ReInitCostGraph(all_nodes, root, dyn_shape_tmp_fix);
   auto ops = entire_costgraph->GetOperators();
+
   if (dyn_shape_tmp_fix && HasUserConfiguredStrategy(ops)) {
     MS_LOG(WARNING) << "Now the split strategy will be automatically generated through SAPP, which will overwrite "
                        "the strategy that has been manually configured by the user.";

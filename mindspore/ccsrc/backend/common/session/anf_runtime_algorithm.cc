@@ -39,6 +39,7 @@
 #include "include/backend/optimizer/helper.h"
 #include "kernel/kernel.h"
 #include "kernel/kernel_build_info.h"
+#include "kernel/common_utils.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "pipeline/jit/ps/static_analysis/static_analysis.h"
 #include "abstract/ops/primitive_infer_map.h"
@@ -1013,6 +1014,7 @@ KernelTensorPtr AnfRuntimeAlgorithm::CreateOutputKernelTensorWithDeviceInfo(
   abstract::BaseShapePtr shape;
   TypePtr type;
   ValuePtr value;
+  TensorStorageInfoPtr info = nullptr;
   if (ExistOutputKernelTensor(node_with_index.first, node_with_index.second)) {
     const auto &kernel_tensor = GetOutputKernelTensor(node_with_index.first, node_with_index.second);
     MS_EXCEPTION_IF_NULL(kernel_tensor);
@@ -1021,7 +1023,9 @@ KernelTensorPtr AnfRuntimeAlgorithm::CreateOutputKernelTensorWithDeviceInfo(
     shape = kernel_tensor->GetShape()->Clone();
     type = kernel_tensor->GetType()->Clone();
     value = kernel_tensor->GetValueTrack();
-  } else {
+    info = kernel_tensor->tensor_storage_info();
+  }
+  if (value == nullptr) {
     std::tie(shape, type, value) = GetAbstractInfo(node_with_index.first, node_with_index.second);
   }
 
@@ -1032,8 +1036,12 @@ KernelTensorPtr AnfRuntimeAlgorithm::CreateOutputKernelTensorWithDeviceInfo(
                 << ", Type: " << type->ToString() << ", Value: " << (value ? value->ToString() : "nullptr")
                 << ", host shape: " << host_shape;
 
-  return std::make_shared<kernel::KernelTensor>(shape, type, value, device_ptr, size, format, dtype_id, host_shape,
-                                                device_name, device_id, user_data);
+  auto out_tensor = std::make_shared<kernel::KernelTensor>(shape, type, value, device_ptr, size, format, dtype_id,
+                                                           host_shape, device_name, device_id, user_data);
+  if (info) {
+    out_tensor->set_tensor_storage_info(info);
+  }
+  return out_tensor;
 }
 
 std::vector<size_t> AnfRuntimeAlgorithm::GetNodeInputSizeList(const AnfNodePtr &node) {
@@ -1054,7 +1062,7 @@ size_t AnfRuntimeAlgorithm::GetOutputAddressNum(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(kernel_info);
   auto build_info = kernel_info->select_kernel_build_info();
   MS_EXCEPTION_IF_NULL(build_info);
-  return build_info->GetOutputNumWithoutMonad();
+  return build_info->GetOutputNum();
 }
 
 // set output device addr of anf_node
@@ -2435,5 +2443,69 @@ ValueNodePtr AnfRuntimeAlgorithm::CreateTypeIdValueNodeToFuncGraph(const FuncGra
   auto type_id_value = std::make_shared<Int64Imm>(static_cast<int64_t>(data_type));
   type_id_value_node->set_abstract(type_id_value->ToAbstract());
   return type_id_value_node;
+}
+
+bool AnfRuntimeAlgorithm::IsNoRealKernelGraph(const KernelGraphPtr &kernel_graph) {
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  const auto &nodes = kernel_graph->execution_order();
+  for (auto &node : nodes) {
+    if (AnfUtils::IsRealKernel(node)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+std::vector<size_t> AnfRuntimeAlgorithm::GetLaunchIgnoredInputAddressIdx(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto kernel_mod = GetKernelMod(node);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+  const auto &launch_ignored_input_idx = kernel_mod->GetLaunchIgnoredInputAddressIdx();
+  std::vector<size_t> ignored_input_addresses;
+  auto input_num = common::AnfAlgo::GetInputTensorNum(node);
+  for (size_t input_idx = 0; input_idx < input_num; ++input_idx) {
+    if (std::find(launch_ignored_input_idx.begin(), launch_ignored_input_idx.end(), input_idx) !=
+        launch_ignored_input_idx.end()) {
+      ignored_input_addresses.emplace_back(input_idx);
+      continue;
+    }
+
+    auto kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(node, input_idx);
+    auto node = kernel_with_index.first;
+    MS_EXCEPTION_IF_NULL(node);
+    MS_EXCEPTION_IF_NULL(node->abstract());
+    const auto &input_type = node->abstract()->BuildType();
+    // Tensor or tuple of tensor should not be ignored.
+    if (input_type->type_id() == kObjectTypeTensorType) {
+      continue;
+    }
+
+    if (input_type->type_id() == kObjectTypeTuple) {
+      auto type = input_type->cast<TuplePtr>();
+      MS_EXCEPTION_IF_NULL(type);
+      if (type->dynamic_len()) {
+        continue;
+      }
+      const auto &elements = type->elements();
+      if (!elements.empty() && elements[0]->type_id() == kObjectTypeTensorType) {
+        continue;
+      }
+    }
+
+    if (input_type->type_id() == kObjectTypeList) {
+      auto type = input_type->cast<ListPtr>();
+      MS_EXCEPTION_IF_NULL(type);
+      if (type->dynamic_len()) {
+        continue;
+      }
+      const auto &elements = type->elements();
+      if (!elements.empty() && elements[0]->type_id() == kObjectTypeTensorType) {
+        continue;
+      }
+    }
+    ignored_input_addresses.emplace_back(input_idx);
+  }
+
+  return ignored_input_addresses;
 }
 }  // namespace mindspore::session

@@ -41,7 +41,7 @@
 
 // NOTICE: when relative path of 'log_adapter.h' changed, macro 'LOG_HDR_FILE_REL_PATH' must be changed
 #ifndef LOG_HDR_FILE_REL_PATH
-#define LOG_HDR_FILE_REL_PATH "mindspore/core/utils/log_adapter.h"
+#define LOG_HDR_FILE_REL_PATH "mindspore/core/include/utils/log_adapter.h"
 #endif
 // Get start index of file relative path in __FILE__
 static constexpr size_t GetRelPathPos() noexcept {
@@ -84,6 +84,8 @@ enum ExceptionType {
   NotImplementedError,
   IndentationError,
   RuntimeWarning,
+  UCEError,
+  ForceStopError,
 };
 
 static const inline std::map<std::string, ExceptionType> exception_types_map = {
@@ -108,7 +110,9 @@ static const inline std::map<std::string, ExceptionType> exception_types_map = {
   {"RuntimeError", RuntimeError},
   {"NotImplementedError", NotImplementedError},
   {"IndentationError", IndentationError},
-  {"RuntimeWarning", RuntimeWarning}};
+  {"RuntimeWarning", RuntimeWarning},
+  {"UCEError", UCEError},
+  {"ForceStopError", ForceStopError}};
 
 static inline std::string SupportedExceptionsToString() {
   std::ostringstream oss;
@@ -198,7 +202,7 @@ enum SubModuleId : int {
   SM_API,                // MindAPI
   SM_SYMBOLIC_SHAPE,     // symbolic shape
   SM_GRAPH_KERNEL,       // graph kernel fusion
-  SM_MINDIO,             // mindio tpp
+  SM_LLM_BOOST,          // llm boost
   NUM_SUBMODUES,         // number of submodules
 };
 
@@ -208,7 +212,9 @@ enum SubModuleId : int {
 
 constexpr int COMPONENT_START = 10000;  // vlog start level for component
 constexpr int COMPONENT_RANGE = 100;    // number for levels allocated for each component
-#define NUM_ALIGN(val, base) (((val) + (base)-1) / (base) * (base))
+// clang-format off
+#define NUM_ALIGN(val, base) (((val) + (base) - 1) / (base) * (base))
+// clang-format on
 
 // VLOG level definition and group
 enum VLogLevel : int {
@@ -257,6 +263,7 @@ enum VLogLevel : int {
   VL_API = COMPONENT_START + (SM_API - 1) * COMPONENT_RANGE,                        // 31. MindAPI
   VL_SYMBOLIC_SHAPE = COMPONENT_START + (SM_SYMBOLIC_SHAPE - 1) * COMPONENT_RANGE,  // 32. symbolic shape
   VL_GRAPH_KERNEL = COMPONENT_START + (SM_GRAPH_KERNEL - 1) * COMPONENT_RANGE,      // 33. graph kernel fusion
+  VL_LLM_BOOST = COMPONENT_START + (SM_LLM_BOOST - 1) * COMPONENT_RANGE,            // 34. llm boost
 
   VL_USER_CUSTOM = NUM_ALIGN(COMPONENT_START + (NUM_SUBMODUES - 1) * COMPONENT_RANGE,
                              COMPONENT_START),  // start of user defined vlog level

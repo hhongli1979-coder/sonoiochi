@@ -22,8 +22,10 @@
 #include <map>
 #include <unordered_map>
 #include <utility>
+#include "ir/tensor.h"
 #include "runtime/hardware/device_context.h"
 #include "utils/ms_context.h"
+#include "include/backend/mem_reuse/dynamic_mem_pool.h"
 #include "include/transform/graph_ir/types.h"
 #include "plugin/device/ascend/hal/hardware/multi_ascend_collective_comm_lib.h"
 #include "plugin/device/ascend/hal/hardware/ascend_collective_comm_lib.h"
@@ -37,6 +39,18 @@
 namespace mindspore {
 namespace device {
 namespace ascend {
+std::string GetCurrentDir();
+struct MemUceInfo {
+  int device_id = 0;
+  std::vector<aclrtMemUceInfo> info;
+  size_t retSize = 0;
+};
+
+constexpr auto RS_NORMAL = "RS_NORMAL";
+constexpr auto RS_UCE_HIGHLEVEL = "RS_UCE_HIGHLEVEL";
+constexpr auto RS_UCE_LOWLEVEL = "RS_UCE_LOWLEVEL";
+constexpr auto RS_UNKNOWN = "RS_UNKNOWN";
+
 class GeHostAddress : public cpu::CPUDeviceAddress {
  public:
   GeHostAddress(void *ptr, size_t size, const std::string &format, TypeId type_id, const std::string &device_name,
@@ -120,8 +134,8 @@ class GeDeviceResManager : public DeviceResManager {
     const override;
   std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
   GetPersistentMemBlocksInfoStatistics() const override;
-  void ResetMaxMemoryReserved() const override;
-  void ResetMaxMemoryAllocated() const override;
+  void ResetMaxMemoryReserved() override;
+  void ResetMaxMemoryAllocated() override;
 
   transform::GeAllocatorPtr GetAllocator() { return std::make_shared<GeAllocator>(this); }
 
@@ -150,6 +164,9 @@ class GeDeviceResManager : public DeviceResManager {
 
   int StressDetect() const override;
 
+  int SendRecv(const std::vector<tensor::TensorPtr> &params, int src_rank, int dst_rank) const override;
+  int CleanTdtChannel() const override;
+
   DeviceEventPtr CreateRuntimeEvent(bool enable_blocking, bool enable_record_wait);
   DeviceEventPtr CreateEventWithFlag(bool enable_timing, bool blocking) override;
 
@@ -158,6 +175,13 @@ class GeDeviceResManager : public DeviceResManager {
   // Only used in graph_mode with MS_DISABLE_REF_MODE, delete it when delete MS_DISABLE_REF_MODEF
   void SetCPUMemManager();
 
+  std::vector<device::DeviceMemPtr> GetMemUceInfo(int32_t device_id) override;
+  std::string GetUceProcessStrategy() const override;
+  void UceMemRepair(int32_t device_id) override;
+  void StopDevice(int32_t device_id) override;
+
+  void ThrowUCEError() override;  // test api, remove later.
+
  private:
   friend class GeGraphExecutor;
   static void GeSetContextOptions(const std::shared_ptr<MsContext> &ms_context_ptr, transform::SessionOptions *options);
@@ -165,6 +189,8 @@ class GeDeviceResManager : public DeviceResManager {
   KernelRuntime *runtime_instance_ = nullptr;
   // Only used in graph_mode with MS_DISABLE_REF_MODE, delete it when delete MS_DISABLE_REF_MODE
   bool is_use_cpu_memory_ = false;
+  MemUceInfo mem_uce_info_;
+  std::mutex mem_uce_info_mutex_;
 };
 }  // namespace ascend
 }  // namespace device

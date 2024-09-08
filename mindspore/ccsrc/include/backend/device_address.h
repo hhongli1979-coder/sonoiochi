@@ -225,7 +225,14 @@ class DeviceAddress : public mindspore::DeviceSync {
       }
     }
   }
-  size_t GetSize() const { return size(); }
+  size_t GetSize() const {
+    auto kt = kernel_tensor();
+    if (kt && kt->tensor_storage_info() && kt->tensor_storage_info()->is_contiguous &&
+        (kt->tensor_storage_info()->ori_size != 0)) {
+      return kt->tensor_storage_info()->ori_size;
+    }
+    return size();
+  }
   void SetSize(size_t size) { address_common_->size_ = size; }
 
   std::string format() const { return kernel::GetFormatFromEnumToStr(address_common_->format_); }
@@ -309,6 +316,8 @@ class DeviceAddress : public mindspore::DeviceSync {
       address_common_->pointer_ref_count_->DecreaseOriginalRefCount();
     }
   }
+
+  void IncreaseRefCount(size_t increase_cnt) { address_common_->pointer_ref_count_->IncreaseRefCount(increase_cnt); }
   size_t DecreaseRefCount() { return address_common_->pointer_ref_count_->DecreaseRefCount(); }
 
   // The related interface of dynamic reference count operation.
@@ -317,6 +326,10 @@ class DeviceAddress : public mindspore::DeviceSync {
   }
 
   int32_t dynamic_ref_count() const { return address_common_->pointer_ref_count_->dynamic_ref_count(); }
+
+  void IncreaseDynamicRefCount(const std::string &op_object, int32_t increase_cnt) {
+    address_common_->pointer_ref_count_->IncreaseDynamicRefCount(op_object, increase_cnt);
+  }
   void IncreaseDynamicRefCount(const std::string &op_object) {
     address_common_->pointer_ref_count_->IncreaseDynamicRefCount(op_object);
   }
