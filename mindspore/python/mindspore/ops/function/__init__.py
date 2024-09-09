@@ -337,6 +337,7 @@ from .math_func import (
     permute,
     i0,
     bernoulli,
+    bernoulli_ext,
     bessel_i0,
     bessel_i0e,
     bessel_j0,

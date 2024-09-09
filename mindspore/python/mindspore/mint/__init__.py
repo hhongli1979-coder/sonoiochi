@@ -305,9 +305,10 @@ from mindspore.ops.function.math_func import arctanh
 # 176
 from mindspore.ops.function.math_func import atan2_ext as atan2
 from mindspore.ops.function.math_func import arctan2_ext as arctan2
-
 # 177
 from mindspore.ops.function.math_func import round
+# 182
+from mindspore.ops.function.math_func import bernoulli_ext as bernoulli
 
 # 204
 from mindspore.ops.auto_generate import erfc
@@ -1412,9 +1413,11 @@ __all__ = [
     # 176
     'atan2',
     'arctan2',
-
     # 177
     'round',
+
+    # 182
+    'bernoulli'
 
     # 207
     'expm1',
