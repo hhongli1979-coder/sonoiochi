@@ -20,6 +20,9 @@
 #include <cstdint>
 #include <ios>
 #include <memory>
+#include <queue>
+#include <map>
+#include <set>
 #include <regex>
 #include <string>
 #include <utility>
@@ -31,6 +34,7 @@
 #include "include/common/utils/utils.h"
 #include "ir/anf.h"
 #include "ir/dtype/number.h"
+#include "ir/func_graph.h"
 #include "ir/param_info.h"
 #include "ir/primal_attr.h"
 #include "ir/scalar.h"
@@ -50,6 +54,7 @@
 #include "ops/sequence_ops.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/anf_runtime_algorithm.h"
+#include "ops/structure_ops.h"
 #include "utils/info.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
@@ -333,6 +338,151 @@ void SilentCheckV2::GetLossScale() {
   }
 }
 
+AnfNodePtr SilentCheckV2::FindGetNextNode() {
+  MS_EXCEPTION_IF_NULL(root_);
+  std::vector<AnfNodePtr> all_nodes = TopoSort(root_->return_node());
+
+  auto manager = root_->manager();
+  MS_LOG(INFO) << "root graph all_nodes.size = " << all_nodes.size()
+               << " manager.node_users.size = " << manager->all_nodes().size() << " " << manager->node_users().size();
+
+  auto rank_id = common::GetEnv("RANK_ID");
+  static int cnt = 0;
+  std::string fname = "rank" + rank_id + "_nodes_info" + std::to_string(cnt++) + ".txt";
+  std::ofstream ofs(fname);
+  if (ofs.is_open()) {
+    for (auto &node : manager->all_nodes()) {
+      auto cnode = node->cast<CNodePtr>();
+      if (cnode == nullptr) {
+        ofs << node->type_name() << ": " << node->ToString() << "\n";
+        continue;
+      }
+      ofs << "cnode: " << node->ToString() << ", unique_id="
+          << (cnode->HasPrimalAttr(kPrimalAttrUniqueId)
+                ? GetValue<std::string>(cnode->GetPrimalAttr(kPrimalAttrUniqueId))
+                : "None")
+          << ", forward_unique_id="
+          << (cnode->HasPrimalAttr(kPrimalAttrForwardUniqueId)
+                ? GetValue<std::string>(cnode->GetPrimalAttr(kPrimalAttrForwardUniqueId))
+                : "None")
+          << ", func_graph=" << cnode->func_graph()->ToString() << ", debug_string=" << cnode->DebugString() << "\n";
+    }
+    ofs.close();
+  } else {
+    MS_LOG(WARNING) << "Open hello-nodes.txt for writing failed.";
+  }
+
+  for (auto iter = all_nodes.rbegin(); iter != all_nodes.rend(); ++iter) {
+    if (IsPrimitiveCNode(*iter, prim::kPrimGetNext)) {
+      return *iter;
+    }
+  }
+
+  return nullptr;
+}
+
+CNodePtr SilentCheckV2::GetLastGradNode(const FuncGraphPtr &func_graph, const AnfNodePtr &start_node) {
+  auto manager = func_graph->manager();
+
+  std::map<std::string, CNodePtr> grad_node_map;
+  for (auto &node : manager->all_nodes()) {
+    auto cnode = node->cast<CNodePtr>();
+    if (cnode == nullptr) {
+      continue;
+    }
+    if (!cnode->HasPrimalAttr(kPrimalAttrForwardUniqueId)) {
+      continue;
+    }
+    auto forward_unique_id = GetValue<std::string>(cnode->GetPrimalAttr(kPrimalAttrForwardUniqueId));
+    grad_node_map.emplace(std::make_pair(forward_unique_id, cnode));
+  }
+  MS_LOG(INFO) << "grad_node_map.size=" << grad_node_map.size();
+
+  auto &node_users = manager->node_users();
+  std::queue<AnfNodePtr> candidates;
+  std::set<AnfNodePtr> visited;
+  candidates.push(start_node);
+  while (!candidates.empty()) {
+    auto node = candidates.front();
+    candidates.pop();
+    MS_LOG(INFO) << node->DebugString();
+    auto iter = node_users.find(node);
+    if (iter == node_users.end()) {
+      continue;
+    }
+    for (auto &elem : iter->second) {
+      auto &user_node = elem.first;
+      auto cnode = user_node->cast<CNodePtr>();
+      if (cnode == nullptr) {
+        continue;
+      }
+      if (visited.count(user_node)) {
+        continue;
+      }
+      if (cnode->HasPrimalAttr(kPrimalAttrUniqueId)) {
+        auto node_unique_id = GetValue<std::string>(cnode->GetPrimalAttr(kPrimalAttrUniqueId));
+        if (grad_node_map.count(node_unique_id)) {
+          return grad_node_map[node_unique_id];
+        }
+      }
+      if (common::AnfAlgo::IsCallNode(cnode)) {
+        auto op = cnode->input(kIndex0);
+        MS_EXCEPTION_IF_NULL(op);
+        if (IsValueNode<FuncGraph>(op)) {
+          FuncGraphPtr fg = GetValueNode<FuncGraphPtr>(op);
+          auto param = fg->parameters()[elem.second - 1]->cast<ParameterPtr>();
+          MS_LOG(INFO) << "Encounter func_graph: " << fg->ToString() << "user_node param_index=" << elem.second << "/"
+                       << fg->parameters().size() << " param_name=" << param->name();
+          candidates.push(param);
+        } else {
+          candidates.push(user_node);
+        }
+      } else {
+        candidates.push(user_node);
+      }
+    }
+    visited.insert(node);
+  }
+
+  MS_LOG(INFO) << "Not found grad node based on start node: " << start_node->DebugString() << " for graph "
+               << func_graph->ToString();
+  return nullptr;
+}
+
+CNodePtr SilentCheckV2::GetLastGradNode(const FuncGraphPtr &func_graph) {
+  if (func_graph != root_) {
+    return nullptr;
+  }
+  MS_EXCEPTION_IF_NULL(root_);
+  auto manager = root_->manager();
+  auto parameters = root_->parameters();
+  for (const auto &param : parameters) {
+    auto param_ptr = param->cast<ParameterPtr>();
+    MS_EXCEPTION_IF_NULL(param_ptr);
+    if (param_ptr->has_default()) {
+      continue;
+    }
+    MS_LOG(INFO) << "Consider param " << param_ptr->name() << " as start node to find last grad node";
+    auto grad_node = GetLastGradNode(func_graph, param);
+    if (grad_node != nullptr) {
+      return grad_node;
+    }
+  }
+
+  auto get_next_node = FindGetNextNode();
+  if (get_next_node != nullptr) {
+    MS_LOG(INFO) << "GetNext node is " << get_next_node->DebugString() << " of graph "
+                 << get_next_node->func_graph()->ToString();
+    auto grad_node = GetLastGradNode(func_graph, get_next_node);
+    if (grad_node != nullptr) {
+      return grad_node;
+    }
+  }
+
+  MS_LOG(INFO) << "Not found suitable grad node for root graph " << root_->ToString();
+  return nullptr;
+}
+
 AnfNodePtr SilentCheckV2::CreateSlientCheckNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(node);
@@ -427,6 +577,15 @@ bool SilentCheckV2::Run(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(return_node);
   std::vector<AnfNodePtr> all_nodes = TopoSort(return_node);
   bool changed = false;
+
+  auto last_grad_node = GetLastGradNode(func_graph);
+  if (last_grad_node != nullptr) {
+    auto check_node = CreateSlientCheckNode(func_graph, last_grad_node);
+    // update cnode input
+    last_grad_node->set_input(ops::kInputIndex1, check_node);
+    manager->SetEdge(last_grad_node, ops::kInputIndex1, check_node);
+    changed = true;
+  }
 
   for (auto &node : all_nodes) {
     MS_EXCEPTION_IF_NULL(node);
