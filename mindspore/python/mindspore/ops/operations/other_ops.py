@@ -869,3 +869,14 @@ class Reusing(Primitive):
 
     def __call__(self, x):
         return x
+
+
+class TensorReport(Primitive):
+    @prim_attr_register
+    def __init__(self):
+        """Initialize TensorReport"""
+        self.add_prim_attr("side_effect_io", True)
+        self.add_prim_attr("channel_name", "ms_tensor_report")
+
+    def __call__(self, file, input_x):
+        logger.warning("TensorReport doesn't support pynative mode.")
