@@ -217,16 +217,6 @@ MindSpore中 `mindspore.ops.primitive` 接口与上一版本相比，新增、�
 
     mindspore.ops.NoRepeatNGram
 
-特征值检测
-^^^^^^^^^^^^
-
-.. mscnplatwarnautosummary::
-    :toctree: ops
-    :nosignatures:
-    :template: classtemplate.rst
-
-    mindspore.ops.silent_check.ASDBase
-
 数学运算算子
 ------------
 
@@ -675,6 +665,7 @@ Parameter操作算子
     :template: classtemplate.rst
 
     mindspore.ops.Depend
+    mindspore.ops.ForiLoop
     mindspore.ops.GradOperation
     mindspore.ops.HookBackward
     mindspore.ops.HyperMap
@@ -682,6 +673,8 @@ Parameter操作算子
     mindspore.ops.Map
     mindspore.ops.MultitypeFuncGraph
     mindspore.ops.Partial
+    mindspore.ops.Scan
+    mindspore.ops.WhileLoop
 
 算子信息注册
 -------------

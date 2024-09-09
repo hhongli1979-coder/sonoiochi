@@ -30,7 +30,8 @@ using mindspore::kernel::KernelTensor;
 namespace mindspore {
 std::vector<size_t> CheckRealOutput(const std::string &node_name, const size_t &output_size);
 
-vector<size_t> GetValidDumpIndex(const CNodePtr &cnode, size_t index_size, bool is_input);
+vector<size_t> GetValidDumpIndex(const CNodePtr &cnode, size_t index_size, bool is_input,
+                                 const DeviceContext *device_context);
 
 // when used in abnormal dump, the async_copy should set to false
 void LoadInputs(const CNodePtr &cnode, std::vector<device::DeviceAddress *> device_tensors, uint32_t exec_order,
@@ -46,6 +47,10 @@ bool CheckReadData(const CNodePtr &cnode);
 void ReadDataAndDump(const CNodePtr &cnode, std::vector<device::DeviceAddress *> input_kernel_tensors,
                      std::vector<device::DeviceAddress *> output_kernel_tensors, uint32_t exec_order,
                      const DeviceContext *device_context, const bool abnormal_dump = false);
+
+void DumpDataViaCallback(const CNodePtr &cnode, const std::vector<device::DeviceAddress *> &input_device_tensors,
+                         const std::vector<device::DeviceAddress *> &output_device_tensors,
+                         const DeviceContext *device_context);
 
 std::string CheckDatasetSinkMode(const KernelGraphPtr &graph_ptr);
 

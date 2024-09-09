@@ -46,7 +46,7 @@ from mindspore.ops.auto_generate import (minimum, maximum, mul, sin, sinc, sinh,
                                          matrix_exp, sqrt, rsqrt, square, trace, nextafter, abs, acos, acosh, angle,
                                          asin, asinh, atan, atan2, atanh, ceil, equal, erf, erfc, erfinv, exp, expm1,
                                          floor, floor_divide, floor_mod, gcd, greater, greater_equal, less, less_equal,
-                                         log, log1p, neg, not_equal, pow, round, isfinite, argmax_ext, mean_ext_op,
+                                         log, log1p, neg, not_equal, pow, round_op, isfinite, argmax_ext, mean_ext_op,
                                          sum_ext_op, prod_ext_op, all, matrix_inverse_ext, atan2_ext, sign, acos_ext,
                                          acosh_ext, asin_ext, asinh_ext, atan_ext, tan, median_ext_op, median_dim_op,
                                          xlogy_op, xlogy_scalar_other_op, xlogy_scalar_self_op)
@@ -1590,11 +1590,11 @@ def xlogy(input, other):
         - On Ascend, the data type of `input` and `other` must be float16 or float32.
 
     Args:
-        input (Union[Tensor, number.Number, bool]): The first input is a number.Number or
+        input (Union[Tensor, numbers.Number, bool]): The first input is a numbers.Number or
             a bool or a tensor whose data type is
-            `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
-            `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_.
-        other (Union[Tensor, number.Number, bool]): The second input is a number.Number or
+            `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_ or
+            `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_.
+        other (Union[Tensor, numbers.Number, bool]): The second input is a numbers.Number or
             a bool when the first input is a tensor or a tensor whose data type is number or bool\_.
             When the first input is Scalar, the second input must be a Tensor whose data type is number or bool\_.
 
@@ -1603,7 +1603,7 @@ def xlogy(input, other):
         and the data type is the one with higher precision or higher digits among the two inputs.
 
     Raises:
-        TypeError: If `input` and `other` is not a number.Number or a bool or a Tensor.
+        TypeError: If `input` and `other` is not a numbers.Number or a bool or a Tensor.
         TypeError: If dtype of `input` and `other` is not in [float16, float32, float64, complex64, complex128].
         ValueError: If `input` could not be broadcast to a tensor with shape of `other`.
 
@@ -1641,20 +1641,20 @@ def xlogy_ext(input, other):
     When the inputs are two tensors, the shapes of them could be broadcast.
 
     Args:
-        input (Union[Tensor, number.Number, bool]): The first input is a number.Number or
+        input (Union[Tensor, numbers.Number, bool]): The first input is a numbers.Number or
             a bool or a tensor whose data type is
-            `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
-            `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_.
-        other (Union[Tensor, number.Number, bool]): The second input is a number.Number or
-            a bool or a tensor whose data type is number or bool\_ when the first input is a tensor.
-            When the first input is Scalar, the second input must be a Tensor whose data type is number or bool\_.
+            `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_ or
+            `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_.
+        other (Union[Tensor, numbers.Number, bool]): The second input is a numbers.Number or
+            a bool or a tensor whose data type is number or bool when the first input is a tensor.
+            When the first input is Scalar, the second input must be a Tensor whose data type is number or bool.
 
     Returns:
         Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with higher precision or higher digits among the two inputs.
 
     Raises:
-        TypeError: If `input` and `other` is not a number.Number or a bool or a Tensor.
+        TypeError: If `input` and `other` is not a numbers.Number or a bool or a Tensor.
         ValueError: If `input` could not be broadcast to a tensor with shape of `other`.
 
     Supported Platforms:
@@ -3234,8 +3234,8 @@ def le(input, other):
     Args:
         input (Union[Tensor, number.Number, bool]): The first input is a number.Number or
             a bool or a tensor whose data type is
-            `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
-            `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_.
+            `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_ or
+            `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_.
         other (Union[Tensor, number.Number, bool]): The second input, when the first input is a Tensor,
             the second input should be a number.Number or bool value, or a Tensor whose data type is number or bool\_.
             When the first input is Scalar, the second input must be a Tensor whose data type is number or bool\_.
@@ -3284,8 +3284,8 @@ def gt(input, other):
     Args:
         input (Union[Tensor, number.Number, bool]): The first input is a number.Number or
             a bool or a tensor whose data type is
-            `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
-            `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ .
+            `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_ or
+            `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_ .
         other (Union[Tensor, number.Number, bool]): The second input, when the first input is a Tensor,
             the second input should be a number.Number or bool value, or a Tensor whose data type is number or bool\_.
             When the first input is Scalar, the second input must be a Tensor whose data type is number or bool\_.
@@ -3816,7 +3816,7 @@ def median_ext(input, dim=None, keepdim=False):
 
     Args:
         input (Tensor): A Tensor of any dimension whose data type is uint8, int16, int32, int64, float16 or float32.
-        dim (int, optional): The dimension need to reduce. Default: ``None`` .
+        dim (int, optional): Specify the axis for calculation. Default: ``None`` .
         keepdim (bool, optional): Whether the output tensor need to retain ``dim`` dimension or not.
             Default: ``False`` .
 
@@ -9170,14 +9170,20 @@ def remainder_ext(input, other):
         Complex inputs are not supported. At least one input need to be tensor, but not both are bool tensors.
 
     Args:
-        input (Union[Tensor, numbers.Number]): The dividend.
-        other (Union[Tensor, numbers.Number]): The divisor.
+        input (Union[Tensor, numbers.Number, bool]): The dividend is a numbers.Number or
+            a bool or a tensor whose data type is
+            `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_ or
+            `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_.
+        other (Union[Tensor, numbers.Number, bool]): The divisor is a numbers.Number or
+            a bool or a tensor whose data type is number or bool\_ when the dividend is a tensor.
+            When the dividend is Scalar, the divisor must be a Tensor whose data type is number or bool\_.
 
     Returns:
         Tensor, with dtype promoted and shape broadcasted.
 
     Raises:
-        TypeError: If `input` and `other` are not of types: (tensor, tensor), (tensor, number) or (number, tensor).
+        TypeError: If `input` and `other` are not of types: (tensor, tensor), (tensor, number), (tensor, bool),
+            (number, tensor) or (bool, tensor).
         ValueError: If `input` and `other` are not broadcastable.
 
     Supported Platforms:
@@ -9195,9 +9201,9 @@ def remainder_ext(input, other):
 
     if isinstance(input, Tensor) and isinstance(other, Tensor):
         return remainder_tensor_tensor_(input, other)
-    if isinstance(input, Tensor) and isinstance(other, numbers.Number):
+    if isinstance(input, Tensor) and isinstance(other, (float, int, bool)):
         return remainder_tensor_scalar_(input, other)
-    if isinstance(input, numbers.Number) and isinstance(other, Tensor):
+    if isinstance(input, (float, int, bool)) and isinstance(other, Tensor):
         return remainder_scalar_tensor_(input, other)
     raise TypeError(f"For 'remainder', inputs should either be two tensors, or a tensor and a scalar.")
 
@@ -11929,6 +11935,49 @@ def batch_dot(x1, x2, axes=None):
         final_result = squeeze_minus_one_op(final_result)
 
     return final_result
+
+def round(input, *, decimals=None):
+    r"""
+    Returns half to even of a tensor element-wise.
+
+    .. math::
+        out_i \approx input_i
+
+    .. note::
+        The input data types supported by the Ascend platform include
+        bfloat16 (Atlas training series products are not supported), float16, float32, float64, int32, and int64.
+
+    Args:
+        input (Tensor): The input tensor.
+
+    Keyword Args:
+        decimals (int, optional): Number of decimal places to round to (default: None). If decimals is negative,
+            it specifies the number of positions to the left of the decimal point. It supports converting the
+            single-element tensor to an int.
+
+    Returns:
+        Tensor, has the same shape and type as the `input`.
+
+    Raises:
+        TypeError: If `input` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> input = Tensor(np.array([0.8, 1.5, 2.3, 2.5, -4.5]), mindspore.float32)
+        >>> output = ops.round(input)
+        >>> print(output)
+        [ 1.  2.  2.  2. -4.]
+        >>> input = Tensor(np.array([0.81, 1.52, 2.35, 2.53, -4.57]), mindspore.float32)
+        >>> output = ops.round(input, 1)
+        >>> print(output)
+        [ 0.8  1.5  2.4  2.5 -4.6]
+    """
+    return round_op(input, decimals)
 
 
 __all__ = [

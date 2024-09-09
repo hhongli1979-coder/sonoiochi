@@ -156,6 +156,9 @@ uint8_t AclUtil::KeepOriginDType() {
 
 void AclUtil::SetDeterministic() {
   std::lock_guard<std::mutex> lock(set_opt_mutex);
+  if (UseSimulationApi()) {
+    return;
+  }
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   bool is_deterministic = ms_context->get_param<std::string>(MS_CTX_DETERMINISTIC) == "ON" ? true : false;

@@ -79,6 +79,7 @@ const int kOptimizeO1 = 1;
 constexpr auto kAscendVersion910 = "ascend910";
 constexpr auto kAscendVersion910b = "ascend910b";
 constexpr auto kAscendVersion910c = "ascend910c";
+constexpr auto kAscendVersion310p = "ascend310p";
 
 const std::set<std::string> kTargetSet = {kCPUDevice, kGPUDevice, kAscendDevice, kDavinciDevice};
 // The default max available device memory is 1024GB.
@@ -114,6 +115,7 @@ enum MsCtxParam : unsigned {
   MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE,
   MS_CTX_ENABLE_PYNATIVE_OP_GRAPH_CACHE,
   MS_CTX_ENABLE_MEM_OFFLOAD,
+  MS_CTX_ENABLE_HYBRID_MODE,
   MS_CTX_ENABLE_RECOVERY,
   MS_CTX_ENABLE_GE_HETEROGENOUS,
   MS_CTX_DISABLE_FORMAT_TRANSFORM,
@@ -128,12 +130,14 @@ enum MsCtxParam : unsigned {
   MS_CTX_BIAS_ADD_COMM_SWAP,
   MS_CTX_CONV_ALLOW_TF32,
   MS_CTX_MATMUL_ALLOW_TF32,
+  MS_CTX_ENABLE_HCCL_WATCHDOG,
   MS_CTX_ENABLE_BEGIN_END_INLINE_OPT,
   MS_CTX_ENABLE_CONCAT_ELIMINATE_OPT,
   MS_CTX_ENABLE_FLASH_ATTENTION_LOAD_BALANCE,
   MS_CTX_ENABLE_ALLREDUCE_SLICE_TO_REDUCESCATTER,
   MS_CTX_ENABLE_FUSED_CAST_ADD_OPT,
   MS_CTX_NEED_CKPT,
+  MS_CTX_ENABLE_OFFLOADING_PACKED_EXPERTS,
   MS_CTX_TYPE_BOOL_END,
 
   // parameter of type int
@@ -146,6 +150,7 @@ enum MsCtxParam : unsigned {
   MS_CTX_SAVE_CKPT_STEPS,
   MS_CTX_LAST_TRIGGERED_STEP,
   MS_CTX_COMPUTE_COMMUNICATE_FUSION_LEVEL,
+  MS_CTX_DATASET_BROADCAST_OPT_LEVEL,
   MS_CTX_ENABLE_COMPILE_CACHE,
   MS_CTX_DEBUG_LEVEL,
   MS_CTX_TYPE_INT_END,
@@ -180,7 +185,6 @@ enum MsCtxParam : unsigned {
   MS_CTX_PYTHON_EXE_PATH,
   MS_CTX_KERNEL_BUILD_SERVER_DIR,
   MS_CTX_ENV_CONFIG_PATH,
-  MS_CTX_TUNE_MODE,
   MS_CTX_AOE_TUNE_MODE,
   MS_CTX_AOE_JOB_TYPE,
   MS_CTX_GRAPH_KERNEL_FLAGS,
@@ -298,7 +302,7 @@ class MS_CORE_API MsContext {
 
   void SetJitLevel(const std::string &jit_level) const;
   std::string GetJitLevel() const;
-  bool IsKByKExecutorMode() const;
+  bool IsKByKExecutorMode();
 
   std::string GetLoadPluginErrorStr() const { return load_plugin_error_(); }
 
@@ -430,6 +434,8 @@ template <>
 inline void MsContext::decrease_param<uint32_t>(MsCtxParam param) {
   uint32_params_[param - MS_CTX_TYPE_UINT32_BEGIN]--;
 }
+
+MS_CORE_API bool UseSimulationApi();
 
 #define MSCONTEXT_REGISTER_INIT_FUNC(name, func)                          \
   class name##InitFuncRegister {                                          \

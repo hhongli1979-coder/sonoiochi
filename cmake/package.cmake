@@ -51,6 +51,12 @@ install(
 )
 
 install(
+    TARGETS _data_dump
+    DESTINATION ${INSTALL_BASE_DIR}
+    COMPONENT mindspore
+)
+
+install(
     TARGETS mindspore_shared_lib
     DESTINATION ${INSTALL_LIB_DIR}
     COMPONENT mindspore
@@ -213,6 +219,12 @@ if(ENABLE_D)
         )
         if(DEFINED ENV{MS_INTERNAL_KERNEL_HOME})
             install(
+                    TARGETS mindspore_internal_kernels LIBRARY
+                    DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
+                    COMPONENT mindspore
+                    NAMELINK_SKIP
+            )
+            install(
                     TARGETS lowlatency_collective
                     DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
                     COMPONENT mindspore
@@ -237,6 +249,11 @@ if(ENABLE_D OR ENABLE_ACL)
     endif()
     set(ASCEND_DRIVER_PATH ${ASCEND_PATH}/driver/lib64/common)
 
+    install(
+        TARGETS ms_atb_boost
+        DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
+        COMPONENT mindspore
+    )
     if(ENABLE_D)
         install(
           TARGETS hccl_plugin
@@ -318,6 +335,7 @@ install(
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/mint
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/multiprocessing
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/hal
+        ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/utils
     DESTINATION ${INSTALL_PY_DIR}
     COMPONENT mindspore
 )

@@ -1,4 +1,4 @@
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2024 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -1068,9 +1068,9 @@ def ones_like(a, dtype=None, shape=None):
         a (Union[Tensor, list, tuple]): The shape and data-type of a define these same
             attributes of the returned array.
         dtype (:class:`mindspore.dtype`, optional): Overrides the data type of the
-            result.
+            result. Default: ``None``.
         shape (int or sequence of ints, optional): Overrides the shape
-            of the result.
+            of the result. Default: ``None``.
 
     Returns:
         Tensor, array of ones with the same shape and type as `a`.
@@ -1178,7 +1178,7 @@ def tri(N, M=None, k=0, dtype=mstype.float32):
     Args:
         N(int): Number of rows in the array.
         M(int, optional): Number of columns in the array. By default, `M` is taken
-            equal to N.
+            equal to N. Default: ``None`` .
         k(int, optional): The sub-diagonal at and below which the array is filled.
             :math:`k = 0` is the main diagonal, while :math:`k < 0` is below it, and :math:`k > 0` is above.
             Default: ``0`` .
@@ -1382,47 +1382,45 @@ def diagonal(a, offset=0, axis1=0, axis2=1):
 
 def trace(a, offset=0, axis1=0, axis2=1, dtype=None):
     """
-    Returns the sum along diagonals of the array.
-
-    If `a` is 2-D, the sum along its diagonal with the given offset is returned,
-    i.e., the sum of elements ``a[i,i+offset]`` for all `i`.
-    If `a` has more than two dimensions, then the axes specified by `axis1` and
-    `axis2` are used to determine the 2-D sub-arrays whose traces are returned.
-    The shape of the resulting array is the same as that of a with `axis1` and
-    `axis2` removed.
+    Return the sum along diagonals of the tensor.
 
     Note:
-        On GPU, the supported dtypes are np.float16, and np.float32.
-        On CPU, the supported dtypes are np.float16, np.float32, and np.float64.
+        - `trace` is currently only used in `mindscience` scientific computing scenarios and
+          dose not support other usage scenarios.
+        - `trace` is not supported on Windows platform yet.
 
     Args:
-        a (Tensor): Array from which the diagonals are taken.
+        a (Tensor): A matrix to be calculated.
         offset (int, optional): Offset of the diagonal from the main diagonal.
-            Can be positive or negative. Defaults to main diagonal.
+          Can be positive or negative. Default: ``0``.
         axis1 (int, optional): Axis to be used as the first axis of the 2-D
-            sub-arrays from which the diagonals should be taken. Defaults to
-            first axis (0).
+          sub-arrays from which the diagonals should be taken. Default: ``0``.
         axis2 (int, optional): Axis to be used as the second axis of the 2-D
-            sub-arrays from which the diagonals should be taken. Defaults to
-            second axis.
-        dtype (:class:`mindspore.dtype`, optional): Default: ``None`` . Overrides the dtype of the
-            output Tensor.
+          sub-arrays from which the diagonals should be taken. Default: ``1``.
+        dtype (:class:`mindspore.dtype`, optional): Overrides the dtype of the
+          output Tensor if not ``None``. Default: ``None``.
+        out (Tensor, optional): Not implemented now. Default: ``None``.
 
     Returns:
-        Tensor, sum_along_diagonals. If `a` is 2-D, the sum along the diagonal
-        is returned. If `a` has larger dimensions, then an array of sums along
-        diagonals is returned.
+        Tensor, the sum along diagonals. If `a` is 2-D, the sum along the diagonal is returned.
+        If `a` has more than two dimensions, then the axes specified by `axis1` and `axis2` are used
+        to determine the 2-D sub-arrays whose traces are returned. The shape of the resulting
+        array is the same as that of `a` with `axis1` and `axis2` removed.
 
     Raises:
-        ValueError: If the input tensor has less than two dimensions.
+        ValueError: If `a` has less than two dimensions.
+        ValueError: If `axis1` or `axis2` is not in [-dims, dims), which dims is dimension of `a`.
+        ValueError: If axes specified by `axis1` and `axis2` are same.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> import mindspore.numpy as np
-        >>> output = np.trace(np.eye(3))
-        >>> print(output)
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>> from mindspore.numpy import trace
+        >>> x = Tensor(np.eye(3, dtype=np.float32))
+        >>> print(trace(x))
         3.0
     """
     return a.trace(offset=offset, axis1=axis1, axis2=axis2, dtype=dtype)
@@ -1958,7 +1956,7 @@ def indices(dimensions, dtype=mstype.int32, sparse=False):
 
     Args:
         dimensions (tuple or list of ints): The shape of the grid.
-        dtype (:class:`mindspore.dtype`, optional): Data type of the result.
+        dtype (:class:`mindspore.dtype`, optional): Data type of the result. Default: ``mstype.int32``.
         sparse (boolean, optional): Default: ``False`` . Return a sparse
             representation of the grid instead of a dense representation.
 
@@ -2167,7 +2165,7 @@ def triu_indices(n, k=0, m=None):
         n (int): The size of the arrays for which the returned indices will be valid.
         k (int, optional): Diagonal offset, default: ``0`` .
         m (int, optional): The column dimension of the arrays for which the returned
-            arrays will be valid. By default `m` is taken equal to `n`.
+            arrays will be valid. By default `m` is taken equal to `n`. Default: ``None`` .
 
     Returns:
         The indices for the triangle. The returned tuple contains two tensors, each
@@ -2196,7 +2194,7 @@ def tril_indices(n, k=0, m=None):
         n (int): The size of the arrays for which the returned indices will be valid.
         k (int, optional): Diagonal offset, default: ``0`` .
         m (int, optional): The column dimension of the arrays for which the returned
-            arrays will be valid. By default `m` is taken equal to `n`.
+            arrays will be valid. By default `m` is taken equal to `n`. Default: ``None`` .
 
     Returns:
         The indices for the triangle. The returned tuple contains two tensors, each
@@ -2259,7 +2257,7 @@ def tril_indices_from(arr, k=0):
 
     Returns:
         triu_indices_from, tuple of 2 tensor, shape(N)
-        Indices for the upper-triangle of `arr`.
+        Indices for the lower-triangle of `arr`.
 
     Raises:
         TypeError: If `arr` cannot be converted to tensor, or `k` is not a number.
@@ -2291,15 +2289,15 @@ def histogram_bin_edges(a, bins=10, range=None, weights=None):  # pylint: disabl
     Args:
         a (Union[int, float, bool, list, tuple, Tensor]): Input data. The histogram
             is computed over the flattened array.
-        bins ((Union[int, tuple, list, Tensor])): If `bins` is an int, it defines the number
+        bins (Union[int, tuple, list, Tensor], optional): If `bins` is an int, it defines the number
             of equal-width bins in the given range (10, by default). If `bins` is a
             sequence, it defines the bin edges, including the rightmost edge,
             allowing for non-uniform bin widths.
-        range((float, float), optional): The lower and upper range of the bins. If
+        range ((float, float), optional): The lower and upper range of the bins. If
             not provided, `range` is simply ``(a.min(), a.max())``. Values outside
             the range are ignored. The first element of the range must be less than
             or equal to the second. Default: ``None`` .
-        weights(Union[int, float, bool, list, tuple, Tensor], optional):  An array of weights,
+        weights (Union[int, float, bool, list, tuple, Tensor], optional):  An array of weights,
             of the same shape as `a`. Each value in `a` only contributes its associated weight
             towards the bin count (instead of 1). This is currently not used by any of the bin
             estimators, but may be in the future. Default: ``None`` .

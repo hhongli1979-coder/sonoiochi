@@ -177,6 +177,7 @@ Status FusedInferAttentionScoreInfo::GetAttrs() {
   need_update_op_attrs_mode_ = sparse_mode_ != kSparseAllMask;
   input_layout_ = GetInputValueFromCNode<int64_t>(cnode_, ops::kFusedInferAttentionScoreInputLayoutIndex + 1);
   softmax_lse_flag_ = GetInputValueFromCNode<bool>(cnode_, ops::kFusedInferAttentionScoreInputSoftmaxLseFlagIndex + 1);
+  antiquant_mode_ = GetInputValueFromCNode<int64_t>(cnode_, ops::kFusedInferAttentionScoreInputAntiquantModeIndex + 1);
   if (CheckInputInRingAttention() != Status::SUCCESS) {
     return FAILED;
   }
@@ -314,6 +315,20 @@ Status FusedInferAttentionScoreInfo::InferDevMatrixShape() {
   return SUCCESS;
 }
 
+void FusedInferAttentionScoreInfo::InferOptionalTensorMapForAntiquant() {
+  if (antiquant_mode_ == 0) {
+    if (input_layout_ == FASInputLayoutMode::BSH) {
+      (void)inputs_tensor_map_new_.emplace_back(std::make_shared<ShapeValue>(Shape{-1, 0}));
+    } else if (input_layout_ == FASInputLayoutMode::BNSD) {
+      (void)inputs_tensor_map_new_.emplace_back(std::make_shared<ShapeValue>(Shape{-1, 0, -1, -1}));
+    } else if (input_layout_ == FASInputLayoutMode::BSND) {
+      (void)inputs_tensor_map_new_.emplace_back(std::make_shared<ShapeValue>(Shape{-1, -1, 0, -1}));
+    }
+  } else if (antiquant_mode_ == 1) {
+    (void)inputs_tensor_map_new_.emplace_back(std::make_shared<ShapeValue>(Shape{-1, 2, -1}));
+  }
+}
+
 void FusedInferAttentionScoreInfo::InferOptionalTensorMap() {
   int64_t pos_s = (sparse_mode_ == 0 ? dev_matrix_s1_dim_ : -1);
   if (atten_mask_rank_ == kRank2) {
@@ -341,16 +356,8 @@ void FusedInferAttentionScoreInfo::InferOptionalTensorMap() {
     if (optional_inputs_[index]) {
       if (index == ops::kFusedInferAttentionScoreInputAntiquantScaleIndex ||
           index == ops::kFusedInferAttentionScoreInputAntiquantOffsetIndex) {
-        if (input_layout_ == FASInputLayoutMode::BSH) {
-          (void)inputs_tensor_map_new_.emplace_back(std::make_shared<ShapeValue>(Shape{-1, 0}));
-          continue;
-        } else if (input_layout_ == FASInputLayoutMode::BNSD) {
-          (void)inputs_tensor_map_new_.emplace_back(std::make_shared<ShapeValue>(Shape{-1, 0, -1, -1}));
-          continue;
-        } else if (input_layout_ == FASInputLayoutMode::BSND) {
-          (void)inputs_tensor_map_new_.emplace_back(std::make_shared<ShapeValue>(Shape{-1, -1, 0, -1}));
-          continue;
-        }
+        InferOptionalTensorMapForAntiquant();
+        continue;
       }
       (void)inputs_tensor_map_new_.emplace_back(std::make_shared<ShapeValue>(optional_tensor_map_[index]));
     }
@@ -368,8 +375,8 @@ int64_t FusedInferAttentionScoreInfo::GetSplitIdAndRank() {
   }
   auto iter = std::find(group_devices.begin(), group_devices.end(), rank);
   if (iter == group_devices.end()) {
-    MS_LOG(EXCEPTION) << "PromptFlashAttention S1 sequence parallel get split id failed. "
-                      << "rank " << rank << " not in group " << group_devices;
+    MS_LOG_WITH_NODE(EXCEPTION, cnode_) << "PromptFlashAttention S1 sequence parallel get split id failed. "
+                                        << "rank " << rank << " not in group " << group_devices;
   }
   int64_t split_id = iter - group_devices.begin();
   return split_id;
@@ -446,7 +453,8 @@ std::tuple<int64_t, int64_t> FusedInferAttentionScoreInfo::GetAttentionMaskAttrs
       new_next_tokens = LongAddNew(new_next_tokens, -(split_num - split_id - 1) * (q_seq_length / split_num));
       break;
     default:
-      MS_LOG(EXCEPTION) << "Invalid sparse mode " << sparse_mode_ << ", sparse mode should be one of [0, 2, 3, 4].";
+      MS_LOG_WITH_NODE(EXCEPTION, cnode_)
+        << "Invalid sparse mode " << sparse_mode_ << ", sparse mode should be one of [0, 2, 3, 4].";
   }
   return std::make_tuple(new_pre_tokens, new_next_tokens);
 }
@@ -687,7 +695,8 @@ Status FusedInferAttentionScoreInfo::ComputeReplaceGraphForSplitKVSeq(const CNod
 ReplaceGraphPtr FusedInferAttentionScoreInfo::replace_graph(const CNodePtr &cnode) {
   if (is_ifa_ && softmax_lse_flag_ && sp_ != 1 && !IsPrimitiveCNode(cnode, prim::kPrimMakeTuple)) {
     if (ComputeReplaceGraphForSplitKVSeq(cnode) != SUCCESS) {
-      MS_LOG(EXCEPTION) << name_ << ": FusedInferFlashAttentionScore sequence parallel get replace graph failed";
+      MS_LOG_WITH_NODE(EXCEPTION, cnode)
+        << name_ << ": FusedInferFlashAttentionScore sequence parallel get replace graph failed";
     }
   }
   return replace_graph_;

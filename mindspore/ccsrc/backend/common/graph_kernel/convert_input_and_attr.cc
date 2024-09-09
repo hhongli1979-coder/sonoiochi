@@ -141,8 +141,8 @@ void ConvertFrontEndToGraphKernel::AddConstInputToAttr(const CNodePtr &cnode, co
                                                        const std::string &arg_name, const std::string &arg_handler,
                                                        const PrimitivePtr &primitive) {
   if (input_index >= cnode->size() - 1) {
-    MS_LOG(EXCEPTION) << "The index of args in op_def `" << input_index
-                      << "` should less than the inputs size minus one `" << cnode->size() - 1 << "`.";
+    MS_LOG_WITH_NODE(EXCEPTION, cnode) << "The index of args in op_def `" << input_index
+                                       << "` should less than the inputs size minus one `" << cnode->size() - 1 << "`.";
   }
   auto input_node = cnode->inputs()[input_index + 1];
 
@@ -155,10 +155,10 @@ void ConvertFrontEndToGraphKernel::AddConstInputToAttr(const CNodePtr &cnode, co
     value = parameter_node->abstract()->BuildValue();
   }
   if (value == nullptr) {
-    MS_LOG(EXCEPTION) << cnode->ToString() << " is not Value.";
+    MS_LOG_WITH_NODE(EXCEPTION, cnode) << cnode->ToString() << " is not Value.";
   }
   if (value->isa<ValueAny>()) {
-    MS_LOG(EXCEPTION) << cnode->ToString() << " is ValueAny.";
+    MS_LOG_WITH_NODE(EXCEPTION, cnode) << cnode->ToString() << " is ValueAny.";
   }
   if (!arg_handler.empty() && !value->isa<None>()) {
     auto arg_handler_func = GetArgHandlerFunc(arg_handler);
@@ -168,12 +168,12 @@ void ConvertFrontEndToGraphKernel::AddConstInputToAttr(const CNodePtr &cnode, co
     return;
   }
 
-  if (!value->isa<tensor::Tensor>()) {
+  if (!value->isa<tensor::BaseTensor>()) {
     primitive->AddAttr(arg_name, value);
     return;
   }
   auto value_vector = CheckAndConvertUtils::CheckTensorIntValue(arg_name, value, primitive->name());
-  auto tensor = value->cast<tensor::TensorPtr>();
+  auto tensor = value->cast<tensor::BaseTensorPtr>();
   auto tensor_shape = tensor->shape_c();
   MS_LOG(DEBUG) << cnode->ToString() << " 's input[" << input_index << "] is tensor.";
   if (tensor_shape.empty()) {

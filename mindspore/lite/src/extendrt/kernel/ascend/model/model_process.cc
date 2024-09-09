@@ -467,12 +467,12 @@ bool ModelProcess::CreateDataBuffer(void **data_mem_buffer, size_t buffer_size, 
       (void)CALL_ASCEND_API(aclrtFreeHost, dataMemBuffer);
     }
   };
+  if (data_mem_buffer == nullptr) {
+    MS_LOG(ERROR) << "Data mem buffer is nullptr.";
+    return false;
+  }
   // The model with dynamic input do not need to malloc the memory of output
   if (buffer_size != 0) {
-    if (data_mem_buffer == nullptr) {
-      MS_LOG(ERROR) << "Data mem buffer is nullptr.";
-      return false;
-    }
     if (!is_run_on_device_) {
       ret = CALL_ASCEND_API(aclrtMalloc, data_mem_buffer, buffer_size, ACL_MEM_MALLOC_HUGE_FIRST);
       if (ret != ACL_ERROR_NONE) {
@@ -660,7 +660,7 @@ bool ModelProcess::Load(const void *om_data, size_t om_data_size) {
         MS_LOG(ERROR) << "Call aclmdlBundleGetModelId failed, ret = " << acl_ret << "!";
         return false;
       }
-      acl_ret = CALL_ASCEND_API(aclmdlBundleGetModelId, model_id_, 2, &update_id_);
+      acl_ret = CALL_ASCEND_API(aclmdlBundleGetModelId, model_id_, 1, &update_id_);
       if (acl_ret != ACL_ERROR_NONE) {
         MS_LOG(ERROR) << "Call aclmdlBundleGetModelId failed, ret = " << acl_ret << "!";
         return false;
@@ -1353,7 +1353,7 @@ bool ModelProcess::CreateWeightsInput(const std::vector<KernelTensor *> &kernel_
       auto size = host_data->size;
       if (size != info.buffer_size) {
         MS_LOG(ERROR) << "Buffer size: " << info.buffer_size << "!="
-                      << "input size :" << size << ", current only support data type fp32!";
+                      << "input size :" << size << ", current only support data type fp16!";
         return false;
       }
       if (data == nullptr) {

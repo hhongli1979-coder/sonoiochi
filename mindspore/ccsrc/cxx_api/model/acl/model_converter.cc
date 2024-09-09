@@ -101,6 +101,7 @@ Buffer ModelConverter::BuildAirModel(const transform::DfGraphPtr &graph,
     MS_LOG(ERROR) << "Call aclgrphBuildInitialize fail: " << CALL_ASCEND_API(aclGetRecentErrMsg);
     return Buffer();
   }
+#ifdef ENABLE_BUNDLE
   ge::WeightRefreshableGraphs split_graphs;
   auto option = options_.lock();
   std::vector<ge::AscendString> ascend_const_names;
@@ -125,7 +126,6 @@ Buffer ModelConverter::BuildAirModel(const transform::DfGraphPtr &graph,
     }
     std::vector<ge::GraphWithOptions> graph_and_options;
     graph_and_options.push_back(ge::GraphWithOptions{split_graphs.infer_graph, bund_bundle_options});
-    graph_and_options.push_back(ge::GraphWithOptions{split_graphs.var_init_graph, bund_bundle_options});
     graph_and_options.push_back(ge::GraphWithOptions{split_graphs.var_update_graph, bund_bundle_options});
     ret = ge::aclgrphBundleBuildModel(graph_and_options, model);
     if (ret != ge::SUCCESS) {
@@ -141,6 +141,14 @@ Buffer ModelConverter::BuildAirModel(const transform::DfGraphPtr &graph,
       return Buffer();
     }
   }
+#else
+  ret = ge::aclgrphBuildModel(*graph, build_options, model);
+  if (ret != ge::SUCCESS) {
+    MS_LOG(ERROR) << "Call aclgrphBuildModel fail: " << CALL_ASCEND_API(aclGetRecentErrMsg);
+    ge::aclgrphBuildFinalize();
+    return Buffer();
+  }
+#endif
   ge::aclgrphBuildFinalize();
   return Buffer(model.data.get(), model.length);
 }

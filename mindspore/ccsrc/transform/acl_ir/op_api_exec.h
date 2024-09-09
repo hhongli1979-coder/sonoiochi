@@ -39,7 +39,7 @@ using InitHugeMemThreadLocal = std::function<int(void *, bool)>;
 using UnInitHugeMemThreadLocal = std::function<void(void *, bool)>;
 using ReleaseHugeMem = std::function<void(void *, bool)>;
 using ReleaseCallBack = std::function<void()>;
-using ProcessCache = std::function<void(bool, const std::vector<std::vector<void *>> &)>;
+using ProcessCache = std::function<std::vector<ShapeVector>(bool, const std::vector<std::vector<void *>> &, bool)>;
 using RunApiFunc = int (*)(void *, uint64_t, transform::aclOpExecutor *, const aclrtStream);
 
 class OpApiDefaultResource {
@@ -132,8 +132,6 @@ auto call(Function f, Tuple t) {
   return call(f, t, std::make_index_sequence<size>{});
 }
 
-// Get output shape from acl tensor.
-ShapeVector UpdateOutputShape(const aclTensor *tensor);
 void LoadOpApiLib();
 void AclnnInit();
 void AclnnFinalize();
@@ -142,12 +140,18 @@ template <typename T>
 class GraphCache {
  public:
   explicit GraphCache(transform::aclOpExecutor *executor, T &&param) : executor_(executor), converted_params_(param) {}
-  void operator()(bool is_release = false, const std::vector<std::vector<void *>> &address_list = {}) {
+  std::vector<ShapeVector> operator()(bool is_release = false,
+                                      const std::vector<std::vector<void *>> &address_list = {},
+                                      bool get_shapes = false) {
+    if (get_shapes) {
+      return FillShapeListFromTuple(converted_params_);
+    }
     if (is_release) {
       ReleaseConvertTypes(converted_params_);
     } else {
       UpdateAddressForTensor(executor_, address_list, converted_params_);
     }
+    return {};
   }
 
  private:
@@ -297,6 +301,18 @@ class ApiCachePool {
   }                                                                                                               \
   (aclnn_api, aclnn_api + "GetWorkspaceSize", hash_id, __VA_ARGS__)
 
+// Gen acltensor for view op
+#define GEN_EXECUTOR_FOR_VIEW(aclnn_api, ...)                                                     \
+  [](const std::string &workspace_api_name, const auto &... args) -> auto {                       \
+    uint64_t workspace_size = 0;                                                                  \
+    transform::aclOpExecutor *executor = nullptr;                                                 \
+    uint64_t *workspace_size_addr = &workspace_size;                                              \
+    transform::aclOpExecutor **executor_addr = &executor;                                         \
+    auto converted_params = transform::ConvertTypes(args..., workspace_size_addr, executor_addr); \
+    auto graph_cache = transform::GraphCache(executor, std::move(converted_params));              \
+    auto process_cache = transform::ProcessCache(graph_cache);                                    \
+  }
+
 // First stage for static graph.
 #define GEN_EXECUTOR_FOR_RESIZE(aclnn_api, ...)                                                                   \
   [](const std::string &workspace_api_name, const auto &... args) -> auto {                                       \
@@ -326,7 +342,7 @@ class ApiCachePool {
 #define UPDATE_TENSOR_FOR_LAUNCH(process_cache, ...)                     \
   do {                                                                   \
     const auto &address_list = transform::GetTensorAddress(__VA_ARGS__); \
-    process_cache(false, address_list);                                  \
+    process_cache(false, address_list, false);                           \
   } while (false)
 
 // Async run op.

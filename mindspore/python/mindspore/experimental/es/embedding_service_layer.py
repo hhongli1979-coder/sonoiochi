@@ -164,11 +164,13 @@ class EsEmbeddingLookup(nn.Cell):
             which can be None when the inference is performed.
         embedding_dim (int): The embedding dim of keys for PS embedding with table_id.
         max_key_num (int): The num of keys when lookup.
-        optimizer_mode (str): The type of optimizer.
-        optimizer_params (tuple[float]): The parameters of optimizer.
-        es_filter (CounterFilter): The option of counter filter for PS embedding with table_id.
+        optimizer_mode (str): The type of optimizer. Default is ``None``.
+        optimizer_params (tuple[float]): The parameters of optimizer. Default is ``None``.
+        es_filter (CounterFilter): The option of counter filter for PS embedding with table_id. Default is ``None``.
         es_padding_key (PaddingParamsOption): The option of padding key for PS embedding with table_id.
+            Default is ``None``.
         es_completion_key (CompletionKeyOption): The option of completion key for PS embedding with table_id.
+            Default is ``None``.
 
     Inputs:
             - **keys** (Tensor): The keys of each feature in PS embedding.
@@ -214,7 +216,7 @@ class EsEmbeddingLookup(nn.Cell):
             self.filter_freq = 1
             self.default_key_or_value = 1
             self.default_key = 0
-            self.default_value = -1.0
+            self.default_value = 1.0
 
         self.global_step = 1
         if es_padding_key is not None:
@@ -561,12 +563,12 @@ class ESEmbeddingSmallTableLookup(nn.Cell):
         """
         hash_key_shape = ids_list.shape
         if self.rank_size > 1 and (hash_key_shape[0] is not None):
-            hash_key = self.allgather(ids_list)
+            hash_key = ops.stop_gradient(self.allgather(ids_list))
             non_hash_key = self.embedding_feature_mapping_v2(self.name, hash_key, [1], [1])
             recovery_matrix = []
             for i in range(hash_key_shape[0]):
                 recovery_matrix.append(self.rank_id * hash_key_shape[0] + i)
-            local_non_hash_keys = self.gather(non_hash_key, recovery_matrix)
+            local_non_hash_keys = self.gather(non_hash_key, Tensor(recovery_matrix), 0)
         else:
             hash_key = ids_list
             local_non_hash_keys = self.embedding_feature_mapping_v2(self.name, hash_key, [1], [1])

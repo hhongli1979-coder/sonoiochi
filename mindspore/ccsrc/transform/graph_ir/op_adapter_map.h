@@ -24,6 +24,7 @@
 
 namespace mindspore {
 namespace transform {
+constexpr const char kNameApplyRotaryPosEmb[] = "ApplyRotaryPosEmb";
 constexpr const char kNameCustomOp[] = "Custom";
 constexpr const char kNameConst[] = "Const";
 constexpr const char kNameParam[] = "parameter";
@@ -39,7 +40,7 @@ constexpr const char kNameBroadcastToD[] = "BroadcastToD";
 constexpr const char kNameBlackmanWindow[] = "BlackmanWindow";
 constexpr const char kNameBartlettWindow[] = "BartlettWindow";
 constexpr const char kNameAllgather[] = "AllGather";
-constexpr const char kNameAllToAllv[] = "AllToAllv";
+constexpr const char kNameAlltoAllVGE[] = "AlltoAllVGE";
 constexpr const char kNameCollectiveScatter[] = "CollectiveScatter";
 constexpr const char kNameCollectiveGather[] = "CollectiveGather";
 constexpr const char kNameReduceScatter[] = "ReduceScatter";
@@ -344,6 +345,7 @@ constexpr const char kNameLARSUpdate[] = "LARSUpdate";
 constexpr const char kNameRound[] = "Round";
 constexpr const char kNamePrint[] = "Print";
 constexpr const char kNameTensorDump[] = "TensorDump";
+constexpr const char kNameTensorReport[] = "TensorReport";
 constexpr const char kNameStringFormat[] = "StringFormat";
 constexpr const char kNameApplyFtrl[] = "ApplyFtrl";
 constexpr const char kNameDiag[] = "Diag";
@@ -471,6 +473,7 @@ constexpr const char kNameUpdateState[] = "UpdateState";
 constexpr const char kNameTransData[] = "TransData";
 constexpr const char kNameWhere[] = "Where";
 constexpr const char kNameSelectV2[] = "SelectV2";
+constexpr const char kNameSearchSorted[] = "SearchSorted";
 constexpr const char kNameAsStrided[] = "AsStrided";
 constexpr const char kNameViewCopy[] = "ViewCopy";
 constexpr const char kNameSend[] = "Send";
@@ -541,7 +544,6 @@ constexpr const char kNameMatmulReduceScatter[] = "MatmulReduceScatter";
 constexpr const char kNameAllGatherMatmul[] = "AllGatherMatmul";
 constexpr const char kNameGroupedMatmul[] = "GroupedMatmul";
 constexpr const char kNameMoeFinalizeRouting[] = "MoeFinalizeRouting";
-constexpr const char kSilentCheck[] = "SilentCheck";
 constexpr const char kNameUniformCandidateSampler[] = "UniformCandidateSampler";
 constexpr const char kNameAllFinite[] = "AllFinite";
 constexpr const char kNameInitPartitionMap[] = "InitPartitionMap";

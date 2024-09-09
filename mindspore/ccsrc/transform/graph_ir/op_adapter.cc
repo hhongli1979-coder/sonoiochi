@@ -18,11 +18,13 @@
 #include <algorithm>
 #include <map>
 #include <string>
+#include <vector>
 #include <unordered_set>
 #include "utils/check_convert_utils.h"
 #include "op_proto/inc/split_combination_ops.h"
 #include "graph/operator_factory.h"
 #include "include/common/utils/convert_utils.h"
+#include "include/common/utils/utils.h"
 #include "utils/anf_utils.h"
 #include "include/common/utils/anfalgo.h"
 
@@ -180,10 +182,20 @@ Status OpAdapterImpl::GenerateCustomOpInputMap(const CusOperatorPtr &op, const P
   }
 
   auto input_names = GetValue<const std::vector<std::string>>(value);
+  auto optional_name_value = prim->GetAttr(kAttrOptionalInputNames);
+  std::vector<std::string> optional_names = {};
+  if (optional_name_value != nullptr) {
+    optional_names = GetValue<const std::vector<std::string>>(optional_name_value);
+  }
+  MS_LOG(INFO) << "optional input: " << optional_names;
   for (size_t i = 0; i < input_names.size(); ++i) {
     // input_map begin form 1
     input_map[i + 1] = input_names[i];
-    op->CustomInputRegister(input_names[i]);
+    if (find(optional_names.begin(), optional_names.end(), input_names[i]) != optional_names.end()) {
+      op->CustomOptionalInputRegister(input_names[i]);
+    } else {
+      op->CustomInputRegister(input_names[i]);
+    }
   }
 
   if (cus_input_map_->find(op_type) == cus_input_map_->end()) {
@@ -671,6 +683,7 @@ Status OpAdapterImpl::UpdateMultiOutputDesc(const OperatorPtr &op, const abstrac
 
 std::shared_ptr<GeTensorDesc> OpAdapterImpl::CreateNodeDesc(const AnfNodePtr &node, const std::string &format) const {
   MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(node->Type());
   TypeId me_type = node->Type()->type_id();
   if (kObjectTypeTensorType == me_type) {
     me_type = dyn_cast<TensorType>(node->Type())->element()->type_id();
@@ -815,14 +828,19 @@ void OpAdapterImpl::updateOutputDesc(const OperatorPtr &op, const abstract::Base
   updateInputDesc(op, node);
 }
 
-int OpAdapterImpl::setAttr(const OperatorPtr &op, const std::string &attr_key, const ValuePtr &attr_value) {
+int OpAdapterImpl::setAttr(const OperatorPtr &op, const std::string &attr_key, const ValuePtr &attr_value,
+                           bool is_ref) {
   auto it = attr_map_.find(attr_key);
   if (it != attr_map_.end()) {
     // switch case for each avalilable attribute type
     MS_LOG(DEBUG) << "Op: " << op->GetName() << ", set attr: " << attr_key << "(" << it->second.name
                   << "), value: " << attr_value->ToString();
     adpt_->AddAttrToDrawGraph(attr_key + std::string("=") + attr_value->ToString());
-    it->second.set_attr(op, attr_value);
+    if (is_ref) {
+      it->second.set_attr_with_ref(op, attr_value);
+    } else {
+      it->second.set_attr(op, attr_value);
+    }
     return 0;
   }
   return static_cast<int>(NOT_FOUND);

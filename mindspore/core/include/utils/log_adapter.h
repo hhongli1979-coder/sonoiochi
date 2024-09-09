@@ -41,7 +41,7 @@
 
 // NOTICE: when relative path of 'log_adapter.h' changed, macro 'LOG_HDR_FILE_REL_PATH' must be changed
 #ifndef LOG_HDR_FILE_REL_PATH
-#define LOG_HDR_FILE_REL_PATH "mindspore/core/utils/log_adapter.h"
+#define LOG_HDR_FILE_REL_PATH "mindspore/core/include/utils/log_adapter.h"
 #endif
 // Get start index of file relative path in __FILE__
 static constexpr size_t GetRelPathPos() noexcept {
@@ -84,6 +84,8 @@ enum ExceptionType {
   NotImplementedError,
   IndentationError,
   RuntimeWarning,
+  UCEError,
+  ForceStopError,
 };
 
 static const inline std::map<std::string, ExceptionType> exception_types_map = {
@@ -108,7 +110,9 @@ static const inline std::map<std::string, ExceptionType> exception_types_map = {
   {"RuntimeError", RuntimeError},
   {"NotImplementedError", NotImplementedError},
   {"IndentationError", IndentationError},
-  {"RuntimeWarning", RuntimeWarning}};
+  {"RuntimeWarning", RuntimeWarning},
+  {"UCEError", UCEError},
+  {"ForceStopError", ForceStopError}};
 
 static inline std::string SupportedExceptionsToString() {
   std::ostringstream oss;
@@ -198,7 +202,7 @@ enum SubModuleId : int {
   SM_API,                // MindAPI
   SM_SYMBOLIC_SHAPE,     // symbolic shape
   SM_GRAPH_KERNEL,       // graph kernel fusion
-  SM_MINDIO,             // mindio tpp
+  SM_LLM_BOOST,          // llm boost
   NUM_SUBMODUES,         // number of submodules
 };
 
@@ -208,17 +212,24 @@ enum SubModuleId : int {
 
 constexpr int COMPONENT_START = 10000;  // vlog start level for component
 constexpr int COMPONENT_RANGE = 100;    // number for levels allocated for each component
-#define NUM_ALIGN(val, base) (((val) + (base)-1) / (base) * (base))
+// clang-format off
+#define NUM_ALIGN(val, base) (((val) + (base) - 1) / (base) * (base))
+// clang-format on
 
 // VLOG level definition and group
 enum VLogLevel : int {
   VL_INVALID = 0,  // invalid vlog level
   VL_FLOW = 1,     // start of end to end flow related log level
 
-  VL_CORE = COMPONENT_START + (SM_CORE - 1) * COMPONENT_RANGE,                            // 0. core
-  VL_ANALYZER = COMPONENT_START + (SM_ANALYZER - 1) * COMPONENT_RANGE,                    // 1. static analyzer
-  VL_COMMON = COMPONENT_START + (SM_COMMON - 1) * COMPONENT_RANGE,                        // 2. common
-  VL_DEBUG = COMPONENT_START + (SM_DEBUG - 1) * COMPONENT_RANGE,                          // 3. debug
+  VL_CORE = COMPONENT_START + (SM_CORE - 1) * COMPONENT_RANGE,          // 0. core
+  VL_ANALYZER = COMPONENT_START + (SM_ANALYZER - 1) * COMPONENT_RANGE,  // 1. static analyzer
+  VL_COMMON = COMPONENT_START + (SM_COMMON - 1) * COMPONENT_RANGE,      // 2. common
+
+  VL_DEBUG = COMPONENT_START + (SM_DEBUG - 1) * COMPONENT_RANGE,  // 3. debug
+  VL_PRINT_DUMP_V0 = VL_DEBUG,                                    // verbose level0 for print and tensordump, etc.
+  VL_PRINT_DUMP_V1,                                               // verbose level1 for print and tensordump, etc.
+  VL_DUMP,                                                        // tag is 10302, for O0/O1 device statistic dump.
+
   VL_OFFLINE_DEBUG = COMPONENT_START + (SM_OFFLINE_DEBUG - 1) * COMPONENT_RANGE,          // 4. offline debug
   VL_DEVICE = COMPONENT_START + (SM_DEVICE - 1) * COMPONENT_RANGE,                        // 5. device
   VL_GE_ADPT = COMPONENT_START + (SM_GE_ADPT - 1) * COMPONENT_RANGE,                      // 6. ge adapter
@@ -252,10 +263,12 @@ enum VLogLevel : int {
   VL_API = COMPONENT_START + (SM_API - 1) * COMPONENT_RANGE,                        // 31. MindAPI
   VL_SYMBOLIC_SHAPE = COMPONENT_START + (SM_SYMBOLIC_SHAPE - 1) * COMPONENT_RANGE,  // 32. symbolic shape
   VL_GRAPH_KERNEL = COMPONENT_START + (SM_GRAPH_KERNEL - 1) * COMPONENT_RANGE,      // 33. graph kernel fusion
+  VL_LLM_BOOST = COMPONENT_START + (SM_LLM_BOOST - 1) * COMPONENT_RANGE,            // 34. llm boost
 
   VL_USER_CUSTOM = NUM_ALIGN(COMPONENT_START + (NUM_SUBMODUES - 1) * COMPONENT_RANGE,
                              COMPONENT_START),  // start of user defined vlog level
-  VL_DISP_VLOG_TAGS = VL_USER_CUSTOM            // print already used vlog tags
+  VL_DISP_VLOG_TAGS = VL_USER_CUSTOM,           // print already used vlog tags
+  VL_CUSTOM_OP                                  // index 20001
 };
 
 /// \brief Get sub-module name by the module id.

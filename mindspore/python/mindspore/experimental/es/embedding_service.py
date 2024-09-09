@@ -243,17 +243,23 @@ class EmbeddingService:
             max_feature_count (int): The count of keys when look up for PS.
             initializer (Initializer): The initialization strategy for the PS embedding, default is ``Uniform``.
             embedding_type (str): The embedding type, configurable parameters ["PS", "data_parallel"],
-                "PS" means initializing PS embedding, "data_parallel" means initializing data_parallel embedding.
+                ``"PS"`` means initializing PS embedding, ``"data_parallel"`` means initializing data_parallel
+                embedding, and default is ``"PS"``.
             ev_option (EmbeddingVariableOption): Properties of the PS embedding,
                 is a EmbeddingVariableOption obj which returned by embedding_variable_option function.
+                Default is ``None``.
             multihot_lens (int): The param only use when allow_merge is enabled, and not support now.
+                Default is ``None``.
             optimizer (str): The type of optimizer in the train mode for PS embedding,
-                cannot be shared among each PS embedding, and currently only Adam, Ftrl, SGD and RMSProp are supported.
-            allow_merge (bool): Whether to enable merge data_parallel embeddings, currently only be False.
+                cannot be shared among each PS embedding, and currently only ``"Adam"``, ``"Ftrl"``, ``"SGD"`` and
+                ``"RMSProp"`` are supported, and default is ``None``.
+            allow_merge (bool): Whether to enable merge data_parallel embeddings, currently only be False,
+                and default is ``False``.
             optimizer_param (float): The "initialize accumulator value" param of optimizer which configured by user,
-                representing the init value of moment accumulator.
+                representing the init value of moment accumulator, and default is ``None``.
             mode (str): Run mode, configurable parameters ["train", "predict", "export"],
-                "train" means train mode, "predict" means predict mode, "export" mean export mode.
+                ``"train"`` means train mode, ``"predict"`` means predict mode, ``"export"`` mean export mode,
+                and default is ``"train"``.
 
         Returns:
             - data_parallel embedding - a dict that contain data_parallel embedding information.
@@ -338,8 +344,8 @@ class EmbeddingService:
 
         Args:
             padding_key (int): The value for padding key, must be a genuine and legal hash key.
-            mask (bool): Whether to update padding key. If set to false, it will not be updated.
-            mask_zero (bool): Whether to update padding key when key is 0.
+            mask (bool): Whether to update padding key. If set to false, it will not be updated. Default is ``True``.
+            mask_zero (bool): Whether to update padding key when key is 0. Default is ``False``.
 
         Returns:
             PaddingParamsOption object.
@@ -361,7 +367,8 @@ class EmbeddingService:
 
         Args:
             completion_key (int): The value for completion key.
-            mask (bool): Whether to update completion key. If set to false, it will not be updated.
+            mask (bool): Whether to update completion key. If set to false, it will not be updated,
+                and default is ``True``.
 
         Returns:
             CompletionKeyOption object.
@@ -389,9 +396,9 @@ class EmbeddingService:
         Args:
             filter_freq (int): The frequency threshold value for feature admission.
             default_key (int): The key that number of occurrences does not reach the threshold,
-                return value of default key as the corresponding value when look up embedding.
+                return value of default key as the corresponding value when look up embedding, and default is ``None``.
             default_value (int/float): The key that number of occurrences does not reach the threshold,
-                return default value which length value is embedding dim.
+                return default value which length value is embedding dim, and default is ``None``.
 
         Returns:
             CounterFilter object.
@@ -452,13 +459,13 @@ class EmbeddingService:
         Set variable option for PS embedding.
 
         Args:
-            filter_option (CounterFilter): The option of counter filter.
-            padding_option (PaddingParamsOption): The option of padding key.
-            evict_option (EvictOption): The option evict.
-            completion_option (CompletionKeyOption): The option of completion key.
-            storage_option (None): Reserved option, currently not supported.
-            feature_freezing_option (None): Reserved option, currently not supported.
-            communication_option (None): Reserved option, currently not supported.
+            filter_option (CounterFilter): The option of counter filter. Default is ``None``.
+            padding_option (PaddingParamsOption): The option of padding key. Default is ``None``.
+            evict_option (EvictOption): The option evict. Default is ``None``.
+            completion_option (CompletionKeyOption): The option of completion key. Default is ``None``.
+            storage_option (None): Reserved option, currently not supported. Default is ``None``.
+            feature_freezing_option (None): Reserved option, currently not supported. Default is ``None``.
+            communication_option (None): Reserved option, currently not supported. Default is ``None``.
 
         Returns:
             EmbeddingVariableOption object, used as the ev_option parameter for embedding_init.
@@ -496,7 +503,7 @@ class EmbeddingService:
             Need to call embedding_variable_option to set evict_option for each PS embedding before export.
 
         Args:
-            file_path (str): The path to export embedding ckpt, and the last character cannot be '/'.
+            file_path (str): The path to export embedding ckpt, and the last character cannot be ``"/"``.
             trainable_var (list[parameter]): The list of data_parallel embedding parameter.
 
         Returns:
@@ -524,8 +531,6 @@ class EmbeddingService:
                 index += 1
                 feature_mapping_export_list.append(feature_mapping_export)
 
-            print("data_parallel embedding: ", file_path, len(self._small_table_variable_list),
-                  self._ps_table_count, flush=True)
             if self._ps_table_count == 0:
                 return feature_mapping_export_list
 
@@ -547,14 +552,13 @@ class EmbeddingService:
             This function can only be executed by rank 0.
 
         Args:
-            file_path (str): The path to export embedding table, and the last character cannot be '/'.
+            file_path (str): The path to export embedding table, and the last character cannot be ``"/"``.
             trainable_var (list[parameter]): The list of data_parallel embedding parameter.
 
         Returns:
             The output of EmbeddingTableExport operator and data_parallel embedding export result.
         """
         embedding_dim_list = []
-        steps_to_live_list = []
         feature_mapping_export_list = []
         if self._small_table_variable_list:
             small_table_var = []
@@ -573,11 +577,10 @@ class EmbeddingService:
                 feature_mapping_export = embedding_feature_mapping_export_layer()
                 index += 1
                 feature_mapping_export_list.append(feature_mapping_export)
-            print("data_parallel embedding: ", file_path, len(self._small_table_variable_list),
-                  self._ps_table_count, flush=True)
+
             if self._ps_table_count == 0:
                 return feature_mapping_export_list
-
+        steps_to_live_list = []
         for table_id in self._ps_table_id_list:
             embedding_dim_list.append(self._table_to_embedding_dim.get(table_id))
             steps_to_live_list.append(self._table_id_to_steps_to_live.get(table_id, 0))
@@ -595,7 +598,7 @@ class EmbeddingService:
             This function can only be executed by rank 0.
 
         Args:
-            file_path (str): The path to incremental export embedding table, and the last character cannot be '/'.
+            file_path (str): The path to incremental export embedding table, and the last character cannot be ``"/"``.
 
         Returns:
             The output of EmbeddingTableExport op.
@@ -618,7 +621,7 @@ class EmbeddingService:
         Import embedding and ckpt file from file path.
 
         Args:
-            file_path (str): The path to import embedding and ckpt, and the last character cannot be '/'.
+            file_path (str): The path to import embedding and ckpt, and the last character cannot be ``"/"``.
 
         Returns:
             The output of EmbeddingComputeVarImport operator and data_parallel embedding import result.
@@ -631,8 +634,6 @@ class EmbeddingService:
             for i in range(len(self._small_table_variable_list)):
                 small_table_name = self._small_table_variable_list[i]
                 small_table_embedding_dim = self._small_table_variable_dim_list[i]
-                print("start do ckpt import, embedding feature mapping import for: ", small_table_name,
-                      small_table_embedding_dim, flush=True)
                 embedding_feature_mapping_import = ESEmbeddingFeatureMappingImport(file_path, small_table_name,
                                                                                    small_table_embedding_dim)
                 feature_mapping_insert = embedding_feature_mapping_import()
@@ -655,7 +656,7 @@ class EmbeddingService:
         Import embedding file from file path.
 
         Args:
-            file_path (str): The path to import embedding table, and the last character cannot be '/'.
+            file_path (str): The path to import embedding table, and the last character cannot be ``"/"``.
 
         Returns:
             The output of EmbeddingTableImport operator and data_parallel embedding import result.
@@ -667,8 +668,6 @@ class EmbeddingService:
             for i in range(len(self._small_table_variable_list)):
                 small_table_name = self._small_table_variable_list[i]
                 small_table_embedding_dim = self._small_table_variable_dim_list[i]
-                print("start do table import, embedding feature mapping import for: ", small_table_name,
-                      small_table_embedding_dim, flush=True)
                 embedding_feature_mapping_import = ESEmbeddingFeatureMappingImport(file_path, small_table_name,
                                                                                    small_table_embedding_dim)
                 feature_mapping_insert = embedding_feature_mapping_import()
@@ -842,8 +841,6 @@ class EmbeddingService:
         Create variable for data_parallel embedding when not merge data_parallel embedding.
         """
         for user_table_info in self.user_defined_table_infos:
-            print("data_parallel embedding, init parameter: ", user_table_info['name'], user_table_info['initializer'],
-                  user_table_info['max_vocabulary_size'], user_table_info['embedding_dim'], flush=True)
             self._small_table_to_variable[user_table_info['name']] = Parameter(
                 ms_initializer(user_table_info['initializer'],
                                shape=[user_table_info['max_vocabulary_size'] + 1, user_table_info['embedding_dim']],
