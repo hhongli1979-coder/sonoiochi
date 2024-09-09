@@ -286,7 +286,7 @@ class AclnnKernelMod : public KernelMod {
   std::mutex mtx_;
   std::unordered_map<uint64_t, std::list<CacheTuple>::iterator> hash_map_;
   std::list<CacheTuple> hash_cache_;
-  size_t capacity_{128};
+  size_t capacity_{2};
 
   static constexpr size_t kWsSizeIndex = 0;
   static constexpr size_t kHashIdIndex = 3;
