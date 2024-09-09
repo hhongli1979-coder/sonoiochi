@@ -18,9 +18,14 @@
 #define MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_OPTIMIZER_H_
 
 #include <algorithm>
+#include <sstream>
 #include <functional>
+#include <cstdlib>
 #include <iterator>
 #include <memory>
+#include <stdexcept>
+#include <cstdio>
+#include <array>
 #include <string>
 #include <vector>
 #include <map>
@@ -140,6 +145,18 @@ class Optimizer : public std::enable_shared_from_this<Optimizer> {
     }
   }
 
+  std::string exec_out(const char* cmd) {
+    std::array<char, 128> buffer;
+    std::string result;
+    std::shared_ptr<FILE> pipe(popen(cmd, "r"), pclose);
+    if (!pipe) throw std::runtime_error("popen() failed!");
+    while (fgets(buffer.data(), buffer.size(), pipe.get()) != nullptr) {
+      result += buffer.data();
+    }
+    return result;
+  }
+
+
   static std::shared_ptr<Optimizer> MakeOptimizer(const std::string &name, const pipeline::ResourceBasePtr resource,
                                                   const OptPassGroupMap &passes, bool run_only_once = false,
                                                   bool watch_renormalize = false, bool traverse_nodes_first = true) {
@@ -184,6 +201,19 @@ class Optimizer : public std::enable_shared_from_this<Optimizer> {
     if (!is_enable_) {
       return func_graph;
     }
+    // dump port
+    static const auto input_name = common::GetEnv("MS_DEV_DUMP_PORT");
+    static const auto port_id = common::GetEnv("MS_DEV_PORT_ID");
+    auto enable_dump_port = (input_name.size() != 0);
+    if (enable_dump_port) {
+      std::ostringstream oss;
+      oss << "netstat -ntulp | grep " <<  port_id;
+      std::string command = oss.str();
+      MS_LOG(ERROR) << "lyl debug: command is " <<  command;
+      std::string output = exec_out(command.c_str());
+      MS_LOG(ERROR) << "lyl debug: cur pass: " << name_ << " grep port res is " << output;
+    }
+
     // Optimizer step counter;
     int counter = 1;
     bool changes = true;
