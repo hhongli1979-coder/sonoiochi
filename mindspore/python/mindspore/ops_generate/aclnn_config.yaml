@@ -328,3 +328,4 @@ HistcExt: 'aclnnHistc'
 
 # 679
 Swiglu: 'aclnnSwiGlu'
+SwigluGrad: 'aclnnSwiGluGrad'

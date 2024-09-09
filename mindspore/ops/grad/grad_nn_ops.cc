@@ -1704,11 +1704,11 @@ REG_BPROP_BUILDER("SeLUExt").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
 });
 
 REG_BPROP_BUILDER("Swiglu").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
-  
-  auto out = ib->GetInput(kIndex2);
+  auto input_x = ib->GetInput(kIndex0);
+  auto dim = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex3);
-  auto dx = ib->Emit("SwigluGrad", {dout, out});
-  return {dx};
+  auto dx = ib->Emit("SwigluGrad", {dout, input_x, dim});
+  return {dx, ib->OutZeros(dim)};
 });
 
 

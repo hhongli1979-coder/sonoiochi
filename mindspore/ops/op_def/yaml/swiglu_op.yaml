@@ -7,7 +7,7 @@ swiglu:
         dtype: int
         default: -1
   returns:
-    output0:
+    output:
       dtype: tensor
   dispatch:
     enable: True

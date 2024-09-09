@@ -22,11 +22,8 @@ from tests.st.utils import test_utils
 from tests.mark_utils import arg_mark
 from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
 
-# tests/st/ops/ascend/test_internal_ops/test_swiglu.py
-
 def generate_random_input(shape, dtype):
     return np.random.randn(*shape).astype(dtype)
-
 
 def generate_expect_forward_output(input_np, dim):
     in_np_0, in_np_1 = np.split(input_np, 2, axis=dim)
@@ -36,28 +33,34 @@ def generate_expect_forward_output(input_np, dim):
     expected *= input_1_cast
     return expected
 
-
-def generate_expect_backward_output(x):
-    alpha = 1.67326324
-    scale = 1.05070098
-    return np.where(x >= 0, scale, scale * alpha * np.exp(x))
-
+def generate_expect_backward_output(input_np, dim):
+    def sigmoid(x):
+        return 1 / (1 + np.exp(-x))
+    in_np_0, in_np_1 = np.split(input_np, 2, axis=dim)
+    input_0_cast = in_np_0.astype(np.float32)
+    input_1_cast = in_np_1.astype(np.float32)
+    swish_input_0 = input_0_cast / (1 + np.exp(-input_0_cast))
+    sigmoid_input_0 = sigmoid(input_0_cast)
+    dSwish_input_0 = sigmoid_input_0 + input_0_cast * sigmoid_input_0 * (1 - sigmoid_input_0)
+    d_in_np_0 = dSwish_input_0 * input_1_cast
+    d_in_np_1 = swish_input_0
+    return np.concatenate([d_in_np_0, d_in_np_1], axis=dim)
 
 @test_utils.run_with_cell
 def swiglu_forward_func(x, dim):
     return swiglu(x, dim)
 
-
 @test_utils.run_with_cell
-def swiglu_backward_func(x):
-    return ms.grad(swiglu_forward_func, (0))(x)
+def swiglu_backward_func(x, dim):
+    return ms.grad(swiglu_forward_func, (0))(x, dim)
 
 
 @arg_mark(plat_marks=['platform_ascend910b'],
           level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+@pytest.mark.parametrize('dim', [0, 2, -1])
 @test_utils.run_test_with_On
-def test_ops_swiglu_normal(context_mode):
+def test_ops_swiglu_normal(context_mode, dim):
     """
     Feature: pyboost function.
     Description: test function swiglu forward and backward.
@@ -66,24 +69,25 @@ def test_ops_swiglu_normal(context_mode):
     ms.set_context(jit_level='O0')
     ms.context.set_context(mode=context_mode)
     # forward
-    dim = 2
-    x_np = generate_random_input((2, 3, 4), np.float32)
+    dim = dim
+    x_np = generate_random_input((2, 3, 4, 6), np.float32)
     x_ms = Tensor(x_np, mindspore.float32)
     out_ms = swiglu_forward_func(x_ms, dim)
     out_expect = generate_expect_forward_output(x_np, dim)
     np.testing.assert_allclose(out_ms.asnumpy(), out_expect, atol=1e-4, rtol=1e-4)
 
     # backward
-    output_b = swiglu_backward_func(ms.Tensor(x))
-    expect_b = generate_expect_backward_output(x)
-    np.testing.assert_allclose(output_b.asnumpy(), expect_b, rtol=1e-3)
+    out_grad_ms = swiglu_backward_func(x_ms, dim)
+    out_grad_expect = generate_expect_backward_output(x_np, dim)
+    np.testing.assert_allclose(out_grad_ms.asnumpy(), out_grad_expect, atol=1e-4, rtol=1e-4)
 
 
 @arg_mark(plat_marks=['platform_ascend910b'],
           level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+@pytest.mark.parametrize('dim', [2])
 @test_utils.run_test_with_On
-def test_ops_swiglu_bfloat16(context_mode):
+def test_ops_swiglu_bfloat16(context_mode, dim):
     """
     Feature: pyboost function.
     Description: test function swiglu vmap feature.
@@ -91,10 +95,19 @@ def test_ops_swiglu_bfloat16(context_mode):
     """
     ms.set_context(jit_level='O0')
     ms.context.set_context(mode=context_mode)
-    x = generate_random_input((2, 3, 4), np.float32)
-    output = swiglu_vmap_func(ms.Tensor(x))
-    expect = generate_expect_forward_output(x)
-    np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
+    # forward
+    np.random.seed(4312)
+    dim = dim
+    x_np = generate_random_input((2, 3, 4), np.float32)
+    x_ms = Tensor(x_np, mindspore.bfloat16)
+    out_ms = swiglu_forward_func(x_ms, dim).float()
+    out_expect = generate_expect_forward_output(x_np, dim)
+    np.testing.assert_allclose(out_ms.asnumpy(), out_expect, atol=5e-3, rtol=5e-3)
+
+    # backward
+    out_grad_ms = swiglu_backward_func(x_ms, dim).float()
+    out_grad_expect = generate_expect_backward_output(x_np, dim)
+    np.testing.assert_allclose(out_grad_ms.asnumpy(), out_grad_expect, atol=5e-3, rtol=5e-3)
 
 
 @arg_mark(plat_marks=['platform_ascend910b'],
@@ -105,6 +118,8 @@ def test_ops_swiglu_dynamic_shape():
     Description: test function swiglu with dynamic shape and dynamic rank.
     Expectation: return the correct value.
     """
-    x1 = generate_random_input((2, 3, 4), np.float32)
-    x2 = generate_random_input((4, 5), np.float32)
-    TEST_OP(swiglu_forward_func, [[ms.Tensor(x1)], [ms.Tensor(x2)]], 'swiglu_ext', disable_mode=['GRAPH_MODE'])
+    x1 = generate_random_input((2, 8, 4), np.float32)
+    dim1 = 1
+    x2 = generate_random_input((4, 5, 7, 9), np.float32)
+    dim2 = 0
+    TEST_OP(swiglu_forward_func, [[ms.Tensor(x1), dim1], [ms.Tensor(x2), dim2]], 'swiglu', disable_mode=['GRAPH_MODE'])
