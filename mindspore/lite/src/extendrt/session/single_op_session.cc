@@ -647,6 +647,7 @@ void SingleOpInferSession::AscendFinalize() {
 }
 
 Status SingleOpInferSession::Finalize() {
+  MS_LOG(INFO) << "SingleOpInferSession finalize";
   SingleOpInferSession::AscendFinalize();
   return kSuccess;
 }
