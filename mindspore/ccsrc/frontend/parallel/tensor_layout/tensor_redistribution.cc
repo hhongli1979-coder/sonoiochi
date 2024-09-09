@@ -560,6 +560,13 @@ void TensorRedistribution::CreateAssembledDynamicMapping(const CNodePtr &cur_cno
   if (pre_cnode->isa<CNode>() && IsSomePrimitiveList(pre_cnode->cast<CNodePtr>(), multi_output_op)) {
     shape_root = cur_cnode->input(redistribution_index);
     MS_LOG(INFO) << "Change shape_root to " << shape_root->fullname_with_scope();
+  } else if (pre_cnode->isa<CNode>() && pre_cnode->has_user_data<OperatorInfo>()) {
+    OperatorInfoPtr op_info = pre_cnode->user_data<OperatorInfo>();
+    Shapes output_shapes = op_info->outputs_shape();
+    if (output_shapes.size() > 1) {
+      shape_root = cur_cnode->input(redistribution_index);
+      MS_LOG(INFO) << "Change shape_root to " << shape_root->fullname_with_scope();
+    }
   }
 
   ReplacementMemo from_layout_memo = this->from_dims_replace_memo_;
