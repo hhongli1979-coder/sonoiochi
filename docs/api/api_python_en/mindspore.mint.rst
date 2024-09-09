@@ -39,6 +39,7 @@ Indexing, Slicing, Joining, Mutating Operations
     :template: classtemplate.rst
 
     mindspore.mint.cat
+    mindpsore.mint.concat
     mindspore.mint.gather
     mindspore.mint.index_select
     mindspore.mint.masked_select

@@ -39,6 +39,7 @@ Tensor
     :template: classtemplate.rst
 
     mindspore.mint.cat
+    mindspore.mint.concat
     mindspore.mint.gather
     mindspore.mint.index_select
     mindspore.mint.masked_select
