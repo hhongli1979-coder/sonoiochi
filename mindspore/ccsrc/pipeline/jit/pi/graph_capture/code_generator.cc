@@ -713,8 +713,8 @@ py::object CodeBreakGenerator::MakeCapturedCode(std::vector<std::unique_ptr<Inst
   code_gen.SetGlobals(GetGlobals());
   code_gen.Init();
   code_gen.AddInstrs(std::move(load_oper));
-  code_gen.Build();
-  code_gen.GenReturn();
+//  code_gen.Build();
+//  code_gen.GenReturn();
 
   unsigned flags = co_->co_flags & ~(CO_VARARGS | CO_VARKEYWORDS);
   code_gen.SetArgsInfo(argc, 0);

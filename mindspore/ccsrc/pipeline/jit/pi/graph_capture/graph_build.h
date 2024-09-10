@@ -335,7 +335,7 @@ class MindGraphBuilder : public GraphBuilder {
  public:
   explicit MindGraphBuilder(const PyFrameWrapper &f);
   MindGraphBuilder(GraphBuilder *r, GraphBuilder *p, PyCodeObject *co, PyObject *globals)
-      : GraphBuilder(r, p, co, globals) {
+      : GraphBuilder(r, p, co, globals), side_effect_outputs_() {
     std::vector<std::string> comments;
     auto location = co ? std::make_shared<Location>(py::cast<std::string>(co->co_filename), co->co_firstlineno, 0,
                                                     co->co_firstlineno, 0, "", std::move(comments))
@@ -352,7 +352,7 @@ class MindGraphBuilder : public GraphBuilder {
                  StopTraceReason *stop_reason);
   void FGAddNodeWithAst(CallNode *call_node, const py::object &callable_info, const std::vector<ValueNode *> &args,
                         StopTraceReason *stop_reason);
-  void FGAddOutput(bool is_top_graph);
+  bool FGAddOutput(bool is_top_graph);
   StopTraceReason BuildSubGraph(CallNode *call_node, int depth, const py::object &func,
                                 const GraphBuilderPtr &subgraph) override;
   py::object ResolveCallable(CallNode *call_node, StopTraceReason *stop_reason) override;
@@ -389,12 +389,13 @@ class MindGraphBuilder : public GraphBuilder {
   py::object HandleConstantFoldFunc(const std::vector<py::object> &args, CallNode *call_node,
                                     StopTraceReason *stop_reason);
 
+  bool HandleSubGraphOutput(const AbstractWrapperPtr &output, const MindGraphBuilderPtr &subgraph_builder,
+                            CallNode *call_node);
+
   AbstractWrapperPtr HandleGetShapeOfDynamicLengthTensor(const AbstractWrapperPtr &abstract_wrapper);
   std::pair<bool, std::vector<py::object>> GetConstantInputsObject(CallNode *call_node);
   py::object GetPyObject(ValueNode *node);
 
-  mindspore::FuncGraphBuilderPtr fg_builder_{nullptr};
-  std::string co_name_;
   AbstractWrapperPtr HandleMultiOp(const Instr &instr, const std::vector<ValueNode *> &p, bool is_compare);
   AbstractWrapperPtr HandleBuildOp(const Instr &instr, const std::vector<ValueNode *> &p);
   AbstractWrapperPtr HandleBuildStringOp(const PrimitivePtr &primitive, const AbstractWrapperPtrList &inputs_wrapper);
@@ -408,6 +409,10 @@ class MindGraphBuilder : public GraphBuilder {
   void HandleCustomBProp(const FuncGraphPtr &graph, const py::object &obj) const;
   bool ConvertClassType(const py::object &callable_info, CallNode *call_node, StopTraceReason *stop_reason);
   std::pair<bool, py::object> ConvertBuiltInMethodOrFunction(const py::object &callable_info) const;
+
+  mindspore::FuncGraphBuilderPtr fg_builder_{nullptr};
+  std::string co_name_;
+  std::vector<ValueNode *> side_effect_outputs_;
 };
 }  // namespace pijit
 }  // namespace mindspore
