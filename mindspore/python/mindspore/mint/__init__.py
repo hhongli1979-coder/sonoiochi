@@ -60,7 +60,7 @@ from mindspore.ops.function.math_func import cross
 # 10
 from mindspore.ops.function.math_func import ne
 # 11
-
+from mindspore.ops.function.array_func import unsqueeze
 # 12
 from mindspore.ops.function.array_func import repeat_interleave_ext as repeat_interleave
 # 13
@@ -1164,7 +1164,7 @@ __all__ = [
     # 10
     'ne',
     # 11
-
+    'unsqueeze',
     # 12
     "repeat_interleave",
     # 13
