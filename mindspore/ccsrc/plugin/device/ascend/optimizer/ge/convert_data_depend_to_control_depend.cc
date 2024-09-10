@@ -18,6 +18,7 @@
 #include <vector>
 #include <memory>
 #include "mindspore/ops/op_def/framework_ops.h"
+#include "mindspore/ops/op_def/nn_ops.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/transform/graph_ir/utils.h"
@@ -34,10 +35,22 @@ const AnfNodePtr ConvertDataDependToControlDepend::Process(const FuncGraphPtr &f
   MS_EXCEPTION_IF_NULL(node);
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
+  const PrimitiveSet no_convert_set = {prim::kPrimInitDataSetQueue,
+                                       prim::kPrimCustom,
+                                       prim::kPrimInitPartitionMap,
+                                       prim::kPrimInitEmbeddingHashmap,
+                                       prim::kPrimEmbeddingTableImport,
+                                       prim::kPrimEmbeddingComputeVarExport,
+                                       prim::kPrimEmbeddingComputeVarImport,
+                                       prim::kPrimEmbeddingTableExport,
+                                       prim::kPrimEmbeddingTableEvict,
+                                       prim::kPrimEmbeddingFeatureMappingExport,
+                                       prim::kPrimEmbeddingFeatureMappingInsert};
   if (common::AnfAlgo::HasNodeAttr(kDataToControl, cnode) || !AnfUtils::IsRealKernel(node) ||
-      IsPrimitiveCNode(node, prim::kPrimInitDataSetQueue)) {
+      IsOneOfPrimitiveCNode(node, no_convert_set)) {
     return nullptr;
   }
+
   auto adapter = transform::FindAdapter(node, True);
   if (adapter == nullptr || !adapter->getOutputMap().empty() || !adapter->getDynOutputMap().empty()) {
     return nullptr;
