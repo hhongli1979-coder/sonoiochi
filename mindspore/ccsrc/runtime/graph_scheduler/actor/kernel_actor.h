@@ -128,6 +128,8 @@ class KernelActor : public DebugAwareActor {
     skip_launch_shape_related_op_ = skip_launch_shape_related_op;
   }
 
+  std::vector<DeviceTensor *> GetOutputDeviceTensors() { return output_device_tensors_; }
+
  protected:
   void Init() override;
   void Run(OpContext<DeviceTensor> *const context) override;
