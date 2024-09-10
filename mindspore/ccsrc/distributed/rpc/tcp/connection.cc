@@ -16,6 +16,14 @@
 
 #include "distributed/rpc/tcp/connection.h"
 
+#include <thread>
+#include <condition_variable>
+#include <mutex>
+#include <vector>
+#include <queue>
+#include <functional>
+#include <unordered_map>
+
 #include <memory>
 #include <utility>
 
@@ -31,6 +39,94 @@ static size_t kPrintCount = 0;
 static std::mutex kPrintCountMutex;
 const size_t kPrintCountInterval = 1000;
 const int kPrintTimeInterval = 50000;
+
+struct Worker {
+  std::queue<std::function<void()>> task_queue_;
+  std::mutex mtx_;
+  std::condition_variable cv_;
+  bool stop_{false};
+
+  void AddTask(std::function<void()> task) {
+    std::unique_lock<std::mutex> ul(mtx_);
+    if (stop_) {
+      return;
+    }
+    task_queue_.emplace(task);
+    cv_.notify_one();
+  }
+
+  void Stop() {
+    std::unique_lock<std::mutex> ul(mtx_);
+    stop_ = true;
+    cv_.notify_one();
+  }
+
+  void Run() {
+    for (;;) {
+      std::function<void()> task;
+      {
+        std::unique_lock<std::mutex> ul(mtx_);
+        cv_.wait(ul, [this]() { return stop_ || !task_queue_.empty(); });
+        if (stop_) {
+          if (task_queue_.empty()) {
+            return;
+          }
+        }
+        if (task_queue_.empty()) {
+          continue;
+        }
+        task = std::move(task_queue_.front());
+        task_queue_.pop();
+      }
+      if (task) task();
+    }
+  }
+};
+using WorkerPtr = std::shared_ptr<Worker>;
+
+class ThreadPool {
+ public:
+  explicit ThreadPool(size_t threadNum) : stop_(false) {
+    threads_.resize(threadNum);
+    for (size_t i = 0; i < threadNum; ++i) {
+      workers_.emplace_back(std::make_shared<Worker>());
+      threads_[i] = std::thread([this, i]() { workers_[i]->Run(); });
+    }
+  }
+
+  ~ThreadPool() {
+    for (auto &worker : workers_) {
+      worker->Stop();
+    }
+    for (size_t i = 0; i < threads_.size(); ++i) threads_[i].join();
+  }
+
+  void Submit(std::function<void()> &&task, void *key) {
+    size_t index = GetIndex(key);
+    workers_[index]->AddTask(task);
+  }
+
+  size_t GetIndex(void *key) {
+    std::unique_lock<std::mutex> lock(mutex_);
+    auto iter = mapping_.find(key);
+    if (iter != mapping_.end()) {
+      return iter->second;
+    }
+    mapping_[key] = count_++ % workers_.size();
+    return mapping_[key];
+  }
+
+ private:
+  bool stop_;
+  std::vector<WorkerPtr> workers_;
+  std::vector<std::thread> threads_;
+
+  std::unordered_map<void *, size_t> mapping_;
+  std::mutex mutex_;
+  size_t count_{0};
+};
+
+ThreadPool gPool(48);
 
 // Handle socket events like read/write.
 void SocketEventHandler(int fd, uint32_t events, void *context) {
