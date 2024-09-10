@@ -19,16 +19,17 @@
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "mindspore/ccsrc/include/common/utils/utils.h"
+#include "op_def/auto_generate/gen_ops_name.h"
 
 namespace mindspore {
 namespace ops {
 TypePtr RandLikeExtFuncImpl::InferType(const PrimitivePtr &primitive,
                                        const std::vector<AbstractBasePtr> &input_args) const {
   auto prim_name = primitive->name();
-  auto dtype_type = input_args[kInputIndex3]->GetType();
+  auto dtype_type = input_args[dtype_idx_]->GetType();
   TypePtr output_type;
   if (!dtype_type->isa<TypeNone>()) {
-    auto dtype_ptr = input_args[kInputIndex3]->GetValue();
+    auto dtype_ptr = input_args[dtype_idx_]->GetValue();
     if (!dtype_ptr->isa<Int64Imm>()) {
       MS_EXCEPTION(TypeError) << "For '" << prim_name
                               << "', 'dtype' must be a TypeId, but got an invalid type: " << dtype_ptr->ToString()
@@ -39,8 +40,10 @@ TypePtr RandLikeExtFuncImpl::InferType(const PrimitivePtr &primitive,
   } else {
     output_type = input_args[kIndex0]->GetType();
   }
-  CheckAndConvertUtils::CheckTypeValid("dtype", output_type, {kFloat16, kFloat32, kFloat64, kBFloat16},
-                                       primitive->name());
+  if (prim_name != kNameRandIntLike) {
+    CheckAndConvertUtils::CheckTypeValid("dtype", output_type, {kFloat16, kFloat32, kFloat64, kBFloat16},
+                                        primitive->name());
+  }
   return output_type;
 }
 }  // namespace ops
