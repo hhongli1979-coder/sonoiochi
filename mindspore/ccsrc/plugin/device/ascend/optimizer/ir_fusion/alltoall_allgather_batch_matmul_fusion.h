@@ -22,6 +22,8 @@
 
 namespace mindspore {
 namespace opt {
+using AnfNodeIndex = std::pair<AnfNodePtr, int>;
+using AnfNodeIndexList = std::vector<AnfNodeIndex>;
 class AllToAllAllGatherBatchMatMulFusion : public NodePass {
  public:
   explicit AllToAllAllGatherBatchMatMulFusion(const std::string &name = "alltoall_allgather_batch_matmul_fusion")
@@ -34,20 +36,29 @@ class AllToAllAllGatherBatchMatMulFusion : public NodePass {
   }
 
  private:
-  void ClearAttr();
+  void InitAttr();
   CNodePtr PreProcessAndCreateAllToAllAllGatherBatchMatMulCNode(const FuncGraphPtr func_graph, bool output_y2_flag,
                                                                 bool output_y3_flag);
-  bool InferInputDimAndSplitConcatDimByAllToAllCNode();
-  bool InferXShardTypeAndAllGatherLastCNodeByAllGatherCNode();
+  void SetOutputTypeAndShapeForAllToAllAllGatherBatchMatMul(const AnfNodePtr &alltoall_allgather_batch_matmul_node,
+                                                            bool output_y2_flag, bool output_y3_flag);
+  void InferInputDimByAllToAllCNode();
+  bool IsValidAllToAll(const AnfNodePtr &node);
+  void ReplaceGraph(const FuncGraphPtr &func_graph, const CNodePtr &fusion_cnode,
+                    const AnfNodeIndexList &allgather_last_node_other_users,
+                    const AnfNodeIndexList &bias_add_other_users, bool output_y2_flag, bool output_y3_flag);
 
+  CNodePtr reshape_before_batch_matmul_cnode_;
+  CNodePtr first_concat_user_cnode_;
   CNodePtr alltoall_cnode_;
   CNodePtr allgather_cnode_;
   CNodePtr batch_matmul_cnode_;
   CNodePtr bias_add_cnode_;
   CNodePtr act_cnode_;
   CNodePtr allgather_last_cnode_;
+  CNodePtr last_cnode_;
   bool with_bias_add_;
   bool with_act_calc_;
+  bool is_grad_;
   int64_t allgather_gather_dim_;
   int64_t split_dim_;
   int64_t concat_dim_;
