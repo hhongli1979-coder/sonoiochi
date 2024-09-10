@@ -31,6 +31,14 @@ int ScatterNDBinaryCPUKernel::Prepare() {
   return ReSize();
 }
 
+/**
+ * ScatterND equation is like follows:
+ *
+ *    output = np.copy(input)
+ *    update_indices = indices.shape[:-1]
+ *    for idx in np.ndindex(update_indices):
+ *        output[indices[idx]] = updates[idx]
+ */
 int ScatterNDBinaryCPUKernel::ReSize() {
   auto input = in_tensors_.at(kScatterUpdateInputIndex);
   auto indices = in_tensors_.at(kScatterIndicesIndex);
@@ -59,7 +67,7 @@ int ScatterNDBinaryCPUKernel::ReSize() {
     }
   }
 
-  // calculate unit_size
+  // calculate unit size
   param_->unit_size = 1;
   for (int i = indices_rank - 1; i < update_rank; i++) {
     param_->unit_size *= update_shape.at(i);
@@ -90,7 +98,13 @@ int ScatterNDBinaryCPUKernel::ReSize() {
     for (int i = 0; i < param_->num_unit; i++) {
       int tmp_stride = 0;
       for (int j = 0; j < indices_unit_rank; j++) {
-        tmp_stride += indices_data[i * indices_unit_rank + j] * out_strides.at(j) * param_->unit_size;
+        int index = indices_data[i * indices_unit_rank + j];
+        if ((index < -input_shape[j]) || (index >= input_shape[j])) {
+          MS_LOG(ERROR) << "illegal index: " << index << ", should in [" << -input_shape[j] << ", " << input_shape[j]
+                        << ")";
+          return RET_ERROR;
+        }
+        tmp_stride += index * out_strides.at(j) * param_->unit_size;
       }
       output_unit_offsets_.push_back(tmp_stride);
     }
@@ -99,6 +113,12 @@ int ScatterNDBinaryCPUKernel::ReSize() {
     for (int i = 0; i < param_->num_unit; i++) {
       int tmp_stride = 0;
       for (int j = 0; j < indices_unit_rank; j++) {
+        int64_t index = indices_data[i * indices_unit_rank + j];
+        if ((index < -input_shape[j]) || (index >= input_shape[j])) {
+          MS_LOG(ERROR) << "illegal index: " << index << ", should in [" << -input_shape[j] << ", " << input_shape[j]
+                        << ")";
+          return RET_ERROR;
+        }
         tmp_stride += indices_data[i * indices_unit_rank + j] * out_strides.at(j) * param_->unit_size;
       }
       output_unit_offsets_.push_back(tmp_stride);
