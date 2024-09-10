@@ -274,7 +274,7 @@ CNodePtr AllToAllAllGatherBatchMatMulFusion::PreProcessAndCreateAllToAllAllGathe
     auto m = origin_weight_size / (expert_size_ / ep_world_size_ * tp_world_size_ * hidden_size_);
     expect_weight_shape = {expert_size_ / ep_world_size_, tp_world_size_ * hidden_size_, m};
   } else {
-    auto m = origin_weight_size / (expert_size_ / ep_world_size_ * hidden_size_);
+//    auto m = origin_weight_size / (expert_size_ / ep_world_size_ * hidden_size_);
     expect_weight_shape = {expert_size_ / ep_world_size_, hidden_size_, -1};
   }
   if (transpose_weight) {
