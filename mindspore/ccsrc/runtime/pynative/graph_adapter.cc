@@ -330,10 +330,12 @@ void GraphAdapter::UpdateForwardOutputInBpropGraph(const KernelGraphPtr &graph,
     MS_EXCEPTION_IF_NULL(tensor);
 
     auto device_address = HandleAddressForHeterogeneous(tensor, value_node, device_context);
-    device_address = std::dynamic_pointer_cast<device::DeviceAddress>(
-      kernel::pyboost::PyBoostUtils::ContiguousByDeviceAddress(device_address));
-    runtime::DeviceAddressUtils::CreateKernelTensor(device_address, tensor);
     tensor->set_device_address(device_address);
+    auto contiguous_tensor = kernel::pyboost::PyBoostUtils::ContiguousByTensor(tensor);
+    // Automatic differentiation finished.Set DeviceAddress was allowed.
+    device_address = std::static_pointer_cast<device::DeviceAddress>(contiguous_tensor->device_address());
+    tensor->set_device_address(contiguous_tensor->device_address());
+    runtime::DeviceAddressUtils::CreateKernelTensor(device_address, tensor);
     auto front_node = AnfAlgo::FetchFrontNodeByBackendNode(value_node, *graph);
     MS_EXCEPTION_IF_NULL(front_node);
     MS_EXCEPTION_IF_NULL(device_address);
