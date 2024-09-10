@@ -53,11 +53,13 @@ py::function TestParser::GetPythonFunction(std::string function) {
 TEST_F(TestParser, TestParseApi) {
   // Test null fn
   py::function fn_null;
+  MS_LOG(ERROR) << "test parse_python_code";
   FuncGraphPtr func_graph = ParsePythonCode(fn_null);
   ASSERT_TRUE(nullptr == func_graph);
 
   // Test parse api
   GetPythonFunction("test_f");
+  MS_LOG(ERROR) << "test parse_python_code";
   func_graph = ParsePythonCode(fn);
   ASSERT_TRUE(nullptr != func_graph);
 }
@@ -92,34 +94,35 @@ TEST_F(TestParser, TestParseAst) {
 TEST_F(TestParser, TestParseGraphSuccess) {
   GetPythonFunction("test_f");
   // parse fn to graph
+  MS_LOG(ERROR) << "test parse_python_code";
   FuncGraphPtr func_graph = ParsePythonCode(fn);
   ASSERT_TRUE(nullptr != func_graph);
 }
 
 TEST_F(TestParser, TestParseGraphIf) {
   GetPythonFunction("test_if");
-
+  MS_LOG(ERROR) << "test parse_python_code";
   FuncGraphPtr ret_val = ParsePythonCode(fn);
   ASSERT_TRUE(nullptr != ret_val);
 }
 
 TEST_F(TestParser, TestParseGraphIfExp) {
   GetPythonFunction("test_ifexp");
-
+  MS_LOG(ERROR) << "test parse_python_code";
   FuncGraphPtr ret_val = ParsePythonCode(fn);
   ASSERT_TRUE(nullptr != ret_val);
 }
 
 TEST_F(TestParser, TestParseGraphIfNested) {
   GetPythonFunction("test_if_nested");
-
+  MS_LOG(ERROR) << "test parse_python_code";
   FuncGraphPtr ret_val = ParsePythonCode(fn);
   ASSERT_TRUE(nullptr != ret_val);
 }
 
 TEST_F(TestParser, TestParseWhile) {
   GetPythonFunction("test_while");
-
+  MS_LOG(ERROR) << "test parse_python_code";
   FuncGraphPtr ret_val = ParsePythonCode(fn);
   ASSERT_TRUE(nullptr != ret_val);
 }
@@ -127,6 +130,7 @@ TEST_F(TestParser, TestParseWhile) {
 TEST_F(TestParser, TestParseGraphNum) {
   FuncGraphPtr ret_val;
   GetPythonFunction("testDoNum");
+  MS_LOG(ERROR) << "test parse_python_code";
   ret_val = ParsePythonCode(fn);
   ASSERT_TRUE(nullptr != ret_val);
 }
@@ -134,6 +138,7 @@ TEST_F(TestParser, TestParseGraphNum) {
 TEST_F(TestParser, TestParseGraphStr) {
   FuncGraphPtr ret_val;
   GetPythonFunction("testDoStr");
+  MS_LOG(ERROR) << "test parse_python_code";
   ret_val = ParsePythonCode(fn);
   ASSERT_TRUE(nullptr != ret_val);
 }
@@ -141,16 +146,18 @@ TEST_F(TestParser, TestParseGraphStr) {
 TEST_F(TestParser, TestParseGraphNamedConst) {
   FuncGraphPtr ret_val;
   GetPythonFunction("testDoNamedConstTrue");
+  MS_LOG(ERROR) << "test parse_python_code";
   ret_val = ParsePythonCode(fn);
   ASSERT_TRUE(nullptr != ret_val);
   GetPythonFunction("testDoNamedConstFalse");
+  MS_LOG(ERROR) << "test parse_python_code";
   ret_val = ParsePythonCode(fn);
   ASSERT_TRUE(nullptr != ret_val);
 }
 
 TEST_F(TestParser, TestParseGraphForStatement) {
   GetPythonFunction("test_for");
-
+  MS_LOG(ERROR) << "test parse_python_code";
   FuncGraphPtr func_graph = ParsePythonCode(fn);
   ASSERT_TRUE(nullptr != func_graph);
 
@@ -165,141 +172,147 @@ TEST_F(TestParser, TestParseGraphForStatement) {
 
 TEST_F(TestParser, TestParseGraphCompareExprLt) {
   GetPythonFunction("test_compare_lt");
-
+  MS_LOG(ERROR) << "test parse_python_code";
   FuncGraphPtr ret_val = ParsePythonCode(fn);
   ASSERT_TRUE(nullptr != ret_val);
 }
 
 TEST_F(TestParser, TestParseGraphCompareExprGt) {
   GetPythonFunction("test_compare_gt");
-
+  MS_LOG(ERROR) << "test parse_python_code";
   FuncGraphPtr ret_val = ParsePythonCode(fn);
   ASSERT_TRUE(nullptr != ret_val);
 }
 
 TEST_F(TestParser, TestParseGraphCompareExprLe) {
   GetPythonFunction("test_compare_le");
+  MS_LOG(ERROR) << "test parse_python_code";
   FuncGraphPtr ret_val = ParsePythonCode(fn);
   ASSERT_TRUE(nullptr != ret_val);
 }
 
 TEST_F(TestParser, TestParseGraphCompareExprNe) {
   GetPythonFunction("test_compare_ne");
+  MS_LOG(ERROR) << "test parse_python_code";
   FuncGraphPtr ret_val = ParsePythonCode(fn);
   ASSERT_TRUE(nullptr != ret_val);
 }
 
 TEST_F(TestParser, TestParseGraphCompareExprGe) {
   GetPythonFunction("test_compare_ge");
+  MS_LOG(ERROR) << "test parse_python_code";
   FuncGraphPtr ret_val = ParsePythonCode(fn);
   ASSERT_TRUE(nullptr != ret_val);
 }
 
 TEST_F(TestParser, TestParseGraphCompareExprEq) {
   GetPythonFunction("test_compare_eq");
+  MS_LOG(ERROR) << "test parse_python_code";
   FuncGraphPtr ret_val = ParsePythonCode(fn);
   ASSERT_TRUE(nullptr != ret_val);
 }
 
 TEST_F(TestParser, TestParseGraphBoolOpTwoAnd) {
   GetPythonFunction("test_boolop_two_and");
-
+  MS_LOG(ERROR) << "test parse_python_code";
   FuncGraphPtr ret_val = ParsePythonCode(fn);
   ASSERT_TRUE(nullptr != ret_val);
 }
 
 TEST_F(TestParser, TestParseGraphBoolOpThreeAnd) {
   GetPythonFunction("test_boolop_three_and");
+  MS_LOG(ERROR) << "test parse_python_code";
   FuncGraphPtr ret_val = ParsePythonCode(fn);
   ASSERT_TRUE(nullptr != ret_val);
 }
 
 TEST_F(TestParser, TestParseGraphBoolOpTwoOr) {
   GetPythonFunction("test_boolop_two_or");
+  MS_LOG(ERROR) << "test parse_python_code";
   FuncGraphPtr ret_val = ParsePythonCode(fn);
   ASSERT_TRUE(nullptr != ret_val);
 }
 
 TEST_F(TestParser, TestParseGraphBoolOpThreeOr) {
   GetPythonFunction("test_boolop_three_or");
-
+  MS_LOG(ERROR) << "test parse_python_code";
   FuncGraphPtr ret_val = ParsePythonCode(fn);
   ASSERT_TRUE(nullptr != ret_val);
 }
 
 TEST_F(TestParser, TestParseGraphBoolOpMixAndOr) {
   GetPythonFunction("test_boolop_mix_and_or");
-
+  MS_LOG(ERROR) << "test parse_python_code";
   FuncGraphPtr ret_val = ParsePythonCode(fn);
   ASSERT_TRUE(nullptr != ret_val);
 }
 
 TEST_F(TestParser, TestParseGraphLambda) {
   GetPythonFunction("test_lambda");
-
+  MS_LOG(ERROR) << "test parse_python_code";
   FuncGraphPtr ret_val = ParsePythonCode(fn);
   ASSERT_TRUE(nullptr != ret_val);
 }
 
 TEST_F(TestParser, TestParseGraphFuncDef) {
   GetPythonFunction("test_funcdef");
-
+  MS_LOG(ERROR) << "test parse_python_code";
   FuncGraphPtr ret_val = ParsePythonCode(fn);
   ASSERT_TRUE(nullptr != ret_val);
 }
 
 TEST_F(TestParser, TestParseGraphSimpleClosure) {
   GetPythonFunction("test_simple_closure");
-
+  MS_LOG(ERROR) << "test parse_python_code";
   FuncGraphPtr ret_val = ParsePythonCode(fn);
   ASSERT_TRUE(nullptr != ret_val);
 }
 
 TEST_F(TestParser, TestParseGraphTestTuple) {
   GetPythonFunction("test_tuple_fn");
-
+  MS_LOG(ERROR) << "test parse_python_code";
   FuncGraphPtr ret_val = ParsePythonCode(fn);
   ASSERT_TRUE(nullptr != ret_val);
 }
 
 TEST_F(TestParser, TestParseGraphTupleAssign) {
   GetPythonFunction("test_assign_tuple");
-
+  MS_LOG(ERROR) << "test parse_python_code";
   FuncGraphPtr ret_val = ParsePythonCode(fn);
   ASSERT_TRUE(nullptr != ret_val);
 }
 
 TEST_F(TestParser, TestParseGraphTestList) {
   GetPythonFunction("test_list_fn");
-
+  MS_LOG(ERROR) << "test parse_python_code";
   FuncGraphPtr ret_val = ParsePythonCode(fn);
   ASSERT_TRUE(nullptr != ret_val);
 }
 
 TEST_F(TestParser, TestParseGraphUnaryOp) {
   GetPythonFunction("test_unary");
-
+  MS_LOG(ERROR) << "test parse_python_code";
   FuncGraphPtr ret_val = ParsePythonCode(fn);
   ASSERT_TRUE(nullptr != ret_val);
 }
 
 TEST_F(TestParser, TestParseGraphAguassign) {
   GetPythonFunction("test_augassign");
-
+  MS_LOG(ERROR) << "test parse_python_code";
   FuncGraphPtr ret_val = ParsePythonCode(fn);
   ASSERT_TRUE(nullptr != ret_val);
 }
 
 TEST_F(TestParser, TestParseSystemFunction) {
   GetPythonFunction("test_sys_call");
-
+  MS_LOG(ERROR) << "test parse_python_code";
   FuncGraphPtr ret_val = ParsePythonCode(fn);
   ASSERT_TRUE(nullptr != ret_val);
 }
 
 TEST_F(TestParser, TestParseGraphBoolNot) {
   GetPythonFunction("test_bool_not");
-
+  MS_LOG(ERROR) << "test parse_python_code";
   FuncGraphPtr ret_val = ParsePythonCode(fn);
   ASSERT_TRUE(nullptr != ret_val);
 
@@ -331,7 +344,7 @@ TEST_F(TestParser, TestCallPythonFnUseTupleParamete) {
 
 TEST_F(TestParser, TestParseGraphSubscriptSetitem) {
   GetPythonFunction("test_subscript_setitem");
-
+  MS_LOG(ERROR) << "test parse_python_code";
   FuncGraphPtr ret_val = ParsePythonCode(fn);
   ASSERT_TRUE(nullptr != ret_val);
 
@@ -342,7 +355,7 @@ TEST_F(TestParser, TestParseGraphSubscriptSetitem) {
 
 TEST_F(TestParser, TestParseGraphDict) {
   GetPythonFunction("test_dict");
-
+  MS_LOG(ERROR) << "test parse_python_code";
   FuncGraphPtr ret_val = ParsePythonCode(fn);
   ASSERT_TRUE(nullptr != ret_val);
 
@@ -353,7 +366,7 @@ TEST_F(TestParser, TestParseGraphDict) {
 
 TEST_F(TestParser, TestParseGraphCallVargs) {
   GetPythonFunction("test_call_variable");
-
+  MS_LOG(ERROR) << "test parse_python_code";
   FuncGraphPtr ret_val = ParsePythonCode(fn);
   ASSERT_TRUE(nullptr != ret_val);
 
@@ -364,8 +377,8 @@ TEST_F(TestParser, TestParseGraphCallVargs) {
 
 TEST_F(TestParser, TestParserUndefinedVar) {
   py::function fn_ = python_adapter::GetPyFn("gtest_input.pipeline.parse.parser_test", "test_parse_undefined_var");
-
   // parse undefined var
+  MS_LOG(ERROR) << "test parse_python_code";
   EXPECT_THROW({ ParsePythonCode(fn_); }, std::runtime_error);
 }
 }  // namespace parse

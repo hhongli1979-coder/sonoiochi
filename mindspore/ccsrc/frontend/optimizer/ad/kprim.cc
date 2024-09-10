@@ -84,6 +84,7 @@ FuncGraphPtr GetBprop(const PrimitivePtr &prim, const pipeline::ResourceBasePtr 
     MS_LOG(DEBUG) << "Fail to find bprop function for " << prim_name << ". fn: " << py::str(fn);
     return nullptr;
   }
+  MS_LOG(ERROR) << "test parse_python_code";
   func_graph = parse::ParsePythonCode(fn);
   if (func_graph == nullptr) {
     MS_LOG(ERROR) << "Fail to parse bprop function for " << prim_name << ".";
@@ -123,6 +124,7 @@ FuncGraphPtr KPrim::GetFprop(const PrimitivePtr &prim) const {
   static const std::string ad_module = "mindspore.ops._grad_experimental.grad_implementations";
   std::string func_name = "_fprop_" + prim->name();
   py::function fn = python_adapter::GetPyFn(ad_module, func_name);
+  MS_LOG(ERROR) << "test parse_python_code";
   auto func_graph = parse::ParsePythonCode(fn);
   MS_EXCEPTION_IF_NULL(func_graph);
   return BasicClone(func_graph);

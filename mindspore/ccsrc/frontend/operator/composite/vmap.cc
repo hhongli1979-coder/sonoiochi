@@ -61,6 +61,7 @@ void GenerateFuncGraphAllNone(const FuncGraphPtr &fg, const AnfNodePtr &prim, in
 
   auto prim_output_cnode = fg->NewCNode(prim_output_cnode_inputs);
   const py::function bind_all_none_fn = python_adapter::GetPyFn(kVmapFunctionModelName, "vmap_bind_all_none");
+  MS_LOG(ERROR) << "test parse_python_code";
   auto bind_all_none_fg = parse::ParsePythonCode(bind_all_none_fn);
   MS_EXCEPTION_IF_NULL(bind_all_none_fg);
   auto bind_all_none_cnode = fg->NewCNode({NewValueNode(bind_all_none_fg), prim_output_cnode});
@@ -126,6 +127,7 @@ CNodePtr VmapMatchOutAxis::GenerateFuncGraphInnerSingleElement(
   std::vector<AnfNodePtr> out_cnode_inputs;
   if (inputs_abstract_elements_end->isa<abstract::AbstractNone>()) {
     const py::function broadcast_by_axis = python_adapter::GetPyFn(kVmapFunctionModelName, "_broadcast_by_axis");
+    MS_LOG(ERROR) << "test parse_python_code";
     auto broadcast_by_axis_fg = parse::ParsePythonCode(broadcast_by_axis);
     MS_EXCEPTION_IF_NULL(broadcast_by_axis_fg);
     (void)out_cnode_inputs.emplace_back(NewValueNode(broadcast_by_axis_fg));
@@ -139,6 +141,7 @@ CNodePtr VmapMatchOutAxis::GenerateFuncGraphInnerSingleElement(
     (void)dim_cnode_inputs.emplace_back(NewValueNode(static_cast<int64_t>(1)));
     auto dim_cnode = fg_->NewCNode(dim_cnode_inputs);
     const py::function move_axis = python_adapter::GetPyFn(kNumpyModelName, "moveaxis");
+    MS_LOG(ERROR) << "test parse_python_code";
     auto move_axis_fg = parse::ParsePythonCode(move_axis);
     MS_EXCEPTION_IF_NULL(move_axis_fg);
     (void)out_cnode_inputs.emplace_back(NewValueNode(move_axis_fg));
@@ -229,6 +232,7 @@ CNodePtr VmapMatchOutAxis::GenerateFuncGraphInnerAllTuple(const AnfNodePtr &inpu
       CNodePtr out_cnode = nullptr;
       if (src_abstract->isa<abstract::AbstractNone>() && !dst_abstract->isa<abstract::AbstractNone>()) {
         const py::function broadcast_by_axis = python_adapter::GetPyFn(kVmapFunctionModelName, "_broadcast_by_axis");
+        MS_LOG(ERROR) << "test parse_python_code";
         auto broadcast_by_axis_fg = parse::ParsePythonCode(broadcast_by_axis);
         MS_EXCEPTION_IF_NULL(broadcast_by_axis_fg);
         out_cnode = fg_->NewCNode({NewValueNode(broadcast_by_axis_fg), val_cnode, dst_cnode, axis_size});
@@ -238,6 +242,7 @@ CNodePtr VmapMatchOutAxis::GenerateFuncGraphInnerAllTuple(const AnfNodePtr &inpu
         out_cnode = val_cnode;
       } else {
         const py::function move_axis = python_adapter::GetPyFn(kNumpyModelName, "moveaxis");
+        MS_LOG(ERROR) << "test parse_python_code";
         auto move_axis_fg = parse::ParsePythonCode(move_axis);
         MS_EXCEPTION_IF_NULL(move_axis_fg);
         out_cnode = fg_->NewCNode({NewValueNode(move_axis_fg), val_cnode, src_cnode, dst_cnode});
@@ -425,6 +430,7 @@ CNodeInpusList VmapGeneralRule::ConstructMapInput(const InputsAbstractList &unfo
       AnfNodePtr dim_cnode =
         fg_->NewCNode({NewValueNode(prim::kPrimTupleGetItem), cur_arg_node, NewValueNode(kDimIndex)});
       const py::function unstack_fn = python_adapter::GetPyFn(kVmapFunctionModelName, "vmap_unstack");
+      MS_LOG(ERROR) << "test parse_python_code";
       auto unstack_fg_ = parse::ParsePythonCode(unstack_fn);
       MS_EXCEPTION_IF_NULL(unstack_fg_);
       auto out_cnode = fg_->NewCNode({NewValueNode(unstack_fg_), dim_cnode, val_cnode});
@@ -540,6 +546,7 @@ FuncGraphPtr VmapGeneralRule::GenerateFuncGraph(const AbstractBasePtrList &args_
   auto output_cnode = fg_->NewCNode(output_cnode_inputs);
   const py::function vmap_general_output_process_fn =
     python_adapter::GetPyFn(kVmapFunctionModelName, "vmap_general_output_process");
+  MS_LOG(ERROR) << "test parse_python_code";
   auto vmap_general_output_process_fg_ = parse::ParsePythonCode(vmap_general_output_process_fn);
   MS_EXCEPTION_IF_NULL(vmap_general_output_process_fg_);
   auto vmap_general_output = fg_->NewCNode({NewValueNode(vmap_general_output_process_fg_), output_cnode});

@@ -38,7 +38,7 @@ void TestParserPrimitive::TearDown() {}
 
 TEST_F(TestParserPrimitive, TestParserOpsMethod1) {
   py::function fn_ = python_adapter::GetPyFn("gtest_input.pipeline.parse.parse_primitive", "test_ops_f1");
-
+  MS_LOG(ERROR) << "test parse_python_code";
   FuncGraphPtr func_graph = ParsePythonCode(fn_);
   ASSERT_TRUE(nullptr != func_graph);
 
@@ -53,7 +53,7 @@ TEST_F(TestParserPrimitive, TestParserOpsMethod1) {
 
 TEST_F(TestParserPrimitive, TestParserOpsMethod2) {
   py::function fn_ = python_adapter::GetPyFn("gtest_input.pipeline.parse.parse_primitive", "test_ops_f2");
-
+  MS_LOG(ERROR) << "test parse_python_code";
   FuncGraphPtr func_graph = ParsePythonCode(fn_);
   ASSERT_TRUE(nullptr != func_graph);
 
@@ -71,6 +71,7 @@ TEST_F(TestParserPrimitive, TestParsePrimitive) {
 #if 0  // Segmentation fault
   py::object obj_ = python_adapter::CallPyFn("gtest_input.pipeline.parse.parse_primitive", "test_primitive_obj");
   Parser::InitParserEnvironment(obj_);
+  MS_LOG(ERROR) << "test parse_python_code";
   FuncGraphPtr func_graph = ParsePythonCode(obj_);
   ASSERT_TRUE(nullptr != func_graph);
 

@@ -2175,6 +2175,7 @@ FuncGraphPtr HasNext::GenerateFuncGraph(const AbstractBasePtrList &args_abs_list
   const std::string module = "mindspore._extends.parse.standard_method";
   const std::string func_name = "ms_hasnext";
   py::function fn = python_adapter::GetPyFn(module, func_name);
+  MS_LOG(ERROR) << "test parse_python_code";
   auto prim_func = parse::ParsePythonCode(fn);
   auto ret = fg->NewCNode({NewValueNode(prim_func), input});
   fg->set_output(ret);
@@ -2199,6 +2200,7 @@ FuncGraphPtr Next::GenerateFuncGraph(const AbstractBasePtrList &args_abs_list) {
   const std::string module = "mindspore._extends.parse.standard_method";
   const std::string func_name = input_abs->isa<abstract::AbstractDictionary>() ? "dict_next" : "ms_next";
   py::function fn = python_adapter::GetPyFn(module, func_name);
+  MS_LOG(ERROR) << "test parse_python_code";
   auto prim_func = parse::ParsePythonCode(fn);
   auto ret = fg->NewCNode({NewValueNode(prim_func), input});
   fg->set_output(ret);
@@ -2239,6 +2241,7 @@ FuncGraphPtr TupleFunc::GenerateFuncGraph(const AbstractBasePtrList &args_abs_li
   const std::string module = "mindspore._extends.parse.standard_method";
   const std::string func_name = "tuple_func";
   py::function fn = python_adapter::GetPyFn(module, func_name);
+  MS_LOG(ERROR) << "test parse_python_code";
   auto prim_func = parse::ParsePythonCode(fn);
   auto ret = fg->NewCNode({NewValueNode(prim_func), input});
   fg->set_output(ret);
@@ -2279,6 +2282,7 @@ FuncGraphPtr ListFunc::GenerateFuncGraph(const AbstractBasePtrList &args_abs_lis
   const std::string module = "mindspore._extends.parse.standard_method";
   const std::string func_name = "list_func";
   py::function fn = python_adapter::GetPyFn(module, func_name);
+  MS_LOG(ERROR) << "test parse_python_code";
   auto prim_func = parse::ParsePythonCode(fn);
   auto ret = fg->NewCNode({NewValueNode(prim_func), input});
   fg->set_output(ret);

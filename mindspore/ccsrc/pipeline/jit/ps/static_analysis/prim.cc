@@ -1849,6 +1849,7 @@ EvalResultPtr GenerateFuncGraphForOverriddenMethod(AnfNodePtr node, const ValueP
   }
   {
     MS_LOG_TRY_CATCH_SCOPE;
+    MS_LOG(ERROR) << "test parse_python_code";
     inner_fg = parse::ParsePythonCode(overridden_method);
   }
   MS_EXCEPTION_IF_NULL(out_conf);
@@ -2179,6 +2180,7 @@ EvalResultPtr TransPropertyToFunc(const AnfNodeConfigPtr &out_conf, py::object p
     MS_LOG(ERROR) << property_net_obj << " has no attribute " << item_name;
   }
   py::object property_func_fget = property_func.attr(py::str("fget"));
+  MS_LOG(ERROR) << "test parse_python_code";
   auto inner_fg = parse::ParsePythonCode(property_func_fget);
   auto eng = out_conf->engine();
   MS_EXCEPTION_IF_NULL(eng);
@@ -2972,6 +2974,7 @@ EvalResultPtr ConstexprEvaluator::EvalPrim(const AnalysisEnginePtr &engine, cons
     if (values.empty()) {
       MS_LOG(EXCEPTION) << "Can not get origin function from constexpr.";
     }
+    MS_LOG(ERROR) << "test parse_python_code";
     auto inner_val = parse::ParsePythonCode(values[0]);
     MS_EXCEPTION_IF_NULL(inner_val);
     auto inner_fg = dyn_cast<FuncGraph>(inner_val);
