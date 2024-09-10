@@ -554,6 +554,8 @@ constexpr const char kNameEmbeddingComputeVarExport[] = "EmbeddingComputeVarExpo
 constexpr const char kNameEmbeddingComputeVarImport[] = "EmbeddingComputeVarImport";
 constexpr const char kNameEmbeddingTableExport[] = "EmbeddingTableExport";
 constexpr const char kNameFakeRemoteLookupUniqued[] = "FakeRemoteLookupUniqued";
+constexpr const char kNameAlltoAllAllGatherBatchMatmul[] = "AlltoAllAllGatherBatchMatmul";
+constexpr const char kNameBatchMatmulReduceScatterAlltoAll[] = "BatchMatmulReduceScatterAlltoAll";
 
 class OpAdapterDesc;
 
