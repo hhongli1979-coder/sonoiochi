@@ -815,6 +815,9 @@ extern "C" JNIEXPORT void JNICALL Java_com_mindspore_Model_free(JNIEnv *env, job
       return;
     }
     auto *lite_model_ptr = static_cast<mindspore::Model *>(pointer);
+#if defined(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE) || defined(MSLITE_ENABLE_CLOUD_INFERENCE)
+    lite_model_ptr->Finalize();
+#endif
     delete (lite_model_ptr);
   } else {
     std::shared_ptr<mindspore::Model> *model_shared_ptr =
@@ -823,6 +826,9 @@ extern "C" JNIEXPORT void JNICALL Java_com_mindspore_Model_free(JNIEnv *env, job
       MS_LOG(ERROR) << "Model shared pointer from java is nullptr";
       return;
     }
+#if defined(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE) || defined(MSLITE_ENABLE_CLOUD_INFERENCE)
+    model_shared_ptr->Finalize();
+#endif
     delete model_shared_ptr;
   }
 }
