@@ -47,6 +47,8 @@ class AutoGrad {
   // Update top cell output, record last_node
   virtual void UpdateOutputNodeOfTopCell(const ValuePtr &sens_out) {}
 
+  virtual VariablePtr SafeGetVariableImpl(const tensor::BaseTensorPtr &tensor) { return nullptr; }
+
   // Store grad meta grad info
   MetaGradInfoList &param_meta_grad_info() { return param_meta_grad_info_; }
 
