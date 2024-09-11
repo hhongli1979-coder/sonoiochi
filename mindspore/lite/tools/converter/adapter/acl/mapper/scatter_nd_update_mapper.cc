@@ -36,10 +36,14 @@ STATUS ScatterNdUpdateMapper::Mapper(const CNodePtr &cnode) {
     MS_LOG(ERROR) << "cnode input size is " << cnode->size() << ", not equal kNumInputSize.";
     return RET_ERROR;
   }
-  auto status = opt::AdjustInputToCnode(cnode, kNumCnodeInputIndex);
-  if (status != RET_OK) {
-    MS_LOG(ERROR) << "AdjustInputToCnode failed.";
-    return RET_ERROR;
+  if (utils::isa<ParameterPtr>(cnode->input(kNumCnodeInputIndex)) &&
+      cnode->input(kNumCnodeInputIndex)->cast<ParameterPtr>()->has_default()) {
+    MS_LOG(WARNING) << "The first input of ScatterNdUpdate is a const parameter, tensorMove need to be inserted.";
+    auto status = opt::AdjustInputToCnode(cnode, kNumCnodeInputIndex);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "AdjustInputToCnode failed.";
+      return RET_ERROR;
+    }
   }
   ValueNodePtr value_node = nullptr;
   PrimitivePtr src_prim = nullptr;
