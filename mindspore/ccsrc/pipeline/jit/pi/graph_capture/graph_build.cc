@@ -799,7 +799,8 @@ bool GraphBuilder::DoExcMatch(const mindspore::pijit::Instr &instr) {
   if (res == 0) {
     cur_bci_ = instr.extra_jump()->bci();  // 没有匹配上，跳到目标bci
   } else {
-    cur_bci_++;  // 匹配到对应类型，fallthrough
+    // 匹配到对应类型，fallthrough
+    cur_bci_++;
   }
   return true;
 }
@@ -1076,9 +1077,6 @@ bool GraphBuilder::DoAttrAccess(const Instr &instr) {
       }
     }
   } else if (opcode == STORE_ATTR) {
-    if (trace_flag() && parent_ != nullptr) {
-      return false;
-    }
     auto o = pop();
     auto v = pop();
     auto node = NewValueNode(nullptr, instr, {v, o});
@@ -2478,7 +2476,7 @@ bool GraphBuilder::ReplaceCall(CallNode *call_node, const py::object &old_func) 
   return true;
 }
 
-MindGraphBuilder::MindGraphBuilder(const PyFrameWrapper &f) : GraphBuilder(f) {
+MindGraphBuilder::MindGraphBuilder(const PyFrameWrapper &f) : GraphBuilder(f), side_effect_outputs_() {
   std::vector<std::string> comments;
   auto co = f.GetCode();
   const char *name = co.Name();
@@ -2491,6 +2489,8 @@ MindGraphBuilder::MindGraphBuilder(const PyFrameWrapper &f) : GraphBuilder(f) {
   fg_builder_ = std::make_shared<FuncGraphBuilder>(true);
   fg_builder_->SetGraphName(std::string() + name + "_" + std::to_string(first_line));
   co_name_ = name;
+
+  this->FGAddTopInputs();
 }
 
 namespace {
@@ -2574,6 +2574,10 @@ void MindGraphBuilder::HandleCustomBProp(const FuncGraphPtr &graph, const py::ob
   return;
 }
 
+static bool IsPyNone(ValueNode *node) {
+  return node != nullptr && node->GetVobj() != nullptr && node->GetVobj()->GetType() == AObject::kTypeNone;
+}
+
 StopTraceReason MindGraphBuilder::BuildSubGraph(CallNode *call_node, int depth, const py::object &func,
                                                 const GraphBuilderPtr &subgraph) {
   auto sg = std::dynamic_pointer_cast<MindGraphBuilder>(subgraph);
@@ -2603,23 +2607,34 @@ StopTraceReason MindGraphBuilder::BuildSubGraph(CallNode *call_node, int depth, 
 
   call_node->SetSubGraph(sg->GetGraph());
   auto sub_ret = sg->GetGraph()->GetRetVal();
-  if (sub_ret != nullptr) {
-    if (!CheckBuildSubGraph(sub_ret->GetVobj()->GetPyObject())) {
+  if (sub_ret == nullptr) {
+    MS_LOG(INFO) << "Subgraph ret value node is NULL!";
+    return reason;
+  } else {
+    if (!CheckBuildSubGraph(sub_ret->GetVobj()->GetPyObject()) && !IsPyNone(sub_ret)) {
+      MS_LOG(INFO) << "Check build subgraph failed!";
       call_node->SetVobj(sub_ret->GetVobj());
     } else {
       sg->FGBuilder()->SetGraphName(GetFuncGraphName(func, sg));
-      sg->FGAddOutput(false);
+      succ = sg->FGAddOutput(false);
+      if (!succ) {
+        return StopTraceReason::kTrace_Fail;
+      }
       auto sub_graph = sg->FGBuilder()->graph();
       if (sub_graph == nullptr) {
-        MS_LOG(INFO) << "subgraph trace null";
+        MS_LOG(INFO) << "Subgraph trace failed, func graph is NULL";
         return StopTraceReason::kTrace_Fail;
       } else {
         TraceGuard trace_guard(GetLocation(call_node));
-        auto res = FGBuilder()->AddNode(sg->FGBuilder()->graph(), HandleInputArgs(args));
-        if (res != nullptr) {
-          MS_LOG(INFO) << "add fg node suc: ";
-          call_node->SetVobj(AObject::Convert(res));
-          call_node->set_abstract_wrapper(res);
+        auto res = FGBuilder()->AddNode(sub_graph, HandleInputArgs(args));
+        if (res == nullptr) {
+          MS_LOG(INFO) << "Add fg node failed";
+          return StopTraceReason::kTrace_Fail;
+        }
+        MS_LOG(INFO) << "Add fg node success: " << res->ToString();
+        succ = HandleSubGraphOutput(res, sg, call_node);
+        if (!succ) {
+          return StopTraceReason::kTrace_Fail;
         }
         auto callable_obj = GetPyObject(call_node->input(0));
         if (py::isinstance<Cell>(callable_obj)) {
@@ -2633,6 +2648,48 @@ StopTraceReason MindGraphBuilder::BuildSubGraph(CallNode *call_node, int depth, 
     graph_->GuardInlinedFunc(call_node);
   }
   return reason;
+}
+
+bool MindGraphBuilder::HandleSubGraphOutput(const AbstractWrapperPtr &output,
+                                            const MindGraphBuilderPtr &subgraph_builder, CallNode *call_node) {
+  // Handle call_node output and side effect outputs
+  if (subgraph_builder->FGBuilder()->GetOutputSize() == 1) {
+    MS_LOG(INFO) << "Subgraph has only one output, no side effect node";
+    call_node->SetVobj(AObject::Convert(output));
+    call_node->set_abstract_wrapper(output);
+  } else {
+    MS_LOG(INFO) << "Subgraph has " << subgraph_builder->FGBuilder()->GetOutputSize() - 1
+                 << " outputs, and has side effect";
+    auto subgraph_outputs = output->abstract()->cast<abstract::AbstractTuplePtr>();
+    MS_EXCEPTION_IF_CHECK_FAIL(subgraph_builder->side_effect_outputs_.size() + 1 == subgraph_outputs->elements().size(),
+                               "side effect output size not match");
+    // Handle call_node output
+    AbstractWrapperPtr index_0 = fg_builder_->AddLocalVariable(py::int_(0));
+    AbstractWrapperPtr call_node_output = fg_builder_->AddNode(prim::kPrimTupleGetItem, {output, index_0});
+    if (call_node_output == nullptr || call_node_output->abstract() == nullptr) {
+      MS_LOG(WARNING) << "Failed to do getitem for call_node output";
+      return false;
+    }
+    call_node->SetVobj(AObject::Convert(call_node_output));
+    call_node->set_abstract_wrapper(call_node_output);
+    // Handle side effect output
+    for (size_t i = 0; i < subgraph_builder->side_effect_outputs_.size(); ++i) {
+      AbstractWrapperPtr idx = fg_builder_->AddLocalVariable(py::int_(i + 1));
+      AbstractWrapperPtr side_effect_output = fg_builder_->AddNode(prim::kPrimTupleGetItem, {output, idx});
+      if (side_effect_output == nullptr || side_effect_output->abstract() == nullptr) {
+        MS_LOG(WARNING) << "Failed to do getitem [" << (i + 1) << "] for side effect output";
+        return false;
+      }
+      AnfNodePtr side_effect_anf_node = fg_builder_->ReadLocalVariable(side_effect_output);
+      MS_EXCEPTION_IF_NULL(side_effect_anf_node);
+      AbstractWrapperPtr side_effect_abs = subgraph_builder->side_effect_outputs_[i]->abstract_wrapper();
+      fg_builder_->UpdateNodesMap(side_effect_abs, side_effect_anf_node);
+    }
+  }
+  // Copy subgraph's side effect nodes to parent graph
+  side_effect_outputs_.insert(side_effect_outputs_.end(), subgraph_builder->side_effect_outputs_.begin(),
+                              subgraph_builder->side_effect_outputs_.end());
+  return true;
 }
 
 // build sub-graph
@@ -3990,47 +4047,65 @@ LocationPtr MindGraphBuilder::GetLocation(CallNode *call_node) const {
   return std::make_shared<Location>(file_name, line_no, 0, line_no, 0, "", std::move(comments));
 }
 
-bool MindGraphBuilder::FGAddTopInputs(int args_count, bool has_vargs, bool has_kwargs) {
-  const auto &locals = frame_.GetLocals();
-  MS_EXCEPTION_IF_CHECK_FAIL(args_count + has_vargs + has_kwargs <= SizeToInt(locals.size()),
-                             "Locals size check failed");
-  int cur_index = 0;
-  for (cur_index = 0; cur_index < args_count; ++cur_index) {
-    auto cur = locals[cur_index];
-    auto cur_object = cur->GetVobj()->GetPyObject();
-    if (cur_index == 0 && cur->GetName() == "self" && py::isinstance<Cell>(cur_object)) {
-      MS_LOG(INFO) << "Eliminate self node as input, node is " << cur->ToString();
-      continue;
+void MindGraphBuilder::FGAddTopInputs() {
+  auto add_input = [this](ValueNode *cur) {
+    if (cur == &ValueNode::kUnboundLocal) {
+      return; /* LOAD_DEREF */
     }
+    auto cur_object = cur->GetVobj()->GetPyObject();
     if (fg_builder_->IsParameterSequence(cur_object)) {
-      continue;
+      MS_LOG(WARNING) << "Get Parameter as function inputs, recompile if it's id changed";
+      cur->SetOpcode(LOAD_CONST);
+      return;
     }
     auto ret = fg_builder_->AddTopGraphArgInput(cur_object);
     if (ret == nullptr) {
-      return false;
+      return;
     }
     cur->set_abstract_wrapper(ret);
+    root()->GetGraph()->PrepareParameter(cur);
+  };
+  auto add_var_input = [this](ValueNode *cur, bool is_var_keywords) {
+    if (cur == &ValueNode::kUnboundLocal) {
+      return; /* LOAD_DEREF */
+    }
+    auto cur_object = cur->GetVobj()->GetPyObject();
+    auto ret = is_var_keywords ? fg_builder_->AddTopGraphKwargsInputs(cur_object)
+                               : fg_builder_->AddTopGraphVargsInputs(cur_object);
+    if (ret == nullptr) {
+      return;
+    }
+    cur->set_abstract_wrapper(ret);
+    root()->GetGraph()->PrepareParameter(cur);
+  };
+
+  bool has_vargs;
+  bool has_kwargs;
+  int args_count = PyCodeWrapper(GetGraph()->GetCodeObj()).ArgCount(&has_vargs, &has_kwargs);
+  const auto &locals = frame_.GetLocals();
+  MS_EXCEPTION_IF_CHECK_FAIL(args_count <= SizeToInt(locals.size()), "Locals size check failed");
+  args_count = args_count - has_vargs - has_kwargs;
+
+  for (const auto &node : frame_.GetClosures()) {
+    auto cur = node->GetValue();
+    if (cur != nullptr) {
+      add_input(cur); /* LOAD_DEREF */
+    }
+  }
+  int cur_index = 0;
+  for (cur_index = 0; cur_index < args_count; ++cur_index) {
+    auto cur = locals[cur_index];
+    add_input(cur);
   }
   if (has_vargs) {
     auto cur = locals[cur_index];
-    auto cur_object = cur->GetVobj()->GetPyObject();
-    auto ret = fg_builder_->AddTopGraphVargsInputs(cur_object);
-    if (ret == nullptr) {
-      return false;
-    }
-    cur->set_abstract_wrapper(ret);
+    add_var_input(cur, false);
     cur_index++;
   }
   if (has_kwargs) {
     auto cur = locals[cur_index];
-    auto cur_object = cur->GetVobj()->GetPyObject();
-    auto ret = fg_builder_->AddTopGraphKwargsInputs(cur_object);
-    if (ret == nullptr) {
-      return false;
-    }
-    cur->set_abstract_wrapper(ret);
+    add_var_input(cur, true);
   }
-  return true;
 }
 
 bool MindGraphBuilder::FGAddInputs(const std::vector<ValueNode *> &args) {
@@ -4049,15 +4124,60 @@ bool MindGraphBuilder::FGAddInputs(const std::vector<ValueNode *> &args) {
   return true;
 }
 
-void MindGraphBuilder::FGAddOutput(bool is_top_graph) {
+bool MindGraphBuilder::FGAddOutput(bool is_top_graph) {
   if (auto ret = GetGraph()->GetRetVal()) {
     MS_LOG(INFO) << "try add output for value node: " << ret->ToString();
+    if (IsPyNone(ret) && !ret->has_abstract_wrapper()) {
+      AbstractWrapperPtr abs = fg_builder_->AddLocalVariable(ret->GetVobj()->GetPyObject());
+      MS_EXCEPTION_IF_NULL(abs);
+      ret->set_abstract_wrapper(abs);
+    }
     if (FGBuilder()->AddOutput(ret->abstract_wrapper(), is_top_graph)) {
-      MS_LOG(INFO) << "add output succuss for value node: " << ret->ToString();
+      MS_LOG(INFO) << "add output success for value node: " << ret->ToString();
     } else {
-      MS_LOG(INFO) << "add output fail for value node: " << ret->ToString();
+      MS_LOG(WARNING) << "add output fail for value node: " << ret->ToString();
+      return false;
+    }
+  } else {
+    MS_LOG(WARNING) << "Add output failed, graph ret value is NULL";
+    return false;
+  }
+  if (is_top_graph) {
+    // Top graph no need to handle side effect nodes here, analyzer will handle it later.
+    return true;
+  }
+  const auto &side_effect_nodes = graph_->GetSideEffect()->GetRequiredNodes();
+  if (side_effect_nodes.empty()) {
+    MS_LOG(INFO) << "No side effect required nodes. Lucky!";
+  } else {
+    for (ValueNode *node : side_effect_nodes) {
+      if (node->GetGraph() != graph_) {
+        MS_LOG(INFO) << "Side effect node was not created by current graph, skip it: " << node->ToString();
+        continue;
+      }
+      if (!node->has_abstract_wrapper()) {
+        MS_LOG(WARNING) << "Side effect node doesn't have abstract wrapper! " << node->ToString();
+        return false;
+      }
+      side_effect_outputs_.push_back(node);
     }
   }
+
+  if (side_effect_outputs_.empty()) {
+    MS_LOG(INFO) << "No side effect nodes need to be output. Lucky!";
+    return true;
+  }
+  for (ValueNode *node : side_effect_outputs_) {
+    if (FGBuilder()->AddOutput(node->abstract_wrapper(), is_top_graph)) {
+      MS_LOG(INFO) << "Add side effect output success: " << node->ToString();
+    } else {
+      MS_LOG(WARNING) << "Add side effect output failed: " << node->ToString();
+      return false;
+    }
+  }
+  MS_LOG(INFO) << "Add subgraph output success, outputs size=" << fg_builder_->GetOutputSize()
+               << ", side effect num=" << side_effect_outputs_.size();
+  return true;
 }
 
 void UpdateNodeInfo(const AbstractWrapperPtr &res, CallNode *call_node, StopTraceReason *stop_reason) {
@@ -4448,8 +4568,22 @@ static bool MindFGForbiddenConvertFunc(const py::handle &func) {
   //   1. function with side effect such as list.__setitem__.
   //   2. function return iterator, such as enumerate.
   static std::vector<std::string> forbidden_list = {
-    "Tensor.__setitem__", "list.append",      "list.pop",  "list.insert", "list.clear", "list.reverse",
-    "list.__setitem__",   "dict.__setitem__", "enumerate", "zip",         "map",        "filter"};
+    "Tensor.__setitem__",
+    "list.append",
+    "list.pop",
+    "list.insert",
+    "list.clear",
+    "list.reverse",
+    "list.__setitem__",
+    "dict.__setitem__",
+    "dict.update",
+    "dict.clear",
+    "dict.pop",
+    "enumerate",
+    "zip",
+    "map",
+    "filter",
+  };
   return std::any_of(forbidden_list.begin(), forbidden_list.end(),
                      [&qualname](const std::string &name) { return qualname == name; });
 }
