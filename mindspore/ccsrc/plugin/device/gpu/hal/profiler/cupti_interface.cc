@@ -47,6 +47,7 @@ inline void *GetCUPTIFunc(const char *name) {
   if (func == nullptr) {
     MS_LOG(EXCEPTION) << "Load func " << name << " failed, make sure you have implied it!";
   }
+  dlclose(handle);
   return func;
 }
 #else

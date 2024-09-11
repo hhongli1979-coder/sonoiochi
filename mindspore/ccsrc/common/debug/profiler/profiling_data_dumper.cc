@@ -366,6 +366,7 @@ void ProfilingDataDumper::Dump(const std::map<std::string, std::vector<uint8_t>>
     }
     fwrite(reinterpret_cast<const char *>(data.second.data()), sizeof(char), data.second.size(), fd);
     fflush(fd);
+    fclose(fd);
   }
 }
 #else
