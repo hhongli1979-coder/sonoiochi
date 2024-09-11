@@ -16,6 +16,7 @@ endif()
 
 file(GLOB_RECURSE MS_LLM_BOOST_910B RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "./atb_boost_builder.cc"
+        "./ascend_native_boost_builder.cc"
         )
 
 set_property(SOURCE ${_PREACTIVATE_SRC_LIST} ${MS_LLM_BOOST_910B} PROPERTY COMPILE_DEFINITIONS
@@ -25,4 +26,5 @@ if(ENABLE_D OR ENABLE_ACL)
     add_library(_mindspore_plugin_device_ascend_llm_boost_910b_obj OBJECT ${MS_LLM_BOOST_910B})
 
     add_subdirectory(atb)
+    add_subdirectory(ascend_native)
 endif()
