@@ -19,6 +19,7 @@
 #include "frontend/operator/composite/composite.h"
 #include <algorithm>
 #include <string>
+#include <string>
 #include <tuple>
 #include <regex>
 #include "mindspore/ops/op_def/structure_ops.h"
@@ -231,7 +232,7 @@ AnfNodePtr HyperMap::HyperMapDynamicConverter(const FuncGraphPtr &func_graph, co
   }
   MS_EXCEPTION_IF_NULL(element_type);
   if (element_type->isa<Tuple>() || element_type->isa<List>() || element_type->isa<Dictionary>()) {
-    MS_EXCEPTION(TypeError) << "The HyperMap does not support scenarios involving nested dynamic " << type_id
+    MS_EXCEPTION(TypeError) << "The Hypermap does not support scenarios involving nested dynamic " << type_id
                             << ", where the internal elements are " << element_type;
   }
   auto inner_fg = std::make_shared<FuncGraph>();
@@ -246,12 +247,13 @@ AnfNodePtr HyperMap::HyperMapDynamicConverter(const FuncGraphPtr &func_graph, co
   }
   py::function fn = python_adapter::GetPyFn(module, func_name);
   auto prim_func = parse::ParsePythonCode(fn);
-  (void)ret_inputs.insert(ret_inputs.end(), {NewValueNode(prim::kPrimMakeTuple), func_input});
+  ret_inputs.insert(ret_inputs.end(), {NewValueNode(prim::kPrimMakeTuple), func_input});
   for (auto e : arg_map) {
-    (void)ret_inputs.emplace_back(inner_fg->add_parameter());
+    ret_inputs.push_back(inner_fg->add_parameter());
   }
   auto ret_node = inner_fg->NewCNodeInOrder(ret_inputs);
-  std::vector<AnfNodePtr> inner_ret_inputs = {NewValueNode(prim::kPrimDoUnpackCall), NewValueNode(prim_func), ret_node};
+  std::vector<AnfNodePtr> inner_ret_inputs = {NewValueNode(std::make_shared<prim::UnpackCall>("unpack_call")),
+                                              NewValueNode(prim_func), ret_node};
   auto inner_ret = inner_fg->NewCNodeInOrder(inner_ret_inputs);
   inner_fg->set_output(inner_ret);
   std::vector<AnfNodePtr> final_node_input = {NewValueNode(inner_fg)};
@@ -272,6 +274,9 @@ AnfNodePtr HyperMap::FullMake(const std::shared_ptr<List> &type, const FuncGraph
   if (type->dynamic_len()) {
     return HyperMapDynamicConverter(func_graph, fn_arg, arg_map, type);
   }
+  if (type->dynamic_len()) {
+    return HyperMapDynamicConverter(func_graph, fn_arg, arg_map, type);
+  }
   size_t size = type->elements().size();
   CheckArgsInSequence<List>(arg_map, kObjectTypeList, size);
   // Cannot use shared_from_base() also known as this, as it will make a reference cycle on
@@ -283,6 +288,9 @@ AnfNodePtr HyperMap::FullMake(const std::shared_ptr<Tuple> &type, const FuncGrap
                               const AnfNodePtr &fn_arg, const ArgsPairList &arg_map) const {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(type);
+  if (type->dynamic_len()) {
+    return HyperMapDynamicConverter(func_graph, fn_arg, arg_map, type);
+  }
   if (type->dynamic_len()) {
     return HyperMapDynamicConverter(func_graph, fn_arg, arg_map, type);
   }
