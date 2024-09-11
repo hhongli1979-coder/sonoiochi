@@ -271,8 +271,8 @@ bool HcclAdapter::HcclWatchdogThread(HcclComm comm, std::string *error_info) {
   }
   HcclResult hccl_async_error;
   (void)hccl_get_comm_async_error_(comm, &hccl_async_error);
-  MS_LOG(DEBUG) << "hccl_get_comm_async_error_ res: " << hccl_async_error;
   if (hccl_async_error != HCCL_SUCCESS) {
+    MS_LOG(ERROR) << "hccl_get_comm_async_error_ res: " << hccl_async_error;
     std::ostringstream oss;
     oss << "Hccl get comm async error failed, error code is: " << hccl_async_error
         << ", detail info: " << hccl_get_error_string_(hccl_async_error);
