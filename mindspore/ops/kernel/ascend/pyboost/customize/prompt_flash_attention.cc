@@ -22,7 +22,7 @@
 #include "transform/graph_ir/op_adapter_base.h"
 
 namespace mindspore {
-using mindspore::transform::PFAInputLayoutMode;
+using mindspore::transform::FASInputLayoutMode;
 namespace kernel {
 namespace pyboost {
 namespace {
@@ -44,7 +44,7 @@ void PromptFlashAttentionAscendCall(
   auto scale_value_value = static_cast<double>(GetValue<float>(scale_value));
   auto pre_tokens_value = GetValue<int64_t>(pre_tokens);
   auto next_tokens_value = GetValue<int64_t>(next_tokens);
-  auto input_layout_string = PFAInputLayoutMode::ConvertEnumToString(GetValue<int64_t>(input_layout));
+  auto input_layout_string = FASInputLayoutMode::ConvertEnumToString(GetValue<int64_t>(input_layout));
   auto num_key_value_heads_value = GetValue<int64_t>(num_key_value_heads);
   auto sparse_mode_value = GetValue<int64_t>(sparse_mode);
   auto inner_precise_value = GetValue<int64_t>(inner_precise);

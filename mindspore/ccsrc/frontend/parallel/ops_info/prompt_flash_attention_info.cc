@@ -81,6 +81,18 @@ bool PromptFlashAttentionInfo::CheckStrategyOnIndex(int64_t strategy, int64_t tr
   return true;
 }
 
+class PFAInputLayoutMode {
+ public:
+  static std::string ConvertEnumToString(int64_t id) {
+    static const std::vector<std::string> input_layout_modes = {"BSH", "BNSD", "SBH", "BSND", "TND", "NSD", "SH"};
+    if (id < 0 || id >= static_cast<int64_t>(input_layout_modes.size())) {
+      MS_LOG(EXCEPTION) << "For PromptFlashAttention, got an invalid input layout mode: " << id;
+      return "";
+    }
+    return input_layout_modes[id];
+  }
+};
+
 void PromptFlashAttentionInfo::SetOptinalInputs() {
   optinal_inputs_.resize(ops::kPromptFlashAttentionInputsNum, true);
   optinal_tensor_map_.resize(ops::kPromptFlashAttentionInputsNum, {-1, -1});
@@ -130,18 +142,6 @@ void PromptFlashAttentionInfo::SetOptinalInputs() {
   optinal_op_strategies_[ops::kPromptFlashAttentionInputActualSeqLengthsIndex] = {NO_SPLIT_STRATEGY};
   optinal_op_strategies_[ops::kPromptFlashAttentionInputActualSeqLengthsKvIndex] = {NO_SPLIT_STRATEGY};
 }
-
-class PFAInputLayoutMode {
- public:
-  static std::string ConvertEnumToString(int64_t id) {
-    static const std::vector<std::string> input_layout_modes = {"BSH", "BNSD", "SBH", "BSND", "TND", "NSD", "SH"};
-    if (id < 0 || id >= static_cast<int64_t>(input_layout_modes.size())) {
-      MS_LOG(EXCEPTION) << "Invalid input layout mode " << id;
-      return "";
-    }
-    return input_layout_modes[id];
-  }
-};
 
 Status PromptFlashAttentionInfo::GetAttrs() {
   auto input_layout_value = GetScalarValueFromInputsWithCheck<int64_t>(input_value_, name_, kAttrInputLayout);

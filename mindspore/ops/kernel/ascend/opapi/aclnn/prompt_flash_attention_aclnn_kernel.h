@@ -25,7 +25,7 @@
 #include "infer/ops_func_impl/prompt_flash_attention.h"
 
 namespace mindspore {
-using mindspore::transform::PFAInputLayoutMode;
+using mindspore::transform::FASInputLayoutMode;
 namespace kernel {
 using TensorParams = transform::TensorParams;
 
@@ -80,7 +80,7 @@ class PromptFlashAttentionAscend : public AclnnKernelMod {
     auto input_layout = inputs[kIndex16];
     MS_EXCEPTION_IF_NULL(input_layout);
     auto input_layout_value = input_layout->GetValueWithCheck<int64_t>();
-    auto input_layout_string = PFAInputLayoutMode::ConvertEnumToString(input_layout_value);
+    auto input_layout_string = FASInputLayoutMode::ConvertEnumToString(input_layout_value);
 
     auto num_key_value_heads = inputs[kIndex17];
     MS_EXCEPTION_IF_NULL(num_key_value_heads);
