@@ -28,12 +28,14 @@ const AnfNodePtr SqueezeAxis(const FuncGraphPtr &graph, const AnfNodePtr &node) 
   MS_EXCEPTION_IF_NULL(squeeze_cnode);
   auto prim = common::AnfAlgo::GetCNodePrimitive(squeeze_cnode);
   MS_EXCEPTION_IF_NULL(prim);
-  auto axis_value = prim->GetAttr(kAttrAxis);
-  MS_EXCEPTION_IF_NULL(axis_value);
-  MS_EXCEPTION_IF_CHECK_FAIL(axis_value->isa<ValueSequence>(),
+  auto axis_index = squeeze_cnode->size() - 1;
+  auto axis_value = squeeze_cnode->input(axis_index) MS_EXCEPTION_IF_NULL(axis_value);
+  auto value_node = axis_value->cast<ValueNodePtr>();
+  auto actual_value = value_node->value();
+  MS_EXCEPTION_IF_CHECK_FAIL(actual_value->isa<ValueSequence>(),
                              "Squeeze node axis attr error, squeeze node: " + squeeze_cnode->DebugString() +
                                ", axis value: " + axis_value->ToString());
-  auto &value_sequence = axis_value->cast<ValueSequencePtr>()->value();
+  auto &value_sequence = actual_value->cast<ValueSequencePtr>()->value();
   auto shape_vec = common::AnfAlgo::GetOutputInferShape(squeeze_cnode->input(kIndex1), 0);
   const auto dim = shape_vec.size();
   std::vector<int64_t> axis;

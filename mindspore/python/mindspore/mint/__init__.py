@@ -49,7 +49,7 @@ from mindspore.ops.auto_generate import cumsum_ext as cumsum
 from mindspore.ops.auto_generate import stack_ext as stack
 
 # 7
-
+from mindspore.ops.auto_generate import squeeze_ext as squeeze
 # 8
 from mindspore.ops.auto_generate import batch_norm_elemt
 from mindspore.ops.auto_generate import batch_norm_gather_stats_with_counts
@@ -1160,7 +1160,7 @@ __all__ = [
     "batch_norm_gather_stats_with_counts",
     "batch_norm_stats",
     # 9
-
+    'squeeze',
     # 10
     'ne',
     # 11
