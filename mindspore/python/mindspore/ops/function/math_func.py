@@ -1776,7 +1776,7 @@ def arctan2(input, other):
     return atan2_(input, other)
 
 
-def arctan2_ext(input, other):
+def arctan2_ext(input_x, other):
     r"""
     Alias for :func:`mindspore.ops.atan2_ext`.
 
@@ -1793,7 +1793,7 @@ def arctan2_ext(input, other):
         >>> print(output)
         [0.        0.7853982]
     """
-    return atan2_ext(input, other)
+    return atan2_ext(input_x, other)
 
 
 def polar(abs, angle):  # pylint: disable=redefined-outer-name
@@ -2269,21 +2269,21 @@ def inv(x):
     return inv_(x)
 
 
-def inverse(input):
+def inverse(input_x):
     """
-    Compute the inverse of the input matrix.
+    Compute the inverse of the input_x matrix.
 
     Args:
-        input (Tensor): A matrix to be calculated. Input `input` must be at least two dimensions, and the size of
+        input_x (Tensor): A matrix to be calculated. Input `input_x` must be at least two dimensions, and the size of
             the last two dimensions must be the same size. And the matrix must be invertible.
 
     Returns:
-        Tensor, has the same type and shape as input `input`.
+        Tensor, has the same type and shape as input `input_x`.
 
     Raises:
-        TypeError: If `input` is not a Tensor.
-        ValueError: If the size of the last two dimensions of `input` is not the same.
-        ValueError: If the dimension of `input` is less than 2.
+        TypeError: If `input_x` is not a Tensor.
+        ValueError: If the size of the last two dimensions of `input_x` is not the same.
+        ValueError: If the dimension of `input_x` is less than 2.
 
     Supported Platforms:
         ``GPU`` ``CPU``
@@ -2296,25 +2296,25 @@ def inverse(input):
         [[-2.   1. ]
          [ 1.5 -0.5]]
     """
-    _check_is_tensor("input", input, "inverse")
-    return matrix_inverse_(input)
+    _check_is_tensor("input_x", input_x, "inverse")
+    return matrix_inverse_(input_x)
 
 
-def inverse_ext(input):
+def inverse_ext(input_x):
     """
-    Compute the inverse of the input matrix.
+    Compute the inverse of the input_x matrix.
 
     Args:
-        input (Tensor): A matrix to be calculated. Input `input` must be at least two dimensions, and the size of
+        input_x (Tensor): A matrix to be calculated. Input `input_x` must be at least two dimensions, and the size of
             the last two dimensions must be the same size. And the matrix must be invertible.
 
     Returns:
-        Tensor, has the same type and shape as input `input`.
+        Tensor, has the same type and shape as input `input_x`.
 
     Raises:
-        ValueError: If the size of the last two dimensions of `input` is not the same.
-        ValueError: If `input` is not empty and its dimensions are less than 2.
-        ValueError: If the dimensions of `input` are larger than 6.
+        ValueError: If the size of the last two dimensions of `input_x` is not the same.
+        ValueError: If `input_x` is not empty and its dimensions are less than 2.
+        ValueError: If the dimensions of `input_x` are larger than 6.
 
     Supported Platforms:
         ``Ascend``
@@ -2327,7 +2327,7 @@ def inverse_ext(input):
         [[-2.   1. ]
          [ 1.5 -0.5]]
     """
-    return matrix_inverse_ext(input)
+    return matrix_inverse_ext(input_x)
 
 
 def invert(x):
