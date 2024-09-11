@@ -22,7 +22,7 @@
 #include "runtime/graph_scheduler/actor/output_actor.h"
 #include "runtime/graph_scheduler/actor/memory_manager_actor.h"
 #include "runtime/graph_scheduler/actor/debug_actor.h"
-#include "mindrt/include/async/async.h"
+#include "async/async.h"
 #include "utils/phase.h"
 #include "utils/llm_manager.h"
 #include "utils/log_adapter.h"
@@ -495,6 +495,8 @@ void SuperKernelActor::RunGraphKernelByKernel(OpContext<DeviceTensor> *const con
       auto &llm_manager = LLMManager::GetInstance();
       if (llm_manager.need_force_resize(kernel_actor->kernel_mod_->kernel_name())) {
         kernel_actor->ResizeKernelMod();
+        kernel_actor->FetchOutputDeviceTensor(context);
+        kernel_actor->FetchWorkspaceDeviceTensor();
       }
       Async(kernel_async_launch_aid_, &KernelAsyncLaunchActor::LaunchKernel, context, kernel_actor.get());
     }

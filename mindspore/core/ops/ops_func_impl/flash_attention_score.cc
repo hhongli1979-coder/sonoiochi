@@ -31,6 +31,7 @@
 namespace mindspore {
 namespace ops {
 constexpr size_t kFlashAttentionScoreSoftmaxLastDim = 8;
+constexpr size_t kInputFlashAttentionScoreQueryTHRank = 2;
 constexpr size_t kInputFlashAttentionScoreQueryBSHRank = 3;
 constexpr size_t kInputFlashAttentionScoreQuerySBHRank = 3;
 constexpr size_t kInputFlashAttentionScoreQueryTNDRank = 3;
@@ -264,26 +265,6 @@ BaseShapePtr FlashAttentionScoreFuncImpl::InferShape(const PrimitivePtr &primiti
   if (!input_layout_opt.has_value()) {
     return ConstructInferShape(dyn_rank, query_shape);
   }
-  auto input_layout = input_layout_opt.value();
-  if (input_layout == FASInputLayoutMode::TND) {
-    if (IsFlashAttentionScoreOptionalInputNotPass(input_args[kFlashAttentionScoreInputActualSeqQlenIndex]) ||
-        IsFlashAttentionScoreOptionalInputNotPass(input_args[kFlashAttentionScoreInputActualSeqKVlenIndex])) {
-      MS_LOG(EXCEPTION) << op_name << ": actual_seq_qlen and actual_seq_kvlen should be not none.";
-    }
-    if (IsDynamicRank(query_shape)) {
-      return ConstructInferShape(
-        ShapeVector{abstract::Shape::kShapeDimAny, abstract::Shape::kShapeDimAny, kFlashAttentionScoreSoftmaxLastDim},
-        query_shape);
-    }
-    return ConstructInferShape(ShapeVector{query_shape[0], query_shape[1], kFlashAttentionScoreSoftmaxLastDim},
-                               query_shape);
-  }
-
-  if (IsDynamicRank(query_shape)) {
-    return ConstructInferShape(ShapeVector{abstract::Shape::kShapeDimAny, abstract::Shape::kShapeDimAny,
-                                           abstract::Shape::kShapeDimAny, kFlashAttentionScoreSoftmaxLastDim},
-                               query_shape);
-  }
 
   auto head_num_value = input_args[kFlashAttentionScoreInputHeadNumIndex]->GetValue();
   MS_EXCEPTION_IF_NULL(head_num_value);
@@ -295,6 +276,40 @@ BaseShapePtr FlashAttentionScoreFuncImpl::InferShape(const PrimitivePtr &primiti
     if (!head_opt.has_value()) {
       head_num_no_value = true;
     }
+  }
+
+  auto input_layout = input_layout_opt.value();
+  if (input_layout == FASInputLayoutMode::TND || input_layout == FASInputLayoutMode::TH) {
+    if (IsFlashAttentionScoreOptionalInputNotPass(input_args[kFlashAttentionScoreInputActualSeqQlenIndex]) ||
+        IsFlashAttentionScoreOptionalInputNotPass(input_args[kFlashAttentionScoreInputActualSeqKVlenIndex])) {
+      MS_LOG(EXCEPTION) << op_name << ": actual_seq_qlen and actual_seq_kvlen should be not none.";
+    }
+
+    if (input_layout == FASInputLayoutMode::TND) {
+      if (IsDynamicRank(query_shape)) {
+        return ConstructInferShape(
+          ShapeVector{abstract::Shape::kShapeDimAny, abstract::Shape::kShapeDimAny, kFlashAttentionScoreSoftmaxLastDim},
+          query_shape);
+      }
+      return ConstructInferShape(ShapeVector{query_shape[0], query_shape[1], kFlashAttentionScoreSoftmaxLastDim},
+                                query_shape);
+    } else {
+      if (IsDynamicRank(query_shape)) {
+        return ConstructInferShape(
+          ShapeVector{abstract::Shape::kShapeDimAny, abstract::Shape::kShapeDimAny}, query_shape);
+      }
+
+      auto head_num_opt = GetScalarValue<int64_t>(head_num_value);
+      int64_t q_head_num = head_num_opt.value();
+      q_head_num *= static_cast<int64_t>(kFlashAttentionScoreSoftmaxLastDim);
+      return ConstructInferShape(ShapeVector{query_shape[0], q_head_num}, query_shape);
+    }
+  }
+
+  if (IsDynamicRank(query_shape)) {
+    return ConstructInferShape(ShapeVector{abstract::Shape::kShapeDimAny, abstract::Shape::kShapeDimAny,
+                                           abstract::Shape::kShapeDimAny, kFlashAttentionScoreSoftmaxLastDim},
+                               query_shape);
   }
 
   size_t seq_index = kIndex1, batch_index = kIndex0;

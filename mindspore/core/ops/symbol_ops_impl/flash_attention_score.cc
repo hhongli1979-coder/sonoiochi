@@ -29,11 +29,16 @@ SymbolPtr FlashAttentionScoreShapeBuilder(OperationBuilder *b) {
     // does not support dynamic rank.
     return nullptr;
   }
-  auto MakeOutShape = [&query_shape](size_t batch_index, size_t seq_index, const SymbolPtr &head_num) {
+  auto MakeOutShape = [&query_shape](size_t batch_index, size_t seq_index, const SymbolPtr &head_num,
+                                     bool enable_flatten = false) {
     SymbolPtr shape;
     auto batch = query_shape->item(batch_index);
     auto seq = query_shape->item(seq_index);
-    if (head_num != nullptr) {
+    if (enable_flatten && head_num != nullptr) {
+      // head_num->as<IntSymbol>()->value()
+      int64_t head_num_value = GetValue<int64_t>(head_num->ToValue());
+      shape = ListSymbol::Make(SymbolPtrList{batch, IntSymbol::Make(head_num_value * kFASLastDim)});
+    } else if (head_num != nullptr) {
       shape = ListSymbol::Make(SymbolPtrList{batch, head_num, seq, IntSymbol::Make(kFASLastDim)});
     } else {
       shape = ListSymbol::Make(SymbolPtrList{batch, seq, IntSymbol::Make(kFASLastDim)});
@@ -41,7 +46,7 @@ SymbolPtr FlashAttentionScoreShapeBuilder(OperationBuilder *b) {
     return ListSymbol::Make(SymbolPtrList{shape, shape, ListSymbol::Make({IntSymbol::Make(1LL)}), query_shape});
   };
 
-  // For TND layout, the output softmax shape is 3D. otherwise, the output shape is 4D.
+  // For TND/TH layout, the output softmax shape is 3D. otherwise, the output shape is 4D.
   auto input_layout = b->GetInputValue(mindspore::ops::kFlashAttentionScoreInputLayoutIndex)->as_sptr<IntSymbol>();
   if (!input_layout->HasData()) {
     return nullptr;
@@ -51,6 +56,8 @@ SymbolPtr FlashAttentionScoreShapeBuilder(OperationBuilder *b) {
     head_num = b->GetInputValue(mindspore::ops::kFlashAttentionScoreInputHeadNumIndex);
   }
   switch (static_cast<FASInputLayoutMode>(input_layout->value())) {
+    case FASInputLayoutMode::TH:
+      return MakeOutShape(kIndex0, kIndex1, head_num, true);
     case FASInputLayoutMode::TND:
       return MakeOutShape(kIndex0, kIndex1, nullptr);
     case FASInputLayoutMode::SBH:

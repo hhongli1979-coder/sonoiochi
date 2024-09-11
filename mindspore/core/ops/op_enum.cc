@@ -179,7 +179,8 @@ REG_STRING_TO_ENUM_COMMON(fas_input_layout_mode, StrToEnumMap{{"BSH", FASInputLa
                                                               {"BNSD", FASInputLayoutMode::BNSD},
                                                               {"SBH", FASInputLayoutMode::SBH},
                                                               {"BSND", FASInputLayoutMode::BSND},
-                                                              {"TND", FASInputLayoutMode::TND}})
+                                                              {"TND", FASInputLayoutMode::TND},
+                                                              {"TH", FASInputLayoutMode::TH}})
 // ErrorMode
 REG_STRING_TO_ENUM_SPECIAL(error_mode, StrToEnumMap{{"CYCLE", ErrorMode::CYCLE}, {"SPECIFIC", ErrorMode::SPECIFIC}});
 
