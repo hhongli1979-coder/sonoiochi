@@ -29,6 +29,9 @@ class Layout:
         - The multiplication result of the `device_matrix` must be equal to the device count in a pipeline stage.
         - When the layout function is invoked to constructs a sharding strategy, each alias name is only allowed to be
           used once to shard a tensor.
+        - When using Layout to split weights in the network and splitting one dimension of the weights more than once,
+          the weight conversion interface cannot be used for conversion. Weight conversion, please refer to:
+          `Model Transformation <https://www.mindspore.cn/docs/en/master/model_train/parallel/model_transformation.html>`_.
 
     Args:
         device_matrix (tuple): Describe the shape of devices arrangement, its element type is int.
