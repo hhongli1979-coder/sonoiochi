@@ -9,9 +9,9 @@ mse_loss_ext:
 
     Args:
         input (Tensor): Tensor of any dimension. The data type needs to be consistent with the `target`.
-        It should also be broadcastable with the `target`.
+            It should also be broadcastable with the `target`.
         target (Tensor): The input label. Tensor of any dimension. The data type needs to be consistent with the `input`.
-        It should also be broadcastable with the `input`.
+            It should also be broadcastable with the `input`.
         reduction (str, optional): Apply specific reduction method to the output: ``'mean'`` , ``'none'`` ,
             ``'sum'`` . Default: ``'mean'`` .
 
@@ -21,7 +21,7 @@ mse_loss_ext:
 
     Returns:
         - Tensor. If `reduction` is ``'mean'`` or ``'sum'``, the shape of output is `Tensor Scalar`.
-        - If reduction is ``'none'``, the shape of output is the broadcasted shape of **input** and **target** .
+        - If reduction is ``'none'``, the shape of output is the broadcasted shape of `input` and `target` .
 
     Raises:
         ValueError: If `reduction` is not one of ``'mean'`` , ``'sum'`` or ``'none'``.
