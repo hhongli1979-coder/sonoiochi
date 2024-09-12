@@ -2216,6 +2216,11 @@ void ExtractInformation(const std::vector<AnfNodePtr> &all_nodes) {
     if (CheckShardingPropagation()) {
       auto find_iter = cnode->attrs().find(OP_INFO_CREATED);
       if (find_iter != cnode->attrs().end()) {
+        auto op = GetDistributeOperator(cnode);
+        if (op != nullptr) {
+          op->clear_cnodes();
+          op->set_cnode(cnode);
+        }
         continue;
       }
     }
@@ -4183,7 +4188,7 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
       MS_LOG(ERROR) << "Load strategies successfully.";
     }
   } else if (CheckShardingPropagation()) {
-    // To create opInfo for step parallel generated op
+    // create opInfo for step parallel generated op and reset cnode for existing ones
     ExtractInformation(all_nodes);
   }
 
