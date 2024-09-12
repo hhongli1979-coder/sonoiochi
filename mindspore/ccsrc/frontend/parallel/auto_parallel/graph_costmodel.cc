@@ -207,6 +207,10 @@ void BFSPreNode(
   MS_EXCEPTION_IF_NULL(next_level);
   const auto &prev_op = edge->prev_operator();
   bool is_has_stra_op = visited->at(prev_op) || configured_ops.find(prev_op) != configured_ops.end();
+  if (prev_op->IsStandAlone() || curr_op->IsStandAlone()) {
+    MS_LOG(INFO) << "StandAlone in edge: " << edge->edge_name() << "doesn't propagate strategy, continue.";
+    return;
+  }
   if (edge->InitEdgeCost() != SUCCESS && !is_has_stra_op) {
     MS_LOG(EXCEPTION) << "Edge cost initialization failed.";
   }
@@ -273,6 +277,10 @@ void BFSNextNode(
   MS_EXCEPTION_IF_NULL(next_level);
   const auto &next_op = edge->next_operator();
   bool is_has_stra_op = visited->at(next_op) || configured_ops.find(next_op) != configured_ops.end();
+  if (next_op->IsStandAlone() || curr_op->IsStandAlone()) {
+    MS_LOG(INFO) << "StandAlone in edge: " << edge->edge_name() << "doesn't propagate strategy, continue.";
+    return;
+  }
   if (edge->InitEdgeCost() != SUCCESS && !is_has_stra_op) {
     MS_LOG(EXCEPTION) << "Edge cost initialization failed.";
   }
