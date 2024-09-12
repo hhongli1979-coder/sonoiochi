@@ -33,5 +33,6 @@ class OPS_API AsStridedFuncImpl : public OpFuncImpl {
 };
 
 using AsStridedFuncImplPtr = std::shared_ptr<AsStridedFuncImpl>;
+class OPS_API AsStridedViewFuncImpl : public AsStridedFuncImpl {};
 }  // namespace mindspore::ops
 #endif  // MINDSPORE_CORE_OPS_OP_FUNC_IMPL_ASSTRIDED_H
