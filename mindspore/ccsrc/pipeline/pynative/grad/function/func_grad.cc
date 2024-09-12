@@ -479,7 +479,8 @@ BackwardNodePtr FuncGrad::BuildGraphBackwardNode(const GradParamPtr &grad_param,
   }
   grad_param->is_func_grad = true;
   auto [cache_hit, bprop_graph] = ir_bprop_->GetBpropGraph(grad_param);
-  bool is_jit_dynamic_shape = grad_param->is_jit_graph && grad_param->use_dynamic_shape_process;
+  bool is_jit_dynamic_shape = grad_param->is_jit_graph && (PyNativeExecutor::grad_executor()->config_no_graph() ||
+                                                           grad_param->use_dynamic_shape_process);
   // Save replace info in first time
   if (!cache_hit && is_jit_dynamic_shape && grad_param->has_added_v) {
     const auto &jit = PyNativeExecutor::grad_executor()->jit();
