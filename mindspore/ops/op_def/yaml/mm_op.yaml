@@ -1,0 +1,19 @@
+#operator mm
+mm:
+    args:
+        input:
+            dtype: tensor
+        mat2:
+            dtype: tensor
+    returns:
+        output:
+            dtype: tensor
+    class:
+        name: Mm
+    function:
+        name: mm_ext
+    dispatch:
+        enable: True
+        Ascend: MmAscend
+
+

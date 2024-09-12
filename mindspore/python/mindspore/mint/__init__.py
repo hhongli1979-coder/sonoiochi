@@ -338,6 +338,8 @@ from mindspore.ops.auto_generate import trace_ext as trace
 # 304
 from mindspore.ops.function.array_func import tril_ext as tril
 
+# 308
+from mindspore.ops.auto_generate import mm_ext as mm
 # 538
 from mindspore.ops.function.math_func import histc_ext as histc
 
@@ -1462,6 +1464,8 @@ __all__ = [
 
     # 305
 
+    # 308
+    'mm',
     # 538
     'histc',
 
