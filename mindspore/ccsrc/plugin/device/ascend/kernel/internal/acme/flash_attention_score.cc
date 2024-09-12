@@ -18,10 +18,24 @@
 
 #include <memory>
 #include "kernel/kernel.h"
-#include "plugin/device/ascend/kernel/internal/acme/acme_helper.h"
+#include "utils/llm_manager.h"
+#include "utils/ms_context.h"
+#include "plugin/device/ascend/kernel/internal/internal_kernel_utils.h"
 
 namespace mindspore {
 namespace kernel {
+bool AcmeFlashAttentionScore::Init(const std::vector<KernelTensor *> &inputs,
+                                   const std::vector<KernelTensor *> &outputs) {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto &enable_op_list = ms_context->ms_internal_enable_custom_kernel_list();
+  enable_custom_fa_ = (std::find(enable_op_list.begin(), enable_op_list.end(), kernel_name_) != enable_op_list.end());
+  auto &llm_manager = LLMManager::GetInstance();
+  llm_manager.add_force_resize_kernel(kernel_name_);
+  MS_LOG(INFO) << "Force op '" << kernel_name_ << "' to be resized to update op param 'seq_len'";
+  return AcmeKernelMod::Init(inputs, outputs);
+}
+
 acme::AcmeOpPtr AcmeFlashAttentionScore::CreateKernel(const acme::InputsImmutableInfoList &inputs_ii,
                                                       const acme::OutputsImmutableInfoList &outputs_ii,
                                                       const std::vector<KernelTensor *> &ms_inputs,
@@ -38,8 +52,34 @@ acme::AcmeOpPtr AcmeFlashAttentionScore::CreateKernel(const acme::InputsImmutabl
   param.pre_tokens = static_cast<int32_t>(ms_inputs[kIndex13]->GetValueWithCheck<int64_t>());
   param.next_tokens = static_cast<int32_t>(ms_inputs[kIndex14]->GetValueWithCheck<int64_t>());
   param.inner_precise = static_cast<int32_t>(ms_inputs[kIndex15]->GetValueWithCheck<int64_t>());
+  param.input_layout = static_cast<int32_t>(ms_inputs[kIndex16]->GetValueWithCheck<int64_t>());
   param.sparse_mode = static_cast<int32_t>(ms_inputs[kIndex17]->GetValueWithCheck<int64_t>());
+
+  if (!enable_custom_fa_) {
+    GetSeqLenFromGraphInputOrEnv(kernel_name_, "batch_valid_length", "MS_INTERNAL_FA_Q_SEQ_LEN", &q_seq_len_);
+    GetSeqLenFromGraphInputOrEnv(kernel_name_, "batch_valid_length", "MS_INTERNAL_FA_KV_SEQ_LEN", &kv_seq_len_);
+
+    for (const auto &item : q_seq_len_) {
+      (void)param.q_seq_len.emplace_back(item);
+    }
+
+    for (const auto &item : kv_seq_len_) {
+      (void)param.kv_seq_len.emplace_back(item);
+    }
+  }
+
   return acme::CreateFlashAttentionScoreOp(inputs_ii, outputs_ii, param, acme::kAcmeFlashAttentionScoreOpName);
+}
+
+bool AcmeFlashAttentionScore::IsNeedRecreate(const std::vector<KernelTensor *> &inputs,
+                                             const std::vector<KernelTensor *> &outputs) {
+  // (todo) if q_seq_len_ or kv_seq_len_ changed , need to recreate
+  return true;
+}
+
+uint64_t AcmeFlashAttentionScore::GenerateTilingKey(const std::vector<KernelTensor *> &inputs) {
+  // User defined CacheKey, the inputs should include all the factors which will affect tiling result.
+  return AcmeTilingCache::GenerateKey(kernel_name_, inputs, q_seq_len_, kv_seq_len_);
 }
 
 REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(FlashAttentionScore, INPUT_NUM_5, INDEX_0, INDEX_1, INDEX_2, INDEX_3, INDEX_6);

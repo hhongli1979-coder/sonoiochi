@@ -233,8 +233,8 @@ class FlashAttentionScoreTest:
         self.o_golden["softmax_out"] = _p.astype(input_type)
         q_seqlen_output = np.ones(batch)
         q_seqlen_output = q_seqlen_output * q_seqlen
-        self.i_construct["actual_seq_qlen"] = q_seqlen_output.astype(np.int32).tolist()
-        self.i_construct["actual_seq_kvlen"] = kv_seqlen.astype(np.int32).tolist()
+        self.i_construct["actual_seq_qlen"] = ms.Tensor(q_seqlen_output.astype(np.int32))
+        self.i_construct["actual_seq_kvlen"] = ms.Tensor(kv_seqlen.astype(np.int32).tolist())
 
     def calc_actual_func(self):
         if "ASCEND_HOME_PATH" not in os.environ:

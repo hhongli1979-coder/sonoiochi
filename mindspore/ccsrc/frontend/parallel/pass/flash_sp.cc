@@ -520,22 +520,18 @@ AnfNodePtr NewScalartoTensorNode(const AnfNodePtr &input_node, const TypeId &out
 
 void GenerateEodMask(int index, int64_t rank_id, int64_t sp_num, int64_t actual_shape, const ShapeVector &s_shape,
                      const AnfNodePtr &actual_node, vector<AnfNodePtr> *node_masks) {
-  AnfNodePtr actual_input = nullptr;
   auto actual_cnode = actual_node->cast<CNodePtr>();
-  if (actual_cnode != nullptr && actual_cnode->inputs().size() > 1) {
-    actual_input = actual_cnode->input(1);  // fa actual seq input is ValueToTuple, so get it first input
-  }
-  if (actual_input == nullptr || actual_shape == 0) {
+  if (actual_cnode == nullptr || actual_shape == 0) {
     MS_LOG(INFO) << "Input of actual_seq_length is required when enable eod "
                     "reset attention mask.";
     return;
   }
 
-  auto node_range = NewRangeNode(actual_input->func_graph(), actual_shape);
+  auto node_range = NewRangeNode(actual_cnode->func_graph(), actual_shape);
 
-  auto node_roll = NewRollNode(actual_input);
+  auto node_roll = NewRollNode(actual_cnode);
 
-  auto node_sub = NewSubNode(actual_input, node_roll);
+  auto node_sub = NewSubNode(actual_cnode, node_roll);
 
   tensor::TensorPtr const_tensor =
     std::make_shared<mindspore::tensor::Tensor>(TypeId::kNumberTypeInt64, Shape{actual_shape});
@@ -585,21 +581,17 @@ void GenerateEodMask(int index, int64_t rank_id, int64_t sp_num, int64_t actual_
 
 void DynGenerateEodMask(int index, int64_t rank_id, int64_t sp_num, int64_t actual_shape, const AnfNodePtr &fa_s1,
                         const AnfNodePtr &fa_s2, const AnfNodePtr &actual_node, vector<AnfNodePtr> *node_masks) {
-  AnfNodePtr actual_input = nullptr;
   auto actual_cnode = actual_node->cast<CNodePtr>();
-  if (actual_cnode != nullptr && actual_cnode->inputs().size() > 1) {
-    actual_input = actual_cnode->input(1);  // fa actual seq input is ValueToTuple, so get it first input
-  }
-  if (actual_input == nullptr || actual_shape == 0) {
+  if (actual_cnode == nullptr || actual_shape == 0) {
     MS_LOG(INFO) << "Input of actual_seq_length is required when enable eod "
                     "reset attention mask.";
     return;
   }
-  auto node_range = NewRangeNode(actual_input->func_graph(), actual_shape);
+  auto node_range = NewRangeNode(actual_cnode->func_graph(), actual_shape);
 
-  auto node_roll = NewRollNode(actual_input);
+  auto node_roll = NewRollNode(actual_cnode);
 
-  auto node_sub = NewSubNode(actual_input, node_roll);
+  auto node_sub = NewSubNode(actual_cnode, node_roll);
 
   tensor::TensorPtr const_tensor =
     std::make_shared<mindspore::tensor::Tensor>(TypeId::kNumberTypeInt64, Shape{actual_shape - 1});

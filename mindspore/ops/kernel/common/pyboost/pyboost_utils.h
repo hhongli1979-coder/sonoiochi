@@ -264,6 +264,17 @@ std::vector<T> ConvertValueTupleToVector(const std::optional<ValueTuplePtr> &tup
   return ConvertValueTupleToVector<T>(tuple.value());
 }
 
+template <typename T>
+std::vector<T> ConvertTensorToVector(const BaseTensorPtr &tensor) {
+  MS_EXCEPTION_IF_NULL(tensor);
+  std::vector<T> result;
+  auto *data = reinterpret_cast<T *>(tensor->data_c());
+  for (size_t i = 0; i < tensor->DataSize(); ++i) {
+    result.push_back((T)data[i]);
+  }
+  return result;
+}
+
 // Shield kernel hardware differences. Call some func of derived classes based on base classes.
 // Just like SetThreadPool
 class BACKEND_EXPORT PyboostKernelExtraFuncFactory {
