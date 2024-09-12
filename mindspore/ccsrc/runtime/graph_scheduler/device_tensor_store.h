@@ -36,10 +36,7 @@ using DeviceTensorPtr = std::shared_ptr<DeviceTensor>;
 // so they are more suitable for store and can be obtained when they are used by actor.
 class DeviceTensorStore {
  public:
-  static DeviceTensorStore &GetInstance() {
-    static DeviceTensorStore instance;
-    return instance;
-  }
+  static DeviceTensorStore &GetInstance();
 
   //  Support value modifiable.
   void Insert(AnfNode *key, const DeviceTensorPtr &value) {

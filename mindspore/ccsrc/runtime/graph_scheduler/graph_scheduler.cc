@@ -880,7 +880,7 @@ void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<std::vecto
   if (UCEException::GetInstance().get_uce_flag()) {
     MS_LOG(INFO) << "Restart from step after a uce error occurs.";
   } else if (UCEException::GetInstance().get_force_stop_flag()) {
-    MS_EXCEPTION(ForceStopError) << "ForceStopError occurs when execute.";
+    MS_LOG(EXCEPTION) << "ForceStopError occurs when execute.";
   } else {
     // Some exception could happen after one step is completed, need to check exception at the beginning to avoid thread
     // hanging.
@@ -974,10 +974,10 @@ void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<std::vecto
     }
 
     if (UCEException::GetInstance().get_uce_flag()) {
-      MS_EXCEPTION(UCEError) << "UCEError occurs when execute.";
+      MS_LOG(EXCEPTION) << "UCEError occurs when execute.";
     } else if (UCEException::GetInstance().get_force_stop_flag()) {
       actor_set->is_execution_failed_ = false;
-      MS_EXCEPTION(ForceStopError) << "ForceStopError occurs when execute.";
+      MS_LOG(EXCEPTION) << "ForceStopError occurs when execute.";
     }
 
     // May set exception in the wait time, need throw the exception to avoid affecting the next execution.

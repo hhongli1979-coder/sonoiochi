@@ -180,8 +180,6 @@ class GeDeviceResManager : public DeviceResManager {
   void UceMemRepair(int32_t device_id) override;
   void StopDevice(int32_t device_id) override;
 
-  void ThrowUCEError() override;  // test api, remove later.
-
  private:
   friend class GeGraphExecutor;
   static void GeSetContextOptions(const std::shared_ptr<MsContext> &ms_context_ptr, transform::SessionOptions *options);
