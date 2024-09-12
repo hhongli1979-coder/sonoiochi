@@ -1,0 +1,27 @@
+#operator scaled_dot_product_attention
+scaled_dot_product_attention:
+  args:
+    query:
+      dtype: tensor
+    key:
+      dtype: tensor
+    value:
+      dtype: tensor
+    attn_mask:
+      dtype: tensor
+      default: None
+    dropout_p:
+      dtype: float
+      default: 0.0
+    is_causal:
+      dtype: bool
+      default: False
+    scale:
+      dtype: float
+      default: None
+  returns:
+    output:
+      dtype: tensor
+  dispatch:
+    enable: True
+    Ascend: ScaledDotProductAttentionAscend
