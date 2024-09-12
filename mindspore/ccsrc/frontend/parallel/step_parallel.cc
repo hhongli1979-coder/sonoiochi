@@ -2214,6 +2214,11 @@ void ExtractInformation(const std::vector<AnfNodePtr> &all_nodes) {
     if (CheckShardingPropagation()) {
       auto find_iter = cnode->attrs().find(OP_INFO_CREATED);
       if (find_iter != cnode->attrs().end()) {
+        auto op = GetDistributeOperator(cnode);
+        if (op != nullptr) {
+          op->clear_cnodes();
+          op->set_cnode(cnode);
+        }
         continue;
       }
     }
