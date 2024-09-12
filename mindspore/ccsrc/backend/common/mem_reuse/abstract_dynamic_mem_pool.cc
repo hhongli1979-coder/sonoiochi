@@ -36,6 +36,8 @@ LockGuard::LockGuard(const Lock &lock) : lock_(const_cast<Lock *>(&lock)) { lock
 
 LockGuard::~LockGuard() { lock_->unlock(); }
 
+std::atomic<int64_t> gMemBufStat = 0;
+
 MemBuf::MemBuf(size_t size, void *addr, uint32_t stream_id, MemBlock *mem_block, MemBufStatus status)
     : prev_(nullptr),
       next_(nullptr),
@@ -43,9 +45,15 @@ MemBuf::MemBuf(size_t size, void *addr, uint32_t stream_id, MemBlock *mem_block,
       addr_(addr),
       stream_id_(stream_id),
       mem_block_(mem_block),
-      status_(status) {}
+      status_(status) {
+  gMemBufStat++;
+  MS_LOG(INFO) << "new mem buf : " << this->ToJson() << "gMemBufStat : " << gMemBufStat;
+}
 
-MemBuf::~MemBuf() {}
+MemBuf::~MemBuf() {
+  gMemBufStat--;
+  MS_LOG(INFO) << "delete mem buf : " << this->ToJson() << "gMemBufStat : " << gMemBufStat;
+}
 
 MemBufAllocator::~MemBufAllocator() {
   MS_LOG(INFO) << "MemBufAllocator[" << this << "] : " << BriefInfo() << " deconstruct.";
@@ -738,7 +746,8 @@ bool AbstractDynamicMemPool::SyncAllEvents() {
 }
 
 void AbstractDynamicMemPool::DefragMemory() {
-  MS_LOG(DEBUG) << "Try to defrag memory.";
+  MS_LOG(INFO) << "Try to defrag memory.";
+  DumpDynamicMemPoolStateInfo();
   LockGuard lock(lock_);
   if (!enable_vmm_) {
     MS_LOG(DEBUG) << "Skip defrag memory since vmm is not enabled.";
