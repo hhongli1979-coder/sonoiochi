@@ -247,6 +247,9 @@ from mindspore.ops.auto_generate import adaptive_avg_pool1d
 
 from mindspore.ops.functional import adaptive_avg_pool2d_ext as adaptive_avg_pool2d
 
+# 556
+from mindspore.ops.function.nn_func import logsigmoid_ext as logsigmoid
+
 
 def binary_cross_entropy_with_logits(input, target, weight=None, reduction='mean', pos_weight=None):
     r"""
@@ -600,4 +603,7 @@ __all__ = [
     'adaptive_avg_pool1d',
 
     'adaptive_avg_pool2d',
+    #556
+    'logsigmoid',
+
 ]
