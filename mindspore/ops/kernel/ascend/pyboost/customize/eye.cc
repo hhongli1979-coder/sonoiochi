@@ -41,7 +41,7 @@ tensor::BaseTensorPtr EyeAscendCustomize(const std::shared_ptr<OpRunner> &op, co
     PyBoostUtils::MallocOpOutputs(device_context, outputs);
     MS_LOG(DEBUG) << "Call Eye start";
     LAUNCH_ACLNN(aclnnEye, device_context, op->stream_id(), n_imm, m_imm, outputs[0]);
-    MS_LOG(DEBUG) << "Launch Eye end";
+    MS_LOG(DEBUG) << "Launch Eyegather_cpu end";
   }));
   return op->output(0);
 }
