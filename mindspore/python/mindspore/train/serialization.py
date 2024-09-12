@@ -117,6 +117,7 @@ def init_ckpt_file_system(fs: FileSystem):
 # Initialize checkpoint file system
 init_ckpt_file_system(_ckpt_fs)
 
+
 def _get_cur_rank_dp(parameter_layout_dict):
     """ Get dp and tp from layout dict. """
     pp_num = _get_auto_parallel_context("pipeline_stages")
@@ -136,6 +137,7 @@ def _get_cur_rank_dp(parameter_layout_dict):
                 value_len = len(item)
                 min_value = item
     return min_value
+
 
 def get_ckpt_path_with_strategy(cur_ckpt_path, cur_strategy_path):
     """
@@ -174,6 +176,7 @@ def get_ckpt_path_with_strategy(cur_ckpt_path, cur_strategy_path):
             continue
         return new_ckpt_path
     return None
+
 
 class ParamDictFuture:
     def __init__(self, executor, param_dict_future):
@@ -311,6 +314,69 @@ def _save_weight(checkpoint_dir, model_name, iteration, params):
         logger.warning(f"Checkpoint dir: '{checkpoint_dir}' is not existed.")
 
 
+def _remove_file(file_name):
+    """remove file"""
+    if os.path.exists(file_name):
+        os.chmod(file_name, stat.S_IWUSR)
+        os.remove(file_name)
+
+
+def _create_save_file(tmp_name, ckpt_file_name, data_list, enc_key, enc_mode, map_param_inc, crc_check, format):
+    """create file by format"""
+    if format == "ckpt":
+        with _ckpt_fs.create(tmp_name, *_ckpt_fs.create_args) as f:
+            plain_data = None
+            if enc_key is not None:
+                plain_data = BytesIO()
+
+            crc_num = 0
+            for name, value in data_list.items():
+                if name == "random_op":
+                    _write_random_seed(name, value, f)
+                    continue
+                if value[0] == "mapparameter":
+                    _write_mapparameter(name, value, f, map_param_inc)
+                    continue
+                if value[0] == "offload_parameter":
+                    new_value = value[1:]
+                    new_value[2] = value[3]
+                    _write_parameter_bytes_data(name, new_value, f, enc_key, plain_data)
+                    _offload_if_config(value[3])
+                    continue
+                if value[1] == "str":
+                    crc_num = _write_parameter_data(name, value, f, enc_key, plain_data, crc_num, crc_check)
+                    continue
+                if isinstance(value[2], np.ndarray):
+                    crc_num = _write_parameter_data(name, value, f, enc_key, plain_data, crc_num, crc_check)
+                    continue
+                if isinstance(value[2], Tensor) and hasattr(value[2], "slice_num") and value[2].slice_num > 1:
+                    _write_hugeparameter(name, value, f)
+                    continue
+
+                crc_num = _write_parameter_bytes_data(name, value, f, enc_key, plain_data, crc_num, crc_check)
+
+            if enc_key is not None:
+                plain_data.seek(0)
+                max_block_size = ENCRYPT_BLOCK_SIZE * 1024
+                block_data = plain_data.read(max_block_size)
+                while block_data:
+                    f.write(_encrypt(block_data, len(block_data), enc_key, len(enc_key), enc_mode))
+                    block_data = plain_data.read(max_block_size)
+            if crc_check:
+                f.write('crc_num'.encode() + crc_num.to_bytes(10, byteorder='big'))
+    elif format == "safetensors":
+        save_dict = {}
+        for name, value in data_list.items():
+            save_dict[name] = value[2].asnumpy()
+        save_file(save_dict, tmp_name)
+    if not os.path.exists(tmp_name):
+        logger.warning(f"Rename failed, can't find {tmp_name}, it is possible that multiple processes have "
+                       f"simultaneously modified a file.")
+    else:
+        os.rename(tmp_name, ckpt_file_name)
+    os.chmod(ckpt_file_name, stat.S_IRUSR)
+
+
 def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM", map_param_inc=False, crc_check=False,
                format="ckpt"):
     """Execute the process of saving checkpoint into file."""
@@ -318,64 +384,10 @@ def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM", map_
         file_name_list = list(os.path.splitext(ckpt_file_name))
         file_name_list[1] = file_name_list[1].replace(f".{format}", ".tmp")
         tmp_name = ''.join(file_name_list)
-        if os.path.exists(ckpt_file_name):
-            os.chmod(ckpt_file_name, stat.S_IWUSR)
-            os.remove(ckpt_file_name)
-        if os.path.exists(tmp_name):
-            os.chmod(tmp_name, stat.S_IWUSR)
-            os.remove(tmp_name)
-        if format == "ckpt":
-            with _ckpt_fs.create(tmp_name, *_ckpt_fs.create_args) as f:
-                plain_data = None
-                if enc_key is not None:
-                    plain_data = BytesIO()
+        _remove_file(ckpt_file_name)
+        _remove_file(tmp_name)
+        _create_save_file(tmp_name, ckpt_file_name, data_list, enc_key, enc_mode, map_param_inc, crc_check, format)
 
-                crc_num = 0
-                for name, value in data_list.items():
-                    if name == "random_op":
-                        _write_random_seed(name, value, f)
-                        continue
-                    if value[0] == "mapparameter":
-                        _write_mapparameter(name, value, f, map_param_inc)
-                        continue
-                    if value[0] == "offload_parameter":
-                        new_value = value[1:]
-                        new_value[2] = value[3]
-                        _write_parameter_bytes_data(name, new_value, f, enc_key, plain_data)
-                        _offload_if_config(value[3])
-                        continue
-                    if value[1] == "str":
-                        crc_num = _write_parameter_data(name, value, f, enc_key, plain_data, crc_num, crc_check)
-                        continue
-                    if isinstance(value[2], np.ndarray):
-                        crc_num = _write_parameter_data(name, value, f, enc_key, plain_data, crc_num, crc_check)
-                        continue
-                    if isinstance(value[2], Tensor) and hasattr(value[2], "slice_num") and value[2].slice_num > 1:
-                        _write_hugeparameter(name, value, f)
-                        continue
-
-                    crc_num = _write_parameter_bytes_data(name, value, f, enc_key, plain_data, crc_num, crc_check)
-
-                if enc_key is not None:
-                    plain_data.seek(0)
-                    max_block_size = ENCRYPT_BLOCK_SIZE * 1024
-                    block_data = plain_data.read(max_block_size)
-                    while block_data:
-                        f.write(_encrypt(block_data, len(block_data), enc_key, len(enc_key), enc_mode))
-                        block_data = plain_data.read(max_block_size)
-                if crc_check:
-                    f.write('crc_num'.encode() + crc_num.to_bytes(10, byteorder='big'))
-        elif format == "safetensors":
-            save_dict = {}
-            for name, value in data_list.items():
-                save_dict[name] = value[2].asnumpy()
-            save_file(save_dict, tmp_name)
-        if not os.path.exists(tmp_name):
-            logger.warning(f"Rename failed, can't find {tmp_name}, it is possible that multiple processes have "
-                           f"simultaneously modified a file.")
-        else:
-            os.rename(tmp_name, ckpt_file_name)
-        os.chmod(ckpt_file_name, stat.S_IRUSR)
     except BaseException as e:
         logger.critical("Failed to save the checkpoint file %s. Maybe don't have the permission to write files, "
                         "or the disk space is insufficient and so on.", ckpt_file_name)
@@ -508,12 +520,14 @@ def _check_save_obj_and_ckpt_file_name(save_obj, ckpt_file_name, format):
         ckpt_file_name += f".{format}"
     return ckpt_file_name
 
+
 def _check_format_and_other_params(format, enc_key, enc_mode, crc_check=False, async_save=False, map_param_inc=False,
                                    global_step_num=None):
     param_not_default = (enc_key is not None or enc_mode != "AES-GCM" or crc_check or async_save
                          or map_param_inc or global_step_num is not None)
     if format == "safetensors" and param_not_default:
         raise ValueError("For 'save_checkpoint', when format is 'safetensors', other param must be default.")
+
 
 def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
                     async_save=False, append_dict=None, enc_key=None, enc_mode="AES-GCM", choice_func=None,

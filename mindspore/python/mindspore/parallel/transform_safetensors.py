@@ -649,8 +649,6 @@ def transform_safetensors_by_rank(rank_id, safetensor_files_map, save_safetensor
                 continue
             src_rank = rank % src_stage_device_num
             param_type_dict[param_name][src_rank] = str(param.data.dtype)
-            # if param.data.dtype == mstype.bfloat16:
-            #     param.set_dtype(mstype.float32)
             param_total_dict[param_name][src_rank] = param
             param_attr_dict[param_name][src_rank] = (True, False)
     local_rank_id = rank_id % dst_stage_device_num
