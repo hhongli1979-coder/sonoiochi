@@ -298,6 +298,7 @@ void KernelActor::InitShapeDependInfo() {
 }
 
 void KernelActor::Run(OpContext<DeviceTensor> *const context) {
+  MS_LOG(INFO) << "Enter run";
   try {
     MS_EXCEPTION_IF_NULL(kernel_);
     MS_EXCEPTION_IF_NULL(kernel_->func_graph());
@@ -305,28 +306,36 @@ void KernelActor::Run(OpContext<DeviceTensor> *const context) {
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, GetAID().Name(), kernel_->fullname_with_scope(),
                                                      kernel_->func_graph()->ToString());
     }
+    MS_LOG(INFO) << "Enter run 1";
     FetchInputDeviceTensor(context);
 
+    MS_LOG(INFO) << "Enter run 2";
     if (ActorDispatcher::enable_runtime_multi_pipeline()) {
       RunWithMultiPipeline(context);
       return;
     }
 
+    MS_LOG(INFO) << "Enter run 3";
     device_contexts_[0]->device_res_manager_->BindDeviceToCurrentThread(false);
     InferAndUpdateDeviceTensorSize(context);
 
+    MS_LOG(INFO) << "Enter run 4";
     // Set the memory address for the tensors which use the somas.
     SetSomasMemory(context);
 
+    MS_LOG(INFO) << "Enter run 5";
     if (ActorDispatcher::enable_async_launch_kernel()) {
       RunWithAsyncLaunchKernel(context);
       return;
     }
 
+    MS_LOG(INFO) << "Enter run 6";
     if (!memory_alloc_list_.empty()) {
       // Allocate the memory address for other tensors which don't use the somas.
       SendMemoryAllocReq(context);
     }
+
+    MS_LOG(INFO) << "Enter run 7";
     OnMemoryAllocFinish(context);
   } catch (const std::exception &e) {
     MsException::Instance().SetException();
@@ -334,6 +343,7 @@ void KernelActor::Run(OpContext<DeviceTensor> *const context) {
       "#umsg#Kernel error:#umsg#run kernel[" + kernel_->fullname_with_scope() + "] failed, exception: " + e.what();
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, (*context), error_info);
   }
+  MS_LOG(INFO) << "Exit run";
 }
 
 void KernelActor::RunWithMultiPipeline(OpContext<DeviceTensor> *const context) {
@@ -1025,6 +1035,7 @@ bool KernelActor::LaunchKernelWithDebug(OpContext<DeviceTensor> *const context) 
   MS_LOG(INFO) << "End launch kernel: " << kernel_->fullname_with_scope();
 
   DispatchDebugActor(context);
+  MS_LOG(INFO) << "Exit launch kernel";
   return ret;
 }
 
@@ -1077,6 +1088,8 @@ bool KernelActor::LaunchKernel(OpContext<DeviceTensor> *const context, bool is_s
     ret = LaunchKernelWithDebug(context);
     ProcessMultiStreamAfterKernelLaunch(context);
   }
+
+  MS_LOG(INFO) << "Exit LaunchKernel";
   return ret;
 }
 
