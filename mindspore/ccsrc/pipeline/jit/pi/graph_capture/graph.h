@@ -190,6 +190,9 @@ class Graph {
   // collect alive node, clear the bit if alive local is unbound
   static std::vector<ValueNode *> CollectAliveNode(const FrameStates &, BitMap *, std::vector<int> * = nullptr);
 
+  const auto &prepare() const { return prepare_; }
+  bool PrepareParameter(ValueNode *node);
+
  private:
   std::unique_ptr<CFG> cfg_;
   std::vector<LoopInfo *> loops_;
@@ -225,6 +228,11 @@ class Graph {
   int prune_branch_count_;
   Graph *parent_{nullptr};
   std::shared_ptr<SideEffect> side_effect_;
+
+  struct PrepareInfo {
+    std::vector<ValueNode *> inputs_;
+    std::vector<ValueNode *> operations_;
+  } prepare_;
 };
 }  // namespace pijit
 }  // namespace mindspore
