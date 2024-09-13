@@ -7313,10 +7313,13 @@ __all__ = [
     'deepcopy',
     'flip',
 <<<<<<< HEAD
+<<<<<<< HEAD
     'view_as',
     'type_as',
 =======
     'index',
 >>>>>>> add aclnn index
+=======
+>>>>>>> fix index:1.shape(0,) and shape 9 zero 2.st 3.delete ops.index
 ]
 __all__.sort()
