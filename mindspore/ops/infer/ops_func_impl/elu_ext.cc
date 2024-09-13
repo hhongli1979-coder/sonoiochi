@@ -22,17 +22,12 @@
 namespace mindspore {
 namespace ops {
 ShapeArray EluExtFuncImpl::InferShape(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const {
-  MS_EXCEPTION_IF_NULL(input_infos[0]);
   return {input_infos[0]->GetShape()};
 }
 
 std::vector<TypeId> EluExtFuncImpl::InferType(const PrimitivePtr &primitive,
                                               const InferInfoPtrList &input_infos) const {
-  MS_EXCEPTION_IF_NULL(input_infos[0]);
   return {input_infos[0]->GetType()};
 }
-
-REGISTER_SIMPLE_INFER(kNameEluExt, EluExtFuncImpl)
-
 }  // namespace ops
 }  // namespace mindspore
