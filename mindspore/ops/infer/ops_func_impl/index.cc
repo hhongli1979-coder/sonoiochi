@@ -51,7 +51,7 @@ ShapeArray IndexFuncImpl::InferShape(const PrimitivePtr &primitive, const ValueP
   // 1. Get the expanded index shape.
   auto expand_index_shapes = ExpandIndexShape(indices);
   while (expand_index_shapes.size() < x_shape.size()) {
-    ShapeVector empty_shape = {0};
+    ShapeVector empty_shape = {0, 0, 0, 0, 0, 0, 0, 0, 0};
     expand_index_shapes.emplace_back(empty_shape);
   }
 
@@ -72,7 +72,7 @@ ShapeArray IndexFuncImpl::InferShape(const PrimitivePtr &primitive, const ValueP
   ShapeVector indexed_sizes;
   for (size_t dim = 0; dim < fin_index_shapes.size(); dim++) {
     auto idx_shape = fin_index_shapes[dim];
-    if (idx_shape.size() == 1 && idx_shape[0] == 0) {
+    if (idx_shape.size() == 9 && std::all_of(idx_shape.begin(), idx_shape.end(), [](int i) { return i == 0; })) {
       if (dims_indexed == 0) {
         dims_before++;
       } else {
@@ -108,7 +108,7 @@ std::tuple<ShapeVector, ShapeArray> IndexFuncImpl::TransposeToFront(const ShapeV
   for (size_t i = 0; i < index_shapes.size(); ++i) {
     auto idx_shape = index_shapes[i];
     auto x_size = x_shape[i];
-    if (idx_shape.size() != 1 || idx_shape[0] != 0) {
+    if (!(idx_shape.size() == 9 && std::all_of(idx_shape.begin(), idx_shape.end(), [](int i) { return i == 0; }))) {
       fin_index_shapes.push_back(idx_shape);
       fin_x_shape.push_back(x_size);
     }
@@ -117,7 +117,7 @@ std::tuple<ShapeVector, ShapeArray> IndexFuncImpl::TransposeToFront(const ShapeV
   for (size_t i = 0; i < index_shapes.size(); ++i) {
     auto idx_shape = index_shapes[i];
     auto x_size = x_shape[i];
-    if (idx_shape.size() == 1 && idx_shape[0] == 0) {
+    if (idx_shape.size() == 9 && std::all_of(idx_shape.begin(), idx_shape.end(), [](int i) { return i == 0; })) {
       fin_index_shapes.push_back(idx_shape);
       fin_x_shape.push_back(x_size);
     }
@@ -126,8 +126,12 @@ std::tuple<ShapeVector, ShapeArray> IndexFuncImpl::TransposeToFront(const ShapeV
 }
 
 bool IndexFuncImpl::IndexContiguous(const ShapeArray &index_shape) const {
-  auto isEmpty = [](const ShapeVector &idx_shape) { return idx_shape.size() == 1 && idx_shape[0] == 0; };
-  auto isNoEmpty = [](const ShapeVector &idx_shape) { return idx_shape.size() != 1 || idx_shape[0] != 0; };
+  auto isEmpty = [](const ShapeVector &idx_shape) {
+    return idx_shape.size() == 9 && std::all_of(idx_shape.begin(), idx_shape.end(), [](int i) { return i == 0; });
+  };
+  auto isNoEmpty = [](const ShapeVector &idx_shape) {
+    return !(idx_shape.size() == 9 && std::all_of(idx_shape.begin(), idx_shape.end(), [](int i) { return i == 0; }));
+  };
   auto start = std::find_if(index_shape.begin(), index_shape.end(), isNoEmpty);
   auto stop = std::find_if(index_shape.rbegin(), index_shape.rend(), isNoEmpty);
   auto it = std::find_if(start, stop.base(), isEmpty);
@@ -143,7 +147,7 @@ ShapeArray IndexFuncImpl::ExpandIndexShape(const ValueTuplePtr &to_expand) const
     auto elem = to_expand->value()[i]->cast<tensor::BaseTensorPtr>();
     MS_EXCEPTION_IF_NULL(elem);
     auto elem_shape = elem->shape();
-    if (elem_shape.size() == 1 && elem_shape[0] == 0) {
+    if (elem_shape.size() == 9 && std::all_of(elem_shape.begin(), elem_shape.end(), [](int i) { return i == 0; })) {
       expanded_shapes[i] = elem_shape;
       continue;
     }
@@ -173,7 +177,7 @@ ShapeVector IndexFuncImpl::ExpandShape(const ShapeVector &a, const ShapeVector &
     if (sizeA != sizeB && sizeA != 1 && sizeB != 1) {
       MS_EXCEPTION(TypeError) << "For 'Index'"
                               << ", the size of tensor 'a' should match the size of tensor 'b' at dimension " << i
-                              << ", but gor a size " << sizeA << ", b size " << sizeB << ".";
+                              << ", but got a size " << sizeA << ", b size " << sizeB << ".";
     }
     expanded_shape[i] = sizeA == 1 ? sizeB : sizeA;
   }

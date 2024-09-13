@@ -16,6 +16,7 @@ index:
             TypeError: If the dtype of tensors in `indices` is not bool, uint8, int32 or int64.
             ValueError: If the tensors in `indices` is not be broadcastable.
             IndexError: If size(`indices`) > rank(`input`).
+            IndexError: If rank of `input` = 0.
 
         Supported Platforms:
             ``Ascend``
