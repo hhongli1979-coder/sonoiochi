@@ -258,6 +258,7 @@ mindspore.mint.nn
     mindspore.mint.nn.ReLU
     mindspore.mint.nn.SELU
     mindspore.mint.nn.Softshrink
+    mindspore.mint.nn.GELU
 
 线性层
 ^^^^^^^^^^^^^^^^^^
