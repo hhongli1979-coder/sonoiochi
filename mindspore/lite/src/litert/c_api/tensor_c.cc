@@ -153,7 +153,7 @@ void MSTensorSetData(MSTensorHandle tensor, void *data) {
     return;
   }
   auto impl = static_cast<mindspore::MSTensor *>(tensor);
-  return impl->SetData(data, true);
+  return impl->SetData(data, false);
 }
 
 const void *MSTensorGetData(const MSTensorHandle tensor) {
