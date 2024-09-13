@@ -1,0 +1,22 @@
+#operator add_ext_ext
+add_ext_ext:
+  args:
+    other:
+      dtype: tensor
+      type_cast: number
+    alpha:
+      dtype: number
+      default: 1
+  args_signature:
+    rw_wirte: variable
+  returns:
+    output:
+      dtype: tensor
+      inplace: variable
+  labels:
+    side_effect_mem: True
+  class:
+    name: AddExtExt
+  dispatch:
+    enable: True
+    Ascend: AddExtExtAscend
