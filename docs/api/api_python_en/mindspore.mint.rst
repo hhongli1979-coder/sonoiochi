@@ -60,6 +60,7 @@ Random Sampling
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.mint.bernoulli
     mindspore.mint.normal
     mindspore.mint.rand_like
     mindspore.mint.rand
