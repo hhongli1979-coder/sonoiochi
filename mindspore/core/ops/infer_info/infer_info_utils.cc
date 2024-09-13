@@ -103,6 +103,10 @@ ValueSimpleInfoPtr DoGeneralInfer(const PrimitivePtr &prim, const ValuePtrList &
     return nullptr;
   }
   MS_LOG(DEBUG) << "DoGeneralInfer for op " << op_type;
+  if (values.size() != op_def->args_.size()) {
+    MS_LOG(EXCEPTION) << "Infer input number [" << values.size() << "] doesn't match primitive definition ["
+                      << op_def->args_.size() << "], op: " << op_type;
+  }
   std::vector<ops::InferInfoPtr> input_infos(values.size());
   for (size_t i = 0; i < values.size(); ++i) {
     input_infos[i] = std::make_unique<ops::ValueInferInfoAdapter>(values[i], op_type, op_def->args_[i].arg_name_);
