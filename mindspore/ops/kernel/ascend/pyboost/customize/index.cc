@@ -31,11 +31,14 @@ std::vector<BaseTensorPtr> GetNewTensor(const std::shared_ptr<OpRunner> &op, con
                                         const std::vector<BaseTensorPtr> &tensors) {
   auto device_context = op->device_context();
   const auto &device_name = device_context->device_context_key_.device_name_;
-  std::vector<BaseTensorPtr> result;
+  std::vector<BaseTensorPtr> result{};
   auto input_shape = input_tensor->shape();
+  if (input_shape.size() == 0) {
+    MS_EXCEPTION(IndexError) << "For 'Index', too many indices for tensor of dimension " << input_shape.size();
+  }
   if (tensors.size() > input_shape.size()) {
-    MS_EXCEPTION(IndexError) << "too many indices for tensor of dimension " << input_shape.size() << " (got "
-                             << tensors.size() << ")";
+    MS_EXCEPTION(IndexError) << "For 'Index', too many indices for tensor of dimension " << input_shape.size()
+                             << " (got " << tensors.size() << ")";
   }
   bool needCast = false;
   TypeId indicesDtype = tensors[0]->data_type();
@@ -43,7 +46,7 @@ std::vector<BaseTensorPtr> GetNewTensor(const std::shared_ptr<OpRunner> &op, con
     auto type_id = tensor->data_type();
     if (type_id != kNumberTypeInt64 && type_id != kNumberTypeInt32 && type_id != kNumberTypeBool &&
         type_id != kNumberTypeUInt8) {
-      MS_EXCEPTION(TypeError) << "tensors used as indices must be long, int, uint8, or bool tensors";
+      MS_EXCEPTION(TypeError) << "For 'Index', tensors used as indices must be long, int, uint8, or bool tensors";
     }
     if (type_id == kNumberTypeBool || type_id == kNumberTypeUInt8) {
       auto shape = tensor->shape();
@@ -51,15 +54,15 @@ std::vector<BaseTensorPtr> GetNewTensor(const std::shared_ptr<OpRunner> &op, con
       for (int64_t j = 0; j < rank; j++) {
         auto srcIdx = result.size() + j;
         if (shape[j] != input_shape[srcIdx]) {
-          MS_EXCEPTION(IndexError) << "The shape of the mask " << tensor->ElementsNum() << " at index " << j
-                                   << " does not match the shape of the indexed tensor " << input_shape << " at index "
-                                   << srcIdx;
+          MS_EXCEPTION(IndexError) << "For 'Index', the shape of the mask " << tensor->ElementsNum() << " at index "
+                                   << j << " does not match the shape of the indexed tensor " << input_shape
+                                   << " at index " << srcIdx;
         }
       }
       auto nonzero_op = CREATE_PYBOOST_OP(NonZero, device_name);
       auto nonzero_tensor = nonzero_op->Call(tensor);
       for (int64_t j = 0; j < rank; j++) {
-        const auto dim = std::make_shared<Int64Imm>(1);
+        const auto dim = std::make_shared<Int64Imm>(kIndex1);
         const auto index = std::make_shared<Int64Imm>(j);
         auto select_op = CREATE_PYBOOST_OP(SelectExt, device_name);
         auto select_tensor = select_op->Call(nonzero_tensor, dim, index);
@@ -81,6 +84,22 @@ std::vector<BaseTensorPtr> GetNewTensor(const std::shared_ptr<OpRunner> &op, con
   }
   return result;
 }
+
+std::vector<BaseTensorPtr> ConvertEmptyTensor(const std::vector<BaseTensorPtr> &tensors) {
+  // It is temporarily used: when the shape is 9 zeros, similar to ":" in x[(1,2,..), :, (..),].
+  std::vector<BaseTensorPtr> result;
+  for (const auto &tensor : tensors) {
+    auto shape = tensor->shape();
+    if (shape.size() == 9 && std::all_of(shape.begin(), shape.end(), [](int i) { return i == 0; })) {
+      auto type_id = tensor->data_type();
+      std::vector<int64_t> empty_shape({0});
+      result.push_back(std::make_shared<tensor::BaseTensor>(type_id, empty_shape));
+    } else {
+      result.push_back(tensor);
+    }
+  }
+  return result;
+}
 }  // namespace
 
 tensor::BaseTensorPtr IndexAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
@@ -92,6 +111,9 @@ tensor::BaseTensorPtr IndexAscendCustomize(const std::shared_ptr<OpRunner> &op, 
   // Infer
   ValueTuplePtr new_indices_tensor_list = PyBoostUtils::ConvertTensorVectorToTuple(new_indices_tensor_vector);
   OpRunner::InferOpOutput(op, input_tensor, new_indices_tensor_list);
+
+  // Process shape of 9 zeros
+  new_indices_tensor_vector = ConvertEmptyTensor(new_indices_tensor_vector);
 
   // Set address
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor, new_indices_tensor_vector);

@@ -15,17 +15,20 @@
 import pytest
 import numpy as np
 import mindspore as ms
-from mindspore.ops import index
+from mindspore.ops.auto_generate.gen_ops_def import index
 from tests.mark_utils import arg_mark
 from tests.st.utils import test_utils
 from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
 
+
 def generate_random_input(shape, dtype):
     return np.random.randn(*shape).astype(dtype)
+
 
 @test_utils.run_with_cell
 def index_forward_func(x, indices):
     return index(x, indices)
+
 
 @test_utils.run_with_cell
 def index_backward_func(x, indices):
@@ -43,54 +46,51 @@ def test_ops_index_forward(context_mode):
     Expectation: expect correct result.
     """
     ms.context.set_context(mode=context_mode)
-    # forward
-    x = generate_random_input((4, 3, 2, 4), np.float64)
-    ind_int_0 = np.array([[0, 1], [1, 2], [2, 1]], dtype=np.int32)
-    ind_int_1 = np.array([[1, 2]], dtype=np.int32)
-    # special case tensor shape(0,)
-    ind_shape_zero = ms.numpy.empty(0, dtype=ms.numpy.int64)
-    ind_int_2 = np.array([1, 0], dtype=np.int32)
-    # bool
-    ind_bool_1 = np.array([1, 0, 1], dtype=np.bool_)
-    # uint8
-    ind_uint8_1 = np.array([1, 0, 1], dtype=np.uint8)
+    x = generate_random_input((3, 4, 5, 6, 7), np.float64)
 
-    ## list
-    ### single
-    output_list_s_f_int_1 = index_forward_func(ms.Tensor(x), [ms.Tensor(ind_int_0), ms.Tensor(ind_int_1)])
-    output_list_s_f_int_2 = index_forward_func(ms.Tensor(x), [ms.Tensor(ind_int_0)
-                                                              , ms.Tensor(ind_int_1), ms.Tensor(ind_shape_zero)])
-    expect_list_s_f_int = x[[ind_int_0, ind_int_1]]
-    np.testing.assert_allclose(output_list_s_f_int_1.asnumpy(), expect_list_s_f_int, rtol=1e-3)
-    np.testing.assert_allclose(output_list_s_f_int_2.asnumpy(), expect_list_s_f_int, rtol=1e-3)
+    # shape(0,) and shape(0,0,0,0,0,0,0,0,0)
+    indices1 = ms.Tensor(np.array([[0, 1, 2], [0, 1, 2]], dtype=np.int32))
+    indices2 = ms.Tensor(np.array([0, 1, 2], dtype=np.int32))
+    indices3 = ms.Tensor(np.array(([1], [1]), dtype=np.int32))
+    indices4 = ms.Tensor(ms.numpy.empty([0]*9, dtype=ms.numpy.int64))
+    indices5 = ms.Tensor(ms.numpy.empty((0,), dtype=ms.numpy.int64))
 
-    output_list_s_f_bool = index_forward_func(ms.Tensor(x), [ms.Tensor(ind_int_2), ms.Tensor(ind_bool_1)])
-    expect_list_s_f_bool = x[[ind_int_2, ind_bool_1]]
-    np.testing.assert_allclose(output_list_s_f_bool.asnumpy(), expect_list_s_f_bool, rtol=1e-3)
+    output_1 = index_forward_func(ms.Tensor(x), [indices4, indices4, indices5])
+    output_2 = index_forward_func(ms.Tensor(x), [indices4, indices3, indices5, indices4, indices4])
+    output_3 = index_forward_func(ms.Tensor(x), [indices5, indices4, indices3, indices4])
+    output_4 = index_forward_func(ms.Tensor(x), [indices4, indices4, indices5, indices4, indices3])
+    output_5 = index_forward_func(ms.Tensor(x), [indices1, indices4, indices2, indices4, indices2])
 
-    output_list_s_f_uint8 = index_forward_func(ms.Tensor(x), [ms.Tensor(ind_int_2), ms.Tensor(ind_uint8_1)])
-    # the bool and uint8 is same for pta
-    expect_list_s_f_uint8 = x[[ind_int_2, ind_bool_1]]
-    np.testing.assert_allclose(output_list_s_f_uint8.asnumpy(), expect_list_s_f_uint8, rtol=1e-3)
+    expect_1 = ms.Tensor(x)[:, :, indices5]
+    expect_2 = ms.Tensor(x)[:, indices3, indices5, :, :]
+    expect_3 = ms.Tensor(x)[indices5, :, indices3, :]
+    expect_4 = ms.Tensor(x)[:, :, indices5, :, indices3]
 
-    ### multi
-    indices_list_m_f_1 = [ms.Tensor(ind_int_0), ms.Tensor(ind_int_1)]
-    indices_list_m_f_2 = [ms.Tensor(ind_int_0),]
-    output_list_m_f = index_forward_func(index_forward_func(ms.Tensor(x), indices_list_m_f_1), indices_list_m_f_2)
-    expect_list_m_f = x[[ind_int_0, ind_int_1]][[ind_int_0,]]
-    np.testing.assert_allclose(output_list_m_f.asnumpy(), expect_list_m_f, rtol=1e-3)
+    indices1_2 = ms.Tensor(np.array([[0, 1, 2], [0, 1, 2]], dtype=np.int32))
+    indices2_2 = ms.Tensor(np.array([0, 1, 2], dtype=np.int32))
+    expect_5 = ms.Tensor(x)[indices1_2, :, indices2_2, :, indices2_2]
 
-    ## tuple
-    output_tuple_s_f_1 = index_forward_func(ms.Tensor(x), (ms.Tensor(ind_int_0), ms.Tensor(ind_int_1)))
-    output_tuple_s_f_2 = index_forward_func(ms.Tensor(x)
-                                            , (ms.Tensor(ind_int_0), ms.Tensor(ind_int_1), ms.Tensor(ind_shape_zero)))
-    expect_tuple_s_f = x[(ind_int_0, ind_int_1)]
-    np.testing.assert_allclose(output_tuple_s_f_1.asnumpy(), expect_tuple_s_f, rtol=1e-3)
-    np.testing.assert_allclose(output_tuple_s_f_2.asnumpy(), expect_tuple_s_f, rtol=1e-3)
+    np.testing.assert_allclose(output_1.asnumpy(), expect_1.asnumpy(), rtol=1e-3)
+    np.testing.assert_allclose(output_2.asnumpy(), expect_2.asnumpy(), rtol=1e-3)
+    np.testing.assert_allclose(output_3.asnumpy(), expect_3.asnumpy(), rtol=1e-3)
+    np.testing.assert_allclose(output_4.asnumpy(), expect_4.asnumpy(), rtol=1e-3)
+    np.testing.assert_allclose(output_5.asnumpy(), expect_5.asnumpy(), rtol=1e-3)
+
+    # int and (bool or uint8)
+    indices6 = np.array([1, 0], dtype=np.int32)
+    indices7 = np.array([1, 0, 0, 1], dtype=np.bool_)
+    indices8 = np.array([1, 0, 0, 1], dtype=np.uint8)
+
+    output_6 = index_forward_func(ms.Tensor(x), [ms.Tensor(indices6), ms.Tensor(indices7)])
+    output_7 = index_forward_func(ms.Tensor(x), [ms.Tensor(indices6), ms.Tensor(indices8)])
+    ## the bool and uint8 is same for pta
+    output_6_7 = x[indices6, indices7]
+    np.testing.assert_allclose(output_6.asnumpy(), output_6_7, rtol=1e-3)
+    np.testing.assert_allclose(output_7.asnumpy(), output_6_7, rtol=1e-3)
 
     ## IndexError:size (indices_list) > rank input
     with pytest.raises(IndexError):
-        output_index_error = index_forward_func(ms.Tensor(x), [ms.Tensor(ind_int_1)] * (len(x.shape) + 1))
+        output_index_error = index_forward_func(ms.Tensor(x), [ms.Tensor(indices6)] * (len(x.shape) + 1))
         print(output_index_error)
 
 
@@ -106,21 +106,21 @@ def test_ops_index_backward(context_mode):
     """
     ms.context.set_context(mode=context_mode)
     x = generate_random_input((4, 3, 2, 4), np.float64)
-    ind_int_0 = np.array([[0, 1], [1, 2], [2, 1]], dtype=np.int32)
-    ind_int_1 = np.array([[1, 2]], dtype=np.int32)
+    indices1 = np.array([[0, 1], [1, 2], [2, 1]], dtype=np.int32)
+    indices2 = np.array([[1, 2]], dtype=np.int32)
     ## ms
-    indices_b = [ms.Tensor(ind_int_0), ms.Tensor(ind_int_1)]
+    indices = [ms.Tensor(indices1), ms.Tensor(indices2)]
     test_cell = test_utils.to_cell_obj(index_backward_func)
-    test_cell.set_inputs(ms.Tensor(x), indices_b)
-    output_b = test_cell(ms.Tensor(x), indices_b)
+    test_cell.set_inputs(ms.Tensor(x), indices)
+    output_b = test_cell(ms.Tensor(x), indices)
     ## numpy
-    output_list_s_f_int_1 = index_forward_func(ms.Tensor(x), [ms.Tensor(ind_int_0), ms.Tensor(ind_int_1)])
-    grads = np.ones(output_list_s_f_int_1.shape, np.float64)
+    output_f_int_1 = index_forward_func(ms.Tensor(x), [ms.Tensor(indices1), ms.Tensor(indices2)])
+    grads = np.ones(output_f_int_1.shape, np.float64)
     tmp = np.zeros(x.shape)
     expect_b = np.zeros(x.shape)
     ### The original value does not exist.When the value of grads is 1,It can be avoided.
-    tmp[[ind_int_0, ind_int_1]] = grads
-    for i in np.nditer([ind_int_0, ind_int_1]):
+    tmp[[indices1, indices2]] = grads
+    for i in np.nditer([indices1, indices2]):
         expect_b[i] += tmp[i]
     np.testing.assert_allclose(output_b.asnumpy(), expect_b, rtol=1e-3)
 
@@ -136,11 +136,11 @@ def test_ops_index_bf16(context_mode):
     """
     ms.context.set_context(mode=context_mode)
     x = generate_random_input((5, 6, 4, 3, 2, 4), np.float64)
-    ind_int_0 = np.array([[0, 1], [1, 3], [2, 1]], dtype=np.int32)
-    ind_int_1 = np.array([[0, 4]], dtype=np.int32)
+    indices1 = np.array([[0, 1], [1, 3], [2, 1]], dtype=np.int32)
+    indices2 = np.array([[0, 4]], dtype=np.int32)
 
-    output = index_forward_func(ms.Tensor(x, dtype=ms.bfloat16), [ms.Tensor(ind_int_0), ms.Tensor(ind_int_1)])
-    expect = x[[ind_int_0, ind_int_1]]
+    output = index_forward_func(ms.Tensor(x, dtype=ms.bfloat16), [ms.Tensor(indices1), ms.Tensor(indices2)])
+    expect = x[[indices1, indices2]]
     np.testing.assert_allclose(output.float().asnumpy(), expect, rtol=4e-3, atol=4e-3)
 
 
@@ -153,14 +153,14 @@ def test_index_dynamic_shape():
     Expectation: expect correct result.
     """
     ms_data1 = generate_random_input((4, 3, 2, 4), np.float64)
-    ind_int_0 = np.array([[1, 1], [0, 2], [2, 1]], dtype=np.int32)
-    ind_int_1 = np.array([[0, 1]], dtype=np.int32)
+    indices1 = np.array([[1, 1], [0, 2], [2, 1]], dtype=np.int32)
+    indices2 = np.array([[0, 1]], dtype=np.int32)
 
     ms_data2 = generate_random_input((3, 4, 5, 6, 7), np.float64)
-    ind_shape_zero = np.array([[0, 1], [1, 1], [2, 1]], dtype=np.int32)
+    indices3 = np.array([[0, 1], [1, 1], [2, 1]], dtype=np.int32)
     TEST_OP(index_forward_func
-            , [[ms.Tensor(ms_data1), [ms.Tensor(ind_int_0), ms.Tensor(ind_int_1)]],
-               [ms.Tensor(ms_data2), [ms.Tensor(ind_shape_zero)]]]
+            , [[ms.Tensor(ms_data1), [ms.Tensor(indices1), ms.Tensor(indices2)]],
+               [ms.Tensor(ms_data2), [ms.Tensor(indices3)]]]
             , 'index'
             , disable_mode=['GRAPH_MODE', 'GRAPH_MODE_O0']
             , disable_grad=True)
