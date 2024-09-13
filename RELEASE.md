@@ -1,5 +1,5 @@
 # MindSpore Release Notes
-
+1
 [查看中文](./RELEASE_CN.md)
 
 ## MindSpore 2.3.1 Release Notes
