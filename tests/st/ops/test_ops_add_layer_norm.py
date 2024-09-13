@@ -22,7 +22,7 @@ from tests.mark_utils import arg_mark
 import mindspore as ms
 import mindspore.common.dtype as mstype
 from mindspore import Tensor
-from mindspore.ops.function import add_layernorm
+from mindspore.ops import add_layer_norm
 
 
 
@@ -49,12 +49,12 @@ def generate_expect_backward_output(addtion_out):
     return grad_x_out, grad_gamma_out, grad_beta_out
 
 
-def add_layernorm_forward_func(x1, x2, gamma, beta, epsilon, additionalOut):
-    return add_layernorm(x1, x2, gamma, beta, epsilon, additionalOut)
+def add_layer_norm_forward_func(x1, x2, gamma, beta, epsilon, additionalOut):
+    return add_layer_norm(x1, x2, gamma, beta, epsilon, additionalOut)
 
 
-def add_layernorm_backward_func(x1, x2, gamma, beta, epsilon, additionalOut):
-    return ms.grad(add_layernorm_forward_func, (0, 2, 3))(x1, x2, gamma, beta, epsilon, additionalOut)
+def add_layer_norm_backward_func(x1, x2, gamma, beta, epsilon, additionalOut):
+    return ms.grad(add_layer_norm_forward_func, (0, 2, 3))(x1, x2, gamma, beta, epsilon, additionalOut)
 
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -63,8 +63,8 @@ def add_layernorm_backward_func(x1, x2, gamma, beta, epsilon, additionalOut):
 @pytest.mark.parametrize('addtion_out', [True, False])
 def test_add_layer_norm(tensor_type, context_mode, addtion_out):
     """
-    Feature: test add_layernorm fusion in kbk mode
-    Description: test add_layernorm.
+    Feature: test add_layer_norm fusion in kbk mode
+    Description: test add_layer_norm.
     Expectation: the result is the same with aclnn version of two ops
     """
     ms.set_context(jit_level='O0')
@@ -78,8 +78,8 @@ def test_add_layer_norm(tensor_type, context_mode, addtion_out):
     gamma_tensor = Tensor(gamma, dtype=tensor_type)
     beta_tensor = Tensor(beta, dtype=tensor_type)
 
-    output = add_layernorm(x1_tensor, x2_tensor, gamma_tensor, beta_tensor, 1e-5, addtion_out)
-    output_grad = add_layernorm_backward_func(x1_tensor, x2_tensor, gamma_tensor, beta_tensor, 1e-5, addtion_out)
+    output = add_layer_norm(x1_tensor, x2_tensor, gamma_tensor, beta_tensor, 1e-5, addtion_out)
+    output_grad = add_layer_norm_backward_func(x1_tensor, x2_tensor, gamma_tensor, beta_tensor, 1e-5, addtion_out)
     expect = generate_expect_forward_output(x1, x2, gamma, beta)
     expect_grad = generate_expect_backward_output(addtion_out)
     np.testing.assert_allclose(output[0].float().asnumpy(), expect[0], rtol=5e-3, atol=5e-3)
@@ -96,8 +96,8 @@ def test_add_layer_norm(tensor_type, context_mode, addtion_out):
 @pytest.mark.parametrize('addtion_out', [True, False])
 def test_add_layer_norm_dynamic_shape(addtion_out):
     """
-    Feature: test add_layernorm fusion with dynamic shape inputs
-    Description: test add_layernorm.
+    Feature: test add_layer_norm fusion with dynamic shape inputs
+    Description: test add_layer_norm.
     Expectation: the result is the same with aclnn version of two ops
     """
     x1 = generate_random_input((2, 3), np.float32)
@@ -115,7 +115,7 @@ def test_add_layer_norm_dynamic_shape(addtion_out):
     gamma_tensor = Tensor(gamma, dtype=mstype.float32)
     beta_tensor = Tensor(beta, dtype=mstype.float32)
 
-    test_cell = test_utils.to_cell_obj(add_layernorm_forward_func)
+    test_cell = test_utils.to_cell_obj(add_layer_norm_forward_func)
     ignore_output_cmp_index = None
     if not addtion_out:
         ignore_output_cmp_index = 3
