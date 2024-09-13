@@ -117,6 +117,7 @@ void DebugActor::DebugPostLaunch(const AnfNodePtr &node, const std::vector<Devic
                                  const std::vector<DeviceTensor *> &output_device_tensors,
                                  const DeviceContext *device_context, OpContext<DeviceTensor> *const op_context,
                                  const AID *) {
+  MS_LOG(INFO) << "DebugPostLaunch";
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(op_context);
@@ -125,6 +126,7 @@ void DebugActor::DebugPostLaunch(const AnfNodePtr &node, const std::vector<Devic
   if (!node->isa<CNode>()) {
     return;
   }
+  MS_LOG(INFO) << "DebugPostLaunch start : " << node->ToString();
   const auto &cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   MS_LOG(DEBUG) << "kernel by kernel debug for node: " << cnode->fullname_with_scope() << ".";

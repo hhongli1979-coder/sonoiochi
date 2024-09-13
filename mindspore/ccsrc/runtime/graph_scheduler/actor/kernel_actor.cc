@@ -298,6 +298,7 @@ void KernelActor::InitShapeDependInfo() {
 }
 
 void KernelActor::Run(OpContext<DeviceTensor> *const context) {
+  MS_LOG(INFO) << "Enter run";
   try {
     MS_EXCEPTION_IF_NULL(kernel_);
     MS_EXCEPTION_IF_NULL(kernel_->func_graph());
@@ -305,28 +306,36 @@ void KernelActor::Run(OpContext<DeviceTensor> *const context) {
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, GetAID().Name(), kernel_->fullname_with_scope(),
                                                      kernel_->func_graph()->ToString());
     }
+    MS_LOG(INFO) << "Enter run 1";
     FetchInputDeviceTensor(context);
 
+    MS_LOG(INFO) << "Enter run 2";
     if (ActorDispatcher::enable_runtime_multi_pipeline()) {
       RunWithMultiPipeline(context);
       return;
     }
 
+    MS_LOG(INFO) << "Enter run 3";
     device_contexts_[0]->device_res_manager_->BindDeviceToCurrentThread(false);
     InferAndUpdateDeviceTensorSize(context);
 
+    MS_LOG(INFO) << "Enter run 4";
     // Set the memory address for the tensors which use the somas.
     SetSomasMemory(context);
 
+    MS_LOG(INFO) << "Enter run 5";
     if (ActorDispatcher::enable_async_launch_kernel()) {
       RunWithAsyncLaunchKernel(context);
       return;
     }
 
+    MS_LOG(INFO) << "Enter run 6";
     if (!memory_alloc_list_.empty()) {
       // Allocate the memory address for other tensors which don't use the somas.
       SendMemoryAllocReq(context);
     }
+
+    MS_LOG(INFO) << "Enter run 7";
     OnMemoryAllocFinish(context);
   } catch (const std::exception &e) {
     MsException::Instance().SetException();
@@ -334,6 +343,7 @@ void KernelActor::Run(OpContext<DeviceTensor> *const context) {
       "#umsg#Kernel error:#umsg#run kernel[" + kernel_->fullname_with_scope() + "] failed, exception: " + e.what();
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, (*context), error_info);
   }
+  MS_LOG(INFO) << "Exit run";
 }
 
 void KernelActor::RunWithMultiPipeline(OpContext<DeviceTensor> *const context) {
@@ -846,10 +856,12 @@ void KernelActor::ExecuteResizeKernelModTask(OpContext<DeviceTensor> *const cont
 }
 
 void KernelActor::ExecuteLaunchKernelTask(OpContext<DeviceTensor> *const context) {
+  MS_LOG(INFO) << "Execute launch kernel task";
   if (IsRunningFailed(context)) {
     MS_LOG(DEBUG) << "Run failed and early stop launch kernel: " << kernel_->fullname_with_scope();
     return;
   }
+  MS_LOG(INFO) << "Execute launch kernel task 1";
   // 1. Allocate memory.
   if (!ActorDispatcher::enable_use_trace_memory()) {
     if (!memory_alloc_list_.empty()) {
@@ -861,16 +873,19 @@ void KernelActor::ExecuteLaunchKernelTask(OpContext<DeviceTensor> *const context
                                                       GetAID());
   }
 
+  MS_LOG(INFO) << "Execute launch kernel task 2";
   if (IsRunningFailed(context)) {
     MS_LOG(DEBUG) << "Run failed and early stop launch kernel: " << kernel_->fullname_with_scope();
     return;
   }
+  MS_LOG(INFO) << "Execute launch kernel task 3";
   // For performance, Only kernel need user data (such as PyExecute op) need call 'PreLaunchKernel', the
   // 'PreLaunchKernel' will be removed in the future.
   if (ActorDispatcher::has_kernel_need_user_data()) {
     PreLaunchKernel(context);
   }
 
+  MS_LOG(INFO) << "Execute launch kernel task 4";
   // 2. Launch kernel if need.
   device_contexts_[0]->device_res_manager_->BindDeviceToCurrentThread(false);
 
@@ -879,37 +894,45 @@ void KernelActor::ExecuteLaunchKernelTask(OpContext<DeviceTensor> *const context
                               output_device_tensors_, device_contexts_[0], context, &GetAID());
   }
 
+  MS_LOG(INFO) << "Execute launch kernel task 5";
   if (!LaunchKernel(context, IsSkippedLaunch(kernel_, nullptr))) {
     MS_LOG_WITH_NODE(EXCEPTION, kernel_) << "#umsg#Kernel error:#umsg#Launch kernel failed: " +
                                               kernel_->fullname_with_scope()
                                          << trace::DumpSourceLines(kernel_);
   }
 
+  MS_LOG(INFO) << "Execute launch kernel task 6";
   if (recorder_aid_ != nullptr) {
     SetMemInfoForRdr();
     ActorDispatcher::Send(*recorder_aid_, &RecorderActor::RecordInfo, kernel_->fullname_with_scope(), &mem_info_,
                           device_contexts_[0], context);
   }
 
+  MS_LOG(INFO) << "Execute launch kernel task 7";
   if (is_dynamic_shape_ && kernel_mod_->IsNeedUpdateOutputShapeAndSize()) {
     kernel_mod_->UpdateOutputShapeAndSize(input_kernel_tensors_, output_kernel_tensors_);
   }
 
+  MS_LOG(INFO) << "Execute launch kernel task 8";
   if (kernel_mod_->need_user_data()) {
     for_each(output_device_tensors_.begin(), output_device_tensors_.end(),
              [](auto &device_tensor) { device_tensor->set_need_sync_user_data(true); });
   }
 
+  MS_LOG(INFO) << "Execute launch kernel task 9";
   if ((modifiable_ref_input_indexes_.size() != 0) || (modifiable_ref_output_indexes_.size() != 0)) {
     RefreshDeviceTensorCopyStore(context);
   }
 
+  MS_LOG(INFO) << "Execute launch kernel task 10";
   // 3. Free memory.
   if (!ActorDispatcher::enable_use_trace_memory()) {
     if (memory_free_list_.size() > 0) {
       SendMemoryFreeReq(context);
     }
   }
+
+  MS_LOG(INFO) << "exit Execute launch kernel task";
 }
 
 void KernelActor::InferAndUpdateDeviceTensorSize(OpContext<DeviceTensor> *const context) {
@@ -1019,12 +1042,13 @@ void KernelActor::DispatchDebugActor(OpContext<DeviceTensor> *const context) {
 }
 
 bool KernelActor::LaunchKernelWithDebug(OpContext<DeviceTensor> *const context) {
-  MS_LOG(DEBUG) << "Begin launch kernel: " << kernel_->fullname_with_scope();
+  MS_LOG(INFO) << "Begin launch kernel: " << kernel_->fullname_with_scope();
   auto ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernel(
     kernel_, input_kernel_tensors_, workspace_kernel_tensors_, output_kernel_tensors_, kernel_mod_, stream_);
-  MS_LOG(DEBUG) << "End launch kernel: " << kernel_->fullname_with_scope();
+  MS_LOG(INFO) << "End launch kernel: " << kernel_->fullname_with_scope();
 
   DispatchDebugActor(context);
+  MS_LOG(INFO) << "Exit launch kernel";
   return ret;
 }
 
@@ -1061,6 +1085,7 @@ bool KernelActor::LaunchKernel(OpContext<DeviceTensor> *const context, bool is_s
   // Cpu not support stream lock with LaunchKernel.
   if (!ActorDispatcher::enable_multi_stream() || is_multi_stream_process_skipped_) {
     auto ret = LaunchKernelWithDebug(context);
+    MS_LOG(INFO) << "return launch kernel";
     return ret;
   }
 
@@ -1071,16 +1096,21 @@ bool KernelActor::LaunchKernel(OpContext<DeviceTensor> *const context, bool is_s
       multi_stream_controller->GetStreamMutex(device_contexts_[0], kernel_info_->stream_id()));
     ProcessMultiStreamBeforeKernelLaunch(context);
     ret = LaunchKernelWithDebug(context);
+    MS_LOG(INFO) << "end LaunchKernelWithDebug";
     ProcessMultiStreamAfterKernelLaunch(context);
   } else {
     ProcessMultiStreamBeforeKernelLaunch(context);
     ret = LaunchKernelWithDebug(context);
+    MS_LOG(INFO) << "end LaunchKernelWithDebug";
     ProcessMultiStreamAfterKernelLaunch(context);
   }
+
+  MS_LOG(INFO) << "Exit LaunchKernel";
   return ret;
 }
 
 void KernelActor::ProcessMultiStreamBeforeKernelLaunch(OpContext<DeviceTensor> *const context) {
+  MS_LOG(INFO) << "ProcessMultiStreamBeforeKernelLaunch";
   ProfilerRecorder profiler(ProfilerModule::kKernel, ProfilerEvent::kProcessMultiStream, GetAID().Name());
   auto device_context = device_contexts_[0];
   auto stream_id = kernel_info_->stream_id();
@@ -1094,6 +1124,7 @@ void KernelActor::ProcessMultiStreamBeforeKernelLaunch(OpContext<DeviceTensor> *
     // Cpu kernel task id on stream is meanless.
     *task_id_on_stream_ = 0;
     MS_LOG(DEBUG) << "Skip ProcessMultiStreamBeforeKernelLaunch since kernel type is CPU.";
+    MS_LOG(INFO) << "exit ProcessMultiStreamBeforeKernelLaunch";
     return;
   }
   *task_id_on_stream_ = task_id_on_stream;
@@ -1115,6 +1146,7 @@ void KernelActor::ProcessMultiStreamBeforeKernelLaunch(OpContext<DeviceTensor> *
     // Here, need get task id on stream from send node.
     (void)multi_stream_controller->WaitEvent(device_context, *(stream_send_actor_->task_id_on_stream_), user_stream_id,
                                              memory_stream_id);
+    MS_LOG(INFO) << "exit ProcessMultiStreamBeforeKernelLaunch";
     return;
   }
 
@@ -1123,6 +1155,7 @@ void KernelActor::ProcessMultiStreamBeforeKernelLaunch(OpContext<DeviceTensor> *
 
   // Process inputs.
   if (input_kernel_tensors_.empty()) {
+    MS_LOG(INFO) << "exit ProcessMultiStreamBeforeKernelLaunch";
     return;
   }
 
@@ -1185,9 +1218,11 @@ void KernelActor::ProcessMultiStreamBeforeKernelLaunch(OpContext<DeviceTensor> *
                                                memory_stream_id);
     }
   }
+  MS_LOG(INFO) << "exit ProcessMultiStreamBeforeKernelLaunch";
 }
 
 void KernelActor::ProcessMultiStreamAfterKernelLaunch(OpContext<DeviceTensor> *const context) {
+  MS_LOG(INFO) << "ProcessMultiStreamAfterKernelLaunch";
   auto stream_id = kernel_info_->stream_id();
   if (stream_id != kDefaultStreamIndex) {
     for (const auto &input_kernel_tensor : input_kernel_tensors_) {
@@ -1209,6 +1244,7 @@ void KernelActor::ProcessMultiStreamAfterKernelLaunch(OpContext<DeviceTensor> *c
       multi_stream_controller->RecordEvent(device_context, *task_id_on_stream_, stream_id, cross_stream_addresses_);
     }
   }
+  MS_LOG(INFO) << "exit ProcessMultiStreamAfterKernelLaunch";
 }
 
 void KernelActor::PostLaunchKernel(OpContext<DeviceTensor> *const context) {

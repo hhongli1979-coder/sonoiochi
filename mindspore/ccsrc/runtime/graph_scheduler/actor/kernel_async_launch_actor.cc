@@ -31,6 +31,7 @@ void KernelAsyncLaunchActor::Initialize() {
 }
 
 void KernelAsyncLaunchActor::LaunchKernel(OpContext<DeviceTensor> *const context, KernelActor *kernel_actor) {
+  MS_LOG(INFO) << "async launch kernel 1";
   try {
     kernel_actor->ExecuteLaunchKernelTask(context);
   } catch (const std::exception &e) {
@@ -41,6 +42,7 @@ void KernelAsyncLaunchActor::LaunchKernel(OpContext<DeviceTensor> *const context
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(GraphExecutionStrategy::kPipeline, (*context), e.what());
     }
   }
+  MS_LOG(INFO) << "async launch kernel 2";
 }
 
 void KernelAsyncLaunchActor::Wait() {
