@@ -1,0 +1,20 @@
+#operator adaptive_avg_pool2d_ext
+adaptive_avg_pool2d_ext:
+  args:
+    input:
+      dtype: tensor
+    output_size:
+      dtype: tuple[int]
+      dtype_cast: int, list[int], tensor
+      prim_init: True
+      arg_handler: to_2d_paddings
+  returns:
+    output:
+      dtype: tensor
+  function:
+    disable: True
+  class:
+      name: AdaptiveAvgPool2dExt
+  dispatch:
+    enable: True
+

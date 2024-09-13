@@ -250,6 +250,10 @@ from mindspore.mint.nn.layer.normalization import BatchNorm2d
 # 676
 from mindspore.mint.nn.layer.normalization import BatchNorm3d
 
+from mindspore.mint.nn.layer.pooling import AdaptiveAvgPool2d
+
+from mindspore.mint.nn.layer.pooling import AdaptiveAvgPool1d
+
 
 class BCEWithLogitsLoss(Cell):
     r"""
@@ -702,5 +706,8 @@ __all__ = [
     'BatchNorm2d',
     # 676
     'BatchNorm3d',
+    
+    'AdaptiveAvgPool2d',
 
+    'AdaptiveAvgPool1d',
 ]

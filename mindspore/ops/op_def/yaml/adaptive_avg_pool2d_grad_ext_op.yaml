@@ -1,0 +1,15 @@
+#operator adaptive_avg_pool2d_grad_ext
+adaptive_avg_pool2d_grad_ext:
+  args:
+    grad_output:
+      dtype: tensor
+    self_x:
+      dtype: tensor
+  returns:
+    output:
+      dtype: tensor
+  class:
+      name: AdaptiveAvgPool2dGradExt
+  dispatch:
+    enable: True
+
