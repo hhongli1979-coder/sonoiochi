@@ -25,7 +25,7 @@ namespace mindspore {
 namespace ops {
 BaseShapePtr OnesFuncImpl::InferShape(const PrimitivePtr &primitive,
                                       const std::vector<AbstractBasePtr> &input_args) const {
-  auto shape_v = GetArrayValue<int64_t>(input_args[kInputIndex0]);
+  auto shape_v = GetArrayValue<int64_t>(input_args[shape_idx_]);
   if (!shape_v.has_value()) {
     ShapeVector dyn_output{abstract::TensorShape::kShapeRankAny};
     return std::make_shared<abstract::TensorShape>(dyn_output);
@@ -66,7 +66,7 @@ TypePtr OnesFuncImpl::InferType(const PrimitivePtr &primitive, const std::vector
 }
 
 ShapeArray OnesFuncImpl::InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
-  auto shape_v = GetArrayValue<int64_t>(input_values[kInputIndex0]);
+  auto shape_v = GetArrayValue<int64_t>(input_values[shape_idx_]);
   auto shape = shape_v.value();
   for (size_t i = 0; i < shape_v->size(); i++) {
     int64_t shape_i = shape[i];

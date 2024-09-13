@@ -33,6 +33,9 @@ class OPS_API OnesFuncImpl : public OpFuncImpl {
   ShapeArray InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const override;
   TypePtrList InferType(const PrimitivePtr &primitive, const ValuePtrList &input_values) const override;
   std::set<int64_t> GetValueDependArgIndices() const override { return {kInputIndex0}; };
+
+ protected:
+  size_t shape_idx_{0};
 };
 }  // namespace ops
 }  // namespace mindspore

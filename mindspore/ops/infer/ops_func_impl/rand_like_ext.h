@@ -30,6 +30,8 @@ class OPS_API RandLikeExtFuncImpl : public EltwiseOpFuncImpl {
 
   // For aclnn GetWorkspace
   std::set<int64_t> GetValueDependArgIndices() const override { return {kInputIndex1, kInputIndex2}; };
+ protected:
+  size_t dtype_idx_{3};
 };
 }  // namespace mindspore::ops
 #endif  // MINDSPORE_CORE_OPS_OP_FUNC_IMPL_RAND_LIKE_EXT_H
