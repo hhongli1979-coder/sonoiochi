@@ -34,6 +34,10 @@ std::vector<BaseTensorPtr> GetNewTensor(const std::shared_ptr<OpRunner> &op, con
   const auto &device_name = device_context->device_context_key_.device_name_;
   std::vector<BaseTensorPtr> result{};
   auto input_shape = input_tensor->shape();
+  if (input_shape.size() == 0) {
+    MS_EXCEPTION(IndexError) << "For 'InplaceIndexPut', too many indices for tensor of dimension "
+                             << input_shape.size();
+  }
   if (tensors.size() > input_shape.size()) {
     MS_EXCEPTION(IndexError) << "For 'InplaceIndexPut', too many indices for tensor of dimension " << input_shape.size()
                              << " (got " << tensors.size() << ")";
@@ -94,15 +98,15 @@ tensor::BaseTensorPtr InplaceIndexPutAscendCustomize(const std::shared_ptr<OpRun
 
   const auto &input_shape = input_tensor->shape();
   const auto &values_shape = values_tensor->shape();
+  std::vector<BaseTensorPtr> indices_tensor_vector = ConvertValueTupleToVector<BaseTensorPtr>(indices_tensor_list);
   auto input_numel =
     std::accumulate(input_shape.begin(), input_shape.end(), static_cast<int64_t>(1), std::multiplies<int64_t>());
   auto values_numel =
     std::accumulate(values_shape.begin(), values_shape.end(), static_cast<int64_t>(1), std::multiplies<int64_t>());
-  if (input_numel == 0 || values_numel == 0) {
+  if (input_numel == 0 || values_numel == 0 || indices_tensor_vector.size() == 0) {
     return op->output(0);
   }
 
-  std::vector<BaseTensorPtr> indices_tensor_vector = ConvertValueTupleToVector<BaseTensorPtr>(indices_tensor_list);
   auto new_indices_tensor_vector = GetNewTensor(op, input_tensor, indices_tensor_vector);
   auto accumulate_imm = GetValue<bool>(accumulate);
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor, new_indices_tensor_vector,
