@@ -1248,7 +1248,9 @@ def jacrev(fn, grad_position=0, has_aux=False):
     `reverse-mode differentiation
     <https://www.mindspore.cn/docs/en/master/design/programming_paradigm.html#reverse-mode-ad>`_.
     When number of inputs is much greater than that of outputs, it's better to calculate Jacobian via reverse mode than
-    forward mode to get better performance.
+    forward mode to get better performance. For the specific calculation process, please refer to
+    `forward-mode differentiation
+    <https://www.mindspore.cn/docs/en/master/design/programming_paradigm.html#forward-mode-ad>`_.
 
     Args:
         fn (Union[Cell, Function]): Function to do GradOperation.
