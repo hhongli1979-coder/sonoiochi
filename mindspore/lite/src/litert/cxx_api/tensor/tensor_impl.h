@@ -212,7 +212,9 @@ class LiteTensorImpl : public MutableTensorImpl {
       MS_LOG(ERROR) << "Invalid tensor.";
       return nullptr;
     }
-    return lite_tensor_->MutableData();
+    auto ret = lite_tensor_->MutableData();
++   own_data_ = lite_tensor_->own_data();
++   return ret;
   }
   bool IsConst() const override {
     if (lite_tensor_ == nullptr) {
