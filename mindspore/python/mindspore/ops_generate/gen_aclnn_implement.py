@@ -22,6 +22,7 @@ import re
 import pathlib
 import logging
 import gen_utils
+import template
 from pyboost_utils import AclnnUtils, get_dtypes
 from gen_constants import MS_OPS_KERNEL_PATH
 
@@ -71,7 +72,7 @@ class {kernelmod_name} : public AclnnKernelMod {{
     flags = os.O_WRONLY | os.O_CREAT
     mode = stat.S_IWUSR | stat.S_IRUSR
     with os.fdopen(os.open(temp_file, flags, mode), 'w') as h_file:
-        h_file.write(gen_utils.cc_license_str + h_head + h_body)
+        h_file.write(template.CC_LICENSE_STR + h_head + h_body)
     gen_utils.check_change_and_replace_file(old_file, temp_file)
 
 
@@ -161,7 +162,7 @@ MS_ACLNN_KERNEL_FACTORY_REG({class_name}, {kernelmod_name});
     flags = os.O_WRONLY | os.O_CREAT
     mode = stat.S_IWUSR | stat.S_IRUSR
     with os.fdopen(os.open(temp_file, flags, mode), 'w') as cc_file:
-        cc_file.write(gen_utils.cc_license_str + cc_head + workspace_info + launch + update_shape + reg)
+        cc_file.write(template.CC_LICENSE_STR + cc_head + workspace_info + launch + update_shape + reg)
     gen_utils.check_change_and_replace_file(old_file, temp_file)
 
 
@@ -172,7 +173,7 @@ def generate(op_name, class_name, op_yaml, h_and_cc, need_update_shape):
     gen_cc(op_name, class_name, op_yaml, h_and_cc, need_update_shape)
 
 
-def gen_aclnn_kernel(op_name, yaml_str, need_update_shape=False, auto=False):
+def gen_aclnn_kernel(op_name, op_yaml, need_update_shape=False, auto=False):
     """gen_aclnn_kernel function"""
     if check_op_registed(op_name) and not auto:
         logging.warning("Kernel {%s} is already registered.", op_name)
@@ -182,10 +183,7 @@ def gen_aclnn_kernel(op_name, yaml_str, need_update_shape=False, auto=False):
 
     aclnn_path = '{MS_OPS_KERNEL_PATH}/ascend/opapi/aclnn/'
     # merge inner ops
-    op_yaml = yaml_str.get(op_name)
     class_name = ''.join(word.capitalize() for word in op_name.split('_'))
-    if op_yaml is None:
-        raise ValueError("Input op {} is not find in ops.yaml.".format(op_name))
     dispatch = op_yaml.get("dispatch")
     if not dispatch or not dispatch.get("enable"):
         raise ValueError("Op {} is not enabled dispatch, please check.".format(op_name))
@@ -259,5 +257,5 @@ if __name__ == "__main__":
             raise ValueError("Please provide op name to generate aclnn kernelmod.")
         is_need_update_shape = options.need_update_shape
         main(name, is_need_update_shape)
-    except Exception as e: # pylint: disable=W0703
+    except Exception as e:  # pylint: disable=W0703
         logging.exception("Generate aclnn kernelmod failed, err info: %s", e)
