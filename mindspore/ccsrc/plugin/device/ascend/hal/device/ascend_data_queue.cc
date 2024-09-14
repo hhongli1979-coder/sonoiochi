@@ -167,6 +167,7 @@ AscendDataQueueDynamic::AscendDataQueueDynamic(const std::string &channel_name, 
 }
 
 DataQueueStatus AscendDataQueueDynamic::Push(std::vector<DataQueueItem> data) {
+  MS_LOG(WARNING) << "xtc AscendDataQueueDynamic::Push";
   for (size_t i = 0; i < data.size(); i++) {
     auto &item = data[i];
     if (item.data_ptr == nullptr) {
@@ -174,6 +175,7 @@ DataQueueStatus AscendDataQueueDynamic::Push(std::vector<DataQueueItem> data) {
       return DataQueueStatus::ERROR_INPUT;
     }
     void *addr = device_context_->device_res_manager_->AllocateMemory(item.data_len);
+    MS_LOG(WARNING) << "xtc AllocateMemory of len: " << item.data_len;
     if (addr == nullptr) {
       MS_LOG(ERROR) << "Allocate device memory of data queue failed";
     }
@@ -304,6 +306,7 @@ size_t AscendTdtQueue::QueryQueueSize() const {
 bool AscendTdtQueue::IsOpen() const { return !tdt_handle::IsClosed(); }
 
 DataQueueStatus AscendTdtQueue::Push(std::vector<DataQueueItem> data) {
+  MS_LOG(WARNING) << "xtc AscendTdtQueue::Push";
   MS_LOG(DEBUG) << "TDT channel name is " << channel_name_ << ".";
   acltdtDataset *acl_dataset = nullptr;
   auto ret = Translate(data, &acl_dataset);
@@ -416,8 +419,8 @@ bool AscendTdtQueue::AssembleTensor2AclDataset(const std::vector<DataQueueItem> 
       return false;
     }
 
-    MS_LOG(DEBUG) << "TDT data type is TDT_TENSOR, tensor type is " << acl_type << ", tensor shape is " << shape_str
-                  << ", data length is " << data_size << ".";
+    MS_LOG(WARNING) << "xtc TDT data type is TDT_TENSOR, tensor type is " << acl_type << ", tensor shape is "
+                    << shape_str << ", data length is " << data_size << ".";
   }
 
   return true;
