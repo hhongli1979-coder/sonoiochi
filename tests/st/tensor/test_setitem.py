@@ -21,7 +21,7 @@ import copy
 
 import mindspore as ms
 import mindspore.nn as nn
-from mindspore import Tensor
+from mindspore import Tensor, ops
 
 
 class NetIndexBool(nn.Cell):
@@ -70,7 +70,7 @@ def test_setitem_index_none(mode):
     ms.set_context(mode=mode)
     net = NetIndexBool()
     x = Tensor(np.arange(6 * 7 * 8 * 9).reshape((6, 7, 8, 9)).astype(np.float32))
-    x = net(Tensor(x))
+    x = net(x)
     x_np = np.arange(6 * 7 * 8 * 9).reshape((6, 7, 8, 9)).astype(np.float32)
     x_np[None] *= 3
     assert np.allclose(x_np, x.asnumpy())
@@ -315,5 +315,63 @@ def test_setitem_with_add_refactor(mode):
     ms_x = Tensor(np.arange(2 * 3 * 4).reshape(2, 3, 4))
     ms_x[Tensor([0, 1]), ..., Tensor([0, 1])] += -1
     assert np.allclose(np_x, ms_x.asnumpy()), f"np_x:{np_x} {np_x.shape}, ms_x:{ms_x} {ms_x.shape}"
+
+    del os.environ["TENSOR_INDEX_REFACTOR"]
+
+
+class Net_setitem_index_grad1(nn.Cell):
+    def construct(self, x, i):
+        x = ops.abs(x)
+        # basic index
+        if i == 0:
+            x[True] *= 3
+        if i == 1:
+            x[None] *= 3
+        return x
+
+
+pt_y0 = [[[0., 3., 3., 3.,],
+          [3., 3., 3., 3.,],
+          [3., 3., 3., 3.,]],
+         [[3., 3., 3., 3.,],
+          [3., 3., 3., 3.,],
+          [3., 3., 3., 3.,]]]
+pt_y0_np = np.array(pt_y0)
+
+pt_y1 = [[[0., 3., 3., 3.,],
+          [3., 3., 3., 3.,],
+          [3., 3., 3., 3.,]],
+         [[3., 3., 3., 3.,],
+          [3., 3., 3., 3.,],
+          [3., 3., 3., 3.,]]]
+pt_y1_np = np.array(pt_y1)
+
+pt_result1 = [pt_y0_np, pt_y1_np]
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE,])
+def test_setitem_refactor_grad1(mode):
+    """
+    Feature: tensor setitem
+    Description: Verify the result of tensor setitem grad1 with refactor codes
+    Expectation: success
+    """
+    ms.set_context(mode=mode)
+    os.environ["TENSOR_INDEX_REFACTOR"] = "1"
+
+    k = 2
+    for i in range(k):
+        x_np = np.arange(2 * 3 * 4).reshape((2, 3, 4)).astype(np.float32)
+
+        net = Net_setitem_index_grad1()
+        net.set_inputs()
+        ms_grad_func = ms.grad(net)
+
+        ms_x = Tensor(x_np)
+        ms_grad = ms_grad_func(ms_x, i)
+
+        assert np.allclose(pt_result1[i], ms_grad.asnumpy(
+        )), f"i:{i}, pt_x.grad:{pt_result1[i]} {pt_result1[i].shape}, ms_grad:{ms_grad} {ms_grad.shape}"
 
     del os.environ["TENSOR_INDEX_REFACTOR"]
