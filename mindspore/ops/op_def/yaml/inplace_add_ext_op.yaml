@@ -1,6 +1,8 @@
-#operator add_ext_ext
-add_ext_ext:
+#operator inplace_add_ext
+inplace_add_ext:
   args:
+    input:
+      dtype: tensor
     other:
       dtype: tensor
       type_cast: number
@@ -8,15 +10,15 @@ add_ext_ext:
       dtype: number
       default: 1
   args_signature:
-    rw_wirte: variable
+    rw_wirte: input
   returns:
     output:
       dtype: tensor
-      inplace: variable
+      inplace: input
   labels:
     side_effect_mem: True
   class:
-    name: AddExtExt
+    name: InplaceAddExt
   dispatch:
     enable: True
-    Ascend: AddExtExtAscend
+    Ascend: InplaceAddExtAscend
