@@ -119,6 +119,7 @@ CNodePtr FlashAttentionFusion::CreatePromptFlashAttentionCnodeForBNSD(
   }
 
   // add attr
+  MS_LOG(ERROR) << "============";
   prompt_flash_attention_prim->AddAttr("num_heads", api::MakeValue(num_heads));
   prompt_flash_attention_prim->AddAttr(
     "input_layout",
@@ -126,10 +127,10 @@ CNodePtr FlashAttentionFusion::CreatePromptFlashAttentionCnodeForBNSD(
   prompt_flash_attention_prim->AddAttr("next_tokens", api::MakeValue(next_token));
   prompt_flash_attention_prim->AddAttr("scale_value", api::MakeValue(scale_value));
   prompt_flash_attention_prim->AddAttr("num_key_value_heads", api::MakeValue(num_key_value_heads));
-  MS_LOG(INFO) << "q name: " << q->fullname_with_scope() << ", k name: " << k->fullname_with_scope()
-               << ", v name: " << v->fullname_with_scope();
-  MS_LOG(INFO) << "num heads" << num_heads << ", input layout: BNSD, next tokens: " << next_token
-               << ", scale value:" << scale_value;
+  MS_LOG(ERROR) << "q name: " << q->fullname_with_scope() << ", k name: " << k->fullname_with_scope()
+                << ", v name: " << v->fullname_with_scope();
+  MS_LOG(ERROR) << "num heads" << num_heads << ", input layout: BNSD, next tokens: " << next_token
+                << ", scale value:" << scale_value;
 
   auto fa_prim_c = prompt_flash_attention_prim->GetPrim();
   if (fa_prim_c == nullptr) {

@@ -302,11 +302,13 @@ void RearrangeBiasForMatMul(const FuncGraphManagerPtr &manager, const CNodePtr &
 }
 
 int ConvertAttrToArgsForNode(const AnfNodePtr &node, const FuncGraphManagerPtr &manager) {
+  MS_LOG(ERROR) << "============";
   auto cnode = node->cast<CNodePtr>();
   MS_CHECK_TRUE_MSG(cnode != nullptr, RET_ERROR, "cnode is nullptr");
   const auto &origin_prim = GetCNodePrimitive(node);
   MS_CHECK_TRUE_MSG(origin_prim != nullptr, RET_ERROR, "origin_prim is nullptr");
   auto prim_name = origin_prim->name();
+  MS_LOG(ERROR) << "============cnode prim_name: " << prim_name;
   const auto &attrs_adjust = kAttrMapNeedAdjust.at(prim_name);
   const auto &origin_attrs = origin_prim->attrs();
 
@@ -332,6 +334,7 @@ int ConvertAttrToArgsForNode(const AnfNodePtr &node, const FuncGraphManagerPtr &
     RearrangeBiasForMatMul(manager, cnode);
   }
   MS_LOG(INFO) << "End, new node: " << node->DebugString();
+  MS_LOG(ERROR) << "============";
   return RET_OK;
 }
 }  // namespace
