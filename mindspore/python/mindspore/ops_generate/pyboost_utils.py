@@ -266,11 +266,10 @@ def get_op_name(operator_name, class_def):
     """
     Get op name for python class Primitive or c++ OpDef name.
     """
+    if class_def:
+        return class_def
+
     class_name = ''.join(word.capitalize() for word in operator_name.split('_'))
-    if class_def is not None:
-        item = class_def.get("name")
-        if item is not None:
-            class_name = item
     return class_name
 
 

@@ -1,0 +1,57 @@
+import os
+
+import gen_constants as K
+import gen_utils
+import pyboost_utils
+
+# refactored
+from op_proto import OpProto
+import template
+
+from base_generator import BaseGenerator
+from gen_aclnn_implement import gen_aclnn_kernel
+
+
+class AclnnKernelRegisterAutoCcGenerator(BaseGenerator):
+    def __init__(self):
+        self.op_prim_class_define_template = template.OP_PRIM_CLASS_DEFINE_TEMPLATE
+
+    def generate(self, work_path, yaml_str):
+        """
+        :param work_path:
+        :param op_protos:
+        :return:
+        """
+        reg_code = generate_aclnn_reg_code(yaml_str)
+        res_str = template.CC_LICENSE_STR + reg_code
+
+        save_path = os.path.join(work_path, f"{K.MS_OPS_KERNEL_PATH}/ascend/opapi/")
+        file_name = "aclnn_kernel_register_auto.cc"
+        gen_utils.save_file(save_path, file_name, res_str)
+
+
+def generate_aclnn_reg_code(yaml_data):
+    """generate aclnn register code"""
+    reg_code = ""
+    for operator_name, operator_data in yaml_data.items():
+        dispatch = operator_data.get("dispatch")
+        if not dispatch or not dispatch.get("enable"):
+            continue
+        Ascend = dispatch.get("Ascend")
+        if Ascend is not None:  # KernelMod is provided by yaml, don't auto generate it.
+            continue
+        _, _, none_tensor_exist = pyboost_utils.get_dtypes(operator_data)
+        if none_tensor_exist:
+            gen_aclnn_kernel(operator_name, yaml_data, auto=True)
+            continue
+        class_name = ''.join(word.capitalize() for word in operator_name.split('_'))
+        op_class = operator_data.get("class")
+        if op_class and op_class.get("name") is not None:
+            class_name = op_class.get("name")
+        inputs_outputs_num = len(operator_data.get("args")) + len(operator_data.get("returns"))
+        aclnn_name = pyboost_utils.AclnnUtils.get_aclnn_interface(class_name)
+        reg_code += f"MS_ACLNN_COMMON_KERNEL_FACTORY_REG({class_name}, {aclnn_name}, {inputs_outputs_num});\n"
+
+    aclnn_reg_code_template = template.Template(K.ACLNN_REG_CODE)
+    return aclnn_reg_code_template.replace(ops_gen_kernel_path=K.MS_OPS_KERNEL_PATH,
+                                           aclnn_reg_code=reg_code[:-len("\n")])
