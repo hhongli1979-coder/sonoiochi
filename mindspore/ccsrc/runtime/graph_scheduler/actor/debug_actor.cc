@@ -36,6 +36,7 @@
 #include "include/backend/debug/profiler/profiling.h"
 #include "mindspore/ops/op_def/nn_op_name.h"
 #include "debug/data_dump/overflow_counter.h"
+#include "include/common/utils/config_manager.h"
 
 namespace mindspore {
 namespace runtime {
@@ -309,6 +310,9 @@ void DebugActor::DebugOnStepEnd(OpContext<DeviceTensor> *const, const AID *, int
   MS_EXCEPTION_IF_NULL(context);
   std::string backend = context->backend_policy();
   step_count_ = total_running_count_;
+  auto is_kbyk = context->IsKByKExecutorMode();
+  auto sink_size_ = ConfigManager::GetInstance().iter_num();
+  MS_LOG(INFO) << "In date sink mode, sink size is: " << sink_size_;
   if (dump_flag_ == true) {
     if (sink_size_ != 1 && !is_kbyk) {
       MS_EXCEPTION(ValueError) << "When using acl dump in data sink mode, sink size must be 1, but got " << sink_size_
