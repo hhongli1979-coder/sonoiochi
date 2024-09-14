@@ -1324,11 +1324,12 @@ CNodePtr FlashAttentionFusion::CreatePromptFlashAttentionCnodeForBNSD(
   const FuncGraphPtr &func_graph, const AnfNodePtr &node, const AnfNodePtr &q, const AnfNodePtr &k, const AnfNodePtr &v,
   const AnfNodePtr &atten_mask, int64_t num_heads, int64_t next_token, float scale_value,
   const std::shared_ptr<FlashAttentionParm> &fa_parm, int64_t num_key_value_heads) const {
-  MS_LOG(INFO) << "CreatePromptFlashAttentionCnodeForBNSD";
-  MS_LOG(INFO) << "num heads: " << num_heads << ", input layout: BNSD, next tokens: " << next_token
-               << ", scale value: " << scale_value << ", num_key_value_heads: " << num_key_value_heads;
-  MS_LOG(INFO) << "q name: " << q->fullname_with_scope() << ", k name: " << k->fullname_with_scope()
-               << ", v name: " << v->fullname_with_scope();
+  MS_LOG(ERROR) << "============";
+  MS_LOG(ERROR) << "CreatePromptFlashAttentionCnodeForBNSD";
+  MS_LOG(ERROR) << "num heads: " << num_heads << ", input layout: BNSD, next tokens: " << next_token
+                << ", scale value: " << scale_value << ", num_key_value_heads: " << num_key_value_heads;
+  MS_LOG(ERROR) << "q name: " << q->fullname_with_scope() << ", k name: " << k->fullname_with_scope()
+                << ", v name: " << v->fullname_with_scope();
   if (num_heads < 0 || scale_value < 0 || next_token < 0 || num_key_value_heads < 0) {
     MS_LOG(WARNING) << "shape is invalid";
     return nullptr;
@@ -1344,6 +1345,7 @@ CNodePtr FlashAttentionFusion::CreatePromptFlashAttentionCnodeForBNSD(
     return nullptr;
   }
   // add attr
+  MS_LOG(ERROR) << "============";
   prompt_flash_attention_prim->AddAttr("num_heads", api::MakeValue(num_heads));
   prompt_flash_attention_prim->AddAttr(
     "input_layout",
@@ -1419,6 +1421,7 @@ CNodePtr FlashAttentionFusion::PreMulInBNSDOutBSND(const FuncGraphPtr &func_grap
                                                    const CNodePtr &v_trans_BNSD, const AnfNodePtr &atten_mask,
                                                    int64_t num_head, int64_t next_tokens, float scale_value,
                                                    const std::shared_ptr<FlashAttentionParm> &fa_parm) const {
+  MS_LOG(ERROR) << "============";
   MS_CHECK_TRUE_RET(func_graph != nullptr, nullptr);
   MS_CHECK_TRUE_RET(node != nullptr, nullptr);
   auto manager = Manage(func_graph);
@@ -1431,9 +1434,11 @@ CNodePtr FlashAttentionFusion::PreMulInBNSDOutBSND(const FuncGraphPtr &func_grap
   MS_CHECK_TRUE_RET(output_reshape != nullptr, nullptr);
   auto output_trans = output_reshape->input(kNumIndex1)->cast<CNodePtr>();
   MS_CHECK_TRUE_RET(output_trans != nullptr, nullptr);
+  MS_LOG(ERROR) << "============";
   auto fa_node = CreatePromptFlashAttentionCnodeForBNSDBSND(func_graph, node, q_trans_BNSD, k_trans_BNDS, v_trans_BNSD,
                                                             atten_mask, num_head, next_tokens, scale_value, fa_parm);
   (void)manager->Replace(output_trans, fa_node);
+  MS_LOG(ERROR) << "============";
   MS_LOG(INFO) << "Create prompt BNSDBSND PFA success for pre-mul pattern.";
   return nullptr;
 }
@@ -1564,6 +1569,7 @@ CNodePtr FlashAttentionFusion::CreatePromptFlashAttentionCnodeForBNSDBSND(
   const FuncGraphPtr &func_graph, const AnfNodePtr &node, const AnfNodePtr &q, const AnfNodePtr &k, const AnfNodePtr &v,
   const AnfNodePtr &atten_mask, int64_t num_heads, int64_t next_token, float scale_value,
   const std::shared_ptr<FlashAttentionParm> &fa_parm) const {
+  MS_LOG(ERROR) << "============";
   MS_LOG(INFO) << "CreatePromptFlashAttentionCnodeForBNSDBSND";
   MS_LOG(INFO) << "input Q name: " << q->fullname_with_scope() << " ,input K name: " << k->fullname_with_scope()
                << " ,input V name: " << v->fullname_with_scope();
@@ -1579,12 +1585,16 @@ CNodePtr FlashAttentionFusion::CreatePromptFlashAttentionCnodeForBNSDBSND(
   }
   // add attr
   prompt_flash_attention_prim->AddAttr("num_heads", api::MakeValue(num_heads));
-  prompt_flash_attention_prim->AddAttr("input_layout", api::MakeValue("BNSD_BSND"));
+  MS_LOG(ERROR) << "============";
+  prompt_flash_attention_prim->AddAttr(
+    "input_layout",
+    api::MakeValue(static_cast<mindspore::ops::FASInputLayoutMode>(mindspore::ops::FASInputLayoutMode::BNSD_BSND)));
   prompt_flash_attention_prim->AddAttr("next_tokens", api::MakeValue(next_token));
   prompt_flash_attention_prim->AddAttr("scale_value", api::MakeValue(scale_value));
   prompt_flash_attention_prim->AddAttr("num_key_value_heads", api::MakeValue(num_heads));
   prompt_flash_attention_prim->AddAttr("inner_precise", api::MakeValue(fa_parm->inner_precise));
   prompt_flash_attention_prim->AddAttr("sparse_mode", api::MakeValue(fa_parm->sparse_mode));
+  MS_LOG(ERROR) << "============";
 
   MS_LOG(INFO) << "num heads: " << num_heads << ", input layout: BNSD_BSND, next tokens: " << next_token
                << ", scale value: " << scale_value;
@@ -1604,6 +1614,7 @@ CNodePtr FlashAttentionFusion::CreatePromptFlashAttentionCnodeForBNSDBSND(
     prompt_flash_attention_cnode->set_abstract(node->abstract()->Clone());
   }
   MS_LOG(INFO) << "create PromptFlashAttention success.";
+  MS_LOG(ERROR) << "============";
   return prompt_flash_attention_cnode;
 }
 
@@ -2391,6 +2402,7 @@ CNodePtr FlashAttentionFusion::CreateFlashAttentionNodeForSDPreMul(
                      fa_parm->seq_threshold)) {
     return nullptr;
   }
+  MS_LOG(ERROR) << "============fa_parm->input_layout: " << fa_parm->input_layout;
   if (d_value == kNumDValue) {
     fa_node = CreateFAForSD15(func_graph, node, q_trans_BNSD, k_trans_BNDS, v_trans_BNSD, num_head, next_tokens,
                               scale_value, fa_parm);
@@ -2398,6 +2410,7 @@ CNodePtr FlashAttentionFusion::CreateFlashAttentionNodeForSDPreMul(
     return PreMulBSH(func_graph, node, q_trans_BNSD, k_trans_BNDS, v_trans_BNSD, nullptr, num_head, next_tokens,
                      scale_value, fa_parm);
   } else if (fa_parm->input_layout == kNameFAFormatBNSDBSND) {
+    MS_LOG(ERROR) << "============";
     return PreMulInBNSDOutBSND(func_graph, node, q_trans_BNSD, k_trans_BNDS, v_trans_BNSD, nullptr, num_head,
                                next_tokens, scale_value, fa_parm);
   } else {

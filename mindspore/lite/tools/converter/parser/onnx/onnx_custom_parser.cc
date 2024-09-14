@@ -19,6 +19,7 @@
 #include <string>
 #include "infer/custom.h"
 #include "mindspore/ccsrc/include/common/utils/utils.h"
+#include "mindspore/ops/op_def/op_enum.h"
 
 namespace mindspore {
 namespace lite {
@@ -63,7 +64,7 @@ void SetAttrString(const std::unique_ptr<ops::Custom> &prim, const std::string &
   } else {
     prim->AddAttr(attribute_name, api::MakeValue(attr_value));
   }
-  MS_LOG(INFO) << "attribute_name: " << attribute_name << ", value is: " << attr_value;
+  MS_LOG(ERROR) << "attribute_name: " << attribute_name << ", value is: " << attr_value;
 }
 
 void SetAttrInts(const std::unique_ptr<ops::Custom> &prim, const ::onnx::AttributeProto onnx_node_attr) {
@@ -73,7 +74,7 @@ void SetAttrInts(const std::unique_ptr<ops::Custom> &prim, const ::onnx::Attribu
     ints.push_back(onnx_node_attr.ints(i));
   }
   prim->AddAttr(attribute_name, api::MakeValue(ints));
-  MS_LOG(INFO) << "attribute_name: " << attribute_name << ", value is: " << ints;
+  MS_LOG(ERROR) << "attribute_name: " << attribute_name << ", value is: " << ints;
 }
 
 void SetAttrFloats(const std::unique_ptr<ops::Custom> &prim, const ::onnx::AttributeProto onnx_node_attr) {
@@ -83,7 +84,7 @@ void SetAttrFloats(const std::unique_ptr<ops::Custom> &prim, const ::onnx::Attri
     floats.push_back(onnx_node_attr.floats(i));
   }
   prim->AddAttr(attribute_name, api::MakeValue(floats));
-  MS_LOG(INFO) << "attribute_name: " << attribute_name << ", value is: " << floats;
+  MS_LOG(ERROR) << "attribute_name: " << attribute_name << ", value is: " << floats;
 }
 
 void SetAttrStrings(const std::unique_ptr<ops::Custom> &prim, const ::onnx::AttributeProto onnx_node_attr) {
@@ -93,7 +94,7 @@ void SetAttrStrings(const std::unique_ptr<ops::Custom> &prim, const ::onnx::Attr
     strings.push_back(onnx_node_attr.strings(i));
   }
   prim->AddAttr(attribute_name, api::MakeValue(strings));
-  MS_LOG(INFO) << "attribute_name: " << attribute_name << ", value is: " << strings;
+  MS_LOG(ERROR) << "attribute_name: " << attribute_name << ", value is: " << strings;
 }
 
 std::vector<std::string> CheckAndSetStrings(const std::unique_ptr<ops::Custom> &prim,
@@ -108,12 +109,12 @@ std::vector<std::string> CheckAndSetStrings(const std::unique_ptr<ops::Custom> &
     strings.push_back(onnx_node_attr.strings(i));
   }
   prim->AddAttr(attribute_name, api::MakeValue(strings));
-  MS_LOG(INFO) << "attribute_name: " << attribute_name << ", value is: " << strings;
+  MS_LOG(ERROR) << "attribute_name: " << attribute_name << ", value is: " << strings;
   return strings;
 }
 }  // namespace
 PrimitiveCPtr OnnxCustomParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
-  MS_LOG(INFO) << "Start to parse ONNX Custom node: " << onnx_node.name();
+  MS_LOG(ERROR) << "Start to parse ONNX Custom node: " << onnx_node.name();
   auto prim = std::make_unique<ops::Custom>();
   MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
   // Initialize required attributes.
@@ -123,8 +124,11 @@ PrimitiveCPtr OnnxCustomParser::Parse(const onnx::GraphProto &onnx_graph, const 
   std::string type = "";
 
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
+    MS_LOG(ERROR) << "============";
     const auto &attribute_name = onnx_node_attr.name();
-    MS_LOG(INFO) << "attribute_name: " << attribute_name << ", type is: " << onnx_node_attr.type();
+    MS_LOG(ERROR) << "============attribute_name: " << attribute_name;
+    MS_LOG(ERROR) << "attribute_name: " << attribute_name << ", type is: " << onnx_node_attr.type();
+    MS_LOG(ERROR) << "============attribute type " << onnx_node_attr.type();
     if (attribute_name == kAttrType) {
       if (onnx_node_attr.type() != onnx::AttributeProto_AttributeType_STRING) {
         MS_LOG(ERROR) << "For attribute name: " << kAttrType << ", AttributeType should be String, please check!";
@@ -133,7 +137,7 @@ PrimitiveCPtr OnnxCustomParser::Parse(const onnx::GraphProto &onnx_graph, const 
       type = onnx_node_attr.s();
       prim->set_type(type);
       prim->AddAttr(kAttrRegOpName, api::MakeValue(type));
-      MS_LOG(INFO) << "attribute_name: " << attribute_name << ", value is: " << type;
+      MS_LOG(ERROR) << "attribute_name: " << attribute_name << ", value is: " << type;
     } else if (attribute_name == kAttrInputNames) {
       input_names = CheckAndSetStrings(prim, onnx_node_attr);
     } else if (attribute_name == kAttrOptionalInputNames) {
@@ -146,25 +150,39 @@ PrimitiveCPtr OnnxCustomParser::Parse(const onnx::GraphProto &onnx_graph, const 
         return nullptr;
       }
       prim->AddAttr(kAttrOutputNum, api::MakeValue(onnx_node_attr.i()));
-      MS_LOG(INFO) << "attribute_name: " << attribute_name << ", value is: " << onnx_node_attr.i();
+      MS_LOG(ERROR) << "attribute_name: " << attribute_name << ", value is: " << onnx_node_attr.i();
+    } else if (attribute_name == "input_layout") {
+      MS_LOG(ERROR) << "============input layout str " << onnx_node_attr.s();
+      // int64_t layout = ops::StringToEnumImpl(prim->name(), "input_layout", onnx_node_attr.s());
+      // int64_t layout = ops::StringToEnumImpl(prim->name(), "input_layout", "BNSD");
+      prim->AddAttr(
+        "input_layout",
+        api::MakeValue(static_cast<mindspore::ops::FASInputLayoutMode>(mindspore::ops::FASInputLayoutMode::BNSD)));
+      // MS_LOG(ERROR) << "============input layout enum " << layout;
+      // MS_LOG(ERROR) << "============prim:  " << prim->ToString();
+      // prim->AddAttr("input_layout", api::MakeValue<int64_t>(layout));
     } else if (onnx_node_attr.type() == onnx::AttributeProto_AttributeType_FLOAT) {
       prim->AddAttr(attribute_name, api::MakeValue(onnx_node_attr.f()));
-      MS_LOG(INFO) << "attribute_name: " << attribute_name << ", value is: " << onnx_node_attr.f();
+      MS_LOG(ERROR) << "attribute_name: " << attribute_name << ", value is: " << onnx_node_attr.f();
     } else if (onnx_node_attr.type() == onnx::AttributeProto_AttributeType_INT) {
-      MS_LOG(INFO) << "attribute_name: " << attribute_name << ", value is: " << onnx_node_attr.i();
+      MS_LOG(ERROR) << "attribute_name: " << attribute_name << ", value is: " << onnx_node_attr.i();
       prim->AddAttr(attribute_name, api::MakeValue(onnx_node_attr.i()));
     } else if (onnx_node_attr.type() == onnx::AttributeProto_AttributeType_STRING) {
+      MS_LOG(ERROR) << "============";
+      MS_LOG(ERROR) << "============attribute value " << onnx_node_attr.s();
       SetAttrString(prim, attribute_name, onnx_node_attr.s());
     } else if (onnx_node_attr.type() == onnx::AttributeProto_AttributeType_INTS) {
       SetAttrInts(prim, onnx_node_attr);
     } else if (onnx_node_attr.type() == onnx::AttributeProto_AttributeType_FLOATS) {
       SetAttrFloats(prim, onnx_node_attr);
     } else if (onnx_node_attr.type() == onnx::AttributeProto_AttributeType_STRINGS) {
+      MS_LOG(ERROR) << "============";
       SetAttrStrings(prim, onnx_node_attr);
     } else {
       MS_LOG(ERROR) << "ONNX Datatype: " << onnx_node_attr.type() << " is not supported!";
       return nullptr;
     }
+    MS_LOG(ERROR) << "============";
   }
   if (!CheckAttrs(prim, input_names, output_names, optional_input_names, type)) {
     return nullptr;

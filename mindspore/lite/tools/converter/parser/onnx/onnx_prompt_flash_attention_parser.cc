@@ -29,6 +29,7 @@ constexpr int64_t kNumNextTokens = 65536;
 }
 PrimitiveCPtr OnnxPromptFlashAttentionParser::Parse(const onnx::GraphProto &onnx_graph,
                                                     const onnx::NodeProto &onnx_node) {
+  MS_LOG(ERROR) << "============";
   auto prim = std::make_unique<ops::PromptFlashAttention>();
   MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
   auto prim_c = prim->GetPrim();
@@ -36,6 +37,7 @@ PrimitiveCPtr OnnxPromptFlashAttentionParser::Parse(const onnx::GraphProto &onnx
   int64_t num_heads = 0;
   int64_t layout = ops::StringToEnumImpl(prim->name(), "input_layout", "BNSD");
   prim_c->AddAttr("input_layout", MakeValue<int64_t>(layout));
+  MS_LOG(ERROR) << "============";
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
     if (attribute_name == "num_heads") {

@@ -26,6 +26,7 @@
 #include "infer/cxx_api/add_fusion.h"
 #include "include/op_def/auto_generate/gen_lite_ops.h"
 #include "include/mindapi/ir/anf.h"
+#include "mindspore/ops/op_def/op_enum.h"
 
 namespace mindspore {
 namespace opt {
@@ -117,6 +118,7 @@ bool PassTutorial::CreateCustomOp(const api::FuncGraphPtr func_graph, const api:
   if (primc == nullptr) {
     return false;
   }
+  MS_LOG(ERROR) << "============";
   std::vector<std::string> input_names = {"query", "key", "value"};
   std::vector<std::string> output_names = {"attention_out"};
   primc->AddAttr("input_names", api::MakeValue(input_names));
@@ -128,11 +130,16 @@ bool PassTutorial::CreateCustomOp(const api::FuncGraphPtr func_graph, const api:
   primc->AddAttr("num_heads", api::MakeValue(num_heads));
   primc->AddAttr("pre_tokens", api::MakeValue(pre_tokens));
   primc->AddAttr("next_tokens", api::MakeValue(next_tokens));
-  primc->AddAttr("input_layout", api::MakeValue("BNSD"));
+  // primc->AddAttr("input_layout", api::MakeValue("BNSD"));
+  primc->AddAttr(
+    "input_layout",
+    api::MakeValue(static_cast<mindspore::ops::FASInputLayoutMode>(mindspore::ops::FASInputLayoutMode::BNSD)));
+  MS_LOG(ERROR) << "============";
   primc->AddAttr("num_key_value_heads", api::MakeValue(num_key_value_heads));
   primc->AddAttr("scale_value", api::MakeValue(scale_value));
   primc->AddAttr("sparse_mode", api::MakeValue(sparse_mode));
   primc->AddAttr("inner_precise", api::MakeValue(inner_precise));
+  MS_LOG(ERROR) << "============";
   auto custom_cnode = func_graph->NewCNode(primc, {transpose_q_BNSD, transpose_k_BNSD, transpose_v_BNSD});
   if (custom_cnode == nullptr) {
     return false;
