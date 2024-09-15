@@ -340,6 +340,9 @@ from mindspore.ops.function.array_func import tril_ext as tril
 # 520
 from mindspore.ops.function.math_func import bincount_ext as bincount
 
+# 305
+from mindspore.ops import triu
+
 # 538
 from mindspore.ops.function.math_func import histc_ext as histc
 
@@ -1451,6 +1454,7 @@ __all__ = [
     'tril',
 
     # 305
+    'triu',
 
     # 520
     'bincount',
