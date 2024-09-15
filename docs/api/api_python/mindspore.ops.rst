@@ -21,6 +21,7 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
     mindspore.ops.adaptive_avg_pool3d
     mindspore.ops.adaptive_max_pool1d
     mindspore.ops.adaptive_max_pool2d
+    mindspore.ops.add_layer_norm
     mindspore.ops.avg_pool1d
     mindspore.ops.avg_pool2d
     mindspore.ops.avg_pool3d
