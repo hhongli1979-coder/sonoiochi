@@ -179,6 +179,7 @@ const std::unordered_map<int, bool (GraphBuilder::*)(const Instr &)> GraphBuilde
   {BUILD_SET_UNPACK, &GraphBuilder::DoBuildWithUnpack},
   {BUILD_MAP_UNPACK, &GraphBuilder::DoBuildMapWithUnpack},
   {BUILD_MAP_UNPACK_WITH_CALL, &GraphBuilder::DoBuildMapWithUnpack},
+  {LOAD_NAME, &GraphBuilder::DoLoadName},
 };
 
 bool GraphBuilder::DoOtherBytecode(const Instr &instr) {
@@ -725,16 +726,17 @@ bool GraphBuilder::DoRaise(const mindspore::pijit::Instr &instr) {
     return false;
   }
 
-  auto tryBlock = PopStack();
-  while (tryBlock.name == "EXCEPT_HANDLER") {
+  auto currentBlock = PopStack();
+  while (currentBlock.name == "EXCEPT_HANDLER") {
     popn(3);
     if (StackSize() < 1) {
       return false;
     }
-    tryBlock = PopStack();
+    currentBlock = PopStack();
   }
 
-  if (tryBlock.type != SETUP_FINALLY && tryBlock.type != SETUP_EXCEPT) {
+  if (currentBlock.type != SETUP_FINALLY && currentBlock.type != SETUP_EXCEPT) {
+    PushStack(currentBlock);
     return false;
   }
 
@@ -757,7 +759,7 @@ bool GraphBuilder::DoRaise(const mindspore::pijit::Instr &instr) {
   push(exc);       // value
   push(exc);       // type
 
-  cur_bci_ = tryBlock.bci - 1;
+  cur_bci_ = currentBlock.bci - 1;
   return true;
 }
 
@@ -1056,6 +1058,14 @@ ValueNode *GraphBuilder::DoMixedPrecisionAttrAccess(const Instr &instr, ValueNod
     }
   }
   return nullptr;
+}
+
+bool GraphBuilder::DoLoadName(const mindspore::pijit::Instr &instr) {
+  if (instr.name() == "__name__") {
+    this->graph_->FoundInnerClass();
+  }
+
+  return false;
 }
 
 bool GraphBuilder::DoAttrAccess(const Instr &instr) {
