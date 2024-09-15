@@ -46,8 +46,7 @@ tensor::BaseTensorPtr TAscendCustomize(const std::shared_ptr<OpRunner> &op, cons
         dims_vector = {1, 0};
     }
     else {
-        tensor::BaseTensorPtr output_tensor = input_tensor;
-        return output_tensor;
+        dims_vector = {1};
     }
 
     LAUNCH_ACLNN(aclnnPermute, device_context, op->stream_id(), input_tensor, dims_vector, outputs[0]);
