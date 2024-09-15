@@ -8,6 +8,8 @@ t:
   returns:
     output:
       dtype: tensor
+  class:
+    name: T
   dispatch:
     enable: True
     Ascend: TAscend
