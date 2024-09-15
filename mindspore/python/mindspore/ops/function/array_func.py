@@ -65,7 +65,7 @@ from mindspore._c_expression import Tensor as Tensor_
 from mindspore.ops._utils.utils import ms_arrange
 
 from mindspore.ops.auto_generate import cat, range, scatter_nd, deepcopy, masked_fill, diagonal, expand_dims, \
-    flip, transpose, triu, unsorted_segment_sum, diag, gather, gather_d, gather_nd, reshape, masked_select, \
+    flip, transpose, t, triu, unsorted_segment_sum, diag, gather, gather_d, gather_nd, reshape, masked_select, \
     broadcast_to, strided_slice, ones, zeros, max_, min_, select
 from mindspore.ops.auto_generate.gen_ops_prim import scatter_add_ext_op, slice_ext_op, gather_d_op
 from mindspore.ops.operations.manually_defined import tile, rank, scalar_cast
@@ -118,6 +118,7 @@ tensor_shape_ = P.TensorShape()
 tensor_slice = P.Slice()
 tile_ = P.Tile()
 transpose_ = P.Transpose()
+t_ = P.T()
 tuple_to_array_ = P.TupleToArray()
 tuple_to_tensor_ = TupleToTensor()
 unique_ = P.Unique()
@@ -7031,6 +7032,7 @@ __all__ = [
     'squeeze',
     'unsqueeze',
     'transpose',
+    't',
     'scatter_nd',
     'scatter_nd_add',
     'scatter_nd_sub',

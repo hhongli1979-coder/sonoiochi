@@ -347,6 +347,8 @@ from mindspore.ops.function.math_func import nan_to_num
 # 709
 from mindspore.ops.function.array_func import reshape
 
+#1007
+from mindspore.ops.function.array_func import t
 
 def add(input, other, *, alpha=1):
     r"""
