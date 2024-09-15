@@ -10,4 +10,4 @@ t:
       dtype: tensor
   dispatch:
     enable: True
-    Ascend: AddAscend
+    Ascend: TAscend
