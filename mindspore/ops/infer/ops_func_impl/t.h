@@ -24,7 +24,7 @@
 
 namespace mindspore {
 namespace ops {
-class OPS_API AddFuncImpl : public BinaryOpFuncImpl {
+class OPS_API TFuncImpl : public BinaryOpFuncImpl {
  public:
   TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
   BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;

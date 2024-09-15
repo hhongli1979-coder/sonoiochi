@@ -43,7 +43,7 @@ ShapeArray TFuncImpl::InferShape(const PrimitivePtr &primitive, const ValuePtrLi
 
 int32_t TFuncImpl::CheckValidation(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
   MS_EXCEPTION_IF_NULL(input_args[kInputIndex0]);
-  auto dims = input_args[kIndex0]->GetShape().size();
+  auto dims = input_args[kIndex0]->GetShape()->GetShapeVector().size();
   MS_CHECK_VALUE(dims >= 0 && dims <=2, 
                   "For 't', the input dims must be in range [0, 2], but got " + std::to_string(dims));
   return OP_CHECK_SUCCESS;
