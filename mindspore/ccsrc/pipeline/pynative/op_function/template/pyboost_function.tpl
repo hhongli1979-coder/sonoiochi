@@ -6,7 +6,8 @@ py::object ${func_name}_Base(const PrimitivePtr &prim, const py::list &args) {
     static Converter converter(&ops::${op_def_name});
     converter.Parse(args);
     ${parser_body}
-
+    ${func_signatures}
+    ${dispatch_body}
     static auto top_type = PredictOutType(op_run_info);
     auto node = stub::MakeTopNode(top_type);
     GilReleaseWithCheck release_gil;

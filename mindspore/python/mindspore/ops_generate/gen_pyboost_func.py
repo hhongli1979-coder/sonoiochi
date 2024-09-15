@@ -384,6 +384,53 @@ def generate_parser_func(op_proto: OpProto) -> str:
                                                     arg_index=pyboost_utils.get_index(index))
     return parser_func_str
 
+def generate_func_signature_str(op_proto: OpProto) -> str:
+    func_signatures_template = CppTemplate(
+    """static PythonArgParser parser({
+  ${signatures}
+});""")
+    signature_template = CppTemplate("\"$func_name(${args})\"")
+    args_str = ''
+    first_arg = True
+    for index, arg in enumerate(op_proto.op_args):
+        single_arg = ''
+        if not first_arg:
+            single_arg = ', '
+        first_arg = False
+        arg_dtype = arg.arg_dtype
+        arg_name = arg.arg_name
+        single_arg += f"{arg_dtype} {arg_name}"
+        if arg.as_init_arg:
+            arg_default = str(arg.default)
+            single_arg += '='
+            single_arg += arg_default
+        args_str += single_arg
+    sig_str = signature_template.replace(func_name=op_proto.operator_name, args=args_str)
+    return func_signatures_template.replace(signatures=sig_str)
+
+def generate_dispatch_str(op_proto: OpProto) -> str:
+    func_dispatch_template = CppTemplate(
+    """parser.parse(args, converter);
+switch (converter.index_){
+  ${dispatch}
+}""")
+    dispatch_case_template = CppTemplate(
+    """case ${index}: {
+  ${args_convert}
+  MS_LOG(WARNING)<< "${dispatch_func_name}(${args}op_run_info)";
+  break;
+}
+    """)
+    index_num = '0'
+    func_name = op_proto.class_name + 'Dispatcher'
+    args_str = ''
+    args_convert_str = generate_parser_func(op_proto)
+    for index, arg in enumerate(op_proto.op_args):
+        args_str += f"{arg.arg_name}, "
+    dispatch_str = dispatch_case_template.replace(index=index_num, args_convert=args_convert_str,
+                                                  dispatch_func_name=func_name, args=args_str)
+    return func_dispatch_template.replace(dispatch=dispatch_str)
+
 
 def get_convert_tensor_template():
     """
@@ -412,9 +459,12 @@ def generate_pyboost_functions(work_path, yaml_data):
         if not op_proto.is_dispatch:
             continue
         op_def_name_str = f"g{op_proto.class_name}"
+        func_name = operator_name
         operator_name = op_proto.operator_name
         op_name_str = op_proto.class_name
         op_args_str = [op_arg.arg_name for op_arg in op_proto.op_args]
+        func_signatures_str = generate_func_signature_str(op_proto)
+        dispatch_str = generate_dispatch_str(op_proto)
         parser_body_str = generate_parser_func(op_proto)
         convert_to_tensor_template, convert_to_tensor_list_template = get_convert_tensor_template()
 
@@ -496,6 +546,8 @@ def generate_pyboost_functions(work_path, yaml_data):
         pyboost_func_str += template.PYBOOST_FUNCTION_TEMPLATE.replace(func_name=op_proto.pyboost_function_name,
                                                                        op_def_name=op_def_name_str, same_type=same_type,
                                                                        type_num=type_num, parser_body=parser_body_str,
+                                                                       func_signatures = func_signatures_str,
+                                                                       dispatch_body = dispatch_str,
                                                                        op_name=op_name_str,
                                                                        convert_stub=convert_stub_str,
                                                                        optional_to_value=optional_to_value_str,
