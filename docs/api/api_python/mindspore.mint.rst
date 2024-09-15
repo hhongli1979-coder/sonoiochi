@@ -266,6 +266,7 @@ mindspore.mint.nn
     mindspore.mint.nn.PReLU
     mindspore.mint.nn.ReLU
     mindspore.mint.nn.SELU
+    mindspore.mint.nn.Softmax
     mindspore.mint.nn.Softshrink
 
 线性层
