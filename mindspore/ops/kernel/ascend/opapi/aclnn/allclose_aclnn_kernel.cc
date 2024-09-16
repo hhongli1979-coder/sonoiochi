@@ -33,8 +33,13 @@ void AllCloseAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
     auto equal_nan = transform::ConvertKernelTensor<ScalarPtr>(inputs[kIndex4]);
     axis_ = std::vector<int64_t>{};
     keep_dims_ = false;
-    GetWorkspaceForResizeIsClose(inputs[kIndex0], inputs[kIndex1], rtol, atol, equal_nan, outputs[kIndex0]);
-    GetWorkspaceForResizeReduceAll(outputs[kIndex0], axis_, keep_dims_, outputs[kIndex0]);
+
+    const auto &input_shape = inputs[kIndex0]->GetShapeVector();
+    input_expand_.SetType(outputs[0]->GetType());
+    input_expand_.SetShape(std::make_shared<abstract::TensorShape>(input_shape));
+
+    GetWorkspaceForResizeIsClose(inputs[kIndex0], inputs[kIndex1], rtol, atol, equal_nan, &input_expand_);
+    GetWorkspaceForResizeReduceAll(&input_expand_, axis_, keep_dims_, outputs[kIndex0]);
 }
 
 bool AllCloseAscend::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
@@ -43,8 +48,13 @@ bool AllCloseAscend::Launch(const std::vector<KernelTensor *> &inputs, const std
     auto rtol = transform::ConvertKernelTensor<ScalarPtr>(inputs[kIndex2]);
     auto atol = transform::ConvertKernelTensor<ScalarPtr>(inputs[kIndex3]);
     auto equal_nan = transform::ConvertKernelTensor<ScalarPtr>(inputs[kIndex4]);
-    RunOpIsClose(stream_ptr, workspace, inputs[kIndex0], inputs[kIndex1], rtol, atol, equal_nan, outputs[kIndex0]);
-    RunOpReduceAll(stream_ptr, workspace, outputs[kIndex0], axis_, keep_dims_, outputs[kIndex0]);
+
+    // const auto &input_shape = inputs[kIndex0]->GetShapeVector();
+    // input_expand_.SetType(outputs[0]->GetType());
+    // input_expand_.SetShape(std::make_shared<abstract::TensorShape>(input_shape));
+    
+    RunOpIsClose(stream_ptr, workspace, inputs[kIndex0], inputs[kIndex1], rtol, atol, equal_nan, &input_expand_);
+    RunOpReduceAll(stream_ptr, workspace, &input_expand_, axis_, keep_dims_, outputs[kIndex0]);
     return true;
 }
 

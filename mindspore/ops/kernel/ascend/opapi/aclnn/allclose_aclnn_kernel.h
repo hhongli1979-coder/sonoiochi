@@ -35,7 +35,8 @@ class AllCloseAscend : public AclnnKernelMod {
  private:
     DEFINE_GET_WORKSPACE_FOR_OPS(aclnnIsClose, IsClose);
     DEFINE_GET_WORKSPACE_FOR_OPS(aclnnReduceAll, ReduceAll);
-
+    
+    KernelTensor input_expand_;
     std::vector<int64_t> axis_;
     bool keep_dims_{false};
 };

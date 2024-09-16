@@ -40,7 +40,7 @@ tensor::BaseTensorPtr AllCloseAscendCustomize(const std::shared_ptr<OpRunner> &o
     const auto reduce_all_op = CREATE_PYBOOST_OP(ReduceAll, op->device_context()->device_context_key().device_name_);
     auto expand_output_tensor = reduce_all_op->Call(expand_input_tensor, tuple, keep_dims);
     op->set_outputs(reduce_all_op->outputs());
-    return expand_output_tensor;
+    return op->output(0);
 }
 }  // namespace pyboost
 }  // namespace kernel
