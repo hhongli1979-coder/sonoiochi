@@ -45,6 +45,7 @@ GVAR_DEF(PrimitivePtr, kPrimCol2ImV1, std::make_shared<Primitive>("col2im_v1"));
 GVAR_DEF(PrimitivePtr, kPrimHSVToRGB, std::make_shared<Primitive>("HSVToRGB"));
 GVAR_DEF(PrimitivePtr, kPrimIOU, std::make_shared<Primitive>("IOU"));
 GVAR_DEF(PrimitivePtr, kPrimIou, std::make_shared<Primitive>("Iou"));
+GVAR_DEF(PrimitivePtr, kPrimRotatedIou, std::make_shared<Primitive>("RotatedIou"));
 GVAR_DEF(PrimitivePtr, kPrimExtractGlimpse, std::make_shared<Primitive>(kExtractGlimpseOpName));
 GVAR_DEF(PrimitivePtr, kPrimSampleDistortedBoundingBoxV2,
          std::make_shared<Primitive>(kSampleDistortedBoundingBoxV2OpName));

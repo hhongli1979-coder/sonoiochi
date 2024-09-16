@@ -9572,3 +9572,9 @@ class AllFinite(Primitive):
                 raise RuntimeError(
                     "The version of Ascend AI software package installed "
                     "in the current environment does not support AllFinite.")
+
+class RotatedIou(Primitive):
+    @prim_attr_register
+    def __init__(self, trans, mode, is_cross, v_threthold, e_threthold):
+        pass
+
