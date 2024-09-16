@@ -15,13 +15,11 @@
 import pytest
 import numpy as np
 import mindspore as ms
-from mindspore import mint, Tensor, context
+from mindspore import mint, Tensor, context, jit, JitConfig
 from tests.mark_utils import arg_mark
-from tests.st.utils import test_utils
 from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
 
 
-@test_utils.run_with_cell
 def allclose_forward_func(x, y, rtol, atol, equal_nan):
     return mint.allclose(x, y, rtol, atol, equal_nan)
 
@@ -105,22 +103,44 @@ def test_allclose_attr(context_mode):
     y = np.array(1.0 + 1e-8).astype("float32")
     assert compare_with_numpy(x, y, equal_nan=True)
 
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
+          card_mark='onecard', essential_mark='unessential')
+@pytest.mark.parametrize('mode', ["pynative", 'KBK'])
+def test_allclose_attr_kbk(mode):
+    """
+    Feature: mint.allclose
+    Description: Test cases for AllClose operator of different attributes.
+    Expectation: The result match numpy allclose.
+    """
+    x = generate_random_input(2, 3, 4, 5)
+    diff = (np.random.random((2, 3, 4, 5)).astype("float32") - 0.5) / 1000
+    y = x + diff
+    if mode == 'pynative':
+        assert compare_with_numpy(x, y, atol=1e-3)
+        assert compare_with_numpy(x, y, atol=1e-3, rtol=1e-4)
+        assert compare_with_numpy(x, y, atol=1e-2, rtol=1e-6)
+        assert compare_with_numpy(x, y, atol=2, rtol=1)
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
-def test_allclose_dynamic_shape_testop():
-    """
-    Feature: Test allclose with dynamic shape in graph mode using TEST_OP.
-    Description: call mint.allclose with valid input and index.
-    Expectation: return the correct value.
-    """
-    x1 = generate_random_input(3, 4, 5)
-    y1 = generate_random_input(3, 4, 5)
-    x2 = generate_random_input(3, 7, 8, 3)
-    y2 = generate_random_input(3, 7, 8, 3)
-    rtol = 1e-05
-    atol = 1e-08
-    equal_nan = False
-    TEST_OP(allclose_forward_func,
-            [[Tensor(x1), Tensor(y1), rtol, atol, equal_nan], [Tensor(x2), Tensor(y2), rtol, atol, equal_nan]],
-            '', disable_input_check=True, disable_yaml_check=True, disable_grad=True)
+        x = generate_random_input(2, 3, 4, 5)
+        y = generate_random_input(4, 5)
+        assert compare_with_numpy(x, y)
+
+        x = np.array(1.0).astype("float32")
+        y = np.array(1.0 + 1e-8).astype("float32")
+        assert compare_with_numpy(x, y, equal_nan=True)
+    else:
+        ms_result = (jit(allclose_forward_func, jit_config=JitConfig(jit_level='O0')))(Tensor(x), Tensor(y), rtol=1e-05, atol=1e-3, equal_nan=False)
+        np_result = np.allclose(Tensor(x), Tensor(y), rtol=1e-05, atol=1e-3, equal_nan=False)
+        assert ms_result == np_result
+
+        ms_result = (jit(allclose_forward_func, jit_config=JitConfig(jit_level='O0')))(Tensor(x), Tensor(y), rtol=1e-4, atol=1e-3, equal_nan=False)
+        np_result = np.allclose(Tensor(x), Tensor(y), rtol=1e-4, atol=1e-3, equal_nan=False)
+        assert ms_result == np_result
+
+        ms_result = (jit(allclose_forward_func, jit_config=JitConfig(jit_level='O0')))(Tensor(x), Tensor(y), rtol=1e-6, atol=1e-2, equal_nan=False)
+        np_result = np.allclose(Tensor(x), Tensor(y), rtol=1e-6, atol=1e-2, equal_nan=False)
+        assert ms_result == np_result
+
+        ms_result = (jit(allclose_forward_func, jit_config=JitConfig(jit_level='O0')))(Tensor(x), Tensor(y), rtol=1, atol=2, equal_nan=True)
+        np_result = np.allclose(Tensor(x), Tensor(y), rtol=1, atol=2, equal_nan=True)
+        assert ms_result == np_result

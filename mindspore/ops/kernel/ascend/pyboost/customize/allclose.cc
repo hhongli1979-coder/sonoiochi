@@ -25,7 +25,9 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr AllCloseAscendCustomize::Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor, const FP32ImmPtr &rtol, const FP32ImmPtr &atol, const BoolImmPtr &equal_nan) {
+tensor::BaseTensorPtr AllCloseAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                            const BaseTensorPtr &other_tensor, const FP32ImmPtr &rtol,
+                                            const FP32ImmPtr &atol, const BoolImmPtr &equal_nan) {
     MS_LOG(DEBUG) << "AllCloseCustomize start";
     OpRunner::InferOpOutput(op, input_tensor, other_tensor, rtol, atol, equal_nan);
     const auto isclose_op = CREATE_PYBOOST_OP(IsClose, op->device_context()->device_context_key().device_name_);
@@ -35,8 +37,8 @@ tensor::BaseTensorPtr AllCloseAscendCustomize::Call(const BaseTensorPtr &input_t
     auto tuple = axis->cast<ValueTuplePtr>();
     BoolImmPtr keep_dims = std::make_shared<BoolImm>(false);
 
-    const auto reduce_all_op = CREATE_PYBOOST_OP(Reduce_All, op->device_context()->device_context_key().device_name_);
-    auto expand_out_put_tensor = reduce_all_op->Call(expand_input_tensor, tuple, keep_dims);
+    const auto reduce_all_op = CREATE_PYBOOST_OP(ReduceAll, op->device_context()->device_context_key().device_name_);
+    auto expand_output_tensor = reduce_all_op->Call(expand_input_tensor, tuple, keep_dims);
     op->set_outputs(reduce_all_op->outputs());
     return expand_output_tensor;
 }

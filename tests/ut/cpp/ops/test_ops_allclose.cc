@@ -45,7 +45,7 @@ TEST_P(TestAllClose, dyn_shape) {
   auto atol = param.atol->ToAbstract();
   auto equal_nan = param.equal_nan->ToAbstract();
 
-  auto expect_shape = std::make_shared<abstract::TensorShape>(param.output_shape);
+  auto expect_shape = std::make_shared<abstract::TensorShape>(ShapeVector({}));
   auto expect_type = std::make_shared<TensorType>(param.output_type);
 
   AllCloseFuncImpl allclose_func_impl;
@@ -64,7 +64,7 @@ INSTANTIATE_TEST_CASE_P(TestAllClose, TestAllClose,
                                                            CreateScalar<double>(1e-5f),
                                                            CreateScalar<double>(1e-8f),
                                                            CreateScalar<bool>(false),
-                                                           {3, 4},
+                                                           {},
                                                            kBool},
                                         AllCloseShapeParams{{3, 4, 1},
                                                            kFloat16,
@@ -100,7 +100,7 @@ INSTANTIATE_TEST_CASE_P(TestAllClose, TestAllClose,
                                                            CreateScalar<double>(1e-5f),
                                                            CreateScalar<double>(1e-8f),
                                                            CreateScalar<bool>(false),
-                                                           {-2},
+                                                           {},
                                                            kBool}));
 
 }  // namespace ops
