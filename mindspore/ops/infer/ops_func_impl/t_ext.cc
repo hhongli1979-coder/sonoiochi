@@ -26,9 +26,15 @@
 namespace mindspore::ops {
 BaseShapePtr TExtFuncImpl::InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
   MS_EXCEPTION_IF_NULL(input_args[kIndex0]);
-  auto input_shape = input_args[kIndex0]->GetShape();
+  auto x_shape = input_args[kInputIndex0]->GetShape()->GetShapeVector();
   MS_EXCEPTION_IF_NULL(input_shape);
-  return input_shape->Clone();
+
+  auto x_rank = x_shape.size();
+  ShapeVector out_shape;
+  out_shape.resize(x_rank);
+
+  std::reverse_copy(x_shape.begin(), x_shape.end(), out_shape.begin());
+  return std::make_shared<abstract::TensorShape>(out_shape);
 }
 
 TypePtr TExtFuncImpl::InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
@@ -36,12 +42,6 @@ TypePtr TExtFuncImpl::InferType(const PrimitivePtr &primitive, const std::vector
   auto input_type = input_args[kIndex0]->GetType();
   MS_EXCEPTION_IF_NULL(input_type);
   return input_type->Clone();
-}
-
-ShapeArray TExtFuncImpl::InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
-  const auto &x_tensor = input_values[kIndex0]->cast<tensor::BaseTensorPtr>();
-  MS_EXCEPTION_IF_NULL(x_tensor);
-  return {x_tensor->shape()};
 }
 
 int32_t TExtFuncImpl::CheckValidation(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
