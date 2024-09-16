@@ -348,7 +348,7 @@ from mindspore.ops.function.math_func import nan_to_num
 from mindspore.ops.function.array_func import reshape
 
 #1007
-from mindspore.ops.function.array_func import t
+from mindspore.ops.function.array_func import t_ext as t
 
 def add(input, other, *, alpha=1):
     r"""
@@ -1460,6 +1460,8 @@ __all__ = [
 
     # 709
     'reshape',
+    # 1007
+    't',
 ]
 __all__.extend(functional.__all__)
 __all__.extend(nn.__all__)

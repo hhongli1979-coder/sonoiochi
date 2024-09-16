@@ -1,5 +1,5 @@
-#operator t
-t:
+#operator t_ext
+t_ext:
   args:
     input:
       dtype: tensor
@@ -7,7 +7,7 @@ t:
     output:
       dtype: tensor
   class:
-    name: T
+    name: TExt
   dispatch:
     enable: True
-    Ascend: TAscend
+    Ascend: TExtAscend

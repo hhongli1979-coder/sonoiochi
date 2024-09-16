@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_T_H_
-#define MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_T_H_
+#ifndef MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_T_EXT_H_
+#define MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_T_EXT_H_
 
 #include <memory>
 #include <vector>
@@ -24,14 +24,14 @@
 
 namespace mindspore {
 namespace ops {
-class OPS_API TFuncImpl : public BinaryOpFuncImpl {
+class OPS_API TExtFuncImpl : public BinaryOpFuncImpl {
  public:
-  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
   BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
+  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
   ShapeArray InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const override;
   int32_t CheckValidation(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
 };
 }  // namespace ops
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_T_H_
+#endif  // MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_T_EXT_H_

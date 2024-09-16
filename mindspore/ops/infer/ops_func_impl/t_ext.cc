@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "infer/ops_func_impl/t.h"
+#include "infer/ops_func_impl/t_ext.h"
 #include <vector>
 #include <map>
 #include <string>
@@ -24,24 +24,27 @@
 #include "utils/convert_utils_base.h"
 
 namespace mindspore::ops {
-TypePtr TFuncImpl::InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
-  MS_EXCEPTION_IF_NULL(input_args[kInputIndex0]->GetType());
-  std::map<std::string, TypePtr> types;
-  (void)types.emplace("input_tensor", input_args[kInputIndex0]->GetType());
-  return CheckAndConvertUtils::CheckMathBinaryOpTensorType(types, common_valid_types, primitive->name());
+BaseShapePtr TExtFuncImpl::InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
+  MS_EXCEPTION_IF_NULL(input_args[kIndex0]);
+  auto input_shape = input_args[kIndex0]->GetShape();
+  MS_EXCEPTION_IF_NULL(input_shape);
+  return input_shape->Clone();
 }
 
-BaseShapePtr TFuncImpl::InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
-  return input_args[kIndex0]->GetShape()->Clone();
+TypePtr TExtFuncImpl::InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
+  MS_EXCEPTION_IF_NULL(input_args[kIndex0]);
+  auto input_type = input_args[kIndex0]->GetType();
+  MS_EXCEPTION_IF_NULL(input_type);
+  return input_type->Clone();
 }
 
-ShapeArray TFuncImpl::InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
+ShapeArray TExtFuncImpl::InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
   const auto &x_tensor = input_values[kIndex0]->cast<tensor::BaseTensorPtr>();
   MS_EXCEPTION_IF_NULL(x_tensor);
   return {x_tensor->shape()};
 }
 
-int32_t TFuncImpl::CheckValidation(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
+int32_t TExtFuncImpl::CheckValidation(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
   MS_EXCEPTION_IF_NULL(input_args[kInputIndex0]);
   auto dims = input_args[kIndex0]->GetShape()->GetShapeVector().size();
   MS_CHECK_VALUE(dims >= 0 && dims <=2, 

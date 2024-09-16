@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/t.h"
+#include "kernel/ascend/pyboost/customize/t_ext.h"
 #include <memory>
 #include <vector>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
@@ -25,7 +25,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr TAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor) {
+tensor::BaseTensorPtr TExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor) {
   OpRunner::InferOpOutput(op, input_tensor);
   
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor);
@@ -33,7 +33,7 @@ tensor::BaseTensorPtr TAscendCustomize(const std::shared_ptr<OpRunner> &op, cons
 
   // Async
   PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor]() {
-    MS_LOG(DEBUG) << "Run device task T start";
+    MS_LOG(DEBUG) << "Run device task TExt start";
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
     // Malloc for input tensors
@@ -46,11 +46,11 @@ tensor::BaseTensorPtr TAscendCustomize(const std::shared_ptr<OpRunner> &op, cons
         dims_vector = {1, 0};
     }
     else {
-        dims_vector = {1};
+        dims_vector = {0};
     }
 
     LAUNCH_ACLNN(aclnnPermute, device_context, op->stream_id(), input_tensor, dims_vector, outputs[0]);
-    MS_LOG(DEBUG) << "Run device task T end";
+    MS_LOG(DEBUG) << "Run device task TExt end";
   }));
   return op->output(0);
 }
