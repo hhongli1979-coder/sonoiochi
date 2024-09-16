@@ -27,7 +27,6 @@ namespace mindspore::ops {
 BaseShapePtr TExtFuncImpl::InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
   MS_EXCEPTION_IF_NULL(input_args[kIndex0]);
   auto x_shape = input_args[kInputIndex0]->GetShape()->GetShapeVector();
-  MS_EXCEPTION_IF_NULL(x_shape);
 
   auto x_rank = x_shape.size();
   ShapeVector out_shape;
