@@ -42,4 +42,5 @@ def test_es_external_api_ascend():
     if return_code != 0:
         os.system(f"echo '\n**************** ES External API Log ****************'")
         os.system(f"grep -E 'ERROR|Error|error' ./worker_0.log")
+        os.system(f"cat ./worker_0.log")
     assert return_code == 0
