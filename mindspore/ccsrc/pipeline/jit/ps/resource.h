@@ -137,7 +137,7 @@ class Resource : public ResourceBase {
   bool EnableCompileCache() const { return compile_cache_manager_ != nullptr; }
 
   // Reclaim resource and clear the cache.
-  // GraphExecutorPy::Compile() can be called multiple times, so cache
+  // ExecutorPy::Compile() can be called multiple times, so cache
   // should be cleared.
   void Clean();
 

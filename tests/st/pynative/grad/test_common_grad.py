@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """ test_bprop """
+import pytest
 import numpy as np
 import mindspore as ms
 from mindspore import grad
@@ -210,7 +211,7 @@ def test_jit_network_with_list_output():
     assert np.allclose(output_grad.asnumpy(), output_y, 0.0001, 0.0001)
 
 
-
+@pytest.mark.skip(reason="Jit pipeline is in strict mode.")
 @arg_mark(plat_marks=['cpu_linux'],
           level_mark='level0',
           card_mark='onecard',

@@ -36,6 +36,7 @@ bool AutoMonadAction(const ResourcePtr &resource);
 bool PreCConvAction(const ResourcePtr &resource);
 bool TypeInferenceAction(const ResourcePtr &resource);
 bool VmOptimizeAction(const ResourcePtr &resource);
+bool JitOptimizeAction(const ResourcePtr &resource);
 bool TaskEmitAction(const ResourcePtr &resource);
 bool ExecuteAction(const ResourcePtr &resource);
 #if defined(__linux__) && defined(WITH_BACKEND)
@@ -44,6 +45,7 @@ bool DistributedSplitAction(const ResourcePtr &resource);
 #endif
 
 std::vector<ActionItem> VmPipeline(const ResourcePtr &resource, bool trace_flag = false, bool erase_parse = false);
+std::vector<ActionItem> JitPipeline(bool build_top_graph = true);
 std::vector<ActionItem> MindIRPipeline();
 #if defined(__linux__) && defined(WITH_BACKEND)
 std::vector<ActionItem> PSchedulerPipeline(const ResourcePtr &resource);

@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """ test_list_count """
+import pytest
 from mindspore import Tensor, jit, context
 
 
@@ -165,6 +166,7 @@ def test_list_count_9():
     assert out == 1
 
 
+# @pytest.mark.skip(reason="Jit pipeline is in strict mode.")
 def test_list_count_11():
     """
     Feature: list count.

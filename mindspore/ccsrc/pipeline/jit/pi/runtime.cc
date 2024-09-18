@@ -42,7 +42,7 @@
 #include "pipeline/jit/pi/graph_guard/strategy.h"
 #include "pipeline/jit/pi/graph_guard/shape_ctx.h"
 #include "pipeline/jit/pi/capture_context.h"
-#include "pipeline/jit/ps/pipeline.h"
+#include "pipeline/jit/ps/pipeline_jit.h"
 #include "pipeline/pynative/pynative_utils.h"
 #include "runtime/pynative/op_executor.h"
 #include "include/common/debug/anf_ir_dump.h"
@@ -702,13 +702,13 @@ static std::string CallGraphCompiler(JitCompileResults *jcr, PyFunctionObject *f
   ReleaseFunc rFunc = nullptr;
   if (jcr->conf()->GetBoolConfig(GraphJitConfig::kAutoCleanCache)) {
     rFunc = [phase]() {
-      auto graph_executor = mindspore::pipeline::GraphExecutorPy::GetInstance();
-      if (graph_executor->HasCompiled(phase)) {
+      auto jit_executor = GetExecutor();
+      if (jit_executor->HasCompiled(phase)) {
         py::str p(phase);
         py::set s;
         s.add(phase);
         py::object o = py::none();
-        graph_executor->DelNetRes(o, s);
+        jit_executor->DelNetRes(o, s);
         MS_LOG(DEBUG) << "To release " << phase;
       }
     };
@@ -766,11 +766,11 @@ static void GraphCompile(JitCompileResults *jcr, const PyFrameWrapper &frame) {
   }
 
   if (jcr->conf()->GetBoolConfig(GraphJitConfig::kReuseGraph)) {
-    auto graph_executor = mindspore::pipeline::GraphExecutorPy::GetInstance();
-    FuncGraphPtr ms_func_graph = graph_executor->GetFuncGraph(phase);
+    auto jit_executor = GetExecutor();
+    FuncGraphPtr ms_func_graph = jit_executor->GetFuncGraph(phase);
     std::string key = GraphToString(ms_func_graph);
-    auto pcode = OptCodeHub::Filter(key, [jcr, graph_executor, ms_func_graph](OptCodePtr code) {
-      FuncGraphPtr func_graph = graph_executor->GetFuncGraph(code->GetPhase());
+    auto pcode = OptCodeHub::Filter(key, [jcr, jit_executor, ms_func_graph](OptCodePtr code) {
+      FuncGraphPtr func_graph = jit_executor->GetFuncGraph(code->GetPhase());
       FuncGraphPairMapEquiv equiv_graph;
       NodeMapEquiv equiv_node;
       if (func_graph != nullptr && Isomorphic(ms_func_graph, func_graph, &equiv_graph, &equiv_node)) {
@@ -1033,8 +1033,8 @@ static bool CheckAbstract(abstract::AbstractBasePtr abs, bool incontainer) {
 }
 
 static bool CheckValidReturn(const JitCompileResults *c) {
-  auto graph_executor = mindspore::pipeline::GraphExecutorPy::GetInstance();
-  FuncGraphPtr ms_func_graph = graph_executor->GetFuncGraph(c->code()->GetPhase());
+  auto jit_executor = GetExecutor();
+  FuncGraphPtr ms_func_graph = jit_executor->GetFuncGraph(c->code()->GetPhase());
   auto abs = ms_func_graph->output()->abstract();
   return CheckAbstract(abs, false);
 }

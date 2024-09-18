@@ -164,6 +164,15 @@ bool RewriterBeforeOptAPass(const ResourcePtr &resource) {
 }
 REGISTER_PASS_FUNC_IMPL(RewriterBeforeOptAPass)
 
+bool JitRewriterAfterOptAPass(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  FuncGraphPtr func_graph = resource->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  (void)opt::JitRewriterAfterOptA(func_graph, resource->manager());
+  UpdateArgsSpec(func_graph, resource);
+  return true;
+}
+
 bool TransformTopGraphPass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   if (resource->func_graph() == nullptr) {
@@ -382,7 +391,7 @@ opt::OptPassConfig GetOptPassA1(const opt::irpass::OptimizeIRPassLib &irpass) {
     irpass.updatestate_useless_node_eliminater_,
     irpass.updatestate_pure_node_eliminater_,
     irpass.load_eliminater_,
-    irpass.stopgrad_eliminater_,
+    irpass.redundant_stopgrad_eliminater_,
     irpass.partial_eliminate_,
     irpass.replace_applicator_,
     irpass.convert_tensor_eliminate_,
@@ -425,7 +434,7 @@ opt::OptPassConfig GetOptPassA1(const opt::irpass::OptimizeIRPassLib &irpass) {
     irpass.updatestate_useless_node_eliminater_,
     irpass.updatestate_pure_node_eliminater_,
     irpass.load_eliminater_,
-    irpass.stopgrad_eliminater_,
+    irpass.redundant_stopgrad_eliminater_,
     irpass.print_const_string_wrapper_,
   });
 }
@@ -560,6 +569,101 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
   return map_a;
 }
 
+opt::OptPassConfig GetJitOptPassA1(const opt::irpass::OptimizeIRPassLib &irpass) {
+  return opt::OptPassConfig({
+    irpass.switch_defer_inline_,
+    irpass.switch_layer_defer_inline_,
+    irpass.switch_simplify_,
+
+    // Safe inlining
+    irpass.inline_,
+    irpass.updatestate_useless_node_eliminater_,
+    irpass.updatestate_pure_node_eliminater_,
+    irpass.load_eliminater_,
+    irpass.redundant_stopgrad_eliminater_,
+    irpass.partial_eliminate_,
+    irpass.replace_applicator_,
+    irpass.convert_tensor_eliminate_,
+
+    // Miscellaneous
+    irpass.list_to_tuple_eliminator_,
+    irpass.tuple_to_list_eliminator_,
+    irpass.tuple_list_get_item_eliminator_,
+    irpass.make_slice_get_slice_eliminator_,
+    // irpass.tuple_list_set_item_eliminator_,
+    irpass.tuple_list_get_item_depend_reorder_,
+    irpass.tuple_list_convert_item_index_to_positive_,
+
+    irpass.environ_get_eliminate_,
+    irpass.environ_get_add_eliminate_,
+    irpass.environ_get_set_eliminate_,
+    irpass.environ_get_depend_swap_,
+    irpass.environ_add_const_eliminate_,
+
+    irpass.cast_eliminate_,
+    irpass.reshape_eliminate_,
+    irpass.reduce_eliminate_,
+    irpass.tile_eliminate_,
+    irpass.transpose_eliminate_,
+    irpass.minmaximum_grad_,
+
+    // Arithmetic simplifications
+    irpass.arithmetic_simplify_,
+    irpass.addn_zero_filter_,
+    irpass.accumulaten_eliminater_,
+
+    // a2
+    irpass.specialize_transform_,
+    irpass.merge_addn_,
+    irpass.compare_switch_simplify_,
+    irpass.addn_check_dump_,
+    irpass.depend_value_elim_,
+
+    // a3
+    irpass.same_eliminate_,
+    irpass.row_tensor_add_zeros_like_,
+    irpass.split_environ_get_set_with_tuple_value_,
+
+    // other
+    irpass.value_based_eliminate_,
+    irpass.print_const_string_wrapper_,
+    irpass.zero_like_fill_zero_,
+  });
+}
+
+OptPassGroupMap GetJitOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
+  opt::OptPassConfig a_1 = GetJitOptPassA1(irpass);
+  opt::OptPassConfig accelerated_algorithm = opt::OptPassConfig({irpass.less_batch_normalization_});
+  opt::OptPassConfig j_node_and_user_rematch = opt::OptPassConfig({irpass.j_node_and_user_rematch_});
+  opt::OptPassConfig updatestate_depend_eliminate = opt::OptPassConfig(opt::irpass::UpdatestateDependEliminater());
+  opt::OptPassConfig updatestate_assign_eliminate = opt::OptPassConfig(opt::irpass::UpdatestateAssignEliminater());
+  opt::OptPassConfig updatestate_loads_eliminate = opt::OptPassConfig(opt::irpass::UpdatestateLoadsEliminater());
+  opt::OptPassConfig get_grad = opt::OptPassConfig({irpass.get_grad_eliminate_});
+  opt::OptPassConfig cell_reuse_handle_not_recompute_node_pass =
+    opt::OptPassConfig({irpass.remove_not_recompute_node_}, false, true);
+
+  OptPassGroupMap map_a({{"loop_unroll", opt::OptPassConfig({irpass.loop_unroll_before_grad_})},
+                         {"a_1", a_1},
+                         {"updatestate_depend_eliminate", updatestate_depend_eliminate},
+                         {"updatestate_assign_eliminate", updatestate_assign_eliminate},
+                         {"updatestate_loads_eliminate", updatestate_loads_eliminate},
+                         {"parameter_eliminate", opt::OptPassConfig(opt::irpass::ParameterEliminator())},
+                         {"accelerated_algorithm", accelerated_algorithm},
+                         {"meta_shard_fg_expand", opt::OptPassConfig(opt::irpass::ExpandMetaShardFg())},
+                         {"get_grad_eliminate_", get_grad},
+                         {"merge_forward", opt::OptPassConfig(ad::MergeForward)},
+                         {"cell_reuse_recompute_pass", opt::OptPassConfig(opt::irpass::Recomputation())},
+                         {"cell_reuse_handle_not_recompute_node_pass", cell_reuse_handle_not_recompute_node_pass},
+                         {"j_node_and_user_rematch", j_node_and_user_rematch},
+                         {"meta_fg_expand", opt::OptPassConfig(opt::irpass::ExpandMetaFg())},
+                         {"renormalize", opt::OptPassConfig::Renormalize()},
+                         {"add_forward_monad_depend", opt::OptPassConfig(opt::irpass::AddForwardMonadDepend)},
+                         {"auto_monad_grad", opt::OptPassConfig(ReAutoMonadWrapper)},
+                         {"auto_monad_eliminator", opt::OptPassConfig(opt::AutoMonadEliminator())},
+                         {"cse", opt::OptPassConfig(opt::CSEPass(false))}});
+  return map_a;
+}
+
 OptPassGroupMap GetA1A2(const opt::irpass::OptimizeIRPassLib &irpass) {
   auto opt_a = GetOptPassesA(irpass);
   constexpr auto a1_a2_len = 11;
@@ -575,7 +679,6 @@ OptPassGroupMap GetOptPassesAfterCconv(const opt::irpass::OptimizeIRPassLib &irp
     irpass.updatestate_pure_node_eliminater_,
     irpass.load_eliminater_,
     irpass.switch_call_monad_eliminater_,
-    irpass.stopgrad_eliminater_,
     irpass.partial_eliminate_,
     irpass.slice_to_tuple_,
   });
@@ -629,7 +732,7 @@ OptPassGroupMap GetOptPassesB(const opt::irpass::OptimizeIRPassLib &irpass) {
                                                irpass.updatestate_useless_node_eliminater_,
                                                irpass.updatestate_pure_node_eliminater_,
                                                irpass.load_eliminater_,
-                                               irpass.stopgrad_eliminater_,
+                                               irpass.redundant_stopgrad_eliminater_,
                                                irpass.special_op_eliminate_,
                                                irpass.environ_get_eliminate_,
                                                irpass.environ_get_add_eliminate_,
@@ -716,6 +819,26 @@ OptPassGroupMap GetSymbolEngineOptPass(const opt::irpass::OptimizeIRPassLib &irp
   return map;
 }
 
+OptPassGroupMap GetFrontendOpEliminatePasses(const opt::irpass::OptimizeIRPassLib &irpass) {
+  opt::OptPassConfig frontend_op_eliminate = opt::OptPassConfig({
+    irpass.stop_gradient_eliminate_,
+    irpass.mutable_op_eliminate_,
+    irpass.convert_tensor_all_eliminate_,
+    irpass.check_bprop_eliminate_,
+    irpass.special_op_eliminate_,
+    irpass.row_tensor_eliminate_,
+  });
+
+  opt::OptPassConfig inline_after_opt_a = opt::OptPassConfig({
+    irpass.reset_defer_inline_,
+    irpass.inline_,
+  });
+
+  OptPassGroupMap opt_map(
+    {{"frontend_op_eliminate", frontend_op_eliminate}, {"inline_after_opt_a", inline_after_opt_a}});
+  return opt_map;
+}
+
 static mindspore::HashMap<std::string, std::shared_ptr<Optimizer>> g_pass_opts = {};
 
 void InitOpt(const ResourcePtr &resource) {
@@ -736,6 +859,9 @@ void InitOpt(const ResourcePtr &resource) {
       Optimizer::MakeOptimizer("opt_after_recompute", resource, GetAfterRecomputePass(irpass));
     g_pass_opts["symbol_engine_opt"] =
       Optimizer::MakeOptimizer("symbol_engine_opt", resource, GetSymbolEngineOptPass(irpass), true, true);
+    g_pass_opts["jit_opt_a"] = Optimizer::MakeOptimizer("jit_opt_a", resource, GetJitOptPassesA(irpass));
+    g_pass_opts["frontend_op_eliminate"] =
+      Optimizer::MakeOptimizer("frontend_op_eliminate", resource, GetFrontendOpEliminatePasses(irpass));
   }
 }
 }  // namespace
@@ -768,12 +894,16 @@ bool OptPassGroup(const ResourcePtr &resource, const std::string &name) {
 
 bool OptPassA1A2(const ResourcePtr &resource) { return OptPassGroup(resource, "a1a2"); }
 bool OptPassAGroup(const ResourcePtr &resource) { return OptPassGroup(resource, "opt_a"); }
+bool JitOptPassAGroup(const ResourcePtr &resource) { return OptPassGroup(resource, "jit_opt_a"); }
 bool OptPassBGroup(const ResourcePtr &resource) { return OptPassGroup(resource, "opt_b"); }
 bool OptPassAfterCconvGroup(const ResourcePtr &resource) { return OptPassGroup(resource, "opt_after_cconv"); }
 bool OptPassTransformGraphGroup(const ResourcePtr &resource) { return OptPassGroup(resource, "opt_trans_graph"); }
 bool ControlGroup(const ResourcePtr &resource) { return OptPassGroup(resource, "opt_control"); }
 bool PrepareGroup(const ResourcePtr &resource) { return OptPassGroup(resource, "opt_prepare"); }
 bool OptAfterRecomputeGroup(const ResourcePtr &resource) { return OptPassGroup(resource, "opt_after_recompute"); }
+bool FrontendOpEliminateOptPassGroup(const ResourcePtr &resource) {
+  return OptPassGroup(resource, "frontend_op_eliminate");
+}
 
 bool OptPassRNGroup(const ResourcePtr &resource) { return OptPassGroup(resource, "renormal"); }
 bool SymEngOptGroup(const ResourcePtr &resource) { return OptPassGroup(resource, "symbol_engine_opt"); }
@@ -1111,12 +1241,40 @@ bool RemoveValueNodeDuplicationsPass(const ResourcePtr &resource) {
   return true;
 }
 
+bool RemoveValueNodeDuplicationsPassForJit(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  if (resource->func_graph() == nullptr) {
+    MS_LOG(INTERNAL_EXCEPTION) << "Remove value node duplications error.";
+  }
+  auto manager = resource->manager();
+  HashCache hash_cache;
+  HashValue hashes;
+  // Remove duplicated value nodes across all graphs in manager
+  for (auto &fg : manager->func_graphs()) {
+    auto value_nodes = fg->value_nodes();
+    for (const auto &value_pair : value_nodes) {
+      auto prim = GetValueNode<PrimitivePtr>(value_pair.first);
+      if (IsPrimitiveEquals(prim, prim::kPrimUpdateState)) {
+        continue;
+      }
+      TryToDoReplace(manager.get(), value_pair.first, &hash_cache, &hashes);
+    }
+  }
+  return true;
+}
+
 bool CconvPass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   MS_EXCEPTION_IF_NULL(resource->func_graph());
   FuncGraphPtr func_graph = resource->func_graph();
   FuncGraphPtr new_fg = LiftingClone(func_graph);
   resource->set_func_graph(new_fg);
+  return true;
+}
+
+bool ExpandDumpFlagPass(const ResourcePtr &resource) {
+  auto expand_dump_flag_opt = opt::irpass::ExpandDumpFlag();
+  expand_dump_flag_opt(resource);
   return true;
 }
 
@@ -1404,6 +1562,18 @@ std::vector<PassItem> kVmPasses = {
   // The pass cache hccl group, so the hccl group should be created before the pass
   {"handle_group_info", HandleGroupInfoPass},
   {"symbol_engine_optimizer", SymEngOptGroup}};
+
+std::vector<PassItem> kJitPasses = {{"rewriter_before_opt_a", RewriterBeforeOptAPass},
+                                    {"expand_dump_flag", ExpandDumpFlagPass},
+                                    {"opt_a", JitOptPassAGroup},
+                                    {"jit_rewriter_after_opt_a", JitRewriterAfterOptAPass},
+                                    {"frontend_op_eliminate", FrontendOpEliminateOptPassGroup},
+                                    {"cconv", CconvPass},
+                                    {"loop_unroll", LoopUnrollPass},
+                                    {"opt_after_cconv", OptPassAfterCconvGroup},
+                                    {"remove_dup_value", RemoveValueNodeDuplicationsPassForJit},
+                                    {"partial_unused_args_eliminate", PartialUnusedArgsEliminatePass},
+                                    {"environ_conv", EnvironConversionPass}};
 
 std::vector<PassItem> kPynativePasses = {{"opt_a", OptPassAGroup},
                                          {"opt_b", OptPassBGroup},

@@ -17,8 +17,9 @@
 """Providing auto dynamic shape interface methods."""
 
 import os
+from mindspore import context
 from mindspore import log as logger
-from mindspore._c_expression import GraphExecutor_, Tensor
+from mindspore._c_expression import GraphExecutor_, JitExecutor_, Tensor
 from mindspore.common._utils import is_shape_unknown, is_dim_unknown
 from mindspore.common.parameter import Parameter
 
@@ -37,7 +38,10 @@ class _AutoDynamicShapeManager:
         self.generalize_shape_cache = []
         self.real_phase_and_compile_args_dict = {}
         self.generalize_phase_and_compile_args_dict = {}
-        self._graph_executor = GraphExecutor_.get_instance()
+        if context.get_context("mode") == context.GRAPH_MODE or os.getenv('MS_DEV_JIT_PIPELINE') == '0':
+            self._graph_executor = GraphExecutor_.get_instance()
+        else:
+            self._graph_executor = JitExecutor_.get_instance()
 
 
     def __del__(self):

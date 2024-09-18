@@ -26,6 +26,7 @@
 #include "ir/cell.h"
 #include "pipeline/jit/pi/utils/opcode_declare.h"
 #include "pipeline/jit/pi/python_adapter/py_code.h"
+#include "pipeline/jit/ps/pipeline.h"
 
 namespace mindspore {
 namespace pijit {
@@ -176,6 +177,7 @@ std::string GetTopModule(const py::object &o);
 py::object GetPyCodeObject(const py::object &any, bool exact_func = false);
 size_t DeviceAvailableMemSize();
 bool CheckConstPyObject(PyObject *cnst);
+pipeline::ExecutorPyPtr GetExecutor();
 
 template <typename T>
 class PackCallStackHelper {

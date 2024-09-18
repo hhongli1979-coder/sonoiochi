@@ -27,6 +27,7 @@
 #include "pipeline/pynative/grad/ir/ir_grad.h"
 #include "pipeline/pynative/pynative_utils.h"
 #include "pipeline/jit/ps/pipeline.h"
+#include "pipeline/jit/ps/pipeline_jit.h"
 #include "ir/cell.h"
 #include "ir/func_graph_cloner.h"
 #include "pipeline/jit/ps/parse/data_converter.h"
@@ -2333,7 +2334,12 @@ void GradExecutor::SetBpropGraphJitLevel(const py::object &obj) const {
     MS_LOG(EXCEPTION) << "JitConfig only support dict!";
   }
   auto jit_config_dict = jit_config.cast<py::dict>();
-  auto graph_executor = pipeline::GraphExecutorPy::GetInstance();
+  pipeline::ExecutorPyPtr graph_executor;
+  if (common::GetEnv("MS_DEV_JIT_PIPELINE") == "0") {
+    graph_executor = pipeline::GraphExecutorPy::GetInstance();
+  } else {
+    graph_executor = pipeline::JitExecutorPy::GetInstance();
+  }
   MS_EXCEPTION_IF_NULL(graph_executor);
   graph_executor->SetJitConfig(jit_config_dict);
 }

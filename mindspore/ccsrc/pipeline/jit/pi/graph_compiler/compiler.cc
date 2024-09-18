@@ -23,7 +23,7 @@
 #include "pipeline/jit/pi/graph_compiler/func_graph_builder.h"
 #include "pipeline/jit/pi/graph_compiler/utils.h"
 #include "pipeline/jit/pi/graph_compiler/parser/byte_code_parser.h"
-#include "pipeline/jit/ps/pipeline.h"
+#include "pipeline/jit/ps/pipeline_jit.h"
 #include "pipeline/pynative/pynative_execute.h"
 
 namespace mindspore {
@@ -144,16 +144,16 @@ PyObject *RunGraph(const std::string &phase, const py::tuple &args, const std::s
   MarkArgmentMutable(args_tuple);
   args_tuple = EliminateInvalidArgs(args_tuple, co_flags, enable_tuple_broaden);
   MS_LOG(INFO) << "Args for run: " << std::string(py::str(args_tuple));
-  auto graph_executor = pipeline::GraphExecutorPy::GetInstance();
-  MS_EXCEPTION_IF_NULL(graph_executor);
-  py::object ret = graph_executor->Run(args_tuple, py::str(phase));
+  auto jit_executor = GetExecutor();
+  MS_EXCEPTION_IF_NULL(jit_executor);
+  py::object ret = jit_executor->Run(args_tuple, py::str(phase));
   int mode = MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE);
   auto executor = pynative::PyNativeExecutor::GetInstance();
   if (mode == kPynativeMode && executor->grad_flag()) {
     executor->grad_executor()->jit()->set_graph_phase(phase);
     executor->GradJit(ret, args_tuple);
   }
-  FuncGraphPtr ms_func_graph = graph_executor->GetFuncGraph(phase);
+  FuncGraphPtr ms_func_graph = jit_executor->GetFuncGraph(phase);
   MS_EXCEPTION_IF_NULL(ms_func_graph);
   if (ms_func_graph->modify_output()) {
     ret = py::cast<py::tuple>(ret)[0];
@@ -267,8 +267,8 @@ CallableGraph MindCompiler::Compile(const FuncGraphPtr &func_graph, const py::tu
     return RunGraph(phase, tuple, compile_info.co_name_, compile_info.co_flags_, false);  // need adapt for optimizer
   };
 
-  auto graph_executor = mindspore::pipeline::GraphExecutorPy::GetInstance();
-  if (graph_executor->HasCompiled(phase)) {
+  auto jit_executor = GetExecutor();
+  if (jit_executor->HasCompiled(phase)) {
     return callable;
   }
 
@@ -282,7 +282,7 @@ CallableGraph MindCompiler::Compile(const FuncGraphPtr &func_graph, const py::tu
     DumpIR("graph_before_compile.ir", func_graph);
   }
   MS_LOG(INFO) << "Args for compile: " << std::string(py::str(new_arg));
-  (void)graph_executor->CompileInner(func_graph, new_arg, kwargs, phase, true, true);
+  (void)jit_executor->CompileInner(func_graph, new_arg, kwargs, phase, true);
 
   return callable;
 }

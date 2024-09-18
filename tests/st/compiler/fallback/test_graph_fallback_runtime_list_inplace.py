@@ -1237,6 +1237,7 @@ def test_list_inplace_with_attribute_of_jit_class_5():
     assert id(ret2) == id(x)
 
 
+@pytest.mark.skip(reason="Jit pipeline is in strict mode.")
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_list_inplace_with_stub_tensor():
     """

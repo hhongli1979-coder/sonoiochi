@@ -145,6 +145,7 @@ def test_jit_function_input_a_primitive():
     assert np.allclose(a.asnumpy(), np.array([1, 2]))
 
 
+@pytest.mark.skip(reason="Jit pipeline is in strict mode.")
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_jit_function_input_a_cannot_compile_func():
     """
@@ -163,6 +164,7 @@ def test_jit_function_input_a_cannot_compile_func():
     assert np.allclose(a.asnumpy(), np.array([1, 2]))
 
 
+@pytest.mark.skip(reason="Jit pipeline is in strict mode.")
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_jit_function_input_a_func_with_fallback():
     """

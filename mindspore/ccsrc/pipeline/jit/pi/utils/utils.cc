@@ -24,6 +24,7 @@
 #include "pipeline/jit/pi/utils/opcode_util.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "pipeline/jit/pi/utils/opcode_declare.h"
+#include "pipeline/jit/ps/pipeline_jit.h"
 
 namespace mindspore {
 namespace pijit {
@@ -473,6 +474,13 @@ size_t DeviceAvailableMemSize() {
   MS_EXCEPTION_IF_NULL(m);
   MS_EXCEPTION_IF_NULL(m->device_res_manager_);
   return m->device_res_manager_->GetAvailableMemSize();
+}
+
+pipeline::ExecutorPyPtr GetExecutor() {
+  if (common::GetEnv("MS_DEV_JIT_PIPELINE") == "0") {
+    return pipeline::GraphExecutorPy::GetInstance();
+  }
+  return pipeline::JitExecutorPy::GetInstance();
 }
 
 RefTracker *RefTracker::GetInstance() {

@@ -14,6 +14,7 @@
 # ============================================================================
 """test graph list comprehension"""
 import numpy as np
+import pytest
 
 from mindspore import Tensor, jit, context
 
@@ -290,6 +291,7 @@ def test_list_comprehension_with_iter_list_3():
     assert res[2] == 13
 
 
+# @pytest.mark.skip(reason="Jit pipeline is in strict mode.")
 def test_list_comprehension_with_sring():
     """
     Feature: Graph isinstance.

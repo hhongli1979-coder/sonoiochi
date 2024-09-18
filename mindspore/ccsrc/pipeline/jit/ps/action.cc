@@ -41,7 +41,7 @@
 #include "frontend/parallel/graph_util/graph_splitter.h"
 #include "frontend/parallel/step_parallel_utils.h"
 #include "frontend/parallel/shard/shard.h"
-#include "pipeline/jit/ps/pipeline.h"
+#include "pipeline/jit/ps/pipeline_jit.h"
 #include "pipeline/jit/ps/pass.h"
 #include "pipeline/jit/ps/parse/parse_base.h"
 #include "pipeline/jit/ps/parse/data_converter.h"
@@ -316,7 +316,7 @@ abstract::AnalysisResult AbstractAnalyzeWithResourceClean(const ValuePtr &func,
   auto engine = resource->engine();
   auto res = AbstractAnalyze(engine, infer_graph, args_abs, false, true);
 
-  GraphExecutorPy::GetInstance()->CleanCompileRes(resource);
+  JitExecutorPy::GetInstance()->CleanCompileRes(resource);
   return res;
 }
 
@@ -339,13 +339,11 @@ void SetMindIRLoadFlag(const ResourcePtr &resource) {
   auto manager = resource->manager();
   MS_EXCEPTION_IF_NULL(manager);
   FuncGraphPtr loaded_graph = nullptr;
-  size_t loaded_graph_num = 0;
   auto all_graphs = manager->func_graphs();
   for (auto &graph : all_graphs) {
     MS_EXCEPTION_IF_NULL(graph);
     if (graph->has_attr("is_load")) {
       loaded_graph = graph;
-      loaded_graph_num += 1;
       resource->set_is_load(true);
       return;
     }
@@ -1237,6 +1235,13 @@ bool VmOptimizeAction(const ResourcePtr &resource) {
   return ret;
 }
 
+bool JitOptimizeAction(const ResourcePtr &resource) {
+  EventMessage::PrintCompileStatusMessage("Start performing graph optimization.");
+  bool ret = OptimizeAction(resource, kJitPasses);
+  TraceManager::CloseParserDebugInfoFlag();
+  return ret;
+}
+
 static bool IsCtrlSink() {
   auto ms_ctx = MsContext::GetInstance();
   if (ms_ctx->get_param<int>(MS_CTX_EXECUTION_MODE) != kGraphMode) {
@@ -2081,6 +2086,54 @@ std::vector<ActionItem> MindIRPipeline() {
   (void)actions.emplace_back(std::make_pair(kModifyMindirGraph, ModifyGraphGeneratedByMindIR));
   (void)actions.emplace_back(std::make_pair(kInferMindir, InferMindIR));
   (void)actions.emplace_back(std::make_pair(kValidate, ValidateAction));
+  return actions;
+}
+
+std::vector<ActionItem> JitPipeline(bool build_top_graph) {
+  std::vector<ActionItem> actions;
+
+  if (build_top_graph) {
+    (void)actions.emplace_back(std::make_pair(kBootstrap, BootstrapAction));
+  }
+
+  // Evaluate type and shape, and specialize.
+  (void)actions.emplace_back(std::make_pair(kTypeInference, TypeInferenceAction));
+
+  // Auto-monad for side-effects handling.
+  (void)actions.emplace_back(std::make_pair(kAutoMonad, AutoMonadAction));
+
+  (void)actions.emplace_back(std::make_pair(kGraphReusing, GraphReusingAction));
+
+  // Optimize
+  (void)actions.emplace_back(std::make_pair(kOptimize, JitOptimizeAction));
+
+  (void)actions.emplace_back(std::make_pair(kAutoMonadReorder, OrderEnforceAction));
+
+  // Eliminate forward cnode for grad graph
+  (void)actions.emplace_back(std::make_pair(kGetJitBpropGraph, GetJitBpropGraph));
+
+  // Mind Compiler finish.
+  (void)actions.emplace_back(std::make_pair(kValidate, ValidateAction));
+
+  auto is_precompile_only = MsContext::GetInstance()->get_param<bool>(MS_CTX_PRECOMPILE_ONLY);
+  if (is_precompile_only) {
+    MS_LOG(INFO) << "PrecompileOnly, stop run graph";
+    return actions;
+  }
+
+#ifndef WITH_BACKEND
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if (ms_context->backend_policy() != "ge") {
+#endif
+    // Compile the ANF graph
+    (void)actions.emplace_back(std::make_pair(kTaskEmit, TaskEmitAction));
+
+    // Execute the graph
+    (void)actions.emplace_back(std::make_pair(kExecute, ExecuteAction));
+#ifndef WITH_BACKEND
+  }
+#endif
   return actions;
 }
 }  // namespace pipeline

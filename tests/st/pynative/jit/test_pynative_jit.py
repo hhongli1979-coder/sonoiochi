@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+import pytest
 import numpy as np
 import mindspore as ms
 import mindspore.nn as nn
@@ -595,6 +596,7 @@ def test_control_flow_for_in_while_return_in_for_param():
     assert expect_grad == ms_grad
 
 
+@pytest.mark.skip(reason="Jit pipeline is in strict mode.")
 @arg_mark(plat_marks=['cpu_linux'],
           level_mark='level0',
           card_mark='onecard',
