@@ -5,7 +5,6 @@ inplace_add_ext:
       dtype: tensor
     other:
       dtype: tensor
-      type_cast: number
     alpha:
       dtype: number
       default: 1

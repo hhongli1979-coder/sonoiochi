@@ -1337,7 +1337,10 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             [[1. 1. 1.]
             [1. 1. 1.]]
         """
-        return tensor_operator_registry.get("add_")(self, other, alpha)
+        if other.size == 1:
+            return tensor_operator_registry.get("adds_")(self, other.item(), alpha)
+        else:
+            return tensor_operator_registry.get("add_")(self, other, alpha)
 
     def subtract(self, other, *, alpha=1):
         r"""

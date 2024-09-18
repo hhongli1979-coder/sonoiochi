@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/inplace_add.h"
+#include "kernel/ascend/pyboost/customize/inplace_add_ext.h"
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/op_register.h"
@@ -38,7 +38,7 @@ tensor::BaseTensorPtr InplaceAddExtAscendCustomize(const std::shared_ptr<OpRunne
     PyBoostUtils::MallocOpInputs(device_context, input_tensor, other_tensor);
 
     // Inplace output need be front
-    LAUNCH_ACLNN(aclnnInplaceAddExt, device_context, op->stream_id(), input_tensor, other_tensor, alpha);
+    LAUNCH_ACLNN(aclnnInplaceAdd, device_context, op->stream_id(), input_tensor, other_tensor, alpha);
     MS_LOG(DEBUG) << "Launch InplaceAddExt end";
   }));
   return op->output(0);
