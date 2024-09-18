@@ -1827,11 +1827,18 @@ REG_BPROP_BUILDER("Transpose").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
   return {ib->Transpose(dout, res_perm), ib->OutZeros(perm)};
 });
 
-REG_BPROP_BUILDER("TExt").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
-  auto x = ib->GetInput(kIndex1);
+REG_BPROP_BUILDER("TExt").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
   auto dout = ib->GetInput(kIndex2);
-  auto dx = ib->Emit("TExtGrad", {x, dout});
-  return {dx};
+  auto x_shape = ib->GetInput(kIndex0)->shape();
+  std::vector<int64_t> res_perm;
+  if(x_shape.size()==2){
+    res_perm.push_back(1);
+    res_perm.push_back(0);
+  }
+  else{
+    res_perm.push_back(0);
+  }
+  return {ib->Transpose(dout, res_perm)};
 });
 
 
