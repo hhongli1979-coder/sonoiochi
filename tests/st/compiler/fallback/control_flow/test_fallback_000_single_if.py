@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """ test graph fallback control flow."""
+import os
 import numpy as np
 import mindspore as ms
 from mindspore import Tensor, jit, context
@@ -21,6 +22,14 @@ from mindspore.nn import Cell
 from tests.st.compiler.fallback.cases_register import case_register
 
 context.set_context(mode=context.GRAPH_MODE)
+
+
+def setup_module():
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
+
+
+def teardown_module():
+    os.unsetenv("MS_DEV_JIT_SYNTAX_LEVEL")
 
 
 @case_register.level1

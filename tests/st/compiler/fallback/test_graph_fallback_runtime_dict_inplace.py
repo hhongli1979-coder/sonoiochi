@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """Test graph dict inplace operation"""
+import os
 import pytest
 import numpy as np
 
@@ -23,6 +24,15 @@ from tests.mark_utils import arg_mark
 
 
 context.set_context(mode=context.GRAPH_MODE)
+
+
+def setup_module():
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
+
+
+def teardown_module():
+    os.unsetenv("MS_DEV_JIT_SYNTAX_LEVEL")
+
 
 global_dict_1 = {"1": 1}
 

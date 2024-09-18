@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """test graph list comprehension"""
+import os
 import numpy as np
 
 from mindspore import Tensor, jit, context
@@ -290,7 +291,7 @@ def test_list_comprehension_with_iter_list_3():
     assert res[2] == 13
 
 
-def test_list_comprehension_with_sring():
+def test_list_comprehension_with_string():
     """
     Feature: Graph isinstance.
     Description: Graph list comprehension syntax with list as iteration object.
@@ -302,5 +303,8 @@ def test_list_comprehension_with_sring():
         a = "abcdef"
         return tuple([i for i in a])
 
+    origin_jit_syntax_level = os.getenv('MS_DEV_JIT_SYNTAX_LEVEL')
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
     res = foo()
     assert res == ('a', 'b', 'c', 'd', 'e', 'f')
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = origin_jit_syntax_level if origin_jit_syntax_level else ""

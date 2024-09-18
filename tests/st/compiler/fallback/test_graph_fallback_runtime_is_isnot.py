@@ -13,13 +13,21 @@
 # limitations under the License.
 # ============================================================================
 """ test graph JIT Fallback runtime is/is not feature """
-import pytest
+import os
 import mindspore as ms
 from mindspore import Tensor
 from mindspore import dtype as mstype
 from tests.mark_utils import arg_mark
 
 ms.set_context(mode=ms.GRAPH_MODE)
+
+
+def setup_module():
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
+
+
+def teardown_module():
+    os.unsetenv("MS_DEV_JIT_SYNTAX_LEVEL")
 
 
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')

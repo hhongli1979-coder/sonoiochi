@@ -111,8 +111,11 @@ def test_dict_with_multitype_keys_1():
         dic = {ele_num: ele_tuple, ele_str: ele_tensor, ele_tensor: ele_str, ele_tuple: ele_num}
         return dic.get(Tensor([1, 2]), 0)
 
+    origin_jit_syntax_level = os.getenv('MS_DEV_JIT_SYNTAX_LEVEL')
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
     result = foo()
     assert result == 0
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = origin_jit_syntax_level if origin_jit_syntax_level else ""
 
 
 def test_dict_with_multitype_keys_2():
@@ -154,8 +157,11 @@ def test_dict_with_multitype_keys_3():
                     2: "str_val"})  # for Dict's key, 'Tensor([1,2]) is not equal to Tensor([1,2])'
         return len(dic)
 
+    origin_jit_syntax_level = os.getenv('MS_DEV_JIT_SYNTAX_LEVEL')
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
     result = foo()
     assert result == 3
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = origin_jit_syntax_level if origin_jit_syntax_level else ""
 
 
 def test_dict_error_1():

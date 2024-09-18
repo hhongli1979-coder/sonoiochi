@@ -2030,6 +2030,9 @@ class AfterOptARewriter : public BaseRewriter {
     {prim::kPrimCOOTensorGetIndices, &ThisClass::ConvertSparseGetAttrToTupleGetItem},
     {prim::kPrimCOOTensorGetValues, &ThisClass::ConvertSparseGetAttrToTupleGetItem},
     {prim::kPrimCOOTensorGetDenseShape, &ThisClass::ConvertSparseGetAttrToTupleGetItem},
+  };
+
+  static inline const ConverterMap fallback_runtime_converters_{
     {prim::kPrimDictGetItem, &ThisClass::ConvertDictGetItem},
     {prim::kPrimDictSetItem, &ThisClass::ConvertDictSetItem},
     {prim::kPrimListInplaceExtend, &ThisClass::ConvertListInplaceExtend},
@@ -2050,7 +2053,8 @@ class AfterOptARewriter : public BaseRewriter {
     {prim::kPrimFormat, &ThisClass::ConvertFormat},
     {prim::kPrimMakeRange, &ThisClass::ConvertMakeRange},
     {prim::kPrimIs_, &ThisClass::ConvertIs_},
-    {prim::kPrimIsNot, &ThisClass::ConvertIsNot}};
+    {prim::kPrimIsNot, &ThisClass::ConvertIsNot},
+  };
 
   static inline const PrimitiveSet seq_prim_set_{
     prim::kPrimInSequence,      prim::kPrimSequenceMul,       prim::kPrimSequenceCount,    prim::kPrimSequenceIndex,
@@ -2418,6 +2422,15 @@ class AfterOptARewriter : public BaseRewriter {
       // Call converter.
       return (this->*(iter->second))(cnode);
     }
+
+    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
+    if (!allow_fallback_runtime) {
+      return nullptr;
+    }
+    auto fallback_runtime_iter = fallback_runtime_converters_.find(prim);
+    if (fallback_runtime_iter != fallback_runtime_converters_.end()) {
+      return (this->*(fallback_runtime_iter->second))(cnode);
+    }
     if (seq_prim_set_.find(prim) != seq_prim_set_.end()) {
       return ConvertSequenceOps(cnode);
     }
@@ -2666,6 +2679,10 @@ void FindValueWithInplaceInner(const FuncGraphPtr &graph, const StringSetPtr &va
 
 void FindValueWithInplace(const FuncGraphPtr &root, const pipeline::ResourcePtr &resource,
                           const StringSetPtr &value_with_inplace) {
+  const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
+  if (!allow_fallback_runtime) {
+    return;
+  }
   const auto func_graphs_used_total = root->func_graphs_used_total();
   for (const auto &fg : func_graphs_used_total) {
     FindValueWithInplaceInner(fg, value_with_inplace);
