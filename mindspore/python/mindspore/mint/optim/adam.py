@@ -22,6 +22,7 @@ from mindspore.common import dtype as mstype
 from mindspore.experimental.optim.optimizer import Optimizer
 from mindspore import _checkparam as validator
 from mindspore import mint
+from mindspore.common.initializer import initializer
 
 _optim_adamw_opt = C.MultitypeFuncGraph("optim_adamw_opt")
 hyper_map = C.HyperMap()
@@ -182,8 +183,10 @@ class Adam(Optimizer):
         self.exp_avg = self.parameters.clone(prefix="exp_avg", init='zeros')
         self.exp_avg_sq = self.parameters.clone(prefix="exp_avg_sq", init='zeros')
         if self.parameters.dtype==mstype.float16:
-            self.exp_avg = self.exp_avg.astype(mstype.float32)
-            self.exp_avg_sq = self.exp_avg_sq.astype(mstype.float32)
+            for param in self.exp_avg:
+                param.set_data(initializer('zeros', shape=param.shape, dtype=mstype.float32))
+            for param in self.exp_avg_sq:
+                param.set_data(initializer('zeros', shape=param.shape, dtype=mstype.float32))
 
         self.state_step = Parameter(Tensor([0], mstype.float32), "state_step")
         self.increase_tensor = Tensor(1, mstype.float32)
