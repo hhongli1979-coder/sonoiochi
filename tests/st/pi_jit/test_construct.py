@@ -1,4 +1,3 @@
-import sys  
 import pytest 
 import numpy as np
 import mindspore.nn as nn
@@ -8,10 +7,6 @@ from mindspore import Tensor, jit, context
 from mindspore.common.initializer import TruncatedNormal
 from tests.mark_utils import arg_mark
 
-@pytest.fixture(autouse=True)  
-def skip_if_python_version_too_high():  
-    if sys.version_info >= (3, 11):  
-        pytest.skip("Skipping tests on Python 3.11 and higher.") 
 
 # os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
 # os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./graph_jit")
