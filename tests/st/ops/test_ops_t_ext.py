@@ -42,7 +42,7 @@ def t_ext_forward_func(x):
 
 @test_utils.run_with_cell
 def t_ext_backward_func(x):
-    return ops.grad(t_ext_forward_func)(x)
+    return ops.grad(t_ext_forward_func, (0))(x)
 
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0',

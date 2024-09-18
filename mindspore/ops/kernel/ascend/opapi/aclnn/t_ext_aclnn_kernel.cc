@@ -14,19 +14,40 @@
  * limitations under the License.
  */
 #include "kernel/ascend/opapi/aclnn/t_ext_aclnn_kernel.h"
+#include <map>
+#include <memory>
+#include <functional>
+#include "ir/tensor.h"
+#include "runtime/device/kernel_runtime.h"
+#include "transform/acl_ir/acl_helper.h"
+#include "abstract/ops/primitive_infer_map.h"
 
 namespace mindspore {
 namespace kernel {
 
 void TExtAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                   const std::vector<KernelTensor *> &outputs) {
-  GetWorkspaceForResize(inputs[kIndex0], outputs[0]->dtype_id(), outputs[kIndex0]);
+  std::vector<int64_t> dims_vector;
+  if(input_tensor->shape().size()==2){
+      dims_vector = {1, 0};
+  }
+  else {
+      dims_vector = {0};
+  }
+  GetWorkspaceForResize(inputs[kIndex0], dims_vector, outputs[0]->dtype_id(), outputs[kIndex0]);
 }
 
 bool TExtAscend::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                         const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
-  RunOp(stream_ptr, workspace, inputs[kIndex0], outputs[0]->dtype_id(), outputs[kIndex0]);
+  std::vector<int64_t> dims_vector;
+  if(input_tensor->shape().size()==2){
+      dims_vector = {1, 0};
+  }
+  else {
+      dims_vector = {0};
+  }
+  RunOp(stream_ptr, workspace, inputs[kIndex0], dims_vector, outputs[0]->dtype_id(), outputs[kIndex0]);
   return true;
 }
 
