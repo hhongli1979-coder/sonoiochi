@@ -181,6 +181,10 @@ class Adam(Optimizer):
 
         self.exp_avg = self.parameters.clone(prefix="exp_avg", init='zeros')
         self.exp_avg_sq = self.parameters.clone(prefix="exp_avg_sq", init='zeros')
+        if self.parameters.dtype==mstype.float16:
+            self.exp_avg = self.exp_avg.astype(mstype.float32)
+            self.exp_avg_sq = self.exp_avg_sq.astype(mstype.float32)
+
         self.state_step = Parameter(Tensor([0], mstype.float32), "state_step")
         self.increase_tensor = Tensor(1, mstype.float32)
         self.assignadd = P.AssignAdd()
@@ -196,6 +200,8 @@ class Adam(Optimizer):
             end_id = self.group_start_id[group_id + 1]
             lr = group.get("lr")
             grads = tuple([grad if not maximize else mint.neg(grad) for grad in gradients[start_id: end_id]])
+            grads = tuple([F.cast(grad, mstype.float32) if grad.dtype==mstype.float16 else grad
+                           for grad in gradients[start_id: end_id]])
 
             bias_correction1 = 1 - beta1 ** self.state_step
             bias_correction2 = 1 - beta2 ** self.state_step
