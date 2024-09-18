@@ -2007,7 +2007,7 @@ bool MSANFModelParser::BuildReturnForFuncGraph(const FuncGraphPtr &outputFuncGra
     auto node_name = importProto.output(0).name();
     auto anf_node = GetAnfNode(node_name);
     if (anf_node == nullptr) {
-      MS_LOG(ERROR) << "Miss return node: " << node_name;
+      MS_LOG(INFO) << "Miss return node: " << node_name;
       return false;
     }
     inputs.push_back(anf_node);
