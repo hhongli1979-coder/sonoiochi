@@ -30,36 +30,44 @@ assign_add = P.AssignAdd()
 
 @_optim_adamw_opt.register("Float", "Float", "Float", "Tensor", "Tensor", "Tensor", "Tensor",
                            "Tensor", "Tensor", "Tensor")
-def _run_optim_adamw_amsgrad_opt(beta1, beta2, eps, neg_step_size, sqrt_bias_correction2, parameters, grads, exp_avg,
-                                 exp_avg_sq, max_exp_avg_sq):
+def _run_optim_adamw_amsgrad_opt(beta1, beta2, eps, weight_decay, neg_step_size, sqrt_bias_correction2, parameter,
+                                 grad, exp_avg, exp_avg_sq, max_exp_avg_sq):
     """Apply adam optimizer to the weight parameter when amsgrad is True."""
     success = True
-    #lerp(grads, exp_avg, beta1)
-    F.assign(exp_avg, mint.add(mint.mul(exp_avg, beta1), grads, alpha=1 - beta1))
-    F.assign(exp_avg_sq, mint.mul(exp_avg_sq, beta2) + mint.mul(mint.mul(grads, grads), 1 - beta2))
+    #weight_decay
+    if  weight_decay != 0:
+        param =  F.cast(parameter, mstype.float32) if parameter.dtype == mstype.float16 else parameter
+        grad = mint.add(grad, param, weight_decay)
+    #lerp(grad, exp_avg, beta1)
+    F.assign(exp_avg, mint.add(mint.mul(exp_avg, beta1), grad, alpha=1 - beta1))
+    F.assign(exp_avg_sq, mint.mul(exp_avg_sq, beta2) + mint.mul(mint.mul(grad, grad), 1 - beta2))
 
     max_exp_avg_sq = mint.maximum(max_exp_avg_sq, exp_avg_sq)
     denom = mint.add(mint.div(mint.sqrt(max_exp_avg_sq), sqrt_bias_correction2), eps)
 
     delta_param = mint.mul(neg_step_size, mint.div(exp_avg, denom))
-    delta_param = F.cast(delta_param, parameters.dtype)
-    assign_add(parameters, delta_param)
+    delta_param = F.cast(delta_param, parameter.dtype)
+    assign_add(parameter, delta_param)
     return success
 
 @_optim_adamw_opt.register("Float", "Float", "Float", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor")
-def _run_optim_adamw_opt(beta1, beta2, eps, neg_step_size, sqrt_bias_correction2, parameters, grads, exp_avg,
-                         exp_avg_sq):
+def _run_optim_adamw_opt(beta1, beta2, eps, weight_decay, neg_step_size, sqrt_bias_correction2, parameter, grad,
+                         exp_avg, exp_avg_sq):
     """Apply adam optimizer to the weight parameter when amsgrad is False."""
     success = True
-    #lerp(grads, exp_avg, beta1)
-    F.assign(exp_avg, mint.add(mint.mul(exp_avg, beta1), grads, alpha=1 - beta1))
-    F.assign(exp_avg_sq, mint.mul(exp_avg_sq, beta2) + mint.mul(mint.mul(grads, grads), 1 - beta2))
+    #weight_decay
+    if  weight_decay != 0:
+        param =  F.cast(parameter, mstype.float32) if parameter.dtype == mstype.float16 else parameter
+        grad = mint.add(grad, param, weight_decay)
+    #lerp(grad, exp_avg, beta1)
+    F.assign(exp_avg, mint.add(mint.mul(exp_avg, beta1), grad, alpha=1 - beta1))
+    F.assign(exp_avg_sq, mint.mul(exp_avg_sq, beta2) + mint.mul(mint.mul(grad, grad), 1 - beta2))
 
     denom = mint.add(mint.div(mint.sqrt(exp_avg_sq), sqrt_bias_correction2), eps)
 
     delta_param = mint.mul(neg_step_size, mint.div(exp_avg, denom))
-    delta_param = F.cast(delta_param, parameters.dtype)
-    assign_add(parameters, delta_param)
+    delta_param = F.cast(delta_param, parameter.dtype)
+    assign_add(parameter, delta_param)
     return success
 
 
@@ -182,11 +190,18 @@ class Adam(Optimizer):
 
         self.exp_avg = self.parameters.clone(prefix="exp_avg", init='zeros')
         self.exp_avg_sq = self.parameters.clone(prefix="exp_avg_sq", init='zeros')
-        if self.parameters.dtype==mstype.float16:
-            for param in self.exp_avg:
-                param.set_data(initializer('zeros', shape=param.shape, dtype=mstype.float32))
-            for param in self.exp_avg_sq:
-                param.set_data(initializer('zeros', shape=param.shape, dtype=mstype.float32))
+        # fp16 run in fp32
+        for param in self.exp_avg:
+            if param.dtype==mstype.float16:
+                param.set_dtype(mstype.float32)
+        for param in self.exp_avg_sq:
+            if param.dtype==mstype.float16:
+                param.set_dtype(mstype.float32)
+        for group in self.param_groups:
+            if "amsgrad" in group and group.get("amsgrad"):
+              for param in group["max_exp_avg_sq"]:
+                  if param.dtype==mstype.float16:
+                      param.set_dtype(mstype.float32)
 
         self.state_step = Parameter(Tensor([0], mstype.float32), "state_step")
         self.increase_tensor = Tensor(1, mstype.float32)
@@ -210,16 +225,16 @@ class Adam(Optimizer):
             bias_correction2 = 1 - beta2 ** self.state_step
             neg_step_size = -mint.div(lr, bias_correction1)
             sqrt_bias_correction2 = mint.sqrt(bias_correction2)
-            grads = self._decay_weight(group.get("weight_decay"), self.parameters[start_id: end_id], grads)
+            # grads = self._decay_weight(group.get("weight_decay"), self.parameters[start_id: end_id], grads)
 
             if group.get("amsgrad"):
-                self.hyper_map(F.partial(_optim_adamw_opt, beta1, beta2, group.get("eps"), neg_step_size,
-                                         sqrt_bias_correction2),
+                self.hyper_map(F.partial(_optim_adamw_opt, beta1, beta2, group.get("eps"), group.get("weight_decay"),
+                                         neg_step_size, sqrt_bias_correction2),
                                self.parameters[start_id: end_id], grads, self.exp_avg[start_id: end_id],
                                self.exp_avg_sq[start_id: end_id], group.get("max_exp_avg_sq"))
             else:
-                self.hyper_map(F.partial(_optim_adamw_opt, beta1, beta2, group.get("eps"), neg_step_size,
-                                         sqrt_bias_correction2),
+                self.hyper_map(F.partial(_optim_adamw_opt, beta1, beta2, group.get("eps"), group.get("weight_decay"),
+                                         neg_step_size, sqrt_bias_correction2),
                                self.parameters[start_id: end_id], grads, self.exp_avg[start_id: end_id],
                                self.exp_avg_sq[start_id: end_id])
         return True
