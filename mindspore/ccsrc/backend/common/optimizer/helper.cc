@@ -1529,6 +1529,7 @@ void UseEmptyNodeReplaceNone(const FuncGraphPtr &graph, const std::string &cnode
     auto empty_tensor = std::make_shared<tensor::Tensor>(tensor_type, tensor_shape);
     // create node
     auto empty_node = opt::CreateValueNodeWithKernelInfo(graph, empty_tensor);
+    MS_EXCEPTION_IF_NULL(empty_node);
     ValueNodePtr empty_value_node = empty_node->cast<ValueNodePtr>();
     // empty node size is 1
     dyn_input_sizes->emplace_back(1);
