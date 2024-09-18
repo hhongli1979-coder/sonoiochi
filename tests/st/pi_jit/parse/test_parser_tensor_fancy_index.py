@@ -1,16 +1,7 @@
 import mindspore.nn as nn
 import numpy as np
-import sys
-import pytest
 from tests.mark_utils import arg_mark
 from ..parse.parser_factory import ParserFactory
-
-
-@pytest.fixture(autouse=True)
-def skip_if_python_version_too_high():
-    if sys.version_info >= (3, 11):
-        pytest.skip("Skipping tests on Python 3.11 and higher.")
-
 
 @arg_mark(
     plat_marks=["cpu_linux"],
