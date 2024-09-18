@@ -635,6 +635,7 @@ Array操作
     mindspore.ops.scalar_cast
     mindspore.ops.scalar_to_tensor
     mindspore.ops.tuple_to_array
+    mindspore.ops.type_as
 
 梯度剪裁
 ^^^^^^^^

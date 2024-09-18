@@ -1,0 +1,35 @@
+type_as:
+    description: |
+        Returns a tensor with the dtype of `other`.
+
+        Note:
+            When converting complex numbers to boolean type, the imaginary part of the complex number is not
+            taken into account. As long as the real part is non-zero, it returns True; otherwise, it returns False.
+
+        Args:
+            input (Tensor): The shape of tensor is :math:`(x_0, x_1, ..., x_R)`.
+            other (Tensor): The dtype is valid data type of the output tensor.
+
+        Returns:
+            Tensor, the shape of tensor is the same as `input`, :math:`(x_0, x_1, ..., x_R)`.
+
+        Raises:
+            TypeError: If `input` is not Tensor.
+            TypeError: If `input` is not Tensor.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import mindspore
+            >>> import numpy as np
+            >>> from mindspore import Tensor, ops
+            >>> input_np = np.random.randn(2, 3, 4, 5).astype(np.float32)
+            >>> input = Tensor(input_np)
+            >>> other_np = np.random.randn(1, 2, 3, 4).astype(np.float64)
+            >>> other = Tensor(input_np)
+            >>> output = ops.type_as(input, other)
+            >>> print(output.dtype)
+            Float64
+            >>> print(output.shape)
+            (2, 3, 4, 5)
