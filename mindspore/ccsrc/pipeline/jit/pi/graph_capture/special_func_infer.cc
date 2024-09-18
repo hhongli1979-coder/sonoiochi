@@ -575,11 +575,11 @@ static bool GuardBuiltinFunc(CallNode *call_node) {
     auto cur_input_wrapper = cur_input->abstract_wrapper();
     if (cur_input_wrapper == nullptr) {
       MS_LOG(WARNING) << "Failed to guard built-in function since wrapper is nullptr for " << cur_input->ToString();
-      return false;
+      break;
     }
     if (!cur_input_wrapper->IsConstant()) {
       MS_LOG(INFO) << "Failed to guard built-in function due to variable input " << cur_input->ToString();
-      return false;
+      break;
     }
     if (guard_inputs && !graph->GuardValueNode(cur_input)) {
       return false;
