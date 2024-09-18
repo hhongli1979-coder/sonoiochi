@@ -253,6 +253,7 @@ from .math_func import (
     isfinite,
     isnan,
     isclose,
+    allclose,
     hypot,
     heaviside,
     gcd,
