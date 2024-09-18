@@ -83,7 +83,7 @@ ATTR_MAP(Deconvolution) = {
   {"offset", ATTR_DESC(offset_x, AnyTraits<int64_t>())}};
 OUTPUT_MAP(Deconvolution) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Deconvolution, kNameDeconvolution, ADPT_DESC(Deconvolution))
-REG_ADPT_DESC(Conv2DTranspose, kConv2DTransposeOpName, ADPT_DESC(Conv2DBackpropInput))
+// REG_ADPT_DESC(Conv2DTranspose, kConv2DTransposeOpName, ADPT_DESC(Conv2DBackpropInput))
 
 // Conv2DTransposeD for tf onnx inference
 INPUT_MAP(Conv2DTransposeD) = {
@@ -293,9 +293,9 @@ OUTPUT_MAP(WkvGrad) = {{0, OUTPUT_DESC(gw)}, {1, OUTPUT_DESC(gu)}, {2, OUTPUT_DE
 REG_ADPT_DESC(WkvGrad, kNameWKVGrad, ADPT_DESC(WkvGrad))
 
 // Conv2DTranspose for tf onnx inference
-INPUT_MAP(Conv2DTranspose) = {{1, INPUT_DESC(input_size)},
-                              {2, INPUT_DESC(x)},
-                              {3, INPUT_DESC(filter)},
+INPUT_MAP(Conv2DTranspose) = {{1, INPUT_DESC(x)},
+                              {2, INPUT_DESC(filter)},
+                              {3, INPUT_DESC(input_size)},
                               {4, INPUT_DESC(bias)},
                               {5, INPUT_DESC(offset_w)}};
 ATTR_MAP(Conv2DTranspose) = {
@@ -307,7 +307,7 @@ ATTR_MAP(Conv2DTranspose) = {
   {"output_paddings", ATTR_DESC(output_padding, AnyTraits<std::vector<int64_t>>(), AnyTraits<std::vector<int64_t>>())},
   {"offset", ATTR_DESC(offset_x, AnyTraits<int64_t>())}};
 OUTPUT_MAP(Conv2DTranspose) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(Conv2DTransposeV2, kNameConv2DTransposeV2, ADPT_DESC(Conv2DTranspose))
+REG_ADPT_DESC(Conv2DTranspose, kConv2DTransposeOpName, ADPT_DESC(Conv2DTranspose))
 
 // EmbeddingDenseBackward
 INPUT_MAP(EmbeddingDenseGrad) = {{kIndex1, INPUT_DESC(grad)}, {kIndex2, INPUT_DESC(indices)}};

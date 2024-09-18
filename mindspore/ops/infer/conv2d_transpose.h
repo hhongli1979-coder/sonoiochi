@@ -34,10 +34,10 @@ class OPS_API Conv2DTranspose : public BaseOperator {
   MIND_API_BASE_MEMBER(Conv2DTranspose);
   /// \brief Constructor.
   Conv2DTranspose() : BaseOperator(kNameConv2DTranspose) {
-    InitIOName({"out_backprop", "filter", "input_sizes"}, {"output"});
+    InitIOName({"out_backprop", "filter", "input_sizes", "bias"}, {"output"});
   }
   explicit Conv2DTranspose(const std::string k_name) : BaseOperator(k_name) {
-    InitIOName({"out_backprop", "filter", "input_sizes"}, {"output"});
+    InitIOName({"out_backprop", "filter", "input_sizes", "bias"}, {"output"});
   }
   /// \brief Init. Refer to the parameters of Python API @ref mindspore.nn.Conv2dTranspose for the inputs.
   void Init(int64_t in_channel, int64_t out_channel, const std::vector<int64_t> &kernel_size, int64_t mode = 1,

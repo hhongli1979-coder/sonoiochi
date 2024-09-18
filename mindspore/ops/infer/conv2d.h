@@ -33,8 +33,8 @@ class OPS_API Conv2D : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(Conv2D);
   /// \brief Constructor.
-  Conv2D() : BaseOperator(kNameConv2D) { InitIOName({"x", "w"}, {"output"}); }
-  explicit Conv2D(const std::string k_name) : BaseOperator(k_name) { InitIOName({"x", "w"}, {"output"}); }
+  Conv2D() : BaseOperator(kNameConv2D) { InitIOName({"x", "w", "b"}, {"output"}); }
+  explicit Conv2D(const std::string k_name) : BaseOperator(k_name) { InitIOName({"x", "w", "b"}, {"output"}); }
   /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.Conv2D for the inputs.
   void Init(int64_t out_channel, const std::vector<int64_t> &kernel_size, int64_t mode = 1,
             const PadMode &pad_mode = VALID, const std::vector<int64_t> &pad = {0, 0, 0, 0},

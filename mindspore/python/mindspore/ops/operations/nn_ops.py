@@ -1854,7 +1854,8 @@ class Conv2DBackpropInput(Primitive):
     __mindspore_signature__ = (
         sig.make_sig('out_backprop', dtype=sig.sig_dtype.T),
         sig.make_sig('filter', dtype=sig.sig_dtype.T1),
-        sig.make_sig('input_sizes', dtype=sig.sig_dtype.T2)
+        sig.make_sig('input_sizes', dtype=sig.sig_dtype.T2),
+        sig.make_sig('bias', dtype=sig.sig_dtype.T3, default=None)
     )
 
     @prim_attr_register

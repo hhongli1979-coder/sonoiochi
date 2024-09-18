@@ -56,5 +56,7 @@ REGISTER_ACL_OP(Conv2DBackpropInput).Input(0, {"NCHW"}).Input(1, {"NCHW"}).Outpu
 REGISTER_ACL_OP(Conv3DBackpropInput).Input(0, {"NCHW"}).Input(1, {"NCHW"});
 
 REGISTER_ACL_OP(Conv2DBackpropFilter).Input(0, {"NCHW"}).Input(1, {"NCHW"});
+
+REGISTER_ACL_OP(Conv2DTranspose).set_extra_supported_datatype({ge::DT_FLOAT});
 }  // namespace transform
 }  // namespace mindspore
