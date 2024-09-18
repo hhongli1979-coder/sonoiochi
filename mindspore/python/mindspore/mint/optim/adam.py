@@ -28,7 +28,7 @@ _optim_adamw_opt = C.MultitypeFuncGraph("optim_adamw_opt")
 hyper_map = C.HyperMap()
 assign_add = P.AssignAdd()
 
-@_optim_adamw_opt.register("Float", "Float", "Float", "Tensor", "Tensor", "Tensor", "Tensor",
+@_optim_adamw_opt.register("Float", "Float", "Float", "Float", "Tensor", "Tensor", "Tensor", "Tensor",
                            "Tensor", "Tensor", "Tensor")
 def _run_optim_adamw_amsgrad_opt(beta1, beta2, eps, weight_decay, neg_step_size, sqrt_bias_correction2, parameter,
                                  grad, exp_avg, exp_avg_sq, max_exp_avg_sq):
@@ -50,7 +50,7 @@ def _run_optim_adamw_amsgrad_opt(beta1, beta2, eps, weight_decay, neg_step_size,
     assign_add(parameter, delta_param)
     return success
 
-@_optim_adamw_opt.register("Float", "Float", "Float", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor")
+@_optim_adamw_opt.register("Float", "Float", "Float", "Float", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor")
 def _run_optim_adamw_opt(beta1, beta2, eps, weight_decay, neg_step_size, sqrt_bias_correction2, parameter, grad,
                          exp_avg, exp_avg_sq):
     """Apply adam optimizer to the weight parameter when amsgrad is False."""
