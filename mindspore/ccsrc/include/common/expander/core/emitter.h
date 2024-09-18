@@ -419,6 +419,7 @@ class COMMON_EXPORT Emitter {
     return Emit("BatchMatMulExt", {input, mat2});
   }
   virtual NodePtr Cast(const NodePtr &input_x, const NodePtr &dtype) { return Emit("Cast", {input_x, dtype}); }
+  virtual NodePtr TypeAs(const NodePtr &input, const NodePtr &other) { return Emit("TypeAs", {input, other}); }
   virtual NodePtr Ceil(const NodePtr &input) { return Emit("Ceil", {input}); }
   virtual NodePtr Chunk(const NodePtr &input, const NodePtr &chunks, const NodePtr &dim) {
     return Emit("Chunk", {input, chunks, dim});
