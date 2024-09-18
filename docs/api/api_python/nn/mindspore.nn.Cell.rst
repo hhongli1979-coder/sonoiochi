@@ -424,6 +424,43 @@
         异常：
             - **TypeError** - 如果 `hook_fn` 不是Python函数。
 
+    .. py:method:: register_load_param_into_net_post_hook(self, hook_fn)
+
+        设置Cell对象的加载参数post_hook函数。
+
+        .. note::
+            - `register_load_param_into_net_post_hook(hook_fn)` 在图模式下，或者在PyNative模式下使用 `jit` 装饰器功能时不起作用。
+            - hook_fn必须有如下代码定义。 `cell` 是已注册Cell对象， `incompatible_keys` 是一个命名元组，包含两个属性：missing_keys 和 unexpected_keys， `missing_keys` 是一个字符串列表，包含缺失的键， `unexpected_keys` 是一个字符串列表，包含多余的键 。用户可以在hook_fn中打印参数或者返回新的参数。
+            - hook_fn返回None：hook_fn(cell, inputs) -> None。
+            - incompatible_keys参数可以根据需要进行修改。
+        
+        参数：
+            - **hook_fn** (function) - 捕获Cell对象信息和加载参数的post_hook_fn函数。
+        
+        返回：
+            返回与 `hook_fn` 函数对应的 `handle` 对象。可通过调用 `handle.remove()` 来删除添加的 `hook_fn` 函数。
+
+        异常：
+            - **TypeError** - 如果 `hook_fn` 不是Python函数。
+
+    .. py:method:: register_parameters_pre_hook(self, hook_fn)
+
+        设置Cell对象的参数pre_hook函数。
+
+        .. note::
+            - `register_parameters_pre_hook(hook_fn)` 在图模式下，或者在PyNative模式下使用 `jit` 装饰器功能时不起作用。
+            - hook_fn必须有如下代码定义。 `cell` 是已注册Cell对象。 `name_prefix` 是Cell对象参数名的前缀。 `expand` 表示是否处理子单元的参数。 用户可以在hook_fn中打印查看参数。
+            - hook_fn返回None：hook_fn(cell, name_prefix, expand) -> none.
+        
+        参数：
+            - **hook_fn** (function) - 捕获Cell对象信息和参数的pre_hook_fn函数。
+        
+        返回：
+            返回与 `hook_fn` 函数对应的 `handle` 对象。可通过调用 `handle.remove()` 来删除添加的 `hook_fn` 函数。
+        
+        异常：
+            - **TypeError** - 如果 `hook_fn` 不是Python函数。
+
     .. py:method:: remove_redundant_parameters()
 
         删除冗余参数。
