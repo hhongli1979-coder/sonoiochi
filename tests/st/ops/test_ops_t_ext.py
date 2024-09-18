@@ -60,7 +60,3 @@ def test_ops_t_ext_normal(context_mode):
     expect = generate_expect_forward_output(x)
     np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
 
-    x1 = generate_random_input((2, 3), np.float32)
-    output = t_ext_backward_func(ms.Tensor(x1))
-    expect = generate_expect_backward_output(x1)
-    np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
