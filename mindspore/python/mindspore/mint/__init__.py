@@ -31,6 +31,7 @@ from mindspore.ops.function.array_func import full_ext as full
 from mindspore.ops.function.array_func import zeros_like_ext as zeros_like
 from mindspore.ops.function.array_func import unique_ext as unique
 from mindspore.ops.function.math_func import isclose
+from mindspore.ops.function.math_func import allclose
 from mindspore.ops.auto_generate import abs
 # 1
 from mindspore.ops.function.math_func import divide, div
@@ -1510,6 +1511,9 @@ __all__ = [
     # 305
     'triu',
 
+    # 406
+    'allclose',
+    
     # 538
     'histc',
 
