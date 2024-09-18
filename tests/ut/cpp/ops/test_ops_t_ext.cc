@@ -71,12 +71,12 @@ auto TExtOpShapeTestCases = testing::ValuesIn({
 });
 
 auto TExtOpTypeTestCases = testing::ValuesIn({
-  TExtType{kBool, kFloat32},
-  TExtType{kUInt8, kFloat32},
-  TExtType{kInt8, kFloat32},
-  TExtType{kInt16, kFloat32},
-  TExtType{kInt32, kFloat32},
-  TExtType{kInt64, kFloat32},
+  TExtType{kBool, kBool},
+  TExtType{kUInt8, kUInt8},
+  TExtType{kInt8, kInt8},
+  TExtType{kInt16, kInt16},
+  TExtType{kInt32, kInt32},
+  TExtType{kInt64, kInt64},
   TExtType{kFloat16, kFloat16},
   TExtType{kFloat32, kFloat32},
   TExtType{kFloat64, kFloat64},
