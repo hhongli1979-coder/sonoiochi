@@ -51,4 +51,24 @@ int32_t TExtFuncImpl::CheckValidation(const PrimitivePtr &primitive, const std::
   return OP_CHECK_SUCCESS;
 }
 
+ShapeArray TExtFuncImpl::InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
+  MS_EXCEPTION_IF_NULL(input_values[kIndex0]);
+  const auto &x_tensor = input_values[kIndex0]->cast<tensor::BaseTensorPtr>();
+  auto x_shape = x_tensor->shape();
+
+  auto x_rank = x_shape.size();
+  ShapeVector out_shape;
+  out_shape.resize(x_rank);
+
+  std::reverse_copy(x_shape.begin(), x_shape.end(), out_shape.begin());
+  return {out_shape};
+}
+
+TypePtrList TExtFuncImpl::InferType(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
+  const auto &x_tensor = input_values[kIndex0]->cast<tensor::BaseTensorPtr>();
+  MS_EXCEPTION_IF_NULL(x_tensor);
+  const auto &input_type = x_tensor->Dtype();
+  return {input_type};
+}
+
 }  // namespace mindspore::ops
