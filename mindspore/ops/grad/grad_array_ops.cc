@@ -1830,14 +1830,11 @@ REG_BPROP_BUILDER("Transpose").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
 REG_BPROP_BUILDER("TExt").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
   auto dout = ib->GetInput(kIndex2);
   auto x_shape = ib->GetInput(kIndex0)->shape();
-  std::vector<int64_t> res_perm;
   if(x_shape.size()==2){
-    res_perm.push_back(1);
-    res_perm.push_back(0);
+    ShapeVector res_perm = {1, 0};
+    return {ib->Transpose(dout, res_perm)};
   }
-  else{
-    res_perm.push_back(0);
-  }
+  ShapeVector res_perm = {0};
   return {ib->Transpose(dout, res_perm)};
 });
 

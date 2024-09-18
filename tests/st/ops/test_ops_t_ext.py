@@ -32,7 +32,7 @@ def generate_expect_forward_output(x):
 
 
 def generate_expect_backward_output(x):
-    return 0
+    return np.zeros_like(x)
 
 
 @test_utils.run_with_cell
