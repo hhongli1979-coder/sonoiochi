@@ -908,12 +908,14 @@ def lstsq(A, B, rcond=None, driver=None):
         >>> import mindspore
         >>> from mindspore import Tensor
         >>> from mindspore.scipy.linalg import lstsq
-        >>> a = Tensor(onp.array([[3, 0, 0, 0], [2, 1, 0, 0], [1, 0, 1, 0], [1, 1, 1, 1]], onp.float32))
-        >>> b = Tensor(onp.array([3, 1, 3, 4], onp.float32))
+        >>> a = Tensor(onp.array([[3, 0, 0, 0], [2, 1, 0, 0], [1, 0, 1, 0], [1, 1, 1, 1]], onp.float64))
+        >>> b = Tensor(onp.array([3, 1, 3, 4], onp.float64))
         >>> x = lstsq(a, b)
-        >>> print(x)
+        >>> print(x[0])
         [ 1. -1.  2.  2.]
-        >>> print(a @ x)  # Check the result
+        >>> print(x[2])
+        4
+        >>> print(a @ x[0])  # Check the result
         [3. 1. 3. 4.]
     """
     return ops.auto_generate.lstsq_v2_op(A, B, driver)
