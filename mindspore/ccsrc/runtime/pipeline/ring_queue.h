@@ -21,6 +21,9 @@
 #include <array>
 #include <cstddef>
 #include <thread>
+#include <string>
+#include "mindspore/core/include/utils/ms_utils.h"
+#include "mindspore/core/include/utils/log_adapter.h"
 
 namespace mindspore {
 // A simple ring buffer (or circular queue) with atomic operations for
@@ -29,7 +32,20 @@ namespace mindspore {
 template <typename T, std::size_t Capacity>
 class RingQueue {
  public:
-  RingQueue() : head_(0), tail_(0) {}
+  RingQueue() : head_(0), tail_(0) {
+    static const std::string kMaxSpinCountEnv = "MS_PYNATIVE_MAX_SPIN_COUNT";
+    auto max_spin_count_str = common::GetEnv(kMaxSpinCountEnv);
+    if (max_spin_count_str.empty()) {
+      kMaxSpinCount = SIZE_MAX;
+      return;
+    }
+    try {
+      kMaxSpinCount = std::stoull(max_spin_count_str);
+    } catch (std::exception &e) {
+      MS_LOG(ERROR) << "Got exception " << e.what();
+      kMaxSpinCount = SIZE_MAX;
+    }
+  }
 
   void Enqueue(const T &value) {
     std::size_t current_tail = tail_.load(std::memory_order_relaxed);
@@ -56,9 +72,11 @@ class RingQueue {
 
   const T &Head() {
     std::size_t current_head = head_.load(std::memory_order_acquire);
+    size_t spin_count = 0;
     while (current_head == tail_.load(std::memory_order_acquire)) {
+      spin_count++;
       // spin_ is always true unless manually set it to false.
-      if (!spin_) {
+      if (!spin_ || spin_count > kMaxSpinCount) {
         std::unique_lock<std::mutex> lock(mutex_);
         cond_var_.wait(lock, [this, current_head]() { return current_head != tail_.load(std::memory_order_acquire); });
       }
@@ -79,6 +97,7 @@ class RingQueue {
   bool spin_{true};
   std::condition_variable cond_var_;
   std::mutex mutex_;
+  size_t kMaxSpinCount;
 };
 }  // namespace mindspore
 
