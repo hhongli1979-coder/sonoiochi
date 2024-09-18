@@ -44,7 +44,6 @@ constexpr const char *kSlotCallName = "__call__";
 constexpr const size_t kDictPopParamsNum = 2;
 constexpr const size_t BoundMethodInputSize = 2;
 
-static bool CheckConstexpr(const py::object &func);
 
 template <AObject::Type type>
 static bool SetCallResType(CallNode *call_node, GraphBuilder *unused = nullptr) {
@@ -1068,11 +1067,11 @@ bool InferTensorSetItem(CallNode *call_node, GraphBuilder *parent) {
   auto meta = py::module::import(kMeTaModule).attr("setitem").cast<mindspore::MetaFuncGraphPtr>();
 
   auto fg = dynamic_cast<MindGraphBuilder *>(parent);
-  AbstractWrapperPtrList args{self->abstract_wrapper()};
+  std::vector<ValueNode *> args = {self};
   for (size_t i = 1 + is_not_method; i < call_node->getInputs().size(); ++i) {
-    args.push_back(call_node->input(i)->abstract_wrapper());
+    args.push_back(call_node->input(i));
   }
-  auto abs = fg->FGBuilder()->AddNode(meta, args);
+  auto abs = fg->FGBuilder()->AddNode(meta, fg->HandleInputArgs(std::move(args)));
   if (abs == nullptr) {
     return false;
   }
@@ -1146,6 +1145,7 @@ static const std::unordered_map<FuncKey, InferFunc> infer_func_map = {
 
 static const std::unordered_map<FuncKey, InferFunc> mind_infer_func_map = {
   {FUNC_KEY_PIJIT_CONSTEXPR, JustCallAndSetRes},
+  {FUNC_KEY_CONSTEXPR, JustCallAndSetRes},
   {FUNC_KEY_PIJIT_FORBIDDEN, SetForbiddenFuncInfo},
   {FUNC_KEY_LIST_APPEND, InferListAppend},
   {FUNC_KEY_DICT_POP, InferDictPop},
@@ -1305,7 +1305,7 @@ bool CheckJitConstexpr(const py::object &func) {
   return k == FUNC_KEY_PIJIT_CONSTEXPR;
 }
 
-static bool CheckConstexpr(const py::object &func) { return KeyFinderPrimitive(func) == FUNC_KEY_CONSTEXPR; }
+bool CheckConstexpr(const py::object &func) { return KeyFinderPrimitive(func) == FUNC_KEY_CONSTEXPR; }
 
 bool CheckMSConstexpr(const py::object &func) {
   if (func.ptr() == nullptr) {
