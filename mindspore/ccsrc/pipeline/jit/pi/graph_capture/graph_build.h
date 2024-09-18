@@ -358,6 +358,7 @@ class MindGraphBuilder : public GraphBuilder {
   py::object ResolveCallable(CallNode *call_node, StopTraceReason *stop_reason) override;
 
   LocationPtr GetLocation(CallNode *call_node) const;
+  bool ParseByAst(CallNode *node, const py::object &callable_info);
 
  protected:
   bool DoGetItem(const Instr &instr) override;

@@ -4588,6 +4588,28 @@ void MindGraphBuilder::FGAddNodeWithAst(CallNode *call_node, const py::object &c
   FGAddNode(call_node, callable_info, HandleInputArgs(args), stop_reason);
 }
 
+bool MindGraphBuilder::ParseByAst(CallNode *call_node, const py::object &callable_info) {
+  MS_LOG(INFO) << "Should be parsed by ast for object: " << py::str(callable_info);
+  std::vector<ValueNode *> args;
+  auto self_node = GetBoundSelf(call_node);
+  BindArgumentsHelper<ValueNode *> bind_helper =
+    PackInputsForFunc(callable_info, call_node->GetOpcode(), call_node->getInputs(), self_node);
+  auto bind_arguments_result = bind_helper.results();
+  const auto &bind_args = bind_arguments_result.args_;
+  const auto &bind_vargs = bind_arguments_result.va_;
+  const auto &bind_kwargs = bind_arguments_result.kw_va_;
+  if (!bind_kwargs.empty()) {
+    MS_LOG(WARNING) << "Encounter kwargs scene, builder can not handle yet.";
+    return false;
+  }
+  (void)std::copy(bind_args.begin(), bind_args.end(), std::back_inserter(args));
+  (void)std::copy(bind_vargs.begin(), bind_vargs.end(), std::back_inserter(args));
+
+  StopTraceReason stop_reason;
+  FGAddNode(call_node, callable_info, HandleInputArgs(args), &stop_reason);
+  return stop_reason == StopTraceReason::kNonStopTrace;
+}
+
 py::object MindGraphBuilder::ResolveCallable(CallNode *call_node, StopTraceReason *stop_reason) {
   py::object callable_info = GetPyObject(call_node->input(0));
   *stop_reason = StopTraceReason::kStopTraceInfer_Fail;
