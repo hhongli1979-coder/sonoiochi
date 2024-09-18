@@ -47,7 +47,7 @@ def t_ext_backward_func(x):
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0',
           card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize('context_mode', [ms.PYNATIVE_MODE])
+@pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_ops_t_ext_normal(context_mode):
     """
     Feature: pyboost function.
@@ -60,3 +60,7 @@ def test_ops_t_ext_normal(context_mode):
     expect = generate_expect_forward_output(x)
     np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
 
+    x1 = generate_random_input((2, 3), np.float32)
+    output = t_ext_backward_func(ms.Tensor(x1))
+    expect = generate_expect_backward_output(x1)
+    np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
