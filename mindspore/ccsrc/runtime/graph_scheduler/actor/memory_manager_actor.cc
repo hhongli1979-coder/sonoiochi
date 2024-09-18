@@ -30,11 +30,18 @@ void OnMemoryAllocFinish(const AID &from_aid, OpContext<DeviceTensor> *const op_
     ActorDispatcher::Send(from_aid, &MemoryAwareActor::OnMemoryAllocFinish, op_context);
   }
 }
+
+uint64_t GetTimeStamp() {
+  auto &&now = std::chrono::system_clock::now();
+  int64_t ns = std::chrono::duration_cast<std::chrono::nanoseconds>(now.time_since_epoch()).count();
+  return static_cast<uint64_t>(ns);
+}
 }  // namespace
 
 void MemoryManagerActor::AllocateMemory(const std::vector<DeviceTensor *> *alloc_list,
                                         const DeviceContext *device_context, OpContext<DeviceTensor> *const op_context,
                                         const AID &from_aid) {
+  auto start = GetTimeStamp();
   for (auto &device_tensor : *alloc_list) {
     MS_EXCEPTION_IF_NULL(device_tensor);
     // Unused device address need skip to reduce memory use.
@@ -77,6 +84,8 @@ void MemoryManagerActor::AllocateMemory(const std::vector<DeviceTensor *> *alloc
                       << ", device address addr: " << device_tensor->GetPtr();
     }
   }
+  auto cost = GetTimeStamp() - start;
+  MS_LOG(DEBUG) << "[TEST] alloc tensor mem cost : " << cost / 1000.0  << " us, size : " << alloc_list->size();
 }
 
 bool MemoryManagerActor::AllocateContinuousMemory(const DeviceTensor *device_tensor,

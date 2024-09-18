@@ -56,7 +56,7 @@ class BACKEND_EXPORT CPUMemoryManager : public MemoryManager {
     return CPUMemoryPool::GetInstance().AllocContinuousTensorMem(size_list, stream_id);
   }
 
-  DynamicMemPool *memory_pool() override {
+  DynamicMemPool *GetMemoryPool() override {
     if (MS_UNLIKELY(memory_pool_ == nullptr)) {
       memory_pool_ = &(CPUMemoryPool::GetInstance());
     }

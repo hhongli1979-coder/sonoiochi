@@ -203,7 +203,7 @@ void AscendMemoryManager::SwapOut(const void *device_ptr, void *host_ptr, size_t
   }
 }
 
-DynamicMemPool *AscendMemoryManager::memory_pool() {
+DynamicMemPool *AscendMemoryManager::GetMemoryPool() {
   if (MS_UNLIKELY(memory_pool_ == nullptr)) {
     memory_pool_ = &(AscendMemoryPool::GetInstance());
   }

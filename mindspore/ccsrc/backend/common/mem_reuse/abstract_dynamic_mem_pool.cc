@@ -346,6 +346,12 @@ void AbstractDynamicMemPool::ReleaseDeviceRes() {
   mem_stat_.Reset();
 }
 
+uint64_t GetTimeStamp() {
+  auto &&now = std::chrono::system_clock::now();
+  int64_t ns = std::chrono::duration_cast<std::chrono::nanoseconds>(now.time_since_epoch()).count();
+  return static_cast<uint64_t>(ns);
+}
+
 // Allocation follow steps below:
 //  1 align size
 //  2 find from current allocator, if failed transfer to 3
@@ -353,6 +359,7 @@ void AbstractDynamicMemPool::ReleaseDeviceRes() {
 //  4 do eager free and find from current allocator again, if failed transfer to 5
 //  5 expand block
 DeviceMemPtr AbstractDynamicMemPool::AllocTensorMem(size_t size, bool from_persistent_mem, bool, uint32_t stream_id) {
+  auto start = GetTimeStamp();
   size_t align_size = AlignMemorySize(size);
   LockGuard lock(lock_);
   auto &&mem_buf_allocator = AllocMemBuf(align_size, from_persistent_mem, stream_id);
@@ -363,6 +370,8 @@ DeviceMemPtr AbstractDynamicMemPool::AllocTensorMem(size_t size, bool from_persi
   }
 
   (void)addr_mem_buf_allocators_.emplace(mem_buf_allocator.first->addr_, mem_buf_allocator);
+  auto cost = GetTimeStamp() - start;
+  MS_LOG(INFO) << "[TEST] alloc tensor mem cost : " << cost / 1000.0 << " us.";
   return mem_buf_allocator.first->addr_;
 }
 

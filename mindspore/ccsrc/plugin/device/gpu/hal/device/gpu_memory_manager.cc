@@ -135,7 +135,7 @@ uint8_t *GPUMemoryManager::MallocStaticMem(size_t size, bool, uint32_t) {
   return AddressOffset(device_ptr, 0);
 }
 
-DynamicMemPool *GPUMemoryManager::memory_pool() {
+DynamicMemPool *GPUMemoryManager::GetMemoryPool() {
   if (MS_UNLIKELY(memory_pool_ == nullptr)) {
     memory_pool_ = &(GPUMemoryAllocator::GetInstance());
   }
