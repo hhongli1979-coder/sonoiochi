@@ -65,9 +65,9 @@ TEST_P(TestTExt, TExt_dyn_shape) {
 }
 
 auto TExtOpShapeTestCases = testing::ValuesIn({
-  TExtShape{2, 3},
-  TExtShape{5, 6},
-  TExtShape{8},
+  TExtShape{{3, 4}, {4, 3}},
+  TExtShape{{2, 5}, {5, 2}},
+  TExtShape{{3}, {3}},
 });
 
 auto TExtOpTypeTestCases = testing::ValuesIn({
