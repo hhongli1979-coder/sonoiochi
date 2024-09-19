@@ -216,7 +216,7 @@ struct MemStat {
     temp_alloc_size_ = 0;
   }
 
-  inline size_t IdleSize() const { return alloc_size_ - used_size_; }
+  inline size_t IdleSize() const { return alloc_size_ > used_size_ ? alloc_size_ - used_size_ : 0; }
 
   inline void UpdatePeakSize() {
     peak_size_ = std::max(peak_size_, used_size_);
