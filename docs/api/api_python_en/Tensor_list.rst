@@ -366,6 +366,7 @@
     mindspore.Tensor.xdivy
     mindspore.Tensor.xlogy
     mindspore.Tensor.vsplit
+    mindspore.Tensor.zero_
 
 {% elif fullname=="mindspore.nn.Cell" %}
 {{ fullname | underline }}
