@@ -271,6 +271,7 @@ Non-linear Activations (weighted sum, nonlinearity)
     mindspore.mint.nn.SELU
     mindspore.mint.nn.Softmax
     mindspore.mint.nn.Softshrink
+    mindpsore.mint.nn.GELU
 
 Linear Layers
 ^^^^^^^^^^^^^^^^^^
