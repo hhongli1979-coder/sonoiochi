@@ -70,6 +70,8 @@ COMMON_EXPORT py::tuple CheckBpropOut(const py::object &grads_obj, const py::tup
                                       const std::string &bprop_cls_name);
 bool IsStubTensor(const py::handle &obj);
 tensor::TensorPtr ConvertStubTensor(const py::handle &obj);
+py::object ScalarPtrToPyData(const ScalarPtr &value);
+py::object CheckAndConvertToScalar(const tensor::BaseTensorPtr &tensor, const AbstractBasePtr &abs);
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_CONVERT_UTILS_PY_H_
