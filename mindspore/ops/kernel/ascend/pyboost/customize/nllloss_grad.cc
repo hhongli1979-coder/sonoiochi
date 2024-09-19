@@ -66,7 +66,7 @@ tensor::BaseTensorPtr NLLLossGradAscendCustomize(const std::shared_ptr<OpRunner>
       // Malloc for output tensors
       PyBoostUtils::MallocOpOutputs(device_context, outputs);
       ScalarPtr alpha = std::make_shared<Int64Imm>(1);
-      LAUNCH_ACLNN(aclnnNLLLossBackward, device_context, op->stream_id(), loss_grad_tensor, logits_tensor, label_tensor,
+      LAUNCH_ACLNN(aclnnNLLLossBackward, device_context, op->stream_id(), loss_grad_tensor, logits_tensor, labels_tensor,
                    weight_tensor, reduction_value, ignore_index_imm, total_weight_tensor, outputs[0]);
       MS_LOG(DEBUG) << "Run device task NLLLossGrad end";
     }));
