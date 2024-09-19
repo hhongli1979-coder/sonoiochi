@@ -312,7 +312,7 @@ std::string ToOrdinal(const size_t &i) {
 }
 
 kernel::PyExecuteOutputUserDataPtr GetUserDataFromAddress(const py::object &res) {
-  const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
+  const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() == kLax);
   if (!allow_fallback_runtime) {
     return nullptr;
   }
@@ -339,7 +339,7 @@ py::object GetVectorRefPyDataWithAbstract(const VectorRef &value_list, const abs
   auto value_size = value_list.size();
   auto ret = T(value_size);
 
-  const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
+  const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() == kLax);
   size_t ref_idx = 0;
   for (size_t i = 0; i < seq_abs->size(); ++i) {
     auto elem_abs = seq_abs->elements()[i];
@@ -378,7 +378,7 @@ py::object GetVectorRefPyData(const VectorRef &value_list, const AbstractBasePtr
 py::object BaseRefToPyDataWithUserData(const BaseRef &value, const AbstractBasePtr &abs) {
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kGraphExecutorPy, runtime::ProfilerEvent::kOutputProcess,
                                      "BaseRefToPyData");
-  const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
+  const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() == kLax);
   if (!allow_fallback_runtime) {
     return BaseRefToPyData(value, abs);
   }

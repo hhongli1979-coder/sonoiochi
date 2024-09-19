@@ -256,7 +256,7 @@ class BeforeOptARewriter : public BaseRewriter {
 
  protected:
   void ConvertParameter() {
-    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
+    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() == kLax);
     for (const auto &para : root_graph_->parameters()) {
       auto abs = para->abstract();
       MS_EXCEPTION_IF_NULL(abs);
@@ -359,7 +359,7 @@ class BeforeOptARewriter : public BaseRewriter {
   }
 
   AnfNodePtr ConvertDictGetItem(const CNodePtr &node) const {
-    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
+    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() == kLax);
     if (!allow_fallback_runtime || (!is_dict_output_ && !has_dict_inplace_)) {
       return ConvertDictGetItemToTupleGetItem(node);
     }
@@ -428,7 +428,7 @@ class BeforeOptARewriter : public BaseRewriter {
   }
 
   AnfNodePtr ConvertDictSetItem(const CNodePtr &node) const {
-    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
+    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() == kLax);
     if (!allow_fallback_runtime || ConvertDictToTuple(node, node->func_graph())) {
       return ConvertDictSetItemToTupleSetItem(node);
     }
@@ -486,7 +486,7 @@ class BeforeOptARewriter : public BaseRewriter {
   }
 
   AnfNodePtr ConvertMakeDict(const CNodePtr &node) const {
-    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
+    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() == kLax);
     if (!allow_fallback_runtime || ConvertDictToTuple(node, node->func_graph())) {
       auto new_node = EraseMakeDictNode(node);
       return new_node;
@@ -503,7 +503,7 @@ class BeforeOptARewriter : public BaseRewriter {
     constexpr size_t expect_inputs_size = 2;
     CheckInputsSize(node, expect_inputs_size);
     auto input = node->input(1);
-    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
+    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() == kLax);
     if (!allow_fallback_runtime || ConvertDictToTuple(node, node->func_graph())) {
       return input;
     }
@@ -546,7 +546,7 @@ class BeforeOptARewriter : public BaseRewriter {
     std::vector<AnfNodePtr> new_inputs;
     new_inputs.reserve(elements.size() + 1);
     (void)new_inputs.emplace_back(NewValueNode(prim::kPrimMakeList));
-    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
+    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() == kLax);
     bool convert_to_tuple = !allow_fallback_runtime || ConvertDictToTuple(node, node->func_graph());
     for (size_t i = 0; i < elements.size(); ++i) {
       auto index_node = NewValueNode(static_cast<int64_t>(i));
@@ -664,7 +664,7 @@ class BeforeOptARewriter : public BaseRewriter {
 
   AnfNodePtr ConvertValueNode(const ValueNodePtr &value_node, const ValuePtr &value) override {
     // Convert Dictionary value node.
-    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
+    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() == kLax);
     bool convert_dict = !allow_fallback_runtime || ConvertDictToTuple(value_node, root_graph_);
     bool need_convert = false;
     auto new_value = ConvertDictValue(value, value_node, 0, convert_dict, &need_convert);
@@ -726,7 +726,7 @@ class BeforeOptARewriter : public BaseRewriter {
       }
     }
     // AbstractDictionary --> AbstractTuple.
-    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
+    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() == kLax);
     bool convert_to_tuple = !allow_fallback_runtime || (!is_dict_output_ && !has_dict_inplace_);
     auto abs_dict = abs->cast<AbstractDictionaryPtr>();
     if (abs_dict != nullptr && convert_to_tuple) {
@@ -783,7 +783,7 @@ std::pair<AnfNodePtr, AnfNodePtr> ExtractKwargsNode(const AnfNodePtr &node) {
 
 // TupleGetItem/ListGetItem(sequence, index) -> PyExecute(sequence[index], ...)
 AnfNodePtr ConvertSequenceGetItemInner(const CNodePtr &node) {
-  const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
+  const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() == kLax);
   if (!allow_fallback_runtime) {
     return nullptr;
   }
@@ -924,7 +924,7 @@ class AfterOptARewriter : public BaseRewriter {
     if (not_convert_jit_) {
       return cnode;
     }
-    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
+    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() == kLax);
     if (!allow_fallback_runtime) {
       MS_LOG(WARNING) << "When using the DictGetItem statement with some syntaxes that is not supported in graph mode, "
                       << "it is best to set jit_syntax_level to LAX.\n";
@@ -1109,7 +1109,7 @@ class AfterOptARewriter : public BaseRewriter {
     if (not_convert_jit_) {
       return node;
     }
-    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
+    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() == kLax);
     if (!allow_fallback_runtime) {
       MS_LOG(WARNING) << "When using the MakeDict statement with some syntaxes that is not supported in graph mode, "
                       << "it is best to set jit_syntax_level to LAX.\n";
@@ -1426,7 +1426,7 @@ class AfterOptARewriter : public BaseRewriter {
 
   // x.clear() --> PyExecute(_jit_fallback_list_inplace_clear(x))
   AnfNodePtr ConvertListInplaceClear(const CNodePtr &node) const {
-    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
+    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() == kLax);
     if (!allow_fallback_runtime || not_convert_jit_) {
       return nullptr;
     }
@@ -1528,7 +1528,7 @@ class AfterOptARewriter : public BaseRewriter {
 
   // raise(string, keys, values, io) --> PyExecute(string, keys, values, io)
   AnfNodePtr ConvertRaise(const CNodePtr &cnode) const {
-    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
+    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() == kLax);
     if (!allow_fallback_runtime) {
       MS_LOG(WARNING) << "When using the raise statement, it is best to set jit_syntax_level to LAX, "
                       << "because there is no the real raise operator.\n";
@@ -1612,7 +1612,7 @@ class AfterOptARewriter : public BaseRewriter {
                          "the ScalarCast operator is not supported.\n";
       return nullptr;
     }
-    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
+    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() == kLax);
     if (!allow_fallback_runtime || not_convert_jit_) {
       MS_LOG(WARNING) << "When using the ScalarCast statement with some syntaxes that is not supported in graph mode, "
                       << "it is best to set jit_syntax_level to LAX.\n";
@@ -1668,7 +1668,7 @@ class AfterOptARewriter : public BaseRewriter {
                          "the MakeSlice operator is not supported.\n";
       return nullptr;
     }
-    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
+    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() == kLax);
     if (!allow_fallback_runtime) {
       MS_LOG(WARNING) << "When using the MakeSlice statement with some syntaxes that is not supported in graph mode, "
                       << "it is best to set jit_syntax_level to LAX.\n";
@@ -1743,7 +1743,7 @@ class AfterOptARewriter : public BaseRewriter {
                          "the IsInstance operator is not supported.\n";
       return nullptr;
     }
-    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
+    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() == kLax);
     if (!allow_fallback_runtime) {
       MS_LOG(WARNING) << "When using the isinstance statement, it is best to set jit_syntax_level to LAX, "
                       << "because there is no the real isinstance operator.\n";
@@ -1773,7 +1773,7 @@ class AfterOptARewriter : public BaseRewriter {
                          "the JoinedStr operator is not supported.\n";
       return nullptr;
     }
-    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
+    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() == kLax);
     if (!allow_fallback_runtime) {
       MS_LOG(WARNING) << "When using the JoinedStr statement, it is best to set jit_syntax_level to LAX, "
                       << "because there is no the real JoinedStr operator.\n";
@@ -1833,7 +1833,7 @@ class AfterOptARewriter : public BaseRewriter {
                          "the scenarios where the input of print operator has unsupported syntax are not supported.\n";
       return nullptr;
     }
-    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
+    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() == kLax);
     if (!allow_fallback_runtime) {
       MS_LOG(WARNING) << "When using the print statement with some syntaxes that is not supported in graph mode, "
                       << "it is best to set jit_syntax_level to LAX.\n";
@@ -1868,7 +1868,7 @@ class AfterOptARewriter : public BaseRewriter {
                          "the Format operator is not supported.\n";
       return nullptr;
     }
-    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
+    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() == kLax);
     if (!allow_fallback_runtime) {
       MS_LOG(WARNING) << "When using the format statement with some syntaxes that is not supported in graph mode, "
                       << "it is best to set jit_syntax_level to LAX.\n";
@@ -1938,7 +1938,7 @@ class AfterOptARewriter : public BaseRewriter {
                       << "supported.\n";
       return nullptr;
     }
-    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
+    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() == kLax);
     if (!allow_fallback_runtime) {
       MS_LOG(WARNING) << "When using the range statement with some syntaxes that is not supported in graph mode, "
                       << "it is best to set jit_syntax_level to LAX.\n";
@@ -1955,7 +1955,7 @@ class AfterOptARewriter : public BaseRewriter {
                       << "the 'is' or 'is not' operator is not supported.\n ";
       return nullptr;
     }
-    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
+    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() == kLax);
     if (!allow_fallback_runtime) {
       MS_LOG(WARNING) << "When using the is/is_not statement with some syntaxes that is not supported in graph mode, "
                       << "it is best to set jit_syntax_level to LAX.\n";
@@ -2240,13 +2240,8 @@ class AfterOptARewriter : public BaseRewriter {
     MS_EXCEPTION_IF_NULL(fg);
     MS_EXCEPTION_IF_NULL(value_node);
     MS_EXCEPTION_IF_NULL(value);
-    if (value->isa<None>()) {
-      constexpr auto vmap_prefix = "VmapRule";
-      if (value_node->scope() != nullptr &&
-          value_node->scope()->name().compare(0, strlen(vmap_prefix), vmap_prefix) == 0) {
-        return value_node;
-      }
-      return ConvertNoneToPyExecute(fg);
+    if (fallback::GetJitSyntaxLevel() == kStrict) {
+      return nullptr;
     }
     if (fallback::GetJitSyntaxLevel() == kLax) {
       if (value->isa<Type>()) {
@@ -2260,14 +2255,22 @@ class AfterOptARewriter : public BaseRewriter {
         MS_EXCEPTION_IF_NULL(name_space);
         return ConvertNameSpaceToPyExecute(fg, value_node, name_space);
       }
+      if (value->isa<parse::MsClassObject>()) {
+        return fallback::ConvertMsClassObjectToPyExecute(fg, value, value_node);
+      }
+      if (value->isa<parse::InterpretedObject>()) {
+        const auto interpreted_value = dyn_cast<parse::InterpretedObject>(value);
+        const std::string &key = interpreted_value->name();
+        return fallback::ConvertPyObjectToPyExecute(fg, key, interpreted_value->obj(), value_node, true);
+      }
     }
-    if (value->isa<parse::MsClassObject>()) {
-      return fallback::ConvertMsClassObjectToPyExecute(fg, value, value_node);
-    }
-    if (value->isa<parse::InterpretedObject>()) {
-      const auto interpreted_value = dyn_cast<parse::InterpretedObject>(value);
-      const std::string &key = interpreted_value->name();
-      return fallback::ConvertPyObjectToPyExecute(fg, key, interpreted_value->obj(), value_node, true);
+    if (value->isa<None>()) {
+      constexpr auto vmap_prefix = "VmapRule";
+      if (value_node->scope() != nullptr &&
+          value_node->scope()->name().compare(0, strlen(vmap_prefix), vmap_prefix) == 0) {
+        return value_node;
+      }
+      return ConvertNoneToPyExecute(fg);
     }
     if (value->isa<ValueTuple>()) {
       return GetPyExecuteFromValueSequence(fg, value_node, value->cast<ValueSequencePtr>(), prim::kPrimMakeTuple,
@@ -2291,30 +2294,38 @@ class AfterOptARewriter : public BaseRewriter {
 
   void ConvertValueInputToPyExecute(const CNodePtr &cnode) {
     MS_EXCEPTION_IF_NULL(cnode);
-    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
-    if (!allow_fallback_runtime) {
+    if (fallback::GetJitSyntaxLevel() == kStrict) {
       return;
     }
-    if (AnfUtils::IsRealKernel(cnode) && !IsOneOfPrimitiveCNode(cnode, inplace_prim_set) &&
-        !IsOneOfPrimitiveCNode(cnode, seq_prim_set_)) {
-      return;
-    }
-    if (IsOneOfPrimitiveCNode(cnode, seq_prim_set_)) {
-      const auto &inputs = cnode->inputs();
-      std::vector<AbstractBasePtr> inputs_abs;
-      for (size_t i = 1; i < inputs.size(); ++i) {
-        inputs_abs.push_back(inputs[i]->abstract());
+    if (fallback::GetJitSyntaxLevel() == kLax) {
+      if (AnfUtils::IsRealKernel(cnode) && !IsOneOfPrimitiveCNode(cnode, inplace_prim_set) &&
+          !IsOneOfPrimitiveCNode(cnode, seq_prim_set_)) {
+        return;
       }
-      auto output_abs = cnode->abstract();
-      MS_EXCEPTION_IF_NULL(output_abs);
-      // Only sequence ops with nested sequence input or irregular input (element with different shape/type)
-      // or the output abstract of sequence node is AbstractAny should be converted to PyExecute node later and
-      // their sequence input should be converted to PyExecute.
-      if (!CheckAndConvertUtils::CheckContainNestedOrIrregularSequence(inputs_abs) &&
-          !output_abs->isa<abstract::AbstractAny>()) {
+      if (IsOneOfPrimitiveCNode(cnode, seq_prim_set_)) {
+        const auto &inputs = cnode->inputs();
+        std::vector<AbstractBasePtr> inputs_abs;
+        for (size_t i = 1; i < inputs.size(); ++i) {
+          inputs_abs.push_back(inputs[i]->abstract());
+        }
+        auto output_abs = cnode->abstract();
+        MS_EXCEPTION_IF_NULL(output_abs);
+        // Only sequence ops with nested sequence input or irregular input (element with different shape/type)
+        // or the output abstract of sequence node is AbstractAny should be converted to PyExecute node later and
+        // their sequence input should be converted to PyExecute.
+        if (!CheckAndConvertUtils::CheckContainNestedOrIrregularSequence(inputs_abs) &&
+            !output_abs->isa<abstract::AbstractAny>()) {
+          return;
+        }
+      }
+    }
+
+    if (fallback::GetJitSyntaxLevel() == kCompatible) {
+      if (!IsOneOfPrimitiveCNode(cnode, {prim::kPrimReturn, prim::kPrimMakeTuple, prim::kPrimMakeList})) {
         return;
       }
     }
+
     const auto &inputs = cnode->inputs();
     auto cur_func = cnode->func_graph();
     MS_EXCEPTION_IF_NULL(cur_func);
@@ -2352,7 +2363,7 @@ class AfterOptARewriter : public BaseRewriter {
   }
 
   AnfNodePtr ConvertSequenceOps(const CNodePtr &cnode) const {
-    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
+    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() == kLax);
     if (!allow_fallback_runtime || not_convert_jit_) {
       return nullptr;
     }
@@ -2554,7 +2565,7 @@ class AfterOptARewriter : public BaseRewriter {
   }
 
   AnfNodePtr ConvertValueNode(const ValueNodePtr &value_node, const ValuePtr &value) override {
-    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
+    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() == kLax);
     if (allow_fallback_runtime) {
       if (value->ContainsValueAny()) {
         return nullptr;

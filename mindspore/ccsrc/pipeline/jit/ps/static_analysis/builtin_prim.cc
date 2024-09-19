@@ -64,7 +64,7 @@ EvalResultPtr InnerAbsEvaluator::EvalPrim(const AnalysisEnginePtr &engine, const
   MS_EXCEPTION_IF_NULL(args_abs_list[0]);
   // Convert pyexecute.
   if (fallback::ContainsSequenceAnyType(args_abs_list[0])) {
-    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
+    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() == kLax);
     if (allow_fallback_runtime) {
       auto pyexecute_node = fallback::ConvertCNodeToPyExecuteForPrim(cnode, "abs");
       MS_LOG(DEBUG) << "Convert: " << cnode->DebugString() << " -> " << pyexecute_node->DebugString();
@@ -153,7 +153,7 @@ EvalResultPtr InnerRoundEvaluator::EvalPrim(const AnalysisEnginePtr &engine, con
   constexpr auto index_decimals = 1;
   if (fallback::ContainsSequenceAnyType(args_abs_list[index_input]) ||
       (args_abs_list.size() == max_input_index && fallback::ContainsSequenceAnyType(args_abs_list[index_decimals]))) {
-    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
+    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() == kLax);
     if (allow_fallback_runtime) {
       auto pyexecute_node = fallback::ConvertCNodeToPyExecuteForPrim(cnode, "round");
       MS_LOG(DEBUG) << "Convert: " << cnode->DebugString() << " -> " << pyexecute_node->DebugString();

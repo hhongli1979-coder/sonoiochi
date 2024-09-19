@@ -1179,7 +1179,7 @@ class JitSyntaxLevelScope {
     if (enable_) {
       MS_LOG(INFO) << "Start run PIJit with one stage mode";
       origin_jit_syntax_level_ = common::GetEnv("MS_DEV_JIT_SYNTAX_LEVEL");
-      common::SetEnv("MS_DEV_JIT_SYNTAX_LEVEL", "0");
+      common::SetEnv("MS_DEV_JIT_SYNTAX_LEVEL", "1");
     }
   }
   ~JitSyntaxLevelScope() {
