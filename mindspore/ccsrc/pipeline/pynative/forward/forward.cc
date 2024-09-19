@@ -75,10 +75,61 @@ ValuePtr ShallowCopyValue(const FrontendOpRunInfoPtr &op_run_info, const ValuePt
   return value;
 }
 
-ValuePtr CopyTensorValueWithNewId(const ValuePtr &v) {
+void CreateDeviceAddressForTensor(const FrontendOpRunInfoPtr &op_run_info, tensor::BaseTensorPtr &tensor,
+                                  bool enable_async) {
+  MS_EXCEPTION_IF_NULL(op_run_info);
+  MS_EXCEPTION_IF_NULL(tensor);
+  // check if device address need to be created
+  bool is_cpu_address_exist = false;
+  const auto &device_sync = tensor->device_address();
+  if (device_sync != nullptr) {
+    auto tensor_address = std::static_pointer_cast<device::DeviceAddress>(device_sync);
+    MS_EXCEPTION_IF_NULL(tensor_address);
+    // cpu address is special, it can be either host address or device address,
+    // we need to distinguish it
+    if (tensor_address->GetDeviceType() != device::DeviceType::kCPU || tensor_address->from_mem_pool()) {
+      return;
+    }
+    is_cpu_address_exist = true;
+  }
+
+  // create a device address for tensor
+  const auto &device_context = runtime::OpRunner::GetDeviceContext(op_run_info->base_op_run_info.device_target);
+  MS_EXCEPTION_IF_NULL(device_context);
+  if (!is_cpu_address_exist) {
+    auto device_address = runtime::DeviceAddressUtils::CreateDeviceAddress(device_context, tensor,
+      tensor->shape(), op_run_info->base_op_run_info.stream_id);
+    tensor->set_device_address(device_address);
+  }
+
+  // allocate a block of device memory
+  if (!enable_async) {
+    // TODO: how to reuse WaitTasksFinish() in op_backend.cc
+    runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, 
+                                       runtime::ProfilerEvent::kWaitTaskFinish,
+                                       runtime::kDefaultOpName);
+    GilReleaseWithCheck gil_release;
+    runtime::Pipeline::Get().backend_stage()->Wait();
+    runtime::Pipeline::Get().launch_stage()->Wait();
+
+    runtime::DeviceAddressUtils::MallocForInput(device_context, tensor, false);
+  } else {
+    auto alloc_mem_func = [device_context, tensor]() {
+      runtime::DeviceAddressUtils::MallocForInput(device_context, tensor, false);
+    };
+    runtime::OpExecutor::GetInstance().PushSimpleOpRunTask(
+      std::make_shared<runtime::PassthroughDeviceTask>(alloc_mem_func));
+  }
+}
+
+ValuePtr CopyTensorValueWithNewId(const FrontendOpRunInfoPtr &op_run_info, const ValuePtr &v, bool enable_async) {
+  MS_EXCEPTION_IF_NULL(op_run_info);
   MS_EXCEPTION_IF_NULL(v);
   if (v->isa<tensor::BaseTensor>()) {
     auto tensor = v->cast<tensor::BaseTensorPtr>();
+    // Preallocate device memory for the tensor to prevent the device memory of the same tensor
+    // from being allocated multiple times
+    CreateDeviceAddressForTensor(op_run_info, tensor, enable_async);
     // This constructor will make a tensor with the new id
     auto new_tensor = std::make_shared<tensor::Tensor>(tensor->data_type(), tensor->shape(), tensor->data_ptr());
     new_tensor->set_need_pipeline_sync(true);
@@ -90,7 +141,7 @@ ValuePtr CopyTensorValueWithNewId(const ValuePtr &v) {
     const auto &v_tup = v->cast<ValueTuplePtr>();
     ValuePtrList list;
     for (const auto &ele : v_tup->value()) {
-      (void)list.emplace_back(CopyTensorValueWithNewId(ele));
+      (void)list.emplace_back(CopyTensorValueWithNewId(op_run_info, ele, enable_async));
     }
     return std::make_shared<ValueTuple>(list);
   }
@@ -98,7 +149,7 @@ ValuePtr CopyTensorValueWithNewId(const ValuePtr &v) {
     const auto &v_list = v->cast<ValueListPtr>();
     ValuePtrList list;
     for (const auto &ele : v_list->value()) {
-      (void)list.emplace_back(CopyTensorValueWithNewId(ele));
+      (void)list.emplace_back(CopyTensorValueWithNewId(op_run_info, ele, enable_async));
     }
     return std::make_shared<ValueList>(list);
   }
@@ -107,7 +158,7 @@ ValuePtr CopyTensorValueWithNewId(const ValuePtr &v) {
     std::vector<std::pair<ValuePtr, ValuePtr>> res;
     res.reserve(v_dict->value().size());
     for (const auto &[k, v] : v_dict->value()) {
-      (void)res.emplace_back(std::make_pair(k, CopyTensorValueWithNewId(v)));
+      (void)res.emplace_back(std::make_pair(k, CopyTensorValueWithNewId(op_run_info, v, enable_async)));
     }
     return std::make_shared<ValueDictionary>(res);
   }
@@ -768,7 +819,7 @@ ValuePtr ForwardExecutor::RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) con
   if (IsVmOp(op_run_info->base_op_run_info.op_name)) {
     std::vector<ValuePtr> result(op_run_info->input_size);
     for (size_t i = 0; i < op_run_info->input_size; i++) {
-      result[i] = CopyTensorValueWithNewId(op_run_info->op_grad_info->input_value[i]);
+      result[i] = CopyTensorValueWithNewId(op_run_info, op_run_info->op_grad_info->input_value[i], EnablePipeline(""));
     }
     auto result_v = ConstructOutputInVM(result);
     if (op_run_info->requires_grad) {
