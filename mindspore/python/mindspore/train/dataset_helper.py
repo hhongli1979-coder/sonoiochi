@@ -95,6 +95,7 @@ class _DataWrapper(nn.Cell):
         flags = getattr(network.__class__.construct, "_func_graph_flags", {})
         self.info = (dataset_types, dataset_shapes)
         self.add_flags(**flags)
+        logger.warning("xtc dataset shape send to GetNext: {}".format(dataset_shapes))
         self.get_next = P.GetNext(
             dataset_types, dataset_shapes, len(dataset_types), queue_name)
         if network.get_inputs() is not None:
@@ -120,6 +121,7 @@ class _DataWrapper(nn.Cell):
 
 
 def _generate_dataset_sink_mode_net(network, dataset_shapes, dataset_types, queue_name):
+    logger.warning("xtc dataset shape send to _DataWrapper: {}".format(dataset_shapes))
     if not isinstance(network, _DataWrapper):
         network = _DataWrapper(
             network, dataset_types, dataset_shapes, queue_name)
@@ -138,10 +140,12 @@ def _generate_network_with_dataset(network, dataset_helper, queue_name):
     Generate new network with network and dataset info.
     """
     dataset_types, dataset_shapes = dataset_helper.types_shapes()
+    logger.warning("xtc dataset shape get from dataset_helper: {}".format(dataset_shapes))
 
     # This is used only for test
     if is_auto_dynamic():
         new_shapes = convert_new_shapes(dataset_shapes)
+        logger.warning("xtc in auto dynamic, convert shapes from {} to {}.".format(dataset_shapes, new_shapes))
         return _generate_dataset_sink_mode_net(network, new_shapes, dataset_types, queue_name)
 
     if network.get_inputs() and None not in network.get_inputs():
@@ -152,10 +156,13 @@ def _generate_network_with_dataset(network, dataset_helper, queue_name):
             origin_shape = _origin_shapes(dataset_shapes)
             _check_inputs(network.get_inputs(), origin_shape, dataset_types)
             dataset_shapes = _dynamic_shape_for_dataset(dataset_shapes, origin_shape)
+            logger.warning("xtc in auto parallel mode, convert shapes to {}.".format(dataset_shapes))
         else:
             _check_inputs(network.get_inputs(), dataset_shapes, dataset_types)
     elif context.get_context("mode") == context.PYNATIVE_MODE:
         dataset_shapes = tuple([(-2,)] * len(dataset_shapes))
+        logger.warning("xtc in pynative mode, convert shapes to {}.".format(dataset_shapes))
+    logger.warning("xtc dataset shape send to _generate_dataset_sink_mode_net: {}".format(dataset_shapes))
     network = _generate_dataset_sink_mode_net(
         network, dataset_shapes, dataset_types, queue_name)
     return network
@@ -266,12 +273,15 @@ def connect_network_with_dataset(network, dataset_helper):
     use_pipeline_parallel = (context.get_auto_parallel_context("pipeline_stages") > 1)
     if _dynamic_sink_scenario(dataset, dataset_iter, is_dynamic) and not use_pipeline_parallel:
         dataset_types, dataset_shapes = dataset_helper.get_data_info()
+        logger.warning("xtc dataset shape get from dataset_helper: {}".format(dataset_shapes))
         # Need to do full_batch for shapes which also do in the _DatasetIterMSLoopSink
         if _need_to_full():
             dataset_shapes = _to_full_shapes(dataset_shapes, _get_device_num() // _get_pipeline_stages())
+            logger.warning("xtc _to_full_shapes convert dataset shape to {}".format(dataset_shapes))
         dataset_types = [pytype_to_dtype(x) for x in dataset_types]
         if not is_dynamic:
             dataset_shapes = _auto_dynamic_shape.auto_dynamic_generate_compile_args(dataset_shapes, True)
+            logger.warning("xtc auto_dynamic_generate_compile_args convert dataset shape to {}".format(dataset_shapes))
         key = str(dataset_types) + str(dataset_shapes)
 
         if hasattr(aux, "__shape_type__") and aux.__shape_type__ != key:
@@ -283,6 +293,8 @@ def connect_network_with_dataset(network, dataset_helper):
                     device_num = _get_device_num() // _get_pipeline_stages()
                     dataset_shapes = _to_full_shapes(dataset_shapes, device_num)
 
+                    logger.warning("xtc _to_full_shapes convert dataset shape to {}".format(dataset_shapes))
+                logger.warning("xtc dataset shape send to _generate_dataset_sink_mode_net: {}".format(dataset_shapes))
                 network = _generate_dataset_sink_mode_net(
                     network, dataset_shapes, dataset_types, queue_name)
                 if hasattr(aux, '__network_manage__'):

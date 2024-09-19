@@ -49,6 +49,8 @@ std::vector<DataQueueItem> ConvertTensorRowToDataQueueItem(const TensorRow &row)
     data_item.shapes = i->shape().AsVector();
     data_item.data_ptr = const_cast<void *>(static_cast<const void *>(i->GetBuffer()));
     data_item.data_type = i->type().ToString();
+    MS_LOG(WARNING) << "xtc ConvertTensorRowToDataQueueItem, data_len: " << data_item.data_len
+                    << ", shapes: " << i->shape().ToString() << ", dtype: " << data_item.data_type;
     items.emplace_back(std::move(data_item));
   }
   return items;
@@ -61,6 +63,8 @@ std::vector<DataQueueItem> DeepCopyConvertTensorRowToDataQueueItem(const TensorR
     device::DataQueueItem data_item;
     data_item.data_len = static_cast<size_t>(i->SizeInBytes());
     data_item.shapes = i->shape().AsVector();
+    MS_LOG(WARNING) << "xtc DeepCopyConvertTensorRowToDataQueueItem, data_len: " << data_item.data_len
+                    << ", shapes: " << i->shape().ToString() << ", dtype: " << data_item.data_type;
     data_item.data_ptr = malloc(data_item.data_len);
     MS_EXCEPTION_IF_NULL(data_item.data_ptr);
     auto ret = memcpy_s(data_item.data_ptr, data_item.data_len, i->GetBuffer(), data_item.data_len);
@@ -395,6 +399,7 @@ Status DataQueueOp::PushPrefetchDataToAscend() {
 }
 
 Status DataQueueOp::PushDataToAscendCacheQueue(const TensorRow &curr_row) {
+  MS_LOG(WARNING) << "xtc DataQueueOp::PushDataToAscendCacheQueue";
 #ifdef WITH_BACKEND
   std::vector<device::DataQueueItem> *items =
     new std::vector<device::DataQueueItem>(DeepCopyConvertTensorRowToDataQueueItem(curr_row));
@@ -688,6 +693,7 @@ void DataQueueOp::LimitSendingBatches(int64_t send_batch, int64_t *sending_num,
 }
 
 Status DataQueueOp::SendRowToTdt(TensorRow curr_row, bool is_profiling_enable, int32_t *tdt_cost) {
+  MS_LOG(WARNING) << "xtc DataQueueOp::SendRowToTdt";
   std::vector<device::DataQueueItem> items = ConvertTensorRowToDataQueueItem(curr_row);
 #ifndef ENABLE_SECURITY
   double start_time = 0;
@@ -1272,6 +1278,7 @@ Status DataQueueOp::RetryPushData(const std::vector<DataQueueItem> &items, const
 }
 
 Status DataQueueOp::SendDataToAscendDynamic() {
+  MS_LOG(WARNING) << "xtc DataQueueOp::SendDataToAscendDynamic";
 #ifdef WITH_BACKEND
   MS_LOG(DEBUG) << "Dynamic Data queue, sending data to Ascend.";
   int64_t send_batch = 0;
