@@ -192,8 +192,13 @@ Status Tensor::CreateFromNpString(py::array arr, std::shared_ptr<Tensor> *out) {
   arr.resize({arr.size()});  // flatten the py::array so we can iterate once
   std::vector<std::string> strings;
   strings.reserve(arr.size());
-  (void)std::for_each(arr.begin(), arr.end(),
-                      [&strings](const auto &s) { strings.emplace_back(py::cast<py::str>(s)); });
+  if (arr.dtype().kind() == 'U') {  // numpy dtype type is "U"
+    (void)std::for_each(arr.begin(), arr.end(),
+                        [&strings](const auto &s) { strings.emplace_back(py::cast<py::str>(s)); });
+  } else {
+    (void)std::for_each(arr.begin(), arr.end(),
+                        [&strings](const auto &s) { strings.emplace_back(py::cast<py::bytes>(s)); });
+  }
   arr.resize(shape);  // resize arr back to the original shape
 
   if (arr.dtype().kind() == 'U') {  // numpy dtype type is "U"
