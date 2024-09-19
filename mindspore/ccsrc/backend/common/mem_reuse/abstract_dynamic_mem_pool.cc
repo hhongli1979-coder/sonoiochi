@@ -33,6 +33,7 @@ namespace mindspore {
 namespace device {
 
 #undef MS_UNLIKELY
+#define MS_UNLIKELY
 
 LockGuard::LockGuard(const Lock &lock) : lock_(const_cast<Lock *>(&lock)) { lock_->lock(); }
 
