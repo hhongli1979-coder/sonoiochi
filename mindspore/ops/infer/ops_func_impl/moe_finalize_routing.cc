@@ -53,6 +53,13 @@ BaseShapePtr MoeFinalizeRoutingFuncImpl::InferShape(const PrimitivePtr &primitiv
   auto scales_shp = scales_shape_map[kShape];
   auto rowIdx_shp = rowIdx_shape_map[kShape];
   auto expert_shp = expertIdx_shape_map[kShape];
+  MS_LOG(ERROR) << "For MoeFinalizeRouting, shape of expanded_x: " << x_shp;
+  MS_LOG(ERROR) << "For MoeFinalizeRouting, shape of x1: " << skip_shp;
+  MS_LOG(ERROR) << "For MoeFinalizeRouting, shape of bias: " << bias_shp;
+  MS_LOG(ERROR) << "For MoeFinalizeRouting, shape of scales: : " << scales_shp;
+  MS_LOG(ERROR) << "For MoeFinalizeRouting, shape of expanded_row_idx: " << rowIdx_shp;
+  MS_LOG(ERROR) << "For MoeFinalizeRouting, shape of expanded_expert_idx: : " << expert_shp;
+
 
   if (IsDynamicRank(x_shp) || IsDynamicRank(skip_shp) || IsDynamicRank(bias_shp) || IsDynamicRank(scales_shp) ||
       IsDynamicRank(rowIdx_shp) || IsDynamicRank(expert_shp)) {
@@ -83,6 +90,13 @@ BaseShapePtr MoeFinalizeRoutingFuncImpl::InferShape(const PrimitivePtr &primitiv
   if (expertIdx_shape_map.empty() || expertIdx_shape_map[kShape].size() != kFzrMatSize) {
     MS_LOG(EXCEPTION) << "For '" << prim_name << "', input 'expanded_expert_idx' must be a 2D Tensor type, but got:"
                       << input_args[kexpertIdx]->ToString();
+  }
+
+  if ((skip_shp[0] != scales_shp[0] || skip_shp[0] != expert_shp[0]) &&
+      !(IsDynamic(skip_shp) || IsDynamic(expert_shp) || IsDynamic(scales_shp))) {
+    MS_LOG(EXCEPTION) << "For '" << prim_name << "', the dim 0 of x1, scales and expanded_expert_idx must be same. "
+                      << "But got x1_shape: " << skip_shp << ", scales_shp: " << scales_shp
+                      << ", expanded_expert_idx_shape: " << expert_shp;
   }
 
   int64_t token_num = expert_shp[0];
