@@ -1,0 +1,6 @@
+mindspore.Tensor.zero\_
+=======================
+
+.. py:method:: mindspore.Tensor.zero_()
+
+    详情请参考 :func:`mindspore.ops.zero_`。

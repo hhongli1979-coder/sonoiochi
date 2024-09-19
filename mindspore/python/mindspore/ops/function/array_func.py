@@ -1095,6 +1095,32 @@ def zeros_like(input, *, dtype=None):
     return output
 
 
+def zero_(input):
+    r"""
+    Creates a tensor filled with 0.
+
+    Args:
+        input (Tensor): Tensor of any dimension.
+
+    Returns:
+        Return a tensor. Fill self tensor with zeros.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> x = Tensor(np.array([2, 2]))
+        >>> output = ops.zero_(x)
+        >>> print(output)
+        [[0. 0.]
+         [0. 0.]]
+    """
+    return zero_(input)
+
+
 def ones_like_ext(input, *, dtype=None):
     """
     Creates a tensor filled with 1, with the same shape as input, and its data type is determined by the given dtype.
