@@ -27,3 +27,4 @@ nllloss:
         name: NLLLoss
     dispatch:
         enable: True
+        Ascend: NLLLossAscend
