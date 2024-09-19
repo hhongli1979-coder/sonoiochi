@@ -27,13 +27,13 @@
 
 namespace mindspore::ops {
 BaseShapePtr InplaceAddExtFuncImpl::InferShape(const PrimitivePtr &primitive,
-                                         const std::vector<AbstractBasePtr> &input_args) const {
+                                               const std::vector<AbstractBasePtr> &input_args) const {
   auto input_shape = input_args[kIndex0]->GetShape();
   return input_shape->Clone();
 }
 
 TypePtr InplaceAddExtFuncImpl::InferType(const PrimitivePtr &primitive,
-                                   const std::vector<AbstractBasePtr> &input_args) const {
+                                         const std::vector<AbstractBasePtr> &input_args) const {
   auto input_type = input_args[kIndex0]->GetType();
   return input_type;
 }

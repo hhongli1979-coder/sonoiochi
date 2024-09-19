@@ -24,14 +24,15 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr InplaceAddsExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor, const ScalarPtr &other, const ScalarPtr &alpha) {
+tensor::BaseTensorPtr InplaceAddsExtAscendCustomize(const std::shared_ptr<OpRunner> &op,
+                                                    const BaseTensorPtr &input_tensor, const ScalarPtr &other,
+                                                    const ScalarPtr &alpha) {
   MS_LOG(DEBUG) << "Call InplaceAddsExt start";
   OpRunner::InferOpOutput(op, input_tensor, other, alpha);
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor);
   op->set_outputs({input_tensor});
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(
-    [op, input_tensor, other, alpha]() {
+  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, other, alpha]() {
     MS_LOG(DEBUG) << "Run device task InplaceAddsExt start";
     auto device_context = op->device_context();
     // Malloc for input tensors

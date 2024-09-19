@@ -1337,7 +1337,9 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             [[1. 1. 1.]
             [1. 1. 1.]]
         """
-        if other.size == 1:
+        if isinstance(other, (int, float)):
+            return tensor_operator_registry.get("adds_")(self, other, alpha)
+        elif other.size == 1:
             return tensor_operator_registry.get("adds_")(self, other.item(), alpha)
         else:
             return tensor_operator_registry.get("add_")(self, other, alpha)
