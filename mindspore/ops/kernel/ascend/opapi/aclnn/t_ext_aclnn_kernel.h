@@ -15,7 +15,6 @@
  */
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_T_EXT_ACLNN_KERNEL_MOD_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_T_EXT_ACLNN_KERNEL_MOD_H_
-
 #include <vector>
 #include <utility>
 #include "ops/base_operator.h"
@@ -35,6 +34,7 @@ class TExtAscend : public AclnnKernelMod {
 
  private:
   DEFINE_GET_WORKSPACE_FOR_RESIZE()
+
   std::vector<int64_t> dims_vector_;
 };
 }  // namespace kernel
