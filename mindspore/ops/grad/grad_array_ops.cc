@@ -1836,7 +1836,6 @@ REG_BPROP_BUILDER("TExt").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
   return {dout};
 });
 
-
 REG_BPROP_BUILDER("Slice").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto begin = ib->GetInput(kIndex1);

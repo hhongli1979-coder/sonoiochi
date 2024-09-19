@@ -17,6 +17,7 @@ import numpy as np
 import mindspore as ms
 from mindspore import ops
 from mindspore import mint
+from mindspore import context, Tensor
 
 from tests.st.utils import test_utils
 from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
@@ -43,6 +44,11 @@ def t_ext_forward_func(x):
 @test_utils.run_with_cell
 def t_ext_backward_func(x):
     return ops.grad(t_ext_forward_func, (0))(x)
+
+
+@test_utils.run_with_cell
+def t_ext_vmap_func(x):
+    return ms.ops.vmap(t_ext_forward_func, in_axes=0, out_axes=0)(x)
 
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0',
@@ -80,3 +86,21 @@ def test_ops_t_ext_dynamic_shape():
     y = generate_random_input((5, ), np.float32)
 
     TEST_OP(t_ext_forward_func, [[ms.Tensor(x)], [ms.Tensor(y)]], 't_ext', disable_mode=["GRAPH_MODE"])
+
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
+          card_mark='onecard', essential_mark='unessential')
+@pytest.mark.parametrize("mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+def test_ops_t_ext_vmap(mode):
+    """
+    Feature: pyboost function.
+    Description: test function t_ext vmap feature.
+    Expectation: expect correct result.
+    """
+    if mode == ms.GRAPH_MODE:
+        ms.set_context(jit_level='O0')
+    ms.context.set_context(mode=mode)
+    x = generate_random_input((3, 4), np.float32)
+    output = t_ext_vmap_func(Tensor(x))
+    expect = generate_expect_forward_output(x, np.float32)
+    np.testing.assert_allclose(output.asnumpy(), expect)
+    
