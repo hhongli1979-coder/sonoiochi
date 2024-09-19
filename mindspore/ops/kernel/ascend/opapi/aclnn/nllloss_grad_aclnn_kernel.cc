@@ -62,6 +62,6 @@ bool NLLLossGradAclnnKernelMod::Launch(const std::vector<KernelTensor *> &inputs
   return true;
 }
 
-MS_ACLNN_KERNEL_FACTORY_REG(NLLLoss, NLLLossGradAclnnKernelMod);
+MS_ACLNN_KERNEL_FACTORY_REG(NLLLossGrad, NLLLossGradAclnnKernelMod);
 }  // namespace kernel
 }  // namespace mindspore
