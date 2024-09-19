@@ -101,6 +101,5 @@ def test_ops_t_ext_vmap(mode):
     ms.context.set_context(mode=mode)
     x = generate_random_input((3, 4), np.float32)
     output = t_ext_vmap_func(Tensor(x))
-    expect = generate_expect_forward_output(x, np.float32)
+    expect = generate_expect_forward_output(x)
     np.testing.assert_allclose(output.asnumpy(), expect)
-    
