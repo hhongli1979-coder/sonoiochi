@@ -58,6 +58,7 @@ void AscendVmmAdapter::ClearAllMemory() {
       continue;
     }
     auto ret = CALL_ASCEND_API(aclrtUnmapMem, kv.first);
+    MS_LOG(INFO) << "TEST Unmap addr : " << kv.first;
     if (ret != ACL_ERROR_NONE) {
       MS_LOG(ERROR) << "Unmap memory failed.";
     }
@@ -86,9 +87,10 @@ AscendVmmAdapter::~AscendVmmAdapter() { ClearAllMemory(); }
 namespace {
 void MoveBackMappedHandle(std::map<DeviceMemPtr, aclrtDrvMemHandle> *mapped_vmm_handle,
                           std::map<DeviceMemPtr, aclrtDrvMemHandle> *vmm_map,
-                          std::set<aclrtDrvMemHandle> *cached_handle_sets_) {
+                          std::set<aclrtDrvMemHandle> *handle_sets) {
   for (const auto [address, handle] : *mapped_vmm_handle) {
     auto ret = CALL_ASCEND_API(aclrtUnmapMem, address);
+    MS_LOG(INFO) << "TEST Unmap addr : " << address;
     if (ret != ACL_ERROR_NONE) {
       MS_LOG(ERROR) << "Unmap memory failed, address : " << address << ".";
     } else {
@@ -97,7 +99,7 @@ void MoveBackMappedHandle(std::map<DeviceMemPtr, aclrtDrvMemHandle> *mapped_vmm_
         MS_LOG(ERROR) << "Find vmm map address : " << address << " failed.";
       } else {
         iter->second = nullptr;
-        cached_handle_sets_->insert(handle);
+        handle_sets->insert(handle);
       }
     }
   }
@@ -109,7 +111,7 @@ size_t AscendVmmAdapter::MmapDeviceMem(const size_t size, const DeviceMemPtr add
     MS_LOG(EXCEPTION) << "VMM is not supported in dry run mode.";
   }
   MS_EXCEPTION_IF_NULL(addr);
-  MS_LOG(DEBUG) << "VMM MmapDeviceMem size:" << size << ", addr:" << addr
+  MS_LOG(INFO) << "VMM MmapDeviceMem size:" << size << ", addr:" << addr
                 << ", cached_handle_sets_ size : " << cached_handle_sets_.size() << ".";
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
@@ -119,6 +121,8 @@ size_t AscendVmmAdapter::MmapDeviceMem(const size_t size, const DeviceMemPtr add
   if (vmm_start_addr == nullptr) {
     MS_LOG(ERROR) << "Can not find the vmm segment.";
     return 0;
+  } else {
+    MS_LOG(INFO) << "vmm_start_addr : " << vmm_start_addr;
   }
   aclrtPhysicalMemProp prop = {};
   prop.handleType = ACL_MEM_HANDLE_TYPE_NONE;
@@ -134,12 +138,15 @@ size_t AscendVmmAdapter::MmapDeviceMem(const size_t size, const DeviceMemPtr add
 
   std::map<DeviceMemPtr, aclrtDrvMemHandle> mapped_vmm_handle;
   for (size_t i = 0; i < handle_size; ++i) {
+    MS_LOG(INFO) << "i = " << i << ", vmm_start_addr : " << vmm_start_addr;
     auto new_addr = AddressOffset(vmm_start_addr, i * kVmmAlignSize);
+    MS_LOG(INFO) << "new addr : " << new_addr;
     if (iter == vmm_map_.end() || iter->first != new_addr) {
       MS_LOG(ERROR) << "Can not find the vmm segment.";
       return 0;
     }
     if (iter->second != nullptr) {
+      MS_LOG(INFO) << "continue";
       iter++;
       continue;
     }
@@ -155,8 +162,10 @@ size_t AscendVmmAdapter::MmapDeviceMem(const size_t size, const DeviceMemPtr add
         return 0;
       }
 
+      MS_LOG(INFO) << "start aclrtMallocPhysical";
       auto ret = CALL_ASCEND_API(aclrtMallocPhysical, &handle, kVmmAlignSize, &prop, 0);
       if (ret != ACL_ERROR_NONE) {
+        MS_LOG(INFO) << "aclrtMallocPhysical failed.";
         size_t used_handle_size = 0;
         for (const auto &[k, v] : vmm_map_) {
           if (v != nullptr) {
@@ -171,6 +180,7 @@ size_t AscendVmmAdapter::MmapDeviceMem(const size_t size, const DeviceMemPtr add
         MoveBackMappedHandle(&mapped_vmm_handle, &vmm_map_, &cached_handle_sets_);
         return 0;
       } else {
+        MS_LOG(INFO) << "aclrtMallocPhysical success";
         physical_handle_size_++;
         if (physical_handle_size_ * kVmmAlignSize >= max_size) {
           MS_LOG(WARNING) << "Mapped too much memory, physical_handle_size_ : " << physical_handle_size_
@@ -179,7 +189,9 @@ size_t AscendVmmAdapter::MmapDeviceMem(const size_t size, const DeviceMemPtr add
       }
     }
 
+    MS_LOG(INFO) << "start to do map, new addr : " << new_addr;
     auto ret = CALL_ASCEND_API(aclrtMapMem, new_addr, kVmmAlignSize, 0, handle, 0);
+    MS_LOG(INFO) << "TEST aclrtMapMem addr : " << new_addr;
     if (ret != ACL_ERROR_NONE) {
       MS_LOG(ERROR) << "Map memory failed.";
       cached_handle_sets_.insert(handle);
@@ -249,6 +261,7 @@ size_t AscendVmmAdapter::EagerFreeDeviceMem(const DeviceMemPtr addr, const size_
       continue;
     }
     auto ret = CALL_ASCEND_API(aclrtUnmapMem, vmm_start_addr);
+    MS_LOG(INFO) << "TEST Unmap addr : " << vmm_start_addr;
     if (ret != ACL_ERROR_NONE) {
       MS_LOG(ERROR) << "Unmap memory failed.";
       return 0;
