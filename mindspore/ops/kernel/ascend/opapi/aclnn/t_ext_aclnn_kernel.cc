@@ -35,7 +35,7 @@ void TExtAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
   else {
       dims_vector = {0};
   }
-  GetWorkspaceForResize(inputs[kIndex0], dims_vector, outputs[0]->dtype_id(), outputs[kIndex0]);
+  GetWorkspaceForResize(inputs[kIndex0], dims_vector, outputs[kIndex0]);
 }
 
 bool TExtAscend::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
@@ -49,7 +49,7 @@ bool TExtAscend::Launch(const std::vector<KernelTensor *> &inputs, const std::ve
   else {
       dims_vector = {0};
   }
-  RunOp(stream_ptr, workspace, inputs[kIndex0], dims_vector, outputs[0]->dtype_id(), outputs[kIndex0]);
+  RunOp(stream_ptr, workspace, inputs[kIndex0], dims_vector, outputs[kIndex0]);
   return true;
 }
 
