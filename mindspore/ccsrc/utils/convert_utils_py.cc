@@ -370,6 +370,12 @@ static ValueNameToConverterVector value_name_to_converter = {
      tuple_container[0] = value->cast<tensor::MetaTensorPtr>();
      return tuple_container[0];
    }},
+  // Stub TensorNode
+  {stub::TensorNode::kTypeId,
+   [](const ValuePtr &value, const AbstractBasePtr &) -> py::object {
+     auto tensor_node = value->cast<std::shared_ptr<stub::TensorNode>>();
+     return py::cast(tensor_node);
+   }},
   // CSRTensor
   {tensor::CSRTensor::kTypeId,
    [](const ValuePtr &value, const AbstractBasePtr &) -> py::object {
@@ -407,6 +413,13 @@ static ValueNameToConverterVector value_name_to_converter = {
    [](const ValuePtr &value, const AbstractBasePtr &abs) -> py::object {
      auto value_sequeue = value->cast<ValueSequencePtr>();
      return ValueSequenceToPyData(value_sequeue, abs);
+   }},
+  // Stub SequenceNode
+  {stub::SequenceNode::kTypeId,
+   [](const ValuePtr &value, const AbstractBasePtr &) -> py::object {
+     auto seq_node = value->cast<stub::SequenceNodePtr>();
+     MS_EXCEPTION_IF_NULL(seq_node);
+     return seq_node->GetElements();
    }},
   // ValueDictionary
   {ValueDictionary::kTypeId,

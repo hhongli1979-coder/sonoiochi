@@ -309,6 +309,66 @@ std::pair<py::object, StubNodePtr> MakeTopNode(const TypePtr &type) {
   return std::make_pair(ret, top);
 }
 
+StubNodePtr MakeStubNode(const AbstractBasePtr &abs) {
+  MS_EXCEPTION_IF_NULL(abs);
+  const auto &type = abs->GetType();
+  MS_EXCEPTION_IF_NULL(type);
+  const auto &shape = abs->GetShape();
+  MS_EXCEPTION_IF_NULL(shape);
+
+  if (type->isa<TensorType>()) {
+    auto node = std::make_shared<TensorNode>();
+    if (!shape->IsDynamic()) {
+      node->SetAbstract(abs);
+    }
+    return node;
+  } else if (type->isa<Tuple>() || type->isa<List>()) {
+    const auto &seq_abs = abs->cast<abstract::AbstractSequencePtr>();
+    MS_EXCEPTION_IF_NULL(seq_abs);
+    if (seq_abs->dynamic_len()) {
+      MS_LOG(EXCEPTION) << "Can not support dynamic tuple/list type to create a StubNode.";
+    }
+    const auto &elements = seq_abs->elements();
+    auto node = std::make_shared<SequenceNode>(elements.size());
+    node->StubNode::SetAbstract(seq_abs);
+    for (size_t i = 0; i < elements.size(); ++i) {
+      auto elem = MakeStubNode(elements[i]);
+      MS_EXCEPTION_IF_NULL(elem);
+      node->SetElement(i, elem);
+    }
+    return node;
+  } else if (type == kTypeAny) {
+    return std::make_shared<AnyTypeNode>();
+  } else if (type == kTypeNone) {
+    return std::make_shared<NoneTypeNode>();
+  }
+  MS_EXCEPTION(NotSupportError) << "Unsupported stub tensor for type: " << type->ToString();
+}
+
+void FlattenStubNode(const StubNodePtr &node, std::vector<StubNodePtr> *flatten_stub_nodes) {
+  MS_EXCEPTION_IF_NULL(flatten_stub_nodes);
+  if (node->isa<TensorNode>()) {
+    auto tensor = node->cast<std::shared_ptr<TensorNode>>();
+    flatten_stub_nodes->push_back(tensor);
+  } else if (node->isa<SequenceNode>()) {
+    auto seq = node->cast<std::shared_ptr<SequenceNode>>();
+    MS_EXCEPTION_IF_NULL(seq);
+    auto &elements = seq->Elements();
+    if (elements.empty()) {
+      return;
+    }
+    for (size_t i = 0; i < elements.size(); ++i) {
+      FlattenStubNode(elements[i], flatten_stub_nodes);
+    }
+  } else if (node->isa<AnyTypeNode>()) {
+    auto tensor = node->cast<std::shared_ptr<AnyTypeNode>>();
+    flatten_stub_nodes->push_back(tensor);
+  } else {
+    auto tensor = node->cast<std::shared_ptr<NoneTypeNode>>();
+    flatten_stub_nodes->push_back(tensor);
+  }
+}
+
 void RegStubNodes(const py::module *m) {
   (void)py::class_<StubNode, std::shared_ptr<StubNode>>(*m, "StubNode");
   (void)py::class_<TensorNode, StubNode, std::shared_ptr<TensorNode>>(*m, "TensorNode")

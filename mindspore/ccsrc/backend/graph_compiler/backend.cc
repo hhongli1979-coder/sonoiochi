@@ -61,6 +61,7 @@
 #include "runtime/device/device_address_utils.h"
 #include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
 #include "runtime/pipeline/pipeline.h"
+#include "include/common/utils/stub_tensor.h"
 
 namespace mindspore {
 namespace compile {
@@ -405,6 +406,17 @@ void CreateKernelTensor(const BaseRef &arg) {
     for (const auto &value : sequence_value) {
       CreateKernelTensor(value);
     }
+  } else if (utils::isa<stub::TensorNode>(arg)) {
+    auto tensor_stub = utils::cast<std::shared_ptr<stub::TensorNode>>(arg);
+    MS_EXCEPTION_IF_NULL(tensor_stub);
+    auto value = tensor_stub->WaitValue();
+    MS_EXCEPTION_IF_NULL(value);
+    auto tensor = value->cast<tensor::BaseTensorPtr>();
+    MS_EXCEPTION_IF_NULL(tensor);
+    auto device_address = std::static_pointer_cast<device::DeviceAddress>(tensor->device_address());
+    if (device_address != nullptr) {
+      runtime::DeviceAddressUtils::CreateKernelTensor(device_address, tensor);
+    }
   } else {
     MS_LOG(DEBUG) << "Only tensor need create KernelTensor";
   }
@@ -493,6 +505,26 @@ void MindRTBackend::RunGraphByActors(const ActorInfo &actor_info, const GraphCom
   auto actor_set = runtime::GraphScheduler::GetInstance().Fetch(actor_info);
   if (actor_set == nullptr) {
     actor_set = RealCompileGraphBeforeRunActor(graph_compiler_info, args, no_multi_graph);
+  }
+  MS_EXCEPTION_IF_NULL(actor_set);
+
+  static bool enable_pynative_graph_pipeline = common::IsEnableRuntimeConfig(common::kRuntimePyNativeAndGraphPipeline);
+  bool is_pynative_bprop_graph = root_graph_->has_flag(kFlagIsPynativeBpropGraph);
+  if (enable_pynative_graph_pipeline && !is_pynative_bprop_graph) {
+    if (outputs->size() != 1) {
+      MS_LOG(EXCEPTION) << "Invalid outputs number of graph: " << actor_info
+                        << ", expected: 1, but got: " << outputs->size();
+    }
+    if (!utils::isa<stub::StubNodePtr>((*outputs)[0])) {
+      MS_LOG(EXCEPTION) << "Invalid output element, expected a StubNode, but got: " << (*outputs)[0].ToString();
+    }
+    auto stub_output = utils::cast<stub::StubNodePtr>((*outputs)[0]);
+    MS_EXCEPTION_IF_NULL(stub_output);
+    std::shared_ptr<std::vector<stub::StubNodePtr>> flatten_stub_nodes =
+      std::make_shared<std::vector<stub::StubNodePtr>>();
+    stub::FlattenStubNode(stub_output, flatten_stub_nodes.get());
+
+    actor_set->output_actor_->SetStubOutput(flatten_stub_nodes);
   }
 
   if (root_graph_->has_flag(kFlagIsPynativeBpropGraph)) {

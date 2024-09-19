@@ -31,6 +31,7 @@
 #include "runtime/hardware/device_context.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
+#include "include/common/utils/stub_tensor.h"
 #include "ir/tensor.h"
 
 namespace mindspore {
@@ -81,6 +82,15 @@ class OutputActor : public AbstractActor {
     current_count_ = 0;
   }
 
+  void SetStubOutput(const std::shared_ptr<std::vector<stub::StubNodePtr>> &flatten_stub_nodes) {
+    MS_EXCEPTION_IF_NULL(flatten_stub_nodes);
+    if (outputs_num_ != flatten_stub_nodes->size()) {
+      MS_LOG(EXCEPTION) << "Invalid flatten stub nodes number, expected: " << outputs_num_
+                        << ", but got: " << flatten_stub_nodes->size();
+    }
+    flatten_stub_nodes_ = flatten_stub_nodes;
+  }
+
  protected:
   void Init() override;
 
@@ -113,6 +123,8 @@ class OutputActor : public AbstractActor {
   size_t current_outputs_num_;
 
   std::map<KernelWithIndex, DeviceTensorPtr> output_node_to_tensor_device_address_;
+
+  std::shared_ptr<std::vector<stub::StubNodePtr>> flatten_stub_nodes_{nullptr};
 };
 
 using OutputActorPtr = std::shared_ptr<OutputActor>;

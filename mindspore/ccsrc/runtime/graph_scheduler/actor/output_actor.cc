@@ -179,9 +179,21 @@ void OutputActor::RunOpControl(AID *const, OpContext<DeviceTensor> *const contex
         MS_EXCEPTION_IF_NULL(value);
         if (value->isa<tensor::Tensor>()) {
           outputs_[device_tensor_store_key.first] = value->cast<tensor::TensorPtr>();
+          if (flatten_stub_nodes_) {
+            const auto &stub_node = flatten_stub_nodes_->at(device_tensor_store_key.first);
+            MS_EXCEPTION_IF_NULL(stub_node);
+            // outputs_[device_tensor_store_key.first]->set_need_pipeline_sync(true);
+            stub_node->SetValue(outputs_[device_tensor_store_key.first]);
+          }
           continue;
         } else if (value->isa<Scalar>()) {
           outputs_[device_tensor_store_key.first] = ScalarToTensor(value->cast<ScalarPtr>());
+          // if (flatten_stub_nodes_) {
+          //   const auto &stub_node = flatten_stub_nodes_->at(device_tensor_store_key.first);
+          //   MS_EXCEPTION_IF_NULL(stub_node);
+          //   outputs_[device_tensor_store_key.first]->set_need_pipeline_sync(true);
+          //   stub_node->SetValue(outputs_[device_tensor_store_key.first]);
+          // }
           continue;
         } else {
           MS_LOG(DEBUG) << "Output value node:" << device_tensor_store_key.second->DebugString();
@@ -191,6 +203,12 @@ void OutputActor::RunOpControl(AID *const, OpContext<DeviceTensor> *const contex
         CreateOutputTensor(device_tensor_store_key.second, 0, device_tensor_store_key.first, context);
       if (outputs_[device_tensor_store_key.first] == nullptr) {
         SET_OPCONTEXT_FAIL_RET_WITH_ERROR(*context, "Create output tensor failed.");
+      }
+      if (flatten_stub_nodes_) {
+        const auto &stub_node = flatten_stub_nodes_->at(device_tensor_store_key.first);
+        MS_EXCEPTION_IF_NULL(stub_node);
+        outputs_[device_tensor_store_key.first]->set_need_pipeline_sync(true);
+        stub_node->SetValue(outputs_[device_tensor_store_key.first]);
       }
       output_nodes_[device_tensor_store_key.first] = {device_tensor_store_key.second, 0};
       const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(device_tensor_store_key.second, 0, false);
@@ -254,6 +272,12 @@ void OutputActor::RunOpData(OpData<DeviceTensor> *const input_data, OpContext<De
   }
   tensor->set_need_release_device_mem(true);
   outputs_[output_position] = tensor;
+  if (flatten_stub_nodes_) {
+    const auto &stub_node = flatten_stub_nodes_->at(output_position);
+    MS_EXCEPTION_IF_NULL(stub_node);
+    tensor->set_need_pipeline_sync(true);
+    stub_node->SetValue(tensor);
+  }
   current_outputs_num_++;
 }
 
@@ -310,6 +334,20 @@ TensorPtr OutputActor::CreateOutputTensor(const AnfNodePtr &output_node, size_t 
   if (abstract != nullptr && abstract->isa<abstract::AbstractMapTensor>()) {
     return AnfAlgo::CreateMapTensor(output_node, output_index);
   }
+
+  if (flatten_stub_nodes_ && is_dynamic_shape_output) {
+    const auto &clone_abs = abstract->Clone();
+    MS_EXCEPTION_IF_NULL(clone_abs);
+    clone_abs->set_shape(output_kernel_tensor->GetShape()->Clone());
+
+    const auto &stub_node = flatten_stub_nodes_->at(output_position);
+    MS_EXCEPTION_IF_NULL(stub_node);
+    if (!stub_node->SetAbstract(clone_abs)) {
+      MS_LOG(EXCEPTION) << "Set abstract for stub node failed, output position: " << output_position
+                        << ", output node: " << output_node->fullname_with_scope();
+    }
+  }
+
   // Create host tensor, the output tensor should use the infer type, it will be handed correctly by tensor data sync
   // when infer type is not equal to device type.
   auto type_id = common::AnfAlgo::GetOutputInferDataType(output_node, output_index);
@@ -444,6 +482,10 @@ void OutputActor::UpdateOutputDeviceAddress() {
   output_nodes_.resize(outputs_num_);
   output_device_tensors_.clear();
   output_device_tensors_.resize(outputs_num_);
+  if (flatten_stub_nodes_) {
+    flatten_stub_nodes_->clear();
+    flatten_stub_nodes_ = nullptr;
+  }
 }
 }  // namespace runtime
 }  // namespace mindspore

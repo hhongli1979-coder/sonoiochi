@@ -42,6 +42,8 @@
 #include "runtime/device/multi_stream_controller.h"
 #include "runtime/graph_scheduler/graph_compiler.h"
 #include "runtime/pynative/graph_adapter.h"
+#include "runtime/pipeline/task/run_graph_task.h"
+#include "runtime/pipeline/pipeline.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "utils/log_adapter.h"
 #include "utils/llm_manager.h"
@@ -57,6 +59,7 @@
 
 #include "include/common/utils/compile_cache_context.h"
 #include "include/common/debug/common.h"
+#include "include/common/utils/stub_tensor.h"
 
 namespace mindspore {
 namespace compile {
@@ -1467,6 +1470,12 @@ void MindRTBackendBase::ConstructOutputs(runtime::ActorSet *actor_set, VectorRef
     if (!is_embedding_cache_server) {
       actor_set->output_actor_->UpdateOutputDeviceAddress();
     }
+    static bool enable_pynative_graph_pipeline =
+      common::IsEnableRuntimeConfig(common::kRuntimePyNativeAndGraphPipeline);
+    bool is_pynative_bprop_graph = root_graph->has_flag(kFlagIsPynativeBpropGraph);
+    if (enable_pynative_graph_pipeline && !is_pynative_bprop_graph) {
+      return;
+    }
 
     // Fetch outputs.
     auto &output_tensors = actor_set->output_actor_->outputs();
@@ -1490,6 +1499,15 @@ void MindRTBackendBase::ContiguousArgs(const VectorRef &args, const GraphCompile
       auto value = utils::cast<tensor::BaseTensorPtr>(arg);
       runtime::DeviceAddressUtils::ConvertContiguousTensorSync(value);
       runtime::DeviceAddressUtils::CreateKernelTensor(value);
+    } else if (utils::isa<stub::TensorNode>(arg)) {
+      auto tensor_stub = utils::cast<std::shared_ptr<stub::TensorNode>>(arg);
+      MS_EXCEPTION_IF_NULL(tensor_stub);
+      auto value = tensor_stub->WaitValue();
+      MS_EXCEPTION_IF_NULL(value);
+      auto tensor = value->cast<tensor::BaseTensorPtr>();
+      MS_EXCEPTION_IF_NULL(tensor);
+      runtime::DeviceAddressUtils::ConvertContiguousTensorSync(tensor);
+      runtime::DeviceAddressUtils::CreateKernelTensor(tensor);
     } else if (utils::isa<ValuePtr>(arg)) {
       auto value = utils::cast<ValuePtr>(arg);
       MS_EXCEPTION_IF_NULL(value);
@@ -1545,6 +1563,42 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
   }
   MS_EXCEPTION_IF_NULL(graph_iter->second);
   const auto &graph_compiler_info = *(graph_iter->second);
+
+  static bool enable_pynative_graph_pipeline = common::IsEnableRuntimeConfig(common::kRuntimePyNativeAndGraphPipeline);
+  bool enable_run_graph_by_single_op =
+    std::any_of(graph_compiler_info.graphs_.begin(), graph_compiler_info.graphs_.end(),
+                [](const KernelGraphPtr &graph) { return graph->has_flag(kFlagEnableRunGraphBySingleOp); });
+  bool is_pynative_bprop_graph = root_graph_->has_flag(kFlagIsPynativeBpropGraph);
+
+  if (enable_pynative_graph_pipeline && !enable_run_graph_by_single_op && !is_pynative_bprop_graph) {
+    // 1. Construct stub output.
+    MS_EXCEPTION_IF_NULL(root_graph_);
+    const auto output_node = root_graph_->output();
+    MS_EXCEPTION_IF_NULL(output_node);
+    auto stub_output = stub::MakeStubNode(output_node->abstract());
+    MS_EXCEPTION_IF_NULL(stub_output);
+    outputs->push_back(stub_output);
+
+    // 2. Async run graph.
+    auto run_graph_task = std::make_shared<runtime::RunGraphTask>([=, &graph_compiler_info]() {
+      // For pynative and graph mix execution.
+      WaitTaskFinish();
+      WaitMultiStream(graph_compiler_info);
+
+      // Run in the pynative mode.
+      // There will be more than one kernel graph in heterogeneous scenario in a jit of PyNative Mode.
+      if (ms_execution_mode_ == kPynativeMode && !pynative::GraphAdapter::IsPynativeGeGraphSink(root_graph_)) {
+        // The tensor needs to be converted to contiguous before being given to the actors.
+        // After the view feature is supported in the graph mode, the following code will be deleted.
+        ContiguousArgs(args, graph_compiler_info);
+        VectorRef output({stub_output});
+        RunGraphByCondition(actor_info, graph_compiler_info, args, &output);
+      }
+    });
+    runtime::Pipeline::Get().frontend_stage()->Push(run_graph_task);
+    return;
+  }
+
   // For pynative and graph mix execution.
   WaitTaskFinish();
   WaitMultiStream(graph_compiler_info);

@@ -43,7 +43,10 @@ bool IsValidRunArg(const py::object &obj, bool enable_tuple_broaden) {
     }
     return !GraphUtils::IsConst(obj);
   }
-  // If the container input is empty and not variable length, graph treat it as constant, it should be erased in inputs.
+  if (py::isinstance<stub::TensorNode>(obj)) {
+    return true;
+  }
+  // If the container input is empty and not variable length, graph treat it as constant, it should be erased in
   if (!GraphUtils::IsDynamicLength(obj) && GraphUtils::IsEmptyContainer(obj)) {
     return false;
   }
@@ -90,9 +93,28 @@ py::tuple MergeAllArgments(PyObject *args, PyObject *kwargs) {
 }
 
 py::tuple EliminateStubTensor(const py::tuple &args) {
+  static bool enable_pynative_graph_pipeline = common::IsEnableRuntimeConfig(common::kRuntimePyNativeAndGraphPipeline);
   py::tuple new_args = py::reinterpret_steal<py::tuple>(PyTuple_New(args.size()));
   for (size_t idx = 0; idx < args.size(); idx++) {
-    new_args[idx] = IsStubTensor(args[idx]) ? python_adapter::CallPyObjMethod(args[idx], "stub_sync") : args[idx];
+    if (!enable_pynative_graph_pipeline) {
+      new_args[idx] = IsStubTensor(args[idx]) ? python_adapter::CallPyObjMethod(args[idx], "stub_sync") : args[idx];
+    } else {
+      if (IsStubTensor(args[idx])) {
+        auto py_stub = py::getattr(args[idx], stub::PY_ATTR_STUB);
+        auto stub = py_stub.cast<stub::StubNodePtr>();
+        if (stub == nullptr) {
+          auto tensor = py::getattr(args[idx], stub::PY_ATTR_TENSOR);
+          MS_EXCEPTION_IF_NULL(tensor);
+          new_args[idx] = tensor;
+        } else {
+          new_args[idx] = py_stub;
+        }
+      } else if (py::isinstance<py::tuple>(args[idx])) {
+        new_args[idx] = EliminateStubTensor(args[idx]);
+      } else {
+        new_args[idx] = args[idx];
+      }
+    }
   }
   return new_args;
 }
