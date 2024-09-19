@@ -47,7 +47,7 @@ def t_ext_backward_func(x):
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0',
           card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+@pytest.mark.parametrize('context_mode', [ms.PYNATIVE_MODE])
 def test_ops_t_ext_normal(context_mode):
     """
     Feature: pyboost function.

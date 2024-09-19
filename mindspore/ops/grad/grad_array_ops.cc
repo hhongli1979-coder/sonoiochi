@@ -1827,15 +1827,9 @@ REG_BPROP_BUILDER("Transpose").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
   return {ib->Transpose(dout, res_perm), ib->OutZeros(perm)};
 });
 
-REG_BPROP_BUILDER("TExt").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("TExt").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
   auto dout = ib->GetInput(kIndex2);
-  auto x_shape = ib->GetInput(kIndex0)->shape();
-  if(x_shape.size()==2){
-    ShapeVector res_perm = {1, 0};
-    return {ib->Transpose(dout, res_perm)};
-  }
-  ShapeVector res_perm = {0};
-  return {ib->Transpose(dout, res_perm)};
+  return {dout};
 });
 
 
