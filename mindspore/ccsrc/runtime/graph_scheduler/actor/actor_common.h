@@ -489,6 +489,8 @@ bool is_embedding_cache_server();
 
 std::string GetActorIdByKernel(const AnfNodePtr &node);
 std::string GenerateActorIdByKernel(const AnfNodePtr &node);
+
+bool IsInferPhase(const std::string &phase);
 }  // namespace runtime
 }  // namespace mindspore
 
