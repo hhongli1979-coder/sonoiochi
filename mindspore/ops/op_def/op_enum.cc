@@ -100,6 +100,13 @@ StrToEnumMap StrToReductionMap = {{"SUM", Reduction::REDUCTION_SUM},
                                   {"UPDATE", Reduction::UPDATE}};
 REG_STRING_TO_ENUM_COMMON(reduction, StrToReductionMap)
 
+// Reduce
+StrToEnumMap StrToReduceMap = {{"NONE", Reduce::REDUCE_NONE},
+                               {"ADD", Reduce::ADD},
+                               {"MULTIPLY", Reduce::MULTIPLY},
+                               {"UPDATE", Reduce::REDUCE_UPDATE}};
+REG_STRING_TO_ENUM_SPECIAL(reduce, StrToReduceMap)
+
 // Activation
 StrToEnumMap StrToActivationMap = {{"NO_ACTIVATION", ActivationType::NO_ACTIVATION},
                                    {"RELU", ActivationType::RELU},
@@ -183,6 +190,20 @@ REG_STRING_TO_ENUM_COMMON(fas_input_layout_mode, StrToEnumMap{{"BSH", FASInputLa
                                                               {"TND", FASInputLayoutMode::TND},
                                                               {"NSD", FASInputLayoutMode::NSD},
                                                               {"SH", FASInputLayoutMode::SH}})
+
+// DriverName
+REG_STRING_TO_ENUM_COMMON(driver_name, StrToEnumMap{{"GELS", DriverName::GELS},
+                                                    {"GELSY", DriverName::GELSY},
+                                                    {"GELSD", DriverName::GELSD},
+                                                    {"GELSS", DriverName::GELSS}})
+// ErrorMode
+REG_STRING_TO_ENUM_SPECIAL(error_mode, StrToEnumMap{{"CYCLE", ErrorMode::CYCLE}, {"SPECIFIC", ErrorMode::SPECIFIC}});
+
+// FlipMode
+REG_STRING_TO_ENUM_SPECIAL(flip_mode, StrToEnumMap{{"BITFLIP", FlipMode::BITFLIP},
+                                                   {"BITFLIP_DESIGNED", FlipMode::BITFLIP_DESIGNED},
+                                                   {"MULTIPLY", FlipMode::MULTIPLY},
+                                                   {"MULTIPLY_MAX", FlipMode::MULTIPLY_MAX}});
 }  // namespace
 
 int64_t StringToEnumImpl(const std::string &op_name, const std::string &arg_name, const std::string &enum_string) {

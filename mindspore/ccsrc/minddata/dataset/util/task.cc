@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -129,6 +129,11 @@ Status Task::GetTaskErrorIfAny() const {
 Task::Task(const std::string &myName, const std::function<Status()> &f, int32_t operator_id)
     : my_name_(myName),
       operator_id_(operator_id),
+#if defined(_WIN32) || defined(_WIN64)
+      process_id_(GetCurrentProcessId()),
+#else
+      process_id_(getpid()),
+#endif
       thread_id_(-1),
       rc_(Status::OK()),
       fnc_obj_(f),
@@ -137,11 +142,6 @@ Task::Task(const std::string &myName, const std::function<Status()> &f, int32_t 
       running_(false),
       caught_severe_exception_(false),
       native_handle_(0) {
-#if defined(_WIN32) || defined(_WIN64)
-  process_id_ = GetCurrentProcessId();
-#else
-  process_id_ = getpid();
-#endif
   IntrpResource::ResetIntrpState();
   wp_.ResetIntrpState();
   wp_.Clear();
@@ -195,11 +195,12 @@ Status Task::Join(WaitFlag blocking) {
           }
           interrupt_svc->InterruptAll();
 #ifdef WITH_BACKEND
+          const int kMaxWaitTimes = 5;
           if (device_target == kAscendDevice) {
             // Because hostPush hung in DataQueueOp, wait 5 seconds and destroy the tdt
-            if (wait_times > 5 && my_name_.find("DataQueueOp") != std::string::npos) {
-              MS_LOG(WARNING) << "Wait " << wait_times << " seconds, "
-                              << "the task: " << my_name_ << " will be destroyed by TdtHostDestory.";
+            if (wait_times > kMaxWaitTimes && my_name_.find("DataQueueOp") != std::string::npos) {
+              MS_LOG(WARNING) << "Wait " << wait_times << " seconds, the task: " << my_name_
+                              << " will be destroyed by TdtHostDestory.";
               if (device::DataQueueMgr::DestoryTdtHandle()) {
                 MS_LOG(INFO) << "Destroy tdt channel success.";
               } else {
@@ -213,6 +214,18 @@ Status Task::Join(WaitFlag blocking) {
                                 << " is not responding. Maybe it has been destroyed. Stop the task.";
                 break;
               }
+            }
+          }
+
+          // Because ReceiveBridgeOp maybe hung by MsgRcv from SendBridgeOp
+          if (wait_times > kMaxWaitTimes && my_name_.find("ReceiveBridgeOp") != std::string::npos) {
+            MS_LOG(WARNING) << "Wait " << wait_times << " seconds, the task: " << my_name_ << ".";
+
+            // just wait 30 seconds
+            if (wait_times > kWaitInterruptTaskTime) {
+              MS_LOG(WARNING) << "Task: " << my_name_ << " Thread ID " << ss.str()
+                              << " is not responding. Break the interrupt.";
+              break;
             }
           }
 #endif
@@ -237,7 +250,7 @@ TaskGroup *Task::MyTaskGroup() { return task_group_; }
 
 void Task::set_task_group(TaskGroup *vg) { task_group_ = vg; }
 
-Task::~Task() { task_group_ = nullptr; }
+Task::~Task() { ReleaseTaskGroup(); }
 
 Status Task::OverrideInterruptRc(const Status &rc) {
   if (rc == StatusCode::kMDInterrupted && this_thread::is_master_thread()) {

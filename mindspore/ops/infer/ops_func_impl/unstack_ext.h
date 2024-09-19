@@ -18,7 +18,7 @@
 #define MINDSPORE_CORE_OPS_OP_FUNC_IMPL_UNSTACK_EXT_H
 
 #include <vector>
-#include "mindspore/core/ops/ops_func_impl/op_func_impl.h"
+#include "ops/ops_func_impl/op_func_impl.h"
 #include "mindapi/base/macros.h"
 
 namespace mindspore {
@@ -31,6 +31,7 @@ class OPS_API UnstackExtFuncImpl : public OpFuncImpl {
   BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
   TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
 };
+class OPS_API UnstackExtViewFuncImpl : public UnstackExtFuncImpl {};
 }  // namespace ops
 }  // namespace mindspore
 

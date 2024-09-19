@@ -36,13 +36,25 @@ const size_t kReshapeShapeIndex = 2;
 const size_t kStridedSliceBeginIndex = 2;
 const size_t kStridedSliceEndIndex = 3;
 const size_t kStridedSliceStrideIndex = 4;
-const size_t kTransposeDim = 4;
+const size_t k4DTransposeDim = 4;
+const size_t k5DTransposeDim = 5;
+const size_t k6DTransposeDim = 6;
 const size_t kEpIndexFromLeft = 2;
 const size_t kMinInputDimNum = 3;
 const size_t kMpIndexFromRight = 2;
 const size_t kEpIndexFromRight = 3;
+const size_t kBiasAddRightIndex = 2;
 
-const std::vector<int64_t> kTransposePerm = {2, 1, 0, 3};
+std::vector<int64_t> GetTransposePerm(size_t dim) {
+  if (dim == k4DTransposeDim) {
+    return {2, 1, 0, 3};
+  } else if (dim == k5DTransposeDim) {
+    return {3, 1, 2, 0, 4};
+  } else if (dim == k6DTransposeDim) {
+    return {4, 1, 2, 3, 0, 5};
+  }
+  return {};
+}
 
 CNodePtr CreateReshapeNode(const FuncGraphPtr &graph, const AnfNodePtr &input_node,
                            const std::vector<int64_t> &target_shape) {
@@ -127,6 +139,7 @@ struct AllReduceSliceToReduceScatterParams {
 
   size_t expert_parallel{1};
   size_t model_parallel{1};
+  size_t bias_add_replace_index{1};
 
   AllReduceSliceToReduceScatterParams(const FuncGraphManagerPtr &m, const FuncGraphPtr &g) : manager(m), graph(g) {}
 };
@@ -167,7 +180,6 @@ std::vector<Shape> GetBatchMatMulStrategy(const AnfNodePtr &node) {
 
   auto transpose_a_value = transpose_a_value_node->value();
   auto transpose_b_value = transpose_b_value_node->value();
-
   if (transpose_a_value == nullptr || transpose_b_value == nullptr) {
     return {};
   }
@@ -199,8 +211,7 @@ std::vector<Shape> GetBatchMatMulStrategy(const AnfNodePtr &node) {
   return origin_strategy;
 }
 
-bool CheckBatchMatmulAndStridedSliceStrategy(const std::vector<Shape> &bmm_input_strategy,
-                                             const std::vector<Shape> &stridedslice_input_strategy) {
+bool CheckBatchMatmulStrategy(const std::vector<Shape> &bmm_input_strategy) {
   if (bmm_input_strategy.size() < kBatchMatMulStrategyNum) {
     return false;
   }
@@ -230,11 +241,24 @@ bool CheckBatchMatmulAndStridedSliceStrategy(const std::vector<Shape> &bmm_input
     return false;
   }
 
+  return true;
+}
+
+bool CheckBatchMatmulAndStridedSliceStrategy(const std::vector<Shape> &bmm_input_strategy,
+                                             const std::vector<Shape> &stridedslice_input_strategy) {
+  // (x, ep, 1, mp) * (ep, mp, 1)
+  if (!CheckBatchMatmulStrategy(bmm_input_strategy)) {
+    return false;
+  }
+
   if (stridedslice_input_strategy.empty()) {
     return false;
   }
 
-  // (ep, 1, mp, 1)
+  auto &bmm_input1_strategy = bmm_input_strategy.at(0);
+  auto input1_mp = bmm_input1_strategy[bmm_input1_strategy.size() - 1];
+  auto input1_ep = bmm_input1_strategy[bmm_input1_strategy.size() - kEpIndexFromRight];
+  // (ep, 1, mp, 1) or (1, ep, mp, 1)
   auto &stridedslice_input1_strategy = stridedslice_input_strategy.at(0);
   if (stridedslice_input1_strategy.size() < kEpIndexFromRight + 1) {
     return false;
@@ -242,12 +266,16 @@ bool CheckBatchMatmulAndStridedSliceStrategy(const std::vector<Shape> &bmm_input
 
   auto ss_no_split1 = stridedslice_input1_strategy[stridedslice_input1_strategy.size() - 1];
   auto ss_mp = stridedslice_input1_strategy[stridedslice_input1_strategy.size() - kMpIndexFromRight];
-  auto ss_no_split2 = stridedslice_input1_strategy[stridedslice_input1_strategy.size() - kEpIndexFromRight];
-  auto ss_ep = stridedslice_input1_strategy[stridedslice_input1_strategy.size() - kEpIndexFromRight - 1];
-
-  if (ss_mp != input1_mp || ss_ep != input1_ep || ss_no_split1 != 1 || ss_no_split2 != 1) {
+  auto ss_ep1 = stridedslice_input1_strategy[stridedslice_input1_strategy.size() - kEpIndexFromRight];
+  auto ss_ep2 = stridedslice_input1_strategy[stridedslice_input1_strategy.size() - kEpIndexFromRight - 1];
+  if (ss_mp != input1_mp || ss_no_split1 != 1) {
     return false;
   }
+
+  if (ss_ep1 != input1_ep && ss_ep2 != input1_ep) {
+    return false;
+  }
+
   return true;
 }
 
@@ -260,14 +288,40 @@ bool CheckCase1Strategy(const AllReduceSliceToReduceScatterParams &params) {
   return true;
 }
 
+size_t GetReshapeDim(const CNodePtr &reshape_cnode) {
+  auto default_dim = k4DTransposeDim;
+  if (reshape_cnode == nullptr) {
+    return default_dim;
+  }
+
+  auto shape_node = reshape_cnode->input(kReshapeShapeIndex);
+  if (shape_node == nullptr) {
+    return default_dim;
+  }
+
+  auto shape_value_node = shape_node->cast<ValueNodePtr>();
+  if (shape_value_node == nullptr) {
+    return default_dim;
+  }
+
+  auto shape_index_value = shape_value_node->value();
+  if (shape_index_value == nullptr) {
+    return default_dim;
+  }
+
+  auto shape_vector = GetValue<std::vector<int64_t>>(shape_index_value);
+  if (shape_vector.size() < k4DTransposeDim) {
+    return default_dim;
+  }
+
+  return shape_vector.size();
+}
+
 // case1:
 // BatchMatMul -> AllReduce （-> Reshape）-> StridedSlice change to
 // BatchMatMul -> Reshape -> Transpose -> ReduceScatter -> Transpose
 void AllReduceSliceToReduceScatterCase1(const AllReduceSliceToReduceScatterParams &params) {
-  if (!CheckCase1Strategy(params)) {
-    return;
-  }
-
+  auto transpose_dim = k4DTransposeDim;
   auto current_node = params.batch_matmul;
   if (params.reshape != nullptr) {
     auto origin_reshape_cnode = params.reshape->cast<CNodePtr>();
@@ -276,14 +330,16 @@ void AllReduceSliceToReduceScatterCase1(const AllReduceSliceToReduceScatterParam
     }
     current_node =
       CreateReshapeNode(params.graph, params.batch_matmul, origin_reshape_cnode->input(kReshapeShapeIndex));
+    transpose_dim = GetReshapeDim(origin_reshape_cnode);
   }
 
-  auto transpose_out = CreateTransposeNode(params.graph, current_node, kTransposePerm);
+  auto perm = GetTransposePerm(transpose_dim);
+  auto transpose_out = CreateTransposeNode(params.graph, current_node, perm);
   auto reduce_scatter_node = CreateReduceScatterNode(params.graph, transpose_out, params.allreduce);
   if (reduce_scatter_node == nullptr) {
     return;
   }
-  auto transpose_in = CreateTransposeNode(params.graph, reduce_scatter_node, kTransposePerm);
+  auto transpose_in = CreateTransposeNode(params.graph, reduce_scatter_node, perm);
   params.manager->Replace(params.anchor, transpose_in);
 }
 
@@ -343,7 +399,7 @@ bool CheckCase2Strategy(const AllReduceSliceToReduceScatterParams &params) {
   return true;
 }
 
-std::vector<int64_t> GetShapeFromStridedSliceNode(const AnfNodePtr stridedslice) {
+std::vector<int64_t> GetShapeFromStridedSliceNode(const AnfNodePtr &stridedslice) {
   std::vector<int64_t> target_shape{};
   if (stridedslice == nullptr) {
     return target_shape;
@@ -390,27 +446,34 @@ std::vector<int64_t> GetShapeFromStridedSliceNode(const AnfNodePtr stridedslice)
   return end_vector;
 }
 
-std::vector<int64_t> GetTargetShapeFromStridedSlice(const AllReduceSliceToReduceScatterParams &params) {
+std::vector<int64_t> GetCase2TargetShapeFromStridedSlice(const AllReduceSliceToReduceScatterParams &params) {
   std::vector<int64_t> target_shape{};
+  if (params.stridedslice == nullptr) {
+    return target_shape;
+  }
   auto origin_shape = GetShapeFromStridedSliceNode(params.stridedslice);
-
-  if (origin_shape.size() <= kMpIndexFromRight || origin_shape.size() > kTransposeDim) {
+  if (origin_shape.size() <= kMpIndexFromRight) {
     return target_shape;
   }
 
   size_t reshape_dim = origin_shape.size() - kMpIndexFromRight;
   auto expert_parallel = params.expert_parallel;
   auto group_size = params.model_parallel;
-  if (expert_parallel < 1 || group_size == 0 || origin_shape[reshape_dim] % expert_parallel != 0) {
+  if (expert_parallel < 1 || group_size == 0 || LongToSize(origin_shape[reshape_dim]) % expert_parallel != 0) {
     return target_shape;
   }
 
-  size_t pad_dim = kTransposeDim - origin_shape.size();
-  for (size_t i = 0; i < pad_dim; ++i) {
-    target_shape.push_back(1);
+  size_t pad_dim = 0;
+  size_t final_dim = origin_shape.size();
+  if (origin_shape.size() < k4DTransposeDim) {
+    pad_dim = k4DTransposeDim - origin_shape.size();
+    for (size_t i = 0; i < pad_dim; ++i) {
+      target_shape.push_back(1);
+    }
+    final_dim = k4DTransposeDim;
   }
 
-  for (size_t i = pad_dim; i < kTransposeDim; ++i) {
+  for (size_t i = pad_dim; i < final_dim; ++i) {
     auto origin_shape_idx = i - pad_dim;
     if (origin_shape_idx == reshape_dim - 1) {
       target_shape.push_back(origin_shape[origin_shape_idx] * expert_parallel);
@@ -424,12 +487,6 @@ std::vector<int64_t> GetTargetShapeFromStridedSlice(const AllReduceSliceToReduce
   return target_shape;
 }
 
-std::vector<int64_t> GetTargetShapeForReshape(const AllReduceSliceToReduceScatterParams &params) {
-  if (params.stridedslice != nullptr) {
-    return GetTargetShapeFromStridedSlice(params);
-  }
-  return {};
-}
 // case2:
 // BatchMatMul -> AllReduce (-> Reshape) -> StridedSlice (-> Reshape) -> BiasAdd -> Reshape ->
 // AlltoAll（-> AlltoAll -> Reshape）change to BatchMatMul -> Reshape -> Transpose -> ReduceScatter -> Transpose ->
@@ -444,18 +501,19 @@ void AllReduceSliceToReduceScatterCase2(const AllReduceSliceToReduceScatterParam
     return;
   }
 
-  auto target_shape = GetTargetShapeForReshape(params);
-  if (target_shape.size() != kTransposeDim) {
+  auto target_shape = GetCase2TargetShapeFromStridedSlice(params);
+  if (target_shape.size() != k4DTransposeDim) {
     return;
   }
+  auto perm = GetTransposePerm(target_shape.size());
   auto reshape_node = CreateReshapeNode(params.graph, params.batch_matmul, target_shape);
-  auto transpose_out = CreateTransposeNode(params.graph, reshape_node, kTransposePerm);
+  auto transpose_out = CreateTransposeNode(params.graph, reshape_node, perm);
   auto reduce_scatter_node = CreateReduceScatterNode(params.graph, transpose_out, params.allreduce);
   if (reduce_scatter_node == nullptr) {
     return;
   }
 
-  auto transpose_in = CreateTransposeNode(params.graph, reduce_scatter_node, kTransposePerm);
+  auto transpose_in = CreateTransposeNode(params.graph, reduce_scatter_node, perm);
 
   auto reshape_before_biasadd = target_shape;
   reshape_before_biasadd[1] = reshape_before_biasadd[1] / params.expert_parallel;
@@ -464,23 +522,90 @@ void AllReduceSliceToReduceScatterCase2(const AllReduceSliceToReduceScatterParam
   auto reshape_before_biasadd_node = CreateReshapeNode(params.graph, transpose_in, reshape_before_biasadd);
 
   if (params.final_reshape != nullptr) {
-    params.manager->Replace(bias_add_cnode->input(1), reshape_before_biasadd_node);
+    params.manager->Replace(bias_add_cnode->input(params.bias_add_replace_index), reshape_before_biasadd_node);
     params.manager->Replace(params.anchor, params.bias_add);
   } else {
     auto final_shape = GetShapeFromStridedSliceNode(params.strategy_stridedslice);
-    if (final_shape.size() < kTransposeDim) {
+    if (final_shape.size() < k4DTransposeDim) {
       return;
     }
 
     auto current_idx = final_shape.size() - kMpIndexFromRight;
     final_shape[current_idx] = final_shape[current_idx] / params.model_parallel;
-    current_idx = final_shape.size() - kTransposeDim;
+    current_idx = final_shape.size() - k4DTransposeDim;
     final_shape[current_idx] = final_shape[current_idx] / params.expert_parallel;
     auto final_reshape_node = CreateReshapeNode(params.graph, params.bias_add, final_shape);
 
-    params.manager->Replace(bias_add_cnode->input(1), reshape_before_biasadd_node);
+    params.manager->Replace(bias_add_cnode->input(params.bias_add_replace_index), reshape_before_biasadd_node);
     params.manager->Replace(params.anchor, final_reshape_node);
   }
+}
+
+bool CheckCase3Strategy(const AllReduceSliceToReduceScatterParams &params) {
+  auto bmm_input_strategy = GetBatchMatMulStrategy(params.batch_matmul);
+  auto bias_add_input_strategy = GetNodeStrategy(params.bias_add);
+  // (x, ep, 1, mp) * (ep, mp, 1)
+  if (!CheckBatchMatmulStrategy(bmm_input_strategy)) {
+    return false;
+  }
+
+  // (x, ep, mp, 1)+(1, ep, 1, 1)
+  if (bias_add_input_strategy.empty()) {
+    return false;
+  }
+
+  auto &bmm_input1_strategy = bmm_input_strategy.at(0);
+  auto input1_mp = bmm_input1_strategy[bmm_input1_strategy.size() - 1];
+  auto input1_ep = bmm_input1_strategy[bmm_input1_strategy.size() - kEpIndexFromRight];
+  auto &bias_add_input1_strategy = bias_add_input_strategy.at(0);
+  auto &bias_add_input2_strategy = bias_add_input_strategy.at(1);
+  if (bias_add_input1_strategy.size() < kMinInputDimNum || bias_add_input2_strategy.size() < kMinInputDimNum) {
+    return false;
+  }
+
+  auto bias_input1_mp = bias_add_input1_strategy[bias_add_input1_strategy.size() - kMpIndexFromRight];
+  auto bias_input1_ep = bias_add_input1_strategy[bias_add_input1_strategy.size() - kEpIndexFromRight];
+  auto bias_input2_ep = bias_add_input2_strategy[bias_add_input2_strategy.size() - kEpIndexFromRight];
+  if (input1_mp != bias_input1_mp || input1_ep != bias_input1_ep || input1_ep != bias_input2_ep) {
+    return false;
+  }
+  return true;
+}
+
+// case3:
+// BatchMatMul -> AllReduce -> StridedSlice -> BiasAdd
+// change to BatchMatMul -> Transpose -> ReduceScatter -> Transpose -> BiasAdd
+void AllReduceSliceToReduceScatterCase3(const AllReduceSliceToReduceScatterParams &params) {
+  auto bias_add_cnode = params.bias_add->cast<CNodePtr>();
+  if (bias_add_cnode == nullptr) {
+    return;
+  }
+
+  if (!CheckCase3Strategy(params)) {
+    return;
+  }
+
+  auto origin_shape = GetShapeFromStridedSliceNode(params.stridedslice);
+  if (origin_shape.size() != k4DTransposeDim) {
+    return;
+  }
+  auto perm = GetTransposePerm(origin_shape.size());
+  auto transpose_out = CreateTransposeNode(params.graph, params.batch_matmul, perm);
+  auto reduce_scatter_node = CreateReduceScatterNode(params.graph, transpose_out, params.allreduce);
+  if (reduce_scatter_node == nullptr) {
+    return;
+  }
+  auto transpose_in = CreateTransposeNode(params.graph, reduce_scatter_node, perm);
+  params.manager->Replace(bias_add_cnode->input(params.bias_add_replace_index), transpose_in);
+}
+
+bool CheckCase4Strategy(const AllReduceSliceToReduceScatterParams &params) {
+  auto bmm_input_strategy = GetBatchMatMulStrategy(params.batch_matmul);
+  auto stridedslice_input_strategy = GetNodeStrategy(params.stridedslice);
+  if (!CheckBatchMatmulAndStridedSliceStrategy(bmm_input_strategy, stridedslice_input_strategy)) {
+    return false;
+  }
+  return true;
 }
 
 bool CheckAndFillParallelParams(AllReduceSliceToReduceScatterParams *params) {
@@ -502,30 +627,44 @@ bool CheckAndFillParallelParams(AllReduceSliceToReduceScatterParams *params) {
   return true;
 }
 
-void FillCase2Params(AllReduceSliceToReduceScatterParams *params) {
+bool FillBiasAddParams(AllReduceSliceToReduceScatterParams *params) {
   MS_EXCEPTION_IF_NULL(params);
   if (!CheckAndFillParallelParams(params)) {
-    return;
+    return false;
   }
 
   auto current_node = GetSingleUserPrimNode(params->manager, params->anchor, prim::kPrimReshape);
   if (current_node == nullptr) {
     current_node = params->anchor;
   }
-  current_node = GetSingleUserPrimNode(params->manager, current_node, prim::kPrimAdd);
-  if (current_node == nullptr) {
-    return;
+  auto bias_add_node = GetSingleUserPrimNode(params->manager, current_node, prim::kPrimAdd);
+  if (bias_add_node == nullptr) {
+    return false;
   }
-  params->bias_add = current_node;
 
-  current_node = GetSingleUserPrimNode(params->manager, current_node, prim::kPrimReshape);
+  params->bias_add = bias_add_node;
+  auto bias_add_cnode = bias_add_node->cast<CNodePtr>();
+  if (bias_add_cnode == nullptr) {
+    return false;
+  }
+
+  if (bias_add_cnode->input(kBiasAddRightIndex) == current_node) {
+    params->bias_add_replace_index = kBiasAddRightIndex;
+  }
+  return true;
+}
+
+bool FillCase2Params(AllReduceSliceToReduceScatterParams *params) {
+  MS_EXCEPTION_IF_NULL(params);
+
+  auto current_node = GetSingleUserPrimNode(params->manager, params->bias_add, prim::kPrimReshape);
   if (current_node == nullptr) {
     current_node = params->bias_add;
   }
 
   current_node = GetSingleUserPrimNode(params->manager, current_node, prim::kPrimAlltoAll);
   if (current_node == nullptr) {
-    return;
+    return false;
   }
 
   auto anchor_node = current_node;
@@ -538,11 +677,10 @@ void FillCase2Params(AllReduceSliceToReduceScatterParams *params) {
   if (strategy_stridedslice_node == nullptr) {
     current_node = GetSingleUserPrimNode(params->manager, current_node, prim::kPrimAlltoAll);
     if (current_node == nullptr) {
-      return;
+      return false;
     }
     anchor_node = current_node;
     final_reshape = GetSingleUserPrimNode(params->manager, current_node, prim::kPrimReshape);
-
     if (final_reshape != nullptr) {
       current_node = final_reshape;
     }
@@ -552,16 +690,23 @@ void FillCase2Params(AllReduceSliceToReduceScatterParams *params) {
   params->anchor = anchor_node;
   params->final_reshape = final_reshape;
   params->strategy_stridedslice = strategy_stridedslice_node;
+  return true;
 }
 
 // For Structure as following:
 // case1:
 // BatchMatMul -> AllReduce -> Reshape -> StridedSlice change to
 // BatchMatMul -> Reshape -> Transpose -> ReduceScatter -> Transpose
+//
 // case2:
 // BatchMatMul -> AllReduce (-> Reshape) -> StridedSlice (-> Reshape) -> BiasAdd -> Reshape ->
 // AlltoAll（-> AlltoAll -> Reshape）change to BatchMatMul -> Reshape -> Transpose -> ReduceScatter -> Transpose ->
 // (Reshape ->) BiasAdd (-> Reshape)
+//
+// case3:
+// BatchMatMul -> AllReduce -> StridedSlice -> BiasAdd
+// change to BatchMatMul -> Transpose -> ReduceScatter -> Transpose -> BiasAdd
+//
 // thus it can reduce half of the communication traffic.
 bool AllReduceSliceToReduceScatter(const FuncGraphPtr &graph, const opt::OptimizerPtr &) {
   MS_EXCEPTION_IF_NULL(graph);
@@ -608,20 +753,30 @@ bool AllReduceSliceToReduceScatter(const FuncGraphPtr &graph, const opt::Optimiz
         continue;
       }
 
+      auto current_node = GetSingleUserPrimNode(manager, stridedslice_node, prim::kPrimReshape);
+      if (current_node == nullptr) {
+        current_node = stridedslice_node;
+      }
+
       AllReduceSliceToReduceScatterParams params{manager, child_graph};
       params.batch_matmul = input_nodes[1];
       params.allreduce = node;
       params.reshape = reshape_node;
       params.stridedslice = stridedslice_node;
       params.anchor = stridedslice_node;
-      params.strategy_stridedslice = GetSingleUserPrimNode(manager, stridedslice_node, prim::kPrimStridedSlice);
+      params.strategy_stridedslice = GetSingleUserPrimNode(manager, current_node, prim::kPrimStridedSlice);
       if (params.strategy_stridedslice != nullptr) {
-        AllReduceSliceToReduceScatterCase1(params);
-      } else {
-        FillCase2Params(&params);
-        if (params.strategy_stridedslice != nullptr) {
-          AllReduceSliceToReduceScatterCase2(params);
+        if (CheckCase1Strategy(params)) {
+          AllReduceSliceToReduceScatterCase1(params);
         }
+      } else if (FillBiasAddParams(&params)) {
+        if (FillCase2Params(&params)) {
+          AllReduceSliceToReduceScatterCase2(params);
+        } else {
+          AllReduceSliceToReduceScatterCase3(params);
+        }
+      } else if (CheckCase4Strategy(params)) {
+        AllReduceSliceToReduceScatterCase1(params);
       }
     }
   }

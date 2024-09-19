@@ -59,9 +59,9 @@ class DynamicProfilerArgs:
                  profiler_level: int = -1,
                  profile_framework: int = -1,
                  analyse_mode: int = -1,
-                 profile_memory: bool = False,
+                 profile_communication: bool = False,
                  parallel_strategy: bool = False,
-                 data_process: bool = False,
+                 with_stack: bool = False,
                  data_simplification: bool = True,
                  is_valid: bool = False,
                  **kwargs):
@@ -71,11 +71,58 @@ class DynamicProfilerArgs:
         self._profiler_level = profiler_level
         self._profile_framework = profile_framework
         self._analyse_mode = analyse_mode
-        self._profile_memory = profile_memory
+        self._profile_communication = profile_communication
         self._parallel_strategy = parallel_strategy
-        self._data_process = data_process
+        self._with_stack = with_stack
         self._data_simplification = data_simplification
         self._is_valid = is_valid
+        self._check_params_type()
+
+    def _check_params_type(self):
+        """ check params type."""
+        if not isinstance(self._start_step, int):
+            logger.warning("start_step should be int type, start_step will be reset to -1.")
+            self._start_step = -1
+
+        if not isinstance(self._stop_step, int):
+            logger.warning("stop_step should be int type, stop_step will be reset to -1.")
+            self._stop_step = -1
+
+        if not isinstance(self._aicore_metrics, int):
+            logger.warning("aicore_metrics should be int type, aicore_metrics will be reset to -1.")
+            self._aicore_metrics = -1
+
+        if not isinstance(self._profiler_level, int):
+            logger.warning("profiler_level should be int type, profiler_level will be reset to -1.")
+            self._profiler_level = -1
+
+        if not isinstance(self._profile_framework, int):
+            logger.warning("profile_framework should be int type, profile_framework will be reset to -1.")
+            self._profile_framework = -1
+
+        if not isinstance(self._analyse_mode, int):
+            logger.warning("analyse_mode should be int type, analyse_mode will be reset to -1.")
+            self._analyse_mode = -1
+
+        if not isinstance(self._profile_communication, bool):
+            logger.warning("profile_communication should be bool type, profile_communication will be reset to False.")
+            self._profile_communication = False
+
+        if not isinstance(self._parallel_strategy, bool):
+            logger.warning("parallel_strategy should be bool type, parallel_strategy will be reset to False.")
+            self._parallel_strategy = False
+
+        if not isinstance(self._with_stack, bool):
+            logger.warning("with_stack should be bool type, with_stack will be reset to False.")
+            self._with_stack = False
+
+        if not isinstance(self._data_simplification, bool):
+            logger.warning("data_simplification should be bool type, data_simplification will be reset to True.")
+            self._data_simplification = True
+
+        if not isinstance(self._is_valid, bool):
+            logger.warning("is_valid should be bool type, is_valid will be reset to False.")
+            self._is_valid = False
 
     @property
     def start_step(self):
@@ -105,7 +152,12 @@ class DynamicProfilerArgs:
     @property
     def vars(self):
         """ get all values in DynamicProfilerArgs."""
-        return {key[1:]: value for key, value in self.__dict__.items()}
+        not_supported_args = ['_is_valid']
+        res = {}
+        for key, value in self.__dict__.items():
+            if key not in not_supported_args:
+                res[key.replace('_', '', 1)] = value
+        return res
 
     @property
     def args(self):
@@ -116,7 +168,7 @@ class DynamicProfilerArgs:
         res = {}
         for key, value in self.__dict__.items():
             if key not in not_supported_args:
-                res[key[1:]] = value
+                res[key.replace('_', '', 1)] = value
         return res
 
     @classmethod
@@ -155,8 +207,6 @@ class DynamicProfilerArgs:
         if profile_framework == 0:
             return "time"
         if profile_framework == 1:
-            return "memory"
-        if profile_framework == 2:
             return "all"
         return None
 
@@ -313,7 +363,8 @@ class DynamicProfilerMonitorBase(Callback):
         if self._rank_id == 0:
             if not os.path.exists(self._cfg_json_path):
                 logger.warning("cfg_path is not exist, create default cfg json")
-                FileManager.create_json_file(self._cfg_path, DynamicProfilerArgs().vars, "profiler_config.json", 4)
+                FileManager.create_json_file(self._cfg_path, DynamicProfilerArgs().vars,
+                                             "profiler_config.json", indent=4)
         else:
             logger.info("rank_id is not 0, skip init cfg json")
         print_msg(f"Init config json file: {self._cfg_json_path}")
@@ -386,8 +437,8 @@ if sys.version_info >= (3, 8):
         This class to enable the dynamic profile monitoring of MindSpore neural networks.
 
         Args:
-            cfg_path (str): Dynamic profile config json directory. The requirement is a shared path
-                that can be accessed by all nodes
+            cfg_path (str): Dynamic profile json config file directory. The requirement is a shared path
+                that can be accessed by all nodes.
             output_path (str, optional): Output data path. Default: ``"./dyn_profile_data"`` .
             poll_interval (int, optional): The polling period of the monitoring process, in seconds.
                 Default value: ``2``.
@@ -426,7 +477,7 @@ if sys.version_info >= (3, 8):
             ...     model.train(10, data, callbacks=[dynprof_cb])
         """
 
-        def __init__(self, cfg_path, output_path=None, poll_interval=2, **kwargs):
+        def __init__(self, cfg_path, output_path="./dyn_profile_data", poll_interval=2, **kwargs):
             super().__init__(cfg_path, output_path, poll_interval, **kwargs)
 
         def _get_prof_args(self):
@@ -497,8 +548,8 @@ else:
         This class to enable the dynamic profile monitoring of MindSpore neural networks.
 
         Args:
-            cfg_path (str): Dynamic profile config json directory. The requirement is a shared path
-                that can be accessed by all nodes
+            cfg_path (str): Dynamic profile json config file directory. The requirement is a shared path
+                that can be accessed by all nodes.
             output_path (str, optional): Output data path. Default: ``"./dyn_profile_data"`` .
             poll_interval (int, optional): The polling period of the monitoring process, in seconds.
                 Default value: ``2``.
@@ -537,7 +588,7 @@ else:
             ...     model.train(10, data, callbacks=[dynprof_cb])
         """
 
-        def __init__(self, cfg_path, output_path=None, poll_interval=2, **kwargs):
+        def __init__(self, cfg_path, output_path="./dyn_profile_data", poll_interval=2, **kwargs):
             self._cfg_path = cfg_path
             self._shm_name = f"DynamicProfileShm{datetime.now().strftime('%Y%m%d%H')}"
             self._shm_dir = os.path.join(self._cfg_path, "shm")
@@ -573,6 +624,10 @@ else:
             if self._shm and self._is_create_process:
                 try:
                     self._shm.close()
+                    if self._memory_mapped_file and not self._memory_mapped_file.closed:
+                        self._memory_mapped_file.close()
+                    elif self.fd:
+                        os.close(self.fd)
                     PathManager.remove_file_safety(self._shm_path)
                     logger.info("Rank %s unlink shm", self._rank_id)
                 except FileNotFoundError:
@@ -586,10 +641,10 @@ else:
             while try_times:
                 try:
                     # Step 1: try to open fd, first time fd not exists.
-                    fd = os.open(self._shm_path, os.O_EXCL | os.O_RDWR,
-                                 stat.S_IWUSR | stat.S_IRUSR | stat.S_IRGRP)
-                    f = os.fdopen(fd, 'rb')
-                    self._shm = mmap.mmap(f.fileno(), length=DynamicProfilerArgs.SIZE)
+                    self.fd = os.open(self._shm_path, os.O_EXCL | os.O_RDWR,
+                                      stat.S_IWUSR | stat.S_IRUSR | stat.S_IRGRP)
+                    self._memory_mapped_file = os.fdopen(self.fd, 'rb')
+                    self._shm = mmap.mmap(self._memory_mapped_file.fileno(), length=DynamicProfilerArgs.SIZE)
                     self._is_create_process = False
                     logger.info("Rank %d shared memory is connected.", self._rank_id)
                     break
@@ -608,10 +663,10 @@ else:
                             f.write(byte_data)
 
                         # create mmap
-                        fd = os.open(self._shm_path, os.O_EXCL | os.O_RDWR,
-                                     stat.S_IWUSR | stat.S_IRUSR | stat.S_IRGRP)
-                        f = os.fdopen(fd, 'rb')
-                        self._shm = mmap.mmap(f.fileno(), length=DynamicProfilerArgs.SIZE)
+                        self.fd = os.open(self._shm_path, os.O_EXCL | os.O_RDWR,
+                                          stat.S_IWUSR | stat.S_IRUSR | stat.S_IRGRP)
+                        self._memory_mapped_file = os.fdopen(self.fd, 'rb')
+                        self._shm = mmap.mmap(self._memory_mapped_file.fileno(), length=DynamicProfilerArgs.SIZE)
                         self._is_create_process = True
                         logger.info("Rank %d shared memory is created.", self._rank_id)
                         break

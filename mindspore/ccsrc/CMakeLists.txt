@@ -1,10 +1,10 @@
 ## common setting
-include_directories(${CMAKE_SOURCE_DIR}/mindspore/core)
+include_directories(${CMAKE_SOURCE_DIR}/mindspore/core/include)
+include_directories(${CMAKE_SOURCE_DIR}/mindspore/core/mindrt)
+include_directories(${CMAKE_SOURCE_DIR}/mindspore/core/mindrt/include)
 include_directories(${CMAKE_SOURCE_DIR}/mindspore/ops)
 include_directories(${CMAKE_CURRENT_SOURCE_DIR})
 include_directories(${CMAKE_BINARY_DIR})
-include_directories(${CMAKE_SOURCE_DIR}/mindspore/core/mindrt/include)
-include_directories(${CMAKE_SOURCE_DIR}/mindspore/core/mindrt/src)
 
 set(MS_OPS_KERNEL_DIR "${CMAKE_SOURCE_DIR}/mindspore/ops/kernel")
 
@@ -284,8 +284,6 @@ if(ENABLE_DEBUGGER)
     include_directories("${CMAKE_BINARY_DIR}/debug/debugger")
     file(GLOB_RECURSE DEBUGGER_PROTO_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "debug/debugger/debug_graph.proto")
     ms_protobuf_generate(DEBUGGER_PROTO_SRCS DEBUGGER_PROTO_HDRS ${DEBUGGER_PROTO_LIST})
-    file(GLOB_RECURSE DEBUGGER_GRPC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "debug/debugger/debug_grpc.proto")
-    ms_grpc_generate(DEBUGGER_GRPC_SRCS DEBUGGER_GRPC_HDRS ${DEBUGGER_GRPC_LIST})
     file(GLOB_RECURSE DUMP_DATA_PROTO_LIST FOLLOW_SYMLINKS "${ASCEND_PATH}/latest/include/proto/dump_data.proto")
     list(LENGTH DUMP_DATA_PROTO_LIST PROTO_LEN)
     if(PROTO_LEN EQUAL 0)
@@ -294,7 +292,6 @@ if(ENABLE_DEBUGGER)
     endif()
     ms_protobuf_generate(DUMP_DATA_PROTO_SRCS DUMP_DATA_PROTO_HDRS ${DUMP_DATA_PROTO_LIST})
     list(APPEND MINDSPORE_PROTO_LIST ${DEBUGGER_PROTO_SRCS})
-    list(APPEND MINDSPORE_PROTO_LIST ${DEBUGGER_GRPC_SRCS})
     list(APPEND MINDSPORE_PROTO_LIST ${DUMP_DATA_PROTO_SRCS})
 endif()
 
@@ -322,7 +319,7 @@ if(ENABLE_DUMP_PROTO)
     list(APPEND MINDSPORE_PROTO_LIST ${PY_SRCS})
 endif()
 
-if(MODE_ASCEND_ALL)
+if(ENABLE_D)
     include_directories("${CMAKE_BINARY_DIR}/plugin/device/ascend/kernel/aicpu")
     file(GLOB_RECURSE PROTO_IN "${MS_OPS_KERNEL_DIR}/ascend/aicpu/proto/*.proto")
     ms_protobuf_generate(PROTOSRCS PROTOHDRS ${PROTO_IN})
@@ -338,10 +335,7 @@ if(MODE_ASCEND_ALL)
     list(APPEND MINDSPORE_PROTO_LIST ${PREDICT_PROTOSRCS})
     list(APPEND MINDSPORE_PROTO_LIST ${DUMP_PROTOSRCS})
     list(APPEND MINDSPORE_PROTO_LIST ${RANDOM_PROTOSRC})
-
-    add_compile_definitions(ENABLE_D)
 endif()
-
 # core/mindir.proto
 file(GLOB_RECURSE CORE_PROTO_IN ${CMAKE_SOURCE_DIR}/mindspore/core/proto/*.proto)
 ms_protobuf_generate(CORE_PROTO_SRC CORE_PROTO_HDR ${CORE_PROTO_IN})
@@ -370,6 +364,7 @@ set(SUB_COMP
         pipeline/jit/ps
         pipeline/jit/pi
         pipeline/pynative
+        pipeline/llm_boost
         pybind_api
 )
 
@@ -409,6 +404,7 @@ set(COMMON_SUB_COMP
         common/debug
         common/expander
         common/symbol_engine
+        common/amp
         )
 
 foreach(_comp ${COMMON_SUB_COMP})
@@ -495,19 +491,8 @@ if(ENABLE_TEST OR ENABLE_TESTCASES)
     add_library(stub_backend_obj OBJECT ${STUB_BACKEND_SOURCE})
 endif()
 
-if(ENABLE_D)
-    list(APPEND BACKEND_SUB_OBJECTS_SRC $<TARGET_OBJECTS:_mindspore_transform_acl_declare_obj>)
-endif()
-
 set_property(SOURCE ${BACKEND_SUB_OBJECTS_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_ME)
-if(CMAKE_SYSTEM_NAME MATCHES "Linux")
-    list(APPEND BACKEND_SUB_OBJECTS_SRC ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/types.cc)
-endif()
 add_library(mindspore_backend SHARED ${BACKEND_SUB_OBJECTS_SRC})
-
-if(MODE_ASCEND_ACL)
-    add_library(mindspore_backend_static STATIC ${BACKEND_SUB_OBJECTS_SRC})
-endif()
 
 if(CMAKE_SYSTEM_NAME MATCHES "Windows")
     target_link_libraries(mindspore_backend PRIVATE mindspore::pybind11_module)
@@ -549,9 +534,7 @@ elseif(ENABLE_CPU AND NOT WIN32)
             -Wl,--no-as-needed mindspore::event_core ps_cache)
 endif()
 
-if(MODE_ASCEND_ALL)
-    target_link_libraries(mindspore PUBLIC -Wl,--start-group proto_input mindspore::protobuf -Wl,--end-group)
-elseif(CMAKE_SYSTEM_NAME MATCHES "Windows")
+if(CMAKE_SYSTEM_NAME MATCHES "Windows")
     if(MSVC)
         target_link_libraries(mindspore PUBLIC proto_input mindspore::protobuf mindspore::sentencepiece)
     else()
@@ -681,6 +664,3 @@ endif()
 add_subdirectory(transform/graph_ir)
 add_subdirectory(transform/acl_ir)
 add_subdirectory(transform/symbol)
-add_subdirectory(cxx_api)
-enable_directory_when_only_build_plugins(cxx_api)
-add_subdirectory(c_api)

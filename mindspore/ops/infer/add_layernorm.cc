@@ -30,7 +30,7 @@
 #include "ir/dtype/type.h"
 #include "ir/primitive.h"
 #include "mindapi/base/shape_vector.h"
-#include "mindapi/src/helper.h"
+#include "mindapi/helper.h"
 #include "mindspore/ops/op_def/nn_ops.h"
 #include "mindspore/ops/op_def/op_name.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
@@ -46,7 +46,6 @@ namespace mindspore {
 namespace ops {
 namespace {
 BaseShapePtr AddLayerNormInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(primitive);
   auto x_shape_ptr = input_args[kInputIndex0]->GetShape();
   auto gamma_shape_ptr = input_args[kInputIndex2]->GetShape();
   auto beta_shape_ptr = input_args[kInputIndex3]->GetShape();

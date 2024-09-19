@@ -35,7 +35,7 @@ def gen_h(op_name, aclnn_name, op_yaml, kernelmod_h_path, need_update_shape):
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_{op_name.upper()}_ACLNN{auto_gen.upper()}_KERNEL_MOD_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_{op_name.upper()}_ACLNN{auto_gen.upper()}_KERNEL_MOD_H_
 #include <vector>
-#include "mindspore/core/ops/base_operator.h"
+#include "ops/base_operator.h"
 #include "{MS_OPS_KERNEL_PATH}/ascend/opapi/aclnn_kernel_mod.h"
 #include "transform/acl_ir/acl_convert.h"
 """
@@ -177,7 +177,7 @@ def gen_aclnn_kernel(op_name, yaml_str, need_update_shape=False, auto=False):
     if check_op_registed(op_name) and not auto:
         logging.warning("Kernel {%s} is already registered.", op_name)
         return
-    current_path = os.path.dirname(os.path.abspath(__file__))
+    current_path = os.path.dirname(os.path.realpath(__file__))
     work_path = os.path.join(current_path, '../../../../')
 
     aclnn_path = '{MS_OPS_KERNEL_PATH}/ascend/opapi/aclnn/'
@@ -211,7 +211,7 @@ def gen_aclnn_kernel(op_name, yaml_str, need_update_shape=False, auto=False):
 def get_registed_ops(file_path=f'{MS_OPS_KERNEL_PATH}/ascend/opapi/'):
     '''get registered ops by search files'''
     # default search in 'ops/kernel/ascend/opapi/'
-    current_path = os.path.dirname(os.path.abspath(__file__))
+    current_path = os.path.dirname(os.path.realpath(__file__))
     work_path = os.path.join(current_path, '../../../../')
     search_path = os.path.join(work_path, file_path)
     ret = []

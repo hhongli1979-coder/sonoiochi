@@ -60,6 +60,8 @@ using complex128 = std::complex<double>;
 
 const PrimitiveSet expand_prims = {prim::kPrimMakeTuple};
 const std::set<std::string> kNodeTupleOutSet = {kMakeTupleOpName, kGetNextOpName};
+const std::vector<TypeId> monad_type_id = {TypeId::kObjectTypeMonad, TypeId::kObjectTypeUMonad,
+                                           TypeId::kObjectTypeIOMonad};
 
 void GetRealOutputRecursively(const AnfNodePtr &node, size_t output_index, std::vector<KernelWithIndex> *inputs) {
   MS_EXCEPTION_IF_NULL(node);
@@ -310,7 +312,8 @@ KernelWithIndex VisitKernelWithReturnTypeForTupleGetItem(const AnfNodePtr &anf_n
     return common::AnfAlgo::VisitKernelWithReturnType(make_tuple_inputs[make_tuple_input_index], index, skip_nop_node,
                                                       return_types);
   }
-  if (common::AnfAlgo::IsCallNode(item_with_index_tmp.first) || item_with_index_tmp.first->isa<Parameter>()) {
+  if (common::AnfAlgo::IsCallNode(item_with_index_tmp.first) || item_with_index_tmp.first->isa<Parameter>() ||
+      IsPrimitiveCNode(item_with_index_tmp.first, prim::kPrimBpropCut)) {
     size_t real_index = item_with_index_tmp.second;
     if (abs == nullptr) {
       abs = item_with_index_tmp.first->abstract();
@@ -763,7 +766,8 @@ ShapeVector GetOutputShape(const abstract::AbstractBasePtr &abstract, size_t out
   if (sequence_abstract->dynamic_len()) {
     const auto &element_abstract = sequence_abstract->dynamic_len_element_abs();
     if (element_abstract == nullptr) {
-      MS_LOG(ERROR) << "Invalid abstract for get shape:" << sequence_abstract->ToString();
+      MS_LOG(INFO) << "No element abstract for get shape:" << sequence_abstract->ToString()
+                   << ", the abstract would be regard as an empty tuple";
       return ShapeVector();
     }
     return GetOutputShape(element_abstract, 0, true);
@@ -1237,18 +1241,22 @@ bool AnfAlgo::IsInplaceNode(const mindspore::AnfNodePtr &kernel, const string &t
   return true;
 }
 
-bool AnfAlgo::IsCommunicationOp(const AnfNodePtr &node) {
+bool AnfAlgo::IsCommunicationOp(const std::string &prim_name) {
   static const std::set<std::string> kCommunicationOpNames = {
     kAllReduceOpName,       kAllGatherOpName,       kBroadcastOpName, kReduceScatterOpName,     kSendOpName,
     kReceiveOpName,         kAlltoAllOpName,        kAllToAllOpName,  kAllToAllvOpName,         kMuxReceiveOpName,
     kMuxSendOpName,         kReduceOpName,          kBarrierOpName,   kCollectiveScatterOpName, kCollectiveGatherOpName,
-    kMatMulAllReduceOpName, kBatchISendIRecvOpName, kAlltoAllVOpName};
+    kMatMulAllReduceOpName, kBatchISendIRecvOpName, kAlltoAllVOpName, kAlltoAllVGEOpName};
+  return (kCommunicationOpNames.find(prim_name) != kCommunicationOpNames.end());
+}
+
+bool AnfAlgo::IsCommunicationOp(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   if (!node->isa<CNode>()) {
     return false;
   }
   auto kernel_name = AnfAlgo::GetCNodeName(node);
-  return (kCommunicationOpNames.find(kernel_name) != kCommunicationOpNames.end());
+  return IsCommunicationOp(kernel_name);
 }
 
 bool AnfAlgo::IsDtypeFormatSensitiveOp(const AnfNodePtr &node) {
@@ -1646,6 +1654,20 @@ bool AnfAlgo::IsNodeOutputDynamicRank(const AnfNodePtr &node) {
     }
   }
   return base_shape->IsDimUnknown();
+}
+
+bool AnfAlgo::IsDynamicShapeFuncGraph(const FuncGraphPtr &func_graph) {
+  if (func_graph == nullptr) {
+    return false;
+  }
+  auto nodes = TopoSort(func_graph->get_return(), SuccDeeperSimple);
+  return std::any_of(nodes.begin(), nodes.end(), [](const AnfNodePtr &node) {
+    if (node == nullptr || common::AnfAlgo::IsCallNode(node)) {
+      return false;
+    }
+    return common::AnfAlgo::IsDynamicShape(node) || common::AnfAlgo::IsDynamicSequence(node) ||
+           common::AnfAlgo::IsNodeMutableScalar(node);
+  });
 }
 
 bool AnfAlgo::IsDynamicShape(const AnfNodePtr &node) {
@@ -2383,6 +2405,9 @@ bool AnfAlgo::IsTypeTransformOp(const std::string &op_name) {
 abstract::BaseShapePtr AnfAlgo::GetDynamicSequenceShape(const AnfNodePtr &node, size_t output_idx) {
   MS_EXCEPTION_IF_NULL(node);
   abstract::AbstractSequencePtr sequence_abs = nullptr;
+  if (node->abstract() == nullptr) {
+    MS_LOG(INTERNAL_EXCEPTION) << "Empty abstract in node:" << node->DebugString() << " for dynamic sequence shape.";
+  }
   if (node->Shape() == nullptr || (!node->Shape()->isa<abstract::DynamicSequenceShape>())) {
     MS_LOG(INFO) << "node:" << node->fullname_with_scope() << " index:" << output_idx
                  << " abs:" << node->abstract()->ToString();
@@ -2404,9 +2429,6 @@ abstract::BaseShapePtr AnfAlgo::GetDynamicSequenceShape(const AnfNodePtr &node, 
     }
     sequence_abs = sub_abs->cast<abstract::AbstractSequencePtr>();
   } else {
-    if (node->abstract() == nullptr) {
-      MS_LOG(INTERNAL_EXCEPTION) << "Empty abstract in node:" << node->DebugString() << " for dynamic sequence shape.";
-    }
     if (!node->abstract()->isa<abstract::AbstractSequence>()) {
       MS_LOG(INTERNAL_EXCEPTION) << "Not sequence abstract in node:" << node->DebugString()
                                  << " for dynamic sequence shape.";
@@ -2483,7 +2505,10 @@ bool AnfAlgo::IsNoOuputNode(const AnfNodePtr &node) {
     prim::kPrimEmbeddingTableImport,
     prim::kPrimEmbeddingComputeVarExport,
     prim::kPrimEmbeddingComputeVarImport,
-    prim::kPrimEmbeddingTableExport};
+    prim::kPrimEmbeddingTableExport,
+    prim::kPrimEmbeddingTableEvict,
+    prim::kPrimEmbeddingFeatureMappingExport,
+    prim::kPrimEmbeddingFeatureMappingInsert};
   if (IsOneOfPrimitiveCNode(node, no_output_prims)) {
     return true;
   }
@@ -2709,6 +2734,14 @@ bool AnfAlgo::IsDynamicGraph(const FuncGraphPtr &func_graph) {
   }
   if (pyexecute_node != nullptr) {
     MS_LOG(INFO) << "Func graph:" << func_graph->ToString() << " has pyexecute node:" << pyexecute_node->DebugString();
+    return true;
+  }
+  return false;
+}
+
+bool AnfAlgo::IsMonadType(const TypeId &type_id) {
+  if (std::any_of(monad_type_id.begin(), monad_type_id.end(),
+                  [&type_id](const TypeId m_type_id) { return type_id == m_type_id; })) {
     return true;
   }
   return false;

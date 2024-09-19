@@ -23,8 +23,10 @@
 #include "mindapi/base/type_id.h"
 #include "runtime/device/device_address_utils.h"
 #include "ops/ops_frontend_func_impl.h"
+#include "ops/infer_info/infer_info_utils.h"
 #include "ops/op_def.h"
 #include "runtime/pynative/op_executor.h"
+#include "runtime/pipeline/pipeline.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "mindspore/ops/kernel/cpu/cpu_kernel.h"
 #include "kernel/common/pyboost/auto_generate/cast.h"
@@ -258,10 +260,15 @@ AbstractBasePtr PyBoostUtils::InferByOpDef(const PrimitivePtr &prim, const std::
                                      prim->name(), false);
   auto op_def = mindspore::ops::GetOpDef(prim->name());
   if (op_def) {
-    (void)op_def->func_impl_.CheckValidation(prim, input_abs);
-    auto shape = op_def->func_impl_.InferShape(prim, input_abs);
-    auto type = op_def->func_impl_.InferType(prim, input_abs);
-    auto output_abs = mindspore::abstract::MakeAbstract(shape, type);
+    AbstractBasePtr output_abs;
+    if (op_def->func_impl_.GeneralInferRegistered()) {
+      output_abs = ops::DoGeneralInfer(prim, input_abs);
+    } else {
+      (void)op_def->func_impl_.CheckValidation(prim, input_abs);
+      auto shape = op_def->func_impl_.InferShape(prim, input_abs);
+      auto type = op_def->func_impl_.InferType(prim, input_abs);
+      output_abs = mindspore::abstract::MakeAbstract(shape, type);
+    }
     MS_LOG(DEBUG) << "Pynative Infer " << prim->name() << " by OpDef, got abstract: " << output_abs->ToString();
     return output_abs;
   } else {
@@ -533,10 +540,27 @@ std::pair<bool, KernelAttr> GetKernelAttr(
   for (auto &output_type : outputs_types_dtypes.second) {
     (void)outputs.emplace_back(TypeIdToString(output_type));
   }
-  MS_EXCEPTION(TypeError)
-    << "Unsupported op [" << op_name << "] on CPU, input_type:" << inputs << " ,output_type:" << outputs
-    << ". Please confirm whether the device target setting is correct, "
-    << "or refer to 'mindspore.ops' at https://www.mindspore.cn to query the operator support list.";
+  std::string support_types;
+  for (auto &cur_kernel_attr : support_list) {
+    auto data_pair = kernel::GetInOutDataTypesFromKernelAttr(cur_kernel_attr);
+    const auto &[input_data_types, output_data_types] = kernel::GetInOutDataTypesFromKernelAttr(cur_kernel_attr);
+    std::string input_types_str = TypeIdToString(input_data_types[0].dtype);
+    for (size_t i = 1; i < input_data_types.size(); ++i) {
+      input_types_str += " " + TypeIdToString(input_data_types[i].dtype);
+    }
+    std::string input_str = "input[" + input_types_str + "]";
+
+    std::string output_types_str = TypeIdToString(output_data_types[0].dtype);
+    for (size_t i = 1; i < output_data_types.size(); ++i) {
+      output_types_str += " " + TypeIdToString(output_data_types[i].dtype);
+    }
+    std::string output_str = "output[" + output_types_str + "]";
+    support_types += input_str + ", " + output_str + ";";
+  }
+
+  MS_EXCEPTION(TypeError) << "Select CPU operator[" << op_name
+                          << "] fail! Unsupported data type!\nThe supported data types are " << support_types
+                          << ",\n but get input[" << inputs << "], output[" << outputs << "].";
 }
 }  // namespace
 

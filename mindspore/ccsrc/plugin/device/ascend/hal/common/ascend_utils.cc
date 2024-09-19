@@ -199,13 +199,20 @@ bool EnableLccl() {
   if (ascend_soc_version != "ascend910b") {
     return false;
   }
-  std::string enable_lccl_env = "off";
-  if (MsContext::GetInstance()->IsEnableInferBoost()) {
-    enable_lccl_env = common::GetEnv("MS_ENABLE_LCCL", "on");
+  auto enable_infer_boost = MsContext::GetInstance()->IsEnableInferBoost();
+  if (enable_infer_boost) {
+    static bool disable_lccl = common::GetEnv("MS_ENABLE_LCCL") == "off";
+    if (disable_lccl) {
+      return false;
+    }
+    return true;
   } else {
-    enable_lccl_env = common::GetEnv("MS_ENABLE_LCCL", "off");
+    static bool enable_lccl = common::GetEnv("MS_ENABLE_LCCL") == "on";
+    if (enable_lccl) {
+      return true;
+    }
+    return false;
   }
-  return enable_lccl_env == "on";
 }
 
 void InitializeAcl() {
@@ -219,7 +226,7 @@ void InitializeAcl() {
   std::string file_name = "./aclinit.json";
   auto realpath = Common::CreatePrefixPath(file_name);
   if (realpath.has_value()) {
-    if (GenerateAclInitJson(realpath.value())) {
+    if (Common::FileExists(realpath.value()) || GenerateAclInitJson(realpath.value())) {
       acl_json_path = realpath.value().c_str();
     }
   } else {

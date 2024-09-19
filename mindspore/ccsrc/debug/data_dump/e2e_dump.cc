@@ -173,10 +173,8 @@ void E2eDump::DumpOutputImpl(const CNodePtr &node, bool trans_flag, const std::s
     std::string file_path = dump_path + '/' + op_type + '.' + op_name + '.' + std::to_string(task_id) + '.' +
                             std::to_string(stream_id) + '.' + std::to_string(timestamp) + ".output." +
                             std::to_string(j);
-    if (DumpJsonParser::GetInstance().IsStatisticDump() && IsMindRTKernelByKernel()) {
-      TensorStatDump stat_dump(op_type, op_name, task_id, stream_id, timestamp, false, j, j);
-      (void)stat_dump.DumpTensorStatsToFile(node_name, dump_path, debugger);
-    }
+    // Tensor must be saved before statistic. Because the tensor would be changed in DumpTensorStatsToFile when data
+    // type is int4, if tensor saved after statistic, the tensor value would be wrong.
     if (DumpJsonParser::GetInstance().IsTensorDump()) {
       if (IsMindRTKernelByKernel()) {
         DumpMemFromTensorLoaderToFile(debugger, file_path, node_name, j);
@@ -185,6 +183,10 @@ void E2eDump::DumpOutputImpl(const CNodePtr &node, bool trans_flag, const std::s
         GetDumpIntShape(node, j, NOT_NULL(&int_shapes), trans_flag);
         DumpMemToFile(file_path, *addr, int_shapes, type, trans_flag);
       }
+    }
+    if (DumpJsonParser::GetInstance().IsStatisticDump() && IsMindRTKernelByKernel()) {
+      TensorStatDump stat_dump(op_type, op_name, task_id, stream_id, timestamp, false, j, j);
+      (void)stat_dump.DumpTensorStatsToFile(node_name, dump_path, debugger);
     }
   }
 }
@@ -247,6 +249,28 @@ void E2eDump::DumpInputSingleNode(const CNodePtr &node, const std::string &dump_
   DumpInputImpl(node, trans_flag, dump_path, &kernel_name, debugger);
 }
 
+tensor::TensorPtr GetConvertedTensorFromIgnoredInput(const AnfNodePtr node, size_t idx) {
+  auto kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(node, idx);
+  MS_EXCEPTION_IF_NULL(kernel_with_index.first);
+  if (!kernel_with_index.first->isa<ValueNode>()) {
+    MS_LOG(INFO) << "Prim init args is not value node for idx: " << idx;
+    return nullptr;
+  }
+  std::shared_ptr<tensor::Tensor> converted_tensor = nullptr;
+  auto input = kernel_with_index.first->cast<ValueNodePtr>();
+  MS_EXCEPTION_IF_NULL(input);
+  const auto &input_value = input->value();
+  MS_EXCEPTION_IF_NULL(input_value);
+  if (input_value->isa<Scalar>()) {
+    converted_tensor = ScalarToTensor(input_value->cast<ScalarPtr>());
+  } else if (input_value->isa<ValueSequence>()) {
+    converted_tensor = SequenceToTensor(input_value->cast<ValueSequencePtr>());
+  } else {
+    MS_LOG(INFO) << "Prim init args is not scalar or valuesequence for idx: " << idx;
+  }
+  return converted_tensor;
+}
+
 void E2eDump::DumpArgsSingleNode(const CNodePtr &node, const std::string &dump_path, const Debugger *debugger) {
   auto op_name = GetKernelNodeName(node);
   int start_index = static_cast<int>(op_name.rfind('/')) + 1;
@@ -275,11 +299,21 @@ void E2eDump::DumpArgsSingleNode(const CNodePtr &node, const std::string &dump_p
         string input_tensor_name = input_kernel_name + ':' + "0";
         auto arg_name = op_arg.arg_name_;
         auto t_data = debugger->GetTensor(input_tensor_name);
-        std::string type = t_data->GetTypeString();
         std::shared_ptr<tensor::Tensor> converted_tensor = nullptr;
-        converted_tensor = std::make_shared<tensor::Tensor>(
-          ConvertStringToTypeId(type), t_data->GetShape(),
-          static_cast<void *>(const_cast<char *>(t_data->GetDataPtr())), t_data->GetByteSize());
+        if (t_data == nullptr) {
+          MS_LOG(INFO) << "Dump args single node input idx: " << idx
+                       << ", use host value for node: " << node->fullname_with_scope();
+          converted_tensor = GetConvertedTensorFromIgnoredInput(node, idx - 1);
+          if (converted_tensor == nullptr) {
+            continue;
+          }
+        } else {
+          std::string type = t_data->GetTypeString();
+          converted_tensor = std::make_shared<tensor::Tensor>(
+            ConvertStringToTypeId(type), t_data->GetShape(),
+            static_cast<void *>(const_cast<char *>(t_data->GetDataPtr())), t_data->GetByteSize());
+        }
+
         json[arg_name] =
           converted_tensor->data().ToString(converted_tensor->data_type(), converted_tensor->shape(), false);
       }
@@ -297,9 +331,16 @@ void E2eDump::DumpArgsSingleNode(const CNodePtr &node, const std::string &dump_p
     MS_LOG(ERROR) << "Get realpath failed, path=" << file_path;
     return;
   }
+
+  ChangeFileMode(realpath.value(), S_IWUSR);
   std::ofstream outFile(realpath.value());
+  if (!outFile.is_open()) {
+    MS_LOG(ERROR) << "Could not open file" << file_path;
+    return;
+  }
   outFile << json.dump(kJsonIndent);
   outFile.close();
+  ChangeFileMode(realpath.value(), S_IRUSR);
 }
 
 void E2eDump::DumpInputImpl(const CNodePtr &node, bool trans_flag, const std::string &dump_path,
@@ -335,10 +376,6 @@ void E2eDump::DumpInputImpl(const CNodePtr &node, bool trans_flag, const std::st
                             std::to_string(stream_id) + '.' + std::to_string(timestamp) + ".input." + std::to_string(j);
     auto addr = AnfAlgo::GetOutputAddr(input, index);
     MS_EXCEPTION_IF_NULL(addr);
-    if (DumpJsonParser::GetInstance().IsStatisticDump() && IsMindRTKernelByKernel()) {
-      TensorStatDump stat_dump(op_type, op_name, task_id, stream_id, timestamp, true, j, slot);
-      (void)stat_dump.DumpTensorStatsToFile(node_name, dump_path, debugger);
-    }
     if (DumpJsonParser::GetInstance().IsTensorDump()) {
       if (IsMindRTKernelByKernel()) {
         DumpMemFromTensorLoaderToFile(debugger, file_path, node_name, slot);
@@ -347,6 +384,10 @@ void E2eDump::DumpInputImpl(const CNodePtr &node, bool trans_flag, const std::st
         GetDumpIntShape(input, index, NOT_NULL(&int_shapes), trans_flag);
         DumpMemToFile(file_path, *addr, int_shapes, type, trans_flag);
       }
+    }
+    if (DumpJsonParser::GetInstance().IsStatisticDump() && IsMindRTKernelByKernel()) {
+      TensorStatDump stat_dump(op_type, op_name, task_id, stream_id, timestamp, true, j, slot);
+      (void)stat_dump.DumpTensorStatsToFile(node_name, dump_path, debugger);
     }
   }
 }
@@ -622,7 +663,7 @@ void E2eDump::DumpRunIter(const KernelGraphPtr &graph, uint32_t rank_id) {
   MS_EXCEPTION_IF_NULL(context);
   std::string backend = context->backend_policy();
   if (backend == "ge") {
-    MS_LOG(INFO) << "On 910B or 910C platform, execution_order is not support to dump.";
+    MS_LOG(INFO) << "On Ascend910B or Ascend910_93 platform, execution_order is not support to dump.";
     return;
   }
   bool sink_mode =

@@ -13,13 +13,16 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "mindspore/core/symbolic_shape/operation_builder.h"
-#include "mindspore/core/symbolic_shape/utils.h"
+#include "symbolic_shape/operation_builder.h"
+#include <functional>
+#include "symbolic_shape/utils.h"
 
 namespace mindspore {
 namespace symshape {
 SymbolPtr OperationBuilder::BuildShape(const PrimitivePtr &prim, const AbstractBasePtrList &input_args,
                                        const AbstractBasePtr &out) {
+  MS_EXCEPTION_IF_NULL(prim);
+  MS_EXCEPTION_IF_NULL(out);
   is_building_shape_ = true;
   prim_ = prim;
   input_args_ = &input_args;
@@ -32,6 +35,8 @@ SymbolPtr OperationBuilder::BuildShape(const PrimitivePtr &prim, const AbstractB
 
 SymbolPtr OperationBuilder::BuildValue(const PrimitivePtr &prim, const AbstractBasePtrList &input_args,
                                        const AbstractBasePtr &out) {
+  MS_EXCEPTION_IF_NULL(prim);
+  MS_EXCEPTION_IF_NULL(out);
   is_building_shape_ = false;
   prim_ = prim;
   input_args_ = &input_args;
@@ -39,10 +44,18 @@ SymbolPtr OperationBuilder::BuildValue(const PrimitivePtr &prim, const AbstractB
   if (symbol_builder_info_.build_value_func == nullptr) {
     return nullptr;
   }
-  return symbol_builder_info_.build_value_func(this);
+  MS_EXCEPTION_IF_NULL(out);
+  auto sym = symbol_builder_info_.build_value_func(this);
+  if (sym != nullptr && out_abstract() != nullptr && !CheckOutputValue(sym)) {
+    MS_LOG(INFO) << "The dtype of output symbol does not match the abstract, " << sym->ToString() << " vs "
+                 << out->ToString();
+    return nullptr;
+  }
+  return sym;
 }
 
 SymbolPtr OperationBuilder::GetShape(const AbstractBasePtr &abs) const {
+  MS_EXCEPTION_IF_NULL(abs);
   auto real_shape = abs->GetSymbolicShape();
   if (real_shape != nullptr) {
     return real_shape;
@@ -51,17 +64,20 @@ SymbolPtr OperationBuilder::GetShape(const AbstractBasePtr &abs) const {
   MS_EXCEPTION_IF_NULL(baseshape);
   real_shape = baseshape->BuildSymbolicShape();
   MS_EXCEPTION_IF_NULL(real_shape);
+  MS_LOG(DEBUG) << "The input symbolic shape is empty, create new symbol: " << real_shape->ToString();
   abs->SetSymbolicShape(real_shape);
   return real_shape;
 }
 
 SymbolPtr OperationBuilder::GetValue(const AbstractBasePtr &abs) const {
+  MS_EXCEPTION_IF_NULL(abs);
   SymbolPtr smbl = abs->GetSymbolicValue();
   if (smbl != nullptr) {
     return smbl;
   }
   smbl = BuildSymbolicValue(abs);
   MS_EXCEPTION_IF_NULL(smbl);
+  MS_LOG(DEBUG) << "The input symbolic value is empty, create new symbol: " << smbl->ToString();
   abs->SetSymbolicValue(smbl);
   return smbl;
 }
@@ -110,6 +126,34 @@ SymbolPtr OperationBuilder::Emit(const OpPtr &op) const {
   auto ret = emitter_->Emit(op);
   op->SetOutAbstract(nullptr);
   return ret;
+}
+
+bool OperationBuilder::CheckOutputValue(const SymbolPtr &v) const {
+  auto type = this->out_abstract()->GetType();
+  auto type_id = type->generic_type_id();
+  if (type->isa<TensorType>()) {
+    type_id = type->cast<TensorTypePtr>()->element()->generic_type_id();
+  }
+  std::function<bool(const SymbolPtr &)> check;
+  check = [&check, type_id](const SymbolPtr &s) -> bool {
+    if (s->is<ListSymbol>()) {
+      auto list = s->as<ListSymbol>();
+      return std::all_of(list->symbols().begin(), list->symbols().end(), check);
+    }
+    switch (type_id) {
+      case kNumberTypeInt:
+      case kNumberTypeUInt:
+        return s->is<IntSymbol>();
+      case kNumberTypeFloat:
+        return s->is<FloatSymbol>();
+      case kNumberTypeBool:
+        return s->is<BoolSymbol>();
+      default:
+        break;
+    }
+    return true;
+  };
+  return check(v);
 }
 
 SymbolPtr TransparentInput(OperationBuilder *b) {

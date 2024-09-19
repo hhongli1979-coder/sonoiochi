@@ -36,7 +36,7 @@
 #include "ir/dtype/type.h"
 #include "utils/log_adapter.h"
 
-#include "mindspore/core/ir/meta_grad_data.h"
+#include "ir/meta_grad_data.h"
 
 #ifndef MS_UNLIKELY
 #ifdef _MSC_VER
@@ -61,6 +61,8 @@ constexpr auto kAttrSegment = "segment";
 constexpr auto kAttrAlignCorners = "align_corners";
 constexpr auto kAttrHalfPixelCenters = "half_pixel_centers";
 constexpr auto kAttrInputNames = "input_names";
+constexpr auto kAttrOptionalInputNames = "optional_input_names";
+constexpr auto kAttrType = "type";
 constexpr auto kAttrAttrNames = "attr_names";
 constexpr auto kAttrAnyTypeCast = "any_type";
 constexpr auto kAttrBins = "bins";
@@ -74,6 +76,7 @@ constexpr auto kAttrNeedCast = "need_cast";
 constexpr auto kAttrIsAiCpuKernel = "is_AICPU_kernel";
 constexpr auto kIsBackendCast = "is_backend_cast";
 constexpr auto kAttrOutputNames = "output_names";
+constexpr auto kAttrRegOpName = "reg_op_name";
 constexpr auto kAttrAsync = "async";
 constexpr auto kAttrOffload = "offload";
 constexpr auto kAttrOutIdx = "out_idx";
@@ -172,6 +175,7 @@ constexpr auto kAttrDatadumpOriginalNames = "_datadump_original_names";
 constexpr auto kAttrDatadumpIsMultiop = "_datadump_is_multiop";
 constexpr auto kAttrNeedRecordEvent = "need_record_event";
 constexpr auto kAttrStreamId = "stream_id";
+constexpr auto kStreamDistinctionLabel = "stream_distinction_label";
 constexpr auto kAttrRecomputeId = "recompute_id";
 constexpr auto kAttrRecordEvent = "record_event";
 constexpr auto kAttrAccumulatedAttention = "AccumulatedAttention";
@@ -359,6 +363,7 @@ constexpr auto kAttrAnyOutputName = "is_any_output";
 constexpr auto kAttrForFormatChange = "for_format_change";
 constexpr auto kAttrReplaceRealKernelInBackend = "replace_real_kernel_in_backend";
 constexpr auto kAttrRefNodeMonadOutputIdx = "ref_node_monad_output_idx";
+constexpr auto kAttrRefNodeMonadInputIdx = "ref_node_monad_input_idx";
 constexpr auto kAttrRandomOpSnapShot = "random_op_snapshot";
 constexpr auto kAttrTbeOpAtomicDtypes = "tbe_op_atomic_dtypes";
 constexpr auto kAttrTbeOpAtomicInt64Values = "tbe_op_atomic_int64_values";
@@ -390,6 +395,10 @@ constexpr auto kAttrSimpleSliceInfo = "simple_slice_info";
 constexpr auto kAttrNotCut = "not_cut";
 constexpr auto kAttrNotSupportOpForDevice = "not_support_op_for_device";
 constexpr auto kAttrGraphSplitGroup = "graph_split_group";
+constexpr auto kAttrSendNumelList = "send_numel_list";
+constexpr auto kAttrSendOffsetList = "send_offset_list";
+constexpr auto kAttrRecvNumelList = "recv_numel_list";
+constexpr auto kAttrRecvOffsetList = "recv_offset_list";
 constexpr const char kAttrNeedAllGather[] = "parallel_optimizer_allgather";
 constexpr const char kAttrNodeCloseFollowing[] = "node_close_following";
 constexpr const char kAttrNodeWithoutOutput[] = "node_without_output";
@@ -415,6 +424,7 @@ constexpr char kInlineSubGraphName[] = "inline_sub_graph_name";
 constexpr char kAttrBpropAutoMonadLevel[] = "bprop_auto_monad_level";
 constexpr char kAttrSideEffectBpropAppPropagate[] = "side_effect_bprop_app_propagate";
 constexpr char kAttrSideEffectBpropApp[] = "side_effect_bprop_app";
+constexpr char kAttrCheckComplex[] = "check_complex";
 constexpr auto kAttrOriginOutputShape = "origin_output_shape";
 constexpr auto kAttrOriginInputShapes = "origin_input_shapes";
 constexpr char kAttrNotRemove[] = "not_remove";
@@ -436,6 +446,7 @@ constexpr auto kFlagJitCallGraph = "jit_call_graph";
 constexpr auto kFlagJitGraph = "jit_graph";
 constexpr auto kFlagSwitchInline = "switch_inline_graph";
 constexpr auto kFlagIsControlFlow = "is_control_flow";
+constexpr auto kFlagGeKernel = "ge_kernel";
 
 // custom operator func type
 constexpr auto kCustomTypeAOT = "aot";
@@ -444,6 +455,7 @@ constexpr auto kCustomTypePyfunc = "pyfunc";
 constexpr auto kCustomTypeTbe = "tbe";
 constexpr auto kCustomTypeAICPU = "aicpu";
 constexpr auto kCustomTypeHybrid = "hybrid";
+constexpr auto kCustomTypeCustom = "Custom";
 
 // primal attr key name
 constexpr auto kPrimalAttrForwardNodeName = "forward_node_name";
@@ -462,6 +474,9 @@ constexpr auto kPrimalAttrMirrorUserId = "mirror_user_id";
 constexpr auto kValueTargetSwitch = "target_switch";
 constexpr auto kValueTargetOther = "target_other";
 constexpr auto kValueTrue = "true";
+constexpr auto kValueFalse = "false";
+constexpr auto kValueTrueToupper = "True";
+constexpr auto kValueFalseToupper = "False";
 constexpr auto kTensorValueIsType = "tensor_value_is_type";
 constexpr auto kTensorValueIsEmpty = "tensor_value_is_empty";
 constexpr auto kTensorUserDataIsSensTensor = "is_sens_tensor";
@@ -481,6 +496,7 @@ constexpr auto kHCCLWorldGroup = "hccl_world_group";
 constexpr auto kNCCLWorldGroup = "nccl_world_group";
 constexpr auto kEnvRankSize = "RANK_SIZE";
 constexpr auto kEnvRankId = "RANK_ID";
+constexpr auto kEnvDeviceId = "DEVICE_ID";
 constexpr auto kEnvLocalRankSize = "LOCAL_RANK_SIZE";
 constexpr auto kEnvLocalRankId = "LOCAL_RANK_ID";
 
@@ -544,7 +560,6 @@ constexpr auto kUpdateStateRealInput = 2;
 // index define of Load
 constexpr auto kLoadRealInput = 1;
 constexpr auto kLoadStateInput = 2;
-constexpr auto kGenerateEodMaskOpName = "GenerateEodMask";
 // time transfer unit
 constexpr int kBasicTimeTransferUnit = 1000;
 constexpr int kMaxVectorSize = 10000;
@@ -695,6 +710,7 @@ constexpr auto kJsonName = "json_name";
 constexpr auto kHasSelectKernelBuildInfo = "has_select_kernel_build_info";
 constexpr auto kBackendParamToFrontendParamIndex = "backend_param_to_frontend_param_index_";
 constexpr auto kLabelNum = "label_num";
+constexpr auto kEnableMultiStream = "enable_multi_stream";
 constexpr auto kParameterUniqueNameToName = "param_unique_name_to_name";
 constexpr auto kRefInOutMap = "ref_in_out_map";
 constexpr auto kRetryIntervalMilliSeconds = 500;
@@ -705,6 +721,36 @@ constexpr auto kGeGraphKey = "ge.graph_key";
 constexpr auto kGeGraphCompilerCacheDir = "ge.graph_compiler_cache_dir";
 constexpr auto kIsRefGraph = "is_ref_graph";
 constexpr auto kFromRefGraph = "from_ref_graph";
+constexpr auto kGraphOutputToFrontNodeMap = "graph_output_to_front_node_map";
+constexpr auto kFrontNodeToGraphOutputMap = "front_node_to_graph_output_map";
+constexpr auto kInlineSubGraphKernelsMap = "inline_sub_graph_kernels";
+constexpr auto kConditionGatherToSwitchMap = "condition_gather_to_switch";
+constexpr auto kSomasOutputResult = "somas_output_result";
+constexpr auto kSomasWorkspaceResult = "somas_workspace_result";
+constexpr auto kSomasWholeBlockSize = "somas_whole_block_size";
+constexpr auto kSomasMergedBlocksMap = "somas_merged_blocks_map";
+
+// Backend compile cache.
+constexpr auto kKernelGraphToDeviceContext = "kernel_graph_to_device_context";
+constexpr auto kGrahpId = "graph_id";
+constexpr auto kKernelGraphToDeviceId = "kernel_graph_to_device_id";
+constexpr auto kKernelGraphToDeviceName = "kernel_graph_to_device_name";
+constexpr auto kFuncGraphToKernelGraphIds = "func_graph_to_kernel_graph_ids";
+constexpr auto kFuncGraphPtrId = "sub_func_graph_ptr_id";
+constexpr auto kSubFuncGraphId = "sub_func_graph_ids";
+constexpr auto kControlNodeId = "control_node_id";
+constexpr auto kOutputNodeId = "output_node_id";
+constexpr auto kDeviceName = "device_name";
+constexpr auto kDeviceId = "device_id";
+constexpr auto kIsRootGraph = "CompileCacheFuncGraph";
+constexpr auto kMsExcutionMode = "ms_excution_mode";
+constexpr auto kControlNodeCache = "ControlNodeCache";
+constexpr auto kTupleBackendFrontAnfIndex = "tuple_backend_front_anf_index_map";
+constexpr auto kKernelGraphNum = "kernel_graph_num";
+constexpr auto kBackendFrontAnfExt = "backend_front_anf_ext";
+constexpr auto kBackendAddTensorMove = "backend_add_tensor_move";
+constexpr auto kIncludeNotCutAttrAnf = "include_not_cut_attr_anf";
+constexpr auto kIncludeRealBackendAttrAnf = "include_real_backend_flag_anf";
 
 // recompute and parallel
 constexpr auto kRecomputeInsert = "recompute_insert";
@@ -735,6 +781,11 @@ constexpr auto kRealElementsSize = "real_elements_size";
 //   // Default
 //   kUnkown,
 // };
+
+// MoveTo dst string
+constexpr auto kToNup = "NPU";
+constexpr auto kToCpu = "CPU";
+constexpr auto kToDisk = "Disk";
 
 // Return vec<filename, line number, function name>
 COMMON_EXPORT std::vector<std::tuple<std::string, int, std::string>> GetPythonStack_();

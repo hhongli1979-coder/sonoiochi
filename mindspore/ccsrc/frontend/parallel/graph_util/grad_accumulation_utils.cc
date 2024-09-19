@@ -31,7 +31,7 @@
 #include "include/common/utils/parallel_context.h"
 #include "frontend/parallel/step_parallel.h"
 #include "frontend/parallel/step_parallel_utils.h"
-#include "utils/parallel_node_check.h"
+#include "frontend/parallel/parallel_node_check.h"
 
 namespace mindspore {
 namespace parallel {
@@ -40,6 +40,22 @@ constexpr char GRAD_ACCU_FORWARD_BEGIN[] = "grad_accu_forward_begin";
 constexpr char GRAD_ACCU_FORWARD_END[] = "grad_accu_forward_end";
 constexpr char GRAD_ACCU_BACKWARD_END[] = "grad_accu_backward_end";
 constexpr char FIRST_PARAMETER_CNODE[] = "first_parameter_cnode";
+
+void SetGradAccumulationStep(const std::vector<AnfNodePtr> &all_nodes) {
+  for (const auto &node : all_nodes) {
+    if (!IsPrimitiveCNode(node, prim::kPrimStridedSlice)) {
+      continue;
+    }
+    auto slice_cnode = node->cast<CNodePtr>();
+    auto slice_prim = GetCNodePrimitive(slice_cnode);
+    if (!slice_prim->HasAttr(GRAD_ACCU_NUM)) {
+      continue;
+    }
+    auto accu_step = GetValue<int64_t>(slice_prim->GetAttr(GRAD_ACCU_NUM));
+    ParallelContext::GetInstance()->set_grad_accumulation_step(accu_step);
+  }
+}
+
 void TagMicroBatchStart(const FuncGraphManagerPtr &manager, const std::vector<AnfNodePtr> &all_nodes) {
   auto node_users_map = manager->node_users();
   for (const auto &node : all_nodes) {
@@ -77,7 +93,7 @@ void TagMicroBatchEnd(const FuncGraphManagerPtr &manager, const std::vector<AnfN
       continue;
     }
     if (ParallelContext::GetInstance()->grad_accumulation_step() > 1 && !end_cnode->HasPrimalAttr(MICRO)) {
-      MS_LOG(EXCEPTION) << "Cannot find micro attribute for forward_end nodes";
+      MS_LOG_WITH_NODE(EXCEPTION, end_cnode) << "Cannot find micro attribute for forward_end nodes";
     }
     for (size_t i = 0; i < end_cnode->size(); ++i) {
       auto temp_node = GetRealKernelNode(end_cnode->input(i), -1, nullptr).first;
@@ -134,7 +150,7 @@ void TagMicroBatchBpEndInCellShare(const FuncGraphPtr &root, const FuncGraphMana
 
     auto micro = SearchPreNodeMicro(cnode);
     if (!micro) {
-      MS_LOG(EXCEPTION) << "Cannot find micro info in cell share for node:" << node->DebugString();
+      MS_LOG_WITH_NODE(EXCEPTION, node) << "Cannot find micro info in cell share for node:" << node->DebugString();
     }
     const auto &users = node_users_map[node];
     for (const auto &user : users) {
@@ -204,7 +220,7 @@ void TagMicroBatchBpEnd(const FuncGraphPtr &root) {
     }
     auto micro = SearchPreNodeMicro(cnode->cast<CNodePtr>());
     if (!micro) {
-      MS_LOG(EXCEPTION) << "Cannot find micro info for node:" << node->DebugString();
+      MS_LOG_WITH_NODE(EXCEPTION, node) << "Cannot find micro info for node:" << node->DebugString();
     }
     cnode->AddPrimalAttr(GRAD_ACCU_BACKWARD_END, micro);
   }

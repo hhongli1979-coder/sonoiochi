@@ -14,10 +14,11 @@
  * limitations under the License.
  */
 
-#include "mindspore/core/symbolic_shape/math_info.h"
+#include "symbolic_shape/math_info.h"
+
 #include <functional>
 #include <algorithm>
-#include "mindspore/core/symbolic_shape/int_symbol.h"
+#include "symbolic_shape/int_symbol.h"
 
 namespace mindspore {
 namespace symshape {
@@ -62,7 +63,9 @@ void MathInfo::SetDivisorRemainder(int64_t d, int64_t r) {
   div_rem_.first = d;
   r = (r % d + d) % d;  // keep remainder in range [0, d)
   div_rem_.second = r;
-  range_.first = std::max(range_.first, d + r);
+  if (range_.second > d + r) {
+    range_.first = std::max(range_.first, d + r);
+  }
 }
 
 void MathInfo::UpdateExprRoot() const {

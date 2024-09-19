@@ -1,4 +1,4 @@
-# Copyright 2022-2023 Huawei Technologies Co., Ltd
+# Copyright 2022-2024 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,9 +13,7 @@
 # limitations under the License.
 # ============================================================================
 import os
-import sys
 import shutil
-import csv
 from tests.mark_utils import arg_mark
 
 
@@ -32,7 +30,7 @@ def cleanup():
 
 
 class CheckProfilerFiles:
-    def __init__(self, device_id, rank_id, profiler_path, device_target, profile_framework='all'):
+    def __init__(self, device_id, rank_id, profiler_path, device_target, profile_framework=None, with_stack=False):
         """Arges init."""
         self.device_id = device_id
         self.rank_id = rank_id
@@ -40,11 +38,12 @@ class CheckProfilerFiles:
         self.device_target = device_target
         if device_target == "Ascend":
             self._check_d_profiling_file()
+            self._check_host_profiling_file(profile_framework=profile_framework)
         elif device_target == "GPU":
             self._check_gpu_profiling_file()
+            self._check_host_profiling_file(profile_framework=profile_framework)
         else:
             self._check_cpu_profiling_file()
-        self._check_host_profiling_file(profile_framework=profile_framework)
 
     def _check_gpu_profiling_file(self):
         """Check gpu profiling file."""
@@ -87,24 +86,11 @@ class CheckProfilerFiles:
             assert os.path.isfile(file)
 
     def _check_host_profiling_file(self, profile_framework='all'):
-        host_dir = os.path.join(self.profiler_path, 'host_info')
-        if profile_framework is None:
-            assert not os.path.exists(host_dir)
-            return
-        timeline_file = os.path.join(host_dir, f'timeline_{self.rank_id}.json')
+        dataset_csv = os.path.join(self.profiler_path, f'dataset_{self.rank_id}.csv')
         if profile_framework in ['all', 'time']:
-            assert os.path.isfile(timeline_file)
+            assert os.path.isfile(dataset_csv)
         else:
-            assert not os.path.exists(timeline_file)
-        csv_file = os.path.join(host_dir, f'host_info_{self.rank_id}.csv')
-        assert os.path.isfile(csv_file)
-        with open(csv_file, 'r') as f:
-            f_reader = csv.reader(f)
-            header = next(f_reader)
-            assert header == ['tid', 'pid', 'parent_pid', 'module_name', 'event', 'stage', 'level', 'start_end',
-                              'custom_info', 'memory_usage(kB)', 'time_stamp(us)']
-            for row in f_reader:
-                assert len(row) == 11
+            assert not os.path.exists(dataset_csv)
 
 
 class TestEnvEnableProfiler:
@@ -122,87 +108,32 @@ class TestEnvEnableProfiler:
         """Run after each test case end."""
         cleanup()
 
-    @arg_mark(plat_marks=['cpu_linux'], level_mark='level3', card_mark='onecard', essential_mark='essential')
-    def test_cpu_profiler(self):
-        if sys.platform != 'linux':
-            return
-        status = os.system(
-            """export MS_PROFILER_OPTIONS='{"start":true}';
-               python ./run_net.py --target=CPU --mode=0;
-            """
-        )
-        CheckProfilerFiles(self.device_id, self.rank_id, self.profiler_path, "CPU")
-        assert status == 0
-
-    @arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-    def test_gpu_profiler(self):
-        root_status = os.system("whoami | grep root")
-        cuda_status = os.system("nvcc -V | grep 'release 10'")
-        if root_status and not cuda_status:
-            return
-        status = os.system(
-            """export MS_PROFILER_OPTIONS='{"start":true, "profile_memory":true, "sync_enable":true}';
-               python ./run_net.py --target=GPU --mode=0;
-            """
-        )
-        CheckProfilerFiles(self.device_id, self.rank_id, self.profiler_path, "GPU")
-        assert status == 0
-
-    @arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-    def test_gpu_profiler_pynative(self):
-        """
-        Feature: profiler support GPU pynative mode.
-        Description: profiling l2 GPU pynative mode data, analyze performance issues.
-        Expectation: No exception.
-        """
-        root_status = os.system("whoami | grep root")
-        cuda_status = os.system("nvcc -V | grep 'release 10'")
-        if root_status and not cuda_status:
-            return
-        status = os.system(
-            """export MS_PROFILER_OPTIONS='{"start":true, "sync_enable":true}';
-               python ./run_net.py --target=GPU --mode=1;
-            """
-        )
-        CheckProfilerFiles(self.device_id, self.rank_id, self.profiler_path, "GPU")
-        assert status == 0
-
     @arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
     def test_ascend_profiler(self):
         status = os.system(
-            """export MS_PROFILER_OPTIONS='{"start":true, "profile_memory":true}';
+            """export MS_PROFILER_OPTIONS='{"start":true, "profile_memory":true, "profile_framework":"all", "data_process":true, "with_stack":false}';
                python ./run_net.py --target=Ascend --mode=0;
             """
         )
-        CheckProfilerFiles(self.device_id, self.rank_id, self.profiler_path, "Ascend")
+        CheckProfilerFiles(self.device_id, self.rank_id, self.profiler_path, "Ascend", "all")
         assert status == 0
 
     @arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
     def test_host_profiler_none(self):
         status = os.system(
-            """export MS_PROFILER_OPTIONS='{"start":true, "profile_memory":true, "profile_framework":null}';
+            """export MS_PROFILER_OPTIONS='{"start":true, "profile_memory":true, "data_process":true}';
                python ./run_net.py --target=Ascend --mode=0;
             """
         )
-        CheckProfilerFiles(self.device_id, self.rank_id, self.profiler_path, "Ascend", None)
+        CheckProfilerFiles(self.device_id, self.rank_id, self.profiler_path, "Ascend", None, False)
         assert status == 0
 
     @arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
     def test_host_profiler_time(self):
         status = os.system(
-            """export MS_PROFILER_OPTIONS='{"start":true, "profile_memory":true, "profile_framework":"time"}';
+            """export MS_PROFILER_OPTIONS='{"start":true, "profile_memory":true, "profile_framework":"time", "data_process":true}';
                python ./run_net.py --target=Ascend --mode=0;
             """
         )
         CheckProfilerFiles(self.device_id, self.rank_id, self.profiler_path, "Ascend", "time")
-        assert status == 0
-
-    @arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
-    def test_host_profiler_memory(self):
-        status = os.system(
-            """export MS_PROFILER_OPTIONS='{"start":true, "profile_memory":true, "profile_framework":"memory"}';
-               python ./run_net.py --target=Ascend --mode=0;
-            """
-        )
-        CheckProfilerFiles(self.device_id, self.rank_id, self.profiler_path, "Ascend", "memory")
         assert status == 0

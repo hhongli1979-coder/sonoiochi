@@ -32,6 +32,7 @@ namespace bprop_pass {
 namespace {
 constexpr auto kTupleToMakeTuple = "tuple_to_make_tuple";
 constexpr auto kHookType = "hook_type";
+constexpr auto kParamName = "param";
 
 mindspore::HashMap<AnfNodePtr, std::vector<std::pair<size_t, AnfNodePtr>>> node_attr_value_;
 
@@ -538,8 +539,11 @@ AnfNodePtr IrPassForward::PassBackwardHook(const ValuePtr &value, const AnfNodeP
     auto bprop_cut = std::make_shared<PrimitivePy>("bprop_cut");
     bprop_cut->SetHookFn(hook_fn, HookType::kTensorHook);
     (void)bprop_cut->AddAttr(kHookType, MakeValue(bprop_cut->HookTypeToString()));
-    // Need input out and dout for bprop run, current just make a fake
-    AnfNodePtrList inputs{NewValueNode(bprop_cut), grad_node, NewValueNode(MakeValue("FakeOutput")), res};
+    // Just use dout for bprop run
+    AnfNodePtrList inputs{NewValueNode(bprop_cut), res};
+    if (tensor->is_parameter()) {
+      (void)bprop_cut->AddAttr(kParamName, MakeValue(tensor->param_info()->name()));
+    }
     res = ir_bprop_->ad_param()->tape_->FuncGraph::NewCNode(inputs);
     // Need update after execute
     res->set_abstract(grad_node->abstract());
@@ -777,6 +781,36 @@ void IrPassForward::ReversePassCNode(const CNodePtr &cnode, ValuePtrList *inputs
 
   ReverseMakeTupleNode(cnode, inputs_value, cnode_inputs);
   ReverseConstantToAttrNode(cnode, inputs_value, cnode_inputs);
+}
+
+void IrPassForward::PassForHookOp(const OpGradInfoPtr &op_grad_info) {
+  // C++ dict object will hold python object in its user_data.
+  py::gil_scoped_acquire gil_acquire;
+  for (size_t i = 0; i < op_grad_info->input_value.size(); ++i) {
+    const auto val = op_grad_info->input_value[i];
+    if (val->isa<ValueDictionary>()) {
+      op_grad_info->input_value[i] = PyNativeAlgo::DataConvert::ConvertValueDictToValueTuple(val);
+      op_grad_info->input_abs[i] =
+        PyNativeAlgo::Common::SetAbstractValueToAnyValue(op_grad_info->input_value[i]->ToAbstract());
+    }
+  }
+  if (op_grad_info->out_value->isa<ValueDictionary>()) {
+    op_grad_info->out_value = PyNativeAlgo::DataConvert::ConvertValueDictToValueTuple(op_grad_info->out_value);
+    op_grad_info->out_abs = PyNativeAlgo::Common::SetAbstractValueToAnyValue(op_grad_info->out_value->ToAbstract());
+  } else if (op_grad_info->out_value->isa<ValueSequence>()) {
+    auto val_seq = op_grad_info->out_value->cast<ValueSequencePtr>();
+    std::vector<ValuePtr> out_seq;
+    out_seq.reserve(val_seq->size());
+    for (const auto &val : val_seq->value()) {
+      if (val->isa<ValueDictionary>()) {
+        (void)out_seq.emplace_back(PyNativeAlgo::DataConvert::ConvertValueDictToValueTuple(val));
+      } else {
+        (void)out_seq.emplace_back(val);
+      }
+    }
+    op_grad_info->out_value = std::make_shared<ValueTuple>(out_seq);
+    op_grad_info->out_abs = PyNativeAlgo::Common::SetAbstractValueToAnyValue(op_grad_info->out_value->ToAbstract());
+  }
 }
 
 CNodePtr IrPassForward::PassForDin(const CNodePtr &cnode, const std::string &op_name, bool is_dynamic_shape) {

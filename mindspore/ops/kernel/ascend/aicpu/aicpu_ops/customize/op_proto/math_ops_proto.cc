@@ -1,10 +1,20 @@
-/*
+/**
+ * Copyright (c) 2022-2022 Huawei Technologies Co., Ltd.  All rights reserved.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "custom_op_proto/cust_math_ops.h"
 #include <unordered_map>
+#include "custom_op_proto/cust_math_ops.h"
 #include "op_proto/inc/math_ops.h"
 #include "op_proto/inc/ragged_math_ops.h"
 #include "register/op_impl_registry.h"
@@ -469,15 +479,15 @@ CUST_INFER_FUNC_REG(Correlate, CorrelateInfer);
 // ----------------Correlate END-------------------
 
 // ----------------FFTWithSize-------------------
-graphStatus FFTWithSizeInferType(const Operator &op, TensorDesc &y_desc, DataType input_type, bool real, bool inverse) {
+graphStatus FFTWithSizeInferType(const Operator &op, TensorDesc *y_desc, DataType input_type, bool real, bool inverse) {
   enum class FFTType { RFFT, FFT, IRFFT };
-  const static std::unordered_map<DataType, DataType> kRfftTypes{
+  static const std::unordered_map<DataType, DataType> kRfftTypes{
     {DT_FLOAT, DT_COMPLEX64}, {DT_DOUBLE, DT_COMPLEX128}, {DT_UINT8, DT_COMPLEX64}, {DT_INT8, DT_COMPLEX64},
     {DT_INT16, DT_COMPLEX64}, {DT_INT32, DT_COMPLEX64},   {DT_INT64, DT_COMPLEX64}, {DT_BOOL, DT_COMPLEX64}};
-  const static std::unordered_map<DataType, DataType> kFftTypes{{DT_COMPLEX64, DT_COMPLEX64},
+  static const std::unordered_map<DataType, DataType> kFftTypes{{DT_COMPLEX64, DT_COMPLEX64},
                                                                 {DT_COMPLEX128, DT_COMPLEX128}};
-  const static std::unordered_map<DataType, DataType> kIrfftTypes{{DT_COMPLEX64, DT_FLOAT}, {DT_COMPLEX128, DT_DOUBLE}};
-  const static std::unordered_map<FFTType, std::unordered_map<DataType, DataType>> kTypeMap{
+  static const std::unordered_map<DataType, DataType> kIrfftTypes{{DT_COMPLEX64, DT_FLOAT}, {DT_COMPLEX128, DT_DOUBLE}};
+  static const std::unordered_map<FFTType, std::unordered_map<DataType, DataType>> kTypeMap{
     {FFTType::RFFT, kRfftTypes}, {FFTType::FFT, kFftTypes}, {FFTType::IRFFT, kIrfftTypes}};
   FFTType fft_type;
   if (real) {
@@ -495,7 +505,7 @@ graphStatus FFTWithSizeInferType(const Operator &op, TensorDesc &y_desc, DataTyp
     return GRAPH_FAILED;
   }
   auto out_type = type_map.at(input_type);
-  y_desc.SetDataType(out_type);
+  y_desc->SetDataType(out_type);
   return GRAPH_SUCCESS;
 }
 
@@ -519,6 +529,11 @@ CUST_IMPLEMT_INFERFUNC(FFTWithSize, FFTWithSizeInfer) {
     signal_sizes = {};
   }
 
+  if (x_shape.empty()) {
+    OP_LOGE(TbeGetName(op).c_str(), "x has an empty shape.");
+    return GRAPH_FAILED;
+  }
+
   constexpr int64_t kDimNum = 2;
   if (real && onesided) {
     if (!inverse) {
@@ -534,7 +549,7 @@ CUST_IMPLEMT_INFERFUNC(FFTWithSize, FFTWithSizeInfer) {
 
   auto y_desc = op.GetOutputDescByName("y");
   y_desc.SetShape(Shape(y_shape));
-  FFTWithSizeInferType(op, y_desc, x_type, real, inverse);
+  FFTWithSizeInferType(op, &y_desc, x_type, real, inverse);
   return op.UpdateOutputDesc("y", y_desc);
 }
 
@@ -592,6 +607,99 @@ IMPLEMT_COMMON_INFERFUNC(CholeskyInverseInferShape) {
 CUST_COMMON_INFER_FUNC_REG(CholeskyInverse, CholeskyInverseInferShape);
 
 // -----------------------CholeskyInverse END---------------------
+
+// ----------------TraceV2 Begin------------------------
+CUST_IMPLEMT_INFERFUNC(TraceV2, TraceV2InferShape) {
+  TensorDesc output_desc = op.GetOutputDescByName("output");
+  // infer type
+  DataType input_type = op.GetInputDescByName("input").GetDataType();
+  ge::DataType output_dtype;
+  op.GetAttr("dtype", output_dtype);
+  if (op.GetAttr("dtype", output_dtype) == GRAPH_SUCCESS && output_dtype != DT_UNDEFINED) {
+    output_desc.SetDataType(output_dtype);
+  } else {
+    OP_LOGW(TbeGetName(op).c_str(), "get attr dtype failed.");
+    static const std::vector<DataType> type_to_int64 = {DT_INT16, DT_INT32, DT_INT8, DT_UINT16, DT_UINT32, DT_UINT8};
+    bool is_type_to_int64 = std::any_of(type_to_int64.begin(), type_to_int64.end(),
+                                        [&input_type](const DataType &dtype) { return input_type == dtype; });
+    if (is_type_to_int64) {
+      output_desc.SetDataType(DT_INT64);
+    } else {
+      output_desc.SetDataType(input_type);
+    }
+  }
+
+  // infer shape
+  Shape input_shape = op.GetInputDescByName("input").GetShape();
+  if (IsUnknownDimNum(input_shape)) {
+    output_desc.SetShape(input_shape);
+  } else {
+    Tensor axis1_data;
+    DataType axis1_dtype = op.GetInputDescByName("axis1").GetDataType();
+    if (op.GetInputConstData("axis1", axis1_data) == GRAPH_FAILED) {
+      AICPU_INFER_SHAPE_INNER_ERR_REPORT(
+        TbeGetName(op), ConcatString("get const data from input[axis1] failed in [TraceV2InferShape]"));
+      return GRAPH_FAILED;
+    }
+    std::vector<int64_t> axis1_value;
+    GetConstValue(op, axis1_data, axis1_dtype, axis1_value);
+    Tensor axis2_data;
+    DataType axis2_dtype = op.GetInputDescByName("axis2").GetDataType();
+    if (op.GetInputConstData("axis2", axis2_data) == GRAPH_FAILED) {
+      AICPU_INFER_SHAPE_INNER_ERR_REPORT(
+        TbeGetName(op), ConcatString("get const data from input[axis1] failed in [TraceV2InferShape]"));
+      return GRAPH_FAILED;
+    }
+    std::vector<int64_t> axis2_value;
+    GetConstValue(op, axis2_data, axis2_dtype, axis2_value);
+    std::vector<int64_t> input_shape_vec = input_shape.GetDims();
+    int64_t axis1 = axis1_value[0];
+    int64_t axis2 = axis2_value[0];
+    int64_t input_rank = input_shape_vec.size();
+    axis1 = axis1 < 0 ? axis1 + input_rank : axis1;
+    axis2 = axis2 < 0 ? axis2 + input_rank : axis2;
+    std::vector<int64_t> output_shape_vec;
+    for (int64_t i = 0; i < input_rank; i++) {
+      if (i != axis1 && i != axis2) {
+        output_shape_vec.emplace_back(input_shape_vec[i]);
+      }
+    }
+    output_desc.SetShape(Shape(output_shape_vec));
+  }
+  if (op.UpdateOutputDesc("output", output_desc) != GRAPH_SUCCESS) {
+    OP_LOGE(TbeGetName(op).c_str(), "Update output desc failed.");
+    return GRAPH_FAILED;
+  }
+  return GRAPH_SUCCESS;
+}
+CUST_INFER_FUNC_REG(TraceV2, TraceV2InferShape);
+// ---------------TraceV2 END-------------------------------
+
+// ----------------TraceV2Grad Begin------------------------
+CUST_IMPLEMT_INFERFUNC(TraceV2Grad, TraceV2GradInferShape) {
+  TensorDesc din_desc = op.GetOutputDescByName("din");
+  // infer type
+  DataType dout_type = op.GetInputDescByName("dout").GetDataType();
+  din_desc.SetDataType(dout_type);
+
+  // infer shape
+  DataType shape_dtype = op.GetInputDescByName("shape").GetDataType();
+  Tensor shape_data;
+  std::vector<int64_t> shape_value;
+  if (op.GetInputConstData("shape", shape_data) == GRAPH_FAILED) {
+    shape_value = {-2};
+  } else {
+    GetConstValue(op, shape_data, shape_dtype, shape_value);
+  }
+  din_desc.SetShape(Shape(shape_value));
+  if (op.UpdateOutputDesc("din", din_desc) != GRAPH_SUCCESS) {
+    OP_LOGE(TbeGetName(op).c_str(), "Update din desc failed.");
+    return GRAPH_FAILED;
+  }
+  return GRAPH_SUCCESS;
+}
+CUST_INFER_FUNC_REG(TraceV2Grad, TraceV2GradInferShape);
+// ---------------TraceV2Grad END-------------------------------
 
 // ----------------Logit-------------------
 CUST_IMPLEMT_INFERFUNC(Logit, LogitInfer) {

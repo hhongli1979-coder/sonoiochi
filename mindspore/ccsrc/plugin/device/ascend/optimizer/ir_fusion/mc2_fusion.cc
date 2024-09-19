@@ -75,25 +75,6 @@ ShapeVector GetShape(const AnfNodePtr &node) {
   return {};
 }
 
-// Return true if rank_ids is a continuous 8p group.
-bool IsSingleNodeCommGroup(const std::vector<uint32_t> &rank_ids) {
-  auto group_size = rank_ids.size();
-  if (group_size != kSizeEight) {
-    return false;
-  }
-  auto rank_ids_cpy = rank_ids;
-  std::sort(rank_ids_cpy.begin(), rank_ids_cpy.end());
-  if (rank_ids_cpy[0] % group_size != 0) {
-    return false;
-  }
-  for (size_t i = 1; i < group_size; ++i) {
-    if (rank_ids_cpy[i - 1] + 1 != rank_ids_cpy[i]) {
-      return false;
-    }
-  }
-  return true;
-}
-
 bool IsNodesDTypeSameAndValid(const std::vector<AnfNodePtr> &nodes, const std::vector<TypeId> &valid_types) {
   if (nodes.empty()) {
     return true;
@@ -227,37 +208,31 @@ CNodePtr MatmulReduceScatterFusion::CreateFusionCNode(const FuncGraphPtr &func_g
 
   auto is_trans_a = GetInputValueFromCNode<bool>(matmul_cnode, kIndex3);
   auto is_trans_b = GetInputValueFromCNode<bool>(matmul_cnode, kIndex4);
+
+  // X1, X2 only support two dimensions
+  auto input_x_shape = GetShape(input_x);
+
+  // Check if both inputs are 2-dimensional
+  MS_CHECK_TRUE_RET(input_x_shape.size() == kSizeTwo, {});
+  MS_CHECK_TRUE_RET(GetShape(input_w).size() == kSizeTwo, {});
+
+  // Define valid range for the second dimension [256, 65535)
+  constexpr int64_t kMaxValue = 65535;
+  constexpr int64_t kMinValue = 256;
+  int64_t input_x_dim1 = input_x_shape[kIndex1];
+  if (input_x_dim1 >= kMaxValue || input_x_dim1 < kMinValue) {
+    MS_LOG(WARNING) << "The second dimension of input_x is " << input_x_dim1
+                    << ", but aclnnMatmulReduceScatter required should be between " << kMinValue << " (inclusive) and "
+                    << kMaxValue << " (exclusive).";
+    return nullptr;
+  }
+
+  // Ensure is_trans_a is false
+  MS_CHECK_TRUE_RET(!is_trans_a, {});
+
   // add attr
   auto reduce_scatter_prim = GetCNodePrimitive(reduce_scatter_cnode);
   auto rank_list_attr = reduce_scatter_prim->GetAttr(kAttrRankList);
-  if (!IsKbkMode(func_graph)) {
-    MS_CHECK_TRUE_RET(rank_list_attr != nullptr, {});
-    auto rank_list = GetValue<std::vector<uint32_t>>(rank_list_attr);
-    // Only support 8p comm group currently.
-    MS_CHECK_TRUE_RET(IsSingleNodeCommGroup(rank_list), {});
-  } else {
-    // X1, X2 only support two dimensions
-    auto input_x_shape = GetShape(input_x);
-
-    // Check if both inputs are 2-dimensional
-    MS_CHECK_TRUE_RET(input_x_shape.size() == kSizeTwo, {});
-    MS_CHECK_TRUE_RET(GetShape(input_w).size() == kSizeTwo, {});
-
-    // Define valid range for the second dimension [256, 65535)
-    constexpr int64_t kMaxValue = 65535;
-    constexpr int64_t kMinValue = 256;
-    int64_t input_x_dim1 = input_x_shape[kIndex1];
-    if (input_x_dim1 >= kMaxValue || input_x_dim1 < kMinValue) {
-      MS_LOG(WARNING) << "The second dimension of input_x is " << input_x_dim1
-                      << ", but aclnnMatmulReduceScatter required should be between " << kMinValue
-                      << " (inclusive) and " << kMaxValue << " (exclusive).";
-      return nullptr;
-    }
-
-    // Ensure is_trans_a is false
-    MS_CHECK_TRUE_RET(!is_trans_a, {});
-  }
-
   matmul_reduce_scatter_prim->AddAttr(kAttrGroup, reduce_scatter_prim->GetAttr(kAttrGroup));
   matmul_reduce_scatter_prim->AddAttr(kAttrRankSize, reduce_scatter_prim->GetAttr(kAttrRankSize));
   matmul_reduce_scatter_prim->AddAttr(kAttrReduceOp, reduce_scatter_prim->GetAttr(kAttrOp));
@@ -305,6 +280,12 @@ const VectorRef AllGatherMatmulFusion::DefineFusionPattern() const {
 CNodePtr AllGatherMatmulFusion::CreateFusionCNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                                   const EquivPtr &equiv) const {
   MS_LOG(DEBUG) << "Create AllGatherMatmul CNode";
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  if (context_ptr->ascend_soc_version() == "ascend310p") {
+    // MC2 on 310p is demo feature, AllGatherMatmul is not support, other is ok.
+    return nullptr;
+  }
   auto matmul_cnode = node->cast<CNodePtr>();
   MS_CHECK_TRUE_RET(matmul_cnode != nullptr, {});
 
@@ -317,42 +298,34 @@ CNodePtr AllGatherMatmulFusion::CreateFusionCNode(const FuncGraphPtr &func_graph
   std::vector<TypeId> valid_type_list = {kFloat16->type_id(), kBFloat16->type_id()};
   MS_CHECK_TRUE_RET(IsNodesDTypeSameAndValid({input_x, input_w}, valid_type_list), {});
 
-  // create op
-  auto all_gather_matmul_prim = prim::kPrimAllGatherMatmul->Clone();
-  MS_CHECK_TRUE_RET(all_gather_matmul_prim, {});
+  // X1, X2 only support two dimensions
+  auto input_x_shape = GetShape(input_x);
 
-  // add attr
-  auto all_gather_prim = GetCNodePrimitive(all_gather_cnode);
-  auto rank_list_attr = all_gather_prim->GetAttr(kAttrRankList);
-  if (!IsKbkMode(func_graph)) {
-    MS_CHECK_TRUE_RET(rank_list_attr != nullptr, {});
-    auto rank_list = GetValue<std::vector<uint32_t>>(rank_list_attr);
-    // Only support 8p comm group currently.
-    MS_CHECK_TRUE_RET(IsSingleNodeCommGroup(rank_list), {});
-  } else {
-    // X1, X2 only support two dimensions
-    auto input_x_shape = GetShape(input_x);
+  // Check if both inputs are 2-dimensional
+  MS_CHECK_TRUE_RET(input_x_shape.size() == kSizeTwo, {});
+  MS_CHECK_TRUE_RET(GetShape(input_w).size() == kSizeTwo, {});
 
-    // Check if both inputs are 2-dimensional
-    MS_CHECK_TRUE_RET(input_x_shape.size() == kSizeTwo, {});
-    MS_CHECK_TRUE_RET(GetShape(input_w).size() == kSizeTwo, {});
-
-    // Define valid range for the second dimension [256, 65535)
-    constexpr int64_t kMaxValue = 65535;
-    constexpr int64_t kMinValue = 256;
-    int64_t input_x_dim1 = input_x_shape[kIndex1];
-    if (input_x_dim1 >= kMaxValue || input_x_dim1 < kMinValue) {
-      MS_LOG(WARNING) << "The second dimension of input_x is " << input_x_dim1
-                      << ", but aclnnAllGatherMatmul required should be between " << kMinValue << " (inclusive) and "
-                      << kMaxValue << " (exclusive).";
-      return nullptr;
-    }
+  // Define valid range for the second dimension [256, 65535)
+  constexpr int64_t kMaxValue = 65535;
+  constexpr int64_t kMinValue = 256;
+  int64_t input_x_dim1 = input_x_shape[kIndex1];
+  if (input_x_dim1 >= kMaxValue || input_x_dim1 < kMinValue) {
+    MS_LOG(WARNING) << "The second dimension of input_x is " << input_x_dim1
+                    << ", but aclnnAllGatherMatmul required should be between " << kMinValue << " (inclusive) and "
+                    << kMaxValue << " (exclusive).";
+    return nullptr;
   }
 
   auto is_trans_a = GetInputValueFromCNode<bool>(matmul_cnode, kIndex3);
   auto is_trans_b = GetInputValueFromCNode<bool>(matmul_cnode, kIndex4);
   MS_CHECK_TRUE_RET(!is_trans_a, {});  // Only support is_trans_a = false.
 
+  // create op
+  auto all_gather_matmul_prim = prim::kPrimAllGatherMatmul->Clone();
+  MS_CHECK_TRUE_RET(all_gather_matmul_prim, {});
+  // add attr
+  auto all_gather_prim = GetCNodePrimitive(all_gather_cnode);
+  auto rank_list_attr = all_gather_prim->GetAttr(kAttrRankList);
   all_gather_matmul_prim->AddAttr(kAttrGroup, all_gather_prim->GetAttr(kAttrGroup));
   all_gather_matmul_prim->AddAttr(kAttrRankSize, all_gather_prim->GetAttr(kAttrRankSize));
   all_gather_matmul_prim->AddAttr(kAttrRankList, rank_list_attr);
@@ -376,7 +349,7 @@ CNodePtr AllGatherMatmulFusion::CreateFusionCNode(const FuncGraphPtr &func_graph
     {matmul_cnode_dtype, all_gather_cnode_dtype},
     {std::make_shared<abstract::Shape>(matmul_cnode_shape), std::make_shared<abstract::Shape>(all_gather_cnode_shape)},
     all_gather_matmul_cnode.get());
-  all_gather_matmul_cnode->set_fullname_with_scope(matmul_cnode->fullname_with_scope() + "_all_gather_matmul_scatter");
+  all_gather_matmul_cnode->set_fullname_with_scope(matmul_cnode->fullname_with_scope() + "_all_gather_matmul");
 
   // Extract process for node
   auto manager = all_gather_cnode->func_graph()->manager();
@@ -406,5 +379,102 @@ CNodePtr AllGatherMatmulFusion::CreateFusionCNode(const FuncGraphPtr &func_graph
 
   MS_LOG(DEBUG) << "Create AllGatherMatmul cnode success.";
   return all_gather_matmul_cnode;
+}
+
+const VectorRef QuantBatchMatmulAllReduceFusion::DefineFusionPattern() const {
+  MS_LOG(DEBUG) << "Do QuantBatchMatmulAllReducePattern.";
+  // QuantBatchMatMul
+  auto x = std::make_shared<Var>();
+  MS_CHECK_TRUE_RET(x != nullptr, {});
+  auto w = std::make_shared<Var>();
+  MS_CHECK_TRUE_RET(w != nullptr, {});
+  auto scale = std::make_shared<Var>();
+  MS_CHECK_TRUE_RET(scale != nullptr, {});
+  auto offset = std::make_shared<Var>();
+  MS_CHECK_TRUE_RET(offset != nullptr, {});
+  auto bias = std::make_shared<Var>();
+  MS_CHECK_TRUE_RET(bias != nullptr, {});
+  auto pertoken_scale = std::make_shared<Var>();
+  MS_CHECK_TRUE_RET(pertoken_scale != nullptr, {});
+  auto trans_a = std::make_shared<Var>();
+  MS_CHECK_TRUE_RET(trans_a != nullptr, {});
+  auto trans_b = std::make_shared<Var>();
+  MS_CHECK_TRUE_RET(trans_b != nullptr, {});
+  auto out_dtype = std::make_shared<Var>();
+  MS_CHECK_TRUE_RET(out_dtype != nullptr, {});
+
+  auto is_quant_batch_matmul = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimQuantBatchMatmul>);
+  MS_CHECK_TRUE_RET(is_quant_batch_matmul != nullptr, {});
+
+  auto quant_batch_matmul =
+    VectorRef({is_quant_batch_matmul, x, w, scale, offset, bias, pertoken_scale, trans_a, trans_b, out_dtype});
+
+  // AllReduce
+  auto is_allreduce = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimAllReduce>);
+  MS_CHECK_TRUE_RET(is_allreduce != nullptr, {});
+  auto allreduce = VectorRef({is_allreduce, quant_batch_matmul});
+  return allreduce;
+}
+
+CNodePtr QuantBatchMatmulAllReduceFusion::CreateFusionCNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
+                                                            const EquivPtr &equiv) const {
+  if (!IsKbkMode(func_graph)) {
+    MS_LOG(DEBUG) << "QuantBatchMatmulAllReduceFusion only support in KBK mode.";
+    return nullptr;
+  }
+  MS_LOG(DEBUG) << "Create QuantBatchMatmulAllReduce CNode";
+  auto allreduce_cnode = node->cast<CNodePtr>();
+  MS_CHECK_TRUE_RET(allreduce_cnode != nullptr, {});
+
+  auto qbmm_cnode = allreduce_cnode->input(kIndex1)->cast<CNodePtr>();
+  MS_CHECK_TRUE_RET(qbmm_cnode != nullptr, {});
+  MS_CHECK_TRUE_RET(qbmm_cnode->func_graph() == allreduce_cnode->func_graph(), {});
+
+  auto pertoken_scale = qbmm_cnode->input(kIndex6);
+  if (IsValueNode<None>(pertoken_scale)) {
+    MS_LOG(INFO) << "The pass only to fuse qbmm(pertoken) with communication.";
+    return nullptr;
+  }
+  auto offset = qbmm_cnode->input(kIndex4);
+  auto bias = qbmm_cnode->input(kIndex5);
+  if (!IsValueNode<None>(offset) || !IsValueNode<None>(bias)) {
+    MS_LOG(INFO) << "The pass only support qbmm's offset and bias must be None.";
+    return nullptr;
+  }
+
+  auto qbmm_cnode_users = qbmm_cnode->func_graph()->manager()->node_users()[qbmm_cnode];
+  MS_CHECK_TRUE_RET(qbmm_cnode_users.size() == 1, {});
+
+  // create op
+  auto qbmm_reduce_prim = prim::kPrimQuantBatchMatmulAllReduce->Clone();
+  MS_CHECK_TRUE_RET(qbmm_reduce_prim, {});
+
+  auto transpose_a_node = qbmm_cnode->input(kIndex7)->cast<ValueNodePtr>();
+  auto transpose_b_node = qbmm_cnode->input(kIndex8)->cast<ValueNodePtr>();
+  // add attr
+  auto allreduce_prim = GetCNodePrimitive(allreduce_cnode);
+  qbmm_reduce_prim->AddAttr(kAttrGroup, allreduce_prim->GetAttr(kAttrGroup));
+  qbmm_reduce_prim->AddAttr(kAttrFusion, allreduce_prim->GetAttr(kAttrFusion));
+  qbmm_reduce_prim->AddAttr(kAttrOp, allreduce_prim->GetAttr(kAttrOp));
+  qbmm_reduce_prim->AddAttr(kAttrIsTransA, transpose_a_node->value());
+  qbmm_reduce_prim->AddAttr(kAttrIsTransB, transpose_b_node->value());
+
+  auto input_x = qbmm_cnode->input(kIndex1);
+  auto input_w = qbmm_cnode->input(kIndex2);
+  auto x_shape = GetShape(input_x);
+  auto w_shape = GetShape(input_w);
+  MS_CHECK_TRUE_RET(x_shape.size() == kSizeTwo && w_shape.size() == kSizeTwo, {});
+  auto scale = qbmm_cnode->input(kIndex3);
+  auto out_type = qbmm_cnode->input(kIndex9);
+  auto qbmm_allreduce_cnode = func_graph->NewCNode(
+    {NewValueNode(qbmm_reduce_prim), input_x, input_w, bias, offset, scale, pertoken_scale, out_type});
+  if (qbmm_allreduce_cnode == nullptr) {
+    MS_LOG(DEBUG) << "New qbmm_allreduce_cnode should not be null, but it is null.";
+    return nullptr;
+  }
+  qbmm_allreduce_cnode->set_abstract(allreduce_cnode->abstract()->Clone());
+  qbmm_allreduce_cnode->set_fullname_with_scope(allreduce_cnode->fullname_with_scope() + "_qbmm_allreduce");
+  MS_LOG(DEBUG) << "Create QuantBatchMatmulAllReduce cnode success.";
+  return qbmm_allreduce_cnode;
 }
 }  // namespace mindspore::opt

@@ -1,4 +1,4 @@
-# Copyright 2019-2023 Huawei Technologies Co., Ltd
+# Copyright 2020-2024 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -14,10 +14,11 @@
 # ==============================================================================
 import copy
 import os
+import random
 import subprocess
 import time
-import psutil
 
+import psutil
 import pytest
 import numpy as np
 
@@ -25,9 +26,9 @@ import mindspore
 import mindspore.common.dtype as mstype
 import mindspore.dataset as ds
 import mindspore.dataset.engine.iterators as it
+import mindspore.ops as ops
 from mindspore import log as logger
 from mindspore import Tensor
-import mindspore.ops as ops
 from util import config_get_set_seed, save_and_check_dict
 
 
@@ -1094,6 +1095,10 @@ def test_generator_mixed_operator():
     Expectation: Success
     """
     logger.info("Test adding computing operator into user defined dataset.")
+
+    if "MS_INDEPENDENT_DATASET" in os.environ and os.environ["MS_INDEPENDENT_DATASET"].lower() == "true":
+        logger.info("Mixed operator with Tensor and ops is no needed to run in independent dataset mode.")
+        return
 
     # create dataset
     data1 = ds.GeneratorDataset(DatasetGeneratorMixed(), ["col0"], shuffle=False, python_multiprocessing=False)
@@ -2544,6 +2549,50 @@ def test_generator_shared_queue_reuse_with_dynamic_shape():
     assert count == 30
 
 
+def test_generator_shared_queue_reuse_with_empty_numpy():
+    """
+    Feature: GeneratorDataset
+    Description: Test shared memory reuse with empty numpy and multiple columns
+    Expectation: The dataset is processed as expected
+    """
+
+    data = [(np.random.random((15, 25)), np.random.random((22, 13)), np.random.random((17, 23))),  # (data, data, data)
+            (np.array([]), np.random.random((29, 77)), np.random.random((64, 18))),  # (empty, data, data)
+            (np.random.random((7, 16)), np.array([]), np.random.random((9, 51))),  # (data, empty, data)
+            (np.random.random((3, 111)), np.random.random((5, 27)), np.array([])),  # (data, data, empty)
+            (np.array([]), np.array([]), np.random.random((37, 26))),  # (empty, empty, data)
+            (np.array([]), np.random.random((58, 76)), np.array([])),  # (empty, data, empty)
+            (np.random.random((91, 43)), np.array([]), np.array([])),  # (data, empty, empty)
+            (np.array([]), np.array([]), np.array([]))]  # (empty, empty, empty)
+
+    class DynamicDataset:
+        def __init__(self):
+            self.data = data
+
+        def __getitem__(self, index):
+            return self.data[index]
+
+        def __len__(self):
+            return len(self.data)
+
+    def map_func(input_data):
+        return input_data
+
+    dataset = ds.GeneratorDataset(DynamicDataset(), column_names=["data1", "data2", "data3"],
+                                  num_parallel_workers=2, shuffle=False)
+    dataset = dataset.map(map_func, python_multiprocessing=True)
+    dataset = dataset.map(map_func, python_multiprocessing=True)
+    dataset = dataset.map(map_func, python_multiprocessing=True)
+
+    count = 0
+    num_columns = 3
+    for sample in dataset.create_tuple_iterator(output_numpy=True, num_epochs=1):
+        for i in range(num_columns):
+            np.testing.assert_array_equal(sample[i], data[count][i])
+        count += 1
+    assert count == 8
+
+
 def test_generator_with_invalid_max_row_size():
     """
     Feature: GeneratorDataset
@@ -2555,6 +2604,54 @@ def test_generator_with_invalid_max_row_size():
         _ = ds.GeneratorDataset(DatasetGenerator(), column_names=["data"], num_parallel_workers=2,
                                 shuffle=False, max_rowsize=-2)
     assert "not within the required interval of [-1, 2147483647]" in str(e.value)
+
+
+def test_generator_with_seed_and_multiprocessing_mode():
+    """
+    Feature: GeneratorDataset
+    Description: test GeneratorDataset with seed in multiprocessing mode
+    Expectation: SUCCESS
+    """
+    origin_seed = ds.config.get_seed()
+    ds.config.set_seed(1234)
+
+    expected_data = [990, 931, 797, 706, 452, 435, 120, 549, 8, 863, 93, 607, 933,
+                     482, 966, 401, 962, 153, 827, 978, 597, 725, 36, 358, 688, 739,
+                     710, 662, 86, 804]
+
+    expected_data2 = [1989, 1930, 1796, 1705, 1451, 1434, 1119, 1548, 1007, 1862, 1606,
+                      1092, 1481, 1932, 1400, 1965, 1152, 1961, 1977, 1826, 1596, 1724,
+                      1035, 1357, 1687, 1738, 1709, 1661, 1085, 1803]
+
+    # Random-accessible object as input source
+    class RandintDataset:
+        def __init__(self):
+            pass
+
+        def __getitem__(self, index):
+            return np.array(random.randint(1, 1000)), np.array(1)
+
+        def __len__(self):
+            return 10
+
+    loader = RandintDataset()
+    dataset = ds.GeneratorDataset(source=loader, column_names=["data", "label"], num_parallel_workers=2)
+
+    def add_column(data):
+        return data, np.array(random.randint(1000, 2000))
+    dataset = dataset.map(add_column, input_columns=["data"], output_columns=["data", "data2"], num_parallel_workers=2,
+                          python_multiprocessing=True)
+
+    epoch = 3
+    dataset_iter = dataset.create_dict_iterator(num_epochs=epoch)
+    index = 0
+    for _ in range(epoch):
+        for item in dataset_iter:
+            assert item["data"] == expected_data[index]
+            assert item["data2"] == expected_data2[index]
+            index += 1
+
+    ds.config.set_seed(origin_seed)
 
 
 def test_generator_with_generator_object_iterated_multi_times():
@@ -2600,6 +2697,76 @@ def test_generator_with_generator_object_iterated_multi_times():
             count += 1
         assert index == 3
     assert count == 9
+
+
+@pytest.mark.parametrize("num_epochs", (-1, 1, 10))
+def test_release_generator_dataset_iter(num_epochs):
+    """
+    Feature: GeneratorDataset
+    Description: Test memory collection of GeneratorDataset
+    Expectation: After destructing all the instance created, the memory should be released
+    """
+    original_prefetch_size = ds.config.get_prefetch_size()
+    ds.config.set_prefetch_size(1)
+
+    init_memory = psutil.Process(os.getpid()).memory_info().rss / 1024 / 1024
+
+    class Iterable:
+        def __init__(self):
+            self.a = [np.ones((2048 * 2048 * 3), dtype=np.int64),  # 96M
+                      np.ones((2048 * 2048 * 3 * 2), dtype=np.int64),  # 192M
+                      np.ones((2048 * 2048 * 3 * 3), dtype=np.int64),  # 288M
+                      np.ones((2048 * 2048 * 3 * 4), dtype=np.int64),  # 384M
+                      np.ones((2048 * 2048 * 3 * 5), dtype=np.int64)]  # 480M
+            self.b = [np.ones((1024 * 1024 * 5), dtype=np.int64),  # 40M
+                      np.ones((1024 * 1024 * 5 * 2), dtype=np.int64),  # 80M
+                      np.ones((1024 * 1024 * 5 * 3), dtype=np.int64),  # 120M
+                      np.ones((1024 * 1024 * 5 * 4), dtype=np.int64),  # 160M
+                      np.ones((1024 * 1024 * 5 * 5), dtype=np.int64)]  # 200M
+            self.len = len(self.a)
+
+        def __getitem__(self, index):
+            return self.a[4 - index], self.b[4 - index]
+
+        def __len__(self):
+            return self.len
+
+    # initialize user defined dataset
+    data = Iterable()
+    data_memory = psutil.Process(os.getpid()).memory_info().rss / 1024 / 1024
+    assert (data_memory - init_memory) > 2000
+
+    # initialize GeneratorDataset
+    dataset = ds.GeneratorDataset(source=data, column_names=["data", "label"], shuffle=False)
+    dataset_memory = psutil.Process(os.getpid()).memory_info().rss / 1024 / 1024
+    assert (dataset_memory - data_memory) < 2
+
+    # initialize Iterator
+    ds_iter = dataset.create_dict_iterator(output_numpy=True, num_epochs=num_epochs)
+    iterator_memory = psutil.Process(os.getpid()).memory_info().rss / 1024 / 1024
+    assert (iterator_memory - dataset_memory) < 2
+
+    # process and fetch data
+    epochs = 1 if num_epochs == -1 else num_epochs
+    item = None
+    for _ in range(epochs):
+        for item in ds_iter:
+            break
+
+    process_memory = psutil.Process(os.getpid()).memory_info().rss / 1024 / 1024
+    assert (process_memory - iterator_memory) < 2
+
+    # destruct all the instance
+    del item
+    del ds_iter
+    del dataset
+    del data
+
+    # all the memory should be released
+    end_memory = psutil.Process(os.getpid()).memory_info().rss / 1024 / 1024
+    assert (end_memory - init_memory) < 2
+
+    ds.config.set_prefetch_size(original_prefetch_size)
 
 
 if __name__ == "__main__":
@@ -2650,6 +2817,7 @@ if __name__ == "__main__":
     test_generator_single_input_4()
     test_generator_single_input_5()
     test_generator_single_input_6()
+    test_generator_one_dimensional_numpy_input()
     test_generator_with_seed_5489_when_dist()
     test_generator_with_set_seed_when_dist()
     test_generator_with_single_numpy()
@@ -2662,5 +2830,10 @@ if __name__ == "__main__":
     test_generator_with_next_and_dataset_size_when_iter()
     test_generator_multiprocessing_with_fixed_handle()
     test_generator_with_dynamic_shared_queue()
+    test_generator_shared_queue_reuse_with_fixed_shape()
+    test_generator_shared_queue_reuse_with_dynamic_shape()
+    test_generator_shared_queue_reuse_with_empty_numpy()
     test_generator_with_invalid_max_row_size()
     test_generator_with_generator_object_iterated_multi_times()
+    test_generator_with_seed_and_multiprocessing_mode()
+    test_release_generator_dataset_iter(1)

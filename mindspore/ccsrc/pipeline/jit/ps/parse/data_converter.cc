@@ -569,7 +569,7 @@ void CheckJITForbiddenAPI(const py::object &obj) {
         << "Try to use the " << obj_type << " '" << obj_module << "." << obj_name << "' externally "
         << "such as initialized in the method '__init__' before assigning"
         << ".\nFor more details, please refer to "
-        << "https://www.mindspore.cn/docs/zh-CN/master/design/dynamic_graph_and_static_graph.html \n";
+        << "https://www.mindspore.cn/docs/zh-CN/master/model_train/program_form/overview.html \n";
     // Check if the API is decoratored by @jit_forbidden_register.
     bool is_jit_forbidden_register = data_converter::IsJITForbiddenAPI(obj);
     if (is_jit_forbidden_register) {
@@ -886,7 +886,11 @@ FuncGraphPtr ProcessLazyInline(const py::object &obj, const ValuePtrList &args_v
     MS_LOG(DEBUG) << "Get the cache data, obj: " << obj_key;
     reusing_graph = key_value->cast<FuncGraphPtr>();
   } else {
-    auto base_graph = ParsePythonCode(obj, python_mod_get_parse_method, args_value_list);
+    FuncGraphPtr base_graph = nullptr;
+    {
+      MS_LOG_TRY_CATCH_SCOPE;
+      base_graph = ParsePythonCode(obj, python_mod_get_parse_method, args_value_list);
+    }
     if (base_graph == nullptr) {
       MS_LOG(ERROR) << "Parse resolve function error.";
       return nullptr;
@@ -906,6 +910,21 @@ FuncGraphPtr ProcessLazyInline(const py::object &obj, const ValuePtrList &args_v
   return func_graph;
 }
 
+void UpdateReuseFlag(const FuncGraphPtr &func_graph) {
+  // If graph is reused, mark every node in this graph.
+  if (func_graph == nullptr) {
+    return;
+  }
+  auto nodes = func_graph->nodes();
+  for (const auto &node : nodes) {
+    if (!node->isa<CNode>() || node->debug_info() == nullptr || node->debug_info()->trace_info() == nullptr ||
+        node->debug_info()->trace_info()->debug_info() == nullptr) {
+      continue;
+    }
+    node->debug_info()->trace_info()->debug_info()->set_is_reusing();
+  }
+}
+
 // Convert data to graph
 FuncGraphPtr ConvertToFuncGraph(const py::object &obj, const ValuePtrList &args_value_list,
                                 const std::string &python_mod_get_parse_method, bool forbid_reuse) {
@@ -918,6 +937,7 @@ FuncGraphPtr ConvertToFuncGraph(const py::object &obj, const ValuePtrList &args_
   bool is_cache = data_converter::GetObjectValue(obj_id, &value);
   if (!is_debug && is_cache && value != nullptr && value->isa<FuncGraph>()) {
     func_graph = value->cast<FuncGraphPtr>();
+    UpdateReuseFlag(func_graph);
     if (!func_graph->dropped()) {
       bool has_forbid_reuse_attr = py::hasattr(obj, PYTHON_FUNCTION_FORBID_REUSE);
       if (forbid_reuse || has_forbid_reuse_attr) {
@@ -932,7 +952,10 @@ FuncGraphPtr ConvertToFuncGraph(const py::object &obj, const ValuePtrList &args_
       return nullptr;
     }
   } else {
-    func_graph = ParsePythonCode(obj, python_mod_get_parse_method, args_value_list);
+    {
+      MS_LOG_TRY_CATCH_SCOPE;
+      func_graph = ParsePythonCode(obj, python_mod_get_parse_method, args_value_list);
+    }
     if (func_graph == nullptr) {
       MS_LOG(ERROR) << "Parse resolve function error.";
       return nullptr;

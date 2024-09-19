@@ -111,6 +111,8 @@ class BACKEND_EXPORT GraphScheduler {
   ActorSetPtr Build(const GraphCompilerInfo &graph_compiler_info);
   // Link actors to DAG through the edge connection of graph and graph execution strategy.
   void Link(ActorSet *actor_set, const GraphCompilerInfo &graph_compiler_info);
+  // Process continuous memory info for actor_set.
+  void ProcessContinuousMemoryInfo(const ActorSetPtr &actor_set, const GraphCompilerInfo &graph_compiler_info);
   std::vector<AnfNodePtr> GatherAllParams(const GraphCompilerInfo &graph_compiler_info);
   // Optimize the actor DAG. For example, erase invalid data arrow, etc.
   void Optimize(const ActorSetPtr &actor_set, const GraphCompilerInfo &graph_compiler_info) const;
@@ -216,6 +218,8 @@ class BACKEND_EXPORT GraphScheduler {
   // 3. The processing of linking output result arrows.
   void LinkOutputResultArrowForOutputActor(OutputActor *to_actor, const GraphCompilerInfo &graph_compiler_info) const;
 
+  void LinkKernelActorsForSubGraphExecute(const ActorSet *actor_set) const;
+
   // Persist device tensors of graph's some nodes(such as weights and value nodes).
   void PersistDeviceTensor(const GraphCompilerInfo &graph_compiler_info) const;
   void PersistDeviceTensorForValueNode(const AnfNodePtr &value_node, const KernelGraphPtr &graph,
@@ -238,11 +242,6 @@ class BACKEND_EXPORT GraphScheduler {
 
   // Spawn kernel async infer/resize/launch kernel in run graph phase if need.
   void SpawnMultiPipelineActor(ActorSet *const actor_set, ActorThreadPool *const thread_pool);
-
-  // Whether enable async launch kernel or infer->resize->launch pipeline.
-  // Set ture will enable async launch, and also enable infer->resize->launch pipeline if actor set contains dynamic
-  // shape kernel.
-  bool EnableRuntimePipeline();
 
   // The global maps, only be cleared in the deconstruction.
   mindspore::HashMap<ActorInfo, ActorSetPtr> actors_;

@@ -234,7 +234,7 @@ std::string GenerateIDForGraph(const std::vector<DeviceTensor *> &device_tensors
     }
     id = id + "index_" + std::to_string(index) + "_";
     const auto &device_tensor = device_tensors[index];
-    if (device_tensor == nullptr) {
+    if (device_tensor == nullptr || device_tensor->kernel_tensor() == nullptr) {
       MS_LOG(EXCEPTION) << "Empty device tensor index:" << index;
     }
     if (device_tensor->user_data() == nullptr) {
@@ -292,8 +292,23 @@ void InferParameterAbstractForModelGraph(const KernelGraphPtr &graph, const std:
       py::gil_scoped_acquire gil_acquire;
       abstract = pyexecute::GenerateAbstractFromPyObject(obj);
     } else {
-      abstract =
-        abstract::MakeAbstract(device_tensor->kernel_tensor()->GetShape(), device_tensor->kernel_tensor()->GetType());
+      TypePtr type = device_tensor->kernel_tensor()->GetType();
+      BaseShapePtr shape = device_tensor->kernel_tensor()->GetShape();
+      MS_EXCEPTION_IF_NULL(type);
+      MS_EXCEPTION_IF_NULL(shape);
+      if (type->isa<Tuple>() && shape->isa<abstract::TupleShape>()) {
+        const auto &tuple_type = type->cast<TuplePtr>();
+        const auto &tuple_shape = shape->cast<abstract::TupleShapePtr>();
+        MS_EXCEPTION_IF_NULL(tuple_shape);
+        MS_EXCEPTION_IF_NULL(tuple_type);
+        if (tuple_type->dynamic_len() && tuple_type->dynamic_element_type() != nullptr && tuple_shape->size() > 0) {
+          TypePtrList typle_list(tuple_shape->size(), tuple_type->dynamic_element_type());
+          type = std::make_shared<Tuple>(typle_list);
+          MS_LOG(DEBUG) << "Replace type from:" << device_tensor->kernel_tensor()->GetType()
+                        << " to:" << type->ToString();
+        }
+      }
+      abstract = abstract::MakeAbstract(shape, type);
     }
     MS_EXCEPTION_IF_NULL(abstract);
     MS_LOG(DEBUG) << "Infer parameter by abstract:" << abstract->ToString();
@@ -535,6 +550,7 @@ void AnyTypeKernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const cont
                     << " to device address:" << node_device_tensors_[i];
       node_device_tensors_[i]->kernel_tensor()->SetType(input_device_tensors_[i]->kernel_tensor()->GetType());
       node_device_tensors_[i]->kernel_tensor()->SetShape(input_device_tensors_[i]->kernel_tensor()->GetShape());
+      node_device_tensors_[i]->kernel_tensor()->SetValue(input_device_tensors_[i]->kernel_tensor()->GetValueTrack());
       MS_LOG(DEBUG) << "set shape:" << input_device_tensors_[i]->kernel_tensor()->GetShape()->ToString()
                     << " from device address:" << input_device_tensors_[i]
                     << " to device address:" << node_device_tensors_[i];

@@ -44,20 +44,6 @@ install(
     COMPONENT mindspore
 )
 
-if(ENABLE_DEBUGGER)
-    install(
-        TARGETS _mindspore_offline_debug
-        DESTINATION ${INSTALL_BASE_DIR}
-        COMPONENT mindspore
-    )
-endif()
-
-install(
-    TARGETS mindspore_shared_lib
-    DESTINATION ${INSTALL_LIB_DIR}
-    COMPONENT mindspore
-)
-
 install(
     TARGETS mindspore_core mindspore_ops mindspore_common mindspore_backend mindspore_np_dtype
     DESTINATION ${INSTALL_LIB_DIR}
@@ -190,6 +176,7 @@ install(
     ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/mint
     ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/multiprocessing
     ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/hal
+    ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/utils
     DESTINATION ${INSTALL_PY_DIR}
     COMPONENT mindspore
 )
@@ -197,14 +184,6 @@ install(
 if(EXISTS ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/dataset)
     install(
         DIRECTORY ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/dataset
-        DESTINATION ${INSTALL_PY_DIR}
-        COMPONENT mindspore
-    )
-endif()
-
-if(EXISTS ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/offline_debug)
-    install(
-        DIRECTORY ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/offline_debug
         DESTINATION ${INSTALL_PY_DIR}
         COMPONENT mindspore
     )

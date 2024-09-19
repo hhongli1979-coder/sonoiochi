@@ -32,7 +32,7 @@
 #include "ir/primitive.h"
 #include "mindapi/base/shared_ptr.h"
 #include "mindapi/ir/value.h"
-#include "mindapi/src/helper.h"
+#include "mindapi/helper.h"
 #include "mindspore/ops/op_def/math_ops.h"
 #include "mindspore/ops/op_def/nn_optimizer_ops.h"
 #include "mindspore/ops/op_def/op_name.h"
@@ -48,14 +48,10 @@ namespace mindspore {
 namespace ops {
 BaseShapePtr AdamWFuncImpl::InferShape(const PrimitivePtr &primitive,
                                        const std::vector<AbstractBasePtr> &input_args) const {
-  MS_EXCEPTION_IF_NULL(primitive);
   const int64_t adamw_size = 13;
   auto input_real_num = SizeToLong(CheckAndConvertUtils::GetRemoveMonadAbsNum(input_args));
   MS_CHECK_VALUE(input_real_num == adamw_size, CheckAndConvertUtils::FormatCheckIntegerMsg(
                                                  "input number", input_real_num, kEqual, adamw_size, primitive));
-  for (const auto &item : input_args) {
-    MS_EXCEPTION_IF_NULL(item);
-  }
   auto var_shape_ptr = input_args[kInputIndex0]->GetShape();
   auto var_shape = var_shape_ptr->GetShapeVector();
   auto m_shape_ptr = input_args[kInputIndex1]->GetShape();
@@ -85,15 +81,11 @@ BaseShapePtr AdamWFuncImpl::InferShape(const PrimitivePtr &primitive,
 }
 
 TypePtr AdamWFuncImpl::InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) const {
-  MS_EXCEPTION_IF_NULL(prim);
   auto prim_name = prim->name();
   const int64_t adamw_size = 13;
   auto input_real_num = SizeToLong(CheckAndConvertUtils::GetRemoveMonadAbsNum(input_args));
   MS_CHECK_VALUE(input_real_num == adamw_size,
                  CheckAndConvertUtils::FormatCheckIntegerMsg("input number", input_real_num, kEqual, adamw_size, prim));
-  for (const auto &item : input_args) {
-    MS_EXCEPTION_IF_NULL(item);
-  }
   auto var_type = input_args[kInputIndex0]->GetType();
   auto m_type = input_args[kInputIndex1]->GetType();
   auto v_type = input_args[kInputIndex2]->GetType();

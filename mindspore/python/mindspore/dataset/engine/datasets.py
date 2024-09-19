@@ -66,13 +66,13 @@ from mindspore.dataset.debug import DebugHook
 
 from mindspore.dataset.engine import samplers
 from .iterators import DictIterator, TupleIterator, DummyIterator, check_iterator_cleanup, _set_iterator_cleanup, \
-    ITERATORS_LIST, _unset_iterator_cleanup
+    ITERATORS_LIST, _unset_iterator_cleanup, _cleanup_the_iterators_if_created
 from .queue import _SharedQueue, _Queue
 from .validators import check_batch, check_shuffle, check_map, check_filter, check_repeat, check_skip, check_zip, \
     check_rename, check_device_send, check_take, check_output_shape, check_project, \
     check_sync_wait, check_zip_dataset, check_add_column, check_concat, check_split, check_bucket_batch_by_length, \
     check_save, check_tuple_iterator, check_dict_iterator, check_schema, check_to_device_send, check_padded_batch, \
-    check_total_batch
+    check_total_batch, check_sync_update
 from ..core.config import get_callback_timeout, _init_device_info, get_enable_shared_mem, get_num_parallel_workers, \
     get_enable_watchdog, get_seed, set_seed, get_debug_mode, get_multiprocessing_timeout_interval, _get_debug_hook_list
 from ..core.datatypes import mstype_to_detype
@@ -494,6 +494,12 @@ class Dataset:
 
         .. image:: bucket_batch_by_length_en.png
 
+        Note:
+            - When using `Data Sinking <https://www.mindspore.cn/docs/en/master/model_train/train_process/optimize/
+              sink_mode.html#data-sinking>`_ in Graph mode, the input shape of the network should keep consistent.
+              You should set `drop_remainder` to "True" to discard the last incomplete batch of data,
+              or supplement/remove samples to ensure the dataset size is divisible by `batch_size`.
+
         Args:
             column_names (list[str]): Columns passed to element_length_function.
             bucket_boundaries (list[int]): A list consisting of the upper boundaries
@@ -564,8 +570,12 @@ class Dataset:
         .. image:: batch_en.png
 
         Note:
-            The order of using repeat and batch reflects the number of batches and per_batch_map.
-            It is recommended that the repeat operation applied after the batch operation finished.
+            - The order of using repeat and batch reflects the number of batches and per_batch_map.
+              It is recommended that the repeat operation applied after the batch operation finished.
+            - When using `Data Sinking <https://www.mindspore.cn/docs/en/master/model_train/train_process/optimize/
+              sink_mode.html#data-sinking>`_ in Graph mode, the input shape of the network should keep consistent.
+              You should set `drop_remainder` to "True" to discard the last incomplete batch of data,
+              or supplement/remove samples to ensure the dataset size is divisible by `batch_size`.
 
         Args:
             batch_size (Union[int, Callable]): The number of rows each batch is created with. An
@@ -657,8 +667,12 @@ class Dataset:
         .. image:: padded_batch_en.png
 
         Note:
-            The order of using repeat and padded_batch reflects the number of batches.
-            It is recommended that the repeat operation applied after the padded_batch operation finished.
+            - The order of using repeat and padded_batch reflects the number of batches.
+              It is recommended that the repeat operation applied after the padded_batch operation finished.
+            - When using `Data Sinking <https://www.mindspore.cn/docs/en/master/model_train/train_process/optimize/
+              sink_mode.html#data-sinking>`_ in Graph mode, the input shape of the network should keep consistent.
+              You should set `drop_remainder` to "True" to discard the last incomplete batch of data,
+              or supplement/remove samples to ensure the dataset size is divisible by `batch_size`.
 
         Args:
             batch_size (Union[int, Callable]): The number of rows each batch is created with. An
@@ -1741,6 +1755,7 @@ class Dataset:
         return self._col_names
 
     @check_output_shape
+    @_cleanup_the_iterators_if_created
     def output_shapes(self, estimate=False):
         """
         Get the shapes of output data.
@@ -1792,6 +1807,7 @@ class Dataset:
             self.saved_output_shapes = output_shapes
         return output_shapes
 
+    @_cleanup_the_iterators_if_created
     def output_types(self):
         """
         Get the types of output data.
@@ -1826,6 +1842,7 @@ class Dataset:
             del self.runtime_context
         return self.saved_output_types
 
+    @_cleanup_the_iterators_if_created
     def get_dataset_size(self):
         """
         Return the number of batches in an epoch.
@@ -1893,6 +1910,7 @@ class Dataset:
             return self.children[0].is_sync()
         return False
 
+    @check_sync_update
     def sync_update(self, condition_name, num_batch=None, data=None):
         """
         Release a blocking condition and trigger callback with given data.
@@ -3141,7 +3159,10 @@ def _worker_loop(operations, pipe, worker_id):
     """
     Multiprocess worker process loop.
     """
-    # Ensure that the process does not hung when exiting
+    # Initialize C++ side signal handlers
+    cde.register_worker_handlers()
+
+    # Ensure that the process does not hang when exiting
     pipe.res_queue.cancel_join_thread()
 
     def _ignore_sigint():
@@ -3155,6 +3176,7 @@ def _worker_loop(operations, pipe, worker_id):
     # that the random results of each process are different.
     if get_seed() != 5489:
         set_seed(get_seed() + worker_id)
+
     while not _main_process_already_exit():
         _ignore_sigint()
 
@@ -3357,6 +3379,8 @@ class _PythonMultiprocessing(cde.PythonMultiprocessingRuntime):
                                 "main process will exit. If this is not an artificial operation, you can use "
                                 "ds.config.set_enable_watchdog(False) to block this error.")
                 os.kill(os.getpid(), signal.SIGTERM)
+            # sleep to release GIL
+            time.sleep(1)
 
         # release the workers
         del workers
@@ -3445,6 +3469,12 @@ class _PythonMultiprocessing(cde.PythonMultiprocessingRuntime):
         while _PythonMultiprocessing.is_process_alive(ppid):
             if quit_signal.is_set():
                 return
+
+            # independent dataset mode, the subprocess of GeneratorDataset / map / batch should exit when
+            # independent dataset process have exit
+            if os.getppid() != ppid:
+                break
+
             time.sleep(0.1)
 
         _PythonMultiprocessing._terminate_processes(workers)

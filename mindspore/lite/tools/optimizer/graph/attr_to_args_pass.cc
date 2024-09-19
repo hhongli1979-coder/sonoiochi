@@ -53,6 +53,10 @@ static const std::map<std::string, std::vector<string>> kAttrMapNeedAdjust = {
      "pad_mode",
      "data_format",
    }},
+  {"ApplyRotaryPosEmb",
+   {
+     "layout",
+   }},
   {"StridedSlice",
    {
      "begin_mask",
@@ -184,6 +188,12 @@ static const std::map<std::string, std::vector<string>> kAttrMapNeedAdjust = {
      "transpose_a",
      "transpose_b",
    }},
+  {"NanToNum",
+   {
+     "nan",
+     "posinf",
+     "neginf",
+   }},
   {"BatchMatMul",
    {
      "transpose_a",
@@ -210,6 +220,15 @@ static const std::map<std::string, std::vector<string>> kAttrMapNeedAdjust = {
      "block_size",
      "antiquant_mode",
      "softmax_lse_flag",
+   }},
+  {"IncreFlashAttention",
+   {
+     "num_heads",
+     "input_layout",
+     "scale_value",
+     "num_key_value_heads",
+     "block_size",
+     "inner_precise",
    }},
   {"GridSampler3D",
    {
@@ -247,6 +266,16 @@ static const std::map<std::string, std::vector<string>> kAttrMapNeedAdjust = {
   {"Cross",
    {
      "dim",
+   }},
+  {"Triu",
+   {
+     "diagonal",
+   }},
+  {"TensorScatterElements",
+   {
+     "axis",
+     "reduction",
+     "reduce",
    }},
 };
 

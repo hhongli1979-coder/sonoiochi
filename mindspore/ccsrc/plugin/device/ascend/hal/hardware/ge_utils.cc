@@ -248,7 +248,8 @@ bool AddDFGraph(const FuncGraphPtr &anf_graph, const transform::TensorOrderMap &
   GetComputeGraphReuseOptions(anf_graph, &options);
   UpdateTopoOrderOptions(graph_name, &options);
   MS_LOG(INFO) << "Set options of compute graph: " << graph_name << " to " << MapToString(options);
-  (void)transform::AddGraph(graph_name, transform::GetComputeGraph(converter), options, is_cloud, need_aoe);
+  (void)transform::AddGraph(graph_name, transform::GetComputeGraph(converter),
+                            transform::DfGraphConfig(options, is_cloud, need_aoe, export_air));
   if (IsEnableRefMode()) {
     (void)transform::AddGraph(init_graph, converter->GetInitGraph());
   } else {
@@ -294,7 +295,7 @@ void SavePrevStepWeight(const std::vector<AnfNodePtr> &weights, aclrtStream stre
       auto ret = CALL_ASCEND_API(aclrtMemcpyAsync, tensor->data_c(), size, out_addr->GetMutablePtr(), size,
                                  ACL_MEMCPY_DEVICE_TO_HOST, stream);
       if (ret != ACL_ERROR_NONE) {
-        MS_LOG(EXCEPTION) << "Call aclrtMemcpyAsync failed, param: " << param->DebugString();
+        MS_LOG_WITH_NODE(EXCEPTION, param) << "Call aclrtMemcpyAsync failed, param: " << param->DebugString();
       }
       tensor->set_copy_done_flag(true);
     }

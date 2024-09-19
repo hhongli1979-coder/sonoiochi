@@ -17,7 +17,7 @@
 #define MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_STRIDED_SLICE_H_
 
 #include <vector>
-#include "mindspore/core/ops/ops_func_impl/op_func_impl.h"
+#include "ops/ops_func_impl/op_func_impl.h"
 
 namespace mindspore {
 namespace ops {
@@ -27,6 +27,9 @@ class OPS_API StridedSliceFuncImpl : public OpFuncImpl {
   BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
   TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
 };
+
+class OPS_API StridedSliceViewFuncImpl : public StridedSliceFuncImpl {};
+
 }  // namespace ops
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_STRIDED_SLICE_H_

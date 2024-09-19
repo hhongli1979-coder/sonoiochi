@@ -33,14 +33,11 @@
 
 namespace mindspore {
 namespace parallel {
-Status DynamicQuantExtInfo::GetAttrs() {
-  auto prim = GetCNodePrimitive(cnode_);
-  if (prim->HasAttr(parallel::SKIP_REDISTRIBUTION)) {
-    skip_redistribution_ = GetValue<bool>(prim->GetAttr(parallel::SKIP_REDISTRIBUTION));
-  }
+namespace {
+constexpr size_t kOutStrategySize = 2;
+}  // namespace
 
-  return SUCCESS;
-}
+Status DynamicQuantExtInfo::GetAttrs() { return SUCCESS; }
 
 Status DynamicQuantExtInfo::CheckStrategy(const StrategyPtr &strategy) {
   MS_EXCEPTION_IF_NULL(strategy);
@@ -52,13 +49,6 @@ Status DynamicQuantExtInfo::CheckStrategy(const StrategyPtr &strategy) {
   std::vector<Dimensions> stra = strategy->GetInputDim();
   if (stra.empty()) {
     MS_LOG(ERROR) << name_ << ": The strategy is empty";
-    return FAILED;
-  }
-
-  size_t last_dim = stra[0].size() - 1;
-
-  if ((stra[0][last_dim] != 1 || stra[1][0] != 1) && !skip_redistribution_) {
-    MS_LOG(ERROR) << name_ << ": The last dim can not be split";
     return FAILED;
   }
 
@@ -79,7 +69,6 @@ Status DynamicQuantExtInfo::InferDevMatrixShape() {
 
 Status DynamicQuantExtInfo::InferTensorMap() {
   TensorMap tensor_map_x;
-  TensorMap tensor_map_smooth_scales;
   TensorMap tensor_map_scale;
   if (inputs_shape_.empty()) {
     MS_LOG(ERROR) << name_ << "The inputs shape is empty";
@@ -91,14 +80,18 @@ Status DynamicQuantExtInfo::InferTensorMap() {
     tensor_map_x.push_back(size - i - 1);
   }
 
-  tensor_map_smooth_scales.push_back(0);
-
   for (int i = 0; i < size - 1; ++i) {
     tensor_map_scale.push_back(size - i - 1);
   }
 
   inputs_tensor_map_.push_back(tensor_map_x);
-  inputs_tensor_map_.push_back(tensor_map_smooth_scales);
+
+  constexpr size_t smooth_scales_input_size = 2;
+  if (strategy()->GetInputDim().size() == smooth_scales_input_size) {
+    TensorMap tensor_map_smooth_scales;
+    tensor_map_smooth_scales.push_back(0);
+    inputs_tensor_map_.push_back(tensor_map_smooth_scales);
+  }
 
   outputs_tensor_map_.push_back(tensor_map_x);
   outputs_tensor_map_.push_back(tensor_map_scale);
@@ -129,10 +122,10 @@ std::vector<StrategyPtr> DynamicQuantExtInfo::GenerateOpStrategies(int64_t stage
 
   std::vector<StrategyPtr> sp_vector;
   if (GenerateStrategiesForIndependentInputs(stage_id, tmp_inputs_shape, splittable_input, &sp_vector) != SUCCESS) {
-    MS_LOG(EXCEPTION) << name_ << ": Generate strategies failed";
+    MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << ": Generate strategies failed";
   }
   if (sp_vector.empty()) {
-    MS_LOG(EXCEPTION) << name_ << ": No available strategy";
+    MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << ": No available strategy";
   }
 
   return sp_vector;
@@ -140,7 +133,7 @@ std::vector<StrategyPtr> DynamicQuantExtInfo::GenerateOpStrategies(int64_t stage
 
 std::shared_ptr<Strategies> DynamicQuantExtInfo::GenerateBatchStrategies() {
   if (GetAttrs() != SUCCESS) {
-    MS_LOG(EXCEPTION) << name_ << ": Get attr failed";
+    MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << ": Get attr failed";
   }
   Dimensions input_strategy_x(inputs_shape_[0].size(), 1);
   Dimensions input_strategy_smooth_scales(inputs_shape_[1].size(), 1);
@@ -170,6 +163,32 @@ Status DynamicQuantExtInfo::InferAsLossDivisor() {
   MS_LOG(INFO) << name_ << ": the dev matrix shape is " << ShapeToString(dev_matrix_shape_)
                << ", the output tensor map is " << ShapeToString(outputs_tensor_map_[0]) << ", loss divisor is "
                << as_loss_divisor_;
+  return SUCCESS;
+}
+
+Status DynamicQuantExtInfo::CheckOutputStrategy(const StrategyPtr &out_strategy) {
+  if (out_strategy == nullptr) {
+    MS_LOG(INFO) << name_ << ": The output strategy is null";
+    return SUCCESS;
+  }
+  std::vector<Dimensions> stra = out_strategy->GetInputDim();
+  if (stra.size() != kOutStrategySize) {
+    MS_LOG(ERROR) << name_ << ": The output strategy's size must be 2, now is " << stra.size();
+    return FAILED;
+  }
+  Dimensions out1_stra = stra[0];
+  Dimensions out2_stra = stra[1];
+  if (out1_stra.size() != out2_stra.size() + 1) {
+    MS_LOG(ERROR) << name_ << ": The first output strategy's size must be equal to that of the second plus 1, now is "
+                  << out1_stra.size() << " and " << out2_stra.size();
+    return FAILED;
+  }
+  for (size_t i = 0; i < out2_stra.size(); ++i) {
+    if (out1_stra[i] != out2_stra[i]) {
+      MS_LOG(ERROR) << name_ << ": The second output strategy must be equal to the first output strategy[0:-1]";
+      return FAILED;
+    }
+  }
   return SUCCESS;
 }
 

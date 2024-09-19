@@ -18,6 +18,10 @@
 #define MINDSPORE_CCSRC_TRANSFORM_SYMBOL_SYMBOL_UTILS_H_
 #include <string>
 #include "utils/log_adapter.h"
+#include "acl/acl.h"
+#ifndef BUILD_LITE
+#include "utils/ms_exception.h"
+#endif
 
 template <typename Function, typename... Args>
 auto RunAscendApi(Function f, const char *file, int line, const char *call_f, const char *func_name, Args... args) {
@@ -25,7 +29,24 @@ auto RunAscendApi(Function f, const char *file, int line, const char *call_f, co
   if (f == nullptr) {
     MS_LOG(EXCEPTION) << func_name << " is null.";
   }
+#ifndef BUILD_LITE
+  if constexpr (std::is_same_v<std::invoke_result_t<decltype(f), Args...>, int>) {
+    auto ret = f(args...);
+    if (ret == ACL_ERROR_RT_DEVICE_MTE_ERROR && !mindspore::UCEException::GetInstance().get_has_throw_error()) {
+      mindspore::UCEException::GetInstance().set_uce_flag(true);
+      MS_LOG(EXCEPTION) << "UCEError occurs when execute.";
+    }
+    if (ret == ACL_ERROR_RT_DEVICE_TASK_ABORT) {
+      mindspore::UCEException::GetInstance().set_force_stop_flag(true);
+      MS_LOG(EXCEPTION) << "ForceStopError occurs when execute.";
+    }
+    return ret;
+  } else {
+    return f(args...);
+  }
+#else
   return f(args...);
+#endif
 }
 
 template <typename Function>
@@ -34,7 +55,24 @@ auto RunAscendApi(Function f, const char *file, int line, const char *call_f, co
   if (f == nullptr) {
     MS_LOG(EXCEPTION) << func_name << " is null.";
   }
+#ifndef BUILD_LITE
+  if constexpr (std::is_same_v<std::invoke_result_t<decltype(f)>, int>) {
+    auto ret = f();
+    if (ret == ACL_ERROR_RT_DEVICE_MTE_ERROR && !mindspore::UCEException::GetInstance().get_has_throw_error()) {
+      mindspore::UCEException::GetInstance().set_uce_flag(true);
+      MS_LOG(EXCEPTION) << "UCEError occurs when execute.";
+    }
+    if (ret == ACL_ERROR_RT_DEVICE_TASK_ABORT) {
+      mindspore::UCEException::GetInstance().set_force_stop_flag(true);
+      MS_LOG(EXCEPTION) << "ForceStopError occurs when execute.";
+    }
+    return ret;
+  } else {
+    return f();
+  }
+#else
   return f();
+#endif
 }
 
 template <typename Function>
@@ -53,6 +91,7 @@ namespace transform {
 std::string GetAscendPath();
 void *GetLibHandler(const std::string &lib_path);
 void LoadAscendApiSymbols();
+void LoadSimulationApiSymbols();
 }  // namespace transform
 }  // namespace mindspore
 

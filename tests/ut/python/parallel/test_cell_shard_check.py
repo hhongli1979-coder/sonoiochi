@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2024 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -59,7 +59,6 @@ def cell_shard_execution(in_strategy, out_strategy, error_log):
         _ = net(x, y)
     assert error_log in str(err.value)
 
-
 def add_one_func(x):
     return x + 1
 
@@ -75,8 +74,8 @@ def test_in_strategy_numbers_check():
     Expectation: throw an exception indicating inconsistent input number and in_strategy number
     """
     set_context(mode=context.PYNATIVE_MODE)
-    in_strategy = ((8, 1), None, (1, 8))
-    out_strategy = (None,)
+    in_strategy = ((8, 1), (1, 8), (1, 8))
+    out_strategy = None
     error_log = "Input numbers: 2 is not equal to in_strategy numbers: 3"
     cell_shard_execution(in_strategy, out_strategy, error_log)
 
@@ -88,8 +87,8 @@ def test_in_strategy_dimension_check():
     Expectation: throw an exception indicating inconsistent input_dimension and in_strategy dimension
     """
     set_context(mode=context.PYNATIVE_MODE)
-    in_strategy = ((8, 1, 1), None)
-    out_strategy = (None, (8, 1))
+    in_strategy = ((8, 1, 1), (1, 1))
+    out_strategy = ((1, 8), (8, 1))
     error_log = "Input dimension: 2 is not equal to in_strategy dimension: 3 at index 0"
     cell_shard_execution(in_strategy, out_strategy, error_log)
 
@@ -101,10 +100,13 @@ def test_in_strategy_format_check():
     Expectation: throw an exception indicating a supported in_strategy format
     """
     set_context(mode=context.PYNATIVE_MODE)
-    in_strategy = ([8, 1], None)
-    out_strategy = (None,)
-    error_log = "in_strategy should be a two-dimension tuple"
-    cell_shard_execution(in_strategy, out_strategy, error_log)
+    in_strategy = ([8, 1], (1, 1))
+    out_strategy = None
+    error_log = "The 'in_strategy' should be a tuple(tuple(int)) or tuple(mindspore.Layout), but got list"
+    with pytest.raises(Exception) as err:
+        net = NetMul()
+        net.shard(in_strategy=in_strategy, out_strategy=out_strategy)
+    assert error_log in str(err.value)
 
 
 def test_parameter_plan_dimension_check():
@@ -114,7 +116,7 @@ def test_parameter_plan_dimension_check():
     Expectation: throw an exception indicating inconsistent parameter dimension and parameter layout dimension
     """
     set_context(mode=context.PYNATIVE_MODE)
-    in_strategy = (None,)
+    in_strategy = ((1, 8),)
     parameter_plan = {"param": (1, 1, 1)}
     error_log = "the length of param_strategy: 3, is not equal to param_shape len: 2"
     net = NetMatMulWithParameter()
@@ -130,7 +132,7 @@ def test_parameter_plan_layout_check():
     Expectation: throw an exception indicating layout is invalid
     """
     set_context(mode=context.PYNATIVE_MODE)
-    in_strategy = (None,)
+    in_strategy = ((1, 8),)
     parameter_plan = {"param": (2, 4)}
     error_log = "For 'param', the param_shape is (8, 10) and the setting param_strategy is (2, 4). " \
                 "The param_shape[1]: 10 cannot be divisible by param_strategy[1]: 4."
@@ -147,7 +149,7 @@ def test_parameter_plan_format_check():
     Expectation: throw an exception indicating a supported parameter_plan format
     """
     set_context(mode=context.PYNATIVE_MODE)
-    in_strategy = (None,)
+    in_strategy = ((1, 8),)
     parameter_plan = {"param": None}
     error_log = "For 'Shard', the type of each key and value in 'parameter_plan' must be str and tuple"
     net = NetMatMulWithParameter()

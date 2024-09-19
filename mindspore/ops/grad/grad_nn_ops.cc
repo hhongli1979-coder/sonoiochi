@@ -45,7 +45,7 @@ NodePtr ApplyAdam(BpropBuilder *ib, const std::vector<NodePtr> &nodes, const std
   auto grad_dtype = ib->GetDtype(dout);
 
   auto backward_float_params = GetValue<std::vector<float>>(ib->GetAttr("backward_float_params"));
-  assert(backward_float_params.size() == kIndex6);
+  MS_ASSERT(backward_float_params.size() == kIndex6);
   auto beta1_power = ib->Tensor(backward_float_params[0], grad_dtype);
   auto beta2_power = ib->Tensor(backward_float_params[1], grad_dtype);
   auto lr = ib->Tensor(backward_float_params[2], grad_dtype);
@@ -54,23 +54,22 @@ NodePtr ApplyAdam(BpropBuilder *ib, const std::vector<NodePtr> &nodes, const std
   auto epsilon = ib->Tensor(backward_float_params[5], grad_dtype);
 
   auto backward_int_params = GetValue<std::vector<std::vector<int64_t>>>(ib->GetAttr("backward_int_params"));
-  assert(backward_int_params.size() == kIndex4);
+  MS_ASSERT(backward_int_params.size() == kIndex4);
   auto global_step = ib->Tensor(backward_int_params[0][0], kInt32);
-  const auto &mask_zero = backward_int_params[1];
-  const auto &padding_key = backward_int_params[2];
-  const auto &padding_key_mask = backward_int_params[3];
+  auto mask_zero = ib->Value(backward_int_params[1]);
+  auto padding_key = ib->Value(backward_int_params[2]);
+  auto padding_key_mask = ib->Value(backward_int_params[3]);
+  auto embedding_dim = ib->EmitValue(ib->GetAttr("embedding_dim"));
+  auto completion_key = ib->EmitValue(ib->GetAttr("completion_key"));
+  auto completion_key_mask = ib->EmitValue(ib->GetAttr("completion_key_mask"));
+  auto _embedding_dim = ib->EmitValue(ib->GetAttr("_embedding_dim"));
+  auto _max_key_num = ib->EmitValue(ib->GetAttr("_max_key_num"));
 
-  auto dx = ib->Emit("EmbeddingApplyAdam",
-                     {table_id, beta1_power, beta2_power, lr, beta1, beta2, epsilon, dout, keys, global_step},
-                     {{"embedding_dim", ib->GetAttr("embedding_dim")},
-                      {"mask_zero", MakeValue(mask_zero)},
-                      {"padding_key", MakeValue(padding_key)},
-                      {"padding_key_mask", MakeValue(padding_key_mask)},
-                      {"completion_key", ib->GetAttr("completion_key")},
-                      {"completion_key_mask", ib->GetAttr("completion_key_mask")},
-                      {"_embedding_dim", ib->GetAttr("_embedding_dim")},
-                      {"_max_key_num", ib->GetAttr("_max_key_num")},
-                      {"_process_node_engine_id", MakeValue("PS")}});
+  auto dx = ib->Emit(
+    "EmbeddingApplyAdam",
+    {table_id, beta1_power, beta2_power, lr, beta1, beta2, epsilon, dout, keys, global_step, embedding_dim, mask_zero,
+     padding_key, padding_key_mask, completion_key, completion_key_mask, _embedding_dim, _max_key_num},
+    {{"_process_node_engine_id", MakeValue("PS")}});
   return dx;
 }
 
@@ -82,28 +81,27 @@ NodePtr ApplyFtrl(BpropBuilder *ib, const std::vector<NodePtr> &nodes, const std
   auto grad_dtype = ib->GetDtype(dout);
 
   auto backward_float_params = GetValue<std::vector<float>>(ib->GetAttr("backward_float_params"));
-  assert(backward_float_params.size() == kIndex4);
+  MS_ASSERT(backward_float_params.size() == kIndex4);
   auto lr = ib->Tensor(backward_float_params[0], grad_dtype);
   auto lr_power = ib->Tensor(backward_float_params[1], grad_dtype);
   auto lambda1 = ib->Tensor(backward_float_params[2], grad_dtype);
   auto lambda2 = ib->Tensor(backward_float_params[3], grad_dtype);
 
   auto backward_int_params = GetValue<std::vector<std::vector<int64_t>>>(ib->GetAttr("backward_int_params"));
-  assert(backward_int_params.size() == kIndex4);
+  MS_ASSERT(backward_int_params.size() == kIndex4);
   auto global_step = ib->Tensor(backward_int_params[0][0], kInt32);
-  const auto &mask_zero = backward_int_params[1];
-  const auto &padding_key = backward_int_params[2];
-  const auto &padding_key_mask = backward_int_params[3];
-  auto dx = ib->Emit("EmbeddingApplyFtrl", {table_id, lr, lr_power, lambda1, lambda2, dout, keys, global_step},
-                     {{"embedding_dim", ib->GetAttr("embedding_dim")},
-                      {"mask_zero", MakeValue(mask_zero)},
-                      {"padding_key", MakeValue(padding_key)},
-                      {"padding_key_mask", MakeValue(padding_key_mask)},
-                      {"completion_key", ib->GetAttr("completion_key")},
-                      {"completion_key_mask", ib->GetAttr("completion_key_mask")},
-                      {"_embedding_dim", ib->GetAttr("_embedding_dim")},
-                      {"_max_key_num", ib->GetAttr("_max_key_num")},
-                      {"_process_node_engine_id", MakeValue("PS")}});
+  auto mask_zero = ib->Value(backward_int_params[1]);
+  auto padding_key = ib->Value(backward_int_params[2]);
+  auto padding_key_mask = ib->Value(backward_int_params[3]);
+  auto embedding_dim = ib->EmitValue(ib->GetAttr("embedding_dim"));
+  auto completion_key = ib->EmitValue(ib->GetAttr("completion_key"));
+  auto completion_key_mask = ib->EmitValue(ib->GetAttr("completion_key_mask"));
+  auto _embedding_dim = ib->EmitValue(ib->GetAttr("_embedding_dim"));
+  auto _max_key_num = ib->EmitValue(ib->GetAttr("_max_key_num"));
+  auto dx = ib->Emit("EmbeddingApplyFtrl",
+                     {table_id, lr, lr_power, lambda1, lambda2, dout, keys, global_step, embedding_dim, mask_zero,
+                      padding_key, padding_key_mask, completion_key, completion_key_mask, _embedding_dim, _max_key_num},
+                     {{"_process_node_engine_id", MakeValue("PS")}});
   return dx;
 }
 
@@ -116,7 +114,7 @@ NodePtr ApplyAdamW(BpropBuilder *ib, const std::vector<NodePtr> &nodes, const st
   auto grad_dtype = ib->GetDtype(dout);
 
   auto backward_float_params = GetValue<std::vector<float>>(ib->GetAttr("backward_float_params"));
-  assert(backward_float_params.size() == kIndex7);
+  MS_ASSERT(backward_float_params.size() == kIndex7);
   auto beta1_power = ib->Tensor(backward_float_params[0], grad_dtype);
   auto beta2_power = ib->Tensor(backward_float_params[1], grad_dtype);
   auto lr = ib->Tensor(backward_float_params[2], grad_dtype);
@@ -126,28 +124,31 @@ NodePtr ApplyAdamW(BpropBuilder *ib, const std::vector<NodePtr> &nodes, const st
   auto epsilon = ib->Tensor(backward_float_params[6], grad_dtype);
 
   auto backward_int_params = GetValue<std::vector<std::vector<int64_t>>>(ib->GetAttr("backward_int_params"));
-  assert(backward_int_params.size() == kIndex6);
+  MS_ASSERT(backward_int_params.size() == kIndex6);
   auto global_step = ib->Tensor(backward_int_params[0][0], kInt32);
-  const auto &amsgrad = backward_int_params[1];
-  const auto &maximize = backward_int_params[2];
-  const auto &mask_zero = backward_int_params[3];
-  const auto &padding_key = backward_int_params[4];
-  const auto &padding_key_mask = backward_int_params[5];
+  auto amsgrad = ib->Value(backward_int_params[1]);
+  auto maximize = ib->Value(backward_int_params[2]);
+  auto mask_zero = ib->Value(backward_int_params[3]);
+  auto padding_key = ib->Value(backward_int_params[4]);
+  auto padding_key_mask = ib->Value(backward_int_params[5]);
+  auto embedding_dim = ib->EmitValue(ib->GetAttr("embedding_dim"));
+  auto completion_key = ib->EmitValue(ib->GetAttr("completion_key"));
+  auto completion_key_mask = ib->EmitValue(ib->GetAttr("completion_key_mask"));
+  auto _embedding_dim = ib->EmitValue(ib->GetAttr("_embedding_dim"));
+  auto _max_key_num = ib->EmitValue(ib->GetAttr("_max_key_num"));
 
-  auto dx = ib->Emit("EmbeddingApplyAdamW",
-                     {table_id, beta1_power, beta2_power, lr, weight_decay, beta1, beta2, epsilon, dout, keys,
-                      max_grad_norm, global_step},
-                     {{"embedding_dim", ib->GetAttr("embedding_dim")},
-                      {"amsgrad", MakeValue(amsgrad)},
-                      {"maximize", MakeValue(maximize)},
-                      {"mask_zero", MakeValue(mask_zero)},
-                      {"padding_key", MakeValue(padding_key)},
-                      {"padding_key_mask", MakeValue(padding_key_mask)},
-                      {"completion_key", ib->GetAttr("completion_key")},
-                      {"completion_key_mask", ib->GetAttr("completion_key_mask")},
-                      {"_embedding_dim", ib->GetAttr("_embedding_dim")},
-                      {"_max_key_num", ib->GetAttr("_max_key_num")},
-                      {"_process_node_engine_id", MakeValue("PS")}});
+  auto dx = ib->Emit("EmbeddingApplyAdamW", {table_id,       beta1_power,
+                                             beta2_power,    lr,
+                                             weight_decay,   beta1,
+                                             beta2,          epsilon,
+                                             dout,           keys,
+                                             max_grad_norm,  global_step,
+                                             embedding_dim,  amsgrad,
+                                             maximize,       mask_zero,
+                                             padding_key,    padding_key_mask,
+                                             completion_key, completion_key_mask,
+                                             _embedding_dim, _max_key_num},
+                     {{"_process_node_engine_id", MakeValue("PS")}});
   return dx;
 }
 
@@ -159,25 +160,88 @@ NodePtr ApplyAdaGrad(BpropBuilder *ib, const std::vector<NodePtr> &nodes, const 
   auto grad_dtype = ib->GetDtype(dout);
 
   auto backward_float_params = GetValue<std::vector<float>>(ib->GetAttr("backward_float_params"));
+  assert(backward_float_params.size() == kIndex1);
   auto lr = ib->Tensor(backward_float_params.at(0), grad_dtype);
+
+  auto backward_int_params = GetValue<std::vector<std::vector<int64_t>>>(ib->GetAttr("backward_int_params"));
+  MS_ASSERT(backward_int_params.size() == kIndex4);
+  auto global_step = ib->Tensor(backward_int_params[0][0], kInt32);
+  auto mask_zero = ib->Value(backward_int_params[1]);
+  auto padding_key = ib->Value(backward_int_params[2]);
+  auto padding_key_mask = ib->Value(backward_int_params[3]);
+  auto embedding_dim = ib->EmitValue(ib->GetAttr("embedding_dim"));
+  auto completion_key = ib->EmitValue(ib->GetAttr("completion_key"));
+  auto completion_key_mask = ib->EmitValue(ib->GetAttr("completion_key_mask"));
+  auto _embedding_dim = ib->EmitValue(ib->GetAttr("_embedding_dim"));
+  auto _max_key_num = ib->EmitValue(ib->GetAttr("_max_key_num"));
+
+  auto dx = ib->Emit("EmbeddingApplyAdaGrad",
+                     {table_id, lr, dout, keys, global_step, embedding_dim, mask_zero, padding_key, padding_key_mask,
+                      completion_key, completion_key_mask, _embedding_dim, _max_key_num},
+                     {{"_process_node_engine_id", MakeValue("PS")}});
+  return dx;
+}
+
+NodePtr ApplySgd(BpropBuilder *ib, const std::vector<NodePtr> &nodes, const std::string &prim_name) {
+  auto &table_id = nodes[kIndex0];
+  auto &dout = nodes[kIndex1];
+  auto &keys = nodes[kIndex2];
+
+  auto grad_dtype = ib->GetDtype(dout);
+
+  auto backward_float_params = GetValue<std::vector<float>>(ib->GetAttr("backward_float_params"));
+  assert(backward_float_params.size() == kIndex1);
+  auto lr = ib->Tensor(backward_float_params[0], grad_dtype);
 
   auto backward_int_params = GetValue<std::vector<std::vector<int64_t>>>(ib->GetAttr("backward_int_params"));
   assert(backward_int_params.size() == kIndex4);
   auto global_step = ib->Tensor(backward_int_params[0][0], kInt32);
-  const auto &mask_zero = backward_int_params[1];
-  const auto &padding_key = backward_int_params[2];
-  const auto &padding_key_mask = backward_int_params[3];
+  auto mask_zero = ib->Value(backward_int_params[1]);
+  auto padding_key = ib->Value(backward_int_params[2]);
+  auto padding_key_mask = ib->Value(backward_int_params[3]);
+  auto embedding_dim = ib->EmitValue(ib->GetAttr("embedding_dim"));
+  auto completion_key = ib->EmitValue(ib->GetAttr("completion_key"));
+  auto completion_key_mask = ib->EmitValue(ib->GetAttr("completion_key_mask"));
+  auto _embedding_dim = ib->EmitValue(ib->GetAttr("_embedding_dim"));
+  auto _max_key_num = ib->EmitValue(ib->GetAttr("_max_key_num"));
 
-  auto dx = ib->Emit("EmbeddingApplyAdaGrad", {table_id, lr, dout, keys, global_step},
-                     {{"embedding_dim", ib->GetAttr("embedding_dim")},
-                      {"mask_zero", MakeValue(mask_zero)},
-                      {"padding_key", MakeValue(padding_key)},
-                      {"padding_key_mask", MakeValue(padding_key_mask)},
-                      {"completion_key", ib->GetAttr("completion_key")},
-                      {"completion_key_mask", ib->GetAttr("completion_key_mask")},
-                      {"_embedding_dim", ib->GetAttr("_embedding_dim")},
-                      {"_max_key_num", ib->GetAttr("_max_key_num")},
-                      {"_process_node_engine_id", MakeValue("PS")}});
+  auto dx = ib->Emit("EmbeddingApplySgd",
+                     {table_id, lr, dout, keys, global_step, embedding_dim, mask_zero, padding_key, padding_key_mask,
+                      completion_key, completion_key_mask, _embedding_dim, _max_key_num},
+                     {{"_process_node_engine_id", MakeValue("PS")}});
+  return dx;
+}
+
+NodePtr ApplyRmsprop(BpropBuilder *ib, const std::vector<NodePtr> &nodes, const std::string &prim_name) {
+  auto &table_id = nodes[kIndex0];
+  auto &dout = nodes[kIndex1];
+  auto &keys = nodes[kIndex2];
+
+  auto grad_dtype = ib->GetDtype(dout);
+
+  auto backward_float_params = GetValue<std::vector<float>>(ib->GetAttr("backward_float_params"));
+  assert(backward_float_params.size() == kIndex4);
+  auto lr = ib->Tensor(backward_float_params[kIndex0], grad_dtype);
+  auto rho = ib->Tensor(backward_float_params[kIndex1], grad_dtype);
+  auto momentum = ib->Tensor(backward_float_params[kIndex2], grad_dtype);
+  auto epsilon = ib->Tensor(backward_float_params[kIndex3], grad_dtype);
+
+  auto backward_int_params = GetValue<std::vector<std::vector<int64_t>>>(ib->GetAttr("backward_int_params"));
+  assert(backward_int_params.size() == kIndex4);
+  auto global_step = ib->Tensor(backward_int_params[kIndex0][kIndex0], kInt32);
+  auto mask_zero = ib->Value(backward_int_params[kIndex1]);
+  auto padding_key = ib->Value(backward_int_params[kIndex2]);
+  auto padding_key_mask = ib->Value(backward_int_params[kIndex3]);
+  auto embedding_dim = ib->EmitValue(ib->GetAttr("embedding_dim"));
+  auto completion_key = ib->EmitValue(ib->GetAttr("completion_key"));
+  auto completion_key_mask = ib->EmitValue(ib->GetAttr("completion_key_mask"));
+  auto _embedding_dim = ib->EmitValue(ib->GetAttr("_embedding_dim"));
+  auto _max_key_num = ib->EmitValue(ib->GetAttr("_max_key_num"));
+
+  auto dx = ib->Emit("EmbeddingApplyRmsprop",
+                     {table_id, lr, rho, momentum, epsilon, dout, keys, global_step, embedding_dim, mask_zero,
+                      padding_key, padding_key_mask, completion_key, completion_key_mask, _embedding_dim, _max_key_num},
+                     {{"_process_node_engine_id", MakeValue("PS")}});
   return dx;
 }
 
@@ -185,7 +249,8 @@ NodePtr FakeRemoteAndTableFindInitBackwardFunc(BpropBuilder *ib, const std::vect
                                                const std::string &prim_name) {
   using BackwardFunc = std::function<NodePtr(BpropBuilder *, const std::vector<NodePtr> &, const std::string &)>;
   static std::unordered_map<std::string, BackwardFunc> backward_func_map = {
-    {"adam", ApplyAdam}, {"adamw", ApplyAdamW}, {"adagrad", ApplyAdaGrad}, {"ftrl", ApplyFtrl}};
+    {"adam", ApplyAdam}, {"adamw", ApplyAdamW}, {"adagrad", ApplyAdaGrad},
+    {"ftrl", ApplyFtrl}, {"sgd", ApplySgd},     {"rmsprop", ApplyRmsprop}};
 
   const auto &backward_mode = GetValue<std::string>(ib->GetAttr("backward_mode"));
   auto it = backward_func_map.find(backward_mode);
@@ -288,7 +353,7 @@ class BiasAddGradShapeCalc : public ShapeCalcFunctor {
     if (format_ == Format::NCHW) {
       // expanded_shape = np.concatenate([np.ones_like(shape[:1]), bias_shape, np.ones_like(shape[2:])], axis=0)
       expanded_shape = one_vec + dout_shape;
-      expanded_shape = dy_shape.size() > i2 ? expanded_shape + ShapeVector(1, dy_shape.size() - i2) : expanded_shape;
+      expanded_shape = dy_shape.size() > i2 ? expanded_shape + ShapeVector(dy_shape.size() - i2, 1) : expanded_shape;
       // tile_mults = np.concatenate([shape[:1], [1], shape[2:]], axis=0)
       ShapeVector tmp{dy_shape[0], 1};
       tile_mults = tmp;
@@ -429,9 +494,9 @@ REG_BPROP_BUILDER("Convolution").SetUnusedInputs({i9}).SetBody(BODYFUNC(ib) {
   auto conv2d_grad_out =
     ib->ConvolutionGrad(ib->GetInput(kIndex10), x, w, bias, pad_value, stride_value, dilation_value, transposed_value,
                         output_padding_value, group_value, output_mask);
-  auto dx = ib->TupleGetItem(conv2d_grad_out, 0);
-  auto dw = ib->TupleGetItem(conv2d_grad_out, 1);
-  auto dbias = ib->TupleGetItem(conv2d_grad_out, 2);
+  auto dx = ib->TupleGetItem(conv2d_grad_out, kIndex0);
+  auto dw = ib->TupleGetItem(conv2d_grad_out, kIndex1);
+  auto dbias = ib->TupleGetItem(conv2d_grad_out, kIndex2);
   return {dx,
           dw,
           dbias,
@@ -510,6 +575,37 @@ REG_BPROP_BUILDER("BiasAdd").SetUnusedInputs({i0, i1, i3}).SetBody(BODYFUNC(ib) 
   return {dx, grad_bias, ib->OutZeros(format)};
 });
 
+REG_BPROP_BUILDER("AddLayerNormV2").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
+  // x1, x2, gamma, beta, epsilon, additionalOut, (y, mean, rstd, x), (dy, dmean, drstd, dx)
+  auto x1 = ib->GetInput(kIndex0);
+  auto x2 = ib->GetInput(kIndex1);
+  auto gamma = ib->GetInput(kIndex2);
+  auto epsilon = ib->GetInput(kIndex4);
+  auto additionalOut = ib->GetInput(kIndex5);
+  auto additional_out_opt = GetScalarValue<bool>(additionalOut->BuildValue());
+  auto out = ib->GetInput(kIndex6);
+  auto dout = ib->GetInput(kIndex7);
+  auto rstd = ib->TupleGetItem(out, kIndex2);
+  auto mean = ib->TupleGetItem(out, kIndex1);
+  auto dy = ib->TupleGetItem(dout, kIndex0);
+  auto sum_optional = ib->TupleGetItem(dout, kIndex3);
+  if (!additional_out_opt.has_value()) {
+    auto true_branch = [&sum_optional](Emitter *e) -> NodePtrList { return {sum_optional}; };
+    auto false_branch = [&dy](Emitter *e) -> NodePtrList { return {e->ZerosLike(dy)}; };
+    auto additional_out_true = ib->Equal(additionalOut, ib->Value<bool>(true));
+    sum_optional = ib->Conditional(additional_out_true, true_branch, false_branch);
+  } else {
+    if (!additional_out_opt.value()) {
+      sum_optional = ib->ZerosLike(dy);
+    }
+  }
+  auto grad_out = ib->Emit("AddLayerNormGrad", {dy, x1, x2, rstd, mean, gamma, sum_optional});
+  auto dx = ib->TupleGetItem(grad_out, kIndex0);
+  auto dgamma = ib->TupleGetItem(grad_out, kIndex1);
+  auto dbeta = ib->TupleGetItem(grad_out, kIndex2);
+  return {dx, dx, dgamma, dbeta, ib->OutZeros(epsilon), ib->OutZeros(additionalOut)};
+});
+
 DEF_PURE_SHAPE_CALC(g_dense_shapecalc0)
   .SetCalc([](const ShapeArray &inputs) -> ShapeArray {
     auto &x_shape = inputs.at(kIndex0);
@@ -534,10 +630,10 @@ DEF_PURE_SHAPE_CALC(g_dense_shapecalc0)
     return {x_2d_shape, w_2d_shape, dout_2d_shape, b_reduce_shape, x_shape, w_shape};
   })
   .SetInfer([](const ShapeArray &inputs, const HashSet<size_t> &) -> std::vector<int64_t> {
-    auto &x_shape = inputs[0];
-    auto &w_shape = inputs[1];
-    auto &b_shape = inputs[2];
-    auto &dout_shape = inputs[3];
+    auto &x_shape = inputs[kIndex0];
+    auto &w_shape = inputs[kIndex1];
+    auto &b_shape = inputs[kIndex2];
+    auto &dout_shape = inputs[kIndex3];
 
     auto b_reduce_rank = -1LL;
     if (!IsDynamicRank(b_shape)) {
@@ -730,8 +826,8 @@ REG_BPROP_BUILDER("TopkExt").SetUnusedInputs({i3, i4}).SetBody(BODYFUNC(ib) {
   auto dim_value = dim->BuildValue();
   MS_EXCEPTION_IF_CHECK_FAIL(dim_value != nullptr, "The input dim of 'Topk' must be constant.");
   MS_EXCEPTION_IF_CHECK_FAIL(!dim_value->isa<ValueAny>(), "The input dim of 'Topk' must be constant.");
-  auto out_grad = ib->Emit("TensorScatterElements", {zeros, indices, dout0},
-                           {{"reduction", MakeValue<string>("none")}, {"axis", dim_value}});
+  auto reduce = ib->Value(static_cast<int64_t>(Reduce::REDUCE_NONE));
+  auto out_grad = ib->Emit("TensorScatterElements", {zeros, indices, dout0, dim, reduce});
   return {out_grad, ib->OutZeros(ib->GetInput(kIndex1)), ib->OutZeros(ib->GetInput(kIndex2)),
           ib->OutZeros(ib->GetInput(kIndex3)), ib->OutZeros(ib->GetInput(kIndex4))};
 });
@@ -1249,6 +1345,41 @@ REG_BPROP_BUILDER("SmoothL1Loss").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   return {dx, dy};
 });
 
+REG_BPROP_BUILDER("L1LossExt").SetUnusedInputs({i3}).SetBody((BODYFUNC(ib) {
+  // input, target, reduction, out, dout
+  auto grad_output = ib->GetInput(kIndex4);
+  auto input = ib->GetInput(kIndex0);
+  auto target = ib->GetInput(kIndex1);
+  auto reduction = ib->GetInput(kIndex2);
+
+  auto dx = ib->Emit("L1LossBackwardExt", {grad_output, input, target, reduction});
+  auto dy = ib->Emit("L1LossBackwardExt", {grad_output, target, input, reduction});
+  std::vector<NodePtr> ret = BinopGradCommon(ib, input, target, dx, dy);
+  ret.emplace_back(ib->OutZeros(reduction));
+  return ret;
+}));
+REG_BPROP_BUILDER("MSELossExt").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto target = ib->GetInput(kIndex1);
+  auto reduction = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex4);
+  NodePtr dx = nullptr;
+  NodePtr dtarget = nullptr;
+  if (input->need_compute_grad_out()) {
+    dx = ib->Emit("MSELossGradExt", {dout, input, target, reduction});
+    if (target->need_compute_grad_out()) {
+      dtarget = ib->Neg(dx);
+    }
+  } else {
+    if (target->need_compute_grad_out()) {
+      dtarget = ib->Emit("MSELossGradExt", {dout, target, input, reduction});
+    }
+  }
+  std::vector<NodePtr> ret = BinopGradCommon(ib, input, target, dx, dtarget);
+  ret.emplace_back(ib->OutZeros(reduction));
+  return ret;
+});
+
 REG_BPROP_BUILDER("L2Loss").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto dout = ib->GetInput(kIndex2);
@@ -1384,10 +1515,10 @@ REG_BPROP_BUILDER("MaxPoolGradGrad").SetUnusedInputs({i2, i3}).SetBody(BODYFUNC(
 DEF_PURE_SHAPE_CALC(g_max_pool_grad)
   .SetCalc([](const ShapeArray &inputs) -> ShapeArray {
     auto x2_shape = inputs.at(0);
-    auto b = x2_shape.at(0);
-    auto c = x2_shape.at(1);
-    auto h = x2_shape.at(2);
-    auto w = x2_shape.at(3);
+    auto b = x2_shape.at(kIndex0);
+    auto c = x2_shape.at(kIndex1);
+    auto h = x2_shape.at(kIndex2);
+    auto w = x2_shape.at(kIndex3);
     return {{b}, {b, -1}, {1, c * h * w}};
   })
   .SetInfer([](const ShapeArray &, const HashSet<size_t> &) -> std::vector<int64_t> {
@@ -1406,12 +1537,12 @@ REG_BPROP_BUILDER("MaxPoolGrad").SetUnusedInputs({i2, i3}).SetBody(BODYFUNC(ib) 
       MS_LOG(EXCEPTION) << "MaxPoolGradGrad does not support NHWC!";
     }
     kernel_size = GetValue<std::vector<int64_t>>(ib->GetAttr("kernel_size"));
-    if (kernel_size.size() == 4) {
-      kernel_size = {1, kernel_size[2], kernel_size[3], 1};
+    if (kernel_size.size() == kDim4) {
+      kernel_size = {1, kernel_size[kIndex2], kernel_size[kIndex3], 1};
     }
     strides = GetValue<std::vector<int64_t>>(ib->GetAttr("strides"));
-    if (strides.size() == 4) {
-      strides = {1, strides[2], strides[3], 1};
+    if (strides.size() == kDim4) {
+      strides = {1, strides[kIndex2], strides[kIndex3], 1};
     }
   }
   auto x1 = ib->GetInput(kIndex0);
@@ -1439,16 +1570,16 @@ REG_BPROP_BUILDER("MaxPoolGrad").SetUnusedInputs({i2, i3}).SetBody(BODYFUNC(ib) 
     if (IsDynamic(x2_shape)) {
       auto shape = ib->Emit("Shape", {x2});
       auto res = ib->ShapeCalc(g_max_pool_grad, {x2});
-      auto batch = ib->Cast(ib->Range(ib->TupleGetItem(res[0], 0)), kInt32);
-      batch = ib->Tile(ib->Reshape(batch, {-1, 1}), res[2]);
+      auto batch = ib->Cast(ib->Range(ib->TupleGetItem(res[kIndex0], 0)), kInt32);
+      batch = ib->Tile(ib->Reshape(batch, {-1, 1}), res[kIndex2]);
       int64_t axis = -1;
-      auto gather_ind = ib->Stack({batch, ib->Reshape(ind, res[1])}, axis);
-      dgrad = ib->Reshape(ib->GatherNd(ib->Reshape(dout, res[1]), gather_ind), shape);
+      auto gather_ind = ib->Stack({batch, ib->Reshape(ind, res[kIndex1])}, axis);
+      dgrad = ib->Reshape(ib->GatherNd(ib->Reshape(dout, res[kIndex1]), gather_ind), shape);
     } else {
-      auto b = x2_shape.at(0);
-      auto c = x2_shape.at(1);
-      auto h = x2_shape.at(2);
-      auto w = x2_shape.at(3);
+      auto b = x2_shape.at(kIndex0);
+      auto c = x2_shape.at(kIndex1);
+      auto h = x2_shape.at(kIndex2);
+      auto w = x2_shape.at(kIndex3);
       auto batch = ib->Tensor(Range(b), TypeIdToType(TypeId::kNumberTypeInt32));
       batch = ib->Tile(ib->Reshape(batch, {-1, 1}), {1, (c * h) * w});
       int64_t axis = -1;
@@ -1614,6 +1745,13 @@ REG_BPROP_BUILDER("Mish").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
   return {dx};
 });
 
+REG_BPROP_BUILDER("MishExt").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto dout = ib->GetInput(kIndex2);
+  auto dx = ib->Emit("MishGradExt", {dout, x});
+  return {dx};
+});
+
 REG_BPROP_BUILDER("SeLU").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
   auto scale = 1.0507009873554805;
   auto out = ib->GetInput(kIndex1);
@@ -1621,6 +1759,21 @@ REG_BPROP_BUILDER("SeLU").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
   auto tmp_grad = ib->Emit("EluGrad", {dout, out});
   auto dx = ib->Mul(tmp_grad, ib->Tensor(scale, ib->GetDtype(tmp_grad)));
   return {dx};
+});
+
+REG_BPROP_BUILDER("SeLUExt").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
+  auto out = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex2);
+  auto dx = ib->Emit("SeluGrad", {dout, out});
+  return {dx};
+});
+
+REG_BPROP_BUILDER("Swiglu").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
+  auto input_x = ib->GetInput(kIndex0);
+  auto dim = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  auto dx = ib->Emit("SwigluGrad", {dout, input_x, dim});
+  return {dx, ib->OutZeros(dim)};
 });
 
 REG_BPROP_BUILDER("ReLU6").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
@@ -1777,6 +1930,44 @@ REG_BPROP_BUILDER("LogSoftmax").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
   auto dout = ib->GetInput(kIndex3);
   auto dx = ib->Emit("LogSoftmaxGrad", {out, dout, axis});
   return {dx, ib->OutZeros(axis)};
+});
+
+DEF_PURE_SHAPE_CALC(g_log_softmax_ext_shape)
+  .SetCalc([](const ShapeArray &inputs) -> ShapeArray {
+    auto x_shape = inputs.at(kIndex0);
+    size_t ndim = x_shape.size();
+    int64_t ret;
+    if (ndim == 0 || ndim == 1 || ndim == 3) {
+      ret = 0;
+    } else {
+      ret = 1;
+    }
+    return {{ret}};
+  })
+  .SetInfer([](const ShapeArray &inputs, const HashSet<size_t> &) -> std::vector<int64_t> {
+    auto shape_out = inputs.at(kIndex0);
+    if (IsDynamicRank(shape_out)) {
+      return {-1};
+    }
+    return {1};
+  });
+
+REG_BPROP_BUILDER("LogSoftmaxExt").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto dim = ib->GetInput(kIndex1);
+  auto dtype = ib->GetInput(kIndex2);
+  auto out = ib->GetInput(kIndex3);
+  auto dout = ib->GetInput(kIndex4);
+  auto new_dim = dim;
+  if (ib->GetDtype(dim)->isa<TypeNone>()) {
+    new_dim = ib->ShapeCalc(g_log_softmax_ext_shape, {input})[0];
+    new_dim = ib->TupleGetItem(new_dim, 0);
+  }
+  auto dx = ib->Emit("LogSoftmaxGrad", {out, dout, new_dim});
+  if (ib->GetDtype(input) != ib->GetDtype(dx)) {
+    dx = ib->Cast(dx, ib->GetDtype(input));
+  }
+  return {dx, ib->OutZeros(new_dim), ib->OutZeros(dtype)};
 });
 
 REG_BPROP_BUILDER("Softplus").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
@@ -2673,12 +2864,14 @@ REG_BPROP_BUILDER("SparseSoftmaxCrossEntropyWithLogitsV2").SetUnusedInputs({i1})
   auto dout = ib->GetInput(kIndex3);
   auto grad_loss = ib->TupleGetItem(dout, 0);
   auto softmax_grad = ib->TupleGetItem(out, 1);
-  grad_loss = ib->ExpandDims(grad_loss, -1);
+  int64_t axis_1 = -1;
+  int64_t axis_2 = 2;
+  grad_loss = ib->ExpandDims(grad_loss, axis_1);
   auto grad = ib->Mul(grad_loss, softmax_grad);
   if (ib->TupleGetItem(dout, 1) != nullptr) {
     auto softmax = ib->Softmax(logits, ib->Value<ShapeVector>({1}));
     auto x = ib->ExpandDims(ib->TupleGetItem(dout, 1), 1);
-    auto y = ib->ExpandDims(softmax, 2);
+    auto y = ib->ExpandDims(softmax, axis_2);
     auto matmul_tmp = ib->BatchMatMul(x, y);
     grad = grad + (ib->TupleGetItem(dout, 1) - ib->Squeeze(matmul_tmp, MakeValue(ShapeVector{1}))) * softmax;
   }

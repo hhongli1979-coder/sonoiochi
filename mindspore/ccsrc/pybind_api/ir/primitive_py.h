@@ -61,7 +61,7 @@ enum class HookType {
   kUnknown,
 };
 
-class PrimitivePy : public Primitive {
+class ME_EXPORT PrimitivePy : public Primitive {
  public:
   explicit PrimitivePy(const std::string &name);
   PrimitivePy(const PrimitivePy &prim_py);
@@ -81,7 +81,7 @@ class PrimitivePy : public Primitive {
   void SetHookFn(const py::function &hook_fn, HookType hook_type);
   BaseRef RunHookFunction(const VectorRef &args) const;
   BaseRef RunCellCustomBpropFunction(const py::tuple &py_args) const;
-  BaseRef RunCustomOpBpropFunction(const py::tuple &py_args) const;
+  BaseRef RunCustomOpBpropFunction(const py::tuple &ori_py_args) const;
   BaseRef RunCellHookFunction(const py::tuple &py_args) const;
   BaseRef RunVariableHookFunction(const py::tuple &py_args) const;
   BaseRef RunComputeFunction(const VectorRef &args) const override;
@@ -122,7 +122,11 @@ class PrimitivePyAdapter {
   explicit PrimitivePyAdapter(const py::str &name);
   PrimitivePyAdapter(const PrimitivePyAdapter &adapter);
   PrimitivePyAdapter &operator=(const PrimitivePyAdapter &other);
-  ~PrimitivePyAdapter() = default;
+  ~PrimitivePyAdapter() {
+    // cppcheck-suppress unreadVariable
+    py::gil_scoped_acquire acquire_gil;
+    hook_fn_ = py::none();
+  }
   const mindspore::HashMap<std::string, ValuePtr> &attrs() const { return attrs_; }
   void AddPyAttr(const py::str &name, const py::object &obj);
   void DelPyAttr(const py::str &name);

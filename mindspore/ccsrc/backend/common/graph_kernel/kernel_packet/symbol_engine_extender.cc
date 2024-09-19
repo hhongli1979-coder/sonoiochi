@@ -25,7 +25,7 @@
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/arithmetic_ops.h"
-#include "mindspore/core/symbolic_shape/operation_builder.h"
+#include "symbolic_shape/operation_builder.h"
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/graph_kernel/core/graph_builder.h"
 #include "backend/common/graph_kernel/core/graph_kernel_utils.h"
@@ -252,7 +252,7 @@ void SymbolEngineExtender::ProcessNopNode(const FuncGraphPtr &fg, AnfNodePtrList
     if (iter == fg->parameters().end()) {
       return;
     }
-    idx = iter - fg->parameters().begin();
+    idx = static_cast<size_t>(iter - fg->parameters().begin());
   }
   if (idx < inputs->size()) {
     fg->set_attr(kAttrNopOp, MakeValue(true));
@@ -261,6 +261,21 @@ void SymbolEngineExtender::ProcessNopNode(const FuncGraphPtr &fg, AnfNodePtrList
       std::swap(new_params[idx], new_params[0]);
       std::swap(inputs->at(idx), inputs->at(0));
       fg->set_parameters(new_params);
+    }
+  }
+}
+
+void SymbolEngineExtender::ConstValueToParam(const FuncGraphPtr &fg, AnfNodePtrList *inputs) const {
+  auto out_cnode = fg->output()->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(out_cnode);
+  for (size_t i = 1; i < out_cnode->size(); i++) {
+    if (out_cnode->input(i)->isa<ValueNode>()) {
+      auto vnode = out_cnode->input(i)->cast<ValueNodePtr>();
+      MS_EXCEPTION_IF_NULL(vnode);
+      auto p = fg->add_parameter();
+      p->set_abstract(vnode->value()->ToAbstract());
+      inputs->push_back(vnode);
+      out_cnode->set_input(i, p);
     }
   }
 }
@@ -288,8 +303,9 @@ bool SymbolEngineExtender::ExtendNode(const AnfNodePtr &node, const FuncGraphPtr
     return false;
   }
   ProcessNopNode(fg, &inputs);
+  ConstValueToParam(fg, &inputs);
   auto symbol_engine = KernelPacketEngine::Build(fg);
-  if (!symbol_engine->SupportInfer()) {
+  if (symbol_engine == nullptr || !symbol_engine->SupportInfer()) {
     MS_LOG(INFO) << "Symbol engine doesn't support infer shape from node: " << node->fullname_with_scope();
     return false;
   }

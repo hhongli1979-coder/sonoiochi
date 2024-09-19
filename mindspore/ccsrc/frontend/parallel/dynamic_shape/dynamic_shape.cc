@@ -23,9 +23,9 @@
 #include <memory>
 #include "base/base.h"
 
-#include "mindspore/core/symbolic_shape/symbol.h"
-#include "mindspore/core/symbolic_shape/int_symbol.h"
-#include "mindspore/core/symbolic_shape/symbol_info.h"
+#include "symbolic_shape/symbol.h"
+#include "symbolic_shape/int_symbol.h"
+#include "symbolic_shape/symbol_info.h"
 #include "pipeline/jit/ps/action.h"
 #include "include/common/utils/parallel_context.h"
 
@@ -357,7 +357,7 @@ Symbols GetNodeSymbol(const AnfNodePtr &node) {
       }
       list_symbol.push_back(tmp);
     } else {
-      MS_LOG(EXCEPTION) << "invalid symbol for " << node->fullname_with_scope();
+      MS_LOG_WITH_NODE(EXCEPTION, node) << "invalid symbol for " << node->fullname_with_scope();
     }
   }
 

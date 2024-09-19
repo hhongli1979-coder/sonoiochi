@@ -28,7 +28,7 @@
 #include "pybind_api/ir/primitive_py.h"
 #include "abstract/abstract_value.h"
 #include "include/common/utils/stub_tensor.h"
-#include "mindspore/core/utils/simple_info.h"
+#include "utils/simple_info.h"
 #include "ops/op_def.h"
 #include "mindspore/ccsrc/include/common/utils/utils.h"
 
@@ -77,9 +77,6 @@ struct OpGradInfo {
   bool need_do_forward_output_replace{true};
   // If recompute, we record weight_size.
   size_t weight_size{0};
-  // op output size
-  size_t output_size;
-
   // op index
   size_t op_index;
   std::string op_info;
@@ -143,6 +140,7 @@ struct FrontendOpRunInfo {
   bool is_jit_input = false;
   bool is_view_op = false;
   int mix_type{0};
+  TypePtr mix_precision_type{nullptr};
   size_t input_size = 0;
   // none_intit_inputs is the inputs those not defined in Primitive's __init__ function
   size_t none_init_inputs_num = 0;

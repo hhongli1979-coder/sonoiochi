@@ -20,7 +20,7 @@
 #include <memory>
 #include <vector>
 #include "mindapi/base/types.h"
-#include "mindspore/core/ops/ops_func_impl/op_func_impl.h"
+#include "ops/ops_func_impl/op_func_impl.h"
 
 namespace mindspore {
 namespace ops {
@@ -32,6 +32,7 @@ class OPS_API SplitTensorFuncImpl : public OpFuncImpl {
 
   int32_t CheckValidation(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
 };
+class OPS_API SplitTensorViewFuncImpl : public SplitTensorFuncImpl {};
 }  // namespace ops
 }  // namespace mindspore
 

@@ -630,6 +630,7 @@ Array操作
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.ops.cast
     mindspore.ops.is_tensor
     mindspore.ops.scalar_cast
     mindspore.ops.scalar_to_tensor
@@ -692,6 +693,7 @@ Parameter操作函数
     :template: classtemplate.rst
 
     mindspore.ops.print_
+    mindspore.ops.tensordump
 
 稀疏函数
 ----------------

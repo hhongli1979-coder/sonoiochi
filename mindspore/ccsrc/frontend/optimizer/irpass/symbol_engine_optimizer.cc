@@ -19,14 +19,14 @@
 #include <vector>
 #include <memory>
 #include <utility>
-#include "ir/pattern_matcher.h"
+#include "frontend/optimizer/pattern_matcher.h"
 #include "ir/functor.h"
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/math_ops.h"
 #include "ops/op_def.h"
 #include "include/common/utils/utils.h"
-#include "mindspore/core/symbolic_shape/symbol.h"
-#include "mindspore/core/symbolic_shape/utils.h"
+#include "symbolic_shape/symbol.h"
+#include "symbolic_shape/utils.h"
 #include "include/common/symbol_engine/symbol_engine_impl.h"
 
 namespace mindspore {
@@ -150,8 +150,11 @@ bool ElimShapeCalcOnBroadcastArgsGrad::CheckSymbolEqual(const ListSymbolPtr &inp
   }
   for (size_t i = input_shape->size(); i > shift; i--) {
     auto inp = input_shape->symbols()[input_shape->size() - i];
-    SymbolPtr out = (i <= output_shape->size()) ? output_shape->symbols()[output_shape->size() - i] : kSym1;
-    if (!inp->EqualsTo(out)) {
+    if (i <= output_shape->size()) {
+      if (!inp->EqualsTo(output_shape->symbols()[output_shape->size() - i])) {
+        return false;
+      }
+    } else if (!inp->EqualsTo(kSym1)) {
       return false;
     }
   }
@@ -302,6 +305,26 @@ bool ShapeOpCse::operator()(const FuncGraphPtr &func_graph, const OptimizerPtr &
     }
   }
   return changed;
+}
+
+AnfNodePtr FoldSameValue::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
+  if (GetSymbolEngine(node) == nullptr) {
+    return nullptr;
+  }
+  PatternNode<AnfNodePtr> any;
+  PatternNode<AnfNodePtr> target;
+  MATCH_REPLACE_IF(node, PPrimitive(prim::kPrimShape, PPrimitive(prim::kPrimReshape, any, target)), target,
+                   Check(node, target.GetNode(node)));
+  return nullptr;
+}
+
+bool FoldSameValue::Check(const AnfNodePtr &a, const AnfNodePtr &b) const {
+  if (a->abstract() == nullptr || b->abstract() == nullptr) {
+    return false;
+  }
+  auto a_value = a->abstract()->GetSymbolicValue();
+  auto b_value = b->abstract()->GetSymbolicValue();
+  return a_value != nullptr && b_value != nullptr && a_value->EqualsTo(b_value);
 }
 }  // namespace irpass
 }  // namespace opt

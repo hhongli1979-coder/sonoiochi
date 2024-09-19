@@ -44,6 +44,8 @@ class CustomOperator : public Operator {
 
   void CustomInputRegister(const string &name) { Operator::InputRegister(name); }
 
+  void CustomOptionalInputRegister(const string &name) { Operator::OptionalInputRegister(name); }
+
   void CustomOutputRegister(const string &name) { Operator::OutputRegister(name); }
 
   void CustomRequiredAttrRegister(const string &name) { Operator::RequiredAttrRegister(name); }
@@ -78,6 +80,7 @@ using DynSubGraphFunc = std::function<void(OperatorPtr, unsigned int, DfGraphPtr
 struct AttrDesc {
   std::string name;
   AttrFunc set_attr;
+  AttrFunc set_attr_with_ref{nullptr};
   GetAttrFunc get_attr;
   enum {
     REQUIRED = 0,
@@ -149,7 +152,8 @@ class BaseOpAdapter {
   virtual int setInput(const OperatorPtr &op, int index, const OutHandler &handle) = 0;
   virtual int setInput(const OperatorPtr &op, int index, const std::shared_ptr<std::vector<OutHandler>> &handler_vec,
                        bool use_create_byindex_func = false, size_t dyn_index = 0) = 0;
-  virtual int setAttr(const OperatorPtr &op, const std::string &attrKey, const ValuePtr &attrValue) = 0;
+  virtual int setAttr(const OperatorPtr &op, const std::string &attrKey, const ValuePtr &attrValue,
+                      bool is_ref = false) = 0;
   virtual int setAttr(const OperatorPtr &op, const PrimitivePtr &prim) = 0;
   virtual int setAttr(const OperatorPtr &op, const AnfNodePtr &node) = 0;
   virtual int setAttr(const std::string &attrKey, const ValuePtr &attrValue) = 0;
@@ -265,7 +269,7 @@ class FFNActivationMode {
 class ScatterReduceMode {
  public:
   static std::string ConvertEnumToString(int64_t id) {
-    static const std::vector<std::string> reduce_mode = {"sum", "mean", "none", "update"};
+    static const std::vector<std::string> reduce_mode = {"none", "add", "multiply", "update"};
     if (id < 0 || id >= static_cast<int64_t>(reduce_mode.size())) {
       MS_LOG(EXCEPTION) << "Invalid reduce mode " << id;
       return "";

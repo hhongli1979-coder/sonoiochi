@@ -21,11 +21,13 @@
 #include "include/common/profiler.h"
 #include "mindspore/ops/op_def/nn_op_name.h"
 #include "ops/ops_frontend_func_impl.h"
+#include "ops/infer_info/infer_info_utils.h"
 
 namespace mindspore {
 namespace pynative {
 namespace {
 constexpr size_t kCacheThreshold = 10000;
+constexpr size_t kHalfThreshold = 5000;
 
 ValuePtr GetInferValueFromAbstract(const AbstractBasePtr &abs) {
   MS_EXCEPTION_IF_NULL(abs);
@@ -111,6 +113,12 @@ bool InferByOpDef(const FrontendOpRunInfoPtr &op_run_info) {
 
   auto op_def = mindspore::ops::GetOpDef(prim->name());
   if (op_def) {
+    if (op_def->func_impl_.GeneralInferRegistered()) {
+      op_run_info->base_op_run_info.abstract = ops::DoGeneralInfer(prim, op_run_info->op_grad_info->input_abs);
+      MS_LOG(DEBUG) << "Pynative Infer by DoGeneralInfer, got abstract: "
+                    << op_run_info->base_op_run_info.abstract->ToString();
+      return true;
+    }
     (void)op_def->func_impl_.CheckValidation(prim, op_run_info->op_grad_info->input_abs);
     auto shape = op_def->func_impl_.InferShape(prim, op_run_info->op_grad_info->input_abs);
     auto type = op_def->func_impl_.InferType(prim, op_run_info->op_grad_info->input_abs);
@@ -347,7 +355,7 @@ void InferOperation::SetNodeAbsCacheByValue(const FrontendOpRunInfoPtr &op_run_i
   if (node_abs_cache_.size() > kCacheThreshold) {
     std::unique_lock lock(abs_mutex_);
     auto half_it = node_abs_cache_.begin();
-    std::advance(half_it, kCacheThreshold / 2);
+    std::advance(half_it, kHalfThreshold);
     node_abs_cache_.erase(node_abs_cache_.begin(), half_it);
   }
 }

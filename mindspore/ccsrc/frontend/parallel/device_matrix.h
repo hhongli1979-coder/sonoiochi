@@ -34,7 +34,7 @@ using Shapes = std::vector<Shape>;
 
 class ShapeBase {
  public:
-  explicit ShapeBase(bool is_list) { is_list_ = is_list; }
+  explicit ShapeBase(bool is_list) : is_list_(is_list) {}
   virtual ~ShapeBase() = default;
   bool is_list() const { return is_list_; }
   virtual bool empty() const = 0;
@@ -159,7 +159,7 @@ class DeviceMatrix {
   std::vector<RankList> group_list() const { return group_list_; }
   Status CreateGroupList();
   Status GetDevicesByTensorMap(const Shape &tensor_map, RankList *rank_list);
-  Status GetDevicesAlongDim(const uint64_t &dim, RankList *devices);
+  Status GetDevicesAlongDim(const uint64_t &dim, RankList *devices) const;
   Status GetDevicesAlongMultiDim(const std::vector<int64_t> &dims, RankList *devices);
 
  private:

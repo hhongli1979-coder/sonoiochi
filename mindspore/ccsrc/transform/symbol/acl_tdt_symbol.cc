@@ -22,6 +22,7 @@ namespace mindspore {
 namespace transform {
 
 acltdtAddDataItemFunObj acltdtAddDataItem_ = nullptr;
+acltdtCleanChannelFunObj acltdtCleanChannel_ = nullptr;
 acltdtCreateChannelFunObj acltdtCreateChannel_ = nullptr;
 acltdtCreateChannelWithCapacityFunObj acltdtCreateChannelWithCapacity_ = nullptr;
 acltdtCreateDataItemFunObj acltdtCreateDataItem_ = nullptr;
@@ -57,6 +58,7 @@ void LoadAcltdtApiSymbol(const std::string &ascend_path) {
     return;
   }
   acltdtAddDataItem_ = DlsymAscendFuncObj(acltdtAddDataItem, handler);
+  acltdtCleanChannel_ = DlsymAscendFuncObj(acltdtCleanChannel, handler);
   acltdtCreateChannel_ = DlsymAscendFuncObj(acltdtCreateChannel, handler);
   acltdtCreateChannelWithCapacity_ = DlsymAscendFuncObj(acltdtCreateChannelWithCapacity, handler);
   acltdtCreateDataItem_ = DlsymAscendFuncObj(acltdtCreateDataItem, handler);
@@ -81,5 +83,29 @@ void LoadAcltdtApiSymbol(const std::string &ascend_path) {
   MS_LOG(INFO) << "Load acl tdt api success!";
 }
 
+void LoadSimulationTdtApi() {
+  ASSIGN_SIMU(acltdtAddDataItem);
+  ASSIGN_SIMU(acltdtCreateChannel);
+  ASSIGN_SIMU(acltdtCreateChannelWithCapacity);
+  ASSIGN_SIMU(acltdtCreateDataItem);
+  ASSIGN_SIMU(acltdtCreateDataset);
+  ASSIGN_SIMU(acltdtDestroyChannel);
+  ASSIGN_SIMU(acltdtDestroyDataItem);
+  ASSIGN_SIMU(acltdtDestroyDataset);
+  ASSIGN_SIMU(acltdtGetDataAddrFromItem);
+  ASSIGN_SIMU(acltdtGetDataItem);
+  ASSIGN_SIMU(acltdtGetDatasetName);
+  ASSIGN_SIMU(acltdtGetDatasetSize);
+  ASSIGN_SIMU(acltdtGetDataSizeFromItem);
+  ASSIGN_SIMU(acltdtGetDataTypeFromItem);
+  ASSIGN_SIMU(acltdtGetDimNumFromItem);
+  ASSIGN_SIMU(acltdtGetDimsFromItem);
+  ASSIGN_SIMU(acltdtGetTensorTypeFromItem);
+  ASSIGN_SIMU(acltdtGetSliceInfoFromItem);
+  ASSIGN_SIMU(acltdtQueryChannelSize);
+  ASSIGN_SIMU(acltdtReceiveTensor);
+  ASSIGN_SIMU(acltdtSendTensor);
+  ASSIGN_SIMU(acltdtStopChannel);
+}
 }  // namespace transform
 }  // namespace mindspore

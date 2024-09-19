@@ -253,6 +253,43 @@ REG_FALLBACK_BUILDER("SoftmaxBackward").SetBody(BODYFUNC(ib) {
   return {dx};
 });
 
+DEF_PURE_SHAPE_CALC(g_log_softmax_ext_shapecalc)
+  .SetCalc([](const ShapeArray &inputs) -> ShapeArray {
+    auto x_shape = inputs.at(kIndex0);
+    size_t ndim = x_shape.size();
+    int64_t ret;
+    if (ndim == 0 || ndim == 1 || ndim == 3) {
+      ret = 0;
+    } else {
+      ret = 1;
+    }
+    return {{ret}};
+  })
+  .SetInfer([](const ShapeArray &inputs, const HashSet<size_t> &) -> std::vector<int64_t> {
+    auto shape_out = inputs.at(kIndex0);
+    if (IsDynamicRank(shape_out)) {
+      return {-1};
+    }
+    return {1};
+  });
+
+REG_FALLBACK_BUILDER("LogSoftmaxExt").SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto dim = ib->GetInput(kIndex1);
+  auto dtype = ib->GetInput(kIndex2);
+  if (!ib->GetDtype(dtype)->isa<TypeNone>()) {
+    auto dtype_opt = GetScalarValue<int64_t>(dtype->BuildValue());
+    MS_CHECK_VALUE(dtype_opt.has_value(), "For 'MeanExt', dtype must have valid value.");
+    input = ib->Cast(input, TypeIdToType(static_cast<TypeId>(dtype_opt.value())));
+  }
+  if (ib->GetDtype(dim)->isa<TypeNone>()) {
+    dim = ib->ShapeCalc(g_log_softmax_ext_shapecalc, {input})[0];
+    dim = ib->TupleGetItem(dim, 0);
+  }
+  auto out = ib->Emit("LogSoftmax", {input, dim});
+  return {out};
+});
+
 REG_FALLBACK_BUILDER("LayerNormGradExt").SetBody(BODYFUNC(ib) {
   auto dy = ib->GetInput(kIndex0);
   auto x = ib->GetInput(kIndex1);
@@ -285,7 +322,7 @@ REG_FALLBACK_BUILDER("UpsampleNearest1D").SetBody(BODYFUNC(ib) {
   auto output_size = ib->GetInput(kIndex1);
   auto scales = ib->GetInput(kIndex2);
 
-  NodePtr size_node;
+  NodePtr size_node{nullptr};
   if (output_size->abstract()->BuildType()->isa<TypeNone>()) {
     auto value_ptr = scales->BuildValue();
     auto x_shape = x->shape();
@@ -342,14 +379,14 @@ REG_FALLBACK_BUILDER("UpsampleNearest2D").SetBody(BODYFUNC(ib) {
   auto output_size = ib->GetInput(kIndex1);
   auto scales = ib->GetInput(kIndex2);
 
-  NodePtr size_node;
+  NodePtr size_node{nullptr};
   auto x_shape = x->shape();
   if (output_size->abstract()->BuildType()->isa<TypeNone>()) {
     auto value_ptr = scales->BuildValue();
     if (!IsDynamicShape(x_shape) && IsValueKnown(value_ptr)) {
       auto scales = GetValue<std::vector<pyfloat>>(value_ptr);
-      std::vector<int64_t> size{static_cast<int64_t>(x_shape[2] * scales[0]),
-                                static_cast<int64_t>(x_shape[3] * scales[1])};
+      std::vector<int64_t> size{static_cast<int64_t>(x_shape[kIndex2] * scales[kIndex0]),
+                                static_cast<int64_t>(x_shape[kIndex3] * scales[kIndex1])};
       size_node = ib->Value(size);
     } else {
       MS_LOG(ERROR) << "For UpsampleNearest2D, x should not be dynamic and scales should be const.";
@@ -402,7 +439,7 @@ REG_FALLBACK_BUILDER("UpsampleNearest1DGrad").SetBody(BODYFUNC(ib) {
   auto scales = ib->GetInput(kIndex3);
 
   auto value_ptr = input_size->BuildValue();
-  NodePtr size_node;
+  NodePtr size_node{nullptr};
   if (IsValueKnown(value_ptr)) {
     auto input_size_val = GetValue<std::vector<int64_t>>(value_ptr);
     std::vector<int64_t> size{input_size_val[input_size_val.size() - 1], 1};
@@ -444,7 +481,7 @@ REG_FALLBACK_BUILDER("UpsampleNearest2DGrad").SetBody(BODYFUNC(ib) {
   auto scales = ib->GetInput(kIndex3);
 
   auto value_ptr = input_size->BuildValue();
-  NodePtr size_node;
+  NodePtr size_node{nullptr};
   if (IsValueKnown(value_ptr)) {
     auto input_size_val = GetValue<std::vector<int64_t>>(value_ptr);
     std::vector<int64_t> size{input_size_val.begin() + (input_size_val.size() - kIndex2), input_size_val.end()};
@@ -645,15 +682,37 @@ REG_FALLBACK_BUILDER("Scatter").SetBody(BODYFUNC(ib) {
   if (!IsValueKnown(dim_val) || !IsValueKnown(reduce_val)) {
     MS_EXCEPTION(ValueError) << "For `TensorScatterElements` op, the `dim` and `reduce` must currently be a constant!";
   }
-  std::unordered_map<int64_t, std::string> reduce_val_string{{0, "none"}, {1, "add"}};
-  auto reduce_val_int = GetValue<int64_t>(reduce_val);
-  const auto iter = reduce_val_string.find(reduce_val_int);
-  if (iter == reduce_val_string.end()) {
-    MS_EXCEPTION(ValueError) << "For `Scatter` op, fail to convert `reduce` val `" << reduce_val_int << "` to string!";
+  auto idx_shape = ib->GetShape(index);
+  if (IsShapeNone(idx_shape)) {
+    return {input};
   }
-  auto reduce_string = iter->second;
-  auto out = ib->Emit("TensorScatterElements", {input, index, src},
-                      {{"reduction", MakeValue<string>(reduce_string)}, {"axis", dim_val}});
+  auto out = ib->Emit("TensorScatterElements", {input, index, src, dim, reduce});
+  return {out};
+});
+
+REG_FALLBACK_BUILDER("ScatterValue").SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto dim = ib->GetInput(kIndex1);
+  auto index = ib->GetInput(kIndex2);
+  auto src = ib->GetInput(kIndex3);
+  auto reduce = ib->GetInput(kIndex4);
+  auto dim_val = dim->BuildValue();
+  auto reduce_val = reduce->BuildValue();
+  if (!IsValueKnown(dim_val) || !IsValueKnown(reduce_val)) {
+    MS_EXCEPTION(ValueError) << "For `TensorScatterElements` op, the `dim` and `reduce` must currently be a constant!";
+  }
+  auto idx_shape = ib->GetShape(index);
+  if (IsShapeNone(idx_shape)) {
+    return {input};
+  }
+  NodePtr expand_shape = nullptr;
+  if (IsDynamic(idx_shape)) {
+    expand_shape = ib->Emit("Shape", {index});
+  } else {
+    expand_shape = ib->Value(idx_shape);
+  }
+  auto src_tensor = ib->Emit("BroadcastTo", {ib->ScalarToTensor(src, input->dtype()), expand_shape});
+  auto out = ib->Emit("TensorScatterElements", {input, index, src_tensor, dim, reduce});
   return {out};
 });
 
