@@ -25,10 +25,10 @@ namespace mindspore {
 namespace kernel {
 using TensorParams = transform::TensorParams;
 
-class NLLLossclnnKernelMod : public AclnnKernelMod {
+class NLLLossAclnnKernelMod : public AclnnKernelMod {
  public:
-  NLLLossclnnKernelMod() : AclnnKernelMod("aclnnNLLLoss") {}
-  ~NLLLossclnnKernelMod() = default;
+  NLLLossAclnnKernelMod() : AclnnKernelMod("aclnnNLLLoss") {}
+  ~NLLLossAclnnKernelMod() = default;
 
   void GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
   bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
