@@ -19,9 +19,9 @@
 #include <string>
 #include <vector>
 #include "infer/custom.h"
-#include "infer/prompt_flash_attention.h"
 #include "nnacl/op_base.h"
-
+#include "mindspore/ops/op_def/op_enum.h"
+#include "op_def/auto_generate/gen_lite_ops.h"
 namespace mindspore {
 namespace lite {
 namespace {
@@ -29,12 +29,15 @@ constexpr int64_t kNumNextTokens = 65536;
 }
 PrimitiveCPtr OnnxPromptFlashAttentionParser::Parse(const onnx::GraphProto &onnx_graph,
                                                     const onnx::NodeProto &onnx_node) {
+  MS_LOG(ERROR) << "============";
   auto prim = std::make_unique<ops::PromptFlashAttention>();
   MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
   auto prim_c = prim->GetPrim();
   MS_CHECK_TRUE_RET(prim_c != nullptr, nullptr);
   int64_t num_heads = 0;
-  prim_c->AddAttr("input_layout", MakeValue<std::string>("BNSD"));
+  int64_t layout = ops::StringToEnumImpl(prim->name(), "input_layout", "BNSD");
+  prim_c->AddAttr("input_layout", MakeValue<int64_t>(layout));
+  MS_LOG(ERROR) << "============";
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
     if (attribute_name == "num_heads") {
@@ -68,7 +71,6 @@ PrimitiveCPtr OnnxPromptFlashAttentionParser::Parse(const onnx::GraphProto &onnx
   if (num_key_value_heads_ptr == nullptr) {
     prim_c->AddAttr("num_key_value_heads", MakeValue<int64_t>(num_heads));
   }
-
   return prim->GetPrim();
 }
 
