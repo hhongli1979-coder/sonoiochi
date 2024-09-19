@@ -32,7 +32,7 @@ def generate_expect_forward_output(x):
 
 
 def generate_expect_backward_output(x):
-    return np.ones_like(x)
+    return np.ones_like(np.transpose(x))
 
 
 @test_utils.run_with_cell
