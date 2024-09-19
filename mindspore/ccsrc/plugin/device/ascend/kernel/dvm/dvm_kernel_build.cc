@@ -163,6 +163,7 @@ class OpBuilder {
 
   void Emit(const AnfNodePtr &anf_node) {
     auto node = anf_node->cast<CNodePtr>();
+  
     auto prim = GetCNodePrimitive(node);
     MS_EXCEPTION_IF_NULL(prim);
     auto prim_name = prim->name();
