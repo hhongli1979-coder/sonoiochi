@@ -325,6 +325,3 @@ TrilExt: 'aclnnTril'
 
 # 538
 HistcExt: 'aclnnHistc'
-
-# 1007
-TExt: 'aclnnPermute'
