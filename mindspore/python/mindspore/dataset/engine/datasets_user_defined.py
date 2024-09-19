@@ -568,7 +568,7 @@ def _generator_worker_loop(dataset, idx_queue, result_queue, eof, is_multiproces
                 return
             # If end-of-file (eof) is not set, continue to get data from idx_queue
             continue
-        if idx == "QUIT":
+        if not isinstance(idx, np.ndarray) and idx == "QUIT":
             # all the data had been processed, so we release the executor which is used by the current thread/process
             transforms.clean_unused_executors()
             continue

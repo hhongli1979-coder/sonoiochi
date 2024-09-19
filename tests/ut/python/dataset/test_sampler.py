@@ -14,6 +14,7 @@
 # ==============================================================================
 import numpy as np
 import pytest
+import time
 
 import mindspore.dataset as ds
 from mindspore import log as logger
@@ -557,6 +558,70 @@ def test_sampler_with_getitem_method():
         check_result(expected_data, ['d', 'e', 'd', 'c', 'a', 'l', 'f', 'f', 'f', 'j', 'b', 'l', 'l', 'l', 'l', 'i'])
 
 
+def test_sampler_with_multi_index():
+    """
+    Feature: Sampler op
+    Description: Test sampler with __iter__ method and return multi index
+    Expectation: success
+    """
+
+    expected_value = [['a', 'j'], ['c', 'h'], ['f', 'b'], ['d', 'i']]
+
+    class MySampler(ds.Sampler):
+        def __iter__(self):
+            bucket = [[0, 9], [2, 7], [5, 1], [3, 8]]
+            for i in bucket:
+                yield i
+
+    class RandomAccessDataset:
+        def __init__(self):
+            self._data = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l']
+        def __getitem__(self, index):
+            output = []
+            for i in index:
+                output.append(self._data[i])
+            time.sleep(2)
+            return (output,)
+        def __len__(self):
+            return len(self._data)
+
+    dataset = ds.GeneratorDataset(RandomAccessDataset(), column_names=["data"], sampler=MySampler(),
+                                  num_parallel_workers=2)
+    count = 0
+    for data in dataset.create_tuple_iterator(output_numpy=True):
+        assert (data[0] == expected_value[count]).all()
+        count += 1
+    assert count == 4
+
+    class MySampler2():
+        def __init__(self):
+            self.bucket = [[0, 9], [2, 7], [5, 1], [3, 8]]
+        def __getitem__(self, index):
+            return self.bucket[index]
+        def __len__(self):
+            return len(self.bucket)
+
+    class RandomAccessDataset2:
+        def __init__(self):
+            self._data = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l']
+        def __getitem__(self, index):
+            output = []
+            for i in index:
+                output.append(self._data[i])
+            time.sleep(2)
+            return (output,)
+        def __len__(self):
+            return len(self._data)
+
+    dataset2 = ds.GeneratorDataset(RandomAccessDataset2(), column_names=["data"], sampler=MySampler2(),
+                                   num_parallel_workers=2)
+    count = 0
+    for data in dataset2.create_tuple_iterator(output_numpy=True):
+        assert (data[0] == expected_value[count]).all()
+        count += 1
+    assert count == 4
+
+
 if __name__ == '__main__':
     test_sequential_sampler(True)
     test_random_sampler(True)
@@ -571,3 +636,4 @@ if __name__ == '__main__':
     test_sampler_list()
     test_sampler_when_less_and_larger_index_ids()
     test_sampler_with_getitem_method()
+    test_sampler_with_multi_index()
