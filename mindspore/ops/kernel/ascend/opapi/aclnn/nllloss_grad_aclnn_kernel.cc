@@ -31,7 +31,7 @@ void NLLLossGradAclnnKernelMod::GetWorkSpaceInfo(const std::vector<KernelTensor 
     {Reduction::REDUCTION_SUM, 2}, {Reduction::MEAN, 1}, {Reduction::NONE, 0}};
   auto iter = reduction_map.find(reduction_imm);
   if (iter == reduction_map.end()) {
-    MS_LOG(EXCEPTION) << "For NLLLoss, the value of reduction is invalid.";
+    MS_LOG(EXCEPTION) << "For NLLLossGrad, the value of reduction is invalid.";
   }
   auto reduction = iter->second;
 
@@ -51,7 +51,7 @@ bool NLLLossGradAclnnKernelMod::Launch(const std::vector<KernelTensor *> &inputs
     {Reduction::REDUCTION_SUM, 2}, {Reduction::MEAN, 1}, {Reduction::NONE, 0}};
   auto iter = reduction_map.find(reduction_imm);
   if (iter == reduction_map.end()) {
-    MS_LOG(EXCEPTION) << "For NLLLoss, the value of reduction is invalid.";
+    MS_LOG(EXCEPTION) << "For NLLLossGrad, the value of reduction is invalid, value: " << reduction_imm;
   }
   auto reduction = iter->second;
 
