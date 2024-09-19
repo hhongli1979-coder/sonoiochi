@@ -3092,6 +3092,12 @@ def nonzero(input, as_tuple=False):
     """
     return F.nonzero(input, as_tuple)
 
+def zero_(input):
+    """
+    Return a tensor filled with zeros.
+    """
+    return F.zero_(input)
+
 
 def new_zeros(x, size, *, dtype=None):
     r"""

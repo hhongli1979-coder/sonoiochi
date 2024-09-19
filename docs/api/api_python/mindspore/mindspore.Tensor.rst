@@ -357,3 +357,4 @@ mindspore.Tensor
     mindspore.Tensor.where
     mindspore.Tensor.xdivy
     mindspore.Tensor.xlogy
+    mindspore.Tensor.zero_
