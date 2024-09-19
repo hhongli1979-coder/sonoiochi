@@ -318,6 +318,7 @@ bool AicpuOpKernelLoad::LaunchAicpuKernelSo() {
 
   aclrtStream stream = nullptr;
   status = aclrtCreateStream(&stream);
+  MS_LOG(ERROR) << "TEST create stream : " << stream;
   if (status != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "Call rtStreamCreate failed, ret = 0x" << status;
     return false;

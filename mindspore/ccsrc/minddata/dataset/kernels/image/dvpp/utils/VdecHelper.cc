@@ -150,6 +150,7 @@ void VdecHelper::UnsubscribReportThread() {
 AclLiteError VdecHelper::Init() {
   ACLLITE_LOG_INFO("Vdec process init start...");
   aclError aclRet = aclrtCreateStream(&stream_);
+  MS_LOG(ERROR) << "TEST create stream : " << stream_;
   if (aclRet != ACL_SUCCESS) {
     ACLLITE_LOG_ERROR("Vdec create stream failed, errorno: %d", aclRet);
     return ACLLITE_ERROR_CREATE_STREAM;

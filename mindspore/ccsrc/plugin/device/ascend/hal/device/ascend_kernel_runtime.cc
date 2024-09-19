@@ -27,6 +27,7 @@
 #include "plugin/device/ascend/hal/hardware/ascend_collective_comm_lib.h"
 #include "plugin/device/ascend/hal/hardware/hccl_watch_dog_thread.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
+#include "plugin/device/ascend/hal/device/ascend_vmm_adapter.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/backend/optimizer/helper.h"
 #include "include/common/utils/anfalgo.h"
@@ -236,7 +237,7 @@ void AscendKernelRuntime::TaskExceptionCallback(aclrtExceptionInfo *task_fail_in
 }
 
 void AscendKernelRuntime::ReleaseDeviceRes() {
-  MS_LOG(INFO) << "Ascend finalize start";
+  MS_LOG(ERROR) << "Ascend finalize start";
   SetContextForce();
 
   // release ge runtime
@@ -254,6 +255,7 @@ void AscendKernelRuntime::ReleaseDeviceRes() {
   }
   // DestroyHccl must be called before FreeDeviceMemory
   (void)DestroyHccl();
+  AscendStreamMng::GetInstance().SyncAllStreams();
   if (mem_manager_ != nullptr) {
     mem_manager_->Finalize();
   }
@@ -261,10 +263,12 @@ void AscendKernelRuntime::ReleaseDeviceRes() {
   (void)CALL_ASCEND_API(aclrtSetExceptionInfoCallback, nullptr);
 
   transform::AclnnFinalize();
+  MS_LOG(ERROR) << "Start clear all memory.";
+  AscendVmmAdapter::GetInstance().ClearAllMemory();
   (void)ResetDevice(device_id);
   current_graph_ = nullptr;
   initialized_ = false;
-  MS_LOG(INFO) << "Ascend finalize end";
+  MS_LOG(ERROR) << "Ascend finalize end";
 }
 
 #ifndef ENABLE_SECURITY

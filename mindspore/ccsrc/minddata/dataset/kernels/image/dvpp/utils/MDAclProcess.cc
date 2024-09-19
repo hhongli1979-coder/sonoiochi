@@ -163,6 +163,7 @@ APP_ERROR MDAclProcess::InitResource() {
   }
   MS_LOG(INFO) << "The context is created successfully";
   ret = aclrtCreateStream(&stream_);  // Create stream for application
+  MS_LOG(ERROR) << "TEST create stream : " << stream_;
   if (ret != APP_ERR_OK) {
     MS_LOG(ERROR) << "Failed to create ACL stream, ret = " << ret;
     return ret;

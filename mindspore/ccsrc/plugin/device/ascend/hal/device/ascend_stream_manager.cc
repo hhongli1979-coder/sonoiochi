@@ -73,6 +73,7 @@ void AscendStreamMng::CreateStream(aclrtStream *stream, int32_t priority) {
   std::lock_guard<std::mutex> lock_streams(stream_mutex_);
   auto ret = CALL_ASCEND_API(aclrtCreateStreamWithConfig, stream, IntToUint(priority),
                              (ACL_STREAM_FAST_LAUNCH | ACL_STREAM_FAST_SYNC));
+  MS_LOG(ERROR) << "TEST create stream : " << *stream;
   if (ret != ACL_ERROR_NONE) {
     MS_LOG(EXCEPTION) << "Create stream failed, ret:" << ret;
   }
@@ -94,6 +95,7 @@ void AscendStreamMng::CreateStream(size_t *stream_id, int32_t priority) {
   aclrtStream stream;
   auto ret = CALL_ASCEND_API(aclrtCreateStreamWithConfig, &stream, IntToUint(priority),
                              (ACL_STREAM_FAST_LAUNCH | ACL_STREAM_FAST_SYNC));
+  MS_LOG(ERROR) << "TEST create stream : " << stream;
   if (ret != ACL_ERROR_NONE) {
     MS_LOG(EXCEPTION) << "Create stream failed, ret:" << ret;
   }
@@ -140,9 +142,7 @@ void AscendStreamMng::RegCallback(aclrtStream stream) {
 
 void AscendStreamMng::UnRegCallback(aclrtStream stream) {
   MS_LOG(INFO) << "Unregister callback thread, stream : " << stream << ".";
-  if (!is_enable_callback_) {
-    return;
-  }
+  if (!is_enable_callback_) { return; }
 #ifdef WITH_BACKEND
   if (stream_call_backs_.count(stream) == 0) {
     MS_LOG(WARNING) << "Unregister callback thread failed, stream : " << stream << " is not exist.";
@@ -158,6 +158,7 @@ void AscendStreamMng::UnRegCallback(aclrtStream stream) {
 void AscendStreamMng::CreateStreamWithFlags(aclrtStream *stream, uint32_t flags, int32_t priority) {
   std::lock_guard<std::mutex> lock_streams(stream_mutex_);
   auto ret = CALL_ASCEND_API(aclrtCreateStreamWithConfig, stream, IntToUint(priority), flags);
+  MS_LOG(ERROR) << "TEST create stream : " << *stream;
   if (ret != ACL_ERROR_NONE) {
     MS_LOG(EXCEPTION) << "Create stream failed, ret:" << ret;
   }
@@ -173,6 +174,7 @@ void AscendStreamMng::CreateStreamWithFlags(size_t *stream_id, uint32_t flags, i
   std::lock_guard<std::mutex> lock_streams(stream_mutex_);
   aclrtStream stream;
   auto ret = CALL_ASCEND_API(aclrtCreateStreamWithConfig, &stream, IntToUint(priority), flags);
+  MS_LOG(ERROR) << "TEST create stream : " << stream;
   if (ret != ACL_ERROR_NONE) {
     MS_LOG(EXCEPTION) << "Create stream failed, ret:" << ret;
   }
@@ -196,6 +198,7 @@ aclrtEvent AscendStreamMng::ApplyRtEvent() {
 }
 
 bool AscendStreamMng::DestroyStream(size_t stream_id) {
+  MS_LOG(ERROR) << "TEST Destroy stream : " << stream_id << ", stream : " << streams_.at(stream_id);
   std::lock_guard<std::mutex> lock_streams(stream_mutex_);
   if (stream_id >= streams_.size()) {
     MS_LOG(ERROR) << "Ascend stream not found for stream id " << stream_id;
@@ -209,12 +212,14 @@ bool AscendStreamMng::DestroyStream(size_t stream_id) {
   if (ret != ACL_ERROR_NONE) {
     MS_LOG(EXCEPTION) << "Call aclrtDestroyStream, ret[" << ret << "]";
   }
+  SyncStream(stream_id);
   UnRegCallback(streams_.at(stream_id));
   streams_[stream_id] = nullptr;
   return true;
 }
 
 bool AscendStreamMng::ForceDestroyAllStreams() {
+  MS_LOG(ERROR) << "Force destroy all streams";
   std::lock_guard<std::mutex> lock_streams(stream_mutex_);
   for (const auto &stream : streams_) {
     if (stream == nullptr) {
@@ -224,6 +229,7 @@ bool AscendStreamMng::ForceDestroyAllStreams() {
     if (ret != ACL_ERROR_NONE) {
       MS_LOG(EXCEPTION) << "Call aclrtDestroyStream, ret[" << ret << "]";
     }
+    SyncStream(stream);
     UnRegCallback(stream);
   }
   streams_.clear();
@@ -231,16 +237,18 @@ bool AscendStreamMng::ForceDestroyAllStreams() {
 }
 
 bool AscendStreamMng::DestroyAllStreams() {
+  MS_LOG(ERROR) << "Destroy all streams";
   std::lock_guard<std::mutex> lock_streams(stream_mutex_);
   for (const auto &stream : streams_) {
     if (stream == nullptr) {
       continue;
     }
+    UnRegCallback(stream);
+    MS_LOG(ERROR) << "TEST destroy stream : " << stream;
     const auto ret = CALL_ASCEND_API(aclrtDestroyStream, stream);
     if (ret != ACL_ERROR_NONE) {
       MS_LOG(EXCEPTION) << "Call aclrtDestroyStream, ret[" << ret << "]";
     }
-    UnRegCallback(stream);
   }
   streams_.clear();
   return true;
@@ -268,10 +276,10 @@ bool AscendStreamMng::SyncStream(size_t stream_id) const {
 
 bool AscendStreamMng::SyncStream(aclrtStream stream) const {
   MS_EXCEPTION_IF_NULL(stream);
-  MS_LOG(DEBUG) << "Sync stream: " << stream;
+  MS_LOG(INFO) << "TEST Sync stream: " << stream;
   auto RET = CALL_ASCEND_API(aclrtSynchronizeStreamWithTimeout, stream, -1);
   if (RET != ACL_ERROR_NONE && RET != ACL_ERROR_RT_AICORE_OVER_FLOW) {  // o for switch stream
-    MS_LOG(ERROR) << "Call runtime aclrtSynchronizeStreamWithTimeout error.";
+    MS_LOG(ERROR) << "Call runtime aclrtSynchronizeStreamWithTimeout error, ret : " << RET;
     return false;
   }
   if (RET == ACL_ERROR_RT_AICORE_OVER_FLOW) {
@@ -281,6 +289,7 @@ bool AscendStreamMng::SyncStream(aclrtStream stream) const {
 }
 
 bool AscendStreamMng::SyncAllStreams() const {
+  MS_LOG(WARNING) << "SyncAllStreams";
   for (size_t i = 0; i < streams_.size(); ++i) {
     const auto stream = streams_[i];
     if (stream != nullptr && !SyncStream(stream)) {

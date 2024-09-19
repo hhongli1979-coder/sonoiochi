@@ -222,6 +222,8 @@ bool AscendMemAdapter::DeInitialize() {
   ms_used_hbm_size_ = 0;
   max_available_ms_hbm_size_ = 0;
   initialized_ = false;
+  MS_LOG(ERROR) << "Deinitialize and clear all memory.";
+  AscendVmmAdapter::GetInstance().ClearAllMemory();
   return true;
 }
 

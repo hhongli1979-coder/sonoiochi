@@ -96,6 +96,7 @@ bool ModelInfer::Init() {
   model_process_.SetIsDevice(is_device);
   MS_LOG(INFO) << "Get run mode success is device input/output " << is_device;
   ret = aclrtCreateStream(&stream_);
+  MS_LOG(ERROR) << "TEST create stream : " << stream_;
   if (ret != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "Acl create stream failed";
     return false;

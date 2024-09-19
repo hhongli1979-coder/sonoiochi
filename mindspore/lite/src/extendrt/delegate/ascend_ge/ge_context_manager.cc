@@ -82,6 +82,7 @@ bool GeContextManager::CreateDefaultStream() {
   auto priority = 0;
   auto ret = CALL_ASCEND_API(aclrtCreateStreamWithConfig, &default_stream_, priority,
                              (ACL_STREAM_FAST_LAUNCH | ACL_STREAM_FAST_SYNC));
+  MS_LOG(ERROR) << "TEST create stream : " << default_stream_;
   if (ret != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "Create stream failed, ret:" << ret;
     return false;
