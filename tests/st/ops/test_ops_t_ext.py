@@ -47,13 +47,16 @@ def t_ext_backward_func(x):
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0',
           card_mark='onecard', essential_mark='essential')
-def test_ops_t_ext_normal():
+@pytest.mark.parametrize("mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+def test_ops_t_ext_normal(mode):
     """
     Feature: pyboost function.
     Description: test function t_ext forward and backward.
     Expectation: expect correct result.
     """
-    ms.context.set_context(mode=ms.PYNATIVE_MODE)
+    ms.context.set_context(mode=mode)
+    if mode == ms.GRAPH_MODE:
+        ms.context.set_context(jit_level='O0')
     x = generate_random_input((3, 4), np.float32)
     output = t_ext_forward_func(ms.Tensor(x))
     expect = generate_expect_forward_output(x)
@@ -66,20 +69,14 @@ def test_ops_t_ext_normal():
 
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
-        card_mark='onecard', essential_mark='unessential')
-def test_ops_t_ext_normal_kbk():
+          card_mark='onecard', essential_mark='unessential')
+def test_ops_t_ext_dynamic_shape():
     """
-    Feature: kbk function.
-    Description: test function t_ext forward and backward.
-    Expectation: expect correct result.
+    Feature: pyboost function.
+    Description: test function t with dynamic shape and dynamic rank.
+    Expectation: return the correct value.
     """
-    ms.context.set_context(mode=ms.GRAPH_MODE, jit_level='O0')
-    x = generate_random_input((3, 4), np.float32)
-    output = t_ext_forward_func(ms.Tensor(x))
-    expect = generate_expect_forward_output(x)
-    np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
+    x = generate_random_input((2, 3), np.float32)
+    y = generate_random_input((5), np.float32)
 
-    x1 = generate_random_input((2, 3), np.float32)
-    output = t_ext_backward_func(ms.Tensor(x1))
-    expect = generate_expect_backward_output(x1)
-    np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
+    TEST_OP(t_ext_forward_func, [[ms.Tensor(x)], [ms.Tensor(y)]], 't_ext')
