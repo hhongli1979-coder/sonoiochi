@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "kernel/ascend/opapi/aclnn/nllloss_grad_aclnn_kernel.h"
+#include "kernel/ascend/opapi/aclnn/nllloss_2d_grad_aclnn_kernel.h"
 #include <vector>
 #include <unordered_map>
 #include "ir/tensor.h"
