@@ -53,6 +53,7 @@ Tensor
     mindspore.mint.triu
     mindspore.mint.stack
     mindspore.mint.where
+    mindspore.mint.argsort
 
 随机采样
 ------------
