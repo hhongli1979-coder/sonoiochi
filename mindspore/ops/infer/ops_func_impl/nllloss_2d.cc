@@ -32,7 +32,7 @@ namespace ops {
 ShapeArray NLLLoss2dFuncImpl::InferShape(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const {
   auto target_shape = input_infos[kInputIndex1]->GetShape();
   ShapeVector weight_out_shape = {1};
-  auto reduction = static_cast<Reduction>(input_infos[kInputIndex3]->GetScalarValue<int64_t>());
+  auto reduction = static_cast<Reduction>(input_infos[kInputIndex3]->GetScalarValue<int64_t>().value());
   if (reduction == Reduction::NONE) {
     return {target_shape, weight_out_shape};
   } else {
