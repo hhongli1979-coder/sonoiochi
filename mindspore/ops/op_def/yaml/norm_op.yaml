@@ -4,8 +4,8 @@ norm:
     input_x:
       dtype: tensor
     ord:
-      dtype: number
-      type_cast: tensor
+      dtype: float
+      type_cast: int, tensor
       default: None
     dim:
       dtype: tuple[int]
