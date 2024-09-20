@@ -34,6 +34,7 @@ class AscendStreamMng {
   static AscendStreamMng &GetInstance();
 
   ~AscendStreamMng() {
+    SyncAllStreams();
 #ifdef WITH_BACKEND
     for (auto iter = stream_call_backs_.begin(); iter != stream_call_backs_.end();) {
       aclrtStream stream = iter->first;

@@ -181,7 +181,7 @@ size_t AscendVmmAdapter::MmapDeviceMem(const size_t size, const DeviceMemPtr add
         MoveBackMappedHandle(&mapped_vmm_handle, &vmm_map_, &cached_handle_sets_);
         return 0;
       } else {
-        MS_LOG(INFO) << "aclrtMallocPhysical success";
+        MS_LOG(INFO) << "aclrtMallocPhysical success, handle : " << handle;
         physical_handle_size_++;
         if (physical_handle_size_ * kVmmAlignSize >= max_size) {
           MS_LOG(WARNING) << "Mapped too much memory, physical_handle_size_ : " << physical_handle_size_
