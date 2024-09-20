@@ -6,7 +6,7 @@ mindspore.numpy.histogram_bin_edges
     计算 ``histogram`` 函数需要使用的 ``bins`` 的边界值。
 
     .. note::
-        ``bins`` 不支持string。
+        ``bins`` 不支持string类型。
 
     参数：
         - **a** (Union[int, float, bool, list, tuple, Tensor]) - 输入数据。直方图是在展平的数组上计算的。
