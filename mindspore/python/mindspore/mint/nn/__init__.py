@@ -376,6 +376,9 @@ class GELU(Cell):
     r"""
     Activation function GELU (Gaussian Error Linear Unit).
 
+    The description of GELU can be found in the article `Gaussian Error Linear Units (GELUs) <https://arxiv.org/abs/1606.08415>`_. 
+    You can also refer to `BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding <https://arxiv.org/abs/1810.04805>`_.
+
     Refer to :func:`mindspore.mint.nn.functional.gelu` for more details.
 
     GELU Activation Function Graph:
