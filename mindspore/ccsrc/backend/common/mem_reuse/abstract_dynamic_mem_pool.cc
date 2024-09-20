@@ -224,7 +224,7 @@ std::string MemBufAllocator::DumpStateInfo() const {
   ss << "\tMem block info - total count : " << mem_blocks_.size() << "\n";
   size_t mem_block_size = 0;
   for (const auto mem_block : mem_blocks_) {
-    ss << "\t\t" << mem_block->ToJson() << "\n";
+    // ss << "\t\t" << mem_block->ToJson() << "\n";
     mem_block_size += mem_block->size_;
   }
   ss << "\tMem block total size : " << mem_block_size << "\n";
