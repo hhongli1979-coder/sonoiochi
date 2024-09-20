@@ -234,7 +234,7 @@ std::string MemBufAllocator::DumpStateInfo() const {
   size_t free_size = std::accumulate(free_mem_bufs_.begin(), free_mem_bufs_.end(), init_value, mem_buf_accumulter);
   ss << "\tFree mem buf total size : " << free_size << ", total count : " << free_mem_bufs_.size() << "\n";
   if (!free_mem_bufs_.empty()) {
-    ss << "\tfree buf size, min : " << free_mem_bufs_.begin()->size_ << ", max : " << free_mem_bufs_.end()->size_
+    ss << "\tfree buf size, min : " << (*free_mem_bufs_.begin())->size_ << ", max : " << (*free_mem_bufs_.end())->size_
        << "\n";
   }
 
