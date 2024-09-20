@@ -13,14 +13,8 @@
 # limitations under the License.
 
 import os
-import numpy as np
-import mindspore.nn as nn
-from mindspore import context, Tensor
-from mindspore.common.api import _cell_graph_executor
-from mindspore.nn import TrainOneStepCell, WithLossCell, Momentum
 from mindspore.mint.distributed import init_process_group, destroy_process_group, get_world_size, get_rank
 from mindspore.communication.management import create_group
-from tests.mark_utils import arg_mark
 
 def test_init_process_group_fail_case1():
     """
@@ -31,11 +25,11 @@ def test_init_process_group_fail_case1():
     os.environ["MS_SIMULATION_LEVEL"] = "0"
     os.environ["RANK_SIZE"] = "8"
     os.environ["RANK_ID"] = "7"
-    a=0
+    a = 0
     try:
         init_process_group(backend="ll")
     except ValueError:
-        a=1
+        a = 1
     assert a == 1
     os.environ["MS_SIMULATION_LEVEL"] = ""
 
@@ -48,11 +42,11 @@ def test_init_process_group_fail_case2():
     os.environ["MS_SIMULATION_LEVEL"] = "0"
     os.environ["RANK_SIZE"] = "8"
     os.environ["RANK_ID"] = "7"
-    a=0
+    a = 0
     try:
         init_process_group(backend="hccl", world_size=1)
     except ValueError:
-        a=1
+        a = 1
     assert a == 1
     os.environ["MS_SIMULATION_LEVEL"] = ""
 
