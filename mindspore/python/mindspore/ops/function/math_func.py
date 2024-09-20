@@ -11967,7 +11967,7 @@ def rotated_iou(boxes, query_boxes, trans=False, mode=0, is_cross=True, v_thresh
         TypeError: If `boxes` is not a Tensor.
         TypeError: If `query_boxes` is not a Tensor.
         ValueError: If `boxes` and `query_boxes` do not has same first dim.
-        ValueError: If `boxes` or `query_boxes` third dim is not ``5``.
+        ValueError: If the third dimension of `boxes` or `query_boxes` is not ``5``.
 
     Supported Platforms:
         ``Ascend``
