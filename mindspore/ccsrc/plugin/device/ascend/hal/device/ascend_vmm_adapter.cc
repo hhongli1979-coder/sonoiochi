@@ -215,6 +215,7 @@ size_t AscendVmmAdapter::AllocDeviceMem(size_t size, DeviceMemPtr *addr) {
   size_t align_size = GetRoundUpAlignSize(size);
   MS_LOG(INFO) << "VMM AllocDeviceMem size:" << size << ", align_size:" << align_size;
   auto ret = CALL_ASCEND_API(aclrtReserveMemAddress, addr, align_size, 0, nullptr, 1);
+  MS_LOG(INFO) << "aclrtReserveMemAddress, addr : " << addr;
   if (ret != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "Reserve memory address failed.";
     return 0;
