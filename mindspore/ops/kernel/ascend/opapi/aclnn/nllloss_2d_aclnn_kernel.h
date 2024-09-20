@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_OPS_KERNEL_ASCEND_OPAPI_ACLNN_NLLLOSS2D_ACLNN_KERNEL_H_
-#define MINDSPORE_OPS_KERNEL_ASCEND_OPAPI_ACLNN_NLLLOSS2D_ACLNN_KERNEL_H_
+#ifndef MINDSPORE_OPS_KERNEL_ASCEND_OPAPI_ACLNN_NLLLOSS_2D_ACLNN_KERNEL_H_
+#define MINDSPORE_OPS_KERNEL_ASCEND_OPAPI_ACLNN_NLLLOSS_2D_ACLNN_KERNEL_H_
 #include <vector>
 #include <utility>
 #include "ops/base_operator.h"
@@ -41,4 +41,4 @@ class NLLLoss2dAclnnKernelMod : public AclnnKernelMod {
 }  // namespace kernel
 }  // namespace mindspore
 
-#endif  // MINDSPORE_OPS_KERNEL_ASCEND_OPAPI_ACLNN_NLLLOSS2D_ACLNN_KERNEL_H_
+#endif  // MINDSPORE_OPS_KERNEL_ASCEND_OPAPI_ACLNN_NLLLOSS_2D_ACLNN_KERNEL_H_
