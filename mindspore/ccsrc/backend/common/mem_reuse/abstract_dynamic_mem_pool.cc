@@ -481,14 +481,14 @@ bool AbstractDynamicMemPool::DoFreeTensorMem(const DeviceMemPtr &device_addr) {
       mem_stat_.used_size_ -= free_size;
       (void)addr_mem_buf_allocators_.erase(it);
       MS_LOG(DEBUG) << "Do free tensor mem : " << device_addr << ", addr : " << addr << " success.";
-      MS_LOG(INFO) << "TEST - free mem buf : mem_stat " << mem_stat_.ToJson() << " free_size : " << free_size;
+      MS_LOG(WARNING) << "TEST - free mem buf : mem_stat " << mem_stat_.ToJson() << " free_size : " << free_size;
       return true;
     }
   } else {
     // This may be normal case.
     MS_LOG(INFO) << "Free tensor mem failed, can not find address : " << device_addr << ".";
   }
-  MS_LOG(INFO) << "TEST - free mem buf : mem_stat " << mem_stat_.ToJson();
+  MS_LOG(WARNING) << "TEST - free mem buf : mem_stat " << mem_stat_.ToJson();
   return false;
 }
 
@@ -518,7 +518,7 @@ void AbstractDynamicMemPool::FreePartTensorMems(const std::vector<DeviceMemPtr> 
 std::vector<MemBuf *> AbstractDynamicMemPool::DoFreePartTensorMems(const std::vector<DeviceMemPtr> &free_addrs,
                                                                    const std::vector<DeviceMemPtr> &keep_addrs,
                                                                    const std::vector<size_t> &keep_addr_sizes) {
-  MS_LOG(INFO) << "TEST - free part tensor mem buf start ";
+  MS_LOG(WARNING) << "TEST - free part tensor mem buf start ";
   std::vector<MemBuf *> mem_bufs;
   std::map<void *, std::pair<MemBuf *, MemBufAllocator *>> candidates;
   for (const auto &free_addr : free_addrs) {
@@ -575,7 +575,7 @@ std::vector<MemBuf *> AbstractDynamicMemPool::DoFreePartTensorMems(const std::ve
       mem_buf->size_ = prev_remain_size;
     }
     (void)mem_bufs.emplace_back(keep_mem_buf);
-    MS_LOG(DEBUG) << "keep_mem_buf : " << keep_mem_buf->ToJson() << ".";
+    MS_LOG(WARNING) << "keep_mem_buf : " << keep_mem_buf->ToJson() << ".";
     // Process last mem buf.
     if (keep_end < base_end) {
       void *last_addr = static_cast<uint8_t *>(keep_mem_buf->addr_) + keep_mem_buf->size_;
@@ -599,7 +599,7 @@ std::vector<MemBuf *> AbstractDynamicMemPool::DoFreePartTensorMems(const std::ve
       MS_LOG(ERROR) << "Free device address failed : " << mem_buf->addr_ << ", mem_buf : " << mem_buf->ToJson() << ".";
     }
   }
-  MS_LOG(INFO) << "TEST - free part tensor mem buf : mem_stat " << mem_stat_.ToJson();
+  MS_LOG(WARNING) << "TEST - free part tensor mem buf : mem_stat " << mem_stat_.ToJson();
   return mem_bufs;
 }
 
