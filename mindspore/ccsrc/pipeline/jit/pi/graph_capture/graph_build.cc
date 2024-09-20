@@ -4080,7 +4080,6 @@ py::object MindGraphBuilder::FGAddNode(CallNode *call_node, const py::object &ca
   } else {
     MS_LOG(INFO) << "add node suc";
     auto node = AObject::Convert(res);
-    MS_LOG(INFO) << py::str(node->GetPyObject());
     MS_LOG(INFO) << node->ToString();
     call_node->SetVobj(node);
     call_node->set_abstract_wrapper(res);
