@@ -138,6 +138,7 @@ Pointwise Operations
     mindspore.mint.sub
     mindspore.mint.tan
     mindspore.mint.tanh
+    mindspore.mint.transpose
     mindspore.mint.trunc
     mindspore.mint.xlogy
 
