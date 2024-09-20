@@ -139,7 +139,7 @@ size_t AscendVmmAdapter::MmapDeviceMem(const size_t size, const DeviceMemPtr add
   std::map<DeviceMemPtr, aclrtDrvMemHandle> mapped_vmm_handle;
   for (size_t i = 0; i < handle_size; ++i) {
     MS_LOG(INFO) << "i = " << i << ", vmm_start_addr : " << vmm_start_addr;
-    auto new_addr = AddressOffset(vmm_start_addr, i * kVmmAlignSize);
+    void* new_addr = static_cast<uint8_t *>(vmm_start_addr) + i * kVmmAlignSize;
     MS_LOG(INFO) << "new addr : " << new_addr;
     if (iter == vmm_map_.end() || iter->first != new_addr) {
       MS_LOG(ERROR) << "Can not find the vmm segment.";
