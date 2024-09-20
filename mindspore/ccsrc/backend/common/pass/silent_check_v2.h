@@ -30,7 +30,7 @@ bool IsNpuAsdEnable();
 
 class SilentCheckV2 : public Pass {
  public:
-  explicit SilentCheckV2(const FuncGraphPtr &root) : Pass("insert_silent_check_v2"), root_(root) {}
+  explicit SilentCheckV2(const FuncGraphPtr &root) : Pass("insert_silent_check_v2"), root_(root) { GetLossScale(); }
   ~SilentCheckV2() override = default;
 
   bool Run(const FuncGraphPtr &func_graph) override;
