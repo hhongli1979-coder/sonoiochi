@@ -18,7 +18,7 @@
 #include <algorithm>
 #include <functional>
 #include <string>
-#include "mindspore/ops/infer/meshgrid.h"
+#include "infer/ops_func_impl/meshgrid.h"
 #include "plugin/factory/ms_factory.h"
 
 namespace mindspore {

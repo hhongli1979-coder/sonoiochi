@@ -34,7 +34,7 @@ from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_util
 from mindspore.ops.operations._sequence_ops import TensorToList
 from mindspore.ops.auto_generate import OnesLikeExt, ZerosLikeExt, FillScalar, FillTensor, Arange, Chunk, UniqueDim, \
     Unique2, SortExt, NonZero, NonZeroExt, Scatter, ScatterValue
-from mindspore.ops.auto_generate.gen_ops_prim import SplitTensor
+from mindspore.ops.auto_generate.gen_ops_prim import SplitTensor, Meshgrid
 from mindspore.ops.auto_generate.gen_ops_prim import SplitWithSize, RepeatInterleaveInt, RepeatInterleaveTensor
 from mindspore.ops.auto_generate.pyboost_inner_prim import _PyboostSearchSortedPrim
 from mindspore.ops.operations.array_ops import (
@@ -3982,6 +3982,9 @@ def matrix_set_diag(x, diagonal, k=0, align="RIGHT_LEFT"):  # pylint: disable=re
         k = cast_(k, mstype.int32)
     return matrix_set_diag_v3_op(x, diagonal, k)
 
+def meshgrid_ext(*inputs, indexing='ij'):
+    meshgrid_op = _get_cache_prim(Meshgrid)(indexing)
+    return meshgrid_op(inputs)
 
 def meshgrid(*inputs, indexing='xy'):
     """
@@ -4062,7 +4065,7 @@ def meshgrid(*inputs, indexing='xy'):
            [8, 9, 0, 1, 2],
            [8, 9, 0, 1, 2]]]))
     """
-    meshgrid_op = _get_cache_prim(P.Meshgrid)(indexing)
+    meshgrid_op = _get_cache_prim(Meshgrid)(indexing)
     return meshgrid_op(inputs)
 
 
