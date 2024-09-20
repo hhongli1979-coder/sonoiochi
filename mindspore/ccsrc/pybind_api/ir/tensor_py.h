@@ -107,6 +107,7 @@ namespace mindspore {
 //
 // A sub namespace in ME to support tensor related definition.
 namespace tensor {
+
 // Tensor python wrapper and adapter class.
 class TensorPy {
  public:
