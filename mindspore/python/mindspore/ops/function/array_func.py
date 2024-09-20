@@ -7031,6 +7031,7 @@ __all__ = [
     'squeeze',
     'unsqueeze',
     'transpose',
+    't_ext',
     'scatter_nd',
     'scatter_nd_add',
     'scatter_nd_sub',
