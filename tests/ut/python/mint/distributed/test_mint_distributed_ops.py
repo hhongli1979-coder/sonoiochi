@@ -83,8 +83,8 @@ def test_destroy_process_group():
     group = "g8-01234567"
     rank_ids = [i for i in range(8)]
     create_group(group, rank_ids)
-    destroy_group(group)
-    destroy_group()
+    destroy_process_group(group)
+    destroy_process_group()
     os.environ["MS_SIMULATION_LEVEL"] = ""
 
 def test_get_world_size():
