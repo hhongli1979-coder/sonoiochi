@@ -21,3 +21,5 @@ mindspore.numpy.trace
 
     异常：
         - **ValueError** - 如果输入Tensor的维度小于二维。
+        - **ValueError** - 如果 ``axis1`` 或 ``axis2`` 不在 [-dims, dims)范围内，其中dims的维度为 `a`。
+        - **ValueError** - 如果 ``axis1`` 和 ``axis2`` 指定的轴相同。
