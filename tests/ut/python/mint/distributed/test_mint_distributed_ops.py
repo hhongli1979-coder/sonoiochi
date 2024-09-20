@@ -26,6 +26,7 @@ def test_init_process_group_fail_case1():
     os.environ["RANK_SIZE"] = "8"
     os.environ["RANK_ID"] = "7"
     a = 0
+    mindspore.set_context(device_target="Ascend")
     try:
         init_process_group(backend="ll")
     except ValueError:
@@ -43,6 +44,7 @@ def test_init_process_group_fail_case2():
     os.environ["RANK_SIZE"] = "8"
     os.environ["RANK_ID"] = "7"
     a = 0
+    mindspore.set_context(device_target="Ascend")
     try:
         init_process_group(backend="hccl", world_size=1)
     except ValueError:
@@ -59,6 +61,7 @@ def test_init_process_group_and_get_rank():
     os.environ["MS_SIMULATION_LEVEL"] = "0"
     os.environ["RANK_SIZE"] = "8"
     os.environ["RANK_ID"] = "7"
+    mindspore.set_context(device_target="Ascend")
     init_process_group("hccl")
     ret = get_rank()
     assert ret == 7
@@ -73,6 +76,7 @@ def test_destroy_process_group():
     os.environ["MS_SIMULATION_LEVEL"] = "0"
     os.environ["RANK_SIZE"] = "32"
     os.environ["RANK_ID"] = "7"
+    mindspore.set_context(device_target="Ascend")
     init_process_group()
     group = "g8-01234567"
     rank_ids = [i for i in range(8)]
@@ -90,6 +94,7 @@ def test_get_world_size():
     os.environ["MS_SIMULATION_LEVEL"] = "1"
     os.environ["RANK_SIZE"] = "32"
     os.environ["RANK_ID"] = "1"
+    mindspore.set_context(device_target="Ascend")
     init_process_group()
     size = get_world_size()
     assert size == 32
