@@ -356,6 +356,9 @@ from mindspore.ops.auto_generate import logaddexp_ext as logaddexp
 # 610
 from mindspore.ops.function.math_func import nan_to_num
 
+# 664
+from mindspore.ops.function.array_func import meshgrid_ext as meshgrid
+
 
 def add(input, other, *, alpha=1):
     r"""
@@ -1486,6 +1489,9 @@ __all__ = [
 
     # 610
     'nan_to_num',
+
+    #664
+    'meshgrid',
 ]
 __all__.extend(functional.__all__)
 __all__.extend(nn.__all__)
