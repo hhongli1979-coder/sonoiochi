@@ -32,6 +32,9 @@
 namespace mindspore {
 namespace device {
 
+#undef MS_UNLIKELY
+#define MS_UNLIKELY
+
 LockGuard::LockGuard(const Lock &lock) : lock_(const_cast<Lock *>(&lock)) { lock_->lock(); }
 
 LockGuard::~LockGuard() { lock_->unlock(); }
@@ -88,14 +91,14 @@ void MemBufAllocator::ReleaseDeviceRes() {
 
 MemBuf *MemBufAllocator::Malloc(size_t size) {
   // Malloc with expand block first.
-  if (mem_blocks_.empty()) {
+  if (MS_UNLIKELY(mem_blocks_.empty())) {
     return MallocExpandBlock(size);
   }
 
   search_key_->size_ = size;
   auto it = free_mem_bufs_.lower_bound(search_key_);
   MemBuf *candidate = nullptr;
-  if (it != free_mem_bufs_.end()) {
+  if (MS_LIKELY(it != free_mem_bufs_.end())) {
     candidate = *it;
     (void)free_mem_bufs_.erase(it);
   } else {
@@ -105,7 +108,7 @@ MemBuf *MemBufAllocator::Malloc(size_t size) {
       (void)eager_free_mem_bufs_.erase(it);
     }
   }
-  if (candidate == nullptr) {
+  if (MS_UNLIKELY(candidate == nullptr)) {
     return nullptr;
   }
 
@@ -114,7 +117,7 @@ MemBuf *MemBufAllocator::Malloc(size_t size) {
 
 bool MemBufAllocator::Free(MemBuf *mem_buf, MemBufStatus target_status) {
   // Change mem buf status to used by event, and wait for event to free.
-  if (!mem_buf->IsEventNotUsed()) {
+  if (MS_UNLIKELY(!mem_buf->IsEventNotUsed())) {
     mem_buf->status_ = MemBufStatus::kMemBufUsedByEvent;
     return false;
   }
@@ -122,7 +125,7 @@ bool MemBufAllocator::Free(MemBuf *mem_buf, MemBufStatus target_status) {
   mem_buf->status_ = target_status;
   // Try to merge from prev.
   auto prev_buf = mem_buf->prev_;
-  if (prev_buf != nullptr && prev_buf->status_ == target_status) {
+  if (MS_LIKELY(prev_buf != nullptr && prev_buf->status_ == target_status)) {
     // Erase prev buf pointer
     auto prev = prev_buf->prev_;
     mem_buf->prev_ = prev;
@@ -147,7 +150,7 @@ bool MemBufAllocator::Free(MemBuf *mem_buf, MemBufStatus target_status) {
   }
   // Try to merge from next.
   auto next_buf = mem_buf->next_;
-  if (next_buf != nullptr && next_buf->status_ == target_status) {
+  if (MS_LIKELY(next_buf != nullptr && next_buf->status_ == target_status)) {
     // Erase next buf pointer
     auto next = next_buf->next_;
     mem_buf->next_ = next;
@@ -275,7 +278,7 @@ MemBuf *MemBufAllocator::MapAndSplitMemBuf(MemBuf *candidate, size_t size) {
   }
 
   // Try to split mem buf.
-  if (remaining_size >= kDynamicMemAlignSize) {
+  if (MS_LIKELY(remaining_size >= kDynamicMemAlignSize)) {
     void *remaining_addr = static_cast<uint8_t *>(candidate->addr_) + size;
     auto remaining_buf =
       new MemBuf(remaining_size, remaining_addr, candidate->stream_id_, candidate->mem_block_, candidate->status_);
@@ -346,6 +349,12 @@ void AbstractDynamicMemPool::ReleaseDeviceRes() {
   mem_stat_.Reset();
 }
 
+uint64_t GetTimeStamp() {
+  auto &&now = std::chrono::system_clock::now();
+  int64_t ns = std::chrono::duration_cast<std::chrono::nanoseconds>(now.time_since_epoch()).count();
+  return static_cast<uint64_t>(ns);
+}
+
 // Allocation follow steps below:
 //  1 align size
 //  2 find from current allocator, if failed transfer to 3
@@ -353,16 +362,19 @@ void AbstractDynamicMemPool::ReleaseDeviceRes() {
 //  4 do eager free and find from current allocator again, if failed transfer to 5
 //  5 expand block
 DeviceMemPtr AbstractDynamicMemPool::AllocTensorMem(size_t size, bool from_persistent_mem, bool, uint32_t stream_id) {
+  auto start = GetTimeStamp();
   size_t align_size = AlignMemorySize(size);
   LockGuard lock(lock_);
   auto &&mem_buf_allocator = AllocMemBuf(align_size, from_persistent_mem, stream_id);
-  if (mem_buf_allocator.first == nullptr) {
+  if (MS_UNLIKELY(mem_buf_allocator.first == nullptr)) {
     // Dump mem pool state info when alloc tensor failed.
     DumpDynamicMemPoolStateInfo();
     return nullptr;
   }
 
   (void)addr_mem_buf_allocators_.emplace(mem_buf_allocator.first->addr_, mem_buf_allocator);
+  auto cost = GetTimeStamp() - start;
+  MS_LOG(INFO) << "[TEST] alloc tensor mem cost : " << cost / 1000.0 << " us.";
   return mem_buf_allocator.first->addr_;
 }
 
@@ -370,17 +382,17 @@ std::pair<MemBuf *, MemBufAllocator *> AbstractDynamicMemPool::AllocMemBuf(size_
                                                                            uint32_t stream_id) {
   auto allocator = GetMemBufAllocator(align_size, from_persistent_mem, stream_id);
   auto mem_buf = allocator->Malloc(align_size);
-  if (mem_buf == nullptr) {
+  if (MS_UNLIKELY(mem_buf == nullptr)) {
     // Enable malloc from another allocator when from_persisatent_mem is true and vmm is not enabled.
     if (!enable_vmm_ && from_persistent_mem) {
       auto another_allocator = GetMemBufAllocator(align_size, !from_persistent_mem, stream_id);
       mem_buf = another_allocator->Malloc(align_size);
-      if (mem_buf != nullptr) {
+      if (MS_UNLIKELY(mem_buf != nullptr)) {
         allocator = another_allocator;
       }
     }
 
-    if (mem_buf == nullptr) {
+    if (MS_UNLIKELY(mem_buf == nullptr)) {
       if (IsEnableEagerFree() || enable_vmm_) {
         if (!SyncAllStreams()) {
           MS_LOG(INTERNAL_EXCEPTION) << "Sync all streams failed.";
@@ -389,13 +401,13 @@ std::pair<MemBuf *, MemBufAllocator *> AbstractDynamicMemPool::AllocMemBuf(size_
         (void)FreeIdleMemsByEagerFree();
         mem_buf = allocator->Malloc(align_size);
       }
-      if (mem_buf == nullptr) {
+      if (MS_UNLIKELY(mem_buf == nullptr)) {
         mem_buf = allocator->MallocExpandBlock(align_size);
-        if (mem_buf == nullptr) {
+        if (MS_UNLIKELY(mem_buf == nullptr)) {
           MS_LOG(INFO) << "Alloc tensor mem failed and try to sync all events to release memory.";
           (void)DoSyncAllEvents();
           mem_buf = allocator->Malloc(align_size);
-          if (mem_buf == nullptr) {
+          if (MS_UNLIKELY(mem_buf == nullptr)) {
             return std::make_pair(nullptr, nullptr);
           }
         }
@@ -472,11 +484,11 @@ void AbstractDynamicMemPool::FreeTensorMem(const DeviceMemPtr &device_addr) {
 bool AbstractDynamicMemPool::DoFreeTensorMem(const DeviceMemPtr &device_addr) {
   void *addr = device_addr;
   auto &&it = addr_mem_buf_allocators_.find(device_addr);
-  if (it != addr_mem_buf_allocators_.end()) {
+  if (MS_LIKELY(it != addr_mem_buf_allocators_.end())) {
     auto allocator = it->second.second;
     auto mem_buf = it->second.first;
     auto free_size = mem_buf->size_;
-    if (allocator->Free(mem_buf)) {
+    if (MS_LIKELY(allocator->Free(mem_buf))) {
       mem_stat_.used_size_ -= free_size;
       (void)addr_mem_buf_allocators_.erase(it);
       MS_LOG(DEBUG) << "Do free tensor mem : " << device_addr << ", addr : " << addr << " success.";
