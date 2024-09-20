@@ -224,7 +224,7 @@ std::string MemBufAllocator::DumpStateInfo() const {
   ss << "\tMem block info - total count : " << mem_blocks_.size() << "\n";
   size_t mem_block_size = 0;
   for (const auto mem_block : mem_blocks_) {
-    ss << "\t\t" << mem_block->ToJson() << "\n";
+    // ss << "\t\t" << mem_block->ToJson() << "\n";
     mem_block_size += mem_block->size_;
   }
   ss << "\tMem block total size : " << mem_block_size << "\n";
@@ -233,6 +233,10 @@ std::string MemBufAllocator::DumpStateInfo() const {
   size_t init_value = 0;
   size_t free_size = std::accumulate(free_mem_bufs_.begin(), free_mem_bufs_.end(), init_value, mem_buf_accumulter);
   ss << "\tFree mem buf total size : " << free_size << ", total count : " << free_mem_bufs_.size() << "\n";
+  if (!free_mem_bufs_.empty()) {
+    ss << "\tfree buf size, min : " << (*free_mem_bufs_.begin())->size_ << ", max : " << (*free_mem_bufs_.end())->size_
+       << "\n";
+  }
 
   size_t eager_free_size =
     std::accumulate(eager_free_mem_bufs_.begin(), eager_free_mem_bufs_.end(), init_value, mem_buf_accumulter);

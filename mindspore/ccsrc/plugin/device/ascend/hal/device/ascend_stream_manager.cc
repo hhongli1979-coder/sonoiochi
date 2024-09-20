@@ -140,9 +140,8 @@ void AscendStreamMng::RegCallback(aclrtStream stream) {
 
 void AscendStreamMng::UnRegCallback(aclrtStream stream) {
   MS_LOG(INFO) << "Unregister callback thread, stream : " << stream << ".";
-  if (!is_enable_callback_) {
-    return;
-  }
+  SyncStream(stream);
+  if (!is_enable_callback_) { return; }
 #ifdef WITH_BACKEND
   if (stream_call_backs_.count(stream) == 0) {
     MS_LOG(WARNING) << "Unregister callback thread failed, stream : " << stream << " is not exist.";
@@ -268,10 +267,10 @@ bool AscendStreamMng::SyncStream(size_t stream_id) const {
 
 bool AscendStreamMng::SyncStream(aclrtStream stream) const {
   MS_EXCEPTION_IF_NULL(stream);
-  MS_LOG(DEBUG) << "Sync stream: " << stream;
+  MS_LOG(ERROR) << "TEST Sync stream: " << stream;
   auto RET = CALL_ASCEND_API(aclrtSynchronizeStreamWithTimeout, stream, -1);
   if (RET != ACL_ERROR_NONE && RET != ACL_ERROR_RT_AICORE_OVER_FLOW) {  // o for switch stream
-    MS_LOG(ERROR) << "Call runtime aclrtSynchronizeStreamWithTimeout error.";
+    MS_LOG(ERROR) << "Call runtime aclrtSynchronizeStreamWithTimeout error, ret : " << RET;
     return false;
   }
   if (RET == ACL_ERROR_RT_AICORE_OVER_FLOW) {
@@ -281,6 +280,7 @@ bool AscendStreamMng::SyncStream(aclrtStream stream) const {
 }
 
 bool AscendStreamMng::SyncAllStreams() const {
+  MS_LOG(ERROR) << "SyncAllStreams";
   for (size_t i = 0; i < streams_.size(); ++i) {
     const auto stream = streams_[i];
     if (stream != nullptr && !SyncStream(stream)) {
