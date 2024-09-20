@@ -506,6 +506,11 @@ void GradFirstStepCommKV(const std::string &cur_str, std::map<std::string, AnfNo
   common::AnfAlgo::SetNodeAttr(RING_ATTENTION_INDEX, MakeValue<std::string>(cur_str + "grad"), recv_node);
   (*grad_send_kv_map).insert({cur_str, send_node});
   (*grad_recv_kv_map).insert({cur_str, recv_node});
+  auto grad_fa_node_input = (*grad_fa_node)->input(1);
+  grad_fa_node_input = CreateDepend(grad_fa_node_input, send_node, (*grad_fa_node));
+  grad_fa_node_input = CreateDepend(grad_fa_node_input, recv_node, (*grad_fa_node));
+  auto manager = graph->manager();
+  manager->SetEdge((*grad_fa_node), 1, grad_fa_node_input);
 }
 
 void GetCommInfo(int64_t *send_rank_id, int64_t *recv_rank_id, std::shared_ptr<OperatorInfo> *operator_info,
