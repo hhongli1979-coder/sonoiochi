@@ -1954,7 +1954,7 @@ def indices(dimensions, dtype=mstype.int32, sparse=False):
     varying only along the corresponding axis.
 
     Args:
-        dimensions (Union[list(int), tuple]): The shape of the grid.
+        dimensions (Union[list(int),tuple]): The shape of the grid.
         dtype (:class:`mindspore.dtype`, optional): Data type of the result. Default: ``mstype.int32``.
         sparse (boolean, optional): Default: ``False`` . Return a sparse
             representation of the grid instead of a dense representation.
