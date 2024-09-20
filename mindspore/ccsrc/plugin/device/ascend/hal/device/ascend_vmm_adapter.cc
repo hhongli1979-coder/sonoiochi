@@ -60,11 +60,12 @@ void AscendVmmAdapter::ClearAllMemory() {
     auto ret = CALL_ASCEND_API(aclrtUnmapMem, kv.first);
     MS_LOG(INFO) << "TEST Unmap addr : " << kv.first;
     if (ret != ACL_ERROR_NONE) {
-      MS_LOG(ERROR) << "Unmap memory failed.";
+      MS_LOG(ERROR) << "Unmap memory failed, ret : " << ret;
     }
     ret = CALL_ASCEND_API(aclrtFreePhysical, kv.second);
+    MS_LOG(INFO) << "TEST free handle : " << kv.second;
     if (ret != ACL_ERROR_NONE) {
-      MS_LOG(ERROR) << "Free physical memory failed.";
+      MS_LOG(ERROR) << "Free physical memory failed, ret : " << ret;
     }
   }
   while (!cached_handle_sets_.empty()) {
@@ -191,15 +192,17 @@ size_t AscendVmmAdapter::MmapDeviceMem(const size_t size, const DeviceMemPtr add
 
     MS_LOG(INFO) << "start to do map, new addr : " << new_addr;
     auto ret = CALL_ASCEND_API(aclrtMapMem, new_addr, kVmmAlignSize, 0, handle, 0);
-    MS_LOG(INFO) << "TEST aclrtMapMem addr : " << new_addr;
+    MS_LOG(INFO) << "TEST aclrtMapMem addr : " << new_addr << ", handle : " << handle;
     if (ret != ACL_ERROR_NONE) {
       MS_LOG(ERROR) << "Map memory failed.";
       cached_handle_sets_.insert(handle);
       MoveBackMappedHandle(&mapped_vmm_handle, &vmm_map_, &cached_handle_sets_);
       return 0;
     }
+    MS_LOG(INFO) << "Update mapped_vmm_handle, addr " << iter->first << ", handle : " << handle;
     mapped_vmm_handle[iter->first] = handle;
     iter->second = handle;
+    MS_LOG(INFO) << "vmm_map_ handle : " << vmm_map_[iter->first];
     iter++;
   }
 
