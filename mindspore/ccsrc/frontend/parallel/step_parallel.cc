@@ -46,7 +46,9 @@
 #include "frontend/parallel/graph_util/pipeline_split_utils.h"
 #include "frontend/parallel/graph_util/fold_pipeline_split_utils.h"
 #include "frontend/parallel/pipeline_transformer/pipeline_interleave.h"
+#include "frontend/parallel/strategy_checkpoint/parallel_strategy_checkpoint.h"
 #include "frontend/parallel/graph_util/grad_accumulation_utils.h"
+#include "frontend/parallel/interleaved_parallel/interleaved_parallel.h"
 #include "frontend/parallel/node_check.h"
 #include "frontend/parallel/parameter_manager.h"
 #include "frontend/parallel/ops_info/matmul_info.h"
@@ -2650,6 +2652,12 @@ static LossNodeInfo FindLossCNode(const FuncGraphPtr &func_graph) {
 
   // return -> make_tuple
   if (current_prim->name() == MAKE_TUPLE) {
+    // functional parallelism return multiple result, including label, which donot need grad
+    if (std::find_if(pre_cnode->inputs().begin(), pre_cnode->inputs().end(), [](const auto &input) {
+          return IsPrimitiveCNode(input, prim::kPrimStopGradient);
+        }) != pre_cnode->inputs().end()) {
+      return loss_node_info;
+    }
     loss_node_info.has_make_tuple = true;
     loss_node_info.dout_index = -1;
     loss_node_info.loss_node = pre_cnode;
@@ -2907,9 +2915,10 @@ static std::vector<std::pair<CNodePtr, LossNodeInfo>> GetSensLossPairs(const Fun
     }
 
     if (loss_node_info.has_make_tuple) {
-      auto sens_cnode_input = sens_cnode->input(kIndex1)->cast<CNodePtr>();
+      auto sens_cnode_input = sens_cnode->input(kIndex1);
+      MS_EXCEPTION_IF_NULL(sens_cnode_input);
       if (IsPrimitiveCNode(sens_cnode_input, prim::kPrimMakeTuple)) {
-        sens_cnode = sens_cnode_input;
+        sens_cnode = sens_cnode_input->cast<CNodePtr>();
         MS_LOG(INFO) << "Change sens cnode to its input, which is primitive MakeTuple";
       } else {
         MS_LOG_WITH_NODE(EXCEPTION, sens_cnode_input)
@@ -4031,7 +4040,57 @@ static void ParallelPartProcess(const std::vector<AnfNodePtr> &all_nodes, const 
   return;
 }
 
+Status LoadStrategyFromFile(const std::vector<AnfNodePtr> &all_nodes) {
+  StrategyMap stra_map;
+  StrategyMap out_stra_map;
+  if ((StrategyCheckpoint::GetInstance().LoadAutoOpStrategy(&stra_map, &out_stra_map) != SUCCESS)) {
+    return FAILED;
+  }
+  MS_LOG(INFO) << "Load strategies map from json successfully";
+  SetStridedSliceSplitStrategy(all_nodes);
+  for (auto &node : all_nodes) {
+    auto cnode = node->cast<CNodePtr>();
+    if (cnode == nullptr) {
+      MS_LOG(INFO) << "This node is not a cnode";
+      continue;
+    }
+    if (!CheckExtractInformation(cnode) || IsPrimitiveCNode(node, prim::kPrimSend)) {
+      continue;
+    }
+    SetVirtualDatasetStrategy(cnode);
+
+    OperatorInfoPtr operator_info = CreateOperatorInfo(cnode);
+    MS_EXCEPTION_IF_NULL(operator_info);
+
+    std::string strategy_key_name = cnode->fullname_with_scope();
+    if (stra_map.find(strategy_key_name) == stra_map.end()) {
+      MS_LOG(INFO) << "Not found strategy for " << strategy_key_name;
+      return FAILED;
+    }
+    StrategyPtr s_strategy = stra_map[strategy_key_name];
+    operator_info->SetSelectedStrategy(s_strategy, 0);
+
+    StrategyPtr o_strategy = nullptr;
+    if (out_stra_map.find(strategy_key_name) != out_stra_map.end()) {
+      o_strategy = out_stra_map[strategy_key_name];
+      operator_info->set_out_strategy(o_strategy);
+    }
+    Status initRet = operator_info->InitSelectedStrategy(s_strategy, o_strategy);
+    if (initRet == SUCCESS) {
+      MS_LOG(INFO) << "Init selected strategy succeeded.";
+    } else {
+      MS_LOG(INFO) << "Init selected strategy failed.";
+      return initRet;
+    }
+    cnode->set_user_data<OperatorInfo>(operator_info);
+  }
+  MS_LOG(INFO) << "End load strategies from file";
+  return SUCCESS;
+}
+
 bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) {
+  MSLogTime msTime;
+  msTime.Start();
 #if defined(__linux__) && defined(WITH_BACKEND)
   if (ps::PSContext::instance()->is_server() || ps::PSContext::instance()->is_scheduler()) {
     return false;
@@ -4040,6 +4099,7 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
   MS_EXCEPTION_IF_NULL(root);
   MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
   std::string parallel_mode = ParallelContext::GetInstance()->parallel_mode();
+  bool loadOn = StrategyCheckpoint::GetInstance().LoadAutoOpStrategyOn();
   HandleDataParallel();
   FuncGraphManagerPtr manager;
   pipeline::ResourceBasePtr res;
@@ -4072,8 +4132,6 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
     return changes;
   }
 
-  MSLogTime msTime;
-  msTime.Start();
   DumpGraph(root, std::string(STEP_PARALLEL_BEGIN));
   RecordFlopsOriginShape(manager);
   AnfNodePtr ret = root->get_return();
@@ -4084,8 +4142,12 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
   if (merged) {
     all_nodes = TopoSort(ret, SuccDeeperSimple);
   }
-  if (pipeline_stages <= 1 && parallel_mode != kAutoParallel && ParallelInit() != SUCCESS) {
-    MS_LOG_WITH_NODE(EXCEPTION, ret) << "Parallel init failed";
+  if (pipeline_stages <= 1) {
+    if (parallel_mode != kAutoParallel || loadOn) {
+      if (ParallelInit() != SUCCESS) {
+        MS_LOG_WITH_NODE(EXCEPTION, ret) << "Parallel init failed";
+      }
+    }
   }
 
   // Insert TupleToTensor for FA if actual_seq_len input is tuple type.
@@ -4111,7 +4173,21 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
     ExtractInformation(all_nodes);
   }
 
-  if (CheckShardingPropagation() && !StrategyCheckpoint::GetInstance().LoadAutoOpStrategyOn()) {
+  if (loadOn) {
+    TOTAL_OPS = 0;
+    ExceptionIfHasCommunicationOp(all_nodes);
+
+    if (IsInsertVirtualOutput(root)) {
+      InsertVirtualOutput(root, all_nodes);
+      AnfNodePtr ret_after = root->get_return();
+      MS_EXCEPTION_IF_NULL(ret_after);
+      all_nodes = TopoSort(ret_after, SuccDeeperSimple);
+    }
+
+    if (LoadStrategyFromFile(all_nodes) == SUCCESS) {
+      MS_LOG(ERROR) << "Load strategies successfully.";
+    }
+  } else if (CheckShardingPropagation()) {
     // To create opInfo for step parallel generated op
     ExtractInformation(all_nodes);
   }

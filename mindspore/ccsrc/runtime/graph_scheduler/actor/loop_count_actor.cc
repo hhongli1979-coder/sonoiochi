@@ -52,6 +52,7 @@ void LoopCountActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context)
 void LoopCountActor::IncreaseLoopCount(OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
 
+  total_running_count_++;
   current_count_++;
   MS_LOG(INFO) << "Loop count actor(" << GetAID().Name() << ") running, loop count: " << loop_count_
                << ", current count: " << current_count_ << ", total running count: " << total_running_count_;
@@ -67,12 +68,15 @@ void LoopCountActor::IncreaseLoopCount(OpContext<DeviceTensor> *const context) {
   }
 
   if (profiler_aid_ != nullptr) {
+    MS_LOG(INFO) << "Sync stream in the step end by profiler.";
+    ProfilerRecorder profiler(ProfilerModule::kKernel, ProfilerEvent::kStreamSync, GetAID().Name());
     SendProfilerReq(context);
     return;
   }
 
   // Sync device stream.
   if ((strategy_ == GraphExecutionStrategy::kPipeline) && is_need_sync_stream_) {
+    MS_LOG(INFO) << "Sync stream in the step end.";
     ProfilerRecorder profiler(ProfilerModule::kKernel, ProfilerEvent::kStreamSync, GetAID().Name());
     std::set<const DeviceContext *> sync_stream_device_contexts;
     for (auto &device_context : device_contexts_) {

@@ -267,14 +267,8 @@ void SuperKernelActor::Run(OpContext<DeviceTensor> *const context) {
     already_fetch_persistent_device_tensor_ = IsTwoPhaseInfer();
   }
 
-  if (device::tracker::MemTrackerManager::GetInstance().IsEnabled()) {
-    for (auto &device_addr : input_device_tensors_) {
-      if (device_addr == nullptr || !device_addr->IsPtrValid()) {
-        continue;
-      }
-      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(UseMemBlock, GetAID().Name(), device_addr->GetPtr());
-    }
-  }
+  TrackInputMemory();
+
   if (memory_alloc_list_.size() > 0) {
     for (auto &device_tensor : memory_alloc_list_) {
       MS_EXCEPTION_IF_NULL(device_tensor);
@@ -326,7 +320,7 @@ void SuperKernelActor::CorrectRefCount(size_t input_index, DeviceTensor *device_
 
   const auto &input_use_cnt = input_params_use_cnt_.at(input_index);
   if (input_use_cnt == 0) {
-    if (device_tensor->dynamic_ref_count() == INT32_MAX) {
+    if (device_tensor->original_ref_count() != SIZE_MAX) {
       // No user for this input in graph.
       MemoryManagerActor::GetInstance()->FreeMemoryByRefCount(device_tensor, device_contexts_[0], GetAID().Name());
     }
@@ -1266,6 +1260,19 @@ void SuperKernelActor::LinkKernelActorByDeviceType(const CNodePtr &kernel, size_
   UpdateRefCount(input_copy_device_address.get(), false);
   kernel_actor->SetInputDeviceTensor(input_copy_device_address.get(), input_index);
   kernel_actor->memory_free_list_[input_index] = input_copy_device_address.get();
+}
+
+void SuperKernelActor::TrackInputMemory() {
+  if (!device::tracker::MemTrackerManager::GetInstance().IsEnabled()) {
+    return;
+  }
+
+  for (auto &device_addr : input_device_tensors_) {
+    if (device_addr == nullptr || !device_addr->IsPtrValid()) {
+      continue;
+    }
+    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(UseMemBlock, GetAID().Name(), device_addr->GetPtr());
+  }
 }
 }  // namespace runtime
 }  // namespace mindspore

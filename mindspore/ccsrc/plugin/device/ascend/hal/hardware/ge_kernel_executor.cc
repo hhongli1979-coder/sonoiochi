@@ -286,7 +286,7 @@ void InlineSubGraph(const KernelGraphPtr &graph, const KernelGraphPtr &sub_graph
       graph->NewCNode({NewValueNode(std::make_shared<Primitive>(prim::kPrimTensorMove->name())), depend});
     MS_EXCEPTION_IF_NULL(tensor_move);
     tensor_move->set_abstract(value_node->abstract());
-    common::AnfAlgo::SetNodeAttr(kAttrKernelGraphBoundary, MakeValue(sub_graph), tensor_move);
+    common::AnfAlgo::SetNodeAttr(kAttrKernelGraphBoundary, MakeValue(sub_graph->ToString()), tensor_move);
     // select kernel
     SelectKernelInfo(graph, tensor_move);
     (*last_call) = tensor_move;
@@ -923,7 +923,6 @@ void GeKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
   InlineSwitchGraph(kernel_graph, &memo);
   (void)profiler::CollectHostInfo("Ascend", "Graph Optimization", "GeOptimizeGraph", start_time,
                                   profiler::GetClockSyscnt(), 0);
-  OptimizeExecutionOrder(NOT_NULL(graph));
 }
 
 void GeKernelExecutor::CreateKernel(const std::vector<CNodePtr> &nodes) const {

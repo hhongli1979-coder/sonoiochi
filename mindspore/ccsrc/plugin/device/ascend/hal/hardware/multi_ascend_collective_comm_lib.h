@@ -57,6 +57,8 @@ class EXPORT_WRAPPER MultiAscendCollectiveCommLib : public CollectiveCommunicati
 
   bool isGroupWithinLocalMachine(const std::vector<uint32_t> &group_ranks);
 
+  bool InitializeWatchDog(uint32_t global_rank_id, uint32_t global_rank_size, uint32_t local_rank_id) override;
+
   bool Initialize(uint32_t global_rank, uint32_t global_rank_size, uint32_t local_rank_id) override;
 
   bool CreateCommunicationGroup(const std::string &group_name, const std::vector<uint32_t> &group_ranks,
@@ -81,6 +83,8 @@ class EXPORT_WRAPPER MultiAscendCollectiveCommLib : public CollectiveCommunicati
   uint32_t GetGroupRankFromWorldRank(uint32_t world_rank, const std::string &group_name) override;
 
   std::unordered_set<std::string> GetLcclEnabledGroups();
+
+  bool ResumeHcclComm() override;
 
  private:
   CollectiveCommunicationLib *ascend_collective_comm_lib_;

@@ -48,6 +48,8 @@ Indexing, Slicing, Joining, Mutating Operations
     mindspore.mint.narrow
     mindspore.mint.nonzero
     mindspore.mint.tile
+    mindspore.mint.tril
+    mindspore.mint.triu
     mindspore.mint.stack
     mindspore.mint.where
 
@@ -59,6 +61,7 @@ Random Sampling
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.mint.multinomial
     mindspore.mint.normal
     mindspore.mint.rand_like
     mindspore.mint.rand
@@ -108,11 +111,13 @@ Pointwise Operations
     mindspore.mint.floor
     mindspore.mint.log
     mindspore.mint.log1p
+    mindspore.mint.logaddexp
     mindspore.mint.logical_and
     mindspore.mint.logical_not
     mindspore.mint.logical_or
     mindspore.mint.logical_xor
     mindspore.mint.mul
+    mindspore.mint.nan_to_num
     mindspore.mint.neg
     mindspore.mint.negative
     mindspore.mint.pow
@@ -187,6 +192,7 @@ BLAS and LAPACK Operations
     mindspore.mint.bmm
     mindspore.mint.inverse
     mindspore.mint.matmul
+    mindpsore.mint.outer
     mindspore.mint.trace
 
 Other Operations
@@ -248,6 +254,7 @@ Non-linear Activations (weighted sum, nonlinearity)
     :nosignatures:
     :template: classtemplate.rst
 
+    mindpsore.mint.nn.GELU
     mindspore.mint.nn.Hardshrink
     mindspore.mint.nn.Hardsigmoid
     mindspore.mint.nn.Hardswish
@@ -255,6 +262,7 @@ Non-linear Activations (weighted sum, nonlinearity)
     mindspore.mint.nn.Mish
     mindspore.mint.nn.ReLU
     mindspore.mint.nn.SELU
+    mindspore.mint.nn.Softmax
     mindspore.mint.nn.Softshrink
 
 Linear Layers
@@ -444,3 +452,16 @@ Pointwise Operations
     mindspore.mint.special.log_softmax
     mindspore.mint.special.round
     mindspore.mint.special.sinc
+
+mindspore.mint.distributed
+--------------------------------
+
+.. msplatwarnautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.mint.distributed.init_process_group
+    mindspore.mint.distributed.destroy_process_group
+    mindspore.mint.distributed.get_rank
+    mindspore.mint.distributed.get_world_size

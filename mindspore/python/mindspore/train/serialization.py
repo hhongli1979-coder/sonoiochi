@@ -69,6 +69,7 @@ from mindspore.parallel._parallel_serialization import _convert_to_list, _conver
 from mindspore.parallel._ps_context import _set_checkpoint_load_status, _store_warm_up_ptr_by_tensor, \
     _store_warm_up_ptr_by_tensor_list, _cache_enable
 from mindspore.parallel.checkpoint_transform import sync_pipeline_shared_parameters
+from mindspore.parallel.transform_safetensors import _load_parallel_checkpoint
 from mindspore.train._utils import read_proto, get_parameter_redundancy
 from mindspore._c_expression import load_mindir, _encrypt, _decrypt, _is_cipher_file, dynamic_obfuscate_mindir, \
     split_mindir, split_dynamic_mindir
@@ -157,13 +158,15 @@ def get_ckpt_path_with_strategy(cur_ckpt_path, cur_strategy_path):
         - None, if not found available checkpoint, return None.
 
     Examples:
+        >>> import mindspore as ms
+        >>> from mindspore.communication import init
         >>> from mindspore import get_ckpt_path_with_strategy
         >>> ms.set_context(mode=ms.GRAPH_MODE)
         >>> ms.set_auto_parallel_context(parallel_mode=ms.ParallelMode.DATA_PARALLEL, gradients_mean=True)
         >>> init()
         >>> ckpt_file= "./rank_5/iteration-1_40.ckpt"
         >>> strategy_file = "./src_pipeline_strategys/src_strategy_5.ckpt"
-        >>> ckpt_file_new = get_ckpt_path_with_strategy(ckpt_file, stragegy_file)
+        >>> ckpt_file_new = get_ckpt_path_with_strategy(ckpt_file, strategy_file)
         >>> print(ckpt_file_new)
     """
     dp = _get_cur_rank_dp(cur_strategy_path)
@@ -593,11 +596,7 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
     global_step_num = kwargs.get('global_step_num', None)
     _check_format_and_other_params(format, enc_key, enc_mode, crc_check, async_save, map_param_inc, global_step_num)
 
-    tft_env = os.getenv("MS_ENABLE_TFT", "")
-    mode = context.get_context("mode")
-    device_target = context.get_context("device_target")
-    tft_enable = ("TTP:1" in tft_env) and (device_target == "Ascend") and (mode == context.GRAPH_MODE)
-    if tft_enable:
+    if append_dict and "__exception_save__" in append_dict:
         s1 = mindspore.hal.Stream()
         with mindspore.hal.StreamCtx(s1):
             save_obj = _convert_save_obj_to_param_list(save_obj, integrated_save, append_dict, choice_func)
@@ -606,6 +605,8 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
         save_obj = _convert_save_obj_to_param_list(save_obj, integrated_save, append_dict, choice_func)
 
     if append_dict:
+        if "__exception_save__" in append_dict:
+            del append_dict["__exception_save__"]
         append_info_list = []
         for k_name, value in append_dict.items():
             if isinstance(value, Generator):
@@ -779,10 +780,6 @@ def _convert_cell_to_param_list(save_obj, integrated_save, append_dict, choice_f
             random_byte = _executor._graph_executor.get_random_status(phase)
             param_list.append({"name": "random_op", "data": random_byte})
             append_dict.pop("random_op")
-    tft_env = os.getenv("MS_ENABLE_TFT", "")
-    mode = context.get_context("mode")
-    device_target = context.get_context("device_target")
-    tft_enable = ("TTP:1" in tft_env) and (device_target == "Ascend") and (mode == context.GRAPH_MODE)
     for (key, value) in param_dict.items():
         each_param = {"name": key}
         if isinstance(value, MapParameter):
@@ -806,13 +803,13 @@ def _convert_cell_to_param_list(save_obj, integrated_save, append_dict, choice_f
             param_data.append(value.key)
         else:
             param_data = value.data
-            if tft_enable:
+            if append_dict and "__exception_save__" in append_dict:
                 param_data = Tensor(Tensor_.move_to(value, "CPU", False))
 
             # in automatic model parallel scenario, some parameters were split to all the devices,
             # which should be combined before saving
             if key in parameter_layout_dict:
-                if not tft_enable:
+                if not append_dict or "__exception_save__" not in append_dict:
                     param_data = Tensor(value.data)
                 param_data = _get_merged_param_data(save_obj, parameter_layout_dict, key, param_data,
                                                     integrated_save)
@@ -2845,14 +2842,15 @@ def merge_sliced_parameter(sliced_parameters, strategy=None):
     return merged_parameter
 
 
-def load_distributed_checkpoint(network, checkpoint_filenames, predict_strategy=None,
-                                train_strategy_filename=None, strict_load=False, dec_key=None, dec_mode='AES-GCM'):
+def load_distributed_checkpoint(network, checkpoint_filenames=None, predict_strategy=None,
+                                train_strategy_filename=None, strict_load=False, dec_key=None, dec_mode='AES-GCM',
+                                format='ckpt', unified_safetensors_dir=None):
     """
     Load checkpoint into net for distributed predication. Used in the case of distributed inference.
 
     Args:
         network (Cell): Network for distributed predication.
-        checkpoint_filenames (list[str]): The name of Checkpoint files in order of rank id.
+        checkpoint_filenames (list[str]): The name of Checkpoint files in order of rank id. Default: ``None`` .
         predict_strategy (dict): Strategy of predication process. It means that using one device to predict
                                  when setting predict_strategy as None. Default: ``None`` .
         train_strategy_filename (str): The filename of training strategy protocol buffer file.
@@ -2869,6 +2867,10 @@ def load_distributed_checkpoint(network, checkpoint_filenames, predict_strategy=
         dec_mode (str): This parameter is valid only when dec_key is not set to ``None`` . Specifies the decryption
                         mode, currently supports ``'AES-GCM'`` , ``'AES-CBC'``  and ``'SM4-CBC'`` .
                         Default: ``'AES-GCM'`` .
+        format (str): Input weight format to be loaded into the network.
+                      It can be set to either "ckpt" or "safetensors". Default: "ckpt".
+        unified_safetensors_dir (str): Directory of input weight files to be loaded into the network.
+                                       Default: ``None`` .
 
     Raises:
         TypeError: The type of inputs do not match the requirements.
@@ -2972,6 +2974,18 @@ def load_distributed_checkpoint(network, checkpoint_filenames, predict_strategy=
         ...
         [ 1.6067538  1.6244187  1.5384722 ...  1.5449994  1.6195512  1.6176052]]
     """
+    if format == 'safetensors':
+        if unified_safetensors_dir is None:
+            raise ValueError(f"For 'load_distributed_checkpoint', 'unified_safetensors_dir' can not be None "
+                             f"when format is 'safetensors'.")
+        unsupport_param = [checkpoint_filenames, train_strategy_filename, strict_load, dec_key, dec_mode]
+        for param in unsupport_param:
+            if param is not None:
+                raise ValueError(f"For 'load_distributed_checkpoint', {param} must be None "
+                                 f"when format is 'safetensors'.")
+        _load_parallel_checkpoint(unified_safetensors_dir, predict_strategy, network)
+        return
+
     network = Validator.check_isinstance("network", network, nn.Cell)
     _check_checkpoint_file(checkpoint_filenames)
     _check_predict_strategy(predict_strategy)

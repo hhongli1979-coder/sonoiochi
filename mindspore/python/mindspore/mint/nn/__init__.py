@@ -38,9 +38,9 @@ from mindspore.nn.layer.basic import UnfoldExt as Unfold
 # 7
 from mindspore.nn.layer.basic import Fold
 # 8
-
+from mindspore.nn.layer.activation import SoftmaxExt as Softmax
 # 9
-
+from mindspore.nn.layer.basic import UpsampleExt as Upsample
 # 10
 
 # 11
@@ -59,7 +59,7 @@ from mindspore.nn.layer import LogSoftmaxExt as LogSoftmax
 # 17
 
 # 18
-
+from mindspore.nn.layer import PReLUExt as PReLU
 # 19
 
 # 20
@@ -104,7 +104,7 @@ from mindspore.nn.layer import LogSoftmaxExt as LogSoftmax
 
 # 40
 from mindspore.mint.nn.layer.normalization import GroupNorm
-
+from mindspore.mint.nn.layer.normalization import LayerNorm
 # 41
 
 # 42
@@ -116,6 +116,7 @@ from mindspore.mint.nn.layer.normalization import GroupNorm
 # 45
 
 # 46
+from mindspore.mint.nn.layer.activation import SiLU, LogSigmoid
 
 # 47
 
@@ -225,6 +226,8 @@ from mindspore.mint.nn.layer.normalization import GroupNorm
 from mindspore.nn.layer import AvgPool2dExt as AvgPool2d
 # 100
 from mindspore.nn.layer import SoftShrink as Softshrink
+# 159
+
 # 220
 from mindspore.nn.layer import HShrink as Hardshrink
 # 221
@@ -233,6 +236,25 @@ from mindspore.nn.layer import HSigmoid as Hardsigmoid
 from mindspore.nn.layer import HSwish as Hardswish
 # 238
 from mindspore.nn.loss import L1LossExt as L1Loss
+
+# 257
+
+# 258
+from mindspore.ops.function.nn_func import mse_loss_ext
+
+
+# 674
+from mindspore.mint.nn.layer.normalization import BatchNorm1d
+
+# 675
+from mindspore.mint.nn.layer.normalization import BatchNorm2d
+
+# 676
+from mindspore.mint.nn.layer.normalization import BatchNorm3d
+
+from mindspore.mint.nn.layer.pooling import AdaptiveAvgPool1d
+
+from mindspore.mint.nn.layer.pooling import AdaptiveAvgPool2d
 
 
 class BCEWithLogitsLoss(Cell):
@@ -350,6 +372,46 @@ class SELU(Cell):
         return F.selu(input)
 
 
+class GELU(Cell):
+    r"""
+    Activation function GELU (Gaussian Error Linear Unit).
+
+    Refer to :func:`mindspore.mint.nn.functional.gelu` for more details.
+
+    GELU Activation Function Graph:
+
+    .. image:: ../images/GELU.png
+        :align: center
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor, mint
+        >>> import numpy as np
+        >>> input = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
+        >>> gelu = mint.nn.GELU()
+        >>> output = gelu(input)
+        >>> print(output)
+        [[-1.5880802e-01  3.9999299e+00 -3.1077917e-21]
+         [ 1.9545976e+00 -2.2918017e-07  9.0000000e+00]]
+        >>> gelu = mint.nn.GELU(approximate=False)
+        >>> # CPU not support "approximate=False", using "approximate=True" instead
+        >>> output = gelu(input)
+        >>> print(output)
+        [[-1.5865526e-01  3.9998732e+00 -0.0000000e+00]
+         [ 1.9544997e+00 -1.4901161e-06  9.0000000e+00]]
+    """
+
+    def __init__(self):
+        """Initialize GELU"""
+        super(GELU, self).__init__()
+
+    def construct(self, input):
+        return F.gelu(input)
+
+
 class Mish(Cell):
     r"""
     Computes MISH (A Self Regularized Non-Monotonic Neural Activation Function)
@@ -385,6 +447,85 @@ class Mish(Cell):
         return F.mish(input)
 
 
+class MSELoss(Cell):
+    r"""
+    Calculates the mean squared error between the predicted value and the label value.
+
+    For simplicity, let :math:`x` and :math:`y` be 1-dimensional Tensor with length :math:`N`,
+    the unreduced loss (i.e. with argument reduction set to 'none') of :math:`x` and :math:`y` is given as:
+
+    .. math::
+        \ell(x, y) = L = \{l_1,\dots,l_N\}^\top, \quad \text{with} \quad l_n = (x_n - y_n)^2.
+
+    where :math:`N` is the batch size. If `reduction` is not ``'none'``, then:
+
+    .. math::
+        \ell(x, y) =
+        \begin{cases}
+            \operatorname{mean}(L), & \text{if reduction} = \text{'mean';}\\
+            \operatorname{sum}(L),  & \text{if reduction} = \text{'sum'.}
+        \end{cases}
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
+    Args:
+        reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
+            ``'sum'`` . Default: ``'mean'`` .
+
+            - ``'none'``: no reduction will be applied.
+            - ``'mean'``: compute and return the mean of elements in the output.
+            - ``'sum'``: the output elements will be summed.
+
+    Inputs:
+        - **logits** (Tensor) - The predicted value of the input. Tensor of any dimension.
+          The data type needs to be consistent with the `labels`. It should also be broadcastable with the `labels`.
+        - **labels** (Tensor) - The input label. Tensor of any dimension.
+          The data type needs to be consistent with the `logits`. It should also be broadcastable with the `logits`.
+
+    Outputs:
+        - Tensor. If `reduction` is ``'mean'`` or ``'sum'``, the shape of output is `Tensor Scalar`.
+        - If reduction is ``'none'``, the shape of output is the broadcasted shape of **logits** and **labels** .
+
+    Raises:
+        ValueError: If `reduction` is not one of ``'mean'``, ``'sum'`` or ``'none'``.
+        ValueError: If `logits` and `labels` are not broadcastable.
+        TypeError: If `logits` and `labels` are in different data type.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor, nn
+        >>> import numpy as np
+        >>> # Case 1: logits.shape = labels.shape = (3,)
+        >>> loss = nn.MSELoss()
+        >>> logits = Tensor(np.array([1, 2, 3]), mindspore.float32)
+        >>> labels = Tensor(np.array([1, 1, 1]), mindspore.float32)
+        >>> output = loss(logits, labels)
+        >>> print(output)
+        1.6666667
+        >>> # Case 2: logits.shape = (3,), labels.shape = (2, 3)
+        >>> loss = nn.MSELoss(reduction='none')
+        >>> logits = Tensor(np.array([1, 2, 3]), mindspore.float32)
+        >>> labels = Tensor(np.array([[1, 1, 1], [1, 2, 2]]), mindspore.float32)
+        >>> output = loss(logits, labels)
+        >>> print(output)
+        [[0. 1. 4.]
+         [0. 0. 1.]]
+    """
+
+    def __init__(self, reduction='mean'):
+        super(MSELoss, self).__init__()
+        self.mse_loss = mse_loss_ext
+        self.reduction = reduction
+
+    def construct(self, input, target):
+        out = self.mse_loss(input, target, self.reduction)
+        return out
+
+
 __all__ = [
     # 1
     'BCEWithLogitsLoss',
@@ -401,9 +542,9 @@ __all__ = [
     # 7
     'Unfold',
     # 8
-
+    'Softmax',
     # 9
-
+    'Upsample',
     # 10
 
     # 11
@@ -422,7 +563,7 @@ __all__ = [
     # 17
 
     # 18
-
+    'PReLU',
     # 19
 
     # 20
@@ -479,6 +620,7 @@ __all__ = [
     # 45
 
     # 46
+    'SiLU',
 
     # 47
 
@@ -579,8 +721,10 @@ __all__ = [
     # 95
 
     # 96
+    'AdaptiveAvgPool1d',
 
     # 97
+    'AdaptiveAvgPool2d',
 
     # 98
 
@@ -588,6 +732,8 @@ __all__ = [
     'AvgPool2d',
     # 100
     'SELU',
+    # 159
+    'GELU',
     # 220
     'Hardshrink',
     # 221
@@ -598,4 +744,17 @@ __all__ = [
     'L1Loss',
     # 267
     'Mish',
+    # 258
+    'MSELoss',
+    # 259
+
+    # 556
+    'LogSigmoid',
+
+    # 674
+    'BatchNorm1d',
+    # 675
+    'BatchNorm2d',
+    # 676
+    'BatchNorm3d',
 ]

@@ -88,6 +88,10 @@ NodePtr MinOrMaxOpGrad(BpropBuilder *ib, const NodePtr &x, const NodePtr &out, c
   auto x_zeros = ib->Zeros(x);
   auto mask_sum = ib->SumExt(mask, ib->EmitValue(kNone), ib->Value(false), ib->EmitValue(kNone));
   auto grad_div_mask_sum = ib->Div(dout, ib->Cast(mask_sum, ib->GetDtype(dout)));
+  if (ib->GetDtypeId(grad_div_mask_sum) != ib->GetDtypeId(x_zeros)) {
+    grad_div_mask_sum =
+      ib->Cast(ib->SumExt(grad_div_mask_sum, ib->EmitValue(kNone), ib->Value(false)), ib->GetDtype(x_zeros));
+  }
   auto dx = ib->MaskedFill(x_zeros, mask, grad_div_mask_sum);
   return {dx};
 }
@@ -1218,6 +1222,31 @@ REG_BPROP_BUILDER("ScatterNd").SetUnusedInputs({i1, i2, i3}).SetBody(BODYFUNC(ib
   return {ib->OutZeros(indices), ib->GatherNd(dout, indices), ib->OutZeros(shape)};
 });
 
+REG_BPROP_BUILDER("Scatter").SetUnusedInputs({i0, i1, i2, i3}).SetBody(BODYFUNC(ib) {
+  auto dim = ib->GetInput(kIndex1);
+  auto index = ib->GetInput(kIndex2);
+  auto src = ib->GetInput(kIndex3);
+  auto reduce = ib->GetInput(kIndex4);
+  auto dout = ib->GetInput(kIndex6);
+  auto input_grad = ib->Emit("ScatterValue", {dout, dim, index, ib->EmitValue(MakeValue<float>(0)), reduce});
+  auto idx_shape = ib->GetShape(index);
+  if (IsShapeNone(idx_shape)) {
+    return {input_grad, ib->OutZeros(dim), ib->OutZeros(index), ib->OutZeros(src), ib->OutZeros(reduce)};
+  }
+  auto src_grad = ib->GatherD(dout, dim, index);
+  return {input_grad, ib->OutZeros(dim), ib->OutZeros(index), src_grad, ib->OutZeros(reduce)};
+});
+
+REG_BPROP_BUILDER("ScatterValue").SetUnusedInputs({i0, i1, i2, i3}).SetBody(BODYFUNC(ib) {
+  auto dim = ib->GetInput(kIndex1);
+  auto index = ib->GetInput(kIndex2);
+  auto src = ib->GetInput(kIndex3);
+  auto reduce = ib->GetInput(kIndex4);
+  auto dout = ib->GetInput(kIndex6);
+  auto input_grad = ib->Emit("ScatterValue", {dout, dim, index, ib->EmitValue(MakeValue<float>(0)), reduce});
+  return {input_grad, ib->OutZeros(dim), ib->OutZeros(index), ib->OutZeros(src), ib->OutZeros(reduce)};
+});
+
 REG_BPROP_BUILDER("ScatterNdUpdate").SetUnusedInputs({i0, i2, i3}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto indices = ib->GetInput(kIndex1);
@@ -2018,6 +2047,51 @@ REG_BPROP_BUILDER("SelectView").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib) {
   return {params_grad, ib->OutZeros(ori_indices), ib->OutZeros(axis)};
 });
 
+DEF_PURE_SHAPE_CALC(g_select_ext)
+  .SetCalc([](const ShapeArray &inputs) -> ShapeArray {
+    auto x_shape = inputs.at(0);
+    auto axis = inputs.at(1);
+    auto index = inputs.at(2);
+
+    MS_EXCEPTION_IF_CHECK_FAIL(axis.size() == 1, "axis should be a scalar.");
+    auto axis_value = axis[0];
+    MS_EXCEPTION_IF_CHECK_FAIL(index.size() == 1, "begin should be a scalar.");
+    auto index_value = index[0];
+
+    axis_value = axis_value < 0 ? axis_value + x_shape.size() : axis_value;
+    index_value = index_value < 0 ? index_value + x_shape[axis_value] : index_value;
+    auto begin_shape = x_shape;
+    begin_shape[axis_value] = index_value;
+    auto end_shape = x_shape;
+    end_shape[axis_value] = end_shape[axis_value] - (index_value + 1);
+
+    return {begin_shape, end_shape};
+  })
+  .SetInfer([](const ShapeArray &inputs, const HashSet<size_t> &unknown_inputs) -> std::vector<int64_t> {
+    auto x = inputs.at(0);
+    auto axis = inputs.at(1);
+    if (!unknown_inputs.empty() || IsDynamicRank(x) || IsDynamicRank(axis)) {
+      return {-1, -1};
+    }
+    auto size = SizeToLong(inputs.at(0).size());
+    return {size, size};
+  });
+
+REG_BPROP_BUILDER("SelectExt").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto axis = ib->GetInput(kIndex1);
+  auto index = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex4);
+  auto res = ib->ShapeCalc(g_select_ext, {x, axis, index}, {1, 2, 3});
+  auto dout_expand = ib->Emit("ExpandDims", {dout, axis});
+  auto dx = ib->Emit(kConcatOpName,
+                     {ib->MakeTuple({ib->Emit("Zeros", {res[0], ib->Value<int64_t>(ib->GetDtypeId(dout))}), dout_expand,
+                                     ib->Emit("Zeros", {res[1], ib->Value<int64_t>(ib->GetDtypeId(dout))})}),
+                      axis});
+
+  return {dx, ib->OutZeros(axis), ib->OutZeros(index)};
+});
+
 REG_BPROP_BUILDER("MatrixBandPart").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib) {
   auto lower = ib->GetInput(kIndex1);
   auto upper = ib->GetInput(kIndex2);
@@ -2218,6 +2292,13 @@ REG_BPROP_BUILDER("Tril").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
   auto dout = ib->GetInput(kIndex2);
   auto dx = ib->Emit("Tril", {dout}, {{"diagonal", MakeValue(diagonal)}});
   return {dx};
+});
+
+REG_BPROP_BUILDER("TrilExt").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
+  auto diagonal = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  auto dx = ib->Emit("TrilExt", {dout, diagonal});
+  return {dx, ib->OutZeros(diagonal)};
 });
 
 REG_BPROP_BUILDER("SegmentSum").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
@@ -2493,18 +2574,17 @@ REG_BPROP_BUILDER("TensorScatterElements").SetUnusedInputs({i0, i3}).SetBody(BOD
   auto x = ib->GetInput(kIndex0);
   auto indices = ib->GetInput(kIndex1);
   auto update = ib->GetInput(kIndex2);
-  auto dout = ib->GetInput(kIndex4);
-  auto axis = ib->GetAttr("axis");
+  auto axis = ib->GetInput(kIndex3);
+  auto reduce = ib->GetInput(kIndex4);
+  auto dout = ib->GetInput(kIndex6);
   NodePtr x_grad = nullptr;
   if (x->need_compute_grad_out()) {
-    x_grad = ib->Emit("TensorScatterElements", {dout, indices, ib->ZerosLike(update)},
-                      {{"axis", axis}, {"reduction", ib->GetAttr("reduction")}});
+    x_grad = ib->Emit("TensorScatterElements", {dout, indices, ib->ZerosLike(update), axis, reduce});
   } else {
     x_grad = ib->OutZeros(x);
   }
-  auto update_grad =
-    update->need_compute_grad_out() ? ib->GatherD(dout, ib->EmitValue(axis), indices) : ib->OutZeros(update);
-  return {x_grad, ib->OutZeros(indices), update_grad};
+  auto update_grad = update->need_compute_grad_out() ? ib->GatherD(dout, axis, indices) : ib->OutZeros(update);
+  return {x_grad, ib->OutZeros(indices), update_grad, ib->OutZeros(axis), ib->OutZeros(reduce)};
 });
 
 REG_BPROP_BUILDER("ScatterAddWithAxis").SetUnusedInputs({i0, i2, i3}).SetBody(BODYFUNC(ib) {
@@ -2634,8 +2714,9 @@ REG_BPROP_BUILDER("MaskedScatter").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
     auto dupdates_val = ib->Cast(ib->Emit("MaskedSelect", {dout, mask}), kFloat32);
     auto length = ib->TupleGetItem(ib->Shape(dupdates_val), LongToSize(0));
     auto scatter_indices = ib->Range(length);
-    dupdates = ib->Emit("TensorScatterElements", {dupdates, scatter_indices, dupdates_val},
-                        {{"reduction", MakeValue<string>("none")}, {"axis", MakeValue<int64_t>(0)}});
+    auto axis = ib->Value(0);
+    auto reduce = ib->Value(static_cast<int64_t>(Reduce::REDUCE_NONE));
+    dupdates = ib->Emit("TensorScatterElements", {dupdates, scatter_indices, dupdates_val, axis, reduce});
     // The operator test case pass on cpu or ascend backend. But it may fail once enabled on gpu backend for pynative
     // mode. Now it is not supported on gpu backend.
     dupdates = ib->Reshape(dupdates, ib->Shape(updates));

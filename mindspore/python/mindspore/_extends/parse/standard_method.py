@@ -87,6 +87,7 @@ def hypermap_dynamic_tuple(func, *inputs):
         i = i + 1
     return ret
 
+
 def hypermap_dynamic_list(func, *inputs):
     """Make hypermap for dynamic shape list."""
     iter_len = len(inputs[0])
@@ -469,6 +470,16 @@ def multinomial(input, num_samples, replacement=True, seed=None):
     Refer to :func:`mindspore.ops.multinomial` for more detail.
     """
     return F.multinomial(input, num_samples, replacement, seed)
+
+
+def multinomial_ext(input, num_samples, replacement=True, *, generator=None):
+    r"""
+    Returns a tensor sampled from the multinomial_ext probability distribution located in the corresponding
+    row of the input tensor.
+
+    Refer to :func:`mindspore.ops.multinomial_ext` for more detail.
+    """
+    return F.multinomial_ext(input, num_samples, replacement, generator=generator)
 
 
 def tile(x, reps):
@@ -3834,6 +3845,20 @@ def addmm(x, mat1, mat2, *, beta=1, alpha=1):
     Performs matrix multiplication, and add `x` to the result.
     """
     return F.addmm(x, mat1, mat2, beta=beta, alpha=alpha)
+
+
+def addmm_(self, mat1, mat2, *, beta=1, alpha=1):
+    r"""
+    For details, please refer to :func:`mindspore.ops.addmm`.
+
+    .. note::
+        The output results are directly updated in the Tensor.
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
+    """
+    return tensor_operator_registry.get('inplace_addmm')(self, mat1, mat2, beta=beta, alpha=alpha)
 
 
 def addmv(x, mat, vec, beta=1, alpha=1):

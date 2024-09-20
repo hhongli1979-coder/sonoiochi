@@ -48,6 +48,8 @@ Tensor
     mindspore.mint.narrow
     mindspore.mint.nonzero
     mindspore.mint.tile
+    mindspore.mint.tril
+    mindspore.mint.triu
     mindspore.mint.stack
     mindspore.mint.where
 
@@ -59,6 +61,7 @@ Tensor
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.mint.multinomial
     mindspore.mint.normal
     mindspore.mint.rand_like
     mindspore.mint.rand
@@ -108,11 +111,13 @@ Tensor
     mindspore.mint.floor
     mindspore.mint.log
     mindspore.mint.log1p
+    mindspore.mint.logaddexp
     mindspore.mint.logical_and
     mindspore.mint.logical_not
     mindspore.mint.logical_or
     mindspore.mint.logical_xor
     mindspore.mint.mul
+    mindspore.mint.nan_to_num
     mindspore.mint.neg
     mindspore.mint.negative
     mindspore.mint.pow
@@ -187,6 +192,7 @@ BLAS和LAPACK运算
     mindspore.mint.bmm
     mindspore.mint.inverse
     mindspore.mint.matmul
+    mindspore.mint.outer
     mindspore.mint.trace
 
 其他运算
@@ -246,6 +252,7 @@ mindspore.mint.nn
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.mint.nn.GELU
     mindspore.mint.nn.Hardshrink
     mindspore.mint.nn.Hardsigmoid
     mindspore.mint.nn.Hardswish
@@ -253,6 +260,7 @@ mindspore.mint.nn
     mindspore.mint.nn.Mish
     mindspore.mint.nn.ReLU
     mindspore.mint.nn.SELU
+    mindspore.mint.nn.Softmax
     mindspore.mint.nn.Softshrink
 
 线性层
@@ -442,3 +450,16 @@ mindspore.mint.special
     mindspore.mint.special.log_softmax
     mindspore.mint.special.round
     mindspore.mint.special.sinc
+
+mindspore.mint.distributed
+--------------------------------
+
+.. mscnplatwarnautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.mint.distributed.init_process_group
+    mindspore.mint.distributed.destroy_process_group
+    mindspore.mint.distributed.get_rank
+    mindspore.mint.distributed.get_world_size

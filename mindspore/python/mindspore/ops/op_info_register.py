@@ -82,7 +82,7 @@ class _CustomInstaller:
         for dir_name in dir_names:
             if not os.path.isdir(dir_name):
                 try:
-                    os.makedirs(dir_name, exist_ok=True)
+                    os.makedirs(dir_name, mode=0o700, exist_ok=True)
                 except OSError as err:
                     if err.errno == 17:  # File exists
                         pass
@@ -235,7 +235,7 @@ class _CustomInstaller:
             # generate and copy reg info file
             op_info = self._gen_ai_core_reg_info(imply_path, self.func.__name__)
             self._copy_file(imply_path, self.ai_core_impl_dir)
-            for arc_name in ["ascend910", "ascend910b", "ascend910c", "ascend310p"]:
+            for arc_name in ["ascend910", "ascend910b", "ascend910_93", "ascend310p"]:
                 arc_dir = os.path.join(self.ai_core_config_dir, arc_name)
                 _CustomInstaller._create_dir(arc_dir)
                 self._save_op_info(arc_dir, "aic-{}-ops-info.json".format(arc_name), op_info)

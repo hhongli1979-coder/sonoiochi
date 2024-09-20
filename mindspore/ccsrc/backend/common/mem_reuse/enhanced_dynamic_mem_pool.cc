@@ -40,6 +40,8 @@ DeviceMemPtr EnhancedDynamicMemPool::AllocTensorMem(size_t size, bool from_persi
   const auto [mem_buf, allocator] = AbstractDynamicMemPool::AllocMemBuf(align_size, from_persistent_mem, stream_id);
   if (mem_buf == nullptr) {
     MS_LOG(DEBUG) << "Allocate tensor mem, return nullptr.";
+    // Dump mem pool state info when alloc tensor failed.
+    DumpDynamicMemPoolStateInfo();
     return nullptr;
   }
 
@@ -71,7 +73,7 @@ DeviceMemPtr EnhancedDynamicMemPool::AllocTensorMem(size_t size, bool from_persi
                                  ActualPeakStatistics(), TotalUsedMemStatistics(), TotalMemStatistics(), stream_id);
   }
 
-  MS_LOG(DEBUG) << "Allocate tensor mem, return : " << device_addr << ", stat : " << mem_stat_.ToJson() << ".";
+  MS_LOG(DEBUG) << "Allocate tensor mem, return : " << mem_buf->ToJson() << ", stat : " << mem_stat_.ToJson() << ".";
   return device_addr;
 }
 

@@ -304,6 +304,9 @@ bool CheckOverFlow(const DeviceContext *device_context, std::vector<device::Devi
   std::vector<KernelTensor *> kernel_tensors;
   std::transform(output_device_tensors.begin(), output_device_tensors.end(), std::back_inserter(kernel_tensors),
                  [](const auto &tensor_info) { return tensor_info->kernel_tensor().get(); });
+  if (kernel_tensors.empty()) {
+    return false;
+  }
   const auto &stream_id = kernel_tensors[0]->stream_id();
 
   uint32_t set_overflow_num = DumpJsonParser::GetInstance().overflow_number();
@@ -528,7 +531,7 @@ void LaunchDumpCallback(const std::vector<TensorInfoForDump> &tensor_info_list, 
   }
 }
 
-void PrepareInputDataViaCallback(const CNodePtr &cnode,
+void PrepareInputDataViaCallback(const CNodePtr &cnode, const DeviceContext *device_context,
                                  const std::vector<device::DeviceAddress *> &input_device_tensors,
                                  std::vector<TensorInfoForDump> *tensor_info_list) {
   auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
@@ -536,7 +539,10 @@ void PrepareInputDataViaCallback(const CNodePtr &cnode,
 
   std::vector<size_t> ignored_address;
   if (kernel_mod != nullptr) {
-    ignored_address = kernel_mod->GetLaunchIgnoredInputAddressIdx();
+    MS_EXCEPTION_IF_NULL(device_context);
+    auto kernel_executor = device_context->GetKernelExecutor(false);
+    MS_EXCEPTION_IF_NULL(kernel_executor);
+    ignored_address = kernel_executor->GetLaunchIgnoredInputAddressIdx(cnode);
   }
 
   for (size_t j = 0; j < input_device_tensors.size(); ++j) {
@@ -735,7 +741,7 @@ void DumpDataViaCallback(const CNodePtr &cnode, const std::vector<device::Device
 
   std::vector<TensorInfoForDump> tensor_info_list;
   if (DumpJsonParser::GetInstance().InputNeedDump()) {
-    PrepareInputDataViaCallback(cnode, input_device_tensors, &tensor_info_list);
+    PrepareInputDataViaCallback(cnode, device_context, input_device_tensors, &tensor_info_list);
   }
   if (DumpJsonParser::GetInstance().OutputNeedDump()) {
     PrepareOutputDataViaCallback(cnode, output_device_tensors, &tensor_info_list);
