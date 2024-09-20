@@ -53,17 +53,11 @@ void StopDevice(int32_t device_id) {
   device_ctx->device_res_manager_->StopDevice(device_id);
 }
 
-void ThrowUCEError() {
-  auto device_ctx = GetDeviceCtx();
-  device_ctx->device_res_manager_->ThrowUCEError();
-}
-
 void RegTFT(py::module *m) {
   (void)m->def("_stop_device", &mindspore::StopDevice, "Stop the device.");
   (void)m->def("_repair_device", &mindspore::UceMemRepair, "Repair the device.");
   (void)m->def("_get_uce_process_strategy", &mindspore::GetUceProcessStrategy, "Get UCE process strategy.");
   (void)m->def("_get_uce_mem_info", &mindspore::GetMemUceInfo, "Get UCE mem info.");
-  (void)m->def("_throw_uce_error", &mindspore::ThrowUCEError, "Throw UCE error.");
   (void)m->def(
     "_tft_sem_post", []() { mindspore::debug::tft::TFTWaitSem::GetInstance().Post(); }, "TFT sem start post");
 }

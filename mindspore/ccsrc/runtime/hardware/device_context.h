@@ -349,8 +349,6 @@ class BACKEND_EXPORT DeviceResManager {
   virtual void UceMemRepair(int32_t device_id) { MS_LOG(EXCEPTION) << "Uce repair device is not supported."; }
   virtual void StopDevice(int32_t device_id) { MS_LOG(EXCEPTION) << "Uce stop device is not supported."; }
 
-  virtual void ThrowUCEError() { MS_EXCEPTION(UCEError) << "UCEError"; }  // test api, remove later.
-
  protected:
   // Ensure the thread safety for allocating device memory.
   mutable std::mutex alloc_mem_mutex_;

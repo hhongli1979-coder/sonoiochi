@@ -712,10 +712,10 @@ std::vector<device::DeviceMemPtr> GeDeviceResManager::GetMemUceInfo(int32_t devi
   size_t retSize = 0;
   auto ret = CALL_ASCEND_API(aclrtGetMemUceInfo, device_id, info, sizeof(info) / sizeof(aclrtMemUceInfo), &retSize);
   if (ret != ACL_ERROR_NONE) {
-    MS_EXCEPTION(DeviceProcessError) << "Call aclrtGetMemUceInfo failed.";
+    MS_EXCEPTION(DeviceProcessError) << "Call aclrtGetMemUceInfo failed, ret code: " << ret;
   }
   if (retSize == 0) {
-    MS_LOG(EXCEPTION) << "aclrtGetMemUceInfo get UCE Error failed.";
+    MS_LOG(WARNING) << "aclrtGetMemUceInfo get UCE Error failed.";
   }
 
   MS_LOG(INFO) << "aclrtGetMemUceInfo get UCE Error, retSize is " << retSize;
@@ -815,8 +815,9 @@ void GeDeviceResManager::UceMemRepair(int32_t device_id) {
                       << ", but got " << device_id << ".";
   }
   aclrtMemUceInfo *info = mem_uce_info_.info.data();
-  if (CALL_ASCEND_API(aclrtMemUceRepair, mem_uce_info_.device_id, info, mem_uce_info_.retSize) != ACL_ERROR_NONE) {
-    MS_EXCEPTION(DeviceProcessError) << "Call aclrtMemUceRepair failed.";
+  auto ret = CALL_ASCEND_API(aclrtMemUceRepair, mem_uce_info_.device_id, info, mem_uce_info_.retSize);
+  if (ret != ACL_ERROR_NONE) {
+    MS_EXCEPTION(DeviceProcessError) << "Call aclrtMemUceRepair failed, ret code: " << ret;
   }
   // Clear mem_uce_info.
   mem_uce_info_.device_id = 0;
@@ -828,14 +829,10 @@ void GeDeviceResManager::StopDevice(int32_t device_id) {
   UCEException::GetInstance().set_force_stop_flag(true);
 
   uint32_t timeout = 0;
-  if (CALL_ASCEND_API(aclrtDeviceTaskAbort, device_id, timeout) != ACL_ERROR_NONE) {
-    MS_EXCEPTION(DeviceProcessError) << "Call aclrtDeviceTaskAbort failed.";
+  auto ret = CALL_ASCEND_API(aclrtDeviceTaskAbort, device_id, timeout);
+  if (ret != ACL_ERROR_NONE) {
+    MS_EXCEPTION(DeviceProcessError) << "Call aclrtDeviceTaskAbort failed, ret code: " << ret;
   }
-}
-
-void GeDeviceResManager::ThrowUCEError() {
-  UCEException::GetInstance().set_uce_flag(true);
-  MS_EXCEPTION(UCEError) << "UCEError.";
 }
 }  // namespace ascend
 }  // namespace device

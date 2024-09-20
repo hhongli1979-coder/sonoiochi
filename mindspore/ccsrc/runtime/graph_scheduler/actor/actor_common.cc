@@ -52,6 +52,9 @@ bool IsRunningFailed(const OpContext<DeviceTensor> *context) {
     const_cast<OpContext<DeviceTensor> *>(context)->error_info_ =
       std::string("ForceStopError error occurs when execute.");
   }
+  if (UCEException::GetInstance().get_uce_flag()) {
+    const_cast<OpContext<DeviceTensor> *>(context)->error_info_ = std::string("UCEError error occurs when execute.");
+  }
   return (context->error_info_ != "");
 }
 
