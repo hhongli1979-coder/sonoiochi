@@ -1308,7 +1308,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('add')(self, other)
 
-    def add_(self, other, alpha=1):
+    def add_(self, other, *, alpha=1):
         """
         inplace update self by following compute: 
             self = self + other * alpha.
