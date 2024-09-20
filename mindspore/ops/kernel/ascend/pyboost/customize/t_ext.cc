@@ -41,14 +41,19 @@ tensor::BaseTensorPtr TExtAscendCustomize(const std::shared_ptr<OpRunner> &op, c
     // Malloc for output tensors
     PyBoostUtils::MallocOpOutputs(device_context, outputs);
     
-    std::vector<int64_t> dims_vector;
-    if(input_tensor->shape().size()==2){
+    std::vector<int64_t> dims_vector = {};
+    auto input_rank = input_tensor->shape().size();
+    switch (input_rank) {
+      case 2:
         dims_vector = {1, 0};
-    }
-    else {
+        break;
+      case 1:
         dims_vector = {0};
+        break;
+      default:
+        break;
     }
-
+    
     LAUNCH_ACLNN(aclnnPermute, device_context, op->stream_id(), input_tensor, dims_vector, outputs[0]);
     MS_LOG(DEBUG) << "Run device task TExt end";
   }));
