@@ -1030,7 +1030,7 @@ def empty_like(prototype, dtype=None, shape=None):
             define these same attributes of the returned array.
         dtype (:class:`mindspore.dtype`, optional): Overrides the data type of the
             result.
-        shape (int or sequence of ints, optional): Overrides the shape
+        shape (Union[int, tuple(int)], optional): Overrides the shape
             of the result.
 
     Returns:
