@@ -1849,7 +1849,7 @@ DEF_PURE_SHAPE_CALC(g_t_ext)
 REG_BPROP_BUILDER("TExt").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
   auto dout = ib->GetInput(kIndex2);
   auto x = ib->GetInput(kIndex0);
-  auto res_perm = ib->ShapeCalc(g_t_ext, {x}, {0})[0];
+  auto res_perm = ib->ShapeCalc(g_t_ext, {ib->Shape(x)}, {0})[0];
   return {ib->Transpose(dout, res_perm)};
 });
 
