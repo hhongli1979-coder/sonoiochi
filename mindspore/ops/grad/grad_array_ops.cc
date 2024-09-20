@@ -1827,30 +1827,13 @@ REG_BPROP_BUILDER("Transpose").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
   return {ib->Transpose(dout, res_perm), ib->OutZeros(perm)};
 });
 
-DEF_PURE_SHAPE_CALC(g_t_ext)
-  .SetCalc([](const ShapeArray &inputs) -> ShapeArray {
-    const auto &x_shape = inputs[0];
-    std::vector<int64_t> res_perm;
-    if(x_shape.size()==2){
-      res_perm = {1, 0};
-    }
-    else {
-      res_perm = {0};
-    }
-    return {res_perm};
-  })
-  .SetInfer([](const ShapeArray &inputs, const HashSet<size_t> &unknown_inputs) -> std::vector<int64_t> {
-    auto x = inputs.at(0);
-    if (!unknown_inputs.empty() || IsDynamicRank(x)) {
-      return {-1};
-    }
-    return {SizeToLong(x.size())};
-  });
 REG_BPROP_BUILDER("TExt").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
   auto dout = ib->GetInput(kIndex2);
   auto x = ib->GetInput(kIndex0);
-  auto res_perm = ib->ShapeCalc(g_t_ext, {ib->Shape(x)}, {0})[0];
-  return {ib->Transpose(dout, res_perm)};
+  if(ib->GetShape(x).size()==2){
+    return {ib->Transpose(dout, {1, 0})};
+  }
+  return {dout};
 });
 
 REG_BPROP_BUILDER("Slice").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
