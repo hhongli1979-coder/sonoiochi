@@ -15,7 +15,7 @@
 import os
 import mindspore as ms
 from mindspore.mint.distributed import init_process_group, destroy_process_group, get_world_size, get_rank
-from mindspore.communication.management import create_group
+from mindspore.communication.management import create_group, GlobalComm
 
 def test_init_process_group_fail_case1():
     """
@@ -29,7 +29,9 @@ def test_init_process_group_fail_case1():
     a = 0
     ms.set_context(device_target="Ascend", mode=ms.GRAPH_MODE)
     try:
+        GlobalComm.CHECK_ENVS = True
         init_process_group(backend="ll")
+        GlobalComm.CHECK_ENVS = False
     except ValueError:
         a = 1
     assert a == 1
@@ -47,7 +49,9 @@ def test_init_process_group_fail_case2():
     a = 0
     ms.set_context(device_target="Ascend", mode=ms.GRAPH_MODE)
     try:
+        GlobalComm.CHECK_ENVS = True
         init_process_group(backend="hccl", world_size=1)
+        GlobalComm.CHECK_ENVS = False
     except ValueError:
         a = 1
     assert a == 1
@@ -63,7 +67,9 @@ def test_init_process_group_and_get_rank():
     os.environ["RANK_SIZE"] = "8"
     os.environ["RANK_ID"] = "7"
     ms.set_context(device_target="Ascend", mode=ms.GRAPH_MODE)
+    GlobalComm.CHECK_ENVS = True
     init_process_group("hccl")
+    GlobalComm.CHECK_ENVS = False
     ret = get_rank()
     assert ret == 7
     os.environ["MS_SIMULATION_LEVEL"] = ""
@@ -78,7 +84,9 @@ def test_destroy_process_group():
     os.environ["RANK_SIZE"] = "32"
     os.environ["RANK_ID"] = "7"
     ms.set_context(device_target="Ascend", mode=ms.GRAPH_MODE)
+    GlobalComm.CHECK_ENVS = True
     init_process_group()
+    GlobalComm.CHECK_ENVS = False
     group = "g8-01234567"
     rank_ids = [i for i in range(8)]
     create_group(group, rank_ids)
@@ -96,7 +104,9 @@ def test_get_world_size():
     os.environ["RANK_SIZE"] = "32"
     os.environ["RANK_ID"] = "1"
     ms.set_context(device_target="Ascend", mode=ms.GRAPH_MODE)
+    GlobalComm.CHECK_ENVS = True
     init_process_group()
+    GlobalComm.CHECK_ENVS = False
     size = get_world_size()
     assert size == 32
     os.environ["MS_SIMULATION_LEVEL"] = ""
