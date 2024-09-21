@@ -36,4 +36,4 @@ class BACKEND_EXPORT BoostBaseBuilder {
 };
 }  // namespace kernel
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_BACKEND_OPERATE_BOOST_BASE_BUILDER_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_OPERATE_BOOST_BASE_BUILDER_H_H
