@@ -13,6 +13,7 @@
 # limitations under the License.
 
 import os
+import mindspore
 from mindspore.mint.distributed import init_process_group, destroy_process_group, get_world_size, get_rank
 from mindspore.communication.management import create_group
 
