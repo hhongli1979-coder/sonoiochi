@@ -11,11 +11,9 @@ nllloss_2d_grad:
             dtype: tensor
         reduction:
             dtype: int
-            default: "'mean'"
             arg_handler: str_to_enum
         ignore_index:
             dtype: int
-            default: -100
         total_weight:
             dtype: tensor
     returns:
