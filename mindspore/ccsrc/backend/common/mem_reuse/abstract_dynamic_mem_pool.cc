@@ -20,6 +20,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <stdio.h>
 
 #include "include/backend/distributed/collective/collective_manager.h"
 #include "include/backend/mem_reuse/mem_tracker.h"

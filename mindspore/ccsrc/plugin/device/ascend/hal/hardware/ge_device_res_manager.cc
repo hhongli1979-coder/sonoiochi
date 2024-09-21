@@ -111,7 +111,14 @@ void GeDeviceResManager::Destroy() {
 
 bool GeDeviceResManager::IsEnableVmm() const { return AscendVmmAdapter::GetInstance().IsEnabled(); }
 
+// uint64_t GetClockTimeNs() {
+//   auto &&ts = std::chrono::system_clock::now();
+//   int64_t system_t = std::chrono::duration_cast<std::chrono::nanoseconds>(ts.time_since_epoch()).count();
+//   return static_cast<uint64_t>(system_t);
+// }
+
 bool GeDeviceResManager::AllocateMemory(DeviceAddress *const &address, uint32_t stream_id) const {
+  // auto start = GetClockTimeNs();
   MS_EXCEPTION_IF_NULL(address);
   MS_EXCEPTION_IF_NULL(mem_manager_);
 
@@ -121,21 +128,23 @@ bool GeDeviceResManager::AllocateMemory(DeviceAddress *const &address, uint32_t 
                       << ", type name in context:" << device_context_->device_context_key().device_name_;
   }
 
-  if (address->GetPtr() != nullptr) {
+  if (MS_LIKELY(runtime_instance_ != nullptr)) {
+    runtime_instance_->SetContext();
+  }
+
+  if (MS_UNLIKELY(address->GetPtr() != nullptr)) {
     MS_LOG(ERROR) << "Memory leak detected!";
     return false;
   }
 
-  if (runtime_instance_ != nullptr) {
-    runtime_instance_->SetContext();
-  }
-  void *device_ptr = nullptr;
-
-  if (stream_id == UINT32_MAX) {
+  if (MS_UNLIKELY(stream_id == UINT32_MAX)) {
     stream_id = address->stream_id();
   }
-
+  
+  void *device_ptr = nullptr;
   if (swap_manager_ != nullptr) {
+  // auto cost = GetClockTimeNs() - start;
+  // MS_LOG(INFO) << "TEST check parameter cost : " << cost / 1000.0 << " us.";
     const auto kernel_tensor = address->kernel_tensor();
     const auto &hete_info = kernel_tensor == nullptr ? nullptr : kernel_tensor->heterogeneous_info();
     if (hete_info != nullptr) {
@@ -167,7 +176,7 @@ bool GeDeviceResManager::AllocateMemory(DeviceAddress *const &address, uint32_t 
                                                     address->need_recycle(), stream_id);
   }
 
-  if (!device_ptr) {
+  if (MS_UNLIKELY(!device_ptr)) {
     return false;
   }
 

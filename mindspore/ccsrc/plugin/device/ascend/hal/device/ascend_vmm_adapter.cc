@@ -53,6 +53,7 @@ DeviceMemPtr AscendVmmAdapter::FindVmmSegment(const DeviceMemPtr addr) {
 }
 
 void AscendVmmAdapter::ClearAllMemory() {
+  MS_LOG(ERROR) << "Clear all memory";
   for (auto &kv : vmm_map_) {
     if (kv.second == nullptr) {
       continue;
