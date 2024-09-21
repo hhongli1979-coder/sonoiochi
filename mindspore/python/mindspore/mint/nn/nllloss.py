@@ -72,7 +72,7 @@ def cross_entropy(input, target, weight=None, ingore_index=-100, reduction='mean
             return -loss.sum(class_dim)
         raise ValueError(f"redution value {reduction} not valid.")
     # for class indices
-    nllloss =  _nllloss_nd(input, target, weight, reduction, ingore_index)
+    nllloss =  _nllloss_nd(input, target, weight, ingore_index, reduction)
     if label_smoothing > 0.0:
         if weight != None:
             weight_shape = tuple([1 for _ in range(input.ndim)])
