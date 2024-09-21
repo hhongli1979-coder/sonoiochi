@@ -1085,6 +1085,21 @@ bool InferTensorSetItem(CallNode *call_node, GraphBuilder *parent) {
   return true;
 }
 
+bool InferPSJIT(CallNode *call_node, GraphBuilder *parent) {
+  SetForbiddenFuncInfo(call_node);
+  if (!parent->trace_flag()) {
+    return false;
+  }
+  py::object func = call_node->input(0)->GetVobj()->GetPyObject();
+  auto fg = dynamic_cast<MindGraphBuilder *>(parent);
+  if (!fg->ParseByAst(call_node, func)) {
+    return false;
+  }
+  call_node->SetInlineReason(InlineReason::kInlineFuncSpecialize);
+  return true;
+}
+
+
 enum FuncKey {
   FUNC_KEY_EMPTY = 0,             // ""
   FUNC_KEY_PIJIT_CONSTEXPR,       // "pijit.constexpr"
@@ -1150,7 +1165,8 @@ static const std::unordered_map<FuncKey, InferFunc> mind_infer_func_map = {
   {FUNC_KEY_LIST_APPEND, InferListAppend},
   {FUNC_KEY_DICT_POP, InferDictPop},
   {FUNC_KEY_BUILTIN_FUNC, InferBuiltinFuncOrMethod},
-  {FUNC_KEY_PSJIT_CODE, SetCallResType<AObject::kTypeTensor>},
+  {FUNC_KEY_PSJIT_CODE, InferPSJIT},
+  {FUNC_KEY_META_FUNCG_RAPH, InferPSJIT},
   {FUNC_KEY_GET_CACHE_PRIM, InferGetCachePrim},
   {FUNC_KEY_REGISTRY_GET, InferRegistryGet},
   {FUNC_KEY_LIST_POP, InferListPop},
