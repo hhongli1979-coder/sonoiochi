@@ -473,10 +473,10 @@ bool GraphBuilder::DoBuildMapWithUnpack(const Instr &instr) {
         DoLoadConst({LOAD_CONST, -1, py::reinterpret_borrow<py::object>(value)});
         keys_values.push_back(pop());
       }
-      stack_items.insert(stack_items.end(), keys_values.rbegin(), keys_values.rend());
+      stack_items.insert(stack_items.end(), keys_values.begin(), keys_values.end());
     }
   });
-  std::for_each(stack_items.rbegin(), stack_items.rend(), [this](auto node) { push(node); });
+  std::for_each(stack_items.begin(), stack_items.end(), [this](auto node) { push(node); });
   DoBuildOp({BUILD_MAP, static_cast<int>(stack_items.size() / 2)});
   return true;
 }

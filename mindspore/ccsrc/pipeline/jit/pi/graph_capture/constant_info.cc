@@ -404,6 +404,11 @@ static bool CheckConstantInstanceCheck(ValueNode *node) {
   return cnst && node->input(second_arg)->IsConstantValue();
 }
 
+static bool CheckConstantMaxMin(ValueNode *node) {
+  const auto &c1 = node->input(1)->GetConstantInfo();
+  return c1 != nullptr && c1->type() != nullptr;
+}
+
 static const std::map<PyCFunction, bool (*)(ValueNode *)> &GetConstantBuiltinFuncMap() {
   using Handler = bool (*)(ValueNode *);
   static std::map<PyCFunction, Handler> cnst_func = {};
@@ -417,6 +422,8 @@ static const std::map<PyCFunction, bool (*)(ValueNode *)> &GetConstantBuiltinFun
   }
   func_map_init("len", CheckConstantLen);
   func_map_init("isinstance", CheckConstantInstanceCheck);
+  func_map_init("max", CheckConstantMaxMin);
+  func_map_init("min", CheckConstantMaxMin);
   return cnst_func;
 }
 
