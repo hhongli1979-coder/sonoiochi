@@ -12,7 +12,6 @@
 #============================================================================
 
 ''' test resolve of side effect in pijit , by break_count_ judge is support side effect handing'''
-import sys
 import pytest
 from mindspore import jit, Tensor, context
 from mindspore.nn import Cell, ReLU
@@ -23,10 +22,6 @@ import types
 import numpy
 from tests.mark_utils import arg_mark
 
-@pytest.fixture(autouse=True)
-def skip_if_python_version_too_high():
-    if sys.version_info >= (3, 11):
-        pytest.skip("Skipping tests on Python 3.11 and higher.")
 
 class NetAssign0002(Cell):
 
