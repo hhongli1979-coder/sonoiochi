@@ -339,6 +339,7 @@ constexpr auto kRealElementsSize = "real_elements_size";
 //   kUnkown,
 // };
 
+// 异构计算：定义目标设备名
 // MoveTo dst string
 constexpr auto kToNpu = "NPU";
 constexpr auto kToCpu = "CPU";
