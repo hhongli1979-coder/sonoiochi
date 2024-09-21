@@ -155,7 +155,7 @@ bool CastBaseOperation::GetSignatureType(const std::vector<Signature> &signature
 }
 
 tensor::BaseTensorPtr CastBaseOperation::TensorToDstDtypeValue(const ValuePtr &src_value,
-                                                               const TypeId &dst_type_id) const {
+                                                               const TypeId &dst_type_id) {
   MS_EXCEPTION_IF_NULL(src_value);
   auto src_tensor = src_value->cast<tensor::BaseTensorPtr>();
   MS_EXCEPTION_IF_NULL(src_tensor);
@@ -167,7 +167,7 @@ tensor::BaseTensorPtr CastBaseOperation::TensorToDstDtypeValue(const ValuePtr &s
 // The scope of scalar type includes common data types, such as `FP64`, `FP32`, `FP16, `Int64`, `Int32`, ...
 // The following sort is based on the hot spots of the data type.
 ValuePtr CastBaseOperation::ScalarToDstDtypeValue(const ValuePtr &src_value,
-                                                  const std::pair<TypeId, bool> &dst_type) const {
+                                                  const std::pair<TypeId, bool> &dst_type) {
   MS_EXCEPTION_IF_NULL(src_value);
   // Tensor not do scalar cast
   if (src_value->isa<tensor::BaseTensor>()) {

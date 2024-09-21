@@ -442,6 +442,10 @@ bool GraphBuilder::DoBuildWithUnpack(const Instr &instr) {
   int elements_cnt = 0;
   std::for_each(iterables.rbegin(), iterables.rend(), [this, &elements_cnt](auto node) {
     int size = GetIterableSize(node);
+    // skip if empty container
+    if (size == 0) {
+      return;
+    }
     MS_EXCEPTION_IF_CHECK_FAIL(size > 0, "Invalid unpack object.");
     push(node);
     DoUnpack({UNPACK_SEQUENCE, size});
@@ -2124,6 +2128,14 @@ bool CheckSupportCreateInstance(CallNode *call_node) {
     return true;
   }
   if (support_create_instance_type.find(tp) != support_create_instance_type.end()) {
+    return true;
+  }
+
+  // create empty container(list(),tuple(),dict())
+  static const std::set<PyTypeObject *> support_empty_create_instance_type = {
+    &PyList_Type, &PyTuple_Type, &PySet_Type, &PyFrozenSet_Type, &PyDict_Type, &PyZip_Type};
+  if (call_node->getInputs().size() == 1 &&
+      support_empty_create_instance_type.find(tp) != support_empty_create_instance_type.end()) {
     return true;
   }
 
