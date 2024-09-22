@@ -440,13 +440,16 @@ bool GraphBuilder::DoBuildWithUnpack(const Instr &instr) {
   const std::vector<ValueNode *> iterables(frame_.GetStacks().end() - instr.arg(), frame_.GetStacks().end());
   popn(instr.arg());
   int elements_cnt = 0;
-  std::for_each(iterables.rbegin(), iterables.rend(), [this, &elements_cnt](auto node) {
-    int size = GetIterableSize(node);
-    MS_EXCEPTION_IF_CHECK_FAIL(size > 0, "Invalid unpack object.");
-    push(node);
+  for (auto iter = iterables.rbegin(); iter != iterables.rend(); iter++) {
+    int size = GetIterableSize(*iter);
+    if (size < 0) {
+      MS_LOG(ERROR) << "Invalid unpack object. error : " << py::error_already_set().what();
+      return false;
+    }
+    push(*iter);
     DoUnpack({UNPACK_SEQUENCE, size});
     elements_cnt += size;
-  });
+  }
   const std::vector<ValueNode *> elements(frame_.GetStacks().end() - elements_cnt, frame_.GetStacks().end());
   popn(elements_cnt);
   std::for_each(elements.rbegin(), elements.rend(), [this](auto node) { push(node); });
@@ -457,27 +460,25 @@ bool GraphBuilder::DoBuildWithUnpack(const Instr &instr) {
 bool GraphBuilder::DoBuildMapWithUnpack(const Instr &instr) {
   const std::vector<ValueNode *> iterables(frame_.GetStacks().end() - instr.arg(), frame_.GetStacks().end());
   popn(instr.arg());
-  std::vector<ValueNode *> stack_items;
-  std::for_each(iterables.rbegin(), iterables.rend(), [this, &stack_items](auto node) {
+  std::vector<ValueNode *> keys_values;
+  std::for_each(iterables.begin(), iterables.end(), [this, &keys_values](auto node) {
     if (node->GetOpcode() == BUILD_MAP) {
       std::for_each(node->getInputs().begin(), node->getInputs().end(),
-                    [&stack_items](ValueNode *input) { stack_items.push_back(input); });
+                    [&keys_values](ValueNode *input) { keys_values.push_back(input); });
     } else {
       PyObject *key = nullptr;
       PyObject *value = nullptr;
       Py_ssize_t pos = 0;
-      std::vector<ValueNode *> keys_values;
       while (PyDict_Next(node->GetVobj()->GetPyObject().ptr(), &pos, &key, &value)) {
         DoLoadConst({LOAD_CONST, -1, py::reinterpret_borrow<py::object>(key)});
         keys_values.push_back(pop());
         DoLoadConst({LOAD_CONST, -1, py::reinterpret_borrow<py::object>(value)});
         keys_values.push_back(pop());
       }
-      stack_items.insert(stack_items.end(), keys_values.rbegin(), keys_values.rend());
     }
   });
-  std::for_each(stack_items.rbegin(), stack_items.rend(), [this](auto node) { push(node); });
-  DoBuildOp({BUILD_MAP, static_cast<int>(stack_items.size() / 2)});
+  std::for_each(keys_values.begin(), keys_values.end(), [this](auto node) { push(node); });
+  DoBuildOp({BUILD_MAP, SizeToInt(keys_values.size() / 2)});
   return true;
 }
 
