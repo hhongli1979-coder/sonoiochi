@@ -74,12 +74,14 @@ void KernelResizeActor::Run(OpContext<KernelTensor> *const context) {
     }
 
     // 2. Resize kernel mod.
-    ResizeKernelMod();
+    ResizeKernelMod(context);
   } catch (const std::exception &e) {
-    MsException::Instance().SetException();
-    std::string error_info =
-      "Run kernel resize actor failed for kernel: " + kernel_->fullname_with_scope() + ", exception: " + e.what();
-    SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(GraphExecutionStrategy::kPipeline, (*context), error_info);
+    if (context->error_info_.empty()) {
+      MsException::Instance().SetException();
+      std::string error_info =
+        "Run kernel resize actor failed for kernel: " + kernel_->fullname_with_scope() + ", exception: " + e.what();
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(GraphExecutionStrategy::kPipeline, (*context), error_info);
+    }
   }
 
   // PostRun
