@@ -98,7 +98,7 @@ def test_bprop_wrt_inputs_and_params():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_network_with_dict_output():
@@ -133,7 +133,7 @@ def test_network_with_dict_output():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_jit_network_with_dict_output():
@@ -170,7 +170,7 @@ def test_jit_network_with_dict_output():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_jit_network_with_list_output():
@@ -211,7 +211,7 @@ def test_jit_network_with_list_output():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_synchronize():
@@ -241,7 +241,7 @@ def test_pynative_synchronize():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_multi_grad():
@@ -392,7 +392,7 @@ class GradFactory:
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_forward_value_and_grad_0():
@@ -426,7 +426,7 @@ def test_forward_value_and_grad_0():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_forward_value_and_grad_1():
@@ -480,7 +480,7 @@ class CustomNet(nn.Cell):
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_requires_grad():
@@ -496,7 +496,7 @@ def test_pynative_requires_grad():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_requires_grad_use_grad_operation():
@@ -516,7 +516,7 @@ def test_pynative_requires_grad_use_grad_operation():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_requires_grad_without_params():
@@ -536,7 +536,7 @@ def test_pynative_requires_grad_without_params():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_requires_grad_case2():
@@ -555,7 +555,7 @@ def test_pynative_requires_grad_case2():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_kwargs_with_no_sens():
@@ -571,7 +571,7 @@ def test_kwargs_with_no_sens():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_kwargs_with_sens_not_in_kwargs():
@@ -588,7 +588,7 @@ def test_kwargs_with_sens_not_in_kwargs():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_kwargs_with_sens_in_kwargs():

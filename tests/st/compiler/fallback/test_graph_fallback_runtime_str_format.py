@@ -24,7 +24,7 @@ from tests.mark_utils import arg_mark
 context.set_context(mode=context.GRAPH_MODE)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_str_format_single_input():
     """
     Feature: JIT Fallback
@@ -341,7 +341,7 @@ def test_str_format_using_cell_in_init():
     assert "Unsupported parameter type for python primitive, the parameter value is DeadNode" in str(err.value)
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_str_format_indentation():
     """
     Feature: JIT Fallback
@@ -363,7 +363,7 @@ def test_str_format_indentation():
            "but got <class 'mindspore.common.tensor.Tensor'>." in str(err.value)
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_str_format_indentation_2():
     """
     Feature: JIT Fallback
@@ -385,7 +385,7 @@ def test_str_format_indentation_2():
            "but got <class 'mindspore.common.tensor.Tensor'>." in str(err.value)
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_str_format_indentation_3():
     """
     Feature: JIT Fallback
@@ -407,7 +407,7 @@ def test_str_format_indentation_3():
            "but got <class 'mindspore.common.tensor.Tensor'>." in str(err.value)
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_str_format_indentation_4():
     """
     Feature: JIT Fallback
@@ -429,7 +429,7 @@ def test_str_format_indentation_4():
            "but got <class 'mindspore.common.tensor.Tensor'>." in str(err.value)
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_str_format_indentation_5():
     """
     Feature: JIT Fallback
@@ -452,7 +452,7 @@ def test_str_format_indentation_5():
            "but got <class 'mindspore.common.tensor.Tensor'>.Please check it." in str(err.value)
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_str_format_indentation_6():
     """
     Feature: JIT Fallback

@@ -316,7 +316,7 @@ def test_generate_tensor_using_variable_numpy_array():
     assert (out == Tensor([0, 1])).all()
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level0', card_mark='onecard',
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard',
           essential_mark='essential')
 def test_numpy_prod_with_variable_axis():
     """
@@ -377,7 +377,7 @@ def test_for_with_interpret_object_2():
 
 
 @pytest.mark.skip(reason="not support now")
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_import_in_graph():
     """
     Feature: Support JIT Fallback runtime feature.
@@ -396,7 +396,7 @@ def test_import_in_graph():
 
 
 @pytest.mark.skip(reason="not support now")
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_from_import_in_graph():
     """
     Feature: Support JIT Fallback runtime feature.
@@ -417,7 +417,7 @@ def test_from_import_in_graph():
 
 
 @pytest.mark.skip(reason="not support now")
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_delete_in_graph():
     """
     Feature: Support JIT Fallback runtime feature.
@@ -437,7 +437,7 @@ def test_delete_in_graph():
 
 
 @pytest.mark.skip(reason="not support now")
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_annassign_in_graph():
     """
     Feature: Support JIT Fallback runtime feature.
@@ -455,7 +455,7 @@ def test_annassign_in_graph():
 
 
 @pytest.mark.skip(reason="not support now")
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_try_except_in_graph():
     """
     Feature: Support JIT Fallback runtime feature.
@@ -476,7 +476,7 @@ def test_try_except_in_graph():
     print("out:", test_try_except_out)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_import_and_match_in_graph():
     """
     Feature: Support JIT Fallback runtime feature.
@@ -501,7 +501,7 @@ def test_import_and_match_in_graph():
 
 
 @pytest.mark.skip(reason="not support now")
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_set_in_graph():
     """
     Feature: Support JIT Fallback runtime feature.
@@ -519,7 +519,7 @@ def test_set_in_graph():
 
 
 @pytest.mark.skip(reason="not support now")
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_set_comprehension_in_graph():
     """
     Feature: Support JIT Fallback runtime feature.
@@ -537,7 +537,7 @@ def test_set_comprehension_in_graph():
     assert test_set_comprehension_out == {1, 4, 9}
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_dict_comprehension_in_graph():
     """
     Feature: Support JIT Fallback runtime feature.
@@ -556,7 +556,7 @@ def test_dict_comprehension_in_graph():
 
 
 @pytest.mark.skip(reason="not support now")
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_yield_in_graph():
     """
     Feature: Support JIT Fallback runtime feature.
@@ -579,7 +579,7 @@ def test_yield_in_graph():
 
 
 @pytest.mark.skip(reason="not support now")
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_yield_from_in_graph():
     """
     Feature: Support JIT Fallback runtime feature.
@@ -598,7 +598,7 @@ def test_yield_from_in_graph():
     assert chain_out == ['A', 'B', 'C', 0, 1, 2]
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_assign_class_member():
     """
     Feature: Support JIT Fallback runtime feature.

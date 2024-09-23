@@ -25,7 +25,7 @@ from tests.mark_utils import arg_mark
 context.set_context(mode=context.GRAPH_MODE)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_namedtuple_get_attr1():
     """
     Feature: Support NamedTuple in graph mode.
@@ -222,7 +222,7 @@ def test_namedtuple_get_attr8():
     assert label2.shape == data.label2.shape
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_create_namedtuple():
     """
     Feature: Support namedtuple in graph mode.
@@ -241,7 +241,7 @@ def test_create_namedtuple():
     assert output[1] == expect.indices
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_create_and_return_namedtuple():
     """
     Feature: Support namedtuple in graph mode.

@@ -24,7 +24,7 @@ from model_zoo import TinyTransformer
 from fake_dataset import FakeDataset
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_ascend_graph_mode_profiler_with_static_shape_all_parameters_on():
     """
     Feature: Ascend Graph Mode Profiler with All Parameters Enabled
@@ -62,7 +62,7 @@ def test_ascend_graph_mode_profiler_with_static_shape_all_parameters_on():
         check_ascend_profiler_graph_files(tmpdir, rank_id)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_ascend_pynative_mode_profiler_with_static_shape_all_parameters_on():
     """
     Feature: Ascend pynative Mode Profiler with All Parameters Enabled
@@ -99,7 +99,7 @@ def test_ascend_pynative_mode_profiler_with_static_shape_all_parameters_on():
         check_ascend_profiler_pynative_files(tmpdir, rank_id)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_ascend_kbk_mode_profiler_with_static_shape_all_parameters_on():
     """
     Feature: Ascend kbk Mode Profiler with All Parameters Enabled

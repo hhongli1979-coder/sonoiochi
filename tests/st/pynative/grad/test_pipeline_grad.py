@@ -41,7 +41,7 @@ class Net(nn.Cell):
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_network_pipeline_set_grad():
@@ -82,7 +82,7 @@ def test_network_pipeline_set_grad():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_network_pipeline_set_grad_mix_order():
@@ -123,7 +123,7 @@ def test_network_pipeline_set_grad_mix_order():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_network_pipeline_grad_first():
@@ -160,7 +160,7 @@ def test_network_pipeline_grad_first():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_network_pipeline_with_grad_first_high_grad():
@@ -215,7 +215,7 @@ class HighNet(nn.Cell):
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_network_pipeline_with_set_grad_high_grad():
@@ -264,7 +264,7 @@ class OneInputBprop(nn.Cell):
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_network_pipeline_with_bprop():
@@ -316,7 +316,7 @@ class MEMul1(nn.Cell):
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_network_pipeline_with_bprop_high_grad():
@@ -351,7 +351,7 @@ def test_network_pipeline_with_bprop_high_grad():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_network_pipeline_mix_other_grad_bprop():
@@ -404,7 +404,7 @@ def test_network_pipeline_mix_other_grad_bprop():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_network_pipeline_mix_other_forward_and_grad():
@@ -450,7 +450,7 @@ def test_network_pipeline_mix_other_forward_and_grad():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_network_pipeline_same_input():
@@ -491,7 +491,7 @@ def test_network_pipeline_same_input():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_network_pipeline_forward_and_backward_with_different_input():

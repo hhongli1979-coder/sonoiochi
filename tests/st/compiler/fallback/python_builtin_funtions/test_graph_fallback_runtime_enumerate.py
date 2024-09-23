@@ -66,7 +66,7 @@ def test_enumerate_string():
     assert ret == (6, "abcd")
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_enumerate_check_start():
     """
     Feature: JIT Fallback

@@ -1536,7 +1536,7 @@ def test_auto_mixed_precision_controlflow_auto(pynative_save_graphs):
                                                        label, cast_num)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level0', card_mark='onecard',
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard',
           essential_mark='essential')
 def test_if_cast():
     """
@@ -1569,7 +1569,7 @@ def test_if_cast():
     np.testing.assert_array_equal(r1.asnumpy(), expect.asnumpy())
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level0', card_mark='onecard',
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard',
           essential_mark='essential')
 @test_utils.run_test_with_On
 def test_while_forward():
@@ -1788,7 +1788,7 @@ def test_return_none_with_side_effect():
     assert res == 4
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_return_none_with_side_effect_mutil_func():
     """
     Feature: Support None.
@@ -1822,7 +1822,7 @@ def test_return_none_with_side_effect_mutil_func():
     assert res[1] == 12
 
 
-@arg_mark(plat_marks=['platform_gpu', 'platform_ascend'], level_mark='level0', card_mark='onecard',
+@arg_mark(plat_marks=['platform_gpu', 'platform_ascend'], level_mark='level1', card_mark='onecard',
           essential_mark='essential')
 def test_bprop_print_func():
     """
@@ -1870,7 +1870,7 @@ def test_bprop_print_func():
     check_output(cap.output, patterns)
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_bprop_assign_func():
     """
     Feature: Support side effect node in bprop.
@@ -1910,7 +1910,7 @@ def test_bprop_assign_func():
     assert out[1] == 3
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_assign_func():
     """
     Feature: Support side effect.
@@ -1933,7 +1933,7 @@ def test_assign_func():
     out = Net()(x, y)
     assert out == 6
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_side_effect_warning():
     """
     Feature: Support side effect.

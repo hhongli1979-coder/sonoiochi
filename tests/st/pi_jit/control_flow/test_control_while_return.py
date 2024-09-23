@@ -31,7 +31,7 @@ class CtrlWhileIfReturn(Cell):
         return x
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_control_flow_while_if_return_not_relevant_gt():
     '''
     TEST_SUMMARY:
@@ -67,7 +67,7 @@ class CtrlWhileReturnIn(Cell):
         return s
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_control_flow_while_in_return():
     '''
     TEST_SUMMARY:
@@ -97,7 +97,7 @@ class CtrlWhileCast(Cell):
         return loop
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_control_flow_while_return_cast():
     '''
     TEST_SUMMARY:
@@ -129,7 +129,7 @@ class CtrlOnceReturn(Cell):
         return x
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_control_flow_while_once_return():
     '''
     TEST_SUMMARY:
@@ -161,7 +161,7 @@ class CtrlWhileReturnInIf(Cell):
         return x
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_control_flow_while_return_in_if():
     '''
     TEST_SUMMARY:
@@ -194,7 +194,7 @@ class CtrlWhileReturnInElif(Cell):
         return out
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_control_flow_return_in_elif():
     '''
     TEST_SUMMARY:
@@ -229,7 +229,7 @@ class CtrlElifReturnOnce(Cell):
         return out
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_control_flow_while_once_elif_return():
     '''
     TEST_SUMMARY:
@@ -265,7 +265,7 @@ class CtrlIfReturnElse(Cell):
         return out
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_control_flow_while_else_return_in_if():
     '''
     TEST_SUMMARY:
@@ -303,7 +303,7 @@ class CtrlWhileElseReturnInElif(Cell):
         return out
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_control_flow_while_else_elif_return():
     '''
     TEST_SUMMARY:
@@ -347,7 +347,7 @@ class CtrlWhileReturnInIfElif(Cell):
         return self.square(x)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_control_flow_while_return_func():
     '''
     TEST_SUMMARY:
@@ -384,7 +384,7 @@ class CtrlWhileReturnInIfElse(Cell):
         return out
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_control_flow_while_return_in_if_else():
     '''
     TEST_SUMMARY:
@@ -421,7 +421,7 @@ class CtrlWhileReturnInElifElse(Cell):
         return x
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_control_flow_while_return_in_elif_else():
     '''
     TEST_SUMMARY:
@@ -460,7 +460,7 @@ class CtrlWhile2ElifReturnInElif(Cell):
         return x
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_control_flow_while_2elif_return_in_elif():
     '''
     TEST_SUMMARY:
@@ -499,7 +499,7 @@ class CtrlWhile2ElifReturnInElse(Cell):
         return t
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_control_flow_while_2elif_return_in_else():
     '''
     TEST_SUMMARY:
@@ -538,7 +538,7 @@ class CtrlWhile2ElifBInIfElif(Cell):
         return x
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_control_flow_while_2elif_return_in_ifelif():
     '''
     TEST_SUMMARY:
@@ -578,7 +578,7 @@ class CtrlWhile2ElifReturnIfElif(Cell):
         return x
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_control_flow_while_2elif_return_in_if_elif_usef():
     '''
     TEST_SUMMARY:
@@ -616,7 +616,7 @@ class CtrlWhile2ElifReturnInIfElse(Cell):
         return x
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_control_flow_while_2elif_return_in_if_else():
     '''
     TEST_SUMMARY:
@@ -654,7 +654,7 @@ class CtrlWhile2ElifReturnInElifElse(Cell):
         return x
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_control_flow_while_2elif_return_in_elif_else():
     '''
     TEST_SUMMARY:

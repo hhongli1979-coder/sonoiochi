@@ -39,7 +39,7 @@ class NetAssign0002(Cell):
         return x
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_store_subscr_side_effect_1():
     """
     Feature: STORE SUBSCR + HAS_ARGS
@@ -62,7 +62,7 @@ def test_store_subscr_side_effect_1():
     assert jcr["break_count_"] == 0
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_store_subscr_side_effect_2():
     """
     Feature: STORE_SUBSCR + NO_ARGS + OPERATION
@@ -78,7 +78,7 @@ def test_store_subscr_side_effect_2():
     context.set_context(mode=context.PYNATIVE_MODE)
     assert jcr["break_count_"] == 0
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_del_subscr_side_effect_3():
     """
     Feature: DEL_SUBSCR + NO_ARGS + OPERATION
@@ -99,7 +99,7 @@ def test_del_subscr_side_effect_3():
     context.set_context(mode=context.PYNATIVE_MODE)
     assert jcr["break_count_"] == 0
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 @pytest.mark.skip(reason="fix later, error because of bytecode reorder")
 def test_dict_pop_side_effect_4():
     """
@@ -116,7 +116,7 @@ def test_dict_pop_side_effect_4():
     context.set_context(mode=context.PYNATIVE_MODE)
     assert jcr["break_count_"] == 0
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_dict_pop_side_effect_5():
     """
     Feature: DICT POP side effect 2
@@ -131,7 +131,7 @@ def test_dict_pop_side_effect_5():
     context.set_context(mode=context.PYNATIVE_MODE)
     assert jcr["break_count_"] == 0
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_store_global_side_effect_6():
     """
     Feature: STORE_GLOBAL
@@ -149,7 +149,7 @@ def test_store_global_side_effect_6():
     assert jcr["break_count_"] == 0
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_del_global_side_effect_7():
     """
     Feature: DEL GLOBAL side effect
@@ -170,7 +170,7 @@ def test_del_global_side_effect_7():
 
 
 @pytest.mark.skip(reason="fix later")
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_fix_bug_store_subscr_side_effect_1():
     """
     Feature: STORE SUBSCR + FIX BUGS
@@ -191,7 +191,7 @@ def test_fix_bug_store_subscr_side_effect_1():
     assert (result[1] == Tensor([5, 6])).all()
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('test_optimize', [True, False])
 @pytest.mark.skip(reason="fix later, error because of bytecode reorder")
 def test_modify_mix1(test_optimize):
@@ -219,7 +219,7 @@ def test_modify_mix1(test_optimize):
     assert str(excepted) == str(result)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 @pytest.mark.skip(reason="fix later, error because of bytecode reorder")
 def test_modify_mix2():
     """
@@ -245,7 +245,7 @@ def test_modify_mix2():
 
 
 @pytest.mark.skip(reason="fix later")
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_global_modified_cross_module():
     """
     Feature: Side-effect handle
@@ -277,7 +277,7 @@ def test_global_modified_cross_module():
     assert Tensor([5]) == result == excepted
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_object_consistency():
     """
     Feature: Test side-effect
@@ -306,7 +306,7 @@ def test_object_consistency():
     assert y.list[0] == 0 and y.test is x and x.f is y.get
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_object_consistency2():
     """
     Feature: Test side-effect
@@ -328,7 +328,7 @@ def test_object_consistency2():
     assert l == [a, 1, 2, 1]
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize("assign_fn", [Tensor.assign_value,
                                        mindspore.ops.assign,
                                        lambda x, v: x.__setitem__(slice(None), v)
@@ -361,7 +361,7 @@ def test_tensor_assign(assign_fn):
     assert rand1 is None and isinstance(rand2, numpy.ndarray)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize("assign_fn", [Tensor.assign_value,
                                        mindspore.ops.assign,
                                        lambda x, v: x.__setitem__(slice(None), v)

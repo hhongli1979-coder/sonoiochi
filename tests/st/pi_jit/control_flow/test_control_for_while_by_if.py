@@ -38,7 +38,7 @@ class CtrlWhilebyIfBR(Cell):
         return out
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_control_flow_while_by_if_break_return():
     """
     Feature: PIJit
@@ -83,7 +83,7 @@ class CtrlWhilebyIfCR(Cell):
         return out
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_control_flow_while_by_if_continue_return():
     """
     Feature: PIJit

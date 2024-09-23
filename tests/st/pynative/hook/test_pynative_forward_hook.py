@@ -300,7 +300,7 @@ class CompareMultiNet2(nn.Cell):
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_forward_hook():
@@ -355,7 +355,7 @@ def test_pynative_forward_hook():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_forward_hook_multi_inp():
@@ -407,7 +407,7 @@ def test_pynative_forward_hook_multi_inp():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_forward_hook_exception():
@@ -429,7 +429,7 @@ def test_pynative_forward_hook_exception():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_forward_hook_with_ms_func():
@@ -473,7 +473,7 @@ def test_pynative_forward_hook_with_ms_func():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_forward_hook_in_graph_mode():
@@ -519,7 +519,7 @@ class TestHookNet(nn.Cell):
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_forward_hook_delete():
@@ -564,7 +564,7 @@ class TestHookInputNet(nn.Cell):
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_forward_hook_cell_input():

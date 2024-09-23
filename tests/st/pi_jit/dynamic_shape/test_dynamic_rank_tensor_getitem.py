@@ -69,7 +69,7 @@ class Net1(Cell):
         return out
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_dynamic_rank_getitem_ellipsis():
     '''
     Description:
@@ -98,7 +98,7 @@ class Net4(Cell):
         return out
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_dynamic_rank_getitem_none():
     '''
     Description:
@@ -127,7 +127,7 @@ class Net6(Cell):
         return out
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_dynamic_rank_getitem_int():
     '''
     Description:
@@ -157,7 +157,7 @@ class Net7(Cell):
         return out * self.n
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_dynamic_rank_getitem_shape():
     '''
     Description:
@@ -188,7 +188,7 @@ class Net8(Cell):
         return out
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_dynamic_rank_getitem_tensor_int():
     '''
     Description:
@@ -209,7 +209,7 @@ def test_dynamic_rank_getitem_tensor_int():
     fact.compare_forward_grad(x, y)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_dynamic_rank_getitem_tensor_bool():
     '''
     Description:
@@ -241,7 +241,7 @@ class Net9(Cell):
         return out
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_dynamic_rank_getitem_slice_int():
     '''
     Description:
@@ -272,7 +272,7 @@ class Net10(Cell):
 
 
 @pytest.mark.skip(reason="AssertionError, result not match")
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_dynamic_rank_getitem_slice_shape():
     '''
     Description:
@@ -303,7 +303,7 @@ class Net13(Cell):
         return out
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_dynamic_rank_getitem_list_int():
     '''
     Description:
@@ -332,7 +332,7 @@ class Net14(Cell):
         return out
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_dynamic_rank_getitem_list_bool():
     '''
     Description:
@@ -362,7 +362,7 @@ class Net15(Cell):
 
 
 @pytest.mark.skip(reason="runtime error in mstorch-infer-r2.3")
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_dynamic_rank_getitem_list_mutable():
     '''
     Description:
@@ -391,7 +391,7 @@ class Net16(Cell):
         return out
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_dynamic_rank_getitem_empty_tuple():
     '''
     Description:
@@ -420,7 +420,7 @@ class Net17(Cell):
         return out
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_dynamic_rank_getitem_tuple_basic():
     '''
     Description:
@@ -449,7 +449,7 @@ class Net19(Cell):
         return out
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_dynamic_rank_getitem_tuple_complex():
     '''
     Description:
@@ -481,7 +481,7 @@ class Net20(Cell):
 
 
 @pytest.mark.skip(reason="result not match in mstorch-infer-r2.3")
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_dynamic_rank_getitem_tuple_tensor():
     '''
     Description:

@@ -43,7 +43,7 @@ def conv_bn_relu(x):
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_call_single_func():
@@ -77,7 +77,7 @@ class CellConvBnReLU(nn.Cell):
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_call_single_cell():
@@ -138,7 +138,7 @@ class CellCallSingleCell(nn.Cell):
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_cell_call_cell():
@@ -197,7 +197,7 @@ class CallSameFunc(nn.Cell):
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_call_same_func():
@@ -231,7 +231,7 @@ def test_call_same_func():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_jit():
@@ -290,7 +290,7 @@ def test_pynative_jit():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_jit_mix_execute():
@@ -317,7 +317,7 @@ def test_pynative_jit_mix_execute():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_jit_empty_graph():
@@ -350,7 +350,7 @@ def test_pynative_jit_empty_graph():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_jit_control_flow_if_break():
@@ -389,7 +389,7 @@ def test_pynative_jit_control_flow_if_break():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_jit_with_dynamic_shape():
@@ -409,7 +409,7 @@ def test_pynative_jit_with_dynamic_shape():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_jit_with_tuple_inputs():
@@ -439,7 +439,7 @@ def test_pynative_jit_with_tuple_inputs():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_jit_with_optional_inputs():
@@ -461,7 +461,7 @@ def test_pynative_jit_with_optional_inputs():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_jit_with_args_inputs():
@@ -480,7 +480,7 @@ def test_pynative_jit_with_args_inputs():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_jit_with_kwargs_inputs():
@@ -500,7 +500,7 @@ def test_pynative_jit_with_kwargs_inputs():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_ms_vmap_cell_list():
@@ -555,7 +555,7 @@ def test_ms_vmap_cell_list():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_control_flow_for_in_while_return_in_for_param():
@@ -596,7 +596,7 @@ def test_control_flow_for_in_while_return_in_for_param():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_jit_pyexecute():
@@ -645,7 +645,7 @@ def test_jit_pyexecute():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_jit_with_tuple_nested_tuple_output():

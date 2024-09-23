@@ -377,7 +377,7 @@ def test_compile_cache_lenet():
     run_twice_with_same_network("run_lenet.py", "./lenet", "lenet_first.txt", "lenet_second.txt")
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 @test_utils.run_test_with_On
 def test_compile_cache_lenet_with_force_use_compile_cache():
     """
@@ -389,7 +389,7 @@ def test_compile_cache_lenet_with_force_use_compile_cache():
                                                   "lenet_first.txt")
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 @test_utils.run_test_with_On
 def test_compile_cache_net_with_control_flow():
     """
@@ -401,7 +401,7 @@ def test_compile_cache_net_with_control_flow():
                                 "control_net_second.txt")
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_compile_cache_auto_detect():
     """
     Feature: Compile cache.
@@ -413,7 +413,7 @@ def test_compile_cache_auto_detect():
 
 
 @pytest.mark.skip
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_compile_cache_lenet_change_dir():
     """
     Feature: Compile cache.
@@ -432,7 +432,7 @@ def test_compile_cache_lenet_change_dir():
     shutil.rmtree(new_path, ignore_errors=True)
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_compile_cache_lenet_ps():
     """
     Feature: Compile cache.
@@ -442,7 +442,7 @@ def test_compile_cache_lenet_ps():
     run_lenet_ps_twice("run_lenet_ps.py", "./lenet_ps", "lenet_ps_first.txt", "lenet_ps_second.txt")
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_compile_cache_ms_function():
     """
     Feature: Compile cache.
@@ -453,7 +453,7 @@ def test_compile_cache_ms_function():
                                 "lenet_ms_function_second.txt")
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_compile_cache_run_two_cells_once():
     """
     Feature: Compile cache.
@@ -474,7 +474,7 @@ def test_compile_cache_pipeline_parallel_and_recompute():
                          "pp_recompute_second")
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_compile_cache_lenet_ge():
     """
     Feature: Compile cache.
@@ -484,7 +484,7 @@ def test_compile_cache_lenet_ge():
     run_twice_with_same_network("run_lenet.py", "./lenet", "lenet_first.txt", "lenet_second.txt", True)
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_resnet_infer_compile_cache():
     """
     Feature: Support compile cache in inference scenarios.

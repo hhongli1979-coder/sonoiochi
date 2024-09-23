@@ -91,7 +91,7 @@ class Net1(nn.Cell):
         return output
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_ascend_profiling():
     """Test ascend profiling"""
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
@@ -115,7 +115,7 @@ def test_ascend_profiling():
         assert glob.glob(f"{tmpdir}/profiler*/*PROF*/mindstudio_profiler_log") == []
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_ascend_pynative_profiling():
     """
     Feature: Test the ascend pynative model profiling

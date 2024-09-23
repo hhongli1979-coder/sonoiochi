@@ -33,7 +33,7 @@ from tests.mark_utils import arg_mark
 ms.set_context(mode=ms.GRAPH_MODE)
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_tensor_asnumpy():
     """
     Feature: JIT Fallback
@@ -176,7 +176,7 @@ def test_scipy_linalg_qr():
     assert out[0].shape == (2, 2)
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_env_ms_jit():
     """
     Feature: JIT Fallback
@@ -197,7 +197,7 @@ def test_env_ms_jit():
     del os.environ['MS_JIT']
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_env_ms_jit_modules():
     """
     Feature: JIT Fallback
@@ -219,7 +219,7 @@ def test_env_ms_jit_modules():
     del os.environ['MS_JIT_IGNORE_MODULES']
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_env_fallback_dump_node():
     """
     Feature: JIT Fallback

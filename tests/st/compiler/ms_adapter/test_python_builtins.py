@@ -22,7 +22,7 @@ from tests.mark_utils import arg_mark
 ms.set_context(mode=ms.GRAPH_MODE)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_abs():
     """
     Feature: MSAdapter
@@ -37,7 +37,7 @@ def test_abs():
     assert type(func(adapter.Tensor([-5]))) is adapter.Tensor
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_round():
     """
     Feature: MSAdapter
@@ -52,7 +52,7 @@ def test_round():
     assert type(func(adapter.Tensor([1.55]))) is adapter.Tensor
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_map():
     """
     Feature: MSAdapter
@@ -73,7 +73,7 @@ def test_map():
 
 
 @pytest.mark.skip(reason="stub tensor syn will loss adaptive tensor attribute")
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_filter():
     """
     Feature: MSAdapter
@@ -92,7 +92,7 @@ def test_filter():
     assert type(out[0]) is adapter.Tensor
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_partial():
     """
     Feature: MSAdapter
@@ -111,7 +111,7 @@ def test_partial():
     assert type(out) is adapter.Tensor
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_zip():
     """
     Feature: MSAdapter
@@ -129,7 +129,7 @@ def test_zip():
     assert type(out[0][1]) is adapter.Tensor
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_enumerate():
     """
     Feature: MSAdapter
@@ -146,7 +146,7 @@ def test_enumerate():
     assert type(out[0][1]) is adapter.Tensor
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_isinstance():
     """
     Feature: MSAdapter
@@ -165,7 +165,7 @@ def test_isinstance():
     assert a and b
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_max():
     """
     Feature: MSAdapter
@@ -184,7 +184,7 @@ def test_max():
     assert type(out[1]) is adapter.Tensor
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_min():
     """
     Feature: MSAdapter
@@ -203,7 +203,7 @@ def test_min():
     assert type(out[1]) is adapter.Tensor
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_sum():
     """
     Feature: MSAdapter
@@ -222,7 +222,7 @@ def test_sum():
     assert type(out[1]) is adapter.Tensor
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_getattr():
     """
     Feature: MSAdapter
@@ -237,7 +237,7 @@ def test_getattr():
     assert func(x) == 10
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_hasattr():
     """
     Feature: MSAdapter
@@ -254,7 +254,7 @@ def test_hasattr():
     assert out[0] and not out[1]
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_iter():
     """
     Feature: MSAdapter
@@ -270,7 +270,7 @@ def test_iter():
     assert type(out) is adapter.Tensor
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_next():
     """
     Feature: MSAdapter
@@ -288,7 +288,7 @@ def test_next():
     assert type(out[1]) is adapter.Tensor
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_print():
     """
     Feature: MSAdapter
@@ -303,7 +303,7 @@ def test_print():
     func(adapter.Tensor([1, 2, 3]))
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_tuple():
     """
     Feature: MSAdapter
@@ -322,7 +322,7 @@ def test_tuple():
 
 
 @pytest.mark.skip(reason="stub tensor syn will loss adaptive tensor attribute")
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_list():
     """
     Feature: MSAdapter
@@ -340,7 +340,7 @@ def test_list():
     assert type(out[2]) is adapter.Tensor
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_bool():
     """
     Feature: MSAdapter

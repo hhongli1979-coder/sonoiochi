@@ -405,7 +405,7 @@ def pynative_hook_child_cell_record_grad():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_hook_diff_hook_ascend():
@@ -414,7 +414,7 @@ def test_pynative_hook_diff_hook_ascend():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_hook_diff_hook_gpu():
@@ -423,7 +423,7 @@ def test_pynative_hook_diff_hook_gpu():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_hook_outermost_cell_not_change_grad_ascend():
@@ -432,7 +432,7 @@ def test_pynative_hook_outermost_cell_not_change_grad_ascend():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_hook_outermost_cell_not_change_grad_gpu():
@@ -441,7 +441,7 @@ def test_pynative_hook_outermost_cell_not_change_grad_gpu():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_hook_all_cell_record_grad_ascend():
@@ -450,7 +450,7 @@ def test_pynative_hook_all_cell_record_grad_ascend():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_hook_all_cell_record_grad_gpu():
@@ -459,7 +459,7 @@ def test_pynative_hook_all_cell_record_grad_gpu():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_hook_mul_change_input_grad_ascend():
@@ -468,7 +468,7 @@ def test_pynative_hook_mul_change_input_grad_ascend():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_hook_mul_change_input_grad_gpu():
@@ -477,7 +477,7 @@ def test_pynative_hook_mul_change_input_grad_gpu():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_hook_mul2_change_input_grad_ascend():
@@ -486,7 +486,7 @@ def test_pynative_hook_mul2_change_input_grad_ascend():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_hook_mul2_change_input_grad_gpu():
@@ -495,7 +495,7 @@ def test_pynative_hook_mul2_change_input_grad_gpu():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_hook_outermost_cell_change_grad_ascend():
@@ -504,7 +504,7 @@ def test_pynative_hook_outermost_cell_change_grad_ascend():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_hook_outermost_cell_change_grad_gpu():
@@ -513,7 +513,7 @@ def test_pynative_hook_outermost_cell_change_grad_gpu():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_hook_outermost_cell_record_grad_ascend():
@@ -522,7 +522,7 @@ def test_pynative_hook_outermost_cell_record_grad_ascend():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_hook_outermost_cell_record_grad_gpu():
@@ -531,7 +531,7 @@ def test_pynative_hook_outermost_cell_record_grad_gpu():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_hook_bprop_outermost_cell_record_grad_ascend():
@@ -540,7 +540,7 @@ def test_pynative_hook_bprop_outermost_cell_record_grad_ascend():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_hook_bprop_outermost_cell_record_grad_gpu():
@@ -549,7 +549,7 @@ def test_pynative_hook_bprop_outermost_cell_record_grad_gpu():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_hook_child_cell_record_grad_ascend():
@@ -558,7 +558,7 @@ def test_pynative_hook_child_cell_record_grad_ascend():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_hook_child_cell_record_grad_gpu():
@@ -590,7 +590,7 @@ class HookNet(nn.Cell):
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_backward_hook_normal():
@@ -635,7 +635,7 @@ def hook_wrapper():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_hookbackward_should_two_zero():

@@ -32,7 +32,7 @@ def maximum_grad_grad_vmap_func(x1, x2, dx, dy):
     return ops.vmap(maximum_grad_grad_forward_func, in_axes=0, out_axes=0)(x1, x2, dx, dy)
 
 
-@arg_mark(plat_marks=['platform_gpu', 'cpu_linux'], level_mark='level0', card_mark='onecard',
+@arg_mark(plat_marks=['platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard',
           essential_mark='essential')
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 @pytest.mark.parametrize("data_type", [np.float32])

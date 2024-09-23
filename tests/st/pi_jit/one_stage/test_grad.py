@@ -27,7 +27,7 @@ from mindspore.common.parameter import ParameterTuple
 from mindspore._c_expression import jit_mode_pi_enable, jit_mode_pi_disable, get_code_extra
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_base_grad_operation():
     """
     Feature: One stage GradOperation
@@ -65,7 +65,7 @@ def test_base_grad_operation():
     jit_mode_pi_disable()
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_base_grad_operation_2():
     """
     Feature: One stage GradOperation
@@ -106,7 +106,7 @@ def test_base_grad_operation_2():
     jit_mode_pi_disable()
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_base_grad_operation_3():
     """
     Feature: One stage GradOperation
@@ -151,7 +151,7 @@ def test_base_grad_operation_3():
     jit_mode_pi_disable()
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_base_grad_operation_4():
     """
     Feature: One stage GradOperation
@@ -198,7 +198,7 @@ def test_base_grad_operation_4():
     assert np.allclose(pynative_res[1][0].asnumpy(), pijit_res[1][0].asnumpy())
     jit_mode_pi_disable()
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_base_grad_operation_5():
     """
     Feature: One stage GradOperation
@@ -241,7 +241,7 @@ def test_base_grad_operation_5():
     assert np.allclose(pynative_res.asnumpy(), pijit_res.asnumpy())
     jit_mode_pi_disable()
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_base_grad_operation_6():
     """
     Feature: One stage GradOperation
@@ -290,7 +290,7 @@ def test_base_grad_operation_6():
     jit_mode_pi_disable()
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_base_grad_operation_7():
     """
     Feature: One stage GradOperation
@@ -335,7 +335,7 @@ def test_base_grad_operation_7():
     jit_mode_pi_disable()
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_base_grad_operation_8():
     """
     Feature: One stage GradOperation
@@ -379,7 +379,7 @@ def test_base_grad_operation_8():
     jit_mode_pi_disable()
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_base_grad_operation_with_keywords_args():
     """
     Feature: One stage GradOperation
@@ -417,7 +417,7 @@ def test_base_grad_operation_with_keywords_args():
 
 
 @pytest.mark.skip(reason="pynative handle kwargs failed")
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_base_grad_operation_with_keywords_args_2():
     """
     Feature: One stage GradOperation
@@ -456,7 +456,7 @@ def test_base_grad_operation_with_keywords_args_2():
 
 
 @pytest.mark.skip(reason="tmp skip")
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_base_grad_operation_with_vargs():
     """
     Feature: One stage GradOperation
@@ -494,7 +494,7 @@ def test_base_grad_operation_with_vargs():
     jit_mode_pi_disable()
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_functional_grad():
     """
     Feature: One stage GradOperation
@@ -535,7 +535,7 @@ def test_functional_grad():
     jit_mode_pi_disable()
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_functional_grad_2():
     """
     Feature: One stage GradOperation
@@ -578,7 +578,7 @@ def test_functional_grad_2():
     assert np.allclose(pynative_res[1].asnumpy(), pijit_res[1].asnumpy())
     jit_mode_pi_disable()
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_functional_grad_3():
     """
     Feature: One stage GradOperation
@@ -624,7 +624,7 @@ def test_functional_grad_3():
     assert np.allclose(pynative_res[1][0].asnumpy(), pijit_res[1][0].asnumpy())
     jit_mode_pi_disable()
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_functional_grad_4():
     """
     Feature: One stage GradOperation
@@ -671,7 +671,7 @@ def test_functional_grad_4():
     assert np.allclose(pynative_res[1][1].asnumpy(), pijit_res[1][1].asnumpy())
     jit_mode_pi_disable()
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_functional_grad_5():
     """
     Feature: One stage GradOperation
@@ -715,7 +715,7 @@ def test_functional_grad_5():
     assert np.allclose(pynative_res[1].asnumpy(), pijit_res[1].asnumpy())
     jit_mode_pi_disable()
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_second_grad_operation():
     """
     Feature: One stage GradOperation

@@ -20,7 +20,7 @@ from tests.mark_utils import arg_mark
 
 ms.context.set_context(mode=ms.GRAPH_MODE)
 
-@arg_mark(plat_marks=['platform_gpu', 'platform_ascend'], level_mark='level0', card_mark='onecard',
+@arg_mark(plat_marks=['platform_gpu', 'platform_ascend'], level_mark='level1', card_mark='onecard',
           essential_mark='essential')
 def test_param_compile_cache():
     """
@@ -50,7 +50,7 @@ def test_param_compile_cache():
     assert out2 == 4
 
 
-@arg_mark(plat_marks=['platform_gpu', 'platform_ascend'], level_mark='level0', card_mark='onecard',
+@arg_mark(plat_marks=['platform_gpu', 'platform_ascend'], level_mark='level1', card_mark='onecard',
           essential_mark='essential')
 def test_param_compile_cache_kwargs():
     """
@@ -80,7 +80,7 @@ def test_param_compile_cache_kwargs():
     assert out2 == 8
 
 
-@arg_mark(plat_marks=['platform_gpu', 'platform_ascend'], level_mark='level0', card_mark='onecard',
+@arg_mark(plat_marks=['platform_gpu', 'platform_ascend'], level_mark='level1', card_mark='onecard',
           essential_mark='essential')
 def test_param_compile_cache_jit():
     """

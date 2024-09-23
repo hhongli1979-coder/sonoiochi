@@ -58,7 +58,7 @@ class Net(nn.Cell):
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_backward_pre_hook_with_no_return():
@@ -80,7 +80,7 @@ def test_pynative_backward_pre_hook_with_no_return():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_backward_pre_hook_with_old_return():
@@ -102,7 +102,7 @@ def test_pynative_backward_pre_hook_with_old_return():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_backward_pre_hook_with_new_return():
@@ -124,7 +124,7 @@ def test_pynative_backward_pre_hook_with_new_return():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_backward_pre_hook_with_modify_cell():
@@ -147,7 +147,7 @@ def test_pynative_backward_pre_hook_with_modify_cell():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_backward_pre_hook_with_new_return_multi_register():
@@ -170,7 +170,7 @@ def test_pynative_backward_pre_hook_with_new_return_multi_register():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_backward_pre_hook_with_handle_remove():
@@ -210,7 +210,7 @@ def test_pynative_backward_pre_hook_with_handle_remove():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_backward_pre_hook_with_backward_hook_and_remove():
@@ -250,7 +250,7 @@ def test_pynative_backward_pre_hook_with_backward_hook_and_remove():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_backward_pre_hook_with_backward_hook_multi_register():

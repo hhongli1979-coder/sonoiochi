@@ -181,7 +181,7 @@ def test_raise_with_variable_joinedstr_tensor():
 
 
 @pytest.mark.skip(reason='Not support dict yet')
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_raise_with_variable_dic():
     """
     Feature: graph raise by JIT Fallback.
@@ -506,7 +506,7 @@ class CellInList(nn.Cell):
         return self.cell_list[index](x)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level0', card_mark='onecard',
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard',
           essential_mark='unessential')
 def test_cell_in_list():
     """
@@ -566,7 +566,7 @@ def test_raise_constant_folding_int64():
     assert "The input can not be 11." in str(raise_info_constant_int64.value)
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_assert_tensor_join_assert():
     """
     Feature: graph raise.
@@ -630,7 +630,7 @@ def test_raise_in_sub_func_graph_with_isolate_node():
     assert "The dim of index cannot be greater than indexed data" in str(err)
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_raise_in_method():
     """
     Feature: graph raise.
