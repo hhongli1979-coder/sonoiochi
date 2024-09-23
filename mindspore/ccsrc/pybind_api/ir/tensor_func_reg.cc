@@ -54,10 +54,19 @@ py::object StubTensorConverter::ToPython(const py::object &object) {
 
 inline py::object ToPython(const py::object &object) { return StubTensorConverter::GetInstance().ToPython(object); }
 
+#ifdef ENABLE_TEST
+py::object TensorAdd(const py::args &args) {
+  MS_LOG(INFO) << "Call UT TensorAdd";
+  auto ops_prim = py::module::import("mindspore.ops.composite.multitype_ops._compile_utils");
+  auto tensor_add = ops_prim.attr("_tensor_add");
+  return tensor_add(args[0], args[1]);
+}
+#else
 py::object TensorAdd(const py::args &args) {
   MS_LOG(INFO) << "Call TensorAdd";
   return ToPython(TensorFuncRegister::GetOp()(args));
 }
+#endif
 
 void RegTensorFunc(py::class_<Tensor, BaseTensor, std::shared_ptr<Tensor>> *tensor_class) {
   tensor_class->def("__add__", TensorAdd);
