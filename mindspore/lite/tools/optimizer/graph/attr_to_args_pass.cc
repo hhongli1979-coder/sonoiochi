@@ -288,11 +288,18 @@ static const std::map<std::string, std::vector<string>> kAttrMapNeedAdjust = {
      "reduction",
      "reduce",
    }},
+  {"Custom",
+   {
+     "",
+   }},
 };
 
 constexpr size_t kMatMulInputSizeWithBias = 6;  // primitive, x1, x2, bias, transpose_a, transpose_b
+constexpr size_t kPFAOriginInputSize = 12;
 constexpr auto kMatMulOpName = "MatMul";
 constexpr auto kMatMulV2OpName = "MatMulV2";
+constexpr auto kCustomOpName = "Custom";
+constexpr auto kPromptFlashAttentionOpName = "PromptFlashAttention";
 
 void RearrangeBiasForMatMul(const FuncGraphManagerPtr &manager, const CNodePtr &cnode) {
   auto node_inputs = cnode->inputs();
@@ -309,6 +316,22 @@ int ConvertAttrToArgsForNode(const AnfNodePtr &node, const FuncGraphManagerPtr &
   MS_CHECK_TRUE_MSG(origin_prim != nullptr, RET_ERROR, "origin_prim is nullptr");
   auto prim_name = origin_prim->name();
   MS_LOG(ERROR) << "============cnode prim_name: " << prim_name;
+
+  if (prim_name == kCustomOpName &&
+      GetValue<std::string>(origin_prim->GetAttr("type")) == kPromptFlashAttentionOpName) {
+    MS_LOG(ERROR) << "============Custom with type PFA";
+    auto actual_input_num = cnode->inputs().size();
+    MS_LOG(ERROR) << "============actual_input_num: " << actual_input_num;
+    auto pad_none_size = kPFAOriginInputSize - actual_input_num;
+    MS_LOG(ERROR) << "============pad_none_size: " << pad_none_size;
+    if (pad_none_size > 0) {
+      auto none = NewValueNode(std::make_shared<None>());
+      none->set_abstract(std::make_shared<abstract::AbstractNone>());
+      for (size_t i = 0; i < pad_none_size; i++) {
+        manager->AddEdge(cnode, none);
+      }
+    }
+  }
   const auto &attrs_adjust = kAttrMapNeedAdjust.at(prim_name);
   const auto &origin_attrs = origin_prim->attrs();
 
@@ -360,6 +383,8 @@ bool AttrToArgsPass::Run(const FuncGraphPtr &func_graph) {
     auto cnode = node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
     auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+    auto prim_name = prim->name();
+    MS_LOG(ERROR) << "============prim->name: " << prim_name;
     if (prim == nullptr) {
       continue;
     }
