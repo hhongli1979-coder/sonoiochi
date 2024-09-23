@@ -34,7 +34,7 @@ std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> NLLLoss2dAscendCustomiz
   OpRunner::InferOpOutput(op, logits_tensor, label_tensor, weight_tensor, reduction, ignore_index);
 
   auto reduction_imm = static_cast<Reduction>(GetValue<int64_t>(reduction));
-  auto reduction_value = AclHelper::ConvertMsReductionToGe(reduction_imm);
+  auto reduction_value = transform::AclHelper::ConvertMsReductionToGe(reduction_imm);
 
   auto ignore_index_imm = GetValue<int64_t>(ignore_index);
 
