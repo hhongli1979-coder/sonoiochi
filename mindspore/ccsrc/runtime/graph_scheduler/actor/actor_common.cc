@@ -48,7 +48,7 @@ bool ActorDispatcher::enable_trace_dynamic_memory_ = false;
 bool ActorDispatcher::enable_use_trace_memory_ = false;
 
 bool IsRunningFailed(const OpContext<DeviceTensor> *context) {
-  if (UCEException::GetInstance().is_enable_uce()) {
+  if (UCEException::GetInstance().enable_uce()) {
     if (UCEException::GetInstance().get_force_stop_flag()) {
       const_cast<OpContext<DeviceTensor> *>(context)->error_info_ =
         std::string("ForceStopError error occurs when execute.");
