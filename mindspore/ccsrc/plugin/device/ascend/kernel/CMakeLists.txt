@@ -62,6 +62,8 @@ else()
         "internal/internal_ascend_adapter.cc"
     )
     list(REMOVE_ITEM SRC_IN_910B "hccl/hcom_matmul_all_reduce.cc")
+    list(REMOVE_ITEM SRC_IN_910B "hccl/hcom_all_gather_matmul.cc")
+    list(REMOVE_ITEM SRC_IN_910B "hccl/hcom_matmul_reduce_scatter.cc")
 endif()
 
 if(ENABLE_DVM)
