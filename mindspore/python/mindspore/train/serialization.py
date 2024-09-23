@@ -1682,7 +1682,7 @@ def load_param_into_net(net, parameter_dict, strict_load=False, remove_redundanc
     remove_redundancy = Validator.check_isinstance('remove_redundancy', remove_redundancy, bool)
     logger.info("Execute the process of loading parameters into net.")
     for _, param in net.parameters_and_names():
-        param.from_ckpt = True
+        param.from_ckpt = False
     if not _is_in_auto_parallel_mode():
         net.init_parameters_data()
     else:
