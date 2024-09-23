@@ -72,7 +72,7 @@ void KernelResizeActor::Run(OpContext<DeviceTensor> *const context) {
     }
 
     // 2. Resize kernel mod.
-    ResizeKernelMod();
+    ResizeKernelMod(context);
   } catch (const std::exception &e) {
     MsException::Instance().SetException();
     std::string error_info =
