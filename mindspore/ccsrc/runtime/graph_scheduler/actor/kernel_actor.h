@@ -167,12 +167,12 @@ class KernelActor : public DebugAwareActor {
   void InferAndResize(OpContext<KernelTensor> *const context);
 
   // Re-Infer shape, type and resize before kernel launch in dynamic scenarios.
-  void InferShapeAndType();
+  void InferShapeAndType(OpContext<KernelTensor> *const context);
 
   // Re-InferShape and resize before kernel launch in dynamic scenarios.
-  void InferShape();
+  void InferShape(OpContext<KernelTensor> *const context);
 
-  void ResizeKernelMod();
+  void ResizeKernelMod(OpContext<KernelTensor> *const context);
 
   // Update input_device_tensors by input op data.
   void UpdateInputDeviceTensor(const OpData<KernelTensor> *input_data, OpContext<KernelTensor> *const context);
