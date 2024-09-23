@@ -99,6 +99,7 @@ static std::map<mindspore::TypeId, std::string> g_type2attr = {
   {mindspore::kNumberTypeFloat32, "float32"},     {mindspore::kNumberTypeFloat64, "float64"},
   {mindspore::kNumberTypeDouble, "float64"},      {mindspore::kNumberTypeComplex, "complex128"},
   {mindspore::kNumberTypeComplex64, "complex64"}, {mindspore::kNumberTypeComplex128, "complex128"},
+  {mindspore::kNumberTypeBFloat16, "bfloat16"},
 };
 
 static py::object MakeObjectFromAbstract(const mindspore::abstract::BaseShapePtr &base_shape,
@@ -139,6 +140,7 @@ static py::object CreateScalar(const mindspore::TypePtr &type) {
     {mindspore::kNumberTypeUInt64, py::int_()},
     {mindspore::kNumberTypeFloat, py::float_()},
     {mindspore::kNumberTypeFloat16, py::float_()},
+    {mindspore::kNumberTypeBFloat16, py::float_()},
     {mindspore::kNumberTypeFloat32, py::float_()},
     {mindspore::kNumberTypeFloat64, py::float_()},
     {mindspore::kNumberTypeDouble, py::float_()},
