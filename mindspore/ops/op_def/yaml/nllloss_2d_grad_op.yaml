@@ -7,9 +7,6 @@ nllloss_2d_grad:
             dtype: tensor
         target:
             dtype: tensor
-        weight:
-            dtype: tensor
-            default: None
         reduction:
             dtype: int
             arg_handler: str_to_enum
@@ -17,6 +14,9 @@ nllloss_2d_grad:
             dtype: int
         total_weight:
             dtype: tensor
+        weight:
+            dtype: tensor
+            default: None
     returns:
         out:
             dtype: tensor

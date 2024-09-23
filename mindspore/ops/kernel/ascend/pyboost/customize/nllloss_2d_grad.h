@@ -29,8 +29,8 @@ namespace kernel {
 namespace pyboost {
 tensor::BaseTensorPtr NLLLoss2dGradAscendCustomize(
   const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &loss_grad_tensor, const BaseTensorPtr &logits_tensor,
-  const BaseTensorPtr &labels_tensor, const std::optional<BaseTensorPtr> &weight_tensor, const Int64ImmPtr &reduction,
-  const Int64ImmPtr &ignore_index, const BaseTensorPtr &total_weight_tensor);
+  const BaseTensorPtr &labels_tensor, const Int64ImmPtr &reduction, const Int64ImmPtr &ignore_index,
+  const BaseTensorPtr &total_weight_tensor, const std::optional<BaseTensorPtr> &weight_tensor);
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

@@ -69,6 +69,9 @@ class BACKEND_EXPORT AclHelper {
 
   // Set identity flag.
   static bool NeedIdentityFlag(const std::vector<std::string> &formats);
+
+  // convert ms Reduction to ge
+  static int64_t ConvertMsReductionToGe(Reduction ms_reduction);
 };
 }  // namespace transform
 }  // namespace mindspore

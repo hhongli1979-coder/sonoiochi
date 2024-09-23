@@ -25,7 +25,7 @@ namespace mindspore {
 namespace kernel {
 void NLLLoss2dGradAclnnKernelMod::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                                    const std::vector<KernelTensor *> &outputs) {
-  auto reduction_imm = static_cast<Reduction>(transform::ConvertKernelTensor<int64_t>(inputs[kIndex4]));
+  auto reduction_imm = static_cast<Reduction>(transform::ConvertKernelTensor<int64_t>(inputs[kIndex3]));
   // transform reduction enum value to corresponding value
   std::unordered_map<Reduction, int64_t> reduction_map = {
     {Reduction::REDUCTION_SUM, 2}, {Reduction::MEAN, 1}, {Reduction::NONE, 0}};
@@ -35,17 +35,17 @@ void NLLLoss2dGradAclnnKernelMod::GetWorkSpaceInfo(const std::vector<KernelTenso
   }
   auto reduction = iter->second;
 
-  auto ignore_index = transform::ConvertKernelTensor<int64_t>(inputs[kIndex5]);
+  auto ignore_index = transform::ConvertKernelTensor<int64_t>(inputs[kIndex4]);
 
-  GetWorkspaceForResize(inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], inputs[kIndex3], reduction, ignore_index,
-                        inputs[kIndex6], outputs[kIndex0]);
+  GetWorkspaceForResize(inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], inputs[kIndex6], reduction, ignore_index,
+                        inputs[kIndex5], outputs[kIndex0]);
 }
 
 bool NLLLoss2dGradAclnnKernelMod::Launch(const std::vector<KernelTensor *> &inputs,
                                          const std::vector<KernelTensor *> &workspace,
                                          const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
-  auto reduction_imm = static_cast<Reduction>(transform::ConvertKernelTensor<int64_t>(inputs[kIndex4]));
+  auto reduction_imm = static_cast<Reduction>(transform::ConvertKernelTensor<int64_t>(inputs[kIndex3]));
   // transform reduction enum value to corresponding value
   std::unordered_map<Reduction, int64_t> reduction_map = {
     {Reduction::REDUCTION_SUM, 2}, {Reduction::MEAN, 1}, {Reduction::NONE, 0}};
@@ -55,10 +55,10 @@ bool NLLLoss2dGradAclnnKernelMod::Launch(const std::vector<KernelTensor *> &inpu
   }
   auto reduction = iter->second;
 
-  auto ignore_index = transform::ConvertKernelTensor<int64_t>(inputs[kIndex5]);
+  auto ignore_index = transform::ConvertKernelTensor<int64_t>(inputs[kIndex4]);
 
-  RunOp(stream_ptr, workspace, inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], inputs[kIndex3], reduction,
-        ignore_index, inputs[kIndex6], outputs[kIndex0]);
+  RunOp(stream_ptr, workspace, inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], inputs[kIndex6], reduction,
+        ignore_index, inputs[kIndex5], outputs[kIndex0]);
   return true;
 }
 

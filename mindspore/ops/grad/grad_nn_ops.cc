@@ -1305,7 +1305,7 @@ REG_BPROP_BUILDER("NLLLoss2d").SetBody(BODYFUNC(ib) {
   auto dout = ib->GetInput(kIndex6);
   auto total_weight = ib->TupleGetItem(out, 1);
   auto dout_x = ib->TupleGetItem(dout, 0);
-  auto dx = ib->Emit("NLLLoss2dGrad", {dout_x, logits, labels, weight, reduction, ignore_index, total_weight});
+  auto dx = ib->Emit("NLLLoss2dGrad", {dout_x, logits, labels, reduction, ignore_index, total_weight, weight});
   return {dx, ib->OutZeros(labels), ib->OutZeros(weight), ib->OutZeros(reduction), ib->OutZeros(ignore_index)};
 });
 
