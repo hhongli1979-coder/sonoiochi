@@ -288,11 +288,18 @@ static const std::map<std::string, std::vector<string>> kAttrMapNeedAdjust = {
      "reduction",
      "reduce",
    }},
+  {"Custom",
+   {
+     "abcd",
+   }},
 };
 
 constexpr size_t kMatMulInputSizeWithBias = 6;  // primitive, x1, x2, bias, transpose_a, transpose_b
+constexpr size_t kPFAOriginInputSize = 12;
 constexpr auto kMatMulOpName = "MatMul";
 constexpr auto kMatMulV2OpName = "MatMulV2";
+constexpr auto kCustomOpName = "Custom";
+constexpr auto kPromptFlashAttentionOpName = "PromptFlashAttention";
 
 void RearrangeBiasForMatMul(const FuncGraphManagerPtr &manager, const CNodePtr &cnode) {
   auto node_inputs = cnode->inputs();
@@ -309,15 +316,41 @@ int ConvertAttrToArgsForNode(const AnfNodePtr &node, const FuncGraphManagerPtr &
   MS_CHECK_TRUE_MSG(origin_prim != nullptr, RET_ERROR, "origin_prim is nullptr");
   auto prim_name = origin_prim->name();
   MS_LOG(ERROR) << "============cnode prim_name: " << prim_name;
-  const auto &attrs_adjust = kAttrMapNeedAdjust.at(prim_name);
+  auto attrs_adjust = kAttrMapNeedAdjust.at(prim_name);
   const auto &origin_attrs = origin_prim->attrs();
+  if (prim_name == kCustomOpName &&
+      GetValue<std::string>(origin_prim->GetAttr("type")) == kPromptFlashAttentionOpName) {
+    attrs_adjust = kAttrMapNeedAdjust.at(kPromptFlashAttentionOpName);
+    MS_LOG(ERROR) << "============Custom with type PFA";
+    auto node_inputs = cnode->inputs();
+    MS_LOG(ERROR) << "============inputs: " << node_inputs;
+    auto actual_input_num = node_inputs.size();
+    MS_LOG(ERROR) << "============actual_input_num: " << actual_input_num;
+    auto pad_none_size = kPFAOriginInputSize - actual_input_num;
+    MS_LOG(ERROR) << "============pad_none_size: " << pad_none_size;
+    auto none = NewValueNode(std::make_shared<None>());
+    none->set_abstract(std::make_shared<abstract::AbstractNone>());
+    if (pad_none_size > 0) {
+      for (size_t i = 0; i < pad_none_size+1; i++) {
+        node_inputs.emplace_back(none);
+      }
+    }
+    cnode->set_inputs(node_inputs);
+  }
+  auto input_size = cnode->inputs().size();
+  MS_LOG(ERROR) << "============input_size after pad: " << input_size;
+  // const auto &attrs_adjust = kAttrMapNeedAdjust.at(prim_name);
+  // const auto &origin_attrs = origin_prim->attrs();
 
   // Create new primitive and inherit the origin attributes.
-  MS_LOG(INFO) << "Begin to convert Primitive to Primitive_Func for node: " << node->DebugString()
-               << "new name: " << prim_name;
+  MS_LOG(ERROR) << "Begin to convert Primitive to Primitive_Func for node: " << node->DebugString()
+                << "new name: " << prim_name;
   for (const auto &attr : attrs_adjust) {
     if (origin_attrs.count(attr) == 0) {
-      MS_LOG(INFO) << "Origin primitive: " << prim_name << " has no attribute : " << attr;
+      MS_LOG(ERROR) << "Origin primitive: " << prim_name << " has no attribute : " << attr;
+      auto none = NewValueNode(std::make_shared<None>());
+      none->set_abstract(std::make_shared<abstract::AbstractNone>());
+      manager->AddEdge(cnode, none);
     } else {
       // Convert the specific attr to input and erase the specific attr.
       auto attr_value = origin_prim->GetAttr(attr);
@@ -360,10 +393,14 @@ bool AttrToArgsPass::Run(const FuncGraphPtr &func_graph) {
     auto cnode = node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
     auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+    auto prim_name = prim->name();
+    MS_LOG(ERROR) << "============prim->name: " << prim_name;
     if (prim == nullptr) {
       continue;
     }
-    if (kAttrMapNeedAdjust.find(prim->name()) == kAttrMapNeedAdjust.end()) {
+    if (kAttrMapNeedAdjust.find(prim->name()) == kAttrMapNeedAdjust.end() &&
+        !(prim_name == kCustomOpName &&
+          GetValue<std::string>(prim->GetAttr("type")) == kPromptFlashAttentionOpName)) {
       continue;
     }
     if (ConvertAttrToArgsForNode(node, manager) != RET_OK) {

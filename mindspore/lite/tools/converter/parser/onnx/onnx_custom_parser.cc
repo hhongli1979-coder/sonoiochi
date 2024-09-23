@@ -151,16 +151,6 @@ PrimitiveCPtr OnnxCustomParser::Parse(const onnx::GraphProto &onnx_graph, const 
       }
       prim->AddAttr(kAttrOutputNum, api::MakeValue(onnx_node_attr.i()));
       MS_LOG(ERROR) << "attribute_name: " << attribute_name << ", value is: " << onnx_node_attr.i();
-    } else if (attribute_name == "input_layout") {
-      MS_LOG(ERROR) << "============input layout str " << onnx_node_attr.s();
-      // int64_t layout = ops::StringToEnumImpl(prim->name(), "input_layout", onnx_node_attr.s());
-      // int64_t layout = ops::StringToEnumImpl(prim->name(), "input_layout", "BNSD");
-      prim->AddAttr(
-        "input_layout",
-        api::MakeValue(static_cast<mindspore::ops::FASInputLayoutMode>(mindspore::ops::FASInputLayoutMode::BNSD)));
-      // MS_LOG(ERROR) << "============input layout enum " << layout;
-      MS_LOG(ERROR) << "============prim:  " << prim->ToString();
-      MS_LOG(ERROR) << "============attr input_layout:  " << prim->GetAttr("input_layout")->ToString();
     } else if (onnx_node_attr.type() == onnx::AttributeProto_AttributeType_FLOAT) {
       prim->AddAttr(attribute_name, api::MakeValue(onnx_node_attr.f()));
       MS_LOG(ERROR) << "attribute_name: " << attribute_name << ", value is: " << onnx_node_attr.f();
@@ -192,3 +182,16 @@ PrimitiveCPtr OnnxCustomParser::Parse(const onnx::GraphProto &onnx_graph, const 
 OnnxNodeRegistrar g_onnxCustomParser("Custom", new OnnxCustomParser());
 }  // namespace lite
 }  // namespace mindspore
+
+
+// else if (attribute_name == "input_layout") {
+//       MS_LOG(ERROR) << "============input layout str " << onnx_node_attr.s();
+//       // int64_t layout = ops::StringToEnumImpl(prim->name(), "input_layout", onnx_node_attr.s());
+//       // int64_t layout = ops::StringToEnumImpl(prim->name(), "input_layout", "BNSD");
+//       prim->AddAttr(
+//         "input_layout",
+//         api::MakeValue(static_cast<mindspore::ops::FASInputLayoutMode>(mindspore::ops::FASInputLayoutMode::BNSD)));
+//       // MS_LOG(ERROR) << "============input layout enum " << layout;
+//       MS_LOG(ERROR) << "============prim:  " << prim->ToString();
+//       MS_LOG(ERROR) << "============attr input_layout:  " << prim->GetAttr("input_layout")->ToString();
+//     }
