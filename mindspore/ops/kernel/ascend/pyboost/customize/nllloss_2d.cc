@@ -22,6 +22,7 @@
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "mindapi/base/types.h"
+#include "transform/acl_ir/acl_helper.h"
 
 namespace mindspore {
 namespace kernel {

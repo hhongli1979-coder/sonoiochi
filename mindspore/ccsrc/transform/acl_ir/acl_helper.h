@@ -23,6 +23,7 @@
 #include "ir/anf.h"
 #include "ir/tensor.h"
 #include "kernel/kernel.h"
+#include "mindapi/base/types.h"
 
 namespace mindspore {
 namespace transform {
