@@ -398,8 +398,8 @@ def _tensor_setitem_refactor(self, index, value):
     return self
 
 
-setattr(tensor_operator_registry, "__getitem_refactor__", _tensor_getitem_refactor)
-setattr(tensor_operator_registry, "__setitem_refactor__", _tensor_setitem_refactor)
+# setattr(tensor_operator_registry, "__getitem_refactor__", _tensor_getitem_refactor)
+# setattr(tensor_operator_registry, "__setitem_refactor__", _tensor_setitem_refactor)
 
 setattr(tensor_operator_registry, "__getitem__", _tensor_getitem)
 setattr(tensor_operator_registry, "__setitem__", _tensor_setitem)
