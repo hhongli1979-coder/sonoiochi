@@ -36,6 +36,7 @@ bool JustCallAndSetRes(CallNode *call_node, GraphBuilder *g = nullptr);
 bool JustCallAndSetResWithArgs(CallNode *call_node, const std::vector<py::object> &args, GraphBuilder *g = nullptr);
 
 bool CheckJitConstexpr(const py::object &func);
+bool CheckConstexpr(const py::object &func);
 bool CheckMSConstexpr(const py::object &func);
 bool CheckBuiltinFuncOrMethod(const py::object &func);
 

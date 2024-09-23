@@ -33,6 +33,7 @@
 #include "ir/tensor.h"
 #include "ir/anf.h"
 #include "frontend/operator/composite/unpack_call.h"
+#include "pipeline/jit/pi/graph_capture/special_func_infer.h"
 
 namespace mindspore {
 namespace {
@@ -992,11 +993,18 @@ AbstractWrapperPtr FuncGraphBuilder::AddMultiNode(const std::string &name,
                                                   const AbstractWrapperPtrList &inputs_abstract_wrapper) {
   const std::string mod_str = "mindspore.ops.composite.multitype_ops";
   py::module mod = py::module::import(mod_str.c_str());
-  if (!py::hasattr(mod, name.c_str())) {
-    MS_LOG(INFO) << "Fail to find multitype function graph for name " << name;
-    return nullptr;
+  py::object fn;
+  if (py::hasattr(mod, name.c_str())) {
+    fn = mod.attr(name.c_str());
+  } else {
+    const std::string math_ops_mod_str = "mindspore.ops.composite.math_ops";
+    py::module math_mod = py::module::import(math_ops_mod_str.c_str());
+    if (!py::hasattr(math_mod, name.c_str())) {
+      MS_LOG(INFO) << "Fail to find multitype function graph for name " << name;
+      return nullptr;
+    }
+    fn = math_mod.attr(name.c_str());
   }
-  py::object fn = mod.attr(name.c_str());
   return AddNode(fn, inputs_abstract_wrapper);
 }
 
@@ -1112,6 +1120,10 @@ AbstractWrapperPtr FuncGraphBuilder::AddNodeWithAbstract(const ValuePtr &value,
 
 bool FuncGraphBuilder::CheckCallable(const py::object &obj) {
   constexpr auto ms_class_attr = "__ms_class__";
+  if (pijit::CheckConstexpr(obj) &&
+      (!py::hasattr(obj, "forbid_reuse_result") || py::getattr(obj, "forbid_reuse_result").ptr() != Py_True)) {
+    return false;
+  }
   return py::isinstance<MetaFuncGraph>(obj) ||
          (py::hasattr(obj, PYTHON_PRIMITIVE_FLAG) &&
           parse::data_converter::GetObjType(obj) != parse::RESOLVE_TYPE_CLASS_TYPE) ||
