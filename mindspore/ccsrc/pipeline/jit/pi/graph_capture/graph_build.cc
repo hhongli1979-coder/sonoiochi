@@ -4864,14 +4864,6 @@ ValueNode *MindGraphBuilder::HandleGetattr(ValueNode *target_node, const Instr &
   MS_EXCEPTION_IF_NULL(attr_node);
   ValueNode *graph_attr_node = nullptr;
   auto attr_obj = attr_node->GetVobj()->GetPyObject();
-  if (instr.name() == "shape") {
-    auto ret_wrapper = HandleGetShapeOfDynamicLengthTensor(target_node->abstract_wrapper());
-    if (ret_wrapper != nullptr) {
-      auto ret = NewValueNode(AObject::Convert(ret_wrapper), instr, {target_node});
-      ret->set_abstract_wrapper(ret_wrapper);
-      return ret;
-    }
-  }
 
   const auto &attr_names = graph_->Config().attr_as_param_list();
   const auto &cur_name = instr.name();
