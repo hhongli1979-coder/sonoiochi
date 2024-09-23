@@ -26,14 +26,7 @@ namespace kernel {
 void NLLLossGradAclnnKernelMod::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                                  const std::vector<KernelTensor *> &outputs) {
   auto reduction_imm = static_cast<Reduction>(transform::ConvertKernelTensor<int64_t>(inputs[kIndex5]));
-  // transform reduction enum value to corresponding value
-  std::unordered_map<Reduction, int64_t> reduction_map = {
-    {Reduction::REDUCTION_SUM, 2}, {Reduction::MEAN, 1}, {Reduction::NONE, 0}};
-  auto iter = reduction_map.find(reduction_imm);
-  if (iter == reduction_map.end()) {
-    MS_LOG(EXCEPTION) << "For NLLLossGrad, the value of reduction is invalid.";
-  }
-  auto reduction = iter->second;
+  auto reduction = ConvertMsReductionToGe(reduction_imm);
 
   auto ignore_index = transform::ConvertKernelTensor<int64_t>(inputs[kIndex6]);
 
@@ -46,14 +39,7 @@ bool NLLLossGradAclnnKernelMod::Launch(const std::vector<KernelTensor *> &inputs
                                        const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
   auto reduction_imm = static_cast<Reduction>(transform::ConvertKernelTensor<int64_t>(inputs[kIndex5]));
-  // transform reduction enum value to corresponding value
-  std::unordered_map<Reduction, int64_t> reduction_map = {
-    {Reduction::REDUCTION_SUM, 2}, {Reduction::MEAN, 1}, {Reduction::NONE, 0}};
-  auto iter = reduction_map.find(reduction_imm);
-  if (iter == reduction_map.end()) {
-    MS_LOG(EXCEPTION) << "For NLLLossGrad, the value of reduction is invalid, value: " << reduction_imm;
-  }
-  auto reduction = iter->second;
+  auto reduction = ConvertMsReductionToGe(reduction_imm);
 
   auto ignore_index = transform::ConvertKernelTensor<int64_t>(inputs[kIndex6]);
 

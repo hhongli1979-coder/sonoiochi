@@ -27,10 +27,13 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr NLLLossGradAscendCustomize(
-  const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &logits_tensor, const BaseTensorPtr &loss_grad_tensor,
-  const BaseTensorPtr &labels_tensor, const std::optional<BaseTensorPtr> &weight_tensor,
-  const BaseTensorPtr &total_weight_tensor, const Int64ImmPtr &reduction, const Int64ImmPtr &ignore_index);
+tensor::BaseTensorPtr NLLLossGradAscendCustomize(const std::shared_ptr<OpRunner> &op,
+                                                 const BaseTensorPtr &logits_tensor,
+                                                 const BaseTensorPtr &loss_grad_tensor,
+                                                 const BaseTensorPtr &labels_tensor,
+                                                 const std::optional<BaseTensorPtr> &weight_tensor,
+                                                 const std::optional<BaseTensorPtr> &total_weight_tensor,
+                                                 const Int64ImmPtr &reduction, const Int64ImmPtr &ignore_index);
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore
