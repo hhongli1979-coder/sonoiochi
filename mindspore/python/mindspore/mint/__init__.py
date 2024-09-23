@@ -153,7 +153,7 @@ from mindspore.ops.function.random_func import normal_ext as normal
 # 55
 
 # 56
-
+from mindspore.ops.function.math_func import norm_ext as norm
 # 57
 from mindspore.ops.functional import broadcast_to
 # 58
@@ -346,6 +346,8 @@ from mindspore.ops.function.math_func import tan
 from mindspore.ops.auto_generate import trace_ext as trace
 
 from mindspore.ops.function.array_func import reshape
+
+from mindspore.ops.auto_generate import outer
 
 # 304
 from mindspore.ops.function.array_func import tril_ext as tril
@@ -597,6 +599,7 @@ def cat(tensors, dim=0):
     """
     return ops.auto_generate.cat(tensors, dim)
 
+
 def concat(tensors, dim=0):
     r"""
     .. warning::
@@ -605,6 +608,7 @@ def concat(tensors, dim=0):
     Alias of mint.cat().
     """
     return cat(tensors, dim)
+
 
 def cummax(input, dim):
     r"""
@@ -1099,13 +1103,16 @@ def zeros(size, *, dtype=None):
     return ops.auto_generate.zeros(size, dtype)
 
 
-def fix(x):
+def fix(input):
     """
-    Alias for mindspore.mint.trunc()
+    Alias for :func:`mindspore.mint.trunc` .
 
-    For more details, see func:`mindspore.mint.trunc`.
+    For more details, see :func:`mindspore.mint.trunc` .
+
+    Supported Platforms:
+        ``Ascend``
     """
-    return trunc(x)
+    return trunc(input)
 
 
 def scatter(input, dim, index, src):
@@ -1120,9 +1127,6 @@ def scatter(input, dim, index, src):
         output[i][index[i][j][k]][k] = src[i][j][k]  # if dim == 1
 
         output[i][j][index[i][j][k]] = src[i][j][k]  # if dim == 2
-
-    .. warning::
-        This is an experimental API that is subject to change or deletion.
 
     Args:
         input (Tensor): The target tensor. The rank of `input` must be at least 1.
@@ -1311,7 +1315,7 @@ __all__ = [
     # 55
     'cross',
     # 56
-
+    'norm',
     # 57
     'broadcast_to',
     # 58
@@ -1517,6 +1521,7 @@ __all__ = [
     # 303
     'trace',
     'reshape',
+    'outer',
     # 304
     'tril',
 

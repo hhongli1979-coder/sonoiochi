@@ -1258,22 +1258,19 @@ class PReLUExt(Cell):
 
     PReLU Activation Function Graph:
 
-    .. image:: ../images/PReLU.png
+    .. image:: ../images/PReLU2.png
         :align: center
 
     .. note::
         Channel dim is the 2nd dim of input. When input has dims < 2, then there is
         no channel dim and the number of channels = 1.
 
-    .. warning::
-        This is an experimental API that is subject to change or deletion.
-
     Args:
         num_parameters (int): number of `w` to learn. Although it takes an int as input,
             there is only two legitimate values: 1, or the number of channels at Tensor `input`. Default: ``1`` .
         init (float): the initial value of `w`. Default: ``0.25`` .
         dtype (mindspore.dtype, optional): the type of `w`. Default: ``None`` . Supported data type
-        is {float16, float32, bfloat16}.
+            is {float16, float32, bfloat16}.
 
     Inputs:
         - **input** (Tensor) - The input of PReLU.
