@@ -702,7 +702,7 @@ bool AclHelper::NeedIdentityFlag(const std::vector<std::string> &formats) {
 }
 
 int64_t AclHelper::ConvertMsReductionToGe(Reduction ms_reduction) {
-  auto iter = reduction_map_ms_to_ge.find(reduction_imm);
+  auto iter = reduction_map_ms_to_ge.find(ms_reduction);
   if (iter == reduction_map_ms_to_ge.end()) {
     MS_LOG(EXCEPTION) << "The value of reduction is invalid, ms_reduction: " << ms_reduction;
   }
