@@ -23,6 +23,7 @@
 #include "utils/ms_context.h"
 
 constexpr size_t kPathMax = 4096;
+constexpr size_t kPathMin = 1024;
 namespace mindspore {
 namespace device {
 namespace ascend {
