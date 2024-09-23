@@ -9,6 +9,7 @@ nllloss_grad:
             dtype: tensor
         weight:
             dtype: tensor
+            default: None
         total_weight:
             dtype: tensor
         reduction:

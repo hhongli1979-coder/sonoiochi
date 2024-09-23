@@ -9,6 +9,7 @@ nllloss_2d_grad:
             dtype: tensor
         weight:
             dtype: tensor
+            default: None
         reduction:
             dtype: int
             arg_handler: str_to_enum

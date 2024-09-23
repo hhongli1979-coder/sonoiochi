@@ -28,7 +28,7 @@ namespace kernel {
 namespace pyboost {
 tensor::BaseTensorPtr NLLLoss2dGradAscendCustomize(
   const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &loss_grad_tensor, const BaseTensorPtr &logits_tensor,
-  const BaseTensorPtr &labels_tensor, const BaseTensorPtr &weight_tensor, const Int64ImmPtr &reduction,
+  const BaseTensorPtr &labels_tensor, const std::optional<BaseTensorPtr> &weight_tensor, const Int64ImmPtr &reduction,
   const Int64ImmPtr &ignore_index, const BaseTensorPtr &total_weight_tensor) {
   MS_LOG(DEBUG) << "NLLLoss2dGrad call start";
   OpRunner::InferOpOutput(op, logits_tensor, loss_grad_tensor, labels_tensor, weight_tensor, total_weight_tensor,
