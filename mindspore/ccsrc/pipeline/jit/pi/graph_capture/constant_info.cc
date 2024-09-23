@@ -45,6 +45,22 @@ void ConstantInfo::set_value(const py::object &op) {
   }
 }
 
+namespace {
+std::string PyObjToString(const py::object &obj) {
+  if (obj.ptr() == nullptr) {
+    return "NULL";
+  }
+  try {
+    // Dynamic shape tensor to str(), will raise a ValueError: negative dimensions are not allowed. So we use repr()
+    // string instead.
+    return std::string(py::repr(obj));
+  } catch (py::error_already_set &e) {
+    MS_LOG(INFO) << "Failed to print python obj " << obj.ptr() << ". " << e.what();
+    return "<unknown>";
+  }
+}
+}  // namespace
+
 std::string ConstantInfo::ToString() const {
   auto Limit = [](const std::string &s) {
     constexpr size_t limit = 120;
@@ -55,13 +71,13 @@ std::string ConstantInfo::ToString() const {
     s << "type=" << (type()->tp_name ? type()->tp_name : "<unnamed>") << ", ";
   }
   if (value().ptr() != nullptr) {
-    s << "value=" << Limit(py::str(value().ptr())) << ", ";
+    s << "value=" << Limit(PyObjToString(value_)) << ", ";
   }
   if (len() != -1) {
     s << "len=" << len() << ", ";
   }
   for (const auto &i : attrs_) {
-    s << i.first << "=" << Limit(py::str(i.second.ptr())) << ", ";
+    s << i.first << "=" << Limit(PyObjToString(i.second)) << ", ";
   }
   return s.str();
 }
