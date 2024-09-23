@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "plugin/device/ascend/hal/hardware/ascend_collective_comm/lowlatency_collective_comm_lib.h"
+#include "plugin/device/ascend/hal/hardware/lowlatency_collective_comm_lib.h"
 
 namespace mindspore {
 namespace device {
@@ -77,6 +77,18 @@ int LowlatencyCollectiveCommLib::MatmulAllReduce(const LcocPtr &lcoc_ptr, const 
                                                  const CoCOutputPkg &output_pkg, void *workspace,
                                                  const aclrtStream stream) {
   return lcoc_ptr->MatmulAllReduce(input_pkg, output_pkg, workspace, stream);
+}
+
+int LowlatencyCollectiveCommLib::AllGatherMatmul(const LcocPtr &lcoc_ptr, const CoCInputPkg &input_pkg,
+                                                 const CoCOutputPkg &output_pkg, void *workspace,
+                                                 const aclrtStream stream) {
+  return lcoc_ptr->AllGatherMatmul(input_pkg, output_pkg, workspace, stream);
+}
+
+int LowlatencyCollectiveCommLib::MatmulReduceScatter(const LcocPtr &lcoc_ptr, const CoCInputPkg &input_pkg,
+                                                     const CoCOutputPkg &output_pkg, void *workspace,
+                                                     const aclrtStream stream) {
+  return lcoc_ptr->MatmulReduceScatter(input_pkg, output_pkg, workspace, stream);
 }
 
 LcclPtr LowlatencyCollectiveCommLib::LcclCommunicator(const std::string &group_name) {
@@ -143,6 +155,17 @@ int Broadcast(const LcclPtr &lccl_ptr, void *buff, size_t count, HcclDataType da
 int MatmulAllReduce(const LcocPtr &lcoc_ptr, const CoCInputPkg &input_pkg, const CoCOutputPkg &output_pkg,
                     void *workspace, const aclrtStream stream) {
   return LowlatencyCollectiveCommLib::GetInstance().MatmulAllReduce(lcoc_ptr, input_pkg, output_pkg, workspace, stream);
+}
+
+int AllGatherMatmul(const LcocPtr &lcoc_ptr, const CoCInputPkg &input_pkg, const CoCOutputPkg &output_pkg,
+                    void *workspace, const aclrtStream stream) {
+  return LowlatencyCollectiveCommLib::GetInstance().AllGatherMatmul(lcoc_ptr, input_pkg, output_pkg, workspace, stream);
+}
+
+int MatmulReduceScatter(const LcocPtr &lcoc_ptr, const CoCInputPkg &input_pkg, const CoCOutputPkg &output_pkg,
+                        void *workspace, const aclrtStream stream) {
+  return LowlatencyCollectiveCommLib::GetInstance().MatmulReduceScatter(lcoc_ptr, input_pkg, output_pkg, workspace,
+                                                                        stream);
 }
 
 LcclPtr LcclCommunicator(const std::string &group_name) {
