@@ -848,10 +848,10 @@ void KernelActor::ExecuteInferShapeTask(OpContext<DeviceTensor> *const context) 
   }
 
   if (is_dynamic_type_) {
-    InferShapeAndType();
+    InferShapeAndType(context);
   } else if (is_dynamic_shape_) {
     device_contexts_[0]->device_res_manager_->BindDeviceToCurrentThread(false);
-    InferShape();
+    InferShape(context);
   }
 
   Async(kernel_async_resize_aid_, &KernelAsyncResizeActor::ResizeKernelMod, context, this);
@@ -866,7 +866,7 @@ void KernelActor::ExecuteResizeKernelModTask(OpContext<DeviceTensor> *const cont
 
   if (has_dynamic_) {
     device_contexts_[0]->device_res_manager_->BindDeviceToCurrentThread(false);
-    ResizeKernelMod();
+    ResizeKernelMod(context);
 
     FetchOutputDeviceTensor(context);
     FetchWorkspaceDeviceTensor();
@@ -968,16 +968,16 @@ void KernelActor::InferAndResize(OpContext<DeviceTensor> *const context) {
     if (is_dynamic_type_) {
       ProfilerRecorder profiler(ProfilerModule::kKernel, ProfilerEvent::kKernelInferAndResize, GetAID().Name());
       // For dynamic shape case, need Re-InferShape and Resize kernel mod.
-      InferShapeAndType();
-      ResizeKernelMod();
+      InferShapeAndType(context);
+      ResizeKernelMod(context);
     } else if (is_dynamic_shape_) {
       ProfilerRecorder profiler(ProfilerModule::kKernel, ProfilerEvent::kKernelInferAndResize, GetAID().Name());
       // For dynamic shape case, need Re-InferShape and Resize kernel mod.
-      InferShape();
-      ResizeKernelMod();
+      InferShape(context);
+      ResizeKernelMod(context);
     } else if (is_dynamic_value_) {
       ProfilerRecorder profiler(ProfilerModule::kKernel, ProfilerEvent::kKernelResize, GetAID().Name());
-      ResizeKernelMod();
+      ResizeKernelMod(context);
     }
 
     return;
@@ -985,15 +985,18 @@ void KernelActor::InferAndResize(OpContext<DeviceTensor> *const context) {
 
   if (is_dynamic_value_ && !is_dynamic_shape_ && !is_dynamic_type_) {
     ProfilerRecorder profiler(ProfilerModule::kKernel, ProfilerEvent::kKernelResize, GetAID().Name());
-    ResizeKernelMod();
+    ResizeKernelMod(context);
   }
 }
 
-void KernelActor::InferShapeAndType() {
+void KernelActor::InferShapeAndType(OpContext<DeviceTensor> *const context) {
   MS_LOG(DEBUG) << "Begin InferShapeAnyType for kernel: " << kernel_->fullname_with_scope()
                 << ", inputs: " << input_kernel_tensors_for_infer_;
   // 1. Infer operator's output's Shape and Type.
-  auto abstract = opt::dynamic_shape::InferShapeAndType(kernel_mod_->primitive(), input_kernel_tensors_for_infer_);
+  static AbstractBasePtr abstract = nullptr;
+  CHECK_KERNEL_ACTOR_FUNC_WITH_ERROR_LINE(
+    abstract = opt::dynamic_shape::InferShapeAndType(kernel_mod_->primitive(), input_kernel_tensors_for_infer_),
+    kernel_, context, strategy_);
   MS_EXCEPTION_IF_NULL(abstract);
   MS_LOG(DEBUG) << "End InferShapeAnyType for kernel: " << kernel_->fullname_with_scope()
                 << ", abstract: " << abstract->ToString();
@@ -1002,11 +1005,14 @@ void KernelActor::InferShapeAndType() {
   opt::dynamic_shape::UpdateKernelTensorShape(abstract->GetShape(), output_kernel_tensors_);
 }
 
-void KernelActor::InferShape() {
+void KernelActor::InferShape(OpContext<DeviceTensor> *const context) {
   MS_LOG(DEBUG) << "Begin InferShape for kernel: " << kernel_->fullname_with_scope()
                 << ", inputs: " << input_kernel_tensors_for_infer_;
   // 1. Infer operator's output's Shape.
-  auto base_shape = opt::dynamic_shape::InferShape(kernel_mod_->primitive(), input_kernel_tensors_for_infer_);
+  static BaseShapePtr base_shape = nullptr;
+  CHECK_KERNEL_ACTOR_FUNC_WITH_ERROR_LINE(
+    base_shape = opt::dynamic_shape::InferShape(kernel_mod_->primitive(), input_kernel_tensors_for_infer_), kernel_,
+    context, strategy_);
   MS_EXCEPTION_IF_NULL(base_shape);
   MS_LOG(DEBUG) << "End InferShape for kernel: " << kernel_->fullname_with_scope()
                 << ", shape: " << base_shape->ToString();
@@ -1015,9 +1021,11 @@ void KernelActor::InferShape() {
   opt::dynamic_shape::UpdateKernelTensorShape(base_shape, output_kernel_tensors_);
 }
 
-void KernelActor::ResizeKernelMod() {
+void KernelActor::ResizeKernelMod(OpContext<DeviceTensor> *const context) {
   MS_LOG(DEBUG) << "Begin Resize kernel mod for kernel: " << kernel_->fullname_with_scope();
-  int ret = kernel_mod_->Resize(input_kernel_tensors_, output_kernel_tensors_);
+  static int ret = kernel::KRET_OK;
+  CHECK_KERNEL_ACTOR_FUNC_WITH_ERROR_LINE(ret = kernel_mod_->Resize(input_kernel_tensors_, output_kernel_tensors_),
+                                          kernel_, context, strategy_);
   MS_LOG(DEBUG) << "End Resize kernel mod for kernel: " << kernel_->fullname_with_scope()
                 << ", the output size list: " << kernel_mod_->GetOutputSizeList()
                 << ", workspace size list: " << kernel_mod_->GetWorkspaceSizeList();
@@ -1050,14 +1058,15 @@ void KernelActor::DispatchDebugActor(OpContext<DeviceTensor> *const context) {
   }
 }
 
-bool KernelActor::LaunchKernelWithDebug(OpContext<DeviceTensor> *const context) {
+void KernelActor::LaunchKernelWithDebug(OpContext<DeviceTensor> *const context, bool *ret) {
   MS_LOG(DEBUG) << "Begin launch kernel: " << kernel_->fullname_with_scope();
-  auto ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernel(
-    kernel_, input_kernel_tensors_, workspace_kernel_tensors_, output_kernel_tensors_, kernel_mod_, stream_);
+  CHECK_KERNEL_ACTOR_FUNC_WITH_ERROR_LINE(*ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernel(
+                                            kernel_, input_kernel_tensors_, workspace_kernel_tensors_,
+                                            output_kernel_tensors_, kernel_mod_, stream_),
+                                          kernel_, context, strategy_);
   MS_LOG(DEBUG) << "End launch kernel: " << kernel_->fullname_with_scope();
 
   DispatchDebugActor(context);
-  return ret;
 }
 
 bool KernelActor::LaunchKernel(OpContext<DeviceTensor> *const context, bool is_skip_launch) {
@@ -1091,22 +1100,22 @@ bool KernelActor::LaunchKernel(OpContext<DeviceTensor> *const context, bool is_s
   }
 
   // Cpu not support stream lock with LaunchKernel.
+  bool ret = false;
   if (!ActorDispatcher::enable_multi_stream() || is_multi_stream_process_skipped_) {
-    auto ret = LaunchKernelWithDebug(context);
+    LaunchKernelWithDebug(context, &ret);
     return ret;
   }
 
   auto multi_stream_controller = device::MultiStreamController::GetInstance();
-  bool ret = false;
   if (!ActorDispatcher::enable_async_launch_kernel()) {
     std::lock_guard<std::mutex> lock(
       multi_stream_controller->GetStreamMutex(device_contexts_[0], kernel_info_->stream_id()));
     ProcessMultiStreamBeforeKernelLaunch(context);
-    ret = LaunchKernelWithDebug(context);
+    LaunchKernelWithDebug(context, &ret);
     ProcessMultiStreamAfterKernelLaunch(context);
   } else {
     ProcessMultiStreamBeforeKernelLaunch(context);
-    ret = LaunchKernelWithDebug(context);
+    LaunchKernelWithDebug(context, &ret);
     ProcessMultiStreamAfterKernelLaunch(context);
   }
   return ret;
