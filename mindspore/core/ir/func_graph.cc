@@ -917,6 +917,11 @@ bool FuncGraph::IsSideEffectCNode(const AnfNodePtr &node) {
       node->cast<CNodePtr>()->set_has_side_effect_node(true);
       return true;
     }
+    if (IsPrimitiveCNode(node, prim::kPrimResolve)) {
+      node->cast<CNodePtr>()->set_has_side_effect_node(true);
+      MS_LOG(DEBUG) << "Side Effect Primitive CNode: " << node->DebugString();
+      return true;
+    }
   } else if (node->isa<CNode>()) {
     // Call side effect node.
     auto first_node = node->cast<CNodePtr>()->input(0);
@@ -927,83 +932,72 @@ bool FuncGraph::IsSideEffectCNode(const AnfNodePtr &node) {
       MS_LOG(DEBUG) << "Side Effect Primitive CNode: " << node->DebugString();
       return true;
     }
-  }
-  return false;
-}
-
-bool FuncGraph::CheckSideEffect(const AnfNodePtr &input) {
-  if (IsSideEffectCNode(input)) {
-    MS_LOG(DEBUG) << "Multiple side-effect node: " << input->DebugString();
-    return true;
-  }
-  // Process {Depend -> StopGradient -> MakeTuple(call function, ...)}.
-  if (input->isa<CNode>()) {
-    auto fn_input = input->cast<CNodePtr>()->input(0);
-    if (IsValueNode<prim::UnpackCall>(fn_input) || IsPrimitive(fn_input, prim::kPrimDoUnpackCall)) {
-      fn_input = input->cast<CNodePtr>()->input(1);
+    if (IsValueNode<prim::UnpackCall>(first_node) || IsPrimitive(first_node, prim::kPrimDoUnpackCall)) {
+      first_node = node->cast<CNodePtr>()->input(1);
     }
-    if (IsValueNode<FuncGraph>(fn_input)) {
-      auto func = GetValueNode<FuncGraphPtr>(fn_input);
-      if (IsSideEffectCNode(func->output()) || func->HasIsolatedSideEffectNode()) {
-        MS_LOG(DEBUG) << "Single nested side-effect node: " << input->DebugString();
-        input->cast<CNodePtr>()->set_has_side_effect_node(true);
-        if (func->output()->isa<CNode>()) {
-          func->output()->cast<CNodePtr>()->set_has_side_effect_node(true);
-        }
+    if (IsValueNode<FuncGraph>(first_node)) {
+      auto func = GetValueNode<FuncGraphPtr>(first_node);
+      if (func->has_side_effect_node()) {
         return true;
       }
+      func->PresetCertainSideEffect();
     }
   }
   return false;
 }
 
-bool FuncGraph::HasIsolatedSideEffectNode() {
-  const auto node = output();
-  if (!IsPrimitiveCNode(node, prim::kPrimDepend)) {
-    return false;
+void SetFlagForNode(const CNodePtr &cnode) {
+  if (cnode->has_side_effect_node()) {
+    return;
   }
-  auto cnode = dyn_cast<CNode>(node);
-  MS_EXCEPTION_IF_NULL(cnode);
-  auto attr_sort_rhs_first = cnode->GetAttr(kAttrTopoSortRhsFirst);
-  auto sort_rhs_first =
-    attr_sort_rhs_first != nullptr && attr_sort_rhs_first->isa<BoolImm>() && GetValue<bool>(attr_sort_rhs_first);
-  if (!sort_rhs_first) {
-    // Return false if it's definitely not side-effect Depend CNode.
-    return false;
-  }
-
-  // To check side-effect nodes in {Depend -> StopGradient -> MakeTuple(...)}.
-  constexpr size_t stop_gradient_pos = 2;
-  auto stop_gradient_node = cnode->input(stop_gradient_pos);
-  auto stop_gradient_cnode = dyn_cast<CNode>(stop_gradient_node);
-  MS_EXCEPTION_IF_NULL(stop_gradient_cnode);
-  constexpr size_t isolated_node_pos = 1;
-  auto isolated_node = stop_gradient_cnode->input(isolated_node_pos);
-  MS_EXCEPTION_IF_NULL(isolated_node);
-  if (CheckSideEffect(isolated_node)) {
-    stop_gradient_cnode->set_has_side_effect_node(true);
-    return true;
-  }
-  if (IsPrimitiveCNode(isolated_node, prim::kPrimMakeTuple)) {
-    auto isolated_cnode = dyn_cast<CNode>(isolated_node);
-    MS_EXCEPTION_IF_NULL(isolated_cnode);
-    for (size_t i = 1; i < isolated_cnode->size(); ++i) {
-      auto input = isolated_cnode->input(i);
-      if (CheckSideEffect(input)) {
-        return true;
-      }
+  cnode->set_has_side_effect_node(true);
+  if (IsPrimitiveCNode(cnode, prim::kPrimDepend)) {
+    if (cnode->input(1)->isa<CNode>()) {
+      cnode->input(1)->cast<CNodePtr>()->set_has_side_effect_node(true);
     }
   }
-  return false;
+}
+
+void SetFlagForNodeUsers(const CNodePtr &cnode) {
+  auto func = cnode->func_graph();
+  auto mng = func->manager();
+  MS_EXCEPTION_IF_NULL(mng);
+  auto user_nodes = mng->node_users()[cnode];
+  for (const auto &user : user_nodes) {
+    auto user_node = user.first->cast<CNodePtr>();
+    if (user_node->has_side_effect_node()) {
+      continue;
+    }
+    SetFlagForNode(user_node);
+    SetFlagForNodeUsers(user_node);
+  }
 }
 
 // Mark the side effect at output and func graph for later constant folding.
 void FuncGraph::PresetCertainSideEffect() {
-  if (!HasIsolatedSideEffectNode()) {
+  if (has_side_effect_node()) {
+    MS_LOG(DEBUG) << "the func has side_effect:" << ToString();
     return;
   }
-  set_has_side_effect_node(true);
-  MS_LOG(DEBUG) << "Set isolated side-effect node flag for " << ToString();
+  auto &all_nodes = nodes();
+  bool func_has_side_effect_node = false;
+  for (auto node : all_nodes) {
+    if (!node->isa<CNode>()) {
+      continue;
+    }
+    auto cnode = node->cast<CNodePtr>();
+    if (IsSideEffectCNode(node)) {
+      SetFlagForNode(cnode);
+      SetFlagForNodeUsers(cnode);
+    }
+    if (cnode->has_side_effect_node()) {
+      func_has_side_effect_node = true;
+    }
+  }
+  if (func_has_side_effect_node) {
+    set_has_side_effect_node(true);
+    MS_LOG(DEBUG) << "Set isolated side-effect node flag for " << ToString();
+  }
 }
 
 SeenNum NewFgSeenGeneration() {

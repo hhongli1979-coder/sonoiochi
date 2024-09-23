@@ -973,15 +973,6 @@ void FuncGraphSpecializer::EliminateUnusedSequenceItem(const CNodePtr &cnode) co
 bool FuncGraphSpecializer::GetIgnoreBuildValueFlag(const AnfNodePtr &node_input) {
   bool ignore_build_value = false;
   MS_EXCEPTION_IF_NULL(specializer_->engine());
-  bool back_prop = false;
-  if (node_input->isa<CNode>()) {
-    auto func = node_input->cast<CNodePtr>()->func_graph();
-    back_prop = func->has_flag(mindspore::kFuncGraphFlagBackPropEntry);
-  }
-  bool need_check_side_effect = specializer_->engine()->check_side_effect() || back_prop;
-  if (!need_check_side_effect) {
-    return ignore_build_value;
-  }
   auto cnode_input = dyn_cast_ptr<CNode>(node_input);
   ignore_build_value = (cnode_input != nullptr && cnode_input->has_side_effect_node());
   if (ignore_build_value) {

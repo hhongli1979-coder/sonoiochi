@@ -548,6 +548,7 @@ FuncGraphPtr FuncGraphEvaluator::GetFuncGraph(AnalysisEnginePtr engine, const Ab
   if (iter == func_graph_cache_.end()) {
     auto fg = func_graph();
     MS_EXCEPTION_IF_NULL(fg);
+    fg->PresetCertainSideEffect();
     FuncGraphPtr generated_graph = fg->GenerateFuncGraph(args_abs_list);
     func_graph_cache_[args_abs_list] = generated_graph;
     MS_LOG(DEBUG) << "Generate special instance of function graph: " << ToString()
@@ -556,9 +557,7 @@ FuncGraphPtr FuncGraphEvaluator::GetFuncGraph(AnalysisEnginePtr engine, const Ab
     MS_EXCEPTION_IF_NULL(engine);
     MS_EXCEPTION_IF_NULL(engine->func_graph_manager());
     engine->func_graph_manager()->AddFuncGraph(generated_graph);
-    if (engine->check_side_effect()) {
-      generated_graph->PresetCertainSideEffect();
-    }
+    generated_graph->PresetCertainSideEffect();
     res = generated_graph;
   } else {
     res = iter->second;
