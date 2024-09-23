@@ -43,6 +43,7 @@ Tensor
     mindspore.mint.index_select
     mindspore.mint.masked_select
     mindspore.mint.permute
+    mindspore.mint.t
     mindspore.mint.scatter
     mindspore.mint.scatter_add
     mindspore.mint.split
