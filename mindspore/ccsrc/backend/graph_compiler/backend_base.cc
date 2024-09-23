@@ -1534,8 +1534,9 @@ void MindRTBackendBase::ConstructOutputs(const AnfNodePtr &output_node,
     return;
   }
 
-  if (common::AnfAlgo::IsCallNode(output_node)) {
-    auto abstract = output_node->abstract();
+  auto abstract = output_node->abstract();
+  if (common::AnfAlgo::IsCallNode(output_node) ||
+      (abstract != nullptr && abstract->isa<abstract::AbstractSequence>())) {
     MS_EXCEPTION_IF_NULL(abstract);
     outputs->emplace_back(ConstructOutputByAbstract(abstract, output_tensors, output_position, tuple_tensors));
     return;

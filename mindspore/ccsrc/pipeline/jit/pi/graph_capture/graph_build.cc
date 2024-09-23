@@ -334,7 +334,7 @@ bool GraphBuilder::UnpackDict(ValueNode *map) {
   PyObject *map_object = map->GetVobj() ? map->GetVobj()->GetPyObject().ptr() : nullptr;
   if (map->GetOpcode() == BUILD_MAP) {
     std::for_each(map->getInputs().begin(), map->getInputs().end(), [this](ValueNode *n) { this->push(n); });
-  } else if (map_object != nullptr) {
+  } else if (map_object != nullptr && PyDict_Check(map_object)) {
     auto keys = py::reinterpret_steal<py::object>(PyDict_Keys(map_object));
     // guard dict keys, transform to const key map......
     Py_ssize_t size = PyList_GET_SIZE(keys.ptr());
@@ -440,13 +440,16 @@ bool GraphBuilder::DoBuildWithUnpack(const Instr &instr) {
   const std::vector<ValueNode *> iterables(frame_.GetStacks().end() - instr.arg(), frame_.GetStacks().end());
   popn(instr.arg());
   int elements_cnt = 0;
-  std::for_each(iterables.rbegin(), iterables.rend(), [this, &elements_cnt](auto node) {
-    int size = GetIterableSize(node);
-    MS_EXCEPTION_IF_CHECK_FAIL(size > 0, "Invalid unpack object.");
-    push(node);
+  for (auto iter = iterables.rbegin(); iter != iterables.rend(); iter++) {
+    int size = GetIterableSize(*iter);
+    if (size < 0) {
+      MS_LOG(ERROR) << "Invalid unpack object. error : " << py::error_already_set().what();
+      return false;
+    }
+    push(*iter);
     DoUnpack({UNPACK_SEQUENCE, size});
     elements_cnt += size;
-  });
+  }
   const std::vector<ValueNode *> elements(frame_.GetStacks().end() - elements_cnt, frame_.GetStacks().end());
   popn(elements_cnt);
   std::for_each(elements.rbegin(), elements.rend(), [this](auto node) { push(node); });
@@ -457,27 +460,25 @@ bool GraphBuilder::DoBuildWithUnpack(const Instr &instr) {
 bool GraphBuilder::DoBuildMapWithUnpack(const Instr &instr) {
   const std::vector<ValueNode *> iterables(frame_.GetStacks().end() - instr.arg(), frame_.GetStacks().end());
   popn(instr.arg());
-  std::vector<ValueNode *> stack_items;
-  std::for_each(iterables.rbegin(), iterables.rend(), [this, &stack_items](auto node) {
+  std::vector<ValueNode *> keys_values;
+  std::for_each(iterables.begin(), iterables.end(), [this, &keys_values](auto node) {
     if (node->GetOpcode() == BUILD_MAP) {
       std::for_each(node->getInputs().begin(), node->getInputs().end(),
-                    [&stack_items](ValueNode *input) { stack_items.push_back(input); });
+                    [&keys_values](ValueNode *input) { keys_values.push_back(input); });
     } else {
       PyObject *key = nullptr;
       PyObject *value = nullptr;
       Py_ssize_t pos = 0;
-      std::vector<ValueNode *> keys_values;
       while (PyDict_Next(node->GetVobj()->GetPyObject().ptr(), &pos, &key, &value)) {
         DoLoadConst({LOAD_CONST, -1, py::reinterpret_borrow<py::object>(key)});
         keys_values.push_back(pop());
         DoLoadConst({LOAD_CONST, -1, py::reinterpret_borrow<py::object>(value)});
         keys_values.push_back(pop());
       }
-      stack_items.insert(stack_items.end(), keys_values.rbegin(), keys_values.rend());
     }
   });
-  std::for_each(stack_items.rbegin(), stack_items.rend(), [this](auto node) { push(node); });
-  DoBuildOp({BUILD_MAP, static_cast<int>(stack_items.size() / 2)});
+  std::for_each(keys_values.begin(), keys_values.end(), [this](auto node) { push(node); });
+  DoBuildOp({BUILD_MAP, SizeToInt(keys_values.size() / 2)});
   return true;
 }
 
@@ -2133,6 +2134,9 @@ bool CheckSupportCreateInstance(CallNode *call_node) {
   static const std::set<PyTypeObject *> limit_create_instance_type = {
     &PyList_Type, &PyTuple_Type, &PySet_Type, &PyFrozenSet_Type, &PyDict_Type, &PyUnicode_Type, &PyEnum_Type,
   };
+  if (call_node->getInputs().size() == 1) {
+    return limit_create_instance_type.find(tp) != limit_create_instance_type.end();
+  }
   if (call_node->getInputs().size() != 2) {
     return false;
   }
@@ -2961,33 +2965,49 @@ bool GraphBuilder::CheckAndSetDefaultParams(const py::object &func, FrameStates 
 ValueNode *GetBoundSelf(CallNode *call_node) {
   ValueNode *func_val = call_node->input(0);
   AObject *vo = func_val->GetVobj();
+  PyObject *method_object = vo->GetPyObject().ptr();
   Graph *graph = call_node->GetGraph();
 
   ValueNode *self = nullptr;
+  bool is_method = false;
   switch (vo->GetType()) {
-    case AObject::kTypeBoundMethod: {
+    case AObject::kTypeBoundMethod:
       self = GetSelfFromMethod(func_val);
-      if (self == nullptr) {
-        AObject *tmp = func_val->get_attr(GraphBuilder::ID___self__);
-        ValueNode *node = graph->NewValueNode(tmp, LOAD_ATTR, -1, {func_val}, GraphBuilder::ID___self__);
-        node->SetGraph(call_node->GetGraph());
-        call_node->AddParam(node);
-        self = node;
-      }
+      is_method = true;
       break;
-    }
-    case AObject::kTypeCell: /* fallthrough */
+    case AObject::kTypeCell:
+      self = func_val;
+      break;
     case AObject::kTypeAnyValue:
+      if (method_object != nullptr &&
+          (Py_IS_TYPE(method_object, &PyMethodDescr_Type) || Py_IS_TYPE(method_object, &_PyMethodWrapper_Type))) {
+        // no bound self
+        break;
+      }
       self = func_val;
       break;
     case AObject::kTypeCFunction:
       self = GetSelfFromKnownMethod(call_node);
+      if (PyCFunction_GET_SELF(method_object) != nullptr && !PyModule_Check(PyCFunction_GET_SELF(method_object))) {
+        is_method = true;
+        if (func_val->GetOpcode() == LOAD_ATTR) {
+          self = func_val->input(0);
+          // check method is a generic attribute
+        }
+      }
       break;
     case AObject::kTypeFunction:
       break;
     default:
       MS_LOG(INTERNAL_EXCEPTION) << "unimplemented type " << vo->ToString();
       break;
+  }
+  if (is_method && self == nullptr) {
+    AObject *tmp = func_val->get_attr(GraphBuilder::ID___self__);
+    ValueNode *node = graph->NewValueNode(tmp, LOAD_ATTR, -1, {func_val}, GraphBuilder::ID___self__);
+    node->SetGraph(call_node->GetGraph());
+    call_node->AddParam(node);
+    self = node;
   }
   return self;
 }
@@ -3601,7 +3621,7 @@ bool GraphBuilder::TraceRunForIterDictItems(int jump_bci) {
       // call expression "dict.items()"
       push(dict_item_node->input(0)->input(0));
     } else {
-      DoLoadConst({LOAD_CONST, 0, py::cast<py::object>(reinterpret_cast<PyObject *>(&PyDict_Type))});
+      DoLoadConst({LOAD_CONST, 0, py::cast<py::object>(reinterpret_cast<PyObject *>(&PyTuple_Type))});
       push(dict_item_node);
       DoCall({CALL_FUNCTION, 1});
     }
@@ -3672,7 +3692,8 @@ bool GraphBuilder::TraceRunForIter(const Instr &instr) {
     succ = TraceRunForIterEnumerate(instr.extra_jump()->bci());
   } else if (iterable->GetTypeObject() == &PyZip_Type) {
     succ = TraceRunForIterZip(instr.extra_jump()->bci());
-  } else if (iterable->GetTypeObject() == &PyDictItems_Type) {
+  } else if (iterable->GetTypeObject() == &PyDictKeys_Type || iterable->GetTypeObject() == &PyDictValues_Type ||
+             iterable->GetTypeObject() == &PyDictItems_Type) {
     succ = TraceRunForIterDictItems(instr.extra_jump()->bci());
   } else {
     succ = TraceRunForIterSequence(instr.extra_jump()->bci(), IsRangeType(iter_node));
@@ -4586,6 +4607,14 @@ static bool MindFGForbiddenConvertFunc(const py::handle &func) {
     "zip",
     "map",
     "filter",
+    "__setitem__",
+    "getattr",
+    "range",
+    "isinstance",
+    "hasattr",
+    "arange",
+    "meshgrid",
+    "concat",
   };
   return std::any_of(forbidden_list.begin(), forbidden_list.end(),
                      [&qualname](const std::string &name) { return qualname == name; });
@@ -4689,6 +4718,31 @@ void MindGraphBuilder::FGAddNodeWithAst(CallNode *call_node, const py::object &c
   FGAddNode(call_node, callable_info, HandleInputArgs(args), stop_reason);
 }
 
+// fix cyclomatic complexity
+py::object MindGraphBuilder::HandleMSCallable(CallNode *call_node, const py::object &callable_info,
+                                              const py::object &original_callable, StopTraceReason *stop_reason) {
+  std::vector<ValueNode *> args;
+  if (PyFunction_Check(callable_info.ptr())) {
+    args = GetNewArgs(call_node);
+  } else if (callable_info.ptr() != original_callable.ptr() && py::hasattr(callable_info, PYTHON_PRIMITIVE_FLAG) &&
+             (PyMethod_Check(original_callable.ptr()) || PyCFunction_Check(original_callable.ptr()))) {
+    // When x.y maps to primitive, x should be added to the first input of the primitive.
+    auto self_node = GetBoundSelf(call_node);
+    if (self_node == nullptr) {
+      MS_LOG(WARNING) << "Self of " << py::str(callable_info) << " is nullptr.";
+    } else {
+      args.insert(args.begin(), self_node);
+    }
+    const auto &call_node_inputs = call_node->getInputs();
+    (void)std::copy(call_node_inputs.begin() + 1, call_node_inputs.end(), std::back_inserter(args));
+  } else {
+    const auto &call_node_inputs = call_node->getInputs();
+    (void)std::copy(call_node_inputs.begin() + 1, call_node_inputs.end(), std::back_inserter(args));
+  }
+  FGAddNode(call_node, callable_info, HandleInputArgs(args), stop_reason);
+  return py::object();
+}
+
 py::object MindGraphBuilder::ResolveCallable(CallNode *call_node, StopTraceReason *stop_reason) {
   py::object callable_info = GetPyObject(call_node->input(0));
   *stop_reason = StopTraceReason::kStopTraceInfer_Fail;
@@ -4722,7 +4776,7 @@ py::object MindGraphBuilder::ResolveCallable(CallNode *call_node, StopTraceReaso
     MS_LOG(INFO) << "Should be parsed by ast for object: " << py::str(callable_info);
     std::vector<ValueNode *> args;
     auto self_node = GetBoundSelf(call_node);
-    if (callable_info != original_callable && self_node != nullptr) {
+    if (callable_info.ptr() != original_callable.ptr() && self_node != nullptr) {
       args.push_back(self_node);
     }
     const auto &call_node_inputs = call_node->getInputs();
@@ -4731,26 +4785,14 @@ py::object MindGraphBuilder::ResolveCallable(CallNode *call_node, StopTraceReaso
     return py::object();
   }
   if (FGBuilder()->CheckCallable(callable_info)) {
-    std::vector<ValueNode *> args;
-    if (PyFunction_Check(callable_info.ptr())) {
-      args = GetNewArgs(call_node);
-    } else if (PyMethod_Check(original_callable.ptr()) && callable_info != original_callable &&
-               py::hasattr(callable_info, PYTHON_PRIMITIVE_FLAG)) {
-      // When x.y maps to primitive, x should be added to the first input of the primitive.
-      args = GetNewArgs(call_node, AObject::Convert(callable_info.ptr()));
-    } else {
-      const auto &call_node_inputs = call_node->getInputs();
-      (void)std::copy(call_node_inputs.begin() + 1, call_node_inputs.end(), std::back_inserter(args));
-    }
-    FGAddNode(call_node, callable_info, HandleInputArgs(args), stop_reason);
-    return py::object();
+    return HandleMSCallable(call_node, callable_info, original_callable, stop_reason);
   }
 
   py::object result = this->GraphBuilder::ResolveCallable(call_node, stop_reason);
   AObject *callable = call_node->input(0)->GetVobj();
-  bool pijit_specialized = original_callable == callable_info             // not converted
-                           || call_node->GetSubGraph() != nullptr         // pijit sub graph
-                           || callable->GetType() == AObject::kTypeType;  // pijit class instantiation
+  bool pijit_specialized = original_callable.ptr() == callable_info.ptr()  // not converted
+                           || call_node->GetSubGraph() != nullptr          // pijit sub graph
+                           || callable->GetType() == AObject::kTypeType;   // pijit class instantiation
   if (pijit_specialized) {
     return result;
   }

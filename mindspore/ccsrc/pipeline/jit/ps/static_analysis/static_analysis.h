@@ -148,7 +148,7 @@ class AnfNodeConfig final : public Config {
     constexpr int recursive_level = 2;
     buffer << "Node: " << node_ << "/" << node_->DebugString(recursive_level) << "-uid(" << node_->UniqueId()
            << "), Context: " << context_ << "/" << context_->ToString() << ", FuncGraph: " << func_graph_ << "/"
-           << func_graph_->ToString();
+           << (func_graph_ == nullptr ? "nullptr" : func_graph_->ToString());
     return buffer.str();
   }
 

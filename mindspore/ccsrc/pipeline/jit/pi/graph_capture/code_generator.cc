@@ -573,9 +573,8 @@ void CodeGenerator::LoadValue(ValueNode *node) {
     return;
   }
 
-  py::object cnst = node->GetVobj()->GetPyObject();
   if (opcode == LOAD_CONST) {
-    LoadConst(cnst);
+    LoadConst(node->GetVobj()->GetPyObject());
     return;
   }
   if (missing_value_to_undefine_) {
@@ -796,7 +795,7 @@ void CodeBreakGenerator::FixInterpretOuput(CodeGenerator *code_gen) {
                   auto target = code_gen->GetLocalsMap().find(input);
                   if (target == code_gen->GetLocalsMap().end()) {
                     code_gen->MarkAlive(input);
-                    code_gen->BuildOper(input, static_cast<int>(index));
+                    code_gen->BuildOper(input, SizeToInt(index));
                   }
                   index++;
                 });
