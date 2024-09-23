@@ -9,8 +9,10 @@ nllloss_grad:
             dtype: tensor
         weight:
             dtype: tensor
+            default: None
         total_weight:
             dtype: tensor
+            default: None
         reduction:
             dtype: int
             default: "'mean'"
@@ -27,4 +29,7 @@ nllloss_grad:
         name: NLLLossGrad
     function:
         disable: True
+    dispatch:
+        enable: True
+        Ascend: NLLLossGradAscend
 
