@@ -90,9 +90,7 @@ class BACKEND_EXPORT MindRTBackendBase : public Backend {
   // Run Graph in the graph mode.
   void RunGraph(const ActorInfo &actor_info, const VectorRef &args, VectorRef *outputs);
 
-#ifdef ENABLE_DEBUGGER
   void SetDebuggerInit() const;
-#endif
 
   // Get serialized random status of all random kernels in this graph
   std::string GetRandomStatus(const ActorInfo &actor_info);

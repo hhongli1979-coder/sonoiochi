@@ -46,9 +46,7 @@ class AscendKernelRuntime;
 class AscendRuntimeCore;
 class AscendMemoryManager;
 class AscendDeviceContext;
-#ifndef ENABLE_SECURITY
 class DataDumper;
-#endif
 namespace tasksink {
 class TaskGenerator;
 }  // namespace tasksink
@@ -343,13 +341,12 @@ class DeviceAddress : public mindspore::DeviceSync {
                              TypeId host_type, bool trans_flag) const {
     return true;
   }
-#ifdef ENABLE_DEBUGGER
+
   virtual bool LoadMemToHost(const std::string &tensor_name, int execution_order, const std::string &host_fmt,
                              const ShapeVector &host_shape, TypeId host_type, size_t slot, bool keep_prev,
                              uint32_t root_graph_id, bool force_update, bool trans_flag, bool async_copy = true) const {
     return true;
   }
-#endif
 
   // Return whether DeviceAddress has a valid ptr.
   virtual bool IsPtrValid() const {
@@ -532,9 +529,7 @@ class DeviceAddress : public mindspore::DeviceSync {
   friend class mindspore::device::ascend::AscendRuntimeCore;
   friend class mindspore::device::ascend::AscendMemoryManager;
   friend class mindspore::device::ascend::AscendDeviceContext;
-#ifndef ENABLE_SECURITY
   friend class mindspore::device::ascend::DataDumper;
-#endif
   friend class mindspore::SingleOpInferSession;
   friend class mindspore::RuntimeUtils;
 };

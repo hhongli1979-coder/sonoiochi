@@ -99,11 +99,9 @@
 #include "load_mindir/infer_mindir.h"
 #include "pipeline/jit/ps/pass_config.h"
 
-#ifndef ENABLE_SECURITY
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "include/backend/debug/data_dump/acl_dump_json_writer.h"
 #include "abstract/abstract_value.h"
-#endif
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "include/backend/distributed/ps/constants.h"
 #include "include/backend/distributed/ps/util.h"
@@ -665,8 +663,7 @@ py::object GraphExecutorPy::GenerateArgumentsKey(const py::object &obj, const py
   MS_LOG(INFO) << "Generate a new compile key for new args, key: " << key_counter;
   if (IS_OUTPUT_ON(mindspore::kInfo)) {
     std::ostringstream buffer;
-    buffer << "New cached args:"
-           << "\n";
+    buffer << "New cached args:" << "\n";
     for (size_t i = 0; i < args_abs.size(); ++i) {
       buffer << "Arg[" << i << "]: " << args_abs[i]->ToString() << "\n";
     }
@@ -1177,10 +1174,8 @@ bool GraphExecutorPy::CompileInner(const FuncGraphPtr &graph, const py::tuple &a
     // Create backend asynchronously.
     resource->SetBackendAsync([]() {
       auto backend = compile::CreateBackend();
-#ifdef ENABLE_DEBUGGER
       // Connect session to debugger.
       backend->SetDebugger();
-#endif
       return backend;
     });
   }
@@ -1266,10 +1261,8 @@ bool GraphExecutorPy::CompileInner(const py::object &source, const py::tuple &ar
     // Create backend asynchronously.
     resource->SetBackendAsync([]() {
       auto backend = compile::CreateBackend();
-#ifdef ENABLE_DEBUGGER
       // Connect session to debugger.
       backend->SetDebugger();
-#endif
       return backend;
     });
   }
@@ -1612,7 +1605,6 @@ void RecordIR(const size_t action_index, const size_t action_size, const std::st
 }
 #endif
 
-#ifndef ENABLE_SECURITY
 void SaveGraphForReadability(const std::string &action_name, const FuncGraphPtr &graph, const ResourcePtr &resource) {
   if (graph != nullptr && action_name.find("optimize") != string::npos) {
 #ifdef ENABLE_DUMP_IR
@@ -1621,7 +1613,6 @@ void SaveGraphForReadability(const std::string &action_name, const FuncGraphPtr 
     if (context->CanDump(kIntroductory)) {
       DumpIRProto(graph, action_name);
     }
-#endif
     resource->set_optimize_graph(graph);
   }
 }
@@ -1674,7 +1665,6 @@ void Pipeline::Run() {
       } else if (action.first == last_compile_action) {
         CheckInterpretNodeLineInfos();
         CacheFuncGraph(resource_);
-#ifndef ENABLE_SECURITY
 #ifdef WITH_BACKEND
         MS_EXCEPTION_IF_NULL(MsContext::GetInstance());
         if (MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
@@ -1685,7 +1675,6 @@ void Pipeline::Run() {
           device_context->GetDeprecatedInterface()->DumpProfileParallelStrategy(resource_->func_graph());
         }
 #endif
-#endif
         ResetId(resource_);
       }
       FuncGraphPtr graph = resource_->func_graph();
@@ -1694,9 +1683,7 @@ void Pipeline::Run() {
       RDRRecordGraph(i, actions_.size(), filename, graph);
       RecordIR(i, actions_.size(), action.first, graph, &user_graph);
 #endif
-#ifndef ENABLE_SECURITY
       SaveGraphForReadability(action.first, graph, resource_);
-#endif
       i++;
 #ifdef ENABLE_TIMELINE
       dump_time.Record(action.first, GetTime(), false);
@@ -1790,7 +1777,6 @@ void GraphExecutorPy::ProcessVmArg(const py::tuple &args, const std::string &pha
   ProcessVmArgInner(args, GetResource(phase), arg_list);
 }
 
-#ifdef ENABLE_DEBUGGER
 void GraphExecutorPy::TerminateDebugger() {
   if (Common::GetDebugTerminate()) {
     MS_LOG(INFO) << "Terminate debugger and clear resources!";
@@ -1798,7 +1784,6 @@ void GraphExecutorPy::TerminateDebugger() {
     exit(static_cast<int>(!Common::GetDebugExitSuccess()));
   }
 }
-#endif
 
 py::object GraphExecutorPy::Run(const py::tuple &args, const py::object &phase) {
   py::object res;
@@ -1846,9 +1831,7 @@ py::object GraphExecutorPy::RunInner(const py::tuple &args, const py::object &ph
   // Init for dynamic-obfuscated model infer
   (void)mindspore::kernel::CustomizedOpaquePredicate::GetInstance().init_calling_count();
   // Mindspore debugger notify main thread to exit after one step, and will not run next step
-#ifdef ENABLE_DEBUGGER
   TerminateDebugger();
-#endif
   if (!py::isinstance<py::str>(phase_obj)) {
     MS_LOG(INTERNAL_EXCEPTION) << "Run failed, phase input is not a str";
   }
@@ -2623,9 +2606,9 @@ void ClearResPart2() {
     MS_LOG(INFO) << "End clear ConfigManager.";
   }
 #else
-  MS_LOG(INFO) << "Start clear ConfigManager...";
-  ConfigManager::GetInstance().ResetIterNum();
-  MS_LOG(INFO) << "End clear ConfigManager.";
+      MS_LOG(INFO) << "Start clear ConfigManager...";
+      ConfigManager::GetInstance().ResetIterNum();
+      MS_LOG(INFO) << "End clear ConfigManager.";
 #endif
 
   session::ExecutorManager::Instance().Clear();
@@ -2647,11 +2630,10 @@ void ClearResPart2() {
   MS_LOG(INFO) << "Start clear AnalysisSchedule...";
   abstract::AnalysisSchedule::GetInstance().Stop();
   MS_LOG(INFO) << "End clear AnalysisSchedule...";
-#ifdef ENABLE_DEBUGGER
   auto debugger = Debugger::GetInstance();
   MS_EXCEPTION_IF_NULL(debugger);
   debugger->Reset();
-#endif
+
   kArgsCache.clear();
   kCellArgsMap.clear();
 }
@@ -2701,10 +2683,8 @@ void ClearSingleton() {
   session::SessionFactory::Get().Clear();
   device::KernelRuntimeManager::Instance().Clear();
   OpPrimPyRegister::GetInstance().Clear();
-#ifndef ENABLE_SECURITY
   DumpJsonParser::Finalize();
   AclDumpJsonWriter::Finalize();
-#endif
   CommManager::Clear();
   expander::ClearAllCache();
 

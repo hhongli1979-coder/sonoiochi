@@ -24,8 +24,11 @@ endif()
 if(NOT CMAKE_SYSTEM_NAME MATCHES "Windows")
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fno-fast-math")
 endif()
+ms_protobuf_generate(DUMP_DATA_PROTO_SRCS DUMP_DATA_PROTO_HDRS ${DUMP_DATA_PROTO_LIST})
+list(APPEND MINDSPORE_PROTO_LIST ${DEBUGGER_PROTO_SRCS})
+list(APPEND MINDSPORE_PROTO_LIST ${DUMP_DATA_PROTO_SRCS})
 
-if(ENABLE_SECURITY OR NOT ENABLE_CPU AND ENABLE_DEBUGGER)
+if(NOT ENABLE_CPU)
     list(APPEND BACKEND_SUB_OBJECTS_SRC
             plugin/device/cpu/hal/profiler/cpu_profiling.cc
             plugin/device/cpu/hal/profiler/cpu_data_saver.cc)
@@ -176,13 +179,11 @@ if(NOT WIN32)
     target_link_libraries(mindspore_backend PRIVATE mindspore::ssl mindspore::crypto)
 endif()
 
-if(ENABLE_DEBUGGER)
-    # debugger: link grpc
-    if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
-        target_link_libraries(mindspore_backend PRIVATE mindspore::grpc++)
-    else()
-        target_link_libraries(mindspore_backend PRIVATE -Wl,--no-as-needed mindspore::grpc++)
-    endif()
+# debugger: link grpc
+if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
+    target_link_libraries(mindspore_backend PRIVATE mindspore::grpc++)
+else()
+    target_link_libraries(mindspore_backend PRIVATE -Wl,--no-as-needed mindspore::grpc++)
 endif()
 
 if(CMAKE_SYSTEM_NAME MATCHES "Darwin")

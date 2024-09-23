@@ -123,12 +123,10 @@ class BACKEND_EXPORT AscendMemoryPool {
   // Use enhanced memory pool when enable debug, enable log, enable prof, dry run and so on.
   static bool UseEnhancedMemoryPool() {
     bool enable_debugger = false;
-#ifdef ENABLE_DEBUGGER
     auto profiler = profiler::Profiler::GetInstance(kCPUDevice);
     if (profiler != nullptr && profiler->GetEnableFlag() && profiler->GetProfileMemoryFlag()) {
       enable_debugger = true;
     }
-#endif
     auto submodule = common::GetEnv("MS_SUBMODULE_LOG_v");
     bool enable_pre_act_log = ParseDebugConfig(submodule, "PRE_ACT") == "0";
     bool enable_debug_log = common::GetEnv("GLOG_v") == "0";

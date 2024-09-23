@@ -26,11 +26,9 @@
 #include "plugin/device/gpu/hal/device/gpu_hash_table_util.h"
 #include "plugin/device/gpu/hal/device/gpu_common.h"
 #include "plugin/device/gpu/hal/device/gpu_event.h"
-#ifdef ENABLE_DEBUGGER
 #include "debug/debug_services.h"
 #include "debug/tensor_load.h"
 #include "include/backend/debug/debugger/debugger.h"
-#endif
 #ifdef ENABLE_DUMP_IR
 #include "include/common/debug/rdr/recorder_manager.h"
 #include "plugin/device/gpu/hal/device/gpu_device_synchronizer.h"
@@ -420,7 +418,6 @@ bool GPUDeviceAddress::CopyDeviceToHost(void *dst, const void *src, const size_t
  * Runtime category: Old runtime, MindRT.
  * Description: Load tensor to host and create tensor_data object for the loaded tensor.
  */
-#ifdef ENABLE_DEBUGGER
 bool GPUDeviceAddress::LoadMemToHost(const std::string &tensor_name, int execution_order, const std::string &host_fmt,
                                      const ShapeVector &host_shape, TypeId host_type, size_t slot, bool keep_prev,
                                      uint32_t root_graph_id, bool force_update, bool, bool) const {
@@ -465,7 +462,6 @@ bool GPUDeviceAddress::LoadMemToHost(const std::string &tensor_name, int executi
   MS_LOG(INFO) << "E2E tensor name is " << tensor_name;
   return ret;
 }
-#endif
 }  // namespace gpu
 }  // namespace device
 }  // namespace mindspore

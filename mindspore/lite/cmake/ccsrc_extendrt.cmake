@@ -21,13 +21,12 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
     ms_protobuf_generate(COMM_PROTO_SRCS COMM_PROTO_HDRS ${COMM_PROTO_IN})
     list(APPEND MSLITE_PROTO_SRC ${COMM_PROTO_SRCS})
 
-    if(NOT ENABLE_SECURITY)
-        include_directories("${CCSRC_DIR}/include/backend/debug/profiler/ascend")
-        file(GLOB_RECURSE PROFILER_PROTO_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
-                "${CCSRC_DIR}/plugin/device/ascend/hal/profiler/memory_profiling.proto")
-        ms_protobuf_generate(PROFILER_MEM_PROTO_SRC PROFILER_MEM_PROTO_HDRS ${PROFILER_PROTO_LIST})
-        list(APPEND MSLITE_PROTO_SRC ${PROFILER_MEM_PROTO_SRC})
-    endif()
+
+    include_directories("${CCSRC_DIR}/include/backend/debug/profiler/ascend")
+    file(GLOB_RECURSE PROFILER_PROTO_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
+            "${CCSRC_DIR}/plugin/device/ascend/hal/profiler/memory_profiling.proto")
+    ms_protobuf_generate(PROFILER_MEM_PROTO_SRC PROFILER_MEM_PROTO_HDRS ${PROFILER_PROTO_LIST})
+    list(APPEND MSLITE_PROTO_SRC ${PROFILER_MEM_PROTO_SRC})
 
     include_directories("${CMAKE_BINARY_DIR}/runtime/graph_scheduler/actor/rpc")
     file(GLOB_RECURSE RPC_PROTO RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}

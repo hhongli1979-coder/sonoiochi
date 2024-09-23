@@ -39,18 +39,12 @@
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "ir/dtype.h"
 #include "include/backend/optimizer/helper.h"
-#ifndef ENABLE_SECURITY
 #include "plugin/device/gpu/hal/profiler/gpu_profiling.h"
 #include "plugin/device/gpu/hal/profiler/gpu_profiling_utils.h"
-#endif
 #include "utils/shape_utils.h"
-#ifndef ENABLE_SECURITY
 #include "include/backend/debug/data_dump/dump_json_parser.h"
-#endif
 #include "kernel/gpu/gpu_kernel.h"
-#ifdef ENABLE_DEBUGGER
 #include "debug/debug_services.h"
-#endif
 #ifdef ENABLE_DUMP_IR
 #include "include/common/debug/rdr/recorder_manager.h"
 #include "debug/rdr/mem_address_recorder.h"
@@ -99,9 +93,7 @@ bool GPUKernelRuntime::Init() {
     MS_LOG(ERROR) << "InitDevice error.";
     return ret;
   }
-#ifndef ENABLE_SECURITY
   DumpJsonParser::GetInstance().Parse();
-#endif
   mem_manager_ = std::make_shared<GPUMemoryManager>();
   MS_EXCEPTION_IF_NULL(mem_manager_);
   mem_manager_->Initialize();
@@ -111,11 +103,7 @@ bool GPUKernelRuntime::Init() {
 #endif
   }
   device_init_ = true;
-
-#ifdef ENABLE_DEBUGGER
   SetDebugger();
-#endif
-
   return ret;
 }
 
@@ -143,7 +131,6 @@ std::vector<int> CheckRealOutput(const std::string &node_name, const size_t &out
  * Runtime category: Old runtime.
  * Description: Load data and dump the node if needed.
  */
-#ifdef ENABLE_DEBUGGER
 void LoadKernelData(Debugger *debugger, const CNodePtr &kernel,
                     const std::vector<mindspore::kernel::KernelTensor *> &kernel_inputs,
                     const std::vector<mindspore::kernel::KernelTensor *> &kernel_workspaces,
@@ -188,8 +175,8 @@ void LoadKernelData(Debugger *debugger, const CNodePtr &kernel,
       auto ret =
         gpu_addr->LoadMemToHost(input_tensor_name, exec_order, format, int_shapes, type, 0, true, 0, false, true);
       if (!ret) {
-        MS_LOG(ERROR) << "LoadMemToHost:"
-                      << ", tensor_name:" << input_tensor_name << ", host_format:" << format << ".!";
+        MS_LOG(ERROR) << "LoadMemToHost:" << ", tensor_name:" << input_tensor_name << ", host_format:" << format
+                      << ".!";
       }
     }
   }
@@ -216,13 +203,12 @@ void LoadKernelData(Debugger *debugger, const CNodePtr &kernel,
       ShapeVector int_shapes = trans::GetRuntimePaddingShape(kernel, j);
       auto ret = gpu_addr->LoadMemToHost(tensor_name, exec_order, format, int_shapes, type, j, false, 0, false, true);
       if (!ret) {
-        MS_LOG(ERROR) << "LoadMemToHost:"
-                      << ", tensor_name:" << tensor_name << ", host_format:" << format << ".!";
+        MS_LOG(ERROR) << "LoadMemToHost:" << ", tensor_name:" << tensor_name << ", host_format:" << format << ".!";
       }
     }
   }
 }
-#endif
+
 }  // namespace
 
 bool GPUKernelRuntime::MemcpyAsync(void *dst, const void *src, uint64_t size, int32_t kind, void *stream) {
@@ -596,10 +582,8 @@ void GPUKernelRuntime::InitKernelRefCount(const session::KernelGraph *graph) {
   mem_reuse_util_ptr->SetReuseRefCount();
   // Can't free the device address of graph output, so set the reference count of graph output specially.
   mem_reuse_util_ptr->SetGraphOutputRefCount();
-#ifndef ENABLE_SECURITY
   // Can't free the device address of summary nodes, so set the reference count of summary nodes specially.
   mem_reuse_util_ptr->SetSummaryNodesRefCount();
-#endif
   auto graph_id = graph->graph_id();
   mem_reuse_util_map_[graph_id] = mem_reuse_util_ptr;
 }
@@ -739,9 +723,7 @@ bool GPUKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, bo
   AllocCommunicationOpDynamicRes(graph);
   AllocInplaceNodeMemory(graph);
 
-#ifdef ENABLE_DEBUGGER
   bool dump_enabled = GPUKernelRuntime::DumpDataEnabledIteration();
-#endif
   auto &kernels = graph->execution_order();
   int exec_order = 1;
 #ifdef ENABLE_DUMP_IR
@@ -777,13 +759,11 @@ bool GPUKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, bo
     KernelTensorList kernel_outputs;
     auto ret = AllocKernelDynamicRes(*kernel_mod, kernel, &kernel_inputs, &kernel_workspaces, &kernel_outputs, mock);
     if (!ret) {
-#ifdef ENABLE_DEBUGGER
       if (!mock) {
         MS_EXCEPTION_IF_NULL(debugger_);
         // invalidate current data collected by the debugger
         debugger_->ClearCurrentData();
       }
-#endif
       return false;
     }
 #ifdef ENABLE_DUMP_IR
@@ -799,23 +779,19 @@ bool GPUKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, bo
       if (gpu_kernel != nullptr && common::AnfAlgo::IsDynamicShape(kernel)) {
         kernel::UpdateNodeShape(kernel);
       }
-#ifdef ENABLE_DEBUGGER
       MS_EXCEPTION_IF_NULL(debugger_);
       // called once per kernel to collect the outputs to the kernel (does a SyncDeviceToHost)
       LoadKernelData(debugger_.get(), kernel, kernel_inputs, kernel_workspaces, kernel_outputs, exec_order, stream_,
                      dump_enabled, kernel == last_kernel);
-#endif
     }
     exec_order = exec_order + 1;
     FreeKernelDynamicRes(kernel);
     if (!UpdateMemorySwapTask(kernel, mock, profiling)) {
-#ifdef ENABLE_DEBUGGER
       if (!mock) {
         MS_EXCEPTION_IF_NULL(debugger_);
         // invalidate current data collected by the debugger
         debugger_->ClearCurrentData();
       }
-#endif
       return false;
     }
   }
@@ -843,7 +819,6 @@ void GPUKernelRuntime::LaunchKernelWithoutMock(const session::KernelGraph *graph
                                                const KernelTensorList &outputs, bool profiling) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(kernel);
-#ifndef ENABLE_SECURITY
   auto profiler_inst = profiler::gpu::GPUProfiler::GetInstance();
   MS_EXCEPTION_IF_NULL(profiler_inst);
 
@@ -853,13 +828,10 @@ void GPUKernelRuntime::LaunchKernelWithoutMock(const session::KernelGraph *graph
       profiler::gpu::ProfilingUtils::GetProfilingTraceFromEnv(NOT_NULL(graph));
     profiler_inst->SetStepTraceOpName(profiling_trace);
   }
-#endif
   if (!profiling) {
-#ifndef ENABLE_SECURITY
     if (profiler_inst->GetEnableFlag() && profiler_inst->GetOpTimeFlag()) {
       profiler_inst->OpDataProducerBegin(kernel->fullname_with_scope(), stream_);
     }
-#endif
     auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
     MS_EXCEPTION_IF_NULL(kernel_mod);
     MS_EXCEPTION_IF_NULL(stream_);
@@ -869,14 +841,12 @@ void GPUKernelRuntime::LaunchKernelWithoutMock(const session::KernelGraph *graph
 #endif
       MS_LOG_WITH_NODE(EXCEPTION, kernel) << "Launch kernel failed: " << kernel->fullname_with_scope();
     }
-#ifndef ENABLE_SECURITY
     if (profiler_inst->GetEnableFlag() && profiler_inst->GetOpTimeFlag()) {
       profiler_inst->OpDataProducerEnd();
       if (profiler_inst->GetSyncEnableFlag()) {
         CHECK_OP_RET_WITH_ERROR(SyncStream(), "Profiler SyncStream failed.");
       }
     }
-#endif
   } else {
     LaunchKernelWithTimeProfiling(kernel, inputs, workspaces, outputs);
   }

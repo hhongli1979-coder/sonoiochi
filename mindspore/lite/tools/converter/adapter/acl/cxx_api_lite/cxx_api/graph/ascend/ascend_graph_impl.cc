@@ -49,9 +49,7 @@ void InitHccl() {
   if (ms_context->backend_policy() == "ms") {
     auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id);
     MS_EXCEPTION_IF_NULL(runtime_instance);
-#ifndef ENABLE_SECURITY
     runtime_instance->PreInit();
-#endif
     const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
       {kAscendDevice, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
     MS_EXCEPTION_IF_NULL(device_context);

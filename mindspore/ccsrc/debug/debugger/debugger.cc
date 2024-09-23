@@ -35,9 +35,7 @@
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/common/debug/anf_dump_utils.h"
 #include "runtime/graph_scheduler/device_tensor_store.h"
-#ifdef ENABLE_DEBUGGER
 #include "debug/debugger/proto_exporter.h"
-#endif
 #include "include/backend/debug/debugger/proto_exporter.h"
 #include "debug/debugger/debugger_utils.h"
 #include "debug/debug_services.h"
@@ -523,8 +521,7 @@ void Debugger::LoadSingleAnfnode(const AnfNodePtr &anf_node, const size_t output
   bool ret =
     addr->LoadMemToHost(tensor_name, exec_order, format, int_shapes, type, 0, false, root_graph_id, false, true);
   if (!ret) {
-    MS_LOG(ERROR) << "LoadMemToHost:"
-                  << ", tensor_name:" << tensor_name << ", host_format:" << format << ".!";
+    MS_LOG(ERROR) << "LoadMemToHost:" << ", tensor_name:" << tensor_name << ", host_format:" << format << ".!";
   }
 }
 
@@ -549,8 +546,7 @@ void Debugger::LoadSingleParameterMindRT(const AnfNodePtr &node) {
   string tensor_name = node_name + ':' + "0";
   bool ret = device_addr->LoadMemToHost(tensor_name, 0, format, int_shapes, type, 0, false, root_graph_id, true, true);
   if (!ret) {
-    MS_LOG(ERROR) << "LoadMemToHost:"
-                  << ", tensor_name:" << tensor_name << ", host_format:" << format << ".!";
+    MS_LOG(ERROR) << "LoadMemToHost:" << ", tensor_name:" << tensor_name << ", host_format:" << format << ".!";
   }
 }
 

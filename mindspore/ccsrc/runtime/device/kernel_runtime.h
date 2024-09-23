@@ -25,9 +25,7 @@
 #include "include/backend/device_address.h"
 #include "ir/tensor.h"
 #include "include/common/utils/convert_utils.h"
-#ifdef ENABLE_DEBUGGER
 #include "include/backend/debug/debugger/debugger.h"
-#endif
 #include "include/backend/kernel_graph.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
@@ -45,9 +43,7 @@ using mindspore::kernel::AddressPtrList;
 using mindspore::kernel::KernelLaunchInfo;
 
 namespace mindspore {
-#ifndef ENABLE_DEBUGGER
 class Debugger;
-#endif
 namespace device {
 class BACKEND_EXPORT KernelRuntime {
  public:
@@ -64,10 +60,8 @@ class BACKEND_EXPORT KernelRuntime {
   using TbeLaunchKernelModCallBack =
     std::function<void(const AnfNodePtr &, const kernel::KernelMod *kernel_mod, std::vector<KernelTensor *> *)>;
   static void tbe_call_setter(const TbeLaunchKernelModCallBack &call) { tbe_call_ = call; }
-#ifdef ENABLE_DEBUGGER
   BACKEND_EXPORT static bool DumpDataEnabled();
   BACKEND_EXPORT static bool DumpDataEnabledIteration();
-#endif
   virtual bool LoadData(const session::KernelGraph &graph);
   virtual bool Load(const session::KernelGraph &graph, bool is_task_sink);
   virtual bool Run(const session::KernelGraph &graph, bool is_task_sink) = 0;
@@ -102,18 +96,14 @@ class BACKEND_EXPORT KernelRuntime {
   static bool UseMemScheduler();
   void SyncParameter(const session::KernelGraph &graph, const std::shared_ptr<MemScheduler> &mem_scheduler) const;
 
-#ifdef ENABLE_DEBUGGER
   // set debugger
   void SetDebugger() {
 #if !defined(_WIN32) && !defined(_WIN64)
     debugger_ = Debugger::GetInstance();
 #endif
   }
-#endif
 
-#ifndef ENABLE_SECURITY
   virtual void PreInit() {}
-#endif
   virtual uint64_t GetAvailableMemMaxSize() const { return 0; }
   virtual uint64_t GetMsUsedHbmSize() const { return 0; }
   virtual void GenKernelEvents(const session::KernelGraph &graph);
@@ -209,7 +199,7 @@ class BACKEND_EXPORT KernelRuntime {
  protected:
   uint32_t device_id_{0};
   bool pynative_mode_profiling_flag_{false};
-#if defined(ENABLE_DEBUGGER) && !defined(_WIN32) && !defined(_WIN64)
+#if !defined(_WIN32) && !defined(_WIN64)
   std::shared_ptr<Debugger> debugger_;
 #endif
   size_t communication_stream_id_{kDefaultStreamIndex};
