@@ -263,7 +263,7 @@ def connect_network_with_dataset(network, dataset_helper):
     is_dynamic = bool(network.get_inputs())
     queue_name = dataset.__transfer_dataset__.queue_name
     # In pipeline parallel, some stages have no GetNext, should not get in.
-    use_pipeline_parallel = (context.get_auto_parallel_context("pipeline_stages") > 1)
+    use_pipeline_parallel = (context.get_auto_parallel_context("pipeline_stages") > 1) or dataset_iter.sink_size == 1
     if _dynamic_sink_scenario(dataset, dataset_iter, is_dynamic) and not use_pipeline_parallel:
         dataset_types, dataset_shapes = dataset_helper.get_data_info()
         # Need to do full_batch for shapes which also do in the _DatasetIterMSLoopSink
