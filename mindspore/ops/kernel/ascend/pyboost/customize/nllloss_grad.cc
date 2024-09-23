@@ -39,7 +39,7 @@ tensor::BaseTensorPtr NLLLossGradAscendCustomize(const std::shared_ptr<OpRunner>
                           reduction, ignore_index);
 
   auto reduction_imm = static_cast<Reduction>(GetValue<int64_t>(reduction));
-  auto reduction_value = ConvertMsReductionToGe(reduction_imm);
+  auto reduction_value = AclHelper::ConvertMsReductionToGe(reduction_imm);
 
   auto ignore_index_imm = GetValue<int64_t>(ignore_index);
 

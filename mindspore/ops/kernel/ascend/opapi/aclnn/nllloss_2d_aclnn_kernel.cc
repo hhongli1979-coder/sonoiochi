@@ -26,7 +26,7 @@ namespace kernel {
 void NLLLoss2dAclnnKernelMod::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                                const std::vector<KernelTensor *> &outputs) {
   auto reduction_imm = static_cast<Reduction>(transform::ConvertKernelTensor<int64_t>(inputs[kIndex3]));
-  auto reduction = ConvertMsReductionToGe(reduction_imm);
+  auto reduction = AclHelper::ConvertMsReductionToGe(reduction_imm);
 
   auto ignore_index = transform::ConvertKernelTensor<int64_t>(inputs[kIndex4]);
 
@@ -39,7 +39,7 @@ bool NLLLoss2dAclnnKernelMod::Launch(const std::vector<KernelTensor *> &inputs,
                                      const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
   auto reduction_imm = static_cast<Reduction>(transform::ConvertKernelTensor<int64_t>(inputs[kIndex3]));
-  auto reduction = ConvertMsReductionToGe(reduction_imm);
+  auto reduction = AclHelper::ConvertMsReductionToGe(reduction_imm);
 
   auto ignore_index = transform::ConvertKernelTensor<int64_t>(inputs[kIndex4]);
 
