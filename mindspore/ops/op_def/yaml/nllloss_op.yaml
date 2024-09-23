@@ -7,6 +7,7 @@ nllloss:
             dtype: tensor
         weight:
             dtype: tensor
+            default: None
         reduction:
             dtype: int
             default: "'mean'"
