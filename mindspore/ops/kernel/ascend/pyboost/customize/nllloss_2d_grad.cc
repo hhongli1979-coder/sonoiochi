@@ -35,14 +35,7 @@ tensor::BaseTensorPtr NLLLoss2dGradAscendCustomize(
                           reduction, ignore_index);
 
   auto reduction_imm = static_cast<Reduction>(GetValue<int64_t>(reduction));
-  // transform reduction enum value to corresponding value
-  std::unordered_map<Reduction, int64_t> reduction_map = {
-    {Reduction::REDUCTION_SUM, 2}, {Reduction::MEAN, 1}, {Reduction::NONE, 0}};
-  auto iter = reduction_map.find(reduction_imm);
-  if (iter == reduction_map.end()) {
-    MS_LOG(EXCEPTION) << "For NLLLoss2dGrad, the value of reduction is invalid.";
-  }
-  auto reduction_value = iter->second;
+  auto reduction_value = ConvertMsReductionToGe(reduction_imm);
 
   auto ignore_index_imm = GetValue<int64_t>(ignore_index);
 
