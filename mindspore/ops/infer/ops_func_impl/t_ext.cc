@@ -57,7 +57,10 @@ ShapeArray TExtFuncImpl::InferShape(const PrimitivePtr &primitive, const ValuePt
   MS_EXCEPTION_IF_NULL(input_values[kIndex0]);
   const auto &x_tensor = input_values[kIndex0]->cast<tensor::BaseTensorPtr>();
   auto x_shape = x_tensor->shape();
-
+  
+  if(IsDynamic(x_shape)){
+    return {x_shape};
+  }
   auto x_rank = x_shape.size();
   ShapeVector out_shape;
   out_shape.resize(x_rank);
