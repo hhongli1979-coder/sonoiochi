@@ -1,0 +1,6 @@
+__add__:
+  op_name: add
+  prim_adapter: AddPrimAdaper
+  Ascend: aclnn
+  CPU: python
+  GPU: python

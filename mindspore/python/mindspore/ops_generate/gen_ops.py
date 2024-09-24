@@ -25,8 +25,10 @@ from gen_utils import (py_licence_str, cc_license_str, check_change_and_replace_
                        merge_files_append, safe_load_yaml, convert_dtype_str, write_file)
 from pyboost_utils import get_pyboost_name, is_pyboost_enable, AclnnUtils, get_dtypes
 import template
-from template import CppTemplate
+from template import Template
 from gen_pyboost_func import gen_pyboost_code
+from tensor_func_proto import TensorFuncProto
+from tensor_func_reg_cpp_generator import TensorFuncRegCppGenerator
 from gen_aclnn_implement import gen_aclnn_kernel
 import gen_constants as K
 
@@ -463,7 +465,7 @@ def generate_pyboost_import_header(yaml_data):
     Generate python primitive
     """
     pyboost_import_header = ''
-    import_pyboost = CppTemplate("from mindspore._c_expression import $var\n")
+    import_pyboost = Template("from mindspore._c_expression import $var\n")
     for operator_name, operator_data in yaml_data.items():
         is_pyboost = is_pyboost_enable(operator_data)
         if is_pyboost:
@@ -486,16 +488,16 @@ def _generate_class_description(class_name, func_name, input_args, init_args, fu
     # If function is an released API, refer to the function doc.
     description_str = f"""    r\"\"\"
     .. code-block::
-        
+
         prim = ops.{class_name}({', '.join(init_args)})
         out = prim({', '.join(input_args)})
-        
+
     is equivalent to
-    
+
     .. code-block::
-    
+
         ops.{func_name}({", ".join(input_args + init_args)})
-        
+
     Refer to :func:`mindspore.ops.{func_name}` for more details.
     \"\"\"
 """
@@ -813,7 +815,7 @@ namespace mindspore::ops {{"""
                                                        is_view=is_view_str)
         gen_cc_code += op_def_cc
         if is_view:
-            view_op_def = op_def_cc.replace(class_name, class_name+"View")
+            view_op_def = op_def_cc.replace(class_name, class_name + "View")
             gen_cc_code += view_op_def
 
     cc_opdef_end = f"""\n}}  // namespace mindspore::ops\n"""
@@ -1050,6 +1052,15 @@ def get_view_ops(yaml_data):
     return view_ops
 
 
+def gen_tensor_func_code(work_path, tensor_func_yaml_data):
+    func_protos = []
+    for func_name, func_data in tensor_func_yaml_data.items():
+        func_proto = TensorFuncProto.load_from_yaml(func_name, func_data)
+        func_protos.append(func_proto)
+    generator = TensorFuncRegCppGenerator()
+    generator.generate(work_path, func_protos)
+
+
 def main():
     current_path = os.path.dirname(os.path.realpath(__file__))
     work_path = os.path.join(current_path, '../../../../')
@@ -1057,6 +1068,7 @@ def main():
     # merge ops yaml
     ops_yaml_path = os.path.join(work_path, K.PY_OPS_GEN_PATH, 'ops.yaml')
     doc_yaml_path = os.path.join(work_path, K.PY_OPS_GEN_PATH, 'ops_doc.yaml')
+    tensor_func_yaml_path = os.path.join(work_path, K.PY_OPS_GEN_PATH, 'tensor_func.yaml')
 
     ops_yaml_dir_path = os.path.join(work_path, K.MS_YAML_PATH)
     infer_ops_yaml_dir_path = os.path.join(ops_yaml_dir_path, "infer")
@@ -1064,6 +1076,8 @@ def main():
     merge_files(ops_yaml_dir_path, ops_yaml_path, '*op.yaml')
     merge_files_append(infer_ops_yaml_dir_path, ops_yaml_path, '*op.yaml')
     merge_files(doc_yaml_dir_path, doc_yaml_path, '*doc.yaml')
+    tensor_func_yaml_dir_path = os.path.join(work_path, K.TENSOR_FUNC_DEF_YAML_PATH)
+    merge_files(tensor_func_yaml_dir_path, tensor_func_yaml_path, '*.yaml')
 
     # make auto_generate dir
     cc_path = os.path.join(work_path, K.MS_OP_DEF_AUTO_GENERATE_PATH)
@@ -1076,9 +1090,11 @@ def main():
     ops_yaml_str = safe_load_yaml(ops_yaml_path)
     doc_yaml_str = safe_load_yaml(doc_yaml_path)
 
+    # read tensor function def data
+    tensor_func_yaml_data = safe_load_yaml(tensor_func_yaml_path)
+
     # generate ops python files
     generate_ops_py_files(work_path, ops_yaml_str, doc_yaml_str, "gen")
-
     # generate ops c++ files
     generate_ops_cc_files(work_path, ops_yaml_str)
     # generate create prim instance helper file
@@ -1086,9 +1102,11 @@ def main():
     # get view extra ops
     extra_ops = get_view_ops(ops_yaml_str)
     # generate pyboost code
-    gen_pyboost_code(work_path, ops_yaml_str, doc_yaml_str, extra_ops)
+    gen_pyboost_code(work_path, ops_yaml_str, doc_yaml_str, tensor_func_yaml_data, extra_ops)
     # generate aclnn kernelmod register
     generate_aclnn_reg_file(work_path, ops_yaml_str)
+    # generate tensor_py func code
+    gen_tensor_func_code(work_path, tensor_func_yaml_data)
 
 
 if __name__ == "__main__":

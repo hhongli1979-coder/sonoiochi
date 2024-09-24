@@ -1,0 +1,6 @@
+__argmax__:
+  op_name: argmax_ext
+  prim_adapter: ArgMaxExtPrimAdapter
+  Ascend: aclnn
+  CPU: python
+  GPU: python
