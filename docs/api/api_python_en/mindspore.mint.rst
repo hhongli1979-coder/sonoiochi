@@ -174,6 +174,7 @@ Comparison Operations
     mindspore.mint.greater_equal
     mindspore.mint.gt
     mindspore.mint.isclose
+    mindspore.mint.allclose
     mindspore.mint.isfinite
     mindspore.mint.le
     mindspore.mint.less
