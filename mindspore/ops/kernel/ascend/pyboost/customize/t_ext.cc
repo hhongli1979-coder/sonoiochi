@@ -26,21 +26,6 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-namespace {
-ValueTuplePtr GetTransposePerm(const BaseTensorPtr &weight_tensor) {
-  const auto &shape = weight_tensor->shape();
-  int64_t size = shape.size();
-  std::vector<ValuePtr> perm(size);
-  if (size < 2) {
-    auto zero = std::make_shared<Int64Imm>(0);
-    perm[0] = MakeValue(zero);
-    return std::make_shared<ValueTuple>(perm);
-  }
-  perm[size - 1] = MakeValue(size - 2);
-  perm[size - 2] = MakeValue(size - 1);
-  return std::make_shared<ValueTuple>(perm);
-}
-}  // namespace
 tensor::BaseTensorPtr TExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor) {
   OpRunner::InferOpOutput(op, input_tensor);
   
@@ -56,11 +41,20 @@ tensor::BaseTensorPtr TExtAscendCustomize(const std::shared_ptr<OpRunner> &op, c
     PyBoostUtils::MallocOpInputs(device_context, input_tensor);
     // Malloc for output tensors
     PyBoostUtils::MallocOpOutputs(device_context, outputs);
-    
-    const auto &device_name = device_context->device_context_key_.device_name_;
-    auto transpose_op = CREATE_PYBOOST_OP(Transpose, device_name);
-    BaseTensorPtr output_tensor = transpose_op->Call(input_tensor, GetTransposePerm(input_tensor));
-    op->set_outputs({output_tensor});
+
+    auto input_rank = input_tensor->shape().size();
+    if(input_rank == 2){
+      const auto &device_name = device_context->device_context_key_.device_name_;
+      auto transpose_op = CREATE_PYBOOST_OP(Transpose, device_name);
+      std::vector<ValuePtr> perm(input_rank);
+      perm[1] = MakeValue(0);
+      perm[0] = MakeValue(1);
+      auto output_tensor = transpose_op->Call(input_tensor, std::make_shared<ValueTuple>(perm));
+      op->set_outputs({output_tensor});
+    }
+    else{
+      op->set_outputs({input_tensor});
+    }
     MS_LOG(DEBUG) << "Run device task TExt end";
   }));
   return op->output(0);
