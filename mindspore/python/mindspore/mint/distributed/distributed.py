@@ -14,7 +14,7 @@
 # ============================================================================
 """Communication management API"""
 from mindspore import log as logger
-from mindspore.communication._comm_helper import _destroy_group_helper, GlobalComm
+from mindspore.communication._comm_helper import _destroy_group_helper, GlobalComm, _get_rank_helper, _get_size_helper
 from mindspore.communication import init, release, get_group_size
 
 def init_process_group(backend="hccl",
@@ -188,7 +188,7 @@ def get_rank(group=None):
         raise TypeError("For 'get_rank', the argument 'group' must be type of string, "
                         "but got 'group' type : {}.".format(type(group)))
     try:
-        ret = _get_rank_helper(group=_get_group(group))
+        ret = _get_rank_helper(group)
     except Exception as e:
         print(e)
         ret = -1
@@ -239,7 +239,7 @@ def get_world_size(group=None):
         raise TypeError("For 'get_group_size', the argument 'group' must be type of string, "
                         "but got 'group' type : {}.".format(type(group)))
     try:
-        ret = _get_size_helper(group=_get_group(group))
+        ret = _get_size_helper(group)
     except Exception as e:
         print(e)
         ret = -1
