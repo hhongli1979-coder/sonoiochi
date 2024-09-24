@@ -84,6 +84,7 @@ size_t MemStatusManager::CalActualPeak() {
 }
 
 bool EventBase::RecordEvent(int64_t task_id_on_stream, uint32_t user_stream_id, const DeviceEventPtr &event) {
+  std::unique_lock<std::mutex> lock(event_mutex_);
   MS_EXCEPTION_IF_NULL(event);
   if (events_ == nullptr) {
     events_ = std::make_shared<std::unordered_map<uint32_t, std::shared_ptr<std::list<TaskIdOnStreamEvent>>>>();
@@ -102,6 +103,7 @@ bool EventBase::RecordEvent(int64_t task_id_on_stream, uint32_t user_stream_id, 
 }
 
 bool EventBase::WaitEvent(uint32_t task_id_on_stream, uint32_t user_stream_id) {
+  std::unique_lock<std::mutex> lock(event_mutex_);
   if (events_ == nullptr) {
     return false;
   }
@@ -125,6 +127,7 @@ bool EventBase::WaitEvent(uint32_t task_id_on_stream, uint32_t user_stream_id) {
 bool EventBase::IsEventNotUsed() { return events_ == nullptr ? true : events_->empty(); }
 
 bool EventBase::SyncAllEvents() {
+  std::unique_lock<std::mutex> lock(event_mutex_);
   if (IsEventNotUsed()) {
     return false;
   }

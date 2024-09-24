@@ -28,6 +28,7 @@
 #include <vector>
 #include <string>
 #include <tuple>
+#include <mutex>
 
 #include "include/backend/visible.h"
 #include "include/common/utils/stream_util.h"
@@ -241,6 +242,7 @@ struct EventBase {
 
   // Parameter: user_stream_id, list of <task_id_on_stream, event>.
   std::shared_ptr<std::unordered_map<uint32_t, std::shared_ptr<std::list<TaskIdOnStreamEvent>>>> events_{nullptr};
+  std::mutex event_mutex_;
 };
 
 struct DynamicMemBuf : public EventBase {
