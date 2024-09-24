@@ -26,15 +26,13 @@ class TensorFuncProto:
                  op_proto,
                  ascend, gpu, cpu):
         self.func_name = func_name
-        # self.op_name = op_name
-        # self.class_name = class_name
         self.op_proto = op_proto
         self.ascend = ascend
         self.gpu = gpu
         self.cpu = cpu
 
 
-def load_func_protos_from_yaml(tensor_func_yaml_data, op_protos: list[OpProto]) -> dict[str, list[TensorFuncProto]]:
+def load_func_protos_from_yaml(tensor_func_yaml_data, op_protos):
     op_protos_dict = {}
     for op_proto in op_protos:
         op_protos_dict[op_proto.op_name] = op_proto

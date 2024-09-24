@@ -19,7 +19,7 @@ class LiteOpsHGenerator(BaseGenerator):
                                                         "  void set_${arg_name}(const ${dtype} &${arg_name});\n"
                                                         "  ${dtype} get_${arg_name}() const;")
 
-    def generate(self, work_path, op_protos: list[OpProto]):
+    def generate(self, work_path, op_protos):
         """
         :param work_path:
         :param op_protos:
@@ -57,7 +57,7 @@ class LiteOpsCcGenerator(BaseGenerator):
         self.register_primitive_c_template = template.Template("REGISTER_PRIMITIVE_C(kName${op_name}, ${op_name});\n"
                                                                "MIND_API_OPERATOR_IMPL(${op_name}, BaseOperator);\n\n")
 
-    def generate(self, work_path, op_protos: list[OpProto]):
+    def generate(self, work_path, op_protos):
         """
         :param work_path:
         :param op_protos:

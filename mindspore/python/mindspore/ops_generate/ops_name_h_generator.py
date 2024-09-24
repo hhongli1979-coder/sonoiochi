@@ -16,7 +16,7 @@ class OpsNameHGenerator(BaseGenerator):
         self.op_name_op_def_template = template.Template(K.OP_NAME_OP_DEF)
         self.op_def_body_template = template.Template("""constexpr auto kName${k_name_op} = "${k_name_op}";\n""")
 
-    def generate(self, work_path, op_protos: list[OpProto]):
+    def generate(self, work_path, op_protos):
         """
         :param work_path:
         :param op_protos:

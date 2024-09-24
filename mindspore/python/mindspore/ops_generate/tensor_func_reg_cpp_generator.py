@@ -41,30 +41,48 @@ class TensorFuncRegCppGenerator(BaseGenerator):
         self.TENSOR_FUNC_HEADER_BODY = template.TENSOR_FUNC_HEADER_BODY
         self.TENSOR_FUNC_CALL_BODY = template.TENSOR_FUNC_CALL_BODY
         self.TENSOR_FUNC_OVERLOAD_CALL_BODY_REG = template.TENSOR_FUNC_OVERLOAD_CALL_BODY_REG
+        self.func_signatures_template = Template(
+            'static mindspore::pynative::PythonArgParser parser({\n'
+            '  ${signatures}});')
+        self.signature_template = Template("\"$func_name(${args})\"")
+        self.func_dispatch_template = Template(
+            'switch (sig.index_){\n'
+            '  ${dispatch}\n'
+            '}\n')
+        self.dispatch_case_template = Template(
+            'case ${index}: {\n'
+            '  ${dispatch_func_name}\n'
+            '}\n'
+        )
+        self.dispatch_func = Template(
+            'return ToPython(Tensor${class_name}Register::GetOp()(args));'
+        )
 
-    def generate(self, work_path, func_protos_data: dict[str, list[TensorFuncProto]], op_protos):
+    def generate(self, work_path, func_protos_data):
         func_header_body_str = ''
         func_call_body_str = ''
         func_def_body_str = ''
         for func_name, func_protos in func_protos_data.items():
+            func_signatures_str = self._generate_func_signatures_str(func_protos)
             if len(func_protos) == 1:
                 func_proto = func_protos[0]
                 class_name = func_proto.op_proto.op_class.name
                 func_header_body_str += self.TENSOR_FUNC_HEADER_BODY.replace(
                     class_name=class_name)
                 func_call_body_str += self.TENSOR_FUNC_CALL_BODY.replace(
-                    class_name=class_name)
+                    class_name=class_name, func_signatures=func_signatures_str)
                 func_def_body_str += self.func_def_reg.replace(func_name=func_proto.func_name,
                                                                class_name=class_name)
             else:
-                func_header_body_str += self.TENSOR_FUNC_HEADER_BODY.replace(
-                    class_name=func_name.capitalize())
+                func_header_body_str += self._generate_registers_str(func_protos)
                 func_def_body_str += self.func_def_reg.replace(func_name=func_name,
                                                                class_name=func_name.capitalize())
+                dispatch_str = self._generate_dispatch_str(func_protos)
                 # Process overload cases
-                func_call_body_str += self._get_overload_func_call_body(func_name, func_protos)
-                func_call_body_str += self.TENSOR_FUNC_CALL_BODY.replace(
-                    class_name=func_name.capitalize())
+                # func_call_body_str += self._get_overload_func_call_body(func_name, func_protos)
+                func_call_body_str += self.TENSOR_FUNC_OVERLOAD_CALL_BODY_REG.replace(
+                    class_name=func_name.capitalize(), func_signatures=func_signatures_str,
+                    dispatch_body=dispatch_str)
 
         func_cc_reg = self.TENSOR_FUNC_CC_REG.replace(func_call_body=func_call_body_str,
                                                       func_def_body=func_def_body_str)
@@ -72,27 +90,18 @@ class TensorFuncRegCppGenerator(BaseGenerator):
         save_file(os.path.join(work_path, K.TENSOR_FUNC_REGISTER_PATH), "tensor_func_reg.h", func_header_reg)
         save_file(os.path.join(work_path, K.TENSOR_FUNC_REGISTER_PATH), "tensor_func_reg.cc", func_cc_reg)
 
-    def _get_overload_func_call_body(self, func_name, func_protos):
-        self.func_signatures_template = Template(
-            'static PythonArgParser parser({\n'
-            '  ${signatures}});')
-        self.signature_template = Template("\"$func_name(${args})\"")
+    def _generate_func_signatures_str(self, func_protos) -> str:
+        sig_str = ''
+        first_sig = True
+        for tensor_proto in func_protos:
+            op_proto = tensor_proto.op_proto
+            if not first_sig:
+                sig_str += ',\n'
+            first_sig = False
+            sig_str += self._generate_single_signature_str(op_proto)
+        return self.func_signatures_template.replace(signatures=sig_str)
 
-        self.func_dispatch_template = Template(
-            'switch (converter.index_){\n'
-            '  ${dispatch}\n'
-            '}\n')
-
-        self.dispatch_case_template = Template(
-            'case ${index}: {\n'
-            '  MS_LOG(INFO) << "Call Tensor${class_name}";'
-            '  return ToPython(Tensor${class_name}Register::GetOp()(args));'
-            '  break;}'
-        )
-        op_protos = [func_proto.op_proto for func_proto in func_protos]
-        overload_args = [op_proto.op_args for op_proto in func_protos]
-
-    def _generate_func_signature_str(self, op_proto: OpProto) -> str:
+    def _generate_single_signature_str(self, op_proto: OpProto) -> str:
         args_str = ''
         first_arg = True
         for index, arg in enumerate(op_proto.op_args):
@@ -108,15 +117,26 @@ class TensorFuncRegCppGenerator(BaseGenerator):
                 single_arg += '='
                 single_arg += arg_default
             args_str += single_arg
-        sig_str = self.signature_template.replace(func_name=op_proto.op_name, args=args_str)
-        return self.func_signatures_template.replace(signatures=sig_str)
+        return self.signature_template.replace(func_name=op_proto.op_class.name, args=args_str)
 
-    def _generate_dispatch_str(self, op_proto: OpProto) -> str:
-        index_num = '0'
-        func_name = op_proto.op_class.name + 'Dispatcher'
-        args_str = ''
-        for index, arg in enumerate(op_proto.op_args):
-            args_str += f"{arg.arg_name}, "
-        dispatch_str = self.dispatch_case_template.replace(index=index_num,
-                                                           class_name=op_proto.op_class.name)
+    def _generate_dispatch_str(self, func_protos) -> str:
+        index_num = 0
+        dispatch_str = ''
+        for tensor_proto in func_protos:
+            op_proto = tensor_proto.op_proto
+            func_name = self.dispatch_func.replace(class_name=op_proto.op_class.name)
+            dispatch_single_str = self.dispatch_case_template.replace(index=index_num,
+                                                                      dispatch_func_name=func_name)
+            dispatch_str += dispatch_single_str
+            index_num += 1
         return self.func_dispatch_template.replace(dispatch=dispatch_str)
+
+    def _generate_registers_str(self, func_protos) -> str:
+        registers_str = ''
+        for tensor_proto in func_protos:
+            op_proto = tensor_proto.op_proto
+            registers_str += self.TENSOR_FUNC_HEADER_BODY.replace(class_name=op_proto.op_class.name)
+        return registers_str
+
+    def _get_overload_func_call_body(self) -> str:
+        pass

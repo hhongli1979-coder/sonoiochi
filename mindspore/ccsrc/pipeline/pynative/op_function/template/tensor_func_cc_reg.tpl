@@ -15,7 +15,7 @@
  */
 
 #include "pybind_api/ir/tensor_func_reg.h"
-
+#include "pipeline/pynative/op_function/converter.h"
 #include <memory>
 
 namespace mindspore {

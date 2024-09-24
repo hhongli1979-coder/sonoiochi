@@ -16,7 +16,7 @@ class OpPrimPyGenerator(BaseGenerator):
     def __init__(self):
         self.op_prim_class_define_template = template.OP_PRIM_CLASS_DEFINE_TEMPLATE
 
-    def generate(self, work_path, op_protos: list[OpProto], doc_dict, file_pre):
+    def generate(self, work_path, op_protos, doc_dict, file_pre):
         """
         :param work_path:
         :param op_protos:
@@ -68,7 +68,7 @@ class OpPrimPyGenerator(BaseGenerator):
         file_name = f"{file_pre}_ops_prim.py"
         gen_utils.save_file(save_path, file_name, res_str)
 
-    def generate_pyboost_import_header(self, op_protos: list[OpProto]) -> str:
+    def generate_pyboost_import_header(self, op_protos) -> str:
         """
         Generate python primitive
         """

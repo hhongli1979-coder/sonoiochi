@@ -1,5 +1,9 @@
-py::object Tensor${class_name}(const py::args &args) {
+py::object Tensor${class_name}(const py::args &py_args, const py::kwargs &py_kwargs) {
   MS_LOG(INFO) << "Call Tensor${class_name}";
-  return ToPython(Tensor${class_name}Register::GetOp()(args));
+  ${func_signatures}
+  py::list args; 
+  auto sig = parser.parse(py_args, py_kwargs, args);
+  ${dispatch_body}
+  MS_LOG(EXCEPTION) << "Failed to invoke the method. Check the input parameters.";
 }
 
