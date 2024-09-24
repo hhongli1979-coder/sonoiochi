@@ -47,8 +47,8 @@ tensor::BaseTensorPtr TExtAscendCustomize(const std::shared_ptr<OpRunner> &op, c
       const auto &device_name = device_context->device_context_key_.device_name_;
       auto transpose_op = CREATE_PYBOOST_OP(Transpose, device_name);
       std::vector<ValuePtr> perm(input_rank);
-      perm[1] = MakeValue(0);
-      perm[0] = MakeValue(1);
+      perm[1] = MakeValue(static_cast<int64_t>(0));
+      perm[0] = MakeValue(static_cast<int64_t>(1));
       auto output_tensor = transpose_op->Call(input_tensor, std::make_shared<ValueTuple>(perm));
       op->set_outputs({output_tensor});
     }
