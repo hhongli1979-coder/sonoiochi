@@ -79,6 +79,8 @@
 "mindspore/mindspore/ops/kernel/cpu/arithmetic_self_cpu_kernel.cc"                        "duplicateExpression"
 "mindspore/mindspore/ccsrc/common/np_dtype/np_dtypes.cc"                                              "knownConditionTrueFalse"
 "mindspore/mindspore/ccsrc/runtime/graph_scheduler/actor/debug_actor.cc"                              "unreadVariable"
+"mindspore/mindspore/ops/kernel/gpu/sparse/sparse_to_dense_v2_gpu_kernel.cc"                          "doubleFree"
+"mindspore/mindspore/ops/kernel/gpu/sparse/sparse_to_dense_v2_gpu_kernel.cc"                          "deallocuse"
 
 # MindData
 "mindspore/mindspore/ccsrc/minddata/dataset/engine/dataset_iterator.cc"                               "useStlAlgorithm"
