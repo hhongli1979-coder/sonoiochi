@@ -546,15 +546,16 @@ const size_t DynamicMemPoolBestFit::FreeIdleMemsByEagerFree() {
 }
 
 void DynamicMemPoolBestFit::DefragMemory() {
-  MS_LOG(DEBUG) << "Start defrag memory.";
+  MS_LOG(ERROR) << "Start defrag memory.";
 #ifdef __APPLE__
   std::lock_guard<SpinLock> spin_lock(spin_lock_);
 #else
   std::lock_guard<std::mutex> locker(mutex_);
 #endif
+  DumpDynamicMemPoolDebugInfo();
 
-  // eager free count initialize with 0, and increase by initializing persistent pool and common pool.
-  if (eager_free_count_ <= 2L) {
+    // eager free count initialize with 0, and increase by initializing persistent pool and common pool.
+    if (eager_free_count_ <= 2L) {
     MS_LOG(DEBUG) << "Exit defrag memory since eager free count is 0.";
     return;
   }
@@ -1020,7 +1021,7 @@ void DynamicMemPoolBestFit::DumpDynamicMemPoolDebugInfo() {
     const auto &stream_ids = mem_mng->GetStreamIds();
     // Dump all the idle memory buf info.
     size_t total_idle_mem_in_mem_mng = 0;
-    MS_LOG(WARNING) << mem_type << " all idle_mem_bufs info: counts[" << stream_ids.size() << "].";
+    MS_LOG(ERROR) << mem_type << " all idle_mem_bufs info: counts[" << stream_ids.size() << "].";
     for (const auto &stream_id : stream_ids) {
       auto key = std::make_pair(stream_id, DynamicMemBufStatus::kMemBufIdle);
       const auto &&iter = mem_mng->mem_bufs_.find(key);
@@ -1028,19 +1029,19 @@ void DynamicMemPoolBestFit::DumpDynamicMemPoolDebugInfo() {
         continue;
       }
       const auto &mem_buf_map = iter->second;
-      MS_LOG(WARNING) << "  stream id : " << stream_id << ", idle mem buf info : count[]" << mem_buf_map.size() << "].";
+      MS_LOG(ERROR) << "  stream id : " << stream_id << ", idle mem buf info : count[]" << mem_buf_map.size() << "].";
       for (auto &&idle_iter = mem_buf_map.begin(); idle_iter != mem_buf_map.end(); idle_iter++) {
         auto &mem_buf = idle_iter->second;
         MS_EXCEPTION_IF_NULL(mem_buf);
         total_idle_mem_in_mem_mng += mem_buf->size_;
-        MS_LOG(INFO) << " Idle mem_buf info: size[" << mem_buf->size_ << "] address[" << mem_buf->device_addr_
-                     << "] status[" << kBufStatusString.at(mem_buf->status_) << "] stream id[" << mem_buf->stream_id_
-                     << "].";
+        MS_LOG(ERROR) << " Idle mem_buf info: size[" << mem_buf->size_ << "] address[" << mem_buf->device_addr_
+                      << "] status[" << kBufStatusString.at(mem_buf->status_) << "] stream id[" << mem_buf->stream_id_
+                      << "].";
       }
     }
     // Dump all the eager free memory buf info.
     size_t total_eager_free_mem_in_mem_mng = 0;
-    MS_LOG(WARNING) << mem_type << " all eager free mem_buf info: counts[" << stream_ids.size() << "].";
+    MS_LOG(ERROR) << mem_type << " all eager free mem_buf info: counts[" << stream_ids.size() << "].";
     for (const auto &stream_id : stream_ids) {
       auto key = std::make_pair(stream_id, DynamicMemBufStatus::kMemBufEagerFree);
       const auto &&iter = mem_mng->mem_bufs_.find(key);
@@ -1048,22 +1049,22 @@ void DynamicMemPoolBestFit::DumpDynamicMemPoolDebugInfo() {
         continue;
       }
       const auto &mem_buf_map = iter->second;
-      MS_LOG(WARNING) << "  stream id : " << stream_id << ", eager free mem buf info : count[]" << mem_buf_map.size()
-                      << "].";
+      MS_LOG(ERROR) << "  stream id : " << stream_id << ", eager free mem buf info : count[]" << mem_buf_map.size()
+                    << "].";
       for (auto &&idle_iter = mem_buf_map.begin(); idle_iter != mem_buf_map.end(); idle_iter++) {
         auto &mem_buf = idle_iter->second;
         MS_EXCEPTION_IF_NULL(mem_buf);
         total_eager_free_mem_in_mem_mng += mem_buf->size_;
-        MS_LOG(INFO) << " Eager free mem_buf info: size[" << mem_buf->size_ << "] address[" << mem_buf->device_addr_
-                     << "] status[" << kBufStatusString.at(mem_buf->status_) << "] stream id[" << mem_buf->stream_id_
-                     << "].";
+        MS_LOG(ERROR) << " Eager free mem_buf info: size[" << mem_buf->size_ << "] address[" << mem_buf->device_addr_
+                      << "] status[" << kBufStatusString.at(mem_buf->status_) << "] stream id[" << mem_buf->stream_id_
+                      << "].";
       }
     }
     // Dump the memory statistical info.
-    MS_LOG(WARNING) << mem_type << " total allocated memory[" << device_state.total_mem_size_ << "], used memory["
-                    << device_state.total_used_mem_size_ << "], used by event memory["
-                    << device_state.total_used_by_event_mem_size_ << "], idle memory["
-                    << device_state.total_idle_mem_size_ << "].";
+    MS_LOG(ERROR) << mem_type << " total allocated memory[" << device_state.total_mem_size_ << "], used memory["
+                  << device_state.total_used_mem_size_ << "], used by event memory["
+                  << device_state.total_used_by_event_mem_size_ << "], idle memory["
+                  << device_state.total_idle_mem_size_ << "].";
     if (device_state.total_idle_mem_size_ != total_idle_mem_in_mem_mng) {
       MS_LOG(ERROR) << "Check error: the idle memory in the mem_block is not equal the global idle memory.";
     }
@@ -1083,10 +1084,10 @@ void DynamicMemPoolBestFit::DumpDynamicMemPoolDebugInfo() {
     }
   };
 
-  MS_LOG(WARNING) << "Start dump dynamic memory pool debug info.";
+  MS_LOG(ERROR) << "Start dump dynamic memory pool debug info.";
   fn(common_mem_, std::string(kCommonMem));
   fn(persistent_mem_, std::string(kPersistentParamMem));
-  MS_LOG(WARNING) << "Finish dump dynamic memory pool debug info.";
+  MS_LOG(ERROR) << "Finish dump dynamic memory pool debug info.";
 }
 
 // Element in vector : memory_stream_id, address
