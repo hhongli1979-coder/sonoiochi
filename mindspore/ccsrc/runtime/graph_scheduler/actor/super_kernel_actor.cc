@@ -115,6 +115,12 @@ void SuperKernelActor::Init() {
     data->data_ = device_address.get();
   }
 
+  if (enable_kbk_sub_graph_execute_) {
+    // 1. Don't cache DeviceAddress of Parameter node into node_device_tensors_ on PyNative mode.
+    // 2. Ignore the operator of SuperKernelActor for O2(GE) mode.
+    return;
+  }
+
   const auto &output_with_indexs = common::AnfAlgo::GetAllOutputWithIndex(graph_->output());
   for (const auto &origin_output_with_index : output_with_indexs) {
     const auto &output_with_index = common::AnfAlgo::FetchRealNodeSkipMonadControl(origin_output_with_index);
@@ -267,14 +273,8 @@ void SuperKernelActor::Run(OpContext<DeviceTensor> *const context) {
     already_fetch_persistent_device_tensor_ = IsTwoPhaseInfer();
   }
 
-  if (device::tracker::MemTrackerManager::GetInstance().IsEnabled()) {
-    for (auto &device_addr : input_device_tensors_) {
-      if (device_addr == nullptr || !device_addr->IsPtrValid()) {
-        continue;
-      }
-      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(UseMemBlock, GetAID().Name(), device_addr->GetPtr());
-    }
-  }
+  TrackInputMemory();
+
   if (memory_alloc_list_.size() > 0) {
     for (auto &device_tensor : memory_alloc_list_) {
       MS_EXCEPTION_IF_NULL(device_tensor);
@@ -326,8 +326,10 @@ void SuperKernelActor::CorrectRefCount(size_t input_index, DeviceTensor *device_
 
   const auto &input_use_cnt = input_params_use_cnt_.at(input_index);
   if (input_use_cnt == 0) {
-    // No user for this input in graph.
-    MemoryManagerActor::GetInstance()->FreeMemoryByRefCount(device_tensor, device_contexts_[0], GetAID().Name());
+    if (device_tensor->original_ref_count() != SIZE_MAX) {
+      // No user for this input in graph.
+      MemoryManagerActor::GetInstance()->FreeMemoryByRefCount(device_tensor, device_contexts_[0], GetAID().Name());
+    }
     return;
   }
 
@@ -485,7 +487,8 @@ bool SuperKernelActor::CopyHeterogeneousOutput(OpContext<DeviceTensor> *const co
         << kernel_actor->kernel_->fullname_with_scope();
     }
     std::vector<DeviceTensor *> mem_alloc_list = {dest_device_address};
-    MemoryManagerActor::GetInstance()->AllocateMemory(&mem_alloc_list, dest_device_context, context, GetAID());
+    MemoryManagerActor::GetInstance()->AllocateMemory(&mem_alloc_list, dest_device_context, context,
+                                                      kernel_actor->GetAID());
     if (IsRunningFailed(context)) {
       // Maybe allocate memory failed, early stop to run graph.
       return false;
@@ -532,6 +535,10 @@ bool SuperKernelActor::LaunchAllKernels(OpContext<DeviceTensor> *const context) 
       continue;
     }
     const auto &kernel = kernel_actor->kernel();
+    if (device::tracker::MemTrackerManager::GetInstance().IsEnabled()) {
+      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, kernel_actor->GetAID().Name(),
+                                                     kernel->fullname_with_scope(), kernel->func_graph()->ToString());
+    }
     // 1. Prepare input data for kernel
     const auto &iter = kernel_input_to_graph_input_indices_.find(kernel.get());
     if (iter != kernel_input_to_graph_input_indices_.end()) {
@@ -990,7 +997,7 @@ void SuperKernelActor::BuildKernelActors() {
     }
 
     KernelActorPtr kernel_actor = std::make_shared<KernelActor>(
-      kernel->fullname_with_scope(), kernel, real_device_context, memory_manager_aid_, debug_aid_, recorder_aid_,
+      GenerateActorIdByKernel(kernel), kernel, real_device_context, memory_manager_aid_, debug_aid_, recorder_aid_,
       GraphExecutionStrategy::kPipeline, ref_input_indexes, ref_output_indexes);
     MS_EXCEPTION_IF_NULL(kernel_actor);
     kernel_actors_[i] = kernel_actor;
@@ -1259,6 +1266,19 @@ void SuperKernelActor::LinkKernelActorByDeviceType(const CNodePtr &kernel, size_
   UpdateRefCount(input_copy_device_address.get(), false);
   kernel_actor->SetInputDeviceTensor(input_copy_device_address.get(), input_index);
   kernel_actor->memory_free_list_[input_index] = input_copy_device_address.get();
+}
+
+void SuperKernelActor::TrackInputMemory() {
+  if (!device::tracker::MemTrackerManager::GetInstance().IsEnabled()) {
+    return;
+  }
+
+  for (auto &device_addr : input_device_tensors_) {
+    if (device_addr == nullptr || !device_addr->IsPtrValid()) {
+      continue;
+    }
+    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(UseMemBlock, GetAID().Name(), device_addr->GetPtr());
+  }
 }
 }  // namespace runtime
 }  // namespace mindspore

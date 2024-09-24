@@ -44,12 +44,11 @@ from mindspore.profiler.parser.integrator import Integrator, DeviceTarget
 from mindspore.profiler.parser.ascend_analysis.function_event import CANNEvent
 from mindspore.profiler.parser.cpu_gpu_timeline_generator import GpuTimelineGenerator, CpuTimelineGenerator
 from mindspore.profiler.parser.ascend_timeline_generator import AscendTimelineGenerator
-from mindspore.profiler.parser.memory_usage_parser import MemoryUsageParser
 from mindspore.profiler.parser.minddata_parser import MinddataParser
 from mindspore.profiler.parser.minddata_analyzer import MinddataProfilingAnalyzer
 from mindspore.profiler.parser.minddata_pipeline_parser import \
     MinddataPipelineParser
-from mindspore.profiler.parser.step_trace_parser import GpuStepTraceParser, AscendStepTraceParser
+from mindspore.profiler.parser.step_trace_parser import GpuStepTraceParser
 from mindspore.profiler.parser.profiler_info import ProfilerInfo
 from mindspore.common.api import _pynative_executor
 from mindspore.profiler.parser.ascend_msprof_exporter import AscendMsprofExporter
@@ -161,6 +160,7 @@ def _calculate_dataset_item(row, execution_time_map, ts_map):
     else:
         logger.warning("Can not map the start time for item: %s.", row)
 
+
 def _ascend_graph_msprof_generator(mindstudio_profiler_output, model_iteration_dict):
     """Executing the msprof export mode."""
     try:
@@ -237,6 +237,7 @@ class Profiler:
             - 4: ResourceConflictRatio contains vec_bankgroup/bank/resc_cflt_ratio etc.
             - 5: MemoryUB contains ub_read/write_bw_mte, ub_read/write_bw_vector, ub\_/write_bw_scalar etc.
             - 6: L2Cache contains write_cache_hit, write_cache_miss_allocate, r0_read_cache_hit, r1_read_cache_hit etc.
+              This function only support Atlas A2 training series products.
 
         l2_cache (bool, optional): (Ascend only) Whether to collect l2 cache data, collect when True.
             Default: ``False`` .
@@ -268,9 +269,16 @@ class Profiler:
             directory are retained to save disk space.
             Default value: ``True`` .
         with_stack (bool, optional): (Ascend) Whether to collect frame host call stack data on the Python side. This
-            data is presented in the form of a flame graph in the timeline. When using this parameter, the parameter
-            op_time must be set to True. Default value: ``False`` .
-
+            data is presented in the form of a flame graph in the timeline. When using this parameter, the op_time and
+            profile_framework parameters must be enabled. Default value: ``False`` .
+        analyse_only (bool, optional): (Ascend/GPU) Whether to parse only performance data and not collect performance
+            data. This parameter is experimental parameter and does not need to be set by the user.
+            Default value: ``False`` .
+        rank_id (int, optional): (Ascend/GPU) Set the rank id during parsing. This parameter is
+            experimental parameter and does not need to be set by the user. Default value: ``0`` .
+        env_enable (bool, optional): (Ascend/GPU) Whether to enable the collection of environment variables.
+            This parameter is experimental parameter and does not need to be set by the user.
+            Default value: ``False`` .
     Raises:
         RuntimeError: When the version of CANN does not match the version of MindSpore,
             MindSpore cannot parse the generated ascend_job_id directory structure.
@@ -751,6 +759,10 @@ class Profiler:
         ProfilerInfo.set_profiling_start_time(time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()))
         ProfilerInfo.set_system_cnt(c_expression.get_clock_syscnt())
         ProfilerInfo.set_system_time(int(c_expression.get_clock_time())) # ns
+        if context.get_context("mode") == context.GRAPH_MODE:
+            jit_config = context.get_jit_config()
+            jit_level = jit_config.get("jit_level", "")
+            ProfilerInfo.set_jit_level(jit_level)
         if self._profile_framework:
             _framework_profiler_enable_mi()
 
@@ -1317,7 +1329,7 @@ class Profiler:
         finally:
             pass
 
-    def _ascend_graph_memory_analyse(self, points):
+    def _ascend_graph_memory_analyse(self):
         """Analyse memory usage info."""
         if not self._profile_memory:
             return
@@ -1326,7 +1338,7 @@ class Profiler:
                            "PyNative mode currently.")
         try:
             logger.info("Profiling: analyzing the memory usage info.")
-            self._analyse_memory_usage(points)
+            self._analyse_memory_usage()
         except (ProfilerIOException, ProfilerFileNotFoundException, ProfilerRawFileException) as err:
             logger.warning(err.message)
         finally:
@@ -1500,7 +1512,7 @@ class Profiler:
             launch_ops = self._get_kernel_op_map(op_summary, kernels)
             self._ascend_op_analyse(op_summary, op_statistic, self._dynamic_status, launch_ops)
             graph_ids = np.unique(op_summary['Model ID']).tolist()
-            points = self._ascend_fpbp_analyse(op_summary, steptrace)
+            self._ascend_fpbp_analyse(op_summary, steptrace)
             if len(graph_ids) == 1:
                 self._ascend_step_trace_analyse(steptrace)
             else:
@@ -1508,7 +1520,7 @@ class Profiler:
             if self._dynamic_status:
                 self._ascend_dynamic_net_analyse(op_summary)
             self._ascend_flops_analyse(op_summary, launch_ops)
-            self._ascend_graph_memory_analyse(points)
+            self._ascend_graph_memory_analyse()
             self._ascend_ms_analyze(mindstudio_profiler_output)
             self._ascend_graph_hccl_analyse(mindstudio_profiler_output, steptrace)
             self._minddata_aicpu_analyse(self._output_path, job_id)
@@ -1625,15 +1637,13 @@ class Profiler:
             raise RuntimeError("Currently, the CPU platform does not support Pynative mode to collect performance "
                                "data.")
 
-    def _analyse_step_trace(self, source_path=None, framework_parser=None, is_training_mode_flag=True,
-                            is_gpu_kernel_async_launch_flag=False):
+    def _analyse_step_trace(self, is_training_mode_flag=True, is_gpu_kernel_async_launch_flag=False):
         """
         Analyse step trace data and save the result.
 
         Args:
-            source_path (str): The directory that contains the step trace original data.
-            framework_parser (FrameworkParser): The framework parse instance.
             is_training_mode_flag (bool): Whether in training mode or not.
+            is_gpu_kernel_async_launch_flag (bool): Whether gpu kernel launches are asynchronous
         """
         logger.info("Begin to parse step trace.")
         # construct output path
@@ -1664,30 +1674,6 @@ class Profiler:
                 logger.info("Finish saving the intermediate result: %s", step_trace_intermediate_file_path)
                 logger.info("The point info is: %s", point_info)
 
-                return point_info, is_training_mode_flag
-            return {}, is_training_mode_flag
-
-        # whether keep the first step
-        skip_first_step_flag = framework_parser.check_op_name(INIT_OP_NAME)
-        # recognize inference or training mode
-        is_training_mode_flag = framework_parser.check_op_name("Gradients")
-        # parser the step trace files and save the result to disk
-        source_path = validate_and_normalize_path(source_path)
-        parser = AscendStepTraceParser(input_dir=source_path,
-                                       output_file_path=step_trace_intermediate_file_path,
-                                       skip_first_step=skip_first_step_flag,
-                                       is_training_mode=is_training_mode_flag)
-        parser.set_task_id_op_name_dict(framework_parser.to_task_id_full_op_name_dict())
-        parser.parse_and_save()
-        point_info = parser.record_point_info(point_info_file_path)
-
-        # print parser result
-        parser.show()
-        logger.info("Finish saving the intermediate result: %s", step_trace_intermediate_file_path)
-        logger.info("The point info is: %s", point_info)
-
-        return point_info, is_training_mode_flag
-
     def _generate_timeline(self, reduce_op_type):
         """Used for gpu, generate timeline info, write to json format file."""
         try:
@@ -1703,13 +1689,10 @@ class Profiler:
             logger.warning('Fail to write timeline data: %s', err)
             raise RuntimeError('Fail to write timeline data.') from err
 
-    def _analyse_memory_usage(self, points):
+    def _analyse_memory_usage(self):
         """Analyse memory usage data."""
         integrator = Integrator(self._output_path, self._rank_id)
-        aicore_detail_data = integrator.get_aicore_detail_data()
-        memory_parser = MemoryUsageParser(self._output_path, self._rank_id, pretty=self._pretty_json)
-        memory_parser.init_memory_usage_info(aicore_detail_data, points)
-        memory_parser.write_memory_files()
+        integrator.get_aicore_detail_data()
 
     def _get_profiling_job_id(self, offline_path):
         """Get profiling job id, which was generated by ada service.
@@ -1863,6 +1846,10 @@ class Profiler:
                 self._output_path = validate_and_normalize_path(output_path)
         else:
             output_path = kwargs.pop("output_path")
+            if not isinstance(output_path, str):
+                logger.warning(
+                    f"The output_path must be a string, but got type {type(output_path)}, it will be set to 'data'.")
+                output_path = "data"
             self._output_path = validate_and_normalize_path(output_path)
 
         self._output_path = os.path.join(self._output_path, "profiler")

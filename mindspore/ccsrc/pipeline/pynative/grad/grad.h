@@ -99,6 +99,7 @@ class ME_EXPORT GradExecutor {
   py::object RunGradGraph();
   CNodePtr ConstructForwardGraph(const FrontendOpRunInfoPtr &op_run_info) const;
   void RecordForwardGraph(const FrontendOpRunInfoPtr &op_run_info) const;
+  void RecordCustomBprop(const autograd::CustomContext &context) const;
   void RecordForwardGraphForInput(const ValuePtr &value, const string &input_id,
                                   const abstract::AbstractBasePtr &param_abs);
   void RecordNestedGraph(const FuncGraphPtr &first_grad_fg, const GraphInfoPtr &inner_graph_info,
@@ -115,6 +116,7 @@ class ME_EXPORT GradExecutor {
                                         const py::args &args);
   bool ReplacePipelineTopCellForwardOutput();
   void ProcessOpGradInfo(const FrontendOpRunInfoPtr &op_run_info) const;
+  void CallCustomBprop(const py::object &obj, const py::object out, const py::args &args);
   AnfNodePtr GetInput(const ValuePtr &v, const string &obj_id) const;
   AnfNodePtr GetParamInput(const ValuePtr &v, const std::string &id) const;
   void ClearRes();
@@ -142,6 +144,7 @@ class ME_EXPORT GradExecutor {
   inline void set_forward_use_dynamic_shape_process(bool forward_use_dynamic_shape_process) {
     forward_use_dynamic_shape_process_ = forward_use_dynamic_shape_process;
   }
+  inline bool config_no_graph() const { return config_no_graph_; }
   const std::string &hook_cell_id() { return hook_cell_id_; }
   inline void set_hook_cell_id(const std::string &hook_cell_id) { hook_cell_id_ = hook_cell_id; }
 
@@ -234,7 +237,7 @@ class ME_EXPORT GradExecutor {
   bool is_run_recompute_{false};
   bool save_graphs_{false};
   bool forward_use_dynamic_shape_process_{false};
-
+  bool config_no_graph_{true};
   // Cell which register hook
   std::string hook_cell_id_;
 

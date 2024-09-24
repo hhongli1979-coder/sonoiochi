@@ -30,13 +30,8 @@
 #include "runtime/collective/collective_comm_lib_loader.h"
 #include "runtime/collective/communication_group.h"
 #include "plugin/device/ascend/hal/hardware/multi_ascend_communication_group.h"
-#include "plugin/device/ascend/hal/hardware/ascend_communication_group.h"
-#ifdef ENABLE_INTERNAL_KERNELS
-#include "plugin/device/ascend/hal/hardware/lowlatency_communication_group.h"
-#endif
 #include "plugin/device/ascend/hal/hardware/ascend_collective_comm_lib.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
-#include "include/backend/distributed/collective/collective_manager.h"
 #include "utils/dlopen_macro.h"
 
 #ifndef EXPORT_WRAPPER
@@ -56,6 +51,8 @@ class EXPORT_WRAPPER MultiAscendCollectiveCommLib : public CollectiveCommunicati
   }
 
   bool isGroupWithinLocalMachine(const std::vector<uint32_t> &group_ranks);
+
+  bool InitializeWatchDog(uint32_t global_rank_id, uint32_t global_rank_size, uint32_t local_rank_id) override;
 
   bool Initialize(uint32_t global_rank, uint32_t global_rank_size, uint32_t local_rank_id) override;
 
@@ -81,6 +78,8 @@ class EXPORT_WRAPPER MultiAscendCollectiveCommLib : public CollectiveCommunicati
   uint32_t GetGroupRankFromWorldRank(uint32_t world_rank, const std::string &group_name) override;
 
   std::unordered_set<std::string> GetLcclEnabledGroups();
+
+  bool ResumeHcclComm() override;
 
  private:
   CollectiveCommunicationLib *ascend_collective_comm_lib_;

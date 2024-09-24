@@ -31,6 +31,8 @@ from mindspore.common.hook_handle import _TensorHookHandle
 
 from mindspore.common._utils import get_slice_num
 from mindspore.common._register_for_tensor import tensor_operator_registry
+from mindspore.common._tensor_overload import (repeat_interleave_mint, add_mint, item_mint, isnan_mint, flatten_mint,
+                                               max_mint, mean_mint, min_mint, split_mint, sub_mint)
 from mindspore._c_expression import Tensor as Tensor_
 from mindspore import _checkparam as validator
 from mindspore._checkparam import check_is_number, is_stub_tensor, check_hook_fn
@@ -386,6 +388,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
     def __abs__(self):
         return tensor_operator_registry.get('abs')(self)
 
+    @add_mint
     def __add__(self, other):
         return tensor_operator_registry.get('__add__')(self, other)
 
@@ -410,6 +413,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
     def __iadd__(self, other):
         return self.__add__(other)
 
+    @sub_mint
     def __sub__(self, other):
         return tensor_operator_registry.get('__sub__')(self, other)
 
@@ -947,6 +951,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('chunk')(self, chunks, axis)
 
+    @item_mint
     def item(self, index=None):
         """
         Get the item at the specified index of the tensor.
@@ -1061,7 +1066,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             self.init_data()
         return Tensor_.asnumpy(self)
 
-    def numpy(self):
+    def numpy(self, *, force=False):
         """
         Alias for :func:`mindspore.Tensor.asnumpy`.
         """
@@ -1302,6 +1307,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('addcmul')(self, tensor1, tensor2, value)
 
+    @add_mint
     def add(self, other):
         r"""
         For details, please refer to :func:`mindspore.ops.add`.
@@ -1343,6 +1349,19 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         For details, please refer to :func:`mindspore.ops.addmm`.
         """
         return tensor_operator_registry.get('addmm')(self, mat1, mat2, beta=beta, alpha=alpha)
+
+    def addmm_(self, mat1, mat2, *, beta=1, alpha=1):
+        r"""
+        For details, please refer to :func:`mindspore.ops.addmm`.
+
+        .. note::
+            The output results are directly updated in the Tensor.
+
+        .. warning::
+            This is an experimental API that is subject to change or deletion.
+
+        """
+        return tensor_operator_registry.get('inplace_addmm')(self, mat1, mat2, beta=beta, alpha=alpha)
 
     def addr(self, vec1, vec2, beta=1, alpha=1):
         r"""
@@ -1586,6 +1605,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('square')(self)
 
+    @sub_mint
     def sub(self, y):
         r"""
         For details, please refer to :func:`mindspore.ops.sub`.
@@ -1849,6 +1869,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('log2')(self)
 
+    @mean_mint
     def mean(self, axis=None, keep_dims=False):
         """
         For details, please refer to :func:`mindspore.ops.mean`.
@@ -2098,6 +2119,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('remainder')(self, divisor)
 
+    @flatten_mint
     def flatten(self, order='C', *, start_dim=0, end_dim=-1):
         r"""
         For details, please refer to :func:`mindspore.ops.flatten`.
@@ -2439,6 +2461,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             logger.warning(f"'non_blocking' == True has no effect")
         return tensor_operator_registry.get("copy_")(self, src)
 
+    @max_mint
     def max(self, axis=None, keepdims=False, *, initial=None, where=True, return_indices=False):
         """
         Return the maximum of a tensor or maximum along an axis.
@@ -2507,6 +2530,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             return values
         return values, indices
 
+    @min_mint
     def min(self, axis=None, keepdims=False, *, initial=None, where=True, return_indices=False):
         """
         Return the minimum of a tensor or minimum along an axis.
@@ -3538,6 +3562,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
                 repeated_subs.append(tensor_operator_registry.get('repeat_elements')(sub, rep, axis))
         return tensor_operator_registry.get('concatenate')(repeated_subs, axis)
 
+    @repeat_interleave_mint
     def repeat_interleave(self, repeats, dim=None):
         """
         For details, please refer to :func:`mindspore.ops.repeat_interleave`.
@@ -3772,6 +3797,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get("xdivy")(self, y)
 
+    @split_mint
     def split(self, split_size_or_sections, axis=0):
         """
         For details, please refer to :func:`mindspore.ops.split`.
@@ -4071,6 +4097,27 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('int')(self, mstype.int32)
 
+    def byte(self):
+        r"""
+        Converts input tensor dtype to `uint8`.
+
+        Returns:
+            Tensor, converted to the `uint8` dtype.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import numpy as np
+            >>> import mindspore
+            >>> from mindspore import Tensor
+            >>> input_x = Tensor(np.ones([2,2]), mindspore.float32)
+            >>> output = input_x.byte()
+            >>> print(output.dtype)
+            uint8
+        """
+        return tensor_operator_registry.get('byte')(self, mstype.uint8)
+
     def long(self):
         r"""
         Converts input tensor dtype to `int64`. If the value in tensor is float or half, the decimal will be discarded.
@@ -4281,6 +4328,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('isinf')(self)
 
+    @isnan_mint
     def isnan(self):
         r"""
         For details, please refer to :func:`mindspore.ops.isnan`.
@@ -4837,6 +4885,44 @@ def _vm_compare(*args):
     return Tensor(np.array(fn(y)))
 
 
+def _check_sequence_shape(input_data):
+    """Check the shape of tensor input with type of sequence."""
+    max_dims_reached = False
+    max_ndim = 64 # corresponding to NPY_MAXDIMS
+    out_shape = [0]*max_ndim
+
+    def check_shape_recursive(input_data, curr_ndim):
+        nonlocal max_dims_reached, max_ndim, out_shape
+        if curr_ndim > max_ndim:
+            return False
+        if not isinstance(input_data, (tuple, list)):
+            if max_dims_reached and curr_ndim != max_ndim:
+                max_ndim = curr_ndim
+                return False
+            max_dims_reached = True
+            max_ndim = curr_ndim
+            return True
+        if not max_dims_reached:
+            out_shape[curr_ndim] = len(input_data)
+        else:
+            if out_shape[curr_ndim] != len(input_data):
+                max_ndim = curr_ndim
+                return False
+        if not input_data:
+            # process empty list
+            if not check_shape_recursive(None, curr_ndim + 1):
+                return False
+        for data in input_data:
+            if not check_shape_recursive(data, curr_ndim + 1):
+                return False
+        return True
+
+    if not check_shape_recursive(input_data, 0):
+        raise ValueError(f"When initializing a tensor with a sequence, the sequence has an inhomogeneous shape "
+                         f"after {max_ndim} dimensions. The detected shape was {tuple(out_shape[:max_ndim])} "
+                         f"+ inhomogeneous part.")
+
+
 def _check_tensor_input(input_data=None, dtype=None, shape=None, init=None):
     """Check the tensor input."""
     if input_data is not None and shape is not None:
@@ -4849,9 +4935,10 @@ def _check_tensor_input(input_data=None, dtype=None, shape=None, init=None):
     if input_data is not None:
         if isinstance(input_data, np.ndarray) and input_data.ndim >= 1 and input_data.size == 0:
             raise ValueError("input_data can not contain zero dimension.")
-        if isinstance(input_data, (tuple, list)) and np.array(input_data).ndim >= 1 \
-                and np.array(input_data).size == 0:
-            raise ValueError("input_data can not contain zero dimension.")
+        if isinstance(input_data, (tuple, list)):
+            _check_sequence_shape(input_data)
+            if np.array(input_data).ndim >= 1 and np.array(input_data).size == 0:
+                raise ValueError("input_data can not contain zero dimension.")
 
     if shape is not None and not (hasattr(init, "__enable_zero_dim__") and init.__enable_zero_dim__) and 0 in shape:
         raise ValueError("Shape can not contain zero value.")

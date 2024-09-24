@@ -160,6 +160,7 @@ constexpr auto kAttrSrcRank = "src_rank";
 constexpr auto kAttrSrTag = "sr_tag";
 constexpr auto kAttrRootRank = "root_rank";
 constexpr auto kAttrComm = "comm";
+constexpr auto kAttrCollectiveCommLib = "collective_comm_lib";
 constexpr auto kAttrIsTraining = "is_training";
 constexpr auto kAttrFusionId = "fusion_id";
 constexpr auto kAttrDuplicated = "duplicated";
@@ -363,6 +364,7 @@ constexpr auto kAttrAnyOutputName = "is_any_output";
 constexpr auto kAttrForFormatChange = "for_format_change";
 constexpr auto kAttrReplaceRealKernelInBackend = "replace_real_kernel_in_backend";
 constexpr auto kAttrRefNodeMonadOutputIdx = "ref_node_monad_output_idx";
+constexpr auto kAttrRefNodeMonadInputIdx = "ref_node_monad_input_idx";
 constexpr auto kAttrRandomOpSnapShot = "random_op_snapshot";
 constexpr auto kAttrTbeOpAtomicDtypes = "tbe_op_atomic_dtypes";
 constexpr auto kAttrTbeOpAtomicInt64Values = "tbe_op_atomic_int64_values";
@@ -764,6 +766,7 @@ constexpr auto kRankID = "RANK_ID";
 
 // pyexecute.
 constexpr auto kSyncUserDataHandler = "sync_user_data_handler";
+constexpr auto kGetValueByUserDataHandler = "get_value_by_user_data_handler";
 
 constexpr auto kRealElementsSize = "real_elements_size";
 

@@ -52,20 +52,6 @@ constexpr char kGeDumpMode[3][7] = {"all", "input", "output"};
 constexpr auto kSaturationMode = "Saturation";
 constexpr auto kINFNANMode = "INFNAN";
 
-bool IsDynamicShapeFuncGraph(const FuncGraphPtr &func_graph) {
-  if (func_graph == nullptr) {
-    return false;
-  }
-  auto nodes = TopoSort(func_graph->get_return(), SuccDeeperSimple);
-  return std::any_of(nodes.begin(), nodes.end(), [](const AnfNodePtr &node) {
-    if (node == nullptr || common::AnfAlgo::IsCallNode(node)) {
-      return false;
-    }
-    return common::AnfAlgo::IsDynamicShape(node) || common::AnfAlgo::IsDynamicSequence(node) ||
-           common::AnfAlgo::IsNodeMutableScalar(node);
-  });
-}
-
 bool IsNeedHybridMode(const FuncGraphPtr &func_graph) {
   // cell reuse + pipeline parallel
   // only O2
@@ -134,7 +120,7 @@ void SetAclOpDebugOption(const std::shared_ptr<MsContext> &ms_context) {
 bool GeDeviceContext::PartitionGraph(const FuncGraphPtr &func_graph) const {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  if (IsDynamicShapeFuncGraph(func_graph)) {
+  if (common::AnfAlgo::IsDynamicShapeFuncGraph(func_graph)) {
     // dynamic shape default kernel be kernel before ge support
     if (GetRunMode(func_graph) == RunMode::kKernelMode) {
       return true;
@@ -189,7 +175,7 @@ bool GeDeviceContext::PartitionGraph(const FuncGraphPtr &func_graph) const {
 RunMode GeDeviceContext::GetRunMode(const FuncGraphPtr &func_graph) const {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  if (IsDynamicShapeFuncGraph(func_graph)) {
+  if (common::AnfAlgo::IsDynamicShapeFuncGraph(func_graph)) {
     if (context->get_param<std::string>(MS_CTX_JIT_LEVEL) == "O2" &&
         context->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode) {
       MS_LOG(INFO) << "set dynamic shape RunMode::kGraphMode";
@@ -237,7 +223,7 @@ void GeDeviceContext::Initialize() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   const auto &soc_version = ms_context->ascend_soc_version();
-  if (soc_version == "ascend910b" || soc_version == "ascend910c") {
+  if (soc_version == "ascend910b" || soc_version == "ascend910_93") {
     bool is_sat = (common::GetEnv("MS_ASCEND_CHECK_OVERFLOW_MODE") == "SATURATION_MODE");
     auto mode = (is_sat) ? aclrtFloatOverflowMode::ACL_RT_OVERFLOW_MODE_SATURATION
                          : aclrtFloatOverflowMode::ACL_RT_OVERFLOW_MODE_INFNAN;
@@ -633,12 +619,13 @@ MS_REGISTER_DEVICE(kAscendDevice, GeDeviceContext);
 namespace {
 void SetContextSocVersion(MsContext *ctx) {
   const std::map<std::string, std::string> kAscendSocVersions = {
-    {"Ascend910A", "ascend910"},    {"Ascend910B", "ascend910"},    {"Ascend910PremiumA", "ascend910"},
-    {"Ascend910ProA", "ascend910"}, {"Ascend910ProB", "ascend910"}, {"Ascend910B1", "ascend910b"},
-    {"Ascend910B2", "ascend910b"},  {"Ascend910B2C", "ascend910b"}, {"Ascend910B3", "ascend910b"},
-    {"Ascend910B4", "ascend910b"},  {"Ascend910C1", "ascend910c"},  {"Ascend910C2", "ascend910c"},
-    {"Ascend910C3", "ascend910c"},  {"Ascend910C4", "ascend910c"},  {"Ascend310P", "ascend310p"},
-    {"Ascend310P3", "ascend310p"},  {"Ascend310B4", "ascend310b"},  {"Ascend310B1", "ascend310b"}};
+    {"Ascend910A", "ascend910"},        {"Ascend910B", "ascend910"},        {"Ascend910PremiumA", "ascend910"},
+    {"Ascend910ProA", "ascend910"},     {"Ascend910ProB", "ascend910"},     {"Ascend910B1", "ascend910b"},
+    {"Ascend910B2", "ascend910b"},      {"Ascend910B2C", "ascend910b"},     {"Ascend910B3", "ascend910b"},
+    {"Ascend910B4", "ascend910b"},      {"Ascend910_9391", "ascend910_93"}, {"Ascend910_9392", "ascend910_93"},
+    {"Ascend910_9381", "ascend910_93"}, {"Ascend910_9382", "ascend910_93"}, {"Ascend910_9372", "ascend910_93"},
+    {"Ascend910_9361", "ascend910_93"}, {"Ascend310P", "ascend310p"},       {"Ascend310P3", "ascend310p"},
+    {"Ascend310B4", "ascend310b"},      {"Ascend310B1", "ascend310b"}};
   const char *soc_name_c = CALL_ASCEND_API(aclrtGetSocName);
   if (soc_name_c == nullptr) {
     MS_LOG(ERROR) << "Get soc name failed.";

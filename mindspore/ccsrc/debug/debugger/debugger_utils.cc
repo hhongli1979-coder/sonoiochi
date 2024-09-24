@@ -304,6 +304,9 @@ bool CheckOverFlow(const DeviceContext *device_context, std::vector<device::Devi
   std::vector<KernelTensor *> kernel_tensors;
   std::transform(output_device_tensors.begin(), output_device_tensors.end(), std::back_inserter(kernel_tensors),
                  [](const auto &tensor_info) { return tensor_info->kernel_tensor().get(); });
+  if (kernel_tensors.empty()) {
+    return false;
+  }
   const auto &stream_id = kernel_tensors[0]->stream_id();
 
   uint32_t set_overflow_num = DumpJsonParser::GetInstance().overflow_number();
@@ -385,7 +388,8 @@ inline std::shared_ptr<TensorData> PrepareStatTensorData(mindspore::tensor::Tens
   tensor_data->SetDataPtr(static_cast<char *>(out_tensor->data_c()));
   auto byte_size = LongToSize(out_tensor->data().nbytes());
   if (tensor_info.host_type == kNumberTypeInt4) {
-    byte_size = byte_size / 2;
+    int int4_nums_per_byte = 2;
+    byte_size = byte_size / int4_nums_per_byte;
   }
   tensor_data->SetByteSize(byte_size);
   tensor_data->SetType(tensor_info.host_type);
@@ -501,8 +505,8 @@ void LaunchDumpCallback(const std::vector<TensorInfoForDump> &tensor_info_list, 
         MS_LOG(ERROR) << "Dump host size " << host_size << " greater than device size " << device_size;
         continue;
       }
-      auto ret_rt_memcpy = tensor_info.device_tensor->CallAclrtMemcpy(out_tensor->data_c(), host_size,
-                                                                      tensor_info.device_ptr, device_size);
+      auto ret_rt_memcpy = tensor_info.device_tensor->CopyDeviceToHostWithoutSyncStream(
+        out_tensor->data_c(), host_size, tensor_info.device_ptr, device_size);
       MS_LOG(DEBUG) << "Callback aclrtmemcpy for " << file_path << ". result is: " << ret_rt_memcpy << file_path;
 
       // Tensor must be saved before statistic. Because the tensor would be changed in DumpTensorStatsToFile when data
@@ -528,7 +532,7 @@ void LaunchDumpCallback(const std::vector<TensorInfoForDump> &tensor_info_list, 
   }
 }
 
-void PrepareInputDataViaCallback(const CNodePtr &cnode,
+void PrepareInputDataViaCallback(const CNodePtr &cnode, const DeviceContext *device_context,
                                  const std::vector<device::DeviceAddress *> &input_device_tensors,
                                  std::vector<TensorInfoForDump> *tensor_info_list) {
   auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
@@ -536,7 +540,10 @@ void PrepareInputDataViaCallback(const CNodePtr &cnode,
 
   std::vector<size_t> ignored_address;
   if (kernel_mod != nullptr) {
-    ignored_address = kernel_mod->GetLaunchIgnoredInputAddressIdx();
+    MS_EXCEPTION_IF_NULL(device_context);
+    auto kernel_executor = device_context->GetKernelExecutor(false);
+    MS_EXCEPTION_IF_NULL(kernel_executor);
+    ignored_address = kernel_executor->GetLaunchIgnoredInputAddressIdx(cnode);
   }
 
   for (size_t j = 0; j < input_device_tensors.size(); ++j) {
@@ -624,7 +631,7 @@ inline mindspore::tensor::TensorPtr DeviceAddress2Tensor(device::DeviceAddressPt
     MS_LOG(WARNING) << "Dump tensor size is 0 for tensor: . Skip it";
     return out_tensor;
   }
-  device_addr->CallAclrtMemcpy(out_tensor->data_c(), host_size, src, host_size);
+  device_addr->CopyDeviceToHostWithoutSyncStream(out_tensor->data_c(), host_size, src, host_size);
   return out_tensor;
 }
 
@@ -735,7 +742,7 @@ void DumpDataViaCallback(const CNodePtr &cnode, const std::vector<device::Device
 
   std::vector<TensorInfoForDump> tensor_info_list;
   if (DumpJsonParser::GetInstance().InputNeedDump()) {
-    PrepareInputDataViaCallback(cnode, input_device_tensors, &tensor_info_list);
+    PrepareInputDataViaCallback(cnode, device_context, input_device_tensors, &tensor_info_list);
   }
   if (DumpJsonParser::GetInstance().OutputNeedDump()) {
     PrepareOutputDataViaCallback(cnode, output_device_tensors, &tensor_info_list);

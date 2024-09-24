@@ -26,7 +26,6 @@
 #include "pipeline/jit/ps/parse/data_converter.h"
 #include "backend/graph_compiler/transform.h"
 #include "backend/common/pass/erase_invalid_micro_depend.h"
-#include "backend/common/pass/silent_check_v2.h"
 #include "backend/common/pass/erase_not_cut_attr.h"
 #include "backend/common/pass/switch_not_cut.h"
 #include "include/backend/distributed/recovery/recovery_context.h"
@@ -729,7 +728,7 @@ bool MindRTBackendBase::LoadBackendInfo() {
       output_node_ = context.FindFrontNodeByFrontName(control_node_json[kOutputNodeId]);
     }
     device_name_ = control_node_json[kDeviceName];
-    device_id_ = control_node_json[kDeviceId].get<int32_t>();
+    device_id_ = control_node_json[kDeviceId].get<uint32_t>();
     ms_execution_mode_ = control_node_json[kMsExcutionMode].get<int>();
     json_stream.close();
     if (CompileCacheEnable()) {
@@ -745,13 +744,18 @@ bool MindRTBackendBase::LoadBackendInfo() {
 }
 
 namespace {
-bool EnableKBKCompileCache(const FuncGraphPtr &func_graph, const device::DeviceType &device_type) {
+bool EnableKBKCompileCache(const FuncGraphPtr &func_graph, const device::DeviceType &device_type,
+                           device::RunMode run_mode) {
   if (!CompileCacheEnable()) {
     MS_LOG(INFO) << "Disable backend compile cache by front config.";
     return false;
   }
   if (common::IsDisableRuntimeConfig(common::kRuntimeCache)) {
     MS_LOG(INFO) << "Disable backend compile cache by backend config.";
+    return false;
+  }
+  if (run_mode != device::RunMode::kKernelMode) {
+    MS_LOG(INFO) << "Disable backend compile cache by run mode. Only support KernelMode";
     return false;
   }
   auto &context = CompileCacheContext::GetInstance();
@@ -778,7 +782,8 @@ bool EnableKBKCompileCache(const FuncGraphPtr &func_graph, const device::DeviceT
   return true;
 }
 
-bool ExportCompileCacheKBK(const FuncGraphPtr &func_graph, const device::DeviceType &device_type) {
+bool ExportCompileCacheKBK(const FuncGraphPtr &func_graph, const device::DeviceType &device_type,
+                           device::RunMode run_mode) {
   MS_EXCEPTION_IF_NULL(func_graph);
   if (!CompileCacheEnable()) {
     MS_LOG(INFO) << "Compile cache: disable by front compile cache config.";
@@ -786,6 +791,10 @@ bool ExportCompileCacheKBK(const FuncGraphPtr &func_graph, const device::DeviceT
   }
   if (common::IsDisableRuntimeConfig(common::kRuntimeCache)) {
     MS_LOG(INFO) << "Compile cache: disable by backend compile cache config.";
+    return false;
+  }
+  if (run_mode != device::RunMode::kKernelMode) {
+    MS_LOG(INFO) << "Disable backend compile cache by run mode. Only support KernelMode";
     return false;
   }
   auto &context = CompileCacheContext::GetInstance();
@@ -852,7 +861,7 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
   control_nodes_.clear();
 
   bool load_compile_cache = false;
-  if (EnableKBKCompileCache(func_graph, device_context->GetDeviceType())) {
+  if (EnableKBKCompileCache(func_graph, device_context->GetDeviceType(), run_mode)) {
     PROF_START(Load_backend_compile_cache);
     load_compile_cache = CompileGraphsByKbkCache(func_graph, device_context);
     PROF_END(Load_backend_compile_cache);
@@ -860,6 +869,8 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
   if (!load_compile_cache) {
     // Current only ascend do need do checkout in PartitionGraph
     bool all_support = device_context->PartitionGraph(func_graph);
+    bool is_dynamic_graph = common::AnfAlgo::IsDynamicShapeFuncGraph(func_graph);
+    auto sub_graph_run_mode = is_dynamic_graph ? run_mode : device::RunMode::kUnknown;
     PROF_START(CompileSubGraph);
     if (all_support) {
       if (run_mode == device::RunMode::kGraphMode && pynative::GraphAdapter::PyNativeEnableTaskSink(func_graph)) {
@@ -867,19 +878,19 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
         graph_id_to_device_context_[graph_id] = device_context;
       } else {
         BuildSymbolEngine(func_graph, run_mode);
-        CompileSubGraph(func_graph);
+        CompileSubGraph(func_graph, sub_graph_run_mode);
       }
     } else {
       if (NeedCheckMultiTarget(func_graph, ms_execution_mode_)) {
         ProcessNotSupportCnode(func_graph, device_context->GetDeviceType(), mindspore::device::DeviceType::kCPU);
       }
       BuildSymbolEngine(func_graph, run_mode);
-      CompileSubGraph(func_graph);
+      CompileSubGraph(func_graph, sub_graph_run_mode);
     }
     PROF_END(CompileSubGraph);
   }
 
-  if (ExportCompileCacheKBK(func_graph, device_context->GetDeviceType()) && !load_compile_cache) {
+  if (ExportCompileCacheKBK(func_graph, device_context->GetDeviceType(), run_mode) && !load_compile_cache) {
     PROF_START(save_backend_compile_cache);
     bool is_success = CacheCompileGraphs();
     PROF_END(save_backend_compile_cache);
@@ -1107,9 +1118,8 @@ bool IsEnableControlFlowInline(const FuncGraphPtr &graph) {
       return false;
     }
   }
-  const auto &mng = graph->manager();
-  if (mng != nullptr && std::any_of(mng->all_nodes().begin(), mng->all_nodes().end(),
-                                    [](const AnfNodePtr &node) { return !IsNodeValid(node); })) {
+  const auto &all_nodes = TopoSort(graph->get_return(), SuccDeeperSimple);
+  if (std::any_of(all_nodes.begin(), all_nodes.end(), [](const AnfNodePtr &node) { return !IsNodeValid(node); })) {
     return false;
   }
   MS_LOG(INFO) << "Start check parallel switch call.";
@@ -1189,9 +1199,6 @@ void MindRTBackendBase::UnifyMindIR(const FuncGraphPtr &root_graph) const {
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto unify_mindir_pm = std::make_shared<opt::PassManager>("unify_mindir_pm");
   unify_mindir_pm->AddPass(std::make_shared<opt::EraseInvalidMicroDepend>());
-  if (opt::IsNpuAsdEnable()) {
-    unify_mindir_pm->AddPass(std::make_shared<opt::SilentCheckV2>(root_graph));
-  }
   if (common::AnfAlgo::IsDynamicGraph(root_graph)) {
     unify_mindir_pm->AddPass(std::make_shared<opt::EraseNotCutAttr>());
   }
@@ -1305,6 +1312,11 @@ void MindRTBackendBase::CompileGraphFromSegment(const GraphSegmentPtr &segment, 
           break;
         }
       }
+    }
+
+    if (device_context->graph_executor_ == nullptr) {
+      // only can use kernel mode for this device context
+      seg_run_mode = device::RunMode::kKernelMode;
     }
 
     GraphId graph_id;

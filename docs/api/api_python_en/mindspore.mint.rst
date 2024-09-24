@@ -1,7 +1,7 @@
 mindspore.mint
 ===============
 
-mindpsore.mint provides a large number of functional, nn, optimizer interfaces. The API usages and functions are consistent with the mainstream usage in the industry for easy reference.
+mindspore.mint provides a large number of functional, nn, optimizer interfaces. The API usages and functions are consistent with the mainstream usage in the industry for easy reference.
 The mint interface is currently an experimental interface and performs better than ops in graph mode of O0 and PyNative mode. Currently, the graph sinking mode and CPU/GPU backend are not supported, and it will be gradually improved in the future.
 
 The module import method is as follows:
@@ -43,11 +43,14 @@ Indexing, Slicing, Joining, Mutating Operations
     mindspore.mint.index_select
     mindspore.mint.masked_select
     mindspore.mint.permute
+    mindspore.mint.scatter
     mindspore.mint.scatter_add
     mindspore.mint.split
     mindspore.mint.narrow
     mindspore.mint.nonzero
     mindspore.mint.tile
+    mindspore.mint.tril
+    mindspore.mint.triu
     mindspore.mint.stack
     mindspore.mint.where
 
@@ -59,6 +62,7 @@ Random Sampling
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.mint.multinomial
     mindspore.mint.normal
     mindspore.mint.rand_like
     mindspore.mint.rand
@@ -105,14 +109,17 @@ Pointwise Operations
     mindspore.mint.erfinv
     mindspore.mint.exp
     mindspore.mint.expm1
+    mindspore.mint.fix
     mindspore.mint.floor
     mindspore.mint.log
     mindspore.mint.log1p
+    mindspore.mint.logaddexp
     mindspore.mint.logical_and
     mindspore.mint.logical_not
     mindspore.mint.logical_or
     mindspore.mint.logical_xor
     mindspore.mint.mul
+    mindspore.mint.nan_to_num
     mindspore.mint.neg
     mindspore.mint.negative
     mindspore.mint.pow
@@ -122,6 +129,7 @@ Pointwise Operations
     mindspore.mint.round
     mindspore.mint.rsqrt
     mindspore.mint.sigmoid
+    mindspore.mint.sign
     mindspore.mint.sin
     mindspore.mint.sinc
     mindspore.mint.sinh
@@ -130,6 +138,7 @@ Pointwise Operations
     mindspore.mint.sub
     mindspore.mint.tan
     mindspore.mint.tanh
+    mindspore.mint.trunc
     mindspore.mint.xlogy
 
 Reduction Operations
@@ -184,9 +193,11 @@ BLAS and LAPACK Operations
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.mint.baddbmm
     mindspore.mint.bmm
     mindspore.mint.inverse
     mindspore.mint.matmul
+    mindspore.mint.outer
     mindspore.mint.trace
 
 Other Operations
@@ -205,6 +216,7 @@ Other Operations
     mindspore.mint.flip
     mindspore.mint.repeat_interleave
     mindspore.mint.searchsorted
+    mindspore.mint.tril
 
 mindspore.mint.nn
 ------------------
@@ -248,13 +260,16 @@ Non-linear Activations (weighted sum, nonlinearity)
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.mint.nn.GELU
     mindspore.mint.nn.Hardshrink
     mindspore.mint.nn.Hardsigmoid
     mindspore.mint.nn.Hardswish
     mindspore.mint.nn.LogSoftmax
     mindspore.mint.nn.Mish
+    mindspore.mint.nn.PReLU
     mindspore.mint.nn.ReLU
     mindspore.mint.nn.SELU
+    mindspore.mint.nn.Softmax
     mindspore.mint.nn.Softshrink
 
 Linear Layers
@@ -296,6 +311,7 @@ Loss Functions
     :template: classtemplate.rst
 
     mindspore.mint.nn.BCEWithLogitsLoss
+    mindspore.mint.nn.MSELoss
 
 mindspore.mint.nn.functional
 -----------------------------
@@ -341,6 +357,7 @@ Non-linear activation functions
     mindspore.mint.nn.functional.leaky_relu
     mindspore.mint.nn.functional.log_softmax
     mindspore.mint.nn.functional.mish
+    mindspore.mint.nn.functional.prelu
     mindspore.mint.nn.functional.relu
     mindspore.mint.nn.functional.selu
     mindspore.mint.nn.functional.sigmoid
@@ -392,6 +409,7 @@ Loss Functions
     mindspore.mint.nn.functional.binary_cross_entropy
     mindspore.mint.nn.functional.binary_cross_entropy_with_logits
     mindspore.mint.nn.functional.l1_loss
+    mindspore.mint.nn.functional.mse_loss
 
 Vision functions
 ^^^^^^^^^^^^^^^^^^
@@ -444,3 +462,16 @@ Pointwise Operations
     mindspore.mint.special.log_softmax
     mindspore.mint.special.round
     mindspore.mint.special.sinc
+
+mindspore.mint.distributed
+--------------------------------
+
+.. msplatwarnautosummary::
+    :toctree: mint
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.mint.distributed.init_process_group
+    mindspore.mint.distributed.destroy_process_group
+    mindspore.mint.distributed.get_rank
+    mindspore.mint.distributed.get_world_size

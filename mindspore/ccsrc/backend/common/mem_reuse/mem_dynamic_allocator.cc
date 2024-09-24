@@ -26,12 +26,14 @@
 #include "utils/ms_context.h"
 #include "utils/convert_utils_base.h"
 #include "utils/ms_utils.h"
+#include "runtime/pipeline/pipeline.h"
 #ifdef ENABLE_DEBUGGER
 #include "plugin/device/cpu/hal/profiler/cpu_profiling.h"
 #endif
 
 namespace mindspore {
 namespace device {
+std::function<void()> DynamicMemPoolBestFit::wait_callback_;
 DynamicMemPoolBestFit::~DynamicMemPoolBestFit() {
   persistent_mem_->Clear();
   common_mem_->Clear();
@@ -348,7 +350,7 @@ DeviceMemPtr DynamicMemPoolBestFit::AddMemBlockAndMemBufByEagerFree(size_t size,
   if (!SyncAllStreams()) {
     MS_LOG(INTERNAL_EXCEPTION) << "Sync all streams failed.";
   }
-  FreeIdleMemsByEagerFree();
+  (void)FreeIdleMemsByEagerFree();
   auto mem_addr = FindMemBufByStatus(size, from_persistent_mem, DynamicMemBufStatus::kMemBufEagerFree, stream_id);
   if (mem_addr != nullptr) {
     MS_LOG(DEBUG) << "Find eager free memory success, mem_addr : " << mem_addr << ".";
@@ -437,7 +439,7 @@ size_t DynamicMemPoolBestFit::CalMemBlockAllocSize(size_t size, bool from_persis
   return alloc_mem_size;
 }
 
-const size_t DynamicMemPoolBestFit::FreeIdleMemsByEagerFree() {
+const std::pair<size_t, size_t> DynamicMemPoolBestFit::FreeIdleMemsByEagerFree() {
   eager_free_count_++;
 
   auto eager_free_mem_func = [&](MemStatusManagerPtr &mem_mng) {
@@ -489,13 +491,15 @@ const size_t DynamicMemPoolBestFit::FreeIdleMemsByEagerFree() {
     std::cout << "Total eager free memory : " << free_size << ", real free : " << real_free_size
               << ", not free size: " << (free_size - real_free_size) << "." << std::endl;
   }
+  size_t not_free_size = (free_size > real_free_size) ? (free_size - real_free_size) : 0;
   if (real_free_size > kGBToByte) {
     MS_LOG(WARNING) << "Eager free count : " << eager_free_count_ << ", free memory : " << free_size
-                    << ", real free : " << real_free_size << ", not free size: " << (free_size - real_free_size) << ".";
+                    << ", real free : " << real_free_size << ", not free size: " << not_free_size << ".";
+  } else {
+    MS_LOG(INFO) << "Eager free count : " << eager_free_count_ << ", free memory : " << free_size
+                 << ", real free : " << real_free_size << ", not free size: " << not_free_size << ".";
   }
-  MS_LOG(INFO) << "Eager free count : " << eager_free_count_ << ", free memory : " << free_size
-               << ", real free : " << real_free_size << ", not free size: " << (free_size - real_free_size) << ".";
-  return real_free_size;
+  return {free_size, real_free_size};
 }
 
 void DynamicMemPoolBestFit::DefragMemory() {
@@ -521,7 +525,7 @@ void DynamicMemPoolBestFit::DefragMemory() {
   if (!SyncAllStreams()) {
     MS_LOG(INTERNAL_EXCEPTION) << "Sync all streams failed.";
   }
-  FreeIdleMemsByEagerFree();
+  (void)FreeIdleMemsByEagerFree();
   last_eager_free_count_ = eager_free_count_;
 }
 
@@ -1129,6 +1133,13 @@ bool DynamicMemPoolBestFit::WaitEvent(int64_t task_id_on_stream, uint32_t memory
   return true;
 }
 
+void DynamicMemPoolBestFit::WaitPipeline() {
+  if (wait_callback_ != nullptr) {
+    MS_LOG(DEBUG) << "Wait for Pipeline";
+    wait_callback_();
+  }
+}
+
 bool DynamicMemPoolBestFit::SyncAllEvents() {
 #ifdef __APPLE__
   std::lock_guard<SpinLock> spin_lock(spin_lock_);
@@ -1150,6 +1161,8 @@ bool DynamicMemPoolBestFit::SyncAllEventsInner() {
       (void)carry_event_addresses.emplace(address);
     }
   }
+
+  WaitPipeline();
   for (auto &address : carry_event_addresses) {
     if (address->SyncAllEvents() && address->status_ == DynamicMemBufStatus::kMemBufUsedByEvent) {
       FreeTensorMemInner(address->device_addr_);

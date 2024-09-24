@@ -16,6 +16,8 @@ mindspore
     mindspore.CSRTensor
     mindspore.RowTensor
     mindspore.SparseTensor
+    mindspore.is_tensor
+    mindspore.from_numpy
 
 参数
 ^^^^^
@@ -114,6 +116,7 @@ mindspore
     mindspore.save_mindir
     mindspore.transform_checkpoint_by_rank
     mindspore.transform_checkpoints
+    mindspore.unified_safetensors
 
 自动微分
 ----------------

@@ -91,7 +91,7 @@ class ProfilerInfoParser:
 
         with open(os.path.join(source_path, "host", "start_info"), "r") as f:
             info_dict = json.load(f)
-            cls._collectionTimeBegin = int(info_dict.get("collectionTimeBegin", 0)) #us
+            cls._collectionTimeBegin = int(info_dict.get("collectionTimeBegin", 0))  # us
             cls._clockMonotonicRaw = int(info_dict.get("clockMonotonicRaw", 0))
             us_to_ns = 1000
             cls._get_localtime_diff = cls._clock_monotonic_raw + (cls._collectionTimeBegin * us_to_ns -
@@ -101,11 +101,10 @@ class ProfilerInfoParser:
     def __run_cmd(cls, cmd):
         """run shell command"""
         try:
-            proc = Popen(cmd, stdout=PIPE, stderr=PIPE, text=True)
+            with Popen(cmd, stdout=PIPE, stderr=PIPE, text=True) as proc:
+                outs, errs = proc.communicate(timeout=cls._time_out)
         except (FileNotFoundError, PermissionError, CalledProcessError) as exc:
             raise RuntimeError(exc) from exc
-        try:
-            outs, errs = proc.communicate(timeout=cls._time_out)
         except TimeoutExpired as err:
             proc.kill()
             msg = "The possible cause is that too much data is collected " \

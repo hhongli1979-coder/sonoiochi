@@ -23,6 +23,7 @@
 #include "mindapi/base/type_id.h"
 #include "runtime/device/device_address_utils.h"
 #include "ops/ops_frontend_func_impl.h"
+#include "ops/infer_info/infer_info_utils.h"
 #include "ops/op_def.h"
 #include "runtime/pynative/op_executor.h"
 #include "runtime/pipeline/pipeline.h"
@@ -155,15 +156,17 @@ bool PyBoostUtils::IsPyBoostCustomRegistered(const std::string &device_name, con
   return PyboostKernelExtraFuncFactory::GetInstance().IsPyBoostCustomRegistered(device_name, op_name);
 }
 
-kernel::KernelModPtr PyBoostUtils::CreateKernelMod(const PrimitivePtr &prim, const std::string &op_name,
-                                                   const DeviceContext *device_context,
+kernel::KernelModPtr PyBoostUtils::CreateKernelMod(const PrimitivePtr &prim, const DeviceContext *device_context,
                                                    const std::vector<KernelTensor *> &inputs,
-                                                   const std::vector<KernelTensor *> &outputs) {
+                                                   const std::vector<KernelTensor *> &outputs, bool with_prim_attr) {
   MS_EXCEPTION_IF_NULL(device_context);
   const auto &device_name = device_context->device_context_key().device_name_;
+  const auto &op_name = prim->name();
 
   auto &cache_helper = kernel::KernelModCache::GetInstance();
-  const auto &key = cache_helper.GetKernelModKey(op_name, device_name, inputs);
+
+  const auto &key = with_prim_attr ? cache_helper.GetPrimAttrKernelModKey(prim, device_name, inputs)
+                                   : cache_helper.GetKernelModKey(op_name, device_name, inputs);
   auto kernel_mod = cache_helper.GetKernelMod(key);
   if (kernel_mod == nullptr) {
     kernel_mod = device_context->GetKernelExecutor(false)->CreateKernelMod(op_name);
@@ -259,10 +262,15 @@ AbstractBasePtr PyBoostUtils::InferByOpDef(const PrimitivePtr &prim, const std::
                                      prim->name(), false);
   auto op_def = mindspore::ops::GetOpDef(prim->name());
   if (op_def) {
-    (void)op_def->func_impl_.CheckValidation(prim, input_abs);
-    auto shape = op_def->func_impl_.InferShape(prim, input_abs);
-    auto type = op_def->func_impl_.InferType(prim, input_abs);
-    auto output_abs = mindspore::abstract::MakeAbstract(shape, type);
+    AbstractBasePtr output_abs;
+    if (op_def->func_impl_.GeneralInferRegistered()) {
+      output_abs = ops::DoGeneralInfer(prim, input_abs);
+    } else {
+      (void)op_def->func_impl_.CheckValidation(prim, input_abs);
+      auto shape = op_def->func_impl_.InferShape(prim, input_abs);
+      auto type = op_def->func_impl_.InferType(prim, input_abs);
+      output_abs = mindspore::abstract::MakeAbstract(shape, type);
+    }
     MS_LOG(DEBUG) << "Pynative Infer " << prim->name() << " by OpDef, got abstract: " << output_abs->ToString();
     return output_abs;
   } else {
@@ -365,11 +373,11 @@ PyboostKernelExtraFuncFactory &PyboostKernelExtraFuncFactory::GetInstance() {
 
 void PyBoostUtils::LaunchKernel(const PrimitivePtr &primitive, const DeviceContext *device_context,
                                 const AddressInfoPair &input_address_info, const AddressInfoPair &output_address_info,
-                                size_t stream_id) {
+                                size_t stream_id, bool with_prim_attr) {
   const auto &real_name = primitive->name();
   // KernelMod init
-  auto kernel_mod = PyBoostUtils::CreateKernelMod(primitive, real_name, device_context, input_address_info.first,
-                                                  output_address_info.first);
+  auto kernel_mod = PyBoostUtils::CreateKernelMod(primitive, device_context, input_address_info.first,
+                                                  output_address_info.first, with_prim_attr);
   MS_EXCEPTION_IF_NULL(kernel_mod);
   // KernelMod resize
   if (kernel_mod->Resize(input_address_info.first, output_address_info.first) == kernel::KRET_RESIZE_FAILED) {

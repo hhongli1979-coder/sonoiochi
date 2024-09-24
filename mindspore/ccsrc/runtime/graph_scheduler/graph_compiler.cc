@@ -471,29 +471,25 @@ void ResetNodeId(const std::vector<KernelGraphPtr> &graphs) {
     MS_EXCEPTION_IF_NULL(context);
     bool save_graphs = context->CanDump(kIntroductory);
     if (save_graphs) {
-      std::string file_name = "graph_build_before_reset_id_" + std::to_string(graph->graph_id()) + ".ir";
+      std::string file_name = "graph_before_reset_id_" + std::to_string(graph->graph_id()) + ".ir";
       DumpIR(file_name, graph, true, kWholeStack);
     }
 #endif
     const auto &all_nodes = TopoSort(graph->get_return(), SuccDeeperSimple);
-    constexpr size_t name_scope_id = 1;
-    constexpr size_t name_suffix_id = 3;
     for (const auto &node : all_nodes) {
       if (node != nullptr && node->isa<CNode>()) {
         const auto &cnode = node->cast<CNodePtr>();
         MS_EXCEPTION_IF_NULL(cnode);
         const auto &fullname = cnode->fullname_with_scope();
-        const std::regex opname_regex("(.*)\\-op(\\d*)(.*)");  // scope&prim + -op + opid + suffix
-        std::smatch opname_match;
-        if (std::regex_match(fullname, opname_match, opname_regex)) {
-          std::string id_prefix = opname_match[name_scope_id].str() + "-op";
-          if (node_ids.find(id_prefix) == node_ids.end()) {
-            node_ids[id_prefix] = 0;
+        auto op_index = fullname.rfind("-op");
+        if (op_index != string::npos) {
+          auto scope_prefix = fullname.substr(0, op_index);
+          if (node_ids.find(scope_prefix) == node_ids.end()) {
+            node_ids[scope_prefix] = 0;
           } else {
-            node_ids[id_prefix]++;
+            node_ids[scope_prefix]++;
           }
-          cnode->set_fullname_with_scope(id_prefix + std::to_string(node_ids[id_prefix]) +
-                                         opname_match[name_suffix_id].str());
+          cnode->set_fullname_with_scope(scope_prefix + "-op" + std::to_string(node_ids[scope_prefix]));
         }
       }
     }
@@ -508,15 +504,25 @@ KernelGraphPtr GraphCompiler::ConvertGraphToGeNode(KernelGraphPtr kernel_graph, 
   auto new_kernel_graph = session_->NewKernelGraph();
   new_kernel_graph->set_device_target(device_target);
 
+  auto kg_mng = kernel_graph->manager();
+  if (kg_mng == nullptr) {
+    kg_mng = MakeManager({kernel_graph});
+    kernel_graph->set_manager(kg_mng);
+  }
+  MS_EXCEPTION_IF_NULL(kg_mng);
+
   // add GEGraphOp
   std::vector<AnfNodePtr> call_inline_inputs = {
     NewValueNode(std::make_shared<Primitive>(prim::kPrimGEGraphOp->name()))};
 
   auto graph_parameters = kernel_graph->parameters();
-
   auto graph_inputs = kernel_graph->input_nodes();
+
   auto new_graph_inputs = new_kernel_graph->MutableInputs();
   MS_EXCEPTION_IF_NULL(new_graph_inputs);
+  // the weight index that will update through rungraph
+  std::vector<uint32_t> need_update_inputs_index;
+  size_t index = 0;
   // exclude tuple parameters, and keep the order
   for (auto &input : graph_parameters) {
     MS_EXCEPTION_IF_NULL(input);
@@ -556,6 +562,21 @@ KernelGraphPtr GraphCompiler::ConvertGraphToGeNode(KernelGraphPtr kernel_graph, 
     call_inline_inputs.emplace_back(new_node);
     new_graph_inputs->push_back(new_node);
     MS_LOG(DEBUG) << "Create new node: " << new_node->DebugString() << " for old node: " << input->DebugString();
+    // for need_update_inputs_index, for parameter copy in heterogeneous
+    if (!common::AnfAlgo::IsParameterWeight(input->cast<ParameterPtr>())) {
+      ++index;
+      continue;
+    }
+
+    auto user_nodes = kg_mng->node_users()[input];
+    for (const auto &user : user_nodes) {
+      auto user_node = user.first;
+      if (AnfUtils::IsRealKernel(user_node) && common::AnfAlgo::HasMonadInput(user_node)) {
+        need_update_inputs_index.push_back(index);
+        break;
+      }
+    }
+    ++index;
   }
   if (call_inline_inputs.size() - 1 != graph_inputs.size()) {
     MS_LOG(EXCEPTION) << "The input size of GeGraphOp [" << call_inline_inputs.size() - 1
@@ -579,6 +600,9 @@ KernelGraphPtr GraphCompiler::ConvertGraphToGeNode(KernelGraphPtr kernel_graph, 
     new_kernel_graph->FrontBackendMapAdd(iter->second, iter->first);
   }
 
+  common::AnfAlgo::SetNodeAttr(kAttrRefNodeMonadInputIdx, MakeValue<std::vector<uint32_t>>(need_update_inputs_index),
+                               call_inline);
+
   kernel_graph->set_flag(kFlagGeKernel, true);
   new_kernel_graph->SetInputNodes();
   new_kernel_graph->set_output(call_inline);
@@ -598,9 +622,10 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment,
   auto device_target = device_context->GetDeviceType();
   // Generate kernel graph.
   uint64_t start_time = profiler::GetClockSyscnt();
+  PROF_START(ConstructKernelGraph);
   auto kernel_graph =
     session_->ConstructKernelGraph(nodes, io_nodes.second, device_target, true, IsEnableZeroCopy(run_in_pynative));
-
+  PROF_END(ConstructKernelGraph);
   auto actual_run_mode = run_mode;
   if (actual_run_mode == device::RunMode::kUnknown) {
     actual_run_mode = device_context->GetRunMode(kernel_graph);
@@ -623,8 +648,6 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment,
         device_context->GetKernelExecutor(false)->OptimizeGraph(kernel_graph);
         kernel_graph->SetInputNodes();
 #ifdef ENABLE_DUMP_IR
-        // auto context_ptr = MsContext::GetInstance();
-        // MS_EXCEPTION_IF_NULL(context_ptr);
         if (context_ptr->CanDump(kIntroductory)) {
           std::string file_name =
             "anf_graph_before_convert_to_ge_node_" + std::to_string(kernel_graph->graph_id()) + ".ir";
@@ -648,7 +671,6 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment,
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageConstructKernelGraph, start_time,
                                   profiler::GetClockSyscnt(), 1);
   SetGraphDependency(kernel_graph, segment);
-  // return graph_id;
   return CompileGraph(kernel_graph, io_nodes, device_context, actual_run_mode, run_in_pynative);
 }
 
@@ -892,10 +914,6 @@ bool GraphCompiler::CompileGraphForKernelRunModeUseCache(const FuncGraphPtr &fun
       MS_EXCEPTION_IF_NULL(profiler_manage_inst);
       profiler_manage_inst->SetNetDynamicShapeStatus();
     }
-    // need save somas info
-    // PROF_START(PreprocessBeforeRun);
-    // device_context->GetKernelExecutor(false)->PreprocessBeforeRun(graph);
-    // PROF_END(PreprocessBeforeRun);
     graph->UpdateInternalParameter();
     // Set device target for parameter affinity.
     AnfAlgo::SetParameterDeviceTarget(graph);
@@ -1069,8 +1087,10 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
   // Set device target for parameter affinity.
   AnfAlgo::SetParameterDeviceTarget(graph);
 
+  PROF_START(CreateDeviceAddress);
   // Create device address for all anf nodes of graph.
   CreateDeviceAddress(graph, device_context);
+  PROF_END(CreateDeviceAddress);
 
 #if defined(__linux__) && defined(WITH_BACKEND)
   // Set device address for embedding cache parameter, only enable when enable embedding cache mode.

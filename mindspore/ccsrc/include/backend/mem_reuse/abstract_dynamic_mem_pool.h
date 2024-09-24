@@ -238,12 +238,12 @@ struct MemStat {
 
   std::string ToReadableString() const {
     JsonBuilder builder;
-    builder.Append("used_size_", Format(used_size_));
-    builder.Append("peak_size_", Format(peak_size_));
-    builder.Append("alloc_size_", Format(alloc_size_));
-    builder.Append("idle_size_", Format(IdleSize()));
-    builder.Append("used_by_event_size_", Format(used_by_event_size_));
-    builder.Append("eager_free_size_", Format(eager_free_size_));
+    builder.Append("in used mem", Format(used_size_));
+    builder.Append("peak used mem", Format(peak_size_));
+    builder.Append("alloc mem", Format(alloc_size_));
+    builder.Append("idle mem", Format(IdleSize()));
+    builder.Append("used by event mem", Format(used_by_event_size_));
+    builder.Append("eager free mem", Format(eager_free_size_));
     return builder.ToString();
   }
 
@@ -373,6 +373,7 @@ class BACKEND_EXPORT AbstractDynamicMemPool : virtual public DynamicMemPool {
   bool WaitEvent(int64_t task_id_on_stream, uint32_t user_stream_id, uint32_t memory_stream_id) override;
   bool WaitEvent(int64_t task_id_on_stream, uint32_t memory_stream_id) override;
   bool SyncAllEvents() override;
+  bool DoSyncAllEvents();
 
   void SetMemAllocUintSize(size_t common_size, size_t persist_size = kDynamicMemAllocUnitSize) override {
     common_unit_size_ = common_size;
@@ -385,6 +386,7 @@ class BACKEND_EXPORT AbstractDynamicMemPool : virtual public DynamicMemPool {
   void DefragMemory() override;
 
   void DumpDynamicMemPoolStateInfo() override;
+  std::string DynamicMemPoolStateInfo() const;
   void DumpDynamicMemPoolDebugInfo() override;
 
   // The statistics information.
@@ -413,7 +415,7 @@ class BACKEND_EXPORT AbstractDynamicMemPool : virtual public DynamicMemPool {
  protected:
   const bool IsEnableVmm() const override { return enable_vmm_; }
   void SetEnableVmm(bool enable_vmm) { enable_vmm_ = enable_vmm; }
-  const size_t FreeIdleMemsByEagerFree() override;
+  const std::pair<size_t, size_t> FreeIdleMemsByEagerFree() override;
 #ifdef WITH_BACKEND
 
  protected:
@@ -432,7 +434,6 @@ class BACKEND_EXPORT AbstractDynamicMemPool : virtual public DynamicMemPool {
 
   size_t eager_free_count_{0};
   size_t last_eager_free_count_{0};
-  size_t last_vmm_used_size_{0};
   Lock lock_;
 };
 

@@ -33,7 +33,7 @@ def run_command(cmd, log_path, tracker_path, somas_check, enable_somas):
     for line in open(log_path):
         print(line, end='', flush=True)
 
-    eager_free_para = "Eager free"
+    eager_free_para = "Eager free count :"
     eager_free_output = subprocess.check_output(
         ["grep -r '%s' %s | wc -l" % (eager_free_para, log_path)],
         shell=True)
@@ -88,7 +88,7 @@ def run_command(cmd, log_path, tracker_path, somas_check, enable_somas):
         os.remove(log_path)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_somas():
     """
     Feature: Trainer.train()

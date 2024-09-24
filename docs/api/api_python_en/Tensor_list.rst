@@ -49,6 +49,7 @@
     mindspore.Tensor.addcdiv
     mindspore.Tensor.addcmul
     mindspore.Tensor.addmm
+    mindspore.Tensor.addmm_
     mindspore.Tensor.addmv
     mindspore.Tensor.addr
     mindspore.Tensor.adjoint
@@ -91,6 +92,7 @@
     mindspore.Tensor.bmm
     mindspore.Tensor.bool
     mindspore.Tensor.broadcast_to
+    mindspore.Tensor.byte
     mindspore.Tensor.cauchy
     mindspore.Tensor.ceil
     mindspore.Tensor.cholesky
