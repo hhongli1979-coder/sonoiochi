@@ -43,7 +43,7 @@ tensor::BaseTensorPtr TExtAscendCustomize(const std::shared_ptr<OpRunner> &op, c
     PyBoostUtils::MallocOpOutputs(device_context, outputs);
 
     auto input_rank = input_tensor->shape().size();
-    if(input_rank == 2){
+    if(input_rank == kDim2){
       const auto &device_name = device_context->device_context_key_.device_name_;
       auto transpose_op = CREATE_PYBOOST_OP(Transpose, device_name);
       std::vector<ValuePtr> perm(input_rank);
@@ -53,7 +53,7 @@ tensor::BaseTensorPtr TExtAscendCustomize(const std::shared_ptr<OpRunner> &op, c
       op->set_outputs({output_tensor});
     }
     else{
-      op->set_outputs({input_tensor});
+      op->set_outputs({input_tensor->Clone()});
     }
     MS_LOG(DEBUG) << "Run device task TExt end";
   }));
