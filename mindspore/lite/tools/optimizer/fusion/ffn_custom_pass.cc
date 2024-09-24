@@ -79,7 +79,8 @@ bool FFNCustomPass::CheckInputShpae(const CNodePtr &input_x, const AnfNodePtr &w
     auto weight2_shape = GetTensorShapeParam(weight2);
     MS_LOG(INFO) << "input shape:" << input_shape << " weight1 shape:" << weight1_shape
                  << " weight2_shape:" << weight2_shape;
-    if (input_shape.size() != InputShapeSize || weight1_shape.size() != WeightShapeSize1 || weight2_shape.size() != WeightShapeSize2) {
+    if (input_shape.size() != InputShapeSize || weight1_shape.size() != WeightShapeSize1 ||
+      weight2_shape.size() != WeightShapeSize2) {
       MS_LOG(ERROR) << "input shapes is not correct!";
       return false;
     }

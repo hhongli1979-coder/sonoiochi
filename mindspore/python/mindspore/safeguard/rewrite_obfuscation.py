@@ -867,4 +867,3 @@ def _obfuscate_network(model, obf_config=None, data_parallel_num=1, **kwargs):
         return None
     new_net = main_stree.get_network()
     return new_net
-
