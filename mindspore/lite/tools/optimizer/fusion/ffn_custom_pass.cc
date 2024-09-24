@@ -38,10 +38,10 @@ constexpr size_t ShapeVectorSize = 2;
 constexpr size_t InputShapeSize = 3;
 constexpr size_t WeightShapeSize1 = 2;
 constexpr size_t WeightShapeSize2 = 2;
+
 } // namespace
 
-static std::vector<int64_t> GetTensorShape(const CNodePtr &cnode, size_t input_index)
-{
+static std::vector<int64_t> GetTensorShape(const CNodePtr &cnode, size_t input_index) {
     auto abstract = GetCNodeInputAbstract(cnode, input_index);
     if (abstract == nullptr) {
         MS_LOG(ERROR) << "GetCNodeInputAbstract failed in FFN CUST!";
@@ -55,8 +55,7 @@ static std::vector<int64_t> GetTensorShape(const CNodePtr &cnode, size_t input_i
     return shape;
 }
 
-static std::vector<int64_t> GetTensorShapeParam(const AnfNodePtr &cnode)
-{
+static std::vector<int64_t> GetTensorShapeParam(const AnfNodePtr &cnode) {
     auto parameter = cnode->cast<ParameterPtr>();
     auto abstract = parameter->abstract();
     if (abstract == nullptr) {
@@ -71,8 +70,7 @@ static std::vector<int64_t> GetTensorShapeParam(const AnfNodePtr &cnode)
     return shape;
 }
 
-bool FFNCustomPass::CheckInputShpae(const CNodePtr &input_x, const AnfNodePtr &weight1, const AnfNodePtr &weight2) const
-{
+bool FFNCustomPass::CheckInputShpae(const CNodePtr &input_x, const AnfNodePtr &weight1, const AnfNodePtr &weight2) const {
     if (op_attrs_map_.find(kNameFFNNameConf) != op_attrs_map_.end()) {
         auto input_shape = GetTensorShape(input_x, kNumIndex1);
         auto weight1_shape = GetTensorShapeParam(weight1);
@@ -116,8 +114,7 @@ bool FFNCustomPass::CheckInputShpae(const CNodePtr &input_x, const AnfNodePtr &w
     return true;
 }
 
-static const VectorRef DefineFFNPatterbForSD()
-{
+static const VectorRef DefineFFNPatterbForSD() {
     // reshape
     MS_LOG(INFO) << "Start define FFN fusion pattern for dynamic.";
     const size_t param_num = 8;
@@ -230,8 +227,7 @@ static const VectorRef DefineFFNPatterbForSD()
     return add4_ref;
 }
 
-static const VectorRef DefineFFNPatterbForSDConst()
-{
+static const VectorRef DefineFFNPatterbForSDConst() {
     // reshape
     MS_LOG(INFO) << "Start define FFN fusion pattern for const.";
     const size_t param_num = 8;
@@ -312,8 +308,7 @@ static const VectorRef DefineFFNPatterbForSDConst()
 }
 
 CNodePtr FFNCustomPass::CreateFFNFusionNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
-    const EquivPtr &equiv) const
-{
+                                            const EquivPtr &equiv) const {
     MS_LOG(INFO) << "Start create FFN cust fusion node.";
     MS_CHECK_TRUE_RET(node != nullptr, nullptr);
     auto cnode = node->cast<CNodePtr>();
@@ -386,8 +381,7 @@ CNodePtr FFNCustomPass::CreateFFNFusionNode(const FuncGraphPtr &func_graph, cons
     return ffn_cnode;
 }
 
-std::unordered_map<std::string, VectorRef> FFNCustomPass::DefinePatterns() const
-{
+std::unordered_map<std::string, VectorRef> FFNCustomPass::DefinePatterns() const {
     MS_LOG(INFO) << "Start define FFN cust fusion patterns.";
     std::unordered_map<std::string, VectorRef> patterns;
     patterns[kNameFFNPatternForSD] = DefineFFNPatterbForSD();
@@ -397,8 +391,7 @@ std::unordered_map<std::string, VectorRef> FFNCustomPass::DefinePatterns() const
 }
 
 AnfNodePtr FFNCustomPass::Process(const std::string &patten_name, const FuncGraphPtr &func_graph,
-    const AnfNodePtr &node, const EquivPtr &equiv) const
-{
+                                  const AnfNodePtr &node, const EquivPtr &equiv) const {
     MS_LOG(INFO) << "FFN cust fusion start, pattern name: " << patten_name << "   " << node->fullname_with_scope();
     if (func_graph == nullptr || node == nullptr || equiv == nullptr) {
         MS_LOG(ERROR) << "Function graph, node or equiv is nullptr!";
