@@ -32,9 +32,6 @@ void TExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPt
   auto device_context = op->device_context();
   auto input_rank = input_tensor->shape().size();
 
-  PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor);
-  PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
-
   if(input_rank == kDim2){
     const auto &device_name = device_context->device_context_key_.device_name_;
     auto transpose_op = CREATE_PYBOOST_OP(Transpose, device_name);
