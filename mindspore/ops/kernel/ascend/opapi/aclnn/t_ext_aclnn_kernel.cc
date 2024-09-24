@@ -28,28 +28,20 @@ namespace kernel {
 void TExtAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                   const std::vector<KernelTensor *> &outputs) {
   auto x_shape = inputs[kIndex0]->GetShape()->GetShapeVector();
-  std::vector<int64_t> dims_vector;
-  if(x_shape.size()==2){
-      dims_vector = {1, 0};
+  auto rank = x_shape.size();
+  dims_ = std::vector<int64_t>{};
+  if (rank == 2) {
+    dims_ = transform::ConvertKernelTensor<std::vector<int64_t>>({1, 0});
+  } else if (rank == 1){
+    dims_ = std::vector<int64_t>({0});
   }
-  else {
-      dims_vector = {0};
-  }
-  GetWorkspaceForResize(inputs[kIndex0], dims_vector, outputs[kIndex0]);
+  GetWorkspaceForResize(inputs[kIndex0], dims_, outputs[kIndex0]);
 }
 
 bool TExtAscend::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                         const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
-  auto x_shape = inputs[kIndex0]->GetShape()->GetShapeVector();
-  std::vector<int64_t> dims_vector;
-  if(x_shape.size()==2){
-      dims_vector = {1, 0};
-  }
-  else {
-      dims_vector = {0};
-  }
-  RunOp(stream_ptr, workspace, inputs[kIndex0], dims_vector, outputs[kIndex0]);
+  RunOp(stream_ptr, workspace, inputs[kIndex0], dims_, outputs[kIndex0]);
   return true;
 }
 

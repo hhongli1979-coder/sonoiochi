@@ -35,7 +35,7 @@ class TExtAscend : public AclnnKernelMod {
  private:
   DEFINE_GET_WORKSPACE_FOR_RESIZE()
 
-  std::vector<int64_t> dims_vector_;
+  std::vector<int64_t> dims_;
 };
 }  // namespace kernel
 }  // namespace mindspore
