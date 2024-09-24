@@ -27,11 +27,14 @@ namespace mindspore::ops {
 BaseShapePtr TExtFuncImpl::InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
   MS_EXCEPTION_IF_NULL(input_args[kIndex0]);
   auto x_shape = input_args[kInputIndex0]->GetShape()->GetShapeVector();
-
-  auto x_rank = x_shape.size();
   ShapeVector out_shape;
-  out_shape.resize(x_rank);
 
+  if (IsDynamicRank(x_shape)) {
+    out_shape.push_back(abstract::Shape::kShapeRankAny);
+    return std::make_shared<abstract::Shape>(out_shape);
+  }
+  auto x_rank = x_shape.size();
+  out_shape.resize(x_rank);
   std::reverse_copy(x_shape.begin(), x_shape.end(), out_shape.begin());
   return std::make_shared<abstract::TensorShape>(out_shape);
 }
