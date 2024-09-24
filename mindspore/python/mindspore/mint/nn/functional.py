@@ -27,7 +27,7 @@ from mindspore.ops.functional import (
 # 3
 
 # 4
-
+from mindspore.ops.function.nn_func import interpolate_ext as interpolate
 # 5
 from mindspore.ops.function.nn_func import pad_ext as pad
 # 6
@@ -240,6 +240,13 @@ from mindspore.ops.function.nn_func import mse_loss_ext as mse_loss
 
 # 324
 from mindspore.ops.auto_generate import elu_ext as elu
+
+# 556
+from mindspore.ops.function.nn_func import logsigmoid_ext as logsigmoid
+
+from mindspore.ops.auto_generate import adaptive_avg_pool1d
+
+from mindspore.ops.functional import adaptive_avg_pool2d_ext as adaptive_avg_pool2d
 
 
 def binary_cross_entropy(input, target, weight=None, reduction='mean'):
@@ -456,7 +463,7 @@ __all__ = [
     # 3
 
     # 4
-
+    "interpolate",
     # 5
     'pad',
     # 6
@@ -655,10 +662,18 @@ __all__ = [
     'elu',
     # 325
 
+    #556
+    'logsigmoid',
+
     # 257
 
     # 258
     'mse_loss',
     # 259
+
+    'adaptive_avg_pool1d',
+
+    'adaptive_avg_pool2d',
+
 
 ]

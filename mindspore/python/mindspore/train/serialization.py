@@ -24,7 +24,7 @@ import re
 import shutil
 import stat
 from threading import RLock
-from multiprocessing import Process, active_children
+from multiprocessing import Process, active_children, Lock
 from collections import defaultdict, OrderedDict
 from io import BytesIO
 
@@ -62,13 +62,15 @@ from mindspore.parallel._cell_wrapper import get_allgather_cell, _single_paramet
 from mindspore.parallel._tensor import _load_tensor, _get_tensor_strategy, _get_tensor_slice_index
 from mindspore.parallel._tensor import _reshape_param_data, _reshape_param_data_with_weight
 from mindspore.parallel._utils import _infer_rank_list, _remove_repeated_slices, _is_in_auto_parallel_mode, \
-    _get_device_num
+    _get_device_num, _is_parallel_mode
 from mindspore.parallel._auto_parallel_context import _get_auto_parallel_context
 from mindspore.parallel._parallel_serialization import _convert_to_list, _convert_to_layout, _build_searched_strategy, \
     _restore_group_info_list
 from mindspore.parallel._ps_context import _set_checkpoint_load_status, _store_warm_up_ptr_by_tensor, \
     _store_warm_up_ptr_by_tensor_list, _cache_enable
 from mindspore.parallel.checkpoint_transform import sync_pipeline_shared_parameters
+from mindspore.parallel.transform_safetensors import _load_parallel_checkpoint, _get_device_num_from_strategy, \
+    _extract_pipeline_stage_num
 from mindspore.train._utils import read_proto, get_parameter_redundancy
 from mindspore._c_expression import load_mindir, _encrypt, _decrypt, _is_cipher_file, dynamic_obfuscate_mindir, \
     split_mindir, split_dynamic_mindir
@@ -93,6 +95,7 @@ mindir_to_tensor_type = {1: mstype.float32, 2: mstype.uint8, 3: mstype.int8, 4: 
                          11: mstype.float64, 12: mstype.uint32, 13: mstype.uint64}
 
 _ckpt_mutex = RLock()
+_process_mutex = Lock()
 
 # unit is KB
 SLICE_SIZE = 512 * 1024
@@ -117,6 +120,7 @@ def init_ckpt_file_system(fs: FileSystem):
 # Initialize checkpoint file system
 init_ckpt_file_system(_ckpt_fs)
 
+
 def _get_cur_rank_dp(parameter_layout_dict):
     """ Get dp and tp from layout dict. """
     pp_num = _get_auto_parallel_context("pipeline_stages")
@@ -136,6 +140,7 @@ def _get_cur_rank_dp(parameter_layout_dict):
                 value_len = len(item)
                 min_value = item
     return min_value
+
 
 def get_ckpt_path_with_strategy(cur_ckpt_path, cur_strategy_path):
     """
@@ -176,6 +181,7 @@ def get_ckpt_path_with_strategy(cur_ckpt_path, cur_strategy_path):
             continue
         return new_ckpt_path
     return None
+
 
 class ParamDictFuture:
     def __init__(self, executor, param_dict_future):
@@ -320,12 +326,13 @@ def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM", map_
         file_name_list = list(os.path.splitext(ckpt_file_name))
         file_name_list[1] = file_name_list[1].replace(f".{format}", ".tmp")
         tmp_name = ''.join(file_name_list)
-        if os.path.exists(ckpt_file_name):
-            os.chmod(ckpt_file_name, stat.S_IWUSR)
-            os.remove(ckpt_file_name)
-        if os.path.exists(tmp_name):
-            os.chmod(tmp_name, stat.S_IWUSR)
-            os.remove(tmp_name)
+        with _process_mutex:
+            if os.path.exists(ckpt_file_name):
+                os.chmod(ckpt_file_name, stat.S_IWUSR)
+                os.remove(ckpt_file_name)
+            if os.path.exists(tmp_name):
+                os.chmod(tmp_name, stat.S_IWUSR)
+                os.remove(tmp_name)
         if format == "ckpt":
             with _ckpt_fs.create(tmp_name, *_ckpt_fs.create_args) as f:
                 plain_data = None
@@ -372,12 +379,13 @@ def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM", map_
             for name, value in data_list.items():
                 save_dict[name] = value[2].asnumpy()
             save_file(save_dict, tmp_name)
-        if not os.path.exists(tmp_name):
-            logger.warning(f"Rename failed, can't find {tmp_name}, it is possible that multiple processes have "
-                           f"simultaneously modified a file.")
-        else:
-            os.rename(tmp_name, ckpt_file_name)
-        os.chmod(ckpt_file_name, stat.S_IRUSR)
+        with _process_mutex:
+            if not os.path.exists(tmp_name):
+                logger.warning(f"Rename failed, can't find {tmp_name}, it is possible that multiple processes have "
+                               f"simultaneously modified a file.")
+            else:
+                os.rename(tmp_name, ckpt_file_name)
+            os.chmod(ckpt_file_name, stat.S_IRUSR)
     except BaseException as e:
         logger.critical("Failed to save the checkpoint file %s. Maybe don't have the permission to write files, "
                         "or the disk space is insufficient and so on.", ckpt_file_name)
@@ -510,12 +518,14 @@ def _check_save_obj_and_ckpt_file_name(save_obj, ckpt_file_name, format):
         ckpt_file_name += f".{format}"
     return ckpt_file_name
 
+
 def _check_format_and_other_params(format, enc_key, enc_mode, crc_check=False, async_save=False, map_param_inc=False,
                                    global_step_num=None):
     param_not_default = (enc_key is not None or enc_mode != "AES-GCM" or crc_check or async_save
                          or map_param_inc or global_step_num is not None)
     if format == "safetensors" and param_not_default:
         raise ValueError("For 'save_checkpoint', when format is 'safetensors', other param must be default.")
+
 
 def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
                     async_save=False, append_dict=None, enc_key=None, enc_mode="AES-GCM", choice_func=None,
@@ -1676,7 +1686,7 @@ def load_param_into_net(net, parameter_dict, strict_load=False, remove_redundanc
     logger.info("Execute the process of loading parameters into net.")
     for _, param in net.parameters_and_names():
         param.from_ckpt = True
-    if not _is_in_auto_parallel_mode():
+    if not (_is_in_auto_parallel_mode() or _is_parallel_mode()):
         net.init_parameters_data()
     else:
         _init_parameter_data_in_parallel_mode(net, parameter_dict)
@@ -2841,14 +2851,15 @@ def merge_sliced_parameter(sliced_parameters, strategy=None):
     return merged_parameter
 
 
-def load_distributed_checkpoint(network, checkpoint_filenames, predict_strategy=None,
-                                train_strategy_filename=None, strict_load=False, dec_key=None, dec_mode='AES-GCM'):
+def load_distributed_checkpoint(network, checkpoint_filenames=None, predict_strategy=None,
+                                train_strategy_filename=None, strict_load=False, dec_key=None, dec_mode='AES-GCM',
+                                format='ckpt', unified_safetensors_dir=None, dst_safetensors_dir=None, rank_id=None):
     """
     Load checkpoint into net for distributed predication. Used in the case of distributed inference.
 
     Args:
         network (Cell): Network for distributed predication.
-        checkpoint_filenames (list[str]): The name of Checkpoint files in order of rank id.
+        checkpoint_filenames (list[str]): The name of Checkpoint files in order of rank id. Default: ``None`` .
         predict_strategy (dict): Strategy of predication process. It means that using one device to predict
                                  when setting predict_strategy as None. Default: ``None`` .
         train_strategy_filename (str): The filename of training strategy protocol buffer file.
@@ -2865,6 +2876,14 @@ def load_distributed_checkpoint(network, checkpoint_filenames, predict_strategy=
         dec_mode (str): This parameter is valid only when dec_key is not set to ``None`` . Specifies the decryption
                         mode, currently supports ``'AES-GCM'`` , ``'AES-CBC'``  and ``'SM4-CBC'`` .
                         Default: ``'AES-GCM'`` .
+        format (str): Input weight format to be loaded into the network.
+                      It can be set to either "ckpt" or "safetensors". Default: "ckpt".
+        unified_safetensors_dir (str): Directory of input weight files to be loaded into the network.
+                                       Default: ``None`` .
+        dst_safetensors_dir (str): In the save mode scenario, the save directory for safetensors.
+        rank_id (int): The logical sequence number of the card. In non save mode, it is automatically obtained
+                       globally by initializing the network; In save mode, save the file according to the input
+                       sequence number. If it is not input, save the entire file.
 
     Raises:
         TypeError: The type of inputs do not match the requirements.
@@ -2968,6 +2987,47 @@ def load_distributed_checkpoint(network, checkpoint_filenames, predict_strategy=
         ...
         [ 1.6067538  1.6244187  1.5384722 ...  1.5449994  1.6195512  1.6176052]]
     """
+    if format not in ['safetensors', 'ckpt']:
+        raise ValueError(
+            f"For 'load_distributed_checkpoint', 'format' must be 'ckpt' or 'safetensors', but got {format}.")
+
+    if format == 'safetensors':
+        if unified_safetensors_dir is None:
+            raise ValueError(f"For 'load_distributed_checkpoint', 'unified_safetensors_dir' can not be None "
+                             f"when format is 'safetensors'.")
+        unsupport_param = [checkpoint_filenames, train_strategy_filename, dec_key]
+        for param in unsupport_param:
+            if param is not None:
+                raise ValueError(f"For 'load_distributed_checkpoint', {param} must be None "
+                                 f"when format is 'safetensors'.")
+        if strict_load or dec_mode != 'AES-GCM':
+            raise ValueError(f"For 'load_distributed_checkpoint', strict_load and dec_mode must be default "
+                             f"when format is 'safetensors'.")
+        if network is not None:
+            rank_id = get_rank()
+            _load_parallel_checkpoint(unified_safetensors_dir, predict_strategy, network, rank_id=rank_id)
+        else:
+            if dst_safetensors_dir is None:
+                raise ValueError(f"For 'load_distributed_checkpoint', 'dst_safetensors_dir' can not be None "
+                                 f"when network is None.")
+            if rank_id is not None:
+                _load_parallel_checkpoint(unified_safetensors_dir, predict_strategy, network, dst_safetensors_dir,
+                                          rank_id)
+            else:
+                dst_strategy_dict = _build_searched_strategy(predict_strategy)
+                dst_stage_device_num = _get_device_num_from_strategy(dst_strategy_dict)
+                dst_stage_num = _extract_pipeline_stage_num(dst_strategy_dict)
+                dst_device_num = dst_stage_device_num * dst_stage_num
+                processes = []
+                for rank in range(0, dst_device_num):
+                    p = Process(target=_load_parallel_checkpoint, args=(
+                        unified_safetensors_dir, predict_strategy, network, dst_safetensors_dir, rank))
+                    p.start()
+                    processes.append(p)
+                for p in processes:
+                    p.join()
+        return
+
     network = Validator.check_isinstance("network", network, nn.Cell)
     _check_checkpoint_file(checkpoint_filenames)
     _check_predict_strategy(predict_strategy)
@@ -3013,7 +3073,7 @@ def load_distributed_checkpoint(network, checkpoint_filenames, predict_strategy=
         skip_merge_split = rank_list.get(param.name)[1]
         shard_stride = train_strategy.get(param.name)[4]
         if train_strategy.get(param.name)[5]:
-            shard_size = ckpt_file_len / shard_stride / train_strategy.get(param.name)[5]
+            shard_size = int(ckpt_file_len / shard_stride / train_strategy.get(param.name)[5])
         else:
             shard_size = 0
         for rank in param_rank:

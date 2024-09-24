@@ -1143,7 +1143,8 @@ int64_t AscendDeviceAddress::GetGroupsWithCache() const {
   return groups_;
 }
 
-bool AscendDeviceAddress::CallAclrtMemcpy(void *dst, size_t dst_size, const void *src, size_t src_size) {
+bool AscendDeviceAddress::CopyDeviceToHostWithoutSyncStream(void *dst, size_t dst_size, const void *src,
+                                                            size_t src_size) {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
@@ -1191,7 +1192,8 @@ bool AscendDeviceAddress::LoadMemToHost(const std::string &tensor_name, int exec
   MS_EXCEPTION_IF_NULL(out_tensor);
   size_t host_size = LongToSize(out_tensor->data().nbytes());
   if (host_type == kNumberTypeInt4) {
-    host_size = out_tensor->DataSize() / 2;
+    int int4_nums_per_byte = 2;
+    host_size = out_tensor->DataSize() / int4_nums_per_byte;
   }
   if (host_size == 0) {
     MS_LOG(INFO) << "Tensor size is 0 for tensor: " << tensor_name;

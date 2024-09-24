@@ -1402,7 +1402,7 @@ def amax(a, axis=None, keepdims=False, initial=None, where=True):
 
     Args:
         a (Tensor): Input data.
-        axis (None or int or tuple of integers, optional): Default: ``None`` . Axis or
+        axis (Union[int, tuple(int), None], optional): Default: ``None`` . Axis or
             axes along which to operate. By default, flattened input is used. If
             this is a tuple of integers, the maximum is selected over multiple axes,
             instead of a single axis or all the axes as before.
@@ -5233,7 +5233,7 @@ def polyint(p, m=1, k=None):
         p (Union[int, float, bool, list, tuple, Tensor]): Polynomial to integrate. A
             sequence is interpreted as polynomial coefficients.
         m (int, optional): Defaults to 1, Order of the antiderivative.
-        k (Union[int, list[int]], optinoal): Integration constants. They are given
+        k (Union[int, list[int]], optional): Integration constants. They are given
             in the order of integration: those corresponding to highest-order terms
             come first. If None (default), all constants are assumed to be zero. If
             ``m = 1``, a single scalar can be given instead of a list.

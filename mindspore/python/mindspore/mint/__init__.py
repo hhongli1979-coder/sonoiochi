@@ -31,6 +31,7 @@ from mindspore.ops.function.array_func import ones_like_ext as ones_like
 from mindspore.ops.function.array_func import full_ext as full
 from mindspore.ops.function.array_func import zeros_like_ext as zeros_like
 from mindspore.ops.function.array_func import unique_ext as unique
+from mindspore.ops.function.array_func import chunk_ext as chunk
 from mindspore.ops.function.math_func import isclose
 from mindspore.ops.auto_generate import abs
 # 1
@@ -52,7 +53,7 @@ from mindspore.ops.auto_generate import cumsum_ext as cumsum
 from mindspore.ops.auto_generate import stack_ext as stack
 
 # 7
-
+from mindspore.ops.function.array_func import unsqueeze
 # 8
 
 # 9
@@ -152,7 +153,7 @@ from mindspore.ops.function.random_func import normal_ext as normal
 # 55
 
 # 56
-
+from mindspore.ops.function.math_func import norm_ext as norm
 # 57
 from mindspore.ops.functional import broadcast_to
 # 58
@@ -327,6 +328,8 @@ from mindspore.ops.auto_generate import floor
 from mindspore.ops.function.math_func import inverse_ext as inverse
 # 244
 from mindspore.ops.auto_generate import log1p
+# 261
+from mindspore.ops.function.random_func import multinomial_ext as multinomial
 # 275
 from mindspore.ops.function.math_func import remainder_ext as remainder
 # 285
@@ -343,6 +346,8 @@ from mindspore.ops.function.math_func import tan
 from mindspore.ops.auto_generate import trace_ext as trace
 
 from mindspore.ops.function.array_func import reshape
+
+from mindspore.ops.auto_generate import outer
 
 # 304
 from mindspore.ops.function.array_func import tril_ext as tril
@@ -594,6 +599,7 @@ def cat(tensors, dim=0):
     """
     return ops.auto_generate.cat(tensors, dim)
 
+
 def concat(tensors, dim=0):
     r"""
     .. warning::
@@ -602,6 +608,7 @@ def concat(tensors, dim=0):
     Alias of mint.cat().
     """
     return cat(tensors, dim)
+
 
 def cummax(input, dim):
     r"""
@@ -1096,13 +1103,16 @@ def zeros(size, *, dtype=None):
     return ops.auto_generate.zeros(size, dtype)
 
 
-def fix(x):
+def fix(input):
     """
-    Alias for mindspore.mint.trunc()
+    Alias for :func:`mindspore.mint.trunc` .
 
-    For more details, see func:`mindspore.mint.trunc`.
+    For more details, see :func:`mindspore.mint.trunc` .
+
+    Supported Platforms:
+        ``Ascend``
     """
-    return trunc(x)
+    return trunc(input)
 
 
 def scatter(input, dim, index, src):
@@ -1118,14 +1128,11 @@ def scatter(input, dim, index, src):
 
         output[i][j][index[i][j][k]] = src[i][j][k]  # if dim == 2
 
-    .. warning::
-        This is an experimental API that is subject to change or deletion.
-
     Args:
         input (Tensor): The target tensor. The rank of `input` must be at least 1.
         dim (int): Which axis to scatter. Accepted range is [-r, r) where r = rank(input).
         index (Tensor): The index to do update operation whose data must be positive number with type of mindspore.int32
-        or mindspore.int64. Same rank as `input` . And accepted range is [-s, s) where s is the size along axis.
+            or mindspore.int64. Same rank as `input` . And accepted range is [-s, s) where s is the size along axis.
         src (Tensor, float): The tensor doing the update operation with `input` , has the same data type as
             `input`, and the shape of `src` should be equal to the shape of `index`. Also can be a float number to
             scatter.
@@ -1214,7 +1221,7 @@ __all__ = [
     # 10
     'ne',
     # 11
-
+    'unsqueeze',
     # 12
     "repeat_interleave",
     # 13
@@ -1308,7 +1315,7 @@ __all__ = [
     # 55
     'cross',
     # 56
-
+    'norm',
     # 57
     'broadcast_to',
     # 58
@@ -1377,7 +1384,7 @@ __all__ = [
     # 87
 
     # 88
-
+    'chunk',
     # 89
 
     # 90
@@ -1501,6 +1508,8 @@ __all__ = [
     'inverse',
     # 244
     'log1p',
+    # 261
+    'multinomial',
     # 275
     'remainder',
     # 285
@@ -1512,6 +1521,7 @@ __all__ = [
     # 303
     'trace',
     'reshape',
+    'outer',
     # 304
     'tril',
 

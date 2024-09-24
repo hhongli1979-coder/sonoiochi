@@ -281,6 +281,35 @@ class Softmax(Cell):
         return self.softmax(input)
 
 
+class SoftmaxExt(Cell):
+    r"""
+    Applies the Softmax function to an n-dimensional input Tensor.
+
+    For details, please refer to :func:`mindspore.mint.nn.functional.softmax`.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor, nn
+        >>> import numpy as np
+        >>> input = Tensor(np.array([-1, -2, 0, 2, 1]), mindspore.float16)
+        >>> softmax = nn.SoftmaxExt()
+        >>> output = softmax(input)
+        >>> print(output)
+        [0.03168 0.01166 0.0861  0.636   0.2341 ]
+    """
+
+    def __init__(self, dim=None):
+        """Initialize Softmax."""
+        super(SoftmaxExt, self).__init__()
+        self.dim = dim
+
+    def construct(self, input):
+        return ops.function.nn_func.softmax_ext(input, self.dim)
+
+
 class LogSoftmax(Cell):
     r"""
     Applies the LogSoftmax function to n-dimensional input tensor element-wise.
@@ -1229,22 +1258,19 @@ class PReLUExt(Cell):
 
     PReLU Activation Function Graph:
 
-    .. image:: ../images/PReLU.png
+    .. image:: ../images/PReLU2.png
         :align: center
 
     .. note::
         Channel dim is the 2nd dim of input. When input has dims < 2, then there is
         no channel dim and the number of channels = 1.
 
-    .. warning::
-        This is an experimental API that is subject to change or deletion.
-
     Args:
         num_parameters (int): number of `w` to learn. Although it takes an int as input,
             there is only two legitimate values: 1, or the number of channels at Tensor `input`. Default: ``1`` .
         init (float): the initial value of `w`. Default: ``0.25`` .
         dtype (mindspore.dtype, optional): the type of `w`. Default: ``None`` . Supported data type
-        is {float16, float32, bfloat16}.
+            is {float16, float32, bfloat16}.
 
     Inputs:
         - **input** (Tensor) - The input of PReLU.

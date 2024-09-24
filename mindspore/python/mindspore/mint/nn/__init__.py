@@ -38,9 +38,9 @@ from mindspore.nn.layer.basic import UnfoldExt as Unfold
 # 7
 from mindspore.nn.layer.basic import Fold
 # 8
-
+from mindspore.nn.layer.activation import SoftmaxExt as Softmax
 # 9
-
+from mindspore.nn.layer.basic import UpsampleExt as Upsample
 # 10
 
 # 11
@@ -116,7 +116,7 @@ from mindspore.mint.nn.layer.normalization import LayerNorm
 # 45
 
 # 46
-from mindspore.mint.nn.layer.activation import SiLU
+from mindspore.mint.nn.layer.activation import SiLU, LogSigmoid
 
 # 47
 
@@ -226,6 +226,8 @@ from mindspore.mint.nn.layer.activation import SiLU
 from mindspore.nn.layer import AvgPool2dExt as AvgPool2d
 # 100
 from mindspore.nn.layer import SoftShrink as Softshrink
+# 159
+
 # 220
 from mindspore.nn.layer import HShrink as Hardshrink
 # 221
@@ -249,6 +251,10 @@ from mindspore.mint.nn.layer.normalization import BatchNorm2d
 
 # 676
 from mindspore.mint.nn.layer.normalization import BatchNorm3d
+
+from mindspore.mint.nn.layer.pooling import AdaptiveAvgPool1d
+
+from mindspore.mint.nn.layer.pooling import AdaptiveAvgPool2d
 
 
 class BCEWithLogitsLoss(Cell):
@@ -366,6 +372,46 @@ class SELU(Cell):
         return F.selu(input)
 
 
+class GELU(Cell):
+    r"""
+    Activation function GELU (Gaussian Error Linear Unit).
+
+    Refer to :func:`mindspore.mint.nn.functional.gelu` for more details.
+
+    GELU Activation Function Graph:
+
+    .. image:: ../images/GELU.png
+        :align: center
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor, mint
+        >>> import numpy as np
+        >>> input = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
+        >>> gelu = mint.nn.GELU()
+        >>> output = gelu(input)
+        >>> print(output)
+        [[-1.5880802e-01  3.9999299e+00 -3.1077917e-21]
+         [ 1.9545976e+00 -2.2918017e-07  9.0000000e+00]]
+        >>> gelu = mint.nn.GELU(approximate=False)
+        >>> # CPU not support "approximate=False", using "approximate=True" instead
+        >>> output = gelu(input)
+        >>> print(output)
+        [[-1.5865526e-01  3.9998732e+00 -0.0000000e+00]
+         [ 1.9544997e+00 -1.4901161e-06  9.0000000e+00]]
+    """
+
+    def __init__(self):
+        """Initialize GELU"""
+        super(GELU, self).__init__()
+
+    def construct(self, input):
+        return F.gelu(input)
+
+
 class Mish(Cell):
     r"""
     Computes MISH (A Self Regularized Non-Monotonic Neural Activation Function)
@@ -420,9 +466,6 @@ class MSELoss(Cell):
             \operatorname{sum}(L),  & \text{if reduction} = \text{'sum'.}
         \end{cases}
 
-    .. warning::
-        This is an experimental API that is subject to change or deletion.
-
     Args:
         reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
             ``'sum'`` . Default: ``'mean'`` .
@@ -433,13 +476,13 @@ class MSELoss(Cell):
 
     Inputs:
         - **logits** (Tensor) - The predicted value of the input. Tensor of any dimension.
-        The data type needs to be consistent with the `labels`. It should also be broadcastable with the `labels`.
+          The data type needs to be consistent with the `labels`. It should also be broadcastable with the `labels`.
         - **labels** (Tensor) - The input label. Tensor of any dimension.
-        The data type needs to be consistent with the `logits`. It should also be broadcastable with the `logits`.
+          The data type needs to be consistent with the `logits`. It should also be broadcastable with the `logits`.
 
     Outputs:
-        Tensor, loss of type float. If `reduction` is ``'mean'`` or ``'sum'``, the shape of output is tensor scalar.
-        If reduction is ``'none'``, the shape of output is the broadcasted shape of **logits** and **labels** .
+        - Tensor. If `reduction` is ``'mean'`` or ``'sum'``, the shape of output is `Tensor Scalar`.
+        - If reduction is ``'none'``, the shape of output is the broadcasted shape of `logits` and `labels` .
 
     Raises:
         ValueError: If `reduction` is not one of ``'mean'``, ``'sum'`` or ``'none'``.
@@ -496,9 +539,9 @@ __all__ = [
     # 7
     'Unfold',
     # 8
-
+    'Softmax',
     # 9
-
+    'Upsample',
     # 10
 
     # 11
@@ -675,8 +718,10 @@ __all__ = [
     # 95
 
     # 96
+    'AdaptiveAvgPool1d',
 
     # 97
+    'AdaptiveAvgPool2d',
 
     # 98
 
@@ -684,6 +729,8 @@ __all__ = [
     'AvgPool2d',
     # 100
     'SELU',
+    # 159
+    'GELU',
     # 220
     'Hardshrink',
     # 221
@@ -697,6 +744,10 @@ __all__ = [
     # 258
     'MSELoss',
     # 259
+
+    # 556
+    'LogSigmoid',
+
     # 674
     'BatchNorm1d',
     # 675

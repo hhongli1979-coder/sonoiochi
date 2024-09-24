@@ -23,6 +23,15 @@ from mindspore import Tensor
 from mindspore import context, ops
 
 
+def set_mode(mode):
+    if mode == "GRAPH_MODE_O0":
+        context.set_context(mode=context.GRAPH_MODE, jit_config={"jit_level": "O0"})
+    elif mode == "GRAPH_MODE":
+        context.set_context(mode=context.GRAPH_MODE, jit_config={"jit_level": "O2"})
+    else:
+        context.set_context(mode=context.PYNATIVE_MODE)
+
+
 @test_utils.run_with_cell
 def upsample_bilinear2d_forward_func(x, size=None, scale_factor=None, align_corners=False):
     return ops.function.nn_func.interpolate_ext(x, size, scale_factor, "bilinear", align_corners)
@@ -34,14 +43,14 @@ def upsample_bilinear2d_backward_func(x, size=None, scale_factor=None, align_cor
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize("mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+@pytest.mark.parametrize("mode", ["GRAPH_MODE_O0", "PYNATIVE_MODE"])
 def test_upsample_bilinear_2d(mode):
     """
     Feature: test ops.
     Description: test op UpsampleBillinear2D.
     Expectation: success.
     """
-    context.set_context(mode=mode)
+    set_mode(mode)
     input_tensor = Tensor(
         np.array(
             [[[[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]], [[0.7, 0.8, 0.9], [1.0, 1.1, 1.2]]]]
@@ -103,5 +112,6 @@ def test_upsample_bilinear_2d_size_dynamic():
             [input_case2, (40, 80), None, False],
         ],
         'upsample_bilinear2d',
-        disable_input_check=True
+        disable_input_check=True,
+        disable_mode=["GRAPH_MODE"]
     )

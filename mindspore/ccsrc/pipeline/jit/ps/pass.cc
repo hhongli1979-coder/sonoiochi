@@ -711,7 +711,6 @@ OptPassGroupMap GetSymbolEngineOptPass(const opt::irpass::OptimizeIRPassLib &irp
                        {"elim_not_effective", opt::OptPassConfig({irpass.elim_not_effective_node_})},
                        {"opt_reshape", opt::OptPassConfig({irpass.opt_reshape_})},
                        {"fold_const_symbol", opt::OptPassConfig({irpass.fold_const_symbol_})},
-                       {"shape_op_cse", opt::OptPassConfig(opt::irpass::ShapeOpCse())},
                        {"renormalize", opt::OptPassConfig::Renormalize()}});
   return map;
 }
@@ -840,7 +839,11 @@ bool OverlapRecomputeAllGatherAndFlashAttentionGradPass(const ResourcePtr &resou
 
 bool OverlapGradRingAttentionPass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
-  parallel::OverlapGradRingAttention(resource->func_graph());
+  if (parallel::OverlapGradRingAttention(resource->func_graph())) {
+    FuncGraphPtr func_graph = resource->func_graph();
+    FuncGraphPtr new_fg = LiftingClone(func_graph);
+    resource->set_func_graph(new_fg);
+  }
   return true;
 }
 
