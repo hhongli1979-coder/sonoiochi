@@ -823,14 +823,11 @@ REG_BPROP_BUILDER("InplaceAddExt").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
   auto y = ib->GetInput(kIndex1);
   auto alpha = ib->GetInput(kIndex2);
   auto alpha_tensor = ib->ScalarToTensor(alpha, ib->GetDtype(x));
+  auto y_dtype = ib->GetDtype(y);
 
   auto dout = ib->GetInput(kIndex4);
-  NodePtr dx = nullptr;
   NodePtr dy = nullptr;
 
-  if (x->need_compute_grad_out()) {
-    dx = dout;
-  }
   if (y->need_compute_grad_out()) {
     dy = dout;
     auto alpha_opt = GetAlpha(alpha);
@@ -848,9 +845,8 @@ REG_BPROP_BUILDER("InplaceAddExt").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
     }
   }
 
-  std::vector<NodePtr> ret = BinopGradCommon(ib, x, y, dx, dy);
-  ret.emplace_back(ib->OutZeros(alpha));
-  return ret;
+  std::vector<NodePtr> ret = BinopGradCommon(ib, x, y, nullptr, dy);
+  return {ib->OutZeros(x), ib->Cast(ret[1], y_dtype), ib->OutZeros(alpha)};
 });
 
 REG_BPROP_BUILDER("SubExt").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
