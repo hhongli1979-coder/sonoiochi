@@ -17,7 +17,7 @@ class OpsPrimitiveHGenerator(BaseGenerator):
         self.op_def_template = template.Template(
             "GVAR_DEF(PrimitivePtr, kPrim${k_name_op}, std::make_shared<Primitive>(ops::kName${k_name_op}))\n")
 
-    def generate(self, work_path, op_protos: list[OpProto]):
+    def generate(self, work_path, op_protos):
         """
         :param work_path:
         :param op_protos:

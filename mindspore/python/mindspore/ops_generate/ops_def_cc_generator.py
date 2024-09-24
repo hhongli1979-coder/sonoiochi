@@ -17,7 +17,7 @@ class OpsDefCcGenerator(BaseGenerator):
         self.OP_PROTO_TEMPLATE = template.OP_PROTO_TEMPLATE
         self.CC_OPS_DEF_TEMPLATE = template.Template(K.CC_OPS_DEF)
 
-    def generate(self, work_path, op_protos: list[OpProto]):
+    def generate(self, work_path, op_protos):
         """
         :param work_path:
         :param op_protos:

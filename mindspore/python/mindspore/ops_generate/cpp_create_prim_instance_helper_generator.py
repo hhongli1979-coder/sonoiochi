@@ -18,7 +18,7 @@ class CppCreatePrimInstanceHelperGenerator(BaseGenerator):
         self.op_label_template = template.Template("""    "$op_name": {$op_label_body},\n""")
         self.op_arg_default_value_template = template.Template("""    "$op_name": {$op_arg_default_value},\n""")
 
-    def generate(self, work_path, op_protos: list[OpProto]):
+    def generate(self, work_path, op_protos):
         """
         :param work_path:
         :param op_protos:
@@ -32,7 +32,7 @@ class CppCreatePrimInstanceHelperGenerator(BaseGenerator):
         file_name = "cpp_create_prim_instance_helper.py"
         gen_utils.save_file(save_path, file_name, res_str)
 
-    def generate_op_labels(self, op_protos: list[OpProto]):
+    def generate_op_labels(self, op_protos):
         """
         Generate python labels
         """
@@ -46,7 +46,7 @@ class CppCreatePrimInstanceHelperGenerator(BaseGenerator):
 
         return self.op_labels_template.replace(gen_label_py=gen_label_list)
 
-    def generate_op_arg_default_value(self, op_protos: list[OpProto]):
+    def generate_op_arg_default_value(self, op_protos):
         """
         Generate python default value.
         """
