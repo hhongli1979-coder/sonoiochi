@@ -34,6 +34,11 @@ constexpr auto kNameFFNPatternForSDConst = "FFNCustPatternForSDConst";
 constexpr size_t kNumIndex1 = 1;
 constexpr size_t kNumIndex2 = 2;
 
+constexpr size_t ShapeVectorSize = 2;
+constexpr size_t InputShapeSize = 3;
+constexpr size_t WeightShapeSize1 = 2;
+constexpr size_t WeightShapeSize2 = 2;
+
 }  // namespace
 
 static std::vector<int64_t> GetTensorShape(const CNodePtr &cnode, size_t input_index) {
@@ -73,14 +78,15 @@ bool FFNCustomPass::CheckInputShpae(const CNodePtr &input_x, const AnfNodePtr &w
     auto weight2_shape = GetTensorShapeParam(weight2);
     MS_LOG(INFO) << "input shape:" << input_shape << " weight1 shape:" << weight1_shape
                  << " weight2_shape:" << weight2_shape;
-    if (input_shape.size() != 3 || weight1_shape.size() != 2 || weight2_shape.size() != 2) {
+    if (input_shape.size() != InputShapeSize || weight1_shape.size() != WeightShapeSize1 ||
+        weight2_shape.size() != WeightShapeSize2) {
       MS_LOG(ERROR) << "input shapes is not correct!";
       return false;
     }
     auto attr_map = op_attrs_map_.at("FFNCust");
     for (const auto &attr : attr_map) {
       auto shape_vec = mindspore::lite::SplitStringToVector(attr.second, ",");
-      if (shape_vec.size() != 2) {
+      if (shape_vec.size() != ShapeVectorSize) {
         continue;
       }
       auto a = std::stoi(shape_vec[0]);
