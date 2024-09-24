@@ -225,7 +225,6 @@ static CNodePtr CreateGroupNormSiluNodeForSD15(const std::string &pattern_name, 
     return nullptr;
   }
   // 2, 320, 64, 64
-  //  auto groupnorm_silu_cnode = func_graph->NewCNode(GNS_prim_c, {conv, gamma_1D, beta_1D});
   auto groupnorm_silu_cnode = func_graph->NewCNode(GNS_prim_c, {conv, gamma_1D, beta_1D});
 
   if (groupnorm_silu_cnode == nullptr) {
