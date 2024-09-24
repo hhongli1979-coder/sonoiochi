@@ -22,6 +22,7 @@
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "kernel/ascend/pyboost/auto_generate/transpose.h"
+#include "kernel/common/pyboost/auto_generate/copy.h"
 
 namespace mindspore {
 namespace kernel {
