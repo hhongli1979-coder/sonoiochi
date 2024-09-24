@@ -1,5 +1,5 @@
 /**
- * Copyright 2021-2023 Huawei Technologies Co., Ltd
+ * Copyright 2021-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -33,60 +33,6 @@
 namespace mindspore {
 namespace opt {
 namespace irpass {
-static inline void CheckSwitchCallValid(const CNodePtr &switch_call) {
-  if (switch_call->size() > 1) {
-    // Means call switch(arg1, ...) has args.
-    constexpr auto recursive_count = 2;
-    MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, switch_call)
-      << "After switch_call_monad_eliminater pass, the call switch node should not has args."
-      << " The call_switch_cnode is: " << switch_call->DebugString(recursive_count);
-  }
-}
-
-static inline std::vector<CNodePtr> GetCallers(const FuncGraphPtr &fg) {
-  MS_EXCEPTION_IF_NULL(fg);
-  const auto &fg_caller_and_indexes = fg->func_graph_cnodes_index();
-  std::vector<CNodePtr> caller_cnodes = {};
-  // Find all caller of fg.
-  auto manager = fg->manager();
-  MS_EXCEPTION_IF_NULL(manager);
-  auto &node_users = manager->node_users();
-  for (const auto &it : fg_caller_and_indexes) {
-    const auto &fg_caller_and_index = it.first;
-    auto caller_cnode = fg_caller_and_index->first;
-    auto index = fg_caller_and_index->second;
-    // If index != 0, the caller is a indirect caller, can't erase the parameter of graph.
-    // Because in this situation ValueNode<FuncGraph> is a input of Return or of MakeTuple.
-    MS_LOG(DEBUG) << "index: " << index;
-    // Process has partial func_graph with Primitive
-    // %1 = Partial(func_graph, arg1, arg2, ...)
-    if (index == 1 && IsPrimitiveCNode(caller_cnode, prim::kPrimPartial)) {
-      auto iter = node_users.find(caller_cnode);
-      for (auto &user : iter->second) {
-        auto &user_node = user.first;
-        auto user_cnode = user_node->cast<CNodePtr>();
-        // Check user of partial (switch), the numbers of args should be 0.
-        if (IsPrimitiveCNode(user_cnode, prim::kPrimSwitch)) {
-          // Call switch()
-          auto call_switchs = node_users[user_cnode];
-          for (auto call_switch_iter : call_switchs) {
-            CheckSwitchCallValid(call_switch_iter.first->cast<CNodePtr>());
-          }
-          if (std::find(caller_cnodes.begin(), caller_cnodes.end(), caller_cnode) == caller_cnodes.end()) {
-            (void)caller_cnodes.emplace_back(caller_cnode->cast<CNodePtr>());
-          }
-        }
-      }
-    } else if (index != 0) {
-      return {};
-    } else {
-      // Process call func_graph: %1 = func_graph(arg1, arg2, ...)
-      (void)caller_cnodes.emplace_back(caller_cnode->cast<CNodePtr>());
-    }
-  }
-  return caller_cnodes;
-}
-
 static inline std::pair<FuncGraphPtr, std::vector<CNodePtr>> SearchFuncGraphCallers(
   const FuncGraphPtr &func_graph, bool eliminate_only_returned_parameter) {
   for (const auto &fg : func_graph->func_graphs_used_total()) {
@@ -118,7 +64,7 @@ static inline std::pair<FuncGraphPtr, std::vector<CNodePtr>> SearchFuncGraphCall
                     return false;
                   });
     if (exist_param_unused) {
-      const auto &callers = GetCallers(fg);
+      const auto &callers = fg->GetCallers();
       if (!callers.empty()) {
         return {fg, callers};
       }
