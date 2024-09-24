@@ -332,10 +332,11 @@ kernel::PyExecuteOutputUserDataPtr GetUserDataFromAddress(const py::object &res)
   return nullptr;
 }
 
-py::object BaseRefToPyDataWithUserData(const BaseRef &value, const AbstractBasePtr &abs);
+py::object BaseRefToPyDataWithUserData(const BaseRef &value, const AbstractBasePtr &abs, const FuncGraphPtr &fg);
 
 template <typename T>
-py::object GetVectorRefPyDataWithAbstract(const VectorRef &value_list, const abstract::AbstractSequencePtr &seq_abs) {
+py::object GetVectorRefPyDataWithAbstract(const VectorRef &value_list, const abstract::AbstractSequencePtr &seq_abs,
+                                          const FuncGraphPtr &fg) {
   auto value_size = value_list.size();
   auto ret = T(value_size);
 
@@ -346,7 +347,7 @@ py::object GetVectorRefPyDataWithAbstract(const VectorRef &value_list, const abs
     if (elem_abs->isa<abstract::AbstractNone>() && !allow_fallback_runtime) {
       continue;
     }
-    ret[ref_idx] = BaseRefToPyDataWithUserData(value_list[ref_idx], elem_abs);
+    ret[ref_idx] = BaseRefToPyDataWithUserData(value_list[ref_idx], elem_abs, fg);
     ref_idx++;
   }
   if (ref_idx != value_size) {
@@ -356,31 +357,35 @@ py::object GetVectorRefPyDataWithAbstract(const VectorRef &value_list, const abs
   return ret;
 }
 
-py::object GetVectorRefPyData(const VectorRef &value_list, const AbstractBasePtr &abs) {
-  if (abs == nullptr || abs->isa<abstract::AbstractCSRTensor>() || abs->isa<abstract::AbstractCOOTensor>() ||
-      abs->isa<abstract::AbstractAny>()) {
+py::object GetVectorRefPyData(const VectorRef &value_list, const AbstractBasePtr &abs, const FuncGraphPtr &fg) {
+  if (abs == nullptr || !abs->isa<abstract::AbstractSequence>()) {
     return BaseRefToPyData(value_list, abs);
-  }
-  // Need to consider AbstractAny with vector ref scene later.
-  if (!abs->isa<abstract::AbstractSequence>()) {
-    MS_LOG(EXCEPTION) << "Can not convert vector ref with abstract " << abs->ToString();
   }
   auto seq_abs = abs->cast<abstract::AbstractSequencePtr>();
   if (seq_abs->dynamic_len()) {
     return BaseRefToPyData(value_list, abs);
   }
   if (seq_abs->isa<abstract::AbstractTuple>()) {
-    return GetVectorRefPyDataWithAbstract<py::tuple>(value_list, seq_abs);
+    return GetVectorRefPyDataWithAbstract<py::tuple>(value_list, seq_abs, fg);
   }
-  return GetVectorRefPyDataWithAbstract<py::list>(value_list, seq_abs);
+  return GetVectorRefPyDataWithAbstract<py::list>(value_list, seq_abs, fg);
 }
 
-py::object BaseRefToPyDataWithUserData(const BaseRef &value, const AbstractBasePtr &abs) {
+py::object BaseRefToPyDataWithUserData(const BaseRef &value, const AbstractBasePtr &abs, const FuncGraphPtr &fg) {
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kGraphExecutorPy, runtime::ProfilerEvent::kOutputProcess,
                                      "BaseRefToPyData");
+
+  if (abs->isa<abstract::AbstractRefTensor>()) {
+    auto ret = AbstractRefTensorToParameterObject(abs, fg);
+    if (ret.ptr() != nullptr) {
+      return ret;
+    }
+  }
+
   const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
   if (!allow_fallback_runtime) {
-    return BaseRefToPyData(value, abs);
+    return utils::isa<VectorRef>(value) ? GetVectorRefPyData(utils::cast<VectorRef>(value), abs, fg)
+                                        : BaseRefToPyData(value, abs);
   }
   if (utils::isa<ValuePtr>(value)) {
     // Do not use abs as input to BaseRefToPyData, since the res need to be a tensor to get user data.
@@ -394,7 +399,7 @@ py::object BaseRefToPyDataWithUserData(const BaseRef &value, const AbstractBaseP
     }
   } else if (utils::isa<VectorRef>(value)) {
     auto vec_ref = utils::cast<VectorRef>(value);
-    return GetVectorRefPyData(vec_ref, abs);
+    return GetVectorRefPyData(vec_ref, abs, fg);
   }
   return BaseRefToPyData(value, abs);
 }
@@ -1928,7 +1933,7 @@ py::object GraphExecutorPy::RunInner(const py::tuple &args, const py::object &ph
     // In recovery scenario, the output value could be empty, do not transform return data.
     return py::none();
   }
-  py::object res = BaseRefToPyDataWithUserData(value, output_abs);
+  py::object res = BaseRefToPyDataWithUserData(value, output_abs, info_[phase]->func_graph);
   ClearRunArgumentsResource(args.size(), &execute_info->arg_list);
   PhaseManager::GetInstance().ClearPhase();
   MS_LOG(DEBUG) << "Run end";
