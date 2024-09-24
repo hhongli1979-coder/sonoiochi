@@ -60,7 +60,7 @@ tensor::BaseTensorPtr TExtAscendCustomize(const std::shared_ptr<OpRunner> &op, c
     const auto &device_name = device_context->device_context_key_.device_name_;
     auto transpose_op = CREATE_PYBOOST_OP(Transpose, device_name);
     BaseTensorPtr output_tensor = transpose_op->Call(input_tensor, GetTransposePerm(input_tensor));
-    op->set_outputs([output_tensor]);
+    op->set_outputs({output_tensor});
     MS_LOG(DEBUG) << "Run device task TExt end";
   }));
   return op->output(0);
