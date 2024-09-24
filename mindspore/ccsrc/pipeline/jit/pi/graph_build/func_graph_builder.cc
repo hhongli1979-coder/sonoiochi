@@ -25,6 +25,7 @@
 #include "pipeline/jit/ps/parse/parse_base.h"
 #include "pipeline/jit/ps/parse/data_converter.h"
 #include "pipeline/jit/pi/pi_jit_config.h"
+#include "pipeline/jit/ps/parse/parse.h"
 #include "mindspore/ops/op_def/arithmetic_ops.h"
 #include "mindspore/ops/op_def/structure_ops.h"
 #include "pipeline/jit/pi/graph_guard/infer.h"
@@ -153,6 +154,7 @@ AnfNodePtr FuncGraphBuilder::ConvertParameterTupleToNode(const py::object &input
     if (cur_node == nullptr) {
       return nullptr;
     }
+    UpdateParameterFuncGraph(cur_node);
     auto cur_abs = cur_node->abstract();
     if (cur_abs == nullptr) {
       return nullptr;
@@ -168,10 +170,27 @@ AnfNodePtr FuncGraphBuilder::ConvertParameterTupleToNode(const py::object &input
   return ret;
 }
 
+void FuncGraphBuilder::UpdateParameterFuncGraph(const AnfNodePtr &node) {
+  if (node == nullptr || !node->isa<Parameter>()) {
+    MS_LOG(INFO) << "Input node is not parameter, failed to update graph.";
+    return;
+  }
+  auto param = dyn_cast<Parameter>(node);
+  auto origin_fg = param->func_graph();
+  auto top_graph = parse::Parser::GetTopFuncGraph();
+  if (top_graph == origin_fg) {
+    return;
+  }
+  param->set_func_graph(top_graph);
+  MS_LOG(INFO) << "Update parameter function graph from " << origin_fg->ToString() << " to " << top_graph->ToString();
+}
+
 AnfNodePtr FuncGraphBuilder::ConvertObjToNode(const py::object &input_obj) {
   if (IsParameter(input_obj)) {
     // Add the fv parameter and set its abstract.
-    return parse::ResolveParameterObj(graph_, input_obj);
+    auto ret = parse::ResolveParameterObj(graph_, input_obj);
+    UpdateParameterFuncGraph(ret);
+    return ret;
   }
   auto parameter_tuple_object = ConvertParameterTupleToNode(input_obj);
   if (parameter_tuple_object != nullptr) {
@@ -333,6 +352,9 @@ AbstractWrapperPtr FuncGraphBuilder::AddTopGraphArgInput(const py::object &objec
     MS_LOG(INFO) << "Get top graph arg input failed.";
     return nullptr;
   }
+  if (py::isinstance<Cell>(object) || PyFunction_Check(object.ptr()) || PyMethod_Check(object.ptr())) {
+    return nullptr;
+  }
   auto value = ConvertPyObjToValue(object);
   if (value == nullptr) {
     return nullptr;
@@ -352,6 +374,7 @@ AbstractWrapperPtr FuncGraphBuilder::AddTopGraphArgInput(const py::object &objec
   para->set_user_data(kPiJitPyObjKey, std::make_shared<py::object>(object));
   AbstractWrapperPtr abstract_wrapper = std::make_shared<AbstractWrapper>(para->abstract());
   (void)key_to_node_.emplace(abstract_wrapper, para);
+  origin_top_input_num_ = origin_top_input_num_ + 1;
   MS_LOG(INFO) << "Add top arg input success, python object: " << py::str(object) << ", node: " << para->DebugString()
                << ", abstract: " << abs->ToString();
   return abstract_wrapper;
@@ -403,6 +426,37 @@ AbstractWrapperPtr FuncGraphBuilder::AddTopGraphVargsInputs(const py::object &va
   (void)key_to_node_.emplace(abstract_wrapper, para);
   MS_LOG(INFO) << "Add top vargs input success, python object: " << py::str(vargs) << ", node: " << para->DebugString()
                << ", abstract: " << new_vargs_abs->ToString();
+  origin_top_input_num_ = origin_top_input_num_ + 1;
+  return abstract_wrapper;
+}
+
+AbstractWrapperPtr FuncGraphBuilder::AddAttributeInput(const py::object &object) {
+  if (object.ptr() == nullptr) {
+    return nullptr;
+  }
+  auto value = ConvertPyObjToValue(object);
+  if (value == nullptr) {
+    return nullptr;
+  }
+  AbstractBasePtr abs = abstract::ToAbstract(value, nullptr, nullptr);
+  if (!abs->isa<abstract::AbstractScalar>() && !abs->isa<abstract::AbstractTensor>()) {
+    MS_LOG(ERROR) << "Can not broaden abstract: " << abs->ToString();
+    return nullptr;
+  }
+  abs = AbstractBroaden(abs);
+  if (abs == nullptr) {
+    MS_LOG(INFO) << "Failed to add input for python object: " << std::string(py::str(object)) << "  " << object.ptr();
+    return nullptr;
+  }
+  auto top_graph = parse::Parser::GetTopFuncGraph();
+  auto para = top_graph->add_parameter();
+  para->set_abstract(abs);
+  para->set_is_top_graph_param(true);
+
+  py::object ret_object = python_adapter::CallPyFn(parse::PYTHON_MOD_PARSE_MODULE, "convert_to_mutable", object);
+  para->set_user_data(kPiJitPyObjKey, std::make_shared<py::object>(ret_object));
+  AbstractWrapperPtr abstract_wrapper = std::make_shared<AbstractWrapper>(para->abstract());
+  (void)key_to_node_.emplace(abstract_wrapper, para);
   return abstract_wrapper;
 }
 
@@ -457,6 +511,7 @@ AbstractWrapperPtr FuncGraphBuilder::AddTopGraphKwargsInputs(const py::object &k
   (void)key_to_node_.emplace(abstract_wrapper, para);
   MS_LOG(INFO) << "Add top kwargs input success, python object: " << py::str(kwargs)
                << ", node: " << para->DebugString() << ", abstract: " << new_kwargs_abs->ToString();
+  origin_top_input_num_ = origin_top_input_num_ + 1;
   return abstract_wrapper;
 }
 
@@ -515,6 +570,77 @@ AbstractWrapperPtr FuncGraphBuilder::AddNode(const py::object &callable_obj,
   }
 
   return AddNode(callable_value, inputs_abstract_wrapper);
+}
+
+AbstractWrapperPtr FuncGraphBuilder::AddNodeCallFunctionKw(const py::object &callable_obj,
+                                                           const AbstractWrapperPtrList &inputs_abstract_wrapper) {
+  MS_LOG(INFO) << "Add node with ast, byte code is CallFunctionKw.";
+  auto key_abstract = inputs_abstract_wrapper.back()->abstract();
+  if (key_abstract == nullptr || !key_abstract->isa<abstract::AbstractTuple>()) {
+    MS_LOG(INFO) << "Key abstract should be tuple but got: " << key_abstract->ToString();
+    return nullptr;
+  }
+  auto key_tuple_abstract = key_abstract->cast<abstract::AbstractTuplePtr>();
+  auto key_tuple_value = key_tuple_abstract->BuildValue();
+  if (key_tuple_value == kValueAny) {
+    MS_LOG(INFO) << "Key abstract should be constant but got: " << key_abstract->ToString();
+    return nullptr;
+  }
+  size_t dict_len = key_tuple_abstract->size();
+  MS_EXCEPTION_IF_CHECK_FAIL(inputs_abstract_wrapper.size() >= dict_len - 1, "kwargs length check error");
+  size_t arg_len = inputs_abstract_wrapper.size() - dict_len - 1;
+
+  auto fg = std::make_shared<FuncGraph>();
+  std::vector<AnfNodePtr> arg_inputs = {NewValueNode(prim::kPrimMakeTuple)};
+  for (size_t i = 0; i < arg_len; ++i) {
+    (void)arg_inputs.emplace_back(fg->add_parameter());
+  }
+  std::vector<AnfNodePtr> dict_value_inputs = {NewValueNode(prim::kPrimMakeTuple)};
+  for (size_t i = 0; i < dict_len; ++i) {
+    (void)dict_value_inputs.emplace_back(fg->add_parameter());
+  }
+  auto arg_tuple_node = fg->NewCNodeInOrder(arg_inputs);
+  auto dict_value_node = fg->NewCNodeInOrder(dict_value_inputs);
+  auto dict_key_node = NewValueNode(key_tuple_value);
+  auto dict_node_inputs = fg->NewCNode({NewValueNode(prim::kPrimMakeDict), dict_key_node, dict_value_node});
+  auto callable_value = ConvertPyObjToValue(callable_obj);
+  auto call_node = fg->NewCNodeInOrder(
+    {NewValueNode(prim::kPrimDoUnpackCall), NewValueNode(callable_value), arg_tuple_node, dict_node_inputs});
+  fg->set_output(call_node);
+
+  AbstractWrapperPtrList new_abstract_wrapper(inputs_abstract_wrapper.begin(), inputs_abstract_wrapper.end() - 1);
+  return AddNode(fg, new_abstract_wrapper);
+}
+
+AbstractWrapperPtr FuncGraphBuilder::AddNodeCallFunctionEx(const py::object &callable_obj,
+                                                           const AbstractWrapperPtrList &inputs_abstract_wrapper) {
+  MS_LOG(INFO) << "Add node with ast, byte code is CallFunctionEx.";
+  auto fg = std::make_shared<FuncGraph>();
+  std::vector<AnfNodePtr> unpack_call_node_inputs = {NewValueNode(prim::kPrimDoUnpackCall),
+                                                     NewValueNode(ConvertPyObjToValue(callable_obj))};
+  auto first_input_abs = inputs_abstract_wrapper[0]->abstract();
+  MS_EXCEPTION_IF_NULL(first_input_abs);
+  // First input may be self, need to put into tuple for unpack.
+  if (!first_input_abs->isa<abstract::AbstractSequence>() && !first_input_abs->isa<abstract::AbstractDictionary>()) {
+    std::vector<AnfNodePtr> self_tuple_node_inputs = {NewValueNode(prim::kPrimMakeTuple)};
+    (void)self_tuple_node_inputs.emplace_back(fg->add_parameter());
+    (void)unpack_call_node_inputs.emplace_back(fg->NewCNodeInOrder(self_tuple_node_inputs));
+  } else {
+    (void)unpack_call_node_inputs.emplace_back(fg->add_parameter());
+  }
+  for (size_t i = 1; i < inputs_abstract_wrapper.size(); ++i) {
+    MS_EXCEPTION_IF_NULL(inputs_abstract_wrapper[i]);
+    auto cur_abstract = inputs_abstract_wrapper[i]->abstract();
+    MS_EXCEPTION_IF_NULL(cur_abstract);
+    if (!cur_abstract->isa<abstract::AbstractSequence>() && !cur_abstract->isa<abstract::AbstractDictionary>()) {
+      MS_LOG(INFO) << "Input abstract should be sequence or dict, but got: " << cur_abstract->ToString();
+      return nullptr;
+    }
+    (void)unpack_call_node_inputs.emplace_back(fg->add_parameter());
+  }
+  auto unpack_call_node = fg->NewCNodeInOrder(unpack_call_node_inputs);
+  fg->set_output(unpack_call_node);
+  return AddNode(fg, inputs_abstract_wrapper);
 }
 
 AbstractWrapperPtr FuncGraphBuilder::AddAttrPythonObject(const py::object &object) {
@@ -876,6 +1002,7 @@ AbstractWrapperPtr FuncGraphBuilder::AddMultiNode(const std::string &name,
 
 bool FuncGraphBuilder::AddOutput(const AbstractWrapperPtr &abstract_wrapper, bool is_top_graph) {
   if (abstract_wrapper == nullptr) {
+    MS_LOG(INFO) << "Fail to add output, abstract wrapper is NULL";
     return false;
   }
   auto iter = key_to_node_.find(abstract_wrapper);
@@ -901,7 +1028,7 @@ FuncGraphPtr FuncGraphBuilder::graph() {
     return graph_;
   }
   if (output_nodes_.empty()) {
-    MS_LOG(DEBUG) << "The graph " << graph_->ToString() << " has not been set output.";
+    MS_LOG(INFO) << "The graph " << graph_->ToString() << " has not been set output.";
     return nullptr;
   }
   bool all_value_node = std::all_of(output_nodes_.begin(), output_nodes_.end(),

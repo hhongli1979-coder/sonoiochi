@@ -70,6 +70,24 @@ class FuncGraphBuilder {
   /// \return The abstract wrapper of the infer result.
   AbstractWrapperPtr AddNode(const ValuePtr &callable_value, const AbstractWrapperPtrList &inputs_abstract_wrapper);
 
+  /// \brief Add a cnode to the graph with graph is parsed in ast and byte code is CallFunctionEx.
+  ///
+  /// \param[in] callable_value The callable value.
+  /// \param[in] inputs_obj The input python objects.
+  ///
+  /// \return The abstract wrapper of the infer result.
+  AbstractWrapperPtr AddNodeCallFunctionEx(const py::object &callable_obj,
+                                           const AbstractWrapperPtrList &inputs_abstract_wrapper);
+
+  /// \brief Add a cnode to the graph with graph is parsed in ast and byte code is CallFunctionKw.
+  ///
+  /// \param[in] callable_value The callable value.
+  /// \param[in] inputs_obj The input python objects.
+  ///
+  /// \return The abstract wrapper of the infer result.
+  AbstractWrapperPtr AddNodeCallFunctionKw(const py::object &callable_obj,
+                                           const AbstractWrapperPtrList &inputs_abstract_wrapper);
+
   /// \brief Add a python object to graph.
   ///
   /// \param[in] object The python object add to graph.
@@ -95,6 +113,8 @@ class FuncGraphBuilder {
 
   /// \brief Clear all output node of the graph.
   void ClearOutputNodes() { output_nodes_.clear(); }
+
+  size_t GetOutputSize() const { return output_nodes_.size(); }
 
   /// \brief Get the callable python primitive or function.
   ///
@@ -154,6 +174,10 @@ class FuncGraphBuilder {
 
   const std::vector<FuncGraphBuilder *> &prev_builders() const { return prev_builders_; }
 
+  void UpdateNodesMap(const AbstractWrapperPtr &key, const AnfNodePtr &node) {
+    (void)key_to_node_.insert_or_assign(key, node);
+  }
+
   AnfNodePtr ReadLocalVariable(const AbstractWrapperPtr &abstract_wrapper);
 
   AbstractWrapperPtr AddLocalVariable(const py::object &obj);
@@ -171,6 +195,10 @@ class FuncGraphBuilder {
   AbstractWrapperPtr AddTopGraphKwargsInputs(const py::object &vargs);
 
   AnfNodePtr GetNodeByWrapper(const AbstractWrapperPtr &abstract_wrapper);
+
+  AbstractWrapperPtr AddAttributeInput(const py::object &object);
+
+  size_t origin_top_input_num() const { return origin_top_input_num_; }
 
  private:
   static bool CheckCallable(const ValuePtr &value, const AbstractBasePtr &abs);
@@ -208,6 +236,8 @@ class FuncGraphBuilder {
 
   AbstractBasePtr FetchFuncGraphOutputAbstract(const ValuePtr &value) const;
 
+  void UpdateParameterFuncGraph(const AnfNodePtr &node);
+
   FuncGraphPtr graph_{nullptr};
   bool has_set_output_{false};
   HashMap<AbstractWrapperPtr, AnfNodePtr> key_to_node_;
@@ -217,6 +247,7 @@ class FuncGraphBuilder {
   std::vector<FuncGraphBuilder *> prev_builders_;
 
   FuncGraphManagerPtr mng_;
+  size_t origin_top_input_num_ = 0;
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_PI_JIT_GRAPH_BUILD_FUNC_GRAPH_BUILDER_H_

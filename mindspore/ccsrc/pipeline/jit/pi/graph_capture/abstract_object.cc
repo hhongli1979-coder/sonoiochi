@@ -281,7 +281,33 @@ AbstractObjectBase::Type AbstractObjectBase::GetMsType(PyTypeObject *tp) {
 
 AObject *AbstractObjectBase::Convert(const AbstractWrapperPtr &wrapper) {
   py::object res = AbstractWrapper::ConvertToPyObject(wrapper);
-  return Convert(res.ptr());
+  if (res.ptr() != nullptr) {
+    return Convert(res.ptr());
+  }
+  if (wrapper == nullptr) {
+    return Resource::Current()->pool()->New<AbstractObjectBase>(kTypeAnyValue);
+  }
+  auto abstract = wrapper->abstract();
+  if (abstract == nullptr || !abstract->isa<abstract::AbstractScalar>()) {
+    return Resource::Current()->pool()->New<AbstractObjectBase>(kTypeAnyValue);
+  }
+  auto type_id = abstract->BuildType()->type_id();
+  MS_LOG(INFO) << "Current type_id is " << TypeIdToString(type_id);
+  switch (type_id) {
+    case kNumberTypeInt:
+    case kNumberTypeInt64:
+    case kNumberTypeInt32:
+      return MakeAObject(kTypeInt, &PyLong_Type, nullptr);
+    case kNumberTypeFloat:
+    case kNumberTypeFloat16:
+    case kNumberTypeFloat32:
+    case kNumberTypeFloat64:
+      return MakeAObject(kTypeFloat, &PyFloat_Type, nullptr);
+    case kNumberTypeBool:
+      return MakeAObject(kTypeBool, &PyBool_Type, nullptr);
+    default:
+      return MakeAObject(kTypeAnyValue, nullptr, nullptr);
+  }
 }
 
 AObject *AbstractObjectBase::MakeAObject(AObject::Type type, PyTypeObject *tp, PyObject *o, RecMap *m) {
@@ -850,12 +876,12 @@ AObject *AbstractType::BuildAbstractInstance(const std::vector<AObject *> &args,
 // this function call object without error
 py::object AbstractType::BuildInstance(const std::vector<py::object> &args, int opcode) {
   if (value_.ptr() == nullptr) {
-    MS_LOG(DEBUG) << "create instance failed, unknown class";
+    MS_LOG(INFO) << "Create instance failed, unknown class";
     return py::object();
   }
   auto pair = Utils::PackCallStackArgs(args, opcode, true);
   if (pair.first.ptr() == nullptr) {
-    MS_LOG(DEBUG) << "create instance failed, unknown opcode or arguments";
+    MS_LOG(INFO) << "Create instance failed, unknown opcode or arguments";
     return py::object();
   }
   PyObject *const *vector_args = &PyTuple_GET_ITEM(pair.first.ptr(), 0);
