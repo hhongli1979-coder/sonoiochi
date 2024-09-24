@@ -69,6 +69,18 @@ py::object ME_EXPORT ${func_name}(const py::args &args) {
   return ${func_name}_Base(prim, args[1]);
 }
 
+void ME_EXPORT ${func_name}_Test(const py::list &py_args, const py::dict &py_kwargs) {
+  MS_LOG(DEBUG) << "Run ${func_name}_Test start";
+  static Converter converter(&ops::${op_def_name});
+  ${func_signatures}
+  py::list args; 
+  auto sig = parser.parse(py_args, py_kwargs, args);
+  converter.Parse(args);
+  converter.SetPythonSignature(&sig);
+  ${dispatch_body}
+  MS_LOG(DEBUG) << "Run ${func_name}_Test end";
+}
+
 class ME_EXPORT ${class_name}PrimAdapter: public PrimitiveFunctionAdapter {
   public:
    ${class_name}PrimAdapter() : PrimitiveFunctionAdapter() {}

@@ -60,6 +60,21 @@ class PyboostFunctionsGenerator(BaseGenerator):
         )
         self.convert_template = Template("auto $arg_name = converter.${convert_func}(args, $arg_index);\n")
 
+        self.func_signatures_template = Template(
+            'static PythonArgParser parser({\n'
+            '  ${signatures}});')
+        self.signature_template = Template("\"$func_name(${args})\"")
+
+        self.func_dispatch_template = Template(
+            'switch (converter.index_){\n'
+            '  ${dispatch}\n'
+            '}\n')
+        self.dispatch_case_template = Template(
+            'case ${index}: {\n'
+            '  ${args_convert}\n'
+            '  MS_LOG(WARNING)<< "${dispatch_func_name}(${args}op_run_info)";'
+            '  break;}'
+        )
         self.PYBOOST_FUNCTION_TEMPLATE = template.PYBOOST_FUNCTION_TEMPLATE
         self.PYBOOST_COMM_FUNCTION_TEMPLATE = template.PYBOOST_COMM_FUNCTION_TEMPLATE
         self.REGISTER_DEFINE_TEMPLATE = template.REGISTER_DEFINE_TEMPLATE
@@ -92,6 +107,8 @@ class PyboostFunctionsGenerator(BaseGenerator):
             op_def_name_str = op_parser.get_op_def_name_str()
             type_num, same_type = op_parser.gen_signature_same_type_table()
             parser_body_str = self._generate_parser_func(op_proto)
+            func_signatures_str = self._generate_func_signature_str(op_proto)
+            dispatch_str = self._generate_dispatch_str(op_proto)
             op_args_str = [op_arg.arg_name for op_arg in op_proto.op_args]
             convert_stub_str = self._get_convert_stub_str(op_proto)
             optional_to_value_str = self._get_optional_to_value_str(op_proto)
@@ -106,6 +123,8 @@ class PyboostFunctionsGenerator(BaseGenerator):
                                                      type_num=type_num,
                                                      same_type=same_type,
                                                      parser_body=parser_body_str,
+                                                     func_signatures = func_signatures_str,
+                                                     dispatch_body = dispatch_str,
                                                      op_name=op_proto.op_class.name,
                                                      class_name=op_proto.op_class.name,
                                                      op_args=op_args_str,
@@ -310,3 +329,33 @@ class PyboostFunctionsGenerator(BaseGenerator):
                 cast_arg = cast_str + op_arg.arg_name
             cast_args_str.append(cast_arg)
         return cast_args_str
+
+    def _generate_func_signature_str(self, op_proto: OpProto) -> str:
+        args_str = ''
+        first_arg = True
+        for index, arg in enumerate(op_proto.op_args):
+            single_arg = ''
+            if not first_arg:
+                single_arg = ', '
+            first_arg = False
+            arg_dtype = arg.arg_dtype
+            arg_name = arg.arg_name
+            single_arg += f"{arg_dtype} {arg_name}"
+            if arg.as_init_arg:
+                arg_default = str(arg.default)
+                single_arg += '='
+                single_arg += arg_default
+            args_str += single_arg
+        sig_str = self.signature_template.replace(func_name=op_proto.op_name, args=args_str)
+        return self.func_signatures_template.replace(signatures=sig_str)
+
+    def _generate_dispatch_str(self, op_proto: OpProto) -> str:
+        index_num = '0'
+        func_name = op_proto.op_class.name + 'Dispatcher'
+        args_str = ''
+        args_convert_str = self._generate_parser_func(op_proto)
+        for index, arg in enumerate(op_proto.op_args):
+            args_str += f"{arg.arg_name}, "
+        dispatch_str = self.dispatch_case_template.replace(index=index_num, args_convert=args_convert_str,
+                                                      dispatch_func_name=func_name, args=args_str)
+        return self.func_dispatch_template.replace(dispatch=dispatch_str)
