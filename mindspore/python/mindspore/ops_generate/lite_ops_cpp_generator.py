@@ -93,7 +93,7 @@ def trans_dtype_for_lite(dtype):
     Translate the data type for lite usage based on the argument information.
 
     Args:
-        arg_info (dict): The argument information containing the dtype.
+        dtype (str): The original data type as a string.
 
     Returns:
         str: The translated data type suitable for lite usage.
