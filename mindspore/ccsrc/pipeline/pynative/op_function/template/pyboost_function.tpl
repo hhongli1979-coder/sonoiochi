@@ -1,57 +1,21 @@
-py::object ${func_name}_Base(const PrimitivePtr &prim, const py::list &args) {
+py::object ${func_name}_Base(const PrimitivePtr &prim, const py::list &py_args, const py::dict &py_kwargs) {
   #ifndef ENABLE_TEST
     MS_LOG(DEBUG) << "Run ${func_name} start";
-    auto op_run_info = PyNativeAlgo::PyBoost::Init(prim, args);
-    op_run_info->signatures = ops::${op_def_name}.signatures_;
     static Converter converter(&ops::${op_def_name});
-    converter.Parse(args);
-    ${parser_body}
     ${func_signatures}
-    ${dispatch_body}
+    py::list args; 
+    auto sig = parser.parse(py_args, py_kwargs, args);
+    auto op_run_info = PyNativeAlgo::PyBoost::Init(prim, args);
+    op_run_info->signatures = ops::gPow.signatures_;
+    converter.Parse(args);
+    converter.SetPythonSignature(&sig);
+
     static auto top_type = PredictOutType(op_run_info);
     auto node = stub::MakeTopNode(top_type);
     GilReleaseWithCheck release_gil;
     op_run_info->stub_output = node.second;
     op_run_info->source_type = converter.source_type();
-    DispatchOp(
-      std::make_shared<FrontendTask>(
-        [${op_args}, prim](const FrontendOpRunInfoPtr &op_run_info) {
-          MS_LOG(DEBUG) << "Run frontend task ${func_name} start";
-          auto old_stream_id = kernel::pyboost::PyBoostUtils::cur_stream_id();
-          kernel::pyboost::PyBoostUtils::set_cur_stream_id(op_run_info->base_op_run_info.stream_id);
-
-          // stub tensor to tensor.
-          ${convert_stub}
-
-          // Create op
-          auto op = CREATE_PYBOOST_OP(${op_name}, op_run_info->base_op_run_info.device_target);
-          op->set_primitive(prim);
-
-          // Do mixed precision and implicit cast
-          static const std::vector<std::vector<size_t>> same_type_table{${same_type}};
-          auto [${cast_args}] = PyNativeAlgo::PyBoost::SetPyBoostCastForInputs<${type_num}>(op_run_info, same_type_table, ${call_args});
-
-          // Run op
-          (void)op->Call(${cast_args});
-          ${optional_to_value}
-
-          // Data sync in mix mode(Graph and PyNative)
-          PyNativeAlgo::PyBoost::DataSyncForGraph(op, {${grad_args}});
-
-          // Update op and op_run_info by op outputs
-          PyNativeAlgo::PyBoost::UpdateOpRunInfo(op, op_run_info);
-
-          // Do auto grad
-          if (op_run_info->requires_grad) {
-            PyNativeAlgo::PyBoost::DoGrad(op, op_run_info, {${grad_args}});
-          }
-          kernel::pyboost::PyBoostUtils::set_cur_stream_id(old_stream_id);
-
-          MS_LOG(DEBUG) << "Run frontend task ${func_name} end";
-        },
-        op_run_info
-      )
-    );
+    ${dispatch_body}
     MS_LOG(DEBUG) << "Run ${func_name} end";
     return node.first;
   #else
@@ -59,7 +23,17 @@ py::object ${func_name}_Base(const PrimitivePtr &prim, const py::list &args) {
   #endif
 }
 
-py::object ${func_name}(const py::args &args) {
+void ${func_name}_Test(const py::list &py_args, const py::dict &py_kwargs) {
+  static Converter converter(&ops::${op_def_name});
+  ${func_signatures}
+  py::list args; 
+  auto sig = parser.parse(py_args, py_kwargs, args);
+  converter.Parse(args);
+  converter.SetPythonSignature(&sig);
+  ${dispatch_body}
+}
+
+py::object ${func_name}(const py::args &args, const py::kwargs &kwargs) {
   if (args.size() != kIndex2) {
     MS_LOG(EXCEPTION) << "Two args are needed by RunOp"
                       << ", but got " << args.size();
@@ -67,7 +41,7 @@ py::object ${func_name}(const py::args &args) {
   const auto &prim = PyNativeAlgo::PyBoost::ConvertPrimitive(args[0]);
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kRunOp,
                                      prim->name(), false, true);
-  return ${func_name}_Base(prim, args[1]);
+  return ${func_name}_Base(prim, args[1], kwargs);
 }
 
 class ${class_name}PrimAdapter: public PrimitiveFunctionAdapter {
@@ -75,9 +49,9 @@ class ${class_name}PrimAdapter: public PrimitiveFunctionAdapter {
    ${class_name}PrimAdapter() : PrimitiveFunctionAdapter() {}
    ~${class_name}PrimAdapter() = default;
    std::string name() override { return "${class_name}"; }
-   py::object Call(const py::args &args) {
+   py::object Call(const py::args &args, const py::kwargs &kwargs) {
      runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kRunOp,
                                         "${class_name}", false, true);
-     return ${func_name}_Base(prim::kPrim${class_name}, args);
+     return ${func_name}_Base(prim::kPrim${class_name}, args, kwargs);
    }
 };

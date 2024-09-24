@@ -410,8 +410,7 @@ def generate_func_signature_str(op_proto: OpProto) -> str:
 
 def generate_dispatch_str(op_proto: OpProto) -> str:
     func_dispatch_template = CppTemplate(
-    """parser.parse(args, converter);
-switch (converter.index_){
+    """switch (converter.index_){
   ${dispatch}
 }""")
     dispatch_case_template = CppTemplate(

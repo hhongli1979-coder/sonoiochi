@@ -455,64 +455,75 @@ PythonArgParser::PythonArgParser(std::vector<std::string> fmts): max_args_(0) {
   }
 }
 
-void PythonArgParser::parse(const py::list &args, Converter& convert) {
-  if (signatures_.size() == 1) {
-    auto& signature = signatures_[0];
-    signature.parse(args);
-    convert.SetPythonSignature(signature.index_);
-  }
+const FunctionSignature& PythonArgParser::parse(const py::list &args,  const py::dict &kwargs, py::list python_args) {
   for (auto& signature : signatures_) {
-    if (signature.parse(args)) {
-      convert.SetPythonSignature(signature.index_);
+    python_args.attr("clear")();
+    if (signature.parse(args, kwargs, python_args)) {
+      return signature;
     }
   }
-  // print_error(self, args, kwargs, parsed_args);
+  MS_LOG(EXCEPTION)<< "Matching failed. Please check the parameter list.";
 }
 
 //解析实参，匹配signature
 //prod_ext(tensor input, int axis=None, bool keep_dims=False, int dtype=None)
-bool FunctionSignature::parse(const py::list &args) {
-  size_t nargs = args.size();
+bool FunctionSignature::parse(const py::list &args, const py::dict &kwargs, py::list& python_args) {
+  size_t nargs = args ? args.size() : 0;
+  size_t nkwargs = kwargs ? kwargs.size() : 0;
   // size_t args_num = nargs;
   size_t arg_pos = 0;
 
   if (nargs > max_args_ || nargs < min_args_) {
     return false;
   }
-
   // int i = 0;
   for (auto& param : params_) { //遍历signature的形参
-    // bool is_kwd = false;
-    if (arg_pos < max_pos_args_) { //参数有效索引内用pos取
+    bool is_kwd = false;
+    py::object obj;
+    bool obj_not_found = true;
+    if (arg_pos < nargs) {
       if (param.keyword_only_) {
         return false;
       }
-    } // else { // 属性用name取
-    //   is_kwd = true;
-    // }
-    if (arg_pos >= nargs) {
-      // dst[i++] = nullptr;
-      if (!param.optional_){ return false;}
+      obj_not_found = false;
+      obj = (args)[arg_pos];
+    } else if (kwargs) {
+      is_kwd = true;
+      py::str key_object(param.name_);
+      if (PyDict_Contains(kwargs.ptr(), key_object.ptr())) {
+        obj_not_found = false;
+        obj = py::reinterpret_borrow<py::object>(PyDict_GetItem(kwargs.ptr(), key_object.ptr()));
+      } else {
+        obj_not_found = true;
+      }
     }
-    const py::object &obj = (args)[arg_pos];
-    if(py::isinstance<py::none>(obj)){
+
+    if (obj_not_found) {
+      if (!param.optional_){
+        return false;
+      }
+      python_args.append(param.get_default_value());
+    } else if(py::isinstance<py::none>(obj)){
       if (!param.allow_none_){
         return false;
       }
-    }
-    if (param.check(obj)) { //参数类型匹配
-      // dst[i++] = obj;
-      continue;
+      python_args.append(obj);
+    } else if (param.check(obj)) {
+      python_args.append(obj);
     } else {
       return false;
     }
-    arg_pos++;
+
+    if (!is_kwd) {
+      arg_pos++;
+    } else if (obj) {
+      nkwargs--;
+    }
   }
 
-  // //有未命中的实参
-  // if (args_num != arg_pos) {
-  //   return false;
-  // }
+  if (nkwargs > 0) {
+    return false;
+  }
   return true;
 }
 
@@ -600,6 +611,8 @@ FunctionParameter::FunctionParameter(const std::string& fmt)
     keyword_only_ = true;
     set_default_str(name_str.substr(eq + 1));
   } else {
+    optional_ = false;
+    keyword_only_ = false;
     name_ = name_str;
   }
 }
@@ -686,7 +699,7 @@ bool FunctionParameter::check(const py::object &obj) {
       return py::isinstance<py::float_>(obj) || py::isinstance<py::bool_>(obj)||
              py::isinstance<py::int_>(obj);
     case OP_DTYPE::DT_FLOAT:
-      return py::isinstance<py::float_>(obj);
+      return py::isinstance<py::float_>(obj)||py::isinstance<py::int_>(obj);
     case OP_DTYPE::DT_INT:
       return py::isinstance<py::int_>(obj);
     case OP_DTYPE::DT_LIST_TENSOR:
@@ -740,7 +753,7 @@ void FunctionParameter::set_default_str(const std::string& str) {
       //default_scalar = 
       break;
     case ops::OP_DTYPE::DT_STR: 
-      // default_string = 
+      default_string = str;
       break;
     case ops::OP_DTYPE::DT_LIST_INT: 
       default_intlist = parse_intlist_args(str, size_);
@@ -756,11 +769,45 @@ void FunctionParameter::set_default_str(const std::string& str) {
     case ops::OP_DTYPE::DT_TENSOR: 
     case ops::OP_DTYPE::DT_TYPE: 
       MS_LOG(EXCEPTION) << "Not Implemented type.";
-      //default_scalartype = 
       break;
     default:
       MS_LOG(EXCEPTION) << " Unknow type "<< type_ <<" when set default value.";
       break;
+  }
+}
+
+py::object FunctionParameter::get_default_value() {
+  switch (type_){
+    case ops::OP_DTYPE::DT_INT: 
+      return py::int_(default_int);
+    case ops::OP_DTYPE::DT_FLOAT: 
+      return py::float_(default_double);
+    case ops::OP_DTYPE::DT_BOOL: 
+      return py::bool_(default_bool);
+    case ops::OP_DTYPE::DT_NUMBER:
+      return py::float_(default_double);
+    case ops::OP_DTYPE::DT_TUPLE_INT: 
+    case ops::OP_DTYPE::DT_TUPLE_FLOAT: 
+    case ops::OP_DTYPE::DT_TUPLE_BOOL: 
+      MS_LOG(EXCEPTION) << "Not Implemented type.";
+    case ops::OP_DTYPE::DT_TUPLE_TENSOR: 
+      MS_LOG(EXCEPTION) << "Not Implemented yet.";
+    case ops::OP_DTYPE::DT_TUPLE_NUMBER:
+      MS_LOG(EXCEPTION) << "Not Implemented yet.";
+    case ops::OP_DTYPE::DT_STR:
+      return py::str(default_string);
+    case ops::OP_DTYPE::DT_LIST_INT: 
+      MS_LOG(EXCEPTION) << "Not Implemented yet.";
+    case ops::OP_DTYPE::DT_LIST_FLOAT:
+    case ops::OP_DTYPE::DT_LIST_BOOL: 
+    case ops::OP_DTYPE::DT_LIST_TENSOR: 
+    case ops::OP_DTYPE::DT_LIST_NUMBER: 
+    case ops::OP_DTYPE::DT_LIST_STR: 
+    case ops::OP_DTYPE::DT_TENSOR: 
+    case ops::OP_DTYPE::DT_TYPE:
+      MS_LOG(EXCEPTION) << "Not Implemented yet.";
+    default:
+      MS_LOG(EXCEPTION) << " Unknow type "<< type_ <<" when get default value.";
   }
 }
 
