@@ -971,6 +971,9 @@ def chunk_ext(input, chunks, dim=0):
     Note:
         This function may return less than the specified number of chunks!
 
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
     Args:
         input (Tensor): A Tensor to be cut.
         chunks (int): Number of sub-tensors to cut.
@@ -4926,7 +4929,7 @@ def split_ext(tensor, split_size_or_sections, axis=0):
 
 def tril(input, diagonal=0):  # pylint: disable=redefined-outer-name
     """
-    Returns the lower triangle part of 'input' (elements that contain the diagonal and below),
+    Returns the lower triangle part of `input` (elements that contain the diagonal and below),
     and set the other elements to zeros.
 
     Args:
@@ -4936,13 +4939,13 @@ def tril(input, diagonal=0):  # pylint: disable=redefined-outer-name
             indicating the main diagonal.
 
     Returns:
-        Tensor, the same shape and data type as the input `x`.
+        Tensor, the same shape and data type as the `input`.
 
     Raises:
-        TypeError: If `x` is not a Tensor.
+        TypeError: If `input` is not a Tensor.
         TypeError: If `diagonal` is not an int.
-        TypeError: If the type of `x` is neither number nor bool.
-        ValueError: If the rank of `x` is less than 2.
+        TypeError: If the type of `input` is neither number nor bool.
+        ValueError: If the rank of `input` is less than 2.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -4987,11 +4990,8 @@ def tril(input, diagonal=0):  # pylint: disable=redefined-outer-name
 
 def tril_ext(input, diagonal=0):
     """
-    Returns the lower triangle part of 'input' (elements that contain the diagonal and below),
+    Returns the lower triangle part of `input` (elements that contain the diagonal and below),
     and set the other elements to zeros.
-
-    .. warning::
-        This is an experimental API that is subject to change or deletion.
 
     Args:
         input (Tensor): A Tensor with shape :math:`(x_1, x_2, ..., x_R)`. The rank must be at least 2.
@@ -5000,13 +5000,13 @@ def tril_ext(input, diagonal=0):
             indicating the main diagonal.
 
     Returns:
-        Tensor, the same shape and data type as the input `x`.
+        Tensor, the same shape and data type as the `input`.
 
     Raises:
-        TypeError: If `x` is not a Tensor.
+        TypeError: If `input` is not a Tensor.
         TypeError: If `diagonal` is not an int.
-        TypeError: If the type of `x` is neither number nor bool.
-        ValueError: If the rank of `x` is less than 2.
+        TypeError: If the type of `input` is neither number nor bool.
+        ValueError: If the rank of `input` is less than 2.
 
     Supported Platforms:
         ``Ascend``
@@ -7060,6 +7060,27 @@ def one_hot_ext(tensor, num_classes):
     off_value = Tensor(0, dtype=tensor.dtype)
     return one_hot_ext_impl(tensor, num_classes, on_value, off_value, -1)
 
+def from_numpy(obj):
+    r"""
+    Convert numpy array to Tensor.
+    If the data is not C contiguous, the data will be copied to C contiguous to construct the tensor.
+    Otherwise, the tensor will be constructed using this numpy array without copy.
+
+    Args:
+        array (numpy.array): The input array.
+
+    Returns:
+        Tensor, has the same data type as input array.
+
+    Examples:
+        >>> import numpy as np
+        >>> import mindspore as ms
+        >>> x = np.array([1, 2])
+        >>> output = ms.from_numpy(x)
+        >>> print(output)
+        [1 2]
+    """
+    return Tensor.from_numpy(obj)
 
 __all__ = [
     'unique',
