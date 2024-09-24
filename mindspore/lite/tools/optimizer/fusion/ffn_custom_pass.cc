@@ -39,7 +39,6 @@ constexpr size_t InputShapeSize = 3;
 constexpr size_t WeightShapeSize1 = 2;
 constexpr size_t WeightShapeSize2 = 2;
 
-
 }  // namespace
 
 static std::vector<int64_t> GetTensorShape(const CNodePtr &cnode, size_t input_index) {
