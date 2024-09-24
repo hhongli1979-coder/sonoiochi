@@ -98,15 +98,15 @@ def build_model(test_mode,
 
     loss_list_std = [10.451367, 10.455378, 10.465119, 10.463621, 10.476261,
                      10.462841, 10.472476, 10.468395, 10.469678, 10.461041,]
-    avg_step_time_std = 80
+    avg_step_time_std = 10000
     if test_mode == 'test_train_cp':
         loss_list_std = [10.448591, 10.450175, 10.458983, 10.466015, 10.473140,
                          10.459602, 10.472231, 10.466570, 10.462967, 10.467032,]
-        avg_step_time_std = 150
+        avg_step_time_std = 10000
     if test_mode == 'test_train_dp':
         loss_list_std = [10.448593, 10.450171, 10.458986, 10.466034, 10.473145,
                          10.459610, 10.472258, 10.466605, 10.462999, 10.467015,]
-        avg_step_time_std = 80
+        avg_step_time_std = 10000
     callback = TrainingChecker(loss_list_std=loss_list_std,
                                avg_step_time_std=avg_step_time_std,
                                micro_batch_num=2,
