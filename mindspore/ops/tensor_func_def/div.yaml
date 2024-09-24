@@ -1,0 +1,5 @@
+div:
+  op_name: div
+  Ascend: aclnn
+  CPU: python
+  GPU: python

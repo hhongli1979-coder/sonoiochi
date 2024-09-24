@@ -1,0 +1,5 @@
+ceil:
+  op_name: ceil
+  Ascend: aclnn
+  CPU: python
+  GPU: python

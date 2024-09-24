@@ -1,0 +1,5 @@
+cos:
+  op_name: cos
+  Ascend: aclnn
+  CPU: python
+  GPU: python

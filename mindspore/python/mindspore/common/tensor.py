@@ -385,13 +385,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
     def __pos__(self):
         return self
 
-    def __abs__(self):
-        return tensor_operator_registry.get('abs')(self)
-
-    @add_mint
-    def __add__(self, other):
-        return tensor_operator_registry.get('__add__')(self, other)
-
     def __and__(self, other):
         if isinstance(other, (int, bool, float, Tensor)):
             return tensor_operator_registry.get('bitwise_and')(self, other)
@@ -1307,13 +1300,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('addcmul')(self, tensor1, tensor2, value)
 
-    @add_mint
-    def add(self, other):
-        r"""
-        For details, please refer to :func:`mindspore.ops.add`.
-        """
-        return tensor_operator_registry.get('add')(self, other)
-
     def subtract(self, other, *, alpha=1):
         r"""
         For details, please refer to :func:`mindspore.ops.subtract`.
@@ -1374,12 +1360,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         For details, please refer to :func:`mindspore.ops.adjoint`.
         """
         return tensor_operator_registry.get('adjoint')(self)
-
-    def all(self, axis=None, keep_dims=False):
-        r"""
-        For details, please refer to :func:`mindspore.ops.all`.
-        """
-        return tensor_operator_registry.get('all')(self, axis, keep_dims)
 
     def angle(self):
         r"""
@@ -1539,12 +1519,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('ge')(self, x)
 
-    def broadcast_to(self, shape):
-        """
-        For details, please refer to :func:`mindspore.ops.broadcast_to`.
-        """
-        return tensor_operator_registry.get('broadcast_to')(self, shape)
-
     def expand_as(self, x):
         """
         Expand the dimension of target tensor to the dimension of input tensor.
@@ -1642,12 +1616,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return self.acos()
 
-    def cos(self):
-        r"""
-        For details, please refer to :func:`mindspore.ops.cos`.
-        """
-        return tensor_operator_registry.get('cos')(self)
-
     def cov(self, *, correction=1, fweights=None, aweights=None):
         r"""
         For details, please refer to :func:`mindspore.ops.cov`.
@@ -1677,12 +1645,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         Alias for :func:`mindspore.Tensor.abs`.
         """
         return self.abs()
-
-    def ceil(self):
-        """
-        For details, please refer to :func:`mindspore.ops.ceil`.
-        """
-        return tensor_operator_registry.get('ceil')(self)
 
     def floor(self):
         """
@@ -2234,13 +2196,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         if not copy and dtype == self.dtype:
             return self
         return tensor_operator_registry.get('cast')(self, dtype)
-
-    def argmax(self, axis=None, keepdims=False):
-        """
-        For details, please refer to :func:`mindspore.ops.argmax`.
-        """
-        out = tensor_operator_registry.get('argmax')(self, axis, keepdims)
-        return out
 
     def argmin(self, axis=None, keepdims=False):
         """
@@ -3925,12 +3880,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('arctanh')(self)
 
-    def bmm(self, mat2):
-        r"""
-        For details, please refer to :func:`mindspore.ops.bmm`.
-        """
-        return tensor_operator_registry.get('bmm')(self, mat2)
-
     def to(self, dtype):
         r"""
         Performs tensor dtype conversion.
@@ -4259,12 +4208,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         For details, please refer to :func:`mindspore.ops.multiply`.
         """
         return tensor_operator_registry.get('multiply')(self, value)
-
-    def div(self, value, *, rounding_mode=None):
-        r"""
-        For details, please refer to :func:`mindspore.ops.div`.
-        """
-        return tensor_operator_registry.get('div')(self, value, rounding_mode=rounding_mode)
 
     def divide(self, value, *, rounding_mode=None):
         r"""
@@ -4688,7 +4631,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('lu_solve')(self, LU_data, LU_pivots)
 
-
     def nextafter(self, other):
         r"""
         For details, please refer to :func:`mindspore.ops.nextafter`.
@@ -4702,14 +4644,12 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         validator.check_value_type('some', some, bool, 'Tensor.qr')
         return tensor_operator_registry.get('qr')(self, 'reduced' if some else 'complete')
 
-
     def ormqr(self, input2, input3, left=True, transpose=False):
         r"""
         For details, please refer to :func:`mindspore.ops.ormqr`,
         Args `input2` and `input3` correspond to the args `tau` and `other` of :func:`mindspore.ops.ormqr`.
         """
         return tensor_operator_registry.get('ormqr')(self, input2, input3, left, transpose)
-
 
     def masked_scatter(self, mask, x):
         r"""
@@ -4750,7 +4690,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             [5. 6. 3. 7.]
         """
         return tensor_operator_registry.get('masked_scatter')()(self, mask, x)
-
 
     def index_put(self, indices, values, accumulate=False):
         r"""
@@ -4804,7 +4743,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         _index_put = tensor_operator_registry.get('index_put')(0 if accumulate is False else 1)
         return _index_put(self, values, indices)
 
-
     def move_to(self, to, blocking=True):
         r"""
         Copy Tensor to target device synchronously or asynchronously, default synchronously. only support PyNative mode.
@@ -4839,7 +4777,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         if mode != context.PYNATIVE_MODE:
             raise ValueError(f"The method of 'move_to' only supported in pynative mode, but got: {mode}.")
         return Tensor(Tensor_.move_to(self, to, blocking), device="CPU" if to == "CPU" else None)
-
 
     def _offload(self):
         r"""
