@@ -53,7 +53,8 @@ tensor::BaseTensorPtr TExtAscendCustomize(const std::shared_ptr<OpRunner> &op, c
       op->set_outputs({output_tensor});
     }
     else{
-      op->set_outputs({input_tensor->Clone()});
+      auto output_tensor = input_tensor;
+      op->set_outputs({output_tensor});
     }
     MS_LOG(DEBUG) << "Run device task TExt end";
   }));
