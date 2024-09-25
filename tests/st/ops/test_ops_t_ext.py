@@ -16,7 +16,6 @@ import pytest
 import numpy as np
 import mindspore as ms
 from mindspore import ops
-from mindspore import mint
 from mindspore import context, Tensor
 from mindspore.common import dtype as mstype
 
@@ -39,7 +38,7 @@ def generate_expect_backward_output(x):
 
 @test_utils.run_with_cell
 def t_ext_forward_func(x):
-    return mint.t(x)
+    return ops.t_ext(x)
 
 
 @test_utils.run_with_cell
