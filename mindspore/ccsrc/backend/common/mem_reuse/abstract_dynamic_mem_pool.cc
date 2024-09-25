@@ -715,6 +715,11 @@ bool AbstractDynamicMemPool::WaitEvent(int64_t task_id_on_stream, uint32_t user_
 
       mem_stat_.used_by_event_size_ -= mem_buf->size_;
       if (mem_buf->status_ == DynamicMemBufStatus::kMemBufUsedByEvent) {
+        // todo
+        for (auto &kv : stream_pair_mem_bufs_) {
+          kv.second.erase(mem_buf);
+        }
+        
         (void)DoFreeTensorMem(mem_buf->addr_);
       }
     }
