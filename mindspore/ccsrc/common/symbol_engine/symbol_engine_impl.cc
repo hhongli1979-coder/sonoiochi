@@ -61,23 +61,23 @@ class ControlFlowJoinNode : public SpecialCNodeHelper {
   using SpecialCNodeHelper::SpecialCNodeHelper;
   static bool Match(const CNodePtr &cnode) { return IsPrimitiveCNode(cnode->input(0), prim::kPrimSwitch); }
   void SetDependStatus(std::map<AnfNodePtr, DependStatus> *depend_status_map) override {
-    auto input0 = input();
-    (*depend_status_map)[input0->input(kIndex1)].value = true;
-    SetFuncGraphDepend(input0->input(kIndex2));
-    SetFuncGraphDepend(input0->input(kIndex3));
+    auto switch_node = GetSwitchNode();
+    (*depend_status_map)[switch_node->input(kIndex1)].value = true;
+    SetFuncGraphDepend(switch_node->input(kIndex2));
+    SetFuncGraphDepend(switch_node->input(kIndex3));
   }
   std::pair<PrimitivePtr, AbstractBasePtrList> ExtractInputs() override {
     auto prim = std::make_shared<Primitive>(ops::kControlFlowJoin);
     AbstractBasePtrList inputs;
-    auto input0 = input();
-    (void)inputs.emplace_back(input0->input(kIndex1)->abstract());
-    (void)inputs.emplace_back(GetFuncGraphOutAbs(input0->input(kIndex2)));
-    (void)inputs.emplace_back(GetFuncGraphOutAbs(input0->input(kIndex3)));
+    auto switch_node = GetSwitchNode();
+    (void)inputs.emplace_back(switch_node->input(kIndex1)->abstract());
+    (void)inputs.emplace_back(GetFuncGraphOutAbs(switch_node->input(kIndex2)));
+    (void)inputs.emplace_back(GetFuncGraphOutAbs(switch_node->input(kIndex3)));
     return std::make_pair(std::move(prim), std::move(inputs));
   }
 
  protected:
-  CNodePtr input() const {
+  CNodePtr GetSwitchNode() const {
     auto input0 = cnode_->input(0)->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(input0);
     return input0;
@@ -97,16 +97,13 @@ class ControlFlowJoinNode : public SpecialCNodeHelper {
   }
 
   AbstractBasePtr GetFuncGraphOutAbs(const AnfNodePtr &node) const {
-    if (IsPrimitiveCNode(node, prim::kPrimPartial)) {
-      return GetFuncGraphFromCNode(node->cast<CNodePtr>()).first->output()->abstract();
-    }
-    // the graph with Partial is build symbols ahead, build the pure graph (without Partial) in Switch.
-    auto fg = GetValueNode<FuncGraphPtr>(node);
-    if (fg == nullptr) {
-      MS_EXCEPTION_IF_NULL(node->abstract());
+    auto fg_with_index = GetFuncGraphFromCNode(node->cast<CNodePtr>());
+    if (fg_with_index.first == nullptr) {
       return node->abstract();
     }
-    symbol_engine()->BuildSubgraphImpl(cnode_, fg, kIndex1);
+    auto call_node = IsPrimitiveCNode(node, prim::kPrimPartial) ? node->cast<CNodePtr>() : cnode_;
+    MS_EXCEPTION_IF_NULL(call_node);
+    symbol_engine()->BuildSubgraphImpl(call_node->inputs(), fg_with_index.first, fg_with_index.second);
     return fg->output()->abstract();
   }
 };
@@ -187,17 +184,27 @@ void SymbolEngineImpl::BuildNodesSymbol(const FuncGraphPtr &fg, const AnfNodePtr
     auto cnode = node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
     if (auto fg_with_index = GetFuncGraphFromCNode(cnode); fg_with_index.first != nullptr) {
-      // "call" or "Partial" node
-      BuildSubgraphImpl(cnode, fg_with_index.first, fg_with_index.second);
-      // For "call" node, after building graph, if the output symbol is none, it means the graph has not been fully
+      if (IsPrimitiveCNode(cnode, prim::kPrimPartial)) {
+        // the symbols of Partial node will be created when calling it.
+        continue;
+      }
+      BuildSubgraphImpl(cnode->inputs(), fg_with_index.first, fg_with_index.second);
+
+      // Set symbols to the "call" cnode
+      auto sub_fg_abs = fg_with_index.first->output()->abstract();
+      MS_EXCEPTION_IF_NULL(sub_fg_abs);
+      auto cnode_abs = CloneAbstractIfSymbolExists(cnode);
+      MS_EXCEPTION_IF_NULL(cnode_abs);
+      cnode_abs->SetSymbolicShape(sub_fg_abs->GetSymbolicShape());
+      cnode_abs->SetSymbolicValue(sub_fg_abs->GetSymbolicValue());
+
+      // After building graph, if the output symbol is none, it means the graph has not been fully
       // built. It may be a loop body. In this case, we should not build the following nodes from this graph.
-      if (fg_with_index.second == kIndex1) {
-        auto sub_fg_abs = fg_with_index.first->output()->abstract();
-        if (sub_fg_abs->GetSymbolicShape() == nullptr && sub_fg_abs->GetSymbolicValue() == nullptr) {
-          MS_LOG(DEBUG) << "Early stop building symbols for " << fg->ToString() << ", because the symbols of subgraph "
-                        << fg_with_index.first->ToString() << " has not been fully built.";
-          break;
-        }
+      if (sub_fg_abs->GetSymbolicShape() == nullptr && sub_fg_abs->GetSymbolicValue() == nullptr) {
+        MS_LOG(DEBUG) << "Early stop building symbols for subgraph " << fg->ToString()
+                      << ", because the symbols of subgraph " << fg_with_index.first->ToString()
+                      << " has not been fully built.";
+        break;
       }
     } else {
       BuildCNodeSymbol(cnode);
@@ -500,12 +507,12 @@ bool SymbolEngineImpl::GeneralizeParamValue(const AnfNodePtr &param, const Abstr
   return true;
 }
 
-bool SymbolEngineImpl::SetParamSymbols(const CNodePtr &cnode, const FuncGraphPtr &sub_fg, size_t begin_input_index,
-                                       size_t visit_cnt) {
+bool SymbolEngineImpl::SetParamSymbols(const AnfNodePtrList &inputs, const FuncGraphPtr &sub_fg,
+                                       size_t begin_input_index, size_t visit_cnt) {
   bool build_again = false;
   const size_t max_visit_cnt = 5;  // to avoid unexplained dead loop
-  for (size_t i = begin_input_index; i < cnode->size(); i++) {
-    auto inp = cnode->input(i);
+  for (size_t i = begin_input_index; i < inputs.size(); i++) {
+    auto inp = inputs[i];
     auto input_abs = inp->abstract();
     MS_EXCEPTION_IF_NULL(input_abs);
     if (IsDependShape(inp) && input_abs->GetSymbolicShape() == nullptr) {
@@ -533,30 +540,22 @@ bool SymbolEngineImpl::SetParamSymbols(const CNodePtr &cnode, const FuncGraphPtr
   return build_again;
 }
 
-void SymbolEngineImpl::BuildSubgraphImpl(const CNodePtr &cnode, const FuncGraphPtr &sub_fg, size_t begin_input_index) {
+void SymbolEngineImpl::BuildSubgraphImpl(const AnfNodePtrList &inputs, const FuncGraphPtr &sub_fg,
+                                         size_t begin_input_index) {
   MS_EXCEPTION_IF_NULL(sub_fg);
   auto visit_cnt = ++visited_graph_[sub_fg.get()];
-  MS_LOG(DEBUG) << "Build subgraph " << sub_fg->ToString() << " of node " << cnode->fullname_with_scope()
-                << ". visit count: " << visit_cnt;
-  bool build_again = SetParamSymbols(cnode, sub_fg, begin_input_index, visit_cnt);
+  MS_LOG(DEBUG) << "Build subgraph " << sub_fg->ToString() << ". visit count: " << visit_cnt;
+  bool build_again = SetParamSymbols(inputs, sub_fg, begin_input_index, visit_cnt);
   if (visit_cnt > 1) {
     if (!build_again) {
-      MS_LOG(DEBUG) << "The inputs of graph " << sub_fg->ToString() << " are equal to last building, don't build again";
+      MS_LOG(DEBUG) << "The inputs of subgraph " << sub_fg->ToString()
+                    << " are equal to last building, don't build again";
       return;
     }
     support_infer_ = false;
   }
 
   BuildNodesSymbol(sub_fg, GetCNodesOfFuncGraph(sub_fg));
-  // only set the abstract for "call" node.
-  if (!IsPrimitiveCNode(cnode, prim::kPrimPartial)) {
-    auto out_abs = sub_fg->output()->abstract();
-    MS_EXCEPTION_IF_NULL(out_abs);
-    auto cnode_abs = CloneAbstractIfSymbolExists(cnode);
-    MS_EXCEPTION_IF_NULL(cnode_abs);
-    cnode_abs->SetSymbolicShape(out_abs->GetSymbolicShape());
-    cnode_abs->SetSymbolicValue(out_abs->GetSymbolicValue());
-  }
   MS_LOG(DEBUG) << "Finish to build subgraph " << sub_fg->ToString() << " of node " << cnode->fullname_with_scope()
                 << ". visit count: " << visit_cnt;
 }

@@ -38,26 +38,22 @@ class OPS_API Conv : public InferShapeOp {
   MS_DECLARE_PARENT(Conv, InferShapeOp)
 
  protected:
-  SymbolPtr CalcForPadValid(const SymbolPtr &x, const SymbolPtr &kernel, const SymbolPtr &stride,
-                            const SymbolPtr &dilation);
   SymbolPtr CalcForPadSame(const SymbolPtr &x, const SymbolPtr &stride) {
     return Emit(std::make_shared<ScalarCeilDiv>(x, stride));
   }
   SymbolPtr CalcForPadding(const SymbolPtr &x_shape, const SymbolPtr &kernel, const SymbolPtr &padding,
                            const SymbolPtr &stride, const SymbolPtr &dilation);
 
-  ListSymbolPtr ProcessAttr(const std::string &name, const SymbolPtr &attr, size_t begin_idx, size_t num) {
+  SymbolPtrList ProcessAttr(const std::string &name, const SymbolPtr &attr, size_t begin_idx, size_t num) {
     if (attr->is<ListSymbol>()) {
       auto list = attr->as_sptr<ListSymbol>();
       if (list->size() < begin_idx + num) {
         MS_LOG(EXCEPTION) << "For " << name << ", attribute size is " << list->size() << ", begin index is "
                           << begin_idx << ", element number is " << num << ". attr: " << attr->ToString();
       }
-      SymbolPtrList res(list->symbols().begin() + begin_idx, list->symbols().begin() + begin_idx + num);
-      return ListSymbol::Make(std::move(res));
+      return SymbolPtrList(list->symbols().begin() + begin_idx, list->symbols().begin() + begin_idx + num);
     }
-    SymbolPtrList res(num, attr);
-    return ListSymbol::Make(std::move(res));
+    return SymbolPtrList(num, attr);
   }
 
   int64_t ProcessPadMode(const SymbolPtr &pad_mode_sym) {
@@ -73,21 +69,14 @@ class OPS_API Conv : public InferShapeOp {
   }
 };
 
-SymbolPtr Conv::CalcForPadValid(const SymbolPtr &x, const SymbolPtr &kernel, const SymbolPtr &stride,
-                                const SymbolPtr &dilation) {
-  // `(x - (kernel - 1) * dilation)) / stride`, to ceil
-  OperatorScope h(emitter(), OperatorScope::DivType::CEIL_DIV);
-  auto v1 = h(kSym1);
-  return (x - (kernel - v1) * dilation) / stride;
-}
-
 SymbolPtr Conv::CalcForPadding(const SymbolPtr &x_shape, const SymbolPtr &kernel, const SymbolPtr &padding,
                                const SymbolPtr &stride, const SymbolPtr &dilation) {
   // `[(x + padding - (kernel - 1) * dilation - 1) / stride] + 1`, [] is to floor.
-  OperatorScope h(emitter(), OperatorScope::DivType::FLOOR_DIV);
+  // ==> `(x + padding - (kernel - 1) * dilation)) / stride`, to ceil
+  OperatorScope h(emitter(), OperatorScope::DivType::CEIL_DIV);
   auto v1 = h(kSym1);
-  auto x = h(x_shape);
-  return ((x + padding - (kernel - v1) * dilation - v1) / stride) + v1;
+  auto p = padding - (kernel - v1) * dilation;
+  return (x_shape + p) / stride;
 }
 
 class OPS_API Conv2D : public Conv {
@@ -121,27 +110,20 @@ SymbolPtr Conv2D::Eval() {
   auto out_n = x->item(kIndex0);
   SymbolPtr out_h;
   SymbolPtr out_w;
-  if (pad_mode == PadMode::VALID) {
+  if (pad_mode == PadMode::SAME) {
+    auto stride = ProcessAttr("Conv2D stride", input(kIndex5), kIndex2, kNum2);
+    out_h = CalcForPadSame(x->item(h_axis), stride[kIndex0]);
+    out_w = CalcForPadSame(x->item(w_axis), stride[kIndex1]);
+  } else if (pad_mode == PadMode::PAD || pad_mode == PadMode::VALID) {
     auto kernel = ProcessAttr("Conv2D kernel_size", input(kIndex2), kIndex0, kNum2);
+    auto padding = (pad_mode == PadMode::PAD) ? ProcessAttr("Conv2D pad", input(kIndex4), kIndex0, kNum4)
+                                              : SymbolPtrList(kNum4, kSym0);
     auto stride = ProcessAttr("Conv2D stride", input(kIndex5), kIndex2, kNum2);
     auto dilation = ProcessAttr("Conv2D dilation", input(kIndex6), kIndex2, kNum2);
-    out_h = CalcForPadValid(x->item(h_axis), kernel->item(kIndex0), stride->item(kIndex0), dilation->item(kIndex0));
-    out_w = CalcForPadValid(x->item(w_axis), kernel->item(kIndex1), stride->item(kIndex1), dilation->item(kIndex1));
-  } else if (pad_mode == PadMode::SAME) {
-    auto stride = ProcessAttr("Conv2D stride", input(kIndex5), kIndex2, kNum2);
-    out_h = CalcForPadSame(x->item(h_axis), stride->item(kIndex0));
-    out_w = CalcForPadSame(x->item(w_axis), stride->item(kIndex1));
-  } else if (pad_mode == PadMode::PAD) {
-    auto kernel = ProcessAttr("Conv2D kernel_size", input(kIndex2), kIndex0, kNum2);
-    auto padding = ProcessAttr("Conv2D pad", input(kIndex4), kIndex0, kNum4);
-    auto stride = ProcessAttr("Conv2D stride", input(kIndex5), kIndex2, kNum2);
-    auto dilation = ProcessAttr("Conv2D dilation", input(kIndex6), kIndex2, kNum2);
-    auto padding_h = Emit(std::make_shared<ScalarAdd>(padding->item(kIndex0), padding->item(kIndex1)));
-    auto padding_w = Emit(std::make_shared<ScalarAdd>(padding->item(kIndex2), padding->item(kIndex3)));
-    out_h =
-      CalcForPadding(x->item(h_axis), kernel->item(kIndex0), padding_h, stride->item(kIndex0), dilation->item(kIndex0));
-    out_w =
-      CalcForPadding(x->item(w_axis), kernel->item(kIndex1), padding_w, stride->item(kIndex1), dilation->item(kIndex1));
+    auto padding_h = Emit(std::make_shared<ScalarAdd>(padding[kIndex0], padding[kIndex1]));
+    auto padding_w = Emit(std::make_shared<ScalarAdd>(padding[kIndex2], padding[kIndex3]));
+    out_h = CalcForPadding(x->item(h_axis), kernel[kIndex0], padding_h, stride[kIndex0], dilation[kIndex0]);
+    out_w = CalcForPadding(x->item(w_axis), kernel[kIndex1], padding_w, stride[kIndex1], dilation[kIndex1]);
   } else {
     MS_EXCEPTION(NotSupportError) << "The pad_mode " << pad_mode << " is not supported.";
   }
@@ -173,26 +155,20 @@ SymbolPtr Conv3D::Eval() {
     return GenList({GenVInt(), input(kIndex1), GenVInt(), GenVInt(), GenVInt()});
   }
   SymbolPtrList out_s(kNum3);  // D,H,W
-  if (pad_mode == PadMode::VALID) {
+  if (pad_mode == PadMode::SAME) {
+    auto stride = ProcessAttr("Conv3D strides", input(kIndex5), kIndex2, kNum3);
+    for (size_t i = 0; i < kNum3; i++) {
+      out_s[i] = CalcForPadSame(x->item(i + kIndex2), stride[i]);
+    }
+  } else if (pad_mode == PadMode::PAD || pad_mode == PadMode::VALID) {
     auto kernel = ProcessAttr("Conv3D kernel_size", input(kIndex2), kIndex0, kNum3);
+    auto padding = (pad_mode == PadMode::PAD) ? ProcessAttr("Conv3D pad", input(kIndex4), kIndex0, kNum6)
+                                              : SymbolPtrList(kNum6, kSym0);
     auto stride = ProcessAttr("Conv3D strides", input(kIndex5), kIndex2, kNum3);
     auto dilation = ProcessAttr("Conv3D dilations", input(kIndex6), kIndex2, kNum3);
     for (size_t i = 0; i < kNum3; i++) {
-      out_s[i] = CalcForPadValid(x->item(i + kIndex2), kernel->item(i), stride->item(i), dilation->item(i));
-    }
-  } else if (pad_mode == PadMode::SAME) {
-    auto stride = ProcessAttr("Conv3D strides", input(kIndex5), kIndex2, kNum3);
-    for (size_t i = 0; i < kNum3; i++) {
-      out_s[i] = CalcForPadSame(x->item(i + kIndex2), stride->item(i));
-    }
-  } else if (pad_mode == PadMode::PAD) {
-    auto kernel = ProcessAttr("Conv3D kernel_size", input(kIndex2), kIndex0, kNum3);
-    auto padding = ProcessAttr("Conv3D pad", input(kIndex4), kIndex0, kNum6);
-    auto stride = ProcessAttr("Conv3D strides", input(kIndex5), kIndex2, kNum3);
-    auto dilation = ProcessAttr("Conv3D dilations", input(kIndex6), kIndex2, kNum3);
-    for (size_t i = 0; i < kNum3; i++) {
-      auto padding_i = Emit(std::make_shared<ScalarAdd>(padding->item(i * kNum2), padding->item(i * kNum2 + 1)));
-      out_s[i] = CalcForPadding(x->item(i + kIndex2), kernel->item(i), padding_i, stride->item(i), dilation->item(i));
+      auto padding_i = Emit(std::make_shared<ScalarAdd>(padding[i * kNum2], padding[i * kNum2 + 1]));
+      out_s[i] = CalcForPadding(x->item(i + kIndex2), kernel[i], padding_i, stride[i], dilation[i]);
     }
   } else {
     MS_EXCEPTION(NotSupportError) << "The pad_mode " << pad_mode << " is not supported.";

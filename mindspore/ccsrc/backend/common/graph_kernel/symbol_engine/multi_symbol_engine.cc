@@ -73,12 +73,13 @@ ListSymbolPtr MultiSymbolEngine::BuildShapeWithInputHint(const AbstractBasePtr &
 }
 
 // set symbol info for subgraph's parameters, according to the outer cnode's input symbol info.
-void MultiSymbolEngine::GenInputSymbols(const CNodePtr &cnode, const FuncGraphPtr &sub_fg, size_t begin_input_index) {
+void MultiSymbolEngine::GenInputSymbols(const AnfNodePtrList &inputs, const FuncGraphPtr &sub_fg,
+                                        size_t begin_input_index) {
   std::vector<ListSymbolPtr> input_symbolic_shapes;
   std::map<SymbolPtr, SymbolPtr> input_para_map;
-  input_symbolic_shapes.reserve(cnode->size());
+  input_symbolic_shapes.reserve(inputs.size());
   for (size_t i = 0; i < sub_fg->parameters().size(); i++) {
-    auto inp_abs = cnode->input(i + begin_input_index)->abstract();
+    auto inp_abs = inputs[i + begin_input_index]->abstract();
     MS_EXCEPTION_IF_NULL(inp_abs);
     auto para_abs = CloneAbstractIfSymbolExists(sub_fg->parameters()[i]);
     MS_EXCEPTION_IF_NULL(para_abs);
@@ -112,10 +113,17 @@ void MultiSymbolEngine::BuildSubEngine(const AnfNodePtr &node) {
   engine->PreBuild();
   auto main_engine = node->func_graph()->symbol_engine();
   if (main_engine != nullptr && main_engine->isa<MultiSymbolEngine>()) {
-    main_engine->cast_ptr<MultiSymbolEngine>()->BuildSubgraphImpl(node->cast<CNodePtr>(), sub_fg, 1);
+    main_engine->cast_ptr<MultiSymbolEngine>()->BuildSubgraphImpl(node->cast<CNodePtr>()->inputs(), sub_fg, 1);
   } else {
     engine->BuildImpl();
   }
+
+  auto sub_fg_abs = sub_fg->output()->abstract();
+  MS_EXCEPTION_IF_NULL(sub_fg_abs);
+  auto cnode_abs = CloneAbstractIfSymbolExists(node);
+  MS_EXCEPTION_IF_NULL(cnode_abs);
+  cnode_abs->SetSymbolicShape(sub_fg_abs->GetSymbolicShape());
+  cnode_abs->SetSymbolicValue(sub_fg_abs->GetSymbolicValue());
 }
 
 void MultiSymbolEngine::PreBuildQuerySubgraphDependStatus(const CNodePtr &cnode, const FuncGraphPtr &sub_fg,
@@ -137,23 +145,16 @@ void MultiSymbolEngine::PreBuildQuerySubgraphDependStatus(const CNodePtr &cnode,
   }
 }
 
-void MultiSymbolEngine::BuildSubgraphImpl(const CNodePtr &cnode, const FuncGraphPtr &sub_fg, size_t begin_input_index) {
+void MultiSymbolEngine::BuildSubgraphImpl(const AnfNodePtrList &inputs, const FuncGraphPtr &sub_fg,
+                                          size_t begin_input_index) {
   MS_EXCEPTION_IF_NULL(sub_fg);
-  MS_LOG(DEBUG) << "Build subgraph " << sub_fg->ToString() << " of node " << cnode->fullname_with_scope();
+  MS_LOG(DEBUG) << "Build subgraph " << sub_fg->ToString();
 
   MS_EXCEPTION_IF_NULL(sub_fg->symbol_engine());
   auto sub_engine = sub_fg->symbol_engine()->cast_ptr<MultiSymbolEngine>();
   MS_EXCEPTION_IF_NULL(sub_engine);
-  GenInputSymbols(cnode, sub_fg, begin_input_index);
-
+  GenInputSymbols(inputs, sub_fg, begin_input_index);
   sub_engine->BuildImpl();
-
-  auto out_abs = sub_fg->output()->abstract();
-  MS_EXCEPTION_IF_NULL(out_abs);
-  auto cnode_abs = CloneAbstractIfSymbolExists(cnode);
-  MS_EXCEPTION_IF_NULL(cnode_abs);
-  cnode_abs->SetSymbolicShape(out_abs->GetSymbolicShape());
-  cnode_abs->SetSymbolicValue(out_abs->GetSymbolicValue());
 }
 }  // namespace symshape
 }  // namespace graphkernel
