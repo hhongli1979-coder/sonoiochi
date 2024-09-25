@@ -190,7 +190,7 @@ def get_rank(group=None):
     try:
         ret = _get_rank_helper(group)
     except Exception as e:
-        print(e)
+        logger.warning(e)
         ret = -1
     return ret
 
@@ -241,6 +241,6 @@ def get_world_size(group=None):
     try:
         ret = _get_size_helper(group)
     except Exception as e:
-        print(e)
+        logger.warning(e)
         ret = -1
     return ret
