@@ -95,6 +95,7 @@ bool EventBase::RecordEvent(int64_t task_id_on_stream, uint32_t user_stream_id, 
   if (events_ == nullptr) {
     events_ = std::make_shared<std::unordered_map<uint32_t, std::shared_ptr<std::list<TaskIdOnStreamEvent>>>>();
   }
+  MS_LOG(INFO) << "Record event for : " << this << ", events_ ptr : " << events_.get();
   std::shared_ptr<std::list<TaskIdOnStreamEvent>> event_list = nullptr;
   auto iter = events_->find(user_stream_id);
   if (iter == events_->end()) {
@@ -112,6 +113,7 @@ bool EventBase::WaitEvent(uint32_t task_id_on_stream, uint32_t user_stream_id) {
   if (events_ == nullptr) {
     return false;
   }
+  MS_LOG(INFO) << "Wait event for : " << this << ", events_ ptr : " << events_.get();
   auto iter = events_->find(user_stream_id);
   if (iter == events_->end()) {
     return false;

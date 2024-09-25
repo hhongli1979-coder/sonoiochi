@@ -664,8 +664,8 @@ MemBufAllocatorPtr AbstractDynamicMemPool::GenerateAllocator(bool is_persistent,
 bool AbstractDynamicMemPool::RecordEvent(int64_t task_id_on_stream, uint32_t user_stream_id,
                                          const std::vector<std::pair<uint32_t, DeviceMemPtr>> &memory_stream_addresses,
                                          const DeviceEventPtr &event) {
-  MS_LOG(DEBUG) << "Record event for task id on stream : " << task_id_on_stream
-                << ", user stream id : " << user_stream_id << ".";
+  MS_LOG(INFO) << "Record event for task id on stream : " << task_id_on_stream
+               << ", user stream id : " << user_stream_id << ".";
   LockGuard lock(lock_);
   for (auto &[memory_stream_id, addr] : memory_stream_addresses) {
     auto &&it = addr_mem_buf_allocators_.find(addr);
@@ -686,8 +686,8 @@ bool AbstractDynamicMemPool::RecordEvent(int64_t task_id_on_stream, uint32_t use
 }
 
 bool AbstractDynamicMemPool::WaitEvent(int64_t task_id_on_stream, uint32_t user_stream_id, uint32_t memory_stream_id) {
-  MS_LOG(DEBUG) << "Wait event for task id on stream : " << task_id_on_stream << ", user stream id : " << user_stream_id
-                << ", memory stream id : " << memory_stream_id << ".";
+  MS_LOG(INFO) << "Wait event for task id on stream : " << task_id_on_stream << ", user stream id : " << user_stream_id
+               << ", memory stream id : " << memory_stream_id << ".";
   LockGuard lock(lock_);
   auto key = std::make_pair(user_stream_id, memory_stream_id);
   auto iter = stream_pair_mem_bufs_.find(key);
@@ -712,8 +712,8 @@ bool AbstractDynamicMemPool::WaitEvent(int64_t task_id_on_stream, uint32_t user_
 }
 
 bool AbstractDynamicMemPool::WaitEvent(int64_t task_id_on_stream, uint32_t memory_stream_id) {
-  MS_LOG(DEBUG) << "Wait event for task id on stream : " << task_id_on_stream
-                << ", memory stream id : " << memory_stream_id << ".";
+  MS_LOG(INFO) << "Wait event for task id on stream : " << task_id_on_stream
+               << ", memory stream id : " << memory_stream_id << ".";
   LockGuard lock(lock_);
   for (auto &stream_pair_mem_bufs_ : stream_pair_mem_bufs_) {
     const auto &[user_stream, memory_stream] = stream_pair_mem_bufs_.first;
@@ -737,7 +737,7 @@ bool AbstractDynamicMemPool::WaitEvent(int64_t task_id_on_stream, uint32_t memor
 }
 
 bool AbstractDynamicMemPool::SyncAllEvents() {
-  MS_LOG(DEBUG) << "Sync all events, stream_pair_addresses_ size : " << stream_pair_mem_bufs_.size() << ".";
+  MS_LOG(INFO) << "Sync all events, stream_pair_addresses_ size : " << stream_pair_mem_bufs_.size() << ".";
   LockGuard lock(lock_);
   return DoSyncAllEvents();
 }
