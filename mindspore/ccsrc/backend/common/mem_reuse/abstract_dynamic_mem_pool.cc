@@ -34,9 +34,15 @@
 namespace mindspore {
 namespace device {
 
-LockGuard::LockGuard(const Lock &lock) : lock_(const_cast<Lock *>(&lock)) { lock_->lock(); }
+LockGuard::LockGuard(const Lock &lock) : lock_(const_cast<Lock *>(&lock)) {
+  MS_LOG(INFO) << "lock for : " << lock_;
+  lock_->lock();
+}
 
-LockGuard::~LockGuard() { lock_->unlock(); }
+LockGuard::~LockGuard() {
+  MS_LOG(INFO) << "unlock for : " << lock_;
+  lock_->unlock();
+}
 
 MemBuf::MemBuf(size_t size, void *addr, uint32_t stream_id, MemBlock *mem_block, MemBufStatus status)
     : prev_(nullptr),
@@ -45,9 +51,11 @@ MemBuf::MemBuf(size_t size, void *addr, uint32_t stream_id, MemBlock *mem_block,
       addr_(addr),
       stream_id_(stream_id),
       mem_block_(mem_block),
-      status_(status) {}
+      status_(status) {
+  MS_LOG(INFO) << "MemBuf constructed : " << this << ", detail : " << ToJson();
+}
 
-MemBuf::~MemBuf() {}
+MemBuf::~MemBuf() { MS_LOG(INFO) << "MemBuf deconstructed : " << this << ", detail : " << ToJson(); }
 
 MemBufAllocator::~MemBufAllocator() {
   MS_LOG(INFO) << "MemBufAllocator[" << this << "] : " << BriefInfo() << " deconstruct.";
@@ -477,6 +485,7 @@ bool AbstractDynamicMemPool::DoFreeTensorMem(const DeviceMemPtr &device_addr) {
   if (MS_LIKELY(it != addr_mem_buf_allocators_.end())) {
     auto allocator = it->second.second;
     auto mem_buf = it->second.first;
+    MS_LOG(INFO) << "Try to free mem buf : " << mem_buf->ToJson();
     auto free_size = mem_buf->size_;
     if (MS_LIKELY(allocator->Free(mem_buf))) {
       mem_stat_.used_size_ -= free_size;
@@ -656,8 +665,8 @@ MemBufAllocatorPtr AbstractDynamicMemPool::GenerateAllocator(bool is_persistent,
 bool AbstractDynamicMemPool::RecordEvent(int64_t task_id_on_stream, uint32_t user_stream_id,
                                          const std::vector<std::pair<uint32_t, DeviceMemPtr>> &memory_stream_addresses,
                                          const DeviceEventPtr &event) {
-  MS_LOG(DEBUG) << "Record event for task id on stream : " << task_id_on_stream
-                << ", user stream id : " << user_stream_id << ".";
+  MS_LOG(INFO) << "Record event for task id on stream : " << task_id_on_stream
+               << ", user stream id : " << user_stream_id << ".";
   LockGuard lock(lock_);
   for (auto &[memory_stream_id, addr] : memory_stream_addresses) {
     auto &&it = addr_mem_buf_allocators_.find(addr);
@@ -666,7 +675,7 @@ bool AbstractDynamicMemPool::RecordEvent(int64_t task_id_on_stream, uint32_t use
       if (mem_buf->IsEventNotUsed()) {
         mem_stat_.used_by_event_size_ += mem_buf->size_;
       }
-      MS_LOG(DEBUG) << "Record event for : " << mem_buf->ToJson() << ".";
+      MS_LOG(INFO) << "Record event for : " << mem_buf << ", details : " << mem_buf->ToJson() << ".";
       (void)mem_buf->RecordEvent(task_id_on_stream, user_stream_id, event);
       (void)stream_pair_mem_bufs_[std::make_pair(user_stream_id, memory_stream_id)].emplace(mem_buf);
     } else {
@@ -678,23 +687,39 @@ bool AbstractDynamicMemPool::RecordEvent(int64_t task_id_on_stream, uint32_t use
 }
 
 bool AbstractDynamicMemPool::WaitEvent(int64_t task_id_on_stream, uint32_t user_stream_id, uint32_t memory_stream_id) {
-  MS_LOG(DEBUG) << "Wait event for task id on stream : " << task_id_on_stream << ", user stream id : " << user_stream_id
-                << ", memory stream id : " << memory_stream_id << ".";
+  MS_LOG(INFO) << "Wait event for task id on stream : " << task_id_on_stream << ", user stream id : " << user_stream_id
+               << ", memory stream id : " << memory_stream_id << ".";
   LockGuard lock(lock_);
   auto key = std::make_pair(user_stream_id, memory_stream_id);
   auto iter = stream_pair_mem_bufs_.find(key);
   if (iter == stream_pair_mem_bufs_.end()) {
+    MS_LOG(INFO) << "find key failed.";
     return false;
   }
 
-  auto mem_bufs_ = iter->second;
-  for (const auto &mem_buf : mem_bufs_) {
+  auto mem_bufs = iter->second;
+  MS_LOG(INFO) << "start wait event.";
+  for (const auto &mem_buf : mem_bufs) {
+    MS_LOG(INFO) << "Wait event for : " << mem_buf;
+    MS_LOG(INFO) << "mem buf details : " << mem_buf->ToJson() << ".";
     mem_buf->WaitEvent(task_id_on_stream, user_stream_id);
     // Remove event and try to free memory.
     if (mem_buf->IsEventNotUsed()) {
-      (void)iter->second.erase(mem_buf);
+      auto remove_count = iter->second.erase(mem_buf);
+      MS_LOG(INFO) << "mem buf is event not used, try to remove count : " << remove_count;
+      if (remove_count == 0) {
+        for (auto mem_buf : iter->second) {
+          MS_LOG(INFO) << "Dump : " << mem_buf->ToJson();
+        }
+      }
+
       mem_stat_.used_by_event_size_ -= mem_buf->size_;
       if (mem_buf->status_ == DynamicMemBufStatus::kMemBufUsedByEvent) {
+        // todo
+        for (auto &kv : stream_pair_mem_bufs_) {
+          kv.second.erase(mem_buf);
+        }
+        
         (void)DoFreeTensorMem(mem_buf->addr_);
       }
     }
@@ -703,16 +728,16 @@ bool AbstractDynamicMemPool::WaitEvent(int64_t task_id_on_stream, uint32_t user_
 }
 
 bool AbstractDynamicMemPool::WaitEvent(int64_t task_id_on_stream, uint32_t memory_stream_id) {
-  MS_LOG(DEBUG) << "Wait event for task id on stream : " << task_id_on_stream
-                << ", memory stream id : " << memory_stream_id << ".";
+  MS_LOG(INFO) << "Wait event for task id on stream : " << task_id_on_stream
+               << ", memory stream id : " << memory_stream_id << ".";
   LockGuard lock(lock_);
   for (auto &stream_pair_mem_bufs_ : stream_pair_mem_bufs_) {
     const auto &[user_stream, memory_stream] = stream_pair_mem_bufs_.first;
     if (memory_stream != memory_stream_id) {
       continue;
     }
-    auto mem_bufs_ = stream_pair_mem_bufs_.second;
-    for (const auto &mem_buf : mem_bufs_) {
+    auto mem_bufs = stream_pair_mem_bufs_.second;
+    for (const auto &mem_buf : mem_bufs) {
       mem_buf->WaitEvent(task_id_on_stream, user_stream);
       // Remove event and try to free memory.
       if (mem_buf->IsEventNotUsed()) {
@@ -728,7 +753,7 @@ bool AbstractDynamicMemPool::WaitEvent(int64_t task_id_on_stream, uint32_t memor
 }
 
 bool AbstractDynamicMemPool::SyncAllEvents() {
-  MS_LOG(DEBUG) << "Sync all events, stream_pair_addresses_ size : " << stream_pair_mem_bufs_.size() << ".";
+  MS_LOG(INFO) << "Sync all events, stream_pair_addresses_ size : " << stream_pair_mem_bufs_.size() << ".";
   LockGuard lock(lock_);
   return DoSyncAllEvents();
 }

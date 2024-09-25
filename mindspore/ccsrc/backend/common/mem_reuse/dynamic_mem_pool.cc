@@ -18,6 +18,7 @@
 
 #include <numeric>
 #include <ostream>
+#include <string>
 
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "include/common/utils/utils.h"
@@ -29,13 +30,18 @@ namespace mindspore {
 namespace device {
 thread_local AllocatorDebugInfo DynamicMemAllocatorDebugInfo::debug_info_;
 
+static std::string UNKNOWN = "unknown";
+
 static const std::map<DynamicMemBufStatus, std::string> kBufStatusString = {
   {DynamicMemBufStatus::kMemBufIdle, "idle"},
   {DynamicMemBufStatus::kMemBufUsed, "used"},
   {DynamicMemBufStatus::kMemBufEagerFree, "eager_free"},
   {DynamicMemBufStatus::kMemBufUsedByEvent, "used_by_event"}};
 
-const std::string &DynamicMemBufStatusToString(DynamicMemBufStatus status) { return kBufStatusString.at(status); }
+const std::string &DynamicMemBufStatusToString(DynamicMemBufStatus status) {
+  if (kBufStatusString.count(status) > 0) return kBufStatusString.at(status);
+  return UNKNOWN;
+}
 
 static const std::map<AllocatorType, std::string> kAllocatorTypeString = {
   {AllocatorType::kWeight, "weight"},
@@ -47,7 +53,8 @@ static const std::map<AllocatorType, std::string> kAllocatorTypeString = {
 };
 
 const std::string &AllocatorTypeToString(AllocatorType allocator_type) {
-  return kAllocatorTypeString.at(allocator_type);
+  if (kAllocatorTypeString.count(allocator_type) > 0) return kAllocatorTypeString.at(allocator_type);
+  return UNKNOWN;
 }
 
 void DynamicMemBlock::update_border_addr(DeviceMemPtr left_addr, DeviceMemPtr right_addr) {
@@ -88,6 +95,8 @@ bool EventBase::RecordEvent(int64_t task_id_on_stream, uint32_t user_stream_id, 
   if (events_ == nullptr) {
     events_ = std::make_shared<std::unordered_map<uint32_t, std::shared_ptr<std::list<TaskIdOnStreamEvent>>>>();
   }
+  MS_LOG(INFO) << "Record event for : " << this << ", events_ ptr : " << events_.get()
+               << ", task id on stream : " << task_id_on_stream << ", user stream id : " << user_stream_id;
   std::shared_ptr<std::list<TaskIdOnStreamEvent>> event_list = nullptr;
   auto iter = events_->find(user_stream_id);
   if (iter == events_->end()) {
@@ -98,6 +107,7 @@ bool EventBase::RecordEvent(int64_t task_id_on_stream, uint32_t user_stream_id, 
     MS_EXCEPTION_IF_NULL(event_list);
   }
   (void)event_list->emplace_back(task_id_on_stream, event);
+  MS_LOG(INFO) << "event_list emplace : " << task_id_on_stream;
   return true;
 }
 
@@ -105,6 +115,7 @@ bool EventBase::WaitEvent(uint32_t task_id_on_stream, uint32_t user_stream_id) {
   if (events_ == nullptr) {
     return false;
   }
+  MS_LOG(INFO) << "Wait event for : " << this << ", events_ ptr : " << events_.get();
   auto iter = events_->find(user_stream_id);
   if (iter == events_->end()) {
     return false;
