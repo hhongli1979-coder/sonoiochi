@@ -846,7 +846,8 @@ const std::string GetSubModuleName(SubModuleId module_id) {
     "API",                // SM_API
     "SYMBOLIC_SHAPE",     // SM_SYMBOLIC_SHAPE
     "GRAPH_KERNEL",       // SM_GRAPH_KERNEL
-    "MINDIO",             // SM MINDIO
+    "MINDIO",             // SM_MINDIO
+    "TRACE",              // SM_TRACE
   };
   return sub_module_names[IntToSize(module_id % NUM_SUBMODUES)];
 }
