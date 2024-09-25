@@ -134,6 +134,7 @@ Tensor
     mindspore.mint.sqrt
     mindspore.mint.square
     mindspore.mint.sub
+    mindspore.mint.swapaxes
     mindspore.mint.tan
     mindspore.mint.tanh
     mindspore.mint.transpose
