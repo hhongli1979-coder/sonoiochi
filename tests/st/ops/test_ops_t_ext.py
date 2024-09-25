@@ -114,7 +114,7 @@ def test_ops_t_ext_normal2(mode):
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
           card_mark='onecard', essential_mark='unessential')
-def test_ops_t_ext_dynamic_shape():
+def test_ops_t_ext_dynamic_shape0():
     """
     Feature: pyboost function.
     Description: test function t with dynamic shape and dynamic rank.
@@ -122,5 +122,19 @@ def test_ops_t_ext_dynamic_shape():
     """
     x = generate_random_input((2, 3), np.float32)
     y = generate_random_input((5, ), np.float32)
+
+    TEST_OP(t_ext_forward_func, [[ms.Tensor(x)], [ms.Tensor(y)]], 't_ext', disable_mode=["GRAPH_MODE"])
+
+
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
+          card_mark='onecard', essential_mark='unessential')
+def test_ops_t_ext_dynamic_shape1():
+    """
+    Feature: pyboost function.
+    Description: test function t with dynamic shape and dynamic rank.
+    Expectation: return the correct value.
+    """
+    x = generate_random_input((2, 3), np.float32)
+    y = ms.Tensor(np.array(6).astype(np.float32))
 
     TEST_OP(t_ext_forward_func, [[ms.Tensor(x)], [ms.Tensor(y)]], 't_ext', disable_mode=["GRAPH_MODE"])
