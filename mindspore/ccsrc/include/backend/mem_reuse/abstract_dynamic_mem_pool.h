@@ -139,7 +139,7 @@ struct MemBuf : EventBase {
 
   MemBufStatus status_;
 
-  std::string owner_name_;
+  std::string owner_name_{""};
   AllocatorType alloc_type_{AllocatorType::kOther};
 };
 
