@@ -18,6 +18,7 @@ import mindspore as ms
 from mindspore import ops
 from mindspore import mint
 from mindspore import context, Tensor
+from mindspore.common import dtype as mstype
 
 from tests.st.utils import test_utils
 from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
@@ -102,7 +103,7 @@ def test_ops_t_ext_normal2(mode):
     ms.context.set_context(mode=mode)
     if mode == ms.GRAPH_MODE:
         ms.context.set_context(jit_level='O0')
-    x = Tensor(np.random.randn(), np.float32)
+    x = Tensor(np.random.randn(), mstype.float32)
     output = t_ext_forward_func(ms.Tensor(x))
     expect = generate_expect_forward_output(x)
     np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
