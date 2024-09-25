@@ -63,6 +63,8 @@ ShapeArray TExtFuncImpl::InferShape(const PrimitivePtr &primitive, const ValuePt
     return {x_shape};
   }
   auto x_rank = x_shape.size();
+  MS_CHECK_VALUE(x_rank >= 0 && x_rank <=2, 
+                  "For 't', the input dims must be in range [0, 2], but got " + std::to_string(x_rank));
   ShapeVector out_shape;
   out_shape.resize(x_rank);
 
