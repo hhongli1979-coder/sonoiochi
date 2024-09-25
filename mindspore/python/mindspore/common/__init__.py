@@ -38,6 +38,9 @@ from mindspore.common import generator
 from mindspore.common.generator import (
     Generator, default_generator, seed, manual_seed, initial_seed, get_rng_state, set_rng_state)
 from mindspore.ops.function.array_func import is_tensor, from_numpy
+from mindspore.common.jit_context import jit_context
+from mindspore.common.jit_begin_end import jit_begin, jit_end
+from mindspore.common.jit_trace import jit_trace
 
 # symbols from dtype
 __all__ = [
@@ -82,5 +85,8 @@ __all__.extend([
     "Symbol",
     "recompute",
     "is_tensor", "from_numpy",
+    "jit_context",
+    "jit_begin", "jit_end",
+    "jit_trace"
 ])
 __all__.extend(generator.__all__)
