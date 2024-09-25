@@ -87,6 +87,8 @@ std::vector<int64_t> GetTransposition(int64_t axis, int64_t rank);
 
 NodePtr SumGrad(Emitter *ib, const NodePtr &x, const NodePtr &axis, const NodePtr &dout, bool keep_dims = false,
                 bool skip_mode = false);
+NodePtr VarGrad(BpropBuilder *ib, const NodePtr &x, const NodePtr &axis_node, const NodePtr &dout,
+                const NodePtr &correction, const NodePtr &keepdim);
 NodePtrList GetUnsqueezeTensor(Emitter *ib, const NodePtr &input, const NodePtr &axis, bool keep_dims,
                                const NodePtrList &outputs);
 NodePtr LogSumExpGrad(Emitter *ib, const NodePtr &input, const NodePtr &dim, bool keepdim, const NodePtr &out,
