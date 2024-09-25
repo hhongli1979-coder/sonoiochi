@@ -29,7 +29,7 @@ class ControlOneIfOneAddnOneAddn(Cell):
         return out
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_ctrl_if_addn_addn_true():
     """
     Feature: PIJit
@@ -58,7 +58,7 @@ def test_ctrl_if_addn_addn_true():
     match_array(ps_grad[3], pi_grad[3])
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_ctrl_if_addn_addn_false():
     """
     Feature: PIJit
@@ -101,7 +101,7 @@ class ControlOneIfOneAddnOneAddnOneAddn(Cell):
         return out_me
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_ctrl_if_addn_addn_addn_true():
     """
     Feature: PIJit
@@ -130,7 +130,7 @@ def test_ctrl_if_addn_addn_addn_true():
     match_array(ps_grad[3], pi_grad[3])
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_ctrl_if_addn_addn_addn_false():
     """
     Feature: PIJit

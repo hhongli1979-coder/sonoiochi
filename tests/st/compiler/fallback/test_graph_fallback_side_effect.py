@@ -66,7 +66,7 @@ def test_fallback_side_effect_assign():
     assert output[1].asnumpy() == 30
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_fallback_side_effect_dict():
     """
     Feature: Fallback runtime side effect.
@@ -127,7 +127,7 @@ def test_fallback_side_effect_dict_2():
     assert out[1] == {'a': 1, 'b': 4, 'c': 3, 'd': 22}
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_fallback_side_effect_nested_net():
     """
     Feature: Fallback runtime side effect.
@@ -219,7 +219,7 @@ def test_fallback_side_effect_asnumpy():
     assert out == 512
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_fallback_side_effect_assign_1():
     """
     Feature: Fallback runtime side effect.
@@ -244,7 +244,7 @@ def test_fallback_side_effect_assign_1():
     assert out[1] == 20
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_fallback_side_effect_assign_2():
     """
     Feature: Fallback runtime side effect.

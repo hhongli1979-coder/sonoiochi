@@ -20,7 +20,7 @@ from tests.mark_utils import arg_mark
 ms.set_context(mode=ms.GRAPH_MODE)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_arithmetic_operator():
     """
     Feature: MSAdapter
@@ -76,7 +76,7 @@ def test_arithmetic_operator():
     check_output_type(pow_fn)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_binary_operator():
     """
     Feature: MSAdapter
@@ -140,7 +140,7 @@ def test_binary_operator():
     check_output_type(bitwise_xor_fn)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_unary_operator():
     """
     Feature: MSAdapter
@@ -163,7 +163,7 @@ def test_unary_operator():
     assert isinstance(negative_fn(adapter_x), adapter.Tensor)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_logical_operator():
     """
     Feature: MSAdapter
@@ -196,7 +196,7 @@ def test_logical_operator():
     assert isinstance(logical_not_fn(adapter_x), adapter.Tensor)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_contain_operator():
     """
     Feature: MSAdapter
@@ -223,7 +223,7 @@ def test_contain_operator():
     assert isinstance(not_in_fn(adapter_x, adapter_y, adapter_z), adapter.Tensor)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_matmul():
     """
     Feature: MSAdapter
@@ -242,7 +242,7 @@ def test_matmul():
     assert isinstance(func(adapter_x, adapter_y), adapter.Tensor)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_getitem():
     """
     Feature: MSAdapter
@@ -271,7 +271,7 @@ def test_getitem():
     assert isinstance(getitem_slice_fn(adapter_x), adapter.Tensor)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_setitem():
     """
     Feature: MSAdapter

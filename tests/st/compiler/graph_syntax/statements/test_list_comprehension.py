@@ -45,7 +45,7 @@ def test_list_comprehension_with_variable_tensor():
     assert res[2] == 4
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_list_comprehension_with_variable_dict():
     """
     Feature: Graph isinstance.
@@ -191,7 +191,7 @@ def test_list_comprehension_with_variable_input_and_condition_3():
     assert "Cannot join the return values of different branches" in str(raise_info.value)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_list_comprehension_with_iterator_input():
     """
     Feature: Graph syntax list comp.
@@ -211,7 +211,7 @@ def test_list_comprehension_with_iterator_input():
 
 
 @pytest.mark.skip(reason="AbstractAny cause dynamic length list exist")
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_list_comprehension_with_iterator_input_2():
     """
     Feature: Graph syntax list comp.

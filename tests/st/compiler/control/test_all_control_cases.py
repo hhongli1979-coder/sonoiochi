@@ -19,7 +19,7 @@ from mindspore import context
 from tests.mark_utils import arg_mark
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_level0_ascend_cases():
     """
     Feature: control flow.
@@ -31,7 +31,7 @@ def test_level0_ascend_cases():
     case_register.check_and_run("Ascend", 0)
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_level0_gpu_cases():
     """
     Feature: control flow.
@@ -42,7 +42,7 @@ def test_level0_gpu_cases():
     case_register.check_and_run(f"GPU", 0)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_level0_cpu_cases():
     """
     Feature: control flow.

@@ -474,7 +474,7 @@ def test_list_inplace_pop_2():
     assert id(out[1]) == id(global_list_for_pop_2)
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_list_inplace_pop_3():
     """
     Feature: list pop.
@@ -662,7 +662,7 @@ def test_list_inplace_insert_local_list():
 
 
 @pytest.mark.skip(reason="When index input is variable, insert will run dynamic shape ListInsert operator.")
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_list_inplace_insert_local_list_2():
     """
     Feature: list extend.
@@ -893,7 +893,7 @@ def test_list_in_joined_str_4():
 
 
 @pytest.mark.skip(reason="PyExecute handle list user data failed.")
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_list_in_joined_str_5():
     """
     Feature: dynamic length list do not run inplace operation.
@@ -911,7 +911,7 @@ def test_list_in_joined_str_5():
            in str(raise_info.value)
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_list_inplace_with_graph_input():
     """
     Feature: Enable list used as graph input do inplace operation.
@@ -1013,7 +1013,7 @@ def test_list_inplace_with_graph_input_6():
     assert x == ([4, 3, 2, 1], 2, 3)
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_list_inplace_with_attribute():
     """
     Feature: Enable list used as graph input do inplace operation.
@@ -1082,7 +1082,7 @@ def test_list_inplace_with_attribute_3():
 
 
 @pytest.mark.skip(reason="SetItem with AbstractAny input can not convert to pyexecute")
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_list_inplace_with_attribute_4():
     """
     Feature: Enable list used as graph input do inplace operation.
@@ -1105,7 +1105,7 @@ def test_list_inplace_with_attribute_4():
     assert id(x[0]) == id(ret)
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_list_inplace_with_attribute_of_jit_class():
     """
     Feature: Enable list used as graph input do inplace operation.
@@ -1188,7 +1188,7 @@ def test_list_inplace_with_attribute_of_jit_class_3():
     assert id(x) == id(ret)
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_list_inplace_with_attribute_of_jit_class_4():
     """
     Feature: Enable list used as graph input do inplace operation.
@@ -1213,7 +1213,7 @@ def test_list_inplace_with_attribute_of_jit_class_4():
 
 
 @pytest.mark.skip(reason="The pop operation is not converted to inplace operation")
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_list_inplace_with_attribute_of_jit_class_5():
     """
     Feature: Enable list used as graph input do inplace operation.
@@ -1237,7 +1237,7 @@ def test_list_inplace_with_attribute_of_jit_class_5():
     assert id(ret2) == id(x)
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_list_inplace_with_stub_tensor():
     """
     Feature: Enable list used as graph input do inplace operation.
@@ -1262,7 +1262,7 @@ def test_list_inplace_with_stub_tensor():
     context.set_context(mode=context.GRAPH_MODE)
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_list_inplace_with_any_input():
     """
     Feature: Enable list used as graph input do inplace operation.
@@ -1280,7 +1280,7 @@ def test_list_inplace_with_any_input():
     assert ret == [[2], [3], [4], 2]
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_list_inplace_with_any_input_2():
     """
     Feature: Enable list used as graph input do inplace operation.
@@ -1305,7 +1305,7 @@ def test_list_inplace_with_any_input_2():
 empty_global_list_1 = []
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_list_inplace_with_empty_list():
     """
     Feature: Enable list used as graph input do inplace operation.
@@ -1324,7 +1324,7 @@ def test_list_inplace_with_empty_list():
 empty_global_list_2 = []
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_list_inplace_with_empty_list_2():
     """
     Feature: Enable list used as graph input do inplace operation.
@@ -1344,7 +1344,7 @@ def test_list_inplace_with_empty_list_2():
 empty_global_list_3 = []
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_list_inplace_with_empty_list_3():
     """
     Feature: Enable list used as graph input do inplace operation.
@@ -1392,7 +1392,7 @@ def test_list_inplace_with_same_value_list():
     assert id(ret2) == id(z)
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_list_inplace_mixed():
     """
     Feature: Enable list used as graph input do inplace operation.
@@ -1420,7 +1420,7 @@ def test_list_inplace_mixed():
         assert out[i] == exp[i]
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_list_inplace_with_attribute_get_twice():
     """
     Feature: Enable list used as graph input do inplace operation.
@@ -1448,7 +1448,7 @@ def test_list_inplace_with_attribute_get_twice():
     assert output == 11
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_deque_list_cycle():
     """
     Feature: support list deque operation, the graph is correct and does not form cycle.

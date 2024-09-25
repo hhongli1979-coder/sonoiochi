@@ -24,7 +24,7 @@ from tests.mark_utils import arg_mark
 context.set_context(mode=context.GRAPH_MODE)
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_kwargs_has_side_effect():
     """
     Feature: Support kwargs has side effect.
@@ -55,7 +55,7 @@ def test_kwargs_has_side_effect():
 
 
 @pytest.mark.skip("the key in kwargs is any")
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_kwargs_key_value_both_is_custom_class_attr():
     """
     Feature: Support the kwargs is any.
@@ -88,7 +88,7 @@ def test_kwargs_key_value_both_is_custom_class_attr():
     assert output == 6
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_useless_kwargs():
     """
     Feature: Support the kwargs is not used in function.
@@ -109,7 +109,7 @@ def test_useless_kwargs():
     assert np.allclose(res.asnumpy(), np.array([1, 4]))
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_use_partial_kwargs():
     """
     Feature: Support Not all key-value parameters are fully utilized in the iinput function.

@@ -11,7 +11,7 @@ def skip_if_python_version_too_high():
     if sys.version_info >= (3, 11):  
         pytest.skip("Skipping tests on Python 3.11 and higher.") 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_p_cos_input_64x3125():
     '''
     Description: cos算子测试，inputa_shape=(64, 3125)
@@ -24,7 +24,7 @@ def test_p_cos_input_64x3125():
     fact.forward_cmp()
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_p_cos_input_shape():
     '''
     Description: cos算子测试，inputa_shape=1D--->6D
@@ -49,7 +49,7 @@ def test_p_cos_input_shape():
     fact.forward_cmp()
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_p_cos_input_shape_6d():
     '''
     Description: cos算子测试，inputa_shape 6D
@@ -62,7 +62,7 @@ def test_p_cos_input_shape_6d():
     fact.forward_cmp()
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_dynamic_shape_p_cos_input_float32():
     '''
     Description: Cos算子正反向dynamic shape测试,input_shape=(3, 5, 8, 10, 5), dtype=np.float32
@@ -75,7 +75,7 @@ def test_dynamic_shape_p_cos_input_float32():
     fact.forward_dynamic_shape_cmp()
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_dynamic_shape_p_cos_input_float16():
     '''
     Description: Cos算子正反向dynamic shape测试,input_shape=(3, 4, 5), dtype=np.float16
@@ -88,7 +88,7 @@ def test_dynamic_shape_p_cos_input_float16():
     fact.forward_dynamic_shape_cmp()
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_dynamic_shape_p_cos_float32():
     '''
     Description: test cos with dynamic shape input, dtype=float32
@@ -102,7 +102,7 @@ def test_dynamic_shape_p_cos_float32():
     fact.forward_cmp()
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_dynamic_shape_p_cos_float16():
     '''
     Description: test cos with dynamic shape input, dtype=float16

@@ -15,7 +15,7 @@ def skip_if_python_version_too_high():
 
 @arg_mark(
     plat_marks=["cpu_linux"],
-    level_mark="level0",
+    level_mark="level1",
     card_mark="onecard",
     essential_mark="essential",
 )

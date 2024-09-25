@@ -164,7 +164,7 @@ class Ms_Cell_Change_Shape(nn.Cell):
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_lenet_train_hook_function_print_and_save_grad():
@@ -188,7 +188,7 @@ def test_pynative_lenet_train_hook_function_print_and_save_grad():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_custom_bprop_and_Cell_MulAdd():
@@ -201,7 +201,7 @@ def test_pynative_custom_bprop_and_Cell_MulAdd():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_custom_bprop_and_cell_ms_cell_change_shape():
@@ -221,7 +221,7 @@ def test_pynative_custom_bprop_and_cell_ms_cell_change_shape():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_pynative_custom_bprop_and_Cell_Ms_Cell():
@@ -319,7 +319,7 @@ class LeNet(nn.Cell):
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_hook():

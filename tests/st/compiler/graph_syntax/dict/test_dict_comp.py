@@ -77,7 +77,7 @@ def test_dictcomp_with_multiple_generator():
         ex.value)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_dictcomp_with_pyexecute_input():
     """
     Feature: dict comp.
@@ -94,7 +94,7 @@ def test_dictcomp_with_pyexecute_input():
     assert out == {'a': 5, 'b': 7, 'c': 3, 'd': 6}
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_list_comprehension_with_iterator_input():
     """
     Feature: Graph syntax list comp.

@@ -209,7 +209,7 @@ def test_none_is_default_value_of_parameter():
 
 
 @pytest.mark.skip(reason="print pyexecute list will change the print format")
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_none_is_default_value_of_parameter_2():
     """
     Feature: Support None.
@@ -618,7 +618,7 @@ def test_none_is_return_raise():
         assert out == data
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_raise_none_with_variable_control_flow3():
     """
     Feature: graph raise none by JIT Fallback.
@@ -659,7 +659,7 @@ def test_raise_none_with_variable_control_flow3():
     assert "ddddd, [" in str(control.value)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_none_in_value_list_tuple_dict():
     """
     Feature: Support None.
@@ -674,7 +674,7 @@ def test_none_in_value_list_tuple_dict():
     assert out == [1, "a", None, [1, "a", None], {"y": 1, "u": None}]
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_none_in_nest_tuple():
     """
     Feature: Support None.
@@ -756,7 +756,7 @@ def test_parser_fallback_none_control_flow_is_not():
     assert res == 11
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_return_tuple_none_control_flow():
     """
     Feature: Support None.
@@ -774,7 +774,7 @@ def test_return_tuple_none_control_flow():
     assert out == (None, 10, {"1": 10})
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_none_in_nest_tuple_list_control_flow():
     """
     Feature: Support None.
@@ -792,7 +792,7 @@ def test_none_in_nest_tuple_list_control_flow():
     assert out == (None, (None, [x, None]))
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_grad_with_return_none():
     """
     Feature: Support None.
@@ -808,7 +808,7 @@ def test_grad_with_return_none():
     assert out == Tensor([0])
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_grad_with_return_none_2():
     """
     Feature: Support None.

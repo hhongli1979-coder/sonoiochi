@@ -16,7 +16,7 @@ def skip_if_python_version_too_high():
 
 @arg_mark(
     plat_marks=["cpu_linux"],
-    level_mark="level0",
+    level_mark="level1",
     card_mark="onecard",
     essential_mark="essential",
 )
@@ -41,7 +41,7 @@ def test_except_case_1():
 
 @arg_mark(
     plat_marks=["cpu_linux"],
-    level_mark="level0",
+    level_mark="level1",
     card_mark="onecard",
     essential_mark="essential",
 )
@@ -72,7 +72,7 @@ def test_except_case_2():
 
 @arg_mark(
     plat_marks=["cpu_linux"],
-    level_mark="level0",
+    level_mark="level1",
     card_mark="onecard",
     essential_mark="essential",
 )
@@ -103,7 +103,7 @@ def test_except_case_3():
 
 @arg_mark(
     plat_marks=["cpu_linux"],
-    level_mark="level0",
+    level_mark="level1",
     card_mark="onecard",
     essential_mark="essential",
 )
@@ -139,7 +139,7 @@ def test_except_case_4():
 
 @arg_mark(
     plat_marks=["cpu_linux"],
-    level_mark="level0",
+    level_mark="level1",
     card_mark="onecard",
     essential_mark="essential",
 )
@@ -176,7 +176,7 @@ def test_except_case_5():
 
 @arg_mark(
     plat_marks=["cpu_linux"],
-    level_mark="level0",
+    level_mark="level1",
     card_mark="onecard",
     essential_mark="essential",
 )
@@ -320,7 +320,7 @@ def test_except_case_10():
 
 @arg_mark(
     plat_marks=["cpu_linux"],
-    level_mark="level0",
+    level_mark="level1",
     card_mark="onecard",
     essential_mark="essential",
 )
@@ -357,7 +357,7 @@ def test_except_case_11():
 
 @arg_mark(
     plat_marks=["cpu_linux"],
-    level_mark="level0",
+    level_mark="level1",
     card_mark="onecard",
     essential_mark="essential",
 )
@@ -384,7 +384,7 @@ def test_except_case_12():
 
 @arg_mark(
     plat_marks=["cpu_linux"],
-    level_mark="level0",
+    level_mark="level1",
     card_mark="onecard",
     essential_mark="essential",
 )
@@ -417,7 +417,7 @@ def test_except_case_13():
 
 @arg_mark(
     plat_marks=["cpu_linux"],
-    level_mark="level0",
+    level_mark="level1",
     card_mark="onecard",
     essential_mark="essential",
 )
@@ -454,7 +454,7 @@ def test_except_case_14():
 
 @arg_mark(
     plat_marks=["cpu_linux"],
-    level_mark="level0",
+    level_mark="level1",
     card_mark="onecard",
     essential_mark="essential",
 )

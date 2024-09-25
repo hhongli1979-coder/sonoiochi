@@ -25,7 +25,7 @@ from tests.mark_utils import arg_mark
 ms.set_context(mode=ms.GRAPH_MODE)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_tensor_attr():
     """
     Feature: MSAdapter
@@ -40,7 +40,7 @@ def test_tensor_attr():
     assert func(x) == 10
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_tensor_method():
     """
     Feature: MSAdapter
@@ -55,7 +55,7 @@ def test_tensor_method():
     assert func(x) == 20
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_parameter_attr():
     """
     Feature: MSAdapter
@@ -70,7 +70,7 @@ def test_parameter_attr():
     assert func(x) == 10
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_parameter_method():
     """
     Feature: MSAdapter
@@ -85,7 +85,7 @@ def test_parameter_method():
     assert func(x) == 20
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_tensor_convert_type():
     """
     Feature: MSAdapter
@@ -110,7 +110,7 @@ def test_tensor_convert_type():
     assert out[2] == (3, 3, 3, 3)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 @pytest.mark.skip("skip testcase")
 def test_convert_to_ms_tensor():
     """
@@ -125,7 +125,7 @@ def test_convert_to_ms_tensor():
     out = func(Tensor([1, 2, 3]))
     assert type(out) is ms.Tensor
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_tensor_isinstance():
     """
     Feature: MSAdapter
@@ -146,7 +146,7 @@ def test_tensor_isinstance():
     assert out[0] and not out[1] and out[2]
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_parameter_isinstance():
     """
     Feature: MSAdapter
@@ -166,7 +166,7 @@ def test_parameter_isinstance():
     assert not out[0] and out[1] and out[2]
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_tensor_create_instance():
     """
     Feature: MSAdapter
@@ -180,7 +180,7 @@ def test_tensor_create_instance():
     out = func()
     assert out == 1
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_adapter_tensor_size():
     """
     Feature: MSAdapter
@@ -196,7 +196,7 @@ def test_adapter_tensor_size():
     assert out == (4,)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_adapter_tensor_size_2():
     """
     Feature: MSAdapter
@@ -223,7 +223,7 @@ def test_adapter_tensor_size_2():
     assert out_size == (3,)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_tensor_create_instance_2():
     """
     Feature: MSAdapter

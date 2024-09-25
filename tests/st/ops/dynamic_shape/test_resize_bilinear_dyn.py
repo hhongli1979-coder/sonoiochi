@@ -56,7 +56,7 @@ def case_input_dyn(mode, device_target, dtype="float32"):
     assert np.allclose(output.asnumpy(), expected, 1e-3, 1e-3)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_resize_bilinear_ascend():
     """
     Feature: Test resize_bilinear on ascend.

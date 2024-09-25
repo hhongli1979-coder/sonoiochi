@@ -1235,7 +1235,7 @@ class MatMulNet(nn.Cell):
         return out
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_grad_varargs_single_call():
     """
     Features: Support varargs for forward graph.
@@ -1260,7 +1260,7 @@ def test_grad_varargs_single_call():
     assert np.allclose(output.asnumpy(), expect)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_grad_varargs_single_call_need_unpack():
     """
     Features: Support varargs for forward graph.
@@ -1285,7 +1285,7 @@ def test_grad_varargs_single_call_need_unpack():
     assert np.allclose(output.asnumpy(), expect)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_grad_varargs_grad_inited():
     """
     Features: Support varargs for forward graph.
@@ -1308,7 +1308,7 @@ def test_grad_varargs_grad_inited():
     assert np.allclose(output.asnumpy(), expect)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_grad_varargs_double_call():
     """
     Features: Support varargs for forward graph.
@@ -1337,7 +1337,7 @@ def test_grad_varargs_double_call():
 
 
 @pytest.mark.skip(reason="Func grad node not match GradOperation")
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_func_grad_varargs_single_call():
     """
     Features: Support varargs for forward graph.
@@ -1361,7 +1361,7 @@ def test_func_grad_varargs_single_call():
     assert np.allclose(output.asnumpy(), expect)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_grad_real_inputs_complex_outputs():
     """
     Features: Support automatic differentiation for complex number.
@@ -1393,7 +1393,7 @@ def test_grad_real_inputs_complex_outputs():
     assert np.allclose(output.asnumpy(), expect)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_grad_complex_inputs_complex_outputs():
     """
     Features: Support automatic differentiation for complex number.

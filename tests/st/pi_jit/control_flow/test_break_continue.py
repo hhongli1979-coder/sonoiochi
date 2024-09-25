@@ -30,7 +30,7 @@ class Grad(nn.Cell):
         return grads
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_while_true_break():
     """
     Feature: PIJit
@@ -67,7 +67,7 @@ def test_while_true_break():
     assert expect == grad_out
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_control_while_concatenation_10_layer():
     """
     TEST_SUMMARY:
@@ -101,7 +101,7 @@ def test_control_while_concatenation_10_layer():
     match_array(ps_net(x, y, z), pi_net(x, y, z))
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_control_while_break():
     """
     TEST_SUMMARY:
@@ -133,7 +133,7 @@ def test_control_while_break():
     match_array(ps_net(x, y, z), pi_net(x, y, z))
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_control_while_nested_break():
     """
     TEST_SUMMARY:
@@ -169,7 +169,7 @@ def test_control_while_nested_break():
     match_array(ps_net(x, y, z), pi_net(x, y, z))
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_control_while_alone():
     """
     TEST_SUMMARY:
@@ -202,7 +202,7 @@ def test_control_while_alone():
     match_array(ps_net(x, y, z), pi_net(x, y, z))
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_control_while_if_single_break_in_true():
     """
     TEST_SUMMARY:
@@ -236,7 +236,7 @@ def test_control_while_if_single_break_in_true():
     match_array(ps_net(x, y, z), pi_net(x, y, z))
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_control_while_if_single_break_in_false():
     """
     TEST_SUMMARY:
@@ -273,7 +273,7 @@ def test_control_while_if_single_break_in_false():
     match_array(ps_net(x, y, z), pi_net(x, y, z))
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_control_while_multi_if_break_nested_if_001():
     """
     TEST_SUMMARY:
@@ -316,7 +316,7 @@ def test_control_while_multi_if_break_nested_if_001():
     match_array(ps_net(x, y, z), pi_net(x, y, z))
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_control_while_multi_if_break_nested_if_002():
     """
     TEST_SUMMARY:
@@ -365,7 +365,7 @@ def test_control_while_multi_if_break_nested_if_002():
     match_array(ps_net(x, y, z), pi_net(x, y, z))
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_control_while_multi_if_break_concatenation_if():
     """
     TEST_SUMMARY:
@@ -411,7 +411,7 @@ def test_control_while_multi_if_break_concatenation_if():
     match_array(ps_net(x, y, z), pi_net(x, y, z))
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_control_multi_while_nested_if_break_001():
     """
     TEST_SUMMARY:
@@ -448,7 +448,7 @@ def test_control_multi_while_nested_if_break_001():
     match_array(ps_net(x, y, z), pi_net(x, y, z))
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_control_multi_while_nested_if_break_002():
     """
     TEST_SUMMARY:
@@ -486,7 +486,7 @@ def test_control_multi_while_nested_if_break_002():
     match_array(ps_net(x, y, z), pi_net(x, y, z))
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_control_multi_while_nested_if_break_003():
     """
     TEST_SUMMARY:
@@ -524,7 +524,7 @@ def test_control_multi_while_nested_if_break_003():
     match_array(ps_net(x, y, z), pi_net(x, y, z))
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_control_multi_while_concatenation_if_break():
     """
     TEST_SUMMARY:
@@ -567,7 +567,7 @@ def test_control_multi_while_concatenation_if_break():
     match_array(ps_net(x, y, z), pi_net(x, y, z))
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_control_for_if_break_in_true():
     """
     TEST_SUMMARY:
@@ -604,7 +604,7 @@ def test_control_for_if_break_in_true():
     match_array(ps_net(x, y, z), pi_net(x, y, z))
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_control_for_if_break_in_false():
     """
     TEST_SUMMARY:
@@ -640,7 +640,7 @@ def test_control_for_if_break_in_false():
     match_array(ps_net(x, y, z), pi_net(x, y, z))
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_control_for_multi_if_break_nested_001():
     """
     TEST_SUMMARY:

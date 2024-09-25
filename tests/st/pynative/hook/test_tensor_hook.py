@@ -48,7 +48,7 @@ def net(x, y):
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_tensor_backward_hook_with_op_output():
@@ -75,7 +75,7 @@ def net_op_output_multi(x, y):
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_tensor_backward_hook_with_op_output_register_multi():
@@ -97,7 +97,7 @@ def hook_test_input(x):
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_tensor_backward_hook_with_net_input():
@@ -114,7 +114,7 @@ def test_tensor_backward_hook_with_net_input():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_tensor_backward_hook_with_net_input_register_multi():
@@ -157,7 +157,7 @@ class Net(nn.Cell):
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_tensor_backward_hook_with_weight():
@@ -182,7 +182,7 @@ def test_tensor_backward_hook_with_weight():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_tensor_backward_hook_with_weight_register_multi():
@@ -231,7 +231,7 @@ class NetRemove(nn.Cell):
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_tensor_backward_hook_handle_remove():
@@ -257,7 +257,7 @@ def test_tensor_backward_hook_handle_remove():
 
 
 @arg_mark(plat_marks=['platform_gpu'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='allcards',
           essential_mark='essential')
 def test_tensor_hook_with_reduce_scatter():
@@ -295,7 +295,7 @@ class NetWithParameterNotInGrad(nn.Cell):
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_tensor_backward_hook_with_weight_not_in_grad():

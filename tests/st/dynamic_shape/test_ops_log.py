@@ -74,7 +74,7 @@ def test_op_log_cpu():
     op_log_backward_testcase()
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_op_log_gpu():
     """
     Feature: Log gpu kernel
@@ -86,7 +86,7 @@ def test_op_log_gpu():
     op_log_backward_testcase()
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 @test_utils.run_test_with_On
 def test_op_log_ascend():
     """

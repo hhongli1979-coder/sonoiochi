@@ -38,7 +38,7 @@ def helper(net_type, inputs_dyn, inputs):
         assert all(np.allclose(e.asnumpy(), o.asnumpy(), 1e-4, 1e-4) for e, o in zip(expect, output))
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_reshape():
     """
     Feature: KernelPacket
@@ -65,7 +65,7 @@ def test_reshape():
     helper(ReshapeNet, (x_dyn, y_dyn), (x, y))
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_reducesum():
     """
     Feature: KernelPacket
@@ -89,7 +89,7 @@ def test_reducesum():
     helper(ReduceSumNet, (x_dyn,), (x,))
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('data_type', [ms.float16, ms.float32])
 def test_fuse_host_ops(data_type):
     """
@@ -138,7 +138,7 @@ def test_stridedslice():
     helper(SdNet, (x_dyn,), (input_x,))
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_matmul_only_shape():
     """
     Feature: KernelPacket
@@ -169,7 +169,7 @@ class GradNet(nn.Cell):
         return self.grad(self.net)(*inputs)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_concat_grad():
     """
     Feature: KernelPacket
