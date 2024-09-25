@@ -485,6 +485,7 @@ bool AbstractDynamicMemPool::DoFreeTensorMem(const DeviceMemPtr &device_addr) {
   if (MS_LIKELY(it != addr_mem_buf_allocators_.end())) {
     auto allocator = it->second.second;
     auto mem_buf = it->second.first;
+    MS_LOG(INFO) << "Try to free mem buf : " << mem_buf->ToJson();
     auto free_size = mem_buf->size_;
     if (MS_LIKELY(allocator->Free(mem_buf))) {
       mem_stat_.used_size_ -= free_size;
@@ -704,7 +705,14 @@ bool AbstractDynamicMemPool::WaitEvent(int64_t task_id_on_stream, uint32_t user_
     mem_buf->WaitEvent(task_id_on_stream, user_stream_id);
     // Remove event and try to free memory.
     if (mem_buf->IsEventNotUsed()) {
-      (void)iter->second.erase(mem_buf);
+      auto remove_count = iter->second.erase(mem_buf);
+      MS_LOG(INFO) << "mem buf is event not used, try to remove count : " << remove_count;
+      if (remove_count == 0) {
+        for (auto mem_buf : iter->second) {
+          MS_LOG(INFO) << "Dump : " << mem_buf->ToJson();
+        }
+      }
+
       mem_stat_.used_by_event_size_ -= mem_buf->size_;
       if (mem_buf->status_ == DynamicMemBufStatus::kMemBufUsedByEvent) {
         (void)DoFreeTensorMem(mem_buf->addr_);

@@ -95,7 +95,8 @@ bool EventBase::RecordEvent(int64_t task_id_on_stream, uint32_t user_stream_id, 
   if (events_ == nullptr) {
     events_ = std::make_shared<std::unordered_map<uint32_t, std::shared_ptr<std::list<TaskIdOnStreamEvent>>>>();
   }
-  MS_LOG(INFO) << "Record event for : " << this << ", events_ ptr : " << events_.get();
+  MS_LOG(INFO) << "Record event for : " << this << ", events_ ptr : " << events_.get()
+               << ", task id on stream : " << task_id_on_stream << ", user stream id : " << user_stream_id;
   std::shared_ptr<std::list<TaskIdOnStreamEvent>> event_list = nullptr;
   auto iter = events_->find(user_stream_id);
   if (iter == events_->end()) {
@@ -106,6 +107,7 @@ bool EventBase::RecordEvent(int64_t task_id_on_stream, uint32_t user_stream_id, 
     MS_EXCEPTION_IF_NULL(event_list);
   }
   (void)event_list->emplace_back(task_id_on_stream, event);
+  MS_LOG(INFO) << "event_list emplace : " << task_id_on_stream;
   return true;
 }
 
