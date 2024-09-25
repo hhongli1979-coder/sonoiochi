@@ -51,7 +51,7 @@ def t_ext_backward_func(x):
 @pytest.mark.parametrize("mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_ops_t_ext_normal(mode):
     """
-    Feature: pyboost function.
+    Feature: pyboost function. 2d
     Description: test function t_ext forward and backward.
     Expectation: expect correct result.
     """
@@ -59,13 +59,59 @@ def test_ops_t_ext_normal(mode):
     if mode == ms.GRAPH_MODE:
         ms.context.set_context(jit_level='O0')
     x = generate_random_input((3, 4), np.float32)
+
     output = t_ext_forward_func(ms.Tensor(x))
     expect = generate_expect_forward_output(x)
     np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
 
-    x1 = generate_random_input((2, 3), np.float32)
-    output = t_ext_backward_func(ms.Tensor(x1))
-    expect = generate_expect_backward_output(x1)
+    output = t_ext_backward_func(ms.Tensor(x))
+    expect = generate_expect_backward_output(x)
+    np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
+
+
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
+          card_mark='onecard', essential_mark='unessential')
+@pytest.mark.parametrize("mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+def test_ops_t_ext_normal(mode):
+    """
+    Feature: pyboost function. 1d
+    Description: test function t_ext forward and backward.
+    Expectation: expect correct result.
+    """
+    ms.context.set_context(mode=mode)
+    if mode == ms.GRAPH_MODE:
+        ms.context.set_context(jit_level='O0')
+    x = generate_random_input((5, ), np.float32)
+
+    output = t_ext_forward_func(ms.Tensor(x))
+    expect = generate_expect_forward_output(x)
+    np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
+
+    output = t_ext_backward_func(ms.Tensor(x))
+    expect = generate_expect_backward_output(x)
+    np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
+
+
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
+          card_mark='onecard', essential_mark='unessential')
+@pytest.mark.parametrize("mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+def test_ops_t_ext_normal(mode):
+    """
+    Feature: pyboost function. 0d
+    Description: test function t_ext forward and backward.
+    Expectation: expect correct result.
+    """
+    ms.context.set_context(mode=mode)
+    if mode == ms.GRAPH_MODE:
+        ms.context.set_context(jit_level='O0')
+    x = Tensor(np.random.randn(), ms.float32)
+    
+    output = t_ext_forward_func(ms.Tensor(x))
+    expect = generate_expect_forward_output(x)
+    np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
+
+    output = t_ext_backward_func(ms.Tensor(x))
+    expect = generate_expect_backward_output(x)
     np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
 
 
