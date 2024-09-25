@@ -140,11 +140,11 @@ bool GeDeviceResManager::AllocateMemory(DeviceAddress *const &address, uint32_t 
   if (MS_UNLIKELY(stream_id == UINT32_MAX)) {
     stream_id = address->stream_id();
   }
-  
+
   void *device_ptr = nullptr;
   if (swap_manager_ != nullptr) {
-  // auto cost = GetClockTimeNs() - start;
-  // MS_LOG(INFO) << "TEST check parameter cost : " << cost / 1000.0 << " us.";
+    // auto cost = GetClockTimeNs() - start;
+    // MS_LOG(INFO) << "TEST check parameter cost : " << cost / 1000.0 << " us.";
     const auto kernel_tensor = address->kernel_tensor();
     const auto &hete_info = kernel_tensor == nullptr ? nullptr : kernel_tensor->heterogeneous_info();
     if (hete_info != nullptr) {
@@ -214,18 +214,21 @@ size_t GeDeviceResManager::GetMaxUsedMemorySize() const {
 
 void GeDeviceResManager::FreeMemory(DeviceAddress *const &address) const {
   MS_EXCEPTION_IF_NULL(address);
-  const auto &hete_info =
-    address->kernel_tensor() == nullptr ? nullptr : address->kernel_tensor()->heterogeneous_info();
-  if (hete_info != nullptr && swap_manager_ != nullptr) {
-    if (hete_info->host_ptr_ != nullptr) {
-      swap_manager_->FreeHostMemory(hete_info->host_ptr_);
-      hete_info->host_ptr_ = nullptr;
-    }
-    if (!hete_info->file_name_.empty()) {
-      swap_manager_->DeleteFile(hete_info->file_name_);
-      hete_info->file_name_ = "";
+  if (swap_manager_ != nullptr) {
+    const auto &hete_info =
+      address->kernel_tensor() == nullptr ? nullptr : address->kernel_tensor()->heterogeneous_info();
+    if (hete_info != nullptr) {
+      if (hete_info->host_ptr_ != nullptr) {
+        swap_manager_->FreeHostMemory(hete_info->host_ptr_);
+        hete_info->host_ptr_ = nullptr;
+      }
+      if (!hete_info->file_name_.empty()) {
+        swap_manager_->DeleteFile(hete_info->file_name_);
+        hete_info->file_name_ = "";
+      }
     }
   }
+
   if (address->GetPtr() != nullptr) {
     DeviceResManager::FreeMemory(address);
   }
