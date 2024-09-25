@@ -102,7 +102,7 @@ def test_ops_t_ext_normal2(mode):
     ms.context.set_context(mode=mode)
     if mode == ms.GRAPH_MODE:
         ms.context.set_context(jit_level='O0')
-    x = np.array(2).astype(np.float32)
+    x = ms.Tensor(np.random.randn(), np.float32)
     output = t_ext_forward_func(ms.Tensor(x))
     expect = generate_expect_forward_output(x)
     np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
@@ -135,6 +135,6 @@ def test_ops_t_ext_dynamic_shape1():
     Expectation: return the correct value.
     """
     x = generate_random_input((2, 3), np.float32)
-    y = ms.Tensor(np.array(6).astype(np.float32))
+    y = ms.Tensor(np.random.randn(), np.float32)
 
     TEST_OP(t_ext_forward_func, [[ms.Tensor(x)], [ms.Tensor(y)]], 't_ext', disable_mode=["GRAPH_MODE"])
