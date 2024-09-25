@@ -61,6 +61,31 @@ ValuePtr GetAttrFromCNodePrimitive(const AnfNodePtr &node, const std::string &at
   return attr;
 }
 
+void FindFirstNonReshapeAllToAllUser(const AnfNodePtr &node, bool &is_grad_) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto manager = node->func_graph()->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+
+  PrimitiveSet skip_prim_set = {prim::kPrimReshape, prim::kPrimStridedSlice, prim::kPrimStridedSliceGrad};
+  const auto &node_users = manager->node_users()[node];
+  for (const auto &user : node_users) {
+    auto current_user = user;
+    while (current_user.first) {
+      if (IsOneOfPrimitiveCNode(current_user.first, skip_prim_set)) {
+        if (IsPrimitiveCNode(current_user.first, prim::kPrimStridedSliceGrad)) {
+          is_grad_ = true;
+        }
+
+        current_user = manager->node_users()[current_user.first].empty()
+                         ? AnfNodeIndex()
+                         : manager->node_users()[current_user.first].front();
+      } else {
+        return;
+      }
+    }
+  }
+}
+
 AnfNodeIndex SkipNodes(AnfNodeIndex user, const FuncGraphManagerPtr &manager, const PrimitiveSet &skip_prim_set) {
   while (IsOneOfPrimitiveCNode(user.first, skip_prim_set)) {
     const auto &next_users = manager->node_users()[user.first];
@@ -665,12 +690,7 @@ AnfNodePtr AllToAllAllGatherBatchMatMulFusion::Run(const FuncGraphPtr &func_grap
   if (all_to_all_users.empty()) {
     return nullptr;
   }
-
-  auto all_to_all_first_user_node = all_to_all_users.front()->cast<CNodePtr>();
-  if (!IsPrimitiveCNode(all_to_all_first_user_node, prim::kPrimStridedSlice) &&
-      !IsPrimitiveCNode(all_to_all_first_user_node, prim::kPrimStridedSliceGrad)) {
-    return nullptr;
-  }
+  FindFirstNonReshapeAllToAllUser(node, is_grad_);
 
   // Get the original E, C, H, etc. values of the first input of AllTOAll before fusion
   InferInputDimByAllToAllCNode();
@@ -680,7 +700,7 @@ AnfNodePtr AllToAllAllGatherBatchMatMulFusion::Run(const FuncGraphPtr &func_grap
   //
   // 2- 如果all_to_all后面跟着StrideSliceGrad，则判断是否是AllToAll -> StrideSliceGrad ->Transpose -> AllGather ->
   // Transpose -> Reshape(with other_users) ->  BatchMatMul
-  if (IsPrimitiveCNode(all_to_all_first_user_node, prim::kPrimStridedSlice)) {
+  if (!is_grad_) {
     // 1.2 AllGather
     AnfNodeIndex allgather_user;
     AnfNodeIndexList alltoall_other_users;
@@ -767,8 +787,8 @@ AnfNodePtr AllToAllAllGatherBatchMatMulFusion::Run(const FuncGraphPtr &func_grap
     // The output of all_to_all is not saved after fusion, so it cannot be used by any other user except the all_gather
     // in the fusion operator.
     if (!GetExpectedUserAndOtherUserList(alltoall_cnode_, {prim::kPrimAllGather},
-                                         {prim::kPrimStridedSliceGrad, prim::kPrimTranspose}, false, &allgather_user,
-                                         &alltoall_other_users)) {
+                                         {prim::kPrimReshape, prim::kPrimStridedSliceGrad, prim::kPrimTranspose}, false,
+                                         &allgather_user, &alltoall_other_users)) {
       MS_LOG(DEBUG) << "Cannot find expect AllGather user";
       return nullptr;
     }
