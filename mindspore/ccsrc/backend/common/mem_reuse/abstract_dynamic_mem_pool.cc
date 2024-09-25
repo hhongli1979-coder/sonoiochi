@@ -696,9 +696,9 @@ bool AbstractDynamicMemPool::WaitEvent(int64_t task_id_on_stream, uint32_t user_
     return false;
   }
 
-  auto mem_bufs_ = iter->second;
+  auto mem_bufs = iter->second;
   MS_LOG(INFO) << "start wait event.";
-  for (const auto &mem_buf : mem_bufs_) {
+  for (const auto &mem_buf : mem_bufs) {
     MS_LOG(INFO) << "Wait event for : " << mem_buf;
     MS_LOG(INFO) << "mem buf details : " << mem_buf->ToJson() << ".";
     mem_buf->WaitEvent(task_id_on_stream, user_stream_id);
@@ -723,8 +723,8 @@ bool AbstractDynamicMemPool::WaitEvent(int64_t task_id_on_stream, uint32_t memor
     if (memory_stream != memory_stream_id) {
       continue;
     }
-    auto mem_bufs_ = stream_pair_mem_bufs_.second;
-    for (const auto &mem_buf : mem_bufs_) {
+    auto mem_bufs = stream_pair_mem_bufs_.second;
+    for (const auto &mem_buf : mem_bufs) {
       mem_buf->WaitEvent(task_id_on_stream, user_stream);
       // Remove event and try to free memory.
       if (mem_buf->IsEventNotUsed()) {
