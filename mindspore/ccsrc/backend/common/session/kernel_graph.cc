@@ -197,7 +197,7 @@ void KernelGraph::SetExecOrderByDefault() {
   builder.Build(this, &execution_order_, &node_output_edges_);
   execution_order_ = SortStartLabelAndEndGoto();
   if (common::GetEnv("KKK") == "1") {
-      MS_LOG(WARNING) << "try Insert " << tmp_node->fullname_with_scope() << " to first node of exec order."
+      MS_LOG(WARNING) << "try Insert to first node of exec order."
     CNodePtr tmp_node = nullptr;
     for (auto it = execution_order_.begin(); it < execution_order_.end(); it++) {
       if ((*it)->fullname_with_scope() == "Default/GraphKernel_Reciprocal_split-op0") {
