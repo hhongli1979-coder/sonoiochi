@@ -29,11 +29,11 @@ void TExtAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                   const std::vector<KernelTensor *> &outputs) {
   auto x_shape = inputs[kIndex0]->GetShape()->GetShapeVector();
   auto rank = x_shape.size();
-  dims_ = std::vector<int64_t>{};
+  dims_ = std::vector<int64_t>{0};
   if (rank == 2) {
-    dims_ = {1, 0};
-  } else {
-    dims_ = {0};
+    dims_ = std::vector<int64_t>{1, 0};
+  } else if (rank == 0){
+    dims_ = std::vector<int64_t>{};
   }
   GetWorkspaceForResize(inputs[kIndex0], dims_, outputs[kIndex0]);
 }
