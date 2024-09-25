@@ -700,6 +700,124 @@ static ShapeVector GetShapeFromTuple(const py::tuple &tuple) {
   }
   return shape;
 }
+
+// tensor cpython基类
+typedef  struct {
+  PyObject_HEAD
+  std::shared_ptr<Tensor> tensor; // 智能指针
+} PyTensor;
+
+
+// Python 方法：初始化
+static int TensorPy_init(Tensor* self, PyObject* args, PyObject *kwds) {
+  PyObject *input = NULL;
+  PyObject *dtype = NULL;
+  PyObject *shape = NULL;
+
+  static const char *kwlist[] = {"input", "dtype", "shape", nullptr};
+
+  // 解析参数，支持多种初始化方式
+  if (!PyArg_ParseTupleAndKeywords(args, kwds, "|OOO", const_cast<char **>(kwlist), &input, &dtype, &shape)) {
+      return -1; // 参数解析失败
+  }
+
+  // TypePtr *type_ptr = NULL;
+
+  // 处理 dtype
+  if (dtype != NULL) {
+      /* convert dtype to TypePtr */;
+  }
+
+  // 根据输入类型执行不同的构造逻辑
+  if (input == NULL) {
+      // 默认构造函数
+  } else if (PyObject_TypeCheck(input, &TensorPy_Type2)) {
+      // 处理 Tensor 类型的输入
+  } else if (PyList_Check(input) || PyTuple_Check(input)) {
+      // 处理 list 或 tuple 输入
+  } else if (PyFloat_Check(input) || PyLong_Check(input)) {
+      // 处理基本数据类型
+  } else if (shape != NULL && (PyList_Check(shape) || PyTuple_Check(shape))) {
+      // 处理 shape 输入
+  } else {
+      PyErr_SetString(PyExc_TypeError, "Invalid input type.");
+      return -1; // 错误处理
+  }
+
+  // 其他初始化逻辑...
+  // self->tensor = std::make_shared<Tensor>tensor;
+  return 0; // 成功
+}
+
+PyObject* Tensor_pynew(PyTypeObject* type, PyObject* args, PyObject* kwargs){
+  Tensor* self = (Tensor*)type->tp_alloc(type, 0);
+  return (PyObject*)self;
+}
+
+// 获取器
+static PyObject* PyTensor_get_init_flag(PyTensor* self, void*) {
+  return PyBool_FromLong(self->tensor->is_init() ? 1 : 0);
+}
+
+// 设置器
+static int PyTensor_set_init_flag(PyTensor* self, PyObject* value, void*) {
+  if (!PyBool_Check(value)) {
+    PyErr_SetString(PyExc_TypeError, "The init_flag property value must be a boolean.");
+    return -1;
+  }
+  self->tensor->set_init_flag(value == Py_True);
+  return 0;
+}
+
+// 定义属性
+static PyGetSetDef PyTensor_getseters[] = {
+  {"init_flag", (getter)PyTensor_get_init_flag, (setter)PyTensor_set_init_flag, "Initialization flag", NULL},
+  {NULL} // Sentinel
+};
+
+PyTypeObject PyTensor_Type = {
+    PyVarObject_HEAD_INIT(&PyType_Type, 0)
+    "Tensor",                                   /* tp_name */
+    sizeof(PyTensor),                           /* tp_basicsize */
+    0,                                          /* tp_itemsize */
+    0,                                          /* tp_dealloc */
+    0,                                          /* tp_vectorcall_offset */
+    0,                                          /* tp_getattr */
+    0,                                          /* tp_setattr */
+    0,                                          /* tp_as_async */
+    0,                                          /* tp_repr */
+    0,                                          /* tp_as_number */
+    0,                                          /* tp_as_sequence */
+    0,                                          /* tp_as_mapping */
+    0,                                          /* tp_hash */
+    0,                                          /* tp_call */
+    0,                                          /* tp_str */
+    0,                                          /* tp_getattro */
+    0,                                          /* tp_setattro */
+    0,                                          /* tp_as_buffer */
+    Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE |
+        Py_TPFLAGS_HEAPTYPE,                    /* tp_flags */
+    0,                                          /* tp_doc */
+    0,                                          /* tp_traverse */
+    0,                                          /* tp_clear */
+    0,                                          /* tp_richcompare */
+    0,                                          /* tp_weaklistoffset */
+    0,                                          /* tp_iter */
+    0,                                          /* tp_iternext */
+    0,                                          /* tp_methods */
+    0,                                          /* tp_members */
+    PyTensor_getseters,                         /* tp_getset */
+    0,                                          /* tp_base */
+    0,                                          /* tp_dict */
+    0,                                          /* tp_descr_get */
+    0,                                          /* tp_descr_set */
+    0,                                          /* tp_dictoffset */
+    TensorPy_init,                              /* tp_init */
+    0,                                          /* tp_alloc */
+    0,                                          /* tp_new */
+    0,                                          /* tp_free */
+};
+
 void RegMetaTensor(const py::module *m) {
   // Define python MetaTensor class.
   (void)py::class_<MetaTensor, std::shared_ptr<MetaTensor>>(*m, "MetaTensor")
