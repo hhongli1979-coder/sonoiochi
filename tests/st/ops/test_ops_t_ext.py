@@ -103,7 +103,7 @@ def test_ops_t_ext_normal2(mode):
     ms.context.set_context(mode=mode)
     if mode == ms.GRAPH_MODE:
         ms.context.set_context(jit_level='O0')
-    x = Tensor(8, np.float32)
+    x = Tensor(8, mstype.float32)
     output = t_ext_forward_func(ms.Tensor(x))
     expect = generate_expect_forward_output(x)
     np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
