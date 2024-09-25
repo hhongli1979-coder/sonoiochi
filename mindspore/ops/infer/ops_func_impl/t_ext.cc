@@ -76,4 +76,5 @@ TypePtrList TExtFuncImpl::InferType(const PrimitivePtr &primitive, const ValuePt
   return {input_type};
 }
 
+REGISTER_SIMPLE_INFER(kNameTExt, TExtFuncImpl)
 }  // namespace mindspore::ops
