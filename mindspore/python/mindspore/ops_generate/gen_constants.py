@@ -13,9 +13,6 @@
 # limitations under the License.
 # ============================================================================
 """
-Generate constants
-"""
-"""
 This module contains the constant strings used in generating ops files.
 
 Constants:
