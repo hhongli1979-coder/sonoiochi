@@ -22,6 +22,7 @@
 #include "utils/check_convert_utils.h"
 #include "mindspore/ops/op_def/op_name.h"
 #include "utils/convert_utils_base.h"
+#include "ops/ops_func_impl/simple_infer.h"
 
 namespace mindspore::ops {
 BaseShapePtr TExtFuncImpl::InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
