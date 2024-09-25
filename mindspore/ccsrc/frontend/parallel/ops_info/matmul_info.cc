@@ -1129,7 +1129,12 @@ std::shared_ptr<Strategies> BatchMatMulInfo::GenerateBatchStrategies() {
   return std::make_shared<Strategies>(strategy_v);
 }
 
-Status MatMulBase::SetCostUnderStrategy(const StrategyPtr &strategy) { return SetCostUnderStrategyBase(strategy); }
+Status MatMulBase::SetCostUnderStrategy(const StrategyPtr &strategy) {
+  if (CheckShardingPropagation() && enable_nd_tp_) {
+    MS_LOG(EXCEPTION) << "Currently, sharding propagation does not support NDTP.";
+  }
+  return SetCostUnderStrategyBase(strategy);
+}
 
 AnfNodePtr MatMul::GetInputOutputNodeForNDTP(const CNodePtr &cnode, const AnfNodePtr &matmul_actual_input_node,
                                              GenerateGraph *gen_g,
