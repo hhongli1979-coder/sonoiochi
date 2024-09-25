@@ -34,9 +34,15 @@
 namespace mindspore {
 namespace device {
 
-LockGuard::LockGuard(const Lock &lock) : lock_(const_cast<Lock *>(&lock)) { lock_->lock(); }
+LockGuard::LockGuard(const Lock &lock) : lock_(const_cast<Lock *>(&lock)) {
+  MS_LOG(INFO) << "lock for : " << lock_;
+  lock_->lock();
+}
 
-LockGuard::~LockGuard() { lock_->unlock(); }
+LockGuard::~LockGuard() { 
+  MS_LOG(INFO) << "unlock for : " << lock_;
+  lock_->unlock();
+}
 
 MemBuf::MemBuf(size_t size, void *addr, uint32_t stream_id, MemBlock *mem_block, MemBufStatus status)
     : prev_(nullptr),
