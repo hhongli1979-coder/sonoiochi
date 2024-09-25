@@ -39,7 +39,7 @@ LockGuard::LockGuard(const Lock &lock) : lock_(const_cast<Lock *>(&lock)) {
   lock_->lock();
 }
 
-LockGuard::~LockGuard() { 
+LockGuard::~LockGuard() {
   MS_LOG(INFO) << "unlock for : " << lock_;
   lock_->unlock();
 }
@@ -692,12 +692,15 @@ bool AbstractDynamicMemPool::WaitEvent(int64_t task_id_on_stream, uint32_t user_
   auto key = std::make_pair(user_stream_id, memory_stream_id);
   auto iter = stream_pair_mem_bufs_.find(key);
   if (iter == stream_pair_mem_bufs_.end()) {
+    MS_LOG(INFO) << "find key failed.";
     return false;
   }
 
   auto mem_bufs_ = iter->second;
+  MS_LOG(INFO) << "start wait event.";
   for (const auto &mem_buf : mem_bufs_) {
-    MS_LOG(INFO) << "Wait event for : " << mem_buf << ", details : " << mem_buf->ToJson() << ".";
+    MS_LOG(INFO) << "Wait event for : " << mem_buf;
+    MS_LOG(INFO) << "mem buf details : " << mem_buf->ToJson() << ".";
     mem_buf->WaitEvent(task_id_on_stream, user_stream_id);
     // Remove event and try to free memory.
     if (mem_buf->IsEventNotUsed()) {
