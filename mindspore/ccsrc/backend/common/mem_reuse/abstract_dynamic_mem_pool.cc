@@ -45,9 +45,11 @@ MemBuf::MemBuf(size_t size, void *addr, uint32_t stream_id, MemBlock *mem_block,
       addr_(addr),
       stream_id_(stream_id),
       mem_block_(mem_block),
-      status_(status) {}
+      status_(status) {
+  MS_LOG(INFO) << "MemBuf constructed : " << this << ", detail : " << ToJson();
+}
 
-MemBuf::~MemBuf() {}
+MemBuf::~MemBuf() { MS_LOG(INFO) << "MemBuf deconstructed : " << this << ", detail : " << ToJson(); }
 
 MemBufAllocator::~MemBufAllocator() {
   MS_LOG(INFO) << "MemBufAllocator[" << this << "] : " << BriefInfo() << " deconstruct.";
@@ -666,7 +668,7 @@ bool AbstractDynamicMemPool::RecordEvent(int64_t task_id_on_stream, uint32_t use
       if (mem_buf->IsEventNotUsed()) {
         mem_stat_.used_by_event_size_ += mem_buf->size_;
       }
-      MS_LOG(DEBUG) << "Record event for : " << mem_buf->ToJson() << ".";
+      MS_LOG(INFO) << "Record event for : " << mem_buf << ", details : " << mem_buf->ToJson() << ".";
       (void)mem_buf->RecordEvent(task_id_on_stream, user_stream_id, event);
       (void)stream_pair_mem_bufs_[std::make_pair(user_stream_id, memory_stream_id)].emplace(mem_buf);
     } else {
@@ -689,6 +691,7 @@ bool AbstractDynamicMemPool::WaitEvent(int64_t task_id_on_stream, uint32_t user_
 
   auto mem_bufs_ = iter->second;
   for (const auto &mem_buf : mem_bufs_) {
+    MS_LOG(INFO) << "Wait event for : " << mem_buf << ", details : " << mem_buf->ToJson() << ".";
     mem_buf->WaitEvent(task_id_on_stream, user_stream_id);
     // Remove event and try to free memory.
     if (mem_buf->IsEventNotUsed()) {

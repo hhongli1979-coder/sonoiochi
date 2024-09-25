@@ -18,6 +18,7 @@
 
 #include <numeric>
 #include <ostream>
+#include <string>
 
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "include/common/utils/utils.h"
@@ -29,13 +30,18 @@ namespace mindspore {
 namespace device {
 thread_local AllocatorDebugInfo DynamicMemAllocatorDebugInfo::debug_info_;
 
+static std::string UNKNOWN = "unknown";
+
 static const std::map<DynamicMemBufStatus, std::string> kBufStatusString = {
   {DynamicMemBufStatus::kMemBufIdle, "idle"},
   {DynamicMemBufStatus::kMemBufUsed, "used"},
   {DynamicMemBufStatus::kMemBufEagerFree, "eager_free"},
   {DynamicMemBufStatus::kMemBufUsedByEvent, "used_by_event"}};
 
-const std::string &DynamicMemBufStatusToString(DynamicMemBufStatus status) { return kBufStatusString.at(status); }
+const std::string &DynamicMemBufStatusToString(DynamicMemBufStatus status) {
+  if (kBufStatusString.count(status) > 0) return kBufStatusString.at(status);
+  return UNKNOWN;
+}
 
 static const std::map<AllocatorType, std::string> kAllocatorTypeString = {
   {AllocatorType::kWeight, "weight"},
@@ -47,7 +53,8 @@ static const std::map<AllocatorType, std::string> kAllocatorTypeString = {
 };
 
 const std::string &AllocatorTypeToString(AllocatorType allocator_type) {
-  return kAllocatorTypeString.at(allocator_type);
+  if (kAllocatorTypeString.count(allocator_type) > 0) return kAllocatorTypeString.at(allocator_type);
+  return UNKNOWN;
 }
 
 void DynamicMemBlock::update_border_addr(DeviceMemPtr left_addr, DeviceMemPtr right_addr) {
