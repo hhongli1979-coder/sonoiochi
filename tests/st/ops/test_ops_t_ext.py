@@ -113,6 +113,6 @@ def test_ops_t_ext_dynamic_shape1():
     Expectation: return the correct value.
     """
     x = generate_random_input((2, 3), np.float32)
-    y = ms.Tensor(np.random.randn(), np.float32)
+    y = ms.Tensor(np.random.randn(), mstype.float32)
 
     TEST_OP(t_ext_forward_func, [[ms.Tensor(x)], [ms.Tensor(y)]], 't_ext', disable_mode=["GRAPH_MODE"])
