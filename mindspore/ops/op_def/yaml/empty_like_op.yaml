@@ -1,0 +1,17 @@
+#operator empty_like
+empty_like:
+    args:
+        input:
+            dtype: tensor
+        dtype:
+            dtype: TypeId
+            arg_handler: dtype_to_type_id
+            default: None
+    returns:
+        y:
+            dtype: tensor
+    function:
+        disable: False
+    dispatch:
+        enable: True
+        Ascend: EmptyLikeAscend

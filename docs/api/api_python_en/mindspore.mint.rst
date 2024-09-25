@@ -22,6 +22,7 @@ Creation Operations
     :template: classtemplate.rst
 
     mindspore.mint.arange
+    mindspore.mint.empty_like
     mindspore.mint.eye
     mindspore.mint.full
     mindspore.mint.linspace
