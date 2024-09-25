@@ -21,6 +21,7 @@
 #include <functional>
 #include "utils/ms_utils.h"
 #include "ir/tensor.h"
+#include "utils/ms_utils.h"
 #include "transform/acl_ir/acl_helper.h"
 #include "plugin/device/ascend/hal/hardware/ascend_collective_comm/ascend_collective_comm_lib.h"
 #include "plugin/device/ascend/hal/hardware/ascend_collective_comm/dummy_ascend_collective_comm_lib.h"
