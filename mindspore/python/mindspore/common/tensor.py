@@ -2452,6 +2452,32 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             logger.warning(f"'non_blocking' == True has no effect")
         return tensor_operator_registry.get("copy_")(self, src)
 
+    def clone(self):
+        """
+        Returns a copy of self tensor.
+
+        Note:
+            The function is differentiable, and gradients will flow back directly from
+            the output of the function to self.
+
+        Returns:
+            Copied tensor.
+
+        Supported Platforms:
+            ``Ascend``
+
+        Examples:
+            >>> import numpy as np
+            >>> from mindspore import Tensor
+            >>> a = Tensor(np.ones((3,3)).astype("float32"))
+            >>> output = a.clone()
+            >>> print(output)
+            [[1. 1. 1.]
+            [1. 1. 1.]
+            [1. 1. 1.]]
+        """
+        return tensor_operator_registry.get("clone")(self)
+
     def max(self, axis=None, keepdims=False, *, initial=None, where=True, return_indices=False):
         """
         Return the maximum of a tensor or maximum along an axis.
