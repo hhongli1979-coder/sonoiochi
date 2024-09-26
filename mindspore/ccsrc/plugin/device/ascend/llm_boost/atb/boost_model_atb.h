@@ -49,6 +49,9 @@ class BACKEND_EXPORT BoostModelATB : public BoostBaseModel {
                      const std::vector<tensor::TensorPtr> &msVCacheTensors) override;
   int64_t ExecuteOutImpl(std::vector<atb::Tensor> &inTensors, std::vector<atb::Tensor> &outTensors,
                          const std::string &param);
+  int64_t SetWeightMap(const std::map<std::string, mindspore::tensor::TensorPtr> &map) override { return -1; }
+  int64_t InitData(const llm_data &data) override { return -1; }
+  int64_t AddFlags(bool is_first) override { return -1; }
 
  private:
   void InitKVCacheTensor();
