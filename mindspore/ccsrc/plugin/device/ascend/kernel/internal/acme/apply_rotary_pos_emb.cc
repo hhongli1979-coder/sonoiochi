@@ -18,10 +18,26 @@
 
 #include <memory>
 #include "kernel/kernel.h"
+#include "utils/llm_manager.h"
+#include "utils/ms_context.h"
+#include "plugin/device/ascend/kernel/internal/internal_kernel_utils.h"
 #include "plugin/device/ascend/kernel/internal/internal_kernel_in_out_map.h"
 
 namespace mindspore {
 namespace kernel {
+bool AcmeApplyRotaryPosEmb::Init(const std::vector<KernelTensor *> &inputs,
+                                 const std::vector<KernelTensor *> &outputs) {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  soc_ = ms_context->ascend_soc_version();
+  if (soc_ == "ascend310p") {
+    auto &llm_manager = LLMManager::GetInstance();
+    llm_manager.add_force_resize_kernel(kernel_name_);
+    MS_LOG(INFO) << "Force op '" << kernel_name_ << "' to be resized to update op param 'seq_len'";
+  }
+  return AcmeKernelMod::Init(inputs, outputs);
+}
+
 acme::AcmeOpPtr AcmeApplyRotaryPosEmb::CreateKernel(const acme::InputsImmutableInfoList &inputs_ii,
                                                     const acme::OutputsImmutableInfoList &outputs_ii,
                                                     const std::vector<KernelTensor *> &ms_inputs,
@@ -33,7 +49,16 @@ acme::AcmeOpPtr AcmeApplyRotaryPosEmb::CreateKernel(const acme::InputsImmutableI
   } else {
     MS_LOG(EXCEPTION) << "ApplyRotaryPosEmb input[5] dtype is not kNumberTypeInt64";
   }
+
+  if (soc_ == "ascend310p") {
+    GetSeqLenFromGraphInput(kernel_name_, "batch_valid_length", &batch_valid_length_);
+    param.batch_valid_length = batch_valid_length_;
+  }
   return acme::CreateApplyRotaryPosEmbOp(inputs_ii, outputs_ii, param, acme::kAcmeApplyRotaryPosEmbOpName);
+}
+uint64_t AcmeApplyRotaryPosEmb::GenerateTilingKey(const std::vector<KernelTensor *> &inputs) {
+  // User defined CacheKey, the inputs should include all the factors which will affect tiling result.
+  return AcmeTilingCache::GenerateKey(kernel_name_, inputs, batch_valid_length_);
 }
 
 MS_ACME_KERNEL_FACTORY_REG(ApplyRotaryPosEmb, acme::kAcmeApplyRotaryPosEmbOpName, AcmeApplyRotaryPosEmb);
