@@ -161,6 +161,9 @@ def get_rank(group=None):
         int, the rank ID of the calling process within the group.
         return -1, if not part of the group
 
+    Raises:
+        TypeError: If group is not a string.
+
     Supported Platforms:
         ``Ascend``
 
@@ -189,7 +192,7 @@ def get_rank(group=None):
                         "but got 'group' type : {}.".format(type(group)))
     try:
         ret = _get_rank_helper(group)
-    except Exception as e:
+    except RuntimeError as e:
         logger.warning(e)
         ret = -1
     return ret
@@ -209,6 +212,9 @@ def get_world_size(group=None):
     Returns:
         int, the rank size of the group.
         return -1, if the group is not available.
+
+    Raises:
+        TypeError: If group is not a string.
 
     Supported Platforms:
         ``Ascend``
@@ -240,7 +246,7 @@ def get_world_size(group=None):
                         "but got 'group' type : {}.".format(type(group)))
     try:
         ret = _get_size_helper(group)
-    except Exception as e:
+    except RuntimeError as e:
         logger.warning(e)
         ret = -1
     return ret
