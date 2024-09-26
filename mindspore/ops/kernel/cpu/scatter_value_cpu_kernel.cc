@@ -112,11 +112,11 @@ template <typename T, typename S, typename ReductionT>
 bool ScatterValueCpuKernelMod::Scatter(const ReductionT &reduction_func, T *output, const S *indices, T src) {
   auto task = [reduction_func, output, indices, src, this](size_t start, size_t end) {
     for (size_t index = start; index < end; index++) {
-      int remain = index;
+      auto remain = static_cast<int64_t>(index);
       int output_offset = 0;
       for (size_t i = 0; i < this->input_dims_; ++i) {
-        int output_dim_index = remain / this->indices_stride_[i];
-        remain %= this->indices_stride_[i];
+        auto output_dim_index = remain / static_cast<int64_t>(this->indices_stride_[i]);
+        remain %= static_cast<int64_t>(this->indices_stride_[i]);
         if (i == static_cast<size_t>(this->axis_)) {
           output_dim_index = *(indices + index);
           if (output_dim_index >= this->input_axis_size_ || output_dim_index < -this->input_axis_size_) {

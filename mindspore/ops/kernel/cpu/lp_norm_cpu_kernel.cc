@@ -58,14 +58,16 @@ std::vector<size_t> CalPhysicalIndexes(const std::vector<size_t> &input_shape,
 #if defined(__aarch64__) && !defined(__APPLE__)
 void disable_ftz() {
   uint32_t fpcr;
+  constexpr int offset = 24;
   asm volatile("mrs %0, fpcr" : "=r"(fpcr));
-  fpcr &= ~(1 << 24);
+  fpcr &= ~(1 << offset);
   asm volatile("msr fpcr, %0" : : "r"(fpcr));
 }
 void enable_ftz() {
   uint32_t fpcr;
+  constexpr int offset = 24;
   asm volatile("mrs %0, fpcr" : "=r"(fpcr));
-  fpcr |= (1 << 24);
+  fpcr |= (1 << offset);
   asm volatile("msr fpcr, %0" : : "r"(fpcr));
 }
 #endif
