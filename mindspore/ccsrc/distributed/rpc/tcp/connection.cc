@@ -36,9 +36,7 @@ const int kPrintTimeInterval = 50000;
 
 // Handle socket events like read/write.
 void SocketEventHandler(int fd, uint32_t events, void *context) {
-  char name[1024*10];
-  pthread_getname_np(std::this_thread::native_handle(), &name[0], sizeof(name));
-  MS_LOG(ERROR) << "CONN - socket event handle is called, fd : " << fd << ", thread : " << name;
+  MS_LOG(ERROR) << "CONN - socket event handle is called, fd : " << fd << ", thread id : " << std::this_thread::get_id();
   Connection *conn = reinterpret_cast<Connection *>(context);
   if (conn == nullptr) {
     return;

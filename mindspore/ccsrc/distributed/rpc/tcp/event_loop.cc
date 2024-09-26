@@ -95,6 +95,7 @@ void *EvloopRun(void *arg) {
 }
 
 void QueueReadyCallback(int fd, uint32_t events, void *arg) {
+  MS_LOG(ERROR) << "CONN query ready callback, fd : " << fd << ", thread id : " << std::this_thread::get_id();
   EventLoop *evloop = reinterpret_cast<EventLoop *>(arg);
   if (evloop == nullptr) {
     MS_LOG(ERROR) << "The evloop is null fd:" << fd << ",events:" << events;
@@ -188,6 +189,8 @@ bool EventLoop::Initialize(const std::string &threadName) {
     MS_LOG(INFO) << "Set pthread name success name:" << name.c_str() << ",loop_thread_:" << loop_thread_;
   }
 #endif
+
+  MS_LOG(ERROR) << "CONN - EventLoop initialize, thread id : " << std::this_thread::get_id();
 
   return true;
 }
