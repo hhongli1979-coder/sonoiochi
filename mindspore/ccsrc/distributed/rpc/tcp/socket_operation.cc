@@ -348,6 +348,7 @@ std::string SocketOperation::GetPeer(int sock_fd) {
 }
 
 int SocketOperation::Connect(int sock_fd, const struct sockaddr *sa, socklen_t saLen, uint16_t *boundPort) {
+  MS_LOG(ERROR) << "CONN - connect sock_fd : " << sock_fd;
   if (sa == nullptr || boundPort == nullptr) {
     return RPC_ERROR;
   }

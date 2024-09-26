@@ -206,6 +206,7 @@ void Connection::InitSocketOperation() {
 }
 
 bool Connection::ReconnectSourceSocket(int fd, uint32_t events, int *soError, uint32_t error) {
+  MS_LOG(ERROR) << "CONN reconnect source socker socker : " << fd;
   if (soError == nullptr) {
     return false;
   }

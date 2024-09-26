@@ -43,6 +43,7 @@ void DoDisconnect(int fd, Connection *conn, uint32_t error, int soError) {
 }
 
 void ConnectedEventHandler(int fd, uint32_t events, void *context) {
+  MS_LOG(ERROR) << "CONN - connected event handle, fd : " << fd << ", events : " << events;
   uint32_t error = events & (EPOLLERR | EPOLLHUP | EPOLLRDHUP);
   int soError = 0;
   Connection *conn = reinterpret_cast<Connection *>(context);
