@@ -1,11 +1,5 @@
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/include)
 
-if("${ENABLE_HIDDEN}" STREQUAL "OFF")
-    string(REPLACE " -Werror " " " CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
-    string(REPLACE " -fvisibility=hidden" " -fvisibility=default" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
-endif()
-
-
 if(${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
     set(CMAKE_CXX_FLAGS_RELEASE "$ENV{CXXFLAGS} -Wno-user-defined-warnings -Wno-inconsistent-missing-override \
         -Wno-overloaded-virtual -Wno-unused-const-variable -Wno-pessimizing-move")
