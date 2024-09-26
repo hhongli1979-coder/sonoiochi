@@ -59,6 +59,7 @@ void SocketEventHandler(int fd, uint32_t events, void *context) {
   }
   // Handle write event.
   if ((events & EPOLLOUT) > 0) {
+    MS_LOG(ERROR) << "CONN - write callback is called.";
     (void)conn->recv_event_loop->UpdateEpollEvent(fd, EPOLLIN | EPOLLHUP | EPOLLERR);
     if (conn->write_callback != nullptr) {
       conn->write_callback(conn);
@@ -66,6 +67,7 @@ void SocketEventHandler(int fd, uint32_t events, void *context) {
   }
   // Handle read event.
   if (events & EPOLLIN) {
+    MS_LOG(ERROR) << "CONN - read callback is called.";
     if (conn->read_callback != nullptr) {
       conn->read_callback(conn);
     }
@@ -287,6 +289,7 @@ void Connection::Close() {
 }
 
 int Connection::ReceiveMessage() {
+  MS_LOG(ERROR) << "CONN - receive message.";
   bool ok = ParseMessage();
   // If no message parsed, wait for next read
   if (!ok) {
