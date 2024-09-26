@@ -67,6 +67,7 @@ int EventLoopRun(EventLoop *evloop, int timeout) {
         continue;
       }
     } else if (nevent > 0) {
+      MS_LOG(ERROR) << "CONN - EventLoop handle event, thread id : " << std::this_thread::get_id();
       /* save the epoll modify in "stop" while dispatching handlers */
       evloop->HandleEvent(events, IntToSize(nevent));
     } else {
