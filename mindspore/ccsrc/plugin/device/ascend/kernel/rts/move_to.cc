@@ -117,7 +117,7 @@ int64_t MoveTo::GetTensorDevice(const KernelTensor *tensor) {
   const auto &hete_info = tensor->heterogeneous_info();
   MS_EXCEPTION_IF_NULL(hete_info);
 
-  if (hete_info->host_ptr_ != nullptr) {
+  if (hete_info->host_ptr() != nullptr) {
     return kCpuInt;
   }
   if (!hete_info->file_name_.empty()) {
@@ -220,7 +220,7 @@ bool MoveTo::MoveFromDToH(const KernelTensor *dst_tensor, const KernelTensor *sr
   // Get dst host ptr.
   const auto &hete_info = dst_tensor->heterogeneous_info();
   MS_EXCEPTION_IF_NULL(hete_info);
-  const auto &host_ptr = hete_info->host_ptr_;
+  const auto &host_ptr = hete_info->host_ptr();
   MS_EXCEPTION_IF_NULL(host_ptr);
 
   // Memory copy.
@@ -232,7 +232,7 @@ bool MoveTo::MoveFromHToD(const KernelTensor *dst_tensor, const KernelTensor *sr
   // Get src host ptr.
   const auto &hete_info = src_tensor->heterogeneous_info();
   MS_EXCEPTION_IF_NULL(hete_info);
-  const auto &host_ptr = hete_info->host_ptr_;
+  const auto &host_ptr = hete_info->host_ptr();
   MS_EXCEPTION_IF_NULL(host_ptr);
 
   // Get dst device ptr.
@@ -253,7 +253,7 @@ bool MoveTo::MoveFromFToH(const KernelTensor *dst_tensor, const KernelTensor *sr
   // Get dst host ptr.
   const auto &dst_hete_info = dst_tensor->heterogeneous_info();
   MS_EXCEPTION_IF_NULL(dst_hete_info);
-  const auto host_ptr = dst_hete_info->host_ptr_;
+  const auto host_ptr = dst_hete_info->host_ptr();
   MS_EXCEPTION_IF_NULL(host_ptr);
 
   // Memory copy.
@@ -268,7 +268,7 @@ bool MoveTo::MoveFromHToF(const KernelTensor *dst_tensor, const KernelTensor *sr
   // Get src host ptr.
   const auto &src_hete_info = src_tensor->heterogeneous_info();
   MS_EXCEPTION_IF_NULL(src_hete_info);
-  const auto &host_ptr = src_hete_info->host_ptr_;
+  const auto &host_ptr = src_hete_info->host_ptr();
   MS_EXCEPTION_IF_NULL(host_ptr);
 
   // Get dst file name.

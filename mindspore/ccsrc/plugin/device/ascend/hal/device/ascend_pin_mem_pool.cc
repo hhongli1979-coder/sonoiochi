@@ -15,12 +15,15 @@
  */
 
 #include "plugin/device/ascend/hal/device/ascend_pin_mem_pool.h"
+
 #include "utils/ms_context.h"
 #include "utils/log_adapter.h"
 #include "include/common/utils/utils.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "transform/symbol/acl_rt_symbol.h"
+#include "transform/symbol/hal_symbol.h"
 #include "transform/symbol/symbol_utils.h"
+#include "driver/ascend_hal_define.h"
 
 namespace mindspore {
 namespace device {
@@ -29,8 +32,8 @@ AscendPinMemPool::AscendPinMemPool() {
   if (pinned_mem_) {
     auto ms_context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(ms_context);
-    auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-    runtime_instance_ = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id);
+    device_id_ = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+    runtime_instance_ = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id_);
     MS_EXCEPTION_IF_NULL(runtime_instance_);
   }
 }
@@ -52,13 +55,39 @@ void AscendPinMemPool::PinnedMemAlloc(DeviceMemPtr *addr, size_t alloc_size) {
 
 bool AscendPinMemPool::FreeDeviceMem(const DeviceMemPtr &addr) {
   MS_EXCEPTION_IF_NULL(addr);
+  auto addr_to_free = addr;
+  auto iter = align_records_.find(addr);
+  if (iter != align_records_.end()) {
+    addr_to_free = iter->second;
+  }
   if (pinned_mem_) {
-    (void)CALL_ASCEND_API(aclrtFreeHost, addr);
+    (void)CALL_ASCEND_API(aclrtFreeHost, addr_to_free);
   } else {
-    free(addr);
+    free(addr_to_free);
   }
   return true;
 }
+
+void AscendPinMemPool::RegisterPinnedMem(void *addr, size_t size) {
+  void *mapped_addr = nullptr;
+  const auto ret = CALL_ASCEND_API(halHostRegister, addr, size, HOST_MEM_MAP_DMA, device_id_, &mapped_addr);
+  if (ret != DRV_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "Call halHostRegister HOST_MEM_MAP_DMA failed, host ptr: " << addr << ", size: " << size
+                  << ", device id:" << device_id_ << ", mapped addr: " << mapped_addr;
+  }
+  MS_LOG(INFO) << "Call halHostRegister HOST_MEM_MAP_DMA success, host ptr: " << addr << ", size: " << size
+               << ", device id:" << device_id_ << ", mapped addr: " << mapped_addr;
+}
+
+void AscendPinMemPool::UnRegisterPinnedMem(void *addr) {
+  const auto ret = CALL_ASCEND_API(halHostUnregister, addr, device_id_);
+  if (ret != DRV_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "Call halHostUnregister failed, host ptr: " << addr << ", device id:" << device_id_;
+  }
+  MS_LOG(INFO) << "Call halHostUnregister success, host ptr: " << addr << ", device id:" << device_id_;
+}
+
+
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore

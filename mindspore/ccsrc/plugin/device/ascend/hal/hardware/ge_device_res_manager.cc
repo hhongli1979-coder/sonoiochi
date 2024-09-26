@@ -49,6 +49,8 @@
 #include "runtime/device/move_to.h"
 #include "acl/acl_rt.h"
 #include "runtime/device/tensor_array.h"
+#include "transform/symbol/hal_symbol.h"
+#include "driver/ascend_hal_define.h"
 
 namespace mindspore {
 namespace device {
@@ -162,6 +164,7 @@ bool GeDeviceResManager::AllocateMemory(DeviceAddress *const &address, uint32_t 
     stream_id = address->stream_id();
   }
 
+<<<<<<< HEAD
   if (swap_manager_ != nullptr) {
     const auto kernel_tensor = address->kernel_tensor();
     const auto &hete_info = kernel_tensor == nullptr ? nullptr : kernel_tensor->heterogeneous_info();
@@ -185,6 +188,40 @@ bool GeDeviceResManager::AllocateMemory(DeviceAddress *const &address, uint32_t 
         swap_manager_->CreateFile(file_name, address->GetSize());
         hete_info->file_name_ = file_name;
         return true;
+=======
+  const auto kernel_tensor = address->kernel_tensor();
+  const auto &hete_info = kernel_tensor == nullptr ? nullptr : kernel_tensor->heterogeneous_info();
+  if (swap_manager_ != nullptr && hete_info != nullptr) {
+    if (hete_info->need_alloc_hete_res_ == kernel::NeedAllocateHeteRes::NeedRegisterHost) {
+      if (hete_info->host_ptr() != nullptr) {
+        MS_LOG(ERROR) << "Memory leak detected!";
+        return false;
+      }
+      auto host_ptr = swap_manager_->AllocHostMemory(address->GetSize());
+      hete_info->host_mem_ = std::make_shared<kernel::SharedHostMem>(host_ptr);
+      void *mapped_mem;
+      if (!RegisterHost(host_ptr, address->GetSize(), &mapped_mem)) {
+        return false;
+      }
+      address->set_ptr(mapped_mem);
+      hete_info->host_mem_->host_mapped_ = true;
+      return true;
+    }
+    if (hete_info->need_alloc_hete_res_ == kernel::NeedAllocateHeteRes::NeedHostMem) {
+      if (hete_info->host_ptr() != nullptr) {
+        MS_LOG(ERROR) << "Memory leak detected!";
+        return false;
+      }
+      auto host_ptr = swap_manager_->AllocHostMemory(address->GetSize());
+      hete_info->host_mem_ = std::make_shared<kernel::SharedHostMem>(host_ptr);
+      address->set_from_mem_pool(true);
+      return true;
+    }
+    if (hete_info->need_alloc_hete_res_ == kernel::NeedAllocateHeteRes::NeedDiskFile) {
+      if (!hete_info->file_name_.empty()) {
+        MS_LOG(ERROR) << "Memory leak detected!";
+        return false;
+>>>>>>> register host map device
       }
     }
 
@@ -232,6 +269,7 @@ size_t GeDeviceResManager::GetMaxUsedMemorySize() const {
 
 void GeDeviceResManager::FreeMemory(DeviceAddress *const &address) const {
   MS_EXCEPTION_IF_NULL(address);
+<<<<<<< HEAD
   if (swap_manager_ != nullptr) {
     const auto &hete_info =
       address->kernel_tensor() == nullptr ? nullptr : address->kernel_tensor()->heterogeneous_info();
@@ -244,6 +282,25 @@ void GeDeviceResManager::FreeMemory(DeviceAddress *const &address) const {
         swap_manager_->DeleteFile(hete_info->file_name_);
         hete_info->file_name_ = "";
       }
+=======
+  const auto &hete_info =
+    address->kernel_tensor() == nullptr ? nullptr : address->kernel_tensor()->heterogeneous_info();
+  if (hete_info != nullptr && swap_manager_ != nullptr) {
+    if (hete_info->host_ptr() != nullptr) {
+      if (hete_info->host_mem_->host_mapped_) {
+        const auto device_id = device_context_->device_context_key_.device_id_;
+        (void)UnregisterHost(hete_info->host_ptr());
+        hete_info->host_mem_->host_mapped_ = false;
+        address->set_ptr(nullptr);
+      }
+      swap_manager_->FreeHostMemory(hete_info->host_ptr());
+      hete_info->host_mem_->host_ptr_ = nullptr;
+      hete_info->host_mem_ = nullptr;
+    }
+    if (!hete_info->file_name_.empty()) {
+      swap_manager_->DeleteFile(hete_info->file_name_);
+      hete_info->file_name_ = "";
+>>>>>>> register host map device
     }
   }
 
@@ -344,6 +401,30 @@ void GeDeviceResManager::SwapIn(const void *host_ptr, void *device_ptr, size_t m
 
 void GeDeviceResManager::SwapOut(const void *device_ptr, void *host_ptr, size_t mem_size, void *stream) {
   (void)mem_manager_->SwapOut(device_ptr, host_ptr, mem_size, stream);
+}
+
+bool GeDeviceResManager::RegisterHost(void *host_ptr, size_t mem_size, void **mapped_addr) const {
+  const auto device_id = device_context_->device_context_key_.device_id_;
+  const auto ret = CALL_ASCEND_API(halHostRegister, host_ptr, mem_size, HOST_MEM_MAP_DEV_PCIE_TH, device_id, mapped_addr);
+  if (ret != DRV_ERROR_NONE) {
+    MS_LOG(ERROR) << "Call halHostRegister HOST_MEM_MAP_DEV_PCIE_TH failed, host ptr: " << host_ptr << ", size: " << mem_size
+                  << ", device id:" << device_id << ", mapped addr: " << *mapped_addr;
+    return false;
+  }
+  MS_LOG(INFO) << "Call halHostRegister HOST_MEM_MAP_DEV_PCIE_TH success, host ptr: " << host_ptr << ", size: " << mem_size
+               << ", device id:" << device_id << ", mapped addr: " << *mapped_addr;
+  return true;
+}
+
+bool GeDeviceResManager::UnregisterHost(void *host_ptr) const {
+  const auto device_id = device_context_->device_context_key_.device_id_;
+  const auto ret = CALL_ASCEND_API(halHostUnregister, host_ptr, device_id);
+  if (ret != DRV_ERROR_NONE) {
+    MS_LOG(ERROR) << "Call halHostUnregister failed, host ptr: " << host_ptr << ", device id:" << device_id;
+    return false;
+  }
+  MS_LOG(INFO) << "Call halHostUnregister success, host ptr: " << host_ptr << ", device id:" << device_id;
+  return true;;
 }
 
 std::vector<void *> GeDeviceResManager::AllocateContinuousMemory(const std::vector<size_t> &size_list,

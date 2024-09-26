@@ -25,7 +25,7 @@ namespace mindspore {
 namespace transform {
 using UINT64 = unsigned long long;
 
-ORIGIN_METHOD(halHostRegister, drvError_t, void *, UINT64, UINT32, UINT32, UINT32);
+ORIGIN_METHOD(halHostRegister, drvError_t, void *, UINT64, UINT32, UINT32, void **);
 ORIGIN_METHOD(halHostUnregister, drvError_t, void *, UINT32);
 
 extern halHostRegisterFunObj halHostRegister_;

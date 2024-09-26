@@ -33,7 +33,7 @@ static bool load_ascend_api = false;
 static bool load_hal_api = false;
 static bool load_simulation_api = false;
 
-constexpr auto kDriverPath = "/usr/local/Ascend/driver";
+constexpr auto kDriverPath = "/usr/local/Ascend/driver/";
 
 void *GetLibHandler(const std::string &lib_path) {
   auto handler = dlopen(lib_path.c_str(), RTLD_LAZY | RTLD_LOCAL);

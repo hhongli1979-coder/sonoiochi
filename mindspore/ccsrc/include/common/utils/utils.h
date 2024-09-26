@@ -784,6 +784,7 @@ constexpr auto kRealElementsSize = "real_elements_size";
 constexpr auto kToNup = "NPU";
 constexpr auto kToCpu = "CPU";
 constexpr auto kToDisk = "Disk";
+constexpr auto kRegisteredCpu = "RegisteredCPU";
 
 // Return vec<filename, line number, function name>
 COMMON_EXPORT std::vector<std::tuple<std::string, int, std::string>> GetPythonStack_();
