@@ -236,6 +236,7 @@ int EventLoop::InitResource() {
   int retval = 0;
   is_stop_ = false;
   epoll_fd_ = epoll_create(EPOLL_SIZE);
+  MS_LOG(ERROR) << "CONN - init epoll fd : " << epoll_fd_;
   if (epoll_fd_ == -1) {
     MS_LOG(ERROR) << "Failed to call epoll_create, errno:" << errno;
     ReleaseResource();
@@ -261,6 +262,7 @@ int EventLoop::InitResource() {
 }
 
 int EventLoop::SetEventHandler(int fd, uint32_t events, EventHandler handler, void *data) {
+  MS_LOG(ERROR) << "CONN - set event handle for fd : " << fd << ", events : " << events;
   struct epoll_event ev;
   Event *evdata = nullptr;
   int ret = 0;
@@ -287,6 +289,7 @@ int EventLoop::SetEventHandler(int fd, uint32_t events, EventHandler handler, vo
 
   ev.data.ptr = evdata;
   ret = epoll_ctl(epoll_fd_, EPOLL_CTL_ADD, fd, &ev);
+  MS_LOG(ERROR) << "CONN - epoll ctl add, fd : " << fd;
   if (ret > 0) {
     event_lock_.lock();
     DeleteEvent(fd);

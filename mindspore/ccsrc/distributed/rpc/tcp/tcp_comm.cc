@@ -47,6 +47,7 @@ void ConnectedEventHandler(int fd, uint32_t events, void *context) {
   uint32_t error = events & (EPOLLERR | EPOLLHUP | EPOLLRDHUP);
   int soError = 0;
   Connection *conn = reinterpret_cast<Connection *>(context);
+  MS_LOG(ERROR) << "CONN - conn state : " << (int)conn->state;
   if (conn == nullptr || conn->socket_operation == nullptr) {
     return;
   }
@@ -340,6 +341,7 @@ int TCPComm::DoConnect(Connection *conn, const struct sockaddr *sa, socklen_t sa
     }
   }
 
+  MS_LOG(ERROR) << "CONN - add connect handle";
   // Add the socket of this connection to epoll.
   retval = SetConnectedHandler(conn);
   if (retval != RPC_OK) {
