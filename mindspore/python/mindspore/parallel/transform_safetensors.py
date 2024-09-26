@@ -886,7 +886,16 @@ def unified_safetensors(src_dir, src_strategy_file, dst_dir):
         total_size += os.path.getsize(file_name) / 1024 / 1024 / 1024
     split_num = math.ceil(total_size / 3)
 
-    name_list = list(layout_map.keys())
+    name_list = []
+    for name in list(layout_map.keys()):
+        if name.startswith("adam_v"):
+            continue
+        if name.startswith("adam_m"):
+            continue
+        if name.startswith("accu_grads"):
+            continue
+        name_list.append(name)
+
     split_list = _split_list(name_list, split_num)
 
     all_safetensor_files_map = _collect_safetensor_files(src_dir)
