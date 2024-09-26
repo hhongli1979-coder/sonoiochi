@@ -34,10 +34,12 @@ const int kPrintTimeInterval = 50000;
 
 // Handle socket events like read/write.
 void SocketEventHandler(int fd, uint32_t events, void *context) {
+  MS_LOG(ERROR) << "CONN - socket event handle, fd : " << fd;
   Connection *conn = reinterpret_cast<Connection *>(context);
   if (conn == nullptr) {
     return;
   }
+  MS_LOG(ERROR) << "CONN - socket event handle, conn fd : " << conn->socket_fd;
 
   if (fd != conn->socket_fd) {
     MS_LOG(ERROR) << "Failed to reuse connection, delete and close fd: " << fd << ", connfd: " << conn->socket_fd
@@ -94,11 +96,13 @@ void SocketEventHandler(int fd, uint32_t events, void *context) {
 
 // Handle new connect event.
 void NewConnectEventHandler(int fd, uint32_t events, void *context) {
+  MS_LOG(ERROR) << "CONN - fd : " << fd;
   int retval = 0;
   Connection *conn = reinterpret_cast<Connection *>(context);
   if (conn == nullptr) {
     return;
   }
+  MS_LOG(ERROR) << "CONN - conn fd : " << conn->socket_fd;
   conn->socket_operation->NewConnEventHandler(fd, events, context);
 
   if (conn->state == ConnectionState::kDisconnecting) {

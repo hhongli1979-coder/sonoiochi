@@ -225,8 +225,10 @@ void EventLoop::DeleteEvent(int fd) {
 Event *EventLoop::FindEvent(int fd) {
   auto iter = events_.find(fd);
   if (iter == events_.end()) {
+    MS_LOG(ERROR) << "CONN - not found fd : " << fd;
     return nullptr;
   }
+  MS_LOG(ERROR) << "CONN - found fd : " << fd;
   return iter->second;
 }
 
@@ -309,6 +311,7 @@ void EventLoop::AddEvent(Event *event) {
 }
 
 int EventLoop::DeleteEpollEvent(int fd) {
+  MS_LOG(ERROR) << "CONN - delete fd : " << fd << ", epoll_fd_ : " << epoll_fd_;
   Event *tev = nullptr;
   struct epoll_event ev;
   int ret = 0;
