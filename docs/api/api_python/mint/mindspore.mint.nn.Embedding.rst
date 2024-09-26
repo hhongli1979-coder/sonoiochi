@@ -6,7 +6,8 @@ mindspore.mint.nn.Embedding
     以 `input` 中的值作为索引，从 `weight` 中查询对应的embedding向量。
 
     .. warning::
-        在Ascend后端， `input` 的值非法将导致不可预测的行为。
+        - 这是一个实验性API，后续可能修改或删除。
+        - 在Ascend后端， `input` 的值非法将导致不可预测的行为。
 
     参数：
         - **num_embeddings** (int) - embedding词典到大小。
