@@ -1,0 +1,6 @@
+    swapaxes:
+    description: |
+        Alias for :func:`mindspore.mint.transpose` .
+
+        Refer to :func:`mindspore.mint.transpose` for more details.
+            
