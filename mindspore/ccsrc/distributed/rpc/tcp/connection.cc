@@ -18,6 +18,8 @@
 
 #include <memory>
 #include <utility>
+#include <thread>
+#include <pthread.h>
 
 #include "distributed/rpc/tcp/tcp_socket_operation.h"
 #include "distributed/rpc/tcp/ssl_socket_operation.h"
@@ -34,7 +36,9 @@ const int kPrintTimeInterval = 50000;
 
 // Handle socket events like read/write.
 void SocketEventHandler(int fd, uint32_t events, void *context) {
-  MS_LOG(ERROR) << "CONN - socket event handle is called, fd : " << fd;
+  char name[1024*10];
+  pthread_getname_np(std::this_thread::native_handle(), &name[0], sizeof(name));
+  MS_LOG(ERROR) << "CONN - socket event handle is called, fd : " << fd << ", thread : " << name;
   Connection *conn = reinterpret_cast<Connection *>(context);
   if (conn == nullptr) {
     return;
