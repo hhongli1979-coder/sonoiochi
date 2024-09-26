@@ -433,7 +433,7 @@ bool TCPComm::Flush(const std::string &dst_url) {
 }
 
 bool TCPComm::Connect(const std::string &dst_url, const MemFreeCallback &free_cb) {
-  MS_LOG(ERROR) << "CONN try to connect, des_url : " << dst_utl;
+  MS_LOG(ERROR) << "CONN try to connect, des_url : " << dst_url;
   MS_EXCEPTION_IF_NULL(conn_mutex_);
   MS_EXCEPTION_IF_NULL(conn_pool_);
   if (!free_cb) {
