@@ -323,12 +323,14 @@ int TCPComm::SetConnectedHandler(Connection *conn) {
 
 /* static method */
 int TCPComm::DoConnect(Connection *conn, const struct sockaddr *sa, socklen_t saLen) {
+  MS_LOG(ERROR) << "CONN - do connect for conn : " << conn;
   if (conn == nullptr || conn->recv_event_loop == nullptr || sa == nullptr) {
     return RPC_ERROR;
   }
   int retval = 0;
   uint16_t localPort = 0;
 
+  MS_LOG(ERROR) << "CONN - conn socket_fd : " << conn->socket_fd;
   retval = SocketOperation::Connect(conn->socket_fd, sa, saLen, &localPort);
   if (retval != RPC_OK) {
     return RPC_ERROR;
@@ -431,6 +433,7 @@ bool TCPComm::Flush(const std::string &dst_url) {
 }
 
 bool TCPComm::Connect(const std::string &dst_url, const MemFreeCallback &free_cb) {
+  MS_LOG(ERROR) << "CONN try to connect, des_url : " << dst_utl;
   MS_EXCEPTION_IF_NULL(conn_mutex_);
   MS_EXCEPTION_IF_NULL(conn_pool_);
   if (!free_cb) {

@@ -97,6 +97,7 @@ int SocketOperation::CreateSocket(sa_family_t family) {
 
   // Create server socket
   fd = ::socket(family, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
+  MS_LOG(ERROR) << "CONN - create socket, fd " << fd;
   if (fd < 0) {
     MS_LOG(WARNING) << "Failed to create socket: " << errno;
     return -1;
