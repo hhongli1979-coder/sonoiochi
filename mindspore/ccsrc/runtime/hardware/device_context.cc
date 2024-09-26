@@ -46,7 +46,7 @@ bool DeviceResManager::AllocateMemory(DeviceAddress *const &address, uint32_t st
 
 void DeviceResManager::FreeMemory(DeviceAddress *const &address) const {
   MS_EXCEPTION_IF_NULL(address);
-  void *addr = address->GetPtr();
+  void *addr = address->GetMutablePtr();
   if (addr == nullptr) {
     MS_LOG(EXCEPTION) << "Device ptr is null in device address:" << address << " to release!";
   }
