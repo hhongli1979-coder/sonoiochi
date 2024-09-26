@@ -1843,7 +1843,7 @@ REG_BPROP_BUILDER("TransposeExt").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib)
 REG_BPROP_BUILDER("TExt").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
   auto dout = ib->GetInput(kIndex2);
   auto dout_shape = ib->GetShape(x);
-  if(IsDynamic(x_shape)){
+  if(IsDynamic(dout_shape)){
     auto input_shape_is2 = [&dout](Emitter *e) -> NodePtrList { return {e->Transpose(dout, {1, 0})}; };
     auto input_shape_not2 = [&dout](Emitter *e) -> NodePtrList { return {dout}; };
     auto rank = ib->Emit("Rank", {dout_shape});
