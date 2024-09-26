@@ -23,6 +23,7 @@
 #include "include/common/utils/utils.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
+#include "plugin/device/ascend/hal/device/ascend_memory_pool.h"
 #include "plugin/device/ascend/hal/profiler/memory_profiling.h"
 #include "plugin/device/ascend/hal/profiler/parallel_strategy_profiling.h"
 #include "common/debug/profiler/profiling_framework_data.h"
@@ -116,6 +117,7 @@ void AscendProfiler::Init(const std::string &profiling_path, uint32_t device_id,
     auto ms_context = MsContext::GetInstance();
     ms_context->set_param<std::string>(MS_CTX_PROF_MEM_OUTPUT_PATH, profile_data_path_);
     ms_context->set_param<bool>(MS_CTX_ENABLE_PROF_MEM, true);
+    device::ascend::AscendMemoryPool::EnableEnhancedAscendMemoryPool(true);
   }
 
   if (options["pcie"] == "on") {
@@ -219,6 +221,7 @@ void AscendProfiler::Start() {
     mem_tracker.UpdateProfilingPos();
     auto &&ms_context = MsContext::GetInstance();
     ms_context->set_param<bool>(MS_CTX_ENABLE_PROF_MEM, true);
+    device::ascend::AscendMemoryPool::EnableEnhancedAscendMemoryPool(true);
   }
 
   profiler::ascend::ParallelStrategy::GetInstance()->SaveParallelStrategyToFile();
@@ -266,6 +269,7 @@ void AscendProfiler::Stop() {
     MS_LOG(INFO) << "End profiling memory.";
     auto &&ms_context = MsContext::GetInstance();
     ms_context->set_param<bool>(MS_CTX_ENABLE_PROF_MEM, false);
+    device::ascend::AscendMemoryPool::EnableEnhancedAscendMemoryPool(false);
   }
   PythonTracer::call(Command::kStop, rank_id_);
 

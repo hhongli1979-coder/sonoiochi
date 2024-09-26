@@ -23,12 +23,19 @@ namespace mindspore {
 namespace device {
 namespace ascend {
 
-DefaultAscendMemoryPool::DefaultAscendMemoryPool() {
+namespace {
+MemPoolMetaPtr GetMemPoolMeta() {
+  static MemPoolMetaPtr mem_pool_meta = std::make_shared<MemPoolMeta>();
+  return mem_pool_meta;
+}
+}  // namespace
+
+DefaultAscendMemoryPool::DefaultAscendMemoryPool() : AbstractDynamicMemPool(GetMemPoolMeta()) {
   MS_LOG(INFO) << "DefaultAscendMemoryPool constructed.";
   SetEnableVmm(AscendVmmAdapter::GetInstance().IsEnabled());
 }
 
-DefaultEnhancedAscendMemoryPool::DefaultEnhancedAscendMemoryPool() {
+DefaultEnhancedAscendMemoryPool::DefaultEnhancedAscendMemoryPool() : EnhancedDynamicMemPool(GetMemPoolMeta()) {
   MS_LOG(INFO) << "DefaultEnhancedAscendMemoryPool constructed.";
   SetEnableVmm(AscendVmmAdapter::GetInstance().IsEnabled());
 }
