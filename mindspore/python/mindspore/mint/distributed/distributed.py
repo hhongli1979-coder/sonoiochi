@@ -186,7 +186,7 @@ def get_rank(group=None):
         >>> # the result is the rank_id in world_group
     """
     if group is None:
-        group=GlobalComm.WORLD_COMM_GROUP
+        group = GlobalComm.WORLD_COMM_GROUP
     if not isinstance(group, str):
         raise TypeError("For 'get_rank', the argument 'group' must be type of string, "
                         "but got 'group' type : {}.".format(type(group)))
