@@ -34,7 +34,7 @@ const int kPrintTimeInterval = 50000;
 
 // Handle socket events like read/write.
 void SocketEventHandler(int fd, uint32_t events, void *context) {
-  MS_LOG(ERROR) << "CONN - socket event handle, fd : " << fd;
+  MS_LOG(ERROR) << "CONN - socket event handle is called, fd : " << fd;
   Connection *conn = reinterpret_cast<Connection *>(context);
   if (conn == nullptr) {
     return;
@@ -119,6 +119,7 @@ void NewConnectEventHandler(int fd, uint32_t events, void *context) {
     return;
   }
 
+  MS_LOG(ERROR) << "CONN - set event handle for socket_fd : " << conn->socket_fd;
   retval = conn->recv_event_loop->SetEventHandler(conn->socket_fd, EPOLLIN | EPOLLHUP | EPOLLRDHUP | EPOLLERR,
                                                   SocketEventHandler, reinterpret_cast<void *>(conn));
   if (retval != RPC_OK) {
@@ -128,6 +129,7 @@ void NewConnectEventHandler(int fd, uint32_t events, void *context) {
   }
 
   conn->write_callback(conn);
+  MS_LOG(ERROR) << "CONN - call event handle for fd : " << fd;
   SocketEventHandler(fd, events, context);
   return;
 }
@@ -228,6 +230,7 @@ bool Connection::ReconnectSourceSocket(int fd, uint32_t events, int *soError, ui
                  << " " << strerror(errno) << ", events: " << events;
     return false;
   }
+  MS_LOG(ERROR) << "CONN - set event handle for socket_fd : " << socket_fd;
   retval = recv_event_loop->SetEventHandler(socket_fd, EPOLLIN | EPOLLHUP | EPOLLRDHUP | EPOLLERR, SocketEventHandler,
                                             reinterpret_cast<void *>(this));
   if (retval != RPC_OK) {

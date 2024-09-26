@@ -225,10 +225,10 @@ void EventLoop::DeleteEvent(int fd) {
 Event *EventLoop::FindEvent(int fd) {
   auto iter = events_.find(fd);
   if (iter == events_.end()) {
-    MS_LOG(ERROR) << "CONN - not found fd : " << fd;
+    MS_LOG(ERROR) << "CONN - not found fd : " << fd << ", epoll_fd_ : " << epoll_fd_;
     return nullptr;
   }
-  MS_LOG(ERROR) << "CONN - found fd : " << fd;
+  MS_LOG(ERROR) << "CONN - found fd : " << fd << ", epoll_fd_ : " << epoll_fd_;
   return iter->second;
 }
 
@@ -306,9 +306,12 @@ int EventLoop::SetEventHandler(int fd, uint32_t events, EventHandler handler, vo
 }
 
 void EventLoop::AddEvent(Event *event) {
+  MS_LOG(ERROR) << "CONN - add event : " << event;
   if (event == nullptr) {
     return;
   }
+
+  MS_LOG(ERROR) << "CONN - event fd : " << event->fd;
   DeleteEvent(event->fd);
   (void)events_.emplace(event->fd, event);
 }

@@ -73,6 +73,7 @@ void ConnectedEventHandler(int fd, uint32_t events, void *context) {
     return;
   }
   if (conn->write_callback) {
+    MS_LOG(ERROR) << "CONN - force execute write back.";
     conn->write_callback(conn);
   }
 
