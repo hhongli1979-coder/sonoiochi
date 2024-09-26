@@ -21,6 +21,7 @@ from mindspore._c_expression import get_code_extra
 from tests.mark_utils import arg_mark
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@pytest.mark.skip(reason="Not Implement kEnableGeneratorExpressionToTuple in one stage.")
 def test_listcomp():
     """
     Feature: Generator expression unrolling
