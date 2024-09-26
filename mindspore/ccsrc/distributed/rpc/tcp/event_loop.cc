@@ -212,8 +212,10 @@ void EventLoop::Finalize() {
 void EventLoop::DeleteEvent(int fd) {
   auto iter = events_.find(fd);
   if (iter == events_.end()) {
+    MS_LOG(ERROR) << "CONN delete event failed, fd : " << fd << ", epoll_fd_ : " << epoll_fd_;
     return;
   }
+  MS_LOG(ERROR) << "CONN delete event success, fd : " << fd << ", epoll_fd_ : " << epoll_fd_;
 
   Event *eventData = iter->second;
   if (eventData != nullptr) {
@@ -245,6 +247,7 @@ int EventLoop::InitResource() {
 
   // create eventfd
   task_queue_event_fd_ = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
+  MS_LOG(ERROR) << "CONN create task queue event fd : " << task_queue_event_fd_;
   if (task_queue_event_fd_ == -1) {
     MS_LOG(ERROR) << "Failed to call eventfd, errno:" << errno;
     ReleaseResource();
@@ -289,7 +292,7 @@ int EventLoop::SetEventHandler(int fd, uint32_t events, EventHandler handler, vo
 
   ev.data.ptr = evdata;
   ret = epoll_ctl(epoll_fd_, EPOLL_CTL_ADD, fd, &ev);
-  MS_LOG(ERROR) << "CONN - epoll ctl add, fd : " << fd;
+  MS_LOG(ERROR) << "CONN - epoll ctl add, fd : " << fd << ", epoll_fd_ : " << epoll_fd_;
   if (ret > 0) {
     event_lock_.lock();
     DeleteEvent(fd);
