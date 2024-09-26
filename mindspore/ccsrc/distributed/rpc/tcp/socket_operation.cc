@@ -411,6 +411,7 @@ int SocketOperation::Listen(const std::string &url) {
 
   // create server socket
   listenFd = CreateSocket(addr.sa.sa_family);
+  MS_LOG(ERROR) << "CONN - listrenFd : " << listenFd;
   if (listenFd < 0) {
     MS_LOG(ERROR) << "Failed to create socket, url: " << url.c_str();
     return -1;
@@ -448,6 +449,7 @@ int SocketOperation::Accept(int sock_fd) {
   // accept connection
   auto acceptFd =
     ::accept4(sock_fd, reinterpret_cast<struct sockaddr *>(&storage), &length, SOCK_NONBLOCK | SOCK_CLOEXEC);
+  MS_LOG(ERROR) << "CONN - accept, sock_fd : " << sock_fd << ", acceptFd : " << acceptFd;
   if (acceptFd < 0) {
     MS_LOG(ERROR) << "Failed to call accept, errno: " << errno << ", server: " << sock_fd;
     return acceptFd;
