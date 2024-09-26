@@ -17,16 +17,14 @@
 #ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_HAL_DEVICE_TENSORSUMMARY_UTILS_H_
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_HAL_DEVICE_TENSORSUMMARY_UTILS_H_
 
-#include <vector>
 #include <string>
 #include <utility>
+#include <vector>
 #include "plugin/device/ascend/hal/device/mbuf_receive_manager.h"
 
 namespace mindspore::device::ascend {
-const std::vector<std::pair<string, string>> summary_mappings{{"ms_tensor_summary", "TensorSummary"},
-                                                              {"ms_image_summary", "ImageSummary"},
-                                                              {"ms_scalar_summary", "ScalarSummary"},
-                                                              {"ms_histogram_summary", "HistogramSummary"}};
+
+const std::vector<std::pair<std::string, std::string>> &GetSummaryMappings();
 
 void SummaryReceiveData(const ScopeAclTdtDataset &dataset, const string &channel_name);
 };  // namespace mindspore::device::ascend
