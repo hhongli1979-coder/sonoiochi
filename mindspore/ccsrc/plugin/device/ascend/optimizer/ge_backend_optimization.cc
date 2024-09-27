@@ -261,7 +261,7 @@ void GEBackendOptimizeACLAfterKernelSelect(const KernelGraphPtr &kernel_graph) {
 
   int execution_mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE);
   // graph_mode process the pass in OptimizeACLGraphAfterCreateKernel
-  if (execution_mode == kPynativeMode) {
+  if (execution_mode == kPynativeMode && kernel_graph->RunMode() != device::RunMode::kKernelMode) {
     opt_acl_after_kernel_select_pm->AddPass(std::make_shared<DealRefOutput>());
   }
 
