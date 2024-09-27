@@ -1854,7 +1854,10 @@ REG_BPROP_BUILDER("TExt").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
   if(dout_shape.size() == kDim2){
     return {ib->Transpose(dout, {1, 0})};
   }
-  return {dout};
+  else if(dout_shape.size() == kDim1){
+    return {ib->Transpose(dout, {0})};
+  }
+  return {ib->Transpose(dout, {})};
 });
 
 REG_BPROP_BUILDER("Slice").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
