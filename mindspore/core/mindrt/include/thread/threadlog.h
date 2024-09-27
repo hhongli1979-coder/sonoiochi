@@ -25,10 +25,10 @@ namespace mindspore {
 #define THREAD_INFO(content, args...) \
   { printf("[INFO] %s|%d: " #content "\r\n", __func__, __LINE__, ##args); }
 #define THREAD_ERROR(content, args...) \
-  { printf("[ERROR] %s|%d: " #content "\r\n", __func__, __LINE__, ##args); }
-#define THREAD_TEST_TRUE(flag)                                  \
-  if (flag) {                                                   \
-    printf("[ERROR] %s|%d: " #flag "\r\n", __func__, __LINE__); \
+  { printf("[ERRORXX4] %s|%d: " #content "\r\n", __func__, __LINE__, ##args); }
+#define THREAD_TEST_TRUE(flag)                                      \
+  if (flag) {                                                       \
+    printf("[ERRORXXX5] %s|%d: " #flag "\r\n", __func__, __LINE__); \
   }
 #else
 #define THREAD_DEBUG(content, ...)

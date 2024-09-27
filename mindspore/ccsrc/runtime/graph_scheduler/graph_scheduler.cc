@@ -1000,7 +1000,7 @@ void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<std::vecto
     ProcessUceError(actor_set);
 
     // May set exception in the wait time, need throw the exception to avoid affecting the next execution.
-    MsException::Instance().CheckException();
+    // MsException::Instance().CheckException();
     MS_LOG(EXCEPTION) << op_context.error_info_;
   }
 

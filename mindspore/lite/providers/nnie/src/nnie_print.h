@@ -21,12 +21,12 @@
 #include "src/nnie_memory.h"
 
 #define LOG_TAG1 "NNIE"
-#define LOGE(format, ...)                                                                       \
-  do {                                                                                          \
-    if (1) {                                                                                    \
-      fprintf(stderr, "\n[ERROR] " LOG_TAG1 " [" __FILE__ ":%d] %s] ", __LINE__, __FUNCTION__); \
-      fprintf(stderr, format, ##__VA_ARGS__);                                                   \
-    }                                                                                           \
+#define LOGE(format, ...)                                                                            \
+  do {                                                                                               \
+    if (1) {                                                                                         \
+      fprintf(stderr, "\n[ERRORXXXX8] " LOG_TAG1 " [" __FILE__ ":%d] %s] ", __LINE__, __FUNCTION__); \
+      fprintf(stderr, format, ##__VA_ARGS__);                                                        \
+    }                                                                                                \
   } while (0)
 
 #define LOGW(format, ...)                                                                         \
