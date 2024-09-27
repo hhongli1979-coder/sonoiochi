@@ -1842,18 +1842,19 @@ REG_BPROP_BUILDER("TransposeExt").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib)
 
 REG_BPROP_BUILDER("TExt").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
   auto dout = ib->GetInput(kIndex2);
+  auto true_case = [&dout](Emitter *e) -> NodePtrList { return {e->Transpose(dout, {1, 0})}; };
+  auto false_case = [&dout](Emitter *e) -> NodePtrList { return {dout}; };
   if(IsDynamic(ib->GetShape(dout))){
-    auto input_shape_is2 = [&dout](Emitter *e) -> NodePtrList { return {e->Transpose(dout, {1, 0})}; };
-    auto input_shape_not2 = [&dout](Emitter *e) -> NodePtrList { return {dout}; };
     auto rank = ib->Emit("Rank", {dout});
     auto cond = ib->Emit("scalar_eq", {rank, ib->Value(static_cast<int64_t>(kDim2))});
-    auto dx = ib->Conditional(cond, input_shape_is2, input_shape_not2);
+    auto dx = ib->Conditional(cond, true_case, false_case);
     return {dx};
   }
-  if(ib->GetShape(dout).size()==2){
-    return {ib->Transpose(dout, {1, 0})};
+  if (ib->GetSize(dout) > 0) {
+    return true_case(ib);
+  } else {
+    return false_case(ib);
   }
-  return {dout};
 });
 
 REG_BPROP_BUILDER("Slice").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
