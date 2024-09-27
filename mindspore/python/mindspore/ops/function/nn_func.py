@@ -8502,6 +8502,12 @@ def embedding(input, weight, padding_idx=None, max_norm=None, norm_type=2.0, sca
         raise TypeError(f"For Embedding, the weight must be a mindspore.Parameter, but got {type(weight)}.")
     return embedding_op(input, weight, padding_idx, max_norm, norm_type, scale_grad_by_freq)
 
+def rotated_iou(boxes, query_boxes, trans=False, mode=0, is_cross=True, v_threthold=0.0, e_threthold=0.0):
+    op = _get_cache_prim(NN_OPS.RotatedIou)(trans, mode, is_cross, v_threthold, e_threthold)
+    boxes = boxes.transpose(0, 2, 1)
+    query_boxes = query_boxes.transpose(0, 2, 1)
+    return op(boxes, query_boxes)
+
 
 __all__ = [
     'adaptive_avg_pool1d',
@@ -8608,5 +8614,6 @@ __all__ = [
     'add_layer_norm',
     'group_norm',
     'rms_norm',
+    'rotated_iou',
 ]
 __all__.sort()

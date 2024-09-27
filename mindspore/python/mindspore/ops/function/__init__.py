@@ -550,6 +550,7 @@ from .nn_func import (
     channel_shuffle,
     hardsigmoid,
     group_norm,
+    rotated_iou,
 )
 from .linalg_func import (
     cond,

@@ -328,13 +328,19 @@ NodePtrList Conv2DTransposeBpropExpander(BpropBuilder *ib) {
   auto x = ib->GetInput(kIndex0);
   auto w = ib->GetInput(kIndex1);
   auto f_sizes = ib->GetInput(kIndex2);
-  auto dout = ib->GetInput(kIndex4);
+  auto b = ib->GetInput(kIndex3);
+  auto dout = ib->GetInput(kIndex5);
   auto w_shape = ib->Shape(w);
   auto dx = x->need_compute_grad_out() ? ib->Emit(kConv2DOpName, {dout, w}, Conv2DAttrs(ib)) : ib->OutZeros(x);
   auto dw = w->need_compute_grad_out()
               ? ib->Emit(kConv2DBackpropFilterOpName, {x, dout, w_shape}, Conv2DBackpropAttrs(ib))
               : ib->OutZeros(w);
-  return {dx, dw, ib->OutZeros(f_sizes)};
+
+  auto bias_type = b->abstract()->BuildType();
+  bool need_db = bias_type->isa<TypeNone>() ? false : b->need_compute_grad_out();
+  auto db =
+    need_db ? ib->Emit(kBiasAddGradOpName, {dout, ib->EmitValue(MakeValue<int64_t>(Format::NCHW))}) : ib->OutZeros(b);
+  return {dx, dw, ib->OutZeros(f_sizes), db};
 }
 
 class BiasAddGradShapeCalc : public ShapeCalcFunctor {
@@ -431,7 +437,8 @@ REG_BPROP_BUILDERS_BEGIN(GradNnOps)
 REG_BPROP_BUILDER("Conv2D").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto w = ib->GetInput(kIndex1);
-  auto dout = ib->GetInput(kIndex3);
+  auto b = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex4);
   auto x_shape = ib->Shape(x);
   auto w_shape = ib->Shape(w);
   auto format = GetValue<std::string>(ib->GetAttr("format"));
@@ -472,7 +479,11 @@ REG_BPROP_BUILDER("Conv2D").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
                                                    {"pad", ib->GetAttr("pad")},
                                                    {"pad_list", pad_list}})
                                        : ib->OutZeros(w);
-  return {dx, dw};
+  auto bias_type = b->abstract()->BuildType();
+  bool need_db = bias_type->isa<TypeNone>() ? false : b->need_compute_grad_out();
+  auto db =
+    need_db ? ib->Emit(kBiasAddGradOpName, {dout, ib->EmitValue(MakeValue<int64_t>(Format::NCHW))}) : ib->OutZeros(b);
+  return {dx, dw, db};
 });
 
 REG_BPROP_BUILDER("Convolution").SetUnusedInputs({i9}).SetBody(BODYFUNC(ib) {

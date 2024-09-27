@@ -1854,7 +1854,8 @@ class Conv2DBackpropInput(Primitive):
     __mindspore_signature__ = (
         sig.make_sig('out_backprop', dtype=sig.sig_dtype.T),
         sig.make_sig('filter', dtype=sig.sig_dtype.T1),
-        sig.make_sig('input_sizes', dtype=sig.sig_dtype.T2)
+        sig.make_sig('input_sizes', dtype=sig.sig_dtype.T2),
+        sig.make_sig('bias', dtype=sig.sig_dtype.T3, default=None)
     )
 
     @prim_attr_register
@@ -9573,3 +9574,9 @@ class AllFinite(Primitive):
                 raise RuntimeError(
                     "The version of Ascend AI software package installed "
                     "in the current environment does not support AllFinite.")
+
+class RotatedIou(Primitive):
+    @prim_attr_register
+    def __init__(self, trans, mode, is_cross, v_threthold, e_threthold):
+        pass
+

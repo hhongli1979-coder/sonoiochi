@@ -139,7 +139,6 @@ void CommonFinalOptimization(const std::shared_ptr<session::KernelGraph> &kernel
 
 PassManagerPtr GetCommonUnifyMindIRPassManager() {
   auto pm = std::make_shared<PassManager>("common_unify_mindir_pm");
-  pm->AddPass(std::make_shared<ConvTransposeToConvBackpropInputPass>());
   pm->AddPass(std::make_shared<CustomOpRegInfoToAttr>());
   pm->AddPass(std::make_shared<InplaceAssignForCustomOp>());
   pm->AddPass(std::make_shared<ConvertAttrToUnifyMindIR>());

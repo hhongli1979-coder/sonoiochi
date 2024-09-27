@@ -54,6 +54,15 @@ OUTPUT_MAP(Iou) = {{0, OUTPUT_DESC(overlap)}};
 REG_ADPT_DESC(IOU, kNameIOU, ADPT_DESC(Iou))
 REG_ADPT_DESC(Iou, kIouOpName, ADPT_DESC(Iou))
 
+INPUT_MAP(RotatedIou) = {{1, INPUT_DESC(boxes)}, {2, INPUT_DESC(query_boxes)}};
+ATTR_MAP(RotatedIou) = {{"trans", ATTR_DESC(trans, AnyTraits<bool>())},
+                        {"mode", ATTR_DESC(mode, AnyTraits<std::string>())},
+                        {"is_cross", ATTR_DESC(is_cross, AnyTraits<bool>())},
+                        {"v_threthold", ATTR_DESC(v_threthold, AnyTraits<float>())},
+                        {"e_threthold", ATTR_DESC(e_threthold, AnyTraits<float>())}};
+OUTPUT_MAP(RotatedIou) = {{0, OUTPUT_DESC(iou)}};
+REG_ADPT_DESC(RotatedIou, kNameRotatedIou, ADPT_DESC(RotatedIou))
+
 // CheckValid
 INPUT_MAP(CheckValid) = {{1, INPUT_DESC(bbox_tensor)}, {2, INPUT_DESC(img_metas)}};
 ATTR_MAP(CheckValid) = EMPTY_ATTR_MAP;
