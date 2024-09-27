@@ -29,10 +29,10 @@ BaseShapePtr TExtFuncImpl::InferShape(const PrimitivePtr &primitive, const std::
   MS_EXCEPTION_IF_NULL(input_args[kIndex0]);
   auto x_shape = input_args[kIndex0]->GetShape();
   auto x_shape_vec = x_shape->GetShapeVector();
-  if (IsDynamicRank(x_shape_vec)) {
-    ShapeVector dyn_output{abstract::Shape::kShapeRankAny};
-    return std::make_shared<abstract::Shape>(std::move(dyn_output));
-  }
+  // if (IsDynamicRank(x_shape_vec)) {
+  //   ShapeVector dyn_output{abstract::Shape::kShapeRankAny};
+  //   return std::make_shared<abstract::Shape>(std::move(dyn_output));
+  // }
   auto x_rank = x_shape_vec.size();
   MS_CHECK_VALUE(x_rank >= 0 && x_rank <=2, 
                 "For 't', the input dims must be in range [0, 2], but got " + std::to_string(x_rank));
@@ -53,9 +53,9 @@ ShapeArray TExtFuncImpl::InferShape(const PrimitivePtr &primitive, const ValuePt
   const auto &x_tensor = input_values[kIndex0]->cast<tensor::BaseTensorPtr>();
   auto x_shape = x_tensor->shape();
   
-  if(IsDynamicRank(x_shape)){
-    return {x_shape};
-  }
+  // if(IsDynamicRank(x_shape)){
+  //   return {x_shape};
+  // }
   auto x_rank = x_shape.size();
   MS_CHECK_VALUE(x_rank >= 0 && x_rank <=2, 
                   "For 't', the input dims must be in range [0, 2], but got " + std::to_string(x_rank));
