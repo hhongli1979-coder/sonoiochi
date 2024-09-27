@@ -354,7 +354,6 @@ CNodePtr NewCastNode(const AnfNodePtr &tensor_node, const TypeId &dtype) {
   auto cast_node = tensor_node->func_graph()->NewCNode(cast_inputs);
 
   MS_EXCEPTION_IF_NULL(cast_node);
-  common::AnfAlgo::SetNodeAttrSafely(kAttrDstType, TypeIdToType(dtype), cast_node);
   cast_node->set_scope(tensor_node->scope());
   return cast_node;
 }

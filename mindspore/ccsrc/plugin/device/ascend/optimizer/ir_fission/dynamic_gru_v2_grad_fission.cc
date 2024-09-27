@@ -73,12 +73,15 @@ AnfNodePtr CastNodeToSpecificDType(const FuncGraphPtr &func_graph, const AnfNode
   }
   std::vector<AnfNodePtr> cast_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimCast->name()))};
   (void)cast_inputs.emplace_back(node);
+
+  auto type_value = std::make_shared<Int64Imm>(static_cast<int64_t>(dtype));
+  auto dst_type_node = NewValueNode(type_value);
+  (void)cast_inputs.emplace_back(dst_type_node);
   auto cast_cnode = NewCNode(cast_inputs, func_graph);
   if (cast_cnode == nullptr) {
     MS_LOG(INTERNAL_EXCEPTION) << "CastNodeToSpecificDType failed. node: " << node->fullname_with_scope();
   }
   common::AnfAlgo::SetOutputInferTypeAndShape({dtype}, {shape}, cast_cnode.get());
-  common::AnfAlgo::SetNodeAttr(kAttrDstType, TypeIdToType(dtype), cast_cnode);
   common::AnfAlgo::SetNodeAttr("is_backend_insert", MakeValue(true), cast_cnode);
   MS_LOG(DEBUG) << "Insert " << cast_cnode->fullname_with_scope() << " from " << src_dtype << " to " << dtype;
   return cast_cnode;

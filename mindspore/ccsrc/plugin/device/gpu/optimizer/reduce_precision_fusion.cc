@@ -36,19 +36,24 @@ void ReducePrecision(const FuncGraphPtr &graph, const AnfNodePtr &node, size_t i
   MS_EXCEPTION_IF_NULL(node);
   auto prim = std::make_shared<Primitive>(prim::kPrimCast->name());
   MS_EXCEPTION_IF_NULL(prim);
-  std::vector<AnfNodePtr> inputs = {NewValueNode(prim), common::AnfAlgo::GetInputNode(utils::cast<CNodePtr>(node), i)};
+
+  auto type_id_value = std::make_shared<Int64Imm>(static_cast<int64_t>(cast_type));
+  auto kernel_graph = graph->cast<KernelGraphPtr>();
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  auto dst_type_node = kernel_graph->NewValueNode(type_id_value->ToAbstract(), type_id_value);
+  std::vector<AnfNodePtr> inputs = {NewValueNode(prim), common::AnfAlgo::GetInputNode(utils::cast<CNodePtr>(node), i),
+                                    dst_type_node};
   auto cast = graph->NewCNode(inputs);
   MS_EXCEPTION_IF_NULL(cast);
-  prim->AddAttr(kAttrDstType, TypeIdToType(cast_type));
   auto cast_shape = {AnfAlgo::GetInputDeviceShape(node, i)};
   common::AnfAlgo::SetOutputInferTypeAndShape({cast_type}, cast_shape, cast.get());
   FuncGraphManagerPtr manager = graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
   manager->SetEdge(node, i + 1, cast);
   kernel::KernelBuildInfo::KernelBuildInfoBuilder builder;
-  builder.SetInputsFormat({kOpFormat_DEFAULT});
+  builder.SetInputsFormat({kOpFormat_DEFAULT, kOpFormat_DEFAULT});
   builder.SetOutputsFormat({kOpFormat_DEFAULT});
-  builder.SetInputsDeviceType({src_type});
+  builder.SetInputsDeviceType({src_type, kNumberTypeInt64});
   builder.SetOutputsDeviceType({cast_type});
   builder.SetKernelType(UNKNOWN_KERNEL_TYPE);
   builder.SetProcessor(kernel::Processor::CUDA);

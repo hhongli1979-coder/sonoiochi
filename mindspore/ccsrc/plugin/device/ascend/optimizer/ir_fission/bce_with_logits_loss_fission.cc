@@ -86,11 +86,12 @@ AnfNodePtr BCEWithLogitsLossFission::AddReduceNode(const FuncGraphPtr &func_grap
   (void)prim->AddAttr("output_names", MakeValue("y"));
 
   if (type == kNumberTypeFloat16) {
+    auto type_value = std::make_shared<Int64Imm>(static_cast<int64_t>(kNumberTypeFloat16));
+    auto dst_type_node = NewValueNode(type_value);
     std::vector<AnfNodePtr> cast_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimCast->name())),
-                                           reduce_node};
+                                           reduce_node, dst_type_node};
     auto cast_node = NewCNode(cast_inputs, func_graph);
     common::AnfAlgo::SetOutputTypeAndDetailShape({kNumberTypeFloat16}, shape, cast_node.get());
-    common::AnfAlgo::SetNodeAttr(kAttrDstType, TypeIdToType(kNumberTypeFloat16), cast_node);
     cast_node->set_scope(reduce_node->scope());
     return cast_node;
   }

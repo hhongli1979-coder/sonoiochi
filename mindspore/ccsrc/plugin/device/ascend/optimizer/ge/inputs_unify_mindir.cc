@@ -201,7 +201,6 @@ AnfNodePtr InputsUnifyMindIR::CreateCastNode(const FuncGraphPtr &func_graph, con
   MS_EXCEPTION_IF_NULL(cast);
   auto abs = InferAbstract(prim, {node, dst_type_value});
   cast->set_abstract(abs);
-  common::AnfAlgo::SetNodeAttr(kAttrDstType, data_type, cast);
   common::AnfAlgo::SetNodeAttr(kAttrInputNames, MakeValue(std::vector<std::string>({"input_x", "dtype"})), cast);
   common::AnfAlgo::SetNodeAttr(kAttrOutputNames, MakeValue(std::vector<std::string>({"output"})), cast);
   return cast;

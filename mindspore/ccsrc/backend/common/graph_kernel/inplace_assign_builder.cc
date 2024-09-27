@@ -144,9 +144,10 @@ CNodePtr InplaceAssignBuilder::CreateCleanCompositeNode(const InplaceAssignerInf
 
   AnfNodePtr broadcast_input_node;
   if (dst_type == kNumberTypeFloat16) {
-    AnfNodePtrList cast_inputs = {NewValueNode(prim::kPrimCast), value_node};
+    auto type_value = std::make_shared<Int64Imm>(static_cast<int64_t>(dst_type));
+    auto target_type_node = NewValueNode(type_value);
+    AnfNodePtrList cast_inputs = {NewValueNode(prim::kPrimCast), value_node, target_type_node};
     auto cast_node_inner = CreateCNode(cast_inputs, new_sub_graph, {format, {1}, TypeIdToType(dst_type)});
-    SetNodeAttrSafely("dst_type", kFloat32, cast_node_inner);
     broadcast_input_node = cast_node_inner;
   } else {
     broadcast_input_node = value_node;
