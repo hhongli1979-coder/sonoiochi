@@ -60,6 +60,8 @@ using complex128 = std::complex<double>;
 
 const PrimitiveSet expand_prims = {prim::kPrimMakeTuple};
 const std::set<std::string> kNodeTupleOutSet = {kMakeTupleOpName, kGetNextOpName};
+const std::vector<TypeId> monad_type_id = {TypeId::kObjectTypeMonad, TypeId::kObjectTypeUMonad,
+                                           TypeId::kObjectTypeIOMonad};
 
 void GetRealOutputRecursively(const AnfNodePtr &node, size_t output_index, std::vector<KernelWithIndex> *inputs) {
   MS_EXCEPTION_IF_NULL(node);
@@ -126,6 +128,11 @@ std::vector<KernelWithIndex> GetAllOutputWithIndexInner(const AnfNodePtr &node,
                                                         const std::vector<PrimitivePtr> &return_types) {
   MS_EXCEPTION_IF_NULL(node);
   MS_LOG(DEBUG) << "Output node: " << node->fullname_with_scope();
+  if (std::any_of(return_types.begin(), return_types.end(), [&node](const PrimitivePtr &prim_type) -> bool {
+        return common::AnfAlgo::CheckPrimitiveType(node, prim_type);
+      })) {
+    return {KernelWithIndex(node, 0)};
+  }
   std::vector<KernelWithIndex> ret;
   std::vector<KernelWithIndex> ret_empty;
   // The MakeTuple/MakeSparse node need expand and recurse.
@@ -383,7 +390,7 @@ KernelWithIndex AnfAlgo::VisitKernelWithReturnType(const AnfNodePtr &anf_node, s
   if (IsOneOfPrimitiveCNode(cnode, follow_first_input_prims)) {
     return VisitKernelWithReturnType(cnode->input(kRealInputIndexInDepend), index, skip_nop_node, return_types);
   }
-  if (IsNopNode(cnode) && skip_nop_node) {
+  if (skip_nop_node && IsNopNode(cnode)) {
     return VisitKernelWithReturnType(cnode->input(kNopNodeRealInputIndex), 0, skip_nop_node, return_types);
   }
   return KernelWithIndex(anf_node, index);
@@ -1257,6 +1264,21 @@ bool AnfAlgo::IsCommunicationOp(const AnfNodePtr &node) {
   return IsCommunicationOp(kernel_name);
 }
 
+bool AnfAlgo::IsLcclCommunicationOp(const AnfNodePtr &node) {
+  if (!IsCommunicationOp(node)) {
+    return false;
+  }
+  auto primitive = AnfAlgo::GetCNodePrimitive(node);
+  MS_EXCEPTION_IF_NULL(primitive);
+  ValuePtr attr_collective_comm_lib = primitive->GetAttr(kAttrCollectiveCommLib);
+  if (attr_collective_comm_lib == nullptr) {
+    return false;
+  }
+
+  auto collective_comm_lib = GetValue<std::string>(attr_collective_comm_lib);
+  return (collective_comm_lib == "LCCL") ? true : false;
+}
+
 bool AnfAlgo::IsDtypeFormatSensitiveOp(const AnfNodePtr &node) {
   static const std::set<std::string> kDtypeFormatSensitiveOpNames = {kCastOpName};
   MS_EXCEPTION_IF_NULL(node);
@@ -1652,6 +1674,20 @@ bool AnfAlgo::IsNodeOutputDynamicRank(const AnfNodePtr &node) {
     }
   }
   return base_shape->IsDimUnknown();
+}
+
+bool AnfAlgo::IsDynamicShapeFuncGraph(const FuncGraphPtr &func_graph) {
+  if (func_graph == nullptr) {
+    return false;
+  }
+  auto nodes = TopoSort(func_graph->get_return(), SuccDeeperSimple);
+  return std::any_of(nodes.begin(), nodes.end(), [](const AnfNodePtr &node) {
+    if (node == nullptr || common::AnfAlgo::IsCallNode(node)) {
+      return false;
+    }
+    return common::AnfAlgo::IsDynamicShape(node) || common::AnfAlgo::IsDynamicSequence(node) ||
+           common::AnfAlgo::IsNodeMutableScalar(node);
+  });
 }
 
 bool AnfAlgo::IsDynamicShape(const AnfNodePtr &node) {
@@ -2718,6 +2754,14 @@ bool AnfAlgo::IsDynamicGraph(const FuncGraphPtr &func_graph) {
   }
   if (pyexecute_node != nullptr) {
     MS_LOG(INFO) << "Func graph:" << func_graph->ToString() << " has pyexecute node:" << pyexecute_node->DebugString();
+    return true;
+  }
+  return false;
+}
+
+bool AnfAlgo::IsMonadType(const TypeId &type_id) {
+  if (std::any_of(monad_type_id.begin(), monad_type_id.end(),
+                  [&type_id](const TypeId m_type_id) { return type_id == m_type_id; })) {
     return true;
   }
   return false;

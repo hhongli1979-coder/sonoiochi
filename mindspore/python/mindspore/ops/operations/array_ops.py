@@ -44,6 +44,7 @@ from ..auto_generate import (ExpandDims, Reshape, TensorShape, Transpose, Gather
                              Triu, BroadcastTo, StridedSlice, Select, TopkExt, SearchSorted)
 from .manually_defined import Rank, Shape, Tile, Cast, Ones, Zeros
 from ..auto_generate import ArgMaxWithValue, ArgMinWithValue
+from ..auto_generate import TensorScatterElements as TensorScatterElementsExt
 
 class _ScatterOp(PrimitiveWithInfer):
     """
@@ -775,7 +776,7 @@ class UniqueWithPad(Primitive):
         Deprecated
     """
 
-    @deprecated("2.4", "UniqueWithPad", False)
+    @deprecated("2.4", "ops.Unique and ops.PadV3", False)
     @prim_attr_register
     def __init__(self):
         """init UniqueWithPad"""
@@ -4887,7 +4888,7 @@ class SplitV(Primitive):
         self.init_prim_io_names(inputs=['input_x'], outputs=['output'])
 
 
-class TensorScatterElements(Primitive):
+class TensorScatterElements(TensorScatterElementsExt):
     """
     Write all elements in `updates` to the index specified by `indices` in `input_x` according to the reduction
     operation specified by `reduction`.
@@ -4902,6 +4903,9 @@ class TensorScatterElements(Primitive):
     .. warning::
         This is an experimental API that is subject to change or deletion.
 
+    Note:
+        The backward is supported only for the case `updates.shape == indices.shape`.
+
     Args:
         axis (int, optional): Specify which axis to do scatter operation. Default: ``0`` .
         reduction (str, optional): Which reduction operation to scatter, default is ``"none"`` . Other option: "add".
@@ -4911,7 +4915,7 @@ class TensorScatterElements(Primitive):
         - **indices** (Tensor) - The index of `input_x` to do scatter operation whose data type must be int32 or
           int64. It has the same rank as `data`. And accepted range is [-s, s) where s is the size along axis.
         - **updates** (Tensor) - The tensor doing the scatter operation with `data`,
-          it has the same type as `data` and the same shape as `indices`.
+          it has the same type as `data`.
 
     Outputs:
         Tensor, has the same shape and type as `data`.
@@ -4946,16 +4950,7 @@ class TensorScatterElements(Primitive):
 
     @prim_attr_register
     def __init__(self, axis=0, reduction="none"):
-        """Initialize TensorScatterElements"""
-        validator.check_value_type("axis", axis, [int], self.name)
-        validator.check_value_type("reduction", reduction, [str], self.name)
-        validator.check_string(reduction, ["none", "add"], "reduction", self.name)
-        self.init_prim_io_names(inputs=['data', 'indices', 'updates'], outputs=['y'])
-        target = context.get_context("device_target")
-        if reduction != 'none' and target.lower() == "ascend":
-            raise ValueError(f"For '{self.name}', "
-                             f"Currently Ascend device_target only support `reduction`='none', "
-                             f"but got {reduction}")
+        super().__init__(axis, reduce=reduction)
 
 
 class ExtractVolumePatches(Primitive):

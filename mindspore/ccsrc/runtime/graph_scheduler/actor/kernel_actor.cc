@@ -72,6 +72,8 @@ void KernelActor::Init() {
   real_input_num_ = common::AnfAlgo::GetInputTensorNum(kernel_);
   kernel_info_ = dynamic_cast<KernelInfo *>(kernel_->kernel_info());
   MS_EXCEPTION_IF_NULL(kernel_info_);
+  // monad
+  InitIsMonadInput();
   kernel_mod_ = kernel_info_->MutableKernelMod();
   MS_EXCEPTION_IF_NULL(kernel_mod_);
   is_dynamic_value_ = common::AnfAlgo::IsDynamicValue(kernel_);
@@ -86,7 +88,10 @@ void KernelActor::Init() {
   }
 
   // Check whether the kernel has input node which is a computed depend kernel.
-  launch_ignored_inputs_ = kernel_mod_->GetLaunchIgnoredInputAddressIdx();
+  MS_EXCEPTION_IF_NULL(device_contexts_[0]);
+  auto kernel_executor = device_contexts_[0]->GetKernelExecutor(false);
+  MS_EXCEPTION_IF_NULL(kernel_executor);
+  launch_ignored_inputs_ = kernel_executor->GetLaunchIgnoredInputAddressIdx(kernel_);
 
   stream_ = device_contexts_[0]->device_res_manager_->GetStream(kernel_info_->stream_id());
   // Init the device tensors and kernel launch info.
@@ -144,6 +149,17 @@ void KernelActor::Init() {
   if (multi_stream_safe_value != nullptr) {
     is_multi_stream_safe_ = GetValue<bool>(multi_stream_safe_value);
     MS_LOG(DEBUG) << "cnode : " << cnode->DebugString() << " is thread safe.";
+  }
+}
+
+void KernelActor::InitIsMonadInput() {
+  auto build_info = kernel_info_->GetMutableSelectKernelBuildInfo();
+  MS_EXCEPTION_IF_NULL(build_info);
+  is_monad_input_.resize(real_input_num_, false);
+  for (size_t i = 0; i < real_input_num_; ++i) {
+    if (common::AnfAlgo::IsMonadType(build_info->GetInputDeviceType(i))) {
+      is_monad_input_[i] = true;
+    }
   }
 }
 
@@ -608,6 +624,10 @@ void KernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
 
 void KernelActor::SetMemInfoForRdr() {
   for (size_t i = 0; i < input_device_tensors_.size(); ++i) {
+    if (is_monad_input_[i]) {
+      continue;
+    }
+    MS_EXCEPTION_IF_NULL(input_device_tensors_[i]);
     mem_info_.inputs_[i]->addr = input_device_tensors_[i]->GetMutablePtr();
     mem_info_.inputs_[i]->size = input_device_tensors_[i]->GetSize();
   }
@@ -784,7 +804,7 @@ void KernelActor::FetchOutputDeviceTensor(OpContext<DeviceTensor> *const context
 
 void KernelActor::PreLaunchKernel(OpContext<DeviceTensor> *) {
   for (size_t i = 0; i < input_device_tensors_.size(); ++i) {
-    if (!input_device_tensors_[i]->GetValidPtr(kernel_info_->stream_id())) {
+    if (input_device_tensors_[i] == nullptr || !input_device_tensors_[i]->GetValidPtr(kernel_info_->stream_id())) {
       MS_LOG(DEBUG) << "For kernel: " << kernel_->fullname_with_scope() << ", input device tensor "
                     << input_device_tensors_[i] << " has no device ptr.";
     }
@@ -1188,13 +1208,14 @@ void KernelActor::ProcessMultiStreamAfterKernelLaunch(OpContext<DeviceTensor> *c
   auto stream_id = kernel_info_->stream_id();
   if (stream_id != kDefaultStreamIndex) {
     for (const auto &input_kernel_tensor : input_kernel_tensors_) {
-      if (input_kernel_tensor->stream_id() == kernel_info_->stream_id()) {
+      if (input_kernel_tensor->stream_id() == stream_id) {
         cross_stream_addresses_.emplace_back(kDefaultStreamIndex, input_kernel_tensor->device_ptr());
       }
     }
     for (const auto &output_kernel_tensor : output_kernel_tensors_) {
       cross_stream_addresses_.emplace_back(kDefaultStreamIndex, output_kernel_tensor->device_ptr());
     }
+
     // Record event.
     if (!cross_stream_addresses_.empty()) {
       MS_LOG(DEBUG) << "Record event for kernel : " << kernel_->fullname_with_scope()

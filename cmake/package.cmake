@@ -57,20 +57,6 @@ install(
 )
 
 install(
-    TARGETS mindspore_shared_lib
-    DESTINATION ${INSTALL_LIB_DIR}
-    COMPONENT mindspore
-)
-
-if(ENABLE_D OR ENABLE_GPU)
-    install(
-            TARGETS api_lib
-            DESTINATION ${INSTALL_LIB_DIR}
-            COMPONENT mindspore
-    )
-endif()
-
-install(
     TARGETS mindspore_core mindspore_ops mindspore_common mindspore_backend mindspore_np_dtype
     DESTINATION ${INSTALL_LIB_DIR}
     COMPONENT mindspore
@@ -219,6 +205,12 @@ if(ENABLE_D)
         )
         if(DEFINED ENV{MS_INTERNAL_KERNEL_HOME})
             install(
+                    TARGETS mindspore_internal_kernels LIBRARY
+                    DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
+                    COMPONENT mindspore
+                    NAMELINK_SKIP
+            )
+            install(
                     TARGETS lowlatency_collective
                     DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
                     COMPONENT mindspore
@@ -243,6 +235,11 @@ if(ENABLE_D OR ENABLE_ACL)
     endif()
     set(ASCEND_DRIVER_PATH ${ASCEND_PATH}/driver/lib64/common)
 
+    install(
+        TARGETS ms_atb_boost
+        DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
+        COMPONENT mindspore
+    )
     if(ENABLE_D)
         install(
           TARGETS hccl_plugin

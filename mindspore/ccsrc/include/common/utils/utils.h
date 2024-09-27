@@ -160,6 +160,7 @@ constexpr auto kAttrSrcRank = "src_rank";
 constexpr auto kAttrSrTag = "sr_tag";
 constexpr auto kAttrRootRank = "root_rank";
 constexpr auto kAttrComm = "comm";
+constexpr auto kAttrCollectiveCommLib = "collective_comm_lib";
 constexpr auto kAttrIsTraining = "is_training";
 constexpr auto kAttrFusionId = "fusion_id";
 constexpr auto kAttrDuplicated = "duplicated";
@@ -175,6 +176,7 @@ constexpr auto kAttrDatadumpOriginalNames = "_datadump_original_names";
 constexpr auto kAttrDatadumpIsMultiop = "_datadump_is_multiop";
 constexpr auto kAttrNeedRecordEvent = "need_record_event";
 constexpr auto kAttrStreamId = "stream_id";
+constexpr auto kStreamDistinctionLabel = "stream_distinction_label";
 constexpr auto kAttrRecomputeId = "recompute_id";
 constexpr auto kAttrRecordEvent = "record_event";
 constexpr auto kAttrAccumulatedAttention = "AccumulatedAttention";
@@ -362,6 +364,7 @@ constexpr auto kAttrAnyOutputName = "is_any_output";
 constexpr auto kAttrForFormatChange = "for_format_change";
 constexpr auto kAttrReplaceRealKernelInBackend = "replace_real_kernel_in_backend";
 constexpr auto kAttrRefNodeMonadOutputIdx = "ref_node_monad_output_idx";
+constexpr auto kAttrRefNodeMonadInputIdx = "ref_node_monad_input_idx";
 constexpr auto kAttrRandomOpSnapShot = "random_op_snapshot";
 constexpr auto kAttrTbeOpAtomicDtypes = "tbe_op_atomic_dtypes";
 constexpr auto kAttrTbeOpAtomicInt64Values = "tbe_op_atomic_int64_values";
@@ -432,6 +435,7 @@ constexpr char kInlineSubGraphName[] = "inline_sub_graph_name";
 constexpr char kAttrBpropAutoMonadLevel[] = "bprop_auto_monad_level";
 constexpr char kAttrSideEffectBpropAppPropagate[] = "side_effect_bprop_app_propagate";
 constexpr char kAttrSideEffectBpropApp[] = "side_effect_bprop_app";
+constexpr char kAttrCheckComplex[] = "check_complex";
 constexpr auto kAttrOriginOutputShape = "origin_output_shape";
 constexpr auto kAttrOriginInputShapes = "origin_input_shapes";
 constexpr char kAttrNotRemove[] = "not_remove";
@@ -717,6 +721,7 @@ constexpr auto kJsonName = "json_name";
 constexpr auto kHasSelectKernelBuildInfo = "has_select_kernel_build_info";
 constexpr auto kBackendParamToFrontendParamIndex = "backend_param_to_frontend_param_index_";
 constexpr auto kLabelNum = "label_num";
+constexpr auto kEnableMultiStream = "enable_multi_stream";
 constexpr auto kParameterUniqueNameToName = "param_unique_name_to_name";
 constexpr auto kRefInOutMap = "ref_in_out_map";
 constexpr auto kRetryIntervalMilliSeconds = 500;
@@ -727,6 +732,36 @@ constexpr auto kGeGraphKey = "ge.graph_key";
 constexpr auto kGeGraphCompilerCacheDir = "ge.graph_compiler_cache_dir";
 constexpr auto kIsRefGraph = "is_ref_graph";
 constexpr auto kFromRefGraph = "from_ref_graph";
+constexpr auto kGraphOutputToFrontNodeMap = "graph_output_to_front_node_map";
+constexpr auto kFrontNodeToGraphOutputMap = "front_node_to_graph_output_map";
+constexpr auto kInlineSubGraphKernelsMap = "inline_sub_graph_kernels";
+constexpr auto kConditionGatherToSwitchMap = "condition_gather_to_switch";
+constexpr auto kSomasOutputResult = "somas_output_result";
+constexpr auto kSomasWorkspaceResult = "somas_workspace_result";
+constexpr auto kSomasWholeBlockSize = "somas_whole_block_size";
+constexpr auto kSomasMergedBlocksMap = "somas_merged_blocks_map";
+
+// Backend compile cache.
+constexpr auto kKernelGraphToDeviceContext = "kernel_graph_to_device_context";
+constexpr auto kGrahpId = "graph_id";
+constexpr auto kKernelGraphToDeviceId = "kernel_graph_to_device_id";
+constexpr auto kKernelGraphToDeviceName = "kernel_graph_to_device_name";
+constexpr auto kFuncGraphToKernelGraphIds = "func_graph_to_kernel_graph_ids";
+constexpr auto kFuncGraphPtrId = "sub_func_graph_ptr_id";
+constexpr auto kSubFuncGraphId = "sub_func_graph_ids";
+constexpr auto kControlNodeId = "control_node_id";
+constexpr auto kOutputNodeId = "output_node_id";
+constexpr auto kDeviceName = "device_name";
+constexpr auto kDeviceId = "device_id";
+constexpr auto kIsRootGraph = "CompileCacheFuncGraph";
+constexpr auto kMsExcutionMode = "ms_excution_mode";
+constexpr auto kControlNodeCache = "ControlNodeCache";
+constexpr auto kTupleBackendFrontAnfIndex = "tuple_backend_front_anf_index_map";
+constexpr auto kKernelGraphNum = "kernel_graph_num";
+constexpr auto kBackendFrontAnfExt = "backend_front_anf_ext";
+constexpr auto kBackendAddTensorMove = "backend_add_tensor_move";
+constexpr auto kIncludeNotCutAttrAnf = "include_not_cut_attr_anf";
+constexpr auto kIncludeRealBackendAttrAnf = "include_real_backend_flag_anf";
 
 // recompute and parallel
 constexpr auto kRecomputeInsert = "recompute_insert";
@@ -741,6 +776,7 @@ constexpr auto kRankID = "RANK_ID";
 
 // pyexecute.
 constexpr auto kSyncUserDataHandler = "sync_user_data_handler";
+constexpr auto kGetValueByUserDataHandler = "get_value_by_user_data_handler";
 
 constexpr auto kRealElementsSize = "real_elements_size";
 

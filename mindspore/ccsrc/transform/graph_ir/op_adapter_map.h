@@ -24,6 +24,7 @@
 
 namespace mindspore {
 namespace transform {
+constexpr const char kNameApplyRotaryPosEmb[] = "ApplyRotaryPosEmb";
 constexpr const char kNameCustomOp[] = "Custom";
 constexpr const char kNameConst[] = "Const";
 constexpr const char kNameParam[] = "parameter";
@@ -120,6 +121,8 @@ constexpr const char kNameApplyProximalGradientDescent[] = "ApplyProximalGradien
 constexpr const char kNameExtractImagePatches[] = "ExtractImagePatches";
 constexpr const char kNameReLU6[] = "ReLU6";
 constexpr const char kNameReLU6Grad[] = "ReLU6Grad";
+constexpr const char kNameSwiglu[] = "Swiglu";
+constexpr const char kNameSwigluGrad[] = "SwigluGrad";
 constexpr const char kNameSoftplus[] = "Softplus";
 constexpr const char kNameSoftplusGrad[] = "SoftplusGrad";
 constexpr const char kNameElu[] = "Elu";
@@ -344,6 +347,7 @@ constexpr const char kNameLARSUpdate[] = "LARSUpdate";
 constexpr const char kNameRound[] = "Round";
 constexpr const char kNamePrint[] = "Print";
 constexpr const char kNameTensorDump[] = "TensorDump";
+constexpr const char kNameTensorReport[] = "TensorReport";
 constexpr const char kNameStringFormat[] = "StringFormat";
 constexpr const char kNameApplyFtrl[] = "ApplyFtrl";
 constexpr const char kNameDiag[] = "Diag";
@@ -498,6 +502,7 @@ constexpr const char kNameTfIdfVectorizer[] = "TfIdfVectorizer";
 constexpr const char kNameMVNV2[] = "MVNV2";
 constexpr const char kNameCommonGRU[] = "CommonGRU";
 constexpr const char kNameTril[] = "Tril";
+constexpr const char kNameTrilExt[] = "TrilExt";
 constexpr const char kNameConv2DTransposeV2[] = "Conv2DTransposeV2";
 constexpr const char kNameGridSampler3D[] = "GridSampler3D";
 constexpr const char kNameGridSampler3DGrad[] = "GridSampler3DGrad";

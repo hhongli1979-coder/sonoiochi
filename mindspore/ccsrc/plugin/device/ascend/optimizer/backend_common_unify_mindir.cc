@@ -35,6 +35,7 @@
 #include "plugin/device/ascend/optimizer/ir_fusion/batchnorm_to_bninfer.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/batchnormgrad_to_bninfergrad.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/histogram_fixed_width_fusion.h"
+#include "plugin/device/ascend/optimizer/mindir/add_depend_for_adamw.h"
 #include "plugin/device/ascend/optimizer/mindir/renorm_split.h"
 #include "plugin/device/ascend/optimizer/mindir/optimizer_unify_output.h"
 #include "plugin/device/ascend/optimizer/mindir/space_batch_nd_attr_update.h"
@@ -59,20 +60,20 @@
 #include "plugin/device/ascend/optimizer/ge/getnext_for_ge.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/adaptive_max_pool2d_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/flash_attention_fusion.h"
-#include "plugin/device/ascend/optimizer/ir_fusion/add_layer_norm_fusion.h"
-#include "plugin/device/ascend/optimizer/ir_fusion/add_rms_norm_fusion.h"
-#include "plugin/device/ascend/optimizer/ir_fusion/rms_norm_quant_fusion.h"
-#include "plugin/device/ascend/optimizer/ir_fusion/add_rms_norm_quant_fusion.h"
-#include "plugin/device/ascend/optimizer/ir_fusion/add_cast_rms_norm_cast_fusion.h"
+#include "plugin/device/ascend/optimizer/ir_fusion_infer/add_layer_norm_fusion.h"
+#include "plugin/device/ascend/optimizer/ir_fusion_infer/add_rms_norm_fusion.h"
+#include "plugin/device/ascend/optimizer/ir_fusion_infer/rms_norm_quant_fusion.h"
+#include "plugin/device/ascend/optimizer/ir_fusion_infer/add_rms_norm_quant_fusion.h"
+#include "plugin/device/ascend/optimizer/ir_fusion_infer/add_cast_rms_norm_cast_fusion.h"
 #include "plugin/device/ascend/optimizer/ge/avg_pool_grad_for_ge.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/mc2_fusion.h"
-#include "plugin/device/ascend/optimizer/ir_fusion/shape_reshape_fusion.h"
-#include "plugin/device/ascend/optimizer/ir_fusion/split_concat_fusion.h"
-#include "plugin/device/ascend/optimizer/ir_fusion/matmul_allreduce_fusion.h"
-#include "plugin/device/ascend/optimizer/ir_fusion/inference_matmul_split_fusion.h"
-#include "plugin/device/ascend/optimizer/ir_fusion/inference_swiglu_fusion.h"
-#include "plugin/device/ascend/optimizer/ir_fusion/inference_qbmm_add_fusion.h"
-#include "plugin/device/ascend/optimizer/ir_fusion/inference_qbmm_allreduce_add_fusion.h"
+#include "plugin/device/ascend/optimizer/ir_fusion_infer/shape_reshape_fusion.h"
+#include "plugin/device/ascend/optimizer/ir_fusion_infer/split_concat_fusion.h"
+#include "plugin/device/ascend/optimizer/ir_fusion_infer/matmul_allreduce_fusion.h"
+#include "plugin/device/ascend/optimizer/ir_fusion_infer/inference_matmul_split_fusion.h"
+#include "plugin/device/ascend/optimizer/ir_fusion_infer/inference_swiglu_fusion.h"
+#include "plugin/device/ascend/optimizer/ir_fusion_infer/inference_qbmm_add_fusion.h"
+#include "plugin/device/ascend/optimizer/ir_fusion_infer/inference_qbmm_allreduce_add_fusion.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "plugin/device/ascend/optimizer/ir_fusion_infer/matmul_elemwise_fusion.h"
 #include "utils/phase.h"
@@ -94,6 +95,7 @@ void GetBackendCommonUnifyMindIRPassManager(PassManagerPtr *unify_mindir_pm) {
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::SpaceToBatchNDAttrUpdate>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::BatchToSpaceNDAttrUpdate>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::AdamWeightDecayUnifyMindIR>());
+  (*unify_mindir_pm)->AddPass(std::make_shared<opt::AddDependForAdamW>());
   (*unify_mindir_pm)->AddPass(std::make_shared<CdistFission>());
   (*unify_mindir_pm)->AddPass(std::make_shared<CdistGradFission>());
 
@@ -164,9 +166,9 @@ PassManagerPtr GetBackendFusionGroupPassManager() {
   pm->Add(std::make_shared<opt::AddLayernormFusion>(), graphkernel::OptLevel_0);
   pm->Add(std::make_shared<opt::AddLayernormV3Fusion>(), graphkernel::OptLevel_0);
   pm->Add(std::make_shared<opt::AddLayernormExtFusion>(), graphkernel::OptLevel_0);
+  pm->Add(std::make_shared<opt::QbmmAddFusion>(), graphkernel::OptLevel_0);
   pm->Add(std::make_shared<opt::InferenceSwiGLUFusion>(), graphkernel::OptLevel_0);
   pm->Add(std::make_shared<opt::InferenceMatmulSplitFusion>(), graphkernel::OptLevel_0);
-  pm->Add(std::make_shared<opt::AddLayernormFusion>(), graphkernel::OptLevel_0);
   pm->Add(std::make_shared<opt::ShapeReshapeFusion>(), graphkernel::OptLevel_0);
   pm->Add(std::make_shared<opt::ShapeReshapeFusion2>(), graphkernel::OptLevel_0);
   pm->Add(std::make_shared<opt::AddRmsNormQuantFusion>(), graphkernel::OptLevel_0);
@@ -179,7 +181,6 @@ PassManagerPtr GetBackendFusionGroupPassManager() {
   pm->Add(std::make_shared<opt::MatmulElemAddFusion>(), graphkernel::OptLevel_0);
   pm->Add(std::make_shared<opt::MatmulElemReluFusion>(), graphkernel::OptLevel_0);
   pm->Add(std::make_shared<opt::MatmulElemGeluFusion>(), graphkernel::OptLevel_0);
-  pm->Add(std::make_shared<opt::QbmmAddFusion>(), graphkernel::OptLevel_0);
   pm->Add(std::make_shared<opt::QbmmAllReduceAddFusion>(), graphkernel::OptLevel_0);
 #endif  // ENABLE_INTERNAL_KERNELS
 

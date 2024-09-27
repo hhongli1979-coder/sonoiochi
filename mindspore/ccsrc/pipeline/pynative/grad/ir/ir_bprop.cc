@@ -140,7 +140,7 @@ AnfNodePtr HandleRealToComplex(const tensor::BaseTensorPtr &input, const Abstrac
 void PlantFuncGradBpropGraphDout(const GradParamPtr &grad_param, const FuncGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(grad_param);
-  if (!grad_param->is_func_grad) {
+  if (!grad_param->is_func_grad || graph->parameters().empty()) {
     return;
   }
   // Plant dout tuple or dict
@@ -512,7 +512,9 @@ FuncGraphPtr IrBprop::GetBpropGraphFromExpander(const GradParamPtr &grad_param) 
   PyNativeAlgo::Common::DumpGraphIR("ad_input_graph.ir", grad_param->fg);
   auto current_ad_param = ad_param_;
   ad_param_ = std::make_shared<AdParam>();
-  ad_param_->tape_->debug_info()->set_name("ad_graph");
+  if (ad_param_->tape_->debug_info() != nullptr) {
+    ad_param_->tape_->debug_info()->set_name("ad_graph");
+  }
   bprop_graph_run_by_single_op_ = bprop_graph_run_by_single_op_ || grad_param->use_dynamic_shape_process;
 
   GradGraphByExpander(grad_param);
@@ -537,7 +539,9 @@ FuncGraphPtr IrBprop::GetBpropGraphFromExpander(const GradParamPtr &grad_param) 
     // Just have a return node
     auto ad_graph_dout = ad_param_->tape_->add_parameter();
     ad_graph_dout->set_abstract(grad_param->fg->output()->abstract());
-    ad_graph_dout->debug_info()->set_name("sens");
+    if (ad_graph_dout->debug_info() != nullptr) {
+      ad_graph_dout->debug_info()->set_name("sens");
+    }
     ad_param_->sens_value_ = grad_param->op_grad_info->out_value;
     (void)BuildForwardLastNode();
     // Update dout
@@ -664,8 +668,7 @@ void IrBprop::CreateParameterAdjoint(const GradParamPtr &grad_param) const {
                                                graph_parameters[i]->abstract(), SpecialType::kZerosLikeType);
     auto func_node = std::make_shared<IrFunctionNode>(ad_param_->tape_, zeros_like_dout);
     // Copy to avoid corrupt real input grad info.
-    auto op_arg =
-      PyNativeAlgo::Common::CreateFakeValueWithoutDeviceAddress(grad_param->op_grad_info->input_value[i], true);
+    auto op_arg = ShallowCopyTensorValue(grad_param->op_grad_info->input_value[i]);
     ClearGradMetaData(op_arg);
     auto adjoint = std::make_shared<IrVariable>(func_node, op_arg, true);
     adjoint->set_k_node(param);
@@ -1100,7 +1103,7 @@ AnfNodePtr IrBprop::TraceInputForDict(const IrFunctionNodePtr &fn, const ValuePt
   auto new_din = ad_param_->tape_->NewCNode({NewValueNode(prim::kPrimMakeDict), local_key_node, local_value_node});
   new_din->set_abstract(abs_dict);
   if (index != -1) {
-    LazyAddUser(fn->fake_dout(), new_din, index);
+    LazyAddUser(fn->fake_dout(), local_value_node, index);
   }
   return new_din;
 }

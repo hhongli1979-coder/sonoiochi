@@ -18,7 +18,17 @@
 #include <vector>
 #include <string>
 #include "transform/graph_ir/op_declare/op_declare_macro.h"
+#include "op_def/auto_generate/gen_ops_primitive.h"
+
 namespace mindspore::transform {
+// ApplyRotaryPosEmb
+INPUT_MAP(ApplyRotaryPosEmb) = {
+  {1, INPUT_DESC(query)}, {2, INPUT_DESC(key)}, {3, INPUT_DESC(cos)}, {4, INPUT_DESC(sin)}};
+ATTR_MAP(ApplyRotaryPosEmb) = EMPTY_ATTR_MAP;
+INPUT_ATTR_MAP(ApplyRotaryPosEmb) = {{6, ATTR_DESC(layout, AnyTraits<int64_t>())}};
+OUTPUT_MAP(ApplyRotaryPosEmb) = {{0, OUTPUT_DESC(query)}, {1, OUTPUT_DESC(key)}};
+REG_ADPT_DESC(ApplyRotaryPosEmb, kNameApplyRotaryPosEmb, ADPT_DESC(ApplyRotaryPosEmb))
+
 // InitPartitionMap
 INPUT_MAP(InitPartitionMap) = {{1, INPUT_DESC(ps_num)}, {2, INPUT_DESC(ps_ids)}};
 ATTR_MAP(InitPartitionMap) = {{"_process_node_engine_id", ATTR_DESC(_process_node_engine_id, AnyTraits<std::string>())},
@@ -206,7 +216,8 @@ OUTPUT_MAP(EmbeddingApplyRmsprop) = {{0, OUTPUT_DESC(var_handle)}};
 REG_ADPT_DESC(EmbeddingApplyRmsprop, ops::kNameEmbeddingApplyRmsprop, ADPT_DESC(EmbeddingApplyRmsprop))
 
 // EmbeddingTableImport
-INPUT_MAP(EmbeddingTableImport) = {{1, INPUT_DESC(file_path)}, {2, INPUT_DESC(ps_id)}, {3, INPUT_DESC(table_id)}};
+INPUT_MAP(EmbeddingTableImport) = {
+  {1, INPUT_DESC(file_path)}, {2, INPUT_DESC(ps_id)}, {3, INPUT_DESC(table_id)}, {4, INPUT_DESC(global_step)}};
 ATTR_MAP(EmbeddingTableImport) = {
   {"embedding_dim", ATTR_DESC(embedding_dim, AnyTraits<std::vector<int64_t>>())},
   {"value_total_len", ATTR_DESC(value_total_len, AnyTraits<std::vector<int64_t>>())},
@@ -237,10 +248,7 @@ REG_ADPT_DESC(EmbeddingTableExport, kNameEmbeddingTableExport, ADPT_DESC(Embeddi
 
 // EmbeddingComputeVarExport
 INPUT_MAP(EmbeddingComputeVarExport) = {
-  {1, INPUT_DESC(file_path)},
-  {2, INPUT_DESC(ps_id)},
-  {3, INPUT_DESC(table_id)},
-};
+  {1, INPUT_DESC(file_path)}, {2, INPUT_DESC(ps_id)}, {3, INPUT_DESC(table_id)}, {4, INPUT_DESC(global_step)}};
 ATTR_MAP(EmbeddingComputeVarExport) = {
   {"table_name", ATTR_DESC(table_name, AnyTraits<std::vector<std::string>>())},
   {"_process_node_engine_id", ATTR_DESC(_process_node_engine_id, AnyTraits<std::string>())},
@@ -250,10 +258,7 @@ REG_ADPT_DESC(EmbeddingComputeVarExport, kNameEmbeddingComputeVarExport, ADPT_DE
 
 // EmbeddingComputeVarImport
 INPUT_MAP(EmbeddingComputeVarImport) = {
-  {1, INPUT_DESC(file_path)},
-  {2, INPUT_DESC(ps_id)},
-  {3, INPUT_DESC(table_id)},
-};
+  {1, INPUT_DESC(file_path)}, {2, INPUT_DESC(ps_id)}, {3, INPUT_DESC(table_id)}, {4, INPUT_DESC(global_step)}};
 ATTR_MAP(EmbeddingComputeVarImport) = {
   {"table_name", ATTR_DESC(table_name, AnyTraits<std::vector<std::string>>())},
   {"_process_node_engine_id", ATTR_DESC(_process_node_engine_id, AnyTraits<std::string>())},
@@ -328,18 +333,19 @@ REG_ADPT_DESC(EmbeddingFeatureMappingFind, ops::kNameEmbeddingFeatureMappingFind
 
 // EmbeddingFeatureMappingExport
 INPUT_MAP(EmbeddingFeatureMappingExport) = {
-  {1, INPUT_DESC(file_path)}, {2, INPUT_DESC(table_name)}, {3, INPUT_DESC(values)}};
-DYN_INPUT_MAP(EmbeddingFeatureMappingExport) = {{5, DYN_INPUT_DESC(feature_id)}, {6, DYN_INPUT_DESC(offset_id)}};
-INPUT_ATTR_MAP(EmbeddingFeatureMappingExport) = {{4, ATTR_DESC(embedding_dim, AnyTraits<std::vector<int64_t>>())}};
+  {1, INPUT_DESC(file_path)}, {2, INPUT_DESC(table_name)}, {3, INPUT_DESC(global_step)}, {4, INPUT_DESC(values)}};
+DYN_INPUT_MAP(EmbeddingFeatureMappingExport) = {{6, DYN_INPUT_DESC(feature_id)}, {7, DYN_INPUT_DESC(offset_id)}};
+INPUT_ATTR_MAP(EmbeddingFeatureMappingExport) = {{5, ATTR_DESC(embedding_dim, AnyTraits<std::vector<int64_t>>())}};
 ATTR_MAP(EmbeddingFeatureMappingExport) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(EmbeddingFeatureMappingExport) = EMPTY_OUTPUT_MAP;
 REG_ADPT_DESC(EmbeddingFeatureMappingExport, ops::kNameEmbeddingFeatureMappingExport,
               ADPT_DESC(EmbeddingFeatureMappingExport))
 
 // EmbeddingFeatureMappingFileSize
-INPUT_MAP(EmbeddingFeatureMappingFileSize) = {{1, INPUT_DESC(file_path)}, {2, INPUT_DESC(table_name)}};
-INPUT_ATTR_MAP(EmbeddingFeatureMappingFileSize) = {{3, ATTR_DESC(embedding_dim, AnyTraits<std::vector<int64_t>>())},
-                                                   {4, ATTR_DESC(only_offset_flag, AnyTraits<bool>())}};
+INPUT_MAP(EmbeddingFeatureMappingFileSize) = {
+  {1, INPUT_DESC(file_path)}, {2, INPUT_DESC(table_name)}, {3, INPUT_DESC(global_step)}};
+INPUT_ATTR_MAP(EmbeddingFeatureMappingFileSize) = {{4, ATTR_DESC(embedding_dim, AnyTraits<std::vector<int64_t>>())},
+                                                   {5, ATTR_DESC(only_offset_flag, AnyTraits<bool>())}};
 ATTR_MAP(EmbeddingFeatureMappingFileSize) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(EmbeddingFeatureMappingFileSize) = {{0, OUTPUT_DESC(feature_size)}};
 REG_ADPT_DESC(EmbeddingFeatureMappingFileSize, ops::kNameEmbeddingFeatureMappingFileSize,
@@ -347,10 +353,10 @@ REG_ADPT_DESC(EmbeddingFeatureMappingFileSize, ops::kNameEmbeddingFeatureMapping
 
 // EmbeddingFeatureMappingImport
 INPUT_MAP(EmbeddingFeatureMappingImport) = {
-  {1, INPUT_DESC(file_path)}, {2, INPUT_DESC(table_name)}, {3, INPUT_DESC(feature_size)}};
-INPUT_ATTR_MAP(EmbeddingFeatureMappingImport) = {{4, ATTR_DESC(embedding_dim, AnyTraits<std::vector<int64_t>>())},
-                                                 {5, ATTR_DESC(only_offset_flag, AnyTraits<bool>())},
-                                                 {6, ATTR_DESC(num, AnyTraits<int64_t>())}};
+  {1, INPUT_DESC(file_path)}, {2, INPUT_DESC(table_name)}, {3, INPUT_DESC(feature_size)}, {4, INPUT_DESC(global_step)}};
+INPUT_ATTR_MAP(EmbeddingFeatureMappingImport) = {{5, ATTR_DESC(embedding_dim, AnyTraits<std::vector<int64_t>>())},
+                                                 {6, ATTR_DESC(only_offset_flag, AnyTraits<bool>())},
+                                                 {7, ATTR_DESC(num, AnyTraits<int64_t>())}};
 ATTR_MAP(EmbeddingFeatureMappingImport) = EMPTY_ATTR_MAP;
 DYN_OUTPUT_MAP(EmbeddingFeatureMappingImport) = {
   {0, DYN_OUTPUT_DESC(feature_id)}, {1, DYN_OUTPUT_DESC(offset_id)}, {2, DYN_OUTPUT_DESC(values)}};
@@ -366,4 +372,19 @@ OUTPUT_MAP(EmbeddingFeatureMappingInsert) = EMPTY_OUTPUT_MAP;
 REG_ADPT_DESC(EmbeddingFeatureMappingInsert, ops::kNameEmbeddingFeatureMappingInsert,
               ADPT_DESC(EmbeddingFeatureMappingInsert))
 
+// RotaryPositionEmbedding
+INPUT_MAP(RotaryPositionEmbedding) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(cos)}, {3, INPUT_DESC(sin)}};
+ATTR_MAP(RotaryPositionEmbedding) = EMPTY_ATTR_MAP;
+INPUT_ATTR_MAP(RotaryPositionEmbedding) = {{kIndex4, ATTR_DESC(mode, AnyTraits<int64_t>())}};
+OUTPUT_MAP(RotaryPositionEmbedding) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(RotaryPositionEmbedding, prim::kPrimRotaryPositionEmbedding->name(), ADPT_DESC(RotaryPositionEmbedding))
+
+// RotaryPositionEmbeddingGrad
+INPUT_MAP(RotaryPositionEmbeddingGrad) = {
+  {1, INPUT_DESC(dy)}, {2, INPUT_DESC(cos)}, {3, INPUT_DESC(sin)}, {4, INPUT_DESC(x)}};
+ATTR_MAP(RotaryPositionEmbeddingGrad) = EMPTY_ATTR_MAP;
+INPUT_ATTR_MAP(RotaryPositionEmbeddingGrad) = {{5, ATTR_DESC(mode, AnyTraits<int64_t>())}};
+OUTPUT_MAP(RotaryPositionEmbeddingGrad) = {{0, OUTPUT_DESC(dx)}, {1, OUTPUT_DESC(dcos)}, {2, OUTPUT_DESC(dsin)}};
+REG_ADPT_DESC(RotaryPositionEmbeddingGrad, prim::kPrimRotaryPositionEmbeddingGrad->name(),
+              ADPT_DESC(RotaryPositionEmbeddingGrad))
 }  // namespace mindspore::transform

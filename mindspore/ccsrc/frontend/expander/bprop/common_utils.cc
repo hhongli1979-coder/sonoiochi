@@ -485,7 +485,7 @@ class ReduceShapeShapeCalc : public ShapeCalcFunctor {
   DECLARE_SHAPE_CALC("ShapeCalc_ReduceShape", ReduceShapeShapeCalc)
   explicit ReduceShapeShapeCalc(bool skip_mode) : ShapeCalcFunctor("ShapeCalc_ReduceShape"), skip_mode_(skip_mode) {}
   ValuePtr ToValue() const override { return MakeValue(skip_mode_); }
-  void FromValue(const ValuePtr &value) override { skip_mode_ = GetValue<int64_t>(value); }
+  void FromValue(const ValuePtr &value) override { skip_mode_ = GetValue<bool>(value); }
   ShapeArray Calc(const ShapeArray &inputs) const override {
     auto x_shape = inputs.at(0);
     auto axis_value = inputs.at(1);
@@ -532,50 +532,41 @@ NodePtr MinOrMaxGrad(BpropBuilder *ib, const NodePtr &x, const NodePtr &axis, co
   return indicators / num_selected * grad;
 }
 
-inline NodePtr TensorScatterElementsZeroDim(Emitter *ib, const NodePtr &input, const ValuePtr &dim,
-                                            const NodePtr &index, const NodePtr &src,
-                                            const std::string &reduce_string) {
-  // TensorScatterElements op: ZeroDim need to expand to OneDim
+inline NodePtr ScatterZeroDim(Emitter *ib, const NodePtr &input, const NodePtr &dim, const NodePtr &index,
+                              const NodePtr &src, const NodePtr &reduce) {
+  // Scatter op: ZeroDim need to expand to OneDim
   auto input_expand = ib->ExpandDims(input, -1);
   auto index_expand = ib->ExpandDims(index, -1);
-  auto src_expand = ib->ExpandDims(src, -1);
-  auto out = ib->Emit("TensorScatterElements", {input_expand, index_expand, src_expand},
-                      {{"reduction", MakeValue<string>(reduce_string)}, {"axis", dim}});
+  auto out = ib->Emit("ScatterValue", {input_expand, dim, index_expand, src, reduce});
   // recover OneDim To ZeroDim
   return ib->Squeeze(out, MakeValue(ShapeVector{0}));
 }
 
-inline NodePtr TensorScatterElements(Emitter *ib, const NodePtr &input, const ValuePtr &dim, const NodePtr &index,
-                                     const NodePtr &src, const std::string &reduce_string) {
-  return ib->Emit("TensorScatterElements", {input, index, src},
-                  {{"reduction", MakeValue<string>(reduce_string)}, {"axis", dim}});
-}
-
 NodePtr Scatter_(BpropBuilder *ib, const NodePtr &input, const NodePtr &dim, const NodePtr &index, const NodePtr &src,
-                 const std::string &reduce_string) {
+                 const NodePtr &reduce) {
   auto dim_val = dim->BuildValue();
   if (!IsValueKnown(dim_val)) {
-    MS_EXCEPTION(ValueError) << "For `TensorScatterElements` op, the `axis` must currently be a constant!";
+    MS_EXCEPTION(ValueError) << "For Scatter, the `axis` must currently be a constant!";
   }
   auto input_shape = ib->GetShape(input);
   if (input_shape.size() == 0) {
-    return TensorScatterElementsZeroDim(ib, input, dim_val, index, src, reduce_string);
+    return ScatterZeroDim(ib, input, dim, index, src, reduce);
   } else if (IsDynamicRank(input_shape)) {
     auto rank = ib->Emit("Rank", {input});
     auto is_zero_dim_cond = ib->Emit("scalar_eq", {rank, ib->Value<int64_t>(0)});
-    auto scatter_zero_dim_impl = [&input, &dim_val, &index, &src, &reduce_string](Emitter *e) -> NodePtrList {
-      return {TensorScatterElementsZeroDim(e, input, dim_val, index, src, reduce_string)};
+    auto scatter_zero_dim_impl = [&input, &dim, &index, &src, &reduce](Emitter *e) -> NodePtrList {
+      return {ScatterZeroDim(e, input, dim, index, src, reduce)};
     };
-    auto scatter_impl = [&input, &dim_val, &index, &src, &reduce_string](Emitter *e) -> NodePtrList {
-      return {TensorScatterElements(e, input, dim_val, index, src, reduce_string)};
+    auto scatter_impl = [&input, &dim, &index, &src, &reduce](Emitter *e) -> NodePtrList {
+      return {e->Emit("Scatter", {input, dim, index, src, reduce})};
     };
     return ib->Conditional(is_zero_dim_cond, scatter_zero_dim_impl, scatter_impl);
   }
-  return TensorScatterElements(ib, input, dim_val, index, src, reduce_string);
+  return ib->Emit("Scatter", {input, dim, index, src, reduce});
 }
 
 NodePtr ScatterOrTensorScatterElements(BpropBuilder *ib, const NodePtr &input, const NodePtr &dim, const NodePtr &index,
-                                       const NodePtr &src, const std::string &reduce_string) {
+                                       const NodePtr &src, const NodePtr &reduce) {
   auto dim_val = dim->BuildValue();
   if (!IsValueKnown(dim_val)) {
     NodePtr dx_zeros = ib->Zeros(input);
@@ -584,19 +575,19 @@ NodePtr ScatterOrTensorScatterElements(BpropBuilder *ib, const NodePtr &input, c
   }
   auto input_shape = ib->GetShape(input);
   if (input_shape.size() == 0) {
-    return TensorScatterElementsZeroDim(ib, input, dim_val, index, src, reduce_string);
+    return ScatterZeroDim(ib, input, dim, index, src, reduce);
   } else if (IsDynamicRank(input_shape)) {
     auto rank = ib->Emit("Rank", {input});
     auto is_zero_dim_cond = ib->Emit("scalar_eq", {rank, ib->Value<int64_t>(0)});
-    auto scatter_zero_dim_impl = [&input, &dim_val, &index, &src, &reduce_string](Emitter *e) -> NodePtrList {
-      return {TensorScatterElementsZeroDim(e, input, dim_val, index, src, reduce_string)};
+    auto scatter_zero_dim_impl = [&input, &dim, &index, &src, &reduce](Emitter *e) -> NodePtrList {
+      return {ScatterZeroDim(e, input, dim, index, src, reduce)};
     };
-    auto scatter_impl = [&input, &dim_val, &index, &src, &reduce_string](Emitter *e) -> NodePtrList {
-      return {TensorScatterElements(e, input, dim_val, index, src, reduce_string)};
+    auto scatter_impl = [&input, &dim, &index, &src, &reduce](Emitter *e) -> NodePtrList {
+      return {e->Emit("Scatter", {input, dim, index, src, reduce})};
     };
     return ib->Conditional(is_zero_dim_cond, scatter_zero_dim_impl, scatter_impl);
   }
-  return TensorScatterElements(ib, input, dim_val, index, src, reduce_string);
+  return ib->Emit("Scatter", {input, dim, index, src, reduce});
 }
 
 NodePtr ArgminOrArgmaxGrad(BpropBuilder *ib, const NodePtr &x, const NodePtr &axis, const NodePtr &keep_dims,
@@ -626,7 +617,8 @@ NodePtr ArgminOrArgmaxGrad(BpropBuilder *ib, const NodePtr &x, const NodePtr &ax
     dout_value = ib->Conditional(cond, dout_ori, dout_expand);
   }
   NodePtr dx_zeros = ib->Zeros(x);
-  auto dx = Scatter_(ib, dx_zeros, axis, indices, dout_value, "none");
+  auto reduce_value = ib->Value(static_cast<int64_t>(Reduce::REDUCE_NONE));
+  auto dx = Scatter_(ib, dx_zeros, axis, indices, dout_value, reduce_value);
   return dx;
 }
 
@@ -662,7 +654,8 @@ inline NodePtr ReduceCommonOpGrad(BpropBuilder *ib, const NodePtr &x, const Node
     dout_value = ib->Conditional(cond, dout_ori, dout_expand);
   }
   NodePtr dx_zeros = ib->Zeros(x);
-  auto dx = ScatterOrTensorScatterElements(ib, dx_zeros, axis, indices, dout_value, "none");
+  auto reduce_value = ib->Value(static_cast<int64_t>(Reduce::REDUCE_NONE));
+  auto dx = ScatterOrTensorScatterElements(ib, dx_zeros, axis, indices, dout_value, reduce_value);
   return dx;
 }
 

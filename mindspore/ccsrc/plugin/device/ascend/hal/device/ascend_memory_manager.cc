@@ -30,10 +30,7 @@ using mindspore::profiler::ascend::MemoryProfiling;
 namespace mindspore {
 namespace device {
 namespace ascend {
-void AscendMemoryManager::Initialize() {
-  (void)AscendMemAdapter::GetInstance()->Initialize();
-  memory_pool_ = &(AscendMemoryPool::GetInstance());
-}
+void AscendMemoryManager::Initialize() { (void)AscendMemAdapter::GetInstance()->Initialize(); }
 
 void AscendMemoryManager::Finalize() {
   AscendMemoryPool::GetInstance().ReleaseDeviceRes();
@@ -93,8 +90,8 @@ std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>
 AscendMemoryManager::GetPersistentMemBlocksInfoStatistics() const {
   return AscendMemoryPool::GetInstance().PersistentMemBlocksInfoStatistics();
 }
-void AscendMemoryManager::ResetMaxMemoryReserved() const { AscendMemoryPool::GetInstance().ResetMaxMemReserved(); }
-void AscendMemoryManager::ResetMaxMemoryAllocated() const { AscendMemoryPool::GetInstance().ResetMaxMemAllocated(); }
+void AscendMemoryManager::ResetMaxMemoryReserved() { AscendMemoryPool::GetInstance().ResetMaxMemReserved(); }
+void AscendMemoryManager::ResetMaxMemoryAllocated() { AscendMemoryPool::GetInstance().ResetMaxMemAllocated(); }
 
 uint8_t *AscendMemoryManager::MallocStaticMem(size_t size, bool communication_mem, uint32_t graph_id) {
   size_t align_size = 0;
@@ -204,6 +201,13 @@ void AscendMemoryManager::SwapOut(const void *device_ptr, void *host_ptr, size_t
       MS_EXCEPTION(DeviceProcessError) << "Call runtime aclrtSynchronizeStreamWithTimeout error.";
     }
   }
+}
+
+DynamicMemPool *AscendMemoryManager::GetMemoryPool() {
+  if (MS_UNLIKELY(memory_pool_ == nullptr)) {
+    memory_pool_ = &(AscendMemoryPool::GetInstance());
+  }
+  return memory_pool_;
 }
 }  // namespace ascend
 }  // namespace device

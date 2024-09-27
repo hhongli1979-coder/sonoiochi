@@ -375,7 +375,7 @@ int MsContext::GetSaveGraphsLevel() const {
 bool MsContext::CanDump(const DumpLevel &level) const { return GetSaveGraphsLevel() >= level; }
 
 void MsContext::MarkReadStatus(MsCtxParam param) const {
-#if !(defined(ENABLE_TEST) || defined(ENABLE_TESTCASES) || defined(BUILD_LITE))
+#if !(defined(ENABLE_TEST) || defined(BUILD_LITE))
   // unit tests will set device_id many times in one process
   if (static_cast<size_t>(param) < params_read_status_.size()) {
     params_read_status_[static_cast<size_t>(param)] = true;
@@ -391,7 +391,7 @@ void MsContext::MarkWriteStatus(MsCtxParam param) const {
 
 template <typename T>
 void MsContext::CheckReadStatus(MsCtxParam param, const T &value) const {
-#if !(defined(ENABLE_TEST) || defined(ENABLE_TESTCASES) || defined(BUILD_LITE))
+#if !(defined(ENABLE_TEST) || defined(BUILD_LITE))
   // unit tests will set device_id many times in one process
   if (static_cast<size_t>(param) >= params_read_status_.size()) {
     return;
@@ -642,9 +642,11 @@ void MsContext::InitBoolTypeDefaultValue() {
   set_param<bool>(MS_CTX_CONV_ALLOW_TF32, true);
   set_param<bool>(MS_CTX_MATMUL_ALLOW_TF32, false);
   set_param<bool>(MS_CTX_NEED_CKPT, false);
+  set_param<bool>(MS_CTX_ENABLE_HCCL_WATCHDOG, true);
   set_param<bool>(MS_CTX_RECOMPUTE_ALLGATHER_OVERLAP_FAGRAD, false);
   set_param<bool>(MS_CTX_ENABLE_FLASH_ATTENTION_LOAD_BALANCE, false);
   set_param<bool>(MS_CTX_ENABLE_ALLREDUCE_SLICE_TO_REDUCESCATTER, false);
+  set_param<bool>(MS_CTX_ENABLE_INTERLEAVE_SPLIT_CONCAT_BRANCH, false);
 }
 
 void MsContext::InitStringTypeDefaultValue() {
@@ -653,7 +655,6 @@ void MsContext::InitStringTypeDefaultValue() {
   set_param<std::string>(MS_CTX_SAVE_DUMP_PATH, ".");
   set_param<std::string>(MS_CTX_DETERMINISTIC, "OFF");
   set_param<std::string>(MS_CTX_ENV_CONFIG_PATH, "");
-  set_param<std::string>(MS_CTX_TUNE_MODE, "NO_TUNE");
   set_param<std::string>(MS_CTX_AOE_TUNE_MODE, "");
   set_param<std::string>(MS_CTX_AOE_JOB_TYPE, "2");
   set_param<std::string>(MS_CTX_GRAPH_KERNEL_FLAGS, "");
@@ -760,16 +761,6 @@ void MsContext::SetMsInternalEnableCustomKernelList() {
   MS_LOG(INFO) << "Enable internal kernel list: " << SetToString(ms_internal_enable_custom_kernel_list_);
 }
 
-bool MsContext::UseSimulationApi() {
-  static auto kSimulationLevelKey = "MS_SIMULATION_LEVEL";
-  static auto kSimulationLevel0 = "0";
-  static auto kSimulationLevel1 = "1";
-  static auto simu_level = common::GetEnv(kSimulationLevelKey);
-  static auto kbyk = IsKByKExecutorMode();
-  static bool use_simu_api = (simu_level == kSimulationLevel0 || (simu_level == kSimulationLevel1 && kbyk));
-  return use_simu_api;
-}
-
 bool MsContext::IsEnableInferBoost() {
   if (enable_infer_boost_.has_value()) {
     return enable_infer_boost_.value();
@@ -812,4 +803,16 @@ template MS_CORE_API void MsContext::CheckReadStatus<uint32_t>(MsCtxParam, const
 template MS_CORE_API void MsContext::CheckReadStatus<int>(MsCtxParam, const int &) const;
 template MS_CORE_API void MsContext::CheckReadStatus<float>(MsCtxParam, const float &) const;
 template MS_CORE_API void MsContext::CheckReadStatus<std::string>(MsCtxParam, const std::string &) const;
+
+bool UseSimulationApi() {
+  static auto kSimulationLevelKey = "MS_SIMULATION_LEVEL";
+  static auto kSimulationLevel0 = "0";
+  static auto kSimulationLevel1 = "1";
+  static auto simu_level = common::GetEnv(kSimulationLevelKey);
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  static auto kbyk = context_ptr->IsKByKExecutorMode();
+  static bool use_simu_api = (simu_level == kSimulationLevel0 || (simu_level == kSimulationLevel1 && kbyk));
+  return use_simu_api;
+}
 }  // namespace mindspore

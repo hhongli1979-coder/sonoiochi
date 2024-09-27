@@ -157,17 +157,6 @@ void SetDependValue(const PrimitivePtr &primitive, const NodePtrList &inputs) {
   }
 }
 
-std::vector<int64_t> BuildShape(const abstract::AbstractBasePtr &abs) {
-  MS_EXCEPTION_IF_NULL(abs);
-  auto base_shape = abs->BuildShape();
-  if (base_shape->isa<abstract::NoShape>()) {
-    return {};
-  }
-  auto shape = base_shape->cast<abstract::ShapePtr>();
-  MS_EXCEPTION_IF_NULL(shape);
-  return shape->shape();
-}
-
 bool ParseCond(const NodePtr &cond) {
   MS_EXCEPTION_IF_NULL(cond);
   auto cond_val = cond->Value();
@@ -1350,17 +1339,16 @@ ValuePtr FuncBuilder::FillZeros(const ValuePtr &value, const abstract::AbstractB
       auto tensor_dtype = abs->BuildType()->cast<TensorTypePtr>();
       MS_EXCEPTION_IF_NULL(tensor_dtype);
       auto dtype = tensor_dtype->element();
-      auto shape = BuildShape(abs);
+      auto shape = PyNativeAlgo::Common::BuildShape(abs);
       auto out_tensor = std::make_shared<tensor::Tensor>(dtype->type_id(), shape);
       auto zero_node = ZerosLike(NewFuncNode(out_tensor, abs, InputType::kOpOutput));
       convert_value = zero_node->Value();
     } else {
       MS_LOG(DEBUG) << "None value abstract got None abstract!";
     }
-  } else if (value->isa<ValueSequence>()) {
+  } else if (value->isa<ValueSequence>() && abs->isa<abstract::AbstractSequence>()) {
     auto seq = value->cast<ValueSequencePtr>();
     auto abs_list = abs->cast<abstract::AbstractSequencePtr>();
-    MS_EXCEPTION_IF_NULL(abs_list);
     std::vector<ValuePtr> value_list;
     value_list.reserve(seq->value().size());
     for (size_t i = 0; i < seq->value().size(); ++i) {
@@ -1370,6 +1358,22 @@ ValuePtr FuncBuilder::FillZeros(const ValuePtr &value, const abstract::AbstractB
       (void)value_list.emplace_back(convert);
     }
     convert_value = std::make_shared<ValueTuple>(value_list);
+  } else if (abs->isa<abstract::AbstractDictionary>()) {
+    auto seq = value->cast<ValueSequencePtr>();
+    MS_EXCEPTION_IF_NULL(seq);
+    auto abs_list = abs->cast<abstract::AbstractDictionaryPtr>();
+    MS_EXCEPTION_IF_NULL(abs_list);
+    std::vector<ValuePtr> val_list;
+    val_list.reserve(seq->value().size());
+    MS_EXCEPTION_IF_CHECK_FAIL(seq->value().size() == abs_list->elements().size(),
+                               "Value size should be same as abs size!");
+    for (size_t i = 0; i < seq->value().size(); ++i) {
+      const auto &val = seq->value()[i];
+      const auto &temp_abs = abs_list->elements()[i].second;
+      auto convert = FillZeros(val, temp_abs);
+      (void)val_list.emplace_back(convert);
+    }
+    convert_value = std::make_shared<ValueTuple>(val_list);
   }
   return convert_value;
 }

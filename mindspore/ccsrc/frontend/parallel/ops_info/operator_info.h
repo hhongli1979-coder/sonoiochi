@@ -65,7 +65,7 @@ enum InferStrategyMode {
 
 class TensorLayoutBase {
  public:
-  explicit TensorLayoutBase(bool is_list) { is_list_ = is_list; }
+  explicit TensorLayoutBase(bool is_list) : is_list_(is_list) {}
   virtual ~TensorLayoutBase() = default;
   bool is_list() const { return is_list_; }
   bool no_shape_layout() const { return no_shape_layout_; }
@@ -391,6 +391,7 @@ class OperatorInfo {
   bool IsReshape() const;
   bool IsVirtualOutput() const;
   bool IsConcat() const;
+  bool IsStandAlone() const;
   bool IsTmpIdentity() const;
 
   void set_swc_index(int64_t swc, int64_t depth);
@@ -414,6 +415,7 @@ class OperatorInfo {
     cnode_ = cnode;
     cnodes_.push_back(cnode);
   }
+  void clear_cnodes() { cnodes_.clear(); }
   void set_new_shape(const std::vector<NewShapes> &shape) {
     inputs_shape_new_ = shape[0];
     outputs_shape_new_ = shape[1];
@@ -427,6 +429,10 @@ class OperatorInfo {
   StrategyPtr out_strategy() const { return out_strategy_; }
   void set_out_strategy(const StrategyPtr &strategy) { out_strategy_ = strategy; }
   void set_strategy(const StrategyPtr &strategy) { strategy_ = strategy; }
+  void clear_strategy() { strategy_ = nullptr; }
+  void clear_out_strategy() { out_strategy_ = nullptr; }
+  void set_config_by_layout(bool is_config_by_layout) { is_config_by_layout_ = is_config_by_layout; }
+  bool is_config_by_layout() { return is_config_by_layout_; }
   void set_refkey_parameter_name(std::string p_name) { refkey_parameter_name_ = std::move(p_name); }
   const std::string &refkey_parameter_name() const { return refkey_parameter_name_; }
   // When the output of a Parameter (require_grad) being used by multiple operators, the Parameter's cost is calculated
@@ -599,6 +605,7 @@ class OperatorInfo {
   int64_t stage_device_size_ = 0;
   bool infer_attrs_completed_ = false;
   bool is_layout_config_ = false;
+  bool is_config_by_layout_ = false;
   bool is_dynamic_shape_ = false;
   bool is_dynamic_rank_ = false;
   Shapes strategy_from_layout_;
@@ -729,12 +736,13 @@ T GetInputValueFromCNode(const CNodePtr &cnode, size_t index) {
   MS_EXCEPTION_IF_NULL(cnode);
   auto inputs = cnode->inputs();
   if (index >= inputs.size()) {
-    MS_LOG(EXCEPTION) << "The input index (" << index << ") is exceed of inputs size (" << inputs.size() << ").";
+    MS_LOG_WITH_NODE(EXCEPTION, cnode) << "The input index (" << index << ") is exceed of inputs size ("
+                                       << inputs.size() << ").";
   }
   auto input_node = inputs[index];
   MS_EXCEPTION_IF_NULL(input_node);
   if (!input_node->isa<ValueNode>()) {
-    MS_LOG(EXCEPTION) << "The input index (" << index << ") is not a value node.";
+    MS_LOG_WITH_NODE(EXCEPTION, cnode) << "The input index (" << index << ") is not a value node.";
   }
   auto value = input_node->cast<ValueNodePtr>()->value();
   MS_EXCEPTION_IF_NULL(value);
@@ -746,7 +754,8 @@ void SetValueInputToCNode(const CNodePtr &cnode, size_t index, T value) {
   MS_EXCEPTION_IF_NULL(cnode);
   auto inputs = cnode->inputs();
   if (index >= inputs.size()) {
-    MS_LOG(EXCEPTION) << "The input index (" << index << ") is exceed of inputs size (" << inputs.size() << ").";
+    MS_LOG_WITH_NODE(EXCEPTION, cnode) << "The input index (" << index << ") is exceed of inputs size ("
+                                       << inputs.size() << ").";
   }
   auto func_graph = cnode->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);

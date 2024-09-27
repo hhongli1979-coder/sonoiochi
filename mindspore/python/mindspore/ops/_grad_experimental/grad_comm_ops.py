@@ -36,6 +36,7 @@ from mindspore.ops._grad_experimental.grad_base import bprop_getters
 from mindspore.ops.operations import _grad_ops as G
 import mindspore as ms
 
+
 @bprop_getters.register(AllReduce)
 def get_bprop_all_reduce(self):
     """Generate bprop for AllReduce, do allreduce or allgather, allgather for sparse feature."""
@@ -98,6 +99,9 @@ def get_bprop_send(self):
     if "dst_global_rank" in self.get_attr_dict():
         dst_global_rank = self.get_attr_dict().get("dst_global_rank")
         send_grad.add_prim_attr("src_global_rank", dst_global_rank)
+    if "RING_ATTENTION_INDEX" in self.get_attr_dict():
+        ringattention = self.get_attr_dict().get("RING_ATTENTION_INDEX")
+        send_grad.add_prim_attr("RING_ATTENTION_INDEX", ringattention)
     virtual_input = Tensor(0.0, dtype)
 
     def bprop(x, out, dout):
@@ -118,6 +122,9 @@ def get_bprop_receive(self):
     if "src_global_rank" in self.get_attr_dict():
         src_global_rank = self.get_attr_dict().get("src_global_rank")
         receive_grad.add_prim_attr("dst_global_rank", src_global_rank)
+    if "RING_ATTENTION_INDEX" in self.get_attr_dict():
+        ringattention = self.get_attr_dict().get("RING_ATTENTION_INDEX")
+        receive_grad.add_prim_attr("RING_ATTENTION_INDEX", ringattention)
     depend = P.Depend()
     cast = P.Cast()
     out_tensor = Tensor(0.0, mstype.float16)
@@ -559,6 +566,7 @@ def get_bprop_mirror_operator(self):
         param_name = self.get_attr_dict()['mirror_user_id']
 
     dev_num_r = 1.0
+    dump_local_norm = ms.get_auto_parallel_context("dump_local_norm")
     if dev_num > 1:
         dev_num_r = 1.0 / dev_num
         all_reduce = AllReduce(group=group)
@@ -568,7 +576,6 @@ def get_bprop_mirror_operator(self):
         ln_print = P.Print()
         reduce_sum = P.ReduceSum(keep_dims=False)
         square = P.Square()
-        dump_local_norm = ms.get_auto_parallel_context("dump_local_norm")
 
         fusion = self.get_attr_dict()["fusion"]
         all_reduce.add_prim_attr("fusion", fusion)

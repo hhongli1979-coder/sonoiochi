@@ -80,12 +80,8 @@ class PointerRefCount {
   explicit PointerRefCount(void *ptr) : ptr_(ptr) {}
   PointerRefCount(void *ptr, const Deleter &deleter) : ptr_(ptr), deleter_(deleter) {}
 
-  PointerRefCount(const PointerRefCount &other)
-      : ptr_(other.ptr_),
-        original_ref_count_(other.original_ref_count_),
-        ref_count_(other.ref_count_.load()),
-        dynamic_ref_count_(other.dynamic_ref_count_.load()),
-        deleter_(other.deleter_) {}
+  PointerRefCount(const PointerRefCount &) = delete;
+  PointerRefCount &operator=(const PointerRefCount &) = delete;
 
   ~PointerRefCount() {
     try {
@@ -270,6 +266,7 @@ struct KernelHostInfo {
   KernelHostInfo() = default;
 
   KernelHostInfo(const KernelHostInfo &other);
+  KernelHostInfo &operator=(const KernelHostInfo &other) = delete;
 
   // The shape vector transformed according `shape_vector_` and `format_` is generally used on the operator side.
   // Operators on different platforms may require different format and shape information.
@@ -336,6 +333,8 @@ struct AddressCommon {
     shape_vector_ = other.shape_vector_;
     managed_by_somas_ = other.managed_by_somas_;
   }
+  AddressCommon &operator=(const AddressCommon &) = delete;
+
   PointerRefCountPtr pointer_ref_count_;
   TensorStorageInfoPtr tensor_storage_info_{nullptr};
   uint32_t stream_id_{0};
@@ -403,6 +402,7 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
                const ValuePtr &value, const ShapeVector &host_shape, const UserDataPtr &user_data = nullptr);
 
   KernelTensor(const KernelTensor &other);
+  KernelTensor &operator=(const KernelTensor &) = delete;
 
   MS_DECLARE_PARENT(KernelTensor, AbstractBase);
 
@@ -492,18 +492,11 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
     if (address_common_->dtype_id_ == kMetaTypeNone) {
       MS_LOG(DEBUG) << "None type has no valid scalar value.";
       return std::nullopt;
-    } else if (value_ && !value_->isa<ValueAny>()) {
-      if (host_info_->kernel_tensor_value_ == nullptr) {
-        host_info_->kernel_tensor_value_ = ConvertValueToKernelTensorValue(value_);
-      }
-    } else {
-      // Sync value data from device.
-      if (!SyncDataFromDeviceToHost()) {
-        MS_LOG(ERROR) << "Sync data from device to host side failed";
-        return std::nullopt;
-      }
     }
 
+    if (!SetKernelTensorValue()) {
+      return std::nullopt;
+    }
     MS_EXCEPTION_IF_NULL(host_info_->kernel_tensor_value_);
     MS_EXCEPTION_IF_CHECK_FAIL((host_info_->kernel_tensor_value_->GetDataSize() == sizeof(T)),
                                "The data size in kernel tensor value which contains a scalar [" +
@@ -529,18 +522,11 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
     if (address_common_->dtype_id_ == kMetaTypeNone) {
       MS_LOG(DEBUG) << "None type has no valid value for vector or string.";
       return std::nullopt;
-    } else if (value_ && !value_->isa<ValueAny>()) {
-      if (host_info_->kernel_tensor_value_ == nullptr) {
-        host_info_->kernel_tensor_value_ = ConvertValueToKernelTensorValue(value_);
-      }
-    } else {
-      // Sync value data from device.
-      if (!SyncDataFromDeviceToHost()) {
-        MS_LOG(ERROR) << "Sync data from device to host side failed";
-        return std::nullopt;
-      }
     }
 
+    if (!SetKernelTensorValue()) {
+      return std::nullopt;
+    }
     MS_EXCEPTION_IF_NULL(host_info_->kernel_tensor_value_);
     size_t element_num = host_info_->kernel_tensor_value_->GetDataSize() / sizeof(typename T::value_type);
     if (element_num == 0) {
@@ -709,6 +695,9 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
 
   // Synchronize value data from device to host side.
   bool SyncDataFromDeviceToHost() const;
+
+  // Update the kernel_tensor_value from host or device data.
+  bool SetKernelTensorValue() const;
 
   // Calculate memory size need by the KernelTensor.
   void CalculateMemSize();

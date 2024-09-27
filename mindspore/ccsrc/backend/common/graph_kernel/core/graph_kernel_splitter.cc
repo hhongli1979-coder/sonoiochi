@@ -305,7 +305,7 @@ class AreaGraph {
   CNodePtr CreateMainCNode(const FuncGraphPtr &main_func_graph, const FuncGraphPtr &sub_func_graph,
                            const std::vector<CNodePtr> &main_cnodes,
                            const mindspore::HashMap<ParameterPtr, AnfNodePtr> &param_node_map) {
-    TraceGuard guard(std::make_shared<TraceOpt>(sub_func_graph->debug_info()));
+    TraceGuard guard(MakeTraceInfo<TraceOpt>(sub_func_graph->debug_info()));
     AnfNodePtrList main_cnode_inputs = {NewValueNode(sub_func_graph)};
     for (const auto &param : sub_func_graph->parameters()) {
       // assert the param exists.
@@ -322,7 +322,7 @@ class AreaGraph {
         auto idx = NewValueNode(idx_val);
         idx->set_abstract(std::make_shared<abstract::AbstractScalar>(idx_val));
         AnfNodePtrList getitem_inputs = {NewValueNode(prim::kPrimTupleGetItem), main_cnodes[input_area], idx};
-        TraceGuard g_sub(std::make_shared<TraceOpt>(main_cnodes[input_area]->debug_info()));
+        TraceGuard g_sub(MakeTraceInfo<TraceOpt>(main_cnodes[input_area]->debug_info()));
         auto getitem_node = main_func_graph->NewCNode(getitem_inputs);
         auto abs_tuple = dyn_cast<abstract::AbstractTuple>(main_cnodes[input_area]->abstract());
         if (idx_val < SizeToLong(abs_tuple->size())) {
@@ -372,7 +372,7 @@ class Splitter {
     if (!split_schemer_->Split(ori_sub_func_graph)) {
       return false;
     }
-    if (rebuild_plan_ == "0") {
+    if (rebuild_plan_ == "0" || rebuild_plan_ == "1") {
       return RebuildGraphWithAreaGraph();
     }
     return RebuildGraph();
@@ -473,7 +473,7 @@ class Splitter {
         return node_idx_map[a] < node_idx_map[b];
       });
       auto ParameterToInput = [&params, &cnode](const AnfNodePtr &p) {
-        size_t j = std::find(params.begin(), params.end(), p) - params.begin();
+        size_t j = IntToSize(std::find(params.begin(), params.end(), p) - params.begin());
         return j == params.size() ? nullptr : cnode->input(j + 1);
       };
       AnfNodePtrList new_inputs{cnode->inputs()[0]};
@@ -665,7 +665,7 @@ class Splitter {
   std::vector<AnfNodePtr> maingraph_nodes_;    // The nodes in main graph finally, include "call" and inlined node
   SplitSchemerPtr split_schemer_;
   mindspore::HashMap<ParameterPtr, AnfNodePtr> param_to_main_graph_node_map_;
-  std::string rebuild_plan_;
+  std::string rebuild_plan_;  // empty for now, "0" for old, "1" for old with sort
 };
 
 class CppCostModelSplitSchemer : public CommonSplitSchemer {

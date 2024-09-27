@@ -176,7 +176,9 @@ class DeviceAddress : public mindspore::DeviceSync {
     }
   }
 
-  virtual bool CallAclrtMemcpy(void *dst, size_t dst_size, const void *src, size_t src_size) { return true; }
+  virtual bool CopyDeviceToHostWithoutSyncStream(void *dst, size_t dst_size, const void *src, size_t src_size) {
+    return true;
+  }
   virtual bool AsyncHostToDevice(size_t size, TypeId /* type */, const void *host_ptr) const { return true; }
 
   virtual bool AsyncHostToDevice(size_t size, const void *host_ptr) const { return true; }
@@ -225,7 +227,14 @@ class DeviceAddress : public mindspore::DeviceSync {
       }
     }
   }
-  size_t GetSize() const { return size(); }
+  size_t GetSize() const {
+    auto kt = kernel_tensor();
+    if (kt && kt->tensor_storage_info() && kt->tensor_storage_info()->is_contiguous &&
+        (kt->tensor_storage_info()->ori_size != 0)) {
+      return kt->tensor_storage_info()->ori_size;
+    }
+    return size();
+  }
   void SetSize(size_t size) { address_common_->size_ = size; }
 
   std::string format() const { return kernel::GetFormatFromEnumToStr(address_common_->format_); }

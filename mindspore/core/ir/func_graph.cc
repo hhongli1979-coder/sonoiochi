@@ -27,6 +27,7 @@
 #include "ir/func_graph_cloner.h"
 #include "utils/phase.h"
 #include "mindspore/ccsrc/frontend/operator/composite/unpack_call.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
 
 namespace mindspore {
@@ -140,9 +141,10 @@ ParameterPtr FuncGraph::AddFvParameter(const std::string &name, const ValuePtr &
   FuncGraphPtr this_graph = shared_from_base<FuncGraph>();
   ParameterPtr param = std::make_shared<Parameter>(this_graph);
   param->set_name(name);
-  MS_EXCEPTION_IF_NULL(param->debug_info());
-  param->debug_info()->set_name(name);
-  param->debug_info()->set_trace_info(nullptr);
+  if (param->debug_info() != nullptr) {
+    param->debug_info()->set_name(name);
+    param->debug_info()->set_trace_info(nullptr);
+  }
   MS_EXCEPTION_IF_NULL(default_value);
   param->set_default_param(default_value);
   param->set_abstract(default_value->ToAbstract());
@@ -937,7 +939,7 @@ bool FuncGraph::CheckSideEffect(const AnfNodePtr &input) {
   // Process {Depend -> StopGradient -> MakeTuple(call function, ...)}.
   if (input->isa<CNode>()) {
     auto fn_input = input->cast<CNodePtr>()->input(0);
-    if (IsValueNode<prim::UnpackCall>(fn_input)) {
+    if (IsValueNode<prim::UnpackCall>(fn_input) || IsPrimitive(fn_input, prim::kPrimDoUnpackCall)) {
       fn_input = input->cast<CNodePtr>()->input(1);
     }
     if (IsValueNode<FuncGraph>(fn_input)) {

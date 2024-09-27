@@ -23,6 +23,8 @@ namespace mindspore {
 namespace ops {
 
 OPS_API TensorStorageInfoPtrList TransposeCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs);
+OPS_API TensorStorageInfoPtrList TransposeStridesCalc(const OldTensorInfoPtr old_tensor_info,
+                                                      const std::vector<int64_t> &perms);
 
 }  // namespace ops
 }  // namespace mindspore

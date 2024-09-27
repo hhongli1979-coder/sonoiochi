@@ -77,6 +77,7 @@ bool IsParallelCareNode(const CNodePtr &cnode);
 bool IsAutoParallelCareNode(const CNodePtr &cnode);
 Shapes GetNodeShape(const AnfNodePtr &node);
 bool IsSupportNewShapeBaseNode(const CNodePtr &node);
+bool CheckShardingPropagation();
 // Extract shape from anfnode
 std::vector<Shapes> ExtractShape(const CNodePtr &node);
 std::vector<NewShapes> ExtractNewShape(const CNodePtr &node);
@@ -132,6 +133,8 @@ AnfNodePtr FindRealInputByFormalParameter(const CNodePtr &node, const AnfNodePtr
                                           const std::vector<AnfNodePtr> &all_nodes);
 std::vector<std::string> ExtractInputsTensorName(const CNodePtr &node, const std::vector<AnfNodePtr> &all_nodes);
 OperatorInfoPtr GetDistributeOperator(const CNodePtr &node);
+bool LayoutFound(const mindspore::HashMap<std::string, ValuePtr> &attrs);
+bool OutLayoutFound(const mindspore::HashMap<std::string, ValuePtr> &attrs);
 bool StrategyFound(const mindspore::HashMap<std::string, ValuePtr> &attrs);
 bool OutStrategyFound(const mindspore::HashMap<std::string, ValuePtr> &attrs);
 bool AttrFound(const mindspore::HashMap<std::string, ValuePtr> &attrs, const std::string &target);
@@ -182,10 +185,6 @@ bool IsCellReuseForwardGraph(const FuncGraphPtr &graph);
 FuncGraphPtr GetCellReuseBackwardGraph(const FuncGraphPtr &forward_graph);
 bool IsCommunicationOp(const PrimitivePtr &prim);
 std::vector<std::pair<AnfNodePtr, int>> NextNodeUsers(const AnfNodePtr &node);
-void ConvertInterleaveAllGatherToConcat(const FuncGraphPtr &func_graph, const CNodePtr &virtual_converter_end,
-                                        const std::vector<std::vector<std::vector<int64_t>>> &ag_group_ranks_vectors);
-void SplitNotParallelCareOpsInterleaved(const FuncGraphPtr &root);
-void EraseVirtualConverter(const FuncGraphPtr &root);
 
 inline void SetReserved(const FuncGraphPtr &root) {
   // Keep all func graph for parallel before save result.
@@ -197,6 +196,12 @@ inline void SetReserved(const FuncGraphPtr &root) {
 }
 
 abstract::AbstractBasePtr GenerateAbsByOpInfer(const PrimitivePtr &primitive, const AnfNodePtrList &input_list);
+StrategyPtr GenerateStandAloneStra(const OperatorInfoPtr &op_info, const bool use_new_shape_base);
+void CheckStrategyAndShape(const StrategyPtr &in_strategy, const OperatorInfoPtr &op_info);
+void PaddingStrategy(const OperatorInfoPtr &op_info, const bool is_new_shape_base_node, StrategyPtr *in_strategy);
+void ObtainInOutStrategy(const StrategyMap &stra_map, const PrimitivePtr &prim, const std::string &strategy_key_name,
+                         const CNodePtr &cnode, const OperatorInfoPtr &op_info, const bool is_new_shape_base_node,
+                         StrategyPtr *in_strategy, StrategyPtr *out_strategy);
 }  // namespace parallel
 }  // namespace mindspore
 

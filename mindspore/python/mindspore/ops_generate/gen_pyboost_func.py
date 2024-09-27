@@ -347,10 +347,11 @@ def generate_pyboost_outputs(op_proto):
     return op_outputs, call_outputs
 
 
-def generate_ops_header_files(work_path, yaml_data):
+def generate_ops_header_files(work_path, yaml_data, extra_ops=None):
     """
     :param work_path:
     :param yaml_data:
+    :prama extra_ops(default:None):
     :return: void
     """
     extern_str = ''
@@ -358,6 +359,8 @@ def generate_ops_header_files(work_path, yaml_data):
     for operator_name, operator_data in yaml_data.items():
         op_proto = OpProto.load_from_yaml(operator_name, operator_data)
         extern_str += extern_template.replace(op_name=op_proto.class_name)
+    for class_name in extra_ops:
+        extern_str += extern_template.replace(op_name=class_name)
     ops_header_file = template.GEN_OPS_DEF_HEADER_TEMPLATE.replace(extern_variable=extern_str)
     dir_path = os.path.join(work_path, K.MS_OP_DEF_AUTO_GENERATE_PATH)
     pathlib.Path(dir_path).mkdir(parents=True, exist_ok=True)
@@ -493,15 +496,18 @@ def generate_pyboost_functions(work_path, yaml_data):
             call_args_str.append(call_arg)
             cast_args_str.append(cast_arg)
         type_num, same_type = gen_signature_same_type_table(op_proto.indexes, operator_data)
-        pyboost_func_str += template.PYBOOST_FUNCTION_TEMPLATE.replace(func_name=op_proto.pyboost_function_name,
-                                                                       op_def_name=op_def_name_str, same_type=same_type,
-                                                                       type_num=type_num, parser_body=parser_body_str,
-                                                                       op_name=op_name_str,
-                                                                       convert_stub=convert_stub_str,
-                                                                       optional_to_value=optional_to_value_str,
-                                                                       call_args=call_args_str, grad_args=grad_args_str,
-                                                                       cast_args=cast_args_str, op_args=op_args_str,
-                                                                       class_name=op_proto.class_name)
+
+        funcion_tpl = template.PYBOOS_COMM_FUNCTION_TEMPLATE \
+            if op_proto.is_comm_op else template.PYBOOST_FUNCTION_TEMPLATE
+        pyboost_func_str += funcion_tpl.replace(func_name=op_proto.pyboost_function_name,
+                                                op_def_name=op_def_name_str, same_type=same_type,
+                                                type_num=type_num, parser_body=parser_body_str,
+                                                op_name=op_name_str,
+                                                convert_stub=convert_stub_str,
+                                                optional_to_value=optional_to_value_str,
+                                                call_args=call_args_str, grad_args=grad_args_str,
+                                                cast_args=cast_args_str, op_args=op_args_str,
+                                                class_name=op_proto.class_name)
         pyboost_func_str = pyboost_func_str + template.NEW_LINE + template.NEW_LINE
         pyboost_func_pybind_def += template.REGISTER_DEFINE_TEMPLATE.replace(
             pyboost_op_name=get_pyboost_name(op_proto.operator_name),
@@ -543,7 +549,7 @@ def convert_native_value_type(op_proto: OpProto) -> str:
     :return: str
     """
     convert_template = CppTemplate(
-        "auto convert_$arg_name = runtime::ValueConverter::${convert_func}($arg_name->Value());\n")
+        "auto convert_$arg_name = runtime::ValueConverter::${convert_func}(ConvertNode2Value($arg_name));\n")
     parser_func_str = ''
     for arg in op_proto.op_args:
         is_optional = is_optional_param(arg)
@@ -1028,14 +1034,14 @@ def gen_signature_same_type_table(args_map, operator_data):
     return type_num, signature_table
 
 
-def gen_pyboost_code(work_path, ops_yaml_data, doc_yaml_data):
+def gen_pyboost_code(work_path, ops_yaml_data, doc_yaml_data, extra_ops):
     """ gen_pyboost_code """
     # generate pyboost inner prim
     gen_pyboost_inner_prim(work_path, ops_yaml_data)
     # generate pyboost py func
     gen_pyboost_py_func(work_path, ops_yaml_data, doc_yaml_data)
     # generate ops header file
-    generate_ops_header_files(work_path, ops_yaml_data)
+    generate_ops_header_files(work_path, ops_yaml_data, extra_ops)
     # generate pyboost functions
     generate_pyboost_functions(work_path, ops_yaml_data)
     # generate pyboost grad functions

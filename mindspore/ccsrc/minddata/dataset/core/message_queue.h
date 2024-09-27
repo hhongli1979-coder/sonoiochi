@@ -54,6 +54,9 @@ const int kMasterReceiveBridgeOpFinishedMsg = 222;  // master -> worker, request
 const int kWorkerSendDataMsg = 777;  // worker -> master, request mtype
 const int kMasterSendDataMsg = 999;  // master -> worker, response mtype
 
+const int kSubprocessReadyMsg = 555;   // when the subprocess is forked, the main process can continue to run
+const int kMainprocessReadyMsg = 666;  // the main process got message from subprocess, response to the subprocess
+
 const int kFourBytes = 4;
 
 class DATASET_API MessageQueue {
@@ -76,7 +79,7 @@ class DATASET_API MessageQueue {
 
   State MessageQueueState();
 
-  Status MsgSnd(int64_t mtype, int shm_id = 0, uint64_t shm_size = 0);
+  Status MsgSnd(int64_t mtype, int shm_id = -1, uint64_t shm_size = 0);
 
   Status MsgRcv(int64_t mtype);
 

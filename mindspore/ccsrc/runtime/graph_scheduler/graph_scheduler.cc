@@ -49,6 +49,7 @@
 #include "utils/ms_context.h"
 #include "utils/profile.h"
 #include "utils/phase.h"
+#include "kernel/common_utils.h"
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
 #include "include/common/utils/signal_util.h"
 #include "include/backend/distributed/cluster/topology/compute_graph_node.h"
@@ -536,7 +537,7 @@ void GraphScheduler::Initialize() {
   // Create the thread pool of actor runtime and Set the OMP_NUM_THREADS env.
   size_t actor_thread_num = 0;
   size_t actor_and_kernel_thread_num = 0;
-  ComputeThreadNums(&actor_thread_num, &actor_and_kernel_thread_num);
+  mindspore::ComputeThreadNums(&actor_thread_num, &actor_and_kernel_thread_num);
   auto actor_manager = ActorMgr::GetActorMgrRef();
   MS_EXCEPTION_IF_NULL(actor_manager);
   size_t actor_queue_size = 81920;
@@ -827,6 +828,8 @@ void GraphScheduler::Schedule(const ActorSet *actor_set) {
     }
   }
 
+  // Check whether UCE is enabled.
+  UCEException::GetInstance().CheckUceEnv();
 #ifdef ENABLE_RPC_ACTOR
   // Build physical connections in 'RpcNodeScheduler::Schedule()' method. This costs some time.
   MS_EXCEPTION_IF_NULL(rpc_node_scheduler_);
@@ -867,6 +870,57 @@ void GraphScheduler::RefreshContextAndThreadPool(ActorSet *const actor_set, Acto
   }
 }
 
+void CheckUceBeforeGraphRun(ActorSet *const actor_set) {
+  if (UCEException::GetInstance().enable_uce()) {
+    if (UCEException::GetInstance().get_uce_flag()) {
+      MS_LOG(INFO) << "Restart from step after a uce error occurs.";
+    } else if (UCEException::GetInstance().get_force_stop_flag()) {
+      MS_LOG(EXCEPTION) << "ForceStopError occurs when execute.";
+    }
+  }
+  // Some exception could happen after one step is completed, need to check exception at the beginning to avoid thread
+  // hanging.
+  MsException::Instance().CheckException();
+  // Check the actor set state.
+  if (actor_set->is_execution_failed_) {
+    MS_LOG(EXCEPTION) << "#umsg#Model execution error:#umsg#An error occurred in the previous step of this model "
+                         "execution, and the current step cannot be executed.";
+  }
+}
+
+void ProcessUceError(ActorSet *const actor_set) {
+  if (!UCEException::GetInstance().enable_uce()) {
+    return;
+  }
+
+  if (UCEException::GetInstance().get_has_throw_error()) {
+    MS_LOG(WARNING) << "There is a UCE error or ForceStop error, reset the actor state.";
+    for (auto &kernel_actor : actor_set->kernel_actors_) {
+      for (auto output_device_tensor : kernel_actor->GetOutputDeviceTensors()) {
+        output_device_tensor->ResetRefCount();
+      }
+    }
+    for (auto &super_kernel_actor : actor_set->super_kernel_actors_) {
+      for (auto &kernel_actor : super_kernel_actor->kernel_actors()) {
+        for (auto output_device_tensor : kernel_actor->GetOutputDeviceTensors()) {
+          output_device_tensor->ResetRefCount();
+        }
+      }
+    }
+    actor_set->loop_count_actor_->ResetState();
+    actor_set->output_actor_->ResetState();
+    actor_set->is_execution_failed_ = false;
+    MsException::Instance().ResetException();
+  }
+
+  if (UCEException::GetInstance().get_uce_flag()) {
+    MS_LOG(EXCEPTION) << "UCEError occurs when execute.";
+  } else if (UCEException::GetInstance().get_force_stop_flag()) {
+    actor_set->is_execution_failed_ = false;
+    MS_LOG(EXCEPTION) << "ForceStopError occurs when execute.";
+  }
+}
+
 void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<std::vector<TensorPtr>> &input_tensors,
                          const VectorRef &args, GraphExecutionStrategy strategy) {
   MS_EXCEPTION_IF_NULL(actor_set);
@@ -874,15 +928,8 @@ void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<std::vecto
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
   SignalGuard sg(IntHandler);
 #endif
-  // Some exception could happen after one step is completed, need to check exception at the beginning to avoid thread
-  // hanging.
-  MsException::Instance().CheckException();
 
-  // Check the actor set state.
-  if (actor_set->is_execution_failed_) {
-    MS_LOG(EXCEPTION) << "#umsg#Model execution error:#umsg#An error occurred in the previous step of this model "
-                         "execution, and the current step cannot be executed.";
-  }
+  CheckUceBeforeGraphRun(actor_set);
 
   // Create recorder actor in the running to support the profiler in callback scene.
 #ifndef ENABLE_SECURITY
@@ -945,19 +992,19 @@ void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<std::vecto
     std::mutex mutex;
     std::unique_lock<std::mutex> locker(mutex);
     std::condition_variable thread_blocker;
-    const int64_t kTimeToWait = 60;
+    const int64_t kTimeToWait = 3;
     (void)thread_blocker.wait_for(locker, std::chrono::seconds(kTimeToWait));
-    ActorDispatcher::set_enable_async_launch_kernel(false);
-    ActorDispatcher::set_enable_runtime_multi_pipeline(false);
-    ResetTraceMemoryStatus();
+    ResetPipelineAndTraceMemoryStatus();
+
+    // Reset actor state and throw uce exception.
+    ProcessUceError(actor_set);
+
     // May set exception in the wait time, need throw the exception to avoid affecting the next execution.
     MsException::Instance().CheckException();
     MS_LOG(EXCEPTION) << op_context.error_info_;
   }
 
-  ActorDispatcher::set_enable_async_launch_kernel(false);
-  ActorDispatcher::set_enable_runtime_multi_pipeline(false);
-  ResetTraceMemoryStatus();
+  ResetPipelineAndTraceMemoryStatus();
   MsException::Instance().CheckException();
   double end_time = GetTime();
   const size_t kSecondsToMilliseconds = 1000;
@@ -1649,11 +1696,12 @@ LoopCountActorPtr GraphScheduler::BuildLoopCountActor(const GraphCompilerInfo &g
   }
 
   auto loop_count = GetLoopCount(graph_compiler_info);
+  auto sink_size = ConfigManager::GetInstance().iter_num();
   auto actor_name = graph_compiler_info.name_ + kLoopCountActorNameSuffix;
   auto is_need_sync_stream = GetNeedSyncStream(graph_compiler_info);
   auto loop_count_actor = std::make_shared<LoopCountActor>(
-    actor_name, graph_compiler_info.name_, loop_count, memory_manager_aid_, debug_aid_, recorder_aid_, profiler_aid_,
-    graph_compiler_info.strategy_, graph_compiler_info.device_contexts_, is_need_sync_stream);
+    actor_name, graph_compiler_info.name_, loop_count, sink_size, memory_manager_aid_, debug_aid_, recorder_aid_,
+    profiler_aid_, graph_compiler_info.strategy_, graph_compiler_info.device_contexts_, is_need_sync_stream);
   MS_LOG(INFO) << "Create loop count actor: " << actor_name;
   MS_EXCEPTION_IF_NULL(loop_count_actor);
 

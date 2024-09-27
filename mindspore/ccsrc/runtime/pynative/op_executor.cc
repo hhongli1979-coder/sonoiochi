@@ -17,6 +17,7 @@
 #include "runtime/pynative/op_executor.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "runtime/pipeline/pipeline.h"
+#include "include/backend/mem_reuse/mem_dynamic_allocator.h"
 
 namespace mindspore::runtime {
 OpExecutor &OpExecutor::GetInstance() {
@@ -70,8 +71,16 @@ void OpExecutor::DispatchLaunchTask(const std::function<void()> &func) {
 bool OpExecutor::NeedSync() {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  return context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE) ||
+  static bool deterministic = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DETERMINISTIC) == "ON";
+  return context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE) || deterministic ||
          (context->get_param<int>(MS_CTX_EXECUTION_MODE) == mindspore::kGraphMode && !async_for_graph_);
+}
+
+void OpExecutor::RegisterCallbackForMemoryPool() {
+  device::DynamicMemPoolBestFit::set_wait_callback([]() {
+    MS_LOG(DEBUG) << "Wait all in memory pool";
+    runtime::Pipeline::Get().WaitAll();
+  });
 }
 
 void OpExecutor::ChildAfterFork() {
@@ -81,6 +90,7 @@ void OpExecutor::ChildAfterFork() {
   runtime::Pipeline::Get().launch_stage()->ChildAfterFork();
   // Refresh the lazy callback in Tensor.
   tensor::Tensor::RegisterLazyCallback([]() { runtime::Pipeline::Get().WaitAll(); });
+  RegisterCallbackForMemoryPool();
   MS_LOG(DEBUG) << "OpExecutor reinitialize after fork done.";
 }
 }  // namespace mindspore::runtime

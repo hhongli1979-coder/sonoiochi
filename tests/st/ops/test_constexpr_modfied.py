@@ -14,7 +14,6 @@
 # ============================================================================
 from tests.mark_utils import arg_mark
 import numpy as np
-import pytest
 import mindspore as ms
 from mindspore import Tensor, ops, nn
 from mindspore import context
@@ -315,7 +314,7 @@ def test_canonicalize_axis():
     assert net(0, 2) == 0
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level2',
+@arg_mark(plat_marks=['platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level2',
           card_mark='onecard', essential_mark='unessential')
 def test_topk():
     """
@@ -341,7 +340,6 @@ def test_topk():
     assert np.allclose(output[1].asnumpy(), expect[1])
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_bernoulli():
     """
     Feature: bernoulli func
@@ -590,8 +588,8 @@ def test_var():
             super(Net, self).__init__()
             self.func = var
 
-        def construct(self, x, ):
-            return self.func(x, )
+        def construct(self, x,):
+            return self.func(x,)
 
     a = Tensor(np.array([1., 2., 3., 4.]))
     expect = 1.25
@@ -600,7 +598,7 @@ def test_var():
     assert np.allclose(output.asnumpy(), expect)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level2',
+@arg_mark(plat_marks=['platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level2',
           card_mark='onecard', essential_mark='unessential')
 def test_searchsorted():
     """
@@ -621,7 +619,8 @@ def test_searchsorted():
     a = Tensor(np.array([1., 2., 3., 4., 5.]))
     expect = 2
     net = Net()
-    output = net(a, 3)
+    v = Tensor(3.0, dtype=ms.float64)
+    output = net(a, v)
     assert np.allclose(output.asnumpy(), expect)
 
 

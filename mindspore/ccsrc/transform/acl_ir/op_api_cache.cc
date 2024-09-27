@@ -113,9 +113,9 @@ void Gather(const mindspore::tensor::BaseTensorPtr &tensor) {
   // storage shape(current hasn't special format)
 }
 }  // namespace
-thread_local char g_hash_buf[g_hash_buf_size];
-thread_local int g_hash_offset = 0;
-bool cache_unavailable_first_print = true;
+BACKEND_EXPORT thread_local char g_hash_buf[g_hash_buf_size];
+BACKEND_EXPORT thread_local int g_hash_offset = 0;
+BACKEND_EXPORT bool cache_unavailable_first_print = true;
 
 typedef void (*AddTensorAddrToCachedList)(void *addr);
 
@@ -150,7 +150,7 @@ void GatherInfo(const mindspore::tensor::BaseTensorPtr &tensor) {
 
 void GatherInfo(const std::optional<tensor::BaseTensorPtr> &tensor) {
   // "ot" for optional tensor
-  MemcpyToBuf("ot", 2);
+  MemcpyToBuf("ot", kSizeTwo);
   if (tensor.has_value()) {
     GatherInfo(tensor.value());
   }
@@ -166,7 +166,7 @@ void GatherInfo(const mindspore::tensor::TensorPtr &tensor) { GatherInfo(tensor-
 
 void GatherInfo(const std::optional<tensor::TensorPtr> &tensor) {
   // "ot" for optional tensor
-  MemcpyToBuf("ot", 2);
+  MemcpyToBuf("ot", kSizeTwo);
   if (tensor.has_value()) {
     GatherInfo(tensor.value());
   }
@@ -498,7 +498,7 @@ void GatherHash(const mindspore::tensor::TensorPtr &tensor) { Gather(tensor); }
 
 void GatherHash(const std::optional<tensor::TensorPtr> &tensor) {
   // "ot" for optional tensor
-  MemcpyToBuf("ot", 2);
+  MemcpyToBuf("ot", kSizeTwo);
   if (tensor.has_value()) {
     GatherHash(tensor.value());
   }
@@ -514,7 +514,7 @@ void GatherHash(const mindspore::tensor::BaseTensorPtr &tensor) { Gather(tensor)
 
 void GatherHash(const std::optional<tensor::BaseTensorPtr> &tensor) {
   // "ot" for optional tensor
-  MemcpyToBuf("ot", 2);
+  MemcpyToBuf("ot", kSizeTwo);
   if (tensor.has_value()) {
     GatherHash(tensor.value());
   }
@@ -528,7 +528,7 @@ void GatherHash(const std::vector<tensor::BaseTensorPtr> &tensors) {
 
 void GatherHash(const ScalarPtr &scalar) {
   if (scalar == nullptr) {
-    MemcpyToBuf("None", 5);
+    MemcpyToBuf("None", kSizeFive);
     return;
   }
   // "s" for scalar
@@ -569,7 +569,7 @@ void GatherHash(const std::optional<ScalarPtr> &scalar) {
   if (scalar.has_value()) {
     GatherHash(scalar.value());
   } else {
-    MemcpyToBuf("None", 5);
+    MemcpyToBuf("None", kSizeFive);
   }
 }
 

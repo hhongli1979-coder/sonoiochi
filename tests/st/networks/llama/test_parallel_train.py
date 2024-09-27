@@ -34,6 +34,7 @@ def check_results(commands, results):
     for idx in error_idx:
         print(f"testcase {commands[idx]} failed. please check log {results[idx][1]}.")
         os.system(f"grep -E 'ERROR|error|Error' {results[idx][1]} -C 5")
+        os.system(f"cat {results[idx][1]}")
     assert error_idx == []
 
 

@@ -29,6 +29,7 @@
 #include "ir/tensor.h"
 #include "abstract/abstract_function.h"
 #include "include/common/debug/anf_ir_dump.h"
+#include "kernel/framework_utils.h"
 
 namespace mindspore {
 namespace runtime {
@@ -1030,7 +1031,9 @@ void ControlNodeParser::Parse(const std::vector<AnfNodePtr> &control_nodes, cons
   root_func_graph_ = root_graph;
 
   root_graph_parameters_ = root_graph->parameters();
-
+  for (const auto &parameter : root_graph_parameters_) {
+    MS_LOG(DEBUG) << "Root graph parameter:" << (parameter == nullptr ? "null" : parameter->DebugString());
+  }
   func_graph_to_kernel_graph_groups_ = func_graph_to_kernel_graphs;
   for (const auto &func_graph_to_kernel_graph_groups : func_graph_to_kernel_graph_groups_) {
     for (const auto &kernel_graph_group : func_graph_to_kernel_graph_groups.second) {
@@ -1076,6 +1079,8 @@ void ControlNodeParser::Parse(const std::vector<AnfNodePtr> &control_nodes, cons
   ParseFirstControlNodeAndKernelGraphForFuncGraph(control_nodes);
 
   ParseDynamicLenFormalParameter(control_nodes);
+
+  ParserSinglePartialFuncgraph(control_nodes);
   MS_LOG(INFO) << "Control node parse end.";
 }
 
@@ -1264,6 +1269,79 @@ void ControlNodeParser::ParseDynamicLenFormalParameter(const std::vector<AnfNode
                       << " start index:" << indexes.first << " size:" << indexes.second;
       }
     }
+  }
+}
+
+bool IsSameInputNum(const std::vector<AnfNodePtr> &nodes) {
+  if (nodes.size() <= 1) {
+    return true;
+  }
+  MS_EXCEPTION_IF_NULL(nodes[0]);
+  const auto &first_node = nodes[0]->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(first_node);
+  size_t input_num = first_node->size();
+  for (size_t i = 1; i < nodes.size(); ++i) {
+    MS_EXCEPTION_IF_NULL(nodes[i]);
+    const auto &cnode = nodes[i]->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    if (input_num != cnode->size()) {
+      return false;
+    }
+  }
+  return true;
+}
+
+void ControlNodeParser::ParserSinglePartialFuncgraph(const std::vector<AnfNodePtr> &control_nodes) {
+  std::unordered_map<FuncGraphPtr, std::vector<AnfNodePtr>> func_graph_to_call_node;
+  for (const auto &pair : call_node_to_func_graphs_) {
+    for (const auto &func_graph : pair.second) {
+      func_graph_to_call_node[func_graph].emplace_back(pair.first);
+    }
+  }
+
+  std::unordered_map<FuncGraphPtr, std::vector<AnfNodePtr>> func_graph_to_partial_node;
+  for (const auto &control_node : control_nodes) {
+    MS_EXCEPTION_IF_NULL(control_node);
+    if (!common::AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimPartial)) {
+      continue;
+    }
+    const auto &cnode = control_node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    if (cnode->size() <= 1) {
+      continue;
+    }
+    const auto &graph_value_node = cnode->input(1);
+    if (graph_value_node == nullptr || !IsValueNode<FuncGraph>(graph_value_node)) {
+      continue;
+    }
+    const auto &func_graph = GetValueNode<FuncGraphPtr>(graph_value_node);
+    if (func_graph == nullptr) {
+      continue;
+    }
+    func_graph_to_partial_node[func_graph].emplace_back(control_node);
+  }
+
+  for (const auto &pair : func_graph_to_call_node) {
+    const auto &func_graph = pair.first;
+    if (func_graph == nullptr || pair.second.empty() || !IsSameInputNum(pair.second) ||
+        func_graph_to_partial_node.find(func_graph) == func_graph_to_partial_node.end() ||
+        func_graph_to_partial_node[func_graph].size() != 1) {
+      continue;
+    }
+    const auto &partial_node = func_graph_to_partial_node[func_graph][0];
+    MS_EXCEPTION_IF_NULL(partial_node);
+    const auto &partial_cnode = partial_node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(partial_cnode);
+    size_t partial_arg_size = partial_cnode->size() - 2;
+    size_t call_arg_size = pair.second[0]->cast<CNodePtr>()->size() - 1;
+    size_t para_size = func_graph->parameters().size();
+    if (partial_arg_size + call_arg_size != para_size) {
+      MS_LOG(WARNING) << "Invalid args size for partial:" << partial_cnode->DebugString()
+                      << " and call node:" << pair.second[0]->DebugString() << " parameter size:" << para_size;
+      continue;
+    }
+    func_graph_to_partial_node_[func_graph] = partial_node;
+    MS_LOG(INFO) << "Add single partial:" << partial_node->DebugString() << " to funcgraph:" << func_graph->ToString();
   }
 }
 
@@ -1933,10 +2011,12 @@ NodeWithIndexToContext ControlNodeParser::FetchBackendParameterWithContextByFron
   for (const auto &node_with_index_to_context : iter->second) {
     const auto &node = node_with_index_to_context.first.first;
     MS_EXCEPTION_IF_NULL(node);
+    if (AnfAlgo::GetOutputTensorMemSize(node, node_with_index_to_context.first.second) != 0) {
+      return node_with_index_to_context;
+    }
     const auto &abstract =
       AnfAlgo::GetNodeAbstractByIndex(front_parameter_with_index.first, front_parameter_with_index.second);
-    bool is_map_parameter = abstract != nullptr && abstract->isa<abstract::AbstractMapTensor>();
-    if (AnfAlgo::GetOutputTensorMemSize(node, node_with_index_to_context.first.second) != 0 || is_map_parameter) {
+    if (abstract != nullptr && abstract->isa<abstract::AbstractMapTensor>()) {
       return node_with_index_to_context;
     }
     MS_LOG(DEBUG) << "Backend node:" << node->DebugString()
@@ -2333,7 +2413,19 @@ void ControlNodeParser::ParseFrontToBackendKernel(const std::vector<KernelGraphP
 
     for (const auto &output_pair : graph->front_node_to_graph_output_map()) {
       MS_EXCEPTION_IF_NULL(output_pair.second.first);
-      if (output_pair.second.first->isa<CNode>()) {
+      auto real_node = output_pair.second.first;
+      // get realnode for callinline
+      if (common::AnfAlgo::CheckPrimitiveType(real_node, prim::kPrimGEGraphOp)) {
+        auto kg = common::AnfAlgo::GetNodeAttr<KernelGraphPtr>(real_node, kAttrKernelGraph);
+        if (kg != nullptr) {
+          std::vector<KernelWithIndex> kg_output_list;
+          common::AnfAlgo::GetRealInputs(kg->get_return(), &kg_output_list);
+          if (output_pair.second.second < kg_output_list.size()) {
+            real_node = kg_output_list[output_pair.second.second].first;
+          }
+        }
+      }
+      if (real_node->isa<CNode>()) {
         front_to_backend_kernels_[output_pair.first] = {output_pair.second, device_context};
       }
     }
@@ -2599,6 +2691,22 @@ void CollectEffectiveOutputByGraph(const KernelGraphPtr &graph, DeviceContext *c
         (void)monad_outputs->emplace(front_to_backend.first);
       }
       continue;
+    }
+
+    // check front_to_backend.second.first->isa<Parameter>() when callinline
+    if (common::AnfAlgo::CheckPrimitiveType(front_to_backend.second.first, prim::kPrimGEGraphOp)) {
+      auto kg = common::AnfAlgo::GetNodeAttr<KernelGraphPtr>(front_to_backend.second.first, kAttrKernelGraph);
+      MS_EXCEPTION_IF_NULL(kg);
+      std::vector<KernelWithIndex> kg_output_list;
+      common::AnfAlgo::GetRealInputs(kg->get_return(), &kg_output_list);
+
+      if (front_to_backend.second.second >= kg_output_list.size()) {
+        MS_LOG(EXCEPTION) << "The index " << front_to_backend.second.second
+                          << " is larger than CallInline graph output size: " << kg_output_list.size();
+      }
+      if (kg_output_list[front_to_backend.second.second].first->isa<Parameter>()) {
+        continue;
+      }
     }
 
     // Skip the function input.

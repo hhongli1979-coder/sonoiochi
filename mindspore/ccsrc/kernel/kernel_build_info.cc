@@ -20,6 +20,7 @@
 #include <unordered_map>
 #include "utils/log_adapter.h"
 #include "include/common/debug/anf_dump_utils.h"
+#include "include/common/utils/anfalgo.h"
 
 namespace mindspore {
 namespace kernel {
@@ -222,9 +223,25 @@ size_t KernelBuildInfo::GetInputNum() const { return inputs_format_.size(); }
 size_t KernelBuildInfo::GetOutputNum() const { return outputs_format_.size(); }
 
 size_t KernelBuildInfo::GetOutputNumWithoutMonad() const {
-  const auto count = std::count_if(outputs_device_type_.begin(), outputs_device_type_.end(),
-                                   [](TypeId type) { return type != TypeId::kObjectTypeUMonad; });
-  return static_cast<size_t>(count);
+  size_t count = 0;
+  for (auto &out_type_id : outputs_device_type_) {
+    if (common::AnfAlgo::IsMonadType(out_type_id)) {
+      continue;
+    }
+    ++count;
+  }
+  return count;
+}
+
+size_t KernelBuildInfo::GetInputNumWithoutMonad() const {
+  size_t count = 0;
+  for (auto &in_type_id : inputs_device_type_) {
+    if (common::AnfAlgo::IsMonadType(in_type_id)) {
+      continue;
+    }
+    ++count;
+  }
+  return count;
 }
 
 std::string KernelBuildInfo::GetInputReshapeType(size_t input_index) const {

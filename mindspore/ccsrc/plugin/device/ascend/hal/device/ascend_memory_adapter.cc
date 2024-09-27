@@ -39,7 +39,10 @@ AscendMemAdapterPtr AscendMemAdapter::instance_ = nullptr;
 
 AscendMemAdapterPtr AscendMemAdapter::GetInstance() {
   if (instance_ == nullptr) {
-    if (common::IsDisableRuntimeConfig(common::kRuntimeGeKernel) || common::IsNeedProfileMemory()) {
+    auto context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(context);
+    if (common::IsDisableRuntimeConfig(common::kRuntimeGeKernel) || common::IsNeedProfileMemory() ||
+        context->EnableAoeOnline()) {
       // disable ge kernel or dry run.
       instance_ = std::make_shared<AscendTwoPointerMemAdapter>();
     } else {
@@ -63,7 +66,7 @@ size_t AscendMemAdapter::GetDeviceMemSizeFromContext() const {
   size_t size_from_context;
   auto max_device_memory = context->get_param<float>(MS_CTX_MAX_DEVICE_MEMORY);
   float total_device_memory = 32.0f;
-  if (context->ascend_soc_version() == kAscendVersion910b || context->ascend_soc_version() == kAscendVersion910c) {
+  if (context->ascend_soc_version() == kAscendVersion910b || context->ascend_soc_version() == kAscendVersion910_93) {
     total_device_memory = 64.0f;
   }
   if (context->ascend_soc_version() == kAscendVersion310p) {
@@ -96,13 +99,13 @@ bool AscendMemAdapter::Initialize() {
     return true;
   }
 
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  if (context_ptr->UseSimulationApi()) {
+  if (UseSimulationApi()) {
     SimulationInitialize();
     return true;
   }
 
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
   auto ret = CALL_ASCEND_API(aclrtGetMemInfo, ACL_HBM_MEM, &device_hbm_free_size_, &device_hbm_total_size_);
   if (ret != ACL_ERROR_NONE || device_hbm_total_size_ == 0) {
     MS_LOG(EXCEPTION) << "Internal Error: Get Device HBM memory size failed, ret = " << ret

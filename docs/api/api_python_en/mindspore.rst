@@ -18,6 +18,8 @@ Tensor
     mindspore.CSRTensor
     mindspore.RowTensor
     mindspore.SparseTensor
+    mindspore.is_tensor
+    mindspore.from_numpy
 
 Parameter
 ^^^^^^^^^^
@@ -109,6 +111,7 @@ Serialization
     mindspore.ckpt_to_safetensors
     mindspore.convert_model
     mindspore.export
+    mindspore.get_ckpt_path_with_strategy
     mindspore.load
     mindspore.load_checkpoint
     mindspore.load_checkpoint_async
@@ -127,6 +130,7 @@ Serialization
     mindspore.save_mindir
     mindspore.transform_checkpoint_by_rank
     mindspore.transform_checkpoints
+    mindspore.unified_safetensors
 
 Automatic Differentiation
 ---------------------------------
@@ -242,3 +246,14 @@ Installation Verification
     :template: classtemplate.rst
 
     mindspore.run_check
+
+Security
+^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+.. autosummary::
+    :toctree: mindspore
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.obfuscate_ckpt
+    mindspore.load_obf_params_into_net

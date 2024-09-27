@@ -112,6 +112,7 @@ inline void *GetOpApiFunc(const char *api_name) {
     }
   }
   MS_LOG(WARNING) << "Dlsym " << api_name << " failed!";
+  (void)opapi_cache.emplace(string(api_name), nullptr);
   return nullptr;
 }
 
@@ -249,7 +250,7 @@ inline aclTensor *ConvertType(const mindspore::kernel::KernelTensor *tensor) {
 
   aclTensor *acl_tensor = nullptr;
   const auto &storage_info = tensor->tensor_storage_info();
-  if (storage_info == nullptr) {
+  if (storage_info == nullptr || (storage_info != nullptr && storage_info->is_contiguous)) {
     // Create strides.
     auto strides = shape;
     if (!strides.empty()) {
@@ -352,27 +353,37 @@ inline aclTensor *ConvertType(std::pair<mindspore::kernel::KernelTensor *, bool>
     default:
       format = ACL_FORMAT_ND;
   }
-
-  // Create strides.
-  auto strides = shape;
-  if (!strides.empty()) {
-    strides.erase(strides.begin());
-  }
-  strides.push_back(1);
-  for (int i = static_cast<int>(strides.size()) - 2; i >= 0; i--) {
-    strides[i] = strides[i] * strides[i + 1];
-  }
-  // Check if shape need transpose.
-  if (trans) {
-    if (shape.size() <= 1 || strides.size() <= 1) {
-      MS_LOG(INTERNAL_EXCEPTION) << "Size of shape and strides should be greater than 1 when need transpose, "
-                                 << "but got shape size " << shape.size() << ", strides size " << strides.size();
+  aclTensor *acl_tensor = nullptr;
+  const auto &storage_info = tensor->tensor_storage_info();
+  if (storage_info == nullptr || (storage_info != nullptr && storage_info->is_contiguous)) {
+    // Create strides.
+    auto strides = shape;
+    if (!strides.empty()) {
+      strides.erase(strides.begin());
     }
-    std::swap(shape[shape.size() - 1], shape[shape.size() - 2]);
-    std::swap(strides[strides.size() - 1], strides[strides.size() - 2]);
+    strides.push_back(1);
+    for (int i = static_cast<int>(strides.size()) - 2; i >= 0; i--) {
+      strides[i] = strides[i] * strides[i + 1];
+    }
+    // Check if shape need transpose.
+    if (trans) {
+      std::swap(shape[shape.size() - 1], shape[shape.size() - 2]);
+      std::swap(strides[strides.size() - 1], strides[strides.size() - 2]);
+    }
+    acl_tensor = aclCreateTensor(shape.data(), shape_size, acl_data_type, strides.data(), 0, format, shape.data(),
+                                 shape.size(), tensor->device_ptr());
+  } else {
+    auto &strides = storage_info->strides;
+    const auto &storage_shape = storage_info->ori_shape;
+    // Check if shape need transpose.
+    if (trans) {
+      std::swap(shape[shape.size() - 1], shape[shape.size() - 2]);
+      std::swap(strides[strides.size() - 1], strides[strides.size() - 2]);
+    }
+    acl_tensor =
+      aclCreateTensor(shape.data(), shape_size, acl_data_type, strides.data(), SizeToLong(storage_info->storage_offset),
+                      format, storage_shape.data(), storage_shape.size(), tensor->device_ptr());
   }
-  auto acl_tensor = aclCreateTensor(shape.data(), shape_size, acl_data_type, strides.data(), 0, format, shape.data(),
-                                    shape_size, tensor->device_ptr());
   return acl_tensor;
 }
 
@@ -590,11 +601,22 @@ inline std::vector<void *> GetAddr(const std::vector<KernelTensor *> tensor_list
 
 inline std::vector<void *> GetAddr(KernelTensor *tensor) {
   MS_EXCEPTION_IF_NULL(tensor);
+  if (tensor->tensor_storage_info() && tensor->tensor_storage_info()->is_contiguous) {
+    auto offset = tensor->tensor_storage_info()->storage_offset;
+    auto type_size = GetTypeByte(TypeIdToType(tensor->dtype_id()));
+    return {reinterpret_cast<void *>(reinterpret_cast<uint8_t *>(tensor->device_ptr()) + offset * type_size)};
+  }
   return {tensor->device_ptr()};
 }
 
 inline std::vector<void *> GetAddr(const std::pair<KernelTensor *, bool> &tensor_pair) {
   MS_EXCEPTION_IF_NULL(tensor_pair.first);
+  if (tensor_pair.first->tensor_storage_info() && tensor_pair.first->tensor_storage_info()->is_contiguous) {
+    auto offset = tensor_pair.first->tensor_storage_info()->storage_offset;
+    auto type_size = GetTypeByte(TypeIdToType(tensor_pair.first->dtype_id()));
+    return {
+      reinterpret_cast<void *>(reinterpret_cast<uint8_t *>(tensor_pair.first->device_ptr()) + offset * type_size)};
+  }
   return {tensor_pair.first->device_ptr()};
 }
 
@@ -762,11 +784,11 @@ inline TypeId ConvertKernelTensor<TypeId>(mindspore::kernel::KernelTensor *tenso
 }
 
 template <>
-inline std::vector<mindspore::kernel::KernelTensor *>
-ConvertKernelTensor<std::vector<mindspore::kernel::KernelTensor *>>(mindspore::kernel::KernelTensor *tensor) {
+inline std::vector<mindspore::kernel::KernelTensorPtr>
+ConvertKernelTensor<std::vector<mindspore::kernel::KernelTensorPtr>>(mindspore::kernel::KernelTensor *tensor) {
   MS_EXCEPTION_IF_NULL(tensor);
   if (tensor->type_id() != kObjectTypeTuple && tensor->type_id() != kObjectTypeList) {
-    return {tensor};
+    return {std::make_shared<mindspore::kernel::KernelTensor>(*tensor)};
   }
   auto shape = tensor->GetShapeVector();
   if (shape.empty()) {
@@ -776,7 +798,7 @@ ConvertKernelTensor<std::vector<mindspore::kernel::KernelTensor *>>(mindspore::k
     MS_LOG(EXCEPTION) << shape << " is an invalid shape, please check op infer!";
   }
 
-  std::vector<mindspore::kernel::KernelTensor *> res;
+  std::vector<mindspore::kernel::KernelTensorPtr> res;
 
   auto split_num = shape[kIndex0];
   auto offset = tensor->size() / split_num;
@@ -784,7 +806,7 @@ ConvertKernelTensor<std::vector<mindspore::kernel::KernelTensor *>>(mindspore::k
   new_shape.erase(new_shape.begin());
 
   for (int i = 0; i < split_num; ++i) {
-    auto new_tensor = new KernelTensor(*tensor);
+    auto new_tensor = std::make_shared<mindspore::kernel::KernelTensor>(*tensor);
     new_tensor->SetType(std::make_shared<TensorType>(TypeIdToType(tensor->dtype_id())));
     auto tensor_shape = std::make_shared<abstract::TensorShape>();
     tensor_shape->SetShapeVector(new_shape);
@@ -831,6 +853,15 @@ inline void Release(aclBoolArray *p) {
   aclDestroyBoolArray(p);
 }
 
+inline void Release(aclFloatArray *p) {
+  static const auto aclDestroyFloatArray = GET_OP_API_FUNC(aclDestroyFloatArray);
+  if (aclDestroyFloatArray == nullptr) {
+    return;
+  }
+
+  aclDestroyFloatArray(p);
+}
+
 inline void Release(aclTensorList *p) {
   static const auto aclDestroyTensorList = GET_OP_API_FUNC(aclDestroyTensorList);
   if (aclDestroyTensorList == nullptr) {
@@ -838,15 +869,6 @@ inline void Release(aclTensorList *p) {
   }
 
   aclDestroyTensorList(p);
-}
-
-inline void Release(aclOpExecutor *p) {
-  static const auto aclDestroyAclOpExecutor = GET_OP_API_FUNC(aclDestroyAclOpExecutor);
-  if (aclDestroyAclOpExecutor == nullptr) {
-    return;
-  }
-
-  aclDestroyAclOpExecutor(p);
 }
 
 template <typename T>
@@ -960,7 +982,7 @@ void CallUpdate(aclOpExecutor *executor, const std::vector<std::vector<void *>> 
 template <typename Tuple>
 void UpdateAddressForTensor(aclOpExecutor *executor, const std::vector<std::vector<void *>> &address_list,
                             const Tuple &t) {
-  static constexpr auto size = std::tuple_size<Tuple>::value;
+  static constexpr auto size = std::tuple_size<Tuple>::value - kIndex2;
   CallUpdate(executor, address_list, t, std::make_index_sequence<size>{});
 }
 

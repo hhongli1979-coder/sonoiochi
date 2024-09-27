@@ -53,6 +53,11 @@ using mindspore::kernel::KernelTensor;
 const size_t kDeviceContextsNumOne = 1;
 const size_t kDeviceContextsNumTwo = 2;
 
+constexpr auto RS_NORMAL = "RS_NORMAL";
+constexpr auto RS_UCE_HIGHLEVEL = "RS_UCE_HIGHLEVEL";
+constexpr auto RS_UCE_LOWLEVEL = "RS_UCE_LOWLEVEL";
+constexpr auto RS_UNKNOWN = "RS_UNKNOWN";
+
 struct DeviceContextKey {
   // device type name, such as 'GPU' 'Ascend' 'CPU'.
   std::string device_name_;
@@ -201,8 +206,8 @@ class BACKEND_EXPORT DeviceResManager {
   GetPersistentMemBlocksInfoStatistics() const {
     return {};
   }
-  virtual void ResetMaxMemoryReserved() const {};
-  virtual void ResetMaxMemoryAllocated() const {};
+  virtual void ResetMaxMemoryReserved() {}
+  virtual void ResetMaxMemoryAllocated() {}
 
   // Allocate host memory with raii and ref count
   virtual std::shared_ptr<void> AllocateHostMemory(size_t size) const {
@@ -273,6 +278,8 @@ class BACKEND_EXPORT DeviceResManager {
 
   virtual void *GetStream() const { return nullptr; };
 
+  virtual size_t GetCommunicationStreamID() const { return kDefaultStreamIndex; };
+
   // Destroy a stream bound to the input parameter "stream_id".
   virtual bool DestroyStream(size_t stream_id) const { return false; }
 
@@ -308,6 +315,13 @@ class BACKEND_EXPORT DeviceResManager {
 
   // Detect stress.
   virtual int StressDetect() const { MS_LOG(EXCEPTION) << "Stress detection is not supported."; }
+  // Send and receive parameters.
+  virtual int SendRecv(const std::vector<tensor::TensorPtr> &params, int src_rank, int dst_rank) const {
+    MS_LOG(EXCEPTION) << "Send and receive parameters is not supported.";
+  }
+
+  // Clean tdt channel
+  virtual int CleanTdtChannel() const { MS_LOG(EXCEPTION) << "Clean tdt channel is not supported."; }
 
   // Dynamically load collective communication library.
   // Currently, four types are supported: OpenMPI and self developed framework for CPU. NCCL for GPU. HCCL for Ascend.
@@ -335,6 +349,10 @@ class BACKEND_EXPORT DeviceResManager {
                                                          size_t end) {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
+  virtual bool GetMemUceInfo(int32_t device_id) { return false; }
+  virtual void UceMemRepair(int32_t device_id) { MS_LOG(EXCEPTION) << "Uce repair device is not supported."; }
+  virtual void StopDevice(int32_t device_id) { MS_LOG(EXCEPTION) << "Uce stop device is not supported."; }
+  virtual std::vector<std::pair<device::DeviceMemPtr, size_t>> GetMemUceAddr() { return {}; };
 
  protected:
   // Ensure the thread safety for allocating device memory.
@@ -388,8 +406,8 @@ class BACKEND_EXPORT KernelExecutor {
  public:
   virtual ~KernelExecutor() = default;
 
-  virtual void Initialize(){};
-  virtual void Destroy(){};
+  virtual void Initialize() {}
+  virtual void Destroy() {}
 
   // Optimize the kernel graph for graph mode.
   virtual void OptimizeGraph(const FuncGraphPtr &graph) const {}
@@ -401,6 +419,9 @@ class BACKEND_EXPORT KernelExecutor {
 
   // Adjust kernel graph before run graph.
   virtual void PreprocessBeforeRun(const FuncGraphPtr &graph) const {}
+
+  // Create event for graph from cache.
+  virtual void CreateEventForCache(const KernelGraphPtr &kernel_graph) const {}
 
   // Launch a kernel via 'KernelMod' of the kernel, use KernelTensor input type.
   virtual bool LaunchKernel(const CNodePtr &kernel, const std::vector<KernelTensor *> &inputs,
@@ -429,6 +450,13 @@ class BACKEND_EXPORT KernelExecutor {
                                  const device::DeviceAddressPtrList &output_addr_list, const size_t &stream_id) const {
     return false;
   };
+
+  virtual std::vector<size_t> GetLaunchIgnoredInputAddressIdx(const AnfNodePtr &node) const {
+    MS_EXCEPTION_IF_NULL(node);
+    auto kernel_mod = AnfAlgo::GetKernelMod(node);
+    MS_EXCEPTION_IF_NULL(kernel_mod);
+    return kernel_mod->GetLaunchIgnoredInputAddressIdx();
+  }
 
  protected:
   DeviceContext *device_context_{nullptr};

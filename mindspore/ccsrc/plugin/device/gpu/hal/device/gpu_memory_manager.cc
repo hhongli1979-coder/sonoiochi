@@ -76,8 +76,8 @@ std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>
 GPUMemoryManager::GetPersistentMemBlocksInfoStatistics() const {
   return GPUMemoryAllocator::GetInstance().PersistentMemBlocksInfoStatistics();
 }
-void GPUMemoryManager::ResetMaxMemoryReserved() const { GPUMemoryAllocator::GetInstance().ResetMaxMemReserved(); }
-void GPUMemoryManager::ResetMaxMemoryAllocated() const { GPUMemoryAllocator::GetInstance().ResetMaxMemAllocated(); }
+void GPUMemoryManager::ResetMaxMemoryReserved() { GPUMemoryAllocator::GetInstance().ResetMaxMemReserved(); }
+void GPUMemoryManager::ResetMaxMemoryAllocated() { GPUMemoryAllocator::GetInstance().ResetMaxMemAllocated(); }
 
 bool GPUMemoryManager::MallocContinuousMemFromMemPool(const DeviceAddressPtrList &addr_list, size_t total_size,
                                                       std::vector<size_t> size_list, uint32_t steam_id) {
@@ -121,7 +121,6 @@ void GPUMemoryManager::Initialize() {
     MS_LOG(EXCEPTION) << "Dynamic memory pool init error.";
   }
   FreeMemFromMemPool(device_addr);
-  memory_pool_ = &(GPUMemoryAllocator::GetInstance());
 }
 
 void GPUMemoryManager::Finalize() { GPUMemoryAllocator::GetInstance().ReleaseDeviceRes(); }
@@ -134,6 +133,13 @@ uint8_t *GPUMemoryManager::MallocStaticMem(size_t size, bool, uint32_t) {
     MS_LOG(EXCEPTION) << "Device memory isn't enough and alloc failed, alloc size:" << size;
   }
   return AddressOffset(device_ptr, 0);
+}
+
+DynamicMemPool *GPUMemoryManager::GetMemoryPool() {
+  if (MS_UNLIKELY(memory_pool_ == nullptr)) {
+    memory_pool_ = &(GPUMemoryAllocator::GetInstance());
+  }
+  return memory_pool_;
 }
 }  // namespace gpu
 }  // namespace device

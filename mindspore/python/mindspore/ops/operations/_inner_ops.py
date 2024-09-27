@@ -1567,6 +1567,9 @@ class CellBackwardHook(PrimitiveWithInfer):
         self.grad_output = None
 
     def __call__(self, *args):
+        # If args is empty, just return.
+        if not args:
+            return args
         return _run_op(self, self.name, args)
 
     def infer_shape(self, *inputs_shape):
@@ -2532,6 +2535,8 @@ class _VirtualConverterBegin(PrimitiveWithInfer):
         self.output_nums = output_nums
 
     def infer_shape(self, arg):
+        if self.output_nums == 0:
+            return ValueError("output_nums can\'t be zero.")
         new_arg = (arg[0] / self.output_nums,) + tuple(arg[1:])
         return (new_arg,) * self.output_nums
 

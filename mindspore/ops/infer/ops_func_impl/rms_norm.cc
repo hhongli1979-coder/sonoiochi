@@ -20,7 +20,7 @@
 #include <map>
 #include "abstract/dshape.h"
 #include "ops/op_def.h"
-#include "mindspore/ops/op_def/op_name.h"
+#include "op_def/op_name.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/log_adapter.h"
@@ -40,6 +40,7 @@ BaseShapePtr RmsNormFuncImpl::InferShape(const PrimitivePtr &primitive,
   MS_EXCEPTION_IF_CHECK_FAIL(!IsShapeNone(x_shape) && !IsShapeNone(gamma_shape),
                              "For RmsNorm, [gamma] or [input] is none tensor, which is not allowed.");
   auto rstd_shape = x_shape;
+  auto out_shape = x_shape;
   if (IsDynamicRank(gamma_shape)) {
     if (!IsDynamicRank(x_shape)) {
       rstd_shape = ShapeVector(x_rank, abstract::TensorShape::kShapeDimAny);
@@ -52,29 +53,28 @@ BaseShapePtr RmsNormFuncImpl::InferShape(const PrimitivePtr &primitive,
                                "But got: " +
                                  std::to_string(gamma_rank) + " vs " + std::to_string(x_rank));
     for (auto dim = x_rank - gamma_rank; dim < x_rank; dim++) {
+      int64_t x_dim = x_shape[dim];
+      int64_t gamma_dim = gamma_shape[dim - x_rank + gamma_rank];
       MS_EXCEPTION_IF_CHECK_FAIL(
-        x_shape[dim] == gamma_shape[dim - x_rank + gamma_rank] || x_shape[dim] == abstract::TensorShape::kShapeDimAny ||
-          gamma_shape[dim - x_rank + gamma_rank] == abstract::TensorShape::kShapeDimAny,
+        x_dim == gamma_dim || x_dim == abstract::TensorShape::kShapeDimAny ||
+          gamma_dim == abstract::TensorShape::kShapeDimAny,
         "For RmsNorm, Each dimension of [gamma] must be aligned to the corresponding dimension of [input]. "
         "But got: " +
-          std::to_string(x_shape[dim]) + " vs " + std::to_string(gamma_shape[dim - x_rank + gamma_rank]));
+          std::to_string(gamma_dim) + " vs " + std::to_string(x_dim));
       rstd_shape[dim] = 1;
+      if (x_dim == abstract::TensorShape::kShapeDimAny && gamma_dim != abstract::TensorShape::kShapeDimAny) {
+        out_shape[dim] = gamma_dim;
+      }
     }
   }
-  auto y_output_ptr = std::make_shared<abstract::Shape>(x_shape);
+  auto y_output_ptr = std::make_shared<abstract::Shape>(out_shape);
   auto rstd_output_ptr = std::make_shared<abstract::Shape>(rstd_shape);
   return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{y_output_ptr, rstd_output_ptr});
 }
 
 TypePtr RmsNormFuncImpl::InferType(const PrimitivePtr &primitive,
                                    const std::vector<AbstractBasePtr> &input_args) const {
-  auto prim_name = primitive->name();
   auto x_dtype = input_args[kInputIndex0]->GetType();
-  auto gamma_dtype = input_args[kInputIndex1]->GetType();
-  std::map<std::string, TypePtr> types;
-  (void)types.emplace("x", x_dtype);
-  (void)types.emplace("gamma", gamma_dtype);
-  (void)CheckAndConvertUtils::CheckTypeSame(types, prim_name);
   return std::make_shared<Tuple>(std::vector<TypePtr>{x_dtype, std::make_shared<TensorType>(kFloat32)});
 }
 
@@ -118,18 +118,9 @@ ShapeArray RmsNormFuncImpl::InferShape(const PrimitivePtr &primitive, const Valu
 }
 
 TypePtrList RmsNormFuncImpl::InferType(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
-  MS_EXCEPTION_IF_NULL(primitive);
-  auto prim_name = primitive->name();
   const auto &x_tensor = input_values[kInputIndex0]->cast<tensor::BaseTensorPtr>();
   MS_EXCEPTION_IF_NULL(x_tensor);
   const auto &x_dtype = x_tensor->Dtype();
-  const auto &gamma_tensor = input_values[kInputIndex1]->cast<tensor::BaseTensorPtr>();
-  MS_EXCEPTION_IF_NULL(gamma_tensor);
-  const auto &gamma_dtype = gamma_tensor->Dtype();
-  std::map<std::string, TypePtr> types;
-  (void)types.emplace("x", x_dtype);
-  (void)types.emplace("gamma", gamma_dtype);
-  (void)CheckAndConvertUtils::CheckTypeSame(types, prim_name);
   return {x_dtype, kFloat32};
 }
 

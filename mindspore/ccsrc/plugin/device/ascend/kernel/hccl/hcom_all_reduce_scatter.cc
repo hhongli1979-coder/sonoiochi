@@ -30,11 +30,9 @@ bool HcomAllReduceScatterKernel::Init(const std::vector<KernelTensor *> &inputs,
     MS_LOG(EXCEPTION) << "Failed to init HcomAllBroadCastKernel";
   }
 #ifdef ENABLE_INTERNAL_KERNELS
-  bool enable_lccl = device::ascend::EnableLccl();
-  if (enable_lccl) {
+  if (use_lccl_) {
     lccl_reduce_scatter_func_ = DlsymFuncObj(ReduceScatter, lowlatency_comm_lib_handle_);
     MS_EXCEPTION_IF_NULL(lccl_reduce_scatter_func_);
-    use_lccl_ = true;
   }
 #endif
   return true;

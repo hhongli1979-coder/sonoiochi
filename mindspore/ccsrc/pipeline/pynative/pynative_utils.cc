@@ -16,6 +16,7 @@
 #include "pipeline/pynative/pynative_utils.h"
 #include <algorithm>
 #include <vector>
+#include <set>
 #include "mindspore/ops/op_def/sparse_ops.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
@@ -60,7 +61,7 @@ std::string GetObjIdFromPython(const py::handle &obj) {
 }
 // for simply infer (simple infer will push abs in bprop queue)
 AbstractConverter kGradAbstractConverter;
-
+const std::set<std::string> kVmOperators = {"InsertGradientOf", "StopGradient", "HookBackward", "CellBackwardHook"};
 std::string GetIdForPyTupleOrList(const py::handle &obj) {
   auto p_list = py::cast<py::tuple>(obj);
   string prefix = py::isinstance<py::tuple>(obj) ? "Tuple<" : "List<";
@@ -610,7 +611,7 @@ void Common::StubNodeToValue(const FrontendOpRunInfoPtr &op_run_info) {
   kernel::pyboost::PyBoostUtils::set_cur_stream_id(op_run_info->base_op_run_info.stream_id);
   for (size_t i = 0; i < op_run_info->input_size; i++) {
     op_run_info->op_grad_info->input_value[i] = StubNodeToValueInner(op_run_info->op_grad_info->input_value[i]);
-    if (!op_run_info->is_view_op) {
+    if (!op_run_info->is_view_op && !IsVmOp(op_run_info->base_op_run_info.op_name)) {
       op_run_info->op_grad_info->input_value[i] =
         ConvertToContiguousValue(op_run_info->op_grad_info->input_value[i], op_run_info->requires_grad);
     }
@@ -1076,6 +1077,19 @@ bool Common::IsHookNeedSaveInputs(const PrimitivePyPtr &prim) {
   return false;
 }
 
+bool Common::IsVmOp(const std::string &op_name) { return kVmOperators.find(op_name) != kVmOperators.end(); }
+
+std::vector<int64_t> Common::BuildShape(const abstract::AbstractBasePtr &abs) {
+  MS_EXCEPTION_IF_NULL(abs);
+  auto base_shape = abs->BuildShape();
+  if (base_shape->isa<abstract::NoShape>()) {
+    return {};
+  }
+  auto shape = base_shape->cast<abstract::ShapePtr>();
+  MS_EXCEPTION_IF_NULL(shape);
+  return shape->shape();
+}
+
 void Common::ClearRes() { kGradAbstractConverter.clear(); }
 
 void AutoGrad::CacheOutputAbstract(const ValuePtr &v, const abstract::AbstractBasePtr &abs) {
@@ -1480,19 +1494,22 @@ void DataConvert::FlattenValueSeqArg(const ValuePtr &v, bool is_only_flatten_ten
         FlattenValueSeqArg(elem, is_only_flatten_tensor_seq, is_filter_tensor, flatten_v);
       }
     }
-  } else if (is_only_flatten_tensor_seq) {
-    if (v->isa<ValueDictionary>()) {
-      auto dic_v = v->cast<ValueDictionaryPtr>();
-      for (const auto &elem : dic_v->value()) {
-        FlattenValueSeqArg(elem.second, is_only_flatten_tensor_seq, is_filter_tensor, flatten_v);
-      }
-    } else {
-      (void)flatten_v->emplace_back(v);
+  } else if (v->isa<ValueDictionary>()) {
+    auto dic_v = v->cast<ValueDictionaryPtr>();
+    for (const auto &elem : dic_v->value()) {
+      FlattenValueSeqArg(elem.second, is_only_flatten_tensor_seq, is_filter_tensor, flatten_v);
     }
   } else if (!is_filter_tensor) {
     MS_LOG(DEBUG) << "Get not tensor value: " << v->ToString();
     (void)flatten_v->emplace_back(v);
   }
+}
+
+ValuePtrList DataConvert::FlattenOnlyTensor(const ValuePtr &v) {
+  MS_EXCEPTION_IF_NULL(v);
+  ValuePtrList outputs;
+  FlattenValueSeqArg(v, false, true, &outputs);
+  return outputs;
 }
 
 ValuePtrList DataConvert::FlattenTensorSeqInValue(const ValuePtr &v) {
@@ -1572,6 +1589,16 @@ void DataConvert::TransformValueNodeBaseTensorToTensor(const ValueNodePtr &value
   value_node->set_value(std::make_shared<tensor::Tensor>(*tensor));
 }
 
+ValuePtr DataConvert::ValueListToValue(const ValuePtrList &values, const abstract::AbstractBasePtr &abs) {
+  if (values.size() == kSizeZero) {
+    MS_LOG(EXCEPTION) << "tensors size should not be empty!";
+  }
+  if (values.size() == kSizeOne && !abs->isa<abstract::AbstractSequence>()) {
+    return values[kIndex0];
+  }
+  return std::make_shared<ValueTuple>(values);
+}
+
 FrontendOpRunInfoPtr PyBoost::Init(const PrimitivePtr &prim, const py::list &args) {
   const auto &pynative_executor = Common::GetPyNativeExecutor();
   const auto &forward_executor = pynative_executor->forward_executor();
@@ -1586,6 +1613,12 @@ FrontendOpRunInfoPtr PyBoost::Init(const PrimitivePtr &prim, const py::list &arg
 
 void PyBoost::MakeOutputValue(const FrontendOpRunInfoPtr &op_run_info, const kernel::pyboost::OpPtr &op) {
   size_t size = op->outputs().size();
+  if (size == 0) {
+    if (!op_run_info->stub_output->isa<stub::NoneTypeNode>()) {
+      MS_LOG(EXCEPTION) << "op->outputs() size is 0, but stub_output is not a NoneTypeNode.";
+    }
+    return;
+  }
   // If op are Contiguous, Cast(precision, implicit cast), which are internal ops and not have stub output
   bool is_tuple_output = op_run_info->stub_output != nullptr ? op_run_info->stub_output->isa<stub::SequenceNode>()
                                                              : PredictOutTypeByName(op->primitive()->name()) == kTuple;
@@ -1622,7 +1655,7 @@ void PyBoost::MakeOutputValue(const FrontendOpRunInfoPtr &op_run_info, const ker
 void PyBoost::UpdateStubOutput(const FrontendOpRunInfoPtr &op_run_info, const AbstractBasePtr &abstract,
                                const kernel::pyboost::OpPtr &op) {
   MS_EXCEPTION_IF_NULL(op);
-  if (op_run_info->stub_output == nullptr) {
+  if (op_run_info->stub_output == nullptr || op_run_info->stub_output->isa<stub::NoneTypeNode>()) {
     return;
   }
   if (MS_UNLIKELY(op->output_value_simple_info() != nullptr)) {
@@ -1684,7 +1717,7 @@ PrimitivePtr PyBoost::ConvertPrimitive(const py::object &obj) {
   if (prim == nullptr) {
 #ifndef ENABLE_TEST
     // Custom operator's infer type and backpropagation are defined on the Python side.
-    if (adapter->name() != kCustomOpName) {
+    if (adapter->name() != kCustomExtOpName) {
       return std::make_shared<Primitive>(adapter->name(), adapter->attrs());
     }
     prim = std::make_shared<PrimitivePy>(obj);
@@ -1958,6 +1991,15 @@ void DataConvert::MarkInputs(const FrontendOpRunInfoPtr &op_run_info, const Valu
   } else if (v->isa<ValueSequence>()) {
     ConvertTupleValueToTensor(op_run_info, v->cast<ValueSequencePtr>(), index, top_cell);
     return;
+  } else if (v->isa<ValueDictionary>()) {
+    auto v_dict = v->cast<ValueDictionaryPtr>();
+    std::vector<ValuePtr> vec;
+    vec.reserve(v_dict->value().size());
+    for (const auto &kv : v_dict->value()) {
+      (void)vec.emplace_back(kv.second);
+    }
+    ConvertTupleValueToTensor(op_run_info, std::make_shared<ValueTuple>(vec), index, top_cell);
+    return;
   } else if (v->isa<tensor::MapTensor>()) {
     ConvertMapTensor(op_run_info, v->cast<tensor::MapTensorPtr>(), top_cell, index);
     return;
@@ -2157,6 +2199,13 @@ bool AutoGrad::NeedGrad(const std::vector<ValuePtr> &input_values) {
       }
     } else if (input_arg->isa<tensor::COOTensor>() || input_arg->isa<tensor::CSRTensor>()) {
       return true;
+    } else if (input_arg->isa<ValueDictionary>()) {
+      auto dict_val = input_arg->cast<ValueDictionaryPtr>()->value();
+      for (auto kv : dict_val) {
+        if (NeedGrad({kv.second})) {
+          return true;
+        }
+      }
     }
     MS_LOG(DEBUG) << "Get value " << input_arg->ToString();
   }
@@ -2449,6 +2498,9 @@ PrimitivePyPtr AutoGrad::BuildBpropCutPrim(const PrimitivePtr &prim, bool is_nee
   if (is_need_recompute) {
     (void)bprop_cut->AddAttr("is_recompute", MakeValue(true));
   }
+  if (prim->HasAttr(kAttrFuncType)) {
+    (void)bprop_cut->AddAttr(kAttrFuncType, prim->GetAttr(kAttrFuncType));
+  }
   return bprop_cut;
 }
 
@@ -2474,7 +2526,7 @@ TopCellInfo *AutoGrad::FindPreTopcell(const GradExecutor *grad_executor, const O
                                       const std::string &op_info, const ValuePtr &value) {
   const auto &cur_top_cell = grad_executor->top_cell();
   // If the top cell is ir grad, which must be the first step, and pre-top cell cannot be found
-  if (cur_top_cell->is_ir_grad()) {
+  if (cur_top_cell->is_first_step()) {
     // First run top cell, save op output info for replacement
     cur_top_cell->SaveTensorIdWithOpInfo(op_info, value);
     MS_LOG(DEBUG) << "Top cell " << cur_top_cell << " with " << cur_top_cell->already_run_cell_id()
@@ -2484,7 +2536,11 @@ TopCellInfo *AutoGrad::FindPreTopcell(const GradExecutor *grad_executor, const O
     return nullptr;
   }
   if (cur_top_cell->use_dynamic_shape_process()) {
-    MS_LOG(DEBUG) << "Current top cell " << cur_top_cell << " is in dynamic process";
+    MS_LOG(DEBUG) << "Current top cell " << cur_top_cell
+                  << "dynamic shape process: " << cur_top_cell->use_dynamic_shape_process();
+    return nullptr;
+  }
+  if (grad_executor->config_no_graph() && !cur_top_cell->is_high_order_top_cell()) {
     return nullptr;
   }
   // Not the first step
@@ -2502,6 +2558,10 @@ void AutoGrad::UpdateGradOpInfo(const GradExecutor *grad_executor, const OpGradI
   const auto &top_cell = grad_executor->top_cell();
   if (!is_jit_graph) {
     grad_executor->dynamic_shape()->CheckNodeDynamic(top_cell, op_grad_info);
+  }
+  // When config no graph and not high order, we can skip update tensor.
+  if (grad_executor->config_no_graph() && !grad_executor->is_high_order_top_cell()) {
+    return;
   }
   if (op_grad_info->need_do_forward_output_replace && op_grad_info->used_in_bprop_graph) {
     MS_EXCEPTION_IF_NULL(pre_top_cell);
