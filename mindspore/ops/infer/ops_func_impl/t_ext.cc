@@ -53,7 +53,7 @@ ShapeArray TExtFuncImpl::InferShape(const PrimitivePtr &primitive, const ValuePt
   const auto &x_tensor = input_values[kIndex0]->cast<tensor::BaseTensorPtr>();
   auto x_shape = x_tensor->shape();
   
-  if(IsDynamic(x_shape)){
+  if(IsDynamicRank(x_shape)){
     return {x_shape};
   }
   auto x_rank = x_shape.size();
