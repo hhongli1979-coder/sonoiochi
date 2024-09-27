@@ -28,14 +28,14 @@ namespace mindspore::ops {
 BaseShapePtr TExtFuncImpl::InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
   MS_EXCEPTION_IF_NULL(input_args[kIndex0]);
   auto x_shape = input_args[kIndex0]->GetShape();
-  if (x_shape->IsDynamicRank()) {
+  auto x_shape_vec = x_shape->GetShapeVector();
+  if (IsDynamicRank(x_shape_vec)) {
     ShapeVector dyn_output{abstract::Shape::kShapeRankAny};
     return std::make_shared<abstract::Shape>(std::move(dyn_output));
   }
   if (x_shape->IsDynamic()) {
     return x_shape->Clone();
   }
-  auto x_shape_vec = x_shape->GetShapeVector();
   auto x_rank = x_shape_vec.size();
   MS_CHECK_VALUE(x_rank >= 0 && x_rank <=2, 
                 "For 't', the input dims must be in range [0, 2], but got " + std::to_string(x_rank));
