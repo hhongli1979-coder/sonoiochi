@@ -29,9 +29,13 @@ namespace hal {
 namespace {
 void Synchronize() {
   auto device_ctx = GetDeviceCtx();
+  MS_LOG(INFO) << "===debug===";
   runtime::Pipeline::Get().WaitAll();
+  MS_LOG(INFO) << "===debug===";
   device::MultiStreamController::GetInstance()->Refresh(device_ctx);
+  MS_LOG(INFO) << "===debug===";
   (void)device::MultiStreamController::GetInstance()->SyncAllStreams(device_ctx);
+  MS_LOG(INFO) << "===debug===";
 }
 
 std::vector<tensor::TensorPtr> ValuePtrListToTensorList(const ValuePtrList &value_list) {
@@ -78,17 +82,29 @@ DeviceContext *GetDeviceCtx() {
 }
 
 py::object AllocDeviceMemoryForTensorList(const py::object &object, bool enable_mem_align) {
+  MS_LOG(INFO) << "===debug===";
   Synchronize();
+  MS_LOG(INFO) << "===debug===";
   auto device_ctx = GetDeviceCtx();
+  MS_LOG(INFO) << "===debug===";
   ValuePtrList value_list;
+  MS_LOG(INFO) << "===debug===";
   ConvertPyObjectToCTensor(object, &value_list);
+  MS_LOG(INFO) << "===debug===";
   const auto &tensor_list = ValuePtrListToTensorList(value_list);
+  MS_LOG(INFO) << "===debug===";
   auto size_list_pair = device_ctx->device_res_manager_->AllocDeviceMemoryForTensorList(tensor_list, enable_mem_align);
+  MS_LOG(INFO) << "===debug===";
   auto before_size_list = size_list_pair.first;
+  MS_LOG(INFO) << "===debug===";
   auto after_size_list = size_list_pair.second;
+  MS_LOG(INFO) << "===debug===";
   py::list py_data;
+  MS_LOG(INFO) << "===debug===";
   py_data.append(VectorSizeToPyData(before_size_list));
+  MS_LOG(INFO) << "===debug===";
   py_data.append(VectorSizeToPyData(after_size_list));
+  MS_LOG(INFO) << "===debug===";
   return py_data;
 }
 
