@@ -1848,7 +1848,7 @@ REG_BPROP_BUILDER("TExt").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
     auto perm = ib->Range(rank);
     auto res_perm = InvertPermutation(perm);
     auto cond = ib->Emit("scalar_eq", {rank, ib->Value(static_cast<int64_t>(kDim2))});
-    auto true_case = [&dout](Emitter *e) -> NodePtrList { return {e->Transpose(dout, res_perm)}; };
+    auto true_case = [&dout, &res_perm](Emitter *e) -> NodePtrList { return {e->Transpose(dout, res_perm)}; };
     auto false_case = [&dout](Emitter *e) -> NodePtrList { return {dout}; };
     auto dx = ib->Conditional(cond, true_case, false_case);
     return {dx};
