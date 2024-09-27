@@ -1846,7 +1846,12 @@ REG_BPROP_BUILDER("TExt").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
   if(IsDynamic(dout_shape)){
     auto rank = ib->Emit("Rank", {dout});
     auto perm = ib->Range(rank);
-    auto res_perm = InvertPermutation(perm);
+    auto tmp_perm = GetIntList(perm);
+    auto tmp_perm_sz = SizeToLong(tmp_perm.size());
+    std::vector<int64_t> new_perm;
+    (void)std::transform(tmp_perm.begin(), tmp_perm.end(), std::back_inserter(new_perm),
+                        [&tmp_perm, tmp_perm_sz](const int64_t v) { return v >= 0 ? v : v + tmp_perm_sz; });
+    auto res_perm = InvertPermutation(new_perm);
     auto cond = ib->Emit("scalar_eq", {rank, ib->Value(static_cast<int64_t>(kDim2))});
     auto true_case = [&dout, &res_perm](Emitter *e) -> NodePtrList { return {e->Transpose(dout, res_perm)}; };
     auto false_case = [&dout](Emitter *e) -> NodePtrList { return {dout}; };
