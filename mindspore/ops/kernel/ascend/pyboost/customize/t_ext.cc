@@ -43,7 +43,7 @@ void TExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPt
     op->set_outputs({output_tensor});
   }
   else{
-    auto output_tensor = input_tensor
+    auto output_tensor = input_tensor;
     op->set_outputs({output_tensor});
   }
   MS_LOG(DEBUG) << "TExt Launch end";
