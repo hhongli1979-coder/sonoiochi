@@ -43,8 +43,10 @@ void TExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPt
     op->set_outputs({output_tensor});
   }
   else{
-    auto output_tensor = input_tensor;
-    op->set_outputs({input_tensor});
+    auto copy_op = CREATE_PYBOOST_OP(Copy, kAscendDevice);
+    copy_op->set_stream_id(op->stream_id());
+    copy_op->Call(input_tensor);
+    op->set_outputs(copy_op->outputs());
   }
   MS_LOG(DEBUG) << "TExt Launch end";
   return;
