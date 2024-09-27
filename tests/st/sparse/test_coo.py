@@ -58,7 +58,7 @@ def test_coo_tensor_with_control_if():
     class COOTensorValuesDouble(nn.Cell):
 
         def construct(self, x):
-            indices = x.indices
+            indices = x.indices #1
             values = x.values * 2
             shape = x.shape
             return COOTensor(indices, values, shape)
