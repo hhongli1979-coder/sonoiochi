@@ -1,0 +1,63 @@
+from tests.mark_utils import arg_mark
+import pytest
+import numpy as np
+from mindspore import ops
+from mindspore.ops import type_as
+import mindspore.common.dtype as mstype
+from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
+import mindspore as ms
+import tests.st.utils.test_utils as test_utils
+
+
+def generate_random_input(shape, dtype):
+    return np.random.randn(*shape).astype(dtype)
+
+@test_utils.run_with_cell
+def type_as_forward_func(x, y):
+    return type_as(x, y)
+
+@test_utils.run_with_cell
+def type_as_backward_func(x, y):
+    return ops.grad(type_as_forward_func, (0))(x, y)
+
+def set_mode(mode):
+    if mode == "GRAPH_MODE":
+        ms.context.set_context(mode=ms.GRAPH_MODE, jit_config={"jit_level": "O0"})
+    else:
+        ms.context.set_context(mode=ms.PYNATIVE_MODE)
+        
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0',
+          card_mark='onecard', essential_mark='essential')
+@pytest.mark.parametrize("context_mode", ["PYNATIVE_MODE", "GRAPH_MODE"])
+def test_ops_type_as_normal(context_mode):
+    """
+    Feature: pyboost function.
+    Description: test function type_as forward.
+    Expectation: expect correct result.
+    """
+    set_mode(context_mode)
+    x = generate_random_input((1280, 1280), np.float16)
+    y = generate_random_input((1280, 1280), np.float32)
+    output = type_as_forward_func(ms.Tensor(x), ms.Tensor(y))
+    backward_output = type_as_backward_func(ms.Tensor(x), ms.Tensor(y))
+    assert output.asnumpy().dtype == 'float32'
+    assert output.asnumpy().shape == (1280, 1280)
+    assert backward_output.asnumpy().dtype == 'float16'
+    assert backward_output.asnumpy().shape == (1280, 1280)
+
+
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
+          card_mark='onecard', essential_mark='unessential')
+def test_ops_type_as_forward_dynamic_shape():
+    """
+    Feature: pyboost function.
+    Description: test function type_as forward with dynamic shape.
+    Expectation: expect correct result.
+    """
+    
+    x1 = generate_random_input((2, 3, 4, 5), np.float32)
+    y1 = generate_random_input((1, 2, 3), np.float16)
+    x2 = generate_random_input((1, 2, 3), np.float32)
+    y2 = generate_random_input((2, 3, 4, 5), np.float16)
+    TEST_OP(type_as_forward_func, [[ms.Tensor(x1),ms.Tensor(y1)],[ms.Tensor(x2),ms.Tensor(y2)]],
+            'type_as', disable_mode=['GRAPH_MODE'])
