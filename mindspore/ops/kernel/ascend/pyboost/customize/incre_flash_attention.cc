@@ -112,7 +112,7 @@ tensor::BaseTensorPtr IncreFlashAttentionAscendCustomize(
                                    kv_padding_size_tensor);
       // Malloc for output tensors
       PyBoostUtils::MallocOpOutputs(device_context, outputs);
-
+      MS_LOG(ERROR) << "============actual_seq_lengths_vector: " << actual_seq_lengths_vector;
       LAUNCH_ACLNN(aclnnIncreFlashAttentionV4, device_context, op->stream_id(), query_tensor, key_tensor_list_vector,
                    value_tensor_list_vector, pse_shift_tensor, attn_mask_tensor, actual_seq_lengths_vector,
                    dequant_scale1_tensor, quant_scale1_tensor, dequant_scale2_tensor, quant_scale2_tensor,
