@@ -3841,9 +3841,7 @@ DEF_PURE_SHAPE_CALC(g_correlate)
     }
     return {size_arr, begin_arr, end_arr};
   })
-  .SetInfer([](const ShapeArray &inputs, const HashSet<size_t> &) -> std::vector<int64_t> {
-    return {1, 1, 1};
-  });
+  .SetInfer([](const ShapeArray &inputs, const HashSet<size_t> &) -> std::vector<int64_t> { return {1, 1, 1}; });
 
 REG_BPROP_BUILDER("Correlate").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
   auto a = ib->GetInput(kIndex0);
@@ -4074,6 +4072,36 @@ REG_BPROP_BUILDER("MeanExt").SetUnusedInputs({i0, i4}).SetBody(BODYFUNC(ib) {
   }
   auto dx = ib->Div(grad, div_shape_node);
   return {dx, ib->OutZeros(axis), ib->OutZeros(keep_dims), ib->OutZeros(dtype)};
+});
+
+REG_BPROP_BUILDER("Std").SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto axis = ib->GetInput(kIndex1);
+  auto correction = ib->GetInput(kIndex2);
+  auto keep_dims = ib->GetInput(kIndex3);
+  auto out = ib->GetInput(kIndex4);
+  auto dout = ib->GetInput(kIndex5);
+
+  auto grad_var = ib->RealDiv(dout, ib->Mul(ib->Tensor(2.0, ib->GetDtype(out)), out));
+  auto equal_zero = ib->Equal(out, ib->Tensor(0, ib->GetDtype(out)));
+  grad_var = ib->MaskedFill(grad_var, equal_zero, ib->Tensor(0.0, ib->GetDtype(grad_var)));
+
+  NodePtr grad;
+  auto keepdim_opt = mindspore::GetScalarValue<bool>(keep_dims->BuildValue());
+  if (!keepdim_opt.has_value()) {
+    auto true_branch = [&](Emitter *e) -> NodePtrList {
+      return {VarGrad(dynamic_cast<BpropBuilder *>(e), input, axis, grad_var, correction, true)};
+    };
+    auto false_branch = [&](Emitter *e) -> NodePtrList {
+      return {VarGrad(dynamic_cast<BpropBuilder *>(e), input, axis, grad_var, correction, false)};
+    };
+    auto keep_dims_true = ib->Equal(keep_dims, ib->Value<bool>(true));
+    grad = ib->Conditional(keep_dims_true, true_branch, false_branch);
+  } else {
+    grad = VarGrad(ib, input, axis, grad_var, correction, keepdim_opt.value());
+  }
+  grad = ib->Cast(grad, ib->GetDtype(input));
+  return {grad, ib->OutZeros(axis), ib->OutZeros(correction), ib->OutZeros(keep_dims)};
 });
 
 REG_BPROP_BUILDER("SumExt").SetUnusedInputs({i0, i4}).SetBody(BODYFUNC(ib) {

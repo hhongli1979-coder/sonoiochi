@@ -286,6 +286,57 @@ NodePtr StaticBinopGradCommon(BpropBuilder *ib, const NodePtr &dx, const ShapeAr
   return reduce_dx;
 }
 
+NodePtr VarGrad(BpropBuilder *ib, const NodePtr &x, const NodePtr &axis_node, const NodePtr &dout,
+                const NodePtr &correction_node, bool keep_dims) {
+  NodePtr axis = axis_node;
+  if (ib->GetDtype(axis_node)->isa<TypeNone>()) {
+    axis = ib->Value<std::vector<int64_t>>({});
+  }
+  if (IsDynamicRank(ib->GetShape(x))) {
+    // auto rank = ib->Emit("Rank", {x});
+    // auto is_zero_rank_cond = ib->Emit("scalar_eq", {rank, ib->Value<int64_t>(0)});
+    // auto var_zero_rank_impl = [&x, &axis, &dout, &correction_node, &keep_dims](Emitter *e) -> NodePtrList {
+    //   return {TensorVarImplZeroRank(dynamic_cast<BpropBuilder *>(e), x, axis, dout, correction_node, keep_dims)};
+    // };
+    // auto var_impl = [&x, &axis, &dout, &correction_node, &keep_dims](Emitter *e) -> NodePtrList {
+    //   return {TensorVarImpl(dynamic_cast<BpropBuilder *>(e), x, axis, dout, correction_node, keep_dims)};
+    // };
+    // return ib->Conditional(is_zero_rank_cond, var_zero_rank_impl, var_impl);
+    return ib->Mul(x, x);
+  } else {
+    NodePtr used_size_node = nullptr;
+    if (IsDynamic(ib->GetShape(x)) || IsDynamic(ib->GetShape(dout))) {
+      auto dout_size = ib->DynSize(dout, kFloat32);
+      auto used_size = ib->DynSize(x, kFloat32) / dout_size;
+      used_size_node = ib->Cast(used_size, ib->GetDtype(dout));
+    } else {
+      auto dout_size = ib->GetSize(dout);
+      if (dout_size == 0) {
+        MS_EXCEPTION(ValueError) << "For Var, out shape size can not be 0.";
+      }
+      auto used_size = ib->GetSize(x) / dout_size;
+      used_size_node = ib->Tensor(used_size, ib->GetDtype(dout));
+    }
+    auto rank = ib->GetShape(x).size();
+    auto axis_size = GetValue<std::vector<int64_t>>(axis->BuildValue());
+    auto correction = GetValue<int64_t>(correction_node->BuildValue());
+    auto dof = ib->RealDiv(ib->Tensor(2.0, ib->GetDtype(dout)),
+                           ib->Sub(used_size_node, ib->Tensor(correction, ib->GetDtype(dout))));
+    NodePtr type = ib->Value(static_cast<int64_t>(ib->GetDtypeId(dout)));
+    NodePtr mean = nullptr;
+    if (rank == 0 || axis_size.size() == 0) {
+      mean = ib->MeanExt(x, ib->Value<std::vector<int64_t>>({}), ib->Value<bool>(false), type);
+    } else {
+      mean = ib->MeanExt(x, axis, ib->Value<bool>(true), type);
+    }
+    NodePtr grad = dout;
+    if (!keep_dims && rank > 1) {
+      grad = SumGrad(ib, x, axis, dout, keep_dims);
+    }
+    return ib->Mul(ib->Mul(dof, grad), ib->Sub(x, mean));
+  }
+}
+
 NodePtr MatMulExtBroadCastGradPart(BpropBuilder *ib, const NodePtr &dx, const ShapeArray &shape,
                                    const ShapeArray &broadcast_shape, size_t ignore_offset, size_t index) {
   NodePtr reduce_dx = dx;
