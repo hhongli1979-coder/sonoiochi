@@ -2577,6 +2577,18 @@ ValuePtr AnfAlgo::ValueToScalar(const ValuePtr &value, TypeId type_id) {
 }
 
 namespace {
+void FlattenValueTuple(ValuePtrList *value_list, const ValuePtr &value) {
+  if (value->isa<tensor::BaseTensor>()) {
+    (void)value_list->emplace_back(value);
+    return;
+  }
+  auto value_tuple = value->cast<ValueTuplePtr>();
+  MS_EXCEPTION_IF_NULL(value_tuple);
+  for (const auto &i : value_tuple->value()) {
+    FlattenValueTuple(value_list, i);
+  }
+}
+
 void IterateFindTensor(ValuePtrList *value_list, const VectorRef &ref_list) {
   MS_EXCEPTION_IF_NULL(value_list);
   for (size_t i = 0; i < ref_list.size(); ++i) {
@@ -2591,6 +2603,10 @@ void IterateFindTensor(ValuePtrList *value_list, const VectorRef &ref_list) {
       auto csr_tensor = utils::cast<tensor::CSRTensorPtr>(ref_list[i]);
       MS_EXCEPTION_IF_NULL(csr_tensor);
       (void)value_list->emplace_back(csr_tensor);
+    } else if (utils::isa<ValueTuplePtr>(ref_list[i])) {
+      auto value_tuple = utils::cast<ValueTuplePtr>(ref_list[i]);
+      MS_EXCEPTION_IF_NULL(value_tuple);
+      FlattenValueTuple(value_list, value_tuple);
     } else {
       MS_LOG(EXCEPTION) << "The ref value " << ref_list[i].ToString() << " is not a vector ref or a tensor!";
     }
