@@ -183,10 +183,16 @@ def generate_pyboost_op_source_code(work_path, op_proto, template_paths, convert
         real_output = ', ' + converter.op_outputs
         proto_operator_name = op_proto.operator_name
         register_custom_kernel = ''
+        check_inplace_func = ''
+        for arg in op_proto.returns:
+            if arg.inplace != '':
+                check_inplace_func = f'ThrowExpectionWhenInternalOverlap({arg.inplace}_tensor);'
+                break
         if is_ascend and op_proto.ascend != 'default':
             call_impl = cus_tpl.replace(call_args=converter.call_args,
                                         return_values=converter.call_func_outputs,
                                         customize_func=op_proto.ascend + "Customize",
+                                        check_expression=check_inplace_func,
                                         )
             customize_include = f'#include "{K.MS_OPS_KERNEL_PATH}/ascend/pyboost/customize/{operator_name.lower()}.h"'
         elif is_cpu and op_proto.cpu != 'default':
