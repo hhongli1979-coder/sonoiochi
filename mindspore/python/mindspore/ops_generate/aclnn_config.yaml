@@ -334,6 +334,9 @@ LogAddExp: 'aclnnLogAddExp'
 LogSigmoid: 'aclnnLogSigmoidForward'
 LogSigmoidGrad: 'aclnnLogSigmoidBackward'
 
+# 557
+LogSumExp: 'aclnnLogSumExp'
+
 # 679
 Swiglu: 'aclnnSwiGlu'
 SwigluGrad: 'aclnnSwiGluGrad'
