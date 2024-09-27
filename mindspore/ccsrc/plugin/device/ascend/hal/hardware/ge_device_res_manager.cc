@@ -114,9 +114,10 @@ bool GeDeviceResManager::IsEnableVmm() const { return AscendVmmAdapter::GetInsta
 bool GeDeviceResManager::AllocateMemory(DeviceAddress *const &address, uint32_t stream_id) const {
   MS_EXCEPTION_IF_NULL(address);
   MS_EXCEPTION_IF_NULL(mem_manager_);
-  auto device_name_in_address = GetDeviceNameByType(static_cast<const DeviceType>(address->GetDeviceType()));
-  if (IsEnableRefMode() && device_name_in_address != device_context_->device_context_key().device_name_) {
-    MS_LOG(EXCEPTION) << "The device address type is wrong: type name in address:" << device_name_in_address
+
+  if (IsEnableRefMode() && (address->GetDeviceType() != device_context_->GetDeviceType())) {
+    MS_LOG(EXCEPTION) << "The device address type is wrong: type name in address:"
+                      << GetDeviceNameByType(static_cast<const DeviceType>(address->GetDeviceType()))
                       << ", type name in context:" << device_context_->device_context_key().device_name_;
   }
 
@@ -134,31 +135,32 @@ bool GeDeviceResManager::AllocateMemory(DeviceAddress *const &address, uint32_t 
     stream_id = address->stream_id();
   }
 
-  const auto kernel_tensor = address->kernel_tensor();
-  const auto &hete_info = kernel_tensor == nullptr ? nullptr : kernel_tensor->heterogeneous_info();
-  if (swap_manager_ != nullptr && hete_info != nullptr) {
-    if (hete_info->need_alloc_hete_res_ == kernel::NeedAllocateHeteRes::NeedHostMem) {
-      if (hete_info->host_ptr_ != nullptr) {
-        MS_LOG(ERROR) << "Memory leak detected!";
-        return false;
-      }
-      auto host_ptr = swap_manager_->AllocHostMemory(address->GetSize());
-      hete_info->host_ptr_ = host_ptr;
-      address->set_from_mem_pool(true);
-      return true;
-    }
-    if (hete_info->need_alloc_hete_res_ == kernel::NeedAllocateHeteRes::NeedDiskFile) {
-      if (!hete_info->file_name_.empty()) {
-        MS_LOG(ERROR) << "Memory leak detected!";
-        return false;
-      }
-      auto file_name = swap_manager_->GetSwapFileName(device_context_->device_context_key_.device_id_);
-      swap_manager_->CreateFile(file_name, address->GetSize());
-      hete_info->file_name_ = file_name;
-      return true;
-    }
-  }
   if (swap_manager_ != nullptr) {
+    const auto kernel_tensor = address->kernel_tensor();
+    const auto &hete_info = kernel_tensor == nullptr ? nullptr : kernel_tensor->heterogeneous_info();
+    if (hete_info != nullptr) {
+      if (hete_info->need_alloc_hete_res_ == kernel::NeedAllocateHeteRes::NeedHostMem) {
+        if (hete_info->host_ptr_ != nullptr) {
+          MS_LOG(ERROR) << "Memory leak detected!";
+          return false;
+        }
+        auto host_ptr = swap_manager_->AllocHostMemory(address->GetSize());
+        hete_info->host_ptr_ = host_ptr;
+        address->set_from_mem_pool(true);
+        return true;
+      }
+      if (hete_info->need_alloc_hete_res_ == kernel::NeedAllocateHeteRes::NeedDiskFile) {
+        if (!hete_info->file_name_.empty()) {
+          MS_LOG(ERROR) << "Memory leak detected!";
+          return false;
+        }
+        auto file_name = swap_manager_->GetSwapFileName(device_context_->device_context_key_.device_id_);
+        swap_manager_->CreateFile(file_name, address->GetSize());
+        hete_info->file_name_ = file_name;
+        return true;
+      }
+    }
+
     device_ptr = swap_manager_->AllocDeviceMemory(address->GetSize(), stream_id);
   } else {
     device_ptr = mem_manager_->MallocMemFromMemPool(address->GetSize(), address->from_persistent_mem(),
@@ -171,7 +173,9 @@ bool GeDeviceResManager::AllocateMemory(DeviceAddress *const &address, uint32_t 
 
   address->set_ptr(device_ptr);
   address->set_from_mem_pool(true);
-  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(BindDevicePtr, address, device_ptr);
+  if (device::tracker::MemTrackerManager::GetInstance().IsEnabled()) {
+    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(BindDevicePtr, address, device_ptr);
+  }
   return true;
 }
 
@@ -705,15 +709,16 @@ void GeDeviceResManager::MoveTo(const tensor::TensorPtr &src_tensor, const tenso
   device::MoveTo(src_tensor, dst_tensor, to, blocking, return_self);
 }
 
-std::vector<device::DeviceMemPtr> GeDeviceResManager::GetMemUceInfo(int32_t device_id) {
+bool GeDeviceResManager::GetMemUceInfo(int32_t device_id) {
   aclrtMemUceInfo info[MAX_MEM_UCE_INFO_ARRAY_SIZE];
   size_t retSize = 0;
   auto ret = CALL_ASCEND_API(aclrtGetMemUceInfo, device_id, info, sizeof(info) / sizeof(aclrtMemUceInfo), &retSize);
   if (ret != ACL_ERROR_NONE) {
-    MS_EXCEPTION(DeviceProcessError) << "Call aclrtGetMemUceInfo failed.";
+    MS_LOG(WARNING) << "Call aclrtGetMemUceInfo failed, ret code: " << ret;
+    return false;
   }
   if (retSize == 0) {
-    MS_LOG(EXCEPTION) << "aclrtGetMemUceInfo get UCE Error failed.";
+    MS_LOG(WARNING) << "aclrtGetMemUceInfo get UCE size is 0.";
   }
 
   MS_LOG(INFO) << "aclrtGetMemUceInfo get UCE Error, retSize is " << retSize;
@@ -726,11 +731,7 @@ std::vector<device::DeviceMemPtr> GeDeviceResManager::GetMemUceInfo(int32_t devi
   std::lock_guard<std::mutex> lock(mem_uce_info_mutex_);
   mem_uce_info_ = mem_uce_info;
 
-  std::vector<device::DeviceMemPtr> mem_uce_device_list;
-  for (size_t i = 0; i < retSize; ++i) {
-    mem_uce_device_list.emplace_back(info[i].addr);
-  }
-  return mem_uce_device_list;
+  return true;
 }
 
 std::vector<std::pair<device::DeviceMemPtr, size_t>> GeDeviceResManager::GetMemUceAddr() {
@@ -749,8 +750,9 @@ void GeDeviceResManager::UceMemRepair(int32_t device_id) {
                       << ", but got " << device_id << ".";
   }
   aclrtMemUceInfo *info = mem_uce_info_.info.data();
-  if (CALL_ASCEND_API(aclrtMemUceRepair, mem_uce_info_.device_id, info, mem_uce_info_.retSize) != ACL_ERROR_NONE) {
-    MS_EXCEPTION(DeviceProcessError) << "Call aclrtMemUceRepair failed.";
+  auto ret = CALL_ASCEND_API(aclrtMemUceRepair, mem_uce_info_.device_id, info, mem_uce_info_.retSize);
+  if (ret != ACL_ERROR_NONE) {
+    MS_EXCEPTION(DeviceProcessError) << "Call aclrtMemUceRepair failed, ret code: " << ret;
   }
   // Clear mem_uce_info.
   mem_uce_info_.device_id = 0;
@@ -760,16 +762,12 @@ void GeDeviceResManager::UceMemRepair(int32_t device_id) {
 
 void GeDeviceResManager::StopDevice(int32_t device_id) {
   UCEException::GetInstance().set_force_stop_flag(true);
-
+  MS_LOG(INFO) << "Device id [" << device_id << "] stop device.";
   uint32_t timeout = 0;
-  if (CALL_ASCEND_API(aclrtDeviceTaskAbort, device_id, timeout) != ACL_ERROR_NONE) {
-    MS_EXCEPTION(DeviceProcessError) << "Call aclrtDeviceTaskAbort failed.";
+  auto ret = CALL_ASCEND_API(aclrtDeviceTaskAbort, device_id, timeout);
+  if (ret != ACL_ERROR_NONE) {
+    MS_EXCEPTION(DeviceProcessError) << "Call aclrtDeviceTaskAbort failed, ret code: " << ret;
   }
-}
-
-void GeDeviceResManager::ThrowUCEError() {
-  UCEException::GetInstance().set_uce_flag(true);
-  MS_EXCEPTION(UCEError) << "UCEError.";
 }
 }  // namespace ascend
 }  // namespace device
