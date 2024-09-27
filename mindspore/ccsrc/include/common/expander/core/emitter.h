@@ -72,6 +72,7 @@ class COMMON_EXPORT Emitter {
   NodePtr ScalarNeg(const NodePtr &node) { return Emit(ops::kNameScalarUsub, {node}); }
   virtual NodePtr Cast(const NodePtr &node, const TypePtr &type);
   NodePtr Cast(const NodePtr &node, TypeId type_id) { return Cast(node, TypeIdToType(type_id)); }
+  NodePtr TypeAs(const NodePtr &input, const NodePtr &other) { return Emit(ops::kNameTypeAs, {input, other}); }
 
   virtual NodePtr Reshape(const NodePtr &node, const NodePtr &shape);
   NodePtr Reshape(const NodePtr &node, const ShapeVector &shape) { return Reshape(node, Value(shape)); }
