@@ -43,9 +43,11 @@ void DoDisconnect(int fd, Connection *conn, uint32_t error, int soError) {
 }
 
 void ConnectedEventHandler(int fd, uint32_t events, void *context) {
+  MS_LOG(ERROR) << "CONN - connected event handle, fd : " << fd << ", events : " << events;
   uint32_t error = events & (EPOLLERR | EPOLLHUP | EPOLLRDHUP);
   int soError = 0;
   Connection *conn = reinterpret_cast<Connection *>(context);
+  MS_LOG(ERROR) << "CONN - conn state : " << (int)conn->state;
   if (conn == nullptr || conn->socket_operation == nullptr) {
     return;
   }
@@ -71,6 +73,7 @@ void ConnectedEventHandler(int fd, uint32_t events, void *context) {
     return;
   }
   if (conn->write_callback) {
+    MS_LOG(ERROR) << "CONN - force execute write back.";
     conn->write_callback(conn);
   }
 
@@ -83,6 +86,7 @@ void ConnectedEventHandler(int fd, uint32_t events, void *context) {
 }
 
 void OnAccept(int server, uint32_t events, void *arg) {
+  MS_LOG(ERROR) << "CONN - on accept, server : " << server << ", events : " << events;
   if (events & (EPOLLHUP | EPOLLERR)) {
     MS_LOG(ERROR) << "Invalid error event, server fd: " << server << ", events: " << events;
     return;
@@ -206,6 +210,7 @@ bool TCPComm::Initialize() {
 
 int TCPComm::StartServerSocket(const std::string &url, const MemAllocateCallback &allocate_cb) {
   server_fd_ = SocketOperation::Listen(url);
+  MS_LOG(ERROR) << "CONN - server_fd_ : " << server_fd_;
   if (server_fd_ < 0) {
     MS_LOG(WARNING) << "Failed to call socket listen, url: " << url.c_str();
     return server_fd_;
@@ -241,6 +246,7 @@ int TCPComm::StartServerSocket(const MemAllocateCallback &allocate_cb) {
 int TCPComm::GetServerFd() const { return server_fd_; }
 
 void TCPComm::ReadCallBack(void *connection) {
+  MS_LOG(ERROR) << "CONN - read call back connection : " << connection;
   const int max_recv_count = 3;
   Connection *conn = reinterpret_cast<Connection *>(connection);
   if (conn == nullptr) {
@@ -257,6 +263,7 @@ void TCPComm::ReadCallBack(void *connection) {
 }
 
 void TCPComm::EventCallBack(void *connection) {
+  MS_LOG(ERROR) << "CONN - event call back connection : " << connection;
   Connection *conn = reinterpret_cast<Connection *>(connection);
   if (conn == nullptr) {
     return;
@@ -282,6 +289,7 @@ void TCPComm::EventCallBack(void *connection) {
 }
 
 void TCPComm::WriteCallBack(void *connection) {
+  MS_LOG(ERROR) << "CONN - write call back connection : " << connection;
   Connection *conn = reinterpret_cast<Connection *>(connection);
   if (conn == nullptr) {
     return;
@@ -315,12 +323,14 @@ int TCPComm::SetConnectedHandler(Connection *conn) {
 
 /* static method */
 int TCPComm::DoConnect(Connection *conn, const struct sockaddr *sa, socklen_t saLen) {
+  MS_LOG(ERROR) << "CONN - do connect for conn : " << conn;
   if (conn == nullptr || conn->recv_event_loop == nullptr || sa == nullptr) {
     return RPC_ERROR;
   }
   int retval = 0;
   uint16_t localPort = 0;
 
+  MS_LOG(ERROR) << "CONN - conn socket_fd : " << conn->socket_fd;
   retval = SocketOperation::Connect(conn->socket_fd, sa, saLen, &localPort);
   if (retval != RPC_OK) {
     return RPC_ERROR;
@@ -334,6 +344,7 @@ int TCPComm::DoConnect(Connection *conn, const struct sockaddr *sa, socklen_t sa
     }
   }
 
+  MS_LOG(ERROR) << "CONN - add connect handle";
   // Add the socket of this connection to epoll.
   retval = SetConnectedHandler(conn);
   if (retval != RPC_OK) {
@@ -422,6 +433,7 @@ bool TCPComm::Flush(const std::string &dst_url) {
 }
 
 bool TCPComm::Connect(const std::string &dst_url, const MemFreeCallback &free_cb) {
+  MS_LOG(ERROR) << "CONN try to connect, des_url : " << dst_url;
   MS_EXCEPTION_IF_NULL(conn_mutex_);
   MS_EXCEPTION_IF_NULL(conn_pool_);
   if (!free_cb) {

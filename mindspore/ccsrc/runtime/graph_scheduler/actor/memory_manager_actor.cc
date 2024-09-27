@@ -31,10 +31,15 @@ void OnMemoryAllocFinish(const AID &from_aid, OpContext<DeviceTensor> *const op_
   }
 }
 
+uint64_t GetClockTimeNs() {
+  auto &&ts = std::chrono::system_clock::now();
+  int64_t system_t = std::chrono::duration_cast<std::chrono::nanoseconds>(ts.time_since_epoch()).count();
+  return static_cast<uint64_t>(system_t);
+}
+
 bool NeedSetDebugInfo() {
   static bool need_set_debug_info = MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PROF_MEM) ||
                                     common::IsEnableAllocConfig(common::kAllocMemoryTracker) ||
-                                    common::IsEnableRuntimeConfig(common::kRuntimeMemoryStat) ||
                                     common::GetEnv("GLOG_v") == "0";
   return need_set_debug_info;
 }
@@ -56,13 +61,16 @@ void MemoryManagerActor::AllocateMemory(const std::vector<DeviceTensor *> *alloc
     }
 
     try {
+      // Allocate memory through the device context.
       if (NeedSetDebugInfo()) {
-        // Allocate memory through the device context.
         device::DynamicMemAllocatorDebugInfo::SetDebugInfo(from_aid.Name(), device::AllocatorType::kKernelOutput);
       }
       bool success = false;
       if (device_tensor->continuous_device_addresses() == nullptr) {
+        auto start = GetClockTimeNs();
         success = device_context->device_res_manager_->AllocateMemory(device_tensor, kDefaultStreamIndex);
+        auto cost = GetClockTimeNs() - start;
+        MS_LOG(ERROR) << "TEST allocate memory cost : " << cost / 1000.0 << " us.";
       } else {
         if (device::tracker::MemTrackerManager::GetInstance().IsEnabled()) {
           device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, from_aid.Name(), "ContinuousMemory", "");

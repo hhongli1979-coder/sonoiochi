@@ -387,8 +387,15 @@ void UpdateRefCount(const AnfNodePtr &node, size_t output_idx, bool is_max_ref_c
   UpdateRefCount(device_tensor.get(), is_max_ref_count);
 }
 
+uint64_t GetClockTimeNs() {
+  auto &&ts = std::chrono::system_clock::now();
+  int64_t system_t = std::chrono::duration_cast<std::chrono::nanoseconds>(ts.time_since_epoch()).count();
+  return static_cast<uint64_t>(system_t);
+}
+
 void FreeMemoryByDeviceContext(DeviceTensor *const device_tensor, const DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(device_tensor);
+  auto start = GetClockTimeNs();
   // The device context may be not accurate in the control flow scene, so need fetch by device name and device id.
   if ((device_context == nullptr) || (device_context->GetDeviceType() != device_tensor->GetDeviceType())) {
     const auto &new_device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
@@ -398,6 +405,8 @@ void FreeMemoryByDeviceContext(DeviceTensor *const device_tensor, const DeviceCo
   } else {
     device_context->device_res_manager_->FreeMemory(device_tensor);
   }
+  auto cost = GetClockTimeNs() - start;
+  MS_LOG(ERROR) << "TEST free memory cost : " << cost / 1000.0 << " us.";
 }
 
 void FreeMemoryByValueNode(const std::vector<std::weak_ptr<ValueNode>> &held_by_nodes, DeviceTensor *device_tensor) {

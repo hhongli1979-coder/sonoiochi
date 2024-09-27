@@ -161,6 +161,8 @@ MessageBase *const MetaServerNode::HandleMessage(MessageBase *const message) {
   MS_ERROR_IF_NULL_W_RET_VAL(message, rpc::NULL_MSG);
   const auto &name = message->Name();
 
+  MS_LOG(ERROR) << "CONN - handle message : " << name;
+
   // Handle system messages.
   if (std::all_of(name.begin(), name.end(), ::isdigit)) {
     const auto &message_name = static_cast<MessageName>(std::stoi(message->Name()));

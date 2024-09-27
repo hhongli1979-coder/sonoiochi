@@ -41,6 +41,7 @@ bool TCPClient::Initialize() {
 
     // This message handler is used to accept and maintain the received message from the tcp server.
     tcp_comm_->SetMessageHandler([this](MessageBase *const message) -> MessageBase *const {
+      MS_LOG(ERROR) << "CONN - message handle";
       // Wait for the previous received message has been handled.
       const int sleep_time = 10;
       while (received_message_ != nullptr) {

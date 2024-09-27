@@ -46,7 +46,8 @@ bool DeviceResManager::AllocateMemory(DeviceAddress *const &address, uint32_t st
 
 void DeviceResManager::FreeMemory(DeviceAddress *const &address) const {
   MS_EXCEPTION_IF_NULL(address);
-  if (address->GetPtr() == nullptr) {
+  void *addr = address->GetMutablePtr();
+  if (addr == nullptr) {
     MS_LOG(EXCEPTION) << "Device ptr is null in device address:" << address << " to release!";
   }
 
@@ -55,7 +56,7 @@ void DeviceResManager::FreeMemory(DeviceAddress *const &address) const {
     return;
   }
   MS_LOG(DEBUG) << "Free memory from device address:" << address << " ptr:" << address->GetMutablePtr();
-  FreeMemory(address->GetMutablePtr());
+  FreeMemory(addr);
   address->set_ptr(nullptr);
 }
 

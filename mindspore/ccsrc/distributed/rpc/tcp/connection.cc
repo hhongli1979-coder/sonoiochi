@@ -18,6 +18,8 @@
 
 #include <memory>
 #include <utility>
+#include <thread>
+#include <pthread.h>
 
 #include "distributed/rpc/tcp/tcp_socket_operation.h"
 #include "distributed/rpc/tcp/ssl_socket_operation.h"
@@ -34,10 +36,12 @@ const int kPrintTimeInterval = 50000;
 
 // Handle socket events like read/write.
 void SocketEventHandler(int fd, uint32_t events, void *context) {
+  MS_LOG(ERROR) << "CONN - socket event handle is called, fd : " << fd << ", thread id : " << std::this_thread::get_id();
   Connection *conn = reinterpret_cast<Connection *>(context);
   if (conn == nullptr) {
     return;
   }
+  MS_LOG(ERROR) << "CONN - socket event handle, conn fd : " << conn->socket_fd;
 
   if (fd != conn->socket_fd) {
     MS_LOG(ERROR) << "Failed to reuse connection, delete and close fd: " << fd << ", connfd: " << conn->socket_fd
@@ -55,6 +59,7 @@ void SocketEventHandler(int fd, uint32_t events, void *context) {
   }
   // Handle write event.
   if ((events & EPOLLOUT) > 0) {
+    MS_LOG(ERROR) << "CONN - write callback is called.";
     (void)conn->recv_event_loop->UpdateEpollEvent(fd, EPOLLIN | EPOLLHUP | EPOLLERR);
     if (conn->write_callback != nullptr) {
       conn->write_callback(conn);
@@ -62,6 +67,7 @@ void SocketEventHandler(int fd, uint32_t events, void *context) {
   }
   // Handle read event.
   if (events & EPOLLIN) {
+    MS_LOG(ERROR) << "CONN - read callback is called.";
     if (conn->read_callback != nullptr) {
       conn->read_callback(conn);
     }
@@ -94,11 +100,13 @@ void SocketEventHandler(int fd, uint32_t events, void *context) {
 
 // Handle new connect event.
 void NewConnectEventHandler(int fd, uint32_t events, void *context) {
+  MS_LOG(ERROR) << "CONN - fd : " << fd;
   int retval = 0;
   Connection *conn = reinterpret_cast<Connection *>(context);
   if (conn == nullptr) {
     return;
   }
+  MS_LOG(ERROR) << "CONN - conn fd : " << conn->socket_fd;
   conn->socket_operation->NewConnEventHandler(fd, events, context);
 
   if (conn->state == ConnectionState::kDisconnecting) {
@@ -115,6 +123,7 @@ void NewConnectEventHandler(int fd, uint32_t events, void *context) {
     return;
   }
 
+  MS_LOG(ERROR) << "CONN - set event handle for socket_fd : " << conn->socket_fd;
   retval = conn->recv_event_loop->SetEventHandler(conn->socket_fd, EPOLLIN | EPOLLHUP | EPOLLRDHUP | EPOLLERR,
                                                   SocketEventHandler, reinterpret_cast<void *>(conn));
   if (retval != RPC_OK) {
@@ -124,6 +133,7 @@ void NewConnectEventHandler(int fd, uint32_t events, void *context) {
   }
 
   conn->write_callback(conn);
+  MS_LOG(ERROR) << "CONN - call event handle for fd : " << fd;
   SocketEventHandler(fd, events, context);
   return;
 }
@@ -202,6 +212,7 @@ void Connection::InitSocketOperation() {
 }
 
 bool Connection::ReconnectSourceSocket(int fd, uint32_t events, int *soError, uint32_t error) {
+  MS_LOG(ERROR) << "CONN reconnect source socket, fd : " << fd;
   if (soError == nullptr) {
     return false;
   }
@@ -223,6 +234,7 @@ bool Connection::ReconnectSourceSocket(int fd, uint32_t events, int *soError, ui
                  << " " << strerror(errno) << ", events: " << events;
     return false;
   }
+  MS_LOG(ERROR) << "CONN - set event handle for socket_fd : " << socket_fd;
   retval = recv_event_loop->SetEventHandler(socket_fd, EPOLLIN | EPOLLHUP | EPOLLRDHUP | EPOLLERR, SocketEventHandler,
                                             reinterpret_cast<void *>(this));
   if (retval != RPC_OK) {
@@ -277,6 +289,7 @@ void Connection::Close() {
 }
 
 int Connection::ReceiveMessage() {
+  MS_LOG(ERROR) << "CONN - receive message.";
   bool ok = ParseMessage();
   // If no message parsed, wait for next read
   if (!ok) {

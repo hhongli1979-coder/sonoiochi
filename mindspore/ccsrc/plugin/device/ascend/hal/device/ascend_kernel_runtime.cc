@@ -236,7 +236,7 @@ void AscendKernelRuntime::TaskExceptionCallback(aclrtExceptionInfo *task_fail_in
 }
 
 void AscendKernelRuntime::ReleaseDeviceRes() {
-  MS_LOG(INFO) << "Ascend finalize start";
+  MS_LOG(ERROR) << "Ascend finalize start";
   SetContextForce();
 
   // release ge runtime
@@ -264,7 +264,7 @@ void AscendKernelRuntime::ReleaseDeviceRes() {
   (void)ResetDevice(device_id);
   current_graph_ = nullptr;
   initialized_ = false;
-  MS_LOG(INFO) << "Ascend finalize end";
+  MS_LOG(ERROR) << "Ascend finalize end";
 }
 
 #ifndef ENABLE_SECURITY

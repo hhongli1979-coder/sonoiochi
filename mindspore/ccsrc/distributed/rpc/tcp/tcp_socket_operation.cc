@@ -182,6 +182,7 @@ void TCPSocketOperation::Close(Connection *connection) {
 
 // accept new conn event handle
 void TCPSocketOperation::NewConnEventHandler(int fd, uint32_t events, void *context) {
+  MS_LOG(ERROR) << "CONN - new conn event handle, fd : " << fd;
   Connection *conn = reinterpret_cast<Connection *>(context);
   if (conn == nullptr) {
     return;
@@ -191,6 +192,7 @@ void TCPSocketOperation::NewConnEventHandler(int fd, uint32_t events, void *cont
 }
 
 void TCPSocketOperation::ConnEstablishedEventHandler(int fd, uint32_t events, void *context) {
+  MS_LOG(ERROR) << "CONN - conn establised event handle, fd : " << fd;
   Connection *conn = reinterpret_cast<Connection *>(context);
   if (conn == nullptr) {
     return;

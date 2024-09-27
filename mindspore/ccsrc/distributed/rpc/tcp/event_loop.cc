@@ -67,6 +67,7 @@ int EventLoopRun(EventLoop *evloop, int timeout) {
         continue;
       }
     } else if (nevent > 0) {
+      MS_LOG(ERROR) << "CONN - EventLoop handle event, thread id : " << std::this_thread::get_id();
       /* save the epoll modify in "stop" while dispatching handlers */
       evloop->HandleEvent(events, IntToSize(nevent));
     } else {
@@ -95,6 +96,7 @@ void *EvloopRun(void *arg) {
 }
 
 void QueueReadyCallback(int fd, uint32_t events, void *arg) {
+  MS_LOG(ERROR) << "CONN query ready callback, fd : " << fd << ", thread id : " << std::this_thread::get_id();
   EventLoop *evloop = reinterpret_cast<EventLoop *>(arg);
   if (evloop == nullptr) {
     MS_LOG(ERROR) << "The evloop is null fd:" << fd << ",events:" << events;
@@ -134,6 +136,7 @@ void EventLoop::ReleaseResource() {
 }
 
 size_t EventLoop::AddTask(std::function<int()> &&task) {
+  MS_LOG(ERROR) << "CONN add task";
   // put func to the queue
   task_queue_mutex_.lock();
   (void)task_queue_.emplace(std::move(task));
@@ -189,6 +192,8 @@ bool EventLoop::Initialize(const std::string &threadName) {
   }
 #endif
 
+  MS_LOG(ERROR) << "CONN - EventLoop initialize, thread id : " << std::this_thread::get_id();
+
   return true;
 }
 
@@ -212,8 +217,10 @@ void EventLoop::Finalize() {
 void EventLoop::DeleteEvent(int fd) {
   auto iter = events_.find(fd);
   if (iter == events_.end()) {
+    MS_LOG(ERROR) << "CONN delete event failed, fd : " << fd << ", epoll_fd_ : " << epoll_fd_;
     return;
   }
+  MS_LOG(ERROR) << "CONN delete event success, fd : " << fd << ", epoll_fd_ : " << epoll_fd_;
 
   Event *eventData = iter->second;
   if (eventData != nullptr) {
@@ -225,8 +232,10 @@ void EventLoop::DeleteEvent(int fd) {
 Event *EventLoop::FindEvent(int fd) {
   auto iter = events_.find(fd);
   if (iter == events_.end()) {
+    MS_LOG(ERROR) << "CONN - not found fd : " << fd << ", epoll_fd_ : " << epoll_fd_;
     return nullptr;
   }
+  MS_LOG(ERROR) << "CONN - found fd : " << fd << ", epoll_fd_ : " << epoll_fd_;
   return iter->second;
 }
 
@@ -234,6 +243,7 @@ int EventLoop::InitResource() {
   int retval = 0;
   is_stop_ = false;
   epoll_fd_ = epoll_create(EPOLL_SIZE);
+  MS_LOG(ERROR) << "CONN - init epoll fd : " << epoll_fd_;
   if (epoll_fd_ == -1) {
     MS_LOG(ERROR) << "Failed to call epoll_create, errno:" << errno;
     ReleaseResource();
@@ -242,6 +252,7 @@ int EventLoop::InitResource() {
 
   // create eventfd
   task_queue_event_fd_ = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
+  MS_LOG(ERROR) << "CONN create task queue event fd : " << task_queue_event_fd_;
   if (task_queue_event_fd_ == -1) {
     MS_LOG(ERROR) << "Failed to call eventfd, errno:" << errno;
     ReleaseResource();
@@ -259,6 +270,7 @@ int EventLoop::InitResource() {
 }
 
 int EventLoop::SetEventHandler(int fd, uint32_t events, EventHandler handler, void *data) {
+  MS_LOG(ERROR) << "CONN - set event handle for fd : " << fd << ", events : " << events;
   struct epoll_event ev;
   Event *evdata = nullptr;
   int ret = 0;
@@ -285,6 +297,7 @@ int EventLoop::SetEventHandler(int fd, uint32_t events, EventHandler handler, vo
 
   ev.data.ptr = evdata;
   ret = epoll_ctl(epoll_fd_, EPOLL_CTL_ADD, fd, &ev);
+  MS_LOG(ERROR) << "CONN - epoll ctl add, fd : " << fd << ", epoll_fd_ : " << epoll_fd_;
   if (ret > 0) {
     event_lock_.lock();
     DeleteEvent(fd);
@@ -301,14 +314,18 @@ int EventLoop::SetEventHandler(int fd, uint32_t events, EventHandler handler, vo
 }
 
 void EventLoop::AddEvent(Event *event) {
+  MS_LOG(ERROR) << "CONN - add event : " << event;
   if (event == nullptr) {
     return;
   }
+
+  MS_LOG(ERROR) << "CONN - event fd : " << event->fd;
   DeleteEvent(event->fd);
   (void)events_.emplace(event->fd, event);
 }
 
 int EventLoop::DeleteEpollEvent(int fd) {
+  MS_LOG(ERROR) << "CONN - delete fd : " << fd << ", epoll_fd_ : " << epoll_fd_;
   Event *tev = nullptr;
   struct epoll_event ev;
   int ret = 0;
