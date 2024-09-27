@@ -28,11 +28,17 @@ namespace mindspore::ops {
 BaseShapePtr TExtFuncImpl::InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
   MS_EXCEPTION_IF_NULL(input_args[kIndex0]);
   auto x_shape = input_args[kIndex0]->GetShape();
+  if (x_shape->IsDynamicRank()) {
+    ShapeVector dyn_output{abstract::Shape::kShapeRankAny};
+    return std::make_shared<abstract::Shape>(std::move(dyn_output));
+  }
   if (x_shape->IsDynamic()) {
     return x_shape->Clone();
   }
   auto x_shape_vec = x_shape->GetShapeVector();
   auto x_rank = x_shape_vec.size();
+  MS_CHECK_VALUE(x_rank >= 0 && x_rank <=2, 
+                "For 't', the input dims must be in range [0, 2], but got " + std::to_string(x_rank));
   ShapeVector out_shape;
   out_shape.resize(x_rank);
   std::reverse_copy(x_shape_vec.begin(), x_shape_vec.end(), out_shape.begin());
@@ -43,14 +49,6 @@ TypePtr TExtFuncImpl::InferType(const PrimitivePtr &primitive, const std::vector
   MS_EXCEPTION_IF_NULL(input_args[kIndex0]);
   auto input_type = input_args[kIndex0]->GetType();
   return input_type->Clone();
-}
-
-int32_t TExtFuncImpl::CheckValidation(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
-  MS_EXCEPTION_IF_NULL(input_args[kInputIndex0]);
-  auto dims = input_args[kIndex0]->GetShape()->GetShapeVector().size();
-  MS_CHECK_VALUE(dims >= 0 && dims <=2, 
-                  "For 't', the input dims must be in range [0, 2], but got " + std::to_string(dims));
-  return OP_CHECK_SUCCESS;
 }
 
 ShapeArray TExtFuncImpl::InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
