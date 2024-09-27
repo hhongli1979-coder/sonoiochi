@@ -33,9 +33,6 @@ BaseShapePtr TExtFuncImpl::InferShape(const PrimitivePtr &primitive, const std::
     ShapeVector dyn_output{abstract::Shape::kShapeRankAny};
     return std::make_shared<abstract::Shape>(std::move(dyn_output));
   }
-  if (x_shape->IsDynamic()) {
-    return x_shape->Clone();
-  }
   auto x_rank = x_shape_vec.size();
   MS_CHECK_VALUE(x_rank >= 0 && x_rank <=2, 
                 "For 't', the input dims must be in range [0, 2], but got " + std::to_string(x_rank));
