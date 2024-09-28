@@ -364,6 +364,8 @@ from mindspore.ops.auto_generate import logaddexp_ext as logaddexp
 # 610
 from mindspore.ops.function.math_func import nan_to_num
 
+#1007
+from mindspore.ops.function.array_func import t_ext as t
 
 def add(input, other, *, alpha=1):
     r"""
@@ -1553,6 +1555,9 @@ __all__ = [
 
     # 610
     'nan_to_num',
+
+    # 1007
+    't',
 ]
 
 setattr(tensor_operator_registry_for_mint, 'add', add)
