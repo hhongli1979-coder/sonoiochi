@@ -113,6 +113,7 @@ Pointwise Operations
     mindspore.mint.logical_or
     mindspore.mint.logical_xor
     mindspore.mint.mul
+    mindspore.mint.nan_to_num
     mindspore.mint.neg
     mindspore.mint.negative
     mindspore.mint.pow
@@ -239,7 +240,6 @@ Normalization Layers
     :template: classtemplate.rst
 
     mindspore.mint.nn.GroupNorm
-    mindspore.mint.nn.LayerNorm
 
 Non-linear Activations (weighted sum, nonlinearity)
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
