@@ -1840,13 +1840,14 @@ REG_BPROP_BUILDER("TransposeExt").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib)
   return {dx, ib->OutZeros(dim0), ib->OutZeros(dim1)};
 });
 
-REG_BPROP_BUILDER("TExt").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("TExt").SetUnusedInputs({}).SetBody(BODYFUNC(ib) {
   auto dout = ib->GetInput(kIndex2);
+  auto out = ib->GetInput(kIndex1);
   auto x = ib->GetInput(kIndex0);
-  if(IsDynamic(ib->GetShape(x))){
+  if(IsDynamic(ib->GetShape(x)) || IsDynamic(ib->GetShape(out))){
     auto true_case = [&dout](Emitter *e) -> NodePtrList { return {e->Transpose(dout, {1, 0})}; };
     auto false_case = [&dout](Emitter *e) -> NodePtrList { return {dout}; };
-    auto rank = ib->Emit("Rank", {dout});
+    auto rank = ib->Emit("Rank", {out});
     auto cond = ib->Emit("scalar_eq", {rank, ib->Value(static_cast<int64_t>(kDim2))});
     auto dx = ib->Conditional(cond, true_case, false_case);
     return {dx};
