@@ -31,7 +31,7 @@ BaseShapePtr TExtFuncImpl::InferShape(const PrimitivePtr &primitive, const std::
   ShapeVector out_shape;
   
   if (IsDynamicRank(x_shape)) {
-    out_shape.push_back(abstract::Shape::kShapeRankAny);
+    out_shape.push_back(abstract::Shape::kShapeDimAny);
     return std::make_shared<abstract::Shape>(out_shape);
   }
   auto x_rank = x_shape.size();
