@@ -1845,14 +1845,14 @@ REG_BPROP_BUILDER("TExt").SetUnusedInputs({}).SetBody(BODYFUNC(ib) {
   auto out = ib->GetInput(kIndex1);
   auto x = ib->GetInput(kIndex0);
   if(IsDynamic(ib->GetShape(x)) || IsDynamic(ib->GetShape(out))){
-    auto true_case = [&dout](Emitter *e) -> NodePtrList { return {dout}; };
+    auto true_case = [&dout](Emitter *e) -> NodePtrList { return {e->Transpose(dout, {1, 0})}; };
     auto false_case = [&dout](Emitter *e) -> NodePtrList { return {dout}; };
-    auto rank = ib->Emit("Rank", {out});
+    auto rank = ib->Emit("Size", {out});
     auto cond = ib->Emit("scalar_eq", {rank, ib->Value(static_cast<int64_t>(kDim2))});
     auto dx = ib->Conditional(cond, true_case, false_case);
     return {dx};
   }
-  if(ib->GetShape(x).size()==2){
+  if(ib->GetShape(out).size()==2){
     return {ib->Transpose(dout, {1, 0})};
   }
   return {dout};
