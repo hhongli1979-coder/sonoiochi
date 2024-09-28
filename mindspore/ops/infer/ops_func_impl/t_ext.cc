@@ -31,12 +31,11 @@ BaseShapePtr TExtFuncImpl::InferShape(const PrimitivePtr &primitive, const std::
   ShapeVector out_shape;
   
   // support dynamic rank
-  if (IsDynamicRank(x_shape) || IsDynamicRank(q_shape)) {
+  if (IsDynamicRank(x_shape)) {
     return std::make_shared<abstract::Shape>(ShapeVector({abstract::Shape::kShapeRankAny}));
   }
-
-  // support dynamic rank
-  if (IsDynamic(x_shape) || IsDynamic(q_shape)) {
+  // support dynamic shape
+  if (IsDynamic(x_shape)) {
     ShapeVector shape_out;
     for (size_t i = 0; i < x_shape.size(); ++i) {
       shape_out.push_back(abstract::Shape::kShapeDimAny);
