@@ -147,7 +147,8 @@ class GraphAnalyzer {
 
 class MindGraphAnalyzer : public GraphAnalyzer {
  public:
-  explicit MindGraphAnalyzer(const GraphBuilderPtr &g) : GraphAnalyzer(g->GetGraph()), graph_builder_(g) {}
+  explicit MindGraphAnalyzer(const GraphBuilderPtr &g)
+      : GraphAnalyzer(g->GetGraph()), graph_builder_(g), maybe_update_nodes_(), has_sub_graph_(false), graphs_list_() {}
   void Analyze() override;
 
  protected:
@@ -159,13 +160,22 @@ class MindGraphAnalyzer : public GraphAnalyzer {
   void CollectCapturedAndInterpret() override;
   bool AnalyzeAliveLocals(std::vector<ValueNode *> aliveNodes) override;
   void ResetSideEffectRecord() const override;
-  GraphBuilderPtr graph_builder_ = nullptr;
 
  private:
+  std::vector<ValueNode *> AnalyzeRecursive(Graph *graph, bool is_top_graph);
+  bool AnalyzeSubGraphAliveLocals(Graph *sub_graph, const std::vector<ValueNode *> &alive_nodes,
+                                  std::vector<ValueNode *> *sub_graph_outputs);
+  void UpdateAnalyzeResult(Graph *graph, Graph *sub_graph, const std::vector<ValueNode *> &sub_graph_outputs,
+                           bool is_top_graph);
+
   ValueNode *MutateSequenceNode(ValueNode *node);
   ValueNode *MutateNamedtupleNode(ValueNode *tuple_node, ValueNode *namedtuple_node);
   std::pair<ValueNode *, ValueNode *> MutateDictNode(ValueNode *node);
+
+  GraphBuilderPtr graph_builder_ = nullptr;
   std::map<ValueNode *, std::vector<ValueNode *>> maybe_update_nodes_;
+  bool has_sub_graph_{false};
+  std::list<Graph *> graphs_list_;
 };
 }  // namespace pijit
 }  // namespace mindspore

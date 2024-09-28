@@ -741,6 +741,9 @@ void MindGraphAnalyzer::Analyze() {
     };
     auto *ops = &GetCaptureInfo().interpret_.operations;
     ops->erase(std::remove_if(ops->begin(), ops->end(), is_remove), ops->end());
+
+    has_sub_graph_ = false;
+    graphs_list_.clear();
     return;
   }
 
@@ -1147,8 +1150,20 @@ void MindGraphAnalyzer::CollectCapturedAndInterpret() {
   CollectCapturedInputs();
 
   GetCaptureInfo().interpret_.inputs = graph_->GetFrame(0).GetLocals();
-  GetCaptureInfo().interpret_.outputs = graph_->CollectAliveNode(graph_->GetStopTraceBci(), &alive_locals_);
   GetCaptureInfo().interpret_.operations = graph_->prepare().operations_;
+
+  if (has_sub_graph_) {
+    MS_EXCEPTION_IF_CHECK_FAIL(graphs_list_.size() > 1, "Should be at least two graphs");
+    alive_locals_ = graphs_list_.front()->GetAliveLocalsIds();
+    for (Graph *graph : graphs_list_) {
+      const std::vector<ValueNode *> &alive_nodes = graph->GetAliveNodes();
+      std::copy(alive_nodes.begin(), alive_nodes.end(), std::back_inserter(GetCaptureInfo().interpret_.outputs));
+    }
+  } else {
+    int break_bci = graph_->GetStopTraceBci();
+    std::vector<ValueNode *> alive_nodes = graph_->CollectAliveNode(break_bci, &alive_locals_);
+    GetCaptureInfo().interpret_.outputs = std::move(alive_nodes);
+  }
 
   // remove side-effect node
   auto is_remove = [this](ValueNode *node) {
@@ -1191,6 +1206,145 @@ void MindGraphAnalyzer::UseDefAnalyze() {
       }
     }
   }
+}
+
+//void MindGraphAnalyzer::UseDefAnalyze() { (void)AnalyzeRecursive(graph_, true); }
+
+static CallNode *FindBreakAtCall(Graph *graph) {
+  // 如果裂图点是CallNode，且CallNode有子图，则说明是子图裂图场景
+  const int break_bci = graph->GetStopTraceBci();
+  auto it = std::find_if(graph->GetTracedNodes().rbegin(), graph->GetTracedNodes().rend(),
+                         [break_bci](ValueNode *node) { return node->bci() == break_bci; });
+  if (it != graph->GetTracedNodes().rend() && (*it)->GetType() == AbstractNode::Call) {
+    auto *call_node = static_cast<CallNode *>(*it);
+    MS_EXCEPTION_IF_NULL(call_node);
+    if (call_node->GetSubGraph() != nullptr) {
+      return call_node;
+    }
+  }
+  return nullptr;
+}
+
+static bool TryAddSubGraphOutput(CallNode *call_node, Graph *parent_graph, Graph *sub_graph) {
+  const FuncGraphBuilderPtr &sub_fg_builder = sub_graph->GetGraphBuilder()->FGBuilder();
+  if (sub_fg_builder->graph() == nullptr) {
+    // 子图“封口”失败
+    MS_LOG(INFO) << "Build sub-graph failed";
+    return false;
+  }
+  auto fg_builder = parent_graph->GetGraphBuilder()->FGBuilder();
+  // 1.把子图的AnfNode添加到父图
+  const AbstractWrapperPtr res = fg_builder->AddNode(sub_fg_builder->graph(), sub_graph->GetFuncGraphArgs());
+  if (res == nullptr) {
+    MS_LOG(INFO) << "Failed to add sub-graph node to parent-graph";
+    return false;
+  } else {
+    call_node->SetVobj(AObject::Convert(res));
+    call_node->set_abstract_wrapper(res);
+    // 2.要对子图的输出做flatten，并依次添加到顶图的输出
+    // FIXME 需要做flatten（用getitem把子图的输出逐元素取出，再依次添加到顶图）
+    bool succ = fg_builder->AddOutput(res, true);
+    if (!succ) {
+      MS_LOG(INFO) << "Failed to add sub-graph output to parent-graph: " << res->ToString();
+      // TODO 需要从顶图的output中，把已经添加进去子图output删除。
+      // 因为目前采取一个简单原则：子图的output必须全部添加成功，否则就丢弃整个子图
+      return false;
+    }
+  }
+  return true;
+}
+
+std::vector<ValueNode *> MindGraphAnalyzer::AnalyzeRecursive(Graph *graph, bool is_top_graph) {
+  // 1.UD analyze: alive nodes analysis for current graph
+  const int origin_break_bci = graph->GetStopTraceBci();
+  std::vector<ValueNode *> aliveLocals = GetAliveLocals(graph);
+  std::vector<ValueNode *> graph_outputs;
+  if (!aliveLocals.empty()) {
+    bool stop_analyze = false;
+    while (!stop_analyze) {
+      if (is_top_graph) {
+        UpdateCapturedOrder();
+        // Add graph output according to leaf nodes.
+        stop_analyze = AnalyzeAliveLocals(aliveLocals);
+      } else {
+        stop_analyze = AnalyzeSubGraphAliveLocals(graph, aliveLocals, &graph_outputs);
+      }
+      if (!stop_analyze) {
+        aliveLocals = GetAliveLocals(graph);
+        graph_outputs.clear();
+      }
+    }
+  }
+  // 2.保存alive_nodes和alive_locals，给code generator使用
+  std::vector<int> alive_locals_ids;
+  const std::vector<ValueNode *> &alive_nodes = graph->CollectAliveNode(graph->GetStopTraceBci(), &alive_locals_ids);
+  graph->SetAliveNodes(alive_nodes);
+  graph->SetAliveLocalsIds(alive_locals_ids);
+
+  // 3.子图裂图分析。如果UD分析并未修改裂图点，则需要进行子图裂图分析
+  if (graph->GetStopTraceBci() != -1 && graph->GetStopTraceBci() == origin_break_bci) {
+    CallNode *call_node = FindBreakAtCall(graph);
+    if (call_node != nullptr) {
+      MS_LOG(INFO) << "Found graph break at calling sub-graph: " << call_node->ToString();
+      Graph *sub_graph = call_node->GetSubGraph();
+
+      const std::vector<ValueNode *> &sub_graph_outputs = AnalyzeRecursive(sub_graph, false);
+
+      bool succ = TryAddSubGraphOutput(call_node, graph, sub_graph);
+      if (succ) {
+        graph_outputs.insert(graph_outputs.end(), sub_graph_outputs.begin(), sub_graph_outputs.end());
+        UpdateAnalyzeResult(graph, sub_graph, sub_graph_outputs, is_top_graph);
+      } else {
+        graphs_list_.clear();
+      }
+    }
+  }
+  return graph_outputs;
+}
+
+void MindGraphAnalyzer::UpdateAnalyzeResult(Graph *graph, Graph *sub_graph,
+                                            const std::vector<ValueNode *> &sub_graph_outputs, bool is_top_graph) {
+  graphs_list_.push_front(sub_graph);
+  if (is_top_graph) {
+    auto &captured_outputs = info_.captured_.outputs;
+    captured_outputs.insert(captured_outputs.end(), sub_graph_outputs.begin(), sub_graph_outputs.end());
+    has_sub_graph_ = true;
+    graphs_list_.push_front(graph);
+  }
+}
+
+bool MindGraphAnalyzer::AnalyzeSubGraphAliveLocals(Graph *sub_graph, const std::vector<ValueNode *> &alive_nodes,
+                                                   std::vector<ValueNode *> *sub_graph_outputs) {
+  bool is_all_nodes_support_output = true;
+  auto mind_graph_builder = sub_graph->GetGraphBuilder();
+  MS_EXCEPTION_IF_NULL(mind_graph_builder);
+  auto func_graph_builder = mind_graph_builder->FGBuilder();
+  MS_EXCEPTION_IF_NULL(func_graph_builder);
+  func_graph_builder->ClearOutputNodes();
+
+  for (auto node : alive_nodes) {
+    if (IsNonLocalValue(node)) {
+      MS_LOG(INFO) << "Skip non local value used as graph output: " << node->ToString();
+      continue;
+    }
+    if (func_graph_builder->AddOutput(node->abstract_wrapper(), true)) {
+      MS_LOG(INFO) << "Add subgraph output success: " << node->ToString();
+      sub_graph_outputs->push_back(node);
+      continue;
+    }
+    MS_LOG(INFO) << "Add subgraph output failed: " << node->ToString();
+    is_all_nodes_support_output = false;
+    int new_break_bci = node->bci();
+    if (new_break_bci == -1) {
+      is_all_nodes_support_output = true;
+      break;
+    }
+    MS_EXCEPTION_IF_NULL(node->GetGraph());
+    MS_LOG(INFO) << "Reset subgraph break point: " << new_break_bci;
+    sub_graph->StopTraceAt(new_break_bci, StopTraceReason::kStopTraceDataDependsOnGraphOut);
+    break;
+  }
+  return is_all_nodes_support_output;
 }
 
 void MindGraphAnalyzer::CollectGraphInputs() {

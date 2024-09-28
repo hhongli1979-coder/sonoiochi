@@ -38,6 +38,7 @@ namespace pijit {
 
 class OptCode;
 class GraphJitConfig;
+class MindGraphBuilder;
 
 class FrameStates {
  public:
@@ -199,6 +200,18 @@ class Graph {
   void set_func_graph_builder(const std::shared_ptr<FuncGraphBuilder> &ptr) { func_graph_builder_ = ptr; }
   const auto &func_graph_builder() const { return func_graph_builder_; }
 
+  std::shared_ptr<MindGraphBuilder> GetGraphBuilder() const { return graph_builder_; }
+  void SetGraphBuilder(const std::shared_ptr<MindGraphBuilder> &graph_builder) { graph_builder_ = graph_builder; }
+
+  const std::vector<AbstractWrapperPtr> &GetFuncGraphArgs() const { return func_graph_args_; }
+  void SetFuncGraphArgs(const std::vector<AbstractWrapperPtr> &args) { func_graph_args_ = args; }
+
+  const std::vector<ValueNode *> &GetAliveNodes() const { return alive_nodes_; }
+  void SetAliveNodes(const std::vector<ValueNode *> &alive_nodes) { alive_nodes_ = alive_nodes; }
+
+  const std::vector<int> &GetAliveLocalsIds() const { return alive_locals_; }
+  void SetAliveLocalsIds(const std::vector<int> &alive_locals_ids) { alive_locals_ = alive_locals_ids; }
+
  private:
   void DumpBreakInfo(std::ostream *out) const;
   void PrintFrame(std::ostream *out, const std::string &prefix) const;
@@ -245,6 +258,10 @@ class Graph {
   } prepare_;
 
   std::shared_ptr<FuncGraphBuilder> func_graph_builder_;
+  std::shared_ptr<MindGraphBuilder> graph_builder_;
+  std::vector<AbstractWrapperPtr> func_graph_args_;
+  std::vector<ValueNode *> alive_nodes_;
+  std::vector<int> alive_locals_;
 };
 }  // namespace pijit
 }  // namespace mindspore
