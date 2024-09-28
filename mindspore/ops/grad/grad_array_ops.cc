@@ -1844,7 +1844,7 @@ REG_BPROP_BUILDER("TExt").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto dout = ib->GetInput(kIndex2);
   auto dim = ib->Emit("Rank", {x});
-  auto perm = ib->Range(dim);
+  auto perm = ib->Range(dim, Value<int64_t>(0), Value<int64_t>(-1));
   auto res_perm = ib->ShapeCalc(g_transpose, {perm}, {0})[0];
   return {ib->Transpose(dout, res_perm)};
 });
