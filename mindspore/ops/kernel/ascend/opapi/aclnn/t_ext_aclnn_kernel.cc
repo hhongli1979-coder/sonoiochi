@@ -29,20 +29,19 @@ void TExtAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                   const std::vector<KernelTensor *> &outputs) {
   auto x_shape = inputs[kIndex0]->GetShape()->GetShapeVector();
   auto rank = x_shape.size();
-  perm_.resize(rank);
+  dims_ = std::vector<int64_t>{};
   if (rank == 2) {
-    perm_[0] = 1;
-    perm_[1] = 0;
+    dims_ = {1, 0};
   } else if (rank == 1){
-    perm_[0] = 0;
+    dims_ = {0};
   }
-  GetWorkspaceForResize(inputs[kIndex0], perm_, outputs[kIndex0]);
+  GetWorkspaceForResize(inputs[kIndex0], dims_, outputs[kIndex0]);
 }
 
 bool TExtAscend::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                         const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
-  RunOp(stream_ptr, workspace, inputs[kIndex0], perm_, outputs[kIndex0]);
+  RunOp(stream_ptr, workspace, inputs[kIndex0], dims_, outputs[kIndex0]);
   return true;
 }
 
