@@ -17,6 +17,7 @@
 #include <dlfcn.h>
 #include <map>
 #include <algorithm>
+#include <sstream>
 #define google ascend_private
 #include "common/opskernel/ops_kernel_info_store.h"
 #include "common/opskernel/ops_kernel_builder.h"
@@ -99,6 +100,8 @@ void HcclAdapter::InitPlugin() {
   finalize_hccl_comm_ = DlsymFuncObj(HcclCommDestroy, plugin_handle_);
   single_op_hccl_get_rank_id_ = DlsymFuncObj(HcclGetRankId, plugin_handle_);
   single_op_hccl_get_rank_size_ = DlsymFuncObj(HcclGetRankSize, plugin_handle_);
+  hccl_get_comm_async_error_ = DlsymFuncObj(HcclGetCommAsyncError, plugin_handle_);
+  hccl_get_error_string_ = DlsymFuncObj(HcclGetErrorString, plugin_handle_);
   launch_hccl_broadcast_ = DlsymFuncObj(HcclBroadcast, plugin_handle_);
   launch_hccl_all_reduce_ = DlsymFuncObj(HcclAllReduce, plugin_handle_);
   launch_hccl_reduce_ = DlsymFuncObj(HcclReduce, plugin_handle_);
@@ -122,6 +125,7 @@ void HcclAdapter::InitPlugin() {
   hccl_exec_enqueue_all_to_all_v_ = DlsymFuncObj(HcomExecEnqueueAllToAllV, plugin_handle_);
   launch_hccl_all_to_allv_ = DlsymFuncObj(HcclAlltoAllV, plugin_handle_);
   launch_hccl_all_to_all_ = DlsymFuncObj(HcclAlltoAll, plugin_handle_);
+  launch_hccl_comm_resume_ = DlsymFuncObj(HcclCommResume, plugin_handle_);
   hcom_destroy_ = DlsymFuncObj(HcomDestroy, plugin_handle_);
 }
 
@@ -157,6 +161,7 @@ void HcclAdapter::FinalizePlugin() {
   hccl_exec_enqueue_op_ = nullptr;
   hccl_exec_enqueue_all_to_all_v_ = nullptr;
   launch_hccl_all_to_allv_ = nullptr;
+  launch_hccl_comm_resume_ = nullptr;
   hcom_destroy_ = nullptr;
   (void)dlclose(plugin_handle_);
   plugin_handle_ = nullptr;
@@ -252,6 +257,33 @@ bool HcclAdapter::InitHccl(uint32_t device_id, std::string_view rank_id, std::st
   return true;
 }
 
+bool HcclAdapter::HcclWatchdogThread(HcclComm comm, std::string *error_info) {
+  if (!init_flag_) {
+    MS_LOG(INFO) << "Hccl has never been inited, skip.";
+    return true;
+  }
+  CheckExcutionMode();
+  if (hccl_get_comm_async_error_ == nullptr) {
+    MS_LOG(INFO) << "Hccl has never been inited, skip.";
+    return true;
+  }
+  if (hccl_get_error_string_ == nullptr) {
+    MS_LOG(INFO) << "Hccl has never been inited, skip.";
+    return true;
+  }
+  HcclResult hccl_async_error;
+  (void)hccl_get_comm_async_error_(comm, &hccl_async_error);
+  MS_LOG(DEBUG) << "hccl_get_comm_async_error_ res: " << hccl_async_error;
+  if (hccl_async_error != HCCL_SUCCESS) {
+    std::ostringstream oss;
+    oss << "Hccl get comm async error failed, error code is: " << hccl_async_error
+        << ", detail info: " << hccl_get_error_string_(hccl_async_error);
+    *error_info = oss.str();
+    return false;
+  }
+  return true;
+}
+
 bool HcclAdapter::FinalizeHccl() {
   std::lock_guard<std::mutex> lock(init_mutex_);
   MS_LOG(INFO) << "Start destroy hccl adapter for " << GetHcclModeString(hccl_mode_);
@@ -314,6 +346,8 @@ HcclResult HcclAdapter::HcclBatchISendIRecv(HcclSendRecvItem *sendRecvInfo, uint
                                             aclrtStream stream) const {
   return launch_hccl_batch_isend_irecv_(sendRecvInfo, itemNum, comm, stream);
 }
+
+HcclResult HcclAdapter::HcclCommResume(HcclComm comm) const { return launch_hccl_comm_resume_(comm); }
 
 bool HcclAdapter::InitKernelInfoStore(const std::map<std::string, std::string> options) {
   MS_LOG(INFO) << "Start init hccl kernel info store.";

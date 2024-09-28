@@ -197,6 +197,11 @@ bool CollectiveManager::Initialize() {
     RETURN_IF_FALSE_WITH_LOG(CreateCommunicationGroup(group_name, global_group_ranks_),
                              "Failed to create group " + group_name);
   }
+  MS_LOG(INFO) << "Start initializing hccl watchdog on device side...";
+  RETURN_IF_FALSE_WITH_LOG(
+    device_comm_lib_instance_->InitializeWatchDog(global_rank_id_, global_rank_size_, local_rank_id_),
+    "Failed to hccl watchdog on device side.");
+  MS_LOG(INFO) << "hccl watchdog on device side is successfully initialized.";
 
   MS_LOG(INFO) << "End initializing collective communication for backend: " << device_type;
   inited_ = true;
@@ -673,6 +678,16 @@ int64_t CollectiveManager::GetCommunicatorInitTimeout() {
     return str_comm_init_timeout.empty() ? default_comm_init_timeout : std::stoi(str_comm_init_timeout) * multiple_time;
   }
   return default_comm_init_timeout;
+}
+
+bool CollectiveManager::ResumeHcclComm() {
+  MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
+  if (!device_comm_lib_instance_->ResumeHcclComm()) {
+    MS_LOG(EXCEPTION) << "Failed to resume comm group.";
+  }
+  MS_LOG(INFO) << "Resume hccl comm, and clear force stop state.";
+  UCEException::GetInstance().set_force_stop_flag(false);
+  return true;
 }
 }  // namespace collective
 }  // namespace distributed
