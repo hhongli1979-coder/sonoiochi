@@ -1,5 +1,5 @@
 /**
- * Copyright 2021-2023 Huawei Technologies Co., Ltd
+ * Copyright 2021-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -59,5 +59,23 @@ ShapeArray AssignFuncImpl::InferShape(const PrimitivePtr &primitive, const Infer
 std::vector<TypeId> AssignFuncImpl::InferType(const PrimitivePtr &primitive,
                                               const InferInfoPtrList &input_infos) const {
   return {input_infos[kIndex0]->GetType()};
+//  auto variable_type_ptr = input_args[kIndex0]->GetType();
+//  auto res = variable_type_ptr->Clone();
+//  if (variable_type_ptr->isa<RefType>()) {
+//    auto rek_key_value = variable_type_ptr->cast_ptr<RefType>()->ref_key_value();
+//    if (rek_key_value != nullptr) {
+//      res->cast<RefTypePtr>()->set_ref_key_value(rek_key_value);
+//    } else {
+//      MS_LOG(DEBUG) << "rek_key_value is nullptr.";
+//    }
+//  } else {
+//    auto subtype = dyn_cast_ptr<TensorType>(res);
+//    MS_EXCEPTION_IF_NULL(subtype);
+//    auto ref_type = std::make_shared<RefType>(subtype);
+//    auto ref_key = std::make_shared<RefKey>("None");
+//    ref_type->set_ref_key_value(ref_key);
+//    return ref_type;
+//  }
+//  return res;
 }
 }  // namespace mindspore::ops

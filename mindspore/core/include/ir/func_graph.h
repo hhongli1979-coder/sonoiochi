@@ -459,6 +459,8 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   // Process the side effect information for func_graph.
   void PresetCertainSideEffect();
 
+  std::vector<CNodePtr> GetCallers();
+
  private:
   // Only used for func_graph manager to control resource free.
   void IncAttachedMngCnt() { attached_mng_cnt_++; }

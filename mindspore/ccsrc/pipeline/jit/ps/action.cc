@@ -45,6 +45,7 @@
 #include "pipeline/jit/ps/pass.h"
 #include "pipeline/jit/ps/parse/parse_base.h"
 #include "pipeline/jit/ps/parse/data_converter.h"
+#include "pipeline/jit/ps/static_analysis/tensor_ref.h"
 #include "pipeline/jit/ps/static_analysis/auto_monad.h"
 #include "pipeline/jit/ps/static_analysis/order_enforce.h"
 #include "pipeline/jit/ps/static_analysis/static_analysis.h"
@@ -1044,6 +1045,19 @@ bool SetMixedPrecisionAction(const ResourcePtr &resource) {
   return true;
 }
 
+bool TensorRefAction(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  if (resource->manager() == nullptr) {
+    MS_LOG(INTERNAL_EXCEPTION) << "Tensor-Ref failed, manager is null.";
+  }
+  auto func_graph = resource->func_graph();
+  if (func_graph == nullptr) {
+    MS_LOG(INTERNAL_EXCEPTION) << "Tensor-Ref failed, graph is null.";
+  }
+  (void)pipeline::TensorRef(func_graph);
+  return true;
+}
+
 bool AutoMonadAction(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   if (resource->manager() == nullptr) {
@@ -1084,7 +1098,9 @@ AbstractBasePtr GetDefaultValueAbstract(const ParameterPtr &param) {
   auto abs_tensor = value_abs->cast<abstract::AbstractTensorPtr>();
   MS_EXCEPTION_IF_NULL(abs_tensor);
   auto ref_key = std::make_shared<RefKey>(param->name());
-  return std::make_shared<abstract::AbstractRefTensor>(abs_tensor, ref_key);
+  auto param_abs = std::make_shared<abstract::AbstractRefTensor>(abs_tensor, ref_key);
+  param_abs->cast<abstract::AbstractRefPtr>()->set_is_parameter(true);
+  return param_abs;
 }
 
 namespace {
@@ -1956,6 +1972,8 @@ static std::vector<ActionItem> CommonPipeline(bool trace_flag) {
   }
   // Evaluate type and shape, and specialize.
   (void)actions.emplace_back(std::make_pair(kTypeInference, TypeInferenceAction));
+
+  (void)actions.emplace_back(std::make_pair(kTensorRef, TensorRefAction));
 
   // Auto-monad for side-effects handling.
   (void)actions.emplace_back(std::make_pair(kAutoMonad, AutoMonadAction));
