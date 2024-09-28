@@ -97,7 +97,7 @@ def test_ops_t_ext_dynamic_shape0():
     Description: test function t with dynamic shape and dynamic rank.
     Expectation: return the correct value.
     """
-    x = generate_random_input((2, 3), np.float32)
+    x = generate_random_input((2, ), np.float32)
     y = generate_random_input((5, 6), np.float32)
 
     TEST_OP(t_ext_forward_func, [[ms.Tensor(x)], [ms.Tensor(y)]], 't_ext', disable_mode=["GRAPH_MODE"])
