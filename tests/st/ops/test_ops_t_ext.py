@@ -17,7 +17,6 @@ import numpy as np
 import mindspore as ms
 from mindspore import ops
 from mindspore import context, Tensor
-from mindspore.common import dtype as mstype
 
 from tests.st.utils import test_utils
 from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
@@ -99,7 +98,7 @@ def test_ops_t_ext_dynamic_shape0():
     Expectation: return the correct value.
     """
     x = generate_random_input((2, 3), np.float32)
-    y = generate_random_input((5, ), np.float32)
+    y = generate_random_input((5, 6), np.float32)
 
     TEST_OP(t_ext_forward_func, [[ms.Tensor(x)], [ms.Tensor(y)]], 't_ext', disable_mode=["GRAPH_MODE"])
 
@@ -113,6 +112,6 @@ def test_ops_t_ext_dynamic_shape1():
     Expectation: return the correct value.
     """
     x = generate_random_input((2, 3), np.float32)
-    y = ms.Tensor(np.random.randn(), mstype.float32)
+    y = generate_random_input((8, ), np.float32)
 
     TEST_OP(t_ext_forward_func, [[ms.Tensor(x)], [ms.Tensor(y)]], 't_ext', disable_mode=["GRAPH_MODE"])
