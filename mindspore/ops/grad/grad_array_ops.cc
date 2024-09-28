@@ -1846,8 +1846,8 @@ REG_BPROP_BUILDER("TExt").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
   if(IsDynamicRank(ib->GetShape(out))){
     auto true_case = [&dout](Emitter *e) -> NodePtrList { return {e->Transpose(dout, {1, 0})}; };
     auto false_case = [&dout](Emitter *e) -> NodePtrList { return {dout}; };
-    auto rank = ib->DynSize(out, ib->GetDtype(out));
-    auto cond = ib->Emit("scalar_eq", {rank, ib->Value(static_cast<int64_t>(kDim2))});
+    auto rank = ib->Emit("Rank", {out});
+    auto cond = ib->Emit("scalar_lt", {rank, ib->Value(static_cast<int64_t>(kDim2))});
     auto dx = ib->Conditional(cond, true_case, false_case);
     return {dx};
   }
