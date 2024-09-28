@@ -67,12 +67,23 @@ ShapeArray TExtFuncImpl::InferShape(const PrimitivePtr &primitive, const ValuePt
   const auto &x_tensor = input_values[kIndex0]->cast<tensor::BaseTensorPtr>();
   auto x_shape = x_tensor->shape();
   
+  // support dynamic rank
+  if (IsDynamicRank(x_shape)) {
+    return {ShapeVector({abstract::Shape::kShapeRankAny})};
+  }
+  // support dynamic shape
+  if (IsDynamic(x_shape)) {
+    ShapeVector shape_out;
+    for (size_t i = 0; i < x_shape.size(); ++i) {
+      shape_out.push_back(abstract::Shape::kShapeDimAny);
+    }
+    return {shape_out};
+  }
   auto x_rank = x_shape.size();
   MS_CHECK_VALUE(x_rank >= 0 && x_rank <=2, 
                   "For 't', the input dims must be in range [0, 2], but got " + std::to_string(x_rank));
   ShapeVector out_shape;
   out_shape.resize(x_rank);
-
   std::reverse_copy(x_shape.begin(), x_shape.end(), out_shape.begin());
   return {out_shape};
 }
