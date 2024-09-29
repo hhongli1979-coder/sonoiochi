@@ -38,7 +38,6 @@ std::tuple<std::vector<int64_t>, std::tuple<double, double>, bool> UpsampleBicub
 
   std::vector<pyfloat> scales{-1., -1.};
   if (inputs[kIndex2]->GetType()->type_id() != kMetaTypeNone) {
-    MS_EXCEPTION(RuntimeError) << "For UpsampleBicubic2D, scale_factors is not supported now.";
     scales = inputs[kIndex2]->GetValueWithCheck<std::vector<pyfloat>>();
   }
 

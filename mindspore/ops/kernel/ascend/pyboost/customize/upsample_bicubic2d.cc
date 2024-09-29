@@ -56,7 +56,6 @@ tensor::BaseTensorPtr UpsampleBicubic2DAscendCustomize(const std::shared_ptr<OpR
 
   std::vector<pyfloat> scales(kDim2, DEFAULT_SCALE_VALUE);
   if (scale_factors.has_value()) {
-    MS_EXCEPTION(RuntimeError) << "For UpsampleBicubic2D, scale_factors is not supported now.";
     scales = ConvertValueTupleToVector<pyfloat>(scale_factors.value());
   }
 

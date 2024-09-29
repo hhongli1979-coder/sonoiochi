@@ -115,3 +115,26 @@ def test_upsample_bicubic_2d_size_dynamic():
         disable_mode=["GRAPH_MODE"],
         disable_input_check=True
     )
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+def test_upsample_bicubic_2d_scales_dynamic():
+    """
+    Feature: test dynamic by TEST_OP.
+    Description: test op UpsampleBicubic2D and UpsampleBicubic2DGrad.
+    Expectation: expect UpsampleBicubic2D and UpsampleBicubic2DGrad result.
+    """
+    ms.context.set_context(
+        runtime_num_threads=1
+    )  # multi-threads have none-initialized bug now.
+    input_case1 = Tensor(np.random.randn(2, 5, 60, 30), dtype=ms.float32)
+    input_case2 = Tensor(np.random.randn(4, 3, 15, 10), dtype=ms.float32)
+    TEST_OP(
+        upsample_bicubic2d_forward_func,
+        [
+            [input_case1, None, (2.65, 3.52), True],
+            [input_case2, None, (1.59, 5.87), False],
+        ],
+        'upsample_bicubic2d',
+        disable_mode=["GRAPH_MODE"],
+        disable_input_check=True
+    )
