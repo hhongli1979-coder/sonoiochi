@@ -16,6 +16,8 @@
 
 #include "transform/acl_ir/op_api_cache.h"
 
+BACKEND_EXPORT thread_local bool is_acme_resize = false;
+
 namespace mindspore::transform {
 namespace {
 constexpr size_t kSize = 5;
@@ -251,15 +253,19 @@ void RefreshAddr(mindspore::kernel::KernelTensor *tensor) {
     return;
   }
 
-  static const auto add_tensor_addr_to_cached_list = transform::GetOpApiFunc("AddTensorAddrToCachedList");
-  if (add_tensor_addr_to_cached_list == nullptr) {
-    MS_LOG(EXCEPTION) << "AddTensorAddrToCachedList not in " << transform::GetOpApiLibName() << ", please check!";
-  }
-  AddTensorAddrToCachedList add_tensor_addr_to_cached_list_func =
-    reinterpret_cast<AddTensorAddrToCachedList>(add_tensor_addr_to_cached_list);
-  MS_EXCEPTION_IF_NULL(add_tensor_addr_to_cached_list_func);
+  MS_LOG(ERROR) << "is_acme_resize " << is_acme_resize;
 
-  add_tensor_addr_to_cached_list_func(tensor->device_ptr());
+  if (!is_acme_resize) {
+      static const auto add_tensor_addr_to_cached_list = transform::GetOpApiFunc("AddTensorAddrToCachedList");
+      if (add_tensor_addr_to_cached_list == nullptr) {
+        MS_LOG(EXCEPTION) << "AddTensorAddrToCachedList not in " << transform::GetOpApiLibName() << ", please check!";
+      }
+      AddTensorAddrToCachedList add_tensor_addr_to_cached_list_func =
+        reinterpret_cast<AddTensorAddrToCachedList>(add_tensor_addr_to_cached_list);
+      MS_EXCEPTION_IF_NULL(add_tensor_addr_to_cached_list_func);
+
+      add_tensor_addr_to_cached_list_func(tensor->device_ptr());
+  }
 }
 
 void RefreshAddr(const device::DeviceAddressPtr &device_address) {
