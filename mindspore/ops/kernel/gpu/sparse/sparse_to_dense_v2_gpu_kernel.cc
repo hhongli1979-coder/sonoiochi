@@ -103,24 +103,40 @@ void SparseToDenseV2GpuKernelMod::CheckValidateTwoDim(const std::vector<kernel::
   }
   I *input_indices = GetDeviceAddress<I>(inputs, kIndex0);
   I *indices_addr = reinterpret_cast<I *>(malloc(input_elements_indices * indice_size_));
-  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
-    cudaMemcpyAsync(indices_addr, input_indices, input_elements_indices * indice_size_, cudaMemcpyDeviceToHost,
-                    reinterpret_cast<cudaStream_t>(cuda_stream_)),
-    "For 'SparseToDenseV2', cudaMemcpyAsync indices failed.");
+  cudaError_t status = cudaMemcpyAsync(indices_addr, input_indices, input_elements_indices * indice_size_,
+                                       cudaMemcpyDeviceToHost, reinterpret_cast<cudaStream_t>(cuda_stream_));
+  if (status != cudaSuccess) {
+    free(indices_addr);
+    MS_LOG(EXCEPTION) << "CUDA Error: For 'SparseToDenseV2', cudaMemcpyAsync indices failed | Error Number: " << status
+                      << " " << cudaGetErrorString(status);
+  }
   if (cudaStreamQuery(reinterpret_cast<cudaStream_t>(cuda_stream_)) != cudaSuccess) {
-    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(cuda_stream_)),
-                                       "For 'SparseToDenseV2', cuda Stream Sync Failed.");
+    status = cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(cuda_stream_));
+    if (status != cudaSuccess) {
+      free(indices_addr);
+      MS_LOG(EXCEPTION) << "CUDA Error: For 'SparseToDenseV2', cuda Stream Sync failed | Error Number: " << status
+                        << " " << cudaGetErrorString(status);
+    }
   }
 
   I *input_output_shape = GetDeviceAddress<I>(inputs, kIndex1);
   I *output_shape_addr = reinterpret_cast<I *>(malloc(input_elements_output_shape * indice_size_));
-  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
-    cudaMemcpyAsync(output_shape_addr, input_output_shape, input_elements_output_shape * indice_size_,
-                    cudaMemcpyDeviceToHost, reinterpret_cast<cudaStream_t>(cuda_stream_)),
-    "For 'SparseToDenseV2', cudaMemcpyAsync dense_shape failed");
+  status = cudaMemcpyAsync(output_shape_addr, input_output_shape, input_elements_output_shape * indice_size_,
+                           cudaMemcpyDeviceToHost, reinterpret_cast<cudaStream_t>(cuda_stream_));
+  if (status != cudaSuccess) {
+    free(indices_addr);
+    free(output_shape_addr);
+    MS_LOG(EXCEPTION) << "CUDA Error: For 'SparseToDenseV2', cudaMemcpyAsync dense_shape failed | Error Number: "
+                      << status << " " << cudaGetErrorString(status);
+  }
   if (cudaStreamQuery(reinterpret_cast<cudaStream_t>(cuda_stream_)) != cudaSuccess) {
-    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(cuda_stream_)),
-                                       "For 'SparseToDenseV2', cuda Stream Sync Failed.");
+    status = cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(cuda_stream_));
+    if (status != cudaSuccess) {
+      free(indices_addr);
+      free(output_shape_addr);
+      MS_LOG(EXCEPTION) << "CUDA Error: For 'SparseToDenseV2', cuda Stream Sync failed | Error Number: " << status
+                        << " " << cudaGetErrorString(status);
+    }
   }
   bool valid = true;
   bool different = false;
@@ -132,6 +148,8 @@ void SparseToDenseV2GpuKernelMod::CheckValidateTwoDim(const std::vector<kernel::
     }
   }
   if (!valid) {
+    free(indices_addr);
+    free(output_shape_addr);
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the indices is out of bounds.";
   }
   for (size_t i = 1; i < indices_shape_[0]; ++i) {
@@ -150,15 +168,23 @@ void SparseToDenseV2GpuKernelMod::CheckValidateTwoDim(const std::vector<kernel::
       }
     }
     if (!valid) {
+      free(indices_addr);
+      free(output_shape_addr);
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the indices is out of bounds.";
     }
     if (!increasing) {
+      free(indices_addr);
+      free(output_shape_addr);
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the indices is out of order.";
     }
     if (!different) {
+      free(indices_addr);
+      free(output_shape_addr);
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the indices is repeated";
     }
   }
+  free(indices_addr);
+  free(output_shape_addr);
 }
 
 template <typename I, typename T>
@@ -172,24 +198,40 @@ void SparseToDenseV2GpuKernelMod::CheckValidateOneDim(const std::vector<kernel::
   }
   I *input_indices = GetDeviceAddress<I>(inputs, kIndex0);
   I *indices_addr = reinterpret_cast<I *>(malloc(input_elements_indices * indice_size_));
-  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
-    cudaMemcpyAsync(indices_addr, input_indices, input_elements_indices * indice_size_, cudaMemcpyDeviceToHost,
-                    reinterpret_cast<cudaStream_t>(cuda_stream_)),
-    "For 'SparseToDenseV2', cudaMemcpyAsync indices failed");
+  cudaError_t status = cudaMemcpyAsync(indices_addr, input_indices, input_elements_indices * indice_size_,
+                                       cudaMemcpyDeviceToHost, reinterpret_cast<cudaStream_t>(cuda_stream_));
+  if (status != cudaSuccess) {
+    free(indices_addr);
+    MS_LOG(EXCEPTION) << "CUDA Error: For 'SparseToDenseV2', cudaMemcpyAsync indices failed | Error Number: " << status
+                      << " " << cudaGetErrorString(status);
+  }
   if (cudaStreamQuery(reinterpret_cast<cudaStream_t>(cuda_stream_)) != cudaSuccess) {
-    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(cuda_stream_)),
-                                       "For 'SparseToDenseV2', cuda Stream Sync Failed.");
+    status = cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(cuda_stream_));
+    if (status != cudaSuccess) {
+      free(indices_addr);
+      MS_LOG(EXCEPTION) << "CUDA Error: For 'SparseToDenseV2', cuda Stream Sync failed | Error Number: " << status
+                        << " " << cudaGetErrorString(status);
+    }
   }
 
   I *input_output_shape = GetDeviceAddress<I>(inputs, kIndex1);
   I *output_shape_addr = reinterpret_cast<I *>(malloc(input_elements_output_shape * indice_size_));
-  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
-    cudaMemcpyAsync(output_shape_addr, input_output_shape, input_elements_output_shape * indice_size_,
-                    cudaMemcpyDeviceToHost, reinterpret_cast<cudaStream_t>(cuda_stream_)),
-    "For 'SparseToDenseV2', cudaMemcpyAsync dense_shape failed");
+  status = cudaMemcpyAsync(output_shape_addr, input_output_shape, input_elements_output_shape * indice_size_,
+                           cudaMemcpyDeviceToHost, reinterpret_cast<cudaStream_t>(cuda_stream_));
+  if (status != cudaSuccess) {
+    free(indices_addr);
+    free(output_shape_addr);
+    MS_LOG(EXCEPTION) << "CUDA Error: For 'SparseToDenseV2', cudaMemcpyAsync dense_shape failed | Error Number: "
+                      << status << " " << cudaGetErrorString(status);
+  }
   if (cudaStreamQuery(reinterpret_cast<cudaStream_t>(cuda_stream_)) != cudaSuccess) {
-    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(cuda_stream_)),
-                                       "For 'SparseToDenseV2', cuda Stream Sync Failed.");
+    status = cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(cuda_stream_));
+    if (status != cudaSuccess) {
+      free(indices_addr);
+      free(output_shape_addr);
+      MS_LOG(EXCEPTION) << "CUDA Error: For 'SparseToDenseV2', cuda Stream Sync failed | Error Number: " << status
+                        << " " << cudaGetErrorString(status);
+    }
   }
   bool valid = true;
   bool different = false;
@@ -209,15 +251,23 @@ void SparseToDenseV2GpuKernelMod::CheckValidateOneDim(const std::vector<kernel::
       increasing = false;
     }
     if (!valid) {
+      free(indices_addr);
+      free(output_shape_addr);
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the indices is out of bounds.";
     }
     if (!increasing) {
+      free(indices_addr);
+      free(output_shape_addr);
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the indices is out of order.";
     }
     if (!different) {
+      free(indices_addr);
+      free(output_shape_addr);
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the indices is repeated";
     }
   }
+  free(indices_addr);
+  free(output_shape_addr);
 }
 
 template <typename I, typename T>
@@ -236,17 +286,25 @@ bool SparseToDenseV2GpuKernelMod::LaunchKernel(const std::vector<KernelTensor *>
   T *output = GetDeviceAddress<T>(outputs, kIndex0);
 
   T *default_value_data = reinterpret_cast<T *>(malloc(value_size_));
-  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
-    cudaMemcpyAsync(default_value_data, input_default_value, value_size_, cudaMemcpyDeviceToHost,
-                    reinterpret_cast<cudaStream_t>(cuda_stream_)),
-    "For 'SparseToDenseV2', cudaMemcpyAsync default_value failed");
+  cudaError_t status = cudaMemcpyAsync(default_value_data, input_default_value, value_size_, cudaMemcpyDeviceToHost,
+                                       reinterpret_cast<cudaStream_t>(cuda_stream_));
+  if (status != cudaSuccess) {
+    free(default_value_data);
+    MS_LOG(EXCEPTION) << "CUDA Error: For 'SparseToDenseV2', cudaMemcpyAsync default_value_data failed | Error Number: "
+                      << status << " " << cudaGetErrorString(status);
+  }
   if (cudaStreamQuery(reinterpret_cast<cudaStream_t>(cuda_stream_)) != cudaSuccess) {
-    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(cuda_stream_)),
-                                       "For 'SparseToDenseV2', cuda Stream Sync Failed.");
+    status = cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(cuda_stream_));
+    if (status != cudaSuccess) {
+      free(default_value_data);
+      MS_LOG(EXCEPTION) << "CUDA Error: For 'SparseToDenseV2', cuda Stream Sync failed | Error Number: " << status
+                        << " " << cudaGetErrorString(status);
+    }
   }
 
   auto cuda_stream = reinterpret_cast<cudaStream_t>(cuda_stream_);
-  auto status = CallSetDefaultValue(default_value_data[0], output_elements, output, device_id_, cuda_stream);
+  status = CallSetDefaultValue(default_value_data[0], output_elements, output, device_id_, cuda_stream);
+  free(default_value_data);
   CHECK_CUDA_STATUS(status, kernel_name_);
   status = CallSparseToDense(input_indices, input_values, num_elems, input_elements_values, input_output_shape, ndims,
                              output, device_id_, cuda_stream);

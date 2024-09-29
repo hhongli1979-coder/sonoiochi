@@ -468,3 +468,4 @@ mindspore/mindspore/python/mindspore/train/dataset_helper.py:connect_network_wit
 mindspore/mindspore/ccsrc/frontend/parallel/tensor_layout/layout_utils.cc:mindspore::parallel::IntroduceConstraints
 mindspore/mindspore/ccsrc/frontend/parallel/tensor_layout/tensor_redistribution.cc:mindspore::parallel::TensorRedistribution::CalculateFromTensorShape
 mindspore/mindspore/lite/providers/nnie/src/custom_infer.cc:mindspore::nnie::CustomInterface::Infer
+mindspore/mindspore/ops/kernel/gpu/sparse/sparse_to_dense_v2_gpu_kernel.cc:mindspore::kernel::SparseToDenseV2GpuKernelMod::CheckValidateTwoDim
