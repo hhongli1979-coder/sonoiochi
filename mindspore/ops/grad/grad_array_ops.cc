@@ -1856,7 +1856,7 @@ REG_BPROP_BUILDER("TExt").SetUnusedInputs({}).SetBody(BODYFUNC(ib) {
   //   auto dx = ib->Conditional(cond, input_shape_is2, input_shape_not2);
   //   return {dx};
   // }
-  if(ib->GetShape(x).size()==kDim2){
+  if(ib->GetShape(dout).size()==kDim2){
     return {ib->Transpose(dout, {1, 0})};
   }
   return {dout};
