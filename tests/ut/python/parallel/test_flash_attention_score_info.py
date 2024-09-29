@@ -450,10 +450,9 @@ def test_flash_attention_dynamic_shape_constraint(keep_prob):
         compile_net(net, *inputs)
 
 
-@pytest.mark.parametrize('is_actual_tuple', [True, False])
 @pytest.mark.parametrize('dp_sp_mp', [(2, 2, 2), (4, 1, 2), (1, 4, 2)])
 @pytest.mark.parametrize('use_layout', [True, False])
-def test_flash_attention_tnd(is_actual_tuple, dp_sp_mp, use_layout):
+def test_flash_attention_tnd(dp_sp_mp, use_layout):
     """
     Features: test FlashAttentionScoreInfo FlashAttentionScore
     Description: Test for TND layout
@@ -471,12 +470,8 @@ def test_flash_attention_tnd(is_actual_tuple, dp_sp_mp, use_layout):
                                                                with_real_shift=False
                                                                )
     inter = 512
-    if is_actual_tuple:
-        actual_seq_qlen = tuple(range(inter, B * S + 1, inter))
-        actual_seq_kvlen = tuple(range(inter, B * S + 1, inter))
-    else:
-        actual_seq_qlen = Tensor(np.array(range(inter, B * S + 1, inter), np.int64))
-        actual_seq_kvlen = Tensor(np.array(range(inter, B * S + 1, inter), np.int64))
+    actual_seq_qlen = Tensor(np.array(range(inter, B * S + 1, inter), np.int64))
+    actual_seq_kvlen = Tensor(np.array(range(inter, B * S + 1, inter), np.int64))
     net = Net(N, input_layout=input_layout, use_mqa=False, keep_prob=1.0, sparse_mode=sparse_mode,
               with_real_shift=False, dp=dp, mp=mp, sp=sp, use_layout=use_layout)
 
@@ -547,9 +542,8 @@ def test_flash_attention_dynamic_with_strategy(enable_load_balance, with_real_sh
     compile_net(net, query, key, value, real_shift, attn_mask)
 
 
-@pytest.mark.parametrize('is_actual_tuple', [True, False])
 @pytest.mark.parametrize('use_layout', [True, False])
-def test_flash_attention_dynamic_tnd(is_actual_tuple, use_layout):
+def test_flash_attention_dynamic_tnd(use_layout):
     """
     Features: test FlashAttentionScoreInfo FlashAttentionScore
     Description: Test for TND layout
@@ -568,12 +562,8 @@ def test_flash_attention_dynamic_tnd(is_actual_tuple, use_layout):
                                                                )
     S = 1024
     inter = 512
-    if is_actual_tuple:
-        actual_seq_qlen = tuple(range(inter, B * S + 1, inter))
-        actual_seq_kvlen = tuple(range(inter, B * S + 1, inter))
-    else:
-        actual_seq_qlen = Tensor(np.array(range(inter, B * S + 1, inter), np.int64))
-        actual_seq_kvlen = Tensor(np.array(range(inter, B * S + 1, inter), np.int64))
+    actual_seq_qlen = Tensor(np.array(range(inter, B * S + 1, inter), np.int64))
+    actual_seq_kvlen = Tensor(np.array(range(inter, B * S + 1, inter), np.int64))
     net = Net(N, input_layout=input_layout, use_mqa=False, keep_prob=1.0, sparse_mode=sparse_mode,
               with_real_shift=False, dp=dp, mp=mp, sp=sp, use_layout=use_layout)
 

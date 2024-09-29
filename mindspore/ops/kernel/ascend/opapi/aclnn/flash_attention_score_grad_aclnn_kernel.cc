@@ -30,16 +30,9 @@ void FlashAttentionScoreGradAscend::GetWorkSpaceInfo(const std::vector<KernelTen
   }
   auto actual_seq_qlen = inputs[kIndex13];
   MS_EXCEPTION_IF_NULL(actual_seq_qlen);
-  std::vector<int64_t> actual_seq_qlen_array;
-  if (actual_seq_qlen->type_id() != kMetaTypeNone) {
-    actual_seq_qlen_array = actual_seq_qlen->GetValueWithCheck<std::vector<int64_t>>();
-  }
   auto actual_seq_kvlen = inputs[kIndex14];
   MS_EXCEPTION_IF_NULL(actual_seq_kvlen);
-  std::vector<int64_t> actual_seq_kvlen_array;
-  if (actual_seq_kvlen->type_id() != kMetaTypeNone) {
-    actual_seq_kvlen_array = actual_seq_kvlen->GetValueWithCheck<std::vector<int64_t>>();
-  }
+
   auto head_num = inputs[kIndex15];
   MS_EXCEPTION_IF_NULL(head_num);
   auto head_num_value = head_num->GetValueWithCheck<int64_t>();
@@ -74,10 +67,10 @@ void FlashAttentionScoreGradAscend::GetWorkSpaceInfo(const std::vector<KernelTen
     op_type_ = "aclnnFlashAttentionUnpaddingScoreGrad";
     GetWorkspaceForResize(inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], inputs[kIndex3], inputs[kIndex4],
                           inputs[kIndex5], inputs[kIndex6], inputs[kIndex7], inputs[kIndex8], inputs[kIndex9],
-                          inputs[kIndex10], inputs[kIndex11], prefix_array, actual_seq_qlen_array,
-                          actual_seq_kvlen_array, scale_value_value, keep_prob_value, pre_tokens_value,
-                          next_tokens_value, head_num_value, input_layout_string, inner_precise_value,
-                          sparse_mode_value, outputs[kIndex0], outputs[kIndex1], outputs[kIndex2], outputs[kIndex3]);
+                          inputs[kIndex10], inputs[kIndex11], prefix_array, actual_seq_qlen, actual_seq_kvlen,
+                          scale_value_value, keep_prob_value, pre_tokens_value, next_tokens_value, head_num_value,
+                          input_layout_string, inner_precise_value, sparse_mode_value, outputs[kIndex0],
+                          outputs[kIndex1], outputs[kIndex2], outputs[kIndex3]);
   } else {
     op_type_ = "aclnnFlashAttentionScoreGrad";
     GetWorkspaceForResize(inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], inputs[kIndex3], inputs[kIndex4],

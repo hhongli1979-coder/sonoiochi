@@ -373,15 +373,17 @@ def test_ops_flash_attention_score_tnd(mode, dtype):
     tnd_ms_value = Tensor(value.reshape((T, N, D)), dtype=dtype)
     tnd_ms_dx = Tensor(dx.reshape((T, N, D)), dtype=dtype)
     attn_mask = Tensor(np.triu(np.ones((2048, 2048), np.uint8), 1))
+    tnd_ms_seq_qlen = Tensor(actual_seq_qlen)
+    tnd_ms_seq_kvlen = Tensor(actual_seq_kvlen)
     tnd_output_tensor = flash_attention_score_forward_func(tnd_ms_query, tnd_ms_key, tnd_ms_value, head_num, real_shift,
-                                                           drop_mask, padding_mask, attn_mask, prefix, actual_seq_qlen,
-                                                           actual_seq_kvlen, keep_prob, "TND", pre_tokens, next_tokens,
+                                                           drop_mask, padding_mask, attn_mask, prefix, tnd_ms_seq_qlen,
+                                                           tnd_ms_seq_kvlen, keep_prob, "TND", pre_tokens, next_tokens,
                                                            scale_value, inner_precise, 3)
 
     flash_attention_score_backward = Grad(flash_attention_score_forward_func)
     tnd_grad_out = flash_attention_score_backward(tnd_ms_query, tnd_ms_key, tnd_ms_value, head_num, real_shift,
-                                                  drop_mask, padding_mask, attn_mask, prefix, actual_seq_qlen,
-                                                  actual_seq_kvlen, keep_prob, "TND", pre_tokens, next_tokens,
+                                                  drop_mask, padding_mask, attn_mask, prefix, tnd_ms_seq_qlen,
+                                                  tnd_ms_seq_kvlen, keep_prob, "TND", pre_tokens, next_tokens,
                                                   scale_value, inner_precise, 3, tnd_ms_dx)
     tnd_dq_tensor, tnd_dk_tensor, tnd_dv_tensor = tnd_grad_out[0], tnd_grad_out[1], tnd_grad_out[2]
 
