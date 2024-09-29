@@ -810,6 +810,40 @@ static bool InferListMethodWithSideEffect(CallNode *call_node, GraphBuilder *par
   return true;
 }
 
+static bool InferListInsert(CallNode *call_node, GraphBuilder *parent) {
+  call_node->SetSubGraph(nullptr);
+  call_node->SetInlineReason(InlineReason::kInlineFunc_Type_Unsupported);
+  if (call_node->GetOpcode() == CALL_FUNCTION_EX) {
+    return false;
+  }
+  // check is supported type and get arguments
+  bool is_method_descriptor = false;
+  ValueNode *self = GetSelfFromKnownMethod(call_node, &is_method_descriptor);
+  constexpr size_t excepted_argc = 3; /* __text_signature__ is '($self, index, object, /)' */
+  if (self == nullptr || call_node->getInputs().size() - 1 != excepted_argc - (!is_method_descriptor)) {
+    return false;
+  }
+  auto back = call_node->getInputs().end() - 1;
+  ValueNode *new_element = *back--;
+  ValueNode *index_node = *back--;
+  // only accept insert a constant index
+  if (!parent->GetGraph()->GuardValueNode(index_node)) {
+    return false;
+  }
+  Py_ssize_t index = py::int_(index_node->GetVobj()->GetPyObject());
+  auto insert_action = [&index, &new_element](CallNode *, GraphBuilder *, std::vector<ValueNode *> *elements) {
+    Py_ssize_t size = elements->size();
+    index = (index < 0 ? size + index : index) < 0 ? 0 : std::min(index, size);
+    elements->insert(elements->begin() + index, new_element);
+  };
+  auto return_none = [](CallNode *call_node, GraphBuilder *parent) {
+    auto builder = GraphBuilder::Creator(parent->root(), parent, nullptr, nullptr, parent->trace_flag());
+    CallNodeReturnConst(call_node, builder->GetGraph(), AObject::Convert(Py_None));
+  };
+  auto is_safe = [&self, &new_element](CallNode *, GraphBuilder *) { return self != new_element; };
+  return InferListMethodWithSideEffect(call_node, parent, insert_action, return_none, is_safe, "insert");
+}
+
 static bool InferListReverse(CallNode *call_node, GraphBuilder *parent) {
   auto reverse_action = [](CallNode *, GraphBuilder *, std::vector<ValueNode *> *elements) {
     std::reverse(elements->begin(), elements->end());
@@ -1108,6 +1142,7 @@ enum FuncKey {
   FUNC_KEY_LIST_POP,              // list.pop
   FUNC_KEY_LIST_REMOVE,           // list.remove
   FUNC_KEY_LIST_REVERSE,          // list.reverse
+  FUNC_KEY_LIST_INSERT,           // list.insert
   FUNC_KEY_DICT_ITEMS,            // dict.items
   FUNC_KEY_PRIMITIVE_ASSIGN,      // mindspore.ops.assign, Primitive("Assign")
   FUNC_KEY_TENSOR_SETITEM,        // Tensor.__setitem__
@@ -1125,6 +1160,7 @@ static const std::unordered_map<FuncKey, InferFunc> infer_func_map = {
   {FUNC_KEY_LIST_POP, InferListPop},
   {FUNC_KEY_LIST_REMOVE, InferListRemove},
   {FUNC_KEY_LIST_REVERSE, InferListReverse},
+  {FUNC_KEY_LIST_INSERT, InferListInsert},
   {FUNC_KEY_DICT_POP, InferDictPop},
   {FUNC_KEY_PRIMITIVE, InferPrimitive},
   {FUNC_KEY_META_FUNCG_RAPH, InferMetaFunc},
@@ -1156,6 +1192,7 @@ static const std::unordered_map<FuncKey, InferFunc> mind_infer_func_map = {
   {FUNC_KEY_LIST_POP, InferListPop},
   {FUNC_KEY_LIST_REMOVE, InferListRemove},
   {FUNC_KEY_LIST_REVERSE, InferListReverse},
+  {FUNC_KEY_LIST_INSERT, InferListInsert},
   {FUNC_KEY_DICT_ITEMS, InferDictItems},
   {FUNC_KEY_PRIMITIVE_ASSIGN, InferPrimitiveAssign},
   {FUNC_KEY_TENSOR_SETITEM, InferTensorSetItem},
