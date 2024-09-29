@@ -26,6 +26,7 @@ from mindspore.common.api import jit
 from tests.mark_utils import arg_mark
 from mindspore._c_expression import get_code_extra
 from mindspore._c_expression import Tensor as CppTensor
+from ..share.utils import assert_executed_by_graph_mode
 
 
 
@@ -677,11 +678,7 @@ def test_env_get():
     ret = foo(Tensor([1, 2, 3]))
     assert isinstance(ret, tuple)
     assert ret[0] == "1"
-    jcr = get_code_extra(getattr(foo, "__wrapped__", foo))
-    assert jcr is not None
-    assert jcr['stat'] == 'GRAPH_CALLABLE'
-    assert jcr['break_count_'] == 0
-    assert len(jcr['code']['phase_']) > 0
+    assert_executed_by_graph_mode(foo, 1, False)
 
 
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -1070,11 +1067,8 @@ def test_empty_container_input():
     assert len(ret) == 2
     assert ret[0] == 2
     assert np.all(ret[1].asnumpy() == np.array([2, 3, 4]))
-    jcr = get_code_extra(getattr(foo, "__wrapped__", foo))
-    assert jcr is not None
-    assert jcr['stat'] == 'GRAPH_CALLABLE'
-    assert jcr['break_count_'] == 0
-    assert len(jcr['code']['phase_']) > 0
+    assert_executed_by_graph_mode(foo, 1, False)
+
 
 
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
@@ -1097,11 +1091,7 @@ def test_empty_container_input_2():
     assert len(ret) == 2
     assert ret[0] == 2
     assert np.all(ret[1].asnumpy() == np.array([2, 3, 4]))
-    jcr = get_code_extra(getattr(foo, "__wrapped__", foo))
-    assert jcr is not None
-    assert jcr['stat'] == 'GRAPH_CALLABLE'
-    assert jcr['break_count_'] == 0
-    assert len(jcr['code']['phase_']) > 0
+    assert_executed_by_graph_mode(foo, 1, False)
 
 
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
@@ -1124,8 +1114,4 @@ def test_empty_container_input_3():
     assert len(ret) == 2
     assert ret[0] == 2
     assert np.all(ret[1].asnumpy() == np.array([2, 3, 4]))
-    jcr = get_code_extra(getattr(foo, "__wrapped__", foo))
-    assert jcr is not None
-    assert jcr['stat'] == 'GRAPH_CALLABLE'
-    assert jcr['break_count_'] == 0
-    assert len(jcr['code']['phase_']) > 0
+    assert_executed_by_graph_mode(foo, 1, False)

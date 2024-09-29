@@ -237,6 +237,35 @@ class Graph {
     std::vector<ValueNode *> operations_;
   } prepare_;
 };
+
+class NodeRebuilder {
+ public:
+  using CallbackFunc = std::function<void(ValueNode *, bool)>;
+  explicit NodeRebuilder(Graph *g, const CallbackFunc &f = nullptr) : graph_(g), cache_(nullptr), callback_(f) {}
+  auto &inputs() { return inputs_; }
+  auto &operations() { return operations_; }
+  auto &callback() { return callback_; }
+  void set_cache(std::map<ValueNode *, ValueNode *> *map) { cache_ = map; }
+  bool Build(ValueNode *node) { return Build(node, 0) != nullptr; }
+
+ private:
+  ValueNode *GetCached(ValueNode *node) {
+    if (cache_ == nullptr) {
+      return nullptr;
+    }
+    auto iter = cache_->find(node);
+    return iter != cache_->end() ? iter->second : nullptr;
+  }
+  void Callback(ValueNode *node, bool is_unpack) { callback_ != nullptr ? callback_(node, is_unpack) : (void)0; }
+  ValueNode *Build(ValueNode *node, int depth);
+
+  Graph *graph_;
+  std::vector<ValueNode *> inputs_;
+  std::vector<ValueNode *> operations_;
+  std::map<ValueNode *, ValueNode *> *cache_;
+  CallbackFunc callback_;
+};
+
 }  // namespace pijit
 }  // namespace mindspore
 

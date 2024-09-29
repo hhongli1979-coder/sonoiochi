@@ -13,13 +13,13 @@
 # limitations under the License.
 # ============================================================================
 """Test basic operation with one stage"""
-import pytest 
+import pytest
 import numpy as np
 from mindspore import Tensor
 from mindspore import context
 from mindspore.common.api import jit, jit_class
 from tests.mark_utils import arg_mark
-        
+
 cfg = {
     "replace_nncell_by_construct": True,
     "print_after_all": False,
@@ -91,7 +91,6 @@ def test_create_jit_class_instance_3():
     assert np.all(ret.asnumpy() == np.array([2, 3, 4]))
 
 
-@pytest.mark.skip(reason="Fix after adjust guard for getattr")
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_call_jit_class_method():
     """
