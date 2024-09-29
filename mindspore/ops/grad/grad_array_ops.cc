@@ -1847,8 +1847,9 @@ REG_BPROP_BUILDER("TExt").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto x_shape = ib->GetShape(x);
   auto ranktest = ib->Emit("Rank", {x});
-  std::cout<<"----------------------------------------rank: "<<ranktest<<"----------------------------------------"<<std::endl;
+  std::cout<<"----------------------------------------rank: "<<ranktest->Value()<<"----------------------------------------"<<std::endl;
   if(IsDynamicRank(x_shape)){
+    std::cout<<"----------------------------------------IsDynamicRank: true!----------------------------------------"<<std::endl;
     auto input_shape_is2 = [&dout](Emitter *e) -> NodePtrList { return {e->Transpose(dout, {1, 0})}; };
     auto input_shape_not2 = [&dout](Emitter *e) -> NodePtrList { return {dout}; };
     auto rank = ib->Emit("Rank", {x});
