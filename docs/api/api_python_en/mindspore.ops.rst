@@ -118,6 +118,7 @@ Activation Functions
     mindspore.ops.softmin
     mindspore.ops.softshrink
     mindspore.ops.softsign
+    mindspore.ops.swiglu
     mindspore.ops.tanh
     mindspore.ops.threshold
 
