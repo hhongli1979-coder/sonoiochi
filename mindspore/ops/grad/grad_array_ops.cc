@@ -1848,7 +1848,7 @@ REG_BPROP_BUILDER("TExt").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
     auto input_shape_is2 = [&dout](Emitter *e) -> NodePtrList { 
       ShapeVector shape = {-1};
       shape.insert(shape.begin(), x_shape[0]);
-      dout = ib->Reshape(dout, ib->Value(shape));
+      dout = e->Reshape(dout, e->Value(shape));
       return {e->Transpose(dout, {1, 0})}; 
     };
     auto input_shape_not2 = [&dout](Emitter *e) -> NodePtrList { return {dout}; };
