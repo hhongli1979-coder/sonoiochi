@@ -8,6 +8,6 @@ t_ext:
       dtype: tensor
   class:
     name: TExt
-  view: True
   dispatch:
     enable: True
+    Ascend: TExtAscend

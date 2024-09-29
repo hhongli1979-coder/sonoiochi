@@ -23,7 +23,7 @@
 namespace mindspore {
 namespace kernel {
 
-void TView::UpdateOutputTensorInfo(const std::vector<KernelTensor *> &inputs,
+void TExTExtView::UpdateOutputTensorInfo(const std::vector<KernelTensor *> &inputs,
                                            const std::vector<KernelTensor *> &outputs) {
   ops::OldTensorInfoPtr old_info = GetOldTensorInfo(inputs[kIndex0]);
   ShapeVector dims;
@@ -43,16 +43,16 @@ void TView::UpdateOutputTensorInfo(const std::vector<KernelTensor *> &inputs,
   GEN_EXECUTOR_FOR_VIEW(op_type_, inputs, outputs);
 }
 
-void TView::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
+void TExtView::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                      const std::vector<KernelTensor *> &outputs) {
   UpdateOutputTensorInfo(inputs, outputs);
 }
 
-bool TView::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
+bool TExtView::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                            const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   return true;
 }
 
-MS_ACLNN_KERNEL_FACTORY_REG(TView, TView);
+MS_ACLNN_KERNEL_FACTORY_REG(TExtView, TExtView);
 }  // namespace kernel
 }  // namespace mindspore
