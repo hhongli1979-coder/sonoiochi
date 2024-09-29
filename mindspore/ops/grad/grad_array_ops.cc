@@ -1858,6 +1858,7 @@ REG_BPROP_BUILDER("TExt").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
     return {dx};
   }
   if(ib->GetShape(x).size()==2){
+    std::cout<<"----------------------------------------ib->GetShape(x).size()==2!----------------------------------------"<<std::endl;
     return {ib->Transpose(dout, {1, 0})};
   }
   return {dout};
