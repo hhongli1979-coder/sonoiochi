@@ -55,7 +55,7 @@ class TensorFuncRegCppGenerator(BaseGenerator):
             '}\n'
         )
         self.dispatch_func = Template(
-            'return ToPython(Tensor${class_name}Register::GetOp()(args));'
+            'return ToPython(Tensor${class_name}Register::GetOp()(args_list));'
         )
 
     def generate(self, work_path, func_protos_data):
