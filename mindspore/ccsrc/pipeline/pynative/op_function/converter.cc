@@ -801,7 +801,7 @@ void FunctionParameter::set_default_str(const std::string &str) {
       MS_LOG(EXCEPTION) << "Not Implemented type.";
       break;
     default:
-      MS_LOG(EXCEPTION) << " Unknow type " << type_ << " when set default value.";
+      MS_LOG(EXCEPTION) << " Unknown type " << type_ << " when set default value.";
       break;
   }
 }
@@ -856,7 +856,7 @@ py::object FunctionParameter::get_default_value() {
       MS_LOG(EXCEPTION) << "Not Implemented yet.";
       break;
     default:
-      MS_LOG(EXCEPTION) << " Unknow type " << type_ << " when get default value.";
+      MS_LOG(EXCEPTION) << " Unknown type " << type_ << " when get default value.";
   }
   return py::none();
 }

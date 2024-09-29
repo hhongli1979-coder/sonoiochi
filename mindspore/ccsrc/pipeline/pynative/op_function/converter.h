@@ -73,7 +73,7 @@ struct FunctionParameter {
 struct FunctionSignature {
   explicit FunctionSignature(const std::string &fmt, int index);
   // bind with real args
-  bool parse(const py::list &args, const py::dict &kwargs, py::list &python_args);
+  bool parse(const py::list &args, const py::dict &kwargs, const py::list &python_args);
 
   std::string name_;
   std::vector<FunctionParameter> params_;
