@@ -1850,7 +1850,7 @@ REG_BPROP_BUILDER("TExt").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
     auto input_shape_is2 = [&dout](Emitter *e) -> NodePtrList { return {e->Transpose(dout, {1, 0})}; };
     auto input_shape_not2 = [&dout](Emitter *e) -> NodePtrList { return {dout}; };
     auto rank = ib->Emit("Rank", {x});
-    cout<<"-----------------------------------------------------"<<rank->Value()<<std::endl;
+    std::cout<<"-----------------------------------------------------rank: "<<rank->Value()<<"-----------------------------------------------------"<<std::endl;
     auto cond = ib->Emit("scalar_gt", {rank, ib->Value(static_cast<int64_t>(kDim1))});
     auto dx = ib->Conditional(cond, input_shape_is2, input_shape_not2);
     return {dx};
