@@ -1842,14 +1842,15 @@ REG_BPROP_BUILDER("TransposeExt").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib)
   return {dx, ib->OutZeros(dim0), ib->OutZeros(dim1)};
 });
 
-REG_BPROP_BUILDER("TExt").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("TExt").SetUnusedInputs({}).SetBody(BODYFUNC(ib) {
   auto dout = ib->GetInput(kIndex2);
   auto x = ib->GetInput(kIndex0);
+  auto out = ib->GetInput(kIndex1);
   auto x_shape = ib->GetShape(x);
   if(IsDynamicRank(x_shape)){
-    auto input_shape_is2 = [&dout, &x](Emitter *e) -> NodePtrList { 
-      dout = e->Reshape(dout, e->Shape(x));
-      return {e->Transpose(dout, {1, 0})}; 
+    auto input_shape_is2 = [&dout, &out](Emitter *e) -> NodePtrList { 
+      dout = e->Reshape(dout, e->Shape(out));
+      return {e->Transpose(dout, {1, 0})};
     };
     auto input_shape_not2 = [&dout](Emitter *e) -> NodePtrList { return {dout}; };
     auto rank = ib->Emit("Rank", {x});
