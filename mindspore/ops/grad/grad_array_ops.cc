@@ -1842,14 +1842,15 @@ REG_BPROP_BUILDER("TransposeExt").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib)
   return {dx, ib->OutZeros(dim0), ib->OutZeros(dim1)};
 });
 
-REG_BPROP_BUILDER("TExt").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("TExt").SetUnusedInputs({}).SetBody(BODYFUNC(ib) {
   auto dout = ib->GetInput(kIndex2);
   auto x = ib->GetInput(kIndex0);
   auto x_shape = ib->GetShape(x);
-  auto ranktest = ib->Emit("Rank", {x});
-  std::cout<<"----------------------------------------rank: "<<ranktest->Value()<<"----------------------------------------"<<std::endl;
+  auto out = ib->GetInput(kIndex1);
+  std::cout<<"----------------------------------------x: "<<x->Value()<<"----------------------------------------"<<std::endl;
+  std::cout<<"----------------------------------------out: "<<out->Value()<<"----------------------------------------"<<std::endl;
+  std::cout<<"----------------------------------------dout: "<<dout->Value()<<"----------------------------------------"<<std::endl;
   if(IsDynamicRank(x_shape)){
-    std::cout<<"----------------------------------------IsDynamicRank: true!----------------------------------------"<<std::endl;
     auto input_shape_is2 = [&dout](Emitter *e) -> NodePtrList { return {e->Transpose(dout, {1, 0})}; };
     auto input_shape_not2 = [&dout](Emitter *e) -> NodePtrList { return {dout}; };
     auto rank = ib->Emit("Rank", {x});
@@ -1858,7 +1859,6 @@ REG_BPROP_BUILDER("TExt").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
     return {dx};
   }
   if(ib->GetShape(x).size()==2){
-    std::cout<<"----------------------------------------ib->GetShape(x).size()==2!----------------------------------------"<<std::endl;
     return {ib->Transpose(dout, {1, 0})};
   }
   return {dout};
