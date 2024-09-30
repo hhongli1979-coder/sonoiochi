@@ -1,4 +1,4 @@
-#operator rand_like_ext
+#operator rand_ext
 rand_ext:
     args:
         shape:
