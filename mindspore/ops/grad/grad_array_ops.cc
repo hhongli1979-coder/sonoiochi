@@ -1858,7 +1858,7 @@ REG_BPROP_BUILDER("TExt").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
   //   return {ib->Transpose(dout, {1, 0})};
   // }
   // return {dout};
-  return { e->Emit("TExt", {dout}) }; 
+  return { ib->Emit("TExt", {dout}) }; 
 });
 
 REG_BPROP_BUILDER("Slice").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
