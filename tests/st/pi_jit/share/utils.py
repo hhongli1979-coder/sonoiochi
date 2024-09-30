@@ -112,7 +112,7 @@ def assert_executed_by_graph_mode(func, call_count: int = None, no_fallback = Tr
                 stub = i
                 break
         assert stub is not None
-        phase = get_code_extra(stub)['code']['phase']
+        phase = get_code_extra(stub)['code']['phase_']
         assert phase
 
     assert jcr is not None
