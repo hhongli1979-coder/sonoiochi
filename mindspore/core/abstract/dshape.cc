@@ -23,7 +23,8 @@
 namespace mindspore {
 namespace abstract {
 namespace {
-void ShapeVectorToStr(const std::vector<int64_t> &shp, std::ostringstream &buffer) {
+std::string ShapeVectorToStr(const std::vector<int64_t> &shp) {
+  std::ostringstream buffer;
   bool f_begin = true;
   buffer << "(";
   for (auto &x : shp) {
@@ -35,6 +36,7 @@ void ShapeVectorToStr(const std::vector<int64_t> &shp, std::ostringstream &buffe
     buffer << x;
   }
   buffer << ")";
+  return buffer.str();
 }
 }  // namespace
 
@@ -56,11 +58,9 @@ bool BaseShape::operator!=(const BaseShape &other) const { return !(*this == oth
 
 std::string TensorShape::ToString() const {
   std::ostringstream buffer;
-  ShapeVectorToStr(shape_, buffer);
+  buffer << ShapeVectorToStr(shape_);
   return buffer.str();
 }
-
-void TensorShape::ToStringWithBuffer(std::ostringstream &buffer) const { ShapeVectorToStr(shape_, buffer); }
 
 std::string TensorShape::DumpText() const {
   std::ostringstream buffer;
@@ -156,19 +156,6 @@ std::string SequenceShape::ToString() const {
     buffer << p_shp->ToString();
   }
   return buffer.str();
-}
-
-void SequenceShape::ToStringWithBuffer(std::ostringstream &buffer) const {
-  bool f_begin = true;
-  for (const auto &p_shp : p_shapes_) {
-    if (!f_begin) {
-      buffer << ", ";
-    } else {
-      f_begin = false;
-    }
-    MS_EXCEPTION_IF_NULL(p_shp);
-    p_shp->ToStringWithBuffer(buffer);
-  }
 }
 
 BaseShapePtrList SequenceShape::ElementsClone() const {
