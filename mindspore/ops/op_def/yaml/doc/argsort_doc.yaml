@@ -1,9 +1,9 @@
 argsort:
-    warning:
-        This is an experimental interface and may be modified or removed in the future.
-
     description: |
         Sorts the input tensor along the given dimension in specified order and return the sorted indices.
+
+        .. warning::
+                This is an experimental optimizer API that is subject to change.
 
         Args:
             input(Tensor): The input tensor to sort.
