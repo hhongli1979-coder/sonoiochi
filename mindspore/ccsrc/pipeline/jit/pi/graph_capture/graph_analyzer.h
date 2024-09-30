@@ -130,7 +130,7 @@ class GraphAnalyzer {
   virtual void CollectCapturedInputs();
   virtual void CollectCapturedAndInterpret();
   virtual void CollectGraphInputs();
-  bool ProduceInterpretValue(ValueNode *v);
+  virtual bool ProduceInterpretValue(ValueNode *v);
 
   bool need_interpret_;
   Graph *graph_;
@@ -164,6 +164,7 @@ class MindGraphAnalyzer : public GraphAnalyzer {
   bool ReconstructGraphOutput(ValueNode *node);
   bool SkipGraphOutput(ValueNode *node) const;
   void UpdateUseDefNode();
+  bool ProduceInterpretValue(ValueNode *v) override;
   GraphBuilderPtr graph_builder_ = nullptr;
 
  private:

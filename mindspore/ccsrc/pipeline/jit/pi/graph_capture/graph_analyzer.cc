@@ -1102,7 +1102,9 @@ void MindGraphAnalyzer::CollectCapturedAndInterpret() {
 
   GetCaptureInfo().interpret_.inputs = graph_->GetFrame(0).GetLocals();
   GetCaptureInfo().interpret_.outputs = graph_->CollectAliveNode(graph_->GetStopTraceBci(), &alive_locals_);
-  GetCaptureInfo().interpret_.operations = graph_->prepare().operations_;
+  auto &pre = GetCaptureInfo().interpret_.operations;
+  auto &param_pre = graph_->prepare().operations_;
+  pre.insert(pre.begin(), param_pre.begin(), param_pre.end());
 
   // remove side-effect node
   auto is_remove = [this](ValueNode *node) {
@@ -1263,11 +1265,16 @@ bool MindGraphAnalyzer::ReconstructGraphOutput(ValueNode *node) {
     MS_EXCEPTION_IF_NULL(fg_builder->ReadLocalVariable(abs));
     if (fg_builder->AddOutput(abs, true)) {
       GetCaptureInfo().captured_.outputs.push_back(out);
+      MS_LOG(INFO) << "Add graph output : " << out->ToString();
       continue;
     }
-    MS_LOG(ERROR) << "unsupported return root type, check node reconstruct:" << std::endl
-                  << "try return [" << out->ToString() << "] -> [" << abs->abstract()->ToString() << "]" << std::endl
-                  << "alive node is [" << node->ToString();
+    MS_LOG(INFO) << "unsupported return root type:" << std::endl
+                 << "try return [" << out->ToString() << "] -> [" << abs->abstract()->ToString() << "]" << std::endl
+                 << "alive node is [" << node->ToString();
+    if (ProduceInterpretValue(out)) {
+      continue;
+    }
+    MS_LOG(ERROR) << "can't return by graph and reconstruct by python. the value is [" << node->ToString();
     return false;
   }
   MS_EXCEPTION_IF_CHECK_FAIL(builder.operations().back()->GetVobj() == node->GetVobj(),
@@ -1280,6 +1287,76 @@ bool MindGraphAnalyzer::ReconstructGraphOutput(ValueNode *node) {
   auto &graph_opers = GetCaptureInfo().captured_.operations;
   fix_outputs.insert(fix_outputs.end(), builder.operations().begin(), builder.operations().end());
   graph_opers.insert(graph_opers.end(), unpack.begin(), unpack.end());
+  return true;
+}
+
+class ProduceInterpretValueHelper {
+ public:
+  static constexpr auto data_type = {
+    AObject::kTypeTensor,
+    AObject::kTypeInt,
+    AObject::kTypeFloat,
+    AObject::kTypeStubTensor,
+  };
+  static constexpr auto interpret_op = {
+    MAKE_FUNCTION,            /* builtin type creations */
+    CONTAINS_OP,   IS_OP,     /* 'in', 'not in', 'is', 'not is' syntax, assume it's no side-effect */
+    BINARY_SUBSCR, LOAD_ATTR, /* item and attribute access, assume it's no side-effect */
+    LOAD_CLOSURE,  LOAD_DEREF, LOAD_GLOBAL,
+  };
+
+  bool IsInterpretValue(ValueNode *node) {
+    auto is_interpret_type = [](AObject::Type type) {
+      return data_type.end() == std::find(data_type.begin(), data_type.end(), type);
+    };
+    auto is_interpret_op = [](const Opcode &op) {
+      return op.IsBuildOp() || interpret_op.end() != std::find(interpret_op.begin(), interpret_op.end(), op);
+    };
+    Opcode op(node->GetOpcode());
+    if (op.IsUnaryMath()) {
+      AObject::Type type = node->input(0)->GetVobj() ? node->input(0)->GetVobj()->GetType() : AObject::kTypeAnyValue;
+      return is_interpret_type(type);
+    } else if (op.IsBinaryMath()) {
+      AObject::Type type = node->input(0)->GetVobj() ? node->input(0)->GetVobj()->GetType() : AObject::kTypeAnyValue;
+      AObject::Type r_type = node->input(1)->GetVobj() ? node->input(1)->GetVobj()->GetType() : AObject::kTypeAnyValue;
+      return is_interpret_type(type) || is_interpret_type(r_type);
+    } else if (op.IsCall()) {
+      // only accept type call
+      PyObject *ptr = node->input(0)->GetVobj() ? node->input(0)->GetVobj()->GetPyObject().ptr() : nullptr;
+      return ptr != nullptr && PyType_Check(ptr);
+    }
+    return is_interpret_op(op);
+  }
+
+  bool operator()(ValueNode *node) {
+    if (IsNonLocalValue(node) || find_cache_.find(node) != find_cache_.end()) {
+      return true;
+    }
+    if (!IsInterpretValue(node)) {
+      return false;
+    }
+    if (!std::all_of(node->getInputs().begin(), node->getInputs().end(), *this)) {
+      return false;
+    }
+    res_.push_back(node);
+    find_cache_.insert(node);
+    return true;
+  }
+
+  std::vector<ValueNode *> res_;
+  std::set<ValueNode *> find_cache_;
+};
+
+bool MindGraphAnalyzer::ProduceInterpretValue(ValueNode *node) {
+  const auto &locals = GetCaptureInfo().interpret_.values;
+  ProduceInterpretValueHelper producer;
+  producer.find_cache_ = {locals.begin(), locals.end()};
+  if (!producer.operator()(node)) {
+    return false;
+  }
+  for (const auto &i : producer.res_) {
+    AddToEscaped(i);
+  }
   return true;
 }
 
