@@ -94,6 +94,10 @@ void DvmKernelMod::CodeGen(const std::vector<ShapeVector> &inputs_shape,
     workspace_size_list_ = {workspace_size};
   }
   if (dump_kernel_) {
+    dump_buf_ << "[inputs shape list] " << op_name_ << " " << op_fullname_ << "\n";
+    dump_buf_ << ShapesStr(inputs_shape) << "\n";
+    dump_buf_ << "[outputs shape list] " << op_name_ << " " << op_fullname_ << "\n";
+    dump_buf_ << ShapesStr(outputs_shape) << "\n";
     dump_buf_ << "[dvm kernel] " << op_name_ << " " << op_fullname_ << "\n";
     dump_buf_ << kernel_.Dump() << "\n";
     dump_buf_ << kernel_.Das() << "\n";
