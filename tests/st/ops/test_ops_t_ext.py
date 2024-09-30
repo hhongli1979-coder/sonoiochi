@@ -16,8 +16,6 @@ import pytest
 import numpy as np
 import mindspore as ms
 from mindspore import ops
-from mindspore import context, Tensor
-
 from tests.st.utils import test_utils
 from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
 from tests.mark_utils import arg_mark
@@ -79,7 +77,7 @@ def test_ops_t_ext_normal1(mode):
     ms.context.set_context(mode=mode)
     if mode == ms.GRAPH_MODE:
         ms.context.set_context(jit_level='O0')
-    x = generate_random_input((6, ), np.float32)
+    x = generate_random_input((6,), np.float32)
     output = t_ext_forward_func(ms.Tensor(x))
     expect = generate_expect_forward_output(x)
     np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
@@ -97,7 +95,7 @@ def test_ops_t_ext_dynamic_shape0():
     Description: test function t with dynamic shape and dynamic rank.
     Expectation: return the correct value.
     """
-    x = generate_random_input((2, ), np.float32)
+    x = generate_random_input((2,), np.float32)
     y = generate_random_input((5, 6), np.float32)
 
     TEST_OP(t_ext_forward_func, [[ms.Tensor(x)], [ms.Tensor(y)]], 't_ext', disable_mode=["GRAPH_MODE"])
@@ -112,6 +110,6 @@ def test_ops_t_ext_dynamic_shape1():
     Expectation: return the correct value.
     """
     x = generate_random_input((2, 3), np.float32)
-    y = generate_random_input((8, ), np.float32)
+    y = generate_random_input((8,), np.float32)
 
     TEST_OP(t_ext_forward_func, [[ms.Tensor(x)], [ms.Tensor(y)]], 't_ext', disable_mode=["GRAPH_MODE"])
