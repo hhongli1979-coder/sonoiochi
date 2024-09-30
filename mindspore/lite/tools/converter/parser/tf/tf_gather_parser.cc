@@ -31,7 +31,7 @@ PrimitiveCPtr TFGatherParser::Parse(const tensorflow::NodeDef &tf_op,
   MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
   auto prim_c = prim->GetPrim();
   MS_CHECK_TRUE_RET(prim_c != nullptr, nullptr);
-  int batchDims = 0;
+  int64_t batchDims = 0;
   tensorflow::AttrValue attr_value;
   if (TensorFlowUtils::FindAttrValue(tf_op, "batch_dims", &attr_value)) {
     batchDims = attr_value.i();
@@ -74,7 +74,7 @@ PrimitiveCPtr TFGatherParser::Parse(const tensorflow::NodeDef &tf_op,
     axis = batchDims;
   }
   (void)prim_c->AddAttr("axis", MakeValue(axis));
-
+  (void)prim_c->AddAttr("batch_dims", MakeValue(batchDims));
   *output_size = 1;
   if (AddOpInput(tf_op, 0, inputs) != RET_OK || AddOpInput(tf_op, 1, inputs) != RET_OK) {
     MS_LOG(ERROR) << "add op input failed";
