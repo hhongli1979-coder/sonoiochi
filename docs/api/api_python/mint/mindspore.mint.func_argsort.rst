@@ -2,11 +2,11 @@ mindspore.mint.argsort
 ======================
 
 .. py:function:: mindspore.mint.argsort(input, dim=-1, descending=False)
-    
-    .. warning::
-        这是一个实验性API，后续可能修改或删除
 
     按指定顺序对输入Tensor沿给定维度进行排序，并返回排序后的索引。
+
+    .. warning::
+        这是一个实验性API，后续可能修改或删除
 
     参数：
         - **input** (Tensor) - 待排序的输入Tensor。
@@ -15,3 +15,4 @@ mindspore.mint.argsort
 
     返回：
         Tensor，排序后输入Tensor的索引。数据类型为int64。
+
