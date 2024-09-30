@@ -15,7 +15,6 @@
 import pytest
 import numpy as np
 import mindspore as ms
-from mindspore import ops
 from tests.st.utils import test_utils
 from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
 from tests.mark_utils import arg_mark
@@ -35,12 +34,12 @@ def generate_expect_backward_output(x):
 
 @test_utils.run_with_cell
 def t_ext_forward_func(x):
-    return ops.t_ext(x)
+    return ms.ops.t_ext(x)
 
 
 @test_utils.run_with_cell
 def t_ext_backward_func(x):
-    return ops.grad(t_ext_forward_func, (0))(x)
+    return ms.ops.grad(t_ext_forward_func, (0))(x)
 
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0',
