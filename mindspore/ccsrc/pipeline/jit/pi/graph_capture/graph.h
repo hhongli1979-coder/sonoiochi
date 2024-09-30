@@ -258,11 +258,16 @@ class NodeRebuilder {
   }
   void Callback(ValueNode *node, bool is_unpack) { callback_ != nullptr ? callback_(node, is_unpack) : (void)0; }
   ValueNode *Build(ValueNode *node, int depth);
+  ValueNode *BuildAttr(ValueNode *node, int depth);
+  ValueNode *BuildConst(ValueNode *node);
 
   Graph *graph_;
   std::vector<ValueNode *> inputs_;
   std::vector<ValueNode *> operations_;
   std::map<ValueNode *, ValueNode *> *cache_;
+  // map object and a instruction, these instruction will got same object
+  // not implement
+  // std::map<AObject *, ValueNode *> object_equality_map_;
   CallbackFunc callback_;
 };
 

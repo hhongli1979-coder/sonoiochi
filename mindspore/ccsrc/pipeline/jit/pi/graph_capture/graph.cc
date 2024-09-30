@@ -796,12 +796,30 @@ std::string FrameStates::ToString() const {
   return s.str();
 }
 
-ValueNode *NodeRebuilder::Build(ValueNode *node, int depth) {
-  auto cached = GetCached(node);
-  if (cached != nullptr) {
-    inputs_.push_back(node);
-    return cached;
+ValueNode *NodeRebuilder::BuildAttr(ValueNode *node, int depth) {
+  auto new_node = this->Build(node->input(0), depth + 1);
+  if (new_node == nullptr) {
+    return nullptr;
   }
+  auto new_attr = graph_->NewValueNode(node->GetVobj(), LOAD_ATTR, 0, {new_node}, node->GetName());
+  Callback(new_attr, false);
+  operations_.push_back(new_attr);
+  return new_attr;
+}
+
+ValueNode *NodeRebuilder::BuildConst(ValueNode *node) {
+  PyObject *obj = node->GetVobj()->GetPyObject().ptr();
+  bool is_const = node->IsConstantValue() && CheckConstPyObject(obj);
+  if (obj != Py_None && obj != Py_Ellipsis && !is_const) {
+    return nullptr;
+  }
+  auto new_cnst = graph_->NewValueNode(node->GetVobj(), LOAD_CONST, 0);
+  Callback(new_cnst, false);
+  operations_.push_back(new_cnst);
+  return new_cnst;
+}
+
+ValueNode *NodeRebuilder::Build(ValueNode *node, int depth) {
   constexpr auto kLimit = 100;
   if (depth >= kLimit) {
     MS_LOG(INFO) << "trace too deep, can't rebuild the node";
@@ -810,6 +828,20 @@ ValueNode *NodeRebuilder::Build(ValueNode *node, int depth) {
   if (node->GetVobj() == nullptr) {
     return nullptr;
   }
+  auto new_node = GetCached(node);
+  if (new_node != nullptr) {
+    (depth == 0 ? operations_ : inputs_).push_back(node);
+    return new_node;
+  }
+  new_node = BuildConst(node);
+  if (new_node != nullptr) {
+    return new_node;
+  }
+  int opcode = node->GetOpcode();
+  if (opcode == LOAD_ATTR) {
+    return BuildAttr(node, depth);
+  }
+
   std::vector<ValueNode *> elements;
   auto unpack_helper = [this, &depth, &elements](ValueNode *node) {
     Callback(node, true);
@@ -817,8 +849,6 @@ ValueNode *NodeRebuilder::Build(ValueNode *node, int depth) {
     elements.push_back(node);
     return node != nullptr;
   };
-
-  int opcode = node->GetOpcode();
   AObject::Type type = node->GetVobj()->GetType();
   if (type == AObject::kTypeDict) {
     auto map = static_cast<AbstractDict *>(node->GetVobj());
@@ -863,23 +893,6 @@ ValueNode *NodeRebuilder::Build(ValueNode *node, int depth) {
     Callback(new_list, false);
     operations_.push_back(new_list);
     return new_list;
-  }
-  PyObject *obj = node->GetVobj()->GetPyObject().ptr();
-  if (obj == Py_None || obj == Py_Ellipsis || (node->IsConstantValue() && CheckConstPyObject(obj))) {
-    auto new_cnst = graph_->NewValueNode(node->GetVobj(), LOAD_CONST, 0);
-    Callback(new_cnst, false);
-    operations_.push_back(new_cnst);
-    return new_cnst;
-  }
-  if (opcode == LOAD_ATTR) {
-    auto new_node = this->Build(node->input(0), depth + 1);
-    if (new_node == nullptr) {
-      return nullptr;
-    }
-    auto new_attr = graph_->NewValueNode(node->GetVobj(), LOAD_ATTR, 0, {new_node}, node->GetName());
-    Callback(new_attr, false);
-    operations_.push_back(new_attr);
-    return new_attr;
   }
   inputs_.push_back(node);
   return node;

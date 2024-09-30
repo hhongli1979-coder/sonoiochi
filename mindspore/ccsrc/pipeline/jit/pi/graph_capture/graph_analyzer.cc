@@ -1209,27 +1209,27 @@ static bool IsNotNeedRebuild(AObject *obj_info) {
     return false;
   }
   // if it's Parameter, maybe a attribute, try to rebuild
-  auto is_parameter = [](const py::handle &op) {
+  auto is_common_tensor = [](AObject *elem) {
+    if (elem == nullptr || elem->GetType() != AObject::kTypeTensor) {
+      return false;
+    }
+    const auto &op = elem->GetPyObject();
     if (op.ptr() == nullptr) {
       return false;
     }
     constexpr const char name[] = "Parameter";
     constexpr auto name_len = sizeof(name) - 1;
     std::string type = Py_TYPE(op.ptr())->tp_name;
-    return type.size() >= name_len && 0 == type.compare(type.size() - name_len, name_len, name);
+    return type.size() < name_len || 0 != type.compare(type.size() - name_len, name_len, name);
   };
-  if (obj_info->GetType() == AObject::kTypeTensor) {
-    return !is_parameter(obj_info->GetPyObject());
+  if (is_common_tensor(obj_info)) {
+    return true;
   }
-  if (obj_info->GetType() != AObject::kTypeTuple) {
-    return false;
+  if (obj_info->GetType() == AObject::kTypeTuple) {
+    const auto &items = static_cast<AbstractTuple *>(obj_info)->items();
+    return std::all_of(items.begin(), items.end(), is_common_tensor);
   }
-  for (const auto &elem : static_cast<AbstractTuple *>(obj_info)->items()) {
-    if (elem == nullptr || elem->GetType() != AObject::kTypeTensor || is_parameter(obj_info->GetPyObject())) {
-      return false;
-    }
-  }
-  return true;
+  return false;
 }
 
 bool MindGraphAnalyzer::ReconstructGraphOutput(ValueNode *node) {
