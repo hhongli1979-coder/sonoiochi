@@ -25,11 +25,11 @@
 #include "ops/ops_func_impl/simple_infer.h"
 
 namespace mindspore::ops {
-BaseShapePtr TExtFuncImpl::InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
+BaseShapePtr TExtFuncImpl::InferShape(const PrimitivePtr &primitive,
+                                      const std::vector<AbstractBasePtr> &input_args) const {
   MS_EXCEPTION_IF_NULL(input_args[kIndex0]);
   auto x_shape = input_args[kInputIndex0]->GetShape()->GetShapeVector();
   ShapeVector out_shape;
-  
   // support dynamic rank
   if (IsDynamicRank(x_shape)) {
     return std::make_shared<abstract::Shape>(ShapeVector({abstract::Shape::kShapeRankAny}));
@@ -48,16 +48,18 @@ BaseShapePtr TExtFuncImpl::InferShape(const PrimitivePtr &primitive, const std::
   return std::make_shared<abstract::TensorShape>(out_shape);
 }
 
-TypePtr TExtFuncImpl::InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
+TypePtr TExtFuncImpl::InferType(const PrimitivePtr &primitive,
+                                const std::vector<AbstractBasePtr> &input_args) const {
   MS_EXCEPTION_IF_NULL(input_args[kIndex0]);
   auto input_type = input_args[kIndex0]->GetType();
   return input_type->Clone();
 }
 
-int32_t TExtFuncImpl::CheckValidation(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
+int32_t TExtFuncImpl::CheckValidation(const PrimitivePtr &primitive,
+                                      const std::vector<AbstractBasePtr> &input_args) const {
   MS_EXCEPTION_IF_NULL(input_args[kInputIndex0]);
   auto dims = input_args[kIndex0]->GetShape()->GetShapeVector().size();
-  MS_CHECK_VALUE(dims >= 0 && dims <=2, 
+  MS_CHECK_VALUE(dims >= 0 && dims <=2,
                   "For 't', the input dims must be in range [0, 2], but got " + std::to_string(dims));
   return OP_CHECK_SUCCESS;
 }
@@ -66,7 +68,6 @@ ShapeArray TExtFuncImpl::InferShape(const PrimitivePtr &primitive, const ValuePt
   MS_EXCEPTION_IF_NULL(input_values[kIndex0]);
   const auto &x_tensor = input_values[kIndex0]->cast<tensor::BaseTensorPtr>();
   auto x_shape = x_tensor->shape();
-  
   // support dynamic rank
   if (IsDynamicRank(x_shape)) {
     return {ShapeVector({abstract::Shape::kShapeRankAny})};
@@ -80,7 +81,7 @@ ShapeArray TExtFuncImpl::InferShape(const PrimitivePtr &primitive, const ValuePt
     return {shape_out};
   }
   auto x_rank = x_shape.size();
-  MS_CHECK_VALUE(x_rank >= 0 && x_rank <=2, 
+  MS_CHECK_VALUE(x_rank >= 0 && x_rank <=2,
                   "For 't', the input dims must be in range [0, 2], but got " + std::to_string(x_rank));
   ShapeVector out_shape;
   out_shape.resize(x_rank);

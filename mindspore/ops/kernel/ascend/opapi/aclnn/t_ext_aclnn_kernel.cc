@@ -32,7 +32,7 @@ void TExtAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
   dims_ = std::vector<int64_t>{};
   if (rank == 2) {
     dims_ = {1, 0};
-  } else if (rank == 1){
+  } else if (rank == 1) {
     dims_ = {0};
   }
   GetWorkspaceForResize(inputs[kIndex0], dims_, outputs[kIndex0]);

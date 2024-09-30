@@ -33,7 +33,7 @@ void TExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPt
   auto device_context = op->device_context();
   auto input_rank = input_tensor->shape().size();
 
-  if(input_rank == kDim2){
+  if (input_rank == kDim2) {
     const auto &device_name = device_context->device_context_key_.device_name_;
     auto transpose_op = CREATE_PYBOOST_OP(Transpose, device_name);
     std::vector<ValuePtr> perm(input_rank);
@@ -41,8 +41,7 @@ void TExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPt
     perm[0] = MakeValue(static_cast<int64_t>(1));
     auto output_tensor = transpose_op->Call(input_tensor, std::make_shared<ValueTuple>(perm));
     op->set_outputs({output_tensor});
-  }
-  else{
+  } else {
     auto copy_op = CREATE_PYBOOST_OP(Copy, kAscendDevice);
     copy_op->set_stream_id(op->stream_id());
     copy_op->Call(input_tensor);
