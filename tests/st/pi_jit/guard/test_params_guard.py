@@ -61,6 +61,60 @@ def test_guard_for_int_param():
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_guard_for_list_length():
+    """
+    Feature: Test guard for list param.
+    Description: Modify the list length.
+    Expectation: Should recompile.
+    """
+
+    @jit(mode='PIJit', jit_config=jit_cfg)
+    def fn(x: Tensor, lst: list):
+        return ops.add(x, lst[0])
+
+    x = Tensor([1, 2, 3, 4], dtype=ms.float32)
+
+    for i in range(1, 5):
+        o = fn(x, [1] * i)
+        match_array(x + 1, o)
+        assert_executed_by_graph_mode(fn, call_count=1)
+
+    for i in range(1, 5):
+        o = fn(x, [1] * i)
+        match_array(x + 1, o)
+        assert_executed_by_graph_mode(fn, call_count=2)
+
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_guard_for_list_element_type():
+    """
+    Feature: Test guard for list param.
+    Description: Modify the list length.
+    Expectation: Should recompile.
+    """
+
+    @jit(mode='PIJit', jit_config=jit_cfg)
+    def fn(x: Tensor, lst: list):
+        return ops.add(x, lst[0])
+
+    x = Tensor([1, 2, 3, 4], dtype=ms.float32)
+
+    for i in range(3):
+        lst = [1, 2, 3]
+        lst[i] = float(lst[i])
+        o = fn(x, lst)
+        match_array(x + 1, o)
+        assert_executed_by_graph_mode(fn, call_count=1)
+
+    for i in range(3):
+        lst = [1, 2, 3]
+        lst[i] = float(lst[i])
+        o = fn(x, lst)
+        match_array(x + 1, o)
+        assert_executed_by_graph_mode(fn, call_count=2)
+
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_guard_for_list_param():
     """
     Feature: Test guard for int param.
