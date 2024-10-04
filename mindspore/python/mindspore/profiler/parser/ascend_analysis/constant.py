@@ -24,7 +24,11 @@ class Constant:
     END_FLOW = "f"
     META_EVENT = 'M'
     COMPLETE_EVENT = 'X'
+    INSTANT_EVENT = 'i'
+    COUNTER_EVENT = 'C'
     FLOW_OP = "flow"
+    MINDSPORE_NPU_FLOW_CAT = "async_npu"
+    MINDSPORE_SELF_FLOW_CAT = "async_mindspore"
     INVALID_FLOW_ID = 18446744073709551615
     DEFAULT_PROCESS_NUMBER = os.cpu_count() // 2
 
@@ -37,8 +41,8 @@ class Constant:
     NS_TO_US = 1e-3
 
     # field name
-    SEQUENCE_UNMBER = "Sequence number"
-    FORWORD_THREAD_ID = "Fwd thread id"
+    SEQUENCE_NUMBER = "Sequence number"
+    FORWARD_THREAD_ID = "Fwd thread id"
     OP_NAME = "op_name"
     INPUT_SHAPES = "Input Dims"
     INPUT_DTYPES = "Input type"
@@ -59,6 +63,15 @@ class Constant:
     FRAMEWORK_DIR = "FRAMEWORK"
     PROFILER_DIR = "profiler"
     TOP_SCOPE_NAMES = ('Default', 'Gradients', 'recompute_Default')
+
+    # the index of timeline pid
+    MINDSPORE_PID = 1
+    CPU_OP_PID = 2
+    SCOPE_LAYER_PID = 3
+    # the index of timeline sort idx
+    MINDSPORE_SORT_IDX = 1
+    CPU_OP_SORT_IDX = 2
+    SCOPE_LAYER_SORT_IDX = 12
 
     # the index of modules of timeline
     MINDSPORE = 1

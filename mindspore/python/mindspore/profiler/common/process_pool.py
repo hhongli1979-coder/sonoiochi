@@ -16,6 +16,8 @@
 import atexit
 from typing import List
 from multiprocessing import Process
+import multiprocessing
+from multiprocessing import Pool
 
 from mindspore.profiler.common.singleton import Singleton
 
@@ -28,9 +30,9 @@ class MultiProcessPool:
         self.porcess_list: List[Process] = []
         atexit.register(self.wait_all_job_finished)
 
-    def add_async_job(self, func):
+    def add_async_job(self, func, *args, **kwargs):
         """Add job and run in subprocess"""
-        process = Process(target=func)
+        process = Process(target=func, args=args, kwargs=kwargs)
         process.start()
         self.porcess_list.append(process)
 
@@ -39,3 +41,24 @@ class MultiProcessPool:
         for process in self.porcess_list:
             process.join()
         self.porcess_list = []
+
+
+class ProfProcessPool:
+    def __init__(self, processes=None, start_method='fork', daemon=False):
+        self.processes = processes
+        self.start_method = start_method
+        self.daemon = daemon
+        self.pool = None
+
+    def __enter__(self):
+        multiprocessing.set_start_method(self.start_method, force=True)
+        self.pool = Pool(processes=self.processes)
+        if self.daemon:
+            for process in self.pool._pool:
+                process.daemon = True
+        return self.pool
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        if self.pool:
+            self.pool.close()
+            self.pool.join()

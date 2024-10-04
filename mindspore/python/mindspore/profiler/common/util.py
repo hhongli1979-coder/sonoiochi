@@ -18,13 +18,54 @@ Profiler util.
 This module provides the utils.
 """
 import os
-
-# one sys count takes 10 ns, 1 ms has 100000 system count
 import re
 import shutil
 import stat
+import inspect
+import functools
+from typing import Any, Callable, Type, Tuple, Union
 
 from mindspore import log as logger
+
+
+def no_exception_func(
+    default_ret: Any = None,
+    exception_types: Union[Type[Exception], Tuple[Type[Exception], ...]] = Exception,
+    custom_handler: Callable[[Exception], Any] = None
+) -> Callable[[Callable], Callable]:
+    """
+    A decorator that catches specified exceptions and handles them gracefully.
+
+    Args:
+        default_ret (Any, optional): The default return value if an exception occurs. Defaults to None.
+        exception_types (Union[Type[Exception], Tuple[Type[Exception], ...]], optional): 
+            The type(s) of exceptions to catch. Defaults to Exception.
+        custom_handler (Callable[[Exception], Any], optional): 
+            A custom function to handle the caught exception. Defaults to None.
+
+    Returns:
+        Callable[[Callable], Callable]: A decorator function.
+
+    Example:
+        @no_exception_func(default_ret=0, exception_types=(ValueError, TypeError))
+        def divide(a, b):
+            return a / b
+    """
+    def decorator(func: Callable) -> Callable:
+        @functools.wraps(func)
+        def wrapper(*args: Any, **kwargs: Any) -> Any:
+            try:
+                return func(*args, **kwargs)
+            except exception_types as ex:
+                if custom_handler:
+                    return custom_handler(ex)
+                
+                file_name = inspect.getfile(func)
+                line_number = inspect.getsourcelines(func)[1]
+                logger.error(f"Call [{func.__name__}] failed at {file_name}:{line_number}. Exception: {str(ex)}")
+                return default_ret
+        return wrapper
+    return decorator
 
 
 def to_int(param, param_name):

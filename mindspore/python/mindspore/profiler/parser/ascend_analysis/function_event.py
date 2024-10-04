@@ -168,8 +168,8 @@ class MindSporeOpEvent(BaseEvent):
     def _get_args(self, fix_size_data) -> Dict:
         """Get the rest information saved in args"""
         args = {
-            Constant.SEQUENCE_UNMBER: int(fix_size_data[MindSporeOpEnum.SEQUENCE_UNMBER.value]),
-            Constant.FORWORD_THREAD_ID: int(fix_size_data[MindSporeOpEnum.FORWORD_THREAD_ID.value])}
+            Constant.SEQUENCE_NUMBER: int(fix_size_data[MindSporeOpEnum.SEQUENCE_UNMBER.value]),
+            Constant.FORWARD_THREAD_ID: int(fix_size_data[MindSporeOpEnum.FORWORD_THREAD_ID.value])}
         for type_name, type_id in self._tlv_type_dict.items():
             if type_name == Constant.OP_NAME or type_id not in self._orig_data.keys():
                 continue

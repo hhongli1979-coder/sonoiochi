@@ -13,10 +13,60 @@
 # limitations under the License.
 # ============================================================================
 """Profiling api file."""
+import os
+from mindspore import log as logger
+from mindspore.common.api import _pynative_executor
 from mindspore.profiler.common.registry import PROFILERS
 from mindspore.profiler.common.constant import DeviceTarget
-from mindspore.profiler.common.constant import ProfilerLevel
-from mindspore.profiler.platform_profiler.prof_context import ProfContext
+from mindspore.profiler.platform.base_profiler import BaseProfiler
+from mindspore.profiler.common.profiler_context import ProfilerContext
+from mindspore.profiler.common.util import no_exception_func
+from mindspore._checkparam import args_type_check
+from mindspore.profiler.common.path_manager import PathManager
+from mindspore.profiler.common.process_pool import ProfProcessPool
+from mindspore.profiler.profiler_interface import ProfilerInterface
+
+
+class RefactorProfiler:
+    def __init__(self, **kwargs) -> None:
+        self._prof_context: ProfilerContext = ProfilerContext(**kwargs)
+        self._has_started: bool = False
+        ProfilerInterface.init()
+        if self._prof_context.start_profile:
+            self.start()
+    
+    def start(self) -> None:
+        if not self._has_started:
+            self._has_started = True
+        else:
+            logger.error("The profiler has already started. Do not turn on again in the open state.")
+            return
+        ProfilerInterface.init()
+        ProfilerInterface.start()
+        
+    def stop(self) -> None:
+        if self._has_started:
+            self._has_started = False
+        else:
+            logger.error("The profiler has not started. Do not turn off again in the closed state.")
+            return
+        ProfilerInterface.stop()
+        
+    def analyse(self) -> None:
+        ProfilerInterface.analyse()
+        ProfilerInterface.finalize()
+
+    def step(self) -> None:
+        pass
+
+    def __enter__(self) -> None:
+        pass
+    
+    def __exit__(self, exc_type, exc_value, traceback) -> None:
+        pass 
+
+    def __del__(self):
+        pass
 
 
 class NewProfiler:
@@ -24,62 +74,24 @@ class NewProfiler:
     Refactor profiler
     """
 
-    def __init__(
-            self,
-            output_path: str = "./data",
-            profiler_level: ProfilerLevel = None,
-            op_time: bool = True,
-            profile_communication: bool = False,
-            profile_memory: bool = False,
-            parallel_strategy: bool = False,
-            start_profile: bool = True,
-            aicore_metrics: int = 0,
-            l2_cache: bool = False,
-            hbm_ddr: bool = False,
-            pcie: bool = False,
-            sync_enable: bool = True,
-            data_process: bool = False,
-            timeline_limit: int = 500,
-            profile_framework: str = None,
-            with_stack: bool = False,
-            data_simplification: bool = True,
-            **kwargs) -> None:
+    def __init__(self, **kwargs) -> None:
+        self._prof_context: ProfilerContext = ProfilerContext(**kwargs)
+        self._has_started: bool = False
+        # initialize cpu profiler
+        self._cpu_profiler: BaseProfiler = PROFILERS.modules.get(
+            DeviceTarget.CPU.value
+        )()
 
-        self._prof_context = ProfContext(
-            output_path=output_path,
-            profiler_level=profiler_level,
-            op_time=op_time,
-            profile_communication=profile_communication,
-            profile_memory=profile_memory,
-            parallel_strategy=parallel_strategy,
-            start_profile=start_profile,
-            aicore_metrics=aicore_metrics,
-            l2_cache=l2_cache,
-            hbm_ddr=hbm_ddr,
-            pcie=pcie,
-            sync_enable=sync_enable,
-            data_process=data_process,
-            timeline_limit=timeline_limit,
-            profile_framework=profile_framework,
-            with_stack=with_stack,
-            data_simplification=data_simplification
-        )
+        # initialize device profiler according to device target
+        self._device_profiler: BaseProfiler = None
+        if self._prof_context.device_target != DeviceTarget.CPU.value:
+            self._device_profiler = PROFILERS.modules.get(
+                self._prof_context.device_target
+            )()
 
-        self._has_started = False
-
-        self._cpu_profiler = PROFILERS.get_modules().get(DeviceTarget.CPU.value)(
-            op_time=self._prof_context.op_time,
-            with_stack=self._prof_context.with_stack,
-            data_process=self._prof_context.data_process,
-            output_path=self._prof_context.output_path,
-            profile_memory=self._prof_context.profile_memory,
-            profile_framework=self._prof_context.profile_framework
-        )
-
-        self._device_target = self._prof_context.device_target
-        self._device_profiler = PROFILERS.get_modules().get(self._device_target)(
-            self._prof_context.get_args()
-        )
+        if self._prof_context.start_profile:
+            self._has_started = True
+            self.start()
 
     def start(self) -> None:
         """
@@ -88,10 +100,14 @@ class NewProfiler:
         if not self._has_started:
             self._has_started = True
         else:
-            raise RuntimeError("The profiler has already started. Do not turn on again in the open state.")
+            logger.error(
+                "The profiler has already started. Do not turn on again in the open state."
+            )
+            return
 
         self._cpu_profiler.start()
-        self._device_profiler.start()
+        if self._device_profiler:
+            self._device_profiler.start()
 
     def stop(self) -> None:
         """
@@ -100,20 +116,26 @@ class NewProfiler:
         if self._has_started:
             self._has_started = False
         else:
-            raise RuntimeError("The profiler has not started, so can not stop. Please call the start() method "
-                               "before calling the stop() method.")
+            logger.error(
+                "The profiler has not started. Do not turn off again in the closed state."
+            )
+            return
+
+        # Stop data collection after all operators are executed.
+        _pynative_executor.sync()
 
         self._cpu_profiler.stop()
-        self._device_profiler.stop()
+        if self._device_profiler:
+            self._device_profiler.stop()
 
-    def analyse(self, offline_path=None, pretty=False, step_list=None, mode="sync") -> None:
+    @args_type_check(pretty=bool, step_list=list, mode=str)
+    def analyse(
+        self, pretty=False, step_list=None, mode="sync"
+    ) -> None:
         """
         Collect and analyze training performance data, support calls during and after training. The example shows above.
 
         Args:
-            offline_path (Union[str, None], optional): The data path which need to be analyzed with offline mode.
-                Offline mode isused in abnormal exit scenario. This parameter should be set to ``None``
-                for online mode. Default: ``None``.
             pretty (bool, optional): Whether to pretty json files. Default: ``False``.
             step_list (list, optional): A list of steps that need to be analyzed. Default: ``None``.
                 By default, all steps will be analyzed.
@@ -124,9 +146,10 @@ class NewProfiler:
                   will take up extra CPU resources, please enable this mode according to the actual resource situation.
 
         """
-        self._cpu_profiler.stop(offline_path, pretty, step_list)
-        self._device_profiler.stop(offline_path, pretty, step_list, mode)
+        self._device_profiler.analyse()
 
+    @no_exception_func()
+    @args_type_check(op_name=str, device_id=int)
     def op_analyse(self, op_name, device_id=None) -> None:
         """
         Profiler users can use this interface to obtain operator performance data.
@@ -139,7 +162,9 @@ class NewProfiler:
         """
 
     @classmethod
-    def offline_analyse(cls, path: str, pretty=False, step_list=None) -> None:
+    @no_exception_func()
+    @args_type_check(path=str, pretty=bool, step_list=list)
+    def offline_analyse(cls, path: str, pretty=False, step_list=None, data_simplification=False) -> None:
         """
         Analyze training performance data offline, which is invoked after performance data collection is completed.
 
@@ -149,5 +174,38 @@ class NewProfiler:
             pretty (bool, optional): Whether to pretty json files. Default: ``False``.
             step_list (list, optional): A list of steps that need to be analyzed. Default: ``None``.
                 By default, all steps will be analyzed.
+            data_simplification (bool, optional): Whether to enable data simplification. Default: ``True``.
+
+        Examples:
+            1. Single-device scenario:
+            {path}
+            ├── ASCEND_PROFILER_OUTPUT/
+            ├── FRAMEWORK/
+            └── PROF_{timestamp}/
+
+            2. Multi-device scenario (rank 0 and rank 1):
+            {path}
+            ├── {}_ascend_ms/  # rank 0
+            │   ├── ASCEND_PROFILER_OUTPUT/
+            │   ├── FRAMEWORK/
+            │   └── PROF_{}/
+            └── {}_ascend_ms/  # rank 1
+
+        >>> from mindspore import Profiler
+        >>> Profiler.offline_analyse("./profiling_path")
         """
-        return
+        real_path = PathManager.get_realpath(path)
+        PathManager.check_input_directory_path(real_path)
+        profiler_path_list = PathManager.get_profiler_parent_path_list(real_path)
+
+        if not profiler_path_list:
+            msg = ("Invalid profiler data path. The path should contain either a single _ascend_ms "
+                   "directory or multiple _ascend_ms_X directories.")
+            raise RuntimeError(msg)
+
+        # Start Multiprocess offline analyse
+        process_number = min(os.cpu_count() // 2, len(profiler_path_list))
+        with ProfProcessPool(processes=process_number, start_method='fork', daemon=False) as pool:
+            for idx, profiler_path in enumerate(profiler_path_list):
+                profiler = PROFILERS.modules.get(DeviceTarget.ASCEND.value)()
+                pool.apply_async(profiler.analyse, args=(profiler_path, pretty, "sync", step_list))

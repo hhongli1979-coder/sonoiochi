@@ -12,9 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-"""CPU platform profiler."""
+"""Common registry."""
 from typing import Any, Dict
-from mindspore import log as logger
 
 
 class Register:
@@ -33,7 +32,6 @@ class Register:
                 raise Exception(f'{model_name} already registered with name: {name}')
 
             self.module_dict[name] = target
-            logger.info(f'registered module: {model_name} with name: {name}')
             return target
 
         return decorator
@@ -43,5 +41,5 @@ class Register:
         """ get all registered modules """
         return self.module_dict
 
-
+# Register profilers for different platforms
 PROFILERS = Register('PROFILERS')
