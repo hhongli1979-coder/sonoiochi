@@ -277,6 +277,7 @@ bool OptGuard::Check(const EvalFrameObject *frame, bool print, std::map<size_t, 
   if (fail != nullptr) {
     for (auto item : guardMap_) {
       if (fail->find(item.first) != fail->end()) {
+        MS_LOG(DEBUG) << "Found from fail, id: " << item.first << ", guard: " << item.second->ToString();
         return false;
       }
     }
@@ -287,6 +288,7 @@ bool OptGuard::Check(const EvalFrameObject *frame, bool print, std::map<size_t, 
   if (success != nullptr) {
     for (auto item : guardList_) {
       if (success->find(item->Info().Id()) == success->end()) {
+        MS_LOG(DEBUG) << "Found from success, id: " << item->Info().Id() << ", guard: " << item->ToString();
         list.push_back(item);
       }
     }

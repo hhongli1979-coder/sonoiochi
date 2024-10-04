@@ -788,7 +788,7 @@ class TypeData : public ItemData {
   }
 
  protected:
-  void SubInfo(InfoPack *info) override { (*info) << refType_->tp_name; }
+  void SubInfo(InfoPack *info) override { (*info) << reinterpret_cast<void *>(const_cast<char *>(refType_->tp_name)); }
   PyTypeObject *refType_;
 
   // this flag is checked only if tensor type is ambiguous
