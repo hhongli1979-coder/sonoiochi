@@ -13,8 +13,11 @@
 # limitations under the License.
 # ============================================================================
 """Definition of error code and relative messages in profiler module."""
-from mindspore.profiler.common.exceptions.error_code import ProfilerErrors, \
+from mindspore.profiler.common.exceptions.error_code import (
+    ProfilerErrors,
     ProfilerErrorMsg
+)
+
 
 
 class ProfilerException(Exception):

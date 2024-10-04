@@ -18,12 +18,14 @@ from enum import Enum
 
 class DeviceTarget(Enum):
     """The device target enum."""
-    CPU = 'cpu'
-    GPU = 'gpu'
-    ASCEND = 'ascend'
+    CPU = 'CPU'
+    GPU = 'GPU'
+    ASCEND = 'Ascend'
 
 
 class ProfilerLevel(Enum):
+    """The profiler level enum."""
+    LevelNone = "LevelNone"
     Level0 = "Level0"
     Level1 = "Level1"
     Level2 = "Level2"

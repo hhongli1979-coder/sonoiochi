@@ -18,11 +18,9 @@
 class Singleton:
     """A singleton implement"""
 
-    def __init__(self, cls):
-        self._cls = cls
-        self._instance = {}
+    _instances = {}
 
-    def __call__(self):
-        if self._cls not in self._instance:
-            self._instance[self._cls] = self._cls()
-        return self._instance[self._cls]
+    def __new__(cls, *args, **kwargs):
+        if cls not in cls._instances:
+            cls._instances[cls] = super().__new__(cls)
+        return cls._instances[cls]
