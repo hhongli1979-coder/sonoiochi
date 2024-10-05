@@ -115,9 +115,9 @@ def test_guard_for_list_element_type():
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-def test_guard_for_list_param():
+def test_guard_for_list_element_value():
     """
-    Feature: Test guard for int param.
+    Feature: Test guard for list.
     Description: Modify the value of int param.
     Expectation: Should recompile.
     """
@@ -137,3 +137,26 @@ def test_guard_for_list_param():
         o = fn(x, [i, i, i])
         match_array(x + i, o)
         assert_executed_by_graph_mode(fn, call_count=2)
+
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_guard_list_vs_tuple():
+    """
+    Feature: Test guard for list vs tuple.
+    Description: Modify the param from list to tuple.
+    Expectation: Should recompile.
+    """
+
+    @jit(mode='PIJit', jit_config=jit_cfg)
+    def fn(x: Tensor, container):
+        return ops.add(x, container[0])
+
+    x = Tensor([1, 2, 3, 4], dtype=ms.float32)
+
+    o = fn(x, [1, 2, 3])
+    match_array(x + 1, o)
+    assert_executed_by_graph_mode(fn, call_count=1)
+
+    o = fn(x, (1, 2, 3))
+    match_array(x + 1, o)
+    assert_executed_by_graph_mode(fn, call_count=1)
