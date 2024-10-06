@@ -160,3 +160,34 @@ def test_guard_list_vs_tuple():
     o = fn(x, (1, 2, 3))
     match_array(x + 1, o)
     assert_executed_by_graph_mode(fn, call_count=1)
+
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_guard_for_dict_length():
+    """
+    Feature: Test guard for dict param.
+    Description: Modify the dict length.
+    Expectation: Should recompile.
+    """
+
+    @jit(mode='PIJit', jit_config=jit_cfg)
+    def fn(x: Tensor, d: dict):
+        return ops.add(x, d['1'])
+
+    x = Tensor([1, 2, 3, 4], dtype=ms.float32)
+
+    d = {'1': 1, '2': 2, '3': 3}
+    o = fn(x, d)
+    match_array(x + 1, o)
+    assert_executed_by_graph_mode(fn, call_count=1)
+
+    d['4'] = 4
+    o = fn(x, d)
+    match_array(x + 1, o)
+    assert_executed_by_graph_mode(fn, call_count=1)
+
+    d.pop('4')
+    d.pop('2')
+    o = fn(x, d)
+    match_array(x + 1, o)
+    assert_executed_by_graph_mode(fn, call_count=1)
