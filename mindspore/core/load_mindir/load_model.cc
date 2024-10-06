@@ -530,7 +530,12 @@ ValuePtr MSANFModelParser::GetValueFromAttributeProto(const mind_ir::AttributePr
 }
 
 FuncGraphPtr MSANFModelParser::GenerateFuncGraphValue(const mind_ir::GraphProto &graph_proto) {
+  static std::unordered_map<std::string, FuncGraphPtr> graphs;
+  if (graphs.find(graph_proto.name()) != graphs.end()) {
+    return graphs[graph_proto.name()];
+  }
   auto graph = std::make_shared<FuncGraph>();
+  graphs[graph_proto.name()] = graph;
   if (!BuildFuncGraph(graph, graph_proto)) {
     MS_LOG(ERROR) << "Failed to build funcgraph for " << graph_proto.name();
   }
