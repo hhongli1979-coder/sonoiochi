@@ -30,7 +30,7 @@ namespace pyboost {
 void TExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor) {
   MS_LOG(DEBUG) << "TExt Launch start";
   OpRunner::InferOpOutput(op, input_tensor);
-  PyBoostUtils::PrepareOpInputs(op->device_context(), input_tensor);
+  PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor);
   auto device_context = op->device_context();
   auto input_rank = input_tensor->shape().size();
 
