@@ -219,4 +219,29 @@ ATTR_MAP(GeGluV2) = {{"dim", ATTR_DESC(dim, AnyTraits<int64_t>())},
                      {"activate_left", ATTR_DESC(activate_left, AnyTraits<bool>())}};
 OUTPUT_MAP(GeGluV2) = {{0, OUTPUT_DESC(y)}, {1, OUTPUT_DESC(gelu)}};
 REG_ADPT_DESC(GeGluV2, "GeGluV2", ADPT_DESC(GeGluV2))
+
+// AlltoAllAllGatherBatchMatMul
+INPUT_MAP(AlltoAllAllGatherBatchMatMul) = {{1, INPUT_DESC(x)},{2, INPUT_DESC(weight)}, {3, INPUT_DESC(bias)}};
+ATTR_MAP(AlltoAllAllGatherBatchMatMul) = {{"group_ep", ATTR_DESC(group_ep, AnyTraits<std::string>())},
+                                          {"group_tp", ATTR_DESC(group_tp, AnyTraits<std::string>())},
+                                          {"ep_world_size", ATTR_DESC(ep_world_size, AnyTraits<int64_t>())},
+                                          {"tp_world_size", ATTR_DESC(tp_world_size, AnyTraits<int64_t>())},
+                                          {"x_shard_type", ATTR_DESC(x_shard_type, AnyTraits<int64_t>())},
+                                          {"act_type", ATTR_DESC(act_type, AnyTraits<int64_t>())},
+                                          {"transpose_weight", ATTR_DESC(transpose_weight, AnyTraits<bool>())},
+                                          {"output_y2_flag", ATTR_DESC(output_y2_flag, AnyTraits<bool>())},
+                                          {"output_y3_flag", ATTR_DESC(output_y3_flag, AnyTraits<bool>())}};
+OUTPUT_MAP(AlltoAllAllGatherBatchMatMul) = {{0, OUTPUT_DESC(y1)}, {1, OUTPUT_DESC(y2)}, {2, OUTPUT_DESC(y3)}};
+REG_ADPT_DESC(AlltoAllAllGatherBatchMatMul, kNameAlltoAllAllGatherBatchMatMul, ADPT_DESC(AlltoAllAllGatherBatchMatMul))
+
+// BatchMatMulReduceScatterAlltoAll
+INPUT_MAP(BatchMatMulReduceScatterAlltoAll) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(weight)}, {3, INPUT_DESC(bias)}};
+ATTR_MAP(BatchMatMulReduceScatterAlltoAll) = {{"group_ep", ATTR_DESC(group_ep, AnyTraits<std::string>())},
+                                              {"group_tp", ATTR_DESC(group_tp, AnyTraits<std::string>())},
+                                              {"ep_world_size", ATTR_DESC(ep_world_size, AnyTraits<int64_t>())},
+                                              {"tp_world_size", ATTR_DESC(tp_world_size, AnyTraits<int64_t>())},
+                                              {"y_shard_type", ATTR_DESC(y_shard_type, AnyTraits<int64_t>())},
+                                              {"transpose_weight", ATTR_DESC(transpose_weight, AnyTraits<bool>())}};
+OUTPUT_MAP(BatchMatMulReduceScatterAlltoAll) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(BatchMatMulReduceScatterAlltoAll, kNameBatchMatMulReduceScatterAlltoAll, ADPT_DESC(BatchMatMulReduceScatterAlltoAll))
 }  // namespace mindspore::transform
