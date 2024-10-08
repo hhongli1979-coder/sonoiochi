@@ -30,7 +30,6 @@ namespace pyboost {
 void TExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor) {
   MS_LOG(DEBUG) << "TExt Launch start";
   OpRunner::InferOpOutput(op, input_tensor);
-  PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor);
   auto device_context = op->device_context();
   auto input_rank = input_tensor->shape().size();
 
@@ -43,7 +42,10 @@ void TExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPt
     auto output_tensor = transpose_op->Call(input_tensor, std::make_shared<ValueTuple>(perm));
     op->set_outputs({output_tensor});
   } else {
-    op->set_outputs({input_tensor});
+    auto copy_op = CREATE_PYBOOST_OP(Copy, kAscendDevice);
+    copy_op->set_stream_id(op->stream_id());
+    copy_op->Call(input_tensor);
+    op->set_outputs(copy_op->outputs());
   }
   MS_LOG(DEBUG) << "TExt Launch end";
   return;
