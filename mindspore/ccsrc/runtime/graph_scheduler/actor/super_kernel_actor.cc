@@ -1137,6 +1137,8 @@ void SuperKernelActor::AnalyseNodesDependence(
   const HashMap<size_t, AnfNodePtr> &device_tensor_store_keys_map,
   const HashMap<AnfNodePtr, std::vector<size_t>> &output_node_to_actor_output_index) {
   const auto &execution_order = graph_->execution_order();
+  auto graph_inputs = graph_->inputs();
+  auto &llm_manager = LLMManager::GetInstance();
   size_t kernel_num = execution_order.size();
   for (size_t i = 0; i < kernel_num; i++) {
     const auto &kernel = execution_order[i];
@@ -1185,6 +1187,11 @@ void SuperKernelActor::AnalyseNodesDependence(
           (void)kernel_actor->device_tensor_store_keys_.emplace_back(j, device_tensor_store_key_iter->second);
         } else {
           kernel_input_to_graph_input_indices_[kernel.get()].emplace_back(j, input_node_idx);
+          llm_manager.add_kernel_input_to_graph_input(static_cast<void *>(kernel_actors_[i]->kernel_mod_), j,
+                                                      graph_inputs.at(input_node_idx - 1)->fullname_with_scope());
+          // MS_LOG(WARNING) << "add kernel input mapping(kernel: " << kernel->fullname_with_scope()
+          //                 << " kernel index: " << j << " graph index: " << input_node_idx << ")"
+          //                 << " graph input name: " << graph_inputs.at(input_node_idx)->fullname_with_scope();
         }
 
         auto output_idx_iter = output_node_to_actor_output_index.find(input_node_with_idx.first);

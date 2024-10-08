@@ -53,4 +53,25 @@ bool LLMManager::need_force_resize(const std::string &kernel_name) {
   auto it = std::find(force_resize_kernel_set_.begin(), force_resize_kernel_set_.end(), kernel_name);
   return it != force_resize_kernel_set_.end();
 }
+
+void LLMManager::add_kernel_input_to_graph_input(void *kernel, size_t kernel_input_index,
+                                                 const std::string &graph_input_name) {
+  auto kernel_inputs_vector = kernel_to_graph_input_map_[kernel];
+  kernel_inputs_vector.emplace_back(kernel_input_index, graph_input_name);
+}
+
+std::pair<bool, std::string> LLMManager::find_graph_input_mapping(void *kernel,
+                                                               size_t kernel_input_index) {
+  auto kernel_inputs_vector = kernel_to_graph_input_map_[kernel];
+
+  for (auto input_pair : kernel_inputs_vector) {
+    auto kernel_index = input_pair.first;
+    auto graph_name = input_pair.second;
+    if (kernel_index == kernel_input_index) {
+      return std::make_pair(true, graph_name);
+    }
+  }
+
+  return std::make_pair(false, "");
+}
 }  // namespace mindspore
