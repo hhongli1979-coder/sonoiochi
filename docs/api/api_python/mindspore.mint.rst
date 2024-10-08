@@ -136,10 +136,8 @@ Tensor
     mindspore.mint.sqrt
     mindspore.mint.square
     mindspore.mint.sub
-    mindspore.mint.swapaxes
     mindspore.mint.tan
     mindspore.mint.tanh
-    mindspore.mint.transpose
     mindspore.mint.trunc
     mindspore.mint.xlogy
 
@@ -430,6 +428,7 @@ mindspore.mint.optim
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.mint.optim.Adam
     mindspore.mint.optim.AdamW
 
 mindspore.mint.linalg

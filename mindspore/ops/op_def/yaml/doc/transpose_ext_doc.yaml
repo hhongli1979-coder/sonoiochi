@@ -1,6 +1,9 @@
-    transpose:
+    transpose_ext:
     description: |
         Interchange two axes of a tensor.
+
+        .. warning::
+            This is an experimental API that is subject to change or deletion.
 
         Args:
             input(Tensor): Input tensor.

@@ -27,18 +27,13 @@ tensor::BaseTensorPtr RandExtAscendCustomize(const std::shared_ptr<OpRunner> &op
                                              const BaseTensorPtr &seed, const BaseTensorPtr &offset,
                                              const std::optional<Int64ImmPtr> &dtype) {
   OpRunner::InferOpOutput(op, shape, seed, offset, dtype);
-  // ValueTuple to std::vector
-  // ValueTuple to std::vector
-  std::vector<int64_t> shape_vector = ConvertValueTupleToVector<int64_t>(shape);
-  // Convert ValuePtr to c++ scalar
-  // Convert ValuePtr to c++ scalar
   auto [seed_imm, offset_imm] = UpdateGeneratorState(seed, offset);
   auto device_context = op->device_context();
   auto outputs = op->outputs();
   PyBoostUtils::PrepareOpOutputs(device_context, op->stream_id(), outputs);
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, shape_vector, seed_imm, offset_imm]() {
+  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, seed_imm, offset_imm]() {
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
     // Malloc for input tensors
