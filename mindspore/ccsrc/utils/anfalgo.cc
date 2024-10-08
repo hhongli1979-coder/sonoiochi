@@ -390,7 +390,7 @@ KernelWithIndex AnfAlgo::VisitKernelWithReturnType(const AnfNodePtr &anf_node, s
   if (IsOneOfPrimitiveCNode(cnode, follow_first_input_prims)) {
     return VisitKernelWithReturnType(cnode->input(kRealInputIndexInDepend), index, skip_nop_node, return_types);
   }
-  if (IsNopNode(cnode) && skip_nop_node) {
+  if (skip_nop_node && IsNopNode(cnode)) {
     return VisitKernelWithReturnType(cnode->input(kNopNodeRealInputIndex), 0, skip_nop_node, return_types);
   }
   return KernelWithIndex(anf_node, index);
@@ -1262,6 +1262,21 @@ bool AnfAlgo::IsCommunicationOp(const AnfNodePtr &node) {
   }
   auto kernel_name = AnfAlgo::GetCNodeName(node);
   return IsCommunicationOp(kernel_name);
+}
+
+bool AnfAlgo::IsLcclCommunicationOp(const AnfNodePtr &node) {
+  if (!IsCommunicationOp(node)) {
+    return false;
+  }
+  auto primitive = AnfAlgo::GetCNodePrimitive(node);
+  MS_EXCEPTION_IF_NULL(primitive);
+  ValuePtr attr_collective_comm_lib = primitive->GetAttr(kAttrCollectiveCommLib);
+  if (attr_collective_comm_lib == nullptr) {
+    return false;
+  }
+
+  auto collective_comm_lib = GetValue<std::string>(attr_collective_comm_lib);
+  return (collective_comm_lib == "LCCL") ? true : false;
 }
 
 bool AnfAlgo::IsDtypeFormatSensitiveOp(const AnfNodePtr &node) {

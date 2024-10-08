@@ -28,9 +28,6 @@ bool AcmePagedAttentionMask::Init(const std::vector<KernelTensor *> &inputs,
                                   const std::vector<KernelTensor *> &outputs) {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  auto &enable_op_list = ms_context->ms_internal_enable_custom_kernel_list();
-  enable_custom_pa_mask_ =
-    (std::find(enable_op_list.begin(), enable_op_list.end(), kernel_name_) != enable_op_list.end());
   auto &llm_manager = LLMManager::GetInstance();
   llm_manager.add_force_resize_kernel(kernel_name_);
   MS_LOG(INFO) << "Force op '" << kernel_name_ << "' to be resized to update op param 'seq_len'";
@@ -47,11 +44,9 @@ acme::AcmeOpPtr AcmePagedAttentionMask::CreateKernel(const acme::InputsImmutable
   param.kv_head_num = static_cast<int32_t>(ms_inputs[kIndex10]->GetValueWithCheck<int64_t>());
   param.mask_type = acme::PagedAttentionParam::MaskType::kMaskTypeNone;
 
-  if (!enable_custom_pa_mask_) {
-    GetSeqLenFromGraphInputOrEnv(kernel_name_, "batch_valid_length", "MS_INTERNAL_KV_SEQ_LEN", &kv_seq_len_);
-    for (const auto &item : kv_seq_len_) {
-      (void)param.kv_seq_len.emplace_back(item);
-    }
+  GetSeqLenFromGraphInputOrEnv(kernel_name_, "batch_valid_length", "MS_INTERNAL_KV_SEQ_LEN", &kv_seq_len_);
+  for (const auto &item : kv_seq_len_) {
+    (void)param.kv_seq_len.emplace_back(item);
   }
 
   GetSeqLenFromGraphInputOrEnv(kernel_name_, "q_seq_lens", "MS_INTERNAL_Q_SEQ_LEN", &q_seq_len_);
@@ -64,11 +59,14 @@ acme::AcmeOpPtr AcmePagedAttentionMask::CreateKernel(const acme::InputsImmutable
     param.mask_type = acme::PagedAttentionParam::MaskType::kMaskTypeAlibi;
   }
 
+  auto kv_cache_quant_mode = ms_inputs[kIndex11]->GetValueWithCheck<int64_t>();
+  param.kv_cache_quant_mode = kv_cache_quant_mode;
+
   return acme::CreatePagedAttentionOp(inputs_ii, outputs_ii, param, acme::kAcmePagedAttentionOpName);
 }
 
 bool AcmePagedAttentionMask::IsNeedRecreate(const std::vector<KernelTensor *> &inputs,
-                                        const std::vector<KernelTensor *> &outputs) {
+                                            const std::vector<KernelTensor *> &outputs) {
   // (todo) if q_seq_len_ or kv_seq_len_ changed , need to recreate
   return true;
 }
@@ -77,10 +75,5 @@ uint64_t AcmePagedAttentionMask::GenerateTilingKey(const std::vector<KernelTenso
   // User defined CacheKey, the inputs should include all the factors which will affect tiling result.
   return AcmeTilingCache::GenerateKey(kernel_name_, inputs, q_seq_len_, kv_seq_len_);
 }
-
-// MS_ACME_KERNEL_FACTORY_REG(PagedAttentionMask, acme::kAcmePagedAttentionOpName, AcmePagedAttentionMask);
-// REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(PagedAttentionMask, INPUT_NUM_8, INDEX_0, INDEX_1, INDEX_2, INDEX_3, INDEX_4,
-//                                      INDEX_5, INDEX_6, INDEX_7);
-// REG_MS_TO_INTERNAL_OUT_TENSOR_IDX_MAP(PagedAttentionMask, OUTPUT_NUM_1, INDEX_0);
 }  // namespace kernel
 }  // namespace mindspore
