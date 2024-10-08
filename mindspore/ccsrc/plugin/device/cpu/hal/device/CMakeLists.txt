@@ -1,8 +1,3 @@
-if("${ENABLE_HIDDEN}" STREQUAL "OFF" AND NOT MSVC)
-    string(REPLACE " -Werror " " " CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
-    string(REPLACE " -fvisibility=hidden" " -fvisibility=default" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
-endif()
-
 if(ENABLE_CPU)
     file(GLOB_RECURSE DEVICE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "*.cc")
     list(REMOVE_ITEM DEVICE_SRC_LIST "mpi/mpi_adapter.cc" "mpi/mpi_export.cc")
