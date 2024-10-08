@@ -148,12 +148,14 @@ void MemoryTrackerEnabled::AddMemInfoForKernelTensor(const std::string &task_nam
                                                      size_t line_num) {
   auto mem_info = NewMemInfo(task_name, type, size, kernel_tensor, file_name, line_num);
   if (mem_info != nullptr) {
+    // debug_mem_infos_.emplace_back(new DebugMemInfo("add kernel tensor", kernel_tensor, file_name, line_num));
     kernel_tensor_mem_map[kernel_tensor] = mem_info;
   }
 }
 
 void MemoryTrackerEnabled::AddMemInfo(const std::string &task_name, MemType type, size_t size,
                                       DeviceAddress *device_address, const std::string &file_name, size_t line_num) {
+  debug_mem_infos_.emplace_back(new DebugMemInfo(task_name, device_address, file_name, line_num));
   MS_EXCEPTION_IF_NULL(device_address);
   if (device_address->GetDeviceType() == DeviceType::kCPU) {
     return;
@@ -162,6 +164,7 @@ void MemoryTrackerEnabled::AddMemInfo(const std::string &task_name, MemType type
 
   if (device_address->kernel_tensor() == nullptr) {
     auto mem_info = NewMemInfo(task_name, type, size, nullptr, file_name, line_num);
+    // debug_mem_infos_.emplace_back(new DebugMemInfo("kernel tensor is nullptr", device_address, file_name, line_num));
     device_address_mem_map[device_address] = mem_info;
   } else {
     AddMemInfoForKernelTensor(task_name, type, size, device_address->kernel_tensor().get(), file_name, line_num);
@@ -215,6 +218,7 @@ void MemoryTrackerEnabled::AddCompileTimeMemInfo(const std::string &task_name, s
 
 void MemoryTrackerEnabled::BindDevicePtr(DeviceAddress *device_address, DeviceMemPtr device_ptr,
                                          const std::string &file_name, size_t line_num) {
+  // debug_mem_infos_.emplace_back(new DebugMemInfo("Bind ptr", device_address, file_name, line_num));
   if (device_address == nullptr) {
     return;
   }
@@ -234,8 +238,10 @@ void MemoryTrackerEnabled::BindDevicePtr(DeviceAddress *device_address, DeviceMe
   } else {
     auto iter = kernel_tensor_mem_map.find(device_address->kernel_tensor().get());
     if (iter == kernel_tensor_mem_map.end()) {
-      MS_LOG(ERROR) << "MemoryTracker BindDevicePtr failed, kernel_tensor:" << device_address->kernel_tensor().get()
-                    << " not found, " << file_name << ":" << line_num;
+      MS_LOG(ERROR) << "MemoryTracker BindDevicePtr failed, device_address : " << device_address
+                    << ", kernel_tensor:" << device_address->kernel_tensor().get() << " not found, " << file_name << ":"
+                    << line_num << ", addr : " << device_address->kernel_tensor()->device_ptr();
+      debug_mem_infos_.emplace_back(new DebugMemInfo("error occurs", device_address, file_name, line_num));
       return;
     }
     mem_info = iter->second;
@@ -500,6 +506,14 @@ const std::vector<std::pair<std::string, std::function<void(const MemBlockInfoPt
 
 void MemoryTrackerEnabled::Dump() {
   std::lock_guard<std::mutex> lock(mutex_);
+  for (auto debug_mem_info : debug_mem_infos_) {
+    MS_LOG(WARNING) << "TEST debug mem info - task name " << debug_mem_info->task_name_
+                    << ", device_address : " << debug_mem_info->device_address_
+                    << ", file_name : " << debug_mem_info->file_name_ << ", line_num : " << debug_mem_info->line_num_;
+    delete debug_mem_info;
+  }
+  debug_mem_infos_.clear();
+
   if (has_dump) {
     return;
   }
