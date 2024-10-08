@@ -48,12 +48,12 @@ mindspore.mint.nn.functional.smooth_l1_loss
         - **beta** (number，可选) - 控制损失函数在L1Loss和L2Loss间变换的阈值，该值必须大于等于0。默认值： ``1.0`` 。
 
     返回：
-        Tensor，数据类型与 `input` 相同。如果 `reduction` 为'none'，则输出为Tensor且与 `input` 的shape相同。否则shape为 :math:`()`。
+        Tensor，数据类型与 `input` 相同。如果 `reduction` 为 ``'none'`` ，则输出为Tensor且与 `input` 的shape相同。否则shape为 :math:`()`。
 
     异常：
         - **TypeError** - `input` 或 `target` 不是 Tensor。
         - **RuntimeError** - `input` 或 `target` 的数据类型不是float16，float32和bfloat16中的任一者。
         - **ValueError** - `input` 与 `target` 的shape不同。
-        - **ValueError** - `reduction` 不是'none'，'mean'和'sum'中的任一者。
+        - **ValueError** - `reduction` 不是 ``'none'`` ， ``'mean'`` 和 ``'sum'`` 中的任一者。
         - **RuntimeError** - `beta` 不是float，bool或int。
         - **RuntimeError** - `beta` 小于0。
