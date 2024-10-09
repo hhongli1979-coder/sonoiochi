@@ -687,6 +687,12 @@ void AscendKernelRuntime::CreateDefaultStream() {
   MS_LOG(INFO) << "Create ascend backward Receive communication stream, stream id: " << backward_recv_stream_id;
   backward_recv_stream_ = AscendStreamMng::GetInstance().GetStream(backward_recv_stream_id);
   MS_EXCEPTION_IF_NULL(backward_recv_stream_);
+
+  size_t send_receive_stream_id;
+  AscendStreamMng::GetInstance().CreateStream(&send_receive_stream_id);
+  MS_LOG(INFO) << "Create PyNative Send/Receive communication stream, stream id: " << send_receive_stream_id;
+  send_recv_stream_ = AscendStreamMng::GetInstance().GetStream(send_receive_stream_id);
+  MS_EXCEPTION_IF_NULL(send_recv_stream_);
 }
 
 bool AscendKernelRuntime::InitDevice() {

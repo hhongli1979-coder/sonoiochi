@@ -23,5 +23,6 @@ constexpr auto kForwardSendStreamIndex = 2;
 constexpr auto kBackwardSendStreamIndex = 3;
 constexpr auto kForwardReceiveStreamIndex = 4;
 constexpr auto kBackwardReceiveStreamIndex = 5;
+constexpr auto kSendReceiveStreamIndex = 7;
 }  // namespace mindspore
 #endif

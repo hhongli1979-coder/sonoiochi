@@ -28,7 +28,7 @@ namespace pyboost {
 
 void CommonCommAscendFunc(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                           const StringImmPtr &group, const std::function<void(const HcclComm &, void *)> &launch_func,
-                          const std::function<void(const DeviceEventPtr &, size_t)> &post_func) {
+                          const std::function<void(const DeviceEventPtr &, size_t)> &post_func, size_t stream_id) {
   const auto &op_name = op->primitive()->name();
   MS_LOG(DEBUG) << "Run device task " << op_name << " end";
 
@@ -45,14 +45,12 @@ void CommonCommAscendFunc(const std::shared_ptr<OpRunner> &op, const BaseTensorP
   // Need to bind context if the comm_op is the first op launched in this thread.
   device_context->device_res_manager_->BindDeviceToCurrentThread(false);
 
-  auto comm_stream_id = device_context->device_res_manager_->GetCommunicationStreamID();
-
-  [device_context, op_stream_id = op->stream_id(), comm_handle, hccl_comm, comm_stream_id, op_name, launch_func]() {
+  [device_context, op_stream_id = op->stream_id(), comm_handle, hccl_comm, stream_id, op_name, launch_func]() {
     runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeLaunchTask,
                                        op_name, false);
 
-    CommUtils::GetInstance().SyncOpStream(device_context, op_stream_id, comm_stream_id);
-    auto comm_stream_ptr = device::ascend::AscendStreamMng::GetInstance().GetStream(comm_stream_id);
+    CommUtils::GetInstance().SyncOpStream(device_context, op_stream_id, stream_id);
+    auto comm_stream_ptr = device::ascend::AscendStreamMng::GetInstance().GetStream(stream_id);
 
     if (launch_func) {
       launch_func(hccl_comm, comm_stream_ptr);
@@ -62,17 +60,17 @@ void CommonCommAscendFunc(const std::shared_ptr<OpRunner> &op, const BaseTensorP
         }
       }
     }
-    comm_handle->RecordEvent(comm_stream_id);
+    comm_handle->RecordEvent(stream_id);
   }();
 
   if (post_func) {
-    post_func(comm_handle->event(), comm_stream_id);
+    post_func(comm_handle->event(), stream_id);
   } else {
     // Default post function
-    runtime::DeviceAddressUtils::ProcessCrossStreamAddressWithEvent(
-      op->primitive()->name(), device_context, comm_stream_id, comm_handle->event(), input_tensor, op->output(0));
+    runtime::DeviceAddressUtils::ProcessCrossStreamAddressWithEvent(op->primitive()->name(), device_context, stream_id,
+                                                                    comm_handle->event(), input_tensor, op->output(0));
   }
-  comm_handle->UpdateTaskId(comm_stream_id);
+  comm_handle->UpdateTaskId(stream_id);
 
   if (sync) {
     if (!device::ascend::AscendStreamMng::GetInstance().SyncAllStreams()) {

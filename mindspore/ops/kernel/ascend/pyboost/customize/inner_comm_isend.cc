@@ -28,7 +28,7 @@ namespace kernel {
 namespace pyboost {
 void InnerCommIsendAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                    const Int64ImmPtr &dst, const StringImmPtr &group, const Int64ImmPtr &tag) {
-  PyBoostUtils::PrepareOpInputs(op->device_context(), kDefaultStreamIndex, input_tensor);
+  PyBoostUtils::PrepareOpInputs(op->device_context(), kSendReceiveStreamIndex, input_tensor);
 
   op->set_outputs({input_tensor});
   op->CreateOutputSimpleInfoForView();
@@ -56,7 +56,7 @@ void InnerCommIsendAscendCustomize(const std::shared_ptr<OpRunner> &op, const Ba
       runtime::DeviceAddressUtils::ProcessCrossStreamAddressWithEvent(op->primitive()->name(), device_context,
                                                                       comm_stream_id, event, input_tensor);
     };
-    CommonCommAscendFunc(op, input_tensor, group, launch_func, post_func);
+    CommonCommAscendFunc(op, input_tensor, group, launch_func, post_func, kSendReceiveStreamIndex);
   };
 
   if (runtime::OpExecutor::NeedSync()) {
