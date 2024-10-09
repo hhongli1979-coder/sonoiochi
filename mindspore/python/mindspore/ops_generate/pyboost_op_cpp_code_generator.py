@@ -174,35 +174,33 @@ class PyboostOpCppGenerator(BaseGenerator):
         for op_proto in op_protos:
             if op_proto.op_dispatch is None:
                 continue
-            if getattr(op_proto.op_dispatch, self.device) == 'default':
-                continue
-            op_parser = OpTemplateParser(op_proto)
-            call_args = op_parser.parse_original_call_args(op_proto.op_args)
-            call_args_with_type = op_parser.parse_call_args_with_types()
-            _, call_func_outputs = op_parser.generate_pyboost_outputs()
-            operator_name = op_proto.op_name
-            op_name_str = op_proto.op_class.name
-            call_impl = self.PYBOOST_CUSTOMIZE_CALL_TEMPLATE.replace(
-                call_args=call_args,
-                return_values=call_func_outputs,
-                customize_func=getattr(op_proto.op_dispatch, self.device) + "Customize",
-            )
-            customize_include = \
-                f'#include "{K.MS_OPS_KERNEL_PATH}/{self.device}/pyboost/customize/{operator_name.lower()}.h"'
-            register_custom_kernel = self._get_register_custom_kernel(op_proto)
-            cpp_func_return = _generate_cpp_func_return(op_proto)
-            pyboost_op_source_str = self.PYBOOST_OP_SOURCE_TEMPLATE.replace(
-                op_name=op_name_str,
-                operator_name=operator_name,
-                call_args_with_type=call_args_with_type,
-                return_type=cpp_func_return,
-                customize_include=customize_include,
-                call_impl=call_impl,
-                register_custom_kernel=register_custom_kernel)
+                op_parser = OpTemplateParser(op_proto)
+                call_args = op_parser.parse_original_call_args(op_proto.op_args)
+                call_args_with_type = op_parser.parse_call_args_with_types()
+                _, call_func_outputs = op_parser.generate_pyboost_outputs()
+                operator_name = op_proto.op_name
+                op_name_str = op_proto.op_class.name
+                call_impl = self.PYBOOST_CUSTOMIZE_CALL_TEMPLATE.replace(
+                    call_args=call_args,
+                    return_values=call_func_outputs,
+                    customize_func=getattr(op_proto.op_dispatch, self.device) + "Customize",
+                )
+                customize_include = \
+                    f'#include "{K.MS_OPS_KERNEL_PATH}/{self.device}/pyboost/customize/{operator_name.lower()}.h"'
+                register_custom_kernel = self._get_register_custom_kernel(op_proto)
+                cpp_func_return = _generate_cpp_func_return(op_proto)
+                pyboost_op_source_str = self.PYBOOST_OP_SOURCE_TEMPLATE.replace(
+                    op_name=op_name_str,
+                    operator_name=operator_name,
+                    call_args_with_type=call_args_with_type,
+                    return_type=cpp_func_return,
+                    customize_include=customize_include,
+                    call_impl=call_impl,
+                    register_custom_kernel=register_custom_kernel)
 
-            save_path = os.path.join(work_path, self.gen_path)
-            file_name = f"{operator_name.lower()}.cc"
-            save_file(save_path, file_name, pyboost_op_source_str)
+                save_path = os.path.join(work_path, self.gen_path)
+                file_name = f"{operator_name.lower()}.cc"
+                save_file(save_path, file_name, pyboost_op_source_str)
 
     def _get_register_custom_kernel(self, op_proto: OpProto):
         """
@@ -276,35 +274,30 @@ class PyboostViewOpCppGenerator(BaseGenerator):
         for op_proto in op_protos:
             if op_proto.op_dispatch is None:
                 continue
-            if getattr(op_proto.op_dispatch, self.device) != 'default':
-                continue
-            if not op_proto.op_view:
-                continue
+                op_parser = OpTemplateParser(op_proto)
+                call_args_tensor = op_parser.get_call_args_tensor()
+                call_args = op_parser.parse_original_call_args(op_proto.op_args)
+                call_args_with_type = op_parser.parse_call_args_with_types()
+                _, call_func_outputs = op_parser.generate_pyboost_outputs()
+                call_impl = self.PYBOOST_VIEW_CALL_TEMPLATE.replace(op_name=op_proto.op_class.name,
+                                                                    call_args=call_args,
+                                                                    call_tensors=call_args_tensor,
+                                                                    return_values=call_func_outputs,
+                                                                    input=call_args[0])
+                customize_include = f'#include "{K.MS_OPS_VIEW_PATH}/{op_proto.op_name}_strides_calc.h"'
+                cpp_func_return = _generate_cpp_func_return(op_proto)
+                pyboost_op_source_str = self.PYBOOST_OP_SOURCE_TEMPLATE.replace(
+                    op_name=op_proto.op_class.name,
+                    operator_name=op_proto.op_name,
+                    call_args_with_type=call_args_with_type,
+                    return_type=cpp_func_return,
+                    customize_include=customize_include,
+                    call_impl=call_impl,
+                    register_custom_kernel="")
 
-            op_parser = OpTemplateParser(op_proto)
-            call_args_tensor = op_parser.get_call_args_tensor()
-            call_args = op_parser.parse_original_call_args(op_proto.op_args)
-            call_args_with_type = op_parser.parse_call_args_with_types()
-            _, call_func_outputs = op_parser.generate_pyboost_outputs()
-            call_impl = self.PYBOOST_VIEW_CALL_TEMPLATE.replace(op_name=op_proto.op_class.name,
-                                                                call_args=call_args,
-                                                                call_tensors=call_args_tensor,
-                                                                return_values=call_func_outputs,
-                                                                input=call_args[0])
-            customize_include = f'#include "{K.MS_OPS_VIEW_PATH}/{op_proto.op_name}_strides_calc.h"'
-            cpp_func_return = _generate_cpp_func_return(op_proto)
-            pyboost_op_source_str = self.PYBOOST_OP_SOURCE_TEMPLATE.replace(
-                op_name=op_proto.op_class.name,
-                operator_name=op_proto.op_name,
-                call_args_with_type=call_args_with_type,
-                return_type=cpp_func_return,
-                customize_include=customize_include,
-                call_impl=call_impl,
-                register_custom_kernel="")
-
-            save_path = os.path.join(work_path, self.gen_path)
-            file_name = f"{op_proto.op_name.lower()}.cc"
-            save_file(save_path, file_name, pyboost_op_source_str)
+                save_path = os.path.join(work_path, self.gen_path)
+                file_name = f"{op_proto.op_name.lower()}.cc"
+                save_file(save_path, file_name, pyboost_op_source_str)
 
 
 class AclnnOpCppCodeGenerator(BaseGenerator):
@@ -364,69 +357,64 @@ class AclnnOpCppCodeGenerator(BaseGenerator):
         for op_proto in op_protos:
             if op_proto.op_dispatch is None:
                 continue
-            if getattr(op_proto.op_dispatch, self.device) != 'default':
-                continue
-            if op_proto.op_view:
-                continue
+                op_parser = OpTemplateParser(op_proto)
+                aclnn_name = AclnnUtils.get_aclnn_interface(op_proto.op_class.name)
 
-            op_parser = OpTemplateParser(op_proto)
-            aclnn_name = AclnnUtils.get_aclnn_interface(op_proto.op_class.name)
+                call_args_tensor = op_parser.get_call_args_tensor()
+                create_input_address = self._generate_create_input_address(op_parser)
+                malloc_inputs = self._generate_malloc_input(op_parser)
+                op_outputs, call_func_outputs = op_parser.generate_pyboost_outputs()
+                get_inputs_kernel_tensors = self._generate_get_inputs_kernel_tensors(op_parser)
 
-            call_args_tensor = op_parser.get_call_args_tensor()
-            create_input_address = self._generate_create_input_address(op_parser)
-            malloc_inputs = self._generate_malloc_input(op_parser)
-            op_outputs, call_func_outputs = op_parser.generate_pyboost_outputs()
-            get_inputs_kernel_tensors = self._generate_get_inputs_kernel_tensors(op_parser)
+                cube_math_type, get_cube_math_type = '', ''
+                if self.device == 'ascend' and is_cube(op_proto.op_class.name):
+                    get_cube_math_type = f'// cubeMathType: 0 - KEEP_DTYPE, 1 - ALLOW_FP32_DOWN_PRECISION\n'
+                    get_cube_math_type += "auto cube_math_type = GetCubeMathType();"
+                    cube_math_type = ', cube_math_type'
 
-            cube_math_type, get_cube_math_type = '', ''
-            if self.device == 'ascend' and is_cube(op_proto.op_class.name):
-                get_cube_math_type = f'// cubeMathType: 0 - KEEP_DTYPE, 1 - ALLOW_FP32_DOWN_PRECISION\n'
-                get_cube_math_type += "auto cube_math_type = GetCubeMathType();"
-                cube_math_type = ', cube_math_type'
+                real_output = ', ' + op_outputs \
+                    if _generate_inplace_process_cpp_code(op_proto) == '' else ''
 
-            real_output = ', ' + op_outputs \
-                if _generate_inplace_process_cpp_code(op_proto) == '' else ''
+                cast_input_code, real_call_args_tensor = self._generate_tensor_cpu_cast_input_code(
+                    op_parser)
+                customize_include = f'#include "{K.MS_OP_DEF_AUTO_GENERATE_PATH}/gen_ops_primitive.h"'
+                cpp_func_return = _generate_cpp_func_return(op_proto)
+                _, tensor_list_convert, call_args_with_tensor = op_parser.parse_need_malloc_tensors()
+                call_args_after_convert, value_tuple_convert, const_number_convert = op_parser.op_args_converter()
+                call_args = op_parser.parse_original_call_args(op_proto.op_args)
+                call_args_with_type = op_parser.parse_call_args_with_types()
+                inplace_process = _generate_inplace_process_cpp_code(op_proto)
+                call_impl = self.PYBOOST_CALL_TEMPLATE.replace(aclnn_name=aclnn_name,
+                                                               call_args=call_args,
+                                                               call_tensors=call_args_tensor,
+                                                               value_tuple_convert=value_tuple_convert,
+                                                               const_number_convert=const_number_convert,
+                                                               create_input_address=create_input_address,
+                                                               tensor_list_convert=tensor_list_convert,
+                                                               call_args_with_tensor=call_args_with_tensor,
+                                                               malloc_inputs=malloc_inputs,
+                                                               get_inputs_kernel_tensors=get_inputs_kernel_tensors,
+                                                               get_cube_math_type=get_cube_math_type,
+                                                               cube_math_type=cube_math_type,
+                                                               real_call_args=call_args_after_convert,
+                                                               return_values=call_func_outputs,
+                                                               outputs=real_output,
+                                                               inplace_process=inplace_process,
+                                                               cast_input_code=cast_input_code,
+                                                               real_call_args_tensor=real_call_args_tensor,
+                                                               class_name=op_proto.op_class.name,
+                                                               op_name_str=op_proto.op_class.name)
 
-            cast_input_code, real_call_args_tensor = self._generate_tensor_cpu_cast_input_code(
-                op_parser)
-            customize_include = f'#include "{K.MS_OP_DEF_AUTO_GENERATE_PATH}/gen_ops_primitive.h"'
-            cpp_func_return = _generate_cpp_func_return(op_proto)
-            _, tensor_list_convert, call_args_with_tensor = op_parser.parse_need_malloc_tensors()
-            call_args_after_convert, value_tuple_convert, const_number_convert = op_parser.op_args_converter()
-            call_args = op_parser.parse_original_call_args(op_proto.op_args)
-            call_args_with_type = op_parser.parse_call_args_with_types()
-            inplace_process = _generate_inplace_process_cpp_code(op_proto)
-            call_impl = self.PYBOOST_CALL_TEMPLATE.replace(aclnn_name=aclnn_name,
-                                                           call_args=call_args,
-                                                           call_tensors=call_args_tensor,
-                                                           value_tuple_convert=value_tuple_convert,
-                                                           const_number_convert=const_number_convert,
-                                                           create_input_address=create_input_address,
-                                                           tensor_list_convert=tensor_list_convert,
-                                                           call_args_with_tensor=call_args_with_tensor,
-                                                           malloc_inputs=malloc_inputs,
-                                                           get_inputs_kernel_tensors=get_inputs_kernel_tensors,
-                                                           get_cube_math_type=get_cube_math_type,
-                                                           cube_math_type=cube_math_type,
-                                                           real_call_args=call_args_after_convert,
-                                                           return_values=call_func_outputs,
-                                                           outputs=real_output,
-                                                           inplace_process=inplace_process,
-                                                           cast_input_code=cast_input_code,
-                                                           real_call_args_tensor=real_call_args_tensor,
-                                                           class_name=op_proto.op_class.name,
-                                                           op_name_str=op_proto.op_class.name)
-
-            pyboost_op_source_str = self.PYBOOST_OP_SOURCE_TEMPLATE.replace(op_name=op_proto.op_class.name,
-                                                                            operator_name=op_proto.op_name,
-                                                                            call_args_with_type=call_args_with_type,
-                                                                            return_type=cpp_func_return,
-                                                                            customize_include=customize_include,
-                                                                            call_impl=call_impl,
-                                                                            register_custom_kernel='')
-            save_path = os.path.join(work_path, self.gen_path)
-            file_name = f"{op_proto.op_name.lower()}.cc"
-            save_file(save_path, file_name, pyboost_op_source_str)
+                pyboost_op_source_str = self.PYBOOST_OP_SOURCE_TEMPLATE.replace(op_name=op_proto.op_class.name,
+                                                                                operator_name=op_proto.op_name,
+                                                                                call_args_with_type=call_args_with_type,
+                                                                                return_type=cpp_func_return,
+                                                                                customize_include=customize_include,
+                                                                                call_impl=call_impl,
+                                                                                register_custom_kernel='')
+                save_path = os.path.join(work_path, self.gen_path)
+                file_name = f"{op_proto.op_name.lower()}.cc"
+                save_file(save_path, file_name, pyboost_op_source_str)
 
     def _generate_tensor_cpu_cast_input_code(self, op_parser: OpTemplateParser):
         """
