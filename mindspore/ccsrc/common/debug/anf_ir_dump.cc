@@ -803,48 +803,40 @@ void DumpLocationInCurrentScope(const DebugInfoPtr &debug_info, const std::share
   std::list<DebugInfoPtr> need_dump_debug_infos;
   const auto &shadow_debug_infos_map = debug_info->shadow_debug_infos_map();
   HashSet<DebugInfoPtr> all_shadowed_debug_infos;
-  // If contain real location, print real location.
-  if (!debug_info->real_loc().empty()) {
-    need_dump_debug_infos.insert(need_dump_debug_infos.cend(), debug_info->real_loc().cbegin(),
-                                 debug_info->real_loc().cend());
-  } else {
-    while (dump_debug_info != nullptr) {
-      need_dump_debug_infos.push_front(dump_debug_info);
-      auto iter = shadow_debug_infos_map.find(dump_debug_info);
-      if (iter != shadow_debug_infos_map.end()) {
-        DebugInfoPtr shadowed_debug_info = iter->first;
-        DebugInfoPtr shadow_debug_info = iter->second;
-        MS_EXCEPTION_IF_NULL(shadowed_debug_info);
-        MS_EXCEPTION_IF_NULL(shadow_debug_info);
-        MS_LOG(DEBUG) << "Insert debug info, shadow_debug_info: " << shadow_debug_info << "/"
-                      << shadow_debug_info->name() << "/" << shadow_debug_info->debug_name() << "/"
-                      << trace::GetDebugInfoStr(shadow_debug_info, "", kSourceLineTipNextLine, true)
-                      << ", shadow_trace: "
-                      << (shadow_debug_info->trace_info() != nullptr ? shadow_debug_info->trace_info()->name() : "none")
-                      << ", shadowed_debug_info: " << shadowed_debug_info << "/" << shadowed_debug_info->name() << "/"
-                      << shadowed_debug_info->debug_name() << "/"
-                      << trace::GetDebugInfoStr(shadowed_debug_info, "", kSourceLineTipNextLine, true)
-                      << ", shadowed_trace: "
-                      << (shadowed_debug_info->trace_info() != nullptr ? shadowed_debug_info->trace_info()->name()
-                                                                       : "none");
-        need_dump_debug_infos.push_front(shadow_debug_info);
-        all_shadowed_debug_infos.emplace(shadowed_debug_info);
-      }
-      if (dump_debug_info->trace_info() == nullptr) {
-        break;
-      }
-      dump_debug_info = dump_debug_info->trace_info()->debug_info();
+  while (dump_debug_info != nullptr) {
+    need_dump_debug_infos.push_front(dump_debug_info);
+    auto iter = shadow_debug_infos_map.find(dump_debug_info);
+    if (iter != shadow_debug_infos_map.end()) {
+      DebugInfoPtr shadowed_debug_info = iter->first;
+      DebugInfoPtr shadow_debug_info = iter->second;
+      MS_LOG(DEBUG) << "Insert debug info, shadow_debug_info: " << shadow_debug_info << "/" << shadow_debug_info->name()
+                    << "/" << shadow_debug_info->debug_name() << "/"
+                    << trace::GetDebugInfoStr(shadow_debug_info, "", kSourceLineTipNextLine, true) << ", shadow_trace: "
+                    << (shadow_debug_info->trace_info() != nullptr ? shadow_debug_info->trace_info()->name() : "none")
+                    << ", shadowed_debug_info: " << shadowed_debug_info << "/" << shadowed_debug_info->name() << "/"
+                    << shadowed_debug_info->debug_name() << "/"
+                    << trace::GetDebugInfoStr(shadowed_debug_info, "", kSourceLineTipNextLine, true)
+                    << ", shadowed_trace: "
+                    << (shadowed_debug_info->trace_info() != nullptr ? shadowed_debug_info->trace_info()->name()
+                                                                     : "none");
+      need_dump_debug_infos.push_front(shadow_debug_info);
+      all_shadowed_debug_infos.emplace(shadowed_debug_info);
     }
+    if (dump_debug_info->trace_info() == nullptr) {
+      break;
+    }
+    dump_debug_info = dump_debug_info->trace_info()->debug_info();
   }
   HashSet<std::string> visited_locations;
   for (const auto &cur_debug_info : need_dump_debug_infos) {
-    if (cur_debug_info != nullptr && cur_debug_info->location() != nullptr) {
+    if (cur_debug_info->location() != nullptr) {
       auto debug_info_str = trace::GetDebugInfoStr(cur_debug_info, "", kSourceLineTipDiscard);
       if (visited_locations.find(debug_info_str) == visited_locations.cend()) {
         constexpr auto prefix = "      # ";
         gsub->buffer << prefix << debug_info_str;
         if (all_shadowed_debug_infos.count(cur_debug_info) != 0) {
-          auto shared_code_line_hint = "<~~This line of code can be shared by multiple nodes, and may be duplicated./";
+          constexpr auto shared_code_line_hint =
+            "<~~This line of code can be shared by multiple nodes, and may be duplicated./";
           gsub->buffer << shared_code_line_hint;
         }
         gsub->buffer << "\n";
@@ -859,7 +851,6 @@ void DumpPrimalDebugInfos(const CNodePtr &node, const std::shared_ptr<SubGraphIR
   auto primal_debug_infos = node->primal_debug_infos();
   if (!primal_debug_infos.empty()) {
     for (const auto &primal_debug_info : primal_debug_infos) {
-      MS_EXCEPTION_IF_NULL(primal_debug_info);
       std::string lines;
       auto debug_info_str = trace::GetDebugInfoStr(primal_debug_info, "      # ", kSourceLineTipDiscard);
       if (!debug_info_str.empty()) {
@@ -895,7 +886,6 @@ void DumpDebugInfo(const CNodePtr &node, const std::shared_ptr<SubGraphIRInfo> &
     auto fused_debug_infos = node->fused_debug_infos();
     if (!fused_debug_infos.empty()) {
       for (const auto &debug_info : fused_debug_infos) {
-        MS_EXCEPTION_IF_NULL(debug_info);
         std::string lines;
         gsub->buffer << "      # Corresponding code candidate:\n";
         auto debug_info_str = trace::GetDebugInfoStr(debug_info, "      # ", kSourceLineTipDiscard);
@@ -907,7 +897,6 @@ void DumpDebugInfo(const CNodePtr &node, const std::shared_ptr<SubGraphIRInfo> &
         }
       }
     } else {
-      MS_EXCEPTION_IF_NULL(node->debug_info());
       auto debug_info_str = trace::GetDebugInfoStr(node->debug_info(), "      # ", kSourceLineTipDiscard);
       if (!debug_info_str.empty()) {
         gsub->buffer << debug_info_str << "\n";
@@ -918,19 +907,16 @@ void DumpDebugInfo(const CNodePtr &node, const std::shared_ptr<SubGraphIRInfo> &
     auto fused_debug_infos = node->fused_debug_infos();
     if (!fused_debug_infos.empty()) {
       for (const auto &debug_info : fused_debug_infos) {
-        MS_EXCEPTION_IF_NULL(debug_info);
         gsub->buffer << "      # Corresponding code candidate:\n";
         DumpLocationInCurrentScope(debug_info, gsub);
       }
     } else {
-      MS_EXCEPTION_IF_NULL(node->debug_info());
       DumpLocationInCurrentScope(node->debug_info(), gsub);
     }
     // Print whole stack primal infos
     auto primal_debug_infos = node->primal_debug_infos();
     if (!primal_debug_infos.empty()) {
       for (const auto &primal_debug_info : primal_debug_infos) {
-        MS_EXCEPTION_IF_NULL(primal_debug_info);
         gsub->buffer << "      # Corresponding forward node candidate:\n";
         DumpLocationInCurrentScope(primal_debug_info, gsub);
       }
@@ -1030,9 +1016,7 @@ void DumpCNode(const CNodePtr &node, const FuncGraphPtr &sub_graph, const Ordere
       gsub->buffer << "      # Scope: (" << node->scope()->name() << ")" << std::endl;
     }
     // Print debug info
-    if (DebugMode::IsDebug()) {
-      DumpDebugInfo(node, gsub, dump_location);
-    }
+    DumpDebugInfo(node, gsub, dump_location);
   }
 }
 
@@ -1176,7 +1160,6 @@ void DumpSubgraph(const OrderedMap<FuncGraphPtr, std::shared_ptr<SubGraphIRInfo>
         DumpParameters(sg.first, oss);
       }
     }
-    MS_EXCEPTION_IF_NULL(sg.first->debug_info());
     if (trace::GetGlobalTraceLabelType() == trace::TraceLabelType::kWithUniqueId) {
       oss << trace::GetDebugInfoStr(sg.first->debug_info(), "# ", kSourceLineTipDiscard) << "#"
           << trace::Label(sg.first->debug_info()) << "\n";
@@ -1645,7 +1628,6 @@ void AnfExporter::OuputIrStyleCNodes(const FuncGraphPtr &func_graph, const std::
       }
     }
     DumpCNode(cnode, func_graph, *para_map, gsub);
-    MS_EXCEPTION_IF_NULL(cnode->debug_info());
     if (trace::GetGlobalTraceLabelType() == trace::TraceLabelType::kWithUniqueId) {
       gsub->buffer << trace::GetDebugInfoStr(cnode->debug_info(), "      # ", kSourceLineTipDiscard) << "#"
                    << trace::Label(cnode->debug_info()) << "\n";
@@ -1699,7 +1681,6 @@ void AnfExporter::ExportOneFuncGraph(const FuncGraphPtr &func_graph, const Tagge
   }
   // Dump parameters info.
   DumpParameters(func_graph, oss);
-  MS_EXCEPTION_IF_NULL(func_graph->debug_info());
   if (trace::GetGlobalTraceLabelType() == trace::TraceLabelType::kWithUniqueId) {
     oss << trace::GetDebugInfoStr(func_graph->debug_info(), "# ", kSourceLineTipDiscard) << "#"
         << trace::Label(func_graph->debug_info()) << "\n";
