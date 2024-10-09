@@ -1,0 +1,5 @@
+index_select:
+    op_name: index_select
+    Ascend: aclnn
+    CPU: mindspore.ops.function.array_func.index_select
+    GPU: mindspore.ops.function.array_func.index_select

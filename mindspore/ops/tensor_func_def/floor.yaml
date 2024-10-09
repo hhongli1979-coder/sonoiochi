@@ -1,0 +1,5 @@
+floor:
+    op_name: floor
+    Ascend: aclnn
+    CPU: aclnn
+    GPU: aclnn
