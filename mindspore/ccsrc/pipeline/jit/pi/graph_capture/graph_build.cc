@@ -2619,7 +2619,33 @@ StopTraceReason MindGraphBuilder::BuildSubGraph(CallNode *call_node, int depth, 
 
   std::vector<ValueNode *> args;
   if (PyFunction_Check(func.ptr())) {
-    args = GetNewArgs(call_node, AObject::Convert(func.ptr()));
+    //args = GetNewArgs(call_node, AObject::Convert(func.ptr()));
+    auto vobj = AObject::Convert(func.ptr());
+    vobj = (vobj && vobj->GetType() != AObject::kTypePrimitive) ? vobj : call_node->input(0)->GetVobj();
+    if (vobj->GetType() == AObject::kTypeCFunction) {
+      MS_LOG(INFO) << "not support cfunction";
+    }
+    auto new_callable_info = FindPyFunc(vobj);
+    FrameStates f = subgraph->frame();
+    PyCodeObject *co = reinterpret_cast<PyCodeObject *>(PyFunction_GET_CODE(new_callable_info.ptr()));
+    int argc = co->co_argcount + co->co_kwonlyargcount;
+    argc += (co->co_flags & CO_VARARGS) ? 1 : 0;
+    argc += (co->co_flags & CO_VARKEYWORDS) ? 1 : 0;
+    for (auto it = f.GetLocals().begin(); it != f.GetLocals().begin() + argc; it++) {
+      std::set<AObject::Type> unsupported_parameter = {
+        AObject::kTypeAnyValue,  AObject::kTypeFunction,      AObject::kTypeBoundMethod,
+        AObject::kTypePrimitive, AObject::kTypeMetaFuncGraph, AObject::kTypeCell,
+      };
+      auto it_vobj = (*it)->GetVobj();
+      if (it_vobj != nullptr) {
+        auto pyobj = it_vobj->GetPyObject();
+        if (pyobj.ptr() != nullptr) {
+          if (unsupported_parameter.find(AbstractObjectBase::GetPyType(pyobj.ptr())) == unsupported_parameter.end()) {
+            args.push_back(*it);
+          }
+        }
+      }
+    }
   } else {
     const auto &call_node_inputs = call_node->getInputs();
     (void)std::copy(call_node_inputs.begin() + 1, call_node_inputs.end(), std::back_inserter(args));
@@ -4442,6 +4468,56 @@ BindArgumentsHelper<ValueNode *> MindGraphBuilder::PackInputsForFunc(const py::o
   return bind_helper;
 }
 
+AnfNodePtr BuildFilterForwardFg(const AnfNodePtr &node, const AbstractBasePtr &abs, const FuncGraphPtr &fg) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(abs);
+  if (abs->isa<abstract::AbstractTensor>() || (abs->isa<abstract::AbstractScalar>() && !abs->BuildType()->isa<String>())) {
+    return node;
+  }
+  if (abs->isa<abstract::AbstractSequence>()) {
+    auto abs_seq = abs->cast<abstract::AbstractSequencePtr>();
+    const auto &abs_seq_elements = abs_seq->elements();
+    auto seq_prim = abs->isa<abstract::AbstractList>() ? prim::kPrimMakeList : prim::kPrimMakeTuple;
+    auto getitem_prim = abs->isa<abstract::AbstractList>() ? prim::kPrimTupleGetItem : prim::kPrimListGetItem;
+    AnfNodePtrList new_sequence_inputs = {mindspore::NewValueNode(seq_prim)};
+    for (size_t i = 0; i < abs_seq_elements.size(); ++i) {
+      const auto &element_abs = abs_seq_elements[i];
+      AnfNodePtrList cur_getitem_inputs = {mindspore::NewValueNode(getitem_prim), node, mindspore::NewValueNode(static_cast<int64_t>(i))};
+      auto cur_node = fg->NewCNodeInOrder(cur_getitem_inputs);
+      auto filter_cur_node = BuildFilterForwardFg(cur_node, element_abs, fg);
+      if (filter_cur_node == nullptr) {
+        continue;
+      }
+      (void)new_sequence_inputs.emplace_back(filter_cur_node);
+    }
+    if (new_sequence_inputs.size() == 1) {
+      return nullptr;
+    }
+    return fg->NewCNodeInOrder(new_sequence_inputs);
+  }
+  if (abs->isa<abstract::AbstractDictionary>()) {
+    auto abs_dict = abs->cast<abstract::AbstractDictionaryPtr>();
+    const auto &key_value_elements = abs_dict->elements();
+    AnfNodePtrList new_sequence_inputs = {mindspore::NewValueNode(prim::kPrimMakeTuple)};
+    for (size_t i = 0; i < key_value_elements.size(); ++i) {
+      const auto &cur_pair = key_value_elements[i];
+      auto cur_key = mindspore::NewValueNode(cur_pair.first->BuildValue());
+      AnfNodePtrList cur_getitem_inputs = {mindspore::NewValueNode(prim::kPrimDictGetItem), node, cur_key};
+      auto cur_node = fg->NewCNodeInOrder(cur_getitem_inputs);
+      auto filter_cur_node = BuildFilterForwardFg(cur_node, cur_pair.second, fg);
+      if (filter_cur_node == nullptr) {
+        continue;
+      }
+      (void)new_sequence_inputs.emplace_back(filter_cur_node);
+    }
+    if (new_sequence_inputs.size() == 1) {
+      return nullptr;
+    }
+    return fg->NewCNodeInOrder(new_sequence_inputs);
+  }
+  return nullptr;
+}
+
 std::pair<FuncGraphPtr, BindArgumentsHelper<ValueNode *>> MindGraphBuilder::BuildForwardGraph(CallNode *call_node) {
   auto grad_net_node = static_cast<CallNode *>(call_node->input(0));
   MS_EXCEPTION_IF_NULL(grad_net_node);
@@ -4497,7 +4573,15 @@ std::pair<FuncGraphPtr, BindArgumentsHelper<ValueNode *>> MindGraphBuilder::Buil
     MS_LOG(INFO) << "Build outer fg for vargs scene.";
     auto outer_fg = std::make_shared<FuncGraph>();
     AnfNodePtrList call_forward_inputs = {mindspore::NewValueNode(fg)};
-    for (size_t i = 0; i < bind_args.size(); ++i) {
+
+    auto grad_net_node = static_cast<CallNode *>(call_node->input(0));
+    MS_EXCEPTION_IF_NULL(grad_net_node);
+    constexpr size_t forward_node_index = 1;
+    auto forward_node = grad_net_node->input(forward_node_index);
+    auto func_info = forward_node->GetVobj()->GetPyObject();
+    size_t input_offset = py::isinstance<Cell>(func_info) ? 1 : 0;
+
+    for (size_t i = 0 + input_offset; i < bind_args.size(); ++i) {
       (void)call_forward_inputs.emplace_back(outer_fg->add_parameter());
     }
     AnfNodePtrList vargs_tuple = {mindspore::NewValueNode(prim::kPrimMakeTuple)};
@@ -4507,7 +4591,20 @@ std::pair<FuncGraphPtr, BindArgumentsHelper<ValueNode *>> MindGraphBuilder::Buil
     auto vargs_node = outer_fg->NewCNodeInOrder(vargs_tuple);
     (void)call_forward_inputs.emplace_back(vargs_node);
     auto call_forward_node = outer_fg->NewCNodeInOrder(call_forward_inputs);
-    outer_fg->set_output(call_forward_node);
+
+    auto origin_forward_abs = fg->output()->abstract();
+    MS_LOG(INFO) << "origin forward abs: " << origin_forward_abs->ToString();
+
+    auto filter_fg = std::make_shared<FuncGraph>();
+    auto input = filter_fg->add_parameter();
+    auto filter_fg_output = BuildFilterForwardFg(input, origin_forward_abs, filter_fg);
+    if (filter_fg_output != nullptr) {
+      filter_fg->set_output(filter_fg_output);
+      auto filter_node = outer_fg->NewCNodeInOrder({mindspore::NewValueNode(filter_fg), call_forward_node});
+      outer_fg->set_output(filter_node);
+    } else {
+      outer_fg->set_output(call_forward_node);
+    }
     return std::pair<FuncGraphPtr, BindArgumentsHelper<ValueNode *>>(outer_fg, bind_helper);
   }
 
@@ -4549,12 +4646,13 @@ AbstractWrapperPtrList MindGraphBuilder::HandleInputsForGrad(CallNode *call_node
   AbstractWrapperPtrList final_wrapper;
   bool input_offset = py::isinstance<Cell>(func_info) ? 1 : 0;
   (void)std::copy(wrapper_args.begin() + input_offset, wrapper_args.end(), std::back_inserter(final_wrapper));
-  if (!bind_vargs.empty()) {
+  (void)std::copy(wrapper_vargs.begin(), wrapper_vargs.end(), std::back_inserter(final_wrapper));
+  /*if (!bind_vargs.empty()) {
     std::for_each(bind_vargs.begin(), bind_vargs.end(), [this](ValueNode *i) { push(i); });
     DoBuildOp({BUILD_TUPLE, static_cast<int>(bind_vargs.size())});
     auto build_tuple = pop();
     final_wrapper.emplace_back(build_tuple->abstract_wrapper());
-  }
+  }*/
   return final_wrapper;
 }
 
