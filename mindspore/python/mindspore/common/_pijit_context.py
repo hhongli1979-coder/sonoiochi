@@ -89,7 +89,7 @@ class PIJitCaptureContext:
             return fn
 
         try:
-            if inspect.getmodule(fn.__code__).__name__.startswith("mindspore"):
+            if inspect.getmodule(fn.__code__).__name__.startswith("mindspore") and str(fn).find("after_grad") == -1:
                 return fn
         finally:
             pass
