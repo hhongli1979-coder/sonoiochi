@@ -3,7 +3,6 @@ include_directories(${CMAKE_CURRENT_SOURCE_DIR}/plugin/device/ascend)
 
 file(STRINGS "${TOP_DIR}/version.txt" MSVERSION)
 add_definitions(-DMSVERSION=\"${MSVERSION}\")
-add_compile_definitions(ENABLE_SECURITY)
 
 if(MSLITE_ENABLE_CONVERTER AND MSLITE_ENABLE_GRAPH_KERNEL)
     add_compile_definitions(MSLITE_ENABLE_GRAPH_KERNEL)

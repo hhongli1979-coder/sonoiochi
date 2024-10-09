@@ -37,7 +37,7 @@
 #include "utils/ms_context.h"
 #include "pipeline/pynative/base.h"
 
-#if defined(ENABLE_DEBUGGER) && !defined(_WIN32) && !defined(_WIN64)
+#if !defined(_WIN32) && !defined(_WIN64)
 #include "include/backend/debug/debugger/debugger.h"
 #endif
 #include "mindspore/ccsrc/debug/summary/summary.h"
@@ -55,9 +55,7 @@ const char kSessionBasic[] = "SessionBasic";
 
 namespace session {
 using mindspore::debug::CallBackFunc;
-#ifndef ENABLE_SECURITY
 using mindspore::debug::Summary;
-#endif
 
 using AnyList = std::vector<Any>;
 using AnyListPtr = std::shared_ptr<AnyList>;
@@ -101,9 +99,8 @@ class BACKEND_EXPORT SessionBasic : public KernelGraphMgr, public std::enable_sh
  public:
   using KernelGraphMgr::ConstructKernelGraph;
   SessionBasic() : context_(nullptr), summary_callback_(nullptr), device_id_(0) {
-#if defined(ENABLE_DEBUGGER) && !defined(_WIN32) && !defined(_WIN64)
+#if !defined(_WIN32) && !defined(_WIN64)
     debugger_ = nullptr;
-#endif
   }
 
   virtual void Init(uint32_t device_id) { device_id_ = device_id; }
@@ -117,9 +114,7 @@ class BACKEND_EXPORT SessionBasic : public KernelGraphMgr, public std::enable_sh
   void RunGraph(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs);
   void RunGraphAsync(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs);
 
-#ifndef ENABLE_SECURITY
   virtual void RegisterSummaryCallBackFunc(const CallBackFunc &callback);
-#endif
   virtual GraphId GetFinalRunGraph() const { return kInvalidGraphId; }
   bool IsGetNextGraph(const std::shared_ptr<KernelGraph> &kernel_graph, std::string *channel_name) const;
   virtual bool CheckModelInputs(uint32_t graph_id, const std::vector<tensor::TensorPtr> &inputs,
@@ -141,7 +136,7 @@ class BACKEND_EXPORT SessionBasic : public KernelGraphMgr, public std::enable_sh
   virtual void ReportWarningMessage() {}
   virtual void ReportErrorMessage() {}
   virtual void SetThreadContext() {}
-#ifdef ENABLE_DEBUGGER
+
   // set debugger
   void SetDebugger() {
     debugger_ = Debugger::GetInstance();
@@ -150,7 +145,6 @@ class BACKEND_EXPORT SessionBasic : public KernelGraphMgr, public std::enable_sh
     MS_EXCEPTION_IF_NULL(debugger_);
     debugger_->Init(device_id_, ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET));
   }
-#endif
   static BaseRef CreateNodeOutputTensors(const AnfNodePtr &anf, const KernelGraphPtr &graph,
                                          const std::vector<tensor::TensorPtr> &input_tensors,
                                          std::map<tensor::TensorPtr, session::KernelWithIndex> *tensor_to_node,
@@ -220,10 +214,8 @@ class BACKEND_EXPORT SessionBasic : public KernelGraphMgr, public std::enable_sh
 
   void ProcessInputTensorsForHeterogeneous(const std::string &cur_target,
                                            const std::vector<tensor::TensorPtr> &input_tensors) const;
-#ifndef ENABLE_SECURITY
   virtual void SetSummaryNodes(KernelGraph *graph);
   void RecurseSetSummaryNodesForAllGraphs(KernelGraph *graph);
-#endif
 
   void LoadInputs(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs_const) const {
     MS_LOG(INFO) << "Status record: start load input. graph id: " << graph_id;
@@ -245,9 +237,7 @@ class BACKEND_EXPORT SessionBasic : public KernelGraphMgr, public std::enable_sh
   void UpdateOutputs(const std::shared_ptr<KernelGraph> &kernel_graph, VectorRef *const outputs,
                      const std::vector<tensor::TensorPtr> &input_tensors,
                      std::map<tensor::TensorPtr, session::KernelWithIndex> *tensor_to_node) const;
-#ifndef ENABLE_SECURITY
   void Summary(KernelGraph *graph);
-#endif
   // create graph output for RunOp
   void CreateOutputNode(const CNodePtr &cnode, const std::shared_ptr<KernelGraph> &graph) const;
 
@@ -284,7 +274,7 @@ class BACKEND_EXPORT SessionBasic : public KernelGraphMgr, public std::enable_sh
   // rank id of physical device
   uint32_t rank_id_{0};
   std::shared_ptr<Executor> executor_;
-#if defined(ENABLE_DEBUGGER) && !defined(_WIN32) && !defined(_WIN64)
+#if !defined(_WIN32) && !defined(_WIN64)
   std::shared_ptr<Debugger> debugger_;
 #endif
 };

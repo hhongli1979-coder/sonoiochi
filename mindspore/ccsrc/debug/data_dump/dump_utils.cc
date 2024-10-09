@@ -15,9 +15,7 @@
  */
 #include "include/backend/debug/data_dump/dump_utils.h"
 #include <dirent.h>
-#ifdef ENABLE_DEBUGGER
 #include <sys/stat.h>
-#endif
 #include <map>
 #include <vector>
 #include <stack>

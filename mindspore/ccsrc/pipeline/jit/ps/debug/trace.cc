@@ -383,9 +383,7 @@ void AnalyzeFailExporter::OutputStatementComment(const CNodePtr &node, const Fun
         AnfNodePtr arg = inputs[i];
         oss << GetNodeType(arg);
       }
-      oss << ")"
-          << " -> "
-          << "(" << GetNodeType(node) << ")";
+      oss << ")" << " -> " << "(" << GetNodeType(node) << ")";
     }
   } else {
     oss << "\n      : (" << GetNodeType(node) << ")";
@@ -399,8 +397,7 @@ void AnalyzeFailExporter::OutputCNode(const CNodePtr &node, const FuncGraphPtr &
                                       const OrderedMap<AnfNodePtr, int32_t> &para_map,
                                       const std::shared_ptr<SubGraphIRInfo> &gsub) {
   if (node != sub_graph->get_return()) {
-    gsub->buffer << "  %" << gsub->local_var << "(" << node->ToString() << ")"
-                 << " = ";
+    gsub->buffer << "  %" << gsub->local_var << "(" << node->ToString() << ")" << " = ";
     gsub->local_var_map[node] = gsub->local_var++;
   } else {
     gsub->buffer << "  ";
@@ -716,7 +713,6 @@ void GetEvalStackInfo(std::ostringstream &oss) {
   }
   bool empty_stack_info = oss.str() == "\n";
 
-#ifndef ENABLE_SECURITY
   std::string msg =
     "\n----------------------------------------------------\n"
     "- The Traceback of Net Construct Code:\n"
@@ -730,7 +726,6 @@ void GetEvalStackInfo(std::ostringstream &oss) {
         << "' for more details. Get instructions about `analyze_fail.ir` at "
            "https://www.mindspore.cn/search?inputValue=analyze_fail.ir)";
   }
-#endif
   stack.clear();
   MS_LOG(INFO) << "Get graph analysis information end";
   if (empty_stack_info) {
@@ -796,8 +791,7 @@ void PrintMessage(std::ostringstream &oss, const std::string &content, bool add_
     }
 
     oss << "\n----------------------------------------------------\n"
-        << "- The Traceback of Net Construct Code:"
-        << "\n----------------------------------------------------";
+        << "- The Traceback of Net Construct Code:" << "\n----------------------------------------------------";
   }
   oss << content;
 }
