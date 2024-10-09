@@ -16,9 +16,10 @@
 
 import os
 import numpy as np
-from mindspore import load_checkpoint
 from mindspore.common import Tensor, dtype
-from mindspore.ops.boost.llm_boost import LLMBoost
+from mindspore.experimental.llm_boost.ascend_native.llm_boost import LLMBoost
+from mindspore.experimental.llm_boost.register import LlmBoostRegister, LlmBoostType
+
 
 def RoundUp(val: int, align: int) -> int:
     if align == 0:
@@ -39,6 +40,7 @@ def TransformNdToNz(nd_mat: np.ndarray, block_size: tuple = (16, 16), transpose:
     nz_mat = nz_mat.reshape(r, c)
     return nz_mat
 
+@LlmBoostRegister.register(LlmBoostType.ASCEND_NATIVE, "Llama")
 class LlamaBoostAscendNative(LLMBoost):
     r"""
     Implements an Llama model in a single kernel.
@@ -191,16 +193,15 @@ class LlamaBoostAscendNative(LLMBoost):
         freqs_sin = Tensor(sin, dtype=dtype.float16)
         self.dictionary['model.sin.weight'] = freqs_sin
 
-    def load_ckpt(self, ckpt_filename):
+    def set_weights(self, ckpt_dict):
         """ load the checkpoint """
         self.dictionary = {}
-        checkpoint_dictionary = load_checkpoint(ckpt_filename)
         self.dictionary['model.tok_embeddings.embedding_weight'] = \
-            Tensor(checkpoint_dictionary['model.tok_embeddings.embedding_weight'].asnumpy())
+            Tensor(ckpt_dict['model.tok_embeddings.embedding_weight'].asnumpy())
         self.dictionary['model.norm_out.weight'] = \
-            Tensor(checkpoint_dictionary['model.norm_out.weight'].asnumpy(), dtype=dtype.float16)
+            Tensor(ckpt_dict['model.norm_out.weight'].asnumpy(), dtype=dtype.float16)
         self._prepare_cos_sin_arrays(self.config)
         for layer_id in range(self.config.num_layers):
-            self._prepare_single_layer(checkpoint_dictionary, self.config, layer_id)
+            self._prepare_single_layer(ckpt_dict, self.config, layer_id)
 
         self.binder.set_weights_map(self.dictionary)

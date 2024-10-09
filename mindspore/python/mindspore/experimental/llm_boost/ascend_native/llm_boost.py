@@ -14,11 +14,9 @@
 # ============================================================================
 """LLMBoost APIs."""
 
-from mindspore import load_checkpoint
 from mindspore.common import Tensor
-from mindspore.nn import Cell
 
-class LLMBoost(Cell):
+class LLMBoost():
     r"""
     Implements an LLM in a single kernel.
     it forwards the python function to the C++ binded object
@@ -29,19 +27,26 @@ class LLMBoost(Cell):
         config is simply the config object of the model
         """
         from mindspore._c_expression import LlmBoostBinder
-        super().__init__()
-        self.training = False
         self.config = config
         self.binder = LlmBoostBinder("AscendNative", config.model_type)
         self.binder.init_model(config.to_dict())
 
-    def construct(self, tokens: Tensor, batch_valid_length=None, batch_index=None):
-        ret = self.binder.forward([tokens, batch_valid_length], "nothing really")
+    def init(self):
+        """
+        Initialize the object
+        returns True if object needs input manipulation by mindformers
+        """
+        return False
+
+    def set_kvcache(self, k_caches=None, v_caches=None):
+        return
+
+    def forward(self, input_ids, batch_valid_length, position_ids):
+        ret = self.binder.forward([input_ids, batch_valid_length], "nothing really")
         return Tensor(ret[0])
 
-    def load_ckpt(self, ckpt_filename):
-        checkpoint_dictionary = load_checkpoint(ckpt_filename)
-        self.binder.set_weights_map(checkpoint_dictionary)
+    def set_weights(self, ckpt_dict):
+        self.binder.set_weights_map(ckpt_dict)
 
     def add_flags(self, is_first_iteration=False):
-        self.binder.add_flags(is_first_iteration)
+        self.binder.add_flags(is_first_iteration=is_first_iteration)

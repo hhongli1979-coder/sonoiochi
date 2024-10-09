@@ -219,7 +219,9 @@ int64_t BoostModelAscendC::SetWeightMap(const std::map<std::string, mindspore::t
 
 int64_t BoostModelAscendC::AddFlags(bool is_first) {
   auto llama = std::static_pointer_cast<acme::LlamaImpl>(llama_);
-  llama->SetIsFIrstIter(is_first);
+  if (llama) {
+    llama->SetIsFIrstIter(is_first);
+  }
   return KRET_OK;
 }
 
