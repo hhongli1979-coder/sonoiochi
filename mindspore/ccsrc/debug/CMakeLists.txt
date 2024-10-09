@@ -14,42 +14,34 @@ if("${ENABLE_HIDDEN}" STREQUAL "OFF" AND NOT MSVC)
     string(REPLACE " -fvisibility=hidden" " -fvisibility=default" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
 endif()
 
-if(ENABLE_DEBUGGER)
-    list(APPEND _DEBUG_SRC_LIST
-        "${CMAKE_CURRENT_SOURCE_DIR}/debugger/debugger.cc"
-        "${CMAKE_CURRENT_SOURCE_DIR}/debugger/proto_exporter.cc"
-        "${CMAKE_CURRENT_SOURCE_DIR}/debugger/tensor_summary.cc"
-        "${CMAKE_CURRENT_SOURCE_DIR}/debug_services.cc"
-        "${CMAKE_CURRENT_SOURCE_DIR}/debugger/debugger_utils.cc"
-        "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/tensor_stat_dump.cc"
-        "${CMAKE_CURRENT_SOURCE_DIR}/utils.cc"
-        )
-else()
-    list(APPEND _DEBUG_SRC_LIST
-        "${CMAKE_CURRENT_SOURCE_DIR}/debugger/proto_exporter_stub.cc"
-        )
-endif()
+list(APPEND _DEBUG_SRC_LIST
+    "${CMAKE_CURRENT_SOURCE_DIR}/debugger/debugger.cc"
+    "${CMAKE_CURRENT_SOURCE_DIR}/debugger/proto_exporter.cc"
+    "${CMAKE_CURRENT_SOURCE_DIR}/debugger/tensor_summary.cc"
+    "${CMAKE_CURRENT_SOURCE_DIR}/debug_services.cc"
+    "${CMAKE_CURRENT_SOURCE_DIR}/debugger/debugger_utils.cc"
+    "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/tensor_stat_dump.cc"
+    "${CMAKE_CURRENT_SOURCE_DIR}/utils.cc"
+    )
 
-if(NOT ENABLE_SECURITY)
+list(APPEND _DEBUG_SRC_LIST
+    "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/cpu_e2e_dump.cc"
+    "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/overflow_dumper.cc"
+    "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/dump_json_parser.cc"
+    "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/dump_utils.cc"
+    "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/data_dumper.cc"
+    "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/npy_header.cc"
+    "${CMAKE_CURRENT_SOURCE_DIR}/utils.cc"
+    "${CMAKE_CURRENT_SOURCE_DIR}/common/csv_writer.cc"
+    "${CMAKE_CURRENT_SOURCE_DIR}/summary/summary.cc"
+    "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/acl_dump_json_writer.cc"
+    )
+if(NOT CMAKE_SYSTEM_NAME MATCHES "Windows")
     list(APPEND _DEBUG_SRC_LIST
-        "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/cpu_e2e_dump.cc"
-        "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/overflow_dumper.cc"
-        "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/dump_json_parser.cc"
-        "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/dump_utils.cc"
-        "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/data_dumper.cc"
-        "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/npy_header.cc"
-        "${CMAKE_CURRENT_SOURCE_DIR}/utils.cc"
-        "${CMAKE_CURRENT_SOURCE_DIR}/common/csv_writer.cc"
-        "${CMAKE_CURRENT_SOURCE_DIR}/summary/summary.cc"
-        "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/acl_dump_json_writer.cc"
+        "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/e2e_dump.cc"
+        "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/tensor_statistic.cc"
         )
-    if(NOT CMAKE_SYSTEM_NAME MATCHES "Windows")
-        list(APPEND _DEBUG_SRC_LIST
-            "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/e2e_dump.cc"
-            "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/tensor_statistic.cc"
-            )
-        file(GLOB_RECURSE _DEVICE_STATISTIC_LIST "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/device_statistic/*.cc")
-    endif()
+    file(GLOB_RECURSE _DEVICE_STATISTIC_LIST "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/device_statistic/*.cc")
 endif()
 
 set_property(SOURCE ${_DEBUG_SRC_LIST} ${_RDR_SRC_LIST} PROPERTY COMPILE_DEFINITIONS

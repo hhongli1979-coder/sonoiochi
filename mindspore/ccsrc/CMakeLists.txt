@@ -268,15 +268,13 @@ ms_protobuf_generate(DISTRIBUTED_CLUSTER_TOPOLOGY_SRCS DISTRIBUTED_CLUSTER_TOPOL
   ${DISTRIBUTED_CLUSTER_TOPOLOGY})
 list(APPEND MINDSPORE_PROTO_LIST ${DISTRIBUTED_CLUSTER_TOPOLOGY_SRCS})
 
-if(NOT ENABLE_SECURITY)
-    file(GLOB_RECURSE PROFILER_PROTO_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
-      "plugin/device/ascend/hal/profiler/memory_profiling.proto")
-    ms_protobuf_generate_py(PROFILER_MEM_PROTO_PY PROFILER_MEM_PROTO_HDRS_PY PROFILER_MEM_PROTO_PYS
-      ${PROFILER_PROTO_LIST})
-    list(APPEND MINDSPORE_PROTO_LIST ${PROFILER_MEM_PROTO_PY})
-endif()
+file(GLOB_RECURSE PROFILER_PROTO_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
+    "plugin/device/ascend/hal/profiler/memory_profiling.proto")
+ms_protobuf_generate_py(PROFILER_MEM_PROTO_PY PROFILER_MEM_PROTO_HDRS_PY PROFILER_MEM_PROTO_PYS
+    ${PROFILER_PROTO_LIST})
+list(APPEND MINDSPORE_PROTO_LIST ${PROFILER_MEM_PROTO_PY})
 
-if(ENABLE_DEBUGGER)
+if(NOT MSVC)
     # debugger: compile proto files
     include_directories("${CMAKE_BINARY_DIR}/debug/debugger")
     file(GLOB_RECURSE DEBUGGER_PROTO_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "debug/debugger/debug_graph.proto")
@@ -292,7 +290,7 @@ if(ENABLE_DEBUGGER)
     list(APPEND MINDSPORE_PROTO_LIST ${DUMP_DATA_PROTO_SRCS})
 endif()
 
-if(ENABLE_SECURITY OR NOT ENABLE_CPU AND ENABLE_DEBUGGER)
+if(NOT ENABLE_CPU)
     list(APPEND BACKEND_SUB_OBJECTS_SRC
         plugin/device/cpu/hal/profiler/cpu_profiling.cc
         plugin/device/cpu/hal/profiler/cpu_data_saver.cc)
@@ -497,13 +495,10 @@ if(NOT WIN32)
     target_link_libraries(mindspore_backend PRIVATE mindspore::ssl mindspore::crypto)
 endif()
 
-if(ENABLE_DEBUGGER)
-    # debugger: link grpc
-    if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
-        target_link_libraries(mindspore_backend PRIVATE mindspore::grpc++)
-    else()
-        target_link_libraries(mindspore_backend PRIVATE -Wl,--no-as-needed mindspore::grpc++)
-    endif()
+if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
+    target_link_libraries(mindspore_backend PRIVATE mindspore::grpc++)
+elseif(NOT MSVC)
+    target_link_libraries(mindspore_backend PRIVATE -Wl,--no-as-needed mindspore::grpc++)
 endif()
 
 if(CMAKE_SYSTEM_NAME MATCHES "Darwin")

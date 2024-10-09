@@ -41,16 +41,12 @@
 #include "include/common/debug/dump_proto.h"
 #include "include/common/utils/parallel_context.h"
 #include "plugin/device/cpu/hal/hardware/cpu_device_context.h"
-#ifdef ENABLE_DEBUGGER
 #include "include/backend/debug/debugger/debugger.h"
-#endif
 #ifdef ENABLE_DUMP_IR
 #include "include/common/debug/anf_ir_dump.h"
 #endif
-#ifndef ENABLE_SECURITY
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "include/backend/optimizer/graph_optimizer.h"
-#endif
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "include/backend/distributed/ps/ps_context.h"
 #include "runtime/graph_scheduler/embedding_cache_scheduler.h"
@@ -310,10 +306,8 @@ void UseCacheToCompileGraphImpl(const KernelGraphPtr &graph, const DeviceContext
     cpu_executor->RebuildKernelSelectBackoffOp(graph->execution_order());
   }
 #endif
-#ifndef ENABLE_SECURITY
   // Update needed dump kernels for mindRT.
   DumpJsonParser::GetInstance().UpdateNeedDumpKernels(*graph.get());
-#endif
   if (graph->is_dynamic_shape()) {
     auto profiler_manage_inst = profiler::ProfilerManager::GetInstance();
     MS_EXCEPTION_IF_NULL(profiler_manage_inst);
@@ -1065,11 +1059,9 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
 #endif
     }
 
-#ifndef ENABLE_SECURITY
     session_->RecurseSetSummaryNodesForAllGraphs(graph.get());
     // Update needed dump kernels for mindRT.
     DumpJsonParser::GetInstance().UpdateNeedDumpKernels(*graph.get());
-#endif
 
     // dynamic shape pass of graphmode
     if (graph->is_dynamic_shape()) {
@@ -1114,7 +1106,6 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
   }
 #endif
 
-#ifdef ENABLE_DEBUGGER
   auto debugger = Debugger::GetInstance();
   MS_EXCEPTION_IF_NULL(debugger);
   // Dump graph for GPU mindRT if dump is enabled.
@@ -1123,7 +1114,6 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
     // Load graphs for GPU and Ascend mindRT.
     debugger->LoadGraphs(graph);
   }
-#endif
 
   graph->EnableRuntimeCache();
   return graph->graph_id();
@@ -1224,17 +1214,13 @@ void GraphCompiler::RecoverGraphOutput(const AnfNodePtr &kernel, const VectorRef
 
 void GraphCompiler::RegisterSummaryCallBackFunc(const CallBackFunc &callback) const {
   MS_EXCEPTION_IF_NULL(session_);
-#ifndef ENABLE_SECURITY
   session_->RegisterSummaryCallBackFunc(callback);
-#endif
 }
 
 void GraphCompiler::Summary(const std::vector<KernelGraphPtr> &graphs) const {
   MS_EXCEPTION_IF_NULL(session_);
   for (const auto &graph : graphs) {
-#ifndef ENABLE_SECURITY
     session_->Summary(graph.get());
-#endif
   }
 }
 

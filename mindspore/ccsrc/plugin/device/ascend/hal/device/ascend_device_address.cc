@@ -32,12 +32,8 @@
 #include "include/common/utils/utils.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "plugin/device/ascend/hal/device/ascend_device_synchronizer.h"
-#ifndef ENABLE_SECURITY
 #include "include/backend/debug/data_dump/dump_json_parser.h"
-#endif
-#ifdef ENABLE_DEBUGGER
 #include "debug/tensor_load.h"
-#endif
 #include "transform/symbol/acl_rt_symbol.h"
 #include "transform/symbol/symbol_utils.h"
 
@@ -1081,7 +1077,6 @@ AscendDeviceAddress::~AscendDeviceAddress() {
   }
 }
 
-#ifndef ENABLE_SECURITY
 /*
  * Feature group: Dump.
  * Target device group: Ascend.
@@ -1133,7 +1128,6 @@ bool AscendDeviceAddress::DumpMemToFile(const std::string &filepath, const std::
 
   return ret;
 }
-#endif
 
 int64_t AscendDeviceAddress::GetGroupsWithCache() const {
   auto node = GetNodeIndex();
@@ -1159,7 +1153,6 @@ bool AscendDeviceAddress::CopyDeviceToHostWithoutSyncStream(void *dst, size_t ds
   return (ret != ACL_ERROR_NONE);
 }
 
-#ifdef ENABLE_DEBUGGER
 /*
  * Feature group: Dump, Online debugger.
  * Target device group: Ascend.
@@ -1235,7 +1228,6 @@ bool AscendDeviceAddress::LoadMemToHost(const std::string &tensor_name, int exec
                << tensor_format << ")";
   return ret;
 }
-#endif
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore
