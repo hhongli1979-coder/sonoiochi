@@ -1688,12 +1688,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('ceil')(self)
 
-    def floor(self):
-        """
-        For details, please refer to :func:`mindspore.ops.floor`.
-        """
-        return tensor_operator_registry.get('floor')(self)
-
     def floor_divide(self, other):
         """
         For details, please refer to :func:`mindspore.ops.floor_divide`.
@@ -2383,12 +2377,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         For details, please refer to :func:`mindspore.ops.index_fill`.
         """
         return tensor_operator_registry.get('index_fill')(self, axis, index, value)
-
-    def index_select(self, axis, index):
-        """
-        For details, please refer to :func:`mindspore.ops.index_select`.
-        """
-        return tensor_operator_registry.get('index_select')(self, axis, index)
 
     def inplace_update(self, v, indices):
         """
@@ -4300,18 +4288,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         source = tensor_operator_registry.get('__mul__')(source, alpha)
         return tensor_operator_registry.get('index_add')(self, indices=index, y=source, axis=dim)
 
-    def greater(self, other):
-        r"""
-        For details, please refer to :func:`mindspore.ops.greater`.
-        """
-        return tensor_operator_registry.get('greater')(self, other)
-
-    def greater_equal(self, other):
-        r"""
-        For details, please refer to :func:`mindspore.ops.greater_equal`.
-        """
-        return tensor_operator_registry.get('greater_equal')(self, other)
-
     def igamma(self, other):
         r"""
         For details, please refer to :func:`mindspore.ops.igamma`.
@@ -4336,12 +4312,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         For details, please refer to :func:`mindspore.ops.isnan`.
         """
         return tensor_operator_registry.get('isnan')(self)
-
-    def flip(self, dims):
-        """
-        For details, please refer to :func:`mindspore.ops.flip`.
-        """
-        return tensor_operator_registry.get('flip')(self, dims)
 
     def fliplr(self):
         """

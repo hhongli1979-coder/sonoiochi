@@ -1,0 +1,5 @@
+flip:
+    op_name: reverse_v2
+    Ascend: aclnn
+    CPU: aclnn
+    GPU: aclnn
