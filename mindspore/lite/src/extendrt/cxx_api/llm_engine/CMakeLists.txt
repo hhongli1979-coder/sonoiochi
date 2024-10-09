@@ -2,7 +2,6 @@ include_directories(${CCSRC_DIR})
 
 file(STRINGS "${TOP_DIR}/version.txt" MSVERSION)
 add_definitions(-DMSVERSION=\"${MSVERSION}\")
-add_compile_definitions(ENABLE_SECURITY)
 
 file(GLOB LLM_ENGINE_PLUGIN_SRC
     ${CMAKE_CURRENT_SOURCE_DIR}/llm_engine_plugin.cc
