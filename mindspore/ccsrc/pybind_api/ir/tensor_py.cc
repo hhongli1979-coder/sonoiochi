@@ -565,6 +565,16 @@ TensorPtr TensorPy::ConvertBytesToTensor(const py::bytes &bytes_obj, const py::t
   return tensor;
 }
 
+TensorPtr TensorPy::EmptyTensor(const py::tuple &dims, const TypePtr &type_ptr) {
+  ShapeVector shape;
+  for (size_t i = 0; i < dims.size(); ++i) {
+    shape.push_back(dims[i].cast<int>());
+  }
+  TypeId data_type = type_ptr ? type_ptr->type_id() : TypeId::kTypeUnknown;
+  tensor::TensorPtr tensor = std::make_shared<tensor::Tensor>(data_type, shape);
+  return tensor;
+}
+
 py::array TensorPy::SyncAsNumpy(const Tensor &tensor) {
   runtime::ProfilerStageRecorder recorder(runtime::ProfilerStage::kAsnumpy);
   {
@@ -904,6 +914,9 @@ void RegMetaTensor(const py::module *m) {
                                  >>> out = Tensor.convert_bytes_to_tensor(x.get_bytes(), x.shape, x.dtype)
                                  >>> print(x.asnumpy())
                                  [1 2 3]
+                             )mydelimiter")
+    .def("empty_tensor", &TensorPy::EmptyTensor, R"mydelimiter(
+                             Create empty tensor.
                              )mydelimiter")
     .def("asnumpy", TensorPy::SyncAsNumpy, R"mydelimiter(
                              Convert tensor to numpy.ndarray.
