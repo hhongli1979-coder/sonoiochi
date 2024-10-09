@@ -24,10 +24,23 @@
 #include "pipeline/pynative/forward/forward_task.h"
 #include "op_def/auto_generate/gen_ops_def.h"
 #include "pybind_api/hal/comm_handle_py.h"
+#include "pybind_api/ir/tensor_func_reg.h"
 ${include_op_header}
 
 namespace mindspore::pynative {
 ${function_body}
 
 ${register_function_body}
+
+class AddRegister {
+ public:
+  AddRegister() {
+    tensor::TensorFuncRegister::Register([](const py::args &args) {
+      static AddPrimAdapter add_prim;
+      return add_prim.Call(args);
+    });
+  }
+};
+
+static AddRegister add_reg;
 }// namespace mindspore::pynative
