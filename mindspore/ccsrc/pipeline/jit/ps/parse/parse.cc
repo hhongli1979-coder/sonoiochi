@@ -3443,20 +3443,20 @@ FunctionBlockPtr Parser::ParseListCompIter(const FunctionBlockPtr &block, const 
   MS_EXCEPTION_IF_NULL(iter_len);
 
   // Create a call block.
-  FunctionBlockPtr top_block = MakeFunctionBlock(std::make_shared<TraceListComp>(block->func_graph()->debug_info()));
+  FunctionBlockPtr top_block = MakeFunctionBlock(MakeTraceInfo<TraceListComp>(block->func_graph()->debug_info()));
   MS_EXCEPTION_IF_NULL(top_block);
   top_block->AddPrevBlock(block);
 
   // Create header graph.
   FunctionBlockPtr list_header_block =
-    MakeFunctionBlock(std::make_shared<TraceForHeader>(block->func_graph()->debug_info()));
+    MakeFunctionBlock(MakeTraceInfo<TraceForHeader>(block->func_graph()->debug_info()));
   MS_EXCEPTION_IF_NULL(list_header_block);
 
   // param 0: the iter index, for example: 'i'
   ParameterPtr iter_idx = list_header_block->func_graph()->add_parameter();
 
   // param 1: generated list
-  std::string list_comp_name = "list_comp_list";
+  constexpr auto list_comp_name = "list_comp_list";
   ParameterPtr list_param = list_header_block->func_graph()->add_parameter();
   list_param->set_name(list_comp_name);
   MS_EXCEPTION_IF_NULL(list_param->debug_info());
@@ -3466,13 +3466,13 @@ FunctionBlockPtr Parser::ParseListCompIter(const FunctionBlockPtr &block, const 
   ParameterPtr valid_elt_got = list_header_block->func_graph()->add_parameter();
 
   // Create hasNext conditional node.
-  std::string less_module_name = "mindspore.ops.composite.multitype_ops.less_impl";
+  constexpr auto less_module_name = "mindspore.ops.composite.multitype_ops.less_impl";
   ValuePtr less_op = prim::GetPythonOps("less", less_module_name);
   CNodePtr cond_apply = list_header_block->func_graph()->NewCNodeInOrder({NewValueNode(less_op), iter_idx, iter_len});
 
   // Create body graph.
   FunctionBlockPtr list_body_block =
-    MakeFunctionBlock(std::make_shared<TraceForBody>(block->func_graph()->debug_info()));
+    MakeFunctionBlock(MakeTraceInfo<TraceForBody>(block->func_graph()->debug_info()));
   MS_EXCEPTION_IF_NULL(list_body_block);
   list_body_block->AddPrevBlock(list_header_block);
 
@@ -3482,13 +3482,13 @@ FunctionBlockPtr Parser::ParseListCompIter(const FunctionBlockPtr &block, const 
   WriteAssignVars(list_body_block, gen_target_node, target_var);
 
   // Create `i = i + 1`.
-  std::string add_module_name = "mindspore.ops.composite.multitype_ops.add_impl";
+  constexpr auto add_module_name = "mindspore.ops.composite.multitype_ops.add_impl";
   ValuePtr add_op = prim::GetPythonOps("add", add_module_name);
   auto add_one = NewValueNode(static_cast<int64_t>(1));
   CNodePtr next_iter_idx = list_body_block->func_graph()->NewCNodeInOrder({NewValueNode(add_op), iter_idx, add_one});
   list_body_block->WriteVariable(iter_idx->name(), next_iter_idx);
 
-  // Call the header graph with params: {iter_idx, list_param}.
+  // Call the header graph with params: {iter_idx, list_param, valid_elt_got}.
   AnfNodePtr last_list;
   AnfNodePtr last_valid_elt_got;
   if (current_generator_num == generators_num) {
@@ -3510,7 +3510,7 @@ FunctionBlockPtr Parser::ParseListCompIter(const FunctionBlockPtr &block, const 
 
   // Create after graph.
   FunctionBlockPtr list_after_block =
-    MakeFunctionBlock(std::make_shared<TraceForAfter>(block->func_graph()->debug_info()));
+    MakeFunctionBlock(MakeTraceInfo<TraceForAfter>(block->func_graph()->debug_info()));
   MS_EXCEPTION_IF_NULL(list_after_block);
   list_after_block->AddPrevBlock(list_header_block);
 
@@ -3526,9 +3526,9 @@ FunctionBlockPtr Parser::ParseListCompIter(const FunctionBlockPtr &block, const 
     AnfNodePtr empty_output = NewValueNode(std::make_shared<ValueList>(empty));
 
     FunctionBlockPtr not_empty_block =
-      MakeFunctionBlock(std::make_shared<TraceIfStmtTrueBranch>(list_after_block->func_graph()->debug_info()));
+      MakeFunctionBlock(MakeTraceInfo<TraceIfStmtTrueBranch>(list_after_block->func_graph()->debug_info()));
     FunctionBlockPtr empty_block =
-      MakeFunctionBlock(std::make_shared<TraceIfStmtTrueBranch>(list_after_block->func_graph()->debug_info()));
+      MakeFunctionBlock(MakeTraceInfo<TraceIfStmtTrueBranch>(list_after_block->func_graph()->debug_info()));
     MS_EXCEPTION_IF_NULL(not_empty_block);
     MS_EXCEPTION_IF_NULL(empty_block);
 
@@ -3566,15 +3566,18 @@ void Parser::ParseListCompIfs(const FunctionBlockPtr &list_header_block, const F
 
   // Create if-true graph.
   FunctionBlockPtr if_true_block =
-    MakeFunctionBlock(std::make_shared<TraceIfStmtTrueBranch>(list_body_block->func_graph()->debug_info()));
+    MakeFunctionBlock(MakeTraceInfo<TraceIfStmtTrueBranch>(list_body_block->func_graph()->debug_info()));
   MS_EXCEPTION_IF_NULL(if_true_block);
   if_true_block->AddPrevBlock(list_body_block);
 
   // Decide whether to recursively call ParseListCompIter based on generators_node.size().
   size_t current_generator_num = generators_node.size();
+  if (list_header_block->func_graph()->parameters().size() < 3) {
+    MS_LOG(EXCEPTION) << "Invalid list header block without enough parameters.";
+  }
   AnfNodePtr list_param = list_header_block->func_graph()->parameters()[1];
   AnfNodePtr valid_elt_got = list_header_block->func_graph()->parameters()[2];
-  std::string add_module_name = "mindspore.ops.composite.multitype_ops.add_impl";
+  constexpr auto add_module_name = "mindspore.ops.composite.multitype_ops.add_impl";
   ValuePtr add_op = prim::GetPythonOps("add", add_module_name);
   if (current_generator_num == 1) {
     // Handle elt attribute in body block.
@@ -3600,7 +3603,7 @@ void Parser::ParseListCompIfs(const FunctionBlockPtr &list_header_block, const F
 
   // Create if-false graph.
   FunctionBlockPtr if_false_block =
-    MakeFunctionBlock(std::make_shared<TraceIfStmtFalseBranch>(list_body_block->func_graph()->debug_info()));
+    MakeFunctionBlock(MakeTraceInfo<TraceIfStmtFalseBranch>(list_body_block->func_graph()->debug_info()));
   MS_EXCEPTION_IF_NULL(if_false_block);
   if_false_block->AddPrevBlock(list_body_block);
   // Skip current iter_idx, jump to header block for next.
