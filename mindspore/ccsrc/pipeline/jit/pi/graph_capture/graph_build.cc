@@ -4493,6 +4493,24 @@ std::pair<FuncGraphPtr, BindArgumentsHelper<ValueNode *>> MindGraphBuilder::Buil
     MS_LOG(INFO) << "Failed to get function graph builder for forward graph.";
     return std::pair<FuncGraphPtr, BindArgumentsHelper<ValueNode *>>(nullptr, bind_helper);
   }
+  if (bind_vargs.size() != 0) {
+    MS_LOG(INFO) << "Build outer fg for vargs scene.";
+    auto outer_fg = std::make_shared<FuncGraph>();
+    AnfNodePtrList call_forward_inputs = {mindspore::NewValueNode(fg)};
+    for (size_t i = 0; i < bind_args.size(); ++i) {
+      (void)call_forward_inputs.emplace_back(outer_fg->add_parameter());
+    }
+    AnfNodePtrList vargs_tuple = {mindspore::NewValueNode(prim::kPrimMakeTuple)};
+    for (size_t i = 0; i < bind_vargs.size(); ++i) {
+      (void)vargs_tuple.emplace_back(outer_fg->add_parameter());
+    }
+    auto vargs_node = outer_fg->NewCNodeInOrder(vargs_tuple);
+    (void)call_forward_inputs.emplace_back(vargs_node);
+    auto call_forward_node = outer_fg->NewCNodeInOrder(call_forward_inputs);
+    outer_fg->set_output(call_forward_node);
+    return std::pair<FuncGraphPtr, BindArgumentsHelper<ValueNode *>>(outer_fg, bind_helper);
+  }
+
   return std::pair<FuncGraphPtr, BindArgumentsHelper<ValueNode *>>(fg, bind_helper);
 }
 
