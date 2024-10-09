@@ -19,7 +19,7 @@
 from mindspore.common._register_for_tensor import tensor_operator_registry
 from mindspore.ops import _constants
 from mindspore.ops.function import *
-from mindspore.ops.function.array_func import chunk_ext
+from mindspore.ops.function.array_func import chunk_ext, zero_
 from mindspore.ops.function.math_func import all, argmax_ext
 from mindspore.ops.function.random_func import uniform_ext
 from mindspore.ops import operations as P
@@ -227,6 +227,7 @@ setattr(tensor_operator_registry, 'vsplit', vsplit)
 setattr(tensor_operator_registry, 'hsplit', hsplit)
 setattr(tensor_operator_registry, 'dsplit', dsplit)
 setattr(tensor_operator_registry, 'zeros_like', zeros_like)
+setattr(tensor_operator_registry, 'zero_', zero_)
 setattr(tensor_operator_registry, 'scalar_to_tensor', scalar_to_tensor)
 setattr(tensor_operator_registry, 'stop_gradient', stop_gradient)
 setattr(tensor_operator_registry, 'masked_fill', masked_fill)
@@ -397,13 +398,13 @@ setattr(tensor_operator_registry, 'argwhere', argwhere)
 setattr(tensor_operator_registry, 'coo_add', coo_add)
 setattr(tensor_operator_registry, 'topk', topk)
 setattr(tensor_operator_registry, 'isfinite', isfinite)
-setattr(tensor_operator_registry, 'to', _cast)
-setattr(tensor_operator_registry, 'bool', _cast)
-setattr(tensor_operator_registry, 'float', _cast)
-setattr(tensor_operator_registry, 'half', _cast)
-setattr(tensor_operator_registry, 'int', _cast)
-setattr(tensor_operator_registry, 'long', _cast)
-setattr(tensor_operator_registry, 'byte', _cast)
+setattr(tensor_operator_registry, 'to', cast)
+setattr(tensor_operator_registry, 'bool', cast)
+setattr(tensor_operator_registry, 'float', cast)
+setattr(tensor_operator_registry, 'half', cast)
+setattr(tensor_operator_registry, 'int', cast)
+setattr(tensor_operator_registry, 'long', cast)
+setattr(tensor_operator_registry, 'byte', cast)
 setattr(tensor_operator_registry, 'cholesky', cholesky)
 setattr(tensor_operator_registry, 'cholesky_inverse', cholesky_inverse)
 setattr(tensor_operator_registry, 'cholesky_solve', cholesky_solve)
