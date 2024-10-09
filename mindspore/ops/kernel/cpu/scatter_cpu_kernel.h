@@ -24,7 +24,7 @@
 #include <utility>
 #include "kernel/cpu/cpu_kernel.h"
 #include "mindapi/base/types.h"
-#include "plugin/factory/ms_factory.h"
+#include "include/common/factory/ms_factory.h"
 #include "include/common/utils/utils.h"
 
 namespace mindspore::kernel {
@@ -67,7 +67,7 @@ class ScatterCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelper<
   size_t input_dims_{0};
   int64_t axis_{0};
   std::vector<size_t> output_stride_{};
-  std::vector<size_t> indices_stride_{};
+  std::vector<int> indices_stride_{};
   Reduce reduction_type_{Reduce::REDUCE_NONE};
   std::string input_name_{"input"};
   std::string axis_name_{"dim"};

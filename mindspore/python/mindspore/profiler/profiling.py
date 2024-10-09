@@ -160,6 +160,7 @@ def _calculate_dataset_item(row, execution_time_map, ts_map):
     else:
         logger.warning("Can not map the start time for item: %s.", row)
 
+
 def _ascend_graph_msprof_generator(mindstudio_profiler_output, model_iteration_dict):
     """Executing the msprof export mode."""
     try:
@@ -257,7 +258,8 @@ class Profiler:
         timeline_limit (int, optional): (Ascend/GPU) Set the maximum storage size of the timeline file (unit M).
             When using this parameter, `op_time` must be set to True. Default value: ``500`` .
         profile_framework (str, optional): (Ascend/GPU) The host information to collect, it must be one of
-            ["all", "time", None], When is not set to None, it would collect the host profiler data.
+            ["all", "time", None], When is not set to None, it would collect the host profiler data. When using this
+            parameter, the op_time parameter must be enabled.
             Default: None.
 
             - "all": Record host timestamp.
@@ -1911,4 +1913,7 @@ class Profiler:
         if not isinstance(self._with_stack, bool):
             logger.warning(f"For '{self.__class__.__name__}', the parameter with_stack must be bool, but got "
                            f"type {type(self._with_stack)}, it will be set to False.")
+            self._with_stack = False
+        if self._with_stack and self._profile_framework not in ["time", "all"]:
+            logger.warning("When using the with_stack parameter, the profile_framework parameter must be enabled.")
             self._with_stack = False

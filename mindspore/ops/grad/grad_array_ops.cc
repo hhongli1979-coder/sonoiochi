@@ -75,26 +75,6 @@ std::vector<int64_t> TileShape(const std::vector<int64_t> &dims, const std::vect
 
   return res;
 }
-
-inline NodePtr MinOrMaxOpGetMask(BpropBuilder *ib, const NodePtr &x, const NodePtr &out) {
-  auto out_is_nan = ib->IsNanFunc(out);
-  auto input_is_nan = [&x](Emitter *e) -> NodePtrList { return {e->IsNanFunc(x)}; };
-  auto input_equal_out = [&x, &out](Emitter *e) -> NodePtrList { return {e->Equal(x, out)}; };
-  return ib->Conditional(out_is_nan, input_is_nan, input_equal_out);
-}
-
-NodePtr MinOrMaxOpGrad(BpropBuilder *ib, const NodePtr &x, const NodePtr &out, const NodePtr &dout) {
-  auto mask = MinOrMaxOpGetMask(ib, x, out);
-  auto x_zeros = ib->Zeros(x);
-  auto mask_sum = ib->SumExt(mask, ib->EmitValue(kNone), ib->Value(false), ib->EmitValue(kNone));
-  auto grad_div_mask_sum = ib->Div(dout, ib->Cast(mask_sum, ib->GetDtype(dout)));
-  if (ib->GetDtypeId(grad_div_mask_sum) != ib->GetDtypeId(x_zeros)) {
-    grad_div_mask_sum =
-      ib->Cast(ib->SumExt(grad_div_mask_sum, ib->EmitValue(kNone), ib->Value(false)), ib->GetDtype(x_zeros));
-  }
-  auto dx = ib->MaskedFill(x_zeros, mask, grad_div_mask_sum);
-  return {dx};
-}
 }  // namespace
 
 DEF_PURE_SHAPE_CALC(g_gather_drop_negative)
@@ -829,8 +809,15 @@ NodePtrList DynBinopGradSelect(BpropBuilder *ib, const NodePtr &cond, const Node
         reduce[i] = ib->Reshape(reduce[i], ib->Shape(inputs[i]));
       }
     } else {
-      bool keep_dims = (!IsDynamicRank(shape[kIndex0]) && !IsDynamicRank(shape[kIndex1]) &&
-                        !IsDynamicRank(shape[kIndex2]) && shape[i].size() >= shape[i ^ 1].size());
+      bool keep_dims = True;
+      for (size_t j = 1; j < kDim3; j++) {
+        if (shape[i].size() < shape[j].size()) {
+          keep_dims = False;
+          break;
+        }
+      }
+      keep_dims = (!IsDynamicRank(shape[kIndex0]) && !IsDynamicRank(shape[kIndex1]) && !IsDynamicRank(shape[kIndex2]) &&
+                   keep_dims);
       reduce[i] = ib->ReduceSum(reduce[i], broadcast_axes[i], keep_dims, true);
       reduce[i] = ib->Reshape(reduce[i], ib->Shape(inputs[i]));
     }
@@ -1033,7 +1020,8 @@ REG_BPROP_BUILDER("SortExt").SetUnusedInputs({i2, i3}).SetBody(BODYFUNC(ib) {
   auto indices = ib->TupleGetItem(ib->GetInput(kIndex4), kIndex1);
   auto dout0 = ib->TupleGetItem(ib->GetInput(kIndex5), kIndex0);
   auto zeros = ib->ZerosLikeExt(input, ib->Value(static_cast<int64_t>(ib->GetDtypeId(dout0))));
-  auto res = ib->Emit("Scatter", {zeros, dim, indices, dout0, ib->EmitValue(MakeValue<int64_t>(0))});
+  auto reduce = ib->Value(static_cast<int64_t>(Reduce::REDUCE_NONE));
+  auto res = ib->Emit("Scatter", {zeros, dim, indices, dout0, reduce});
   return {res, ib->OutZeros(dim), ib->OutZeros(ib->GetInput(kIndex2)), ib->OutZeros(ib->GetInput(kIndex3))};
 });
 
@@ -1832,6 +1820,14 @@ REG_BPROP_BUILDER("Transpose").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
   return {ib->Transpose(dout, res_perm), ib->OutZeros(perm)};
 });
 
+REG_BPROP_BUILDER("TransposeExt").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib) {
+  auto dim0 = ib->GetInput(kIndex1);
+  auto dim1 = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex4);
+  auto dx = ib->Emit("TransposeExt", {dout, dim0, dim1});
+  return {dx, ib->OutZeros(dim0), ib->OutZeros(dim1)};
+});
+
 REG_BPROP_BUILDER("Slice").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto begin = ib->GetInput(kIndex1);
@@ -1964,7 +1960,7 @@ REG_BPROP_BUILDER("Tile").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
   NodePtr dx;
   auto need_reduce = ib->NeedReduce(r_shape, axis, false);
   if (need_reduce.first) {
-    dx = ib->ReduceSum(dout_reshaped, axis);
+    dx = ib->SumExt(dout_reshaped, axis, ib->Value(false));
   } else {
     dx = ib->Reshape(dout_reshaped, ib->TensorToTuple(need_reduce.second));
   }
@@ -2184,28 +2180,6 @@ REG_BPROP_BUILDER("Size").SetUnusedInputs({i0, i1, i2}).SetBody(ReturnZeros);
 
 REG_BPROP_BUILDER("SearchSorted").SetUnusedInputs({i0, i1, i2, i3, i4, i5, i6}).SetBody(ReturnZeros);
 
-REG_BPROP_BUILDER("StridedSliceV2").SetUnusedInputs({i0, i4}).SetBody(BODYFUNC(ib) {
-  auto x = ib->GetInput(kIndex0);
-  auto begin = ib->GetInput(kIndex1);
-  auto end = ib->GetInput(kIndex2);
-  auto strides = ib->GetInput(kIndex3);
-  auto dout = ib->GetInput(kIndex5);
-  auto x_shape_vec = ib->GetShape(x);
-  NodePtr x_shape;
-  if (IsDynamic(x_shape_vec)) {
-    x_shape = ib->Shape(x);
-  } else {
-    x_shape = ib->Tensor(x_shape_vec);
-  }
-  auto dx = ib->Emit("StridedSliceV2Grad", {x_shape, begin, end, strides, dout},
-                     {{"begin_mask", ib->GetAttr("begin_mask")},
-                      {"end_mask", ib->GetAttr("end_mask")},
-                      {"ellipsis_mask", ib->GetAttr("ellipsis_mask")},
-                      {"new_axis_mask", ib->GetAttr("new_axis_mask")},
-                      {"shrink_axis_mask", ib->GetAttr("shrink_axis_mask")}});
-  return {dx, ib->OutZeros(begin), ib->OutZeros(end), ib->OutZeros(strides)};
-});
-
 REG_BPROP_BUILDER("MaskedFill").SetUnusedInputs({i2, i3}).SetBody(BODYFUNC(ib) {
   auto input_data = ib->GetInput(kIndex0);
   auto mask = ib->GetInput(kIndex1);
@@ -2338,8 +2312,7 @@ REG_BPROP_BUILDER("EmbeddingLookup").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(
   (void)std::copy(new_indices_shape.begin(), new_indices_shape.end(), std::back_inserter(actual_dout_shape));
   (void)std::copy(x_shp_tail.begin(), x_shp_tail.end(), std::back_inserter(actual_dout_shape));
   auto actual_dout = ib->Reshape(dout, actual_dout_shape);
-  return {ib->MakeTuple({new_indices, actual_dout, ib->Value<ShapeVector>(x_shp)}), ib->OutZeros(indices),
-          ib->OutZeros(offset)};
+  return {actual_dout, ib->OutZeros(indices), ib->OutZeros(offset)};
 });
 
 REG_BPROP_BUILDER("MaskedSelect").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
@@ -2714,7 +2687,7 @@ REG_BPROP_BUILDER("MaskedScatter").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
     auto dupdates_val = ib->Cast(ib->Emit("MaskedSelect", {dout, mask}), kFloat32);
     auto length = ib->TupleGetItem(ib->Shape(dupdates_val), LongToSize(0));
     auto scatter_indices = ib->Range(length);
-    auto axis = ib->Value(0);
+    auto axis = ib->Value<int64_t>(0);
     auto reduce = ib->Value(static_cast<int64_t>(Reduce::REDUCE_NONE));
     dupdates = ib->Emit("TensorScatterElements", {dupdates, scatter_indices, dupdates_val, axis, reduce});
     // The operator test case pass on cpu or ascend backend. But it may fail once enabled on gpu backend for pynative
@@ -2777,16 +2750,6 @@ REG_BPROP_BUILDER("TransShape").SetUnusedInputs({i1, i2}).SetBody(BODYFUNC(ib) {
   auto dout = ib->GetInput(kIndex3);
   auto dx = ib->Emit("TransShape", {dout, ib->Shape(x)});
   return {dx, ib->OutZeros(shape)};
-});
-
-REG_BPROP_BUILDER("Max").SetBody(BODYFUNC(ib) {
-  auto dx = MinOrMaxOpGrad(ib, ib->GetInput(kIndex0), ib->GetInput(kIndex1), ib->GetInput(kIndex2));
-  return {dx};
-});
-
-REG_BPROP_BUILDER("Min").SetBody(BODYFUNC(ib) {
-  auto dx = MinOrMaxOpGrad(ib, ib->GetInput(kIndex0), ib->GetInput(kIndex1), ib->GetInput(kIndex2));
-  return {dx};
 });
 
 REG_BPROP_BUILDER("RepeatInterleaveInt").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
