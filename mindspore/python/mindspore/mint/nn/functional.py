@@ -637,19 +637,17 @@ def smooth_l1_loss(input, target, reduction='mean', beta=1.0):
         This is an experimental optimizer API that is subject to change.
 
     Note:
-        - Arg `input` and `other` comply with the implicit type conversion rules to make the data types consistent.
+        - Arg `input` and `target` comply with the implicit type conversion rules to make the data types consistent.
           If they have different data types, the lower precision data type will be converted to relatively the
           highest precision data type.
 
     Args:
         input (Tensor): Tensor of shape :math:`(N, *)` where :math:`*` means, any number of additional dimensions.
             Supported dtypes:
-
-                - Ascend: float16, float32, bfloat16.
+                Ascend: float16, float32, bfloat16.
         target (Tensor): Ground truth data, tensor of shape :math:`(N, *)`, same shape as the `input`.
             Supported dtypes:
-
-                - Ascend: float16, float32, bfloat16.
+                Ascend: float16, float32, bfloat16.
         reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
             ``'sum'`` . Default: ``'mean'`` .
 
