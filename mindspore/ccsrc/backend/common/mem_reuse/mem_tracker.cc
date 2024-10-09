@@ -148,23 +148,21 @@ void MemoryTrackerEnabled::AddMemInfoForKernelTensor(const std::string &task_nam
                                                      size_t line_num) {
   auto mem_info = NewMemInfo(task_name, type, size, kernel_tensor, file_name, line_num);
   if (mem_info != nullptr) {
-    // debug_mem_infos_.emplace_back(new DebugMemInfo("add kernel tensor", kernel_tensor, file_name, line_num));
     kernel_tensor_mem_map[kernel_tensor] = mem_info;
   }
 }
 
 void MemoryTrackerEnabled::AddMemInfo(const std::string &task_name, MemType type, size_t size,
                                       DeviceAddress *device_address, const std::string &file_name, size_t line_num) {
-  debug_mem_infos_.emplace_back(new DebugMemInfo(task_name, device_address, file_name, line_num));
   MS_EXCEPTION_IF_NULL(device_address);
   if (device_address->GetDeviceType() == DeviceType::kCPU) {
     return;
   }
   std::lock_guard<std::mutex> lock(mutex_);
+  debug_mem_infos_.emplace_back(new DebugMemInfo(task_name, device_address, file_name, line_num));
 
   if (device_address->kernel_tensor() == nullptr) {
     auto mem_info = NewMemInfo(task_name, type, size, nullptr, file_name, line_num);
-    // debug_mem_infos_.emplace_back(new DebugMemInfo("kernel tensor is nullptr", device_address, file_name, line_num));
     device_address_mem_map[device_address] = mem_info;
   } else {
     AddMemInfoForKernelTensor(task_name, type, size, device_address->kernel_tensor().get(), file_name, line_num);
@@ -218,7 +216,6 @@ void MemoryTrackerEnabled::AddCompileTimeMemInfo(const std::string &task_name, s
 
 void MemoryTrackerEnabled::BindDevicePtr(DeviceAddress *device_address, DeviceMemPtr device_ptr,
                                          const std::string &file_name, size_t line_num) {
-  // debug_mem_infos_.emplace_back(new DebugMemInfo("Bind ptr", device_address, file_name, line_num));
   if (device_address == nullptr) {
     return;
   }
@@ -226,6 +223,7 @@ void MemoryTrackerEnabled::BindDevicePtr(DeviceAddress *device_address, DeviceMe
   if (device_address->GetDeviceType() == DeviceType::kCPU) {
     return;
   }
+  debug_mem_infos_.emplace_back(new DebugMemInfo("Bind ptr", device_address, file_name, line_num));
   MemInfoPtr mem_info{nullptr};
   if (device_address->kernel_tensor() == nullptr) {
     auto iter = device_address_mem_map.find(device_address);
