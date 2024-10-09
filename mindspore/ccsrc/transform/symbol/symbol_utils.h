@@ -48,7 +48,6 @@ auto RunAscendApi(Function f, const char *file, int line, const char *call_f, co
         if (error_code == ACL_ERROR_RT_DEVICE_MEM_ERROR &&
             !mindspore::UCEException::GetInstance().get_has_throw_error()) {
           mindspore::UCEException::GetInstance().set_uce_flag(true);
-          MS_LOG(EXCEPTION) << "UCEError error occurs when execute.";
         }
         if (error_code == ACL_ERROR_RT_DEVICE_TASK_ABORT) {
           mindspore::UCEException::GetInstance().set_force_stop_flag(true);
@@ -81,7 +80,6 @@ auto RunAscendApi(Function f, const char *file, int line, const char *call_f, co
         if (error_code == ACL_ERROR_RT_DEVICE_MEM_ERROR &&
             !mindspore::UCEException::GetInstance().get_has_throw_error()) {
           mindspore::UCEException::GetInstance().set_uce_flag(true);
-          MS_LOG(EXCEPTION) << "UCEError error occurs when execute.";
         }
         if (error_code == ACL_ERROR_RT_DEVICE_TASK_ABORT) {
           mindspore::UCEException::GetInstance().set_force_stop_flag(true);
