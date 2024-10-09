@@ -110,6 +110,7 @@ REGISTER_DEFINE_TEMPLATE = Template(
       *m, "${class_name}Prim_")
       .def(py::init<>())
       .def("__call__", &${class_name}PrimAdapter::Call, "Call ${class_name} op.");
+    m->def(\"${pyboost_op_name}_test\", &mindspore::pynative::${pyboost_cfunc_name}_Test, \"Test api overload.\");
     m->def(\"${pyboost_op_name}\", &mindspore::pynative::${pyboost_cfunc_name}, \"Encrypt the data.\");""")
 REGISTER_TEMPLATE = Template("void RegisterPyBoostFunction(py::module *m) {${register_func}\n}")
 

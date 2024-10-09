@@ -38,6 +38,7 @@ from mindspore import _checkparam as validator
 from mindspore._checkparam import check_is_number, is_stub_tensor, check_hook_fn
 from mindspore._check_jit_forbidden_api import jit_forbidden_register
 from mindspore.common.symbol import Symbol
+from mindspore._c_expression import pyboost_pow_test, pyboost_isclose_test
 
 np_types = (np.int8, np.int16, np.int32, np.int64,
             np.uint8, np.uint16, np.uint32, np.uint64, np.float16,
@@ -1794,11 +1795,11 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('i0')(self)
 
-    def isclose(self, x2, rtol=1e-05, atol=1e-08, equal_nan=False):
+    def isclose(self, x2, **kwargs):
         """
         For details, please refer to :func:`mindspore.ops.isclose`.
         """
-        return tensor_operator_registry.get('isclose')(self, x2, rtol, atol, equal_nan)
+        return  pyboost_isclose_test([self, x2], kwargs)
 
     def isneginf(self):
         r"""
@@ -1852,7 +1853,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         r"""
         For details, please refer to :func:`mindspore.ops.pow`.
         """
-        return tensor_operator_registry.get('pow')(self, exponent)
+        return  pyboost_pow_test([self, exponent])
 
     def log(self):
         """
