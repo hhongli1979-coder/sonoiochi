@@ -1,0 +1,5 @@
+__abs__:
+  op_name: abs
+  Ascend: aclnn
+  CPU: python
+  GPU: python

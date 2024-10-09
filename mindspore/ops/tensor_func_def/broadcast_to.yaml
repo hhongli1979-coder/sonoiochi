@@ -1,0 +1,5 @@
+broadcast_to:
+  op_name: broadcast_to
+  Ascend: aclnn
+  CPU: python
+  GPU: python

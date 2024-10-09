@@ -1,0 +1,5 @@
+bmm:
+  op_name: bmm_ext
+  Ascend: aclnn
+  CPU: python
+  GPU: python

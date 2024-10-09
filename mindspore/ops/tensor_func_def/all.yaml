@@ -1,0 +1,5 @@
+all:
+  op_name: reduce_all
+  Ascend: aclnn
+  CPU: python
+  GPU: python
