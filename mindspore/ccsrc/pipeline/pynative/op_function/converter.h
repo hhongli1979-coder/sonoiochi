@@ -19,6 +19,7 @@
 #include <string>
 #include <vector>
 #include <utility>
+#include <unordered_map>
 #include "pipeline/pynative/base.h"
 #include "pipeline/pynative/pynative_execute.h"
 #include "include/common/pybind_api/api_register.h"
@@ -50,7 +51,7 @@ static std::unordered_map<std::string, ops::OP_DTYPE> type_str_map = {
 };
 // information of single parameter
 struct FunctionParameter {
-  FunctionParameter(const std::string &fmt);
+  explicit FunctionParameter(const std::string &fmt);
   bool check(const py::object &obj);
   void set_default_str(const std::string &str);
   py::object get_default_value();
