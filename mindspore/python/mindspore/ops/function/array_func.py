@@ -65,9 +65,9 @@ from mindspore.ops._utils.utils import ms_arrange
 
 from mindspore.ops.auto_generate import cat, range, scatter_nd, deepcopy, masked_fill, diagonal, expand_dims, \
     flip, transpose, triu, unsorted_segment_sum, diag, gather, gather_d, gather_nd, reshape, masked_select, \
-    broadcast_to, strided_slice, ones, zeros, max_, min_, select
+    broadcast_to, strided_slice, ones, zeros, max_, min_, select, zero_
 from mindspore.ops.auto_generate import tensor_scatter_elements as tensor_scatter_elements_ext
-from mindspore.ops.auto_generate.gen_ops_prim import scatter_add_ext_op, slice_ext_op, gather_d_op
+from mindspore.ops.auto_generate.gen_ops_prim import scatter_add_ext_op, gather_d_op
 from mindspore.ops.operations.manually_defined import tile, rank, scalar_cast
 from mindspore.ops.auto_generate.pyboost_inner_prim import _PyboostOneHotExtPrim, tril_ext_impl
 
@@ -970,6 +970,9 @@ def chunk_ext(input, chunks, dim=0):
 
     Note:
         This function may return less than the specified number of chunks!
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
 
     Args:
         input (Tensor): A Tensor to be cut.
@@ -4926,7 +4929,7 @@ def split_ext(tensor, split_size_or_sections, axis=0):
 
 def tril(input, diagonal=0):  # pylint: disable=redefined-outer-name
     """
-    Returns the lower triangle part of 'input' (elements that contain the diagonal and below),
+    Returns the lower triangle part of `input` (elements that contain the diagonal and below),
     and set the other elements to zeros.
 
     Args:
@@ -4936,13 +4939,13 @@ def tril(input, diagonal=0):  # pylint: disable=redefined-outer-name
             indicating the main diagonal.
 
     Returns:
-        Tensor, the same shape and data type as the input `x`.
+        Tensor, the same shape and data type as the `input`.
 
     Raises:
-        TypeError: If `x` is not a Tensor.
+        TypeError: If `input` is not a Tensor.
         TypeError: If `diagonal` is not an int.
-        TypeError: If the type of `x` is neither number nor bool.
-        ValueError: If the rank of `x` is less than 2.
+        TypeError: If the type of `input` is neither number nor bool.
+        ValueError: If the rank of `input` is less than 2.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -4987,11 +4990,8 @@ def tril(input, diagonal=0):  # pylint: disable=redefined-outer-name
 
 def tril_ext(input, diagonal=0):
     """
-    Returns the lower triangle part of 'input' (elements that contain the diagonal and below),
+    Returns the lower triangle part of `input` (elements that contain the diagonal and below),
     and set the other elements to zeros.
-
-    .. warning::
-        This is an experimental API that is subject to change or deletion.
 
     Args:
         input (Tensor): A Tensor with shape :math:`(x_1, x_2, ..., x_R)`. The rank must be at least 2.
@@ -5000,13 +5000,13 @@ def tril_ext(input, diagonal=0):
             indicating the main diagonal.
 
     Returns:
-        Tensor, the same shape and data type as the input `x`.
+        Tensor, the same shape and data type as the `input`.
 
     Raises:
-        TypeError: If `x` is not a Tensor.
+        TypeError: If `input` is not a Tensor.
         TypeError: If `diagonal` is not an int.
-        TypeError: If the type of `x` is neither number nor bool.
-        ValueError: If the rank of `x` is less than 2.
+        TypeError: If the type of `input` is neither number nor bool.
+        ValueError: If the rank of `input` is less than 2.
 
     Supported Platforms:
         ``Ascend``
@@ -5679,48 +5679,6 @@ def narrow(input, axis, start, length):
     sizes = list(input.shape)
     sizes[axis] = length
     return tensor_slice(input, begins, sizes)
-
-
-def narrow_ext(input, dim, start, length):
-    """
-    Returns a narrowed tensor from input tensor, and
-    the dimension axis is input from start to start + length.
-
-    Args:
-        input (Tensor): the tensor to narrow.
-        dim (int): dimension  along which to narrow.
-        start (int): the starting dimension.
-        length (int): the distance to the ending dimension.
-
-    Returns:
-        Tensor.
-
-    Raises:
-        ValueError: If dim is out of range [-input.ndim, input.ndim).
-        ValueError: If start is out of range [-input.shape[dim], input.shape[dim]].
-        ValueError: It length is out of range [0, input.shape[dim]-start].
-
-    Supported Platforms:
-        ``Ascend``
-
-    Examples:
-        >>> import mindspore
-        >>> from mindspore import ops
-        >>> from mindspore import Tensor
-        >>> x = Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]], mindspore.int32)
-        >>> output = ops.narrow(x, 0, 0, 2)
-        >>> print(output)
-        [[ 1 2 3]
-         [ 4 5 6]]
-        >>> output = ops.narrow(x, 1, 1, 2)
-        >>> print(output)
-        [[ 2 3]
-         [ 5 6]
-         [ 8 9]]
-    """
-    validator.check_value_type("input", input, Tensor, "narrow")
-    return slice_ext_op(input, dim, start, start + length, 1)
-
 
 def topk(input, k, dim=None, largest=True, sorted=True):
     r"""
@@ -7098,6 +7056,7 @@ __all__ = [
     'ones_like',
     'zeros',
     'zeros_like',
+    'zero_',
     'shape',
     'shape_',
     'reverse',
