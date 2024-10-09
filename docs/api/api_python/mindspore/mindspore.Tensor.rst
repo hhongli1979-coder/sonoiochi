@@ -83,6 +83,7 @@ mindspore.Tensor
     mindspore.Tensor.bmm
     mindspore.Tensor.bool
     mindspore.Tensor.broadcast_to
+    mindspore.Tensor.byte
     mindspore.Tensor.cauchy
     mindspore.Tensor.ceil
     mindspore.Tensor.cholesky
@@ -95,7 +96,6 @@ mindspore.Tensor
     mindspore.Tensor.conj
     mindspore.Tensor.contiguous
     mindspore.Tensor.copy
-    mindspore.Tensor.copy_
     mindspore.Tensor.copysign
     mindspore.Tensor.cos
     mindspore.Tensor.cosh

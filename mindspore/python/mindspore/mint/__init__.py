@@ -55,7 +55,7 @@ from mindspore.ops.auto_generate import stack_ext as stack
 # 7
 from mindspore.ops.function.array_func import unsqueeze
 # 8
-
+from mindspore.ops.auto_generate import transpose_ext as transpose
 # 9
 from mindspore.ops.auto_generate import masked_select
 from mindspore.ops.function.math_func import cross
@@ -347,7 +347,7 @@ from mindspore.ops.auto_generate import trace_ext as trace
 
 from mindspore.ops.function.array_func import reshape
 
-from mindspore.ops.auto_generate import outer
+from mindspore.ops.auto_generate import outer_ext as outer
 
 # 304
 from mindspore.ops.function.array_func import tril_ext as tril
@@ -1070,6 +1070,22 @@ def sub(input, other, *, alpha=1):
     return ops.auto_generate.sub_ext(input, other, alpha)
 
 
+def swapaxes(input, axis0, axis1):
+    '''
+    Interchange two axes of a tensor, alias for mint.transpose()
+
+    Examples:
+        >>> import numpy as np
+        >>> from mindspore import mint
+        >>> from mindspore import Tensor
+        >>> input = Tensor(np.ones((2,3,4), dtype=np.float32))
+        >>> output = mint.swapaxes(input, 0, 2)
+        >>> print(output.shape)
+        (4, 3, 2)
+    '''
+    return transpose(input, axis0, axis1)
+
+
 def zeros(size, *, dtype=None):
     """
     Creates a tensor filled with 0 with shape described by `size` and fills it with value 0 in type of `dtype`.
@@ -1128,14 +1144,16 @@ def scatter(input, dim, index, src):
 
         output[i][j][index[i][j][k]] = src[i][j][k]  # if dim == 2
 
+    .. note::
+        The backward is supported only for the case `src.shape == index.shape` when `src` is a tensor.
+
     Args:
         input (Tensor): The target tensor. The rank of `input` must be at least 1.
         dim (int): Which axis to scatter. Accepted range is [-r, r) where r = rank(input).
         index (Tensor): The index to do update operation whose data must be positive number with type of mindspore.int32
             or mindspore.int64. Same rank as `input` . And accepted range is [-s, s) where s is the size along axis.
-        src (Tensor, float): The tensor doing the update operation with `input` , has the same data type as
-            `input`, and the shape of `src` should be equal to the shape of `index`. Also can be a float number to
-            scatter.
+        src (Tensor, float): The data doing the update operation with `input`. Can be a tensor with the same data type
+            as `input` or a float number to scatter.
 
     Returns:
         Tensor, has the same shape and type as `input` .
@@ -1143,7 +1161,6 @@ def scatter(input, dim, index, src):
     Raises:
         TypeError: If `index` is neither int32 nor int64.
         ValueError: If rank of any of `input` , `index` and `src` less than 1.
-        ValueError: If the shape of `src` is not equal to the shape of `index` .
         ValueError: If the rank of `src` is not equal to the rank of `input` .
         TypeError: If the data type of `input` and `src` have different dtypes.
         RuntimeError: If `index` has negative elements.
@@ -1215,7 +1232,8 @@ __all__ = [
     # 7
     'zeros',
     # 8
-
+    'transpose',
+    'swapaxes',
     # 9
 
     # 10

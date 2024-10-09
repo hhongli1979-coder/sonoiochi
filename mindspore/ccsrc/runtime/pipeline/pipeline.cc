@@ -29,7 +29,8 @@ Pipeline::Pipeline()
     : frontend_stage_(std::make_unique<AsyncRQueue>("frontend_queue", runtime::kThreadWaitLevel::kLevelFrontend)),
       bprop_stage_(std::make_unique<AsyncRQueue>("bprop_queue", kThreadWaitLevel::kLevelGrad)),
       backend_stage_(std::make_unique<AsyncRQueue>("backend_queue", kThreadWaitLevel::kLevelBackend)),
-      launch_stage_(std::make_unique<AsyncRQueue>("launch_queue", kThreadWaitLevel::kLevelDevice)) {}
+      launch_stage_(std::make_unique<AsyncRQueue>("launch_queue", kThreadWaitLevel::kLevelDevice)),
+      stress_detect_(std::make_unique<AsyncRQueue>("stress_detect_queue", kThreadWaitLevel::kLevelStressDetect)) {}
 
 void Pipeline::WaitAll() {
   GilReleaseWithCheck gil_release;
@@ -48,8 +49,19 @@ void Pipeline::WaitForward() {
 
 void Pipeline::SetSpin(bool spin) {
   frontend_stage_->SetSpin(spin);
+  bprop_stage_->SetSpin(spin);
   backend_stage_->SetSpin(spin);
   launch_stage_->SetSpin(spin);
+}
+
+void Pipeline::ChildAfterFork() {
+  MS_LOG(DEBUG) << "Pipeline reinitialize after fork start.";
+  AsyncRQueue::ChildAfterForkPre();
+  frontend_stage_->ChildAfterFork();
+  bprop_stage_->ChildAfterFork();
+  backend_stage_->ChildAfterFork();
+  launch_stage_->ChildAfterFork();
+  MS_LOG(DEBUG) << "Pipeline reinitialize after fork end.";
 }
 }  // namespace runtime
 }  // namespace mindspore
