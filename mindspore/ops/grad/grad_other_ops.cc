@@ -27,7 +27,7 @@ REG_BPROP_BUILDER("Assign").SetUnusedInputs({i0, i1, i2}).SetBody(BODYFUNC(ib) {
   return {dout, ib->OutZeros(y)};
 });
 
-REG_BPROP_BUILDER("CopyExt").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("CopyExt").SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto y = ib->GetInput(kIndex1);
   auto y_dtype = ib->GetDtype(y);
