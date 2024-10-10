@@ -80,6 +80,7 @@ class AtbBoostBase():
         self.kv_quant = None
         self.rank_id = get_real_rank()
         self.device_num = get_real_group_size()
+        self.ascend_weight = []
 
     def _convert_tensor_format_and_dtype(self, tensor, dtype=mstype.float16):
         tensor = self.cast(tensor, dtype=dtype)
@@ -140,6 +141,7 @@ class AtbBoostBase():
             self._convert_tensor_format_and_dtype(parm_dict[f"{norm_out_name}.weight"], dtype))
         ascend_weight.append(
             self._convert_tensor_format_and_dtype(parm_dict[f"{lm_head_name}.weight"], dtype))
+        self.ascend_weight = ascend_weight
         self.atb_encoder_operation.set_weights(ascend_weight)
         self.atb_decoder_operation.set_weights(ascend_weight)
 
