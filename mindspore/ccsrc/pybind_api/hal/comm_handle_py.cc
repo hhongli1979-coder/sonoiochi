@@ -44,6 +44,9 @@ CommHandlePy::~CommHandlePy() {
 }
 
 void CommHandlePy::Wait() {
+  static const std::string kProfilerNameHandleWait = "HandleWait";
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kDefault,
+                                     kProfilerNameHandleWait, false, false);
   if (comm_handle_ == nullptr) {
     return;
   }
