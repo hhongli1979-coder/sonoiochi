@@ -1,5 +1,5 @@
 /**
- * Copyright 2023 Huawei Technologies Co., Ltd
+ * Copyright 2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,22 +14,24 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_IDENTITY_H_
-#define MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_IDENTITY_H_
+#ifndef MINDSPORE_CORE_OPS_OP_FUNC_IMPL_IDENTITY_H
+#define MINDSPORE_CORE_OPS_OP_FUNC_IMPL_IDENTITY_H
 
-#include <memory>
 #include <vector>
-#include "mindapi/base/types.h"
+#include <set>
+#include <memory>
 #include "ops/ops_func_impl/op_func_impl.h"
+#include "mindspore/ccsrc/include/common/utils/utils.h"
 
-namespace mindspore {
-namespace ops {
-class OPS_API IdentityFuncImpl : public OpFuncImpl {
+namespace mindspore::ops {
+class IdentityFuncImpl : public OpFuncImpl {
  public:
-  BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
-  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
+  ShapeArray InferShape(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const override;
+  std::vector<TypeId> InferType(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const override;
+  bool GeneralInferRegistered() const override { return true; };
+  // For aclnn GetWorkspace
+  std::set<int64_t> GetValueDependArgIndices() const override { return {kIndex1, kIndex2}; };
 };
-}  // namespace ops
-}  // namespace mindspore
-
-#endif  // MINDSPORE_CORE_OPS_IDENTITY_H_
+using IdentityFuncImplPtr = std::shared_ptr<IdentityFuncImpl>;
+}  // namespace mindspore::ops
+#endif  // MINDSPORE_CORE_OPS_OP_FUNC_IMPL_IDENTITY_H
