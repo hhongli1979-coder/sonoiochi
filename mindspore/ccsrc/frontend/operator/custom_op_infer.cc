@@ -78,34 +78,10 @@ void GetInferFilePathAndFuncName(const PrimitivePtr &primitive, std::string *fil
 }
 
 BaseShapePtr CustomInferShapeByCPP(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
-  auto func_type = GetValue<std::string>(primitive->GetAttr(kAttrFuncType));
-  const auto &exec_info = GetValue<std::string>(primitive->GetAttr(kFuncName));
-  if (func_type != kAOTFuncType) {
-    MS_LOG(EXCEPTION) << "The custom operator of type '" << func_type
-                      << "' does not support shape inference in cpp yet, func name:" << exec_info;
-  }
-
   auto kernel_name = primitive->name();
-  std::string file_path;
-  std::string func_name;
-
-  if (auto pos = exec_info.find(":"); pos != std::string::npos) {
-    auto path = exec_info.substr(0, pos);
-    auto real_path = FileUtils::GetRealPath(path.c_str());
-    if (!real_path.has_value()) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', couldn't find the AOT binary file under path: " << path;
-    }
-    file_path = real_path.value();
-    func_name = exec_info.substr(pos + 1);
-  } else {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name << "', user defined function path '" << exec_info << "' is illegal.";
-  }
-
   std::vector<int64_t *> input_shapes;
   std::vector<int> ndims;
-
   std::vector<std::vector<int64_t>> shape_list;
-
   for (size_t idx = 0; idx < input_args.size(); idx++) {
     auto params_shape_ptr = CheckAndConvertUtils::GetTensorInputShape(kernel_name, input_args, idx);
     MS_EXCEPTION_IF_NULL(params_shape_ptr);
@@ -116,13 +92,17 @@ BaseShapePtr CustomInferShapeByCPP(const PrimitivePtr &primitive, const std::vec
   (void)std::transform(std::begin(shape_list), std::end(shape_list), std::back_inserter(input_shapes),
                        [](auto &v) { return &v[0]; });
 
+  AotExtraImpl attrs;
+  attrs.SetKernelPrim(primitive);
+
+  std::string file_path;
+  std::string func_name;
+  GetInferFilePathAndFuncName(primitive, &file_path, &func_name);
   void *handle = dlopen(file_path.c_str(), RTLD_LAZY | RTLD_LOCAL);
   if (!handle) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name << "', dlopen file under path" << file_path
                       << "throw the error: " << dlerror();
   }
-  AotExtraImpl attrs;
-  attrs.SetKernelPrim(primitive);
 
   auto infer_func = reinterpret_cast<std::add_pointer<std::vector<int64_t>(int *, int64_t **, AotExtra *)>::type>(
     dlsym(handle, (func_name + "InferShape").c_str()));
@@ -146,18 +126,7 @@ BaseShapePtr CustomInferShapeByCPP(const PrimitivePtr &primitive, const std::vec
 }
 
 TypePtr CustomInferTypeByCPP(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
-  std::string file_path;
-  std::string func_name;
   auto kernel_name = primitive->name();
-  GetInferFilePathAndFuncName(primitive, &file_path, &func_name);
-  void *handle = dlopen(file_path.c_str(), RTLD_LAZY | RTLD_LOCAL);
-  if (!handle) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name << "', dlopen file under path" << file_path
-                      << "throw the error: " << dlerror();
-  }
-
-  AotExtraImpl attrs;
-  attrs.SetKernelPrim(primitive);
   std::vector<TypeId> input_types;
   for (size_t idx = 0; idx < input_args.size(); idx++) {
     auto type = CheckAndConvertUtils::GetTensorInputType(kernel_name, input_args, idx);
@@ -165,6 +134,17 @@ TypePtr CustomInferTypeByCPP(const PrimitivePtr &primitive, const std::vector<Ab
     input_types.push_back(type->type_id());
   }
 
+  AotExtraImpl attrs;
+  attrs.SetKernelPrim(primitive);
+
+  std::string file_path;
+  std::string func_name;
+  GetInferFilePathAndFuncName(primitive, &file_path, &func_name);
+  void *handle = dlopen(file_path.c_str(), RTLD_LAZY | RTLD_LOCAL);
+  if (!handle) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name << "', dlopen file under path" << file_path
+                      << "throw the error: " << dlerror();
+  }
   TypeId ret;
   auto infer_func = reinterpret_cast<std::add_pointer<TypeId(std::vector<TypeId>, AotExtra *)>::type>(
     dlsym(handle, (func_name + "InferType").c_str()));
@@ -184,7 +164,6 @@ TypePtr CustomInferTypeByCPP(const PrimitivePtr &primitive, const std::vector<Ab
   attrs.DestructKernelData();
   return TypeIdToType(ret)->Clone();
 }
-
 #endif
 
 BaseShapePtr CustomInferShapeImpl(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
