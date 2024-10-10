@@ -226,6 +226,7 @@ void MemoryTrackerEnabled::BindDevicePtr(DeviceAddress *device_address, DeviceMe
   debug_mem_infos_.emplace_back(new DebugMemInfo("Bind ptr", device_address, file_name, line_num));
   MemInfoPtr mem_info{nullptr};
   if (device_address->kernel_tensor() == nullptr) {
+    debug_mem_infos_.emplace_back(new DebugMemInfo("  - Bind ptr without kernel tensor", device_address, file_name, line_num));
     auto iter = device_address_mem_map.find(device_address);
     if (iter == device_address_mem_map.end()) {
       MS_LOG(ERROR) << "MemoryTracker BindDevicePtr failed, device_address:" << device_address << " not found, "
@@ -234,6 +235,8 @@ void MemoryTrackerEnabled::BindDevicePtr(DeviceAddress *device_address, DeviceMe
     }
     mem_info = iter->second;
   } else {
+    debug_mem_infos_.emplace_back(
+      new DebugMemInfo("  - Bind ptr with kernel tensor", device_address->kernel_tensor().get(), file_name, line_num));
     auto iter = kernel_tensor_mem_map.find(device_address->kernel_tensor().get());
     if (iter == kernel_tensor_mem_map.end()) {
       MS_LOG(ERROR) << "MemoryTracker BindDevicePtr failed, device_address : " << device_address << " not found, "
