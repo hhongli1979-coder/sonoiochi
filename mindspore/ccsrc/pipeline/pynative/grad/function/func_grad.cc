@@ -515,8 +515,9 @@ BackwardNodePtr FuncGrad::BuildGraphBackwardNode(const GradParamPtr &grad_param,
   auto [cache_hit, bprop_graph] = ir_bprop_->GetBpropGraph(grad_param);
   bool is_jit_dynamic_shape = grad_param->is_jit_graph && (PyNativeExecutor::grad_executor()->config_no_graph() ||
                                                            grad_param->use_dynamic_shape_process);
-  // Save replace info in first time
-  if (!cache_hit && is_jit_dynamic_shape && grad_param->has_added_v) {
+  // Save replace info in first time.
+  // If graph has control flow, means that we do not replace forward output.
+  if (!cache_hit && is_jit_dynamic_shape && grad_param->has_added_v && !grad_param->is_control_flow) {
     const auto &jit = PyNativeExecutor::grad_executor()->jit();
     jit->SaveForwardOutputTensorInfoInBpropGraph(bprop_graph, grad_param->graph_cache_key);
   }
