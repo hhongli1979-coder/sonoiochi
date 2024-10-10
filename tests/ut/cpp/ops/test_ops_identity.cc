@@ -1,5 +1,5 @@
 /**
- * Copyright 2023 Huawei Technologies Co., Ltd
+ * Copyright 2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,19 +13,28 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <memory>
-#include "common/common_test.h"
-#include "infer/ops_func_impl/identity.h"
-#include "ops/test_ops.h"
-#include "ops/test_ops_cmp_utils.h"
 
-namespace mindspore {
-namespace ops {
-OP_FUNC_IMPL_TEST_DECLARE(Identity, EltwiseOpParams);
+#include "ops/utils/general_infer_utils.h"
 
-OP_FUNC_IMPL_TEST_CASES(Identity, testing::Values(EltwiseOpParams{{2, 3}, kFloat32, {2, 3}, kFloat32},
-                                                  EltwiseOpParams{{-1, 3}, kFloat32, {-1, 3}, kFloat32},
-                                                  EltwiseOpParams{{-1, -1}, kFloat32, {-1, -1}, kFloat32},
-                                                  EltwiseOpParams{{-2}, kFloat32, {-2}, kFloat32}));
-}  // namespace ops
-}  // namespace mindspore
+namespace mindspore::ops {
+namespace {
+std::vector<GeneralInferParam> prepare_params() {
+  GeneralInferParamGenerator generator;
+  generator
+    .FeedInputArgs({InferInfoParam{ShapeVector{2, 3}, kNumberTypeFloat32}})
+    .FeedExpectedOutput({{2, 3}}, {kNumberTypeFloat32});
+  generator
+    .FeedInputArgs({InferInfoParam{ShapeVector{2, -1}, kNumberTypeFloat32}})
+    .FeedExpectedOutput({{2, -1}}, {kNumberTypeFloat32});
+  generator
+    .FeedInputArgs({InferInfoParam{ShapeVector{-1, -1}, kNumberTypeFloat32}})
+    .FeedExpectedOutput({{-1, -1}}, {kNumberTypeFloat32});
+  generator
+    .FeedInputArgs({InferInfoParam{ShapeVector{-2}, kNumberTypeFloat32}})
+    .FeedExpectedOutput({{-2}}, {kNumberTypeFloat32});
+  return generator.Generate();
+}
+}  // namespace
+
+INSTANTIATE_TEST_CASE_P(Identity, GeneralInferTest, testing::ValuesIn(prepare_params()));
+}  // namespace mindspore::ops
