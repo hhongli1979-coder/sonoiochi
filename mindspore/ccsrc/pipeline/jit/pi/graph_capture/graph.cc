@@ -796,5 +796,106 @@ std::string FrameStates::ToString() const {
   return s.str();
 }
 
+ValueNode *NodeRebuilder::BuildAttr(ValueNode *node, int depth) {
+  auto new_node = this->Build(node->input(0), depth + 1);
+  if (new_node == nullptr) {
+    return nullptr;
+  }
+  auto new_attr = graph_->NewValueNode(node->GetVobj(), LOAD_ATTR, 0, {new_node}, node->GetName());
+  Callback(new_attr, false);
+  operations_.push_back(new_attr);
+  return new_attr;
+}
+
+ValueNode *NodeRebuilder::BuildConst(ValueNode *node) {
+  PyObject *obj = node->GetVobj()->GetPyObject().ptr();
+  bool is_const = node->IsConstantValue() && CheckConstPyObject(obj);
+  if (obj != Py_None && obj != Py_Ellipsis && !is_const) {
+    return nullptr;
+  }
+  auto new_cnst = graph_->NewValueNode(node->GetVobj(), LOAD_CONST, 0);
+  Callback(new_cnst, false);
+  operations_.push_back(new_cnst);
+  return new_cnst;
+}
+
+ValueNode *NodeRebuilder::Build(ValueNode *node, int depth) {
+  constexpr auto kLimit = 100;
+  if (depth >= kLimit) {
+    MS_LOG(INFO) << "trace too deep, can't rebuild the node";
+    return nullptr;
+  }
+  if (node->GetVobj() == nullptr) {
+    return nullptr;
+  }
+  auto new_node = GetCached(node);
+  if (new_node != nullptr) {
+    (depth == 0 ? operations_ : inputs_).push_back(node);
+    return new_node;
+  }
+  new_node = BuildConst(node);
+  if (new_node != nullptr) {
+    return new_node;
+  }
+  int opcode = node->GetOpcode();
+  if (opcode == LOAD_ATTR) {
+    return BuildAttr(node, depth);
+  }
+
+  std::vector<ValueNode *> elements;
+  auto unpack_helper = [this, &depth, &elements](ValueNode *node) {
+    Callback(node, true);
+    node = this->Build(node, depth + 1);
+    elements.push_back(node);
+    return node != nullptr;
+  };
+  AObject::Type type = node->GetVobj()->GetType();
+  if (type == AObject::kTypeDict) {
+    auto map = static_cast<AbstractDict *>(node->GetVobj());
+    if (map->size() < 0) {
+      MS_LOG(DEBUG) << "unknown size, can't rebuild";
+      return nullptr;
+    }
+    for (auto iter = map->begin(), end = map->end(); iter != end; ++iter) {
+      if (!CheckConstPyObject(iter.key().ptr())) {
+        MS_LOG(DEBUG) << "unsupported reconstruct non-literal key for dict";
+        return nullptr;
+      }
+      auto k = graph_->NewValueNode(AObject::Convert(iter.key()), LOAD_CONST, 0);
+      auto v = graph_->NewValueNode(*iter, BINARY_SUBSCR, 0, {node, k});
+      if (!unpack_helper(k) || !unpack_helper(v)) {
+        return nullptr;
+      }
+    }
+    int oparg = elements.size() / kTwo;
+    auto new_map = graph_->NewValueNode(node->GetVobj(), BUILD_MAP, oparg, std::move(elements));
+    Callback(new_map, false);
+    operations_.push_back(new_map);
+    return new_map;
+  }
+  if (type == AObject::kTypeTuple || type == AObject::kTypeList) {
+    auto list = static_cast<AbstractTuple *>(node->GetVobj());
+    if (list->size() < 0) {
+      MS_LOG(DEBUG) << "unknown size, can't rebuild";
+      return nullptr;
+    }
+    for (size_t i = 0, size = list->size(); i < size; ++i) {
+      auto k = graph_->NewValueNode(AObject::Convert(py::int_(i)), LOAD_CONST, 0);
+      auto v = graph_->NewValueNode(list->items()[i], BINARY_SUBSCR, 0, {node, k});
+      Callback(k, true);
+      if (!unpack_helper(v)) {
+        return nullptr;
+      }
+    }
+    opcode = type == AObject::kTypeTuple ? BUILD_TUPLE : BUILD_LIST;
+    int oparg = elements.size();
+    auto new_list = graph_->NewValueNode(node->GetVobj(), opcode, oparg, elements);
+    Callback(new_list, false);
+    operations_.push_back(new_list);
+    return new_list;
+  }
+  inputs_.push_back(node);
+  return node;
+}
 }  // namespace pijit
 }  // namespace mindspore

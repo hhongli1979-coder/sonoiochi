@@ -3,6 +3,7 @@ from mindspore import Tensor
 from mindspore import dtype as mstype
 from mindspore import ops
 from mindspore._c_expression import get_code_extra
+import types
 
 
 def get_empty_tensor(dtype=mstype.float32):
@@ -100,11 +101,22 @@ def is_empty(variable):
     return False
 
 
-def assert_executed_by_graph_mode(func, call_count: int = None):
+def assert_executed_by_graph_mode(func, call_count: int = None, no_fallback = True):
     jcr = get_code_extra(getattr(func, "__wrapped__", func))
+    if no_fallback:
+        assert len(jcr['code']['phase_']) > 0
+    else:
+        stub = None
+        for i in jcr['code']['compiled_code_'].co_consts:
+            if isinstance(i, types.CodeType) and '<compile[' in i.co_name:
+                stub = i
+                break
+        assert stub is not None
+        phase = get_code_extra(stub)['code']['phase_']
+        assert phase
+
     assert jcr is not None
     assert jcr['stat'] == 'GRAPH_CALLABLE'
     assert jcr['break_count_'] == 0
-    assert len(jcr['code']['phase_']) > 0
     if call_count is not None:
         assert jcr['code']['call_count_'] == call_count

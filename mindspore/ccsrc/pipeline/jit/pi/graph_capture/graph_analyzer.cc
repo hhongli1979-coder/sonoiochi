@@ -713,6 +713,8 @@ void MindGraphAnalyzer::Analyze() {
   OptimizeSideEffectRecord();
 
   auto origin_stop_bci = graph_->GetStopTraceBci();
+  // assume all values is captured to func_graph
+  GetCaptureInfo().captured_.operations = collect_trace_nodes();
   UseDefAnalyze();
 
   auto mind_graph_builder = std::static_pointer_cast<MindGraphBuilder>(graph_builder_);
@@ -827,6 +829,7 @@ std::vector<ValueNode *> CollectInputs(std::vector<ValueNode *> *nodes, bool rec
   return inputs;
 }
 
+// add node without order and duplicate
 void AddNodeWithoutDuplicate(GraphAnalyzer::CapturedInfo *info, ValueNode *node, bool to_captured = false,
                              bool to_outputs = false) {
   MS_EXCEPTION_IF_NULL(info);
@@ -869,6 +872,7 @@ void ReplaceSequenceNoneElementWithConst(ValueNode *node, Graph *graph) {
   }
 }
 
+// update node use-def order
 void UpdateUseDefOrder(std::vector<ValueNode *> *nodes) {
   MS_EXCEPTION_IF_NULL(nodes);
   std::list<ValueNode *> node_list(nodes->begin(), nodes->end());
@@ -886,6 +890,44 @@ void UpdateUseDefOrder(std::vector<ValueNode *> *nodes) {
       node_list.push_back(front);
     }
   }
+}
+
+// update the input of outputs_optimize_.operations by replaced_nodes_
+void MindGraphAnalyzer::UpdateUseDefNode() {
+  auto *nodes = &GetCaptureInfo().outputs_optimize_.operations;
+  auto &map = GetCaptureInfo().replaced_nodes_;
+  // for each node check it's inputs
+  bool changed;
+  do {
+    changed = false;
+    for (auto node_iter = nodes->begin(); node_iter != nodes->end(); ++node_iter) {
+      auto node = *node_iter;
+      size_t end = node->getInputs().size();
+      size_t idx = 0;
+      while (idx != end && map.find(node->input(idx)) == map.end()) {
+        ++idx;
+      }
+      if (idx == end) {
+        continue;
+      }
+      std::vector<ValueNode *> in = node->getInputs();
+      for (; idx != end; ++idx) {
+        auto res_iter = map.find(in[idx]);
+        in[idx] = res_iter != map.end() ? res_iter->second : in[idx];
+      }
+      Opcode opcode(node->GetOpcode());
+      ValueNode *new_node;
+      if (opcode.IsCall()) {
+        new_node = graph_->NewCallNode(opcode, node->GetOparg(), in);
+        new_node->SetVobj(node->GetVobj());
+      } else {
+        new_node = graph_->NewValueNode(node->GetVobj(), opcode, node->GetOparg(), in, node->GetName());
+      }
+      *node_iter = new_node;
+      map[node] = new_node;
+      changed = true;
+    }
+  } while (changed);
 }
 
 ValueNode *MindGraphAnalyzer::MutateSequenceNode(ValueNode *node) {
@@ -928,15 +970,8 @@ ValueNode *MindGraphAnalyzer::MutateSequenceNode(ValueNode *node) {
     AddNodeWithoutDuplicate(&GetCaptureInfo(), bc_index, true);
     AddNodeWithoutDuplicate(&GetCaptureInfo(), bc_item, true);
     mutated_node->AddInput(bc_item);
-    maybe_update_nodes_[bc_item].push_back(mutated_node);
   }
   ReplaceSequenceNoneElementWithConst(mutated_node, graph_);
-  if (maybe_update_nodes_.find(node) != maybe_update_nodes_.end()) {
-    auto update_nodes = maybe_update_nodes_.at(node);
-    std::for_each(update_nodes.begin(), update_nodes.end(), [node, mutated_node](ValueNode *element) {
-      std::replace(element->getInputs().begin(), element->getInputs().end(), node, mutated_node);
-    });
-  }
   GetCaptureInfo().replaced_nodes_[node] = mutated_node;
   return mutated_node;
 }
@@ -988,19 +1023,11 @@ std::pair<ValueNode *, ValueNode *> MindGraphAnalyzer::MutateDictNode(ValueNode 
   auto load_zip = graph_->NewValueNode(nullptr, LOAD_GLOBAL, 0, {});
   load_zip->SetName("zip");
   auto call_zip = graph_->NewCallNode(CALL_FUNCTION, 2, {load_zip, bc_keys, bc_values});
-  maybe_update_nodes_[bc_keys].push_back(call_zip);
-  maybe_update_nodes_[bc_values].push_back(call_zip);
   ValueNode *make_dict = graph_->NewCallNode(CALL_FUNCTION, 1, {load_dict, call_zip});
   AddNodeWithoutDuplicate(&GetCaptureInfo(), make_dict);
   AddNodeWithoutDuplicate(&GetCaptureInfo(), call_zip);
   AddNodeWithoutDuplicate(&GetCaptureInfo(), load_zip);
   AddNodeWithoutDuplicate(&GetCaptureInfo(), load_dict);
-  if (maybe_update_nodes_.find(node) != maybe_update_nodes_.end()) {
-    auto update_nodes = maybe_update_nodes_.at(node);
-    std::for_each(update_nodes.begin(), update_nodes.end(), [node, make_dict](ValueNode *element) {
-      std::replace(element->getInputs().begin(), element->getInputs().end(), node, make_dict);
-    });
-  }
   GetCaptureInfo().replaced_nodes_[node] = make_dict;
   return std::make_pair(bc_keys, bc_values);
 }
@@ -1012,35 +1039,20 @@ bool MindGraphAnalyzer::AnalyzeAliveLocals(std::vector<ValueNode *> aliveNodes) 
   MS_EXCEPTION_IF_NULL(func_graph_builder);
   func_graph_builder->ClearOutputNodes();
   auto &captured = GetCaptureInfo().captured_;
-  auto &values = GetCaptureInfo().interpret_.values;
   captured.outputs.clear();
   auto &outputs_optimize = GetCaptureInfo().outputs_optimize_;
   std::list<ValueNode *> nodes(aliveNodes.begin(), aliveNodes.end());
+  auto no_work = [&nodes](ValueNode *node) { return nodes.end() == std::find(nodes.begin(), nodes.end(), node); };
   while (!nodes.empty()) {
     auto node = nodes.front();
     nodes.pop_front();
     MS_LOG(INFO) << "Start analyze : " << node->ToString() << " abs : "
                  << (node->abstract_wrapper() == nullptr ? "nullptr"
                                                          : node->abstract_wrapper()->abstract()->ToString());
-    // If the value can get from local, no need to add to graph output.
-    if (IsNonLocalValue(node)) {
-      MS_LOG(INFO) << "Skip non local value used as graph output: " << node->ToString();
+    if (SkipGraphOutput(node)) {
       continue;
     }
-
-    // This node is defined out of the graph
-    if (std::find(values.begin(), values.end(), node) != values.end()) {
-      continue;
-    }
-
-    // This node has been added to the output
-    if (std::find(captured.outputs.begin(), captured.outputs.end(), node) != captured.outputs.end()) {
-      continue;
-    }
-
-    // This node has been handle
-    auto &handled_nodes = outputs_optimize.operations;
-    if (std::find(handled_nodes.begin(), handled_nodes.end(), node) != handled_nodes.end()) {
+    if (ReconstructGraphOutput(node)) {
       continue;
     }
 
@@ -1058,13 +1070,7 @@ bool MindGraphAnalyzer::AnalyzeAliveLocals(std::vector<ValueNode *> aliveNodes) 
       if (graph_->Config().GetBoolConfig(GraphJitConfig::kLogGraphBreak) && Opcode(node->GetOpcode()).IsCall()) {
         GRAPH_JIT_LOG_F("This call node will executed in pynative : [%s]", node->ToString().c_str());
       }
-      auto inputs = node->getInputs();
-      std::for_each(inputs.begin(), inputs.end(), [this, &nodes, node](ValueNode *input) {
-        if (std::find(nodes.begin(), nodes.end(), input) == nodes.end()) {
-          nodes.push_back(input);
-          maybe_update_nodes_[input].push_back(node);
-        }
-      });
+      std::copy_if(node->getInputs().begin(), node->getInputs().end(), std::back_inserter(nodes), no_work);
       continue;
     }
 
@@ -1075,21 +1081,15 @@ bool MindGraphAnalyzer::AnalyzeAliveLocals(std::vector<ValueNode *> aliveNodes) 
       continue;
     }
 
+    // ReconstructGraphOutput handle the Py_None
     auto sequence = MutateSequenceNode(node);
-    for (auto iter = sequence->getInputs().begin(); iter != sequence->getInputs().end(); iter++) {
-      auto input = *iter;
-      auto wrapper = input->abstract_wrapper();
-      if (wrapper == nullptr || !wrapper->abstract()->isa<abstract::AbstractNone>()) {
-        if (std::find(nodes.begin(), nodes.end(), input) == nodes.end()) {
-          nodes.push_back(input);
-          maybe_update_nodes_[input].push_back(node);
-        }
-      }
-    }
+    std::copy_if(sequence->getInputs().begin(), sequence->getInputs().end(), std::back_inserter(nodes), no_work);
+
     MS_LOG(INFO) << "Add to output opt : " << node->ToString();
     AddNodeWithoutDuplicate(&GetCaptureInfo(), sequence);
   }
   outputs_optimize.inputs = CollectInputs(&outputs_optimize.operations);
+  UpdateUseDefNode();
   UpdateUseDefOrder(&outputs_optimize.operations);
   UpdateUseDefOrder(&captured.operations);
   return true;
@@ -1109,7 +1109,9 @@ void MindGraphAnalyzer::CollectCapturedAndInterpret() {
 
   GetCaptureInfo().interpret_.inputs = graph_->GetFrame(0).GetLocals();
   GetCaptureInfo().interpret_.outputs = graph_->CollectAliveNode(graph_->GetStopTraceBci(), &alive_locals_);
-  GetCaptureInfo().interpret_.operations = graph_->prepare().operations_;
+  auto &pre = GetCaptureInfo().interpret_.operations;
+  auto &param_pre = graph_->prepare().operations_;
+  pre.insert(pre.begin(), param_pre.begin(), param_pre.end());
 
   // remove side-effect node
   auto is_remove = [this](ValueNode *node) {
@@ -1123,22 +1125,6 @@ void MindGraphAnalyzer::CollectCapturedAndInterpret() {
 }
 
 void MindGraphAnalyzer::UseDefAnalyze() {
-  // assume all values is captured to func_graph
-  auto collect_trace_nodes = [this]() {
-    const auto &nodes = graph_->GetTracedNodes();
-    if (graph_->GetStopTraceBci() == -1) {
-      return nodes;
-    }
-    std::vector<ValueNode *> result;
-    for (const auto &node : nodes) {
-      if (node->bci() >= graph_->GetStopTraceBci()) {
-        break;
-      }
-      result.push_back(node);
-    }
-    return result;
-  };
-  GetCaptureInfo().captured_.operations = collect_trace_nodes();
   // UD analyze: alive nodes analysis
   std::vector<ValueNode *> aliveLocals = GetAliveLocals(graph_);
   if (!aliveLocals.empty()) {
@@ -1177,6 +1163,208 @@ void MindGraphAnalyzer::ResetSideEffectRecord() const {
     }
   }
   this->GraphAnalyzer::ResetSideEffectRecord();
+}
+
+bool MindGraphAnalyzer::SkipGraphOutput(ValueNode *node) const {
+  const auto &outputs = GetCaptureInfo().captured_.outputs;
+  const auto &before_graph = GetCaptureInfo().interpret_.values;
+  const auto &after_graph = GetCaptureInfo().outputs_optimize_.operations;
+  // If the value can get from local, no need to add to graph output.
+  if (IsNonLocalValue(node)) {
+    MS_LOG(INFO) << "Skip non local value used as graph output: " << node->ToString();
+    return true;
+  }
+  // This node is defined out of the graph
+  if (before_graph.find(node) != before_graph.end()) {
+    return true;
+  }
+  // This node has been added to the output
+  if (std::find(outputs.begin(), outputs.end(), node) != outputs.end()) {
+    return true;
+  }
+  // This node has been handle
+  if (std::find(after_graph.begin(), after_graph.end(), node) != after_graph.end()) {
+    return true;
+  }
+  return false;
+}
+
+static bool ConvertInstructionToAnfNode(const FuncGraphBuilderPtr &fg_builder, ValueNode *node) {
+  AbstractWrapperPtr abs;
+  int opcode = node->GetOpcode();
+  if (opcode == LOAD_CONST) {
+    abs = fg_builder->AddLocalVariable(node->GetVobj()->GetPyObject());
+  } else if (opcode == BINARY_SUBSCR) {
+    auto map = node->input(0)->abstract_wrapper();
+    auto idx = node->input(1)->abstract_wrapper();
+    AObject::Type type = node->input(0)->GetVobj()->GetType();
+    if (type == AObject::kTypeTuple) {
+      abs = fg_builder->AddNode(prim::kPrimTupleGetItem, {map, idx});
+    } else if (type == AObject::kTypeList) {
+      abs = fg_builder->AddNode(prim::kPrimListGetItem, {map, idx});
+    } else if (type == AObject::kTypeDict) {
+      abs = fg_builder->AddNode(prim::kPrimDictGetItem, {map, idx});
+    }
+  }
+  if (abs == nullptr) {
+    MS_LOG(INTERNAL_EXCEPTION) << "not implement convert the instruction to anf node [" << node->ToString();
+  }
+  node->set_abstract_wrapper(abs);
+  return true;
+}
+
+static bool IsNotNeedRebuild(AObject *obj_info) {
+  if (obj_info == nullptr) {
+    return false;
+  }
+  // if it's Parameter, maybe a attribute, try to rebuild
+  auto is_common_tensor = [](AObject *elem) {
+    if (elem == nullptr || elem->GetType() != AObject::kTypeTensor) {
+      return false;
+    }
+    const auto &op = elem->GetPyObject();
+    if (op.ptr() == nullptr) {
+      return false;
+    }
+    constexpr const char name[] = "Parameter";
+    constexpr auto name_len = sizeof(name) - 1;
+    std::string type = Py_TYPE(op.ptr())->tp_name;
+    return type.size() < name_len || 0 != type.compare(type.size() - name_len, name_len, name);
+  };
+  if (is_common_tensor(obj_info)) {
+    return true;
+  }
+  if (obj_info->GetType() == AObject::kTypeTuple) {
+    const auto &items = static_cast<AbstractTuple *>(obj_info)->items();
+    return std::all_of(items.begin(), items.end(), is_common_tensor);
+  }
+  return false;
+}
+
+bool MindGraphAnalyzer::ReconstructGraphOutput(ValueNode *node) {
+  auto fg_builder = std::static_pointer_cast<MindGraphBuilder>(graph_builder_)->FGBuilder();
+  if (fg_builder->ReadLocalVariable(node->abstract_wrapper()) == nullptr) {
+    MS_LOG(ERROR) << "can't find the node in interpret value and top graph: [" << node->ToString() << "]";
+    return false;
+  }
+  if (IsNotNeedRebuild(node->GetVobj())) {
+    return false;
+  }
+  std::vector<ValueNode *> unpack;
+  auto callback = [&fg_builder, &unpack](ValueNode *node, bool is_unpack) {
+    if (is_unpack) {
+      unpack.push_back(node);
+      return ConvertInstructionToAnfNode(fg_builder, node);
+    }
+    return true;
+  };
+  NodeRebuilder builder(graph_, callback);
+  builder.set_cache(&GetCaptureInfo().replaced_nodes_);
+  if (!builder.Build(node) || builder.operations().empty()) {
+    return false;
+  }
+  // update graph outputs
+  for (const auto &out : builder.inputs()) {
+    if (SkipGraphOutput(out)) {
+      continue;
+    }
+    auto abs = out->abstract_wrapper();
+    MS_EXCEPTION_IF_NULL(fg_builder->ReadLocalVariable(abs));
+    if (fg_builder->AddOutput(abs, true)) {
+      GetCaptureInfo().captured_.outputs.push_back(out);
+      MS_LOG(INFO) << "Add graph output : " << out->ToString();
+      continue;
+    }
+    MS_LOG(INFO) << "unsupported return root type:" << std::endl
+                 << "try return [" << out->ToString() << "] -> [" << abs->abstract()->ToString() << "]" << std::endl
+                 << "alive node is [" << node->ToString();
+    if (ProduceInterpretValue(out)) {
+      continue;
+    }
+    MS_LOG(ERROR) << "can't return by graph and reconstruct by python. the value is [" << node->ToString();
+    return false;
+  }
+  MS_EXCEPTION_IF_CHECK_FAIL(builder.operations().back()->GetVobj() == node->GetVobj(),
+                             "infer results changed " + node->ToString());
+  auto &map = GetCaptureInfo().replaced_nodes_;
+  map[node] = builder.operations().back();
+
+  // update result
+  auto &fix_outputs = GetCaptureInfo().outputs_optimize_.operations;
+  auto &graph_opers = GetCaptureInfo().captured_.operations;
+  fix_outputs.insert(fix_outputs.end(), builder.operations().begin(), builder.operations().end());
+  graph_opers.insert(graph_opers.end(), unpack.begin(), unpack.end());
+  return true;
+}
+
+class ProduceInterpretValueHelper {
+ public:
+  static constexpr auto data_type = {
+    AObject::kTypeTensor,
+    AObject::kTypeInt,
+    AObject::kTypeFloat,
+    AObject::kTypeStubTensor,
+  };
+  static constexpr auto interpret_op = {
+    MAKE_FUNCTION,            /* builtin type creations */
+    CONTAINS_OP,   IS_OP,     /* 'in', 'not in', 'is', 'not is' syntax, assume it's no side-effect */
+    BINARY_SUBSCR, LOAD_ATTR, /* item and attribute access, assume it's no side-effect */
+    LOAD_CLOSURE,  LOAD_DEREF, LOAD_GLOBAL,
+  };
+
+  bool IsInterpretValue(ValueNode *node) {
+    auto is_interpret_type = [](AObject::Type type) {
+      return data_type.end() == std::find(data_type.begin(), data_type.end(), type);
+    };
+    auto is_interpret_op = [](const Opcode &op) {
+      return op.IsBuildOp() || interpret_op.end() != std::find(interpret_op.begin(), interpret_op.end(), op);
+    };
+    Opcode op(node->GetOpcode());
+    if (op.IsUnaryMath()) {
+      AObject::Type type = node->input(0)->GetVobj() ? node->input(0)->GetVobj()->GetType() : AObject::kTypeAnyValue;
+      return is_interpret_type(type);
+    } else if (op.IsBinaryMath()) {
+      AObject::Type type = node->input(0)->GetVobj() ? node->input(0)->GetVobj()->GetType() : AObject::kTypeAnyValue;
+      AObject::Type r_type = node->input(1)->GetVobj() ? node->input(1)->GetVobj()->GetType() : AObject::kTypeAnyValue;
+      return is_interpret_type(type) || is_interpret_type(r_type);
+    } else if (op.IsCall()) {
+      // only accept type call
+      PyObject *ptr = node->input(0)->GetVobj() ? node->input(0)->GetVobj()->GetPyObject().ptr() : nullptr;
+      return ptr != nullptr && PyType_Check(ptr);
+    }
+    return is_interpret_op(op);
+  }
+
+  bool operator()(ValueNode *node) {
+    if (IsNonLocalValue(node) || find_cache_.find(node) != find_cache_.end()) {
+      return true;
+    }
+    if (!IsInterpretValue(node)) {
+      return false;
+    }
+    if (!std::all_of(node->getInputs().begin(), node->getInputs().end(), *this)) {
+      return false;
+    }
+    res_.push_back(node);
+    find_cache_.insert(node);
+    return true;
+  }
+
+  std::vector<ValueNode *> res_;
+  std::set<ValueNode *> find_cache_;
+};
+
+bool MindGraphAnalyzer::ProduceInterpretValue(ValueNode *node) {
+  const auto &locals = GetCaptureInfo().interpret_.values;
+  ProduceInterpretValueHelper producer;
+  producer.find_cache_ = {locals.begin(), locals.end()};
+  if (!producer.operator()(node)) {
+    return false;
+  }
+  for (const auto &i : producer.res_) {
+    AddToEscaped(i);
+  }
+  return true;
 }
 
 }  // namespace pijit

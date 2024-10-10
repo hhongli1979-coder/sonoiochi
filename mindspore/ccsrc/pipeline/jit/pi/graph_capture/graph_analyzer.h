@@ -81,6 +81,7 @@ class GraphAnalyzer {
      */
     Info outputs_optimize_;
 
+    // a map of reconstruct alive node
     std::map<ValueNode *, ValueNode *> replaced_nodes_;
 
     /**
@@ -129,7 +130,7 @@ class GraphAnalyzer {
   virtual void CollectCapturedInputs();
   virtual void CollectCapturedAndInterpret();
   virtual void CollectGraphInputs();
-  bool ProduceInterpretValue(ValueNode *v);
+  virtual bool ProduceInterpretValue(ValueNode *v);
 
   bool need_interpret_;
   Graph *graph_;
@@ -160,12 +161,15 @@ class MindGraphAnalyzer : public GraphAnalyzer {
   void CollectCapturedAndInterpret() override;
   bool AnalyzeAliveLocals(std::vector<ValueNode *> aliveNodes) override;
   void ResetSideEffectRecord() const override;
+  bool ReconstructGraphOutput(ValueNode *node);
+  bool SkipGraphOutput(ValueNode *node) const;
+  void UpdateUseDefNode();
+  bool ProduceInterpretValue(ValueNode *v) override;
   GraphBuilderPtr graph_builder_ = nullptr;
 
  private:
   ValueNode *MutateSequenceNode(ValueNode *node);
   std::pair<ValueNode *, ValueNode *> MutateDictNode(ValueNode *node);
-  std::map<ValueNode *, std::vector<ValueNode *>> maybe_update_nodes_;
 };
 }  // namespace pijit
 }  // namespace mindspore

@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-import pytest 
+import pytest
 import numpy as np
 from mindspore import Tensor, jit, context
 from ..share.utils import match_array, assert_executed_by_graph_mode
@@ -170,4 +170,4 @@ def test_list_executed_by_graph():
     assert np.all(out[0].asnumpy() == x.asnumpy())
     assert np.all(out[1].asnumpy() == (x + 1).asnumpy())
     assert np.all(out[2].asnumpy() == (x + 2).asnumpy())
-    assert_executed_by_graph_mode(func)
+    assert_executed_by_graph_mode(func, 1, False)

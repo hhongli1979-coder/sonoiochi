@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-import pytest 
+import pytest
 import numpy as onp
 from mindspore import Tensor, jit, context
 from mindspore.nn import Cell
@@ -733,7 +733,6 @@ def test_parser_key_value4(func):
     func()
 
 
-@pytest.mark.skip(reason="unimplement CFunction error occurs")
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('func', [parser_args_var_mixed_002])
 def test_parser_key_value5(func):
