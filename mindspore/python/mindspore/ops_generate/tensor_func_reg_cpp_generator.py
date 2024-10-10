@@ -65,7 +65,7 @@ class TensorFuncRegCppGenerator(BaseGenerator):
         self.callback_python_template = Template(
             'MS_LOG(INFO) << "Callback python method: ${py_method}";\n'
             'py::function fn = python_adapter::GetPyFn(\"mindspore.ops.tensor_method\", \"${py_method}\");\n'
-            'py::object res = fn(*arg_list);\n'
+            'py::object res = fn(*py_args, *py_kwargs);\n'
             'return res;\n'
         )
 
@@ -142,9 +142,11 @@ class TensorFuncRegCppGenerator(BaseGenerator):
             func_header_body_str += self.TENSOR_FUNC_HEADER_BODY.replace(class_name=class_name)
             device_dispatcher_str = self._get_device_dispatchers_str(func_proto)
             signature_str = self._generate_single_signature_str(func_proto.op_proto)
+            max_size = len(func_proto.op_proto.op_args)
             func_call_body_str += self.TENSOR_FUNC_CALL_BODY.replace(class_name=class_name,
                                                                      device_dispatcher=device_dispatcher_str,
-                                                                     signatures=signature_str)
+                                                                     signatures=signature_str,
+                                                                     max_args=max_size)
             func_def_body_str += self.func_def_reg.replace(func_name=func_name,
                                                            class_name=class_name)
         return func_header_body_str, func_call_body_str, func_def_body_str
@@ -206,9 +208,14 @@ class TensorFuncRegCppGenerator(BaseGenerator):
         """
         signatures_str = self._generate_func_signatures_str(func_protos)
         dispatch_cases_str = self._get_dispatch_cases(func_protos)
+        max_size = 0
+        for tensor_proto in func_protos:
+            op_proto = tensor_proto.op_proto
+            max_size = max(len(op_proto.op_args), max_size)
         overload_func_call_str = self.TENSOR_FUNC_OVERLOAD_CALL_BODY_REG.replace(class_name=func_api_name.capitalize(),
                                                                                  signatures=signatures_str,
-                                                                                 dispatch_cases=dispatch_cases_str)
+                                                                                 dispatch_cases=dispatch_cases_str,
+                                                                                 max_args=max_size)
         return overload_func_call_str
 
     def _generate_func_signatures_str(self, func_protos) -> str:
