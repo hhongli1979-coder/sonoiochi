@@ -19,6 +19,7 @@
 #include <mutex>
 #include <vector>
 #include <string>
+#include <list>
 #include <map>
 #include <utility>
 #include <memory>
@@ -212,6 +213,17 @@ class BACKEND_EXPORT MemoryTrackerEnabled : public MemTracker {
   std::pair<std::string, std::string> GetPath();
   MemoryTrackerEnabled(const MemoryTrackerEnabled &) = delete;
   MemoryTrackerEnabled &operator=(const MemoryTrackerEnabled &) = delete;
+
+  struct DebugMemInfo {
+    DebugMemInfo(const std::string &task_name, const void *device_address, const std::string &file_name, size_t line_num)
+        : task_name_(task_name), device_address_(device_address), file_name_(file_name), line_num_(line_num) {}
+    std::string task_name_;
+    const void *device_address_;
+    std::string file_name_;
+    size_t line_num_;
+  };
+
+  std::list<struct DebugMemInfo *> debug_mem_infos_;
 
  private:
   MemoryTrackerEnabled() = default;
