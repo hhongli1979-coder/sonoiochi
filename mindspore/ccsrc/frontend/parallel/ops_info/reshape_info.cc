@@ -922,7 +922,7 @@ int64_t ReshapeInfo::GetSWCIndexByInputLayoutWithMiniComm(const TensorLayout &in
 
 bool ReshapeInfo::CheckStrategyConsistencyByOutputLayout(int64_t swc_index, const TensorLayout &output_layout) const {
   if (swc_index == -1 || swc_index >= SizeToLong(strategy_cost_.size())) {
-    MS_LOG(ERROR) << "The strategy_index: " << swc_index << " is out of range.";
+    MS_LOG(ERROR) << "The strategy_index: " << swc_index << " is out of range. Test UT.";
     return false;
   }
   const auto &swc = strategy_cost_[LongToSize(swc_index)];
