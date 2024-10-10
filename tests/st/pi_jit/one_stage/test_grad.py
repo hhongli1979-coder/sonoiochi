@@ -455,7 +455,6 @@ def test_base_grad_operation_with_keywords_args_2():
     jit_mode_pi_disable()
 
 
-@pytest.mark.skip(reason="tmp skip")
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_base_grad_operation_with_vargs():
     """

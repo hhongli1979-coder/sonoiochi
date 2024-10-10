@@ -893,20 +893,15 @@ AbstractWrapperPtr FuncGraphBuilder::HandleGrad(const AbstractWrapperPtr &key, c
   auto grad_net_node = fg->NewCNodeInOrder(grad_net_node_inputs);
   std::vector<AnfNodePtr> grad_result_node_inputs;
   if (need_unpack) {
-    auto unpack_call_op = NewValueNode(std::make_shared<prim::UnpackCall>(parse::NAMED_METAGRAPH_UNPACKCALL));
-    grad_result_node_inputs.push_back(unpack_call_op);
-    grad_result_node_inputs.push_back(grad_net_node);
-    for (size_t i = 0; i < inputs.size(); ++i) {
-      (void)grad_result_node_inputs.emplace_back(fg->add_parameter());
-    }
-  } else {
-    grad_result_node_inputs.push_back(grad_net_node);
-    for (size_t i = 0; i < inputs.size(); ++i) {
-      (void)grad_result_node_inputs.emplace_back(fg->add_parameter());
-    }
+    MS_LOG(ERROR) << "Delete need unpack here.";
+  }
+  grad_result_node_inputs.push_back(grad_net_node);
+  for (size_t i = 0; i < inputs.size(); ++i) {
+    (void)grad_result_node_inputs.emplace_back(fg->add_parameter());
   }
   auto grad_result_node = fg->NewCNodeInOrder(grad_result_node_inputs);
   fg->set_output(grad_result_node);
+  DumpIR("Grad_fg.ir", fg);
   std::vector<AnfNodePtr> final_node_input = {NewValueNode(fg)};
   std::vector<AbstractBasePtr> final_node_abs;
   for (size_t i = 1; i < fake_node_inputs.size(); ++i) {
