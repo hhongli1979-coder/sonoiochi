@@ -24,7 +24,7 @@
 
 namespace mindspore {
 namespace ops {
-void CheckRandIntRange(const InferInfoPtr &from, const InferInfoPtr &to, const std::string &name, bool output_bool);
+void CheckRandRange(const InferInfoPtr &from, const InferInfoPtr &to, const std::string &name, bool output_bool);
 
 ShapeArray RandLikeExtFuncImpl::InferShape(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const {
   return {input_infos[kInputIndex0]->GetShape()};
@@ -40,7 +40,7 @@ TypeIdList RandLikeExtFuncImpl::InferType(const PrimitivePtr &primitive, const I
     output_type = input_infos[kIndex0]->GetType();
   }
   if (prim_name == kNameRandIntLike) {
-    CheckRandIntRange(input_infos[kInputIndex1], input_infos[kInputIndex2], prim_name,
+    CheckRandRange(input_infos[kInputIndex1], input_infos[kInputIndex2], prim_name,
                       (output_type == kNumberTypeBool));
   } else {
     CheckAndConvertUtils::CheckTypeIdValid(

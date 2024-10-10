@@ -29,7 +29,7 @@
 
 namespace mindspore {
 namespace ops {
-void CheckRandIntRange(const InferInfoPtr &from, const InferInfoPtr &to, const std::string &name, bool output_bool) {
+void CheckRandRange(const InferInfoPtr &from, const InferInfoPtr &to, const std::string &name, bool output_bool) {
   auto from_value = from->GetScalarValueWithCheck<int64_t>();
   auto to_value = to->GetScalarValueWithCheck<int64_t>();
   MS_ASSERT_TRUE(from_value < to_value) << "For " << name << ", expected 'from' is less than 'to', but got "
@@ -48,7 +48,7 @@ TypeIdList RandExtFuncImpl ::InferType(const PrimitivePtr &primitive, const Infe
   }
   auto infer_type = static_cast<TypeId>(dtype->GetScalarValueWithCheck<int64_t>());
   if (prim_name == kNameRandInt) {
-    CheckRandIntRange(input_infos[kInputIndex0], input_infos[kInputIndex1], prim_name, (infer_type == kNumberTypeBool));
+    CheckRandRange(input_infos[kInputIndex0], input_infos[kInputIndex1], prim_name, (infer_type == kNumberTypeBool));
   } else {
     CheckAndConvertUtils::CheckTypeIdValid(
       "dtype", infer_type, {kNumberTypeFloat16, kNumberTypeFloat32, kNumberTypeFloat64, kNumberTypeBFloat16},

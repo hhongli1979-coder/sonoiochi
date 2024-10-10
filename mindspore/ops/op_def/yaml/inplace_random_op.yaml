@@ -1,0 +1,24 @@
+#operator inplace_random
+inplace_random:
+    args:
+        input:
+            dtype: tensor
+        from_:
+            dtype: int
+        to:
+            dtype: int
+        seed:
+            dtype: tensor
+        offset:
+            dtype: tensor
+    args_signature:
+        rw_write: input
+    returns:
+        output:
+            dtype: tensor
+            inplace: input
+    function:
+        disable: True
+    dispatch:
+        enable: True
+        Ascend: InplaceRandomAscend
