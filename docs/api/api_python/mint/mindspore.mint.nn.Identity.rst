@@ -1,5 +1,5 @@
 mindspore.mint.nn.Identity
-=========================
+===========================
 
 .. py:class:: mindspore.mint.nn.Dropout()
 
