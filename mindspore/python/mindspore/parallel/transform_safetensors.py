@@ -26,6 +26,7 @@ from collections import defaultdict
 import multiprocessing as mp
 import numpy as np
 import mindspore as ms
+from mindspore import log as logger
 from mindspore.parallel._parallel_serialization import _get_device_num_from_strategy, _make_dir, \
     _extract_layout_map, _extract_src_dst_layout_map, _parameter_not_in_local_stage, _extract_pipeline_stage_num, \
     _insert_opt_shard_reshape, _extract_src_dst_layout_map_by_src
@@ -757,12 +758,17 @@ def _collect_safetensor_files(src_safetensors_dir, format='safetensors', file_su
         else:
             safetensor_file_name = os.path.join(safetensor_dir, f"*{file_suffix}.{format}")
         rank_ckpts = glob.glob(safetensor_file_name)
-        rank_ckpts.sort()
-        for safetensor_file in rank_ckpts:
-            if not os.path.isfile(safetensor_file):
-                ms.log.warning("{} is not a safetensor file.".format(safetensor_file))
-                continue
-            all_safetensor_files_map[rank_id] = safetensor_file
+        if file_name_regex is not None:
+            match_file = [safetensor_file for safetensor_file in rank_ckpts if
+                          re.findall(file_name_regex, safetensor_file)]
+            if len(match_file) != 1:
+                raise ValueError(
+                    f"For '_collect_safetensor_files', the 'file_name_regex' regularization can only match one file "
+                    f"name, but got {len(match_file)}.")
+            all_safetensor_files_map[rank_id] = match_file[0]
+        else:
+            rank_ckpts.sort(key=os.path.getctime)
+            all_safetensor_files_map[rank_id] = rank_ckpts[-1]
     return all_safetensor_files_map
 
 
@@ -949,7 +955,7 @@ def unified_safetensors(src_dir, src_strategy_file, dst_dir, merge_with_redundan
     with open(map_file, 'w') as f:
         f.write(json_str)
 
-    max_process = min(split_num, 100)
+    max_process = min(split_num, max_process_num)
     res = [i for i in range(split_num)]
     res = _split_list(res, max_process)
     processes = []
@@ -1030,14 +1036,24 @@ def _apply_sf_obj_transform_operators(transform_operator_stack, sf_obj, device_n
 def _load_parallel_checkpoint(total_safetensors_dir, dst_strategy_file, net=None, dst_safetensors_dir=None,
                               rank_id=None):
     """load parallel safetensors by merged file."""
+    total_safetensors_dir, dst_strategy_file, net, dst_safetensors_dir, rank_id, output_format, name_map = file_info
     file_list = os.listdir(total_safetensors_dir)
     json_files = [file for file in file_list if file.endswith('.json')]
-    if len(json_files) != 1:
-        raise ValueError(f"For 'load_parallel_checkpoint', the number of json files in 'total_safetensors_dir' "
-                         f"must be 1, but got {len(json_files)}.")
-    param_name_json = os.path.join(total_safetensors_dir, json_files[0])
-    with open(param_name_json, 'r') as f:
-        param_name_map = json.load(f)
+    if len(file_list) == 1:
+        logger.info("There is only one weight file in the directory, which will be automatically mapped.")
+        file_name = os.path.join(total_safetensors_dir, file_list[0])
+        with safe_open(file_name, framework="np") as f:
+            keys = f.keys()
+            values = len(keys) * [file_list[0]]
+            param_name_map = dict(zip(keys, values))
+    else:
+        if len(json_files) != 1:
+            raise ValueError(f"For 'load_parallel_checkpoint', the number of json files in 'total_safetensors_dir' "
+                             f"must be 1, but got {len(json_files)}.")
+        param_name_json = os.path.join(total_safetensors_dir, json_files[0])
+        with open(param_name_json, 'r') as f:
+            param_name_map = json.load(f)
+
     if dst_strategy_file is not None:
         _, dst_strategy_list = _extract_src_dst_layout_map(rank_id, None, dst_strategy_file)
         param_list = dst_strategy_list.keys()
@@ -1109,13 +1125,14 @@ def _load_parallel_checkpoint(total_safetensors_dir, dst_strategy_file, net=None
         hyper_parameter_file_name = os.path.join(total_safetensors_dir, "hyper_param.safetensors")
         with safe_open(hyper_parameter_file_name, framework="np") as f:
             for key in f.keys():
-                total_param[key] = ms.Parameter(f.get_tensor(key))
+                cur_param_name = name_map.get(key) if name_map is not None and key in name_map else key
+                total_param[cur_param_name] = ms.Parameter(f.get_tensor(key))
     if net is not None:
         param_not_load, ckpt_not_load = ms.load_param_into_net(net, total_param)
         return param_not_load, ckpt_not_load
     _make_dir(os.path.join(dst_safetensors_dir, f"rank_{rank_id}"), "path")
-    ms.save_checkpoint(total_param, os.path.join(dst_safetensors_dir, f"rank_{rank_id}", f"net.safetensors"),
-                       format='safetensors')
+    ms.save_checkpoint(total_param, os.path.join(dst_safetensors_dir, f"rank_{rank_id}", f"net.{output_format}"),
+                       format=output_format)
     return None
 
 
