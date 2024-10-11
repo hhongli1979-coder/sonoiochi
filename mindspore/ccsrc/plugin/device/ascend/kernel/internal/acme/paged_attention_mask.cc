@@ -19,15 +19,12 @@
 #include <memory>
 #include "kernel/kernel.h"
 #include "utils/llm_manager.h"
-#include "utils/ms_context.h"
 #include "plugin/device/ascend/kernel/internal/internal_kernel_utils.h"
 
 namespace mindspore {
 namespace kernel {
 bool AcmePagedAttentionMask::Init(const std::vector<KernelTensor *> &inputs,
                                   const std::vector<KernelTensor *> &outputs) {
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
   auto &llm_manager = LLMManager::GetInstance();
   llm_manager.add_force_resize_kernel(kernel_name_);
   MS_LOG(INFO) << "Force op '" << kernel_name_ << "' to be resized to update op param 'seq_len'";
@@ -38,18 +35,25 @@ acme::AcmeOpPtr AcmePagedAttentionMask::CreateKernel(const acme::InputsImmutable
                                                      const acme::OutputsImmutableInfoList &outputs_ii,
                                                      const std::vector<KernelTensor *> &ms_inputs,
                                                      const std::vector<KernelTensor *> &ms_outputs) {
+  auto last_input_index = kIndex11;
+  if (ms_inputs.size() <= last_input_index) {
+    MS_LOG(EXCEPTION) << "For op " << kernel_name_ << ", inputs number should be larger than " << last_input_index
+                      << ", but got " << ms_inputs.size();
+  }
+
   acme::PagedAttentionParam param;
   param.head_num = static_cast<int32_t>(ms_inputs[kIndex8]->GetValueWithCheck<int64_t>());
   param.tor = ms_inputs[kIndex9]->GetValueWithCheck<float>();
   param.kv_head_num = static_cast<int32_t>(ms_inputs[kIndex10]->GetValueWithCheck<int64_t>());
+  param.kv_cache_quant_mode = ms_inputs[kIndex11]->GetValueWithCheck<int64_t>();
   param.mask_type = acme::PagedAttentionParam::MaskType::kMaskTypeNone;
 
-  GetSeqLenFromGraphInputOrEnv(kernel_name_, "batch_valid_length", "MS_INTERNAL_KV_SEQ_LEN", &kv_seq_len_);
+  GetSeqLenFromGraphInput(kernel_name_, "batch_valid_length", &kv_seq_len_);
   for (const auto &item : kv_seq_len_) {
     (void)param.kv_seq_len.emplace_back(item);
   }
 
-  GetSeqLenFromGraphInputOrEnv(kernel_name_, "q_seq_lens", "MS_INTERNAL_Q_SEQ_LEN", &q_seq_len_);
+  GetSeqLenFromGraphInput(kernel_name_, "q_seq_lens", &q_seq_len_);
   for (const auto &item : q_seq_len_) {
     (void)param.q_seq_len.emplace_back(item);
   }
@@ -58,9 +62,6 @@ acme::AcmeOpPtr AcmePagedAttentionMask::CreateKernel(const acme::InputsImmutable
   if (!(ms_inputs[kIndex7]->GetType()->isa<TypeNone>())) {
     param.mask_type = acme::PagedAttentionParam::MaskType::kMaskTypeAlibi;
   }
-
-  auto kv_cache_quant_mode = ms_inputs[kIndex11]->GetValueWithCheck<int64_t>();
-  param.kv_cache_quant_mode = kv_cache_quant_mode;
 
   return acme::CreatePagedAttentionOp(inputs_ii, outputs_ii, param, acme::kAcmePagedAttentionOpName);
 }
