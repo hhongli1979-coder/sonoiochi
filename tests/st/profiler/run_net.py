@@ -12,8 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-import os
+
 from argparse import ArgumentParser
+from fake_dataset import FakeDataset
 
 from mindspore import dataset as ds
 from mindspore import nn, Tensor, context
@@ -116,9 +117,8 @@ def train_with_profiler():
     """Train Net with profiling."""
     target = args.target
     mode = args.mode
-    mnist_path = '/home/workspace/mindspore_dataset/mnist'
     context.set_context(mode=mode, device_target=target)
-    ds_train = create_dataset(os.path.join(mnist_path, "train"))
+    ds_train = FakeDataset.create_fake_cv_dataset()
     if ds_train.get_dataset_size() == 0:
         raise ValueError("Please check dataset size > 0 and batch_size <= dataset size")
 
