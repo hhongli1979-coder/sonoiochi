@@ -21,6 +21,7 @@
 #include <unordered_map>
 #include <algorithm>
 #include <utility>
+#include <map>
 #include <memory>
 #include "pipeline/jit/pi/graph_capture/graph_analyzer.h"
 #include "pipeline/jit/pi/graph_capture/graph_build.h"
@@ -64,12 +65,16 @@ class CodeGenerator {
     py::object co_filename;
   };
 
-  explicit CodeGenerator(const NodeSet *nodes) : nodes_(nodes), globals_(), code_(), nodes_alive_(), locals_map_() {}
+  explicit CodeGenerator(const NodeSet *nodes)
+      : nodes_(nodes), globals_(), code_(), nodes_alive_(), locals_map_(), missing_value_to_undefine_(false) {}
+
+  void set_missing_value_to_undefine(bool v) { missing_value_to_undefine_ = v; }
 
   void SetGlobals(const py::dict &dict) { globals_ = dict; }
   std::vector<std::unique_ptr<Instr>> MoveCode() { return std::move(code_.co_code); }
   const py::dict &GetGlobals() const { return globals_; }
   const std::unordered_map<ValueNode *, int> &GetLocalsMap() const { return locals_map_; }
+  std::unordered_map<ValueNode *, int> &GetLocalsMap() { return locals_map_; }
   bool EarseLocal(ValueNode *item) {
     auto it = GetLocalsMap().find(item);
     if (it != GetLocalsMap().end()) {
@@ -161,7 +166,7 @@ class CodeGenerator {
    * \return instruction list
    */
   static std::vector<std::unique_ptr<Instr>> CopyInstr(const std::vector<std::unique_ptr<Instr>> &list, size_t start,
-                                                       size_t end = -1);
+                                                       size_t end = -1, bool erase_invalid_jump = false);
 
   /**
    * Erase unused instr
@@ -181,6 +186,7 @@ class CodeGenerator {
   Code code_;
   std::unordered_map<ValueNode *, int> nodes_alive_;
   std::unordered_map<ValueNode *, int> locals_map_;
+  bool missing_value_to_undefine_;
 };
 
 class CodeBreakGenerator;
@@ -269,6 +275,9 @@ class CodeBreakGenerator {
   // interpret execute node after graph
   NodeSet outputs_optimize_;
 
+  // used to record the value nodes and the nodes that replaced them
+  std::map<ValueNode *, ValueNode *> replaced_nodes_;
+
   GraphInputInfo graph_inputs_info_;
 
   // break bci alive locals
@@ -281,6 +290,8 @@ class CodeBreakGenerator {
 
   // used to store graph outputs
   int extra_local_;
+
+  bool no_graph_;
 };
 
 class MindCodeBreakGenerator : public CodeBreakGenerator {
