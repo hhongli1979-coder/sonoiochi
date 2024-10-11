@@ -168,6 +168,7 @@ from .array_func import (
     top_k,
     deepcopy,
     arange_ext,
+    type_as,
 )
 from .parameter_func import (
     assign,
