@@ -34,7 +34,7 @@ def test_int_add(func, ms_func, a, b):
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
 
-@pytest.mark.skip
+# @pytest.mark.skip
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('func, ms_func', [(add, jit_add)])
 @pytest.mark.parametrize('a, b',

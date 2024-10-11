@@ -21,7 +21,7 @@ from mindspore import Tensor, jit, JitConfig
 from mindspore._c_expression import update_pijit_default_config, get_code_extra
 
 
-@pytest.mark.skipif(sys.version_info[:2] == (3,7), reason="not support py37 setup loop bytecode")
+# @pytest.mark.skipif(sys.version_info[:2] == (3,7), reason="not support py37 setup loop bytecode")
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_yield_case_1():
     """
@@ -50,7 +50,7 @@ def test_yield_case_1():
     assert jcr["break_count_"] == 0
 
 
-@pytest.mark.skipif(sys.version_info[:2] == (3,7), reason="not support py37 setup loop bytecode")
+# @pytest.mark.skipif(sys.version_info[:2] == (3,7), reason="not support py37 setup loop bytecode")
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_yield_case_2():
     """
@@ -77,7 +77,7 @@ def test_yield_case_2():
     assert jcr["break_count_"] == 0
 
 
-@pytest.mark.skipif(sys.version_info[:2] == (3,7), reason="not support py37 setup loop bytecode")
+# @pytest.mark.skipif(sys.version_info[:2] == (3,7), reason="not support py37 setup loop bytecode")
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_yield_case_3():
     """

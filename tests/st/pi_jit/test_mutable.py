@@ -31,7 +31,7 @@ def not_mutable():
     return F.is_sequence_value_unknown(output), F.is_sequence_shape_unknown(output)
 
 
-@pytest.mark.skip(reason="pynative mode and graph mode, results is not equal")
+# @pytest.mark.skip(reason="pynative mode and graph mode, results is not equal")
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('fun', [is_mutable])
 def test_mutable_case1(fun):
@@ -46,7 +46,7 @@ def test_mutable_case1(fun):
     assert unknown_shape
 
 
-@pytest.mark.skip(reason="pynative mode and graph mode, results is not equal")
+# @pytest.mark.skip(reason="pynative mode and graph mode, results is not equal")
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('fun', [not_mutable])
 def test_mutable_case2(fun):
