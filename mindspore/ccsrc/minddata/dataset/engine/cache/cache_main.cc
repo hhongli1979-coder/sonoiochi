@@ -81,6 +81,7 @@ ms::Status Fork(ds::CacheServer::Builder *builder, ds::SharedMessage *msg, int32
     // Parent and will be responsible for remove the queue on exit.
     msg->RemoveResourcesOnExit();
     // Sleep one second and we attach to the msg que
+    //daixiugai
     std::this_thread::sleep_for(std::chrono::seconds(1));
     ms::Status child_rc;
     auto rc = msg->ReceiveStatus(&child_rc);

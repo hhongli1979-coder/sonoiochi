@@ -140,6 +140,7 @@ void GetComputeGraphReuseOptions(const FuncGraphPtr &graph, OptionMap *option) {
 }
 
 void SetPassthroughGeOptions(bool is_global, OptionMap *options) {
+  MS_LOG(WARNING) << "---- SetPassthroughGeOptions start ---- ";
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
 
@@ -148,20 +149,25 @@ void SetPassthroughGeOptions(bool is_global, OptionMap *options) {
     MS_LOG(DEBUG) << "The ge option for passthrough is not set.";
     return;
   }
+  MS_LOG(WARNING) << "---- SetPassthroughGeOptions 1 ---- ";
 
   string level = is_global ? "global" : "session";
   nlohmann::json options_json = nlohmann::json::parse(ge_options_str);
+  MS_LOG(WARNING) << "---- SetPassthroughGeOptions 2 ---- ";
+
   auto options_iter = options_json.find(level);
   if (options_iter == options_json.end()) {
     MS_LOG(INFO) << "GE " << level << " option is not set.";
     return;
   }
+  MS_LOG(WARNING) << "---- SetPassthroughGeOptions 3 ---- ";
 
   const auto &new_options = *options_iter;
   for (auto &[key, value] : new_options.items()) {
     (*options)[key] = value;
     MS_LOG(INFO) << "Set ge " << level << " option: {" << key << ", " << value << "}";
   }
+  MS_LOG(WARNING) << "---- SetPassthroughGeOptions end ---- ";
 }
 
 namespace {

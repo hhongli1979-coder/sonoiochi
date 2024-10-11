@@ -24,6 +24,9 @@
 #include "runtime/graph_scheduler/embedding_cache_scheduler.h"
 #include "runtime/pynative/op_executor.h"
 #include "runtime/pipeline/pipeline.h"
+#include "utils/profile.h"
+#include "utils/log_adapter.h"
+
 
 namespace mindspore {
 namespace distributed {
@@ -31,6 +34,8 @@ using distributed::recovery::RecoveryContext;
 using mindspore::debug::tft::TFTWaitSem;
 
 bool Initialize() {
+  MS_LOG(WARNING) << "****/distributed/init.cc Initialize start*****";
+  double t1 = GetTime();
   // If this process participates in the cluster building, we need to initialize cluster context.
   PROF_START(distributed_cluster_init);
   if (common::UseDynamicCluster()) {
@@ -44,6 +49,8 @@ bool Initialize() {
     }
   }
   PROF_END(distributed_cluster_init);
+  double t2 = GetTime();
+  MS_LOG(WARNING) << "****/distributed/init.cc Initialize t2-t1 time: " << t2 - t1;
 
   PROF_START(distributed_collective_init);
   // Initialize the collective manager regardless of whether the cluster is initialized or not.
@@ -54,11 +61,15 @@ bool Initialize() {
          "info.";
   }
   PROF_END(distributed_collective_init);
+  double t3 = GetTime();
+  MS_LOG(WARNING) << "****/distributed/init.cc Initialize t3-t2 time: " << t3 - t2;
 
   // If this is a scheduler node, it does not need to execute other codes like graph compiling and running. We should
   // finalize it immediately.
   if (cluster::ClusterContext::instance()->initialized() &&
       cluster::ClusterContext::instance()->node_role() == kEnvRoleOfScheduler) {
+    double t31 = GetTime();
+
     MS_LOG(INFO) << "Scheduler starts to wait for cluster to exit.";
     (void)cluster::ClusterContext::instance()->Finalize(UINT32_MAX);
 
@@ -66,11 +77,19 @@ bool Initialize() {
     runtime::Pipeline::Get().WaitAll();
     runtime::OpExecutor::GetInstance().WorkerJoin();
     MS_LOG(INFO) << "Scheduler ends waiting for cluster to exit.";
+    double t32 = GetTime();
+    MS_LOG(WARNING) << "****/distributed/init.cc Initialize t32-t31 time: " << t32 - t31;
     exit(0);
     return true;
   }
+  double t4 = GetTime();
+  MS_LOG(WARNING) << "****/distributed/init.cc Initialize t4-t3 time: " << t4 - t3;
+
 
   MsException::Instance().CheckException();
+  double t5 = GetTime();
+  MS_LOG(WARNING) << "****/distributed/init.cc Initialize total time: " << t5 - t1 << "t5-t4: " << t5-t4;
+
   return true;
 }
 
@@ -89,13 +108,20 @@ bool Finalize() {
 }
 
 bool InitializeCluster() {
+  MS_LOG(WARNING) << "****InitializeCluster start*****";
+  double t1 = GetTime();
   if (!cluster::ClusterContext::instance()->Initialize()) {
     MS_LOG(ERROR) << "Failed to initialize cluster.";
     return false;
   }
+  double t2 = GetTime();
+  MS_LOG(WARNING) << "****InitializeCluster  t2-t1 time: " << t2 - t1;
+
 #if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
+  double t3 = GetTime();
   auto node = cluster::ClusterContext::instance()->node();
   MS_EXCEPTION_IF_NULL(node);
+  double t4 = GetTime();
 
   // Set the callback for the cluster node.
   auto callback = std::make_shared<std::function<void(void)>>([]() {
@@ -118,8 +144,9 @@ bool InitializeCluster() {
     // Forcibly Kill this process.
     (void)kill(getpid(), SIGTERM);
   });
+  double t5 = GetTime();
   node->set_abnormal_callback(callback);
-
+  double t6 = GetTime();
   if (cluster::ClusterContext::instance()->initialized() && !collective::CollectiveManager::instance()->initialized()) {
     // Scheduler don't use collective communication library.
     const auto &cluster_ctx = cluster::ClusterContext::instance();
@@ -136,6 +163,8 @@ bool InitializeCluster() {
       }
     }
   }
+  double t7 = GetTime();
+  MS_LOG(WARNING) << "****InitializeCluster  t7-t3 time: " << t7 - t3 << "t4-t3: " << t4-t3 << " t5-t4: " << t5-t4 <<  "t6-t5: " << t6-t5 << "t7-t6: " << t7-t6;
 #endif
   return true;
 }
@@ -143,21 +172,35 @@ bool InitializeCluster() {
 bool FinalizeCluster() { return cluster::ClusterContext::instance()->Finalize(); }
 
 bool InitializeCollective() {
+  MS_LOG(WARNING) << "****InitializeCollective start*****";
+  double t1 = GetTime();
   if (collective::CollectiveManager::instance()->initialized()) {
     return true;
   }
+  double t2 = GetTime();
+  MS_LOG(WARNING) << "****InitializeCollective  t2-t1 time: " << t2 - t1;
+
   if (cluster::ClusterContext::instance()->initialized() &&
       cluster::ClusterContext::instance()->node_role() == kEnvRoleOfScheduler) {
     MS_LOG(INFO) << "Scheduler node does not need to initialize collective communication.";
     return true;
   }
+  double t3 = GetTime();
+  MS_LOG(WARNING) << "****InitializeCollective  t3-t2 time: " << t3 - t2;
+
   if (!collective::CollectiveManager::instance()->Initialize()) {
     return false;
   }
+  double t4 = GetTime();
+
+  MS_LOG(WARNING) << "****InitializeCollective  t4-t3 time: " << t4 - t3;
 
   if (RecoveryContext::GetInstance()->enable_recovery()) {
     RecoveryContext::GetInstance()->ObtainGlobalLatestCkptInfo();
   }
+  double t5 = GetTime();
+  MS_LOG(WARNING) << "****InitializeCollective  t5-t4 time: " << t5 - t4;
+
   return true;
 }
 

@@ -20,6 +20,8 @@
 #include "include/backend/distributed/recovery/recovery_context.h"
 #include "runtime/collective/collective_communication_lib.h"
 #include "plugin/device/cpu/hal/hardware/allreduce_impl.h"
+#include "utils/profile.h"
+
 
 namespace mindspore {
 namespace device {
@@ -127,7 +129,7 @@ bool MsCollectiveCommLib::AllGatherHostHashName(size_t host_hash_name, std::vect
       auto sleep_time = rand_distrib_(gen);
       MS_LOG(WARNING) << "Retry to get hostname from the meta server node...Retry time: " << retry << "/"
                       << retry_count_ << ", sleep " << sleep_time;
-      (void)sleep(sleep_time);
+      (void)usleep(100000);
       continue;
     } else if (hostnames.size() > host_hash_names->size()) {
       MS_LOG(ERROR) << "Invalid number of hostnames, expected number of hostnames: " << host_hash_names->size()
@@ -149,12 +151,15 @@ bool MsCollectiveCommLib::AllGatherHostHashName(size_t host_hash_name, std::vect
 }
 
 bool MsCollectiveCommLib::BroadcastUniqueID(const std::string &group_name, size_t root_info_size, void *root_info) {
+  double t1 = GetTime();
+  MS_LOG(WARNING) << "****BroadcastUniqueID start*****";
   CHECK_IF_NULL(root_info);
   CHECK_IF_NULL(cgn_);
   auto group = GetGroup(group_name);
   CHECK_IF_NULL(group);
 
   uint32_t group_rank_id = group->GetGroupRank(cgn_->rank_id());
+  double t2 = GetTime();
   if (group_rank_id == 0) {
     while (!SendUniqueID(group_name, root_info_size, root_info)) {
       MS_LOG(WARNING) << "Send unique id to scheduler failed, retrying...";
@@ -162,7 +167,7 @@ bool MsCollectiveCommLib::BroadcastUniqueID(const std::string &group_name, size_
         return false;
       }
 
-      std::this_thread::sleep_for(std::chrono::seconds(kWaitDuration));
+      std::this_thread::sleep_for(std::chrono::milliseconds(kWaitDuration));
     }
   } else {
     while (!QueryUniqueID(group_name, root_info_size, root_info)) {
@@ -171,9 +176,12 @@ bool MsCollectiveCommLib::BroadcastUniqueID(const std::string &group_name, size_
         return false;
       }
 
-      std::this_thread::sleep_for(std::chrono::seconds(kWaitDuration));
+      std::this_thread::sleep_for(std::chrono::milliseconds(kWaitDuration));
     }
   }
+  double t3 = GetTime();
+  MS_LOG(WARNING) << "****MsCollectiveCommLib::BroadcastUniqueID time: t2-t1: "<< t2-t1 << "t3-t2: " << t3-t2 << "t3-t1: " << t3-t1;
+
   return true;
 }
 
@@ -188,14 +196,14 @@ bool MsCollectiveCommLib::SendUniqueID(const std::string &group_name, size_t roo
 
   bool success = false;
   // It this is not recovery scenario, retry for 3*200s, which is 10 minutes.
-  const size_t interval = 3;
+//  const size_t interval = 3;
   size_t retry = RecoveryContext::GetInstance()->enable_recovery() ? SIZE_MAX : retry_count_;
   while (!success && --retry > 0) {
     success = cgn_->PutMetadata(group_info_key, root_info, root_info_size);
     if (!success) {
       MS_LOG(WARNING) << "Failed to send unique id for group " << group_name << ". Retry time: " << retry << "/"
                       << retry_count_;
-      (void)sleep(interval);
+      (void)usleep(100000);
     }
   }
   if (!success) {
@@ -205,6 +213,9 @@ bool MsCollectiveCommLib::SendUniqueID(const std::string &group_name, size_t roo
 }
 
 bool MsCollectiveCommLib::QueryUniqueID(const std::string &group_name, size_t root_info_size, void *root_info) {
+  double t1 = GetTime();
+  MS_LOG(WARNING) << "****QueryUniqueID start*****";
+
   CHECK_IF_NULL(root_info);
   CHECK_IF_NULL(cgn_);
 
@@ -216,6 +227,7 @@ bool MsCollectiveCommLib::QueryUniqueID(const std::string &group_name, size_t ro
   std::random_device rd;
   std::mt19937 gen(rd());
   size_t retry = RecoveryContext::GetInstance()->enable_recovery() ? SIZE_MAX : retry_count_;
+  double t2 = GetTime();
   while (!success && --retry > 0) {
     auto unique_id = cgn_->GetMetadata(group_info_key);
     if (unique_id.length() > 0) {
@@ -230,9 +242,10 @@ bool MsCollectiveCommLib::QueryUniqueID(const std::string &group_name, size_t ro
       MS_LOG(WARNING) << "Retry to lookup the unique id for group " << group_name
                       << " from the meta server node...Retry time: " << retry << "/" << retry_count_ << ", sleep "
                       << sleep_time;
-      (void)sleep(sleep_time);
+      (void)usleep(100000);
     }
   }
+  double t3 = GetTime();
   if (!success) {
     const auto &group_info = groups_.at(group_name);
     uint32_t root_rank = group_info->group_ranks().at(0);
@@ -241,6 +254,10 @@ bool MsCollectiveCommLib::QueryUniqueID(const std::string &group_name, size_t ro
          "of this group has exited or has not executed to QueryUniqueID step. Please check root rank: "
       << root_rank << "'s log.";
   }
+  double t4 = GetTime();
+  MS_LOG(WARNING) << "****MsCollectiveCommLib::QueryUniqueID time: t2-t1: "<< t2-t1 << "t3-t2: " << t3-t2 << "t4-t3: " << t4-t3;
+  MS_LOG(WARNING) << "****MsCollectiveCommLib::QueryUniqueID total time: t4-t1: "<< t4-t1 ;
+
   return true;
 }
 

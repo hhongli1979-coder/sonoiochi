@@ -744,11 +744,13 @@ void SchedulerNode::StartUpdateClusterStateTimer() {
                          std::chrono::seconds(PSContext::instance()->cluster_config().cluster_available_timeout))) {
         node_manager_.UpdateClusterState(ClusterState::CLUSTER_EXIT);
       }
+      MS_LOG(WARNING) << "SchedulerNode::StartUpdateClusterStateTimer sleep 1" ;
       std::this_thread::sleep_for(std::chrono::seconds(PSContext::instance()->cluster_config().heartbeat_interval));
       node_manager_.UpdateCluster(is_ready_);
       HandleNodeTimeoutForRecovery(node_manager_.QueryTimeOutNodesInfo());
 
       if (node_manager_.GetClusterState() == ClusterState::CLUSTER_EXIT) {
+        MS_LOG(WARNING) << "SchedulerNode::StartUpdateClusterStateTimer sleep 2" ;
         std::this_thread::sleep_for(
           std::chrono::seconds(PSContext::instance()->cluster_config().heartbeat_interval * kHeartbeatTimes));
         is_finish_ = true;

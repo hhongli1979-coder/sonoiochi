@@ -24,6 +24,8 @@
 #include "utils/ms_utils.h"
 #include "utils/convert_utils_base.h"
 #include "utils/phase.h"
+#include "utils/profile.h"
+
 
 #if defined(_WIN32) || defined(_WIN64)
 #include <windows.h>
@@ -122,6 +124,7 @@ void MsContext::Refresh() {
 }
 
 void MsContext::RefreshExecutionMode() {
+  MS_LOG(WARNING) << "**** MsContext::RefreshExecutionMode start*****";
   const std::string &target = get_param<std::string>(MS_CTX_DEVICE_TARGET);
   if (target == kAscendDevice) {
     if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
@@ -133,6 +136,7 @@ void MsContext::RefreshExecutionMode() {
 }
 
 void MsContext::RefreshMemoryOffload() {
+  MS_LOG(WARNING) << "**** MsContext::RefreshMemoryOffload start*****";
   const bool enable_mem_offload = get_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD);
   if (!enable_mem_offload) {
     return;
@@ -805,6 +809,7 @@ template MS_CORE_API void MsContext::CheckReadStatus<float>(MsCtxParam, const fl
 template MS_CORE_API void MsContext::CheckReadStatus<std::string>(MsCtxParam, const std::string &) const;
 
 bool UseSimulationApi() {
+  MS_LOG(WARNING) << "**** UseSimulationApi start*****";
   static auto kSimulationLevelKey = "MS_SIMULATION_LEVEL";
   static auto kSimulationLevel0 = "0";
   static auto kSimulationLevel1 = "1";

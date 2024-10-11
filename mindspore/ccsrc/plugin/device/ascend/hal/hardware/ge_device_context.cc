@@ -294,7 +294,9 @@ void GeDeviceContext::InitGe(const std::shared_ptr<MsContext> &inst_context) {
   }
 
   std::map<std::string, std::string> ge_options;
+  MS_LOG(WARNING) << "---- GetGeOptions start ---- ";
   GetGeOptions(inst_context, &ge_options);
+  MS_LOG(WARNING) << "---- GetGeOptions end ----";
   {
     // Release GIL before calling into (potentially long-running) C++ code
     GilReleaseWithCheck gil_release;
@@ -303,10 +305,17 @@ void GeDeviceContext::InitGe(const std::shared_ptr<MsContext> &inst_context) {
     }
   }
   // should be called after ge initialize.
+  MS_LOG(WARNING) << "---- SetAclOpDebugOption start ---- ";
   SetAclOpDebugOption(inst_context);
+  MS_LOG(WARNING) << "---- SetAclOpDebugOption end ---- ";
 
+  MS_LOG(WARNING) << "---- GeDeviceResManager::CreateSessionAndGraphRunner() start ---- ";
   GeDeviceResManager::CreateSessionAndGraphRunner();
+  MS_LOG(WARNING) << "---- GeDeviceResManager::CreateSessionAndGraphRunner() end ---- ";
+
+  MS_LOG(WARNING) << "---- transform::GetGraphRunner() start ---- ";
   auto graph_runner = transform::GetGraphRunner();
+  MS_LOG(WARNING) << "---- transform::GetGraphRunner() end ---- ";
   MS_EXCEPTION_IF_NULL(graph_runner);
   if (IsEnableRefMode()) {
     transform::Status ret = transform::RegisterExternalAllocator(

@@ -65,6 +65,7 @@ bool TopologyNode::Initialize() {
       }
       MS_LOG(INFO) << "Retry to get the address of next rank : " << next_rank_name;
       static const uint32_t interval = 3;
+      //daixiugai
       (void)sleep(interval);
     }
   });

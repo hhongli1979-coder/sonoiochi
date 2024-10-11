@@ -1522,6 +1522,7 @@ void ProcessCanNotInline(const FuncGraphPtr &func_graph, const std::shared_ptr<M
 }
 
 void SetRunMode(const FuncGraphPtr &func_graph, compile::Backend *backend_ptr, std::string *kbk_reason) {
+  MS_LOG(WARNING) << "**** SetRunMode start*****";
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   MS_EXCEPTION_IF_NULL(func_graph);
@@ -1989,6 +1990,7 @@ std::vector<ActionItem> EraseParseActions(const std::vector<ActionItem> &actions
 }
 
 std::vector<ActionItem> VmPipeline(const ResourcePtr &resource, bool trace_flag, bool erase_parse) {
+  MS_LOG(WARNING) << "****VmPipeline start*****";
   is_cluster_initialized = distributed::cluster::ClusterContext::instance()->initialized();
   std::vector<ActionItem> actions;
   // If enable compilation cache and the cache is read successfully, only do the backend actions.
@@ -2015,6 +2017,7 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource, bool trace_flag,
     (void)actions.emplace_back(std::make_pair(kEliminateSpecialOpNode, EliminateSpecialOpNode));
 
 #if defined(__linux__) && defined(WITH_BACKEND)
+    MS_LOG(WARNING) << "****pipeline::IsPhaseExport(phase) start*****";
     if (!pipeline::IsPhaseExport(phase)) {
       (void)actions.emplace_back(std::make_pair(kDistributedSplit, DistributedSplitAction));
     }

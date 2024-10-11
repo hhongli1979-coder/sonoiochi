@@ -112,7 +112,7 @@ void CollectiveNode::SynchronizeAddresses() {
           nodes_address_[std::make_pair(NodeRole::WORKER, i)] = std::make_pair(ip, port);
           success = true;
         } else {
-          MS_LOG(INFO) << "Waiting for the address of rank " << other_rank_id << " to be registered, retry " << retry
+          MS_LOG(WARNING) << "Waiting for the address of rank " << other_rank_id << " to be registered, retry " << retry
                        << " times.";
           (void)sleep(interval);
         }

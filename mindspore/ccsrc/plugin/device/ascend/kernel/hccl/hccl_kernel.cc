@@ -32,6 +32,7 @@
 #include "plugin/device/ascend/hal/hardware/ascend_collective_comm/ascend_collective_comm_lib.h"
 #include "plugin/device/ascend/hal/device/ascend_memory_manager.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
+#include "utils/profile.h"
 
 using AscendCollectiveCommLib = mindspore::device::ascend::AscendCollectiveCommLib;
 using MultiAscendCollectiveCommLib = mindspore::device::ascend::MultiAscendCollectiveCommLib;
@@ -117,6 +118,8 @@ bool isSupportLccl(const std::string &group_name, const std::string &kernel_name
 }
 
 bool HcclKernel::Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
+//  MS_LOG(WARNING) << "**** HcclKernel::Init start*****";
+//  double t1 = GetTime();
   // set source/destination rank
   if (kernel_name_ == kSendOpName || kernel_name_ == kReduceOpName || kernel_name_ == kMuxSendOpName) {
     if (!HcomUtil::GetHcomAttr<uint32_t, int64_t>(primitive_, kAttrDestRank, &dest_rank_)) {
@@ -129,6 +132,7 @@ bool HcclKernel::Init(const std::vector<KernelTensor *> &inputs, const std::vect
       return false;
     }
   }
+//  double t2 = GetTime();
 
   if (!CalcTypeShapeAndCount(inputs, outputs)) {
     return false;
@@ -148,10 +152,12 @@ bool HcclKernel::Init(const std::vector<KernelTensor *> &inputs, const std::vect
       return false;
     }
   }
+//  double t3 = GetTime();
 
   if (!HcomUtil::GetHcomAttr<std::string>(primitive_, kAttrGroup, &group_)) {
     return false;
   }
+//  double t4 = GetTime();
 
   if (common::GetEnv(kSimulationLevel).empty() && !common::IsNeedProfileMemory()) {
 #ifdef ENABLE_INTERNAL_KERNELS
@@ -159,7 +165,10 @@ bool HcclKernel::Init(const std::vector<KernelTensor *> &inputs, const std::vect
       MultiAscendCollectiveCommLib::GetInstance().GetLcclEnabledGroups();
     use_lccl_ = isSupportLccl(group_, kernel_name_, lccl_enabled_groups);
     if (use_lccl_) {
+//      double t5 = GetTime();
       LoadLcclLibrary();
+//      double t6 = GetTime();
+//      MS_LOG(WARNING) << "****HcclKernel::Init LoadLcclLibrary() time: "<< t6-t5;
     } else {
       LoadHcclLibrary();
     }
@@ -167,8 +176,12 @@ bool HcclKernel::Init(const std::vector<KernelTensor *> &inputs, const std::vect
     LoadHcclLibrary();
 #endif
   }
-  CalLoopSize();
+//  double t7 = GetTime();
 
+  CalLoopSize();
+//  double t8 = GetTime();
+//  MS_LOG(WARNING) << "****HcclKernel::Init time: t2-t1: "<< t2-t1 << " t3-t2: " << t3-t2 << " t4-t3: " << t4-t3 << " t7-t4: " << t7-t4 << " t8-t7: " << t8-t7;
+//  MS_LOG(WARNING) << "****HcclKernel::Init total time: t8-t1: "<< t8-t1;
   return true;
 }
 

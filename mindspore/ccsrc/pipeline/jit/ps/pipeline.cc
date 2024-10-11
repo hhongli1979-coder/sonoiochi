@@ -1159,22 +1159,31 @@ void GraphExecutorPy::CleanCompileRes(const ResourcePtr &resource) {
 
 bool GraphExecutorPy::CompileInner(const FuncGraphPtr &graph, const py::tuple &args, const py::dict &kwargs,
                                    const std::string &phase, bool use_vm, bool trace_flag) {
+  MS_LOG(WARNING) << "**** GraphExecutorPy::CompileInner start*****";
+  double t1 = GetTime();
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   ms_context->SetCellReuseLevel(CellReuseLevel::kNoCellReuse);
   PhaseManager::GetInstance().set_phase(phase);
   phase_ = phase;
+  double t2 = GetTime();
 
   ExecutorInfoPtr executor_info = std::make_shared<ExecutorInfo>();
   ResourcePtr resource = std::make_shared<Resource>();
   resource->set_func_graph(graph);
+  double t3 = GetTime();
+
   InitCompileCacheInfo(resource, phase);
+  double t4 = GetTime();
+
   bool use_compile_cache = resource->EnableCompileCache() && resource->func_graph();
   ConfigManager::GetInstance().ResetQueue(queue_name_);
+  double t5 = GetTime();
 
   bool erase_parse = true;
   auto actions = GetActions(resource, phase, use_vm, trace_flag, erase_parse);
   std::shared_ptr<Pipeline> pip = std::make_shared<Pipeline>(resource, actions);
+  double t6 = GetTime();
 
   if (pip->NeedCreateBackend()) {
     // Create backend asynchronously.
@@ -1187,6 +1196,7 @@ bool GraphExecutorPy::CompileInner(const FuncGraphPtr &graph, const py::tuple &a
       return backend;
     });
   }
+  double t7 = GetTime();
 
   // Get the parameters items and add the value to args_abs.
   abstract::AbstractBasePtrList args_abs;
@@ -1203,6 +1213,7 @@ bool GraphExecutorPy::CompileInner(const FuncGraphPtr &graph, const py::tuple &a
   executor_info->resource = resource;
   info_[phase] = executor_info;
   pip->Run();
+  double t8 = GetTime();
 
   // Save the compiled graph to MsPipeLine.
   SaveCompiledGraph(phase);
@@ -1214,12 +1225,17 @@ bool GraphExecutorPy::CompileInner(const FuncGraphPtr &graph, const py::tuple &a
 #endif
   CleanCompileRes(resource);
   PhaseManager::GetInstance().ClearPhase();
-  MS_LOG(INFO) << "Finish compiling.";
+  MS_LOG(WARNING) << "Finish compiling.";
+  double t9 = GetTime();
+  MS_LOG(WARNING) << "****GraphExecutorPy::CompileInner  t2-t1 time: " << t2 - t1 << " t3-t2: " << t3-t2 <<  " t4-t3: " << t4-t3 <<  " t5-t4: " << t5-t4 <<  " t6-t5: " << t6-t5 << "t7-t6: " << t7-t6 << " t8-t7: " << t8-t7 << " t9-t8: " << t9-t8;
+  MS_LOG(WARNING) << "****GraphExecutorPy::CompileInner  total time: " << t9 - t1;
   return true;
 }
 
 bool GraphExecutorPy::CompileInner(const py::object &source, const py::tuple &args, const py::dict &kwargs,
                                    const py::object &phase, bool use_vm) {
+  MS_LOG(WARNING) << "**** GraphExecutorPy::CompileInner2 start*****";
+
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   ms_context->SetCellReuseLevel(CellReuseLevel::kNoCellReuse);
@@ -1314,6 +1330,8 @@ bool GraphExecutorPy::CompileInner(const py::object &source, const py::tuple &ar
   PROF_END(CleanCompileRes);
   MS_LOG(INFO) << "Finish compiling.";
   PROF_END(compile_graph);
+  MS_LOG(WARNING) << "**** GraphExecutorPy::CompileInner2 end*****";
+
   return true;
 }
 
@@ -1461,6 +1479,8 @@ void GraphExecutorPy::ReleaseResourceOnException(const py::object &phase) {
 
 bool GraphExecutorPy::Compile(const py::object &source, const py::tuple &args, const py::dict &kwargs,
                               const py::object &phase, bool use_vm) {
+  MS_LOG(WARNING) << "**** GraphExecutorPy::Compile start*****";
+
   bool res = false;
   HandleExceptionRethrow(
     [this, &res, &source, &args, &kwargs, &phase, use_vm]() {
@@ -1490,6 +1510,7 @@ bool GraphExecutorPy::Compile(const py::object &source, const py::tuple &args, c
       ReleaseResourceOnException(phase);
     },
     [this, &phase]() { ReleaseResourceOnException(phase); }, [this, &phase]() { ReleaseResourceOnException(phase); });
+  MS_LOG(WARNING) << "**** GraphExecutorPy::Compile end*****";
   return res;
 }
 
@@ -1635,7 +1656,7 @@ void SaveGraphForReadability(const std::string &action_name, const FuncGraphPtr 
 #endif
 
 void Pipeline::Run() {
-  MS_LOG(INFO) << "Pipeline run";
+  MS_LOG(WARNING) << "Pipeline run";
   MS_EXCEPTION_IF_NULL(resource_);
   FuncGraphPtr user_graph = nullptr;
   const std::string last_compile_action = kValidate;
@@ -1740,7 +1761,7 @@ void Pipeline::Run() {
     }
   }
 #endif
-  MS_LOG(INFO) << "End";
+  MS_LOG(WARNING) << "Pipeline::Run End";
 }
 
 bool Pipeline::NeedCreateBackend() {
@@ -2201,19 +2222,35 @@ void ResetOpId() { mindspore::id_generator::reset_id(); }
 void ResetOpIdWithOffset() { mindspore::id_generator::reset_id_with_offset(); }
 
 void InitHccl() {
+  MS_LOG(WARNING) << "****InitHccl start*****";
+  double t1 = GetTime();
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   ms_context->set_param<bool>(MS_CTX_ENABLE_HCCL, true);
+  double t2 = GetTime();
+  MS_LOG(WARNING) << "****InitHccl  t2-t1 time: " << t2 - t1;
 #ifdef WITH_BACKEND
+  double t3 = GetTime();
   auto backend = ms_context->backend_policy();
+  double t33 = GetTime();
+  MS_LOG(WARNING) << "****InitHccl  t33-t3 time: " << t33 - t3;
   if (backend == "ge") {
+    double t34 = GetTime();
     if (!mindspore::distributed::Initialize()) {
       MS_LOG(EXCEPTION) << "InitHccl failed.";
     }
+    double t35 = GetTime();
+    MS_LOG(WARNING) << "****InitHccl  t35-t34 time: " << t35 - t34;
+    double t31 = GetTime();
     InitPipeline();
+    double t32 = GetTime();
+    MS_LOG(WARNING) << "****InitHccl  t32-t31 time: " << t32 - t31;
     return;
   }
+  double t4 = GetTime();
+  MS_LOG(WARNING) << "****InitHccl  t4-t3 time: " << t4 - t3;
 #endif
+  double t5 = GetTime();
   mindspore::python_adapter::set_python_env_flag(true);
   std::string device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   if (ms_context->backend_policy() == "ms" && device_name == kAscendDevice) {
@@ -2221,6 +2258,8 @@ void InitHccl() {
       MS_LOG(EXCEPTION) << "InitHccl failed.";
     }
   }
+  double t6 = GetTime();
+  MS_LOG(WARNING) << "****InitHccl  t6-t5 time: " << t6 - t5;
 }
 
 void FinalizeHccl() {
@@ -2506,12 +2545,17 @@ void CloseTsd(bool force) {
 
 void InitPipeline() {
   // set python env flag
+//  MS_LOG(WARNING) << "****InitPipeline start*****";
+//  double t1 = GetTime();
   RecordInitStatus();
   mindspore::python_adapter::set_python_env_flag(true);
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   CompileConfigManager::GetInstance().CollectCompileConfig();
+//  double t2 = GetTime();
+//  MS_LOG(WARNING) << "****InitPipeline time: t2-t1" << t2 - t1;
 #ifdef WITH_BACKEND
+//  double t3 = GetTime();
   auto backend = ms_context->backend_policy();
   auto device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   if (backend == "ge") {
@@ -2520,6 +2564,7 @@ void InitPipeline() {
     MS_EXCEPTION_IF_NULL(device_context);
     device_context->Initialize();
   }
+//  double t4 = GetTime();
   if (!common::UseDynamicCluster()) {
     if (device_name == kAscendDevice) {
       const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
@@ -2531,6 +2576,8 @@ void InitPipeline() {
       }
     }
   }
+//  double t5 = GetTime();
+//  MS_LOG(WARNING) << "****InitPipeline time: t4-t3" << t4 - t3 << "time: t5-t4" << t5 - t4;
 #endif
 }
 

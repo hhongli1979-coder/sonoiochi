@@ -20,6 +20,7 @@
 
 namespace mindspore {
 bool CompileCacheEnable() {
+  MS_LOG(WARNING) << "****CompileCacheEnable start*****";
   auto enable = mindspore::MsContext::GetInstance()->get_param<int>(mindspore::MS_CTX_ENABLE_COMPILE_CACHE);
   // no set enable_compile_cache in context, then read it from env variable.
   if (enable < 0) {
@@ -31,6 +32,7 @@ bool CompileCacheEnable() {
     return false;
   }
   // set enable_compile_cache to true
+  MS_LOG(WARNING) << "****CompileCacheEnable end*****";
   return true;
 }
 
