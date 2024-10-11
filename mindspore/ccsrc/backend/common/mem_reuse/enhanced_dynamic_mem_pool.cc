@@ -19,9 +19,7 @@
 
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "utils/log_adapter.h"
-#ifdef ENABLE_DEBUGGER
 #include "include/backend/debug/profiler/profiling.h"
-#endif
 
 namespace mindspore {
 namespace device {
@@ -49,7 +47,6 @@ DeviceMemPtr EnhancedDynamicMemPool::AllocTensorMem(size_t size, bool from_persi
   addr_mem_buf_allocators_.emplace(mem_buf->addr_, std::make_pair(mem_buf, allocator));
   auto device_addr = mem_buf->addr_;
 
-#ifdef ENABLE_DEBUGGER
   // Cpu profiler record.
   static auto profiler_inst = profiler::Profiler::GetInstance(kCPUDevice);
   MS_EXCEPTION_IF_NULL(profiler_inst);
@@ -57,7 +54,6 @@ DeviceMemPtr EnhancedDynamicMemPool::AllocTensorMem(size_t size, bool from_persi
     profiler_inst->RecordMemoryPoolInfo(TotalUsedMemStatistics(), TotalMemStatistics(),
                                         TotalUsedByEventMemStatistics());
   }
-#endif
 
   // Adapt for dry run.
   if (common::IsNeedProfileMemory()) {
@@ -106,7 +102,6 @@ bool EnhancedDynamicMemPool::DoFreeTensorMem(const DeviceMemPtr &device_addr) {
   void *enhanced_device_addr = device_addr;
   bool ret = AbstractDynamicMemPool ::DoFreeTensorMem(device_addr);
   if (ret) {
-#ifdef ENABLE_DEBUGGER
     // Cpu profiler record.
     static auto profiler_inst = profiler::Profiler::GetInstance(kCPUDevice);
     MS_EXCEPTION_IF_NULL(profiler_inst);
@@ -114,7 +109,6 @@ bool EnhancedDynamicMemPool::DoFreeTensorMem(const DeviceMemPtr &device_addr) {
       profiler_inst->RecordMemoryPoolInfo(TotalUsedMemStatistics(), TotalMemStatistics(),
                                           TotalUsedByEventMemStatistics());
     }
-#endif
 
     // Adapt for dry run.
     if (common::IsNeedProfileMemory()) {

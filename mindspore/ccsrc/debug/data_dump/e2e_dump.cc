@@ -38,12 +38,10 @@
 #include "include/backend/debug/common/csv_writer.h"
 #include "abstract/utils.h"
 #include "runtime/hardware/device_context_manager.h"
-#ifdef ENABLE_DEBUGGER
 #include "ops/op_def.h"
 #include "debug/debug_services.h"
 #include "debug/tensor_load.h"
 #include "include/backend/debug/debugger/debugger.h"
-#endif
 
 namespace mindspore {
 std::string GenDataFilePath(const CNodePtr &node, const std::string &kernel_name, const std::string &dump_path,
@@ -105,13 +103,11 @@ bool E2eDump::IsMindRTKernelByKernel() {
  */
 void E2eDump::DumpMemFromTensorLoaderToFile(const Debugger *debugger, const std::string &file_path,
                                             const std::string &original_kernel_name, size_t slot) {
-#ifdef ENABLE_DEBUGGER
   MS_EXCEPTION_IF_NULL(debugger);
   auto ret = debugger->DumpTensorToFile(file_path, original_kernel_name, slot);
   if (!ret) {
     MS_LOG(INFO) << "DumpTensorToFile Failed: path:" << file_path;
   }
-#endif
 }
 
 void E2eDump::DumpOutput(const session::KernelGraph *graph, const std::string &dump_path, const Debugger *debugger) {

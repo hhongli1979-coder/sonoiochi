@@ -21,10 +21,8 @@
 #include "utils/file_utils.h"
 #include "include/common/utils/utils.h"
 #include "include/common/debug/common.h"
-#ifdef ENABLE_DEBUGGER
 #include "include/backend/debug/profiler/profiling.h"
 #include "common/debug/profiler/profiling_framework_data.h"
-#endif
 
 namespace mindspore {
 namespace runtime {
@@ -221,8 +219,7 @@ uint64_t ProfilerAnalyzer::GetTimeStamp() const noexcept {
   if (profiler_enable_) {
     return GetClockTimeNs();
   }
-#if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID) && !defined(__APPLE__) && \
-  defined(ENABLE_DEBUGGER)
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID) && !defined(__APPLE__)
   return profiler::GetClockSyscnt();
 #else
   return 0;
@@ -248,9 +245,7 @@ void ProfilerAnalyzer::RecordData(const ProfilerDataPtr &data) noexcept {
     (void)data_.emplace_back(data);
   }
   if (mi_profiler_enable_) {
-#if defined(ENABLE_DEBUGGER)
     profiler::ascend::ProfilingFrameworkData::RecordHostProfile(data);
-#endif
   }
 #endif
 }

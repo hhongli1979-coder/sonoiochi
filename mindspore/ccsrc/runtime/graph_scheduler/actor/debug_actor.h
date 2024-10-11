@@ -26,9 +26,7 @@
 #include "runtime/graph_scheduler/actor/actor_common.h"
 #include "runtime/graph_scheduler/device_tensor_store.h"
 #include "runtime/hardware/device_context.h"
-#ifdef ENABLE_DEBUGGER
 #include "include/backend/debug/data_dump/dump_utils.h"
-#endif
 #include "ir/dtype/tensor_type.h"
 
 namespace mindspore {
@@ -55,10 +53,8 @@ class DebugActor : public ActorBase {
   void DebugPostLaunch(const AnfNodePtr &node, const std::vector<DeviceTensor *> &op_input_kernel_tensors,
                        const std::vector<DeviceTensor *> &op_output_kernel_tensors, const DeviceContext *device_context,
                        OpContext<DeviceTensor> *const op_context, const AID *from_aid);
-#ifdef ENABLE_DEBUGGER
   void AscendKbkDump(const CNodePtr &cnode, const std::vector<DeviceTensor *> &input_kernel_tensors,
                      const std::vector<DeviceTensor *> &output_kernel_tensors, const DeviceContext *device_context);
-#endif
   void AscendStepStart(const std::vector<KernelGraphPtr> &graphs, std::vector<DeviceContext *> device_contexts);
 
   void AscendStepEnd();

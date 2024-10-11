@@ -45,9 +45,7 @@
 #include "pybind_api/gil_scoped_long_running.h"
 #include "utils/log_adapter.h"
 #include "utils/llm_manager.h"
-#ifdef ENABLE_DEBUGGER
 #include "include/backend/debug/debugger/debugger.h"
-#endif
 #include "include/backend/debug/profiler/profiling.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "include/backend/distributed/ps/ps_context.h"
@@ -237,9 +235,7 @@ MindRTBackendBase::MindRTBackendBase(const std::string &backend_name, const std:
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventDeviceInit, kStageDeviceInit, start_time,
                                   profiler::GetClockSyscnt(), 1);
   device_id_ = device_context->device_context_key().device_id_;
-#ifdef ENABLE_DEBUGGER
   SetDebuggerInit();
-#endif
   runtime::GraphScheduler::GetInstance().Initialize();
 }
 
@@ -1929,7 +1925,6 @@ void MindRTBackendBase::ConstructOutputs(const AnfNodePtr &output_node,
   }
 }
 
-#ifdef ENABLE_DEBUGGER
 void MindRTBackendBase::SetDebuggerInit() const {
   auto debugger_ = Debugger::GetInstance();
   auto ms_context = MsContext::GetInstance();
@@ -1937,7 +1932,6 @@ void MindRTBackendBase::SetDebuggerInit() const {
   MS_EXCEPTION_IF_NULL(debugger_);
   debugger_->Init(device_id_, ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET));
 }
-#endif
 
 std::shared_ptr<GraphCompilerInfo> MindRTBackendBase::ConstructGraphCompilerInfo(const FuncGraphPtr &root_graph) {
   MS_EXCEPTION_IF_NULL(root_graph);

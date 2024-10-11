@@ -58,9 +58,7 @@
 #ifdef ENABLE_DUMP_IR
 #include "include/common/debug/rdr/recorder_manager.h"
 #endif
-#ifdef ENABLE_DEBUGGER
 #include "include/backend/debug/debugger/debugger.h"
-#endif
 #include "include/backend/debug/profiler/profiling.h"
 #include "include/common/debug/common.h"
 #include "include/backend/distributed/recovery/recovery_context.h"
@@ -624,13 +622,11 @@ void GraphScheduler::BuildAndScheduleGlobalActor() {
   // debugger_actor_need is true for CPU when e2e dump is enabled and for Ascend and GPU is true when debugger or dump
   // is enabled.
   bool debugger_actor_need = DumpJsonParser::GetInstance().e2e_dump_enabled();
-#ifdef ENABLE_DEBUGGER
   auto debugger = Debugger::GetInstance();
   MS_EXCEPTION_IF_NULL(debugger);
   if (debugger->DebuggerBackendEnabled()) {
     debugger_actor_need = true;
   }
-#endif
   if (debugger_actor_need) {
     auto debug_actor = std::make_shared<DebugActor>();
     MS_EXCEPTION_IF_NULL(debug_actor);

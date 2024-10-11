@@ -1182,10 +1182,8 @@ bool GraphExecutorPy::CompileInner(const FuncGraphPtr &graph, const py::tuple &a
     // Create backend asynchronously.
     resource->SetBackendAsync([]() {
       auto backend = compile::CreateBackend();
-#ifdef ENABLE_DEBUGGER
       // Connect session to debugger.
       backend->SetDebugger();
-#endif
       return backend;
     });
   }
@@ -1271,10 +1269,8 @@ bool GraphExecutorPy::CompileInner(const py::object &source, const py::tuple &ar
     // Create backend asynchronously.
     resource->SetBackendAsync([]() {
       auto backend = compile::CreateBackend();
-#ifdef ENABLE_DEBUGGER
       // Connect session to debugger.
       backend->SetDebugger();
-#endif
       return backend;
     });
   }
@@ -1793,7 +1789,6 @@ void GraphExecutorPy::ProcessVmArg(const py::tuple &args, const std::string &pha
   ProcessVmArgInner(args, GetResource(phase), arg_list);
 }
 
-#ifdef ENABLE_DEBUGGER
 void GraphExecutorPy::TerminateDebugger() {
   if (Common::GetDebugTerminate()) {
     MS_LOG(INFO) << "Terminate debugger and clear resources!";
@@ -1801,7 +1796,6 @@ void GraphExecutorPy::TerminateDebugger() {
     exit(static_cast<int>(!Common::GetDebugExitSuccess()));
   }
 }
-#endif
 
 py::object GraphExecutorPy::Run(const py::tuple &args, const py::object &phase) {
   py::object res;
@@ -1849,9 +1843,7 @@ py::object GraphExecutorPy::RunInner(const py::tuple &args, const py::object &ph
   // Init for dynamic-obfuscated model infer
   (void)mindspore::kernel::CustomizedOpaquePredicate::GetInstance().init_calling_count();
   // Mindspore debugger notify main thread to exit after one step, and will not run next step
-#ifdef ENABLE_DEBUGGER
   TerminateDebugger();
-#endif
   if (!py::isinstance<py::str>(phase_obj)) {
     MS_LOG(INTERNAL_EXCEPTION) << "Run failed, phase input is not a str";
   }
@@ -2650,11 +2642,9 @@ void ClearResPart2() {
   MS_LOG(INFO) << "Start clear AnalysisSchedule...";
   abstract::AnalysisSchedule::GetInstance().Stop();
   MS_LOG(INFO) << "End clear AnalysisSchedule...";
-#ifdef ENABLE_DEBUGGER
   auto debugger = Debugger::GetInstance();
   MS_EXCEPTION_IF_NULL(debugger);
   debugger->Reset();
-#endif
   kArgsCache.clear();
   kCellArgsMap.clear();
 }

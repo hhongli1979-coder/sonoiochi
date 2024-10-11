@@ -33,9 +33,7 @@
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "plugin/device/ascend/hal/device/ascend_device_synchronizer.h"
 #include "include/backend/debug/data_dump/dump_json_parser.h"
-#ifdef ENABLE_DEBUGGER
 #include "debug/tensor_load.h"
-#endif
 #include "transform/symbol/acl_rt_symbol.h"
 #include "transform/symbol/symbol_utils.h"
 
@@ -1155,7 +1153,6 @@ bool AscendDeviceAddress::CopyDeviceToHostWithoutSyncStream(void *dst, size_t ds
   return (ret != ACL_ERROR_NONE);
 }
 
-#ifdef ENABLE_DEBUGGER
 /*
  * Feature group: Dump, Online debugger.
  * Target device group: Ascend.
@@ -1231,7 +1228,6 @@ bool AscendDeviceAddress::LoadMemToHost(const std::string &tensor_name, int exec
                << tensor_format << ")";
   return ret;
 }
-#endif
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore

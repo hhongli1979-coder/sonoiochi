@@ -56,9 +56,7 @@ class BACKEND_EXPORT MsBackend : public Backend {
   void ClearSessionGraphs();
   void CreateOtherSession(const std::string &target);
 
-#ifdef ENABLE_DEBUGGER
   void SetDebugger() override;
-#endif
 
  protected:
   session::SessionPtr target_sess_;

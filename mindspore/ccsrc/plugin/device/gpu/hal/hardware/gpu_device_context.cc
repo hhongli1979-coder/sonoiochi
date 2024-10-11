@@ -56,9 +56,7 @@
 #include "debug/rdr/mem_address_recorder.h"
 #endif
 #include "include/common/utils/comm_manager.h"
-#ifdef ENABLE_DEBUGGER
 #include "include/backend/debug/debugger/debugger.h"
-#endif
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "backend/common/pass/optimize_updatestate.h"
 #include "abstract/ops/primitive_infer_map.h"

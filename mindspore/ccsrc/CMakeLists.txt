@@ -175,13 +175,11 @@ if(NOT WIN32)
     target_link_libraries(mindspore_backend PRIVATE mindspore::ssl mindspore::crypto)
 endif()
 
-if(ENABLE_DEBUGGER)
-    # debugger: link grpc
-    if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
-        target_link_libraries(mindspore_backend PRIVATE mindspore::grpc++)
-    else()
-        target_link_libraries(mindspore_backend PRIVATE -Wl,--no-as-needed mindspore::grpc++)
-    endif()
+# debugger: link grpc
+if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
+    target_link_libraries(mindspore_backend PRIVATE mindspore::grpc++)
+else()
+    target_link_libraries(mindspore_backend PRIVATE -Wl,--no-as-needed mindspore::grpc++)
 endif()
 
 if(CMAKE_SYSTEM_NAME MATCHES "Darwin")

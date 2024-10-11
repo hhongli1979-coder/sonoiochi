@@ -37,7 +37,7 @@
 #include "utils/ms_context.h"
 #include "pipeline/pynative/base.h"
 
-#if defined(ENABLE_DEBUGGER) && !defined(_WIN32) && !defined(_WIN64)
+#if !defined(_WIN32) && !defined(_WIN64)
 #include "include/backend/debug/debugger/debugger.h"
 #endif
 #include "mindspore/ccsrc/debug/summary/summary.h"
@@ -99,7 +99,7 @@ class BACKEND_EXPORT SessionBasic : public KernelGraphMgr, public std::enable_sh
  public:
   using KernelGraphMgr::ConstructKernelGraph;
   SessionBasic() : context_(nullptr), summary_callback_(nullptr), device_id_(0) {
-#if defined(ENABLE_DEBUGGER) && !defined(_WIN32) && !defined(_WIN64)
+#if !defined(_WIN32) && !defined(_WIN64)
     debugger_ = nullptr;
 #endif
   }
@@ -137,7 +137,6 @@ class BACKEND_EXPORT SessionBasic : public KernelGraphMgr, public std::enable_sh
   virtual void ReportWarningMessage() {}
   virtual void ReportErrorMessage() {}
   virtual void SetThreadContext() {}
-#ifdef ENABLE_DEBUGGER
   // set debugger
   void SetDebugger() {
     debugger_ = Debugger::GetInstance();
@@ -146,7 +145,6 @@ class BACKEND_EXPORT SessionBasic : public KernelGraphMgr, public std::enable_sh
     MS_EXCEPTION_IF_NULL(debugger_);
     debugger_->Init(device_id_, ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET));
   }
-#endif
   static BaseRef CreateNodeOutputTensors(const AnfNodePtr &anf, const KernelGraphPtr &graph,
                                          const std::vector<tensor::TensorPtr> &input_tensors,
                                          std::map<tensor::TensorPtr, session::KernelWithIndex> *tensor_to_node,
@@ -276,7 +274,7 @@ class BACKEND_EXPORT SessionBasic : public KernelGraphMgr, public std::enable_sh
   // rank id of physical device
   uint32_t rank_id_{0};
   std::shared_ptr<Executor> executor_;
-#if defined(ENABLE_DEBUGGER) && !defined(_WIN32) && !defined(_WIN64)
+#if !defined(_WIN32) && !defined(_WIN64)
   std::shared_ptr<Debugger> debugger_;
 #endif
 };

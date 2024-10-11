@@ -137,9 +137,8 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
   std::string GetOptimizeConfig();
   void SetConfigPasses(const py::list &passes);
   py::list GetRunningPasses();
-#ifdef ENABLE_DEBUGGER
+
   void TerminateDebugger();
-#endif
 
   // Generate a key for mapping function graph
   py::object GenerateArgumentsKey(const py::object &obj, const py::tuple &args, const py::dict &kwargs,

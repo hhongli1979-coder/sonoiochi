@@ -35,9 +35,7 @@
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/common/debug/anf_dump_utils.h"
 #include "runtime/graph_scheduler/device_tensor_store.h"
-#ifdef ENABLE_DEBUGGER
 #include "debug/debugger/proto_exporter.h"
-#endif
 #include "include/backend/debug/debugger/proto_exporter.h"
 #include "debug/debugger/debugger_utils.h"
 #include "debug/debug_services.h"

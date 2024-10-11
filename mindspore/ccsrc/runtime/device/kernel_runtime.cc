@@ -370,7 +370,6 @@ void KernelRuntime::RunOpClearMemory(const session::KernelGraph &graph) const {
   }
 }
 
-#ifdef ENABLE_DEBUGGER
 bool KernelRuntime::DumpDataEnabled() {
   // Returns true if e2e dump is enabled.
   auto &dump_json_parser = DumpJsonParser::GetInstance();
@@ -390,7 +389,6 @@ bool KernelRuntime::DumpDataEnabledIteration() {
   }
   return false;
 }
-#endif
 
 void KernelRuntime::AssignStaticMemory(const session::KernelGraph &graph) {
   AssignStaticMemoryInput(graph);

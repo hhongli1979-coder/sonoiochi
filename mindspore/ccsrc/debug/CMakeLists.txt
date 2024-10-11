@@ -14,21 +14,16 @@ if("${ENABLE_HIDDEN}" STREQUAL "OFF" AND NOT MSVC)
     string(REPLACE " -fvisibility=hidden" " -fvisibility=default" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
 endif()
 
-if(ENABLE_DEBUGGER)
-    list(APPEND _DEBUG_SRC_LIST
-        "${CMAKE_CURRENT_SOURCE_DIR}/debugger/debugger.cc"
-        "${CMAKE_CURRENT_SOURCE_DIR}/debugger/proto_exporter.cc"
-        "${CMAKE_CURRENT_SOURCE_DIR}/debugger/tensor_summary.cc"
-        "${CMAKE_CURRENT_SOURCE_DIR}/debug_services.cc"
-        "${CMAKE_CURRENT_SOURCE_DIR}/debugger/debugger_utils.cc"
-        "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/tensor_stat_dump.cc"
-        "${CMAKE_CURRENT_SOURCE_DIR}/utils.cc"
-        )
-else()
-    list(APPEND _DEBUG_SRC_LIST
-        "${CMAKE_CURRENT_SOURCE_DIR}/debugger/proto_exporter_stub.cc"
-        )
-endif()
+
+list(APPEND _DEBUG_SRC_LIST
+    "${CMAKE_CURRENT_SOURCE_DIR}/debugger/debugger.cc"
+    "${CMAKE_CURRENT_SOURCE_DIR}/debugger/proto_exporter.cc"
+    "${CMAKE_CURRENT_SOURCE_DIR}/debugger/tensor_summary.cc"
+    "${CMAKE_CURRENT_SOURCE_DIR}/debug_services.cc"
+    "${CMAKE_CURRENT_SOURCE_DIR}/debugger/debugger_utils.cc"
+    "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/tensor_stat_dump.cc"
+    "${CMAKE_CURRENT_SOURCE_DIR}/utils.cc"
+    )
 
 list(APPEND _DEBUG_SRC_LIST
     "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/cpu_e2e_dump.cc"

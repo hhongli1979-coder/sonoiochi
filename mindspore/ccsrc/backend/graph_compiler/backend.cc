@@ -48,9 +48,7 @@
 #include "runtime/pynative/op_function/pyboost_grad_functions.h"
 #include "include/backend/distributed/recovery/recovery_context.h"
 #include "pybind_api/gil_scoped_long_running.h"
-#ifdef ENABLE_DEBUGGER
 #include "include/backend/debug/debugger/debugger.h"
-#endif
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "include/backend/distributed/ps/ps_context.h"
@@ -209,12 +207,10 @@ void MsBackend::ClearSessionGraphs() {
   }
 }
 
-#ifdef ENABLE_DEBUGGER
 void MsBackend::SetDebugger() {
   MS_EXCEPTION_IF_NULL(target_sess_);
   target_sess_->SetDebugger();
 }
-#endif
 
 namespace {
 ValuePtr GetInputofBpropCut(const std::shared_ptr<GraphCompiler> &graph_compiler, const CNodePtr &parent_node,

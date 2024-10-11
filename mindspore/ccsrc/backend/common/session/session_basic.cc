@@ -61,10 +61,8 @@
 #endif
 #include "backend/common/session/session_factory.h"
 #include "runtime/pynative/op_executor.h"
-#ifdef ENABLE_DEBUGGER
 #include "debug/tensor_load.h"
 #include "debug/debugger/proto_exporter.h"
-#endif
 #include "include/backend/debug/debugger/proto_exporter.h"
 #ifdef ENABLE_DUMP_IR
 #include "debug/rdr/graph_exec_order_recorder.h"
