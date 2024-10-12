@@ -1,3 +1,6 @@
+mindspore.mint.nn.Identity
+===========================
+
 .. py:class:: mindspore.mint.nn.Dropout()
 
     网络占位符，返回与输入完全一致。
