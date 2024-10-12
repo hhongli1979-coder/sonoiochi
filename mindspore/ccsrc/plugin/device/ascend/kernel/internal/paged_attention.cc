@@ -78,7 +78,7 @@ internal::OpParamPtr InternalPagedAttention::CreateOpParam(const std::vector<Ker
     for (const auto &item : kv_seq_len_) {
       (void)op_param.kvSeqLen.emplace_back(item);
     }
-    if (soc_ == "ascend910b" && !(inputs[kIndex5]->GetType()->isa<TypeNone>())) {
+    if ((soc_ == "ascend910b" || soc_ == "ascend910_93") && !(inputs[kIndex5]->GetType()->isa<TypeNone>())) {
       op_param.identityM = CreateEyeMatrix32x32();
     }
   } else {
