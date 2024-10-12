@@ -20,6 +20,7 @@
 #include <algorithm>
 
 #include "runtime/device/multi_stream_controller.h"
+#include "runtime/device/device_address_utils.h"
 #include "runtime/graph_scheduler/actor/memory_manager_actor.h"
 #include "runtime/graph_scheduler/actor/output_actor.h"
 #include "runtime/graph_scheduler/actor/recorder_actor.h"
@@ -98,6 +99,11 @@ void KernelActor::Init() {
   InitInputInfo();
   InitOutputInfo();
   InitWorkspaceInfo();
+
+  // Set flag to check input contiguous
+  if (kernel::NeedCheckInputContiguous(kernel_)) {
+    need_check_tensor_contiguous_ = true;
+  }
 
   // Init the output data.
   InitOutputData();
@@ -316,6 +322,40 @@ void KernelActor::InitShapeDependInfo() {
       // shape depend, no need free this device tensor.
       MS_LOG(INFO) << "only_shape_depend[" << i << "] : " << only_depend_shape[i] << ".";
       depend_shape_input_list_.emplace_back(only_depend_shape[i]);
+    }
+  }
+}
+
+void KernelActor::MakeInputContiguous(OpContext<DeviceTensor> *const context) {
+  for (size_t i = 0; i < input_device_tensors_.size(); ++i) {
+    const auto &old_storage_info = input_device_tensors_[i]->GetTensorStorageInfo();
+    if (old_storage_info) {
+      // Make new device tensor and run InplaceCopy to make contiguous.
+      auto stream_id = device_contexts_[0]->device_res_manager_->GetCurrentStreamId();
+      MS_EXCEPTION_IF_NULL(old_storage_info);
+      auto address_size =
+        GetTypeByte(TypeIdToType(input_device_tensors_[i]->type_id())) * SizeOf(old_storage_info->shape);
+      auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
+        nullptr, address_size, Format::DEFAULT_FORMAT, input_device_tensors_[i]->type_id(), old_storage_info->shape,
+        device_contexts_[0]->device_context_key().device_name_, device_contexts_[0]->device_context_key().device_id_);
+      kernel_tensor->SetType(std::make_shared<TensorType>(TypeIdToType(input_device_tensors_[i]->type_id())));
+      kernel_tensor->SetShape(std::make_shared<abstract::TensorShape>(old_storage_info->shape));
+      kernel_tensor->set_stream_id(stream_id);
+
+      auto new_device_address = device_contexts_[0]->device_res_manager_->CreateDeviceAddress(kernel_tensor);
+      new_device_address->set_device_shape(old_storage_info->shape);
+      new_device_address->set_original_ref_count(SIZE_MAX);
+      new_device_address->ResetRefCount();
+      // Store the temp device address
+      contiguous_tensors_.push_back(new_device_address);
+      // Launch CopyInplace to make tensor contiguous.
+      if (!device_contexts_[0]->GetKernelExecutor(false)->ExecuteKernelTask(runtime::KernelTaskType::kCONTIGUOUS_TASK,
+                                                                            {input_device_tensors_[i]},
+                                                                            {new_device_address.get()}, stream_id)) {
+        MS_LOG(EXCEPTION) << "Graph mode executeKernelTask Contiguous failed.";
+      }
+      input_device_tensors_[i] = new_device_address.get();
+      input_kernel_tensors_[i] = new_device_address->kernel_tensor().get();
     }
   }
 }
@@ -607,6 +647,13 @@ void KernelActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context) {
   for (auto &copy_input_device_tensor : copy_input_device_tensors_) {
     if ((copy_input_device_tensor != nullptr) && (copy_input_device_tensor->GetPtr() != nullptr)) {
       device_contexts_[0]->device_res_manager_->FreeMemory(copy_input_device_tensor.get());
+    }
+  }
+
+  // Free contiguous tensors
+  for (auto &device_tensor : contiguous_tensors_) {
+    if ((device_tensor != nullptr) && (device_tensor->GetPtr() != nullptr)) {
+      device_contexts_[0]->device_res_manager_->FreeMemory(device_tensor.get());
     }
   }
 }
@@ -1088,6 +1135,10 @@ bool KernelActor::LaunchKernel(OpContext<DeviceTensor> *const context, bool is_s
                     << " are not equal of skipped launch actor: " << GetAID().Name();
       return false;
     }
+  }
+  // Make tensor contiguous if needed
+  if (need_check_tensor_contiguous_) {
+    MakeInputContiguous(context);
   }
 
   // Cpu not support stream lock with LaunchKernel.

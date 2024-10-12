@@ -273,7 +273,7 @@ inline aclTensor *ConvertType(const mindspore::kernel::KernelTensor *tensor) {
   return acl_tensor;
 }
 
-inline aclTensor *ConvertType(const device::DeviceAddressPtr &device_address) {
+inline aclTensor *ConvertType(device::DeviceAddress *device_address) {
   static const auto aclCreateTensor = GET_OP_API_FUNC(aclCreateTensor);
   if (aclCreateTensor == nullptr) {
     return nullptr;
@@ -323,6 +323,10 @@ inline aclTensor *ConvertType(const device::DeviceAddressPtr &device_address) {
   }
 
   return acl_tensor;
+}
+
+inline aclTensor *ConvertType(const device::DeviceAddressPtr &device_address) {
+  return ConvertType(device_address.get());
 }
 
 inline aclTensor *ConvertType(mindspore::kernel::KernelTensor *tensor) {
@@ -637,6 +641,8 @@ inline std::vector<void *> GetAddr(const tensor::BaseTensorPtr &tensor) {
 inline std::vector<void *> GetAddr(const device::DeviceAddressPtr &device_address) {
   return {device_address->GetMutablePtr()};
 }
+
+inline std::vector<void *> GetAddr(device::DeviceAddress *device_address) { return {device_address->GetMutablePtr()}; }
 
 inline std::vector<void *> GetAddr(const std::pair<tensor::BaseTensorPtr, bool> &tensor_pair) {
   MS_EXCEPTION_IF_NULL(tensor_pair.first);

@@ -2132,8 +2132,7 @@ bool AnfAlgo::CheckStridedSliceForwardOrBackWardIsNopNode(const CNodePtr &cnode)
   return std::all_of(attrs_val.begin(), attrs_val.end(), [](int element) { return element == 0; });
 }
 bool AnfAlgo::IsNopNode(const AnfNodePtr &node) {
-  static mindspore::HashSet<std::string> nop_nodes = {prim::kPrimReshape->name(),
-                                                      kExpandDimsOpName,
+  static mindspore::HashSet<std::string> nop_nodes = {kExpandDimsOpName,
                                                       prim::kPrimSqueeze->name(),
                                                       prim::kPrimFlatten->name(),
                                                       kFlattenGradOpName,

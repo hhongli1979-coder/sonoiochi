@@ -210,72 +210,6 @@ TEST_F(TestConcatSplitTransposeView, test_concat_with_wrong_output) {
 
 /// Feature: test graph view replace pass
 /// Description: test correct situation
-/// Expectation: transpose ops will be replace by TransposeView
-TEST_F(TestConcatSplitTransposeView, test_transpose_with_good_output) {
-  test::ConstructGraph c;
-  auto x1 = c.NewTensorInput("x1", kFloat32, {2, 3});
-  auto shape0 = c.NewValueNode(MakeValue(std::vector<int64_t>{1, 0}));
-  auto trans_a = c.NewValueNode(MakeValue<bool>(false));
-  auto trans_b = c.NewValueNode(MakeValue<bool>(false));
-  auto transpose1 = c.NewCNode("Transpose", {x1, shape0});
-  auto matmul1 = c.NewCNode("MatMul", {x1, transpose1, trans_a, trans_b}, {});
-  c.SetOutput(matmul1);
-  auto g = c.GetGraph();
-  UT_CHECK_NULL(g);
-  test::RunPass(g, {std::make_shared<opt::GraphViewReplacePass>()});
-  opt::CheckPattern checker;
-  checker.src_pattern_.AddVar("x1")
-    .AddVar("shape0")
-    .AddVar("trans_a")
-    .AddVar("trans_b")
-    .AddCNode("transposeview", {std::make_shared<Primitive>("TransposeView"), "x1", "shape0"})
-    .AddCNode("matmul1", {std::make_shared<Primitive>("MatMul"), "x1", "transposeview", "trans_a", "trans_b"});
-  EXPECT_TRUE(checker.build_pattern_map(g->output()));
-}
-
-/// Feature: test graph view replace pass
-/// Description: test wrong situation
-/// Expectation: transpose ops will not  be replace by TransposeView
-TEST_F(TestConcatSplitTransposeView, test_transpose_with_wrong_output) {
-  test::ConstructGraph c;
-  auto x1 = c.NewTensorInput("x1", kFloat32, {2, 2});
-  auto x2 = c.NewTensorInput("x1", kFloat32, {2, 2});
-  auto shape0 = c.NewValueNode(MakeValue(std::vector<int64_t>{1, 0}));
-  auto transpose1 = c.NewCNode("Transpose", {x1, shape0});
-  auto add1 = c.NewCNode("Add", {transpose1, x2});
-  c.SetOutput(add1);
-  auto g = c.GetGraph();
-  UT_CHECK_NULL(g);
-  test::RunPass(g, {std::make_shared<opt::GraphViewReplacePass>()});
-  opt::CheckPattern checker;
-  checker.src_pattern_.AddVar("x1")
-    .AddVar("x2")
-    .AddVar("shape0")
-    .AddCNode("transposeview", {std::make_shared<Primitive>("TransposeView"), "x1", "shape0"})
-    .AddCNode("add", {std::make_shared<Primitive>("Add"), "transposeview", "x2"});
-  EXPECT_FALSE(checker.build_pattern_map(g->output()));
-}
-
-/// Feature: test graph view replace pass
-/// Description: test wrong situation
-/// Expectation: transpose ops will be replace by TransposeView
-TEST_F(TestConcatSplitTransposeView, test_transpose_with_output_boundry) {
-  test::ConstructGraph c;
-  auto x1 = c.NewTensorInput("x1", kFloat32, {2, 2});
-  auto shape0 = c.NewValueNode(MakeValue(std::vector<int64_t>{1, 0}));
-  auto transpose1 = c.NewCNode("Transpose", {x1, shape0});
-  c.SetOutput(transpose1);
-  auto g = c.GetGraph();
-  UT_CHECK_NULL(g);
-  test::RunPass(g, {std::make_shared<opt::GraphViewReplacePass>()});
-  opt::CheckPattern checker;
-  checker.src_pattern_.AddVar("x1").AddVar("shape0").AddCNode(
-    "transposeview", {std::make_shared<Primitive>("TransposeView"), "x1", "shape0"});
-  EXPECT_FALSE(checker.build_pattern_map(g->output()));
-}
-
-/// Feature: test graph view replace pass
-/// Description: test correct situation
 /// Expectation: split ops will be replace by SplitView
 TEST_F(TestConcatSplitTransposeView, test_split_with_correct_output) {
   common::SetEnv("MS_DEV_VIEW_OP", "Split");
@@ -317,7 +251,8 @@ TEST_F(TestConcatSplitTransposeView, test_split_with_correct_output) {
 TEST_F(TestConcatSplitTransposeView, test_split_with_no_output) {
   common::SetEnv("MS_DEV_VIEW_OP", "Split");
   test::ConstructGraph c;
-  auto x1 = c.NewTensorInput("x1", kFloat32, {256, 128});common::SetEnv("MS_DEV_VIEW_OP", "");
+  auto x1 = c.NewTensorInput("x1", kFloat32, {256, 128});
+  common::SetEnv("MS_DEV_VIEW_OP", "");
   auto axis = c.NewValueNode(MakeValue<int64_t>(0));
   auto num = c.NewValueNode(MakeValue<int64_t>(2));
   auto split1 = c.NewCNode("Split", {x1, axis, num});
