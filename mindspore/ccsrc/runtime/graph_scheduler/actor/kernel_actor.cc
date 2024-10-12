@@ -20,6 +20,7 @@
 #include <algorithm>
 
 #include "runtime/device/multi_stream_controller.h"
+#include "runtime/device/device_address_utils.h"
 #include "runtime/graph_scheduler/actor/memory_manager_actor.h"
 #include "runtime/graph_scheduler/actor/output_actor.h"
 #include "runtime/graph_scheduler/actor/recorder_actor.h"
@@ -98,6 +99,11 @@ void KernelActor::Init() {
   InitInputInfo();
   InitOutputInfo();
   InitWorkspaceInfo();
+
+  // Set flag to check input contiguous
+  if (kernel::NeedCheckInputContiguous(kernel_)) {
+    need_check_tensor_contiguous_ = true;
+  }
 
   // Init the output data.
   InitOutputData();
@@ -183,6 +189,7 @@ void KernelActor::InitInputInfo() {
   }
 
   copy_input_device_tensors_.resize(real_input_num_);
+  contiguous_tensors_.resize(real_input_num_);
   input_device_tensors_.resize(real_input_num_);
   input_kernel_tensors_.resize(real_input_num_);
   input_kernel_tensors_for_infer_.resize(real_input_num_);
@@ -316,6 +323,63 @@ void KernelActor::InitShapeDependInfo() {
       // shape depend, no need free this device tensor.
       MS_LOG(INFO) << "only_shape_depend[" << i << "] : " << only_depend_shape[i] << ".";
       depend_shape_input_list_.emplace_back(only_depend_shape[i]);
+    }
+  }
+}
+
+void KernelActor::MakeInputContiguous(OpContext<DeviceTensor> *const context) {
+  for (size_t i = 0; i < input_device_tensors_.size(); ++i) {
+    if (input_device_tensors_[i] == nullptr) {
+      continue;
+    }
+    if (i >= contiguous_tensors_.size()) {
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, (*context), " input out of range.");
+    }
+    const auto &old_storage_info = input_device_tensors_[i]->GetTensorStorageInfo();
+    if (old_storage_info) {
+      if (!launch_ignored_inputs_.empty() && (std::find(launch_ignored_inputs_.begin(), launch_ignored_inputs_.end(),
+                                                        i) != launch_ignored_inputs_.end())) {
+        MS_LOG(DEBUG) << GetAID().Name() << " ignore the input address for input index: " << i;
+        continue;
+      }
+      MS_LOG(INFO) << "Make input [" << i << "] contiguous for kernel " << kernel_->DebugString();
+      auto stream_id = device_contexts_[0]->device_res_manager_->GetCurrentStreamId();
+      if (contiguous_tensors_[i] == nullptr) {
+        // Make new device tensor and run InplaceCopy to make contiguous.
+        MS_EXCEPTION_IF_NULL(old_storage_info);
+        auto address_size =
+          GetTypeByte(TypeIdToType(input_device_tensors_[i]->type_id())) * SizeOf(old_storage_info->shape);
+        auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
+          nullptr, address_size, Format::DEFAULT_FORMAT, input_device_tensors_[i]->type_id(), old_storage_info->shape,
+          device_contexts_[0]->device_context_key().device_name_, device_contexts_[0]->device_context_key().device_id_);
+        kernel_tensor->SetType(std::make_shared<TensorType>(TypeIdToType(input_device_tensors_[i]->type_id())));
+        kernel_tensor->SetShape(std::make_shared<abstract::TensorShape>(old_storage_info->shape));
+        kernel_tensor->set_stream_id(stream_id);
+
+        auto new_device_address = device_contexts_[0]->device_res_manager_->CreateDeviceAddress(kernel_tensor);
+        MS_EXCEPTION_IF_NULL(new_device_address);
+        new_device_address->set_device_shape(old_storage_info->shape);
+        // Store the temp device address
+        contiguous_tensors_[i] = new_device_address;
+      }
+      auto &new_device_address = contiguous_tensors_[i];
+
+      if (is_dynamic_shape_) {
+        auto input_tensor = input_device_tensors_[i];
+        MS_EXCEPTION_IF_NULL(input_tensor->kernel_tensor());
+        MS_EXCEPTION_IF_NULL(input_tensor->kernel_tensor()->GetShape());
+        new_device_address->kernel_tensor()->SetShape(input_tensor->kernel_tensor()->GetShape()->Clone());
+        auto address_size = GetTypeByte(TypeIdToType(input_tensor->type_id())) * SizeOf(old_storage_info->shape);
+        new_device_address->kernel_tensor()->set_size(address_size);
+      }
+      // Launch CopyInplace to make tensor contiguous.
+      if (!device_contexts_[0]->GetKernelExecutor(false)->ExecuteKernelTask(runtime::KernelTaskType::kCONTIGUOUS_TASK,
+                                                                            {input_device_tensors_[i]},
+                                                                            {new_device_address.get()}, stream_id)) {
+        MS_LOG(EXCEPTION) << "Graph mode executeKernelTask Contiguous failed.";
+      }
+      input_device_tensors_[i] = new_device_address.get();
+      input_kernel_tensors_[i] = new_device_address->kernel_tensor().get();
     }
   }
 }
@@ -607,6 +671,12 @@ void KernelActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context) {
   for (auto &copy_input_device_tensor : copy_input_device_tensors_) {
     if ((copy_input_device_tensor != nullptr) && (copy_input_device_tensor->GetPtr() != nullptr)) {
       device_contexts_[0]->device_res_manager_->FreeMemory(copy_input_device_tensor.get());
+    }
+  }
+  // Free the address that is the temp store for kernel contiguous copy.
+  for (auto &contiguous_device_tensor : contiguous_tensors_) {
+    if ((contiguous_device_tensor != nullptr) && (contiguous_device_tensor->GetPtr() != nullptr)) {
+      device_contexts_[0]->device_res_manager_->FreeMemory(contiguous_device_tensor.get());
     }
   }
 }
@@ -1121,6 +1191,10 @@ bool KernelActor::LaunchKernel(OpContext<DeviceTensor> *const context, bool is_s
                     << " are not equal of skipped launch actor: " << GetAID().Name();
       return false;
     }
+  }
+  // Make tensor contiguous if needed
+  if (need_check_tensor_contiguous_) {
+    MakeInputContiguous(context);
   }
 
   // Cpu not support stream lock with LaunchKernel.
