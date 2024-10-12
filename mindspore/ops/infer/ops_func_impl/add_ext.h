@@ -23,7 +23,12 @@
 
 namespace mindspore {
 namespace ops {
-class OPS_API AddExtFuncImpl : public BinaryExtOpFuncImpl {};
+TypePtr OPS_API AddExtInferDtype(TypePtr input_type, TypePtr scalar_type, const ShapeVector &shape1,
+                                 const ShapeVector &shape2);
+class OPS_API AddExtFuncImpl : public BinaryExtOpFuncImpl {
+ public:
+  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
+};
 }  // namespace ops
 }  // namespace mindspore
 

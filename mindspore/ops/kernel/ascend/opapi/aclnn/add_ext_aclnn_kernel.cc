@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "kernel/ascend/opapi/aclnn/add_ext_aclnn_kernel.h"
+#include "infer/ops_func_impl/add_ext.h"
 #include "ir/tensor.h"
 #include "runtime/device/kernel_runtime.h"
 
@@ -22,6 +23,17 @@ namespace kernel {
 
 void AddExtAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                     const std::vector<KernelTensor *> &outputs) {
+  auto input_type = inputs[kIndex0]->GetType();
+  auto other_type = inputs[kIndex1]->GetType();
+  auto input_shape = inputs[kIndex0]->GetShapeVector();
+  auto other_shape = inputs[kIndex1]->GetShapeVector();
+
+  auto output_type = ops::AddExtInferDtype(input_type, other_type, input_shape, other_shape);
+  if (output_type->type_id() != outputs[kIndex0]->dtype_id()) {
+    MS_LOG(EXCEPTION) << "For " << primitive_->name()
+                      << ", dynamic shape involving scalars and scalar tensors is currently not supported.";
+  }
+
   auto alpha_dtype_id = inputs[kIndex2]->dtype_id();
   switch (alpha_dtype_id) {
     case kNumberTypeBool: {
