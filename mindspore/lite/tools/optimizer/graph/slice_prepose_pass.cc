@@ -415,7 +415,7 @@ bool SlicePreposePass::SiblingsAreSameSlice(const NodeUsedListPtr &output_node_l
                                             const std::vector<int64_t> &ref_shape) {
   MS_ASSERT(graph != nullptr);
   MS_ASSERT(output_node_list != nullptr);
-  MS_ASSERT(output_node_list->size() >= 2);
+  MS_ASSERT(output_node_list->size() >= kArithmeticInputNum);
   std::vector<CNodePtr> slices;
   for (auto &output_node : *(output_node_list.get())) {
     auto cnode = output_node.first->cast<CNodePtr>();
@@ -1427,7 +1427,7 @@ bool SlicePreposePass::MergeSequentialSlice(const FuncGraphPtr &graph, const CNo
  */
 bool SlicePreposePass::MergeParallelSlice(const FuncGraphPtr &graph, const NodeUsedListPtr &slices) {
   MS_ASSERT(graph != nullptr);
-  MS_ASSERT(slices->size() >= 2);
+  MS_ASSERT(slices->size() >= kArithmeticInputNum);
   auto manager = graph->manager();
   MS_ASSERT(manager != nullptr);
   auto first_slice = utils::cast<CNodePtr>(slices->at(0).first);

@@ -433,7 +433,7 @@ bool TfliteLstmCellFusion::CheckBodyGraph(const EquivPtr &equiv, float *zoneout_
 STATUS TfliteLstmCellFusion::GetConcatedParam(const std::vector<AnfNodePtr> &params, const ParameterPtr &new_param,
                                               bool is_bias) {
   MS_ASSERT(new_param != nullptr);
-  MS_ASSERT(params.size() == 4);
+  MS_ASSERT(params.size() == kCondCNodesNum);
   std::vector<float *> data_ptrs;
   std::vector<std::vector<int64_t>> data_shapes;
   for (auto &param : params) {
