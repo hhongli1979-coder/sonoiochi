@@ -247,6 +247,7 @@ class KernelActor : public DebugAwareActor {
   void InitInputInfo();
   void InitOutputInfo();
   void InitWorkspaceInfo();
+  void InitMultiStreamInfo();
   void InitShapeDependInfo();
 
   // Fetch the device tensor for launch.
@@ -306,6 +307,7 @@ class KernelActor : public DebugAwareActor {
   bool skip_launch_shape_related_op_{false};
 
   bool is_output_kernel_{false};
+  bool is_mc2_kernel_{false};
 };
 
 using KernelActorPtr = std::shared_ptr<KernelActor>;
