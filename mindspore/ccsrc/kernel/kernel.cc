@@ -127,7 +127,7 @@ KernelTensor::KernelTensor(const AddressCommonPtr &address_common, const abstrac
 KernelTensor::KernelTensor(const KernelTensor &other) {
   // Copy host info.
   shape_ = other.shape_ != nullptr ? other.shape_->Clone() : abstract::kNoShape;
-  type_ = other.shape_ != nullptr ? other.type_->Clone() : kTypeAny;
+  type_ = other.type_ != nullptr ? other.type_->Clone() : kTypeAny;
   value_ = other.value_;
 
   if (other.host_info_) {
@@ -592,6 +592,17 @@ bool KernelTensor::SetKernelTensorValue() const {
         var_host_value->second = false;
       }
       return true;
+    }
+    // Set user data for PyExecute infer.
+    if (user_data()->has(kGetValueByUserDataHandler)) {
+      const auto &handler = user_data()->get<ValuePtr (*)(const UserDataPtr &)>(kGetValueByUserDataHandler);
+      if (handler != nullptr) {
+        auto value = (*handler)(user_data());
+        if (value != nullptr) {
+          host_info_->kernel_tensor_value_ = ConvertValueToKernelTensorValue(value);
+          return true;
+        }
+      }
     }
   }
 

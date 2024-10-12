@@ -178,11 +178,16 @@ def test_entry_hccl_allreduce_fusion_by_attr():
     """
     os.environ['ASCEND_GLOBAL_LOG_LEVEL'] = str(1)
     os.environ['ASCEND_SLOG_PRINT_TO_STDOUT'] = str(1)
+    os.environ['HCCL_EXEC_TIMEOUT'] = str(300)
     os.environ['GLOG_v'] = str(1)
-    return_code = os.system("rm -rf rank* && msrun --worker_num=8 --local_worker_num=8 --join=True "
+    return_code = os.system("rm -rf ～/ascend/log && rm -rf rank* && msrun --worker_num=8 --local_worker_num=8 "
+                            "--join=True "
                             "pytest -s test_comm_fusion.py::test_hccl_allreduce_fusion_by_attr")
     if return_code != 0:
-        os.system("cat *.log")
+        import datetime
+        t = datetime.datetime.now()
+        f = t.strftime('%m-%d %H:%M:%S')
+        os.system(f"mkdir ~/zpc_{f} && cp -rf *.log ~/zpc_{f} && cp -rf ～/ascend/log ~/zpc_{f}")
     assert return_code == 0
 
 

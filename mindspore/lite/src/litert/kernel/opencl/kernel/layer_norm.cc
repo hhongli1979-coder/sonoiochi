@@ -42,19 +42,30 @@ int LayerNormOpenCLKernel::CheckSpecs() {
   CHECK_NULL_RETURN(input);
   auto *output = out_tensors_.at(0);
   CHECK_NULL_RETURN(output);
-  if (input->shape().size() != DIMENSION_4D) {
+
+  if (input->shape().size() != DIMENSION_4D && input->shape().size() != DIMENSION_2D) {
     MS_LOG(WARNING) << "UnSupported in_tensors_.shape.size: " << input->shape().size();
     return RET_ERROR;
   }
+
   normalized_axis_ = param->begin_params_axis_;
   epsilon_ = param->epsilon_;
   if (normalized_axis_ < 0) {
     normalized_axis_ += input->shape().size();
   }
-  if (normalized_axis_ != DIMENSION_3D) {
-    MS_LOG(WARNING) << "UnSupported normalized_axis_ : " << normalized_axis_;
-    return RET_ERROR;
+
+  if (input->shape().size() == DIMENSION_4D) {
+    if (normalized_axis_ != DIMENSION_3D) {
+      MS_LOG(WARNING) << "UnSupported normalized_axis_ for 4D: " << normalized_axis_;
+      return RET_ERROR;
+    }
+  } else if (input->shape().size() == DIMENSION_2D) {
+    if (normalized_axis_ != DIMENSION_1D) {
+      MS_LOG(WARNING) << "UnSupported normalized_axis_ for 2D: " << normalized_axis_;
+      return RET_ERROR;
+    }
   }
+
   return RET_OK;
 }
 
@@ -80,38 +91,49 @@ int LayerNormGetWorkGroup(const std::vector<size_t> &global, std::vector<size_t>
 int LayerNormOpenCLKernel::SetConstArgs() {
   int arg_cn = 6;
   GpuTensorInfo img_info(in_tensors_.at(0));
-  in_shape_.s[kNHWC_N] = img_info.N;
-  in_shape_.s[kNHWC_H] = img_info.H;
-  in_shape_.s[kNHWC_W] = img_info.W;
-  in_shape_.s[kNHWC_C] = img_info.C;
+  const std::vector<int> &input_shape = in_tensors_.at(0)->shape();
+  int dimension;
+  if (input_shape.size() == DIMENSION_4D) {
+    dimension = DIMENSION_4D;
+    in_shape_.s[kNHWC_N] = img_info.N;
+    in_shape_.s[kNHWC_H] = img_info.H;
+    in_shape_.s[kNHWC_W] = img_info.W;
+    in_shape_.s[kNHWC_C] = img_info.C;
+  } else if (input_shape.size() == DIMENSION_2D) {
+    dimension = DIMENSION_2D;
+    in_shape_.s[kNHWC_N] = img_info.N;   // N
+    in_shape_.s[kNHWC_H] = 1;            // H = 1 for 2D
+    in_shape_.s[kNHWC_W] = 1;            // W = 1 for 2D
+    in_shape_.s[kNHWC_C] = img_info.C;   // C
+  } else {
+    MS_LOG(ERROR) << "Unsupported tensor dimensions: " << input_shape.size();
+    return RET_ERROR;
+  }
   if (ocl_runtime_->SetKernelArg(kernel_, arg_cn++, in_shape_) != CL_SUCCESS) {
-    MS_LOG(ERROR) << "SetKernelArg failed.";
+    MS_LOG(ERROR) << "SetKernelArg for in_shape_ failed.";
     return RET_ERROR;
   }
   if (ocl_runtime_->SetKernelArg(kernel_, arg_cn++, epsilon_) != CL_SUCCESS) {
-    MS_LOG(ERROR) << "SetKernelArg failed.";
+    MS_LOG(ERROR) << "SetKernelArg for epsilon_ failed.";
     return RET_ERROR;
   }
   if (ocl_runtime_->SetKernelArg(kernel_, arg_cn++, normalized_axis_) != CL_SUCCESS) {
-    MS_LOG(ERROR) << "SetKernelArg failed.";
+    MS_LOG(ERROR) << "SetKernelArg for normalized_axis_ failed.";
     return RET_ERROR;
   }
-  if (ocl_runtime_->SetKernelArg(kernel_mean_var_, 3, in_shape_) != CL_SUCCESS) {  // kernel arg index 3
-    MS_LOG(ERROR) << "SetKernelArg failed.";
+  if (ocl_runtime_->SetKernelArg(kernel_mean_var_, 3, in_shape_) != CL_SUCCESS) {
+    MS_LOG(ERROR) << "SetKernelArg for in_shape_ in kernel_mean_var_ failed.";
     return RET_ERROR;
   }
-  if (ocl_runtime_->SetKernelArg(kernel_mean_var_, 4, normalized_shape_size_) != CL_SUCCESS) {  // kernel arg index 4
-    MS_LOG(ERROR) << "SetKernelArg failed.";
+  if (ocl_runtime_->SetKernelArg(kernel_mean_var_, 4, normalized_shape_size_) != CL_SUCCESS) {
+    MS_LOG(ERROR) << "SetKernelArg for normalized_shape_size_ in kernel_mean_var_ failed.";
+    return RET_ERROR;
+  }
+  if (ocl_runtime_->SetKernelArg(kernel_mean_var_, 5, dimension) != CL_SUCCESS) {
+    MS_LOG(ERROR) << "SetKernelArg for dimension failed.";
     return RET_ERROR;
   }
   return RET_OK;
-}
-
-void AlignMeanVarGlobalLocal(const std::vector<int> &global, const std::vector<int> &local, cl::NDRange *global_range,
-                             cl::NDRange *local_range) {
-  *local_range = cl::NDRange(local[kNHWC_N], local[kNHWC_H], local[kNHWC_W]);
-  *global_range = cl::NDRange(UP_ROUND(global[kNHWC_N], local[kNHWC_N]), UP_ROUND(global[kNHWC_H], local[kNHWC_H]),
-                              UP_ROUND(global[kNHWC_W], local[kNHWC_W]));
 }
 
 int LayerNormOpenCLKernel::SetGlobalLocal() {
@@ -207,6 +229,7 @@ int LayerNormOpenCLKernel::Initweight() {
   return RET_OK;
 }
 #else
+
 int LayerNormOpenCLKernel::Initweight() {
   auto allocator = ocl_runtime_->GetAllocator();
   CHECK_NULL_RETURN(allocator);

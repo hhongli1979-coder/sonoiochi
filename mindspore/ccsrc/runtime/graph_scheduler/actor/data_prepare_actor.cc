@@ -246,8 +246,9 @@ void UpdateDeviceAddressByRefInputNode(const std::vector<KernelGraphPtr> &graphs
                                        const std::set<AnfNode *> &modified_input_nodes) {
   for (const auto &graph : graphs) {
     MS_EXCEPTION_IF_NULL(graph);
-    // The DeviceAddress of the graph parameter has been updated.
-    if (graph->is_graph_run_mode()) {
+    // The DeviceAddress of the graph parameter has been updated for GE mode, but need update for kbk sub graph execute
+    // mode.
+    if (graph->is_graph_run_mode() && !EnableKbkSubGraphExecute()) {
       continue;
     }
 
@@ -499,14 +500,12 @@ void DataPrepareActor::PrepareData(const std::vector<std::vector<TensorPtr>> &in
     SetInitTensorsIfNeeded(input_tensors);
   }
   try {
-    auto ms_context = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(ms_context);
-    static const bool enable_infer_boost = ms_context->IsEnableInferBoost();
-    if (first_step_ || !tensors_need_reprepare_.empty() || (has_parameter_input_ && !enable_infer_boost) ||
-        is_sub_data_ || UCEException::GetInstance().get_uce_flag()) {
+    bool not_empty_input = !input_tensors.empty() || !args.empty();
+    if (first_step_ || UCEException::GetInstance().get_uce_flag() || (enable_prepare_case() && not_empty_input)) {
       PrepareDataForDeviceTensorStore(input_tensors, args, context);
     }
     PrepareDataForHostTensorQueue(input_tensors, args, context);
+    tensors_need_reprepare_.clear();
   } catch (const std::exception &e) {
     std::string error_info = e.what();
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(real_strategy_, (*context), error_info);
@@ -1049,7 +1048,9 @@ void DataPrepareActor::PrepareDataForStringValue(const ValueNodePtr &node, size_
   // account '\0' to string size, keep consistent with method `CreateDeviceAddressForScalarAndString` defined in
   // `device_address_utils.cc`
   size_t string_tensor_size = tensor_size + 1;
-  if (!device_tensor->SyncHostToDevice(shape, string_tensor_size, kObjectTypeString, value.data())) {
+  const auto &kernel_tensor = device_tensor->kernel_tensor();
+  MS_EXCEPTION_IF_NULL(kernel_tensor);
+  if (!device_tensor->SyncHostToDevice(shape, string_tensor_size, kObjectTypeString, kernel_tensor->GetValuePtr())) {
     std::string error_info = "SyncHostToDevice failed, node name: " + node->fullname_with_scope();
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(real_strategy_, (*context), error_info);
   }
