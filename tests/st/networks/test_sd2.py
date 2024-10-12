@@ -247,6 +247,7 @@ def parse_args(args=None):
 def main(args):
     ms.set_context(jit_level='O0')
     os.environ["MS_ENABLE_ACLNN"] = "1"
+    os.environ['MS_DEV_RUNTIME_CONF'] = "view:fasle"
     # init
     _, rank_id, device_num = init_env(
         args.mode,
@@ -446,6 +447,7 @@ def main(args):
         assert min_cost < 700, "min cost need less than 1000 ms"
         logger.info("epoch: %d avg time %f", epoch, float(np.array(cost_list).mean()))
     os.environ.pop("MS_ENABLE_ACLNN")
+    os.environ.pop('MS_DEV_RUNTIME_CONF')
 
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')

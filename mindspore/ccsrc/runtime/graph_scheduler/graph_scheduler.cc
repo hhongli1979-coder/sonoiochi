@@ -495,6 +495,39 @@ void GraphScheduler::ClearActorData(const ActorSet *actor_set) {
     super_kernel_actor->memory_free_lists_ = std::queue<std::vector<DeviceTensor *>>();
   }
 
+  for (auto &kernel_actor : actor_set->kernel_actors_) {
+    MS_EXCEPTION_IF_NULL(kernel_actor);
+    for (auto &device_tensor : kernel_actor->contiguous_memory_free_) {
+      if (device_tensor->original_ref_count() != SIZE_MAX || device_tensor->dynamic_ref_count() != INT32_MAX) {
+        MS_LOG(EXCEPTION) << "Invalid refcount, cannot free.";
+      }
+      if ((device_tensor != nullptr) && (device_tensor->GetPtr() != nullptr)) {
+        kernel_actor->device_contexts_[0]->device_res_manager_->FreeMemory(device_tensor);
+      }
+    }
+    kernel_actor->contiguous_tensors_.clear();
+  }
+
+  for (auto &super_kernel_actor : actor_set->super_kernel_actors_) {
+    if (super_kernel_actor == nullptr) {
+      continue;
+    }
+    for (auto &kernel_actor : super_kernel_actor->kernel_actors()) {
+      if (kernel_actor == nullptr) {
+        continue;
+      }
+      for (auto &device_tensor : kernel_actor->contiguous_memory_free_) {
+        if (device_tensor->original_ref_count() != SIZE_MAX || device_tensor->dynamic_ref_count() != INT32_MAX) {
+          MS_LOG(EXCEPTION) << "Invalid refcount, cannot free.";
+        }
+        if ((device_tensor != nullptr) && (device_tensor->GetPtr() != nullptr)) {
+          kernel_actor->device_contexts_[0]->device_res_manager_->FreeMemory(device_tensor);
+        }
+      }
+      kernel_actor->contiguous_tensors_.clear();
+    }
+  }
+
   control_node_scheduler_.ClearActorData(actor_set->control_actors_.get());
 
   // At the end of the step, the op data sent to the stack actor in each actor should be clear.
