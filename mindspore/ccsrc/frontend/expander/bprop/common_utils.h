@@ -77,6 +77,8 @@ std::vector<int64_t> GetIntList(const ValuePtr &value);
 std::vector<int64_t> GetIntList(const NodePtr &node);
 
 NodePtr GetEps(BpropBuilder *ib, const TypePtr &type);
+NodePtr VarGrad(BpropBuilder *ib, const NodePtr &x, const NodePtr &axis_node, const NodePtr &dout,
+                const NodePtr &correction_node, bool keep_dims);
 std::vector<int64_t> GenerateInverseIndex(const std::vector<int64_t> &x_shp, int64_t axis_v, int64_t batch_dims = 0);
 std::vector<int64_t> GenerateShapeIndex(const std::vector<int64_t> &out_shp, const std::vector<int64_t> &ind_shp,
                                         int64_t axis_v, int64_t batch_dims = 0);

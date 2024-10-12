@@ -372,6 +372,8 @@ from mindspore.ops.auto_generate import logaddexp_ext as logaddexp
 # 610
 from mindspore.ops.function.math_func import nan_to_num
 
+# 708
+from mindspore.ops.auto_generate import std
 #1007
 from mindspore.ops.function.array_func import t_ext as t
 
@@ -1619,6 +1621,9 @@ __all__ = [
 
     # 610
     'nan_to_num',
+
+    # 708
+    'std',
 
     # 1007
     't',
