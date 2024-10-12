@@ -92,6 +92,32 @@ aclCubeMathType OpApiUtil::GetCubeMathType(bool use_hf32) {
   return AclUtil::KeepOriginDType() ? KEEP_DTYPE : ALLOW_FP32_DOWN_PRECISION;
 }
 
+bool OpApiUtil::IsAllowMatmulHF32() {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  std::string allow_matmul_hf32 = ms_context->get_param<std::string>(MS_CTX_MATMUL_ALLOW_HF32);
+  if (allow_matmul_hf32 == "1") {
+    return true;
+  }
+  if (allow_matmul_hf32 != "" && allow_matmul_hf32 != "0") {
+    MS_LOG(WARNING) << "Unexpected env MS_CTX_MATMUL_ALLOW_HF32, which is " << allow_matmul_hf32;
+  }
+  return false;
+}
+
+bool OpApiUtil::IsAllowConvHF32() {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  std::string allow_conv_hf32 = ms_context->get_param<std::string>(MS_CTX_CONV_ALLOW_HF32);
+  if (allow_conv_hf32 == "" || allow_conv_hf32 == "1") {
+    return true;
+  }
+  if (allow_conv_hf32 != "0") {
+    MS_LOG(WARNING) << "Unexpected env MS_CTX_CONV_ALLOW_HF32, which is " << allow_conv_hf32;
+  }
+  return false;
+}
+
 void OpApiUtil::GetValidKernelBuildInfo(const AnfNodePtr &node, std::vector<std::string> *input_formats,
                                         std::vector<std::string> *output_formats,
                                         std::vector<std::string> *input_reshape_types,

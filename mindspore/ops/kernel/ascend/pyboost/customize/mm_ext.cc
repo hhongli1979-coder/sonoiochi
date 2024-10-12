@@ -43,7 +43,7 @@ tensor::BaseTensorPtr MmAscendCustomize(const std::shared_ptr<OpRunner> &op, con
     // Malloc for output tensors
     PyBoostUtils::MallocOpOutputs(device_context, outputs);
     // cubeMathType: 0 - KEEP_DTYPE, 1 - ALLOW_FP32_DOWN_PRECISION
-    auto cube_math_type = GetCubeMathType();
+    auto cube_math_type = GetCubeMathType(IsAllowMatmulHF32());
     LAUNCH_ACLNN(aclnnMm, device_context, op->stream_id(), input_tensor, mat2_tensor, outputs[0], cube_math_type);
     MS_LOG(DEBUG) << "Run device task Mm end";
   }));
