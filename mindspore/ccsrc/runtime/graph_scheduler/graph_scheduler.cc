@@ -497,6 +497,15 @@ void GraphScheduler::ClearActorData(const ActorSet *actor_set) {
     super_kernel_actor->memory_free_lists_ = std::queue<std::vector<DeviceTensor *>>();
   }
 
+  for (auto &kernel_actor : actor_set->kernel_actors_) {
+    MS_EXCEPTION_IF_NULL(kernel_actor);
+    for (auto &device_tensor : kernel_actor->contiguous_tensors_) {
+      if ((device_tensor != nullptr) && (device_tensor->GetPtr() != nullptr)) {
+        kernel_actor->device_contexts_[0]->device_res_manager_->FreeMemory(device_tensor.get());
+      }
+    }
+  }
+
   control_node_scheduler_.ClearActorData(actor_set->control_actors_.get());
 
   // At the end of the step, the op data sent to the stack actor in each actor should be clear.

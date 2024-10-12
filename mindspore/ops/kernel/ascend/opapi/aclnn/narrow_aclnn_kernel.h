@@ -41,6 +41,8 @@ class NarrowAscend : public AclnnKernelMod {
   int64_t start_;
   int64_t end_;
   int64_t step_{1};
+  bool disable_view_ = common::IsDisableRuntimeConfig(common::kRuntimeView);
+  mindspore::TensorStorageInfoPtrList info_;
 };
 }  // namespace kernel
 }  // namespace mindspore

@@ -71,6 +71,6 @@ bool SliceExtAscend::Launch(const std::vector<KernelTensor *> &inputs, const std
   return true;
 }
 
-MS_ACLNN_KERNEL_FACTORY_REG(SliceExt, SliceExtAscend);
+// MS_ACLNN_KERNEL_FACTORY_REG(SliceExt, SliceExtAscend);
 }  // namespace kernel
 }  // namespace mindspore
