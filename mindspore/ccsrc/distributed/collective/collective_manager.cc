@@ -342,39 +342,61 @@ bool CollectiveManager::CreateCommunicationGroup(const std::string &group_name,
   // Step 3: Generate device information of the root node.
   CommunicationGroupPtr group = device_comm_lib_instance_->GetGroup(group_name);
   MS_EXCEPTION_IF_NULL(group);
-  size_t root_info_size = 0;
-  void *root_info = group->GenerateRootInfo(&root_info_size);
-  MS_EXCEPTION_IF_NULL(root_info);
-
+  std::string rank_table_file_path = common::GetEnv("RANK_TABLE_FILE");
   bool ret = false;
-  // Step 4: Broadcast the device root information to all nodes on host side.
-  while (!ret) {
-    RETURN_IF_FALSE_WITH_LOG(host_comm_lib_instance_->BroadcastUniqueID(group_name, root_info_size, root_info),
-                             "Broadcast for device root info failed on the host side.");
-    ret = true;
-    // In disaster recovery scenarios, it is necessary to ensure that the unique id obtained from the Scheduler is a
-    // newly generated one.
-    if (RecoveryContext::GetInstance()->enable_recovery()) {
-      ret = CheckUniqueIDLatest(group_name, root_info_size, root_info);
-      if (!ret) {
-        // The time interval for querying latest unique id from scheduler: 3 second.
-        constexpr uint32_t kWaitDuration = 3;
-        std::this_thread::sleep_for(std::chrono::seconds(kWaitDuration));
+  void *root_info;
+  void *global_comm;
+  if (!rank_table_file_path.empty()) {
+    MS_LOG(WARNING)
+      << "+++=== rank_table_file_path has been set, not generate root info and get global comm!!!!!!!!!!!!!!!!";
+    // Global communicator is required when create sub communicator call 'InitializeDeviceComm'.
+    // global_comm = device_comm_lib_instance_->HcclCommunicator(device_comm_lib_instance_->global_group_name());
+    // MS_EXCEPTION_IF_NULL(global_comm);
+    MS_LOG(WARNING) << "+++=== device_comm_lib_instance_->HcclCommunicator input: "
+                    << device_comm_lib_instance_->global_group_name() << ", output: " << global_comm;
+  } else {
+    MS_LOG(WARNING) << "+++=== rank_table_file_path not set, run original steps!!!";
+    size_t root_info_size = 0;
+    MS_LOG(WARNING) << "+++=== 1111 root_info:" << root_info;
+    root_info = group->GenerateRootInfo(&root_info_size);
+    MS_EXCEPTION_IF_NULL(root_info);
+    MS_LOG(WARNING) << "+++=== 2222 root_info:" << root_info;
+
+    // Step 4: Broadcast the device root information to all nodes on host side.
+    while (!ret) {
+      RETURN_IF_FALSE_WITH_LOG(host_comm_lib_instance_->BroadcastUniqueID(group_name, root_info_size, root_info),
+                               "Broadcast for device root info failed on the host side.");
+      ret = true;
+      // In disaster recovery scenarios, it is necessary to ensure that the unique id obtained from the Scheduler is a
+      // newly generated one.
+      if (RecoveryContext::GetInstance()->enable_recovery()) {
+        ret = CheckUniqueIDLatest(group_name, root_info_size, root_info);
+        if (!ret) {
+          // The time interval for querying latest unique id from scheduler: 3 second.
+          constexpr uint32_t kWaitDuration = 3;
+          std::this_thread::sleep_for(std::chrono::seconds(kWaitDuration));
+        }
       }
+      MS_LOG(INFO) << "Successfully send/fetch unqiueid for communication group " << group_name;
     }
-    MS_LOG(INFO) << "Successfully send/fetch unqiueid for communication group " << group_name;
   }
 
   // Step 5: Initialize communication group on the device side.
   std::function<bool()> init_device_comm_group_func = [&, this]() {
     MS_EXCEPTION_IF_NULL(device_ctx_);
     device_ctx_->Initialize();
-    return group->Initialize(root_info);
+    MS_LOG(WARNING) << "+++=== init_device_comm_group_func()!!!";
+    if (!common::GetEnv("RANK_TABLE_FILE").empty()) {
+      return group->InitializeDeviceComm();
+    } else {
+      return group->Initialize(root_info);
+    }
   };
   MS_LOG(WARNING) << "Begin initialize communication group on the device side: " << group_name;
 
   // Timeout limit in seconds to wait finish initializing device communication group.
   int64_t comm_init_timout = GetCommunicatorInitTimeout();
+  MS_LOG(WARNING) << "+++=== GetCommunicatorInitTimeout()!!!";
   // Initialize communication group on the device side in thread with timeout limit.
   ret = ExecuteFuncInThread(init_device_comm_group_func, comm_init_timout, "init_device_comm_group_func",
                             "to initialize communicator for group " + group_name);
@@ -607,24 +629,26 @@ bool CollectiveManager::AssignLocalRank() {
   host_comm_lib_instance_->SetLocalGroupSize(host_comm_lib_instance_->global_group_name(), local_group_size);
 
   MS_LOG(INFO) << "The local rank id assigned for this process is " << local_rank_id_;
+  MS_LOG(WARNING) << "+++=== This DEVICE_ID should be the real physical DEVICE_ID is: " << common::GetEnv("DEVICE_ID");
   common::SetEnv("RANK_ID", std::to_string(global_rank_id_).c_str());
   common::SetEnv("RANK_SIZE", std::to_string(global_rank_size_).c_str());
   // When starting with msrun and adding argument '--rank_table_file', device_id of ms_context will be set from env
   // "DEVICE_ID"; here env "DEVICE_ID" is not equal to "local_rank_id_".
   if (!common::GetEnv("RANK_TABLE_FILE").empty()) {
-    if (common::GetEnv("DEVICE_ID").empty() || !common::IsStrNumeric(common::GetEnv("DEVICE_ID"))) {
-      MS_LOG(EXCEPTION)
-        << "Launching distributed job using dynamic cluster or OpenMPI, but the deive id is not imported when set env "
-           "'RANK_TABLE_FILE'. Please use msrun startup method to rearrange rank ids based on rank table file or do "
-           "not set env 'RANK_TABLE_FILE' to arrange rank ids by default.";
-    }
+    // if (common::GetEnv("DEVICE_ID").empty() || !common::IsStrNumeric(common::GetEnv("DEVICE_ID"))) {
+    //   MS_LOG(EXCEPTION)
+    //     << "Launching distributed job using dynamic cluster or OpenMPI, but the deive id is not imported when set env
+    //     "
+    //        "'RANK_TABLE_FILE'. Please use msrun startup method to rearrange rank ids based on rank table file or do "
+    //        "not set env 'RANK_TABLE_FILE' to arrange rank ids by default.";
+    // }
     MsContext::GetInstance()->set_param_inner<uint32_t>(MS_CTX_DEVICE_ID, std::stoi(common::GetEnv("DEVICE_ID")));
     MS_LOG(INFO) << "The device_id of ms_context is set to env DEVICE_ID [" << std::stoi(common::GetEnv("DEVICE_ID"))
                  << "].";
   } else {
     MsContext::GetInstance()->set_param_inner<uint32_t>(MS_CTX_DEVICE_ID, local_rank_id_);
     common::SetEnv("DEVICE_ID", std::to_string(local_rank_id_).c_str());
-    MS_LOG(INFO) << "The device_id of ms_context is set to local rank id [" << local_rank_id_ << "].";
+    MS_LOG(INFO) << "The device_id of ms_context is set toas local rank id [" << local_rank_id_ << "].";
   }
 
   return true;

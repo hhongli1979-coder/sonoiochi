@@ -253,11 +253,27 @@ void ClusterContext::PostProcess() {
     MS_EXCEPTION_IF_NULL(cgn);
     MS_LOG(INFO) << "Start post processing for computing graph nodes.";
 
-    // 1. Get new rank id from meta server node because it may be reassigned.
-    std::string final_rank_id = cgn->GetMetadata(node_role_ + node_id_);
-    if (!final_rank_id.empty()) {
-      cgn->set_rank_id(static_cast<uint32_t>(std::atoi(final_rank_id.c_str())));
-      MS_LOG(WARNING) << "This node " << node_id_ << " rank id: " << final_rank_id;
+    // 1. Get new rank id and device id from meta server node because it may be reassigned.
+    std::string final_rank_id = "";
+    std::string final_device_id = "";
+    std::string metadata_node_id = cgn->GetMetadata(node_role_ + node_id_);
+    if (!metadata_node_id.empty()) {
+      size_t pos = metadata_node_id.find(",");
+      if (pos != std::string::npos) {
+        final_rank_id = metadata_node_id.substr(0, pos);
+        final_device_id = metadata_node_id.substr(pos + 1);
+      } else {
+        final_rank_id = metadata_node_id;
+      }
+      if (!final_rank_id.empty()) {
+        cgn->set_rank_id(static_cast<uint32_t>(std::atoi(final_rank_id.c_str())));
+      }
+      if (!final_device_id.empty()) {
+        cgn->set_device_id(static_cast<uint32_t>(std::atoi(final_device_id.c_str())));
+        common::SetEnv("DEVICE_ID", final_device_id.c_str());
+      }
+      MS_LOG(WARNING) << "+++=== This node " << node_id_ << " rank id: " << final_rank_id
+                      << ", device id: " << final_device_id;
     } else {
       MS_LOG(WARNING) << "This node could be redundant and is not successfully registered.";
     }
@@ -278,6 +294,14 @@ void ClusterContext::PostProcess() {
       MS_LOG(INFO) << "Port range assigned for this node " << node_id_ << " is " << port_range_.first << " to "
                    << port_range_.second;
     }
+
+    // 4. Set env 'RANK_TABLE_FILE' because the rank table mode may not be started if any irregular behavior of the
+    // rank table file is detected.
+    std::string enable_rank_table = cgn->GetMetadata(kEnableRankTable);
+    if (enable_rank_table == "false") {
+      common::SetEnv("RANK_TABLE_FILE", "");
+    }
+    MS_LOG(INFO) << "unset env 'RANK_TABLE_FILE' because some irregular behavior of the rank table file is detected.";
   }
 }
 }  // namespace cluster

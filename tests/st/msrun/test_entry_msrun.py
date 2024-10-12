@@ -65,65 +65,26 @@ def test_msrun_exception():
     assert result.find("The node: 1 is timed out") != -1
 
 
-def create_rank_table_file(save_json_to_path, rank_table_dict):
+def _create_rank_table_file(save_json_to_path, rank_table_dict):
     """
     create rank table file for train or test
     """
     with open(save_json_to_path, "w") as f:
         json.dump(rank_table_dict, f)
 
-# create rank table file for 4 devices with rearranged rank ids.
-rank_table_dict_4p = {
-    "version": "1.0",
-    "server_count": "1",
-    "server_list": [{
-        "server_id": "10.*.*.*",
-        "device": [{"device_id": "0", "device_ip": "192.1.*.6", "rank_id": "3"},
-                   {"device_id": "1", "device_ip": "192.2.*.6", "rank_id": "2"},
-                   {"device_id": "2", "device_ip": "192.3.*.6", "rank_id": "0"},
-                   {"device_id": "3", "device_ip": "192.4.*.6", "rank_id": "1"}],
-        "host_nic_ip": "reserve",
-        "pod_ip": "127.0.0.1"
-        }],
-    "status": "completed"
-    }
-create_rank_table_file("rank_table_4p.json", rank_table_dict_4p)
 
-# create rank table file for 4 devices with wrong "pod_ip".
-rank_table_dict_4p_wrong_host_ip = {
-    "version": "1.0",
-    "server_count": "1",
-    "server_list": [{
-        "server_id": "10.*.*.*",
-        "device": [{"device_id": "0", "device_ip": "192.1.*.6", "rank_id": "3"},
-                   {"device_id": "1", "device_ip": "192.2.*.6", "rank_id": "2"},
-                   {"device_id": "2", "device_ip": "192.3.*.6", "rank_id": "0"},
-                   {"device_id": "3", "device_ip": "192.4.*.6", "rank_id": "1"}],
-        "host_nic_ip": "reserve",
-        "pod_ip": "reserve"
-        }],
-    "status": "completed"
-    }
-create_rank_table_file("rank_table_4p_wrong_host_ip.json", rank_table_dict_4p_wrong_host_ip)
-
-# create rank table file for 4 devices with wrong num of device.
-rank_table_dict_4p_wrong_device_num = {
-    "version": "1.0",
-    "server_count": "1",
-    "server_list": [{
-        "server_id": "10.*.*.*",
-        "device": [{"device_id": "0", "device_ip": "192.1.*.6", "rank_id": "3"},
-                   {"device_id": "1", "device_ip": "192.2.*.6", "rank_id": "2"},
-                   {"device_id": "2", "device_ip": "192.3.*.6", "rank_id": "0"}],
-        "host_nic_ip": "reserve",
-        "pod_ip": "127.0.0.1"
-        }],
-    "status": "completed"
-    }
-create_rank_table_file("rank_table_dict_4p_wrong_device_num.json", rank_table_dict_4p_wrong_device_num)
+def _get_device_ips():
+    device_ips = []
+    result = subprocess.getoutput("for i in {0..7};do hccn_tool -i $i -ip -g;done")
+    lines = result.splitlines()
+    for line in lines:
+        key, value = line.split(':')
+        if key == 'ipaddr':
+            device_ips.append(value)
+    return device_ips
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='allcards', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='allcards', essential_mark='essential')
 def test_msrun_with_rank_table():
     """
     Feature: 'msrun' launch utility.
@@ -132,18 +93,48 @@ def test_msrun_with_rank_table():
                  based on the rank table file.
     Expectation: All workers are successfully spawned, their rank ids and device ids are assigned correctly.
     """
+    # get a list of real device ips in context.
+    device_ips = _get_device_ips()
+    # create rank table file for 4 devices with rearranged rank ids.
+    rank_table_dict_4p = {
+        "version": "1.0",
+        "server_count": "1",
+        "server_list": [{
+            "server_id": "10.*.*.*",
+            "device": [{"device_id": "0", "device_ip": "192.1.*.6", "rank_id": "3"},
+                    {"device_id": "1", "device_ip": "192.2.*.6", "rank_id": "2"},
+                    {"device_id": "2", "device_ip": "192.3.*.6", "rank_id": "0"},
+                    {"device_id": "3", "device_ip": "192.4.*.6", "rank_id": "1"}],
+            "host_nic_ip": "reserve",
+            "pod_ip": "127.0.0.1"
+            }],
+        "status": "completed"
+        }
+    rank_table_dict_4p["server_list"][0]["device"][0]["device_ip"] = device_ips[0]
+    rank_table_dict_4p["server_list"][0]["device"][1]["device_ip"] = device_ips[1]
+    rank_table_dict_4p["server_list"][0]["device"][2]["device_ip"] = device_ips[2]
+    rank_table_dict_4p["server_list"][0]["device"][3]["device_ip"] = device_ips[3]
+    _create_rank_table_file("rank_table_4p.json", rank_table_dict_4p)
+
     ms.set_context(jit_level='O0')
+    os.environ['GLOG_v'] = str(1)
     return_code = os.system(
         "msrun --worker_num=4 --local_worker_num=4 --master_addr=127.0.0.1 --master_port=10969 "\
         "--join=True --rank_table_file=rank_table_4p.json --log_dir=./rank_table_reassignment "\
         "test_msrun_rank_table.py --device_target=Ascend --dataset_path=/home/workspace/mindspore_dataset/mnist"
     )
-    result = subprocess.getoutput("grep -rn ' corresponds to Device_id ' ./rank_table_reassignment")
     assert return_code == 0
-    assert result.find("Rank_id [0] corresponds to Device_id [2]") != -1
-    assert result.find("Rank_id [1] corresponds to Device_id [3]") != -1
-    assert result.find("Rank_id [2] corresponds to Device_id [1]") != -1
-    assert result.find("Rank_id [3] corresponds to Device_id [0]") != -1
+
+    result_reassign = subprocess.getoutput("grep -rn ' corresponds to Device_id ' ./rank_table_reassignment")
+    assert result_reassign.find("Rank_id [0] corresponds to Device_id [2]") != -1
+    assert result_reassign.find("Rank_id [1] corresponds to Device_id [3]") != -1
+    assert result_reassign.find("Rank_id [2] corresponds to Device_id [1]") != -1
+    assert result_reassign.find("Rank_id [3] corresponds to Device_id [0]") != -1
+
+    result_initialize = subprocess.getoutput("grep -rn 'End to initialize communicator' ./rank_table_reassignment")
+    assert result_initialize.find("End to initialize communicator by HcclCommInitClusterInfoConfig") != -1
+    assert result_initialize.find("End to initialize communicator by HcclCreateSubCommConfig") != -1
+    #assert result_initialize.find("Successfully initialize HCCL group hccl_world_group by rank table.") != -1
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='allcards', essential_mark='unessential')
@@ -155,6 +146,23 @@ def test_msrun_with_rank_table_wrong_host_ip():
                  are not reassigned.
     Expectation: All workers are successfully spawned, their rank ids and device ids are assigned in order.
     """
+    # create rank table file for 4 devices with wrong "pod_ip".
+    rank_table_dict_4p_wrong_host_ip = {
+        "version": "1.0",
+        "server_count": "1",
+        "server_list": [{
+            "server_id": "10.*.*.*",
+            "device": [{"device_id": "0", "device_ip": "192.1.*.6", "rank_id": "3"},
+                    {"device_id": "1", "device_ip": "192.2.*.6", "rank_id": "2"},
+                    {"device_id": "2", "device_ip": "192.3.*.6", "rank_id": "0"},
+                    {"device_id": "3", "device_ip": "192.4.*.6", "rank_id": "1"}],
+            "host_nic_ip": "reserve",
+            "pod_ip": "reserve"
+            }],
+        "status": "completed"
+        }
+    _create_rank_table_file("rank_table_4p_wrong_host_ip.json", rank_table_dict_4p_wrong_host_ip)
+
     ms.set_context(jit_level='O0')
     return_code = os.system(
         "msrun --worker_num=4 --local_worker_num=4 --master_addr=127.0.0.1 --master_port=10969 "\
@@ -178,6 +186,22 @@ def test_msrun_with_rank_table_wrong_device_num():
                  are not reassigned.
     Expectation: All workers are successfully spawned, their rank ids and device ids are assigned in order.
     """
+    # create rank table file for 4 devices with wrong num of device.
+    rank_table_dict_4p_wrong_device_num = {
+        "version": "1.0",
+        "server_count": "1",
+        "server_list": [{
+            "server_id": "10.*.*.*",
+            "device": [{"device_id": "0", "device_ip": "192.1.*.6", "rank_id": "3"},
+                    {"device_id": "1", "device_ip": "192.2.*.6", "rank_id": "2"},
+                    {"device_id": "2", "device_ip": "192.3.*.6", "rank_id": "0"}],
+            "host_nic_ip": "reserve",
+            "pod_ip": "127.0.0.1"
+            }],
+        "status": "completed"
+        }
+    _create_rank_table_file("rank_table_dict_4p_wrong_device_num.json", rank_table_dict_4p_wrong_device_num)
+
     ms.set_context(jit_level='O0')
     return_code = os.system(
         "msrun --worker_num=4 --local_worker_num=4 --master_addr=127.0.0.1 --master_port=10969 --join=True "\

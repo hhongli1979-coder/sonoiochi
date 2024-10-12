@@ -176,6 +176,18 @@ uint32_t MultiAscendCollectiveCommLib::GetGroupRankFromWorldRank(uint32_t world_
 }
 
 bool MultiAscendCollectiveCommLib::ResumeHcclComm() { return ascend_collective_comm_lib_->ResumeHcclComm(); }
+
+// void *MultiAscendCollectiveCommLib::HcclCommunicator(const std::string &group_name) {
+//   MS_LOG(WARNING) << "+++=== MultiAscendCollectiveCommLib::HcclCommunicator --- group_name: " << group_name
+//                   << ", &group_name: " << &group_name;
+//   auto &comm = ascend_collective_comm_lib_->HcclCommunicator(group_name);
+//   MS_LOG(WARNING) << "+++=== MultiAscendCollectiveCommLib::HcclCommunicator --- comm:" << comm << ", &comm:" << &comm;
+//   return &comm;
+//   // CHECK_RET((groups_.count(group_name) != 0), true, "The MACCL group " + group_name + " does not existed.");
+//   // auto maccl_group = std::dynamic_pointer_cast<MultiAscendCommunicationGroup>(groups_[group_name]);
+//   // auto hccl_group = std::dynamic_pointer_cast<AscendCommunicationGroup>(maccl_group);
+//   // return hccl_group->hccl_communicator();
+// }
 }  // namespace ascend
 
 using MultiAscendCollectiveCommLib = mindspore::device::ascend::MultiAscendCollectiveCommLib;

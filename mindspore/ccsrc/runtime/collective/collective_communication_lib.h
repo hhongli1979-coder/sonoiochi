@@ -157,6 +157,8 @@ class CollectiveCommunicationLib {
 
   virtual bool ResumeHcclComm() { return false; }
 
+  virtual void *HcclCommunicator(const std::string &group_name) { return nullptr; }
+
  protected:
   // Whether this collective communication library is initialized.
   bool initialized_;
