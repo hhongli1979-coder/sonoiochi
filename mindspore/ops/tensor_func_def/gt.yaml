@@ -1,0 +1,5 @@
+gt:
+    op_name: greater
+    Ascend: aclnn
+    CPU: aclnn
+    GPU: aclnn
