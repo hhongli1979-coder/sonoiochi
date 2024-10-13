@@ -116,6 +116,10 @@ void KernelActor::Init() {
     ++output_data_index;
   }
 
+  InitMultiStreamInfo();
+}
+
+void KernelActor::InitMultiStreamInfo() {
   auto device_context = device_contexts_[0];
   // cpu kernel does not need multi stream process, and gpu kernel has not adapt it currently.
   if (device_context->GetDeviceType() == device::DeviceType::kCPU ||
@@ -135,6 +139,11 @@ void KernelActor::Init() {
   if (cnode == nullptr) {
     return;
   }
+
+  is_mc2_kernel_ = !common::IsDisableRuntimeConfig(common::kRuntimeMc2Event) &&
+                   (std::string::npos != kernel_->fullname_with_scope().find("_all_gather_matmul") ||
+                    std::string::npos != kernel_->fullname_with_scope().find("_matmul_reduce_scatter") ||
+                    std::string::npos != kernel_->fullname_with_scope().find("MatMulAllReduce-"));
 
   // shape depend need kernel is cnode.
   InitShapeDependInfo();
@@ -1104,6 +1113,12 @@ void KernelActor::ProcessMultiStreamBeforeKernelLaunch(OpContext<DeviceTensor> *
   // Update output_kernel_tensors_ with task id on stream.
   auto multi_stream_controller = device::MultiStreamController::GetInstance();
   auto task_id_on_stream = multi_stream_controller->LaunchTaskIdOnStream(device_context, stream_id);
+
+  // Adapter for mc2 kernel, need more process later.
+  if (is_mc2_kernel_) {
+    multi_stream_controller->DispatchRecordWaitEvent(device_context, kDefaultStreamIndex, kWorldGroupStreamIndex);
+  }
+
   MS_LOG(DEBUG) << "device context : " << device_context
                 << ", name : " << device_context->device_context_key().device_name_ << ", stream id : " << stream_id
                 << ", actor name : " << GetAID().Name() << ", task_id_on_stream : " << task_id_on_stream << ".";
