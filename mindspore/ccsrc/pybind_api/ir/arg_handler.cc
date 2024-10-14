@@ -37,8 +37,8 @@ Int64ImmPtr ConvertInt(const py::object &obj) {
   return PyCast<int64_t, Int64Imm>(obj);
 }
 
-Int64ImmPtr ToDtype(const py::list &python_args, size_t i) {
-  const py::object &obj = python_args[i];
+Int64ImmPtr ToDtype(const py::object *python_args[], size_t i) {
+  const py::object &obj = *python_args[i];
   auto convert = ConvertInt(obj);
   if (convert != nullptr) {
     return convert;
@@ -50,8 +50,8 @@ Int64ImmPtr ToDtype(const py::list &python_args, size_t i) {
   return nullptr;
 }
 
-std::optional<Int64ImmPtr> DtypeToTypeId(const py::list &python_args, size_t i) {
-  const py::object &obj = python_args[i];
+std::optional<Int64ImmPtr> DtypeToTypeId(const py::object *python_args[], size_t i) {
+  const py::object &obj = *python_args[i];
   if (py::isinstance<py::none>(obj)) {
     return std::nullopt;
   }
