@@ -1650,6 +1650,33 @@ REG_BPROP_BUILDER("BroadcastTo").SetUnusedInputs({i0, i1, i2}).SetBody(BODYFUNC(
   return {dx, ib->OutZeros(ib->GetInput(kIndex1))};
 });
 
+REG_BPROP_BUILDER("ExpandAs").SetUnusedInputs({i0, i1, i2}).SetBody(BODYFUNC(ib) {
+  auto self_tensor = ib->GetInput(kIndex0);
+  // auto other_tensor = ib->GetInput(kIndex1);
+  auto self_shape = ib->GetShape(self_tensor);
+  // auto other_shape = ib->GetShape(ib->GetInput(kIndex1));
+  auto dout = ib->GetInput(kIndex3);
+  auto dout_shape = ib->GetShape(dout);
+
+  bool self_tensor_dynamic = IsDynamic(self_shape) || IsDynamic(dout_shape);
+  if (!self_tensor_dynamic && self_shape == dout_shape) {
+    // return {dout, ib->OutZeros(other_shape)};
+    // ??? 这里的return是否正确
+    return {dout, ib->OutZeros(ib->GetInput(kIndex1))};
+  }
+
+  auto self_shape_node = ib->Shape(self_tensor);
+  auto broadcast_axes = ib->BroadcastGradientArgs(dout, self_tensor);
+  MS_EXCEPTION_IF_CHECK_FAIL(!broadcast_axes.empty(), "ExpandGradientArgs out should not be empty!");
+  auto reduction_axes = broadcast_axes[kIndex1];
+  NodePtr reduced_grad = nullptr;
+
+  reduced_grad = ib->ReduceSum(dout, reduction_axes, true, true);
+  auto dx = ib->Reshape(reduced_grad, self_shape_node);
+
+  return {dx, ib->OutZeros(ib->GetInput(kIndex1))};
+});
+
 REG_BPROP_BUILDER("SpaceToDepth").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
   auto dout = ib->GetInput(kIndex2);
   return {ib->Emit("DepthToSpace", {dout},
