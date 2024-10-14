@@ -132,6 +132,12 @@ TENSOR_FUNC_CC_REG = Template.load_from_file(
 TENSOR_FUNC_HEADER_REG = Template.load_from_file(
     os.path.join(WORK_PATH, './mindspore/ccsrc/pipeline/pynative/op_function/template/tensor_func_header_reg.tpl'))
 
+TENSOR_API_DOC_HEADER_TEMPLATE = Template.load_from_file(
+    os.path.join(WORK_PATH, f"./mindspore/ccsrc/pipeline/pynative/op_function/template/tensor_api_doc_header.tpl"))
+
+TENSOR_API_DOC_CC_TEMPLATE = Template.load_from_file(
+    os.path.join(WORK_PATH, f"./mindspore/ccsrc/pipeline/pynative/op_function/template/tensor_api_doc_cc.tpl"))
+
 TENSOR_FUNC_HEADER_BODY = Template.load_from_file(
     os.path.join(WORK_PATH, './mindspore/ccsrc/pipeline/pynative/op_function/template/tensor_func_header_body.tpl'))
 
@@ -421,5 +427,4 @@ TUPLE_TENSOR_NOT_SUPPORTED = Template("""
     Please provide a KernelMod name in yaml and using python gen_aclnn_implement.py -n xx manually.""")
 
 FUNCTIONAL_MAP_CPP_TEMPLATE = Template.load_from_file(
-    os.path.join(WORK_PATH,
-                 f'./mindspore/ccsrc/pipeline/pynative/op_function/template/functional_map_h.tpl'))
+    os.path.join(WORK_PATH, f'./mindspore/ccsrc/pipeline/pynative/op_function/template/functional_map_h.tpl'))
