@@ -292,3 +292,20 @@ def init_args_signature_rw(args_signature):
             ref_list.extend(args_signature.rw_ref.replace(' ', '').split(","))
 
     return read_list, ref_list, write_list
+
+
+def get_description_dict(doc_yaml_data):
+    """
+    Constructs a dictionary mapping api names to their descriptions.
+
+    Args:
+        doc_yaml_data (dict): A dictionary containing YAML data for operator documentation.
+
+    Returns:
+        dict: A dictionary mapping operator names to their descriptions.
+    """
+    description_dict = {}
+    for operator_name, operator_desc in doc_yaml_data.items():
+        desc = operator_desc.get("description")
+        description_dict[operator_name] = desc
+    return description_dict
