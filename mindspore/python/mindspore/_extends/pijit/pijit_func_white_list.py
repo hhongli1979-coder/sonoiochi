@@ -20,6 +20,7 @@ import collections
 import types
 import math
 import os
+import sys
 import numpy
 from mindspore.nn import GraphCell, Cell
 from mindspore.ops.primitive import Primitive, constexpr, _primexpr
@@ -334,32 +335,35 @@ pijit_constexpr_key = id(_pijit_constexpr)
 # check user defined object id: function_id(Primitive) == function_id(Primitive) == id(Primitive)
 
 
-FUNC_KEY_EMPTY = 0  # ""
-FUNC_KEY_PIJIT_CONSTEXPR = 1  # "pijit.constexpr"
-FUNC_KEY_PIJIT_FORBIDDEN = 2  # "pijit.forbidden"
-FUNC_KEY_BUILTIN_FUNC = 3  # "builtin.func"
-FUNC_KEY_LIST_APPEND = 4  # "list.append"
-FUNC_KEY_DICT_POP = 5  # "dict.pop"
-FUNC_KEY_PRIMITIVE = 6  # "mindspore._c_expression.Primitive_"
-FUNC_KEY_META_FUNCG_RAPH = 7  # "mindspore._c_expression.MetaFuncGraph_"
-FUNC_KEY_PSJIT_CODE = 8  # "mindspore.common.api.jit.<locals>.staging_specialize"
-FUNC_KEY_CONSTEXPR = 9  # "mindspore.ops.primitive.constexpr"
-FUNC_KEY_PRIMEXPR = 10  # "mindspore.ops.primitive._primexpr"
-FUNC_KEY_GET_CACHE_PRIM = 11  # "mindspore.ops._primitive_cache._get_cache_prim"
-FUNC_KEY_REGISTRY_GET = 12  # "mindspore.common._register_for_tensor.Registry.get"
-FUNC_KEY_TENSOR_ASTYPE = 13  # "mindspore.common.tensor.Tensor.astype"
-FUNC_KEY_GRAD_OPERATIONS_CODE = 14 # "mindspore.ops.composite.base._Grad.__call__.<locals>.after_grad"
-FUNC_KEY_PSJIT_CONVERTMAP = 15 # "mindspore._extends.parse.resources.convert_object_map"
-FUNC_KEY_GRAPH_CELL = 16  # "mindspore.nn.cell.GraphCell"
-FUNC_KEY_MS_API = 17  # mindspore common api
-FUNC_KEY_MAPPING_GET = 18 # collections.abc.Mapping.get
-FUNC_KEY_LIST_POP = 19  # list.pop
-FUNC_KEY_LIST_REMOVE = 20  # list.remove
-FUNC_KEY_LIST_REVERSE = 21  # list.reverse
-FUNC_KEY_DICT_ITEMS = 22  # dict.items
-FUNC_KEY_PRIMITIVE_ASSIGN = 23  # mindspore.ops.assign, Primitive("Assign")
-FUNC_KEY_TENSOR_SETITEM = 24  # Tensor.__setitem__
-FUNC_KEY_TENSOR_ASSIGN_VALUE = 25  # Tensor.assign_value
+enumerate_id = iter(range(sys.maxsize))
+FUNC_KEY_EMPTY = next(enumerate_id)# ""
+FUNC_KEY_PIJIT_CONSTEXPR = next(enumerate_id)# "pijit.constexpr"
+FUNC_KEY_PIJIT_FORBIDDEN = next(enumerate_id)# "pijit.forbidden"
+FUNC_KEY_BUILTIN_FUNC = next(enumerate_id)# "builtin.func"
+FUNC_KEY_LIST_APPEND = next(enumerate_id)# "list.append"
+FUNC_KEY_DICT_POP = next(enumerate_id)# "dict.pop"
+FUNC_KEY_PRIMITIVE = next(enumerate_id)# "mindspore._c_expression.Primitive_"
+FUNC_KEY_META_FUNCG_RAPH = next(enumerate_id)# "mindspore._c_expression.MetaFuncGraph_"
+FUNC_KEY_PSJIT_CODE = next(enumerate_id)# "mindspore.common.api.jit.<locals>.staging_specialize"
+FUNC_KEY_CONSTEXPR = next(enumerate_id)# "mindspore.ops.primitive.constexpr"
+FUNC_KEY_PRIMEXPR = next(enumerate_id)# "mindspore.ops.primitive._primexpr"
+FUNC_KEY_GET_CACHE_PRIM = next(enumerate_id)# "mindspore.ops._primitive_cache._get_cache_prim"
+FUNC_KEY_REGISTRY_GET = next(enumerate_id)# "mindspore.common._register_for_tensor.Registry.get"
+FUNC_KEY_TENSOR_ASTYPE = next(enumerate_id)# "mindspore.common.tensor.Tensor.astype"
+FUNC_KEY_GRAD_OPERATIONS_CODE = next(enumerate_id)# "mindspore.ops.composite.base._Grad.__call__.<locals>.after_grad"
+FUNC_KEY_PSJIT_CONVERTMAP = next(enumerate_id)# "mindspore._extends.parse.resources.convert_object_map"
+FUNC_KEY_GRAPH_CELL = next(enumerate_id)# "mindspore.nn.cell.GraphCell"
+FUNC_KEY_MS_API = next(enumerate_id)# mindspore common api
+FUNC_KEY_MAPPING_GET = next(enumerate_id)# collections.abc.Mapping.get
+FUNC_KEY_LIST_POP = next(enumerate_id)# list.pop
+FUNC_KEY_LIST_REMOVE = next(enumerate_id)# list.remove
+FUNC_KEY_LIST_REVERSE = next(enumerate_id)# list.reverse
+FUNC_KEY_LIST_INSERT = next(enumerate_id)# list.reverse
+FUNC_KEY_DICT_ITEMS = next(enumerate_id)# dict.items
+FUNC_KEY_PRIMITIVE_ASSIGN = next(enumerate_id)# mindspore.ops.assign, Primitive("Assign")
+FUNC_KEY_TENSOR_SETITEM = next(enumerate_id)# Tensor.__setitem__
+FUNC_KEY_TENSOR_ASSIGN_VALUE = next(enumerate_id)# Tensor.assign_value
+del enumerate_id
 
 # Initialized only once. This map will initialize by c++ when start pijit.
 # key is customer if fuzzy match. (Primitive, constexpr, primexpr, MetaFuncGraph)
@@ -456,6 +460,7 @@ _func_map = {
     function_id(list.pop): FUNC_KEY_LIST_POP,
     function_id(list.remove): FUNC_KEY_LIST_REMOVE,
     function_id(list.reverse): FUNC_KEY_LIST_REVERSE,
+    function_id(list.insert): FUNC_KEY_LIST_INSERT,
     function_id(dict.pop): FUNC_KEY_DICT_POP,
     function_id(dict.items): FUNC_KEY_DICT_ITEMS,
 

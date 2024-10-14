@@ -1870,6 +1870,16 @@ class EqGuard : public GuardItem {
         recurse_(recurseDepth) {
     type_ = GIType::GTEqual;
     last_ = obj->GetObject();
+    if (last_ == nullptr) {
+      return;
+    }
+    // assume primitive attribute can't changed
+    bool is_primitive = IsPrimitiveType<true>(Py_TYPE(last_)) || IsPrimitiveFunctionType<true>(Py_TYPE(last_));
+    // mindspore.Parameter must be check it's id
+    bool is_parameter = py::hasattr(last_, "__parameter_tuple__") || py::hasattr(last_, "__parameter__");
+    id_check_ = is_parameter;
+    // if the object can't be modified(example tuple, bytes), fast check it's id
+    fast_check_ = CheckConstPyObject(last_) || is_parameter || is_primitive;
   }
 
   virtual bool Check(const EvalFrameObject *frame, std::map<size_t, PyObject *> *cache, bool perf) {
@@ -1884,7 +1894,7 @@ class EqGuard : public GuardItem {
     GuardItemPerfStart(perf, kGuardItemTotalStage);
     PyObject *obj = GetObjectFromTrace(frame, var_, cache, perf);
     GuardItemPerfStage(perf, this, kGuardItemRetrieveStage);
-    bool ret = Check(obj);
+    bool ret = id_check_ ? obj == last_ : ((fast_check_ && obj == last_) || Check(obj));
     GuardItemPerfStage(perf, this, kGuardItemCompareStage);
     if (obj != NULL) {
       Py_DECREF(obj);
@@ -1963,6 +1973,8 @@ class EqGuard : public GuardItem {
   bool specialized_;
   int recurse_;
   PyObject *last_;
+  bool fast_check_;
+  bool id_check_;
 };
 
 class TypeGuard : public GuardItem {

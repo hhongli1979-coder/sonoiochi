@@ -726,3 +726,28 @@ def test_graph_reusing_for_store_int_attr_outside_of_jit():
         else:
             assert jcr['phase_'] == phase  # reusing the first graph
         assert jcr['call_count_'] == (i + 1)
+
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_list_insert():
+    """
+    Feature: Test list insert record and restore
+    Description: Test the modification of same object from multiple source. Test no return value side-effect
+    Expectation: No exception
+    """
+
+    @jit(mode="PIJit")
+    def func(x : list, y):
+        y = y + 1
+        x.insert(0, y)
+        x.insert(7, y)
+        x.insert(-7, y)
+        return x[0] + x[1]
+
+    y = Tensor([1])
+    x = []
+    y = func(x, y)
+    z = func(x, y)
+    print(y, z)
+
+    assert y == Tensor([4]) and z == Tensor([10])
