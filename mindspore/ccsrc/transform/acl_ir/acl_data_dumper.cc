@@ -42,6 +42,7 @@ class AclDataDumper : public DataDumper {
 
   void EnableDump(uint32_t device_id, uint32_t step_id, bool is_init,
                   const std::vector<std::string> &all_kernel_names) override {
+    MS_LOG(WARNING) << "qzx IN EnableDump";
     auto &dump_parser = DumpJsonParser::GetInstance();
     dump_parser.Parse();
 
