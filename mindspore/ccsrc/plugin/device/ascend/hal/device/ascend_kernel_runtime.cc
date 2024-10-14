@@ -697,7 +697,7 @@ size_t AscendKernelRuntime::GetCommunicationStreamIDByGroup(const std::string &g
   size_t group_stream_id;
   AscendStreamMng::GetInstance().CreateStream(&group_stream_id);
   group_comm_stream_.insert(std::pair(group, group_stream_id));
-  MS_LOG(DEBUG) << "Create new stream " << group_stream_id << " for hccl group " << group;
+  MS_LOG(ERROR) << "Create new stream " << group_stream_id << " for hccl group " << group;
   return group_stream_id;
 }
 
