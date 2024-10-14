@@ -13,6 +13,6 @@ list(APPEND _CPU_SRC_LIST ${_CPU_SRC_LIST})
 
 set_property(SOURCE ${_CPU_SRC_LIST} PROPERTY COMPILE_DEFINITIONS
   SUBMODULE_ID=mindspore::SubModuleId::SM_PRE_ACT)
-if(ENABLE_CPU)
+if(ENABLE_CPU OR ENABLE_TESTCASES)
     add_library(_mindspore_plugin_device_cpu_optimizer_obj OBJECT ${_CPU_SRC_LIST})
 endif()

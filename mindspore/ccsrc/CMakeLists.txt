@@ -206,7 +206,7 @@ if(ENABLE_GPU AND GPU_BACKEND_CUDA)
     add_compile_definitions(CUDA_ARCH_LIST=${CUDA_ARCH_LIST_STR})
 endif()
 
-if(ENABLE_CPU)
+if(ENABLE_CPU OR ENABLE_TESTCASES)
     if(${CMAKE_HOST_SYSTEM_PROCESSOR} MATCHES "aarch64")
         set(PLATFORM_ARM64 "on")
         set(X86_64_SIMD "off")
@@ -465,12 +465,6 @@ foreach(number RANGE 1 ${CPU_KERNEL_OBJECT_COUNT})
     endif()
 endforeach()
 
-if(ENABLE_TESTCASES)
-    include_directories(${CMAKE_BINARY_DIR})
-    list(APPEND STUB_BACKEND_SOURCE ${CMAKE_SOURCE_DIR}/tests/ut/cpp/stub/ps/ps_core_stub.cc)
-    add_library(stub_backend_obj OBJECT ${STUB_BACKEND_SOURCE})
-endif()
-
 set_property(SOURCE ${BACKEND_SUB_OBJECTS_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_ME)
 add_library(mindspore_backend SHARED ${BACKEND_SUB_OBJECTS_SRC})
 
@@ -489,7 +483,7 @@ else()
     set_target_properties(mindspore_backend PROPERTIES INSTALL_RPATH $ORIGIN)
 endif()
 
-if(ENABLE_CPU)
+if(ENABLE_CPU OR ENABLE_TESTCASES)
     target_link_libraries(mindspore_backend PRIVATE mindspore::dnnl mindspore::mkldnn nnacl)
 endif()
 

@@ -20,6 +20,7 @@
 namespace mindspore {
 namespace distributed {
 namespace cluster {
+  /*
 ClusterContext::ClusterContext()
     : inited_(false),
       finalized_(true),
@@ -42,6 +43,7 @@ ClusterContext::~ClusterContext() {
 bool ClusterContext::Initialize() { return true; }
 bool ClusterContext::Finalize(uint32_t timeout) { return true; }
 const std::shared_ptr<topology::NodeBase> &ClusterContext::node() const { return node_base_; }
+*/
 }  // namespace cluster
 }  // namespace distributed
 }  // namespace mindspore
