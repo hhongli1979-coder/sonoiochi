@@ -131,9 +131,6 @@ void Primitive::set_signatures(const std::vector<Signature> &signatures) {
 }
 
 std::string Primitive::ToString() const {
-  if (mindspore::ops::IsPrimitiveFunction(name())) {
-    return "PrimFunc_" + name();
-  }
   return name();
 }
 }  // namespace mindspore
