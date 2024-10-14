@@ -215,7 +215,7 @@ from mindspore.ops.auto_generate import trunc
 # 88
 
 # 89
-
+from mindspore.ops.auto_generate import index_copy
 # 90
 
 # 91
@@ -1319,7 +1319,7 @@ __all__ = [
     # 88
 
     # 89
-
+    'index_copy',
     # 90
 
     # 91
