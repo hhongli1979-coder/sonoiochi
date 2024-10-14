@@ -372,7 +372,14 @@ void InsertDependForBegin(const FuncGraphManagerPtr &manager,
   MS_EXCEPTION_IF_NULL(depend_node2);
   depend_node2->AddAttr("micro_interleaved_depend_begin", MakeValue(true));
   depend_node2->set_abstract(begin_input->abstract()->Clone());
-  (void)manager->Replace(begin_input, depend_node2);
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  const auto is_enable = ms_context->get_param<bool>(MS_CTX_ENABLE_GRAD_COMM_OPT);
+  if (!is_enable) {
+    (void)manager->Replace(begin_input, depend_node2);
+  } else {
+    manager->SetEdge(begin, kIndex1, depend_node2);
+  }
 }
 
 void MicroInterleavedOrderControlProcess(const FuncGraphManagerPtr &manager,
