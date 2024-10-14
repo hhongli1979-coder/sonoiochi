@@ -542,7 +542,7 @@ class CtrlWhile2IfContinueTwo(Cell):
         return out
 
 
-@pytest.mark.skip(reason="ata_expected = array(4, data_me = array(2.6165862), result match error")
+# @pytest.mark.skip(reason="ata_expected = array(4, data_me = array(2.6165862), result match error")
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_control_flow_while_2if_continue_second():
     '''

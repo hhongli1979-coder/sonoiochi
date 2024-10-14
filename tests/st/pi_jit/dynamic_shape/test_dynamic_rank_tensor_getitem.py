@@ -266,7 +266,7 @@ class Net10(Cell):
         return out
 
 
-@pytest.mark.skip(reason="AssertionError, result not match")
+# @pytest.mark.skip(reason="AssertionError, result not match")
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_dynamic_rank_getitem_slice_shape():
     '''
@@ -356,7 +356,7 @@ class Net15(Cell):
         return out
 
 
-@pytest.mark.skip(reason="runtime error in mstorch-infer-r2.3")
+# @pytest.mark.skip(reason="runtime error in mstorch-infer-r2.3")
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_dynamic_rank_getitem_list_mutable():
     '''
@@ -475,7 +475,7 @@ class Net20(Cell):
         return out * self.n
 
 
-@pytest.mark.skip(reason="result not match in mstorch-infer-r2.3")
+# @pytest.mark.skip(reason="result not match in mstorch-infer-r2.3")
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_dynamic_rank_getitem_tuple_tensor():
     '''

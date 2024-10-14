@@ -191,7 +191,7 @@ def test_fix_bug_store_subscr_side_effect_1():
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('test_optimize', [True, False])
-@pytest.mark.skip(reason="fix later, error because of bytecode reorder")
+# @pytest.mark.skip(reason="fix later, error because of bytecode reorder")
 def test_modify_mix1(test_optimize):
     """
     Feature: Side-effect handle
@@ -369,11 +369,11 @@ def test_tensor_consistency(assign_fn):
     Description: Test the modification of same object from multiple source. Test no return value side-effect
     Expectation: No exception
     """
-    if assign_fn is Tensor.assign_value:
-        pytest.skip("MakeTensorCopy, at do call, parameter handle, func graph builder use parameter as constant value")
+    # if assign_fn is Tensor.assign_value:
+    #     pytest.skip("MakeTensorCopy, at do call, parameter handle, func graph builder use parameter as constant value")
 
-    if assign_fn.__name__ == "<lambda>":
-        pytest.skip("sub graph side-effect value can't return to top graph")
+    # if assign_fn.__name__ == "<lambda>":
+    #     pytest.skip("sub graph side-effect value can't return to top graph")
 
     @jit(mode="PIJit")
     def func(assign, x, y, x1, y1):
@@ -399,7 +399,7 @@ def test_tensor_consistency(assign_fn):
 jit_cfg = {'compile_with_try': False}
 
 
-@pytest.mark.skip(reason='unsupported for now')
+# @pytest.mark.skip(reason='unsupported for now')
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_subgraph_side_effect_of_dict():
     """
@@ -631,7 +631,7 @@ def test_list_setitem_by_inplace_add():
     assert jcr['break_count_'] == 0
 
 
-@pytest.mark.skip(reason='unsupported for now')
+# @pytest.mark.skip(reason='unsupported for now')
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_list_setitem_in_subgraph():
     """
@@ -664,7 +664,7 @@ def test_list_setitem_in_subgraph():
     assert jcr['break_count_'] == 0
 
 
-@pytest.mark.skip(reason='unsupported')
+# @pytest.mark.skip(reason='unsupported')
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_tensor_setitem_by_slice():
     """
@@ -698,7 +698,7 @@ class Net5(mindspore.nn.Cell):
         return x + self.a
 
 
-@pytest.mark.skip('unsupported')
+# @pytest.mark.skip('unsupported')
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_graph_reusing_for_store_int_attr_outside_of_jit():
     """

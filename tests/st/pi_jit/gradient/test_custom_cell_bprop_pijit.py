@@ -31,7 +31,6 @@ from tests.mark_utils import arg_mark
         
 grad_all = C.GradOperation(get_all=True)
 
-
 class MulAdd(nn.Cell):
     def construct(self, x, y):
         return 2 * x + y

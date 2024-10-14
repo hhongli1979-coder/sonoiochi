@@ -5,10 +5,10 @@ from mindspore._c_expression import get_code_extra
 from .share.utils import match_array
 from tests.mark_utils import arg_mark
 
-@pytest.fixture(autouse=True)
-def skip_if_python_version_too_high():
-    if sys.version_info >= (3, 9) or sys.version_info < (3, 8):
-        pytest.skip("Only tests on Python 3.8.")
+# @pytest.fixture(autouse=True)
+# def skip_if_python_version_too_high():
+#     if sys.version_info >= (3, 9) or sys.version_info < (3, 8):
+#         pytest.skip("Only tests on Python 3.8.")
 
 def build_list_unpack(x, y, z):
     return [*x, *y, *z]

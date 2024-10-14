@@ -90,7 +90,7 @@ def test_dynamic_shape_case():
     # when cnt=2>limit_graph_count=1, trigger gc and compile_count_ is 1(dynamic_shape) + 2 = 3
     assert jcr["compile_count_"] == 3
 
-@pytest.mark.skip(reason="adapter later")
+# @pytest.mark.skip(reason="adapter later")
 @arg_mark(plat_marks=['platform_gpu', 'cpu_linux'], level_mark='level0', card_mark='onecard',
           essential_mark='essential')
 def test_signature_case():
