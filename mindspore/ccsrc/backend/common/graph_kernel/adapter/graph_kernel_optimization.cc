@@ -74,6 +74,7 @@
 #include "backend/common/graph_kernel/fold_updatestate.h"
 #include "backend/common/graph_kernel/proactive_fallback_expander.h"
 #include "backend/common/graph_kernel/transpose_matmul_fusion.h"
+#include "backend/common/graph_kernel/stridedslice_and_grad_to_reshape.h"
 #ifdef ENABLE_AKG
 #include "backend/common/graph_kernel/graph_kernel_build.h"
 #endif
@@ -105,6 +106,8 @@ PassManagerPtr GraphKernelOptimizer::PreProcess() const {
 
   // Fallback some operations for further expanding or fusing
   pm->Add(std::make_shared<ProactiveFallbackExpander>(), OptLevel_1, is_dvm);
+
+  pm->Add(std::make_shared<StridedSliceToReshape>(), OptLevel_1, is_ascend);
 
   // Transform Transpose + Mutmul to a single Matmul with attribute trans_a/trans_b
   pm->Add(std::make_shared<TransposeMatmulFusion>(), OptLevel_2, is_ascend);
