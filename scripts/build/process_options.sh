@@ -40,6 +40,7 @@ process_options()
       c)
         build_option_proc_c ;;
       t)
+        export ENABLE_HIDDEN="off"
         build_option_proc_t ;;
       g)
         build_option_proc_g ;;
