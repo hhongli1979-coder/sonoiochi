@@ -75,5 +75,49 @@ std::optional<Int64ImmPtr> StrToEnum(const std::string &op_name, const std::stri
   return std::make_optional(std::make_shared<Int64Imm>(enum_value));
 }
 
+std::tuple<int, int> ToTuple(const std::string& op_name, const std::string& arg_name, const auto& value,
+                              const int size = 2) {
+    if constexpr (std::is_same_v<decltype(value), int> || std::is_same_v<decltype(value), float>) {
+        return std::make_tuple(value, value);
+    }
+    if constexpr (std::is_same_v<decltype(value), std::vector<int>>) {
+        if (value.size() == 4 && size == 2) {
+            return std::make_tuple(value[2], value[3]);
+        }
+        return value;
+    }
+    MS_LOG(EXCEPTION) << "For '" << op_name << "', the value of '" << arg_name << "' is invalid: '"
+                      << std::to_string(value) << ".";
+}
+
+std::tuple<int, int> To2dPaddings(const std::string& op_name, const std::string& arg_name, const auto& pad) {
+    return to_tuple(op_name, arg_name, pad);
+}
+
+std::tuple<int, int> ToPair(const std::string& op_name, const std::string& arg_name, const auto& arg_val) {
+    return to_tuple(op_name, arg_name, arg_val);
+}
+
+std::tuple<int, int> ToKernelSize(const std::string& op_name, const std::string& arg_name, const auto& kernel_size) {
+    return to_tuple(op_name, arg_name, kernel_size, 4);
+}
+
+std::tuple<int, int> ToStrides(const std::string& op_name, const std::string& arg_name, const auto& stride) {
+    return to_tuple(op_name, arg_name, stride, 4);
+}
+
+std::tuple<int, int> ToDilations(const std::string& op_name, const std::string& arg_name, const auto& dilation) {
+    return to_tuple(op_name, arg_name, dilation, 4);
+}
+
+std::tuple<int, int> ToOutputPadding(const std::string& op_name, const std::string& arg_name,
+                                     const auto& output_padding) {
+    return to_tuple(op_name, arg_name, output_padding, 4);
+}
+
+std::tuple<int, int> ToRates(const std::string& op_name, const std::string& arg_name, const auto& rates) {
+    return to_tuple(op_name, arg_name, rates, 4);
+}
+
 }  // namespace pynative
 }  // namespace mindspore

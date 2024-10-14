@@ -1,0 +1,6 @@
+col2im:
+  op_yaml: col2im_ext_op.yaml
+  py_method: tensor_col2im
+  Ascend: pyboost
+  CPU: py_method
+  GPU: py_method

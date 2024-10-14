@@ -31,6 +31,21 @@ std::optional<Int64ImmPtr> DtypeToTypeId(const std::string &op_name, const std::
 
 std::optional<Int64ImmPtr> StrToEnum(const std::string &op_name, const std::string &arg_name, const py::object &obj);
 
+std::tuple<int, int> To2dPaddings(const std::string& op_name, const std::string& arg_name, const auto& pad);
+
+std::tuple<int, int> ToPair(const std::string& op_name, const std::string& arg_name, const auto& arg_val);
+
+std::tuple<int, int> ToKernelSize(const std::string& op_name, const std::string& arg_name, const auto& kernel_size);
+
+std::tuple<int, int> ToStrides(const std::string& op_name, const std::string& arg_name, const auto& stride);
+
+std::tuple<int, int> ToDilations(const std::string& op_name, const std::string& arg_name, const auto& dilation);
+
+std::tuple<int, int> ToOutputPadding(const std::string& op_name, const std::string& arg_name,
+                                     const auto& output_padding);
+
+std::tuple<int, int> ToRates(const std::string& op_name, const std::string& arg_name, const auto& rates);
+
 }  // namespace pynative
 }  // namespace mindspore
 
