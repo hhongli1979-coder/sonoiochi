@@ -606,7 +606,7 @@ class Cell(Cell_):
             If the input contain Parameter, its strategy should be set in `in_strategy`.
 
         Args:
-            in_strategy (tuple): Define the layout of inputs, each element of the tuple should be a tuple or None. Tuple
+            in_strategy (tuple): Define the layout of inputs, each element of the tuple should be a tuple. Tuple
                              defines the layout of the corresponding input and None represents a data parallel strategy.
             out_strategy (Union[None, tuple]): Define the layout of outputs similar with in_strategy.
                                                It is not in use right now. Default: ``None`` .
@@ -642,7 +642,7 @@ class Cell(Cell_):
             ...   def __init__(self):
             ...     self.block1 = Block()
             ...     self.block2 = Block()
-            ...     self.block2_shard = self.block2.shard(in_strategy=((2, 1),), out_strategy=(None,),
+            ...     self.block2_shard = self.block2.shard(in_strategy=((2, 1),),
             ...                                           parameter_plan={'self.block2.shard.dense1.weight': (4, 1)})
             ...   def construct(self, x):
             ...     x = self.block1(x)
