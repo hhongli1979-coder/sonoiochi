@@ -24,7 +24,7 @@ import os
 
 import template
 import gen_constants as K
-from gen_utils import save_file
+from gen_utils import save_file, get_description_dict
 from op_proto import OpProto
 from base_generator import BaseGenerator
 
@@ -60,7 +60,7 @@ class PyboostFunctionsPyGenerator(BaseGenerator):
             None
         """
         gen_py = ''
-        op_desc_dict = self._get_op_description_dict(doc_data)
+        op_desc_dict = get_description_dict(doc_data)
         for op_proto in op_protos:
             # check if the operator is in pyboost scenario
             if op_proto.op_dispatch is None or not op_proto.op_dispatch.enable:
@@ -80,22 +80,6 @@ class PyboostFunctionsPyGenerator(BaseGenerator):
                                                             func_impl_name=func_impl_name)
         py_header = K.PY_LICENSE + self.IMPORT_PYBOOST_FUNC_HEADER
         save_file(os.path.join(work_path, K.PY_AUTO_GEN_PATH), "gen_extend_func.py", py_header + gen_py)
-
-    def _get_op_description_dict(self, doc_yaml_data):
-        """
-        Constructs a dictionary mapping operator names to their descriptions.
-
-        Args:
-            doc_yaml_data (dict): A dictionary containing YAML data for operator documentation.
-
-        Returns:
-            dict: A dictionary mapping operator names to their descriptions.
-        """
-        op_description_dict = {}
-        for operator_name, operator_desc in doc_yaml_data.items():
-            desc = operator_desc.get("description")
-            op_description_dict[operator_name] = desc
-        return op_description_dict
 
     def _process_args(self, op_args):
         """
