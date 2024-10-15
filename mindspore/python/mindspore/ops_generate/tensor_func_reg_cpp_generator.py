@@ -65,7 +65,7 @@ class TensorFuncRegCppGenerator(BaseGenerator):
         self.callback_python_template = Template(
             'MS_LOG(INFO) << "Callback python method: ${py_method}";\n'
             'py::function fn = python_adapter::GetPyFn(\"mindspore.ops.tensor_method\", \"${py_method}\");\n'
-            'py::object res = fn(*arg_list);\n'
+            'py::object res = fn(*py_args, **py_kwargs);\n'
             'return res;\n'
         )
         self.arg_handler_template = Template(
