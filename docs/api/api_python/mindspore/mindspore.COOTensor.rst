@@ -82,33 +82,27 @@ mindspore.COOTensor
         返回：
             COOTensor。
 
-    .. py:method:: dtype
-        :property:
+    .. py:property:: dtype
 
         返回COOTensor数据类型（:class:`mindspore.dtype`）。
 
-    .. py:method:: indices
-        :property:
+    .. py:property:: indices
 
         返回COOTensor的索引值。
 
-    .. py:method:: itemsize
-        :property:
+    .. py:property:: itemsize
 
         返回每个非零元素所占字节数。
 
-    .. py:method:: ndim
-        :property:
+    .. py:property:: ndim
 
         返回稀疏矩阵的稠密维度。
 
-    .. py:method:: shape
-        :property:
+    .. py:property:: shape
 
         返回稀疏矩阵的稠密shape。
 
-    .. py:method:: size
-        :property:
+    .. py:property:: size
 
         返回稀疏矩阵非零元素值数量。
 
@@ -136,8 +130,7 @@ mindspore.COOTensor
         返回：
             tuple(Tensor, Tensor, tuple(int))。
 
-    .. py:method:: values
-        :property:
+    .. py:property:: values
 
         返回COOTensor的非零元素值。
 

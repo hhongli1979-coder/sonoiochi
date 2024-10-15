@@ -40,48 +40,42 @@ mindspore_lite.Converter
             - **RuntimeError** - 当 `config_file` 不是 ``""`` 时， `config_file` 文件路径不存在。
             - **RuntimeError** - 转换模型失败。
 
-    .. py:method:: decrypt_key
-        :property:
+    .. py:property:: decrypt_key
 
         获取用于加载密文MindIR时的密钥。
 
         返回：
             str，用于加载密文MindIR时的密钥，以十六进制字符表示。仅当 `fmk_type` 为 ``FmkType.MINDIR`` 时有效。
 
-    .. py:method:: decrypt_mode
-        :property:
+    .. py:property:: decrypt_mode
 
         获取加载密文MindIR的模式。
 
         返回：
             str，加载密文MindIR的模式。只在设置了 `decryptKey` 时有效。选项有 ``"AES-GCM"`` 、 ``"AES-CBC"`` 。
 
-    .. py:method:: device
-        :property:
+    .. py:property:: device
 
         获取转换模型时的目标设备。
 
         返回：
             str，转换模型时的目标设备。仅对Ascend设备有效。使用场景是在Ascend设备上，如果你需要转换生成的模型调用Ascend后端执行推理，则设置该参数，若未设置，默认模型调用CPU后端推理。支持以下目标设备： ``"Ascend"`` 。
 
-    .. py:method:: device_id
-        :property:
+    .. py:property:: device_id
 
         设置/获取转换模型时的目标设备编号。
 
         返回：
             int，转换模型时的目标设备。仅对Ascend设备有效。
 
-    .. py:method:: enable_encryption
-        :property:
+    .. py:property:: enable_encryption
 
         获取导出模型时是否加密的状态。
 
         返回：
             bool，导出模型时是否加密。导出加密可保护模型完整性，但会增加运行时初始化时间。
 
-    .. py:method:: encrypt_key
-        :property:
+    .. py:property:: encrypt_key
 
         获取用于加密文件的密钥。
 
@@ -95,16 +89,14 @@ mindspore_lite.Converter
         返回：
             dict{str: dict{str: str}}，在Converter中设置的配置信息。
 
-    .. py:method:: infer
-        :property:
+    .. py:property:: infer
 
         获取是否转换完成时进行预推理的状态。
 
         返回：
             bool， 是否在转换完成时进行预推理。
 
-    .. py:method:: input_data_type
-        :property:
+    .. py:property:: input_data_type
 
         获取量化模型输入Tensor的数据类型。
 
@@ -116,8 +108,7 @@ mindspore_lite.Converter
             - **DataType.UINT8**   - 无符号8位整型数。
             - **DataType.UNKNOWN** - 设置与模型输入Tensor相同的DataType。
 
-    .. py:method:: input_format
-        :property:
+    .. py:property:: input_format
 
         获取模型的输入format。
 
@@ -127,8 +118,7 @@ mindspore_lite.Converter
             - **Format.NCHW** - 按批次N、通道C、高度H和宽度W的顺序存储Tensor数据。
             - **Format.NHWC** - 按批次N、高度H、宽度W和通道C的顺序存储Tensor数据。
 
-    .. py:method:: input_shape
-        :property:
+    .. py:property:: input_shape
 
         获取模型输入的维度。
 
@@ -139,8 +129,7 @@ mindspore_lite.Converter
             - **用法2** - 无论待转换模型的原始输入是否为动态shape，准备采用固定shape推理，并希望模型的性能尽可能优化，则设置该参数为固定shape。设置之后，将对模型结构进一步优化，但转换后的模型可能会失去动态shape的特征（部分跟shape强相关的算子会被融合）。
             - **用法3** - 使用Converter功能来生成用于Micro推理执行代码时，推荐配置该参数，以减少部署过程中出错的概率。当模型含有Shape算子或者待转换模型输入为动态shape时，则必须配置该参数，设置固定shape，以支持相关shape优化和代码生成。
 
-    .. py:method:: optimize
-        :property:
+    .. py:property:: optimize
 
         获取是否融合优化的状态。
 
@@ -155,8 +144,7 @@ mindspore_lite.Converter
         返回：
             str，是否融合优化。选项有 ``"none"`` 、 ``"general"`` 、 ``"gpu_oriented"`` 、 ``"ascend_oriented"`` 。 ``"none"`` 表示不允许融合优化。 ``"general"`` 、 ``"gpu_oriented"`` 和 ``"ascend_oriented"`` 表示允许融合优化。
 
-    .. py:method:: output_data_type
-        :property:
+    .. py:property:: output_data_type
 
         获取量化模型输出Tensor的data type。
 
@@ -168,16 +156,14 @@ mindspore_lite.Converter
             - **DataType.UINT8**   - 无符号8位整型数。
             - **DataType.UNKNOWN** - 设置与模型输出Tensor相同的DataType。
 
-    .. py:method:: rank_id
-        :property:
+    .. py:property:: rank_id
 
         设置/获取转换分布式模型时的目标设备rank编号。
 
         返回：
             int，转换模型时的目标设备rank编号。仅对Ascend设备有效。
 
-    .. py:method:: save_type
-        :property:
+    .. py:property:: save_type
 
         获取导出模型文件的类型。
 
@@ -213,8 +199,7 @@ mindspore_lite.Converter
             - **TypeError** - `config_info` 是dict类型，但key不是str类型。
             - **TypeError** - `config_info` 是dict类型，key是str类型，但value不是str类型。
 
-    .. py:method:: weight_fp16
-        :property:
+    .. py:property:: weight_fp16
 
         获取模型是否保存为float16数据类型的状态。
 

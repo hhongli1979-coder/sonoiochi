@@ -11,8 +11,7 @@
         - **ParamValueError** - `file_name` 不是str类型或list[str]类型。
         - **ParamValueError** - `num_consumer` 不是int类型。
 
-    .. py:method:: candidate_fields
-        :property:
+    .. py:property:: candidate_fields
 
         返回用于数据分组的候选category字段。
 
@@ -23,8 +22,7 @@
             list[str]，候选category 字段。
 
 
-    .. py:method:: category_field
-        :property:
+    .. py:property:: category_field
 
         设置或者返回用于数据分组的category字段。
 

@@ -26,16 +26,14 @@ mindspore.nn.probability.distribution.Gamma
         - **ValueError** - `concentration` 或者 `rate` 中元素小于0。
         - **TypeError** - `dtype` 不是float的子类。
 
-    .. py:method:: concentration
-        :property:
+    .. py:property:: concentration
 
         返回分布的浓度（也称为伽马分布的alpha）。
 
         返回：
             Tensor，分布的浓度。
 
-    .. py:method:: rate
-        :property:
+    .. py:property:: rate
 
         返回分布的逆尺度（也称为伽马分布的beta）。
 

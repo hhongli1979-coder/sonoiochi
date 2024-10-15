@@ -29,40 +29,35 @@ mindspore.train.CheckpointConfig
     异常：
         - **ValueError** - 输入参数的类型不正确。
 
-    .. py:method:: append_dict
-        :property:
+    .. py:property:: append_dict
 
         获取需要额外保存到checkpoint中的字典的值。
 
         返回：
             dict: 字典中的值。
 
-    .. py:method:: async_save
-        :property:
+    .. py:property:: async_save
 
         获取是否异步保存checkpoint。
 
         返回：
             bool: 是否异步保存checkpoint。
 
-    .. py:method:: crc_check
-        :property:
+    .. py:property:: crc_check
 
         获取是否启用crc校验。
 
         返回：
             bool: 是否启用crc校验。
 
-    .. py:method:: enc_key
-        :property:
+    .. py:property:: enc_key
 
         获取加密的key值。
 
         返回：
             (None, bytes): 加密的key值。
 
-    .. py:method:: enc_mode
-        :property:
+    .. py:property:: enc_mode
 
         获取加密模式。
 
@@ -76,56 +71,49 @@ mindspore.train.CheckpointConfig
         返回：
             dict: checkpoint的保存策略。
 
-    .. py:method:: integrated_save
-        :property:
+    .. py:property:: integrated_save
 
         获取是否合并保存拆分后的Tensor。
 
         返回：
             bool: 获取是否合并保存拆分后的Tensor。
 
-    .. py:method:: keep_checkpoint_max
-        :property:
+    .. py:property:: keep_checkpoint_max
 
         获取最多保存checkpoint文件的数量。
 
         返回：
             int: 最多保存checkpoint文件的数量。
 
-    .. py:method:: keep_checkpoint_per_n_minutes
-        :property:
+    .. py:property:: keep_checkpoint_per_n_minutes
 
         获取每隔多少分钟保存一个checkpoint文件。
 
         返回：
             int: 每隔多少分钟保存一个checkpoint文件。
 
-    .. py:method:: map_param_inc
-        :property:
+    .. py:property:: map_param_inc
 
         获取是否增量保存MapParameter。
 
         返回：
             bool: 是否增量保存MapParameter。
 
-    .. py:method:: save_checkpoint_seconds
-        :property:
+    .. py:property:: save_checkpoint_seconds
 
         获取每隔多少秒保存一次checkpoint文件。
 
         返回：
             int: 每隔多少秒保存一次checkpoint文件。
 
-    .. py:method:: save_checkpoint_steps
-        :property:
+    .. py:property:: save_checkpoint_steps
 
         获取每隔多少个step保存一次checkpoint文件。
 
         返回：
             int: 每隔多少个step保存一次checkpoint文件。
 
-    .. py:method:: saved_network
-        :property:
+    .. py:property:: saved_network
 
         获取需要保存的网络。
 

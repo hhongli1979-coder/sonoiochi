@@ -21,8 +21,7 @@ mindspore.nn.probability.distribution.Geometric
     异常：
         - **ValueError** - `probs` 中元素小于0或者大于1。
 
-    .. py:method:: probs
-        :property:
+    .. py:property:: probs
 
         返回伯努利试验成功的概率。
 

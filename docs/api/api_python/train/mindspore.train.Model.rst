@@ -71,8 +71,7 @@
             - `高阶封装：Model - 训练及保存模型
               <https://mindspore.cn/docs/zh-CN/master/model_train/train_process/model.html#训练及保存模型>`_
 
-    .. py:method:: eval_network
-        :property:
+    .. py:property:: eval_network
 
         获取该模型的评价网络。
 
@@ -176,8 +175,7 @@
         返回：
             返回预测结果，类型是Tensor或Tensor元组。
 
-    .. py:method:: predict_network
-        :property:
+    .. py:property:: predict_network
 
         获得该模型的预测网络。
 
@@ -205,8 +203,7 @@
             - **sink_size** (int) - 控制每次数据下沉的step数量。`dataset_sink_mode` 为False时 `sink_size` 无效。如果sink_size=-1，则每一次epoch下沉完整数据集。如果sink_size>0，则每一次epoch下沉数据量为sink_size的数据集。默认值： ``-1`` 。
             - **initial_epoch** (int) - 从哪个epoch开始训练，一般用于中断恢复训练场景。默认值： ``0`` 。
 
-    .. py:method:: train_network
-        :property:
+    .. py:property:: train_network
 
         获得该模型的训练网络。
 

@@ -23,16 +23,14 @@ mindspore.nn.probability.bijector.GumbelCDF
     异常：
         - **TypeError** - `loc` 或 `scale` 中元素的数据类型不为float，或 `loc` 和 `scale` 中元素的数据类型不相同。
 
-    .. py:method:: loc
-        :property:
+    .. py:property:: loc
 
         返回分布位置。
 
         返回：
             Tensor，分布的位置值。
 
-    .. py:method:: scale
-        :property:
+    .. py:property:: scale
 
         返回分布比例。
 

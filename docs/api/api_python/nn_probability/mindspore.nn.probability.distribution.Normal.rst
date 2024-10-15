@@ -26,16 +26,14 @@ mindspore.nn.probability.distribution.Normal
         - **ValueError** - `sd` 中元素小于0。
         - **TypeError** - `dtype` 不是float的子类。
 
-    .. py:method:: mean
-        :property:
+    .. py:property:: mean
 
         返回分布期望。
 
         返回：
             Tensor，分布的期望。
 
-    .. py:method:: sd
-        :property:
+    .. py:property:: sd
 
         返回分布的标准差。
 

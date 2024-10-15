@@ -18,8 +18,7 @@ mindspore.nn.probability.distribution.Bernoulli
     异常：
         - **ValueError** - `probs` 中元素小于0或大于1。
 
-    .. py:method:: probs
-        :property:
+    .. py:property:: probs
 
         返回结果为1的概率。
 

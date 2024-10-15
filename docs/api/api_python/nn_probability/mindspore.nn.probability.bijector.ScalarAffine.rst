@@ -22,16 +22,14 @@ mindspore.nn.probability.bijector.ScalarAffine
     异常：
         - **TypeError** - `shift` 或 `scale` 中元素的数据类型不为float，或 `shift` 和 `scale` 的数据类型不相同。
 
-    .. py:method:: shift
-        :property:
+    .. py:property:: shift
 
         返回映射的位置。
 
         返回：
             Tensor，映射的位置值。
 
-    .. py:method:: scale
-        :property:
+    .. py:property:: scale
 
         返回映射的比例。
 

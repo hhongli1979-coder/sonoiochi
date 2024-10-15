@@ -1,7 +1,6 @@
 mindspore.Tensor.nbytes
 =======================
 
-.. py:method:: mindspore.Tensor.nbytes
-    :property:
+.. py:property:: mindspore.Tensor.nbytes
 
     返回Tensor占用的总字节数。

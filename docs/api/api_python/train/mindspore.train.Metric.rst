@@ -32,8 +32,7 @@ mindspore.train.Metric
             - `评价指标 Metrics - 自定义Metrics
               <https://mindspore.cn/docs/zh-CN/master/model_train/train_process/model/metric.html#自定义metrics>`_
 
-    .. py:method:: indexes
-        :property:
+    .. py:property:: indexes
 
         获取当前的 `indexes` 值。默认为None，调用 `set_indexes` 方法可修改 `indexes` 值。
 

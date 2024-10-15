@@ -1,8 +1,7 @@
 mindspore.Tensor.mT
 ====================
 
-.. py:method:: mindspore.Tensor.mT
-    :property:
+.. py:property:: mindspore.Tensor.mT
 
     返回将最后两个维度交换的Tensor。
 
