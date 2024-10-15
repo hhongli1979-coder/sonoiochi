@@ -13,10 +13,12 @@
 # limitations under the License.
 # ============================================================================
 """Profiling api file."""
+from mindspore import log as logger
+from mindspore.common.api import _pynative_executor
 from mindspore.profiler.common.registry import PROFILERS
 from mindspore.profiler.common.constant import DeviceTarget
 from mindspore.profiler.common.constant import ProfilerLevel
-from mindspore.profiler.platform_profiler.prof_context import ProfContext
+from mindspore.profiler.common.profiler_context import ProfilerContext
 
 
 class NewProfiler:
@@ -24,62 +26,19 @@ class NewProfiler:
     Refactor profiler
     """
 
-    def __init__(
-            self,
-            output_path: str = "./data",
-            profiler_level: ProfilerLevel = None,
-            op_time: bool = True,
-            profile_communication: bool = False,
-            profile_memory: bool = False,
-            parallel_strategy: bool = False,
-            start_profile: bool = True,
-            aicore_metrics: int = 0,
-            l2_cache: bool = False,
-            hbm_ddr: bool = False,
-            pcie: bool = False,
-            sync_enable: bool = True,
-            data_process: bool = False,
-            timeline_limit: int = 500,
-            profile_framework: str = None,
-            with_stack: bool = False,
-            data_simplification: bool = True,
-            **kwargs) -> None:
-
-        self._prof_context = ProfContext(
-            output_path=output_path,
-            profiler_level=profiler_level,
-            op_time=op_time,
-            profile_communication=profile_communication,
-            profile_memory=profile_memory,
-            parallel_strategy=parallel_strategy,
-            start_profile=start_profile,
-            aicore_metrics=aicore_metrics,
-            l2_cache=l2_cache,
-            hbm_ddr=hbm_ddr,
-            pcie=pcie,
-            sync_enable=sync_enable,
-            data_process=data_process,
-            timeline_limit=timeline_limit,
-            profile_framework=profile_framework,
-            with_stack=with_stack,
-            data_simplification=data_simplification
-        )
-
+    def __init__(self, **kwargs) -> None:
+        self._prof_context = ProfilerContext(**kwargs)
         self._has_started = False
 
-        self._cpu_profiler = PROFILERS.get_modules().get(DeviceTarget.CPU.value)(
-            op_time=self._prof_context.op_time,
-            with_stack=self._prof_context.with_stack,
-            data_process=self._prof_context.data_process,
-            output_path=self._prof_context.output_path,
-            profile_memory=self._prof_context.profile_memory,
-            profile_framework=self._prof_context.profile_framework
-        )
+        # initialize cpu profiler
+        self._cpu_profiler = PROFILERS.modules.get(DeviceTarget.CPU.value)()
 
-        self._device_target = self._prof_context.device_target
-        self._device_profiler = PROFILERS.get_modules().get(self._device_target)(
-            self._prof_context.get_args()
-        )
+        # initialize device profiler according to device target
+        self._device_profiler = None
+        if self._prof_context.device_target != DeviceTarget.CPU.value:
+            self._device_profiler = PROFILERS.modules.get(
+                self._prof_context.device_target
+            )()
 
     def start(self) -> None:
         """
@@ -88,10 +47,14 @@ class NewProfiler:
         if not self._has_started:
             self._has_started = True
         else:
-            raise RuntimeError("The profiler has already started. Do not turn on again in the open state.")
+            logger.error(
+                "The profiler has already started. Do not turn on again in the open state."
+            )
+            return
 
         self._cpu_profiler.start()
-        self._device_profiler.start()
+        if self._device_profiler:
+            self._device_profiler.start()
 
     def stop(self) -> None:
         """
@@ -100,13 +63,21 @@ class NewProfiler:
         if self._has_started:
             self._has_started = False
         else:
-            raise RuntimeError("The profiler has not started, so can not stop. Please call the start() method "
-                               "before calling the stop() method.")
+            logger.error(
+                "The profiler has not started. Do not turn off again in the closed state."
+            )
+            return
+
+        # Stop data collection after all operators are executed.
+        _pynative_executor.sync()
 
         self._cpu_profiler.stop()
-        self._device_profiler.stop()
+        if self._device_profiler:
+            self._device_profiler.stop()
 
-    def analyse(self, offline_path=None, pretty=False, step_list=None, mode="sync") -> None:
+    def analyse(
+        self, offline_path=None, pretty=False, step_list=None, mode="sync"
+    ) -> None:
         """
         Collect and analyze training performance data, support calls during and after training. The example shows above.
 
@@ -124,8 +95,6 @@ class NewProfiler:
                   will take up extra CPU resources, please enable this mode according to the actual resource situation.
 
         """
-        self._cpu_profiler.stop(offline_path, pretty, step_list)
-        self._device_profiler.stop(offline_path, pretty, step_list, mode)
 
     def op_analyse(self, op_name, device_id=None) -> None:
         """

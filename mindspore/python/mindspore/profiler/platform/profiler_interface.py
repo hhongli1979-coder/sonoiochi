@@ -34,7 +34,7 @@ class ProfilerInterface(ABC):
         """
 
     @abstractmethod
-    def analyse(self, offline_path=None, pretty=False, step_list=None):
+    def analyse(self, **kwargs):
         """
         Analyse profiling result.
         """

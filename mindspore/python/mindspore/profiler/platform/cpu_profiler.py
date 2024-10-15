@@ -12,38 +12,45 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-"""GPU platform profiler."""
+"""CPU platform profiler."""
 from mindspore import log as logger
 from mindspore.profiler.common.registry import PROFILERS
 from mindspore.profiler.common.constant import DeviceTarget
-from mindspore.profiler.platform_profiler.profiler_interface import ProfilerInterface
+import mindspore._c_expression as c_expression
+
+from mindspore.profiler.common.profiler_context import ProfilerContext
+from mindspore.profiler.platform.profiler_interface import ProfilerInterface
 
 
-@PROFILERS.register_module(DeviceTarget.GPU.value)
-class GpuProfiler(ProfilerInterface):
+@PROFILERS.register_module(DeviceTarget.CPU.value)
+class CpuProfiler(ProfilerInterface):
     """
-    GPU platform profiler
+    CPU platform profiler
     """
-    def __init__(
-            self,
-            *,
-            output_path: str = "./data",
-            op_time: bool = True,
-            sync_enable: bool = True,
-            data_process: bool = False,
-            profile_framework: str = None,
-            **kwargs
-    ) -> None:
+
+    def __init__(self) -> None:
         super().__init__()
+        self._prof_ctx = ProfilerContext()
+        self._profiler = c_expression.Profiler.get_instance(DeviceTarget.CPU.value)
+
+        self._profiler.init(self._prof_ctx.output_path)
 
     def start(self) -> None:
         """Start profiling."""
-        logger.info("GpuProfiler start.")
+        logger.info("CpuProfiler start.")
+        self._profiler.step_profiling_enable(True)
+
+        if self._prof_ctx.op_time:
+            self._profiler.enable_op_time()
+
+        if self._prof_ctx.profile_memory:
+            self._profiler.enable_profile_memory()
 
     def stop(self) -> None:
         """Stop profiling."""
-        logger.info("GpuProfiler stop.")
+        logger.info("CpuProfiler stop.")
+        self._profiler.stop()
 
-    def analyse(self, pretty=False, step_list=None, mode="sync", rank_id=None) -> None:
+    def analyse(self, **kwargs) -> None:
         """Analyse profiling data."""
-        logger.info("GpuProfiler analyse.")
+        logger.info("CpuProfiler analyse.")

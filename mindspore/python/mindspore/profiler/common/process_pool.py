@@ -28,9 +28,9 @@ class MultiProcessPool:
         self.porcess_list: List[Process] = []
         atexit.register(self.wait_all_job_finished)
 
-    def add_async_job(self, func):
+    def add_async_job(self, func, *args, **kwargs):
         """Add job and run in subprocess"""
-        process = Process(target=func)
+        process = Process(target=func, args=args, kwargs=kwargs)
         process.start()
         self.porcess_list.append(process)
 
