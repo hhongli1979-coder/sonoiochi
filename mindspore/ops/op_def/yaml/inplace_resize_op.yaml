@@ -1,0 +1,17 @@
+#operator inplace_resize
+inplace_resize:
+  args:
+    input:
+      dtype: tensor
+    shape:
+      dtype: tuple[int]
+      type_cast: tensor, list[int]
+  returns:
+    output:
+      dtype: tensor
+  view: True
+  dispatch:
+    enable: True
+    Ascend: InplaceResizeAscend
+    CPU: ReshapeCPU
+    GPU: ReshapeGPU
