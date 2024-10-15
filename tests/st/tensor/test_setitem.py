@@ -132,6 +132,11 @@ def test_setitem_refactor(mode):
     assert np.allclose(np_x, ms_x.asnumpy()), f"np_x:{np_x} {np_x.shape}, ms_x:{ms_x} {ms_x.shape}"
     np_x = np.arange(2 * 3 * 4).reshape(2, 3, 4)
     ms_x = Tensor(np.arange(2 * 3 * 4).reshape(2, 3, 4))
+    np_x[0:2] = -1
+    ms_x[Tensor(0):Tensor(2)] = -1
+    assert np.allclose(np_x, ms_x.asnumpy()), f"np_x:{np_x} {np_x.shape}, ms_x:{ms_x} {ms_x.shape}"
+    np_x = np.arange(2 * 3 * 4).reshape(2, 3, 4)
+    ms_x = Tensor(np.arange(2 * 3 * 4).reshape(2, 3, 4))
     np_x[[0, 1]] = -1
     ms_x[Tensor([0, 1])] = -1
     assert np.allclose(np_x, ms_x.asnumpy()), f"np_x:{np_x} {np_x.shape}, ms_x:{ms_x} {ms_x.shape}"
