@@ -34,7 +34,74 @@
 namespace mindspore {
 namespace device {
 namespace ascend {
-class BACKEND_EXPORT DefaultAscendMemoryPool : public AbstractAscendMemoryPoolSupport, public AbstractDynamicMemPool {
+class BACKEND_EXPORT AbstractAscendMemoryPoolSupportProxy : public AbstractAscendMemoryPoolSupport {
+ public:
+  AbstractAscendMemoryPoolSupportProxy(const AbstractAscendMemoryPoolSupport *proxy) : proxy_(proxy) {}
+  ~AbstractAscendMemoryPoolSupportProxy() override = default;
+
+  size_t AllocDeviceMem(size_t size, DeviceMemPtr *addr) override {
+    return proxy_->AllocDeviceMem(size, addr);
+  }
+
+  bool FreeDeviceMem(const DeviceMemPtr &addr) override {
+    return proxy_->FreeDeviceMem(addr);
+  }
+
+  size_t MmapDeviceMem(const size_t size, const DeviceMemPtr addr) override {
+    return proxy_->MmapDeviceMem(size, addr);
+  }
+
+  size_t GetMaxUsedMemSize() const override {
+    return proxy_->GetMaxUsedMemSize();
+  }
+
+  size_t GetVmmUsedMemSize() const override {
+    return proxy_->GetVmmUsedMemSize();
+  }
+
+  size_t free_mem_size() override {
+    return proxy_->free_mem_size();
+  }
+
+  uint64_t total_mem_size() const override {
+    return proxy_->total_mem_size();
+  }
+
+  // Set mem pool block size
+  void SetMemPoolBlockSize(size_t available_device_mem_size) override {
+    return proxy_->SetMemPoolBlockSize(available_device_mem_size);
+  }
+
+  // void ResetIdleMemBuf() const;
+
+  // Calculate memory block required alloc size when adding the memory block.
+  size_t CalMemBlockAllocSize(size_t size, bool from_persistent_mem, bool need_recycle) override {
+    return proxy_->CalMemBlockAllocSize(size, from_persistent_mem, need_recycle);
+  }
+
+  // The related interface of device memory eager free.
+  const bool IsEnableEagerFree() const override {
+    return proxy_->IsEnableEagerFree();
+  }
+
+  const bool SyncAllStreams() override {
+    return proxy_->SyncAllStreams();
+  }
+
+  size_t AllocDeviceMemByEagerFree(size_t size, DeviceMemPtr *addr) override {
+    return proxy_->AllocDeviceMemByEagerFree(size, addr);
+  }
+
+  size_t FreeDeviceMemByEagerFree(const DeviceMemPtr addr, const size_t size) override {
+    return proxy_->FreeDeviceMemByEagerFree(addr, size);
+  }
+
+ protected:
+  const AbstractAscendMemoryPoolSupport *proxy_;
+}
+
+class BACKEND_EXPORT DefaultAscendMemoryPool : public AbstractAscendMemoryPoolSupport,
+                                               public AbstractDynamicMemPool {
  public:
   DefaultAscendMemoryPool();
   DefaultAscendMemoryPool(const DefaultAscendMemoryPool &) = delete;

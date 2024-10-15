@@ -437,44 +437,59 @@ class BACKEND_EXPORT AbstractDynamicMemPool : virtual public DynamicMemPool {
   Lock lock_;
 };
 
-class BACKEND_EXPORT SimpleDynamicMemPool : public DynamicMemPool {
+class BACKEND_EXPORT AbstractDynamicMemPoolProxy : public AbstractDynamicMemPool {
  public:
+  AbstractDynamicMemPoolProxy(AbstractDynamicMemPool *instance) { proxy_ = instance; }
+
   DeviceMemPtr AllocTensorMem(size_t size, bool from_persistent_mem = false, bool need_recycle = false,
                               uint32_t stream_id = kDefaultStreamIndex) override {
-    return nullptr;
+    return proxy_->AllocTensorMem(size, from_persistent_mem, need_recycle, stream_id);
   }
+
   std::vector<DeviceMemPtr> AllocContinuousTensorMem(const std::vector<size_t> &size_list,
                                                      uint32_t stream_id = kDefaultStreamIndex) override {
-    return {};
+    return proxy_->AllocContinuousTensorMem(size_list, stream_id);
   }
-  void FreeTensorMem(const DeviceMemPtr &device_addr) override {}
-  void FreePartTensorMems(const std::vector<DeviceMemPtr> &free_addrs, const std::vector<DeviceMemPtr> &keep_addrs,
-                          const std::vector<size_t> &keep_addr_sizes) override {}
-  void ReleaseDeviceRes() override {}
-  size_t AllocDeviceMem(size_t size, DeviceMemPtr *addr) override { return 0; }
-  bool FreeDeviceMem(const DeviceMemPtr &addr) override { return false; }
 
-  size_t TotalMemStatistics() const override { return 0; }
-  size_t TotalUsedMemStatistics() const override { return 0; }
-  size_t TotalUsedByEventMemStatistics() const override { return 0; }
-  size_t TotalIdleMemStatistics() const override { return 0; }
-  size_t TotalEagerFreeMemStatistics() const override { return 0; }
-  size_t UsedMemPeakStatistics() const override { return 0; }
-  size_t MaxMemAllocatedStatistics() const override { return 0; }
-  size_t MaxMemReservedStatistics() const override { return 0; }
-  size_t ActualPeakStatistics() const override { return 0; }
-  std::unordered_map<std::string, std::size_t> BlockCountsStatistics() const override { return {}; }
-  std::unordered_map<std::string, std::size_t> BlockUnitSizeStatistics() const override { return {}; }
+  void FreeTensorMem(const DeviceMemPtr &device_addr) override { proxy_->FreeTensorMem(device_addr); }
+
+  void FreePartTensorMems(const std::vector<DeviceMemPtr> &free_addrs, const std::vector<DeviceMemPtr> &keep_addrs,
+                          const std::vector<size_t> &keep_addr_sizes) override {
+    proxy_->FreePartTensorMems(free_addrs, keep_addrs, keep_addr_sizes);
+  }
+
+  void ReleaseDeviceRes() override { proxy_->ReleaseDeviceRes(); }
+  size_t AllocDeviceMem(size_t size, DeviceMemPtr *addr) override { return proxy_->AllocDeviceMem(size, addr); }
+  bool FreeDeviceMem(const DeviceMemPtr &addr) override { return proxy_->FreeDeviceMem(addr); }
+
+  size_t TotalMemStatistics() const override { return proxy_->TotalMemStatistics(); }
+  size_t TotalUsedMemStatistics() const override { return proxy_->TotalUsedMemStatistics(); }
+  size_t TotalUsedByEventMemStatistics() const override { return proxy_->TotalUsedByEventMemStatistics(); }
+  size_t TotalIdleMemStatistics() const override { return proxy_->TotalIdleMemStatistics(); }
+  size_t TotalEagerFreeMemStatistics() const override { return proxy_->TotalEagerFreeMemStatistics(); }
+  size_t UsedMemPeakStatistics() const override { return proxy_->UsedMemPeakStatistics(); }
+  size_t MaxMemAllocatedStatistics() const override { return proxy_->MaxMemAllocatedStatistics(); }
+  size_t MaxMemReservedStatistics() const override { return proxy_->MaxMemReservedStatistics(); }
+  size_t ActualPeakStatistics() const override { return proxy_->ActualPeakStatistics(); }
+  std::unordered_map<std::string, std::size_t> BlockCountsStatistics() const override {
+    return proxy_->BlockCountsStatistics();
+  }
+  std::unordered_map<std::string, std::size_t> BlockUnitSizeStatistics() const override {
+    return proxy_->BlockUnitSizeStatistics();
+  }
   std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>> CommonMemBlocksInfoStatistics()
     const override {
-    return {};
+    return proxy_->CommonMemBlocksInfoStatistics();
   }
   std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>> PersistentMemBlocksInfoStatistics()
     const override {
-    return {};
+    return proxy_->PersistentMemBlocksInfoStatistics();
   }
-  void ResetMaxMemReserved() override {}
-  void ResetMaxMemAllocated() override {}
+  void ResetMaxMemReserved() override { proxy_->ResetMaxMemReserved(); }
+  void ResetMaxMemAllocated() override { proxy_->ResetMaxMemAllocated(); }
+
+ protected:
+  AbstractDynamicMemPool *proxy_;
 };
 }  // namespace device
 }  // namespace mindspore
