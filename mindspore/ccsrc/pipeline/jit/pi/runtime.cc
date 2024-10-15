@@ -519,13 +519,6 @@ static void GraphCapture(JitCompileResults *jcr) {
     }
   }
 
-  if (conf.GetBoolConfig(GraphJitConfig::kPrintAfterAll)) {
-    if (conf.GetBoolConfig(GraphJitConfig::kTraceFlag)) {
-      const auto &debug_str = analyzer->GetCaptureInfo().ToString();
-      PY_PRINT_F("*** Dump One Stage ByteCode Collection After CodeGen *** \n%s", debug_str.c_str());
-    }
-  }
-
   py::object new_code = MakeCodeFromCodeGen(g, analyzer, jcr->origin_frame().Globals().ptr());
   if (new_code.ptr() != nullptr) {
     jcr->code()->SetPythonCode(new_code);

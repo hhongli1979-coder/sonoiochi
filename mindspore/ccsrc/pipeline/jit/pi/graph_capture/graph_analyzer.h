@@ -148,7 +148,7 @@ class GraphAnalyzer {
 class MindGraphAnalyzer : public GraphAnalyzer {
  public:
   explicit MindGraphAnalyzer(const GraphBuilderPtr &g)
-      : GraphAnalyzer(g->GetGraph()), graph_builder_(g), maybe_update_nodes_(), has_sub_graph_(false), graphs_list_() {}
+      : GraphAnalyzer(g->GetGraph()), graph_builder_(g), maybe_update_nodes_(), graphs_list_() {}
   void Analyze() override;
 
  protected:
@@ -174,7 +174,6 @@ class MindGraphAnalyzer : public GraphAnalyzer {
 
   GraphBuilderPtr graph_builder_ = nullptr;
   std::map<ValueNode *, std::vector<ValueNode *>> maybe_update_nodes_;
-  bool has_sub_graph_{false};
   std::list<Graph *> graphs_list_;
 };
 }  // namespace pijit
