@@ -65,7 +65,7 @@ from mindspore.ops._utils.utils import ms_arrange
 
 from mindspore.ops.auto_generate import cat, range, scatter_nd, deepcopy, masked_fill, diagonal, expand_dims, \
     flip, transpose, t_ext, triu, unsorted_segment_sum, diag, gather, gather_d, gather_nd, reshape, masked_select, \
-    broadcast_to, strided_slice, ones, zeros, max_, min_, select, zero_, type_as
+    broadcast_to, strided_slice, ones, zeros, max_, min_, select, zero_, type_as, inplace_reszie
 from mindspore.ops.auto_generate import tensor_scatter_elements as tensor_scatter_elements_ext
 from mindspore.ops.auto_generate.gen_ops_prim import scatter_add_ext_op, gather_d_op
 from mindspore.ops.operations.manually_defined import tile, rank, scalar_cast
@@ -4783,7 +4783,7 @@ def _split_int(x, split_size_or_sections, axis):
         start2 = _tuple_setitem(start1, axis, length1)
         size2 = _tuple_setitem(arr_shape, axis, length2)
         res = _get_cache_prim(P.Split)(axis, num_sections)(tensor_slice(x, start1, size1)) + \
-            _get_cache_prim(P.Split)(axis, 1)(tensor_slice(x, start2, size2))
+              _get_cache_prim(P.Split)(axis, 1)(tensor_slice(x, start2, size2))
     return res
 
 
@@ -5161,15 +5161,15 @@ def _tensor_split_sub_int(x, indices_or_sections, axis):
         num_long_tensor = length_along_dim % indices_or_sections
         num_short_tensor = indices_or_sections - num_long_tensor
         length1 = num_long_tensor * \
-            (length_along_dim // indices_or_sections + 1)
+                  (length_along_dim // indices_or_sections + 1)
         length2 = length_along_dim - length1
         start1 = _list_comprehensions(rank_(x), 0, True)
         size1 = _tuple_setitem(arr_shape, axis, length1)
         start2 = _tuple_setitem(start1, axis, length1)
         size2 = _tuple_setitem(arr_shape, axis, length2)
         res = _get_cache_prim(P.Split)(axis, num_long_tensor)(tensor_slice(x, start1, size1)) + \
-            _get_cache_prim(P.Split)(axis, num_short_tensor)(
-                tensor_slice(x, start2, size2))
+              _get_cache_prim(P.Split)(axis, num_short_tensor)(
+                  tensor_slice(x, start2, size2))
     return res
 
 
@@ -5679,6 +5679,7 @@ def narrow(input, axis, start, length):
     sizes = list(input.shape)
     sizes[axis] = length
     return tensor_slice(input, begins, sizes)
+
 
 def topk(input, k, dim=None, largest=True, sorted=True):
     r"""
@@ -6522,10 +6523,10 @@ def swapaxes(input, axis0, axis1):
     perm = ops.make_range(0, input.ndim)
     if axis1 + 1 < input.ndim:
         new_perm = perm[0:axis0] + perm[axis1:axis1 + 1] + \
-            perm[axis0 + 1:axis1] + perm[axis0:axis0 + 1] + perm[axis1 + 1:]
+                   perm[axis0 + 1:axis1] + perm[axis0:axis0 + 1] + perm[axis1 + 1:]
     else:
         new_perm = perm[0:axis0] + perm[axis1:axis1 + 1] + \
-            perm[axis0 + 1:axis1] + perm[axis0:axis0 + 1]
+                   perm[axis0 + 1:axis1] + perm[axis0:axis0 + 1]
 
     return transpose_(input, new_perm)
 
@@ -7018,6 +7019,7 @@ def one_hot_ext(tensor, num_classes):
     off_value = Tensor(0, dtype=tensor.dtype)
     return one_hot_ext_impl(tensor, num_classes, on_value, off_value, -1)
 
+
 def from_numpy(obj):
     r"""
     Convert numpy array to Tensor.
@@ -7039,6 +7041,7 @@ def from_numpy(obj):
         [1 2]
     """
     return Tensor.from_numpy(obj)
+
 
 __all__ = [
     'unique',
@@ -7181,5 +7184,6 @@ __all__ = [
     'deepcopy',
     'flip',
     'type_as',
+    'inplace_reszie',
 ]
 __all__.sort()

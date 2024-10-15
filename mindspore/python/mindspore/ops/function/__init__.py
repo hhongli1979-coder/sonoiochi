@@ -169,6 +169,7 @@ from .array_func import (
     deepcopy,
     arange_ext,
     type_as,
+    inplace_reszie,
 )
 from .parameter_func import (
     assign,
