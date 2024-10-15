@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -162,6 +162,12 @@ void CSE::DoReplace(const FuncGraphManagerPtr &manager) {
     }
     if (HasHiddenSideEffect(main) || main_input_cannot_replace) {
       (void)cannot_replace_nodes.insert(main);
+      continue;
+    }
+    // Some Tensor may used by inpalce node, some Tensor may used by no-inplace node.
+    auto node_abs = node->abstract();
+    auto main_abs = main->abstract();
+    if (node_abs != main_abs) {
       continue;
     }
     // We don't merge primitive cnodes with random effect.

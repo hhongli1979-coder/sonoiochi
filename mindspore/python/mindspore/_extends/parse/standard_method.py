@@ -41,6 +41,8 @@ from ...ops.composite.multitype_ops import _constexpr_utils as const_utils
 from ...ops.composite.multitype_ops import _compile_utils as compile_utils
 from ...ops.operations.math_ops import Median
 from ...ops.operations._inner_ops import Format
+from ...ops.operations.tensor_inplace_ops import AssignAdd as Add_
+from ...ops.operations.tensor_inplace_ops import AssignSub as Sub_
 from ...ops.operations import _csr_ops
 from ...ops.operations import _map_tensor_ops
 from ...ops.operations._sequence_ops import TensorToScalar
@@ -4462,14 +4464,25 @@ def outer(input, vec2):
     """
     return F.outer(input, vec2)
 
+
 def sigmoid(input):
     r"""
     For details, please refer to :func:`mindspore.ops.sigmoid`.
     """
     return F.sigmoid(input)
 
+
 def _getitem(data, index):
     return multitype_ops.getitem(data, index)
 
+
 def _setitem(data, index, value):
     return multitype_ops.setitem(data, index, value)
+
+
+def add_(input, other):
+    return Add_()(input, other)
+
+
+def sub_(input, other):
+    return Sub_()(input, other)

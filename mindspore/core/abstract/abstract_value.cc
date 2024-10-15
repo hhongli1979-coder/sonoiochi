@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2023 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -2078,7 +2078,7 @@ std::size_t AbstractJTagged::hash() const { return hash_combine(tid(), element_-
 
 AbstractRefTensor::AbstractRefTensor(const AbstractTensorPtr &ref_value, const ValuePtr &ref_key_value)
     : AbstractTensor(*ref_value), ref_key_value_(ref_key_value) {
-  set_type(std::make_shared<RefType>());
+  set_type(std::make_shared<RefType>(ref_key_value));
   set_is_adapter(ref_value->is_adapter());
   MS_EXCEPTION_IF_NULL(ref_key_value);
   if (ref_key_value != kValueAny && !ref_key_value->isa<RefKey>()) {
@@ -2090,7 +2090,9 @@ TypePtr AbstractRefTensor::BuildType() const {
   auto type = AbstractTensor::BuildType();
   auto subtype = dyn_cast_ptr<TensorType>(type);
   MS_EXCEPTION_IF_NULL(subtype);
-  return std::make_shared<RefType>(subtype);
+  auto type_res = std::make_shared<RefType>(subtype);
+  type_res->set_ref_key_value(ref_key_value());
+  return type_res;
 }
 
 bool AbstractRefTensor::operator==(const AbstractBase &other) const {
@@ -2239,6 +2241,8 @@ AbstractBasePtr AbstractRefTensor::CloneAsTensor() const { return AbstractTensor
 AbstractTensorPtr AbstractRefTensor::ref() { return shared_from_base<AbstractTensor>(); }
 
 ValuePtr AbstractRefTensor::ref_key_value() const { return ref_key_value_; }
+
+void AbstractRefTensor::set_ref_key_value(const ValuePtr &ref_key_value) { ref_key_value_ = ref_key_value; }
 
 AbstractSparseTensor::AbstractSparseTensor(AbstractBasePtrList &&elements,
                                            const std::shared_ptr<AnfNodeWeakPtrList> &tuple_nodes)

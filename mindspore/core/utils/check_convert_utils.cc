@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -848,7 +848,13 @@ TypePtr CheckAndConvertUtils::CheckMathBinaryOpTensorType(const std::map<std::st
                             << TypeIdToString(type_ids[0]) << "] and Tensor[" << TypeIdToString(type_ids[1]) << "]";
   }
   (void)CheckTensorSubClass(types.begin()->first, types.begin()->second, check_list, prim_name);
-  return types.begin()->second;
+  auto type_res = types.begin()->second;
+  if (type_res->isa<RefType>()) {
+    auto tensor_type = type_res->cast<TensorTypePtr>();
+    auto real_type = tensor_type->element();
+    return std::make_shared<TensorType>(real_type);
+  }
+  return type_res;
 }
 
 ShapeVector CheckAndConvertUtils::CheckTensorShapeSame(const std::map<std::string, BaseShapePtr> &shapes,

@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -71,12 +71,11 @@ abstract::ShapePtr AssignSubInferShape(const PrimitivePtr &primitive, const std:
 }
 
 TypePtr AssignSubInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  std::map<std::string, TypePtr> types;
-  (void)types.emplace("val", input_args[0]->GetType());
-  (void)types.emplace("value", input_args[1]->GetType());
-  // check_scalar_or_tensor_types_same
-  return CheckAndConvertUtils::CheckTensorTypeSame(types, common_valid_types, "AssignSub");
+  auto variable_type_ptr = input_args[kIndex0]->GetType();
+  auto res = variable_type_ptr->Clone();
+  auto subtype = dyn_cast_ptr<TensorType>(res);
+  MS_EXCEPTION_IF_NULL(subtype);
+  return std::make_shared<RefType>(subtype);
 }
 }  // namespace
 
