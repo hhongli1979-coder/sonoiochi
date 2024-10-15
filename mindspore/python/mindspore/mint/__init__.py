@@ -207,7 +207,7 @@ from mindspore.ops.auto_generate import index_select_ext as index_select
 # 82
 from mindspore.ops.auto_generate import cummin_ext as cummin
 # 83
-from mindspore.ops.function.array_func import narrow_ext as narrow
+from mindspore.ops.auto_generate import narrow
 # 84
 
 # 85
@@ -336,7 +336,6 @@ from mindspore.ops.function.math_func import remainder_ext as remainder
 from mindspore.ops.function.array_func import scatter_add_ext as scatter_add
 # 289
 from mindspore.ops.auto_generate import sign
-
 from mindspore.ops.auto_generate import select_ext as select
 
 # 301

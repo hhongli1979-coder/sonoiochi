@@ -29,5 +29,5 @@ std::make_shared<runtime::PyBoostDeviceTask>(
   }
 )
 );
-op->CreateOutputSimpleInfoForView();
+op->CreateOutputSimpleInfo();
 return ${return_values};

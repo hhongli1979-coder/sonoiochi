@@ -271,7 +271,7 @@ abstract::AbstractBasePtr Tensor::ToAbstract() {
   return abs_tensor;
 }
 
-void Tensor::data_sync(bool need_wait) const { BaseTensor::data_sync(need_wait); }
+void Tensor::data_sync(bool need_wait) { BaseTensor::data_sync(need_wait); }
 
 void Tensor::ExecuteUpdateValueCallback() const {
   if (update_value_callback_ != nullptr) {

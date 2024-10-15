@@ -316,7 +316,9 @@ def _tensor_setitem_by_tensor_with_number(data, index, value):
     Outputs:
         Tensor, element type and shape is same as data.
     """
-    return compile_utils.tensor_setitem_by_tensor_with_number(data, index, value)
+    # return compile_utils.tensor_setitem_by_tensor_with_number(data, index, value)
+    return compile_utils._tensor_setitem_refactor(data, index, value)
+
 
 
 @setitem.register("Tensor", "Tuple", "Number")
@@ -337,7 +339,9 @@ def _tensor_setitem_by_tuple_with_number(data, tuple_index, value):
     Outputs:
         Tensor, element type and shape is same as data.
     """
-    return compile_utils.tensor_setitem_by_tuple_with_number(data, tuple_index, value)
+    # return compile_utils.tensor_setitem_by_tuple_with_number(data, tuple_index, value)
+    return compile_utils._tensor_setitem_refactor(data, tuple_index, value)
+
 
 
 @setitem.register("Tensor", "Tuple", "Tensor")
@@ -358,7 +362,8 @@ def _tensor_setitem_by_tuple_with_tensor(data, tuple_index, value):
     Outputs:
         Tensor, element type and shape is same as data.
     """
-    return compile_utils.tensor_setitem_by_tuple_with_tensor(data, tuple_index, value)
+    # return compile_utils.tensor_setitem_by_tuple_with_tensor(data, tuple_index, value)
+    return compile_utils._tensor_setitem_refactor(data, tuple_index, value)
 
 
 @setitem.register("Tensor", "Tuple", "Tuple")
@@ -380,7 +385,9 @@ def _tensor_setitem_by_tuple_with_tuple(data, tuple_index, value):
     Outputs:
         Tensor, element type and shape is same as data.
     """
-    return compile_utils.tensor_setitem_by_tuple_with_sequence(data, tuple_index, value)
+    # return compile_utils.tensor_setitem_by_tuple_with_sequence(data, tuple_index, value)
+    return compile_utils._tensor_setitem_refactor(data, tuple_index, value)
+
 
 
 @setitem.register("Tensor", "Tuple", "List")
@@ -402,7 +409,9 @@ def _tensor_setitem_by_tuple_with_list(data, tuple_index, value):
     Outputs:
         Tensor, element type and shape is same as data.
     """
-    return compile_utils.tensor_setitem_by_tuple_with_sequence(data, tuple_index, value)
+    # return compile_utils.tensor_setitem_by_tuple_with_sequence(data, tuple_index, value)
+    return compile_utils._tensor_setitem_refactor(data, tuple_index, value)
+
 
 
 @setitem.register("Tensor", "Tensor", "Tuple")
@@ -418,7 +427,9 @@ def _tensor_setitem_by_tensor_with_tuple(data, index, value):
     Outputs:
         Tensor, element type and shape is same as data.
     """
-    return compile_utils.tensor_setitem_by_tensor_with_sequence(data, index, value)
+    # return compile_utils.tensor_setitem_by_tensor_with_sequence(data, index, value)
+    return compile_utils._tensor_setitem_refactor(data, index, value)
+
 
 
 @setitem.register("Tensor", "Tensor", "List")
@@ -434,7 +445,9 @@ def _tensor_setitem_by_tensor_with_list(data, index, value):
     Outputs:
         Tensor, element type and shape is same as data.
     """
-    return compile_utils.tensor_setitem_by_tensor_with_sequence(data, index, value)
+    # return compile_utils.tensor_setitem_by_tensor_with_sequence(data, index, value)
+    return compile_utils._tensor_setitem_refactor(data, index, value)
+
 
 
 @setitem.register("Tensor", "Slice", "Tensor")
@@ -456,7 +469,9 @@ def _tensor_setitem_by_slice_with_tensor(data, input_slice, value):
     Outputs:
         Tensor, element type and shape is same as data.
     """
-    return compile_utils.tensor_setitem_by_slice(data, input_slice, value)
+    # return compile_utils.tensor_setitem_by_slice(data, input_slice, value)
+    return compile_utils._tensor_setitem_refactor(data, input_slice, value)
+
 
 
 @setitem.register("Tensor", "Slice", "Number")
@@ -478,7 +493,9 @@ def _tensor_setitem_by_slice_with_number(data, input_slice, value):
     Outputs:
         Tensor, element type and shape is same as data.
     """
-    return compile_utils.tensor_setitem_by_slice(data, input_slice, value)
+    # return compile_utils.tensor_setitem_by_slice(data, input_slice, value)
+    return compile_utils._tensor_setitem_refactor(data, input_slice, value)
+
 
 
 @setitem.register("Tensor", "Slice", "List")
@@ -500,7 +517,8 @@ def _tensor_setitem_by_slice_with_list(data, input_slice, value):
     Outputs:
         Tensor, element type and shape is same as data.
     """
-    return compile_utils.tensor_setitem_by_slice(data, input_slice, value)
+    # return compile_utils.tensor_setitem_by_slice(data, input_slice, value)
+    return compile_utils._tensor_setitem_refactor(data, input_slice, value)
 
 
 @setitem.register("Tensor", "Slice", "Tuple")
@@ -522,7 +540,9 @@ def _tensor_setitem_by_slice_with_tuple(data, input_slice, value):
     Outputs:
         Tensor, element type and shape is same as data.
     """
-    return compile_utils.tensor_setitem_by_slice(data, input_slice, value)
+    # return compile_utils.tensor_setitem_by_slice(data, input_slice, value)
+    return compile_utils._tensor_setitem_refactor(data, input_slice, value)
+
 
 
 @setitem.register("Tensor", "Number", "Number")
@@ -544,8 +564,10 @@ def _tensor_setitem_by_number_with_number(data, index, value):
         Tensor, element type and shape is same as data.
     """
     if isinstance(index, bool):
-        return compile_utils.tensor_setitem_by_bool(data, index, value)
-    return compile_utils.tensor_setitem_by_number_with_number(data, index, value)
+        # return compile_utils.tensor_setitem_by_bool(data, index, value)
+        return compile_utils._tensor_setitem_refactor(data, index, value)
+    # return compile_utils.tensor_setitem_by_number_with_number(data, index, value)
+    return compile_utils._tensor_setitem_refactor(data, index, value)
 
 
 @setitem.register("Tensor", "Number", "Tensor")
@@ -567,8 +589,10 @@ def _tensor_setitem_by_number_with_tensor(data, index, value):
         Tensor, element type and shape is same as data.
     """
     if isinstance(index, bool):
-        return compile_utils.tensor_setitem_by_bool(data, index, value)
-    return compile_utils.tensor_setitem_by_number_with_tensor(data, index, value)
+        # return compile_utils.tensor_setitem_by_bool(data, index, value)
+        return compile_utils._tensor_setitem_refactor(data, index, value)
+    # return compile_utils.tensor_setitem_by_number_with_tensor(data, index, value)
+    return compile_utils._tensor_setitem_refactor(data, index, value)
 
 
 @setitem.register("Tensor", "Number", "Tuple")
@@ -590,8 +614,10 @@ def _tensor_setitem_by_number_with_tuple(data, index, value):
         Tensor, element type and shape is same as data.
     """
     if isinstance(index, bool):
-        return compile_utils.tensor_setitem_by_bool(data, index, value)
-    return compile_utils.tensor_setitem_by_number_with_sequence(data, index, value)
+        # return compile_utils.tensor_setitem_by_bool(data, index, value)
+        return compile_utils._tensor_setitem_refactor(data, index, value)
+    # return compile_utils.tensor_setitem_by_number_with_sequence(data, index, value)
+    return compile_utils._tensor_setitem_refactor(data, index, value)
 
 
 @setitem.register("Tensor", "Number", "List")
@@ -613,8 +639,11 @@ def _tensor_setitem_by_number_with_list(data, index, value):
         Tensor, element type and shape is same as data.
     """
     if isinstance(index, bool):
-        return compile_utils.tensor_setitem_by_bool(data, index, value)
-    return compile_utils.tensor_setitem_by_number_with_sequence(data, index, value)
+        # return compile_utils.tensor_setitem_by_bool(data, index, value)
+        return compile_utils._tensor_setitem_refactor(data, index, value)
+    # return compile_utils.tensor_setitem_by_number_with_sequence(data, index, value)
+    return compile_utils._tensor_setitem_refactor(data, index, value)
+
 
 
 @setitem.register("Tensor", "Ellipsis", "Number")
@@ -634,7 +663,9 @@ def _tensor_setitem_by_ellipsis_with_number(data, index, value):
     Outputs:
         Tensor, element type and shape is same as data.
     """
-    return compile_utils.tensor_setitem_by_ellipsis_with_number(data, value)
+    # return compile_utils.tensor_setitem_by_ellipsis_with_number(data, value)
+    return compile_utils._tensor_setitem_refactor(data, index, value)
+
 
 
 @setitem.register("Tensor", "Ellipsis", "Tensor")
@@ -654,7 +685,8 @@ def _tensor_setitem_by_ellipsis_with_tensor(data, index, value):
     Outputs:
         Tensor, element type and shape is same as data.
     """
-    return compile_utils.tensor_setitem_by_ellipsis_with_tensor(data, value)
+    # return compile_utils.tensor_setitem_by_ellipsis_with_tensor(data, value)
+    return compile_utils._tensor_setitem_refactor(data, index, value)
 
 
 @setitem.register("Tensor", "Ellipsis", "List")
@@ -674,7 +706,8 @@ def _tensor_setitem_by_ellipsis_with_list(data, index, value):
     Outputs:
         Tensor, element type and shape is same as data.
     """
-    return compile_utils.tensor_setitem_by_ellipsis_with_sequence(data, value)
+    # return compile_utils.tensor_setitem_by_ellipsis_with_sequence(data, value)
+    return compile_utils._tensor_setitem_refactor(data, index, value)
 
 
 @setitem.register("Tensor", "Ellipsis", "Tuple")
@@ -694,7 +727,8 @@ def _tensor_setitem_by_ellipsis_with_tuple(data, index, value):
     Outputs:
         Tensor, element type and shape is same as data.
     """
-    return compile_utils.tensor_setitem_by_ellipsis_with_sequence(data, value)
+    # return compile_utils.tensor_setitem_by_ellipsis_with_sequence(data, value)
+    return compile_utils._tensor_setitem_refactor(data, index, value)
 
 
 @setitem.register("Tensor", "None", "Number")
@@ -714,7 +748,8 @@ def _tensor_setitem_by_none_with_number(data, index, value):
     Outputs:
         Tensor, element type and shape is same as data.
     """
-    return compile_utils.tensor_setitem_by_ellipsis_with_number(data, value)
+    # return compile_utils.tensor_setitem_by_ellipsis_with_number(data, value)
+    return compile_utils._tensor_setitem_refactor(data, index, value)
 
 
 @setitem.register("Tensor", "None", "Tensor")
@@ -734,7 +769,8 @@ def _tensor_setitem_by_none_with_tensor(data, index, value):
     Outputs:
         Tensor, element type and shape is same as data.
     """
-    return compile_utils.tensor_setitem_by_ellipsis_with_tensor(data, value)
+    # return compile_utils.tensor_setitem_by_ellipsis_with_tensor(data, value)
+    return compile_utils._tensor_setitem_refactor(data, index, value)
 
 
 @setitem.register("Tensor", "None", "List")
@@ -754,7 +790,8 @@ def _tensor_setitem_by_none_with_list(data, index, value):
     Outputs:
         Tensor, element type and shape is same as data.
     """
-    return compile_utils.tensor_setitem_by_ellipsis_with_sequence(data, value)
+    # return compile_utils.tensor_setitem_by_ellipsis_with_sequence(data, value)
+    return compile_utils._tensor_setitem_refactor(data, index, value)
 
 
 @setitem.register("Tensor", "None", "Tuple")
@@ -774,7 +811,8 @@ def _tensor_setitem_by_none_with_tuple(data, index, value):
     Outputs:
         Tensor, element type and shape is same as data.
     """
-    return compile_utils.tensor_setitem_by_ellipsis_with_sequence(data, value)
+    # return compile_utils.tensor_setitem_by_ellipsis_with_sequence(data, value)
+    return compile_utils._tensor_setitem_refactor(data, index, value)
 
 
 @setitem.register("Tensor", "List", "Number")
@@ -795,7 +833,8 @@ def _tensor_setitem_by_list_with_number(data, index, value):
         Tensor, element type and shape is same as data.
     """
     value = F.cast(value, F.dtype(data))
-    return compile_utils.tensor_setitem_by_list(data, index, value)
+    # return compile_utils.tensor_setitem_by_list(data, index, value)
+    return compile_utils._tensor_setitem_refactor(data, index, value)
 
 
 @setitem.register("Tensor", "List", "Tensor")
@@ -815,7 +854,8 @@ def _tensor_setitem_by_list_with_tensor(data, index, value):
     Outputs:
         Tensor, element type and shape is same as data.
     """
-    return compile_utils.tensor_setitem_by_list(data, index, value)
+    # return compile_utils.tensor_setitem_by_list(data, index, value)
+    return compile_utils._tensor_setitem_refactor(data, index, value)
 
 
 @setitem.register("Tensor", "List", "Tuple")
@@ -836,7 +876,8 @@ def _tensor_setitem_by_list_with_tuple(data, index, value):
         Tensor, element type and shape is same as data.
     """
     value = compile_utils.sequence_to_tensor(value, F.dtype(data))
-    return compile_utils.tensor_setitem_by_list(data, index, value)
+    # return compile_utils.tensor_setitem_by_list(data, index, value)
+    return compile_utils._tensor_setitem_refactor(data, index, value)
 
 
 @setitem.register("Tensor", "List", "List")
@@ -857,7 +898,8 @@ def _tensor_setitem_by_list_with_list(data, index, value):
         Tensor, element type and shape is same as data.
     """
     value = compile_utils.sequence_to_tensor(value, F.dtype(data))
-    return compile_utils.tensor_setitem_by_list(data, index, value)
+    # return compile_utils.tensor_setitem_by_list(data, index, value)
+    return compile_utils._tensor_setitem_refactor(data, index, value)
 
 
 @setitem.register("MapTensor", "Tensor", "Tensor")

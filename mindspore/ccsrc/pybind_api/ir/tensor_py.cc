@@ -24,7 +24,6 @@
 #include "include/common/utils/python_adapter.h"
 #include "mindspore/ccsrc/include/backend/distributed/embedding_cache/embedding_cache_utils.h"
 #include "pybind_api/ir/tensor_index_py.h"
-#include "pybind_api/ir/hook_py.h"
 #include "include/common/profiler.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "runtime/pynative/op_executor.h"
@@ -32,6 +31,12 @@
 #include "include/backend/mbuf_device_address.h"
 
 namespace mindspore {
+namespace pynative::autograd {
+struct RegisterHook {
+  uint64_t static RegisterTensorBackwardHook(const tensor::Tensor &tensor, const py::function &hook);
+  static void RemoveTensorBackwardHook(uint64_t id);
+};
+}  // namespace pynative::autograd
 namespace tensor {
 namespace {
 struct TensorToNumpyRegister {
@@ -476,7 +481,7 @@ void MemCopyFromCacheToHost(void *hashmap_addr, void *host_addr, void *cache_add
 
 void TensorPy::FlushFromCache(const Tensor &tensor) {
   py::gil_scoped_release gil_release;
-  tensor.data_sync();
+  const_cast<Tensor &>(tensor).data_sync();
 
   if (tensor.cache_enable()) {
     MS_LOG(INFO) << tensor.ToString() << " is cache enable.";
@@ -514,7 +519,7 @@ py::bytes TensorPy::GetBytes(const Tensor &tensor) {
     const_cast<Tensor &>(tensor).set_copy_done_flag(false);
     return py::bytes(static_cast<const char *>(tensor.data_c()), tensor.Size());
   }
-  tensor.data_sync();
+  const_cast<Tensor &>(tensor).data_sync();
   return py::bytes(static_cast<const char *>(tensor.data_c()), tensor.Size());
 }
 
@@ -567,6 +572,9 @@ TensorPtr TensorPy::ConvertBytesToTensor(const py::bytes &bytes_obj, const py::t
 
 py::array TensorPy::SyncAsNumpy(const Tensor &tensor) {
   runtime::ProfilerStageRecorder recorder(runtime::ProfilerStage::kAsnumpy);
+  // Asnumpy should be a read-only operation and should not modify the original Tensor.
+  runtime::Pipeline::Get().WaitAll();
+  Tensor tensor_for_copy(tensor);
   {
     py::gil_scoped_release gil_release;
 
@@ -579,21 +587,23 @@ py::array TensorPy::SyncAsNumpy(const Tensor &tensor) {
                               << numpy_version << ", please upgrade numpy version.";
     }
 
-    if (tensor.get_copy_done_flag()) {
-      const_cast<Tensor &>(tensor).set_copy_done_flag(false);
-      if (tensor.need_release_device_mem()) {
-        const_cast<Tensor &>(tensor).set_device_address(nullptr);
-      }
-      return AsNumpy(tensor);
+    // To be deleted
+    if (!tensor.get_copy_done_flag()) {
+      tensor_for_copy.data_sync();
     }
-    tensor.data_sync();
+<<<<<<< HEAD
+    const_cast<Tensor &>(tensor).data_sync();
+=======
+    const_cast<Tensor &>(tensor).set_copy_done_flag(false);
+>>>>>>> 4ff23b1e491 (Asnumpy should not modify origin Tensor)
 
+    // To be deleted
     // Release device address of graph output tensor.
     if (tensor.need_release_device_mem()) {
       const_cast<Tensor &>(tensor).set_device_address(nullptr);
     }
   }
-  return AsNumpy(tensor);
+  return AsNumpy(tensor_for_copy);
 }
 
 py::array TensorPy::AsNumpy(const Tensor &tensor) {
@@ -617,7 +627,7 @@ py::array TensorPy::AsNumpy(const Tensor &tensor) {
 
 void TensorPy::Offload(const Tensor &tensor) {
   py::gil_scoped_release gil_release;
-  tensor.data_sync();
+  const_cast<Tensor &>(tensor).data_sync();
 
   // Release device address of graph output tensor.
   const_cast<Tensor &>(tensor).set_device_address(nullptr);
@@ -1048,8 +1058,8 @@ void RegMetaTensor(const py::module *m) {
     .def("is_contiguous", &Tensor::is_contiguous)
     .def("stride", &Tensor::stride)
     .def("storage_offset", &Tensor::storage_offset)
-    .def("register_hook", &RegisterHook::RegisterTensorBackwardHook)
-    .def("remove_hook", &RegisterHook::RemoveTensorBackwardHook)
+    .def("register_hook", &pynative::autograd::RegisterHook::RegisterTensorBackwardHook)
+    .def("remove_hook", &pynative::autograd::RegisterHook::RemoveTensorBackwardHook)
     .def("__str__", &Tensor::ToString)
     .def("__repr__", &Tensor::ToStringRepr)
     .def("_offload", &TensorPy::Offload)
