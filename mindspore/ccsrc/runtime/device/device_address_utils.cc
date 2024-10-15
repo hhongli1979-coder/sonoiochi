@@ -42,6 +42,7 @@
 #include "include/backend/device_type.h"
 #endif
 #include "runtime/pipeline/pipeline.h"
+#include "runtime/pynative/dvm_kernel.h"
 
 namespace mindspore {
 using tensor::TensorPtr;
@@ -1379,6 +1380,7 @@ device::DeviceAddressPtr DeviceAddressUtils::ConvertContiguousDeviceAddress(
   new_device_address->set_original_ref_count(SIZE_MAX);
   new_device_address->ResetRefCount();
 
+  DvmKernelFlush();
   if (is_sync) {
     // ExecuteKernelTask sync, need to wait until all tasks in queue are complete.
     runtime::Pipeline::Get().WaitForward();

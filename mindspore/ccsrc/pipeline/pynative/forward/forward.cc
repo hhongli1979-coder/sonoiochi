@@ -39,6 +39,7 @@ using mindspore::profiler::ProfilerManager;
 #include "frontend/operator/ops_front_infer_function.h"
 #include "runtime/pipeline/pipeline.h"
 #include "runtime/device/device_address_utils.h"
+#include "runtime/pynative/dvm_kernel.h"
 
 namespace mindspore {
 namespace pynative {
@@ -351,14 +352,20 @@ void ForwardExecutor::Init() {
   MS_LOG(DEBUG) << "Init ForwardExecutor";
   compile::SetMindRTEnable();
   python_adapter::set_python_env_flag(true);
-  tensor::Tensor::RegisterLazyCallback([]() { runtime::Pipeline::Get().WaitAll(); });
+  tensor::Tensor::RegisterLazyCallback([]() {
+    DvmKernelFlush();
+    runtime::Pipeline::Get().WaitAll();
+  });
   runtime::OpExecutor::GetInstance().RegisterCallbackForMemoryPool();
   op_backend_ = std::make_unique<compile::OpBackend>();
 }
 
 void ForwardExecutor::RefreshForwardCallback() {
 #if defined(_WIN32) || defined(_WIN64)
-  tensor::Tensor::RegisterLazyCallback([]() { runtime::Pipeline::Get().WaitAll(); });
+  tensor::Tensor::RegisterLazyCallback([]() {
+    DvmKernelFlush();
+    runtime::Pipeline::Get().WaitAll();
+  });
 #endif
   // ForwardCallback has been set in ForwardExecutor::Init, no need to refresh anymore.
 }
