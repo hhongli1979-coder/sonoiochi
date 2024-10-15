@@ -143,13 +143,38 @@ void PlantTupleParam(const FuncGraphPtr &bprop_graph, const abstract::AbstractSe
   MS_EXCEPTION_IF_NULL(abs_seq);
   for (size_t i = 0; i < abs_seq->size(); ++i) {
     if (abs_seq->elements()[i]->isa<abstract::AbstractSequence>()) {
-      PlantTupleParam(bprop_graph, abs_seq->elements()[i]->cast<abstract::AbstractSequencePtr>(), make_tuple,
-                      new_param);
+      auto is_tuple = abs_seq->elements()[i]->isa<abstract::AbstractTuple>();
+      AnfNodePtrList cur_make_tuple_inputs;
+      if (is_tuple) {
+        (void)cur_make_tuple_inputs.emplace_back(NewValueNode(prim::kPrimMakeTuple));
+      } else {
+        (void)cur_make_tuple_inputs.emplace_back(NewValueNode(prim::kPrimMakeList));
+      }
+      PlantTupleParam(bprop_graph, abs_seq->elements()[i]->cast<abstract::AbstractSequencePtr>(),
+                      &cur_make_tuple_inputs, new_param);
+      auto cur_make_tuple_node = bprop_graph->NewCNode(cur_make_tuple_inputs);
+      AbstractBasePtrList cur_abstract_elements;
+      (void)std::transform(cur_make_tuple_inputs.begin() + 1, cur_make_tuple_inputs.end(),
+                           std::back_inserter(cur_abstract_elements), [](const auto &e) { return e->abstract(); });
+      AbstractBasePtr cur_abstract;
+      if (is_tuple) {
+        cur_abstract = std::make_shared<abstract::AbstractTuple>(cur_abstract_elements);
+      } else {
+        cur_abstract = std::make_shared<abstract::AbstractList>(cur_abstract_elements);
+      }
+      cur_make_tuple_node->set_abstract(cur_abstract);
+      (void)make_tuple->emplace_back(cur_make_tuple_node);
     } else if (abs_seq->elements()[i]->isa<abstract::AbstractTensor>()) {
       auto plant_param = bprop_graph->add_parameter();
       plant_param->set_abstract(abs_seq->elements()[i]);
       (void)make_tuple->emplace_back(plant_param);
       (void)new_param->emplace_back(plant_param);
+    } else {
+      MS_LOG(ERROR) << "current abstract: " << abs_seq->elements()[i]->ToString();
+      auto value = MakeValue(static_cast<int64_t>(0));
+      auto value_node = NewValueNode(value);
+      value_node->set_abstract(value->ToAbstract());
+      (void)make_tuple->emplace_back(value_node);
     }
   }
 }
@@ -984,7 +1009,11 @@ void Common::ProcessTupleParam(const FuncGraphPtr &bprop_graph, size_t position)
   (void)bprop_params.insert(it, new_param.begin(), new_param.end());
   bprop_graph->set_parameters(bprop_params);
   auto make_tuple_param = bprop_graph->NewCNode(make_tuple);
-  make_tuple_param->set_abstract(target_abstract);
+  AbstractBasePtrList cur_abstract_elements;
+  (void)std::transform(make_tuple.begin() + 1, make_tuple.end(),
+                       std::back_inserter(cur_abstract_elements), [](const auto &e) { return e->abstract(); });
+  AbstractBasePtr cur_abstract = std::make_shared<abstract::AbstractTuple>(cur_abstract_elements);
+  make_tuple_param->set_abstract(cur_abstract);
   auto manager = bprop_graph->manager();
   if (manager == nullptr) {
     manager = MakeManager({bprop_graph}, false);
@@ -2234,8 +2263,9 @@ ValuePtr AutoGrad::BuildSpecialValueGrad(const ValuePtr &value, const tensor::Ba
     return std::make_shared<ValueTuple>(v_list);
   }
   if (value->isa<Scalar>()) {
-    auto fake_tensor = std::make_shared<tensor::Tensor>(0, value->type());
-    return BuildSpecialValueGrad(fake_tensor, grad, func_builder, type);
+    return std::make_shared<tensor::Tensor>(0);
+    //auto fake_tensor = std::make_shared<tensor::Tensor>(0, value->type());
+    //return BuildSpecialValueGrad(fake_tensor, grad, func_builder, type);
   }
   if (value->isa<tensor::CSRTensor>()) {
     auto csr_tensor = value->cast<tensor::CSRTensorPtr>();
@@ -2246,8 +2276,9 @@ ValuePtr AutoGrad::BuildSpecialValueGrad(const ValuePtr &value, const tensor::Ba
     return WrapCOOTensor(coo_tensor, BuildSpecialValueGrad(coo_tensor->GetValues(), grad, func_builder, type));
   }
   MS_LOG(INFO) << "For value " << value->ToString() << ", the type is not tensor or scalar";
-  auto fake_tensor = std::make_shared<tensor::Tensor>(0, value->type());
-  return BuildSpecialValueGrad(fake_tensor, grad, func_builder, type);
+  return std::make_shared<tensor::Tensor>(0);
+  //auto fake_tensor = std::make_shared<tensor::Tensor>(0, value->type());
+  //return BuildSpecialValueGrad(fake_tensor, grad, func_builder, type);
 }
 
 AnfNodePtr AutoGrad::BuildSpecialNode(const KernelGraphPtr &tape, const ValuePtr &value,
