@@ -118,6 +118,9 @@ def test_getitem_refactor(mode):
     np_y = np_x[False]
     ms_y = ms_x[Tensor(False)]
     assert np.allclose(np_y, ms_y.asnumpy()), f"y:{np_y} {np_y.shape}, ms_y:{ms_y} {ms_y.shape}"
+    np_y = np_x[0:2]
+    ms_y = ms_x[Tensor(0):Tensor(2)]
+    assert np.allclose(np_y, ms_y.asnumpy()), f"y:{np_y} {np_y.shape}, ms_y:{ms_y} {ms_y.shape}"
     np_y = np_x[[0, 1]]
     ms_y = ms_x[Tensor([0, 1])]
     assert np.allclose(np_y, ms_y.asnumpy()), f"y:{np_y} {np_y.shape}, ms_y:{ms_y} {ms_y.shape}"

@@ -266,9 +266,17 @@ def _do_select(self: Tensor, dim: int, index: int, real_dim: int):
 
 def _do_slice(self: Tensor, dim: int, index: slice, real_dim: int):
     """call slice view operator"""
-    start = index.start if index.start is not None else 0
-    end = index.stop if index.stop is not None else self.shape[dim]
-    step = index.step if index.step is not None else 1
+    def _get_index(index, default):
+        if index is None:
+            return default
+        if isinstance(index, Tensor):
+            return index.__index__()
+        return index
+    step = _get_index(index.step, 1)
+    if step <= 0:
+        raise ValueError("slice step must be positive")
+    start = _get_index(index.start, 0)
+    end = _get_index(index.stop, self.shape[dim])
     if start == 0 and end == self.shape[dim] and step == 1:
         return self
     return slice_ext_op(self, dim, start, end, step)
