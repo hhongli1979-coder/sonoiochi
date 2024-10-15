@@ -1173,7 +1173,25 @@ void MindGraphAnalyzer::CollectCapturedAndInterpret() {
   ops->erase(std::remove_if(ops->begin(), ops->end(), is_remove), ops->end());
 }
 
-void MindGraphAnalyzer::UseDefAnalyze() { (void)AnalyzeRecursive(graph_, true); }
+void MindGraphAnalyzer::UseDefAnalyze() {
+  // assume all values is captured to func_graph
+  auto collect_trace_nodes = [this]() {
+    const auto &nodes = graph_->GetTracedNodes();
+    if (graph_->GetStopTraceBci() == -1) {
+      return nodes;
+    }
+    std::vector<ValueNode *> result;
+    for (const auto &node : nodes) {
+      if (node->bci() >= graph_->GetStopTraceBci()) {
+        break;
+      }
+      result.push_back(node);
+    }
+    return result;
+  };
+  GetCaptureInfo().captured_.operations = collect_trace_nodes();
+  (void)AnalyzeRecursive(graph_, true);
+}
 
 static CallNode *FindBreakAtCall(Graph *graph) {
   const int break_bci = graph->GetStopTraceBci();
@@ -1192,7 +1210,7 @@ static CallNode *FindBreakAtCall(Graph *graph) {
 static bool TryAddSubGraphOutput(CallNode *call_node, Graph *parent_graph, Graph *sub_graph) {
   const FuncGraphBuilderPtr &sub_fg_builder = sub_graph->GetGraphBuilder()->FGBuilder();
   if (sub_fg_builder->graph() == nullptr) {
-    MS_LOG(INFO) << "Failed to build sub-graph";
+    MS_LOG(INFO) << "Failed to build sub-graph: " << sub_graph->ToString();
     return false;
   }
   auto fg_builder = parent_graph->GetGraphBuilder()->FGBuilder();
@@ -1295,11 +1313,34 @@ bool MindGraphAnalyzer::AnalyzeSubGraphAliveLocals(Graph *sub_graph, const std::
   MS_EXCEPTION_IF_NULL(func_graph_builder);
   func_graph_builder->ClearOutputNodes();
 
+  auto &captured = GetCaptureInfo().captured_;
+  auto &values = GetCaptureInfo().interpret_.values;
+  auto &outputs_optimize = GetCaptureInfo().outputs_optimize_;
+  auto &sub_outputs = *sub_graph_outputs;
+
   for (auto node : alive_nodes) {
     if (IsNonLocalValue(node)) {
       MS_LOG(INFO) << "Skip non local value used as graph output: " << node->ToString();
       continue;
     }
+    // This node is defined out of the graph
+    if (std::find(values.begin(), values.end(), node) != values.end()) {
+      continue;
+    }
+    // This node has been added to the subgraph output
+    if (std::find(sub_outputs.begin(), sub_outputs.end(), node) != sub_outputs.end()) {
+      continue;
+    }
+    // This node has been added to the output
+    if (std::find(captured.outputs.begin(), captured.outputs.end(), node) != captured.outputs.end()) {
+      continue;
+    }
+    // This node has been handle
+    auto &handled_nodes = outputs_optimize.operations;
+    if (std::find(handled_nodes.begin(), handled_nodes.end(), node) != handled_nodes.end()) {
+      continue;
+    }
+
     if (func_graph_builder->AddOutput(node->abstract_wrapper(), true)) {
       MS_LOG(INFO) << "Add subgraph output success: " << node->ToString();
       sub_graph_outputs->push_back(node);
@@ -1310,7 +1351,12 @@ bool MindGraphAnalyzer::AnalyzeSubGraphAliveLocals(Graph *sub_graph, const std::
     int new_break_bci = node->bci();
     if (new_break_bci == -1) {
       is_all_nodes_support_output = true;
+      MS_LOG(WARNING) << "Subgraph new break bci is -1 !!!";
       break;
+    }
+    if (new_break_bci == sub_graph->GetStopTraceBci()) {
+      MS_LOG(WARNING) << "Subgraph bci reset error, bci didn't change: " << node->ToString();
+      MS_EXCEPTION_IF_CHECK_FAIL(false, "Subgraph bci reset error!");
     }
     MS_EXCEPTION_IF_NULL(node->GetGraph());
     MS_LOG(INFO) << "Reset subgraph break point: " << new_break_bci;
