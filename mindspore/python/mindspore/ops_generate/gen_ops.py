@@ -33,6 +33,7 @@ from functional_map_cpp_generator import FunctionalMapCppGenerator
 
 from op_proto import OpProto
 from tensor_func_proto import load_func_protos_from_yaml
+from tensor_api_doc_generator import TensorApiDocGenerator
 from tensor_func_reg_cpp_generator import TensorFuncRegCppGenerator
 from gen_pyboost_func import gen_pyboost_code
 
@@ -131,9 +132,14 @@ def generate_arg_handler_files(work_path):
     check_change_and_replace_file(dst_arg_dtype_cast_path, tmp_arg_dtype_cast_path)
 
 
-def gen_tensor_func_code(work_path, func_protos):
+def generate_tensor_docstr(work_path, tensor_doc_yaml_data):
+    generator = TensorApiDocGenerator()
+    generator.generate(work_path, tensor_doc_yaml_data)
+
+
+def gen_tensor_func_code(work_path, func_protos, tensor_doc_yaml_data):
     generator = TensorFuncRegCppGenerator()
-    generator.generate(work_path, func_protos)
+    generator.generate(work_path, func_protos, tensor_doc_yaml_data)
 
 
 def gen_functional_map_code(work_path, func_protos):
@@ -146,8 +152,8 @@ def main():
     work_path = os.path.join(current_path, '../../../../')
 
     # merge ops yaml
-    doc_yaml_path, ops_yaml_path, deprecated_ops_yaml_path, tensor_yaml_path = merge_ops_yaml(work_path)
-
+    ops_yaml_path, deprecated_ops_yaml_path, doc_yaml_path, tensor_yaml_path, tensor_doc_yaml_path \
+        = merge_ops_yaml(work_path)
     # make auto_generate dir
     cc_path = os.path.join(work_path, K.MS_OP_DEF_AUTO_GENERATE_PATH)
     pathlib.Path(cc_path).mkdir(parents=True, exist_ok=True)
@@ -159,6 +165,7 @@ def main():
     ops_yaml_dict = safe_load_yaml(ops_yaml_path)
     doc_yaml_dict = safe_load_yaml(doc_yaml_path)
     deprecated_ops_yaml_dict = safe_load_yaml(deprecated_ops_yaml_path)
+    tensor_doc_yaml_dict = safe_load_yaml(tensor_doc_yaml_path)
     tensor_yaml_dict = safe_load_yaml(tensor_yaml_path)
 
     op_protos = load_op_protos_from_ops_yaml(ops_yaml_dict)
@@ -175,13 +182,24 @@ def main():
     gen_pyboost_code(work_path, op_protos, doc_yaml_dict, func_protos)
     # generate aclnn kernelmod register
     generate_aclnn_reg_file(work_path, op_protos)
+    # generate tensor func docstr definitions
+    generate_tensor_docstr(work_path, tensor_doc_yaml_dict)
     # generate tensor_py func code
-    gen_tensor_func_code(work_path, func_protos)
+    gen_tensor_func_code(work_path, func_protos, tensor_doc_yaml_dict)
     # generate functional map code
     gen_functional_map_code(work_path, func_protos)
 
 
 def load_op_protos_from_ops_yaml(ops_yaml_data):
+    """
+    Converts YAML operator data to OpProto objects.
+
+    Args:
+        ops_yaml_data (dict): YAML data containing operator definitions.
+
+    Returns:
+        List[OpProto]: A list of OpProto objects created from the YAML data.
+    """
     op_protos = []
     for operator_name, operator_data in ops_yaml_data.items():
         op_proto = OpProto.load_from_yaml(operator_name, operator_data)
@@ -214,19 +232,22 @@ def merge_ops_yaml(work_path):
     merge_files(ops_yaml_dir_path, ops_yaml_path, '*op.yaml')
     merge_files_append(infer_ops_yaml_dir_path, ops_yaml_path, '*op.yaml')
 
-    doc_yaml_path = os.path.join(work_path, K.PY_OPS_GEN_PATH, 'ops_doc.yaml')
-    doc_yaml_dir_path = os.path.join(ops_yaml_dir_path, "doc")
-    merge_files(doc_yaml_dir_path, doc_yaml_path, '*doc.yaml')
-
-    tensor_yaml_path = os.path.join(work_path, K.PY_OPS_GEN_PATH, 'tensor_func.yaml')
-    tensor_yaml_dir_path = os.path.join(work_path, K.MS_TENSOR_YAML_PATH)
-    merge_files(tensor_yaml_dir_path, tensor_yaml_path, '*.yaml')
-
     deprecated_ops_yaml_path = os.path.join(work_path, K.PY_OPS_GEN_PATH, 'deprecated_ops.yaml')
     deprecated_ops_yaml_dir_path = os.path.join(work_path, K.MS_OP_DEPRECATED_DEF_YAML_PATH)
     merge_files(deprecated_ops_yaml_dir_path, deprecated_ops_yaml_path, '*_op.yaml')
 
-    return doc_yaml_path, ops_yaml_path, deprecated_ops_yaml_path, tensor_yaml_path
+    doc_yaml_dir_path = os.path.join(ops_yaml_dir_path, "doc")
+    doc_yaml_path = os.path.join(work_path, K.PY_OPS_GEN_PATH, 'ops_doc.yaml')
+    merge_files(doc_yaml_dir_path, doc_yaml_path, '*doc.yaml')
+
+    tensor_yaml_dir_path = os.path.join(work_path, K.MS_TENSOR_YAML_PATH)
+    tensor_yaml_path = os.path.join(work_path, K.PY_OPS_GEN_PATH, 'tensor.yaml')
+    merge_files(tensor_yaml_dir_path, tensor_yaml_path, '*.yaml')
+
+    tensor_doc_yaml_dir_path = os.path.join(work_path, K.MS_TENSOR_DOC_YAML_PATH)
+    tensor_doc_yaml_path = os.path.join(work_path, K.PY_OPS_GEN_PATH, 'tensor_doc.yaml')
+    merge_files(tensor_doc_yaml_dir_path, tensor_doc_yaml_path, '*doc.yaml')
+    return ops_yaml_path, deprecated_ops_yaml_path, doc_yaml_path, tensor_yaml_path, tensor_doc_yaml_path
 
 
 if __name__ == "__main__":
