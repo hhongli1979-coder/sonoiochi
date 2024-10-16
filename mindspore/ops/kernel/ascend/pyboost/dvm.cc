@@ -30,11 +30,12 @@ bool IsFloatDataType(const BaseTensorPtr &x) {
 
 DvmKernelAscend *GetKernel(const DeviceContext *device_context, size_t stream_id) {
   auto k = static_cast<DvmKernelAscend *>(DvmKernelManager::Instance().Get());
-  if (k->SetContextAndStream(device_context, stream_id)) {
+  if (!k->SetContextAndStream(device_context, stream_id)) {
     MS_LOG(WARNING) << "DvmKernelFlush";
     DvmKernelFlush();
     // must switch to a new kernel
     k = static_cast<DvmKernelAscend *>(DvmKernelManager::Instance().Get());
+    (void)k->SetContextAndStream(device_context, stream_id);
   }
   return k;
 }

@@ -54,15 +54,10 @@ class DvmKernelAscend : public DvmKernel {
       // first invocation
       device_context_ = device_context;
       stream_id_ = stream_id;
-      return false;
-    }
-    // other invocations need check if device_context changed or stream_id changed
-    if (device_context_ != device_context || stream_id_ != stream_id) {
-      device_context_ = device_context;
-      stream_id_ = stream_id;
       return true;
     }
-    return false;
+    // other invocations need check if device_context changed or stream_id changed
+    return stream_id_ == stream_id && device_context_ == device_context;
   }
 
   dvm::Kernel kernel_;
