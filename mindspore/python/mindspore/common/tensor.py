@@ -2793,12 +2793,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
         return self.max(axis, keepdims) - self.min(axis, keepdims)
 
-    def minimum(self, other):
-        r"""
-        For details, please refer to :func:`mindspore.ops.minimum`.
-        """
-        return tensor_operator_registry.get('minimum')(self, other)
-
     def init_data(self, slice_index=None, shape=None, opt_shard_group=None):
         """
         Get the tensor format data of this Tensor.

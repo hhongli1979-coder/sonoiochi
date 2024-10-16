@@ -565,6 +565,9 @@ def tensor_mean(x, axis=None, keep_dims=False, dtype=None):
 # 68 min
 
 # 69 minimum
+def tensor_minimum(input, other):
+    return F.minimum(input, other)
+
 
 # 70 mul
 
