@@ -28,7 +28,7 @@
 #include "utils/ms_utils.h"
 #include "utils/ms_context.h"
 #include "include/backend/distributed/constants.h"
-#include "include/common/utils/parallel_context.h"
+#include "utils/parallel_context.h"
 #include "include/common/utils/anfalgo.h"
 #include "mindspore/ops/op_def/ascend_op_name.h"
 #include "mindspore/ops/op_def/framework_op_name.h"

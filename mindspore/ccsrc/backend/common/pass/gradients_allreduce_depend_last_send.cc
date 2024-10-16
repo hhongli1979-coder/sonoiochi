@@ -20,7 +20,7 @@
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "include/common/utils/anfalgo.h"
-#include "include/common/utils/parallel_context.h"
+#include "utils/parallel_context.h"
 
 namespace mindspore {
 namespace opt {

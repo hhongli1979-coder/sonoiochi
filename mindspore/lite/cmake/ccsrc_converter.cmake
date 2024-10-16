@@ -21,7 +21,7 @@ if(MSLITE_ENABLE_CONVERTER)
             ${CCSRC_DIR}/kernel/kernel.cc
             ${CCSRC_DIR}/kernel/kernel_factory.cc
             ${CCSRC_DIR}/kernel/format_utils.cc
-            ${CCSRC_DIR}/utils/convert_utils.cc
+            ${CORE_DIR}/utils/convert_utils.cc
             )
 
     if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
@@ -46,11 +46,11 @@ if(MSLITE_ENABLE_CONVERTER)
                 ${CCSRC_DIR}/runtime/device/kernel_runtime_manager.cc
                 ${CCSRC_DIR}/runtime/hardware/device_context_manager.cc
                 ${CCSRC_DIR}/runtime/device/convert_tensor_utils.cc
-                ${CCSRC_DIR}/utils/comm_manager.cc
                 ${CCSRC_DIR}/backend/common/session/exec_order_builder.cc
                 ${CCSRC_DIR}/backend/common/session/kernel_graph.cc
                 ${CCSRC_DIR}/backend/common/session/anf_runtime_algorithm.cc
                 ${SRC_DIR}/extendrt/utils/tensor_utils.cc
+                ${CORE_DIR}/utils/comm_manager.cc
                 )
     endif()
 
@@ -58,7 +58,7 @@ if(MSLITE_ENABLE_CONVERTER)
         set(CCSRC_SRC ${CCSRC_SRC}
                 ${CCSRC_DIR}/utils/anfalgo.cc
                 ${CCSRC_DIR}/utils/utils.cc
-                ${CCSRC_DIR}/utils/parallel_context.cc
+                ${CORE_DIR}/utils/parallel_context.cc
                 )
     endif()
 

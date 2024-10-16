@@ -18,7 +18,7 @@
 #include <fstream>
 #include "nlohmann/json.hpp"
 #include "utils/log_adapter.h"
-#include "include/common/debug/common.h"
+#include "utils/common.h"
 #include "utils/ms_context.h"
 
 namespace {

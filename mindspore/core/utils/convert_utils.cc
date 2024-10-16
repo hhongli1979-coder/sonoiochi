@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "include/common/utils/convert_utils.h"
+#include "utils/convert_utils.h"
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
@@ -22,8 +22,6 @@
 #include <string>
 #include <utility>
 #include <vector>
-
-#include "include/common/utils/utils.h"
 #include "ir/tensor.h"
 #include "ir/value.h"
 #include "mindspore/ops/op_def/sparse_ops.h"
@@ -480,13 +478,13 @@ ValuePtr GetTensorValue(const tensor::TensorPtr &tensor) {
 
 ValuePtr CreateValueFromTensor(const tensor::TensorPtr &tensor) {
   ValuePtr ret;
-  if (tensor->has_user_data(kTensorValueIsType)) {
-    ret = tensor->user_data<mindspore::Type>(kTensorValueIsType);
+  if (tensor->has_user_data("tensor_value_is_type")) {
+    ret = tensor->user_data<mindspore::Type>("tensor_value_is_type");
     return ret;
   }
 
-  if (tensor->has_user_data(kTensorValueIsEmpty)) {
-    ret = tensor->user_data<mindspore::Value>(kTensorValueIsEmpty);
+  if (tensor->has_user_data("tensor_value_is_empty")) {
+    ret = tensor->user_data<mindspore::Value>("tensor_value_is_empty");
     return ret;
   }
 
@@ -974,6 +972,7 @@ abstract::AbstractBasePtr TransformValueSimpleInfoToAbstract(const ValueSimpleIn
   }
   abstract::AbstractBasePtr out_abs;
   if (value_simple_info.size_ == 1 && !value_simple_info.is_tuple_output_) {
+    constexpr size_t kIndex0 = 0;
     out_abs = std::make_shared<abstract::AbstractTensor>(value_simple_info.dtype_vector_[kIndex0],
                                                          value_simple_info.shape_vector_[kIndex0]);
   } else {

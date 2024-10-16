@@ -24,8 +24,8 @@
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "utils/file_utils.h"
 #include "include/backend/distributed/collective/collective_manager.h"
-#include "mindspore/ccsrc/include/common/utils/comm_manager.h"
-#include "mindspore/ccsrc/include/common/debug/common.h"
+#include "utils/comm_manager.h"
+#include "utils/common.h"
 
 namespace mindspore {
 namespace opt {

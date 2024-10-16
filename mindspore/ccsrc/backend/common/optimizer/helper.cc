@@ -36,7 +36,7 @@
 #include "include/common/utils/anfalgo.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_utils.h"
-#include "include/common/utils/convert_utils.h"
+#include "utils/convert_utils.h"
 #include "include/backend/kernel_info.h"
 #include "utils/ms_context.h"
 #include "utils/trace_base.h"

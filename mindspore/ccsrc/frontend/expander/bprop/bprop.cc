@@ -27,7 +27,7 @@
 #include "include/common/profiler.h"
 #include "include/backend/kernel_graph.h"
 #include "utils/anf_utils.h"
-#include "include/common/debug/anf_ir_dump.h"
+#include "utils/anf_ir_dump.h"
 #include "frontend/expander/utils.h"
 
 namespace mindspore {

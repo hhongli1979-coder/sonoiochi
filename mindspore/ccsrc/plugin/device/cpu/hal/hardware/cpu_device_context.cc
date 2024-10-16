@@ -64,10 +64,10 @@
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #endif
 #ifdef ENABLE_DUMP_IR
-#include "include/common/debug/anf_ir_dump.h"
+#include "utils/anf_ir_dump.h"
 #endif
 #include "include/common/profiler.h"
-#include "include/common/utils/parallel_context.h"
+#include "utils/parallel_context.h"
 #include "plugin/device/cpu/hal/device/cpu_kernel_task.h"
 #include "plugin/device/cpu/hal/device/cpu_device_synchronizer.h"
 #include "mindspore/ops/op_def/framework_ops.h"

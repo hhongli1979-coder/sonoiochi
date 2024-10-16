@@ -21,9 +21,9 @@
 #include <utility>
 #include <fstream>
 #include "pipeline/jit/ps/parse/data_converter.h"
-#include "include/common/utils/parallel_context.h"
-#include "include/common/debug/common.h"
-#include "include/common/debug/anf_ir_dump.h"
+#include "utils/parallel_context.h"
+#include "utils/common.h"
+#include "utils/anf_ir_dump.h"
 #include "include/common/debug/dump_proto.h"
 #include "utils/system/sha256.h"
 #include "include/common/utils/utils.h"

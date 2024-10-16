@@ -23,12 +23,12 @@
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "runtime/graph_scheduler/actor/actor_common.h"
 #include "runtime/device/device_address_utils.h"
-#include "include/common/utils/convert_utils.h"
+#include "utils/convert_utils.h"
 #include "abstract/utils.h"
 #include "utils/ms_context.h"
 #include "ir/tensor.h"
 #include "abstract/abstract_function.h"
-#include "include/common/debug/anf_ir_dump.h"
+#include "utils/anf_ir_dump.h"
 
 namespace mindspore {
 namespace runtime {

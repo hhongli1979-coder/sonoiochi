@@ -24,7 +24,7 @@
 #include "utils/hash_map.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "frontend/optimizer/irpass.h"
-#include "include/common/utils/parallel_context.h"
+#include "utils/parallel_context.h"
 #include "frontend/optimizer/optimizer.h"
 #include "frontend/optimizer/anf_visitor.h"
 #include "ir/func_graph.h"

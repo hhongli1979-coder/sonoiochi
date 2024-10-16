@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_PARALLEL_CONTEXT_H_
-#define MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_PARALLEL_CONTEXT_H_
+#ifndef MINDSPORE_CORE_UTILS_PARALLEL_CONTEXT_H_
+#define MINDSPORE_CORE_UTILS_PARALLEL_CONTEXT_H_
 
 #include <cstdint>
 #include <map>
@@ -25,9 +25,8 @@
 #include "abstract/abstract_value.h"
 #include "ir/anf.h"
 #include "ir/func_graph.h"
-#include "include/common/utils/convert_utils.h"
+#include "utils/convert_utils.h"
 #include "utils/info.h"
-#include "include/common/visible.h"
 #include "mindspore/core/symbolic_shape/symbol_info.h"
 
 namespace mindspore::parallel {
@@ -65,7 +64,7 @@ constexpr char kRelatedNodeId[] = "related_node_id";
 constexpr char FIRST_RECEIVE[] = "first_receive";
 constexpr char kRelatedCommNodeId[] = "related_comm_node_id";
 
-class COMMON_EXPORT ParallelContext {
+class MS_CORE_API ParallelContext {
  public:
   static std::shared_ptr<ParallelContext> GetInstance();
   ~ParallelContext() = default;
@@ -306,4 +305,4 @@ class COMMON_EXPORT ParallelContext {
   std::vector<symshape::SymbolInfoList> symbol_infos_;
 };
 }  // namespace mindspore::parallel
-#endif  // MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_PARALLEL_CONTEXT_H_
+#endif  // MINDSPORE_CORE_UTILS_PARALLEL_CONTEXT_H_

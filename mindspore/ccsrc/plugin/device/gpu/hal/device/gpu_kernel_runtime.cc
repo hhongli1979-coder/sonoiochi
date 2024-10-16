@@ -19,7 +19,7 @@
 #include <chrono>
 #include "mindspore/ops/op_def/framework_op_name.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
-#include "include/common/debug/anf_dump_utils.h"
+#include "utils/anf_dump_utils.h"
 #include "plugin/device/gpu/hal/device/gpu_device_address.h"
 #include "plugin/device/gpu/hal/device/cuda_driver.h"
 #include "plugin/device/gpu/hal/device/gpu_event.h"
@@ -27,7 +27,7 @@
 #include "plugin/device/gpu/hal/device/gpu_device_manager.h"
 #include "plugin/device/gpu/hal/device/gpu_memory_allocator.h"
 #include "include/backend/distributed/init.h"
-#include "include/common/utils/convert_utils.h"
+#include "utils/convert_utils.h"
 #include "utils/ms_context.h"
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
 #include "runtime/device/kernel_runtime_manager.h"

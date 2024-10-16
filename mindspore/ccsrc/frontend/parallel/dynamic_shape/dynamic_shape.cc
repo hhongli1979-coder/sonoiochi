@@ -27,11 +27,11 @@
 #include "mindspore/core/symbolic_shape/int_symbol.h"
 #include "mindspore/core/symbolic_shape/symbol_info.h"
 #include "pipeline/jit/ps/action.h"
-#include "include/common/utils/parallel_context.h"
+#include "utils/parallel_context.h"
 
 #include "ir/anf.h"
 #include "ir/graph_utils.h"
-#include "include/common/utils/comm_manager.h"
+#include "utils/comm_manager.h"
 #include "utils/ms_context.h"
 
 namespace mindspore {

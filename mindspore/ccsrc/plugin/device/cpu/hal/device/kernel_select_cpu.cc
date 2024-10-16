@@ -20,7 +20,7 @@
 #include <set>
 #include <string>
 #include <unordered_set>
-#include "include/common/utils/convert_utils.h"
+#include "utils/convert_utils.h"
 #include "include/common/utils/utils.h"
 #include "kernel/oplib/oplib.h"
 #include "mindapi/base/type_id.h"

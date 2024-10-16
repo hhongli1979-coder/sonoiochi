@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_CONTRACT_H
-#define MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_CONTRACT_H
+#ifndef MINDSPORE_CORE_UTILS_CONTRACT_H
+#define MINDSPORE_CORE_UTILS_CONTRACT_H
 #include <string>
 #include <exception>
 #include <memory>
@@ -105,4 +105,4 @@ using NotNull = Ensures<T, NotNullRule>;
 #define ENSURE(_v, _rule) Ensures<decltype(_v), _rule>(_v, {{__FILE__, __LINE__, __FUNCTION__}, #_v})
 #define NOT_NULL(_v) ENSURE(_v, NotNullRule)
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_CONTRACT_H
+#endif  // MINDSPORE_CORE_UTILS_CONTRACT_H

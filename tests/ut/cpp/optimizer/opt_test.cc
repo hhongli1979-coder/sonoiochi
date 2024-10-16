@@ -37,7 +37,7 @@
 #include "include/common/debug/draw.h"
 #include "frontend/operator/ops.h"
 #include "include/common/utils/cse.h"
-#include "include/common/utils/convert_utils.h"
+#include "utils/convert_utils.h"
 
 namespace mindspore {
 namespace opt {

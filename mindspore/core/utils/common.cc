@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "include/common/debug/common.h"
+#include "utils/common.h"
 
 #include <memory>
 #include <iomanip>
@@ -27,7 +27,6 @@
 #include "utils/system/file_system.h"
 #include "utils/log_adapter.h"
 #include "utils/file_utils.h"
-#include "include/common/utils/utils.h"
 #include "utils/convert_utils_base.h"
 
 namespace mindspore {
@@ -354,7 +353,7 @@ std::string Common::GetUserDefineCachePath() {
   }
   config_path = MsContext::GetInstance()->get_param<std::string>(MS_CTX_COMPILE_CACHE_PATH);
   if (config_path.empty()) {
-    config_path = common::GetEnv(kCompilerCachePath);
+    config_path = common::GetEnv("MS_COMPILER_CACHE_PATH");
   }
   if (config_path.empty()) {
     config_path = "./";
@@ -369,7 +368,7 @@ std::string Common::GetUserDefineCachePath() {
 
 std::string Common::GetCompilerCachePath() {
   static const std::string user_defined_path = GetUserDefineCachePath();
-  std::string rank_id_str = common::GetEnv(kRankID);
+  std::string rank_id_str = common::GetEnv("RANK_ID");
   if (rank_id_str.empty()) {
     MS_LOG(DEBUG) << "Environment variable 'RANK_ID' is empty, using the default value: 0";
     rank_id_str = "0";
@@ -380,7 +379,7 @@ std::string Common::GetCompilerCachePath() {
 
 std::string Common::GetKernelMetaTempDir() {
   auto cache_path = GetUserDefineCachePath();
-  std::string rank_id_str = common::GetEnv(kRankID);
+  std::string rank_id_str = common::GetEnv("RANK_ID");
   if (rank_id_str.empty()) {
     MS_LOG(DEBUG) << "Environment variable 'RANK_ID' is empty, using the default value: 0";
     rank_id_str = "0";

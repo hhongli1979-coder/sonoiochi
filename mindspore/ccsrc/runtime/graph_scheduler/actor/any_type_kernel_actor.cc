@@ -17,7 +17,7 @@
 #include "runtime/graph_scheduler/actor/any_type_kernel_actor.h"
 #include <set>
 #include <functional>
-#include "include/common/debug/anf_ir_dump.h"
+#include "utils/anf_ir_dump.h"
 #include "kernel/cpu/pyexecute/py_execute_cpu_kernel.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "include/common/fallback.h"

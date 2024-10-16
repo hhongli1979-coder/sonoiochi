@@ -23,7 +23,7 @@
 #include "include/backend/distributed/rpc/tcp/tcp_client.h"
 #include "distributed/cluster/actor_route_table_proxy.h"
 #include "include/backend/distributed/cluster/cluster_context.h"
-#include "include/common/utils/parallel_context.h"
+#include "utils/parallel_context.h"
 #include "proto/topology.pb.h"
 #include "runtime/graph_scheduler/actor/rpc/rpc_actor.h"
 #include "runtime/graph_scheduler/actor/memory_manager_actor.h"

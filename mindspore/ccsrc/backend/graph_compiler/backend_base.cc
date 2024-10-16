@@ -31,7 +31,7 @@
 #include "include/backend/distributed/recovery/recovery_context.h"
 #include "include/common/utils/callbacks.h"
 #include "include/common/utils/scoped_long_running.h"
-#include "include/common/debug/anf_ir_dump.h"
+#include "utils/anf_ir_dump.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "ir/anf.h"
 #include "mindspore/ops/op_def/framework_ops.h"

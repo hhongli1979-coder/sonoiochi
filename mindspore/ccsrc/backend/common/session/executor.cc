@@ -20,7 +20,7 @@
 #include <set>
 #include <utility>
 #include "runtime/device/kernel_runtime_manager.h"
-#include "include/common/utils/comm_manager.h"
+#include "utils/comm_manager.h"
 #include "include/common/utils/scoped_long_running.h"
 #include "pybind_api/ir/tensor_py.h"
 

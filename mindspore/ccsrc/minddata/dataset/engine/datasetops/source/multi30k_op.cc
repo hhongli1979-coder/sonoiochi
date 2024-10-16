@@ -17,7 +17,7 @@
 
 #include <fstream>
 
-#include "include/common/debug/common.h"
+#include "utils/common.h"
 #include "minddata/dataset/engine/datasetops/source/io_block.h"
 #include "utils/file_utils.h"
 

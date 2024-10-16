@@ -23,7 +23,7 @@
 #include "include/backend/distributed/rpc/tcp/tcp_server.h"
 #include "distributed/cluster/actor_route_table_proxy.h"
 #include "include/backend/distributed/cluster/cluster_context.h"
-#include "include/common/utils/parallel_context.h"
+#include "utils/parallel_context.h"
 #include "proto/topology.pb.h"
 #include "kernel/framework_utils.h"
 #include "kernel/cpu/rpc/rpc_recv_kernel.h"

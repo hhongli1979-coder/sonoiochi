@@ -29,7 +29,7 @@
 #include "utils/log_adapter.h"
 #include "utils/phase.h"
 #include "utils/llm_manager.h"
-#include "include/common/utils/convert_utils.h"
+#include "utils/convert_utils.h"
 #include "include/backend/distributed/recovery/recovery_context.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
 #if defined(__linux__) && defined(WITH_BACKEND)

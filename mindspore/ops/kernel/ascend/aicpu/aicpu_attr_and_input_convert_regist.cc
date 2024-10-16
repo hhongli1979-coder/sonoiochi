@@ -21,7 +21,7 @@
 #include "op_def/array_ops.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/kernel_graph.h"
-#include "include/common/utils/convert_utils.h"
+#include "utils/convert_utils.h"
 #include "include/backend/optimizer/helper.h"
 
 namespace mindspore {

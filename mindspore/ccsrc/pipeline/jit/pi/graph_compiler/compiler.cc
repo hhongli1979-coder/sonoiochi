@@ -17,7 +17,6 @@
 #include "pipeline/jit/pi/graph_compiler/compiler.h"
 #include <memory>
 #include <string>
-#include "include/common/debug/anf_ir_dump.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "ir/func_graph.h"
 #include "pipeline/jit/pi/graph_compiler/func_graph_builder.h"

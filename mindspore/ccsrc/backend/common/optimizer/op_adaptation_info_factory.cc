@@ -18,7 +18,7 @@
 #include "kernel/oplib/oplib.h"
 #include "utils/log_adapter.h"
 #include "include/common/utils/anfalgo.h"
-#include "include/common/utils/convert_utils.h"
+#include "utils/convert_utils.h"
 #include "include/backend/optimizer/helper.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 

@@ -26,7 +26,7 @@
 #include "utils/ms_context.h"
 #include "utils/log_adapter.h"
 #include "frontend/operator/ops.h"
-#include "include/common/debug/anf_ir_dump.h"
+#include "utils/anf_ir_dump.h"
 //#include "plugin/device/ascend/optimizer/mindir/ascend_vm_op_adapter.h"
 #include "pipeline/jit/ps/resource.h"
 #include "pipeline/jit/ps/action.h"

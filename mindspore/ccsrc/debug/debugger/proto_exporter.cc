@@ -22,9 +22,9 @@
 #include <algorithm>
 
 #include "utils/hash_set.h"
-#include "include/common/debug/anf_dump_utils.h"
+#include "utils/anf_dump_utils.h"
 #include "include/backend/debug/data_dump/dump_utils.h"
-#include "include/common/debug/common.h"
+#include "utils/common.h"
 #include "include/backend/debug/debugger/debugger.h"
 #include "ir/graph_utils.h"
 #include "utils/symbolic.h"

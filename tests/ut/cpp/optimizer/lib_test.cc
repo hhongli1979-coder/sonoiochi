@@ -30,9 +30,9 @@
 #include "frontend/optimizer/irpass/parameter_eliminate.h"
 #include "pipeline/jit/ps/resource.h"
 #include "include/common/debug/draw.h"
-#include "include/common/debug/anf_ir_dump.h"
+#include "utils/anf_ir_dump.h"
 #include "pipeline/jit/ps/parse/data_converter.h"
-#include "include/common/utils/convert_utils.h"
+#include "utils/convert_utils.h"
 
 namespace mindspore {
 namespace opt {

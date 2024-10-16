@@ -32,7 +32,7 @@
 #include "ir/anf.h"
 #include "ir/tensor.h"
 #include "utils/any.h"
-#include "include/common/utils/contract.h"
+#include "utils/contract.h"
 #include "include/backend/kernel_info.h"
 #include "utils/ms_context.h"
 #include "pipeline/pynative/base.h"

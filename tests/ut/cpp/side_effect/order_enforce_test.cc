@@ -26,7 +26,7 @@
 #include "ir/visitor.h"
 #include "pipeline/jit/ps/action.h"
 #include "ir/func_graph.h"
-#include "include/common/debug/anf_ir_dump.h"
+#include "utils/anf_ir_dump.h"
 
 namespace mindspore {
 namespace opt {

@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_INCLUDE_COMMON_DEBUG_ANF_DUMP_UTILS_H_
-#define MINDSPORE_CCSRC_INCLUDE_COMMON_DEBUG_ANF_DUMP_UTILS_H_
+#ifndef MINDSPORE_CORE_UTILS_ANF_DUMP_UTILS_H_
+#define MINDSPORE_CORE_UTILS_ANF_DUMP_UTILS_H_
 
 #include <string>
 #include <memory>
@@ -23,14 +23,13 @@
 
 #include "ir/anf.h"
 #include "ir/dtype/type.h"
-#include "include/common/visible.h"
 #include "utils/callback_handler.h"
 
 namespace mindspore {
-COMMON_EXPORT std::string GetNodeFuncStr(const AnfNodePtr &nd);
-COMMON_EXPORT std::string GetKernelNodeName(const AnfNodePtr &anf_node);
+MS_CORE_API std::string GetNodeFuncStr(const AnfNodePtr &nd);
+MS_CORE_API std::string GetKernelNodeName(const AnfNodePtr &anf_node);
 
-class COMMON_EXPORT AnfDumpHandler {
+class MS_CORE_API AnfDumpHandler {
   HANDLER_DEFINE(std::string, PrintInputTypeShapeFormat, AnfNodePtr);
   HANDLER_DEFINE(std::string, PrintOutputTypeShapeFormat, AnfNodePtr);
   HANDLER_DEFINE(std::string, PrintInputKernelObjectTypes, AnfNodePtr);
@@ -42,4 +41,4 @@ class COMMON_EXPORT AnfDumpHandler {
   HANDLER_DEFINE(void, DumpDat, std::string, FuncGraphPtr);
 };
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_INCLUDE_COMMON_DEBUG_ANF_DUMP_UTILS_H_
+#endif  // MINDSPORE_CORE_UTILS_ANF_DUMP_UTILS_H_

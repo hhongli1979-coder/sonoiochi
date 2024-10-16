@@ -18,8 +18,8 @@
 #include <fstream>
 #include "frontend/parallel/group_manager.h"
 #include "utils/ms_context.h"
-#include "include/common/debug/common.h"
-#include "include/common/utils/comm_manager.h"
+#include "utils/common.h"
+#include "utils/comm_manager.h"
 #include "include/backend/device_type.h"
 #include "include/backend/mem_reuse/mem_dynamic_allocator.h"
 #include "include/common/utils/utils.h"

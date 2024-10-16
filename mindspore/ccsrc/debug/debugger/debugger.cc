@@ -30,10 +30,10 @@
 #include "include/backend/debug/data_dump/e2e_dump.h"
 #include "include/common/utils/config_manager.h"
 #include "include/common/debug/env_config_parser.h"
-#include "include/common/utils/comm_manager.h"
+#include "utils/comm_manager.h"
 #include "runtime/hardware/device_context_manager.h"
-#include "include/common/debug/anf_ir_dump.h"
-#include "include/common/debug/anf_dump_utils.h"
+#include "utils/anf_ir_dump.h"
+#include "utils/anf_dump_utils.h"
 #include "runtime/graph_scheduler/device_tensor_store.h"
 #ifdef ENABLE_DEBUGGER
 #include "debug/debugger/proto_exporter.h"

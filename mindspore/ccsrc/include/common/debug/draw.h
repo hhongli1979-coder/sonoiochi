@@ -21,7 +21,8 @@
 #include <string>
 #include "ir/anf.h"
 #include "utils/any.h"
-#include "include/common/debug/common.h"
+#include "utils/common.h"
+#include "include/common/visible.h"
 
 namespace mindspore {
 namespace draw {

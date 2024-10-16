@@ -36,7 +36,7 @@
 #include "utils/ms_utils.h"
 #include "abstract/utils.h"
 #include "runtime/device/convert_tensor_utils.h"
-#include "include/common/utils/convert_utils.h"
+#include "utils/convert_utils.h"
 #include "utils/log_adapter.h"
 #include "include/common/utils/utils.h"
 #include "include/backend/visible.h"

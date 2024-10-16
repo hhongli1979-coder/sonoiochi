@@ -18,7 +18,7 @@
 #include <numeric>
 #include "sys/stat.h"
 #include "utils/ms_utils.h"
-#include "include/common/debug/common.h"
+#include "utils/common.h"
 
 namespace mindspore {
 namespace profiler {

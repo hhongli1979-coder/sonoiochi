@@ -28,7 +28,7 @@
 #include <unordered_set>
 #include <utility>
 #include "include/backend/kernel_graph.h"
-#include "include/common/utils/contract.h"
+#include "utils/contract.h"
 
 namespace mindspore {
 namespace device {

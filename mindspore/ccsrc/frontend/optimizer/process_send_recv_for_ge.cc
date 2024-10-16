@@ -21,7 +21,7 @@
 #include <string>
 #include <queue>
 #include "include/common/utils/anfalgo.h"
-#include "include/common/utils/parallel_context.h"
+#include "utils/parallel_context.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
 #include "mindspore/ops/op_def/sequence_ops.h"

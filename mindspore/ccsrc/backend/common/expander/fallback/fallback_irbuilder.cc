@@ -23,7 +23,7 @@
 #include "utils/anf_utils.h"
 #include "include/common/expander/core/emitter.h"
 #include "include/common/utils/anfalgo.h"
-#include "include/common/utils/convert_utils.h"
+#include "utils/convert_utils.h"
 #include "include/backend/kernel_info.h"
 #include "include/backend/optimizer/helper.h"
 #include "include/backend/anf_runtime_algorithm.h"

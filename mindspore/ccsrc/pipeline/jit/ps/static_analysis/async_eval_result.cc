@@ -18,7 +18,7 @@
 #include "pipeline/jit/ps/debug/trace.h"
 #include "utils/symbolic.h"
 #include "utils/compile_config.h"
-#include "include/common/debug/common.h"
+#include "utils/common.h"
 #include "pipeline/jit/ps/base.h"
 #include "include/common/utils/utils.h"
 

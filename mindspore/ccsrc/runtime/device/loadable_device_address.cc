@@ -15,7 +15,7 @@
  */
 
 #include "runtime/device/loadable_device_address.h"
-#include "include/common/debug/common.h"
+#include "utils/common.h"
 #include "include/common/utils/offload_context.h"
 #include "utils/file_utils.h"
 

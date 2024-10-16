@@ -18,7 +18,7 @@
 
 #include <string>
 
-#include "include/common/debug/common.h"
+#include "utils/common.h"
 #include "ps/core/scheduler_recovery.h"
 
 namespace mindspore {

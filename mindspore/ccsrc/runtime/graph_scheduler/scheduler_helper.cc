@@ -22,7 +22,7 @@
 #include "include/common/utils/anfalgo.h"
 #include "utils/anf_utils.h"
 #include "utils/log_adapter.h"
-#include "include/common/utils/convert_utils.h"
+#include "utils/convert_utils.h"
 
 namespace mindspore {
 namespace runtime {

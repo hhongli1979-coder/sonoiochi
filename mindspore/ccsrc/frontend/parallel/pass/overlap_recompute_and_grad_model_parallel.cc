@@ -25,7 +25,7 @@
 #include "mindspore/ops/op_def/other_ops.h"
 #include "mindspore/core/utils/convert_utils_base.h"
 #include "frontend/parallel/step_parallel.h"
-#include "include/common/debug/anf_ir_dump.h"
+#include "utils/anf_ir_dump.h"
 
 namespace mindspore {
 namespace parallel {

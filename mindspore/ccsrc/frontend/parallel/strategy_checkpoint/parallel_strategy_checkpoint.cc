@@ -18,9 +18,9 @@
 #include <fstream>
 #include <vector>
 #include <utility>
-#include "include/common/utils/convert_utils.h"
+#include "utils/convert_utils.h"
 #include "utils/log_adapter.h"
-#include "include/common/debug/common.h"
+#include "utils/common.h"
 #include "mindspore/core/utils/file_utils.h"
 
 namespace mindspore {

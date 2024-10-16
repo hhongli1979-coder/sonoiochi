@@ -34,14 +34,14 @@
 #include "pipeline/jit/ps/parse/data_converter.h"
 #include "pipeline/jit/ps/parse/parse.h"
 #include "include/common/utils/python_adapter.h"
-#include "include/common/utils/parallel_context.h"
+#include "utils/parallel_context.h"
 #include "utils/any.h"
 #include "frontend/operator/ops.h"
 #include "frontend/optimizer/opt.h"
 #include "frontend/optimizer/irpass.h"
 #include "frontend/optimizer/irpass/symbol_resolver.h"
 #include "include/common/fallback.h"
-#include "include/common/debug/anf_dump_utils.h"
+#include "utils/anf_dump_utils.h"
 #include "utils/log_adapter.h"
 
 namespace mindspore {

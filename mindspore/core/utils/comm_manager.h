@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_COMM_MANAGER_H
-#define MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_COMM_MANAGER_H
+#ifndef MINDSPORE_CORE_UTILS_COMM_MANAGER_H
+#define MINDSPORE_CORE_UTILS_COMM_MANAGER_H
 
 #include <string>
 #include <vector>
@@ -23,10 +23,9 @@
 #include <map>
 #include <memory>
 #include "utils/log_adapter.h"
-#include "include/common/visible.h"
 
 namespace mindspore {
-class COMMON_EXPORT CommManager {
+class MS_CORE_API CommManager {
  public:
   static CommManager &GetInstance() noexcept;
   static bool Register(const std::string &name, const std::shared_ptr<CommManager> &instance);
@@ -47,11 +46,11 @@ class COMMON_EXPORT CommManager {
   std::string backend_;
 };
 
-COMMON_EXPORT uint32_t GetRank();
+MS_CORE_API uint32_t GetRank();
 
-COMMON_EXPORT bool IsStandAlone();
+MS_CORE_API bool IsStandAlone();
 
 #define COMM_MANAGER_REG(NAME, INSTANCE) \
   static bool g_CommManager_##NAME##_reg_result = mindspore::CommManager::Register(NAME, INSTANCE)
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_COMM_MANAGER_H
+#endif  // MINDSPORE_CORE_UTILS_COMM_MANAGER_H

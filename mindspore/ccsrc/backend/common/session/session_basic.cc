@@ -46,11 +46,11 @@
 #include "ir/anf.h"
 #include "ir/func_graph_cloner.h"
 #include "include/common/utils/utils.h"
-#include "include/common/debug/anf_ir_dump.h"
+#include "utils/anf_ir_dump.h"
 #include "include/common/debug/dump_proto.h"
 #include "utils/file_utils.h"
 #include "utils/trace_base.h"
-#include "include/common/utils/parallel_context.h"
+#include "utils/parallel_context.h"
 #include "kernel/oplib/oplib.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "include/backend/distributed/ps/ps_cache/ps_data_prefetch.h"

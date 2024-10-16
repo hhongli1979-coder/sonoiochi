@@ -29,7 +29,7 @@
 #include <vector>
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
 #include "include/backend/anf_runtime_algorithm.h"
-#include "include/common/debug/common.h"
+#include "utils/common.h"
 #include "include/common/utils/anfalgo.h"
 #include "ir/func_graph.h"
 #include "kernel/framework_utils.h"

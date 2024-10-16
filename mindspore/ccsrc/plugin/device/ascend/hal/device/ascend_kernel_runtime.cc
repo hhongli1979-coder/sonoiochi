@@ -40,9 +40,9 @@
 #include "include/backend/debug/data_dump/e2e_dump.h"
 #endif
 #include "utils/trace_base.h"
-#include "include/common/debug/anf_ir_dump.h"
-#include "include/common/utils/parallel_context.h"
-#include "include/common/utils/comm_manager.h"
+#include "utils/anf_ir_dump.h"
+#include "utils/parallel_context.h"
+#include "utils/comm_manager.h"
 #ifdef MEM_REUSE_DEBUG
 #include "backend/common/mem_reuse/mem_reuse_checker.h"
 #include "include/common/debug/env_config_parser.h"

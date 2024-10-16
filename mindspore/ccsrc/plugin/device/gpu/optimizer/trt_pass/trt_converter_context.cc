@@ -21,7 +21,7 @@
 #include "plugin/device/gpu/hal/device/trt_loader.h"
 #include "plugin/device/gpu/optimizer/trt_pass/trt_op_factory.h"
 #include "kernel/gpu/trt/trt_utils.h"
-#include "include/common/utils/convert_utils.h"
+#include "utils/convert_utils.h"
 #include "include/common/utils/utils.h"
 #include "utils/singleton.h"
 #include "utils/ms_context.h"

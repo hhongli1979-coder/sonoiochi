@@ -25,7 +25,7 @@
 #include "kernel/gpu/kernel_constants.h"
 #include "kernel/gpu/cuda_impl/cuda_ops/convert_gradient_impl.cuh"
 #include "kernel/gpu/cuda_impl/cuda_ops/pad_impl.cuh"
-#include "include/common/utils/convert_utils.h"
+#include "utils/convert_utils.h"
 
 namespace mindspore {
 namespace kernel {

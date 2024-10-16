@@ -21,7 +21,7 @@
 #include "debug/debugger/debugger_utils.h"
 #include "include/backend/debug/common/csv_writer.h"
 #include "include/backend/debug/data_dump/dump_utils.h"
-#include "include/common/debug/anf_dump_utils.h"
+#include "utils/anf_dump_utils.h"
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "debug/utils.h"
 

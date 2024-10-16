@@ -25,7 +25,7 @@
 #include "frontend/optimizer/opt.h"
 #include "include/common/utils/primfunc_utils.h"
 #include "include/common/amp/amp.h"
-#include "include/common/utils/convert_utils.h"
+#include "utils/convert_utils.h"
 #include "include/common/pybind_api/api_register.h"
 #include "pipeline/jit/ps/static_analysis/prim.h"
 #include "ir/anf.h"

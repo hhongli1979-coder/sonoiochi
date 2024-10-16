@@ -30,7 +30,7 @@
 #include "include/backend/distributed/ps/ps_context.h"
 #include "ps/core/comm_util.h"
 #include "ps/core/cluster_config.h"
-#include "include/common/debug/common.h"
+#include "utils/common.h"
 
 namespace mindspore {
 namespace distributed {

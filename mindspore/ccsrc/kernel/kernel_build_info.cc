@@ -19,7 +19,7 @@
 #include <algorithm>
 #include <unordered_map>
 #include "utils/log_adapter.h"
-#include "include/common/debug/anf_dump_utils.h"
+#include "utils/anf_dump_utils.h"
 
 namespace mindspore {
 namespace kernel {

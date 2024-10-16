@@ -36,7 +36,7 @@
 #include "frontend/operator/ops_front_infer_function.h"
 #include "frontend/operator/composite/unpack_call.h"
 #include "include/common/fallback.h"
-#include "include/common/utils/convert_utils.h"
+#include "utils/convert_utils.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "include/common/utils/primfunc_utils.h"
 #include "ir/anf.h"

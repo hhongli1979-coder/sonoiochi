@@ -33,8 +33,8 @@
 #include "backend/common/somas/somas_tensor.h"
 #include "include/backend/optimizer/helper.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
-#include "include/common/debug/common.h"
-#include "include/common/debug/anf_ir_dump.h"
+#include "utils/common.h"
+#include "utils/anf_ir_dump.h"
 #ifdef ENABLE_DUMP_IR
 #include "debug/rdr/string_recorder.h"
 #endif

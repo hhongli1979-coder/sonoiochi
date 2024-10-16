@@ -26,7 +26,7 @@
 #include "frontend/parallel/device_matrix.h"
 #include "frontend/parallel/dynamic_creator.h"
 #include "frontend/parallel/step_parallel.h"
-#include "include/common/utils/convert_utils.h"
+#include "utils/convert_utils.h"
 #include "frontend/parallel/graph_util/generate_graph.h"
 #include "utils/log_adapter.h"
 

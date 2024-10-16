@@ -19,7 +19,7 @@
 #include <utility>
 #include <vector>
 #include "debug/debugger/debugger_utils.h"
-#include "include/common/debug/common.h"
+#include "utils/common.h"
 
 namespace mindspore {
 

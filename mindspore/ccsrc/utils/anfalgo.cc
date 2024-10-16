@@ -41,7 +41,7 @@
 #include "utils/shape_utils.h"
 #include "utils/trace_base.h"
 #include "utils/anf_utils.h"
-#include "include/common/utils/parallel_context.h"
+#include "utils/parallel_context.h"
 #include "utils/ms_context.h"
 #include "pybind_api/ir/primitive_py.h"
 #include "kernel/kernel_build_info.h"

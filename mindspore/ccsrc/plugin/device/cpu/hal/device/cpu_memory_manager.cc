@@ -18,7 +18,7 @@
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "utils/ms_context.h"
-#include "include/common/utils/convert_utils.h"
+#include "utils/convert_utils.h"
 namespace mindspore {
 namespace device {
 namespace cpu {

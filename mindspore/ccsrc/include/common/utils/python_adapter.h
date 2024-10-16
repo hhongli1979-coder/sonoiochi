@@ -28,7 +28,7 @@
 #include "utils/log_adapter.h"
 #include "ir/tensor.h"
 #include "base/base_ref.h"
-#include "include/common/visible.h"
+#include "mindspore/ccsrc/include/common/visible.h"
 #include "utils/callback_handler.h"
 
 namespace py = pybind11;

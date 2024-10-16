@@ -40,8 +40,9 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
     set(ANF_ALG_SRC
             ${CCSRC_DIR}/utils/anfalgo.cc
             ${CCSRC_DIR}/utils/utils.cc
-            ${CCSRC_DIR}/utils/parallel_context.cc
-            ${CCSRC_DIR}/utils/convert_utils.cc)
+            ${CORE_DIR}/utils/convert_utils.cc
+            ${CORE_DIR}/utils/parallel_context.cc
+            )
     add_library(mindspore-infer-anfalgo OBJECT ${ANF_ALG_SRC})
 
     set(KERNEL_GRAPH_SRC
@@ -81,7 +82,6 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
             ${CCSRC_DIR}/kernel/kash/kernel_pack.cc
             ${CCSRC_DIR}/kernel/oplib/oplib.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/mock/anf_ir_dump.cc
-            ${CCSRC_DIR}/common/debug/common.cc
             ${CCSRC_DIR}/common/debug/env_config_parser.cc
             ${CCSRC_DIR}/backend/common/mem_reuse/mem_dynamic_allocator.cc
             ${CCSRC_DIR}/backend/common/mem_reuse/mem_tracker.cc
@@ -90,9 +90,10 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
             ${CCSRC_DIR}/common/pynative/abstract_converter.cc
             ${CCSRC_DIR}/utils/scoped_long_running.cc
             ${CCSRC_DIR}/utils/cse.cc
-            ${CCSRC_DIR}/utils/comm_manager.cc
             ${CCSRC_DIR}/utils/signal_util.cc
             ${CORE_DIR}/utils/status.cc
+            ${CORE_DIR}/utils/common.cc
+            ${CORE_DIR}/utils/comm_manager.cc
             )
 
     add_library(mindspore-kernel-graph OBJECT ${KERNEL_GRAPH_SRC})

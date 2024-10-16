@@ -18,8 +18,8 @@
 #include <map>
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
-#include "include/common/debug/anf_dump_utils.h"
-#include "include/common/debug/common.h"
+#include "utils/anf_dump_utils.h"
+#include "utils/common.h"
 #include "mindspore/core/utils/file_utils.h"
 
 namespace mindspore {

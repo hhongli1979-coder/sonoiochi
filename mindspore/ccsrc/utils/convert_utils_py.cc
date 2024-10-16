@@ -39,7 +39,7 @@
 #include "utils/ms_context.h"
 #include "include/common/fallback.h"
 #include "include/common/utils/stub_tensor.h"
-#include "include/common/utils/convert_utils.h"
+#include "utils/convert_utils.h"
 
 namespace mindspore {
 py::object BuiltinsToPyData(const Any &value);

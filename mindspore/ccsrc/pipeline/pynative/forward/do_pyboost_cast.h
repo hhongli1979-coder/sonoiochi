@@ -25,7 +25,7 @@
 #include <utility>
 #include "pipeline/pynative/forward/cast_base.h"
 #include "frontend/operator/composite/do_signature.h"
-#include "include/common/utils/convert_utils.h"
+#include "utils/convert_utils.h"
 #include "ir/cell.h"
 
 namespace mindspore {

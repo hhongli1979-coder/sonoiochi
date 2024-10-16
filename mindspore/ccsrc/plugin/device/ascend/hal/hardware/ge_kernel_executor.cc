@@ -18,7 +18,7 @@
 #include <utility>
 #include <algorithm>
 #include <deque>
-#include "include/common/utils/parallel_context.h"
+#include "utils/parallel_context.h"
 #include "include/common/profiler.h"
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
@@ -60,7 +60,7 @@
 #include "transform/symbol/acl_rt_symbol.h"
 #include "transform/symbol/acl_symbol.h"
 #include "transform/symbol/symbol_utils.h"
-#include "include/common/debug/anf_ir_dump.h"
+#include "utils/anf_ir_dump.h"
 #include "include/backend/debug/data_dump/overflow_dumper.h"
 #include "include/backend/debug/profiler/profiling.h"
 #include "utils/anf_utils.h"

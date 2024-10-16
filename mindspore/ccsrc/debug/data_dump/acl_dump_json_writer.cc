@@ -25,7 +25,7 @@
 #include "nlohmann/json.hpp"
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "utils/file_utils.h"
-#include "include/common/debug/common.h"
+#include "utils/common.h"
 
 namespace mindspore {
 void AclDumpJsonWriter::Parse() {

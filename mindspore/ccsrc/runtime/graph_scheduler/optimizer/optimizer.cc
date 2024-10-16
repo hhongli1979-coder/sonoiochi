@@ -16,7 +16,7 @@
 
 #include "runtime/graph_scheduler/optimizer/optimizer.h"
 #include "runtime/graph_scheduler/scheduler_helper.h"
-#include "include/common/debug/common.h"
+#include "utils/common.h"
 #include "utils/profile.h"
 #include "mindspore/core/utils/file_utils.h"
 

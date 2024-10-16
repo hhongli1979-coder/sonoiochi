@@ -38,7 +38,7 @@
 #include "transform/acl_ir/op_api_util.h"
 #include "transform/acl_ir/op_api_exec.h"
 #include "transform/acl_ir/ge_adapter_info.h"
-#include "include/common/debug/anf_ir_dump.h"
+#include "utils/anf_ir_dump.h"
 #include "include/backend/debug/data_dump/overflow_dumper.h"
 #include "include/backend/debug/profiler/profiling.h"
 #include "backend/common/pass/insert_type_transform_op.h"

@@ -26,7 +26,7 @@
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
 #include "mindspore/ops/op_def/framework_ops.h"
-#include "include/common/debug/anf_ir_dump.h"
+#include "utils/anf_ir_dump.h"
 #include "include/common/utils/dynamic_obfuscation/registry_opaque_predicate.h"
 #include "include/common/utils/utils.h"
 #include "ir/anf.h"
