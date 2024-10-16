@@ -537,6 +537,9 @@ def deprecated_tensor_gather(input, input_indices, axis, batch_dims=0):
 # 63 masked_select
 
 # 64 matmul
+def tensor_matmul(input, other):
+    return F.matmul(input, other)
+
 
 # 65 max
 def tensor_max(input):
