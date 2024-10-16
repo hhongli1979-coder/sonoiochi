@@ -269,6 +269,7 @@ void PyNativeExecutor::SetMixedPrecisionType(const MixedPrecisionType mix_type, 
 void PyNativeExecutor::WorkerJoin() {
   GilReleaseWithCheck release_gil;
   runtime::Pipeline::Get().frontend_stage()->WorkerJoin();
+  runtime::Pipeline::Get().stress_detect()->WorkerJoin();
 }
 
 void PyNativeExecutor::SetJitCompileStatus(bool is_compiling, const std::string &phase) const {
@@ -313,6 +314,7 @@ void PyNativeExecutor::ParentBeforeFork() {
 void PyNativeExecutor::ChildAfterFork() {
   MS_LOG(DEBUG) << "PyNativeExecutor reinitialize after fork.";
   MS_LOG(DEBUG) << "Clear OpCompiler Cache.";
+  runtime::Pipeline::Get().ChildAfterFork();
   pynative::OpCompiler::GetInstance().ClearAllCache();
   if (forward_executor_ != nullptr) {
     MS_LOG(DEBUG) << "Clear forward_executor_ resources.";

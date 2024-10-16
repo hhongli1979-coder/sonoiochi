@@ -82,7 +82,7 @@ def set_env(func):
     """set env for Ascend custom opp"""
 
     def wrapper(*args, **kwargs):
-        current_path = os.path.dirname(os.path.abspath(__file__))
+        current_path = os.path.dirname(os.path.realpath(__file__))
         mslite_ascend_ascendc_custom_kernel_path = os.path.join(current_path,
                                                                 "custom_kernels",
                                                                 "ascend", "ascendc",
@@ -111,6 +111,12 @@ def set_env(func):
         return func(*args, **kwargs)
 
     return wrapper
+
+
+def check_empty_string(arg_name, arg_value):
+    """Check if str arg is not empty"""
+    if arg_value == "":
+        raise ValueError(f"{arg_name} must not be empty string!")
 
 
 class Model(BaseModel):
@@ -275,8 +281,7 @@ class Model(BaseModel):
             check_isinstance("dec_key", dec_key, bytes)
             check_isinstance("dec_mode", dec_mode, str)
             check_isinstance("dec_num_parallel", dec_num_parallel, int)
-            if dec_mode == "":
-                raise RuntimeError(f"build_from_file failed, dec_mode is empty!")
+            check_empty_string("dec_mode", dec_mode)
             ret = self._model.build_from_file_with_decrypt(
                 self.model_path_, model_type_, context._context._inner_context,
                 dec_key, len(dec_key), dec_mode, dec_num_parallel)

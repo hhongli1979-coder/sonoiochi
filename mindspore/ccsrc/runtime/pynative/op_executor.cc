@@ -71,7 +71,8 @@ void OpExecutor::DispatchLaunchTask(const std::function<void()> &func) {
 bool OpExecutor::NeedSync() {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  return context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE) ||
+  static bool deterministic = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DETERMINISTIC) == "ON";
+  return context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE) || deterministic ||
          (context->get_param<int>(MS_CTX_EXECUTION_MODE) == mindspore::kGraphMode && !async_for_graph_);
 }
 
@@ -84,9 +85,6 @@ void OpExecutor::RegisterCallbackForMemoryPool() {
 
 void OpExecutor::ChildAfterFork() {
   MS_LOG(DEBUG) << "OpExecutor reinitialize after fork";
-  MS_LOG(DEBUG) << "Reinitialize async_queue_.";
-  runtime::Pipeline::Get().backend_stage()->ChildAfterFork();
-  runtime::Pipeline::Get().launch_stage()->ChildAfterFork();
   // Refresh the lazy callback in Tensor.
   tensor::Tensor::RegisterLazyCallback([]() { runtime::Pipeline::Get().WaitAll(); });
   RegisterCallbackForMemoryPool();

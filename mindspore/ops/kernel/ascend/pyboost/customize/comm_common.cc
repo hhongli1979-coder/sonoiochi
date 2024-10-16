@@ -17,7 +17,7 @@
 #include "kernel/ascend/pyboost/customize/comm_common.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "mindspore/ops/op_def/framework_ops.h"
-#include "plugin/device/ascend/hal/hardware/ascend_collective_comm_lib.h"
+#include "plugin/device/ascend/hal/hardware/ascend_collective_comm/ascend_collective_comm_lib.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/comm_utils.h"
 #include "runtime/pipeline/pipeline.h"
@@ -65,14 +65,14 @@ void CommonCommAscendFunc(const std::shared_ptr<OpRunner> &op, const BaseTensorP
     comm_handle->RecordEvent(comm_stream_id);
   }();
 
-  comm_handle->UpdateTaskId(comm_stream_id);
   if (post_func) {
     post_func(comm_handle->event(), comm_stream_id);
-  } else {
+  } else if (input_tensor != nullptr) {
     // Default post function
     runtime::DeviceAddressUtils::ProcessCrossStreamAddressWithEvent(
       op->primitive()->name(), device_context, comm_stream_id, comm_handle->event(), input_tensor, op->output(0));
   }
+  comm_handle->UpdateTaskId(comm_stream_id);
 
   if (sync) {
     if (!device::ascend::AscendStreamMng::GetInstance().SyncAllStreams()) {

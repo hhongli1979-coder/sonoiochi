@@ -20,6 +20,9 @@
 #include <cstdint>
 #include <ios>
 #include <memory>
+#include <queue>
+#include <map>
+#include <set>
 #include <regex>
 #include <string>
 #include <utility>
@@ -31,6 +34,7 @@
 #include "include/common/utils/utils.h"
 #include "ir/anf.h"
 #include "ir/dtype/number.h"
+#include "ir/func_graph.h"
 #include "ir/param_info.h"
 #include "ir/primal_attr.h"
 #include "ir/scalar.h"
@@ -41,6 +45,8 @@
 #include "op_def/auto_generate/gen_ops_name.h"
 #include "op_def/auto_generate/gen_ops_primitive.h"
 #include "op_def/framework_ops.h"
+#include "op_def/structure_ops.h"
+#include "op_def/other_ops.h"
 #include "infer/l2_normalize.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/anf_runtime_algorithm.h"
@@ -136,12 +142,16 @@ int GetNpuAsdDetectValue() {
   return var_val[0] - '0';
 }
 
-bool IsCommOperator(const AnfNodePtr &node) {
+bool NeedCheckCommOperator(const AnfNodePtr &node) {
   if (!IsValueNode<Primitive>(node)) {
     return false;
   }
+  // skip barrier and receive operator
+  if (IsOneOfPrimitive(node, {prim::kPrimBarrier, prim::kPrimReceive})) {
+    return false;
+  }
   auto prim = GetValuePtr<Primitive>(node);
-  return common::AnfAlgo::IsCommunicationOp(prim->name()) && (prim->name() != kBarrierOpName);
+  return common::AnfAlgo::IsCommunicationOp(prim->name());
 }
 
 ValueNodePtr CreateValueNode(const FuncGraphPtr &func_graph, const ValuePtr &value, TypeId dtype,
@@ -173,6 +183,25 @@ ParameterPtr GetScaleSense(const FuncGraphPtr &func_graph) {
     }
   }
   return nullptr;
+}
+
+bool HasFloat16Type(const abstract::AbstractBasePtr &abs_base) {
+  MS_EXCEPTION_IF_NULL(abs_base);
+  if (abs_base->isa<abstract::AbstractScalar>()) {
+    return abs_base->cast<abstract::AbstractScalarPtr>()->GetType()->type_id() == kNumberTypeFloat16;
+  }
+  if (abs_base->isa<abstract::AbstractTensor>()) {
+    return abs_base->cast<abstract::AbstractTensorPtr>()->element()->GetType()->type_id() == kNumberTypeFloat16;
+  }
+  if (abs_base->isa<abstract::AbstractSequence>()) {
+    auto abs_seq = abs_base->cast<abstract::AbstractSequencePtr>();
+    for (size_t i = 0; i < abs_seq->size(); ++i) {
+      if (HasFloat16Type((*abs_seq)[i])) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 }  // namespace
 
@@ -329,6 +358,134 @@ AnfNodePtr GetGradValue(const FuncGraphPtr &func_graph, const AnfNodePtr &node, 
 
 void SilentCheckV2::GetLossScale() { loss_scale_ = GetScaleSense(root_); }
 
+bool SilentCheckV2::HasFloat16Input() {
+  auto iter = std::find_if(root_->parameters().begin(), root_->parameters().end(),
+                           [](const AnfNodePtr &param) { return HasFloat16Type(param->abstract()); });
+  if (iter != root_->parameters().end()) {
+    MS_LOG(WARNING) << "Graph " << root_->ToString() << " has parameter " << (*iter)->ToString() << " with type "
+                    << (*iter)->abstract()->ToString() << ", skip inserting silent check operators.";
+    return true;
+  }
+
+  // check whether the output type of GetNext node contains float16 type
+  auto node_get_next = FindGetNextNode();
+  if (node_get_next != nullptr && HasFloat16Type(node_get_next->abstract())) {
+    MS_LOG(WARNING) << "GetNext node of graph " << root_->ToString() << " with output type "
+                    << node_get_next->abstract()->ToString() << ", skip inserting silent check operators.";
+    return true;
+  }
+
+  return false;
+}
+
+CNodePtr SilentCheckV2::GetLastGradNode(const FuncGraphPtr &func_graph, const AnfNodePtr &start_node) {
+  auto manager = func_graph->manager();
+
+  // map's key: forward_unique_id, value: CNode in backward graph
+  std::map<std::string, CNodePtr> grad_node_map;
+  for (auto &node : manager->all_nodes()) {
+    auto cnode = node->cast<CNodePtr>();
+    if (cnode == nullptr) {
+      continue;
+    }
+    if (!cnode->HasPrimalAttr(kPrimalAttrForwardUniqueId)) {
+      continue;
+    }
+    auto forward_unique_id = GetValue<std::string>(cnode->GetPrimalAttr(kPrimalAttrForwardUniqueId));
+    grad_node_map.emplace(std::make_pair(forward_unique_id, cnode));
+  }
+  MS_LOG(INFO) << "grad_node_map.size=" << grad_node_map.size();
+
+  auto &node_users = manager->node_users();
+  std::queue<AnfNodePtr> candidates;
+  std::set<AnfNodePtr> visited;
+  candidates.push(start_node);
+  while (!candidates.empty()) {
+    auto node = candidates.front();
+    candidates.pop();
+    MS_LOG(DEBUG) << node->DebugString();
+    auto iter = node_users.find(node);
+    if (iter == node_users.end()) {
+      continue;
+    }
+    for (auto &elem : iter->second) {
+      auto &user_node = elem.first;
+      auto cnode = user_node->cast<CNodePtr>();
+      if (cnode == nullptr) {
+        continue;
+      }
+      if (visited.count(user_node)) {
+        continue;
+      }
+      if (cnode->HasPrimalAttr(kPrimalAttrUniqueId)) {
+        auto node_unique_id = GetValue<std::string>(cnode->GetPrimalAttr(kPrimalAttrUniqueId));
+        if (grad_node_map.count(node_unique_id)) {
+          auto grad_node = grad_node_map[node_unique_id]->cast<CNodePtr>();
+          // normally dout is a tensor, so here expect grad-node input1 is a tensor
+          if (grad_node != nullptr && grad_node->input(kIndex1)->abstract()->isa<abstract::AbstractTensor>()) {
+            MS_LOG(INFO) << "Found grad node " << grad_node->DebugString()
+                         << " based on start node: " << start_node->DebugString() << " for graph "
+                         << func_graph->ToString();
+            return grad_node;
+          }
+        }
+      }
+      if (common::AnfAlgo::IsCallNode(cnode)) {
+        auto op = cnode->input(kIndex0);
+        MS_EXCEPTION_IF_NULL(op);
+        if (IsValueNode<FuncGraph>(op)) {
+          FuncGraphPtr fg = GetValueNode<FuncGraphPtr>(op);
+          auto param = fg->parameters()[elem.second - 1]->cast<ParameterPtr>();
+          MS_LOG(INFO) << "Encounter func_graph: " << fg->ToString() << " user_node param_index=" << elem.second << "/"
+                       << fg->parameters().size() << " param_name=" << param->name();
+          candidates.push(param);
+        } else {
+          candidates.push(user_node);
+        }
+      } else {
+        candidates.push(user_node);
+      }
+    }
+    visited.insert(node);
+  }
+
+  MS_LOG(INFO) << "Not found grad node based on start node: " << start_node->DebugString() << " for graph "
+               << func_graph->ToString();
+  return nullptr;
+}
+
+void SilentCheckV2::GetLastGradNode() {
+  MS_EXCEPTION_IF_NULL(root_);
+  auto parameters = root_->parameters();
+  for (const auto &param : parameters) {
+    auto param_ptr = param->cast<ParameterPtr>();
+    MS_EXCEPTION_IF_NULL(param_ptr);
+    // skip network weight which has default value
+    if (param_ptr->has_default()) {
+      continue;
+    }
+    MS_LOG(INFO) << "Consider param " << param_ptr->name() << " as start node to find last grad node";
+    auto grad_node = GetLastGradNode(root_, param);
+    if (grad_node != nullptr) {
+      last_grad_node_ = grad_node;
+      return;
+    }
+  }
+
+  auto get_next_node = FindGetNextNode();
+  if (get_next_node != nullptr) {
+    MS_LOG(INFO) << "GetNext node is " << get_next_node->DebugString() << " of graph "
+                 << get_next_node->func_graph()->ToString();
+    auto grad_node = GetLastGradNode(root_, get_next_node);
+    if (grad_node != nullptr) {
+      last_grad_node_ = grad_node;
+      return;
+    }
+  }
+
+  MS_LOG(INFO) << "Not found suitable grad node for root graph " << root_->ToString();
+}
+
 AnfNodePtr SilentCheckV2::CreateSlientCheckNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(node);
@@ -424,43 +581,49 @@ AnfNodePtr SilentCheckV2::CreateSlientCheckNode(const FuncGraphPtr &func_graph, 
 
 bool SilentCheckV2::Run(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
+  scale_sense_ = GetScaleSense(func_graph);
   auto manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
-  AnfNodePtr return_node = func_graph->get_return();
-  MS_EXCEPTION_IF_NULL(return_node);
-  std::vector<AnfNodePtr> all_nodes = TopoSort(return_node);
-  bool changed = false;
-  scale_sense_ = GetScaleSense(func_graph);
 
-  for (auto &node : all_nodes) {
-    MS_EXCEPTION_IF_NULL(node);
-    if (!node->isa<CNode>()) {
-      continue;
-    }
-    auto cnode = node->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(cnode);
-    // building graph node users
-    for (const auto &input : cnode->inputs()) {
-      if (IsValueNode<FuncGraph>(input)) {
-        auto sub_graph = GetValueNode<FuncGraphPtr>(input);
-        graph_users_[sub_graph].insert(cnode);
+  auto fn_insert_check_node = [this, &func_graph, &manager](const AnfNodePtrList &nodes) -> bool {
+    bool changed = false;
+    for (auto &node : nodes) {
+      MS_EXCEPTION_IF_NULL(node);
+      if (!node->isa<CNode>()) {
+        continue;
       }
+      auto cnode = node->cast<CNodePtr>();
+      // building graph node users when the network contains loss-scale, since
+      // parameter `scale_sense` may be added to subgraph
+      if (loss_scale_ != nullptr) {
+        for (const auto &input : cnode->inputs()) {
+          if (IsValueNode<FuncGraph>(input)) {
+            auto sub_graph = GetValueNode<FuncGraphPtr>(input);
+            graph_users_[sub_graph].insert(cnode);
+          }
+        }
+      }
+      // skip forward node in graph
+      if (!cnode->HasPrimalAttr(kPrimalAttrForwardUniqueId)) {
+        continue;
+      }
+      // skip communicator operators which don't need check
+      if (!((cnode == last_grad_node_) || NeedCheckCommOperator(cnode->input(ops::kInputIndex0)))) {
+        continue;
+      }
+      auto check_node = CreateSlientCheckNode(func_graph, node);
+      // update cnode input
+      manager->Replace(cnode->input(ops::kInputIndex1), check_node);
+      changed = true;
     }
-    // skip forward node in graph
-    if (!cnode->HasPrimalAttr(kPrimalAttrForwardUniqueId)) {
-      continue;
-    }
-    // skip non-communicator operators
-    if (!IsCommOperator(cnode->input(ops::kInputIndex0))) {
-      continue;
-    }
-    auto check_node = CreateSlientCheckNode(func_graph, node);
-    // update cnode input
-    cnode->set_input(ops::kInputIndex1, check_node);
-    manager->SetEdge(cnode, ops::kInputIndex1, check_node);
-    changed = true;
+    return changed;
+  };
+
+  if (func_graph == root_) {
+    return fn_insert_check_node(GetRootGraphTopoNodes());
+  } else {
+    return fn_insert_check_node(TopoSort(func_graph->get_return()));
   }
-  return changed;
 }
 
 void SilentCheckV2::UpdateNodes() {
@@ -502,13 +665,37 @@ void SilentCheckV2::UpdateNodes() {
   }
 }
 
+AnfNodePtr SilentCheckV2::FindGetNextNode() {
+  for (auto &node : GetRootGraphTopoNodes()) {
+    if (IsPrimitiveCNode(node, prim::kPrimGetNext)) {
+      return node;
+    }
+  }
+
+  return nullptr;
+}
+
+AnfNodePtrList &SilentCheckV2::GetRootGraphTopoNodes() {
+  MS_EXCEPTION_IF_NULL(root_);
+  if (root_graph_nodes_.empty()) {
+    root_graph_nodes_ = TopoSort(root_->return_node());
+  }
+  return root_graph_nodes_;
+}
+
 bool SilentCheckPass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   FuncGraphPtr root_graph = resource->func_graph();
   MS_EXCEPTION_IF_NULL(root_graph);
 
-  // insert silent check operator for root graph
   auto silent_check = std::make_shared<SilentCheckV2>(root_graph);
+  // skip inserting silent check operator if root graph has fp16 input
+  if (silent_check->HasFloat16Input()) {
+    return true;
+  }
+  // find last grad node in graphs
+  silent_check->GetLastGradNode();
+  // insert silent check operator for root graph
   silent_check->Run(root_graph);
 
   // insert silent check operator for sub-graphs

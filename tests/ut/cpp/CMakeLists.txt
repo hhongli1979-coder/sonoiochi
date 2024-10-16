@@ -192,9 +192,11 @@ file(GLOB_RECURSE MINDSPORE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "../../../mindspore/ccsrc/plugin/device/ascend/hal/device/ascend_vmm_adapter.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/hal/device/lic_manager.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/hal/device/tasksink/rtmodel_zero_copy.cc"
-        "../../../mindspore/ccsrc/plugin/device/ascend/hal/hardware/ascend_collective_comm_lib.cc"
-        "../../../mindspore/ccsrc/plugin/device/ascend/hal/hardware/hccl_watch_dog_thread.cc"
-        "../../../mindspore/ccsrc/plugin/device/ascend/hal/hardware/ascend_communication_group.cc"
+        "../../../mindspore/ccsrc/plugin/device/ascend/hal/hardware/ascend_collective_comm/
+        ascend_collective_comm_lib.cc"
+        "../../../mindspore/ccsrc/plugin/device/ascend/hal/hardware/ascend_collective_comm/hccl_watch_dog_thread.cc"
+        "../../../mindspore/ccsrc/plugin/device/ascend/hal/hardware/ascend_collective_comm/
+        ascend_communication_group.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/hal/hardware/ascend_device_context.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/hal/hardware/ascend_device_res_manager.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/hal/hardware/ascend_kernel_executor.cc"
@@ -228,6 +230,7 @@ file(GLOB_RECURSE MINDSPORE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "../../../mindspore/ccsrc/plugin/device/ascend/optimizer/ge/*.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/optimizer/ge_backend_optimization.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/optimizer/ge_optimization.cc"
+        "../../../mindspore/ccsrc/plugin/device/ascend/optimizer/optimizer_utils.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/optimizer/get_value_helper.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/optimizer/backend_common_unify_mindir.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/optimizer/format_type/insert_cast.cc"
@@ -248,13 +251,13 @@ file(GLOB_RECURSE MINDSPORE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "../../../mindspore/ccsrc/plugin/device/ascend/optimizer/ir_fusion/batchnormgrad_to_bninfergrad.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/optimizer/ir_fusion/histogram_fixed_width_fusion.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/optimizer/ir_fusion/adaptive_max_pool2d_fusion.cc"
-        "../../../mindspore/ccsrc/plugin/device/ascend/optimizer/ir_fusion/add_layer_norm_fusion.cc"
-        "../../../mindspore/ccsrc/plugin/device/ascend/optimizer/ir_fusion/add_rms_norm_quant_fusion.cc"
+        "../../../mindspore/ccsrc/plugin/device/ascend/optimizer/ir_fusion_infer/add_layer_norm_fusion.cc"
+        "../../../mindspore/ccsrc/plugin/device/ascend/optimizer/ir_fusion_infer/add_rms_norm_quant_fusion.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/optimizer/ir_fusion/inference_weight_preprocess_utils.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/optimizer/ir_fusion/inference_qbmm_fusion_base.cc"
-        "../../../mindspore/ccsrc/plugin/device/ascend/optimizer/ir_fusion/inference_qbmm_add_fusion.cc"
-        "../../../mindspore/ccsrc/plugin/device/ascend/optimizer/ir_fusion/inference_swiglu_fusion.cc"
-        "../../../mindspore/ccsrc/plugin/device/ascend/optimizer/ir_fusion/inference_matmul_split_fusion.cc"
+        "../../../mindspore/ccsrc/plugin/device/ascend/optimizer/ir_fusion_infer/inference_qbmm_add_fusion.cc"
+        "../../../mindspore/ccsrc/plugin/device/ascend/optimizer/ir_fusion_infer/inference_swiglu_fusion.cc"
+        "../../../mindspore/ccsrc/plugin/device/ascend/optimizer/ir_fusion_infer/inference_matmul_split_fusion.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/optimizer/common/gllo_utils.cc"
         "../../../mindspore/ccsrc/backend/common/graph_kernel/*.cc"
         "../../../mindspore/ccsrc/backend/common/expander/*.cc"
@@ -299,13 +302,7 @@ file(GLOB_RECURSE MINDSPORE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
 
 list(REMOVE_ITEM MINDSPORE_SRC_LIST
         "../../../mindspore/ccsrc/distributed/rpc/rdma/rdma_client.cc"
-        "../../../mindspore/ccsrc/distributed/rpc/rdma/rdma_server.cc"
-        "../../../mindspore/ccsrc/plugin/device/ascend/optimizer/mindir/ascend_vm_op_adapter.cc"
-        "../../../mindspore/ccsrc/plugin/device/ascend/optimizer/mindir/conv2d_unify_mindir.cc"
-        "../../../mindspore/ccsrc/plugin/device/ascend/optimizer/ge/dropout_for_ge.cc"
-        "../../../mindspore/ccsrc/plugin/device/ascend/optimizer/ge/convert_attr_to_input.cc"
-        "../../../mindspore/ccsrc/plugin/device/ascend/optimizer/ge/convert_resize_nearest_neighbor_x_dtype.cc"
-        "../../../mindspore/ccsrc/plugin/device/ascend/optimizer/ge/batchnorm_transform.cc")
+        "../../../mindspore/ccsrc/distributed/rpc/rdma/rdma_server.cc")
 list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/ps/util.cc")
 list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/plugin/device/ascend/optimizer/create_node_helper.cc")
 list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/ps/scheduler.cc")

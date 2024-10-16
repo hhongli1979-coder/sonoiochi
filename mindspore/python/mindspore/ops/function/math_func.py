@@ -32,7 +32,7 @@ from mindspore.ops import composite as C
 from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
 from mindspore.ops.primitive import constexpr, _primexpr
 from mindspore.ops.operations._inner_ops import TileSize
-from mindspore.ops.auto_generate import Cummin, BatchMatMul, BernoulliExt, lin_space_ext_op, Norm, BitwiseAndScalar,\
+from mindspore.ops.auto_generate import Cummin, BatchMatMul, BernoulliExt, lin_space_ext_op, BitwiseAndScalar,\
     BitwiseAndTensor, BitwiseOrScalar, BitwiseOrTensor, BitwiseXorScalar, BitwiseXorTensor, RemainderTensorTensor,\
     RemainderTensorScalar, RemainderScalarTensor
 from mindspore.ops import auto_generate
@@ -43,7 +43,7 @@ from mindspore.ops.operations.math_ops import Ormqr
 from mindspore.ops.operations.math_ops import DivMod
 from mindspore.ops.operations.array_ops import MatrixSetDiagV3, Transpose
 from mindspore.ops.auto_generate import (minimum, maximum, mul, sin, sinc, sinh, cummax, real, conj, add, sub, cos,
-                                         cosh, nan_to_num,
+                                         cosh, nan_to_num, norm_op, lp_norm_v2_op,
                                          matrix_exp, sqrt, rsqrt, square, trace, nextafter, abs, acos, acosh, angle,
                                          asin, asinh, atan, atan2, atanh, ceil, equal, erf, erfc, erfinv, exp, expm1,
                                          floor, floor_divide, floor_mod, gcd, greater, greater_equal, less, less_equal,
@@ -4124,7 +4124,7 @@ def histc(input, bins=100, min=0., max=0.):
         max (int, float, optional): An optional float of the upper end of the range (inclusive). Default: ``0.0`` .
 
     Returns:
-        Tensor, 1-D Tensor with type int32.
+        1-D Tensor. If the input is int32, the output returns int32, otherwise it returns float32.
 
     Raises:
         TypeError: If `input` is not a Tensor.
@@ -4142,7 +4142,7 @@ def histc(input, bins=100, min=0., max=0.):
         >>> x = Tensor([1., 2, 1])
         >>> y = ops.histc(x, bins=4, min=0.0, max=3.0)
         >>> print(y)
-        [0 2 1 0]
+        [0. 2. 1. 0.]
     """
     if not isinstance(min, (int, float)):
         raise TypeError(f"For 'histc', parameter 'min' must be an int or float, but got {type(min)}.")
@@ -7496,14 +7496,14 @@ def _compute_vector_norm_inf(x, dim, keepdims, norm_func):
     return ret_norm
 
 
-def norm_ext(A, ord=None, dim=None, keepdim=False, *, dtype=None):
+def norm_ext(input, p='fro', dim=None, keepdim=False, *, dtype=None):
     r"""
     Returns the matrix norm or vector norm of a given tensor.
 
-    `ord` is the calculation mode of norm. The following norm modes are supported.
+    `p` is the calculation mode of norm. The following norm modes are supported.
 
     ====================== ================================ ==========================================
-    `ord`                   norm for matrices               norm for vectors
+    `p`                     norm for matrices               norm for vectors
     ====================== ================================ ==========================================
     `None` (default)        Frobenius norm                   `2`-norm (see below)
     `'fro'`                 Frobenius norm                   -- not supported --
@@ -7511,44 +7511,31 @@ def norm_ext(A, ord=None, dim=None, keepdim=False, *, dtype=None):
     `inf`                   :math:`max(sum(abs(x), dim=1))`  :math:`max(abs(x))`
     `-inf`                  :math:`min(sum(abs(x), dim=1))`  :math:`min(abs(x))`
     `0`                     -- not supported --              :math:`sum(x != 0)`
-    `1`                     :math:`max(sum(abs(x), dim=0))`  as below
-    `-1`                    :math:`min(sum(abs(x), dim=0))`  as below
-    `2`                     largest singular value           as below
-    `-2`                    smallest singular value          as below
     other `int` or `float`  -- not supported --              :math:`sum(abs(x)^{ord})^{(1 / ord)}`
     ====================== ================================ ==========================================
 
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
     Args:
-        A (Tensor): Tensor of shape :math:`(*, n)` or :math:`(*, m, n)` where * is zero or more batch dimensions.
-        ord (Union[int, float, inf, -inf, 'fro', 'nuc'], optional): norm's mode. refer to the table above for
-            behavior. Default: ``None`` .
+        input (Tensor): The input of LogSigmoid with data type of bfloat16, float16 or float32.
+            The shape is :math:`(*)` where :math:`*` means, any number of additional dimensions.
+        p (Union[int, float, inf, -inf, 'fro', 'nuc'], optional): norm's mode. refer to the table above for
+            behavior. Default: ``fro`` .
         dim (Union[int, Tuple(int)], optional): calculate the dimension of vector norm or matrix norm.
             Default: ``None`` .
-
-            - When `dim` is int, it will be calculated by vector norm.
-
-            - When `dim` is a 2-tuple, it will be calculated by matrix norm.
-
-            - If `dim` is None and `ord` is None, `A` will be flattened to 1D and the 2-norm
-              of the vector will be calculated.
-
-            - If `dim` is None and `ord` is not None, `A` must be 1D or 2D.
-
         keepdim (bool): whether the output Tensor retains the original dimension. Default: ``False`` .
 
     Keyword Args:
-        dtype (:class:`mindspore.dtype`, optional): When set, `A` will be converted to the specified type,
+        dtype (:class:`mindspore.dtype`, optional): When set, `input` will be converted to the specified type,
             `dtype`, before execution, and dtype of returned Tensor will also be `dtype`. Default: ``None`` .
 
     Returns:
-        Tensor, the result of norm calculation on the specified dimension, `dim`, has the same dtype as `A`.
+        Tensor, the result of norm calculation on the specified dimension, `dim`, has the same dtype as `input`.
 
     Raises:
         ValueError: If `dim` is out of range.
         TypeError: If `dim` is neither an int nor a tuple of int.
-        TypeError: If `A` is a vector and `ord` is a str.
-        ValueError: If `A` is a matrices and `ord` is not in valid mode.
-        ValueError: If `A` is a matrices and `ord` is an integer but not in [1, -1, 2, -2].
         ValueError: If two elements of `dim` is same after normalize.
         ValueError: If any elements of `dim` is out of range.
 
@@ -7556,23 +7543,29 @@ def norm_ext(A, ord=None, dim=None, keepdim=False, *, dtype=None):
         ``Ascend``
 
     Note:
-        Currently, it only support `ops.function.math_func.norm_ext(A)`.
+        Currently, it only support `ops.function.math_func.norm_ext(input, p=number)`.
 
     Examples:
         >>> import mindspore as ms
         >>> from mindspore import ops
         >>> data_range = ops.arange(-13, 13, dtype=ms.float32)
-        >>> # Exclude 0 from original data for 0 is invalid input when `ord` is negative.
         >>> x = data_range[data_range != 0]
         >>> y = x.reshape(5, 5)
-        >>> print(ops.function.math_func.norm_ext(x))
+        >>> print(ops.function.math_func.norm_ext(x, 2.0))
         38.327538
-        >>> print(ops.norm(x, 0))
-        25.0
     """
-    norm_ext_op = Norm()
-    return norm_ext_op(A, ord, dim, keepdim, dtype)
-
+    if isinstance(p, (int, float)):
+        if float(p) in [0.0, 1.0, 2.0, 3.0]:
+            return norm_op(input, p, dim, keepdim, dtype)
+        if dtype is None:
+            return lp_norm_v2_op(input, p, dim, keepdim, 0.0)
+        return ops.cast(lp_norm_v2_op(input, p, dim, keepdim, 0.0), dtype)
+    if p == 'fro':
+        if isinstance(dim, (list, tuple)) and len(dim) > 2:
+            raise ValueError(f"For `norm_ext`, the size of `dim` cannot be greater than 2 "
+                             f"when the mode of norm is `fro`.")
+        return norm_op(input, 2.0, dim, keepdim, dtype)
+    raise ValueError(f"For `norm_ext`, the value of `p` cannot be `{p}` currently.")
 
 def vector_norm(x, ord=2, axis=None, keepdims=False, *, dtype=None):
     r"""
@@ -8632,9 +8625,6 @@ def baddbmm_ext(input, batch1, batch2, *, beta=1, alpha=1):
 
     .. math::
         \text{out}_{i} = \beta \text{input}_{i} + \alpha (\text{batch1}_{i} \mathbin{@} \text{batch2}_{i})
-
-    .. warning::
-        This is an experimental API that is subject to change or deletion.
 
     Args:
         input (Tensor): The input Tensor. When batch1 is a :math:`(C, W, T)` Tensor and batch2 is a
@@ -11907,7 +11897,8 @@ def batch_dot(x1, x2, axes=None):
 
     return final_result
 
-def round(input, *, decimals=None):
+
+def round(input, *, decimals=0):
     r"""
     Returns half to even of a tensor element-wise.
 

@@ -160,6 +160,7 @@ constexpr auto kAttrSrcRank = "src_rank";
 constexpr auto kAttrSrTag = "sr_tag";
 constexpr auto kAttrRootRank = "root_rank";
 constexpr auto kAttrComm = "comm";
+constexpr auto kAttrCollectiveCommLib = "collective_comm_lib";
 constexpr auto kAttrIsTraining = "is_training";
 constexpr auto kAttrFusionId = "fusion_id";
 constexpr auto kAttrDuplicated = "duplicated";
@@ -765,6 +766,7 @@ constexpr auto kRankID = "RANK_ID";
 
 // pyexecute.
 constexpr auto kSyncUserDataHandler = "sync_user_data_handler";
+constexpr auto kGetValueByUserDataHandler = "get_value_by_user_data_handler";
 
 constexpr auto kRealElementsSize = "real_elements_size";
 
@@ -811,6 +813,7 @@ COMMON_EXPORT size_t GetSystemMemorySize(const std::string &key);
 COMMON_EXPORT size_t GetSystemFreeDiskSize(const std::string &path);
 
 COMMON_EXPORT bool IsEnableRefMode();
+COMMON_EXPORT bool IsDisableGeKernel();
 COMMON_EXPORT bool IsMemoryPoolRecycle();
 
 COMMON_EXPORT AnfNodeWeakPtrList SuccDeeperWithAttrGraph(const AnfNodePtr &node);

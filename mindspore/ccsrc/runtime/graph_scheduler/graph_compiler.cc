@@ -476,24 +476,20 @@ void ResetNodeId(const std::vector<KernelGraphPtr> &graphs) {
     }
 #endif
     const auto &all_nodes = TopoSort(graph->get_return(), SuccDeeperSimple);
-    constexpr size_t name_scope_id = 1;
-    constexpr size_t name_suffix_id = 3;
     for (const auto &node : all_nodes) {
       if (node != nullptr && node->isa<CNode>()) {
         const auto &cnode = node->cast<CNodePtr>();
         MS_EXCEPTION_IF_NULL(cnode);
         const auto &fullname = cnode->fullname_with_scope();
-        const std::regex opname_regex("(.*)\\-op(\\d*)(.*)");  // scope&prim + -op + opid + suffix
-        std::smatch opname_match;
-        if (std::regex_match(fullname, opname_match, opname_regex)) {
-          std::string id_prefix = opname_match[name_scope_id].str() + "-op";
-          if (node_ids.find(id_prefix) == node_ids.end()) {
-            node_ids[id_prefix] = 0;
+        auto op_index = fullname.rfind("-op");
+        if (op_index != string::npos) {
+          auto scope_prefix = fullname.substr(0, op_index);
+          if (node_ids.find(scope_prefix) == node_ids.end()) {
+            node_ids[scope_prefix] = 0;
           } else {
-            node_ids[id_prefix]++;
+            node_ids[scope_prefix]++;
           }
-          cnode->set_fullname_with_scope(id_prefix + std::to_string(node_ids[id_prefix]) +
-                                         opname_match[name_suffix_id].str());
+          cnode->set_fullname_with_scope(scope_prefix + "-op" + std::to_string(node_ids[scope_prefix]));
         }
       }
     }
@@ -534,12 +530,7 @@ KernelGraphPtr GraphCompiler::ConvertGraphToGeNode(KernelGraphPtr kernel_graph, 
       continue;
     }
     // create new input
-    AnfNodePtr new_node;
-    if (input->isa<Parameter>()) {
-      new_node = session_->CreateNewParameter(input, new_kernel_graph.get());
-    } else {
-      MS_LOG(EXCEPTION) << "input node is not parameter or cnode, node: " << input->DebugString();
-    }
+    AnfNodePtr new_node = session_->CreateNewParameter(input, new_kernel_graph.get());
     MS_EXCEPTION_IF_NULL(new_node);
 
     // add new input to maps
@@ -590,7 +581,15 @@ KernelGraphPtr GraphCompiler::ConvertGraphToGeNode(KernelGraphPtr kernel_graph, 
   // create GEGraphOp node
   auto call_inline = new_kernel_graph->NewCNode(call_inline_inputs);
   MS_EXCEPTION_IF_NULL(call_inline);
-  call_inline->set_abstract(kernel_graph->get_return()->abstract());
+  auto outputs_abstract = kernel_graph->get_return()->abstract();
+  // one output do not use AbstractSequence, otherwise cannot recognize None
+  if (outputs_abstract->isa<abstract::AbstractSequence>() &&
+      outputs_abstract->cast<abstract::AbstractSequencePtr>()->elements().size() == 1) {
+    call_inline->set_abstract(outputs_abstract->cast<abstract::AbstractSequencePtr>()->elements()[0]);
+  } else {
+    call_inline->set_abstract(outputs_abstract);
+  }
+
   common::AnfAlgo::SetNodeAttr(kAttrKernelGraph, MakeValue(kernel_graph), call_inline);
   auto output_num = io_nodes.second.size();
   common::AnfAlgo::SetNodeAttr(kAttrOutputNum, MakeValue<int64_t>(output_num), call_inline);
@@ -636,7 +635,7 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment,
   }
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  if (!common::IsDisableRuntimeConfig(common::kRuntimeGeKernel)) {
+  if (!IsDisableGeKernel()) {
     if (context_ptr->backend_policy() == "ge" && device_context->GetDeviceType() == device::DeviceType::kAscend &&
         !run_in_pynative && (actual_run_mode == device::RunMode::kGraphMode) && IsEnableRefMode()) {
       kernel_graph->set_run_mode(actual_run_mode);

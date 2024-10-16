@@ -1117,12 +1117,14 @@ void DynDismantleRecvOMLTensor(const AnfNodePtr &recv_oml_tensor, CNodePtr *cur_
                                             {NewTupleGetItemNode(q_shape, 0), NewTupleGetItemNode(q_shape, 1),
                                              NewTupleGetItemNode(q_shape, 2), NewTupleGetItemNode(q_shape, 3)},
                                             {1, 1, 1, 1});
+  (*cur_attn_out) = NewCastNode(*cur_attn_out, TypeId::kNumberTypeFloat32);
   (*cur_softmax_max) = NewDynStridedSliceNode(
     recv_oml_tensor,
     {NewValueNode<int64_t>(0), NewValueNode<int64_t>(0), NewValueNode<int64_t>(0), NewTupleGetItemNode(q_shape, 3)},
     {NewTupleGetItemNode(q_shape, 0), NewTupleGetItemNode(q_shape, 1), NewTupleGetItemNode(q_shape, 2),
      NewScalarAddNode(NewTupleGetItemNode(q_shape, 3), NewValueNode<int64_t>(8))},
     {1, 1, 1, 1});
+  (*cur_softmax_max) = NewCastNode(*cur_softmax_max, TypeId::kNumberTypeFloat32);
   (*cur_softmax_sum) = NewDynStridedSliceNode(
     recv_oml_tensor,
     {NewValueNode<int64_t>(0), NewValueNode<int64_t>(0), NewValueNode<int64_t>(0),
@@ -1130,6 +1132,7 @@ void DynDismantleRecvOMLTensor(const AnfNodePtr &recv_oml_tensor, CNodePtr *cur_
     {NewTupleGetItemNode(q_shape, 0), NewTupleGetItemNode(q_shape, 1), NewTupleGetItemNode(q_shape, 2),
      NewScalarAddNode(NewTupleGetItemNode(q_shape, 3), NewValueNode<int64_t>(16))},
     {1, 1, 1, 1});
+  (*cur_softmax_sum) = NewCastNode(*cur_softmax_sum, TypeId::kNumberTypeFloat32);
 }
 
 int64_t GetSendQKVDstRank(size_t rank, size_t step, size_t sp_size) { return (rank + step + 1) % sp_size; }
@@ -1525,13 +1528,17 @@ void HandleFAResult(size_t actual_step, CNodePtr *acc_attention, CNodePtr *histo
       *cur_softmax_sum = CreateDepend(*cur_softmax_sum, *latest_send_oml);
       *cur_attn_out = CreateDepend(*cur_attn_out, *latest_send_oml);
     }
+    bool need_update = *latest_recv_oml == nullptr ? true : false;
     UpdateAttentionOutput(history_max, history_sum, acc_attention, *cur_softmax_max, *cur_softmax_sum, *cur_attn_out,
-                          fa_b, fa_s1, fa_n1, fa_h1, FASInputLayoutMode::BNSD, fa_index, actual_step, output_type_id);
+                          fa_b, fa_s1, fa_n1, fa_h1, FASInputLayoutMode::BNSD, fa_index, actual_step, output_type_id,
+                          need_update);
     *latest_fa_op = *acc_attention;
     if ((*latest_recv_oml) != nullptr) {
+      *latest_recv_oml = CreateDepend(*latest_recv_oml, *latest_fa_op);
       DismantleRecvOMLTensor(*latest_recv_oml, cur_attn_out, cur_softmax_max, cur_softmax_sum, q_shape);
       UpdateAttentionOutput(history_max, history_sum, acc_attention, *cur_softmax_max, *cur_softmax_sum, *cur_attn_out,
-                            fa_b, fa_s1, fa_n1, fa_h1, FASInputLayoutMode::BNSD, fa_index, actual_step, output_type_id);
+                            fa_b, fa_s1, fa_n1, fa_h1, FASInputLayoutMode::BNSD, fa_index, actual_step, output_type_id,
+                            true);
       *latest_fa_op = *acc_attention;
     }
   } else {
@@ -1558,6 +1565,7 @@ void HandleFAResult(size_t actual_step, CNodePtr *acc_attention, CNodePtr *histo
                             fa_b, fa_s1, fa_n1, fa_h1, FASInputLayoutMode::BNSD, fa_index, actual_step, output_type_id);
       *latest_fa_op = *acc_attention;
       if ((*latest_recv_oml) != nullptr) {
+        *latest_recv_oml = CreateDepend(*latest_recv_oml, *latest_fa_op);
         DismantleRecvOMLTensor(*latest_recv_oml, cur_attn_out, cur_softmax_max, cur_softmax_sum, q_shape);
         UpdateAttentionOutput(history_max, history_sum, acc_attention, *cur_softmax_max, *cur_softmax_sum,
                               *cur_attn_out, fa_b, fa_s1, fa_n1, fa_h1, FASInputLayoutMode::BNSD, fa_index, actual_step,
@@ -1736,6 +1744,7 @@ CNodePtr CreateReplaceFlashSPGraph(const FuncGraphManagerPtr &manager,
     }
   }
   acc_attention = CreateDepends(acc_attention, {latest_send_qkv, latest_recv_qkv, latest_send_oml, latest_recv_oml});
+  acc_attention->AddPrimalAttr(RING_ATTENTION_UPDATE_ATTN, MakeValue<int>(fa_index));
   acc_attention = NewCastNode(acc_attention, output_type_id);
   if (input_layout == FASInputLayoutMode::BSH) {
     auto tmp_tup1 = parallel::CreateTuple({0, 2, 1, 3});
@@ -2551,11 +2560,12 @@ static CNodePtr GetForwardCnodeByFuncGraphCNode(const CNodePtr &cnode) {
   return output_tuple_cnode->input(kIndex1)->cast<CNodePtr>();
 }
 
-static CNodePtr GetLastInputFuncGraphCNode(const CNodePtr &cnode) {
+static CNodePtr GetLastInputFuncGraphCNode(const CNodePtr &cnode, const int input_index) {
   CNodePtr cnode_input_graph_node = cnode;
   MS_EXCEPTION_IF_NULL(cnode_input_graph_node);
+  // input_index decide the q, k, v
+  auto cnode_input_q_get = cnode_input_graph_node->input(input_index)->cast<CNodePtr>();
   while (1) {
-    auto cnode_input_q_get = cnode_input_graph_node->input(kIndex1)->cast<CNodePtr>();
     cnode_input_graph_node = GetFuncGraphCNodeByForwardGetItem(cnode_input_q_get);
     if (cnode_input_graph_node == nullptr) {
       MS_LOG(EXCEPTION) << "Can not find the input graph cnode for the node: " << cnode->DebugString();
@@ -2568,9 +2578,95 @@ static CNodePtr GetLastInputFuncGraphCNode(const CNodePtr &cnode) {
         !IsPrimitiveCNode(input_forward_cnode, prim::kPrimReceive) &&
         !IsPrimitiveCNode(input_forward_cnode, prim::kPrimSend)) {
       break;
+    } else {
+      // skip the Depend, Receive and Send, get the last input node.
+      cnode_input_q_get = cnode_input_graph_node->input(kIndex1)->cast<CNodePtr>();
     }
   }
   return cnode_input_graph_node;
+}
+
+std::vector<AnfNodePtr> GetLastFAInputCNodeVector(const CNodePtr cnode, const std::string &origin_index,
+                                                  const NodeUsersMap &node_users_map) {
+  std::vector<AnfNodePtr> fa_input_node_vector;
+  // q input
+  CNodePtr cnode_q_input_graph_node = GetLastInputFuncGraphCNode(cnode, kIndex1);
+  MS_EXCEPTION_IF_NULL(cnode_q_input_graph_node);
+  // find the getitem node of the fa input bprop graph.
+  auto fa_input1_bprop_get_item = GetDoutGetItemByFuncGraphNode(cnode_q_input_graph_node, node_users_map);
+  MS_EXCEPTION_IF_NULL(fa_input1_bprop_get_item);
+  fa_input_node_vector.push_back(fa_input1_bprop_get_item);
+  MS_LOG(INFO) << "Find the FA q input bprop getitem node to attach: " << fa_input1_bprop_get_item->DebugString()
+               << ". The RING_ATTENTION_INDEX/FLASH_INDEX:" << origin_index;
+
+  // k input
+  CNodePtr cnode_k_input_graph_node = GetLastInputFuncGraphCNode(cnode, kIndex2);
+  MS_EXCEPTION_IF_NULL(cnode_k_input_graph_node);
+  auto fa_input2_bprop_get_item = GetDoutGetItemByFuncGraphNode(cnode_k_input_graph_node, node_users_map);
+  MS_EXCEPTION_IF_NULL(fa_input2_bprop_get_item);
+  fa_input_node_vector.push_back(fa_input2_bprop_get_item);
+  MS_LOG(INFO) << "Find the FA k input bprop getitem node to attach: " << fa_input2_bprop_get_item->DebugString()
+               << ". The RING_ATTENTION_INDEX/FLASH_INDEX:" << origin_index;
+
+  // v input
+  CNodePtr cnode_v_input_graph_node = GetLastInputFuncGraphCNode(cnode, kIndex3);
+  MS_EXCEPTION_IF_NULL(cnode_v_input_graph_node);
+  auto fa_input3_bprop_get_item = GetDoutGetItemByFuncGraphNode(cnode_v_input_graph_node, node_users_map);
+  MS_EXCEPTION_IF_NULL(fa_input3_bprop_get_item);
+  fa_input_node_vector.push_back(fa_input3_bprop_get_item);
+  MS_LOG(INFO) << "Find the FA v input bprop getitem node to attach: " << fa_input3_bprop_get_item->DebugString()
+               << ". The RING_ATTENTION_INDEX/FLASH_INDEX:" << origin_index;
+  return fa_input_node_vector;
+}
+
+bool AttachCommTupleNodeToFA(const std::map<int, std::vector<AnfNodePtr>> &index_make_tuple_input_map,
+                             std::map<int, std::vector<AnfNodePtr>> *index_fa_input_bprop_getitem_map,
+                             const FuncGraphPtr &grad_graph, const FuncGraphManagerPtr &manager) {
+  for (auto &index_fa_bprop_getitem_vector : *index_fa_input_bprop_getitem_map) {
+    auto index = index_fa_bprop_getitem_vector.first;
+
+    auto make_tuple_input_it = index_make_tuple_input_map.find(index);
+    if (make_tuple_input_it == index_make_tuple_input_map.end()) {
+      continue;
+    }
+    auto make_tuple = grad_graph->NewCNode(make_tuple_input_it->second);
+    MS_EXCEPTION_IF_NULL(make_tuple);
+
+    auto fa_bprop_getitem_vector = index_fa_bprop_getitem_vector.second;
+    for (auto fa_bprop_getitem : fa_bprop_getitem_vector) {
+      std::vector<AnfNodePtr> attach_node_input = {NewValueNode(prim::kPrimDepend), fa_bprop_getitem, make_tuple};
+      auto attach_node = grad_graph->NewCNode(attach_node_input);
+      MS_EXCEPTION_IF_NULL(attach_node);
+      MS_LOG(INFO) << "Attach_node for RA/FlashSP Send/Recv grad node: " << attach_node->DebugString();
+      manager->Replace(fa_bprop_getitem, attach_node);
+    }
+  }
+  return true;
+}
+
+void ProcessIndexMakeTupleInputMap(const AnfNodePtr &node, const CNodePtr &forward_cnode,
+                                   const NodeUsersMap &node_users_map, const std::string &origin_index,
+                                   std::map<int, std::vector<AnfNodePtr>> *index_make_tuple_input_map,
+                                   FuncGraphPtr *grad_graph) {
+  MS_LOG(INFO) << "Start to Handle the RA/FlashSP Send/Recv grad attaching for the forward comm node: "
+               << forward_cnode->DebugString();
+  auto comm_bprop_get_item = GetDoutGetItemByFuncGraphNode(node, node_users_map);
+  MS_EXCEPTION_IF_NULL(comm_bprop_get_item);
+  if (index_make_tuple_input_map->find(GetFaIndex(origin_index)) == index_make_tuple_input_map->end()) {
+    int fa_index = GetFaIndex(origin_index);
+    std::vector<AnfNodePtr> new_make_tuple_input = {NewValueNode(prim::kPrimMakeTuple), comm_bprop_get_item};
+    index_make_tuple_input_map->insert({fa_index, new_make_tuple_input});
+  } else {
+    auto &make_tuple_input = index_make_tuple_input_map->at(GetFaIndex(origin_index));
+    make_tuple_input.emplace_back(comm_bprop_get_item);
+  }
+  MS_LOG(INFO) << "Find the comm bprop getitem node to be attached: " << comm_bprop_get_item->DebugString()
+               << ", the corresponding forward node: " << forward_cnode->DebugString();
+  if (*grad_graph == nullptr) {
+    *grad_graph = comm_bprop_get_item->func_graph();
+  } else if (*grad_graph != comm_bprop_get_item->func_graph()) {
+    MS_LOG(EXCEPTION) << "Got Wrong Grad graph when attaching RA/FlashSP Send/Recv grad.";
+  }
 }
 
 bool FlashSPSendRecvNodeAttach(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) {
@@ -2588,7 +2684,7 @@ bool FlashSPSendRecvNodeAttach(const FuncGraphPtr &root, const opt::OptimizerPtr
   auto all_nodes = DeepScopedGraphSearch(ret_after);
   const auto &node_users_map = manager->node_users();
   FuncGraphPtr grad_graph;
-  std::map<int, AnfNodePtr> index_fa_input_bprop_getitem_map;
+  std::map<int, std::vector<AnfNodePtr>> index_fa_input_bprop_getitem_map;
   std::map<int, std::vector<AnfNodePtr>> index_make_tuple_input_map;
 
   for (auto &node : all_nodes) {
@@ -2613,65 +2709,30 @@ bool FlashSPSendRecvNodeAttach(const FuncGraphPtr &root, const opt::OptimizerPtr
       MS_LOG(INFO) << "Start to Handle the RA/FlashSP Send/Recv grad attaching for the forward FA node: "
                    << forward_cnode->DebugString();
       int fa_index = GetFaIndex(origin_index);
-      // find the last node of fa q input as the attaching node of send/receive tuple, skipping depend, send and
-      // receive.
-      CNodePtr cnode_input_graph_node = GetLastInputFuncGraphCNode(cnode);
-      MS_EXCEPTION_IF_NULL(cnode_input_graph_node);
-      // find the getitem node of the fa input bprop graph.
-      auto fa_input1_bprop_get_item = GetDoutGetItemByFuncGraphNode(cnode_input_graph_node, node_users_map);
-      MS_EXCEPTION_IF_NULL(fa_input1_bprop_get_item);
-      auto fa_input_forward_cnode = GetForwardCnodeByFuncGraphCNode(cnode_input_graph_node);
-      index_fa_input_bprop_getitem_map.insert({fa_index, fa_input1_bprop_get_item});
-      MS_LOG(INFO) << "Find the FA input bprop getitem node to attach: " << fa_input1_bprop_get_item->DebugString()
-                   << ", the corresponding forward FA node: " << forward_cnode->DebugString()
-                   << ", RING_ATTENTION_INDEX/FLASH_INDEX:" << origin_index
-                   << ", the corresponding attached op:" << fa_input_forward_cnode->DebugString();
+      // find the last node of fa q, k and v input as the attaching node of send/receive tuple, skipping depend, send
+      // and receive.
+      std::vector<AnfNodePtr> fa_input_node_vector = GetLastFAInputCNodeVector(cnode, origin_index, node_users_map);
+
+      MS_LOG(INFO) << "Find the FA input bprop getitem node vector to attach, the corresponding forward FA node: "
+                   << forward_cnode->DebugString() << ", RING_ATTENTION_INDEX/FLASH_INDEX:" << origin_index;
+      if (!fa_input_node_vector.empty()) {
+        index_fa_input_bprop_getitem_map.insert({fa_index, fa_input_node_vector});
+      }
       continue;
     }
-    if (!IsPrimitiveCNode(forward_cnode, prim::kPrimReceive) && !IsPrimitiveCNode(forward_cnode, prim::kPrimSend)) {
+    if (!IsPrimitiveCNode(forward_cnode, prim::kPrimReceive)) {
       continue;
     }
-    MS_LOG(INFO) << "Start to Handle the RA/FlashSP Send/Recv grad attaching for the forward comm node: "
-                 << forward_cnode->DebugString();
-    auto comm_bprop_get_item = GetDoutGetItemByFuncGraphNode(node, node_users_map);
-    MS_EXCEPTION_IF_NULL(comm_bprop_get_item);
-    if (index_make_tuple_input_map.find(GetFaIndex(origin_index)) == index_make_tuple_input_map.end()) {
-      int fa_index = GetFaIndex(origin_index);
-      std::vector<AnfNodePtr> new_make_tuple_input = {NewValueNode(prim::kPrimMakeTuple), comm_bprop_get_item};
-      index_make_tuple_input_map.insert({fa_index, new_make_tuple_input});
-    } else {
-      auto &make_tuple_input = index_make_tuple_input_map.at(GetFaIndex(origin_index));
-      make_tuple_input.emplace_back(comm_bprop_get_item);
-    }
-    MS_LOG(INFO) << "Find the comm bprop getitem node to be attached: " << comm_bprop_get_item->DebugString()
-                 << ", the corresponding forward node: " << forward_cnode->DebugString();
-    if (grad_graph == nullptr) {
-      grad_graph = comm_bprop_get_item->func_graph();
-    } else if (grad_graph != comm_bprop_get_item->func_graph()) {
-      MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Got Wrong Grad graph when attaching RA/FlashSP Send/Recv grad.";
-    }
+    ProcessIndexMakeTupleInputMap(node, forward_cnode, node_users_map, origin_index, &index_make_tuple_input_map,
+                                  &grad_graph);
   }
 
   if (index_fa_input_bprop_getitem_map.empty()) {
     MS_LOG(INFO) << "No RA/FlashSP Send/Recv grad is found to be attached.";
     return false;
   }
-  for (auto &index_fa_bprop_getitem : index_fa_input_bprop_getitem_map) {
-    auto index = index_fa_bprop_getitem.first;
-    auto fa_bprop_getitem = index_fa_bprop_getitem.second;
-    auto make_tuple_input_it = index_make_tuple_input_map.find(index);
-    if (make_tuple_input_it == index_make_tuple_input_map.end()) {
-      continue;
-    }
-    auto make_tuple = grad_graph->NewCNode(make_tuple_input_it->second);
-    MS_EXCEPTION_IF_NULL(make_tuple);
-    std::vector<AnfNodePtr> attach_node_input = {NewValueNode(prim::kPrimDepend), fa_bprop_getitem, make_tuple};
-    auto attach_node = grad_graph->NewCNode(attach_node_input);
-    MS_EXCEPTION_IF_NULL(attach_node);
-    MS_LOG(INFO) << "Attach_node for RA/FlashSP Send/Recv grad node: " << attach_node->DebugString();
-    manager->Replace(fa_bprop_getitem, attach_node);
-  }
-  return true;
+
+  return AttachCommTupleNodeToFA(index_make_tuple_input_map, &index_fa_input_bprop_getitem_map, grad_graph, manager);
 }
 }  // namespace parallel
 }  // namespace mindspore

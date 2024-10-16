@@ -16,6 +16,8 @@
 
 #include "include/backend/mem_reuse/abstract_dynamic_mem_pool.h"
 
+#include <stdio.h>
+
 #include <algorithm>
 #include <atomic>
 
@@ -67,8 +69,12 @@ MemBufAllocator::~MemBufAllocator() {
 void MemBufAllocator::ReleaseDeviceRes() {
   MS_LOG(INFO) << "Release device resource for allocator, " << BriefInfo()
                << ", mem_blocks_ size : " << mem_blocks_.size() << ".";
-  for (auto &mem_block : mem_blocks_) {
+  for (auto mem_block : mem_blocks_) {
+    MS_LOG(INFO) << "Clean mem block : " << mem_block->ToJson() << ".";
     (void)mem_block_cleaner_(mem_block);
+  }
+  for (auto mem_block : mem_blocks_) {
+    MS_LOG(INFO) << "Delete mem block : " << mem_block->ToJson() << ".";
     delete mem_block;
   }
   mem_blocks_.clear();
@@ -414,7 +420,7 @@ std::vector<DeviceMemPtr> AbstractDynamicMemPool::AllocContinuousTensorMem(const
   std::vector<DeviceMemPtr> device_addr_list;
   size_t total_size = std::accumulate(size_list.begin(), size_list.end(), IntToSize(0));
   // Pre-alloc the one whole piece memory.
-  auto device_addr = AllocTensorMem(total_size, false, false, stream_id);
+  auto device_addr = AbstractDynamicMemPool::AllocTensorMem(total_size, false, false, stream_id);
   if (!device_addr) {
     return device_addr_list;
   }
@@ -693,6 +699,10 @@ bool AbstractDynamicMemPool::WaitEvent(int64_t task_id_on_stream, uint32_t user_
       (void)iter->second.erase(mem_buf);
       mem_stat_.used_by_event_size_ -= mem_buf->size_;
       if (mem_buf->status_ == DynamicMemBufStatus::kMemBufUsedByEvent) {
+        // Force clear all mem bufs.
+        for (auto &stream_pair_mem_bufs : stream_pair_mem_bufs_) {
+          (void)stream_pair_mem_bufs.second.erase(mem_buf);
+        }
         (void)DoFreeTensorMem(mem_buf->addr_);
       }
     }
@@ -704,19 +714,23 @@ bool AbstractDynamicMemPool::WaitEvent(int64_t task_id_on_stream, uint32_t memor
   MS_LOG(DEBUG) << "Wait event for task id on stream : " << task_id_on_stream
                 << ", memory stream id : " << memory_stream_id << ".";
   LockGuard lock(lock_);
-  for (auto &stream_pair_mem_bufs_ : stream_pair_mem_bufs_) {
-    const auto &[user_stream, memory_stream] = stream_pair_mem_bufs_.first;
+  for (auto &stream_pair_mem_bufs : stream_pair_mem_bufs_) {
+    const auto &[user_stream, memory_stream] = stream_pair_mem_bufs.first;
     if (memory_stream != memory_stream_id) {
       continue;
     }
-    auto mem_bufs_ = stream_pair_mem_bufs_.second;
-    for (const auto &mem_buf : mem_bufs_) {
+    auto mem_bufs = stream_pair_mem_bufs.second;
+    for (const auto &mem_buf : mem_bufs) {
       mem_buf->WaitEvent(task_id_on_stream, user_stream);
       // Remove event and try to free memory.
       if (mem_buf->IsEventNotUsed()) {
-        (void)stream_pair_mem_bufs_.second.erase(mem_buf);
+        (void)stream_pair_mem_bufs.second.erase(mem_buf);
         mem_stat_.used_by_event_size_ -= mem_buf->size_;
         if (mem_buf->status_ == DynamicMemBufStatus::kMemBufUsedByEvent) {
+          // Force clear all mem bufs.
+          for (auto &kv : stream_pair_mem_bufs_) {
+            (void)kv.second.erase(mem_buf);
+          }
           (void)DoFreeTensorMem(mem_buf->addr_);
         }
       }
@@ -812,9 +826,29 @@ std::string GetPath() {
   }
   return path;
 }
+
+void SplitAndDumpLog(const std::string &log_str) {
+  const char *delim = "\n";
+  char *next_token;
+#ifdef _MSC_VER
+  const char *token = strtok_s(const_cast<char *>(log_str.c_str()), delim, &next_token);
+#else
+  const char *token = strtok_r(const_cast<char *>(log_str.c_str()), delim, &next_token);
+#endif
+  size_t count = 0;
+  const size_t max_count = 1000;
+  while (token && (count++ < max_count)) {
+    MS_LOG(INFO) << token;
+#ifdef _MSC_VER
+    token = strtok_s(NULL, delim, &next_token);
+#else
+    token = strtok_r(NULL, delim, &next_token);
+#endif
+  }
+}
 };  // namespace
 
-void AbstractDynamicMemPool::DumpDynamicMemPoolStateInfo() { MS_LOG(INFO) << DynamicMemPoolStateInfo(); }
+void AbstractDynamicMemPool::DumpDynamicMemPoolStateInfo() { SplitAndDumpLog(DynamicMemPoolStateInfo()); }
 
 std::string AbstractDynamicMemPool::DynamicMemPoolStateInfo() const {
   std::stringstream ss;
@@ -843,7 +877,7 @@ std::string AbstractDynamicMemPool::DynamicMemPoolStateInfo() const {
 
   ss << "The dynamic memory pool stat info : " << mem_stat_.ToReadableString()
      << ", actual peak used mem:" << ActualPeakStatistics() / kMBToByte
-     << ". Weight used size:" << mem_buf_used_stat[static_cast<int>(AllocatorType::kWeight)] / kMBToByte
+     << "M. Weight used size:" << mem_buf_used_stat[static_cast<int>(AllocatorType::kWeight)] / kMBToByte
      << "M, constant value used size:" << mem_buf_used_stat[static_cast<int>(AllocatorType::kConstantValue)] / kMBToByte
      << "M, kernel output used size:" << mem_buf_used_stat[static_cast<int>(AllocatorType::kKernelOutput)] / kMBToByte
      << "M, other used size:" << mem_buf_used_stat[static_cast<int>(AllocatorType::kOther)] / kMBToByte << "M.\n";

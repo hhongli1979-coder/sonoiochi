@@ -217,6 +217,64 @@ class ApiCachePool {
   std::unordered_map<std::string, std::string> pool_;
 };
 
+// check and throw only when enable uce.
+#define CHECK_AND_THROW_UCE_ERROR(aclnn_api)                                                                     \
+  do {                                                                                                           \
+    if (UCEException::GetInstance().enable_uce()) {                                                              \
+      if (aclrt_get_last_error != nullptr) {                                                                     \
+        auto error_code = aclrt_get_last_error(thread_level);                                                    \
+        MS_LOG(ERROR) << "Call " << aclnn_api << " failed, error code [" << error_code << "].";                  \
+        if (error_code == ACL_ERROR_RT_DEVICE_MEM_ERROR && !UCEException::GetInstance().get_has_throw_error()) { \
+          UCEException::GetInstance().set_uce_flag(true);                                                        \
+          MS_LOG(ERROR) << "UCEError error occurs when execute.";                                                \
+        } else if (error_code == ACL_ERROR_RT_DEVICE_TASK_ABORT) {                                               \
+          UCEException::GetInstance().set_force_stop_flag(true);                                                 \
+          MS_LOG(ERROR) << "ForceStopError error occurs when execute.";                                          \
+        }                                                                                                        \
+      }                                                                                                          \
+    }                                                                                                            \
+  } while (false)
+
+// For custom op generate executor.
+#define GEN_CUSTOM_EXECUTOR(aclnn_api, ...)                                                                       \
+  [](const std::string &api_str, const std::string &workspace_api_name, const auto &... args) -> auto {           \
+    static transform::ApiCachePool api_cache_pool;                                                                \
+    const char *api_name = api_cache_pool.get(api_str);                                                           \
+    const auto get_workspace_size_func_ptr = transform::GetOpApiFunc(workspace_api_name.c_str());                 \
+    if (get_workspace_size_func_ptr == nullptr) {                                                                 \
+      MS_LOG(EXCEPTION) << workspace_api_name << " not in " << transform::GetOpApiLibName() << ", please check!"; \
+    }                                                                                                             \
+    uint64_t workspace_size = 0;                                                                                  \
+    transform::aclOpExecutor *executor = nullptr;                                                                 \
+    std::function<void()> release_func = nullptr;                                                                 \
+    uint64_t *workspace_size_addr = &workspace_size;                                                              \
+    transform::aclOpExecutor **executor_addr = &executor;                                                         \
+    if (HitCache(api_name, executor_addr, workspace_size_addr, args...)) {                                        \
+      MS_LOG(DEBUG) << "gen executor aclnn cache hit.";                                                           \
+      return std::make_tuple(workspace_size, executor, release_func);                                             \
+    }                                                                                                             \
+    MS_LOG(DEBUG) << "gen executor aclnn cache miss.";                                                            \
+    auto init_mem_func = transform::OpApiDefaultResource::GetInstance().init_mem_func();                          \
+    if (init_mem_func) {                                                                                          \
+      init_mem_func(nullptr, false);                                                                              \
+    }                                                                                                             \
+    auto converted_params = transform::ConvertTypes(args..., workspace_size_addr, executor_addr);                 \
+    auto get_workspace_size_func = transform::ConvertToOpApiFunc(converted_params, get_workspace_size_func_ptr);  \
+    auto workspace_status = transform::call(get_workspace_size_func, converted_params);                           \
+    if (workspace_status != 0) {                                                                                  \
+      MS_LOG(EXCEPTION) << workspace_api_name << " call failed, please check!";                                   \
+    }                                                                                                             \
+    auto releas_call = transform::ReleaseCall(std::move(converted_params));                                       \
+    release_func = std::function<void()>(releas_call);                                                            \
+    auto uninit_mem_func = transform::OpApiDefaultResource::GetInstance().uninit_mem_func();                      \
+    if (uninit_mem_func) {                                                                                        \
+      uninit_mem_func(nullptr, false);                                                                            \
+    }                                                                                                             \
+    transform::UninitCacheThreadLocal();                                                                          \
+    return std::make_tuple(workspace_size, executor, release_func);                                               \
+  }                                                                                                               \
+  (aclnn_api, aclnn_api + "GetWorkspaceSize", __VA_ARGS__)
+
 // For normal generate executor.
 #define GEN_EXECUTOR(aclnn_api, ...)                                                                              \
   [](const std::string &api_str, const std::string &workspace_api_name, const auto &... args) -> auto {           \
@@ -350,6 +408,31 @@ class ApiCachePool {
       transform::ConvertToOpApiFunc(converted_params, get_workspace_size_func_ptr);                               \
     auto workspace_status = transform::call(get_workspace_size_func, converted_params);                           \
     if (workspace_status != 0) {                                                                                  \
+      CHECK_AND_THROW_UCE_ERROR(workspace_api_name);                                                              \
+      MS_LOG(EXCEPTION) << workspace_api_name << " call failed, please check!";                                   \
+    }                                                                                                             \
+    int32_t repeat_ret = transform::SetExecutorRepeatable(workspace_api_name, executor);                          \
+    auto graph_cache = transform::GraphCache(executor, std::move(converted_params));                              \
+    auto process_cache = transform::ProcessCache(graph_cache);                                                    \
+    return std::make_tuple(workspace_size, executor, process_cache, repeat_ret);                                  \
+  }                                                                                                               \
+  (aclnn_api + "GetWorkspaceSize", __VA_ARGS__)
+
+#define GEN_CUSTOM_EXECUTOR_FOR_RESIZE(aclnn_api, ...)                                                            \
+  [](const std::string &workspace_api_name, const auto &... args) -> auto {                                       \
+    const auto get_workspace_size_func_ptr = transform::GetOpApiFunc(workspace_api_name.c_str());                 \
+    if (get_workspace_size_func_ptr == nullptr) {                                                                 \
+      MS_LOG(EXCEPTION) << workspace_api_name << " not in " << transform::GetOpApiLibName() << ", please check!"; \
+    }                                                                                                             \
+    uint64_t workspace_size = 0;                                                                                  \
+    transform::aclOpExecutor *executor = nullptr;                                                                 \
+    uint64_t *workspace_size_addr = &workspace_size;                                                              \
+    transform::aclOpExecutor **executor_addr = &executor;                                                         \
+    auto converted_params = transform::ConvertTypes(args..., workspace_size_addr, executor_addr);                 \
+    auto get_workspace_size_func = transform::ConvertToOpApiFunc(converted_params, get_workspace_size_func_ptr);  \
+    auto workspace_status = transform::call(get_workspace_size_func, converted_params);                           \
+    if (workspace_status != 0) {                                                                                  \
+      CHECK_AND_THROW_UCE_ERROR(workspace_api_name);                                                              \
       MS_LOG(EXCEPTION) << workspace_api_name << " call failed, please check!";                                   \
     }                                                                                                             \
     int32_t repeat_ret = transform::SetExecutorRepeatable(workspace_api_name, executor);                          \
@@ -376,11 +459,30 @@ class ApiCachePool {
     auto run_api_func = reinterpret_cast<transform::RunApiFunc>(op_api_func);                            \
     auto api_ret = run_api_func(workspace_addr, workspace_size, executor, acl_stream);                   \
     if (api_ret != 0) {                                                                                  \
+      CHECK_AND_THROW_UCE_ERROR(aclnn_api);                                                              \
       MS_LOG(EXCEPTION) << "Call " << aclnn_api << " failed, detail:" << aclGetRecentErrMsg();           \
     }                                                                                                    \
     if (release_func != nullptr) {                                                                       \
       release_func();                                                                                    \
     }                                                                                                    \
+  } while (false)
+
+// Async run custom op.
+#define RUN_CUSTOM_OP_API_ASYNC(aclnn_api, workspace_addr, workspace_size, executor, acl_stream, release_func) \
+  do {                                                                                                         \
+    const auto op_api_func = transform::GetOpApiFunc(aclnn_api.c_str());                                       \
+    if (op_api_func == nullptr) {                                                                              \
+      MS_LOG(EXCEPTION) << aclnn_api << " not in " << transform::GetOpApiLibName() << ", please check!";       \
+    }                                                                                                          \
+    auto run_api_func = reinterpret_cast<transform::RunApiFunc>(op_api_func);                                  \
+    auto api_ret = run_api_func(workspace_addr, workspace_size, executor, acl_stream);                         \
+    if (api_ret != 0) {                                                                                        \
+      CHECK_AND_THROW_UCE_ERROR(aclnn_api);                                                                    \
+      MS_LOG(EXCEPTION) << "Call " << aclnn_api << " failed, detail:" << aclGetRecentErrMsg();                 \
+    }                                                                                                          \
+    if (release_func != nullptr) {                                                                             \
+      release_func();                                                                                          \
+    }                                                                                                          \
   } while (false)
 
 // Sync run op.
@@ -393,6 +495,7 @@ class ApiCachePool {
     auto run_api_func = reinterpret_cast<transform::RunApiFunc>(op_api_func);                            \
     auto api_ret = run_api_func(workspace_addr, workspace_size, executor, acl_stream);                   \
     if (api_ret != 0) {                                                                                  \
+      CHECK_AND_THROW_UCE_ERROR(aclnn_api);                                                              \
       MS_LOG(EXCEPTION) << "Call " << aclnn_api << " failed, detail:" << aclGetRecentErrMsg();           \
     }                                                                                                    \
     auto ret = CALL_ASCEND_API(aclrtSynchronizeStream, acl_stream);                                      \

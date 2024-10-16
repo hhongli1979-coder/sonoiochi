@@ -38,17 +38,26 @@ class SilentCheckV2 {
   explicit SilentCheckV2(const FuncGraphPtr &root) : root_(root) { GetLossScale(); }
   ~SilentCheckV2() = default;
 
+  bool HasFloat16Input();
+  void GetLastGradNode();
   bool Run(const FuncGraphPtr &func_graph);
   void UpdateNodes();
 
  private:
   void GetLossScale();
+  AnfNodePtr FindGetNextNode();
+  AnfNodePtrList &GetRootGraphTopoNodes();
+  CNodePtr GetLastGradNode(const FuncGraphPtr &func_graph, const AnfNodePtr &start_node);
   AnfNodePtr CreateSlientCheckNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node);
 
   // root graph
   FuncGraphPtr root_ = nullptr;
+  // buffering topo nodes of root graph
+  AnfNodePtrList root_graph_nodes_;
   // pointer to loss_scale of the whole network if exists
   ParameterPtr loss_scale_ = nullptr;
+  // last node in backward grad which needs inserting SilentCheck operator
+  CNodePtr last_grad_node_ = nullptr;
 
   // pointer to parameter `scale_sense` of graph being processed, create it if not exist
   ParameterPtr scale_sense_ = nullptr;

@@ -43,8 +43,8 @@
 #include "mindspore/ops/op_def/lite_ops.h"
 #include "ops/op_def.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
-#include "plugin/device/ascend/hal/hardware/ascend_collective_comm_lib.h"
-#include "plugin/device/ascend/hal/hardware/dummy_ascend_collective_comm_lib.h"
+#include "plugin/device/ascend/hal/hardware/ascend_collective_comm/ascend_collective_comm_lib.h"
+#include "plugin/device/ascend/hal/hardware/ascend_collective_comm/dummy_ascend_collective_comm_lib.h"
 #include "plugin/device/ascend/hal/hardware/ge_utils.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
 #include "transform/graph_ir/op_adapter.h"
@@ -122,7 +122,8 @@ const std::map<std::string, std::vector<std::pair<size_t, TypeId>>> kTransInputD
   {kLinSpaceOpName, {{3, kNumberTypeInt32}}},
   {kResizeNearestNeighborV2GradOpName, {{2, kNumberTypeInt32}}},
   {kResizeBilinearV2OpName, {{2, kNumberTypeInt32}}},
-  {kCol2ImOpName, {{2, kNumberTypeInt32}}}};
+  {kCol2ImOpName, {{2, kNumberTypeInt32}}},
+  {kSplitOpName, {{2, kNumberTypeInt32}}}};
 
 // {node name | {{attr_name, dst_type}...}}
 const std::map<std::string, std::vector<std::pair<std::string, TypeId>>> kTransAttrDTypeMap = {
@@ -3789,6 +3790,9 @@ void DfGraphConvertor::TransInputDataType(const CNodePtr &node, const std::strin
   MS_EXCEPTION_IF_NULL(node);
   MS_LOG(DEBUG) << "Trans input data type of node:" << node->DebugString();
   for (auto &item : iter->second) {
+    if (node->size() <= item.first) {
+      continue;
+    }
     auto input_node = node->input(item.first);
     TypeId dst_type = item.second;
     MS_EXCEPTION_IF_NULL(input_node);

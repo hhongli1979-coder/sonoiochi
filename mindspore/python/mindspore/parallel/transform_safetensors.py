@@ -35,7 +35,6 @@ from mindspore.parallel._tensor import _get_tensor_strategy, _construct_from_to_
     _extract_layout_item, _load_tensor_shape
 from mindspore.parallel._parallel_serialization import _build_searched_strategy, _load_protobuf_strategy, \
     _convert_to_list
-from mindspore.communication.management import get_rank
 
 from safetensors.numpy import save_file, load_file
 from safetensors import safe_open
@@ -482,10 +481,12 @@ def _transform_safetensors_single(needed_rank_list_map, all_safetensor_files_map
                                   src_strategy_dict, dst_strategy_dict, origin_src_strategy_list,
                                   origin_dst_strategy_list,
                                   ckpt_prefix, dst_safetensors_dir, output_format,
-                                  _transform_param_list, pipe_param_list=None, file_index=None):
+                                  _transform_param_list, pipe_param_list=None, file_index=None, unified_flag=False):
     """
     Transforms safetensors files to a specified format without using parallel processing.
     """
+    src_strategy_list_keys = _convert_to_list(src_strategy_dict).keys() if src_strategy_dict else []
+    dst_strategy_list_keys = _convert_to_list(dst_strategy_dict).keys() if dst_strategy_dict else []
     for needed_rank_list_key, transform_rank_list in needed_rank_list_map.items():
         param_total_dict = defaultdict(dict)
         param_attr_dict = defaultdict(dict)
@@ -494,6 +495,12 @@ def _transform_safetensors_single(needed_rank_list_map, all_safetensor_files_map
             if pipe_param_list:
                 saftensor_dict = dict()
                 with safe_open(all_safetensor_files_map.get(int(needed_rank)), framework="np") as f:
+                    if not unified_flag:
+                        all_param_name_set = set(f.keys())
+                        src_param_name_set = set(src_strategy_list_keys)
+                        dst_param_name_set = set(dst_strategy_list_keys)
+                        hyper_param_set = all_param_name_set - (src_param_name_set & dst_param_name_set)
+                        pipe_param_list.extend(list(hyper_param_set))
                     for param_name in pipe_param_list:
                         if param_name not in f.keys():
                             # param not in ckpt file, check reason
@@ -818,7 +825,13 @@ def unified_safetensors(src_dir, src_strategy_file, dst_dir):
     """
     _check_transform_safetensors(src_dir, "", src_strategy_file, None)
     _make_dir(dst_dir, "path")
+    if os.path.isfile(src_dir):
+        raise ValueError("For 'unified_safetensors', the 'src_dir' can not be a file.")
     all_safetensor_files_map = _collect_safetensor_files(src_dir)
+    all_ckpt_files_map = _collect_safetensor_files(src_dir, format='ckpt')
+    if all_safetensor_files_map and all_ckpt_files_map:
+        raise ValueError("For 'unified_safetensors', the 'src_dir' cannot contain "
+                         "both ckpt file and safetensors file simultaneously")
     src_strategy_dict = _build_searched_strategy(src_strategy_file)
     src_stage_device_num = _get_device_num_from_strategy(src_strategy_dict)
     dst_stage_device_num = 1
@@ -870,7 +883,7 @@ def unified_safetensors(src_dir, src_strategy_file, dst_dir):
         p = mp.Process(target=_transform_safetensors_single_semaphore, args=(
             needed_rank_list_map, all_safetensor_files_map, src_stage_device_num, dst_stage_device_num,
             src_strategy_dict, None, origin_src_strategy_list, origin_dst_strategy_list,
-            "", dst_dir, "safetensors", None, split_list, res[i]))
+            "", dst_dir, "safetensors", None, split_list, res[i], True))
         p.start()
         processes.append(p)
     for p in processes:
@@ -883,13 +896,14 @@ def _transform_safetensors_single_semaphore(needed_rank_list_map, all_safetensor
                                             src_strategy_dict, dst_strategy_dict, origin_src_strategy_list,
                                             origin_dst_strategy_list,
                                             ckpt_prefix, dst_safetensors_dir, output_format,
-                                            _transform_param_list, pipe_param_list=None, file_index=None):
+                                            _transform_param_list, pipe_param_list=None, file_index=None,
+                                            unified_flag=False):
     for i in file_index:
         _transform_safetensors_single(needed_rank_list_map, all_safetensor_files_map, src_stage_device_num,
                                       dst_stage_device_num, src_strategy_dict, dst_strategy_dict,
                                       origin_src_strategy_list,
                                       origin_dst_strategy_list, ckpt_prefix, dst_safetensors_dir, output_format,
-                                      _transform_param_list, pipe_param_list[i], i)
+                                      _transform_param_list, pipe_param_list[i], i, unified_flag)
 
 
 def _split_list(split_list, split_num):
@@ -897,7 +911,8 @@ def _split_list(split_list, split_num):
     return [array.tolist() for array in split_array]
 
 
-def _load_parallel_checkpoint(total_safetensors_dir, dst_strategy_file, net=None):
+def _load_parallel_checkpoint(total_safetensors_dir, dst_strategy_file, net=None, dst_safetensors_dir=None,
+                              rank_id=None):
     """load parallel safetensors by merged file."""
     file_list = os.listdir(total_safetensors_dir)
     json_files = [file for file in file_list if file.endswith('.json')]
@@ -907,10 +922,13 @@ def _load_parallel_checkpoint(total_safetensors_dir, dst_strategy_file, net=None
     param_name_json = os.path.join(total_safetensors_dir, json_files[0])
     with open(param_name_json, 'r') as f:
         param_name_map = json.load(f)
-    rank_id = get_rank()
-    _, dst_strategy_list = _extract_src_dst_layout_map(rank_id, None, dst_strategy_file)
+    if dst_strategy_file is not None:
+        _, dst_strategy_list = _extract_src_dst_layout_map(rank_id, None, dst_strategy_file)
+        param_list = dst_strategy_list.keys()
+    else:
+        dst_strategy_list = None
+        param_list = param_name_map.keys()
 
-    param_list = dst_strategy_list.keys()
     total_param = dict()
 
     for param_name in param_list:
@@ -923,19 +941,29 @@ def _load_parallel_checkpoint(total_safetensors_dir, dst_strategy_file, net=None
             sf_obj = f.get_slice(param_name)
         param_dict = dict()
         param_dict[param_name] = sf_obj
-        if param_name not in dst_strategy_list:
-            continue
-        slice_op = _get_slice(rank_id, sf_obj, param_name, dst_strategy_list)
+
+        if dst_strategy_list is not None:
+            if param_name not in dst_strategy_list:
+                continue
+            slice_op, shape = _get_slice(rank_id, sf_obj, param_name, dst_strategy_list)
+        else:
+            slice_op, shape = slice(None, None, None), None
         slice_param = sf_obj[slice_op]
+        if shape is not None:
+            slice_param = slice_param.reshape(shape)
         total_param[param_name] = ms.Parameter(slice_param)
     if 'hyper_param.safetensors' in file_list:
         hyper_parameter_file_name = os.path.join(total_safetensors_dir, "hyper_param.safetensors")
         with safe_open(hyper_parameter_file_name, framework="np") as f:
             for key in f.keys():
                 total_param[key] = ms.Parameter(f.get_tensor(key))
-
-    param_not_load, ckpt_not_load = ms.load_param_into_net(net, total_param)
-    return param_not_load, ckpt_not_load
+    if net is not None:
+        param_not_load, ckpt_not_load = ms.load_param_into_net(net, total_param)
+        return param_not_load, ckpt_not_load
+    _make_dir(os.path.join(dst_safetensors_dir, f"rank_{rank_id}"), "path")
+    ms.save_checkpoint(total_param, os.path.join(dst_safetensors_dir, f"rank_{rank_id}", f"net.safetensors"),
+                       format='safetensors')
+    return None
 
 
 def _get_slice(rank_id, sf_obj, param_name, dst_strategy_list):
@@ -947,7 +975,18 @@ def _get_slice(rank_id, sf_obj, param_name, dst_strategy_list):
     to_dev_matrix, to_tensor_map, _ = _construct_tensor_layout_for_opt_shard(
         to_dev_matrix_origin, to_tensor_map_origin, to_opt_shard_step, to_opt_shard_size, tensor_shape)
     slice_op = _load_tensor_shape(to_dev_matrix, to_tensor_map, full_shape=tensor_shape, rank_id=rank_id)
-    return slice_op
+    shape = None
+    if to_opt_shard_size > 0:
+        to_tensor_strategy = _get_tensor_strategy(to_dev_matrix_origin, to_tensor_map_origin)
+        to_slice_tensor_shape = ()
+        for i, item in enumerate(tensor_shape):
+            if i == 0 and to_opt_shard_size > 0:
+                to_slice_tensor_shape += (item // (to_tensor_strategy[i] * to_opt_shard_size),)
+                continue
+            to_slice_tensor_shape += (item // to_tensor_strategy[i],)
+        shape = list(to_slice_tensor_shape)
+
+    return slice_op, shape
 
 
 __all__ = ["_transform_safetensors", "transform_safetensors_by_stage",

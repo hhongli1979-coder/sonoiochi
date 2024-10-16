@@ -43,6 +43,7 @@ enum kThreadWaitLevel : int {
   kLevelGrad,
   kLevelBackend,
   kLevelDevice,
+  kLevelStressDetect,
 };
 
 // Create a new thread to execute the tasks in the queue sequentially.
@@ -74,6 +75,9 @@ class BACKEND_EXPORT AsyncRQueue {
 
   // Reinit resources after fork occurs.
   void ChildAfterFork();
+
+  // Call once before all ChildAfterFork
+  static void ChildAfterForkPre();
 
   void SetSpin(bool spin);
 
