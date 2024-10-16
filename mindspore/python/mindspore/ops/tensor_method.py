@@ -569,6 +569,9 @@ def tensor_mean(x, axis=None, keep_dims=False, dtype=None):
 # 70 mul
 
 # 71 nan_to_num
+def tensor_nan_to_num(input, nan=0.0, posinf=None, neginf=None):
+    return F.nan_to_num(input, nan, posinf, neginf)
+
 
 # 72 narrow
 
