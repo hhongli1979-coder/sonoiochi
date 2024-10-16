@@ -359,6 +359,7 @@ static void InsertRedistribution(const RedistributionOpListPtr &redistribution_o
   MS_EXCEPTION_IF_NULL(func_graph);
   FuncGraphManagerPtr manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
+
   if ((redistribution_oplist_ptr->first).size() != (redistribution_oplist_ptr->second).size()) {
     MS_LOG_WITH_NODE(EXCEPTION, node) << "size of OperatorVector and OutPutInfoVector must be the same!";
   }
@@ -367,6 +368,10 @@ static void InsertRedistribution(const RedistributionOpListPtr &redistribution_o
   if (pos_u >= node->size()) {
     MS_LOG_WITH_NODE(EXCEPTION, node) << "InsertRedistribution:pos can't be larger than node's inputs'size";
   }
+  // Check existence of dump and dumpprev
+  // If found, this pair stores (TensorDump Node, Parent Node of TensorDump<a.k.a node->input(pos_u)>)
+  auto dump_and_dumpprev = FindDumpAndDumpPrev(node, pos_u, manager);
+
   for (size_t index = 0; index < (redistribution_oplist_ptr->first).size(); ++index) {
     // Create new node
     AnfNodePtr target_node = node->input(pos_u);
@@ -397,6 +402,11 @@ static void InsertRedistribution(const RedistributionOpListPtr &redistribution_o
       (void)InsertMakeTuple(target_node, (redistribution_oplist_ptr->second)[index].second, func_graph);
     }
   }
+  AnfNodePtr last_insert_node = node->input(pos_u);
+  MS_EXCEPTION_IF_NULL(last_insert_node);
+  CNodePtr last_insert_op = last_insert_node->cast<CNodePtr>();
+  ProcessParallelTensorDump(dump_and_dumpprev.first, dump_and_dumpprev.second, node, last_insert_op, func_graph,
+                            pre_node->scope());
 }
 
 static void InsertGetTensorSliceOp(const Operator &op, const CNodePtr &node, const FuncGraphPtr &func_graph,
@@ -1329,15 +1339,19 @@ static CNodePtr SkipTrivialNodesMoveUp(CNodePtr node) {
   }
 }
 
+static bool NeedGradient(const ParameterPtr &param_ptr) {
+  if (param_ptr->param_info() && param_ptr->param_info()->requires_grad()) {
+    return true;
+  }
+  return false;
+}
+
 static void DoInsertMirrorOps(const FuncGraphPtr &root, const MirrorOps &mirror_ops, const CNodePtr &node) {
   FuncGraphPtr func_graph = node->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
   FuncGraphManagerPtr manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
-  auto mirror_size = mirror_ops.size();
-  if (IsPrimitiveCNode(node, prim::kPrimSend)) {
-    mirror_size = 1;
-  }
+  auto mirror_size = IsPrimitiveCNode(node, prim::kPrimSend) ? 1 : mirror_ops.size();
 
   for (size_t index = 1; index <= mirror_size; ++index) {
     OperatorVector backward_op = mirror_ops[index - 1];
@@ -1358,7 +1372,7 @@ static void DoInsertMirrorOps(const FuncGraphPtr &root, const MirrorOps &mirror_
     bool is_shared_param = false;
     if (param_ptr) {
       param_name = param_ptr->name();
-      if (!param_ptr->param_info() || !param_ptr->param_info()->requires_grad()) {
+      if (!NeedGradient(param_ptr)) {
         MS_LOG(INFO) << param_name << " do not need gradient. Skip inserting mirror.";
         continue;
       }
@@ -2117,6 +2131,24 @@ static void ExtractStrategyAndInit(const CNodePtr &cnode, const PrimitivePtr &pr
   }
 }
 
+void ClearCnodesForOperator(const std::vector<AnfNodePtr> &all_nodes) {
+  for (auto &node : all_nodes) {
+    auto cnode = node->cast<CNodePtr>();
+    if (!CheckExtractInformation(cnode) || IsPrimitiveCNode(node, prim::kPrimSend)) {
+      continue;
+    }
+
+    auto find_iter = cnode->attrs().find(OP_INFO_CREATED);
+    if (find_iter != cnode->attrs().end()) {
+      auto op = GetDistributeOperator(cnode);
+      if (op != nullptr) {
+        op->clear_cnodes();
+      }
+      continue;
+    }
+  }
+}
+
 void ExtractInformation(const std::vector<AnfNodePtr> &all_nodes) {
   SetStridedSliceSplitStrategy(all_nodes);
   for (auto &node : all_nodes) {
@@ -2130,7 +2162,6 @@ void ExtractInformation(const std::vector<AnfNodePtr> &all_nodes) {
       if (find_iter != cnode->attrs().end()) {
         auto op = GetDistributeOperator(cnode);
         if (op != nullptr) {
-          op->clear_cnodes();
           op->set_cnode(cnode);
         }
         continue;
@@ -4038,6 +4069,23 @@ void LoadStrategyFromFile(const std::vector<AnfNodePtr> &all_nodes) {
   MS_LOG(INFO) << "End load strategies from file";
 }
 
+bool ReorderForPipelineSplitAndGradAccu(const FuncGraphPtr &root, const FuncGraphManagerPtr &manager,
+                                        const std::string &parallel_mode) {
+  // control whether use model_parallel mode
+  if (!IsAutoParallelCareGraph(root) || (root->has_flag(SEMI_AUTO_PARALLEL_RUN_ONCE_ONLY)) || HasNestedMetaFg(root)) {
+    if (!root->has_flag(CHECK_SET_STRATEGY_VALID_ONCE_ONLY)) {
+      MS_LOG(INFO) << "Strategies would be ignored in " << parallel_mode
+                   << ", shard() only valid in [semi_]auto_parallel.";
+      root->set_flag(CHECK_SET_STRATEGY_VALID_ONCE_ONLY, true);
+    }
+    auto pipeline_stages = ParallelContext::GetInstance()->pipeline_stage_split_num();
+    ReorderForPipelineSplit(root, manager, pipeline_stages);
+    ReorderForGradAccumulation(root, manager);
+    return true;
+  }
+  return false;
+}
+
 bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) {
 #if defined(__linux__) && defined(WITH_BACKEND)
   if (ps::PSContext::instance()->is_server() || ps::PSContext::instance()->is_scheduler()) {
@@ -4066,18 +4114,8 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
   if (IsTraining(manager)) {
     root->set_flag(kTraining, true);
   }
-  // assume no change to graph
-  bool changes = false;
-  // control whether use model_parallel mode
-  if (!IsAutoParallelCareGraph(root) || (root->has_flag(SEMI_AUTO_PARALLEL_RUN_ONCE_ONLY)) || HasNestedMetaFg(root)) {
-    if (!root->has_flag(CHECK_SET_STRATEGY_VALID_ONCE_ONLY)) {
-      MS_LOG(INFO) << "Strategies would be ignored in " << parallel_mode
-                   << ", shard() only valid in [semi_]auto_parallel.";
-      root->set_flag(CHECK_SET_STRATEGY_VALID_ONCE_ONLY, true);
-    }
-    ReorderForPipelineSplit(root, manager, pipeline_stages);
-    ReorderForGradAccumulation(root, manager);
-    return changes;
+  if (ReorderForPipelineSplitAndGradAccu(root, manager, parallel_mode)) {
+    return false;
   }
 
   MSLogTime msTime;
@@ -4099,7 +4137,10 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
       }
     }
   }
-
+  // Different pass may have different cnodes handle, need clear the old first and then reset cnodes
+  if (CheckShardingPropagation()) {
+    ClearCnodesForOperator(all_nodes);
+  }
   // Insert TupleToTensor for FA if actual_seq_len input is tuple type.
   PreProcessActualSeqLenInputForFlashAttentionScore(root, all_nodes);
 
@@ -4147,7 +4188,7 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
   msTime.End();
   uint64_t time = msTime.GetRunTimeUS();
   MS_LOG(INFO) << "Now leaving step parallel, used time: " << time << " us";
-  return changes;
+  return false;
 }
 }  // namespace parallel
 }  // namespace mindspore
