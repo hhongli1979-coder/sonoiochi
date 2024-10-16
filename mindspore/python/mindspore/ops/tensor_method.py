@@ -44,11 +44,11 @@ from mindspore.ops.auto_generate import cast
 # 5 add
 from mindspore.ops.auto_generate import add
 # 6 all
-
+from mindspore.ops.auto_generate import all
 # 7 allclose
 
 # 8 any
-
+from mindspore.ops.function.math_func import any
 # 9 arctan2
 
 # 10 argmax
@@ -378,10 +378,18 @@ def tensor_add(input, other, alpha=1):
 
 
 # 6 all
+def tensor_all(x, axis=None, keep_dims=False):
+    return all(x, axis, keep_dims)
+
 
 # 7 allclose
 
 # 8 any
+def tensor_any(x, axis=(), keep_dims=False):
+    if axis is None:
+        axis = ()
+    return any(x, axis, keep_dims)
+
 
 # 9 arctan2
 

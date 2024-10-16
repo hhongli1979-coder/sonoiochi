@@ -165,10 +165,8 @@ BuiltInTypeMap &GetMethodMap() {
      {
        {"addcdiv", std::string("addcdiv")},                                // C.addcdiv
        {"addcmul", std::string("addcmul")},                                // C.addcmul
-       {"all", std::string("all_")},                                       // C.reduce_all
        {"atan2", std::string("atan2")},                                    // P.Atan2
        {"angle", std::string("angle")},                                    // C.reduce_any
-       {"any", std::string("any_")},                                       // C.reduce_any
        {"bincount", std::string("bincount")},                              // bincount
        {"chunk", std::string("chunk")},                                    // chunk
        {"contiguous", prim::kPrimidentity},                                // contiguous
