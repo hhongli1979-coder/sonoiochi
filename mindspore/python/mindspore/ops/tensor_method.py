@@ -535,6 +535,9 @@ def deprecated_tensor_gather(input, input_indices, axis, batch_dims=0):
 # 62 masked_fill
 
 # 63 masked_select
+def tensor_masked_select(tensor, mask):
+    return F.masked_select(tensor, mask)
+
 
 # 64 matmul
 
