@@ -18,6 +18,8 @@ from __future__ import absolute_import
 
 import numbers
 import math
+import sys
+from contextlib import contextmanager
 
 from functools import reduce
 import numpy as np
@@ -860,6 +862,44 @@ def initializer(init, shape=None, dtype=mstype.float32):
     return init_obj
 
 
+@contextmanager
+def no_init_weights(_enable=True):
+    if _enable:
+        cur_module = sys.modules[__name__]
+        def _skip_init(init, shape=None, dtype=mstype.float32):
+            if not isinstance(init, (Tensor, numbers.Number, str, Initializer)):
+                raise TypeError(
+                    "For 'initializer', the type of the 'init' argument should be 'Tensor', 'number', 'string' "
+                    "or 'initializer', but got {}.".format(type(init)))
+
+            if isinstance(init, Tensor):
+                init_shape = init.shape
+                shape = shape if isinstance(shape, (tuple, list)) else [shape]
+                if shape is not None and init_shape != tuple(shape):
+                    raise ValueError("For 'initializer', the shape of the 'init' argument should be same as "
+                                     "the argument 'shape', but got the "
+                                     "'init' shape {} and the 'shape' {}.".format(list(init.shape), shape))
+                return init
+
+            if isinstance(shape, list):
+                shape = tuple(shape)
+            elif isinstance(shape, numbers.Number):
+                shape = (shape,)
+
+            for value in shape if shape is not None else ():
+                if not isinstance(value, int) or value <= 0:
+                    raise ValueError(f"For 'initializer', the argument 'shape' is invalid, the value of 'shape' "
+                                     f"must be positive integer, "
+                                     f"but got {shape}")
+            return Tensor_(dtype, shape)
+        setattr(cur_module, "initializer", _skip_init)
+    try:
+        yield
+    finally:
+        if _enable:
+            setattr(cur_module, "initializer", initializer)
+
+
 __all__ = [
     'Initializer',
     'initializer',
@@ -877,4 +917,5 @@ __all__ = [
     'Sparse',
     'Dirac',
     'Orthogonal',
-    'VarianceScaling']
+    'VarianceScaling',
+    'no_init_weights']
