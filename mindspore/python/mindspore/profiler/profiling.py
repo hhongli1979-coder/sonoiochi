@@ -20,6 +20,7 @@ import json
 from json import JSONDecodeError
 import glob
 import socket
+import shutil
 import multiprocessing
 from enum import Enum
 from typing import List
@@ -438,7 +439,11 @@ class Profiler:
                 return None
             logger.info("get_msprof_info.py path is : %s", script_path)
             host_dir = os.path.join(prof_dir, 'host')
-            cmd = ['python', script_path, '-dir', host_dir]
+
+            if shutil.which('python3') is None:
+                raise RuntimeError("Can not find python3 on system, please check the environment.")
+
+            cmd = ['python3', script_path, '-dir', host_dir]
             outs, _ = AscendMsprofExporter.run_cmd(cmd)
             if not outs:
                 logger.warning('Can`t find the msprof info result')
