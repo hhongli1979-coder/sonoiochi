@@ -1048,7 +1048,6 @@ bool MindGraphAnalyzer::AnalyzeAliveLocals(std::vector<ValueNode *> aliveNodes) 
   MS_EXCEPTION_IF_NULL(func_graph_builder);
   func_graph_builder->ClearOutputNodes();
   auto &captured = GetCaptureInfo().captured_;
-  auto &values = GetCaptureInfo().interpret_.values;
   captured.outputs.clear();
   auto &outputs_optimize = GetCaptureInfo().outputs_optimize_;
   std::list<ValueNode *> nodes(aliveNodes.begin(), aliveNodes.end());
@@ -1058,25 +1057,7 @@ bool MindGraphAnalyzer::AnalyzeAliveLocals(std::vector<ValueNode *> aliveNodes) 
     MS_LOG(INFO) << "Start analyze : " << node->ToString() << " abs : "
                  << (node->abstract_wrapper() == nullptr ? "nullptr"
                                                          : node->abstract_wrapper()->abstract()->ToString());
-    // If the value can get from local, no need to add to graph output.
-    if (IsNonLocalValue(node)) {
-      MS_LOG(INFO) << "Skip non local value used as graph output: " << node->ToString();
-      continue;
-    }
-
-    // This node is defined out of the graph
-    if (std::find(values.begin(), values.end(), node) != values.end()) {
-      continue;
-    }
-
-    // This node has been added to the output
-    if (std::find(captured.outputs.begin(), captured.outputs.end(), node) != captured.outputs.end()) {
-      continue;
-    }
-
-    // This node has been handle
-    auto &handled_nodes = outputs_optimize.operations;
-    if (std::find(handled_nodes.begin(), handled_nodes.end(), node) != handled_nodes.end()) {
+    if (SkipAddGraphOutput(node)) {
       continue;
     }
 
@@ -1145,7 +1126,9 @@ void MindGraphAnalyzer::CollectCapturedAndInterpret() {
 
   GetCaptureInfo().interpret_.inputs = graph_->GetFrame(0).GetLocals();
   GetCaptureInfo().interpret_.outputs = graph_->CollectAliveNode(graph_->GetStopTraceBci(), &alive_locals_);
-  GetCaptureInfo().interpret_.operations = graph_->prepare().operations_;
+  auto &pre = GetCaptureInfo().interpret_.operations;
+  auto &param_pre = graph_->prepare().operations_;
+  pre.insert(pre.begin(), param_pre.begin(), param_pre.end());
 
   // remove side-effect node
   auto is_remove = [this](ValueNode *node) {
@@ -1213,6 +1196,132 @@ void MindGraphAnalyzer::ResetSideEffectRecord() const {
     }
   }
   this->GraphAnalyzer::ResetSideEffectRecord();
+}
+
+bool MindGraphAnalyzer::SkipAddGraphOutput(ValueNode *node) {
+  const auto &outputs = GetCaptureInfo().captured_.outputs;
+  const auto &before_graph = GetCaptureInfo().interpret_.values;
+  const auto &after_graph = GetCaptureInfo().outputs_optimize_.operations;
+  // If the value can get from local, no need to add to graph output.
+  if (IsNonLocalValue(node)) {
+    return true;
+  }
+  // This node is defined out of the graph
+  if (before_graph.find(node) != before_graph.end()) {
+    return true;
+  }
+  // This node has been added to the output
+  if (std::find(outputs.begin(), outputs.end(), node) != outputs.end()) {
+    return true;
+  }
+  // This node has been handle
+  if (std::find(after_graph.begin(), after_graph.end(), node) != after_graph.end()) {
+    return true;
+  }
+  // The node that would be better interpret by python
+  if (ProduceInterpretValue(node)) {
+    return true;
+  }
+  return false;
+}
+
+class ProduceInterpretValueHelper {
+ public:
+  bool IsInterpretType(AObject::Type type) {
+    static constexpr auto data_type = {
+      AObject::kTypeTensor,
+      AObject::kTypeInt,
+      AObject::kTypeFloat,
+      AObject::kTypeStubTensor,
+    };
+    return data_type.end() == std::find(data_type.begin(), data_type.end(), type);
+  }
+
+  bool IsInterpretOp(const Opcode &op) {
+    static constexpr auto interpret_op = {
+      MAKE_FUNCTION,            /* builtin type creations */
+      CONTAINS_OP,   IS_OP,     /* 'in', 'not in', 'is', 'not is' syntax, assume it's no side-effect */
+      BINARY_SUBSCR, LOAD_ATTR, /* item and attribute access, assume it's no side-effect */
+      LOAD_CLOSURE,  LOAD_DEREF, LOAD_GLOBAL,
+    };
+    return op.IsBuildOp() || interpret_op.end() != std::find(interpret_op.begin(), interpret_op.end(), op);
+  }
+
+  bool IsInterpretValue(ValueNode *node) {
+    Opcode op(node->GetOpcode());
+    if (op.IsUnaryMath()) {
+      AObject::Type type = node->input(0)->GetVobj() ? node->input(0)->GetVobj()->GetType() : AObject::kTypeAnyValue;
+      return IsInterpretType(type);
+    } else if (op.IsBinaryMath()) {
+      AObject::Type type = node->input(0)->GetVobj() ? node->input(0)->GetVobj()->GetType() : AObject::kTypeAnyValue;
+      AObject::Type r_type = node->input(1)->GetVobj() ? node->input(1)->GetVobj()->GetType() : AObject::kTypeAnyValue;
+      return IsInterpretType(type) || IsInterpretType(r_type);
+    } else if (op.IsCall()) {
+      // only accept type call
+      PyObject *ptr = node->input(0)->GetVobj() ? node->input(0)->GetVobj()->GetPyObject().ptr() : nullptr;
+      return ptr != nullptr && PyType_Check(ptr);
+    }
+    return IsInterpretOp(op);
+  }
+
+  bool IsConstant(ValueNode *node) {
+    auto abs = node->abstract_wrapper();
+    if (abs == nullptr || !abs->IsConstant()) {
+      return false;
+    }
+    if (node->GetVobj() == nullptr || node->GetVobj()->GetPyObject().ptr() == nullptr) {
+      MS_LOG(ERROR) << "the abstract is constant but python object is nullptr !!!. Instruction[" << node->ToString()
+                    << "] " << abs->ToString();
+      return false;
+    }
+    MS_LOG(INFO) << "transform mindspore::ValueNode to LOAD_CONST. Instruction[" << node->ToString();
+    return CheckConstPyObject(node->GetVobj()->GetPyObject().ptr());
+  }
+
+  bool TransformConstant(ValueNode *node) {
+    node->SetOpcode(LOAD_CONST);
+    node->ClearInputs();
+    return true;
+  }
+
+  bool Run(ValueNode *node) {
+    if (node->GetType() == ValueNode::Call) {
+      auto g = static_cast<CallNode *>(node)->GetSubGraph();
+      if (g != nullptr && g->GetRetVal() != nullptr) {
+        node = g->GetRetVal();
+      }
+    }
+    if (IsNonLocalValue(node) || find_cache_.find(node) != find_cache_.end()) {
+      return true;
+    }
+    if (!IsInterpretValue(node)) {
+      // the node should produce by graph, but it's constant
+      return IsConstant(node) ? TransformConstant(node) : false;
+    }
+    const auto &in = node->getInputs();
+    if (!std::all_of(in.begin(), in.end(), [this](ValueNode *i) { return this->Run(i); })) {
+      return false;
+    }
+    res_.push_back(node);
+    find_cache_.insert(node);
+    return true;
+  }
+
+  std::vector<ValueNode *> res_;
+  std::set<ValueNode *> find_cache_;
+};
+
+bool MindGraphAnalyzer::ProduceInterpretValue(ValueNode *node) {
+  const auto &locals = GetCaptureInfo().interpret_.values;
+  ProduceInterpretValueHelper producer;
+  producer.find_cache_ = {locals.begin(), locals.end()};
+  if (!producer.Run(node)) {
+    return false;
+  }
+  for (const auto &i : producer.res_) {
+    AddToEscaped(i);
+  }
+  return true;
 }
 
 }  // namespace pijit

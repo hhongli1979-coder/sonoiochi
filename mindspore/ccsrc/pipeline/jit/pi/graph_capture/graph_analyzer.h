@@ -81,6 +81,7 @@ class GraphAnalyzer {
      */
     Info outputs_optimize_;
 
+    // a map of reconstruct alive node
     std::map<ValueNode *, ValueNode *> replaced_nodes_;
 
     /**
@@ -129,7 +130,7 @@ class GraphAnalyzer {
   virtual void CollectCapturedInputs();
   virtual void CollectCapturedAndInterpret();
   virtual void CollectGraphInputs();
-  bool ProduceInterpretValue(ValueNode *v);
+  virtual bool ProduceInterpretValue(ValueNode *v);
 
   bool need_interpret_;
   Graph *graph_;
@@ -155,6 +156,8 @@ class MindGraphAnalyzer : public GraphAnalyzer {
   void UseDefAnalyze() override;
   void CollectCapturedInputs() override;
   void CollectGraphInputs() override;
+  bool ProduceInterpretValue(ValueNode *v) override;
+  bool SkipAddGraphOutput(ValueNode *node);
   void UpdateCapturedOrder();
   void CollectCapturedAndInterpret() override;
   bool AnalyzeAliveLocals(std::vector<ValueNode *> aliveNodes) override;

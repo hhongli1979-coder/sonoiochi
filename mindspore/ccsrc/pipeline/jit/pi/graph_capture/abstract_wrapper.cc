@@ -25,6 +25,7 @@
 #include "pipeline/jit/ps/parse/resolve.h"
 #include "pipeline/jit/pi/pi_jit_config.h"
 #include "pipeline/jit/pi/external.h"
+#include "pipeline/jit/pi/graph_build/func_graph_builder.h"
 
 namespace mindspore {
 constexpr auto kAdapterFlag = "adapter_flag";
@@ -324,6 +325,9 @@ bool AbstractWrapper::MarkObjectPiJItShouldCompile(const py::object &object) {
 bool AbstractWrapper::IsConstant() const {
   if (abstract_ == nullptr) {
     MS_LOG(DEBUG) << "Failed to find abstract in wrapper.";
+    return false;
+  }
+  if (FuncGraphBuilder::IsFakeNodeKey(abstract_)) {
     return false;
   }
   if (abstract_->isa<abstract::AbstractFunction>()) {

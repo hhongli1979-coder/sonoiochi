@@ -2554,16 +2554,16 @@ std::string GetFuncGraphName(const py::object &func, const MindGraphBuilderPtr &
   return func_name + "_" + std::to_string(subgraph->GetGraph()->GetCodeObj()->co_firstlineno);
 }
 
-bool CheckBuildSubGraph(const py::object &ret) {
-  if (ret.ptr() == nullptr) {
+bool CheckBuildSubGraph(ValueNode *node) {
+  if (node->abstract_wrapper() != nullptr && FuncGraphBuilder::IsGradCallable(node->abstract_wrapper()->abstract())) {
+    return true;
+  }
+  if (node == nullptr || node->GetVobj() == nullptr) {
     return false;
   }
-  if (py::isinstance<py::str>(ret)) {
-    std::string ret_str = ret.cast<std::string>();
-    const std::string fake_grad_prefix = "FakeNodeKey MetaFuncGraph-grad";
-    if (ret_str.substr(0, fake_grad_prefix.size()) == fake_grad_prefix) {
-      return true;
-    }
+  py::object ret = node->GetVobj()->GetPyObject();
+  if (ret.ptr() == nullptr) {
+    return false;
   }
   if (ret.ptr() == Py_None) {
     // Function return None, or has no return statement.
@@ -2671,7 +2671,7 @@ StopTraceReason MindGraphBuilder::BuildSubGraph(CallNode *call_node, int depth, 
   if (sub_ret == nullptr) {
     MS_LOG(INFO) << "Subgraph ret value is NULL!";
     sg->RollbackSideEffectRecords();
-  } else if (!CheckBuildSubGraph(sub_ret->GetVobj()->GetPyObject()) && sg->side_effect_outputs_.empty()) {
+  } else if (!CheckBuildSubGraph(sub_ret) && sg->side_effect_outputs_.empty()) {
     // If there are side effect outputs, we need to build sub-graph and add these nodes as graph outputs.
     MS_LOG(INFO) << "Subgraph ret value is const type, will not build subgraph";
     call_node->SetVobj(sub_ret->GetVobj());
@@ -4326,14 +4326,22 @@ void UpdateNodeInfo(const AbstractWrapperPtr &res, CallNode *call_node, StopTrac
   if (res == nullptr) {
     MS_LOG(INFO) << "Add node fail";
     *stop_reason = StopTraceReason::kTrace_Fail;
+    return;
+  }
+  AObject *info;
+  if (FuncGraphBuilder::IsFakeNodeKey(res->abstract())) {
+    MS_LOG(INFO) << "update fake node info";
+    // now, the fake node is the return value of grad operations, it's function 'after_grad'
+    info = AObject::MakeAObject(AObject::kTypeFunction);
+    info->SetTypeObject(&PyFunction_Type);
   } else {
     MS_LOG(INFO) << "Add node succ";
-    auto node = AObject::Convert(res);
-    MS_LOG(INFO) << node->ToString();
-    call_node->SetVobj(node);
-    call_node->set_abstract_wrapper(res);
-    *stop_reason = StopTraceReason::kNonStopTrace;
+    info = AObject::Convert(res);
   }
+  MS_LOG(INFO) << info->ToString();
+  call_node->SetVobj(info);
+  call_node->set_abstract_wrapper(res);
+  *stop_reason = StopTraceReason::kNonStopTrace;
 }
 
 void MindGraphBuilder::FGAddNode(CallNode *call_node, const py::object &callable_info,
@@ -4672,17 +4680,7 @@ bool MindGraphBuilder::IsGradCallable(ValueNode *node) {
   if (node == nullptr || !node->has_abstract_wrapper()) {
     return false;
   }
-  auto abstract = node->abstract_wrapper()->abstract();
-  if (abstract == nullptr) {
-    return false;
-  }
-  auto value = abstract->BuildValue();
-  if (!value->isa<StringImm>()) {
-    return false;
-  }
-  const auto &call_str = value->cast<StringImmPtr>()->value();
-  const std::string fake_grad_prefix = "FakeNodeKey MetaFuncGraph-grad";
-  return call_str.substr(0, fake_grad_prefix.size()) == fake_grad_prefix;
+  return FuncGraphBuilder::IsGradCallable(node->abstract_wrapper()->abstract());
 }
 
 py::object MindGraphBuilder::GetPyObject(ValueNode *node) {

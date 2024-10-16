@@ -215,6 +215,9 @@ class FuncGraphBuilder {
 
   size_t origin_top_input_num() const { return origin_top_input_num_; }
 
+  static bool IsFakeNodeKey(const AbstractBasePtr &abs);
+  static bool IsGradCallable(const AbstractBasePtr &abs);
+
  private:
   static bool CheckCallable(const ValuePtr &value, const AbstractBasePtr &abs);
 

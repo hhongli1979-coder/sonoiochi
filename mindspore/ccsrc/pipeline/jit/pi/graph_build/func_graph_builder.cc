@@ -35,6 +35,30 @@
 #include "frontend/operator/composite/unpack_call.h"
 
 namespace mindspore {
+
+static bool IsFakeNodeKeyString(const std::string &str) {
+  constexpr const char fake_prefix[] = "FakeNodeKey";
+  return str.compare(0, sizeof(fake_prefix) - 1, fake_prefix) == 0;
+}
+static bool IsFakeNodeKeyString(const StringImmPtr &value) {
+  return value == nullptr ? false : IsFakeNodeKeyString(value->value());
+}
+bool FuncGraphBuilder::IsFakeNodeKey(const AbstractBasePtr &abstract) {
+  return abstract == nullptr ? false : IsFakeNodeKeyString(abstract->BuildValue()->cast<StringImmPtr>());
+}
+bool FuncGraphBuilder::IsGradCallable(const AbstractBasePtr &abstract) {
+  // TODO: check meta-func graph
+  if (abstract == nullptr) {
+    return false;
+  }
+  auto value = abstract->BuildValue()->cast<StringImmPtr>();
+  if (value == nullptr) {
+    return false;
+  }
+  constexpr const char fake_grad_prefix[] = "FakeNodeKey MetaFuncGraph-grad";
+  return value->value().compare(0, sizeof(fake_grad_prefix) - 1, fake_grad_prefix) == 0;
+}
+
 namespace {
 constexpr auto kPiJitPyObjKey = "pi_jit_py_obj";
 constexpr auto kGradFuncPyObject = "grad_func_py_obj";
@@ -59,10 +83,7 @@ bool ShouldFallBackInRuntime(const PrimitivePtr &prim) {
 bool IsValidScalar(const AbstractBasePtr &abs) {
   auto build_type = abs->BuildType();
   if (build_type->isa<String>()) {
-    auto value = abs->BuildValue()->cast<StringImmPtr>();
-    const auto &str = value->value();
-    const std::string fake_prefix = "FakeNodeKey";
-    return str.substr(0, fake_prefix.size()) != fake_prefix;
+    return !IsFakeNodeKeyString(abs->BuildValue()->cast<StringImmPtr>());
   }
   return build_type->isa<String>() || build_type->isa<Number>();
 }
