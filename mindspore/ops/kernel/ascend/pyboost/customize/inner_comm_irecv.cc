@@ -30,7 +30,7 @@ void InnerCommIrecvAscendCustomize(const std::shared_ptr<OpRunner> &op, const Ba
                                    const Int64ImmPtr &tag, const Int64ImmPtr &src, const ValueTuplePtr &shape,
                                    const StringImmPtr &group, const std::optional<Int64ImmPtr> &dtype) {
   OpRunner::InferOpOutput(op, input_tensor, tag, src, shape, group, dtype);
-  PyBoostUtils::PrepareOpOutputs(op->device_context(), kDefaultStreamIndex, op->outputs());
+  PyBoostUtils::PrepareOpOutputs(op->device_context(), kSendReceiveStreamIndex, op->outputs());
 
   auto run_func = [op, input_tensor, src, group]() {
     // Malloc for output tensors
@@ -54,7 +54,7 @@ void InnerCommIrecvAscendCustomize(const std::shared_ptr<OpRunner> &op, const Ba
       runtime::DeviceAddressUtils::ProcessCrossStreamAddressWithEvent(op->primitive()->name(), op->device_context(),
                                                                       comm_stream_id, event, output_tensor);
     };
-    CommonCommAscendFunc(op, input_tensor, group, launch_func, post_func);
+    CommonCommAscendFunc(op, input_tensor, group, launch_func, post_func, kSendReceiveStreamIndex);
   };
 
   if (runtime::OpExecutor::NeedSync()) {
