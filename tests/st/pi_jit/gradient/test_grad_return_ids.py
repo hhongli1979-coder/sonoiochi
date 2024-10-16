@@ -1,9 +1,9 @@
 import numpy as onp
 import pytest 
-from mindspore import jit, context, ops
+
+from mindspore import jit, ops, context
 from mindspore.common import Parameter, Tensor, dtype
 from mindspore.nn import Cell
-from mindspore._c_expression import jit_mode_pi_enable, jit_mode_pi_disable
 from ..share.utils import match_array
 from tests.mark_utils import arg_mark
 
@@ -19,7 +19,7 @@ class GradFactory:
         self.weight = weight
         self.loss = 0.0001
 
-    def get_mindspore_grad(self):
+    def get_mindspore_grad(self, kind, flag):
         get = []
         if self.pos is None:
             pass
@@ -37,11 +37,14 @@ class GradFactory:
                 get.append(self.net.b)
             self.weight = real_weights
 
-        grad_net = Grad(self.net,
-                        self.pos, self.weight, get)
         x = Tensor(self.npx, dtype.float32)
         y = Tensor(self.npy, dtype.float32)
-        grads = grad_net(x, y)
+        grad_net = Grad(self.net,
+                    self.pos, self.weight, get, kind, flag)
+        if kind == "Grad" and flag:
+            grads = grad_net(x, y)
+        else:
+            grads = grad_net.construct.__wrapped__(grad_net, x, y)
         return grads
 
 
@@ -53,7 +56,8 @@ class Net(Cell):
         mb = Tensor(b, dtype.float32)
         self.w = Parameter(mw, name='w')
         self.b = Parameter(mb, name='b')
-
+    
+    @jit(mode="PIJit")
     def construct(self, x, y):
         out = self.w * x + self.b + y
         return out
@@ -61,16 +65,25 @@ class Net(Cell):
 
 # condition2, grad class construct
 class Grad(Cell):
-    def __init__(self, net, pos, param, get):
+    def __init__(self, net, pos, param, get, kind, flag):
         super().__init__()
         self.net = net
         self.pos = pos
         self.param = param
         self.get = get
-
+        self.kind = kind
+        self.flag = flag
+    
+    @jit(mode="PIJit")
     def construct(self, x, y):
-        grad_net = ops.grad(self.net, self.pos, self.param, return_ids=True)
-        grads = grad_net(x, y)
+        if self.kind == "Net" and self.flag:
+            grad_net = ops.grad(self.net, self.pos, self.param, return_ids=True)
+            grads = grad_net(x, y)
+        else:
+            import types
+            f = types.MethodType(self.net.construct.__wrapped__, self.net)
+            grad_net = ops.grad(f, self.pos, self.param, return_ids=True)
+            grads = grad_net(x, y)
         out = []
         for i in self.get:
             grad = ops.get_grad(grads, i)
@@ -78,64 +91,44 @@ class Grad(Cell):
         return out
 
 
-def grad_return_ids_pos0(class_name):
+def grad_return_ids_pos0(kind):
     fact = GradFactory(shape=(3, 4), pos=0, weight=None)
-    jit_mode_pi_disable()
     context.set_context(mode=context.PYNATIVE_MODE)
-    jit_grad = fact.get_mindspore_grad()
-    jit_mode_pi_enable()
-    jit(class_name.construct, mode="PIJit")
-    context.set_context(mode=context.PYNATIVE_MODE)
-    pijit_grad = fact.get_mindspore_grad()
+    jit_grad = fact.get_mindspore_grad(kind, False)
+    pijit_grad = fact.get_mindspore_grad(kind, True)
     return jit_grad, pijit_grad
 
 
-def grad_return_ids_pos01(class_name):
+def grad_return_ids_pos01(kind):
     fact = GradFactory(shape=(5, 4), pos=(0, 1), weight=None)
-    jit_mode_pi_disable()
     context.set_context(mode=context.PYNATIVE_MODE)
-    jit_grad = fact.get_mindspore_grad()
-    jit_mode_pi_enable()
-    jit(class_name.construct, mode="PIJit")
-    context.set_context(mode=context.PYNATIVE_MODE)
-    pijit_grad = fact.get_mindspore_grad()
+    jit_grad = fact.get_mindspore_grad(kind, False)
+    pijit_grad = fact.get_mindspore_grad(kind, True)
     return jit_grad, pijit_grad
 
 
-def grad_return_ids_weight_w(class_name):
+def grad_return_ids_weight_w(kind):
     fact = GradFactory(shape=(2, 4), pos=None, weight=['w'])
-    jit_mode_pi_disable()
     context.set_context(mode=context.PYNATIVE_MODE)
-    jit_grad = fact.get_mindspore_grad()
-    jit_mode_pi_enable()
-    jit(class_name.construct, mode="PIJit")
-    context.set_context(mode=context.PYNATIVE_MODE)
-    pijit_grad = fact.get_mindspore_grad()
+    jit_grad = fact.get_mindspore_grad(kind, False)
+    pijit_grad = fact.get_mindspore_grad(kind, True)
     return jit_grad, pijit_grad
 
 
-def grad_return_ids_weight_wb(class_name):
+def grad_return_ids_weight_wb(kind):
     fact = GradFactory(shape=(2, 5, 3), pos=None, weight=['w', 'b'])
-    jit_mode_pi_disable()
     context.set_context(mode=context.PYNATIVE_MODE)
-    jit_grad = fact.get_mindspore_grad()
-    jit_mode_pi_enable()
-    jit(class_name.construct, mode="PIJit")
-    context.set_context(mode=context.PYNATIVE_MODE)
-    pijit_grad = fact.get_mindspore_grad()
+    jit_grad = fact.get_mindspore_grad(kind, False)
+    pijit_grad = fact.get_mindspore_grad(kind, True)
     return jit_grad, pijit_grad
 
 
-def grad_return_ids_pos_weight(class_name):
+def grad_return_ids_pos_weight(kind):
     fact = GradFactory(shape=(2, 3, 4), pos=None, weight=('w', 'b'))
     fact_pijit = GradFactory(shape=(2, 3, 4), pos=None, weight=('w', 'b'))
-    jit_mode_pi_disable()
     context.set_context(mode=context.PYNATIVE_MODE)
-    jit_grad = fact.get_mindspore_grad()
-    jit_mode_pi_enable()
-    jit(class_name.construct, mode="PIJit")
-    context.set_context(mode=context.PYNATIVE_MODE)
-    pijit_grad = fact_pijit.get_mindspore_grad()
+    jit_grad = fact.get_mindspore_grad(kind, False)
+    pijit_grad = fact_pijit.get_mindspore_grad(kind, True)
     return jit_grad, pijit_grad
 
 
@@ -157,10 +150,10 @@ def test_grad_return_ids_pos0_pynative(func):
     """
 
     # condition1
-    jit_grad, pijit_grad = func(Net)
+    jit_grad, pijit_grad = func("Net")
     match_array(jit_grad, pijit_grad)
     # condition2
-    jit_grad2, pijit_grad2 = func(Grad)
+    jit_grad2, pijit_grad2 = func("Grad")
     match_array(jit_grad2, pijit_grad2)
 
 
@@ -182,10 +175,10 @@ def test_grad_return_ids_pos01_pynative(func):
     """
 
     # condition1
-    jit_grad, pijit_grad = func(Net)
+    jit_grad, pijit_grad = func("Net")
     match_array(jit_grad, pijit_grad)
     # condition2
-    jit_grad2, pijit_grad2 = func(Grad)
+    jit_grad2, pijit_grad2 = func("Grad")
     match_array(jit_grad2, pijit_grad2)
 
 @pytest.mark.skip
@@ -207,10 +200,10 @@ def test_grad_return_ids_weight_w_pynative(func):
     """
 
     # condition1
-    jit_grad, pijit_grad = func(Net)
+    jit_grad, pijit_grad = func("Net")
     match_array(jit_grad, pijit_grad)
     # condition2
-    jit_grad2, pijit_grad2 = func(Grad)
+    jit_grad2, pijit_grad2 = func("Grad")
     match_array(jit_grad2, pijit_grad2)
 
 @pytest.mark.skip
@@ -232,10 +225,10 @@ def test_grad_return_ids_weight_wb_pynative(func):
     """
 
     # condition1
-    jit_grad, pijit_grad = func(Net)
+    jit_grad, pijit_grad = func("Net")
     match_array(jit_grad, pijit_grad)
     # condition2
-    jit_grad2, pijit_grad2 = func(Grad)
+    jit_grad2, pijit_grad2 = func("Grad")
     match_array(jit_grad2, pijit_grad2)
 
 @pytest.mark.skip
@@ -257,8 +250,8 @@ def test_grad_return_ids_pos_weight_pynative(func):
     """
 
     # condition1
-    jit_grad, pijit_grad = func(Net)
+    jit_grad, pijit_grad = func("Net")
     match_array(jit_grad, pijit_grad)
     # condition2
-    jit_grad2, pijit_grad2 = func(Grad)
+    jit_grad2, pijit_grad2 = func("Grad")
     match_array(jit_grad2, pijit_grad2)

@@ -1,6 +1,5 @@
-import dis
+import sys
 import pytest 
-from mindspore._c_expression import jit_mode_pi_enable, jit_mode_pi_disable, get_code_extra
 from mindspore import Tensor, jit, context, ops
 import mindspore.common.dtype as mstype
 import numpy as np
@@ -70,13 +69,9 @@ def test_self_reference():
     lst[0] = rec
     d = {"k": 1}
     d["self"] = d
-    jit_mode_pi_enable()
     context.set_context(mode=context.PYNATIVE_MODE)
     b = func(d, rec)
-    jit_mode_pi_disable()
-    context.set_context(mode=context.GRAPH_MODE)
-    a = func(d, rec)
-    jit_mode_pi_enable()
+    a = func.__wrapped__(d, rec)
     assert a == b
 
 
@@ -109,13 +104,9 @@ def test_dict_update():
     Description: Evaluate the dictionary update behavior with PIJit and PSJit.
     Expectation: The results should match for both modes.
     """
-    jit_mode_pi_enable()
     context.set_context(mode=context.PYNATIVE_MODE)
     a = dict_test({})
-    jit_mode_pi_disable()
-    context.set_context(mode=context.GRAPH_MODE)
-    b = dict_test({})
-    jit_mode_pi_enable()
+    b = dict_test.__wrapped__({})
     assert a == b
 
 
@@ -166,7 +157,6 @@ def test_slice():
     Expectation: Sliced Tensors should match the expected results.
     """
     x = Tensor(np.random.randn(6, 6, 6, 6), mstype.float32) * 1.3
-    jit_mode_pi_enable()
     context.set_context(mode=context.PYNATIVE_MODE)
     a, b, c, d, e, f = slice_test(x)
     match_array(a, b, 0)
@@ -199,13 +189,9 @@ def test_builtin_func():
     Expectation: The results should match for both modes.
     """
     x = Tensor([True])
-    jit_mode_pi_enable()
     context.set_context(mode=context.PYNATIVE_MODE)
     a = builtin_func_test(x, True, False)
-    jit_mode_pi_disable()
-    context.set_context(mode=context.GRAPH_MODE)
-    b = builtin_func_test(x, True, False)
-    jit_mode_pi_enable()
+    b = builtin_func_test.__wrapped__(x, True, False)
     assert a == b
 
 
@@ -389,10 +375,9 @@ def test_mix_0(mode: int):
         policy = x, (x,)
         return cast_tensor(policy[index])
 
-    jit_mode_pi_disable()
-    excepted = inner_func(mode)
+    context.set_context(mode=context.PYNATIVE_MODE)
+    excepted = inner_func.__wrapped__(mode)
 
-    jit_mode_pi_enable()
     result = inner_func(mode)
 
     assert excepted == result

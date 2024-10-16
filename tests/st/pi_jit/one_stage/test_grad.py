@@ -15,7 +15,6 @@
 """Test basic operation with one stage"""
 import pytest
 from tests.mark_utils import arg_mark
-import math
 import numpy as np
 import mindspore.nn as nn
 from mindspore import ops
@@ -24,8 +23,12 @@ from mindspore import Tensor, context, Parameter
 from mindspore.common.api import jit
 from mindspore.ops.composite import GradOperation
 from mindspore.common.parameter import ParameterTuple
-from mindspore._c_expression import jit_mode_pi_enable, jit_mode_pi_disable, get_code_extra
+from mindspore._c_expression import get_code_extra
 
+def class_test(cls, *arg, **kwargs):
+    res2 = cls.construct.__wrapped__(cls, *arg, **kwargs)
+    res1 = cls(*arg, **kwargs)
+    return res1, res2
 
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_base_grad_operation():
@@ -55,14 +58,10 @@ def test_base_grad_operation():
     grad_net = GradNet(net)
     a = Tensor([1, 1, 1])
     b = Tensor([2, 2, 2])
-    jit_mode_pi_disable()
-    pynative_res = grad_net(a, b)
-    jit_mode_pi_enable()
-    pijit_res = grad_net(a, b)
+    pijit_res, pynative_res = class_test(grad_net, a, b)
     jcr = get_code_extra(GradNet.construct.__wrapped__)
     assert jcr["break_count_"] == 0
     assert np.allclose(pynative_res.asnumpy(), pijit_res.asnumpy())
-    jit_mode_pi_disable()
 
 
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -93,17 +92,13 @@ def test_base_grad_operation_2():
     grad_net = GradNet(net)
     a = Tensor([1, 1, 1])
     b = Tensor([2, 2, 2])
-    jit_mode_pi_disable()
-    pynative_res = grad_net(a, b)
-    jit_mode_pi_enable()
-    pijit_res = grad_net(a, b)
+    pijit_res, pynative_res = class_test(grad_net, a, b)
     jcr = get_code_extra(GradNet.construct.__wrapped__)
     assert jcr["break_count_"] == 0
     assert isinstance(pynative_res, tuple) and isinstance(pijit_res, tuple)
     assert len(pynative_res) == 2 and len(pijit_res) == 2
     assert np.allclose(pynative_res[0].asnumpy(), pijit_res[0].asnumpy())
     assert np.allclose(pynative_res[1].asnumpy(), pijit_res[1].asnumpy())
-    jit_mode_pi_disable()
 
 
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -139,16 +134,12 @@ def test_base_grad_operation_3():
     grad_net = GradNet(net)
     a = Tensor([1, 1, 1])
     b = Tensor([2, 2, 2])
-    jit_mode_pi_disable()
-    pynative_res = grad_net(a, b)
-    jit_mode_pi_enable()
-    pijit_res = grad_net(a, b)
+    pijit_res, pynative_res = class_test(grad_net, a, b)
     jcr = get_code_extra(GradNet.construct.__wrapped__)
     assert jcr["break_count_"] == 0
     assert isinstance(pynative_res, tuple) and isinstance(pijit_res, tuple)
     assert len(pynative_res) == 1 and len(pijit_res) == 1
     assert np.allclose(pynative_res[0].asnumpy(), pijit_res[0].asnumpy())
-    jit_mode_pi_disable()
 
 
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -184,10 +175,7 @@ def test_base_grad_operation_4():
     grad_net = GradNet(net)
     a = Tensor([1, 1, 1])
     b = Tensor([2, 2, 2])
-    jit_mode_pi_disable()
-    pynative_res = grad_net(a, b)
-    jit_mode_pi_enable()
-    pijit_res = grad_net(a, b)
+    pijit_res, pynative_res = class_test(grad_net, a, b)
     jcr = get_code_extra(GradNet.construct.__wrapped__)
     assert jcr["break_count_"] == 0
     assert isinstance(pynative_res, tuple) and isinstance(pijit_res, tuple)
@@ -196,7 +184,7 @@ def test_base_grad_operation_4():
     assert isinstance(pynative_res[1], tuple) and isinstance(pijit_res[1], tuple)
     assert len(pynative_res[1]) == 1 and len(pijit_res[1]) == 1
     assert np.allclose(pynative_res[1][0].asnumpy(), pijit_res[1][0].asnumpy())
-    jit_mode_pi_disable()
+
 
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_base_grad_operation_5():
@@ -232,14 +220,11 @@ def test_base_grad_operation_5():
     grad_net = GradNet(net)
     a = Tensor([1, 1, 1])
     b = Tensor([2, 2, 2])
-    jit_mode_pi_disable()
-    pynative_res = grad_net(a, b)
-    jit_mode_pi_enable()
-    pijit_res = grad_net(a, b)
+    pijit_res, pynative_res = class_test(grad_net, a, b)
     jcr = get_code_extra(GradNet.construct.__wrapped__)
     assert jcr["break_count_"] == 0
     assert np.allclose(pynative_res.asnumpy(), pijit_res.asnumpy())
-    jit_mode_pi_disable()
+
 
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_base_grad_operation_6():
@@ -275,10 +260,7 @@ def test_base_grad_operation_6():
     grad_net = GradNet(net)
     a = Tensor([1, 1, 1])
     b = Tensor([2, 2, 2])
-    jit_mode_pi_disable()
-    pynative_res = grad_net(a, b)
-    jit_mode_pi_enable()
-    pijit_res = grad_net(a, b)
+    pijit_res, pynative_res = class_test(grad_net, a, b)
     jcr = get_code_extra(GradNet.construct.__wrapped__)
     assert jcr["break_count_"] == 0
     assert isinstance(pynative_res, tuple) and isinstance(pijit_res, tuple)
@@ -287,7 +269,6 @@ def test_base_grad_operation_6():
     assert isinstance(pynative_res[1], tuple) and isinstance(pijit_res[1], tuple)
     assert len(pynative_res[1]) == 1 and len(pijit_res[1]) == 1
     assert np.allclose(pynative_res[1][0].asnumpy(), pijit_res[1][0].asnumpy())
-    jit_mode_pi_disable()
 
 
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -323,16 +304,12 @@ def test_base_grad_operation_7():
     grad_net = GradNet(net)
     a = Tensor([1, 1, 1])
     b = Tensor([2, 2, 2])
-    jit_mode_pi_disable()
-    pynative_res = grad_net(a, b)
-    jit_mode_pi_enable()
-    pijit_res = grad_net(a, b)
+    pijit_res, pynative_res = class_test(grad_net, a, b)
     jcr = get_code_extra(GradNet.construct.__wrapped__)
     assert jcr["break_count_"] == 0
     assert isinstance(pynative_res, tuple) and isinstance(pijit_res, tuple)
     assert len(pynative_res) == 1 and len(pijit_res) == 1
     assert np.allclose(pynative_res[0].asnumpy(), pijit_res[0].asnumpy())
-    jit_mode_pi_disable()
 
 
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -367,16 +344,12 @@ def test_base_grad_operation_8():
     grad_net = GradNet(net)
     a = Tensor([1, 1, 1])
     b = Tensor([2, 2, 2])
-    jit_mode_pi_disable()
-    pynative_res = grad_net(a, b)
-    jit_mode_pi_enable()
-    pijit_res = grad_net(a, b)
+    pijit_res, pynative_res = class_test(grad_net, a, b)
     jcr = get_code_extra(GradNet.construct.__wrapped__)
     assert jcr["break_count_"] == 1
     assert isinstance(pynative_res, tuple) and isinstance(pijit_res, tuple)
     assert len(pynative_res) == 1 and len(pijit_res) == 1
     assert np.allclose(pynative_res[0].asnumpy(), pijit_res[0].asnumpy())
-    jit_mode_pi_disable()
 
 
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -396,7 +369,8 @@ def test_base_grad_operation_with_keywords_args():
             super(GradNet, self).__init__()
             self.net = net
             self.grad_op = GradOperation(False, False, False)
-
+        
+        @jit(mode="PIJit")
         def construct(self, x, y):
             grad_ret = self.grad_op(self.net)(x=x, y=y)
             return grad_ret
@@ -406,14 +380,10 @@ def test_base_grad_operation_with_keywords_args():
     grad_net = GradNet(net)
     a = Tensor([1, 1, 1])
     b = Tensor([2, 2, 2])
-    jit_mode_pi_disable()
-    pynative_res = grad_net(a, b)
-    jit_mode_pi_enable()
-    pijit_res = jit(GradNet.construct, mode="PIJit")(grad_net, a, b)
-    jcr = get_code_extra(GradNet.construct)
+    pijit_res, pynative_res = class_test(grad_net, a, b)
+    jcr = get_code_extra(GradNet.construct.__wrapped__)
     assert jcr["break_count_"] == 0
     assert np.allclose(pynative_res.asnumpy(), pijit_res.asnumpy())
-    jit_mode_pi_disable()
 
 
 @pytest.mark.skip(reason="pynative handle kwargs failed")
@@ -435,7 +405,8 @@ def test_base_grad_operation_with_keywords_args_2():
             self.net = net
             self.sense = Tensor([5, 5, 5])
             self.grad_op = GradOperation(False, False, False)
-
+        
+        @jit(mode="PIJit")
         def construct(self, x, y):
             grad_ret = self.grad_op(self.net)(y=y, x=x)
             return grad_ret
@@ -445,14 +416,10 @@ def test_base_grad_operation_with_keywords_args_2():
     grad_net = GradNet(net)
     a = Tensor([1, 1, 1])
     b = Tensor([2, 2, 2])
-    jit_mode_pi_disable()
-    pynative_res = grad_net(a, b)
-    jit_mode_pi_enable()
-    pijit_res = jit(GradNet.construct, mode="PIJit")(grad_net, a, b)
-    jcr = get_code_extra(GradNet.construct)
+    pijit_res, pynative_res = class_test(grad_net, a, b)
+    jcr = get_code_extra(GradNet.construct.__wrapped__)
     assert jcr["break_count_"] == 0
     assert np.allclose(pynative_res.asnumpy(), pijit_res.asnumpy())
-    jit_mode_pi_disable()
 
 
 @pytest.mark.skip(reason="tmp skip")
@@ -474,7 +441,8 @@ def test_base_grad_operation_with_vargs():
             self.net = net
             self.sense = Tensor([5, 5, 5])
             self.grad_op = GradOperation(False, False, False)
-
+        
+        @jit(mode="PIJit")
         def construct(self, x, y):
             grad_ret = self.grad_op(self.net)(x, y)
             return grad_ret
@@ -484,14 +452,10 @@ def test_base_grad_operation_with_vargs():
     grad_net = GradNet(net)
     a = Tensor([[1, 1], [2, 2]])
     b = Tensor([4, 5])
-    jit_mode_pi_disable()
-    pynative_res = grad_net(a, b)
-    jit_mode_pi_enable()
-    pijit_res = jit(GradNet.construct, mode="PIJit")(grad_net, a, b)
-    jcr = get_code_extra(GradNet.construct)
+    pijit_res, pynative_res = class_test(grad_net, a, b)
+    jcr = get_code_extra(GradNet.construct.__wrapped__)
     assert jcr["break_count_"] == 0
     assert np.allclose(pynative_res.asnumpy(), pijit_res.asnumpy())
-    jit_mode_pi_disable()
 
 
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -525,14 +489,10 @@ def test_functional_grad():
     grad_net = GradNet(net)
     a = Tensor([1, 1, 1])
     b = Tensor([2, 2, 2])
-    jit_mode_pi_disable()
-    pynative_res = grad_net(a, b)
-    jit_mode_pi_enable()
-    pijit_res = grad_net(a, b)
+    pijit_res, pynative_res = class_test(grad_net, a, b)
     jcr = get_code_extra(GradNet.construct.__wrapped__)
     assert jcr["break_count_"] == 0
     assert np.allclose(pynative_res.asnumpy(), pijit_res.asnumpy())
-    jit_mode_pi_disable()
 
 
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -566,17 +526,14 @@ def test_functional_grad_2():
     grad_net = GradNet(net)
     a = Tensor([1, 1, 1])
     b = Tensor([2, 2, 2])
-    jit_mode_pi_disable()
-    pynative_res = grad_net(a, b)
-    jit_mode_pi_enable()
-    pijit_res = grad_net(a, b)
+    pijit_res, pynative_res = class_test(grad_net, a, b)
     jcr = get_code_extra(GradNet.construct.__wrapped__)
     assert jcr["break_count_"] == 0
     assert isinstance(pynative_res, tuple) and isinstance(pijit_res, tuple)
     assert len(pynative_res) == 2 and len(pijit_res) == 2
     assert np.allclose(pynative_res[0].asnumpy(), pijit_res[0].asnumpy())
     assert np.allclose(pynative_res[1].asnumpy(), pijit_res[1].asnumpy())
-    jit_mode_pi_disable()
+
 
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_functional_grad_3():
@@ -610,10 +567,7 @@ def test_functional_grad_3():
     grad_net = GradNet(net)
     a = Tensor([1, 1, 1])
     b = Tensor([2, 2, 2])
-    jit_mode_pi_disable()
-    pynative_res = grad_net(a, b)
-    jit_mode_pi_enable()
-    pijit_res = grad_net(a, b)
+    pijit_res, pynative_res = class_test(grad_net, a, b)
     jcr = get_code_extra(GradNet.construct.__wrapped__)
     assert jcr["break_count_"] == 0
     assert isinstance(pynative_res, tuple) and isinstance(pijit_res, tuple)
@@ -622,7 +576,7 @@ def test_functional_grad_3():
     assert isinstance(pynative_res[1], tuple) and isinstance(pijit_res[1], tuple)
     assert len(pynative_res[1]) == 1 and len(pijit_res[1]) == 1
     assert np.allclose(pynative_res[1][0].asnumpy(), pijit_res[1][0].asnumpy())
-    jit_mode_pi_disable()
+
 
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_functional_grad_4():
@@ -656,10 +610,7 @@ def test_functional_grad_4():
     grad_net = GradNet(net)
     a = Tensor([1, 1, 1])
     b = Tensor([2, 2, 2])
-    jit_mode_pi_disable()
-    pynative_res = grad_net(a, b)
-    jit_mode_pi_enable()
-    pijit_res = grad_net(a, b)
+    pijit_res, pynative_res = class_test(grad_net, a, b)
     jcr = get_code_extra(GradNet.construct.__wrapped__)
     assert jcr["break_count_"] == 0
     assert isinstance(pynative_res, tuple) and isinstance(pijit_res, tuple)
@@ -669,7 +620,7 @@ def test_functional_grad_4():
     assert len(pynative_res[1]) == 2 and len(pijit_res[1]) == 2
     assert np.allclose(pynative_res[1][0].asnumpy(), pijit_res[1][0].asnumpy())
     assert np.allclose(pynative_res[1][1].asnumpy(), pijit_res[1][1].asnumpy())
-    jit_mode_pi_disable()
+
 
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_functional_grad_5():
@@ -703,17 +654,14 @@ def test_functional_grad_5():
     grad_net = GradNet(net)
     a = Tensor([1, 1, 1])
     b = Tensor([2, 2, 2])
-    jit_mode_pi_disable()
-    pynative_res = grad_net(a, b)
-    jit_mode_pi_enable()
-    pijit_res = grad_net(a, b)
+    pijit_res, pynative_res = class_test(grad_net, a, b)
     jcr = get_code_extra(GradNet.construct.__wrapped__)
     assert jcr["break_count_"] == 0
     assert isinstance(pynative_res, tuple) and isinstance(pijit_res, tuple)
     assert len(pynative_res) == 2 and len(pijit_res) == 2
     assert pynative_res[0] == pijit_res[0]
     assert np.allclose(pynative_res[1].asnumpy(), pijit_res[1].asnumpy())
-    jit_mode_pi_disable()
+
 
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_second_grad_operation():
@@ -753,11 +701,7 @@ def test_second_grad_operation():
     grad_net = GradNet(net)
     sec_grad_net = SecGradNet(grad_net)
     a = Tensor([1, 1, 1], dtype=mstype.float32)
-    jit_mode_pi_disable()
-    pynative_res = sec_grad_net(a)
-    jit_mode_pi_enable()
-    pijit_res = sec_grad_net(a)
+    pijit_res, pynative_res = class_test(sec_grad_net, a)
     jcr = get_code_extra(SecGradNet.construct.__wrapped__)
     assert jcr["break_count_"] == 0
     assert np.allclose(pynative_res.asnumpy(), pijit_res.asnumpy())
-    jit_mode_pi_disable()
