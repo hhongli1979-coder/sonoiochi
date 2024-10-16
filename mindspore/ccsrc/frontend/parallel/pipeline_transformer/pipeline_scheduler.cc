@@ -109,6 +109,9 @@ void InterleavedScheduler::GetBorderNode() {
       continue;
     }
     auto cnode = node->cast<CNodePtr>();
+    if (!cnode->HasPrimalAttr(CHUNK) || !cnode->HasPrimalAttr(MICRO)) {
+      continue;
+    }
     auto chunk = GetValue<int64_t>(cnode->GetPrimalAttr(CHUNK));
     chunk_num_ = (chunk + 1) > chunk_num_ ? (chunk + 1) : chunk_num_;
     auto micro = GetValue<int64_t>(cnode->GetPrimalAttr(MICRO));
@@ -120,6 +123,9 @@ void InterleavedScheduler::GetBorderNode() {
     }
     auto cnode = node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
+    if (!cnode->HasPrimalAttr(CHUNK) || !cnode->HasPrimalAttr(MICRO)) {
+      continue;
+    }
     auto chunk = GetValue<int64_t>(cnode->GetPrimalAttr(CHUNK));
     auto micro = GetValue<int64_t>(cnode->GetPrimalAttr(MICRO));
     Border border = {cnode, chunk, micro};
