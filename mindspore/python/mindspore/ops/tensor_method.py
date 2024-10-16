@@ -575,6 +575,9 @@ def tensor_mean(x, axis=None, keep_dims=False, dtype=None):
 # 73 ne
 
 # 74 neg
+def tensor_neg(input):
+    return F.neg(input)
+
 
 # 75 negative
 
