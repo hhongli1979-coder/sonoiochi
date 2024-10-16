@@ -48,6 +48,7 @@ bool ActorDispatcher::enable_trace_dynamic_memory_ = false;
 bool ActorDispatcher::enable_use_trace_memory_ = false;
 
 bool IsRunningFailed(const OpContext<DeviceTensor> *context) {
+  // fix resnet50 hung up when inject fault in backward graph
   if (UCEException::GetInstance().enable_uce()) {
     if (UCEException::GetInstance().get_force_stop_flag()) {
       if (context->error_info_ != "") {

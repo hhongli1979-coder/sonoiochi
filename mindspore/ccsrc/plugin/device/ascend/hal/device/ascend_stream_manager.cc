@@ -273,7 +273,11 @@ bool AscendStreamMng::SyncStream(aclrtStream stream) const {
   try {
     RET = CALL_ASCEND_API(aclrtSynchronizeStreamWithTimeout, stream, -1);
     if (RET != ACL_ERROR_NONE && RET != ACL_ERROR_RT_AICORE_OVER_FLOW) {  // o for switch stream
-      MS_LOG(ERROR) << "Call runtime aclrtSynchronizeStreamWithTimeout error.";
+      MS_LOG(ERROR) << "Call runtime aclrtSynchronizeStreamWithTimeout error. RET=" << RET << ".";
+      if (common::GetEnv("ENABLE_DEBUG_UCE") == "1" && RET == ACL_ERROR_RT_AICPU_EXCEPTION) {
+        UCEException::GetInstance().set_uce_flag(true);
+        MS_LOG(EXCEPTION) << "UCEError occurs, wait to catch.(Simulated by AICPU RT ERROR)";
+      }
       return false;
     }
   } catch (const std::exception &e) {

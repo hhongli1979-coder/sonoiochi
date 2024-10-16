@@ -42,10 +42,7 @@ def _get_ckpt_dir(step, ckpt_save_path, is_tmp_file):
 
 def _save_checkpoint_on_failure(step, save_info, args, cb_ctx):
     """ Callback used for TFT save ckpt function when errors occur."""
-    logger.info("Enter _save_checkpoint_on_failure function")
-    if not cb_ctx._is_params_consistent():    # pylint: disable=W0212
-        raise RuntimeError("Can't save parameters, because they are left in inconsistent state!")
-
+    logger.warning("Enter _save_checkpoint_on_failure function")
     ckpt_save_path = cb_ctx.ckpt_save_path
     cb_params = args
     cur_rank = get_rank()
@@ -74,16 +71,16 @@ def _save_checkpoint_on_failure(step, save_info, args, cb_ctx):
     cur_file = os.path.join(cur_ckpt_dir, ckpt_file)
     save_checkpoint(cb_params.train_network, cur_file,
                     integrated_save=False, append_dict=append_dict)
-    logger.info("Finish _save_checkpoint_on_failure function")
+    logger.warning("Finish _save_checkpoint_on_failure function")
 
 def _rename_save_result(step, cb_ctx):
     """ Callback used for TFT rename function after ckpt save callback was finished and successful."""
-    logger.info("Enter _rename_save_result function")
+    logger.warning("Enter _rename_save_result function")
     tmp_dir = _get_ckpt_dir(step, cb_ctx.ckpt_save_path, True)
     fin_dir = _get_ckpt_dir(step, cb_ctx.ckpt_save_path, False)
 
     os.rename(tmp_dir, fin_dir)
-    logger.info("Finish _rename_save_result function")
+    logger.warning("Finish _rename_save_result function")
 
 def _tft_exit_cb(ctx):
     logger.error("Enter mindio ttp exit process, which means other ranks occur exception, check other ranks' logs!")
@@ -92,51 +89,50 @@ def _tft_exit_cb(ctx):
 
 def _tft_repair_callback(step, need_rebuild, error_ranks, repair_info, args, cb_ctx):
     """ Callback used for TFT repair function."""
-    logger.info("Enter _tft_repair_callback repair type: {}".format(repair_info["repair_type"]))
+    logger.warning("Enter _tft_repair_callback repair type: {}".format(repair_info["repair_type"]))
     if(repair_info["repair_type"] == cb_ctx.tft.RepairType.RT_UCE_HIGHLEVEL.value\
 or repair_info["repair_type"] == cb_ctx.tft.RepairType.RT_UCE_LOWLEVEL.value):
-        logger.info("Enter _tft_repair_callback uce REPARI_DEVICE device_id : {}".format(cb_ctx.device_id))
-        _repair_device(cb_ctx.device_id)
+        logger.warning("Enter _tft_repair_callback uce REPARI_DEVICE device_id : {}".format(cb_ctx.device_id))
+        # _repair_device(cb_ctx.device_id)
 
     if(repair_info["repair_type"] == cb_ctx.tft.RepairType.RT_UCE_HIGHLEVEL.value\
        or repair_info["repair_type"] == cb_ctx.tft.RepairType.RT_SEND.value):
-        logger.info("Enter _tft_repair_callback SEND_RECV repair type: \
+        logger.warning("Enter _tft_repair_callback SEND_RECV repair type: \
 {}, src_rank:{}, dst_rank: {}".format(repair_info["repair_type"], repair_info["src"], repair_info["dst"]))
         cb_params = args
         src_rank = repair_info["src"][0]
         dst_rank = repair_info["dst"][0]
-        send_recv(cb_params.network.trainable_params(), src_rank, dst_rank)
-    logger.info("Finish _tft_repair_callback")
+        send_recv(cb_params.train_network.trainable_params(), src_rank, dst_rank)
+    logger.warning("Finish _tft_repair_callback")
 
 
 def _tft_clean_callback(is_uce_error, args, ctx):
     """ Callback used for TFT clean function."""
-    logger.info("Enter _tft_clean_callback")
+    logger.warning("Enter _tft_clean_callback")
     ret = 0
     if is_uce_error:
         _get_uce_mem_info(ctx.device_id)
         err_strategy = _get_uce_process_strategy()
-        logger.info("_tft_clean_callback err_strategy: {}".format(err_strategy))
+        logger.warning("_tft_clean_callback err_strategy: {}".format(err_strategy))
         if err_strategy == "RS_UCE_HIGHLEVEL":
             ret = 0
         elif err_strategy == "RS_UCE_LOWLEVEL":
             ret = 2
         else:
             ret = 1
+    ret = 0
     clean_tdt_channel()
-    logger.info("Enter _tft_clean_callback resume_hccl_comm")
+    logger.warning("Enter _tft_clean_callback resume_hccl_comm")
     CollectiveManager.get_instance().resume_hccl_comm()
-    logger.info("Finish _tft_clean_callback, ret: {}".format(ret))
+    logger.warning("Finish _tft_clean_callback, ret: {}".format(ret))
     return ret
 
 
 def _tft_stop_callback(args, cb_ctx):
     """ Callback used for TFT stop function."""
-    logger.info("Enter _tft_stop_callback device_id: {}".format(cb_ctx.device_id))
+    logger.warning("Enter _tft_stop_callback device_id: {}".format(cb_ctx.device_id))
     _stop_device(cb_ctx.device_id)
-    if not cb_ctx._is_params_consistent():    # pylint: disable=W0212
-        raise RuntimeError("Can't stop device, because training parameters are left in inconsistent state!")
-    logger.info("Finish _tft_stop_callback")
+    logger.warning("Finish _tft_stop_callback")
 
 
 class TFTRegister(Callback):
@@ -255,8 +251,8 @@ class TFTRegister(Callback):
             raise ValueError("MindIO TFT regitster need custom switch on[MS_ENABLE_TFT='{TTP:1,UCE:1}']!")
         mode = context.get_context("mode")
         device_target = context.get_context("device_target")
-        if device_target != "Ascend" or mode != context.GRAPH_MODE:
-            raise ValueError("MindIO adataper only support on Ascend device with GRAPH Mode!")
+        if device_target != "Ascend":
+            raise ValueError("MindIO adataper only support on Ascend device!")
 
         # let it raise errors if not install mindio_tft package
         from mindio_ttp import framework_ttp as tft
@@ -309,7 +305,7 @@ class TFTRegister(Callback):
 
     def _init_tft(self):
         """ Init Mindio TFT, used internal. """
-        logger.info("Begin to init tft.")
+        logger.warning("Begin to init tft.")
         self.tft.tft_register_save_ckpt_handler(_save_checkpoint_on_failure, self)
         self.tft.tft_register_rename_handler(_rename_save_result, self)
         self.tft.tft_register_exit_handler(_tft_exit_cb, self)
@@ -325,15 +321,15 @@ class TFTRegister(Callback):
         tls_key_dir = ""
 
         if cur_rank == self._controller_rank_id:
-            logger.info(f"Begin to start tft controller on rank_id:{cur_rank}")
-            self.tft.tft_init_controller(cur_rank, world_size, enable_local_copy, enable_arf)
+            logger.warning(f"Begin to start tft controller on rank_id:{cur_rank}")
+            self.tft.tft_init_controller(cur_rank, world_size, enable_local_copy, enable_arf, enable_zit)
             self.tft.tft_start_controller(self._controller_ip, self._controller_port, enable_tls, tls_key_dir)
-            logger.info("Finish start tft controller.")
+            logger.warning("Finish start tft controller.")
 
-        logger.info("Begin to start tft processor.")
+        logger.warning("Begin to start tft processor.")
         self.tft.tft_init_processor(cur_rank, world_size, enable_local_copy, enable_tls, tls_key_dir)
         self.tft.tft_start_processor(self._controller_ip, self._controller_port)
-        logger.info("Finished start tft processor.")
+        logger.warning("Finished start tft processor.")
 
     def on_train_step_end(self, run_context):
         """
@@ -347,15 +343,13 @@ class TFTRegister(Callback):
             self.has_init_replica = True
             self._set_tft_optimizer_replica(run_context)
         cb_params = run_context.original_args()
-        logger.info("START Set optimizer finish step status to TFT. step: {}".format(cb_params.cur_step_num))
-        self.tft.tft_end_updating_os(cb_params.cur_step_num)
         if cb_params.optimizer is not None:
             self.global_step = int(cb_params.optimizer.global_step.data)
-            self.assign(cb_params.optimizer.tft_g_one_flag, self.g_one)
         else:
             self.global_step = int(cb_params.network.optimizer.global_step.data)
-            self.assign(cb_params.network.optimizer.tft_g_one_flag, self.g_one)
-        logger.info("END Set optimizer finish step status to TFT.")
+        logger.warning("START Set optimizer finish step status to TFT. step: {}".format(cb_params.cur_step_num))
+        self.tft.tft_end_updating_os(cb_params.cur_step_num)
+        logger.warning("END Set optimizer finish step status to TFT.")
 
 
     def on_train_begin(self, run_context):
@@ -363,7 +357,7 @@ class TFTRegister(Callback):
         sink_size = cb_params.get("sink_size", 0)
         if sink_size > 1:
             raise ValueError("TFT feature doesn't support sink_size > 1.")
-        logger.info("Set set args to TFT.")
+        logger.warning("Set set args to TFT.")
         self.tft.tft_set_step_args(cb_params)
         self.cb_params = cb_params
 

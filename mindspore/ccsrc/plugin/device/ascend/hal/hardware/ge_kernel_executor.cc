@@ -1274,6 +1274,14 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelT
   // for PyNative and KBK Sync Run mode
   auto ret = PySyncRuning(stream);
   if (!ret) {
+    MS_VLOG(30001) << "uce flag: " << UCEException::GetInstance().get_uce_flag()
+                   << ", force stop flag: " << UCEException::GetInstance().get_force_stop_flag();
+    // NOTE: pynative_synchronize=True will come to here
+    if (UCEException::GetInstance().get_uce_flag()) {
+      MS_LOG_WITH_NODE(EXCEPTION, kernel) << "UCEError occurs when execute.";
+    } else if (UCEException::GetInstance().get_force_stop_flag()) {
+      MS_LOG_WITH_NODE(EXCEPTION, kernel) << "ForceStopError occurs when execute.";
+    }
     MS_LOG_WITH_NODE(EXCEPTION, kernel) << "Sync run failed, detail: " << CALL_ASCEND_API(aclGetRecentErrMsg)
                                         << trace::DumpSourceLines(kernel);
   }
