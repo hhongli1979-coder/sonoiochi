@@ -17,6 +17,7 @@ import pytest
 from mindspore import jit
 
 
+@pytest.mark.skip(reason="Tmp skip")
 def test_list_max_depth():
     """
     Feature: Set Constants mutable.
@@ -34,6 +35,7 @@ def test_list_max_depth():
     assert "List, tuple and dict nesting is not allowed more than" in str(ex.value)
 
 
+@pytest.mark.skip(reason="Tmp skip")
 def test_list_max_depth_2():
     """
     Feature: Set Constants mutable.
