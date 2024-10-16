@@ -275,6 +275,20 @@ AbstractBasePtr MakeAbstract(const BaseShapePtr &base_shape, const TypePtr &type
       abstract::AbstractScalarPtr abs_scalar = std::make_shared<abstract::AbstractScalar>(kValueAny, type);
       return abs_scalar;
     }
+    if (type->isa<RefType>()) {
+      auto rek_key_value = type->cast_ptr<RefType>()->ref_key_value();
+      if (rek_key_value != nullptr) {
+        auto tensor_type = type->cast_ptr<TensorType>();
+        MS_EXCEPTION_IF_NULL(tensor_type);
+        auto ret_shape = shape->Clone();
+        auto element = std::make_shared<abstract::AbstractScalar>(kValueAny, tensor_type->element());
+        auto tensor = std::make_shared<abstract::AbstractTensor>(element, ret_shape);
+        auto res = std::make_shared<abstract::AbstractRefTensor>(tensor, rek_key_value);
+        return res;
+      } else {
+        MS_LOG(DEBUG) << "rek_key_value is nullptr.";
+      }
+    }
     return MakeAbstractTensor(shape, type);
   } else if (base_shape->isa<NoShape>() && type->isa<Type>()) {
     return std::make_shared<abstract::AbstractScalar>(kValueAny, type);

@@ -1487,9 +1487,21 @@ class MS_CORE_API AbstractRefTensor final : public AbstractTensor {
 
   AbstractBasePtr PartialBroaden() const override;
 
+  bool is_parameter() const;
+
+  void set_is_parameter(bool is_parameter);
+
+  bool is_inplace_tensor() const;
+
+  void set_is_inplace_tensor(bool is_inplace_tensor);
+
+  void set_ref_key_value(const ValuePtr &ref_key_value);
+
  private:
   // ref_key_value is the reference key of AbstractRef, the value can be a string value or kValueAny
   ValuePtr ref_key_value_;
+  bool is_parameter_{false};
+  bool is_inplace_tensor_{false};
 };
 using AbstractRefPtr = std::shared_ptr<AbstractRefTensor>;
 
