@@ -22,6 +22,8 @@
 #include "plugin/device/ascend/kernel/internal/internal_kernel_in_out_map.h"
 #include "transform/acl_ir/op_api_cache.h"
 
+extern BACKEND_EXPORT thread_local bool is_acme_resize;
+
 namespace mindspore {
 namespace kernel {
 AcmeKernelMod::~AcmeKernelMod() {
@@ -260,6 +262,9 @@ int AcmeKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const std::
     MS_LOG(ERROR) << "Kernel " << kernel_name_ << " Resize failed";
     return ret;
   }
+  MS_LOG(ERROR) << "is_acme_resize " << is_acme_resize;
+  is_acme_resize = true;
+  MS_LOG(ERROR) << "is_acme_resize " << is_acme_resize;
 
   // update NZ format output output_size
   for (size_t i = 0; i < nz_output_indices_.size(); ++i) {
@@ -305,6 +310,10 @@ int AcmeKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const std::
   }
 
   GetOrGenerateTiling(inputs, outputs);
+
+    MS_LOG(ERROR) << "is_acme_resize " << is_acme_resize;
+    is_acme_resize = false;
+    MS_LOG(ERROR) << "is_acme_resize " << is_acme_resize;
   return KRET_OK;
 }
 
