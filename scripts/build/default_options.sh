@@ -22,7 +22,7 @@ init_default_options()
 {
   # Init default values of build options
   export THREAD_NUM=8
-  export DEBUG_MODE="off"
+  export DEBUG_MODE="on"
   VERBOSE=""
   export ENABLE_SECURITY="off"
   export ENABLE_COVERAGE="off"
