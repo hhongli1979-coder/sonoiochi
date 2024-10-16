@@ -219,6 +219,106 @@ AnfNodePtr HyperMap::HyperMapConverter(const FuncGraphPtr &func_graph, const Anf
   auto empty_tuple_value = std::make_shared<ValueTuple>(ValuePtrList());
   return NewValueNode(empty_tuple_value);
 }
+AnfNodePtr HyperMap::HyperMapDynamicFuncGraphBuilder(const ArgsPairList &arg_map, const TypeId type_id) const {
+  auto loop_var = NewValueNode(static_cast<int64_t>(0));
+  auto add_one = NewValueNode(static_cast<int64_t>(1));
+  auto bool_one = NewValueNode(static_cast<bool>(1));
+
+  auto pre_out_loop_fg = std::make_shared<FuncGraph>();
+  auto func = pre_out_loop_fg->add_parameter();
+  auto inputs = pre_out_loop_fg->add_parameter();
+  auto pre_in_loop_fg = std::make_shared<FuncGraph>();
+  auto in_loop_cond_fg = std::make_shared<FuncGraph>();
+  auto in_loop_var = in_loop_cond_fg->add_parameter();
+  auto in_loop_output = in_loop_cond_fg->add_parameter();
+  auto out_loop_cond_fg = std::make_shared<FuncGraph>();
+  auto out_loop_var = out_loop_cond_fg->add_parameter();
+  auto out_loop_output = out_loop_cond_fg->add_parameter();
+  auto in_loop_body_fg = std::make_shared<FuncGraph>();
+  auto out_loop_body_fg = std::make_shared<FuncGraph>();
+  auto break_fg = std::make_shared<FuncGraph>();
+  auto init_fg = std::make_shared<FuncGraph>();
+
+  std::string less_module_name = "mindspore.ops.composite.multitype_ops.less_impl";
+  ValuePtr less_op = prim::GetPythonOps("less", less_module_name);
+  std::string add_module_name = "mindspore.ops.composite.multitype_ops.add_impl";
+  ValuePtr add_op = prim::GetPythonOps("add", add_module_name);
+
+  auto first_inputs_sequence =
+    pre_out_loop_fg->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), inputs, loop_var});
+  auto input_sequence_len =
+    pre_out_loop_fg->NewCNodeInOrder({NewValueNode(prim::kPrimSequenceLen), first_inputs_sequence});
+  auto out_loop_cond = out_loop_cond_fg->NewCNodeInOrder({NewValueNode(less_op), out_loop_var, input_sequence_len});
+  auto force_out_loop_cond =
+    out_loop_cond_fg->NewCNodeInOrder({NewValueNode(prim::kPrimCond), out_loop_cond, bool_one});
+  auto CNode_16_20 =
+    pre_in_loop_fg->NewCNodeInOrder({NewValueNode(std::make_shared<IterConverter>("iter_converter")), inputs});
+  auto input_sequence_num = pre_in_loop_fg->NewCNodeInOrder({NewValueNode(prim::kPrimSequenceLen), CNode_16_20});
+  auto in_loop_cond = in_loop_cond_fg->NewCNodeInOrder({NewValueNode(less_op), in_loop_var, input_sequence_num});
+  auto in_loop_var_add = in_loop_body_fg->NewCNodeInOrder({NewValueNode(add_op), in_loop_var, add_one});
+  auto stop_gradient = in_loop_body_fg->NewCNodeInOrder({NewValueNode(prim::kPrimStopGradient), in_loop_var_add});
+  auto inputs_sequence =
+    in_loop_body_fg->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), CNode_16_20, in_loop_var});
+  std::vector<AnfNodePtr> get_inputs_sequence_item = {inputs_sequence, out_loop_var};
+  if (type_id == kObjectTypeList) {
+    get_inputs_sequence_item.insert(get_inputs_sequence_item.begin(), NewValueNode(prim::kPrimListGetItem));
+  } else {
+    get_inputs_sequence_item.insert(get_inputs_sequence_item.begin(), NewValueNode(prim::kPrimTupleGetItem));
+  }
+  auto inputs_sequence_item = in_loop_body_fg->NewCNodeInOrder(get_inputs_sequence_item);
+  auto item_tuple = in_loop_body_fg->NewCNodeInOrder({NewValueNode(prim::kPrimMakeTuple), inputs_sequence_item});
+  auto cur_output = in_loop_body_fg->NewCNodeInOrder({NewValueNode(add_op), in_loop_output, item_tuple});
+  auto call_in_loop_cond =
+    in_loop_body_fg->NewCNodeInOrder({NewValueNode(in_loop_cond_fg), in_loop_var_add, cur_output});
+  auto depend_in_loop =
+    in_loop_body_fg->NewCNodeInOrder({NewValueNode(prim::kPrimDepend), call_in_loop_cond, stop_gradient});
+  depend_in_loop->AddAttr("topo_sort_rhs_first", MakeValue(true));
+  in_loop_body_fg->set_output(depend_in_loop);
+  auto out_loop_val_add = out_loop_body_fg->NewCNodeInOrder({NewValueNode(add_op), out_loop_var, add_one});
+  auto func_outputs = out_loop_body_fg->NewCNodeInOrder({NewValueNode(prim::kPrimDoUnpackCall), func, in_loop_output});
+  std::vector<AnfNodePtr> make_func_outputs_sequence = {func_outputs};
+  if (type_id == kObjectTypeList) {
+    make_func_outputs_sequence.insert(make_func_outputs_sequence.begin(), NewValueNode(prim::kPrimMakeList));
+  } else {
+    make_func_outputs_sequence.insert(make_func_outputs_sequence.begin(), NewValueNode(prim::kPrimMakeTuple));
+  }
+  auto func_outputs_sequence = out_loop_body_fg->NewCNodeInOrder(make_func_outputs_sequence);
+  auto out_loop_ret = out_loop_body_fg->NewCNodeInOrder({NewValueNode(add_op), out_loop_output, func_outputs_sequence});
+  auto call_out_loop_cond =
+    out_loop_body_fg->NewCNodeInOrder({NewValueNode(out_loop_cond_fg), out_loop_val_add, out_loop_ret});
+  out_loop_body_fg->set_output(call_out_loop_cond);
+  auto in_loop_switch = in_loop_cond_fg->NewCNodeInOrder(
+    {NewValueNode(prim::kPrimSwitch), in_loop_cond, NewValueNode(in_loop_body_fg), NewValueNode(out_loop_body_fg)});
+  auto in_loop_result = in_loop_cond_fg->NewCNodeInOrder({in_loop_switch});
+  in_loop_cond_fg->set_output(in_loop_result);
+  auto empty_cur_output = pre_in_loop_fg->NewCNodeInOrder({NewValueNode(prim::kPrimMakeTuple)});
+  auto start_in_loop = pre_in_loop_fg->NewCNodeInOrder({NewValueNode(in_loop_cond_fg), loop_var, empty_cur_output});
+  pre_in_loop_fg->set_output(start_in_loop);
+  auto out_loop_switch = out_loop_cond_fg->NewCNodeInOrder(
+    {NewValueNode(prim::kPrimSwitch), force_out_loop_cond, NewValueNode(pre_in_loop_fg), NewValueNode(break_fg)});
+  auto out_loop_cond_result = out_loop_cond_fg->NewCNodeInOrder({out_loop_switch});
+  out_loop_cond_fg->set_output(out_loop_cond_result);
+  std::vector<AnfNodePtr> make_empty_sequence = {};
+  if (type_id == kObjectTypeList) {
+    make_empty_sequence.insert(make_empty_sequence.begin(), NewValueNode(prim::kPrimMakeList));
+  } else {
+    make_empty_sequence.insert(make_empty_sequence.begin(), NewValueNode(prim::kPrimMakeTuple));
+  }
+  auto empty_sequence = pre_out_loop_fg->NewCNodeInOrder(make_empty_sequence);
+  auto start_out_loop = pre_out_loop_fg->NewCNodeInOrder({NewValueNode(out_loop_cond_fg), loop_var, empty_sequence});
+  pre_out_loop_fg->set_output(start_out_loop);
+  break_fg->set_output(out_loop_output);
+  std::vector<AnfNodePtr> ret_inputs;
+  auto func_input = init_fg->add_parameter();
+  ret_inputs.insert(ret_inputs.end(), {NewValueNode(prim::kPrimMakeTuple)});
+  for (auto e : arg_map) {
+    ret_inputs.push_back(init_fg->add_parameter());
+  }
+  auto inputs_tuple = init_fg->NewCNodeInOrder(ret_inputs);
+  auto call_before_out_loop_fg = init_fg->NewCNodeInOrder({NewValueNode(pre_out_loop_fg), func_input, inputs_tuple});
+  init_fg->set_output(call_before_out_loop_fg);
+  return NewValueNode(init_fg);
+}
 
 AnfNodePtr HyperMap::HyperMapDynamicConverter(const FuncGraphPtr &func_graph, const AnfNodePtr &fn_arg,
                                               const ArgsPairList &arg_map, const TypePtr &type) const {
@@ -234,27 +334,8 @@ AnfNodePtr HyperMap::HyperMapDynamicConverter(const FuncGraphPtr &func_graph, co
     MS_EXCEPTION(TypeError) << "The HyperMap does not support scenarios involving nested dynamic " << type_id
                             << ", where the internal elements are " << element_type;
   }
-  auto inner_fg = std::make_shared<FuncGraph>();
-  auto func_input = inner_fg->add_parameter();
-  const std::string module = "mindspore._extends.parse.standard_method";
-  std::string func_name;
-  std::vector<AnfNodePtr> ret_inputs;
-  if (type_id == kObjectTypeList) {
-    func_name = "hypermap_dynamic_list";
-  } else {
-    func_name = "hypermap_dynamic_tuple";
-  }
-  py::function fn = python_adapter::GetPyFn(module, func_name);
-  auto prim_func = parse::ParsePythonCode(fn);
-  (void)ret_inputs.insert(ret_inputs.end(), {NewValueNode(prim::kPrimMakeTuple), func_input});
-  for (auto e : arg_map) {
-    (void)ret_inputs.emplace_back(inner_fg->add_parameter());
-  }
-  auto ret_node = inner_fg->NewCNodeInOrder(ret_inputs);
-  std::vector<AnfNodePtr> inner_ret_inputs = {NewValueNode(prim::kPrimDoUnpackCall), NewValueNode(prim_func), ret_node};
-  auto inner_ret = inner_fg->NewCNodeInOrder(inner_ret_inputs);
-  inner_fg->set_output(inner_ret);
-  std::vector<AnfNodePtr> final_node_input = {NewValueNode(inner_fg)};
+  auto inner_node = HyperMapDynamicFuncGraphBuilder(arg_map, type_id);
+  std::vector<AnfNodePtr> final_node_input = {inner_node};
   if (fn_leaf_ == nullptr) {
     final_node_input.push_back(fn_arg);
   } else {
