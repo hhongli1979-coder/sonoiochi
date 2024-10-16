@@ -1737,22 +1737,20 @@ void GradExecutor::MakeNestedCnode(bool has_custom_bprop, const std::vector<Valu
 
   // Get input values
   PyNativeAlgo::Common::SetGraphInputAndWeightsInfo(op_run_info, first_grad_fg);
-  auto grad_fg = first_grad_fg;
-  if (has_call_graph) {
-    auto r = std::make_shared<pipeline::Resource>();
-    jit()->set_eliminate_forward(false);
-    (void)first_grad_fg->transforms().erase(kGrad);
-    auto opt = opt::Optimizer::MakeEmptyOptimizer(r);
-    opt->set_is_first_order_j(false);
-    grad_fg = ad::Grad(first_grad_fg, opt);
-    jit()->set_eliminate_forward(true);
-  }
+  auto r = std::make_shared<pipeline::Resource>();
+  jit()->set_eliminate_forward(false);
+  (void)first_grad_fg->transforms().erase(kGrad);
+  auto opt = opt::Optimizer::MakeEmptyOptimizer(r);
+  opt->set_is_first_order_j(false);
+  auto grad_fg = ad::Grad(first_grad_fg, opt);
   op_run_info->op_grad_info->out_value = out_value;
   op_run_info->op_grad_info->out_abs = first_grad_fg->output()->abstract();
   auto grad_param = std::make_shared<GradParam>(op_run_info->op_grad_info, use_dynamic_shape_process);
   grad_param->fg = grad_fg;
   grad_param->source_fg = first_grad_fg;
   grad_param->is_control_flow = has_call_graph;
+  grad_param->is_jit_graph = true;
+  PyNativeAlgo::Common::DumpGraphIR("second_grad_fg.ir", grad_fg);
   // If fun grad and ir grad use the same ad grad graph(hit cache), dout will occur wrong by different type(tuple or
   // plant tuple)
   grad_param->graph_cache_key = cur_top_cell_id + std::to_string(top_cell()->is_ir_grad());

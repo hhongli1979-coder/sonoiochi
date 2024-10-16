@@ -162,11 +162,7 @@ std::pair<bool, FuncGraphPtr> IrBprop::GetBpropGraph(const GradParamPtr &grad_pa
   MS_EXCEPTION_IF_NULL(grad_param);
   const auto it = pass_grad_graph_.find(grad_param->graph_cache_key);
   bool cache_hit = (it != pass_grad_graph_.end());
-  if (grad_param->is_control_flow || grad_param->is_jit_self_dynamic_shape) {
-    MS_LOG(DEBUG) << "Get control flow graph or dynamic shape";
-    return std::make_pair(cache_hit, GetBpropGraphFromFprop(grad_param));
-  }
-  return std::make_pair(cache_hit, GetBpropGraphFromExpander(grad_param));
+  return std::make_pair(cache_hit, GetBpropGraphFromFprop(grad_param));
 }
 
 void IrBprop::BuildCustomBpropCNode(const CNodePtr &cnode, const PrimitivePtr &prim, std::vector<CNodePtr> *outputs) {
@@ -458,12 +454,14 @@ FuncGraphPtr IrBprop::GetBpropGraphFromFprop(const GradParamPtr &grad_param) {
     auto bprop_builder = std::make_shared<FuncGraph>();
     bprop_builder->debug_info()->set_name("bprop_builder");
 
+    // grad_param->fg --> K(func)
     AnfNodePtrList fprop_app_inputs{NewValueNode(grad_param->fg)};
     for (const auto &abs : grad_param->op_grad_info->input_abs) {
       auto param = bprop_builder->add_parameter();
       param->set_abstract(abs);
       (void)fprop_app_inputs.emplace_back(param);
     }
+    // (result, bprop) = K(func)(inputs)
     auto fprop_app = bprop_builder->NewCNode(fprop_app_inputs);
     // Get bprop from fprop_fg, it is 2th output of fprop_fg
     auto get_bprop = bprop_builder->NewCNode(
@@ -473,6 +471,7 @@ FuncGraphPtr IrBprop::GetBpropGraphFromFprop(const GradParamPtr &grad_param) {
     auto dout = bprop_builder->add_parameter();
     dout->set_abstract(grad_param->op_grad_info->out_abs);
     (void)node_list.emplace_back(dout);
+    // df, dinputs = bprop(dout)
     auto call_bprop = bprop_builder->NewCNode(node_list);
 
     AnfNodePtrList actual_out{NewValueNode(prim::kPrimMakeTuple)};
