@@ -158,15 +158,28 @@ void ClearAutoGradCache() {
   PyNativeAlgo::AutoGrad::ClearAutoGradStaticCache();
 }
 
+void ClearFuncGraphCNodeAbstract(const FuncGraphPtr &func_graph) {
+  std::vector<AnfNodePtr> nodes = TopoSort(func_graph->get_return(), SuccDeeperSimple);
+  for (const auto &node : nodes) {
+    if (node == nullptr || node->isa<Parameter>()) {
+      continue;
+    }
+    const AbstractBasePtr &prev_inferred = node->abstract();
+    // Keep previous inferred value for parameter and ValueNode if the inferred value is not AbstractFunction.
+    if (node->isa<mindspore::ValueNode>() && prev_inferred != nullptr &&
+        prev_inferred->isa<abstract::AbstractFunction>()) {
+      continue;
+    }
+    node->set_abstract(nullptr);
+    MS_LOG(DEBUG) << "Abstract of node " << node->DebugString() << " is set to nullptr";
+  }
+}
+
 std::pair<bool, FuncGraphPtr> IrBprop::GetBpropGraph(const GradParamPtr &grad_param) {
   MS_EXCEPTION_IF_NULL(grad_param);
   const auto it = pass_grad_graph_.find(grad_param->graph_cache_key);
   bool cache_hit = (it != pass_grad_graph_.end());
-  if (grad_param->is_control_flow || grad_param->is_jit_self_dynamic_shape) {
-    MS_LOG(DEBUG) << "Get control flow graph or dynamic shape";
-    return std::make_pair(cache_hit, GetBpropGraphFromFprop(grad_param));
-  }
-  return std::make_pair(cache_hit, GetBpropGraphFromExpander(grad_param));
+  return std::make_pair(cache_hit, GetBpropGraphFromFprop(grad_param));
 }
 
 void IrBprop::BuildCustomBpropCNode(const CNodePtr &cnode, const PrimitivePtr &prim, std::vector<CNodePtr> *outputs) {
@@ -458,12 +471,21 @@ FuncGraphPtr IrBprop::GetBpropGraphFromFprop(const GradParamPtr &grad_param) {
     auto bprop_builder = std::make_shared<FuncGraph>();
     bprop_builder->debug_info()->set_name("bprop_builder");
 
+    // grad_param->fg --> K(func)
     AnfNodePtrList fprop_app_inputs{NewValueNode(grad_param->fg)};
-    for (const auto &abs : grad_param->op_grad_info->input_abs) {
+    for (size_t index = 0; index < grad_param->op_grad_info->input_abs.size(); ++index) {
       auto param = bprop_builder->add_parameter();
-      param->set_abstract(abs);
+      param->set_abstract(grad_param->op_grad_info->input_abs[index]);
+      auto value = grad_param->op_grad_info->input_value[index];
+      if (value->isa<tensor::BaseTensor>()) {
+        const auto &tensor = value->cast<tensor::BaseTensorPtr>();
+        if (tensor->is_parameter()) {
+          param->set_default_param(tensor);
+        }
+      }
       (void)fprop_app_inputs.emplace_back(param);
     }
+    // (result, bprop) = K(func)(inputs)
     auto fprop_app = bprop_builder->NewCNode(fprop_app_inputs);
     // Get bprop from fprop_fg, it is 2th output of fprop_fg
     auto get_bprop = bprop_builder->NewCNode(
@@ -473,6 +495,7 @@ FuncGraphPtr IrBprop::GetBpropGraphFromFprop(const GradParamPtr &grad_param) {
     auto dout = bprop_builder->add_parameter();
     dout->set_abstract(grad_param->op_grad_info->out_abs);
     (void)node_list.emplace_back(dout);
+    // df, dinputs = bprop(dout)
     auto call_bprop = bprop_builder->NewCNode(node_list);
 
     AnfNodePtrList actual_out{NewValueNode(prim::kPrimMakeTuple)};
@@ -484,7 +507,7 @@ FuncGraphPtr IrBprop::GetBpropGraphFromFprop(const GradParamPtr &grad_param) {
     }
     bprop_builder->set_output(bprop_builder->NewCNode(actual_out));
     // Call pass for optimize graph, such as inline
-    after_opt_fg = OptimizeBpropBuilder(bprop_builder, grad_param);
+    after_opt_fg = OptimizeBpropBuilder(ClearFuncGraphCNodeAbstract(bprop_builder), grad_param);
     PlantFuncGradBpropGraphDout(grad_param, after_opt_fg);
     if (grad_param->is_func_grad && grad_param->is_control_flow) {
       after_opt_fg = LiftingClone(after_opt_fg);
