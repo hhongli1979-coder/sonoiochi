@@ -28,8 +28,10 @@ class Net2(nn.Cell):
     def construct(self, x):
         return x.abs()
 
+
 _MS_TYPES = [ms.float16, ms.float32, ms.float64, ms.int8, ms.int16, ms.int32, ms.int64]
 _NP_TYPES = [np.float16, np.float32, np.float64, np.int8, np.int16, np.int32, np.int64]
+
 
 @arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend'],
           level_mark='level1',
