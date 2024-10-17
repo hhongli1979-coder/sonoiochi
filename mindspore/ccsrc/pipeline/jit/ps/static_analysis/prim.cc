@@ -1777,8 +1777,8 @@ void SetOriginObject(const AnfNodePtr &node, const AnfNodeConfigPtr &out_conf) {
   }
   auto vnode = node->cast<ValueNodePtr>();
   if (vnode->value()->has_user_data("origin_object")) {
-    auto origin_object = vnode->value()->user_data<py::object>("origin_object");
-    out_conf->node()->set_user_data<py::object>("origin_object", origin_object);
+    auto origin_object = vnode->value()->user_data<parse::InterpretedObject>("origin_object");
+    out_conf->node()->set_user_data<parse::InterpretedObject>("origin_object", origin_object);
   }
 }
 
@@ -2063,14 +2063,16 @@ py::object GetOriginObj(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   py::object origin_obj;
   if (node->has_user_data("origin_object")) {
-    return *node->user_data<py::object>("origin_object");
+    const auto &interpreted_obj = *node->user_data<py::object>("origin_object");
+    return interpreted_obj->obj();
   }
   if (!node->isa<ValueNode>()) {
     return origin_obj;
   }
   auto vnode = node->cast<ValueNodePtr>();
   if (vnode->value()->has_user_data("origin_object")) {
-    return *vnode->value()->user_data<py::object>("origin_object");
+    const auto &interpreted_obj = *vnode->user_data<py::object>("origin_object");
+    return interpreted_obj->obj();
   }
   return origin_obj;
 }
