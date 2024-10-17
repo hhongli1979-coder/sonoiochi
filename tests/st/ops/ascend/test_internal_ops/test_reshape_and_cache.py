@@ -107,7 +107,7 @@ def test_reshape_and_cache_net(np_dtype):
     if "ASCEND_HOME_PATH" not in os.environ:
         os.environ['ASCEND_HOME_PATH'] = "/usr/local/Ascend/latest"
     context.set_context(device_target="Ascend")
-    context.set_context(jit_config={"jit_level": "O0", "infer_boost": "on"})
+    context.set_context(mode=context.GRAPH_MODE, jit_config={"jit_level": "O0", "infer_boost": "on"})
 
     net = ReshapeAndCacheNet()
 

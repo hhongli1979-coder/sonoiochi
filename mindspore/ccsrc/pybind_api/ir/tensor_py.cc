@@ -567,6 +567,7 @@ TensorPtr TensorPy::ConvertBytesToTensor(const py::bytes &bytes_obj, const py::t
 
 py::array TensorPy::SyncAsNumpy(const Tensor &tensor) {
   runtime::ProfilerStageRecorder recorder(runtime::ProfilerStage::kAsnumpy);
+  Tensor tensor_for_copy(tensor);
   {
     py::gil_scoped_release gil_release;
 
@@ -581,19 +582,20 @@ py::array TensorPy::SyncAsNumpy(const Tensor &tensor) {
 
     if (tensor.get_copy_done_flag()) {
       const_cast<Tensor &>(tensor).set_copy_done_flag(false);
+      const_cast<Tensor &>(tensor_for_copy).set_copy_done_flag(false);
       if (tensor.need_release_device_mem()) {
         const_cast<Tensor &>(tensor).set_device_address(nullptr);
       }
-      return AsNumpy(tensor);
+      return AsNumpy(tensor_for_copy);
     }
-    tensor.data_sync();
+    tensor_for_copy.data_sync();
 
     // Release device address of graph output tensor.
     if (tensor.need_release_device_mem()) {
       const_cast<Tensor &>(tensor).set_device_address(nullptr);
     }
   }
-  return AsNumpy(tensor);
+  return AsNumpy(tensor_for_copy);
 }
 
 py::array TensorPy::AsNumpy(const Tensor &tensor) {
