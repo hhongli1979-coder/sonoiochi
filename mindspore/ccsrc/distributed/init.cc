@@ -97,8 +97,11 @@ bool InitializeCluster() {
   auto callback = std::make_shared<std::function<void(void)>>([]() {
     MS_LOG(INFO) << "Callback on exception is called.";
     if (TFTWaitSem::IsEnable()) {
+      MS_LOG(WARNING) << "+++=== entry TFTWaitSem::IsEnable().";
       TFTWaitSem::GetInstance().Wait();
+      MS_LOG(WARNING) << "+++=== TFTWaitSem::GetInstance().Wait()";
     }
+    MS_LOG(WARNING) << "TFTWaitSem::GetInstance().Wait() done";
     if (!collective::CollectiveManager::instance()->Finalize()) {
       MS_LOG(EXCEPTION) << "Failed to finalize the collective communication lib.";
     }
