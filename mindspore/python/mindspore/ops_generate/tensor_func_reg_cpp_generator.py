@@ -39,7 +39,10 @@ class TensorFuncRegCppGenerator(BaseGenerator):
     """
 
     def __init__(self):
-        self.func_def_reg = Template("tensor_class->def(\"${func_name}\", Tensor${class_name});\n")
+        self.func_def_reg_with_doc_template = Template(
+            "tensor_class->def(\"${func_name}\", Tensor${class_name}, ${doc}.c_str());\n")
+        self.func_def_reg_with_no_doc_template = Template(
+            "tensor_class->def(\"${func_name}\", Tensor${class_name});\n")
         self.single_case_template = Template(
             'case ${case_id}:\n'
             '  ${device_dispatcher}'
@@ -95,7 +98,7 @@ class TensorFuncRegCppGenerator(BaseGenerator):
                                 "to_output_padding": "int|tuple[int]|list[int]",
                                 "to_rates": "int|tuple[int]|list[int]"}
 
-    def generate(self, work_path, func_protos_data):
+    def generate(self, work_path, func_protos_data, tensor_doc_data):
         """
         Generates C++ header and source files for tensor function registrations.
 
@@ -111,10 +114,12 @@ class TensorFuncRegCppGenerator(BaseGenerator):
         func_def_body_str = ''
 
         func_header_body_str, func_call_body_str, func_def_body_str = (
-            self._get_single_op_str(func_protos_data, func_header_body_str, func_call_body_str, func_def_body_str))
+            self._get_single_op_str(func_protos_data, tensor_doc_data,
+                                    func_header_body_str, func_call_body_str, func_def_body_str))
 
         func_header_body_str, func_call_body_str, func_def_body_str = (
-            self._get_overload_op_str(func_protos_data, func_header_body_str, func_call_body_str, func_def_body_str))
+            self._get_overload_op_str(func_protos_data, tensor_doc_data,
+                                      func_header_body_str, func_call_body_str, func_def_body_str))
 
         func_cc_reg = self.TENSOR_FUNC_CC_REG.replace(func_call_body=func_call_body_str,
                                                       func_def_body=func_def_body_str)
@@ -123,6 +128,7 @@ class TensorFuncRegCppGenerator(BaseGenerator):
         save_file(os.path.join(work_path, K.TENSOR_FUNC_REGISTER_PATH), "tensor_func_reg.cc", func_cc_reg)
 
     def _get_single_op_str(self, func_protos_data,
+                           tensor_doc_data,
                            func_header_body_str,
                            func_call_body_str,
                            func_def_body_str):
@@ -153,18 +159,20 @@ class TensorFuncRegCppGenerator(BaseGenerator):
             signature_str = self._generate_single_signature_str(func_proto.op_proto)
             if class_name not in cls_names:
                 max_size = len(func_proto.op_proto.op_args)
-                func_header_body_str += self.TENSOR_FUNC_HEADER_BODY.replace(class_name=class_name)
                 cls_names.add(class_name)
+                func_header_body_str += self.TENSOR_FUNC_HEADER_BODY.replace(class_name=class_name)
                 func_call_body_str += self.TENSOR_FUNC_CALL_BODY.replace(class_name=class_name,
                                                                          func_name=func_name,
                                                                          device_dispatcher=device_dispatcher_str,
                                                                          signatures=signature_str,
                                                                          max_args=max_size)
-            func_def_body_str += self.func_def_reg.replace(func_name=func_name,
-                                                           class_name=class_name)
+            func_def_body_str += self._get_func_def_body_str(tensor_doc_data,
+                                                             func_name=func_name,
+                                                             class_name=class_name)
         return func_header_body_str, func_call_body_str, func_def_body_str
 
     def _get_overload_op_str(self, func_protos_data,
+                             tensor_doc_data,
                              func_header_body_str,
                              func_call_body_str,
                              func_def_body_str):
@@ -188,8 +196,9 @@ class TensorFuncRegCppGenerator(BaseGenerator):
         for func_api_name, func_protos in overload_op_func_data.items():
             func_header_body_str += self._get_overload_tensor_func_header_body_str(func_protos)
             func_call_body_str += self._get_overload_func_call_str(func_api_name, func_protos)
-            func_def_body_str += self.func_def_reg.replace(func_name=func_api_name,
-                                                           class_name=func_api_name.capitalize())
+            func_def_body_str += self._get_func_def_body_str(tensor_doc_data,
+                                                             func_name=func_api_name,
+                                                             class_name=func_api_name.capitalize())
         return func_header_body_str, func_call_body_str, func_def_body_str
 
     def _get_overload_tensor_func_header_body_str(self, func_protos):
@@ -382,3 +391,12 @@ class TensorFuncRegCppGenerator(BaseGenerator):
                 arg_handler_processor.append(arg_handler_str)
 
         return arg_handler_processor
+
+    def _get_func_def_body_str(self, tensor_doc_data, func_name, class_name):
+        if func_name not in tensor_doc_data:
+            return self.func_def_reg_with_no_doc_template.replace(func_name=func_name,
+                                                                  class_name=class_name)
+        doc_str = f"tensor::k{func_name.capitalize()}Doc"
+        return self.func_def_reg_with_doc_template.replace(func_name=func_name,
+                                                           class_name=class_name,
+                                                           doc=doc_str)
