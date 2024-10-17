@@ -58,6 +58,7 @@ TEST_P(TestPagedAttention, DynShape) {
   auto antiquant_offset = std::make_shared<abstract::AbstractNone>();
   auto attn_mask = std::make_shared<abstract::AbstractNone>();
   auto q_seq_lens = std::make_shared<abstract::AbstractNone>();
+  auto alibi_mask = std::make_shared<abstract::AbstractNone>();
   auto query_shape = std::make_shared<abstract::Shape>(param.query_shape);
   auto expect_shape = query_shape;
   auto expect_type = param.query_type;
@@ -69,13 +70,13 @@ TEST_P(TestPagedAttention, DynShape) {
   PagedAttentionFuncImpl func_impl;
   auto prim = std::make_shared<Primitive>("PagedAttention");
 
-  auto out_dtype =
-    func_impl.InferType(prim, {query, key_cache, value_cache, block_tables, context_lens, antiquant_scale,
-                               antiquant_offset, attn_mask, q_seq_lens, num_head, scale_value, kv_head, kv_cache_quant_mode});
+  auto out_dtype = func_impl.InferType(
+    prim, {query, key_cache, value_cache, block_tables, context_lens, antiquant_scale, antiquant_offset, attn_mask,
+           q_seq_lens, alibi_mask, num_head, scale_value, kv_head, kv_cache_quant_mode});
   ASSERT_TRUE(*out_dtype == *expect_type);
-  auto out_shape =
-    func_impl.InferShape(prim, {query, key_cache, value_cache, block_tables, context_lens, antiquant_scale,
-                                antiquant_offset, attn_mask, q_seq_lens, num_head, scale_value, kv_head, kv_cache_quant_mode});
+  auto out_shape = func_impl.InferShape(
+    prim, {query, key_cache, value_cache, block_tables, context_lens, antiquant_scale, antiquant_offset, attn_mask,
+           q_seq_lens, alibi_mask, num_head, scale_value, kv_head, kv_cache_quant_mode});
   ASSERT_TRUE(*out_shape == *expect_shape);
 }
 

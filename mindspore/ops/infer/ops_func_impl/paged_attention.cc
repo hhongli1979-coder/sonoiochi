@@ -59,6 +59,14 @@ TypePtr PagedAttentionFuncImpl::InferType(const PrimitivePtr &primitive,
     (void)types.emplace("key_cache", key_type);
     (void)types.emplace("value_cache", value_type);
   }
+  //  check alibi_mask dtype equal to other inputs when alibi_mask is NOT None and infer_boost is ON
+  if (!IsOptionalInputNone(input_args[kPagedAttentionInputAlibiMaskIndex])) {
+    if (enable_infer_boost) {
+      (void)types.emplace("alibi_mask", input_args[kPagedAttentionInputAlibiMaskIndex]->GetType());
+    } else {
+      MS_LOG(EXCEPTION) << "alibi_mask is not supported when infer_boost is disabled,";
+    }
+  }
   auto output_dtype = CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, op_name);
 
   //  check antiquant scale and offset's dtype when they are NOT None
