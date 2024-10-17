@@ -26,15 +26,37 @@ TFTWaitSem &TFTWaitSem::GetInstance() {
   static TFTWaitSem instance;
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID) && !defined(__APPLE__)
   static std::once_flag initFlag = {};
-  std::call_once(initFlag, [&]() { sem_init(&(instance.waitSem_), 0, 0); });
+  std::call_once(initFlag, [&]() {
+    sem_init(&(instance.waitSem_), 0, 0);
+    instance.isInit_.store(true);
+  });
 #endif
   return instance;
 }
 
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID) && !defined(__APPLE__)
-void TFTWaitSem::Wait() { sem_wait(&(GetInstance().waitSem_)); }
-void TFTWaitSem::Post() { sem_post(&(GetInstance().waitSem_)); }
-void TFTWaitSem::Clear() { sem_destroy(&(GetInstance().waitSem_)); }
+void TFTWaitSem::Wait() {
+  if (TFTWaitSem::IsEnable() && GetInstance().isInit_.load() == true) {
+    MS_LOG(INFO) << "Start wait tft sem.";
+    sem_wait(&(GetInstance().waitSem_));
+    MS_LOG(INFO) << "Finish wait tft sem.";
+  }
+}
+void TFTWaitSem::Post() {
+  if (TFTWaitSem::IsEnable() && GetInstance().isInit_.load() == true) {
+    MS_LOG(INFO) << "Start post tft sem.";
+    sem_post(&(GetInstance().waitSem_));
+    MS_LOG(INFO) << "Finish post tft sem.";
+  }
+}
+void TFTWaitSem::Clear() {
+  if (TFTWaitSem::IsEnable()) {
+    MS_LOG(INFO) << "Start clear tft sem.";
+    GetInstance().isInit_.store(false);
+    sem_destroy(&(GetInstance().waitSem_));
+    MS_LOG(INFO) << "Finish clear tft sem.";
+  }
+}
 #else
 void TFTWaitSem::Wait() {}
 void TFTWaitSem::Post() {}

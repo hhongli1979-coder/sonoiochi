@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_DEBUG_TFT_ADAPTER_TFT_WAIT_SEM_H_
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID) && !defined(__APPLE__)
 #include <semaphore.h>
+#include <atomic>
 #endif
 #include <utility>
 #include "include/backend/visible.h"
@@ -40,6 +41,7 @@ class BACKEND_EXPORT TFTWaitSem {
   TFTWaitSem();
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID) && !defined(__APPLE__)
   sem_t waitSem_;
+  std::atomic<bool> isInit_;
 #endif
 };
 }  // namespace tft
