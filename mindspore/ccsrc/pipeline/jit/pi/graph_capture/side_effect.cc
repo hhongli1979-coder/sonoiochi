@@ -44,13 +44,10 @@ ValueNode *GetSelfFromKnownMethod(ValueNode *call_node, bool *is_method_descript
 }
 
 void SideEffectData::RecordModifiedAndReplacedNode(ValueNode *old_node, ValueNode *new_node) {
-  ValueNode **old_record = &modified_and_replaced_map_[new_node];
-  ValueNode *real_src = old_node;
-  const auto &m = modified_and_replaced_map_;
-  for (auto iter = m.find(real_src); iter != m.end(); iter = m.find(real_src)) {
-    real_src = iter->second;
-  }
-  *old_record = real_src;
+  old_node->UpdateVersion(new_node);
+  MS_EXCEPTION_IF_CHECK_FAIL(old_node->GetVersion()[0] == new_node->GetVersion()[0] &&
+                               old_node->GetVersion().back() == new_node->GetVersion().back(),
+                             "version update failed");
 }
 
 void SideEffectData::AddAttrData(const std::string &name, ValueNode *src, ValueNode *new_attr) {
@@ -206,7 +203,7 @@ std::vector<ValueNode *> SideEffect::GetKeepAlive(const Entry &e) const {
 void SideEffect::ResetRecord(const std::set<ValueNode *> &nodes_set) {
   // remove if record not find in final node set
   auto size = nodes_.size();
-  for (auto iter = nodes_.begin(), end = nodes_.end(); iter != end;) {
+  for (auto iter = nodes_.begin(); iter != nodes_.end();) {
     iter = nodes_set.find(iter->first) == nodes_set.end() ? nodes_.erase(iter) : (++iter);
   }
   if (size == nodes_.size()) {
@@ -329,12 +326,10 @@ void SideEffect::RestoreGlobal(CodeGenerator *cg) const {
 }
 
 ValueNode *SideEffect::GetSource(ValueNode *src_node) const {
-  const auto &map = data()->modified_and_replaced_map();
-  if (map.empty() || src_node == nullptr) {
+  if (src_node == nullptr) {
     return src_node;
   }
-  auto iter = map.find(src_node);
-  return iter != map.end() ? iter->second : src_node;
+  return *src_node->GetVersion().begin();
 }
 
 void SideEffect::RestoreBuiltinMethod(CodeGenerator *cg, const Entry &e) const {

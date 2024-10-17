@@ -135,6 +135,9 @@ class ValueNode : public InstrNode {
   TracePtr GetTrace() { return trace_; }
   void SetTrace(TracePtr t) { trace_ = t; }
 
+  const std::vector<ValueNode *> &GetVersion();
+  void UpdateVersion(ValueNode *new_node);
+
  protected:
   ValueNode(Type type, AObject *vobj, int opcode, int oparg, const std::vector<ValueNode *> &inputs = {})
       : InstrNode(type, opcode, oparg), vobj_(vobj), inputs_(inputs) {}
@@ -154,6 +157,9 @@ class ValueNode : public InstrNode {
 
   // Trace cache to be reused
   TracePtr trace_;
+
+  // original and latest
+  std::vector<ValueNode *> version_;
 };
 
 // simulate PyCellObject, oparg is index

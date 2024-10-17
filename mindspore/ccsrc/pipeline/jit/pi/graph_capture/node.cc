@@ -73,6 +73,29 @@ void ValueNode::SetConstantValue(bool constant) {
   }
 }
 
+const std::vector<ValueNode *> &ValueNode::GetVersion() {
+  if (version_.empty()) {
+    version_ = {this};
+  }
+  return version_;
+}
+
+void ValueNode::UpdateVersion(ValueNode *new_node) {
+  size_t v;
+  v = version_.size();
+  if (v < 2) {
+    version_ = {this, new_node};
+  } else {
+    version_[1] = new_node;
+  }
+  v = new_node->version_.size();
+  if (v < 2) {
+    new_node->version_ = {version_[0], new_node};
+  } else {
+    new_node->version_[0] = version_[0];
+  }
+}
+
 const std::unique_ptr<ConstantInfo> &ValueNode::MakeConstantInfo() {
   if (constant_info_ == nullptr) {
     constant_info_ = std::make_unique<ConstantInfo>();

@@ -1348,6 +1348,38 @@ ValueNode *GraphBuilder::MakeTensorCopy(ValueNode *tensor) {
   return node;
 }
 
+bool CheckNewVar(ValueNode *node) {
+  AObject::Type type = node->GetVobj()->GetType();
+  Opcode opcode(node->GetOpcode());
+  // check is root source
+  if (opcode == LOAD_ATTR || opcode == LOAD_GLOBAL || node->GetType() == ValueNode::Param) {
+    return false;
+  }
+  // check sub-graph
+  if (node->GetType() == ValueNode::Call) {
+    auto g = static_cast<CallNode *>(node)->GetSubGraph();
+    if (g != nullptr && g->GetRetVal() != nullptr) {
+      return CheckNewVar(g->GetRetVal());
+    }
+  }
+  // check type call
+  if (opcode.IsCall()) {
+    auto func = node->input(0)->GetVobj()->GetPyObject().ptr();
+    if (func != nullptr && PyType_Check(func)) {
+      return AObject::GetPyType(reinterpret_cast<PyTypeObject *>(func)) == type;
+    }
+  }
+  // check builtin type
+  if (type == AObject::kTypeList) {
+    return opcode == BUILD_LIST || (opcode.IsBinaryMath() && opcode.MayDelete());
+  } else if (type == AObject::kTypeDict) {
+    return opcode == BUILD_MAP;
+  } else if (type == AObject::kTypeTensor) {
+    return true;  // tensor always not reuse
+  }
+  return false;
+}
+
 bool GraphBuilder::DoSetItem(ValueNode *map, ValueNode *key, ValueNode *value) {
   // only support constant key
   if (!this->graph_->GuardValueNode(key)) {
@@ -1358,16 +1390,15 @@ bool GraphBuilder::DoSetItem(ValueNode *map, ValueNode *key, ValueNode *value) {
   graph_->GetTracedNodes().pop_back();
 
   // try to transform
-  const auto &replace_map = graph_->GetSideEffect()->data()->modified_and_replaced_map();
+  const auto &side_effect = graph_->GetSideEffect();
   bool is_new_var = false;
   ValueNode *old_node = map;
   ValueNode *new_node = nullptr;
   AObject::Type type = map->GetVobj()->GetType();
+  is_new_var = CheckNewVar(side_effect->GetSource(map));
   if (type == AObject::kTypeList) {
-    is_new_var = map->GetOpcode() == BUILD_LIST && replace_map.find(map) == replace_map.end();
     new_node = TransformListSetItem(map, key, value);
   } else if (type == AObject::kTypeDict) {
-    is_new_var = map->GetOpcode() == BUILD_MAP && replace_map.find(map) == replace_map.end();
     new_node = TransformDictSetItem(map, key, value, false);
   } else if (type == AObject::kTypeTensor) {
     push(map);

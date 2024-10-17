@@ -436,6 +436,9 @@ class MindGraphBuilder : public GraphBuilder {
   // Side effect outputs of this graph (including the side effect outputs of all its sub-graphs).
   std::vector<ValueNode *> side_effect_outputs_;
 };
+
+bool CheckNewVar(ValueNode *node);
+
 }  // namespace pijit
 }  // namespace mindspore
 
