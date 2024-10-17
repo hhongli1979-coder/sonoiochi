@@ -2939,9 +2939,13 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
         # At embedding cache scenes. When size of tensor is out of range, we store data to persistent storage
         if slice_num_of_persistent_data > 1:
+            logger.warning("before self.assign_value")
             self.assign_value(Tensor_.persistent_data_from_numpy(data, slice_num_of_persistent_data))
+            logger.warning("after self.assign_value")
         else:
+            logger.warning("before self.assign_value")
             self.assign_value(Tensor_.from_numpy(data))
+            logger.warning("after self.assign_value")
         return self
 
     def resize(self, *new_shape):

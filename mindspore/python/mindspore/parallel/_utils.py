@@ -118,8 +118,11 @@ def _slice_parameter(parameter, phase, layout):
         layout_shape = layout[2]
         parameter.shape = tuple(layout_shape)
         return
+    logger.warning("before GraphExecutor_.get_instance()")
     graph_executor = GraphExecutor_.get_instance()
+    logger.warning("after GraphExecutor_.get_instance()")
     new_param = parameter.init_data(layout, set_sliced=True)
+    logger.warning("after parameter.init_data")
     parameter = new_param
     graph_executor.updata_param_node_default_input(phase, {parameter.name: parameter})
     if layout is None:
@@ -127,7 +130,9 @@ def _slice_parameter(parameter, phase, layout):
         return
     if not parameter.sliced:
         rank = get_rank()
+        logger.warning("before _load_tensor_by_layout")
         new_tensor = _load_tensor_by_layout(parameter, layout, rank)
+        logger.warning("after _load_tensor_by_layout")
         parameter.set_data(new_tensor, True)
 
 
