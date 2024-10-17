@@ -54,11 +54,12 @@ void *DefaultAllocator::Malloc(size_t size) {
     MS_LOG(ERROR) << "MallocData out of max_size, size: " << size;
     return nullptr;
   }
+  Lock();
   if (this->total_size_ >= max_malloc_size_) {
     MS_LOG(ERROR) << "Memory pool is exhausted";
     return nullptr;
   }
-  Lock();
+
   auto iter = freeList_.lower_bound(size);
   if (iter != freeList_.end() && ReuseMemory(iter->second->size, size)) {
     auto membuf = iter->second;
