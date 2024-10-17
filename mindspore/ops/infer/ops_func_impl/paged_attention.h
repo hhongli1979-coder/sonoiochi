@@ -38,6 +38,7 @@ enum PagedAttentionInputIndex : size_t {
   kPagedAttentionInputAntiquantOffsetIndex,
   kPagedAttentionInputAttnMaskIndex,
   kPagedAttentionInputQueryLensIndex,
+  kPagedAttentionInputAlibiMaskIndex,
   kPagedAttentionInputNumHeadIndex,
   kPagedAttentionInputScaleValueIndex,
   kPagedAttentionInputNumKVHeadIndex,
