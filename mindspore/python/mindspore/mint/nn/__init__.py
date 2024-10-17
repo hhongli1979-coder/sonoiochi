@@ -238,7 +238,7 @@ from mindspore.nn.layer import HSwish as Hardswish
 from mindspore.nn.loss import L1LossExt as L1Loss
 
 # 257
-
+from mindspore.ops.function.nn_func import nllloss_ext
 # 258
 from mindspore.ops.function.nn_func import mse_loss_ext
 
@@ -372,6 +372,44 @@ class SELU(Cell):
 
     def construct(self, input):
         return F.selu(input)
+
+
+class NLLLoss(Cell):
+    r"""
+    Activation function SELU (Scaled exponential Linear Unit).
+
+    Refer to :func:`mindspore.mint.nn.functional.selu` for more details.
+
+    SELU Activation Function Graph:
+
+    .. image:: ../images/SeLU.png
+        :align: center
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor, mint
+        >>> import numpy as np
+        >>> input = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
+        >>> selu = mint.nn.SELU()
+        >>> output = selu(input)
+        >>> print(output)
+        [[-1.1113307 4.202804 -1.7575096]
+        [ 2.101402 -1.7462534 9.456309 ]]
+    """
+
+    def __init__(self, reduction='mean', ignore_index=-100):
+        """Initialize NLLLoss"""
+        super(NLLLoss, self).__init__()
+        self.nllloss = nllloss_ext
+        self.reduction = reduction
+        self.ignore_index = ignore_index
+
+    def construct(self, input, labels, weight):
+        out = self.nllloss(input, labels, weight, self.reduction, self.ignore_index)
+        return out
 
 
 class GELU(Cell):
@@ -767,7 +805,7 @@ __all__ = [
     # 258
     'MSELoss',
     # 259
-
+    'NLLLoss',
     # 294
     'SmoothL1Loss',
     # 393

@@ -1,0 +1,26 @@
+#operator nllloss_ext
+nllloss_ext:
+    args:
+        logits:
+            dtype: tensor
+        labels:
+            dtype: tensor
+        weight:
+            dtype: tensor
+        reduction:
+            dtype: int
+            default: "'mean'"
+            arg_handler: str_to_enum
+        ignore_index:
+            dtype: int
+            default: -100
+    returns:
+        loss: 
+            dtype: tensor
+        total_weight:
+            dtype: tensor
+    class:
+        name: NLLLossExt
+    dispatch:
+        enable: True
+        Ascend: NLLLossExtAscend

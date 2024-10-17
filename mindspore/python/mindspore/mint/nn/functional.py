@@ -235,7 +235,7 @@ from mindspore.ops.auto_generate import mish_ext as mish  # pylint: disable=W061
 from mindspore.ops.auto_generate import l1_loss_ext as l1_loss  # pylint: disable=W0611
 
 # 257
-
+from mindspore.ops.function.nn_func import nllloss_ext as nll_loss
 # 258
 from mindspore.ops.function.nn_func import mse_loss_ext as mse_loss
 # 259
@@ -912,7 +912,7 @@ __all__ = [
     'logsigmoid',
 
     # 257
-
+    'nll_loss',
     # 258
     'mse_loss',
     # 259

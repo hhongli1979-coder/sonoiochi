@@ -57,6 +57,7 @@ from mindspore.common.generator import default_generator
 from mindspore.ops.auto_generate import hardshrink, hardsigmoid, hardswish
 from mindspore.ops.auto_generate import softshrink
 from mindspore.ops.auto_generate import adaptive_avg_pool2d_ext_op
+from mindspore.ops.auto_generate import nllloss_ext
 
 abs_ = P.Abs()
 add_ = P.Add()
@@ -8545,6 +8546,7 @@ __all__ = [
     'interpolate',
     'upsample',
     'layer_norm',
+    'nllloss_ext',
     'mse_loss_ext',
     'log_softmax',
     'mish',

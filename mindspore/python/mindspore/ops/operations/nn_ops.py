@@ -40,7 +40,7 @@ from ..auto_generate import (CeLU, Flatten, LogSoftmax, LogSoftmaxExt, ReLU, ReL
                              UpsampleNearest3D, UpsampleTrilinear3D,
                              UpsampleBilinear2D, UpsampleLinear1D,
                              BinaryCrossEntropy, BCEWithLogitsLoss, SoftShrink,
-                             SmoothL1Loss)
+                             SmoothL1Loss, NLLLossExt)
 from .manually_defined import BatchNorm
 
 
