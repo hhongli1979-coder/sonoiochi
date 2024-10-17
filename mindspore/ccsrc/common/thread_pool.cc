@@ -19,12 +19,22 @@
 #include "thread/threadlog.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_exception.h"
-
+#include "utils/ms_utils.h"
+#include "pybind11/pybind11.h"
+namespace py = pybind11;
 namespace mindspore {
 namespace common {
 constexpr size_t kYieldThreshold = 1000;
 
-ThreadPool::ThreadPool() : max_thread_num_(std::thread::hardware_concurrency()) {}
+ThreadPool::ThreadPool() {
+  this->max_thread_num_ = std::thread::hardware_concurrency();
+  auto env_thread_num = common::GetEnv("MS_DEV_THREAD_POOL_NUM");
+  if (!env_thread_num.empty()) {
+    this->max_thread_num_ = static_cast<size_t>(std::stoi(env_thread_num));
+    MS_LOG(WARNING) << "Set max_thread_num_ to " << this->max_thread_num_;
+    return;
+  }
+}
 
 void ThreadPool::SyncRunLoop(const std::shared_ptr<ThreadContext> &context) {
   if (context == nullptr) {
@@ -224,6 +234,10 @@ void ThreadPool::ClearThreadPool() {
   for (auto &it : sync_run_threads_) {
     MS_EXCEPTION_IF_NULL(it);
     if (it->joinable()) {
+      auto gil_release_env = common::GetEnv("MS_DEV_RELEASE_THREAD_POOL_GIL");
+      if (!gil_release_env.empty()) {
+        py::gil_scoped_release gil;
+      }
       it->join();
     }
   }

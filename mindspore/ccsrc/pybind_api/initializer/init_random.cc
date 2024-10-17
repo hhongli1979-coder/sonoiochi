@@ -27,7 +27,9 @@ namespace mindspore::initializer {
 template <typename Generator, typename Distribution, typename... Args>
 void GenerateFloatRandoms(std::uint64_t seed, const py::buffer &py_buf, Args... args) {
   // Check buffer info.
+  MS_LOG(ERROR) << "before py_buf.request";
   py::buffer_info info = py_buf.request();
+  MS_LOG(ERROR) << "after py_buf.request";
   if (info.format != py::format_descriptor<float>::format()) {
     MS_LOG(EXCEPTION) << "Unsupported data type '" << info.format << "'.";
   }
@@ -40,25 +42,33 @@ void GenerateFloatRandoms(std::uint64_t seed, const py::buffer &py_buf, Args... 
   MS_EXCEPTION_IF_NULL(buf);
 
   // Parallel generate randoms into buffer.
+  MS_LOG(ERROR) << "before GenerateRandomsParallel";
   random::GenerateRandomsParallel<float, Generator, Distribution>(seed, buf, buf_size, args...);
+  MS_LOG(ERROR) << "after GenerateRandomsParallel";
 }
 
 void RandomUniform(std::uint64_t seed, const py::buffer &py_buf, float a, float b) {
   using Generator = random::Philox;
   using Distribution = random::UniformDistribution<double>;
+  MS_LOG(ERROR) << "before RandomUniform";
   GenerateFloatRandoms<Generator, Distribution>(seed, py_buf, a, b);
+  MS_LOG(ERROR) << "after RandomUniform";
 }
 
 void RandomNormal(std::uint64_t seed, const py::buffer &py_buf, float mean, float sigma) {
   using Generator = random::Philox;
   using Distribution = random::NormalDistribution<double>;
+  MS_LOG(ERROR) << "before RandomNormal";
   GenerateFloatRandoms<Generator, Distribution>(seed, py_buf, mean, sigma);
+  MS_LOG(ERROR) << "after RandomNormal";
 }
 
 void TruncatedNormal(std::uint64_t seed, const py::buffer &py_buf, float a, float b, float mean, float sigma) {
   using Generator = random::Philox;
   using Distribution = random::TruncatedNormal<double>;
+  MS_LOG(ERROR) << "before TruncatedNormal";
   GenerateFloatRandoms<Generator, Distribution>(seed, py_buf, a, b, mean, sigma);
+  MS_LOG(ERROR) << "after TruncatedNormal";
 }
 
 void RegRandomNormal(py::module *m) {
