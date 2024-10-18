@@ -17,7 +17,8 @@
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 from mindspore.ops.composite.multitype_ops import _compile_utils as utils
-from mindspore.ops.auto_generate import add, abs
+from mindspore.ops.auto_generate import add
+from mindspore.ops.auto_generate import abs
 from mindspore.ops.auto_generate import clamp_tensor, clamp_scalar
 from mindspore.ops.function.math_func import mean
 from mindspore.ops.function.array_func import argmax
@@ -56,5 +57,5 @@ def tensor_max(input, axis=None, keepdims=False, *, initial=None, where=None, re
     return values, indices
 
 
-def tensor_abs(input_x):
-    return abs(input_x)
+def tensor_abs(input):
+    return abs(input)

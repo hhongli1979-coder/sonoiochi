@@ -7,14 +7,14 @@ abs:
         out_i = |input_i|
 
       Args:
-        input_x (Tensor): The input tensor. The shape of tensor is
+        input (Tensor): The input tensor. The shape of tensor is
           :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
 
       Returns:
-        Tensor, has the same shape as the `input_x`.
+        Tensor, has the same shape as the `input`.
 
       Raises:
-        TypeError: If `input_x` is not a Tensor.
+        TypeError: If `input` is not a Tensor.
 
       Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
