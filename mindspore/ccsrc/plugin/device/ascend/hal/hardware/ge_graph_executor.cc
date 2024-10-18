@@ -691,6 +691,7 @@ size_t GeGraphExecutor::GetGraphWorkSpaceMemory(const std::string &graph_name) c
 void GeGraphExecutor::AllocGEFixMemory() const {
   MS_LOG(INFO) << "Start AllocGEFixMemory";
   auto res_manager = ResManager();
+  //MS_LOG(ERROR) << "----------GeGraphExecutor::AllocGEFixMemory() size: " << size << std::endl;
   auto alloc_func = [&res_manager](size_t size) { return res_manager->AllocateStaticMemory(size); };
   auto update_func = [](bool is_refreshable, const transform::RunOptions &options, const void *const memory,
                         size_t size) {
@@ -709,6 +710,7 @@ void GeGraphExecutor::AllocGEFixMemory() const {
     return graph_runner->UpdateFeatureMemory(options, memory, size);
   };
   GEMemoryManager::Instance().AllocGEMemory(alloc_func, update_func);
+  MS_LOG(ERROR) << "End AllocGEFixMemory";
 }
 
 void GeGraphExecutor::InitGEFixMemory(const KernelGraphPtr &graph, size_t stream_id) const {

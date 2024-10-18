@@ -72,6 +72,7 @@ std::set<FixedMemoryPtr> GEMemoryManager::GetAllNotAllocFixMemory() const {
 void GEMemoryManager::AllocGEMemory(GEAllocFunc alloc_func, GEUpdateMemoryFunc update_func) const {
   auto need_alloc_ptrs = GetAllNotAllocFixMemory();
   if (need_alloc_ptrs.empty()) {
+    MS_LOG(ERROR) << "------------------------need_alloc_ptrs.empty()";
     return;
   }
   for (auto ptr : need_alloc_ptrs) {
