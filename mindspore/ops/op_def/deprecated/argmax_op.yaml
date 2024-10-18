@@ -1,0 +1,14 @@
+#operator argmax
+argmax:
+  args:
+    input_x:
+      dtype: tensor
+    axis:
+      dtype: int
+      default: None
+    keepdims:
+      dtype: bool
+      default: False
+  returns:
+    output:
+      dtype: tensor

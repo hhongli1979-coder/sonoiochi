@@ -36,8 +36,16 @@ def tensor_mean(x, axis=None, keep_dims=False, dtype=None):
     return mean(x, axis, keep_dims)
 
 
-def tensor_argmax(input, dim=None, keepdim=False):
+def tensor_argmax(input, axis=None, keepdims=False):
+    return argmax(input, dim=axis, keepdim=keepdims)
+
+
+def tensor_argmax_ext(input, dim=None, keepdim=False):
     return argmax(input, dim, keepdim)
+
+
+def tensor_argmax(input, axis=None, keepdims=False):
+    return argmax(input, axis, keepdims)
 
 
 def tensor_add(input, other, alpha=1):
