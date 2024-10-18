@@ -18,6 +18,7 @@
 #define MINDSPORE_OPS_KERNEL_ASCEND_PYBOOST_DVM_H_
 
 #include <utility>
+#include "plugin/device/ascend/kernel/dvm/dvm_kernel.h"
 #include "kernel/ascend/pyboost/auto_generate/abs.h"
 #include "kernel/ascend/pyboost/auto_generate/add.h"
 #include "kernel/ascend/pyboost/auto_generate/cast.h"
@@ -31,6 +32,7 @@
 #include "kernel/ascend/pyboost/auto_generate/sigmoid_grad.h"
 #include "kernel/ascend/pyboost/auto_generate/silu.h"
 #include "kernel/ascend/pyboost/auto_generate/silu_grad.h"
+#include "kernel/ascend/pyboost/auto_generate/sum_ext.h"
 
 namespace mindspore {
 namespace kernel {
@@ -150,6 +152,15 @@ class SiLUGradAscendDvm : public SiLUGradAscend {
   ~SiLUGradAscendDvm() = default;
 
   tensor::BaseTensorPtr Call(const BaseTensorPtr &dout_tensor, const BaseTensorPtr &x_tensor) override;
+};
+
+class SumExtAscendDvm : public SumExtAscend {
+ public:
+  SumExtAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
+      : SumExtAscend(std::move(primitive), device_context) {}
+  ~SumExtAscendDvm() = default;
+  ShapeRefPtr reduce_dim_;
+  tensor::BaseTensorPtr Call(const BaseTensorPtr &input_tensor, const std::optional<ValueTuplePtr> &dim, const BoolImmPtr &keepdim, const std::optional<Int64ImmPtr> &dtype) override;
 };
 }  // namespace pyboost
 }  // namespace kernel

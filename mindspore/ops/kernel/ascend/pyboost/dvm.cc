@@ -17,7 +17,6 @@
 #include "kernel/ascend/pyboost/dvm.h"
 #include <memory>
 #include <unordered_set>
-#include "plugin/device/ascend/kernel/dvm/dvm_kernel.h"
 
 namespace mindspore {
 namespace kernel {
@@ -26,6 +25,19 @@ namespace {
 bool IsFloatDataType(const BaseTensorPtr &x) {
   auto x_type = x->data_type();
   return (x_type == kNumberTypeFloat16 || x_type == kNumberTypeFloat32 || x_type == kNumberTypeBFloat16);
+}
+
+bool IsDvmSupportType(const TypeId dtype) {
+  switch (dtype) {
+    case kNumberTypeBool:
+    case kNumberTypeFloat16:
+    case kNumberTypeFloat32:
+    case kNumberTypeInt32:
+    case kNumberTypeBFloat16:
+      return true;
+    default:
+      return false;
+  }
 }
 
 DvmKernelAscend *GetKernel(const DeviceContext *device_context, size_t stream_id) {
@@ -42,11 +54,8 @@ DvmKernelAscend *GetKernel(const DeviceContext *device_context, size_t stream_id
 }  // namespace
 
 tensor::BaseTensorPtr CastAscendDvm::Call(const BaseTensorPtr &input_tensor, const Int64ImmPtr &dtype) {
-  static std::unordered_set<TypeId> supported_types{kNumberTypeFloat16, kNumberTypeFloat32, kNumberTypeBool,
-                                                    kNumberTypeInt32, kNumberTypeBFloat16};
   auto dst_type = static_cast<TypeId>(GetValue<int64_t>(dtype));
-  if (supported_types.find(input_tensor->data_type()) == supported_types.end() ||
-      supported_types.find(dst_type) == supported_types.end()) {
+  if (!IsDvmSupportType(input_tensor->data_type()) || !IsDvmSupportType(dst_type)) {
     return CastAscend::Call(input_tensor, dtype);
   }
   MS_LOG(DEBUG) << op_name() << " call start";
@@ -324,6 +333,48 @@ tensor::BaseTensorPtr SiLUGradAscendDvm::Call(const BaseTensorPtr &dout_tensor, 
   return output_tensor;
 }
 MS_REG_PYBOOST_DVM_OP(Ascend, SiLUGrad);
+
+tensor::BaseTensorPtr SumExtAscendDvm::Call(const BaseTensorPtr &input_tensor, const std::optional<ValueTuplePtr> &dim, const BoolImmPtr &keepdim, const std::optional<Int64ImmPtr> &dtype) {
+  auto dst_type = dtype.has_value() ? static_cast<TypeId>(GetValue<int64_t>(dtype.value())) : kMetaTypeNone;
+  if (!IsFloatDataType(input_tensor) || (dst_type != kMetaTypeNone && !IsDvmSupportType(dst_type))) {
+    return SumExtAscend::Call(input_tensor, dim, keepdim, dtype);
+  }
+  MS_LOG(DEBUG) << op_name() << " call start";
+  ProfileMemoryInfo();
+  PyBoostUtils::PrepareOpInputs(device_context_, stream_id_, input_tensor);
+  auto k = GetKernel(device_context_, stream_id_);
+  auto input_obj = k->Input(input_tensor);
+  auto input_type = k->kernel_.GetDType(input_obj);
+  if (input_type != dvm::DType::kFloat32) {
+    input_obj = k->kernel_.Cast(input_obj, dvm::DType::kFloat32);
+  }
+  ShapeVector dim_value;
+  if (dim.has_value()) {
+    auto dim_data = dim.value()->value();
+    dim_value.reserve(dim_data.size());
+    for (const auto &dim_item : dim_data) {
+      dim_value.push_back(dim_item->cast<Int64ImmPtr>()->value());
+    }
+  }
+  reduce_dim_ = std::make_shared<dvm::ShapeRef>(dim_value);
+  auto reduce_obj = k->kernel_.Reduce(dvm::ReduceOpType::kSum, input_obj, reduce_dim_.get(), keepdim->value());
+  auto output_type = input_tensor->data_type();
+  if (dst_type != kMetaTypeNone) {
+    reduce_obj = k->kernel_.Cast(reduce_obj, k->TransType(dst_type));
+    output_type = dst_type;
+  } else if (input_type != dvm::DType::kFloat32) {
+    reduce_obj = k->kernel_.Cast(reduce_obj, input_type);
+  }
+  auto output_tensor = std::make_shared<tensor::BaseTensor>(output_type, k->GetShape(reduce_obj));
+  output_tensor->set_need_pipeline_sync(true);
+  outputs_.push_back(output_tensor);
+  PyBoostUtils::PrepareOpOutputs(device_context_, stream_id_, outputs_);
+  k->Output(output_tensor, reduce_obj);
+  CreateOutputSimpleInfoForView();
+  MS_LOG(DEBUG) << op_name() << " call end";
+  return output_tensor;
+}
+MS_REG_PYBOOST_DVM_OP(Ascend, SumExt);
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore
