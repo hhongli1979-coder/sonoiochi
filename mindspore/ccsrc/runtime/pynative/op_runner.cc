@@ -172,6 +172,7 @@ void CopyTensorDataToDevice(const tensor::BaseTensorPtr &tensor, const AnfNodePt
   auto mem_type = tensor->is_parameter() ? device::tracker::MemType::kWeight : device::tracker::MemType::kPyNativeInput;
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", mem_type, device_address->GetSize(),
                                                  device_address.get());
+  device::DynamicMemAllocatorDebugInfo::SetDebugInfo("copy tensor data - " + node->fullname_with_scope(), device::AllocatorType::kOther);
   if ((device_address->GetPtr() == nullptr) &&
       (!device_context->device_res_manager_->AllocateMemory(device_address.get()))) {
     MS_LOG(EXCEPTION) << "Allocate memory failed, alloc size " << device_address->GetSize() << "B";
@@ -292,6 +293,8 @@ bool MallocForKernelInput(const std::shared_ptr<OpRuntimeInfo> &runtime_info,
       continue;
     }
     if (input_address->GetPtr() == nullptr) {
+      device::DynamicMemAllocatorDebugInfo::SetDebugInfo("kernel input - " + node->fullname_with_scope(),
+                                                         device::AllocatorType::kOther);
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", device::tracker::MemType::kPyNativeOutput,
                                                      input_address->GetSize(), input_address.get());
       if (!device_context->device_res_manager_->AllocateMemory(input_address.get())) {
@@ -335,6 +338,8 @@ bool MallocForKernelOutput(const std::shared_ptr<OpRuntimeInfo> &runtime_info, c
       device_address->SetSize(kernel_out_size_list[i]);
     }
     if (device_address->GetPtr() == nullptr) {
+      device::DynamicMemAllocatorDebugInfo::SetDebugInfo("kernel output - " + node->fullname_with_scope(),
+                                                         device::AllocatorType::kOther);
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", device::tracker::MemType::kPyNativeOutput,
                                                      device_address->GetSize(), device_address.get());
       if (!device_context->device_res_manager_->AllocateMemory(device_address.get())) {
@@ -384,6 +389,9 @@ std::vector<kernel::KernelTensor *> GetWorkspaceKernelTensors(const std::shared_
     MS_EXCEPTION_IF_NULL(device_address);
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", device::tracker::MemType::kWorkSpace,
                                                    device_address->GetSize(), device_address.get());
+
+    device::DynamicMemAllocatorDebugInfo::SetDebugInfo("workspace - " + node->fullname_with_scope(),
+                                                       device::AllocatorType::kOther);
     if (device_address->GetPtr() == nullptr &&
         !device_context->device_res_manager_->AllocateMemory(device_address.get())) {
       MS_LOG(EXCEPTION) << "Allocate workspace memory failed, alloc size:" << device_address->GetSize() << "B";
@@ -440,6 +448,8 @@ std::vector<kernel::KernelTensor *> GetWorkspaceKernelTensors(const std::shared_
     MS_EXCEPTION_IF_NULL(device_address);
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", device::tracker::MemType::kWorkSpace,
                                                    device_address->GetSize(), device_address.get());
+    device::DynamicMemAllocatorDebugInfo::SetDebugInfo("workspace - " + node->fullname_with_scope(),
+                                                       device::AllocatorType::kOther);
     if (device_address->GetPtr() == nullptr &&
         !device_context->device_res_manager_->AllocateMemory(device_address.get())) {
       MS_LOG(EXCEPTION) << "Allocate workspace memory failed, alloc size:" << device_address->GetSize() << "B";
@@ -470,6 +480,8 @@ std::vector<kernel::KernelTensor *> GetWorkspaceKernelTensorsDynamic(
     MS_EXCEPTION_IF_NULL(device_address);
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", device::tracker::MemType::kWorkSpace,
                                                    device_address->GetSize(), device_address.get());
+    device::DynamicMemAllocatorDebugInfo::SetDebugInfo("workspace dynamic - " + node->fullname_with_scope(),
+                                                       device::AllocatorType::kOther);
     if (device_address->GetPtr() == nullptr &&
         !device_context->device_res_manager_->AllocateMemory(device_address.get())) {
       MS_LOG(EXCEPTION) << "Allocate dynamic workspace memory failed, alloc size:" << device_address->GetSize() << "B";
@@ -642,6 +654,8 @@ void AllocateOutputMemory(const std::vector<EdgePtr> &output_edges, const device
       }
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", device::tracker::MemType::kPyNativeOutput,
                                                      device_address->GetSize(), device_address.get());
+      device::DynamicMemAllocatorDebugInfo::SetDebugInfo("pynative output - " + node->fullname_with_scope(),
+                                                         device::AllocatorType::kOther);
       MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
       if (!device_context->device_res_manager_->AllocateMemory(device_address.get())) {
         MS_LOG(EXCEPTION) << "Allocate device memory failed, alloc size:" << device_address->GetSize() << "B";
@@ -1018,6 +1032,8 @@ void DynamicOpRunner::CopyHostToDevice(const OpCompilerInfoPtr &op_compiler_info
       input_tensor->is_parameter() ? device::tracker::MemType::kWeight : device::tracker::MemType::kPyNativeInput;
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", mem_type, device_address->GetSize(),
                                                    device_address.get());
+    device::DynamicMemAllocatorDebugInfo::SetDebugInfo("host to device - " + node->fullname_with_scope(),
+                                                       device::AllocatorType::kOther);
     if (!device_context->device_res_manager_->AllocateMemory(device_address.get())) {
       MS_LOG(EXCEPTION) << "Device(id:" << device_context->device_context_key().device_id_
                         << ") memory isn't enough and alloc failed, kernel name: " << input_node->DebugString()
