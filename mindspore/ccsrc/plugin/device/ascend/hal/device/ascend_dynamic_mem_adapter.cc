@@ -76,7 +76,11 @@ bool AscendDynamicMemAdapter::DeInitialize() {
   return true;
 }
 
-uint64_t AscendDynamicMemAdapter::FreeDevMemSize() const { return max_available_ms_hbm_size_ - has_alloc_size; }
+uint64_t AscendDynamicMemAdapter::FreeDevMemSize() const {
+  MS_LOG(ERROR) << "free size : " << max_available_ms_hbm_size_ - has_alloc_size
+                << ", max size : " << max_available_ms_hbm_size_ << ", has_alloc_size : " << has_alloc_size;
+  return max_available_ms_hbm_size_ - has_alloc_size;
+}
 
 uint8_t *AscendDynamicMemAdapter::MallocDynamicDevMem(size_t size, const std::string &) {
   MS_LOG(EXCEPTION) << "MallocDynamicDevMem is disabled.";

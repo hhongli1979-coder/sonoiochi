@@ -166,6 +166,9 @@ void AscendTwoPointerMemAdapter::ResetDynamicMemory() {
 }
 
 uint64_t AscendTwoPointerMemAdapter::FreeDevMemSize() const {
+  MS_LOG(ERROR) << "free size : " << static_mem_offset_ - max_dynamic_mem_offset_
+                << ", static_mem_offset_ : " << static_mem_offset_
+                << ", max_dynamic_mem_offset_ : " << max_dynamic_mem_offset_;
   return std::max(static_mem_offset_ - max_dynamic_mem_offset_, 0L);
 }
 
