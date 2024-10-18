@@ -566,7 +566,8 @@ TensorPtr DataPrepareActor::FetchInputTensor(const std::vector<TensorPtr> &tenso
     auto tensor = tensors[tensor_index];
     // The tensor needs to be converted to contiguous before being given to the actors.
     // After the view feature is supported in the graph mode, the following code will be deleted.
-    DeviceAddressUtils::ConvertContiguousTensorSync(tensor);
+    const auto &new_tensor = runtime::DeviceAddressUtils::ConvertContiguousTensorSync(tensor);
+    tensor->set_device_address(new_tensor->device_address());
     runtime::DeviceAddressUtils::CreateKernelTensor(tensor);
     return tensor;
   }
@@ -582,7 +583,8 @@ TensorPtr DataPrepareActor::FetchInputTensor(const std::vector<TensorPtr> &tenso
   auto tensor = FetchInputTensorByArg(args, arg_index, front_node);
   // The tensor needs to be converted to contiguous before being given to the actors.
   // After the view feature is supported in the graph mode, the following code will be deleted.
-  DeviceAddressUtils::ConvertContiguousTensorSync(tensor);
+  const auto &new_tensor = runtime::DeviceAddressUtils::ConvertContiguousTensorSync(tensor);
+  tensor->set_device_address(new_tensor->device_address());
   runtime::DeviceAddressUtils::CreateKernelTensor(tensor);
   return tensor;
 }
@@ -606,7 +608,8 @@ TensorPtr DataPrepareActor::FetchInputTensorByArg(const VectorRef &args, size_t 
   auto tensor = flatten_tensors[input_tensor_index];
   // The tensor needs to be converted to contiguous before being given to the actors.
   // After the view feature is supported in the graph mode, the following code will be deleted.
-  DeviceAddressUtils::ConvertContiguousTensorSync(tensor);
+  const auto &new_tensor = runtime::DeviceAddressUtils::ConvertContiguousTensorSync(tensor);
+  tensor->set_device_address(new_tensor->device_address());
   runtime::DeviceAddressUtils::CreateKernelTensor(tensor);
 
   if (tensor != nullptr && tensor->update_value_callback() == nullptr && tensor->is_parameter()) {
