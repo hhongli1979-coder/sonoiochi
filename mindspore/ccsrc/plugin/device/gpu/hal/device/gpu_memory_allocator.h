@@ -19,6 +19,7 @@
 
 #include <memory>
 #include <string>
+#include <mutex>
 #include "plugin/device/gpu/hal/device/cuda_driver.h"
 #include "include/backend/mem_reuse/abstract_dynamic_mem_pool.h"
 
