@@ -1679,7 +1679,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         Alias for :func:`mindspore.Tensor.abs`.
         """
         return self.abs()
-        
+
     def floor_(self):
         r"""
         Rounds a tensor down to the closest integer element-wise.
