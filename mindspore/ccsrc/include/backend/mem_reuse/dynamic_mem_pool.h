@@ -60,7 +60,15 @@ enum class DynamicMemBufStatus : int { kMemBufIdle, kMemBufUsed, kMemBufEagerFre
 const std::string &DynamicMemBufStatusToString(DynamicMemBufStatus status);
 
 // Memory allocator type is used to record the memory classification statistics information.
-enum class AllocatorType : int { kWeight, kConstantValue, kKernelOutput, kGraphOutput, kWorkspace, kOther };
+enum class AllocatorType : int {
+  kWeight,
+  kConstantValue,
+  kKernelOutputkKernelOutput,
+  kGraphOutput,
+  kWorkspace,
+  kOther,
+  kKernelInput
+};
 const std::string &AllocatorTypeToString(AllocatorType allocator_type);
 
 // The Comparator of device address from small to large.
