@@ -75,7 +75,7 @@ def _exec_datagraph(exec_dataset, dataset_size, phase='dataset', create_data_inf
     if queue_name is None:
         queue_name = str("")
 
-    use_pipeline_parallel = (context.get_auto_parallel_context("pipeline_stages") > 1)
+    use_pipeline_parallel = (context.get_auto_parallel_context("pipeline_stages") > 1 or dataset_size == 1)
     if use_pipeline_parallel:
         create_data_info_queue = False
 

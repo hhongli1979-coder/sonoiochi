@@ -358,7 +358,7 @@ def _transform_checkpoints(src_checkpoints_dir, dst_checkpoints_dir, ckpt_prefix
 
 
 def transform_checkpoints(src_checkpoints_dir, dst_checkpoints_dir, ckpt_prefix, src_strategy_file=None,
-                          dst_strategy_file=None, process_num=1, output_format="ckpt"):
+                          dst_strategy_file=None, process_num=1, output_format="ckpt", file_suffix=None):
     """
     Transform distributed checkpoint from source sharding strategy to destination sharding strategy for a rank.
     For more details about converting distributed Checkpoint, please refer to
@@ -400,8 +400,8 @@ def transform_checkpoints(src_checkpoints_dir, dst_checkpoints_dir, ckpt_prefix,
         ...                       "./src_strategy.ckpt", "./dst_strategy.ckpt")
 
     """
-    all_safetensor_files_map = _collect_safetensor_files(src_checkpoints_dir)
-    all_ckpt_files_map = _collect_safetensor_files(src_checkpoints_dir, format='ckpt')
+    all_safetensor_files_map = _collect_safetensor_files(src_checkpoints_dir, file_suffix=file_suffix)
+    all_ckpt_files_map = _collect_safetensor_files(src_checkpoints_dir, format='ckpt', file_suffix=file_suffix)
     if all_safetensor_files_map and all_ckpt_files_map:
         raise ValueError("For 'transform_checkpoints', the 'src_checkpoints_dir' cannot contain "
                          "both ckpt file and safetensors file simultaneously")

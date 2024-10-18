@@ -535,6 +535,9 @@ class _AutoParallelContext:
             dataset_strategy (str or tuple(tuple)): The dataset sharding strategy.
         """
         self.check_context_handle()
+        if isinstance(dataset_strategy, list):
+            dataset_strategy = tuple([tuple(item) for item in dataset_strategy])
+
         if isinstance(dataset_strategy, str):
             if dataset_strategy not in ("full_batch", "data_parallel"):
                 raise ValueError("For 'set_auto_parallel_context', the argument "
