@@ -20,17 +20,25 @@
 #include <memory>
 #include <string>
 #include "plugin/device/gpu/hal/device/cuda_driver.h"
-#include "include/backend/mem_reuse/mem_dynamic_allocator.h"
+#include "include/backend/mem_reuse/abstract_dynamic_mem_pool.h"
 
 namespace mindspore {
 namespace device {
+
 namespace gpu {
-class GPUMemoryAllocator : public DynamicMemPoolBestFit {
+class GPUMemoryAllocator : public AbstractDynamicMemPool {
  public:
   ~GPUMemoryAllocator() override = default;
   bool Init();
   void CheckMaxDeviceMemory() const;
   bool AllocBufferQueueMem(size_t size, DeviceMemPtr *addr);
+
+  // The main program entry of memory alloc.
+  DeviceMemPtr AllocTensorMem(size_t size, bool from_persistent_mem = false, bool need_recycle = false,
+                              uint32_t stream_id = kDefaultStreamIndex) override;
+
+  // The main program entry of memory free.
+  void FreeTensorMem(const DeviceMemPtr &device_addr) override;
 
   size_t AllocDeviceMem(size_t size, DeviceMemPtr *addr) override;
   bool FreeDeviceMem(const DeviceMemPtr &addr) override;

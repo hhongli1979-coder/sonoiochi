@@ -74,6 +74,30 @@ bool GPUMemoryAllocator::AllocBufferQueueMem(size_t size, DeviceMemPtr *addr) {
   return alloc_size == size;
 }
 
+uint64_t GetTime() {
+  auto &&ts = std::chrono::system_clock::now();
+  int64_t system_t = std::chrono::duration_cast<std::chrono::nanoseconds>(ts.time_since_epoch()).count();
+  return static_cast<uint64_t>(system_t);
+}
+
+// The main program entry of memory alloc.
+DeviceMemPtr GPUMemoryAllocator::AllocTensorMem(size_t size, bool from_persistent_mem, bool need_recycle,
+                                                uint32_t stream_id) {
+  auto start = GetTime();
+  auto ret = AbstractDynamicMemPool::AllocTensorMem(size, from_persistent_mem, need_recycle);
+  auto cost = GetTime() - start;
+  MS_LOG(ERROR) << "alloc memory cost : " << cost;
+  return ret;
+}
+
+// The main program entry of memory free.
+void GPUMemoryAllocator::FreeTensorMem(const DeviceMemPtr &device_addr) {
+  auto start = GetTime();
+  AbstractDynamicMemPool::FreeTensorMem(device_addr);
+  auto cost = GetTime() - start;
+  MS_LOG(ERROR) << "free memory cost : " << cost;
+}
+
 size_t GPUMemoryAllocator::AllocDeviceMem(size_t size, DeviceMemPtr *addr) {
   if (size == 0) {
     MS_LOG(EXCEPTION) << "#umsg#GPU memory error:#umsg#The memory alloc size is 0.";
