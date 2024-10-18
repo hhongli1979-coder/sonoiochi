@@ -22,6 +22,7 @@ from mindspore.ops.auto_generate import clamp_tensor, clamp_scalar
 from mindspore.ops.function.math_func import mean, ceil, cos
 from mindspore.ops.function.array_func import argmax
 from mindspore.ops.function.array_func import max as max_func
+from mindspore.ops.function.math_func import  logical_and, logical_or, logical_not
 
 
 def tensor_clamp_tensor(input, min=None, max=None):
@@ -70,3 +71,15 @@ def tensor_ceil(input):
 
 def tensor_cos(input):
     return cos(input)
+
+
+def tensor_logical_and(input, other):
+    return logical_and(input, other)
+
+
+def tensor_logical_not(input):
+    return logical_not(input)
+
+
+def tensor_logical_or(input, other):
+    return logical_or(input, other)
