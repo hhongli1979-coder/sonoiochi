@@ -20,7 +20,6 @@ from mindspore import Tensor
 from mindspore.nn import Cell
 import mindspore.ops.operations as P
 
-
 class Net(Cell):
     def __init__(self):
         super(Net, self).__init__()
