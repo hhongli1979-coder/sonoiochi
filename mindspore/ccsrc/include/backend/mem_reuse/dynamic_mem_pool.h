@@ -63,7 +63,7 @@ const std::string &DynamicMemBufStatusToString(DynamicMemBufStatus status);
 enum class AllocatorType : int {
   kWeight,
   kConstantValue,
-  kKernelOutputkKernelOutput,
+  kKernelOutput,
   kGraphOutput,
   kWorkspace,
   kOther,
