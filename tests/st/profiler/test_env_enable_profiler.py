@@ -105,7 +105,7 @@ class TestEnvEnableProfiler:
 
     @staticmethod
     def teardown():
-        """Run after each test case end."""
+        """Run after each test case end. """
         cleanup()
 
     @arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
