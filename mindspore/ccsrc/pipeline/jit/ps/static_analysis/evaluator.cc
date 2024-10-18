@@ -679,8 +679,17 @@ EvalResultPtr Evaluator::EvalUndeterminedArgs(const AbstractBasePtrList &args_ab
   return nullptr;
 }
 
+RefKeyPtr GetRefKeyFromInputAddress(const AnfNodePtr &input_tensor) {
+  std::stringstream ss;
+  ss << input_tensor;
+  std::string ref_key_str = ss.str();
+  MS_LOG(DEBUG) << "ref_key_str:" << ref_key_str;
+  auto ref_key = std::make_shared<RefKey>(ref_key_str);
+  return ref_key;
+}
+
 EvalResultPtr TrivialPrimEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
-                                        const AnfNodeConfigPtr &) {
+                                        const AnfNodeConfigPtr &out_conf) {
   AbstractBasePtrList args_abs_list = EvaluateArguments(args_conf_list);
 
   EvalResultPtr res;
@@ -715,11 +724,19 @@ EvalResultPtr TrivialPrimEvaluator::Run(AnalysisEnginePtr engine, const ConfigPt
     }
   }
   MS_EXCEPTION_IF_NULL(res);
+  auto node = out_conf->node();
+  MS_EXCEPTION_IF_NULL(node);
   // Update the input abstract for inplace primitive.
   if (inplace_prim() && !args_abs_list.empty() && args_abs_list[0] != res->abstract()) {
     MS_LOG(DEBUG) << "Set inplace abstract, " << args_abs_list[0]->ToString() << " -> " << res->abstract()->ToString();
     // Always update the inplace abstract.
-    args_abs_list[0]->set_inplace_abstract(res->abstract());
+    auto res_ref = dyn_cast<abstract::AbstractRefTensor>(res->abstract());
+    MS_EXCEPTION_IF_NULL(res_ref);
+    auto cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    auto ref_key = GetRefKeyFromInputAddress(cnode->input(1));
+    res_ref->set_ref_key_value(ref_key);
+    args_abs_list[0]->set_inplace_abstract(res_ref);
   }
   return res;
 }
@@ -733,11 +750,19 @@ EvalResultPtr TransitionPrimEvaluator::Run(AnalysisEnginePtr engine, const Confi
   AbstractBasePtrList args_abs_list = EvaluateArguments(args_conf_list);
   EvalResultPtr res = EvalPrim(engine, args_abs_list, args_conf_list[0], out_conf);
   MS_EXCEPTION_IF_NULL(res);
+  auto node = out_conf->node();
+  MS_EXCEPTION_IF_NULL(node);
   // Update the input abstract for inplace primitive.
   if (inplace_prim() && !args_abs_list.empty() && args_abs_list[0] != res->abstract()) {
     MS_LOG(DEBUG) << "Set inplace abstract, " << args_abs_list[0]->ToString() << " -> " << res->abstract()->ToString();
     // Always update the inplace abstract.
-    args_abs_list[0]->set_inplace_abstract(res->abstract());
+    auto res_ref = dyn_cast<abstract::AbstractRefTensor>(res->abstract());
+    MS_EXCEPTION_IF_NULL(res_ref);
+    auto cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    auto ref_key = GetRefKeyFromInputAddress(cnode->input(1));
+    res_ref->set_ref_key_value(ref_key);
+    args_abs_list[0]->set_inplace_abstract(res_ref);
   }
   // No need to cache.
   return res;

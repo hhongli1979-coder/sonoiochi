@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2023 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -1487,6 +1487,8 @@ class MS_CORE_API AbstractRefTensor final : public AbstractTensor {
   AbstractBasePtr Join(const AbstractBasePtr &other) override;
 
   AbstractBasePtr PartialBroaden() const override;
+
+  void set_ref_key_value(const ValuePtr &ref_key_value);
 
  private:
   // ref_key_value is the reference key of AbstractRef, the value can be a string value or kValueAny

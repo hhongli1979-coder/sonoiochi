@@ -169,6 +169,10 @@ class InlinerBase : public AnfVisitor {
       // we move the whole fg nodes.
       auto res_node = InlineForUniqueUse(node, fg, args, inputs);
       if (res_node != nullptr) {
+        auto node_abs = node->abstract();
+        if (node_abs != nullptr) {
+          res_node->set_abstract(node_abs);
+        }
         return res_node;
       }
     } else {
