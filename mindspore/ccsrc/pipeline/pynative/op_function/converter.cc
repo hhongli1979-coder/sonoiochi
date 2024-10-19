@@ -36,9 +36,8 @@ BoolImmPtr ConvertBool(const py::object &obj) {
       auto obj_int64 = py::cast<int64_t>(obj);
       bool obj_bool = obj_int64 != 0;
       return std::make_shared<BoolImm>(obj_bool);
-    } else {
-      return nullptr;
     }
+    return nullptr;
   }
   return PyCast<bool, BoolImm>(obj);
 }
@@ -61,9 +60,11 @@ FP32ImmPtr ConvertFloat(const py::object &obj) {
 ScalarPtr ConvertNumber(const py::object &obj) {
   if (py::isinstance<py::float_>(obj)) {
     return std::make_shared<FP32Imm>(py::cast<double>(obj));
-  } else if (py::isinstance<py::bool_>(obj)) {
+  }
+  if (py::isinstance<py::bool_>(obj)) {
     return std::make_shared<BoolImm>(py::cast<bool>(obj));
-  } else if (py::isinstance<py::int_>(obj)) {
+  }
+  if (py::isinstance<py::int_>(obj)) {
     return std::make_shared<Int64Imm>(py::cast<int64_t>(obj));
   }
   return nullptr;

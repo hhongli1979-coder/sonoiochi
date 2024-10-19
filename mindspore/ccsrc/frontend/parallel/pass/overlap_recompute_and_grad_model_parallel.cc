@@ -20,10 +20,10 @@
 #include <vector>
 #include <string>
 #include <queue>
-#include "mindspore/core/ops/framework_ops.h"
-#include "mindspore/core/ops/array_ops.h"
-#include "mindspore/core/ops/other_ops.h"
-#include "mindspore/core/utils/convert_utils_base.h"
+#include "mindspore/ops/op_def/framework_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/other_ops.h"
+#include "utils/convert_utils_base.h"
 #include "frontend/parallel/step_parallel.h"
 #include "include/common/debug/anf_ir_dump.h"
 
@@ -342,8 +342,8 @@ void ClusterNodes(const std::vector<AnfNodePtr> &nodes, const std::vector<AnfNod
     auto tuple = cdepend->inputs().back()->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(tuple);
     if (!IsPrimitiveCNode(tuple, prim::kPrimMakeTuple)) {
-      MS_LOG(EXCEPTION) << "The recompute inserted depend: " << depend->DebugString()
-                        << "'s last input is not make_tuple.";
+      MS_LOG_WITH_NODE(EXCEPTION, tuple) << "The recompute inserted depend: " << depend->DebugString()
+                                         << "'s last input is not make_tuple.";
     }
     depend_cluster[tuple->inputs().back()].push_back(cdepend);
   }

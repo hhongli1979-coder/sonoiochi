@@ -115,6 +115,10 @@ void CostGraph::StrategyPropagate(const std::map<OperatorInfoPtr, StrategyPtr, O
   }
 }
 
+bool CheckStrategyIsNull(StrategyPtr sp) { return sp == nullptr; }
+
+bool CheckSwcIndexInvalid(int64_t swc_index) { return swc_index == -1; }
+
 bool CheckVisitedEdgeConsistency(const EdgePtr &edge) {
   MS_EXCEPTION_IF_NULL(edge);
   auto prev_op = edge->prev_operator();
@@ -216,13 +220,25 @@ void BFSPreNode(
   if (configured_ops.find(prev_op) != configured_ops.end()) {
     return;
   }
-  visited->at(prev_op) = true;
   if (prev_op->IsReshape()) {
+    if (curr_op->IsVirtualOutput() || curr_op->IsConcat()) {
+      MS_LOG(INFO) << "virtualoutput or concat after reshape, no need set strategy.";
+      visited->at(prev_op) = true;
+      return;
+    }
     auto swc_index = edge->GetReshapeSWCIndexByNextOpStrategy(curr_op->selected_strategy());
+    if (CheckSwcIndexInvalid(swc_index)) {
+      MS_LOG(WARNING) << "No available strategy found at edge: " << edge->edge_name() << " for: " << prev_op->name();
+      return;
+    }
     (void)next_level->emplace(std::make_pair(prev_op, std::make_pair(nullptr, swc_index)), curr_depth + 1);
     prev_op->set_swc_index(swc_index, curr_depth + 1);
   } else if (curr_op->IsReshape()) {
     auto prev_stra = edge->GetPrevOpStrategyByReshapeSWCIndex(curr_op->swc_index());
+    if (CheckStrategyIsNull(prev_stra)) {
+      MS_LOG(WARNING) << "No available strategy found at edge: " << edge->edge_name() << " for: " << prev_op->name();
+      return;
+    }
     (void)next_level->emplace(std::make_pair(prev_op, std::make_pair(prev_stra, -1)), curr_depth + 1);
     prev_op->SetSelectedStrategy(prev_stra, LongToSize(curr_depth + 1));
     prev_op->ClearStrategyCost();
@@ -243,6 +259,8 @@ void BFSPreNode(
       MS_LOG(EXCEPTION) << "Failure: operator " << prev_op->name() << " SetCostUnderStrategy failed";
     }
   }
+  visited->at(prev_op) = true;
+  return;
 }
 
 void BFSNextNode(
@@ -268,32 +286,56 @@ void BFSNextNode(
   if (configured_ops.find(next_op) != configured_ops.end()) {
     return;
   }
-  visited->at(next_op) = true;
   if (curr_op->IsReshape()) {
+    if (next_op->IsVirtualOutput() || next_op->IsConcat()) {
+      MS_LOG(INFO) << "virtualoutput or concat after reshape, no need set strategy.";
+      visited->at(next_op) = true;
+      return;
+    }
     auto stra = edge->GetNextOpStrategyByReshapeSWCIndex(curr_op->swc_index());
+    if (CheckStrategyIsNull(stra)) {
+      MS_LOG(WARNING) << "No available strategy found at edge: " << edge->edge_name() << " for: " << curr_op->name();
+      return;
+    }
     (void)next_level->emplace(std::make_pair(next_op, std::make_pair(stra, -1)), curr_depth + 1);
     next_op->SetSelectedStrategy(stra, LongToSize(curr_depth + 1));
     next_op->ClearStrategyCost();
     if (next_op->SetCostUnderStrategy(stra) != SUCCESS) {
       MS_LOG(EXCEPTION) << "Failure: operator " << next_op->name() << " SetCostUnderStrategy failed";
     }
-  } else if (next_op->IsReshape()) {
+    visited->at(next_op) = true;
+    return;
+  }
+  if (next_op->IsReshape()) {
     auto swc_index = edge->GetReshapeSWCIndexByPrevOpStrategy(curr_op->selected_strategy());
+    if (CheckSwcIndexInvalid(swc_index)) {
+      MS_LOG(WARNING) << "No available strategy found at edge: " << edge->edge_name() << " for: " << next_op->name();
+      return;
+    }
     (void)next_level->emplace(std::make_pair(next_op, std::make_pair(nullptr, swc_index)), curr_depth + 1);
     next_op->set_swc_index(swc_index, curr_depth + 1);
+    visited->at(next_op) = true;
+    return;
+  }
+
+  StrategyPtr next_op_stra;
+  if (curr_op->out_strategy() != nullptr) {
+    next_op_stra = edge->GetNextOpStrategyByOutStrategy(curr_op->out_strategy());
   } else {
-    const auto &next_op_stra = edge->GetNextOpStrategyByPrevOpStrategyWithMiniComm(curr_op->selected_strategy());
+    next_op_stra = edge->GetNextOpStrategyByPrevOpStrategyWithMiniComm(curr_op->selected_strategy());
     if (next_op_stra == nullptr) {
       MS_LOG(INFO) << "The strategy is: " << curr_op->selected_strategy()->ToString();
       MS_LOG(EXCEPTION) << next_op->name() << "'s strategy is null in the edge: " << edge->edge_name();
     }
-    (void)next_level->emplace(std::make_pair(next_op, std::make_pair(next_op_stra, -1)), curr_depth + 1);
-    next_op->SetSelectedStrategy(next_op_stra, LongToSize(curr_depth + 1));
-    next_op->ClearStrategyCost();
-    if (next_op->SetCostUnderStrategy(next_op_stra) != SUCCESS) {
-      MS_LOG(EXCEPTION) << "Failure: operator " << next_op->name() << " SetCostUnderStrategy failed";
-    }
   }
+  (void)next_level->emplace(std::make_pair(next_op, std::make_pair(next_op_stra, -1)), curr_depth + 1);
+  next_op->SetSelectedStrategy(next_op_stra, LongToSize(curr_depth + 1));
+  next_op->ClearStrategyCost();
+  if (next_op->SetCostUnderStrategy(next_op_stra) != SUCCESS) {
+    MS_LOG(EXCEPTION) << "Failure: operator " << next_op->name() << " SetCostUnderStrategy failed";
+  }
+  visited->at(next_op) = true;
+  return;
 }
 
 void CostGraph::BFS(const OperatorInfoPtr &op, const StrategyPtr &op_stra,
@@ -319,7 +361,8 @@ void CostGraph::BFS(const OperatorInfoPtr &op, const StrategyPtr &op_stra,
 }
 
 // An additional propagation to deal with incontinuous strategy between the ops that share params.
-void CostGraph::ProcessDiffStraParams(const std::map<OperatorInfoPtr, StrategyPtr, OpsPtrCompare> &configured_ops) {
+void CostGraph::ProcessDiffStraParams(
+  const std::map<OperatorInfoPtr, StrategyPtr, OpsPtrCompare> &configured_ops) const {
   for (auto &curr_identity_op : _diff_stra_params) {
     auto succ_edges = curr_identity_op->succ_edges();
     auto is_target = [&](const std::shared_ptr<Edge> &edge) {
@@ -628,7 +671,8 @@ CostPtr CostGraph::SelectCostWithMinTrainingTime(const CostPtrList &cost_list, d
 CostPtrList CostGraph::SelectCostListWithMinTrainingTimeMultiple(const std::vector<CostPtrList> &all_cost_list,
                                                                  double available_memory) const {
   CostPtrList selected_cost_list(all_cost_list.size(), nullptr);
-  double minimum = DBL_MAX, total_memory = 0.0;
+  double minimum = DBL_MAX;
+  double total_memory = 0.0;
   CostPtrList ret(all_cost_list.size(), nullptr);
   // Check whether valid costs exist.
   for (size_t i = 0; i < all_cost_list.size(); ++i) {
@@ -656,7 +700,8 @@ CostPtrList CostGraph::SelectCostListWithMinTrainingTimeMultiple(const std::vect
     const auto alpha = CostModelContext::GetInstance()->costmodel_alpha();
     const auto beta = CostModelContext::GetInstance()->costmodel_beta();
     if (k == all_cost_list.size()) {
-      double tmp_memory = 0.0, tmp_minimum = 0.0;
+      double tmp_memory = 0.0;
+      double tmp_minimum = 0.0;
       for (size_t i = 0; i < selected_cost_list.size(); ++i) {
         MS_EXCEPTION_IF_NULL(selected_cost_list[i]);
         tmp_memory += selected_cost_list[i]->memory_with_reuse_;
@@ -697,7 +742,8 @@ Status CostGraph::SearchStrategyForMultiNodeFinalGraph(const std::vector<Operato
       all_list.push_back(cost_list_1);
     } else if (one_component->GetOperators().size() == 2) {
       MS_LOG(INFO) << "There are 2 operators in a component in the final graph.";
-      OperatorInfoPtr u, v;
+      OperatorInfoPtr u;
+      OperatorInfoPtr v;
       auto first_op = one_component->GetOperators()[0];
       auto second_op = one_component->GetOperators()[1];
       MS_EXCEPTION_IF_NULL(first_op);
@@ -732,9 +778,11 @@ Status CostGraph::SearchStrategyForMultiNodeFinalGraph(const std::vector<Operato
       return FAILED;
     }
     MS_EXCEPTION_IF_NULL(connected_components[k]);
+    MS_EXCEPTION_IF_NULL(selected_cost->decision_ptr_);
     if (connected_components[k]->GetOperators().size() == 1) {
       auto u = connected_components[k]->GetOperators()[0];
       auto decision_f = selected_cost->decision_ptr_->cast<FinalSingleDecisionPtr>();
+      MS_EXCEPTION_IF_NULL(decision_f);
       u->SetSelectedStrategyAndCost(decision_f->u_strategy_, decision_f->u_cost_);
       MS_LOG(INFO) << "Searching the strategy for the component " << k << " final graph ended.";
     } else if (connected_components[k]->GetOperators().size() == 2) {
@@ -757,7 +805,6 @@ Status CostGraph::SearchStrategyForMultiNodeFinalGraph(const std::vector<Operato
       auto e = u->GetAliveSuccEdges()[0];
       MS_EXCEPTION_IF_NULL(v);
       MS_EXCEPTION_IF_NULL(e);
-      MS_EXCEPTION_IF_NULL(selected_cost->decision_ptr_);
       auto decision = selected_cost->decision_ptr_->cast<FinalDecisionPtr>();
       MS_EXCEPTION_IF_NULL(decision);
       u->SetSelectedStrategyAndCost(decision->u_strategy_, decision->left_cost_);
@@ -775,7 +822,8 @@ Status CostGraph::SearchStrategyForTwoNodeFinalGraph(const std::vector<OperatorI
     MS_LOG(INFO) << "0 Operator in the final graph.";
     return SUCCESS;
   }
-  OperatorInfoPtr u, v;
+  OperatorInfoPtr u;
+  OperatorInfoPtr v;
   MS_EXCEPTION_IF_NULL(alive_ops[0]);
   MS_EXCEPTION_IF_NULL(alive_ops[1]);
   const auto phase = CostModelContext::GetInstance()->run_phase();
@@ -1045,7 +1093,8 @@ std::pair<std::vector<EdgePtr>, std::vector<EdgePtr>> UpdateEdgesIncidentToNodes
     std::string new_edge_name = op1->name() + OPERATOR_TO_OPERATOR_CONNECTOR + ith_edge->next_operator()->name();
     std::shared_ptr<Edge> new_edge;
     if (ith_edge->is_combined()) {
-      std::vector<size_t> output_indexs, input_indexs;
+      std::vector<size_t> output_indexs;
+      std::vector<size_t> input_indexs;
       output_indexs = ith_edge->prev_op_output_indexs();
       input_indexs = ith_edge->next_op_input_indexs();
       new_edge =
@@ -1247,7 +1296,8 @@ std::shared_ptr<Edge> CostGraph::EliminationOp(const OperatorInfoPtr &op) const 
   auto v = edge_op_v->next_operator();
   std::vector<size_t> output_indexs;
   std::vector<size_t> input_indexs;
-  size_t output_index, input_index;
+  size_t output_index;
+  size_t input_index;
   MS_EXCEPTION_IF_NULL(u);
   MS_EXCEPTION_IF_NULL(v);
   std::string new_edge_name = u->name() + OPERATOR_TO_OPERATOR_CONNECTOR + v->name();
@@ -1291,7 +1341,8 @@ std::shared_ptr<Edge> CostGraph::EliminationEdges(const std::vector<std::shared_
   MS_EXCEPTION_IF_NULL(u);
   MS_EXCEPTION_IF_NULL(v);
   std::string new_edge_name = u->name() + OPERATOR_TO_OPERATOR_CONNECTOR + v->name();
-  std::vector<size_t> output_indexs, input_indexs;
+  std::vector<size_t> output_indexs;
+  std::vector<size_t> input_indexs;
 
   for (auto &edge : edges) {
     MS_EXCEPTION_IF_NULL(edge);
@@ -1682,7 +1733,8 @@ void CostGraph::CreateStarEliminationCostList(std::vector<std::shared_ptr<Edge>>
                                               const StrategyPtr &merged_op_stra, const CostPtrList &merged_op_clist,
                                               CostPtrList *first_succ_node_clist_new) const {
   std::vector<StrategyPtr> succ_nodes_stras(succ_edges.size(), nullptr);
-  CostPtrList succ_edges_costs(succ_edges.size(), nullptr), succ_nodes_costs(succ_edges.size(), nullptr);
+  CostPtrList succ_edges_costs(succ_edges.size(), nullptr);
+  CostPtrList succ_nodes_costs(succ_edges.size(), nullptr);
   std::function<void(size_t)> recursive = [&first_succ_node_stra, &first_succ_node_clist, &first_succ_edge_clist,
                                            &merged_op_stra, &merged_op_clist, &succ_nodes_stras, &succ_edges_costs,
                                            &succ_nodes_costs, &first_succ_node_clist_new, &succ_edges, &recursive,
@@ -1855,7 +1907,7 @@ Status CostGraph::InitSelectedStrategy() {
       continue;
     }
     StrategyPtr out_strategy = nullptr;
-    if (op->type() == MATMUL && op->out_strategy() != nullptr) {
+    if (op->out_strategy() != nullptr) {
       out_strategy = op->out_strategy();
     }
     auto result_op = op->InitSelectedStrategy(op->selected_strategy(), out_strategy);

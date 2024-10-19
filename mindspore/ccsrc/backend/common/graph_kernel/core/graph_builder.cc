@@ -22,7 +22,7 @@
 #include <utility>
 #include <vector>
 
-#include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
 #include "ir/func_graph.h"
 #include "include/common/utils/utils.h"
 #include "utils/anf_utils.h"
@@ -34,6 +34,7 @@
 #include "backend/common/graph_kernel/core/value_depend_op_utils.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "kernel/common_utils.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 
 namespace mindspore::graphkernel {
 // find outputs of nodes
@@ -153,7 +154,7 @@ bool ConvertTensorToParameter(const FuncGraphPtr &fg, AnfNodePtrList *inputs_ptr
     auto &inputs = cnode->inputs();
     for (size_t i = 1; i < inputs.size(); ++i) {
       const auto &tnode = inputs[i];
-      auto tensor = GetValueNode<tensor::TensorPtr>(tnode);
+      auto tensor = GetValueNode<tensor::BaseTensorPtr>(tnode);
       if (tensor == nullptr) {
         continue;
       }
@@ -313,19 +314,22 @@ std::tuple<FuncGraphPtr, AnfNodePtrList, AnfNodePtrList> BuildGraphFromNodes(con
   FuncGraphPtr fg = nullptr;
   {
     // limit the lifetime of guard.
-    TraceGuard guard(std::make_shared<TraceSegmentTransform>(nodes[0]->cast<CNodePtr>()->func_graph()->debug_info()));
+    TraceGuard guard(MakeTraceInfo<TraceSegmentTransform>(nodes[0]->cast<CNodePtr>()->func_graph()->debug_info()));
     fg = std::make_shared<FuncGraph>();
   }
   AnfNodePtrList input_list;
   AnfNodePtrToAnfNodePtrMap eqv;
   // Merge CNodes into a AnfGraph that represents a linear instruction segment
   for (auto &node : nodes) {
+    if (IsPrimitiveCNode(node, prim::kPrimReturn)) {
+      continue;
+    }
     auto &node_inputs = node->cast<CNodePtr>()->inputs();
     std::vector<AnfNodePtr> new_args{node_inputs[0]};
     (void)std::transform(
       std::begin(node_inputs) + 1, std::end(node_inputs), std::back_inserter(new_args),
       [&fg, &input_list, &eqv](const AnfNodePtr &node) { return RefSubGraphNode(fg, node, &input_list, &eqv); });
-    TraceGuard tg(std::make_shared<TraceSegmentTransform>(node->debug_info()));
+    TraceGuard tg(MakeTraceInfo<TraceSegmentTransform>(node->debug_info()));
     eqv[node] = fg->NewCNode(new_args);
     eqv[node]->cast<CNodePtr>()->CloneCNodeInfo(node->cast<CNodePtr>());
     eqv[node]->cast<CNodePtr>()->set_fullname_with_scope(node->fullname_with_scope());
@@ -347,8 +351,12 @@ std::tuple<FuncGraphPtr, AnfNodePtrList, AnfNodePtrList> BuildGraphFromNodes(con
     output_args.push_back(NewValueNode(prim::kPrimMakeTuple));
     (void)std::transform(std::begin(outputs), std::end(outputs), std::back_inserter(output_args),
                          [&eqv](const AnfNodePtr &o) -> AnfNodePtr { return eqv[o]; });
+    AbstractBasePtrList out_abs_list;
+    (void)std::transform(output_args.begin() + 1, output_args.end(), std::back_inserter(out_abs_list),
+                         [](const AnfNodePtr &node) { return node->abstract(); });
     // Set output for AnfGraph
     fg_output = fg->NewCNode(output_args);
+    fg_output->set_abstract(std::make_shared<abstract::AbstractTuple>(out_abs_list));
   } else {
     fg_output = eqv[outputs[0]];
   }

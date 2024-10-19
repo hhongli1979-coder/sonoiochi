@@ -20,9 +20,9 @@
 #include <deque>
 #include <set>
 #include <map>
-#include "mindspore/core/ops/sequence_ops.h"
-#include "mindspore/core/ops/array_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "tools/common/graph_util.h"
 #include "tools/common/tensor_util.h"
 #include "tools/converter/adapter/acl/mapper/primitive_mapper_register.h"
@@ -32,19 +32,19 @@
 #include "tools/converter/adapter/acl/common/utils.h"
 #include "tools/converter/converter_context.h"
 #include "include/registry/pass_registry.h"
-#include "ops/custom.h"
-#include "ops/op_utils.h"
-#include "ops/auto_generate/gen_lite_ops.h"
-#include "ops/standard_normal.h"
-#include "ops/tuple_get_item.h"
+#include "infer/custom.h"
+#include "ops_utils/op_utils.h"
+#include "mindspore/ops/op_def/auto_generate/gen_lite_ops.h"
+#include "infer/standard_normal.h"
+#include "infer/tuple_get_item.h"
 #include "cxx_api/model/acl/model_converter.h"
-#include "plugin/device/cpu/kernel/nnacl/op_base.h"
+#include "nnacl/op_base.h"
 #include "src/common/utils.h"
 #include "src/common/log_util.h"
 #include "src/common/file_utils.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "tools/optimizer/graph/specify_graph_input_format.h"
-#include "mindspore/core/utils/ms_utils_secure.h"
+#include "utils/ms_utils_secure.h"
 #include "mindspore/ccsrc/include/backend/optimizer/graph_optimizer.h"
 #include "tools/optimizer/fusion/conv_biasadd_fusion.h"
 #include "tools/optimizer/fusion/conv_bn_fusion.h"
@@ -76,7 +76,11 @@
 #include "tools/common/custom_ascend_utils.h"
 #include "tools/optimizer/graph/attr_to_args_pass.h"
 #include "tools/optimizer/fusion/ffn_fusion.h"
+#include "tools/optimizer/fusion/gnsnz_pass.h"
+#include "tools/optimizer/fusion/ffn_custom_pass.h"
+#include "tools/optimizer/fusion/gnbmm_pass.h"
 #include "transform/symbol/symbol_utils.h"
+#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore {
 namespace opt {
@@ -98,12 +102,16 @@ constexpr auto kDelRedundantTranspose = "DeleteRedundantTranspose";
 constexpr auto kRemoveUnusedAddNodePass = "RemoveUnusedAddNodePass";
 constexpr auto kAdjustResizeDimsPass = "AdjustResizeDimsPass";
 constexpr auto kCustomOpFlashAttentionFusionForCustom = "FlashAttentionFusionForCustom";
+constexpr auto kCustomOpInsertVariableNodePass = "InsertVariableNodePass";
 constexpr auto kCustomOpFlashAttentionFusion = "FlashAttentionFusion";
 constexpr auto kCustomOpGroupNormSiluFusion = "GroupNormSiluFusion";
 constexpr auto kCustomOpGeGluV2Fusion = "GeGluV2Fusion";
 constexpr auto kLayerNormV3Fusion = "LayerNormV3Fusion";
 constexpr auto kFuseAddAndLayernorm = "FuseAddAndLayernorm";
 constexpr auto kCustomOpFFNFusion = "FFNFusion";
+constexpr auto kCustomOpGNSNZPass = "GNSNZPass";
+constexpr auto kCustomOpGNBMMPass = "GNBMMPass";
+constexpr auto kCustomOpFFNCustomPass = "FFNCustomPass";
 constexpr auto kScalarOpPass = "ScalarOpPass";
 constexpr auto kMakeListPass = "MakeListPass";
 constexpr auto kFuncType = "func_type";
@@ -119,7 +127,7 @@ const std::set<std::string> kSocVersionForAscendCFA = {"Ascend910B1", "Ascend910
                                                        "Ascend910B3", "Ascend910B4", "Ascend310P3"};
 
 STATUS ModifyCNodeFormat(const FuncGraphPtr &func_graph, Format format) {
-  MS_ASSERT(func_graph != nullptr);
+  CHECK_NULL_RETURN(func_graph);
   auto node_list = TopoSort(func_graph->get_return());
   for (auto &node : node_list) {
     if (!utils::isa<CNodePtr>(node)) {
@@ -140,6 +148,7 @@ STATUS ModifyCNodeFormat(const FuncGraphPtr &func_graph, Format format) {
 }
 
 STATUS PreProcForMindIr(const FuncGraphPtr &func_graph, bool offline) {
+  CHECK_NULL_RETURN(func_graph);
   auto value = func_graph->get_attr(ops::kFormat);
   if (value == nullptr || GetValue<int64_t>(value) == mindspore::NCHW) {
     return lite::RET_OK;
@@ -158,6 +167,7 @@ STATUS PreProcForMindIr(const FuncGraphPtr &func_graph, bool offline) {
 }
 
 STATUS PreProcForTF(const FuncGraphPtr &func_graph, bool offline) {
+  CHECK_NULL_RETURN(func_graph);
   if (offline) {
     if (!lite::RunOptimizerPass(func_graph, {kInferShapePass})) {
       MS_LOG(ERROR) << "Infer shape pass failed.";
@@ -186,6 +196,7 @@ STATUS PreProcForTF(const FuncGraphPtr &func_graph, bool offline) {
 }
 
 STATUS PreProcForCaffe(const FuncGraphPtr &func_graph, bool offline) {
+  CHECK_NULL_RETURN(func_graph);
   if (offline) {
     if (!lite::RunOptimizerPass(func_graph, {kInferShapePass})) {
       MS_LOG(ERROR) << "Infer shape pass failed.";
@@ -200,6 +211,7 @@ STATUS PreProcForCaffe(const FuncGraphPtr &func_graph, bool offline) {
 }
 
 STATUS PreProcForOnnx(const FuncGraphPtr &func_graph, bool offline) {
+  CHECK_NULL_RETURN(func_graph);
   if (offline) {
     if (!lite::RunOptimizerPass(func_graph, {kInferShapePass})) {
       MS_LOG(ERROR) << "Infer shape pass failed.";
@@ -215,6 +227,10 @@ STATUS PreProcForOnnx(const FuncGraphPtr &func_graph, bool offline) {
   // This modify should do in to format base pass, but many network not work now
   if (ModifyCNodeFormat(func_graph, NCHW) != kSuccess) {
     MS_LOG(ERROR) << "modify cnode format failed.";
+    return lite::RET_ERROR;
+  }
+  if (!lite::RunOptimizerPass(func_graph, {kCustomOpInsertVariableNodePass})) {
+    MS_LOG(ERROR) << "Insert variable node failed!";
     return lite::RET_ERROR;
   }
 
@@ -266,6 +282,8 @@ STATUS AclPassImpl::RemoveSingleInputConcatNode(const FuncGraphPtr &func_graph) 
 }
 
 STATUS AclPassImpl::CommonPass(const FuncGraphPtr &func_graph) {
+  CHECK_NULL_RETURN(func_graph);
+  CHECK_NULL_RETURN(param_);
   if (param_->provider == "ge") {
     MS_LOG(INFO) << "The provider is GE. It will dont run common pass.";
     return lite::RET_OK;
@@ -299,8 +317,8 @@ STATUS AclPassImpl::CommonPass(const FuncGraphPtr &func_graph) {
 // To:
 //   MakeTuple(arg1, arg2, ...)
 static AnfNodePtr ConvertMakeListToMakeTuple(const CNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node);
-  MS_EXCEPTION_IF_NULL(node->func_graph());
+  MS_CHECK_TRUE_RET(node != nullptr, nullptr);
+  MS_CHECK_TRUE_RET(node->func_graph() != nullptr, nullptr);
 
   std::vector<AnfNodePtr> inputs;
   inputs.reserve(node->size());
@@ -315,8 +333,8 @@ static AnfNodePtr ConvertMakeListToMakeTuple(const CNodePtr &node) {
 // To:
 //   TupleGetItem(list, key)
 static AnfNodePtr ConvertListGetItemToTupleGetItem(const CNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node);
-  MS_EXCEPTION_IF_NULL(node->func_graph());
+  MS_CHECK_TRUE_RET(node != nullptr, nullptr);
+  MS_CHECK_TRUE_RET(node->func_graph() != nullptr, nullptr);
 
   // Inputs should be [list_getitem, list, item]
   constexpr size_t expect_inputs_size = 3;
@@ -338,8 +356,8 @@ static AnfNodePtr ConvertListGetItemToTupleGetItem(const CNodePtr &node) {
 // To:
 //   TupleSetItem(list, index, item)
 static AnfNodePtr ConvertListSetItemToTupleSetItem(const CNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node);
-  MS_EXCEPTION_IF_NULL(node->func_graph());
+  MS_CHECK_TRUE_RET(node != nullptr, nullptr);
+  MS_CHECK_TRUE_RET(node->func_graph() != nullptr, nullptr);
 
   // Inputs should be [list_setitem, list, index, item]
   const size_t expect_inputs_size = 4;
@@ -372,8 +390,8 @@ static AnfNodePtr ConvertMakeListPrimitiveCNode(const CNodePtr &cnode, const Pri
 
 static constexpr size_t kMaxSeqRecursiveDepth = 6;
 static ValuePtr ConvertValueSequenceToValueTuple(const ValuePtr &value, size_t depth, bool *need_convert) {
-  MS_EXCEPTION_IF_NULL(need_convert);
-  MS_EXCEPTION_IF_NULL(value);
+  MS_CHECK_TRUE_RET(need_convert != nullptr, nullptr);
+  MS_CHECK_TRUE_RET(value != nullptr, nullptr);
   if (depth > kMaxSeqRecursiveDepth) {
     MS_LOG(EXCEPTION) << "List nesting is not allowed more than " << kMaxSeqRecursiveDepth << " levels.";
   }
@@ -569,7 +587,7 @@ STATUS AclPassImpl::MakeListToMakeTuple(const FuncGraphPtr &func_graph) {
         add_todo(fg->return_node());
       }
     }
-    TraceGuard trace_guard(std::make_shared<TraceOpt>(node->debug_info()));
+    TraceGuard trace_guard(MakeTraceInfo<TraceOpt>(node->debug_info()));
     ScopeGuard scope_guard(node->scope());
     auto new_node = MakeListNodeRewrite(node);
     if (new_node != nullptr) {
@@ -614,7 +632,15 @@ void AclPassImpl::AdjustDuplicateNodeName(const FuncGraphPtr &func_graph) {
   }
 }
 
-STATUS AclPassImpl::RunAclOptimizerPass(const FuncGraphPtr &func_graph) {
+// this macro is used to reduce Cyclomatic complexity
+#define RUN_OPT_PASS(func_graph, config_name, pass_name)                                                   \
+  if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), #config_name) != plugin_custom_ops.end()) { \
+    MS_LOG(INFO) << "using " << #config_name;                                                              \
+    MS_CHECK_TRUE_MSG(lite::RunOptimizerPass(func_graph, {pass_name}), lite::RET_ERROR,                    \
+                      #config_name " op pass failed.");                                                    \
+  }
+
+STATUS AclPassImpl::RunLiteInnerPass(const FuncGraphPtr &func_graph) {
   auto plugin_custom_ops = user_options_cfg_.plugin_custom_ops;
   MS_LOG(INFO) << "plugin_custom_ops: " << plugin_custom_ops;
   if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "All") != plugin_custom_ops.end() ||
@@ -643,6 +669,10 @@ STATUS AclPassImpl::RunAclOptimizerPass(const FuncGraphPtr &func_graph) {
   if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "FFN") != plugin_custom_ops.end()) {
     MS_LOG(INFO) << "using FFN";
     MS_CHECK_TRUE_MSG(lite::RunOptimizerPass(func_graph, {kCustomOpFFNFusion}), lite::RET_ERROR, "FFN op pass failed.");
+  } else if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "FFNCust") != plugin_custom_ops.end()) {
+    MS_LOG(INFO) << "using FFNCust";
+    MS_CHECK_TRUE_MSG(lite::RunOptimizerPass(func_graph, {kCustomOpFFNCustomPass}), lite::RET_ERROR,
+                      "FFNCust op pass failed.");
   }
   if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "All") != plugin_custom_ops.end() ||
       find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "LayerNormV3") != plugin_custom_ops.end()) {
@@ -661,8 +691,14 @@ STATUS AclPassImpl::RunAclOptimizerPass(const FuncGraphPtr &func_graph) {
     MS_CHECK_TRUE_MSG(lite::RunOptimizerPass(func_graph, {kCustomOpGeGluV2Fusion}), lite::RET_ERROR,
                       "GeGluV2 op pass failed.");
   }
-  if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "All") != plugin_custom_ops.end() ||
-      find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "GroupNormSilu") != plugin_custom_ops.end()) {
+  RUN_OPT_PASS(func_graph, GNBMM, kCustomOpGNBMMPass);
+  if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "GNSNZ") != plugin_custom_ops.end() &&
+      find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "GroupNormSilu") == plugin_custom_ops.end()) {
+    MS_LOG(INFO) << "using GNSNZ";
+    MS_CHECK_TRUE_MSG(lite::RunOptimizerPass(func_graph, {kCustomOpGNSNZPass}), lite::RET_ERROR,
+                      "GNSNZ op pass failed.");
+  } else if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "All") != plugin_custom_ops.end() ||
+             find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "GroupNormSilu") != plugin_custom_ops.end()) {
     MS_LOG(INFO) << "using GroupNormSilu";
     MS_CHECK_TRUE_MSG(lite::RunOptimizerPass(func_graph, {kCustomOpGroupNormSiluFusion}), lite::RET_ERROR,
                       "GroupNormSilu op pass failed.");
@@ -677,6 +713,14 @@ STATUS AclPassImpl::RunAclOptimizerPass(const FuncGraphPtr &func_graph) {
     return lite::RET_ERROR;
   }
   return lite::RET_OK;
+}
+
+STATUS AclPassImpl::RunAclOptimizerPass(const FuncGraphPtr &func_graph) {
+  if (!lite::RunExternalPass(func_graph, registry::POSITION_ASCEND)) {
+    MS_LOG(ERROR) << "Run external pass failed, place is ACL!";
+    return lite::RET_ERROR;
+  }
+  return RunLiteInnerPass(func_graph);
 }
 
 STATUS AclPassImpl::PreProcGraph(const FuncGraphPtr &func_graph) {
@@ -917,6 +961,7 @@ STATUS AclPassImpl::ConvertGraphToOm(const FuncGraphPtr &func_graph, Buffer *om_
 
   // call interface of cloud
   ModelConverter model_converter;
+  options_->SetConstName(param_->const_names);
   model_converter.set_options(options_);
   *om_data = model_converter.LoadMindIR(func_graph);
   if (om_data->Data() == nullptr || om_data->DataSize() == 0) {

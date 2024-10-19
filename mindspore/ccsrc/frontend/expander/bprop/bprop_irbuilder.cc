@@ -19,13 +19,13 @@
 #include <algorithm>
 #include <limits>
 #include <vector>
-#include "frontend/expander/bprop/grad_ops/common_utils.h"
+#include "frontend/expander/bprop/common_utils.h"
 #include "include/common/expander/core/node.h"
 #include "include/common/utils/utils.h"
 #include "ir/anf.h"
-#include "ops/array_ops.h"
-#include "ops/sequence_op_name.h"
-#include "ops/tensor_to_scalar.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/sequence_op_name.h"
+#include "infer/tensor_to_scalar.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
 
@@ -87,14 +87,6 @@ ValuePtr BpropBuilder::GetAttr(const std::string &attr) const {
   }
   MS_LOG(WARNING) << "The attr " << attr << " does not exist in op " << name();
   return nullptr;
-}
-
-NodePtr BpropBuilder::GetInput(size_t i) const {
-  if (i >= inputs_ptr_->size()) {
-    MS_LOG(EXCEPTION) << "For " << name_ << ", the index " << i << " is out of range of inputs size "
-                      << inputs_ptr_->size();
-  }
-  return (*inputs_ptr_)[i];
 }
 
 ValuePtr BpropBuilder::GetAttr(const NodePtr &node, const std::string &attr) const {

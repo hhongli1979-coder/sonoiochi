@@ -28,7 +28,7 @@
 #include "utils/hash_map.h"
 #include "frontend/parallel/step_parallel.h"
 #include "frontend/parallel/graph_util/generate_graph.h"
-#include "ops/array_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
 
 namespace mindspore {
 namespace parallel {
@@ -64,6 +64,7 @@ class PipelineTransformer {
 
   AnfNodePtr GetArgumentsByParameter(const AnfNodePtr &parameter);
   void RemoveMonadNode();
+  void BroadCastGraphStage(const FuncGraphPtr &fg);
   bool HasNoUpdateParameter();
   AnfNodePtr CreateTupleZeroTensor(const AnfNodePtr &node, size_t index);
   std::vector<AnfNodePtr> GetLoadNodeByParam(const AnfNodePtr &param) const;

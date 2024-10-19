@@ -15,17 +15,18 @@
  */
 
 #include "transform/graph_ir/op_declare/array_ops_declare.h"
+#include <cstdint>
 #include <string>
 #include <vector>
-#include "mindspore/core/ops/array_ops.h"
-#include "mindspore/core/ops/other_ops.h"
-#include "mindspore/core/ops/nn_ops.h"
-#include "mindspore/core/ops/structure_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/other_ops.h"
+#include "mindspore/ops/op_def/nn_ops.h"
+#include "mindspore/ops/op_def/structure_ops.h"
 
 namespace mindspore::transform {
 // const
 INPUT_MAP(Const) = EMPTY_INPUT_MAP;
-ATTR_MAP(Const) = {{"value", ATTR_DESC(value, AnyTraits<ValueAny>())}};
+ATTR_MAP(Const) = {{"value", ATTR_DESC_REF(value, AnyTraits<ValueAny>())}};
 OUTPUT_MAP(Const) = {{0, OUTPUT_DESC(y)}};
 
 // Constant
@@ -42,7 +43,10 @@ REG_ADPT_DESC(Debug, prim::kPrimDebug->name(), ADPT_DESC(Summary))
 // OutfeedEnqueueOpV2
 DYN_INPUT_MAP(OutfeedEnqueueOpV2) = {{2, DYN_INPUT_DESC(x)}};
 INPUT_MAP(OutfeedEnqueueOpV2) = {{1, INPUT_DESC(tensor_name)}};
-ATTR_MAP(OutfeedEnqueueOpV2) = {{"channel_name", ATTR_DESC(channel_name, AnyTraits<std::string>())}};
+ATTR_MAP(OutfeedEnqueueOpV2) = {{"channel_name", ATTR_DESC(channel_name, AnyTraits<std::string>())},
+                                {"slice_size", ATTR_DESC(slice_size, AnyTraits<int64_t>())},
+                                {"wait_time", ATTR_DESC(wait_time, AnyTraits<int>())},
+                                {"slice_sync", ATTR_DESC(slice_sync, AnyTraits<bool>())}};
 OUTPUT_MAP(OutfeedEnqueueOpV2) = EMPTY_OUTPUT_MAP;
 REG_ADPT_DESC(TensorSummary, "TensorSummary", ADPT_DESC(OutfeedEnqueueOpV2))
 REG_ADPT_DESC(ScalarSummary, "ScalarSummary", ADPT_DESC(OutfeedEnqueueOpV2))
@@ -50,6 +54,7 @@ REG_ADPT_DESC(ImageSummary, "ImageSummary", ADPT_DESC(OutfeedEnqueueOpV2))
 REG_ADPT_DESC(HistogramSummary, "HistogramSummary", ADPT_DESC(OutfeedEnqueueOpV2))
 REG_ADPT_DESC(TensorDump, kNameTensorDump, ADPT_DESC(OutfeedEnqueueOpV2))
 REG_ADPT_DESC(Print, kNamePrint, ADPT_DESC(OutfeedEnqueueOpV2))
+REG_ADPT_DESC(TensorReport, kNameTensorReport, ADPT_DESC(OutfeedEnqueueOpV2))
 
 // Data
 INPUT_MAP(Data) = EMPTY_INPUT_MAP;
@@ -350,17 +355,24 @@ CUST_ATTR_MAP(NoRepeatNGram) = {{"ngram_size", ATTR_DESC(ngram_size, AnyTraits<i
 CUST_OUTPUT_MAP(NoRepeatNGram) = {{0, OUTPUT_DESC(out)}};
 REG_ADPT_DESC(NoRepeatNGram, prim::kPrimNoRepeatNGram->name(), CUST_ADPT_DESC(NoRepeatNGram));
 
-// GenerateEodMask
-CUST_INPUT_MAP(GenerateEodMask) = {{1, INPUT_DESC(inputs_ids)}};
-CUST_ATTR_MAP(GenerateEodMask) = {{"n_pos", ATTR_DESC(n_pos, AnyTraits<int64_t>())},
-                                  {"eod_token_id", ATTR_DESC(eod_token_id, AnyTraits<int64_t>())},
-                                  {"n_step", ATTR_DESC(n_step, AnyTraits<std::vector<int64_t>>())},
-                                  {"n_error_mode", ATTR_DESC(n_error_mode, AnyTraits<std::string>())}};
-CUST_OUTPUT_MAP(GenerateEodMask) = {{0, OUTPUT_DESC(position_ids)}};
-REG_ADPT_DESC(GenerateEodMask, prim::kPrimGenerateEodMask->name(), CUST_ADPT_DESC(GenerateEodMask));
+// GenerateEodMaskV2
+CUST_INPUT_MAP(GenerateEodMaskV2) = {{1, INPUT_DESC(inputs_ids)},
+                                     {2, INPUT_DESC(ele_pos)},
+                                     {3, INPUT_DESC(cur_step)},
+                                     {4, INPUT_DESC(seed)},
+                                     {5, INPUT_DESC(offset)}};
+CUST_ATTR_MAP(GenerateEodMaskV2) = {};
+CUST_INPUT_ATTR_MAP(GenerateEodMaskV2) = {
+  {6, ATTR_DESC(start, AnyTraits<int64_t>())},          {7, ATTR_DESC(steps, AnyTraits<std::vector<int64_t>>())},
+  {8, ATTR_DESC(error_mode, AnyTraits<int64_t>())},     {9, ATTR_DESC(flip_mode, AnyTraits<int64_t>())},
+  {10, ATTR_DESC(multiply_factor, AnyTraits<float>())}, {11, ATTR_DESC(bit_pos, AnyTraits<int64_t>())},
+  {12, ATTR_DESC(flip_probability, AnyTraits<float>())}};
+CUST_OUTPUT_MAP(GenerateEodMaskV2) = {{0, OUTPUT_DESC(output_ids)}};
+REG_ADPT_DESC(GenerateEodMaskV2, prim::kPrimGenerateEodMaskV2->name(), CUST_ADPT_DESC(GenerateEodMaskV2));
 
 // TopKRouter
-CUST_INPUT_MAP(TopKRouter) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(capacity)}, {3, INPUT_DESC(expert_num)}};
+CUST_INPUT_MAP(TopKRouter) = {
+  {1, INPUT_DESC(x)}, {2, INPUT_DESC(capacity)}, {3, INPUT_DESC(expert_num)}, {4, INPUT_DESC(drop_type)}};
 CUST_ATTR_MAP(TopKRouter) = EMPTY_ATTR_MAP;
 CUST_OUTPUT_MAP(TopKRouter) = {{0, OUTPUT_DESC(dispatch_index)}, {1, OUTPUT_DESC(combine_index)}};
 REG_ADPT_DESC(TopKRouter, prim::kPrimTopKRouter->name(), CUST_ADPT_DESC(TopKRouter));

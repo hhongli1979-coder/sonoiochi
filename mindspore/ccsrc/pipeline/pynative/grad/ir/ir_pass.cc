@@ -19,9 +19,9 @@
 #include <vector>
 #include <functional>
 #include "pipeline/pynative/pynative_utils.h"
-#include "ops/sequence_ops.h"
-#include "ops/nn_ops.h"
-#include "ops/op_utils.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/nn_ops.h"
+#include "ops_utils/op_utils.h"
 #include "include/backend/optimizer/helper.h"
 #include "include/common/utils/hook.h"
 #include "runtime/pynative/op_function/pyboost_grad_functions.h"
@@ -31,6 +31,8 @@ namespace pynative {
 namespace bprop_pass {
 namespace {
 constexpr auto kTupleToMakeTuple = "tuple_to_make_tuple";
+constexpr auto kHookType = "hook_type";
+constexpr auto kParamName = "param";
 
 mindspore::HashMap<AnfNodePtr, std::vector<std::pair<size_t, AnfNodePtr>>> node_attr_value_;
 
@@ -108,7 +110,7 @@ std::optional<T> GetScalarAnfNodeValue(const AnfNodePtr &anf_node) {
     return std::nullopt;
   }
   auto value_node = anf_node->cast<ValueNodePtr>();
-  auto value_opt = mindspore::ops::GetScalarValue<T>(value_node->value());
+  auto value_opt = mindspore::GetScalarValue<T>(value_node->value());
   if (!value_opt.has_value()) {
     return std::nullopt;
   }
@@ -535,10 +537,13 @@ AnfNodePtr IrPassForward::PassBackwardHook(const ValuePtr &value, const AnfNodeP
     MS_LOG(DEBUG) << "Insert bprop cut fn " << ConvertPyObjToString(hook_fn) << " for tensor " << value->ToString()
                   << " with id " << tensor->id();
     auto bprop_cut = std::make_shared<PrimitivePy>("bprop_cut");
-    bprop_cut->AddAttr("tensor_hook", MakeValue(true));
-    bprop_cut->AddBackwardHookFn(kIndex0, hook_fn);
-    // Need input out and dout for bprop run, current just make a fake
-    AnfNodePtrList inputs{NewValueNode(bprop_cut), grad_node, NewValueNode(MakeValue("FakeOutput")), res};
+    bprop_cut->SetHookFn(hook_fn, HookType::kTensorHook);
+    (void)bprop_cut->AddAttr(kHookType, MakeValue(bprop_cut->HookTypeToString()));
+    // Just use dout for bprop run
+    AnfNodePtrList inputs{NewValueNode(bprop_cut), res};
+    if (tensor->is_parameter()) {
+      (void)bprop_cut->AddAttr(kParamName, MakeValue(tensor->param_info()->name()));
+    }
     res = ir_bprop_->ad_param()->tape_->FuncGraph::NewCNode(inputs);
     // Need update after execute
     res->set_abstract(grad_node->abstract());
@@ -547,7 +552,6 @@ AnfNodePtr IrPassForward::PassBackwardHook(const ValuePtr &value, const AnfNodeP
     ir_bprop_->ad_param()->tape_->set_flag(kFlagPyNativeBpropGraphWithBpropCut, true);
     ir_bprop_->set_bprop_graph_run_by_single_op(true);
   }
-  auto_grad_meta->ClearBackwardHooks();
   return res;
 }
 
@@ -735,7 +739,7 @@ void IrPassForward::ReverseCNodeInputs(const CNodePtr &cnode, AnfNodePtrList *cn
     if (t.second->isa<ValueNode>()) {
       auto vnode = t.second->cast<ValueNodePtr>();
       auto v = vnode->value();
-      (void)PyNativeAlgo::Common::SetValueGradInfo(v, nullptr, InputType::kConstant);
+      (void)PyNativeAlgo::Common::SetValueGradInfo(v, InputType::kConstant);
       AddCNodeInputs(cnode, cnode_inputs, t.first, PyNativeAlgo::Common::CreateValueNodeByValue(v, nullptr));
       (void)inputs_value->insert(inputs_value->begin() + SizeToLong(t.first), v);
     } else if (t.second->isa<Parameter>()) {

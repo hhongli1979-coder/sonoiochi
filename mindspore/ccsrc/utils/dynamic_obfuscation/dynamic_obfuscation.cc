@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,13 +19,13 @@
 #include <map>
 #include <memory>
 #include <random>
-#include "ops/conv_pool_op_name.h"
-#include "ops/math_op_name.h"
-#include "ops/other_ops.h"
-#include "ops/comparison_ops.h"
-#include "ops/array_ops.h"
-#include "ops/auto_generate/gen_ops_primitive.h"
-#include "ops/framework_ops.h"
+#include "mindspore/ops/op_def/conv_pool_op_name.h"
+#include "mindspore/ops/op_def/math_op_name.h"
+#include "mindspore/ops/op_def/other_ops.h"
+#include "mindspore/ops/op_def/comparison_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/common/utils/dynamic_obfuscation/registry_opaque_predicate.h"
 #include "include/common/utils/utils.h"
@@ -905,7 +905,15 @@ void DynamicObfuscator::AddSwitchNode(const FuncGraphPtr fg) {
     parent_names_.pop();
 
     mindspore::FuncGraphPtr fg_subgraph_clone = CloneSubGraph(nodes, parent_node);
+    if (fg_subgraph_clone == nullptr) {
+      MS_LOG(ERROR) << "fg_subgraph_clone is nullptr.";
+      return;
+    }
     mindspore::FuncGraphPtr fg_subgraph_fake = BuildFakeGraph(nodes, parent_node);
+    if (fg_subgraph_fake == nullptr) {
+      MS_LOG(ERROR) << "fg_subgraph_fake is nullptr.";
+      return;
+    }
 
     mgr->AddFuncGraph(fg_subgraph_clone);
     mgr->AddFuncGraph(fg_subgraph_fake);

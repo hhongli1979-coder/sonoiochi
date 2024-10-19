@@ -21,11 +21,11 @@
 #include "plugin/device/ascend/hal/profiler/ascend_profiling.h"
 #include "utils/ms_context.h"
 #include "include/common/utils/utils.h"
-#include "mindspore/core/utils/file_utils.h"
+#include "utils/file_utils.h"
 #include "google/protobuf/util/json_util.h"
 #include "nlohmann/json.hpp"
 #include "proto/profiling_parallel.pb.h"
-#include "ops/ascend_op_name.h"
+#include "mindspore/ops/op_def/ascend_op_name.h"
 #ifdef WITH_BACKEND
 #include "include/backend/distributed/ps/ps_context.h"
 #include "include/backend/distributed/ps/util.h"

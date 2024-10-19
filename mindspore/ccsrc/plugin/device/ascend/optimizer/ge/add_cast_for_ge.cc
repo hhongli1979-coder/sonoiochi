@@ -18,10 +18,10 @@
 #include <memory>
 #include <unordered_map>
 #include <unordered_set>
-#include "mindspore/core/ops/array_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
 #include "include/common/utils/anfalgo.h"
-#include "mindspore/core/ops/op_utils.h"
-#include "mindspore/core/ops/auto_generate/gen_ops_name.h"
+#include "mindspore/ops/ops_utils/op_utils.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_name.h"
 #include "include/backend/anf_runtime_algorithm.h"
 
 namespace mindspore {
@@ -39,24 +39,35 @@ struct CastInfo {
 const std::unordered_set<TypeId> int_type_with_bool = {kNumberTypeUInt8,  kNumberTypeUInt16, kNumberTypeUInt32,
                                                        kNumberTypeUInt64, kNumberTypeInt8,   kNumberTypeInt16,
                                                        kNumberTypeInt32,  kNumberTypeInt64,  kNumberTypeBool};
+const std::unordered_set<TypeId> int32_type = {kNumberTypeInt32};
 
 // prim_name | (input_vector, output_vector) vector: {{input_index/output_index, src_dtypes, dst_dtype}}
 const std::unordered_map<std::string, std::pair<std::vector<CastInfo>, std::vector<CastInfo>>> kNeedAddCastMap = {
   {ops::kNameReciprocal, {{{0, int_type_with_bool, kNumberTypeFloat32}}, {}}},
   {ops::kNameExp, {{{0, int_type_with_bool, kNumberTypeFloat32}}, {}}},
   {ops::kNameTanh, {{{0, int_type_with_bool, kNumberTypeFloat32}}, {}}},
+  {ops::kNameAtanh, {{{0, int_type_with_bool, kNumberTypeFloat32}}, {}}},
   {ops::kNameSqrt, {{{0, int_type_with_bool, kNumberTypeFloat32}}, {}}},
   {ops::kNameRsqrt, {{{0, int_type_with_bool, kNumberTypeFloat32}}, {}}},
   {ops::kNameErfinv, {{{0, int_type_with_bool, kNumberTypeFloat32}}, {}}},
-  {ops::kNameErf, {{{0, int_type_with_bool, kNumberTypeFloat32}}, {}}},
+  {ops::kNameErf, {{{0, {kNumberTypeInt64, kNumberTypeBool}, kNumberTypeFloat32}}, {}}},
+  {ops::kNameErfc, {{{0, {kNumberTypeInt64, kNumberTypeBool}, kNumberTypeFloat32}}, {}}},
+  {ops::kNameExpm1, {{{0, {kNumberTypeInt64, kNumberTypeBool}, kNumberTypeFloat32}}, {}}},
   {ops::kNameReduceAny, {{{0, {}, kNumberTypeBool}}, {}}},
   {ops::kNameReduceAll, {{{0, {}, kNumberTypeBool}}, {}}},
   {ops::kNameLogicalAnd, {{{0, {}, kNumberTypeBool}, {1, {}, kNumberTypeBool}}, {}}},
   {ops::kNameLogicalOr, {{{0, {}, kNumberTypeBool}, {1, {}, kNumberTypeBool}}, {}}},
+  {ops::kNameLogicalXor, {{{0, {}, kNumberTypeBool}, {1, {}, kNumberTypeBool}}, {}}},
   {ops::kNameLogicalNot, {{{0, {}, kNumberTypeBool}}, {}}},
+  {ops::kNameLog1p,
+   {{{0,
+      {kNumberTypeUInt8, kNumberTypeInt8, kNumberTypeInt16, kNumberTypeInt32, kNumberTypeInt64, kNumberTypeBool},
+      kNumberTypeFloat32}},
+    {}}},
   {ops::kNameDiv, {{{0, int_type_with_bool, kNumberTypeFloat32}, {1, int_type_with_bool, kNumberTypeFloat32}}, {}}},
   {ops::kNameArgMaxWithValue, {{}, {{0, {}, kNumberTypeInt32}}}},
-  {ops::kNameArgMinWithValue, {{}, {{0, {}, kNumberTypeInt32}}}}};
+  {ops::kNameArgMinWithValue, {{}, {{0, {}, kNumberTypeInt32}}}},
+  {ops::kNameIncreFlashAttention, {{{4, int32_type, kNumberTypeInt64}}, {}}}};
 
 bool NeedAddCast(const BaseRef &ref) {
   if (utils::isa<AnfNodePtr>(ref)) {
@@ -81,6 +92,7 @@ bool NodeNeedCast(const TypeId node_dtype, const std::unordered_set<TypeId> &src
 
 const CNodePtr AddCastForGeInput(const FuncGraphPtr &graph, const CNodePtr &node,
                                  const std::vector<CastInfo> &cast_info_vector) {
+  MS_EXCEPTION_IF_NULL(node);
   std::vector<AnfNodePtr> new_inputs(node->inputs());
   bool tag = False;
   for (size_t i = 0; i < cast_info_vector.size(); ++i) {
@@ -102,6 +114,7 @@ const CNodePtr AddCastForGeInput(const FuncGraphPtr &graph, const CNodePtr &node
   auto kernel_graph = graph->cast<KernelGraphPtr>();
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto new_node = kernel_graph->NewCNodeWithInfos(new_inputs, node);
+  MS_EXCEPTION_IF_NULL(new_node);
   new_node->set_scope(node->scope());
   new_node->set_fullname_with_scope(node->fullname_with_scope());
   new_node->set_abstract(node->abstract());
@@ -147,6 +160,7 @@ const CNodePtr AddCastForGeOutput(const FuncGraphPtr &graph, const CNodePtr &nod
     (void)new_outputs.emplace_back(std::move(tuple_getitem));
   }
   auto make_tuple = CreateMakeTupleNode(graph, new_outputs);
+  MS_EXCEPTION_IF_NULL(make_tuple);
   make_tuple->set_scope(node->scope());
   return make_tuple;
 }

@@ -23,10 +23,10 @@
 #include <utility>
 #include <vector>
 #include "mindapi/base/format.h"
-#include "mindspore/core/ops/framework_ops.h"
-#include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
 #include "nnacl/op_base.h"
-#include "ops/op_utils.h"
+#include "ops_utils/op_utils.h"
 #include "src/common/ops/anf_utils.h"
 #include "src/common/ops/populate/populate_register.h"
 #include "src/common/primitive_t_utils.h"
@@ -254,6 +254,7 @@ int FetchFromSequenceValue(const ValueNodePtr &value_node, DataInfo *data_info) 
 
 int SetTensorData(const tensor::TensorPtr &tensor_info, DataInfo *data_info, TypeId data_type, size_t offset,
                   bool copy_data) {
+  MS_CHECK_TRUE_RET(data_info != nullptr, RET_NULL_PTR);
   if (data_type == kObjectTypeTensorType && tensor_info->Size() >= kTensorListMinSize) {
     data_info->data_.resize(tensor_info->Size() - offset);
     if (EOK != common::huge_memcpy(data_info->data_.data(), data_info->data_.size(),

@@ -26,9 +26,12 @@ void BackwardNode::UpdateNextEdges(const ValuePtrList &inputs) {
   for (size_t i = 0; i < inputs.size(); ++i) {
     const auto &value = inputs[i];
     if (value->isa<tensor::BaseTensor>()) {
-      auto tensor = value->cast<tensor::BaseTensorPtr>();
+      const auto &tensor = value->cast<tensor::BaseTensorPtr>();
       auto auto_grad_meta_data = tensor->auto_grad_meta_data();
-      MS_EXCEPTION_IF_NULL(auto_grad_meta_data);
+      // Get scalar tensor
+      if (auto_grad_meta_data == nullptr) {
+        continue;
+      }
       auto variable = auto_grad_meta_data->variable();
       if (variable == nullptr || !variable->is_need_grad()) {
         continue;
@@ -46,10 +49,10 @@ ValuePtrList BackwardNode::PostProcess(const ValuePtrList &gradient_value) {
   ValuePtrList flatten_values = PyNativeAlgo::DataConvert::FlattenTensorSeqInValueSeq(gradient_value, false);
   gradients.reserve(flatten_values.size());
   for (const auto index : gradient_index_) {
-    if (index >= flatten_values.size()) {
+    if (MS_UNLIKELY(index >= flatten_values.size())) {
       MS_LOG(EXCEPTION) << "Inputs gradient index should smaller than flatten_values size!";
     }
-    auto gradient_tensor = flatten_values[index];
+    const auto &gradient_tensor = flatten_values[index];
     (void)gradients.emplace_back(gradient_tensor);
   }
   return gradients;
@@ -88,6 +91,7 @@ std::string FuncVariable::ToString() const {
   for (size_t i = 0; i < func_node()->next_edges().size(); ++i) {
     auto last_variable = func_node()->next_edges()[i].variable;
     auto index = func_node()->next_edges()[i].input_index;
+    MS_EXCEPTION_IF_NULL(last_variable->func_node());
     buf << "Last edge: " << i << ", variable name: " << last_variable->func_node()->name()
         << ", output index: " << index << "\n";
   }
@@ -96,8 +100,12 @@ std::string FuncVariable::ToString() const {
 
 std::string IrVariable::ToString() const {
   std::ostringstream buf;
-  buf << "Variable id: " << PyNativeAlgo::Common::GetIdByValue(out_value()) << ", is_need_grad: " << is_need_grad()
-      << ", is_need_propagate: " << is_need_propagate() << ", is_leaf: " << is_leaf();
+  buf << "Variable id: " << PyNativeAlgo::Common::GetIdByValue(out_value());
+  if (auto tensor = out_value()->cast<tensor::BaseTensorPtr>(); tensor != nullptr && tensor->is_parameter()) {
+    buf << ", parameter name: " + tensor->param_info()->name();
+  }
+  buf << ", is_need_grad: " << is_need_grad() << ", is_need_propagate: " << is_need_propagate()
+      << ", is_leaf: " << is_leaf();
   for (size_t i = 0; i < ir_function_node()->next_edges().size(); ++i) {
     auto last_variable = ir_function_node()->next_edges()[i].first;
     auto din = ir_function_node()->next_edges()[i].second;
@@ -119,7 +127,8 @@ AnfNodePtr IrVariable::RealDout() {
   // For input, if it is a sparsetensor, we need return a sparsetensor.
   if (out_value()->isa<tensor::BaseTensor>() || dout_abs->isa<abstract::AbstractSparseTensor>()) {
     return accumulate_dout;
-  } else if (out_value()->isa<tensor::MetaSparseTensor>()) {
+  }
+  if (out_value()->isa<tensor::MetaSparseTensor>()) {
     return PyNativeAlgo::AutoGrad::BuildSparseTensorNode(ir_function_node()->tape(), out_value(), accumulate_dout);
   }
   return accumulate_dout;

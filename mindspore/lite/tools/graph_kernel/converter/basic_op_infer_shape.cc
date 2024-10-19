@@ -23,8 +23,8 @@
 #include <string>
 #include <unordered_map>
 
-#include "mindspore/core/ops/sequence_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "backend/common/graph_kernel/core/graph_kernel_callback.h"
 #include "utils/anf_utils.h"
 #include "src/common/ops/anf_utils.h"
@@ -32,6 +32,7 @@
 #include "src/common/ops/populate/populate_register.h"
 #include "tools/optimizer/graph/lite_tensor_extractor.h"
 #include "src/litert/infer_manager.h"
+#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore::graphkernel {
 namespace {

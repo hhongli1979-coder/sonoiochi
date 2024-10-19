@@ -23,10 +23,10 @@
 #include <algorithm>
 #include <utility>
 #include <string>
-#include "ops/conv_pool_op_name.h"
-#include "ops/nn_op_name.h"
-#include "ops/framework_op_name.h"
-#include "ops/sequence_ops.h"
+#include "mindspore/ops/op_def/conv_pool_op_name.h"
+#include "mindspore/ops/op_def/nn_op_name.h"
+#include "mindspore/ops/op_def/framework_op_name.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
 #include "utils/hash_map.h"
 #include "utils/ms_context.h"
 #include "utils/trace_base.h"
@@ -52,8 +52,8 @@ bool WeightCheck(const AnfNodePtr &node) {
 
     for (auto index : iter->second) {
       if (index >= real_inputs.size()) {
-        MS_LOG(EXCEPTION) << "index out of range. node: " << node->DebugString() << ", index: " << index
-                          << real_inputs.size() << trace::DumpSourceLines(node);
+        MS_LOG_WITH_NODE(EXCEPTION, node) << "index out of range. node: " << node->DebugString() << ", index: " << index
+                                          << real_inputs.size() << trace::DumpSourceLines(node);
       }
 
       if (real_inputs[index].first->isa<Parameter>() &&
@@ -281,14 +281,18 @@ Subgraph GraphPartitioner::CreateNewGraph(const AnfNodePtrList &segment) {
     if (inputs[i]->isa<Parameter>()) {
       ParameterPtr src = inputs[i]->cast<ParameterPtr>();
       dst->set_name(src->name());
-      dst->debug_info()->set_name(src->name());
+      if (dst->debug_info() != nullptr) {
+        dst->debug_info()->set_name(src->name());
+      }
 
       if (common::AnfAlgo::IsParameterWeight(src)) {
         dst->set_default_param(src->default_param());
       }
     } else {
       dst->set_name(inputs[i]->fullname_with_scope());
-      dst->debug_info()->set_name(inputs[i]->fullname_with_scope());
+      if (dst->debug_info() != nullptr) {
+        dst->debug_info()->set_name(inputs[i]->fullname_with_scope());
+      }
     }
   }
 

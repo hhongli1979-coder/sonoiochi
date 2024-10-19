@@ -8,7 +8,9 @@ file(MAKE_DIRECTORY ${CMAKE_SOURCE_DIR}/output)
 
 # cpack variables
 string(TOLOWER linux_${CMAKE_HOST_SYSTEM_PROCESSOR} PLATFORM_NAME)
-if(PYTHON_VERSION MATCHES "3.10")
+if(PYTHON_VERSION MATCHES "3.11")
+    set(CPACK_PACKAGE_FILE_NAME mindspore.py311)
+elseif(PYTHON_VERSION MATCHES "3.10")
     set(CPACK_PACKAGE_FILE_NAME mindspore.py310)
 elseif(PYTHON_VERSION MATCHES "3.9")
     set(CPACK_PACKAGE_FILE_NAME mindspore.py39)
@@ -17,7 +19,7 @@ elseif(PYTHON_VERSION MATCHES "3.8")
 elseif(PYTHON_VERSION MATCHES "3.7")
     set(CPACK_PACKAGE_FILE_NAME mindspore.py37)
 else()
-    message("Could not find Python versions 3.7 - 3.10")
+    message("Could not find Python versions 3.7 - 3.11")
     return()
 endif()
 
@@ -59,12 +61,23 @@ if(ENABLE_D)
         )
         if(DEFINED ENV{MS_INTERNAL_KERNEL_HOME})
             install(
+                    TARGETS mindspore_internal_kernels LIBRARY
+                    DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
+                    COMPONENT mindspore
+                    NAMELINK_SKIP
+            )
+            install(
                     TARGETS lowlatency_collective
                     DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
                     COMPONENT mindspore
             )
         endif()
     endif()
+    install(
+        TARGETS ms_atb_boost
+        DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
+        COMPONENT mindspore
+    )
     install(
             TARGETS hccl_plugin
             DESTINATION ${INSTALL_PLUGIN_DIR}/ascend

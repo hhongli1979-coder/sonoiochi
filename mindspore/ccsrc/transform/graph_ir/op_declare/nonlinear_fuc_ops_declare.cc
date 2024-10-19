@@ -16,11 +16,11 @@
 
 #include "transform/graph_ir/op_declare/nonlinear_fuc_ops_declare.h"
 
-#include "ops/ascend_op_name.h"
-#include "ops/lite_ops.h"
-#include "ops/math_ops.h"
-#include "ops/nn_ops.h"
-#include "ops/nn_optimizer_ops.h"
+#include "mindspore/ops/op_def/ascend_op_name.h"
+#include "mindspore/ops/op_def/lite_ops.h"
+#include "mindspore/ops/op_def/math_ops.h"
+#include "mindspore/ops/op_def/nn_ops.h"
+#include "mindspore/ops/op_def/nn_optimizer_ops.h"
 
 namespace mindspore::transform {
 // Relu
@@ -241,13 +241,15 @@ REG_ADPT_DESC(HardShrinkGrad, kHardShrinkGradOpName, ADPT_DESC(HardShrinkGrad))
 
 // SoftShrink
 INPUT_MAP(SoftShrink) = {{1, INPUT_DESC(input_x)}};
-ATTR_MAP(SoftShrink) = {{"lambd", ATTR_DESC(lambd, AnyTraits<float>())}};
+ATTR_MAP(SoftShrink) = EMPTY_ATTR_MAP;
+INPUT_ATTR_MAP(SoftShrink) = {{2, ATTR_DESC(lambd, AnyTraits<float>())}};
 OUTPUT_MAP(SoftShrink) = {{0, OUTPUT_DESC(output_y)}};
 REG_ADPT_DESC(SoftShrink, prim::kPrimSoftShrink->name(), ADPT_DESC(SoftShrink))
 
 // SoftShrinkGrad
 INPUT_MAP(SoftShrinkGrad) = {{1, INPUT_DESC(input_grad)}, {2, INPUT_DESC(input_x)}};
-ATTR_MAP(SoftShrinkGrad) = {{"lambd", ATTR_DESC(lambd, AnyTraits<float>())}};
+ATTR_MAP(SoftShrinkGrad) = EMPTY_ATTR_MAP;
+INPUT_ATTR_MAP(SoftShrinkGrad) = {{3, ATTR_DESC(lambd, AnyTraits<float>())}};
 OUTPUT_MAP(SoftShrinkGrad) = {{0, OUTPUT_DESC(output_y)}};
 REG_ADPT_DESC(SoftShrinkGrad, prim::kPrimSoftShrinkGrad->name(), ADPT_DESC(SoftShrinkGrad))
 

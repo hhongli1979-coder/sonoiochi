@@ -37,7 +37,7 @@
 #include "pipeline/jit/ps/base.h"
 #include "frontend/parallel/strategy.h"
 #include "include/common/visible.h"
-#include "mindrt/include/fork_utils.h"
+#include "include/fork_utils.h"
 
 namespace mindspore {
 // namespace to support pipeline structures definition
@@ -84,7 +84,8 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
   const std::string &phase() const { return phase_; }
   void SaveCompiledGraph(const std::string &phase);
   void ConvertArgs(const py::tuple &args, const py::dict &kwargs, bool is_auto_parallel,
-                   abstract::AbstractBasePtrList *args_abs, std::vector<ValuePtr> *arguments);
+                   abstract::AbstractBasePtrList *args_abs, std::vector<ValuePtr> *arguments,
+                   bool interpret_self = false);
   void ConvertSymbolicShape(const py::tuple &args, AbstractBasePtrList *args_abs);
   void ProcessVmArg(const py::tuple &args, const std::string &phase, VectorRef *const arg_list);
   ResourcePtr GetResource(const std::string &phase);
@@ -99,6 +100,7 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
 #ifndef ENABLE_SECURITY
   py::bytes GetOptimizeGraphProto(const std::string &phase);
 #endif
+
   void SetJitConfig(const py::dict &jit_config);
   compile::VmEvalFuncPtr GetVmEvalFunc(const std::string &phase);
   bool HasCompiled(const std::string &phase) const;
@@ -134,6 +136,10 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
     compile_cache_dep_files_ = compile_cache_dep_files;
   }
   void set_weights_values(const py::dict &weights) { weights_ = weights; }
+  void SetOptimizeConfig(const py::list &optimize_cfg);
+  std::string GetOptimizeConfig();
+  void SetConfigPasses(const py::list &passes);
+  py::list GetRunningPasses();
 #ifdef ENABLE_DEBUGGER
   void TerminateDebugger();
 #endif

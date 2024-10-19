@@ -23,7 +23,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
-#include "mindspore/core/ir/anf.h"
+#include "ir/anf.h"
 #include "hccl/hccl_types.h"
 #include "include/common/utils/parallel_context.h"
 #include "kernel/kernel.h"
@@ -89,7 +89,7 @@ class HcclAdapter {
                       const aclrtStream stream, HcclComm comm) const;
   HcclResult HcclRecv(void *recv_buf, uint64_t count, HcclDataType dataType, uint32_t srcRank, const aclrtStream stream,
                       HcclComm comm) const;
-  HcclResult HcclAllToAllv(void *send_buf, void *recv_buf, hccl::HcclAllToAllVParams params, HcclDataType dataType,
+  HcclResult HcclAlltoAllV(void *send_buf, void *recv_buf, hccl::HcclAllToAllVParams params, HcclDataType dataType,
                            const aclrtStream stream, HcclComm comm) const;
   HcclResult HcclAllToAll(void *send_buf, void *recv_buf, hccl::HcclAllToAllParams params, HcclDataType dataType,
                           const aclrtStream stream, HcclComm comm) const;
@@ -99,7 +99,9 @@ class HcclAdapter {
 
   // for enqueue op
   HcclResult HcclExecEnqueueOp(const ::HcomOperation &op_info, const HExecCallBack &callback) const;
-  HcclResult HcclExecAllToAllv(const ::HcomAllToAllVParams &params, const HExecCallBack &callback) const;
+  HcclResult HcclExecAlltoAllV(const ::HcomAllToAllVParams &params, const HExecCallBack &callback) const;
+
+  HcclResult HcclCommResume(HcclComm comm) const;
 
   // Return whether using CM to initialize HCCL.
   bool UseHcclCM() const;
@@ -152,6 +154,7 @@ class HcclAdapter {
   HcclAlltoAllVFunObj launch_hccl_all_to_allv_ = nullptr;
   HcclAlltoAllFunObj launch_hccl_all_to_all_ = nullptr;
   HcclBatchSendRecvFunObj launch_hccl_batch_isend_irecv_ = nullptr;
+  HcclCommResumeFunObj launch_hccl_comm_resume_ = nullptr;
 
   HcomCreateGroupFunObj hccl_create_group_ = nullptr;
   HcomDestroyGroupFunObj hccl_destroy_group_ = nullptr;

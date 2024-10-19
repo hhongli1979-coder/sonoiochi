@@ -24,9 +24,9 @@
 #include <vector>
 #include <utility>
 
-#include "mindspore/core/ops/structure_ops.h"
-#include "mindspore/core/ops/sequence_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/ops/op_def/structure_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "include/common/fallback.h"
 #include "include/common/utils/python_adapter.h"
 #include "include/common/utils/convert_utils_py.h"
@@ -313,6 +313,9 @@ AnfNodePtr ConvertMsClassObjectToPyExecute(const FuncGraphPtr &fg, const ValuePt
 }
 
 TypePtr GetJitAnnotationTypeFromComment(const AnfNodePtr &node, const FormatedVariableTypeFunc &format_type_func) {
+  if (node->debug_info() == nullptr) {
+    return nullptr;
+  }
   const auto &debug_info = trace::GetSourceCodeDebugInfo(node->debug_info());
   const auto &location = debug_info->location();
   if (location == nullptr) {
@@ -353,6 +356,9 @@ TypePtr GetJitAnnotationTypeFromComment(const AnfNodePtr &node, const FormatedVa
 
 bool GetJitAnnotationSideEffectFromComment(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
+  if (node->debug_info() == nullptr) {
+    return false;
+  }
   const auto &debug_info = trace::GetSourceCodeDebugInfo(node->debug_info());
   const auto &location = debug_info->location();
   if (location == nullptr) {
@@ -473,21 +479,35 @@ py::object GeneratePyObj(const abstract::AbstractBasePtr &abs) {
   MS_EXCEPTION_IF_NULL(abs);
   if (abs->isa<abstract::AbstractList>()) {
     auto abs_list = abs->cast<abstract::AbstractListPtr>();
+    if (abs_list->dynamic_len()) {
+      return py::object();
+    }
     if (HasObjInExtraInfoHolder(abs_list)) {
       return GetObjFromExtraInfoHolder(abs_list);
     }
     py::list ret = py::list(abs_list->size());
     const auto &elements = abs_list->elements();
     for (size_t i = 0; i < elements.size(); ++i) {
-      ret[i] = GeneratePyObj(elements[i]);
+      auto element = GeneratePyObj(elements[i]);
+      if (element.ptr() == nullptr) {
+        return py::object();
+      }
+      ret[i] = element;
     }
     return ret;
   } else if (abs->isa<abstract::AbstractTuple>()) {
     auto abs_tuple = abs->cast<abstract::AbstractTuplePtr>();
+    if (abs_tuple->dynamic_len()) {
+      return py::object();
+    }
     py::tuple ret = py::tuple(abs_tuple->size());
     const auto &elements = abs_tuple->elements();
     for (size_t i = 0; i < elements.size(); ++i) {
-      ret[i] = GeneratePyObj(elements[i]);
+      auto element = GeneratePyObj(elements[i]);
+      if (element.ptr() == nullptr) {
+        return py::object();
+      }
+      ret[i] = element;
     }
     return ret;
   } else if (abs->isa<abstract::AbstractDictionary>()) {
@@ -496,9 +516,16 @@ py::object GeneratePyObj(const abstract::AbstractBasePtr &abs) {
     const auto &key_value_pairs = abs_dict->elements();
     for (size_t i = 0; i < key_value_pairs.size(); ++i) {
       py::object key = GeneratePyObj(key_value_pairs[i].first);
+      if (key.ptr() == nullptr) {
+        return py::object();
+      }
       // The key should be unique.
       key = py::isinstance<py::none>(key) ? py::str(std::to_string(i)) : key;
-      ret[key] = GeneratePyObj(key_value_pairs[i].second);
+      auto element = GeneratePyObj(key_value_pairs[i].second);
+      if (element.ptr() == nullptr) {
+        return py::object();
+      }
+      ret[key] = element;
     }
     return ret;
   }
@@ -848,6 +875,7 @@ py::object GetPyObjForFuncGraphAbstractClosure(const AbstractBasePtr &abs) {
 AnfNodePtr GeneratePyInterpretNodeFromMetaFuncGraph(const FuncGraphPtr &func_graph, const AnfNodePtrList &node_inputs,
                                                     const py::object &meta_obj, const TypePtrList &types,
                                                     const std::string &name) {
+  MS_EXCEPTION_IF_NULL(func_graph);
   std::vector<AnfNodePtr> key_value_names_list{NewValueNode(prim::kPrimMakeTuple)};
   std::vector<AnfNodePtr> key_value_list{NewValueNode(prim::kPrimMakeTuple)};
   AnfNodePtr call_node = GeneratePyExecuteNodeForCallObj(func_graph, meta_obj, node_inputs[0], name);

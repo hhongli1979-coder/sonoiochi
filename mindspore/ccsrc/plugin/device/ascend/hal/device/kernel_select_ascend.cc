@@ -1,5 +1,5 @@
 /**
- * Copyright 2023 Huawei Technologies Co., Ltd
+ * Copyright 2023-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,15 +20,15 @@
 #include <unordered_map>
 #include <memory>
 #include <set>
-#include "mindspore/core/ops/array_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
 #include "plugin/device/ascend/kernel/hccl/hccl_kernel_metadata.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 
 #ifndef ENABLE_SECURITY
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "include/backend/optimizer/helper.h"
-#include "mindspore/core/ops/framework_ops.h"
-#include "plugin/device/ascend/kernel/opapi/aclnn_kernel_build.h"
+#include "mindspore/ops/op_def/framework_ops.h"
+#include "kernel/ascend/opapi/aclnn_kernel_build.h"
 #include "plugin/device/ascend/kernel/acl/acl_kernel_build.h"
 #include "plugin/device/ascend/kernel/host/host_kernel_build.h"
 #include "plugin/device/ascend/kernel/host/host_kernel_metadata.h"
@@ -45,6 +45,7 @@
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "plugin/device/cpu/hal/device/kernel_select_cpu.h"
 #include "utils/anf_utils.h"
+#include "kernel/ascend/opapi/aclnn/custom_aclnn_utils.h"
 #endif
 
 namespace mindspore {
@@ -58,6 +59,7 @@ constexpr size_t kAclOpSelect = 1;
 constexpr size_t kHcclOpSelect = 2;
 constexpr size_t kHostOpSelect = 3;
 constexpr size_t kInternalOpSelect = 4;
+constexpr size_t kGeOpSelect = 5;
 
 std::string KernelSelectDebugString(const kernel::KernelBuildInfo *build_info,
                                     const std::vector<std::shared_ptr<kernel::KernelBuildInfo>> &kernel_info_list) {
@@ -68,6 +70,7 @@ std::string KernelSelectDebugString(const kernel::KernelBuildInfo *build_info,
   output_buffer << build_info->ToString() << std::endl;
   output_buffer << "candidate build info list: " << std::endl;
   for (const auto &info : kernel_info_list) {
+    MS_EXCEPTION_IF_NULL(info);
     output_buffer << info->ToString() << std::endl;
   }
   return output_buffer.str();
@@ -206,6 +209,7 @@ void SetTensorDeviceInfo(const CNodePtr &kernel_node) {
 
 std::string TryBackoffCpu(const KernelGraphPtr &graph, const CNodePtr &node,
                           const std::pair<std::string, ExceptionType> &failure_info) {
+  MS_EXCEPTION_IF_NULL(graph);
   // The Pynative_mode and task_sink does not support the backoff ability.
   if (!AnfAlgo::IsNodeSupportKernelSelectBackoff(node, graph)) {
     return failure_info.first;
@@ -369,7 +373,15 @@ bool ReadAclnnEnableEnv(const std::string &op_name) {
     }
   }
 
-  static std::set<std::string> kAscendcKernelList = {"AllFinite"};
+  static std::set<std::string> kAscendcKernelList = {"AllFinite", "AllGatherMatmul", "MatmulReduceScatter",
+                                                     "QuantBatchMatmulAllReduce"};
+  //  In the current kbk, MatMulAllReduce can also be implemented using LCCL operator.
+  bool enable_lccl = device::ascend::EnableLccl();
+  if (!enable_lccl) {
+    kAscendcKernelList = {"AllFinite", "AllGatherMatmul", "MatMulAllReduce", "MatmulReduceScatter",
+                          "QuantBatchMatmulAllReduce"};
+  }
+
   if (kAscendcKernelList.count(op_name) != 0) {
     return true;
   }
@@ -392,6 +404,7 @@ bool IsDynamicTuple(const CNodePtr &kernel, bool is_acl, size_t output_num) {
 
 bool IsEmptyTupleInput(const CNodePtr &kernel, const size_t i, const TypeId cur_type_id) {
   auto input_node = common::AnfAlgo::GetPrevNodeOutput(kernel, i).first;
+  MS_EXCEPTION_IF_NULL(input_node);
   if (input_node->isa<ValueNode>()) {
     auto value_node = input_node->cast<ValueNodePtr>();
     if (cur_type_id == kTypeUnknown && value_node->value() != nullptr && value_node->value()->isa<ValueTuple>() &&
@@ -446,8 +459,8 @@ void GenerateKernelBuildInfo(const CNodePtr &kernel, const KernelType &kernel_ty
       MS_LOG(INFO) << "Node " << kernel->fullname_with_scope() << " output is real tuple";
       output_object_type = cnode_output_object_type;
       output_num = 1;
-      auto output_format = output_formats[kFirstItem];
-      auto output_reshape_type = output_reshape_types[kFirstItem];
+      auto output_format = output_formats.at(kFirstItem);
+      auto output_reshape_type = output_reshape_types.at(kFirstItem);
       output_formats.clear();
       output_reshape_types.clear();
       output_formats.emplace_back(output_format);
@@ -595,6 +608,15 @@ std::tuple<bool, std::string, ExceptionType> SelectKernelInfoWithMsg(const Kerne
   std::tuple<bool, std::string, ExceptionType> result = std::make_tuple(true, "", NoExceptionType);
   std::string op_name = common::AnfAlgo::GetCNodeName(node);
 
+  if (common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimGEGraphOp)) {
+    GenerateKernelBuildInfo(node, KernelType::GE_KERNEL);
+    if (op_selected_type[kGeOpSelect].count(op_name) == 0) {
+      (void)op_selected_type[kGeOpSelect].insert(op_name);
+      MS_LOG(INFO) << op_name << " select GE kernel.";
+    }
+    return result;
+  }
+
   if (IsEnableInternalNode(node)) {
     GenerateKernelBuildInfo(node, KernelType::INTERNAL_KERNEL);
     if (op_selected_type[kInternalOpSelect].count(op_name) == 0) {
@@ -623,8 +645,10 @@ std::tuple<bool, std::string, ExceptionType> SelectKernelInfoWithMsg(const Kerne
   }
 
   // for backend inline
-  if (IsOneOfPrimitiveCNode(node, {prim::kPrimCallInline, prim::kPrimSwitch, prim::kPrimPartialInline,
-                                   prim::kPrimConditionSwitch, prim::kPrimConditionGather, prim::kPrimReshapeExt})) {
+  if (IsOneOfPrimitiveCNode(
+        node, {prim::kPrimCallInline, prim::kPrimSwitch, prim::kPrimPartialInline, prim::kPrimConditionSwitch,
+               prim::kPrimConditionGather, prim::kPrimReshapeExt, prim::kPrimMoveTo, prim::kPrimMoveAssign,
+               prim::kPrimStreamSend, prim::kPrimStreamRecv})) {
     GenerateKernelBuildInfo(node, KernelType::RT_KERNEL);
     return result;
   }
@@ -680,6 +704,7 @@ bool IsEnableAclnn(const KernelGraphPtr &kernel_graph, const AnfNodePtr &node) {
   if (IsPrimitiveCNode(node, prim::kPrimCustom)) {
     auto primitive = GetCNodePrimitive(node);
     auto op_type = GetValue<std::string>(primitive->GetAttr("reg_op_name"));
+    op_type = kernel::AddPrefixForCustomNode(op_type, primitive->GetAttr("custom_aclop") != nullptr);
     auto op_api_func = transform::GetOpApiFunc(op_type.c_str());
     if (op_api_func != nullptr) {
       MS_LOG(INFO) << "Kernel of custom op " << node->fullname_with_scope() << "is selected AclNN.";
@@ -714,6 +739,10 @@ bool IsEnableAclnn(const KernelGraphPtr &kernel_graph, const AnfNodePtr &node) {
     kIsEnableAclnnMap.insert({op_name, true});
     return true;
   }
+  if (kernel::IsAclnnViewOp(op_name)) {
+    kIsEnableAclnnMap.insert({op_name, true});
+    return true;
+  }
 
   bool ret = ReadAclnnEnableEnv(op_name);
   kIsEnableAclnnMap.insert({op_name, ret});
@@ -734,6 +763,13 @@ bool IsEnableInternalNode(const AnfNodePtr &node) {
     enable_internal = true;
   }
 
+  if (op_name == "QuantBatchMatmul") {
+    auto cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    if (!IsValueNode<None>(cnode->input(kIndex6))) {
+      enable_internal = false;
+    }
+  }
   std::string disable_name_list = common::GetEnv("MS_DISABLE_INTERNAL_KERNELS_LIST");
   std::vector<std::string> op_name_vec = SplitString(disable_name_list, ',');
   if (std::any_of(op_name_vec.begin(), op_name_vec.end(),

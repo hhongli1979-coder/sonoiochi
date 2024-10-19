@@ -65,7 +65,8 @@ class TensorRedistribution {
 
   const AnfNodePtr original_reshape_shape() { return this->original_reshape_shape_; }
   bool is_dynamic_shape() { return this->is_dynamic_shape_; }
-  Status Init(const TensorLayout &from, const TensorLayout &to, const RankList &dev_list);
+  Status Init(const TensorLayout &from, const TensorLayout &to, const RankList &dev_list,
+              bool is_multi_dynamic_axis_reshape = false);
   RedistributionOpListPtr InferTensorRedistributionOperatorList(bool is_cost_model = false);
   std::vector<RedistributionOpListPtr> InferTensorRedistributionOperatorVirtualGraphs();
   RedistributionOpListPtr InferTensorRedistributionOperatorListForMultiDynamicReshape(bool is_cost_model = false);
@@ -78,7 +79,7 @@ class TensorRedistribution {
   double forward_comm_cost() const { return forward_comm_cost_; }
   double backward_comm_cost() const { return backward_comm_cost_; }
   double memory_cost() const { return memory_cost_; }
-  Shape input_shape() const { return from_origin_.slice_shape().array(); }
+  Shape input_shape() const { return from_origin_.base_slice_shape().array(); }
   Status ResetLayoutTransfer() { return this->RollbackToDynamicShape(); }
   Status RollbackToDynamicShape();
   TensorLayout from_origin_layout() const { return this->from_origin_; }
@@ -87,11 +88,13 @@ class TensorRedistribution {
   TensorLayout from_origin_no_assembled() const { return this->from_origin_no_assembled_; }
   TensorLayout to_origin_no_assembled() const { return this->to_origin_no_assembled_; }
   bool IsAssembledStaticShape() const { return this->is_assembled_static_shape_; }
+  bool IsMultiDynamicAxisReshape() const { return this->is_multi_dynamic_axis_reshape_; }
   RedistributionLayoutTransfer layout_transfer() const { return this->layout_transfer_; }
   AssembledDynamicDimsMapping GetDynamicDimsMapping() const { return this->dynamic_dim_mapping_; }
   void CreateAssembledDynamicMapping(const CNodePtr &cur_cnode, const AnfNodePtr &pre_cnode,
                                      const FuncGraphPtr &func_graph, int64_t redistribution_index);
   void SetVirtualRank(const int64_t virtual_rank) { virtual_rank_ = virtual_rank; }
+  std::vector<int64_t> GetVirtualRankList() { return virtual_rank_list_; }
 
  private:
   Status CalculateToTensorShapeUsingEnumeration(const Shape &from_tsr_shape, Shape *to_tsr_shape, const Array &factors);
@@ -101,7 +104,6 @@ class TensorRedistribution {
                                   const Array &to_factors);
   Status AssembleStaticTensorShape(const TensorLayout &from_in, const TensorLayout &to_in,
                                    TensorLayout *new_from_layout, TensorLayout *new_to_layout);
-  void UnifyAssembledMapping();
   void UnifyAssembledMappingWithSqueezedFromShape();
   void UnifyAssembledMappingWithSameSize(const std::set<int64_t> &index_mapping);
   void UnifyAssembledMappingWithDiffSize(const std::set<int64_t> &index_mapping);
@@ -145,6 +147,7 @@ class TensorRedistribution {
   bool keep_reshape_;
   bool expand_able_ = true;
   bool is_assembled_static_shape_ = false;
+  bool is_multi_dynamic_axis_reshape_ = false;
   bool is_dynamic_shape_ = false;
   ReplacementMemo from_dims_replace_memo_;
   ReplacementMemo to_dims_replace_memo_;

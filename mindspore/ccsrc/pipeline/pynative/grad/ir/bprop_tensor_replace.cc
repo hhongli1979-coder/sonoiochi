@@ -59,12 +59,9 @@ void SaveForwardTensorForReplace(const ValueNodePtr &value_node, const TensorIdW
   if (value->isa<tensor::Tensor>()) {
     SaveForwardTensorForReplace(value, id_with_op_info, need_save_tensor_info, op_info_with_tensor_object);
   } else if (value->isa<tensor::BaseTensor>()) {
-    auto tensor = value->cast<tensor::BaseTensorPtr>();
-    auto real_tensor = std::make_shared<tensor::Tensor>(*tensor);
-    if (tensor->device_address() != nullptr) {
-      value_node->set_value(real_tensor);
-    }
-    SaveForwardTensorForReplace(real_tensor, id_with_op_info, need_save_tensor_info, op_info_with_tensor_object);
+    PyNativeAlgo::DataConvert::TransformValueNodeBaseTensorToTensor(value_node);
+    SaveForwardTensorForReplace(value_node->value(), id_with_op_info, need_save_tensor_info,
+                                op_info_with_tensor_object);
   } else {
     SaveForwardTensorForReplace(value, id_with_op_info, need_save_tensor_info, op_info_with_tensor_object);
   }
@@ -82,7 +79,7 @@ tensor::BaseTensorPtr GetTensorFromOutValue(size_t index, const ValuePtr &v) {
   const auto &v_seq = v->cast<ValueSequencePtr>();
   MS_EXCEPTION_IF_NULL(v_seq);
   if (v_seq->size() < index) {
-    MS_LOG(EXCEPTION) << "Get wrong index " << index << " with multi output size " << v_seq->size();
+    MS_LOG(EXCEPTION) << "Get wrong index " << index << ", which is bigger than multi output size " << v_seq->size();
   }
   return v_seq->value()[index - kIndex1]->cast<tensor::BaseTensorPtr>();
 }
@@ -168,11 +165,8 @@ void SetIdWithOpInfo(const ValuePtr &v, const std::string &op_info, size_t out_i
 
 void UpdateForwardOutputTensorInfo(const std::string &op_info, const ValuePtr &v,
                                    const TensorReplaceInfo &replace_info) {
-  const auto it = replace_info.op_info_with_tensor_object.find(op_info);
-  if (it == replace_info.op_info_with_tensor_object.end()) {
-    return;
-  }
-  for (const auto &elem : it->second) {
+  const auto &v_vec = replace_info.op_info_with_tensor_object.at(op_info);
+  for (const auto &elem : v_vec) {
     const auto &new_tensor = GetTensorFromOutValue(elem.first, v);
     UpdatePreTensorInfo(new_tensor, elem.second);
   }
@@ -192,15 +186,16 @@ void UpdatePipelineTopCellFowardTensor(const TensorReplaceInfo &ir_replace_info,
   }
 }
 
-void StoreForwardOutputWithOpInfo(const OpInfoWithTensorObject &op_info_with_tensor_object, const std::string &op_info,
+bool StoreForwardOutputWithOpInfo(const OpInfoWithTensorObject &op_info_with_tensor_object, const std::string &op_info,
                                   const ValuePtr &v, TensorReplaceInfo *replace_info) {
   // Use first ir top cell do opinfo replace
   const auto it = op_info_with_tensor_object.find(op_info);
   if (it == op_info_with_tensor_object.end()) {
     MS_LOG(DEBUG) << "Can not find op info " << op_info << " in ir top cell, no need do replace";
-    return;
+    return false;
   }
   replace_info->op_info_with_forward_output[op_info] = v;
+  return true;
 }
 
 void SaveForwardOutputTensorInfo(const FuncGraphPtr &func_graph, bool need_save_tensor_info,

@@ -18,9 +18,9 @@
 #include <functional>
 #include <map>
 #include "runtime/graph_scheduler/control_node_parser.h"
-#include "mindspore/core/ops/sparse_tensor_ops.h"
-#include "mindspore/core/ops/sequence_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/ops/op_def/sparse_tensor_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "runtime/graph_scheduler/actor/actor_common.h"
 #include "runtime/device/device_address_utils.h"
 #include "include/common/utils/convert_utils.h"
@@ -29,6 +29,7 @@
 #include "ir/tensor.h"
 #include "abstract/abstract_function.h"
 #include "include/common/debug/anf_ir_dump.h"
+#include "kernel/framework_utils.h"
 
 namespace mindspore {
 namespace runtime {
@@ -1030,7 +1031,9 @@ void ControlNodeParser::Parse(const std::vector<AnfNodePtr> &control_nodes, cons
   root_func_graph_ = root_graph;
 
   root_graph_parameters_ = root_graph->parameters();
-
+  for (const auto &parameter : root_graph_parameters_) {
+    MS_LOG(DEBUG) << "Root graph parameter:" << (parameter == nullptr ? "null" : parameter->DebugString());
+  }
   func_graph_to_kernel_graph_groups_ = func_graph_to_kernel_graphs;
   for (const auto &func_graph_to_kernel_graph_groups : func_graph_to_kernel_graph_groups_) {
     for (const auto &kernel_graph_group : func_graph_to_kernel_graph_groups.second) {
@@ -1111,6 +1114,32 @@ void GetArgumentIndexForDynamicLenParameter(const abstract::AbstractBasePtr &arg
     GetArgumentIndexForDynamicLenParameter(arg_seq_abs->elements()[i], start_index, para_seq_abs->elements()[i],
                                            indexes);
     start_index += common::AnfAlgo::GetOutputNumByAbstract(arg_seq_abs->elements()[i]);
+  }
+}
+
+void PrintGraphGroupInfo(const std::set<KernelGraphGroupInfoPtr> &kernel_graph_group_infos) {
+  for (const auto &group : kernel_graph_group_infos) {
+    MS_EXCEPTION_IF_NULL(group);
+    for (const auto &graph : group->graphs_) {
+      MS_EXCEPTION_IF_NULL(graph);
+      MS_LOG(WARNING) << "Group:" << group->group_name_ << " graph:" << graph->ToString() << " level:" << group->level_;
+      for (const auto &input : group->front_input_nodes_) {
+        MS_EXCEPTION_IF_NULL(input.first.first);
+        MS_LOG(WARNING) << "Input node:" << input.first.first->DebugString()
+                        << " full name:" << input.first.first->fullname_with_scope()
+                        << " node ptr:" << input.first.first << " index:" << input.first.second;
+      }
+      for (const auto &output : group->front_output_nodes_) {
+        MS_EXCEPTION_IF_NULL(output.first.first);
+        MS_EXCEPTION_IF_NULL(output.second.first.first);
+        MS_LOG(WARNING) << "Output front node:" << output.first.first->DebugString()
+                        << " full name:" << output.first.first->fullname_with_scope()
+                        << " node ptr:" << output.first.first << " index:" << output.first.second
+                        << " backend node:" << output.second.first.first->DebugString()
+                        << " full name:" << output.second.first.first->fullname_with_scope()
+                        << " node ptr:" << output.second.first.first << " index:" << output.second.first.second;
+      }
+    }
   }
 }
 }  // namespace
@@ -2307,7 +2336,19 @@ void ControlNodeParser::ParseFrontToBackendKernel(const std::vector<KernelGraphP
 
     for (const auto &output_pair : graph->front_node_to_graph_output_map()) {
       MS_EXCEPTION_IF_NULL(output_pair.second.first);
-      if (output_pair.second.first->isa<CNode>()) {
+      auto real_node = output_pair.second.first;
+      // get realnode for callinline
+      if (common::AnfAlgo::CheckPrimitiveType(real_node, prim::kPrimGEGraphOp)) {
+        auto kg = common::AnfAlgo::GetNodeAttr<KernelGraphPtr>(real_node, kAttrKernelGraph);
+        if (kg != nullptr) {
+          std::vector<KernelWithIndex> kg_output_list;
+          common::AnfAlgo::GetRealInputs(kg->get_return(), &kg_output_list);
+          if (output_pair.second.second < kg_output_list.size()) {
+            real_node = kg_output_list[output_pair.second.second].first;
+          }
+        }
+      }
+      if (real_node->isa<CNode>()) {
         front_to_backend_kernels_[output_pair.first] = {output_pair.second, device_context};
       }
     }
@@ -2543,8 +2584,9 @@ void CollectEffectiveInputByGraph(const KernelGraphPtr &graph, const DeviceConte
     }
     MS_LOG(DEBUG) << "Kernel graph:" << graph->ToString()
                   << " add front input node:" << front_node_with_index.first->DebugString()
-                  << " index:" << front_node_with_index.second << " backend node:" << parameter->DebugString()
-                  << " index:0";
+                  << " fullname:" << front_node_with_index.first->fullname_with_scope()
+                  << " node ptr:" << front_node_with_index.first << " index:" << front_node_with_index.second
+                  << " backend node:" << parameter->DebugString() << " index:0";
     kernel_graph_group_info->front_input_nodes_[front_node_with_index] = device_context;
   }
 }
@@ -2574,6 +2616,22 @@ void CollectEffectiveOutputByGraph(const KernelGraphPtr &graph, DeviceContext *c
       continue;
     }
 
+    // check front_to_backend.second.first->isa<Parameter>() when callinline
+    if (common::AnfAlgo::CheckPrimitiveType(front_to_backend.second.first, prim::kPrimGEGraphOp)) {
+      auto kg = common::AnfAlgo::GetNodeAttr<KernelGraphPtr>(front_to_backend.second.first, kAttrKernelGraph);
+      MS_EXCEPTION_IF_NULL(kg);
+      std::vector<KernelWithIndex> kg_output_list;
+      common::AnfAlgo::GetRealInputs(kg->get_return(), &kg_output_list);
+
+      if (front_to_backend.second.second >= kg_output_list.size()) {
+        MS_LOG(EXCEPTION) << "The index " << front_to_backend.second.second
+                          << " is larger than CallInline graph output size: " << kg_output_list.size();
+      }
+      if (kg_output_list[front_to_backend.second.second].first->isa<Parameter>()) {
+        continue;
+      }
+    }
+
     // Skip the function input.
     const auto &abstract = front_to_backend.first.first->abstract();
     MS_EXCEPTION_IF_NULL(abstract);
@@ -2585,10 +2643,11 @@ void CollectEffectiveOutputByGraph(const KernelGraphPtr &graph, DeviceContext *c
 
     MS_LOG(DEBUG) << "Kernel graph:" << graph->ToString()
                   << " add front output node:" << front_to_backend.first.first->DebugString()
-                  << " index:" << front_to_backend.first.second
+                  << " full name:" << front_to_backend.first.first->fullname_with_scope()
+                  << " node ptr:" << front_to_backend.first.first << " index:" << front_to_backend.first.second
                   << " backend node:" << front_to_backend.second.first->DebugString()
                   << " full name:" << front_to_backend.second.first->fullname_with_scope()
-                  << " index:" << front_to_backend.second.second;
+                  << " node ptr:" << front_to_backend.second.first << " index:" << front_to_backend.second.second;
     (*outputs)[front_to_backend.first] = {front_to_backend.second, device_context};
   }
 }
@@ -2766,6 +2825,7 @@ void ControlNodeParser::ParseNodeLevel(const std::vector<AnfNodePtr> &control_no
       MS_EXCEPTION_IF_NULL(input_node);
       auto iter = node_to_level_.find(input_node);
       if (iter == node_to_level_.end()) {
+        PrintGraphGroupInfo(kernel_graph_group_infos_);
         MS_LOG_WITH_NODE(EXCEPTION, input_node) << "Failed to get input node:" << input_node->DebugString()
                                                 << " for kernel graph:" << kernel_graph_group_info->group_name_;
       }
@@ -2901,7 +2961,7 @@ void ControlNodeParser::PrintParseInfo() {
     }
   }
   for (const auto &pair : front_node_to_kernel_graph_) {
-    if (pair.first != nullptr && pair.second == nullptr) {
+    if (pair.first != nullptr && pair.second != nullptr) {
       MS_LOG(WARNING) << "Front node:" << pair.first->fullname_with_scope()
                       << " debug string:" << pair.first->DebugString(kDebugStrDepthTwo)
                       << " to kernel graph:" << pair.second->ToString();

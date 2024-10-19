@@ -23,11 +23,11 @@
 
 #include "frontend/parallel/step_parallel_utils.h"
 #include "frontend/operator/ops.h"
-#include "mindspore/core/ops/math_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
-#include "mindspore/core/ops/other_ops.h"
-#include "mindspore/core/ops/array_ops.h"
-#include "mindspore/core/ops/nn_optimizer_ops.h"
+#include "mindspore/ops/op_def/math_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
+#include "mindspore/ops/op_def/other_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/nn_optimizer_ops.h"
 
 namespace mindspore {
 namespace parallel {
@@ -52,11 +52,11 @@ bool IsDxMatMul(const CNodePtr &matmul_node) {
       continue;
     }
     auto cnode_queue_end = queue_front->cast<CNodePtr>();
-    if (std::find(visited.begin(), visited.end(), cnode_queue_end->input(1)) != visited.end()) {
+    if (std::find(visited.begin(), visited.end(), cnode_queue_end->input(kIndex1)) != visited.end()) {
       continue;
     }
-    cnode_queue.push(cnode_queue_end->input(1));
-    visited.push_back(cnode_queue_end->input(1));
+    cnode_queue.push(cnode_queue_end->input(kIndex1));
+    visited.push_back(cnode_queue_end->input(kIndex1));
   }
   for (const auto &node : res) {
     if (node->isa<Parameter>()) {

@@ -20,9 +20,9 @@
 #include <memory>
 
 #include "include/common/fallback.h"
-#include "mindspore/core/ir/cell.h"
-#include "mindspore/core/ops/structure_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "ir/cell.h"
+#include "mindspore/ops/op_def/structure_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "pipeline/jit/ps/fallback.h"
 
 namespace mindspore {
@@ -103,10 +103,10 @@ AnfNodePtr Resolver::operator()(const OptimizerPtr &optimizer, const AnfNodePtr 
       // 'node' is setattr node.
       const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() == kLax);
       if (!allow_fallback_runtime) {
-        MS_LOG(EXCEPTION) << "Not support setattr during JIT Fallback disabled. You can use"
-                             " os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2' \n"
-                          << "to enable the JIT lax mode to support the current syntax.\n"
-                          << trace::GetDebugInfoStr(target_node->debug_info());
+        MS_LOG_WITH_NODE(EXCEPTION, target_node) << "Not support setattr during JIT Fallback disabled. You can use"
+                                                    " os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2' \n"
+                                                 << "to enable the JIT lax mode to support the current syntax.\n"
+                                                 << trace::GetDebugInfoStr(target_node->debug_info());
       }
       return parse::ResolveInterpretedObjectOfSetAttr(target_node, attr_node, assigned_node);
     }

@@ -15,8 +15,8 @@
  */
 #include "plugin/device/ascend/optimizer/ir_fission/transdata_split.h"
 #include <set>
-#include "ops/array_ops.h"
-#include "ops/auto_generate/gen_ops_primitive.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
 #include "include/common/debug/anf_ir_dump.h"
 
 namespace mindspore {
@@ -56,7 +56,7 @@ const AnfNodePtr TransDataSplit::Process(const FuncGraphPtr &func_graph, const A
   if (node != nullptr && node->isa<CNode>() && common::AnfAlgo::GetCNodeName(node) == kTransDataOpName) {
     CheckCNodeInputSize(node->cast<CNodePtr>(), kTransOpInputTensorNum);
     if (IsFormatInvaild(node)) {
-      TraceGuard guard(std::make_shared<TraceOpt>(node->debug_info()));
+      TraceGuard guard(MakeTraceInfo<TraceOpt>(node->debug_info()));
       return DoSplit(func_graph, node);
     }
   }

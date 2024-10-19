@@ -22,8 +22,8 @@
 #include <vector>
 #include <string>
 #include <algorithm>
-#include "mindspore/core/ops/framework_ops.h"
-#include "mindspore/core/ops/auto_generate/gen_ops_primitive.h"
+#include "mindspore/ops/op_def/framework_ops.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
 #include "include/common/utils/utils.h"
 #include "frontend/parallel/tensor_layout/construct_operator.h"
 #include "frontend/parallel/graph_util/graph_utils.h"
@@ -56,7 +56,7 @@ std::vector<parallel::Group> InferRepeatedRankList(const CNodePtr &cnode) {
   OperatorInfoPtr operator_info = cnode->user_data<parallel::OperatorInfo>();
   std::vector<parallel::TensorInfo> output_info = operator_info->outputs_tensor_info();
   if (output_info.size() != 1) {
-    MS_LOG(INTERNAL_EXCEPTION) << "The output_info size is wrong, node is" << cnode->DebugString();
+    MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, cnode) << "The output_info size is wrong, node is" << cnode->DebugString();
   }
   auto tensor_layout = output_info[0].tensor_layout();
   auto tensor_map = tensor_layout.origin_tensor_map();
@@ -131,7 +131,7 @@ void InsertSliceAllGatherNode(const std::vector<std::pair<std::shared_ptr<AnfNod
   }
   auto group = groups[0];
   if (group.GetDevNum() == 0) {
-    MS_LOG(INTERNAL_EXCEPTION) << "The dev num of group should not be 0.";
+    MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, node) << "The dev num of group should not be 0.";
   }
   if (out_shape_element[0] % SizeToLong(group.GetDevNum()) != 0) {
     MS_LOG(WARNING) << "The output_shape first dim:" << out_shape_element[0]
@@ -175,9 +175,9 @@ void InsertSliceAllGatherNode(const std::vector<std::pair<std::shared_ptr<AnfNod
 
   std::vector<AnfNodePtr> depend_inputs{NewValueNode(prim::kPrimDepend), forward_node_user.first, slice_cnode};
   auto depend_node = node->func_graph()->NewCNode(depend_inputs);
+  MS_EXCEPTION_IF_NULL(depend_node);
   depend_node->set_abstract(forward_node_user.first->abstract()->Clone());
   depend_node->AddAttr("slice_forward_depend", MakeValue(true));
-  MS_EXCEPTION_IF_NULL(depend_node);
   (void)manager->Replace(forward_node_user.first, depend_node);
 }
 
@@ -319,7 +319,8 @@ void SliceRecomputedActivationNodes(const FuncGraphPtr &graph) {
     std::vector<CNodePtr> stage_slice_allgathers;
     for (auto &slice_allgather_node : slice_allgathers) {
       if (!slice_allgather_node->HasPrimalAttr(parallel::MICRO)) {
-        MS_LOG(EXCEPTION) << "In pipeline parallel mode, cannot find 'micro' attributes in node.";
+        MS_LOG_WITH_NODE(EXCEPTION, slice_allgather_node)
+          << "In pipeline parallel mode, cannot find 'micro' attributes in node.";
       }
       int64_t micro = GetValue<int64_t>(slice_allgather_node->GetPrimalAttr(parallel::MICRO));
       if (IsCurrentMicro(micro, current_micro)) {
@@ -333,7 +334,8 @@ void SliceRecomputedActivationNodes(const FuncGraphPtr &graph) {
       } else if (micro == current_micro) {
         stage_slice_allgathers.push_back(slice_allgather_node);
       } else if (current_micro != -1) {
-        MS_LOG(EXCEPTION) << "The micro number dose not match the execution orders in pipeline parallel";
+        MS_LOG_WITH_NODE(EXCEPTION, slice_allgather_node)
+          << "The micro number dose not match the execution orders in pipeline parallel";
       }
     }
     MS_LOG(INFO) << "Insert last stage allgather depends, micro is: " << current_micro;

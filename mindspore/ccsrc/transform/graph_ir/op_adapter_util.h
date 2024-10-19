@@ -23,7 +23,7 @@
 
 #include "transform/graph_ir/op_adapter_base.h"
 #include "ir/scalar.h"
-#include "ops/op_utils.h"
+#include "ops_utils/op_utils.h"
 
 namespace mindspore {
 class GeDataTypeImm final : public IntegerImm {
@@ -67,27 +67,29 @@ inline ValuePtr GetRealValue<GeTensor>(const GeTensor &) {
 template <typename T, typename std::enable_if<std::is_integral_v<std::decay_t<T>>>::type * = nullptr>
 T GetCastIntegralValue(const ValuePtr &value) {
   MS_EXCEPTION_IF_NULL(value);
-  TypeId type_id = value->type()->type_id();
+  auto type = value->type();
+  MS_EXCEPTION_IF_NULL(type);
+  TypeId type_id = type->type_id();
 
   switch (type_id) {
     case kNumberTypeBool:
-      return static_cast<T>(ops::GetValueWithCheck<bool>(value));
+      return static_cast<T>(GetValueWithCheck<bool>(value));
     case kNumberTypeInt8:
-      return static_cast<T>(ops::GetValueWithCheck<int8_t>(value));
+      return static_cast<T>(GetValueWithCheck<int8_t>(value));
     case kNumberTypeInt16:
-      return static_cast<T>(ops::GetValueWithCheck<int16_t>(value));
+      return static_cast<T>(GetValueWithCheck<int16_t>(value));
     case kNumberTypeInt32:
-      return static_cast<T>(ops::GetValueWithCheck<int32_t>(value));
+      return static_cast<T>(GetValueWithCheck<int32_t>(value));
     case kNumberTypeInt64:
-      return static_cast<T>(ops::GetValueWithCheck<int64_t>(value));
+      return static_cast<T>(GetValueWithCheck<int64_t>(value));
     case kNumberTypeUInt8:
-      return static_cast<T>(ops::GetValueWithCheck<uint8_t>(value));
+      return static_cast<T>(GetValueWithCheck<uint8_t>(value));
     case kNumberTypeUInt16:
-      return static_cast<T>(ops::GetValueWithCheck<uint16_t>(value));
+      return static_cast<T>(GetValueWithCheck<uint16_t>(value));
     case kNumberTypeUInt32:
-      return static_cast<T>(ops::GetValueWithCheck<uint32_t>(value));
+      return static_cast<T>(GetValueWithCheck<uint32_t>(value));
     case kNumberTypeUInt64:
-      return static_cast<T>(ops::GetValueWithCheck<uint64_t>(value));
+      return static_cast<T>(GetValueWithCheck<uint64_t>(value));
     default:
       MS_LOG(EXCEPTION) << "Get and cast value of type " << value->type()->ToString() << " to integral type fail.";
   }
@@ -97,13 +99,15 @@ T GetCastIntegralValue(const ValuePtr &value) {
 template <typename T, typename std::enable_if<std::is_floating_point_v<std::decay_t<T>>>::type * = nullptr>
 T GetCastFloatValue(const ValuePtr &value) {
   MS_EXCEPTION_IF_NULL(value);
-  TypeId type_id = value->type()->type_id();
+  auto type = value->type();
+  MS_EXCEPTION_IF_NULL(type);
+  TypeId type_id = type->type_id();
 
   switch (type_id) {
     case kNumberTypeFloat32:
-      return static_cast<T>(ops::GetValueWithCheck<float>(value));
+      return static_cast<T>(GetValueWithCheck<float>(value));
     case kNumberTypeFloat64:
-      return static_cast<T>(ops::GetValueWithCheck<double>(value));
+      return static_cast<T>(GetValueWithCheck<double>(value));
     default:
       MS_LOG(EXCEPTION) << "Get and cast value of type " << value->type()->ToString()
                         << " to floating point type fail.";
@@ -116,6 +120,13 @@ static Q ConvertAnyUtil(const ValuePtr &value, const AnyTraits<P> &, const AnyTr
 }
 
 GeTensor ConvertAnyUtil(const ValuePtr &value, const AnyTraits<mindspore::tensor::Tensor> &traits);
+
+template <typename P, typename Q>
+static Q ConvertAnyUtilWithRef(const ValuePtr &value, const AnyTraits<P> &, const AnyTraits<Q> &) {
+  MS_LOG(EXCEPTION) << "The type is not support, P is " << typeid(P).name() << ", Q is " << typeid(Q).name();
+}
+
+GeTensor ConvertAnyUtilWithRef(const ValuePtr &value, const AnyTraits<mindspore::tensor::Tensor> &traits);
 
 std::vector<int64_t> ConvertAnyUtil(const ValuePtr &value, const std::string &name,
                                     const AnyTraits<std::vector<int64_t>>);

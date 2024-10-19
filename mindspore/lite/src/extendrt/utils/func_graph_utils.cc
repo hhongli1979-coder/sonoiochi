@@ -22,13 +22,13 @@
 #include <memory>
 
 #include "src/extendrt/utils/func_graph_utils.h"
-#include "mindspore/core/ops/sequence_ops.h"
-#include "mindspore/core/ops/array_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "include/common/utils/convert_utils.h"
 #include "mindspore/ccsrc/include/backend/optimizer/helper.h"
 
-#include "ops/op_name.h"
+#include "mindspore/ops/op_def/op_name.h"
 #include "tools/optimizer/format/to_nhwc_format.h"
 #include "tools/optimizer/graph/decrease_transpose_algo.h"
 
@@ -363,7 +363,7 @@ std::tuple<FuncGraphPtr, AnfNodePtrList, AnfNodePtrList> FuncGraphUtils::Transfo
     MS_EXCEPTION_IF_NULL(lst[0]);
     MS_EXCEPTION_IF_NULL(lst[0]->cast<CNodePtr>());
     MS_EXCEPTION_IF_NULL(lst[0]->cast<CNodePtr>()->func_graph());
-    TraceGuard guard(std::make_shared<TraceSegmentTransform>(lst[0]->cast<CNodePtr>()->func_graph()->debug_info()));
+    TraceGuard guard(MakeTraceInfo<TraceSegmentTransform>(lst[0]->cast<CNodePtr>()->func_graph()->debug_info()));
     fg = std::make_shared<FuncGraph>();
   }
   AnfNodePtrList inputs;
@@ -396,7 +396,7 @@ std::tuple<FuncGraphPtr, AnfNodePtrList, AnfNodePtrList> FuncGraphUtils::Transfo
       (void)std::transform(std::begin(inps) + 1, std::end(inps), std::back_inserter(args),
                            [&fg, &inputs, &eqv](const AnfNodePtr &a) { return RefSubGraphNode(fg, a, &inputs, &eqv); });
     }
-    TraceGuard tg(std::make_shared<TraceSegmentTransform>(n->debug_info()));
+    TraceGuard tg(MakeTraceInfo<TraceSegmentTransform>(n->debug_info()));
     MS_EXCEPTION_IF_NULL(fg);
     eqv[n] = fg->NewCNode(args);
     eqv[n]->set_abstract(n->abstract());

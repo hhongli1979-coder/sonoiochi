@@ -13,24 +13,27 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "mindspore/core/symbolic_shape/utils.h"
+#include "symbolic_shape/utils.h"
 #include <algorithm>
 #include <utility>
 #include <memory>
+#include <map>
+#include "symbolic_shape/symbol_info.h"
 #include "ir/kernel_tensor_value.h"
-#include "mindspore/core/utils/check_convert_utils.h"
-#include "mindspore/core/ops/op_utils.h"
-#include "mindspore/core/symbolic_shape/int_symbol.h"
+#include "utils/check_convert_utils.h"
+#include "utils/value_utils.h"
+#include "symbolic_shape/int_symbol.h"
 
 namespace mindspore {
 namespace symshape {
 namespace {
 SymbolPtr GenValueByTensorShape(const ShapeVector &shape, const TypePtr &type_ptr) {
+  MS_EXCEPTION_IF_NULL(type_ptr);
   if (IsDynamic(shape)) {
     return ListSymbol::Make();
   }
   if (shape.size() > 1) {
-    MS_LOG(WARNING) << "Symbolic value only support 0-D or 1-D value, but got the shape: " << shape;
+    MS_LOG(INFO) << "Symbolic value only support 0-D or 1-D value, but got the shape: " << shape;
     return ListSymbol::Make();
   }
   if (shape.size() == 0) {
@@ -54,6 +57,8 @@ SymbolPtr GenValueByTensorShape(const ShapeVector &shape, const TypePtr &type_pt
 }
 
 SymbolPtr GenValueByShape(const BaseShapePtr &baseshape, const TypePtr &type_ptr) {
+  MS_EXCEPTION_IF_NULL(baseshape);
+  MS_EXCEPTION_IF_NULL(type_ptr);
   if (baseshape->isa<abstract::NoShape>()) {
     return GenValueByTensorShape({}, type_ptr);
   }
@@ -89,18 +94,24 @@ SymbolPtr KernelTensorValueToSymbol(const ValuePtr &v, bool to_scalar) {
     return IntValues2Symbol(value);
   }
   if (type_ptr->type_id() == kNumberTypeBool) {
-    return BoolSymbol::Make(ops::GetScalarValue<bool>(v).value());
+    return BoolSymbol::Make(GetScalarValue<bool>(v).value());
   }
   if (type_ptr->type_id() == kObjectTypeString) {
-    return StrSymbol::Make(ops::GetScalarValue<std::string>(v).value());
+    return StrSymbol::Make(GetScalarValue<std::string>(v).value());
   }
   if (type_ptr->type_id() == kNumberTypeInt64) {
-    return IntSymbol::Make(ops::GetScalarValue<int64_t>(v).value());
+    return IntSymbol::Make(GetScalarValue<int64_t>(v).value());
   }
   if (type_ptr->type_id() == kNumberTypeInt32) {
-    return IntSymbol::Make(static_cast<int64_t>(ops::GetScalarValue<int32_t>(v).value()));
+    return IntSymbol::Make(static_cast<int64_t>(GetScalarValue<int32_t>(v).value()));
   }
-  auto value_opt = ops::GetArrayValue<int64_t>(v);
+  if (type_ptr->type_id() == kNumberTypeFloat64) {
+    return FloatSymbol::Make(GetScalarValue<double>(v).value());
+  }
+  if (type_ptr->type_id() == kNumberTypeFloat32) {
+    return FloatSymbol::Make(static_cast<double>(GetScalarValue<float>(v).value()));
+  }
+  auto value_opt = GetArrayValue<int64_t>(v);
   if (value_opt.has_value()) {
     auto vec = value_opt.value().ToVector();
     if (to_scalar && !vec.empty()) {
@@ -112,6 +123,7 @@ SymbolPtr KernelTensorValueToSymbol(const ValuePtr &v, bool to_scalar) {
 }
 
 SymbolPtr ConstValueToSymbol(const ValuePtr &v, bool to_scalar) {
+  MS_EXCEPTION_IF_NULL(v);
   if (v->isa<KernelTensorValue>()) {
     return KernelTensorValueToSymbol(v, to_scalar);
   }
@@ -147,11 +159,14 @@ SymbolPtr ConstValueToSymbol(const ValuePtr &v, bool to_scalar) {
 }
 
 SymbolPtr BuildSymbolicValue(const AbstractBasePtr &abstract) {
+  MS_EXCEPTION_IF_NULL(abstract);
   auto value_ptr = abstract->GetValue();
+  MS_EXCEPTION_IF_NULL(value_ptr);
   if (value_ptr->isa<ValueAny>()) {
     return GenValueByShape(abstract->GetShape(), abstract->GetType());
   }
   auto shape = abstract->GetShape();
+  MS_EXCEPTION_IF_NULL(shape);
   if (shape->isa<abstract::TensorShape>() && shape->cast_ptr<abstract::TensorShape>()->shape().empty()) {
     return ConstValueToSymbol(value_ptr, true);
   }
@@ -159,15 +174,14 @@ SymbolPtr BuildSymbolicValue(const AbstractBasePtr &abstract) {
 }
 
 ShapeVector ToShape(const Symbol *symbol) {
+  MS_EXCEPTION_IF_NULL(symbol);
   if (!symbol->HasData()) {
     return {abstract::Shape::kShapeRankAny};
   }
   auto *list = symbol->as<ListSymbol>();
-  MS_EXCEPTION_IF_NULL(list);
   ShapeVector shape(list->size());
   (void)std::transform(list->symbols().cbegin(), list->symbols().cend(), shape.begin(), [](const SymbolPtr &s) {
     auto int_smbl = s->as<IntSymbol>();
-    MS_EXCEPTION_IF_NULL(int_smbl);
     if (!int_smbl->HasData()) {
       return abstract::Shape::kShapeDimAny;
     }
@@ -197,9 +211,13 @@ SymbolPtr IntValues2Symbol(const std::vector<int64_t> &shape, const OpPtr &op) {
   return ListSymbol::Make(std::move(result), op);
 }
 
-int64_t AsInt(const Symbol *s) { return s->as<IntSymbol>()->value(); }
+int64_t AsInt(const Symbol *s) {
+  MS_EXCEPTION_IF_NULL(s);
+  return s->as<IntSymbol>()->value();
+}
 
 std::set<int64_t> NormAxis(const ListSymbol *axis, size_t rank) {
+  MS_EXCEPTION_IF_NULL(axis);
   std::set<int64_t> result;
   for (auto &item : axis->symbols()) {
     result.insert(NormAxis(AsInt(item), rank));
@@ -217,6 +235,7 @@ std::string SymbolListToStr(const SymbolPtrList &slist, const std::string &pre, 
     } else {
       oss << ", ";
     }
+    MS_EXCEPTION_IF_NULL(s);
     oss << (raw_str ? s->ToRawString() : s->ToString());
   }
   oss << post;
@@ -256,6 +275,61 @@ ValuePtr QueryValue(const AbstractBasePtr &abs) {
     return value != nullptr ? value : kValueAny;
   }
   return symbolic_value->ToValue();
+}
+
+std::vector<ListSymbolPtr> BuildSymbolicShapeBySymbolInfo(const AbstractBasePtrList &args_abs,
+                                                          const std::vector<SymbolInfoList> &symbol_infos) {
+  auto n = std::min(symbol_infos.size(), args_abs.size());
+  std::vector<ListSymbolPtr> result(n);
+  std::map<int64_t, SymbolPtr> id_sym_map;
+  for (size_t i = 0; i < n; i++) {
+    if (args_abs[i] == nullptr) {
+      continue;
+    }
+    result[i] = args_abs[i]->GetShape()->BuildSymbolicShape();
+    if (symbol_infos[i].empty()) {
+      continue;
+    }
+    auto shape = result[i]->symbols();
+    if (symbol_infos[i].size() != shape.size()) {
+      MS_LOG(WARNING) << "The symbol_infos[i].size() should be equals to shape.size(), but got "
+                      << symbol_infos[i].size() << " vs " << shape.size();
+      return {};
+    }
+    bool has_uniq_symbol = false;
+    for (size_t j = 0; j < symbol_infos[i].size(); j++) {
+      auto info = symbol_infos[i][j];
+      if (info.id.has_value()) {
+        auto iter = id_sym_map.find(info.id.value());
+        if (iter != id_sym_map.end()) {
+          shape[j] = iter->second;
+          has_uniq_symbol = true;
+          continue;
+        } else {
+          id_sym_map[info.id.value()] = shape[j];
+        }
+      }
+      auto shape_item = shape[j]->as<IntSymbol>();
+      MS_EXCEPTION_IF_NULL(shape_item);
+      shape_item->SetDivisorRemainder(info.divisor, info.remainder);
+      // the s = d * N + r, for N >= 1
+      info.min = std::max(info.min, info.divisor + info.remainder);
+      if (info.min <= 0) {
+        info.min = 1;
+      } else if (info.min > 1) {
+        shape_item->SetRangeMin(info.min);
+      }
+      if (info.max > info.min) {
+        shape_item->SetRangeMax(info.max);
+      }
+      MS_LOG(INFO) << "SymbolInfo for input[" << i << "].shape[" << j << "]: max=" << info.max << ", min=" << info.min
+                   << ", divisor=" << info.divisor << ", remainder=" << info.remainder;
+    }
+    if (has_uniq_symbol) {
+      result[i] = ListSymbol::Make(std::move(shape));
+    }
+  }
+  return result;
 }
 }  // namespace symshape
 }  // namespace mindspore

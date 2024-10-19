@@ -33,12 +33,62 @@
 #include "include/common/utils/utils.h"
 #include "include/common/debug/common.h"
 #include "runtime/graph_scheduler/device_tensor_store.h"
-#include "mindspore/core/utils/file_utils.h"
+#include "utils/file_utils.h"
 
 using mindspore::runtime::DeviceTensorStore;
 
 namespace mindspore {
 static std::vector<std::string> g_overflow_operators;
+
+bool SplitInt8ToInt4x2(const void *int4_data, size_t in_data_len, void *int8_data, size_t out_data_len) {
+  if (in_data_len * 2 != out_data_len) {
+    MS_LOG(ERROR) << "The input data length and output data length is not match, input data length: " << in_data_len
+                  << ", output data length: " << out_data_len
+                  << ". If sample_mode is set to 1, then sample_num must set to Integer multiples of 2 to save tensor "
+                     "with int4 data type.";
+    return false;
+  }
+  int8_t *src_data = static_cast<int8_t *>(const_cast<void *>(int4_data));
+  int8_t *dst_data = static_cast<int8_t *>(int8_data);
+  for (size_t i = 0; i < in_data_len; ++i) {
+    int8_t s = *src_data;
+    int8_t t = s & 0xf;
+    // keep the sign bit not change
+    int8_t sign_bit = (t & 0x08) >> 3;
+    if (sign_bit == 1) {
+      t = t | 0xf0;
+    } else if (sign_bit == 0) {
+      t = t & 0x0f;
+    } else {
+      MS_LOG(ERROR) << "Error occur.";
+      return false;
+    }
+    if (t < -8 || t > 7) {
+      MS_LOG(ERROR) << "Error occurred when convert int4 to int8 data.";
+      return false;
+    }
+    *dst_data = t;
+    ++dst_data;
+    t = s >> 4;
+    sign_bit = (t & 0x08) >> 3;
+    if (sign_bit == 1) {
+      t = t | 0xf0;
+    } else if (sign_bit == 0) {
+      t = t & 0x0f;
+    } else {
+      MS_LOG(ERROR) << "Error occur.";
+      return false;
+    }
+    if (t < -8 || t > 7) {
+      MS_LOG(ERROR) << "Error occurred when convert int4 to int8 data.";
+      return false;
+    }
+    *dst_data = t;
+    ++dst_data;
+    ++src_data;
+  }
+  return true;
+}
 
 uint32_t ConvertPhysicalDeviceId(uint32_t device_id) {
   auto context = MsContext::GetInstance();
@@ -69,7 +119,8 @@ std::string GenerateDumpPath(uint32_t graph_id, uint32_t rank_id, bool is_cst) {
 void GetFileKernelName(NotNull<std::string *> kernel_name) {
   const std::string strsrc_to_replace[4] = {"/", "\\", ".", " "};
   const std::string strdst = "_";
-  for (const std::string strsrc : strsrc_to_replace) {
+
+  for (const auto &strsrc : strsrc_to_replace) {
     std::string::size_type pos = 0;
     std::string::size_type srclen = strsrc.size();
     std::string::size_type dstlen = strdst.size();

@@ -217,16 +217,6 @@ MindSpore中 `mindspore.ops.primitive` 接口与上一版本相比，新增、�
 
     mindspore.ops.NoRepeatNGram
 
-特征值检测
-^^^^^^^^^^^^
-
-.. mscnplatwarnautosummary::
-    :toctree: ops
-    :nosignatures:
-    :template: classtemplate.rst
-
-    mindspore.ops.silent_check.ASDBase
-
 数学运算算子
 ------------
 
@@ -616,7 +606,7 @@ Parameter操作算子
 
 注意，以下列表中的接口需要先配置好通信环境变量。
 
-针对Ascend/GPU/CPU设备，推荐使用msrun启动方式，无第三方以及配置文件依赖。详见 `msrun启动 <https://www.mindspore.cn/tutorials/experts/zh-CN/master/parallel/msrun_launcher.html>`_ 。
+针对Ascend/GPU/CPU设备，推荐使用msrun启动方式，无第三方以及配置文件依赖。详见 `msrun启动 <https://www.mindspore.cn/docs/zh-CN/master/model_train/parallel/msrun_launcher.html>`_ 。
 
 .. mscnplatwarnautosummary::
     :toctree: ops
@@ -675,6 +665,7 @@ Parameter操作算子
     :template: classtemplate.rst
 
     mindspore.ops.Depend
+    mindspore.ops.ForiLoop
     mindspore.ops.GradOperation
     mindspore.ops.HookBackward
     mindspore.ops.HyperMap
@@ -682,6 +673,8 @@ Parameter操作算子
     mindspore.ops.Map
     mindspore.ops.MultitypeFuncGraph
     mindspore.ops.Partial
+    mindspore.ops.Scan
+    mindspore.ops.WhileLoop
 
 算子信息注册
 -------------

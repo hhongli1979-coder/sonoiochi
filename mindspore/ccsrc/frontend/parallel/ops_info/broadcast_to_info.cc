@@ -118,7 +118,7 @@ Status BroadcastToInfo::SetCostUnderStrategy(const StrategyPtr &strategy) { retu
 
 std::vector<StrategyPtr> BroadcastToInfo::GenerateOpStrategies(int64_t stage_id) {
   if (inputs_shape_.empty()) {
-    MS_LOG(EXCEPTION) << name_ << ": The inputs shape is empty";
+    MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << ": The inputs shape is empty";
   }
   Shape input_split;
   for (size_t i = 0; i < inputs_shape_[0].size(); ++i) {
@@ -135,13 +135,13 @@ std::vector<StrategyPtr> BroadcastToInfo::GenerateOpStrategies(int64_t stage_id)
 
   std::vector<StrategyPtr> sp_vector;
   if (GenerateStrategiesForIndependentInputs(stage_id, tmp_inputs_shape, splittable_input, &sp_vector) != SUCCESS) {
-    MS_LOG(EXCEPTION) << name_ << ": Generate strategies failed";
+    MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << ": Generate strategies failed";
   }
 
   // the others strategies are equal to the first input's strategy
   for (auto &sp : sp_vector) {
     if ((sp == nullptr) || sp->GetInputDim().empty()) {
-      MS_LOG(EXCEPTION) << name_ << ": The strategy is null or empty";
+      MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << ": The strategy is null or empty";
     }
     Strategies tmp_strategy;
     Dimensions first_input_strategy = sp->GetInputDim()[0];
@@ -161,7 +161,21 @@ Status BroadcastToInfo::ComputeReplaceGraph(const CNodePtr &cnode) {
     return FAILED;
   }
 
-  if (!is_dynamic_shape_) {  // static shape
+  MS_EXCEPTION_IF_NULL(cnode_);
+  auto dst_shape_node = cnode_->input(DST_SHAPE_INDEX);
+  // case 1: static shape
+  // case 2: dynamic shape and dst_shape_node is value node
+  // dynamic shape:
+  // 1) dst shape is value node:
+  //    a) shape value is -1, no need to handle it
+  //    b) shape value is > 0, use slice shape
+  //    c) dst_shape.size() > input_shape.size(), right align
+  // 2) dst shape is make_tuple node:
+  //    a) shape value is -1, no need to handle it
+  //    b) shape value is > 0, use slice shape
+  //    c) shape value is dynamic, insert div-op to compute slice shape
+  //    c) dst_shape.size() > input_shape.size(), right align
+  if (!is_dynamic_shape_ || IsValueNode<ValueList>(dst_shape_node) || IsValueNode<ValueTuple>(dst_shape_node)) {
     Shape to_shape = outputs_tensor_info_[0].slice_shape();
     auto new_broadcast_to =
       gen_g.PushBack({gen_g.NewOpInst(BROADCAST_TO), gen_g.virtual_input_node(), CreateTuple(to_shape)});
@@ -171,9 +185,9 @@ Status BroadcastToInfo::ComputeReplaceGraph(const CNodePtr &cnode) {
     return SUCCESS;
   }
 
-  // dynamic shape
+  // case 3: dynamic shape and dst_shape_node is make_tuple
   if (!IsPrimitiveCNode(cnode->input(DST_SHAPE_INDEX), prim::kPrimMakeTuple)) {
-    MS_LOG(EXCEPTION) << name_ << ": the dst shape is not make tuple";
+    MS_LOG_WITH_NODE(EXCEPTION, cnode) << name_ << ": the dst shape is not make tuple";
   }
 
   ChangeMakeTupleConstant(cnode, DST_SHAPE_INDEX);
@@ -185,7 +199,7 @@ ReplaceGraphPtr BroadcastToInfo::replace_graph(const CNodePtr &cnode) {
     return nullptr;
   }
   if (ComputeReplaceGraph(cnode) != SUCCESS) {
-    MS_LOG(EXCEPTION) << name_ << ": ComputeReplaceGraph failed.";
+    MS_LOG_WITH_NODE(EXCEPTION, cnode) << name_ << ": ComputeReplaceGraph failed.";
   }
   return replace_graph_;
 }

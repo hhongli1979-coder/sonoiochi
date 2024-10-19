@@ -22,8 +22,8 @@
 #include <string>
 
 #include "frontend/optimizer/irpass.h"
-#include "mindspore/core/ops/sequence_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "frontend/optimizer/optimizer.h"
 #include "frontend/optimizer/anf_visitor.h"
 #include "frontend/operator/ops.h"
@@ -39,7 +39,7 @@ class GetGradEliminater : public AnfVisitor {
     AnfVisitor::Match(prim::kPrimGetGrad, {IsCNode, IsCNode})(node);
     FindGradByNameOrId(grad_tuple_);
     if (result_ == nullptr) {
-      MS_LOG(INTERNAL_EXCEPTION) << "Can not find the gradient for position or Parameter provided";
+      MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, node) << "Can not find the gradient for position or Parameter provided";
     }
     return result_;
   }
@@ -95,7 +95,9 @@ class GetGradEliminater : public AnfVisitor {
         MS_EXCEPTION_IF_NULL(para->abstract());
         if (para->abstract()->isa<abstract::AbstractRefTensor>()) {
           auto ref_tensor = dyn_cast<abstract::AbstractRefTensor>(para->abstract());
-          name_ = ref_tensor->ref_key_value()->cast_ptr<StringImm>()->value();
+          auto ref_str = ref_tensor->ref_key_value()->cast_ptr<StringImm>();
+          MS_EXCEPTION_IF_NULL(ref_str);
+          name_ = ref_str->value();
         }
       } else if (IsValueNode<tensor::Tensor>(input[1])) {
         auto tensor = GetValueNode<tensor::TensorPtr>(input[1]);
@@ -118,7 +120,7 @@ class GetGradEliminater : public AnfVisitor {
         MS_EXCEPTION_IF_NULL(param_inf);
         name_ = param_inf->name();
       } else {
-        MS_LOG(EXCEPTION) << "Suppose to get tensor or parameter, but got: " << input[1]->DebugString();
+        MS_LOG_WITH_NODE(EXCEPTION, node) << "Suppose to get tensor or parameter, but got: " << input[1]->DebugString();
       }
     }
   }

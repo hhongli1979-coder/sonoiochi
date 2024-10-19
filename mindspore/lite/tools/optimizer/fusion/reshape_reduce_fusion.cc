@@ -18,9 +18,9 @@
 #include "tools/optimizer/fusion/reshape_reduce_fusion.h"
 #include <set>
 #include <queue>
-#include "mindspore/core/ops/lite_ops.h"
-#include "mindspore/core/ops/array_ops.h"
-#include "ops/op_name.h"
+#include "mindspore/ops/op_def/lite_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/op_name.h"
 #include "tools/lite_exporter/fetch_content.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "nnacl/op_base.h"
@@ -265,13 +265,13 @@ void ReshapeReduceFusion::FuseReshapeWithReduce(const FuncGraphPtr &func_graph, 
 void ReshapeReduceFusion::FuseReduceWithReshape(const FuncGraphPtr &func_graph, const CNodePtr &reduce) {
   MS_ASSERT(reduce != nullptr);
   auto reduce_prim = GetCNodePrimitive(reduce);
-  MS_ASSERT(reduce_prim != nullptr);
+  MS_CHECK_TRUE_RET_VOID(reduce_prim != nullptr);
   (void)reduce_prim->AddAttr(ops::kKeepDims, MakeValue(true));
   if (reshape_->abstract() != nullptr) {
     reduce->set_abstract(reshape_->abstract()->Clone());
   }
   auto manager = func_graph->manager();
-  MS_ASSERT(manager != nullptr);
+  MS_CHECK_TRUE_RET_VOID(manager != nullptr);
   (void)manager->Replace(reshape_, reduce);
 }
 }  // namespace opt

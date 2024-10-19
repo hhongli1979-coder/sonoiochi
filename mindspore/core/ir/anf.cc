@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,9 +23,7 @@
 #include <vector>
 #include <queue>
 
-#include "mindspore/core/ops/structure_ops.h"
-#include "mindspore/core/ops/sequence_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "ir/core_ops_primitive.h"
 #include "utils/hash_map.h"
 #include "ir/func_graph.h"
 #include "ir/primitive.h"
@@ -119,14 +117,18 @@ void CheckCNodeInputsNum(const AnfNodeWeakPtrList &inputs) {
   }
 }
 }  // namespace
-AnfNode::AnfNode(const FuncGraphPtr &func_graph, NodeDebugInfoPtr &&debug_info)
+
+AnfNode::AnfNode(const FuncGraphPtr &func_graph, bool use_debug_info)
     : func_graph_(FuncGraphWeakPtr(func_graph)),
       abstract_(nullptr),
-      debug_info_(std::move(debug_info)),
       fullname_with_scope_(""),
-      scope_(ScopeManager::GetInstance().GetCurrentScope()) {}
+      scope_(ScopeManager::GetInstance().GetCurrentScope()) {
+  if (use_debug_info) {
+    debug_info_ = std::make_shared<NodeDebugInfo>();
+  }
+}
 
-AnfNode::AnfNode(const FuncGraphPtr &func_graph) : AnfNode(func_graph, std::make_shared<NodeDebugInfo>()) {}
+AnfNode::AnfNode(const FuncGraphPtr &func_graph) : AnfNode(func_graph, DebugMode::IsDebug()) {}
 
 void AnfNode::accept(AnfIrVisitor *) {}
 
@@ -146,17 +148,18 @@ KernelInfoDevicePtr AnfNode::kernel_info_ptr() const { return user_data<KernelIn
 
 void AnfNode::set_kernel_info(const KernelInfoDevicePtr &kernel_info) { set_user_data(kKernelInfoKey, kernel_info); }
 
-NodeDebugInfoPtr AnfNode::debug_info() {
-  MS_EXCEPTION_IF_NULL(debug_info_);
-  return debug_info_;
-}
+NodeDebugInfoPtr AnfNode::debug_info() const { return debug_info_; }
 
 void AnfNode::set_debug_info(const NodeDebugInfoPtr &debug_info) {
-  MS_EXCEPTION_IF_NULL(debug_info);
+  if (debug_info == nullptr) {
+    return;
+  }
   debug_info->set_type_name(type_name());
   debug_info->set_debug_name(std::string());  // Clear cached debug name.
   debug_info_ = debug_info;
 }
+
+void AnfNode::set_debug_info(const NodeDebugInfoPtr &&debug_info) { debug_info_ = std::move(debug_info); }
 
 std::size_t AnfNode::hash() const { return PointerHash<AnfNode>{}(this); }
 
@@ -170,9 +173,23 @@ std::string AnfNode::DebugString(bool recursive) const { return DebugString(recu
 
 void AnfNode::dump() const { std::cout << DebugString() << std::endl; }
 
-std::string AnfNode::UniqueId() { return std::to_string(debug_info()->unique_id()); }
+std::string AnfNode::UniqueId() {
+  if (debug_info() != nullptr) {
+    return std::to_string(debug_info()->unique_id());
+  }
 
-std::string AnfNode::UniqueIdThroughCopy() { return std::to_string(debug_info()->unique_id_through_copy()); }
+  static size_t unique_id = 0;
+  return "UID_" + std::to_string(++unique_id);
+}
+
+std::string AnfNode::UniqueIdThroughCopy() {
+  if (debug_info() != nullptr) {
+    return std::to_string(debug_info()->unique_id_through_copy());
+  }
+
+  static size_t unique_id = 0;
+  return "UID_COPY_" + std::to_string(++unique_id);
+}
 
 bool AnfNode::operator==(const AnfNode &other) const { return &other == this; }
 
@@ -260,7 +277,7 @@ CNode::CNode(AnfNodeWeakPtrList &&weak_inputs, const FuncGraphPtr &func_graph)
 }
 
 CNode::CNode(AnfNodeWeakPtrList &&weak_inputs, const FuncGraphPtr &func_graph, NodeDebugInfoPtr &&debug_info)
-    : AnfNode(func_graph, std::move(debug_info)),
+    : AnfNode(func_graph, false),
       weak_inputs_(std::move(weak_inputs)),
       primal_attrs_(PrimalAttrManager::GetInstance().GetCurrentPrimalAttr()),
       primal_debug_infos_(PrimalDebugInfoManager::GetInstance().GetCurrentPrimalDebugInfo()) {
@@ -270,6 +287,7 @@ CNode::CNode(AnfNodeWeakPtrList &&weak_inputs, const FuncGraphPtr &func_graph, N
   } else {
     MS_LOG(INTERNAL_EXCEPTION) << "The func graph should not be null.";
   }
+  set_debug_info(std::move(debug_info));
   CheckCNodeInputsNum(weak_inputs_);
   Init();
 }
@@ -291,11 +309,15 @@ CNode::CNode(const AnfNodeWeakPtrList &weak_inputs, const FuncGraphPtr &func_gra
 
 void CNode::Init() {
   CheckCNodeWeakInput();
-  debug_info()->set_type_name(type_name());
+  if (debug_info() != nullptr) {
+    debug_info()->set_type_name(type_name());
+  }
 }
 
 void CNode::set_debug_info(const NodeDebugInfoPtr &debug_info) {
-  MS_EXCEPTION_IF_NULL(debug_info);
+  if (debug_info == nullptr) {
+    return;
+  }
   debug_info->set_type_name(type_name());
   debug_info->set_debug_name(std::string());  // Clear cached debug name.
   debug_info_ = debug_info;
@@ -618,10 +640,16 @@ Parameter::Parameter(const FuncGraphPtr &func_graph, NodeDebugInfoPtr &&debug_in
   Init();
 }
 
-void Parameter::Init() { debug_info()->set_type_name(type_name()); }
+void Parameter::Init() {
+  if (debug_info() != nullptr) {
+    debug_info()->set_type_name(type_name());
+  }
+}
 
 void Parameter::set_debug_info(const NodeDebugInfoPtr &debug_info) {
-  MS_EXCEPTION_IF_NULL(debug_info);
+  if (debug_info == nullptr) {
+    return;
+  }
   debug_info->set_type_name(type_name());
   debug_info->set_debug_name(std::string());  // Clear cached debug name.
   debug_info_ = debug_info;
@@ -761,10 +789,16 @@ ValueNode::ValueNode(const ValuePtr &value, NodeDebugInfoPtr &&debug_info)
   Init();
 }
 
-void ValueNode::Init() { debug_info()->set_type_name(type_name()); }
+void ValueNode::Init() {
+  if (debug_info() != nullptr) {
+    debug_info()->set_type_name(type_name());
+  }
+}
 
 void ValueNode::set_debug_info(const NodeDebugInfoPtr &debug_info) {
-  MS_EXCEPTION_IF_NULL(debug_info);
+  if (debug_info == nullptr) {
+    return;
+  }
   debug_info->set_type_name(type_name());
   debug_info->set_debug_name(std::string());  // Clear cached debug name.
   debug_info_ = debug_info;
@@ -999,8 +1033,7 @@ bool GetPrimitiveFlag(const PrimitivePtr &prim, const std::string &attr) {
 EffectInfo GetPrimEffectInfo(const PrimitivePtr &prim) {
   bool mem = GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_MEM);
   bool io = GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_IO);
-  bool back_mem = GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_BACKPROP_MEM);
-  return {EffectInfo::kDetected, mem, io, false, back_mem};
+  return {EffectInfo::kDetected, mem, io, false};
 }
 
 std::set<CNodePtr> GetLoadInputs(const AnfNodePtr &node) {

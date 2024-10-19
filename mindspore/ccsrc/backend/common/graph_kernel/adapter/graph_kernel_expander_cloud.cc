@@ -16,14 +16,14 @@
 
 #include "backend/common/graph_kernel/adapter/graph_kernel_expander_cloud.h"
 #include <set>
-#include "mindspore/core/ops/random_ops.h"
-#include "mindspore/core/ops/nn_optimizer_ops.h"
-#include "mindspore/core/ops/nn_ops.h"
-#include "mindspore/core/ops/math_ops.h"
-#include "mindspore/core/ops/lite_ops.h"
-#include "mindspore/core/ops/comparison_ops.h"
-#include "mindspore/core/ops/array_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/ops/op_def/random_ops.h"
+#include "mindspore/ops/op_def/nn_optimizer_ops.h"
+#include "mindspore/ops/op_def/nn_ops.h"
+#include "mindspore/ops/op_def/math_ops.h"
+#include "mindspore/ops/op_def/lite_ops.h"
+#include "mindspore/ops/op_def/comparison_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "include/common/utils/anfalgo.h"
 #include "utils/ms_context.h"
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
@@ -135,6 +135,8 @@ const std::vector<OpWithLevel> expand_ops_with_level_v2 = {
 
 const std::vector<OpWithLevel> expand_ops_with_level_dvm = {
   {kAscendDevice, OpLevel_0, prim::kPrimAdam},
+  {kAscendDevice, OpLevel_0, prim::kPrimAdamApplyOneWithDecayAssign},
+  {kAscendDevice, OpLevel_0, prim::kPrimAddcmul},
   {kAscendDevice, OpLevel_0, prim::kPrimAddN},
   {kAscendDevice, OpLevel_0, prim::kPrimBiasAdd},
   {kAscendDevice, OpLevel_0, prim::kPrimBiasAddGrad},

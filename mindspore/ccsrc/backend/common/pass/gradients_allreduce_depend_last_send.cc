@@ -16,9 +16,9 @@
 
 #include "backend/common/pass/gradients_allreduce_depend_last_send.h"
 #include <algorithm>
-#include "mindspore/core/ops/other_ops.h"
-#include "mindspore/core/ops/array_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/ops/op_def/other_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/parallel_context.h"
 
@@ -36,9 +36,6 @@ bool GradientsAllReduceDependLastSend::Run(const FuncGraphPtr &graph) {
   }
   auto enable_fold_pipeline = parallel::ParallelContext::GetInstance()->enable_fold_pipeline();
   if (enable_fold_pipeline) {
-    return false;
-  }
-  if (common::GetEnv("MS_ENABLE_FRONTEND_SCHEDULING_OPTIMIZATION") == "1") {
     return false;
   }
   std::vector<AnfNodePtr> node_list = TopoSort(graph->get_return());

@@ -18,8 +18,7 @@
 
 #include "ir/func_graph.h"
 
-#include "mindspore/core/ops/sequence_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "ir/core_ops_primitive.h"
 #include "ir/manager.h"
 #include "utils/ordered_set.h"
 #include "abstract/abstract_value.h"
@@ -101,7 +100,7 @@ void FuncGraph::GenerateVarParams(const FuncGraphPtr &specialized_graph, int var
   }
   MS_EXCEPTION_IF_NULL(specialized_graph->GetVariableArgParameter());
   TraceGuard trace_guard(
-    std::make_shared<TraceGenerateVarArg>(specialized_graph->GetVariableArgParameter()->debug_info()));
+    MakeTraceInfo<TraceGenerateVarArg>(specialized_graph->GetVariableArgParameter()->debug_info()));
   AnfNodePtrList var_param_tuple_nodes;
   var_param_tuple_nodes.push_back(NewValueNode(prim::kPrimMakeTuple));
 
@@ -111,8 +110,9 @@ void FuncGraph::GenerateVarParams(const FuncGraphPtr &specialized_graph, int var
     ParameterPtr para = std::make_shared<Parameter>(specialized_graph);
     std::string param_name = varg_name + std::to_string(i);
     para->set_name(param_name);
-    MS_EXCEPTION_IF_NULL(para->debug_info());
-    para->debug_info()->set_name(param_name);
+    if (para->debug_info() != nullptr) {
+      para->debug_info()->set_name(param_name);
+    }
     var_param_tuple_nodes.push_back(para);
     MS_EXCEPTION_IF_NULL(specialized_parameter_list);
     specialized_parameter_list->push_back(para);
@@ -164,8 +164,9 @@ void FuncGraph::GenerateKwParams(const FuncGraphPtr &specialized_graph,
           MS_EXCEPTION(TypeError) << "Multiply values for keyword argument: " << kw_param_name;
         }
         para->set_name(param_name);
-        MS_EXCEPTION_IF_NULL(para->debug_info());
-        para->debug_info()->set_name(param_name);
+        if (para->debug_info() != nullptr) {
+          para->debug_info()->set_name(param_name);
+        }
         kwarg_keys_tuple_nodes.push_back(NewValueNode(kw_param_name));
         auto extract_node =
           specialized_graph->NewCNode({NewValueNode(prim::kPrimExtractKeywordArg), NewValueNode(kw_param_name), para});
@@ -196,8 +197,7 @@ void FuncGraph::GenerateKwargReplNode(const FuncGraphPtr &specialized_graph,
                                       mindspore::HashMap<AnfNodePtr, AnfNodePtr> *repl_nodes) const {
   if (has_kwarg() && !kwarg_keys_tuple_nodes.empty()) {
     MS_EXCEPTION_IF_NULL(specialized_graph);
-    TraceGuard guard(
-      std::make_shared<TraceGenerateKwArg>(specialized_graph->GetVariableKwargParameter()->debug_info()));
+    TraceGuard guard(MakeTraceInfo<TraceGenerateKwArg>(specialized_graph->GetVariableKwargParameter()->debug_info()));
     auto make_tuple_keys = specialized_graph->NewCNode(kwarg_keys_tuple_nodes);
     auto make_tuple_values = specialized_graph->NewCNode(kwarg_values_tuple_nodes);
     auto make_dict_node =
@@ -328,17 +328,15 @@ FuncGraphPtr FuncGraph::GenerateFuncGraph(const AbstractBasePtrList &args_abs_li
                                                    specialized_parameter_list[i]);
   }
 
-  std::shared_ptr<mindspore::FuncGraphManager> manager = mindspore::Manage(specialized_graph, false);
-  auto tr = manager->Transact();
+  ud_chain::Preprocess(specialized_graph);
   for (auto &node_pair : repl_nodes) {
     MS_EXCEPTION_IF_NULL(node_pair.first);
     MS_EXCEPTION_IF_NULL(node_pair.second);
-    MS_LOG(DEBUG) << "GenerateFuncGraph replace:" << node_pair.first->DebugString() << "-"
+    MS_LOG(DEBUG) << "GenerateFuncGraph replace: " << node_pair.first->DebugString() << ", "
                   << node_pair.second->DebugString();
-    (void)tr.Replace(node_pair.first, node_pair.second);
+    ud_chain::Replace(node_pair.first, node_pair.second);
   }
-  tr.SetParameters(specialized_graph, specialized_parameter_list_update);
-  tr.Commit();
+  specialized_graph->set_parameters(specialized_parameter_list_update);
   specialized_graph->set_has_kwarg(false);
   specialized_graph->set_has_vararg(false);
   specialized_graph->set_kwonlyargs_count(0);

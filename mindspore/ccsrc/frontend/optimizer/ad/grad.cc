@@ -81,7 +81,8 @@ FuncGraphPtr LiftFv(const pipeline::ResourceBasePtr &resource, const FuncGraphPt
 #endif
   auto new_res = std::dynamic_pointer_cast<pipeline::Resource>(resource);
   if (new_res == nullptr) {
-    MS_LOG(INTERNAL_EXCEPTION) << "Parameter resources is not a pipeline::Resource";
+    MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, func_graph->return_node())
+      << "Parameter resources is not a pipeline::Resource";
   }
   auto opt_fg = PartialEliminateOptPass(new_res, new_fg);
 #ifdef ENABLE_DUMP_IR
@@ -142,9 +143,15 @@ AnfNodePtr GetJUser(const FuncGraphManagerPtr &manager, const AnfNodePtr &j_node
   }
   auto users = iter->second;
   if (users.size() != 1) {
-    MS_LOG(EXCEPTION) << "The size of J users should be 1, but got " << users.size();
+    MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, j_node) << "The size of J users should be 1, but got " << users.size();
   }
   return users.begin()->first;
+}
+
+void AddToManage(const pipeline::ResourceBasePtr &resources, const FuncGraphPtr &func_graph) {
+  auto manager_ptr = resources->manager();
+  MS_EXCEPTION_IF_NULL(manager_ptr);
+  manager_ptr->AddFuncGraph(func_graph);
 }
 }  // namespace
 
@@ -156,9 +163,7 @@ FuncGraphPtr GradOneFuncGraph(const FuncGraphPtr &func_graph, const opt::Optimiz
     return gradkv->second.func_graph();
   }
   const auto &resources = optimizer->resource();
-  auto manager_ptr = resources->manager();
-  MS_EXCEPTION_IF_NULL(manager_ptr);
-  manager_ptr->AddFuncGraph(func_graph);
+  AddToManage(resources, func_graph);
   auto multi_graph_sink = [&func_graph](const FuncGraphPtr &f) {
     if (MsContext::GetInstance()->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK)) {
       if (func_graph->has_flag(FUNC_GRAPH_FLAG_IGNORE_VALUE)) {
@@ -202,9 +207,7 @@ FuncGraphPtr Grad(const FuncGraphPtr &func_graph, const opt::OptimizerPtr &optim
   }
 
   const auto &resources = optimizer->resource();
-  auto manager_ptr = resources->manager();
-  MS_EXCEPTION_IF_NULL(manager_ptr);
-  manager_ptr->AddFuncGraph(func_graph);
+  AddToManage(resources, func_graph);
 
   FuncGraphPtr grad_fg = func_graph;
   if (func_graph->func_graphs_used().size() != 0 && optimizer->is_first_order_j()) {
@@ -259,8 +262,8 @@ FuncGraphPtr Kprim(const ValueNodePtr &value_node, const pipeline::ResourceBaseP
   return BasicClone(fg);
 }
 
-MetaFuncGraphPtr Kmeta(const PrimitivePtr &prim, const pipeline::ResourceBasePtr &) {
-  MetaFuncGraphPtr fg = g_k_prims.KMetaFuncGraph(prim);
+MetaFuncGraphPtr Kmeta(const PrimitivePtr &prim, const pipeline::ResourceBasePtr &, const AnfNodePtr &node) {
+  MetaFuncGraphPtr fg = g_k_prims.KMetaFuncGraph(prim, node);
   return fg;
 }
 

@@ -14,6 +14,7 @@
 # ==============================================================================
 import copy
 import os
+import random
 import subprocess
 import time
 import psutil
@@ -457,6 +458,7 @@ def test_generator_13():
         np.testing.assert_array_equal(item[1], golden)
         i = i + 1
 
+    i = 0
     for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
         # len should be 2 because col0 is dropped
         assert len(item) == 2
@@ -595,11 +597,13 @@ def test_generator_18():
         np.testing.assert_array_equal(item[1], golden)
         i = i + 1
 
+    i = 0
     for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):  # each data is a dictionary
         # len should be 2 because col0 is dropped
         assert len(item) == 2
         golden = np.array([i * 5])
         np.testing.assert_array_equal(item["out0"], golden)
+        i += 1
 
     ds.config.set_enable_shared_mem(mem_original)
 
@@ -1091,6 +1095,10 @@ def test_generator_mixed_operator():
     Expectation: Success
     """
     logger.info("Test adding computing operator into user defined dataset.")
+
+    if "MS_INDEPENDENT_DATASET" in os.environ and os.environ["MS_INDEPENDENT_DATASET"].lower() == "true":
+        logger.info("Mixed operator with Tensor and ops is no needed to run in independent dataset mode.")
+        return
 
     # create dataset
     data1 = ds.GeneratorDataset(DatasetGeneratorMixed(), ["col0"], shuffle=False, python_multiprocessing=False)
@@ -2447,10 +2455,12 @@ def test_generator_with_dynamic_shared_queue():
         return input_data
 
     def batch_func(input_data, batch_info):
-        return input_data
+        return np.array(input_data)
 
     dataset = ds.GeneratorDataset(DynamicDataset(), column_names=["data"], num_parallel_workers=2,
                                   shuffle=False, max_rowsize=-1)
+    dataset = dataset.map(map_func, num_parallel_workers=2, python_multiprocessing=True, max_rowsize=-1)
+    dataset = dataset.map(map_func, num_parallel_workers=2, python_multiprocessing=True, max_rowsize=-1)
     dataset = dataset.map(map_func, num_parallel_workers=2, python_multiprocessing=True, max_rowsize=-1)
     dataset = dataset.batch(2, num_parallel_workers=2, per_batch_map=batch_func,
                             python_multiprocessing=True, max_rowsize=-1)
@@ -2460,6 +2470,127 @@ def test_generator_with_dynamic_shared_queue():
         np.testing.assert_array_equal(sample["data"], np.array(data[count * 2:(count + 1) * 2]))
         count += 1
     assert count == 3
+
+
+def test_generator_shared_queue_reuse_with_fixed_shape():
+    """
+    Feature: GeneratorDataset
+    Description: Test shared memory reuse with fixed shape data
+    Expectation: The dataset is processed as expected
+    """
+
+    data = np.random.random((32, 32, 1)).astype(np.uint8)  # 1K
+
+    class FixedDataset:
+        def __init__(self):
+            self.data = data
+            self.len = 60
+
+        def __getitem__(self, index):
+            return self.data
+
+        def __len__(self):
+            return self.len
+
+    def map_func(input_data):
+        return input_data
+
+    def batch_func(input_data, batch_info):
+        return np.array(input_data)
+
+    dataset = ds.GeneratorDataset(FixedDataset(), column_names=["data"], num_parallel_workers=2, shuffle=False)
+    dataset = dataset.map(map_func, num_parallel_workers=2, python_multiprocessing=True)
+    dataset = dataset.map(map_func, num_parallel_workers=2, python_multiprocessing=True)
+    dataset = dataset.map(map_func, num_parallel_workers=2, python_multiprocessing=True)
+    dataset = dataset.batch(2, num_parallel_workers=2, per_batch_map=batch_func, python_multiprocessing=True)
+
+    count = 0
+    for sample in dataset.create_dict_iterator(output_numpy=True, num_epochs=1):
+        np.testing.assert_array_equal(sample["data"], np.array([data, data]))
+        count += 1
+    assert count == 30
+
+
+def test_generator_shared_queue_reuse_with_dynamic_shape():
+    """
+    Feature: GeneratorDataset
+    Description: Test shared memory reuse with dynamic shape data
+    Expectation: The dataset is processed as expected
+    """
+
+    data = [np.random.random((32, 32, i + 1)).astype(np.uint8) for i in range(30)]
+
+    class DynamicDataset:
+        def __init__(self):
+            self.data = data
+
+        def __getitem__(self, index):
+            return self.data[index // 2]
+
+        def __len__(self):
+            return len(self.data) * 2
+
+    def map_func(input_data):
+        return input_data
+
+    def batch_func(input_data, batch_info):
+        return np.array(input_data)
+
+    dataset = ds.GeneratorDataset(DynamicDataset(), column_names=["data"], num_parallel_workers=2, shuffle=False)
+    dataset = dataset.map(map_func, num_parallel_workers=2, python_multiprocessing=True)
+    dataset = dataset.map(map_func, num_parallel_workers=2, python_multiprocessing=True)
+    dataset = dataset.map(map_func, num_parallel_workers=2, python_multiprocessing=True)
+    dataset = dataset.batch(2, num_parallel_workers=2, per_batch_map=batch_func, python_multiprocessing=True)
+
+    count = 0
+    for sample in dataset.create_dict_iterator(output_numpy=True, num_epochs=1):
+        np.testing.assert_array_equal(sample["data"], np.array([data[count], data[count]]))
+        count += 1
+    assert count == 30
+
+
+def test_generator_shared_queue_reuse_with_empty_numpy():
+    """
+    Feature: GeneratorDataset
+    Description: Test shared memory reuse with empty numpy and multiple columns
+    Expectation: The dataset is processed as expected
+    """
+
+    data = [(np.random.random((15, 25)), np.random.random((22, 13)), np.random.random((17, 23))),  # (data, data, data)
+            (np.array([]), np.random.random((29, 77)), np.random.random((64, 18))),  # (empty, data, data)
+            (np.random.random((7, 16)), np.array([]), np.random.random((9, 51))),  # (data, empty, data)
+            (np.random.random((3, 111)), np.random.random((5, 27)), np.array([])),  # (data, data, empty)
+            (np.array([]), np.array([]), np.random.random((37, 26))),  # (empty, empty, data)
+            (np.array([]), np.random.random((58, 76)), np.array([])),  # (empty, data, empty)
+            (np.random.random((91, 43)), np.array([]), np.array([])),  # (data, empty, empty)
+            (np.array([]), np.array([]), np.array([]))]  # (empty, empty, empty)
+
+    class DynamicDataset:
+        def __init__(self):
+            self.data = data
+
+        def __getitem__(self, index):
+            return self.data[index]
+
+        def __len__(self):
+            return len(self.data)
+
+    def map_func(input_data):
+        return input_data
+
+    dataset = ds.GeneratorDataset(DynamicDataset(), column_names=["data1", "data2", "data3"],
+                                  num_parallel_workers=2, shuffle=False)
+    dataset = dataset.map(map_func, python_multiprocessing=True)
+    dataset = dataset.map(map_func, python_multiprocessing=True)
+    dataset = dataset.map(map_func, python_multiprocessing=True)
+
+    count = 0
+    num_columns = 3
+    for sample in dataset.create_tuple_iterator(output_numpy=True, num_epochs=1):
+        for i in range(num_columns):
+            np.testing.assert_array_equal(sample[i], data[count][i])
+        count += 1
+    assert count == 8
 
 
 def test_generator_with_invalid_max_row_size():
@@ -2473,6 +2604,99 @@ def test_generator_with_invalid_max_row_size():
         _ = ds.GeneratorDataset(DatasetGenerator(), column_names=["data"], num_parallel_workers=2,
                                 shuffle=False, max_rowsize=-2)
     assert "not within the required interval of [-1, 2147483647]" in str(e.value)
+
+
+def test_generator_with_seed_and_multiprocessing_mode():
+    """
+    Feature: GeneratorDataset
+    Description: test GeneratorDataset with seed in multiprocessing mode
+    Expectation: SUCCESS
+    """
+    origin_seed = ds.config.get_seed()
+    ds.config.set_seed(1234)
+
+    expected_data = [990, 931, 797, 706, 452, 435, 120, 549, 8, 863, 93, 607, 933,
+                     482, 966, 401, 962, 153, 827, 978, 597, 725, 36, 358, 688, 739,
+                     710, 662, 86, 804]
+
+    expected_data2 = [1989, 1930, 1796, 1705, 1451, 1434, 1119, 1548, 1007, 1862, 1606,
+                      1092, 1481, 1932, 1400, 1965, 1152, 1961, 1977, 1826, 1596, 1724,
+                      1035, 1357, 1687, 1738, 1709, 1661, 1085, 1803]
+
+    # Random-accessible object as input source
+    class RandintDataset:
+        def __init__(self):
+            pass
+
+        def __getitem__(self, index):
+            return np.array(random.randint(1, 1000)), np.array(1)
+
+        def __len__(self):
+            return 10
+
+    loader = RandintDataset()
+    dataset = ds.GeneratorDataset(source=loader, column_names=["data", "label"], num_parallel_workers=2)
+
+    def add_column(data):
+        return data, np.array(random.randint(1000, 2000))
+    dataset = dataset.map(add_column, input_columns=["data"], output_columns=["data", "data2"], num_parallel_workers=2,
+                          python_multiprocessing=True)
+
+    epoch = 3
+    dataset_iter = dataset.create_dict_iterator(num_epochs=epoch)
+    index = 0
+    for _ in range(epoch):
+        for item in dataset_iter:
+            assert item["data"] == expected_data[index]
+            assert item["data2"] == expected_data2[index]
+            index += 1
+
+    ds.config.set_seed(origin_seed)
+
+
+def test_generator_with_generator_object_iterated_multi_times():
+    """
+    Feature: GeneratorDataset
+    Description: test GeneratorDataset with generator object iterated in multi times
+    Expectation: SUCCESS
+    """
+
+    # Generator
+    def my_generator(start, end):
+        for i in range(start, end):
+            yield i
+
+    expected = [x for x in my_generator(3, 6)]
+
+    dataset = ds.GeneratorDataset(source=my_generator(3, 6), column_names=["data"])
+
+    assert dataset.get_dataset_size() == 3
+    assert dataset.output_shapes() == [[]]
+    assert dataset.output_types() == [np.int64]
+
+    count = 0
+    for _ in range(5):
+        index = 0
+        for d in dataset.create_tuple_iterator(output_numpy=True):
+            assert len(d) == 1
+            assert d[0] == expected[index]
+            index += 1
+            count += 1
+        assert index == 3
+    assert count == 15
+
+    epochs = 3
+    dataset_iter = dataset.create_tuple_iterator(output_numpy=True, num_epochs=epochs)
+    count = 0
+    for _ in range(epochs):
+        index = 0
+        for d in dataset_iter:
+            assert len(d) == 1
+            assert d[0] == expected[index]
+            index += 1
+            count += 1
+        assert index == 3
+    assert count == 9
 
 
 if __name__ == "__main__":
@@ -2523,6 +2747,7 @@ if __name__ == "__main__":
     test_generator_single_input_4()
     test_generator_single_input_5()
     test_generator_single_input_6()
+    test_generator_one_dimensional_numpy_input()
     test_generator_with_seed_5489_when_dist()
     test_generator_with_set_seed_when_dist()
     test_generator_with_single_numpy()
@@ -2535,4 +2760,9 @@ if __name__ == "__main__":
     test_generator_with_next_and_dataset_size_when_iter()
     test_generator_multiprocessing_with_fixed_handle()
     test_generator_with_dynamic_shared_queue()
+    test_generator_shared_queue_reuse_with_fixed_shape()
+    test_generator_shared_queue_reuse_with_dynamic_shape()
+    test_generator_shared_queue_reuse_with_empty_numpy()
     test_generator_with_invalid_max_row_size()
+    test_generator_with_generator_object_iterated_multi_times()
+    test_generator_with_seed_and_multiprocessing_mode()

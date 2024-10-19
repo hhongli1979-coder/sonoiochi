@@ -18,7 +18,7 @@
 #include <unistd.h>
 #include <future>
 #include <algorithm>
-#include "mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/op_base.h"
+#include "mindspore/ops/kernel/cpu/nnacl/op_base.h"
 #include "src/extendrt/cxx_api/model_pool/resource_manager.h"
 #include "src/common/log_adapter.h"
 #include "include/lite_types.h"
@@ -414,6 +414,7 @@ Status ModelPool::SetWorkersNum(const std::shared_ptr<RunnerConfig> &runner_conf
 }
 
 Status ModelPool::SetWorkersNumaId(std::vector<int> *numa_node_id) {
+  MS_CHECK_TRUE_RET(numa_node_id != nullptr, kLiteNullptr);
   if (!numa_available_) {
     MS_LOG(WARNING) << "numa is not available.";
     numa_node_id->resize(workers_num_, kInvalidNumaId);
@@ -482,6 +483,10 @@ ModelPoolConfig ModelPool::CreateCpuModelPoolConfig(const std::shared_ptr<Runner
       return {};
     }
     auto context = CopyContext(init_context);
+    if (context == nullptr) {
+      MS_LOG(ERROR) << "context is nullptr.";
+      return {};
+    }
     if (init_context->GetThreadAffinityMode() != lite::NO_BIND) {
       // bind by core id
       context->SetThreadAffinity(init_context->GetThreadAffinityMode());

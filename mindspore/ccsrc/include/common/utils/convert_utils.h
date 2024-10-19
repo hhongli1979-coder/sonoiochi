@@ -24,6 +24,7 @@
 #include <vector>
 #include <map>
 #include <set>
+#include <optional>
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
 #include "utils/convert_utils_base.h"
@@ -34,7 +35,7 @@
 #include "ir/func_graph.h"
 #include "ir/kernel_tensor_value.h"
 #include "include/common/visible.h"
-#include "mindspore/core/utils/simple_info.h"
+#include "utils/simple_info.h"
 
 namespace mindspore {
 namespace tensor {
@@ -63,7 +64,8 @@ using NodeMapEquiv = mindspore::HashMap<AnfNodePtr, AnfNodePtr>;
 COMMON_EXPORT bool Isomorphic(const FuncGraphPtr &g1, const FuncGraphPtr &g2, FuncGraphPairMapEquiv *equiv_func_graph,
                               NodeMapEquiv *equiv_node);
 
-COMMON_EXPORT tensor::TensorPtr ScalarToTensor(const ScalarPtr &scalar);
+COMMON_EXPORT tensor::TensorPtr ScalarToTensor(const ScalarPtr &scalar,
+                                               const std::optional<TypePtr> &dtype = std::nullopt);
 
 COMMON_EXPORT tensor::TensorPtr SequenceToTensor(const ValueSequencePtr &sequence);
 
@@ -101,6 +103,13 @@ COMMON_EXPORT ValuePtr UpdateValueByAttrDataType(const ValuePtr &value, const st
 COMMON_EXPORT std::map<SignatureEnumDType, std::pair<TypeId, bool>> GetSignatureTypeMap(
   const std::vector<SignatureEnumDType> &dtypes, const std::vector<TypeId> &args_type_id,
   const std::vector<bool> &args_is_tensor, const std::set<size_t> &write_indices = {});
+
+COMMON_EXPORT TypeId ConvertTypeForTensorsOrScalars(const TypeId &type1, const TypeId &type2);
+
+COMMON_EXPORT bool IsFloatTensor(const TypeId &type_id, bool is_tensor);
+
+COMMON_EXPORT TypeId GetMixPrecisionPromoteType(const std::vector<TypeId> &args_type_id,
+                                                const std::vector<bool> &args_is_tensor);
 
 COMMON_EXPORT std::string ValueSimpleInfoToString(const ValueSimpleInfo &value_simple_info);
 

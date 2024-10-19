@@ -127,7 +127,7 @@ _modules_from_mindspore = (
     "mindspore_rl", "mindformers", "mindpet", "mindpose", "mindface", "mindsearch", "mindinsight", "mindelec",
     "mindflow", "mindsponge", "mindearth", "sciai", "mindquantum", "mindarmour", "mindpandas", "mindvision",
     "mindspore_gl", "mindspore_federated", "mindspore_gs", "mindspore_serving", "mindspore_xai", "mindspore_hub",
-    "ringmo_framework", "troubleshooter", "mindtorch",
+    "ringmo_framework", "troubleshooter", "mindtorch", "mindchemistry",
 )
 
 _global_params = {}
@@ -203,7 +203,7 @@ def get_parse_method_of_class(obj, parse_method=None):
     if parse_method is not None:
         method_name = parse_method
     elif isinstance(obj, nn.Cell):
-        if obj._enable_backward_hook:
+        if obj._backward_hook:
             method_name = "_backward_hook_construct"
         else:
             method_name = "construct"
@@ -486,7 +486,7 @@ def convert_class_to_function(cls_str, cls_obj):
                          f"supported in 'construct' or @jit decorated function. Try to create {cls_str} "
                          f"instances external such as initialized in the method '__init__' before assigning. "
                          f"For more details, please refer to "
-                         f"https://www.mindspore.cn/docs/zh-CN/master/design/dynamic_graph_and_static_graph.html \n")
+                         f"https://www.mindspore.cn/docs/zh-CN/master/model_train/program_form/overview.html \n")
     return convert_class_to_function_map.get(cls_str)
 
 
@@ -931,7 +931,7 @@ class ThirdPartyLibraryChecker:
     """
     def __init__(self):
         self.user_workspace_dir = self.get_top_level_module_path(os.getcwd())
-        self.python_builtin_dir = os.path.abspath(os.path.dirname(os.__file__))
+        self.python_builtin_dir = os.path.realpath(os.path.dirname(os.__file__))
 
     @staticmethod
     def get_jit_modules():
@@ -963,8 +963,8 @@ class ThirdPartyLibraryChecker:
 
     def get_top_level_module_path(self, module_path):
         """Get the path of the top level package of the current working directory."""
-        module_abspath = os.path.abspath(module_path)
-        upper_path = os.path.abspath(os.path.dirname(module_abspath))
+        module_abspath = os.path.realpath(module_path)
+        upper_path = os.path.realpath(os.path.dirname(module_abspath))
         if module_abspath == upper_path:
             return module_abspath
         # Check whether __init__.py exists in the upper directory.
@@ -990,7 +990,7 @@ class ThirdPartyLibraryChecker:
         # A modules without __file__ attribute is considered to be in user workspace.
         if not hasattr(module, '__file__'):
             return False
-        module_path = os.path.abspath(module.__file__)
+        module_path = os.path.realpath(module.__file__)
         # Python builtin modules are treated as third-party libraries.
         if module_path.startswith(self.python_builtin_dir):
             logger.debug(f"Found python builtin module '{module.__name__}', which is a third-party module.")
@@ -1180,6 +1180,7 @@ class Parser:
         return SYNTAX_SUPPORTED
 
     def check_lambda(self, src):
+        """Check if the lamda expressions is correct."""
         obj_type = get_obj_type(self.fn)
         if (obj_type != RESOLVE_TYPE_FUNCTION or src[:4] == "def ") and is_lambda_function(self.fn):
             logger.debug("fn is lambda: %r", self.fn)
@@ -1242,6 +1243,7 @@ class Parser:
         return None, None
 
     def get_name_from_namespace(self, value):
+        """Get the name of value from namespace"""
         try:
             value_str = value.__name__
             logger.debug(

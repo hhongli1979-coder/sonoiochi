@@ -20,9 +20,9 @@
 #include <utility>
 #include <memory>
 #include "tools/optimizer/graph/make_list_pass.h"
-#include "mindspore/core/abstract/ops/primitive_infer_map.h"
-#include "mindspore/core/utils/anf_utils.h"
-#include "ops/sequence_ops.h"
+#include "abstract/ops/primitive_infer_map.h"
+#include "utils/anf_utils.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
 
 namespace mindspore::opt {
 // From:
@@ -39,6 +39,7 @@ AnfNodePtr MakeListPass::ConvertMakeListToMakeTuple(const CNodePtr &node) {
   // Inputs of node should be [make_list, item1, item2, ...], so offset by 1 to get items;
   (void)inputs.insert(inputs.cend(), node->inputs().cbegin() + 1, node->inputs().cend());
   auto tuple_cnode = node->func_graph()->NewCNode(std::move(inputs));
+  MS_CHECK_TRUE_RET(tuple_cnode != nullptr, nullptr);
   tuple_cnode->set_fullname_with_scope(node->fullname_with_scope() + "_MakeTuple");
   return tuple_cnode;
 }
@@ -283,7 +284,7 @@ STATUS MakeListPass::MakeListToMakeTuple(const FuncGraphPtr &func_graph) {
         add_todo(fg->return_node());
       }
     }
-    TraceGuard trace_guard(std::make_shared<TraceOpt>(node->debug_info()));
+    TraceGuard trace_guard(MakeTraceInfo<TraceOpt>(node->debug_info()));
     ScopeGuard scope_guard(node->scope());
     auto new_node = MakeListNodeRewrite(node);
     if (new_node != nullptr) {

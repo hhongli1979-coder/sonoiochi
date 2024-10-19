@@ -194,6 +194,22 @@ bool GenerateAclInitJson(const string &json_file_path) {
 }
 }  // namespace
 
+bool EnableLccl() {
+  auto ascend_soc_version = MsContext::GetInstance()->ascend_soc_version();
+  if (ascend_soc_version != "ascend910b") {
+    return false;
+  }
+  auto enable_infer_boost = MsContext::GetInstance()->IsEnableInferBoost();
+  if (!enable_infer_boost) {
+    return false;
+  }
+  static bool disable_lccl = common::GetEnv("MS_ENABLE_LCCL") == "off";
+  if (disable_lccl) {
+    return false;
+  }
+  return true;
+}
+
 void InitializeAcl() {
   std::lock_guard<std::mutex> lock(g_acl_init_mutex);
   if (g_acl_initialized) {

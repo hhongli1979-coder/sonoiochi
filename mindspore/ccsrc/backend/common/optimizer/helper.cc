@@ -25,10 +25,10 @@
 #include <deque>
 #include <vector>
 #include "kernel/kernel_build_info.h"
-#include "mindspore/core/ops/sequence_ops.h"
-#include "mindspore/core/ops/nn_ops.h"
-#include "mindspore/core/ops/array_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/nn_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "utils/hash_set.h"
 #include "include/common/utils/utils.h"
 #include "base/base_ref.h"
@@ -44,7 +44,7 @@
 #include "backend/operator/ops_backend_infer_function.h"
 #include "frontend/operator/ops_front_infer_function.h"
 #include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
-#include "mindspore/ccsrc/plugin/device/cpu/kernel/pyexecute/py_execute_cpu_kernel.h"
+#include "mindspore/ops/kernel/cpu/pyexecute/py_execute_cpu_kernel.h"
 #include "include/common/profiler.h"
 #include "abstract/ops/primitive_infer_map.h"
 
@@ -54,12 +54,18 @@ namespace {
 constexpr size_t kType32Len = 4;
 constexpr size_t kType64Len = 8;
 constexpr auto kNopNodeRealInputIndex = 1;
+constexpr auto kInputIdx2 = 2;
+constexpr auto kInputIdx3 = 3;
+constexpr auto kInputIdx4 = 4;
+constexpr auto kInputIdx5 = 5;
+constexpr auto kInputIdx6 = 6;
+
 const std::map<std::string, std::map<size_t, TypeId>> OpInputDtypeMap = {{prim::kPrimGroupedMatmul->name(),
-                                                                          {{2, TypeId::kNumberTypeFloat16},
-                                                                           {3, TypeId::kNumberTypeUInt64},
-                                                                           {4, TypeId::kNumberTypeFloat32},
-                                                                           {5, TypeId::kNumberTypeFloat16},
-                                                                           {6, TypeId::kNumberTypeFloat16}}}};
+                                                                          {{kInputIdx2, TypeId::kNumberTypeFloat16},
+                                                                           {kInputIdx3, TypeId::kNumberTypeUInt64},
+                                                                           {kInputIdx4, TypeId::kNumberTypeFloat32},
+                                                                           {kInputIdx5, TypeId::kNumberTypeFloat16},
+                                                                           {kInputIdx6, TypeId::kNumberTypeFloat16}}}};
 
 void UpdateDumpFlagAndDebugInfo(const CNodePtr &node, const std::vector<AnfNodePtr> &orig_nodes) {
   MS_EXCEPTION_IF_NULL(node);
@@ -167,9 +173,9 @@ void CheckCNodeInputSize(const CNodePtr &cnode, size_t input_tensor_size) {
   MS_EXCEPTION_IF_NULL(cnode);
   auto real_input_tensor_num = common::AnfAlgo::GetInputTensorNum(cnode);
   if (real_input_tensor_num != input_tensor_size) {
-    MS_LOG(EXCEPTION) << "The input tensor size[" << real_input_tensor_num
-                      << "] of node [" + cnode->DebugString() + "] is not equal to " << input_tensor_size
-                      << trace::DumpSourceLines(cnode);
+    MS_LOG_WITH_NODE(EXCEPTION, cnode) << "The input tensor size[" << real_input_tensor_num
+                                       << "] of node [" + cnode->DebugString() + "] is not equal to "
+                                       << input_tensor_size << trace::DumpSourceLines(cnode);
   }
 }
 
@@ -653,7 +659,7 @@ CNodePtr CreateMakeTupleNode(const FuncGraphPtr &func_graph, const std::vector<A
   return make_tuple;
 }
 
-ValueNodePtr CreateShapeValueNode(const FuncGraphPtr &func_graph, const std::vector<int64_t> &shape, bool to_tensor) {
+ValueNodePtr CreateShapeValueNode(const FuncGraphPtr &func_graph, const ShapeVector &shape, bool to_tensor) {
   MS_EXCEPTION_IF_NULL(func_graph);
   auto kernel_graph = func_graph->cast<KernelGraphPtr>();
   MS_EXCEPTION_IF_NULL(kernel_graph);
@@ -691,6 +697,21 @@ ValueNodePtr CreateShapeValueNode(const FuncGraphPtr &func_graph, const std::vec
   MS_EXCEPTION_IF_NULL(shape_value_node);
   kernel_graph->AddValueNodeToGraph(shape_value_node);
   return shape_value_node;
+}
+
+CNodePtr CreateReshapeNode(const FuncGraphPtr &graph, const AnfNodePtr &input_node, const ShapeVector &shape) {
+  MS_EXCEPTION_IF_NULL(input_node);
+
+  auto shape_node = CreateShapeValueNode(graph, shape);
+  AnfNodePtrList reshape_inputs = {NewValueNode(std::make_shared<Primitive>(kReshapeOpName)), input_node, shape_node};
+  auto reshape_node = NewCNode(reshape_inputs, graph);
+  MS_EXCEPTION_IF_NULL(reshape_node);
+  reshape_node->set_scope(input_node->scope());
+  common::AnfAlgo::SetNodeAttr(kAttrShape, MakeValue(shape), reshape_node);
+  auto data_type = common::AnfAlgo::GetOutputInferDataType(input_node, kIndex0);
+  common::AnfAlgo::SetOutputInferTypeAndShape({data_type}, {shape}, reshape_node.get());
+
+  return reshape_node;
 }
 
 CNodePtr AddCastNode(const FuncGraphPtr &func_graph, const TypeId dst_type, const CNodePtr &node, const bool is_input,
@@ -759,20 +780,20 @@ bool AnfEqual(const BaseRef &a, const BaseRef &b) {
     } else if (a_node->isa<ValueNode>() && b_node->isa<ValueNode>()) {
       auto a_value_node_ptr = a_node->cast<ValueNodePtr>();
       if (a_value_node_ptr == nullptr) {
-        MS_LOG(INTERNAL_EXCEPTION) << "Cast value node ptr fail.";
+        MS_LOG(INTERNAL_EXCEPTION) << "Cast value node ptr fail, node: " << a_node->DebugString();
       }
       auto a_value_ptr = a_value_node_ptr->value();
       if (a_value_ptr == nullptr) {
-        MS_LOG(INTERNAL_EXCEPTION) << "Value ptr is nullptr.";
+        MS_LOG(INTERNAL_EXCEPTION) << "Value ptr is nullptr, node: " << a_node->DebugString();
       }
 
       auto b_value_node_ptr = b_node->cast<ValueNodePtr>();
       if (b_value_node_ptr == nullptr) {
-        MS_LOG(INTERNAL_EXCEPTION) << "Cast value node ptr fail.";
+        MS_LOG(INTERNAL_EXCEPTION) << "Cast value node ptr fail, node: " << b_node->DebugString();
       }
       auto b_value_ptr = b_value_node_ptr->value();
       if (b_value_ptr == nullptr) {
-        MS_LOG(INTERNAL_EXCEPTION) << "Value ptr is nullptr.";
+        MS_LOG(INTERNAL_EXCEPTION) << "Value ptr is nullptr, node: " << b_node->DebugString();
       }
       if (a_value_ptr->isa<tensor::Tensor>() && b_value_ptr->isa<tensor::Tensor>()) {
         auto a_tensor_ptr = a_value_ptr->cast<tensor::TensorPtr>();
@@ -891,6 +912,7 @@ std::pair<AbstractBasePtr, size_t> RectifyAbstractFromStructuralAttr(const Value
       if (abs->isa<abstract::AbstractSequence>() &&
           std::find(list_start_vec.begin(), list_start_vec.end(), input_index + offset) != list_start_vec.end()) {
         auto abs_seq = abs->cast<abstract::AbstractSequencePtr>();
+        MS_EXCEPTION_IF_NULL(abs_seq);
         const auto &elements = abs_seq->elements();
         bool is_nested = std::any_of(elements.begin(), elements.end(),
                                      [](const AbstractBasePtr &abs) { return abs->isa<abstract::AbstractSequence>(); });
@@ -1018,6 +1040,7 @@ AbstractBasePtrList RectifyAbstractFromDynamicInput(const PrimitivePtr &prim,
 }
 
 AbstractBasePtrList RectifyAbstract(const PrimitivePtr &prim, const AbstractBasePtrList &input_abstract) {
+  MS_EXCEPTION_IF_NULL(prim);
   auto input_structural = prim->GetAttr(kAttrTupleInputStructural);
   if (input_structural != nullptr) {
     if (prim->HasAttr(kAttrListStartIndex)) {
@@ -1049,6 +1072,7 @@ inline AbstractBasePtr InferShapeWithCheck(const PrimitivePtr &prim, const Primi
       out_abs = infer.InferShapeAndType(nullptr, prim_clone, infer_spec_list);
     } else {
       out_abs = orig_abs->Clone();
+      MS_EXCEPTION_IF_NULL(out_abs);
       auto shape = infer.InferShape(prim_clone, infer_spec_list);
       if (shape == nullptr) {
         MS_LOG(EXCEPTION) << "Infer shape with backend function failed";
@@ -1223,6 +1247,20 @@ void GetPrimitiveChangeInfo(const PrimitivePtr &prim, std::string *me_name, bool
   }
 }
 
+PrimitivePtr GetClonePrimitive(const PrimitivePtr &prim, std::string *ori_name) {
+  PrimitivePtr prim_clone = prim;
+  std::string me_name;
+  bool ir_change = false;
+  GetPrimitiveChangeInfo(prim, &me_name, &ir_change);
+  if (!me_name.empty()) {
+    prim_clone = prim->Clone();
+    MS_EXCEPTION_IF_NULL(prim_clone);
+    prim_clone->set_name(me_name);
+    *ori_name = prim->name();
+  }
+  return prim_clone;
+}
+
 void CppInferShape(const PrimitivePtr &prim, const AbstractBasePtrList &args_spec_list, const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(prim);
   MS_EXCEPTION_IF_NULL(cnode);
@@ -1239,18 +1277,8 @@ void CppInferShape(const PrimitivePtr &prim, const AbstractBasePtrList &args_spe
     }
   }
 
-  PrimitivePtr prim_clone = prim;
-  MS_EXCEPTION_IF_NULL(prim_clone);
-  std::string me_name;
   std::string ori_name;
-  bool ir_change = false;
-  GetPrimitiveChangeInfo(prim, &me_name, &ir_change);
-  if (!me_name.empty()) {
-    prim_clone = prim->Clone();
-    ori_name = prim->name();
-    prim_clone->set_name(me_name);
-  }
-
+  const auto &prim_clone = GetClonePrimitive(prim, &ori_name);
   auto infer_spec_list = RectifyAbstract(prim_clone, args_spec_list);
   AbstractBasePtr out_abs = InferShapeWithCheck(prim, prim_clone, infer_spec_list, old_abs, cnode);
 
@@ -1265,17 +1293,8 @@ void CppInferShape(const PrimitivePtr &prim, const AbstractBasePtrList &args_spe
 
 AbstractBasePtr CppInferShapeAndType(const PrimitivePtr &prim, const AbstractBasePtrList &args_spec_list) {
   MS_EXCEPTION_IF_NULL(prim);
-  PrimitivePtr prim_clone = prim;
-  MS_EXCEPTION_IF_NULL(prim_clone);
-  std::string me_name;
   std::string ori_name;
-  bool ir_change = false;
-  GetPrimitiveChangeInfo(prim, &me_name, &ir_change);
-  if (!me_name.empty()) {
-    prim_clone = prim->Clone();
-    ori_name = prim->name();
-    prim_clone->set_name(me_name);
-  }
+  const auto &prim_clone = GetClonePrimitive(prim, &ori_name);
 
   AbstractBasePtr ret;
   if (auto abstract_optional = abstract::InferAbstractByFuncImpl(prim_clone, args_spec_list);
@@ -1414,7 +1433,8 @@ size_t GetInputNodeIndex(const AnfNodePtr &input, const CNodePtr &user_node) {
   AnfNodePtrList input_list = user_node->inputs();
   auto pos = std::find(input_list.begin(), input_list.end(), input);
   if (pos == input_list.end()) {
-    MS_LOG(EXCEPTION) << input->fullname_with_scope() << " is not the input of " << user_node->fullname_with_scope();
+    MS_LOG_WITH_NODE(EXCEPTION, user_node)
+      << input->fullname_with_scope() << " is not the input of " << user_node->fullname_with_scope();
   }
 
   // The first input is Primitive and needs to be skipped.
@@ -1457,6 +1477,7 @@ int64_t SplitTupleInputs(const FuncGraphPtr &graph, const AnfNodePtr &tuple_inpu
 }
 
 static bool IsNotSequenceOfTensor(const abstract::AbstractBasePtr &abs) {
+  MS_EXCEPTION_IF_NULL(abs);
   if (abs->isa<abstract::AbstractTensor>()) {
     return false;
   }
@@ -1475,6 +1496,7 @@ static bool IsNotSequenceOfTensor(const abstract::AbstractBasePtr &abs) {
 }
 
 std::vector<int64_t> GenPrintAttrDynInputSizes(const CNodePtr &cnode) {
+  MS_EXCEPTION_IF_NULL(cnode);
   int64_t num_inputs = 0;
   std::vector<AnfNodePtr> node_inputs = cnode->inputs();
   for (size_t node_inputs_index = 1; node_inputs_index < node_inputs.size(); ++node_inputs_index) {
@@ -1520,6 +1542,8 @@ void UseEmptyNodeReplaceNone(const FuncGraphPtr &graph, const std::string &cnode
 void GetPlantInputsAndSize(const FuncGraphPtr &graph, const CNodePtr &cnode_ptr, std::vector<AnfNodePtr> *plant_inputs,
                            std::vector<int64_t> *dyn_input_sizes) {
   MS_EXCEPTION_IF_NULL(cnode_ptr);
+  MS_EXCEPTION_IF_NULL(plant_inputs);
+  MS_EXCEPTION_IF_NULL(dyn_input_sizes);
   auto cnode_name = common::AnfAlgo::GetCNodeName(cnode_ptr);
   plant_inputs->push_back(common::AnfAlgo::GetCNodePrimitiveNode(cnode_ptr));
   size_t input_num = cnode_ptr->size() - 1;
@@ -1581,7 +1605,7 @@ AnfNodePtr ConvertMakeTupleInputToPlantInputs(const FuncGraphPtr &graph, const C
   }
   std::vector<AnfNodePtr> plant_inputs;
   std::vector<int64_t> dyn_input_sizes;
-  GetPlantInputsAndSize(graph, cnode_ptr, &plant_inputs, &dyn_input_sizes);
+  (void)GetPlantInputsAndSize(graph, cnode_ptr, &plant_inputs, &dyn_input_sizes);
 
   // If there is dynamic input, set the dyn_input_sizes as an attribute and update the inputs.
   if (std::any_of(dyn_input_sizes.begin(), dyn_input_sizes.end(), [](int64_t s) { return s >= 0; })) {

@@ -18,10 +18,10 @@
 
 #include <map>
 #include <set>
-#include "ops/ascend_op_name.h"
-#include "ops/other_op_name.h"
-#include "ops/array_op_name.h"
-#include "ops/framework_op_name.h"
+#include "mindspore/ops/op_def/ascend_op_name.h"
+#include "mindspore/ops/op_def/other_op_name.h"
+#include "mindspore/ops/op_def/array_op_name.h"
+#include "mindspore/ops/op_def/framework_op_name.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
@@ -30,6 +30,7 @@
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
 #include "plugin/device/ascend/hal/hardware/ascend_collective_comm_lib.h"
 #include "plugin/device/ascend/hal/device/ascend_memory_manager.h"
+#include "plugin/device/ascend/hal/common/ascend_utils.h"
 
 using AscendCollectiveCommLib = mindspore::device::ascend::AscendCollectiveCommLib;
 namespace {
@@ -59,8 +60,6 @@ std::string MsOpNameToHcomOpType(const std::string &ms_op_type) {
 
 namespace mindspore {
 namespace kernel {
-int64_t op_tag = 0;
-
 void CheckReduceOpUnderComplexInput(const std::vector<KernelTensor *> &inputs, const PrimitivePtr &prim,
                                     const HcclReduceOp &op_type) {
   MS_EXCEPTION_IF_NULL(prim);
@@ -138,7 +137,8 @@ bool HcclKernel::Init(const std::vector<KernelTensor *> &inputs, const std::vect
 
   if (common::GetEnv(kSimulationLevel).empty() && !common::IsNeedProfileMemory()) {
 #ifdef ENABLE_INTERNAL_KERNELS
-    if (!common::GetEnv("MS_ENABLE_LCCL").empty()) {
+    bool enable_lccl = device::ascend::EnableLccl();
+    if (enable_lccl) {
       LoadLcclLibrary();
     } else {
       LoadHcclLibrary();
@@ -177,7 +177,7 @@ void HcclKernel::CalLoopSize() {
   if (kernel_name_ == kReduceScatterOpName && fusion >= 1) {
     loop_size_ = hccl_kernel_output_shape_list_.size();
   }
-  if (kernel_name_ == kAllToAllvOpName || kernel_name_ == kAllToAllOpName) {
+  if (kernel_name_ == kAlltoAllVOpName || kernel_name_ == kAllToAllOpName) {
     loop_size_ = hccl_kernel_output_shape_list_.size();
   }
   // For MatMulAllReduce, output number is 1.

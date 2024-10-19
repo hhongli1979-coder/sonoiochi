@@ -16,11 +16,11 @@
 #include "plugin/device/ascend/optimizer/ge/add_noop_to_es_grad.h"
 #include <vector>
 #include <memory>
-#include "ops/nn_ops.h"
-#include "ops/array_ops.h"
-#include "ops/auto_generate/gen_ops_primitive.h"
+#include "mindspore/ops/op_def/nn_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
 #include "include/backend/anf_runtime_algorithm.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "include/common/utils/anfalgo.h"
 
 namespace mindspore {
@@ -32,7 +32,7 @@ bool IsESGradOps(const BaseRef &ref) {
     MS_EXCEPTION_IF_NULL(node);
     const mindspore::HashSet<PrimitivePtr, PrimitiveHasher, PrimitiveEqual> es_grad_prims = {
       prim::kPrimEmbeddingApplyAdam, prim::kPrimEmbeddingApplyAdamW, prim::kPrimEmbeddingApplyAdaGrad,
-      prim::kPrimEmbeddingApplyFtrl};
+      prim::kPrimEmbeddingApplyFtrl, prim::kPrimEmbeddingApplySgd,   prim::kPrimEmbeddingApplyRmsprop};
     if (IsOneOfPrimitiveCNode(node, es_grad_prims)) {
       return true;
     }
@@ -156,7 +156,7 @@ const AnfNodePtr AddNoOpToESGrad::Process(const FuncGraphPtr &func_graph, const 
   CNodePtr cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   if (InsertNoOpForOutput(func_graph, node) == nullptr) {
-    MS_LOG(EXCEPTION) << "Insert NoOp for node: " << node->fullname_with_scope() << " failed.";
+    MS_LOG_WITH_NODE(EXCEPTION, node) << "Insert NoOp for node: " << node->fullname_with_scope() << " failed.";
   }
   return node;
 }
