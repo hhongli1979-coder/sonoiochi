@@ -2047,14 +2047,13 @@ AnfNodePtr AnfAlgo::GetTupleIndexes(const AnfNodePtr &node, std::vector<size_t> 
   MS_LOG(DEBUG) << "Get real node:" << node->DebugString();
   return node;
 }
-bool AnfAlgo::CheckStridedSliceForwardOrBackwardNeedRun(const AnfNodePtr &node, const std::string &node_name,
+bool AnfAlgo::CheckStridedSliceForwardOrBackwardNeedRun(const CNodePtr &cnode, const std::string &node_name,
                                                         const std::vector<size_t> &check_idx) {
   // stridedslice || StridedSliceGrad
   ShapeVector GetInputVec = [](CNodePtr cnode, size_t input_idx, std::string node_name, std::string input_name) {
     auto input_node = cnode->input(input_idx);
     MS_EXCEPTION_IF_NULL(input_node);
-    MS_EXCEPTION_IF_CHECK_FAIL(input_node->NodeType() == inner::NType::Tensor, "input must be a Tensor");
-    auto input_tensornode = input_node->As<inner::ConstTensorNode>();
+    auto input_tensornode = input_node->As<graphkernel::inner::ConstTensorNode>();
     auto input_vec = CheckAndConvertUtils::CheckTensorIntValue(input_name, input_tensornode->data(), node_name);
     return input_vec;
   };
@@ -2114,7 +2113,6 @@ bool AnfAlgo::IsNopNode(const AnfNodePtr &node) {
   auto node_name = AnfAlgo::GetCNodeName(cnode);
   if (node_name == "StridedSlice") {
     std::vector<size_t> check_idx = {1, 2, 3};
-    bool is_forward = node_name == "StridedSlice";
     return CheckStridedSliceForwardOrBackwardNeedRun(cnode, node_name, check_idx);
   } else if (node_name == "StridedSliceGrad") {
     std::vector<size_t> check_idx = {2, 3, 4};
