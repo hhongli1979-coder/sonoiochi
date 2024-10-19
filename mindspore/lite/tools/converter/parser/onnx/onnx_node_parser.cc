@@ -39,6 +39,7 @@ static std::unordered_map<int, mindspore::TypeId> kOnnxTypeTransferMap = {
   {onnx::TensorProto_DataType_FLOAT16, mindspore::kNumberTypeFloat16},
   {onnx::TensorProto_DataType_FLOAT, mindspore::kNumberTypeFloat32},
   {onnx::TensorProto_DataType_DOUBLE, mindspore::kNumberTypeFloat64},
+  {onnx::TensorProto_DataType_BFLOAT16, mindspore::kNumberTypeBFloat16},
   {onnx::TensorProto_DataType_BOOL, mindspore::kNumberTypeBool}};
 }  // namespace
 
@@ -229,6 +230,10 @@ STATUS OnnxNodeParser::SetDataTypeAndValue(const onnx::TensorProto &onnx_tensor,
     case onnx::TensorProto_DataType_BOOL:
       *type = GetDataTypeFromOnnx(onnx::TensorProto_DataType_BOOL);
       SetTypeAndValueForBool(onnx_tensor, value, data_count);
+      break;
+    case onnx::TensorProto_DataType_BFLOAT16:
+      *type = GetDataTypeFromOnnx(onnx::TensorProto_DataType_BFLOAT16);
+      SetTypeAndValueForFloat(onnx_tensor, value, data_count);
       break;
     default:
       MS_LOG(ERROR) << "The data type is not supported.";
