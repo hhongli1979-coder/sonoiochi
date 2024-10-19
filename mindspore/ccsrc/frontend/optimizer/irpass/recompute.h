@@ -21,8 +21,8 @@
 #include <algorithm>
 #include <utility>
 #include "frontend/optimizer/irpass.h"
-#include "mindspore/core/ops/sequence_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "frontend/optimizer/optimizer.h"
 #include "frontend/optimizer/anf_visitor.h"
 #include "include/common/utils/anfalgo.h"
@@ -36,8 +36,6 @@ constexpr auto kPrimalFgCallerUserDataKey = "primal_fg_caller";
 bool EnableCellReuse();
 
 bool HasBpropGetter(const OptimizerPtr &opt, const AnfNodePtr &k_fg_caller);
-
-AnfNodePtr GetBpropCaller(const FuncGraphManagerPtr &manager, const AnfNodePtr &bprop_getter);
 
 bool AddRecomputeNodes(const FuncGraphPtr &root, const opt::OptimizerPtr &opt);
 

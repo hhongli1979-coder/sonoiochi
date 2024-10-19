@@ -16,8 +16,8 @@
 
 #include "runtime/graph_scheduler/graph_scheduler.h"
 #include <queue>
-#include "ops/sequence_ops.h"
-#include "ops/framework_ops.h"
+#include "op_def/sequence_ops.h"
+#include "op_def/framework_ops.h"
 #include "runtime/graph_scheduler/scheduler_helper.h"
 #include "runtime/graph_scheduler/actor/memory_manager_actor.h"
 #include "runtime/graph_scheduler/actor/kernel_async_launch_actor.h"
@@ -3301,13 +3301,15 @@ void GraphScheduler::BindNumaNode() {
   if (numa_handle_ == nullptr) {
     numa_handle_ = GetNumaAdapterHandle();
     if (numa_handle_ == nullptr) {
-      MS_LOG(EXCEPTION) << "Load numa library failed.";
+      MS_LOG(WARNING) << "Load numa library failed.";
+      return;
     }
   }
   (void)LoadNumaCpuInfo(numa_handle_.get(), rank_id, &numa_cpus_);
   auto ret = NumaBind(numa_handle_.get(), rank_id);
   if (ret != StatusCode::kSuccess) {
-    MS_LOG(EXCEPTION) << "Bind numa node failed, ret = " << ret.GetErrDescription();
+    MS_LOG(WARNING) << "Bind numa node failed, ret = " << ret.GetErrDescription();
+    return;
   }
   MS_LOG(INFO) << "Numa bind memory and cpu successful.";
 #endif

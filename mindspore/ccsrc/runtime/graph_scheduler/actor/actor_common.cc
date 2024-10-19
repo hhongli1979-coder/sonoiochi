@@ -17,9 +17,9 @@
 #include "runtime/graph_scheduler/actor/actor_common.h"
 #include <memory>
 #include <unordered_map>
-#include "ops/framework_op_name.h"
-#include "ops/framework_ops.h"
-#include "ops/structure_op_name.h"
+#include "op_def/framework_op_name.h"
+#include "op_def/framework_ops.h"
+#include "op_def/structure_op_name.h"
 #include "runtime/graph_scheduler/device_tensor_store.h"
 #include "utils/ms_context.h"
 #include "utils/ms_utils.h"
@@ -258,7 +258,7 @@ bool EnableTraceMemory() {
   }
 
   static const char kEnableTraceMemoryEnv[] = "MS_ENABLE_TRACE_MEMORY";
-  static bool ret = common::GetEnv(kEnableTraceMemoryEnv) == "1";
+  static bool ret = common::GetEnv(kEnableTraceMemoryEnv, "on") == "on";
   if (ret) {
     MS_LOG(INFO) << "Enable trace memory to optimize dynamic memory manage performance.";
   }

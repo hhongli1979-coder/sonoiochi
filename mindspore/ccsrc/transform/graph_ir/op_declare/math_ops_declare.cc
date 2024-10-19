@@ -17,10 +17,10 @@
 #include "transform/graph_ir/op_declare/math_ops_declare.h"
 #include <string>
 #include <vector>
-#include "ops/math_ops.h"
-#include "ops/nn_ops.h"
-#include "ops/other_ops.h"
-#include "ops/structure_ops.h"
+#include "op_def/math_ops.h"
+#include "op_def/nn_ops.h"
+#include "op_def/other_ops.h"
+#include "op_def/structure_ops.h"
 
 namespace mindspore::transform {
 // ActsULQ
@@ -553,7 +553,8 @@ REG_ADPT_DESC(SilentCheck, prim::kPrimSilentCheck->name(), ADPT_DESC(SilentCheck
 
 // Cross
 INPUT_MAP(Cross) = {{1, INPUT_DESC(x1)}, {2, INPUT_DESC(x2)}};
-ATTR_MAP(Cross) = {{"dim", ATTR_DESC(dim, AnyTraits<int64_t>())}};
+ATTR_MAP(Cross) = EMPTY_ATTR_MAP;
+INPUT_ATTR_MAP(Cross) = {{3, ATTR_DESC(dim, AnyTraits<int64_t>())}};
 OUTPUT_MAP(Cross) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Cross, prim::kPrimCross->name(), ADPT_DESC(Cross))
 

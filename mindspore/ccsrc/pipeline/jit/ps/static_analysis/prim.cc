@@ -41,14 +41,14 @@
 #include "include/common/utils/primfunc_utils.h"
 #include "ir/anf.h"
 #include "ir/cell.h"
-#include "ops/arithmetic_ops.h"
-#include "ops/comparison_ops.h"
-#include "ops/framework_ops.h"
-#include "ops/other_ops.h"
-#include "ops/sequence_ops.h"
-#include "ops/structure_ops.h"
-#include "ops/array_op_name.h"
-#include "ops/op_utils.h"
+#include "op_def/arithmetic_ops.h"
+#include "op_def/comparison_ops.h"
+#include "op_def/framework_ops.h"
+#include "op_def/other_ops.h"
+#include "op_def/sequence_ops.h"
+#include "op_def/structure_ops.h"
+#include "op_def/array_op_name.h"
+#include "ops_utils/op_utils.h"
 #include "pipeline/jit/ps/debug/trace.h"
 #include "pipeline/jit/ps/fallback.h"
 #include "pipeline/jit/ps/parse/data_converter.h"
@@ -2742,8 +2742,8 @@ AnfNodePtr CheckAndConvertPrimitiveArgs(const PrimitivePtr &prim,
   };
 
   auto new_cnode = CheckAndConvertPrimitiveArgs(prim, graph, args_pair, eval_func, is_preprocessed);
-  MS_LOG(INFO) << "Convert primitive args: " << prim->name() << ". node: " << out_conf->node()->DebugString()
-               << ", new_node: " << new_cnode->DebugString();
+  MS_LOG(DEBUG) << "Convert primitive args: " << prim->name() << ". node: " << out_conf->node()->DebugString()
+                << ", new_node: " << new_cnode->DebugString();
   return new_cnode;
 }
 
@@ -2826,8 +2826,8 @@ EvalResultPtr PrimitiveArgsToInputsEvaluator::EvalPrim(const AnalysisEnginePtr &
 
   new_node->set_debug_info(cnode->debug_info());
   auto new_conf = engine->MakeConfig(new_node, out_conf->context(), out_conf->func_graph());
-  MS_LOG(INFO) << "Convert primitive args to inputs: " << prim_->ToString() << ". node: " << cnode->DebugString()
-               << ", new node: " << new_node->DebugString();
+  MS_LOG(DEBUG) << "Convert primitive args to inputs: " << prim_->ToString() << ". node: " << cnode->DebugString()
+                << ", new node: " << new_node->DebugString();
   return engine->ForwardConfig(out_conf, new_conf);
 }
 

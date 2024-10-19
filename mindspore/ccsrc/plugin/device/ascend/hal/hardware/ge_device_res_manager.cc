@@ -58,6 +58,10 @@ std::string GetCurrentDir() {
 ::ge::MemBlock *GeAllocator::Malloc(size_t size) {
   auto addr = res_manager_->AllocateMemory(size);
   MS_LOG(DEBUG) << "GE Allocator malloc addr: " << addr << " size: " << size;
+  if (addr == nullptr) {
+    MS_LOG(ERROR) << "GE Allocator malloc addr failed.";
+    return nullptr;
+  }
   auto mem_block = new ::ge::MemBlock(*this, addr, size);
   return mem_block;
 }
@@ -353,7 +357,8 @@ bool GeDeviceResManager::LoadCollectiveCommLib() {
     return true;
   }
   // Ascend backend supports HCCL and LCCL collective communication libraries.
-  if (!common::GetEnv("MS_ENABLE_LCCL").empty()) {
+  bool enable_lccl = EnableLccl();
+  if (enable_lccl) {
     std::string lowlatency_comm_lib_name = GetCurrentDir() + "/ascend/liblowlatency_collective.so";
     auto loader = std::make_shared<CollectiveCommLibLoader>(lowlatency_comm_lib_name);
     MS_EXCEPTION_IF_NULL(loader);
@@ -367,7 +372,7 @@ bool GeDeviceResManager::LoadCollectiveCommLib() {
     auto instance_func = DlsymFuncObj(communication_lib_instance, collective_comm_lib_handle);
     collective_comm_lib_ = instance_func();
     MS_EXCEPTION_IF_NULL(collective_comm_lib_);
-    MS_LOG(WARNING) << "Loading LCCL because env MS_ENABLE_LCCL is set to 1. Pay attention that LCCL only supports "
+    MS_LOG(WARNING) << "Loading LCCL because env MS_ENABLE_LCCL is set to on. Pay attention that LCCL only supports "
                        "single-node-multi-card mode in KernelByKernel for now.";
   } else {
     collective_comm_lib_ = &AscendCollectiveCommLib::GetInstance();

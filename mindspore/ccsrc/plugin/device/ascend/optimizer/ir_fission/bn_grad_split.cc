@@ -24,9 +24,9 @@
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
 #include "mindapi/base/format.h"
-#include "ops/nn_ops.h"
-#include "ops/op_utils.h"
-#include "ops/sequence_ops.h"
+#include "op_def/nn_ops.h"
+#include "ops_utils/op_utils.h"
+#include "op_def/sequence_ops.h"
 #include "plugin/device/ascend/optimizer/ir_fission/bn_split.h"
 #include "plugin/device/ascend/optimizer/get_value_helper.h"
 #include "utils/ms_context.h"
@@ -39,6 +39,7 @@ constexpr size_t kIdxIsTrain = 7;
 constexpr size_t kIdxEpsilon = 8;
 constexpr size_t kIdxFormat = 9;
 }  // namespace
+
 void BnGradSplit::CreateOutputsOfUpdateGrad(const FuncGraphPtr &graph, const CNodePtr &bn_grad_node,
                                             std::vector<AnfNodePtr> *bn_update_grad_outputs, bool is_dynamic) const {
   MS_EXCEPTION_IF_NULL(graph);
