@@ -26,9 +26,9 @@
 #include "backend/common/graph_kernel/model/graph_builder.h"
 #include "backend/common/graph_kernel/model/node.h"
 #include "backend/common/graph_kernel/model/op_node.h"
-#include "mindspore/core/ops/conv_pool_ops.h"
-#include "mindspore/core/ops/math_ops.h"
-#include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/ops/op_def/conv_pool_ops.h"
+#include "mindspore/ops/op_def/math_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "utils/anf_utils.h"
 #include "utils/ms_context.h"
@@ -283,6 +283,7 @@ FuncGraphPtr GkUtils::LiteGraph2AnfGraph(const inner::LiteGraphPtr &lite_graph, 
     }
     auto cnode = NewRealCNode(inputs, func_graph, output_info_list, cb);
     MS_EXCEPTION_IF_NULL(cnode);
+    cnode->set_attrs(op->GetCNodeAttrs());
     node_map[op_node] = cnode;
   }
   if (lite_graph->GetOutputs().empty()) {
@@ -308,10 +309,10 @@ FuncGraphPtr GkUtils::LiteGraph2AnfGraph(const inner::LiteGraphPtr &lite_graph, 
   return func_graph;
 }
 
-tensor::TensorPtr InputValue2Tensor(ValuePtr input_value) {
+tensor::BaseTensorPtr InputValue2Tensor(ValuePtr input_value) {
   // input value of a cnode can be one of tensor, valuesequence and int,
   // in order to emit litegraph node by gb.Value, convert the type of value to tensor anyway
-  tensor::TensorPtr input_tensor = nullptr;
+  tensor::BaseTensorPtr input_tensor = nullptr;
   if (input_value->isa<Int32Imm>() || input_value->isa<Int64Imm>()) {
     auto input_num = AnfUtils::GetIntValue(input_value);
     input_tensor = std::make_shared<tensor::Tensor>(input_num);
@@ -321,11 +322,14 @@ tensor::TensorPtr InputValue2Tensor(ValuePtr input_value) {
     (void)std::transform(input_seq.begin(), input_seq.end(), std::back_inserter(input_vec),
                          [](auto v) { return AnfUtils::GetIntValue(v); });
     input_tensor = std::make_shared<tensor::Tensor>(input_vec);
-  } else if (input_value->isa<tensor::Tensor>()) {
-    input_tensor = input_value->cast<tensor::TensorPtr>();
+  } else if (input_value->isa<tensor::BaseTensor>()) {
+    input_tensor = input_value->cast<tensor::BaseTensorPtr>();
   } else if (input_value->isa<BoolImm>()) {
     auto input_bool = GetValue<bool>(input_value);
     input_tensor = std::make_shared<tensor::Tensor>(input_bool);
+  } else if (input_value->isa<FP32Imm>()) {
+    auto value = GetValue<float>(input_value);
+    input_tensor = std::make_shared<tensor::Tensor>(value);
   } else {
     MS_LOG(EXCEPTION) << "Unsupported Type in InputValue2Tensor";
   }
@@ -393,6 +397,7 @@ inner::LiteGraphPtr GkUtils::AnfGraph2LiteGraph(const FuncGraphPtr &func_graph,
       inputs.push_back(input_node);
     }
     auto op = gb.Op(AnfUtils::GetCNodeName(node), ExtractBuildInfo(node), inputs, prim->attrs());
+    op->SetCNodeAttrs(cnode->attrs());
     node_map[node] = op;
     if (op_node_map != nullptr) {
       (*op_node_map)[op] = node;

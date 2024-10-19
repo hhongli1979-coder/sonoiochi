@@ -18,12 +18,12 @@
 #include "tools/optimizer/fusion/kv_cache_mgr_concat_fusion.h"
 #include <vector>
 #include <memory>
-#include "ops/array_ops.h"
-#include "ops/math_ops.h"
-#include "ops/lite_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/math_ops.h"
+#include "mindspore/ops/op_def/lite_ops.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "nnacl/op_base.h"
-#include "ops/op_utils.h"
+#include "ops_utils/op_utils.h"
 
 namespace mindspore {
 namespace opt {
@@ -55,7 +55,7 @@ bool KVCacheMgrConcatFusion::Run(const FuncGraphPtr &func_graph) {
       continue;
     }
     auto kv_cache_cnode = node->cast<CNodePtr>();
-    MS_CHECK_TRUE_RET(kv_cache_cnode != nullptr, false);
+    MS_CHECK_TRUE_RET(kv_cache_cnode != nullptr && kv_cache_cnode->size() > kInputIndexThree, false);
     auto concat_cnode = kv_cache_cnode->input(kInputIndexThree)->cast<CNodePtr>();
     MS_CHECK_TRUE_RET(concat_cnode != nullptr, false);
     if (!CheckPrimitiveType(concat_cnode, prim::kPrimConcat)) {

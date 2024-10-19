@@ -37,7 +37,7 @@
 #include "pipeline/jit/ps/base.h"
 #include "frontend/parallel/strategy.h"
 #include "include/common/visible.h"
-#include "mindrt/include/fork_utils.h"
+#include "include/fork_utils.h"
 
 namespace mindspore {
 // namespace to support pipeline structures definition
@@ -99,6 +99,7 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
 #ifndef ENABLE_SECURITY
   py::bytes GetOptimizeGraphProto(const std::string &phase);
 #endif
+
   void SetJitConfig(const py::dict &jit_config);
   compile::VmEvalFuncPtr GetVmEvalFunc(const std::string &phase);
   bool HasCompiled(const std::string &phase) const;
@@ -134,6 +135,10 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
     compile_cache_dep_files_ = compile_cache_dep_files;
   }
   void set_weights_values(const py::dict &weights) { weights_ = weights; }
+  void SetOptimizeConfig(const py::list &optimize_cfg);
+  std::string GetOptimizeConfig();
+  void SetConfigPasses(const py::list &passes);
+  py::list GetRunningPasses();
 #ifdef ENABLE_DEBUGGER
   void TerminateDebugger();
 #endif
@@ -149,10 +154,6 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
   void ParentBeforeFork();
   void ParentAfterFork();
   void ChildAfterFork();
-
-  void IncGraphCellCount() { ++graph_cell_count_; }
-  void DecGraphCellCount() { --graph_cell_count_; }
-  size_t graph_cell_count() const { return graph_cell_count_; }
 
  private:
   GraphExecutorPy() = default;
@@ -190,8 +191,6 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
   py::dict weights_;
   std::map<PyObject *, std::pair<ValuePtr, AbstractBasePtr>> cur_convert_input_;
   bool executor_running_{false};
-  // Temporary solution, disable boost infer when there is a graph cell instance.
-  size_t graph_cell_count_{0};
 };
 using GraphExecutorPyPtr = std::shared_ptr<GraphExecutorPy>;
 

@@ -17,14 +17,14 @@
 #include "tools/optimizer/fusion/gegluv2_fusion.h"
 #include <memory>
 #include <utility>
-#include "ops/op_utils.h"
-#include "ops/array_ops.h"
-#include "ops/nn_ops.h"
-#include "ops/fusion/gegluv2.h"
+#include "ops_utils/op_utils.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/nn_ops.h"
+#include "infer/cxx_api/gegluv2.h"
 #include "tools/optimizer/common/gllo_utils.h"
-#include "mindspore/core/ops/lite_ops.h"
-#include "ops/slice.h"
-#include "ops/auto_generate/gen_lite_ops.h"
+#include "mindspore/ops/op_def/lite_ops.h"
+#include "infer/slice.h"
+#include "mindspore/ops/op_def/auto_generate/gen_lite_ops.h"
 
 namespace mindspore::opt {
 namespace {
@@ -101,11 +101,11 @@ CNodePtr GeGluV2Fusion::CreateGeGluV2Node(const FuncGraphPtr &func_graph, const 
 
 AnfNodePtr GeGluV2Fusion::Process(const std::string &patten_name, const FuncGraphPtr &func_graph,
                                   const AnfNodePtr &node, const EquivPtr &equiv) const {
-  MS_LOG(INFO) << "do GeGluV2 fusion, pattern name: " << patten_name << "   " << node->fullname_with_scope();
   if (func_graph == nullptr || node == nullptr || equiv == nullptr) {
     MS_LOG(ERROR) << "function graph, node or equiv is nullptr.";
     return nullptr;
   }
+  MS_LOG(INFO) << "do GeGluV2 fusion, pattern name: " << patten_name << "   " << node->fullname_with_scope();
   if (!utils::isa<CNodePtr>(node)) {
     MS_LOG(ERROR) << "this node is not cnode, node name: " << node->fullname_with_scope();
     return nullptr;

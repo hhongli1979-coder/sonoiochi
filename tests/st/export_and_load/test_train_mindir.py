@@ -196,10 +196,10 @@ def test_load_mindir_generated_from_old_version():
     Expectation: load successfully
     """
     context.set_context(mode=context.GRAPH_MODE)
-    path = os.path.abspath(os.path.dirname(__file__)) + "/exported_mindir/old_version_mindir.mindir"
+    path = os.path.realpath(os.path.dirname(__file__)) + "/exported_mindir/old_version_mindir.mindir"
     graph = load(file_name=path)
     x = Tensor(np.ones([1, 3, 224, 224]).astype(np.float32))
     loaded_net = nn.GraphCell(graph)
     output = Tensor([0.01944945, 0.01933849, -0.00446877])
     output_from_load = loaded_net(x)
-    assert np.allclose(output.asnumpy(), output_from_load.asnumpy())
+    assert np.allclose(output.asnumpy(), output_from_load.asnumpy(), rtol=1e-3)

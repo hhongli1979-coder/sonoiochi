@@ -41,6 +41,7 @@ const size_t kIdx0 = 0;
 const size_t kIdx1 = 1;
 const size_t kIdx2 = 2;
 const size_t kIdx3 = 3;
+constexpr size_t kFactorySize = 2;
 
 namespace {
 class MsTensorRel {
@@ -192,7 +193,8 @@ std::shared_ptr<GeTensorDesc> TransformUtil::GetGeTensorDesc(const ShapeVector &
   // set ori shape and format.
   // note: if ori_shape and ori_format have been set. the set_shape and set_format will run as device info, otherwise
   // the set_shape and set_format will run as host info.
-  if (!std::any_of(ori_shape.cbegin(), ori_shape.cend(), [](const auto &dim) { return dim < 0; })) {
+  bool is_static_shape = !std::any_of(ori_shape.cbegin(), ori_shape.cend(), [](const auto &dim) { return dim < 0; });
+  if (is_static_shape && IsEnableRefMode()) {
     desc->SetOriginShape(ori_ge_shape);
     desc->SetOriginFormat(ori_ge_format);
   }
@@ -203,7 +205,7 @@ std::shared_ptr<GeTensorDesc> TransformUtil::GetGeTensorDesc(const ShapeVector &
   GeFormat dev_ge_format = dev_format.empty() ? ori_ge_format : ConvertFormat(dev_format, dev_ge_shape.GetDimNum());
   if (me_type == MeDataType::kNumberTypeInt4) {
     int64_t last_dim = dev_ge_shape.GetDimNum() - 1;
-    dev_ge_shape.SetDim(last_dim, dev_ge_shape.GetDim(last_dim) * 2);
+    dev_ge_shape.SetDim(last_dim, dev_ge_shape.GetDim(last_dim) * kFactorySize);
   }
   desc->SetShape(dev_ge_shape);
   desc->SetFormat(dev_ge_format);

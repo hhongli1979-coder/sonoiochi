@@ -19,23 +19,30 @@ from tests.mark_utils import arg_mark
 
 import mindspore as ms
 from mindspore import mint, Tensor, jit, context, JitConfig, ops
+from mindspore.common.api import _pynative_executor
+
+
 # from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
 
 @test_utils.run_with_cell
 def chunk_forward_func(x, chunks, dim):
     return mint.chunk(x, chunks, dim)
 
+
 @test_utils.run_with_cell
 def chunk_backward_func(x, chunks, dim):
     return ops.grad(chunk_forward_func, (0,))(x, chunks, dim)
 
 
-def do_test_chunk_forward(mode):
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@pytest.mark.parametrize("mode", ['GE', 'pynative', 'KBK'])
+def test_chunk_foward_backward(mode):
     """
-    Feature: Split
-    Description: test op Split
+    Feature: Auto grad.
+    Description: test auto grad of op Chunk.
     Expectation: expect correct result.
     """
+    #forward
     np_x = np.array(np.arange(10).reshape((5, 2)), dtype=np.float32)
     x = ms.Tensor(np_x, dtype=ms.float32)
     dims = 0
@@ -55,63 +62,7 @@ def do_test_chunk_forward(mode):
     for res, exp in zip(out, expect):
         assert np.allclose(res.asnumpy(), exp)
 
-
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize("mode", ['GE', 'pynative', 'KBK'])
-def test_chunk_forward_with_minus_dim(mode):
-    """
-    Feature: Chunk
-    Description: test op Chunk
-    Expectation: expect correct result.
-    """
-    np_x = np.array(np.arange(10).reshape((5, 2)), dtype=np.float32)
-    x = ms.Tensor(np_x, dtype=ms.float32)
-    dims = -1
-    chunks = 2
-    expect = [np.array([[0], [2], [4], [6], [8]], dtype=np.float32),
-              np.array([[1], [3], [5], [7], [9]], dtype=np.float32)]
-    if mode == 'pynative':
-        context.set_context(mode=ms.PYNATIVE_MODE)
-        out = chunk_forward_func(x, chunks, dims)
-    elif mode == 'KBK':
-        context.set_context(mode=ms.GRAPH_MODE)
-        out = (jit(chunk_forward_func, jit_config=JitConfig(jit_level="O0")))(x, chunks, dims)
-    else:
-        context.set_context(mode=ms.GRAPH_MODE)
-        out = chunk_forward_func(x, chunks, dims)
-    for res, exp in zip(out, expect):
-        assert np.allclose(res.asnumpy(), exp)
-
-
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize("mode", ['GE', 'pynative'])
-def test_chunk_forward(mode):
-    """
-    Feature: Chunk
-    Description: test op Chunk
-    Expectation: expect correct result.
-    """
-    do_test_chunk_forward(mode)
-
-
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
-def test_chunk_forward_kbk():
-    """
-    Feature: Chunk
-    Description: test op Chunk
-    Expectation: expect correct result.
-    """
-    do_test_chunk_forward('KBK')
-
-
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize("mode", ['GE', 'pynative', 'KBK'])
-def test_chunk_backward(mode):
-    """
-    Feature: Auto grad.
-    Description: test auto grad of op Split.
-    Expectation: expect correct result.
-    """
+    #backward
     x = Tensor(np.arange(20).reshape(10, 2), dtype=ms.float32)
     chunks = 2
     expect_grad = np.ones((10, 2))
@@ -128,7 +79,7 @@ def test_chunk_backward(mode):
     assert grad.asnumpy().shape == x.shape
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_chunk_forward_dynamic_shape(context_mode):
     """
@@ -162,6 +113,7 @@ def test_chunk_forward_dynamic_shape(context_mode):
         input_tensor = Tensor(np.arange(24).reshape((4, 2, 3)).astype(np.int64))
         with pytest.raises(RuntimeError):
             _ = test_cell(input_tensor, chunks, dims)
+            _pynative_executor.sync()
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
@@ -181,6 +133,7 @@ def test_chunk_forward_dynamic_rank(context_mode):
     input_tensor = Tensor(np.arange(24).reshape((4, 2, 3)).astype(np.int64))
     with pytest.raises(RuntimeError):
         _ = test_cell(input_tensor, chunks, dims)
+        _pynative_executor.sync()
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
@@ -225,6 +178,7 @@ def test_chunk_backward_dynamic_rank(context_mode):
     input_tensor = Tensor(np.arange(24).reshape((4, 2, 3)).astype(np.float64))
     with pytest.raises(RuntimeError):
         _ = test_cell(input_tensor, chunks, dims)
+        _pynative_executor.sync()
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
@@ -232,7 +186,7 @@ def test_chunk_backward_dynamic_rank(context_mode):
 def test_chunk_forward_mutable(context_mode):
     """
     Feature: Auto grad.
-    Description: test auto grad of op Split.
+    Description: test auto grad of op Chunk.
     Expectation: expect correct result.
     """
     context.set_context(mode=context_mode)
@@ -244,6 +198,7 @@ def test_chunk_forward_mutable(context_mode):
     if context_mode == ms.GRAPH_MODE:
         with pytest.raises(RuntimeError):
             _ = chunk_forward_func(x, ms.mutable(chunks), dims)
+            _pynative_executor.sync()
 
         with pytest.raises(RuntimeError):
             _ = chunk_forward_func(x, chunks, ms.mutable(dims))
@@ -251,3 +206,4 @@ def test_chunk_forward_mutable(context_mode):
         out = chunk_forward_func(x, ms.mutable(chunks), ms.mutable(dims))
         for res, exp in zip(out, expect):
             assert np.allclose(res.asnumpy(), exp)
+            _pynative_executor.sync()

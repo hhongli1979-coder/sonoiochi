@@ -20,7 +20,7 @@
 #include <string>
 #include <memory>
 
-#include "mindspore/core/ops/array_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
 #include "ir/func_graph.h"
 #include "utils/ms_context.h"
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
@@ -74,6 +74,7 @@
 #include "backend/common/graph_kernel/fold_updatestate.h"
 #include "backend/common/graph_kernel/proactive_fallback_expander.h"
 #include "backend/common/graph_kernel/transpose_matmul_fusion.h"
+#include "backend/common/graph_kernel/shrink_only_shape_needed.h"
 #ifdef ENABLE_AKG
 #include "backend/common/graph_kernel/graph_kernel_build.h"
 #endif
@@ -119,7 +120,7 @@ PassManagerPtr GraphKernelOptimizer::PreProcess() const {
   pm->Add(std::make_shared<CommonSubexpressionElimination>("cse1"), OptLevel_1);
 
   // Save the original output info
-  pm->Add(std::make_shared<SaveOutputShape>(), OptLevel_1);
+  pm->Add(std::make_shared<SaveOutputShape>(), OptLevel_1, is_gpu);
 
   // Change Assign(p, a, U) to Assign(Depend(p, U), a)
   pm->Add(std::make_shared<SplitAssign>(), OptLevel_1, is_gpu || is_cpu || is_dvm);
@@ -201,6 +202,8 @@ PassManagerPtr GraphKernelOptimizer::Split() const {
   pm->Add(std::make_shared<ShapeOpsSplitter>(duplicated_ops), OptLevel_1);
   // Use symbol to calculate a more precise edge relation between nodes
   pm->Add(std::make_shared<SymbolEngineBuilder>(false), OptLevel_1, is_dvm);
+  // Replace sub graph output(which is only used by Shape) with sub graph input
+  pm->Add(std::make_shared<ShrinkOnlyShapeNeeded>(), OptLevel_1, is_dvm);
   // Split kernel according to costmodel
   pm->Add(std::make_shared<GraphKernelSplitterWithPy>(false), OptLevel_1);
   // After Simplify and Splitter, a lot of redundant getitem/maketuple
@@ -299,7 +302,7 @@ PassManagerPtr GraphKernelOptimizer::PostProcess() const {
 
   // Recover the original output info
   pm->Add(std::make_shared<GetitemTuple>(), OptLevel_1);
-  pm->Add(std::make_shared<RewriteOutputShape>(), OptLevel_1);
+  pm->Add(std::make_shared<RewriteOutputShape>(), OptLevel_1, is_gpu);
 
   auto enable_dyn_level = GetPassLevelByFlag(GraphKernelFlags::GetInstance().enable_dynamic_shape_fusion);
   // Add infershape functor for dynamic shape graph kernel
@@ -376,8 +379,10 @@ void GraphKernelOptimizer::RunKernelPacket(const KernelGraphPtr &kernel_graph) {
 }
 
 void GraphKernelOptimize(const KernelGraphPtr &kernel_graph) {
+  PROF_START(GraphKernelOptimize);
   GraphKernelOptimizer graph_kernel_optimizer;
   graph_kernel_optimizer.Run(kernel_graph);
+  PROF_END(GraphKernelOptimize);
 }
 
 void KernelPacketOptimize(const KernelGraphPtr &kernel_graph) {

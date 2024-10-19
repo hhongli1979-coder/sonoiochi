@@ -23,10 +23,10 @@
 #include <queue>
 #include <string>
 #include <vector>
-#include "mindspore/core/ops/sequence_ops.h"
-#include "mindspore/core/ops/nn_ops.h"
-#include "mindspore/core/ops/array_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/nn_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "abstract/abstract_value.h"
 #include "abstract/abstract_function.h"
 #include "ir/graph_utils.h"
@@ -307,7 +307,7 @@ void CompileGraph::AddPartial(const CNodePtr &node) {
   auto inputs = node->inputs();
   VectorRef args;
   if (inputs.size() <= 1) {
-    MS_LOG(EXCEPTION) << "The node:" << node->DebugString() << "do not have two input.";
+    MS_LOG_WITH_NODE(EXCEPTION, node) << "The node:" << node->DebugString() << "do not have two input.";
   }
   auto fn = inputs[1];
   if (!IsValueNode<FuncGraph>(fn)) {
@@ -360,7 +360,7 @@ void CompileGraph::AddReturn(const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   VectorRef args;
   if (node->size() <= 1) {
-    MS_LOG(EXCEPTION) << "The node:" << node->DebugString() << "do not have two input.";
+    MS_LOG_WITH_NODE(EXCEPTION, node) << "The node:" << node->DebugString() << "do not have two input.";
   }
   args.emplace_back(Ref(node->input(1)));
   args.emplace_back(height_);

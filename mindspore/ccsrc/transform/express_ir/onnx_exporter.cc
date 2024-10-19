@@ -24,21 +24,21 @@
 #include "ir/func_graph.h"
 #include "ir/param_info.h"
 #include "ir/tensor.h"
-#include "mindspore/core/ops/array_ops.h"
-#include "mindspore/core/ops/comparison_ops.h"
-#include "mindspore/core/ops/conv_pool_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
-#include "mindspore/core/ops/image_ops.h"
-#include "mindspore/core/ops/math_ops.h"
-#include "mindspore/core/ops/nn_ops.h"
-#include "mindspore/core/ops/nn_optimizer_ops.h"
-#include "mindspore/core/ops/sequence_ops.h"
-#include "mindspore/core/ops/auto_generate/gen_ops_primitive.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/comparison_ops.h"
+#include "mindspore/ops/op_def/conv_pool_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
+#include "mindspore/ops/op_def/image_ops.h"
+#include "mindspore/ops/op_def/math_ops.h"
+#include "mindspore/ops/op_def/nn_ops.h"
+#include "mindspore/ops/op_def/nn_optimizer_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
 #include "proto/onnx.pb.h"
 #include "utils/check_convert_utils.h"
 #include "utils/hash_map.h"
 #include "utils/ms_context.h"
-#include "ops/op_utils.h"
+#include "ops_utils/op_utils.h"
 
 namespace mindspore {
 const int ONNX_VERSION = 11;
@@ -606,7 +606,7 @@ const std::shared_ptr<T> GetNodeInput(const CNodePtr &node, size_t i) {
   auto input = GetRealInput(node->input(i));
   auto result = dyn_cast<T>(input);
   if (result == nullptr) {
-    MS_LOG(EXCEPTION) << "Failed to get input " << i << " of node " << node->DebugString();
+    MS_LOG_WITH_NODE(EXCEPTION, node) << "Failed to get input " << i << " of node " << node->DebugString();
   }
   return result;
 }
@@ -616,7 +616,7 @@ const std::shared_ptr<T> GetNodeInputValue(const CNodePtr &node, size_t i) {
   auto input = GetNodeInput<ValueNode>(node, i);
   auto result = dyn_cast<T>(input->value());
   if (result == nullptr) {
-    MS_LOG(EXCEPTION) << "Failed to get a value from input " << i << " of node " << node->DebugString();
+    MS_LOG_WITH_NODE(EXCEPTION, node) << "Failed to get a value from input " << i << " of node " << node->DebugString();
   }
   return result;
 }
@@ -1492,8 +1492,9 @@ void OnnxExporter::SetValueInfoType(const AnfNodePtr &node, onnx::ValueInfoProto
     auto base_shape = tuple_shape->shape().at(static_cast<size_t>(output_index));
     output_shape = dyn_cast<abstract::Shape>(base_shape);
     if (output_shape == nullptr) {
-      MS_LOG(EXCEPTION) << "Expected " << node->ToString() << " to output a tuple of tensors. Instead got "
-                        << base_shape->ToString() << " from output " << output_index;
+      MS_LOG_WITH_NODE(EXCEPTION, node) << "Expected " << node->ToString()
+                                        << " to output a tuple of tensors. Instead got " << base_shape->ToString()
+                                        << " from output " << output_index;
     }
   } else if (shape->isa<abstract::Shape>()) {
     output_shape = dyn_cast<abstract::Shape>(shape);
@@ -1569,7 +1570,8 @@ void OnnxExporter::MatchAndMarkCNode(const FuncGraphPtr &func_graph, const CNode
   });
   if (rule != first_input_merge_rules.end()) {
     if (cnode->IsApply(prim::kPrimTupleGetItem) && GetInt64Value(cnode->input(kTwoNum)) != 0) {
-      MS_LOG(EXCEPTION) << "Multiple outputs for node \"" << cnode->input(1)->ToString() << "\" are not supported";
+      MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Multiple outputs for node \"" << cnode->input(1)->ToString()
+                                         << "\" are not supported";
     }
     op_merged_infos[cnode].mode = rule->merge_mode;
     ignore(cnode->input(1));
@@ -1731,7 +1733,7 @@ void OnnxExporter::ExportPrimReduce(const FuncGraphPtr &, const CNodePtr &node,
   } else if (node->IsApply(prim::kPrimReduceMax)) {
     name = "ReduceMax";
   } else {
-    MS_LOG(EXCEPTION) << "Unsupported reduce op: " << node->ToString();
+    MS_LOG_WITH_NODE(EXCEPTION, node) << "Unsupported reduce op: " << node->ToString();
   }
 
   std::vector<int64_t> axes;
@@ -1771,7 +1773,7 @@ void OnnxExporter::ExportPrimReduceAnyOrAll(const FuncGraphPtr &, const CNodePtr
   } else if (node->IsApply(prim::kPrimReduceAll)) {
     target_node_name = "ReduceMin";
   } else {
-    MS_LOG(EXCEPTION) << "Unsupported reduce op: " << node->ToString();
+    MS_LOG_WITH_NODE(EXCEPTION, node) << "Unsupported reduce op: " << node->ToString();
   }
 
   std::string cast_name = GenerateUniqueName();  // Insert cast op
@@ -4276,7 +4278,7 @@ void OnnxExporter::ExportMergeBatchNorm(const FuncGraphPtr &func_graph, const CN
     auto input_shape = input_shape_ptr->cast<abstract::ShapePtr>()->shape();
 
     std::vector<int64_t> normalize_axes = {0};
-    for (size_t i = kTwoNum; i < input_shape.size(); ++i) {
+    for (size_t i = IntToSize(kTwoNum); i < input_shape.size(); ++i) {
       normalize_axes.push_back(static_cast<int64_t>(i));
     }
 
@@ -4648,7 +4650,7 @@ std::string OnnxExporter::GetNodeInputName(const AnfNodePtr &orig_node, std::map
   }
 
   if (node->isa<CNode>() || (node->isa<Parameter>() && !node->cast<ParameterPtr>()->has_default())) {
-    MS_LOG(EXCEPTION) << "Can not find node '" << node->DebugString() << "' in node_map";
+    MS_LOG_WITH_NODE(EXCEPTION, node) << "Can not find node '" << node->DebugString() << "' in node_map";
   }
 
   // for ValueNode or Parameter with default input, create an initializer

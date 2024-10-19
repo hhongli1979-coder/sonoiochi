@@ -25,13 +25,43 @@
 namespace mindspore::transform {
 typedef aclOpExecutor *(*GetExecCache)(uint64_t, uint64_t *);
 typedef void (*InitCacheThreadLocal)();
+typedef void (*UnInitCacheThreadLocal)();
 typedef void (*SetHashKey)(uint64_t);
 typedef bool (*CanUseCache)(const char *);
 
 constexpr int g_hash_buf_size = 8192;
 constexpr int g_hash_buf_max_size = g_hash_buf_size + 1024;
-extern thread_local char g_hash_buf[g_hash_buf_size];
-extern thread_local int g_hash_offset;
+extern BACKEND_EXPORT thread_local char g_hash_buf[g_hash_buf_size];
+extern BACKEND_EXPORT thread_local int g_hash_offset;
+extern BACKEND_EXPORT bool cache_unavailable_first_print;
+
+inline void UninitCacheThreadLocal() {
+  static const auto uninit_cache_thread_local = transform::GetOpApiFunc("UnInitPTACacheThreadLocal");
+  UnInitCacheThreadLocal uninit_cache_thread_local_func =
+    reinterpret_cast<UnInitCacheThreadLocal>(uninit_cache_thread_local);
+  if (uninit_cache_thread_local_func) {
+    uninit_cache_thread_local_func();
+  }
+}
+
+inline int32_t SetExecutorRepeatable(const std::string &workspace_api_name, aclOpExecutor *executor) {
+  int32_t repeat_ret = 0;
+  static const auto aclSetAclOpExecutorRepeatable = reinterpret_cast<transform::_aclSetAclOpExecutorRepeatable>(
+    transform::GetOpApiFunc("aclSetAclOpExecutorRepeatable"));
+  if (aclSetAclOpExecutorRepeatable == nullptr) {
+    repeat_ret = -1;
+    if (cache_unavailable_first_print) {
+      MS_LOG(WARNING) << "The aclSetAclOpExecutorRepeatable is unavailable, which results in aclnn cache miss.";
+    }
+    cache_unavailable_first_print = false;
+  } else {
+    repeat_ret = aclSetAclOpExecutorRepeatable(executor);
+    if (repeat_ret != 0) {
+      MS_LOG(INFO) << workspace_api_name << " don't support cache!";
+    }
+  }
+  return repeat_ret;
+}
 
 inline void MemcpyToBuf(const void *data_expression, size_t size_expression) {
   if (size_expression == 0) {
@@ -48,47 +78,48 @@ inline void MemcpyToBuf(const void *data_expression, size_t size_expression) {
   g_hash_offset += size_expression;
 }
 
-void GatherInfo(mindspore::kernel::KernelTensor *);
-void GatherInfo(const std::pair<mindspore::kernel::KernelTensor *, bool> &);
-void GatherInfo(const std::vector<mindspore::kernel::KernelTensor *> &);
-void GatherInfo(const device::DeviceAddressPtr &);
+// Old cache hash.
+BACKEND_EXPORT void GatherInfo(mindspore::kernel::KernelTensor *);
+BACKEND_EXPORT void GatherInfo(const std::pair<mindspore::kernel::KernelTensor *, bool> &);
+BACKEND_EXPORT void GatherInfo(const std::vector<mindspore::kernel::KernelTensor *> &);
+BACKEND_EXPORT void GatherInfo(const device::DeviceAddressPtr &);
 
-void GatherInfo(const mindspore::tensor::BaseTensorPtr &);
-void GatherInfo(const std::optional<tensor::BaseTensorPtr> &);
-void GatherInfo(const std::vector<tensor::BaseTensorPtr> &);
-void GatherInfo(const mindspore::tensor::TensorPtr &);
-void GatherInfo(const std::optional<tensor::TensorPtr> &);
-void GatherInfo(const std::vector<tensor::TensorPtr> &);
+BACKEND_EXPORT void GatherInfo(const mindspore::tensor::BaseTensorPtr &);
+BACKEND_EXPORT void GatherInfo(const std::optional<tensor::BaseTensorPtr> &);
+BACKEND_EXPORT void GatherInfo(const std::vector<tensor::BaseTensorPtr> &);
+BACKEND_EXPORT void GatherInfo(const mindspore::tensor::TensorPtr &);
+BACKEND_EXPORT void GatherInfo(const std::optional<tensor::TensorPtr> &);
+BACKEND_EXPORT void GatherInfo(const std::vector<tensor::TensorPtr> &);
 
 template <typename T>
-void GatherInfo(const T &value) {
+BACKEND_EXPORT void GatherInfo(const T &value) {
   MemcpyToBuf(&value, sizeof(T));
 }
 
 template <typename T>
-void GatherInfo(std::optional<T> value) {
+BACKEND_EXPORT void GatherInfo(std::optional<T> value) {
   if (value.has_value()) {
     GatherInfo(value.value());
   }
 }
 
-void GatherInfo(const string &);
-void GatherInfo(const std::optional<string> &);
+BACKEND_EXPORT void GatherInfo(const string &);
+BACKEND_EXPORT void GatherInfo(const std::optional<string> &);
 
-void GatherInfo(const ScalarPtr &);
-void GatherInfo(const std::optional<ScalarPtr> &);
+BACKEND_EXPORT void GatherInfo(const ScalarPtr &);
+BACKEND_EXPORT void GatherInfo(const std::optional<ScalarPtr> &);
 
-void GatherInfo(const TypePtr &);
-void GatherInfo(const std::optional<TypePtr> &);
+BACKEND_EXPORT void GatherInfo(const TypePtr &);
+BACKEND_EXPORT void GatherInfo(const std::optional<TypePtr> &);
 
 template <typename T>
-void GatherInfo(const std::vector<T> &values) {
+BACKEND_EXPORT void GatherInfo(const std::vector<T> &values) {
   MemcpyToBuf(values.data(), values.size() * sizeof(T));
 }
 
-inline void GatherInfo(TypeId type_id) { MemcpyToBuf(&type_id, sizeof(int)); }
+BACKEND_EXPORT inline void GatherInfo(TypeId type_id) { MemcpyToBuf(&type_id, sizeof(int)); }
 
-void GatherInfo();
+BACKEND_EXPORT void GatherInfo();
 
 template <typename T, typename... Args>
 void GatherInfo(const T &arg, const Args &... args) {
@@ -98,6 +129,8 @@ void GatherInfo(const T &arg, const Args &... args) {
 
 void RefreshAddr(mindspore::kernel::KernelTensor *);
 void RefreshAddr(const std::pair<mindspore::kernel::KernelTensor *, bool> &);
+void RefreshAddr(const device::DeviceAddressPtr &device_address);
+void RefreshAddr(const mindspore::tensor::BaseTensorPtr &tensor);
 inline void RefreshAddr(const std::vector<mindspore::kernel::KernelTensor *> &tensor_list) {
   for (auto tensor : tensor_list) {
     RefreshAddr(tensor);
@@ -115,8 +148,8 @@ void RefreshAddr(const T &arg, const Args &... args) {
   RefreshAddr(args...);
 }
 
-uint64_t calc_hash_id();
-uint64_t gen_hash(const void *key, const int len, const uint32_t seed = 0xdeadb0d7);
+BACKEND_EXPORT uint64_t calc_hash_id();
+BACKEND_EXPORT uint64_t gen_hash(const void *key, const int len, const uint32_t seed = 0xdeadb0d7);
 
 template <typename... Args>
 bool HitCache(const char *aclnn_api, aclOpExecutor **executor, uint64_t *workspace_size, const Args &... args) {
@@ -138,10 +171,12 @@ bool HitCache(const char *aclnn_api, aclOpExecutor **executor, uint64_t *workspa
   GatherInfo(std::string(aclnn_api), args...);
   uint64_t hash_id = calc_hash_id();
   set_hash_key_func(hash_id);
+  MS_EXCEPTION_IF_NULL(executor);
   *executor = get_exec_cache_func(hash_id, workspace_size);
   if (*executor == nullptr) {
     return false;
   }
+  UninitCacheThreadLocal();
   return true;
 }
 
@@ -171,6 +206,7 @@ bool HitCacheSingle(const char *aclnn_api, aclOpExecutor **executor, uint64_t *w
   init_cache_thread_local_func();
   g_hash_offset = 0;
 
+  MS_EXCEPTION_IF_NULL(hash_id);
   if (*hash_id == 0) {
     GatherInfo(std::string(aclnn_api), args...);
     *hash_id = calc_hash_id();
@@ -179,11 +215,47 @@ bool HitCacheSingle(const char *aclnn_api, aclOpExecutor **executor, uint64_t *w
   }
 
   set_hash_key_func(*hash_id);
+  MS_EXCEPTION_IF_NULL(executor);
   *executor = get_exec_cache_func(*hash_id, workspace_size);
   if (*executor == nullptr) {
     return false;
   }
+  UninitCacheThreadLocal();
   return true;
+}
+
+// New cache hash.
+BACKEND_EXPORT void GatherHash(mindspore::kernel::KernelTensor *);
+BACKEND_EXPORT void GatherHash(const std::pair<mindspore::kernel::KernelTensor *, bool> &);
+BACKEND_EXPORT void GatherHash(const std::vector<mindspore::kernel::KernelTensor *> &);
+BACKEND_EXPORT void GatherHash(const device::DeviceAddressPtr &);
+
+BACKEND_EXPORT void GatherHash(const mindspore::tensor::BaseTensorPtr &);
+BACKEND_EXPORT void GatherHash(const std::optional<tensor::BaseTensorPtr> &);
+BACKEND_EXPORT void GatherHash(const std::vector<tensor::BaseTensorPtr> &);
+BACKEND_EXPORT void GatherHash(const mindspore::tensor::TensorPtr &);
+BACKEND_EXPORT void GatherHash(const std::optional<tensor::TensorPtr> &);
+BACKEND_EXPORT void GatherHash(const std::vector<tensor::TensorPtr> &);
+BACKEND_EXPORT void GatherHash(const std::vector<int64_t> &);
+
+template <typename T>
+BACKEND_EXPORT void GatherHash(const T &value) {
+  GatherInfo(value);
+}
+
+BACKEND_EXPORT void GatherHash();
+
+template <typename T, typename... Args>
+void GatherHash(const T &arg, const Args &... args) {
+  GatherHash(arg);
+  GatherHash(args...);
+}
+
+template <typename... Args>
+uint64_t AclnnHash(const std::string &arg, const Args &... args) {
+  g_hash_offset = 0;
+  GatherHash(arg, args...);
+  return calc_hash_id();
 }
 }  // namespace mindspore::transform
 #endif  // MINDSPORE_CCSRC_TRANSFORM_ACL_IR_OP_API_CACHE_H_

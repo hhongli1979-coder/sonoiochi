@@ -23,22 +23,25 @@
 #include "abstract/param_validator.h"
 #include "frontend/operator/cc_implementations.h"
 #include "frontend/optimizer/opt.h"
+#include "include/common/utils/primfunc_utils.h"
+#include "include/common/amp/amp.h"
 #include "include/common/utils/convert_utils.h"
 #include "include/common/pybind_api/api_register.h"
+#include "pipeline/jit/ps/static_analysis/prim.h"
 #include "ir/anf.h"
 #include "ir/dtype.h"
+#include "ir/core_ops_primitive.h"
 #include "ops/op_def.h"
-#include "mindspore/core/utils/flags.h"
-#include "mindspore/core/ops/arithmetic_ops.h"
-#include "mindspore/core/ops/auto_generate/gen_ops_primitive.h"
+#include "utils/flags.h"
+#include "mindspore/ops/op_def/arithmetic_ops.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
 
 namespace mindspore {
 // namespace to support composite operators definition
 namespace prim {
-const std::map<TypeId, size_t> type_map = {{kNumberTypeBool, 1},    {kNumberTypeInt8, 2},    {kNumberTypeUInt8, 3},
-                                           {kNumberTypeInt16, 4},   {kNumberTypeInt32, 5},   {kNumberTypeInt64, 6},
-                                           {kNumberTypeFloat16, 7}, {kNumberTypeFloat32, 8}, {kNumberTypeFloat64, 9}};
 namespace {
+using TypeInfoPair = std::pair<std::vector<TypeId>, std::vector<bool>>;
+
 const std::vector<Signature> &GetSignature(const ValuePtr &function) {
   static const auto empty = std::vector<Signature>();
   if (function->isa<Primitive>() && function->cast<PrimitivePtr>()->has_signature()) {
@@ -50,7 +53,7 @@ const std::vector<Signature> &GetSignature(const ValuePtr &function) {
 }
 
 void ProcessDefault(const std::string &func_name, size_t actual_param_number, const std::vector<Signature> &signature,
-                    bool has_var, std::vector<AnfNodePtr> *op_inputs) {
+                    bool has_var, std::vector<AnfNodePtr> *op_inputs, std::vector<TypePtr> *input_types) {
   std::size_t sig_size = signature.size();
   auto positional_size = sig_size;
   if (has_var) {
@@ -64,81 +67,40 @@ void ProcessDefault(const std::string &func_name, size_t actual_param_number, co
                           << actual_param_number << ". Please check inputs of the operator.";
       } else {
         (*op_inputs).push_back(NewValueNode(default_value));
+        if (default_value->type() == nullptr) {
+          (*input_types).push_back(std::make_shared<TypeNone>());
+        } else {
+          (*input_types).push_back(default_value->type());
+        }
       }
     }
   }
 }
 
-void GetTypeInfo(const std::vector<TypePtr> &input_types, std::vector<TypeId> *args_type_id,
-                 std::vector<bool> *args_has_tensor) {
+TypeInfoPair GetTypeInfo(const std::vector<TypePtr> &input_types) {
+  TypeInfoPair type_info_pair;
   for (const auto &arg_type : input_types) {
+    MS_EXCEPTION_IF_NULL(arg_type);
+    TypeId type_id = kTypeUnknown;
+    bool is_tensor = false;
     if (arg_type->isa<Number>()) {
-      (void)args_type_id->emplace_back(arg_type->cast<NumberPtr>()->type_id());
-      (void)args_has_tensor->emplace_back(false);
+      type_id = arg_type->cast<NumberPtr>()->type_id();
+      is_tensor = false;
     } else if (arg_type->isa<TensorType>()) {
       auto elem_type = arg_type->cast<TensorTypePtr>()->element();
       MS_EXCEPTION_IF_NULL(elem_type);
-      (void)args_type_id->emplace_back(elem_type->type_id());
-      (void)args_has_tensor->emplace_back(true);
-    } else {
-      (void)args_type_id->emplace_back(kTypeUnknown);
-      (void)args_has_tensor->emplace_back(false);
+      type_id = elem_type->type_id();
+      is_tensor = true;
     }
+    (void)type_info_pair.first.emplace_back(type_id);
+    (void)type_info_pair.second.emplace_back(is_tensor);
   }
+  return type_info_pair;
 }
 
-void DoAutoCast(const std::vector<Signature> &signature, const std::vector<TypePtr> &input_types,
-                const FuncGraphPtr &graph, const std::pair<ValuePtr, std::set<size_t>> &write_indices_pair,
-                std::vector<AnfNodePtr> *op_inputs) {
-  MS_EXCEPTION_IF_NULL(graph);
-  std::vector<SignatureEnumDType> dtypes;
-  (void)std::transform(signature.begin(), signature.end(), std::back_inserter(dtypes),
-                       [](const Signature &sig) { return sig.dtype; });
-  int64_t empty_dtype_count = std::count(dtypes.begin(), dtypes.end(), SignatureEnumDType::kDTypeEmptyDefaultValue);
-  if (dtypes.empty() || static_cast<int64_t>(dtypes.size()) == empty_dtype_count) {
-    return;
-  }
-  auto args_size = signature.size();
-  if (args_size > input_types.size() || args_size > op_inputs->size()) {
-    // It is possible that op_inputs size is larger than signatures size in vmap.
-    MS_LOG(INTERNAL_EXCEPTION) << "For auto type cast, the number of args should be greater than or equal to "
-                               << args_size << ", but got input_types size: " << input_types.size()
-                               << ", op_inputs size: " << op_inputs->size();
-  }
-  auto func = write_indices_pair.first;
-  auto write_indices = write_indices_pair.second;
-
-  std::vector<TypeId> args_type_id;
-  std::vector<bool> args_has_tensor;
-  GetTypeInfo(input_types, &args_type_id, &args_has_tensor);
-  auto sig_type_map = GetSignatureTypeMap(dtypes, args_type_id, args_has_tensor, write_indices);
-  for (size_t i = 0; i < args_size; ++i) {
-    auto it = sig_type_map.find(dtypes[i]);
-    if (it == sig_type_map.end()) {
-      continue;
-    }
-    TypeId current_type_id = args_type_id[i];
-    TypeId target_type_id = (it->second).first;
-    if (current_type_id == kTypeUnknown || target_type_id == kTypeUnknown) {
-      continue;
-    }
-    if (write_indices.find(i) != write_indices.end() && current_type_id != target_type_id) {
-      RaiseExceptionForConvertRefDtype(func, TypeIdToString(current_type_id), TypeIdToString(target_type_id), i);
-    }
-    bool arg_is_tensor = args_has_tensor[i];
-    bool contain_tensor = (it->second).second;
-    bool need_scalar_to_tensor = !arg_is_tensor && contain_tensor;
-    auto param = (*op_inputs)[i];
-    auto target_type_node = NewValueNode(static_cast<int64_t>(target_type_id));
-    if (need_scalar_to_tensor) {
-      auto current_type_node = NewValueNode(static_cast<int64_t>(current_type_id));
-      param = graph->NewCNodeAfter(param, {NewValueNode(prim::kPrimScalarToTensor), param, current_type_node});
-      (*op_inputs)[i] = graph->NewCNodeAfter(param, {NewValueNode(prim::kPrimCast), param, target_type_node});
-    } else if (current_type_id != target_type_id) {
-      PrimitivePtr cast_op = contain_tensor ? prim::kPrimCast : prim::kPrimScalarCast;
-      (*op_inputs)[i] = graph->NewCNodeAfter(param, {NewValueNode(cast_op), param, target_type_node});
-    }
-  }
+bool IsTypeRef(const SignatureEnumRW &sig, const TypePtr &type) {
+  return sig == SignatureEnumRW::kRWWrite &&
+         !((type->type_id() == kObjectTypeRef) || (type->type_id() == kObjectTypeRefKey));
 }
 
 void CheckSigSize(const ValuePtr &function, const size_t &sig_size, const bool &has_var,
@@ -161,6 +123,41 @@ void CheckSigSize(const ValuePtr &function, const size_t &sig_size, const bool &
     }
     if (args_size > sig_size) {
       MS_LOG(EXCEPTION) << "Function " << func_name << "'s input length is not equal to Signature length.";
+    }
+  }
+}
+
+void CheckPrimInputType(const ValuePtr &function, const AbstractBasePtrList &args_abs_list) {
+  if (!function->isa<Primitive>()) {
+    return;
+  }
+  auto prim = function->cast<PrimitivePtr>();
+  const auto &prim_name = prim->name();
+  auto op_def = mindspore::ops::GetOpDef(prim_name);
+  if (op_def == nullptr) {
+    return;
+  }
+  auto op_args = op_def->args_;
+  std::vector<ops::OpInputArg> op_call_args;
+  (void)std::copy_if(op_args.cbegin(), op_args.cend(), std::back_inserter(op_call_args),
+                     [](const ops::OpInputArg &arg) { return !arg.as_init_arg_; });
+  for (size_t i = 0; i < args_abs_list.size(); ++i) {
+    auto abs = args_abs_list[i];
+    auto op_arg = op_call_args[i];
+    if (!op_arg.arg_handler_.empty()) {
+      continue;
+    }
+    if (abs->isa<abstract::AbstractKeywordArg>()) {
+      continue;
+    }
+    if (abstract::ValidateArgSpecialType(prim_name, abs, op_arg)) {
+      continue;
+    }
+    auto cast_dtypes = op_arg.cast_dtype_;
+    bool match = std::any_of(cast_dtypes.cbegin(), cast_dtypes.cend(),
+                             [&abs](const ops::OP_DTYPE &dtype) { return ops::ValidateArgsType(abs, dtype); });
+    if (!match) {
+      MS_EXCEPTION(TypeError) << ops::BuildOpInputsErrorMsg(op_def, op_arg.arg_name_, abs->BuildType());
     }
   }
 }
@@ -189,6 +186,203 @@ TypePtr GetMixedPrecisionTargetType(const FuncGraphPtr &func_graph) {
     return nullptr;
   }
 }
+
+bool GetImplicitPromoteType(const std::vector<Signature> &signature, const std::set<size_t> &write_indices,
+                            TypeInfoPair *args_type_info) {
+  if (signature.empty()) {
+    return false;
+  }
+  std::vector<SignatureEnumDType> dtypes;
+  (void)std::transform(signature.begin(), signature.end(), std::back_inserter(dtypes),
+                       [](const Signature &sig) { return sig.dtype; });
+  int64_t empty_dtype_count = std::count(dtypes.begin(), dtypes.end(), SignatureEnumDType::kDTypeEmptyDefaultValue);
+  if (static_cast<int64_t>(dtypes.size()) == empty_dtype_count) {
+    return false;
+  }
+  auto args_size = dtypes.size();
+  auto args_type_id = args_type_info->first;
+  auto args_is_tensor = args_type_info->second;
+  if (args_size > args_type_id.size()) {
+    // It is possible that op_inputs size is larger than signatures size in vmap.
+    MS_LOG(INTERNAL_EXCEPTION) << "For auto type cast, the number of args should be greater than or equal to "
+                               << args_size << ", but got " << args_type_id.size() << ".";
+  }
+  auto sig_type_map = GetSignatureTypeMap(dtypes, args_type_id, args_is_tensor, write_indices);
+  for (size_t i = 0; i < args_size; ++i) {
+    auto it = sig_type_map.find(dtypes[i]);
+    if (it == sig_type_map.end()) {
+      continue;
+    }
+    (args_type_info->first)[i] = (it->second).first;
+    (args_type_info->second)[i] = (it->second).second;
+  }
+  return true;
+}
+
+TypeInfoPair UpdateTypeInfoForAmp(const std::vector<TypePtr> &input_types, const TypeInfoPair &type_info,
+                                  std::vector<bool> *matched_sequence) {
+  TypeInfoPair amp_type_info = type_info;
+  // Collect Tensor[Float] in Tuple/List.
+  for (size_t i = 0; i < input_types.size(); ++i) {
+    auto arg_type = input_types[i];
+    MS_EXCEPTION_IF_NULL(arg_type);
+    TypePtrList sequence_elements;
+    if (arg_type->isa<Tuple>()) {
+      auto tuple_type = arg_type->cast<TuplePtr>();
+      if (tuple_type->dynamic_len()) {
+        continue;
+      }
+      sequence_elements = tuple_type->elements();
+    } else if (arg_type->isa<List>()) {
+      auto list_type = arg_type->cast<ListPtr>();
+      if (list_type->dynamic_len()) {
+        continue;
+      }
+      sequence_elements = list_type->elements();
+    } else {
+      continue;
+    }
+    for (const auto &elem : sequence_elements) {
+      if (elem->isa<TensorType>()) {
+        auto tensor_type = elem->cast<TensorTypePtr>()->element();
+        MS_EXCEPTION_IF_NULL(tensor_type);
+        auto type_id = tensor_type->type_id();
+        if (IsFloatTensor(type_id, true)) {
+          (void)amp_type_info.first.emplace_back(type_id);
+          (void)amp_type_info.second.emplace_back(true);
+          (*matched_sequence)[i] = true;
+        }
+      }
+    }
+  }
+  return amp_type_info;
+}
+
+AnfNodePtr DoTypeCastForSequenceElement(const FuncGraphPtr &func_graph, const TypePtrList &elem_type_list,
+                                        const AnfNodePtr &seq_node, const TypeId &amp_type_id, bool is_tuple) {
+  bool need_cast = false;
+  auto make_prim = is_tuple ? prim::kPrimMakeTuple : prim::kPrimMakeList;
+  auto getitem_prim = is_tuple ? prim::kPrimTupleGetItem : prim::kPrimListGetItem;
+  AnfNodePtrList elem_inputs{NewValueNode(make_prim)};
+  for (size_t i = 0; i < elem_type_list.size(); ++i) {
+    auto elem_node = func_graph->NewCNodeInOrder({NewValueNode(getitem_prim), seq_node, NewValueNode(SizeToLong(i))});
+    if (elem_type_list[i]->isa<TensorType>()) {
+      auto tensor_type = elem_type_list[i]->cast<TensorTypePtr>()->element();
+      MS_EXCEPTION_IF_NULL(tensor_type);
+      auto type_id = tensor_type->type_id();
+      if (IsFloatTensor(type_id, true) && type_id != amp_type_id) {
+        auto cast_node = func_graph->NewCNodeAfter(
+          elem_node, {NewValueNode(prim::kPrimCast), elem_node, NewValueNode(static_cast<int64_t>(amp_type_id))});
+        (void)elem_inputs.emplace_back(cast_node);
+        MS_LOG(DEBUG) << "Do type cast for sequence[" << i << "]: " << cast_node->DebugString();
+        need_cast = true;
+        continue;
+      }
+    }
+    (void)elem_inputs.emplace_back(elem_node);
+  }
+  return need_cast ? func_graph->NewCNodeInOrder(elem_inputs) : nullptr;
+}
+
+void DoTypeCastForFloatTensorInSequence(const FuncGraphPtr &func_graph, const std::vector<TypePtr> &input_types,
+                                        const TypeId &amp_type_id, const std::vector<bool> &matched_sequence,
+                                        AnfNodePtrList *op_inputs) {
+  for (size_t idx = 0; idx < matched_sequence.size(); ++idx) {
+    if (!matched_sequence[idx]) {
+      continue;
+    }
+    auto input_type = input_types[idx];
+    MS_EXCEPTION_IF_NULL(input_type);
+    if (input_type->isa<Tuple>()) {
+      const auto &tuple_elems = input_type->cast<TuplePtr>()->elements();
+      auto new_node = DoTypeCastForSequenceElement(func_graph, tuple_elems, (*op_inputs)[idx], amp_type_id, true);
+      if (new_node != nullptr) {
+        (*op_inputs)[idx] = new_node;
+      }
+    } else if (input_type->isa<List>()) {
+      const auto &list_elems = input_type->cast<ListPtr>()->elements();
+      auto new_node = DoTypeCastForSequenceElement(func_graph, list_elems, (*op_inputs)[idx], amp_type_id, false);
+      if (new_node != nullptr) {
+        (*op_inputs)[idx] = new_node;
+      }
+    }
+  }
+}
+
+bool GetAutoMixedPrecisionType(const FuncGraphPtr &func_graph, const ValuePtr &function,
+                               const std::vector<TypePtr> &input_types, TypeInfoPair *target_type_info,
+                               std::vector<AnfNodePtr> *op_inputs) {
+  if (!function->isa<Primitive>() || func_graph->amp_strategy() == nullptr || !func_graph->amp_strategy()->IsEnable()) {
+    return false;
+  }
+  const auto &prim_name = function->cast<PrimitivePtr>()->name();
+  auto strategy_info = GetPrimCastStrategyInfo(func_graph->amp_strategy(), prim_name);
+  if (strategy_info.strategy == amp::PrimCastStrategy::Ignore) {
+    return false;
+  }
+
+  // Get auto mixed-precision target type id.
+  std::vector<bool> matched_sequence(input_types.size());
+  auto amp_type_info = UpdateTypeInfoForAmp(input_types, *target_type_info, &matched_sequence);
+  TypeId amp_type_id;
+  if (strategy_info.strategy == amp::PrimCastStrategy::AutoPromote) {
+    amp_type_id = GetMixPrecisionPromoteType(amp_type_info.first, amp_type_info.second);
+    if (amp_type_id == kTypeUnknown) {
+      return false;
+    }
+  } else {
+    amp_type_id = strategy_info.dtype->type_id();
+  }
+  MS_LOG(DEBUG) << "For Operator[" << prim_name << "], its amp strategy is " << strategy_info.strategy
+                << ", and target type_id is" << TypeIdToString(amp_type_id);
+
+  // Process Tensor[Float] in Tuple/List.
+  DoTypeCastForFloatTensorInSequence(func_graph, input_types, amp_type_id, matched_sequence, op_inputs);
+  // Get target type id.
+  for (size_t i = 0; i < target_type_info->first.size(); ++i) {
+    if (IsFloatTensor((target_type_info->first)[i], (target_type_info->second)[i])) {
+      (target_type_info->first)[i] = amp_type_id;
+    }
+  }
+  return true;
+}
+
+void DoTypeCast(const FuncGraphPtr &func_graph, const ValuePtr &func, const std::set<size_t> &write_indices,
+                const std::pair<TypeInfoPair, TypeInfoPair> &type_info_pair, std::vector<AnfNodePtr> *op_inputs) {
+  auto source_type_info = type_info_pair.first;
+  auto target_type_info = type_info_pair.second;
+  for (size_t i = 0; i < source_type_info.first.size(); ++i) {
+    TypeId source_type_id = (source_type_info.first)[i];
+    TypeId target_type_id = (target_type_info.first)[i];
+    bool source_is_tensor = (source_type_info.second)[i];
+    bool target_is_tensor = (target_type_info.second)[i];
+    if (source_type_id == kTypeUnknown || target_type_id == kTypeUnknown) {
+      continue;
+    }
+    if (source_type_id == target_type_id && source_is_tensor == target_is_tensor) {
+      continue;
+    }
+    if (write_indices.find(i) != write_indices.end()) {
+      RaiseExceptionForConvertRefDtype(func, TypeIdToString(source_type_id), TypeIdToString(target_type_id), i);
+    }
+    auto param = (*op_inputs)[i];
+    auto target_type_node = NewValueNode(static_cast<int64_t>(target_type_id));
+    MS_LOG(DEBUG) << "Do type cast for Primitive[" << func->ToString() << "], source_is_tensor: " << source_is_tensor
+                  << ", target_is_tensor: " << target_is_tensor
+                  << ", source_type_id: " << TypeIdToString(source_type_id)
+                  << ", target_type_id: " << TypeIdToString(target_type_id);
+    if (!source_is_tensor && target_is_tensor) {
+      // Scalar needs to be converted to Tensor.
+      auto source_type_node = NewValueNode(static_cast<int64_t>(source_type_id));
+      param = func_graph->NewCNodeAfter(param, {NewValueNode(prim::kPrimScalarToTensor), param, source_type_node});
+      (*op_inputs)[i] = func_graph->NewCNodeAfter(param, {NewValueNode(prim::kPrimCast), param, target_type_node});
+    } else {
+      // If target type is not Tensor but scalar, use ScalarCast.
+      PrimitivePtr cast_op = target_is_tensor ? prim::kPrimCast : prim::kPrimScalarCast;
+      (*op_inputs)[i] = func_graph->NewCNodeAfter(param, {NewValueNode(cast_op), param, target_type_node});
+    }
+  }
+}
 }  // namespace
 
 std::vector<AnfNodePtr> GetNewInputsBySignatures(const FuncGraphPtr &func_graph, const std::string &func_name,
@@ -199,6 +393,7 @@ std::vector<AnfNodePtr> GetNewInputsBySignatures(const FuncGraphPtr &func_graph,
   std::size_t sig_size = signature.size();
   auto has_var = (sig_size > 0 && signature[sig_size - 1].kind == SignatureEnumKind::kKindVarPositional);
   CheckSigSize(function, sig_size, has_var, args_abs_list, func_name);
+  CheckPrimInputType(function, args_abs_list);
   std::vector<AnfNodePtr> op_inputs;
   std::set<size_t> write_indices;
   std::vector<TypePtr> input_types;
@@ -221,7 +416,7 @@ std::vector<AnfNodePtr> GetNewInputsBySignatures(const FuncGraphPtr &func_graph,
           auto source_element = source_tensor_type->element();
           if (cast_type != nullptr && (IsSubType(source_element, kFloat) || IsSubType(source_element, kBFloat)) &&
               *source_element != *cast_type) {
-            auto cast = prim::GetPythonOps("cast", "mindspore.ops.functional");
+            auto cast = prim::GetPythonOps("_cast", "mindspore.ops.functional");
             param = func_graph->NewCNodeAfter(param, {NewValueNode(cast), param, NewValueNode(cast_type)});
             type = cast_type->type_id() == kNumberTypeFloat16
                      ? kTensorTypeFP16
@@ -229,11 +424,10 @@ std::vector<AnfNodePtr> GetNewInputsBySignatures(const FuncGraphPtr &func_graph,
           }
         }
       } else if (sig == SignatureEnumRW::kRWWrite) {
-        write_indices.insert(i);
+        (void)write_indices.insert(i);
       }
       // If sig is SignatureEnumRW::kRWRef, not do anything.
-    } else if (sig == SignatureEnumRW::kRWWrite &&
-               !((type->type_id() == kObjectTypeRef) || (type->type_id() == kObjectTypeRefKey))) {
+    } else if (IsTypeRef(sig, type)) {
       RaiseExceptionForCheckParameter(func_name, i, type->ToString());
     }
     MS_LOG(DEBUG) << "Function " << func_name << "'s input " << i << " " << param->DebugString(2) << " abs "
@@ -242,9 +436,18 @@ std::vector<AnfNodePtr> GetNewInputsBySignatures(const FuncGraphPtr &func_graph,
     op_inputs.push_back(param);
   }
   // process default
-  ProcessDefault(func_name, args_abs_list.size(), signature, has_var, &op_inputs);
-  auto write_indices_pair = std::make_pair(function, write_indices);
-  DoAutoCast(signature, input_types, func_graph, write_indices_pair, &op_inputs);
+  ProcessDefault(func_name, args_abs_list.size(), signature, has_var, &op_inputs, &input_types);
+  // Record type info.
+  auto source_type_info = GetTypeInfo(input_types);
+  auto target_type_info = source_type_info;
+  // Auto mixed precision.
+  bool amp_type_changed = GetAutoMixedPrecisionType(func_graph, function, input_types, &target_type_info, &op_inputs);
+  // Implicit type promotion.
+  bool promote_type_changed = GetImplicitPromoteType(signature, write_indices, &target_type_info);
+  // Do type cast.
+  if (promote_type_changed || amp_type_changed) {
+    DoTypeCast(func_graph, function, write_indices, std::make_pair(source_type_info, target_type_info), &op_inputs);
+  }
   return op_inputs;
 }
 

@@ -1,7 +1,7 @@
 mindspore.ops
 =============================
 
-动态shape的支持情况详见 `ops接口动态shape支持情况 <https://mindspore.cn/docs/zh-CN/master/note/dynamic_shape_func.html>`_ 。
+动态shape的支持情况详见 `ops接口动态shape支持情况 <https://mindspore.cn/docs/zh-CN/master/api_python/dynamic_shape_func.html>`_ 。
 
 MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支持平台的变化信息请参考 `mindspore.ops API接口变更 <https://gitee.com/mindspore/docs/blob/master/resource/api_updates/func_api_updates_cn.md>`_ 。
 
@@ -21,6 +21,7 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
     mindspore.ops.adaptive_avg_pool3d
     mindspore.ops.adaptive_max_pool1d
     mindspore.ops.adaptive_max_pool2d
+    mindspore.ops.add_layer_norm
     mindspore.ops.avg_pool1d
     mindspore.ops.avg_pool2d
     mindspore.ops.avg_pool3d
@@ -52,6 +53,7 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
     mindspore.ops.max_unpool2d
     mindspore.ops.max_unpool3d
     mindspore.ops.rms_norm
+    mindspore.ops.rotary_position_embedding
     mindspore.ops.unfold
 
 
@@ -630,6 +632,7 @@ Array操作
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.ops.cast
     mindspore.ops.is_tensor
     mindspore.ops.scalar_cast
     mindspore.ops.scalar_to_tensor
@@ -692,6 +695,7 @@ Parameter操作函数
     :template: classtemplate.rst
 
     mindspore.ops.print_
+    mindspore.ops.tensordump
 
 稀疏函数
 ----------------

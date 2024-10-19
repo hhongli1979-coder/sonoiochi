@@ -66,9 +66,10 @@ class IrBprop {
 
   // Create bprop_cut cnode in bprop graph
   void BuildBPropCutCNode(const CNodePtr &cnode, const PrimitivePtr &prim, std::vector<CNodePtr> *outputs,
-                          bool is_need_recompute = false);
+                          size_t weight_size = 0, bool is_need_recompute = false);
   // Get parameter from a value
-  AnfNodePtr MapParameter(const ValuePtr &value, const abstract::AbstractBasePtr &abs);
+  AnfNodePtr MapParameter(const ValuePtr &value, const abstract::AbstractBasePtr &abs,
+                          OrderedMap<tensor::BaseTensorPtr, AutoGradMetaDataPtr> *param_meta_grad_info);
 
   // Create variable for parameter
   ParameterPtr AddParameterNode(const tensor::BaseTensorPtr &tensor, const abstract::AbstractBasePtr &abs);
@@ -101,6 +102,7 @@ class IrBprop {
   inline void set_bprop_graph_run_by_single_op(bool bprop_graph_run_by_single_op) {
     bprop_graph_run_by_single_op_ = bprop_graph_run_by_single_op_ || bprop_graph_run_by_single_op;
   }
+  inline bprop_pass::PyNativePassForwardPtr pass_forward() { return pass_forward_; }
 
  private:
   // Get bprop graph by ad::grad
@@ -157,8 +159,10 @@ class IrBprop {
                                const abstract::AbstractBasePtr &out_abs, const tensor::BaseTensorPtr &input_tensor,
                                const AnfNodePtr &din);
 
+  void LeafNodeButHasTensorHook(const IrVariablePtr &variable, const IrFunctionNodePtr &fn) const;
+
   // Get last node variable
-  OrderedSet<IrVariablePtr>::reverse_iterator GetLastNodeReverseIter();
+  OrderedSet<IrVariablePtr>::reverse_iterator GetLastNodeReverseIter() const;
 
   // Used for tuplegetiem elimate
   void AddTupleGetItemUser(const AnfNodePtr &node, const CNodePtr &user, size_t index);

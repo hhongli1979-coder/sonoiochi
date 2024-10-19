@@ -910,9 +910,16 @@ void AscendDeviceAddress::ClearDeviceMemory() {
 
 void AscendDeviceAddress::CopyDeviceToHost(void *dst, uint64_t size) const {
   MS_EXCEPTION_IF_NULL(dst);
-  if (mem_offloaded()) {
-    MS_EXCEPTION_IF_NULL(loadable_mem_->offload_ptr_);
-    SyncMemory(dst, loadable_mem_->offload_ptr_, size, ACL_MEMCPY_HOST_TO_HOST);
+  const auto hete_info = kernel_tensor_ == nullptr ? nullptr : kernel_tensor_->heterogeneous_info();
+  if (hete_info != nullptr) {
+    if (hete_info->host_ptr_ == nullptr) {
+      if (!hete_info->file_name_.empty()) {
+        MS_LOG(EXCEPTION) << "Copy from file to host is not supported yet.";
+      } else {
+        MS_LOG(EXCEPTION) << "Illegal heterogeneous info: empty file name and host ptr.";
+      }
+    }
+    SyncMemory(dst, hete_info->host_ptr_, size, ACL_MEMCPY_HOST_TO_HOST);
   } else {
     MS_EXCEPTION_IF_NULL(GetDevicePtr());
     SyncMemory(dst, GetDevicePtr(), size, ACL_MEMCPY_DEVICE_TO_HOST);
@@ -922,10 +929,16 @@ void AscendDeviceAddress::CopyDeviceToHost(void *dst, uint64_t size) const {
 void AscendDeviceAddress::CopyHostToDevice(const void *src, uint64_t size,
                                            const tensor::TensorDataPtr &tensor_data) const {
   MS_EXCEPTION_IF_NULL(src);
-
-  if (mem_offloaded()) {
-    MS_EXCEPTION_IF_NULL(loadable_mem_->offload_ptr_);
-    SyncMemory(loadable_mem_->offload_ptr_, src, size, ACL_MEMCPY_HOST_TO_HOST, tensor_data);
+  const auto hete_info = kernel_tensor_ == nullptr ? nullptr : kernel_tensor_->heterogeneous_info();
+  if (hete_info != nullptr) {
+    if (hete_info->host_ptr_ == nullptr) {
+      if (!hete_info->file_name_.empty()) {
+        MS_LOG(EXCEPTION) << "Copy from host to file is not supported yet.";
+      } else {
+        MS_LOG(EXCEPTION) << "Illegal heterogeneous info: empty file name and host ptr.";
+      }
+    }
+    SyncMemory(hete_info->host_ptr_, src, size, ACL_MEMCPY_HOST_TO_HOST, tensor_data);
   } else {
     MS_EXCEPTION_IF_NULL(GetDevicePtr());
     if (type_id() == kObjectTypeString) {
@@ -1130,6 +1143,22 @@ int64_t AscendDeviceAddress::GetGroupsWithCache() const {
   return groups_;
 }
 
+bool AscendDeviceAddress::CopyDeviceToHostWithoutSyncStream(void *dst, size_t dst_size, const void *src,
+                                                            size_t src_size) {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id);
+  MS_EXCEPTION_IF_NULL(runtime_instance);
+  runtime_instance->SetContext();
+
+  auto ret = CALL_ASCEND_API(aclrtMemcpy, dst, dst_size, src, dst_size, ACL_MEMCPY_DEVICE_TO_HOST);
+  if (ret != ACL_ERROR_NONE) {
+    MS_LOG(WARNING) << "AclrtMemcpy failed, error code: " << ret;
+  }
+  return (ret != ACL_ERROR_NONE);
+}
+
 #ifdef ENABLE_DEBUGGER
 /*
  * Feature group: Dump, Online debugger.
@@ -1162,6 +1191,10 @@ bool AscendDeviceAddress::LoadMemToHost(const std::string &tensor_name, int exec
   mindspore::tensor::TensorPtr out_tensor = std::make_shared<tensor::Tensor>(host_type, host_shape);
   MS_EXCEPTION_IF_NULL(out_tensor);
   size_t host_size = LongToSize(out_tensor->data().nbytes());
+  if (host_type == kNumberTypeInt4) {
+    int int4_nums_per_byte = 2;
+    host_size = out_tensor->DataSize() / int4_nums_per_byte;
+  }
   if (host_size == 0) {
     MS_LOG(INFO) << "Tensor size is 0 for tensor: " << tensor_name;
     return true;
@@ -1191,7 +1224,7 @@ bool AscendDeviceAddress::LoadMemToHost(const std::string &tensor_name, int exec
   MS_LOG(INFO) << "E2E tensor name is " << tensor_name;
   tensor_data->SetTensor(out_tensor);
   tensor_data->SetDataPtr(static_cast<char *>(out_tensor->data_c()));
-  tensor_data->SetByteSize(LongToSize(out_tensor->data().nbytes()));
+  tensor_data->SetByteSize(host_size);
   tensor_data->SetType(host_type);
   tensor_data->SetShape(out_tensor->shape());
   tensor_data->SetRootGraphId(root_graph_id);

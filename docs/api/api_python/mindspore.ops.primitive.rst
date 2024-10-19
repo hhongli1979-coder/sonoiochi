@@ -3,11 +3,11 @@ mindspore.ops.primitive
 
 可用于Cell的构造函数的算子。
 
-动态shape的支持情况详见 `算子动态shape支持情况 <https://mindspore.cn/docs/zh-CN/master/note/dynamic_shape_primitive.html>`_ 。
+动态shape的支持情况详见 `算子动态shape支持情况 <https://mindspore.cn/docs/zh-CN/master/api_python/dynamic_shape_primitive.html>`_ 。
 
-bfloat16数据类型的支持情况详见 `支持列表 <https://mindspore.cn/docs/zh-CN/master/note/bfloat16_support.html>`_ 。
+bfloat16数据类型的支持情况详见 `支持列表 <https://mindspore.cn/docs/zh-CN/master/api_python/bfloat16_support.html>`_ 。
 
-算子级并行过程各算子的使用约束详见 `算子级并行使用约束 <https://www.mindspore.cn/docs/zh-CN/master/note/operator_list_parallel.html>`_ 。
+算子级并行过程各算子的使用约束详见 `算子级并行使用约束 <https://www.mindspore.cn/docs/zh-CN/master/api_python/operator_list_parallel.html>`_ 。
 
 模块导入方法如下：
 
@@ -216,16 +216,6 @@ MindSpore中 `mindspore.ops.primitive` 接口与上一版本相比，新增、�
     :template: classtemplate.rst
 
     mindspore.ops.NoRepeatNGram
-
-特征值检测
-^^^^^^^^^^^^
-
-.. mscnplatwarnautosummary::
-    :toctree: ops
-    :nosignatures:
-    :template: classtemplate.rst
-
-    mindspore.ops.silent_check.ASDBase
 
 数学运算算子
 ------------
@@ -616,7 +606,7 @@ Parameter操作算子
 
 注意，以下列表中的接口需要先配置好通信环境变量。
 
-针对Ascend/GPU/CPU设备，推荐使用msrun启动方式，无第三方以及配置文件依赖。详见 `msrun启动 <https://www.mindspore.cn/tutorials/experts/zh-CN/master/parallel/msrun_launcher.html>`_ 。
+针对Ascend/GPU/CPU设备，推荐使用msrun启动方式，无第三方以及配置文件依赖。详见 `msrun启动 <https://www.mindspore.cn/docs/zh-CN/master/model_train/parallel/msrun_launcher.html>`_ 。
 
 .. mscnplatwarnautosummary::
     :toctree: ops
@@ -675,6 +665,7 @@ Parameter操作算子
     :template: classtemplate.rst
 
     mindspore.ops.Depend
+    mindspore.ops.ForiLoop
     mindspore.ops.GradOperation
     mindspore.ops.HookBackward
     mindspore.ops.HyperMap
@@ -682,6 +673,8 @@ Parameter操作算子
     mindspore.ops.Map
     mindspore.ops.MultitypeFuncGraph
     mindspore.ops.Partial
+    mindspore.ops.Scan
+    mindspore.ops.WhileLoop
 
 算子信息注册
 -------------

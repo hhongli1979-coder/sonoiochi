@@ -16,25 +16,15 @@
 #include "pybind_api/hal/stream_py.h"
 #include <utility>
 #include "runtime/pynative/op_executor.h"
+#include "runtime/pipeline/pipeline.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "utils/ms_context.h"
 #include "include/common/pybind_api/api_register.h"
 #include "runtime/device/multi_stream_controller.h"
+#include "pybind_api/hal/utils_py.h"
 
 namespace mindspore {
 namespace hal {
-namespace {
-DeviceContext *GetDeviceCtx() {
-  const auto &device_name = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  auto device_ctx = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {device_name, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
-  MS_EXCEPTION_IF_NULL(device_ctx);
-
-  device_ctx->Initialize();
-  return device_ctx;
-}
-}  // namespace
-
 StreamPy::StreamPy(int priority) {
   device_ctx_ = GetDeviceCtx();
   device_ctx_->device_res_manager_->CreateStreamWithPriority(&stream_id_, priority);
@@ -55,13 +45,13 @@ StreamPy::~StreamPy() { device_ctx_ = nullptr; }
 
 bool StreamPy::Query() {
   MS_LOG(DEBUG) << "stream_id:" << stream_id_;
-  runtime::OpExecutor::GetInstance().WaitAll();
+  runtime::Pipeline::Get().WaitForward();
   return device_ctx_->device_res_manager_->QueryStream(stream_id_);
 }
 
 void StreamPy::Synchronize() {
   MS_LOG(DEBUG) << "stream_id:" << stream_id_;
-  runtime::OpExecutor::GetInstance().WaitAll();
+  runtime::Pipeline::Get().WaitForward();
   device::MultiStreamController::GetInstance()->Refresh(device_ctx_);
   (void)device::MultiStreamController::GetInstance()->SyncStream(device_ctx_, stream_id_);
 }
@@ -92,13 +82,14 @@ bool StreamPy::StreamEqual(const std::shared_ptr<StreamPy> other_stream) {
 
 void SetCurStream(const StreamPyPtr &cur_stream) {
   MS_EXCEPTION_IF_NULL(cur_stream);
+  runtime::Pipeline::Get().WaitForward();
   MS_LOG(DEBUG) << "current_stream_id:" << cur_stream->stream_id();
   cur_stream->device_ctx()->device_res_manager_->SetCurrentStreamId(cur_stream->stream_id());
 }
 
 void Synchronize() {
   auto device_ctx = GetDeviceCtx();
-  runtime::OpExecutor::GetInstance().WaitAll();
+  runtime::Pipeline::Get().WaitForward();
   device::MultiStreamController::GetInstance()->Refresh(device_ctx);
   (void)device::MultiStreamController::GetInstance()->SyncAllStreams(device_ctx);
 }
@@ -114,6 +105,12 @@ StreamPyPtr DefaultStream() {
   auto device_ctx = GetDeviceCtx();
   const auto &default_stream_id = device_ctx->device_res_manager_->DefaultStream();
   return std::make_shared<StreamPy>(device_ctx, default_stream_id);
+}
+
+StreamPyPtr CommunicationStream() {
+  auto device_ctx = GetDeviceCtx();
+  const auto &comm_stream_id = device_ctx->device_res_manager_->GetCommunicationStreamID();
+  return std::make_shared<StreamPy>(device_ctx, comm_stream_id);
 }
 
 void RegStream(py::module *m) {
@@ -133,6 +130,7 @@ void RegStream(py::module *m) {
   (void)m->def("synchronize", &mindspore::hal::Synchronize, "Synchronize all stream");
   (void)m->def("current_stream", &mindspore::hal::CurrentStream, "Get current stream");
   (void)m->def("default_stream", &mindspore::hal::DefaultStream, "Get default stream");
+  (void)m->def("communication_stream", &mindspore::hal::CommunicationStream, "Get communication stream");
 }
 }  // namespace hal
 }  // namespace mindspore

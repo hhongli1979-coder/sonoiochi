@@ -18,9 +18,9 @@
 #include <algorithm>
 #include <memory>
 
-#include "mindspore/core/symbolic_shape/symbol_engine.h"
-#include "mindspore/core/symbolic_shape/utils.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "symbolic_shape/symbol_engine.h"
+#include "symbolic_shape/utils.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "include/common/utils/anfalgo.h"
 #include "ir/anf.h"
 #include "backend/common/graph_kernel/symbol_engine/jit/transform_visitor.h"
@@ -30,6 +30,8 @@
 
 namespace mindspore::graphkernel {
 BaseShapePtr SymbolEngineInfer::InferShape(const AbstractBasePtrList &args) {
+  MS_EXCEPTION_IF_NULL(engine_);
+  MS_EXCEPTION_IF_NULL(out_abstract_);
   if (!engine_->Infer(args)) {
     MS_LOG(WARNING) << "Infer failed. symbol_engine:" << engine_->ToString();
     return nullptr;

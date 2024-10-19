@@ -25,8 +25,8 @@
 #include <algorithm>
 #include <functional>
 
-#include "mindspore/core/ops/sequence_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "ir/anf.h"
 #include "ir/func_graph_cloner.h"
 #include "ir/param_info.h"
@@ -53,6 +53,7 @@
 #include "pipeline/jit/ps/resource.h"
 #include "pipeline/jit/ps/remove_value_node_dup.h"
 #include "pipeline/jit/ps/event_message_print.h"
+#include "pipeline/jit/ps/silent_check_v2.h"
 #include "pipeline/pynative/pynative_execute.h"
 #include "frontend/optimizer/optimizer.h"
 #include "frontend/optimizer/ad/grad.h"
@@ -67,11 +68,15 @@
 #include "include/backend/debug/profiler/profiling.h"
 #include "frontend/optimizer/fallback_rewriter.h"
 #include "pipeline/jit/ps/load_mindir.h"
+#include "pipeline/jit/ps/pass_config.h"
+
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "include/backend/distributed/cluster/cluster_context.h"
 #include "include/backend/distributed/ps/ps_context.h"
 #include "include/backend/distributed/ps/util.h"
 #endif
+#include "common/debug/profiler/profiling_framework_data.h"
+#include "include/common/profiler.h"
 
 namespace mindspore {
 namespace pipeline {
@@ -210,6 +215,7 @@ void ExecuteActionForMindRT(const ResourcePtr &resource) {
 }
 
 FuncGraphPtr ConstructGraphForEval(const ValuePtr &func, const abstract::AbstractBasePtrList &args_abs) {
+  MS_EXCEPTION_IF_NULL(func);
   auto func_abs = func->ToAbstract();
   if (!func_abs->isa<abstract::AbstractFunction>()) {
     MS_LOG(EXCEPTION) << "The value : " << func->ToString() << " is not a callable object.";
@@ -323,9 +329,27 @@ FuncGraphPtr ProgramSpecialize(const abstract::AnalysisEnginePtr &engine, const 
   auto manager = engine->func_graph_manager();
   MS_EXCEPTION_IF_NULL(manager);
   manager->KeepRoots({result});
-  specializer.SpecializeCNodeInput0FuncGraph();
+  specializer.SpecializeFuncGraph();
   MS_LOG(DEBUG) << "ProgramSpecialize end";
   return result;
+}
+
+void SetMindIRLoadFlag(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  auto manager = resource->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  FuncGraphPtr loaded_graph = nullptr;
+  size_t loaded_graph_num = 0;
+  auto all_graphs = manager->func_graphs();
+  for (auto &graph : all_graphs) {
+    MS_EXCEPTION_IF_NULL(graph);
+    if (graph->has_attr("is_load")) {
+      loaded_graph = graph;
+      loaded_graph_num += 1;
+      resource->set_is_load(true);
+      return;
+    }
+  }
 }
 
 FuncGraphPtr Renormalize(const ResourcePtr &resource, const FuncGraphPtr &func_graph,
@@ -371,24 +395,6 @@ FuncGraphPtr Renormalize(const ValuePtr &func, const abstract::AbstractBasePtrLi
   }
 
   return res;
-}
-
-void SetMindIRLoadFlag(const ResourcePtr &resource) {
-  MS_EXCEPTION_IF_NULL(resource);
-  auto manager = resource->manager();
-  MS_EXCEPTION_IF_NULL(manager);
-  FuncGraphPtr loaded_graph = nullptr;
-  size_t loaded_graph_num = 0;
-  auto all_graphs = manager->func_graphs();
-  for (auto &graph : all_graphs) {
-    MS_EXCEPTION_IF_NULL(graph);
-    if (graph->has_attr("is_load")) {
-      loaded_graph = graph;
-      loaded_graph_num += 1;
-      resource->set_is_load(true);
-      return;
-    }
-  }
 }
 
 namespace {
@@ -464,6 +470,7 @@ bool CheckIgnoreSelfParam(const py::object &input) {
 }
 
 FuncArgSpec GetFuncArgSpec(const FuncGraphPtr &func_graph, const py::object &input) {
+  MS_EXCEPTION_IF_NULL(func_graph);
   auto func = input;
   if (py::hasattr(input, parse::PYTHON_PARSE_METHOD)) {
     auto func_name = py::cast<std::string>(input.attr(parse::PYTHON_PARSE_METHOD));
@@ -570,7 +577,7 @@ void BuildTopGraph(const FuncGraphPtr &func_graph, const py::object &input,
     (void)inputs.emplace_back(resolve_node);
     std::copy(func_graph->parameters().cbegin(), func_graph->parameters().cend(), std::back_inserter(inputs));
   } else {
-    (void)inputs.emplace_back(NewValueNode(std::make_shared<prim::UnpackCall>(parse::NAMED_METAGRAPH_UNPACKCALL)));
+    (void)inputs.emplace_back(NewValueNode(prim::kPrimDoUnpackCall));
     (void)inputs.emplace_back(resolve_node);
     if (!arg_spec.args_.empty()) {
       AnfNodePtrList args_inputs = {NewValueNode(prim::kPrimMakeTuple)};
@@ -587,7 +594,9 @@ void BuildTopGraph(const FuncGraphPtr &func_graph, const py::object &input,
       AnfNodePtrList key_inputs = {NewValueNode(prim::kPrimMakeTuple)};
       AnfNodePtrList value_inputs = {NewValueNode(prim::kPrimMakeTuple)};
       for (const auto &kwonlyarg : arg_spec.kwonlyargs_) {
-        (void)key_inputs.emplace_back(NewValueNode(kwonlyarg->cast<ParameterPtr>()->name()));
+        auto param_kwonlyarg = kwonlyarg->cast<ParameterPtr>();
+        MS_EXCEPTION_IF_NULL(param_kwonlyarg);
+        (void)key_inputs.emplace_back(NewValueNode(param_kwonlyarg->name()));
         (void)value_inputs.emplace_back(kwonlyarg);
       }
       auto make_dict =
@@ -663,7 +672,8 @@ bool ParseAction(const ResourcePtr &resource) {
 
   auto top_graph = converted_ret->cast<FuncGraphPtr>();
   if (top_graph == nullptr) {
-    MS_LOG(INTERNAL_EXCEPTION) << "Object to parse " << std::string(py::str(input)) << " is not function or cell.";
+    MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, top_graph->return_node())
+      << "Object to parse " << std::string(py::str(input)) << " is not function or cell.";
   }
   if (py::hasattr(input, parse::PYTHON_PARSE_METHOD) || py::hasattr(input, "__jit_function__")) {
     (void)std::for_each(top_graph->parameters().begin(), top_graph->parameters().end(),
@@ -694,12 +704,11 @@ bool CombineLikeGraphs(const ResourcePtr &resource) {
     MS_LOG(DEBUG) << "Start combine like graph:" << it->first << ", size:" << graphs.size();
     auto fg = graphs[0];
     FuncGraphVector func_graphs = {fg};
-    Cloner cloner(func_graphs, false, false, true, std::make_shared<TraceCopy>(),
-                  std::make_shared<TraceCombileLikeGraphs>());
+    Cloner cloner(func_graphs, false, false, true, MakeTraceInfo<TraceCopy>(), MakeTraceInfo<TraceCombileLikeGraphs>());
     cloner.Run();
     auto cloned_fg_iter = cloner.cloned_func_graphs().find(fg);
     if (cloned_fg_iter == cloner.cloned_func_graphs().end()) {
-      MS_LOG(INTERNAL_EXCEPTION) << "Clone func graph failed! " << fg->ToString();
+      MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, fg->return_node()) << "Clone func graph failed! " << fg->ToString();
     }
     auto base_graph = cloned_fg_iter->second;
     MS_LOG(DEBUG) << "Basegraph:" << base_graph->ToString();
@@ -710,7 +719,7 @@ bool CombineLikeGraphs(const ResourcePtr &resource) {
     }
     auto &cloned_nodes = cloner.cloned_nodes();
     for (auto &fv : fg->parameter_obj_nodes()) {
-      TraceGuard guard(std::make_shared<TraceCombileLikeGraphs>(fg->output()->debug_info()));
+      TraceGuard guard(MakeTraceInfo<TraceCombileLikeGraphs>(fg->output()->debug_info()));
       auto param = base_graph->add_parameter();
       MS_EXCEPTION_IF_NULL(resource->manager());
       auto &node_users = resource->manager()->node_users()[fv];
@@ -728,7 +737,7 @@ bool CombineLikeGraphs(const ResourcePtr &resource) {
     MS_LOG(DEBUG) << "Fg0 parameter_obj_nodes size :" << fg->parameter_obj_nodes().size();
 
     for (auto &g : graphs) {
-      TraceGuard guard(std::make_shared<TraceCopy>(fg->output()->debug_info()));
+      TraceGuard guard(MakeTraceInfo<TraceCopy>(fg->output()->debug_info()));
       auto &fvs = g->parameter_obj_nodes();
       std::vector<AnfNodePtr> new_node_inputs;
       new_node_inputs.push_back(NewValueNode(base_graph));
@@ -792,6 +801,7 @@ void UpdateCellFuncGraph(const FuncGraphPtr &func_graph, const FuncGraphPtr &reu
   auto params = func_graph->parameters();
   (void)new_node_inputs.insert(new_node_inputs.end(), params.begin(), params.end());
   AnfNodePtr out = func_graph->NewCNodeInOrder(new_node_inputs);
+  MS_EXCEPTION_IF_NULL(func_graph->output());
   out->set_abstract(func_graph->output()->abstract());
   func_graph->set_output(out);
 }
@@ -799,11 +809,11 @@ void UpdateCellFuncGraph(const FuncGraphPtr &func_graph, const FuncGraphPtr &reu
 void GeneralizeReusingGraph(const FuncGraphPtr &func_graph, const FuncGraphPtr &top_func_graph) {
   FuncGraphPtr fg = func_graph;
   FuncGraphVector func_graphs = {fg};
-  Cloner cloner(func_graphs, false, false, true, std::make_shared<TraceCopy>(), std::make_shared<TraceGraphReusing>());
+  Cloner cloner(func_graphs, false, false, true, MakeTraceInfo<TraceCopy>(), MakeTraceInfo<TraceGraphReusing>());
   cloner.Run();
   auto cloned_fg_iter = cloner.cloned_func_graphs().find(fg);
   if (cloned_fg_iter == cloner.cloned_func_graphs().end()) {
-    MS_LOG(INTERNAL_EXCEPTION) << "Clone func graph failed! " << fg->ToString();
+    MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, fg->return_node()) << "Clone func graph failed! " << fg->ToString();
   }
   auto reusing_graph = cloned_fg_iter->second;
   auto &cloned_nodes = cloner.cloned_nodes();
@@ -814,7 +824,9 @@ void GeneralizeReusingGraph(const FuncGraphPtr &func_graph, const FuncGraphPtr &
     auto param = reusing_graph->InsertFrontParameter();
     const auto &top_param = fv->cast<ParameterPtr>();
     std::string name = "CR_" + top_param->name();
-    param->debug_info()->set_name(name);
+    if (param->debug_info() != nullptr) {
+      param->debug_info()->set_name(name);
+    }
     param->set_name(name);
     param->set_abstract(top_param->abstract());
     auto &node_users = manager->node_users()[fv];
@@ -897,6 +909,7 @@ bool GraphReusingAction(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   bool cell_reused = false;
   auto func_graph = resource->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
   std::multimap<int, FuncGraphPtr> order_fgs;
   for (auto &fg : func_graph->func_graphs_used_total()) {
     auto order_value = fg->get_attr(FUNC_GRAPH_FLAG_CELL_LAZY_INLINE_ORDER);
@@ -904,12 +917,14 @@ bool GraphReusingAction(const ResourcePtr &resource) {
       continue;
     }
     fg->erase_flag(FUNC_GRAPH_FLAG_CELL_LAZY_INLINE_ORDER);
+    if (!fg->has_attr(FUNC_GRAPH_FLAG_NO_INLINE)) {
+      cell_reused = true;
+    }
     order_fgs.insert(std::make_pair(GetValue<int>(order_value), fg));
   }
   for (auto it = order_fgs.rbegin(); it != order_fgs.rend(); ++it) {
     MS_LOG(INFO) << "Lazy_inline graph: " << it->second->ToString() << " , order: " << it->first;
     GeneralizeReusingGraph(it->second, func_graph);
-    cell_reused = true;
   }
   if (!cell_reused) {
     return true;
@@ -917,13 +932,11 @@ bool GraphReusingAction(const ResourcePtr &resource) {
 
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  const bool enable_ge = context->backend_policy() == "ge";
   const bool force_no_inline = common::IsDisableRuntimeConfig(common::kRuntimeInline);
   context->SetCellReuseLevel(CellReuseLevel::kNoCellReuse);
 
   MS_LOG(INFO) << "Cell reuse(@lazy_inline) actually takes effect.";
-  auto cell_reuse_level =
-    (enable_ge && !context->IsKByKExecutorMode()) ? CellReuseLevel::kNoInline : CellReuseLevel::kLazyInline;
+  auto cell_reuse_level = CellReuseLevel::kLazyInline;
   if (force_no_inline) {
     cell_reuse_level = CellReuseLevel::kNoInline;
   }
@@ -934,6 +947,7 @@ bool GraphReusingAction(const ResourcePtr &resource) {
 
 // Used for excluding the func graphs in VMap.
 bool UsedByVmap(const FuncGraphPtr &func_graph) {
+  MS_EXCEPTION_IF_NULL(func_graph);
   const auto &cnodes_index = func_graph->func_graph_cnodes_index();
   if (cnodes_index.empty()) {
     return false;
@@ -987,8 +1001,8 @@ bool PreCConvAction(const ResourcePtr &resource) {
     return true;
   }
   MS_EXCEPTION_IF_NULL(resource);
-  MS_EXCEPTION_IF_NULL(resource->func_graph());
   FuncGraphPtr func_graph = resource->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
   FuncGraphPtr new_fg = LiftingClone(func_graph, false, UsedByVmap);
   resource->set_func_graph(new_fg);
   return GradPartialTransformPass(resource);
@@ -1110,21 +1124,24 @@ bool TypeInferenceAction(const ResourcePtr &resource) {
   // Check isolated side-effect nodes.
   engine->set_check_side_effect(true);
   // Analyze
-  (void)profiler::CollectHostInfo(kCompiler, kTypeInference, kAbstractAnalyze, 0, 0, 0);
+  uint64_t start_time = profiler::GetClockSyscnt();
   AnalysisResult result;
   {
     MsProfileStatGuard stat_guard("type_inference.infer");
     result = AbstractAnalyze(resource->engine(), resource->func_graph(), GetArgsAbs(resource), resource->is_load());
   }
-  (void)profiler::CollectHostInfo(kCompiler, kTypeInference, kAbstractAnalyze, 0, 0, 1);
+  (void)profiler::CollectHostInfo(kCompiler, kTypeInference, kAbstractAnalyze, start_time, profiler::GetClockSyscnt(),
+                                  0);
   // Specialize
-  (void)profiler::CollectHostInfo(kCompiler, kTypeInference, kProgramSpecialize, 0, 0, 0);
+  start_time = profiler::GetClockSyscnt();
   FuncGraphPtr new_fg;
   {
     MsProfileStatGuard stat_guard("type_inference.specialize");
     new_fg = ProgramSpecialize(resource->engine(), result.context->func_graph(), result.context);
   }
-  (void)profiler::CollectHostInfo(kCompiler, kTypeInference, kProgramSpecialize, 0, 0, 1);
+  MS_EXCEPTION_IF_NULL(new_fg);
+  (void)profiler::CollectHostInfo(kCompiler, kTypeInference, kProgramSpecialize, start_time, profiler::GetClockSyscnt(),
+                                  0);
   // Update the top func graph with the specialized graph.
   parse::Parser::UpdateTopFuncGraph(new_fg);
   resource->set_func_graph(new_fg);
@@ -1141,6 +1158,7 @@ bool TypeInferenceAction(const ResourcePtr &resource) {
   }
 
   UpdateFuncGraphParameter(new_fg, resource->arguments());
+  SetMindIRLoadFlag(resource);
   MS_LOG(DEBUG) << "End graph: " << new_fg->ToString() << ", return: " << new_fg->get_return()->DebugString(true);
   return true;
 }
@@ -1150,10 +1168,10 @@ bool OptimizeAction(const ResourcePtr &resource, const std::vector<PassItem> &pa
   size_t counter = 0;
   for (auto &pass : passes) {
     ProcessStatus::GetInstance().RecordStart(pass.first);
-    (void)profiler::CollectHostInfo(kCompiler, kOptimize, pass.first, 0, 0, 0);
+    uint64_t start_time = profiler::GetClockSyscnt();
     auto profile_context = MsProfile::GetProfile()->Step(pass.first);
     auto pass_func = [&pass, &resource, &counter]() {
-      MS_LOG(DEBUG) << "Pass " << pass.first << " start ...";
+      MS_LOG(INFO) << "Pass " << pass.first << " start ...";
       auto result = pass.second(resource);
       if (!result) {
         MS_LOG(INTERNAL_EXCEPTION) << "Pass running to end, failed in pass:" << pass.first;
@@ -1178,10 +1196,10 @@ bool OptimizeAction(const ResourcePtr &resource, const std::vector<PassItem> &pa
       }
 #endif
       counter++;
-      MS_LOG(DEBUG) << "Pass " << pass.first << " end.";
+      MS_LOG(INFO) << "Pass " << pass.first << " end.";
     };
     ProfileExecute(profile_context, pass_func);
-    (void)profiler::CollectHostInfo(kCompiler, kOptimize, pass.first, 0, 0, 1);
+    (void)profiler::CollectHostInfo(kCompiler, kOptimize, pass.first, start_time, profiler::GetClockSyscnt(), 0);
     ProcessStatus::GetInstance().RecordEnd();
   }
 
@@ -1206,7 +1224,15 @@ bool VmOptimizeAction(const ResourcePtr &resource) {
     }));
   }
 #endif
-  auto ret = OptimizeAction(resource, kVmPasses);
+  bool ret;
+  auto custom_passes = opt::PassConfigure::Instance().GetPasses();
+  if (custom_passes.empty()) {
+    ret = OptimizeAction(resource, kVmPasses);
+  } else {
+    MS_LOG(INFO) << "Use custom passes, size: " << custom_passes.size();
+    ret = OptimizeAction(resource, custom_passes);
+  }
+
   TraceManager::CloseParserDebugInfoFlag();
   return ret;
 }
@@ -1301,7 +1327,8 @@ bool HasIncorporateCall(const std::vector<AnfNodePtr> &all_nodes) {
     if (IsPrimitiveCNode(cnode, prim::kPrimSwitchLayer)) {
       auto make_tuple = cnode->input(kSwitchLayerBranchesIndex);
       if (!IsPrimitiveCNode(make_tuple, prim::kPrimMakeTuple)) {
-        MS_LOG(INTERNAL_EXCEPTION) << "SwitchLayer input2 should be make_tuple, but got: " << make_tuple->DebugString();
+        MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, cnode)
+          << "SwitchLayer input2 should be make_tuple, but got: " << make_tuple->DebugString();
       }
       const auto &make_tuple_inputs = make_tuple->cast<CNodePtr>()->inputs();
       if (std::any_of(make_tuple_inputs.begin() + 1, make_tuple_inputs.end(), [](const AnfNodePtr &input) {
@@ -1485,7 +1512,8 @@ void ProcessCanNotInline(const FuncGraphPtr &func_graph, const std::shared_ptr<M
       return;
     }
     MS_LOG(INFO) << "Cell reuse micro num: " << micro_num;
-    if (micro_num > kLazyInlineThershold) {
+    auto jit_level = context_ptr->GetJitLevel();
+    if (micro_num > kLazyInlineThershold && jit_level != kAttrJitLevelO2) {
       MS_LOG(INFO) << "Set no inline because cell reuse micro num is greater than " << kLazyInlineThershold
                    << ", micro num: " << micro_num;
       context_ptr->SetCellReuseLevel(CellReuseLevel::kNoInline);
@@ -1625,7 +1653,7 @@ void SetRunMode(const ResourcePtr &resource) {
     MS_LOG(INTERNAL_EXCEPTION) << "Current execution mode is 'kernelbykernel', reason: " << kbk_reason
                                << ", but you're launching job using 'ranktable', which "
                                   "does not support 'kernelbykernel' mode.\n Please refer to link: "
-                                  "https://www.mindspore.cn/tutorials/experts/en/master/parallel/startup_method.html "
+                                  "https://www.mindspore.cn/docs/en/master/model_train/parallel/startup_method.html "
                                   "and use 'Dynamic cluster'(suggested) or 'mpirun' to launch your job.";
   }
 }
@@ -1802,6 +1830,8 @@ bool RemoveValueNodeDuplicationsAction(const ResourcePtr &resource) {
   return true;
 }
 
+bool DatasetRepeatReaderOptAction(const ResourcePtr &resource) { return DatasetRepeatReaderOptPass(resource); }
+
 bool PipelineSplitAction(const ResourcePtr &resource) { return PipelineSplitPass(resource); }
 
 bool ParallelVirtualDatasetAction(const ResourcePtr &resource) { return ParallelVirtualDatasetPass(resource); }
@@ -1812,6 +1842,8 @@ bool AutoParallelSymbolWithReNormalizeAction(const ResourcePtr &resource) {
 bool PipelineSchedulerAction(const ResourcePtr &resource) { return PipelineParallelScheduler(resource); }
 
 bool AutoParallelAction(const ResourcePtr &resource) { return AutoParallelPass(resource); }
+
+bool SilentCheckAction(const ResourcePtr &resource) { return SilentCheckPass(resource); }
 
 bool ValidateAction(const ResourcePtr &resource) {
   auto res = ValidatePass(resource);
@@ -1888,7 +1920,7 @@ static std::vector<ActionItem> CommonPipeline(bool trace_flag) {
   std::vector<ActionItem> actions;
   auto graph_executor = pipeline::GraphExecutorPy::GetInstance();
   MS_EXCEPTION_IF_NULL(graph_executor);
-  const bool boost_infer = common::GetEnv("MS_DEV_BOOST_INFER") != "0" && graph_executor->graph_cell_count() == 0;
+  const bool boost_infer = common::GetEnv("MS_DEV_BOOST_INFER") != "0";
   if (!trace_flag) {
     if (boost_infer) {
       // Bootstrap for JIT.
@@ -1918,9 +1950,6 @@ static std::vector<ActionItem> CommonPipeline(bool trace_flag) {
         (void)actions.emplace_back(std::make_pair(kCombineLikeGraphs, CombineLikeGraphs));
       }
 
-      // Make the reusable cell to be the reusable function graph
-      (void)actions.emplace_back(std::make_pair(kGraphReusing, GraphReusingAction));
-
       // Pre-Lift the func graphs.
       (void)actions.emplace_back(std::make_pair(kPreCConv, PreCConvAction));
     }
@@ -1931,9 +1960,7 @@ static std::vector<ActionItem> CommonPipeline(bool trace_flag) {
   // Auto-monad for side-effects handling.
   (void)actions.emplace_back(std::make_pair(kAutoMonad, AutoMonadAction));
 
-  if (boost_infer) {
-    (void)actions.emplace_back(std::make_pair(kGraphReusing, GraphReusingAction));
-  }
+  (void)actions.emplace_back(std::make_pair(kGraphReusing, GraphReusingAction));
 
   // Do data structure simplifications and inline.
   (void)actions.emplace_back(std::make_pair(kInline, OptInlineAction));
@@ -1944,6 +1971,7 @@ static std::vector<ActionItem> CommonPipeline(bool trace_flag) {
   // insert virtual dataset
   (void)actions.emplace_back(std::make_pair("insert-virtual-dataset", ParallelVirtualDatasetAction));
   (void)actions.emplace_back(std::make_pair("parallel-infer-symbol-second", AutoParallelSymbolWithReNormalizeAction));
+  (void)actions.emplace_back(std::make_pair("dataset_repeat_opt", DatasetRepeatReaderOptAction));
   // Do PipelineSplit action.
   (void)actions.emplace_back(std::make_pair(kPipelineSplit, PipelineSplitAction));
 
@@ -1989,6 +2017,9 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource, bool trace_flag,
 #if defined(__linux__) && defined(WITH_BACKEND)
     if (!pipeline::IsPhaseExport(phase)) {
       (void)actions.emplace_back(std::make_pair(kDistributedSplit, DistributedSplitAction));
+    }
+    if (IsNpuAsdEnable()) {
+      (void)actions.emplace_back(std::make_pair(kSilentCheckV2, SilentCheckAction));
     }
     if (ps::PSContext::instance()->is_worker()) {
       if (distributed::cluster::ClusterContext::instance()->initialized()) {

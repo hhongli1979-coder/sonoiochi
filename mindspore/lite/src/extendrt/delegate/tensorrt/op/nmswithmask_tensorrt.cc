@@ -21,8 +21,8 @@
 #include "src/extendrt/delegate/tensorrt/tensorrt_utils.h"
 #include "NvInferRuntimeCommon.h"
 #include "src/extendrt/delegate/tensorrt/op/nmswithmask_tensorrt.h"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/nms_with_mask_impl.cuh"
-#include "ops/nms_with_mask.h"
+#include "kernel/gpu/cuda_impl/cuda_ops/nms_with_mask_impl.cuh"
+#include "infer/nms_with_mask.h"
 
 namespace mindspore::lite {
 int NMSwithmaskTensorRT::IsSupport(const BaseOperatorPtr &base_operator, const std::vector<TensorInfo> &in_tensors,
@@ -47,6 +47,7 @@ int NMSwithmaskTensorRT::AddInnerOp(TensorRTContext *ctx) {
   if (in_tensors_[0].DataType() == DataType::kNumberTypeFloat16) {
     in_tensor = TRTTensorCast(ctx, in_tensor, nvinfer1::DataType::kFLOAT, op_name_ + "_cast_in");
   }
+  CHECK_NULL_RETURN(in_tensor);
   auto input1_dims = in_tensor->getDimensions();
   if (input1_dims.nbDims != INPUT_SIZE2 || input1_dims.d[1] != INPUT_SIZE5) {
     MS_LOG(ERROR) << "input tensor is invalid";

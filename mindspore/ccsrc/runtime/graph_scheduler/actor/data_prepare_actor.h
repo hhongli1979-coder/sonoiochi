@@ -50,6 +50,7 @@ class DataPrepareActor : public DebugAwareActor {
         real_strategy_(GraphExecutionStrategy::kPipeline),
         host_data_source_actor_(host_data_source_actor),
         host_tensor_queue_(host_tensor_queue),
+        has_continuous_memory_(false),
         first_step_(true),
         has_parameter_input_(false) {}
   ~DataPrepareActor() override = default;
@@ -63,13 +64,9 @@ class DataPrepareActor : public DebugAwareActor {
   void SendProfilerReq(OpContext<DeviceTensor> *const context);
   void OnDebugFinish(OpContext<DeviceTensor> *const context) override;
 
-  // The continuous memory related operation interface.
-  void SendMemoryAllocReq(OpContext<DeviceTensor> *const context) override;
-  void OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) override;
-
-  const std::map<std::pair<CNodePtr, const DeviceContext *>, std::pair<bool, bool>> &continuous_memory_nodes() const {
-    return continuous_memory_nodes_;
-  }
+  void set_has_continuous_memory(bool has_continuous_memory) { has_continuous_memory_ = has_continuous_memory; }
+  bool has_continuous_memory() { return has_continuous_memory_; }
+  void set_heter_weights(bool is_heter) { has_heter_weights_ = is_heter; }
 
  protected:
   void Init() override;
@@ -131,25 +128,26 @@ class DataPrepareActor : public DebugAwareActor {
 
   void SetInitTensorsIfNeeded(const std::vector<std::vector<TensorPtr>> &input_tensors);
 
+  void RecordGraphInputs(const std::vector<TensorPtr> &host_tensors, const std::vector<size_t> &host_param_indexes);
+
   // Preprocess before prepare data for data prepare actor.
   void PreprocessBeforePrepareData() const;
+
+  // Remove after refact.
+  bool enable_prepare_case() {
+    auto ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
+    static const bool enable_infer_boost = ms_context->IsEnableInferBoost();
+    return !tensors_need_reprepare_.empty() || (has_parameter_input_ && !enable_infer_boost) || is_sub_data_ ||
+           has_heter_weights_;
+  }
 
   const GraphCompilerInfo *graph_compiler_info_;
   GraphExecutionStrategy strategy_;
   GraphExecutionStrategy real_strategy_;
   HostQueueDSActorPtr host_data_source_actor_;
   HostTensorQueuePtr host_tensor_queue_;
-
-  // The nodes need continuous memory, which must allocate in the begin of step running. The first bool of pair
-  // expresses the inputs of node need continuous memory, the second bool of pair expresses the outputs of node need
-  // continuous memory.
-  std::map<std::pair<CNodePtr, const DeviceContext *>, std::pair<bool, bool>> continuous_memory_nodes_;
-  // The members for continuous memory alloc fetched by continuous_memory_nodes_.
-  std::vector<std::vector<DeviceTensorPtr>> continuous_memory_alloc_list_list_;
-  std::vector<std::vector<size_t>> size_list_list_;
-  std::vector<uint32_t> stream_id_list_;
-  std::vector<size_t> total_size_list_;
-  std::vector<const DeviceContext *> continuous_memory_device_contexts_;
+  bool has_continuous_memory_;
   std::vector<std::vector<TensorPtr>> init_tensors_;
 
   // Record the address modified input nodes to refresh the ref node.
@@ -169,6 +167,8 @@ class DataPrepareActor : public DebugAwareActor {
   static std::atomic<size_t> execution_count_;
   // Flatten weights needs to prepare data every step.
   bool is_sub_data_{false};
+  // heterogeneous parameter needs to prepare data every step, remove after refact.
+  bool has_heter_weights_{false};
 };  // namespace runtime
 
 using DataPrepareActorPtr = std::shared_ptr<DataPrepareActor>;

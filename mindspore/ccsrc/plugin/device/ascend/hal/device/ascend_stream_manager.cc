@@ -214,6 +214,22 @@ bool AscendStreamMng::DestroyStream(size_t stream_id) {
   return true;
 }
 
+bool AscendStreamMng::ForceDestroyAllStreams() {
+  std::lock_guard<std::mutex> lock_streams(stream_mutex_);
+  for (const auto &stream : streams_) {
+    if (stream == nullptr) {
+      continue;
+    }
+    const auto ret = CALL_ASCEND_API(aclrtDestroyStreamForce, stream);
+    if (ret != ACL_ERROR_NONE) {
+      MS_LOG(EXCEPTION) << "Call aclrtDestroyStream, ret[" << ret << "]";
+    }
+    UnRegCallback(stream);
+  }
+  streams_.clear();
+  return true;
+}
+
 bool AscendStreamMng::DestroyAllStreams() {
   std::lock_guard<std::mutex> lock_streams(stream_mutex_);
   for (const auto &stream : streams_) {
@@ -252,9 +268,16 @@ bool AscendStreamMng::SyncStream(size_t stream_id) const {
 
 bool AscendStreamMng::SyncStream(aclrtStream stream) const {
   MS_EXCEPTION_IF_NULL(stream);
-  auto RET = CALL_ASCEND_API(aclrtSynchronizeStreamWithTimeout, stream, -1);
-  if (RET != ACL_ERROR_NONE && RET != ACL_ERROR_RT_AICORE_OVER_FLOW) {  // o for switch stream
-    MS_LOG(ERROR) << "Call runtime aclrtSynchronizeStreamWithTimeout error.";
+  MS_LOG(DEBUG) << "Sync stream: " << stream;
+  auto RET = ACL_ERROR_NONE;
+  try {
+    RET = CALL_ASCEND_API(aclrtSynchronizeStreamWithTimeout, stream, -1);
+    if (RET != ACL_ERROR_NONE && RET != ACL_ERROR_RT_AICORE_OVER_FLOW) {  // o for switch stream
+      MS_LOG(ERROR) << "Call runtime aclrtSynchronizeStreamWithTimeout error.";
+      return false;
+    }
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << "Sync stream failed. " << e.what();
     return false;
   }
   if (RET == ACL_ERROR_RT_AICORE_OVER_FLOW) {

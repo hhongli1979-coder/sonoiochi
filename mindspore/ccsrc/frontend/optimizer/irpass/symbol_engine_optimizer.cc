@@ -19,14 +19,14 @@
 #include <vector>
 #include <memory>
 #include <utility>
-#include "ir/pattern_matcher.h"
+#include "frontend/optimizer/pattern_matcher.h"
 #include "ir/functor.h"
-#include "ops/array_ops.h"
-#include "ops/math_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/math_ops.h"
 #include "ops/op_def.h"
 #include "include/common/utils/utils.h"
-#include "mindspore/core/symbolic_shape/symbol.h"
-#include "mindspore/core/symbolic_shape/utils.h"
+#include "symbolic_shape/symbol.h"
+#include "symbolic_shape/utils.h"
 #include "include/common/symbol_engine/symbol_engine_impl.h"
 
 namespace mindspore {
@@ -150,7 +150,11 @@ bool ElimShapeCalcOnBroadcastArgsGrad::CheckSymbolEqual(const ListSymbolPtr &inp
   }
   for (size_t i = input_shape->size(); i > shift; i--) {
     auto inp = input_shape->symbols()[input_shape->size() - i];
-    if (i <= output_shape->size() && !inp->EqualsTo(output_shape->symbols()[output_shape->size() - i])) {
+    if (i <= output_shape->size()) {
+      if (!inp->EqualsTo(output_shape->symbols()[output_shape->size() - i])) {
+        return false;
+      }
+    } else if (!inp->EqualsTo(kSym1)) {
       return false;
     }
   }
@@ -268,39 +272,24 @@ AnfNodePtr FoldConstSymbol::operator()(const OptimizerPtr &, const AnfNodePtr &n
   return new_node;
 }
 
-bool ShapeOpCse::operator()(const FuncGraphPtr &func_graph, const OptimizerPtr &optimizer) {
-  if (func_graph->symbol_engine() == nullptr) {
+AnfNodePtr FoldSameValue::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
+  if (GetSymbolEngine(node) == nullptr) {
+    return nullptr;
+  }
+  PatternNode<AnfNodePtr> any;
+  PatternNode<AnfNodePtr> target;
+  MATCH_REPLACE_IF(node, PPrimitive(prim::kPrimShape, PPrimitive(prim::kPrimReshape, any, target)), target,
+                   Check(node, target.GetNode(node)));
+  return nullptr;
+}
+
+bool FoldSameValue::Check(const AnfNodePtr &a, const AnfNodePtr &b) const {
+  if (a->abstract() == nullptr || b->abstract() == nullptr) {
     return false;
   }
-  auto nodes = TopoSort(func_graph->get_return(), SuccDeeperSimple, AlwaysInclude);
-  auto mng = optimizer->manager();
-  MS_EXCEPTION_IF_NULL(mng);
-  std::vector<std::pair<AnfNodePtr, SymbolPtr>> shape_values;
-  bool changed = false;
-  for (auto &node : nodes) {
-    if (IsPrimitiveCNode(node, prim::kPrimShape)) {
-      auto v = node->abstract()->GetSymbolicValue();
-      if (v == nullptr) {
-        continue;
-      }
-      bool matched = false;
-      for (auto &prev : shape_values) {
-        if (node->func_graph() == prev.first->func_graph() && v->EqualsTo(prev.second)) {
-          MS_LOG(INFO) << "The symbolic value of " << node->DebugString() << " (" << node->fullname_with_scope()
-                       << ") is same as previous node " << prev.first->DebugString() << " ("
-                       << prev.first->fullname_with_scope() << "), eliminated it. Value:" << v->ToString();
-          mng->Replace(node, prev.first);
-          changed = true;
-          matched = true;
-          break;
-        }
-      }
-      if (!matched) {
-        shape_values.emplace_back(std::make_pair(node, v));
-      }
-    }
-  }
-  return changed;
+  auto a_value = a->abstract()->GetSymbolicValue();
+  auto b_value = b->abstract()->GetSymbolicValue();
+  return a_value != nullptr && b_value != nullptr && a_value->EqualsTo(b_value);
 }
 }  // namespace irpass
 }  // namespace opt

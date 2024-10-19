@@ -24,12 +24,12 @@
 #include <string>
 #include <queue>
 #include <utility>
-#include "mindspore/core/ops/math_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
-#include "mindspore/core/ops/other_ops.h"
-#include "mindspore/core/ops/array_ops.h"
-#include "mindspore/core/ops/nn_ops.h"
-#include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/ops/op_def/math_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
+#include "mindspore/ops/op_def/other_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/nn_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "frontend/parallel/device_manager.h"
 #include "frontend/parallel/pass/pass_utils.h"
@@ -44,6 +44,7 @@ void AddDependForRecomputedAllGatherAndGradientReduceScatter(const FuncGraphPtr 
   std::list<CNodePtr> backward_orders = backward_graph->GetOrderedCnodes();
   std::vector<CNodePtr> backward_origin_nodes_topological(backward_orders.cbegin(), backward_orders.cend());
   auto manager = backward_graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
   std::unordered_map<std::string, CNodePtr> recomputed_ag_map;
   std::unordered_map<std::string, CNodePtr> grad_rs_map;
   for (const auto &recomputed_allgather : backward_origin_nodes_topological) {
@@ -109,6 +110,7 @@ void OverlapRecomputeAGAndFlashAttentionGrad(const FuncGraphPtr &backward_graph)
   std::list<CNodePtr> backward_orders = backward_graph->GetOrderedCnodes();
   std::vector<CNodePtr> backward_origin_nodes_topological(backward_orders.cbegin(), backward_orders.cend());
   auto manager = backward_graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
   auto node_users = manager->node_users();
   for (const auto &recomputed_allgather : backward_origin_nodes_topological) {
     if (!IsPrimitiveCNode(recomputed_allgather, prim::kPrimAllGather)) {
@@ -184,7 +186,7 @@ void OverlapRecomputeAllGatherAndFlashAttentionGrad(const FuncGraphPtr &graph) {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto soc_version = ms_context->ascend_soc_version();
-  if (soc_version != "ascend910" && soc_version != "ascend910b" && soc_version != "ascend910c") {
+  if (soc_version != "ascend910" && soc_version != "ascend910b" && soc_version != "ascend910_93") {
     return;
   }
   const auto cell_reuse = ms_context->CellReuseLevel() != CellReuseLevel::kNoCellReuse;
@@ -198,6 +200,7 @@ void OverlapRecomputeAllGatherAndFlashAttentionGrad(const FuncGraphPtr &graph) {
     return;
   }
   auto manager = graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
   for (const auto &each_graph : manager->func_graphs()) {
     if (IsCellReuseForwardGraph(each_graph)) {
       auto forward_graph = each_graph;

@@ -18,7 +18,7 @@
 #include "include/common/utils/utils.h"
 #include "utils/shape_utils.h"
 #include "utils/check_convert_utils.h"
-#include "ops/op_utils.h"
+#include "ops_utils/op_utils.h"
 
 namespace mindspore {
 namespace expander {
@@ -86,7 +86,7 @@ REG_FALLBACK_BUILDER("FlattenExt").SetBody(BODYFUNC(ib) {
   NodePtr input = ib->GetInput(kIndex0);
   NodePtr start_dim = ib->GetInput(kIndex1);
   NodePtr end_dim = ib->GetInput(kIndex2);
-  auto shape = ib->ShapeCalc(g_flatten_ext_fallback_shapecalc, {input, start_dim, end_dim}, {1, 2})[0];
+  auto shape = ib->ShapeCalc(g_flatten_ext_fallback_shapecalc, {input, start_dim, end_dim}, {kIndex1, kIndex2})[0];
   auto out = ib->Reshape(input, shape);
   return {out};
 });
@@ -95,7 +95,7 @@ REG_FALLBACK_BUILDER("Ones").SetBody(BODYFUNC(ib) {
   auto size = ib->GetInput(kIndex0);
   auto dtype = ib->GetInput(kIndex1);
   auto dtype_ptr = dtype->BuildValue();
-  auto dtype_val = ops::GetValueWithCheck<int64_t>(dtype_ptr);
+  auto dtype_val = GetValueWithCheck<int64_t>(dtype_ptr);
   auto out_type = TypeIdToType(static_cast<TypeId>(dtype_val));
   auto value = ib->Tensor(1, out_type);
   auto out = ib->Emit("FillV2", {size, value});
@@ -106,7 +106,7 @@ REG_FALLBACK_BUILDER("Zeros").SetBody(BODYFUNC(ib) {
   auto size = ib->GetInput(kIndex0);
   auto dtype = ib->GetInput(kIndex1);
   auto dtype_ptr = dtype->BuildValue();
-  auto dtype_val = ops::GetValueWithCheck<int64_t>(dtype_ptr);
+  auto dtype_val = GetValueWithCheck<int64_t>(dtype_ptr);
   auto out_type = TypeIdToType(static_cast<TypeId>(dtype_val));
   auto value = ib->Tensor(0, out_type);
   auto out = ib->Emit("FillV2", {size, value});
@@ -141,13 +141,18 @@ REG_FALLBACK_BUILDER("FillScalar").SetBody(BODYFUNC(ib) {
   auto size = ib->GetInput(kIndex0);
   auto fill_value = ib->GetInput(kIndex1);
   auto dtype = ib->GetInput(kIndex2);
-  auto value = ib->ScalarToTensor(fill_value);
-  auto org_out = ib->Emit("FillV2", {size, value});
+  NodePtr value = nullptr;
   if (ib->GetDtype(dtype)->isa<TypeNone>()) {
-    auto input_type = ib->GetDtype(fill_value)->type_id();
-    dtype = ib->Value(static_cast<int64_t>(input_type));
+    value = ib->ScalarToTensor(fill_value, ib->GetDtype(fill_value));
+  } else {
+    auto dtype_value_ptr = dtype->BuildValue();
+    MS_EXCEPTION_IF_NULL(dtype_value_ptr);
+    auto dtype_val = GetValueWithCheck<int64_t>(dtype_value_ptr);
+    auto dtype_ptr = TypeIdToType(static_cast<TypeId>(dtype_val));
+    MS_EXCEPTION_IF_NULL(dtype_ptr);
+    value = ib->ScalarToTensor(fill_value, dtype_ptr);
   }
-  auto out = ib->Emit("Cast", {org_out, dtype});
+  auto out = ib->Emit("FillV2", {size, value});
   return {out};
 });
 
@@ -318,7 +323,7 @@ REG_FALLBACK_BUILDER("SplitTensor").SetBody(BODYFUNC(ib) {
   auto input = ib->GetInput(kIndex0);
   auto split_int = ib->GetInput(kIndex1);
   auto axis = ib->GetInput(kIndex2);
-  if (!ops::IsValueKnown(axis->BuildValue()) || !ops::IsValueKnown(split_int->BuildValue())) {
+  if (!IsValueKnown(axis->BuildValue()) || !IsValueKnown(split_int->BuildValue())) {
     MS_EXCEPTION(ValueError) << "For `SplitWithTensor` , the `split_int` and `axis` must currently be a constant!";
   }
   const auto &input_shape = input->shape();
@@ -340,7 +345,7 @@ REG_FALLBACK_BUILDER("SplitTensor").SetBody(BODYFUNC(ib) {
 REG_FALLBACK_BUILDER("SplitWithSize").SetBody(BODYFUNC(ib) {
   auto input = ib->GetInput(kIndex0);
   auto axis = ib->GetInput(kIndex2);
-  if (!ops::IsValueKnown(axis->BuildValue())) {
+  if (!IsValueKnown(axis->BuildValue())) {
     MS_EXCEPTION(ValueError) << "For `SplitWithSize` , the `split_int` and `axis` must currently be a constant!";
   }
   const auto &input_shape = input->shape();
@@ -387,5 +392,7 @@ REG_FALLBACK_BUILDER("Chunk").SetBody(BODYFUNC(ib) {
     return SplitTensorFallbackFunc(ib, in_tensor, ib->Value(split_size), dim_value);
   }
 });
+
+REG_FALLBACK_BUILDER("InsertGemV2InBackward").SetBody(BODYFUNC(ib) { return {ib->GetInput(kIndex0)}; });
 }  // namespace expander
 }  // namespace mindspore

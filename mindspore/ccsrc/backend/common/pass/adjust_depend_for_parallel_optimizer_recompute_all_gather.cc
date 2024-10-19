@@ -16,8 +16,8 @@
 
 #include "backend/common/pass/adjust_depend_for_parallel_optimizer_recompute_all_gather.h"
 #include <algorithm>
-#include "mindspore/core/ops/array_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "include/common/utils/anfalgo.h"
 
 namespace mindspore {
@@ -63,9 +63,10 @@ bool AdjustDependForParallelOptimizerRecomputeAllGather::Run(const FuncGraphPtr 
       auto [iter, inserted] =
         forward_allgather_recompute_value_in_fusion_group.emplace(unrecompute_fusion_id, would_be_recomputed);
       if (!inserted && iter->second != would_be_recomputed) {
-        MS_LOG(EXCEPTION) << "In same fusion group, the allgather recompute attribute should be equal. "
-                             "The normal node is:"
-                          << cnode->fullname_with_scope();
+        MS_LOG_WITH_NODE(EXCEPTION, cnode)
+          << "In same fusion group, the allgather recompute attribute should be equal. "
+             "The normal node is:"
+          << cnode->fullname_with_scope();
       }
     }
   }

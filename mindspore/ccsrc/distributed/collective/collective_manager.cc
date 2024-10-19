@@ -197,6 +197,11 @@ bool CollectiveManager::Initialize() {
     RETURN_IF_FALSE_WITH_LOG(CreateCommunicationGroup(group_name, global_group_ranks_),
                              "Failed to create group " + group_name);
   }
+  MS_LOG(INFO) << "Start initializing hccl watchdog on device side...";
+  RETURN_IF_FALSE_WITH_LOG(
+    device_comm_lib_instance_->InitializeWatchDog(global_rank_id_, global_rank_size_, local_rank_id_),
+    "Failed to hccl watchdog on device side.");
+  MS_LOG(INFO) << "hccl watchdog on device side is successfully initialized.";
 
   MS_LOG(INFO) << "End initializing collective communication for backend: " << device_type;
   inited_ = true;
@@ -209,20 +214,44 @@ bool CollectiveManager::InitializeDummyCommLib() {
   dummy_comm_lib_instance_ = std::make_shared<device::DummyCollectiveCommunicationLib>();
   comm_lib_instance_ = dummy_comm_lib_instance_.get();
   MS_EXCEPTION_IF_NULL(comm_lib_instance_);
-  RETURN_IF_FALSE_WITH_LOG(comm_lib_instance_->Initialize(0, 1, local_rank_id_),
-                           "Failed to initialize dummy communication library.");
-  global_rank_id_ = comm_lib_instance_->global_rank_id();
-  global_rank_size_ = comm_lib_instance_->global_rank_size();
-  MS_LOG(WARNING) << "Initializing dummy collective communication with rank size: " << global_rank_size_
-                  << ", rank id: " << global_rank_id_ << ". Real rank size: 1.";
+  // Get global rank id, global rank size and local rank(device id).
+  if (!common::GetEnv(kEnvRankSize).empty()) {
+    global_rank_size_ = LongToUint(std::strtol(common::GetEnv(kEnvRankSize).c_str(), nullptr, kDecimalBase));
+  } else {
+    global_rank_size_ = kDefaultRankSize;
+  }
+  if (!common::GetEnv(kEnvRankId).empty()) {
+    global_rank_id_ = LongToUint(std::strtol(common::GetEnv(kEnvRankId).c_str(), nullptr, kDecimalBase));
+  } else {
+    global_rank_id_ = kDefaultRankId;
+  }
+  local_rank_id_ = global_rank_id_ % kDefaultLocalRankSize;
 
+  RETURN_IF_FALSE_WITH_LOG(comm_lib_instance_->Initialize(global_rank_id_, global_rank_size_, local_rank_id_),
+                           "Failed to initialize dummy communication library.");
+  device_comm_lib_instance_ = comm_lib_instance_;
+  for (uint32_t i = 0; i < global_rank_size_; i++) {
+    global_group_ranks_.push_back(i);
+  }
+  MS_LOG(WARNING) << "Initializing dummy collective communication with rank size: " << global_rank_size_
+                  << ", rank id: " << global_rank_id_ << ", local rank id: " << local_rank_id_
+                  << ". Real rank size: 1.";
+
+  static auto use_simu = UseSimulationApi();
   std::string device_type = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   // If this is Ascend backend and uses host collective(OpenMPI or Dynamic Cluster/msrun), initialize dummy ascend
   // collective lib.
-  if (device_type == kAscendDevice) {
+  if (!use_simu && device_type == kAscendDevice) {
     MS_LOG(WARNING) << "Initialize dummy Ascend collective communication lib.";
     RETURN_IF_FALSE_WITH_LOG(InitDeviceCommLib(), "Failed to initialize dummy device communication library on Ascend.");
+
+    MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
+    // Create dummy device global communication group.
+    auto group_name = device_comm_lib_instance_->global_group_name();
+    RETURN_IF_FALSE_WITH_LOG(CreateCommunicationGroup(group_name, global_group_ranks_),
+                             "Failed to create group " + group_name);
   }
+
   inited_ = true;
   finalized_ = false;
   need_reinit_ = false;
@@ -346,7 +375,6 @@ bool CollectiveManager::CreateCommunicationGroup(const std::string &group_name,
 
   // Timeout limit in seconds to wait finish initializing device communication group.
   int64_t comm_init_timout = GetCommunicatorInitTimeout();
-  MS_LOG(INFO) << "Communicator initializing timeout is " << comm_init_timout << " seconds.";
   // Initialize communication group on the device side in thread with timeout limit.
   ret = ExecuteFuncInThread(init_device_comm_group_func, comm_init_timout, "init_device_comm_group_func",
                             "to initialize communicator for group " + group_name);
@@ -512,11 +540,12 @@ bool CollectiveManager::InitHostCommlib() {
 
 bool CollectiveManager::InitDeviceCommLib() {
   std::string device_type = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  uint32_t device_id = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   // If library on device side is not supported, replace it with host library.
   if (!device_lib_supported_) {
     device_type = kCPUDevice;
   }
-  device::DeviceContextKey device_key = {device_type, local_rank_id_};
+  device::DeviceContextKey device_key = {device_type, device_id};
   device_ctx_ = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(device_key);
   MS_EXCEPTION_IF_NULL(device_ctx_);
   // We can initialize device context now because device id(local_rank_id_) is already assigned.
@@ -529,7 +558,7 @@ bool CollectiveManager::InitDeviceCommLib() {
   MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
 
   MS_LOG(INFO) << "Start initializing communication library on device side...";
-  RETURN_IF_FALSE_WITH_LOG(device_comm_lib_instance_->Initialize(global_rank_id_, global_rank_size_, local_rank_id_),
+  RETURN_IF_FALSE_WITH_LOG(device_comm_lib_instance_->Initialize(global_rank_id_, global_rank_size_, device_id),
                            "Failed to initialize communication library on device side.");
   MS_LOG(INFO) << "Communication library on device side is successfully initialized.";
   return true;
@@ -576,33 +605,46 @@ bool CollectiveManager::AssignLocalRank() {
                            "GetLocalGroupRankAndSize for world group failed.");
   host_comm_lib_instance_->SetLocalGroupRank(host_comm_lib_instance_->global_group_name(), local_rank_id_);
   host_comm_lib_instance_->SetLocalGroupSize(host_comm_lib_instance_->global_group_name(), local_group_size);
-  // No need to reset device_id if library on device side is not supported, e.g., ascend.
-  if (device_lib_supported_) {
+
+  MS_LOG(INFO) << "The local rank id assigned for this process is " << local_rank_id_;
+  common::SetEnv("RANK_ID", std::to_string(global_rank_id_).c_str());
+  common::SetEnv("RANK_SIZE", std::to_string(global_rank_size_).c_str());
+  // When starting with msrun and adding argument '--rank_table_file', device_id of ms_context will be set from env
+  // "DEVICE_ID"; here env "DEVICE_ID" is not equal to "local_rank_id_".
+  if (!common::GetEnv("RANK_TABLE_FILE").empty()) {
+    if (common::GetEnv("DEVICE_ID").empty() || !common::IsStrNumeric(common::GetEnv("DEVICE_ID"))) {
+      MS_LOG(EXCEPTION)
+        << "Launching distributed job using dynamic cluster or OpenMPI, but the deive id is not imported when set env "
+           "'RANK_TABLE_FILE'. Please use msrun startup method to rearrange rank ids based on rank table file or do "
+           "not set env 'RANK_TABLE_FILE' to arrange rank ids by default.";
+    }
+    MsContext::GetInstance()->set_param_inner<uint32_t>(MS_CTX_DEVICE_ID, std::stoi(common::GetEnv("DEVICE_ID")));
+    MS_LOG(INFO) << "The device_id of ms_context is set to env DEVICE_ID [" << std::stoi(common::GetEnv("DEVICE_ID"))
+                 << "].";
+  } else {
     MsContext::GetInstance()->set_param_inner<uint32_t>(MS_CTX_DEVICE_ID, local_rank_id_);
-    MS_LOG(INFO) << "The local rank id assigned for this process is " << local_rank_id_
-                 << ". device_id of ms_context is set.";
-    common::SetEnv("RANK_ID", std::to_string(global_rank_id_).c_str());
     common::SetEnv("DEVICE_ID", std::to_string(local_rank_id_).c_str());
-    common::SetEnv("RANK_SIZE", std::to_string(global_rank_size_).c_str());
+    MS_LOG(INFO) << "The device_id of ms_context is set to local rank id [" << local_rank_id_ << "].";
   }
 
   return true;
 }
 
 bool CollectiveManager::CreateSimulationGroup(const std::string &group_name, const std::vector<uint32_t> &group_ranks) {
-  // Set local rank id to 0 and local group size to 8 in simulation mode. These two values should not affect compiling.
-  uint32_t local_rank = 0;
-  uint32_t local_rank_size = 8;
+  // Set local group size to 8 in simulation mode.
+  uint32_t local_rank_size = kDefaultLocalRankSize;
+  uint32_t local_rank = global_rank_id_ % local_rank_size;
   MS_LOG(WARNING) << "Create dummy communication group with group name: " << group_name
                   << ", group ranks: " << group_ranks << ". Real group size: 1.";
   RETURN_IF_FALSE_WITH_LOG(
     dummy_comm_lib_instance_->CreateCommunicationGroup(group_name, group_ranks, local_rank, local_rank_size),
     "Failed to create dummy communication group " + group_name);
 
+  static auto use_simu = UseSimulationApi();
   std::string device_type = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   // If this is Ascend backend and uses host collective(OpenMPI or Dynamic Cluster/msrun), initialize real HCCL
   // communicator through dummy Ascend collective communication lib.
-  if (device_type == kAscendDevice) {
+  if (!use_simu && device_type == kAscendDevice) {
     MS_LOG(WARNING) << "Create Ascend communication group with group name: " << group_name
                     << ", group ranks: " << group_ranks
                     << ". Real HCCL communicator will be initialized with group size 1.";
@@ -629,9 +671,23 @@ int64_t CollectiveManager::GetCommunicatorInitTimeout() {
   std::string device_type = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   if (device_type == kAscendDevice) {
     std::string str_comm_init_timeout = common::GetEnv("HCCL_CONNECT_TIMEOUT");
-    return str_comm_init_timeout.empty() ? default_comm_init_timeout : std::stoi(str_comm_init_timeout);
+    MS_LOG(INFO) << "HCCL_CONNECT_TIMEOUT is " << str_comm_init_timeout << " seconds.";
+
+    // For hccl, we wait until hccl api timeout. So we return ten times of HCCL_CONNECT_TIMEOUT on the host side.
+    uint32_t multiple_time = 10;
+    return str_comm_init_timeout.empty() ? default_comm_init_timeout : std::stoi(str_comm_init_timeout) * multiple_time;
   }
   return default_comm_init_timeout;
+}
+
+bool CollectiveManager::ResumeHcclComm() {
+  MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
+  if (!device_comm_lib_instance_->ResumeHcclComm()) {
+    MS_LOG(EXCEPTION) << "Failed to resume comm group.";
+  }
+  MS_LOG(INFO) << "Resume hccl comm, and clear force stop state.";
+  UCEException::GetInstance().set_force_stop_flag(false);
+  return true;
 }
 }  // namespace collective
 }  // namespace distributed

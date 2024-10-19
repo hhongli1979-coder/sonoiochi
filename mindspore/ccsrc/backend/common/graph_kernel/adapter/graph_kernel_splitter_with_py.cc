@@ -23,7 +23,7 @@
 #include <map>
 #include <set>
 #include <nlohmann/json.hpp>
-#include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
 #include "utils/hash_map.h"
 #include "utils/ms_context.h"
 #include "include/common/utils/python_adapter.h"
@@ -79,7 +79,7 @@ class SplitNodesDecoder {
     MS_EXCEPTION_IF_NULL(func_graph);
     auto cnode = orig_node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
-    TraceGuard guard(std::make_shared<TraceOpt>(cnode->debug_info()));
+    TraceGuard guard(MakeTraceInfo<TraceOpt>(cnode->debug_info()));
     auto orig_inputs = cnode->inputs();
     std::vector<AnfNodePtr> inputs;
     for (auto inp : orig_inputs) {
@@ -90,6 +90,12 @@ class SplitNodesDecoder {
       inputs.push_back((*node_map)[inp]);
     }
     CNodePtr cp_node = func_graph->NewCNode(inputs);
+    auto mng = func_graph->manager();
+    MS_EXCEPTION_IF_NULL(mng);
+    auto &users = mng->node_users();
+    for (size_t i = 1; i < inputs.size(); ++i) {
+      users[inputs[i]].insert(std::make_pair(cp_node, i));
+    }
     func_graph->AddNode(cp_node);
     ScopePtr scope = (orig_node->scope() != kDefaultScope) ? orig_node->scope() : kDefaultScope;
     cp_node->set_scope(scope);

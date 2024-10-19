@@ -26,7 +26,7 @@
 #include "include/common/utils/parallel_context.h"
 #include "proto/topology.pb.h"
 #include "kernel/framework_utils.h"
-#include "plugin/device/cpu/kernel/rpc/rpc_recv_kernel.h"
+#include "kernel/cpu/rpc/rpc_recv_kernel.h"
 #include "include/backend/optimizer/helper.h"
 #include "include/backend/distributed/rpc/tcp/constants.h"
 
@@ -76,8 +76,15 @@ int HcomReceiveKernel::ReceiveShapeForDynamic() {
     } else {
       MS_LOG(EXCEPTION) << "Cannot find " << kAttrSrTag << " in attrs";
     }
-    std::string inter_process_edge_name = std::to_string(src_rank_) + "_" + std::to_string(dst_rank) + "_tag_" +
+    auto src_global_rank =
+      primitive_->HasAttr(kAttrSrcGlobalRank) ? GetValue<int64_t>(primitive_->GetAttr(kAttrSrcGlobalRank)) : src_rank_;
+    std::string inter_process_edge_name = std::to_string(src_global_rank) + "_" + std::to_string(dst_rank) + "_tag_" +
                                           std::to_string(sr_tag) + "_rpc_addr";  // rpc addr
+    if (primitive_->HasAttr("RING_ATTENTION_INDEX")) {
+      inter_process_edge_name =
+        inter_process_edge_name + "_" + GetValue<std::string>(primitive_->GetAttr("RING_ATTENTION_INDEX"));
+    }
+
     MS_LOG(INFO) << "Start server for recv actor. Server address: " << server_url
                  << ", remote function id: " << kRemoteFuncId
                  << ", inter-process edge name: " << inter_process_edge_name;
@@ -156,7 +163,8 @@ int HcomReceiveKernel::Resize(const std::vector<KernelTensor *> &inputs, const s
   output_size_list_.push_back(size);
 
   // update hccl_count_
-  if (!HcomUtil::GetHcomCount(primitive_, hccl_data_type_list_, {real_shape_}, inputs.size(), &hccl_count_)) {
+  if (!HcomUtil::GetHcomCount(primitive_, hccl_data_type_list_, {real_shape_}, inputs.size(), std::nullopt,
+                              &hccl_count_)) {
     MS_LOG(ERROR) << "GetHcomCount fail!";
     return KRET_RESIZE_FAILED;
   }
@@ -179,7 +187,7 @@ MessageBase *HcomReceiveKernel::HandleMessage(MessageBase *const msg) {
   // Delete msg manually. Please refer to mindspore/ccsrc/distributed/rpc/tcp/connection.cc::473 for the reason.
   delete msg;
 
-  std::lock_guard<std::mutex> lock(mtx_);
+  std::unique_lock<std::mutex> lock(mtx_);
   recv_shape_ = recv_shape;
   has_received_msg_ = true;
   cv_.notify_all();

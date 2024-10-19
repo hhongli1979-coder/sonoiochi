@@ -28,6 +28,7 @@
 #include "include/common/profiler.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "runtime/pynative/op_executor.h"
+#include "runtime/pipeline/pipeline.h"
 #include "include/backend/mbuf_device_address.h"
 
 namespace mindspore {
@@ -108,7 +109,7 @@ static TypeId GetDataType(const py::buffer_info &buf) {
         break;
       case '?':
         return TypeId::kNumberTypeBool;
-      case 'T':
+      case 'E':
         return TypeId::kNumberTypeBFloat16;
       default:
         break;
@@ -132,7 +133,7 @@ static std::string GetPyTypeFormat(TypeId data_type) {
     case TypeId::kNumberTypeFloat16:
       return "e";
     case TypeId::kNumberTypeBFloat16:
-      return "T";
+      return "E";
     case TypeId::kNumberTypeFloat32:
       return py::format_descriptor<float>::format();
     case TypeId::kNumberTypeFloat64:
@@ -230,7 +231,7 @@ class TensorDataNumpy : public TensorData {
   py::array py_array(const py::handle &owner = py::str()) const {
     py::gil_scoped_acquire acquire;
     py::dtype np_dtype =
-      (buffer()->format == "T") ? py::detail::npy_format_descriptor<bfloat16>::dtype() : py::dtype(*buffer());
+      (buffer()->format == "E") ? py::detail::npy_format_descriptor<bfloat16>::dtype() : py::dtype(*buffer());
     return py::array(np_dtype, buffer()->shape, buffer()->strides, buffer()->ptr, owner);
   }
 
@@ -287,15 +288,15 @@ py::buffer_info TensorPy::GetPyBufferFromPyArray(const py::array &input) {
   py::buffer_info buf;
   auto descr = py::detail::array_descriptor_proxy(py::detail::array_proxy(input.ptr())->descr);
   // For bfloat16, modify descr->type_num to support acquiring buffer_info from numpy.
-  if (descr->type == 'T') {
-    // convert descr->type_num from T(NPY_BFLOAT16) to H(NPY_USHORT)
+  if (descr->type == 'E') {
+    // convert descr->type_num from E(NPY_BFLOAT16) to H(NPY_USHORT)
     const int NPY_USHORT = 4;
     int orig_type_num = descr->type_num;
     descr->type_num = NPY_USHORT;
     // acquire buffer_info with type of NPY_USHORT
     buf = input.request();
-    // convert buffer_info.format from H(NPY_USHORT) to T(NPY_BFLOAT16)
-    buf.format = "T";
+    // convert buffer_info.format from H(NPY_USHORT) to E(NPY_BFLOAT16)
+    buf.format = "E";
     // change back descr->type_num
     descr->type_num = orig_type_num;
   } else {
@@ -386,6 +387,22 @@ TensorPtr TensorPy::MakePersistentDataTensorOfNumpy(const py::array &input, cons
   // Make a tensor with shared data with numpy array.
   auto tensor_data = std::make_shared<PersistentTensorDataNumpy>(std::move(buf), static_cast<int>(slice_num));
   return std::make_shared<Tensor>(dtype, shape, tensor_data);
+}
+
+void TensorPy::SetUserData(const Tensor &tensor, const py::str &key, const py::object &value) {
+  const std::string name = key.cast<std::string>();
+  const auto &primitive_data = std::make_shared<TensorPyUserData>();
+  primitive_data->obj = value;
+  const_cast<Tensor &>(tensor).set_user_data<TensorPyUserData>(name, primitive_data);
+}
+
+py::object TensorPy::GetUserData(const Tensor &tensor, const py::str &key) {
+  const std::string name = key.cast<std::string>();
+  const auto primitive_data = tensor.user_data<TensorPyUserData>(name);
+  if (primitive_data == nullptr) {
+    return py::none();
+  }
+  return primitive_data->obj;
 }
 
 static std::vector<ssize_t> GetStrides(const std::vector<ssize_t> &shape, ssize_t item_size) {
@@ -611,6 +628,7 @@ void TensorPy::SetDeviceAddress(const Tensor &tensor, uintptr_t addr, const Shap
   if (MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kAscendDevice) {
     MS_LOG(EXCEPTION) << "set_device_address now only support Ascend backend!";
   }
+  uint32_t device_id = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID);
 
   if (type_ptr == nullptr) {
     MS_LOG(EXCEPTION) << "Dtype to be set is nullptr.";
@@ -633,7 +651,8 @@ void TensorPy::SetDeviceAddress(const Tensor &tensor, uintptr_t addr, const Shap
   auto data_size = elem_num * GetDataTypeSize(data_type);
   auto device_sync_ = tensor.device_address();
   if (device_sync_ == nullptr) {
-    auto device_address = std::make_shared<device::MbufDeviceAddress>(data, data_size);
+    auto device_address =
+      std::make_shared<device::MbufDeviceAddress>(data, data_size, shape, data_type, kAscendDevice, device_id);
     const_cast<Tensor &>(tensor).set_device_address(device_address);
   } else {
     auto device_address = std::dynamic_pointer_cast<device::MbufDeviceAddress>(device_sync_);
@@ -650,7 +669,7 @@ TensorPtr TensorPy::MoveTo(const Tensor &self, const std::string &to, bool block
   target_tensor->set_device_address(nullptr);
   bool return_self = false;
   // make sure op execute end before data copy
-  runtime::OpExecutor::GetInstance().WaitAll();
+  runtime::Pipeline::Get().WaitForward();
   context->device_res_manager_->MoveTo(std::make_shared<tensor::Tensor>(self), target_tensor, to, blocking,
                                        &return_self);
   if (return_self) {
@@ -1021,6 +1040,8 @@ void RegMetaTensor(const py::module *m) {
                                   >>> data = mindspore.Tensor(np.ones((1, 2), np.float32))
                                   >>> ret = data.move_to("CPU")
                               )mydelimiter")
+    .def("_set_user_data", &TensorPy::SetUserData)
+    .def("_get_user_data", &TensorPy::GetUserData)
     .def("set_cast_dtype", &Tensor::set_cast_dtype, py::arg("dtype") = nullptr)
     .def("data_sync", &Tensor::data_sync)
     .def("wait_pipeline", &Tensor::ExecuteLazyTask)

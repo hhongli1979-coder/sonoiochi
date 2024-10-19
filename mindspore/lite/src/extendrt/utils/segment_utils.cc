@@ -26,8 +26,8 @@
 #include <utility>
 #include <string>
 
-#include "mindspore/core/ops/sequence_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
 #include "utils/log_adapter.h"
@@ -103,7 +103,7 @@ std::tuple<FuncGraphPtr, AnfNodePtrList, AnfNodePtrList> TransformSegmentToAnfGr
     MS_EXCEPTION_IF_NULL(lst[0]);
     MS_EXCEPTION_IF_NULL(lst[0]->cast<CNodePtr>());
     MS_EXCEPTION_IF_NULL(lst[0]->cast<CNodePtr>()->func_graph());
-    TraceGuard guard(std::make_shared<TraceSegmentTransform>(lst[0]->cast<CNodePtr>()->func_graph()->debug_info()));
+    TraceGuard guard(MakeTraceInfo<TraceSegmentTransform>(lst[0]->cast<CNodePtr>()->func_graph()->debug_info()));
     fg = std::make_shared<FuncGraph>();
   }
   AnfNodePtrList inputs;
@@ -136,7 +136,7 @@ std::tuple<FuncGraphPtr, AnfNodePtrList, AnfNodePtrList> TransformSegmentToAnfGr
       (void)std::transform(std::begin(inps) + 1, std::end(inps), std::back_inserter(args),
                            [&fg, &inputs, &eqv](const AnfNodePtr &a) { return RefSubGraphNode(fg, a, &inputs, &eqv); });
     }
-    TraceGuard tg(std::make_shared<TraceSegmentTransform>(n->debug_info()));
+    TraceGuard tg(MakeTraceInfo<TraceSegmentTransform>(n->debug_info()));
     MS_EXCEPTION_IF_NULL(fg);
     eqv[n] = fg->NewCNode(args);
     MS_EXCEPTION_IF_NULL(eqv[n]);

@@ -30,7 +30,7 @@ class AscendEnvChecker(metaclass=ABCMeta):
     def __init__(self):
         # Note: This list contains the compatible Ascend versions for current MSLite version,
         # It MUST be updated when the MSLite Ascend version is upgraded!
-        self.compatible_cann_versions = ["7.2", "7.3"]
+        self.compatible_cann_versions = ["7.3", "7.5"]
 
         self.ascend_home_path = None
         # Get ascend install path in several envs.
@@ -45,7 +45,7 @@ class AscendEnvChecker(metaclass=ABCMeta):
                             "${ASCEND_HOME_PATH}/set_env.sh to setup Ascend envs.")
             return
 
-        self.ascend_home_path = os.path.abspath(self.ascend_home_path)
+        self.ascend_home_path = os.path.realpath(self.ascend_home_path)
         self.ascend_version_file = os.path.join(self.ascend_home_path, "compiler/version.info")
 
         self.env_ld_lib_path = os.getenv("LD_LIBRARY_PATH")
@@ -77,7 +77,7 @@ class AscendEnvChecker(metaclass=ABCMeta):
         """Check Ascend env"""
         if self.ascend_home_path is None:
             return False
-        return self.check_cann_version() and self.check_lib_path() and self.check_python_deps()
+        return self.check_cann_version() and self.check_lib_path()
 
     def check_cann_version(self) -> bool:
         v = self.read_version(self.ascend_version_file)

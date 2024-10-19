@@ -20,7 +20,7 @@
 #include "ir/func_graph.h"
 #include "frontend/optimizer/anf_visitor.h"
 #include "frontend/optimizer/optimizer.h"
-#include "mindspore/core/symbolic_shape/symbol.h"
+#include "symbolic_shape/symbol.h"
 
 namespace mindspore {
 namespace opt {
@@ -92,11 +92,30 @@ class FoldConstSymbol : public AnfVisitor {
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override;
 };
 
-class ShapeOpCse {
+/**
+ * Eliminate the unnecessary Reshape-Shape pattern.
+ *
+ * example:
+ * %0 = Shape(p1)
+ * %1 = TupleGetItem(%0, 0)
+ * %2 = TupleGetItem(%0, 1)
+ * %3 = MakeTuple(%1, %2, 16)
+ * %4 = Reshape(p2, %3)
+ * %5 = Shape(%4)  // symbolic value of %5 is always equals to %3
+ * %6 = other_op(%5)
+ * -->
+ * %0 = Shape(p1)
+ * %1 = TupleGetItem(%0, 0)
+ * %2 = TupleGetItem(%0, 1)
+ * %3 = MakeTuple(%1, %2, 16)
+ * %4 = other_op(%3)
+ */
+class FoldSameValue : public AnfVisitor {
  public:
-  ShapeOpCse() = default;
-  ~ShapeOpCse() = default;
-  bool operator()(const FuncGraphPtr &func_graph, const OptimizerPtr &optimizer);
+  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override;
+
+ protected:
+  bool Check(const AnfNodePtr &a, const AnfNodePtr &b) const;
 };
 }  // namespace irpass
 }  // namespace opt

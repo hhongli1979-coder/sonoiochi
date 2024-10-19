@@ -13,12 +13,13 @@
 # limitations under the License.
 # ============================================================================
 """Record profiler information"""
-import json
+import glob
 import os
 import stat
 
 from mindspore.version import __version__ as ms_version
-from mindspore.profiler.common.validator.validate_path import validate_and_normalize_path
+from mindspore.profiler.parser.ascend_analysis.file_manager import FileManager
+from mindspore import log as logger
 
 
 class ProfilerInfo:
@@ -31,6 +32,7 @@ class ProfilerInfo:
     _file_name = "profiler_info_{}.json"
     _file_path = ""
     _profiler_info_dict = dict()
+    JIT_LEVEL = "jit_level"
 
     @staticmethod
     def init_info(context_mode, rank_id):
@@ -131,11 +133,81 @@ class ProfilerInfo:
         return ProfilerInfo._profiler_info_dict
 
     @staticmethod
+    def set_profiling_options(profiling_options):
+        """Set profiling options to profiler info dict"""
+        ProfilerInfo._profiler_info_dict["profiling_options"] = profiling_options
+
+    @staticmethod
+    def set_jit_level(jit_level):
+        """Set jit_level to profiler info dict"""
+        ProfilerInfo._profiler_info_dict[ProfilerInfo.JIT_LEVEL] = jit_level
+
+    @staticmethod
+    def set_data_simplification(data_simplification):
+        """
+        Function Description:
+            Set the data simplification to profiler info dict
+        Parameter:
+            data_simplification: Whether data simplification is enabled
+        """
+        ProfilerInfo._profiler_info_dict["data_simplification"] = data_simplification
+
+    @staticmethod
     def save(output_path):
         """Save the profiler info to file."""
         ProfilerInfo._file_path = os.path.join(output_path, ProfilerInfo._file_name)
-        ProfilerInfo._file_path = validate_and_normalize_path(ProfilerInfo._file_path)
-        with os.fdopen(os.open(ProfilerInfo._file_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600),
-                       'w') as json_file:
-            json.dump(ProfilerInfo._profiler_info_dict, json_file)
+        FileManager.create_json_file(output_path, ProfilerInfo._profiler_info_dict, ProfilerInfo._file_name, indent=4)
         os.chmod(ProfilerInfo._file_path, stat.S_IREAD | stat.S_IWRITE)
+
+    @staticmethod
+    def load_profiler_info_dict(input_path):
+        """Load the profiler info from input path."""
+        ProfilerInfo._file_path = os.path.join(input_path, ProfilerInfo._file_name)
+        try:
+            load_info_dict = FileManager.read_json_file(ProfilerInfo._file_path)
+        except RuntimeError as err:
+            logger.warning(f"Cannot read file: {ProfilerInfo._file_path}, Error: {err}")
+            return
+        if not load_info_dict:
+            msg = f"Offline analysis failed load the ProfilerInfo._profiler_info_dict from: {ProfilerInfo._file_path}"
+            logger.warning(msg)
+            return
+        ProfilerInfo._profiler_info_dict = load_info_dict
+        os.chmod(ProfilerInfo._file_path, stat.S_IREAD | stat.S_IWRITE)
+
+    @staticmethod
+    def get_rank_id(profiler_dir: str):
+        """
+        Function Description:
+            Get rank id from profiler_info_*.json
+        Parameter:
+            profiler_dir: the directory path of profiler data, eg: rank_0/profiler
+        Return:
+            str type rank id
+        """
+        prof_info_path = os.path.join(profiler_dir, "profiler_info_*.json")
+        prof_info_path = glob.glob(prof_info_path)
+        if not prof_info_path:
+            logger.warning("Cannot find profiler_info.json in the profiler directory.")
+            return "-1"
+
+        info_data = FileManager.read_json_file(prof_info_path[0])
+        return info_data.get("rank_id", "-1")
+
+    @staticmethod
+    def get_device_id(prof_dir: str):
+        """
+        Function Description:
+            Get device id from PROF_XXX dir
+        Parameter:
+            prof_dir: the directory path of PROF_XXX
+        Return:
+            str type device id
+        """
+        device_dir = os.path.join(prof_dir, "device_*")
+        device_dir = glob.glob(device_dir)
+        if not device_dir:
+            logger.warning("Cannot find device_XXX in the %s.", prof_dir)
+            return "-1"
+
+        return device_dir[0].split("device_")[-1]

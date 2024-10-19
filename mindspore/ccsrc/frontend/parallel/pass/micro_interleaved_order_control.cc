@@ -23,10 +23,10 @@
 #include <queue>
 #include <unordered_map>
 #include <utility>
-#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "include/common/utils/utils.h"
-#include "mindspore/core/ops/math_ops.h"
-#include "mindspore/core/ops/array_ops.h"
+#include "mindspore/ops/op_def/math_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
 #include "frontend/parallel/step_parallel.h"
 #include "frontend/parallel/step_parallel_utils.h"
 #include "frontend/parallel/pass/pass_utils.h"
@@ -165,17 +165,31 @@ void InsertDepend(const FuncGraphManagerPtr &manager, const CNodePtr &comm_node_
                   const CNodePtr &next_comm_node_a) {
   MS_LOG(INFO) << "comm_node_a:" << comm_node_a->fullname_with_scope()
                << ", comm_node_b:" << comm_node_b->fullname_with_scope();
-  if (next_comm_node_a->size() < node_size_two || !IsPrimitiveCNode(next_comm_node_a->input(1)) ||
-      comm_node_b->size() < node_size_two || !IsPrimitiveCNode(comm_node_b->input(1))) {
+  if (next_comm_node_a->size() < node_size_two || !IsPrimitiveCNode(next_comm_node_a->input(kIndex1)) ||
+      comm_node_b->size() < node_size_two || !IsPrimitiveCNode(comm_node_b->input(kIndex1))) {
     return;
   }
-  auto next_comm_node_a_input_node = next_comm_node_a->input(1)->cast<CNodePtr>();
-  auto comm_node_b_input_node = comm_node_b->input(1)->cast<CNodePtr>();
+  auto next_comm_node_a_input_node = next_comm_node_a->input(kIndex1)->cast<CNodePtr>();
+  auto comm_node_b_input_node = comm_node_b->input(kIndex1)->cast<CNodePtr>();
+
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  const bool not_o2 = context->GetJitLevel() != kAttrJitLevelO2;
+  AnfNodePtr comm_node_a_user = nullptr;
+  if (not_o2) {
+    for (const auto &pair : manager->node_users()[comm_node_a]) {
+      comm_node_a_user = pair.first;
+      if (IsPrimitiveCNode(pair.first, prim::kPrimMatMul)) {
+        break;
+      }
+    }
+  }
+
   // comm_node_b_input -> depend -> comm_node_a_output
-  if (IsPrimitiveCNode(comm_node_a->input(1), prim::kPrimMatMul)) {
+  if (IsPrimitiveCNode(comm_node_a->input(kIndex1), prim::kPrimMatMul)) {
     auto comm_id = comm_node_a->UniqueId();
     comm_node_a->AddAttr(INTERLEAVED_OVERLAP_MATMUL, MakeValue(comm_id));
-    comm_node_a->input(1)->cast<CNodePtr>()->AddAttr(INTERLEAVED_OVERLAP_MATMUL, MakeValue(comm_id));
+    comm_node_a->input(kIndex1)->cast<CNodePtr>()->AddAttr(INTERLEAVED_OVERLAP_MATMUL, MakeValue(comm_id));
   }
   std::vector<AnfNodePtr> depend1_inputs{NewValueNode(prim::kPrimDepend), comm_node_a, comm_node_b_input_node};
   auto depend_node1 = comm_node_a->func_graph()->NewCNode(depend1_inputs);
@@ -198,6 +212,33 @@ void InsertDepend(const FuncGraphManagerPtr &manager, const CNodePtr &comm_node_
   depend_node2->AddAttr("micro_interleaved_depend2", MakeValue(true));
   depend_node2->set_abstract(comm_node_b->abstract()->Clone());
   (void)manager->Replace(comm_node_b, depend_node2);
+
+  if (not_o2) {
+    if (comm_node_a_user != nullptr) {
+      std::vector<AnfNodePtr> depend5_inputs{NewValueNode(prim::kPrimDepend), comm_node_b, comm_node_a_user};
+      auto depend_node5 = comm_node_b->func_graph()->NewCNode(depend5_inputs);
+      MS_EXCEPTION_IF_NULL(depend_node5);
+      depend_node5->set_abstract(comm_node_b->abstract()->Clone());
+      depend_node5->AddAttr("micro_interleaved_depend5", MakeValue(true));
+      (void)manager->Replace(comm_node_b, depend_node5);
+    }
+
+    std::vector<AnfNodePtr> depend4_inputs{NewValueNode(prim::kPrimDepend), comm_node_a, comm_node_b};
+    auto depend_node4 = next_comm_node_a_input_node->func_graph()->NewCNode(depend4_inputs);
+    MS_EXCEPTION_IF_NULL(depend_node4);
+    depend_node4->AddAttr("micro_interleaved_depend4", MakeValue(true));
+    depend_node4->set_abstract(comm_node_a->abstract()->Clone());
+    (void)manager->Replace(comm_node_a, depend_node4);
+
+    auto comm_bode_b_input_input = comm_node_b_input_node->input(1);
+    MS_EXCEPTION_IF_NULL(comm_bode_b_input_input);
+    std::vector<AnfNodePtr> depend3_inputs{NewValueNode(prim::kPrimDepend), comm_bode_b_input_input, comm_node_a};
+    auto depend_node3 = comm_bode_b_input_input->func_graph()->NewCNode(depend3_inputs);
+    MS_EXCEPTION_IF_NULL(depend_node3);
+    depend_node3->set_abstract(comm_bode_b_input_input->abstract()->Clone());
+    depend_node3->AddAttr("micro_interleaved_depend3", MakeValue(true));
+    (void)manager->Replace(comm_bode_b_input_input, depend_node3);
+  }
 }
 
 void InsertInterleavedNodesDepend(const FuncGraphManagerPtr &manager,
@@ -222,7 +263,7 @@ void InsertDependBetweenInterleavedNodes(const FuncGraphManagerPtr &manager,
       auto next_comm_node_list = micro_interleaved_node_list[i + 1].second;
       auto next_comm_node_a = next_comm_node_list[0];
       // comm_node_b -> next_comm_node_a
-      auto next_comm_node_a_input_node = next_comm_node_a->input(1)->cast<CNodePtr>();
+      auto next_comm_node_a_input_node = next_comm_node_a->input(kIndex1)->cast<CNodePtr>();
       std::vector<AnfNodePtr> depend1_inputs{NewValueNode(prim::kPrimDepend), next_comm_node_a_input_node, comm_node_b};
       auto depend_node1 = comm_node_b->func_graph()->NewCNode(depend1_inputs);
       MS_EXCEPTION_IF_NULL(depend_node1);
@@ -235,7 +276,7 @@ void InsertDependBetweenInterleavedNodes(const FuncGraphManagerPtr &manager,
     }
     // comm_node_a -> comm_node_b
     auto comm_node_a = comm_node_list[0];
-    auto comm_node_b_input_node = comm_node_b->input(1)->cast<CNodePtr>();
+    auto comm_node_b_input_node = comm_node_b->input(kIndex1)->cast<CNodePtr>();
     std::vector<AnfNodePtr> depend2_inputs{NewValueNode(prim::kPrimDepend), comm_node_b_input_node, comm_node_a};
     auto depend_node2 = comm_node_a->func_graph()->NewCNode(depend2_inputs);
     depend_node2->set_abstract(comm_node_b_input_node->abstract()->Clone());
@@ -314,24 +355,31 @@ void InsertDependForBegin(const FuncGraphManagerPtr &manager,
   auto comm_node_list = micro_interleaved_node_list.front().second;
   auto comm_node_a = comm_node_list[0];
   auto comm_node_b = comm_node_list[1];
-  if (!IsPrimitiveCNode(comm_node_b->input(1))) {
+  if (!IsPrimitiveCNode(comm_node_b->input(kIndex1))) {
     return;
   }
-  auto begin = GetInputBorderNode(comm_node_b->input(1)->cast<CNodePtr>());
+  auto begin = GetInputBorderNode(comm_node_b->input(kIndex1)->cast<CNodePtr>());
   if (!begin) {
     return;
   }
-  auto begin_input = begin->input(1);
+  auto begin_input = begin->input(kIndex1);
   if (IsPrimitiveCNode(begin, prim::kPrimTupleGetItem)) {
     begin_input = begin;
   }
-  auto comm_node_a_input_node = comm_node_a->input(1)->cast<CNodePtr>();
+  auto comm_node_a_input_node = comm_node_a->input(kIndex1)->cast<CNodePtr>();
   std::vector<AnfNodePtr> depend2_inputs{NewValueNode(prim::kPrimDepend), begin_input, comm_node_a_input_node};
   auto depend_node2 = comm_node_a_input_node->func_graph()->NewCNode(depend2_inputs);
+  MS_EXCEPTION_IF_NULL(depend_node2);
   depend_node2->AddAttr("micro_interleaved_depend_begin", MakeValue(true));
   depend_node2->set_abstract(begin_input->abstract()->Clone());
-  MS_EXCEPTION_IF_NULL(depend_node2);
-  (void)manager->Replace(begin_input, depend_node2);
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  const auto is_enable = ms_context->get_param<bool>(MS_CTX_ENABLE_GRAD_COMM_OPT);
+  if (!is_enable) {
+    (void)manager->Replace(begin_input, depend_node2);
+  } else {
+    manager->SetEdge(begin, kIndex1, depend_node2);
+  }
 }
 
 void MicroInterleavedOrderControlProcess(const FuncGraphManagerPtr &manager,
@@ -461,9 +509,6 @@ void MicroInterleavedOrderControl(const FuncGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
   auto manager = graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
-  if (common::GetEnv("MS_ENABLE_FRONTEND_SCHEDULING_OPTIMIZATION") == "1") {
-    return;
-  }
   auto context = MsContext::GetInstance();
   const auto graph_reuse = context->CellReuseLevel() != CellReuseLevel::kNoCellReuse;
 

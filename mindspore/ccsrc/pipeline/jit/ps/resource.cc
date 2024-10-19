@@ -17,12 +17,12 @@
  */
 
 #include "pipeline/jit/ps/resource.h"
-#include "mindspore/core/ops/sparse_tensor_ops.h"
-#include "mindspore/core/ops/sequence_ops.h"
-#include "mindspore/core/ops/comparison_ops.h"
-#include "mindspore/core/ops/array_ops.h"
-#include "mindspore/core/ops/arithmetic_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/ops/op_def/sparse_tensor_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/comparison_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/arithmetic_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "include/common/utils/compile_cache_context.h"
 #include "ir/dtype.h"
 #include "pipeline/jit/ps/static_analysis/static_analysis.h"
@@ -694,7 +694,9 @@ void Resource::GetCompileCacheResource(const py::list &compile_cache_dep_files, 
       MS_LOG(WARNING) << "Check the consistency of dependency files hash failed. Execute all the compilation actions.";
       return;
     }
-    context.set_init_compile_cache(true);
+    if (!common::UseHostCollective()) {
+      context.set_init_compile_cache(true);
+    }
     compile_cache_manager_->InitCompileCacheHash(compile_cache_dep_files);
     *compile_cache_consistent = compile_cache_manager_->CanLoadCache();
     if (!*compile_cache_consistent) {

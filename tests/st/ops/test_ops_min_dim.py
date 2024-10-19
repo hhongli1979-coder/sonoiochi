@@ -15,13 +15,14 @@
 import pytest
 import numpy as np
 from mindspore import Tensor, context
-from mindspore.ops.extend import min as min_
+from mindspore.ops.function.array_func import min_ext as min_
 import mindspore.common.dtype as mstype
 from mindspore import ops
 
 from tests.st.utils.test_utils import to_cell_obj, compare
 from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
 from tests.mark_utils import arg_mark
+
 
 def np_backward_func(np_input, axis, keep_dims, out_tuple, dout_tuple):
     value = out_tuple[0]

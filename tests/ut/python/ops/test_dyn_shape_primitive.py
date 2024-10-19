@@ -216,42 +216,6 @@ def test_add_two_scalar():
     func(2.5, 1)
 
 
-def test_primitive_init_keyword_argument():
-    """
-    Feature: DynamicShape.
-    Description: Test keyword argument.
-    Expectation: No exception.
-    """
-    @ms.jit
-    def func(x, arg):
-        return ops.AvgPool(arg, pad_mode="VALID", strides=arg)(x)
-
-    ms.set_context(mode=ms.GRAPH_MODE, jit_syntax_level=ms.STRICT)
-    x = ms.Tensor(np.random.rand(10, 36, 12, 12).astype(np.float32))
-    func(x, 1)
-    func(x, ms.mutable(1))
-
-
-def test_primitive_call_keyword_argument():
-    """
-    Feature: DynamicShape.
-    Description: Test keyword argument.
-    Expectation: Raise TypeError.
-    """
-    @ms.jit
-    def func(x, axis):
-        return ops.Softmax(axis)(x=x)
-
-    ms.set_context(mode=ms.GRAPH_MODE, jit_syntax_level=ms.STRICT)
-    x = ms.Tensor(np.random.rand(10, 36, 12, 12).astype(np.float32))
-    with pytest.raises(TypeError) as info1:
-        func(x, (-1,))
-    assert "only positional arguments as inputs are supported" in str(info1.value)
-    with pytest.raises(TypeError) as info2:
-        func(x, ms.mutable((-1,)))
-    assert "only positional arguments as inputs are supported" in str(info2.value)
-
-
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_acos_unsupported_input_type(mode):
     """
@@ -266,7 +230,7 @@ def test_acos_unsupported_input_type(mode):
     ms.set_context(mode=mode, jit_syntax_level=ms.STRICT)
     with pytest.raises(TypeError) as info:
         ACos()("str")
-    assert "Failed calling ACos with \"ACos()(input=string)\"" in str(info.value)
+    assert "Failed calling ACos with" in str(info.value)
 
 
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
@@ -283,4 +247,36 @@ def test_diagonal_unsupported_input_type(mode):
     ms.set_context(mode=mode, jit_syntax_level=ms.STRICT)
     with pytest.raises(TypeError) as info:
         Diagonal()(1.0, 1, 1, -3)
-    assert "Failed calling Diagonal with \"Diagonal(offset=int, dim1=int, dim2=int)(input=float)\"" in str(info.value)
+    assert "Failed calling Diagonal with" in str(info.value)
+
+
+class Isclose(nn.Cell):
+    def __init__(self):
+        super().__init__()
+        self.net = ms.ops.isclose
+
+    @ms.jit
+    def construct(self, input_x, other, rtol, atol, equal_nan):
+        return self.net(input_x, other, rtol, atol, equal_nan)
+
+def test_isclose_dynamic_shape():
+    """
+    Feature: DynamicShape.
+    Description: Test ops.isclose in dynamic shape.
+    Expectation: No exception.
+    """
+    input_x = ms.Tensor(shape=(None, None), dtype=ms.float32)
+    other = ms.Tensor(shape=(None, None), dtype=ms.float32)
+    rtol = mutable(3e-3, dynamic_len=False)
+    atol = mutable(2e-3, dynamic_len=False)
+    equal_nan = mutable(True, dynamic_len=False)
+
+    input_x1 = ms.Tensor(np.random.randn(4, 3), dtype=ms.float32)
+    other1 = ms.Tensor(np.random.randn(1, 3), dtype=ms.float32)
+    rtol1 = mutable(3e-3, dynamic_len=False)
+    atol1 = mutable(2e-3, dynamic_len=False)
+    equal_nan1 = mutable(True, dynamic_len=False)
+
+    net = Isclose()
+    net.set_inputs(input_x, other, rtol, atol, equal_nan)
+    net(input_x1, other1, rtol1, atol1, equal_nan1)

@@ -15,7 +15,7 @@
  */
 
 #include "runtime/device/launch_mul.h"
-#include "ops/math_op_name.h"
+#include "mindspore/ops/op_def/math_op_name.h"
 #include "abstract/utils.h"
 #include "backend/common/session/single_kernel_graph.h"
 #include "include/backend/anf_runtime_algorithm.h"
@@ -53,6 +53,7 @@ CNodePtr LaunchMul::ObtainLaunchMulKernelMod() {
   if (mul_graph_->execution_order().size() != 1) {
     MS_LOG(ERROR) << "the execution order of the mul graph should have only one node, however, it has "
                   << mul_graph_->execution_order().size() << " nodes.";
+    return nullptr;
   }
   return mul_graph_->execution_order()[0];
 }
@@ -64,7 +65,7 @@ void LaunchMul::ObtainMulInputsAddr() {
   MS_EXCEPTION_IF_NULL(parallel_context);
   auto device_num = parallel_context->device_num();
   if (device_num == 0) {
-    MS_LOG(ERROR) << "device num can't be zero";
+    MS_LOG(EXCEPTION) << "device num can't be zero";
   }
   input2_value_ = 1.0f / device_num;
   auto size = abstract::TypeIdSize(dtype_);

@@ -22,7 +22,7 @@
 #include <utility>
 #include <vector>
 #include <unordered_map>
-#include "mindspore/core/ops/other_ops.h"
+#include "mindspore/ops/op_def/other_ops.h"
 #include "utils/hash_set.h"
 #include "ir/func_graph.h"
 #include "frontend/parallel/costmodel_context.h"
@@ -90,6 +90,7 @@ Status AllCommFusion::SetFusionBySize(const CNodePtr &ret, int64_t threshold, co
   std::unordered_map<std::string, CNodePtr> comm_node_map;
   for (auto &node : todo) {
     auto cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
     if (cnode->input(1)->Shape() == nullptr) {
       continue;
     }

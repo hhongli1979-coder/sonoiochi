@@ -29,6 +29,7 @@ namespace mindspore {
 namespace transform {
 
 static bool load_ascend_api = false;
+static bool load_simulation_api = false;
 
 void *GetLibHandler(const std::string &lib_path) {
   auto handler = dlopen(lib_path.c_str(), RTLD_LAZY | RTLD_LOCAL);
@@ -41,16 +42,16 @@ void *GetLibHandler(const std::string &lib_path) {
 std::string GetAscendPath() {
   Dl_info info;
   if (dladdr(reinterpret_cast<void *>(aclrtMalloc), &info) == 0) {
-    MS_LOG(INFO) << "Get dladdr failed, skip.";
+    MS_LOG(ERROR) << "Get dladdr failed.";
     return "";
   }
   auto path_tmp = std::string(info.dli_fname);
-  const std::string kLib64 = "lib64";
-  auto pos = path_tmp.find(kLib64);
+  const std::string kLatest = "latest";
+  auto pos = path_tmp.find(kLatest);
   if (pos == std::string::npos) {
     MS_EXCEPTION(ValueError) << "Get ascend path failed, please check the run package.";
   }
-  return path_tmp.substr(0, pos);
+  return path_tmp.substr(0, pos) + kLatest + "/";
 }
 
 void LoadAscendApiSymbols() {
@@ -72,5 +73,17 @@ void LoadAscendApiSymbols() {
   MS_LOG(INFO) << "Load ascend api success!";
 }
 
+void LoadSimulationApiSymbols() {
+  if (load_simulation_api) {
+    MS_LOG(INFO) << "Simulation api is already loaded.";
+    return;
+  }
+
+  LoadSimulationAclBaseApi();
+  LoadSimulationRtApi();
+  LoadSimulationTdtApi();
+  load_simulation_api = true;
+  MS_LOG(INFO) << "Load simulation api success!";
+}
 }  // namespace transform
 }  // namespace mindspore

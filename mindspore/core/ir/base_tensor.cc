@@ -29,7 +29,6 @@
 #include "abstract/abstract_value.h"
 #include "base/complex_storage.h"
 #include "utils/log_adapter.h"
-#include "mindspore/ccsrc/include/common/utils/convert_utils.h"
 #include "utils/shape_utils.h"
 #include "utils/temp_file_manager.h"
 
@@ -244,7 +243,7 @@ bool BaseTensor::ValueEqual(const BaseTensor &tensor) const {
 }
 
 void BaseTensor::ExecuteLazyTask() const {
-  if (lazy_callback_ != nullptr && need_pipeline_sync_) {
+  if (lazy_callback_ != nullptr && (need_pipeline_sync_ || device_sync_ != nullptr)) {
     lazy_callback_();
   }
 

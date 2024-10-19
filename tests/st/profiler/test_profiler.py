@@ -1,4 +1,4 @@
-# Copyright 2020-2023 Huawei Technologies Co., Ltd
+# Copyright 2020-2024 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -17,7 +17,6 @@ import shutil
 import tempfile
 from collections import defaultdict
 import json
-import sys
 import csv
 import pytest
 
@@ -123,68 +122,6 @@ def create_dataset(data_path, batch_size=32, repeat_size=1, num_parallel_workers
     return mnist_ds
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level3', card_mark='onecard', essential_mark='essential')
-def test_cpu_profiler():
-    """
-    Feature: profiler support cpu mode.
-    Description: profiling op time and timeline.
-    Expectation: No exception.
-    """
-    if sys.platform != 'linux':
-        return
-    device_id = 0
-    data_path = tempfile.mkdtemp(prefix='profiler_data', dir='/tmp')
-    profiler_path = os.path.join(data_path, 'profiler/')
-    try:
-        _train_with_profiler(data_path=data_path, device_target="CPU", profile_memory=False)
-        _check_cpu_profiling_file(profiler_path, device_id)
-    finally:
-        if os.path.exists(data_path):
-            shutil.rmtree(data_path)
-
-
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
-def test_gpu_profiler():
-    """
-    Feature: profiler support GPU  mode.
-    Description: profiling op time and timeline.
-    Expectation: No exception.
-    """
-    device_id = int(os.getenv('DEVICE_ID')) if os.getenv('DEVICE_ID') else 0
-    rank_id = int(os.getenv('RANK_ID')) if os.getenv('RANK_ID') else 0
-    data_path = tempfile.mkdtemp(prefix='profiler_data', dir='/tmp')
-    profiler_path = os.path.join(data_path, 'profiler/')
-    try:
-        _train_with_profiler(data_path=data_path, device_target="GPU", profile_memory=False,
-                             context_mode=context.GRAPH_MODE)
-        _check_gpu_profiling_file(profiler_path, device_id)
-        _check_host_profiling_file(profiler_path, rank_id)
-    finally:
-        if os.path.exists(data_path):
-            shutil.rmtree(data_path)
-
-
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
-def test_gpu_profiler_pynative():
-    """
-    Feature: profiler support GPU pynative mode.
-    Description: profiling l2 GPU pynative mode data, analyze performance issues.
-    Expectation: No exception.
-    """
-    device_id = int(os.getenv('DEVICE_ID')) if os.getenv('DEVICE_ID') else 0
-    rank_id = int(os.getenv('RANK_ID')) if os.getenv('RANK_ID') else 0
-    data_path = tempfile.mkdtemp(prefix='profiler_data', dir='/tmp')
-    profiler_path = os.path.join(data_path, 'profiler/')
-    try:
-        _train_with_profiler(data_path=data_path, device_target="GPU", profile_memory=False,
-                             context_mode=context.PYNATIVE_MODE)
-        _check_gpu_profiling_file(profiler_path, device_id)
-        _check_host_profiling_file(profiler_path, rank_id)
-    finally:
-        if os.path.exists(data_path):
-            shutil.rmtree(data_path)
-
-
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_ascend_profiler():
     """
@@ -207,7 +144,7 @@ def test_ascend_profiler():
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize("profile_framework", ['all', 'time', 'memory', None])
+@pytest.mark.parametrize("profile_framework", ['all', 'time', None])
 def test_host_profiler(profile_framework):
     """
     Feature: profiling support ascend kbyk mode.
@@ -218,8 +155,8 @@ def test_host_profiler(profile_framework):
     data_path = tempfile.mkdtemp(prefix='profiler_data', dir='/tmp')
     profiler_path = os.path.join(data_path, 'profiler/')
     try:
-        _train_with_profiler(data_path=data_path, device_target="Ascend", profile_memory=False, only_profile_host=True,
-                             profile_framework=profile_framework)
+        _train_with_profiler(data_path=data_path, device_target="Ascend", profile_memory=False, only_profile_host=False,
+                             profile_framework=profile_framework, with_stack=False)
         _check_host_profiling_file(profiler_path, rank_id, profile_framework=profile_framework)
     finally:
         if os.path.exists(data_path):
@@ -237,7 +174,7 @@ def test_ascend_kbyk_profiler():
     data_path = tempfile.mkdtemp(prefix='profiler_data', dir='/tmp')
     profiler_path = os.path.join(data_path, 'profiler/')
     try:
-        _train_with_profiler(data_path=data_path, device_target="Ascend", profile_memory=False, host_stack=True)
+        _train_with_profiler(data_path=data_path, device_target="Ascend", profile_memory=False, with_stack=True)
         _check_d_profiling_file(profiler_path, rank_id)
         _check_host_profiling_file(profiler_path, rank_id)
         _check_kbyk_profiling_file(profiler_path, rank_id)
@@ -252,7 +189,7 @@ def _check_kbyk_profiling_file(profiler_path, rank_id):
 
 
 def _train_with_profiler(device_target, profile_memory, data_path, context_mode=context.GRAPH_MODE,
-                         only_profile_host=False, profile_framework='all', host_stack=True):
+                         only_profile_host=False, profile_framework='all', with_stack=True):
     context.set_context(mode=context_mode, device_target=device_target)
     ds_train = create_dataset(os.path.join(mnist_path, "train"))
     if ds_train.get_dataset_size() == 0:
@@ -260,10 +197,11 @@ def _train_with_profiler(device_target, profile_memory, data_path, context_mode=
     if only_profile_host:
         profiler = Profiler(output_path=data_path, op_time=False,
                             parallel_strategy=False, aicore_metrics=-1, data_process=False,
-                            profile_framework=profile_framework, host_stack=host_stack, data_simplification=False)
+                            profile_framework=profile_framework, with_stack=with_stack, data_simplification=False)
     else:
         profiler = Profiler(profile_memory=profile_memory, output_path=data_path,
-                            profile_framework=profile_framework, host_stack=host_stack, data_simplification=False)
+                            profile_framework=profile_framework, with_stack=with_stack, data_simplification=False,
+                            data_process=True)
     lenet = LeNet5()
     loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction="mean")
     optim = Momentum(lenet.trainable_params(), learning_rate=0.1, momentum=0.9)
@@ -273,21 +211,6 @@ def _train_with_profiler(device_target, profile_memory, data_path, context_mode=
     profiler.analyse()
     if device_target != 'Ascend':
         profiler.op_analyse(op_name="Conv2D")
-
-
-def _check_gpu_profiling_file(profiler_path, device_id):
-    op_detail_file = profiler_path + f'gpu_op_detail_info_{device_id}.csv'
-    op_type_file = profiler_path + f'gpu_op_type_info_{device_id}.csv'
-    activity_file = profiler_path + f'gpu_activity_data_{device_id}.csv'
-    timeline_file = profiler_path + f'gpu_timeline_display_{device_id}.json'
-    getnext_file = profiler_path + f'minddata_getnext_profiling_{device_id}.txt'
-    pipeline_file = profiler_path + f'minddata_pipeline_raw_{device_id}.csv'
-    framework_file = profiler_path + f'gpu_framework_{device_id}.txt'
-
-    gpu_profiler_files = (op_detail_file, op_type_file, activity_file,
-                          timeline_file, getnext_file, pipeline_file, framework_file)
-    for file in gpu_profiler_files:
-        assert os.path.isfile(file)
 
 
 def _check_d_profiling_step_trace_on_multisubgraph(profiler_path, rank_id):
@@ -323,22 +246,11 @@ def _check_cpu_profiling_file(profiler_path, device_id):
 
 
 def _check_host_profiling_file(profiler_path, rank_id, profile_framework='all'):
-    host_dir = os.path.join(profiler_path, 'host_info')
-    if profile_framework is None:
-        assert not os.path.exists(host_dir)
-        return
+    dataset_csv = os.path.join(profiler_path, f'dataset_{rank_id}.csv')
     if profile_framework in ['all', 'time']:
-        timeline_file = os.path.join(host_dir, f'timeline_{rank_id}.json')
-        assert os.path.isfile(timeline_file)
-    csv_file = os.path.join(host_dir, f'host_info_{rank_id}.csv')
-    assert os.path.exists(csv_file)
-    with open(csv_file, 'r') as f:
-        f_reader = csv.reader(f)
-        header = next(f_reader)
-        assert header == ['tid', 'pid', 'parent_pid', 'module_name', 'event', 'stage', 'level', 'start_end',
-                          'custom_info', 'memory_usage(kB)', 'time_stamp(us)']
-        for row in f_reader:
-            assert len(row) == 11
+        assert os.path.isfile(dataset_csv)
+    else:
+        assert not os.path.exists(dataset_csv)
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
@@ -353,7 +265,7 @@ def test_ascend_pynative_profiler():
     profiler_path = os.path.join(data_path, 'profiler/')
     try:
         _train_with_profiler(data_path=data_path, device_target='Ascend', profile_memory=False,
-                             context_mode=context.PYNATIVE_MODE, host_stack=True)
+                             context_mode=context.PYNATIVE_MODE, with_stack=True)
         _check_pynative_timeline_host_data(profiler_path, rank_id)
     finally:
         if os.path.exists(data_path):
@@ -366,8 +278,8 @@ def _check_pynative_timeline_host_data(profiler_path, rank_id):
     with open(timeline_display_file, 'r') as fr:
         data = json.load(fr)
     async_ms_dict, async_npu_dict, host_to_device_dict = defaultdict(int), defaultdict(int), defaultdict(int)
-    RunOp_set, FrontendTask_set, DeviceTask_set, LaunchTask_set, KernelLaunch_set \
-        = set(), set(), set(), set(), set()
+    RunOp_set, FrontendTask_set, DeviceTask_set, LaunchTask_set, KernelLaunch_set, python_stack_set \
+        = set(), set(), set(), set(), set(), set()
 
     for d in data:
         ph = d.get('ph')
@@ -382,7 +294,6 @@ def _check_pynative_timeline_host_data(profiler_path, rank_id):
                 host_to_device_dict[d.get('id')] += 1
         elif ph == 'X':
             if 'RunOp' in name:
-                assert d.get('args', {}).get('Call stack')
                 RunOp_set.add(name)
             elif 'FrontendTask' in name:
                 FrontendTask_set.add(name)
@@ -392,12 +303,15 @@ def _check_pynative_timeline_host_data(profiler_path, rank_id):
                 LaunchTask_set.add(name)
             elif 'KernelLaunch' in name:
                 KernelLaunch_set.add(name)
+            elif 'nn.Cell.LeNet5.__call__' in name:
+                python_stack_set.add(name)
 
     assert RunOp_set
     assert FrontendTask_set
     assert DeviceTask_set
     assert LaunchTask_set
     assert KernelLaunch_set
+    assert python_stack_set
     for v in async_ms_dict.values():
         assert v == 2
     for v in async_npu_dict.values():

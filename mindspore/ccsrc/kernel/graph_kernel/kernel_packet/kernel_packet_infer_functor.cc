@@ -19,10 +19,11 @@
 #include <mutex>
 #include "include/common/symbol_engine/symbol_engine_impl.h"
 #include "kernel/graph_kernel/kernel_packet/kernel_packet_kernel_mod.h"
-#include "mindspore/core/symbolic_shape/utils.h"
+#include "symbolic_shape/utils.h"
 
 namespace mindspore::kernel {
 BaseShapePtr KernelPacketInfer::InferShape(const AbstractBasePtrList &args) {
+  MS_EXCEPTION_IF_NULL(engine_);
   auto engine = engine_->cast_ptr<symshape::SymbolEngineImpl>();
   MS_EXCEPTION_IF_NULL(engine);
   std::lock_guard<std::mutex> infer_lock_guard(*(engine->GetInferMutex()));
@@ -39,7 +40,7 @@ void KernelPacketInfer::SaveSymbolicValue() {
     auto abs = inner_inputs_abstract_[i];
     auto symbolic_value = abs->GetSymbolicValue();
     MS_EXCEPTION_IF_NULL(symbolic_value);
-    kernel_mod_ptr_->host_value_cache_[i] = symbolic_value->ToValueOf(abs->GetType());
+    kernel_mod_holder_.CacheHostValue(i, symbolic_value->ToValueOf(abs->GetType()));
   }
 }
 }  // namespace mindspore::kernel

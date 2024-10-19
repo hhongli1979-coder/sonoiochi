@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "ops/ops_func_impl/layer_norm_ext.h"
+#include "infer/ops_func_impl/layer_norm_ext.h"
 #include "common/common_test.h"
 #include "ir/primitive.h"
 #include "ir/dtype/type.h"
@@ -38,9 +38,7 @@ struct LayerNormExtOpParams {
   ShapeVector output_x_shape;
   TypePtr output_x_type;
   ShapeVector mean_shape;
-  TypePtr mean_type;
   ShapeVector rstd_shape;
-  TypePtr rstd_type;
 };
 
 class TestLayerNormExt : public TestOps, public testing::WithParamInterface<LayerNormExtOpParams> {};
@@ -59,8 +57,8 @@ TEST_P(TestLayerNormExt, layer_norm_ext_dyn_shape) {
   ASSERT_NE(beta, nullptr);
   auto epsilon = std::make_shared<abstract::AbstractScalar>(param.epsilon);
   ASSERT_NE(epsilon, nullptr);
-  std::vector<abstract::AbstractBasePtr> input_args{
-    std::move(input_x), std::move(normalized_shape), std::move(gamma), std::move(beta), std::move(epsilon)};
+  std::vector<abstract::AbstractBasePtr> input_args{std::move(input_x), std::move(normalized_shape), std::move(gamma),
+                                                    std::move(beta), std::move(epsilon)};
   auto infer_impl = std::make_shared<LayerNormExtFuncImpl>();
   ASSERT_NE(infer_impl, nullptr);
   auto infer_shapes_ptr = infer_impl->InferShape(primitive, input_args);
@@ -76,18 +74,12 @@ TEST_P(TestLayerNormExt, layer_norm_ext_dyn_shape) {
   ASSERT_NE(expect_output_x_type, nullptr);
   auto expect_mean_shape = std::make_shared<abstract::TensorShape>(param.mean_shape);
   ASSERT_NE(expect_mean_shape, nullptr);
-  auto expect_mean_type = std::make_shared<TensorType>(param.mean_type);
-  ASSERT_NE(expect_mean_type, nullptr);
   auto expect_rstd_shape = std::make_shared<abstract::TensorShape>(param.rstd_shape);
   ASSERT_NE(expect_rstd_shape, nullptr);
-  auto expect_rstd_type = std::make_shared<TensorType>(param.rstd_type);
-  ASSERT_NE(expect_rstd_type, nullptr);
   ASSERT_TRUE(*((*infer_shapes)[0]) == *expect_output_x_shape);
   ASSERT_TRUE(*((*infer_shapes)[1]) == *expect_mean_shape);
   ASSERT_TRUE(*((*infer_shapes)[2]) == *expect_rstd_shape);
   ASSERT_TRUE(*((*infer_types)[0]) == *expect_output_x_type);
-  ASSERT_TRUE(*((*infer_types)[1]) == *expect_mean_type);
-  ASSERT_TRUE(*((*infer_types)[2]) == *expect_rstd_type);
 }
 
 INSTANTIATE_TEST_CASE_P(TestLayerNormExtGroup, TestLayerNormExt,
@@ -102,9 +94,7 @@ INSTANTIATE_TEST_CASE_P(TestLayerNormExtGroup, TestLayerNormExt,
                                                              {-2},
                                                              kFloat32,
                                                              {-2},
-                                                             kFloat32,
-                                                             {-2},
-                                                             kFloat32},
+                                                             {-2}},
                                         LayerNormExtOpParams{{2, 3, 4},
                                                              kFloat32,
                                                              CreateTuple({I64(3), I64(4)}),
@@ -116,8 +106,6 @@ INSTANTIATE_TEST_CASE_P(TestLayerNormExtGroup, TestLayerNormExt,
                                                              {2, 3, 4},
                                                              kFloat32,
                                                              {2, 1, 1},
-                                                             kFloat32,
-                                                             {2, 1, 1},
-                                                             kFloat32}));
+                                                             {2, 1, 1}}));
 }  // namespace ops
 }  // namespace mindspore

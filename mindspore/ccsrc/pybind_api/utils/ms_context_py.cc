@@ -71,6 +71,29 @@ py::object MsCtxGetParameter(const std::shared_ptr<MsContext> &ctx, MsCtxParam p
 }
 }  // namespace
 
+void RegMsContextDefs(const py::module *m) {
+  (void)py::class_<mindspore::MsContext, std::shared_ptr<mindspore::MsContext>>(*m, "MSContext")
+    .def_static("get_instance", &mindspore::MsContext::GetInstance, "Get ms context instance.")
+    .def("get_param", &mindspore::MsCtxGetParameter, "Get value of specified parameter.")
+    .def("set_param", &mindspore::MsCtxSetParameter, "Set value for specified parameter.")
+    .def("set_device_target_inner", &mindspore::MsContext::SetDeviceTargetFromInner, "Set device target inner.")
+    .def("get_backend_policy", &mindspore::MsContext::backend_policy, "Get backend policy.")
+    .def("set_backend_policy", &mindspore::MsContext::set_backend_policy, "Set backend policy.")
+    .def("get_ascend_soc_version", &mindspore::MsContext::ascend_soc_version, "Get ascend soc version.")
+    .def("enable_dump_ir", &mindspore::MsContext::enable_dump_ir, "Get the ENABLE_DUMP_IR.")
+    .def("is_ascend_plugin_loaded", &mindspore::MsContext::IsAscendPluginLoaded,
+         "Get the status that has ascend plugin been loaded.")
+    .def("register_set_env_callback", &mindspore::MsContext::RegisterSetEnv,
+         "Register callback function for check environment variable.")
+    .def("register_check_env_callback", &mindspore::MsContext::RegisterCheckEnv,
+         "Register callback function for check environment variable.")
+    .def("is_pkg_support_device", &mindspore::MsContext::IsSupportDevice,
+         "Return whether this MindSpore package supports specified device.")
+    .def("load_plugin_error", &mindspore::MsContext::GetLoadPluginErrorStr,
+         "Return error message when loading plugins for this MindSpore package.")
+    .def("_set_not_convert_jit", &mindspore::MsContext::set_not_convert_jit, "Set not convert jit.");
+}
+
 // Note: exported python enum variables beginning with '_' are for internal use
 void RegMsContext(const py::module *m) {
   (void)py::enum_<MsCtxParam>(*m, "ms_ctx_param", py::arithmetic())
@@ -105,7 +128,6 @@ void RegMsContext(const py::module *m) {
     .value("compile_cache_path", MsCtxParam::MS_CTX_COMPILE_CACHE_PATH)
     .value("variable_memory_max_size", MsCtxParam::MS_CTX_VARIABLE_MEMORY_MAX_SIZE)
     .value("device_id", MsCtxParam::MS_CTX_DEVICE_ID)
-    .value("auto_tune_mode", MsCtxParam::MS_CTX_TUNE_MODE)
     .value("aoe_tune_mode", MsCtxParam::MS_CTX_AOE_TUNE_MODE)
     .value("aoe_job_type", MsCtxParam::MS_CTX_AOE_JOB_TYPE)
     .value("max_call_depth", MsCtxParam::MS_CTX_MAX_CALL_DEPTH)
@@ -133,6 +155,7 @@ void RegMsContext(const py::module *m) {
     .value("enable_grad_comm_opt", MsCtxParam::MS_CTX_ENABLE_GRAD_COMM_OPT)
     .value("enable_opt_shard_comm_opt", MsCtxParam::MS_CTX_ENABLE_OPT_SHARD_COMM_OPT)
     .value("compute_communicate_fusion_level", MsCtxParam::MS_CTX_COMPUTE_COMMUNICATE_FUSION_LEVEL)
+    .value("dataset_broadcast_opt_level", MsCtxParam::MS_CTX_DATASET_BROADCAST_OPT_LEVEL)
     .value("debug_level", MsCtxParam::MS_CTX_DEBUG_LEVEL)
     .value("interleaved_matmul_comm", MsCtxParam::MS_CTX_INTERLEAVED_MATMUL_COMM)
     .value("interleaved_layernorm_comm", MsCtxParam::MS_CTX_INTERLEAVED_LAYERNORM_COMM)
@@ -142,31 +165,17 @@ void RegMsContext(const py::module *m) {
     .value("enable_fused_cast_add_opt", MsCtxParam::MS_CTX_ENABLE_FUSED_CAST_ADD_OPT)
     .value("host_scheduling_max_threshold", MsCtxParam::MS_CTX_HOST_SCHEDULING_MAX_THRESHOLD)
     .value("topo_order", MsCtxParam::MS_CTX_TOPO_ORDER)
+    .value("exec_order", MsCtxParam::MS_CTX_EXEC_ORDER)
     .value("cur_step_num", MsCtxParam::MS_CTX_CUR_STEP_NUM)
     .value("need_ckpt", MsCtxParam::MS_CTX_NEED_CKPT)
     .value("save_checkpoint_steps", MsCtxParam::MS_CTX_SAVE_CKPT_STEPS)
     .value("last_triggered_step", MsCtxParam::MS_CTX_LAST_TRIGGERED_STEP)
+    .value("hccl_watchdog", MsCtxParam::MS_CTX_ENABLE_HCCL_WATCHDOG)
     .value("enable_flash_attention_load_balance", MsCtxParam::MS_CTX_ENABLE_FLASH_ATTENTION_LOAD_BALANCE)
+    .value("enable_allreduce_slice_to_reducescatter", MsCtxParam::MS_CTX_ENABLE_ALLREDUCE_SLICE_TO_REDUCESCATTER)
+    .value("enable_interleave_split_concat_branch", MsCtxParam::MS_CTX_ENABLE_INTERLEAVE_SPLIT_CONCAT_BRANCH)
+    .value("enable_offloading_packed_experts", MsCtxParam::MS_CTX_ENABLE_OFFLOADING_PACKED_EXPERTS)
     .value("op_debug_option", MsCtxParam::MS_CTX_OP_DEBUG_OPTION);
-  (void)py::class_<mindspore::MsContext, std::shared_ptr<mindspore::MsContext>>(*m, "MSContext")
-    .def_static("get_instance", &mindspore::MsContext::GetInstance, "Get ms context instance.")
-    .def("get_param", &mindspore::MsCtxGetParameter, "Get value of specified parameter.")
-    .def("set_param", &mindspore::MsCtxSetParameter, "Set value for specified parameter.")
-    .def("set_device_target_inner", &mindspore::MsContext::SetDeviceTargetFromInner, "Set device target inner.")
-    .def("get_backend_policy", &mindspore::MsContext::backend_policy, "Get backend policy.")
-    .def("set_backend_policy", &mindspore::MsContext::set_backend_policy, "Set backend policy.")
-    .def("get_ascend_soc_version", &mindspore::MsContext::ascend_soc_version, "Get ascend soc version.")
-    .def("enable_dump_ir", &mindspore::MsContext::enable_dump_ir, "Get the ENABLE_DUMP_IR.")
-    .def("is_ascend_plugin_loaded", &mindspore::MsContext::IsAscendPluginLoaded,
-         "Get the status that has ascend plugin been loaded.")
-    .def("register_set_env_callback", &mindspore::MsContext::RegisterSetEnv,
-         "Register callback function for check environment variable.")
-    .def("register_check_env_callback", &mindspore::MsContext::RegisterCheckEnv,
-         "Register callback function for check environment variable.")
-    .def("is_pkg_support_device", &mindspore::MsContext::IsSupportDevice,
-         "Return whether this MindSpore package supports specified device.")
-    .def("load_plugin_error", &mindspore::MsContext::GetLoadPluginErrorStr,
-         "Return error message when loading plugins for this MindSpore package.")
-    .def("_set_not_convert_jit", &mindspore::MsContext::set_not_convert_jit, "Set not convert jit.");
+  RegMsContextDefs(m);
 }
 }  // namespace mindspore

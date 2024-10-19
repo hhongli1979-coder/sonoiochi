@@ -22,9 +22,9 @@
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
-#include "ops/math_op_name.h"
-#include "ops/nn_op_name.h"
-#include "mindspore/core/ops/array_ops.h"
+#include "mindspore/ops/op_def/math_op_name.h"
+#include "mindspore/ops/op_def/nn_op_name.h"
+#include "mindspore/ops/op_def/array_ops.h"
 #include "utils/ms_context.h"
 #include "transform/symbol/acl_base_symbol.h"
 #include "transform/symbol/acl_compiler_symbol.h"
@@ -38,7 +38,7 @@ typedef HcclResult (*HcclSetConfigFunc)(HcclConfig, HcclConfigValue);
 
 static const char k910BKey[] = "Ascend910B";
 static const char k310BKey[] = "Ascend310B";
-static const char k910CKey[] = "Ascend910C";
+static const char k910_93Key[] = "Ascend910_93";
 
 static const std::unordered_map<std::string, aclCubeMathType> kCubeMathType = {
   {"force_fp16", FORCE_FP16},
@@ -116,7 +116,11 @@ void OpApiUtil::GetValidKernelBuildInfo(const AnfNodePtr &node, std::vector<std:
   input_reshape_types->assign(input_num, "");
   output_reshape_types->assign(output_num, "");
 
-  if (kernel_type == INTERNAL_KERNEL || IsOneOfPrimitiveCNode(node, {prim::kPrimReshapeExt, prim::kPrimReshape})) {
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  if (context_ptr->IsEnableInferBoost() && context_ptr->ascend_soc_version() == "ascend310p" &&
+      (kernel_type == INTERNAL_KERNEL ||
+       IsOneOfPrimitiveCNode(node, {prim::kPrimReshapeExt, prim::kPrimGroupedMatmul}))) {
     kernel::GetValidKernelBuildInfoWithInternalFormat(node, input_formats, output_formats);
     return;
   }
@@ -125,7 +129,9 @@ void OpApiUtil::GetValidKernelBuildInfo(const AnfNodePtr &node, std::vector<std:
   for (size_t i = 0; i < input_num; ++i) {
     auto kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(node, i);
     std::string input_format = AnfAlgo::GetOutputFormat(kernel_with_index.first, kernel_with_index.second);
-    if (!AclHelper::CheckDefaultSupportFormat(input_format)) {
+    if (kernel_type == KernelType::GE_KERNEL) {
+      (*input_formats)[i] = input_format;
+    } else if (!AclHelper::CheckDefaultSupportFormat(input_format)) {
       (void)special_inputs.emplace_back(i);
     }
   }
@@ -143,7 +149,7 @@ uint8_t AclUtil::KeepOriginDType() {
       version = soc_name_c;
     }
     if (version.find(k910BKey) != std::string::npos || version.find(k310BKey) != std::string::npos ||
-        version.find(k910CKey) != std::string::npos) {
+        version.find(k910_93Key) != std::string::npos) {
       need_keep_dtype = 1;
     }
   }
@@ -152,9 +158,13 @@ uint8_t AclUtil::KeepOriginDType() {
 
 void AclUtil::SetDeterministic() {
   std::lock_guard<std::mutex> lock(set_opt_mutex);
+  if (UseSimulationApi()) {
+    return;
+  }
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   bool is_deterministic = ms_context->get_param<std::string>(MS_CTX_DETERMINISTIC) == "ON" ? true : false;
+  MS_LOG(INFO) << "Set kernel deterministic value: " << (is_deterministic ? "1" : "0");
   // Set acl
   auto ret = SetCompileopt(aclCompileOpt::ACL_OP_DETERMINISTIC, is_deterministic ? "1" : "0");
   if (ret != ACL_SUCCESS) {

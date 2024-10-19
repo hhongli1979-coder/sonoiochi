@@ -35,8 +35,8 @@ from ..auto_generate import (AbsGrad, ACosGrad, LogitGrad, AcoshGrad, AsinGrad, 
                              SigmoidGrad, HSwishGrad, NLLLossGrad, AtanGrad, GridSampler3DGrad, GridSampler2DGrad,
                              ResizeBicubicGrad, HSigmoidGrad, CholeskyGrad, ResizeNearestNeighborGrad, LayerNormGrad,
                              HShrinkGrad, LayerNormGradGrad, SiLUGrad, MaximumGrad, MaximumGradGrad, RmsNormGrad,
-                             FlashAttentionScoreGrad, UpsampleTrilinear3DGrad, UpsampleNearest3DGrad,
-                             BinaryCrossEntropyGrad)
+                             FlashAttentionScoreGrad, UpsampleTrilinear3DGrad, UpsampleNearest3DGrad, MaskedSelectGrad,
+                             BinaryCrossEntropyGrad, SoftShrinkGrad, SeluGrad)
 
 
 class SparseFillEmptyRowsGrad(Primitive):
@@ -1658,35 +1658,6 @@ class SoftMarginLossGrad(Primitive):
         self.reduction = validator.check_string(reduction, ['none', 'sum', 'mean'], 'reduction', self.name)
 
 
-class StridedSliceV2Grad(Primitive):
-    """
-    Performs grad of StridedSliceV2 operation.
-
-    Inputs:
-        - **shapex** (Tensor) - StridedSliceV2 shape of input
-        - **begin** (tuple[int]) - A tuple which represents the location where to start. Only
-          constant value is allowed.
-        - **end** (tuple[int]) - A tuple or which represents the maximum location where to end.
-          Only constant value is allowed.
-        - **strides** (tuple[int]) - A tuple which represents the stride is continuously added
-          before reaching the maximum location. Only constant value is allowed.
-        - **dy** (Tensor) - The output of StridedSliceV2
-
-    Outputs:
-        Tensor, the shape same as the input of StridedSliceV2
-    """
-
-    @prim_attr_register
-    def __init__(self,
-                 begin_mask=0,
-                 end_mask=0,
-                 ellipsis_mask=0,
-                 new_axis_mask=0,
-                 shrink_axis_mask=0):
-        """Initialize StridedSliceV2Grad"""
-        self.init_prim_io_names(inputs=['shapex', 'begin', 'end', 'strides', 'dy'], outputs=['output'])
-
-
 class StridedSliceGrad(Primitive):
     """
     Performs grad of StridedSlice operation.
@@ -1989,51 +1960,6 @@ class MvlgammaGrad(Primitive):
     def __init__(self, p):
         self.init_prim_io_names(inputs=['y_grad', 'x'], outputs=['x_grad'])
         self.p = validator.check_value_type('p', p, [int], self.name)
-
-
-class MaskedSelectGrad(PrimitiveWithInfer):
-    """Computes gradient for MaskedSelect."""
-
-    @prim_attr_register
-    def __init__(self):
-        pass
-
-    def infer_shape(self, x, mask, grad):
-        return x
-
-    def infer_dtype(self, x, mask, grad):
-        return x
-
-
-class SoftShrinkGrad(Primitive):
-    r"""
-          Gradients for SoftShrink operation.
-
-          Args:
-              lambd – The \lambdaλ (must be no less than zero) value for the Softshrink formulation. Default: 0.5.
-
-          Inputs:
-              - **input_grad** (Tensor) - The input gradient.
-              - **input_x** (Tensor) - The input of SoftShrink with data type of float16 or float32.
-                Any number of additional dimensions.
-
-          Outputs:
-              output - Tensor, has the same shape and data type as input_x.
-
-          Raises:
-              TypeError: If lambd is not a float.
-              TypeError: If dtype of input_x is neither float16 nor float32.
-              ValueError: If lambd is less than to 0.
-
-          Supported Platforms:
-              ``Ascend``
-      """
-
-    @prim_attr_register
-    def __init__(self, lambd=0.5):
-        self.init_prim_io_names(inputs=['input_grad', 'input_x'], outputs=['output'])
-        validator.check_value_type("lambd", lambd, [float], self.name)
-        validator.check_number("lambd", lambd, 0, validator.GE, self.name)
 
 
 class CdistGrad(Primitive):

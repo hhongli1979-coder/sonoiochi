@@ -24,8 +24,8 @@
 #include <utility>
 #include <vector>
 
-#include "mindspore/core/ops/sequence_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "utils/hash_map.h"
 #include "utils/ordered_map.h"
 #include "abstract/abstract_value.h"
@@ -431,7 +431,7 @@ bool AutoMonadEliminator::EliminateAutoMonadNode(const FuncGraphManagerPtr &mana
     auto &node_users = manager->node_users();
     auto iter = node_users.find(attach);
     if (iter == node_users.end()) {
-      MS_LOG(INTERNAL_EXCEPTION) << "No user of node: " << attach->DebugString();
+      MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, attach) << "No user of node: " << attach->DebugString();
     }
     auto &users = iter->second;
     if (users.size() <= 1) {

@@ -19,18 +19,20 @@
 #include <vector>
 #include <memory>
 #include <string>
-#include "ops/sequence_ops.h"
-#include "ops/array_ops.h"
-#include "ops/framework_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "ops/op_def.h"
 #include "plugin/device/ascend/optimizer/format_type/utils.h"
-#include "ops/auto_generate/gen_ops_primitive.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
+#include "plugin/device/ascend/kernel/ge/ge_kernel_mod.h"
 #include "kernel/oplib/oplib.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/kernel_graph.h"
 #include "include/backend/optimizer/helper.h"
 #include "transform/acl_ir/ge_adapter_info.h"
+#include "plugin/device/ascend/kernel/acl/acl_kernel_build.h"
 
 namespace mindspore {
 namespace opt {
@@ -41,6 +43,20 @@ std::unordered_map<size_t, size_t> GetRefInfoMaps(const CNodePtr &cnode) {
   auto kernel_type = AnfAlgo::GetKernelType(cnode);
   if (kernel_type == KernelType::UNKNOWN_KERNEL_TYPE) {
     return ref_infos;
+  }
+
+  if (kernel_type == KernelType::GE_KERNEL) {
+    if (!common::AnfAlgo::CheckPrimitiveType(cnode, prim::kPrimGEGraphOp)) {
+      MS_LOG(EXCEPTION) << "Current node must be callinline! but got " << cnode->DebugString();
+    }
+    auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
+    if (kernel_mod == nullptr) {
+      return ref_infos;
+    }
+    auto ge_ref = dynamic_cast<kernel::GeKernelMod *>(kernel_mod)->io_indexes();
+    for (auto [input_idx, output_idx] : ge_ref) {
+      ref_infos[output_idx] = input_idx;
+    }
   }
 
   auto op_name = common::AnfAlgo::GetCNodeName(cnode);
@@ -74,8 +90,8 @@ AnfNodePtr GetRefInputNode(const CNodePtr &cnode, const size_t cur_out_index) {
     if (ref_infos.count(cur_out_index) != 0) {
       auto in_index = ref_infos.at(cur_out_index);
       if (in_index > cnode->size()) {
-        MS_LOG(EXCEPTION) << "Ref op has wrong inputs: op inputs num is " << cnode->size() << ", ref info is "
-                          << cur_out_index;
+        MS_LOG_WITH_NODE(EXCEPTION, cnode)
+          << "Ref op has wrong inputs: op inputs num is " << cnode->size() << ", ref info is " << cur_out_index;
       }
       return cnode->input(in_index + 1);
     }
@@ -84,7 +100,7 @@ AnfNodePtr GetRefInputNode(const CNodePtr &cnode, const size_t cur_out_index) {
   return nullptr;
 }
 
-session::KernelWithIndex FindRefOriginNode(const AnfNodePtr &node) {
+session::KernelWithIndex FindRefOriginNode(const AnfNodePtr &node, const AnfNodePtr &origin_ref_node) {
   session::KernelWithIndex kernel_with_index = common::AnfAlgo::VisitKernel(node, 0);
   AnfNodePtr cur_node = kernel_with_index.first;
   size_t cur_out_index = kernel_with_index.second;
@@ -94,15 +110,18 @@ session::KernelWithIndex FindRefOriginNode(const AnfNodePtr &node) {
     MS_EXCEPTION_IF_NULL(cnode);
     std::string op_name = common::AnfAlgo::GetCNodeName(cnode);
     // deal special (identity,cast,reshape) op and nop-node
-    if (op_name == prim::kPrimCast->name() || op_name == prim::kPrimIdentity->name() ||
-        op_name == prim::kPrimReshape->name() || common::AnfAlgo::IsNopNode(cnode)) {
-      AnfNodePtr next_node = cnode->input(kIndex1);
-      return FindRefOriginNode(next_node);
+    // There is currently no optimizer operator in GEGraphOp for sub graph mode.
+    if (!IsPrimitiveCNode(origin_ref_node, prim::kPrimGEGraphOp)) {
+      if (op_name == prim::kPrimCast->name() || op_name == prim::kPrimIdentity->name() ||
+          op_name == prim::kPrimReshape->name() || common::AnfAlgo::IsNopNode(cnode)) {
+        AnfNodePtr next_node = cnode->input(kIndex1);
+        return FindRefOriginNode(next_node, origin_ref_node);
+      }
     }
 
     AnfNodePtr next_node = GetRefInputNode(cnode, cur_out_index);
     if (next_node) {
-      return FindRefOriginNode(next_node);
+      return FindRefOriginNode(next_node, origin_ref_node);
     }
   }
 
@@ -149,7 +168,7 @@ AnfNodePtr DealRefOutput::AddAdditionalToRefOutput(const FuncGraphPtr &func_grap
                                                    const AnfNodePtr &get_item) const {
   AnfNodePtr final_node = (get_item == nullptr ? cnode : get_item);
   AnfNodePtr input_node = common::AnfAlgo::GetInputNode(cnode, input_index);
-  session::KernelWithIndex origin_pair = FindRefOriginNode(input_node);
+  session::KernelWithIndex origin_pair = FindRefOriginNode(input_node, cnode);
   MS_EXCEPTION_IF_NULL(origin_pair.first);
   MS_LOG(DEBUG) << "DealRefTransAndCast the node input index " << input_index << ", find origin op is "
                 << origin_pair.first->DebugString() << ", index is " << origin_pair.second;
@@ -180,6 +199,11 @@ AnfNodePtr DealRefOutput::AddAdditionalToRefOutput(const FuncGraphPtr &func_grap
     builder.SetInputsKernelObjectType({kernel::KernelObjectType::TENSOR});
     builder.SetOutputsKernelObjectType({kernel::KernelObjectType::TENSOR});
     AnfAlgo::SetSelectKernelBuildInfo(builder.Build(), identity_node.get());
+
+    // kernel_mod
+    auto kernel_mod_ptr = kernel::AclOpBuild(identity_node);
+    MS_EXCEPTION_IF_NULL(kernel_mod_ptr);
+    AnfAlgo::SetKernelMod(kernel_mod_ptr, identity_node.get());
 
     final_node = identity_node;
     MS_LOG(INFO) << "DealRefOutput add Identity node " << final_node->fullname_with_scope();
@@ -221,6 +245,13 @@ AnfNodePtr DealRefOutput::DealRefForMultipleOutput(const FuncGraphPtr &func_grap
     cnode = NewCNode(orig_cnode, kernel_graph);
     MS_EXCEPTION_IF_NULL(cnode);
     cnode->set_inputs(orig_cnode->inputs());
+    // As the pass would execute after create kernel, the inline sub graph kernel map should be update for new kernel.
+    const auto &iter = kernel_graph->inline_sub_graph_kernels().find(orig_cnode);
+    if (iter != kernel_graph->inline_sub_graph_kernels().end()) {
+      MS_LOG(DEBUG) << "Add inline sub graph kernel:" << cnode->fullname_with_scope() << " addr:" << cnode
+                    << " sub graph:" << iter->second;
+      kernel_graph->AddInlineSubgraphKernel(cnode, iter->second);
+    }
     for (auto &update_state : update_states) {
       manager->SetEdge(update_state.first, update_state.second, cnode);
     }

@@ -24,12 +24,12 @@
 #include <string>
 
 #include "frontend/optimizer/optimizer_caller.h"
-#include "mindspore/core/ops/structure_ops.h"
-#include "mindspore/core/ops/sequence_ops.h"
-#include "mindspore/core/ops/other_ops.h"
-#include "mindspore/core/ops/array_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
-#include "ir/pattern_matcher.h"
+#include "mindspore/ops/op_def/structure_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/other_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
+#include "frontend/optimizer/pattern_matcher.h"
 #include "frontend/optimizer/anf_visitor.h"
 #include "frontend/operator/ops.h"
 #include "frontend/optimizer/irpass.h"
@@ -300,8 +300,7 @@ class ResetDeferInline : public AnfVisitor {
       fg->set_flag(FUNC_GRAPH_FLAG_DEFER_INLINE, false);
       auto context = MsContext::GetInstance();
       MS_EXCEPTION_IF_NULL(context);
-      const auto cell_reuse = context->CellReuseLevel() != CellReuseLevel::kNoCellReuse;
-      if (cell_reuse) {
+      if (RecomputeBeforeInline()) {
         fg->erase_flag(FUNC_GRAPH_RECOMPUTE_K_GRAPH);
         fg->erase_flag(FUNC_GRAPH_NOT_RECOMPUTE_K_GRAPH);
         fg->erase_flag(FUNC_GRAPH_OUTPUT_NO_RECOMPUTE);
@@ -421,14 +420,14 @@ class PynativeEliminater : public OptimizerCaller {
     return GetValueNode<StringImmPtr>(value_node)->value() == str_value;
   }
 
-  ValuePtr FillGetItem(const ValuePtr &value, const ValuePtr &idx) const {
+  ValuePtr FillGetItem(const ValuePtr &value, const ValuePtr &idx, const AnfNodePtr &node) const {
     MS_LOG(DEBUG) << "Start FillGetItem" << value->ToString() << idx->ToString();
     if (!idx->isa<Int64Imm>()) {
-      MS_LOG(EXCEPTION) << "Getitem idx must int:" << idx->ToString();
+      MS_LOG_WITH_NODE(EXCEPTION, node) << "Getitem idx must int:" << idx->ToString();
     }
 
     if (!value->isa<ValueTuple>()) {
-      MS_LOG(EXCEPTION) << "Getitem value must tuple:" << value->ToString();
+      MS_LOG_WITH_NODE(EXCEPTION, node) << "Getitem value must tuple:" << value->ToString();
     }
 
     auto value_tuple = value->cast<ValueTuplePtr>();
@@ -437,7 +436,7 @@ class PynativeEliminater : public OptimizerCaller {
     return (*value_tuple)[idx_t];
   }
 
-  ValuePtr FillZero(const ValuePtr &value) {
+  ValuePtr FillZero(const ValuePtr &value, const AnfNodePtr &node) {
     MS_LOG(DEBUG) << "Start FillZero";
     ValuePtr out = nullptr;
     if (value->isa<Int64Imm>()) {
@@ -448,6 +447,7 @@ class PynativeEliminater : public OptimizerCaller {
       MS_LOG(DEBUG) << "Start FillZero Tensor";
       auto tensor = value->cast<tensor::TensorPtr>();
       auto out_t = TensorConstructUtils::CreateZerosTensor(tensor->Dtype(), tensor->shape());
+      MS_EXCEPTION_IF_NULL(out_t);
       char *data = reinterpret_cast<char *>(out_t->data_c());
       std::fill(data, data + out_t->data().nbytes(), 0);
       out = out_t;
@@ -458,12 +458,12 @@ class PynativeEliminater : public OptimizerCaller {
       MS_LOG(DEBUG) << "Start FillZero Tuple" << value->ToString();
       auto value_tuple = value->cast<ValueTuplePtr>();
       for (size_t i = 0; i < value_tuple->size(); i++) {
-        value_list.push_back(FillZero((*value_tuple)[i]));
+        value_list.push_back(FillZero((*value_tuple)[i], node));
       }
       out = std::make_shared<ValueTuple>(value_list);
     }
     if (out == nullptr) {
-      MS_LOG(INTERNAL_EXCEPTION) << "FillZero failed:" << value->ToString();
+      MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, node) << "FillZero failed:" << value->ToString();
     }
     MS_LOG(DEBUG) << "Result: " << out->ToString();
     return out;
@@ -475,7 +475,7 @@ class PynativeEliminater : public OptimizerCaller {
     if (rep != nullptr) {
       if (rep->isa<ValueNode>()) {
         auto value_node = rep->cast<ValueNodePtr>();
-        auto new_value_node = NewValueNode(FillZero(value_node->value()));
+        auto new_value_node = NewValueNode(FillZero(value_node->value(), node));
         new_value_node->set_has_new_value(value_node->has_new_value());
         MS_LOG(DEBUG) << "Zeros_like replace ok " << rep->DebugString(4);
         return new_value_node;
@@ -489,7 +489,7 @@ class PynativeEliminater : public OptimizerCaller {
     if (rep != nullptr) {
       if (rep->isa<ValueNode>() && !HasAbstractMonad(rep)) {
         auto value_node = rep->cast<ValueNodePtr>();
-        auto new_value_node = NewValueNode(FillZero(value_node->value()));
+        auto new_value_node = NewValueNode(FillZero(value_node->value(), node));
         new_value_node->set_has_new_value(value_node->has_new_value());
         MS_LOG(DEBUG) << "Zeros_like replace ok 2 " << rep->DebugString(4);
         return new_value_node;
@@ -533,7 +533,7 @@ class PynativeEliminater : public OptimizerCaller {
             if (!value_node->value()->isa<ValueTuple>()) {
               return nullptr;
             }
-            new_node = NewValueNode(FillGetItem(value_node->value(), idx->value()));
+            new_node = NewValueNode(FillGetItem(value_node->value(), idx->value(), node));
             new_node->set_has_new_value(value_node->has_new_value());
           }
         }
@@ -624,7 +624,7 @@ class AllReduceConstElim : public OptimizerCaller {
         uint32_t num_of_devices;
         // Get number of devices
         if (!CommManager::GetInstance().GetRankSize(group, &num_of_devices)) {
-          MS_LOG(INTERNAL_EXCEPTION) << "Failed to get num of devices for group [" + group + "]";
+          MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, node) << "Failed to get num of devices for group [" + group + "]";
         }
         // Multiply constant by number of devices then return
         std::vector<AnfNodePtr> mul_inputs;
@@ -633,8 +633,9 @@ class AllReduceConstElim : public OptimizerCaller {
         auto constant_value_node = constant_node->cast<ValueNodePtr>();
         MS_EXCEPTION_IF_NULL(constant_value_node);
         if (!constant_value_node->value()->isa<tensor::Tensor>()) {
-          MS_LOG(EXCEPTION) << "Expect the constant input for AllReduce to be a Tensor. Got " +
-                                 constant_value_node->value()->ToString();
+          MS_LOG_WITH_NODE(EXCEPTION, constant_value_node)
+            << "Expect the constant input for AllReduce to be a Tensor. Got " +
+                 constant_value_node->value()->ToString();
         }
         auto constant_tensor = constant_value_node->value()->cast<tensor::TensorPtr>();
         auto tensor_dtype = constant_tensor->Dtype();
@@ -675,7 +676,7 @@ class FloatDependGCall : public AnfVisitor {
       // put {Y, Xs} to new_inputs;
       std::vector<AnfNodePtr> new_inputs({depend_inputs[1]});
       (void)new_inputs.insert(new_inputs.cend(), inputs.cbegin() + 1, inputs.cend());
-      TraceGuard guard(std::make_shared<TraceCopy>(node->debug_info()));
+      TraceGuard guard(MakeTraceInfo<TraceCopy>(node->debug_info()));
       ScopePtr scope = node->scope();
       ScopeGuard scope_guard(scope);
       auto new_call_node = node->func_graph()->NewCNode(new_inputs);

@@ -35,6 +35,8 @@
 #include "include/common/utils/utils.h"
 #include "utils/profile.h"
 #include "utils/ms_context.h"
+#include "common/debug/profiler/profiling_data_dumper.h"
+#include "common/debug/profiler/profiling_framework_data.h"
 
 #ifdef _MSC_VER
 namespace {
@@ -293,6 +295,9 @@ void GPUProfiler::StepProfilingEnable(const bool enable_flag) {
   MS_LOG(INFO) << "GPU Profiler enable flag:" << enable_flag;
   CHECK_CUPTI_RET_WITH_ERROR(CuptiActivityFlushAll(0), "CuptiActivityFlushAll");
   enable_flag_ = enable_flag;
+  ascend::ProfilingFrameworkData::Device_Id = device_id_;
+  ascend::ProfilingDataDumper::GetInstance().Init(profile_data_path_ + "/FRAMEWORK", device_id_);
+  ascend::ProfilingDataDumper::GetInstance().Start();
 }
 
 void GPUProfiler::FixOpNameByCorrelationId(Event *event) {
@@ -451,6 +456,7 @@ void CUPTIAPI ActivityProcessBuffer(CUcontext ctx, uint32_t streamId, uint8_t *b
 
 void GPUProfiler::Init(const std::string &profiling_path, uint32_t device_id, const std::string &profiling_options) {
   MS_LOG(INFO) << "Initialize GPU Profiling";
+  device_id_ = device_id;
   if (subscriber_ != nullptr) {
     StopCUPTI();
     MS_LOG(EXCEPTION)
@@ -561,6 +567,7 @@ void GPUProfiler::StopCUPTI() {
 
 void GPUProfiler::Stop() {
   MS_LOG(INFO) << "Stop GPU Profiling";
+  ascend::ProfilingDataDumper::GetInstance().Stop();
   StopCUPTI();
   OpsParser();
   SaveProfileData();
@@ -611,13 +618,9 @@ void GPUProfiler::RecordFrameWorkInfo(const CNodePtr &kernel) {
 }
 
 void GPUProfiler::RecordFrameWorkInfo(const std::string &op_name, const std::vector<BaseShapePtr> &input_shapes) {
-  auto begin_iter = op_name.rfind('/') + 1;
-  auto end_iter = op_name.rfind('-');
-  if (begin_iter != std::string::npos && end_iter != std::string::npos && begin_iter < end_iter) {
-    cur_kernel_info_.op_type = op_name.substr(begin_iter, end_iter - begin_iter);
-    cur_kernel_info_.op_name = op_name.substr(begin_iter, op_name.length() - begin_iter);
-    cur_kernel_info_.graph_id = 0;
-  }
+  cur_kernel_info_.op_type = op_name;
+  cur_kernel_info_.op_name = op_name;
+  cur_kernel_info_.graph_id = 0;
 
   size_t input_size = input_shapes.size();
   for (uint32_t i = 0; i < input_size; i++) {

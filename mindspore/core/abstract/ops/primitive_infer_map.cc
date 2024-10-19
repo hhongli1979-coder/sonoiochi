@@ -25,23 +25,20 @@
 #include <iterator>
 
 #include "abstract/utils.h"
-#include "ops/sparse_ops.h"
-#include "ops/random_ops.h"
-#include "ops/conv_pool_ops.h"
-#include "ops/other_ops.h"
-#include "ops/nn_ops.h"
-#include "ops/math_ops.h"
-#include "ops/image_ops.h"
-#include "ops/array_ops.h"
-#include "ops/framework_ops.h"
 #include "ops/ops_frontend_func_impl.h"
 #include "ops/op_def.h"
-#include "ops/shape_calc.h"
-#include "ops/op_utils.h"
-#include "include/common/utils/utils.h"
+#include "ops/infer_info/infer_info_utils.h"
+#include "utils/core_op_utils.h"
 #include "utils/ms_context.h"
 
 namespace mindspore {
+constexpr auto kAttrDynInputSizes = "dyn_input_sizes";
+constexpr auto kAttrMeOpName = "me_op_name";
+constexpr auto kShapeCalcOpName = "ShapeCalc";
+constexpr const char kAttrOnlyDependShape[] = "only_depend_shape";
+constexpr const char kNameAvgPoolGrad[] = "AvgPoolGrad";
+constexpr const char kAttrValueDepend[] = "value_depend";
+
 namespace abstract {
 int64_t GetDependValueSize(const ValuePtr &value) {
   if (value->isa<Int64Imm>()) {
@@ -161,7 +158,7 @@ std::set<int64_t> GetValueDependArgIndices(const CNodePtr &cnode, bool is_proto)
     if (op_infer != nullptr && ori.empty()) {
       ori = op_infer->GetValueDependArgIndices();
     }
-    if (prim_name == ops::kNameShapeCalc) {
+    if (prim_name == kShapeCalcOpName) {
       auto only_depend_shape = GetValue<std::vector<bool>>(primitive->GetAttr(kAttrOnlyDependShape));
       for (size_t i = 0; i < only_depend_shape.size(); i++) {
         if (!only_depend_shape[i]) {
@@ -173,7 +170,7 @@ std::set<int64_t> GetValueDependArgIndices(const CNodePtr &cnode, bool is_proto)
     MS_LOG(DEBUG) << "Not find infer function GetValueDependArgIndices, prim name: " << prim_name;
     // if not found in infer, consider all the non-tensor inputs as value depend args.
     ori = ops::GetInputDependValueList(primitive);
-    if (prim_name == ops::kNameAvgPoolGrad && primitive->HasAttr(kAttrValueDepend)) {
+    if (prim_name == kNameAvgPoolGrad && primitive->HasAttr(kAttrValueDepend)) {
       auto value_depend_vector = GetValue<std::vector<int64_t>>(primitive->GetAttr(kAttrValueDepend));
       ori.clear();
       ori.insert(value_depend_vector.begin(), value_depend_vector.end());
@@ -201,7 +198,15 @@ PrimitiveEvalImplMap *GetPrimitiveInferMapPtr() {
   };
   return &prim_eval_implement_map;
 }
+
 const PrimitiveEvalImplMap &GetPrimitiveInferMap() { return *GetPrimitiveInferMapPtr(); }
+
+PrimitiveEvalImplMap *GetDeprecatedPrimitiveInferMapPtr() {
+  static PrimitiveEvalImplMap deprecated_infer_map;
+  return &deprecated_infer_map;
+}
+
+const PrimitiveEvalImplMap &GetDeprecatedPrimitiveInferMap() { return *GetDeprecatedPrimitiveInferMapPtr(); }
 
 std::optional<StandardPrimitiveImplReg> GetPrimitiveInferImpl(const PrimitivePtr &primitive) {
   auto iter = GetPrimitiveInferMap().find(primitive);
@@ -321,6 +326,20 @@ ValuePtr StandardPrimitiveImplReg::InferValue(const PrimitivePtr &prim, const Ab
   return op_infer_->InferValue(prim, args);
 }
 
+static BaseShapePtr ShapePtrFromShapeArray(const ShapeArray &shapes) {
+  if (shapes.empty()) {
+    MS_LOG(EXCEPTION) << "No shape provided";
+  }
+  std::vector<BaseShapePtr> shape_ptr_list;
+  std::transform(shapes.begin(), shapes.end(), std::back_inserter(shape_ptr_list),
+                 [](const ShapeVector &shape) { return std::make_shared<TensorShape>(shape); });
+  if (shape_ptr_list.size() == 1) {
+    return shape_ptr_list[0];
+  } else {
+    return std::make_shared<TupleShape>(shape_ptr_list);
+  }
+}
+
 std::optional<BaseShapePtr> InferShapeByFuncImpl(const PrimitivePtr &primitive, const AbstractBasePtrList &input_args,
                                                  bool compile_phase) {
   MS_EXCEPTION_IF_NULL(primitive);
@@ -339,8 +358,29 @@ std::optional<BaseShapePtr> InferShapeByFuncImpl(const PrimitivePtr &primitive, 
   if (op_def == nullptr) {
     return std::nullopt;
   }
+  if (op_def->func_impl_.GeneralInferRegistered()) {
+    const auto &infer_infos = ops::ConvertAbstractListToInferInfoList(input_args, op_def);
+    if (OP_CHECK_SUCCESS != op_def->func_impl_.CheckValidation(primitive, input_args)) {
+      MS_LOG(EXCEPTION) << "CheckValidation failed for " << op_name;
+    }
+    auto &&shapes = op_def->func_impl_.InferShape(primitive, infer_infos);
+    return ShapePtrFromShapeArray(shapes);
+  }
   (void)op_def->func_impl_.CheckValidation(primitive, input_args);
   return op_def->func_impl_.InferShape(primitive, input_args);
+}
+
+static TypePtr TypePtrFromTypeIds(const std::vector<TypeId> &type_ids) {
+  if (type_ids.empty()) {
+    MS_LOG(EXCEPTION) << "No type id provided";
+  }
+  std::vector<TypePtr> types;
+  std::transform(type_ids.begin(), type_ids.end(), std::back_inserter(types),
+                 [](TypeId type_id) { return TypeIdToType(type_id); });
+  if (types.size() == 1) {
+    return types[0];
+  }
+  return std::make_shared<Tuple>(types);
 }
 
 std::optional<TypePtr> InferTypeByFuncImpl(const PrimitivePtr &primitive, const AbstractBasePtrList &input_args,
@@ -361,6 +401,14 @@ std::optional<TypePtr> InferTypeByFuncImpl(const PrimitivePtr &primitive, const 
   if (op_def == nullptr) {
     return std::nullopt;
   }
+  if (op_def->func_impl_.GeneralInferRegistered()) {
+    const auto &infer_infos = ops::ConvertAbstractListToInferInfoList(input_args, op_def);
+    if (OP_CHECK_SUCCESS != op_def->func_impl_.CheckValidation(primitive, input_args)) {
+      MS_LOG(EXCEPTION) << "CheckValidation failed for " << op_name;
+    }
+    auto &&type_ids = op_def->func_impl_.InferType(primitive, infer_infos);
+    return TypePtrFromTypeIds(type_ids);
+  }
   (void)op_def->func_impl_.CheckValidation(primitive, input_args);
   return op_def->func_impl_.InferType(primitive, input_args);
 }
@@ -380,6 +428,9 @@ std::optional<AbstractBasePtr> InferAbstractByFuncImpl(const PrimitivePtr &primi
   auto op_def = ops::GetOpDef(op_name);
   if (op_def == nullptr) {
     return std::nullopt;
+  }
+  if (op_def->func_impl_.GeneralInferRegistered()) {
+    return ops::DoGeneralInfer(primitive, input_args, frontend_func_impl);
   }
   (void)op_def->func_impl_.CheckValidation(primitive, input_args);
   auto shape = op_def->func_impl_.InferShape(primitive, input_args);

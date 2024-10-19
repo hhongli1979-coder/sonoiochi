@@ -21,11 +21,12 @@
 #include <vector>
 #include <memory>
 #include <string>
+#include <utility>
 #include <unordered_map>
 #include "runtime/hardware/device_context.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "plugin/device/gpu/hal/hardware/gpu_deprecated_interface.h"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_device_info.h"
+#include "kernel/gpu/cuda_impl/cuda_ops/cuda_device_info.h"
 
 namespace mindspore {
 namespace device {
@@ -55,6 +56,14 @@ class GPUDeviceResManager : public DeviceResManager {
   DeviceAddressPtr CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector, const Format &format,
                                        TypeId type_id, const std::string &device_name, uint32_t device_id,
                                        uint32_t stream_id) const override;
+  std::pair<std::vector<size_t>, std::vector<size_t>> AllocDeviceMemoryForTensorList(
+    const std::vector<tensor::TensorPtr> &tensor_list, bool enable_mem_align) override;
+  tensor::TensorPtr GetSliceByTensorListIndexHandle(const std::vector<tensor::TensorPtr> &tensor_list,
+                                                    const std::vector<size_t> &before_padding_size,
+                                                    const std::vector<size_t> &after_padding_size, size_t start,
+                                                    size_t end) override;
+  tensor::TensorPtr GetSliceByPaddingShapeHandle(const tensor::TensorPtr &first_tensor, size_t start,
+                                                 size_t end) override;
 
   void MoveTo(const tensor::TensorPtr &src_tensor, const tensor::TensorPtr &dst_tensor, const std::string &to,
               bool blocking, bool *return_self) override;
@@ -64,6 +73,7 @@ class GPUDeviceResManager : public DeviceResManager {
   size_t QueryStreamSize() const override;
   std::vector<uint32_t> GetStreamIds() const override;
   void *GetStream(size_t stream_id) const;
+  size_t GetCommunicationStreamID() const override;
   bool DestroyStream(size_t stream_id) const override;
   void SetCurrentStreamId(size_t stream_id) override;
   size_t GetCurrentStreamId() const override;
@@ -105,8 +115,8 @@ class GPUDeviceResManager : public DeviceResManager {
     const override;
   std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
   GetPersistentMemBlocksInfoStatistics() const override;
-  void ResetMaxMemoryReserved() const override;
-  void ResetMaxMemoryAllocated() const override;
+  void ResetMaxMemoryReserved() override;
+  void ResetMaxMemoryAllocated() override;
 
  private:
   friend class GPUKernelExecutor;

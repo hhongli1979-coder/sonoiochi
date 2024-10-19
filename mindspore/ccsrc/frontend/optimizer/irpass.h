@@ -20,8 +20,8 @@
 #include <memory>
 
 #include "frontend/optimizer/optimizer.h"
-#include "mindspore/core/ops/structure_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/ops/op_def/structure_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "frontend/optimizer/opt.h"
 #include "frontend/optimizer/anf_visitor.h"
 
@@ -71,7 +71,6 @@ class OptimizeIRPassLib {
   SubstitutionPtr all_reduce_const_elim_;
   SubstitutionPtr mini_step_allgather_replace_;
   SubstitutionPtr micro_step_allgather_replace_;
-  SubstitutionPtr real_op_eliminate_;
   SubstitutionPtr convert_tensor_eliminate_;
   SubstitutionPtr convert_tensor_all_eliminate_;
   SubstitutionPtr get_grad_eliminate_;
@@ -96,6 +95,8 @@ class OptimizeIRPassLib {
 
   SubstitutionPtr switch_partial_eliminater_;
   SubstitutionPtr switch_layer_partial_eliminater_;
+  SubstitutionPtr loop_unroll_before_grad_;
+  SubstitutionPtr loop_unroll_after_grad_;
 
   // AddN
   SubstitutionPtr merge_addn_;
@@ -187,6 +188,7 @@ class OptimizeIRPassLib {
   SubstitutionPtr elim_shapecalc_of_broadcastargs_;
   SubstitutionPtr opt_reshape_;
   SubstitutionPtr fold_const_symbol_;
+  SubstitutionPtr fold_same_value_;
 };
 
 // the collection of irpass for resolve action

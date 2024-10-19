@@ -28,7 +28,7 @@ namespace lite {
 namespace {
 STATUS ParseInt8GivenIntTensorFill(const onnx::NodeProto &onnx_node, PrimitiveCPtr prim,
                                    const std::vector<int> &shape) {
-  MS_ASSERT(prim != nullptr);
+  CHECK_NULL_RETURN(prim);
   int data_count = 1;
   for (size_t i = 0; i < shape.size(); i++) {
     MS_CHECK_GE(shape.at(i), 0, RET_ERROR);
@@ -41,7 +41,7 @@ STATUS ParseInt8GivenIntTensorFill(const onnx::NodeProto &onnx_node, PrimitiveCP
     return RET_OK;
   }
   ShapeVector shape_vector(shape.begin(), shape.end());
-  if (INT_MUL_OVERFLOW_THRESHOLD(data_count, sizeof(int64_t), SIZE_MAX)) {
+  if (INT_MUL_OVERFLOW_THRESHOLD(static_cast<size_t>(data_count), sizeof(int64_t), SIZE_MAX)) {
     MS_LOG(ERROR) << "data_size overflow";
     return RET_ERROR;
   }

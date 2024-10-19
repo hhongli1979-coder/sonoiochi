@@ -20,12 +20,12 @@
 #include <vector>
 #include <string>
 #include <algorithm>
-#include "ops/nn_ops.h"
-#include "ops/fusion/activation.h"
-#include "ops/lite_ops.h"
-#include "ops/add_layernorm.h"
-#include "ops/fusion/layer_norm_fusion.h"
-#include "ops/auto_generate/gen_lite_ops.h"
+#include "mindspore/ops/op_def/nn_ops.h"
+#include "infer/cxx_api/activation.h"
+#include "mindspore/ops/op_def/lite_ops.h"
+#include "infer/add_layernorm.h"
+#include "infer/cxx_api/layer_norm_fusion.h"
+#include "mindspore/ops/op_def/auto_generate/gen_lite_ops.h"
 #include "include/common/utils/utils.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/anf_runtime_algorithm.h"
@@ -334,7 +334,9 @@ const AnfNodePtr FuseAddAndLayernorm::Process(const FuncGraphPtr &graph, const A
   auto add_layernorm = graph->NewCNode(inputs);
   MS_CHECK_TRUE_RET(add_layernorm != nullptr, nullptr);
   auto layernorm_node = opt::GetAnfNodeByVar(equiv, layer_norm_);
+  MS_CHECK_TRUE_RET(layernorm_node != nullptr, nullptr);
   auto layernorm_abs = layernorm_node->abstract();
+  MS_CHECK_TRUE_RET(layernorm_abs != nullptr, nullptr);
   if (!layernorm_abs->isa<abstract::AbstractTuple>()) {
     return node;
   }

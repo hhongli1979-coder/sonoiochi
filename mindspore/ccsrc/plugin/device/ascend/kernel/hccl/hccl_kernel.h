@@ -30,7 +30,7 @@
 #include "utils/ms_utils.h"
 #include "runtime/collective/collective_comm_lib_loader.h"
 #ifdef ENABLE_INTERNAL_KERNELS
-#include "plugin/device/ascend/hal/hardware/lowlatency_collective_comm_lib.h"
+#include "plugin/device/ascend/hal/hardware/ascend_collective_comm/lowlatency_collective_comm_lib.h"
 #endif
 
 namespace mindspore {
@@ -76,6 +76,7 @@ class HcclKernel : public KernelMod {
   std::condition_variable cond_;
   ulong loop_size_{0};
   bool is_graph_mode_{false};
+  bool use_lccl_;
 
 #ifdef ENABLE_INTERNAL_KERNELS
   // The LCCL collective communication library.

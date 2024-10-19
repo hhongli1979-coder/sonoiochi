@@ -13,11 +13,12 @@
 # limitations under the License.
 # ============================================================================
 import numpy as np
+import pytest
 import mindspore.nn as nn
-from mindspore import Tensor
-from mindspore import context
+from mindspore import ops, Tensor, jit, context
 from mindspore.ops import GradOperation
 from mindspore.common import ParameterTuple
+from mindspore.common.api import _pynative_executor
 from tests.mark_utils import arg_mark
 
 
@@ -41,20 +42,40 @@ def forward_hook_fn_add(cell, inp, outp):
     return out
 
 
-def backward_hook_fn(cell_id, grad_inp, grad_outp):
+def backward_hook_fn(cell, grad_inp, grad_outp):
     return Tensor(np.ones([1]).astype(np.float32)), Tensor(np.ones([1]).astype(np.float32))
 
 
-def backward_hook_fn2(cell_id, grad_inp, grad_outp):
+def backward_hook_fn2(cell, grad_inp, grad_outp):
     return Tensor(np.ones([1]).astype(np.float32) * 2), Tensor(np.ones([1]).astype(np.float32) * 3)
 
 
-def backward_hook_fn3(cell_id, grad_inp, grad_outp):
+def backward_hook_fn3(cell, grad_inp, grad_outp):
     return Tensor(np.ones([1]).astype(np.float32) * 5), Tensor(np.ones([1]).astype(np.float32) * 6)
 
 
-def backward_hook_fn4(cell_id, grad_inp, grad_outp):
+def backward_hook_fn4(cell, grad_inp, grad_outp):
     return (Tensor(np.ones([2, 2, 2, 2]).astype(np.float32) * 10),)
+
+
+def backward_hook_fn5(cell, grad_inp, grad_outp):
+    print("cell.a ", cell.a)
+    cell.a = 2
+    return grad_inp[0] * 2
+
+
+unpair_v = 1
+
+
+def backward_hook_fn6(cell, grad_inp, grad_outp):
+    global unpair_v
+    unpair_v += 1
+    return (Tensor(np.ones([2, 2, 2, 2]).astype(np.float32) * 10),)
+
+
+def backward_hook_fn7(cell, grad_inp, grad_outp):
+    print("grad_inp", grad_inp)
+    print("grad_outp", grad_outp)
 
 
 class Net(nn.Cell):
@@ -73,12 +94,48 @@ class SingleNet(nn.Cell):
     def __init__(self):
         super(SingleNet, self).__init__()
         self.conv = nn.Conv2d(2, 2, kernel_size=2, stride=1, padding=0, weight_init="ones", pad_mode="valid")
+        self.conv.a = 1
         self.bn = nn.BatchNorm2d(2, momentum=0.99, eps=0.00001, gamma_init="ones")
 
     def construct(self, x):
         x = self.conv(x)
         x = self.bn(x)
         return x
+
+
+class DictNet(nn.Cell):
+    def __init__(self):
+        super(DictNet, self).__init__()
+        self.conv = nn.Conv2d(2, 2, kernel_size=2, stride=1, padding=0, weight_init="ones", pad_mode="valid")
+        self.bn = nn.BatchNorm2d(2, momentum=0.99, eps=0.00001, gamma_init="ones")
+
+    def construct(self, x):
+        x = self.conv(x)
+        y = self.bn(x)
+        return {'res': y, 'tmp': x}
+
+
+class TestDictNet(nn.Cell):
+    def __init__(self):
+        super(TestDictNet, self).__init__()
+        self.dict_net = DictNet()
+        self.dict_net.a = 2
+
+    def construct(self, x):
+        z = self.dict_net(x)
+        return z['res']
+
+
+class DictInputNet(nn.Cell):
+    def __init__(self):
+        super(DictInputNet, self).__init__()
+        self.conv = nn.Conv2d(2, 2, kernel_size=2, stride=1, padding=0, weight_init="ones", pad_mode="valid")
+        self.bn = nn.BatchNorm2d(2, momentum=0.99, eps=0.00001, gamma_init="ones")
+
+    def construct(self, *args, **kwargs):
+        x = self.conv(args[0])
+        y = self.bn(x)
+        return y
 
 
 class CmpNet(nn.Cell):
@@ -232,3 +289,149 @@ def test_pynative_hook_base_line():
     assert np.allclose(grad[1][0].asnumpy(), expect_grad[1][0].asnumpy(), 0.000001, 0.000001)
     assert np.allclose(grad[1][1].asnumpy(), expect_grad[1][1].asnumpy(), 0.000001, 0.000001)
     assert np.allclose(grad[1][2].asnumpy(), expect_grad[1][2].asnumpy(), 0.000001, 0.000001)
+
+
+class SpiltNet(nn.Cell):
+    def construct(self, x, axis):
+        return ops.split(x, axis)
+
+
+@arg_mark(plat_marks=['cpu_linux'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_pynative_hook_tuple_with_single_element():
+    """
+    Feature: PyNative hook function.
+    Description: The backward function input is a tuple with single element.
+    Expectation: The calculation result is correct.
+    """
+    input_x = np.arange(9).astype("float32").reshape((1, 9))
+    split_net = SpiltNet()
+    split_net.register_backward_hook(backward_hook_fn)
+    output = split_net(Tensor(input_x), 1)
+    output_cat = ops.cat(output, axis=1)
+    print(output_cat)
+
+
+def backward_hook_with_jit(cell_id, grad_inp, grad_outp):
+    """
+    print input and output
+    """
+    print(cell_id)
+    print("input: ", grad_inp)
+    print("outp: ", grad_outp)
+    return Tensor(np.array([2, 3, 4, 5])).astype(np.float32), Tensor(np.array([5, 6, 7, 8]).astype(np.float32))
+
+
+class NetJit(nn.Cell):
+    def __init__(self):
+        super(NetJit, self).__init__()
+        self.mul = nn.MatMul()
+        self.relu = nn.ReLU()
+        self.handle = self.mul.register_backward_hook(backward_hook_with_jit)
+
+    @jit
+    def construct(self, x, y):
+        x = self.mul(x, y)
+        x = self.relu(x)
+        x = x + y
+        return x
+
+
+@arg_mark(plat_marks=['cpu_linux'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_hook_backward_with_jit():
+    """
+    Feature: Test hook backward feature
+    Description: test hook with jit
+    Expectation: Success
+    """
+    context.set_context(mode=context.PYNATIVE_MODE, save_graphs=0)
+    input_x = Tensor(np.array([1, 2, 3, 4]).astype(np.float32))
+    input_y = Tensor(np.array([5, 6, 7, 8]).astype(np.float32))
+    net = NetJit()
+    with pytest.raises(RuntimeError):
+        _ = net(input_x, input_y)
+        _pynative_executor.sync()
+
+
+def test_pynative_backward_hook_with_modify_cell():
+    """
+    Feature: PyNative hook function.
+    Description: Test PyNative backward hook function.
+    Expectation: The calculation result is correct.
+    """
+    context.set_context(mode=context.PYNATIVE_MODE)
+    input_x = Tensor(np.ones([2, 2, 2, 2]).astype(np.float32) * 2)
+    grad_op = GradOperation(get_all=True, get_by_list=True, sens_param=False)
+    # register backward hook.
+    net = SingleNet()
+    net.conv.register_backward_hook(backward_hook_fn5)
+    grad = grad_op(net, ParameterTuple(net.trainable_params()))(input_x)
+    assert len(grad) == 2
+    assert net.conv.a == 2
+
+
+@arg_mark(plat_marks=['cpu_linux'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_pynative_backward_hook_unpair():
+    """
+    Feature: PyNative backward hook function.
+    Description: The unpair case for PyNative hook function.
+    Expectation: The calculation result is correct.
+    """
+    context.set_context(mode=context.PYNATIVE_MODE)
+    input_x = Tensor(np.ones([2, 2, 2, 2]).astype(np.float32) * 2)
+    grad_op = GradOperation(get_by_list=True, sens_param=False)
+    # register backward hook.
+    net = SingleNet()
+    net.conv.register_backward_hook(backward_hook_fn6)
+    grad_op(net, ParameterTuple(net.trainable_params()))(input_x)
+    assert unpair_v == 2
+
+
+@arg_mark(plat_marks=['cpu_linux'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_pynative_backward_with_dict():
+    """
+    Feature: PyNative backward hook function.
+    Description: The dict case for PyNative hook function.
+    Expectation: The calculation result is correct.
+    """
+    context.set_context(mode=context.PYNATIVE_MODE)
+    input_x = Tensor(np.ones([2, 2, 2, 2]).astype(np.float32) * 2)
+    grad_op = GradOperation(get_by_list=True, sens_param=False)
+    # register backward hook.
+    net = TestDictNet()
+    net.dict_net.register_backward_hook(backward_hook_fn6)
+    grad = grad_op(net, ParameterTuple(net.trainable_params()))(input_x)
+    assert len(grad) == 3
+    assert net.dict_net.a == 2
+
+
+@arg_mark(plat_marks=['cpu_linux'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_pynative_backward_with_dict_input():
+    """
+    Feature: PyNative backward hook function.
+    Description: The dict input case for PyNative hook function.
+    Expectation: The calculation result is correct.
+    """
+    context.set_context(mode=context.PYNATIVE_MODE)
+    input_x = Tensor(np.ones([2, 2, 2, 2]).astype(np.float32) * 2)
+    input_y = Tensor(np.ones([2, 2, 2, 2]).astype(np.float32) * 2)
+    grad_op = GradOperation(get_by_list=True, sens_param=False)
+    # register backward hook.
+    net = DictInputNet()
+    net.register_backward_hook(backward_hook_fn7)
+    grad = grad_op(net, ParameterTuple(net.trainable_params()))(input_x, tmp=input_y)
+    assert len(grad) == 3

@@ -27,6 +27,7 @@ namespace {
 using InitHugeMemThreadLocalCast = int (*)(void *, bool);
 using UnInitHugeMemThreadLocalCast = void (*)(void *, bool);
 using ReleaseHugeMemCast = void (*)(void *, bool);
+using ReleaseExecutorCast = int (*)(aclOpExecutor *);
 }  // namespace
 
 static std::mutex init_mutex;
@@ -74,24 +75,16 @@ ReleaseHugeMem OpApiDefaultResource::release_mem_func() {
   return release_mem_func_;
 }
 
-ShapeVector UpdateOutputShape(const aclTensor *tensor) {
-  MS_EXCEPTION_IF_NULL(tensor);
-  static const auto op_api_func = GetOpApiFunc("aclGetViewShape");
-  if (op_api_func == nullptr) {
-    MS_LOG(EXCEPTION) << "aclGetViewShape not in " << GetOpApiLibName() << ", please check!";
+ReleaseExecutor OpApiDefaultResource::release_executor_func() {
+  if (release_executor_func_ != nullptr) {
+    return release_executor_func_;
   }
-  using aclGetViewShapeFunc = int (*)(const aclTensor *tensor, int64_t **view_dims, uint64_t *view_dims_num);
-  auto aclGetViewShape = reinterpret_cast<aclGetViewShapeFunc>(op_api_func);
-  int64_t *view_dims = nullptr;
-  uint64_t view_dim_num = 0;
-  auto ret = aclGetViewShape(tensor, &view_dims, &view_dim_num);
-  if (ret != 0) {
-    MS_LOG(EXCEPTION) << "aclGetViewShape failed!";
+  auto release_executor_func = GetOpApiFunc("aclDestroyAclOpExecutor");
+  if (release_executor_func == nullptr) {
+    return nullptr;
   }
-  ShapeVector output_shape(view_dims, view_dims + view_dim_num);
-  delete view_dims;
-  view_dims = nullptr;
-  return output_shape;
+  release_executor_func_ = reinterpret_cast<ReleaseExecutorCast>(release_executor_func);
+  return release_executor_func_;
 }
 
 std::vector<std::string> ParseCustomPriority(std::string file_name) {

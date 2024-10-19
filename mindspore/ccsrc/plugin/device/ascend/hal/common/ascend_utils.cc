@@ -194,6 +194,27 @@ bool GenerateAclInitJson(const string &json_file_path) {
 }
 }  // namespace
 
+bool EnableLccl() {
+  auto ascend_soc_version = MsContext::GetInstance()->ascend_soc_version();
+  if (ascend_soc_version != "ascend910b") {
+    return false;
+  }
+  auto enable_infer_boost = MsContext::GetInstance()->IsEnableInferBoost();
+  if (enable_infer_boost) {
+    static bool disable_lccl = common::GetEnv("MS_ENABLE_LCCL") == "off";
+    if (disable_lccl) {
+      return false;
+    }
+    return true;
+  } else {
+    static bool enable_lccl = common::GetEnv("MS_ENABLE_LCCL") == "on";
+    if (enable_lccl) {
+      return true;
+    }
+    return false;
+  }
+}
+
 void InitializeAcl() {
   std::lock_guard<std::mutex> lock(g_acl_init_mutex);
   if (g_acl_initialized) {
@@ -205,7 +226,7 @@ void InitializeAcl() {
   std::string file_name = "./aclinit.json";
   auto realpath = Common::CreatePrefixPath(file_name);
   if (realpath.has_value()) {
-    if (GenerateAclInitJson(realpath.value())) {
+    if (Common::FileExists(realpath.value()) || GenerateAclInitJson(realpath.value())) {
       acl_json_path = realpath.value().c_str();
     }
   } else {

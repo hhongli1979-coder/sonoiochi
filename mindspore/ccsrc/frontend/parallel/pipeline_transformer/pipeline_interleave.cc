@@ -21,12 +21,12 @@
 #include <utility>
 #include <algorithm>
 #include <memory>
-#include "mindspore/core/ops/sequence_ops.h"
-#include "mindspore/core/ops/other_ops.h"
-#include "mindspore/core/ops/nn_ops.h"
-#include "mindspore/core/ops/array_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
-#include "mindspore/core/ops/arithmetic_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/other_ops.h"
+#include "mindspore/ops/op_def/nn_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
+#include "mindspore/ops/op_def/arithmetic_ops.h"
 #include "frontend/parallel/auto_parallel/graph_costmodel.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "frontend/parallel/group_manager.h"
@@ -45,7 +45,7 @@
 #include "include/common/utils/comm_manager.h"
 #include "utils/ms_context.h"
 #include "utils/tensor_construct_utils.h"
-#include "mindspore/core/utils/parallel_node_check.h"
+#include "frontend/parallel/parallel_node_check.h"
 
 namespace mindspore {
 namespace parallel {
@@ -110,10 +110,11 @@ void PipelineInterleave::CreateSendReceiveGroup() {
   auto rank_list = g_device_manager->GetDeviceListBetweenStage();
   auto dev_list = g_device_manager->CreateDeviceListByRankList(rank_list);
   Group forward_send_group;
-  if (g_device_manager->CreateGroup(rank_list, &forward_send_group) != SUCCESS) {
+  auto forward_send_group_name = g_device_manager->GenerateGroupNameByRanks(rank_list) + SEND;
+  if (g_device_manager->CreateGroup(forward_send_group_name, dev_list, &forward_send_group) != SUCCESS) {
     MS_LOG(EXCEPTION) << "Create forward Send communication group failed, the rank list is: " << rank_list;
   }
-  group_.emplace_back(forward_send_group.name());
+  group_.emplace_back(forward_send_group_name);
 
   Group backward_send_group;
   auto backward_send_group_name = forward_send_group.name() + BACKWARD;
@@ -139,7 +140,7 @@ void PipelineInterleave::CreateSendReceiveGroup() {
 
 ValuePtr PipelineInterleave::SetMicroBatch(const AnfNodePtr &node, int64_t micro_size, size_t batch_axis) const {
   if (!IsPrimitiveCNode(node, prim::kPrimStridedSlice)) {
-    MS_LOG(EXCEPTION) << "Can't find MicroBatch information.";
+    MS_LOG_WITH_NODE(EXCEPTION, node) << "Can't find MicroBatch information.";
   }
   auto cnode = node->cast<CNodePtr>();
 
@@ -151,7 +152,8 @@ ValuePtr PipelineInterleave::SetMicroBatch(const AnfNodePtr &node, int64_t micro
     auto input_shape = input_tmp.at(0);
     auto slice_batch_size = input_shape.at(batch_axis);  // betch shape
     if (slice_batch_size == 0) {
-      MS_LOG(EXCEPTION) << "slice_batch_size should be a positive integer, but got " << slice_batch_size;
+      MS_LOG_WITH_NODE(EXCEPTION, cnode) << "slice_batch_size should be a positive integer, but got "
+                                         << slice_batch_size;
     }
     micro = tuple.at(batch_axis) * micro_size / slice_batch_size;  // micro-index
   } else {
@@ -159,7 +161,7 @@ ValuePtr PipelineInterleave::SetMicroBatch(const AnfNodePtr &node, int64_t micro
     // if micro is not 1: stridedslice --> maketuple --> scalarmul --> micro
     // if micro is 1: stridedslice --> maketuple --> scalarfloordiv
     if (!IsPrimitiveCNode(cnode->input(2), prim::kPrimMakeTuple)) {
-      MS_LOG(EXCEPTION) << "The begin of stridedslice is not constant value, and not make tuple";
+      MS_LOG_WITH_NODE(EXCEPTION, cnode) << "The begin of stridedslice is not constant value, and not make tuple";
     }
     auto make_tuple_cnode = cnode->input(2)->cast<CNodePtr>();
     if (IsPrimitiveCNode(make_tuple_cnode->input(1), prim::kPrimScalarMul)) {
@@ -169,8 +171,8 @@ ValuePtr PipelineInterleave::SetMicroBatch(const AnfNodePtr &node, int64_t micro
     } else if (IsPrimitiveCNode(make_tuple_cnode->input(1), prim::kPrimScalarFloorDiv)) {
       micro = 1;
     } else {
-      MS_LOG(EXCEPTION) << "Can not find the micro info, the input op of make tuple is "
-                        << GetCNodePrimitive(make_tuple_cnode->input(1))->name();
+      MS_LOG_WITH_NODE(EXCEPTION, make_tuple_cnode) << "Can not find the micro info, the input op of make tuple is "
+                                                    << GetCNodePrimitive(make_tuple_cnode->input(1))->name();
     }
   }
 
@@ -348,6 +350,22 @@ void PipelineInterleave::Coloring() {
   }
 }
 
+void PipelineInterleave::BroadCastGraphStage(const FuncGraphPtr &fg) {
+  if (fg == root_ || fg == main_graph_ || fg == shared_cell_) {
+    return;
+  }
+  auto stage = fg->stage();
+  auto value_nodes = fg->value_nodes();
+  for (const auto &value_pair : value_nodes) {
+    auto node = value_pair.first;
+    if (IsValueNode<FuncGraph>(node)) {
+      auto sub_graph = GetValueNode<FuncGraphPtr>(node);
+      sub_graph->set_stage(stage);
+      BroadCastGraphStage(sub_graph);
+    }
+  }
+}
+
 void PipelineInterleave::BroadCastColoring() {
   auto need_coloring = true;
   while (need_coloring) {
@@ -409,6 +427,13 @@ void PipelineInterleave::BroadCastColoring() {
         }
       }
     }
+  }
+  for (auto &fg : manager_->func_graphs()) {
+    auto stage = fg->stage();
+    if (stage < 0) {
+      continue;
+    }
+    BroadCastGraphStage(fg);
   }
 }
 
@@ -577,11 +602,15 @@ void PipelineInterleave::InsertSendReceive(const AnfNodePtr &node, const AnfNode
   Attr attr_shape = std::make_pair(SHAPE, shape_type_pair.first);
   Attr attr_dtype = std::make_pair(DTYPE, shape_type_pair.second);
   auto send_prim = GetCNodePrimitive(send);
+  auto rank_list = g_device_manager->GetDeviceListBetweenStage();
+  send_prim->set_attr(DST_GLOBAL_RANK, MakeValue(rank_list[user_stage]));
   send_prim->set_attr(DTYPE, shape_type_pair.second);
   OperatorAttrs attrs_recv = {attr_tag, attr_rank, attr_shape, attr_dtype, attr_group, attr_group_back};
   auto recv_op = CreateOpInstance(attrs_recv, RECEIVE, RECEIVE);
   std::vector<AnfNodePtr> recv_input = {NewValueNode(recv_op), send};
   auto recv = graph->NewCNode(recv_input);
+  auto recv_prim = GetCNodePrimitive(recv);
+  recv_prim->set_attr(SRC_GLOBAL_RANK, MakeValue(rank_list[node_stage]));
   recv->set_abstract(node->abstract());
   recv->set_user_data<NodeStageInfo>(user_node_stage_info);
   recv->AddPrimalAttr(CHUNK, MakeValue(user_node_stage_info->chunk()));
@@ -959,24 +988,20 @@ void PipelinePostProcess::Init(const std::vector<AnfNodePtr> &nodes) {
     auto chunk = GetValue<int64_t>(cnode->GetPrimalAttr(CHUNK));
     chunk_num_ = (chunk + 1) > chunk_num_ ? (chunk + 1) : chunk_num_;
   }
-  auto value_nodes = main_graph_->value_nodes();
-  for (auto value_pair = value_nodes.cbegin(); value_pair != value_nodes.cend(); ++value_pair) {
-    auto node = (*value_pair).first;
-    if (!IsValueNode<FuncGraph>(node)) {
+  auto main_graph_nodes = TopoSort(main_graph_->get_return(), SuccDeeperSimple);
+  for (const auto &node : main_graph_nodes) {
+    if (!node->isa<CNode>()) {
       continue;
     }
-    auto fg = GetValueNode<FuncGraphPtr>(node);
+    auto cnode = node->cast<CNodePtr>();
+    if (!IsValueNode<FuncGraph>(cnode->input(0))) {
+      continue;
+    }
+    auto fg = GetValueNode<FuncGraphPtr>(cnode->input(0));
     if (fg != shared_cell_) {
       continue;
     }
-    auto node_users = manager_->node_users()[node];
-    for (auto &node_user : node_users) {
-      auto user = node_user.first;
-      if (user->func_graph() == main_graph_) {
-        shared_cell_users_.emplace_back(user);
-      }
-    }
-    break;
+    shared_cell_users_.emplace_back(cnode);
   }
 }
 
@@ -1082,7 +1107,7 @@ std::vector<AnfNodePtr> PipelinePostProcess::PartitionChunkGraph(const FuncGraph
     auto temp_sends = GenerateMainGraphSend(sends, new_usr, micro, index);
     if (temp_sends.empty()) {
       if (stage_ != stage_num_ - 1) {
-        MS_LOG(EXCEPTION) << "Some wrong with PipelineParallel.";
+        MS_LOG_WITH_NODE(EXCEPTION, new_usr) << "Some wrong with PipelineParallel.";
       }
       manager_->Replace(usr, new_usr);
     }
@@ -1230,8 +1255,13 @@ void PipelineInterleave::FreezeGradient() {
       }
       break;
     }
+    auto tftEnv = common::GetEnv("MS_ENABLE_TFT");
+    constexpr std::string_view optUCE = "UCE:1";
+    constexpr std::string_view optTTP = "TTP:1";
+    bool enableTFT =
+      !tftEnv.empty() && (tftEnv.find(optUCE) != std::string::npos || tftEnv.find(optTTP) != std::string::npos);
     for (auto &node : nodes) {
-      if (!IsPrimitiveCNode(node, prim::kPrimNPUGetFloatStatusV2)) {
+      if (!IsPrimitiveCNode(node, prim::kPrimNPUGetFloatStatusV2) && !IsTFTAllReduce(node)) {
         continue;
       }
       auto cnode = node->cast<CNodePtr>();
@@ -1241,7 +1271,9 @@ void PipelineInterleave::FreezeGradient() {
       auto new_node = root_->NewCNode(depend_input);
       new_node->set_abstract(cnode->input(1)->abstract());
       manager_->Replace(cnode->input(1), new_node);
-      break;
+      if (!enableTFT) {
+        break;
+      }
     }
   }
 }
@@ -1336,11 +1368,13 @@ bool IsolatedNodeAttach(const FuncGraphPtr &root, const opt::OptimizerPtr &optim
     for (auto &get_item_usr_pair : get_item_usrs) {
       auto get_item_usr = get_item_usr_pair.first;
       auto grad_node = GetDout(get_item_usr, node_users_map);
+      MS_EXCEPTION_IF_NULL(grad_node);
       if (grad_graph == nullptr) {
         grad_graph = grad_node->func_graph();
       } else {
         if (grad_graph != grad_node->func_graph()) {
-          MS_LOG(EXCEPTION) << "Got Wrong Grad graph when attached Receive's grad, Maybe don't use lazy inline.";
+          MS_LOG_WITH_NODE(EXCEPTION, cnode)
+            << "Got Wrong Grad graph when attached Receive's grad, Maybe don't use lazy inline.";
         }
       }
       std::vector<AnfNodePtr> new_get_item_input = {NewValueNode(prim::kPrimTupleGetItem), grad_node,

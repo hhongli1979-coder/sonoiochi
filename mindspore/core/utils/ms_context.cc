@@ -22,7 +22,6 @@
 #include <algorithm>
 #include <utility>
 #include "utils/ms_utils.h"
-#include "include/common/utils/utils.h"
 #include "utils/convert_utils_base.h"
 #include "utils/phase.h"
 
@@ -39,6 +38,11 @@ std::map<std::string, MsBackendPolicy> kPolicyMap = {{"ge", kMsBackendGePrior}, 
                                                      {"ge_only", kMsBackendGeOnly}, {"vm_prior", kMsBackendVmPrior}};
 
 constexpr auto kDeviceTargetSize2 = 2;
+
+constexpr auto kAttrJitLevel = "jit_level";
+constexpr auto kAttrJitLevelO0 = "O0";
+constexpr auto kAttrJitLevelO1 = "O1";
+constexpr auto kAttrJitLevelO2 = "O2";
 }  // namespace
 std::atomic<bool> thread_1_must_end(false);
 
@@ -100,6 +104,7 @@ void MsContext::SetDeviceId() {
   auto env_device = common::GetEnv("DEVICE_ID");
   if (!env_device.empty()) {
     try {
+      MS_LOG(INFO) << "Set MS_CTX_DEVICE_ID by env DEVICE_ID to: " << env_device;
       uint32_t device_id = UlongToUint(std::stoul(env_device));
       set_param<uint32_t>(MS_CTX_DEVICE_ID, device_id);
     } catch (std::invalid_argument &e) {
@@ -303,10 +308,7 @@ void MsContext::SetDeviceTargetFromInner(const std::string &device_target) {
     MS_LOG(INFO) << "ms set context device target:" << device_target;
     seter_(device_target);
   }
-  if (device_target == "Ascend" && !CheckWriteStatus(MS_CTX_MEMORY_OPTIMIZE_LEVEL)) {
-    MS_LOG(INFO) << "Set memory_optimize_level to O1 as default on ascend";
-    int_params_[MS_CTX_MEMORY_OPTIMIZE_LEVEL - MS_CTX_TYPE_INT_BEGIN] = kOptimizeO1;
-  } else if (!CheckWriteStatus(MS_CTX_MEMORY_OPTIMIZE_LEVEL)) {
+  if (!CheckWriteStatus(MS_CTX_MEMORY_OPTIMIZE_LEVEL)) {
     MS_LOG(INFO) << "Set memory_optimize_level to O0 as default on other device";
     int_params_[MS_CTX_MEMORY_OPTIMIZE_LEVEL - MS_CTX_TYPE_INT_BEGIN] = kOptimizeO0;
   }
@@ -373,7 +375,7 @@ int MsContext::GetSaveGraphsLevel() const {
 bool MsContext::CanDump(const DumpLevel &level) const { return GetSaveGraphsLevel() >= level; }
 
 void MsContext::MarkReadStatus(MsCtxParam param) const {
-#if !(defined(ENABLE_TEST) || defined(ENABLE_TESTCASES) || defined(BUILD_LITE))
+#if !(defined(ENABLE_TEST) || defined(BUILD_LITE))
   // unit tests will set device_id many times in one process
   if (static_cast<size_t>(param) < params_read_status_.size()) {
     params_read_status_[static_cast<size_t>(param)] = true;
@@ -389,7 +391,7 @@ void MsContext::MarkWriteStatus(MsCtxParam param) const {
 
 template <typename T>
 void MsContext::CheckReadStatus(MsCtxParam param, const T &value) const {
-#if !(defined(ENABLE_TEST) || defined(ENABLE_TESTCASES) || defined(BUILD_LITE))
+#if !(defined(ENABLE_TEST) || defined(BUILD_LITE))
   // unit tests will set device_id many times in one process
   if (static_cast<size_t>(param) >= params_read_status_.size()) {
     return;
@@ -458,6 +460,30 @@ void PrintJitLevelAndExecMode(bool is_jit_level_changed, const std::string &jit_
     std::cout << "[MS_RUNTIME_PROF]The jit_level is: " << jit_level << ", and " << exec_mode << std::endl;
   }
 }
+
+void CheckHcclBufferSize(const std::string &jit_level) {
+  if (jit_level == "" || jit_level == kAttrJitLevelO2) {
+    return;
+  }
+
+  static std::string hccl_buffer_size_env = common::GetEnv("HCCL_BUFFSIZE");
+  if (hccl_buffer_size_env.empty()) {
+    return;
+  }
+
+  MS_LOG(INFO) << "The hccl buff size is: " << hccl_buffer_size_env;
+  int hccl_buffer_size = 0;
+  try {
+    hccl_buffer_size = stoi(hccl_buffer_size_env);
+  } catch (const std::exception &e) {
+    MS_LOG(EXCEPTION) << "Invalid argument: " << e.what() << " when parse " << hccl_buffer_size_env;
+  }
+
+  if (hccl_buffer_size <= 100) {
+    MS_LOG(WARNING) << "Setting HCCL_BUFFSIZE too small may result in poor performance, the HCCL_BUFFSIZE is: "
+                    << hccl_buffer_size_env;
+  }
+}
 }  // namespace
 
 void MsContext::SetJitLevel(const std::string &jit_level) const {
@@ -510,7 +536,7 @@ std::string MsContext::GetJitLevel() const {
   return jit_level;
 }
 
-bool MsContext::IsKByKExecutorMode() const {
+bool MsContext::IsKByKExecutorMode() {
   // Get jit level.
   std::string jit_level = GetJitLevel();
   static std::string jit_level_log = "";
@@ -519,11 +545,26 @@ bool MsContext::IsKByKExecutorMode() const {
   if (jit_level_log != jit_level) {
     is_jit_level_changed = true;
     jit_level_log = jit_level;
+    CheckHcclBufferSize(jit_level);
+    set_param<bool>(MS_CTX_ENABLE_HYBRID_MODE, false);
   }
 
   if (get_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD)) {
     PrintJitLevelAndExecMode(is_jit_level_changed, jit_level, "enable kernelbykernel executor by mem offload.");
     return true;
+  }
+
+  static bool is_hybrid_mode = false;
+  if (get_param<bool>(MS_CTX_ENABLE_HYBRID_MODE)) {
+    if (!is_hybrid_mode) {
+      is_hybrid_mode = true;
+      MS_LOG(INFO) << "Enable kernelbykernel executor by hybrid mode.";
+    }
+    return true;
+  }
+  if (is_hybrid_mode) {
+    MS_LOG(INFO) << "Disable hybrid mode.";
+    is_hybrid_mode = false;
   }
 
   if (mode == kPynativeMode) {
@@ -580,6 +621,7 @@ void MsContext::InitBoolTypeDefaultValue() {
   set_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE, false);
   set_param<bool>(MS_CTX_ENABLE_PYNATIVE_OP_GRAPH_CACHE, true);
   set_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD, false);
+  set_param<bool>(MS_CTX_ENABLE_HYBRID_MODE, false);
   set_param<bool>(MS_CTX_ENABLE_PROF_MEM, false);
   set_param<bool>(MS_CTX_ENABLE_RECOVERY, false);
   set_param<bool>(MS_CTX_ENABLE_GE_HETEROGENOUS, false);
@@ -600,8 +642,11 @@ void MsContext::InitBoolTypeDefaultValue() {
   set_param<bool>(MS_CTX_CONV_ALLOW_TF32, true);
   set_param<bool>(MS_CTX_MATMUL_ALLOW_TF32, false);
   set_param<bool>(MS_CTX_NEED_CKPT, false);
+  set_param<bool>(MS_CTX_ENABLE_HCCL_WATCHDOG, true);
   set_param<bool>(MS_CTX_RECOMPUTE_ALLGATHER_OVERLAP_FAGRAD, false);
   set_param<bool>(MS_CTX_ENABLE_FLASH_ATTENTION_LOAD_BALANCE, false);
+  set_param<bool>(MS_CTX_ENABLE_ALLREDUCE_SLICE_TO_REDUCESCATTER, false);
+  set_param<bool>(MS_CTX_ENABLE_INTERLEAVE_SPLIT_CONCAT_BRANCH, false);
 }
 
 void MsContext::InitStringTypeDefaultValue() {
@@ -610,7 +655,6 @@ void MsContext::InitStringTypeDefaultValue() {
   set_param<std::string>(MS_CTX_SAVE_DUMP_PATH, ".");
   set_param<std::string>(MS_CTX_DETERMINISTIC, "OFF");
   set_param<std::string>(MS_CTX_ENV_CONFIG_PATH, "");
-  set_param<std::string>(MS_CTX_TUNE_MODE, "NO_TUNE");
   set_param<std::string>(MS_CTX_AOE_TUNE_MODE, "");
   set_param<std::string>(MS_CTX_AOE_JOB_TYPE, "2");
   set_param<std::string>(MS_CTX_GRAPH_KERNEL_FLAGS, "");
@@ -626,6 +670,7 @@ void MsContext::InitStringTypeDefaultValue() {
   set_param<std::string>(MS_CTX_JIT_LEVEL, "");
   set_param<std::string>(MS_CTX_INFER_BOOST, "off");
   set_param<std::string>(MS_CTX_PROF_MEM_OUTPUT_PATH, "");
+  set_param<std::string>(MS_CTX_EXEC_ORDER, "bfs");
 }
 
 void MsContext::InitDigitalTypeDefaultValue() {
@@ -635,8 +680,10 @@ void MsContext::InitDigitalTypeDefaultValue() {
   set_param<int>(MS_CTX_SAVE_CKPT_STEPS, 0);
   set_param<int>(MS_CTX_LAST_TRIGGERED_STEP, 0);
   set_param<int>(MS_CTX_COMPUTE_COMMUNICATE_FUSION_LEVEL, 0);
+  set_param<int>(MS_CTX_DATASET_BROADCAST_OPT_LEVEL, 0);
   set_param<int>(MS_CTX_ENABLE_COMPILE_CACHE, -1);
   set_param<int>(MS_CTX_DEBUG_LEVEL, kLevelRelease);
+  set_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL, kOptimizeO0);
   set_param<float>(MS_CTX_MAX_DEVICE_MEMORY, kDefaultMaxDeviceMemory);
   set_param<float>(MS_CTX_MEMPOOL_BLOCK_SIZE, kDefaultMempoolBlockSize);
   //
@@ -674,10 +721,13 @@ inline std::string SetToString(const std::set<std::string> &kernel_list) {
 
 void MsContext::SetMsInternalEnableCustomKernelList() {
   const std::string kDefaultEnabledOpList =
-    "MatMul,RmsNorm,Add,Sub,FlashAttentionScore,PagedAttention,AddRmsNorm,AddLayerNorm,MatMulAllReduce,"
-    "InferenceMatmulSplit,InferenceSwiGLU,AddRmsNormQuantV2";
+    "MatMul,RmsNorm,Add,Sub,FlashAttentionScore,PagedAttention,PagedAttentionMask,AddRmsNorm,AddLayerNorm,"
+    "MatMulAllReduce,InferenceMatmulSplit,AddRmsNormQuantV2,InferenceSwiGLU,QbmmAllReduceAdd,QbmmAdd";
+  const std::string k310pDefaultEnabledOpList = "QbmmAllReduceAdd,QbmmAdd";
   auto internal_op_boost_env = common::GetEnv("MS_ENABLE_INTERNAL_BOOST");
   bool is_enable_internal_op = true;
+  bool is_310p = ascend_soc_version() == "ascend310p";
+
   if (internal_op_boost_env == "off") {
     is_enable_internal_op = false;
   }
@@ -685,6 +735,9 @@ void MsContext::SetMsInternalEnableCustomKernelList() {
   std::set<std::string> enable_fusion_list;
   if (is_enable_internal_op) {
     SplitString(kDefaultEnabledOpList, ',', &enable_fusion_list);
+  }
+  if (is_310p) {
+    SplitString(k310pDefaultEnabledOpList, ',', &enable_fusion_list);
   }
 
   std::string env = common::GetEnv("MS_INTERNAL_ENABLE_CUSTOM_KERNEL_LIST");
@@ -750,4 +803,16 @@ template MS_CORE_API void MsContext::CheckReadStatus<uint32_t>(MsCtxParam, const
 template MS_CORE_API void MsContext::CheckReadStatus<int>(MsCtxParam, const int &) const;
 template MS_CORE_API void MsContext::CheckReadStatus<float>(MsCtxParam, const float &) const;
 template MS_CORE_API void MsContext::CheckReadStatus<std::string>(MsCtxParam, const std::string &) const;
+
+bool UseSimulationApi() {
+  static auto kSimulationLevelKey = "MS_SIMULATION_LEVEL";
+  static auto kSimulationLevel0 = "0";
+  static auto kSimulationLevel1 = "1";
+  static auto simu_level = common::GetEnv(kSimulationLevelKey);
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  static auto kbyk = context_ptr->IsKByKExecutorMode();
+  static bool use_simu_api = (simu_level == kSimulationLevel0 || (simu_level == kSimulationLevel1 && kbyk));
+  return use_simu_api;
+}
 }  // namespace mindspore

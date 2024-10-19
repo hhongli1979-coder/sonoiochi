@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -50,8 +50,9 @@ void Adjoint::UpdateK(const AnfNodePtr &new_k) {
     MS_LOG(DEBUG) << "Update k user " << user.first->ToString() << " " << user.second << " input with new_k"
                   << new_k->ToString();
     if (user.first->input(user.second) != k_) {
-      MS_LOG(INTERNAL_EXCEPTION) << "Update k user " << user.first->ToString() << " " << user.second
-                                 << " input with new_k " << new_k->ToString() << ", user relation is set wrongly";
+      MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, new_k)
+        << "Update k user " << user.first->ToString() << " " << user.second << " input with new_k " << new_k->ToString()
+        << ", user relation is set wrongly";
     }
     user.first->set_input(user.second, new_k);
   }
@@ -71,7 +72,7 @@ void Adjoint::AccumulateDout(const AnfNodePtr &dout_factor) {
     MS_LOG(DEBUG) << "Update dout " << dout_->ToString() << " with dout_factor " << dout_factor->ToString();
     ScopeGuard scope_guard(std::make_shared<Scope>("Gradients/" + primal()->scope()->name()));
     auto add = prim::GetPythonOps("hyper_add");
-    dout_ = caller_->NewCNode({NewValueNode(add), dout_, dout_factor});
+    dout_ = caller_->NewCNodeInOrder({NewValueNode(add), dout_, dout_factor});
     return;
   }
   dout_ = dout_factor;
@@ -83,8 +84,9 @@ void Adjoint::CallDoutHole() {
       MS_LOG(DEBUG) << "Update dout user " << user.first->ToString() << " " << user.second << " input with dout "
                     << dout_->ToString();
       if (user.first->input(user.second) != dout_hole_) {
-        MS_LOG(INTERNAL_EXCEPTION) << "Update dout user " << user.first->ToString() << " " << user.second
-                                   << " input with dout " << dout_->ToString() << ", user relation is set wrongly";
+        MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, user.first)
+          << "Update dout user " << user.first->ToString() << " " << user.second << " input with dout "
+          << dout_->ToString() << ", user relation is set wrongly";
       }
       user.first->set_input(user.second, dout_);
     }

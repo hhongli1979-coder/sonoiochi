@@ -16,7 +16,7 @@ import pytest
 import numpy as np
 from mindspore import context
 from mindspore import Tensor
-from mindspore.ops.extend import max as max_
+from mindspore.ops.function.array_func import max_ext as max_
 
 from tests.st.ops.test_ops_min import (min_max_case, min_max_case_all_dyn, min_max_case_vmap)
 from tests.st.utils.test_utils import compare
@@ -27,7 +27,8 @@ def np_max(input_x):
     return np.max(input_x)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'],      level_mark='level0', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0',
+          card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 @pytest.mark.parametrize('data_dtype', [np.float32])
 def test_max(mode, data_dtype):

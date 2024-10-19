@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2020-2023 Huawei Technologies Co., Ltd
+ * Copyright 2020-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,8 +23,8 @@
 #include <string>
 #include <utility>
 #include "ir/anf.h"
-#include "mindspore/core/ops/sequence_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "pybind_api/ir/primitive_py.h"
 #include "ir/meta_func_graph.h"
 #include "ir/func_graph_cloner.h"
@@ -78,13 +78,16 @@ FuncGraphPtr GetBprop(const PrimitivePtr &prim, const pipeline::ResourceBasePtr 
       fn = GetBpropFunction(prim_name);
     }
   } else {
-    MS_LOG(INTERNAL_EXCEPTION) << "Unexpected prim: " << prim->ToString();
+    MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, cnode) << "Unexpected prim: " << prim->ToString();
   }
   if (!fn || py::isinstance<py::none>(fn)) {
     MS_LOG(DEBUG) << "Fail to find bprop function for " << prim_name << ". fn: " << py::str(fn);
     return nullptr;
   }
-  func_graph = parse::ParsePythonCode(fn);
+  {
+    MS_LOG_TRY_CATCH_SCOPE;
+    func_graph = parse::ParsePythonCode(fn);
+  }
   if (func_graph == nullptr) {
     MS_LOG(ERROR) << "Fail to parse bprop function for " << prim_name << ".";
     return nullptr;
@@ -128,7 +131,7 @@ FuncGraphPtr KPrim::GetFprop(const PrimitivePtr &prim) const {
   return BasicClone(func_graph);
 }
 
-MetaFuncGraphPtr KPrim::KMetaFuncGraph(const PrimitivePtr &prim) {
+MetaFuncGraphPtr KPrim::KMetaFuncGraph(const PrimitivePtr &prim, const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(prim);
 
   auto iter = bprop_registry_meta_.find(prim);
@@ -160,7 +163,7 @@ MetaFuncGraphPtr KPrim::KMetaFuncGraph(const PrimitivePtr &prim) {
     return meta;
   }
 
-  MS_LOG(EXCEPTION) << "Fail to find bprop function for " << prim->name() << ".";
+  MS_LOG_WITH_NODE(EXCEPTION, node) << "Fail to find bprop function for " << prim->name() << ".";
 }
 
 static void AddMonad(const FuncGraphPtr &bprop_fg, const CNodePtr &output, const AnfNodePtr &monad) {
@@ -180,14 +183,6 @@ static void AppendMonadOutput(const FuncGraphPtr &bprop_fg, const AnfNodePtr &mo
   const auto &output = bprop_fg->output();
   MS_EXCEPTION_IF_NULL(output);
   auto output_cnode = output->cast<CNodePtr>();
-  if (output_cnode != nullptr) {
-    // If output_cnode has the form like (make_tuple, x, y).
-    while (output_cnode->IsApply(prim::kPrimDepend)) {
-      const auto &real_input = output_cnode->input(kRealInputIndexInDepend);
-      MS_EXCEPTION_IF_NULL(real_input);
-      output_cnode = real_input->cast<CNodePtr>();
-    }
-  }
   constexpr char u_monad_in_output[] = "u_monad_in_output";
   constexpr char io_monad_in_output[] = "io_monad_in_output";
   if (output_cnode != nullptr) {
@@ -260,7 +255,7 @@ void SetDumpFlag(const PrimitivePtr &prim, const FuncGraphPtr &bprop_fg) {
 FuncGraphPtr KPrim::KPrimitive(const CNodePtr &cnode, const ValueNodePtr &value_node,
                                const pipeline::ResourceBasePtr &resources) {
   if (!IsValueNode<Primitive>(value_node)) {
-    MS_LOG(INTERNAL_EXCEPTION) << "Primitive node is not valid.";
+    MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, cnode) << "Primitive node is not valid.";
   }
 
   auto prim = GetValueNode<PrimitivePtr>(value_node);
@@ -277,7 +272,7 @@ FuncGraphPtr KPrim::KPrimitive(const CNodePtr &cnode, const ValueNodePtr &value_
   FuncGraphPtr bprop_fg = nullptr;
   if (IsPrimitiveEquals(prim, prim::kPrimHookBackward) || IsPrimitiveEquals(prim, prim::kPrimCellBackwardHook)) {
     if (MsContext::GetInstance()->get_param<int>(MsCtxParam::MS_CTX_EXECUTION_MODE) == kGraphMode) {
-      MS_LOG(EXCEPTION)
+      MS_LOG_WITH_NODE(EXCEPTION, cnode)
         << "The Hook operation is not supported in graph mode, which is only supported in pynative mode.\n"
         << trace::GetDebugInfoStr(cnode->debug_info());
     }
@@ -301,9 +296,9 @@ FuncGraphPtr KPrim::KPrimitive(const CNodePtr &cnode, const ValueNodePtr &value_
   }
   auto expanded_fg = BpropToK(prim, bprop_fg, nullptr, cnode, primal_attrs, primal_debug_infos);
   if (expanded_fg == nullptr) {
-    MS_LOG(INTERNAL_EXCEPTION) << "Failed convert " << prim->name()
-                               << " prim bprop function to J expanded func graph. NodeInfo: "
-                               << trace::GetDebugInfoStr(bprop_fg->debug_info());
+    MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, cnode)
+      << "Failed convert " << prim->name()
+      << " prim bprop function to J expanded func graph. NodeInfo: " << trace::GetDebugInfoStr(bprop_fg->debug_info());
   }
   if (lift_fv_before_grad && IsPrimitiveEquals(prim, prim::kPrimSwitch)) {
     // Inline fprop_switch before renormalize;
@@ -348,7 +343,7 @@ AnfNodePtr KPrim::BuildOutput(const FuncGraphPtr &bprop_fg, const FuncGraphPtr &
       } else if (HasAbstractIOMonad(primal_node)) {
         extra_node = NewValueNode(kIOMonad);
       } else {
-        MS_EXCEPTION(TypeError)
+        MS_EXCEPTION_WITH_NODE(TypeError, bprop_fg->return_node())
           << "The params of function 'bprop' of Primitive or Cell requires the forward inputs as well "
              "as the 'out' and 'dout'.\n"
           << trace::GetDebugInfoStr(bprop_fg->debug_info());
@@ -425,7 +420,7 @@ static void TransformNormalArgs(const FuncGraphManagerPtr &mng, const FuncGraphP
     auto p = bprop_fg->parameters()[i];
     MS_EXCEPTION_IF_NULL(p);
 
-    TraceGuard trace_guard(std::make_shared<TraceGradFprop>(p->debug_info()));
+    TraceGuard trace_guard(MakeTraceInfo<TraceGradFprop>(p->debug_info()));
     auto transf_p = outer->add_parameter();
 
     (void)mng->Replace(p, transf_p);
@@ -465,7 +460,7 @@ void KPrim::TransformArgsForFuncGraph(const FuncGraphManagerPtr &mng, const Func
     if (lifted == nullptr || !*lifted) {
       break;
     }
-    TraceGuard trace_guard(std::make_shared<TraceGradFprop>(primal_parameter->debug_info()));
+    TraceGuard trace_guard(MakeTraceInfo<TraceGradFprop>(primal_parameter->debug_info()));
     auto transf_p = outer->add_parameter();
     transf_args->push_back(transf_p);
     ++bprop_fg_param_size;
@@ -484,7 +479,7 @@ void KPrim::TransformArgsForFuncGraph(const FuncGraphManagerPtr &mng, const Func
                     << ", has extra monad parameter: " << p->DebugString()
                     << ", abstract: " << p->abstract()->ToString();
 
-      TraceGuard trace_guard(std::make_shared<TraceGradFprop>(p->debug_info()));
+      TraceGuard trace_guard(MakeTraceInfo<TraceGradFprop>(p->debug_info()));
       auto transf_p = outer->add_parameter();
       // See also Notes on extra_node of BuildOutput.
       // Notes: No need to replace p with transf_p as the only use of p is here.
@@ -497,15 +492,14 @@ void KPrim::TransformArgsForFuncGraph(const FuncGraphManagerPtr &mng, const Func
     }
   }
   if (transf_args->size() != current_primal_fg_params.size()) {
-    MS_EXCEPTION(TypeError) << "Function " << current_primal_fg->ToString()
-                            << ", The number of parameter of this primal function is "
-                            << current_primal_fg_params.size() << ", but the number of parameters of bprop is "
-                            << bprop_fg_param_size;
+    MS_EXCEPTION_WITH_NODE(TypeError, bprop_fg->return_node())
+      << "Function " << current_primal_fg->ToString() << ", The number of parameter of this primal function is "
+      << current_primal_fg_params.size() << ", but the number of parameters of bprop is " << bprop_fg_param_size;
   }
 }
 
 void KPrim::CheckBprop(const FuncGraphPtr &bprop_fg, const string &prim_to_check) const {
-  TraceGuard guard(std::make_shared<TraceCopy>(bprop_fg->return_node()->debug_info()));
+  TraceGuard guard(MakeTraceInfo<TraceCopy>(bprop_fg->return_node()->debug_info()));
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   bool check_bprop_flag = context->get_param<bool>(MS_CTX_CHECK_BPROP_FLAG);
@@ -543,9 +537,9 @@ FuncGraphPtr KPrim::KUserDefinedCellBprop(const FuncGraphPtr &bprop_fg, const Fu
   auto primal_fg = bprop_fg->transforms().find("primal")->second.func_graph();
   auto expanded_fg = BpropToK(primal_fg, bprop_fg, current_primal_fg, nullptr, {}, {});
   if (expanded_fg == nullptr) {
-    MS_LOG(INTERNAL_EXCEPTION) << "Failed convert " << primal_fg->ToString()
-                               << " Cell bprop function to K expanded func graph. NodeInfo: "
-                               << trace::GetDebugInfoStr(primal_fg->debug_info());
+    MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, bprop_fg->return_node())
+      << "Failed convert " << primal_fg->ToString()
+      << " Cell bprop function to K expanded func graph. NodeInfo: " << trace::GetDebugInfoStr(primal_fg->debug_info());
   }
   return expanded_fg;
 }
@@ -560,7 +554,7 @@ FuncGraphPtr KPrim::BpropCut(const ValueNodePtr &value_node, const pipeline::Res
     return IsPrimitiveCNode(user.first, prim);
   });
   if (cnode == users.end()) {
-    MS_LOG(INTERNAL_EXCEPTION) << "Fail to find cnode.";
+    MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, value_node) << "Fail to find cnode.";
   }
   auto cnode_first = cnode->first->cast_ptr<CNode>();
   MS_EXCEPTION_IF_NULL(cnode_first);
@@ -574,8 +568,7 @@ FuncGraphPtr KPrim::BpropCut(const ValueNodePtr &value_node, const pipeline::Res
   bprop_cut->CopyHookFunction(prim_py);
 
   auto cell_id = GetValue<std::string>(prim->GetAttr("cell_id"));
-  if (cell_id != "") {
-    (void)bprop_cut->AddAttr("cell_hook", MakeValue(true));
+  if (!cell_id.empty()) {
     (void)bprop_cut->AddAttr("cell_id", MakeValue(cell_id));
   }
 
@@ -603,7 +596,7 @@ FuncGraphPtr KPrim::FakeBprop(const ValueNodePtr &value_node, const pipeline::Re
     return IsPrimitiveCNode(user.first, prim);
   });
   if (cnode == users.end()) {
-    MS_LOG(INTERNAL_EXCEPTION) << "Fail to find user for " << prim->ToString();
+    MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, value_node) << "Fail to find user for " << prim->ToString();
   }
   auto cnode_first = cnode->first->cast_ptr<CNode>();
   MS_EXCEPTION_IF_NULL(cnode_first);
@@ -618,8 +611,9 @@ FuncGraphPtr KPrim::FakeBprop(const ValueNodePtr &value_node, const pipeline::Re
     monad_params_size++;
   }
   if (inputs_num < monad_params_size) {
-    MS_LOG(INTERNAL_EXCEPTION) << "Arguments number should be greater than or equal to " << monad_params_size
-                               << ", but the CNode is: " << cnode->first->DebugString();
+    MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, cnode->first)
+      << "Arguments number should be greater than or equal to " << monad_params_size
+      << ", but the CNode is: " << cnode->first->DebugString();
   }
   inputs_num -= monad_params_size;
 
@@ -662,7 +656,7 @@ FuncGraphPtr KPrim::GetCustomVjpBprop(const FuncGraphPtr &bprop_fg) const {
   MS_EXCEPTION_IF_NULL(bprop_fg_output);
   // Check the definition of the bprop function
   if (IsValueNode<None>(bprop_fg_output->input(1))) {
-    MS_EXCEPTION(TypeError)
+    MS_EXCEPTION_WITH_NODE(TypeError, bprop_fg_output)
       << "The bprop function of @custom_vjp is undefined. Please use 'defbwd(bprop)' to define the 'bprop' function.";
   }
 
@@ -671,7 +665,8 @@ FuncGraphPtr KPrim::GetCustomVjpBprop(const FuncGraphPtr &bprop_fg) const {
     custom_vjp_bprop_fg->set_transforms(bprop_fg->transforms());
     return custom_vjp_bprop_fg;
   } else {
-    MS_EXCEPTION(TypeError) << "The 'bprop' function defined by @custom_vjp defbwd(bprop) is illegal.";
+    MS_EXCEPTION_WITH_NODE(TypeError, bprop_fg_output)
+      << "The 'bprop' function defined by @custom_vjp defbwd(bprop) is illegal.";
   }
 }
 }  // namespace ad

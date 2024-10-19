@@ -9,14 +9,14 @@ mindspore.Profiler
         - **output_path** (str, 可选) - 表示输出数据的路径。默认值： ``"./data"`` 。
         - **profiler_level** (ProfilerLevel, 可选) -（仅限Ascend）表示采集性能数据级别。默认值：``None`` 。
 
-          - Profiler.Level0: 最精简的采集性能数据级别，采集计算类算子的耗时数据和通信类大算子的基础数据。
-          - Profiler.Level1: 在Level0的基础上额外采集CANN层中AscendCL数据、AICORE性能数据以及通信类小算子数据。
-          - Profiler.Level2: 在Level1的基础上额外采集CANN层中GE和Runtime数据。
+          - ProfilerLevel.Level0: 最精简的采集性能数据级别，采集计算类算子的耗时数据和通信类大算子的基础数据。
+          - ProfilerLevel.Level1: 在Level0的基础上额外采集CANN层中AscendCL数据、AICORE性能数据以及通信类小算子数据。
+          - ProfilerLevel.Level2: 在Level1的基础上额外采集CANN层中GE和Runtime数据。
 
         - **op_time** (bool, 可选) -（Ascend/GPU）表示是否收集算子性能数据，默认值： ``True`` 。
         - **profile_communication** (bool, 可选) -（仅限Ascend）表示是否在多设备训练中收集通信性能数据。当值为 ``True`` 时，收集这些数据。在单卡训练中，该参数的设置无效。使用此参数时， `op_time` 必须设置成 ``True`` 。默认值： ``False`` 。
-        - **profile_memory** (bool, 可选) -（仅限Ascend）表示是否收集Tensor内存数据。当值为 ``True`` 时，收集这些数据。使用此参数时， `op_time` 必须设置成 ``True`` 。默认值： ``False`` 。
-        - **parallel_strategy** (bool, 可选) -（仅限Ascend）表示是否收集并行策略性能数据， 默认值： ``True`` 。
+        - **profile_memory** (bool, 可选) -（仅限Ascend）表示是否收集Tensor内存数据。当值为 ``True`` 时，收集这些数据。使用此参数时， `op_time` 必须设置成 ``True``。在图编译等级为O2时收集算子内存数据，需要从第一个step开始采集。默认值： ``False`` 。
+        - **parallel_strategy** (bool, 可选) -（仅限Ascend）表示是否收集并行策略性能数据， 默认值： ``False`` 。
         - **start_profile** (bool, 可选) - 该参数控制是否在Profiler初始化的时候开启数据采集。默认值： ``True`` 。
         - **aicore_metrics** (int, 可选) -（仅限Ascend）收集的AICORE性能数据类型，使用此参数时， `op_time` 必须设置成 ``True`` ，且值必须包含在[-1, 0, 1, 2, 3, 4, 5, 6]，默认值： ``0`` ，每种类型包含的数据项如下：
 
@@ -27,7 +27,7 @@ mindspore.Profiler
           - 3: MemoryL0，包含l0a_read/write_bw、l0b_read/write_bw、l0c_read/write_bw等。
           - 4: ResourceConflictRatio，包含vec_bankgroup/bank/resc_cflt_ratio等。
           - 5: MemoryUB，包含ub\_read/write_bw_mte, ub\_read/write_bw_vector, ub\_/write_bw_scalar等。
-          - 6: L2Cache，包含write_cache_hit, write_cache_miss_allocate, r0_read_cache_hit, r1_read_cache_hit等。
+          - 6: L2Cache，包含write_cache_hit, write_cache_miss_allocate, r0_read_cache_hit, r1_read_cache_hit等。本功能仅支持Atlas A2 训练系列产品。
 
         - **l2_cache** (bool, 可选) -（仅限Ascend）是否收集l2缓存数据，当值为 ``True`` 时，收集这些数据。默认值： ``False`` 。
         - **hbm_ddr** (bool, 可选) -（仅限Ascend）是否收集HBM/DDR内存读写速率数据，当值为 ``True`` 时，收集这些数据。默认值： ``False`` 。
@@ -37,19 +37,36 @@ mindspore.Profiler
           - True: 同步方式，在把算子发送到GPU之前，在CPU端记录开始时间戳。然后在算子执行完毕返回到CPU端后，再记录结束时间戳。算子耗时为两个时间戳的差值。
           - False: 异步方式，算子耗时为从CPU发送到GPU的耗时。这种方式能减少因增加Profiler对整体训练时间的影响。
 
-        - **data_process** (bool, 可选) -（Ascend/GPU）表示是否收集数据准备性能数据，默认值： ``True`` 。
+        - **data_process** (bool, 可选) -（Ascend/GPU）表示是否收集数据准备性能数据，默认值： ``False`` 。
         - **timeline_limit** (int, 可选) -（Ascend/GPU）设置限制timeline文件存储上限大小（单位M），使用此参数时， `op_time` 必须设置成 ``True`` 。默认值： ``500`` 。
-        - **profile_framework** (str, 可选) -（Ascend/GPU）需要收集的host信息类别，可选参数为["all", "time", "memory", None]，如果设置值不为None，会在指定的profiler目录下生成子目录host_info，存放收集到的Host侧的内存和时间文件。默认值：``"all"``。
+        - **profile_framework** (str, 可选) -（Ascend/GPU）需要收集的host信息类别，可选参数为["all", "time", None]，如果设置值不为None，会在指定的profiler目录下生成子目录host_info，存放收集到的Host侧的内存和时间文件。使用此参数时，必须使能 `op_time` 参数。默认值：``"None"``。
 
-          - "all": 记录host侧时间戳和内存占用情况。
-          - "time": 只记录host侧时间戳。
-          - "memory": 只记录host侧内存占用情况。
+          - "all": 记录host侧时间戳。
+          - "time": 与"all"参数相同。
           - None: 不记录host信息。
-        - **host_stack** (bool, 可选) - （Ascend）表示是否收集框架host侧调用栈的数据，使用此参数时， `op_time` 必须设置成 ``True`` 。默认值： ``True`` 。
+        - **with_stack** (bool, 可选) - （Ascend）表示是否收集Python侧的调用栈的数据，此数据在timeline中采用火焰图的形式呈现，使用此参数时，必须使能 `op_time` 和  `profile_framework` 参数。默认值： ``False`` 。
         - **data_simplification** (bool, 可选) - （仅限Ascend）是否开启数据精简，开启后将在导出性能数据后删除FRAMEWORK目录数据以及其他多余数据，仅保留profiler的交付件以及PROF_XXX目录下的原始性能数据，以节省空间。默认值: ``True`` 。
-
+        - **analyse_only** (bool, 可选) - (Ascend/GPU) 表示是否只解析性能数据，不采集性能数据。该参数为实验性参数，用户不需要设置。默认值： ``False`` 。
+        - **rank_id** (int, 可选) - (Ascend/GPU) 设置解析时的rank id。该参数为实验性参数，用户不需要设置。默认值： ``0`` 。
+        - **env_enable** (bool, 可选) - (Ascend/GPU) 表示是否使能环境变量采集方式。该参数为实验性参数，用户不需要设置。默认值： ``False`` 。
     异常：
         - **RuntimeError** - 当CANN的版本与MindSpore版本不匹配时，生成的ascend_job_id目录结构MindSpore无法解析。
+
+    .. py:method:: add_metadata(key: str, value: str)
+
+        上报自定义metadata键值对数据。
+
+        参数：
+            - **key** (str) - metadata键值对的key。
+            - **value** (str) - metadata键值对的value。
+
+    .. py:method:: add_metadata_json(key: str, value: str)
+
+        上报自定义metadata键值对value为json字符串数据。
+
+        参数：
+            - **key** (str) - metadata键值对的key。
+            - **value** (str) - metadata键值对的value，格式为json字符串。
 
     .. py:method:: analyse(offline_path=None, pretty=False, step_list=None, mode="sync")
 
@@ -58,13 +75,13 @@ mindspore.Profiler
         参数：
             - **offline_path** (Union[str, None], 可选) - 需要使用离线模式进行分析的数据路径。离线模式用于非正常退出场景。对于在线模式，此参数应设置为 ``None`` 。默认值： ``None`` 。
             - **pretty** (bool, 可选) - 对json文件进行格式化处理。此参数默认值为 ``False``，即不进行格式化。
-            - **step_list** (list, 可选) - 只分析指定step的性能数据。此参数默认值为 ``None``，即进行全解析。
+            - **step_list** (list, 可选) - 只解析指定step的性能数据，指定的step必须是连续的整数。此参数默认值为 ``None``，即进行全解析。
             - **mode** (str, 可选) - 解析模式，同步解析或异步解析，可选参数为["sync", "async"], 默认值为 ``"sync"``。
 
               - "sync": 同步模式解析性能数据，会阻塞当前进程。
               - "async": 异步模式，另起一个子进程解析性能数据，不会阻塞当前进程。由于解析进程会额外占用CPU资源，请根据实际资源情况开启该模式。
 
-    .. py:method:: offline_analyse(path: str, pretty=False, step_list=None)
+    .. py:method:: offline_analyse(path: str, pretty=False, step_list=None, data_simplification=True)
         :classmethod:
 
         离线分析训练的性能数据，性能数据采集结束后调用。
@@ -72,7 +89,8 @@ mindspore.Profiler
         参数：
             - **path** (str) - 需要进行离线分析的profiling数据路径，指定到profiler上层目录。
             - **pretty** (bool, 可选) - 对json文件进行格式化处理。此参数默认值为 ``False``，即不进行格式化。
-            - **step_list** (list, 可选) - 只分析指定step的性能数据。此参数默认值为 ``None``，即进行全解析。
+            - **step_list** (list, 可选) - 只解析指定step的性能数据，指定的step必须是连续的整数。此参数默认值为 ``None``，即进行全解析。
+            - **data_simplification** (bool, 可选) - 数据精简开关功能。默认值为 ``True``，即开启数据精简。
 
     .. py:method:: op_analyse(op_name, device_id=None)
 

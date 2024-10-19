@@ -17,9 +17,9 @@
 #include "plugin/device/ascend/optimizer/ge/shape_unify_mindir.h"
 #include <memory>
 #include <vector>
-#include "mindspore/core/ops/array_ops.h"
-#include "mindspore/core/ops/arithmetic_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/arithmetic_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "include/common/utils/anfalgo.h"
 
 /* This pass changes the following pattern.
@@ -43,8 +43,11 @@ namespace mindspore {
 namespace opt {
 namespace {
 ValueNodePtr CreateScalarValue(const FuncGraphPtr &func_graph, int64_t value) {
+  MS_EXCEPTION_IF_NULL(func_graph);
   auto scalar_value = MakeValue(value);
   auto scalar_node = NewValueNode(scalar_value);
+  MS_EXCEPTION_IF_NULL(scalar_value);
+  MS_EXCEPTION_IF_NULL(scalar_node);
   scalar_node->set_abstract(scalar_value->ToAbstract());
   func_graph->AddValueNode(scalar_node);
   return scalar_node;
@@ -105,8 +108,13 @@ CNodePtr ShapeUnifyMindIR::CreateTensorToScalar(const FuncGraphPtr &func_graph, 
   MS_EXCEPTION_IF_NULL(tensor_to_scalar);
 
   // set abstract
+  MS_EXCEPTION_IF_NULL(anf_node);
+  MS_EXCEPTION_IF_NULL(anf_node->abstract());
   auto abstract_tensor = anf_node->abstract()->cast<abstract::AbstractTensorPtr>();
+  MS_EXCEPTION_IF_NULL(abstract_tensor);
+  MS_EXCEPTION_IF_NULL(abstract_tensor->element());
   auto type_ptr = abstract_tensor->element()->GetTypeTrack();
+  MS_EXCEPTION_IF_NULL(type_ptr);
   TypeId type_id = type_ptr->type_id();
   auto tmp_abstract = std::make_shared<abstract::AbstractScalar>(kValueAny, TypeIdToType(type_id));
   MS_EXCEPTION_IF_NULL(tmp_abstract);
@@ -162,7 +170,7 @@ CNodePtr ShapeUnifyMindIR::CreateStridedSlice(const FuncGraphPtr &func_graph, co
                            begin_mask, end_mask,   ellipsis_mask, new_axis_mask, shrink_axis_mask};
   CNodePtr strided_slice = func_graph->NewCNode(inputs);
   MS_EXCEPTION_IF_NULL(strided_slice);
-  strided_slice->set_fullname_with_scope(tuple_get_node->fullname_with_scope() + "_strided_slice");
+  strided_slice->set_scope(tuple_get_node->scope());
   auto primitive = GetCNodePrimitive(strided_slice);
   MS_EXCEPTION_IF_NULL(primitive);
 

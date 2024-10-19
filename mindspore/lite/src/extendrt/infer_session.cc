@@ -23,7 +23,7 @@
 #include "extendrt/delegate/plugin/ascend_ge_executor_plugin.h"
 #include "extendrt/delegate/plugin/ascend_native_executor_plugin.h"
 #include "extendrt/kernel/ascend/plugin/ascend_kernel_plugin.h"
-#include "plugin/device/cpu/kernel/nnacl/op_base.h"
+#include "nnacl/op_base.h"
 
 namespace mindspore {
 namespace {
@@ -144,7 +144,7 @@ SessionType InferSession::SelectSession(const std::shared_ptr<Context> &context,
 }
 
 Status InferSession::Finalize() {
-  MS_LOG(ERROR) << "Finalize is only implemented in single_op_session now.";
+  MS_LOG(INFO) << "Finalize is only implemented in single_op_session now.";
   return kLiteError;
 }
 

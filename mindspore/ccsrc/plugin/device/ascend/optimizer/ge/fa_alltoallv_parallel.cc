@@ -26,12 +26,12 @@
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/comm_manager.h"
 #include "include/backend/optimizer/helper.h"
-#include "ops/array_ops.h"
-#include "ops/other_ops.h"
-#include "ops/framework_ops.h"
-#include "mindspore/core/ops/nn_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/other_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
+#include "mindspore/ops/op_def/nn_ops.h"
 #include "include/backend/anf_runtime_algorithm.h"
-#include "mindspore/core/ops/ops_func_impl/flash_attention_score.h"
+#include "mindspore/ops/infer/ops_func_impl/flash_attention_score.h"
 
 namespace mindspore {
 namespace opt {
@@ -43,10 +43,10 @@ bool FindTargetNodes(const std::vector<CNodePtr> &origin_nodes_topological,
   bool found = false;
   for (size_t i = 0; i < origin_nodes_topological.size(); i++) {
     auto cnode = origin_nodes_topological[i];
-    if (IsPrimitiveCNode(cnode, prim::kPrimAllToAllv)) {
-      auto AllToAllv_prim = GetCNodePrimitive(cnode);
-      if (AllToAllv_prim->HasAttr("FLASH_INDEX")) {
-        auto flash_index = GetValue<std::string>(AllToAllv_prim->GetAttr("FLASH_INDEX"));
+    if (IsPrimitiveCNode(cnode, prim::kPrimAlltoAllVGE)) {
+      auto AlltoAllVGE_prim = GetCNodePrimitive(cnode);
+      if (AlltoAllVGE_prim->HasAttr("FLASH_INDEX")) {
+        auto flash_index = GetValue<std::string>(AlltoAllVGE_prim->GetAttr("FLASH_INDEX"));
         alltoallv_map->insert({flash_index, cnode});
       }
     }

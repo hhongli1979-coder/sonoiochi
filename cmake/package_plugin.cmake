@@ -8,7 +8,9 @@ file(MAKE_DIRECTORY ${CMAKE_SOURCE_DIR}/output)
 
 # cpack variables
 string(TOLOWER linux_${CMAKE_HOST_SYSTEM_PROCESSOR} PLATFORM_NAME)
-if(PYTHON_VERSION MATCHES "3.10")
+if(PYTHON_VERSION MATCHES "3.11")
+    set(CPACK_PACKAGE_FILE_NAME mindspore.py311)
+elseif(PYTHON_VERSION MATCHES "3.10")
     set(CPACK_PACKAGE_FILE_NAME mindspore.py310)
 elseif(PYTHON_VERSION MATCHES "3.9")
     set(CPACK_PACKAGE_FILE_NAME mindspore.py39)
@@ -17,7 +19,7 @@ elseif(PYTHON_VERSION MATCHES "3.8")
 elseif(PYTHON_VERSION MATCHES "3.7")
     set(CPACK_PACKAGE_FILE_NAME mindspore.py37)
 else()
-    message("Could not find Python versions 3.7 - 3.10")
+    message("Could not find Python versions 3.7 - 3.11")
     return()
 endif()
 
@@ -28,21 +30,6 @@ set(INSTALL_LIB_DIR ${CMAKE_INSTALL_LIBDIR} CACHE PATH "Installation directory f
 set(INSTALL_BASE_DIR ".")
 set(INSTALL_LIB_DIR "lib")
 set(INSTALL_PLUGIN_DIR "${INSTALL_LIB_DIR}/plugin")
-
-# set package files
-install(
-        TARGETS mindspore_shared_lib
-        DESTINATION ${INSTALL_LIB_DIR}
-        COMPONENT mindspore
-)
-
-if(ENABLE_D OR ENABLE_GPU)
-    install(
-            TARGETS api_lib
-            DESTINATION ${INSTALL_LIB_DIR}
-            COMPONENT mindspore
-    )
-endif()
 
 if(ENABLE_D)
     install(
@@ -59,12 +46,23 @@ if(ENABLE_D)
         )
         if(DEFINED ENV{MS_INTERNAL_KERNEL_HOME})
             install(
+                    TARGETS mindspore_internal_kernels LIBRARY
+                    DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
+                    COMPONENT mindspore
+                    NAMELINK_SKIP
+            )
+            install(
                     TARGETS lowlatency_collective
                     DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
                     COMPONENT mindspore
             )
         endif()
     endif()
+    install(
+        TARGETS ms_atb_boost
+        DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
+        COMPONENT mindspore
+    )
     install(
             TARGETS hccl_plugin
             DESTINATION ${INSTALL_PLUGIN_DIR}/ascend

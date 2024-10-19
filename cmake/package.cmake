@@ -50,30 +50,14 @@ install(
     COMPONENT mindspore
 )
 
-if(ENABLE_DEBUGGER)
-    install(
-        TARGETS _mindspore_offline_debug
-        DESTINATION ${INSTALL_BASE_DIR}
-        COMPONENT mindspore
-    )
-endif()
-
 install(
-    TARGETS mindspore_shared_lib
-    DESTINATION ${INSTALL_LIB_DIR}
+    TARGETS _data_dump
+    DESTINATION ${INSTALL_BASE_DIR}
     COMPONENT mindspore
 )
 
-if(ENABLE_D OR ENABLE_GPU)
-    install(
-            TARGETS api_lib
-            DESTINATION ${INSTALL_LIB_DIR}
-            COMPONENT mindspore
-    )
-endif()
-
 install(
-    TARGETS mindspore_core mindspore_common mindspore_backend mindspore_np_dtype
+    TARGETS mindspore_core mindspore_ops mindspore_common mindspore_backend mindspore_np_dtype
     DESTINATION ${INSTALL_LIB_DIR}
     COMPONENT mindspore
 )
@@ -221,6 +205,12 @@ if(ENABLE_D)
         )
         if(DEFINED ENV{MS_INTERNAL_KERNEL_HOME})
             install(
+                    TARGETS mindspore_internal_kernels LIBRARY
+                    DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
+                    COMPONENT mindspore
+                    NAMELINK_SKIP
+            )
+            install(
                     TARGETS lowlatency_collective
                     DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
                     COMPONENT mindspore
@@ -245,6 +235,11 @@ if(ENABLE_D OR ENABLE_ACL)
     endif()
     set(ASCEND_DRIVER_PATH ${ASCEND_PATH}/driver/lib64/common)
 
+    install(
+        TARGETS ms_atb_boost
+        DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
+        COMPONENT mindspore
+    )
     if(ENABLE_D)
         install(
           TARGETS hccl_plugin
@@ -326,6 +321,7 @@ install(
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/mint
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/multiprocessing
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/hal
+        ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/utils
     DESTINATION ${INSTALL_PY_DIR}
     COMPONENT mindspore
 )
@@ -386,18 +382,6 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/dataset)
     )
 endif()
 
-if(CMAKE_SYSTEM_NAME MATCHES "Windows")
-    message("offline debugger does not support windows system temporarily")
-else()
-    if(EXISTS ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/offline_debug)
-        install(
-            DIRECTORY ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/offline_debug
-            DESTINATION ${INSTALL_PY_DIR}
-            COMPONENT mindspore
-        )
-    endif()
-endif()
-
 ## Public header files
 install(
     DIRECTORY ${CMAKE_SOURCE_DIR}/include
@@ -421,9 +405,9 @@ install(
 
 install(
     FILES
-        ${CMAKE_SOURCE_DIR}/mindspore/core/mindapi/base/format.h
-        ${CMAKE_SOURCE_DIR}/mindspore/core/mindapi/base/type_id.h
-        ${CMAKE_SOURCE_DIR}/mindspore/core/mindapi/base/types.h
+        ${CMAKE_SOURCE_DIR}/mindspore/core/include/mindapi/base/format.h
+        ${CMAKE_SOURCE_DIR}/mindspore/core/include/mindapi/base/type_id.h
+        ${CMAKE_SOURCE_DIR}/mindspore/core/include/mindapi/base/types.h
     DESTINATION ${INSTALL_BASE_DIR}/include/mindapi/base
     COMPONENT mindspore)
 

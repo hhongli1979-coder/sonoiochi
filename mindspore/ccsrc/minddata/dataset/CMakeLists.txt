@@ -263,14 +263,10 @@ else()
 endif()
 
 if(MSLITE_ENABLE_CLOUD_MIND_DATA)
-    target_link_libraries(_c_dataengine PRIVATE mindspore_shared_lib mindspore::grpc++)
+    target_link_libraries(_c_dataengine PRIVATE mindspore::grpc++)
     target_link_libraries(_c_dataengine PUBLIC mindspore::protobuf)
 else()
     target_link_libraries(_c_dataengine PRIVATE mindspore_core)
-endif()
-
-if(NOT CMAKE_SYSTEM_NAME MATCHES "Linux")
-    target_link_libraries(_c_dataengine PRIVATE mindspore_shared_lib)
 endif()
 
 if(USE_GLOG)
@@ -300,4 +296,9 @@ if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
     include(${CMAKE_SOURCE_DIR}/cmake/change_rpath.cmake)
     set(LINK_SOS libtinyxml libicuuc libicudata libicui18n)
     changerpath($<TARGET_FILE:_c_dataengine> _c_dataengine "${LINK_SOS}")
+endif()
+
+# link librt.so for shm_open and shm_unlink
+if(CMAKE_SYSTEM_NAME MATCHES "Linux")
+    target_link_libraries(_c_dataengine PRIVATE rt)
 endif()

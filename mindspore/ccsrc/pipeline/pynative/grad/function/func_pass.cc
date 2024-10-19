@@ -19,9 +19,9 @@
 #include <vector>
 #include <functional>
 #include "pipeline/pynative/pynative_utils.h"
-#include "ops/sequence_ops.h"
-#include "ops/nn_ops.h"
-#include "ops/op_utils.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/nn_ops.h"
+#include "ops_utils/op_utils.h"
 #include "include/backend/optimizer/helper.h"
 
 namespace mindspore {
@@ -69,8 +69,7 @@ class SparseSoftmaxCrossEntropyWithLogitsUnifyMindIR {
     NodePtrList softmax_node_outputs;
     auto expand_dims_node = CreateMulInput(inputs, dout, &softmax_node_outputs);
 
-    NodePtr new_mul_node =
-      func_builder_->EmitOp(func_builder_->NewPrimitive(kMulOpName), {softmax_node_outputs[kIndex1], expand_dims_node});
+    NodePtr new_mul_node = func_builder_->Mul(softmax_node_outputs[kIndex1], expand_dims_node);
     // Reshape 1D result to multi-dim result.
     auto reshape_node = CreateReshape(new_mul_node, BaseShapeToShape(inputs[kIndex0]->GetShape()));
     return reshape_node;
@@ -81,16 +80,7 @@ class SparseSoftmaxCrossEntropyWithLogitsUnifyMindIR {
  private:
   NodePtr CreateReshape(const NodePtr &input_node, const ShapeVector &shape) {
     MS_EXCEPTION_IF_NULL(input_node);
-    std::vector<std::string> input_names = {"x", "shape"};
-    std::vector<std::string> output_names = {"output"};
-    auto prim = func_builder_->NewPrimitive(
-      kReshapeOpName, {{kAttrInputNames, MakeValue(input_names)}, {kAttrOutputNames, MakeValue(output_names)}});
-    constexpr auto kShapeFromTensor = "shape_from_tensor";
-    prim->set_attr(kShapeFromTensor, MakeValue(true));
-    auto shape_node = func_builder_->NewFuncNode(PyNativeAlgo::Common::CreateTensorByConstantValue(MakeValue(shape)),
-                                                 nullptr, InputType::kConstant);
-    shape_node->set_abstract(shape_node->Value()->ToAbstract());
-    return func_builder_->EmitOp(prim, {input_node, shape_node});
+    return func_builder_->Reshape(input_node, func_builder_->Value<ShapeVector>(shape));
   }
 
   void GetDepthAndBatchSizeFromSparseSoftmaxNode(const NodePtrList &inputs) {
@@ -294,7 +284,7 @@ NodePtr FuncPassForward::BatchNormGradToBNInferGrad(const NodePtrList &inputs, b
     return func_builder_->Emit(kBatchNormGradOpName, inputs);
   }
   constexpr size_t kIdxIsTraining = 6;
-  auto is_training_opt = mindspore::ops::GetScalarValue<bool>(inputs[kIdxIsTraining]->Value());
+  auto is_training_opt = mindspore::GetScalarValue<bool>(inputs[kIdxIsTraining]->Value());
   if (!is_training_opt.has_value()) {
     MS_LOG(DEBUG) << "Can not find Attr 'is_training' in training input";
     return func_builder_->Emit(kBatchNormGradOpName, inputs);
@@ -311,14 +301,14 @@ NodePtr FuncPassForward::BatchNormGradToBNInferGrad(const NodePtrList &inputs, b
   constexpr size_t kIdxEpsilon = 7;
   NodePtrList new_inputs{inputs[kIdxGrads], inputs[kIdxScale], inputs[kIdxVariance], inputs[kIdxEpsilon]};
 
-  auto epsilon_opt = mindspore::ops::GetScalarValue<pyfloat>(inputs[kIdxEpsilon]->Value());
+  auto epsilon_opt = mindspore::GetScalarValue<pyfloat>(inputs[kIdxEpsilon]->Value());
   float epsilon{1e-5};
   if (epsilon_opt.has_value()) {
     epsilon = epsilon_opt.has_value() ? epsilon_opt.value() : 1e-5;
   } else {
     MS_LOG(ERROR) << "For BNInferGrad pass, failed to get attr epsilon, use default epsilon: 1e-5.";
   }
-  bn_infer_grad_prim->set_attr(kAttrIsTraining, MakeValue(epsilon));
+  bn_infer_grad_prim->set_attr(kAttrEpsilon, MakeValue(epsilon));
   bn_infer_grad_prim->set_attr(kAttrIsTraining, MakeValue(is_training_opt.value()));
   auto dx = func_builder_->EmitOp(bn_infer_grad_prim, new_inputs);
   return func_builder_->MakeTuple(

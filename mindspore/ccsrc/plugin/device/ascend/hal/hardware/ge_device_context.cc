@@ -35,7 +35,7 @@
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "include/common/utils/compile_cache_context.h"
-#include "mindspore/core/utils/file_utils.h"
+#include "utils/file_utils.h"
 #include "plugin/device/ascend/hal/device/dump/ascend_dump.h"
 #include "plugin/device/ascend/optimizer/ge_backend_optimization.h"
 #include "transform/symbol/acl_base_symbol.h"
@@ -52,18 +52,57 @@ constexpr char kGeDumpMode[3][7] = {"all", "input", "output"};
 constexpr auto kSaturationMode = "Saturation";
 constexpr auto kINFNANMode = "INFNAN";
 
-bool IsDynamicShapeFuncGraph(const FuncGraphPtr &func_graph) {
+bool IsNeedHybridMode(const FuncGraphPtr &func_graph) {
+  // cell reuse + pipeline parallel
+  // only O2
   if (func_graph == nullptr) {
     return false;
   }
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
   auto nodes = TopoSort(func_graph->get_return(), SuccDeeperSimple);
-  return std::any_of(nodes.begin(), nodes.end(), [](const AnfNodePtr &node) {
-    if (node == nullptr || common::AnfAlgo::IsCallNode(node)) {
+  bool has_cell_reuse = std::any_of(nodes.begin(), nodes.end(), [](const AnfNodePtr &node) {
+    if (node == nullptr || !node->isa<CNode>()) {
       return false;
     }
-    return common::AnfAlgo::IsDynamicShape(node) || common::AnfAlgo::IsDynamicSequence(node) ||
-           common::AnfAlgo::IsNodeMutableScalar(node);
+    auto cnode = node->cast<CNodePtr>();
+    const auto &inputs = cnode->inputs();
+
+    // for func graph
+    AnfNodePtr fn = inputs[0];
+    FuncGraphPtr child_graph = common::AnfAlgo::GetValueNodeFuncGraph(fn);
+    bool func_graph_has_cell_reuse = child_graph != nullptr && child_graph->has_flag(FUNC_GRAPH_FLAG_CELL_REUSE);
+
+    // for kernel graph
+    bool kernel_graph_has_cell_reuse = false;
+    if (IsPrimitiveCNode(cnode, prim::kPrimCall)) {
+      auto call_graph = cnode->input(kIndex1);
+      auto sub_kernel_graph = session::AnfRuntimeAlgorithm::GetValueNodeKernelGraph(call_graph);
+      kernel_graph_has_cell_reuse = sub_kernel_graph != nullptr && sub_kernel_graph->need_inline();
+    }
+    return func_graph_has_cell_reuse || kernel_graph_has_cell_reuse;
   });
+
+  auto parallel_context = parallel::ParallelContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(parallel_context);
+  auto stages = parallel_context->pipeline_stage_split_num();
+  auto grad_accu_step = parallel_context->grad_accumulation_step();
+  MS_LOG(INFO) << "graph: " << func_graph->ToString() << "stages: " << stages << ", grad_accu_step: " << grad_accu_step;
+  if (stages <= 1 && grad_accu_step <= 1) {
+    if (has_cell_reuse) {
+      // no pipeline + cell reuse + O2
+      context->SetCellReuseLevel(CellReuseLevel::kNoInline);
+    }
+    return false;
+  }
+  if (IsDisableGeKernel()) {
+    if (has_cell_reuse) {
+      // force subgraph sink
+      context->SetCellReuseLevel(CellReuseLevel::kNoInline);
+    }
+    return false;
+  }
+  return has_cell_reuse;
 }
 
 void SetAclOpDebugOption(const std::shared_ptr<MsContext> &ms_context) {
@@ -81,7 +120,7 @@ void SetAclOpDebugOption(const std::shared_ptr<MsContext> &ms_context) {
 bool GeDeviceContext::PartitionGraph(const FuncGraphPtr &func_graph) const {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  if (IsDynamicShapeFuncGraph(func_graph)) {
+  if (common::AnfAlgo::IsDynamicShapeFuncGraph(func_graph)) {
     // dynamic shape default kernel be kernel before ge support
     if (GetRunMode(func_graph) == RunMode::kKernelMode) {
       return true;
@@ -136,7 +175,7 @@ bool GeDeviceContext::PartitionGraph(const FuncGraphPtr &func_graph) const {
 RunMode GeDeviceContext::GetRunMode(const FuncGraphPtr &func_graph) const {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  if (IsDynamicShapeFuncGraph(func_graph)) {
+  if (common::AnfAlgo::IsDynamicShapeFuncGraph(func_graph)) {
     if (context->get_param<std::string>(MS_CTX_JIT_LEVEL) == "O2" &&
         context->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode) {
       MS_LOG(INFO) << "set dynamic shape RunMode::kGraphMode";
@@ -153,11 +192,17 @@ RunMode GeDeviceContext::GetRunMode(const FuncGraphPtr &func_graph) const {
     return RunMode::kKernelMode;
   }
 
-  if (context->IsKByKExecutorMode()) {
-    MS_LOG(INFO) << "RunMode::kKernelMode";
+  if (context->IsKByKExecutorMode() && !context->get_param<bool>(MS_CTX_ENABLE_HYBRID_MODE)) {
+    MS_LOG(INFO) << "RunMode::kKernelMode, graph: " << func_graph->ToString();
     return RunMode::kKernelMode;
   } else {
-    MS_LOG(INFO) << "RunMode::kGraphMode";
+    if (IsNeedHybridMode(func_graph)) {
+      context->set_param(MS_CTX_ENABLE_HYBRID_MODE, true);
+      MS_LOG(INFO) << "RunMode::kHybridMode, graph: " << func_graph->ToString();
+      return RunMode::kHybridMode;
+    }
+    context->set_param(MS_CTX_ENABLE_HYBRID_MODE, false);
+    MS_LOG(INFO) << "RunMode::kGraphMode, graph: " << func_graph->ToString();
     return RunMode::kGraphMode;
   }
 }
@@ -169,14 +214,16 @@ void GeDeviceContext::Initialize() {
     return;
   }
 
-  MS_LOG(DEBUG) << "Start initialize...";
-
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
+  MS_LOG(INFO) << "Start initialize...";
+  if (UseSimulationApi()) {
+    transform::LoadSimulationApiSymbols();
+  }
 
   // set overflow mode
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
   const auto &soc_version = ms_context->ascend_soc_version();
-  if (soc_version == "ascend910b" || soc_version == "ascend910c") {
+  if (soc_version == "ascend910b" || soc_version == "ascend910_93") {
     bool is_sat = (common::GetEnv("MS_ASCEND_CHECK_OVERFLOW_MODE") == "SATURATION_MODE");
     auto mode = (is_sat) ? aclrtFloatOverflowMode::ACL_RT_OVERFLOW_MODE_SATURATION
                          : aclrtFloatOverflowMode::ACL_RT_OVERFLOW_MODE_INFNAN;
@@ -193,7 +240,9 @@ void GeDeviceContext::Initialize() {
 
   // set MS_CTX_ENABLE_GE_HETEROGENOUS true according to  heterogeneous mode
   ms_context->set_param<bool>(MS_CTX_ENABLE_GE_HETEROGENOUS, false);
-  InitGe(ms_context);
+  if (!UseSimulationApi()) {
+    InitGe(ms_context);
+  }
 
   MS_EXCEPTION_IF_NULL(GetKernelExecutor(false));
   GetKernelExecutor(false)->Initialize();
@@ -337,8 +386,10 @@ void GeDeviceContext::GetGeOptions(const std::shared_ptr<MsContext> &ms_context_
   MS_EXCEPTION_IF_NULL(ge_options);
 
   SetHcclOptions(ms_context_ptr, ge_options);
-  SetDumpOptions(ge_options);
-
+  auto enable_ge_dump = common::GetEnv("ENABLE_MS_GE_DUMP");
+  if (enable_ge_dump == "1") {
+    SetDumpOptions(ge_options);
+  }
   (*ge_options)["ge.exec.jobId"] = "0";
   MS_LOG(INFO) << "Set ge.exec.jobId to default value 0";
 
@@ -361,7 +412,7 @@ void GeDeviceContext::GetGeOptions(const std::shared_ptr<MsContext> &ms_context_
     MS_LOG(INFO) << "Use MS_COMPILER_OP_LEVEL, op debug level:" << op_debug_level;
   }
 
-  // Enable the global variable acc may cause accuracy problems in train+eval.
+  // Enable the global variable acc may cause accuracy problems in train+eval
   (*ge_options)["ge.exec.variable_acc"] = "0";
 
   // ge heterogeneous mode
@@ -373,6 +424,7 @@ void GeDeviceContext::GetGeOptions(const std::shared_ptr<MsContext> &ms_context_
   (*ge_options)["ge.exec.overflow"] = "1";
   // enable deterministic
   (*ge_options)[::ge::DETERMINISTIC] = ms_context_ptr->get_param<std::string>(MS_CTX_DETERMINISTIC) == "ON" ? "1" : "0";
+  MS_LOG(INFO) << "Set ge::DETERMINISTIC to " << (*ge_options)[::ge::DETERMINISTIC];
 
   SetPassthroughGeOptions(true, ge_options);
 }
@@ -382,7 +434,7 @@ void GeDeviceContext::SetDumpOptions(std::map<std::string, std::string> *ge_opti
   // set up dump options
   auto &dump_parser = DumpJsonParser::GetInstance();
   dump_parser.Parse();
-  if (dump_parser.async_dump_enabled() && !dump_parser.IsAclDump()) {
+  if (dump_parser.async_dump_enabled()) {
     (*ge_options)["ge.exec.enableDump"] = std::to_string(static_cast<int>(dump_parser.async_dump_enabled()));
     auto dump_path = FileUtils::CreateNotExistDirs(dump_parser.path());
     if (!dump_path.has_value()) {
@@ -568,12 +620,13 @@ MS_REGISTER_DEVICE(kAscendDevice, GeDeviceContext);
 namespace {
 void SetContextSocVersion(MsContext *ctx) {
   const std::map<std::string, std::string> kAscendSocVersions = {
-    {"Ascend910A", "ascend910"},    {"Ascend910B", "ascend910"},    {"Ascend910PremiumA", "ascend910"},
-    {"Ascend910ProA", "ascend910"}, {"Ascend910ProB", "ascend910"}, {"Ascend910B1", "ascend910b"},
-    {"Ascend910B2", "ascend910b"},  {"Ascend910B2C", "ascend910b"}, {"Ascend910B3", "ascend910b"},
-    {"Ascend910B4", "ascend910b"},  {"Ascend910C1", "ascend910c"},  {"Ascend910C2", "ascend910c"},
-    {"Ascend910C3", "ascend910c"},  {"Ascend910C4", "ascend910c"},  {"Ascend310P", "ascend310p"},
-    {"Ascend310P3", "ascend310p"},  {"Ascend310B4", "ascend310b"},  {"Ascend310B1", "ascend310b"}};
+    {"Ascend910A", "ascend910"},        {"Ascend910B", "ascend910"},        {"Ascend910PremiumA", "ascend910"},
+    {"Ascend910ProA", "ascend910"},     {"Ascend910ProB", "ascend910"},     {"Ascend910B1", "ascend910b"},
+    {"Ascend910B2", "ascend910b"},      {"Ascend910B2C", "ascend910b"},     {"Ascend910B3", "ascend910b"},
+    {"Ascend910B4", "ascend910b"},      {"Ascend910_9391", "ascend910_93"}, {"Ascend910_9392", "ascend910_93"},
+    {"Ascend910_9381", "ascend910_93"}, {"Ascend910_9382", "ascend910_93"}, {"Ascend910_9372", "ascend910_93"},
+    {"Ascend910_9361", "ascend910_93"}, {"Ascend310P", "ascend310p"},       {"Ascend310P3", "ascend310p"},
+    {"Ascend310B4", "ascend310b"},      {"Ascend310B1", "ascend310b"}};
   const char *soc_name_c = CALL_ASCEND_API(aclrtGetSocName);
   if (soc_name_c == nullptr) {
     MS_LOG(ERROR) << "Get soc name failed.";

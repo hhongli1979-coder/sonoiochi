@@ -17,6 +17,13 @@
     :exclude-members: infer_value, infer_shape, infer_dtype, target
     :members:
 
+{% elif fullname in ["mindspore.experimental.es.EsEmbeddingLookup","mindspore.experimental.es.ESEmbeddingSmallTableLookup"] %}
+{{ fullname | underline }}
+
+.. autoclass:: {{ name }}
+    :exclude-members: construct
+    :members:
+
 {% elif "mindspore.experimental.optim" in fullname and "lr_scheduler" not in fullname and objname[0].istitle() %}
 {{ fullname | underline }}
 
@@ -42,6 +49,7 @@
     mindspore.Tensor.addcdiv
     mindspore.Tensor.addcmul
     mindspore.Tensor.addmm
+    mindspore.Tensor.addmm_
     mindspore.Tensor.addmv
     mindspore.Tensor.addr
     mindspore.Tensor.adjoint
@@ -84,6 +92,7 @@
     mindspore.Tensor.bmm
     mindspore.Tensor.bool
     mindspore.Tensor.broadcast_to
+    mindspore.Tensor.byte
     mindspore.Tensor.cauchy
     mindspore.Tensor.ceil
     mindspore.Tensor.cholesky

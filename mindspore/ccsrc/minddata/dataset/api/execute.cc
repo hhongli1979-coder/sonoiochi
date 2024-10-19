@@ -20,6 +20,10 @@
 #include <fstream>
 #include <locale>
 #include <string>
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__) && !defined(ENABLE_ANDROID)
+#include <sys/sysinfo.h>
+#include <opencv2/core/utility.hpp>
+#endif
 
 #include "minddata/dataset/core/de_tensor.h"
 #include "minddata/dataset/core/tensor_row.h"
@@ -36,7 +40,7 @@
 #include "minddata/dataset/kernels/image/image_utils.h"
 #endif
 #ifndef BUILD_LITE
-#include "mindspore/core/utils/file_utils.h"
+#include "utils/file_utils.h"
 namespace platform = mindspore;
 #else
 #include "mindspore/lite/src/common/file_utils.h"
@@ -66,6 +70,17 @@ struct Execute::ExtraInfo {
 };
 
 Status Execute::InitResource(MapTargetDevice device_type, uint32_t device_id) {
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__) && !defined(ENABLE_ANDROID)
+  // set num threads of opencv for eager mode
+  int32_t thread_num = get_nprocs();
+  if (thread_num == 0) {
+    std::string err_msg = "Invalid thread number, got 0.";
+    RETURN_STATUS_UNEXPECTED(err_msg);
+  }
+  constexpr int32_t max_cv_threads_cnt = 8;
+  cv::setNumThreads(thread_num > max_cv_threads_cnt ? max_cv_threads_cnt : thread_num);
+#endif
+
   if (device_type == MapTargetDevice::kAscend310) {
     MS_LOG(INFO) << "InitResource for Ascend310";
 #if defined(WITH_BACKEND) || defined(ENABLE_ACL)
@@ -101,8 +116,9 @@ Status Execute::InitResource(MapTargetDevice device_type, uint32_t device_id) {
         std::string error = "Get Soc Version failed.";
         RETURN_STATUS_UNEXPECTED(error);
       }
-      if (soc_version.find("Ascend910B") == std::string::npos && soc_version.find("Ascend910C") == std::string::npos) {
-        std::string err_msg = "The SoC: " + soc_version + " is not Ascend910B / Ascend910C";
+      if (soc_version.find("Ascend910B") == std::string::npos &&
+          soc_version.find("Ascend910_93") == std::string::npos) {
+        std::string err_msg = "The SoC: " + soc_version + " is not Ascend910B / Ascend910_93";
         MS_LOG(ERROR) << err_msg;
         // reset the device_context_, because the Soc is not support yet
         device_context_ = nullptr;

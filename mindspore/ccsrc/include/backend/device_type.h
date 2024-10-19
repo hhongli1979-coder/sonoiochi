@@ -23,8 +23,14 @@
 
 namespace mindspore {
 namespace device {
-enum class RunMode { kUnknown, kKernelMode, kGraphMode };
+enum class RunMode { kUnknown, kKernelMode, kHybridMode, kGraphMode };
 enum class DeviceType { kUnknown = 0, kCPU = 1, kAscend = 2, kGPU = 3 };
+
+const std::map<RunMode, std::string> run_mode_to_name_map = {{RunMode::kUnknown, "Unknown"},
+                                                             {RunMode::kKernelMode, "KernelMode"},
+                                                             {RunMode::kHybridMode, "HybridMode"},
+                                                             {RunMode::kGraphMode, "GraphMode"}};
+
 const std::map<DeviceType, std::string> device_type_to_name_map = {{DeviceType::kUnknown, "Unknown"},
                                                                    {DeviceType::kAscend, "Ascend"},
                                                                    {DeviceType::kCPU, "CPU"},
@@ -35,7 +41,7 @@ const std::map<std::string, DeviceType> device_name_to_type_map = {{"Unknown", D
                                                                    {"CPU", DeviceType::kCPU},
                                                                    {"GPU", DeviceType::kGPU}};
 
-BACKEND_EXPORT std::string GetDeviceNameByType(const DeviceType &type);
+BACKEND_EXPORT const std::string &GetDeviceNameByType(const DeviceType &type);
 BACKEND_EXPORT DeviceType GetDeviceTypeByName(const std::string &name);
 }  // namespace device
 }  // namespace mindspore

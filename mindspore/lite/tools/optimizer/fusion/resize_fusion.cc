@@ -18,16 +18,16 @@
 #include <functional>
 #include <memory>
 #include <vector>
-#include "mindspore/core/ops/lite_ops.h"
-#include "mindspore/core/ops/array_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/ops/op_def/lite_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "tools/lite_exporter/fetch_content.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "tools/common/tensor_util.h"
 #include "securec/include/securec.h"
 #include "nnacl/op_base.h"
-#include "ops/op_utils.h"
-#include "ops/resize.h"
+#include "ops_utils/op_utils.h"
+#include "infer/resize.h"
 #include "mindapi/base/types.h"
 
 namespace mindspore::opt {
@@ -182,7 +182,7 @@ int ResizeFusion1::DoFuison(const FuncGraphPtr &func_graph, const AnfNodePtr &no
   }
   MS_CHECK_TRUE_RET(mul_factor_tensor->data_c() != nullptr, lite::RET_ERROR);
   float mul_factor_data2 = (reinterpret_cast<float *>(mul_factor_tensor->data_c()))[0];
-  if (mul_factor_data != mul_factor_data2) {
+  if (lite::FloatCompare(mul_factor_data, mul_factor_data2)) {
     MS_LOG(ERROR) << "two mul factor not equal";
     return lite::RET_ERROR;
   }

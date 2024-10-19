@@ -22,7 +22,7 @@
 #include <vector>
 
 #include "utils/ms_context.h"
-#include "ops/op_utils.h"
+#include "ops_utils/op_utils.h"
 #include "frontend/parallel/device_matrix.h"
 #include "frontend/parallel/dynamic_creator.h"
 #include "frontend/parallel/strategy.h"
@@ -31,6 +31,11 @@
 
 namespace mindspore {
 namespace parallel {
+
+constexpr size_t kBatchNormInputsNumTwo = 2;
+constexpr size_t kBatchNormInputsNumFour = 4;
+constexpr size_t kStrategySize = 5;
+
 Status BatchNormInfo::GetAttrs() {
   auto is_training_value = GetScalarValueFromInputsWithCheck<bool>(input_value_, name_, IS_TRAINING);
 
@@ -82,11 +87,11 @@ Status BatchNormInfo::GetAttrs() {
     return FAILED;
   }
 
-  if (inputs_shape_[0].size() != 2 && inputs_shape_[0].size() != 4) {
+  if (inputs_shape_[0].size() != kBatchNormInputsNumTwo && inputs_shape_[0].size() != kBatchNormInputsNumFour) {
     MS_LOG(ERROR) << name_ << ": The size of input[0]'s shape must be 2 or 4, but got " << inputs_shape_[0].size();
     return FAILED;
   }
-  input_is_4d_ = (inputs_shape_[0].size() == 4);
+  input_is_4d_ = (inputs_shape_[0].size() == kBatchNormInputsNumFour);
 
   MS_LOG(INFO) << name_ << ": The is_traing is " << is_training_ << ", epsilon is " << epsilon_ << ", momentum is "
                << momentum_ << ", data format is " << format_;
@@ -103,17 +108,16 @@ Status BatchNormInfo::CheckStrategy(const StrategyPtr &strategy) {
 
   std::vector<Dimensions> stra = strategy->GetInputDim();
 
-  if (stra.size() != 5) {
+  if (stra.size() != kStrategySize) {
     MS_LOG(ERROR) << name_ << ": The size of strategy must be 5, but got " << stra.size();
     return FAILED;
   }
-
-  if ((stra[0].size() != 4) && (stra[0].size() != 2)) {
+  if ((stra[0].size() != kBatchNormInputsNumFour) && (stra[0].size() != kBatchNormInputsNumTwo)) {
     MS_LOG(ERROR) << name_ << ": The size of strategy[0] must be 4 or 2, but got " << stra[0].size();
     return FAILED;
   }
 
-  for (size_t i = 1; i < 5; ++i) {
+  for (size_t i = 1; i < kStrategySize; ++i) {
     if (stra[i].empty()) {
       MS_LOG(ERROR) << name_ << ": The strategy can not be empty, the index is " << i;
       return FAILED;
@@ -341,7 +345,7 @@ Status BatchNormInfo::SetCostUnderStrategy(const StrategyPtr &strategy) { return
 
 std::vector<StrategyPtr> BatchNormInfo::GenerateOpStrategies(int64_t stage_id) {
   if (inputs_shape_.size() != BATCH_NORM_INPUTS_SIZE) {
-    MS_LOG(EXCEPTION) << name_ << ": The inputs shape is invalid: " << inputs_shape_.size();
+    MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << ": The inputs shape is invalid: " << inputs_shape_.size();
   }
   Shape input_split(inputs_shape_[0].size(), 1);
 
@@ -351,19 +355,20 @@ std::vector<StrategyPtr> BatchNormInfo::GenerateOpStrategies(int64_t stage_id) {
 
   std::vector<StrategyPtr> sp_vector;
   if (GenerateStrategiesForIndependentInputs(stage_id, tmp_inputs_shape, splittable_input, &sp_vector) != SUCCESS) {
-    MS_LOG(EXCEPTION) << name_ << ": Generate strategies failed";
+    MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << ": Generate strategies failed";
   }
 
   // the others strategies are follow to the first input's strategy
   for (auto &sp : sp_vector) {
     if ((sp == nullptr) || sp->GetInputDim().empty()) {
-      MS_LOG(EXCEPTION) << name_ << ": The strategy is null or empty";
+      MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << ": The strategy is null or empty";
     }
     Strategies tmp_strategy;
     Dimensions first_input_strategy = sp->GetInputDim()[0];
     if (first_input_strategy.size() < 2) {
-      MS_LOG(EXCEPTION) << name_ << ": The size of first input strategy can not smaller than 2, but got "
-                        << first_input_strategy.size();
+      MS_LOG_WITH_NODE(EXCEPTION, cnode_)
+        << name_ << ": The size of first input strategy can not smaller than 2, but got "
+        << first_input_strategy.size();
     }
     Dimensions other_input_strategy = {first_input_strategy[1]};  // the strategy for 'C'
     tmp_strategy.push_back(first_input_strategy);

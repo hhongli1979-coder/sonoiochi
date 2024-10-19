@@ -83,6 +83,8 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
             ${CMAKE_CURRENT_SOURCE_DIR}/mock/anf_ir_dump.cc
             ${CCSRC_DIR}/common/debug/common.cc
             ${CCSRC_DIR}/common/debug/env_config_parser.cc
+            ${CCSRC_DIR}/backend/common/mem_reuse/dynamic_mem_pool.cc
+            ${CCSRC_DIR}/backend/common/mem_reuse/abstract_dynamic_mem_pool.cc
             ${CCSRC_DIR}/backend/common/mem_reuse/mem_dynamic_allocator.cc
             ${CCSRC_DIR}/backend/common/mem_reuse/mem_tracker.cc
             ${CCSRC_DIR}/common/thread_pool.cc
@@ -105,7 +107,6 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
                 ${CCSRC_DIR}/utils/python_fallback_running.cc
                 ${CCSRC_DIR}/runtime/device/tensors_queue.cc
                 ${CCSRC_DIR}/runtime/device/tensor_array.cc
-                ${CCSRC_DIR}/runtime/graph_scheduler/actor/actor_common.cc
                 ${CCSRC_DIR}/runtime/hardware/device_context_manager.cc
                 ${CCSRC_DIR}/plugin/device/cpu/hal/device/cpu_tensor_array.cc
                 ${CCSRC_DIR}/plugin/device/cpu/hal/hardware/cpu_memory_pool.cc

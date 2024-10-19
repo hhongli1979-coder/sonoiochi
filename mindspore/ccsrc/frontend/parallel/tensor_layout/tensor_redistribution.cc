@@ -96,22 +96,28 @@ Status TensorRedistribution::MakeFromToLayout(const TensorLayout &from, const Te
   return FAILED;
 }
 
-Status TensorRedistribution::Init(const TensorLayout &from, const TensorLayout &to, const RankList &dev_list) {
+Status TensorRedistribution::Init(const TensorLayout &from, const TensorLayout &to, const RankList &dev_list,
+                                  bool is_multi_dynamic_axis_reshape) {
   if (MakeFromToLayout(from, to) != SUCCESS) {
     MS_LOG(ERROR) << "Make from_layout and to_layout failed.";
     return FAILED;
   }
   this->is_dynamic_shape_ = CheckDynamicShape(from, to);
-  if (this->is_dynamic_shape_) {
+  this->is_multi_dynamic_axis_reshape_ = is_multi_dynamic_axis_reshape;
+  this->from_origin_no_assembled_ = this->from_origin_;
+  this->to_origin_no_assembled_ = this->to_origin_;
+  if (!is_multi_dynamic_axis_reshape && this->is_dynamic_shape_) {
     // Dynamic info of func_graph should be considered.
     MS_LOG(INFO) << "LayoutTransfer inited with dynamic shape.";
-    this->from_origin_no_assembled_ = this->from_origin_;
-    this->to_origin_no_assembled_ = this->to_origin_;
+    TensorLayout new_from;
+    TensorLayout new_to;
     Status ret = this->AssembleStaticTensorShape(this->from_origin_no_assembled_, this->to_origin_no_assembled_,
-                                                 &this->from_origin_, &this->to_origin_);
+                                                 &new_from, &new_to);
     if (ret != Status::SUCCESS) {
       return ret;
     }
+    this->from_origin_ = new_from;
+    this->to_origin_ = new_to;
     this->is_assembled_static_shape_ = true;
   }
   const Shape from_origin_shape = from_origin_.tensor_shape().array();
@@ -142,8 +148,41 @@ Status TensorRedistribution::Init(const TensorLayout &from, const TensorLayout &
   return Status::SUCCESS;
 }
 
+void PastUniformFromShape(Shape *from_shape, ReplacementMemo *dynamic_axis_mapping, const Shape &to_shape,
+                          const Array &to_factors) {
+  Shape from_shape_divisor(*from_shape);
+  Shape to_shape_divisor(to_shape);
+  MS_LOG(DEBUG) << "from_shape: " << *from_shape << ", to_shape: " << to_shape;
+  for (int64_t &from_dim_val : from_shape_divisor) {
+    for (int64_t &to_dim_val : to_shape_divisor) {
+      if (from_dim_val == 1) {
+        break;
+      }
+      if (to_dim_val == -1) {
+        continue;
+      }
+      int64_t gcd_v = std::gcd(from_dim_val, to_dim_val);
+      from_dim_val /= gcd_v;
+      to_dim_val /= gcd_v;
+    }
+  }
+  int64_t to_left_size = GetTensorSize(to_shape_divisor);
+  MS_LOG(DEBUG) << "from_shape_divisor: " << from_shape_divisor << ", to_shape_divisor: " << to_shape_divisor
+                << ", to_left_size: " << to_left_size;
+  // if to_left_size is equal to 1,
+  // it means from_shape's size is enough to allocate to to_shape.
+  if (to_left_size == 1) {
+    return;
+  }
+  for (auto &iter : *dynamic_axis_mapping) {
+    (*from_shape)[iter.first] = from_shape->at(iter.first) * to_left_size;
+    iter.second = iter.second * to_left_size;
+  }
+}
+
 Status TensorRedistribution::CalculateFromTensorShape(Shape *from_shape, const Array &from_factors,
                                                       const Shape &to_shape, const Array &to_factors) {
+  MS_EXCEPTION_IF_NULL(from_shape);
   if (from_shape->size() != from_factors.GetDimSize() || to_shape.size() != to_factors.GetDimSize()) {
     MS_LOG(ERROR) << "Shape size is not equal to factor size.";
     return Status::FAILED;
@@ -154,19 +193,15 @@ Status TensorRedistribution::CalculateFromTensorShape(Shape *from_shape, const A
   if (to_layout_const_size > from_layout_const_size && to_layout_const_size % from_layout_const_size == 0) {
     to_layout_added_factor *= (to_layout_const_size / from_layout_const_size);
   }
-  MS_LOG(INFO) << "from_shape=" << (*from_shape) << ", from_factors=" << from_factors.array()
-               << ", to_shape=" << to_shape << ", to_factors=" << to_factors.array()
-               << ", to_layout_added_factor=" << to_layout_added_factor;
   if (from_layout_const_size > to_layout_const_size && from_layout_const_size % to_layout_const_size == 0) {
     int64_t merged_const_factor = from_layout_const_size / to_layout_const_size;
     // Existed dim in from_layout already satisfy to_layout_added_factor.
     if (to_layout_added_factor > merged_const_factor && to_layout_added_factor % merged_const_factor == 0) {
       to_layout_added_factor /= merged_const_factor;
     }
-    if (to_layout_added_factor == 1) {
-      to_layout_added_factor = -1;
-    }
+    to_layout_added_factor = to_layout_added_factor == 1 ? -1 : to_layout_added_factor;
   }
+
   bool strict_mode = UseStrictMode(*from_shape, to_shape);
   std::vector<int64_t> known_dims;
   (void)std::copy_if(from_shape->begin(), from_shape->end(), std::back_inserter(known_dims),
@@ -180,6 +215,11 @@ Status TensorRedistribution::CalculateFromTensorShape(Shape *from_shape, const A
   if (last_dyn_dim_iter != from_shape->rend()) {
     last_dyn_dim = from_shape->size() - (last_dyn_dim_iter - from_shape->rbegin()) - 1;
   }
+
+  MS_LOG(INFO) << "from_shape=" << (*from_shape) << ", from_factors=" << from_factors.array()
+               << ", to_shape=" << to_shape << ", to_factors=" << to_factors.array()
+               << ", to_layout_added_factor=" << to_layout_added_factor << ", known_dims=" << known_dims
+               << ", last_dyn_dim=" << last_dyn_dim;
   for (size_t i = 0; i < from_shape->size(); ++i) {
     if (from_shape->at(i) != -1) {
       continue;
@@ -188,14 +228,21 @@ Status TensorRedistribution::CalculateFromTensorShape(Shape *from_shape, const A
     if (prime_num == -1) {
       return Status::FAILED;
     }
-    (*from_shape)[i] = prime_num * from_factors.GetDimByIdx(i);
-    if (strict_mode && from_shape->at(i) < to_factors.GetDimByIdx(i) &&
-        from_factors.GetDimByIdx(i) < to_factors.GetDimByIdx(i)) {
-      int64_t common_factor = std::gcd(from_factors.GetDimByIdx(i), to_factors.GetDimByIdx(i));
+    int64_t shard_value = from_factors.GetDimByIdx(i);
+    (*from_shape)[i] = prime_num * shard_value;
+    if (to_layout_added_factor > 0) {
+      int64_t redundancy_factor = std::gcd(shard_value, to_layout_added_factor);
+      MS_LOG(DEBUG) << "redundancy_factor=" << redundancy_factor;
+      to_layout_added_factor /= redundancy_factor;
+    }
+    if (strict_mode && from_shape->at(i) < to_factors.GetDimByIdx(i) && shard_value < to_factors.GetDimByIdx(i)) {
+      int64_t common_factor = std::gcd(shard_value, to_factors.GetDimByIdx(i));
       int64_t left_factor = to_factors.GetDimByIdx(i) / common_factor;
       (*from_shape)[i] *= left_factor;
-      if (to_layout_added_factor >= left_factor && to_layout_added_factor % left_factor == 0) {
-        to_layout_added_factor /= left_factor;
+      if (to_layout_added_factor >= left_factor) {
+        int64_t redundancy_factor = std::gcd(left_factor, to_layout_added_factor);
+        MS_LOG(DEBUG) << "redundancy_factor=" << redundancy_factor;
+        to_layout_added_factor /= redundancy_factor;
       }
       if (to_layout_added_factor < left_factor) {
         to_layout_added_factor = -1;
@@ -204,15 +251,14 @@ Status TensorRedistribution::CalculateFromTensorShape(Shape *from_shape, const A
     if (strict_mode && from_shape->at(i) >= to_factors.GetDimByIdx(i) &&
         from_shape->at(i) % to_factors.GetDimByIdx(i) != 0) {
       (*from_shape)[i] *= to_factors.GetDimByIdx(i);
-      if (to_layout_added_factor >= to_factors.GetDimByIdx(i) &&
-          to_layout_added_factor % to_factors.GetDimByIdx(i) == 0) {
-        to_layout_added_factor /= to_factors.GetDimByIdx(i);
+      if (to_layout_added_factor >= to_factors.GetDimByIdx(i)) {
+        int64_t redundancy_factor = std::gcd(to_factors.GetDimByIdx(i), to_layout_added_factor);
+        MS_LOG(DEBUG) << "redundancy_factor=" << redundancy_factor;
+        to_layout_added_factor /= redundancy_factor;
       }
     }
     if (i == last_dyn_dim && to_layout_added_factor > 0) {
-      if (from_shape->at(i) % to_layout_added_factor != 0) {
-        (*from_shape)[i] *= to_layout_added_factor;
-      }
+      (*from_shape)[i] *= to_layout_added_factor;
       to_layout_added_factor = -1;
     }
     known_dims.emplace_back(from_shape->at(i));
@@ -222,6 +268,7 @@ Status TensorRedistribution::CalculateFromTensorShape(Shape *from_shape, const A
       return Status::FAILED;
     }
   }
+  PastUniformFromShape(from_shape, &this->from_dims_replace_memo_, to_shape, to_factors);
   return Status::SUCCESS;
 }
 
@@ -312,9 +359,31 @@ Status TensorRedistribution::CalculateToTensorShapeUsingEnumeration(const Shape 
   }
 }
 
+inline bool IsOverflowInt64(const Shape &shape) {
+  int64_t capacity = std::accumulate(shape.begin(), shape.end(), INT64_MAX, std::divides<int64_t>());
+  return capacity <= 0;
+}
+
 void CalculateToTensorShapeForOneDynamicAxis(const Shape &from_shape, const Shape &origin_to_shape, Shape *to_shape) {
   Shape from_shape_divisor(from_shape);
   size_t dynamic_axis = 0;
+  if (!IsOverflowInt64(from_shape)) {
+    int64_t left = GetTensorSize(from_shape);
+    MS_LOG(DEBUG) << "use naive for one dynamic axis. from_shape: " << from_shape
+                  << ", origin_to_shape: " << origin_to_shape << ", to_shape: " << (*to_shape) << ", left: " << left;
+    for (size_t i = 0; i < origin_to_shape.size(); ++i) {
+      int64_t dim_val = origin_to_shape[i];
+      (*to_shape)[i] = dim_val;
+      if (dim_val == -1) {
+        dynamic_axis = i;
+        continue;
+      }
+      left /= dim_val;
+    }
+    (*to_shape)[dynamic_axis] = left;
+    MS_LOG(INFO) << "to_shape=" << (*to_shape);
+    return;
+  }
   for (size_t i = 0; i < origin_to_shape.size(); ++i) {
     int64_t dim_val = origin_to_shape[i];
     (*to_shape)[i] = dim_val;
@@ -337,6 +406,7 @@ void CalculateToTensorShapeForOneDynamicAxis(const Shape &from_shape, const Shap
 
 Status TensorRedistribution::CalculateToTensorShape(const Shape &from_shape, const Shape &origin_to_shape,
                                                     const Array &to_in_factors, Shape *to_shape) {
+  MS_EXCEPTION_IF_NULL(to_shape);
   MS_LOG(INFO) << "from_shape=" << from_shape << ", origin_to_shape=" << origin_to_shape
                << ", to_in_factors=" << to_in_factors.array();
   // Use forward and backward matching first, if failed, turn to enumeration.
@@ -357,6 +427,8 @@ Status TensorRedistribution::CalculateToTensorShape(const Shape &from_shape, con
 
 Status TensorRedistribution::AssembleStaticTensorShape(const TensorLayout &from_in, const TensorLayout &to_in,
                                                        TensorLayout *new_from_layout, TensorLayout *new_to_layout) {
+  MS_EXCEPTION_IF_NULL(new_from_layout);
+  MS_EXCEPTION_IF_NULL(new_to_layout);
   Shape new_from_shape(from_in.tensor_shape().array());
   Shape original_to_shape = to_in.tensor_shape().array();
   Array from_in_factors;
@@ -464,179 +536,6 @@ std::pair<int64_t, AnfNodePtr> GetDimMapping(const AssembledDynamicDimsMapping &
   MS_LOG(EXCEPTION) << "Cannot find index " << index << " in AssembledDynamicDimsMapping.";
 }
 
-void TensorRedistribution::UnifyAssembledMappingWithSqueezedFromShape() {
-  AssembledDynamicDimsMapping new_mapping;
-  for (const auto &iter : this->dynamic_dim_mapping_) {
-    auto origin_tuple_get_item = iter.second.second;
-    auto origin_tuple_get_item_cnode = origin_tuple_get_item->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(origin_tuple_get_item_cnode);
-    auto func_graph = origin_tuple_get_item->func_graph();
-    MS_EXCEPTION_IF_NULL(func_graph);
-    auto prim_tuple_get_item = std::make_shared<Primitive>(TUPLE_GETITEM_OP);
-    int64_t index = SizeToLong(iter.second.first) + 1;
-    AnfNodePtrList inputs{NewValueNode(prim_tuple_get_item), origin_tuple_get_item_cnode->input(1),
-                          NewValueNode(MakeValue(index))};
-    auto tuple_get_item_cnode = func_graph->NewCNode(inputs);
-    tuple_get_item_cnode->set_fullname_with_scope(iter.second.second->fullname_with_scope());
-    prim_tuple_get_item->set_instance_name("tuple_getitem_for_value_" + std::to_string(iter.first));
-    if (iter.second.second->isa<CNode>()) {
-      auto raw_cnode = iter.second.second->cast<CNodePtr>();
-      if (IsValueNode<Primitive>(raw_cnode->input(0))) {
-        auto prim_node = raw_cnode->input(0)->cast<ValueNodePtr>();
-        auto prim = GetValueNode<PrimitivePtr>(prim_node);
-        prim_tuple_get_item->set_instance_name(prim->instance_name());
-      }
-    }
-    new_mapping.insert({iter.first, {iter.second.first, tuple_get_item_cnode}});
-    MS_LOG(WARNING) << "Adjust TupleGetItem for dim=" << iter.second.first << " to " << iter.second.first + 1
-                    << " to replace value=" << iter.first;
-  }
-  this->dynamic_dim_mapping_ = new_mapping;
-}
-
-void TensorRedistribution::UnifyAssembledMappingWithSameSize(const std::set<int64_t> &index_mapping) {
-  Shape from_shape = this->assembled_static_origin_from_.tensor_shape().array();
-  Shape origin_slice_shape = this->assembled_static_origin_from_.slice_shape().array();
-  AssembledDynamicDimsMapping new_mapping;
-  for (int64_t i = SizeToLong(from_shape.size()) - 1; i >= 0; --i) {
-    if (index_mapping.find(i) == index_mapping.end()) {
-      continue;
-    }
-    auto dyn_dim = GetDimMapping(this->dynamic_dim_mapping_, i);
-    int64_t real_dim_value = origin_slice_shape[i];
-    new_mapping.insert({real_dim_value, {i, dyn_dim.second}});
-    MS_LOG(INFO) << "insert at " << i << " with " << real_dim_value;
-  }
-  this->dynamic_dim_mapping_ = new_mapping;
-}
-
-void TensorRedistribution::UnifyAssembledMappingWithDiffSize(const std::set<int64_t> &index_mapping) {
-  auto func_graph = this->next_cnode_->func_graph();
-  MS_EXCEPTION_IF_NULL(func_graph);
-
-  Shape from_shape = this->assembled_static_origin_from_.tensor_shape().array();
-  Shape origin_slice_shape = this->assembled_static_origin_from_.slice_shape().array();
-  Shape unified_from_shape = this->layout_transfer_.from_in().tensor_shape().array();
-  Shape unified_slice_shape = this->layout_transfer_.from_in().slice_shape().array();
-
-  AssembledDynamicDimsMapping new_mapping;
-  // Assume length of unified_from_shape must be greater than from_shape.
-  int64_t unified_offset = SizeToLong(unified_from_shape.size()) - 1;
-  for (int64_t i = SizeToLong(from_shape.size()) - 1; i >= 0 && unified_offset >= 0; --i) {
-    int64_t real_dim_value = origin_slice_shape[i];
-    // It means it's a const dim.
-    if (index_mapping.find(i) == index_mapping.end()) {
-      MS_EXCEPTION_IF_CHECK_FAIL(real_dim_value >= unified_slice_shape[unified_offset] &&
-                                   real_dim_value % unified_slice_shape[unified_offset] == 0,
-                                 "Tensor layout tensor shape is illegal.");
-      int64_t left_size = real_dim_value / unified_slice_shape[unified_offset];
-      --unified_offset;
-      if (left_size == 1) {
-        continue;
-      }
-      while (left_size != 1 && unified_offset >= 0) {
-        MS_EXCEPTION_IF_CHECK_FAIL(left_size % unified_slice_shape[unified_offset] == 0,
-                                   "Tensor layout tensor shape is illegal, left_size is " + std::to_string(left_size) +
-                                     ", factor is " + std::to_string(unified_slice_shape[unified_offset]));
-        left_size = left_size / unified_slice_shape[unified_offset];
-        --unified_offset;
-      }
-      continue;
-    }
-    auto dyn_dim = GetDimMapping(this->dynamic_dim_mapping_, i);
-    // It means it's a dynamic dim.
-    if (from_shape[i] == unified_from_shape[unified_offset]) {
-      new_mapping.insert({real_dim_value, {unified_offset, dyn_dim.second}});
-      MS_LOG(INFO) << "insert at " << unified_offset << " with " << real_dim_value;
-      --unified_offset;
-    } else if (from_shape[i] > unified_slice_shape[unified_offset] &&
-               from_shape[i] % unified_slice_shape[unified_offset] == 0) {
-      // left_size must be greater than 1.
-      int64_t left_size = real_dim_value / unified_slice_shape[unified_offset];
-      MS_EXCEPTION_IF_CHECK_FAIL(left_size >= 1, "left_size must be greater than or equal to 1.");
-      int64_t divisor = real_dim_value / unified_slice_shape[unified_offset];
-      if (GetPrimeFactor(unified_slice_shape[unified_offset]) != -1) {
-        AnfNodePtr new_dim_node = CreateDiv(dyn_dim.second, divisor, func_graph, true, "assemble_dynamic_shape_op");
-        new_mapping.insert({unified_slice_shape[unified_offset], {unified_offset, new_dim_node}});
-        MS_LOG(INFO) << "insert at " << unified_offset << " with " << unified_slice_shape[unified_offset];
-      } else {
-        new_mapping.insert({unified_slice_shape[unified_offset], {unified_offset, dyn_dim.second}});
-        MS_LOG(INFO) << "insert at " << unified_offset << " with " << unified_slice_shape[unified_offset];
-      }
-      --unified_offset;
-      while (left_size != 1 && unified_offset >= 0) {
-        left_size = left_size / unified_slice_shape[unified_offset];
-        // If it's prime then add it to mapping.
-        if (GetPrimeFactor(unified_slice_shape[unified_offset]) != -1) {
-          new_mapping.insert({unified_slice_shape[unified_offset], {unified_offset, dyn_dim.second}});
-          MS_LOG(INFO) << "insert at " << unified_offset << " with " << unified_slice_shape[unified_offset];
-        } else {
-          MS_LOG(INFO) << "skip at " << unified_offset << " for " << unified_slice_shape[unified_offset]
-                       << ", because it's not a prime.";
-        }
-        --unified_offset;
-      }
-      if (left_size != 1 && unified_offset < 0) {
-        MS_LOG(EXCEPTION) << "Tensor shape cannot be unified.";
-      }
-    } else {
-      MS_LOG(EXCEPTION) << "Tensor shape cannot be unified.";
-    }
-  }
-  this->dynamic_dim_mapping_ = new_mapping;
-}
-
-void TensorRedistribution::UnifyAssembledMapping() {
-  // 12,10,2,2 -> 2,6,10,2,2, 12 and 10 are all dynamic.
-  //  4, 6,2,2 -> 2,2, 6,2,2, 4 is static and 6 is dynamic.
-  // After refactor, from_origin_ and layer_transfer_.from_in are both in static shape.
-  // 1. If origin_from_shape.size > before_unified_from_shape, it means the shape is squeezed.
-  //   Squeezed could be in head and also be in tail.
-  // 2. If before_unified_from_shape < unified_from_shape, it means the shape is expanded.
-  Shape origin_from_shape = this->from_origin_.tensor_shape().array();
-  Shape origin_from_slice_shape = this->from_origin_.slice_shape().array();
-  Shape before_unified_from_shape = this->assembled_static_origin_from_.tensor_shape().array();
-  Shape before_unified_from_slice_shape = this->assembled_static_origin_from_.slice_shape().array();
-  Shape unified_from_shape = this->layout_transfer_.from_in().tensor_shape().array();
-  Shape unified_from_slice_shape = this->layout_transfer_.from_in().slice_shape().array();
-
-  std::set<int64_t> index_mapping;
-  for (const auto &iter : this->dynamic_dim_mapping_) {
-    index_mapping.insert(iter.second.first);
-  }
-  MS_LOG(INFO) << "\norigin_from_shape=" << origin_from_shape << ", origin_from_slice_shape=" << origin_from_slice_shape
-               << ", \nbefore_unified_from_shape=" << before_unified_from_shape
-               << ", before_unified_from_slice_shape=" << before_unified_from_slice_shape
-               << ", \nunified_from_shape=" << unified_from_shape
-               << ", unified_from_slice_shape=" << unified_from_slice_shape;
-  if (before_unified_from_shape.size() == origin_from_shape.size() - 1 &&
-      (origin_from_shape.front() == 1 || origin_from_shape.back() == 1)) {
-    // It means unified_from_shape and before_unified_from_shape are squeezed,
-    // origin_from_shape has no squeezed info.
-    MS_LOG(WARNING) << "before_unified_from_shape == origin_from_shape - 1.";
-    this->UnifyAssembledMappingWithSqueezedFromShape();
-    return;
-  }
-  if (unified_from_shape.size() == origin_from_shape.size()) {
-    MS_LOG(WARNING) << "unified_from_shape == origin_from_shape.";
-    this->UnifyAssembledMappingWithSameSize(index_mapping);
-    return;
-  }
-  if (unified_from_shape.size() > before_unified_from_shape.size()) {
-    // In this branch, it means the unified_from_shape is expanded,
-    // or it's reshaped to another shape.
-    MS_LOG(WARNING) << "unified_from_shape > before_unified_from_shape.";
-    if (before_unified_from_shape.size() == origin_from_shape.size() - 1 &&
-        (origin_from_shape.front() == 1 || origin_from_shape.back() == 1)) {
-      // It means shape has been squeezed, so add one to index in mapping.
-      this->UnifyAssembledMappingWithSqueezedFromShape();
-    }
-    this->UnifyAssembledMappingWithDiffSize(index_mapping);
-    return;
-  }
-  MS_LOG(EXCEPTION) << "unified_from_shape.size() must be greater than before_unified_from_shape.size().";
-}
-
 void TensorRedistribution::CreateAssembledDynamicMapping(const CNodePtr &cur_cnode, const AnfNodePtr &pre_cnode,
                                                          const FuncGraphPtr &func_graph, int64_t redistribution_index) {
   MS_EXCEPTION_IF_NULL(func_graph);
@@ -656,9 +555,7 @@ void TensorRedistribution::CreateAssembledDynamicMapping(const CNodePtr &cur_cno
     } else {
       shape_root = shape_input;
     }
-  }
-  const std::set<std::string> multi_output_op = {ARGMAXWITHVALUE, LAYER_NORM};
-  if (pre_cnode->isa<CNode>() && IsSomePrimitiveList(pre_cnode->cast<CNodePtr>(), multi_output_op)) {
+  } else {
     shape_root = cur_cnode->input(redistribution_index);
     MS_LOG(INFO) << "Change shape_root to " << shape_root->fullname_with_scope();
   }
@@ -690,6 +587,7 @@ void TensorRedistribution::CreateAssembledDynamicMapping(const CNodePtr &cur_cno
 }
 
 void AppendOperatorVecStr(const OperatorVector &vec, std::string *res) {
+  MS_EXCEPTION_IF_NULL(res);
   for (size_t i = 0; i < vec.size(); ++i) {
     res->append(vec.at(i).first);
     if (i != vec.size() - 1) {
@@ -783,6 +681,9 @@ RedistributionOpListPtr TensorRedistribution::InferTensorRedistributionOperatorL
 
 void GetRedistributionOperators(const RedistributionOperatorInfer &operator_infer, OperatorVector *operator_vector,
                                 OutPutInfoVector *output_info_vector, OperatorList *operator_list) {
+  MS_EXCEPTION_IF_NULL(operator_vector);
+  MS_EXCEPTION_IF_NULL(output_info_vector);
+  MS_EXCEPTION_IF_NULL(operator_list);
   for (const auto &op : operator_infer.operator_vector()) {
     (void)operator_vector->emplace_back(op);
   }
@@ -954,6 +855,9 @@ Shape AlignToLayoutShape(const Shape &to_origin_shape, const Shape &to_layout_sh
 
 Status TensorRedistribution::OperatorListIsEmpty(ConstructOperator *constructor, OperatorVector *const operator_vector,
                                                  OutPutInfoVector *const output_info_vector) {
+  MS_EXCEPTION_IF_NULL(constructor);
+  MS_EXCEPTION_IF_NULL(operator_vector);
+  MS_EXCEPTION_IF_NULL(output_info_vector);
   if (from_origin_.base_slice_shape().array() != to_origin_.base_slice_shape().array() || keep_reshape_) {
     reshape_flag_ = true;
     constructor->UpdateTensorShape(from_origin_.base_slice_shape().array());

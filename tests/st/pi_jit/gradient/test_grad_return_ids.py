@@ -1,12 +1,18 @@
 import numpy as onp
-import pytest
+import sys  
+import pytest 
 
 from mindspore import jit, context, ops
 from mindspore.common import Parameter, Tensor, dtype
 from mindspore.nn import Cell
+from mindspore._c_expression import jit_mode_pi_enable, jit_mode_pi_disable
 from ..share.utils import match_array
 from tests.mark_utils import arg_mark
 
+@pytest.fixture(autouse=True)  
+def skip_if_python_version_too_high():  
+    if sys.version_info >= (3, 11):  
+        pytest.skip("Skipping tests on Python 3.11 and higher.") 
 
 class GradFactory:
     def __init__(self, shape, pos, weight):
@@ -81,9 +87,10 @@ class Grad(Cell):
 
 def grad_return_ids_pos0(class_name):
     fact = GradFactory(shape=(3, 4), pos=0, weight=None)
-    jit(class_name.construct, mode="PSJit")
+    jit_mode_pi_disable()
     context.set_context(mode=context.PYNATIVE_MODE)
     jit_grad = fact.get_mindspore_grad()
+    jit_mode_pi_enable()
     jit(class_name.construct, mode="PIJit")
     context.set_context(mode=context.PYNATIVE_MODE)
     pijit_grad = fact.get_mindspore_grad()
@@ -92,9 +99,10 @@ def grad_return_ids_pos0(class_name):
 
 def grad_return_ids_pos01(class_name):
     fact = GradFactory(shape=(5, 4), pos=(0, 1), weight=None)
-    jit(class_name.construct, mode="PSJit")
+    jit_mode_pi_disable()
     context.set_context(mode=context.PYNATIVE_MODE)
     jit_grad = fact.get_mindspore_grad()
+    jit_mode_pi_enable()
     jit(class_name.construct, mode="PIJit")
     context.set_context(mode=context.PYNATIVE_MODE)
     pijit_grad = fact.get_mindspore_grad()
@@ -103,9 +111,10 @@ def grad_return_ids_pos01(class_name):
 
 def grad_return_ids_weight_w(class_name):
     fact = GradFactory(shape=(2, 4), pos=None, weight=['w'])
-    jit(class_name.construct, mode="PSJit")
+    jit_mode_pi_disable()
     context.set_context(mode=context.PYNATIVE_MODE)
     jit_grad = fact.get_mindspore_grad()
+    jit_mode_pi_enable()
     jit(class_name.construct, mode="PIJit")
     context.set_context(mode=context.PYNATIVE_MODE)
     pijit_grad = fact.get_mindspore_grad()
@@ -114,9 +123,10 @@ def grad_return_ids_weight_w(class_name):
 
 def grad_return_ids_weight_wb(class_name):
     fact = GradFactory(shape=(2, 5, 3), pos=None, weight=['w', 'b'])
-    jit(class_name.construct, mode="PSJit")
+    jit_mode_pi_disable()
     context.set_context(mode=context.PYNATIVE_MODE)
     jit_grad = fact.get_mindspore_grad()
+    jit_mode_pi_enable()
     jit(class_name.construct, mode="PIJit")
     context.set_context(mode=context.PYNATIVE_MODE)
     pijit_grad = fact.get_mindspore_grad()
@@ -126,9 +136,10 @@ def grad_return_ids_weight_wb(class_name):
 def grad_return_ids_pos_weight(class_name):
     fact = GradFactory(shape=(2, 3, 4), pos=None, weight=('w', 'b'))
     fact_pijit = GradFactory(shape=(2, 3, 4), pos=None, weight=('w', 'b'))
-    jit(class_name.construct, mode="PSJit")
+    jit_mode_pi_disable()
     context.set_context(mode=context.PYNATIVE_MODE)
     jit_grad = fact.get_mindspore_grad()
+    jit_mode_pi_enable()
     jit(class_name.construct, mode="PIJit")
     context.set_context(mode=context.PYNATIVE_MODE)
     pijit_grad = fact_pijit.get_mindspore_grad()

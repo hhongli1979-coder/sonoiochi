@@ -23,8 +23,8 @@
 #include <vector>
 
 #include "utils/hash_map.h"
-#include "mindspore/core/ops/sequence_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "ir/func_graph.h"
 #include "ir/func_graph_cloner.h"
 #include "frontend/optimizer/optimizer_caller.h"
@@ -50,8 +50,9 @@ AnfNodePtr GetIndexedEnvironValueNode(const FuncGraphPtr &fg, const AnfNodePtr &
   if (IsValueNode<ValueTuple>(origin_value_node)) {
     auto origin_value_tuple = GetValueNode<ValueTuplePtr>(origin_value_node);
     if (index >= origin_value_tuple->size()) {
-      MS_LOG(EXCEPTION) << "Index: " << index << " is greater than Value size: " << origin_value_tuple->size()
-                        << ", Default Value: " << origin_value_node->ToString();
+      MS_LOG_WITH_NODE(EXCEPTION, origin_value_node)
+        << "Index: " << index << " is greater than Value size: " << origin_value_tuple->size()
+        << ", Default Value: " << origin_value_node->ToString();
     }
     new_value_node = NewValueNode((*origin_value_tuple)[index]);
   } else {

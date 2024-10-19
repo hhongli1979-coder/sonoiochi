@@ -24,7 +24,9 @@
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/debug/anf_ir_dump.h"
-#include "ops/auto_generate/gen_ops_name.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_name.h"
+#include "mindspore/ops/op_def/math_ops.h"
+#include "backend/common/graph_kernel/graph_kernel_flags.h"
 
 namespace mindspore {
 namespace kernel {
@@ -68,6 +70,7 @@ ShapeVector GetAxisList(const AnfNodePtr &axis_input) {
   }
   return result;
 }
+
 static std::unordered_map<std::string, std::pair<OpType, int>> op_type_map = {
   {"Abs", {OP_UNARY, dvm::UnaryOpType::kAbs}},
   {"Exp", {OP_UNARY, dvm::UnaryOpType::kExp}},
@@ -109,9 +112,18 @@ static std::unordered_map<std::string, std::pair<OpType, int>> op_type_map = {
 TypeId GetValueNodeType(const AnfNodePtr &node) {
   auto valuenode = node->cast<ValueNodePtr>();
   MS_EXCEPTION_IF_NULL(valuenode);
-  auto input_tensor = valuenode->value()->cast<tensor::TensorPtr>();
-  MS_EXCEPTION_IF_NULL(input_tensor);
-  auto type_id = input_tensor->data_type();
+  auto value = valuenode->value();
+  MS_EXCEPTION_IF_NULL(value);
+  TypeId type_id = TypeId::kTypeUnknown;
+  if (value->isa<tensor::Tensor>()) {
+    auto input_tensor = value->cast<tensor::TensorPtr>();
+    MS_EXCEPTION_IF_NULL(input_tensor);
+    type_id = input_tensor->data_type();
+  } else if (value->isa<Scalar>()) {
+    auto value_type = value->type();
+    MS_EXCEPTION_IF_NULL(value_type);
+    type_id = value_type->type_id();
+  }
   if (type_id != TypeId::kNumberTypeFloat32 && type_id != TypeId::kNumberTypeFloat16 &&
       type_id != TypeId::kNumberTypeInt32) {
     MS_LOG_WITH_NODE(EXCEPTION, node) << "Data type of scalar value input only supports float, but got: "
@@ -303,14 +315,6 @@ class OpBuilder {
     auto keep_dims_attr = prim->GetAttr(kAttrKeepDims);
     MS_EXCEPTION_IF_NULL(keep_dims_attr);
     auto keep_dims = GetValue<bool>(keep_dims_attr);
-    if (op_type == dvm::ReduceOpType::kSum) {
-      auto skip_mode_attr = prim->GetAttr(kAttrSkipMode);
-      MS_EXCEPTION_IF_NULL(skip_mode_attr);
-      auto skip_mode = GetValue<bool>(skip_mode_attr);
-      if (skip_mode == true) {
-        MS_LOG_WITH_NODE(EXCEPTION, node) << node->fullname_with_scope() << " skip_mode == True is unsupported.";
-      }
-    }
     auto shape_ref = CacheAxis(node, node->input(2));
     auto op = kernel_->Reduce(op_type, GetInput(node->input(1)), shape_ref, keep_dims);
     EmitOp(node, op);
@@ -340,7 +344,7 @@ class OpBuilder {
     }
     auto transpose_a = GetValue<bool>(prim->GetAttr(kTransposeA));
     auto transpose_b = GetValue<bool>(prim->GetAttr(kTransposeB));
-    auto op = kernel_->MatMul(GetInput(node->input(1)), GetInput(node->input(2)), transpose_a, transpose_b);
+    auto op = kernel_->MatMul(GetInput(node->input(kIndex1)), GetInput(node->input(kIndex2)), transpose_a, transpose_b);
     EmitOp(node, op);
   }
 
@@ -499,13 +503,13 @@ class OpBuilder {
 
 std::unordered_map<dvm::DType, TypeId> OpBuilder::v_type_map = {{dvm::DType::kFloat32, TypeId::kNumberTypeFloat32},
                                                                 {dvm::DType::kFloat16, TypeId::kNumberTypeFloat16},
-                                                                {dvm::DType::kInt8, TypeId::kNumberTypeBool},
+                                                                {dvm::DType::kBool, TypeId::kNumberTypeBool},
                                                                 {dvm::DType::kInt32, TypeId::kNumberTypeInt32},
                                                                 {dvm::DType::kBFloat16, TypeId::kNumberTypeBFloat16}};
 
 std::unordered_map<TypeId, dvm::DType> OpBuilder::ms_type_map = {{TypeId::kNumberTypeFloat32, dvm::DType::kFloat32},
                                                                  {TypeId::kNumberTypeFloat16, dvm::DType::kFloat16},
-                                                                 {TypeId::kNumberTypeBool, dvm::DType::kInt8},
+                                                                 {TypeId::kNumberTypeBool, dvm::DType::kBool},
                                                                  {TypeId::kNumberTypeInt32, dvm::DType::kInt32},
                                                                  {TypeId::kNumberTypeBFloat16, dvm::DType::kBFloat16}};
 
@@ -617,7 +621,7 @@ class SingleDvmKernelBuilder : public DvmKernelBuilder {
     if (outputs.size() > 1) {
       nodes.pop_back();  // exclude maketuple
     }
-    auto kernel_type = GetKernelType(nodes);
+    auto kernel_type = GetKernelType(&nodes);
     kernel_mod_ = std::make_shared<SingleDvmKernelMod>(kernel_type, kernel_name_, kernel_full_name_);
     auto inputs_type = AnfAlgo::GetAllInputDeviceTypes(node_);
     auto outputs_type = AnfAlgo::GetAllOutputDeviceTypes(node_);
@@ -652,23 +656,16 @@ class SingleDvmKernelBuilder : public DvmKernelBuilder {
   }
 
  private:
-  dvm::KernelType GetKernelType(const std::vector<AnfNodePtr> &nodes) {
-    std::unordered_set<std::string> cube_ops = {ops::kNameMatMul, ops::kNameBatchMatMul};
-    for (const auto &node : nodes) {
-      if (node->isa<CNode>()) {
-        auto cnode = node->cast<CNodePtr>();
-        auto prim = GetCNodePrimitive(cnode);
-        MS_EXCEPTION_IF_NULL(prim);
-        auto prim_name = prim->name();
-        if (cube_ops.find(prim_name) != cube_ops.end()) {
-          // dynamic shapes will be supported in the future
-          MS_EXCEPTION_IF_CHECK_FAIL(!is_dynamic_,
-                                     "Currently, dvm only supports static shape for for MatMul/BatchMatMul");
-          return dvm::KernelType::kStaticMix;
-        }
-      }
+  dvm::KernelType GetKernelType(std::vector<AnfNodePtr> *nodes) {
+    auto iter = std::find_if(nodes->begin(), nodes->end(), [](const AnfNodePtr &node) {
+      return IsPrimitiveCNode(node, prim::kPrimMatMul) || IsPrimitiveCNode(node, prim::kPrimBatchMatMul);
+    });
+    if (iter != nodes->end()) {
+      std::rotate(nodes->begin(), iter, iter + 1);
+      return dvm::KernelType::kStaticMix;
+    } else {
+      return is_dynamic_ ? dvm::KernelType::kDynShape : dvm::KernelType::kStaticShape;
     }
-    return is_dynamic_ ? dvm::KernelType::kDynShape : dvm::KernelType::kStaticShape;
   }
 };
 
@@ -784,6 +781,13 @@ KernelModPtr DvmOpBuild(const AnfNodePtr &anf_node) {
     dvm::SetDeterministic(enable_deterministic);
     init = true;
     MS_LOG(INFO) << "Set dvm deterministic " << (enable_deterministic ? "true" : "false");
+  }
+  static bool tuning_init = false;
+  if (!tuning_init) {
+    bool enable_tuning = graphkernel::GraphKernelFlags::GetInstance().online_tuning > 0 ? true : false;
+    dvm::SetOnlineTuning(enable_tuning);
+    tuning_init = true;
+    MS_LOG(INFO) << "Set dvm online tuning " << (enable_tuning ? "true" : "false");
   }
   MS_EXCEPTION_IF_NULL(anf_node);
   auto scope = anf_node->fullname_with_scope();

@@ -20,43 +20,13 @@
 #include <vector>
 #include "frontend/optimizer/optimizer.h"
 #include "frontend/optimizer/ad/grad.h"
+#include "frontend/optimizer/utils.h"
 #include "ir/func_graph.h"
 
 namespace mindspore {
 namespace opt {
 namespace irpass {
 namespace internal {
-AnfNodePtr GetBpropGetter(const FuncGraphManagerPtr &manager, const CNodePtr &node) {
-  const auto &user_nodes = manager->node_users()[node];
-  for (const auto &iter : user_nodes) {
-    if (IsPrimitiveCNode(iter.first, prim::kPrimTupleGetItem)) {
-      auto idx = GetValueNode<Int64ImmPtr>(iter.first->cast<CNodePtr>()->input(kInputNodeOutputIndexInTupleGetItem));
-      if (idx != nullptr && idx->value() == 1) {
-        return iter.first;
-      }
-    }
-  }
-  return nullptr;
-}
-
-AnfNodePtr GetBpropUser(const FuncGraphManagerPtr &manager, const AnfNodePtr &bprop_getter) {
-  MS_EXCEPTION_IF_NULL(manager);
-  const auto &node_users = manager->node_users();
-  auto iter = node_users.find(bprop_getter);
-  if (iter == node_users.end()) {
-    return nullptr;
-  }
-  if (iter->second.size() != 1) {
-    MS_LOG(EXCEPTION) << "The number of bprop caller should be 1, but got " << iter->second.size()
-                      << ", bprop_getter: " << bprop_getter->DebugString();
-  }
-  auto user_node_idx = iter->second.begin();
-  if (user_node_idx->second != 0) {
-    MS_LOG(EXCEPTION) << "The bprop_getter should be used in input 0, but got " << user_node_idx->second;
-  }
-  return user_node_idx->first;
-}
-
 bool IsMemSideEffectNode(const AnfNodePtr &node) {
   auto prim = GetCNodePrimitive(node);
   if (prim == nullptr) {
@@ -86,7 +56,9 @@ void AddUMonadInput(const FuncGraphManagerPtr &manager, const FuncGraphPtr &bpro
 void PropagateUMonadInput(const FuncGraphManagerPtr &manager, const FuncGraphPtr &bprop_graph,
                           const AbstractBasePtr &u_abs, bool add_u_input) {
   auto new_u_para = bprop_graph->add_parameter();
-  new_u_para->debug_info()->set_name("forward_u");
+  if (new_u_para->debug_info() != nullptr) {
+    new_u_para->debug_info()->set_name("forward_u");
+  }
   new_u_para->set_abstract(u_abs);
   bprop_graph->set_flag(kFuncGraphFlagAddedForwardU, true);
   if (add_u_input) {
@@ -110,8 +82,8 @@ void PropagateUMonadInput(const FuncGraphManagerPtr &manager, const FuncGraphPtr
     manager->AddEdge(propagate_node, new_u_para);
     auto bprop_getter_abs = dyn_cast<abstract::FuncGraphAbstractClosure>(propagate_node->input(0)->abstract());
     if (bprop_getter_abs == nullptr) {
-      MS_LOG(INTERNAL_EXCEPTION) << "The node " << propagate_node->input(0)->DebugString()
-                                 << " should have a FuncGraphAbstractClosure abstract.";
+      MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, propagate_node) << "The node " << propagate_node->input(0)->DebugString()
+                                                           << " should have a FuncGraphAbstractClosure abstract.";
     }
     auto bprop_fg = bprop_getter_abs->func_graph();
     MS_EXCEPTION_IF_NULL(bprop_fg);
@@ -195,21 +167,22 @@ bool AddForwardMonadDepend(const FuncGraphPtr &root, const opt::OptimizerPtr &op
         continue;
       }
       // Only handle the fprop which has bprop getter.
-      auto bprop_getter = internal::GetBpropGetter(manager, k_graph_caller);
+      auto bprop_getter = GetBpropGetter(manager, k_graph_caller);
       if (bprop_getter == nullptr) {
         continue;
       }
       auto bprop_getter_abs = dyn_cast<abstract::FuncGraphAbstractClosure>(bprop_getter->abstract());
       if (bprop_getter_abs == nullptr) {
-        MS_LOG(INTERNAL_EXCEPTION) << "The node " << bprop_getter->DebugString()
-                                   << " should have a FuncGraphAbstractClosure abstract.";
+        MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, bprop_getter)
+          << "The node " << bprop_getter->DebugString() << " should have a FuncGraphAbstractClosure abstract.";
       }
       if (bprop_graph == nullptr) {
         bprop_graph = bprop_getter_abs->func_graph();
       } else if (bprop_getter_abs->func_graph() != bprop_graph) {
-        MS_LOG(INTERNAL_EXCEPTION) << "The bprop graphs are not same for the k graph: " << top_k_graph->ToString();
+        MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, bprop_getter)
+          << "The bprop graphs are not same for the k graph: " << top_k_graph->ToString();
       }
-      auto bprop_user = internal::GetBpropUser(manager, bprop_getter);
+      auto bprop_user = GetBpropCaller(manager, bprop_getter);
       if (bprop_user == nullptr) {
         continue;
       }

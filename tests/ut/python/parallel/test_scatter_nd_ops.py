@@ -256,7 +256,7 @@ def test_tensor_scatter_add():
     sub_graph = {
         'TensorScatterAdd-0': ['Reshape-1', 'Sub-0', 'Mul-2'],
         'Equal-0': ['Sub-1', 'Minimum-0'],
-        'AllGather-2': ['TensorScatterAdd-0']
+        'AllGather-1': ['TensorScatterAdd-0']
     }
     assert validator.check_graph_structure(sub_graph)
 
@@ -280,7 +280,7 @@ def test_tensor_scatter_mul():
     sub_graph = {
         'TensorScatterMul-0': ['Reshape-1', 'Sub-0', 'Add-0'],
         'Equal-0': ['Sub-1', 'Minimum-0'],
-        'AllGather-2': ['TensorScatterMul-0']
+        'AllGather-1': ['TensorScatterMul-0']
     }
     assert validator.check_graph_structure(sub_graph)
 
@@ -294,6 +294,7 @@ def test_tensor_scatter_mul_auto_parallel():
     context.set_context(mode=context.GRAPH_MODE)
     context.set_auto_parallel_context(parallel_mode="auto_parallel", search_mode="dynamic_programming", device_num=8,
                                       full_batch=True)
+    ms.set_algo_parameters(fully_use_devices=True)
     input1 = Tensor(np.ones([32, 64, 128]).astype(np.float32))
     input2 = Tensor(np.ones([32, 64, 128]).astype(np.float32))
     strategy1 = ((2, 2, 2), (1, 1), (1,))

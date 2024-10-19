@@ -20,11 +20,11 @@
 #include <list>
 #include <string>
 #include <algorithm>
-#include "mindspore/core/ops/sequence_ops.h"
-#include "mindspore/core/ops/other_ops.h"
-#include "mindspore/core/ops/nn_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
-#include "mindspore/core/ops/array_op_name.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/other_ops.h"
+#include "mindspore/ops/op_def/nn_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
+#include "mindspore/ops/op_def/array_op_name.h"
 #include "include/common/utils/utils.h"
 
 namespace mindspore {
@@ -482,6 +482,12 @@ void SetRecomputedAttr(const FuncGraphPtr &graph, const std::vector<CNodePtr> &o
       auto output_cnode = output_node->cast_ptr<CNode>();
       MS_EXCEPTION_IF_NULL(output_cnode);
       output_cnode->AddAttr(kAttrRecompute, MakeValue(true));
+    }
+    // Set attr for the make_tuple input for op such as concat.
+    for (const auto &input : cnode->inputs()) {
+      if (IsPrimitiveCNode(input, prim::kPrimMakeTuple)) {
+        input->cast<CNodePtr>()->AddAttr(kAttrRecompute, MakeValue(true));
+      }
     }
   }
 }

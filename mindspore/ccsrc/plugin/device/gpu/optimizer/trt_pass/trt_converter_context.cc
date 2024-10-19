@@ -20,7 +20,7 @@
 #include <algorithm>
 #include "plugin/device/gpu/hal/device/trt_loader.h"
 #include "plugin/device/gpu/optimizer/trt_pass/trt_op_factory.h"
-#include "plugin/device/gpu/kernel/trt/trt_utils.h"
+#include "kernel/gpu/trt/trt_utils.h"
 #include "include/common/utils/convert_utils.h"
 #include "include/common/utils/utils.h"
 #include "utils/singleton.h"
@@ -93,7 +93,9 @@ bool TrtConverterContext::Serialize(std::string *model) {
   MS_EXCEPTION_IF_NULL(engine_);
 
   std::shared_ptr<nvinfer1::IHostMemory> model_data = TrtPtr(engine_->serialize());
-  *model = string(static_cast<const char *>(model_data->data()), model_data->size());
+  void *data = model_data->data();
+  MS_EXCEPTION_IF_NULL(data);
+  *model = string(static_cast<const char *>(data), model_data->size());
   return true;
 }
 

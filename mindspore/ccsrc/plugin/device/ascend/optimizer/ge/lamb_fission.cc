@@ -21,11 +21,11 @@
 #include "include/backend/optimizer/helper.h"
 #include "include/backend/optimizer/optimizer.h"
 #include "include/common/utils/anfalgo.h"
-#include "ops/array_op_name.h"
-#include "ops/framework_ops.h"
-#include "ops/math_ops.h"
-#include "ops/nn_optimizer_ops.h"
-#include "ops/sequence_ops.h"
+#include "mindspore/ops/op_def/array_op_name.h"
+#include "mindspore/ops/op_def/framework_ops.h"
+#include "mindspore/ops/op_def/math_ops.h"
+#include "mindspore/ops/op_def/nn_optimizer_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
 
 namespace mindspore {
 namespace opt {
@@ -86,6 +86,7 @@ AnfNodePtr CreateUpdateStateNode(const FuncGraphPtr &graph, const bool is_need_u
 
 ValueNodePtr CreateValueNode(const FuncGraphPtr &graph, const ValuePtr &value_ptr) {
   MS_EXCEPTION_IF_NULL(value_ptr);
+  MS_EXCEPTION_IF_NULL(graph);
   auto kernel_graph = graph->cast<KernelGraphPtr>();
   if (kernel_graph == nullptr) {
     auto new_node = std::make_shared<ValueNode>(value_ptr);

@@ -17,9 +17,13 @@
 #include "plugin/device/ascend/optimizer/ge/convert_data_depend_to_control_depend.h"
 #include <vector>
 #include <memory>
-#include "ops/framework_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
+#include "mindspore/ops/op_def/nn_ops.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
+#include "include/transform/graph_ir/utils.h"
+#include "mindspore/ccsrc/transform/graph_ir/op_adapter_map.h"
+#include "mindspore/ccsrc/transform/graph_ir/op_adapter_desc.h"
 
 namespace mindspore {
 namespace opt {
@@ -31,15 +35,52 @@ const AnfNodePtr ConvertDataDependToControlDepend::Process(const FuncGraphPtr &f
                                                            const EquivPtr &) const {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(node);
+  const PrimitiveSet no_convert_set = {prim::kPrimInitDataSetQueue,
+                                       prim::kPrimCustom,
+                                       prim::kPrimInitPartitionMap,
+                                       prim::kPrimInitEmbeddingHashmap,
+                                       prim::kPrimEmbeddingTableImport,
+                                       prim::kPrimEmbeddingComputeVarExport,
+                                       prim::kPrimEmbeddingComputeVarImport,
+                                       prim::kPrimEmbeddingTableExport,
+                                       prim::kPrimEmbeddingTableEvict,
+                                       prim::kPrimEmbeddingFeatureMappingExport,
+                                       prim::kPrimEmbeddingFeatureMappingInsert};
   auto cnode = node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(cnode);
-  PrimitiveSet data_to_control_set = {prim::kPrimSend};
-  if (!IsOneOfPrimitiveCNode(cnode, data_to_control_set)) {
+  if (cnode == nullptr || common::AnfAlgo::HasNodeAttr(kDataToControl, cnode) || !AnfUtils::IsRealKernel(node) ||
+      IsOneOfPrimitiveCNode(node, no_convert_set)) {
     return nullptr;
   }
-  if (common::AnfAlgo::HasNodeAttr(kDataToControl, cnode)) {
+
+  auto it = transform::OpAdapterMap::get().find(transform::GetCNodeTargetFuncName(cnode));
+  if (it == transform::OpAdapterMap::get().end()) {
     return nullptr;
   }
+
+  auto adapter = it->second->Get(True);
+  if (adapter == nullptr || !adapter->getOutputMap().empty() || !adapter->getDynOutputMap().empty()) {
+    return nullptr;
+  }
+
+  auto manager = func_graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  auto node_users = manager->node_users()[cnode];
+
+  // Check if there exists a node that uses a node with no output as a data input.
+  auto res = std::find_if(node_users.begin(), node_users.end(), [&cnode](const std::pair<AnfNodePtr, int> &user) {
+    if (IsPrimitiveCNode(user.first, prim::kPrimUpdateState)) {
+      return false;
+    }
+    auto user_cnode = user.first->cast<CNodePtr>();
+    if (IsPrimitiveCNode(user.first, prim::kPrimDepend) && user_cnode->input(1) != cnode) {
+      return false;
+    }
+    return true;
+  });
+  if (res == node_users.end()) {
+    return nullptr;
+  }
+
   MS_LOG(DEBUG) << "Process node: " << node->fullname_with_scope();
   auto tensor = std::make_shared<tensor::Tensor>(0.0);
   auto kernel_graph = func_graph->cast<KernelGraphPtr>();

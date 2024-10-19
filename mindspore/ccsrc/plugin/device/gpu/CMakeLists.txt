@@ -2,7 +2,7 @@ include_directories(${CMAKE_CURRENT_SOURCE_DIR})
 include_directories(${CMAKE_BINARY_DIR})
 include_directories(${CMAKE_SOURCE_DIR})
 include_directories(${CUDNN_INCLUDE_PATH} ${CUDA_PATH} ${CUDA_INCLUDE_DIRS} ${CUPTI_INCLUDE_DIRS})
-add_subdirectory(kernel/cuda_impl)
+add_subdirectory(${MS_OPS_KERNEL_DIR}/gpu/cuda_impl kernel/cuda_impl)
 
 ########### mindspore_gpu.so #####
 set(GPU_SUB_COMP
@@ -15,7 +15,11 @@ set(GPU_SUB_COMP
 
 if(ENABLE_GPU)
     foreach(g_comp ${GPU_SUB_COMP})
-        add_subdirectory(${g_comp})
+        if(g_comp STREQUAL "kernel")
+            add_subdirectory(${MS_OPS_KERNEL_DIR}/gpu kernel)
+        else()
+            add_subdirectory(${g_comp})
+        endif()
         string(REPLACE "/" "_" sub ${g_comp})
         if(TARGET _mindspore_plugin_device_gpu_${sub}_obj)
             list(APPEND GPU_SUB_OBJECTS_SRC $<TARGET_OBJECTS:_mindspore_plugin_device_gpu_${sub}_obj>)
@@ -29,20 +33,12 @@ endif()
 
 ### cxx api need file ###
 include_directories(${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset)
-file(GLOB_RECURSE API_INFER_GPU
-        "${CMAKE_SOURCE_DIR}/mindspore/ccsrc/cxx_api/graph/gpu/*.cc"
-        "${CMAKE_SOURCE_DIR}/mindspore/ccsrc/cxx_api/model/ms/*.cc"
-        )
-add_library(mindspore_axx_api_gpu_obj OBJECT ${API_INFER_GPU})
-list(APPEND GPU_SUB_OBJECTS_SRC $<TARGET_OBJECTS:mindspore_axx_api_gpu_obj>)
-
 add_library(mindspore_gpu SHARED ${GPU_SUB_OBJECTS_SRC})
 set_target_properties(mindspore_gpu PROPERTIES SOVERSION ${CUDA_VERSION})
 if(MSVC)
 target_link_options(mindspore_gpu PRIVATE /FORCE:UNRESOLVED)
 endif()
-target_link_libraries(mindspore_gpu PRIVATE mindspore_backend mindspore_core mindspore_common)
-target_link_libraries(mindspore_gpu PRIVATE mindspore_shared_lib)
+target_link_libraries(mindspore_gpu PRIVATE mindspore_backend mindspore_core mindspore_ops mindspore_common)
 target_link_libraries(mindspore_gpu PRIVATE proto_input mindspore::protobuf)
 target_link_libraries(mindspore_gpu PRIVATE securec)
 set_target_properties(mindspore_gpu PROPERTIES INSTALL_RPATH

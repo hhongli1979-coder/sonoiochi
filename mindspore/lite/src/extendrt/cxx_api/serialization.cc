@@ -18,7 +18,7 @@
 #include <fstream>
 #include <sstream>
 #include "utils/log_adapter.h"
-#include "mindspore/core/load_mindir/load_model.h"
+#include "load_mindir/load_model.h"
 #include "extendrt/cxx_api/graph/graph_data.h"
 #if !defined(_WIN32) && !defined(_WIN64)
 #include "extendrt/cxx_api/dlutils.h"
@@ -110,7 +110,7 @@ std::vector<std::string> ReadFileNames(const std::string &dir) {
 
 Key::Key(const char *dec_key, size_t key_len) {
   len = 0;
-  if (key_len >= max_key_len) {
+  if (key_len > max_key_len) {
     MS_LOG(ERROR) << "Invalid key len " << key_len << " is more than max key len " << max_key_len;
     return;
   }
@@ -126,6 +126,8 @@ Key::Key(const char *dec_key, size_t key_len) {
 
 Status Serialization::Load(const void *model_data, size_t data_size, ModelType model_type, Graph *graph,
                            const Key &dec_key, const std::vector<char> &dec_mode) {
+  MS_CHECK_TRUE_RET(model_data != nullptr, kLiteNullptr);
+  MS_CHECK_TRUE_RET(graph != nullptr, kLiteNullptr);
   std::stringstream err_msg;
   if (graph == nullptr) {
     err_msg << "Output args graph is nullptr.";
@@ -177,6 +179,7 @@ Status Serialization::Load(const void *model_data, size_t data_size, ModelType m
 }
 
 Status Serialization::Load(const std::vector<char> &file, ModelType model_type, Graph *graph) {
+  MS_CHECK_TRUE_RET(graph != nullptr, kLiteNullptr);
   return Load(file, model_type, graph, Key{}, StringToChar(kDecModeAesGcm));
 }
 

@@ -18,11 +18,13 @@
 #include <algorithm>
 #include <map>
 #include <string>
+#include <vector>
 #include <unordered_set>
 #include "utils/check_convert_utils.h"
 #include "op_proto/inc/split_combination_ops.h"
 #include "graph/operator_factory.h"
 #include "include/common/utils/convert_utils.h"
+#include "include/common/utils/utils.h"
 #include "utils/anf_utils.h"
 #include "include/common/utils/anfalgo.h"
 
@@ -180,10 +182,20 @@ Status OpAdapterImpl::GenerateCustomOpInputMap(const CusOperatorPtr &op, const P
   }
 
   auto input_names = GetValue<const std::vector<std::string>>(value);
+  auto optional_name_value = prim->GetAttr(kAttrOptionalInputNames);
+  std::vector<std::string> optional_names = {};
+  if (optional_name_value != nullptr) {
+    optional_names = GetValue<const std::vector<std::string>>(optional_name_value);
+  }
+  MS_LOG(INFO) << "optional input: " << optional_names;
   for (size_t i = 0; i < input_names.size(); ++i) {
     // input_map begin form 1
     input_map[i + 1] = input_names[i];
-    op->CustomInputRegister(input_names[i]);
+    if (find(optional_names.begin(), optional_names.end(), input_names[i]) != optional_names.end()) {
+      op->CustomOptionalInputRegister(input_names[i]);
+    } else {
+      op->CustomInputRegister(input_names[i]);
+    }
   }
 
   if (cus_input_map_->find(op_type) == cus_input_map_->end()) {
@@ -485,10 +497,13 @@ std::vector<OutHandler> OpAdapterImpl::getNormalOutputs(const OperatorPtr &op) c
   std::transform(output_map_.begin(), output_map_.end(), std::back_inserter(handles),
                  [&op](const auto &item) { return OutHandler(op, item.second.name); });
   if (!dyn_output_map_.empty()) {
-    auto dyn_output_name = dyn_output_map_.begin()->second.name;
-    auto dyn_output_size = op->GetDynamicOutputNum(dyn_output_name);
-    for (int i = 0; i < dyn_output_size; i++) {
-      handles.emplace_back(OutHandler(op, dyn_output_name + std::to_string(i)));
+    for (auto &[i, dyn_out_desc] : dyn_output_map_) {
+      MS_LOG(DEBUG) << "OpAdpator(" << op->GetName() << ", fectch output handle " << i << " from dyn_output_map.";
+      auto dyn_output_name = dyn_out_desc.name;
+      auto dyn_output_size = op->GetDynamicOutputNum(dyn_output_name);
+      for (int i = 0; i < dyn_output_size; i++) {
+        handles.emplace_back(OutHandler(op, dyn_output_name + std::to_string(i)));
+      }
     }
   }
   return handles;
@@ -573,6 +588,7 @@ std::shared_ptr<GeTensorDesc> OpAdapterImpl::CreateOutputDesc(const abstract::Sh
 
 Status OpAdapterImpl::UpdateMultiOutputDesc(const OperatorPtr &op, const abstract::BaseShapePtr &shp,
                                             const TypePtr &type, const std::string &format) {
+  MS_EXCEPTION_IF_NULL(op);
   auto tuple_shp = dyn_cast<abstract::TupleShape>(shp);
   MS_EXCEPTION_IF_NULL(tuple_shp);
 
@@ -581,9 +597,13 @@ Status OpAdapterImpl::UpdateMultiOutputDesc(const OperatorPtr &op, const abstrac
   if (is_custom_op) {
     output_size = GetCustomOpOutputSize(std::dynamic_pointer_cast<CustomOperator>(op));
   } else {
-    output_size = output_map_.empty()
-                    ? static_cast<size_t>(op->GetDynamicOutputNum(dyn_output_map_.begin()->second.name))
-                    : output_map_.size();
+    if (!output_map_.empty()) {
+      output_size = output_map_.size();
+    } else {
+      for (auto &it : dyn_output_map_) {
+        output_size += static_cast<size_t>(op->GetDynamicOutputNum(it.second.name));
+      }
+    }
   }
 
   if (output_size == 0) {
@@ -611,7 +631,11 @@ Status OpAdapterImpl::UpdateMultiOutputDesc(const OperatorPtr &op, const abstrac
     }
     TypeId me_type = type_elem->type_id();
     if (kObjectTypeTensorType == me_type) {
-      me_type = dyn_cast<TensorType>(type_elem)->element()->type_id();
+      auto tensor_type = dyn_cast<TensorType>(type_elem);
+      MS_EXCEPTION_IF_NULL(tensor_type);
+      auto tensor_element = tensor_type->element();
+      MS_EXCEPTION_IF_NULL(tensor_element);
+      me_type = tensor_element->type_id();
     }
     if (me_type == kMetaTypeNone) {
       continue;
@@ -634,7 +658,18 @@ Status OpAdapterImpl::UpdateMultiOutputDesc(const OperatorPtr &op, const abstrac
       if (it != output_map_.end()) {
         it->second.update_out_desc(op, *desc);
       } else if (!dyn_output_map_.empty()) {
-        dyn_output_map_.begin()->second.update_dyn_output_desc(op, static_cast<unsigned int>(i), *desc);
+        if (dyn_output_map_.size() > 1) {
+          auto iterator = dyn_output_map_.find(i);
+          if (iterator == dyn_output_map_.end()) {
+            MS_LOG(EXCEPTION) << "Failed to find dyn_out_desc for " << op->GetName();
+          }
+          // To Do
+          // Now, the output num of each dynamic output should be one.
+          MS_LOG(INFO) << "Es, Op: " << op->GetName() << ", update_dyn_output_desc[" << i << "].";
+          iterator->second.update_dyn_output_desc(op, static_cast<unsigned int>(0), *desc);
+        } else {
+          dyn_output_map_.begin()->second.update_dyn_output_desc(op, static_cast<unsigned int>(i), *desc);
+        }
       }
     }
   }
@@ -648,6 +683,7 @@ Status OpAdapterImpl::UpdateMultiOutputDesc(const OperatorPtr &op, const abstrac
 
 std::shared_ptr<GeTensorDesc> OpAdapterImpl::CreateNodeDesc(const AnfNodePtr &node, const std::string &format) const {
   MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(node->Type());
   TypeId me_type = node->Type()->type_id();
   if (kObjectTypeTensorType == me_type) {
     me_type = dyn_cast<TensorType>(node->Type())->element()->type_id();
@@ -687,7 +723,7 @@ void OpAdapterImpl::UpdateNormalOpInputDesc(const OperatorPtr &op, const AnfNode
           real_input_map[input_index] = i + kIndex1;
           input_index += 1;
         } else {
-          input_index += dyn_input_size;
+          input_index += LongToSize(dyn_input_size);
         }
       }
     }
@@ -792,14 +828,19 @@ void OpAdapterImpl::updateOutputDesc(const OperatorPtr &op, const abstract::Base
   updateInputDesc(op, node);
 }
 
-int OpAdapterImpl::setAttr(const OperatorPtr &op, const std::string &attr_key, const ValuePtr &attr_value) {
+int OpAdapterImpl::setAttr(const OperatorPtr &op, const std::string &attr_key, const ValuePtr &attr_value,
+                           bool is_ref) {
   auto it = attr_map_.find(attr_key);
   if (it != attr_map_.end()) {
     // switch case for each avalilable attribute type
     MS_LOG(DEBUG) << "Op: " << op->GetName() << ", set attr: " << attr_key << "(" << it->second.name
                   << "), value: " << attr_value->ToString();
     adpt_->AddAttrToDrawGraph(attr_key + std::string("=") + attr_value->ToString());
-    it->second.set_attr(op, attr_value);
+    if (is_ref) {
+      it->second.set_attr_with_ref(op, attr_value);
+    } else {
+      it->second.set_attr(op, attr_value);
+    }
     return 0;
   }
   return static_cast<int>(NOT_FOUND);
@@ -943,10 +984,16 @@ std::map<std::string, ValuePtr> OpAdapterImpl::GetNormalOpAttrList(const Operato
   // set attr from const input
   for (auto &it : input_attr_map_) {
     size_t cur_idx = GetRealAnfInputIndex(real_input_indices, it.first);
-    if (inputs.size() <= cur_idx || !inputs[cur_idx]->isa<ValueNode>()) {
+    if (inputs.size() <= cur_idx) {
       continue;
     }
+    MS_EXCEPTION_IF_NULL(inputs[cur_idx]);
+    if (!inputs[cur_idx]->isa<ValueNode>()) {
+      continue;
+    }
+
     auto const_value = GetValueNode(inputs[cur_idx]);
+    MS_EXCEPTION_IF_NULL(const_value);
     MS_LOG(DEBUG) << "Get input attr: input_" << cur_idx << "(" << it.second.name
                   << "), value: " << const_value->ToString();
     if (const_value->isa<None>()) {
@@ -1065,7 +1112,7 @@ int OpAdapterImpl::setAttr(const OperatorPtr &op, const AnfNodePtr &node) {
     }
 
     auto const_value = GetValueNode(inputs[cur_idx]);
-    MS_LOG(INFO) << "Set attr: input_" << cur_idx << "(" << it.second.name << "), value: " << const_value->ToString();
+    MS_LOG(DEBUG) << "Set attr: input_" << cur_idx << "(" << it.second.name << "), value: " << const_value->ToString();
     if (const_value->isa<None>()) {
       continue;
     }

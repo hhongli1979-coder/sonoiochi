@@ -17,16 +17,16 @@
 #include "runtime/graph_scheduler/actor/actor_common.h"
 #include <memory>
 #include <unordered_map>
-#include "ops/framework_op_name.h"
-#include "ops/framework_ops.h"
-#include "ops/structure_op_name.h"
+#include "mindspore/ops/op_def/framework_op_name.h"
+#include "mindspore/ops/op_def/framework_ops.h"
+#include "mindspore/ops/op_def/structure_op_name.h"
 #include "runtime/graph_scheduler/device_tensor_store.h"
 #include "utils/ms_context.h"
 #include "utils/ms_utils.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/distributed/ps/ps_context.h"
-#include "utils/phase.h"
 #ifndef BUILD_LITE
+#include "include/backend/distributed/recovery/recovery_context.h"
 #include "runtime/graph_scheduler/actor/kernel_async_launch_actor.h"
 #include "runtime/graph_scheduler/actor/kernel_async_infer_actor.h"
 #include "runtime/graph_scheduler/actor/kernel_async_resize_actor.h"
@@ -42,43 +42,23 @@ bool ActorDispatcher::is_memory_free_sync_ = true;
 bool ActorDispatcher::enable_runtime_multi_pipeline_ = false;
 bool ActorDispatcher::enable_async_launch_kernel_ = false;
 bool ActorDispatcher::disable_kbk_sub_graph_execute_ = false;
+bool ActorDispatcher::enable_sub_graph_execute_for_cur_actor_set_ = false;
 bool ActorDispatcher::enable_static_shape_ = false;
 bool ActorDispatcher::enable_trace_dynamic_memory_ = false;
 bool ActorDispatcher::enable_use_trace_memory_ = false;
 
-bool IsRunningFailed(const OpContext<DeviceTensor> *context) { return (context->error_info_ != ""); }
-
-void ComputeThreadNums(size_t *actor_thread_num, size_t *actor_and_kernel_thread_num) {
-  MS_EXCEPTION_IF_NULL(actor_thread_num);
-  MS_EXCEPTION_IF_NULL(actor_and_kernel_thread_num);
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  const size_t cpu_core_num = std::thread::hardware_concurrency();
-  auto inter_op_parallel_num = static_cast<size_t>(context_ptr->get_param<uint32_t>(MS_CTX_INTER_OP_PARALLEL_NUM));
-  auto runtime_num_threads = static_cast<size_t>(context_ptr->get_param<uint32_t>(MS_CTX_RUNTIME_NUM_THREADS));
-  size_t runtime_num_threads_min = std::min(runtime_num_threads, cpu_core_num);
-  size_t inter_op_parallel_num_min = std::min(inter_op_parallel_num, cpu_core_num);
-  const float kActorUsage = 0.18;
-  const size_t kActorThreadMinNum = 1;
-  // Compute the actor and kernel thread num.
-  // The MemoryManagerActor binds single thread, so if runtime_num_threads is 30, actor num would be 5,
-  // kernel num would be 25.
-  if (inter_op_parallel_num_min == 0) {
-    size_t actor_thread_max_num =
-      std::max(static_cast<size_t>(std::floor(runtime_num_threads_min * kActorUsage)), kActorThreadMinNum);
-    *actor_thread_num = actor_thread_max_num;
-    *actor_and_kernel_thread_num =
-      runtime_num_threads_min > *actor_thread_num ? (runtime_num_threads_min) : (*actor_thread_num + 1);
-  } else {
-    *actor_thread_num = inter_op_parallel_num_min;
-    *actor_and_kernel_thread_num = runtime_num_threads_min + *actor_thread_num;
+bool IsRunningFailed(const OpContext<DeviceTensor> *context) {
+  if (UCEException::GetInstance().enable_uce()) {
+    if (UCEException::GetInstance().get_force_stop_flag()) {
+      const_cast<OpContext<DeviceTensor> *>(context)->error_info_ =
+        std::string("ForceStopError error occurs when execute.");
+    }
+    if (UCEException::GetInstance().get_uce_flag()) {
+      const_cast<OpContext<DeviceTensor> *>(context)->error_info_ = std::string("UCEError error occurs when execute.");
+    }
   }
 
-  if (*actor_and_kernel_thread_num > cpu_core_num) {
-    MS_LOG(WARNING) << "The total num of thread pool is " << *actor_and_kernel_thread_num
-                    << ", but the num of cpu core is " << cpu_core_num
-                    << ", please set the threads within reasonable limits.";
-  }
+  return (context->error_info_ != "");
 }
 
 bool IsDeviceQueueDSActor(const AnfNodePtr &, GraphExecutionStrategy) { return false; }
@@ -258,23 +238,27 @@ bool EnableTraceMemory() {
   }
 
   static const char kEnableTraceMemoryEnv[] = "MS_ENABLE_TRACE_MEMORY";
-  static bool ret = common::GetEnv(kEnableTraceMemoryEnv) == "1";
-  if (ret) {
-    MS_LOG(INFO) << "Enable trace memory to optimize dynamic memory manage performance.";
+  static bool disable_trace_memory = common::GetEnv(kEnableTraceMemoryEnv) == "off";
+  if (disable_trace_memory) {
+    return false;
   }
-  return ret;
+
+  MS_LOG(INFO) << "Enable trace memory to optimize dynamic memory manage performance.";
+  return true;
 }
 
-void ResetTraceMemoryStatus() {
+void ResetPipelineAndTraceMemoryStatus() {
+  ActorDispatcher::set_enable_async_launch_kernel(false);
+  ActorDispatcher::set_enable_runtime_multi_pipeline(false);
+
   ActorDispatcher::set_enable_static_shape(false);
   ActorDispatcher::set_enable_trace_dynamic_memory(false);
   ActorDispatcher::set_enable_use_trace_memory(false);
 }
 
 bool EnableKbkSubGraphExecute() {
-  static const char kEnableKbkSubGraphExecutedEnv[] = "MS_ENABLE_KBK_SUBGRAPH_EXECUTE";
-  static bool disable_sub_graph_execute_mode = common::GetEnv(kEnableKbkSubGraphExecutedEnv) == "0";
-  if (disable_sub_graph_execute_mode) {
+  static bool disable_sub_graph_mode = common::IsDisableRuntimeConfig(common::kRuntimeKbkSubGraphMode);
+  if (disable_sub_graph_mode) {
     return false;
   }
 
@@ -282,12 +266,40 @@ bool EnableKbkSubGraphExecute() {
     return false;
   }
 
-  // Only support sub graph execution mode for inference.
-  // static const bool enable_internal_kernels = common::GetEnv("MS_ENABLE_INTERNAL_KERNELS") == "on";
+  if (!EnableRuntimePipeline()) {
+    return false;
+  }
+
+  if (!ActorDispatcher::enable_sub_graph_execute_for_cur_actor_set()) {
+    return false;
+  }
+
+  return true;
+}
+
+bool EnableRuntimePipeline() {
+  static bool disable_runtime_pipeline = common::IsDisableRuntimeConfig(common::kRuntimePipeline);
+  if (disable_runtime_pipeline) {
+    return false;
+  }
+
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  static const bool enable_internal_kernels = ms_context->IsEnableInferBoost();
-  return enable_internal_kernels;
+  if (ms_context->get_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD)) {
+    return false;
+  }
+
+  if (ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice) {
+    return false;
+  }
+
+#ifndef BUILD_LITE
+  if (distributed::recovery::RecoveryContext::GetInstance()->enable_recovery()) {
+    return false;
+  }
+#endif
+
+  return true;
 }
 
 size_t GetDefragMemoryStepFreq() {
@@ -665,11 +677,6 @@ void MemoryTraceManager::Clear() {
   kernel_memory_trace_blocks_->clear();
   merged_memory_trace_blocks_->clear();
   kernel_to_block_->clear();
-}
-
-bool IsTwoPhaseInfer() {
-  const auto &phase = PhaseManager::GetInstance().phase();
-  return phase.find("prefill") != std::string::npos || phase.find("increment") != std::string::npos;
 }
 
 std::unordered_map<AnfNode *, std::string> actor_ids;

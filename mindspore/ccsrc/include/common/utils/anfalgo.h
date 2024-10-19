@@ -36,9 +36,9 @@
 #include "ir/func_graph.h"
 #include "ir/kernel_info_dev.h"
 #include "ir/primitive.h"
-#include "ops/array_op_name.h"
-#include "ops/other_op_name.h"
-#include "ops/sequence_ops.h"
+#include "mindspore/ops/op_def/array_op_name.h"
+#include "mindspore/ops/op_def/other_op_name.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
 #include "utils/anf_utils.h"
 
 namespace mindspore {
@@ -169,7 +169,9 @@ class COMMON_EXPORT AnfAlgo {
   // Check whether the cnode update parameter
   static bool IsUpdateParameterKernel(const CNodePtr &node);
   static AnfNodePtr GetInputNode(const CNodePtr &node, size_t index);
+  static bool IsCommunicationOp(const std::string &prim_name);
   static bool IsCommunicationOp(const AnfNodePtr &node);
+  static bool IsLcclCommunicationOp(const AnfNodePtr &node);
   static bool IsDtypeFormatSensitiveOp(const AnfNodePtr &node);
   static bool IsFusedCommunicationOp(const AnfNodePtr &node);
   static bool IsInplaceNode(const mindspore::AnfNodePtr &kernel, const string &type);
@@ -191,6 +193,7 @@ class COMMON_EXPORT AnfAlgo {
   static bool IsDynamicShape(const AnfNodePtr &node);
   static bool IsDynamicRankNode(const AnfNodePtr &node);
   static bool IsDynamicValue(const AnfNodePtr &node);
+  static bool IsDynamicShapeFuncGraph(const FuncGraphPtr &func_graph);
   static bool IsNodeInputDynamicRank(const CNodePtr &anf_node_ptr);
   static bool IsNodeOutputDynamicRank(const AnfNodePtr &node);
   static bool IsInputAnchorDynamicRank(const AnfNodePtr &node, size_t idx);
@@ -331,30 +334,8 @@ class COMMON_EXPORT AnfAlgo {
   static std::vector<ValuePtr> TransformVectorRefToMultiValue(const VectorRef &base_ref);
   static bool HasIncorporateCallNode(const CNodePtr &cnode);
   static bool IsDynamicGraph(const FuncGraphPtr &func_graph);
+  static bool IsMonadType(const TypeId &type_id);
 };
-
-inline AnfNodePtr CreateShapeVectorNode(const ShapeVector &value) {
-  auto value_node = NewValueNode(value);
-  ShapeVector value_node_shape = {SizeToLong(value.size())};
-  common::AnfAlgo::SetOutputInferTypeAndShape({kNumberTypeInt64}, {value_node_shape}, value_node.get());
-  return value_node;
-}
-
-inline CNodePtr CreateReshapeNode(const FuncGraphPtr &graph, const AnfNodePtr &input_node, const ShapeVector &shape) {
-  MS_EXCEPTION_IF_NULL(input_node);
-
-  auto shape_node = CreateShapeVectorNode(shape);
-  AnfNodePtrList reshape_inputs = {NewValueNode(std::make_shared<Primitive>(kReshapeOpName)), input_node, shape_node};
-  auto reshape_node = NewCNode(reshape_inputs, graph);
-  MS_EXCEPTION_IF_NULL(reshape_node);
-  reshape_node->set_scope(input_node->scope());
-  common::AnfAlgo::SetNodeAttr(kAttrVisited, MakeValue(true), reshape_node);
-  common::AnfAlgo::SetNodeAttr(kAttrShape, MakeValue(shape), reshape_node);
-  auto data_type = common::AnfAlgo::GetOutputInferDataType(input_node, kIndex0);
-  common::AnfAlgo::SetOutputInferTypeAndShape({data_type}, {shape}, reshape_node.get());
-
-  return reshape_node;
-}
 }  // namespace common
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_ANFALGO_H

@@ -1,5 +1,5 @@
 /**
- * Copyright 2023 Huawei Technologies Co., Ltd
+ * Copyright 2023-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,13 +21,17 @@
 #include <string>
 #include <map>
 #include <unordered_map>
+#include <utility>
+#include "ir/tensor.h"
 #include "runtime/hardware/device_context.h"
 #include "utils/ms_context.h"
+#include "include/backend/mem_reuse/dynamic_mem_pool.h"
 #include "include/transform/graph_ir/types.h"
-#include "plugin/device/ascend/hal/hardware/ascend_collective_comm_lib.h"
-#include "plugin/device/ascend/hal/hardware/dummy_ascend_collective_comm_lib.h"
+#include "plugin/device/ascend/hal/hardware/ascend_collective_comm/multi_ascend_collective_comm_lib.h"
+#include "plugin/device/ascend/hal/hardware/ascend_collective_comm/ascend_collective_comm_lib.h"
+#include "plugin/device/ascend/hal/hardware/ascend_collective_comm/dummy_ascend_collective_comm_lib.h"
 #ifdef ENABLE_INTERNAL_KERNELS
-#include "plugin/device/ascend/hal/hardware/lowlatency_collective_comm_lib.h"
+#include "plugin/device/ascend/hal/hardware/ascend_collective_comm/lowlatency_collective_comm_lib.h"
 #endif
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "runtime/device/kernel_runtime_manager.h"
@@ -35,6 +39,13 @@
 namespace mindspore {
 namespace device {
 namespace ascend {
+std::string GetCurrentDir();
+struct MemUceInfo {
+  int device_id = 0;
+  std::vector<aclrtMemUceInfo> info;
+  size_t retSize = 0;
+};
+
 class GeHostAddress : public cpu::CPUDeviceAddress {
  public:
   GeHostAddress(void *ptr, size_t size, const std::string &format, TypeId type_id, const std::string &device_name,
@@ -80,6 +91,7 @@ class GeDeviceResManager : public DeviceResManager {
               bool blocking, bool *return_self) override;
 
   bool LoadCollectiveCommLib() override;
+  bool IsEnableVmm() const override;
 
   void ResetStreamAndCtx() override;
   bool BindDeviceToCurrentThread(bool force_bind) const override;
@@ -94,7 +106,9 @@ class GeDeviceResManager : public DeviceResManager {
 
   // Relevant function to allocate and free device memory of raw ptr.
   bool AllocateMemory(DeviceAddress *const &address, uint32_t stream_id = UINT32_MAX) const override;
+  void *AllocateStaticMemory(size_t size, uint32_t stream_id = kDefaultStreamIndex) const;
   void *AllocateMemory(size_t size, uint32_t stream_id = kDefaultStreamIndex) const override;
+  void FreeMemory(DeviceAddress *const &address) const override;
   void FreeMemory(void *ptr) const override;
   void FreePartMemorys(const std::vector<void *> &free_addrs, const std::vector<void *> &keep_addrs,
                        const std::vector<size_t> &keep_addr_sizes) const override;
@@ -115,8 +129,8 @@ class GeDeviceResManager : public DeviceResManager {
     const override;
   std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
   GetPersistentMemBlocksInfoStatistics() const override;
-  void ResetMaxMemoryReserved() const override;
-  void ResetMaxMemoryAllocated() const override;
+  void ResetMaxMemoryReserved() override;
+  void ResetMaxMemoryAllocated() override;
 
   transform::GeAllocatorPtr GetAllocator() { return std::make_shared<GeAllocator>(this); }
 
@@ -128,6 +142,7 @@ class GeDeviceResManager : public DeviceResManager {
   size_t QueryStreamSize() const override;
   std::vector<uint32_t> GetStreamIds() const override;
   void *GetStream(size_t stream_id) const override;
+  size_t GetCommunicationStreamID() const override;
   void SetCurrentStreamId(size_t stream_id) override;
   size_t GetCurrentStreamId() const override;
   bool QueryStream(size_t stream_id) const override;
@@ -135,6 +150,18 @@ class GeDeviceResManager : public DeviceResManager {
   bool SyncAllStreams() const override;
   bool SyncNotDefaultStreams() const override;
   size_t DefaultStream() const override;
+  std::pair<vector<size_t>, vector<size_t>> AllocDeviceMemoryForTensorList(
+    const std::vector<tensor::TensorPtr> &tensor_list, bool enable_mem_align) override;
+  TensorPtr GetSliceByTensorListIndexHandle(const std::vector<tensor::TensorPtr> &tensor_list,
+                                            const std::vector<size_t> &before_padding_size,
+                                            const std::vector<size_t> &after_padding_size, size_t start,
+                                            size_t end) override;
+  TensorPtr GetSliceByPaddingShapeHandle(const tensor::TensorPtr &first_tensor, size_t start, size_t end) override;
+
+  int StressDetect() const override;
+
+  int SendRecv(const std::vector<tensor::TensorPtr> &params, int src_rank, int dst_rank) const override;
+  int CleanTdtChannel() const override;
 
   DeviceEventPtr CreateRuntimeEvent(bool enable_blocking, bool enable_record_wait);
   DeviceEventPtr CreateEventWithFlag(bool enable_timing, bool blocking) override;
@@ -144,6 +171,11 @@ class GeDeviceResManager : public DeviceResManager {
   // Only used in graph_mode with MS_DISABLE_REF_MODE, delete it when delete MS_DISABLE_REF_MODEF
   void SetCPUMemManager();
 
+  bool GetMemUceInfo(int32_t device_id) override;
+  void UceMemRepair(int32_t device_id) override;
+  void StopDevice(int32_t device_id) override;
+  std::vector<std::pair<device::DeviceMemPtr, size_t>> GetMemUceAddr() override;
+
  private:
   friend class GeGraphExecutor;
   static void GeSetContextOptions(const std::shared_ptr<MsContext> &ms_context_ptr, transform::SessionOptions *options);
@@ -151,6 +183,8 @@ class GeDeviceResManager : public DeviceResManager {
   KernelRuntime *runtime_instance_ = nullptr;
   // Only used in graph_mode with MS_DISABLE_REF_MODE, delete it when delete MS_DISABLE_REF_MODE
   bool is_use_cpu_memory_ = false;
+  MemUceInfo mem_uce_info_;
+  std::mutex mem_uce_info_mutex_;
 };
 }  // namespace ascend
 }  // namespace device

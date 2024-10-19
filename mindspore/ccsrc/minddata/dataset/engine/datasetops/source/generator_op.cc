@@ -24,22 +24,25 @@
 
 namespace mindspore {
 namespace dataset {
-GeneratorOp::GeneratorOp(py::function generator_function, std::vector<std::string> column_names,
+GeneratorOp::GeneratorOp(const py::function &generator_function, std::vector<std::string> column_names,
                          std::vector<DataType> column_types, int32_t prefetch_size, int32_t connector_size,
                          std::shared_ptr<SamplerRT> sampler, int32_t num_parallel_workers)
     : PipelineOp(connector_size, std::move(sampler)),
-      generator_function_(std::move(generator_function)),
       column_names_(std::move(column_names)),
       column_types_(std::move(column_types)),
       prefetch_size_(prefetch_size),
       generator_counter_(0),
       num_parallel_workers_(num_parallel_workers),
-      num_rows_sampled_{0} {}
+      num_rows_sampled_{0} {
+  py::gil_scoped_acquire gil_acquire;
+  generator_function_ = generator_function;
+}
 
 GeneratorOp::~GeneratorOp() {
-  // we need to acquire gil before release py::object
+  // we need to acquire gil before release python object
   py::gil_scoped_acquire gil_acquire;
-  (void)generator_.release();
+  generator_ = py::none();
+  generator_function_ = py::none();
 }
 
 void GeneratorOp::Print(std::ostream &out, bool show_all) const {
@@ -95,6 +98,36 @@ Status GeneratorOp::CreateGeneratorObject() {
     }
   }
   return ret;
+}
+
+Status GeneratorOp::Launch() {
+  // Launch the python multiprocessing
+  if (python_multiprocessing_runtime_) {
+    py::gil_scoped_acquire gil_acquire;
+    MS_LOG(DEBUG) << "Launch Python Multiprocessing for GeneratorOp: " << id();
+    try {
+      python_multiprocessing_runtime_->launch(id());
+    } catch (py::error_already_set &e) {
+      std::string traceback;
+      try {
+        // Construct python-like traceback
+        py::list tb = py::module::import("traceback").attr("format_tb")(e.trace());
+        traceback = "Traceback (most recent call last):\n";
+        for (auto t : tb) {
+          traceback += py::reinterpret_borrow<py::str>(t);
+        }
+        traceback += e.what();
+      } catch (std::exception &) {
+        // Back to original exception
+        traceback = e.what();
+      }
+
+      // Restore exception to python
+      e.restore();
+      RETURN_STATUS_ERROR(StatusCode::kMDPyFuncException, traceback);
+    }
+  }
+  return DatasetOp::Launch();
 }
 
 // Reentrant init method.
@@ -211,9 +244,9 @@ Status GeneratorOp::operator()() {
     bool eoe = false;
     TensorRow new_row;
     {
-      RETURN_IF_NOT_OK(CollectOpInfoStart(this->NameWithID(), "AcquireGIL"));
+      uint64_t start_time = GetSyscnt();
       py::gil_scoped_acquire gil_acquire;
-      RETURN_IF_NOT_OK(CollectOpInfoEnd(this->NameWithID(), "AcquireGIL"));
+      RETURN_IF_NOT_OK(CollectOpInfo(this->NameWithID(), "AcquireGIL", start_time));
       if (Py_IsInitialized() == 0) {
         RETURN_STATUS_ERROR(StatusCode::kMDPythonInterpreterFailure,
                             "[Internal ERROR] Python Interpreter is finalized");
@@ -222,9 +255,9 @@ Status GeneratorOp::operator()() {
 #ifndef ENABLE_SECURITY
         auto start = ProfilingTime::GetCurMilliSecond();
 #endif
-        RETURN_IF_NOT_OK(CollectOpInfoStart(this->NameWithID(), "__next__"));
+        start_time = GetSyscnt();
         RETURN_IF_NOT_OK(PyRowToTensorRow(generator_.attr("__next__")(), &new_row));
-        RETURN_IF_NOT_OK(CollectOpInfoEnd(this->NameWithID(), "__next__"));
+        RETURN_IF_NOT_OK(CollectOpInfo(this->NameWithID(), "__next__", start_time));
 #ifndef ENABLE_SECURITY
         auto end = ProfilingTime::GetCurMilliSecond();
         if ((end - start) / num_parallel_workers_ > kGetItemTimeOutMilliSeconds) {
@@ -241,7 +274,8 @@ Status GeneratorOp::operator()() {
         eoe = e.matches(PyExc_StopIteration);
         // Pop up non StopIteration Python Exception
         if (!eoe) {
-          RETURN_IF_NOT_OK(CollectOpInfoEnd(this->NameWithID(), "__next__", {{"TensorRowFlags", "Exception"}}));
+          RETURN_IF_NOT_OK(
+            CollectOpInfo(this->NameWithID(), "__next__", start_time, {{"TensorRowFlags", "Exception"}}));
           std::string traceback;
           try {
             // Construct python-like traceback
@@ -260,7 +294,8 @@ Status GeneratorOp::operator()() {
           e.restore();
           RETURN_STATUS_ERROR(StatusCode::kMDPyFuncException, traceback);
         }
-        RETURN_IF_NOT_OK(CollectOpInfoEnd(this->NameWithID(), "__next__", {{"TensorRowFlags", "StopIteration"}}));
+        RETURN_IF_NOT_OK(
+          CollectOpInfo(this->NameWithID(), "__next__", start_time, {{"TensorRowFlags", "StopIteration"}}));
         // Restore exception to python
         e.restore();
 
@@ -316,6 +351,10 @@ Status GeneratorOp::Reset() {
     wp_.Set();
   }
   return Status::OK();
+}
+
+void GeneratorOp::SetPythonMp(std::shared_ptr<PythonMultiprocessingRuntime> python_multiprocessing_runtime) {
+  python_multiprocessing_runtime_ = std::move(python_multiprocessing_runtime);
 }
 
 Status GeneratorOp::ComputeColMap() {

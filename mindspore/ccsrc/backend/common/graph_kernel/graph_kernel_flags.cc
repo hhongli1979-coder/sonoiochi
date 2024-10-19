@@ -170,8 +170,11 @@ class FlagRegister {
 }  // namespace
 
 bool GraphKernelFlags::IsEnableKernelPacket() const {
-  // Default disable kernelpacket now.
-  // todo: default enable when jit_level is O1.
+  // when jit_level is O1 (enable dvm), default enable kernel packet, user can use the environment to disable it.
+  // whne jit_level is O0, default disable kernel packet, user can use the environment to enable it.
+  if (IsEnableGraphKernel()) {
+    return common::GetEnv("MS_DEV_ENABLE_KERNEL_PACKET") != "off";
+  }
   return common::GetEnv("MS_DEV_ENABLE_KERNEL_PACKET") == "on";
 }
 
@@ -274,7 +277,7 @@ void GraphKernelFlags::CheckSupport() const {
 #else
       if (const_cast<GraphKernelFlags *>(this)->kernel_generator == "DVM") {
         auto const &soc_version = context->ascend_soc_version();
-        if (!soc_version.empty() && soc_version != "ascend910b" && soc_version != "ascend910c") {
+        if (!soc_version.empty() && soc_version != "ascend910b" && soc_version != "ascend910_93") {
           MS_LOG(WARNING) << "DVM does not support " << soc_version << ".";
           const_cast<GraphKernelFlags *>(this)->opt_level = OptLevel_0;
           return;
@@ -307,6 +310,11 @@ void GraphKernelFlags::Refresh() {
   if (IsEnableGraphKernel()) {
     MS_LOG(INFO) << "graph_kernel_flags = \"" << flags_cache_ << "\", all flags: " << DumpAllFlags();
   }
+  // if set MS_DEV_RUNTIME_CONF, will print jit_level, reuse this env to print graph kernel flag
+  static std::string is_enable_runtime_cfg = common::GetEnv(common::kRuntimeConf);
+  if (!is_enable_runtime_cfg.empty()) {
+    std::cout << "graph_kernel_flags = \"" << flags_cache_ << "\"" << std::endl;
+  }
 }
 
 void GraphKernelFlags::RegisterFlags(std::map<std::string, std::string> *flag_map) {
@@ -314,11 +322,11 @@ void GraphKernelFlags::RegisterFlags(std::map<std::string, std::string> *flag_ma
   bool has_enable_dynamic_shape_fusion = (flag_map->find("enable_dynamic_shape_fusion") != flag_map->end());
   FlagRegister reg(flag_map);
   bool is_ascend{false};
-  bool is_910bc{false};
+  bool is_910b{false};
   auto context_ptr = MsContext::GetInstance();
   if (context_ptr != nullptr) {
     auto const &soc_version = context_ptr->ascend_soc_version();
-    is_910bc = (soc_version == "ascend910b") || (soc_version == "ascend910c");
+    is_910b = (soc_version == "ascend910b") || (soc_version == "ascend910_93");
     is_ascend = (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
   }
 
@@ -335,7 +343,7 @@ void GraphKernelFlags::RegisterFlags(std::map<std::string, std::string> *flag_ma
 
   // Boolean flags
   reg.AddFlag("dump_as_text", &dump_as_text);
-  reg.AddFlag("enable_stitch_fusion", &enable_stitch_fusion, (opt_level == OptLevel_3 && !is_910bc));
+  reg.AddFlag("enable_stitch_fusion", &enable_stitch_fusion, (opt_level == OptLevel_3 && !is_910b));
   reg.AddFlag("enable_recompute_fusion", &enable_recompute_fusion, opt_level >= OptLevel_2);
   reg.AddFlag("enable_parallel_fusion", &enable_parallel_fusion, opt_level == OptLevel_3);
   reg.AddFlag("enable_horizontal_fusion", &enable_horizontal_fusion);
@@ -384,6 +392,7 @@ void GraphKernelFlags::RegisterFlags(std::map<std::string, std::string> *flag_ma
   reg.AddFlag("disable_cce_lib_ops", &disable_cce_lib_ops);
   reg.AddFlag("enable_packet_ops_only", &enable_packet_ops_only);
   reg.AddFlag("disable_packet_ops", &disable_packet_ops);
+  reg.AddFlag("disable_matmul_post_fusion", &disable_matmul_post_fusion);
 
   if (enable_dynamic_shape_fusion && !is_ascend) {
     kernel_generator = "AKG_V2";
@@ -403,6 +412,12 @@ void GraphKernelFlags::RegisterFlags(std::map<std::string, std::string> *flag_ma
       << "For Graph Kernel Fusion, the flag '--enable_auto_tensor_inplace' set in 'graph_kernel_flags' is "
          "not supported on Ascend and will be turned off now";
     enable_auto_tensor_inplace = false;
+  }
+  if (is_ascend && enable_parallel_fusion) {
+    std::cout
+      << "[WARNING] The flag '--enable_parallel_fusion' set in 'graph_kernel_flags' will enable parallel fusion, "
+         "which is an experimental feature, please check if 'graph_kernel_flags' is purposely set."
+      << std::endl;
   }
 }
 
@@ -457,6 +472,7 @@ std::string GraphKernelFlags::DumpAllFlags() const {
   json["disable_cce_lib_ops"] = disable_cce_lib_ops;
   json["enable_packet_ops_only"] = enable_packet_ops_only;
   json["disable_packet_ops"] = disable_packet_ops;
+  json["disable_matmul_post_fusion"] = disable_matmul_post_fusion;
 
   return json.dump();
 }

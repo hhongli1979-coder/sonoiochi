@@ -38,9 +38,9 @@ from ..auto_generate import (Add, Addcdiv, Addcmul, ReduceMean, ReduceSum, Reduc
                              Greater, GreaterEqual, Gcd, LogicalNot, LogicalAnd, LogicalOr,
                              LogicalXor, Cos, ACos, Sin, Asin, Abs, Round, Atan, Atanh, Atan2,
                              LinSpace, MatrixDeterminant, LogMatrixDeterminant, Erfinv, Conj,
-                             Real, Complex, Angle, MatrixExp, CholeskyInverse, Trace, Cholesky,
+                             Real, Complex, Angle, MatrixExp, CholeskyInverse, Trace, Cholesky, Cross,
                              FFTWithSize, NextAfter, NanToNum, Eig, Qr, Roll, Maximum, Div, DivMod, CumProd,
-                             CumSum, Less, LessEqual, AssignAdd, IsFinite, IsClose, TanhGrad)
+                             CumSum, Less, LessEqual, AssignAdd, IsFinite, IsClose, TanhGrad, Xlogy, Trunc, Sign)
 
 
 def _infer_shape_reduce(x, axis, keep_dims, prim_name):
@@ -135,64 +135,6 @@ class _MathBinaryOp(_BinaryOp):
             return shape_value
         real_shape = [dim if cmp_dim > 0 else cmp_dim for dim, cmp_dim in zip(shape_value, cmp_shape)]
         return tuple(real_shape)
-
-class SilentCheck(Primitive):
-    """
-    Implement SilentCheck on `pre_val`, `min_val`, `max_val`, `result` and
-    update them inplace with given parameters.
-
-    Args:
-        c_min_steps (int): an int determines...
-
-        c_thresh_l1 (float): a float determines...
-
-        c_coeff_l1 (float): a float determines...
-
-        c_thresh_l2 (float): a float determines...
-
-        c_coeff_l2 (float): a float determines...
-
-    Inputs:
-        - **val** (Tensor) - Tensor with dtype float32.
-        - **input_grad** (Parameter) - Tensor with dtype float32.
-        - **pre_val** (Parameter) - Input Parameter with dtype float32.
-        - **min_val** (Parameter) - Input Parameter with dtype float32.
-        - **max_val** (Parameter) - Input Parameter with dtype float32.
-        - **val_counter** (Parameter) - Input Parameter with dtype int32.
-
-    Outputs:
-        Tuple of 5 Tensors, the updated parameters.
-        - **input_grad** (Tensor) - Tensor with dtype float32.
-        - **pre_val** (Tensor) - Tensor with dtype float32.
-        - **min_val** (Tensor) - Tensor with dtype float32.
-        - **max_val** (Tensor) - Tensor with dtype float32.
-        - **result** (Tensor) - Tensor with dtype int32.
-
-    Raises:
-        TypeError: If `val` is not Tensor with dtype float32.
-        TypeError: If `result` is not Tensor with dtype int32.
-        TypeError: If `pre_val`, `min_val`, `max_val`, `input_grad` are not all Parameter type with dtype float32.
-        TypeError: If `c_thresh_l1` or `c_coeff_l1` is not a float number.
-        TypeError: If `c_min_steps` is not an int number.
-
-    Supported Platforms:
-        ``Ascend``
-
-    Examples:
-        >>> from mindspore.ops.operations.math_ops import SilentCheck
-        >>> silent_check = SilentCheck()
-        xxx
-    """
-
-    @prim_attr_register
-    def __init__(self, c_min_steps, c_thresh_l1, c_coeff_l1, c_thresh_l2, c_coeff_l2):
-        """Initialize SilentCheck."""
-        validator.check_value_type("c_min_steps", c_min_steps, [int], self.name)
-        validator.check_value_type("c_thresh_l1", c_thresh_l1, [float], self.name)
-        validator.check_value_type("c_coeff_l1", c_coeff_l1, [float], self.name)
-        validator.check_value_type("c_thresh_l2", c_thresh_l2, [float], self.name)
-        validator.check_value_type("c_coeff_l2", c_coeff_l2, [float], self.name)
-        self.add_prim_attr('side_effect_mem', True)
 
 
 class _BitwiseBinaryOp(_MathBinaryOp):
@@ -1041,8 +983,8 @@ class Sub(_MathBinaryOp):
     Inputs:
         - **x** (Union[Tensor, number.Number, bool]) - The first input is a number.Number or
           a bool or a tensor whose data type is
-          `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
-          `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_.
+          `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_ or
+          `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_.
         - **y** (Union[Tensor, number.Number, bool]) - The second input, when the first input is a Tensor,
           the second input should be a number.Number or bool value, or a Tensor whose data type is number or bool.
 
@@ -1246,7 +1188,7 @@ class Histogram(Primitive):
         - **x** (Tensor) - the input tensor, type support list: [float16, float32, int32].
 
     Outputs:
-        Tensor, 1-D Tensor with type int32.
+        1-D Tensor. If the input is int32, the output returns int32, otherwise it returns float32.
 
     Raises:
         TypeError: If `x` is not a Tensor.
@@ -1264,7 +1206,7 @@ class Histogram(Primitive):
         >>> op = ops.Histogram(bins=4, min=0.0, max=3.0)
         >>> y = op(x)
         >>> print(y)
-        [0 2 1 0]
+        [0. 2. 1. 0.]
     """
 
     @prim_attr_register
@@ -1440,8 +1382,8 @@ class DivNoNan(Primitive):
     Inputs:
         - **x1** (Union[Tensor, number.Number, bool]) - The first input is a number.Number or
           a bool or a tensor whose data type is
-          `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
-          `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_.
+          `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_ or
+          `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_.
         - **x2** (Union[Tensor, number.Number, bool]) - The second input is a number.Number or
           a bool when the first input is a bool or a tensor whose data type is number or bool\_.
           When the first input is Scalar, the second input must be a Tensor whose data type is number or bool\_.
@@ -1801,48 +1743,6 @@ class Xdivy(Primitive):
             out = np.array(out, x.dtype)
             return Tensor(out)
         return None
-
-
-class Xlogy(Primitive):
-    r"""
-    Computes the first input tensor multiplied by the logarithm of second input tensor element-wise.
-    Returns zero when `x` is zero.
-
-    Refer to :func:`mindspore.ops.xlogy` for more details.
-
-    Inputs:
-        - **x** (Union[Tensor, number.Number, bool]) - The first input is a number.Number or
-          a bool or a tensor whose data type is
-          `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
-          `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_.
-        - **y** (Union[Tensor, number.Number, bool]) - The second input is a number.Number or
-          a bool when the first input is a tensor or a tensor whose data type is number or bool\_.
-          When the first input is Scalar, the second input must be a Tensor whose data type is number or bool\_.
-
-    Outputs:
-        Tensor, the shape is the same as the one after broadcasting,
-        and the data type is the one with higher precision or higher digits among the two inputs.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> x = Tensor(np.array([-5, 0, 4]), mindspore.float32)
-        >>> y = Tensor(np.array([2, 2, 2]), mindspore.float32)
-        >>> xlogy = ops.Xlogy()
-        >>> output = xlogy(x, y)
-        >>> print(output)
-        [-3.465736   0.        2.7725887]
-    """
-    __mindspore_signature__ = (sig.sig_dtype.T, sig.sig_dtype.T)
-
-    @prim_attr_register
-    def __init__(self):
-        """Initialize Xlogy."""
-        self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
 
 
 class _LogicBinaryOp(_BinaryOp):
@@ -2564,55 +2464,17 @@ class NMSWithMask(PrimitiveWithInfer):
         return bboxes_dtype, mstype.int32, mstype.bool_
 
 
-class Sign(Primitive):
-    r"""
-    Performs sign on the tensor element-wise. Notice: when the input is NaN and dtype is float64, the output of this
-    operator is NaN.
-
-    .. math::
-        sign(x) = \begin{cases} -1, &if\ x < 0 \cr
-        0, &if\ x = 0 \cr
-        1, &if\ x > 0\end{cases}
-
-    Inputs:
-        - **x** (Tensor) - The input tensor of any dimension.
-
-    Outputs:
-        Tensor, has the same shape and dtype as the `x`.
-
-    Raises:
-        TypeError: If `x` is not a Tensor.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-         >>> import mindspore
-         >>> import numpy as np
-         >>> from mindspore import Tensor, ops
-         >>> x = Tensor(np.array([[2.0, 0.0, -1.0]]), mindspore.float32)
-         >>> sign = ops.Sign()
-         >>> output = sign(x)
-         >>> print(output)
-         [[ 1.  0. -1.]]
-    """
-
-    @prim_attr_register
-    def __init__(self):
-        pass
-
-
 class Tan(Primitive):
     r"""
-    Computes tangent of `x` element-wise.
+    Computes tangent of `input` element-wise.
 
     Refer to :func:`mindspore.ops.tan` for more details.
 
     Inputs:
-        - **x** (Tensor) - Input tensor of any dimension.
+        - **input** (Tensor) - Input tensor of any dimension.
 
     Outputs:
-        Tensor, has the same shape as `x`.
+        Tensor, has the same shape as `input`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -2631,7 +2493,7 @@ class Tan(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize Tan"""
-        self.init_prim_io_names(inputs=['x'], outputs=['y'])
+        self.init_prim_io_names(inputs=['input'], outputs=['output'])
 
 
 class SquareSumAll(Primitive):
@@ -3703,37 +3565,6 @@ class Imag(Primitive):
         self.init_prim_io_names(inputs=['input'], outputs=['output'])
 
 
-class Trunc(Primitive):
-    """
-    Returns a new tensor with the truncated integer values of the elements of input.
-
-    Refer to :func:`mindspore.ops.trunc` for more details.
-
-    Inputs:
-        - **input_x** (Tensor) - Input tensor of any dimension.
-
-    Outputs:
-        Tensor, the same shape and data type as `input_x`.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> x = Tensor(np.array([3.4742, 0.5466, -0.8008, -3.9079]), mindspore.float32)
-        >>> output = ops.Trunc()(x)
-        >>> print(output)
-        [ 3.  0. -0. -3.]
-    """
-
-    @prim_attr_register
-    def __init__(self):
-        """Initialize Trunc"""
-        self.init_prim_io_names(inputs=['input'], outputs=['output'])
-
-
 class TridiagonalMatMul(Primitive):
     """
     Return the result of a multiplication of two matrices, where the left one is a Tridiagonal Matrix.
@@ -4293,49 +4124,6 @@ class Polygamma(Primitive):
     def __init__(self):
         """Initialize Polygamma"""
         self.init_prim_io_names(inputs=['a', 'x'], outputs=['y'])
-
-
-class Cross(Primitive):
-    """
-    Returns the cross product of vectors in dimension `dim` of x1 and x2.
-
-    .. warning::
-        This is an experimental API that is subject to change or deletion.
-
-    Refer to :func:`mindspore.ops.cross` for more details.
-
-    Args:
-        dim (int): Spefcified dim along which to cumpute cross product with. Default: ``-65530`` .
-
-    Inputs:
-        - **x1** (Tensor) - Input Tensor.
-        - **x2** (Tensor) - Another input Tensor, must have the same shape and
-          the same type as `x1`, and the size of their `dim` dimension should be 3.
-
-    Outputs:
-        Tensor, has the same shape and type as inputs.
-
-    Supported Platforms:
-        ``Ascend`` ``CPU``
-
-    Examples:
-        >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor
-        >>> from mindspore import dtype as mstype
-        >>> from mindspore import ops
-        >>> cross = ops.Cross(dim = 0)
-        >>> x1 = Tensor([1, 2, 3], mstype.int8)
-        >>> x2 = Tensor([1, 2, 3], mstype.int8)
-        >>> output = cross(x1, x2)
-        >>> print(output)
-        [0 0 0]
-    """
-
-    @prim_attr_register
-    def __init__(self, dim=-65530):
-        validator.check_value_type('dim', dim, [int], self.name)
-        self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['y'])
 
 
 class RaggedRange(Primitive):

@@ -102,7 +102,9 @@ bool IsConstant(const ValuePtr &value) {
   if (value->isa<tensor::BaseTensor>()) {
     const auto &tensor = value->cast<tensor::BaseTensorPtr>();
     auto auto_grad_meta_data = tensor->auto_grad_meta_data();
-    MS_EXCEPTION_IF_NULL(auto_grad_meta_data);
+    if (auto_grad_meta_data == nullptr) {
+      return true;
+    }
     if (auto_grad_meta_data->input_type() == InputType::kParameter ||
         auto_grad_meta_data->input_type() == InputType::kInput) {
       return false;
@@ -112,18 +114,45 @@ bool IsConstant(const ValuePtr &value) {
       return false;
     }
     return true;
-  } else if (value->isa<ValueSequence>()) {
+  }
+  if (value->isa<ValueSequence>()) {
     auto val_seq = value->cast<ValueSequencePtr>();
     return std::all_of(val_seq->value().begin(), val_seq->value().end(),
                        [](const ValuePtr &value) { return IsConstant(value); });
-  } else if (value->isa<tensor::COOTensor>()) {
+  }
+  if (value->isa<tensor::COOTensor>()) {
     auto coo_tensor = value->cast<tensor::COOTensorPtr>();
     return IsConstant(coo_tensor->GetIndices());
-  } else if (value->isa<tensor::CSRTensor>()) {
+  }
+  if (value->isa<tensor::CSRTensor>()) {
     auto csr_tensor = value->cast<tensor::CSRTensorPtr>();
     return IsConstant(csr_tensor->GetIndices());
   }
   return true;
+}
+
+GradParamPtr ConstructCustomBpropInputs(const CustomContext &context) {
+  MS_LOG(DEBUG) << "Begin ConstructCustomBpropInputs";
+  py::gil_scoped_acquire gil_acquire;
+  auto fake_prim = std::make_shared<PrimitivePy>(prim::kPrimHookBackward->name());
+  fake_prim->set_bprop_cls_name(context.cell_name);
+  fake_prim->SetHookFn(context.bprop_fn, HookType::kCellCustomBprop);
+  (void)fake_prim->AddAttr("cell_name", MakeValue(context.cell_name));
+  (void)fake_prim->AddAttr(parse::CUSTOM_BPROP_NAME, MakeValue(true));
+  auto op_grad_info = std::make_shared<OpGradInfo>();
+  op_grad_info->op_prim = fake_prim;
+  op_grad_info->is_need_recompute = context.is_recompute;
+  op_grad_info->input_value = context.inputs;
+  std::transform(
+    context.inputs.begin(), context.inputs.end(), std::back_inserter(op_grad_info->input_abs),
+    [](const auto &value) { return PyNativeAlgo::Common::SetAbstractValueToAnyValue(value->ToAbstract()); });
+  op_grad_info->out_value = context.output;
+  op_grad_info->out_abs = PyNativeAlgo::Common::SetAbstractValueToAnyValue(context.output->ToAbstract());
+  op_grad_info->input_value_grad_type = context.input_value_grad_type;
+  op_grad_info->weight_size = context.weight_size;
+  auto grad_param = std::make_shared<GradParam>(op_grad_info, true);
+  MS_LOG(DEBUG) << "End ConstructCustomBpropInputs";
+  return grad_param;
 }
 }  // namespace
 
@@ -183,8 +212,7 @@ void IrFunctionNode::ReplaceEdges() {
 }
 
 IrGrad::IrGrad(const std::vector<ValuePtr> &input_param_values, const AbstractBasePtrList &abs_list,
-               size_t op_num_in_bprop_graph, const runtime::AsyncHqueuePtr &assist_queue, bool grad_by_value,
-               bool is_run_recompute)
+               size_t op_num_in_bprop_graph, bool grad_by_value, bool is_run_recompute)
     : ad_param_(std::make_shared<AdParam>()) {
   ad_param()->tape_->debug_info()->set_name("grad_top");
   MS_LOG(DEBUG) << "Start IrGrad, input size: " << input_param_values.size();
@@ -192,12 +220,13 @@ IrGrad::IrGrad(const std::vector<ValuePtr> &input_param_values, const AbstractBa
   ad_param()->anfnode_to_variable_adjoint_.reserve(op_num_in_bprop_graph);
   ad_param()->users_.dout_user_.reserve(op_num_in_bprop_graph);
   ad_param()->weights_used_in_graph_.reserve(op_num_in_bprop_graph);
+  param_meta_grad_info_.reserve(op_num_in_bprop_graph);
 
   for (size_t i = 0; i < input_param_values.size(); ++i) {
     auto input_parameter = ad_param()->fg_->add_parameter();
     input_parameter->set_abstract(abs_list[i]);
     input_parameter->set_name(input_parameter->UniqueName());
-    TraceGuard trace_guard(std::make_shared<TraceCopy>(input_parameter->debug_info()));
+    TraceGuard trace_guard(MakeTraceInfo<TraceCopy>(input_parameter->debug_info()));
     auto tape_parameter = ad_param()->tape_->add_parameter();
     tape_parameter->set_abstract(abs_list[i]);
 
@@ -207,7 +236,8 @@ IrGrad::IrGrad(const std::vector<ValuePtr> &input_param_values, const AbstractBa
     auto input_adjoint = std::make_shared<IrVariable>(func_node, input_param_values[i], true);
 
     if (!input_param_values[i]->isa<ValueSequence>()) {
-      PyNativeAlgo::AutoGrad::SetGradInfoForInputs(input_param_values[i], input_adjoint, input_parameter);
+      PyNativeAlgo::AutoGrad::SetGradInfoForInputs(input_param_values[i], input_adjoint, &param_meta_grad_info_,
+                                                   input_parameter);
     } else {
       input_adjoint->set_is_need_grad(false);
     }
@@ -215,7 +245,6 @@ IrGrad::IrGrad(const std::vector<ValuePtr> &input_param_values, const AbstractBa
     (void)ad_param()->variable_adjoint_set_.insert(input_adjoint);
   }
 
-  assist_queue_ = assist_queue;
   grad_by_value_ = grad_by_value;
   device_target_ = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   ir_bprop_ = std::make_unique<IrBprop>(ad_param_, device_target_, grad_by_value_, is_run_recompute);
@@ -230,7 +259,13 @@ bool IrGrad::KPynativeOp(const GradParamPtr &grad_param) {
     MS_LOG(DEBUG) << "Prim " << prim->name() << " does not need to do op grad.";
     return true;
   }
-
+  // Custom forward cnode no need record in bprop graph, because it is a flag cnode for run python. So just create
+  // bprop_cut grad op is ok
+  bool is_custom_prim =
+    IsPrimitiveEquals(prim, prim::kPrimHookBackward) || IsPrimitiveEquals(prim, prim::kPrimCellBackwardHook);
+  if (is_custom_prim) {
+    ir_bprop()->pass_forward()->PassForHookOp(grad_param->op_grad_info);
+  }
   auto cloned_value = grad_param->op_grad_info->out_value;
   if (grad_param->op_grad_info->out_value->isa<ValueSequence>()) {
     cloned_value = ShallowCopyTensorValue(grad_param->op_grad_info->out_value);
@@ -244,10 +279,6 @@ bool IrGrad::KPynativeOp(const GradParamPtr &grad_param) {
                                              grad_param->op_grad_info->out_abs, SpecialType::kZerosLikeType);
   auto fn = std::make_shared<IrFunctionNode>(ad_param()->tape_, dout);
   auto variable_adjoint = std::make_shared<IrVariable>(fn, cloned_value);
-  // Custom forward cnode no need record in bprop graph, because it is a flag cnode for run python. So just create
-  // bprop_cut grad op is ok
-  bool is_custom_prim =
-    IsPrimitiveEquals(prim, prim::kPrimHookBackward) || IsPrimitiveEquals(prim, prim::kPrimCellBackwardHook);
   AnfNodePtr k_node = nullptr;
   if (!grad_by_value_ && !is_custom_prim) {
     k_node = BuildKNode(NewValueNode(prim), grad_param, true);
@@ -266,8 +297,11 @@ bool IrGrad::KPynativeOp(const GradParamPtr &grad_param) {
       ir_bprop_->BuildCustomBpropCNode(input_node, prim, &outputs);
     }
   } else {
-    PyNativeAlgo::AutoGrad::CheckRecomputeInputs(grad_param);
-    ir_bprop_->BuildBPropCutCNode(input_node, prim, &outputs, grad_param->op_grad_info->is_need_recompute);
+    variable_adjoint->set_is_custom_op_variable(true);
+    PyNativeAlgo::AutoGrad::CheckRecomputeInputs(grad_param->op_grad_info->input_value,
+                                                 grad_param->op_grad_info->is_need_recompute);
+    ir_bprop_->BuildBPropCutCNode(input_node, prim, &outputs, grad_param->op_grad_info->weight_size,
+                                  grad_param->op_grad_info->is_need_recompute);
   }
   // cppcheck-suppress unreadVariable
   if (MS_UNLIKELY(outputs.empty())) {
@@ -293,8 +327,8 @@ bool IrGrad::KPynativeWithFProp(const GradParamPtr &grad_param) {
   if (grad_by_value_) {
     for (size_t i = 0; i < grad_param->input_size; ++i) {
       if (PyNativeAlgo::Common::IsParam(grad_param->op_grad_info->input_value_grad_type[i])) {
-        auto parameter =
-          ir_bprop_->MapParameter(grad_param->op_grad_info->input_value[i], grad_param->op_grad_info->input_abs[i]);
+        auto parameter = ir_bprop_->MapParameter(grad_param->op_grad_info->input_value[i],
+                                                 grad_param->op_grad_info->input_abs[i], &param_meta_grad_info_);
         MS_EXCEPTION_IF_NULL(parameter);
         (void)args_node_list.emplace_back(parameter);
         continue;
@@ -337,8 +371,8 @@ CNodePtr IrGrad::GetBPropCNode(const GradParamPtr &grad_param, const AnfNodePtrL
   bool is_jit_dynamic_shape = grad_param->is_jit_graph && grad_param->use_dynamic_shape_process;
   // Save replace info in first time
   if (!cache_hit && is_jit_dynamic_shape && grad_param->has_added_v) {
-    const auto &jit = PyNativeAlgo::Common::GetPyNativeExecutor()->grad_executor()->jit();
-    jit->SaveForwardOutputTensorInfoInBpropGraph(bprop_graph);
+    const auto &jit = PyNativeExecutor::grad_executor()->jit();
+    jit->SaveForwardOutputTensorInfoInBpropGraph(bprop_graph, grad_param->graph_cache_key);
   }
 
   // Call by tape_
@@ -392,9 +426,15 @@ void IrGrad::UpdateOutputNodeOfTopCell(const ValuePtr &sens_out) {
                                      runtime::ProfilerEvent::kPyNativeGradUpdateSens,
                                      runtime::ProfilerRecorder::kNoName, true);
   MS_EXCEPTION_IF_NULL(sens_out);
-  MS_LOG(DEBUG) << "Real output of top cell is " << PyNativeAlgo::Common::GetIdByValue(sens_out);
+  MS_LOG(DEBUG) << "Real output of top cell is " << PyNativeAlgo::Common::GetIdByValue(sens_out) << " "
+                << sens_out->ToString();
   ad_param()->sens_value_ = sens_out;
   UpdateSensParameter(ad_param()->sens_value_);
+}
+
+void IrGrad::CallCustomBprop(const CustomContext &context) {
+  auto grad_param = ConstructCustomBpropInputs(context);
+  (void)KPynativeOp(grad_param);
 }
 
 FuncGraphPtr IrGrad::Finish(const tensor::BaseTensorPtrList &weights, const std::vector<size_t> &grad_position,
@@ -410,10 +450,6 @@ FuncGraphPtr IrGrad::Finish(const tensor::BaseTensorPtrList &weights, const std:
   // Replace Parameter of primal func graph with parameter of ad_param()->tape_;
   ReplacePrimalParameter(grad_attr.has_sens);
   PyNativeAlgo::Common::DumpGraphIR("before_final_opt.ir", ad_param()->tape_);
-  // Clear weights grad info
-  for (const auto &weight : weights) {
-    weight->set_auto_grad_meta_data(nullptr);
-  }
   return ad_param()->tape_;
 }
 
@@ -424,11 +460,12 @@ CNodePtr IrGrad::ConstructBpropGraphInput(const GradParamPtr &grad_param, const 
   AnfNodePtrList node_list;
   (void)node_list.emplace_back(NewValueNode(grad_param->op_grad_info->op_prim));
   if (grad_by_value_ || is_custom_prim) {
+    // If recomputed, we do not push weight data to cnode inputs.
     for (size_t i = 0; i < grad_param->input_size; ++i) {
       if (PyNativeAlgo::Common::IsParam(grad_param->op_grad_info->input_value_grad_type[i])) {
         // To solve the input is a tuple like (parameter, ...)
-        auto parameter =
-          ir_bprop_->MapParameter(grad_param->op_grad_info->input_value[i], grad_param->op_grad_info->input_abs[i]);
+        auto parameter = ir_bprop_->MapParameter(grad_param->op_grad_info->input_value[i],
+                                                 grad_param->op_grad_info->input_abs[i], &param_meta_grad_info_);
         MS_EXCEPTION_IF_NULL(parameter);
         (void)node_list.emplace_back(parameter);
         continue;
@@ -441,11 +478,10 @@ CNodePtr IrGrad::ConstructBpropGraphInput(const GradParamPtr &grad_param, const 
     if (!ir_bprop_->bprop_graph_run_by_single_op()) {
       ir_bprop()->set_bprop_graph_run_by_single_op([&grad_param]() {
         auto tensor = grad_param->op_grad_info->out_value->template cast<tensor::BaseTensorPtr>();
-        if (tensor == nullptr) {
+        if (tensor == nullptr || tensor->auto_grad_meta_data() == nullptr) {
           return false;
         }
         auto auto_grad_meta = tensor->auto_grad_meta_data();
-        MS_EXCEPTION_IF_NULL(auto_grad_meta);
         return auto_grad_meta->is_register_hook();
       }());
     }
@@ -480,13 +516,14 @@ AnfNodePtr IrGrad::BuildKNodeForCNodeInput(const ValuePtr &input, const abstract
   if (input->isa<tensor::BaseTensor>()) {
     const auto &tensor = input->cast<tensor::BaseTensorPtr>();
     const auto &auto_grad_meta_data = tensor->auto_grad_meta_data();
-    MS_EXCEPTION_IF_NULL(auto_grad_meta_data);
-    auto k_node = auto_grad_meta_data->k_node();
-    if (k_node != nullptr) {
-      return k_node;
-    }
-    if (PyNativeAlgo::Common::IsParam(auto_grad_meta_data->input_type())) {
-      return ir_bprop_->MapParameter(input, abs);
+    if (auto_grad_meta_data != nullptr) {
+      auto k_node = auto_grad_meta_data->k_node();
+      if (k_node != nullptr) {
+        return k_node;
+      }
+      if (PyNativeAlgo::Common::IsParam(auto_grad_meta_data->input_type())) {
+        return ir_bprop_->MapParameter(input, abs, &param_meta_grad_info_);
+      }
     }
   } else if (input->isa<ValueSequence>() && !IsConstant(input)) {
     AnfNodePtrList inputs;
@@ -588,6 +625,7 @@ void IrGrad::UpdateSensParameter(const ValuePtr &value) {
     if (auto_grad_meta_data->input_type() == InputType::kParameter && variable == nullptr) {
       (void)ir_bprop_->AddParameterNode(sens_tensor,
                                         PyNativeAlgo::Common::SetAbstractValueToAnyValue(sens_tensor->ToAbstract()));
+      param_meta_grad_info_[sens_tensor] = auto_grad_meta_data;
     }
   } else if (value->isa<ValueSequence>()) {
     const auto &value_seq = value->cast<ValueSequencePtr>()->value();
@@ -617,7 +655,9 @@ void IrGrad::SetSensAndWeights(const tensor::BaseTensorPtrList &weights, bool ha
   if (has_sens_arg) {
     sens_param = ad_param()->tape_->add_parameter();
     sens_param->set_name(sens_param->UniqueName());
-    sens_param->debug_info()->set_name("sens");
+    if (sens_param->debug_info() != nullptr) {
+      sens_param->debug_info()->set_name("sens");
+    }
     sens_param->set_abstract(sens_abstract);
   }
   // Update dout for dout
@@ -639,6 +679,7 @@ void IrGrad::SetSensAndWeights(const tensor::BaseTensorPtrList &weights, bool ha
   for (auto &weight : ad_param_->weights_used_in_graph_) {
     auto tensor = PyNativeAlgo::Common::GetTensorFromParam(weight);
     MS_EXCEPTION_IF_NULL(tensor);
+    // Need get grad, but not used in bprop graph
     if (need_grad_weights_.find(tensor->id()) == need_grad_weights_.end()) {
       UpdateTapeParameter(tensor);
     }
@@ -650,6 +691,7 @@ AnfNodePtr IrGrad::GetGradNodeByIndex(const tensor::BaseTensorPtr &tensor) {
   auto auto_grad_meta_data = tensor->auto_grad_meta_data();
   MS_EXCEPTION_IF_NULL(auto_grad_meta_data);
   auto variable = auto_grad_meta_data->variable();
+  MS_LOG(DEBUG) << "Get variable " << (variable != nullptr ? variable->ToString() : "is nullptr");
   if (variable != nullptr && variable->is_need_grad()) {
     // If weight used in the forward network, but requires_grad is false, return zero like.
     if (tensor->param_info() != nullptr && !tensor->param_info()->requires_grad()) {
@@ -660,7 +702,8 @@ AnfNodePtr IrGrad::GetGradNodeByIndex(const tensor::BaseTensorPtr &tensor) {
     MS_EXCEPTION_IF_NULL(ir_variable);
     return ir_variable->RealDout();
   }
-  MS_LOG(INFO) << "parameter does not need grad, tensor: " << PyNativeAlgo::Common::GetIdByValue(tensor);
+  MS_LOG(INFO) << "weight not participate in forward calculation, but requires grad, id: "
+               << PyNativeAlgo::Common::GetIdByValue(tensor);
   return PyNativeAlgo::AutoGrad::BuildSpecialNode(ad_param()->tape_, tensor, nullptr, SpecialType::kZerosLikeType);
 }
 
@@ -724,9 +767,8 @@ AnfNodePtr IrGrad::GetWeightGrad(bool grad_weights, const tensor::BaseTensorPtrL
     auto weight_grad_ret = ad_param()->tape_->FuncGraph::NewCNode(weights_grad_list);
     weight_grad_ret->set_abstract(std::make_shared<abstract::AbstractTuple>(weights_grad_spec));
     return weight_grad_ret;
-  } else {
-    return GetGradNodeByIndex(weights[0]);
   }
+  return GetGradNodeByIndex(weights[0]);
 }
 
 void IrGrad::SetOutput(const tensor::BaseTensorPtrList &weights, const std::vector<size_t> &grad_position,
@@ -855,7 +897,7 @@ void IrGrad::ReplacePrimalParameter(bool has_sens_arg) {
   ElimateTupleGetItem();
 }
 
-void IrGrad::UpdateTapeParameter(const tensor::BaseTensorPtr &tensor) {
+void IrGrad::UpdateTapeParameter(const tensor::BaseTensorPtr &tensor) const {
   auto p = ad_param()->tape_->add_parameter();
   auto param = ExtractParameter(tensor);
   if (param == nullptr) {
@@ -867,9 +909,11 @@ void IrGrad::UpdateTapeParameter(const tensor::BaseTensorPtr &tensor) {
   if (param_info != nullptr) {
     const auto &param_name = param_info->name();
     p->set_name(param_name);
-    p->debug_info()->set_name(param_name);
+    if (p->debug_info() != nullptr) {
+      p->debug_info()->set_name(param_name);
+    }
   }
-  TraceGuard trace_guard(std::make_shared<TraceCopy>(p->debug_info()));
+  TraceGuard trace_guard(MakeTraceInfo<TraceCopy>(p->debug_info()));
   p->set_default_param(tensor);
   p->set_abstract(PyNativeAlgo::Common::SetAbstractValueToAnyValue(tensor->ToAbstract()));
 }

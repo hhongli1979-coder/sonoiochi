@@ -1,7 +1,7 @@
 mindspore.ops
 ==============
 
-For more information about dynamic shape support status, please refer to `Dynamic Shape Support Status of ops Interface <https://mindspore.cn/docs/en/master/note/dynamic_shape_func.html>`_ .
+For more information about dynamic shape support status, please refer to `Dynamic Shape Support Status of ops Interface <https://mindspore.cn/docs/en/master/api_python/dynamic_shape_func.html>`_ .
 
 Compared with the previous version, the added, deleted and supported platforms change information of `mindspore.ops` operators in MindSpore, please refer to the link `mindspore.ops API Interface Change <https://gitee.com/mindspore/docs/blob/master/resource/api_updates/func_api_updates_en.md>`_.
 
@@ -21,6 +21,7 @@ Neural Network
     mindspore.ops.adaptive_avg_pool3d
     mindspore.ops.adaptive_max_pool1d
     mindspore.ops.adaptive_max_pool2d
+    mindspore.ops.add_layer_norm
     mindspore.ops.avg_pool1d
     mindspore.ops.avg_pool2d
     mindspore.ops.avg_pool3d
@@ -52,6 +53,7 @@ Neural Network
     mindspore.ops.max_unpool2d
     mindspore.ops.max_unpool3d
     mindspore.ops.rms_norm
+    mindspore.ops.rotary_position_embedding
     mindspore.ops.unfold
 
 
@@ -630,6 +632,7 @@ Type Cast
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.ops.cast
     mindspore.ops.is_tensor
     mindspore.ops.scalar_cast
     mindspore.ops.scalar_to_tensor
@@ -692,6 +695,7 @@ Debugging Functions
     :template: classtemplate.rst
 
     mindspore.ops.print_
+    mindspore.ops.tensordump
 
 Sparse Functions
 ----------------

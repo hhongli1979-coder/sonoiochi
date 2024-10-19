@@ -27,7 +27,7 @@
 #include "include/registry/converter_context.h"
 #include "cxx_api/model/acl/acl_model_options.h"
 #include "tools/converter/adapter/acl/common/acl_types.h"
-#include "ops/custom.h"
+#include "infer/custom.h"
 #include "tools/converter/cxx_api/converter_para.h"
 
 namespace mindspore {
@@ -47,6 +47,7 @@ class AclPassImpl {
   virtual STATUS BuildGraph(const FuncGraphPtr &func_graph);
   /* pre or post pass */
   void AdjustDuplicateNodeName(const FuncGraphPtr &func_graph);
+  STATUS RunLiteInnerPass(const FuncGraphPtr &func_graph);
   STATUS RunAclOptimizerPass(const FuncGraphPtr &func_graph);
   STATUS PreProcGraph(const FuncGraphPtr &func_graph);
   STATUS PostProcGraph(const FuncGraphPtr &func_graph);

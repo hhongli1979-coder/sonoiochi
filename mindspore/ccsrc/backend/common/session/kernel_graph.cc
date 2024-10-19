@@ -28,12 +28,12 @@
 #include "kernel/common_utils.h"
 #include "kernel/framework_utils.h"
 #include "kernel/kernel_build_info.h"
-#include "ops/array_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
 #include "ops/op_def.h"
-#include "ops/framework_ops.h"
-#include "ops/nn_optimizer_ops.h"
-#include "ops/other_ops.h"
-#include "ops/sequence_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
+#include "mindspore/ops/op_def/nn_optimizer_ops.h"
+#include "mindspore/ops/op_def/other_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "utils/anf_utils.h"
 #include "utils/check_convert_utils.h"
@@ -335,9 +335,10 @@ void KernelGraph::CreateKernelInfoFromNewParameter(const CNodePtr &cnode) const 
 
 void KernelGraph::ResetAssignInputFeatureMapFlag(const CNodePtr &cnode) const {
   if (kOpAssignKernelNameList.find(common::AnfAlgo::GetCNodeName(cnode)) == kOpAssignKernelNameList.end()) {
-    MS_LOG(EXCEPTION) << "Only supported to change the node [Assign , AssignSub, AssignAdd] node's input feature map "
-                         "flag but got the node :"
-                      << cnode->DebugString();
+    MS_LOG_WITH_NODE(EXCEPTION, cnode)
+      << "Only supported to change the node [Assign , AssignSub, AssignAdd] node's input feature map "
+         "flag but got the node :"
+      << cnode->DebugString();
   }
   auto input_node = common::AnfAlgo::GetInputNode(cnode, 0);
   MS_EXCEPTION_IF_NULL(input_node);
@@ -789,6 +790,24 @@ void KernelGraph::AddRefCorrespondPairs(const AnfWithOutIndex &final_pair, const
   (void)ref_out_in_map_.emplace(final_pair, origin_pair);
 }
 
+void KernelGraph::AddOutFrontPairs(const AnfWithOutIndex &out_pair, const AnfWithOutIndex &front_pair) {
+  if (graph_output_to_front_node_map_.count(out_pair) == 0) {
+    (void)graph_output_to_front_node_map_.emplace(out_pair, front_pair);
+  }
+  if (front_node_to_graph_output_map_.count(front_pair) == 0) {
+    (void)front_node_to_graph_output_map_.emplace(front_pair, out_pair);
+  }
+}
+
+void KernelGraph::AddFrontOutPairs(const AnfWithOutIndex &front_pair, const AnfWithOutIndex &out_pair) {
+  if (front_node_to_graph_output_map_.count(front_pair) == 0) {
+    (void)front_node_to_graph_output_map_.emplace(front_pair, out_pair);
+  }
+  if (graph_output_to_front_node_map_.count(out_pair) == 0) {
+    (void)graph_output_to_front_node_map_.emplace(out_pair, front_pair);
+  }
+}
+
 void KernelGraph::ReplaceRefPair(const AnfWithOutIndex &old_pair, const AnfWithOutIndex &new_pair) {
   // replace key
   if (IsInRefOutputMap(old_pair)) {
@@ -1096,9 +1115,12 @@ void KernelGraph::UpdateInternalParameter() {
     }
     MS_LOG(INFO) << "Cache internal parameter: " << parameter->DebugString()
                  << " to front node: " << new_front_node_with_index.first->DebugString()
+                 << " full name: " << new_front_node_with_index.first->fullname_with_scope()
+                 << " node ptr:" << new_front_node_with_index.first
                  << " with index: " << new_front_node_with_index.second
                  << ", from front node: " << front_node_with_index.first->DebugString()
-                 << " with index: " << front_node_with_index.second;
+                 << " full name: " << front_node_with_index.first->fullname_with_scope()
+                 << ", node ptr: " << front_node_with_index.first << " with index: " << front_node_with_index.second;
     internal_parameter_to_front_node_map_[parameter] = new_front_node_with_index;
   }
 }
@@ -1108,6 +1130,11 @@ void KernelGraph::CacheInternalParameterToFrontNode(const AnfNodePtr &parameter,
   if ((parameter == nullptr) || (front_node_with_index.first == nullptr)) {
     return;
   }
+  MS_LOG(DEBUG) << "Cache internal parameter: " << parameter->DebugString()
+                << " to front node: " << front_node_with_index.first->DebugString()
+                << " full name: " << front_node_with_index.first->fullname_with_scope()
+                << " node ptr:" << front_node_with_index.first << " with index: " << front_node_with_index.second
+                << " for graph:" << ToString();
   internal_parameter_to_front_node_map_[parameter] = front_node_with_index;
 }
 
@@ -1175,10 +1202,18 @@ void KernelGraph::CacheGraphOutputToFrontNodeWithIndex(const AnfNodePtrList &bac
     graph_output_to_front_node_map_[backend_output_node] = front_output_node;
     front_node_to_graph_output_map_[front_output_node] = backend_output_node;
     MS_LOG(INFO) << "Backend output: " << backend_output_node.first->fullname_with_scope()
-                 << " with index: " << backend_output_node.second
+                 << " debug string: " << backend_output_node.first->DebugString()
+                 << " node ptr:" << backend_output_node.first << " with index: " << backend_output_node.second
                  << " map to front node: " << front_output_node.first->fullname_with_scope()
-                 << " with index: " << front_output_node.second;
+                 << " debug string: " << front_output_node.first->DebugString()
+                 << " node ptr: " << front_output_node.first << " with index: " << front_output_node.second;
   }
+}
+
+bool IsTupleGetItemOutputDynamicSequence(const CNodePtr &get_item, size_t index) {
+  return index == 0 && get_item != nullptr && get_item->abstract() != nullptr &&
+         get_item->abstract()->isa<abstract::AbstractSequence>() &&
+         get_item->abstract()->cast<abstract::AbstractSequencePtr>()->dynamic_len();
 }
 
 kernel::KernelObjectType GetTupleGetItemOutputKernelObjectType(const AnfNodePtr &node) {
@@ -1207,6 +1242,9 @@ kernel::KernelObjectType GetTupleGetItemOutputKernelObjectType(const AnfNodePtr 
       const auto &sequence_abstract = input_node->abstract()->cast<abstract::AbstractSequencePtr>();
       MS_EXCEPTION_IF_NULL(sequence_abstract);
       if (sequence_abstract->dynamic_len()) {
+        if (IsTupleGetItemOutputDynamicSequence(tuple_get_item, output_idx)) {
+          return KernelObjectType::TUPLE;
+        }
         MS_EXCEPTION_IF_NULL(sequence_abstract->dynamic_len_element_abs());
         return kernel::TypeIdToKernelObjectType(
           AnfAlgo::GetAbstractObjectType(sequence_abstract->dynamic_len_element_abs()));
@@ -1215,9 +1253,9 @@ kernel::KernelObjectType GetTupleGetItemOutputKernelObjectType(const AnfNodePtr 
           return kernel::TypeIdToKernelObjectType(
             AnfAlgo::GetAbstractObjectType(sequence_abstract->elements()[output_idx]));
         } else {
-          MS_LOG(EXCEPTION) << "Invalid index:" << output_idx << " for abstract:" << sequence_abstract->ToString()
-                            << " in node:" << input_node->fullname_with_scope()
-                            << " real node:" << node->fullname_with_scope();
+          MS_LOG_WITH_NODE(EXCEPTION, input_node)
+            << "Invalid index:" << output_idx << " for abstract:" << sequence_abstract->ToString()
+            << " in node:" << input_node->fullname_with_scope() << " real node:" << node->fullname_with_scope();
         }
       }
     }
@@ -1484,8 +1522,8 @@ std::vector<abstract::AbstractBasePtr> FetchInputAbstracts(const CNodePtr &cnode
     MS_EXCEPTION_IF_NULL(input);
     const auto &abstract = input->abstract();
     if (abstract == nullptr) {
-      MS_LOG(EXCEPTION) << "Invalid abstract for input:" << input->DebugString()
-                        << " for node:" << cnode->fullname_with_scope() << " input index:" << i;
+      MS_LOG_WITH_NODE(EXCEPTION, input) << "Invalid abstract for input:" << input->DebugString()
+                                         << " for node:" << cnode->fullname_with_scope() << " input index:" << i;
     }
     MS_LOG(DEBUG) << "Add abstract:" << abstract->ToString() << " for input:" << input->DebugString();
     abstracts.emplace_back(abstract);
@@ -1517,8 +1555,8 @@ void KernelGraph::InferType() {
     MS_EXCEPTION_IF_NULL(primitive);
     auto abstract_opt = abstract::TryInferAbstract(primitive, abstracts);
     if (!abstract_opt.has_value()) {
-      MS_LOG(EXCEPTION) << "Failed to infer for primitive:" << primitive->ToString()
-                        << " in node:" << cnode->fullname_with_scope();
+      MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Failed to infer for primitive:" << primitive->ToString()
+                                         << " in node:" << cnode->fullname_with_scope();
     }
     auto abstract = abstract_opt.value();
     MS_LOG(INFO) << "Set abstract:" << abstract->ToString() << " for node:" << cnode->DebugString();

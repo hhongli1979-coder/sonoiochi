@@ -18,7 +18,7 @@
 
 #include "backend/graph_compiler/vm.h"
 #include <algorithm>
-#include "ops/nn_op_name.h"
+#include "mindspore/ops/op_def/nn_op_name.h"
 #include "backend/graph_compiler/vmimpl.h"
 #include "backend/graph_compiler/backend.h"
 #include "pipeline/jit/ps/parse/data_converter.h"
@@ -176,6 +176,7 @@ BaseRef FinalVM::Eval(const VectorRef &args) {
   sp_ = 0;
 
   auto riter = args.rbegin();
+  py::gil_scoped_acquire gil_acquire;
   for (; riter != args.rend(); ++riter) {
     if (utils::isa<PyObjectRef>(*riter)) {
       PyObjectRef py_ref = utils::cast<PyObjectRef>(*riter);

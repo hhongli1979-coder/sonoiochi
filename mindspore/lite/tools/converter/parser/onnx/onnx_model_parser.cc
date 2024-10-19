@@ -24,20 +24,19 @@
 #include <vector>
 #include "include/registry/node_parser_registry.h"
 #include "ir/func_graph.h"
-#include "mindspore/core/ops/nn_ops.h"
+#include "mindspore/ops/op_def/nn_ops.h"
 #include "nnacl/op_base.h"
-#include "ops/auto_generate/gen_lite_ops.h"
-#include "ops/make_tuple.h"
-#include "ops/return.h"
-#include "ops/tensor_list_stack.h"
-#include "ops/tuple_get_item.h"
+#include "mindspore/ops/op_def/auto_generate/gen_lite_ops.h"
+#include "infer/make_tuple.h"
+#include "infer/return.h"
+#include "infer/tensor_list_stack.h"
+#include "infer/tuple_get_item.h"
 #include "src/common/log_util.h"
 #include "tools/common/graph_util.h"
 #include "tools/common/protobuf_utils.h"
 #include "tools/common/tensor_util.h"
 #include "tools/converter/converter_context.h"
 #include "tools/converter/parser/lite_model_parser_creator.h"
-#include "tools/converter/parser/onnx/onnx_einsum_adjust.h"
 #include "tools/converter/parser/onnx/onnx_inputs_adjust.h"
 #include "tools/converter/parser/onnx/onnx_megatron_op_adjust.h"
 #include "tools/converter/parser/onnx/onnx_nonzero_adjust.h"
@@ -51,6 +50,7 @@
 #include "tools/converter/quantizer/quant_param_holder.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "tools/converter/parser/onnx/onnx_dtype_adjust.h"
+#include "tools/converter/parser/einsum_adjust.h"
 
 using mindspore::converter::kFmkTypeOnnx;
 namespace mindspore {
@@ -94,9 +94,10 @@ int Onnx2AnfAdjust(const std::set<FuncGraphPtr> &all_func_graphs, const converte
       ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
       return RET_ERROR;
     }
-    if (!OnnxEinsumAdjust::Adjust(func_graph)) {
-      MS_LOG(ERROR) << "onnx einsum adjust failed.";
-      ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
+    auto einsum_adjust = std::make_shared<EinsumAdjust>();
+    MS_CHECK_TRUE_MSG(einsum_adjust != nullptr, RET_NULL_PTR, "einsum_adjust is nullptr.");
+    if (!einsum_adjust->Adjust(func_graph)) {
+      MS_LOG(ERROR) << "Adjust einsum failed!";
       return RET_ERROR;
     }
     if (!OnnxQuantizeLinearAdjust::Adjust(func_graph)) {
@@ -722,6 +723,7 @@ STATUS OnnxModelParser::InitOriginModel(const std::string &model_file) {
   onnx_root_graph_ = onnx_model_.graph();
   auto fmk_value_node = MakeValue(static_cast<int>(converter::kFmkTypeOnnx));
   CHECK_NULL_RETURN(fmk_value_node);
+  MS_CHECK_TRUE_RET(res_graph != nullptr, RET_NULL_PTR);
   res_graph->set_attr("fmk", fmk_value_node);
   return RET_OK;
 }
@@ -1509,6 +1511,10 @@ STATUS OnnxModelParser::BuildParameterNodeForQuantParam(const void *data, const 
     return RET_NOT_SUPPORT;
   }
   auto res_graph = ConvertGraph(res_graph_);
+  if (res_graph == nullptr) {
+    MS_LOG(ERROR) << "res_graph is nullptr!";
+    return RET_ERROR;
+  }
   auto parameter_node = res_graph->add_parameter();
   MS_CHECK_TRUE_MSG(parameter_node != nullptr, RET_NULL_PTR, "create parameter return nullptr");
   auto abstract_tensor = CreateTensorAbstract({}, type);

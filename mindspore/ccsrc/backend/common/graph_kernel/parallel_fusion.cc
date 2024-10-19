@@ -21,8 +21,8 @@
 #include <queue>
 #include <unordered_map>
 #include <utility>
-#include "mindspore/core/ops/sequence_ops.h"
-#include "mindspore/core/ops/array_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
 #include "kernel/kernel.h"
 #include "backend/common/graph_kernel/graph_kernel_helper.h"
@@ -239,7 +239,21 @@ std::tuple<AnfNodePtrList, AnfNodePtrList, AnfNodePtrList, AnfNodePtrList> GetIn
   return std::make_tuple(multi_inputs_nodes, multi_outputs_nodes, no_input_nodes, no_output_nodes);
 }
 
-bool WhiteOpsFilter(const AnfNodePtr &node) { return common::AnfAlgo::IsGraphKernel(node); }
+bool WhiteOpsFilter(const AnfNodePtr &node) {
+  if (!common::AnfAlgo::IsGraphKernel(node)) {
+    return false;
+  }
+  auto device_info = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  if (device_info != kAscendDevice) {
+    return true;
+  }
+  auto sub_graph = GetCNodeFuncGraph(node);
+  auto nodes = TopoSort(sub_graph->get_return());
+  auto iter = std::find_if(nodes.begin(), nodes.end(), [](const AnfNodePtr &node) {
+    return IsPrimitiveCNode(node, prim::kPrimBatchMatMul) || IsPrimitiveCNode(node, prim::kPrimMatMul);
+  });
+  return iter == nodes.end();
+}
 
 // Parallel cannot work with stitching for now.
 bool Parallelizable(const AnfNodePtr &node) { return WhiteOpsFilter(node) && !IsBufferStitchNode(node); }
@@ -476,7 +490,7 @@ std::tuple<std::vector<bool>, std::vector<ParallelInfo>> ParallelOpFusion::DoSea
   auto get_index = [](std::map<AnfNodePtr, int> *indices, const AnfNodePtr &node) -> int {
     MS_EXCEPTION_IF_NULL(node);
     if (indices->find(node) == indices->end()) {
-      MS_LOG(EXCEPTION) << "There is no index record for node " << node->ToString();
+      MS_LOG_WITH_NODE(EXCEPTION, node) << "There is no index record for node " << node->ToString();
     }
     return (*indices)[node];
   };

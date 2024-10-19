@@ -14,14 +14,14 @@
  * limitations under the License.
  */
 #include "backend/common/pass/add_attr_to_node/add_attr_to_node_register.h"
-#include "ops/auto_generate/gen_ops_primitive.h"
-#include "ops/array_ops.h"
-#include "ops/conv_pool_ops.h"
-#include "ops/image_ops.h"
-#include "ops/math_ops.h"
-#include "ops/random_ops.h"
-#include "ops/sparse_ops.h"
-#include "ops/nn_ops.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/conv_pool_ops.h"
+#include "mindspore/ops/op_def/image_ops.h"
+#include "mindspore/ops/op_def/math_ops.h"
+#include "mindspore/ops/op_def/random_ops.h"
+#include "mindspore/ops/op_def/sparse_ops.h"
+#include "mindspore/ops/op_def/nn_ops.h"
 #include "utils/log_adapter.h"
 
 namespace mindspore {
@@ -39,7 +39,6 @@ AddAttrToNodeImplRegistry::AddAttrToNodeImplRegistry() {
   Register(prim::kPrimIOU->name(), IOUFusionProcess);
   Register(prim::kPrimLog->name(), LogFusionProcess);
   Register(prim::kPrimMaxPoolWithArgmaxV2->name(), MaxPoolWithArgmaxV2FusionProcess);
-  Register(prim::kPrimNanToNum->name(), NanToNumFusionProcess);
   Register(prim::kPrimParallelConcat->name(), ParallelConcatFusionProcess);
   Register(prim::kPrimRaggedTensorToSparse->name(), RaggedTensorToSparseFusionProcess);
   Register(prim::kPrimResizeV2->name(), ResizeV2FusionProcess);

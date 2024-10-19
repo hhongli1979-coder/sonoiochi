@@ -34,7 +34,7 @@
 #include "utils/log_adapter.h"
 #include "utils/anf_utils.h"
 #include "ir/primitive.h"
-#include "ops/op_utils.h"
+#include "ops_utils/op_utils.h"
 #include "ops/op_def.h"
 
 using mindspore::tensor::Tensor;
@@ -234,8 +234,8 @@ CNodePtr CreateNewCNodeForReplace(const CNodePtr &origin_node, const PrimitivePt
         continue;
       }
       if (!inputs[node_input_idx]->isa<ValueNode>()) {
-        MS_LOG(INTERNAL_EXCEPTION) << "For auto parallel, the " << (node_input_idx - 1) << " input of " << op_name
-                                   << " must be a value node!";
+        MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, origin_node)
+          << "For auto parallel, the " << (node_input_idx - 1) << " input of " << op_name << " must be a value node!";
       }
 
       inputs[node_input_idx] = NewValueNode(value);
@@ -318,7 +318,7 @@ AnfNodePtr CreateTuple(const std::vector<int64_t> &tuple) {
 std::string GetInstanceNameByCNode(const CNodePtr &cnode) {
   PrimitivePtr prim = GetValueNode<PrimitivePtr>(cnode->input(0));
   if (!prim) {
-    MS_LOG(EXCEPTION) << "The first input of the cnode is not a PrimitivePtr.";
+    MS_LOG_WITH_NODE(EXCEPTION, cnode) << "The first input of the cnode is not a PrimitivePtr.";
   }
   std::string instance_name = prim->instance_name();
   return HashInstanceName(instance_name);
@@ -417,6 +417,9 @@ AnfNodePtr GenerateGraph::PushBack(const std::vector<AnfNodePtr> &inputs) {
   MS_EXCEPTION_IF_NULL(cnode);
   auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
   SetUserAttrs(origin_attrs_, prim);
+  if (cnode_->HasPrimalAttr(PARAMETER_START_SHARE_CELL)) {
+    cnode->AddPrimalAttr(PARAMETER_START_SHARE_CELL, cnode_->GetPrimalAttr(PARAMETER_START_SHARE_CELL));
+  }
   cnode->set_scope(scope_);
   auto new_anf_node_ptr = cnode->cast<AnfNodePtr>();
   MS_EXCEPTION_IF_NULL(new_anf_node_ptr);

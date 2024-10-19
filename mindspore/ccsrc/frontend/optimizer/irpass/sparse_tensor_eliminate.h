@@ -18,11 +18,11 @@
 #define MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_IRPASS_SPARSE_TENSOR_ELIMINATE_H_
 
 #include "frontend/operator/ops.h"
-#include "mindspore/core/ops/sparse_tensor_ops.h"
+#include "mindspore/ops/op_def/sparse_tensor_ops.h"
 #include "frontend/optimizer/irpass.h"
 #include "frontend/optimizer/optimizer.h"
 #include "ir/visitor.h"
-#include "ir/pattern_matcher.h"
+#include "frontend/optimizer/pattern_matcher.h"
 
 namespace mindspore {
 namespace opt {

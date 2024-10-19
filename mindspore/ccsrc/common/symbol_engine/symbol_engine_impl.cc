@@ -19,15 +19,18 @@
 #include "ir/anf.h"
 #include "ir/func_graph.h"
 #include "ir/graph_utils.h"
-#include "ops/array_ops.h"
-#include "ops/framework_ops.h"
-#include "ops/sequence_ops.h"
-#include "mindspore/core/ops/symbol_ops_impl/switch.h"
-#include "mindspore/core/ops/symbol_ops_impl/j_op.h"
+#include "abstract/abstract_function.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/infer/symbol_ops_impl/switch.h"
+#include "mindspore/ops/infer/symbol_ops_impl/j_op.h"
 #include "utils/check_convert_utils.h"
 #include "utils/anf_utils.h"
-#include "mindspore/core/symbolic_shape/utils.h"
-#include "mindspore/core/symbolic_shape/operation_builder.h"
+#include "symbolic_shape/utils.h"
+#include "symbolic_shape/operation_builder.h"
+#include "mindspore/ccsrc/include/common/utils/utils.h"
+#include "mindspore/ccsrc/include/common/utils/anfalgo.h"
 
 namespace mindspore {
 namespace symshape {
@@ -40,6 +43,10 @@ std::pair<FuncGraphPtr, size_t> GetFuncGraphFromCNode(const CNodePtr &cnode) {
     sub_fg = vnode->value()->cast<FuncGraphPtr>();
     MS_EXCEPTION_IF_NULL(sub_fg);
     begin_index = kIndex2;
+  }
+  if (sub_fg == nullptr && common::AnfAlgo::HasNodeAttr(FUNC_GRAPH_ATTR_GRAPH_KERNEL, cnode) &&
+      common::AnfAlgo::HasNodeAttr(kAttrFuncGraph, cnode)) {
+    sub_fg = common::AnfAlgo::GetNodeAttr<FuncGraphPtr>(cnode, kAttrFuncGraph);
   }
   if (sub_fg != nullptr && sub_fg->parameters().size() + begin_index < cnode->size()) {
     MS_LOG(INTERNAL_EXCEPTION) << "For graph " << sub_fg->ToString() << ", the parameter size "
@@ -152,6 +159,7 @@ class JFuncCaller : public SpecialCNodeHelper {
 
 SymbolEngineImplPtr SymbolEngineImpl::Build(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
+  MS_LOG(INFO) << "Start to build symbol engine for func_graph [" << func_graph->ToString() << "].";
   SymbolEngineImplPtr engine = nullptr;
   try {
     MS_LOG_TRY_CATCH_SCOPE;
@@ -181,6 +189,16 @@ void SymbolEngineImpl::BuildNodesSymbol(const FuncGraphPtr &fg, const AnfNodePtr
     if (auto fg_with_index = GetFuncGraphFromCNode(cnode); fg_with_index.first != nullptr) {
       // "call" or "Partial" node
       BuildSubgraphImpl(cnode, fg_with_index.first, fg_with_index.second);
+      // For "call" node, after building graph, if the output symbol is none, it means the graph has not been fully
+      // built. It may be a loop body. In this case, we should not build the following nodes from this graph.
+      if (fg_with_index.second == kIndex1) {
+        auto sub_fg_abs = fg_with_index.first->output()->abstract();
+        if (sub_fg_abs->GetSymbolicShape() == nullptr && sub_fg_abs->GetSymbolicValue() == nullptr) {
+          MS_LOG(DEBUG) << "Early stop building symbols for " << fg->ToString() << ", because the symbols of subgraph "
+                        << fg_with_index.first->ToString() << " has not been fully built.";
+          break;
+        }
+      }
     } else {
       BuildCNodeSymbol(cnode);
     }
@@ -210,6 +228,7 @@ void SymbolEngineImpl::BuildNodesSymbol(const FuncGraphPtr &fg, const AnfNodePtr
 void SymbolEngineImpl::PreBuild() {
   auto func_graph = func_graph_.lock();
   MS_EXCEPTION_IF_NULL(func_graph);
+  MS_LOG(DEBUG) << "Prebuild " << ToString() << " with graph " << func_graph->ToString();
   visited_graph_.clear();
   visited_graph_[func_graph.get()] = 1;
   GetAllNodes(func_graph);
@@ -428,56 +447,27 @@ bool SymbolEngineImpl::GeneralizeParamShape(const AnfNodePtr &param, const Abstr
   }
   bool build_again = false;
   bool gen_all = false;
-  auto NewInt = [&build_again]() -> IntSymbolPtr {
-    build_again = true;
-    return IntSymbol::Make();
-  };
   std::function<SymbolPtrList(const SymbolPtrList &, const SymbolPtrList &)> process;
-  process = [&NewInt, &gen_all, &process](const SymbolPtrList &s1, const SymbolPtrList &s2) {
+  process = [&build_again, &gen_all, &process](const SymbolPtrList &ori_sym, const SymbolPtrList &new_sym) {
     SymbolPtrList ret;
-    if (s1.size() != s2.size()) {
+    if (ori_sym.size() != new_sym.size()) {
       gen_all = true;
       return ret;
     }
-    ret = s1;
-    for (size_t i = 0; i < s1.size(); i++) {
-      if (s1[i]->EqualsTo(s2[i])) {
+    ret = ori_sym;
+    for (size_t i = 0; i < ori_sym.size(); i++) {
+      if (ori_sym[i]->EqualsTo(new_sym[i])) {
         continue;
       }
-      if (s1[i]->is<ListSymbol>()) {
-        ret[i] = ListSymbol::Make(process(s1[i]->as<ListSymbol>()->symbols(), s2[i]->as<ListSymbol>()->symbols()));
+      if (ori_sym[i]->is<ListSymbol>()) {
+        ret[i] =
+          ListSymbol::Make(process(ori_sym[i]->as<ListSymbol>()->symbols(), new_sym[i]->as<ListSymbol>()->symbols()));
         continue;
       }
-      auto v1 = s1[i]->as<IntSymbol>();
-      auto v2 = s2[i]->as<IntSymbol>();
-      if (v2->is_const()) {
-        if (v1->is_const()) {
-          ret[i] = NewInt();
-        } else {
-          auto d1 = v1->divisor();
-          auto r1 = v1->remainder();
-          // if "d1 * v1 + r1 == v2", that's v2 match the condition of v1.
-          if ((v2->value() - r1 + d1) % d1 != 0) {
-            ret[i] = NewInt();
-          }
-        }
-      } else if (v1->is_const()) {
-        ret[i] = NewInt();
-      } else {
-        // two symbols are variable
-        auto d1 = v1->divisor();
-        auto r1 = v1->remainder();
-        auto d2 = v2->divisor();
-        auto r2 = v2->remainder();
-        if (r1 == r2) {
-          if (d2 % d1 != 0) {
-            auto t = NewInt();
-            t->SetDivisorRemainder(std::gcd(d1, d2), r1);
-            ret[i] = t;
-          }
-        } else {
-          ret[i] = NewInt();
-        }
+      auto gen_symbol = ops::JoinIntSymbol(ori_sym[i], new_sym[i]);
+      if (gen_symbol != ori_sym[i]) {
+        build_again = true;
+        ret[i] = gen_symbol;
       }
     }
     return ret;
@@ -525,8 +515,9 @@ bool SymbolEngineImpl::SetParamSymbols(const CNodePtr &cnode, const FuncGraphPtr
       input_abs->SetSymbolicValue(BuildSymbolicValue(input_abs));
     }
     auto param = sub_fg->parameters()[i - begin_input_index];
+    auto param_abs = param->abstract();
     if (visit_cnt == 1) {
-      auto param_abs = CloneAbstractIfSymbolExists(param);
+      param_abs = CloneAbstractIfSymbolExists(param);
       MS_EXCEPTION_IF_NULL(param_abs);
       param_abs->SetSymbolicShape(input_abs->GetSymbolicShape());
       param_abs->SetSymbolicValue(input_abs->GetSymbolicValue());
@@ -534,6 +525,10 @@ bool SymbolEngineImpl::SetParamSymbols(const CNodePtr &cnode, const FuncGraphPtr
       build_again = GeneralizeParamShape(param, input_abs) || build_again;
       build_again = GeneralizeParamValue(param, input_abs) || build_again;
     }
+    MS_LOG(DEBUG) << "Symbol of param[" << i - begin_input_index << "]: S:"
+                  << (param_abs->GetSymbolicShape() == nullptr ? "none" : param_abs->GetSymbolicShape()->ToString())
+                  << ". V:"
+                  << (param_abs->GetSymbolicValue() == nullptr ? "none" : param_abs->GetSymbolicValue()->ToString());
   }
   return build_again;
 }
@@ -554,7 +549,7 @@ void SymbolEngineImpl::BuildSubgraphImpl(const CNodePtr &cnode, const FuncGraphP
 
   BuildNodesSymbol(sub_fg, GetCNodesOfFuncGraph(sub_fg));
   // only set the abstract for "call" node.
-  if (IsValueNode<FuncGraph>(cnode->input(0))) {
+  if (!IsPrimitiveCNode(cnode, prim::kPrimPartial)) {
     auto out_abs = sub_fg->output()->abstract();
     MS_EXCEPTION_IF_NULL(out_abs);
     auto cnode_abs = CloneAbstractIfSymbolExists(cnode);
@@ -562,6 +557,8 @@ void SymbolEngineImpl::BuildSubgraphImpl(const CNodePtr &cnode, const FuncGraphP
     cnode_abs->SetSymbolicShape(out_abs->GetSymbolicShape());
     cnode_abs->SetSymbolicValue(out_abs->GetSymbolicValue());
   }
+  MS_LOG(DEBUG) << "Finish to build subgraph " << sub_fg->ToString() << " of node " << cnode->fullname_with_scope()
+                << ". visit count: " << visit_cnt;
 }
 
 SymbolPtr SymbolEngineImpl::BuildCNodeSymbolicShape(OperationBuilder *builder, const PrimitivePtr &prim,
@@ -710,7 +707,7 @@ std::string SymbolEngineImpl::DumpText() const {
 }
 
 void SymbolEngineImpl::GetAllNodes(const FuncGraphPtr &func_graph) {
-  auto nodes = TopoSort(func_graph->output(), SuccDeeperSimple, AlwaysInclude);
+  auto nodes = TopoSort(func_graph->output(), SuccDeeperWithAttrGraph, AlwaysInclude);
   for (auto &node : nodes) {
     if (node->isa<CNode>() && !IsPrimitiveCNode(node, prim::kPrimReturn) && node->func_graph() != nullptr) {
       (void)fg_cnodes_[node->func_graph().get()].emplace_back(node);
@@ -723,6 +720,10 @@ AbstractBasePtr CloneAbstractIfSymbolExists(const AbstractBasePtr &abs) {
     return nullptr;
   }
   if (abs->GetSymbolicShape() == nullptr && abs->GetSymbolicValue() == nullptr) {
+    return abs;
+  }
+  // some abstract does not support clone
+  if (abs->isa<abstract::AbstractFuncUnion>()) {
     return abs;
   }
   try {
@@ -748,7 +749,7 @@ void CleanSymbols(const FuncGraphPtr &func_graph) {
   for (auto &param : func_graph->parameters()) {
     (void)params_abs.insert(param->abstract());
   }
-  auto nodes = TopoSort(func_graph->get_return(), SuccDeeperSimple, AlwaysInclude);
+  auto nodes = TopoSort(func_graph->get_return(), SuccDeeperWithAttrGraph, AlwaysInclude);
   for (auto &node : nodes) {
     auto abs = node->abstract();
     if (params_abs.find(abs) != params_abs.end()) {

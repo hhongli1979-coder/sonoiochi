@@ -17,10 +17,10 @@
 #include <vector>
 #include <set>
 #include <string>
-#include "ops/ascend_op_name.h"
-#include "ops/structure_op_name.h"
-#include "ops/framework_ops.h"
-#include "ops/other_ops.h"
+#include "mindspore/ops/op_def/ascend_op_name.h"
+#include "mindspore/ops/op_def/structure_op_name.h"
+#include "mindspore/ops/op_def/framework_ops.h"
+#include "mindspore/ops/op_def/other_ops.h"
 #include "include/common/utils/utils.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
@@ -122,7 +122,7 @@ bool InsertTensorMoveForHcclOpGe::NeedInsertTensorMoveForSpecialCase(const AnfNo
   if (IsPrimitiveCNode(cur_node, prim::kPrimReceive)) {
     return false;
   }
-  if (IsPrimitiveCNode(cur_node, prim::kPrimAllToAllv) || IsPrimitiveCNode(cur_node, prim::kPrimAllToAll)) {
+  if (IsPrimitiveCNode(cur_node, prim::kPrimAlltoAllVGE) || IsPrimitiveCNode(cur_node, prim::kPrimAllToAll)) {
     return false;
   }
   // visited skip nop node.
@@ -150,7 +150,7 @@ bool InsertTensorMoveForHcclOpGe::NeedInsertTensorMove(const FuncGraphPtr &graph
   if (tuple) {
     return false;
   }
-  if (IsPrimitiveCNode(cur_node, prim::kPrimAllToAllv) || IsPrimitiveCNode(cur_node, prim::kPrimAllToAll)) {
+  if (IsPrimitiveCNode(cur_node, prim::kPrimAlltoAllVGE) || IsPrimitiveCNode(cur_node, prim::kPrimAllToAll)) {
     return false;
   }
   if (IsNodeOutPutUsedByOtherRealKernel(graph, input, input_idx, cur_node)) {
@@ -168,6 +168,7 @@ void InsertTensorMoveForHcclOpGe::InsertTensorMove(const FuncGraphPtr &graph, co
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(hccl_node);
   auto manager = graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
   bool need_tensor_move_async = false;
   std::vector<AnfNodePtr> new_inputs = {hccl_node->input(0)};
   for (size_t i = 1; i < hccl_node->size(); ++i) {
@@ -215,7 +216,6 @@ void InsertTensorMoveForHcclOpGe::InsertTensorMove(const FuncGraphPtr &graph, co
     new_hccl_node->set_inputs(new_inputs);
     new_hccl_node->set_scope(hccl_node->scope());
     new_hccl_node->set_fullname_with_scope(hccl_node->fullname_with_scope());
-    MS_EXCEPTION_IF_NULL(manager);
     MS_LOG(DEBUG) << "start replace new_hccl_node to old hccl_node";
     auto kernel_graph = graph->cast<KernelGraphPtr>();
     if (kernel_graph != nullptr && kernel_graph->IsInternalOutput(hccl_node)) {

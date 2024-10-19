@@ -363,6 +363,7 @@ from .math_func import (
     matmul,
     inner,
     baddbmm,
+    baddbmm_ext,
     cummin,
     cummax,
     cumsum,
@@ -396,6 +397,7 @@ from .math_func import (
     kron,
     rot90,
     remainder,
+    remainder_ext,
     iou,
     bmm,
     trapz,
@@ -446,6 +448,7 @@ from .math_func import (
 from .nn_func import (
     adaptive_avg_pool1d,
     adaptive_avg_pool2d,
+    adaptive_avg_pool2d_ext,
     adaptive_avg_pool3d,
     adaptive_max_pool1d,
     adaptive_max_pool2d,
@@ -480,11 +483,13 @@ from .nn_func import (
     hardshrink,
     soft_shrink,
     is_floating_point,
+    incre_flash_attention,
     intopk,
     interpolate,
     upsample,
     kl_div,
     layer_norm,
+    add_layer_norm,
     log_softmax,
     lrn,
     mish,
@@ -508,6 +513,7 @@ from .nn_func import (
     prelu,
     mirror_pad,
     nll_loss,
+    mse_loss_ext,
     smooth_l1_loss,
     l1_loss,
     threshold,
@@ -528,6 +534,7 @@ from .nn_func import (
     rrelu,
     conv3d,
     glu,
+    swiglu,
     multi_margin_loss,
     multilabel_margin_loss,
     multilabel_soft_margin_loss,
@@ -630,6 +637,7 @@ from .grad import (
 )
 from .debug_func import (
     print_,
+    tensordump
 )
 from .image_func import (
     bounding_box_decode,
@@ -728,10 +736,23 @@ from .fft_func import (
     ifftshift,
     rfft,
     irfft,
+    rfft2,
+    irfft2,
+    rfftn,
+    irfftn,
+    hfft,
+    ihfft,
+    hfft2,
+    ihfft2,
+    hfftn,
+    ihfftn,
+    fftfreq,
+    rfftfreq
 )
 from .other_func import (
     depend,
     partial,
+    rotary_position_embedding,
 )
 from .reshard_func import (
     reshard,

@@ -79,7 +79,8 @@ class TestCase():
         result = subprocess.run(command, shell=True, stderr=subprocess.STDOUT)
         assert result.returncode == 0
 
-    @arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+    @arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'], level_mark='level1', card_mark='onecard',
+              essential_mark='unessential')
     def test_custom_add_aclnn(self):
         """
         Feature: Custom op testcase
@@ -87,6 +88,17 @@ class TestCase():
         Expectation: the result match with numpy result
         """
         command = ['pytest -sv test_custom_aclnn.py::test_custom_add_aclnn']
+        result = subprocess.run(command, shell=True, stderr=subprocess.STDOUT)
+        assert result.returncode == 0
+
+    @arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+    def test_custom_add_aclnn_add_prefix(self):
+        """
+        Feature: Custom op testcase
+        Description: test case for adding prefix
+        Expectation: the result match with numpy result
+        """
+        command = ['pytest -sv test_custom_aclnn.py::test_custom_add_aclnn_add_prefix']
         result = subprocess.run(command, shell=True, stderr=subprocess.STDOUT)
         assert result.returncode == 0
 
@@ -120,5 +132,16 @@ class TestCase():
         Expectation: the result match with numpy result
         """
         command = ['pytest -sv test_custom_aclnn.py::test_custom_add_aclnn_bprop']
+        result = subprocess.run(command, shell=True, stderr=subprocess.STDOUT)
+        assert result.returncode == 0
+
+    @arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+    def test_multi_custom_aclnn(self):
+        """
+        Feature: Custom op testcase
+        Description: test case for multi custom
+        Expectation: the result match with numpy result
+        """
+        command = ['pytest -sv test_custom_aclnn.py::test_multi_custom_aclnn']
         result = subprocess.run(command, shell=True, stderr=subprocess.STDOUT)
         assert result.returncode == 0

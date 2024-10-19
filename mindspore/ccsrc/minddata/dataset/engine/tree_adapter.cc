@@ -50,6 +50,7 @@
 #include "minddata/dataset/engine/datasetops/receive_bridge_op.h"
 #include "minddata/dataset/core/shared_memory_queue.h"
 #include "minddata/dataset/core/message_queue.h"
+#include "minddata/dataset/util/gil_scoped.h"
 #include "minddata/dataset/util/ftok_key.h"
 #endif
 
@@ -64,7 +65,29 @@ TreeAdapter::TreeAdapter(UsageFlag usage)
       // Initialize profiling parameters
       cur_batch_num_(0),
       cur_connector_size_(0),
-      cur_connector_capacity_(0) {}
+      cur_connector_capacity_(0) {
+#if !defined(__APPLE__) && !defined(BUILD_LITE) && !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && \
+  !defined(ANDROID)
+  parent_process_id_ = -1;
+  process_id_ = getpid();
+  sub_process_id_ = -1;
+
+  std::string env_independent_dataset = common::GetEnv("MS_INDEPENDENT_DATASET");
+  transform(env_independent_dataset.begin(), env_independent_dataset.end(), env_independent_dataset.begin(), ::tolower);
+
+  if (env_independent_dataset == "true") {
+    independent_dataset_ = true;
+  } else {
+    independent_dataset_ = false;
+  }
+
+  if (independent_dataset_ && GlobalContext::config_manager()->get_debug_mode()) {
+    MS_LOG(WARNING) << "The independent dataset process mode does not support debugging. "
+                    << "The independent dataset process mode will be disabled.";
+    independent_dataset_ = false;
+  }
+#endif
+}
 
 Status TreeAdapter::PrePass(const std::shared_ptr<DatasetNode> &ir) {
   RETURN_UNEXPECTED_IF_NULL(ir);
@@ -264,49 +287,31 @@ Status TreeAdapter::SplitBySendReceiveOp() {
   // part2. receive -> iter / data_queue
   receive_tree_ = std::make_unique<ExecutionTree>();
   send_tree_ = std::make_unique<ExecutionTree>();
-  bool receive_tree_flag = true;
 
   // dis-assign the root from tree_ and assign the root to the receive tree
   std::shared_ptr<DatasetOp> op = tree_->root();
-  RETURN_IF_NOT_OK(tree_->root()->Remove());
-  RETURN_IF_NOT_OK(receive_tree_->AssociateNode(op));
-  RETURN_IF_NOT_OK(receive_tree_->AssignRoot(op));
+  RETURN_IF_NOT_OK(tree_->root()->Remove());           // del the head from tree_
+  RETURN_IF_NOT_OK(receive_tree_->AssociateNode(op));  // add the head to receive_tree_
+  RETURN_IF_NOT_OK(receive_tree_->AssignRoot(op));     // assign the receive_tree_ root
 
-  // current op
+  // current op in receive_tree_
   std::shared_ptr<DatasetOp> receive_op = receive_tree_->root();
-  std::shared_ptr<DatasetOp> send_op = nullptr;
 
   while (tree_ != nullptr && tree_->root() && tree_->root()->Children().size() != 0) {
+    // move the last tree to send_tree_
     if (tree_->root()->Name() == kSendBridgeOp) {
-      receive_tree_flag = false;  // change to the send tree
-      op = tree_->root();
-      RETURN_IF_NOT_OK(tree_->root()->Remove());
-      RETURN_IF_NOT_OK(send_tree_->AssociateNode(op));
-      RETURN_IF_NOT_OK(send_tree_->AssignRoot(op));
-      send_op = send_tree_->root();
-      continue;
+      send_tree_ = std::move(tree_);
+      break;
     }
 
     op = tree_->root();
     RETURN_IF_NOT_OK(tree_->root()->Remove());
-    if (receive_tree_flag) {
-      // continue add the op to the receive tree
-      RETURN_IF_NOT_OK(receive_tree_->AssociateNode(op));
-      RETURN_IF_NOT_OK(receive_op->AddChild(op));
-      receive_op = op;
-    } else {
-      // continue add the op to the send tree
-      RETURN_IF_NOT_OK(send_tree_->AssociateNode(op));
-      RETURN_IF_NOT_OK(send_op->AddChild(op));
-      send_op = op;
-    }
-  }
 
-  // add the last op to the send tree
-  op = tree_->root();
-  RETURN_IF_NOT_OK(tree_->root()->Remove());
-  RETURN_IF_NOT_OK(send_tree_->AssociateNode(op));
-  RETURN_IF_NOT_OK(send_op->AddChild(op));
+    // continue add the op to the receive tree
+    RETURN_IF_NOT_OK(receive_tree_->AssociateNode(op));
+    RETURN_IF_NOT_OK(receive_op->AddChild(op));
+    receive_op = op;
+  }
 
   return Status::OK();
 }
@@ -314,7 +319,7 @@ Status TreeAdapter::SplitBySendReceiveOp() {
 
 Status TreeAdapter::Build(const std::shared_ptr<DatasetNode> &root_ir, int64_t init_epoch) {
   RETURN_UNEXPECTED_IF_NULL(root_ir);
-  RETURN_IF_NOT_OK(CollectPipelineInfoStart("Pipeline", "Build"));
+  uint64_t start_time = GetSyscnt();
   // Create ExecutionTree
   tree_ = std::make_unique<ExecutionTree>();
 
@@ -329,20 +334,7 @@ Status TreeAdapter::Build(const std::shared_ptr<DatasetNode> &root_ir, int64_t i
 
 #if !defined(__APPLE__) && !defined(BUILD_LITE) && !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && \
   !defined(ANDROID)
-  std::string env_independent_dataset = common::GetEnv("MS_INDEPENDENT_DATASET");
-  transform(env_independent_dataset.begin(), env_independent_dataset.end(), env_independent_dataset.begin(), ::tolower);
-  bool independent_dataset = false;
-  if (env_independent_dataset == "true") {
-    independent_dataset = true;
-    MS_LOG(INFO) << "Environment MS_INDEPENDENT_DATASET is true, dataset will be ran in subprocess.";
-  } else if (env_independent_dataset == "false" || env_independent_dataset == "") {
-    independent_dataset = false;
-    MS_LOG(INFO) << "Environment MS_INDEPENDENT_DATASET is false, dataset will be ran in main process.";
-  } else {
-    MS_LOG(WARNING) << "Environment MS_INDEPENDENT_DATASET: " << env_independent_dataset
-                    << " is configured wrong, dataset will be ran in main process.";
-  }
-  if (independent_dataset) {
+  if (independent_dataset_) {
     MS_LOG(INFO) << "The original execution tree: " << *tree_;
 
     // add the SendBridgeOp and ReceiveBridgeOp to the tree
@@ -376,17 +368,33 @@ Status TreeAdapter::Build(const std::shared_ptr<DatasetNode> &root_ir, int64_t i
   // After the tree is prepared, the col_name_id_map can safely be obtained
   column_name_map_ = tree_->root()->column_name_id_map();
 #endif
-  RETURN_IF_NOT_OK(CollectPipelineInfoEnd("Pipeline", "Build"));
+  RETURN_IF_NOT_OK(CollectPipelineInfo("Pipeline", "Build", start_time));
   return Status::OK();
 }
 
 Status TreeAdapter::Compile(const std::shared_ptr<DatasetNode> &input_ir, int32_t num_epochs, int64_t global_step,
-                            int64_t dataset_size) {
+                            int64_t dataset_size, bool independent_dataset) {
   RETURN_UNEXPECTED_IF_NULL(input_ir);
-  RETURN_IF_NOT_OK(CollectPipelineInfoStart("Pipeline", "Compile"));
+  uint64_t start_time = GetSyscnt();
   input_ir_ = input_ir;
   tree_state_ = kCompileStateIRGraphBuilt;
   MS_LOG(INFO) << "Input plan:" << '\n' << *input_ir << '\n';
+
+#if !defined(__APPLE__) && !defined(BUILD_LITE) && !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && \
+  !defined(ANDROID)
+  // update the independent dataset flag
+  // MS_INDEPENDENT_DATASET : parameter -> flag
+  //         true               true       true
+  //         true               false      false
+  //         false              true       false
+  //         false              false      false
+  independent_dataset_ = independent_dataset && independent_dataset_;
+  if (independent_dataset_ == true) {
+    MS_LOG(INFO) << "Environment MS_INDEPENDENT_DATASET is true, dataset will be ran in subprocess.";
+  } else {
+    MS_LOG(INFO) << "Environment MS_INDEPENDENT_DATASET is false, dataset will be ran in main process.";
+  }
+#endif
 
   // Clone the input IR tree and insert under the root node
   // Create a root node to host the new copy of the input IR tree
@@ -425,7 +433,7 @@ Status TreeAdapter::Compile(const std::shared_ptr<DatasetNode> &input_ir, int32_
   int64_t init_epoch = dataset_size != -1 ? global_step / dataset_size : 0;
   RETURN_IF_NOT_OK(Build(root_ir_, init_epoch));
   tree_state_ = kCompileStateReady;
-  RETURN_IF_NOT_OK(CollectPipelineInfoEnd("Pipeline", "Compile"));
+  RETURN_IF_NOT_OK(CollectPipelineInfo("Pipeline", "Compile", start_time));
   return Status::OK();
 }
 
@@ -439,10 +447,24 @@ Status TreeAdapter::AdjustReset(const int64_t epoch_num) {
   return Status::OK();
 }
 
+Status TreeAdapter::CheckTreeIfNull() {
+#if !defined(__APPLE__) && !defined(BUILD_LITE) && !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && \
+  !defined(ANDROID)
+  if (tree_ == nullptr && (send_tree_ == nullptr || receive_tree_ == nullptr)) {
+    RETURN_STATUS_UNEXPECTED("Tree tree_ && (send_tree_ || receive_tree_) is a nullptr.");
+  }
+#else
+  if (tree_ == nullptr) {
+    RETURN_STATUS_UNEXPECTED("Tree tree_ is a nullptr.");
+  }
+#endif
+  return Status::OK();
+}
+
 Status TreeAdapter::GetNext(TensorRow *row) {
-  RETURN_UNEXPECTED_IF_NULL(tree_);
+  RETURN_IF_NOT_OK(CheckTreeIfNull());
   RETURN_UNEXPECTED_IF_NULL(row);
-  RETURN_IF_NOT_OK(CollectPipelineInfoStart("Pipeline", "GetNext"));
+  uint64_t build_start_time = GetSyscnt();
   row->clear();  // make sure row is empty
 
   // When cur_db_ is a nullptr, it means this is the first call to get_next, launch ExecutionTree
@@ -466,7 +488,8 @@ Status TreeAdapter::GetNext(TensorRow *row) {
       profiling_manager_->RecordEndOfEpoch(cur_batch_num_);
     }
 #endif
-    RETURN_IF_NOT_OK(CollectPipelineInfoEnd("Pipeline", "GetNext", {{"TensorRowFlags", row->FlagName()}}));
+    RETURN_IF_NOT_OK(
+      CollectPipelineInfo("Pipeline", "GetNext", build_start_time, {{"TensorRowFlags", row->FlagName()}}));
     return Status::OK();
   }
   if (row->eof()) {
@@ -489,89 +512,265 @@ Status TreeAdapter::GetNext(TensorRow *row) {
     tracing_->Record(CONNECTOR_DEPTH, cur_connector_capacity_, cur_batch_num_, cur_connector_size_, end_time);
   }
 #endif
-  RETURN_IF_NOT_OK(CollectPipelineInfoEnd("Pipeline", "GetNext", {{"TensorRowFlags", row->FlagName()}}));
+  RETURN_IF_NOT_OK(CollectPipelineInfo("Pipeline", "GetNext", build_start_time, {{"TensorRowFlags", row->FlagName()}}));
   return Status::OK();
 }
 
+#if !defined(__APPLE__) && !defined(BUILD_LITE) && !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && \
+  !defined(ANDROID)
+void TreeAdapter::SubprocessExit(int exit_code) {
+  // get the newest message queue and shared memory queue
+  auto message_queue = dynamic_cast<SendBridgeOp *>(tree_->root().get())->GetMessageQueue();
+  auto shared_memmory_queue = dynamic_cast<SendBridgeOp *>(tree_->root().get())->GetSharedMemoryQueue();
+
+  // If the main process is killed, it will cause the SendBridgeOp MsgRcv to hang,
+  // so it is necessary to release the message queue first.
+  // release the message queue
+  message_queue.SetReleaseFlag(true);
+
+  // this will break hung by MsgRcv which is in SendBridgeOp / ReceiveBridgeOp
+  message_queue.ReleaseQueue();
+
+  // interrupt all the pipeline thread
+  (void)tree_->AllTasks()->interrupt_all();
+
+  // wait all the thread exit
+  MS_LOG(INFO) << "[Independent Dataset Process] Begin waiting for all pipeline threads exit.";
+  auto ret = tree_->AllTasks()->join_all(Task::WaitFlag::kBlocking);
+  if (ret != Status::OK()) {
+    MS_LOG(ERROR) << ret.ToString();
+  }
+  MS_LOG(INFO) << "[Independent Dataset Process] End waiting for all pipeline threads exit.";
+
+  // the message queue should be released in main process ReceiveBridgeOp, so just release the shared memory queue
+  ret = shared_memmory_queue.ReleaseCurrentShm();
+  if (ret != Status::OK()) {
+    MS_LOG(ERROR) << ret.ToString();
+  }
+
+  // independent will exit
+  _exit(exit_code);
+}
+
+Status TreeAdapter::LaunchSubprocess() {
+  // get the message queue id
+  if (tree_->root()->Name() != kSendBridgeOp) {
+    MS_LOG(EXCEPTION) << "The send_tree_ root is not SendBridgeOp.";
+  }
+  auto message_queue = dynamic_cast<SendBridgeOp *>(tree_->root().get())->GetMessageQueue();
+
+  parent_process_id_ = getppid();
+  process_id_ = getpid();
+  sub_process_id_ = -1;
+  auto tid = std::this_thread::get_id();
+  std::stringstream ss;
+  ss << tid;
+
+  std::string log_prefix = "[Independent Dataset Process] Process pid: " + std::to_string(process_id_) +
+                           ", parent pid: " + std::to_string(parent_process_id_) + ", thread id: " + ss.str();
+
+  // execute the detached dataset in the sub-process
+  MS_LOG(INFO) << log_prefix << " is started successfully.";
+
+  auto ret = tree_->Launch();
+  if (ret != Status::OK()) {
+    // here should prompt error because it's in subprocess
+    MS_LOG(ERROR) << log_prefix << ". Launch failed.";
+
+    // got the first error from pipeline op
+    auto task_error = tree_->AllTasks()->GetTaskErrorIfAny();
+    if (task_error != Status::OK()) {
+      ret = task_error;
+    }
+
+    // release the message queue
+    message_queue.SetReleaseFlag(true);
+
+    // send the INDEPENDENT error message to main process
+    if (message_queue.SerializeStatus(ret) != Status::OK()) {
+      MS_LOG(EXCEPTION) << log_prefix << " serialize Status failed.";
+    }
+    RETURN_IF_NOT_OK(message_queue.MsgSnd(kWorkerErrorMsg));
+
+    // waiting for the main process get the message
+    sleep(kMonitorInterval * kSleepDelays);
+
+    SubprocessExit(-1);
+  }
+
+  launched_ = true;
+
+  // The the subprocess should be alive
+  const int main_thread_log_interval = 10;
+  const int main_thread_sleep_interval = 1;
+  time_t start = time(nullptr);
+  while (!tree_->isFinished()) {
+    time_t end = time(nullptr);
+    if (difftime(end, start) > main_thread_log_interval) {
+      MS_LOG(INFO) << log_prefix << " is alive. Its status is normal. Sleeping ...";
+      start = time(nullptr);
+    }
+
+    sleep(main_thread_sleep_interval);
+
+    // got error from dataset pipeline
+    ret = tree_->AllTasks()->GetTaskErrorIfAny();
+    if (ret != Status::OK()) {
+      MS_LOG(INFO) << log_prefix << ". Got error info in independent dataset pipeline.";
+
+      // release the message queue
+      message_queue.SetReleaseFlag(true);
+
+      // send the INDEPENDENT error message to main process
+      if (message_queue.SerializeStatus(ret) != Status::OK()) {
+        MS_LOG(EXCEPTION) << log_prefix << " serialize Status failed.";
+      }
+      RETURN_IF_NOT_OK(message_queue.MsgSnd(kWorkerErrorMsg));
+
+      // waiting for the main process get the message
+      sleep(kMonitorInterval * kSleepDelays);
+
+      SubprocessExit(-1);
+    }
+
+    // the message queue had been released by main process
+    MessageQueue::State state = dynamic_cast<SendBridgeOp *>(tree_->root().get())->MessageQueueState();
+    if (state == MessageQueue::State::kReleased) {
+      MS_LOG(INFO) << log_prefix << ". Message queue had been released by main process.";
+
+      SubprocessExit(0);
+    }
+
+    // get message ReceiveBridgeOp finished from main process, indicate that iterator / to_device is finished
+    if (message_queue.MsgRcv(kMasterReceiveBridgeOpFinishedMsg, IPC_NOWAIT) > 0) {
+      MS_LOG(INFO) << log_prefix
+                   << ". Got ReceiveBridgeOp finished message from main process. Current process will exit.";
+
+      SubprocessExit(0);
+    }
+
+    // the parent had been closed
+    if (getppid() != parent_process_id_) {
+      MS_LOG(INFO) << log_prefix << ". Main process: " << std::to_string(parent_process_id_)
+                   << " had been closed. Current process: " << std::to_string(process_id_) << " will exit too.";
+
+      SubprocessExit(0);
+    }
+  }
+
+  SubprocessExit(-1);
+
+  // The process may not run to this point. exit() will cause core, so we use _exit()
+  _exit(-1);
+}
+#endif
+
 Status TreeAdapter::Launch() {
-  CHECK_FAIL_RETURN_UNEXPECTED(tree_ != nullptr, "Tree is a nullptr.");
+  RETURN_IF_NOT_OK(CheckTreeIfNull());
 
 #if !defined(__APPLE__) && !defined(BUILD_LITE) && !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && \
   !defined(ANDROID)
-  std::string env_independent_dataset = common::GetEnv("MS_INDEPENDENT_DATASET");
-  transform(env_independent_dataset.begin(), env_independent_dataset.end(), env_independent_dataset.begin(), ::tolower);
-  bool independent_dataset = false;
-  if (env_independent_dataset == "true") {
-    independent_dataset = true;
-    MS_LOG(INFO) << "Environment MS_INDEPENDENT_DATASET is true, dataset will be ran in subprocess.";
-  } else if (env_independent_dataset == "false" || env_independent_dataset == "") {
-    independent_dataset = false;
-    MS_LOG(INFO) << "Environment MS_INDEPENDENT_DATASET is false, dataset will be ran in main process.";
-  }
-  if (independent_dataset) {
+  if (independent_dataset_) {
     // move the send_tree_ to tree_ and launch it
     tree_ = std::move(send_tree_);
+
+    // begin hold gil
+    MS_LOG(INFO) << "[Main Dataset Process] Begin acquire gil. Current Py_IsInitialized: " << Py_IsInitialized()
+                 << ", PyGILState_Check: " << PyGILState_Check();
+    GilAcquireWithCheck gil_acquire_with_check;
+    PyOS_BeforeFork();
+
+    // ignore the SIGCHLD, the independent dataset process will exit successful without to be a defunct status
+    signal(SIGCHLD, SIG_IGN);
 
     // launch the sub-process to detach dataset with send
     pid_t fpid = fork();
     if (fpid < 0) {  // fork sub-process failed
       RETURN_STATUS_UNEXPECTED("Create an independent dataset process failed.");
-    } else if (fpid == 0) {              // in sub-process
-      prctl(PR_SET_PDEATHSIG, SIGKILL);  // if the main process exit, the subprocess will exit too.
+    } else if (fpid == 0) {  // in sub-process
+      PyOS_AfterFork_Child();
 
-      auto pid = getpid();
-      auto ppid = getppid();
-      auto tid = std::this_thread::get_id();
-
-      // execute the detached dataset in the sub-process
-      MS_LOG(INFO) << "[Independent Dataset Process] Process pid: " << std::to_string(pid)
-                   << ", parent pid: " << std::to_string(ppid) << ", thread id: " << tid << " is started successfully.";
-
-      auto ret = tree_->Launch();
-      if (ret != Status::OK()) {
-        // here should prompt error because it's in subprocess
-        MS_LOG(ERROR) << "[Independent Dataset Process] Process pid: " << std::to_string(pid) << ", launch failed.";
+      // get the message queue
+      if (tree_->root()->Name() != kSendBridgeOp) {
+        MS_LOG(EXCEPTION) << "The send_tree_ root is not SendBridgeOp.";
       }
-      launched_ = true;
+      auto message_queue = dynamic_cast<SendBridgeOp *>(tree_->root().get())->GetMessageQueue();
 
-      // The the subprocess should be alive
-      const int main_thread_log_interval = 10;
-      while (true && !tree_->isFinished()) {
-        sleep(main_thread_log_interval);
-        MS_LOG(INFO) << "[Independent Dataset Process] Process pid: " << std::to_string(pid)
-                     << ", parent pid: " << std::to_string(ppid) << ", thread id: " << tid
-                     << " is alive. Its status is normal.";
+      // the subprocess had been launched
+      RETURN_IF_NOT_OK(message_queue.MsgSnd(kSubprocessReadyMsg));
+      RETURN_IF_NOT_OK(message_queue.MsgRcv(kMainprocessReadyMsg));
+
+      // set the seed for independent dataset process
+      uint32_t seed = GlobalContext::config_manager()->seed();
+      if (seed != std::mt19937::default_seed) {
+        py::module::import("mindspore.dataset.core.config").attr("set_seed")(seed);
       }
-      MS_LOG(INFO) << "[Independent Dataset Process] Process pid: " << std::to_string(pid)
-                   << ", parent pid: " << std::to_string(ppid) << ", thread id: " << tid << " exit.";
-      exit(0);
+
+      // no need to start new subprocess in independent dataset process
+      (void)common::SetEnv("MS_INDEPENDENT_DATASET", "False");
+
+      // release the gil in child process
+      MS_LOG(INFO) << "[Independent Dataset Process] Begin release gil. Current Py_IsInitialized: "
+                   << Py_IsInitialized() << ", PyGILState_Check: " << PyGILState_Check();
+      py::gil_scoped_release release;
+      MS_LOG(INFO) << "[Independent Dataset Process] End release gil. Current Py_IsInitialized: " << Py_IsInitialized()
+                   << ", PyGILState_Check: " << PyGILState_Check();
+      if (PyGILState_Check()) {
+        MS_LOG(ERROR) << "[Independent Dataset Process] PyGILState_Check: " << PyGILState_Check()
+                      << ", it should be 0.";
+        _exit(-1);
+      }
+
+      prctl(PR_SET_NAME, "independent_dataset_process");  // set the thread name
+
+      // launch the independent dataset process
+      RETURN_IF_NOT_OK(LaunchSubprocess());
     }
+
+    PyOS_AfterFork_Parent();
+
     // In the main thread
-    MS_LOG(INFO) << "[Main Dataset Process] Process pid: " << std::to_string(getpid())
-                 << ", sub-process pid: " << std::to_string(fpid);
+    sub_process_id_ = fpid;
+    MS_LOG(INFO) << "[Main Dataset Process] Process pid: " << std::to_string(process_id_)
+                 << ", sub-process pid: " << std::to_string(sub_process_id_);
 
     // move the receive_tree_ to tree_ and launch it
     tree_ = std::move(receive_tree_);
 
-    // get the receive_bridge_op and set the subprocess id to it
+    // get the receive_bridge_op
+    // 1. get the message queue and make sure the subprocess had been forked and response to the subprocess
+    // 2. set the subprocess id to it
     for (auto itr = tree_->begin(); itr != tree_->end(); ++itr) {
       if (itr->Name() == kReceiveBridgeOp) {
+        // get the message queue
+        auto message_queue = dynamic_cast<ReceiveBridgeOp *>(itr.get().get())->GetMessageQueue();
+
+        // make sure the subprocess had been forked and response to the subprocess
+        RETURN_IF_NOT_OK(message_queue.MsgRcv(kSubprocessReadyMsg));
+        RETURN_IF_NOT_OK(message_queue.MsgSnd(kMainprocessReadyMsg));
+
+        // set the subprocess id to it
         auto receive_bridge_op = dynamic_cast<ReceiveBridgeOp *>(itr.get().get());
-        receive_bridge_op->SetSubprocessID(fpid);
+        receive_bridge_op->SetSubprocessID(sub_process_id_);
         break;
       }
     }
+    MS_LOG(INFO) << "[Main Datast Process] Begin release gil. Current Py_IsInitialized: " << Py_IsInitialized()
+                 << ", PyGILState_Check: " << PyGILState_Check();
   }
 #endif
 
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__) && !defined(ENABLE_ANDROID)
-  int32_t thread_num = get_nprocs();
-  if (thread_num == 0) {
-    std::string err_msg = "Invalid thread number, got 0.";
-    RETURN_STATUS_UNEXPECTED(err_msg);
+  if (!independent_dataset_) {
+    // set num threads of opencv only for main process
+    int32_t thread_num = get_nprocs();
+    if (thread_num == 0) {
+      std::string err_msg = "Invalid thread number, got 0.";
+      RETURN_STATUS_UNEXPECTED(err_msg);
+    }
+    constexpr int32_t max_cv_threads_cnt = 8;
+    cv::setNumThreads(thread_num > max_cv_threads_cnt ? max_cv_threads_cnt : thread_num);
   }
-  constexpr int32_t max_cv_threads_cnt = 8;
-  cv::setNumThreads(thread_num > max_cv_threads_cnt ? max_cv_threads_cnt : thread_num);
 #endif
 
   RETURN_IF_NOT_OK(tree_->Launch());

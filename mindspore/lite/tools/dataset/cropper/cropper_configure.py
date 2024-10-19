@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2021-2024 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -40,6 +40,7 @@ MANUAL_HEADERS = [
     "mindspore/ccsrc/minddata/dataset",
     "mindspore/ccsrc/minddata/dataset/kernels/image",
     "mindspore/core",
+    "mindspore/core/include",
     "mindspore/lite",
 ]
 
@@ -230,7 +231,7 @@ def build_source_file_path(dep_h):
             dep_cc = "EXTERNAL"
             return dep_cc
     if 'include/api/types.h' in dep_h:
-        dep_cc = "mindspore/ccsrc/cxx_api/types.cc"
+        dep_cc = "mindspore/ccsrc/minddata/dataset/core/types.cc"
         return dep_cc
     dep_cc = dep_h.replace('.hpp', '.cc').replace('.h', '.cc')
     if not os.path.isfile(dep_cc):
@@ -379,7 +380,7 @@ if __name__ == "__main__":
     logger.info('STARTING: cropper_configure.py ')
 
     original_path = os.getcwd()
-    script_path = os.path.dirname(os.path.abspath(__file__))
+    script_path = os.path.dirname(os.path.realpath(__file__))
 
     try:
         # change directory to mindspore directory

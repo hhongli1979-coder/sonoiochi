@@ -4,7 +4,7 @@
 
 Distributed training involves communication operations such as `AllReduce`, `ReduceScatter`, `AllGather` and `Broadcast` for data transfer, and we will explain their meaning and sample code in the following sections.
 
-Examples of different communication operations by using 4 GPUs are given in each of the following sections. The output in the example comes from the results of the `rank0` program on card 0. The user needs to save each section code below as a separate communication.py. Because it involves a multi-card program, the user needs to go through the `mpirun` command to start communication.py. The `mpirun` commands requires the installation of OpenMPI as well as NCCL, and please refer to [here](https://www.mindspore.cn/tutorials/experts/en/master/parallel/mpirun.html) for the corresponding installation.
+Examples of different communication operations by using 4 GPUs are given in each of the following sections. The output in the example comes from the results of the `rank0` program on card 0. The user needs to save each section code below as a separate communication.py. Because it involves a multi-card program, the user needs to go through the `mpirun` command to start communication.py. The `mpirun` commands requires the installation of OpenMPI as well as NCCL, and please refer to [here](https://www.mindspore.cn/docs/en/master/model_train/parallel/mpirun.html) for the corresponding installation.
 
 ```bash
 mpirun -output-filename log -merge-stderr-to-stdout -np 4 python communication.py
@@ -506,15 +506,16 @@ import numpy as np
 import mindspore as ms
 from mindspore.communication import init
 import mindspore.ops as ops
+import mindspore.nn as nn
 
 ms.set_context(mode=ms.GRAPH_MODE)
 init()
 class BarrierNet(nn.Cell):
-  def __init__(self):
-​    super(BarrierNet, self).__init__()
-​    self.barrier = ops.Barrier()
-  def construct(self):
-​    self.barrier()
+    def __init__(self):
+    ​    super(BarrierNet, self).__init__()
+    ​    self.barrier = ops.Barrier()
+    def construct(self):
+    ​    self.barrier()
 
 net = BarrierNet()
 net()

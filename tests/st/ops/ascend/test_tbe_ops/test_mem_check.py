@@ -22,6 +22,7 @@ import mindspore.nn as nn
 import mindspore.ops as ops
 from mindspore import Tensor
 from mindspore.ops import operations as P
+from mindspore.common.api import _pynative_executor
 
 
 class GatherNet(nn.Cell):
@@ -60,10 +61,10 @@ def test_gather_mem_check():
     Description: gather op mem check success.
     Expectation: the result equal to expect.
     """
-    cfg_path = os.path.abspath("./test_mem_check.cfg")
+    cfg_path = os.path.realpath("./test_mem_check.cfg")
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend",
                         ascend_config={"ge_options":
-                                       {"global": {"op_debug_config": cfg_path}}})
+                                           {"global": {"op_debug_config": cfg_path}}})
     input_params = Tensor(np.array([1, 2, 3, 4, 5, 6, 7, 1, 2, 3, 4, 5, 6, 7]), mindspore.float32)
     input_indices = Tensor(np.array([0, 2, 4, 2, 6, 0, 2, 4, 2, 6, 0, 2, 4, 2, 6]), mindspore.int32)
     axis = 0
@@ -81,10 +82,10 @@ def test_add_mem_check():
     Description: add op mem check success.
     Expectation: the result equal to expect.
     """
-    cfg_path = os.path.abspath("./test_mem_check.cfg")
+    cfg_path = os.path.realpath("./test_mem_check.cfg")
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend",
                         ascend_config={"ge_options":
-                                       {"global": {"op_debug_config": cfg_path}}})
+                                           {"global": {"op_debug_config": cfg_path}}})
     x = Tensor(np.array([1, 2, 3, 4, 5, 6, 7, 1, 2]), mindspore.float32)
     y = Tensor(np.array([1, 2, 3, 4, 5, 6, 7, 1, 2]), mindspore.float32)
     net = AddNet()
@@ -102,10 +103,10 @@ def test_sort_mem_check_graph():
     Description: sort op mem check fail.
     Expectation: RuntimeError.
     """
-    cfg_path = os.path.abspath("./test_mem_check.cfg")
+    cfg_path = os.path.realpath("./test_mem_check.cfg")
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend",
                         ascend_config={"ge_options":
-                                       {"global": {"op_debug_config": cfg_path}}})
+                                           {"global": {"op_debug_config": cfg_path}}})
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     tensor_x = Tensor(np.random.random([18018]), mindspore.float16)
     tensor_y = Tensor(np.random.random([18018]), mindspore.float16)
@@ -113,6 +114,7 @@ def test_sort_mem_check_graph():
     with pytest.raises(RuntimeError):
         y = net(tensor_x, tensor_y)
         print(y)
+        _pynative_executor.sync()
 
 
 class NetSoftMax(nn.Cell):
@@ -131,10 +133,10 @@ def test_softmax_mem_check_graph():
     Expectation: RuntimeError.
     skip because tbe compiler error
     """
-    cfg_path = os.path.abspath("./test_mem_check.cfg")
+    cfg_path = os.path.realpath("./test_mem_check.cfg")
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend",
                         ascend_config={"ge_options":
-                                       {"global": {"op_debug_config": cfg_path}}})
+                                           {"global": {"op_debug_config": cfg_path}}})
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     features = np.random.randn(32, 1000).astype(np.float32)
     labels = np.random.randn(32, 1000).astype(np.float32)

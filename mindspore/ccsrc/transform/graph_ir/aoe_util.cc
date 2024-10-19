@@ -88,6 +88,7 @@ void AoeUtil::Initialize() {
     aoe_tuning_graph_ = DlsymFuncObj(AoeTuningGraph, plugin_handle_);
     aoe_destroy_session_ = DlsymFuncObj(AoeDestroySession, plugin_handle_);
     auto ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
     std::string aoe_job_type = ms_context->get_param<std::string>(MS_CTX_AOE_JOB_TYPE);
     std::map<::ge::AscendString, ::ge::AscendString> globalOptions = {
       {AoeOptions::JOB_TYPE, ::ge::AscendString(aoe_job_type.c_str())}};
@@ -198,7 +199,7 @@ Status AoeUtil::AoeOnlineGeGraph(const std::shared_ptr<::ge::Session> &ge_sessio
   MS_EXCEPTION_IF_NULL(ms_context);
   const auto &soc_version = ms_context->ascend_soc_version();
   ::ge::AscendString precision_mode = "allow_fp32_to_fp16";
-  if (soc_version == "ascend910b" || soc_version == "ascend910c") {
+  if (soc_version == "ascend910b" || soc_version == "ascend910_93") {
     precision_mode = "must_keep_origin_dtype";
   }
 

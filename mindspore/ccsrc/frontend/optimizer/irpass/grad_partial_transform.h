@@ -21,7 +21,7 @@
 #include <algorithm>
 
 #include "frontend/optimizer/irpass.h"
-#include "mindspore/core/ops/array_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
 #include "frontend/optimizer/optimizer.h"
 #include "frontend/optimizer/anf_visitor.h"
 #include "frontend/operator/ops.h"
@@ -36,20 +36,22 @@ class GradPartialTransform : public AnfVisitor {
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
     auto grad_cnode = dyn_cast<CNode>(node);
     if (grad_cnode == nullptr || grad_cnode->inputs().empty()) {
-      MS_LOG(INTERNAL_EXCEPTION) << "GradPartialTransform encounter invalid node: " << node->DebugString();
+      MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, node)
+        << "GradPartialTransform encounter invalid node: " << node->DebugString();
     }
     const auto &value = GetCNodeValueWithoutDoSignature(grad_cnode);
     if (value == nullptr || !value->isa<prim::GradOperation>()) {
       return nullptr;
     }
-    auto unpack_graph_node = grad_cnode->input(1);
+    constexpr auto unapck_index = 1;
+    auto unpack_graph_node = grad_cnode->input(unapck_index);
     auto prim = GetCNodePrimitive(unpack_graph_node);
     if (prim == nullptr || !prim->isa<prim::UnpackGraphPrimitive>()) {
       return nullptr;
     }
     auto unpack_graph_cnode = dyn_cast<CNode>(unpack_graph_node);
     MS_EXCEPTION_IF_NULL(unpack_graph_cnode);
-    auto partial_node = unpack_graph_cnode->input(1);
+    auto partial_node = unpack_graph_cnode->input(unapck_index);
     if (!IsPrimitiveCNode(partial_node, prim::kPrimPartial)) {
       return nullptr;
     }

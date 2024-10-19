@@ -17,6 +17,7 @@
 #include <dlfcn.h>
 #include <map>
 #include <algorithm>
+#include <sstream>
 #define google ascend_private
 #include "common/opskernel/ops_kernel_info_store.h"
 #include "common/opskernel/ops_kernel_builder.h"
@@ -30,8 +31,8 @@
 #include "include/backend/distributed/constants.h"
 #include "include/common/utils/parallel_context.h"
 #include "include/common/utils/anfalgo.h"
-#include "ops/ascend_op_name.h"
-#include "ops/framework_op_name.h"
+#include "mindspore/ops/op_def/ascend_op_name.h"
+#include "mindspore/ops/op_def/framework_op_name.h"
 
 static constexpr const auto kHcclPluginFileName = "libhccl_plugin.so";
 
@@ -86,8 +87,11 @@ void HcclAdapter::InitPlugin() {
   if (plugin_handle_ != nullptr) {
     return;
   }
-
+#ifndef ENABLE_ASAN
   plugin_handle_ = dlopen(kHcclPluginFileName, RTLD_DEEPBIND | RTLD_NOW | RTLD_LOCAL);
+#else
+  plugin_handle_ = dlopen(kHcclPluginFileName, RTLD_NOW | RTLD_LOCAL);
+#endif
   if (plugin_handle_ == nullptr) {
     MS_LOG(EXCEPTION) << "Dlopen " << kHcclPluginFileName << " failed, result = " << GetDlErrorMsg();
   }
@@ -99,6 +103,8 @@ void HcclAdapter::InitPlugin() {
   finalize_hccl_comm_ = DlsymFuncObj(HcclCommDestroy, plugin_handle_);
   single_op_hccl_get_rank_id_ = DlsymFuncObj(HcclGetRankId, plugin_handle_);
   single_op_hccl_get_rank_size_ = DlsymFuncObj(HcclGetRankSize, plugin_handle_);
+  hccl_get_comm_async_error_ = DlsymFuncObj(HcclGetCommAsyncError, plugin_handle_);
+  hccl_get_error_string_ = DlsymFuncObj(HcclGetErrorString, plugin_handle_);
   launch_hccl_broadcast_ = DlsymFuncObj(HcclBroadcast, plugin_handle_);
   launch_hccl_all_reduce_ = DlsymFuncObj(HcclAllReduce, plugin_handle_);
   launch_hccl_reduce_ = DlsymFuncObj(HcclReduce, plugin_handle_);
@@ -122,6 +128,7 @@ void HcclAdapter::InitPlugin() {
   hccl_exec_enqueue_all_to_all_v_ = DlsymFuncObj(HcomExecEnqueueAllToAllV, plugin_handle_);
   launch_hccl_all_to_allv_ = DlsymFuncObj(HcclAlltoAllV, plugin_handle_);
   launch_hccl_all_to_all_ = DlsymFuncObj(HcclAlltoAll, plugin_handle_);
+  launch_hccl_comm_resume_ = DlsymAscendFuncObj(HcclCommResume, plugin_handle_);
   hcom_destroy_ = DlsymFuncObj(HcomDestroy, plugin_handle_);
 }
 
@@ -157,6 +164,7 @@ void HcclAdapter::FinalizePlugin() {
   hccl_exec_enqueue_op_ = nullptr;
   hccl_exec_enqueue_all_to_all_v_ = nullptr;
   launch_hccl_all_to_allv_ = nullptr;
+  launch_hccl_comm_resume_ = nullptr;
   hcom_destroy_ = nullptr;
   (void)dlclose(plugin_handle_);
   plugin_handle_ = nullptr;
@@ -167,10 +175,11 @@ HcclMode HcclAdapter::GetCurrentHcclMode() const {
   MS_EXCEPTION_IF_NULL(context);
   bool is_graph_mode = context->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode;
   bool is_task_sink = context->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
+  bool is_hybrid_mode = context->get_param<bool>(MS_CTX_ENABLE_HYBRID_MODE);
   bool graph_kbk = context->IsKByKExecutorMode();
   if (!is_graph_mode) {
     return HcclMode::kPynative;
-  } else if (is_task_sink && !graph_kbk) {
+  } else if ((is_task_sink && !graph_kbk) || is_hybrid_mode) {
     return HcclMode::kGraph;
   } else {
     return HcclMode::kKernelByKernel;
@@ -189,7 +198,7 @@ void HcclAdapter::CheckExcutionMode() const {
 }
 
 std::string HcclAdapter::GetHcclModeString(HcclMode hccl_mode) {
-  static std::map<HcclMode, std::string> kHcclModeString = {{HcclMode::kGraph, "GRAPH_MODE"},
+  static std::map<HcclMode, std::string> kHcclModeString = {{HcclMode::kGraph, "GE_MODE"},
                                                             {HcclMode::kPynative, "PYNATIVE_MODE"},
                                                             {HcclMode::kKernelByKernel, "KERNEL_BY_KERNEL_MODE"}};
   return kHcclModeString.at(hccl_mode);
@@ -249,6 +258,33 @@ bool HcclAdapter::InitHccl(uint32_t device_id, std::string_view rank_id, std::st
 
   init_flag_ = true;
   MS_LOG(INFO) << "Init hccl adapter success.";
+  return true;
+}
+
+bool HcclAdapter::HcclWatchdogThread(HcclComm comm, std::string *error_info) {
+  if (!init_flag_) {
+    MS_LOG(INFO) << "Hccl has never been inited, skip.";
+    return true;
+  }
+  CheckExcutionMode();
+  if (hccl_get_comm_async_error_ == nullptr) {
+    MS_LOG(INFO) << "Hccl has never been inited, skip.";
+    return true;
+  }
+  if (hccl_get_error_string_ == nullptr) {
+    MS_LOG(INFO) << "Hccl has never been inited, skip.";
+    return true;
+  }
+  HcclResult hccl_async_error;
+  (void)hccl_get_comm_async_error_(comm, &hccl_async_error);
+  MS_LOG(DEBUG) << "hccl_get_comm_async_error_ res: " << hccl_async_error;
+  if (hccl_async_error != HCCL_SUCCESS) {
+    std::ostringstream oss;
+    oss << "Hccl get comm async error failed, error code is: " << hccl_async_error
+        << ", detail info: " << hccl_get_error_string_(hccl_async_error);
+    *error_info = oss.str();
+    return false;
+  }
   return true;
 }
 
@@ -313,6 +349,13 @@ HcclResult HcclAdapter::HcclBarrier(const aclrtStream stream, HcclComm hccl_comm
 HcclResult HcclAdapter::HcclBatchISendIRecv(HcclSendRecvItem *sendRecvInfo, uint32_t itemNum, HcclComm comm,
                                             aclrtStream stream) const {
   return launch_hccl_batch_isend_irecv_(sendRecvInfo, itemNum, comm, stream);
+}
+
+HcclResult HcclAdapter::HcclCommResume(HcclComm comm) const {
+  if (launch_hccl_comm_resume_ == nullptr) {
+    MS_LOG(EXCEPTION) << "Dynamically load HcclCommResume failed.";
+  }
+  return launch_hccl_comm_resume_(comm);
 }
 
 bool HcclAdapter::InitKernelInfoStore(const std::map<std::string, std::string> options) {
@@ -541,7 +584,7 @@ HcclResult HcclAdapter::HcclExecEnqueueOp(const ::HcomOperation &op_info, const 
   return hccl_exec_enqueue_op_(op_info, callback);
 }
 
-HcclResult HcclAdapter::HcclExecAllToAllv(const ::HcomAllToAllVParams &params, const HExecCallBack &callback) const {
+HcclResult HcclAdapter::HcclExecAlltoAllV(const ::HcomAllToAllVParams &params, const HExecCallBack &callback) const {
   CheckExcutionMode();
   CHECK_SYMBOL_NULL(hccl_exec_enqueue_all_to_all_v_);
   return hccl_exec_enqueue_all_to_all_v_(params, callback);
@@ -552,7 +595,7 @@ bool HcclAdapter::UseHcclCM() const {
   return false;
 }
 
-HcclResult HcclAdapter::HcclAllToAllv(void *send_buf, void *recv_buf, hccl::HcclAllToAllVParams params,
+HcclResult HcclAdapter::HcclAlltoAllV(void *send_buf, void *recv_buf, hccl::HcclAllToAllVParams params,
                                       HcclDataType dataType, aclrtStream stream, HcclComm hccl_comm) const {
   CheckExcutionMode();
   CHECK_SYMBOL_NULL(launch_hccl_all_to_allv_);

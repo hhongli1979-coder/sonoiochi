@@ -30,7 +30,7 @@ if(MSLITE_ENABLE_CONVERTER)
                 ${CCSRC_DIR}/common/thread_pool.cc
                 ${CCSRC_DIR}/common/profiler.cc
                 ${CCSRC_DIR}/common/pynative/abstract_converter.cc
-                ${CCSRC_DIR}/plugin/device/cpu/kernel/cpu_kernel.cc
+                ${OPS_DIR}/kernel/cpu/cpu_kernel.cc
                 ${CCSRC_DIR}/distributed/cluster/dummy_cluster_context.cc
                 ${CCSRC_DIR}/kernel/ops_utils.cc
                 ${CCSRC_DIR}/kernel/common_utils.cc
@@ -40,7 +40,6 @@ if(MSLITE_ENABLE_CONVERTER)
                 ${CCSRC_DIR}/kernel/kernel_build_info.cc
                 ${CCSRC_DIR}/kernel/oplib/oplib.cc
                 ${CCSRC_DIR}/runtime/device/kernel_info.cc
-                ${CCSRC_DIR}/runtime/graph_scheduler/actor/actor_common.cc
                 ${CCSRC_DIR}/runtime/device/ms_device_shape_transfer.cc
                 ${CCSRC_DIR}/runtime/hardware/device_type.cc
                 ${CCSRC_DIR}/runtime/device/kernel_runtime_manager.cc

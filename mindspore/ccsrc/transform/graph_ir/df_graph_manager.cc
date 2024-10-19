@@ -16,7 +16,7 @@
 
 #include <sstream>
 #include <set>
-#include "mindspore/core/utils/file_utils.h"
+#include "utils/file_utils.h"
 #include "transform/graph_ir/df_graph_manager.h"
 #include "transform/graph_ir/aoe_util.h"
 #include "utils/ms_context.h"
@@ -41,7 +41,7 @@ DfGraphManager::DfGraphManager() {
 }
 
 DfGraphManager::~DfGraphManager() {
-  // in python first destroy after atexit but in c++ destoy before atexit
+  // in python first destroy after atexit but in c++ destroy before atexit
   DeleteGraphRunner();
   DeleteGeSession();
   ClearGraph();
@@ -64,8 +64,8 @@ int DfGraphManager::GenerateId() {
   return graph_id_;
 }
 
-Status DfGraphManager::AddGraph(const std::string &name, const DfGraphPtr &graph_ptr, const OptionMap &options,
-                                const bool &is_cloud) {
+Status DfGraphManager::AddGraph(const std::string &name, const DfGraphPtr &graph_ptr,
+                                const DfGraphConfig &graph_config) {
   std::lock_guard<std::mutex> lg(lock_);
   if (name.empty()) {
     MS_LOG(ERROR) << "The graph name is null, add graph failed";
@@ -78,7 +78,7 @@ Status DfGraphManager::AddGraph(const std::string &name, const DfGraphPtr &graph
   }
 
   int id = GenerateId();
-  OptionMap new_options = options;
+  OptionMap new_options = graph_config.options_;
   auto ms_context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context_ptr);
   auto soc_version = ms_context_ptr->ascend_soc_version();
@@ -86,8 +86,8 @@ Status DfGraphManager::AddGraph(const std::string &name, const DfGraphPtr &graph
     (new_options)["ge.exec.precision_mode"] = ms_context_ptr->get_param<std::string>(MS_CTX_PRECISION_MODE);
     MS_LOG(INFO) << "Set precision_mode " << ms_context_ptr->get_param<std::string>(MS_CTX_PRECISION_MODE)
                  << " by user.";
-  } else if (is_cloud) {
-    if (soc_version == "ascend910b" || soc_version == "ascend910c") {
+  } else if (graph_config.is_cloud_ && !IsTwoPhaseInfer()) {
+    if (soc_version == "ascend910b" || soc_version == "ascend910_93") {
       (new_options)["ge.exec.precision_mode"] = "must_keep_origin_dtype";
       MS_LOG(INFO) << "Set precision_mode must_keep_origin_dtype, soc_version is " << soc_version << ".";
     } else {
@@ -116,6 +116,7 @@ Status DfGraphManager::AddGraph(const std::string &name, const DfGraphPtr &graph
   }
 
   DfGraphWrapperPtr wrap_ptr = std::make_shared<DfGraphWrapper>(name, id, graph_ptr, new_options);
+  wrap_ptr->export_air_ = graph_config.export_air_;
   auto ret = graphs_.emplace(name, wrap_ptr);
   if (!ret.second) {
     MS_LOG(WARNING) << "The graph name:{ " << name << " }is already exists! The old graph will be overwritten!!";
@@ -162,6 +163,11 @@ void DfGraphManager::ClearGraph() noexcept {
   std::lock_guard<std::mutex> lg(lock_);
   for (const auto &graph_id : graphs_) {
     MS_LOG(INFO) << "Remove graph, graph name: " << graph_id.first << ", graph id: " << graph_id.second->id_;
+    if (graph_id.second->export_air_) {
+      MS_LOG(INFO) << "The AIR graph has not been added to the session, so it does not need to be removed "
+                      "from the session.";
+      continue;
+    }
     if (sess_ptr_ != nullptr &&
         sess_ptr_->RemoveGraph(static_cast<uint32_t>(graph_id.second->id_)) != ::ge::GRAPH_SUCCESS) {
       MS_LOG(WARNING) << "Remove graph, graph name: " << graph_id.first << ", graph id: " << graph_id.second->id_;

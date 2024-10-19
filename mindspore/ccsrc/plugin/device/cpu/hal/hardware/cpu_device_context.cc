@@ -17,6 +17,8 @@
 #include "plugin/device/cpu/hal/hardware/cpu_device_context.h"
 #include <map>
 #include <string>
+#include <unordered_set>
+#include <utility>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "plugin/device/cpu/hal/device/cpu_memory_manager.h"
 #include "plugin/device/cpu/optimizer/reg_cpu_const_input_to_attr.h"
@@ -24,10 +26,10 @@
 #include "plugin/device/cpu/hal/hardware/cpu_somas.h"
 #include "plugin/device/cpu/hal/device/cpu_hash_table_util.h"
 #ifdef ENABLE_AKG
-#include "plugin/device/cpu/kernel/akg/akg_cpu_kernel_build.h"
+#include "kernel/cpu/akg/akg_cpu_kernel_build.h"
 #endif
 #include "plugin/factory/ms_factory.h"
-#include "plugin/device/cpu/kernel/cpu_kernel.h"
+#include "kernel/cpu/cpu_kernel.h"
 #include "kernel/kernel_build_info.h"
 #include "kernel/framework_utils.h"
 #include "plugin/device/cpu/hal/device/kernel_select_cpu.h"
@@ -67,11 +69,14 @@
 #include "include/common/debug/anf_ir_dump.h"
 #endif
 #include "include/common/profiler.h"
+#include "include/common/utils/parallel_context.h"
 #include "plugin/device/cpu/hal/device/cpu_kernel_task.h"
 #include "plugin/device/cpu/hal/device/cpu_device_synchronizer.h"
-#include "ops/framework_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "kernel/oplib/oplib.h"
 #include "runtime/device/move_to.h"
+#include "include/backend/debug/profiler/profiling.h"
+#include "runtime/device/tensor_array.h"
 
 namespace mindspore {
 namespace device {
@@ -168,6 +173,95 @@ std::vector<void *> CPUDeviceResManager::AllocateContinuousMemory(const std::vec
   return mem_manager_->MallocContinuousMemFromMemPool(size_list, stream_id);
 }
 
+std::pair<vector<size_t>, vector<size_t>> CPUDeviceResManager::AllocDeviceMemoryForTensorList(
+  const std::vector<tensor::TensorPtr> &tensor_list, bool enable_mem_align) {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  std::vector<size_t> before_padding_sizes = GetUniqueTensorListSize(tensor_list);
+  std::vector<size_t> after_padding_sizes = before_padding_sizes;
+  auto stream_id = DefaultStream();
+  auto device_ptr_list = AllocateContinuousMemory(before_padding_sizes, stream_id);
+  for (size_t i = 0; i < after_padding_sizes.size(); ++i) {
+    errno_t ret = memset_s(device_ptr_list[i], after_padding_sizes[i], 0, after_padding_sizes[i]);
+    if (ret != EOK) {
+      MS_LOG(EXCEPTION) << "Memset failed.";
+    }
+    MS_LOG(DEBUG) << "Clear ptr:" << device_ptr_list[i] << ", size:" << after_padding_sizes[i];
+  }
+
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+
+  // create device for all tensor in tensor list
+  for (size_t i = 0; i < tensor_list.size(); ++i) {
+    const auto &tensor = tensor_list[i];
+    const auto &ptr = device_ptr_list[i];
+    auto device_address = CreateDeviceAddress(ptr, before_padding_sizes[i], tensor->shape(), Format::DEFAULT_FORMAT,
+                                              tensor->data_type(), device_name, device_id, stream_id);
+    MS_LOG(DEBUG) << "Create DeviceAddress, ptr:" << ptr << ", size:" << before_padding_sizes[i]
+                  << ", shape:" << tensor->shape() << ", data_type:" << TypeIdToString(tensor->data_type());
+    MS_EXCEPTION_IF_NULL(device_address);
+    if (tensor->device_address() == nullptr) {
+      device_address->SyncHostToDevice(before_padding_sizes[i], tensor->data_c());
+    } else {
+      device_address->SyncDeviceToDevice(tensor->device_address().get());
+    }
+    tensor->set_device_address(device_address);
+  }
+  return std::make_pair(before_padding_sizes, after_padding_sizes);
+}
+
+tensor::TensorPtr CPUDeviceResManager::GetSliceByTensorListIndexHandle(
+  const std::vector<tensor::TensorPtr> &tensor_list, const std::vector<size_t> &before_padding_size,
+  const std::vector<size_t> &after_padding_size, size_t start, size_t end) {
+  if (start >= tensor_list.size() || end > tensor_list.size()) {
+    MS_EXCEPTION(ValueError) << "start:" << start << ", end:" << end << ", but tensor_list size:" << tensor_list.size();
+  }
+  size_t size = std::accumulate(after_padding_size.begin() + start, after_padding_size.begin() + end - 1,
+                                before_padding_size[end - 1]);
+  ShapeVector shape = {int64_t(size / UnitSizeInBytes(tensor_list[start]->data_type()))};
+  auto tensor = std::make_shared<tensor::Tensor>(tensor_list[start]->data_type(), shape);
+  MS_EXCEPTION_IF_NULL(tensor_list[start]->device_address());
+  auto ptr = tensor_list[start]->device_address()->GetMutablePtr();
+
+  auto stream_id = DefaultStream();
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+
+  auto device_address = CreateDeviceAddress(ptr, size, shape, Format::DEFAULT_FORMAT, tensor->data_type(), device_name,
+                                            device_id, stream_id);
+  tensor->set_device_address(device_address);
+  return tensor;
+}
+
+tensor::TensorPtr CPUDeviceResManager::GetSliceByPaddingShapeHandle(const tensor::TensorPtr &first_tensor, size_t start,
+                                                                    size_t end) {
+  auto type_id = first_tensor->data_type();
+  auto type_size = UnitSizeInBytes(type_id);
+  size_t tensor_size = (end - start) * type_size;
+  ShapeVector shape = {static_cast<int64_t>(end - start)};
+  auto tensor = std::make_shared<tensor::Tensor>(type_id, shape);
+  MS_EXCEPTION_IF_NULL(first_tensor->device_address());
+  auto ptr = first_tensor->device_address()->GetMutablePtr();
+  auto offset_size = start * type_size;
+
+  auto stream_id = DefaultStream();
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+
+  auto device_address = CreateDeviceAddress(reinterpret_cast<uint8_t *>(ptr) + offset_size, tensor_size, shape,
+                                            Format::DEFAULT_FORMAT, type_id, device_name, device_id, stream_id);
+  MS_LOG(DEBUG) << "Create DeviceAddress, offset size to ptr0:" << offset_size << ", tensor_size:" << tensor_size
+                << ", shape:" << shape << ", data_type:" << TypeIdToString(type_id);
+  tensor->set_device_address(device_address);
+  return tensor;
+}
+
 namespace {
 // Create user data content(such as CPU hash table) and set user data reference into device_address.
 void FillUserData(const UserDataPtr &user_data, DeviceAddress *device_address) {
@@ -207,6 +301,7 @@ DeviceAddressPtr CPUDeviceResManager::CreateDeviceAddress(const KernelTensorPtr 
     kernel_tensor->set_device_id(device_context_->device_context_key().device_id_);
   }
   auto device_address = std::make_shared<CPUDeviceAddress>(kernel_tensor);
+  MS_EXCEPTION_IF_NULL(device_address);
 
   const auto &user_data = kernel_tensor->user_data();
   if (user_data != nullptr) {
@@ -304,6 +399,14 @@ void CPUKernelExecutor::OptimizeMindIR(const KernelGraphPtr &graph) const {
   // Match MatMul+BiasAdd+ReLU first, if no match, then match MatMul+BiasAdd
   pm->AddPass(std::make_shared<opt::MatMulBiasAddReluFusionCPU>("matmul_biasadd_relu_fusion_cpu"));
   pm->AddPass(std::make_shared<opt::DynamicSequenceOpsAdaptation>());
+
+  // Do communication op fusion before InsertTensorMoveForCommunication pass.
+  // So these passes are before kernel select process, no need to generate kernel build info in them.
+  if (parallel::ParallelContext::GetInstance()->enable_all_reduce_fusion()) {
+    MS_LOG(INFO) << "Parallel comm_fusion of AllReduce is enabled.";
+    pm->AddPass(std::make_shared<opt::AllReduceFusion>());
+  }
+
   optimizer->AddPassManager(pm);
   (void)optimizer->Optimize(graph);
   graph->SetExecOrderByDefault();
@@ -316,7 +419,6 @@ void CPUKernelExecutor::OptimizeGraphImpl(const KernelGraphPtr &graph) const {
   pm->AddPass(std::make_shared<opt::InsertTypeTransformOp>("insert_type_transform_op"));
   pm->AddPass(std::make_shared<opt::FlattenValueSequenceInPyExecute>("flatten_value_sequence_in_pyexecute"));
   pm->AddPass(std::make_shared<opt::InsertFormatTransformOpCPU>("insert_format_transform_op_cpu"));
-  pm->AddPass(std::make_shared<opt::AllReduceFusion>());
   pm->AddPass(std::make_shared<opt::InsertCastCPU>("insert_cast"));
   pm->AddPass(std::make_shared<opt::EraseVisitAttr>());
   pm->AddPass(std::make_shared<opt::InsertTensorMoveForCommunication>());
@@ -390,7 +492,7 @@ void SetKernelInfoBeforeCreateKernel(const std::vector<CNodePtr> &nodes) {
 
 void CPUKernelExecutor::SetOperatorInfo(const KernelGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
-  (void)profiler::CollectHostInfo(kModelNameCPU, kEventOptimizeGraph, kStageSetKernelInfo, 1, 0, 0);
+  uint64_t start_time = profiler::GetClockSyscnt();
   bool do_expand = false;
   auto mng = graph->manager();
   if (mng == nullptr) {
@@ -425,7 +527,8 @@ void CPUKernelExecutor::SetOperatorInfo(const KernelGraphPtr &graph) const {
     (void)graphkernel::BindValueToGraph().Run(graph);
     graph->SetExecOrderByDefault();
   }
-  (void)profiler::CollectHostInfo(kModelNameCPU, kEventOptimizeGraph, kStageSetKernelInfo, 1, 0, 1);
+  (void)profiler::CollectHostInfo(kModelNameCPU, kEventOptimizeGraph, kStageSetKernelInfo, start_time,
+                                  profiler::GetClockSyscnt(), 1);
 }
 
 kernel::KernelModPtr CPUKernelExecutor::CreateKernelMod(const std::string &op_name) const {
@@ -467,7 +570,7 @@ void CPUKernelExecutor::CreateKernel(const std::vector<CNodePtr> &nodes) const {
     std::vector<KernelTensor *> output_kernel_tensors = AnfAlgo::GetOrCreateAllOutputKernelTensors(node);
     auto ret = cpu_kernel->Init(common::AnfAlgo::GetCNodePrimitive(node), input_kernel_tensors, output_kernel_tensors);
     if (!ret) {
-      MS_LOG(EXCEPTION) << trace::DumpSourceLines(node);
+      MS_LOG_WITH_NODE(EXCEPTION, node) << trace::DumpSourceLines(node);
     }
     if (kernel::CheckResizeCondition(node)) {
       if (cpu_kernel->Resize(input_kernel_tensors, output_kernel_tensors) == kernel::KRET_RESIZE_FAILED) {

@@ -16,14 +16,14 @@
 #include "plugin/device/ascend/optimizer/ir_fusion/flash_attention_fusion.h"
 #include <memory>
 #include "plugin/device/ascend/optimizer/common/gllo_utils.h"
-#include "ops/op_utils.h"
-#include "ops/array_ops.h"
-#include "ops/nn_ops.h"
-#include "mindspore/core/ops/lite_ops.h"
-#include "ops/incre_flash_attention.h"
-#include "ops/prompt_flash_attention.h"
-#include "ops/fusion/pad_fusion.h"
-#include "ops/slice.h"
+#include "ops_utils/op_utils.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/nn_ops.h"
+#include "mindspore/ops/op_def/lite_ops.h"
+#include "infer/prompt_flash_attention.h"
+#include "infer/ops_func_impl/incre_flash_attention.h"
+#include "infer/cxx_api/pad_fusion.h"
+#include "infer/slice.h"
 
 namespace mindspore::opt {
 namespace {
@@ -144,7 +144,7 @@ CNodePtr FlashAttentionFusion::CreatePromptFlashAttentionCnodeForBNSD(
     MS_LOG(ERROR) << "New prompt_flash_attention_cnode should not be null, but it is null.";
     return nullptr;
   }
-  prompt_flash_attention_cnode->set_fullname_with_scope(node->fullname_with_scope() + "_prompt_flash_attention_bnsd");
+  prompt_flash_attention_cnode->set_scope(node->scope());
   if (node->abstract() != nullptr) {
     prompt_flash_attention_cnode->set_abstract(node->abstract()->Clone());
   }

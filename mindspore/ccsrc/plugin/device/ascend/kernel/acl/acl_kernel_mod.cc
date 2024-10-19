@@ -25,7 +25,7 @@
 #include "transform/acl_ir/acl_adapter_info.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "pybind_api/gil_scoped_long_running.h"
-#include "mindspore/core/ops/op_utils.h"
+#include "mindspore/ops/ops_utils/op_utils.h"
 #include "mindspore/ccsrc/include/transform/graph_ir/utils.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 
@@ -275,6 +275,7 @@ std::vector<size_t> AclKernelMod::GetLaunchIgnoredInputAddressIdx() const {
     {"Zeros", {0, 1}},
     {"StridedSlice", {1, 2, 3}},
     {"StridedSliceGrad", {1, 2, 3, 4}},
+    {"Print", {0}},
     {"UniformInt", {0}}};
   if (launch_ignored_input_addr_idx.count(kernel_name_) > 0) {
     return launch_ignored_input_addr_idx.at(kernel_name_);

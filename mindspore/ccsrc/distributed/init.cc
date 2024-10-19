@@ -19,12 +19,16 @@
 #include <string>
 #include <memory>
 #include "include/backend/distributed/recovery/recovery_context.h"
+#include "include/backend/debug/tft_adapter/tft_wait_sem.h"
 #include "runtime/graph_scheduler/graph_scheduler.h"
 #include "runtime/graph_scheduler/embedding_cache_scheduler.h"
+#include "runtime/pynative/op_executor.h"
+#include "runtime/pipeline/pipeline.h"
 
 namespace mindspore {
 namespace distributed {
 using distributed::recovery::RecoveryContext;
+using mindspore::debug::tft::TFTWaitSem;
 
 bool Initialize() {
   // If this process participates in the cluster building, we need to initialize cluster context.
@@ -53,6 +57,10 @@ bool Initialize() {
       cluster::ClusterContext::instance()->node_role() == kEnvRoleOfScheduler) {
     MS_LOG(INFO) << "Scheduler starts to wait for cluster to exit.";
     (void)cluster::ClusterContext::instance()->Finalize(UINT32_MAX);
+
+    // Release PyNative resources.
+    runtime::Pipeline::Get().WaitAll();
+    runtime::OpExecutor::GetInstance().WorkerJoin();
     MS_LOG(INFO) << "Scheduler ends waiting for cluster to exit.";
     exit(0);
     return true;
@@ -88,6 +96,9 @@ bool InitializeCluster() {
   // Set the callback for the cluster node.
   auto callback = std::make_shared<std::function<void(void)>>([]() {
     MS_LOG(INFO) << "Callback on exception is called.";
+    if (TFTWaitSem::IsEnable()) {
+      TFTWaitSem::GetInstance().Wait();
+    }
     if (!collective::CollectiveManager::instance()->Finalize()) {
       MS_LOG(EXCEPTION) << "Failed to finalize the collective communication lib.";
     }

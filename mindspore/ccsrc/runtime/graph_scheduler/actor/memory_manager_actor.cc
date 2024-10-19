@@ -18,8 +18,9 @@
 #include "runtime/graph_scheduler/actor/data_source_actor.h"
 #include "runtime/graph_scheduler/actor/kernel_actor.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
-#include "mindrt/include/async/async.h"
+#include "async/async.h"
 #include "utils/log_adapter.h"
+#include "utils/ms_utils.h"
 
 namespace mindspore {
 namespace runtime {
@@ -28,6 +29,14 @@ void OnMemoryAllocFinish(const AID &from_aid, OpContext<DeviceTensor> *const op_
   if (!ActorDispatcher::is_memory_allocation_sync()) {
     ActorDispatcher::Send(from_aid, &MemoryAwareActor::OnMemoryAllocFinish, op_context);
   }
+}
+
+bool NeedSetDebugInfo() {
+  static bool need_set_debug_info = MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PROF_MEM) ||
+                                    common::IsEnableAllocConfig(common::kAllocMemoryTracker) ||
+                                    common::IsEnableRuntimeConfig(common::kRuntimeMemoryStat) ||
+                                    common::GetEnv("GLOG_v") == "0";
+  return need_set_debug_info;
 }
 }  // namespace
 
@@ -47,9 +56,22 @@ void MemoryManagerActor::AllocateMemory(const std::vector<DeviceTensor *> *alloc
     }
 
     try {
-      // Allocate memory through the device context.
-      device::DynamicMemAllocatorDebugInfo::SetDebugInfo(from_aid.Name(), device::AllocatorType::kKernelOutput);
-      if (!device_context->device_res_manager_->AllocateMemory(device_tensor, kDefaultStreamIndex)) {
+      if (NeedSetDebugInfo()) {
+        // Allocate memory through the device context.
+        device::DynamicMemAllocatorDebugInfo::SetDebugInfo(from_aid.Name(), device::AllocatorType::kKernelOutput);
+      }
+      bool success = false;
+      if (device_tensor->continuous_device_addresses() == nullptr) {
+        success = device_context->device_res_manager_->AllocateMemory(device_tensor, kDefaultStreamIndex);
+      } else {
+        if (device::tracker::MemTrackerManager::GetInstance().IsEnabled()) {
+          device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, from_aid.Name(), "ContinuousMemory", "");
+        }
+        MS_LOG(DEBUG) << "Allocate continuous memory, device address : " << device_tensor << ".";
+        success = AllocateContinuousMemory(device_tensor, device_context, from_aid);
+      }
+
+      if (!success) {
         SetOpContextMemoryAllocFail(from_aid.Name(), device_context, device_tensor->GetSize(), op_context);
         return;
       }
@@ -65,6 +87,34 @@ void MemoryManagerActor::AllocateMemory(const std::vector<DeviceTensor *> *alloc
                       << ", device address addr: " << device_tensor->GetPtr();
     }
   }
+}
+
+bool MemoryManagerActor::AllocateContinuousMemory(const DeviceTensor *device_tensor,
+                                                  const DeviceContext *device_context, const AID &from_aid) {
+  std::vector<size_t> size_list;
+  const auto &continuous_device_addresses = device_tensor->continuous_device_addresses();
+  for (const auto &device_address_wpr : *continuous_device_addresses) {
+    const auto &device_address = device_address_wpr.lock();
+    MS_EXCEPTION_IF_NULL(device_address);
+    (void)size_list.emplace_back(device_address->GetSize());
+  }
+  const auto &device_addresses =
+    device_context->device_res_manager_->AllocateContinuousMemory(size_list, kDefaultStreamIndex);
+  if (device_addresses.size() == continuous_device_addresses->size()) {
+    for (size_t i = 0, end = (*continuous_device_addresses).size(); i < end; ++i) {
+      const auto &device_address = (*(continuous_device_addresses))[i].lock();
+      device_address->set_ptr(device_addresses[i]);
+      device_address->set_from_mem_pool(true);
+      if (device::tracker::MemTrackerManager::GetInstance().IsEnabled()) {
+        device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, from_aid.Name(),
+                                                       device::tracker::MemType::kContinuousMemory,
+                                                       device_address->GetSize(), device_address.get());
+        device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(BindDevicePtr, device_address.get(), device_addresses[i]);
+      }
+    }
+    return true;
+  }
+  return false;
 }
 
 void MemoryManagerActor::AllocateContinuousMemory(const std::vector<std::vector<DeviceTensorPtr>> *alloc_list_list,
@@ -215,24 +265,28 @@ void MemoryManagerActor::AllocateSomasMemory(SomasInfo *const somas_info, const 
     std::string error_info = from_aid.Name() + " already has the base somas address.";
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*op_context), error_info);
   }
-  try {
-    device::DynamicMemAllocatorDebugInfo::SetDebugInfo(from_aid.Name(), device::AllocatorType::kKernelOutput);
-    auto device_ptr = device_context->device_res_manager_->AllocateMemory(somas_info->whole_block_size_);
-    if (device_ptr == nullptr) {
-      MS_LOG(INFO) << from_aid.Name()
-                   << " allocate somas whole block memory failed, alloc size: " << somas_info->whole_block_size_
-                   << ". Try to allocate the merged blocks memory.";
-    } else {
-      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddCompileTimeMemInfo, from_aid.Name(),
-                                                     somas_info->whole_block_size_, device_ptr,
-                                                     device::tracker::MemType::kSomas);
-      somas_info->base_address_ = device_ptr;
-      PROFILER_END(start_time, ProfilerModule::kRuntime, ProfilerEvent::kMemoryAlloc, from_aid.Name(), false);
+
+  if (common::IsEnableAllocConfig(common::kAllocSomasWholeBlock)) {
+    try {
+      device::DynamicMemAllocatorDebugInfo::SetDebugInfo(from_aid.Name(), device::AllocatorType::kKernelOutput);
+      auto device_ptr = device_context->device_res_manager_->AllocateMemory(somas_info->whole_block_size_);
+      if (device_ptr == nullptr) {
+        MS_LOG(INFO) << from_aid.Name()
+                     << " allocate somas whole block memory failed, alloc size: " << somas_info->whole_block_size_
+                     << ". Try to allocate the merged blocks memory.";
+      } else {
+        device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddCompileTimeMemInfo, from_aid.Name(),
+                                                       somas_info->whole_block_size_, device_ptr,
+                                                       device::tracker::MemType::kSomas);
+        somas_info->base_address_ = device_ptr;
+        PROFILER_END(start_time, ProfilerModule::kRuntime, ProfilerEvent::kMemoryAlloc, from_aid.Name(), false);
+        MS_LOG(INFO) << from_aid.Name() << " allocate somas whole block memory succeeded and continue running.";
+        return;
+      }
+    } catch (const std::exception &e) {
+      SetOpContextMemoryAllocFail(from_aid.Name(), device_context, somas_info->whole_block_size_, op_context);
       return;
     }
-  } catch (const std::exception &e) {
-    SetOpContextMemoryAllocFail(from_aid.Name(), device_context, somas_info->whole_block_size_, op_context);
-    return;
   }
 
   // Allocate the merged blocks memory.
@@ -363,7 +417,9 @@ void MemoryManagerActor::Wait(OpContext<DeviceTensor> *const op_context, const A
 // Only one of the static and dynamic reference counts will take effect.
 void MemoryManagerActor::FreeMemoryByRefCount(DeviceTensor *const device_tensor, const DeviceContext *device_context,
                                               const std::string &op_name) {
-  MS_EXCEPTION_IF_NULL(device_tensor);
+  if (device_tensor == nullptr) {
+    return;
+  }
   if (device_tensor->original_ref_count() != SIZE_MAX) {
     // The static reference count is decremented to zero to free memory, and reset to the original count.
     size_t ref_count = device_tensor->DecreaseRefCount();

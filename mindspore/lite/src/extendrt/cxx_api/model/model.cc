@@ -57,6 +57,7 @@ Status DecryptModel(const std::string &cropto_lib_path, const void *model_buf, s
     MS_LOG(ERROR) << "model_buf is nullptr.";
     return kLiteError;
   }
+  MS_CHECK_TRUE_RET(decrypt_len != nullptr, kLiteNullptr);
   *decrypt_len = 0;
   *decrypt_buffer = lite::Decrypt(cropto_lib_path, decrypt_len, reinterpret_cast<const Byte *>(model_buf), model_size,
                                   dec_key.key, dec_key.len, dec_mode);
@@ -77,6 +78,7 @@ Status Model::Build(const void *model_data, size_t data_size, ModelType model_ty
   try {
     Status ret = impl_->Build(model_data, data_size, model_type, model_context);
     if (ret != kSuccess) {
+      MS_LOG(ERROR) << "impl_->Build failed! ret = " << ret;
       return ret;
     }
     return kSuccess;
@@ -95,6 +97,7 @@ Status Model::Build(const std::vector<char> &model_path, ModelType model_type,
   try {
     Status ret = impl_->Build(CharToString(model_path), model_type, model_context);
     if (ret != kSuccess) {
+      MS_LOG(ERROR) << "impl_->Build failed! ret = " << ret;
       return ret;
     }
     return kSuccess;
@@ -133,6 +136,7 @@ Status Model::Build(const std::vector<char> &model_path, ModelType model_type,
       ret = impl_->Build(decrypt_buffer.get(), decrypt_len, model_type, model_context);
       if (ret != kSuccess) {
         delete[] model_buf;
+        MS_LOG(ERROR) << "impl_->Build failed! ret = " << ret;
         return ret;
       }
       delete[] model_buf;
@@ -146,6 +150,7 @@ Status Model::Build(const std::vector<char> &model_path, ModelType model_type,
     try {
       Status ret = impl_->Build(CharToString(model_path), model_type, model_context);
       if (ret != kSuccess) {
+        MS_LOG(ERROR) << "impl_->Build failed! ret = " << ret;
         return ret;
       }
       return kSuccess;
@@ -175,12 +180,13 @@ Status Model::Build(const void *model_data, size_t data_size, ModelType model_ty
     Status ret = DecryptModel(CharToString(cropto_lib_path), model_data, data_size, dec_key, CharToString(dec_mode),
                               &decrypt_buffer, &decrypt_len);
     if (ret != kSuccess) {
-      MS_LOG(ERROR) << "Decrypt model failed.";
+      MS_LOG(ERROR) << "Decrypt model failed. ret = " << ret;
       return ret;
     }
     try {
       ret = impl_->Build(decrypt_buffer.get(), decrypt_len, model_type, model_context);
       if (ret != kSuccess) {
+        MS_LOG(ERROR) << "impl_->Build failed! ret = " << ret;
         return ret;
       }
       return kSuccess;
@@ -192,6 +198,7 @@ Status Model::Build(const void *model_data, size_t data_size, ModelType model_ty
     try {
       Status ret = impl_->Build(model_data, data_size, model_type, model_context);
       if (ret != kSuccess) {
+        MS_LOG(ERROR) << "impl_->Build failed! ret = " << ret;
         return ret;
       }
       return kSuccess;

@@ -22,6 +22,7 @@ mindspore.scipy.linalg
     mindspore.scipy.linalg.cholesky
     mindspore.scipy.linalg.eigh
     mindspore.scipy.linalg.inv
+    mindspore.scipy.linalg.lstsq
     mindspore.scipy.linalg.lu
     mindspore.scipy.linalg.lu_factor
     mindspore.scipy.linalg.solve_triangular

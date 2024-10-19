@@ -18,8 +18,8 @@
 #include <memory>
 #include <vector>
 #include <string>
-#include "mindspore/core/ops/array_ops.h"
-#include "mindspore/core/ops/arithmetic_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/arithmetic_ops.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/convert_utils.h"
@@ -62,11 +62,14 @@ const AnfNodePtr MakeTupleUnifyMindIR::Process(const FuncGraphPtr &func_graph, c
   MS_EXCEPTION_IF_NULL(make_tuple_node);
   auto make_tuple_cnode = make_tuple_node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(make_tuple_cnode);
+  MS_EXCEPTION_IF_NULL(make_tuple_cnode->input(kIndex1));
   auto abstract = make_tuple_cnode->input(kIndex1)->abstract();
+  MS_EXCEPTION_IF_NULL(abstract);
   if (!utils::isa<abstract::AbstractScalarPtr>(abstract)) {
     return node;
   }
   auto type_ptr = abstract->cast<abstract::AbstractScalarPtr>()->GetTypeTrack();
+  MS_EXCEPTION_IF_NULL(type_ptr);
   TypeId type_id = type_ptr->type_id();
 
   std::vector<AnfNodePtr> tensor_node_list = {NewValueNode(std::make_shared<Primitive>(kMakeTupleOpName))};
@@ -76,11 +79,14 @@ const AnfNodePtr MakeTupleUnifyMindIR::Process(const FuncGraphPtr &func_graph, c
   for (size_t i = kIndex1; i < make_tuple_cnode->size(); i++) {
     auto make_tuple_input = make_tuple_cnode->input(i);
 
+    MS_EXCEPTION_IF_NULL(make_tuple_input);
+    MS_EXCEPTION_IF_NULL(make_tuple_input->abstract());
     auto abstract_scalar = make_tuple_input->abstract()->cast<abstract::AbstractScalarPtr>();
     if (abstract_scalar == nullptr) {
       return node;
     }
     auto item_type_ptr = abstract_scalar->GetTypeTrack();
+    MS_EXCEPTION_IF_NULL(item_type_ptr);
     TypeId item_type_id = item_type_ptr->type_id();
     if (item_type_id != type_id) {
       return node;
@@ -103,10 +109,10 @@ const AnfNodePtr MakeTupleUnifyMindIR::Process(const FuncGraphPtr &func_graph, c
   auto tmp_abstract = abstract::MakeAbstract(std::make_shared<abstract::TupleShape>(tuple_shape_list),
                                              std::make_shared<Tuple>(tuple_type_list));
   new_make_tuple_cnode->set_abstract(tmp_abstract);
+  new_make_tuple_cnode->set_scope(make_tuple_cnode->scope());
 
   // Insert concat after MakeTuple
-  auto concat_node = CreateConcat(func_graph, new_make_tuple_cnode,
-                                  make_tuple_cnode->cast<CNodePtr>()->fullname_with_scope() + "_concat_make_tuple");
+  auto concat_node = CreateConcat(func_graph, new_make_tuple_cnode);
   auto primitive = GetCNodePrimitive(concat_node);
   MS_EXCEPTION_IF_NULL(primitive);
   int64_t num_of_inputs = static_cast<int64_t>(new_make_tuple_cnode->size() - kSizeOne);
@@ -162,14 +168,14 @@ ValueNodePtr CreateValueNode(const FuncGraphPtr &graph, const ValuePtr &value_pt
 }
 
 CNodePtr MakeTupleUnifyMindIR::CreateConcat(const FuncGraphPtr &func_graph, const AnfNodePtr &maketuple_node,
-                                            const std::string &cnode_name, int64_t axis) const {
+                                            int64_t axis) const {
   MS_EXCEPTION_IF_NULL(func_graph);
   auto axis_node = CreateValueNode(func_graph, MakeValue(axis));
   std::vector<AnfNodePtr> concat_inputs = {NewValueNode(std::make_shared<Primitive>(kConcatOpName)), maketuple_node,
                                            axis_node};
   auto concat = NewCNode(concat_inputs, func_graph);
   MS_EXCEPTION_IF_NULL(concat);
-  concat->set_fullname_with_scope(cnode_name);
+  concat->set_scope(maketuple_node->scope());
   return concat;
 }
 }  // namespace opt

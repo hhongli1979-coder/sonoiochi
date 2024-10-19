@@ -21,20 +21,20 @@
 #include <set>
 #include <complex>
 #include "mindapi/base/shape_vector.h"
-#include "ops/ascend_op_name.h"
-#include "ops/nn_optimizer_op_name.h"
-#include "ops/lite_op_name.h"
-#include "ops/structure_ops.h"
-#include "ops/sequence_ops.h"
-#include "ops/other_ops.h"
-#include "ops/nn_ops.h"
-#include "ops/math_ops.h"
-#include "ops/array_ops.h"
-#include "ops/arithmetic_ops.h"
-#include "ops/framework_ops.h"
-#include "ops/op_utils.h"
+#include "mindspore/ops/op_def/ascend_op_name.h"
+#include "mindspore/ops/op_def/nn_optimizer_op_name.h"
+#include "mindspore/ops/op_def/lite_op_name.h"
+#include "mindspore/ops/op_def/structure_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/other_ops.h"
+#include "mindspore/ops/op_def/nn_ops.h"
+#include "mindspore/ops/op_def/math_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/arithmetic_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
+#include "ops_utils/op_utils.h"
 #include "ops/op_def.h"
-#include "ops/auto_generate/gen_ops_primitive.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
 #include "ir/anf.h"
 #include "ir/func_graph.h"
 #include "include/common/utils/utils.h"
@@ -60,6 +60,8 @@ using complex128 = std::complex<double>;
 
 const PrimitiveSet expand_prims = {prim::kPrimMakeTuple};
 const std::set<std::string> kNodeTupleOutSet = {kMakeTupleOpName, kGetNextOpName};
+const std::vector<TypeId> monad_type_id = {TypeId::kObjectTypeMonad, TypeId::kObjectTypeUMonad,
+                                           TypeId::kObjectTypeIOMonad};
 
 void GetRealOutputRecursively(const AnfNodePtr &node, size_t output_index, std::vector<KernelWithIndex> *inputs) {
   MS_EXCEPTION_IF_NULL(node);
@@ -126,6 +128,11 @@ std::vector<KernelWithIndex> GetAllOutputWithIndexInner(const AnfNodePtr &node,
                                                         const std::vector<PrimitivePtr> &return_types) {
   MS_EXCEPTION_IF_NULL(node);
   MS_LOG(DEBUG) << "Output node: " << node->fullname_with_scope();
+  if (std::any_of(return_types.begin(), return_types.end(), [&node](const PrimitivePtr &prim_type) -> bool {
+        return common::AnfAlgo::CheckPrimitiveType(node, prim_type);
+      })) {
+    return {KernelWithIndex(node, 0)};
+  }
   std::vector<KernelWithIndex> ret;
   std::vector<KernelWithIndex> ret_empty;
   // The MakeTuple/MakeSparse node need expand and recurse.
@@ -310,7 +317,8 @@ KernelWithIndex VisitKernelWithReturnTypeForTupleGetItem(const AnfNodePtr &anf_n
     return common::AnfAlgo::VisitKernelWithReturnType(make_tuple_inputs[make_tuple_input_index], index, skip_nop_node,
                                                       return_types);
   }
-  if (common::AnfAlgo::IsCallNode(item_with_index_tmp.first) || item_with_index_tmp.first->isa<Parameter>()) {
+  if (common::AnfAlgo::IsCallNode(item_with_index_tmp.first) || item_with_index_tmp.first->isa<Parameter>() ||
+      IsPrimitiveCNode(item_with_index_tmp.first, prim::kPrimBpropCut)) {
     size_t real_index = item_with_index_tmp.second;
     if (abs == nullptr) {
       abs = item_with_index_tmp.first->abstract();
@@ -382,7 +390,7 @@ KernelWithIndex AnfAlgo::VisitKernelWithReturnType(const AnfNodePtr &anf_node, s
   if (IsOneOfPrimitiveCNode(cnode, follow_first_input_prims)) {
     return VisitKernelWithReturnType(cnode->input(kRealInputIndexInDepend), index, skip_nop_node, return_types);
   }
-  if (IsNopNode(cnode) && skip_nop_node) {
+  if (skip_nop_node && IsNopNode(cnode)) {
     return VisitKernelWithReturnType(cnode->input(kNopNodeRealInputIndex), 0, skip_nop_node, return_types);
   }
   return KernelWithIndex(anf_node, index);
@@ -763,7 +771,8 @@ ShapeVector GetOutputShape(const abstract::AbstractBasePtr &abstract, size_t out
   if (sequence_abstract->dynamic_len()) {
     const auto &element_abstract = sequence_abstract->dynamic_len_element_abs();
     if (element_abstract == nullptr) {
-      MS_LOG(ERROR) << "Invalid abstract for get shape:" << sequence_abstract->ToString();
+      MS_LOG(INFO) << "No element abstract for get shape:" << sequence_abstract->ToString()
+                   << ", the abstract would be regard as an empty tuple";
       return ShapeVector();
     }
     return GetOutputShape(element_abstract, 0, true);
@@ -1237,18 +1246,37 @@ bool AnfAlgo::IsInplaceNode(const mindspore::AnfNodePtr &kernel, const string &t
   return true;
 }
 
-bool AnfAlgo::IsCommunicationOp(const AnfNodePtr &node) {
+bool AnfAlgo::IsCommunicationOp(const std::string &prim_name) {
   static const std::set<std::string> kCommunicationOpNames = {
     kAllReduceOpName,       kAllGatherOpName,       kBroadcastOpName, kReduceScatterOpName,     kSendOpName,
     kReceiveOpName,         kAlltoAllOpName,        kAllToAllOpName,  kAllToAllvOpName,         kMuxReceiveOpName,
     kMuxSendOpName,         kReduceOpName,          kBarrierOpName,   kCollectiveScatterOpName, kCollectiveGatherOpName,
-    kMatMulAllReduceOpName, kBatchISendIRecvOpName, kAlltoAllVOpName};
+    kMatMulAllReduceOpName, kBatchISendIRecvOpName, kAlltoAllVOpName, kAlltoAllVGEOpName};
+  return (kCommunicationOpNames.find(prim_name) != kCommunicationOpNames.end());
+}
+
+bool AnfAlgo::IsCommunicationOp(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   if (!node->isa<CNode>()) {
     return false;
   }
   auto kernel_name = AnfAlgo::GetCNodeName(node);
-  return (kCommunicationOpNames.find(kernel_name) != kCommunicationOpNames.end());
+  return IsCommunicationOp(kernel_name);
+}
+
+bool AnfAlgo::IsLcclCommunicationOp(const AnfNodePtr &node) {
+  if (!IsCommunicationOp(node)) {
+    return false;
+  }
+  auto primitive = AnfAlgo::GetCNodePrimitive(node);
+  MS_EXCEPTION_IF_NULL(primitive);
+  ValuePtr attr_collective_comm_lib = primitive->GetAttr(kAttrCollectiveCommLib);
+  if (attr_collective_comm_lib == nullptr) {
+    return false;
+  }
+
+  auto collective_comm_lib = GetValue<std::string>(attr_collective_comm_lib);
+  return (collective_comm_lib == "LCCL") ? true : false;
 }
 
 bool AnfAlgo::IsDtypeFormatSensitiveOp(const AnfNodePtr &node) {
@@ -1646,6 +1674,20 @@ bool AnfAlgo::IsNodeOutputDynamicRank(const AnfNodePtr &node) {
     }
   }
   return base_shape->IsDimUnknown();
+}
+
+bool AnfAlgo::IsDynamicShapeFuncGraph(const FuncGraphPtr &func_graph) {
+  if (func_graph == nullptr) {
+    return false;
+  }
+  auto nodes = TopoSort(func_graph->get_return(), SuccDeeperSimple);
+  return std::any_of(nodes.begin(), nodes.end(), [](const AnfNodePtr &node) {
+    if (node == nullptr || common::AnfAlgo::IsCallNode(node)) {
+      return false;
+    }
+    return common::AnfAlgo::IsDynamicShape(node) || common::AnfAlgo::IsDynamicSequence(node) ||
+           common::AnfAlgo::IsNodeMutableScalar(node);
+  });
 }
 
 bool AnfAlgo::IsDynamicShape(const AnfNodePtr &node) {
@@ -2383,6 +2425,9 @@ bool AnfAlgo::IsTypeTransformOp(const std::string &op_name) {
 abstract::BaseShapePtr AnfAlgo::GetDynamicSequenceShape(const AnfNodePtr &node, size_t output_idx) {
   MS_EXCEPTION_IF_NULL(node);
   abstract::AbstractSequencePtr sequence_abs = nullptr;
+  if (node->abstract() == nullptr) {
+    MS_LOG(INTERNAL_EXCEPTION) << "Empty abstract in node:" << node->DebugString() << " for dynamic sequence shape.";
+  }
   if (node->Shape() == nullptr || (!node->Shape()->isa<abstract::DynamicSequenceShape>())) {
     MS_LOG(INFO) << "node:" << node->fullname_with_scope() << " index:" << output_idx
                  << " abs:" << node->abstract()->ToString();
@@ -2404,9 +2449,6 @@ abstract::BaseShapePtr AnfAlgo::GetDynamicSequenceShape(const AnfNodePtr &node, 
     }
     sequence_abs = sub_abs->cast<abstract::AbstractSequencePtr>();
   } else {
-    if (node->abstract() == nullptr) {
-      MS_LOG(INTERNAL_EXCEPTION) << "Empty abstract in node:" << node->DebugString() << " for dynamic sequence shape.";
-    }
     if (!node->abstract()->isa<abstract::AbstractSequence>()) {
       MS_LOG(INTERNAL_EXCEPTION) << "Not sequence abstract in node:" << node->DebugString()
                                  << " for dynamic sequence shape.";
@@ -2483,7 +2525,10 @@ bool AnfAlgo::IsNoOuputNode(const AnfNodePtr &node) {
     prim::kPrimEmbeddingTableImport,
     prim::kPrimEmbeddingComputeVarExport,
     prim::kPrimEmbeddingComputeVarImport,
-    prim::kPrimEmbeddingTableExport};
+    prim::kPrimEmbeddingTableExport,
+    prim::kPrimEmbeddingTableEvict,
+    prim::kPrimEmbeddingFeatureMappingExport,
+    prim::kPrimEmbeddingFeatureMappingInsert};
   if (IsOneOfPrimitiveCNode(node, no_output_prims)) {
     return true;
   }
@@ -2709,6 +2754,14 @@ bool AnfAlgo::IsDynamicGraph(const FuncGraphPtr &func_graph) {
   }
   if (pyexecute_node != nullptr) {
     MS_LOG(INFO) << "Func graph:" << func_graph->ToString() << " has pyexecute node:" << pyexecute_node->DebugString();
+    return true;
+  }
+  return false;
+}
+
+bool AnfAlgo::IsMonadType(const TypeId &type_id) {
+  if (std::any_of(monad_type_id.begin(), monad_type_id.end(),
+                  [&type_id](const TypeId m_type_id) { return type_id == m_type_id; })) {
     return true;
   }
   return false;

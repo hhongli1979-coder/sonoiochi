@@ -32,8 +32,8 @@
 #include "ops/primitive_c.h"
 #include "src/common/log_util.h"
 #include "tools/converter/parser/parser_utils.h"
-#include "ops/op_utils.h"
-#include "ops/op_name.h"
+#include "ops_utils/op_utils.h"
+#include "mindspore/ops/op_def/op_name.h"
 
 namespace mindspore {
 namespace lite {
@@ -53,7 +53,7 @@ class TfliteNodeParser {
   STATUS GetTfliteData(const int32_t tensor_index, const std::vector<std::unique_ptr<tflite::TensorT>> &tflite_tensors,
                        const std::vector<std::unique_ptr<tflite::BufferT>> &tflite_model_buffer,
                        std::vector<T> *attr_data) {
-    MS_ASSERT(attr_data != nullptr);
+    MS_CHECK_TRUE_MSG(attr_data != nullptr, RET_NULL_PTR, "attr_data is nullptr!");
     CHECK_LESS_RETURN(tflite_tensors.size(), static_cast<size_t>(tensor_index + 1));
     const auto &tensor = tflite_tensors[tensor_index];
     if (tensor == nullptr) {
@@ -63,7 +63,7 @@ class TfliteNodeParser {
 
     size_t count = 1;
     std::for_each(tensor->shape.begin(), tensor->shape.end(), [&](int32_t sha) {
-      MS_ASSERT(sha >= 0);
+      MS_CHECK_TRUE_RET_VOID(sha >= 0);
       count *= static_cast<size_t>(sha);
     });
     CHECK_LESS_RETURN(tflite_model_buffer.size(), static_cast<size_t>(tensor->buffer + 1));
@@ -145,7 +145,7 @@ class TfliteNodeParser {
                                 const std::vector<std::unique_ptr<tflite::TensorT>> &tflite_tensors,
                                 const std::vector<std::unique_ptr<tflite::BufferT>> &tflite_model_buffer,
                                 std::vector<std::vector<T>> *vec) {
-    MS_ASSERT(vec != nullptr);
+    MS_CHECK_TRUE_MSG(vec != nullptr, RET_NULL_PTR, "vec is nullptr!");
     CHECK_LESS_RETURN(tflite_tensors.size(), static_cast<size_t>(tensor_index + 1));
     const auto &tensor = tflite_tensors[tensor_index];
     if (tensor == nullptr) {
@@ -155,7 +155,7 @@ class TfliteNodeParser {
 
     size_t count = 1;
     std::for_each(tensor->shape.begin(), tensor->shape.end(), [&](int32_t sha) {
-      MS_ASSERT(sha >= 0);
+      MS_CHECK_TRUE_RET_VOID(sha >= 0);
       count *= static_cast<size_t>(sha);
     });
     CHECK_LESS_RETURN(tflite_model_buffer.size(), static_cast<size_t>(tensor->buffer + 1));
@@ -171,6 +171,8 @@ class TfliteNodeParser {
     }
 
     constexpr size_t k2DMultipler = 2;
+    MS_CHECK_TRUE_MSG(count % k2DMultipler == 0 && count > 1, RET_ERROR,
+                      "Element count is invalid! element count " << count << ", shape " << tensor->shape);
     (*vec).resize(count / k2DMultipler, std::vector<T>(k2DMultipler));
     switch (tensor->type) {
       case tflite::TensorType_UINT8: {

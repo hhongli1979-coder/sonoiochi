@@ -22,6 +22,7 @@
 #include <string>
 #include <vector>
 #include <unordered_map>
+#include <utility>
 
 #include "include/backend/device_type.h"
 #include "include/backend/device_address.h"
@@ -40,7 +41,7 @@
 #include "utils/ms_context.h"
 #include "ir/tensor.h"
 #ifdef __APPLE__
-#include "mindrt/include/async/spinlock.h"
+#include "async/spinlock.h"
 #endif
 
 namespace mindspore {
@@ -51,6 +52,11 @@ using mindspore::kernel::KernelTensor;
 
 const size_t kDeviceContextsNumOne = 1;
 const size_t kDeviceContextsNumTwo = 2;
+
+constexpr auto RS_NORMAL = "RS_NORMAL";
+constexpr auto RS_UCE_HIGHLEVEL = "RS_UCE_HIGHLEVEL";
+constexpr auto RS_UCE_LOWLEVEL = "RS_UCE_LOWLEVEL";
+constexpr auto RS_UNKNOWN = "RS_UNKNOWN";
 
 struct DeviceContextKey {
   // device type name, such as 'GPU' 'Ascend' 'CPU'.
@@ -167,6 +173,7 @@ class BACKEND_EXPORT DeviceResManager {
   virtual void FreePartMemorys(const std::vector<void *> &free_addrs, const std::vector<void *> &keep_addrs,
                                const std::vector<size_t> &keep_addr_sizes) const = 0;
   virtual void DefragMemory() {}
+  virtual bool IsEnableVmm() const { return false; }
 
   virtual void SwapIn(const void *host_ptr, void *device_ptr, size_t mem_size, void *stream) {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
@@ -199,8 +206,8 @@ class BACKEND_EXPORT DeviceResManager {
   GetPersistentMemBlocksInfoStatistics() const {
     return {};
   }
-  virtual void ResetMaxMemoryReserved() const {};
-  virtual void ResetMaxMemoryAllocated() const {};
+  virtual void ResetMaxMemoryReserved() {}
+  virtual void ResetMaxMemoryAllocated() {}
 
   // Allocate host memory with raii and ref count
   virtual std::shared_ptr<void> AllocateHostMemory(size_t size) const {
@@ -271,6 +278,8 @@ class BACKEND_EXPORT DeviceResManager {
 
   virtual void *GetStream() const { return nullptr; };
 
+  virtual size_t GetCommunicationStreamID() const { return kDefaultStreamIndex; };
+
   // Destroy a stream bound to the input parameter "stream_id".
   virtual bool DestroyStream(size_t stream_id) const { return false; }
 
@@ -304,6 +313,16 @@ class BACKEND_EXPORT DeviceResManager {
   // Destroy all device events.
   virtual bool DestroyAllEvents();
 
+  // Detect stress.
+  virtual int StressDetect() const { MS_LOG(EXCEPTION) << "Stress detection is not supported."; }
+  // Send and receive parameters.
+  virtual int SendRecv(const std::vector<tensor::TensorPtr> &params, int src_rank, int dst_rank) const {
+    MS_LOG(EXCEPTION) << "Send and receive parameters is not supported.";
+  }
+
+  // Clean tdt channel
+  virtual int CleanTdtChannel() const { MS_LOG(EXCEPTION) << "Clean tdt channel is not supported."; }
+
   // Dynamically load collective communication library.
   // Currently, four types are supported: OpenMPI and self developed framework for CPU. NCCL for GPU. HCCL for Ascend.
   virtual bool LoadCollectiveCommLib() { return true; }
@@ -311,9 +330,29 @@ class BACKEND_EXPORT DeviceResManager {
   // Return collective communication object for caller to access
   CollectiveCommunicationLib *collective_comm_lib() const { return collective_comm_lib_; }
 
-  std::shared_ptr<SwapManager> swap_manager() const { return swap_manager_; }
+  std::shared_ptr<SwapManager> swap_manager() const;
 
   std::shared_ptr<MemoryManager> mem_manager() const { return mem_manager_; }
+
+  virtual std::pair<vector<size_t>, vector<size_t>> AllocDeviceMemoryForTensorList(
+    const std::vector<tensor::TensorPtr> &tensor_list, bool enable_mem_align) {
+    MS_LOG(EXCEPTION) << "Unimplemented interface.";
+  }
+
+  virtual tensor::TensorPtr GetSliceByTensorListIndexHandle(const std::vector<tensor::TensorPtr> &tensor_list,
+                                                            const std::vector<size_t> &before_padding_size,
+                                                            const std::vector<size_t> &after_padding_size, size_t start,
+                                                            size_t end) {
+    MS_LOG(EXCEPTION) << "Unimplemented interface.";
+  }
+  virtual tensor::TensorPtr GetSliceByPaddingShapeHandle(const tensor::TensorPtr &first_tensor, size_t start,
+                                                         size_t end) {
+    MS_LOG(EXCEPTION) << "Unimplemented interface.";
+  }
+  virtual bool GetMemUceInfo(int32_t device_id) { return false; }
+  virtual void UceMemRepair(int32_t device_id) { MS_LOG(EXCEPTION) << "Uce repair device is not supported."; }
+  virtual void StopDevice(int32_t device_id) { MS_LOG(EXCEPTION) << "Uce stop device is not supported."; }
+  virtual std::vector<std::pair<device::DeviceMemPtr, size_t>> GetMemUceAddr() { return {}; };
 
  protected:
   // Ensure the thread safety for allocating device memory.
@@ -367,8 +406,8 @@ class BACKEND_EXPORT KernelExecutor {
  public:
   virtual ~KernelExecutor() = default;
 
-  virtual void Initialize(){};
-  virtual void Destroy(){};
+  virtual void Initialize() {}
+  virtual void Destroy() {}
 
   // Optimize the kernel graph for graph mode.
   virtual void OptimizeGraph(const FuncGraphPtr &graph) const {}
@@ -381,6 +420,9 @@ class BACKEND_EXPORT KernelExecutor {
   // Adjust kernel graph before run graph.
   virtual void PreprocessBeforeRun(const FuncGraphPtr &graph) const {}
 
+  // Create event for graph from cache.
+  virtual void CreateEventForCache(const KernelGraphPtr &kernel_graph) const {}
+
   // Launch a kernel via 'KernelMod' of the kernel, use KernelTensor input type.
   virtual bool LaunchKernel(const CNodePtr &kernel, const std::vector<KernelTensor *> &inputs,
                             const std::vector<KernelTensor *> &workspace, const std::vector<KernelTensor *> &outputs,
@@ -388,7 +430,7 @@ class BACKEND_EXPORT KernelExecutor {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
   // Launch callback.
-  virtual bool LaunchCallback(std::function<void(void)> callback_func, size_t stream_id) const {
+  virtual bool LaunchCallback(std::function<void(void)> callback_func, size_t stream_id, bool is_block = false) const {
     callback_func();
     return true;
   };
@@ -399,6 +441,8 @@ class BACKEND_EXPORT KernelExecutor {
   // Get rank id for distributed training.
   virtual uint32_t GetRankID() const { return 0; }
 
+  virtual void AllocGraphFixedMemory() const {}
+
   void SetDeviceContext(DeviceContext *device_context) { device_context_ = device_context; }
 
   virtual bool ExecuteKernelTask(const runtime::KernelTaskType &task_type,
@@ -406,6 +450,24 @@ class BACKEND_EXPORT KernelExecutor {
                                  const device::DeviceAddressPtrList &output_addr_list, const size_t &stream_id) const {
     return false;
   };
+
+  virtual std::vector<size_t> GetLaunchIgnoredInputAddressIdx(const AnfNodePtr &node) const {
+    MS_EXCEPTION_IF_NULL(node);
+    auto kernel_mod = AnfAlgo::GetKernelMod(node);
+    MS_EXCEPTION_IF_NULL(kernel_mod);
+    return kernel_mod->GetLaunchIgnoredInputAddressIdx();
+  }
+
+  virtual bool IsLaunchIgnoredInputAddressIdx(const AnfNodePtr &node, size_t input_idx) const {
+    MS_EXCEPTION_IF_NULL(node);
+    auto kernel_mod = AnfAlgo::GetKernelMod(node);
+    MS_EXCEPTION_IF_NULL(kernel_mod);
+    auto ignored_input_list = kernel_mod->GetLaunchIgnoredInputAddressIdx();
+    if (std::find(ignored_input_list.begin(), ignored_input_list.end(), input_idx) != ignored_input_list.end()) {
+      return true;
+    }
+    return false;
+  }
 
  protected:
   DeviceContext *device_context_{nullptr};

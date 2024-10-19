@@ -27,10 +27,10 @@
 #include <deque>
 #include <functional>
 
-#include "mindspore/core/ops/sequence_ops.h"
-#include "mindspore/core/ops/other_ops.h"
-#include "mindspore/core/ops/array_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/other_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "utils/hash_map.h"
 #include "frontend/operator/ops.h"
 #include "frontend/optimizer/optimizer.h"
@@ -49,9 +49,9 @@
 #include "utils/ms_context.h"
 #include "utils/symbolic.h"
 #include "pipeline/jit/ps/pipeline.h"
-#include "mindspore/core/utils/parallel_node_check.h"
+#include "frontend/parallel/parallel_node_check.h"
 #include "frontend/parallel/step_parallel_utils.h"
-#include "mindspore/core/ops/nn_ops.h"
+#include "mindspore/ops/op_def/nn_ops.h"
 
 namespace mindspore {
 namespace parallel {
@@ -68,7 +68,8 @@ static ParameterUsersInfo FindRefKeyNodeUsers(const RefKeyPair &ref_key_pair, bo
   }
 
   if (refkeys.size() > 1) {
-    MS_LOG(EXCEPTION) << "CNode: " << cnode->fullname_with_scope() << "'s inputs have more than 1 RefKeys";
+    MS_LOG_WITH_NODE(EXCEPTION, cnode) << "CNode: " << cnode->fullname_with_scope()
+                                       << "'s inputs have more than 1 RefKeys";
   }
   MS_EXCEPTION_IF_NULL(cnode->func_graph());
   auto cnode_func_graph = cnode->func_graph();
@@ -120,6 +121,9 @@ static ParameterUsersInfo FindParameterNodeUsers(const AnfNodePtr &node, const s
       auto load_node_users = node_user_map[candidate_node];
       for (auto &node_user : load_node_users) {
         auto cnode = node_user.first->cast<CNodePtr>();
+        if (cnode == nullptr) {
+          continue;
+        }
         std::pair<AnfNodePtr, int> child_parallel_care_node;
         if (IsSomePrimitive(cnode, UPDATESTATE) || !cnode->in_forward_flag()) {
           continue;
@@ -203,6 +207,7 @@ static bool IsUsedParameter(const FuncGraphPtr &graph, const AnfNodePtr &paramet
   }
   for (auto node_user : node_users) {
     auto use_node = node_user.first->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(use_node);
     if (IsValueNode<FuncGraph>(use_node->input(0))) {
       auto graph_sub = GetValueNode<FuncGraphPtr>(use_node->input(0));
       auto parameters = graph_sub->parameters();
@@ -211,6 +216,7 @@ static bool IsUsedParameter(const FuncGraphPtr &graph, const AnfNodePtr &paramet
     }
     if (use_node->input(0)->isa<CNode>()) {
       auto cnode = use_node->input(0)->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(cnode);
       if (!IsSomePrimitive(cnode, J) || !IsValueNode<FuncGraph>(cnode->input(1))) {
         return true;
       }
@@ -222,73 +228,6 @@ static bool IsUsedParameter(const FuncGraphPtr &graph, const AnfNodePtr &paramet
     return true;
   }
   return true;
-}
-
-static RankList GetDevListByTensorMapValue(DeviceMatrix dev_matrix, int64_t tensor_map_value, size_t dev_matrix_size) {
-  RankList rank_list;
-  if (tensor_map_value >= SizeToLong(dev_matrix_size) || tensor_map_value < MAP_NONE) {
-    MS_LOG(ERROR) << "The size of dev_matrix is " << dev_matrix_size << ", but the tensor map value is "
-                  << tensor_map_value;
-    return rank_list;
-  }
-
-  if (tensor_map_value == MAP_NONE) {
-    rank_list.push_back(g_device_manager->global_rank());
-    return rank_list;
-  }
-
-  uint64_t dim = dev_matrix_size - LongToSize(tensor_map_value) - 1;
-  if (dev_matrix.GetDevicesAlongDim(dim, &rank_list) != SUCCESS) {
-    MS_LOG(ERROR) << "Get devices along dim failed";
-  }
-
-  return rank_list;
-}
-
-static bool IsSameTensorLayout(const TensorLayout &a, const TensorLayout &b) {
-  if (!a.IsSameTensorShape(b)) {
-    return false;
-  }
-  if (a.IsSameDeviceArrangement(b) && a.IsSameTensorMap(b)) {
-    return true;
-  }
-
-  Shape a_tensor_map = a.tensor_map().array();
-  Shape b_tensor_map = b.tensor_map().array();
-  if (a_tensor_map.size() != b_tensor_map.size()) {
-    return false;
-  }
-
-  CheckGlobalDeviceManager();
-  int64_t rank = g_device_manager->global_rank();
-  DeviceMatrix a_dev_matrix(rank, g_device_manager->GetDeviceListInThisStage(), a.device_arrangement().array());
-  DeviceMatrix b_dev_matrix(rank, g_device_manager->GetDeviceListInThisStage(), b.device_arrangement().array());
-  size_t a_dev_mat_size = a.device_arrangement().array().size();
-  size_t b_dev_mat_size = b.device_arrangement().array().size();
-
-  for (size_t i = 0; i < a_tensor_map.size(); ++i) {
-    if (a_tensor_map[i] == MAP_NONE && b_tensor_map[i] == MAP_NONE) {
-      continue;
-    }
-
-    RankList a_dev_list_by_dim = GetDevListByTensorMapValue(a_dev_matrix, a_tensor_map[i], a_dev_mat_size);
-    RankList b_dev_list_by_dim = GetDevListByTensorMapValue(b_dev_matrix, b_tensor_map[i], b_dev_mat_size);
-    if (a_dev_list_by_dim.empty() || b_dev_list_by_dim.empty()) {
-      MS_LOG(EXCEPTION) << "Can not get device list by tensor map value, these layouts are " << a.ToString()
-                        << std::endl
-                        << " and " << b.ToString();
-    }
-
-    if (a_dev_list_by_dim != b_dev_list_by_dim) {
-      return false;
-    }
-  }
-
-  return true;
-}
-
-bool IsSameTensorInfo(const TensorInfo &a, const TensorInfo &b) {
-  return IsSameTensorLayout(a.tensor_layout(), b.tensor_layout());
 }
 
 void CheckParameterSplit(const std::vector<AnfNodePtr> &all_nodes) {
@@ -311,9 +250,7 @@ void CheckParameterSplit(const std::vector<AnfNodePtr> &all_nodes) {
         continue;
       } else {
         MS_LOG(EXCEPTION) << "The parameter: " << parameter_name
-                          << " has multiple users, but the TensorInfo are different, they are "
-                          << parameter_tensor_info.tensor_layout().ToString() << std::endl
-                          << " and " << user_tensor_info.tensor_layout().ToString();
+                          << " has multiple users, but the TensorInfo are different";
       }
     }
   }
@@ -512,7 +449,8 @@ void SliceParameterObj(const ParameterPtr &parameter, const TensorLayoutPtr &ten
   auto cloned_py_obj = GetPyParameterObj(param_info, CLONED_OBJ);
   if (!py::isinstance<py::none>(cloned_py_obj)) {
     if (!py::isinstance<py::list>(cloned_py_obj)) {
-      MS_LOG(EXCEPTION) << "parameter: " << parameter->DebugString() << " doesn't have correct cloned obj";
+      MS_LOG_WITH_NODE(EXCEPTION, parameter)
+        << "parameter: " << parameter->DebugString() << " doesn't have correct cloned obj";
     }
     auto obj_list = py::cast<py::list>(cloned_py_obj);
     for (size_t i = 0; i < obj_list.size(); ++i) {
@@ -521,6 +459,10 @@ void SliceParameterObj(const ParameterPtr &parameter, const TensorLayoutPtr &ten
       if (!opt_shard_group.empty()) {
         if (!IsAccuGradObj(each_cloned_obj) || grad_accumulation_shard) {
           cloned_param_slice_shape = tensor_layout->opt_shard_slice_shape();
+        }
+        if (IsAccuGradObj(each_cloned_obj) && !grad_accumulation_shard) {
+          // clear to avoid further accu grad parameter slicing for opt shard if grad_accumulation_shard is false
+          opt_shard_group.clear();
         }
       }
       py::tuple cloned_param_layout = py::make_tuple(device_arrangement, tensor_map, cloned_param_slice_shape,
@@ -599,7 +541,8 @@ static void SliceCacheParameterObj(const ParameterPtr &parameter, const py::dict
   auto cloned_py_obj = GetPyParameterObj(param_info, CLONED_OBJ);
   if (!py::isinstance<py::none>(cloned_py_obj)) {
     if (!py::isinstance<py::list>(cloned_py_obj)) {
-      MS_LOG(EXCEPTION) << "parameter: " << parameter->DebugString() << " doesn't have correct cloned obj";
+      MS_LOG_WITH_NODE(EXCEPTION, parameter)
+        << "parameter: " << parameter->DebugString() << " doesn't have correct cloned obj";
     }
     auto obj_list = py::cast<py::list>(cloned_py_obj);
     for (size_t i = 0; i < obj_list.size(); ++i) {
@@ -759,8 +702,9 @@ void SetClonedTensorShapeForOptimizer(const FuncGraphPtr &root) {
                    << " is cloned, the be cloned parameter is: " << cloned_from_parameter->name()
                    << ", clone index is:  " << cloned_index;
     } else {
-      MS_LOG(EXCEPTION) << "The parameter: " << cloned_parameter->name() << " is cloned, cloned index is  "
-                        << cloned_index << ", but not found the be cloned parameter";
+      MS_LOG_WITH_NODE(EXCEPTION, cloned_parameter)
+        << "The parameter: " << cloned_parameter->name() << " is cloned, cloned index is  " << cloned_index
+        << ", but not found the be cloned parameter";
     }
   }
 }
@@ -821,8 +765,8 @@ static std::pair<AnfNodePtr, bool> FindParameterByValueNode(const AnfNodePtr &no
   if (IsValueNode<RefKey>(node)) {
     std::vector<AnfNodePtr> param_v = FindParameterByRefKeyNode(node, func_graph);
     if (param_v.size() != 1) {
-      MS_LOG(EXCEPTION) << "FindParameterByRefKeyNode failed, return vector size must be 1, real is  "
-                        << param_v.size();
+      MS_LOG_WITH_NODE(EXCEPTION, node) << "FindParameterByRefKeyNode failed, return vector size must be 1, real is  "
+                                        << param_v.size();
     }
     auto param_ptr = param_v[0]->user_data<parallel::TensorLayout>();
     if (param_ptr && !param_ptr->opt_shard_group().empty() && param_ptr->opt_shard_mirror_group().empty() &&
@@ -847,7 +791,8 @@ AnfNodePtr RefParameterToActualParameter(const AnfNodePtr &node) {
   auto sub_graph_parameters = sub_func_graph->parameters();
   auto curr_param_iter = std::find(sub_graph_parameters.begin(), sub_graph_parameters.end(), node);
   if (curr_param_iter == sub_graph_parameters.end()) {
-    MS_LOG(EXCEPTION) << "Cannot find param " << node_param_ptr->DebugString() << " in current sub_graph";
+    MS_LOG_WITH_NODE(EXCEPTION, node_param_ptr)
+      << "Cannot find param " << node_param_ptr->DebugString() << " in current sub_graph";
   }
   size_t curr_param_index = static_cast<size_t>(curr_param_iter - sub_graph_parameters.begin());
   for (const auto &node_pair : call_cnodes_map) {
@@ -872,7 +817,7 @@ AnfNodePtr RefParameterToActualParameter(const AnfNodePtr &node) {
 static std::pair<AnfNodePtr, bool> FindParameterByParameter(const AnfNodePtr &node,
                                                             const std::string &name = ALL_REDUCE) {
   if (!node->isa<Parameter>()) {
-    MS_LOG(EXCEPTION) << "The node is not a parameter, node:" << node->DebugString();
+    MS_LOG_WITH_NODE(EXCEPTION, node) << "The node is not a parameter, node:" << node->DebugString();
   }
   auto node_param_ptr = node->cast<ParameterPtr>();
   if (node_param_ptr->has_default()) {
@@ -1187,7 +1132,7 @@ void HandleAdasumSlice(const AnfNodePtr &stridedslice_node1, const std::shared_p
   ReplaceAdaSumStridedSliceValue(stridedslice_cnode1, target_param_layout, slice_expand_ratio);
   auto squeeze_node = RealInputNode(stridedslice_cnode1, 1);
   if (!IsPrimitiveCNode(squeeze_node, prim::kPrimSqueeze)) {
-    MS_LOG(EXCEPTION) << "The stridedslice input node should be squeeze in adasum";
+    MS_LOG_WITH_NODE(EXCEPTION, squeeze_node) << "The stridedslice input node should be squeeze in adasum";
   }
   auto squeeze_cnode = squeeze_node->cast<CNodePtr>();
   FuncGraphManagerPtr manager = squeeze_node->func_graph()->manager();
@@ -1205,10 +1150,10 @@ void HandleAdaSumConcat(const AnfNodePtr &concat_node, const std::vector<bool> &
                         const std::string &target_param,
                         std::unordered_map<std::string, CNodePtr> *rollback_new_last_node_map,
                         std::unordered_map<std::string, CNodePtr> *rollback_origin_last_node_map) {
-  if (border_info[3]) {
+  if (border_info[THIRD_BORDER_INFO_INDEX]) {
     (*rollback_new_last_node_map)[target_param] = concat_node->cast<CNodePtr>();
   }
-  if (border_info[2]) {
+  if (border_info[SECOND_BORDER_INFO_INDEX]) {
     auto manager = concat_node->func_graph()->manager();
     AnfNodeIndexSet concat_node_user_set = manager->node_users()[concat_node];
     for (auto &node_pair : concat_node_user_set) {
@@ -1372,7 +1317,7 @@ void HandleMirrorInAdaSum(
     CNodePtr mirror_cnode = node->cast<CNodePtr>();
     auto param_node_pair = FindParameter(mirror_cnode->input(1), node->func_graph());
     if (!param_node_pair.first) {
-      MS_LOG(EXCEPTION) << "Mirror input is not a param";
+      MS_LOG_WITH_NODE(EXCEPTION, mirror_cnode) << "Mirror input is not a param";
     }
     auto param_ptr = param_node_pair.first->cast<ParameterPtr>();
     std::string param_name = param_ptr->name();
@@ -1573,6 +1518,7 @@ static std::shared_ptr<TensorLayout> FindParameterNextLayout(const AnfNodePtr &n
                     << MAX_RECURSIVE_DEPTH;
     return nullptr;
   }
+  MS_EXCEPTION_IF_NULL(node);
   FuncGraphManagerPtr manager = node->func_graph()->manager();
   MS_EXCEPTION_IF_NULL(manager);
   AnfNodeIndexSet node_set = manager->node_users()[node];
@@ -1615,6 +1561,7 @@ static std::shared_ptr<TensorLayout> FindParameterNextLayout(const AnfNodePtr &n
         continue;
       }
       StrategyPtr strategy = ExtractStrategy(attrs_temp[IN_STRATEGY]);
+      MS_EXCEPTION_IF_NULL(strategy);
       Strategies stra = strategy->GetInputDim();
       Dimensions input_strategy = stra.at(0);
 
