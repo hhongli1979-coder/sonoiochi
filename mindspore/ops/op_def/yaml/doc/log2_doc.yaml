@@ -1,0 +1,32 @@
+log2:
+    description: |
+        Returns the logarithm to the base 2 of a tensor element-wise.
+
+        .. math::
+            y_i = \log_2(x_i)
+
+        .. warning::
+            If the input value of operator Log2 is within the range (0, 0.01] or [0.95, 1.05], the output accuracy may
+            be affacted.
+
+        Args:
+            input (Tensor): Input Tensor of any dimension. The value must be greater than 0.
+
+        Returns:
+            Tensor, has the same shape as the `input`.
+
+        Raises:
+            TypeError: If `input` is not a Tensor.
+
+        Supported Platforms:
+            ``Ascend``
+
+        Examples:
+            >>> import mindspore
+            >>> import numpy as np
+            >>> from mindspore import Tensor, mint
+            >>> x = Tensor(np.array([3.0, 5.0, 7.0]), mindspore.float32)
+            >>> output = mint.log2(x)
+            >>> print(output)
+            [1.5849625 2.321928  2.807355 ]
+            
