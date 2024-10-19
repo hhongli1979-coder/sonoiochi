@@ -22,11 +22,12 @@
 #include <algorithm>
 
 #include "utils/hash_map.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "frontend/optimizer/irpass.h"
 #include "include/common/utils/parallel_context.h"
 #include "frontend/optimizer/optimizer.h"
 #include "frontend/optimizer/anf_visitor.h"
+#include "frontend/optimizer/utils.h"
 #include "ir/func_graph.h"
 #include "ir/func_graph_cloner.h"
 #include "ir/tensor.h"
@@ -96,9 +97,8 @@ class ReplaceApplicator : public AnfVisitor {
     // 2. The k graph whose primal is set non-recomputed when enable graph reuse.
     auto context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context);
-    const auto cell_reuse = context->CellReuseLevel() != CellReuseLevel::kNoCellReuse;
     return fg->has_flag(FUNC_GRAPH_OUTPUT_NO_RECOMPUTE) ||
-           (cell_reuse &&
+           (RecomputeBeforeInline() &&
             (fg->has_flag(FUNC_GRAPH_NOT_RECOMPUTE_K_GRAPH) || fg->has_flag(FUNC_GRAPH_RECOMPUTE_K_GRAPH)));
   }
 };
@@ -173,7 +173,7 @@ class InlinerBase : public AnfVisitor {
       }
     } else {
       // We don't expand the middle multiple used after block, except the last one.
-      if (GraphHasBranch(fg)) {
+      if (!fg->has_flag(FUNC_GRAPH_FLAG_PROXY_GRAPH) && GraphHasBranch(fg)) {
         return nullptr;
       }
       // Check if parameters' changed for the first met branch calling.
@@ -204,9 +204,8 @@ class InlinerBase : public AnfVisitor {
     // 2. The k graph whose primal is set non-recomputed when enable graph reuse.
     auto context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context);
-    const auto cell_reuse = context->CellReuseLevel() != CellReuseLevel::kNoCellReuse;
     if (fg->has_flag(FUNC_GRAPH_OUTPUT_NO_RECOMPUTE) ||
-        (cell_reuse &&
+        (RecomputeBeforeInline() &&
          (fg->has_flag(FUNC_GRAPH_NOT_RECOMPUTE_K_GRAPH) || fg->has_flag(FUNC_GRAPH_RECOMPUTE_K_GRAPH)))) {
       return false;
     }

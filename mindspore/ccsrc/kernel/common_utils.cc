@@ -18,29 +18,17 @@
 #include <algorithm>
 #include <bitset>
 #include <cmath>
-#include <fstream>
 #include <iostream>
-#include <map>
-#include <set>
 #include <thread>
-#include <tuple>
 #include <unordered_map>
 #include <utility>
 #include <vector>
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
-#include "ir/graph_utils.h"
 #include "kernel/oplib/oplib.h"
 #include "kernel/format_utils.h"
 #include "mindapi/base/type_id.h"
 #include "mindspore/ccsrc/include/common/debug/common.h"
-#include "nlohmann/json.hpp"
-#include "ops/array_op_name.h"
-#include "ops/conv_pool_op_name.h"
-#include "ops/framework_ops.h"
-#include "ops/math_op_name.h"
-#include "ops/nn_ops.h"
-#include "ops/sequence_ops.h"
 #include "utils/anf_utils.h"
 
 namespace mindspore {
@@ -55,7 +43,7 @@ size_t GetOutputNum(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   const auto &type = node->Type();
   if (type == nullptr) {
-    MS_LOG(EXCEPTION) << "Failed to get type in node:" << node->fullname_with_scope();
+    MS_LOG_WITH_NODE(EXCEPTION, node) << "Failed to get type in node:" << node->fullname_with_scope();
   } else if (type->isa<Tuple>()) {
     auto tuple_type = type->cast<TuplePtr>();
     MS_EXCEPTION_IF_NULL(tuple_type);
@@ -781,9 +769,9 @@ void SetCpuRefMapToKernelInfo(const CNodePtr &apply_kernel, const std::vector<Ke
   auto [is_match, index] = match_result;
   if (!is_match) {
     constexpr auto recursive_level = 2;
-    MS_LOG(EXCEPTION) << apply_kernel->fullname_with_scope()
-                      << " does not support this kernel data type: " << build_info->ToString()
-                      << ", node debug name: " << apply_kernel->DebugString(recursive_level);
+    MS_LOG_WITH_NODE(EXCEPTION, apply_kernel)
+      << apply_kernel->fullname_with_scope() << " does not support this kernel data type: " << build_info->ToString()
+      << ", node debug name: " << apply_kernel->DebugString(recursive_level);
   }
 
   auto kernel_info = dynamic_cast<device::KernelInfo *>(apply_kernel->kernel_info());

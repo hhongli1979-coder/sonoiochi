@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2020-2023 Huawei Technologies Co., Ltd
+ * Copyright 2020-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,8 +23,8 @@
 #include <string>
 #include <utility>
 #include "ir/anf.h"
-#include "mindspore/core/ops/sequence_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "pybind_api/ir/primitive_py.h"
 #include "ir/meta_func_graph.h"
 #include "ir/func_graph_cloner.h"
@@ -180,14 +180,6 @@ static void AppendMonadOutput(const FuncGraphPtr &bprop_fg, const AnfNodePtr &mo
   const auto &output = bprop_fg->output();
   MS_EXCEPTION_IF_NULL(output);
   auto output_cnode = output->cast<CNodePtr>();
-  if (output_cnode != nullptr) {
-    // If output_cnode has the form like (make_tuple, x, y).
-    while (output_cnode->IsApply(prim::kPrimDepend)) {
-      const auto &real_input = output_cnode->input(kRealInputIndexInDepend);
-      MS_EXCEPTION_IF_NULL(real_input);
-      output_cnode = real_input->cast<CNodePtr>();
-    }
-  }
   constexpr char u_monad_in_output[] = "u_monad_in_output";
   constexpr char io_monad_in_output[] = "io_monad_in_output";
   if (output_cnode != nullptr) {
@@ -574,8 +566,7 @@ FuncGraphPtr KPrim::BpropCut(const ValueNodePtr &value_node, const pipeline::Res
   bprop_cut->CopyHookFunction(prim_py);
 
   auto cell_id = GetValue<std::string>(prim->GetAttr("cell_id"));
-  if (cell_id != "") {
-    (void)bprop_cut->AddAttr("cell_hook", MakeValue(true));
+  if (!cell_id.empty()) {
     (void)bprop_cut->AddAttr("cell_id", MakeValue(cell_id));
   }
 

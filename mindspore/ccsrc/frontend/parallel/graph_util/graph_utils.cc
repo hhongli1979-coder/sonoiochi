@@ -26,8 +26,8 @@
 #include "frontend/parallel/graph_util/generate_graph.h"
 #include "frontend/parallel/graph_util/graph_info.h"
 #include "frontend/parallel/tensor_layout/prime_generator.h"
-#include "mindspore/core/ir/primitive.h"
-#include "mindspore/core/ir/func_graph.h"
+#include "ir/primitive.h"
+#include "ir/func_graph.h"
 #include "include/common/utils/anfalgo.h"
 
 namespace mindspore::parallel {
@@ -116,6 +116,7 @@ std::set<FuncGraphPtr> FindForwardGraphByRootNodes(const std::vector<AnfNodePtr>
 
 AnfNodePtr GetAccuGrad(const std::vector<AnfNodePtr> &parameters, const std::string &weight_name) {
   for (auto &param : parameters) {
+    MS_EXCEPTION_IF_NULL(param);
     if (!ParameterIsCloned(param)) {
       continue;
     }
@@ -147,7 +148,8 @@ std::vector<AnfNodePtr> CreateMirrorInput(const FuncGraphPtr &root, const Operat
     auto parameters = root->parameters();
     grad_accu = GetAccuGrad(parameters, weight_name);
     if (!grad_accu && op_name == MICRO_STEP_ALL_GATHER) {
-      MS_LOG(EXCEPTION) << "You should define `accu_grads` when use " << op_name << " parameter:" << weight_name;
+      MS_LOG_WITH_NODE(EXCEPTION, node) << "You should define `accu_grads` when use " << op_name
+                                        << " parameter:" << weight_name;
     }
   }
 
@@ -211,13 +213,7 @@ CNodePtr CreateSplit(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &
   return split;
 }
 
-CNodePtr CreateCast(const AnfNodePtr &cast_input, const ValueNodePtr &dest_type, const FuncGraphPtr &func_graph) {
-  auto cast_prim = NewValueNode(prim::kPrimScalarCast);
-  auto cast = func_graph->NewCNode({cast_prim, cast_input, dest_type});
-  return cast;
-}
-
-AnfNodePtr CreateDiv(const AnfNodePtr &input_node, int64_t divisor, const FuncGraphPtr &func_graph, bool to_long,
+AnfNodePtr CreateDiv(const AnfNodePtr &input_node, int64_t divisor, const FuncGraphPtr &func_graph,
                      const std::string &inst_name) {
   MS_EXCEPTION_IF_NULL(input_node);
   MS_EXCEPTION_IF_NULL(func_graph);
@@ -234,15 +230,11 @@ AnfNodePtr CreateDiv(const AnfNodePtr &input_node, int64_t divisor, const FuncGr
   inputs[INDEX_ONE] = input_node;
   inputs[INDEX_TWO] = CreatInt64Imm(divisor);
   auto div = func_graph->NewCNode(inputs);
-  if (to_long) {
-    auto type_id = NewValueNode(MakeValue(static_cast<int64_t>(kInt64->type_id())));
-    return CreateCast(div, type_id, func_graph);
-  }
   return div;
 }
 
 CNodePtr CreateMul(const AnfNodePtr &input_node, const int64_t factor, const FuncGraphPtr &func_graph,
-                   bool to_long = false, const std::string &inst_name = "") {
+                   const std::string &inst_name = "") {
   MS_EXCEPTION_IF_NULL(input_node);
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_ZERO("mul_factor", factor);
@@ -255,10 +247,6 @@ CNodePtr CreateMul(const AnfNodePtr &input_node, const int64_t factor, const Fun
   inputs[INDEX_ONE] = input_node;
   inputs[INDEX_TWO] = CreatInt64Imm(factor);
   auto mul = func_graph->NewCNode(inputs);
-  if (to_long) {
-    auto type_id = NewValueNode(MakeValue(static_cast<int64_t>(kInt64->type_id())));
-    return CreateCast(mul, type_id, func_graph);
-  }
   return mul;
 }
 
@@ -276,8 +264,8 @@ inline bool IsSameRank(const Shape &shape_vec, const Shape &targe_shape_vec) {
   return shape_vec.size() == targe_shape_vec.size();
 }
 
-bool HasAssebledDynamicDim(const Shape &shape_vec, const AssembledDynamicDimsMapping &dyn_dims_mapping,
-                           const TensorRedistributionPtr &tensor_redistribution, bool is_same_rank) {
+bool HasAssembledDynamicDim(const Shape &shape_vec, const AssembledDynamicDimsMapping &dyn_dims_mapping,
+                            const TensorRedistributionPtr &tensor_redistribution, bool is_same_rank) {
   for (int64_t dim : shape_vec) {
     auto iter = dyn_dims_mapping.find(dim);
     if (iter != dyn_dims_mapping.end()) {
@@ -299,8 +287,7 @@ bool HasAssebledDynamicDim(const Shape &shape_vec, const AssembledDynamicDimsMap
 }
 
 void MatchingAccordingToPrime(const Shape &shape_vec, const AssembledDynamicDimsMapping &dyn_dims_mapping,
-                              const TensorRedistributionPtr &tensor_redistribution, const FuncGraphPtr &func_graph,
-                              std::vector<AnfNodePtr> *shape_input,
+                              const FuncGraphPtr &func_graph, std::vector<AnfNodePtr> *shape_input,
                               enum ReshapeMode reshape_mode = ReshapeMode::NO_RESHAPE) {
   MS_LOG(INFO) << "Match with prime, shape_vec=" << shape_vec << ", reshape_mode=" << reshape_mode;
   MS_EXCEPTION_IF_NULL(shape_input);
@@ -324,13 +311,13 @@ void MatchingAccordingToPrime(const Shape &shape_vec, const AssembledDynamicDims
                      << ", dim=" << dim;
         if (dim_value_in_graph > dim) {
           int64_t divisor = dim_value_in_graph / dim;
-          AnfNodePtr div_op = CreateDiv(tuple_getitem, divisor, func_graph, false, instance_name);
+          AnfNodePtr div_op = CreateDiv(tuple_getitem, divisor, func_graph, instance_name);
           (void)shape_input->emplace_back(div_op);
           found = true;
           break;
         } else if (dim_value_in_graph < dim) {
           int64_t divisor = dim / dim_value_in_graph;
-          AnfNodePtr mul_op = CreateMul(tuple_getitem, divisor, func_graph, false, instance_name);
+          AnfNodePtr mul_op = CreateMul(tuple_getitem, divisor, func_graph, instance_name);
           (void)shape_input->emplace_back(mul_op);
           found = true;
           break;
@@ -380,14 +367,14 @@ void MatchingAccordingToIndex(const Shape &shape_vec, const AssembledDynamicDims
       if (dim_value_in_graph > dim) {
         int64_t divisor = dim_value_in_graph / dim;
         AnfNodePtr div_op =
-          CreateDiv(tuple_getitem_input_pair.second, divisor, func_graph, true, "assemble_dynamic_shape_op");
+          CreateDiv(tuple_getitem_input_pair.second, divisor, func_graph, "assemble_dynamic_shape_op");
         (void)shape_input->emplace_back(div_op);
         continue;
       }
       if (dim_value_in_graph < dim) {
         int64_t divisor = dim / dim_value_in_graph;
         AnfNodePtr mul_op =
-          CreateMul(tuple_getitem_input_pair.second, divisor, func_graph, true, "assemble_dynamic_shape_op");
+          CreateMul(tuple_getitem_input_pair.second, divisor, func_graph, "assemble_dynamic_shape_op");
         (void)shape_input->emplace_back(mul_op);
         continue;
       }
@@ -453,33 +440,29 @@ AnfNodePtr ConvertConstParamToDynamic(const TensorRedistributionPtr &tensor_redi
   // The rank should be compared between shape_vec and origin_from_shape, because
   // the mapping is generated according to origin_from_shape.
   bool is_same_rank = IsSameRank(shape_vec, origin_from_shape);
-  if (!HasAssebledDynamicDim(shape_vec, dyn_dims_mapping, tensor_redistribution, is_same_rank)) {
+  if (!HasAssembledDynamicDim(shape_vec, dyn_dims_mapping, tensor_redistribution, is_same_rank)) {
     // If the shape_vec is (-1, dim_1) and dim_1 is not a generated fake value by tensor redistribution,
     // so it doesn't have to match.
     AnfNodePtr val = NewValueNode(param.first.second);
     MS_EXCEPTION_IF_NULL(val);
-    val->set_abstract(param.first.second->ToAbstract());
     return val;
   }
   if (shape_vec.size() == 1) {
     std::vector<int64_t> const_shape{-1};
     AnfNodePtr val = NewValueNode(const_shape);
-    val->set_abstract(param.first.second->ToAbstract());
     return val;
   }
   std::vector<AnfNodePtr> shape_input;
   if (reshape_mode == ReshapeMode::FROM_ORIGIN_SLICE_TO_FROM_LAYOUT_SLICE ||
       reshape_mode == ReshapeMode::TO_ORIGIN_SLICE_TO_TO_LAYOUT_SLICE ||
       reshape_mode == ReshapeMode::FROM_ORIGIN_BASE_SLICE_TO_TO_ORIGIN_BASE_SLICE) {
-    MatchingAccordingToPrime(shape_vec, dyn_dims_mapping, tensor_redistribution, func_graph, &shape_input,
-                             reshape_mode);
+    MatchingAccordingToPrime(shape_vec, dyn_dims_mapping, func_graph, &shape_input, reshape_mode);
   } else {
-    if (is_same_rank) {
+    if (is_same_rank && reshape_mode != ReshapeMode::FROM_ORIGIN_BASE_SLICE_TO_TO_ORIGIN_BASE_SLICE) {
       MatchingAccordingToIndex(shape_vec, dyn_dims_mapping, tensor_redistribution, func_graph, &shape_input,
                                reshape_mode);
     } else {
-      MatchingAccordingToPrime(shape_vec, dyn_dims_mapping, tensor_redistribution, func_graph, &shape_input,
-                               reshape_mode);
+      MatchingAccordingToPrime(shape_vec, dyn_dims_mapping, func_graph, &shape_input, reshape_mode);
     }
   }
   if (shape_input.size() != shape_vec.size()) {
@@ -582,9 +565,42 @@ void ReplaceDynamicAxisToNegOne(const TensorRedistributionPtr &tensor_redistribu
   }
 }
 
+bool SkipForOneDynamicAxisInTargetShape(const Shape &shape_vec,
+                                        const TensorRedistributionPtr &tensor_redistribution_from_cnode,
+                                        const enum ReshapeMode &mode) {
+  if (mode == ReshapeMode::FROM_ORIGIN_BASE_SLICE_TO_TO_ORIGIN_BASE_SLICE) {
+    auto to_origin_no_assembled = tensor_redistribution_from_cnode->to_origin_no_assembled();
+    Shape origin_to_no_assembled_base_slice = to_origin_no_assembled.base_slice_shape().array();
+    bool has_one_dynamic_axis =
+      std::count(origin_to_no_assembled_base_slice.begin(), origin_to_no_assembled_base_slice.end(), -1) == 1;
+    if (has_one_dynamic_axis) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool UpdateOneDynamicShapeAxisToNegOne(Shape *shape_vec,
+                                       const TensorRedistributionPtr &tensor_redistribution_from_cnode,
+                                       const enum ReshapeMode &mode) {
+  if (mode == ReshapeMode::FROM_ORIGIN_BASE_SLICE_TO_TO_ORIGIN_BASE_SLICE) {
+    auto to_origin_no_assembled = tensor_redistribution_from_cnode->to_origin_no_assembled();
+    Shape origin_to_no_assembled_base_slice = to_origin_no_assembled.base_slice_shape().array();
+    for (size_t i = 0; i < origin_to_no_assembled_base_slice.size(); ++i) {
+      if (origin_to_no_assembled_base_slice[i] == -1) {
+        (*shape_vec)[i] = -1;
+        return true;
+      }
+    }
+    return false;
+  }
+  MS_LOG(EXCEPTION) << "Unsupported reshape mode: " << mode;
+}
+
 Status ConvertReshapeInputs(const OperatorParams &params,
                             const TensorRedistributionPtr &tensor_redistribution_from_cnode,
                             const FuncGraphPtr &func_graph, std::vector<AnfNodePtr> *new_node_input) {
+  MS_EXCEPTION_IF_NULL(tensor_redistribution_from_cnode);
   Param shape_param;
   bool use_origin_shape = false;
   ReshapeMode reshape_mode = ReshapeMode::NO_RESHAPE;
@@ -611,7 +627,8 @@ Status ConvertReshapeInputs(const OperatorParams &params,
     (void)new_node_input->emplace_back(val);
     return SUCCESS;
   }
-  if (use_origin_shape && tensor_redistribution_from_cnode->original_reshape_shape() != nullptr) {
+  if ((use_origin_shape || tensor_redistribution_from_cnode->IsMultiDynamicAxisReshape()) &&
+      tensor_redistribution_from_cnode->original_reshape_shape() != nullptr) {
     // Only reshape in user's code should be in this branch.
     // original_reshape_shape could be ValueNode, MakeTuple, Shape.
     (void)new_node_input->emplace_back(tensor_redistribution_from_cnode->original_reshape_shape());
@@ -627,7 +644,9 @@ Status ConvertReshapeInputs(const OperatorParams &params,
                << ", origin_to_no_assembled: " << origin_to_no_assembled
                << ", origin_to_no_assembled_slice: " << origin_to_no_assembled_slice;
   // if only has one dynamic axis, then replace it with -1 simply.
-  if (reshape_mode == ReshapeMode::NO_RESHAPE && HasOnlyOneDynamicAxis(shape_vec, tensor_redistribution_from_cnode)) {
+  if ((reshape_mode == ReshapeMode::NO_RESHAPE || reshape_mode == ReshapeMode::FROM_ORIGIN_SLICE_TO_FROM_LAYOUT_SLICE ||
+       reshape_mode == ReshapeMode::TO_ORIGIN_SLICE_TO_TO_LAYOUT_SLICE) &&
+      HasOnlyOneDynamicAxis(shape_vec, tensor_redistribution_from_cnode)) {
     // After HasOnlyOneDynamicAxis checks, shape_vec must have one dynamic axis and it must be prime axis.
     Shape new_shape_vec(shape_vec);
     ReplaceDynamicAxisToNegOne(tensor_redistribution_from_cnode, &new_shape_vec);
@@ -636,10 +655,16 @@ Status ConvertReshapeInputs(const OperatorParams &params,
     (void)new_node_input->emplace_back(val);
     return SUCCESS;
   }
+  if (SkipForOneDynamicAxisInTargetShape(shape_vec, tensor_redistribution_from_cnode, reshape_mode)) {
+    Shape new_shape_vec(shape_vec);
+    UpdateOneDynamicShapeAxisToNegOne(&new_shape_vec, tensor_redistribution_from_cnode, reshape_mode);
+    AnfNodePtr val = NewValueNode(new_shape_vec);
+    (void)new_node_input->emplace_back(val);
+    return SUCCESS;
+  }
   if (!WhetherMatchingIsNeededForReshape(shape_vec, tensor_redistribution_from_cnode)) {
     MS_LOG(INFO) << "No need to matching for " << shape_vec;
     AnfNodePtr val = NewValueNode(shape_param.first.second);
-    val->set_abstract(shape_param.first.second->ToAbstract());
     (void)new_node_input->emplace_back(val);
     return SUCCESS;
   }
@@ -664,7 +689,6 @@ Status ConvertSplitInputs(const OperatorParams &params, const FuncGraphPtr &func
     }
     AnfNodePtr val = NewValueNode(param.first.second);
     MS_EXCEPTION_IF_NULL(val);
-    val->set_abstract(param.first.second->ToAbstract());
     (void)split_inputs.emplace_back(val);
   }
   constexpr char tag[] = "redistribution_allsplit";
@@ -733,7 +757,8 @@ std::vector<AnfNodePtr> CreateInput(const Operator &op, const AnfNodePtr &pre_no
     TensorRedistributionPtr tensor_redistribution = GetTensorRedistributionFromCNode(cur_cnode);
     // 1. Only deal with Reshape in user scripts.
     // 2. Deal with non-user Reshape. If only have StrideSliceD, Concat and Split cannot reach.
-    if (tensor_redistribution != nullptr && tensor_redistribution->IsAssembledStaticShape()) {
+    if (tensor_redistribution != nullptr &&
+        (tensor_redistribution->IsAssembledStaticShape() || tensor_redistribution->IsMultiDynamicAxisReshape())) {
       MS_LOG(DEBUG) << cur_cnode->fullname_with_scope() << " distribute_operator is not nullptr";
       if (ConvertParamsToInputs(op, tensor_redistribution, cur_cnode->func_graph(), &new_node_input) == SUCCESS) {
         is_done = true;
@@ -781,7 +806,7 @@ std::vector<AnfNodePtr> ReplaceOpInput(const Operator &replace_op, const std::st
     if (node->size() == 1) {
       return ConvertToRealInputs(replace_op.first, instance_name, AnfNodePtrList{}, arg_replace_op.first);
     }
-    MS_LOG(EXCEPTION) << "Failure: " << node->ToString() << " size is smaller than 2";
+    MS_LOG_WITH_NODE(EXCEPTION, node) << "Failure: " << node->ToString() << " size is smaller than 2";
   }
   std::vector<AnfNodePtr> replace_input = {node->input(1)};
 
@@ -806,7 +831,7 @@ std::vector<AnfNodePtr> ReplaceOpInput(const Operator &replace_op, const std::st
     for (auto &param : params) {
       AnfNodePtr val = NewValueNode(param.first.second);
       if (val == nullptr) {
-        MS_LOG(EXCEPTION) << "Failure:val is nullptr";
+        MS_LOG_WITH_NODE(EXCEPTION, val) << "Failure:val is nullptr";
       }
       int64_t position = param.second;
       (void)replace_input.insert(replace_input.cbegin() + position - 1, val);
@@ -884,142 +909,6 @@ CNodePtr InsertNode(const Operator &op, const CNodePtr &node, size_t index, cons
   return new_node;
 }
 
-bool IsRootNode(const CNodePtr &cnode, const AnfNodePtr &root_node) {
-  // cnode is TupleGetItem.
-  // if first input of op is shape, and the shape first input is the same with reshape.
-  // sometimes the reshape first input maybe is not same with shape first input.
-  auto first_input_of_tuple_getitem = cnode->input(1)->cast<CNodePtr>();
-  if (!IsTargetOp(first_input_of_tuple_getitem, SHAPE_OP)) {
-    return false;
-  }
-  auto first_input_of_shape = first_input_of_tuple_getitem->input(1);
-  if (first_input_of_shape == root_node) {
-    return True;
-  } else {
-    MS_LOG(WARNING) << "Shape's first input is not same with root node.";
-  }
-  return True;
-}
-
-std::pair<CNodePtr, int64_t> FindPreviousNodeAndSkipTupleGetItem(const CNodePtr &current, int32_t depth = 0) {
-  // current is TupleGetItem
-  if (depth == MAX_RECURSIVE_DEPTH) {
-    return {nullptr, -1};
-  }
-  auto prev = current->input(1);
-  auto cnode = prev->cast<CNodePtr>();
-  if (IsTupleGetItem(cnode)) {
-    return FindPreviousNodeAndSkipTupleGetItem(cnode, depth + 1);
-  }
-  int64_t index = GetTupleGetItemIndex(current);
-  return {cnode, index};
-}
-
-bool ModifyGraph(const CNodePtr &current_cnode, const CNodePtr &previous_tuple_getitem_cnode, size_t input_index) {
-  /**
-   * This function must be called after IsRootNode() called and IsRootNode() return True.
-   *
-   * TupleGetItem(tensor, index)
-   * ->
-   * ScalarMul(scalar)
-   * ->
-   * current_cnode
-   */
-  int64_t index = GetTupleGetItemIndex(previous_tuple_getitem_cnode);
-  auto root_node = previous_tuple_getitem_cnode->input(1)->cast<CNodePtr>()->input(1)->cast<CNodePtr>();
-  if (IsTupleGetItem(root_node)) {
-    // keep search the previous node.
-    auto output = FindPreviousNodeAndSkipTupleGetItem(root_node);
-    root_node = output.first;
-  }
-  // Get tensor layout from root_node.
-  if (!root_node->has_user_data<OperatorInfo>()) {
-    // Default/TupleGetItem-op0 has no operator info.
-    MS_LOG(INFO) << root_node->fullname_with_scope() << " has no operator info.";
-    return True;
-  }
-  OperatorInfoPtr distribute_operator = GetDistributeOperator(root_node);
-  MS_EXCEPTION_IF_NULL(distribute_operator);
-  std::vector<TensorInfo> root_tensor_info = distribute_operator->outputs_tensor_info();
-  if (root_tensor_info.size() != 1) {
-    MS_LOG(ERROR) << "Outputs number cannot be larger than 1.";
-    return False;
-  }
-  TensorInfo tensor_info = root_tensor_info[0];
-  Map tensor_map = tensor_info.tensor_layout().tensor_map();
-  Arrangement dev_arr = tensor_info.tensor_layout().device_arrangement();
-  if (LongToSize(index) >= tensor_map.GetDimSize()) {
-    MS_LOG(ERROR) << "Index cannot be larger than tensor_map size.";
-    return False;
-  }
-  int64_t scalar = dev_arr.GetDimByReverseIdx(tensor_map.GetDimByIdx(index));
-  // Create ValueNode for scalar->Create Mul Cnode->Modify inputs and edges
-  Operator scalar_mul_op = CreateScalarMulOp(scalar);
-  InsertNode(scalar_mul_op,                 // to be inserted op
-             current_cnode,                 // current node
-             input_index,                   // input index of current_node
-             previous_tuple_getitem_cnode,  // insert scalar_mul_op between previous and current
-             current_cnode->func_graph(),   // current func_graph
-             "instance_name", "", nullptr);
-  MS_LOG(DEBUG) << tensor_info.tensor_layout().ToString() << ", " << previous_tuple_getitem_cnode->fullname_with_scope()
-                << " index: " << index << ", scalar: " << scalar;
-  return True;
-}
-
-Status UpdateShapeToRootPath(const CNodePtr &cnode, const AnfNodePtr &root_node, int32_t depth = 0) {
-  if (depth == MAX_RECURSIVE_DEPTH) {
-    return REACH_MAX_RECURSIVE_DEPTH;
-  }
-  auto value_node = cnode->input(0)->cast<ValueNodePtr>();
-  auto prim = value_node->value()->cast<PrimitivePtr>();
-  for (size_t i = 1; i < cnode->inputs().size(); ++i) {
-    auto input = cnode->input(i)->cast<CNodePtr>();
-    if (input == nullptr) {
-      continue;
-    }
-    if (IsTupleGetItem(input) && IsRootNode(input, root_node)) {
-      // Modify this graph path.
-      if (!ModifyGraph(cnode, input, i)) {
-        MS_LOG(ERROR) << "Failed to modify graph.";
-        return Status::FAILED;
-      }
-      return Status::SUCCESS;
-    }
-    // Keep traceback.
-    Status ret = UpdateShapeToRootPath(input, root_node, depth + 1);
-    if (ret != Status::SUCCESS) {
-      return Status::FAILED;
-    }
-  }
-  return Status::SUCCESS;
-}
-
-Status UpdatePartialShape(const CNodePtr &cnode) {
-  // Traceback shape_of_reshape input of Reshape Op.
-  MS_EXCEPTION_IF_NULL(cnode);
-  MS_EXCEPTION_IF_CHECK_FAIL(cnode->inputs().size() == RESHAPE_INPUT_SIZE,
-                             "Reshape op must have " + std::to_string(RESHAPE_INPUT_SIZE) + " inputs.");
-  // Step1. Get second input of Reshape op which represent shape_of_reshape.
-  // Step2. Visit shape_of_reshape and trace back to dynamic axis.
-  auto input_of_reshape = cnode->input(RESHAPE_INPUT_SIZE - 2);
-  auto shape_of_reshape = cnode->input(RESHAPE_INPUT_SIZE - 1);
-  auto shape_cnode = shape_of_reshape->cast<CNodePtr>();  // MakeTuple
-  if (shape_cnode == nullptr) {
-    return Status::SUCCESS;
-  }
-  for (const auto &input : shape_cnode->inputs()) {
-    auto cnode_input = input->cast<CNodePtr>();
-    if (cnode_input == nullptr) {
-      continue;
-    }
-    if (UpdateShapeToRootPath(cnode_input, input_of_reshape) != Status::SUCCESS) {
-      MS_LOG(ERROR) << "Update " << cnode->fullname_with_scope() << " previous shape failed.";
-      return Status::FAILED;
-    }
-  }
-  return Status::SUCCESS;
-}
-
 CNodePtr FindPreviousCareNode(const CNodePtr &current, int32_t depth = 0) {
   if (depth == MAX_RECURSIVE_DEPTH) {
     return nullptr;
@@ -1048,8 +937,8 @@ Status GetDistributeOperatorFromCNode(const CNodePtr &cnode, TensorInfo *tensor_
     return Status::FAILED;
   }
   if (!target_cnode->has_user_data<OperatorInfo>()) {
-    MS_LOG(EXCEPTION) << "Found " << cnode->fullname_with_scope() << " previous node is "
-                      << target_cnode->fullname_with_scope() << " and it has no operator info.";
+    MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Found " << cnode->fullname_with_scope() << " previous node is "
+                                       << target_cnode->fullname_with_scope() << " and it has no operator info.";
   }
 
   OperatorInfoPtr distribute_operator = GetDistributeOperator(target_cnode);
@@ -1124,13 +1013,22 @@ Status UpdateReshapeShapeValue(const CNodePtr &reshape_cnode, const CNodePtr &sh
   Map tensor_map = tensor_info.tensor_layout().tensor_map();
   Arrangement dev_arr = tensor_info.tensor_layout().device_arrangement();
   TensorRedistributionPtr tensor_redistribution = GetTensorRedistributionFromCNode(reshape_cnode);
-
+  MS_LOG(INFO) << "shape: " << shape << ", tensor_map: " << tensor_map.array() << ", dev_arr: " << dev_arr.array();
   std::vector<AnfNodePtr> make_tuple_inputs;
   std::string instance_name = std::string(REDISTRIBUTION_OP) + "_replace_reshape";
   for (size_t i = 0; i < shape.size(); ++i) {
     if (shape[i] > 0) {
-      // Get const value and set to make_tuple_inputs.
-      auto const_val_node = NewValueNode(MakeValue(shape[i]));
+      ValueNodePtr const_val_node = nullptr;
+      if (tensor_map.array().size() == shape.size() && tensor_map.GetDimByIdx(i) != -1) {
+        int64_t scalar = dev_arr.GetDimByReverseIdx(tensor_map.GetDimByIdx(i));
+        MS_EXCEPTION_IF_CHECK_FAIL(shape[i] % scalar == 0,
+                                   "Const shape cannot be divided for index " + std::to_string(i));
+        int64_t partial_shape = shape[i] / scalar;
+        const_val_node = NewValueNode(MakeValue(partial_shape));
+      } else {
+        // Get const value and set to make_tuple_inputs.
+        const_val_node = NewValueNode(MakeValue(shape[i]));
+      }
       make_tuple_inputs.emplace_back(const_val_node);
       MS_LOG(INFO) << "Create ValueNode " << shape[i];
       continue;
@@ -1223,92 +1121,23 @@ Status UpdateShapeNode(const CNodePtr &cnode, const FuncGraphPtr &func_graph) {
     if (IsReshapeOp(shape_user)) {
       std::vector<Shape> input_shapes = GetNodeShape(input_of_shape);
       if (input_shapes.size() != 1) {
-        MS_LOG(EXCEPTION) << "Shape's input size is illegal.";
+        MS_LOG_WITH_NODE(EXCEPTION, shape_user) << "Shape's input size is illegal.";
       }
       if (UpdateReshapeShapeValue(shape_user, cnode, input_shapes[0], tensor_info, func_graph) != Status::SUCCESS) {
-        MS_LOG(EXCEPTION) << "Update reshape shape value failed.";
+        MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Update reshape shape value failed.";
       }
       continue;
     }
     if (shape_user == nullptr || IsTargetOp(shape_user, ZEROS)) {
-      MS_LOG(ERROR) << "won't supply shape for " << shape_user->fullname_with_scope();
+      MS_LOG(WARNING) << "won't supply shape for " << shape_user->fullname_with_scope();
       continue;
     }
     MS_EXCEPTION_IF_CHECK_FAIL(IsTupleGetItem(shape_user),
                                "Only support TupleGetItem here, but got " + GetPrimName(shape_user));
     if (IsTupleGetItem(shape_user) &&
         UpdateTupleGetItemShapeValue(shape_user, tensor_info, func_graph) != Status::SUCCESS) {
-      MS_LOG(EXCEPTION) << "Update tuple get item shape value failed.";
+      MS_LOG_WITH_NODE(EXCEPTION, shape_user) << "Update tuple get item shape value failed.";
     }
-  }
-  return Status::SUCCESS;
-}
-
-Status UpdateMakeTupleShapeValue(const CNodePtr &make_tuple, const std::map<size_t, int64_t> &factor_mapping,
-                                 const FuncGraphPtr &func_graph) {
-  for (size_t i = 1; i < make_tuple->inputs().size(); ++i) {
-    if (factor_mapping.find(i - 1) == factor_mapping.end()) {
-      continue;
-    }
-    auto make_tuple_input = make_tuple->input(i);
-    if (make_tuple_input->isa<ValueNode>()) {
-      auto val_node = make_tuple_input->cast<ValueNodePtr>();
-      MS_EXCEPTION_IF_NULL(val_node->value());
-      auto dim_value = GetValue<int64_t>(val_node->value());
-      if (dim_value == -1) {
-        continue;
-      }
-    }
-    Operator scalar_div_op = CreateScalarDivOp(factor_mapping.at(i - 1));
-    // TODO(liuchongming): If make_tuple_input is mul op, then consider merge the two op.
-    auto div_cnode = InsertNode(scalar_div_op,     // to be inserted op
-                                make_tuple,        // current node
-                                i,                 // tuple_getitem_user[i] = scalar_div_op
-                                make_tuple_input,  // insert scalar_div_op between previous and current
-                                func_graph,        // current func_graph
-                                "segment_partial_shape", "", nullptr);
-    Operator cast_op = CreateScalarCastOp(kInt64);
-    (void)InsertNode(cast_op,     // to be inserted op
-                     make_tuple,  // current node
-                     i,           // tuple_getitem_user[i] = cast_op
-                     div_cnode,   // div_cnode->scalar_div_op->make_tuple
-                     func_graph,  // current func_graph
-                     "segment_partial_shape", "", nullptr);
-  }
-  return Status::SUCCESS;
-}
-
-Status SegmentEntireShapeToPartialForDynamic(const CNodePtr &reshape_node, const FuncGraphPtr &func_graph) {
-  MS_EXCEPTION_IF_NULL(reshape_node);
-  // reshape_node is Reshape node.
-  // Step1. Get reshape_node's user tensor layout.
-  // Step2. Shard reshape_node's second input (only for TupleGetItem).
-  auto tensor_redistribution = GetTensorRedistributionFromCNode(reshape_node);
-  if (tensor_redistribution == nullptr) {
-    MS_LOG(WARNING) << "Cannot find layout in " << reshape_node->fullname_with_scope();
-    return Status::FAILED;
-  }
-  if (!tensor_redistribution->is_dynamic_shape()) {
-    MS_LOG(INFO) << reshape_node->fullname_with_scope() << " is static shape.";
-    return Status::SUCCESS;
-  }
-  TensorLayout out_layout = tensor_redistribution->to_origin_no_assembled();
-  auto tensor_map = out_layout.tensor_map();
-  auto dev_mat = out_layout.device_arrangement();
-  std::map<size_t, int64_t> factor_mapping;
-  for (size_t i = 0; i < tensor_map.array().size(); ++i) {
-    if (tensor_map.GetDimByIdx(i) != -1) {
-      factor_mapping.insert({i, dev_mat.GetDimByReverseIdx(tensor_map.GetDimByIdx(i))});
-    }
-  }
-  auto shape_input = reshape_node->input(INDEX_TWO);
-  if (!shape_input->isa<CNode>()) {
-    MS_LOG(DEBUG) << "Reshape's second input is not a CNode.";
-    return Status::SUCCESS;
-  }
-  auto shape_input_cnode = shape_input->cast<CNodePtr>();
-  if (IsTargetOp(shape_input_cnode, MAKE_TUPLE)) {
-    UpdateMakeTupleShapeValue(shape_input_cnode, factor_mapping, func_graph);
   }
   return Status::SUCCESS;
 }

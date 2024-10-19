@@ -25,7 +25,9 @@
 #include "transform/graph_ir/op_adapter_base.h"
 #include "transform/graph_ir/io_format_map.h"
 #include "ir/kernel_tensor_value.h"
-#include "ops/op_utils.h"
+#include "ops_utils/op_utils.h"
+#include "include/transform/graph_ir/utils.h"
+#include "transform/graph_ir/op_adapter.h"
 
 namespace mindspore {
 GeDataTypeImm::GeDataTypeImm() : IntegerImm(kInt32), v_(::ge::DataType::DT_FLOAT) {}
@@ -48,12 +50,19 @@ std::string GeDataTypeImm::DumpText() const {
 }
 
 namespace transform {
-GeTensor ConvertAnyUtil(const ValuePtr &value, const AnyTraits<mindspore::tensor::Tensor> &) {
+inline GeTensor ConvertAnyUtilTensor(const ValuePtr &value, const AnyTraits<mindspore::tensor::Tensor> &, bool is_ref) {
   // To-DO the format may read from ME tensor
   MS_EXCEPTION_IF_NULL(value);
   auto me_tensor = value->cast<MeTensorPtr>();
-  auto ge_tensor = TransformUtil::ConvertTensor(me_tensor, kOpFormat_ND);
+  auto ge_tensor = TransformUtil::ConvertTensor(me_tensor, kOpFormat_ND, !is_ref);
   return ge_tensor == nullptr ? GeTensor() : *ge_tensor;
+}
+GeTensor ConvertAnyUtilWithRef(const ValuePtr &value, const AnyTraits<mindspore::tensor::Tensor> &traits) {
+  return ConvertAnyUtilTensor(value, traits, true);
+}
+
+GeTensor ConvertAnyUtil(const ValuePtr &value, const AnyTraits<mindspore::tensor::Tensor> &traits) {
+  return ConvertAnyUtilTensor(value, traits, false);
 }
 
 std::vector<int64_t> ConvertAnyUtil(const ValuePtr &value, const std::string &name,
@@ -69,9 +78,9 @@ std::vector<int64_t> ConvertAnyUtil(const ValuePtr &value, const std::string &na
     list[0] = 1;
     list[1] = 1;
     (void)std::transform(vec->value().begin(), vec->value().end(), list.begin() + 2,
-                         [](const ValuePtr &val) { return ops::GetValueWithCheck<int64_t>(val); });
+                         [](const ValuePtr &val) { return GetValueWithCheck<int64_t>(val); });
   } else {
-    int64_t data = ops::GetValueWithCheck<int64_t>(value);
+    int64_t data = GetValueWithCheck<int64_t>(value);
     int size = 2;  // 2 int in list
     list = TransformUtil::ConvertIntToList(data, size);
   }
@@ -91,7 +100,7 @@ std::string ConvertAnyUtil(const ValuePtr &value, const AnyTraits<std::vector<in
     if (i != 0) {
       buffer << ",";
     }
-    buffer << ops::GetValueWithCheck<int64_t>(it);
+    buffer << GetValueWithCheck<int64_t>(it);
     i++;
   }
   return buffer.str();
@@ -106,7 +115,7 @@ std::vector<float> ConvertAnyUtil(const ValuePtr &value, const AnyTraits<std::ve
   std::vector<float> list;
   list.resize(vec->value().size());
   (void)std::transform(vec->value().begin(), vec->value().end(), list.begin(),
-                       [](const ValuePtr &val) { return ops::GetValueWithCheck<float>(val); });
+                       [](const ValuePtr &val) { return GetValueWithCheck<float>(val); });
   return list;
 }
 
@@ -120,7 +129,7 @@ std::vector<int64_t> ConvertAnyUtil(const ValuePtr &value, const std::string &fo
   std::vector<int64_t> list;
   list.resize(vec->value().size());
   (void)std::transform(vec->value().begin(), vec->value().end(), list.begin(),
-                       [](const ValuePtr &val) { return ops::GetValueWithCheck<int64_t>(val); });
+                       [](const ValuePtr &val) { return GetValueWithCheck<int64_t>(val); });
   if (format == kOpFormat_NHWC) {
     if (list.size() < 4) {
       MS_LOG(EXCEPTION) << "The size of list is less than 4";
@@ -155,7 +164,7 @@ GeDataType ConvertAnyUtil(const ValuePtr &value, const AnyTraits<GEType>) {
     me_type = static_cast<TypeId>(GetValue<int64_t>(value));
   } else if (value->isa<KernelTensorValue>()) {
     // type id
-    auto value_opt = ops::GetScalarValue<int64_t>(value);
+    auto value_opt = GetScalarValue<int64_t>(value);
     me_type = static_cast<TypeId>(value_opt.value());
   } else {
     MS_LOG(EXCEPTION) << "error convert Value to TypePtr for value: " << value->ToString()
@@ -274,7 +283,7 @@ GeTensor NestedVectorToTensorImpl(const ValuePtrList &vec, const TypeId &type) {
   size_t attr_size2 = vec_item.size();
   std::vector<T1> attr_list;
   for (const auto &item : vec) {
-    auto value_list = ops::GetValueWithCheck<std::vector<T1>>(item);
+    auto value_list = GetValueWithCheck<std::vector<T1>>(item);
     (void)std::copy(value_list.begin(), value_list.end(), std::back_inserter(attr_list));
   }
   auto attr_value = MakeValue(attr_list);
@@ -422,19 +431,62 @@ GeTensor ConvertAnyUtil(const ValuePtr &value, const AnyTraits<ValueAny>) {
   return GeTensor();
 }
 
+enum class CustomOpTypeEnum { kUnKnown, kAkg, kTbe, kAiCpu };
+
+CustomOpTypeEnum GetCustomOpTypeDetailEnum(const PrimitivePtr &prim) {
+  if (prim == nullptr) {
+    return CustomOpTypeEnum::kUnKnown;
+  }
+  auto type = prim->GetAttr(kAttrType);
+  if (type != nullptr && GetValue<std::string>(type) == "GraphKernel") {
+    return CustomOpTypeEnum::kAkg;
+  }
+  auto func_type = prim->GetAttr(kAttrFuncType);
+  if (func_type != nullptr) {
+    auto func_type_value = GetValue<std::string>(func_type);
+    if (func_type_value == kCustomTypeTbe) {
+      return CustomOpTypeEnum::kTbe;
+    } else if (func_type_value == kCustomTypeAICPU) {
+      return CustomOpTypeEnum::kAiCpu;
+    }
+  }
+  return CustomOpTypeEnum::kUnKnown;
+}
+
 bool IsCustomPrim(const PrimitivePtr &prim) {
   if (prim == nullptr) {
     return false;
   }
-
+  auto detail_type = GetCustomOpTypeDetailEnum(prim);
   if (prim->name() == "Custom") {
-    return true;
+    if (detail_type == CustomOpTypeEnum::kAkg || detail_type == CustomOpTypeEnum::kTbe ||
+        detail_type == CustomOpTypeEnum::kAiCpu) {
+      return true;
+    } else {
+      auto value = prim->GetAttr(kAttrType);
+      std::string op_type = "";
+      if (value != nullptr) {
+        op_type = GetValue<std::string>(value);
+      }
+      auto adpt = transform::FindAdapter(op_type, false);
+      if (adpt != nullptr) {
+        prim->set_name(op_type);
+        MS_LOG(INFO) << "Origin prim name is Custom. Because the adapter can be found, change prim name to prim type: "
+                     << op_type << ". This prim is not Custom now.";
+        return false;
+      } else {
+        MS_LOG(INFO) << "Origin prim name is Custom and the adapter can not be found.";
+        return true;
+      }
+    }
+  } else {
+    return false;
   }
-  return false;
 }
 
 bool IsNoNeedConstantFoldCNode(const PrimitivePtr &prim) {
   // ON_THE_FLY Quantization node dont need constant folding.
+  MS_EXCEPTION_IF_NULL(prim);
   return prim->GetAttr("no_need_constant_folding") != nullptr;
 }
 
@@ -494,7 +546,7 @@ std::string GetOpIOFormat(const AnfNodePtr &anf) {
     return ret;
   }
   if (prim->HasAttr("io_format")) {
-    return ops::GetValueWithCheck<std::string>(prim->GetAttr("io_format"));
+    return GetValueWithCheck<std::string>(prim->GetAttr("io_format"));
   }
   auto io_format_map = IOFormatMap::get();
   auto iter = io_format_map.find(prim->name());
@@ -507,10 +559,10 @@ std::string GetOpIOFormat(const AnfNodePtr &anf) {
     if (format->isa<Int64Imm>()) {
       bool converted = CheckAndConvertUtils::ConvertAttrValueToString(prim->name(), "format", &format);
       if (converted) {
-        return ops::GetValueWithCheck<std::string>(format);
+        return GetValueWithCheck<std::string>(format);
       }
     } else {
-      return ops::GetValueWithCheck<std::string>(format);
+      return GetValueWithCheck<std::string>(format);
     }
   }
   return iter->second;

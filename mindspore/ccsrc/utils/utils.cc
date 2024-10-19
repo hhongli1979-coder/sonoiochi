@@ -23,21 +23,22 @@
 #include <set>
 #include <string>
 #include "include/common/utils/parallel_context.h"
-#include "ops/array_op_name.h"
-#include "ops/ascend_op_name.h"
-#include "ops/conv_pool_op_name.h"
-#include "ops/framework_op_name.h"
-#include "ops/image_op_name.h"
-#include "ops/math_op_name.h"
-#include "ops/nn_op_name.h"
-#include "ops/nn_optimizer_op_name.h"
-#include "ops/other_op_name.h"
-#include "ops/random_op_name.h"
-#include "ops/sequence_op_name.h"
-#include "ops/sparse_op_name.h"
-#include "ops/structure_op_name.h"
+#include "mindspore/ops/op_def/array_op_name.h"
+#include "mindspore/ops/op_def/ascend_op_name.h"
+#include "mindspore/ops/op_def/conv_pool_op_name.h"
+#include "mindspore/ops/op_def/framework_op_name.h"
+#include "mindspore/ops/op_def/image_op_name.h"
+#include "mindspore/ops/op_def/math_op_name.h"
+#include "mindspore/ops/op_def/nn_op_name.h"
+#include "mindspore/ops/op_def/nn_optimizer_op_name.h"
+#include "mindspore/ops/op_def/other_op_name.h"
+#include "mindspore/ops/op_def/random_op_name.h"
+#include "mindspore/ops/op_def/sequence_op_name.h"
+#include "mindspore/ops/op_def/sparse_op_name.h"
+#include "mindspore/ops/op_def/structure_op_name.h"
 #include "utils/convert_utils_base.h"
 #include "utils/ms_context.h"
+#include "ir/graph_utils.h"
 
 #if !defined(BUILD_LITE)
 #include "pybind11/pybind11.h"
@@ -308,12 +309,13 @@ bool IsEnableRefMode() {
 }
 
 bool IsMemoryPoolRecycle() {
-  static bool optimize_mem = !common::IsDisableAlllocConfig(common::kAllocMemoryRecycle);
+  static bool optimize_mem = !common::IsDisableAllocConfig(common::kAllocMemoryRecycle);
+  static bool disable_ge_kernel = common::IsDisableRuntimeConfig(common::kRuntimeGeKernel);
   static bool enable_ref_mode = IsEnableRefMode();
   auto context_ptr = MsContext::GetInstance();
   auto mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE);
   auto task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
-  return optimize_mem && enable_ref_mode && mode == kGraphMode && task_sink;
+  return disable_ge_kernel && optimize_mem && enable_ref_mode && mode == kGraphMode && task_sink;
 }
 
 size_t GetSystemMemorySize(const std::string &key) {
@@ -441,5 +443,26 @@ std::string GetPythonStackStr() {
        << ";Function:" << std::get<func_name_index>(stack_info) << '|';
   }
   return ss.str();
+}
+
+AnfNodeWeakPtrList SuccDeeperWithAttrGraph(const AnfNodePtr &node) {
+  if (node == nullptr) {
+    return {};
+  }
+  auto p = GetValuePtr<Primitive>(node);
+  if (p == nullptr) {
+    return SuccDeeperSimple(node);
+  }
+
+  // for GraphKernel or KernelPacket nodes, visit the inner subgraph.
+  if (p->HasAttr(FUNC_GRAPH_ATTR_GRAPH_KERNEL) || p->HasAttr(kAttrKernelPacketNode)) {
+    if (p->HasAttr(kAttrFuncGraph)) {
+      auto fg = p->GetAttr(kAttrFuncGraph)->cast<FuncGraphPtr>();
+      if (fg != nullptr && fg->get_return() != nullptr) {
+        return {fg->get_return()};
+      }
+    }
+  }
+  return {};
 }
 }  // namespace mindspore

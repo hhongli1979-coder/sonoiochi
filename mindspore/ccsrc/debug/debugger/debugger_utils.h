@@ -21,7 +21,6 @@
 #include <vector>
 #include "include/backend/debug/debugger/debugger.h"
 #include "kernel/kernel.h"
-#include "proto/debug_grpc.grpc.pb.h"
 #include "runtime/hardware/device_context.h"
 
 using mindspore::device::DeviceContext;
@@ -31,7 +30,8 @@ using mindspore::kernel::KernelTensor;
 namespace mindspore {
 std::vector<size_t> CheckRealOutput(const std::string &node_name, const size_t &output_size);
 
-vector<size_t> GetValidDumpIndex(const CNodePtr &cnode, size_t index_size, bool is_input);
+vector<size_t> GetValidDumpIndex(const CNodePtr &cnode, size_t index_size, bool is_input,
+                                 const DeviceContext *device_context);
 
 // when used in abnormal dump, the async_copy should set to false
 void LoadInputs(const CNodePtr &cnode, std::vector<device::DeviceAddress *> device_tensors, uint32_t exec_order,
@@ -48,25 +48,12 @@ void ReadDataAndDump(const CNodePtr &cnode, std::vector<device::DeviceAddress *>
                      std::vector<device::DeviceAddress *> output_kernel_tensors, uint32_t exec_order,
                      const DeviceContext *device_context, const bool abnormal_dump = false);
 
+void DumpDataViaCallback(const CNodePtr &cnode, const std::vector<device::DeviceAddress *> &input_device_tensors,
+                         const std::vector<device::DeviceAddress *> &output_device_tensors,
+                         const DeviceContext *device_context);
+
 std::string CheckDatasetSinkMode(const KernelGraphPtr &graph_ptr);
 
-void LoadDataForDebugger(const KernelGraphPtr &graph_ptr);
-
-void SuperKernelE2eDump(const KernelGraphPtr &graph);
-
-// process reply and command type
-DebuggerCommand GetCommand(const debugger::EventReply &reply);
-
-// parse other data out of EventReply
-ProtoVector<debugger::WatchCondition_Parameter> GetParameters(const debugger::EventReply &reply);
-ProtoVector<debugger::WatchNode> GetWatchnodes(const debugger::EventReply &reply);
-std::string GetNodeName(const debugger::EventReply &reply);
-std::string GetRunLevel(const debugger::EventReply &reply);
-debugger::WatchCondition GetWatchcondition(const debugger::EventReply &reply);
-int32_t GetWatchpointID(const debugger::EventReply &reply);
-bool GetWatchpointDelete(const debugger::EventReply &reply);
-ProtoVector<debugger::TensorProto> GetTensors(const debugger::EventReply &reply);
-bool GetMiVersionMatched(const debugger::EventReply &reply);
 // get the full name of a tensor, which is the name used in TensorLoader
 std::string GetTensorFullName(const debugger::TensorProto &tensor);
 }  // namespace mindspore

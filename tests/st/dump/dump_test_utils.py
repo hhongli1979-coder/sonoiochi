@@ -53,6 +53,23 @@ e2e_dump_dict = {
     }
 }
 
+e2e_async_dump_dict = {
+    "common_dump_settings": {
+        "dump_mode": 0,
+        "path": "",
+        "net_name": "Net",
+        "iteration": "0",
+        "input_output": 0,
+        "kernels": ["Default/Conv-op12"],
+        "support_device": [0, 1, 2, 3, 4, 5, 6, 7],
+        "op_debug_mode": 0
+    },
+    "e2e_dump_settings": {
+        "enable": False,
+        "trans_flag": False
+    }
+}
+
 async_dump_dict_2 = {
     "common_dump_settings": {
         "dump_mode": 0,
@@ -148,7 +165,7 @@ async_dump_dict_acl_assign_ops_by_regex = {
     }
 }
 
-def generate_dump_json(dump_path, json_file_name, test_key, net_name='Net'):
+def generate_dump_json(dump_path, json_file_name, test_key, net_name='Net', overflow_number=0):
     """
     Util function to generate dump configuration json file.
     """
@@ -168,7 +185,7 @@ def generate_dump_json(dump_path, json_file_name, test_key, net_name='Net'):
     elif test_key == "test_Ascend_async_multi_root_graph_dump" or test_key == "test_ge_dump_net_multi_layer_mode1":
         data = async_dump_dict_3
         data["common_dump_settings"]["path"] = dump_path
-    elif test_key == "test_async_dump_npy" or test_key == "test_ge_dump_npy":
+    elif test_key in ["test_async_dump_npy", "test_ge_dump_npy", "test_acl_dump_complex"]:
         data = async_dump_dict
         data["common_dump_settings"]["path"] = dump_path
         data["common_dump_settings"]["file_format"] = "npy"
@@ -180,11 +197,12 @@ def generate_dump_json(dump_path, json_file_name, test_key, net_name='Net'):
         data = e2e_dump_dict
         data["common_dump_settings"]["path"] = dump_path
         data["e2e_dump_settings"]["trans_flag"] = True
-    elif test_key == "test_e2e_dump_trans_true_op_debug_mode":
+    elif test_key in ["test_e2e_dump_trans_true_op_debug_mode", "test_e2e_dump_set_overflow_number"]:
         data = e2e_dump_dict
         data["common_dump_settings"]["path"] = dump_path
         data["e2e_dump_settings"]["trans_flag"] = True
         data["common_dump_settings"]["op_debug_mode"] = 3
+        data["common_dump_settings"]["overflow_number"] = overflow_number
     elif test_key == "test_e2e_dump_save_kernel_args_true":
         data = e2e_dump_dict
         data["common_dump_settings"]["path"] = dump_path
@@ -223,6 +241,14 @@ def generate_dump_json(dump_path, json_file_name, test_key, net_name='Net'):
     elif test_key == "test_acl_dump_assign_ops_by_regex":
         data = async_dump_dict_acl_assign_ops_by_regex
         data["common_dump_settings"]["path"] = dump_path
+    elif test_key == "test_acl_dump_exception":
+        data = async_dump_dict_acl
+        data["common_dump_settings"]["path"] = dump_path
+        data["common_dump_settings"]["op_debug_mode"] = 4
+    elif test_key == "test_acl_set_dump":
+        data = async_dump_dict_acl
+        data["common_dump_settings"]["path"] = dump_path
+        data["common_dump_settings"]["dump_mode"] = 2
     else:
         raise ValueError(
             "Failed to generate dump json file. The test name value " + test_key + " is invalid.")
@@ -231,18 +257,18 @@ def generate_dump_json(dump_path, json_file_name, test_key, net_name='Net'):
         json.dump(data, f)
 
 
-def generate_dump_json_with_overflow(dump_path, json_file_name, test_key, op):
+def generate_dump_json_with_overflow(dump_path, json_file_name, test_key, op, overflow_number=0):
     """
     Util function to generate dump configuration json file.
     """
-    if test_key == "test_async_dump" or test_key == "test_ge_dump":
+    if test_key in ["test_async_dump", "test_ge_dump", "test_overflow_acl_dump"]:
         data = async_dump_dict
         common_dump_settings = data.get("common_dump_settings", "")
         if not isinstance(common_dump_settings, dict):
             raise ValueError("Common_dump_settings should be dict, but got %s." % type(common_dump_settings))
         common_dump_settings["path"] = dump_path
         common_dump_settings["op_debug_mode"] = op
-    elif test_key == "test_async_dump_npy":
+    elif test_key in ["test_async_dump_npy", "test_ge_dump_npy"]:
         data = async_dump_dict
         common_dump_settings = data.get("common_dump_settings", "")
         if not isinstance(common_dump_settings, dict):
@@ -250,6 +276,7 @@ def generate_dump_json_with_overflow(dump_path, json_file_name, test_key, op):
         common_dump_settings["path"] = dump_path
         common_dump_settings["op_debug_mode"] = op
         common_dump_settings["file_format"] = "npy"
+        common_dump_settings["overflow_number"] = overflow_number
     else:
         raise ValueError(
             "Failed to generate dump json file. Overflow only support in async dump")
@@ -263,15 +290,17 @@ def generate_statistic_dump_json(dump_path, json_file_name, test_key, saved_data
     Util function to generate dump configuration json file for statistic dump.
     """
     data = {}
-    if test_key in ["test_gpu_e2e_dump", "test_e2e_dump_dynamic_shape_custom_statistic"]:
+    if test_key in ["test_gpu_e2e_dump", "test_e2e_dump_dynamic_shape_custom_statistic", "test_e2e_dump"]:
         data = e2e_dump_dict
-    elif test_key == "test_async_dump" or test_key == "test_ge_dump":
+    elif test_key in ["test_async_dump", "test_ge_dump", "test_acl_dump"]:
         data = async_dump_dict
         data["common_dump_settings"]["input_output"] = 0
         data["common_dump_settings"]["file_format"] = "npy"
     elif test_key == "stat_calc_mode":
         data = e2e_dump_dict
         data["e2e_dump_settings"]["stat_calc_mode"] = "device"
+    elif test_key == "test_e2e_async_dump":
+        data = e2e_async_dump_dict
     else:
         raise ValueError(
             "Failed to generate statistic dump json file. The test name value " + test_key + " is invalid.")
@@ -420,7 +449,7 @@ def check_iteration(iteration_id, num_iteration):
 
 
 def check_ge_dump_structure(dump_path, num_iteration, device_num=1, check_overflow=False, saved_data=None,
-                            check_data=True):
+                            check_data=True, check_overflow_num=False, overflow_number=0):
     overflow_num = 0
     for _ in range(3):
         if not os.listdir(dump_path):
@@ -459,3 +488,59 @@ def check_ge_dump_structure(dump_path, num_iteration, device_num=1, check_overfl
     assert device_path_num == device_num
     if check_overflow:
         assert overflow_num
+    if check_overflow_num:
+        assert overflow_num == overflow_number
+
+
+def check_aclnn_dump(abs_device_path):
+    files = os.listdir(abs_device_path)
+    for every_file in files:
+        abs_path = os.path.join(abs_device_path, every_file)
+        assert os.path.isfile(abs_path)
+    assert len(files) == 4
+
+
+def check_acldump_wholegraph(abs_device_path, check_overflow=False, saved_data=None):
+    overflow_num = 0
+    model_names = os.listdir(abs_device_path)
+    for model_name in model_names:
+        model_path = os.path.join(abs_device_path, model_name)
+        assert os.path.isdir(model_path)
+        model_ids = os.listdir(model_path)
+        for model_id in model_ids:
+            model_id_path = os.path.join(model_path, model_id)
+            assert os.path.isdir(model_id_path)
+            iteration_ids = os.listdir(model_id_path)
+            for iteration_id in iteration_ids:
+                iteration_path = os.path.join(model_id_path, iteration_id)
+                assert os.path.isdir(iteration_path)
+                check_saved_data(iteration_path, saved_data)
+                overflow_num = check_overflow_file(iteration_path, overflow_num, check_overflow)
+    if check_overflow:
+        assert overflow_num
+
+
+def check_ge_dump_structure_acl(dump_path, num_iteration, device_num=1, check_overflow=False, saved_data=None,
+                                is_kbk=False):
+    for _ in range(3):
+        if not os.path.exists(dump_path):
+            time.sleep(2)
+    assert os.path.isdir(dump_path)
+    iteration_path = os.path.join(dump_path, str(num_iteration))
+    assert os.path.isdir(iteration_path)
+    dump_device_num = 0
+    sub_paths = os.listdir(iteration_path)
+    for sub_path in sub_paths:
+        time_path = os.path.join(iteration_path, sub_path)
+        assert os.path.isdir(time_path)
+        device_paths = os.listdir(time_path)
+        dump_device_num += len(device_paths)
+        for device_path in device_paths:
+            assert device_path.isdigit()
+            abs_device_path = os.path.join(time_path, device_path)
+            assert os.path.isdir(abs_device_path)
+            if not is_kbk:
+                check_acldump_wholegraph(abs_device_path, check_overflow, saved_data)
+            else:
+                check_aclnn_dump(abs_device_path)
+    assert dump_device_num == device_num

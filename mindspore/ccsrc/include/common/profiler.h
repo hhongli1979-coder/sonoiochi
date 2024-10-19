@@ -35,7 +35,7 @@
 #include "utils/log_adapter.h"
 #include "utils/convert_utils_base.h"
 #include "include/common/visible.h"
-#include "mindrt/include/async/spinlock.h"
+#include "async/spinlock.h"
 
 namespace mindspore {
 namespace runtime {
@@ -121,6 +121,19 @@ enum class ProfilerEvent {
   kCaptureProcess,
   kCaptureCompile,
   kCaptureGuard,
+  // AclNN
+  kAclnnHitCacheStage1,
+  kAclnnHitCacheStage2,
+  kAclnnMissCacheStage1,
+  kAclnnMissCacheStage2,
+  kAclnnUpdateAddress,
+  kAclnnRunOp,
+  // NoGraph grad
+  kRunExpanderFunc,
+  kEmitOp,
+  kExecute,
+  kReleaseResource,
+  kNativeFunc,
 };
 
 static const std::map<ProfilerStage, std::string> kProfilerStageString = {
@@ -202,7 +215,21 @@ static const std::map<ProfilerEvent, std::string> kProfilerEventString = {
   {ProfilerEvent::kCaptureRunGraph, "CaptureRunGraph"},
   {ProfilerEvent::kCaptureProcess, "CaptureProcess"},
   {ProfilerEvent::kCaptureCompile, "CaptureCompile"},
-  {ProfilerEvent::kCaptureGuard, "CaptureGuard"}};
+  {ProfilerEvent::kCaptureGuard, "CaptureGuard"},
+  // AclNN
+  {ProfilerEvent::kAclnnHitCacheStage1, "AclnnHitCacheStage1"},
+  {ProfilerEvent::kAclnnHitCacheStage2, "AclnnHitCacheStage2"},
+  {ProfilerEvent::kAclnnMissCacheStage1, "AclnnMissCacheStage1"},
+  {ProfilerEvent::kAclnnMissCacheStage2, "AclnnMissCacheStage2"},
+  {ProfilerEvent::kAclnnUpdateAddress, "AclnnUpdateAddress"},
+  {ProfilerEvent::kAclnnRunOp, "AclnnRunOp"},
+  // Run Grad fun events
+  {ProfilerEvent::kRunExpanderFunc, "RunExpanderFunc"},
+  {ProfilerEvent::kEmitOp, "EmitOp"},
+  {ProfilerEvent::kReleaseResource, "ReleaseResource"},
+  {ProfilerEvent::kExecute, "Execute"},
+  {ProfilerEvent::kNativeFunc, "NativeFunc"},
+};
 
 #define PROFILER_START(start_time)                                          \
   do {                                                                      \
@@ -212,14 +239,14 @@ static const std::map<ProfilerEvent, std::string> kProfilerEventString = {
   } while (0);
 
 // Match PROFILER_START to use.
-#define PROFILER_END(start_time, module, event, op_name, is_inner_event)                                           \
-  do {                                                                                                             \
-    if (runtime::ProfilerAnalyzer::GetInstance().profiler_enable()) {                                              \
-      auto end_time = runtime::ProfilerAnalyzer::GetInstance().GetTimeStamp();                                     \
-      auto brief_name = runtime::ProfilerAnalyzer::GetInstance().GetBriefName(op_name);                            \
-      runtime::ProfilerAnalyzer::GetInstance().RecordData(                                                         \
-        std::make_shared<runtime::ProfilerData>(module, event, brief_name, is_inner_event, start_time, end_time)); \
-    }                                                                                                              \
+#define PROFILER_END(start_time, module, event, op_name, is_inner_event)                           \
+  do {                                                                                             \
+    if (runtime::ProfilerAnalyzer::GetInstance().profiler_enable()) {                              \
+      auto end_time = runtime::ProfilerAnalyzer::GetInstance().GetTimeStamp();                     \
+      auto brief_name = runtime::ProfilerAnalyzer::GetInstance().GetBriefName(op_name);            \
+      runtime::ProfilerAnalyzer::GetInstance().RecordData(std::make_shared<runtime::ProfilerData>( \
+        module, event, op_name, brief_name, is_inner_event, start_time, end_time));                \
+    }                                                                                              \
   } while (0);
 
 // Match PROFILER_START to use.
@@ -240,10 +267,11 @@ class COMMON_EXPORT ProfilerRecorder {
   ~ProfilerRecorder();
 
   struct Data {
-    Data(ProfilerModule module, ProfilerEvent event, std::string op_name, std::string py_stack, uint64_t start_time,
-         uint64_t flow_id, bool is_inner_event)
+    Data(ProfilerModule module, ProfilerEvent event, std::string op_full_name, std::string op_name,
+         std::string py_stack, uint64_t start_time, uint64_t flow_id, bool is_inner_event)
         : module_(module),
           event_(event),
+          op_full_name_(std::move(op_full_name)),
           op_name_(std::move(op_name)),
           py_stack_(std::move(py_stack)),
           start_time_(start_time),
@@ -251,6 +279,7 @@ class COMMON_EXPORT ProfilerRecorder {
           is_inner_event_(is_inner_event) {}
     ProfilerModule module_;
     ProfilerEvent event_;
+    std::string op_full_name_;
     std::string op_name_;
     std::string py_stack_;
     uint64_t start_time_;
@@ -298,12 +327,32 @@ struct StepInfo {
 using StepInfoPtr = std::shared_ptr<StepInfo>;
 
 struct ProfilerData {
-  ProfilerData(ProfilerModule module, ProfilerEvent event, const std::string &op_name, bool is_inner_event,
-               uint64_t start_time, uint64_t end_time, uint64_t flow_id = UINT64_MAX, std::string py_stack = "")
+  ProfilerData(const std::string &module, const std::string &event, const std::string &op_name, uint64_t start_time,
+               uint64_t end_time, int8_t level, const std::map<std::string, std::string> &custom_info = {})
+      : is_graph_data_(true),
+        module_graph_(module),
+        event_graph_(event),
+        op_name_(op_name),
+        start_time_(start_time),
+        end_time_(end_time),
+        level_(level),
+        custom_info_(custom_info),
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID) && !defined(__APPLE__)
+        tid_(LongToUlong(syscall(SYS_gettid))),
+#else
+        tid_(0),
+#endif
+        pid_(getpid()) {
+  }
+
+  ProfilerData(ProfilerModule module, ProfilerEvent event, const std::string &op_full_name, const std::string &op_name,
+               bool is_inner_event, uint64_t start_time, uint64_t end_time, uint64_t flow_id = UINT64_MAX,
+               std::string py_stack = "")
       : is_stage_(false),
         stage_(ProfilerStage::kDefault),
         module_(module),
         event_(event),
+        op_full_name_(op_full_name),
         op_name_(op_name),
         is_inner_event_(is_inner_event),
         start_time_(start_time),
@@ -324,6 +373,7 @@ struct ProfilerData {
         stage_(stage),
         module_(ProfilerModule::kDefault),
         event_(ProfilerEvent::kDefault),
+        op_full_name_(""),
         op_name_(""),
         is_inner_event_(false),
         start_time_(start_time),
@@ -342,6 +392,7 @@ struct ProfilerData {
         stage_(other.stage_),
         module_(other.module_),
         event_(other.event_),
+        op_full_name_(other.op_full_name_),
         op_name_(other.op_name_),
         is_inner_event_(other.is_inner_event_),
         start_time_(other.start_time_),
@@ -360,6 +411,7 @@ struct ProfilerData {
     stage_ = other.stage_;
     module_ = other.module_;
     event_ = other.event_;
+    op_full_name_ = other.op_full_name_;
     op_name_ = other.op_name_;
     is_inner_event_ = other.is_inner_event_;
     start_time_ = other.start_time_;
@@ -371,15 +423,21 @@ struct ProfilerData {
     return *this;
   }
 
+  bool is_graph_data_{false};
   bool is_stage_{false};
   ProfilerStage stage_{ProfilerStage::kDefault};
   ProfilerModule module_{ProfilerModule::kDefault};
   ProfilerEvent event_{ProfilerEvent::kDefault};
+  std::string module_graph_{};
+  std::string event_graph_{};
+  std::string op_full_name_{};
   std::string op_name_{};
   bool is_inner_event_{false};
   uint64_t start_time_{0L};
   uint64_t end_time_{0L};
   uint64_t dur_time_{0L};
+  int8_t level_{-1};
+  std::map<std::string, std::string> custom_info_{};
   uint64_t tid_{};
   int32_t pid_{0};
   uint64_t flow_id_{UINT64_MAX};

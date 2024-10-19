@@ -18,7 +18,7 @@
 #include "plugin/device/ascend/hal/device/ascend_data_queue.h"
 #include "include/backend/data_queue/data_queue_mgr.h"
 #include "transform/acl_ir/acl_helper.h"
-#include "ops/structure_op_name.h"
+#include "mindspore/ops/op_def/structure_op_name.h"
 #include "pybind_api/gil_scoped_long_running.h"
 
 namespace mindspore {
@@ -43,6 +43,7 @@ int GetNextAclKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const
     auto wingman_queue = device::GetTdtWingManQueue(primitive_);
     std::vector<device::DataQueueItem> data;
     RetryPeakItemFromDataQueue(nullptr, wingman_queue, &data);
+    MS_EXCEPTION_IF_NULL(wingman_queue);
     (void)wingman_queue->Pop();
     MS_EXCEPTION_IF_CHECK_FAIL(outputs.size() == data.size(), "Size of output is not equal to size of data");
 

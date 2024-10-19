@@ -20,10 +20,10 @@
 #include <algorithm>
 #include <vector>
 #include <unordered_set>
-#include "mindspore/core/ops/op_utils.h"
+#include "utils/core_op_utils.h"
 #include "include/backend/anf_runtime_algorithm.h"
-#include "ops/nn_op_name.h"
-#include "ops/conv_pool_op_name.h"
+#include "mindspore/ops/op_def/nn_op_name.h"
+#include "mindspore/ops/op_def/conv_pool_op_name.h"
 #include "runtime/pynative/op_executor.h"
 #include "runtime/pynative/op_runtime_info.h"
 #include "runtime/device/device_address_utils.h"
@@ -70,15 +70,17 @@ void CreateDeviceAddressWithoutWorkspace(const KernelGraphPtr &graph, const Devi
   DeviceAddressUtils::UpdateDeviceAddressForRefNode(graph);
 }
 
-void SetIgnoreSyncHostToDeviceList(const SimpleGraphPtr &simple_graph) {
+void SetIgnoreSyncHostToDeviceList(const SimpleGraphPtr &simple_graph, const DeviceContext *device_context) {
   const auto &single_ops = simple_graph->single_ops_;
   for (const auto &single_op : single_ops) {
     const auto &kernel = single_op->kernel_;
     const auto &edges = single_op->inputs_;
 
-    auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
-    MS_EXCEPTION_IF_NULL(kernel_mod);
-    std::vector<size_t> ignore_input_index_list = kernel_mod->GetLaunchIgnoredInputAddressIdx();
+    MS_EXCEPTION_IF_NULL(device_context);
+    auto kernel_executor = device_context->GetKernelExecutor(false);
+    MS_EXCEPTION_IF_NULL(kernel_executor);
+    std::vector<size_t> ignore_input_index_list = kernel_executor->GetLaunchIgnoredInputAddressIdx(kernel);
+
     for (size_t index : ignore_input_index_list) {
       // Some input may be converted to attribute or input size is wrong.
       // This behavior is incorrect, but it does exist in the current kernel
@@ -257,7 +259,7 @@ void OpCompiler::KernelBuild(const OpCompilerInfoPtr &op_compiler_info, const De
   runtime::OpRuntimeInfo::CacheGraphOpRuntimeInfo(graph);
 
   // After kernel generated.
-  SetIgnoreSyncHostToDeviceList(op_compiler_info->simple_graph_);
+  SetIgnoreSyncHostToDeviceList(op_compiler_info->simple_graph_, device_context);
 }
 
 #ifdef ENABLE_D
@@ -316,7 +318,7 @@ std::string GetGraphInfoForAscendSpecial(const pynative::BaseOpRunInfo &op_info,
 #endif
 
 inline std::set<int64_t> GetDependList(const pynative::BaseOpRunInfo &op_info, const PrimitivePtr &op_prim) {
-  auto depend_list = mindspore::ops::GetInputDependValueList(op_prim);
+  auto depend_list = ops::GetInputDependValueList(op_prim);
   if (!op_info.dyn_input_sizes.empty()) {
     auto list_tmp = depend_list;
     depend_list.clear();

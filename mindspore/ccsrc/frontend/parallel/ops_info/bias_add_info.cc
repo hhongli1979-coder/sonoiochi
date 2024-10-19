@@ -101,7 +101,7 @@ std::vector<StrategyPtr> BiasAddInfo::GenerateOpStrategies(int64_t stage_id) {
   Shapes tmp_splittable_inputs = {splittable_inputs[0], splittable_inputs[0]};
   if (GenerateStrategiesForIndependentInputs(stage_id, tmp_inputs_shape, tmp_splittable_inputs, &sp_vector) !=
       SUCCESS) {
-    MS_LOG(EXCEPTION) << name_ << " : Generate strategies failed.";
+    MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << " : Generate strategies failed.";
   }
   MS_LOG(INFO) << name_ << " : Generate strategies success.";
 
@@ -143,16 +143,10 @@ Status BiasAddInfo::CheckInputLayout() {
 
 Status BiasAddInfo::InferOutputTensorInfo() {
   auto in_layout0 = inputs_tensor_info_[kIndex0].tensor_layout();
-  // output layout should be the same as input layout 0
-  if (in_layout0.tensor_shape_before().array() != outputs_shape_[kIndex0]) {
-    MS_LOG(ERROR) << "The infer output shape " << in_layout0.tensor_shape_before().array()
-                  << " dose not match the output shape " << outputs_shape_[kIndex0];
-    return FAILED;
-  }
 
   TensorLayout output_tensor_layout;
   output_tensor_layout.InitFromExtendVector(in_layout0.device_arrangement_origin().array(),
-                                            in_layout0.tensor_map_before(), in_layout0.tensor_shape_before().array());
+                                            in_layout0.tensor_map_before(), outputs_shape_[0]);
 
   TensorInfo output_tensor_info(output_tensor_layout);
   outputs_tensor_info_.push_back(output_tensor_info);

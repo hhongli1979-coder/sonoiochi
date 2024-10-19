@@ -22,12 +22,12 @@
 #include <string>
 #include <set>
 #include <map>
+#include <utility>
 #include "runtime/hardware/device_context.h"
 #include "runtime/device/memory_manager.h"
 #include "runtime/device/kernel_runtime.h"
 #include "plugin/device/ascend/hal/device/ascend_device_address.h"
 #include "plugin/device/ascend/hal/hardware/ge_graph_executor.h"
-#include "plugin/device/ascend/mindio/mindio_adapter.h"
 
 namespace mindspore {
 namespace device {
@@ -48,22 +48,26 @@ class GeKernelExecutor : public KernelExecutor {
   void CreateKernel(const std::vector<CNodePtr> &nodes) const override;
 
   // Generate 'KernelMod' by operator name.
-  // Note: Only support generage aclnn kernel mod current.
+  // Note: Only support generate aclnn kernel mod current.
   kernel::KernelModPtr CreateKernelMod(const std::string &op_name) const override;
 
   // Adjust kernel graph before run graph, used in Graph Mode.
   void PreprocessBeforeRun(const FuncGraphPtr &graph) const override;
 
+  // Create event for graph from cache.
+  void CreateEventForCache(const KernelGraphPtr &kernel_graph) const override;
+
   // Launch a kernel via 'KernelMod' of the kernel.
   bool LaunchKernel(const CNodePtr &kernel, const std::vector<KernelTensor *> &inputs,
                     const std::vector<KernelTensor *> &workspace, const std::vector<KernelTensor *> &outputs,
                     KernelMod *kernel_mod, void *stream) const override;
-  bool LaunchCallback(CallbackFunc callback_func, size_t stream_id) const;
+  bool LaunchCallback(CallbackFunc callback_func, size_t stream_id, bool is_block = false) const;
 
   // Unify the MindIR, the default behavior uses the common unified MindIR.
   void UnifyMindIR(const KernelGraphPtr &graph) const override;
   void AddMindIRPass(const KernelGraphPtr &graph) const override;
   void OptimizeExecutionOrder(const FuncGraphPtr &graph) const;
+  void AllocGraphFixedMemory() const override;
 
   // Get rank id for distributed training.
   uint32_t GetRankID() const override { return 0; }
@@ -71,9 +75,15 @@ class GeKernelExecutor : public KernelExecutor {
   bool ExecuteKernelTask(const runtime::KernelTaskType &task_type, const device::DeviceAddressPtrList &input_addr_list,
                          const device::DeviceAddressPtrList &output_addr_list, const size_t &stream_id) const override;
 
+  std::vector<size_t> GetLaunchIgnoredInputAddressIdx(const AnfNodePtr &node) const {
+    MS_EXCEPTION_IF_NULL(node);
+    return AnfAlgo::GetLaunchIgnoredInputAddressIdx(node);
+  }
+
  private:
   static void DoSomas(const FuncGraphPtr &graph);
-  static void DoStreamAssign(const KernelGraphPtr &kernel_graph);
+  static void DoStreamAssign(const KernelGraphPtr &kernel_graph,
+                             const std::vector<std::pair<CNodePtr, CNodePtr>> &sched_events);
   // launch
   bool MemoryCopyAsync(const CNodePtr &node, const vector<KernelTensor *> &inputs,
                        const vector<KernelTensor *> &outputs) const;

@@ -21,12 +21,12 @@
 #include <vector>
 #include <map>
 #include <set>
-#include "ops/nn_op_name.h"
-#include "ops/structure_ops.h"
+#include "mindspore/ops/op_def/nn_op_name.h"
+#include "mindspore/ops/op_def/structure_ops.h"
 #include "ops/op_def.h"
-#include "ops/math_ops.h"
-#include "ops/array_ops.h"
-#include "mindspore/core/utils/anf_utils.h"
+#include "mindspore/ops/op_def/math_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "utils/anf_utils.h"
 #include "frontend/parallel/auto_parallel/costmodel.h"
 #include "frontend/parallel/graph_util/generate_graph.h"
 #include "frontend/operator/ops_front_infer_function.h"

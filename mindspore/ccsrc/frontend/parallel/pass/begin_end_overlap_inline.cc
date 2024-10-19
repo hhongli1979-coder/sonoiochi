@@ -17,7 +17,7 @@
 #include "frontend/parallel/pass/begin_end_overlap_inline.h"
 #include <memory>
 #include <list>
-#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "frontend/parallel/step_parallel_utils.h"
 #include "abstract/abstract_function.h"
@@ -30,7 +30,7 @@ bool IsLazyInlineBackward(const FuncGraphPtr &bg) {
   for (auto &entry : bg->func_graph_cnodes_index()) {
     auto cnode = entry.first->first->cast<CNodePtr>();
     auto index = entry.first->second;
-    if (index == 1 && IsPrimitive(cnode->inputs().at(0), prim::kPrimPartial)) {
+    if (index == 1 && IsPrimitive(cnode->inputs().at(kIndex0), prim::kPrimPartial)) {
       // To find real calling.
       auto fg = cnode->func_graph();
       MS_EXCEPTION_IF_NULL(fg);
@@ -45,8 +45,8 @@ bool IsLazyInlineBackward(const FuncGraphPtr &bg) {
 }
 
 FuncGraphPtr GetAbstractFunc(const CNodePtr &node) {
-  if (node->input(0)->isa<CNode>() && node->input(0)->abstract() != nullptr) {
-    auto abs = node->input(0)->abstract();
+  if (node->input(kIndex0)->isa<CNode>() && node->input(kIndex0)->abstract() != nullptr) {
+    auto abs = node->input(kIndex0)->abstract();
     if (abs->isa<abstract::FuncGraphAbstractClosure>()) {
       const auto &abstract_func_graph = abs->cast<abstract::FuncGraphAbstractClosurePtr>();
       return abstract_func_graph->func_graph();
@@ -63,13 +63,13 @@ FuncGraphPtr GetAbstractFunc(const CNodePtr &node) {
 }
 
 void InlineExpandFuncGraph(const CNodePtr &expanding_node, const FuncGraphPtr &expanded_graph) {
+  MS_EXCEPTION_IF_NULL(expanding_node);
   auto main_graph = expanding_node->func_graph();
   auto mng = main_graph->manager();
   if (mng == nullptr) {
     mng = Manage(main_graph, true);
     main_graph->set_manager(mng);
   }
-  MS_EXCEPTION_IF_NULL(expanding_node);
   AnfNodePtrList inp(expanding_node->inputs().begin() + 1, expanding_node->inputs().end());
   // expand bg node from partial
   auto out = InlineClone(expanded_graph, main_graph, inp, expanding_node);
@@ -79,13 +79,13 @@ void InlineExpandFuncGraph(const CNodePtr &expanding_node, const FuncGraphPtr &e
 // expand bg node from partial
 void InlineExpandPartialFuncGraph(const CNodePtr &expanding_node, const FuncGraphPtr &expanded_graph,
                                   const AnfNodePtrList &partial_params) {
+  MS_EXCEPTION_IF_NULL(expanding_node);
   auto main_graph = expanding_node->func_graph();
   auto mng = main_graph->manager();
   if (mng == nullptr) {
     mng = Manage(main_graph, true);
     main_graph->set_manager(mng);
   }
-  MS_EXCEPTION_IF_NULL(expanding_node);
   AnfNodePtrList inp(expanding_node->inputs().begin() + 1, expanding_node->inputs().end());
   (void)inp.insert(inp.begin(), partial_params.begin(), partial_params.end());
   auto out = InlineClone(expanded_graph, main_graph, inp, expanding_node);
@@ -97,8 +97,8 @@ bool SkipBeginEndOverlapInline(const FuncGraphPtr &graph, FuncGraphPtr *fg, Func
   std::list<CNodePtr> graph_orders = graph->GetOrderedCnodes();
   for (auto &node : graph_orders) {
     MS_EXCEPTION_IF_NULL(node);
-    if (IsValueNode<FuncGraph>(node->input(0))) {
-      FuncGraphPtr sub_graph = node->input(0)->cast<ValueNodePtr>()->value()->cast<FuncGraphPtr>();
+    if (IsValueNode<FuncGraph>(node->input(kIndex0))) {
+      FuncGraphPtr sub_graph = node->input(kIndex0)->cast<ValueNodePtr>()->value()->cast<FuncGraphPtr>();
       MS_EXCEPTION_IF_NULL(sub_graph);
       if (sub_graph->has_attr(FUNC_GRAPH_FLAG_NO_INLINE)) {
         (void)fg_call->emplace_back(node);
@@ -140,7 +140,7 @@ void BeginEndOverlapInlineOpt(const FuncGraphPtr &graph) {
   for (auto &entry : bg->func_graph_cnodes_index()) {
     auto cnode = entry.first->first->cast<CNodePtr>();
     auto index = entry.first->second;
-    if (index == 1 && IsPrimitive(cnode->inputs().at(0), prim::kPrimPartial)) {
+    if (index == 1 && IsPrimitive(cnode->inputs().at(kIndex0), prim::kPrimPartial)) {
       // The partial node is in the root graph after last micro forward inline
       if (graph == cnode->func_graph()) {
         last_micro_bg_partial_call = cnode;
@@ -158,7 +158,7 @@ void BeginEndOverlapInlineOpt(const FuncGraphPtr &graph) {
   for (auto &entry : bg->func_graph_cnodes_index()) {
     auto cnode = entry.first->first->cast<CNodePtr>();
     auto index = entry.first->second;
-    if (index == 1 && IsPrimitive(cnode->inputs().at(0), prim::kPrimPartial)) {
+    if (index == 1 && IsPrimitive(cnode->inputs().at(kIndex0), prim::kPrimPartial)) {
       // The partial node is in the root graph after first micro forward inline.
       MS_EXCEPTION_IF_NULL(fg);
       if (graph == cnode->func_graph() && cnode != last_micro_bg_partial_call) {

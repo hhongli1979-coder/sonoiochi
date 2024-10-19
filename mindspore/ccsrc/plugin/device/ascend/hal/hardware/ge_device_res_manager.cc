@@ -21,26 +21,31 @@
 #endif
 #include "plugin/device/ascend/hal/hardware/ge_utils.h"
 #include <utility>
+#include <unordered_set>
+
 #include "plugin/device/cpu/hal/device/cpu_memory_manager.h"
 #include "plugin/device/ascend/hal/device/ascend_memory_manager.h"
+#include "plugin/device/ascend/hal/device/ascend_vmm_adapter.h"
 #include "plugin/device/ascend/hal/device/ascend_device_address.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "plugin/device/ascend/hal/device/ascend_device_synchronizer.h"
 #include "plugin/device/ascend/hal/device/ascend_event.h"
 #include "plugin/device/ascend/hal/device/ascend_pin_mem_pool.h"
 #include "plugin/device/cpu/hal/device/cpu_device_synchronizer.h"
+#include "mindspore/ops/kernel/ascend/pyboost/customize/stress_detect.h"
 #include "include/transform/graph_ir/utils.h"
-#include "graph/types.h"
 #include "transform/symbol/acl_rt_symbol.h"
 #include "transform/symbol/symbol_utils.h"
 #include "transform/acl_ir/op_api_util.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
+#include "utils/file_utils.h"
 #include "graph/def_types.h"
 #include "runtime/device/move_to.h"
 
 namespace mindspore {
 namespace device {
 namespace ascend {
+
 std::string GetCurrentDir() {
 #ifndef _WIN32
   Dl_info dl_info;
@@ -58,6 +63,10 @@ std::string GetCurrentDir() {
 ::ge::MemBlock *GeAllocator::Malloc(size_t size) {
   auto addr = res_manager_->AllocateMemory(size);
   MS_LOG(DEBUG) << "GE Allocator malloc addr: " << addr << " size: " << size;
+  if (addr == nullptr) {
+    MS_LOG(ERROR) << "GE Allocator malloc addr failed.";
+    return nullptr;
+  }
   auto mem_block = new ::ge::MemBlock(*this, addr, size);
   return mem_block;
 }
@@ -108,6 +117,8 @@ void GeDeviceResManager::Destroy() {
   }
 }
 
+bool GeDeviceResManager::IsEnableVmm() const { return AscendVmmAdapter::GetInstance().IsEnabled(); }
+
 bool GeDeviceResManager::AllocateMemory(DeviceAddress *const &address, uint32_t stream_id) const {
   MS_EXCEPTION_IF_NULL(address);
   MS_EXCEPTION_IF_NULL(mem_manager_);
@@ -131,6 +142,30 @@ bool GeDeviceResManager::AllocateMemory(DeviceAddress *const &address, uint32_t 
     stream_id = address->stream_id();
   }
 
+  const auto kernel_tensor = address->kernel_tensor();
+  const auto &hete_info = kernel_tensor == nullptr ? nullptr : kernel_tensor->heterogeneous_info();
+  if (swap_manager_ != nullptr && hete_info != nullptr) {
+    if (hete_info->need_alloc_hete_res_ == kernel::NeedAllocateHeteRes::NeedHostMem) {
+      if (hete_info->host_ptr_ != nullptr) {
+        MS_LOG(ERROR) << "Memory leak detected!";
+        return false;
+      }
+      auto host_ptr = swap_manager_->AllocHostMemory(address->GetSize());
+      hete_info->host_ptr_ = host_ptr;
+      address->set_from_mem_pool(true);
+      return true;
+    }
+    if (hete_info->need_alloc_hete_res_ == kernel::NeedAllocateHeteRes::NeedDiskFile) {
+      if (!hete_info->file_name_.empty()) {
+        MS_LOG(ERROR) << "Memory leak detected!";
+        return false;
+      }
+      auto file_name = swap_manager_->GetSwapFileName(device_context_->device_context_key_.device_id_);
+      swap_manager_->CreateFile(file_name, address->GetSize());
+      hete_info->file_name_ = file_name;
+      return true;
+    }
+  }
   if (swap_manager_ != nullptr) {
     device_ptr = swap_manager_->AllocDeviceMemory(address->GetSize(), stream_id);
   } else {
@@ -158,9 +193,37 @@ void *GeDeviceResManager::AllocateMemory(size_t size, uint32_t stream_id) const 
   return mem_manager_->MallocMemFromMemPool(size, false, false, stream_id);
 }
 
+void *GeDeviceResManager::AllocateStaticMemory(size_t size, uint32_t stream_id) const {
+  MS_EXCEPTION_IF_NULL(runtime_instance_);
+  runtime_instance_->SetContext();
+  if (swap_manager_ != nullptr) {
+    return swap_manager_->AllocDeviceMemory(size, stream_id);
+  }
+  return mem_manager_->MallocMemFromMemPool(size, true, false, stream_id);
+}
+
 size_t GeDeviceResManager::GetMaxUsedMemorySize() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   return mem_manager_->GetMaxUsedMemorySize();
+}
+
+void GeDeviceResManager::FreeMemory(DeviceAddress *const &address) const {
+  MS_EXCEPTION_IF_NULL(address);
+  const auto &hete_info =
+    address->kernel_tensor() == nullptr ? nullptr : address->kernel_tensor()->heterogeneous_info();
+  if (hete_info != nullptr && swap_manager_ != nullptr) {
+    if (hete_info->host_ptr_ != nullptr) {
+      swap_manager_->FreeHostMemory(hete_info->host_ptr_);
+      hete_info->host_ptr_ = nullptr;
+    }
+    if (!hete_info->file_name_.empty()) {
+      swap_manager_->DeleteFile(hete_info->file_name_);
+      hete_info->file_name_ = "";
+    }
+  }
+  if (address->GetPtr() != nullptr) {
+    DeviceResManager::FreeMemory(address);
+  }
 }
 
 void GeDeviceResManager::FreeMemory(void *ptr) const {
@@ -229,14 +292,18 @@ GeDeviceResManager::GetPersistentMemBlocksInfoStatistics() const {
   return mem_manager_->GetPersistentMemBlocksInfoStatistics();
 }
 
-void GeDeviceResManager::ResetMaxMemoryReserved() const {
+void GeDeviceResManager::ResetMaxMemoryReserved() {
   MS_EXCEPTION_IF_NULL(mem_manager_);
-  mem_manager_->ResetMaxMemoryReserved();
+  auto memory_pool = mem_manager_->memory_pool();
+  MS_EXCEPTION_IF_NULL(memory_pool);
+  memory_pool->ResetMaxMemReserved();
 }
 
-void GeDeviceResManager::ResetMaxMemoryAllocated() const {
+void GeDeviceResManager::ResetMaxMemoryAllocated() {
   MS_EXCEPTION_IF_NULL(mem_manager_);
-  mem_manager_->ResetMaxMemoryAllocated();
+  auto memory_pool = mem_manager_->memory_pool();
+  MS_EXCEPTION_IF_NULL(memory_pool);
+  memory_pool->ResetMaxMemAllocated();
 }
 
 void GeDeviceResManager::SwapIn(const void *host_ptr, void *device_ptr, size_t mem_size, void *stream) {
@@ -353,7 +420,8 @@ bool GeDeviceResManager::LoadCollectiveCommLib() {
     return true;
   }
   // Ascend backend supports HCCL and LCCL collective communication libraries.
-  if (!common::GetEnv("MS_ENABLE_LCCL").empty()) {
+  bool enable_lccl = EnableLccl();
+  if (enable_lccl) {
     std::string lowlatency_comm_lib_name = GetCurrentDir() + "/ascend/liblowlatency_collective.so";
     auto loader = std::make_shared<CollectiveCommLibLoader>(lowlatency_comm_lib_name);
     MS_EXCEPTION_IF_NULL(loader);
@@ -367,7 +435,7 @@ bool GeDeviceResManager::LoadCollectiveCommLib() {
     auto instance_func = DlsymFuncObj(communication_lib_instance, collective_comm_lib_handle);
     collective_comm_lib_ = instance_func();
     MS_EXCEPTION_IF_NULL(collective_comm_lib_);
-    MS_LOG(WARNING) << "Loading LCCL because env MS_ENABLE_LCCL is set to 1. Pay attention that LCCL only supports "
+    MS_LOG(WARNING) << "Loading LCCL because env MS_ENABLE_LCCL is set to on. Pay attention that LCCL only supports "
                        "single-node-multi-card mode in KernelByKernel for now.";
   } else {
     collective_comm_lib_ = &AscendCollectiveCommLib::GetInstance();
@@ -497,6 +565,123 @@ size_t GeDeviceResManager::DefaultStream() const {
     return SIZE_MAX;
   }
   return AscendStreamMng::GetInstance().default_stream_id();
+}
+
+std::pair<vector<size_t>, vector<size_t>> GeDeviceResManager::AllocDeviceMemoryForTensorList(
+  const std::vector<tensor::TensorPtr> &tensor_list, bool enable_mem_align) {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  std::unordered_set<tensor::TensorPtr> unique_list;
+  vector<size_t> before_padding_sizes;
+  for (size_t i = 0; i < tensor_list.size(); ++i) {
+    const auto &tensor = tensor_list[i];
+    if (!unique_list.insert(tensor).second) {
+      MS_LOG(EXCEPTION) << "Tensor input should be unique. Tensor[" << i << "], " << tensor->ToString();
+    }
+    auto real_size = tensor->Size();
+    if (tensor->device_address() != nullptr) {
+      const auto &device_address = std::dynamic_pointer_cast<DeviceAddress>(tensor->device_address());
+      real_size = device_address->GetSize();
+    }
+    before_padding_sizes.emplace_back(real_size);
+  }
+  std::vector<size_t> after_padding_sizes;
+  for (auto &size : before_padding_sizes) {
+    auto align_size = device::MemoryManager::GetCommonAlignSize(size);
+    after_padding_sizes.emplace_back(align_size);
+  }
+  auto stream_id = DefaultStream();
+  auto device_ptr_list = AllocateContinuousMemory(before_padding_sizes, stream_id);
+  for (size_t i = 0; i < after_padding_sizes.size(); ++i) {
+    auto acl_ret = CALL_ASCEND_API(aclrtMemset, device_ptr_list[i], after_padding_sizes[i], 0, after_padding_sizes[i]);
+    if (acl_ret != ACL_RT_SUCCESS) {
+      MS_LOG(EXCEPTION) << "Clear overflow memory failed, aclrtMemset size = " << after_padding_sizes[i]
+                        << ", ret = " << acl_ret;
+    }
+    MS_LOG(DEBUG) << "Clear ptr:" << device_ptr_list[i] << ", size:" << after_padding_sizes[i];
+  }
+
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+
+  // create device for all tensor in tensor list
+  for (size_t i = 0; i < tensor_list.size(); ++i) {
+    const auto &tensor = tensor_list[i];
+    const auto &ptr = device_ptr_list[i];
+    auto device_address = CreateDeviceAddress(ptr, before_padding_sizes[i], tensor->shape(), Format::ND,
+                                              tensor->data_type(), device_name, device_id, stream_id);
+    MS_LOG(DEBUG) << "Create DeviceAddress, ptr:" << ptr << ", size:" << before_padding_sizes[i]
+                  << ", shape:" << tensor->shape() << ", data_type:" << TypeIdToString(tensor->data_type());
+    MS_EXCEPTION_IF_NULL(device_address);
+    if (tensor->device_address() == nullptr) {
+      device_address->SyncHostToDevice(before_padding_sizes[i], tensor->data_c());
+    } else {
+      device_address->SyncDeviceToDevice(tensor->device_address().get());
+    }
+    tensor->set_device_address(device_address);
+  }
+  return std::make_pair(before_padding_sizes, after_padding_sizes);
+}
+
+TensorPtr GeDeviceResManager::GetSliceByTensorListIndexHandle(const std::vector<tensor::TensorPtr> &tensor_list,
+                                                              const std::vector<size_t> &before_padding_size,
+                                                              const std::vector<size_t> &after_padding_size,
+                                                              size_t start, size_t end) {
+  if (start >= tensor_list.size() || end > tensor_list.size()) {
+    MS_EXCEPTION(ValueError) << "start:" << start << ", end:" << end << ", but tensor_list size:" << tensor_list.size();
+  }
+  size_t size = std::accumulate(after_padding_size.begin() + start, after_padding_size.begin() + end - 1,
+                                before_padding_size[end - 1]);
+  ShapeVector shape = {int64_t(size / UnitSizeInBytes(tensor_list[start]->data_type()))};
+  auto tensor = std::make_shared<Tensor>(tensor_list[start]->data_type(), shape);
+  MS_EXCEPTION_IF_NULL(tensor_list[start]->device_address());
+  auto ptr = tensor_list[start]->device_address()->GetMutablePtr();
+
+  auto stream_id = DefaultStream();
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+
+  auto device_address =
+    CreateDeviceAddress(ptr, size, shape, Format::ND, tensor->data_type(), device_name, device_id, stream_id);
+  tensor->set_device_address(device_address);
+  return tensor;
+}
+
+TensorPtr GeDeviceResManager::GetSliceByPaddingShapeHandle(const tensor::TensorPtr &first_tensor, size_t start,
+                                                           size_t end) {
+  auto type_id = first_tensor->data_type();
+  auto type_size = UnitSizeInBytes(type_id);
+  size_t tensor_size = (end - start) * type_size;
+  ShapeVector shape = {static_cast<int64_t>(end - start)};
+  auto tensor = std::make_shared<Tensor>(type_id, shape);
+  MS_EXCEPTION_IF_NULL(first_tensor->device_address());
+  auto ptr = first_tensor->device_address()->GetMutablePtr();
+  auto offset_size = start * type_size;
+
+  auto stream_id = DefaultStream();
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+
+  auto device_address = CreateDeviceAddress(reinterpret_cast<uint8_t *>(ptr) + offset_size, tensor_size, shape,
+                                            Format::ND, type_id, device_name, device_id, stream_id);
+  MS_LOG(DEBUG) << "Create DeviceAddress, offset size to ptr0:" << offset_size << ", tensor_size:" << tensor_size
+                << ", shape:" << shape << ", data_type:" << TypeIdToString(type_id);
+  tensor->set_device_address(device_address);
+  return tensor;
+}
+
+int GeDeviceResManager::StressDetect() const {
+  if (!BindDeviceToCurrentThread(false)) {
+    MS_LOG(ERROR) << "Bind context to current thread failed";
+    return 0;
+  }
+  MS_EXCEPTION_IF_NULL(device_context_);
+  return kernel::pyboost::StressDetectKernel(device_context_);
 }
 
 // ACL_EVENT_TIME_LINE: indicates that the number of created events is not limited, and the created events can be used

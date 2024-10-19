@@ -29,7 +29,7 @@
 #include "frontend/parallel/step_parallel.h"
 #include "frontend/parallel/pipeline_transformer/pipeline_transformer.h"
 #include "frontend/parallel/graph_util/generate_graph.h"
-#include "ops/array_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
 
 namespace mindspore {
 namespace parallel {
@@ -55,6 +55,7 @@ class PipelineInterleave {
   bool IsRedundancyParameter(const AnfNodePtr &parameter, const std::vector<AnfNodePtr> &non_cloned_parameters);
   void InsertSendReceive(const AnfNodePtr &node, const AnfNodePtr &user_node, int64_t order);
   void RemoveMonadNode();
+  void BroadCastGraphStage(const FuncGraphPtr &fg);
   std::vector<AnfNodePtr> GetLoadNodeByParam(const AnfNodePtr &param) const;
   ValuePtr SetMicroBatch(const AnfNodePtr &node, int64_t micro_size, size_t batch_axis) const;
   void FreezeGradient();

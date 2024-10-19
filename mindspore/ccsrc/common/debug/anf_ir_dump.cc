@@ -20,7 +20,7 @@
 #include <fstream>
 #include <iomanip>
 #include <nlohmann/json.hpp>
-#include "mindspore/core/ops/structure_ops.h"
+#include "mindspore/ops/op_def/structure_ops.h"
 #include "utils/label.h"
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
@@ -34,7 +34,7 @@
 #include "utils/anf_utils.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/debug/anf_dump_utils.h"
-#include "mindspore/core/utils/file_utils.h"
+#include "utils/file_utils.h"
 #include "ir/meta_func_graph.h"
 #include "pipeline/jit/ps/parse/resolve.h"
 #include "frontend/operator/composite/composite.h"
@@ -99,7 +99,7 @@ inline bool Skip(const MetaFuncGraphPtr &meta_func_graph) {
          meta_func_graph->isa<prim::ListAdd>() || meta_func_graph->isa<prim::StarredGetItem>() ||
          meta_func_graph->isa<prim::StarredUnpack>() || meta_func_graph->isa<prim::StarredUnpackMerge>() ||
          meta_func_graph->isa<prim::IterConverter>() || meta_func_graph->isa<prim::HasNext>() ||
-         meta_func_graph->isa<prim::Next>();
+         meta_func_graph->isa<prim::Next>() || meta_func_graph->isa<prim::ForHalfUnrollLess>();
 }
 
 std::string GetMetaFuncGraphText(const MetaFuncGraphPtr &meta_func_graph) {
@@ -174,6 +174,8 @@ std::string GetPrimitiveText(const PrimitivePtr &prim) {
     if (func->isa<Primitive>()) {
       auto sig_prim = dyn_cast<Primitive>(func);
       oss << sig_prim->GetAttrsText();
+    } else {
+      oss << func->ToString();
     }
   }
 
@@ -1107,6 +1109,22 @@ void DumpIRInSubgraph(const std::vector<AnfNodePtr> &nodes, OrderedMap<AnfNodePt
   }
 }
 
+void GetSubgraphAttrAsString(const FuncGraphPtr &func_graph, std::ostringstream &oss) {
+  for (const auto &attr : func_graph->attrs()) {
+    oss << attr.first << ": ";
+    MS_EXCEPTION_IF_NULL(attr.second);
+    if (attr.second->isa<BoolImm>()) {
+      oss << GetValue<bool>(attr.second);
+    } else if (attr.second->isa<StringImm>()) {
+      oss << (GetValue<std::string>(attr.second));
+    }
+    oss << std::endl;
+  }
+  if (func_graph->amp_strategy() != nullptr && func_graph->amp_strategy()->IsEnable()) {
+    oss << func_graph->amp_strategy()->ToString() << std::endl;
+  }
+}
+
 void DumpSubgraph(const OrderedMap<FuncGraphPtr, std::shared_ptr<SubGraphIRInfo>> *sub_graphs,
                   const FuncGraphPtr &graph, OrderedMap<AnfNodePtr, int32_t> *para_map, std::ostringstream &oss) {
   if (sub_graphs == nullptr || graph == nullptr) {
@@ -1120,15 +1138,7 @@ void DumpSubgraph(const OrderedMap<FuncGraphPtr, std::shared_ptr<SubGraphIRInfo>
     }
     if (format_level > kBasicLevel) {
       oss << "subgraph attr:" << std::endl;
-      for (const auto &attr : sg.first->attrs()) {
-        oss << attr.first << ": ";
-        if (attr.second->isa<BoolImm>()) {
-          oss << GetValue<bool>(attr.second);
-        } else if (attr.second->isa<StringImm>()) {
-          oss << (GetValue<std::string>(attr.second));
-        }
-        oss << std::endl;
-      }
+      GetSubgraphAttrAsString(sg.first, oss);
       if (sg.first->symbol_engine() != nullptr) {
         oss << "subgraph symbol engine: " << sg.first->symbol_engine()->ToString() << " : "
             << sg.first->symbol_engine().get() << std::endl;
@@ -1657,16 +1667,7 @@ void AnfExporter::ExportOneFuncGraph(const FuncGraphPtr &func_graph, const Tagge
     oss << "indirect: " << *(func_graph->indirect()) << "\n";
   }
   oss << "subgraph attr:" << std::endl;
-  for (const auto &attr : func_graph->attrs()) {
-    oss << attr.first << ": ";
-    MS_EXCEPTION_IF_NULL(attr.second);
-    if (attr.second->isa<BoolImm>()) {
-      oss << GetValue<bool>(attr.second);
-    } else if (attr.second->isa<StringImm>()) {
-      oss << (GetValue<std::string>(attr.second));
-    }
-    oss << std::endl;
-  }
+  GetSubgraphAttrAsString(func_graph, oss);
   oss << "subgraph instance: " << func_graph->ToString() << " : " << func_graph.get() << std::endl;
   // Dump side effect info.
   auto effect_info = func_graph->GetEffectInfo();

@@ -21,8 +21,10 @@
 #include <string>
 #include <map>
 #include <unordered_map>
+#include <utility>
 #include "runtime/hardware/device_context.h"
 #include "utils/ms_context.h"
+#include "include/backend/mem_reuse/dynamic_mem_pool.h"
 #include "include/transform/graph_ir/types.h"
 #include "plugin/device/ascend/hal/hardware/ascend_collective_comm_lib.h"
 #include "plugin/device/ascend/hal/hardware/dummy_ascend_collective_comm_lib.h"
@@ -35,6 +37,8 @@
 namespace mindspore {
 namespace device {
 namespace ascend {
+std::string GetCurrentDir();
+
 class GeHostAddress : public cpu::CPUDeviceAddress {
  public:
   GeHostAddress(void *ptr, size_t size, const std::string &format, TypeId type_id, const std::string &device_name,
@@ -80,6 +84,7 @@ class GeDeviceResManager : public DeviceResManager {
               bool blocking, bool *return_self) override;
 
   bool LoadCollectiveCommLib() override;
+  bool IsEnableVmm() const override;
 
   void ResetStreamAndCtx() override;
   bool BindDeviceToCurrentThread(bool force_bind) const override;
@@ -94,7 +99,9 @@ class GeDeviceResManager : public DeviceResManager {
 
   // Relevant function to allocate and free device memory of raw ptr.
   bool AllocateMemory(DeviceAddress *const &address, uint32_t stream_id = UINT32_MAX) const override;
+  void *AllocateStaticMemory(size_t size, uint32_t stream_id = kDefaultStreamIndex) const;
   void *AllocateMemory(size_t size, uint32_t stream_id = kDefaultStreamIndex) const override;
+  void FreeMemory(DeviceAddress *const &address) const override;
   void FreeMemory(void *ptr) const override;
   void FreePartMemorys(const std::vector<void *> &free_addrs, const std::vector<void *> &keep_addrs,
                        const std::vector<size_t> &keep_addr_sizes) const override;
@@ -115,8 +122,8 @@ class GeDeviceResManager : public DeviceResManager {
     const override;
   std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
   GetPersistentMemBlocksInfoStatistics() const override;
-  void ResetMaxMemoryReserved() const override;
-  void ResetMaxMemoryAllocated() const override;
+  void ResetMaxMemoryReserved() override;
+  void ResetMaxMemoryAllocated() override;
 
   transform::GeAllocatorPtr GetAllocator() { return std::make_shared<GeAllocator>(this); }
 
@@ -135,6 +142,15 @@ class GeDeviceResManager : public DeviceResManager {
   bool SyncAllStreams() const override;
   bool SyncNotDefaultStreams() const override;
   size_t DefaultStream() const override;
+  std::pair<vector<size_t>, vector<size_t>> AllocDeviceMemoryForTensorList(
+    const std::vector<tensor::TensorPtr> &tensor_list, bool enable_mem_align) override;
+  TensorPtr GetSliceByTensorListIndexHandle(const std::vector<tensor::TensorPtr> &tensor_list,
+                                            const std::vector<size_t> &before_padding_size,
+                                            const std::vector<size_t> &after_padding_size, size_t start,
+                                            size_t end) override;
+  TensorPtr GetSliceByPaddingShapeHandle(const tensor::TensorPtr &first_tensor, size_t start, size_t end) override;
+
+  int StressDetect() const override;
 
   DeviceEventPtr CreateRuntimeEvent(bool enable_blocking, bool enable_record_wait);
   DeviceEventPtr CreateEventWithFlag(bool enable_timing, bool blocking) override;

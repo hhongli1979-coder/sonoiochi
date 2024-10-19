@@ -15,7 +15,7 @@
  */
 #include "backend/common/graph_kernel/expander/base/ir_builder.h"
 #include "backend/common/graph_kernel/expander/base/utils.h"
-#include "ops/op_utils.h"
+#include "ops_utils/op_utils.h"
 
 namespace mindspore::graphkernel::expander {
 REG_EXPANDER_FUNC("Identity").SetBody(BODYFUNC(ib) {
@@ -36,6 +36,10 @@ REG_EXPANDER_FUNC("ZerosLike").SetBody(BODYFUNC(ib) {
     MS_LOG(DEBUG) << "Skip dynamic shape case";
     return {};
   }
+  if (IsShapeEmpty(x_shape)) {
+    MS_LOG(DEBUG) << "Skip empty shape case";
+    return {};
+  }
   auto shape = ib->Value(x_shape);
   auto const_zero = ib->Tensor(0, input_x->GetDtype());
   auto result = ib->BroadcastTo(const_zero, shape);
@@ -45,7 +49,7 @@ REG_EXPANDER_FUNC("ZerosLike").SetBody(BODYFUNC(ib) {
 REG_EXPANDER_FUNC("FillV2").SetBody(BODYFUNC(ib) {
   const auto &shape = ib->input(kIndex0);
   auto shape_value_ptr = shape->GetValue();
-  if (shape_value_ptr == nullptr || !ops::IsValueKnown(shape_value_ptr)) {
+  if (shape_value_ptr == nullptr || !IsValueKnown(shape_value_ptr)) {
     MS_LOG(DEBUG) << "shape is not const value";
     return {};
   }

@@ -24,12 +24,12 @@
 #include <string>
 
 #include "frontend/optimizer/optimizer_caller.h"
-#include "mindspore/core/ops/structure_ops.h"
-#include "mindspore/core/ops/sequence_ops.h"
-#include "mindspore/core/ops/other_ops.h"
-#include "mindspore/core/ops/array_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
-#include "ir/pattern_matcher.h"
+#include "mindspore/ops/op_def/structure_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/other_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
+#include "frontend/optimizer/pattern_matcher.h"
 #include "frontend/optimizer/anf_visitor.h"
 #include "frontend/operator/ops.h"
 #include "frontend/optimizer/irpass.h"
@@ -300,8 +300,7 @@ class ResetDeferInline : public AnfVisitor {
       fg->set_flag(FUNC_GRAPH_FLAG_DEFER_INLINE, false);
       auto context = MsContext::GetInstance();
       MS_EXCEPTION_IF_NULL(context);
-      const auto cell_reuse = context->CellReuseLevel() != CellReuseLevel::kNoCellReuse;
-      if (cell_reuse) {
+      if (RecomputeBeforeInline()) {
         fg->erase_flag(FUNC_GRAPH_RECOMPUTE_K_GRAPH);
         fg->erase_flag(FUNC_GRAPH_NOT_RECOMPUTE_K_GRAPH);
         fg->erase_flag(FUNC_GRAPH_OUTPUT_NO_RECOMPUTE);
@@ -448,6 +447,7 @@ class PynativeEliminater : public OptimizerCaller {
       MS_LOG(DEBUG) << "Start FillZero Tensor";
       auto tensor = value->cast<tensor::TensorPtr>();
       auto out_t = TensorConstructUtils::CreateZerosTensor(tensor->Dtype(), tensor->shape());
+      MS_EXCEPTION_IF_NULL(out_t);
       char *data = reinterpret_cast<char *>(out_t->data_c());
       std::fill(data, data + out_t->data().nbytes(), 0);
       out = out_t;

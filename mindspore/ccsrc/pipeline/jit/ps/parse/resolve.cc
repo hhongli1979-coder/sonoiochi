@@ -23,12 +23,13 @@
 #include <algorithm>
 #include <unordered_map>
 
-#include "mindspore/core/ops/structure_ops.h"
-#include "mindspore/core/ops/sequence_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/ops/op_def/structure_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "ir/param_info.h"
 #include "ir/value.h"
 #include "ir/map_tensor.h"
+#include "ir/func_graph_cloner.h"
 #include "pipeline/jit/ps/fallback.h"
 #include "pipeline/jit/ps/parse/data_converter.h"
 #include "pipeline/jit/ps/parse/parse.h"
@@ -378,7 +379,7 @@ AnfNodePtr TransformFuncValueNode(const FuncGraphManagerPtr &manager, const Func
   return nullptr;
 }
 
-// Resolve the python obj, and if the resovled node is valuenode with graphs, add the graphs to manager.
+// Resolve the python obj, and if the resolved node is valuenode with graphs, add the graphs to manager.
 AnfNodePtr ResolveObjectAndAddToManager(const FuncGraphManagerPtr &manager, const py::object &obj,
                                         const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
@@ -386,12 +387,19 @@ AnfNodePtr ResolveObjectAndAddToManager(const FuncGraphManagerPtr &manager, cons
   AnfNodePtr resolved_node = nullptr;
   bool success = ResolveObjectToNode(node, obj, &resolved_node);
   if (!success) {
-    MS_LOG(INTERNAL_EXCEPTION) << "Parse Resolve covert failed.";
+    MS_LOG(INTERNAL_EXCEPTION) << "Parse Resolve convert failed.";
   }
   if (IsValueNode<FuncGraph>(resolved_node)) {
     auto new_fg = GetValueNode<FuncGraphPtr>(resolved_node);
     auto fg = node->func_graph();
     MS_EXCEPTION_IF_NULL(fg);
+    // If func_graph has amp strategy but its python obj does not, it may be from cache and need to be cloned.
+    if (new_fg->amp_strategy() != nullptr && new_fg->amp_strategy() != fg->amp_strategy() &&
+        !py::hasattr(obj, FUNC_GRAPH_FLAG_AMP_STRATEGY)) {
+      new_fg = BasicClone(new_fg);
+      new_fg->set_amp_strategy(fg->amp_strategy());
+      resolved_node = NewValueNode(new_fg);
+    }
     // If it's the sub func graph resolved in a reserved func graph.
     if (fg->reserved()) {
       new_fg->set_reserved(true);
@@ -600,7 +608,7 @@ AnfNodePtr ResolveSymbol(const FuncGraphManagerPtr &manager, const NameSpacePtr 
       MS_LOG(INFO) << "Top graph's parameter size: " << top_arg_size
                    << " should not be greater than resolved func_graph's parameter size: " << user_arg_size;
     } else {
-      for (int i = 0; i < top_arg_size; i++) {
+      for (int i = 0; i < top_arg_size; ++i) {
         auto param_ptr = top_params[i]->cast<ParameterPtr>();
         MS_EXCEPTION_IF_NULL(param_ptr);
         auto user_param_ptr = resolve_params[i]->cast<ParameterPtr>();
@@ -648,7 +656,9 @@ AnfNodePtr ResolveCellWithAttr(const FuncGraphManagerPtr &manager, const py::obj
       (python_adapter::CallPyModFn(mod, parse::PYTHON_PARSE_CHECK_ATTR_IS_PROPERTY, obj, attr_name)).cast<bool>();
     if (is_property) {
       auto get_attr_cnode = get_attr_node->cast<CNodePtr>();
-      AnfNodePtr node = get_attr_cnode->input(1);
+      MS_EXCEPTION_IF_NULL(get_attr_cnode);
+      constexpr size_t kInputIdx1 = 1;
+      AnfNodePtr node = get_attr_cnode->input(kInputIdx1);
       auto cur_func = get_attr_node->func_graph();
       auto call_func_node = parse::TransPropertyToFunc(cur_func, node, obj, attr_name);
       MS_LOG(DEBUG) << "call_func_node:" << call_func_node->DebugString();
@@ -890,6 +900,7 @@ bool ResolveFuncGraph(const FuncGraphPtr &func_graph, const pipeline::ResourceBa
 
   MS_EXCEPTION_IF_NULL(opt_resolve);
   (void)opt_resolve->step(func_graph, use_profile);
+  func_graph->PresetCertainSideEffect();
   return true;
 }
 

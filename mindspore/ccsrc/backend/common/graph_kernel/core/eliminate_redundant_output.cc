@@ -21,9 +21,9 @@
 #include <string>
 #include <utility>
 
-#include "mindspore/core/ops/sequence_ops.h"
-#include "mindspore/core/ops/nn_optimizer_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/nn_optimizer_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "ir/anf.h"
 #include "ir/graph_utils.h"
 #include "utils/anf_utils.h"
@@ -35,7 +35,8 @@ namespace {
 inline size_t GetIndex(const AnfNodePtr &getitem_node) {
   MS_EXCEPTION_IF_NULL(getitem_node);
   if (!IsPrimitiveCNode(getitem_node, prim::kPrimTupleGetItem)) {
-    MS_LOG(EXCEPTION) << "User of MakeTuple should be GetItem but got " << getitem_node->fullname_with_scope();
+    MS_LOG_WITH_NODE(EXCEPTION, getitem_node)
+      << "User of MakeTuple should be GetItem but got " << getitem_node->fullname_with_scope();
   }
   return LongToSize(GetValue<int64_t>(
     getitem_node->cast<CNodePtr>()->input(kInputNodeOutputIndexInTupleGetItem)->cast<ValueNodePtr>()->value()));
@@ -60,7 +61,8 @@ bool GetGraphKernelGetitemList(const FuncGraphManagerPtr &mng, const AnfNodePtr 
   MS_EXCEPTION_IF_NULL(func_graph);
   auto output = func_graph->output();
   if (!IsPrimitiveCNode(output, prim::kPrimMakeTuple)) {
-    MS_LOG(EXCEPTION) << "The output should be a MakeTuple, but got " << output->fullname_with_scope();
+    MS_LOG_WITH_NODE(EXCEPTION, output) << "The output should be a MakeTuple, but got "
+                                        << output->fullname_with_scope();
   }
   auto output_num = output->cast<CNodePtr>()->size() - 1;
   getitem_list->clear();
@@ -277,8 +279,8 @@ void EliminateHangingOutput::UpdateGetitemIndex(const AnfNodePtr &getitem, size_
   MS_EXCEPTION_IF_NULL(getitem);
   auto index = GetIndex(getitem);
   if (offset > index) {
-    MS_LOG(EXCEPTION) << "The offset is greater than the original index of GetItem: " << getitem->DebugString() << ". "
-                      << offset << " vs " << index;
+    MS_LOG_WITH_NODE(EXCEPTION, getitem) << "The offset is greater than the original index of GetItem: "
+                                         << getitem->DebugString() << ". " << offset << " vs " << index;
   }
   index -= offset;
   SetIndex(getitem, index);
@@ -324,6 +326,9 @@ AnfNodePtr EliminateHangingOutput::ReplaceMakeTuple(const AnfNodePtr &node, cons
   MS_EXCEPTION_IF_NULL(old_cnode);
   AnfNodePtrList inputs(old_cnode->inputs().begin() + 1, old_cnode->inputs().end());
   auto graph_kernel_node = CreateNewFuseCNode(node->func_graph(), func_graph, inputs);
+  if (!node->fullname_with_scope().empty()) {
+    graph_kernel_node->set_fullname_with_scope(node->fullname_with_scope());
+  }
   return graph_kernel_node;
 }
 

@@ -20,7 +20,7 @@
 #include <vector>
 #include <unordered_set>
 
-#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
 #include "kernel/oplib/opinfo.h"
 #include "kernel/oplib/oplib.h"
 #include "include/common/utils/anfalgo.h"
@@ -102,6 +102,7 @@ void AddMissingAttrs(const CNodePtr &cnode, kernel::OpImplyType imply_type,
   bool need_update = false;
   std::vector<std::string> missing_optional_attrs;
   for (const auto &attr : all_attrs) {
+    MS_EXCEPTION_IF_NULL(attr);
     auto attr_name = attr->name();
     if (missing_attrs.find(attr_name) == missing_attrs.end()) {
       continue;

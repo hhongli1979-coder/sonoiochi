@@ -25,9 +25,9 @@
 #include "include/common/utils/python_adapter.h"
 #include "include/common/utils/utils.h"
 #include "ir/cell.h"
-#include "mindspore/core/ops/framework_ops.h"
-#include "mindspore/core/ops/sequence_ops.h"
-#include "mindspore/core/ops/structure_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/structure_ops.h"
 #include "pipeline/jit/ps/debug/trace.h"
 #include "pipeline/jit/ps/fallback.h"
 #include "pipeline/jit/ps/parse/data_converter.h"
@@ -491,7 +491,7 @@ AnfNodePtr FunctionBlock::DoResolve(const AnfNodePtr &node, const std::shared_pt
   AnfNodePtr resolved_node = nullptr;
   bool success = ResolveObjectToNode(node, obj, &resolved_node);
   if (!success || resolved_node == nullptr) {
-    MS_LOG(INTERNAL_EXCEPTION) << "Parse Resolve covert failed." << node->DebugString()
+    MS_LOG(INTERNAL_EXCEPTION) << "Parse Resolve convert failed." << node->DebugString()
                                << ", ns: " << name_space->ToString() << ", sym: " << resolve_symbol->ToString();
   }
   // If the constant node is constant of vector of graph, add graph to manager.
@@ -618,7 +618,8 @@ std::set<AnfNodePtr> FunctionBlock::SearchAllArgsOfPhiNode(const std::string &va
     auto arg_node = defined_branch.front().second;
     MS_EXCEPTION_IF_NULL(arg_node);
     MS_LOG(DEBUG) << "graph " << (func_graph_ ? func_graph_->ToString() : "FG(Null)") << " phi "
-                  << (phi ? phi->ToString() : "null") << " may be replaced by node " << arg_node->DebugString();
+                  << (phi != nullptr ? phi->ToString() : "null") << " may be replaced by node "
+                  << arg_node->DebugString();
   }
 
   if (not_defined_branch.second != nullptr) {
@@ -718,7 +719,7 @@ void FunctionBlock::Jump(const FunctionBlockPtr &target_block, const std::vector
                                << trace::GetDebugInfoStr(func_graph_->get_return()->debug_info());
   }
   std::vector<AnfNodePtr> input_nodes;
-  input_nodes.emplace_back(NewValueNode(target_block->func_graph()));
+  (void)input_nodes.emplace_back(NewValueNode(target_block->func_graph()));
   (void)std::copy(args.begin(), args.end(), std::back_inserter(input_nodes));
 
   CNodePtr jump = func_graph_->NewCNodeInOrder(std::move(input_nodes));
@@ -767,13 +768,10 @@ void FunctionBlock::SetStateAssign(const AnfNodePtr &target, const AnfNodePtr &s
   AddIsolatedNode(assign_node);
 }
 
-void FunctionBlock::ConvertUnusedNodesToIsolated(const std::pair<std::string, std::pair<AnfNodePtr, bool>> var) {
-  auto &node = var.second.first;
-  bool is_used = var.second.second;
+void FunctionBlock::ConvertUnusedNodesToIsolated(const std::string &var_name, const AnfNodePtr &node, bool is_used) {
   if (node == nullptr || is_used) {
     return;
   }
-  auto &var_name = var.first;
   if (CanBeIsolatedNode(var_name, node)) {
     const int recursive_level = 2;
     MS_LOG(INFO) << "Isolated node found(NoUse), node: " << node->DebugString(recursive_level)
@@ -795,7 +793,7 @@ void FunctionBlock::FindIsolatedNodes() {
   //
   // Add isolated nodes which is unused var but not found in used set.
   for (const auto &var : assigned_vars_) {
-    ConvertUnusedNodesToIsolated(var);
+    ConvertUnusedNodesToIsolated(var.first, var.second.first, var.second.second);
   }
 }
 
@@ -806,14 +804,14 @@ void FunctionBlock::AttachIsolatedNodesBeforeReturn() {
     return;
   }
   std::vector<AnfNodePtr> states;
-  states.emplace_back(NewValueNode(prim::kPrimMakeTuple));
+  (void)states.emplace_back(NewValueNode(prim::kPrimMakeTuple));
   constexpr int recursive_level = 2;
   for (const auto &node : isolated_nodes_) {
     MS_EXCEPTION_IF_NULL(node);
     MS_LOG(DEBUG) << "Adding dependency, node: " << node->DebugString(recursive_level) << " in "
                   << func_graph_->ToString();
     if (node->func_graph() == func_graph_) {
-      states.emplace_back(node);
+      (void)states.emplace_back(node);
     } else {
       MS_LOG(INFO) << "Ignored FV dependency, node: " << node->DebugString(recursive_level) << " in "
                    << func_graph_->ToString();

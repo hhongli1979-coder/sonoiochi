@@ -75,8 +75,8 @@ void ConnectedEventHandler(int fd, uint32_t events, void *context) {
   }
 
   if (!conn->enable_ssl) {
-    MS_LOG(WARNING) << "Connection from " << conn->source << " to " << conn->destination << "is successfully created "
-                    << strerror(errno);
+    MS_LOG(WARNING) << "Connection from " << conn->source << " to " << conn->destination
+                    << " is successfully created. System errno: " << strerror(errno);
     conn->socket_operation->ConnEstablishedEventHandler(fd, events, context);
   }
   return;
@@ -364,7 +364,7 @@ bool TCPComm::Send(MessageBase *msg, size_t *const send_bytes, bool sync) {
     Connection *conn = conn_pool_->FindConnection(destination);
     if (conn == nullptr) {
       MS_LOG(WARNING) << "Can not found remote link and send fail name: " << msg->name.c_str()
-                      << ", from: " << msg->from.Url().c_str() << ", to: " << destination;
+                      << ", remote peer: " << destination;
       DropMessage(msg);
       return false;
     }

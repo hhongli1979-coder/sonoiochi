@@ -23,9 +23,9 @@
 #include "include/backend/optimizer/helper.h"
 #include "include/common/utils/anfalgo.h"
 #include "ir/graph_utils.h"
-#include "ops/array_op_name.h"
-#include "ops/framework_ops.h"
-#include "ops/sequence_ops.h"
+#include "mindspore/ops/op_def/array_op_name.h"
+#include "mindspore/ops/op_def/framework_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
 #include "ops/op_def.h"
 
 namespace mindspore {
@@ -37,10 +37,12 @@ AnfNodePtr UpdateConstInput(const FuncGraphPtr &func_graph, const CNodePtr &cnod
   MS_EXCEPTION_IF_NULL(func_graph);
   auto new_cnode = NewCNode(new_inputs, func_graph);
   MS_EXCEPTION_IF_NULL(new_cnode);
+  MS_EXCEPTION_IF_NULL(cnode);
   new_cnode->set_primal_attrs(cnode->primal_attrs());
   new_cnode->set_attrs(cnode->attrs());
   new_cnode->set_scope(cnode->scope());
   if (common::AnfAlgo::CheckPrimitiveType(cnode, prim::kPrimDepend)) {
+    MS_EXCEPTION_IF_NULL(new_inputs[1]);
     new_cnode->set_abstract(new_inputs[1]->abstract());
   } else {
     new_cnode->set_abstract(cnode->abstract());

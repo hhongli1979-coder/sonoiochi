@@ -26,7 +26,7 @@
 #include <vector>
 
 #include "include/backend/kernel_graph.h"
-#include "mindspore/core/utils/ms_context.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace device {
@@ -86,9 +86,11 @@ struct CallbackThread {
 };
 using CallbackThreadPtr = std::shared_ptr<CallbackThread>;
 
+bool EnableLccl();
+
 void InitializeAcl();
 
-std::string GetFormatMode();
+BACKEND_EXPORT std::string GetFormatMode();
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore

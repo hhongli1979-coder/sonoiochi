@@ -19,7 +19,7 @@
 #include <vector>
 #include <string>
 #include <algorithm>
-#include "mindspore/core/ops/other_ops.h"
+#include "mindspore/ops/op_def/other_ops.h"
 #include "ir/func_graph.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "frontend/parallel/device_manager.h"
@@ -40,7 +40,6 @@ inline bool is_comm_ops(const AnfNodePtr &node) {
                                                                   prim::kPrimCollectiveGather,
                                                                   prim::kPrimAlltoAll,
                                                                   prim::kPrimAllSwap,
-                                                                  prim::kPrimAllToAllv,
                                                                   prim::kPrimNeighborExchange,
                                                                   prim::kPrimNeighborExchangeV2,
                                                                   prim::kPrimNeighborExchangeV2Grad,

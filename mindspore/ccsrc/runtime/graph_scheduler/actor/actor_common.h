@@ -26,7 +26,7 @@
 #include <map>
 #include <memory>
 #include "utils/hash_map.h"
-#include "mindrt/include/actor/op_actor.h"
+#include "actor/op_actor.h"
 #include "include/backend/device_address.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
@@ -349,6 +349,11 @@ class ActorDispatcher {
   }
   static bool disable_kbk_sub_graph_execute() { return disable_kbk_sub_graph_execute_; }
 
+  static void set_enable_sub_graph_execute_for_cur_actor_set(bool enable_sub_graph_execute) {
+    enable_sub_graph_execute_for_cur_actor_set_ = enable_sub_graph_execute;
+  }
+  static bool enable_sub_graph_execute_for_cur_actor_set() { return enable_sub_graph_execute_for_cur_actor_set_; }
+
   static void set_enable_trace_dynamic_memory(bool enable_trace_dynamic_memory) {
     enable_trace_dynamic_memory_ = enable_trace_dynamic_memory;
   }
@@ -394,6 +399,7 @@ class ActorDispatcher {
   static bool enable_static_shape_;
   static bool enable_async_launch_kernel_;
   static bool disable_kbk_sub_graph_execute_;
+  static bool enable_sub_graph_execute_for_cur_actor_set_;
   static bool enable_trace_dynamic_memory_;
   static bool enable_use_trace_memory_;
 };
@@ -447,6 +453,11 @@ void ResetTraceMemoryStatus();
 // super kernel actor directly.
 bool EnableKbkSubGraphExecute();
 
+// Whether enable async launch kernel or infer->resize->launch pipeline.
+// Set ture will enable async launch, and also enable infer->resize->launch pipeline if actor set contains dynamic
+// shape kernel.
+bool EnableRuntimePipeline();
+
 // If enable async launch kernel, wait all kernels launch task finish.
 // If enable infer->resize->launch pipeline, also wait all infer, resize and launch task finish.
 bool WaitRuntimePipelineFinish(const OpContext<DeviceTensor> *context, bool wait_kernel_launch_finish = true);
@@ -478,7 +489,6 @@ std::set<size_t> FetchModifiableRefOutputIndex(const CNodePtr &node, const Kerne
 // Check whether this process is parameter server and enable embedding cache.
 bool is_embedding_cache_server();
 
-bool IsTwoPhaseInfer();
 std::string GetActorIdByKernel(const AnfNodePtr &node);
 std::string GenerateActorIdByKernel(const AnfNodePtr &node);
 }  // namespace runtime

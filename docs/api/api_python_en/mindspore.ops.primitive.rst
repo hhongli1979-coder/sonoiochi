@@ -218,16 +218,6 @@ Text Processing
 
     mindspore.ops.NoRepeatNGram
 
-Feature Value Detection
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-.. msplatwarnautosummary::
-    :toctree: ops
-    :nosignatures:
-    :template: classtemplate.rst
-
-    mindspore.ops.silent_check.ASDBase
-
 Mathematical Operators
 ------------------------
 
@@ -618,7 +608,7 @@ Distributed training involves communication operations for data transfer. For mo
 Note that the APIs in the following list need to preset communication environment variables. For Ascend/GPU/CPU devices,
 it is recommended to use the msrun startup method without any third-party or configuration file dependencies.
 Please see the `msrun start up \
-<https://www.mindspore.cn/tutorials/experts/zh-CN/master/parallel/msrun_launcher.html>`_ for more details.
+<https://www.mindspore.cn/docs/zh-CN/master/model_train/parallel/msrun_launcher.html>`_ for more details.
 
 .. msplatwarnautosummary::
     :toctree: ops
@@ -677,6 +667,7 @@ Frame Operators
     :template: classtemplate.rst
 
     mindspore.ops.Depend
+    mindspore.ops.ForiLoop
     mindspore.ops.GradOperation
     mindspore.ops.HookBackward
     mindspore.ops.HyperMap
@@ -684,6 +675,8 @@ Frame Operators
     mindspore.ops.Map
     mindspore.ops.MultitypeFuncGraph
     mindspore.ops.Partial
+    mindspore.ops.Scan
+    mindspore.ops.WhileLoop
 
 Operator Information Registration
 ---------------------------------

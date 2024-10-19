@@ -19,7 +19,7 @@
 #include "include/registry/register_kernel_interface.h"
 #include "common/log_adapter.h"
 #include "tools/converter/adapter/acl/common/acl_types.h"
-#include "plugin/device/cpu/kernel/nnacl/op_base.h"
+#include "nnacl/op_base.h"
 
 namespace mindspore {
 namespace kernel {
@@ -67,6 +67,7 @@ Status ForwardRasterizeInfer::Infer(std::vector<mindspore::MSTensor> *inputs, st
     }
     auto attr_name = param->attr()->Get(i)->name()->str();
     auto attr_val = param->attr()->Get(i)->data();
+    MS_CHECK_TRUE_RET(attr_val != nullptr, kLiteNullptr);
     std::string attr_val_str(attr_val->begin(), attr_val->end());
     if (attr_name == "h") {
       height = std::stoi(attr_val_str);

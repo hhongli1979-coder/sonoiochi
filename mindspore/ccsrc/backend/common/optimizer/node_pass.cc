@@ -20,8 +20,8 @@
 #include <vector>
 #include <set>
 #include <algorithm>
-#include "mindspore/core/ops/sequence_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "ir/anf.h"
 #include "ir/func_graph.h"
 #include "ir/manager.h"
@@ -72,7 +72,7 @@ void UpdateCallerAbstract(const AnfNodePtr &call_node, const FuncGraphPtr &call_
 }
 
 void ModifyOutputAndCallerToMap(const CNodePtr &cnode, const FuncGraphPtr &fg,
-                                mindspore::HashMap<AnfNodePtr, std::set<AnfNodePtr>> *out_caller_map, bool is_add) {
+                                std::map<AnfNodePtr, std::set<AnfNodePtr>> *out_caller_map, bool is_add) {
   MS_EXCEPTION_IF_NULL(cnode);
   MS_EXCEPTION_IF_NULL(out_caller_map);
   auto inputs = cnode->inputs();
@@ -82,6 +82,7 @@ void ModifyOutputAndCallerToMap(const CNodePtr &cnode, const FuncGraphPtr &fg,
     MS_EXCEPTION_IF_NULL(node);
     if (node->isa<CNode>()) {
       auto partial_node = dyn_cast<CNode>(node);
+      MS_EXCEPTION_IF_NULL(partial_node);
       const auto &partial_inputs = partial_node->inputs();
       MS_EXCEPTION_IF_NULL(partial_inputs.at(0));
       if (IsPrimitive(partial_inputs.at(0), prim::kPrimPartial)) {
@@ -90,12 +91,12 @@ void ModifyOutputAndCallerToMap(const CNodePtr &cnode, const FuncGraphPtr &fg,
       } else if (IsPrimitive(partial_inputs.at(0), prim::kPrimPartialInline)) {
         switch_subgraph = common::AnfAlgo::GetNodeAttr<KernelGraphPtr>(partial_node, kAttrKernelGraph);
       } else {
-        MS_LOG(EXCEPTION) << "Invalid switch node: " << cnode->DebugString();
+        MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Invalid switch node: " << cnode->DebugString();
       }
     } else if (node->isa<ValueNode>()) {
       switch_subgraph = GetValueNode<FuncGraphPtr>(node);
     } else {
-      MS_LOG(EXCEPTION) << "Get unknown cnode: " << cnode->DebugString();
+      MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Get unknown cnode: " << cnode->DebugString();
     }
     MS_EXCEPTION_IF_NULL(switch_subgraph);
     if (is_add) {
@@ -117,8 +118,8 @@ void ModifyOutputAndCallerToMap(const CNodePtr &cnode, const FuncGraphPtr &fg,
 }
 
 void UpdateSubGraphCaller(const AnfNodePtr &origin_output, const FuncGraphPtr &fg,
-                          mindspore::HashMap<AnfNodePtr, std::set<AnfNodePtr>> *out_caller_map,
-                          const mindspore::HashMap<AnfNodePtr, FuncGraphWeakPtr> &node_to_fg) {
+                          std::map<AnfNodePtr, std::set<AnfNodePtr>> *out_caller_map,
+                          const std::map<AnfNodePtr, FuncGraphWeakPtr> &node_to_fg) {
   MS_EXCEPTION_IF_NULL(fg);
   MS_EXCEPTION_IF_NULL(fg->output());
   auto find_iter = (*out_caller_map).find(origin_output);
@@ -128,7 +129,7 @@ void UpdateSubGraphCaller(const AnfNodePtr &origin_output, const FuncGraphPtr &f
     for (auto &call_node : call_node_list) {
       auto fg_iter = node_to_fg.find(call_node);
       if (fg_iter == node_to_fg.end()) {
-        MS_LOG(EXCEPTION) << "Node to Funcgraph find failed: " << call_node->fullname_with_scope();
+        MS_LOG_WITH_NODE(EXCEPTION, call_node) << "Node to Funcgraph find failed: " << call_node->fullname_with_scope();
       }
       auto call_node_fg = fg_iter->second.lock();
       UpdateCallerAbstract(call_node, call_node_fg, fg);
@@ -137,7 +138,7 @@ void UpdateSubGraphCaller(const AnfNodePtr &origin_output, const FuncGraphPtr &f
   }
 }
 
-void SkipSameOp(const AnfNodePtr &old_node, const AnfNodePtr &new_node, mindspore::HashSet<AnfNodePtr> *seen_node) {
+void SkipSameOp(const AnfNodePtr &old_node, const AnfNodePtr &new_node, std::set<AnfNodePtr> *seen_node) {
   MS_EXCEPTION_IF_NULL(seen_node);
   MS_EXCEPTION_IF_NULL(old_node);
   MS_EXCEPTION_IF_NULL(new_node);
@@ -176,7 +177,7 @@ void GenIndex(const FuncGraphPtr &func_graph, const FuncGraphIndexPtr &func_grap
 
   FuncGraphManagerPtr manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
-  mindspore::HashSet<AnfNodePtr> seen_node;
+  std::set<AnfNodePtr> seen_node;
   std::deque<std::pair<AnfNodePtr, FuncGraphPtr>> todo{{func_graph->output(), func_graph}};
 
   while (!todo.empty()) {
@@ -228,13 +229,13 @@ bool NodePass::ProcessFastPassNode(const AnfNodePtr &node, const FuncGraphPtr &f
   MS_EXCEPTION_IF_NULL(manager);
   auto iter = func_graph_index->node_to_fg_.find(node);
   if (iter == func_graph_index->node_to_fg_.end()) {
-    MS_LOG(EXCEPTION) << "Node to Funcgraph map can't find node: " << node->fullname_with_scope();
+    MS_LOG_WITH_NODE(EXCEPTION, node) << "Node to Funcgraph map can't find node: " << node->fullname_with_scope();
   }
   auto fg = iter->second.lock();
   TraceGuard guard(std::make_shared<TraceOpt>(node->debug_info()));
   auto degree_iter = func_graph_index->node_degree_.find(node);
   if (degree_iter == func_graph_index->node_degree_.end()) {
-    MS_LOG(EXCEPTION) << "Node degree map can't find node: " << node->fullname_with_scope();
+    MS_LOG_WITH_NODE(EXCEPTION, node) << "Node degree map can't find node: " << node->fullname_with_scope();
   }
   auto degree = degree_iter->second;
   if (degree == 0 && node != func_graph->output()) {
@@ -304,9 +305,9 @@ bool NodePass::ProcessPass(const FuncGraphPtr &func_graph, const FuncGraphManage
   bool changes = false;
 
   // maybe call subgraph many times
-  mindspore::HashMap<AnfNodePtr, std::set<AnfNodePtr>> subgraph_out_caller_map = {};
-  mindspore::HashMap<AnfNodePtr, FuncGraphWeakPtr> node_to_fg = {};
-  mindspore::HashSet<AnfNodePtr> seen_node;
+  std::map<AnfNodePtr, std::set<AnfNodePtr>> subgraph_out_caller_map = {};
+  std::map<AnfNodePtr, FuncGraphWeakPtr> node_to_fg = {};
+  std::set<AnfNodePtr> seen_node;
   std::deque<std::pair<AnfNodePtr, FuncGraphPtr>> todo{{func_graph->get_return(), func_graph}};
   while (!todo.empty()) {
     AnfNodePtr node = todo.front().first;

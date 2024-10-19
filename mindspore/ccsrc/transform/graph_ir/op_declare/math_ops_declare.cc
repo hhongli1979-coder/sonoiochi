@@ -17,10 +17,11 @@
 #include "transform/graph_ir/op_declare/math_ops_declare.h"
 #include <string>
 #include <vector>
-#include "ops/math_ops.h"
-#include "ops/nn_ops.h"
-#include "ops/other_ops.h"
-#include "ops/structure_ops.h"
+#include "mindspore/ops/op_def/math_ops.h"
+#include "mindspore/ops/op_def/nn_ops.h"
+#include "mindspore/ops/op_def/other_ops.h"
+#include "mindspore/ops/op_def/structure_ops.h"
+#include "transform/graph_ir/op_declare/op_declare_macro.h"
 
 namespace mindspore::transform {
 // ActsULQ
@@ -404,11 +405,59 @@ CUST_ATTR_MAP(IFFTN) = EMPTY_ATTR_MAP;
 CUST_OUTPUT_MAP(IFFTN) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(IFFTN, prim::kPrimIFFTN->name(), CUST_ADPT_DESC(IFFTN));
 
+// HFFT
+CUST_INPUT_MAP(HFFT) = {{1, INPUT_DESC(input)}, {2, INPUT_DESC(n)}, {3, INPUT_DESC(dim)}, {4, INPUT_DESC(norm)}};
+CUST_ATTR_MAP(HFFT) = EMPTY_ATTR_MAP;
+CUST_OUTPUT_MAP(HFFT) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(HFFT, prim::kPrimHFFT->name(), CUST_ADPT_DESC(HFFT));
+
+// HFFT2
+CUST_INPUT_MAP(HFFT2) = {{1, INPUT_DESC(input)}, {2, INPUT_DESC(s)}, {3, INPUT_DESC(dim)}, {4, INPUT_DESC(norm)}};
+CUST_ATTR_MAP(HFFT2) = EMPTY_ATTR_MAP;
+CUST_OUTPUT_MAP(HFFT2) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(HFFT2, prim::kPrimHFFT2->name(), CUST_ADPT_DESC(HFFT2));
+
+// HFFTN
+CUST_INPUT_MAP(HFFTN) = {{1, INPUT_DESC(input)}, {2, INPUT_DESC(s)}, {3, INPUT_DESC(dim)}, {4, INPUT_DESC(norm)}};
+CUST_ATTR_MAP(HFFTN) = EMPTY_ATTR_MAP;
+CUST_OUTPUT_MAP(HFFTN) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(HFFTN, prim::kPrimHFFTN->name(), CUST_ADPT_DESC(HFFTN));
+
+// IHFFT
+CUST_INPUT_MAP(IHFFT) = {{1, INPUT_DESC(input)}, {2, INPUT_DESC(n)}, {3, INPUT_DESC(dim)}, {4, INPUT_DESC(norm)}};
+CUST_ATTR_MAP(IHFFT) = EMPTY_ATTR_MAP;
+CUST_OUTPUT_MAP(IHFFT) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(IHFFT, prim::kPrimIHFFT->name(), CUST_ADPT_DESC(IHFFT));
+
+// IHFFT2
+CUST_INPUT_MAP(IHFFT2) = {{1, INPUT_DESC(input)}, {2, INPUT_DESC(s)}, {3, INPUT_DESC(dim)}, {4, INPUT_DESC(norm)}};
+CUST_ATTR_MAP(IHFFT2) = EMPTY_ATTR_MAP;
+CUST_OUTPUT_MAP(IHFFT2) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(IHFFT2, prim::kPrimIHFFT2->name(), CUST_ADPT_DESC(IHFFT2));
+
+// IHFFTN
+CUST_INPUT_MAP(IHFFTN) = {{1, INPUT_DESC(input)}, {2, INPUT_DESC(s)}, {3, INPUT_DESC(dim)}, {4, INPUT_DESC(norm)}};
+CUST_ATTR_MAP(IHFFTN) = EMPTY_ATTR_MAP;
+CUST_OUTPUT_MAP(IHFFTN) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(IHFFTN, prim::kPrimIHFFTN->name(), CUST_ADPT_DESC(IHFFTN));
+
 // FFTShapeCopy
 CUST_INPUT_MAP(FFTShapeCopy) = {{1, INPUT_DESC(input)}, {2, INPUT_DESC(shape)}};
 CUST_ATTR_MAP(FFTShapeCopy) = EMPTY_ATTR_MAP;
 CUST_OUTPUT_MAP(FFTShapeCopy) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(FFTShapeCopy, prim::kPrimFFTShapeCopy->name(), CUST_ADPT_DESC(FFTShapeCopy));
+
+// FFTFreq
+CUST_INPUT_MAP(FFTFreq) = {{1, INPUT_DESC(n)}, {2, INPUT_DESC(d)}, {3, INPUT_DESC(dtype)}};
+CUST_ATTR_MAP(FFTFreq) = EMPTY_ATTR_MAP;
+CUST_OUTPUT_MAP(FFTFreq) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(FFTFreq, prim::kPrimFFTFreq->name(), CUST_ADPT_DESC(FFTFreq));
+
+// RFFTFreq
+CUST_INPUT_MAP(RFFTFreq) = {{1, INPUT_DESC(n)}, {2, INPUT_DESC(d)}, {3, INPUT_DESC(dtype)}};
+CUST_ATTR_MAP(RFFTFreq) = EMPTY_ATTR_MAP;
+CUST_OUTPUT_MAP(RFFTFreq) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(RFFTFreq, prim::kPrimRFFTFreq->name(), CUST_ADPT_DESC(RFFTFreq));
 
 // FFTShift
 CUST_INPUT_MAP(FFTShift) = {{1, INPUT_DESC(input)}, {2, INPUT_DESC(dim)}};
@@ -434,19 +483,42 @@ CUST_ATTR_MAP(IRFFT) = EMPTY_ATTR_MAP;
 CUST_OUTPUT_MAP(IRFFT) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(IRFFT, prim::kPrimIRFFT->name(), CUST_ADPT_DESC(IRFFT));
 
-// IRFFTGrad
-CUST_INPUT_MAP(IRFFTGrad) = {
-  {1, INPUT_DESC(input1)}, {2, INPUT_DESC(input2)}, {3, INPUT_DESC(n)}, {4, INPUT_DESC(dim)}, {5, INPUT_DESC(norm)}};
-CUST_ATTR_MAP(IRFFTGrad) = EMPTY_ATTR_MAP;
-CUST_OUTPUT_MAP(IRFFTGrad) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(IRFFTGrad, prim::kPrimIRFFTGrad->name(), CUST_ADPT_DESC(IRFFTGrad));
+// RFFT2
+CUST_INPUT_MAP(RFFT2) = {{1, INPUT_DESC(input)}, {2, INPUT_DESC(s)}, {3, INPUT_DESC(dim)}, {4, INPUT_DESC(norm)}};
+CUST_ATTR_MAP(RFFT2) = EMPTY_ATTR_MAP;
+CUST_OUTPUT_MAP(RFFT2) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(RFFT2, prim::kPrimRFFT2->name(), CUST_ADPT_DESC(RFFT2));
 
-// RFFTGrad
-CUST_INPUT_MAP(RFFTGrad) = {
-  {1, INPUT_DESC(input1)}, {2, INPUT_DESC(input2)}, {3, INPUT_DESC(n)}, {4, INPUT_DESC(dim)}, {5, INPUT_DESC(norm)}};
-CUST_ATTR_MAP(RFFTGrad) = EMPTY_ATTR_MAP;
-CUST_OUTPUT_MAP(RFFTGrad) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(RFFTGrad, prim::kPrimRFFTGrad->name(), CUST_ADPT_DESC(RFFTGrad));
+// IRFFT2
+CUST_INPUT_MAP(IRFFT2) = {{1, INPUT_DESC(input)}, {2, INPUT_DESC(s)}, {3, INPUT_DESC(dim)}, {4, INPUT_DESC(norm)}};
+CUST_ATTR_MAP(IRFFT2) = EMPTY_ATTR_MAP;
+CUST_OUTPUT_MAP(IRFFT2) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(IRFFT2, prim::kPrimIRFFT2->name(), CUST_ADPT_DESC(IRFFT2));
+
+// RFFTN
+CUST_INPUT_MAP(RFFTN) = {{1, INPUT_DESC(input)}, {2, INPUT_DESC(s)}, {3, INPUT_DESC(dim)}, {4, INPUT_DESC(norm)}};
+CUST_ATTR_MAP(RFFTN) = EMPTY_ATTR_MAP;
+CUST_OUTPUT_MAP(RFFTN) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(RFFTN, prim::kPrimRFFTN->name(), CUST_ADPT_DESC(RFFTN));
+
+// IRFFTN
+CUST_INPUT_MAP(IRFFTN) = {{1, INPUT_DESC(input)}, {2, INPUT_DESC(s)}, {3, INPUT_DESC(dim)}, {4, INPUT_DESC(norm)}};
+CUST_ATTR_MAP(IRFFTN) = EMPTY_ATTR_MAP;
+CUST_OUTPUT_MAP(IRFFTN) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(IRFFTN, prim::kPrimIRFFTN->name(), CUST_ADPT_DESC(IRFFTN));
+
+// IRFFTDouble
+CUST_INPUT_MAP(IRFFTDouble) = {{1, INPUT_DESC(input)}, {2, INPUT_DESC(n)}, {3, INPUT_DESC(dim)}};
+CUST_ATTR_MAP(IRFFTDouble) = EMPTY_ATTR_MAP;
+CUST_OUTPUT_MAP(IRFFTDouble) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(IRFFTDouble, prim::kPrimIRFFTDouble->name(), CUST_ADPT_DESC(IRFFTDouble));
+
+// FFTOrtho
+CUST_INPUT_MAP(FFTOrtho) = {{1, INPUT_DESC(input)}, {2, INPUT_DESC(axes)}};
+CUST_ATTR_MAP(FFTOrtho) = EMPTY_ATTR_MAP;
+CUST_INPUT_ATTR_MAP(FFTOrtho) = {{3, ATTR_DESC(forward, AnyTraits<bool>())}};
+CUST_OUTPUT_MAP(FFTOrtho) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(FFTOrtho, prim::kPrimFFTOrtho->name(), CUST_ADPT_DESC(FFTOrtho));
 
 std::vector<std::string> mode_strings = {"pad", "same", "valid", "full"};
 // Correlate
@@ -457,13 +529,32 @@ CUST_OUTPUT_MAP(Correlate) = {{0, OUTPUT_DESC(output)}};
 REG_ADPT_DESC(Correlate, prim::kPrimCorrelate->name(), CUST_ADPT_DESC(Correlate));
 
 // DCT
-CUST_INPUT_MAP(DCT) = {{1, INPUT_DESC(x)}};
+CUST_INPUT_MAP(DCT) = {
+  {1, INPUT_DESC(x)}, {2, INPUT_DESC(type)}, {3, INPUT_DESC(n)}, {4, INPUT_DESC(axis)}, {5, INPUT_DESC(norm)}};
 CUST_ATTR_MAP(DCT) = EMPTY_ATTR_MAP;
-CUST_INPUT_ATTR_MAP(DCT) = {{2, ATTR_DESC(type, AnyTraits<int64_t>())}, {3, ATTR_DESC(n, AnyTraits<int64_t>())},
-                            {4, ATTR_DESC(axis, AnyTraits<int64_t>())}, {5, ATTR_DESC(norm, AnyTraits<int64_t>())},
-                            {6, ATTR_DESC(forward, AnyTraits<bool>())}, {7, ATTR_DESC(grad, AnyTraits<bool>())}};
 CUST_OUTPUT_MAP(DCT) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(DCT, prim::kPrimDCT->name(), CUST_ADPT_DESC(DCT));
+
+// IDCT
+CUST_INPUT_MAP(IDCT) = {
+  {1, INPUT_DESC(x)}, {2, INPUT_DESC(type)}, {3, INPUT_DESC(n)}, {4, INPUT_DESC(axis)}, {5, INPUT_DESC(norm)}};
+CUST_ATTR_MAP(IDCT) = EMPTY_ATTR_MAP;
+CUST_OUTPUT_MAP(IDCT) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(IDCT, prim::kPrimIDCT->name(), CUST_ADPT_DESC(IDCT));
+
+// DCTN
+CUST_INPUT_MAP(DCTN) = {
+  {1, INPUT_DESC(x)}, {2, INPUT_DESC(type)}, {3, INPUT_DESC(s)}, {4, INPUT_DESC(axes)}, {5, INPUT_DESC(norm)}};
+CUST_ATTR_MAP(DCTN) = EMPTY_ATTR_MAP;
+CUST_OUTPUT_MAP(DCTN) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(DCTN, prim::kPrimDCTN->name(), CUST_ADPT_DESC(DCTN));
+
+// IDCT
+CUST_INPUT_MAP(IDCTN) = {
+  {1, INPUT_DESC(x)}, {2, INPUT_DESC(type)}, {3, INPUT_DESC(s)}, {4, INPUT_DESC(axes)}, {5, INPUT_DESC(norm)}};
+CUST_ATTR_MAP(IDCTN) = EMPTY_ATTR_MAP;
+CUST_OUTPUT_MAP(IDCTN) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(IDCTN, prim::kPrimIDCTN->name(), CUST_ADPT_DESC(IDCTN));
 
 // Polar
 CUST_INPUT_MAP(Polar) = {{1, INPUT_DESC(abs)}, {2, INPUT_DESC(angle)}};
@@ -536,24 +627,10 @@ ATTR_MAP(Zeta) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(Zeta) = {{0, OUTPUT_DESC(z)}};
 REG_ADPT_DESC(Zeta, prim::kPrimZeta->name(), ADPT_DESC(Zeta));
 
-// SilentCheck
-INPUT_MAP(SilentCheck) = {{1, INPUT_DESC(val)},     {2, INPUT_DESC(input_grad)}, {3, INPUT_DESC(pre_val)},
-                          {4, INPUT_DESC(min_val)}, {5, INPUT_DESC(max_val)},    {6, INPUT_DESC(val_counter)}};
-OUTPUT_MAP(SilentCheck) = {{0, OUTPUT_DESC(input_grad)},
-                           {1, OUTPUT_DESC(pre_val)},
-                           {2, OUTPUT_DESC(min_val)},
-                           {3, OUTPUT_DESC(max_val)},
-                           {4, OUTPUT_DESC(result)}};
-ATTR_MAP(SilentCheck) = {{"c_min_steps", ATTR_DESC(c_min_steps, AnyTraits<int64_t>())},
-                         {"c_thresh_l1", ATTR_DESC(c_thresh_l1, AnyTraits<float>())},
-                         {"c_coeff_l1", ATTR_DESC(c_coeff_l1, AnyTraits<float>())},
-                         {"c_thresh_l2", ATTR_DESC(c_thresh_l2, AnyTraits<float>())},
-                         {"c_coeff_l2", ATTR_DESC(c_coeff_l2, AnyTraits<float>())}};
-REG_ADPT_DESC(SilentCheck, prim::kPrimSilentCheck->name(), ADPT_DESC(SilentCheck))
-
 // Cross
 INPUT_MAP(Cross) = {{1, INPUT_DESC(x1)}, {2, INPUT_DESC(x2)}};
-ATTR_MAP(Cross) = {{"dim", ATTR_DESC(dim, AnyTraits<int64_t>())}};
+ATTR_MAP(Cross) = EMPTY_ATTR_MAP;
+INPUT_ATTR_MAP(Cross) = {{3, ATTR_DESC(dim, AnyTraits<int64_t>())}};
 OUTPUT_MAP(Cross) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Cross, prim::kPrimCross->name(), ADPT_DESC(Cross))
 
@@ -562,4 +639,16 @@ CUST_INPUT_MAP(Logit) = {{1, INPUT_DESC(x)}};
 CUST_ATTR_MAP(Logit) = {{"eps", ATTR_DESC(eps, AnyTraits<float>())}};
 CUST_OUTPUT_MAP(Logit) = {{0, OUTPUT_DESC(output)}};
 REG_ADPT_DESC(Logit, prim::kPrimLogit->name(), CUST_ADPT_DESC(Logit))
+
+// SilentCheckV2
+INPUT_MAP(SilentCheckV2) = {
+  {1, INPUT_DESC(val)}, {2, INPUT_DESC(input_grad)}, {3, INPUT_DESC(sfda)}, {4, INPUT_DESC(step)}};
+ATTR_MAP(SilentCheckV2) = EMPTY_ATTR_MAP;
+INPUT_ATTR_MAP(SilentCheckV2) = {
+  {5, ATTR_DESC(c_min_steps, AnyTraits<int64_t>())}, {6, ATTR_DESC(c_thresh_l1, AnyTraits<float>())},
+  {7, ATTR_DESC(c_coeff_l1, AnyTraits<float>())},    {8, ATTR_DESC(c_thresh_l2, AnyTraits<float>())},
+  {9, ATTR_DESC(c_coeff_l2, AnyTraits<float>())},    {10, ATTR_DESC(npu_asd_detect, AnyTraits<int64_t>())}};
+OUTPUT_MAP(SilentCheckV2) = {
+  {0, OUTPUT_DESC(input_grad)}, {1, OUTPUT_DESC(sfda)}, {2, OUTPUT_DESC(step)}, {3, OUTPUT_DESC(result)}};
+REG_ADPT_DESC(SilentCheckV2, prim::kPrimSilentCheckV2->name(), ADPT_DESC(SilentCheckV2))
 }  // namespace mindspore::transform

@@ -20,17 +20,18 @@ from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
 from tests.mark_utils import arg_mark
 import mindspore as ms
 from mindspore import Tensor
-from mindspore import ops, context, mint
+from mindspore import ops, context
+from mindspore.common.api import _pynative_executor
 
 
 @test_utils.run_with_cell
 def upsample_trilinear3d_forward_func(x, size=None, scale_factor=None, align_corners=False):
-    return mint.nn.functional.interpolate(x, size, scale_factor, "trilinear", align_corners)
+    return ops.function.nn_func.interpolate_ext(x, size, scale_factor, "trilinear", align_corners)
 
 
 @test_utils.run_with_cell
 def upsample_trilinear3d_backward_func(x, size=None, scale_factor=None, align_corners=False):
-    return ops.grad(upsample_trilinear3d_forward_func, (0,))(x, size, scale_factor, align_corners)
+    return ms.grad(upsample_trilinear3d_forward_func, (0,))(x, size, scale_factor, align_corners)
 
 
 @test_utils.run_with_cell
@@ -39,8 +40,7 @@ def upsample_trilinear3d_grad(gradOut, input_size, output_size, scale_factor):
     return op(gradOut, input_size, output_size, scale_factor)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0',
-          card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize("mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_upsample_trilinear_3d(mode):
     """
@@ -79,7 +79,7 @@ def test_upsample_trilinear_3d(mode):
 
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
-          card_mark='onecard', essential_mark='unessential')
+          card_mark='onecard', essential_mark='essential')
 def test_upsample_trilinear_3d_size_dynamic():
     """
     Feature: test dynamic by TEST_OP.
@@ -102,7 +102,7 @@ def test_upsample_trilinear_3d_size_dynamic():
 
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
-          card_mark='onecard', essential_mark='unessential')
+          card_mark='onecard', essential_mark='essential')
 def test_upsample_trilinear_3d_scale_factor_dynamic():
     """
     Feature: test dynamic by TEST_OP.
@@ -125,7 +125,7 @@ def test_upsample_trilinear_3d_scale_factor_dynamic():
 
 
 @arg_mark(plat_marks=['platform_ascend910b', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'],
-          level_mark='level1', card_mark='onecard', essential_mark='unessential')
+          level_mark='level1', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize("mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_vmap_upsample_trilinear_3d(mode):
     """
@@ -192,27 +192,34 @@ def test_upsample_trilinear_3d_error(mode):
     with pytest.raises(ValueError):
         input_tensor = Tensor(np.ones((2, 2, 2, 2), dtype=np.float32))
         net(input_tensor, [3, 4, 5], None)
+        _pynative_executor.sync()
 
     with pytest.raises(TypeError):
         input_tensor = Tensor(np.ones((2, 2, 2, 2, 2), dtype=np.int32))
         net(input_tensor, [3, 4, 5], None)
+        _pynative_executor.sync()
 
     with pytest.raises(TypeError):
         input_tensor = Tensor(np.ones((2, 2, 2, 2, 2), dtype=np.float32))
         net(input_tensor, None, [1, 2, 3])
+        _pynative_executor.sync()
 
     with pytest.raises(ValueError):
         input_tensor = Tensor(np.ones((2, 2, 2, 2, 2), dtype=np.float32))
         net(input_tensor, [3, 4], None)
+        _pynative_executor.sync()
 
     with pytest.raises(ValueError):
         input_tensor = Tensor(np.ones((2, 2, 2, 2, 2), dtype=np.float32))
         net(input_tensor, None, [1.0, 2.0, 3.0, 4.0])
+        _pynative_executor.sync()
 
     with pytest.raises(ValueError):
         input_tensor = Tensor(np.ones((2, 2, 2, 2, 2), dtype=np.float32))
         net(input_tensor, [3, 4, 5], [1.0, 2.0, 3.0])
+        _pynative_executor.sync()
 
     with pytest.raises(ValueError):
         input_tensor = Tensor(np.ones((2, 2, 2, 2, 2), dtype=np.float32))
         net(input_tensor, None, None)
+        _pynative_executor.sync()

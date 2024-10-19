@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -161,11 +161,11 @@ void BatchParallelInfo::ReplaceNodeInputOrAttrs() {
   for (auto &cnode : cnodes_) {
     MS_EXCEPTION_IF_NULL(cnode);
     if (cnode->size() != 2) {
-      MS_LOG(EXCEPTION) << name_ << ": The size of tile cnode's inputs must be 2";
+      MS_LOG_WITH_NODE(EXCEPTION, cnode) << name_ << ": The size of tile cnode's inputs must be 2";
     }
 
     if (!IsValueNode<ValueTuple>(cnode->input(1))) {
-      MS_LOG(EXCEPTION) << name_ << ": The input[1] of tile cnode is not ValueTuple.";
+      MS_LOG_WITH_NODE(EXCEPTION, cnode) << name_ << ": The input[1] of tile cnode is not ValueTuple.";
     }
 
     auto func_graph = cnode->func_graph();
@@ -212,8 +212,22 @@ Status CheckValidInfo::InferDevMatrixShape() {
 
 void CheckValidInfo::ReComputeBatchSplitFlagList() { split_flag_list_[0] = true; }
 
+void SolveTriangularInfo::ReComputeBatchSplitFlagList() {
+  for (size_t i = 0; i < inputs_shape_.size(); i++) {
+    split_flag_list_[i] = true;
+  }
+}
+
+void LstsqV2Info::ReComputeBatchSplitFlagList() {
+  for (size_t i = 0; i < inputs_shape_.size(); i++) {
+    split_flag_list_[i] = true;
+  }
+}
+
 REGISTER(BatchParallelInfo);
 REGISTER(SparseSoftmaxCrossEntropyWithLogitsInfo);
 REGISTER(CheckValidInfo);  // has not bprop
+REGISTER(SolveTriangularInfo);
+REGISTER(LstsqV2Info);
 }  // namespace parallel
 }  // namespace mindspore

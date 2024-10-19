@@ -29,7 +29,8 @@ class ConstructGraph {
   const std::shared_ptr<session::KernelGraph> &GetGraph() const;
   ParameterPtr NewScalarInput(const std::string &name, const TypePtr &type);
   ParameterPtr NewTensorInput(const std::string &name, const TypePtr &type, const ShapeVector &shape);
-  ParameterPtr NewTupleInput(const std::string &name, const std::vector<std::pair<TypePtr, ShapeVector>> &pairs);
+  ParameterPtr NewTupleInput(const std::string &name, const std::vector<std::pair<TypePtr, ShapeVector>> &pairs,
+                             bool use_scalar = false);
   ParameterPtr NewListInput(const std::string &name, const std::vector<std::pair<TypePtr, ShapeVector>> &pairs);
 
   ValueNodePtr NewValueNode(const ValuePtr &value);
@@ -48,7 +49,4 @@ class ConstructGraph {
   std::shared_ptr<session::KernelGraph> graph_;
 };
 }  // namespace mindspore::test
-
-#define UT_CHECK_NULL(pointer) ASSERT_NE(pointer, nullptr)
-
 #endif  // UT_CPP_COMMON_GRAPH_OPTIMIZER_TEST_FRAMEWORK_

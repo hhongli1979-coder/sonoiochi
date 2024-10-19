@@ -39,6 +39,7 @@ class AclDataDumper : public DataDumper {
       MS_LOG(INFO) << "Call aclmdlInitDump failed, acl data dump function will be unusable.";
     }
   }
+
   void EnableDump(uint32_t device_id, uint32_t step_id, bool is_init,
                   const std::vector<std::string> &all_kernel_names) override {
     auto &dump_parser = DumpJsonParser::GetInstance();
@@ -46,24 +47,29 @@ class AclDataDumper : public DataDumper {
 
     // select target kernel names specified by user config
     nlohmann::json target_kernel_names = nlohmann::json::array();
-    auto kernel_regs = dump_parser.GetKernelRegs();
-    if (!kernel_regs.empty()) {
-      for (auto iter = kernel_regs.begin(); iter != kernel_regs.end(); iter++) {
-        auto kernel_reg = iter->second;
-        for (const auto &s : all_kernel_names) {
-          if (std::regex_search(s, kernel_reg)) {
-            target_kernel_names.emplace_back(s);
-            dump_parser.MatchKernel(iter->first);
+    if (dump_parser.dump_mode() ==
+        static_cast<uint32_t>(mindspore::DumpJsonParser::JsonDumpMode::DUMP_KERNELS_WITH_FLAG)) {
+      std::copy(all_kernel_names.begin(), all_kernel_names.end(), std::back_inserter(target_kernel_names));
+    } else {
+      auto kernel_regs = dump_parser.GetKernelRegs();
+      if (!kernel_regs.empty()) {
+        for (auto iter = kernel_regs.begin(); iter != kernel_regs.end(); iter++) {
+          auto kernel_reg = iter->second;
+          for (const auto &s : all_kernel_names) {
+            if (std::regex_search(s, kernel_reg)) {
+              target_kernel_names.emplace_back(s);
+              dump_parser.MatchKernel(iter->first);
+            }
           }
         }
       }
-    }
 
-    auto kernels_strs = dump_parser.GetKernelStrs();
-    for (auto iter = kernels_strs.begin(); iter != kernels_strs.end(); iter++) {
-      for (const auto &s : all_kernel_names) {
-        if (iter->first == s) {
-          dump_parser.MatchKernel(iter->first);
+      auto kernels_strs = dump_parser.GetKernelStrs();
+      for (auto iter = kernels_strs.begin(); iter != kernels_strs.end(); iter++) {
+        for (const auto &s : all_kernel_names) {
+          if (iter->first == s) {
+            dump_parser.MatchKernel(iter->first);
+          }
         }
       }
     }
@@ -76,7 +82,7 @@ class AclDataDumper : public DataDumper {
       std::string json_file_name = acl_dump_file_path + +"/acl_dump_" + std::to_string(device_id) + ".json";
       if (CALL_ASCEND_API(aclmdlSetDump, json_file_name.c_str()) != ACL_ERROR_NONE) {
         MS_LOG(WARNING)
-          << "Call aclmdlSetDump failed, acl data dump function will be unusable. Please check whether the config file"
+          << "Call aclmdlSetDump failed, acl data dump function will be unusable. Please check whether the config file "
           << json_file_name;
       }
     }

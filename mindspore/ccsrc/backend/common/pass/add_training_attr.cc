@@ -20,9 +20,9 @@
 #include <memory>
 #include <utility>
 
-#include "mindspore/core/ops/sequence_ops.h"
-#include "mindspore/core/ops/nn_ops.h"
-#include "mindspore/core/ops/op_utils.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/nn_ops.h"
+#include "mindspore/ops/ops_utils/op_utils.h"
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
 #include "ir/graph_utils.h"
@@ -42,7 +42,7 @@ void AddAttrTraining(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
     return;
   }
   auto prim = GetCNodePrimitive(cnode);
-
+  MS_EXCEPTION_IF_NULL(prim);
   ValuePtr is_train = MakeValue(false);
   if (prim->HasAttr(kAttrIsTraining)) {
     is_train = prim->GetAttr(kAttrIsTraining);

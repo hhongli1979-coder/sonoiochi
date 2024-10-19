@@ -1,5 +1,5 @@
 /**
- * Copyright 2023 Huawei Technologies Co., Ltd
+ * Copyright 2023-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,6 +18,7 @@
 #include "transform/symbol/acl_rt_allocator_symbol.h"
 #include "transform/symbol/symbol_utils.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
+#include "utils/ms_utils.h"
 
 namespace mindspore {
 namespace transform {
@@ -27,6 +28,7 @@ void *AclAllocator::AllocFunc(void *obj, size_t size) {
   MS_EXCEPTION_IF_NULL(allocator);
   auto stream_ptr = allocator->stream();
   auto stream_id = device::ascend::AscendStreamMng::GetInstance().GetStreamId(stream_ptr);
+  MS_EXCEPTION_IF_NULL(allocator->device_context_);
   MS_EXCEPTION_IF_NULL(allocator->device_context_->device_res_manager_);
   auto block = allocator->device_context_->device_res_manager_->AllocateMemory(size, stream_id);
   if (block == nullptr) {
@@ -49,6 +51,7 @@ void AclAllocator::FreeFunc(void *obj, void *block) {
   MS_EXCEPTION_IF_NULL(obj);
   auto allocator = static_cast<AclAllocator *>(obj);
   MS_EXCEPTION_IF_NULL(allocator);
+  MS_EXCEPTION_IF_NULL(allocator->device_context_);
   MS_EXCEPTION_IF_NULL(allocator->device_context_->device_res_manager_);
   allocator->device_context_->device_res_manager_->FreeMemory(block);
 }
@@ -90,10 +93,15 @@ AclAllocatorRegister &AclAllocatorRegister::Instance() {
 }
 
 void AclAllocatorRegister::RegisterAllocator(void *stream) {
+  static const bool is_disable_register = common::IsDisableAllocConfig(common::kAllocAclAllocator);
+  if (is_disable_register) {
+    return;
+  }
   if (allocator_map_.find(stream) == allocator_map_.end()) {
     const auto &allocator_obj = NewAclAllocator(stream);
     (void)CALL_ASCEND_API(aclrtAllocatorRegister, stream, allocator_obj->allocator_desc());
     allocator_map_[stream] = allocator_obj;
+    MS_LOG(INFO) << "Register AclAllocator";
   }
 }
 }  // namespace transform

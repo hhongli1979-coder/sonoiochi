@@ -17,8 +17,8 @@
 #include <algorithm>
 #include <map>
 #include <chrono>
-#include "ops/framework_op_name.h"
-#include "ops/sequence_ops.h"
+#include "mindspore/ops/op_def/framework_op_name.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
 #include "include/common/debug/anf_dump_utils.h"
 #include "plugin/device/gpu/hal/device/gpu_device_address.h"
 #include "plugin/device/gpu/hal/device/cuda_driver.h"
@@ -47,7 +47,7 @@
 #ifndef ENABLE_SECURITY
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #endif
-#include "plugin/device/gpu/kernel/gpu_kernel.h"
+#include "kernel/gpu/gpu_kernel.h"
 #ifdef ENABLE_DEBUGGER
 #include "debug/debug_services.h"
 #endif
@@ -155,7 +155,6 @@ void LoadKernelData(Debugger *debugger, const CNodePtr &kernel,
   bool read_data = false;
   auto &dump_json_parser = DumpJsonParser::GetInstance();
   std::string kernel_name = GetKernelNodeName(kernel);
-  debugger->SetCurNode(kernel_name);
   if (dump_enabled) {
     auto dump_mode = dump_json_parser.dump_mode();
     // dump the node if dump_mode is 0, which means all kernels, or if this kernel is in the kernels list
@@ -163,14 +162,11 @@ void LoadKernelData(Debugger *debugger, const CNodePtr &kernel,
       read_data = true;
     }
   }
-  if (debugger->debugger_enabled()) {
-    read_data = debugger->ReadNodeDataRequired(kernel);
-  }
   if (!read_data) {
     return;
   }
 
-  if (debugger->debugger_enabled() || dump_json_parser.InputNeedDump()) {
+  if (dump_json_parser.InputNeedDump()) {
     // get inputs
     auto input_size = common::AnfAlgo::GetInputTensorNum(kernel);
     for (size_t j = 0; j < input_size; ++j) {
@@ -198,7 +194,7 @@ void LoadKernelData(Debugger *debugger, const CNodePtr &kernel,
     }
   }
 
-  if (debugger->debugger_enabled() || dump_json_parser.OutputNeedDump()) {
+  if (dump_json_parser.OutputNeedDump()) {
     // get outputs
     auto output_size = AnfAlgo::GetOutputTensorNum(kernel);
     auto node_name = common::AnfAlgo::GetCNodeName(kernel);
@@ -225,7 +221,6 @@ void LoadKernelData(Debugger *debugger, const CNodePtr &kernel,
       }
     }
   }
-  debugger->PostExecuteNode(kernel, last_kernel);
 }
 #endif
 }  // namespace
@@ -277,15 +272,6 @@ bool GPUKernelRuntime::InitDevice() {
 
 void GPUKernelRuntime::ReleaseDeviceRes() {
   // For dataset mode.
-#ifdef ENABLE_DEBUGGER
-  if (debugger_ && debugger_->debugger_enabled()) {
-    debugger_->SetTrainingDone(true);
-    bool ret = debugger_->SendMetadata(false);
-    if (!ret) {
-      MS_LOG(ERROR) << "Failed to SendMetadata when finalize";
-    }
-  }
-#endif
   if (DataQueueMgr::GetInstance().IsInit()) {
     if (!DataQueueMgr::GetInstance().IsClosed()) {
       if (!DataQueueMgr::GetInstance().CloseNotify()) {
@@ -755,10 +741,6 @@ bool GPUKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, bo
 
 #ifdef ENABLE_DEBUGGER
   bool dump_enabled = GPUKernelRuntime::DumpDataEnabledIteration();
-  if (!mock && debugger_) {
-    // Update the step number for old GPU runtime.
-    debugger_->UpdateStepNum(graph);
-  }
 #endif
   auto &kernels = graph->execution_order();
   int exec_order = 1;
@@ -786,7 +768,7 @@ bool GPUKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, bo
       auto inputs = AnfAlgo::GetOrCreateAllInputKernelTensors(kernel);
       auto outputs = AnfAlgo::GetOrCreateAllOutputKernelTensors(kernel);
       if (gpu_kernel->Resize(inputs, outputs) == kernel::KRET_RESIZE_FAILED) {
-        MS_LOG(EXCEPTION) << "Node " << kernel->fullname_with_scope() << " Resize failed.";
+        MS_LOG_WITH_NODE(EXCEPTION, kernel) << "Node " << kernel->fullname_with_scope() << " Resize failed.";
       }
     }
 
@@ -885,7 +867,7 @@ void GPUKernelRuntime::LaunchKernelWithoutMock(const session::KernelGraph *graph
 #ifdef ENABLE_DUMP_IR
       mindspore::RDR::TriggerAll();
 #endif
-      MS_LOG(EXCEPTION) << "Launch kernel failed: " << kernel->fullname_with_scope();
+      MS_LOG_WITH_NODE(EXCEPTION, kernel) << "Launch kernel failed: " << kernel->fullname_with_scope();
     }
 #ifndef ENABLE_SECURITY
     if (profiler_inst->GetEnableFlag() && profiler_inst->GetOpTimeFlag()) {
@@ -919,7 +901,7 @@ bool GPUKernelRuntime::RunOpLaunchKernelDynamic(const session::KernelGraph *grap
       auto inputs = AnfAlgo::GetOrCreateAllInputKernelTensors(kernel);
       auto outputs = AnfAlgo::GetOrCreateAllOutputKernelTensors(kernel);
       if (gpu_kernel->Resize(inputs, outputs) == kernel::KRET_RESIZE_FAILED) {
-        MS_LOG(EXCEPTION) << "Node " << kernel->fullname_with_scope() << " Resize failed.";
+        MS_LOG_WITH_NODE(EXCEPTION, kernel) << "Node " << kernel->fullname_with_scope() << " Resize failed.";
       }
     }
     // alloc kernel res

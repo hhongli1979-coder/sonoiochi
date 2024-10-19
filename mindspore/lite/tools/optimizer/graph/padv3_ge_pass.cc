@@ -16,10 +16,10 @@
 #include <memory>
 #include <vector>
 #include <string>
-#include "ops/array_op_name.h"
-#include "ops/auto_generate/gen_lite_ops.h"
-#include "ops/make_tuple.h"
-#include "ops/nn_ops.h"
+#include "mindspore/ops/op_def/array_op_name.h"
+#include "mindspore/ops/op_def/auto_generate/gen_lite_ops.h"
+#include "infer/make_tuple.h"
+#include "mindspore/ops/op_def/nn_ops.h"
 #include "tools/optimizer/graph/padv3_ge_pass.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "utils/anf_utils.h"
@@ -126,6 +126,7 @@ const CNodePtr PadV3GePass::CreateConcatNode(const FuncGraphPtr &func_graph,
   MS_CHECK_TRUE_RET(concat_prim_c != nullptr, nullptr);
 
   auto concat_cnode = func_graph->NewCNode(concat_prim_c, {make_tuple_cnode});
+  MS_CHECK_TRUE_RET(concat_prim_c != nullptr, nullptr);
   auto concat_abstract =
     abstract::MakeAbstract(std::make_shared<abstract::Shape>(ShapeVector({input_num})), TypeIdToType(kNumberTypeInt32));
   concat_cnode->set_abstract(concat_abstract);

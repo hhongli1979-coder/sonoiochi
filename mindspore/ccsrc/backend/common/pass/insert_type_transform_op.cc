@@ -27,12 +27,12 @@
 #include "ir/anf.h"
 #include "kernel/common_utils.h"
 #include "kernel/framework_utils.h"
-#include "ops/arithmetic_ops.h"
-#include "ops/nn_ops.h"
-#include "ops/sequence_ops.h"
-#include "ops/framework_ops.h"
+#include "mindspore/ops/op_def/arithmetic_ops.h"
+#include "mindspore/ops/op_def/nn_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "ops/op_def.h"
-#include "ops/op_utils.h"
+#include "ops_utils/op_utils.h"
 
 namespace mindspore {
 namespace opt {
@@ -224,10 +224,10 @@ AnfNodePtr CreateRealMakeTupleByTupleUnfoldInput(const FuncGraphPtr &func_graph,
 }
 
 bool IsBackOffOp(const CNodePtr &cnode) {
-  std::vector<std::string> back_off_op_list = {prim::kPrimTupleToTensor->name(), prim::kPrimScalarToTensor->name(),
-                                               prim::kPrimTensorToTuple->name(), prim::kPrimTensorToScalar->name(),
-                                               prim::kPrimRealMakeTuple->name(), prim::kPrimRealTupleGetItem->name(),
-                                               prim::kPrimTupleSetItem->name()};
+  static const std::vector<std::string> back_off_op_list = {
+    prim::kPrimTupleToTensor->name(),  prim::kPrimScalarToTensor->name(), prim::kPrimTensorToTuple->name(),
+    prim::kPrimTensorToScalar->name(), prim::kPrimRealMakeTuple->name(),  prim::kPrimRealTupleGetItem->name(),
+    prim::kPrimTupleSetItem->name()};
   if (std::find(back_off_op_list.begin(), back_off_op_list.end(), common::AnfAlgo::GetCNodeName(cnode)) !=
       back_off_op_list.end()) {
     return true;
@@ -430,6 +430,7 @@ void GenerateKernelObjectTypeForNewCNode(const CNodePtr &cnode, std::vector<Kern
 }
 
 AnfNodePtr ConstructInputByValueNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input) {
+  MS_EXCEPTION_IF_NULL(input);
   auto kernel_graph = std::dynamic_pointer_cast<session::KernelGraph>(func_graph);
   if (kernel_graph == nullptr || (!input->isa<ValueNode>())) {
     return nullptr;
@@ -667,7 +668,7 @@ AnfNodePtrList InsertTypeTransformOp::ProcessTupleUnfoldToTensor(const FuncGraph
     auto seq_abs = input->abstract();
     MS_EXCEPTION_IF_NULL(seq_abs);
     if (!seq_abs->isa<abstract::AbstractSequence>()) {
-      MS_LOG(EXCEPTION) << "Input " << input->DebugString() << " is not tuple output";
+      MS_LOG_WITH_NODE(EXCEPTION, input) << "Input " << input->DebugString() << " is not tuple output";
     }
     data_type = seq_abs->cast<abstract::AbstractSequencePtr>()->ElementsType()[kIndex0]->type_id();
     MS_LOG(DEBUG) << "Input " << input->DebugString() << " real data type is " << data_type;
@@ -708,8 +709,8 @@ AnfNodePtrList InsertTypeTransformOp::ProcessTupleToTupleUnfold(const FuncGraphP
     if (build_info->op_type() == kernel::OpType::SKIP) {
       return ProcessTupleToTupleUnfoldForSkipOp(func_graph, input, node, new_prim);
     }
-    MS_LOG(EXCEPTION) << "Tuple to TupleUnfold pattern should have TupleGetItem as user node, but got "
-                      << node->fullname_with_scope() << ", " << node->DebugString();
+    MS_LOG_WITH_NODE(EXCEPTION, node) << "Tuple to TupleUnfold pattern should have TupleGetItem as user node, but got "
+                                      << node->fullname_with_scope() << ", " << node->DebugString();
   }
   return ProcessTupleToTupleUnfoldForTupleGetItem(func_graph, input, node, new_prim);
 }
@@ -750,11 +751,13 @@ AnfNodePtrList InsertTypeTransformOp::ProcessTupleToTupleUnfoldForSkipOp(const F
           bool new_get_item_prim = false;
           auto new_get_item_inputs =
             ProcessTupleToTupleUnfoldForTupleGetItem(func_graph, input, get_item, &new_get_item_prim);
-          new_get_item_inputs.emplace_back(get_item->input(2));
+          constexpr size_t kIndex2 = 2;
+          constexpr int kRecLevel = 2;
+          new_get_item_inputs.emplace_back(get_item->input(kIndex2));
           auto new_get_item = CreateNewNode(func_graph, new_get_item_inputs, get_item);
           MS_LOG(DEBUG) << "Create new node " << new_get_item->fullname_with_scope() << " "
-                        << new_get_item->DebugString(2) << " to replace " << get_item->fullname_with_scope() << " "
-                        << get_item->DebugString(2)
+                        << new_get_item->DebugString(kRecLevel) << " to replace " << get_item->fullname_with_scope()
+                        << " " << get_item->DebugString(kRecLevel)
                         << " build info:" << AnfAlgo::GetSelectKernelBuildInfo(new_get_item)->ToString();
           new_inputs.emplace_back(new_get_item);
         }
@@ -783,8 +786,8 @@ AnfNodePtrList InsertTypeTransformOp::ProcessTupleToTupleUnfoldForTupleGetItem(c
 
   // For TupleGetItem node, the second input value node's kernel info must be in case of nullptr.
   if (common::AnfAlgo::GetInputTensorNum(node) != kSizeTwo) {
-    MS_LOG(EXCEPTION) << "Input number of TupleGetItem node " << node->DebugString() << " should be 2. But got "
-                      << common::AnfAlgo::GetInputTensorNum(node);
+    MS_LOG_WITH_NODE(EXCEPTION, node) << "Input number of TupleGetItem node " << node->DebugString()
+                                      << " should be 2. But got " << common::AnfAlgo::GetInputTensorNum(node);
   }
   auto index_input = node->input(kIndex2);
   MS_EXCEPTION_IF_NULL(index_input);
@@ -822,8 +825,9 @@ AnfNodePtrList InsertTypeTransformOp::ProcessTupleToTensor(const FuncGraphPtr &f
   }
 
   if (IsNewKernel(node) && IsNewKernel(input)) {
-    MS_LOG(EXCEPTION) << "Insert TupleToTensor op for input:" << input->fullname_with_scope()
-                      << " of node:" << node->fullname_with_scope() << " in graph:" << func_graph->ToString();
+    MS_LOG_WITH_NODE(EXCEPTION, input) << "Insert TupleToTensor op for input:" << input->fullname_with_scope()
+                                       << " of node:" << node->fullname_with_scope()
+                                       << " in graph:" << func_graph->ToString();
   }
 
   // Data type of the tensor should be set as an attr of TupleToTensor op.
@@ -839,7 +843,7 @@ AnfNodePtrList InsertTypeTransformOp::ProcessTupleToTensor(const FuncGraphPtr &f
     auto seq_abs = input->abstract();
     MS_EXCEPTION_IF_NULL(seq_abs);
     if (!seq_abs->isa<abstract::AbstractSequence>()) {
-      MS_LOG(EXCEPTION) << "Input " << input->DebugString() << " is not tuple output";
+      MS_LOG_WITH_NODE(EXCEPTION, input) << "Input " << input->DebugString() << " is not tuple output";
     }
     data_type = seq_abs->cast<abstract::AbstractSequencePtr>()->ElementsType()[kIndex0]->type_id();
     MS_LOG(DEBUG) << "Input " << input->DebugString() << " real data type is " << data_type;

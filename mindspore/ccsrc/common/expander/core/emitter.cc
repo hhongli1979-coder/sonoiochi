@@ -22,10 +22,10 @@
 #include <utility>
 #include "include/common/utils/utils.h"
 #include "ir/anf.h"
-#include "ops/sequence_ops.h"
-#include "ops/math_ops.h"
-#include "ops/array_ops.h"
-#include "ops/framework_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/math_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "include/common/utils/convert_utils.h"
 #include "ir/functor.h"
 #include "ops/primitive_c.h"
@@ -105,9 +105,6 @@ PrimitivePtr Emitter::NewPrimitive(const std::string &op_name, const DAttr &attr
   PrimitivePtr prim = nullptr;
   if (mindspore::ops::IsPrimitiveFunction(op_name)) {
     prim = std::make_shared<Primitive>(op_name);
-    if (!attrs.empty()) {
-      prim->SetAttrs(attrs);
-    }
   } else {
     auto &func = Emitter::primc_func_cache()[op_name];
     if (func == nullptr) {
@@ -239,10 +236,10 @@ NodePtr Emitter::Tile(const NodePtr &node, const NodePtr &dims) {
 }
 
 NodePtr Emitter::BroadcastTo(const NodePtr &x, const NodePtr &y) {
+  // y must be NodePtr of Tensor
   if (IsDynamic(x->shape()) || IsDynamic(y->shape())) {
     return Emit("BroadcastTo", {x, Shape(y)});
   }
-
   return x->shape() == y->shape() ? x : Emit("BroadcastTo", {x, Shape(y)});
 }
 
@@ -318,7 +315,7 @@ NodePtr Emitter::ScalarToTensor(const NodePtr &node, const TypePtr &dtype) {
     return Emit("ScalarToTensor", {node, Value(static_cast<int64_t>(dtype->type_id()))});
   }
   MS_EXCEPTION_IF_NULL(scalar);
-  auto tensor = mindspore::ScalarToTensor(scalar);
+  auto tensor = mindspore::ScalarToTensor(scalar, dtype);
   return EmitValue(tensor);
 }
 
@@ -437,7 +434,7 @@ NodePtr Emitter::SumExt(const NodePtr &input, const NodePtr &axis, const NodePtr
   auto dtype = Value(static_cast<int64_t>(input_dtype_id));
   MS_EXCEPTION_IF_NULL(dtype);
 
-  return Emit("SumExt", {input, axis, keep_dims, dtype});
+  return SumExt(input, axis, keep_dims, dtype);
 }
 
 NodePtr Emitter::Gather(const NodePtr &params, const NodePtr &indices, const NodePtr &axis, int64_t batch_dims) {
@@ -565,16 +562,17 @@ NodePtr Emitter::TensorToTuple(const NodePtr &node) {
   return node;
 }
 
-std::tuple<NodePtr, NodePtr> Emitter::UnifyDtype2(const NodePtr &lhs, const NodePtr &rhs) {
-  auto it1 = type_vector_[lhs->dtype()->type_id()];
-  auto it2 = type_vector_[rhs->dtype()->type_id()];
-  if (!it1 || !it2 || it1 == it2) {
+std::tuple<NodePtr, NodePtr> Emitter::UnifyDtype(const NodePtr &lhs, const NodePtr &rhs) {
+  auto type1 = lhs->dtype()->type_id();
+  auto type2 = rhs->dtype()->type_id();
+  if (type1 == type2) {
     return {lhs, rhs};
   }
-  if (it1 < it2) {
-    return {this->Cast(lhs, rhs->dtype()), rhs};
-  }
-  return {lhs, this->Cast(rhs, lhs->dtype())};
+  TypeId dst_type_id = ConvertTypeForTensorsOrScalars(type1, type2);
+  auto dst_type = Value(static_cast<int64_t>(dst_type_id));
+  NodePtr ret1 = (type1 == dst_type_id) ? lhs : Emit("Cast", {lhs, dst_type});
+  NodePtr ret2 = (type2 == dst_type_id) ? rhs : Emit("Cast", {rhs, dst_type});
+  return {ret1, ret2};
 }
 
 NodePtr Emitter::SparseSoftmaxCrossEntropyWithLogits(const NodePtrList &inputs, const DAttr &attrs, const NodePtr &out,

@@ -12,13 +12,14 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-from tests.mark_utils import arg_mark
-import pytest
-import numpy as np
 import mindspore.nn as nn
-from mindspore.ops import operations as P
-from mindspore import Tensor, context
+import numpy as np
+import pytest
+from mindspore.common.api import _pynative_executor
 
+from mindspore import Tensor, context
+from mindspore.ops import operations as P
+from tests.mark_utils import arg_mark
 
 context.set_context(mode=context.GRAPH_MODE, device_target='CPU')
 
@@ -31,7 +32,9 @@ class AssertTEST(nn.Cell):
     def construct(self, cond, x):
         return self.assert1(cond, x)
 
-@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard',
+          essential_mark='essential')
 def test_assert_op():
     """
     Feature: Assert cpu kernel
@@ -53,8 +56,9 @@ def test_assert_op():
     l = Tensor(np.array([True, False]).astype(np.bool))
     context.set_context(mode=context.GRAPH_MODE)
     assert1(True, [a, b, c, d, e, f, g, h, i, j, k, l])
-    context.set_context(mode=context.PYNATIVE_MODE)
+    context.set_context(mode=context.PYNATIVE_MODE, pynative_synchronize=True)
 
     with pytest.raises(RuntimeError) as info:
         assert1(False, [a, b, c, d, e, f, g, h, i, j, k, l])
+        _pynative_executor.sync()
     assert "assert failed" in str(info.value)

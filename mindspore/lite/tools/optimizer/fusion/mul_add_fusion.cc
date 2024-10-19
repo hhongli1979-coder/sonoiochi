@@ -19,12 +19,12 @@
 #include <algorithm>
 #include <memory>
 #include <vector>
-#include "mindspore/core/ops/lite_ops.h"
+#include "mindspore/ops/op_def/lite_ops.h"
 #include "nnacl/op_base.h"
-#include "ops/fusion/add_fusion.h"
-#include "ops/fusion/mul_fusion.h"
-#include "ops/fusion/scale_fusion.h"
-#include "ops/op_utils.h"
+#include "infer/cxx_api/add_fusion.h"
+#include "infer/cxx_api/mul_fusion.h"
+#include "infer/cxx_api/scale_fusion.h"
+#include "ops_utils/op_utils.h"
 #include "tools/lite_exporter/fetch_content.h"
 #include "tools/optimizer/common/gllo_utils.h"
 
@@ -216,7 +216,7 @@ bool MulAddFusion::CopyNodeFormat(CNodePtr node, mindspore::ops::PrimitiveCPtr p
     MS_CHECK_TRUE_RET(value != nullptr, false);
     if (value->isa<mindspore::Int64Imm>()) {
       auto format = GetValue<int64_t>(value);
-      prim->AddAttr(mindspore::ops::kFormat, MakeValue(format));
+      (void)prim->AddAttr(mindspore::ops::kFormat, MakeValue(format));
     }
   }
   return true;

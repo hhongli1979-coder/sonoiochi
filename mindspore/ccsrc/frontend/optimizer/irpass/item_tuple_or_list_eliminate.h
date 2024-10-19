@@ -24,9 +24,9 @@
 #include <map>
 
 #include "frontend/optimizer/optimizer_caller.h"
-#include "mindspore/core/ops/structure_ops.h"
-#include "mindspore/core/ops/sequence_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/ops/op_def/structure_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "frontend/optimizer/anf_visitor.h"
 #include "frontend/operator/ops.h"
 #include "frontend/optimizer/irpass.h"
@@ -515,10 +515,11 @@ class TupleListGetitemDependReorder : public AnfVisitor {
   void Visit(const CNodePtr &cnode) override {
     // {prim::kPrimDepend, X, Y}
     constexpr auto depend_input_size = 3;
-    constexpr auto depend_index_two = 2;
+    constexpr auto depend_index_first = 1;
+    constexpr auto depend_index_second = 2;
     if (IsPrimitiveCNode(cnode, prim::kPrimDepend) && cnode->size() == depend_input_size) {
-      x_ = cnode->input(1);
-      y_ = cnode->input(depend_index_two);
+      x_ = cnode->input(depend_index_first);
+      y_ = cnode->input(depend_index_second);
     }
   }
 

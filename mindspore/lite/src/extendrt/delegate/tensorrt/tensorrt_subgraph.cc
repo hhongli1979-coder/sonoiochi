@@ -30,8 +30,8 @@
 #include "src/extendrt/delegate/delegate_utils.h"
 #include "src/extendrt/delegate/tensorrt/tensorrt_utils.h"
 #include "src/common/utils.h"
-#include "ops/auto_generate/gen_lite_ops.h"
-#include "ops/fusion/topk_fusion.h"
+#include "mindspore/ops/op_def/auto_generate/gen_lite_ops.h"
+#include "infer/cxx_api/topk_fusion.h"
 
 namespace mindspore::lite {
 TensorRTSubGraph::TensorRTSubGraph(std::vector<TensorRTOp *> ops, const std::vector<TensorInfo> &inputs,
@@ -438,6 +438,10 @@ int TensorRTSubGraph::MarkOutputs() {
                                  [=](const TensorInfo &input) { return input.Name() == output_name; });
     if (input_it != inputs_.end()) {
       nvinfer1::ITensor *trt_tensor = SetTensorRTNetworkInput(*input_it, GetInputIndexByName(input_it->Name()));
+      if (trt_tensor == nullptr) {
+        MS_LOG(ERROR) << "trt_tensor is nullptr!";
+        return RET_ERROR;
+      }
       ctx_->network()->markOutput(*trt_tensor);
       continue;
     }

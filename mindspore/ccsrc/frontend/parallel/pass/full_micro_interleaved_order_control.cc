@@ -23,7 +23,7 @@
 #include <queue>
 #include <unordered_map>
 #include <utility>
-#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "include/common/utils/utils.h"
 #include "frontend/parallel/step_parallel.h"
 
@@ -154,12 +154,12 @@ void InsertInterleavedNodesDepend(const FuncGraphManagerPtr &manager,
     auto comm_node_b = comm_node_list[1];
     auto next_comm_node_a = next_comm_node_list[0];
     auto next_comm_node_b = next_comm_node_list[1];
-    if (next_comm_node_a->size() < node_size_two || !IsPrimitiveCNode(next_comm_node_a->input(1)) ||
-        comm_node_b->size() < node_size_two || !IsPrimitiveCNode(comm_node_b->input(1))) {
+    if (next_comm_node_a->size() < node_size_two || !IsPrimitiveCNode(next_comm_node_a->input(kIndex1)) ||
+        comm_node_b->size() < node_size_two || !IsPrimitiveCNode(comm_node_b->input(kIndex1))) {
       continue;
     }
-    auto next_comm_node_a_input_node = next_comm_node_a->input(1)->cast<CNodePtr>();
-    auto comm_node_b_input_node = comm_node_b->input(1)->cast<CNodePtr>();
+    auto next_comm_node_a_input_node = next_comm_node_a->input(kIndex1)->cast<CNodePtr>();
+    auto comm_node_b_input_node = comm_node_b->input(kIndex1)->cast<CNodePtr>();
     auto comm_node_a_node_users = manager->node_users()[comm_node_a];
     auto comm_node_b_node_users = manager->node_users()[comm_node_b];
     if (comm_node_a_node_users.empty() || comm_node_b_node_users.empty()) {
@@ -170,16 +170,16 @@ void InsertInterleavedNodesDepend(const FuncGraphManagerPtr &manager,
     // comm_node_b_input -> depend -> comm_node_a_output
     std::vector<AnfNodePtr> depend1_inputs{NewValueNode(prim::kPrimDepend), comm_node_a, comm_node_b_input_node};
     auto depend_node1 = comm_node_a_output_node->func_graph()->NewCNode(depend1_inputs);
+    MS_EXCEPTION_IF_NULL(depend_node1);
     depend_node1->set_abstract(comm_node_a->abstract()->Clone());
     depend_node1->AddAttr("micro_interleaved_depend1", MakeValue(true));
-    MS_EXCEPTION_IF_NULL(depend_node1);
     manager->SetEdge(comm_node_a_output_node, comm_node_a_node_users.front().second, depend_node1);
     // next_comm_node_a_input -> depend -> comm_node_b_output
     std::vector<AnfNodePtr> depend2_inputs{NewValueNode(prim::kPrimDepend), comm_node_b, next_comm_node_a_input_node};
     auto depend_node2 = next_comm_node_a_input_node->func_graph()->NewCNode(depend2_inputs);
+    MS_EXCEPTION_IF_NULL(depend_node2);
     depend_node2->AddAttr("micro_interleaved_depend2", MakeValue(true));
     depend_node2->set_abstract(comm_node_b->abstract()->Clone());
-    MS_EXCEPTION_IF_NULL(depend_node2);
     manager->SetEdge(comm_node_b_output_node, comm_node_b_node_users.front().second, depend_node2);
   }
 }
@@ -296,9 +296,6 @@ void FullMicroInterleavedOrderControl(const FuncGraphPtr &graph) {
     return;
   }
   if (!parallel::ParallelContext::GetInstance()->enable_micro_interleaved()) {
-    return;
-  }
-  if (common::GetEnv("MS_ENABLE_FRONTEND_SCHEDULING_OPTIMIZATION") == "1") {
     return;
   }
   MS_EXCEPTION_IF_NULL(graph);

@@ -92,8 +92,10 @@ mindspore
     mindspore.async_ckpt_thread_status
     mindspore.build_searched_strategy
     mindspore.check_checkpoint
+    mindspore.ckpt_to_safetensors
     mindspore.convert_model
     mindspore.export
+    mindspore.get_ckpt_path_with_strategy
     mindspore.load
     mindspore.load_checkpoint
     mindspore.load_checkpoint_async
@@ -107,6 +109,7 @@ mindspore
     mindspore.parse_print
     mindspore.rank_list_for_transform
     mindspore.restore_group_info_list
+    mindspore.safetensors_to_ckpt
     mindspore.save_checkpoint
     mindspore.save_mindir
     mindspore.transform_checkpoint_by_rank
@@ -188,6 +191,7 @@ mindspore
     :toctree: mindspore
 
     mindspore.Profiler
+    mindspore.profiler.DynamicProfilerMonitor
     mindspore.SummaryCollector
     mindspore.SummaryLandscape
     mindspore.SummaryRecord
@@ -210,3 +214,13 @@ mindspore
     :toctree: mindspore
 
     mindspore.run_check
+
+
+安全
+^^^^^^^^^
+
+.. mscnautosummary::
+    :toctree: mindspore
+
+    mindspore.obfuscate_ckpt
+    mindspore.load_obf_params_into_net

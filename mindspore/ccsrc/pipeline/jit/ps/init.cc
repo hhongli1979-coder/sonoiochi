@@ -46,7 +46,7 @@
 #include "runtime/hardware/device_context_manager.h"
 #include "include/backend/mem_reuse/mem_dynamic_allocator.h"
 #include "frontend/parallel/tensor_layout/tensor_transform.h"
-
+#include "pipeline/llm_boost/llm_boost_binder.h"
 #include "pybind_api/gil_scoped_long_running.h"
 
 #ifndef ENABLE_SECURITY
@@ -56,6 +56,7 @@
 
 #include "pipeline/jit/pi/external.h"
 #include "include/common/np_dtype/np_dtypes.h"
+#include "include/common/amp/amp.h"
 
 namespace py = pybind11;
 using GraphExecutorPy = mindspore::pipeline::GraphExecutorPy;
@@ -105,13 +106,11 @@ void RegProfilerManager(const py::module *m) {
 }
 
 // level: 0, for developer user, 1, for general user;
-// profile_framework: 0, all host info, 1, host memory, 2, host time;
-// start_end: 0, start flag, 1, end flag, 2, no distinguish start and end.
 // Default parameter for host profile meaning: for developer user, collect both time and memory, record timestamp.
 void RegHostProfile(py::module *m) {
-  m->def("_collect_host_info", &CollectHostInfo, py::arg("module_name"), py::arg("event"), py::arg("stage"),
-         py::arg("level") = py::int_(0), py::arg("profile_framework") = py::int_(0),
-         py::arg("start_end") = py::int_(PROFILER_RECORD_STAMP), py::arg("custom_info") = py::dict())
+  m->def("collect_host_info", &CollectHostInfo, py::arg("module"), py::arg("event"), py::arg("stage"),
+         py::arg("start_time") = py::int_(0), py::arg("end_time") = py::int_(0), py::arg("level") = py::int_(0),
+         py::arg("custom_info") = py::dict())
     .def("get_clock_time", &GetClockTime)
     .def("get_clock_syscnt", &GetClockSyscnt);
 }
@@ -136,6 +135,14 @@ void RegFrameworkPythonProfileRecorder(py::module *m) {
     .def("record_end", &runtime::PythonProfilerRecorder::record_end, "record_end");
 }
 
+void RegLlmBoostBinder(const py::module *m) {
+  (void)py::class_<pipeline::LlmBoostBinder, std::shared_ptr<pipeline::LlmBoostBinder>>(*m, "LlmBoostBinder")
+    .def(py::init<const std::string &, const std::string &>())
+    .def("init", &pipeline::LlmBoostBinder::Init, "init")
+    .def("forward", &pipeline::LlmBoostBinder::Forward, "forward")
+    .def("set_kvcache", &pipeline::LlmBoostBinder::SetKVCache, "set_kvcache")
+    .def("set_weights", &pipeline::LlmBoostBinder::SetWeight, "set_weights");
+}
 }  // namespace profiler
 }  // namespace mindspore
 #endif  // ENABLE_SECURITY
@@ -164,9 +171,12 @@ void RegModule(py::module *m) {
   RegSecurity(m);
   RegForkUtils(m);
   RegNumpyTypes(m);
+  RegAmpModule(m);
+  RegStress(m);
   mindspore::hal::RegStream(m);
   mindspore::hal::RegEvent(m);
   mindspore::hal::RegMemory(m);
+  mindspore::hal::RegUtils(m);
   mindspore::pynative::RegPyNativeExecutor(m);
   mindspore::pynative::RegisterPyBoostFunction(m);
   mindspore::pijit::RegPIJitInterface(m);
@@ -182,6 +192,7 @@ void RegModule(py::module *m) {
   mindspore::abstract::RegPrimitiveFrontEval();
 #endif
   mindspore::ops::RegOpEnum(m);
+  mindspore::profiler::RegLlmBoostBinder(m);
 }
 
 void RegModuleHelper(py::module *m) {
@@ -261,6 +272,12 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("check_argument_consistency", &GraphExecutorPy::CheckArgumentsConsistency, "Check equal of arguments.")
     .def("clear_compile_arguments_resource", &GraphExecutorPy::ClearCompileArgumentsResource,
          "Clear resource when phase cached.")
+    .def("set_optimize_config", &GraphExecutorPy::SetOptimizeConfig, py::arg("opt_config") = py::list(),
+         "Set the optimizer config.")
+    .def("get_optimize_config", &GraphExecutorPy::GetOptimizeConfig, "Get the optimize config.")
+    .def("set_config_passes", &GraphExecutorPy::SetConfigPasses, py::arg("passes") = py::list(),
+         "Set the optimizer passes.")
+    .def("get_running_passes", &GraphExecutorPy::GetRunningPasses, "Get the running passes.")
     .def("inc_graph_cell_count", &GraphExecutorPy::IncGraphCellCount, "Increase the count of GraphCell instance.")
     .def("dec_graph_cell_count", &GraphExecutorPy::DecGraphCellCount, "Decrease the count of GraphCell instance.");
 
@@ -381,6 +398,8 @@ PYBIND11_MODULE(_c_expression, m) {
          "Set pipeline segment split num.")
     .def("get_pipeline_segment_split_num", &ParallelContext::pipeline_segment_split_num,
          "Get pipeline segment split num.")
+    .def("set_dump_local_norm", &ParallelContext::set_dump_local_norm, "Set dump_local_norm.")
+    .def("get_dump_local_norm", &ParallelContext::dump_local_norm, "Get dump_local_norm.")
     .def("set_pipeline_interleave", &ParallelContext::set_pipeline_interleave, "Set pipeline interleave.")
     .def("get_pipeline_interleave", &ParallelContext::pipeline_interleave, "Get pipeline interleave.")
     .def("set_pipeline_scheduler", &ParallelContext::set_pipeline_scheduler, "Set pipeline scheduler.")
@@ -563,7 +582,7 @@ PYBIND11_MODULE(_c_expression, m) {
 #ifndef ENABLE_SECURITY
     MS_LOG(INFO) << "Start mindspore.profiler...";
     try {
-      py::module profiler = py::module::import("mindspore.profiler").attr("EnvProfiler")();
+      auto profiler = py::module::import("mindspore.profiler").attr("EnvProfiler")();
       (void)profiler.attr("analyse")();
     } catch (const std::exception &e) {
       MS_LOG(ERROR) << "Failed to parse profiler data." << e.what();

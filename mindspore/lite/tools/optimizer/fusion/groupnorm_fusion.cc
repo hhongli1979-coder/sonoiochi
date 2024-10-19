@@ -19,16 +19,16 @@
 #include <algorithm>
 #include <vector>
 #include <memory>
-#include "mindspore/core/ops/math_ops.h"
-#include "mindspore/core/ops/lite_ops.h"
-#include "mindspore/core/ops/array_ops.h"
-#include "ops/fusion/groupnorm_fusion.h"
+#include "mindspore/ops/op_def/math_ops.h"
+#include "mindspore/ops/op_def/lite_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "infer/cxx_api/groupnorm_fusion.h"
 #include "include/common/utils/utils.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "securec/include/securec.h"
 #include "nnacl/op_base.h"
 #include "src/common/ops/ops_utils.h"
-#include "ops/op_utils.h"
+#include "ops_utils/op_utils.h"
 
 namespace mindspore {
 namespace opt {
@@ -133,8 +133,7 @@ bool GroupNormFusion::Init() const {
   return true;
 }
 
-bool GroupNormFusion::CheckPattern(const FuncGraphPtr &func_graph, const EquivPtr &equiv, int *num_groups,
-                                   float *epsilon, bool *affine) const {
+bool GroupNormFusion::CheckPattern(const EquivPtr &equiv, int *num_groups, float *epsilon, bool *affine) const {
   MS_ASSERT(equiv != nullptr);
   MS_ASSERT(epsilon != nullptr);
   MS_ASSERT(num_groups != nullptr);
@@ -275,7 +274,7 @@ const AnfNodePtr GroupNormFusion::Process(const FuncGraphPtr &func_graph, const 
   float epsilon = 0.0f;
   int num_groups = 0;
   bool affine = true;
-  if (!CheckPattern(func_graph, equiv, &num_groups, &epsilon, &affine)) {
+  if (!CheckPattern(equiv, &num_groups, &epsilon, &affine)) {
     return nullptr;
   }
   auto norm_cnode = CreateGroupNormNode(func_graph, equiv, num_groups, epsilon);

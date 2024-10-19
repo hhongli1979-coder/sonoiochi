@@ -19,11 +19,15 @@ from tests.mark_utils import arg_mark
 
 import mindspore as ms
 from mindspore import mint, Tensor, jit, context, JitConfig, ops
+from mindspore.common.api import _pynative_executor
+
+
 # from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
 
 @test_utils.run_with_cell
 def chunk_forward_func(x, chunks, dim):
     return mint.chunk(x, chunks, dim)
+
 
 @test_utils.run_with_cell
 def chunk_backward_func(x, chunks, dim):
@@ -56,7 +60,10 @@ def do_test_chunk_forward(mode):
         assert np.allclose(res.asnumpy(), exp)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@pytest.mark.level3
+@pytest.mark.env_onecard
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
 @pytest.mark.parametrize("mode", ['GE', 'pynative', 'KBK'])
 def test_chunk_forward_with_minus_dim(mode):
     """
@@ -83,7 +90,10 @@ def test_chunk_forward_with_minus_dim(mode):
         assert np.allclose(res.asnumpy(), exp)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
+@pytest.mark.level3
+@pytest.mark.env_onecard
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
 @pytest.mark.parametrize("mode", ['GE', 'pynative'])
 def test_chunk_forward(mode):
     """
@@ -94,7 +104,10 @@ def test_chunk_forward(mode):
     do_test_chunk_forward(mode)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
+@pytest.mark.level3
+@pytest.mark.env_onecard
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
 def test_chunk_forward_kbk():
     """
     Feature: Chunk
@@ -104,7 +117,10 @@ def test_chunk_forward_kbk():
     do_test_chunk_forward('KBK')
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
+@pytest.mark.level3
+@pytest.mark.env_onecard
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
 @pytest.mark.parametrize("mode", ['GE', 'pynative', 'KBK'])
 def test_chunk_backward(mode):
     """
@@ -128,7 +144,10 @@ def test_chunk_backward(mode):
     assert grad.asnumpy().shape == x.shape
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@pytest.mark.level3
+@pytest.mark.env_onecard
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_chunk_forward_dynamic_shape(context_mode):
     """
@@ -162,9 +181,10 @@ def test_chunk_forward_dynamic_shape(context_mode):
         input_tensor = Tensor(np.arange(24).reshape((4, 2, 3)).astype(np.int64))
         with pytest.raises(RuntimeError):
             _ = test_cell(input_tensor, chunks, dims)
+            _pynative_executor.sync()
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level3', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
 def test_chunk_forward_dynamic_rank(context_mode):
     """
@@ -181,9 +201,10 @@ def test_chunk_forward_dynamic_rank(context_mode):
     input_tensor = Tensor(np.arange(24).reshape((4, 2, 3)).astype(np.int64))
     with pytest.raises(RuntimeError):
         _ = test_cell(input_tensor, chunks, dims)
+        _pynative_executor.sync()
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level3', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_chunk_backward_dynamic_shape(context_mode):
     """
@@ -208,7 +229,7 @@ def test_chunk_backward_dynamic_shape(context_mode):
     assert np.allclose(out.asnumpy(), expect_output)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level3', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
 def test_chunk_backward_dynamic_rank(context_mode):
     """
@@ -225,9 +246,10 @@ def test_chunk_backward_dynamic_rank(context_mode):
     input_tensor = Tensor(np.arange(24).reshape((4, 2, 3)).astype(np.float64))
     with pytest.raises(RuntimeError):
         _ = test_cell(input_tensor, chunks, dims)
+        _pynative_executor.sync()
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level3', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_chunk_forward_mutable(context_mode):
     """
@@ -244,6 +266,7 @@ def test_chunk_forward_mutable(context_mode):
     if context_mode == ms.GRAPH_MODE:
         with pytest.raises(RuntimeError):
             _ = chunk_forward_func(x, ms.mutable(chunks), dims)
+            _pynative_executor.sync()
 
         with pytest.raises(RuntimeError):
             _ = chunk_forward_func(x, chunks, ms.mutable(dims))
@@ -251,3 +274,4 @@ def test_chunk_forward_mutable(context_mode):
         out = chunk_forward_func(x, ms.mutable(chunks), ms.mutable(dims))
         for res, exp in zip(out, expect):
             assert np.allclose(res.asnumpy(), exp)
+            _pynative_executor.sync()

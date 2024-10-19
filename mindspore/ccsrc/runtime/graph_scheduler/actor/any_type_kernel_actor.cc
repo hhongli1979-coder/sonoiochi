@@ -18,8 +18,8 @@
 #include <set>
 #include <functional>
 #include "include/common/debug/anf_ir_dump.h"
-#include "plugin/device/cpu/kernel/pyexecute/py_execute_cpu_kernel.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "kernel/cpu/pyexecute/py_execute_cpu_kernel.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "include/common/fallback.h"
 #include "include/common/utils/stub_tensor.h"
 #include "include/backend/py_execute_utils.h"
@@ -234,7 +234,7 @@ std::string GenerateIDForGraph(const std::vector<DeviceTensor *> &device_tensors
     }
     id = id + "index_" + std::to_string(index) + "_";
     const auto &device_tensor = device_tensors[index];
-    if (device_tensor == nullptr) {
+    if (device_tensor == nullptr || device_tensor->kernel_tensor() == nullptr) {
       MS_LOG(EXCEPTION) << "Empty device tensor index:" << index;
     }
     if (device_tensor->user_data() == nullptr) {
@@ -535,6 +535,7 @@ void AnyTypeKernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const cont
                     << " to device address:" << node_device_tensors_[i];
       node_device_tensors_[i]->kernel_tensor()->SetType(input_device_tensors_[i]->kernel_tensor()->GetType());
       node_device_tensors_[i]->kernel_tensor()->SetShape(input_device_tensors_[i]->kernel_tensor()->GetShape());
+      node_device_tensors_[i]->kernel_tensor()->SetValue(input_device_tensors_[i]->kernel_tensor()->GetValueTrack());
       MS_LOG(DEBUG) << "set shape:" << input_device_tensors_[i]->kernel_tensor()->GetShape()->ToString()
                     << " from device address:" << input_device_tensors_[i]
                     << " to device address:" << node_device_tensors_[i];
