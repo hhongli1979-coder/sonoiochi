@@ -18,9 +18,9 @@
 #include <memory>
 #include <vector>
 #include <string>
-#include "ops/sequence_ops.h"
-#include "ops/array_ops.h"
-#include "ops/framework_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "include/backend/optimizer/helper.h"
 #include "include/common/utils/utils.h"
 #include "include/common/utils/anfalgo.h"
@@ -197,7 +197,8 @@ const AnfNodePtr OptimizeDependence::Process(const FuncGraphPtr &func_graph, con
   bool inputs_changed = false;
   for (auto index : candidate_inputs) {
     if (index >= new_inputs.size()) {
-      MS_LOG(EXCEPTION) << "Index is out of the size of " << cnode->DebugString() << trace::DumpSourceLines(cnode);
+      MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Index is out of the size of " << cnode->DebugString()
+                                         << trace::DumpSourceLines(cnode);
     }
     auto replace_node = GetConvertNode(func_graph, cnode, index);
     if (replace_node != nullptr) {

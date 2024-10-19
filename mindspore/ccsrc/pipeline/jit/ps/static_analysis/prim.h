@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2023 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,9 +26,11 @@
 
 #include "utils/hash_map.h"
 #include "pipeline/jit/ps/static_analysis/evaluator.h"
+#include "pipeline/jit/ps/static_analysis/prim_to_function.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "ops/op_def.h"
 #include "ops/ops_frontend_func_impl.h"
+#include "include/common/visible.h"
 
 namespace mindspore {
 namespace abstract {
@@ -79,7 +81,7 @@ using StandardPrimEvaluatorPtr = std::shared_ptr<StandardPrimEvaluator>;
 
 class PythonPrimEvaluator final : public TrivialPrimEvaluator {
  public:
-  explicit PythonPrimEvaluator(const PrimitivePyPtr primitive)
+  explicit PythonPrimEvaluator(const PrimitivePyPtr &primitive)
       : TrivialPrimEvaluator("PythonPrimEvaluator"), prim_py_(primitive) {}
   ~PythonPrimEvaluator() override = default;
   MS_DECLARE_PARENT(PythonPrimEvaluator, TrivialPrimEvaluator);
@@ -100,14 +102,20 @@ using PrimitiveImpl = ValuePtr (*)(const ValuePtrList &);
 
 class UniformPrimEvaluator final : public TrivialPrimEvaluator {
  public:
-  UniformPrimEvaluator(const FunctionPtr func_desc, PrimitiveImpl impl, bool eval_value, const TypePtr specify_out_type)
+  UniformPrimEvaluator(const PrimitivePtr &primitive, const PrimitiveImpl &impl, bool eval_value,
+                       const TypePtr &specify_out_type)
       : TrivialPrimEvaluator("UniformPrimEvaluator"),
+        prim_(primitive),
         impl_(impl),
         eval_value_(eval_value),
-        func_desc_(func_desc),
-        nargs_(func_desc_->args().size()),
-        return_value_type_(func_desc_->retval()),
         specify_out_type_(specify_out_type) {
+    FunctionPtr func = nullptr;
+    (void)prim::PrimToFunction::GetInstance().GetFunction(primitive, &func);
+    MS_EXCEPTION_IF_NULL(func);
+    func_desc_ = func;
+    nargs_ = func->args().size();
+    return_value_type_ = func->retval();
+
     for (size_t i = 0; i < nargs_; ++i) {
       const TypePtr &type = func_desc_->args()[i];
       type_map_[type].push_back(i);
@@ -130,16 +138,19 @@ class UniformPrimEvaluator final : public TrivialPrimEvaluator {
     return args_abs_list;
   }
 
+  std::string ToString() const override { return identifier_ + "_" + prim_->name(); }
+
  protected:
   bool inplace_prim() const override { return false; }
 
  private:
+  PrimitivePtr prim_;
   PrimitiveImpl impl_;
   bool eval_value_;
-  const FunctionPtr func_desc_;
-  const std::size_t nargs_;
-  const TypePtr return_value_type_;
-  const TypePtr specify_out_type_;
+  FunctionPtr func_desc_;
+  std::size_t nargs_;
+  TypePtr return_value_type_;
+  TypePtr specify_out_type_;
   mindspore::HashMap<TypePtr, std::vector<size_t>, TypeHashById, TypeEqualById> type_map_;
 };
 
@@ -207,19 +218,6 @@ class SwitchEvaluator final : public Evaluator {
   }
 };
 
-class SwitchLayerEvaluator final : public Evaluator {
- public:
-  SwitchLayerEvaluator() : Evaluator("SwitchLayerEvaluator") {}
-  ~SwitchLayerEvaluator() override = default;
-  MS_DECLARE_PARENT(SwitchLayerEvaluator, Evaluator);
-  EvalResultPtr Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
-                    const AnfNodeConfigPtr &out_conf) override;
-
-  EvalResultPtr Eval(AnalysisEnginePtr, const AbstractBasePtrList &, const AnfNodeConfigPtr &) override {
-    MS_LOG(INTERNAL_EXCEPTION) << "Eval() should not be called, Run() method should be called";
-  }
-};
-
 class PrimitiveArgsToInputsEvaluator : public TransitionPrimEvaluator {
  public:
   explicit PrimitiveArgsToInputsEvaluator(const PrimitivePtr primitive)
@@ -246,17 +244,18 @@ class DoTransPrimitiveFunctionEvaluator : public TransitionPrimEvaluator {
   PrimitivePtr prim_;
 };
 
-class PartialToEndEvaluator : public TransitionPrimEvaluator {
+class PrimInstanceEvaluator : public TransitionPrimEvaluator {
  public:
-  explicit PartialToEndEvaluator(const AbstractFunctionPtr &primal_func)
-      : TransitionPrimEvaluator("PartialToEndEvaluator"), primal_func_(primal_func) {}
-  ~PartialToEndEvaluator() override = default;
-  MS_DECLARE_PARENT(PartialToEndEvaluator, TransitionPrimEvaluator);
+  explicit PrimInstanceEvaluator(const std::string &prim_name, const AnfNodePtr node)
+      : TransitionPrimEvaluator("PrimInstanceEvaluator"), prim_name_(prim_name), instance_node_(AnfNodePtr(node)) {}
+  ~PrimInstanceEvaluator() override = default;
+  MS_DECLARE_PARENT(PrimInstanceEvaluator, TransitionPrimEvaluator);
   EvalResultPtr EvalPrim(const AnalysisEnginePtr &, const AbstractBasePtrList &args_abs_list, const ConfigPtr &,
                          const AnfNodeConfigPtr &out_conf) override;
 
  private:
-  AbstractFunctionPtr primal_func_;
+  std::string prim_name_;
+  AnfNodeWeakPtr instance_node_;
 };
 
 class ConstexprEvaluator : public TransitionPrimEvaluator {
@@ -309,11 +308,13 @@ bool IsSubtype(const AbstractBasePtr x, const TypePtr model);
 void ClearPrimEvaluatorMap();
 
 py::dict ConvertAbstractToPython(const AbstractBasePtr &abs_base, bool only_convert_value = false);
-py::tuple PreparePyInputs(const AbstractBasePtrList &args);
-AbstractBasePtr PyInferRes2Abstract(const PrimitivePyPtr &prim_py, const py::dict &output);
+ME_EXPORT py::tuple PreparePyInputs(const AbstractBasePtrList &args);
+ME_EXPORT AbstractBasePtr PyInferRes2Abstract(const PrimitivePyPtr &prim_py, const py::dict &output);
 
 // Get the __init__() arguments of the PrimitivePy object.
 AnfNodePtrList GetPrimitiveInitArgs(const PrimitivePyPtr &prim_py, const ops::OpDef *op_def);
+
+bool ValidateArgSpecialType(const std::string &op_name, const AbstractBasePtr &abs, const ops::OpInputArg &op_arg);
 
 // Process the primitive's arguments (such as dtype auto-cast, add argument with default-value...),
 // then generate the primitive CNode and add it to graph.

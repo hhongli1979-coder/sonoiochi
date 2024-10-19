@@ -1,4 +1,4 @@
-# Copyright 2020-2022 Huawei Technologies Co., Ltd
+# Copyright 2020-2024 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -51,7 +51,7 @@ def _check_input_data_type(input_data):
                     np.float16, np.float32, np.float64, np.bool_, np.str_, np.complex64, np.complex128)
     if isinstance(input_data, np.ndarray) and input_data.dtype not in valid_dtypes and \
             input_data.dtype.kind != 'U' and input_data.dtype.kind != 'S' and \
-            input_data.dtype.kind != 'T':  # Support dtype np.str_ and npy_bfloat16
+            not (input_data.dtype.kind == 'V' and input_data.dtype.char == 'E'):  # Support np.str_ and np.bfloat16
         new_line = '\n'
         for index, x in np.ndenumerate(input_data):
             if np.array(x).dtype not in valid_dtypes:
@@ -85,11 +85,11 @@ def tensor(input_data=None, dtype=None, shape=None, init=None, internal=False, c
     based on the `dtype` argument.
 
     Please refer to `Creating and Using Tensor
-    <https://www.mindspore.cn/docs/en/master/note/static_graph_syntax_support.html#mindspore-user-defined-data-types>`_ .
+    <https://www.mindspore.cn/docs/en/master/model_train/program_form/static_graph.html#mindspore-user-defined-data-types>`_ .
 
     The difference between it and the Tensor class is that it adds
     `Annotation
-    <https://www.mindspore.cn/docs/en/master/design/dynamic_graph_and_static_graph.html?#annotation-type>`_
+    <https://www.mindspore.cn/docs/en/master/model_train/program_form/static_graph.html#annotation-type>`_
     which can prevent the generation of AnyType compared to the Tensor class.
 
     The arguments and return values are the same as the Tensor class. Also see: :class:`mindspore.Tensor`.
@@ -143,6 +143,8 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             Default: ``False`` .
         const_arg (bool): Whether the tensor is a constant when it is used for the argument of a network.
             Default: ``False`` .
+        device(str): This parameter is reserved and does not need to be configured.
+            Default: ``None`` .
 
     Outputs:
         Tensor.
@@ -205,7 +207,8 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
     """
     delta_seed = 0
 
-    def __init__(self, input_data=None, dtype=None, shape=None, init=None, internal=False, const_arg=False):
+    def __init__(self, input_data=None, dtype=None, shape=None, init=None, internal=False, const_arg=False,
+                 device=None):
         self.init_finished = False
         if isinstance(input_data, (Tensor, Tensor_)) and dtype is not None:
             logger.info("It is suggested to use 'Tensor.astype()' to convert the dtype of a Tensor.")
@@ -263,6 +266,9 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
                     else:
                         Tensor_.__init__(self, input_data)
                     validator.check_value_type('const_arg', const_arg, bool, 'Tensor')
+
+        if device is not None and device != "CPU":
+            raise ValueError(f"Only 'CPU' is supported for device, but got ${device}.")
 
         self.const_arg = const_arg
         self.virtual_flag = False
@@ -706,8 +712,9 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
         Examples:
             >>> from mindspore import Tensor
+            >>> from mindspore import dtype as mstype
             >>> import numpy as np
-            >>> x = Tensor(np.array([[1, 2], [3, 4]]))
+            >>> x = Tensor(np.array([[1, 2], [3, 4]]), dtype=mstype.int64)
             >>> output = x.strides
             >>> print(output)
             (16, 8)
@@ -2399,6 +2406,39 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         x = x.astype(origin_dtype)
         return x
 
+    def copy_(self, src, non_blocking=False):
+        """
+        Copies the elements from src into self tensor and returns self.
+
+        .. warning::
+            This is an experimental API that is subject to change or deletion.
+            The `src` tensor must be broadcastable with the `self` tensor. It may be of a different data type.
+
+        Args:
+            src (Tensor): the source tensor to copy from.
+            non_blocking (bool): no effect currently.
+
+        Returns:
+            Return self Tensor.
+
+        Supported Platforms:
+            ``Ascend``
+
+        Examples:
+            >>> import numpy as np
+            >>> from mindspore import Tensor
+            >>> a = Tensor(np.ones((3,3)).astype("float32"))
+            >>> b = Tensor(np.zeros((3,3)).astype("float32"))
+            >>> a.copy_(b)
+            >>> print(a)
+            [[0. 0. 0.]
+            [0. 0. 0.]
+            [0. 0. 0.]]
+        """
+        if non_blocking:
+            logger.warning(f"'non_blocking' == True has no effect")
+        return tensor_operator_registry.get("copy_")(self, src)
+
     def max(self, axis=None, keepdims=False, *, initial=None, where=True, return_indices=False):
         """
         Return the maximum of a tensor or maximum along an axis.
@@ -2763,7 +2803,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             opt_shard_group(str): Optimizer shard group which is used in auto or semi auto parallel mode
                 to get one shard of a parameter's slice. For more information about optimizer parallel, please refer to:
                 `Optimizer Parallel
-                <https://www.mindspore.cn/tutorials/experts/en/master/parallel/optimizer_parallel.html>`_.
+                <https://www.mindspore.cn/docs/en/master/model_train/parallel/optimizer_parallel.html>`_.
                 Default: ``None``.
 
         Returns:
@@ -2995,16 +3035,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             >>> print(x.trace())
             3.0
         """
-        if offset == 0 and axis1 == 0 and axis2 == 1 and dtype is None:
-            return tensor_operator_registry.get('trace')(self)
-        d = self.diagonal(offset, axis1=axis1, axis2=axis2)
-        shape = d.shape
-        if dtype is None:
-            dtype = d.dtype
-        if shape[-1] == 0:
-            return tensor_operator_registry.get('fill')(dtype, shape[:-1], 0)
-        res = tensor_operator_registry.get('reduce_sum')(d.astype(mstype.float32), -1)
-        return res.astype(dtype)
+        return tensor_operator_registry.get('tracev2')(self, offset, axis1, axis2, dtype)
 
     def take(self, indices, axis=None, mode='clip'):
         """
@@ -3164,6 +3195,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             sorter (Union[int, list, tuple, Tensor]): optional tensor of
                 integer indices that sort the tensor into ascending order on the innermost dimension
                 and the type must be int64. They are typically the result of argsort. Default: ``None`` .
+                CPU and GPU can only use default values
 
         Returns:
             Tensor, array of insertion points with the same shape as `v`.
@@ -3217,10 +3249,10 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
     def uniform(self, from_=0., to=1., generator=None):
         r"""
-        Generates random numbers in the half-open interval [from_, to).
+        Generates random numbers in the half-open interval [from\_, to).
 
         Args:
-            from_ (number): The lower bound of the interval.
+            from\_ (number): The lower bound of the interval.
             to (number): The upper bound of the interval.
             generator (Generator, optional): The random seed. Default: None.
 
@@ -4758,7 +4790,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         mode = context.get_context("mode")
         if mode != context.PYNATIVE_MODE:
             raise ValueError(f"The method of 'move_to' only supported in pynative mode, but got: {mode}.")
-        return Tensor(Tensor_.move_to(self, to, blocking))
+        return Tensor(Tensor_.move_to(self, to, blocking), device="CPU" if to == "CPU" else None)
 
 
     def _offload(self):

@@ -20,11 +20,11 @@
 #include <set>
 #include <unordered_map>
 #include <utility>
-#include "mindspore/core/ops/sequence_ops.h"
-#include "mindspore/core/ops/lite_ops.h"
-#include "mindspore/core/ops/array_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
-#include "ops/op_utils.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/lite_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
+#include "ops_utils/op_utils.h"
 #include "src/common/common.h"
 #include "src/common/utils.h"
 #include "tools/common/tensor_util.h"
@@ -138,12 +138,12 @@ STATUS FindAreaSurroundedByTranspose(const FuncGraphPtr &func_graph, const CNode
       continue;
     }
     if (in_nodes->find(cur_node) == in_nodes->end()) {
-      middle_nodes->insert(cur_node);
+      (void)middle_nodes->insert(cur_node);
       // insert pre nodes.
       auto origin_inputs = cur_node->inputs();
       lite::RemoveIfDepend(cur_node);
       if (CheckIsAllInputsParam(cur_node)) {
-        in_nodes->insert(cur_node);
+        (void)in_nodes->insert(cur_node);
       } else {
         DealWithInputNodes(func_graph, cur_node, in_nodes, not_trans_in_nodes, middle_nodes, &queue_nodes,
                            &is_pre_nodes);

@@ -15,7 +15,7 @@
  */
 
 #include "plugin/device/ascend/hal/hardware/ascend_collective_comm_lib.h"
-#include "ops/ascend_op_name.h"
+#include "mindspore/ops/op_def/ascend_op_name.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
 #include "runtime/hardware/device_context_manager.h"
@@ -35,12 +35,27 @@ namespace ascend {
     }                                                               \
   } while (0)
 
+#define EXCEPTION_IF_HCCL_RUN_CHECK_FAIL(op_name, group, op)            \
+  do {                                                                  \
+    auto hccl_result = static_cast<int64_t>(op);                        \
+    if (hccl_result != 0) {                                             \
+      MS_LOG(EXCEPTION) << (op_name) << " failed: #" << (group) << "#"; \
+    }                                                                   \
+  } while (0)
+
 #define HCCL_GROUP_CHECK_EMPTY(group)                              \
   do {                                                             \
     if ((group).length() == 0) {                                   \
       MS_LOG(ERROR) << "The length of group name should not be 0"; \
       return false;                                                \
     }                                                              \
+  } while (0)
+
+#define EXCEPTION_IF_HCCL_GROUP_CHECK_EMPTY(group)                     \
+  do {                                                                 \
+    if ((group).length() == 0) {                                       \
+      MS_LOG(EXCEPTION) << "The length of group name should not be 0"; \
+    }                                                                  \
   } while (0)
 
 #define HCCL_GROUP_CHECK_IS_WORLD(group)                                   \
@@ -126,7 +141,7 @@ bool AscendCollectiveCommLib::Initialize(uint32_t global_rank, uint32_t global_r
       MS_LOG(WARNING)
         << "Launch Ascend distributed job in RankTable manner. This manner will be deprecated in later version of "
            "MindSpore. \n Please switch to 'msrun' or 'mpirun'. You can refer to this link about how to use these "
-           "commands: https://www.mindspore.cn/tutorials/experts/zh-CN/master/parallel/startup_method.html.";
+           "commands: https://www.mindspore.cn/docs/zh-CN/master/model_train/parallel/startup_method.html.";
       return InitializeHccl();
     } else {
       if (hccl::HcclAdapter::GetInstance().UseHcclCM()) {
@@ -245,37 +260,37 @@ std::string AscendCollectiveCommLib::HcclInnerCommName(const std::string &group_
 
 uint32_t AscendCollectiveCommLib::GetRankId(const std::string &group_name) {
   uint32_t rank_id = 0;
-  HCCL_RUN_CHECK(std::string("get rank_id"), group_name,
-                 hccl::HcclAdapter::GetInstance().HcclGetRankId(group_name, &rank_id));
+  EXCEPTION_IF_HCCL_RUN_CHECK_FAIL(std::string("get rank_id"), group_name,
+                                   hccl::HcclAdapter::GetInstance().HcclGetRankId(group_name, &rank_id));
   return rank_id;
 }
 
 uint32_t AscendCollectiveCommLib::GetGroupSize(const std::string &group_name) {
-  HCCL_GROUP_CHECK_EMPTY(group_name);
+  EXCEPTION_IF_HCCL_GROUP_CHECK_EMPTY(group_name);
   uint32_t rank_size = 0;
-  HCCL_RUN_CHECK(std::string("get rank size"), group_name,
-                 hccl::HcclAdapter::GetInstance().HcclGetRankSize(group_name, &rank_size));
+  EXCEPTION_IF_HCCL_RUN_CHECK_FAIL(std::string("get rank size"), group_name,
+                                   hccl::HcclAdapter::GetInstance().HcclGetRankSize(group_name, &rank_size));
   return rank_size;
 }
 
 uint32_t AscendCollectiveCommLib::GetLocalRankId(const std::string &group_name) {
   uint32_t rank_id = 0;
-  HCCL_RUN_CHECK(std::string("get rank_id"), group_name,
-                 hccl::HcclAdapter::GetInstance().HcclGetLocalRankId(group_name, &rank_id));
+  EXCEPTION_IF_HCCL_RUN_CHECK_FAIL(std::string("get rank_id"), group_name,
+                                   hccl::HcclAdapter::GetInstance().HcclGetLocalRankId(group_name, &rank_id));
   return rank_id;
 }
 
 uint32_t AscendCollectiveCommLib::GetLocalGroupSize(const std::string &group_name) {
-  HCCL_GROUP_CHECK_EMPTY(group_name);
+  EXCEPTION_IF_HCCL_GROUP_CHECK_EMPTY(group_name);
   uint32_t rank_size = 0;
-  HCCL_RUN_CHECK(std::string("get rank size"), group_name,
-                 hccl::HcclAdapter::GetInstance().HcclGetLocalRankSize(group_name, &rank_size));
+  EXCEPTION_IF_HCCL_RUN_CHECK_FAIL(std::string("get rank size"), group_name,
+                                   hccl::HcclAdapter::GetInstance().HcclGetLocalRankSize(group_name, &rank_size));
   return rank_size;
 }
 
 uint32_t AscendCollectiveCommLib::GetWorldRankFromGroupRank(const std::string &group_name, uint32_t local_rank) {
   uint32_t world_rank_id = 0;
-  HCCL_RUN_CHECK(
+  EXCEPTION_IF_HCCL_RUN_CHECK_FAIL(
     std::string("get world rank id"), group_name,
     hccl::HcclAdapter::GetInstance().HcclGetWorldRankFromGroupRank(group_name, local_rank, &world_rank_id));
   return world_rank_id;
@@ -283,10 +298,19 @@ uint32_t AscendCollectiveCommLib::GetWorldRankFromGroupRank(const std::string &g
 
 uint32_t AscendCollectiveCommLib::GetGroupRankFromWorldRank(uint32_t world_rank, const std::string &group_name) {
   uint32_t local_rank_id = 0;
-  HCCL_RUN_CHECK(
+  EXCEPTION_IF_HCCL_RUN_CHECK_FAIL(
     std::string("get local rank id"), group_name,
     hccl::HcclAdapter::GetInstance().HcclGetGroupRankFromWorldRank(world_rank, group_name, &local_rank_id));
   return local_rank_id;
+}
+
+bool AscendCollectiveCommLib::ResumeHcclComm() {
+  for (auto &group : groups_) {
+    auto hccl_comm = HcclCommunicator(group.first);
+    HCCL_RUN_CHECK(std::string("resume communicate group"), group.first,
+                   hccl::HcclAdapter::GetInstance().HcclCommResume(hccl_comm));
+  }
+  return true;
 }
 }  // namespace ascend
 

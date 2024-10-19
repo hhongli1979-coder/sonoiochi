@@ -26,6 +26,7 @@ from mindspore.common.sparse_tensor import RowTensorInner
 from mindspore.ops.composite.base import _append, _insert, _pop, _list_clear, _reverse, \
     _extend, _dict_setitem, _dict_clear, _haskey, _update, _fromkeys
 from mindspore.ops.operations._sequence_ops import TensorToTuple
+from mindspore.ops.auto_generate import trace_v2_op
 
 from ... import _checkparam as validator
 from ..._checkparam import check_is_number, check_reshape_shp, check_axis_in_range, \
@@ -68,6 +69,37 @@ itemsize_map = {mstype.bool_: 1, mstype.int8: 1, mstype.uint8: 1,
                 mstype.float64: 8, mstype.int64: 8, mstype.uint64: 8}
 
 nan_tensor = Tensor(float('nan'), dtype=mstype.float32)
+
+_map = composite.HyperMap()
+
+
+def hypermap_dynamic_tuple(func, *inputs):
+    """Make hypermap for dynamic shape tuple."""
+    iter_len = len(inputs[0])
+    i = 0
+    ret = F.make_tuple()
+    while i < iter_len:
+        cur_input = F.make_tuple()
+        for m in inputs:
+            cur_input = cur_input + F.make_tuple(m[i])
+        new_out = _map(func, *cur_input)
+        ret = ret + F.make_tuple(new_out)
+        i = i + 1
+    return ret
+
+def hypermap_dynamic_list(func, *inputs):
+    """Make hypermap for dynamic shape list."""
+    iter_len = len(inputs[0])
+    i = 0
+    ret = F.make_list()
+    while i < iter_len:
+        cur_input = F.make_tuple()
+        for m in inputs:
+            cur_input = cur_input + F.make_tuple(m[i])
+        new_out = _map(func, *cur_input)
+        ret = ret + F.make_list(new_out)
+        i = i + 1
+    return ret
 
 
 def mean(x, axis=None, keep_dims=False):
@@ -1598,17 +1630,7 @@ def trace(x, offset=0, axis1=0, axis2=1, dtype=None):
         >>> print(x.trace())
         3.0
     """
-    if offset == 0 and axis1 == 0 and axis2 == 1 and dtype is None:
-        return F.trace(x)
-    d = x.diagonal(offset, axis1=axis1, axis2=axis2)
-    shape = d.shape
-    if dtype is None:
-        dtype = d.dtype
-    dtype = check_astype_dtype_const(dtype)
-    if shape[-1] == 0:
-        return F.fill(dtype, shape[:-1], 0)
-    res = F.reduce_sum(d.astype(mstype.float32), -1)
-    return res.astype(dtype)
+    return trace_v2_op(x, offset, axis1, axis2, dtype)
 
 
 def take(x, indices, axis=None, mode='clip'):
@@ -1794,7 +1816,7 @@ def searchsorted(x, v, side='left', sorter=None):
             no suitable index, return either 0 or N (where N is the length of `a`).
         sorter (Union[int, float, bool, list, tuple, Tensor]): 1-D optional array of
             integer indices that sort array `a` into ascending order. They are typically
-            the result of argsort.
+            the result of argsort. CPU and GPU can only use default values
 
     Returns:
         Tensor, array of insertion points with the same shape as `v`.
@@ -2435,6 +2457,7 @@ def list_func(data):
         ret = ret + F.make_list(i)
     return ret
 
+
 def tuple_func(data):
     """Implementation of `tuple`."""
     if isinstance(data, (CSRTensor, COOTensor, RowTensorInner)):
@@ -2453,7 +2476,7 @@ def tuple_func(data):
 
 
 def ms_zip(*data):
-    """Implementation of `tuple`."""
+    """Packs elements in the corresponding positions in multiple sequences into tuples."""
     x = ()
     for i in data:
         if isinstance(i, Tensor):
@@ -3002,7 +3025,7 @@ def tensor_scatter_mul(input_x, indices, updates):
     `indices`, with values from `updates`. When multiple value are given for the same index,
     the output result will be the division of values.
     """
-    return F.tensor_sactter_mul(input_x, indices, updates)
+    return F.tensor_scatter_mul(input_x, indices, updates)
 
 
 def tensor_sactter_div(input_x, indices, updates):

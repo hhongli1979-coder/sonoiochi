@@ -18,15 +18,14 @@
 #include <vector>
 #include <memory>
 
-#include "mindspore/core/ops/other_ops.h"
-#include "mindspore/core/ops/array_ops.h"
-#include "mindspore/core/ops/math_ops.h"
-#include "mindspore/core/ops/nn_optimizer_ops.h"
-#include "mindspore/core/ops/nn_ops.h"
+#include "mindspore/ops/op_def/other_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/math_ops.h"
+#include "mindspore/ops/op_def/nn_optimizer_ops.h"
+#include "mindspore/ops/op_def/nn_ops.h"
 #include "frontend/parallel/pass/split_layernorm_comm_fp.h"
 #include "frontend/parallel/step_parallel.h"
 #include "include/common/utils/utils.h"
-#include "ir/pattern_matcher.h"
 
 namespace mindspore {
 namespace parallel {
@@ -126,7 +125,8 @@ CNodePtr NewSplitCNodeAndSetAbstract(const FuncGraphPtr &func_graph, const AnfNo
   MS_EXCEPTION_IF_NULL(input_node);
   auto input_node_shape = BaseShapeToShape(AnfAlgo::GetOutputDetailShape(input_node, 0));
   if (output_num == 0) {
-    MS_LOG(EXCEPTION) << "The input 'output_num' must be a positive integer, but got " << output_num;
+    MS_LOG_WITH_NODE(EXCEPTION, input_node)
+      << "The input 'output_num' must be a positive integer, but got " << output_num;
   }
   if (LongToSize(axis) >= input_node_shape.size() || input_node_shape[axis] % output_num != 0) {
     return nullptr;

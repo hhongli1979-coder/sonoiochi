@@ -23,7 +23,7 @@
 #include <vector>
 
 #include "frontend/optimizer/optimizer.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "frontend/optimizer/irpass.h"
 #include "frontend/optimizer/anf_visitor.h"
 #include "utils/ms_utils.h"
@@ -48,10 +48,14 @@ class ExpandVmapPrim : public ExpandMetaFgPrim {
   using VisitedHashSetPair = std::pair<mindspore::HashSet<FuncGraphPtr>, mindspore::HashSet<AnfNodePtr>>;
   void ExpandVmapValueNode(const FuncGraphPtr &vmap_fg, const pipeline::ResourceBasePtr &resource,
                            VisitedHashSetPair *visited_pair, int axis_size);
+
+  void ExpandVmapInput(const FuncGraphPtr &vmap_fg, const FuncGraphManagerPtr &manager,
+                       const mindspore::HashSet<AnfNodePtr> &visited_node, const AnfNodePtr &node);
   void ExpandVmapFreeVariable(const FuncGraphPtr &vmap_fg, const FuncGraphManagerPtr &manager,
                               const mindspore::HashSet<AnfNodePtr> &visited_node);
   void ExpandVmapPartialInputs(const FuncGraphPtr &vmap_fg, const FuncGraphManagerPtr &manager,
                                const mindspore::HashSet<AnfNodePtr> &visited_node);
+
   FuncGraphPtr ExpandVmapFuncGraph(const FuncGraphPtr &vmap_fg, const pipeline::ResourceBasePtr &resource,
                                    int axis_size, VisitedHashSetPair *visited_pair);
   // Entry to perform Vmap transformation.

@@ -396,6 +396,7 @@ from .math_func import (
     kron,
     rot90,
     remainder,
+    remainder_ext,
     iou,
     bmm,
     trapz,
@@ -480,6 +481,7 @@ from .nn_func import (
     hardshrink,
     soft_shrink,
     is_floating_point,
+    incre_flash_attention,
     intopk,
     interpolate,
     upsample,
@@ -630,6 +632,7 @@ from .grad import (
 )
 from .debug_func import (
     print_,
+    tensordump
 )
 from .image_func import (
     bounding_box_decode,
@@ -728,6 +731,18 @@ from .fft_func import (
     ifftshift,
     rfft,
     irfft,
+    rfft2,
+    irfft2,
+    rfftn,
+    irfftn,
+    hfft,
+    ihfft,
+    hfft2,
+    ihfft2,
+    hfftn,
+    ihfftn,
+    fftfreq,
+    rfftfreq
 )
 from .other_func import (
     depend,

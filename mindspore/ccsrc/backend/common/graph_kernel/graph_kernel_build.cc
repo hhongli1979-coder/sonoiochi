@@ -22,7 +22,7 @@
 #include <map>
 #include <unordered_set>
 #include <algorithm>
-#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "kernel/graph_kernel/graph_kernel_json_generator.h"
@@ -330,8 +330,8 @@ bool GraphKernelBuild::SplitNodes(const std::vector<kernel::JsonNodePair> &nodes
     MS_EXCEPTION_IF_NULL(cnode);
     if (!splitter_.TrySplit(cnode)) {
       // This means the compiled failed node also can not be split.
-      MS_LOG(EXCEPTION) << "Node [" << node->fullname_with_scope() << "] with kernel name [" << kernel_name
-                        << "] compiled failed and can not be split.";
+      MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Node [" << node->fullname_with_scope() << "] with kernel name ["
+                                         << kernel_name << "] compiled failed and can not be split.";
     }
     result = true;
   }

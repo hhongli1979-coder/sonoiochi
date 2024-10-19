@@ -19,9 +19,9 @@
 #include <algorithm>
 #include <utility>
 
-#include "mindspore/core/ops/sequence_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
-#include "mindspore/core/ops/structure_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
+#include "mindspore/ops/op_def/structure_ops.h"
 #include "utils/hash_set.h"
 #include "ir/func_graph_cloner.h"
 #include "abstract/utils.h"
@@ -130,106 +130,6 @@ FuncGraphPtr GetCloneBpropGraph(const MetaFuncGraphPtr &meta_func_graph, const F
     BasicClone(generated_func_graph, false, std::make_shared<UpdateInfo>(scope, bound_cnode->debug_info()));
   return cloned_func_graph;
 }
-
-bool IsSideEffectCNode(const AnfNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node);
-  const auto &primitive = GetCNodePrimitiveWithoutDoSignature(node);
-  if (primitive != nullptr) {
-    auto effect_info = GetPrimEffectInfo(primitive);
-    if (effect_info.memory || effect_info.io) {
-      MS_LOG(DEBUG) << "Side Effect Primitive CNode: " << node->DebugString();
-      return true;
-    }
-  } else if (node->isa<CNode>()) {
-    // Call side effect node.
-    auto first_node = node->cast<CNodePtr>()->input(0);
-    if (first_node->isa<CNode>() && IsSideEffectCNode(first_node)) {
-      return true;
-    }
-  }
-  return false;
-}
-
-bool HasIsolatedSideEffectNode(const FuncGraphPtr &func_graph);
-
-bool CheckSideEffect(const AnfNodePtr &input) {
-  if (IsSideEffectCNode(input)) {
-    MS_LOG(DEBUG) << "Multiple side-effect node: " << input->DebugString();
-    return true;
-  }
-  // Process {Depend -> StopGradient -> MakeTuple(call function, ...)}.
-  if (input->isa<CNode>()) {
-    auto fn_input = input->cast<CNodePtr>()->input(0);
-    if (IsValueNode<prim::UnpackCall>(fn_input)) {
-      fn_input = input->cast<CNodePtr>()->input(1);
-    }
-    if (IsValueNode<FuncGraph>(fn_input)) {
-      auto func = GetValueNode<FuncGraphPtr>(fn_input);
-      if (IsSideEffectCNode(func->output()) || HasIsolatedSideEffectNode(func)) {
-        MS_LOG(DEBUG) << "Single nested side-effect node: " << input->DebugString();
-        return true;
-      }
-    }
-  }
-  return false;
-}
-
-bool HasIsolatedSideEffectNode(const FuncGraphPtr &func_graph) {
-  MS_EXCEPTION_IF_NULL(func_graph);
-  const auto node = func_graph->output();
-  if (!IsPrimitiveCNode(node, prim::kPrimDepend)) {
-    return false;
-  }
-  auto cnode = dyn_cast<CNode>(node);
-  MS_EXCEPTION_IF_NULL(cnode);
-  auto attr_sort_rhs_first = cnode->GetAttr(kAttrTopoSortRhsFirst);
-  auto sort_rhs_first =
-    attr_sort_rhs_first != nullptr && attr_sort_rhs_first->isa<BoolImm>() && GetValue<bool>(attr_sort_rhs_first);
-  if (!sort_rhs_first) {
-    // Return false if it's definitely not side-effect Depend CNode.
-    return false;
-  }
-
-  // To check side-effect nodes in {Depend -> StopGradient -> MakeTuple(...)}.
-  constexpr size_t stop_gradient_pos = 2;
-  auto stop_gradient_node = cnode->input(stop_gradient_pos);
-  auto stop_gradient_cnode = dyn_cast<CNode>(stop_gradient_node);
-  MS_EXCEPTION_IF_NULL(stop_gradient_cnode);
-  constexpr size_t isolated_node_pos = 1;
-  auto isolated_node = stop_gradient_cnode->input(isolated_node_pos);
-  MS_EXCEPTION_IF_NULL(isolated_node);
-  if (CheckSideEffect(isolated_node)) {
-    return true;
-  }
-  if (IsPrimitiveCNode(isolated_node, prim::kPrimMakeTuple)) {
-    auto isolated_cnode = dyn_cast<CNode>(isolated_node);
-    MS_EXCEPTION_IF_NULL(isolated_cnode);
-    for (size_t i = 1; i < isolated_cnode->size(); ++i) {
-      auto input = isolated_cnode->input(i);
-      if (CheckSideEffect(input)) {
-        return true;
-      }
-    }
-  }
-  return false;
-}
-
-// Mark the side effect at output and func graph for later constant folding.
-void PresetCertainSideEffect(const FuncGraphPtr &func_graph) {
-  MS_EXCEPTION_IF_NULL(func_graph);
-  if (!HasIsolatedSideEffectNode(func_graph)) {
-    return;
-  }
-
-  auto new_return = func_graph->get_return();
-  new_return->set_has_side_effect_node(true);
-  func_graph->set_has_side_effect_node(true);
-  auto output_cnode = dyn_cast<CNode>(func_graph->output());
-  if (output_cnode != nullptr) {
-    output_cnode->set_has_side_effect_node(true);
-  }
-  MS_LOG(DEBUG) << "Set isolated side-effect node flag for " << func_graph->ToString();
-}
 }  // namespace
 
 bool ContainsAbstractAny(const AbstractBasePtrList &args_abs_list) {
@@ -240,7 +140,7 @@ bool ContainsAbstractAny(const AbstractBasePtrList &args_abs_list) {
 }
 
 // MakeTuple and MakeList will handle AbstractAny in ops infer.
-const mindspore::HashSet<PrimitivePtr, PrimitiveHasher, PrimitiveEqual> ignore_any_type_checking_prims{
+static const mindspore::HashSet<PrimitivePtr, PrimitiveHasher, PrimitiveEqual> ignore_any_type_checking_prims{
   prim::kPrimReturn,         prim::kPrimDepend,       prim::kPrimSwitch,      prim::kPrimSwitchLayer,
   prim::kPrimUpdateState,    prim::kPrimLoad,         prim::kPrimIsConstant,  prim::kPrimMakeKeywordArg,
   prim::kPrimIsShapeUnknown, prim::kPrimIsDimUnknown, prim::kPrimListGetItem, prim::kPrimTupleGetItem,
@@ -301,6 +201,7 @@ void BaseFuncGraphEvaluator::EnterStackFrame(const AnalysisEnginePtr &engine, co
   MS_EXCEPTION_IF_NULL(evaluator);
   auto new_context = new_stack_frame->current_context();
   trace::TraceGraphEvalEnter(new_context, call_conf);
+  engine->PushGraphAmpStrategy(new_stack_frame->func_graph());
 
   // Increase & Check the func graph call depth.
   // Don't check it if the user set no_recursive flag.
@@ -324,11 +225,13 @@ void BaseFuncGraphEvaluator::EnterStackFrame(const AnalysisEnginePtr &engine, co
                 << "), enter, function call depth: " << FunctionCallDepth() << " - " << StackFrameDepth();
 }
 
-void BaseFuncGraphEvaluator::LeaveStackFrame(const AnalysisEnginePtr &, const StackFramePtr &current_stack_frame) {
+void BaseFuncGraphEvaluator::LeaveStackFrame(const AnalysisEnginePtr &engine,
+                                             const StackFramePtr &current_stack_frame) {
   MS_EXCEPTION_IF_NULL(current_stack_frame);
   // Leave current func graph.
   auto current_context = current_stack_frame->current_context();
   trace::TraceGraphEvalLeave(current_context);
+  engine->PopGraphAmpStrategy();
 
   // Decrease the func graph call depth.
   DecreaseFunctionCallDepth();
@@ -489,6 +392,7 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const Abstr
   MS_EXCEPTION_IF_NULL(parent_context_);
   auto context = NewContext(parent_context_, fg, args_abs_list);
   trace::TraceGraphEvalEnter(context, out_conf);
+  engine->PushGraphAmpStrategy(fg);
 
   std::size_t nargs = fg->parameters().size();
   if (args_abs_list.size() != nargs) {
@@ -509,6 +413,10 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const Abstr
     MS_EXCEPTION_IF_NULL(engine->root_func_graph());
     if (engine->root_func_graph() == func_graph_evaluator->func_graph()) {
       engine->set_root_context(context);
+      if (common::GetCompileConfig("STRICT_CHECK_PARENT_CONTEXT") != "1") {
+        MS_LOG(INFO) << "Add root_func_graph_backup";
+        engine->set_root_func_graph_backup(fg);
+      }
     }
   }
   bool always_eval_flag = false;
@@ -551,6 +459,7 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const Abstr
   SyncFuncGraphSideEffectFlag(fg);
 
   trace::TraceGraphEvalLeave(context);
+  engine->PopGraphAmpStrategy();
   // Decrease the func graph call depth.
   DecreaseFunctionCallDepth();
   MS_LOG(DEBUG) << this << "(" << type_name() << "/" << ToString()
@@ -579,6 +488,28 @@ void BroadenArgs(const AbstractBasePtrList &args_abs_list, AbstractBasePtrList *
 
 AbstractBasePtrList FuncGraphEvaluator::NormalizeArgs(const AbstractBasePtrList &args_abs_list) const {
   MS_EXCEPTION_IF_NULL(func_graph_);
+  if (func_graph_->has_flag(FUNC_GRAPH_FLAG_ROLLED_HEADER)) {
+    AbstractBasePtrList new_args_abs_list;
+    bool contain_constant = false;
+    for (size_t i = 0; i < args_abs_list.size(); ++i) {
+      if (i == 1) {
+        new_args_abs_list.emplace_back(AbstractBroaden(args_abs_list[i]));
+      } else {
+        // Do not do broaden for the value may be used.
+        if (i != 0 &&
+            (!args_abs_list[i]->BuildValue()->ContainsValueAny() || args_abs_list[i]->isa<AbstractSequence>())) {
+          contain_constant = true;
+          break;
+        }
+        new_args_abs_list.emplace_back(args_abs_list[i]);
+      }
+    }
+    if (contain_constant) {
+      return args_abs_list;
+    }
+    MS_LOG(DEBUG) << "new_args_abs_list: " << mindspore::ToString(new_args_abs_list);
+    return new_args_abs_list;
+  }
   if (func_graph_->has_flag(FUNC_GRAPH_FLAG_IGNORE_VALUE)) {
     AbstractBasePtrList broadened_list;
     auto broaden_scalar = !func_graph_->has_flag(FUNC_GRAPH_FLAG_VMAP_TRANSFORMED);
@@ -626,7 +557,7 @@ FuncGraphPtr FuncGraphEvaluator::GetFuncGraph(AnalysisEnginePtr engine, const Ab
     MS_EXCEPTION_IF_NULL(engine->func_graph_manager());
     engine->func_graph_manager()->AddFuncGraph(generated_graph);
     if (engine->check_side_effect()) {
-      PresetCertainSideEffect(generated_graph);
+      generated_graph->PresetCertainSideEffect();
     }
     res = generated_graph;
   } else {
@@ -680,7 +611,7 @@ FuncGraphPtr MetaFuncGraphEvaluator::GetFuncGraph(AnalysisEnginePtr engine, cons
   MS_EXCEPTION_IF_NULL(engine->func_graph_manager());
   engine->func_graph_manager()->AddFuncGraph(cloned_func_graph);
   if (engine->check_side_effect()) {
-    PresetCertainSideEffect(cloned_func_graph);
+    cloned_func_graph->PresetCertainSideEffect();
   }
   return cloned_func_graph;
 }
@@ -884,14 +815,7 @@ EvalResultPtr JEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &arg
   auto current_node = out_conf->node();
   MS_EXCEPTION_IF_NULL(current_node);
   if (current_node->isa<CNode>()) {
-    auto current_cnode = current_node->cast<CNodePtr>();
-    auto effect_info = current_cnode->GetEffectInfo();
-    if (current_cnode->IsEffectHandled() && effect_info.back_mem) {
-      AbstractBasePtrList bprop_inputs{SensitivityTransform(result->abstract()), kUMonad->ToAbstract()};
-      bprop = std::make_shared<VirtualAbstractClosure>(bprop_inputs, bparams_final);
-    } else {
-      bprop = std::make_shared<VirtualAbstractClosure>(SensitivityTransform(result->abstract()), bparams_final);
-    }
+    bprop = std::make_shared<VirtualAbstractClosure>(SensitivityTransform(result->abstract()), bparams_final);
   } else {
     bprop = std::make_shared<VirtualAbstractClosure>(SensitivityTransform(result->abstract()), bparams_final);
   }

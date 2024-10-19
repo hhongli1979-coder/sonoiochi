@@ -20,8 +20,8 @@
 #include <algorithm>
 #include <vector>
 
-#include "mindspore/core/ops/sequence_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "abstract/abstract_value.h"
 #include "ir/anf.h"
 #include "abstract/dshape.h"
@@ -30,7 +30,7 @@
 #include "include/common/pybind_api/api_register.h"
 #include "include/common/fallback.h"
 #include "pipeline/jit/ps/fallback.h"
-#include "mindspore/core/utils/ms_context.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 // namespace to support composite operators definition

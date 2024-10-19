@@ -20,7 +20,7 @@
 #include <utility>
 #include <unordered_map>
 #include <algorithm>
-#include "mindspore/core/ops/structure_ops.h"
+#include "mindspore/ops/op_def/structure_ops.h"
 #include "pipeline/jit/ps/parse/resolve.h"
 #include "pipeline/jit/ps/pipeline.h"
 #include "frontend/operator/ops.h"
@@ -196,7 +196,7 @@ FuncGraphPtr ConvertToBpropCut(const py::object &obj) {
   std::vector<AnfNodePtr> outputs;
 
   auto fake_bprop = std::make_shared<PrimitivePy>("bprop_cut");
-  fake_bprop->AddBackwardHookFn(0, bprop_func);
+  fake_bprop->SetHookFn(bprop_func, HookType::kCellCustomBprop);
   (void)fake_bprop->AddAttr(CUSTOM_BPROP_NAME, MakeValue(true));
   outputs.push_back(NewValueNode(fake_bprop));
 
@@ -569,7 +569,7 @@ void CheckJITForbiddenAPI(const py::object &obj) {
         << "Try to use the " << obj_type << " '" << obj_module << "." << obj_name << "' externally "
         << "such as initialized in the method '__init__' before assigning"
         << ".\nFor more details, please refer to "
-        << "https://www.mindspore.cn/docs/zh-CN/master/design/dynamic_graph_and_static_graph.html \n";
+        << "https://www.mindspore.cn/docs/zh-CN/master/model_train/program_form/overview.html \n";
     // Check if the API is decoratored by @jit_forbidden_register.
     bool is_jit_forbidden_register = data_converter::IsJITForbiddenAPI(obj);
     if (is_jit_forbidden_register) {
@@ -1356,8 +1356,8 @@ ValuePtr ConvertTensorToSequence(const py::object &obj) {
   auto data = static_cast<TDE *>(GetTensorDataPtr(tensor));
   auto size = tensor->DataSize();
   std::vector<ValuePtr> value_list;
-  for (size_t i = 0; i < size; i++) {
-    value_list.emplace_back(std::make_shared<IMMTYPE>(data[i]));
+  for (size_t i = 0; i < size; ++i) {
+    (void)value_list.emplace_back(std::make_shared<IMMTYPE>(data[i]));
   }
   return std::make_shared<TD>(value_list);
 }
@@ -1420,8 +1420,8 @@ ValuePtr ConvertTensorToSequenceFloat(const py::object &obj) {
   auto data = static_cast<double *>(GetTensorDataPtr(float_tensor));
   auto size = float_tensor->DataSize();
   std::vector<ValuePtr> value_list(size);
-  for (size_t i = 0; i < size; i++) {
-    value_list.emplace_back(ConvertPythonFloatToScalarValue(data[i]));
+  for (size_t i = 0; i < size; ++i) {
+    (void)value_list.emplace_back(ConvertPythonFloatToScalarValue(data[i]));
   }
 
   return std::make_shared<TD>(value_list);
@@ -1447,18 +1447,18 @@ ValuePtr ConvertTensorToSequenceAny(const py::object &obj) {
   std::vector<ValuePtr> value_list(size);
   if (data_type == kNumberTypeInt64) {
     auto data = static_cast<int64_t *>(GetTensorDataPtr(tensor));
-    for (size_t i = 0; i < size; i++) {
-      value_list.emplace_back(std::make_shared<Int64Imm>(data[i]));
+    for (size_t i = 0; i < size; ++i) {
+      (void)value_list.emplace_back(std::make_shared<Int64Imm>(data[i]));
     }
   } else if (data_type == kNumberTypeFloat64) {
     auto data = static_cast<double *>(GetTensorDataPtr(tensor));
-    for (size_t i = 0; i < size; i++) {
-      value_list.emplace_back(ConvertPythonFloatToScalarValue(data[i]));
+    for (size_t i = 0; i < size; ++i) {
+      (void)value_list.emplace_back(ConvertPythonFloatToScalarValue(data[i]));
     }
   } else if (data_type == kNumberTypeBool) {
     auto data = static_cast<bool *>(GetTensorDataPtr(tensor));
-    for (size_t i = 0; i < size; i++) {
-      value_list.emplace_back(std::make_shared<BoolImm>(data[i]));
+    for (size_t i = 0; i < size; ++i) {
+      (void)value_list.emplace_back(std::make_shared<BoolImm>(data[i]));
     }
   } else {
     MS_LOG(ERROR) << "Can not convert Tensor with type " << TypeIdToString(data_type) << " to sequence.";
@@ -1531,6 +1531,18 @@ ValuePtr ConvertTensorToNumber(const py::object &obj) {
       return std::make_shared<Int64Imm>(static_cast<int64_t *>(GetTensorDataPtr(tensor))[0]);
     case kNumberTypeInt32:
       return std::make_shared<Int32Imm>(static_cast<int32_t *>(GetTensorDataPtr(tensor))[0]);
+    case kNumberTypeInt16:
+      return std::make_shared<Int64Imm>(static_cast<int16_t *>(GetTensorDataPtr(tensor))[0]);
+    case kNumberTypeInt8:
+      return std::make_shared<Int64Imm>(static_cast<int8_t *>(GetTensorDataPtr(tensor))[0]);
+    case kNumberTypeUInt64:
+      return std::make_shared<Int64Imm>(static_cast<uint64_t *>(GetTensorDataPtr(tensor))[0]);
+    case kNumberTypeUInt32:
+      return std::make_shared<Int64Imm>(static_cast<uint32_t *>(GetTensorDataPtr(tensor))[0]);
+    case kNumberTypeUInt16:
+      return std::make_shared<Int64Imm>(static_cast<uint16_t *>(GetTensorDataPtr(tensor))[0]);
+    case kNumberTypeUInt8:
+      return std::make_shared<Int64Imm>(static_cast<uint8_t *>(GetTensorDataPtr(tensor))[0]);
     case kNumberTypeFloat64:
       return ConvertPythonFloatToScalarValue(static_cast<double *>(GetTensorDataPtr(tensor))[0]);
     case kNumberTypeFloat32:
@@ -1538,6 +1550,14 @@ ValuePtr ConvertTensorToNumber(const py::object &obj) {
     default:
       MS_EXCEPTION(TypeError) << "Can not convert " << tensor->ToString() << " to number";
   }
+}
+
+ValuePtr ConvertBoolOrIntToFloat(const py::object &obj) {
+  // bool is also an instance of py::int_
+  if (!py::isinstance<py::int_>(obj)) {
+    return nullptr;
+  }
+  return ConvertFloatWithType(obj);
 }
 
 static const std::unordered_map<int32_t, OpDefConvertFunc> kConverters = {
@@ -1656,6 +1676,9 @@ static const std::unordered_map<int32_t, OpDefConvertFunc> kConverters = {
   {CombineTypesForTypeCast(mindspore::ops::DT_TENSOR, mindspore::ops::DT_FLOAT), ConvertTensorToFloat},
   {CombineTypesForTypeCast(mindspore::ops::DT_TENSOR, mindspore::ops::DT_BOOL), ConvertTensorToBool},
   {CombineTypesForTypeCast(mindspore::ops::DT_TENSOR, mindspore::ops::DT_NUMBER), ConvertTensorToNumber},
+
+  // TypeCas6: convert int/bool to float
+  {CombineTypesForTypeCast(mindspore::ops::DT_INT, mindspore::ops::DT_FLOAT), ConvertBoolOrIntToFloat},
 };
 
 OpDefConvertFunc GetConverterByType(int32_t dtype) {

@@ -26,14 +26,14 @@
 #include <vector>
 #include <set>
 #include <unordered_map>
-#include "ops/structure_ops.h"
-#include "ops/sparse_tensor_ops.h"
-#include "ops/sequence_ops.h"
-#include "ops/array_ops.h"
-#include "ops/arithmetic_ops.h"
-#include "ops/framework_ops.h"
-#include "ops/auto_generate/gen_ops_primitive.h"
-#include "ops/op_utils.h"
+#include "mindspore/ops/op_def/structure_ops.h"
+#include "mindspore/ops/op_def/sparse_tensor_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/arithmetic_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
+#include "ops_utils/op_utils.h"
 #include "abstract/abstract_value.h"
 #include "base/base.h"
 #include "pipeline/jit/ps/debug/trace.h"
@@ -478,6 +478,7 @@ class BeforeOptARewriter : public BaseRewriter {
       return false;
     }
     auto mng = func->manager();
+    MS_EXCEPTION_IF_NULL(mng);
     auto &users = mng->node_users()[node];
     for (auto &user : users) {
       if (user.first->isa<CNode>()) {
@@ -702,9 +703,9 @@ class BeforeOptARewriter : public BaseRewriter {
       // changed_elements maps old element to new element.
       mindspore::HashMap<AbstractBasePtr, AbstractBasePtr> changed_elements;
       for (const auto &element : seq_elements) {
-        auto new_element = ConvertToAbstractSequence(element, depth + 1);
-        if (new_element != nullptr) {
-          (void)changed_elements.emplace(element, new_element);
+        auto new_sequence_element = ConvertToAbstractSequence(element, depth + 1);
+        if (new_sequence_element != nullptr) {
+          (void)changed_elements.emplace(element, new_sequence_element);
         }
       }
       if (changed_elements.empty()) {
@@ -1358,9 +1359,9 @@ class AfterOptARewriter : public BaseRewriter {
     auto list_input_node = node_inputs[node_list_index];
     if (IsPrimitiveCNode(list_input_node, prim::kPrimMakeList)) {
       TraceGuard trace_guard(std::make_shared<TraceCopy>(list_input_node->debug_info()));
-      auto new_node = ConvertMakeList(list_input_node->cast<CNodePtr>());
-      (void)manager_->Replace(list_input_node, new_node);
-      list_input_node = new_node;
+      auto new_pop_list_node = ConvertMakeList(list_input_node->cast<CNodePtr>());
+      (void)manager_->Replace(list_input_node, new_pop_list_node);
+      list_input_node = new_pop_list_node;
     }
     std::vector<AnfNodePtr> key_value_list{NewValueNode(prim::kPrimMakeTuple)};
     (void)key_value_list.emplace_back(list_input_node);
@@ -1473,6 +1474,7 @@ class AfterOptARewriter : public BaseRewriter {
       return nullptr;
     }
 
+    MS_EXCEPTION_IF_NULL(node);
     const auto &fg = node->func_graph();
     MS_EXCEPTION_IF_NULL(fg);
     constexpr auto internal_list_input = "__internal_list_input__";
@@ -1503,9 +1505,9 @@ class AfterOptARewriter : public BaseRewriter {
     auto list_input_node = node_inputs[node_list_index];
     if (IsPrimitiveCNode(list_input_node, prim::kPrimMakeList)) {
       TraceGuard trace_guard(std::make_shared<TraceCopy>(list_input_node->debug_info()));
-      auto new_node = ConvertMakeList(list_input_node->cast<CNodePtr>());
-      (void)manager_->Replace(list_input_node, new_node);
-      list_input_node = new_node;
+      auto new_insert_list_node = ConvertMakeList(list_input_node->cast<CNodePtr>());
+      (void)manager_->Replace(list_input_node, new_insert_list_node);
+      list_input_node = new_insert_list_node;
     }
     std::vector<AnfNodePtr> key_value_list{NewValueNode(prim::kPrimMakeTuple)};
     (void)key_value_list.emplace_back(list_input_node);
@@ -1626,7 +1628,7 @@ class AfterOptARewriter : public BaseRewriter {
     MS_EXCEPTION_IF_NULL(dtype_abs);
     auto dtype_val = dtype_abs->GetValue();
     MS_EXCEPTION_IF_NULL(dtype_val);
-    auto type_id_opt = ops::GetScalarValue<int64_t>(dtype_val);
+    auto type_id_opt = GetScalarValue<int64_t>(dtype_val);
     if (!type_id_opt.has_value()) {
       MS_LOG(EXCEPTION) << "the dtype input is invalid!";
     }
@@ -1845,6 +1847,7 @@ class AfterOptARewriter : public BaseRewriter {
                       << "it is best to set jit_syntax_level to LAX.\n";
       return nullptr;
     }
+    MS_EXCEPTION_IF_NULL(cnode);
     auto fg = cnode->func_graph();
     MS_EXCEPTION_IF_NULL(fg);
 
@@ -1864,7 +1867,7 @@ class AfterOptARewriter : public BaseRewriter {
         (void)kwargs_keys_node.emplace_back(key);
         (void)kwargs_values_node.emplace_back(arg);
       } else {
-        format_list.emplace_back(inputs[i]);
+        (void)format_list.emplace_back(inputs[i]);
       }
     }
     // Construct kwargs node
@@ -1896,6 +1899,7 @@ class AfterOptARewriter : public BaseRewriter {
   }
 
   AnfNodePtr ConvertMakeRange(const CNodePtr &cnode) const {
+    MS_EXCEPTION_IF_NULL(cnode);
     const auto &fg = cnode->func_graph();
     MS_EXCEPTION_IF_NULL(fg);
     if (!CheckInputsHasAnyType(cnode) && !HasPyExecuteInput(cnode)) {
@@ -1919,6 +1923,7 @@ class AfterOptARewriter : public BaseRewriter {
                       << "it is best to set jit_syntax_level to LAX.\n";
       return nullptr;
     }
+    MS_EXCEPTION_IF_NULL(cnode);
     const auto &fg = cnode->func_graph();
     MS_EXCEPTION_IF_NULL(fg);
 
@@ -2141,9 +2146,16 @@ class AfterOptARewriter : public BaseRewriter {
                                const ValueSlicePtr &value_slice) {
     std::vector<AnfNodePtr> key_value_names_list{NewValueNode(prim::kPrimMakeTuple)};
     std::vector<AnfNodePtr> key_value_list{NewValueNode(prim::kPrimMakeTuple)};
-    bool is_start_none = value_slice->start()->isa<None>();
-    bool is_stop_none = value_slice->stop()->isa<None>();
-    bool is_step_none = value_slice->step()->isa<None>();
+    MS_EXCEPTION_IF_NULL(value_slice);
+    auto start = value_slice->start();
+    MS_EXCEPTION_IF_NULL(start);
+    bool is_start_none = start->isa<None>();
+    auto stop = value_slice->stop();
+    MS_EXCEPTION_IF_NULL(stop);
+    bool is_stop_none = stop->isa<None>();
+    auto step = value_slice->step();
+    MS_EXCEPTION_IF_NULL(step);
+    bool is_step_none = step->isa<None>();
     auto start_str = is_start_none ? "None" : "__start__";
     auto stop_str = is_stop_none ? "None" : "__stop__";
     auto step_str = is_step_none ? "None" : "__step__";
@@ -2299,6 +2311,7 @@ class AfterOptARewriter : public BaseRewriter {
     if (!allow_fallback_runtime) {
       return nullptr;
     }
+    MS_EXCEPTION_IF_NULL(cnode);
     const auto &inputs = cnode->inputs();
     std::vector<AbstractBasePtr> inputs_abs;
     for (size_t i = 1; i < inputs.size(); ++i) {
@@ -2346,6 +2359,7 @@ class AfterOptARewriter : public BaseRewriter {
 
   AnfNodePtr ConvertPrimitiveCNode(const CNodePtr &cnode) override {
     // Get primitive from cnode.
+    MS_EXCEPTION_IF_NULL(cnode);
     const auto &prim = GetValueNode<PrimitivePtr>(cnode->input(0));
     if (prim == nullptr) {
       return nullptr;
@@ -2529,9 +2543,9 @@ class AfterOptARewriter : public BaseRewriter {
       // changed_elements maps old element to new element.
       mindspore::HashMap<AbstractBasePtr, AbstractBasePtr> changed_elements;
       for (const auto &element : seq_elements) {
-        auto new_element = ConvertToAbstractTuple(element, depth + 1);
-        if (new_element != nullptr) {
-          (void)changed_elements.emplace(element, new_element);
+        auto new_tuple_element = ConvertToAbstractTuple(element, depth + 1);
+        if (new_tuple_element != nullptr) {
+          (void)changed_elements.emplace(element, new_tuple_element);
         }
       }
       if (changed_elements.empty()) {
@@ -2630,7 +2644,7 @@ bool CheckNeedConvertList(const AbstractBasePtr &abs) {
     return false;
   }
   // If abstract has real type/shape, it means the corresponding node is PyExecute.
-  // Do not covert PyExecute node.
+  // Do not convert PyExecute node.
   if (fallback::HasRealType(abs) || fallback::HasRealShape(abs)) {
     return false;
   }

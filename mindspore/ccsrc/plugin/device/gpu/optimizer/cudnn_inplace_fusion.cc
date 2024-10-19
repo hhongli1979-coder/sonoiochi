@@ -25,10 +25,10 @@
 #include <utility>
 #include <string>
 
-#include "ops/conv_pool_op_name.h"
-#include "ops/math_op_name.h"
-#include "ops/sequence_ops.h"
-#include "ops/framework_ops.h"
+#include "mindspore/ops/op_def/conv_pool_op_name.h"
+#include "mindspore/ops/op_def/math_op_name.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "ir/primitive.h"

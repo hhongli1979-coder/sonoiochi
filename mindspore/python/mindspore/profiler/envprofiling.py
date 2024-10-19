@@ -17,6 +17,7 @@ import json
 import os
 import time
 from mindspore.profiler import Profiler
+from mindspore.profiler.parser.ascend_analysis.file_manager import FileManager
 from mindspore.profiler.profiling import AICORE_METRICS_DICT, DeviceSupportParam, ALWAYS_VALID_PARAM
 from mindspore.profiler.common.validator.validate_path import validate_and_normalize_path
 from mindspore.profiler.parser.integrator import DeviceTarget
@@ -77,8 +78,7 @@ def construct_profiling_options():
         if not output_path:
             output_path = os.path.join(os.getcwd(), "data")
         conbine_options["output_path"] = validate_and_normalize_path(output_path)
-        if not os.path.exists(output_path):
-            os.makedirs(output_path, exist_ok=True)
+        FileManager.make_dir_safety(output_path)
         conbine_options["file_output_path"] = os.path.join(output_path, "profiler")
     return conbine_options
 
@@ -95,8 +95,8 @@ def parse_pubilc_args(options):
     if not isinstance(options.get("data_process"), bool):
         logger.warning(
             "The 'data_process' parameter of the environment variable MS_PROFILE_OPTIONS must be bool,"
-            f" but got type {type(options.get('data_process'))}, it will be set to true.")
-        options["data_process"] = True
+            f" but got type {type(options.get('data_process'))}, it will be set to False.")
+        options["data_process"] = False
     if not isinstance(options.get("op_time"), bool):
         logger.warning(
             "The 'op_time' parameter of the environment variable MS_PROFILE_OPTIONS must be bool,"
@@ -122,11 +122,11 @@ def parse_pubilc_args(options):
             "The 'output_path' parameter of the environment variable MS_PROFILE_OPTIONS only supports absolute path, "
             f"it will be set to '{absolute_path}'.")
         options["output_path"] = absolute_path
-    if options.get("profile_framework") not in ["memory", "time", "all", None]:
+    if options.get("profile_framework") not in ["time", "all", None]:
         logger.warning(
-            "The 'profile_framework' parameter of the environment variable MS_PROFILE_OPTIONS must be one of ['memory',"
-            " 'time', 'all', null], but got %s, it will be set to 'all'.", options.get("profile_framework"))
-        options['profile_framework'] = "all"
+            "The 'profile_framework' parameter of the environment variable MS_PROFILE_OPTIONS must be one of ["
+            " 'time', 'all', null], but got %s, it will be set to None.", options.get("profile_framework"))
+        options['profile_framework'] = None
     return options
 
 
@@ -150,8 +150,8 @@ def parse_ascend_args(options):
     if not isinstance(options.get("parallel_strategy"), bool):
         logger.warning(
             "The 'parallel_strategy' parameter of the environment variable MS_PROFILE_OPTIONS must be bool,"
-            f" but got type {type(options.get('parallel_strategy'))}, it will be set to true.")
-        options["parallel_strategy"] = True
+            f" but got type {type(options.get('parallel_strategy'))}, it will be set to false.")
+        options["parallel_strategy"] = False
     if not isinstance(options.get("profile_communication"), bool):
         logger.warning(
             "The 'profile_communication' parameter of the environment variable MS_PROFILE_OPTIONS must be bool,"
@@ -193,11 +193,12 @@ def combine_profile_options(profiling_options):
         "aicore_metrics": profiling_options.get("aicore_metrics", 0),
         "l2_cache": profiling_options.get("l2_cache", False),
         "sync_enable": profiling_options.get("sync_enable", True),
-        "data_process": profiling_options.get("data_process", True),
+        "data_process": profiling_options.get("data_process", False),
         "timeline_limit": profiling_options.get("timeline_limit", 500),
-        "parallel_strategy": profiling_options.get("parallel_strategy", True),
+        "parallel_strategy": profiling_options.get("parallel_strategy", False),
         'op_time': profiling_options.get("op_time", True),
-        'profile_framework': profiling_options.get("profile_framework", "all")
+        'profile_framework': profiling_options.get("profile_framework", None),
+        'with_stack': profiling_options.get("with_stack", False)
     }
     combine_options = parse_profiling_args(config_options)
     if combine_options.get("start"):
@@ -250,7 +251,8 @@ def profiler_check_env():
              sync_enable=config.get("sync_enable", False),
              op_time=config.get("op_time", False),
              timeline_limit=config.get("timeline_limit", 500),
-             profile_framework=config.get("profile_framework", "all"))
+             profile_framework=config.get("profile_framework", None),
+             with_stack=config.get("with_stack", False))
 
 
 profiler_check_env()

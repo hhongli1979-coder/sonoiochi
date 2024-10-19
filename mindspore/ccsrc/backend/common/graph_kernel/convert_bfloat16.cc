@@ -18,8 +18,8 @@
 #include <string>
 #include <memory>
 #include <utility>
-#include "mindspore/core/ops/math_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/ops/op_def/math_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "backend/common/graph_kernel/core/graph_kernel_utils.h"
 #include "backend/common/graph_kernel/graph_kernel_helper.h"
 #include "kernel/common_utils.h"
@@ -145,7 +145,7 @@ AnfNodePtr ConvertBFloat16::CastTensor(const ValueNodePtr &value_node) {
   MS_EXCEPTION_IF_NULL(value_node);
   auto value = value_node->value();
   MS_EXCEPTION_IF_NULL(value);
-  auto tensor = value->cast<tensor::TensorPtr>();
+  auto tensor = value->cast<tensor::BaseTensorPtr>();
   MS_EXCEPTION_IF_NULL(tensor);
   auto *src_data = reinterpret_cast<bfloat16 *>(tensor->data_c());
   MS_EXCEPTION_IF_NULL(src_data);

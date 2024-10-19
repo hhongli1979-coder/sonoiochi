@@ -21,8 +21,7 @@
 #include <algorithm>
 #include <list>
 
-#include "mindspore/core/ops/sequence_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "ir/core_ops_primitive.h"
 #include "ir/func_graph.h"
 #include "utils/convert_utils_base.h"
 #include "utils/counter.h"
@@ -346,6 +345,7 @@ void FuncGraphManager::AddFuncGraph(const FuncGraphPtr &func_graph, bool is_root
   if (func_graphs_.contains(func_graph)) {
     return;
   }
+  ChangeVersion();
 
   // Add func_graph as a managed graph.
   AddIntoManaged(func_graph);
@@ -365,6 +365,7 @@ void FuncGraphManager::AddFuncGraph(const FuncGraphPtr &func_graph, bool is_root
 
 // Add all func graphs from the root func graph.
 void FuncGraphManager::AddFuncGraphs(const FuncGraphPtr &source_func_graph) {
+  ChangeVersion();
   MS_EXCEPTION_IF_NULL(source_func_graph);
   todo_.clear();
   todo_.emplace_back(source_func_graph);
@@ -396,8 +397,8 @@ void FuncGraphManager::AddFuncGraphs(const FuncGraphPtr &source_func_graph) {
 // Drop the func graph
 void FuncGraphManager::DropFuncGraph(const FuncGraphPtr &fg, bool force) {
   if (force || (is_manage_ && drop_unused_graph_ && !fg->reserved())) {
-    MS_LOG(INFO) << "Drop " << fg << "/" << fg->ToString() << ", use_count: " << fg.use_count()
-                 << ", type: " << fg->type_name();
+    MS_LOG(DEBUG) << "Drop " << fg << "/" << fg->ToString() << ", use_count: " << fg.use_count()
+                  << ", type: " << fg->type_name();
     fg->ResetReturnOwner();
     fg->ResetOwnNodes();
     fg->set_dropped(true);
@@ -865,6 +866,11 @@ void FuncGraphManager::MoveAllNodes(const FuncGraphPtr &source, const FuncGraphP
 }
 
 void FuncGraphManager::CommitChanges(std::vector<change::ChangePtr> &&changes) {
+  if (changes.empty()) {
+    return;
+  }
+  ChangeVersion();
+
   // Apply changes.
   change::ChangeCounter counter;
   for (auto &change : changes) {

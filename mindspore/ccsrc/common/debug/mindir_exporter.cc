@@ -22,10 +22,10 @@
 #include <utility>
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/common/debug/dump_proto.h"
-#include "mindspore/core/ops/op_def.h"
-#include "mindspore/core/ops/array_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
-#include "mindspore/core/ops/structure_ops.h"
+#include "ops/op_def.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
+#include "mindspore/ops/op_def/structure_ops.h"
 #include "include/common/utils/compile_cache_context.h"
 
 namespace {
@@ -75,6 +75,9 @@ void GetAllFuncGraphs(const FuncGraphPtr &func_graph, std::set<FuncGraphPtr> *al
 
 bool DeleteDirRecursively(const std::string &dir_name) {
   DIR *dir = opendir(dir_name.c_str());
+  if (dir == nullptr) {
+    return true;
+  }
   dirent *dirent = nullptr;
   std::vector<std::string> file_names{};
   while ((dirent = readdir(dir)) != nullptr) {
@@ -120,6 +123,9 @@ bool IrExportBuilder::SetAbstractFuncToAttributeProto(const abstract::AbstractBa
     auto node_ptr = abstract->cast<abstract::PartialAbstractClosurePtr>()->node();
     MS_EXCEPTION_IF_NULL(node_ptr);
     attr_proto->set_s(GetUniqueNodeName(node_ptr));
+  } else if (abstract->isa<abstract::AbstractFutureFuncAtom>()) {
+    auto real_abstract = abstract->cast<abstract::AbstractFunctionPtr>()->GetUnique();
+    return SetAbstractFuncToAttributeProto(real_abstract, attr_proto);
   } else if (abstract->isa<abstract::AbstractFuncUnion>()) {
     attr_proto->set_type(mind_ir::AttributeProto_AttributeType_UNIONFUNCCLOSURE);
     auto visit_func = [this, &attr_proto](const abstract::AbstractFuncAtomPtr &poss) {
@@ -151,9 +157,13 @@ std::string IrExportBuilder::GetPrimitiveUniqueName(const PrimitivePtr &primitiv
   return answer;
 }
 
-bool IrExportBuilder::BuildPrimitives() {
+bool IrExportBuilder::BuildPrimitivesByMap(std::map<PrimitivePtr, std::string> *primitives) {
   for (auto it = primitive_name_map_.begin(); it != primitive_name_map_.end(); ++it) {
     auto prim = it->first;
+    if (primitives->count(prim)) {
+      continue;
+    }
+    primitives->insert(*it);
     if (prim->name() == prim::kPrimPyExecute->name()) {
       MS_LOG(EXCEPTION) << "Cannot export a PyExecute CNode in MindIR.";
     }
@@ -180,15 +190,15 @@ bool IrExportBuilder::BuildPrimitives() {
 
     // Set primitive attributes
     for (const auto &attr : prim->attrs()) {
-      MS_LOG(DEBUG) << "attr: " << attr.first << " " << attr.second->DumpText() << " " << attr.second->type_name();
       auto iter = g_export_attr_blacklist.find(attr.first);
       if (iter != g_export_attr_blacklist.end()) {
         continue;
       }
       if (attr.second == nullptr) {
-        MS_LOG(ERROR) << "attr: " << attr.first << " has no value.";
+        MS_LOG(INFO) << "attr: " << attr.first << " has no value.";
         continue;
       }
+      MS_LOG(DEBUG) << "attr: " << attr.first << " " << attr.second->DumpText() << " " << attr.second->type_name();
       mind_ir::AttributeProto *attr_proto = prim_proto->add_attribute();
       attr_proto->set_name(attr.first);
       auto attr_value = attr.second;
@@ -201,6 +211,18 @@ bool IrExportBuilder::BuildPrimitives() {
       }
     }  // Loop of attrs
   }    // Loop of primitives
+  return true;
+}
+
+bool IrExportBuilder::BuildPrimitives() {
+  // The map primitive_name_map_ may increase by SetValueToAttributeProto, so use the temp_prims to ensure every
+  // prims can be built.
+  std::map<PrimitivePtr, std::string> temp_prims;
+  while (temp_prims.size() != primitive_name_map_.size()) {
+    if (!BuildPrimitivesByMap(&temp_prims)) {
+      return false;
+    }
+  }
   return true;
 }
 
@@ -407,7 +429,6 @@ bool IrExportBuilder::BuildFuncGraphAttrs(const FuncGraphPtr &func_graph, mind_i
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(graph_proto);
   for (const auto &attr : func_graph->attrs()) {
-    MS_LOG(DEBUG) << "attr: " << attr.first << " " << attr.second->DumpText() << " " << attr.second->type_name();
     auto iter = g_export_attr_blacklist.find(attr.first);
     if (iter != g_export_attr_blacklist.end()) {
       continue;
@@ -416,6 +437,7 @@ bool IrExportBuilder::BuildFuncGraphAttrs(const FuncGraphPtr &func_graph, mind_i
       MS_LOG(ERROR) << "attr: " << attr.first << " has no value.";
       continue;
     }
+    MS_LOG(DEBUG) << "attr: " << attr.first << " " << attr.second->DumpText() << " " << attr.second->type_name();
     mind_ir::AttributeProto *attr_proto = graph_proto->add_attribute();
     attr_proto->set_name(attr.first);
     if (!SetValueToAttributeProto(attr.second, attr_proto)) {
@@ -522,14 +544,21 @@ bool IrExportBuilder::SetQuantizationParamToAttrProto(const std::shared_ptr<Quan
   return true;
 }
 
+bool IrExportBuilder::SetFuncGraphToAttrProto(const FuncGraphPtr &g, mind_ir::AttributeProto *const attr_proto) {
+  auto *g_proto = attr_proto->mutable_g();
+  attr_proto->set_type(mind_ir::AttributeProto_AttributeType_GRAPH);
+  g_proto->set_name(g->ToString());
+  return BuildFuncGraph(g, g_proto);
+}
+
 bool IrExportBuilder::SetFunctorToAttrProto(const FunctorPtr &func, mind_ir::AttributeProto *const attr_proto) {
   auto *functor_proto = attr_proto->mutable_functor();
   attr_proto->set_type(mind_ir::AttributeProto_AttributeType_FUNCTOR);
   if (func->isa<ShapeCalcBaseFunctor>()) {
     functor_proto->set_type(mind_ir::FunctorProto_FunctorType_SHAPE_CALC_FUNCTOR);
   } else {
-    MS_LOG(ERROR) << "Unknown functor: " << func->ToString();
-    return false;
+    MS_LOG(DEBUG) << "Skip functor: " << func->ToString();
+    return true;
   }
   functor_proto->set_name(func->name());
   auto values = func->ToValue();
@@ -1184,6 +1213,10 @@ bool IrExportBuilder::BuildCNode(const CNodePtr &node, mind_ir::GraphProto *cons
   node_proto->set_domain(node->fullname_with_scope());
   AnfNodePtr op = node->input(0);
   std::string type_name = GetOpTypeName(op);
+  if (IsValueNode<FuncGraph>(node->input(0))) {
+    node->input(0)->set_user_data<std::string>(kUniqueCacheName,
+                                               std::make_shared<std::string>(GetUniqueNodeName(node->input(0))));
+  }
   if (type_name.empty()) {
     MS_LOG(ERROR) << "Get op type name for " << op->DebugString() << " failed.";
     return false;
@@ -1446,13 +1479,11 @@ bool IrExportBuilder::SetValueToAttributeProto(const ValuePtr &value, mind_ir::A
     auto tensor_proto = attr_proto->add_tensors();
     tensor_proto->set_name(attr_proto->name());
     auto quant_param_proto = tensor_proto->add_quant_params();
-    auto ret = SetQuantizationParamToAttrProto(quantization_param, quant_param_proto);
-    if (ret != true) {
-      MS_LOG(ERROR) << "QuantizationParam Set Value to AttributeProto Error";
-      return false;
-    }
+    return SetQuantizationParamToAttrProto(quantization_param, quant_param_proto);
   } else if (value->isa<Functor>()) {
     return SetFunctorToAttrProto(value->cast<FunctorPtr>(), attr_proto);
+  } else if (value->isa<FuncGraph>()) {
+    return SetFuncGraphToAttrProto(value->cast<FuncGraphPtr>(), attr_proto);
   } else {
     MS_LOG(ERROR) << "Unsupported type: " << value->type_name();
     return false;
@@ -1569,7 +1600,8 @@ bool IrExportBuilder::SetTypeToAttributeProto_irs(const ValuePtr &value, mind_ir
       return false;
     }
   } else {
-    MS_LOG(EXCEPTION) << "Unsupported type: " << value->type_name();
+    MS_LOG(ERROR) << "Unsupported type: " << value->type_name() << ", value: " << value->ToString();
+    return false;
   }
   return true;
 }
@@ -1668,6 +1700,11 @@ bool IrExportBuilder::SetSequenceToAttributeProto(const ValueSequencePtr &value,
     if (item->isa<ValueSequence>()) {
       if (!SetSequenceToAttributeProto(item->cast<ValueSequencePtr>(), attr_values)) {
         MS_LOG(ERROR) << "Set sequence to AttributeProto failed.";
+        return false;
+      }
+    } else if (item->isa<ValueDictionary>()) {
+      if (!SetDictToAttributeProto(item->cast<ValueDictionaryPtr>(), attr_values)) {
+        MS_LOG(ERROR) << "Set dictionary to AttributeProto failed.";
         return false;
       }
     } else {

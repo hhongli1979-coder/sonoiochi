@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2023 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,12 +21,10 @@
 #include "abstract/abstract_function.h"
 #include "ir/graph_utils.h"
 #include "ir/manager.h"
-#include "mindspore/core/ops/framework_ops.h"
-#include "mindspore/core/ops/sequence_ops.h"
+#include "ir/core_ops_primitive.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
-#include "utils/parallel_node_check.h"
 #include "utils/profile.h"
 #include "utils/trace_base.h"
 
@@ -146,6 +144,13 @@ void Cloner::CloneCNodeWithoutInputs(const AnfNodePtr &node, const FuncGraphPtr 
     scope = ((node->scope() == kDefaultScope) && (this->scope() != nullptr)) ? this->scope() : node->scope();
   }
   new_node->set_scope(scope);
+  auto new_cnode = new_node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(new_cnode);
+  new_cnode->set_has_side_effect_node(old_node->has_side_effect_node());
+  if (old_node->has_side_effect_node()) {
+    target->set_has_side_effect_node(true);
+    MS_LOG(DEBUG) << "Set isolated side-effect node flag for " << target->ToString();
+  }
   replicated_node_[node] = std::move(new_node);
 }
 
@@ -264,7 +269,7 @@ void Cloner::CloneFuncGraphValueNodes(const FuncGraphPtr &func_graph, const Func
     MS_EXCEPTION_IF_NULL(return_node);
     target_func_graph->set_return(return_node);
   } else {
-    MS_LOG(ERROR) << "Has no return node, func_graph: " << func_graph << "/" << func_graph->ToString();
+    MS_LOG(INFO) << "Has no return node, func_graph: " << func_graph << "/" << func_graph->ToString();
   }
 
   auto &cnodes = func_graph->func_graph_cnodes_index();
@@ -307,6 +312,7 @@ void Cloner::SetFuncGraphInfo(const FuncGraphPtr &func_graph, const FuncGraphPtr
   target_func_graph->set_indirect(func_graph->indirect());
   target_func_graph->set_python_obj(func_graph->python_obj());
   target_func_graph->set_has_side_effect_node(func_graph->has_side_effect_node());
+  target_func_graph->set_amp_strategy(func_graph->amp_strategy());
 }
 
 void Cloner::CloneParameters(const FuncGraphPtr &func_graph, const FuncGraphPtr &target_func_graph) {

@@ -132,7 +132,7 @@ Status ActivationBase::ComputeReplaceGraphForInterleaved(const CNodePtr &cnode) 
 ReplaceGraphPtr ActivationBase::replace_graph(const CNodePtr &cnode) {
   if (inputs_tensor_info_[kIndex0].tensor_layout().IsInterleavedParallel()) {
     if (ComputeReplaceGraphForInterleaved(cnode) != SUCCESS) {
-      MS_LOG(EXCEPTION) << name_ << " splitting micro interleaved failed.";
+      MS_LOG_WITH_NODE(EXCEPTION, cnode) << name_ << " splitting micro interleaved failed.";
     }
     return replace_graph_;
   }
@@ -151,15 +151,15 @@ Status ActivationOther::GetAttrs() {
 std::vector<StrategyPtr> Activation::GenerateOpStrategies(int64_t stage_id) {
   std::vector<StrategyPtr> sp_vector;
   if ((inputs_shape_.size() != ACTIVATION_INPUTS_SIZE)) {
-    MS_LOG(EXCEPTION) << name_ << " : Inputs shape size(" << inputs_shape_.size() << ") or outputs shape size("
-                      << outputs_shape_.size() << "is wrong.";
+    MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << " : Inputs shape size(" << inputs_shape_.size()
+                                        << ") or outputs shape size(" << outputs_shape_.size() << "is wrong.";
   }
 
   Shape input0_split(inputs_shape_[0].size(), 1);
   Shapes splittable_inputs = {input0_split};
 
   if (GenerateStrategiesForIndependentInputs(stage_id, inputs_shape_, splittable_inputs, &sp_vector) != SUCCESS) {
-    MS_LOG(EXCEPTION) << name_ << " : Generate strategies for independent inputs() failed.";
+    MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << " : Generate strategies for independent inputs() failed.";
   }
 
   return sp_vector;
@@ -171,7 +171,7 @@ std::vector<StrategyPtr> DropoutInfo::GenerateOpStrategies(int64_t stage_id) {
 
   std::vector<StrategyPtr> sp_vector;
   if (GenerateStrategiesForIndependentInputs(stage_id, inputs_shape_, splittable_inputs, &sp_vector) != SUCCESS) {
-    MS_LOG(EXCEPTION) << name_ << " : Generate strategies for independent inputs() failed.";
+    MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << " : Generate strategies for independent inputs() failed.";
   }
   return sp_vector;
 }
@@ -324,7 +324,7 @@ Status Softmax::SetCostUnderStrategy(const StrategyPtr &strategy) { return SetCo
 
 std::vector<StrategyPtr> Softmax::GenerateOpStrategies(int64_t stage_id) {
   if ((inputs_shape_.size() != ACTIVATION_INPUTS_SIZE)) {
-    MS_LOG(EXCEPTION) << name_ << " : Inputs shape size or outputs shape size is wrong.";
+    MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << " : Inputs shape size or outputs shape size is wrong.";
   }
 
   Shape input0_split;
@@ -341,7 +341,7 @@ std::vector<StrategyPtr> Softmax::GenerateOpStrategies(int64_t stage_id) {
 
   std::vector<StrategyPtr> sp_vector;
   if (GenerateStrategiesForIndependentInputs(stage_id, inputs_shape_, splittable_inputs, &sp_vector) != SUCCESS) {
-    MS_LOG(EXCEPTION) << name_ << " : Generate strategies for independent inputs failed.";
+    MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << " : Generate strategies for independent inputs failed.";
   }
   return sp_vector;
 }
@@ -376,7 +376,7 @@ Status CumOpBase::GetAttrs() {
   std::string op_name = GetPrimNameFromInfoName(this->name_);
   if (input_value_.size() != ops::GetOpInputsNum(op_name)) {
     MS_LOG(ERROR) << name_ << ": Invalid inputs size " << input_value_.size()
-                  << ", GetOpInputsNum: " << ops::GetOpInputsNum(op_name);
+                  << ", ops::GetOpInputsNum: " << ops::GetOpInputsNum(op_name);
     return FAILED;
   }
 
@@ -431,7 +431,7 @@ Status CumOpBase::CheckStrategy(const StrategyPtr &strategy) {
 std::vector<StrategyPtr> CumOpBase::GenerateOpStrategies(int64_t stage_id) {
   Shape input0_split(inputs_shape_[0].size(), 1);
   if (axis_ < 0 || LongToSize(axis_) >= inputs_shape_[0].size()) {
-    MS_LOG(EXCEPTION) << "Wrong axis value: " << axis_;
+    MS_LOG_WITH_NODE(EXCEPTION, cnode_) << "Wrong axis value: " << axis_;
   }
   // Currently, CumSum does not support the sharding strategies which splits axis.
   input0_split[LongToSize(axis_)] = 0;
@@ -439,7 +439,7 @@ std::vector<StrategyPtr> CumOpBase::GenerateOpStrategies(int64_t stage_id) {
 
   std::vector<StrategyPtr> sp_vector;
   if (GenerateStrategiesForIndependentInputs(stage_id, inputs_shape_, splittable_inputs, &sp_vector) != SUCCESS) {
-    MS_LOG(EXCEPTION) << name_ << " : Generate strategies for independent inputs() failed.";
+    MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << " : Generate strategies for independent inputs() failed.";
   }
   return sp_vector;
 }
@@ -658,7 +658,8 @@ Status ExpandDimsInfo::InferTensorMap() {
 
   // for example: if the dimension of input is 3, and the axis is 2,
   // then the input_tensor_map is [2, 1, 0], the output_tensor_map is [2, 1, -1, 0]
-  Shape input_tensor_map, output_tensor_map;
+  Shape input_tensor_map;
+  Shape output_tensor_map;
   size_t size = inputs_shape_[0].size();
   for (size_t i = 0; i < size; ++i) {
     input_tensor_map.push_back(SizeToLong(size - i - 1));
@@ -698,7 +699,8 @@ Status ExpandDimsInfo::InferMirrorOps() {
     return SUCCESS;
   }
 
-  OperatorVector mirror_op, placeholder_op;
+  OperatorVector mirror_op;
+  OperatorVector placeholder_op;
   mirror_op = CreateMirrorOps(group[0].name(), group[0].GetDevNum());
   mirror_ops_.push_back(mirror_op);
   mirror_ops_.push_back(placeholder_op);
@@ -767,7 +769,8 @@ void SqueezeInfo::InferReplaceOps() {
 Status SqueezeInfo::InferTensorMap() {
   // for example: if the shape of input is [32, 32, 1], and the axis is (2, ),
   // then the input_tensor_map is [2, 1, 0], the output_tensor_map is [2, 1]
-  Shape input_tensor_map, output_tensor_map;
+  Shape input_tensor_map;
+  Shape output_tensor_map;
   if (inputs_shape_.empty()) {
     MS_LOG(ERROR) << name_ << ": The inputs shape is empty";
     return FAILED;
@@ -979,7 +982,6 @@ REGISTER(DropoutInfo);
 REGISTER(HShrinkInfo);
 REGISTER(HSigmoidInfo);
 REGISTER(IsFiniteInfo);
-REGISTER(GenerateEodMaskInfo);
 REGISTER(MishInfo);
 REGISTER(RintInfo);
 REGISTER(SeLUInfo);

@@ -18,10 +18,10 @@
 #include <memory>
 #include <algorithm>
 #include <set>
-#include "ops/ascend_op_name.h"
-#include "ops/other_op_name.h"
-#include "ops/array_op_name.h"
-#include "ops/framework_op_name.h"
+#include "mindspore/ops/op_def/ascend_op_name.h"
+#include "mindspore/ops/op_def/other_op_name.h"
+#include "mindspore/ops/op_def/array_op_name.h"
+#include "mindspore/ops/op_def/framework_op_name.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "include/common/utils/utils.h"
 #include "plugin/device/ascend/kernel/hccl/hcom_util.h"
@@ -40,9 +40,9 @@ std::string GetKernelFormat(const CNodePtr &kernel_node, size_t index) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   auto op_name = common::AnfAlgo::GetCNodeName(kernel_node);
   auto parallel_context_instance = parallel::ParallelContext::GetInstance();
-  static const std::set<std::string> kCommOpName = {kReceiveOpName,         kSendOpName,       kAllToAllvOpName,
+  static const std::set<std::string> kCommOpName = {kReceiveOpName,         kSendOpName,       kAlltoAllVOpName,
                                                     kAllToAllOpName,        kMuxReceiveOpName, kBarrierOpName,
-                                                    kBatchISendIRecvOpName, kAlltoAllVOpName};
+                                                    kBatchISendIRecvOpName, kAlltoAllVOpName,  kAllGatherOpName};
   MS_EXCEPTION_IF_NULL(parallel_context_instance);
   if (parallel_context_instance->enable_parallel_optimizer() && op_name == kBroadcastOpName) {
     return kOpFormat_DEFAULT;

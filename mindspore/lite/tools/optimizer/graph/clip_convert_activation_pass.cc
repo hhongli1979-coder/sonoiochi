@@ -18,10 +18,10 @@
 #include "tools/optimizer/graph/clip_convert_activation_pass.h"
 #include <vector>
 #include <memory>
-#include "mindspore/core/ops/lite_ops.h"
-#include "ops/clip.h"
-#include "ops/fusion/activation.h"
-#include "ops/op_utils.h"
+#include "mindspore/ops/op_def/lite_ops.h"
+#include "infer/clip.h"
+#include "infer/cxx_api/activation.h"
+#include "ops_utils/op_utils.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "src/tensor.h"
 #include "src/common/log_adapter.h"
@@ -81,7 +81,7 @@ bool ClipConvertActivationPass::Run(const FuncGraphPtr &graph) {
         max = *reinterpret_cast<float *>(max_tensor_info->data_c());
       }
     }
-    bool is_relu6 = min == 0 && max == kValueThreshold6;
+    bool is_relu6 = lite::FloatCompare(min, 0.0f) && lite::FloatCompare(max, kValueThreshold6);
     bool is_relu = lite::FloatCompare(min) && lite::FloatCompare(max, FLT_MAX);
     if (only_relu_ && !(is_relu6 || is_relu)) {
       return false;

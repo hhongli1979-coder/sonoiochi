@@ -17,10 +17,10 @@
 #define USE_DEPRECATED_API
 #include "tools/optimizer/fusion/squeeze_expanddims_fusion.h"
 #include <vector>
-#include "mindspore/core/ops/array_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
 #include "tools/lite_exporter/fetch_content.h"
-#include "ops/op_utils.h"
-#include "ops/squeeze.h"
+#include "ops_utils/op_utils.h"
+#include "infer/squeeze.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "nnacl/op_base.h"
 #include "include/registry/converter_context.h"
@@ -112,7 +112,7 @@ const AnfNodePtr SqueezeExpandDimsFusion::Process(const FuncGraphPtr &func_graph
   auto squeeze_cnode = expanddims_cnode->input(SECOND_INPUT)->cast<CNodePtr>();
   auto manage = Manage(func_graph);
   MS_CHECK_TRUE_RET(manage != nullptr, nullptr);
-  manage->Replace(expanddims_cnode, squeeze_cnode->input(SECOND_INPUT));
+  (void)manage->Replace(expanddims_cnode, squeeze_cnode->input(SECOND_INPUT));
   return nullptr;
 }
 }  // namespace mindspore::opt

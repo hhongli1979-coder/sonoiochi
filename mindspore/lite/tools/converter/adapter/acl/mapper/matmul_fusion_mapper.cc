@@ -17,8 +17,8 @@
 #include "tools/converter/adapter/acl/mapper/matmul_fusion_mapper.h"
 #include <memory>
 #include <vector>
-#include "mindspore/core/ops/math_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/ops/op_def/math_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "tools/converter/adapter/acl/mapper/primitive_mapper_register.h"
 #include "tools/converter/adapter/acl/mapper/tbe_op_def.h"
 #include "tools/converter/adapter/acl/common/utils.h"
@@ -28,9 +28,9 @@
 #include "tools/common/tensor_util.h"
 #include "ir/named.h"
 #include "ir/func_graph.h"
-#include "ops/op_name.h"
-#include "ops/op_utils.h"
-#include "ops/auto_generate/gen_lite_ops.h"
+#include "mindspore/ops/op_def/op_name.h"
+#include "ops_utils/op_utils.h"
+#include "mindspore/ops/op_def/auto_generate/gen_lite_ops.h"
 #include "nnacl/op_base.h"
 #include "ops/base_operator.h"
 
@@ -176,8 +176,16 @@ int ReplaceMMToQuantBatchMatmul(const FuncGraphPtr &func_graph, const CNodePtr &
   auto none_value_node_bias = NewValueNode(std::make_shared<mindspore::None>());
   MS_CHECK_TRUE_RET(none_value_node_bias != nullptr, RET_ERROR);
   none_value_node_bias->set_abstract(std::make_shared<abstract::AbstractNone>());
-  std::vector<AnfNodePtr> quant_op_inputs = {
-    NewValueNode(QBMM_prim), input_x1, input_x2, trans_quant_param_cnode, none_value_node_offset, none_value_node_bias};
+  auto none_value_node_pertoken_scale = NewValueNode(std::make_shared<mindspore::None>());
+  MS_CHECK_TRUE_RET(none_value_node_pertoken_scale != nullptr, RET_ERROR);
+  none_value_node_pertoken_scale->set_abstract(std::make_shared<abstract::AbstractNone>());
+  std::vector<AnfNodePtr> quant_op_inputs = {NewValueNode(QBMM_prim),
+                                             input_x1,
+                                             input_x2,
+                                             trans_quant_param_cnode,
+                                             none_value_node_offset,
+                                             none_value_node_bias,
+                                             none_value_node_pertoken_scale};
   auto QBMM_cnode = func_graph->NewCNode(quant_op_inputs);
   MS_CHECK_TRUE_RET(QBMM_cnode != nullptr, RET_ERROR);
   QBMM_cnode->set_fullname_with_scope(mm_cnode->fullname_with_scope() + "_QuantBatchMatmul");

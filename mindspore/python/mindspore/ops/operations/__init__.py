@@ -96,7 +96,7 @@ from .nn_ops import (LSTM, SGD, Adam, AdamWeightDecay, FusedSparseAdam, FusedSpa
                      InstanceNorm,
                      GeLU, FastGeLU, Elu, CeLU,
                      GetNext, L2Normalize, LayerNorm, L2Loss, CTCLoss, CTCLossV2, CTCLossV2Grad, CTCGreedyDecoder,
-                     LogSoftmax, MaxPool3D, AvgPool3D,
+                     LogSoftmax, LogSoftmaxExt, MaxPool3D, AvgPool3D,
                      MaxPool, DataFormatDimMap,
                      AvgPool, Conv2DBackpropInput, ComputeAccidentalHits,
                      MaxPoolWithArgmaxV2, OneHot, Pad, MirrorPad, Mish, PReLU, ReLU, ReLU6,
@@ -136,6 +136,7 @@ from ..deprecated import (identity, DropoutDoMask, MaxPoolWithArgmax, DropoutGen
                           TensorAdd, InplaceUpdate, ScatterNonAliasingAdd,
                           BatchToSpaceND, Unpack, GatherV2, DynamicShape, ScalarToArray, Pack)
 from .manually_defined._inner import ScalarCast
+from .manually_defined import WhileLoop, Scan, ForiLoop
 from .reshard_ops import (Reshard)
 
 __all__ = [
@@ -203,6 +204,7 @@ __all__ = [
     'Softmax',
     'Softsign',
     'LogSoftmax',
+    'LogSoftmaxExt',
     'SoftmaxCrossEntropyWithLogits',
     'BCEWithLogitsLoss',
     'ROIAlign',
@@ -337,6 +339,9 @@ __all__ = [
     'TupleToArray',
     'GeSwitch',
     'Merge',
+    'WhileLoop',
+    'Scan',
+    'ForiLoop',
     'CheckValid',
     'BartlettWindow',
     'BlackmanWindow',

@@ -26,10 +26,10 @@
 #include "backend/common/graph_kernel/graph_kernel_helper.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/common/utils/utils.h"
-#include "mindspore/core/ops/array_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
-#include "mindspore/core/ops/nn_optimizer_ops.h"
-#include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
+#include "mindspore/ops/op_def/nn_optimizer_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
 #include "utils/log_adapter.h"
 
 namespace mindspore::graphkernel {
@@ -51,7 +51,7 @@ CNodePtr CreateAssign(const FuncGraphPtr &sub_graph,
 
 size_t GetItemIdx(const AnfNodePtr &node) {
   if (!IsPrimitiveCNode(node, prim::kPrimTupleGetItem)) {
-    MS_LOG(EXCEPTION) << "Expect TupleGetItem node, but got " << common::AnfAlgo::GetCNodeName(node);
+    MS_LOG_WITH_NODE(EXCEPTION, node) << "Expect TupleGetItem node, but got " << common::AnfAlgo::GetCNodeName(node);
   }
   auto get_item_cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(get_item_cnode);

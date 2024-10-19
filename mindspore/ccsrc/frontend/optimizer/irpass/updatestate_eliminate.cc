@@ -21,14 +21,14 @@
 #include <set>
 #include <vector>
 
-#include "mindspore/core/ops/sequence_ops.h"
-#include "mindspore/core/ops/nn_optimizer_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/nn_optimizer_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "frontend/operator/ops.h"
 #include "frontend/optimizer/irpass.h"
 #include "frontend/optimizer/optimizer_caller.h"
 #include "frontend/optimizer/anf_visitor.h"
-#include "ir/pattern_matcher.h"
+#include "frontend/optimizer/pattern_matcher.h"
 
 namespace mindspore::opt::irpass {
 namespace {
@@ -983,7 +983,7 @@ AnfNodePtr SwitchCallMonadParameterEliminater::operator()(const OptimizerPtr &, 
   auto cond = switch_cnode->input(condition_index);
   auto new_switch_cnode = fg->NewCNode({NewValueNode(prim::kPrimSwitch), cond, fg1_node, fg2_node});
   auto new_switch_call = fg->NewCNode({new_switch_cnode});
-  new_switch_cnode->set_abstract(switch_node->abstract());
+  new_switch_cnode->CloneCNodeInfo(switch_cnode);
   new_switch_call->set_abstract(switch_call->abstract());
   return new_switch_call;
 }

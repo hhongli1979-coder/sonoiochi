@@ -22,9 +22,9 @@
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
-#include "ops/math_op_name.h"
-#include "ops/nn_op_name.h"
-#include "mindspore/core/ops/array_ops.h"
+#include "mindspore/ops/op_def/math_op_name.h"
+#include "mindspore/ops/op_def/nn_op_name.h"
+#include "mindspore/ops/op_def/array_ops.h"
 #include "utils/ms_context.h"
 #include "transform/symbol/acl_base_symbol.h"
 #include "transform/symbol/acl_compiler_symbol.h"
@@ -116,7 +116,11 @@ void OpApiUtil::GetValidKernelBuildInfo(const AnfNodePtr &node, std::vector<std:
   input_reshape_types->assign(input_num, "");
   output_reshape_types->assign(output_num, "");
 
-  if (kernel_type == INTERNAL_KERNEL || IsOneOfPrimitiveCNode(node, {prim::kPrimReshapeExt, prim::kPrimReshape})) {
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  if (context_ptr->IsEnableInferBoost() && context_ptr->ascend_soc_version() == "ascend310p" &&
+      (kernel_type == INTERNAL_KERNEL ||
+       IsOneOfPrimitiveCNode(node, {prim::kPrimReshapeExt, prim::kPrimGroupedMatmul}))) {
     kernel::GetValidKernelBuildInfoWithInternalFormat(node, input_formats, output_formats);
     return;
   }
@@ -154,6 +158,9 @@ void AclUtil::SetDeterministic() {
   std::lock_guard<std::mutex> lock(set_opt_mutex);
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
+  if (ms_context->UseSimulationApi()) {
+    return;
+  }
   bool is_deterministic = ms_context->get_param<std::string>(MS_CTX_DETERMINISTIC) == "ON" ? true : false;
   // Set acl
   auto ret = SetCompileopt(aclCompileOpt::ACL_OP_DETERMINISTIC, is_deterministic ? "1" : "0");

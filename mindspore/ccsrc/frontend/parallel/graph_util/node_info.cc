@@ -20,9 +20,9 @@
 #include <utility>
 #include <algorithm>
 
-#include "ops/sequence_ops.h"
-#include "ops/array_ops.h"
-#include "ops/framework_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "ir/param_info.h"
 #include "ir/meta_tensor.h"
 #include "include/common/utils/python_adapter.h"
@@ -71,6 +71,7 @@ AnfNodePtr GetRealInput(const AnfNodePtr &input) {
 // The returned boolean vector should be the same order of the inputs, thus its implementation
 // is closely consistent with ExtractShape() in step_parallel.cc
 std::vector<bool> ExtractInputParameterByNode(const CNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
   std::vector<bool> is_parameter;
   std::vector<AnfNodePtr> node_inputs{node->inputs()};
   // input is a ValueList or ValueTuple, then all inputs are not parameter.
@@ -183,7 +184,7 @@ size_t GetLengthOfDataType(const TypePtr &type) {
 size_t GetInputsTypeLen(const AnfNodePtr &input) {
   MS_EXCEPTION_IF_NULL(input);
   if (!input->isa<CNode>() && !input->isa<Parameter>() && !IsValueNode<tensor::Tensor>(input)) {
-    MS_LOG(EXCEPTION) << "The input node is not a cnode or parameter or tensor";
+    MS_LOG_WITH_NODE(EXCEPTION, input) << "The input node is not a cnode or parameter or tensor";
   }
 
   size_t input_type_len = 0;
@@ -193,7 +194,7 @@ size_t GetInputsTypeLen(const AnfNodePtr &input) {
     auto input_element_type = type->cast<mindspore::TensorTypePtr>()->element();
     input_type_len = GetLengthOfDataType(input_element_type);
   } else {
-    MS_LOG(EXCEPTION) << "Unknown type: " << type->type_name();
+    MS_LOG_WITH_NODE(EXCEPTION, input) << "Unknown type: " << type->type_name();
   }
   return input_type_len;
 }
@@ -202,6 +203,7 @@ std::vector<size_t> ExtractInputElementLength(const CNodePtr &node, std::vector<
   std::vector<size_t> inputs_type_len;
   // extract input element length
   for (auto &input : node_inputs) {
+    MS_EXCEPTION_IF_NULL(input);
     if (HasAbstractMonad(input)) {
       continue;
     }
@@ -210,7 +212,7 @@ std::vector<size_t> ExtractInputElementLength(const CNodePtr &node, std::vector<
       MS_EXCEPTION_IF_NULL(func_graph);
       std::vector<AnfNodePtr> parameters = FindParameterByRefKeyNode(input, func_graph);
       if (parameters.size() != 1) {
-        MS_LOG(EXCEPTION) << "Find parameter by ref key node failed";
+        MS_LOG_WITH_NODE(EXCEPTION, input) << "Find parameter by ref key node failed";
       }
       inputs_type_len.push_back(GetInputsTypeLen(parameters[0]));
     } else if (input->isa<CNode>() || input->isa<Parameter>() || IsValueNode<tensor::Tensor>(input)) {
@@ -226,6 +228,7 @@ std::vector<size_t> ExtractInputElementLength(const CNodePtr &node, std::vector<
 }
 
 std::vector<AnfNodePtr> extra_input_for_ifa(CNodePtr node, std::vector<AnfNodePtr> node_input) {
+  MS_EXCEPTION_IF_NULL(node);
   ValueNodePtr anf_node = node->input(0)->cast<ValueNodePtr>();
   if (!anf_node) {
     return node_input;
@@ -293,7 +296,7 @@ std::vector<TypePtr> ExtractOutputTypeByNode(const CNodePtr &node) {
         auto ele_element_type = ele->cast<mindspore::TensorTypePtr>()->element();
         outputs_type.push_back(ele_element_type);
       } else {
-        MS_LOG(EXCEPTION) << "Unknown type: " << primary_output_type->type_name();
+        MS_LOG_WITH_NODE(EXCEPTION, node) << "Unknown type: " << primary_output_type->type_name();
       }
     }
   } else {
@@ -302,7 +305,7 @@ std::vector<TypePtr> ExtractOutputTypeByNode(const CNodePtr &node) {
       auto element_type = primary_output_type->cast<mindspore::TensorTypePtr>()->element();
       outputs_type.push_back(element_type);
     } else {
-      MS_LOG(EXCEPTION) << "Unknown type: " << primary_output_type->type_name();
+      MS_LOG_WITH_NODE(EXCEPTION, node) << "Unknown type: " << primary_output_type->type_name();
     }
   }
   return outputs_type;
@@ -368,6 +371,7 @@ bool FindReshape(const CNodePtr &cnode, mindspore::HashSet<std::string> *op_cach
     return false;
   }
   ValueNodePtr prim_anf_node = cnode->input(0)->cast<ValueNodePtr>();
+  MS_EXCEPTION_IF_NULL(prim_anf_node);
   PrimitivePtr prim = GetValueNode<PrimitivePtr>(prim_anf_node);
   MS_EXCEPTION_IF_NULL(prim);
   if (prim->name() == RESHAPE) {
@@ -397,6 +401,7 @@ bool FindReshapePreNodeCrossParam(const AnfNodePtr &node, OperatorInfoPtr *pre_o
     return true;
   }
   auto temp_node = fg_map.begin()->first->first->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(temp_node);
   auto prev_node = temp_node->input(param_index + 1);
   return FindReshapePreNodeStraCosts(prev_node, pre_operator_info, is_prev_param, out_index, ++curr_depth);
 }
@@ -414,11 +419,14 @@ bool FindReshapePreNodeStraCosts(const AnfNodePtr &node, OperatorInfoPtr *pre_op
     return FindReshapePreNodeCrossParam(node, pre_operator_info, is_prev_param, out_index, curr_depth);
   }
   if (!node->isa<CNode>()) {
+    MS_LOG(WARNING) << "Reshape's previous node found is not a cnode";
     return false;
   }
   CNodePtr cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
   FindPreNodeCrossFuncGraph(&cnode, *out_index);
   if (!IsValueNode<Primitive>(cnode->input(0))) {
+    MS_LOG(WARNING) << "Reshape's previous node doesn't have value";
     return false;
   }
   auto node_op_info = cnode->user_data<OperatorInfo>();
@@ -428,13 +436,15 @@ bool FindReshapePreNodeStraCosts(const AnfNodePtr &node, OperatorInfoPtr *pre_op
     return true;
   }
   ValueNodePtr prim_anf_node = cnode->input(0)->cast<ValueNodePtr>();
+  MS_EXCEPTION_IF_NULL(prim_anf_node);
   PrimitivePtr prim = prim_anf_node->value()->cast<PrimitivePtr>();
+  MS_EXCEPTION_IF_NULL(prim);
   if (prim->name() == prim::kPrimTupleGetItem->name()) {
     *out_index = GetTupleGetItemIndex(cnode);
     // find tuple_get_item's previous node
     auto pre_node = cnode->input(1);
     if (!pre_node->isa<CNode>()) {
-      MS_LOG(EXCEPTION) << "tuple get item's second input is not a cnode";
+      MS_LOG_WITH_NODE(EXCEPTION, pre_node) << "tuple get item's second input is not a cnode";
     }
     CNodePtr pre_cnode = pre_node->cast<CNodePtr>();
     FindPreNodeCrossFuncGraph(&pre_cnode, *out_index);
@@ -496,6 +506,12 @@ void FindReshapeNextNodeStraCosts(const CNodePtr &cnode,
       *is_next_reshape = true;
       continue;
     }
+
+    if (IsPrimitiveCNode(use_apply, prim::kPrimMakeTuple)) {
+      MS_LOG(INFO) << "FindNextLayout prim is MakeTuple, stop searching.";
+      continue;
+    }
+
     ValueNodePtr prim_anf_node = use_apply->input(0)->cast<ValueNodePtr>();
     MS_EXCEPTION_IF_NULL(prim_anf_node);
     PrimitivePtr node_prim = prim_anf_node->value()->cast<PrimitivePtr>();
@@ -516,6 +532,8 @@ void FindReshapeNextNodeStraCosts(const CNodePtr &cnode,
 
     FindReshapeNextNodeStraCosts(use_apply, next_ops_index, is_next_reshape, ++curr_depth);
   }
+
+  return;
 }
 
 void SetUserAttrs(const mindspore::HashMap<std::string, ValuePtr> &origin_prim_attrs, const PrimitivePtr &self_prim) {
@@ -538,6 +556,7 @@ Status TransValueSequeueToVector(const ValuePtr &input_value, std::vector<int64_
     return FAILED;
   }
   ValueSequeuePtr value_seq = input_value->cast<ValueSequeuePtr>();
+  MS_EXCEPTION_IF_NULL(value_seq);
   for (auto &element : value_seq->value()) {
     MS_EXCEPTION_IF_NULL(element);
     if (element->isa<Int64Imm>()) {
@@ -555,7 +574,7 @@ Status TransValueSequeueToVector(const ValuePtr &input_value, std::vector<int64_
 const AnfNodePtr RealInputNode(const CNodePtr cnode, size_t index) {
   MS_EXCEPTION_IF_NULL(cnode);
   if (cnode->size() <= index) {
-    MS_LOG(EXCEPTION) << "cnode inputs size: " << cnode->size() << " is less equal index: " << index;
+    MS_LOG_WITH_NODE(EXCEPTION, cnode) << "cnode inputs size: " << cnode->size() << " is less equal index: " << index;
   }
   auto input0 = cnode->input(index);
   if (!IsPrimitiveCNode(input0)) {
@@ -604,7 +623,8 @@ AnfNodePtr RefParameterToActualNode(const AnfNodePtr &node,
   auto sub_graph_parameters = sub_func_graph->parameters();
   auto curr_param_iter = std::find(sub_graph_parameters.begin(), sub_graph_parameters.end(), node);
   if (curr_param_iter == sub_graph_parameters.end()) {
-    MS_LOG(EXCEPTION) << "Cannot find param " << node_param_ptr->DebugString() << " in current sub_graph";
+    MS_LOG_WITH_NODE(EXCEPTION, node_param_ptr)
+      << "Cannot find param " << node_param_ptr->DebugString() << " in current sub_graph";
   }
   size_t curr_param_index = static_cast<size_t>(curr_param_iter - sub_graph_parameters.begin());
   for (const auto &node_pair : call_cnodes_map) {

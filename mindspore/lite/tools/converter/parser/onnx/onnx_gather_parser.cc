@@ -16,7 +16,8 @@
 
 #include "tools/converter/parser/onnx/onnx_gather_parser.h"
 #include <memory>
-#include "ops/ops_func_impl/gather.h"
+#include "infer/ops_func_impl/gather.h"
+#include "op_def/auto_generate/gen_lite_ops.h"
 #include "nnacl/op_base.h"
 
 namespace mindspore {

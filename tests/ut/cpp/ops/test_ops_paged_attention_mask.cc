@@ -23,7 +23,7 @@
 #include "utils/tensor_construct_utils.h"
 #include "include/backend/optimizer/helper.h"
 #include "ops/test_ops.h"
-#include "ops/ops_func_impl/paged_attention_mask.h"
+#include "infer/ops_func_impl/paged_attention_mask.h"
 #include "ops/test_value_utils.h"
 
 namespace mindspore {
@@ -49,27 +49,33 @@ struct PagedAttentionMaskShapeParams {
 class TestPagedAttentionMask : public TestOps, public testing::WithParamInterface<PagedAttentionMaskShapeParams> {};
 
 TEST_P(TestPagedAttentionMask, DynShape) {
- const auto &param = GetParam();
- auto query = std::make_shared<abstract::AbstractTensor>(param.query_type, param.query_shape);
- auto key_cache = std::make_shared<abstract::AbstractTensor>(param.key_cache_type, param.key_cache_shape);
- auto value_cache = std::make_shared<abstract::AbstractTensor>(param.value_cache_type, param.value_cache_shape);
- auto block_tables = std::make_shared<abstract::AbstractTensor>(param.block_tables_type, param.block_tables_shape);
- auto context_lens = std::make_shared<abstract::AbstractTensor>(param.context_lens_type, param.context_lens_shape);
- auto alibi_mask = std::make_shared<abstract::AbstractTensor>(param.alibi_mask_type, param.alibi_mask_shape);
- auto query_shape = std::make_shared<abstract::Shape>(param.query_shape);
- auto expect_shape = query_shape;
- auto expect_type = param.query_type;
- auto num_head = param.num_head->ToAbstract();
- auto scale_value = param.scale_value->ToAbstract();
- auto kv_head = param.kv_head->ToAbstract();
+  const auto &param = GetParam();
+  auto query = std::make_shared<abstract::AbstractTensor>(param.query_type, param.query_shape);
+  auto key_cache = std::make_shared<abstract::AbstractTensor>(param.key_cache_type, param.key_cache_shape);
+  auto value_cache = std::make_shared<abstract::AbstractTensor>(param.value_cache_type, param.value_cache_shape);
+  auto block_tables = std::make_shared<abstract::AbstractTensor>(param.block_tables_type, param.block_tables_shape);
+  auto context_lens = std::make_shared<abstract::AbstractTensor>(param.context_lens_type, param.context_lens_shape);
+  auto alibi_mask = std::make_shared<abstract::AbstractTensor>(param.alibi_mask_type, param.alibi_mask_shape);
+  auto antiquant_scale = std::make_shared<abstract::AbstractNone>();
+  auto antiquant_offset = std::make_shared<abstract::AbstractNone>();
+  auto query_shape = std::make_shared<abstract::Shape>(param.query_shape);
+  auto expect_shape = query_shape;
+  auto expect_type = param.query_type;
+  auto num_head = param.num_head->ToAbstract();
+  auto scale_value = param.scale_value->ToAbstract();
+  auto kv_head = param.kv_head->ToAbstract();
 
  PagedAttentionMaskFuncImpl func_impl;
  auto prim = std::make_shared<Primitive>("PagedAttentionMask");
 
- auto out_dtype = func_impl.InferType(prim, {query, key_cache, value_cache, block_tables, context_lens, alibi_mask, num_head, scale_value, kv_head});
- ASSERT_TRUE(*out_dtype == *expect_type);
- auto out_shape = func_impl.InferShape(prim, {query, key_cache, value_cache, block_tables, context_lens, alibi_mask, num_head, scale_value, kv_head});
- ASSERT_TRUE(*out_shape == *expect_shape);
+  auto out_dtype =
+    func_impl.InferType(prim, {query, key_cache, value_cache, block_tables, context_lens, alibi_mask, antiquant_scale,
+                               antiquant_offset, num_head, scale_value, kv_head});
+  ASSERT_TRUE(*out_dtype == *expect_type);
+  auto out_shape =
+    func_impl.InferShape(prim, {query, key_cache, value_cache, block_tables, context_lens, alibi_mask, antiquant_scale,
+                                antiquant_offset, num_head, scale_value, kv_head});
+  ASSERT_TRUE(*out_shape == *expect_shape);
 }
 
 INSTANTIATE_TEST_CASE_P(

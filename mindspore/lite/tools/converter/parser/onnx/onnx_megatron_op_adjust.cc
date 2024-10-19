@@ -17,16 +17,17 @@
 #include <vector>
 #include <string>
 #include <memory>
-#include "ops/all_gather.h"
-#include "ops/all_reduce.h"
-#include "ops/fusion/mul_fusion.h"
-#include "ops/fusion/mat_mul_fusion.h"
-#include "ops/auto_generate/gen_lite_ops.h"
-#include "ops/where.h"
+#include "infer/all_gather.h"
+#include "infer/all_reduce.h"
+#include "infer/cxx_api/mul_fusion.h"
+#include "infer/cxx_api/mat_mul_fusion.h"
+#include "mindspore/ops/op_def/auto_generate/gen_lite_ops.h"
+#include "infer/where.h"
 #include "include/errorcode.h"
 #include "tools/common/tensor_util.h"
 #include "tools/converter/ops/ops_def.h"
 #include "tools/optimizer/common/gllo_utils.h"
+#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore::lite {
 namespace {

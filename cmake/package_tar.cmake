@@ -28,7 +28,7 @@ install(
 )
 
 install(
-        TARGETS mindspore_core mindspore_common mindspore_backend mindspore_np_dtype
+        TARGETS mindspore_core mindspore_ops mindspore_common mindspore_backend mindspore_np_dtype
         DESTINATION ${INSTALL_LIB_DIR}
         COMPONENT mindspore
 )
@@ -181,8 +181,8 @@ install(
 
 ## Public header files for mindapi
 install(
-        DIRECTORY ${CMAKE_SOURCE_DIR}/mindspore/core/mindapi/base
-        ${CMAKE_SOURCE_DIR}/mindspore/core/mindapi/ir
+        DIRECTORY ${CMAKE_SOURCE_DIR}/mindspore/core/include/mindapi/base
+        ${CMAKE_SOURCE_DIR}/mindspore/core/include/mindapi/ir
         DESTINATION ${INSTALL_BASE_DIR}/include/mindapi
         COMPONENT mindspore
 )

@@ -64,8 +64,10 @@ class BACKEND_EXPORT DumpJsonParser {
   std::string dump_layer() const { return dump_layer_; }
   bool async_dump_enabled() const { return async_dump_enabled_; }
   bool e2e_dump_enabled() const { return e2e_dump_enabled_; }
+  bool e2e_sync_dump_enabled() const { return e2e_sync_dump_enabled_; }
   std::vector<std::string> statistic_category() const { return statistic_category_; }
   uint32_t dump_mode() const { return dump_mode_; }
+  uint32_t overflow_number() const { return overflow_number_; }
   std::string path() const { return path_; }
   std::string saved_data() const { return saved_data_; }
   std::string iteration_string() const { return iteration_; }
@@ -111,7 +113,8 @@ class BACKEND_EXPORT DumpJsonParser {
     DUMP_LITE_EXCEPTION = 4
   };
   enum JosonSampleMode { DUMP_NORMAL = 0, DUMP_HEAD_AND_TAIL = 1 };
-  static bool IsAclDump();
+  static bool IsGeDump();
+  bool IsDeviceStatHighPrecisionMode() const;
   nlohmann::json GetKernelsJson() { return kernels_json_; }
   std::map<std::string, std::regex> GetKernelRegs() { return kernel_regs_; }
   std::map<std::string, uint32_t> GetKernelStrs() { return kernel_strings_; }
@@ -126,9 +129,11 @@ class BACKEND_EXPORT DumpJsonParser {
   inline static std::mutex lock_;
   bool async_dump_enabled_{false};
   bool e2e_dump_enabled_{false};
+  bool e2e_sync_dump_enabled_{false};
   bool is_dataset_sink_{false};
   bool dumpdatacallback_registered_{false};
   uint32_t dump_mode_{0};
+  uint32_t overflow_number_{0};
   std::string path_;
   std::string net_name_;
   std::string saved_data_;
@@ -151,6 +156,7 @@ class BACKEND_EXPORT DumpJsonParser {
   bool already_parsed_{false};
   std::string dump_layer_{""};
   std::string stat_calc_mode_{"host"};
+  std::string device_stat_precision_mode_{"high"};
   nlohmann::json kernels_json_ = nlohmann::json::array();
   std::vector<std::string> statistic_category_;
 
@@ -177,11 +183,15 @@ class BACKEND_EXPORT DumpJsonParser {
   void ParseOpDebugMode(const nlohmann::json &content);
   void ParseFileFormat(const nlohmann::json &content);
   void ParseStatCalcMode(const nlohmann::json &content);
+  void ParseDeviceStatPrecisionMode(const nlohmann::json &content);
+  void ParseOverflowNumber(const nlohmann::json &content);
+  void ParseE2eSyncDumpEnable(const nlohmann::json &content);
 
   void JudgeDumpEnabled();
   void JsonConfigToString();
   void CheckStatCalcModeVaild();
   void ParseStatisticCategory(const nlohmann::json &content);
+  void CheckOverflowSetting();
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_MINDSPORE_CCSRC_DEBUG_DUMP_JSON_PARSER_H_

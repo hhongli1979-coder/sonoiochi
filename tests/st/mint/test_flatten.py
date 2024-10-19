@@ -16,7 +16,7 @@ import pytest
 import numpy as np
 import mindspore as ms
 from mindspore import ops
-from mindspore.mint import flatten
+import mindspore.mint as mint
 from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
 from tests.st.utils import test_utils
 from tests.mark_utils import arg_mark
@@ -26,7 +26,7 @@ def generate_random_input(shape, dtype):
 
 
 def flatten_func(x, start_dim=0, end_dim=-1):
-    return flatten(x, start_dim, end_dim)
+    return mint.flatten(x, start_dim, end_dim)
 
 
 @test_utils.run_with_cell
@@ -43,7 +43,10 @@ def flatten_backward_func(x, start_dim=0, end_dim=-1):
     return flatten_bwd_func(x, start_dim, end_dim)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@pytest.mark.level0
+@pytest.mark.env_onecard
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
 @pytest.mark.parametrize("mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_flatten_normal(mode):
     """
@@ -93,7 +96,10 @@ def test_flatten_bfloat16(mode):
     np.testing.assert_allclose(output2.asnumpy(), expect2, rtol=5e-3, atol=5e-3)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@pytest.mark.level0
+@pytest.mark.env_onecard
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
 def test_flatten_dynamic_shape():
     """
     Feature: Test dynamic shape.

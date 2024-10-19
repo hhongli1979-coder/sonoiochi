@@ -23,8 +23,8 @@
 #include <utility>
 #include "pipeline/pynative/base.h"
 #include "pipeline/pynative/pynative_execute.h"
-#include "kernel/pyboost/op_runner.h"
-#include "kernel/pyboost/op_register.h"
+#include "kernel/common/pyboost/op_runner.h"
+#include "kernel/common/pyboost/op_register.h"
 #include "pipeline/pynative/forward/forward_task.h"
 #include "pipeline/pynative/grad/function/func_builder.h"
 #include "pipeline/jit/ps/parse/data_converter.h"
@@ -70,7 +70,8 @@ struct Common {
                                   const std::string &device_target, bool is_dynamic_shape,
                                   mindspore::HashSet<size_t> *input_to_attr_index);
   static ValueNodePtr CreateValueNodeByValue(const ValuePtr &v, const abstract::AbstractBasePtr &abs = nullptr);
-  static ValuePtr CreateFakeValueWithoutDeviceAddress(const ValuePtr &value);
+  static void SetOutputUsedInBpropGraph(const ValuePtr &value);
+  static ValuePtr CreateFakeValueWithoutDeviceAddress(const ValuePtr &value, bool is_force_create_fake = false);
   static tensor::TensorPtr CreateFakeTensorWithoutDeviceAddress(const tensor::TensorPtr &tensor);
   static inline bool IsParam(InputType grad_type) {
     return grad_type == InputType::kParameter || grad_type == InputType::kInput;
@@ -80,16 +81,14 @@ struct Common {
   }
   static void ClearDeviceAddress(const ValuePtr &value);
   static inline bool IsConstant(InputType grad_type) { return grad_type == InputType::kConstant; }
-  static InputType SetValueGradInfo(const ValuePtr &value, const TopCellInfoPtr &top_cell, InputType grad_type);
-  static InputType SetTensorGradInfo(const tensor::BaseTensorPtr &tensor, const TopCellInfoPtr &top_cell);
-  static void SetGraphInputAndWeightsInfo(const FrontendOpRunInfoPtr &op_run_info, const FuncGraphPtr &func_graph,
-                                          const TopCellInfoPtr &top_cell);
+  static InputType SetValueGradInfo(const ValuePtr &value, InputType grad_type);
+  static InputType SetTensorGradInfo(const tensor::BaseTensorPtr &tensor);
+  static void SetGraphInputAndWeightsInfo(const FrontendOpRunInfoPtr &op_run_info, const FuncGraphPtr &func_graph);
   static void ProcessTupleParam(const FuncGraphPtr &bprop_graph, size_t position);
   static void ProcessDictParam(const FuncGraphPtr &bprop_graph, size_t position);
   static void FreeFuncGraphForwardNodes(const FuncGraphPtr &func_graph);
   static tensor::BaseTensorPtr ConvertToContiguousTensor(const tensor::BaseTensorPtr &tensor, bool requires_grad);
   static ValuePtr ConvertToContiguousValue(const ValuePtr &v, bool requires_grad);
-  static size_t GetValueSize(const ValuePtr &v);
   static ValuePtr CreateTensorByConstantValue(const ValuePtr &value);
 
   template <typename T>
@@ -116,6 +115,8 @@ struct Common {
     }
     return buf.str().erase(buf.str().size() - end_char_size);
   }
+  static bool IsHookNeedSaveInputs(const PrimitivePyPtr &prim);
+  static void ClearRes();
 };
 
 // Parser python
@@ -142,8 +143,9 @@ struct PyParser {
 struct DataConvert {
   static py::object ValueToPyObj(const ValuePtr &v);
   static ValuePtr PyObjToValue(const py::object &obj, bool stub = false);
-  static ValuePtr BaseRefToValue(const BaseRef &value, bool requires_grad, bool is_out_sequence);
-  static ValuePtr VectorRefToValue(const VectorRef &vec_ref, bool requires_grad, bool is_out_sequence);
+  static ValuePtr BaseRefToValue(const BaseRef &value, bool requires_grad, bool is_out_sequence, size_t op_index = 0);
+  static ValuePtr VectorRefToValue(const VectorRef &vec_ref, bool requires_grad, bool is_out_sequence,
+                                   size_t op_index = 0);
   static void FlattenValueSeqArg(const ValuePtr &v, bool is_only_flatten_tensor_seq, bool is_filter_tensor,
                                  std::vector<ValuePtr> *flatten_v);
   static void FlattenArgs(const std::vector<ValuePtr> &v_vec, std::vector<ValuePtr> *flatten_v, bool has_sens);
@@ -158,13 +160,14 @@ struct DataConvert {
   static ValuePtr ConvertValueDictToValueTuple(const ValuePtr &v);
   static void PlantTensorTupleToVector(const FrontendOpRunInfoPtr &op_run_info, const ValueSequencePtr &value_seq,
                                        size_t index, const TopCellInfoPtr &top_cell);
-  static void ConvertValueTensorId(const ValuePtr &value, std::vector<std::string> *converted_tensor_id);
+  static void GetTensorIdFromOutputValue(const ValuePtr &value, std::vector<std::string> *converted_tensor_id);
   static void ConvertTupleValueToTensor(const FrontendOpRunInfoPtr &op_run_info, const ValueSequencePtr &value_seq,
                                         size_t index, const TopCellInfoPtr &top_cell);
   static void MarkInputs(const FrontendOpRunInfoPtr &op_run_info, const ValuePtr &v, size_t index,
                          const TopCellInfoPtr &top_cell);
   static bool RunOpConvertConstInputToAttr(const FrontendOpRunInfoPtr &op_run_info, const ValuePtr &v,
                                            size_t input_index);
+  static void TransformValueNodeBaseTensorToTensor(const ValueNodePtr &value_node);
 };
 
 struct PyBoost {
@@ -214,6 +217,7 @@ struct PyBoost {
     return ret;
   }
   static void DataSyncForGraph(const kernel::pyboost::OpPtr &op, ValuePtrList &&op_inputs);
+  static void MarkPyBoostInputs(const OpGradInfoPtr &op_grad_info, const TopCellInfoPtr &top_cell);
 };
 
 // Used for auto grad, like func_grad and ir grad
@@ -230,6 +234,7 @@ struct AutoGrad {
                                           const AnfNodePtr &dout_value_node);
   static void SetGradMetaData(const ValuePtr &value, const VariablePtr &variable, const ParameterPtr &param = nullptr);
   static void SetGradInfoForInputs(const ValuePtr &value, const VariablePtr &variable,
+                                   autograd::MetaGradInfoList *param_meta_grad_info,
                                    const ParameterPtr &param = nullptr);
 
   // Create fake bprop
@@ -238,6 +243,10 @@ struct AutoGrad {
                                         const GraphCallCondition &graph_call_condition);
   static PrimitivePyPtr BuildBpropCutPrim(const PrimitivePtr &prim, bool is_need_recompute = false);
   static void CheckRecomputeInputs(const GradParamPtr &grad_param);
+  static TopCellInfo *FindPreTopcell(const GradExecutor *grad_executor, const OpGradInfoPtr &op_grad_info,
+                                     const std::string &op_info, const ValuePtr &value);
+  static void UpdateGradOpInfo(const GradExecutor *grad_executor, const OpGradInfoPtr &op_grad_info,
+                               TopCellInfo *pre_top_cell, bool is_jit_graph);
   static void ClearAutoGradStaticCache();
   static void CheckAndSetAbstract(const OpGradInfoPtr &op_grad_info);
   static void CacheOutputAbstract(const ValuePtr &v, const abstract::AbstractBasePtr &abs);
@@ -246,6 +255,7 @@ struct AutoGrad {
 // Some common functions used in both jit and PackFunc grad
 struct GradCommon {
   static bool IsRealOp(const AnfNodePtr &cnode);
+  static bool HasTensorOutput(const abstract::AbstractBasePtr &abs);
   static void GetUsedCNodeInBpropGraph(const CNodePtr &cnode, const mindspore::HashSet<size_t> &unused_inputs,
                                        AnfNodePtrList *node_list);
   static void SetForward(const AnfNodePtrList &node_list);

@@ -19,7 +19,7 @@
 #include <memory>
 #include <set>
 #include <string>
-#include "mindspore/core/ops/math_ops.h"
+#include "mindspore/ops/op_def/math_ops.h"
 #include "include/common/utils/anfalgo.h"
 
 namespace mindspore {
@@ -170,9 +170,9 @@ bool ReduceAxisUpdate::CheckMatchedDAG(const PatternMap &, const FuncGraphPtr &g
 
   auto input_num = common::AnfAlgo::GetInputNum(cnode);
   if (input_num < kReduceInputNum) {
-    MS_LOG(EXCEPTION) << "The input tensor size[" << input_num << "] of node ["
-                      << cnode->DebugString() + "] is not equal to " << kReduceInputNum
-                      << trace::DumpSourceLines(cnode);
+    MS_LOG_WITH_NODE(EXCEPTION, cnode) << "The input tensor size[" << input_num << "] of node ["
+                                       << cnode->DebugString() + "] is not equal to " << kReduceInputNum
+                                       << trace::DumpSourceLines(cnode);
   }
 
   const auto &inputs = cnode->inputs();

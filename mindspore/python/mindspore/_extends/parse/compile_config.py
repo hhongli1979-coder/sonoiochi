@@ -13,6 +13,15 @@
 # limitations under the License.
 # ============================================================================
 """
+Name: AUTO_PASSES_OPTIMIZE_PATH
+Function: Whether to do optimize the passes configure.
+Value Range:
+    string: The passes configure file path.
+    Default: '' .empty string. Disable to do optimize the passes.
+"""
+AUTO_PASSES_OPTIMIZE_PATH = ''
+
+"""
 Name: COMPILE_PROFILE
 Function: Whether to do profile and print profile log.
 Value Range:
@@ -230,6 +239,24 @@ Value Range:
 """
 DUMP_VALIDATE_BEFORE_RESET_ID = ''
 
+"""
+Name: ENABLE_RECOMPUTE_BEFORE_INLINE
+Function: Whether to do recomputation before fprop and bprop being inlined.
+Value Range:
+    1: Enable
+    Default: Disable.
+"""
+ENABLE_RECOMPUTE_BEFORE_INLINE = ''
+
+"""
+Name: STRICT_CHECK_PARENT_CONTEXT
+Function: Whether to check parent context strictly.
+Value Range:
+    1: Enable
+    Default: Disable.
+"""
+STRICT_CHECK_PARENT_CONTEXT = ''
+
 __all__ = [
     "COMPILE_PROFILE",
     "COMPILE_PROFILE_FINISH_ACTION",
@@ -255,4 +282,7 @@ __all__ = [
     "DUMP_IR_DDE_DETAIL",
     "COMBINE_LIKE_GRAPHS",
     "DUMP_VALIDATE_BEFORE_RESET_ID",
+    "ENABLE_RECOMPUTE_BEFORE_INLINE",
+    "STRICT_CHECK_PARENT_CONTEXT",
+    "AUTO_PASSES_OPTIMIZE_PATH",
 ]

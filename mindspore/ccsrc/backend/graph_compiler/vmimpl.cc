@@ -23,8 +23,8 @@
 #include <vector>
 #include <memory>
 
-#include "mindspore/core/ops/sequence_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "frontend/operator/ops.h"
 #include "ir/manager.h"
 #include "ir/func_graph_cloner.h"
@@ -72,7 +72,7 @@ const BaseRef VMFrame::operator[](const AnfNodePtr &node) {
     return GetValueNode(node);
   }
 
-  MS_LOG(EXCEPTION) << "ValueError " << node->type_name();
+  MS_LOG_WITH_NODE(EXCEPTION, node) << "ValueError " << node->type_name();
 }
 
 Closure::Closure(const FuncGraphPtr &graph, const AnfNodePtrToBaseRefMap &values)

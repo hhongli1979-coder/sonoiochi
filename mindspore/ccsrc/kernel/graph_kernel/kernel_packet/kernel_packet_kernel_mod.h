@@ -40,7 +40,6 @@ class BACKEND_EXPORT KernelPacketInitializer {
 /// \brief Kernel Mod of subgraph into which host ops are clustered
 class BACKEND_EXPORT KernelPacketKernelMod : public KernelMod {
  public:
-  friend class KernelPacketInfer;
   friend class KernelPacketInitializer;
 
   KernelPacketKernelMod() = default;
@@ -54,6 +53,15 @@ class BACKEND_EXPORT KernelPacketKernelMod : public KernelMod {
               const std::vector<KernelTensor *> &outputs, void *stream_ptr) override;
 
   std::vector<KernelAttr> GetOpSupport() override;
+
+  class InferResultSetter {
+   public:
+    explicit InferResultSetter(KernelPacketKernelMod *kernel_mod) : kernel_mod_ptr_(kernel_mod) {}
+    void CacheHostValue(size_t i, const ValuePtr &v) { kernel_mod_ptr_->host_value_cache_[i] = v; }
+
+   protected:
+    KernelPacketKernelMod *kernel_mod_ptr_;
+  };
 
  protected:
   virtual bool CopyHostToDevice(void *dst, const void *src, size_t size, void *stream) = 0;
@@ -71,17 +79,12 @@ class BACKEND_EXPORT KernelPacketKernelMod : public KernelMod {
   // Cache the host data.
   std::vector<ValuePtr> host_value_cache_;
   std::vector<const void *> host_data_cache_;
+  std::vector<bool> is_dynamic_shape_;
   KernelModPtr real_kernel_mod_;
   std::string real_node_debug_str_;
+  std::vector<size_t> ignored_input_idx_;
 };
-
-inline CNodePtr GetKernelPacketRealNode(const AnfNodePtr &kernelpacket) {
-  auto func_graph = common::AnfAlgo::GetNodeAttr<FuncGraphPtr>(kernelpacket, kAttrFuncGraph);
-  MS_EXCEPTION_IF_NULL(func_graph);
-  auto real_node = func_graph->output()->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(real_node);
-  return real_node;
-}
+BACKEND_EXPORT CNodePtr GetKernelPacketRealNode(const AnfNodePtr &kernelpacket);
 }  // namespace kernel
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_KERNEL_GRAPH_KERNEL_KERNEL_PACKET_KERNEL_PACKET_KERNEL_MOD_H_

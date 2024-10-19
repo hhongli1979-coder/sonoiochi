@@ -16,13 +16,13 @@
 import os
 import numpy as np
 import math
-import pytest
 import itertools as it
 
 import mindspore as ms
 from mindspore.ops.operations.nn_ops import FlashAttentionScore
 from mindspore.nn import Cell
 from mindspore import context
+from tests.mark_utils import arg_mark
 
 
 class FlashAttentionScoreNet(Cell):
@@ -140,9 +140,9 @@ class FlashAttentionScoreTest:
                 amask_slice = amask[idx, :, :]
             score = np.matmul(q_slice, k_slice_t)
             if s is None:
-                s = score.reshape([-1,])
+                s = score.reshape([-1, ])
             else:
-                s = np.concatenate((s, score.reshape([-1,])), 0)
+                s = np.concatenate((s, score.reshape([-1, ])), 0)
 
             tor = np.float16(math.sqrt(1.0 * embed))
             score = score / tor
@@ -154,9 +154,9 @@ class FlashAttentionScoreTest:
                     score[i][:] = score[i][:] - amask_slice[i][:] * 10000
             score_max = np.max(score, axis=-1)
             if _score_max is None:
-                _score_max = score_max.reshape([-1,])
+                _score_max = score_max.reshape([-1, ])
             else:
-                _score_max = np.concatenate((_score_max, score_max.reshape([-1,])), 0)
+                _score_max = np.concatenate((_score_max, score_max.reshape([-1, ])), 0)
             score = score - score_max.reshape((q_s, 1))
             score_exp = np.exp(score)
 
@@ -165,16 +165,16 @@ class FlashAttentionScoreTest:
 
             score_sum = np.sum(score_exp, axis=-1)
             if _score_sum is None:
-                _score_sum = score_sum.reshape([-1,])
+                _score_sum = score_sum.reshape([-1, ])
             else:
-                _score_sum = np.concatenate((_score_sum, score_sum.reshape([-1,])), 0)
+                _score_sum = np.concatenate((_score_sum, score_sum.reshape([-1, ])), 0)
 
             p = score_exp / score_sum.reshape((q_s, 1))
 
             if _p is None:
-                _p = p.reshape([-1,])
+                _p = p.reshape([-1, ])
             else:
-                _p = np.concatenate((_p, p.reshape([-1,])), 0)
+                _p = np.concatenate((_p, p.reshape([-1, ])), 0)
 
             o = np.matmul(p, v_slice)
             o = o.reshape(q_s, embed)
@@ -271,9 +271,7 @@ class FlashAttentionScoreTest:
                 err_cnt, expect.shape[0], err_ratio))
 
 
-@pytest.mark.level0
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
 def test_flash_attention_score_sd():
     """
     Feature: test FlashAttentionScore op in kbk enabling infer_boost
@@ -297,9 +295,8 @@ def test_flash_attention_score_sd():
     }
     FlashAttentionScoreTest(i_test)
 
-@pytest.mark.level0
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
+
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
 def test_flash_attention_score_bnsd_64():
     """
     Feature: test FlashAttentionScore op in kbk enabling infer_boost
@@ -323,9 +320,8 @@ def test_flash_attention_score_bnsd_64():
     }
     FlashAttentionScoreTest(i_test)
 
-@pytest.mark.level0
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
+
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
 def test_flash_attention_score_bsh():
     """
     Feature: test FlashAttentionScore op in kbk enabling infer_boost
@@ -349,9 +345,8 @@ def test_flash_attention_score_bsh():
     }
     FlashAttentionScoreTest(i_test)
 
-@pytest.mark.level0
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
+
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
 def test_flash_attention_score_bsh_mask():
     """
     Feature: test FlashAttentionScore op in kbk enabling infer_boost
@@ -375,9 +370,8 @@ def test_flash_attention_score_bsh_mask():
     }
     FlashAttentionScoreTest(i_test)
 
-@pytest.mark.level0
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
+
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
 def test_flash_attention_score_bsh_mask_alibi():
     """
     Feature: test FlashAttentionScore op in kbk enabling infer_boost
@@ -401,9 +395,8 @@ def test_flash_attention_score_bsh_mask_alibi():
     }
     FlashAttentionScoreTest(i_test)
 
-@pytest.mark.level0
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
+
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
 def test_flash_attention_score_fa_bsh_small():
     """
     Feature: test FlashAttentionScore op in kbk enabling infer_boost
@@ -427,9 +420,8 @@ def test_flash_attention_score_fa_bsh_small():
     }
     FlashAttentionScoreTest(i_test)
 
-@pytest.mark.level0
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
+
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
 def test_flash_attention_score_d256_amask_fp16():
     """
     Feature: test FlashAttentionScore op in kbk enabling infer_boost
@@ -453,9 +445,8 @@ def test_flash_attention_score_d256_amask_fp16():
     }
     FlashAttentionScoreTest(i_test)
 
-@pytest.mark.level0
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
+
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
 def test_flash_attention_score_d256_low_tri_bf16():
     """
     Feature: test FlashAttentionScore op in kbk enabling infer_boost
@@ -479,9 +470,8 @@ def test_flash_attention_score_d256_low_tri_bf16():
     }
     FlashAttentionScoreTest(i_test)
 
-@pytest.mark.level0
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
+
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
 def test_flash_attention_score_nan():
     """
     Feature: test FlashAttentionScore op in kbk enabling infer_boost

@@ -29,12 +29,12 @@
 #include "frontend/parallel/auto_parallel/graph_costmodel.h"
 #include "frontend/parallel/step_parallel_utils.h"
 #include "frontend/parallel/graph_util/graph_utils.h"
-#include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
 #include "include/common/debug/anf_dump_utils.h"
 #include "include/common/utils/parallel_context.h"
 #include "ir/tensor.h"
 #include "ir/value.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "utils/log_adapter.h"
 
 namespace mindspore {
@@ -119,7 +119,7 @@ std::string StrategyToString(const Strategies &strategy) {
 }
 
 Status OperatorInfo::CheckOutputStrategy(const StrategyPtr &out_strategy) {
-  if (out_strategy) {
+  if (out_strategy && name_.find("ShardIdentity") == std::string::npos) {
     MS_LOG(ERROR) << name_ << ": It does not support to set output strategy now, please modify the shard set";
     return FAILED;
   }
@@ -167,9 +167,9 @@ Status OperatorInfo::CheckStrategyByVector(const Shapes &stra, const Shapes &inp
                         << ", shape is " << ShapeToString(origin_shapes[i]) << ", divisor is "
                         << ShapeToString(sub_input_shape);
         } else {
-          MS_LOG(ERROR) << name_ << ": The strategy is " << StrategyToString(stra) << ", shape " << shape_value
-                        << " at " << j << " cannot be divisible by strategy value " << strategy_value << ", shape is "
-                        << ShapeToString(sub_input_shape);
+          MS_LOG(ERROR) << name_ << ": Input index " << i << ", the strategy is " << StrategyToString(stra)
+                        << ", shape is " << ShapeToString(sub_input_shape) << ", shape value " << shape_value
+                        << " at dim index " << j << " cannot be divisible by strategy value " << strategy_value;
         }
         return FAILED;
       }
@@ -202,8 +202,11 @@ Status OperatorInfo::CheckStrategyValue(const StrategyPtr &strategy, const Shape
 
 void OperatorInfo::ResetQueueMember() {
   inputs_tensor_info_.clear();
+  inputs_tensor_info_new_.clear();
   outputs_tensor_info_.clear();
+  outputs_tensor_info_new_.clear();
   outputs_tensor_map_.clear();
+  outputs_tensor_map_new_.clear();
   out_dev_matrix_shape_.clear();
   forward_op_.clear();
   mirror_ops_.clear();
@@ -213,6 +216,7 @@ void OperatorInfo::ResetQueueMember() {
   virtual_div_op_.clear();
   if (!is_layout_config_) {
     inputs_tensor_map_.clear();
+    inputs_tensor_map_new_.clear();
     dev_matrix_shape_.clear();
   }
   strategy_ = nullptr;
@@ -301,7 +305,7 @@ Status OperatorInfo::GetLayoutConfig() {
     MS_EXCEPTION_IF_NULL(key_ptr);
     MS_EXCEPTION_IF_NULL(value_ptr);
     if (!key_ptr->isa<StringImm>()) {
-      MS_LOG(EXCEPTION) << name_ << ": the value of key is not string";
+      MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << ": the value of key is not string";
     }
 
     std::string key = key_ptr->cast<StringImmPtr>()->value();
@@ -443,6 +447,7 @@ Status OperatorInfo::InferAttrs() {
     return FAILED;
   }
 
+  use_shape_base_ = true;
   self_define_shard_ = IsSelfDefineShard();
   is_dynamic_shape_ = IsDynamicShape();
   is_dynamic_rank_ = IsDynamicRank();
@@ -571,11 +576,10 @@ TensorInfoBasePtr CreateTensorInfo(const Shape &device_matrix, const ShapeBasePt
 Status OperatorInfo::InferTensorInfoNew() {
   size_t real_input_index = 0;
   for (size_t i = 0; i < inputs_tensor_map_new_.size(); ++i) {
-    // Insert placeholder TensorInfo for optional input
-    while (real_input_index < input_value_.size() && input_value_[real_input_index] != nullptr &&
-           input_value_[real_input_index]->isa<None>()) {
+    // noshape insert default tenosor info
+    if (inputs_shape_new_[i]->size() == 0) {
       (void)inputs_tensor_info_new_.emplace_back(std::make_shared<TensorInfoValue>(TensorInfo()));
-      ++real_input_index;
+      continue;
     }
     auto input_tensor_info = CreateTensorInfo(dev_matrix_shape_, inputs_shape_new_[i], inputs_tensor_map_new_[i]);
     inputs_tensor_info_new_.emplace_back(input_tensor_info);
@@ -1195,40 +1199,46 @@ static void InsertDivOpToNodeInput(const CNodePtr &node, int64_t div_num, size_t
 
 void OperatorInfo::ChangeMakeTupleConstant(const CNodePtr &cnode, size_t make_tuple_index) {
   if (!IsPrimitiveCNode(cnode->input(make_tuple_index), prim::kPrimMakeTuple)) {
-    MS_LOG(EXCEPTION) << name_ << ": the dst shape is not make tuple";
+    MS_LOG_WITH_NODE(EXCEPTION, cnode) << name_ << ": the dst shape is not make tuple";
   }
   size_t input_dim = inputs_shape_[0].size();
   auto shard_size = strategy_->GetInputDim()[0];
   if (input_dim != shard_size.size()) {
-    MS_LOG(EXCEPTION) << name_ << ": the input dim is " << input_dim << ", but the size of strategy is "
-                      << shard_size.size();
+    MS_LOG_WITH_NODE(EXCEPTION, cnode) << name_ << ": the input dim is " << input_dim
+                                       << ", but the size of strategy is " << shard_size.size();
   }
 
   auto make_tuple = cnode->input(make_tuple_index);
   auto make_tuple_cnode = make_tuple->cast<CNodePtr>();
+  size_t diff_len = outputs_shape_[0].size() - input_dim;  // right align for BroadcastTo
   for (size_t i = 0; i < input_dim; ++i) {
     if (shard_size[i] <= 1) {
       continue;
     }
-    auto value_node = GetValueNode(make_tuple_cnode->input(i + 1));
+    auto value_node = GetValueNode(make_tuple_cnode->input(i + diff_len + 1));
     if (value_node == nullptr) {
       std::string instance_name = name_ + "div";
-      InsertDivOpToNodeInput(make_tuple_cnode, shard_size[i], i + 1, instance_name);
+      InsertDivOpToNodeInput(make_tuple_cnode, shard_size[i], i + diff_len + 1, instance_name);
     } else if (value_node->isa<Int64Imm>()) {
       MS_EXCEPTION_IF_ZERO("shard_size", shard_size[i]);
       auto origin_value = GetValue<int64_t>(value_node);
-      if (origin_value < 0 || origin_value % shard_size[i] != 0) {
-        MS_LOG(EXCEPTION) << name_ << ": the origin value is " << origin_value << ", can not be div by shard size "
-                          << shard_size[i] << ", the make tuple index of this op is " << make_tuple_index
-                          << ", the input index of make_tuple is " << i + 1;
+      if (origin_value < 0) {  // such as BroadcastTo, the dst_shape maybe has -1
+        continue;
+      }
+      if (origin_value % shard_size[i] != 0) {
+        MS_LOG_WITH_NODE(EXCEPTION, make_tuple_cnode)
+          << name_ << ": the origin value is " << origin_value << ", can not be div by shard size " << shard_size[i]
+          << ", the make tuple index of this op is " << make_tuple_index << ", the input index of make_tuple is "
+          << i + diff_len + 1;
       }
       int64_t replace_value = GetValue<int64_t>(value_node) / shard_size[i];
       auto replace_value_ptr = MakeValue(replace_value);
       auto replace_value_node = std::make_shared<ValueNode>(replace_value_ptr);
       auto manager = make_tuple->func_graph()->manager();
-      manager->SetEdge(make_tuple, i + 1, replace_value_node);
+      manager->SetEdge(make_tuple, i + diff_len + 1, replace_value_node);
     } else {
-      MS_LOG(EXCEPTION) << name_ << ": the input of make_tuple is value node but not int64, the index is " << (i + 1);
+      MS_LOG_WITH_NODE(EXCEPTION, make_tuple_cnode)
+        << name_ << ": the input of make_tuple is value node but not int64, the index is " << (i + 1);
     }
   }
 }
@@ -1310,18 +1320,23 @@ Status OperatorInfo::Init(const StrategyPtr &in_strategy, const StrategyPtr &out
   return SUCCESS;
 }
 
-Status OperatorInfo::InitForCostModel(const StrategyPtr &in_strategy, const StrategyPtr &out_strategy) {
-  std::vector<std::shared_ptr<TensorLayout>> in_tensor_layouts;
-  std::vector<std::shared_ptr<TensorLayout>> out_tensor_layouts;
-  Status status =
-    ExtractUserConfigLayout(attrs_, inputs_shape_, outputs_shape_, &in_tensor_layouts, &out_tensor_layouts);
-  if (status != SUCCESS) {
-    MS_LOG(EXCEPTION) << "Failure:operator " << name_ << " extract configured layout failed.";
-  }
+Status OperatorInfo::Init(const StrategyPtr &in_strategy, const StrategyPtr &out_strategy,
+                          const std::vector<TensorLayoutBasePtr> &in_tensor_layouts,
+                          const std::vector<TensorLayoutBasePtr> &out_tensor_layouts) {
   if (!in_tensor_layouts.empty()) {
-    out_tensor_layouts = {};
-    return InitWithTensorLayout(in_tensor_layouts, out_tensor_layouts);
+    return InitWithTensorLayoutForNewShape(in_tensor_layouts, out_tensor_layouts);
   }
+
+  if (InitWithAutoRepeatCalc(in_strategy, out_strategy) != SUCCESS) {
+    MS_LOG(ERROR) << name_ << " : Init failed.";
+    return FAILED;
+  }
+
+  MS_LOG(INFO) << name_ << " : Init success.";
+  return SUCCESS;
+}
+
+Status OperatorInfo::InitForCostModel(const StrategyPtr &in_strategy, const StrategyPtr &out_strategy) {
   if (InitForCostModelWithAutoRepeatCalc(in_strategy, out_strategy) != SUCCESS) {
     ReportError(name_ + " : Init for cost model failed.");
     return FAILED;
@@ -1556,6 +1571,85 @@ Status OperatorInfo::InitWithTensorLayout(const std::vector<std::shared_ptr<Tens
   return SUCCESS;
 }
 
+Status OperatorInfo::InitWithTensorLayoutForNewShape(const std::vector<TensorLayoutBasePtr> &in_tensor_layouts,
+                                                     const std::vector<TensorLayoutBasePtr> &out_tensor_layouts) {
+  ResetQueueMember();
+  if (InferAttrs() != SUCCESS) {
+    MS_LOG(ERROR) << name_ << ": InferAttrs failed.";
+    return FAILED;
+  }
+
+  size_t real_input_index = 0;
+  for (const auto &input_layout : in_tensor_layouts) {
+    // Insert placeholder TensorInfo for optional input
+    while (real_input_index < input_value_.size() && input_value_[real_input_index] != nullptr &&
+           input_value_[real_input_index]->isa<None>()) {
+      (void)inputs_tensor_info_new_.emplace_back(std::make_shared<TensorInfoValue>(TensorInfo()));
+      ++real_input_index;
+    }
+    if (input_layout->no_shape_layout()) {
+      if (input_layout->is_list()) {
+        std::vector<TensorInfoBasePtr> info_list(input_layout->size(), std::make_shared<TensorInfoValue>(TensorInfo()));
+        inputs_tensor_info_new_.emplace_back(std::make_shared<TensorInfoList>(info_list));
+      } else {
+        inputs_tensor_info_new_.emplace_back(std::make_shared<TensorInfoValue>(TensorInfo()));
+      }
+    } else if (input_layout->is_list()) {
+      inputs_tensor_info_new_.emplace_back(std::make_shared<TensorInfoList>(input_layout));
+    } else {
+      inputs_tensor_info_new_.emplace_back(std::make_shared<TensorInfoValue>(input_layout));
+    }
+    ++real_input_index;
+  }
+  if (CheckInputLayout() != SUCCESS) {
+    MS_LOG(ERROR) << name_ << ": CheckInputLayout failed.";
+    return FAILED;
+  }
+  for (const auto &output_layout : out_tensor_layouts) {
+    if (output_layout->is_list()) {
+      outputs_tensor_info_new_.emplace_back(std::make_shared<TensorInfoList>(output_layout));
+    } else {
+      outputs_tensor_info_new_.emplace_back(std::make_shared<TensorInfoValue>(output_layout));
+    }
+  }
+
+  if (outputs_tensor_info_new_.size() != outputs_shape_new_.size()) {
+    outputs_tensor_info_new_.clear();
+    // Need be override
+    if (InferOutputTensorInfo() != SUCCESS) {
+      MS_LOG(ERROR) << name_ << ": InferOutputTensorLayout failed.";
+      return FAILED;
+    }
+  }
+
+  if (outputs_tensor_info_new_.size() != outputs_shape_new_.size()) {
+    MS_LOG(ERROR) << name_ << ": the output tensor layout num " << outputs_tensor_info_new_.size()
+                  << " dose not match the output num " << outputs_shape_new_.size();
+    return FAILED;
+  }
+
+  if (CheckOutputLayout() != SUCCESS) {
+    MS_LOG(ERROR) << name_ << ": CheckLayout failed.";
+    return FAILED;
+  }
+
+  // Need be override
+  if (InferForwardCommunicationByLayout() != SUCCESS) {
+    MS_LOG(ERROR) << name_ << ": InferForwardCommunication failed.";
+    return FAILED;
+  }
+
+  if (InferMirrorOpsByLayout() != SUCCESS) {
+    MS_LOG(ERROR) << name_ << ": InferMirrorOps failed.";
+    return FAILED;
+  }
+  if (InferVirtualDivOpsByLayout() != SUCCESS) {
+    MS_LOG(ERROR) << name_ << ": InferVirtualDivOps failed.";
+    return FAILED;
+  }
+  return SUCCESS;
+}
+
 std::vector<std::shared_ptr<Edge>> OperatorInfo::GetAliveSuccEdges() {
   std::vector<std::shared_ptr<Edge>> ret;
   for (auto &edge : succ_edges_) {
@@ -1596,7 +1690,7 @@ void OperatorInfo::ReplacePreEdge(const std::shared_ptr<OperatorInfo> &op, const
       return;
     }
   }
-  MS_LOG(EXCEPTION) << name_ << ": Replace edge failed: no edge has been replaced";
+  MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << ": Replace edge failed: no edge has been replaced";
 }
 
 void OperatorInfo::ReplaceSuccEdge(const std::shared_ptr<OperatorInfo> &op, const std::shared_ptr<Edge> &new_edge) {
@@ -1610,7 +1704,7 @@ void OperatorInfo::ReplaceSuccEdge(const std::shared_ptr<OperatorInfo> &op, cons
       return;
     }
   }
-  MS_LOG(EXCEPTION) << name_ << ": Replace edge failed: no edge has been replaced";
+  MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << ": Replace edge failed: no edge has been replaced";
 }
 
 void OperatorInfo::ReplacePreEdges(const std::shared_ptr<OperatorInfo> &op, const std::shared_ptr<Edge> &new_edge) {
@@ -1645,7 +1739,7 @@ void OperatorInfo::ReplaceSuccEdges(const std::shared_ptr<OperatorInfo> &op, con
 
 std::shared_ptr<Strategies> OperatorInfo::GenerateBatchStrategiesWithCheck() {
   if (InferAttrs() != SUCCESS) {
-    MS_LOG(EXCEPTION) << name_ << ": Infer attrs failed";
+    MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << ": Infer attrs failed";
   }
   DivisorsReplaceShapes();  // in dynamic shape, using divisors replace to shapes before GenerateBatchStrategies
 
@@ -1753,7 +1847,7 @@ Status PrepareStrategyBase(int64_t stage_id, size_t dev_num, const Shapes &input
 
 std::shared_ptr<Strategies> OperatorInfo::GenerateBatchStrategies() {
   if (InferAttrs() != SUCCESS) {
-    MS_LOG(EXCEPTION) << name_ << ": Infer attrs failed";
+    MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << ": Infer attrs failed";
   }
   ComputeBatchSplitFlagList();
   return GenerateBatchStrategiesBySplitFlag(inputs_shape_, split_flag_list_);
@@ -2179,7 +2273,8 @@ Status GenerateStrategiesWithBroadcast(int64_t stage_id, const Shapes &inputs_sh
 }
 
 Status OperatorInfo::SetCostUnderStrategyBase(const StrategyPtr &strategy) {
-  if (InitForCostModel(strategy, nullptr) == FAILED) {
+  StrategyPtr out_strategy = out_strategy_;
+  if (InitForCostModel(strategy, out_strategy) == FAILED) {
     MS_LOG(DEBUG) << name_ << ": Initialization under the strategy failed.";
     return FAILED;
   }
@@ -2213,7 +2308,7 @@ CostPtrList OperatorInfo::GetCostByStrategyPtr(const StrategyPtr &strategy) {
     strategy_cost_.begin(), strategy_cost_.end(),
     [&](const std::shared_ptr<StrategyWithCost> &stra_cost) { return stra_cost->strategy_ptr == strategy; });
   if (target == strategy_cost_.end()) {
-    MS_LOG(EXCEPTION) << "There is no StrategyWithCost with a strategy";
+    MS_LOG_WITH_NODE(EXCEPTION, cnode_) << "There is no StrategyWithCost with a strategy";
   }
   return (*target)->cost_list;
 }
@@ -2264,6 +2359,20 @@ StrategyPtr OperatorInfo::GetStrategyFromSWCByOutputLayout(const TensorLayout &o
 
 bool OperatorInfo::IsReshape() const {
   if (name_.find(RESHAPEINFO) != std::string::npos) {
+    return true;
+  }
+  return false;
+}
+
+bool OperatorInfo::IsVirtualOutput() const {
+  if (name_.find(VIRTUALOUTPUTINFO) != std::string::npos) {
+    return true;
+  }
+  return false;
+}
+
+bool OperatorInfo::IsConcat() const {
+  if (name_.find(CONCATINFO) != std::string::npos) {
     return true;
   }
   return false;
@@ -2321,19 +2430,19 @@ void OperatorInfo::ExactStrategiesAndRelatedEdges() {
   }
   ClearStrategyCost();
   if (GenerateStrategies(0) != SUCCESS) {
-    MS_LOG(EXCEPTION) << name_ << ": Strategy search failed.";
+    MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << ": Strategy search failed.";
   }
   SetIsStrategyCostExactTrue();
   // re-init the previous edges
   for (auto &prev_edge : prev_edges()) {
     if (prev_edge->InitEdgeCost() != SUCCESS) {
-      MS_LOG(EXCEPTION) << name_ << ": Edge: " << prev_edge->edge_name() << " cost init failed.";
+      MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << ": Edge: " << prev_edge->edge_name() << " cost init failed.";
     }
   }
   // re-init the successive edges
   for (auto &next_edge : succ_edges()) {
     if (next_edge->InitEdgeCost() != SUCCESS) {
-      MS_LOG(EXCEPTION) << name_ << ": Edge: " << next_edge->edge_name() << " cost init failed.";
+      MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << ": Edge: " << next_edge->edge_name() << " cost init failed.";
     }
   }
 }
@@ -2348,15 +2457,16 @@ int64_t OperatorInfo::ComputeOpAndPrevEdgeParameterInvolved() {
     auto input_index = p_edge->next_op_input_index();
     auto prev_op_para = p_edge->prev_operator()->ComputeOpAndPrevEdgeParameterInvolved();
     if (input_index >= is_parameter_involve_.size()) {
-      MS_LOG(EXCEPTION) << name_ << " has input length: " << is_parameter_involve_.size()
-                        << ", but got wrong input_index: " << input_index;
+      MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << " has input length: " << is_parameter_involve_.size()
+                                          << ", but got wrong input_index: " << input_index;
     }
     if (prev_op_para == 0) {
       is_parameter_involve_[input_index] = false;
     } else if (prev_op_para == 1) {
       is_parameter_involve_[input_index] = true;
     } else {
-      MS_LOG(EXCEPTION) << name_ << " got wrong value: " << prev_op_para << ", input_index: " << input_index;
+      MS_LOG_WITH_NODE(EXCEPTION, cnode_)
+        << name_ << " got wrong value: " << prev_op_para << ", input_index: " << input_index;
     }
     p_edge->set_parameter_involve(prev_op_para);
   }
@@ -2413,7 +2523,7 @@ Status OperatorInfo::CalculateMemoryCost() {
 Status OperatorInfo::CalculateMemoryCostForInference() {
   // First, set the 'is_outputs_critical_' flag into OperatorCost.
   if (is_output_critical_ == -1) {
-    MS_LOG(EXCEPTION) << name_ << ": The critical flag is not set.";
+    MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << ": The critical flag is not set.";
   }
   operator_cost()->set_output_critical(is_output_critical_);
   // Set the memory cost in the 'strategy_cost_'
@@ -2607,8 +2717,8 @@ double OperatorInfo::GetOutputsTotalSize() {
     return outputs_total_size_;
   }
   if (outputs_type_lengths_.size() != outputs_shape_.size()) {
-    MS_LOG(EXCEPTION) << name_ << ": Output_lengths: " << outputs_type_lengths_.size()
-                      << " do not have the same number of outputs shape: " << outputs_shape_.size();
+    MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << ": Output_lengths: " << outputs_type_lengths_.size()
+                                        << " do not have the same number of outputs shape: " << outputs_shape_.size();
   }
   double sum = 0.0;
   for (size_t i = 0; i < outputs_type_lengths_.size(); ++i) {
@@ -2712,12 +2822,12 @@ Status OperatorInfo::GenerateStrategies(int64_t stage_id) {
 int64_t OperatorInfo::GetIntAttr(const std::string &attr_name) {
   auto attr_iter = attrs_.find(attr_name);
   if (attr_iter == attrs_.end()) {
-    MS_LOG(EXCEPTION) << name_ << ": Can not find the attribution of " << attr_name;
+    MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << ": Can not find the attribution of " << attr_name;
   }
 
   MS_EXCEPTION_IF_NULL(attr_iter->second);
   if (!attr_iter->second->isa<Int64Imm>()) {
-    MS_LOG(EXCEPTION) << name_ << ": The value of " << attr_name << " is not int";
+    MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << ": The value of " << attr_name << " is not int";
   }
 
   return attr_iter->second->cast<Int64ImmPtr>()->value();
@@ -2726,12 +2836,12 @@ int64_t OperatorInfo::GetIntAttr(const std::string &attr_name) {
 bool OperatorInfo::GetBoolAttr(const std::string &attr_name) {
   auto attr_iter = attrs_.find(attr_name);
   if (attr_iter == attrs_.end()) {
-    MS_LOG(EXCEPTION) << name_ << ": Can not find the attribution of " << attr_name;
+    MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << ": Can not find the attribution of " << attr_name;
   }
 
   MS_EXCEPTION_IF_NULL(attr_iter->second);
   if (!attr_iter->second->isa<BoolImm>()) {
-    MS_LOG(EXCEPTION) << name_ << ": The value of " << attr_name << " is not int";
+    MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << ": The value of " << attr_name << " is not int";
   }
 
   return attr_iter->second->cast<BoolImmPtr>()->value();
@@ -2741,12 +2851,12 @@ std::string OperatorInfo::GetStringAttr(const std::string &attr_name) {
   std::string string_attr;
   auto attr_iter = attrs_.find(attr_name);
   if (attr_iter == attrs_.end()) {
-    MS_LOG(EXCEPTION) << name_ << ": Can not find the attribution of " << attr_name;
+    MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << ": Can not find the attribution of " << attr_name;
   }
 
   MS_EXCEPTION_IF_NULL(attr_iter->second);
   if (!attr_iter->second->isa<StringImm>()) {
-    MS_LOG(EXCEPTION) << name_ << ": The value of " << attr_name << " is not string";
+    MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << ": The value of " << attr_name << " is not string";
   }
 
   string_attr = attr_iter->second->cast<StringImmPtr>()->value();
@@ -2757,7 +2867,7 @@ std::vector<int64_t> OperatorInfo::GetTupleIntAttr(const std::string &attr_name)
   std::vector<int64_t> tuple_attr;
   auto tuple_attr_iter = attrs_.find(attr_name);
   if (tuple_attr_iter == attrs_.end()) {
-    MS_LOG(EXCEPTION) << name_ << ": Can not find the attribution of " << attr_name;
+    MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << ": Can not find the attribution of " << attr_name;
   }
 
   MS_EXCEPTION_IF_NULL(tuple_attr_iter->second);
@@ -2769,12 +2879,12 @@ std::vector<int64_t> OperatorInfo::GetTupleIntAttr(const std::string &attr_name)
 float OperatorInfo::GetFloatAttr(const std::string &attr_name) {
   auto attr_iter = attrs_.find(attr_name);
   if (attr_iter == attrs_.end()) {
-    MS_LOG(EXCEPTION) << name_ << ": Can not find the attribution of " << attr_name;
+    MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << ": Can not find the attribution of " << attr_name;
   }
 
   MS_EXCEPTION_IF_NULL(attr_iter->second);
   if (!attr_iter->second->isa<FP32Imm>()) {
-    MS_LOG(EXCEPTION) << name_ << ": The value of " << attr_name << " is not float";
+    MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << ": The value of " << attr_name << " is not float";
   }
 
   return attr_iter->second->cast<FP32ImmPtr>()->value();

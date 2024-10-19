@@ -16,18 +16,18 @@
 #include <memory>
 #include <vector>
 #include <string>
-#include "ops/auto_generate/gen_lite_ops.h"
-#include "ops/auto_generate/gen_ops_primitive.h"
-#include "ops/array_ops.h"
-#include "ops/lite_ops.h"
-#include "ops/tuple_get_item.h"
-#include "ops/make_tuple.h"
+#include "mindspore/ops/op_def/auto_generate/gen_lite_ops.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/lite_ops.h"
+#include "infer/tuple_get_item.h"
+#include "infer/make_tuple.h"
 #include "tools/optimizer/graph/concat_op_pass.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "tools/optimizer/graph/lite_tensor_extractor.h"
-#include "mindspore/core/abstract/ops/primitive_infer_map.h"
-#include "mindspore/core/utils/anf_utils.h"
-#include "mindspore/core/ops/math_ops.h"
+#include "abstract/ops/primitive_infer_map.h"
+#include "utils/anf_utils.h"
+#include "mindspore/ops/op_def/math_ops.h"
 #include "extendrt/utils/func_graph_utils.h"
 #include "include/common/utils/anfalgo.h"
 
@@ -141,6 +141,10 @@ AnfNodePtr ConcatOpPass::ConvertMakeTupleInputToPlantInputs(const FuncGraphPtr &
   std::vector<AnfNodePtr> plant_inputs;
   std::vector<int64_t> dyn_input_sizes;
   plant_inputs.push_back(common::AnfAlgo::GetCNodePrimitiveNode(cnode_ptr));
+  if (cnode_ptr->empty()) {
+    MS_LOG(ERROR) << "Node " << cnode_ptr->fullname_with_scope() << " input_size is 0";
+    return nullptr;
+  }
   size_t input_num = cnode_ptr->size() - 1;
   for (size_t i = 0; i < input_num; ++i) {
     auto input_node = common::AnfAlgo::GetInputNode(cnode_ptr, i);

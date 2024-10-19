@@ -44,6 +44,8 @@ class MemoryManagerActor : public ActorBase {
   // The process entry of memory alloc.
   void AllocateMemory(const std::vector<DeviceTensor *> *alloc_list, const DeviceContext *device_context,
                       OpContext<DeviceTensor> *const op_context, const AID &from_aid);
+  bool AllocateContinuousMemory(const DeviceTensor *device_tensor, const DeviceContext *device_context,
+                                const AID &from_aid);
   // The process entry of continuous memory alloc, the size of alloc_list_list, size_list_list, total_size_list and
   // device_contexts must be equal.
   void AllocateContinuousMemory(const std::vector<std::vector<DeviceTensorPtr>> *alloc_list_list,
@@ -70,15 +72,15 @@ class MemoryManagerActor : public ActorBase {
   void FreeSomasMemory(SomasInfo *const somas_info, const DeviceContext *device_context,
                        OpContext<DeviceTensor> *const op_context, const AID &from_aid);
 
+  void FreeMemoryByRefCount(DeviceTensor *const device_tensor, const DeviceContext *device_context,
+                            const std::string &op_name);
+
   // Wait the MemoryManagerActor to finish running all current messages.
   void Wait(OpContext<DeviceTensor> *const op_context, const AID &from_aid);
 
  private:
   MemoryManagerActor() : ActorBase("MemoryManagerActor") {}
   DISABLE_COPY_AND_ASSIGN(MemoryManagerActor);
-
-  void FreeMemoryByRefCount(DeviceTensor *const device_tensor, const DeviceContext *device_context,
-                            const std::string &op_name);
 
   // When allocate device memory fail, print error log and set op context failed status.
   void SetOpContextMemoryAllocFail(const std::string &kernel_name, const DeviceContext *device_context,

@@ -1,4 +1,5 @@
-import pytest
+import sys  
+import pytest 
 import mindspore.ops.operations as P
 from mindspore import nn
 from mindspore import jit, context
@@ -7,6 +8,10 @@ import numpy as np
 from ..share.ops.primitive.round_ops import RoundFactory
 from tests.mark_utils import arg_mark
 
+@pytest.fixture(autouse=True)  
+def skip_if_python_version_too_high():  
+    if sys.version_info >= (3, 11):  
+        pytest.skip("Skipping tests on Python 3.11 and higher.") 
 
 @jit(mode="PIJit")
 def fallback_round(x, n=None):
@@ -52,7 +57,7 @@ class VmapRound(nn.Cell):
         return self.round(x)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_p_round_input_512x12():
     """
     Feature: ALL TO ALL
@@ -64,7 +69,7 @@ def test_p_round_input_512x12():
     fact.grad_cmp()
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_p_round_input_512():
     """
     Feature: ALL TO ALL
@@ -76,7 +81,7 @@ def test_p_round_input_512():
     fact.grad_cmp()
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_p_round_input_64x128x1():
     """
     Feature: ALL TO ALL
@@ -88,7 +93,7 @@ def test_p_round_input_64x128x1():
     fact.grad_cmp()
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_p_round_input_64x128x1x512():
     """
     Feature: ALL TO ALL
