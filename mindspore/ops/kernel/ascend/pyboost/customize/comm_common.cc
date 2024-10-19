@@ -45,8 +45,15 @@ void CommonCommAscendFunc(const std::shared_ptr<OpRunner> &op, const BaseTensorP
   // Need to bind context if the comm_op is the first op launched in this thread.
   device_context->device_res_manager_->BindDeviceToCurrentThread(false);
 
-  auto comm_stream_id = device_context->device_res_manager_->GetCommunicationStreamID();
-
+  auto mul_stream = common::GetEnv("ENABLE_MULTI_STREAM");
+  size_t comm_stream_id;
+  if (mul_stream.empty()) {
+    MS_LOG(ERROR) << "unable multi stream";
+    comm_stream_id = device_context->device_res_manager_->GetCommunicationStreamID();
+  } else {
+    MS_LOG(ERROR) << "enable multi stream";
+    comm_stream_id = device_context->device_res_manager_->GetCommunicationStreamIDByGroup(group_str);
+  }
   [device_context, op_stream_id = op->stream_id(), comm_handle, hccl_comm, comm_stream_id, op_name, launch_func]() {
     runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeLaunchTask,
                                        op_name, false);
