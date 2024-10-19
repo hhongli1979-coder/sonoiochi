@@ -3165,6 +3165,7 @@ static void HandleRootReshapeAndSaveStrategy(const std::vector<AnfNodePtr> &all_
       continue;
     }
     auto cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
     if (!IsValueNode<Primitive>(cnode->input(0))) {
       continue;
     }
