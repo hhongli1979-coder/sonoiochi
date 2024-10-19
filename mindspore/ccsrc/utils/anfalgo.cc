@@ -2053,7 +2053,7 @@ bool AnfAlgo::CheckStridedSliceForwardOrBackwardNeedRun(const CNodePtr &cnode, c
   ShapeVector GetInputVec = [](CNodePtr cnode, size_t input_idx, std::string node_name, std::string input_name) {
     auto input_node = cnode->input(input_idx);
     MS_EXCEPTION_IF_NULL(input_node);
-    auto input_tensornode = input_node->->cast<ValueNodePtr>();
+    auto input_tensornode = input_node->cast<ValueNodePtr>();
     ShapeVector input_vec = CheckAndConvertUtils::CheckTensorIntValue(input_name, input_tensornode->value(), node_name);
     return input_vec;
   };
