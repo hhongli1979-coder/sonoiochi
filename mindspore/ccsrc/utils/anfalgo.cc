@@ -2052,19 +2052,19 @@ bool AnfAlgo::CheckStridedSliceForwardOrBackwardNeedRun(const CNodePtr &cnode, c
   // stridedslice || StridedSliceGrad
   auto input_shape = GetPrevNodeOutputInferShape(cnode, 0);
   auto begin_value = cnode->input(check_idx[0])->cast<ValueNodePtr>()->value();
-  const ShapeVector &begin_vec = CheckAndConvertUtils::CheckTensorIntValue("begin", begin_value, node_name);
+  const ShapeVector &begin_vec = GetValue<ShapeVector>(begin_value);
   if (std::any_of(begin_vec.begin(), begin_vec.end(), [](ShapeValueDType i) { return i != 0; })) {
     return false;
   }
   auto end_value = cnode->input(check_idx[1])->cast<ValueNodePtr>()->value();
-  const ShapeVector &end_vec = CheckAndConvertUtils::CheckTensorIntValue("end", end_value, node_name);
+  const ShapeVector end_vec = GetValue<ShapeVector>(end_value);
   for (size_t i = 0; i < end_vec.size(); i++) {
     if (end_vec[i] != input_shape[i]) {
       return false;
     }
   }
   auto strideds_value = cnode->input(check_idx[2])->cast<ValueNodePtr>()->value();
-  const ShapeVector &strides_vec = CheckAndConvertUtils::CheckTensorIntValue("strideds", strideds_value, node_name);
+  const ShapeVector &strides_vec = GetValue<ShapeVector>(strideds_value);
   if (std::any_of(strides_vec.begin(), strides_vec.end(), [](ShapeValueDType i) { return i != 1; })) {
     return false;
   }
