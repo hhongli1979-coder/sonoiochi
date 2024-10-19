@@ -2052,29 +2052,29 @@ bool AnfAlgo::CheckStridedSliceForwardOrBackwardNeedRun(const CNodePtr &cnode, c
   // stridedslice || StridedSliceGrad
   auto input_shape = GetPrevNodeOutputInferShape(cnode, 0);
   auto begin_value = cnode->input(check_idx[0])->cast<ValueNodePtr>()->value();
-  const ShapeVector &begin_vec = GetValue<ShapeVector>(begin_value);
+  auto begin_vec = GetValue<ShapeVector>(begin_value);
   if (std::any_of(begin_vec.begin(), begin_vec.end(), [](ShapeValueDType i) { return i != 0; })) {
     return false;
   }
   auto end_value = cnode->input(check_idx[1])->cast<ValueNodePtr>()->value();
-  const ShapeVector end_vec = GetValue<ShapeVector>(end_value);
+  auto end_vec = GetValue<ShapeVector>(end_value);
   for (size_t i = 0; i < end_vec.size(); i++) {
     if (end_vec[i] != input_shape[i]) {
       return false;
     }
   }
   auto strideds_value = cnode->input(check_idx[2])->cast<ValueNodePtr>()->value();
-  const ShapeVector &strides_vec = GetValue<ShapeVector>(strideds_value);
+  auto strides_vec = CheckAndConvertUtils::CheckTensorIntValue("strideds", strideds_value, node_name);
   if (std::any_of(strides_vec.begin(), strides_vec.end(), [](ShapeValueDType i) { return i != 1; })) {
     return false;
   }
-  auto begin_mask = GetValue<int64_t>(cnode->attrs().find("begin_mask")->second);
-  auto end_mask = GetValue<int64_t>(cnode->attrs().find("end_mask")->second);
-  auto ellipsis_mask = GetValue<int64_t>(cnode->attrs().find("ellipsis_mask")->second);
+  auto begin_mask = GetNodeAttr<int64_t>(cnode, kAttrBeginMask);
+  auto end_mask = GetNodeAttr<int64_t>(cnode, kAttrEndMask);
+  auto ellipsis_mask = GetNodeAttr<int64_t>(cnode, kAttrEllipsisMask);
   if (begin_mask != 0 || end_mask != 0 || ellipsis_mask != 0) {
     return false;
   }
-  auto shrink_axis_mask = LongToSize(GetValue<int64_t>(cnode->attrs().find("shrink_axis_mask")->second));
+  auto shrink_axis_mask = LongToSize(GetNodeAttr<int64_t>(cnode, kAttrShrinkAxisMask));
   for (size_t i = 0; i < input_shape.size(); i++) {
     if (((shrink_axis_mask >> i) & 1) != 0 && input_shape[i] != 1) {
       return false;
