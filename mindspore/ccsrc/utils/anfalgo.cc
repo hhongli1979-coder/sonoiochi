@@ -2106,10 +2106,10 @@ bool AnfAlgo::IsNopNode(const AnfNodePtr &node) {
   }
   auto node_name = AnfAlgo::GetCNodeName(cnode);
   if (node_name == "StridedSlice") {
-    std::vector<size_t> check_idx = {1, 2, 3};
+    std::vector<size_t> check_idx = {2, 3, 4};
     return CheckStridedSliceForwardOrBackwardNeedRun(cnode, node_name, check_idx);
   } else if (node_name == "StridedSliceGrad") {
-    std::vector<size_t> check_idx = {2, 3, 4};
+    std::vector<size_t> check_idx = {3, 4, 5};
     return CheckStridedSliceForwardOrBackwardNeedRun(cnode, node_name, check_idx);
   }
   auto input0 = cnode->input(0);
