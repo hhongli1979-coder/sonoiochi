@@ -1,0 +1,56 @@
+argmin:
+  description: |
+    argmin(axis, keepdims) -> Tensor
+    
+    Returns the indices of the minimum value of a tensor across the axis.
+
+    If the shape of `self` is :math:`(self_1, ..., self_N)`, the shape of the output tensor is
+    :math:`(self_1, ..., self_{axis-1}, self_{axis+1}, ..., self_N)`.
+    
+    Args: 
+      axis (Union[int, None], optional): Axis where the Argmin operation applies to. Default: ``None`` .
+      keepdims (bool, optional): Whether the output tensor retains the specified
+        dimension. Ignored if `axis` is None. Default: ``False`` .
+
+    Returns:
+      Tensor, indices of the min value of input tensor across the axis.
+
+    Raises:
+      TypeError: If `axis` is not an int.
+
+    Supported Platforms:
+      ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+      >>> import mindspore
+      >>> import numpy as np
+      >>> from mindspore import Tensor, ops
+      >>> input_x = Tensor(np.array([2.0, 3.1, 1.2]), mindspore.float32)
+      >>> index = Tensor.argmin(input_x) # input_x.argmin()
+      >>> print(index)
+      2
+    
+    .. function:: (dim, keepdim) -> Tensor
+    
+    Args:
+      dim (Union[int, None], optional): Axis where the Argmin operation applies to. Default: ``None`` .
+      keepdim (bool, optional): Whether the output tensor retains the specified
+        dimension. Ignored if `axis` is None. Default: ``False`` .
+
+    Returns:
+      Tensor, indices of the min value of input tensor across the axis.
+
+    Raises:
+      TypeError: If `axis` is not an int.
+
+    Supported Platforms:
+      ``Ascend``
+
+    Examples:
+      >>> import mindspore
+      >>> import numpy as np
+      >>> from mindspore import Tensor, ops
+      >>> input_x = Tensor(np.array([2.0, 3.1, 1.2]), mindspore.float32)
+      >>> index = Tensor.argmin(input_x) # input_x.argmin()
+      >>> print(index)
+      2
