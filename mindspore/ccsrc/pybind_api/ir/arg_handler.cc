@@ -17,8 +17,6 @@
 #include "pybind_api/ir/arg_handler.h"
 #include "pipeline/pynative/pynative_utils.h"
 #include "mindspore/ops/op_def/op_enum.h"
-#include <iostream>
-#include <variant>
 #include <vector>
 #include <tuple>
 #include <string>
@@ -80,19 +78,77 @@ std::optional<Int64ImmPtr> StrToEnum(const std::string &op_name, const std::stri
   return std::make_optional(std::make_shared<Int64Imm>(enum_value));
 }
 
-std::vector<int>  ToPair(const std::string& op_name, const std::string& arg_name, const py::object& arg_val) {
+std::vector<int> ToPair(const std::string& op_name, const std::string& arg_name, const py::object& arg_val) {
     if (py::isinstance<py::int_>(arg_val) || py::isinstance<py::float_>(arg_val)) {
         int value = arg_val.cast<int>();
         return {value, value};
-    } else if (py::isinstance<py::list>(arg_val) || py::isinstance<py::tuple>(arg_val)) {
+    }
+    if (py::isinstance<py::list>(arg_val) || py::isinstance<py::tuple>(arg_val)) {
         std::vector<int> values;
         for (auto item : arg_val) {
             values.push_back(item.cast<int>());
         }
         return values;
     }
-    // Raise an exception if the type is invalid
-    throw std::invalid_argument("For '" + op_name + "', the value of '" + arg_name + "' is invalid: '" + py::str(arg_val).cast<std::string>() + "'.");
+    MS_LOG(EXCEPTION) << "For '" << op_name << "', the value of '" << arg_name << "' is invalid: '"
+                      << py::str(arg_val).cast<std::string>() << ".";
+}
+
+std::vector<int> To2dPaddings(const std::string& op_name, const std::string& arg_name, const py::object& pad) {
+    if (py::isinstance<py::int_>(pad)) {
+        int value = pad.cast<int>();
+        return {value, value};
+    }
+    if (py::isinstance<py::list>(pad) || py::isinstance<py::tuple>(pad)) {
+        std::vector<int> values;
+        for (auto item : pad) {
+            values.push_back(item.cast<int>());
+        }
+        return values;
+    }
+    MS_LOG(EXCEPTION) << "For '" << op_name << "', the value of '" << arg_name << "' is invalid: '"
+                      << py::str(pad).cast<std::string>() << ".";
+}
+
+std::vector<int> ToVector(const std::string& op_name, const std::string& arg_name, const py::object& arg) {
+    if (py::isinstance<py::int_>(arg)) {
+        int value = arg.cast<int>();
+        return {value, value};
+    }
+    if (py::isinstance<py::list>(arg) || py::isinstance<py::tuple>(arg)) {
+        if (py::len(arg) == 4) {
+            py::list arg_list = arg.cast<py::list>();
+            return {arg_list[2].cast<int>(), arg_list[3].cast<int>()};
+        }
+        std::vector<int> values;
+        for (auto item : arg) {
+            values.push_back(item.cast<int>());
+        }
+        return values;
+    }
+    MS_LOG(EXCEPTION) << "For '" << op_name << "', the value of '" << arg_name << "' is invalid: '"
+                      << py::str(arg).cast<std::string>() << ".";
+}
+
+std::vector<int> ToKernelSize(const std::string& op_name, const std::string& arg_name, const py::object& kernel_size) {
+    return ToVector(op_name, arg_name, kernel_size);
+}
+
+std::vector<int> ToStrides(const std::string& op_name, const std::string& arg_name, const py::object& stride) {
+    return ToVector(op_name, arg_name, stride);
+}
+
+std::vector<int> ToDilations(const std::string& op_name, const std::string& arg_name, const py::object& dilation) {
+    return ToVector(op_name, arg_name, dilation);
+}
+
+std::vector<int> ToOutputPadding(const std::string& op_name, const std::string& arg_name,
+                                 const py::object& output_padding) {
+    return ToVector(op_name, arg_name, output_padding);
+}
+
+std::vector<int> ToRates(const std::string& op_name, const std::string& arg_name, const py::object& rates) {
+    return ToVector(op_name, arg_name, rates);
 }
 
 }  // namespace pynative
