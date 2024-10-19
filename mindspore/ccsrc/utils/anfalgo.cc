@@ -2047,7 +2047,41 @@ AnfNodePtr AnfAlgo::GetTupleIndexes(const AnfNodePtr &node, std::vector<size_t> 
   MS_LOG(DEBUG) << "Get real node:" << node->DebugString();
   return node;
 }
-
+bool AnfAlgo::CheckStridedSliceForwardOrBackwardNeedRun(const CNodePtr &cnode, const std::string &node_name,
+                                                        const std::vector<size_t> &check_idx) {
+  // stridedslice || StridedSliceGrad
+  auto input_shape = GetPrevNodeOutputInferShape(cnode, 0);
+  auto begin_value = cnode->input(check_idx[0])->cast<ValueNodePtr>()->value();
+  auto begin_vec = GetValue<ShapeVector>(begin_value);
+  if (std::any_of(begin_vec.begin(), begin_vec.end(), [](ShapeValueDType i) { return i != 0; })) {
+    return false;
+  }
+  auto end_value = cnode->input(check_idx[1])->cast<ValueNodePtr>()->value();
+  auto end_vec = GetValue<ShapeVector>(end_value);
+  for (size_t i = 0; i < end_vec.size(); i++) {
+    if (end_vec[i] != input_shape[i]) {
+      return false;
+    }
+  }
+  auto strideds_value = cnode->input(check_idx[2])->cast<ValueNodePtr>()->value();
+  auto strides_vec = CheckAndConvertUtils::CheckTensorIntValue("strideds", strideds_value, node_name);
+  if (std::any_of(strides_vec.begin(), strides_vec.end(), [](ShapeValueDType i) { return i != 1; })) {
+    return false;
+  }
+  auto begin_mask = GetNodeAttr<int64_t>(cnode, kAttrBeginMask);
+  auto end_mask = GetNodeAttr<int64_t>(cnode, kAttrEndMask);
+  auto ellipsis_mask = GetNodeAttr<int64_t>(cnode, kAttrEllipsisMask);
+  if (begin_mask != 0 || end_mask != 0 || ellipsis_mask != 0) {
+    return false;
+  }
+  auto shrink_axis_mask = LongToSize(GetNodeAttr<int64_t>(cnode, kAttrShrinkAxisMask));
+  for (size_t i = 0; i < input_shape.size(); i++) {
+    if (((shrink_axis_mask >> i) & 1) != 0 && input_shape[i] != 1) {
+      return false;
+    }
+  }
+  return true;
+}
 bool AnfAlgo::IsNopNode(const AnfNodePtr &node) {
   static mindspore::HashSet<std::string> nop_nodes = {prim::kPrimReshape->name(),
                                                       kExpandDimsOpName,
@@ -2069,6 +2103,14 @@ bool AnfAlgo::IsNopNode(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(cnode);
   if (cnode->inputs().empty()) {
     return false;
+  }
+  auto node_name = AnfAlgo::GetCNodeName(cnode);
+  if (node_name == "StridedSlice") {
+    std::vector<size_t> check_idx = {2, 3, 4};
+    return CheckStridedSliceForwardOrBackwardNeedRun(cnode, node_name, check_idx);
+  } else if (node_name == "StridedSliceGrad") {
+    std::vector<size_t> check_idx = {3, 4, 5};
+    return CheckStridedSliceForwardOrBackwardNeedRun(cnode, node_name, check_idx);
   }
   auto input0 = cnode->input(0);
   MS_EXCEPTION_IF_NULL(input0);
