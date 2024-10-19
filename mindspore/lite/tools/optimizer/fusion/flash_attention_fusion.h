@@ -142,10 +142,15 @@ class FlashAttentionFusion : public MultiplePatternProcessPass {
   CNodePtr CreateFlashAttentionNodeForSDEinsum(const std::string &pattern_name, const FuncGraphPtr &func_graph,
                                                const AnfNodePtr &node, const EquivPtr &equiv,
                                                const std::shared_ptr<FlashAttentionParm> &fa_parm) const;
+  CNodePtr CreateFlashAttentionNodeForSDWithAttenMask(const std::string &pattern_name, const FuncGraphPtr &func_graph,
+                                                      const AnfNodePtr &node, const EquivPtr &equiv,
+                                                      const std::shared_ptr<FlashAttentionParm> &fa_parm) const;
 
   CNodePtr CreatePadCNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node, int32_t pad_size,
                           const std::string &node_name = "") const;
   CNodePtr CreateSliceCNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node, int32_t slice_size) const;
+  CNodePtr CreateBroadcastCNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node, std::vector<int32_t> shape,
+                                const std::string &node_name) const;
   CNodePtr GetSDDynamicShapeParam(const FuncGraphPtr &func_graph, const AnfNodePtr &node) const;
   float GetScaleValueForDynamicShape(const AnfNodePtr &mul_const_input) const;
   CNodePtr CreateFAForSD15(const FuncGraphPtr &func_graph, const AnfNodePtr &node, const AnfNodePtr &q_trans,
@@ -211,6 +216,8 @@ class FlashAttentionFusion : public MultiplePatternProcessPass {
    * --------------------------------------------------
    */
   const VectorRef DefineFlashAttentionPatternForSDEinsum() const;
+
+  const VectorRef DefineFlashAttentionPatternForSDWithAttenMask() const;
 
   std::shared_ptr<FlashAttentionParm> ParseFAParam() const;
 
