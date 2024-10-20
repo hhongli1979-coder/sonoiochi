@@ -113,6 +113,7 @@ Pointwise Operations
     mindspore.mint.floor
     mindspore.mint.log
     mindspore.mint.log1p
+    mindspore.mint.log2
     mindspore.mint.logaddexp
     mindspore.mint.logical_and
     mindspore.mint.logical_not
