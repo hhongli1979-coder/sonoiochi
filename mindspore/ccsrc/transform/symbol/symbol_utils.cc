@@ -23,13 +23,17 @@
 #include "transform/symbol/acl_rt_symbol.h"
 #include "transform/symbol/acl_symbol.h"
 #include "transform/symbol/acl_tdt_symbol.h"
+#include "transform/symbol/hal_symbol.h"
 #include "transform/symbol/symbol_utils.h"
 
 namespace mindspore {
 namespace transform {
 
 static bool load_ascend_api = false;
+static bool load_hal_api = false;
 static bool load_simulation_api = false;
+
+constexpr auto kDriverPath = "/usr/local/Ascend/driver/";
 
 void *GetLibHandler(const std::string &lib_path) {
   auto handler = dlopen(lib_path.c_str(), RTLD_LAZY | RTLD_LOCAL);
@@ -52,6 +56,21 @@ std::string GetAscendPath() {
     MS_EXCEPTION(ValueError) << "Get ascend path failed, please check the run package.";
   }
   return path_tmp.substr(0, pos) + kLatest + "/";
+}
+
+std::string GetDriverPath() {
+  return kDriverPath;
+}
+
+void LoadHalSymbols() {
+  if (load_hal_api) {
+    MS_LOG(INFO) << "Ascend api is already loaded.";
+    return;
+  }
+  std::string driver_path = GetDriverPath();
+  LoadHalApiSymbol(driver_path);
+  load_hal_api = true;
+  MS_LOG(INFO) << "Load hal api success!";
 }
 
 void LoadAscendApiSymbols() {

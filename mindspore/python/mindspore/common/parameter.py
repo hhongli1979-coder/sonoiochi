@@ -321,8 +321,8 @@ class Parameter(Tensor_):
         self.param_info.parameter_shape = self.shape
         self.param_info.storage_format = storage_format
         if device is not None:
-            if device != "CPU":
-                raise ValueError(f"Only 'CPU' is supported for device, but got ${device}.")
+            if device != "CPU" and device != "RegisteredCPU":
+                raise ValueError(f"Only 'CPU' or 'RegisteredCPU' is supported for device, but got ${device}.")
             self._set_user_data("parameter_device", device)
 
         import mindspore.ops.operations.other_ops as other_ops

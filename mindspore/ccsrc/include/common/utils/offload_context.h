@@ -62,6 +62,9 @@ class COMMON_EXPORT OffloadContext {
   void set_host_mem_block_size(size_t host_mem_block_size);
   size_t host_mem_block_size() const { return host_mem_block_size_; }
 
+  void set_host_mem_align_size(size_t host_mem_align_size);
+  size_t host_mem_align_size() const { return host_mem_align_size_; }
+
   bool cpu_size_configured() const { return cpu_size_configured_; }
 
   void set_cpu_ratio(float cpu_ratio);
@@ -86,6 +89,7 @@ class COMMON_EXPORT OffloadContext {
   bool enable_pinned_mem_;
   bool auto_offload_;
   size_t host_mem_block_size_;
+  size_t host_mem_align_size_;
   bool cpu_size_configured_;
   float cpu_ratio_;
   float hbm_ratio_;

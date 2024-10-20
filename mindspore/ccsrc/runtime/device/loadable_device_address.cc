@@ -466,7 +466,7 @@ bool LoadableDeviceAddress::IsPtrValid() const {
   }
   const auto &hete_info = kernel_tensor_ == nullptr ? nullptr : kernel_tensor_->heterogeneous_info();
   if (hete_info != nullptr) {
-    if (hete_info->host_ptr_ != nullptr || !hete_info->file_name_.empty()) {
+    if (hete_info->host_ptr() != nullptr || !hete_info->file_name_.empty()) {
       return true;
     }
   }
