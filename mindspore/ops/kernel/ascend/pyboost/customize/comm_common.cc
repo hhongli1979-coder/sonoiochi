@@ -30,7 +30,7 @@ void CommonCommAscendFunc(const std::shared_ptr<OpRunner> &op, const BaseTensorP
                           const StringImmPtr &group, const std::function<void(const HcclComm &, void *)> &launch_func,
                           const std::function<void(const DeviceEventPtr &, size_t)> &post_func) {
   const auto &op_name = op->primitive()->name();
-  MS_LOG(DEBUG) << "Run device task " << op_name << " end";
+  MS_LOG(ERROR) << "Run device task " << op_name << " end";
 
   runtime::Pipeline::Get().launch_stage()->Wait();
 
