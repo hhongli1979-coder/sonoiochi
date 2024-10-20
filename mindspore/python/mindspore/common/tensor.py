@@ -1699,12 +1699,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return self.abs()
 
-    def floor(self):
-        """
-        For details, please refer to :func:`mindspore.ops.floor`.
-        """
-        return tensor_operator_registry.get('floor')(self)
-
     def floor_divide(self, other):
         """
         For details, please refer to :func:`mindspore.ops.floor_divide`.
