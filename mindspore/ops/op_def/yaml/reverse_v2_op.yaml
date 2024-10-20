@@ -3,7 +3,7 @@ reverse_v2:
   args:
     input:
       dtype: tensor
-    axis:
+    dims:
       dtype: tuple[int]
       prim_init: True
       type_cast: list[int]

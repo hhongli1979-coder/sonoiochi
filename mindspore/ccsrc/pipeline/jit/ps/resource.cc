@@ -336,7 +336,6 @@ BuiltInTypeMap &GetMethodMap() {
        {"bernoulli", std::string("bernoulli")},                            // P.Bernoulli()
        {"floor", std::string("floor")},                                    // P.floor
        {"floor_divide", std::string("floor_divide")},                      // floor_divide
-       {"flip", std::string("flip")},                                      // flip
        {"fliplr", std::string("fliplr")},                                  // fliplr
        {"flipud", std::string("flipud")},                                  // flipud
        {"float_power", std::string("float_power")},                        // F.float_power

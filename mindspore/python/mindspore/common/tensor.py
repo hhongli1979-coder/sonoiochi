@@ -4273,12 +4273,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('isnan')(self)
 
-    def flip(self, dims):
-        """
-        For details, please refer to :func:`mindspore.ops.flip`.
-        """
-        return tensor_operator_registry.get('flip')(self, dims)
-
     def fliplr(self):
         """
         For details, please refer to :func:`mindspore.ops.fliplr`.
