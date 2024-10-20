@@ -1,5 +1,5 @@
 /**
- * Copyright 2023 Huawei Technologies Co., Ltd
+ * Copyright 2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -28,6 +28,10 @@ std::vector<GeneralInferParam> prepare_params() {
     .FeedInputArgs(
       {InferInfoParam{ShapeVector{-1, 8}, kNumberTypeFloat32}, InferInfoParam{ShapeVector{2, -1}, kNumberTypeInt64}})
     .FeedExpectedOutput({{-1, 8}}, {kNumberTypeInt64});
+  generator
+    .FeedInputArgs(
+      {InferInfoParam{ShapeVector{-2}, kNumberTypeFloat32}, InferInfoParam{ShapeVector{-2}, kNumberTypeInt64}})
+    .FeedExpectedOutput({{-2}}, {kNumberTypeInt64});
   generator
     .FeedInputArgs(
       {InferInfoParam{ShapeVector{-1, -1}, kNumberTypeFloat32}, InferInfoParam{ShapeVector{}, kNumberTypeComplex128}})
