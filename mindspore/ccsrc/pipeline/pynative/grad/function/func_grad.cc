@@ -712,7 +712,7 @@ BackwardNodePtr FuncGrad::BuildHookBackwardNode(const PrimitivePtr &prim, const 
   VectorRef args = GeneratePythonArgs(op_grad_info, bprop_cut);
   // Out abs used for fill zeros, which need be flatten like output.
   auto fn = std::make_shared<HookBackwardNode>(prim->name(), bprop_cut, std::move(args), flatten_output_size,
-                                               op_grad_info->out_abs);
+                                               GenerateFlattenAbs(flatten_inputs));
   fn->UpdateNextEdges(flatten_inputs);
   return fn;
 }
