@@ -2365,6 +2365,11 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get("copy_")(self, src)
 
+    def clone(self):
+        """
+        For details, please refer to :func:`mindspore.ops.clone`.
+        """
+        return tensor_operator_registry.get("clone")(self)
 
     def scatter_add(self, indices, updates):
         """
