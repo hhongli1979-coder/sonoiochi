@@ -179,8 +179,6 @@ BuiltInTypeMap &GetMethodMap() {
        {"__mul__", std::string("mul")},                                    // C.mul
        {"__matmul__", std::string("matmul")},                              // F.matmul
        {"xdivy", std::string("xdivy")},                                    // P.Xdivy
-       {"abs", std::string("abs_")},                                       // C.abs_
-       {"absolute", std::string("abs_")},                                  // C.abs_
        {"prod", std::string("prod")},                                      // C.reduce_prod
        {"__truediv__", std::string("truediv")},                            // C.truediv
        {"__floordiv__", std::string("floordiv")},                          // C.floordiv
