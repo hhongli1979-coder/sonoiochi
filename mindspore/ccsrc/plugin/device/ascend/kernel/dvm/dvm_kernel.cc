@@ -59,8 +59,9 @@ dvm::NDObject *DvmKernelAscend::Input(const BaseTensorPtr &x) {
     auto load = inputs_[input_used_++];
     load->shape = x->shape();  // directly point to BaseTensor shape
     auto input_type = types_map_[x->data_type()];
-    auto op = kernel_.Load(nullptr, &(load->shape), input_type);
-    load->op = op;
+    auto load_op = kernel_.Load(nullptr, &(load->shape), input_type);
+    auto op = input_type == dvm::DType::kBFloat16 ? kernel_.Cast(load_op, dvm::DType::kFloat32) : load_op;
+    load->op = load_op;
     ops_map_[xp] = op;
     inputs_tensor_.push_back(x);
     return op;
@@ -94,14 +95,20 @@ void DvmKernelAscend::Flush() {
         runtime::DeviceAddressUtils::MallocForInput(device_context_, inputs_tensor_[i], false);
         auto device_address = std::static_pointer_cast<device::DeviceAddress>(inputs_tensor_[i]->device_address());
         MS_EXCEPTION_IF_NULL(device_address);
-        reloc_entry_.emplace_back(inputs_[i]->op, device_address->GetMutablePtr());
+        auto storage_info = device_address->GetTensorStorageInfo();
+        auto offset_addr = storage_info ? storage_info->storage_offset : 0;
+        reloc_entry_.emplace_back(
+          inputs_[i]->op, static_cast<void *>(static_cast<uint8_t *>(device_address->GetMutablePtr()) + offset_addr));
       }
       // Malloc for output tensors
+      bool has_store = false;
       for (size_t i = 0; i < outputs_.size(); ++i) {
-        // if (tensor.use_count() == 1 && tensor->data_ptr().use_count() == 1) {
-        //   continue;
-        // }
-        auto device_address = std::static_pointer_cast<device::DeviceAddress>(outputs_tensor_[i]->device_address());
+        auto &tensor = outputs_tensor_[i];
+        auto address = tensor->device_address();
+        if (tensor.use_count() == 1 && address.use_count() <= 2) {
+          continue;
+        }
+        auto device_address = std::static_pointer_cast<device::DeviceAddress>(address);
         if (device_address->GetPtr() == nullptr) {
           device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative",
                                                          device::tracker::MemType::kPyNativeOutput,
@@ -110,7 +117,16 @@ void DvmKernelAscend::Flush() {
             MS_LOG(EXCEPTION) << "Allocate memory failed for dvm kernel outputs[" << i << "]";
           }
         }
-        kernel_.Store(device_address->GetMutablePtr(), outputs_[i]);
+        auto dst_type = types_map_[tensor->data_type()];
+        kernel_.Store(device_address->GetMutablePtr(),
+                      dst_type != kernel_.GetDType(outputs_[i]) ? kernel_.Cast(outputs_[i], dst_type) : outputs_[i]);
+        has_store = true;
+      }
+      if (!has_store) {
+        kernel_.EagerClear();
+        Clear();
+        DvmKernelManager::Instance().FreeKernel(this);
+        return;
       }
     }
     static auto simu = !common::GetEnv(kSimulationLevel).empty();
