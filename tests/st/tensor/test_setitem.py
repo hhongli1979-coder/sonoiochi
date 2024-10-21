@@ -82,8 +82,8 @@ def do_copy(x):
     return copy.deepcopy(x)
 
 def tensor_setitem_func(x):
-    y0, y1, y2, y3, y4, y5, y6, y7, y8 = do_copy(x), do_copy(x), do_copy(x), do_copy(x), do_copy(x), do_copy(x), \
-                                         do_copy(x), do_copy(x), do_copy(x)
+    y0, y1, y2, y3, y4, y5, y6, y7, y8, y9 = do_copy(x), do_copy(x), do_copy(x), do_copy(x), do_copy(x), do_copy(x), \
+                                             do_copy(x), do_copy(x), do_copy(x), do_copy(x)
     y0[0] = -1
     y1[0:2] = -1
     y2[True] = -1
@@ -93,7 +93,8 @@ def tensor_setitem_func(x):
     y6[0, 0:2, True] = -1
     y7[0:2, None, ...] = -1
     y8[[0, 1]] = -1
-    return y0, y1, y2, y3, y4, y5, y6, y7, y8
+    y9[[0, 1]] = -1.0
+    return y0, y1, y2, y3, y4, y5, y6, y7, y8, y9
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
