@@ -25,10 +25,19 @@ int EliminateRedundantCastPass::RemoveCastOp(const AnfNodePtr &anf_node, const F
   MS_CHECK_TRUE_RET(cast_cnode->size() == expected_cast_input_count, lite::RET_NO_CHANGE);
   TypeId first_type;
   TypeId second_type;
-  if (opt::GetDataTypeFromAnfNode(cast_cnode->input(1), &first_type) != RET_OK) {
-    MS_LOG(ERROR) << "Failed to get " << anf_node->fullname_with_scope() << " output tensor data type.";
+  auto input_node = cast_cnode->input(1);
+  MS_CHECK_TRUE_RET(input_node != nullptr, lite::RET_NO_CHANGE);
+  auto abstract_base = input_node->abstract();
+  MS_CHECK_TRUE_RET(abstract_base != nullptr, false);
+  if (!utils::isa<abstract::AbstractTensorPtr>(abstract_base)) {
+    MS_LOG(ERROR) << "Abstract of parameter should be abstract tensor, " << input_node->fullname_with_scope();
     return lite::RET_NO_CHANGE;
   }
+  auto abstract_tensor = utils::cast<abstract::AbstractTensorPtr>(abstract_base);
+  MS_CHECK_TRUE_RET(abstract_tensor != nullptr && abstract_tensor->element() != nullptr, false);
+  auto input_type = abstract_tensor->element()->GetTypeTrack();
+  MS_CHECK_TRUE_RET(input_type != nullptr, false);
+  first_type = input_type->type_id();
 
   auto dst_type_tensor = cast_cnode->input(2)->cast<ParameterPtr>();
   MS_CHECK_TRUE_RET(dst_type_tensor != nullptr, lite::RET_NO_CHANGE);

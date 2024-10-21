@@ -878,7 +878,7 @@ STATUS TfliteModelParser::ConvertOutputTensor(const std::unique_ptr<tflite::SubG
       CNodePtr get_item_cnode = func_graph->NewCNode(inputs);
       MSLITE_CHECK_PTR(get_item_cnode);
       std::string output_item_name = dst_cnode->fullname_with_scope() + "_getitem_" + std::to_string(op_idx);
-      auto get_item_abstract = CreateTensorAbstract({}, kNumberTypeFloat32);
+      auto get_item_abstract = CreateTensorAbstract({}, GetTfliteDataType(tensor->type));
       if (get_item_abstract == nullptr) {
         MS_LOG(ERROR) << "Create tensor abstarct failed";
         return RET_ERROR;
