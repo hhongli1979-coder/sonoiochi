@@ -734,6 +734,9 @@ def tensor_tanh(input):
 # 148 not_equal
 
 # 149 triu
+def tensor_triu(input, diagonal=0):
+    return F.triu(input, diagonal)
+
 
 # 150 __eq__
 
