@@ -14,16 +14,14 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_PIPELINE_PYNATIVE_OP_FUNCTION_AUTO_GENERATE_FUNCTIONAL_MAP_H
-#define MINDSPORE_CCSRC_PIPELINE_PYNATIVE_OP_FUNCTION_AUTO_GENERATE_FUNCTIONAL_MAP_H
-
-#include <map>
-#include <vector>
-#include <string>
-#include <utility>
+#include "pipeline/pynative/op_function/auto_generate/functional_map.h"
 
 namespace mindspore::ops {
-extern std::map<std::string, std::vector<std::pair<std::string, std::string>>> functional_convert_map;
-extern std::map<std::string, std::vector<std::string>> func_signature_map;
+std::map<std::string, std::vector<std::pair<std::string, std::string>>> functional_convert_map = {
+  ${functional_map}
+};
+
+std::map<std::string, std::vector<std::string>> func_signature_map = {
+  ${func_sigs_map}
+};
 }  // namespace mindspore::ops
-#endif  // MINDSPORE_CCSRC_PIPELINE_PYNATIVE_OP_FUNCTION_AUTO_GENERATE_FUNCTIONAL_MAP_H
