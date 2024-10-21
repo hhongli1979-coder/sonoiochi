@@ -23,12 +23,6 @@ from .share.utils import match_array
 from tests.mark_utils import arg_mark
 
 
-@pytest.fixture(autouse=True)
-def skip_if_python_version_too_high():
-    if sys.version_info >= (3, 11):
-        pytest.skip("Skipping tests on Python 3.11 and higher.")
-
-
 def fib():
     p, q = 0, 1
     while True:
@@ -49,7 +43,6 @@ def assert_graph_break_count(func, break_count: int):
     assert jcr['break_count_'] == break_count
 
 
-@pytest.mark.skip
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_call_function_graph_break_two_layers_v1():
     """
@@ -79,7 +72,6 @@ def test_call_function_graph_break_two_layers_v1():
     assert_graph_break_count(f1, 1)
 
 
-@pytest.mark.skip
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_call_function_graph_break_two_layers_v2():
     """
@@ -110,7 +102,6 @@ def test_call_function_graph_break_two_layers_v2():
     assert_graph_break_count(f1, 1)
 
 
-@pytest.mark.skip
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_call_function_graph_break_two_layers_v3():
     """
@@ -142,7 +133,6 @@ def test_call_function_graph_break_two_layers_v3():
     assert_graph_break_count(f1, 1)
 
 
-@pytest.mark.skip
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_call_function_graph_break_two_layers_v4():
     """
@@ -175,7 +165,6 @@ def test_call_function_graph_break_two_layers_v4():
     assert_graph_break_count(f1, 1)
 
 
-@pytest.mark.skip
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_call_function_graph_break_three_layers_v1():
     """
@@ -214,7 +203,6 @@ def test_call_function_graph_break_three_layers_v1():
     assert_graph_break_count(f1, 1)
 
 
-@pytest.mark.skip
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_call_function_graph_break_three_layers_v2():
     """
@@ -254,7 +242,6 @@ def test_call_function_graph_break_three_layers_v2():
     match_array(o1, o2)
 
 
-@pytest.mark.skip
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_call_function_graph_break_in_loop():
     """
@@ -286,7 +273,6 @@ def test_call_function_graph_break_in_loop():
     match_array(o1, o2)
 
 
-@pytest.mark.skip
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_call_function_graph_break_in_recursion():
     """

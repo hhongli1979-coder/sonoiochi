@@ -165,8 +165,6 @@ class MindGraphAnalyzer : public GraphAnalyzer {
   std::vector<ValueNode *> AnalyzeRecursive(Graph *graph, bool is_top_graph);
   bool AnalyzeSubGraphAliveLocals(Graph *sub_graph, const std::vector<ValueNode *> &alive_nodes,
                                   std::vector<ValueNode *> *sub_graph_outputs);
-  void UpdateAnalyzeResult(Graph *graph, Graph *sub_graph, const std::vector<ValueNode *> &sub_graph_outputs,
-                           bool is_top_graph);
 
   ValueNode *MutateSequenceNode(ValueNode *node);
   ValueNode *MutateNamedtupleNode(ValueNode *tuple_node, ValueNode *namedtuple_node);

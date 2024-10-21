@@ -417,8 +417,6 @@ void GraphAnalyzer::Analyze() {
   need_interpret_ |= !graph_->GetSideEffect()->IsEmpty();
 }
 
-FrameStates buildLastFrame(Graph *g) { return g->GetFrame(g->GetStopTraceBci()); }
-
 std::vector<ValueNode *> GraphAnalyzer::GetAliveLocals(Graph *g) {
   int bci = g->GetStopTraceBci();
   if (this->graph_->Config().GetBoolConfig(GraphJitConfig::kLogGraphBreak)) {
@@ -1315,7 +1313,7 @@ bool MindGraphAnalyzer::AnalyzeSubGraphAliveLocals(Graph *sub_graph, const std::
 
   auto &captured = GetCaptureInfo().captured_;
   auto &values = GetCaptureInfo().interpret_.values;
-  auto &outputs_optimize = GetCaptureInfo().outputs_optimize_;
+  auto &outputs_opt = GetCaptureInfo().outputs_optimize_;
   auto &sub_outputs = *sub_graph_outputs;
 
   for (auto node : alive_nodes) {
@@ -1336,8 +1334,7 @@ bool MindGraphAnalyzer::AnalyzeSubGraphAliveLocals(Graph *sub_graph, const std::
       continue;
     }
     // This node has been handle
-    auto &handled_nodes = outputs_optimize.operations;
-    if (std::find(handled_nodes.begin(), handled_nodes.end(), node) != handled_nodes.end()) {
+    if (std::find(outputs_opt.operations.begin(), outputs_opt.operations.end(), node) != outputs_opt.operations.end()) {
       continue;
     }
 
@@ -1358,8 +1355,7 @@ bool MindGraphAnalyzer::AnalyzeSubGraphAliveLocals(Graph *sub_graph, const std::
       MS_LOG(WARNING) << "Subgraph bci reset error, bci didn't change: " << node->ToString();
       MS_EXCEPTION_IF_CHECK_FAIL(false, "Subgraph bci reset error!");
     }
-    MS_EXCEPTION_IF_NULL(node->GetGraph());
-    MS_LOG(INFO) << "Reset subgraph break point: " << new_break_bci;
+    MS_LOG(INFO) << "Reset subgraph break bci: " << new_break_bci;
     sub_graph->StopTraceAt(new_break_bci, StopTraceReason::kStopTraceDataDependsOnGraphOut);
     break;
   }
