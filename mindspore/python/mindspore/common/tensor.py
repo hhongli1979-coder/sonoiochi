@@ -1668,12 +1668,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('asin')(self)
 
-    def absolute(self):
-        """
-        Alias for :func:`mindspore.Tensor.abs`.
-        """
-        return self.abs()
-
     def ceil(self):
         """
         For details, please refer to :func:`mindspore.ops.ceil`.
