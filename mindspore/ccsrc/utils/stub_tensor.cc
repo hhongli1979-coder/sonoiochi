@@ -69,6 +69,23 @@ py::object MakeOutput(const StubNodePtr &node) {
   } else if (node->isa<AnyTypeNode>()) {
     auto tensor = node->cast<std::shared_ptr<AnyTypeNode>>();
     return py::cast(tensor);
+  } else if (node->isa<StringNode>()) {
+    const auto &value = node->WaitValue();
+    MS_EXCEPTION_IF_NULL(value);
+    const auto &string_value = value->cast<StringImmPtr>();
+    MS_EXCEPTION_IF_NULL(string_value);
+    py::str res = string_value->value();
+    return res;
+  } else if (node->isa<ScalarNode>()) {
+    const auto &value = node->WaitValue();
+    MS_EXCEPTION_IF_NULL(value);
+    const auto &scalar_value = value->cast<ScalarPtr>();
+    if (scalar_value) {
+      return ScalarPtrToPyData(scalar_value);
+    }
+    const auto &tensor = value->cast<tensor::TensorPtr>();
+    MS_EXCEPTION_IF_NULL(tensor);
+    return CheckAndConvertToScalar(tensor, node->ToAbstract());
   } else {
     auto tensor = node->cast<std::shared_ptr<NoneTypeNode>>();
     return py::cast(tensor);
@@ -274,6 +291,24 @@ void SequenceNode::SetException(const std::exception_ptr &e_ptr) {
   StubNode::SetException(e_ptr);
 }
 
+bool StringNode::SetAbstract(const AbstractBasePtr &abs) {
+  MS_EXCEPTION_IF_NULL(abs);
+  if (!abs->isa<abstract::AbstractScalar>()) {
+    return false;
+  }
+
+  return StubNode::SetAbstract(abs);
+}
+
+bool ScalarNode::SetAbstract(const AbstractBasePtr &abs) {
+  MS_EXCEPTION_IF_NULL(abs);
+  if (!abs->isa<abstract::AbstractScalar>()) {
+    return false;
+  }
+
+  return StubNode::SetAbstract(abs);
+}
+
 bool AnyTypeNode::SetAbstract(const AbstractBasePtr &abs) {
   real_node_ = MakeStubNode(abs->BuildType());
   auto flag = real_node_->SetAbstract(abs);
@@ -337,6 +372,21 @@ StubNodePtr MakeStubNode(const AbstractBasePtr &abs) {
       node->SetElement(i, elem);
     }
     return node;
+  } else if (type->isa<String>()) {
+    auto str_node = std::make_shared<StringNode>();
+    const auto &string_imm = abs->GetValue();
+    MS_EXCEPTION_IF_NULL(string_imm);
+    str_node->SetValue(string_imm);
+    str_node->SetAbstract(abs);
+    return str_node;
+  } else if (type->isa<Number>()) {
+    auto scalar_node = std::make_shared<ScalarNode>();
+    const auto &scalar_value = abs->GetValue();
+    if (scalar_value && !scalar_value->isa<ValueAny>()) {
+      scalar_node->SetValue(scalar_value);
+    }
+    scalar_node->SetAbstract(abs);
+    return scalar_node;
   } else if (type == kTypeAny) {
     return std::make_shared<AnyTypeNode>();
   } else if (type == kTypeNone) {
@@ -347,10 +397,7 @@ StubNodePtr MakeStubNode(const AbstractBasePtr &abs) {
 
 void FlattenStubNode(const StubNodePtr &node, std::vector<StubNodePtr> *flatten_stub_nodes) {
   MS_EXCEPTION_IF_NULL(flatten_stub_nodes);
-  if (node->isa<TensorNode>()) {
-    auto tensor = node->cast<std::shared_ptr<TensorNode>>();
-    flatten_stub_nodes->push_back(tensor);
-  } else if (node->isa<SequenceNode>()) {
+  if (node->isa<SequenceNode>()) {
     auto seq = node->cast<std::shared_ptr<SequenceNode>>();
     MS_EXCEPTION_IF_NULL(seq);
     auto &elements = seq->Elements();
@@ -360,12 +407,8 @@ void FlattenStubNode(const StubNodePtr &node, std::vector<StubNodePtr> *flatten_
     for (size_t i = 0; i < elements.size(); ++i) {
       FlattenStubNode(elements[i], flatten_stub_nodes);
     }
-  } else if (node->isa<AnyTypeNode>()) {
-    auto tensor = node->cast<std::shared_ptr<AnyTypeNode>>();
-    flatten_stub_nodes->push_back(tensor);
   } else {
-    auto tensor = node->cast<std::shared_ptr<NoneTypeNode>>();
-    flatten_stub_nodes->push_back(tensor);
+    flatten_stub_nodes->push_back(node);
   }
 }
 

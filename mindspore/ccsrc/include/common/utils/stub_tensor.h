@@ -103,6 +103,22 @@ class SequenceNode : public StubNode {
 };
 using SequenceNodePtr = std::shared_ptr<SequenceNode>;
 
+class StringNode : public StubNode {
+ public:
+  StringNode() = default;
+  MS_DECLARE_PARENT(StringNode, StubNode);
+  bool SetAbstract(const AbstractBasePtr &abs) override;
+};
+using StringNodePtr = std::shared_ptr<StringNode>;
+
+class ScalarNode : public StubNode {
+ public:
+  ScalarNode() = default;
+  MS_DECLARE_PARENT(ScalarNode, StubNode);
+  bool SetAbstract(const AbstractBasePtr &abs) override;
+};
+using ScalarNodePtr = std::shared_ptr<ScalarNode>;
+
 class AnyTypeNode : public StubNode {
  public:
   AnyTypeNode() = default;
