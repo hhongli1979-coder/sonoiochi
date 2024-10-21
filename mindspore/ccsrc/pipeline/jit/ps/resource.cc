@@ -308,8 +308,6 @@ BuiltInTypeMap &GetMethodMap() {
        {"var", std::string("var")},                                        // P.ReduceSum
        {"std", std::string("std")},                                        // P.ReduceSum
        {"sum", std::string("sum")},                                        // P.ReduceSum
-       {"sqrt", std::string("sqrt")},                                      // P.Sqrt()
-       {"square", std::string("square")},                                  // P.Square()
        {"sub", std::string("sub")},                                        // P.Sub()
        {"true_divide", std::string("true_divide")},                        // true_divide()
        {"subtract", std::string("subtract")},                              // true_divide()
@@ -363,7 +361,6 @@ BuiltInTypeMap &GetMethodMap() {
        {"adjoint", std::string("adjoint")},                                // adjoint()
        {"t", std::string("t")},                                            // t()
        {"arccosh", std::string("acosh")},                                  // arccosh()
-       {"sin", std::string("sin")},                                        // sin()
        {"sinc", std::string("sinc")},                                      // sinc()
        {"arcsin", std::string("asin")},                                    // arcsin()
        {"arctan", std::string("atan")},                                    // arctan()
