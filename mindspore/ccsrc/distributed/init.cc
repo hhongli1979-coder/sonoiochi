@@ -97,15 +97,22 @@ bool InitializeCluster() {
   auto callback = std::make_shared<std::function<void(void)>>([]() {
     MS_LOG(INFO) << "Callback on exception is called.";
     if (TFTWaitSem::IsEnable()) {
+      MS_LOG(WARNING) << "+++=== entry TFTWaitSem::IsEnable()";
       TFTWaitSem::GetInstance().Wait();
+      MS_LOG(WARNING) << "+++=== TFTWaitSem::GetInstance().Wait()";
     }
+    MS_LOG(WARNING) << "+++=== end TFTWaitSem";
     if (!collective::CollectiveManager::instance()->Finalize()) {
       MS_LOG(EXCEPTION) << "Failed to finalize the collective communication lib.";
     }
     // Abort graph scheduler to avoid hang in rpc communication.
+    MS_LOG(WARNING) << "+++=== graph_scheduler 111";
     auto &graph_scheduler = runtime::GraphScheduler::GetInstance();
+    MS_LOG(WARNING) << "+++=== graph_scheduler 222";
     if (graph_scheduler.initialized() && graph_scheduler.rpc_node_scheduler() != nullptr) {
+      MS_LOG(WARNING) << "+++=== graph_scheduler 333";
       graph_scheduler.rpc_node_scheduler()->Abort();
+      MS_LOG(WARNING) << "+++=== graph_scheduler 444";
     }
 
     MS_LOG(INFO) << "Begin finalize the EmbeddingCacheScheduler.";
