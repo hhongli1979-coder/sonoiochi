@@ -372,7 +372,7 @@ def _tensor_setitem_refactor(self, index, value):
     """Handle tensor setitem"""
     if not isinstance(value, Tensor):
         if isinstance(value, (bool, int, float, list, tuple)):
-            value = Tensor(value)
+            value = Tensor(value, dtype=self.dtype)
         else:
             raise TypeError(f"Can't assign a {type(value)} to a {self.dtype}.")
 
