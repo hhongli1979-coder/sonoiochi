@@ -121,7 +121,7 @@ from mindspore.ops.function.array_func import gather_ext
 # 43 index_put
 
 # 44 index_select
-
+from mindspore.ops.function.array_func import index_select
 # 45 int
 
 # 46 inverse
@@ -497,6 +497,9 @@ def deprecated_tensor_gather(input, input_indices, axis, batch_dims=0):
 # 43 index_put
 
 # 44 index_select
+def deprecated_tensor_index_select(input, axis, index):
+    return index_select(input, axis, index)
+
 
 # 45 int
 
