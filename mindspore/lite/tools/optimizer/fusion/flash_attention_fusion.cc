@@ -45,6 +45,7 @@ constexpr auto kNameFlashAttentionPatternForLLAMAPatternV2 = "FlashAttentionPatt
 constexpr auto kNameFlashAttentionPatternForBaiChuan = "FlashAttentionPatternForBaiChuan";
 constexpr auto kNameFlashAttentionPatternForMsSDPseShift = "FlashAttentionPatternForMsSDPseShift";
 constexpr auto kNameFlashAttentionPatternForSDEinsum = "FlashAttentionPatternForSDEinsum";
+constexpr auto kNameFlashAttentionPatternForSDWithAttenMask = "FlashAttentionPatternForSDWithAttenMask";
 constexpr auto kNameFAFormatBNSD = "BNSD";
 constexpr auto kNameFAFormatBSH = "BSH";
 constexpr auto kNameFAFormatBNSDBSND = "BNSD_BSND";
@@ -379,6 +380,7 @@ std::unordered_map<std::string, VectorRef> FlashAttentionFusion::DefinePatterns(
   patterns[kNameFlashAttentionPatternForBaiChuan] = DefineFlashAttentionPatternForBaiChuan();
   patterns[kNameFlashAttentionPatternForMsSDPseShift] = DefineFlashAttentionPatternForMsSDPseShift();
   patterns[kNameFlashAttentionPatternForSDEinsum] = DefineFlashAttentionPatternForSDEinsum();
+  patterns[kNameFlashAttentionPatternForSDWithAttenMask] = DefineFlashAttentionPatternForSDWithAttenMask();
   return patterns;
 }
 
@@ -466,6 +468,38 @@ CNodePtr FlashAttentionFusion::CreateSliceCNode(const FuncGraphPtr &func_graph, 
   }
   MS_LOG(INFO) << "create slice node end.";
   return slice_cnode;
+}
+
+CNodePtr FlashAttentionFusion::CreateBroadcastCNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
+                                                    std::vector<int32_t> shape, const std::string &node_name) const {
+  // [B,1,1,S] -> [B,1,S,S]
+  auto prim = std::make_shared<ops::BroadcastTo>();
+  if (prim == nullptr) {
+    MS_LOG(ERROR) << "new broadcast prim failed, prim is nullptr!";
+    return nullptr;
+  }
+  AnfNodePtr shape_node = BuildIntVecParameterNode(func_graph, shape, node->fullname_with_scope() + "_begin");
+  if (shape_node == nullptr) {
+    MS_LOG(WARNING) << "BuildIntVecParameterNode failed.";
+    return nullptr;
+  }
+  auto inputs = {node, shape_node};
+  auto prim_c = prim->GetPrim();
+  if (prim_c == nullptr) {
+    MS_LOG(WARNING) << "prim_c of broadcast is nullptr.";
+    return nullptr;
+  }
+  auto broadcast_cnode = func_graph->NewCNode(prim_c, inputs);
+  if (broadcast_cnode == nullptr) {
+    MS_LOG(ERROR) << "new broadcast cnode failed, cnode is nullptr!";
+    return nullptr;
+  }
+  broadcast_cnode->set_fullname_with_scope(node->fullname_with_scope() + "_broadcast");
+  if (node->abstract() != nullptr) {
+    broadcast_cnode->set_abstract(node->abstract()->Clone());
+  }
+  MS_LOG(INFO) << "create pad node end.";
+  return broadcast_cnode;
 }
 
 const VectorRef FlashAttentionFusion::DefineFlashAttentionPatternForMsSD21() const {
@@ -1310,6 +1344,65 @@ const VectorRef FlashAttentionFusion::DefineFlashAttentionPatternForSDEinsum() c
   auto is_transpose_o = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimTranspose>);
   MS_CHECK_TRUE_RET(is_transpose_o != nullptr, {});
   auto transpose_o = VectorRef({is_transpose_o, reshape_o, is_transpose_o_param});
+  // output reshape to three dims
+  auto reshape_o2_2 = std::make_shared<Var>();
+  MS_CHECK_TRUE_RET(reshape_o2_2 != nullptr, {});
+  auto is_reshape_o2 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimReshape>);
+  MS_CHECK_TRUE_RET(is_reshape_o2 != nullptr, {});
+  auto reshape_o2 = VectorRef({is_reshape_o2, transpose_o, reshape_o2_2});
+  return reshape_o2;
+}
+
+const VectorRef FlashAttentionFusion::DefineFlashAttentionPatternForSDWithAttenMask() const {
+  // Q
+  auto matmul_1_q_input = std::make_shared<Var>();  // input Q
+  MS_CHECK_TRUE_RET(matmul_1_q_input != nullptr, {});
+  // transpose K
+  auto transpose_k_input = std::make_shared<Var>();  // input K
+  MS_CHECK_TRUE_RET(transpose_k_input != nullptr, {});
+  auto is_transpose_param = std::make_shared<CondVar>(IsParamNode);
+  MS_CHECK_TRUE_RET(is_transpose_param != nullptr, {});
+  auto is_transpose = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimTranspose>);
+  MS_CHECK_TRUE_RET(is_transpose != nullptr, {});
+  auto transpose = VectorRef({is_transpose, transpose_k_input, is_transpose_param});
+  // matmul
+  auto is_matmul_1 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMatMulFusion>);
+  MS_CHECK_TRUE_RET(is_matmul_1 != nullptr, {});
+  auto matmul_1 = VectorRef({is_matmul_1, matmul_1_q_input, transpose});
+  // mul
+  auto is_mul_param = std::make_shared<Var>();
+  MS_CHECK_TRUE_RET(is_mul_param != nullptr, {});
+  auto is_mul = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMulFusion>);
+  MS_CHECK_TRUE_RET(is_mul != nullptr, {});
+  auto mul = VectorRef({is_mul, matmul_1, is_mul_param});
+
+  // ===== attention mask =====
+  auto mask_input = std::make_shared<Var>();
+  MS_CHECK_TRUE_RET(mask_input != nullptr, {});
+  // where
+  auto is_where_param = std::make_shared<Var>();
+  MS_CHECK_TRUE_RET(is_where_param != nullptr, {});
+  auto is_where = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimWhere>);
+  MS_CHECK_TRUE_RET(is_where != nullptr, {});
+  auto where = VectorRef({is_where, mask_input, is_where_param, mul});
+  // ===== end attention mask =====
+
+  // softmax
+  auto is_softmax = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimSoftmax>);
+  MS_CHECK_TRUE_RET(is_softmax != nullptr, {});
+  auto softmax = VectorRef({is_softmax, where});
+  // matmul 2
+  auto v = std::make_shared<Var>();  // input V
+  MS_CHECK_TRUE_RET(v != nullptr, {});
+  auto is_matmul_2 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMatMulFusion>);
+  MS_CHECK_TRUE_RET(is_matmul_2 != nullptr, {});
+  auto matmul_2 = VectorRef({is_matmul_2, softmax, v});
+  // output transpose
+  auto is_transpose_o_param = std::make_shared<CondVar>(IsParamNode);
+  MS_CHECK_TRUE_RET(is_transpose_o_param != nullptr, {});
+  auto is_transpose_o = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimTranspose>);
+  MS_CHECK_TRUE_RET(is_transpose_o != nullptr, {});
+  auto transpose_o = VectorRef({is_transpose_o, matmul_2, is_transpose_o_param});
   // output reshape to three dims
   auto reshape_o2_2 = std::make_shared<Var>();
   MS_CHECK_TRUE_RET(reshape_o2_2 != nullptr, {});
@@ -2758,6 +2851,100 @@ CNodePtr FlashAttentionFusion::CreateFlashAttentionNodeForSDEinsum(
   return nullptr;
 }
 
+CNodePtr FlashAttentionFusion::CreateFlashAttentionNodeForSDWithAttenMask(
+  const std::string &pattern_name, const FuncGraphPtr &func_graph, const AnfNodePtr &node, const EquivPtr &equiv,
+  const std::shared_ptr<FlashAttentionParm> &fa_parm) const {
+  auto cnode = node->cast<CNodePtr>();
+  auto reshape_o2 = cnode;
+  MS_CHECK_TRUE_RET(reshape_o2 != nullptr, nullptr);
+  auto output_trans = reshape_o2->input(kNumIndex1)->cast<CNodePtr>();
+  MS_CHECK_TRUE_RET(cnode != nullptr, nullptr);
+  cnode = output_trans->input(kNumIndex1)->cast<CNodePtr>();  // matmul_2
+  MS_CHECK_TRUE_RET(cnode != nullptr, nullptr);
+  auto softmax = cnode->input(kNumIndex1)->cast<CNodePtr>();
+  MS_CHECK_TRUE_RET(softmax != nullptr, nullptr);
+  auto where = softmax->input(kNumIndex1)->cast<CNodePtr>();
+  MS_CHECK_TRUE_RET(where != nullptr, nullptr);
+  auto mul = where->input(kNumIndex3)->cast<CNodePtr>();
+  MS_CHECK_TRUE_RET(mul != nullptr, nullptr);
+  auto matmul_1 = mul->input(kNumIndex1)->cast<CNodePtr>();
+  MS_CHECK_TRUE_RET(matmul_1 != nullptr, nullptr);
+
+  auto q_concat = matmul_1->input(kNumIndex1)->cast<CNodePtr>();
+  MS_CHECK_TRUE_RET(q_concat != nullptr, nullptr);
+  auto q_trans = q_concat->input(kNumIndex2)->cast<CNodePtr>();
+  MS_CHECK_TRUE_RET(q_trans != nullptr, nullptr);
+  auto q_reshape = q_trans->input(kNumIndex1)->cast<CNodePtr>();
+  MS_CHECK_TRUE_RET(q_reshape != nullptr, nullptr);
+
+  auto k_trans_2 = matmul_1->input(kNumIndex2)->cast<CNodePtr>();
+  MS_CHECK_TRUE_RET(k_trans_2 != nullptr, nullptr);
+  auto k_concat = k_trans_2->input(kNumIndex1)->cast<CNodePtr>();
+  MS_CHECK_TRUE_RET(k_concat != nullptr, nullptr);
+  auto k_trans_1 = k_concat->input(kNumIndex2)->cast<CNodePtr>();
+  MS_CHECK_TRUE_RET(k_trans_1 != nullptr, nullptr);
+  auto k_reshape = k_trans_1->input(kNumIndex1)->cast<CNodePtr>();
+  MS_CHECK_TRUE_RET(k_reshape != nullptr, nullptr);
+
+  auto v_concat = cnode->input(kNumIndex2)->cast<CNodePtr>();
+  MS_CHECK_TRUE_RET(v_concat != nullptr, nullptr);
+  auto v_trans = v_concat->input(kNumIndex1)->cast<CNodePtr>();
+  MS_CHECK_TRUE_RET(v_trans != nullptr, nullptr);
+  auto v_reshape = v_trans->input(kNumIndex1)->cast<CNodePtr>();
+  MS_CHECK_TRUE_RET(v_reshape != nullptr, nullptr);
+
+  auto cast = where->input(kNumIndex1)->cast<CNodePtr>();  // mask
+  MS_CHECK_TRUE_RET(cast != nullptr, nullptr);
+
+  auto input_tensor_q_shape = GetTensorShape(matmul_1, kNumIndex1);
+  auto input_tensor_k_shape = GetTensorShape(matmul_1, kNumIndex2);
+  auto input_tensor_v_shape = GetTensorShape(cnode, kNumIndex2);
+  auto mask_input_shape = GetTensorShape(where, kNumIndex1);
+  MS_LOG(INFO) << "q shape: " << input_tensor_q_shape << " , k shape: " << input_tensor_k_shape
+               << " , v shape: " << input_tensor_v_shape;
+  MS_LOG(INFO) << "mask shape: " << mask_input_shape;
+
+  float scale_value = 0;
+  int64_t num_head = 0;
+  int64_t next_tokens = kNumMaxNextTokenSize;
+  int64_t d_value = 0;
+  // auto mul_const_input = mul->input(kNumIndex2);
+  if (input_tensor_q_shape.size() == kNumShapeSize4) {
+    MS_LOG(INFO) << "get flash attention param for static shape.";
+    // for static shape: get scale value
+    scale_value = 1 / (pow(input_tensor_q_shape[kNumIndex3], kNumPowerHalf));
+    num_head = input_tensor_q_shape[kNumIndex1];
+    d_value = input_tensor_q_shape[kNumIndex3];
+  } else {
+    MS_LOG(WARNING) << "need check Q input tensor shape: " << input_tensor_q_shape;
+    return nullptr;
+  }
+  CNodePtr fa_node = nullptr;
+  if (!PFACheckShape(scale_value, input_tensor_q_shape, input_tensor_k_shape, input_tensor_v_shape,
+                     fa_parm->seq_threshold)) {
+    return nullptr;
+  }
+  if (mask_input_shape[kNumIndex2] != input_tensor_q_shape[kNumIndex2]) {
+    cast = CreateBroadcastCNode(func_graph, cast,
+                                {static_cast<int>(input_tensor_q_shape[0]), 1,
+                                 static_cast<int>(input_tensor_q_shape[2]), static_cast<int>(input_tensor_k_shape[3])},
+                                node->fullname_with_scope());
+  }
+  if (d_value == kNumDValue) {
+    MS_LOG(INFO) << "d_value = 40 is not support in FA with attention mask.";
+  } else {
+    fa_node = CreatePromptFlashAttentionCnodeForBNSD(func_graph, node, q_concat, k_concat, v_concat, cast, num_head,
+                                                     next_tokens, scale_value, fa_parm, num_head);
+  }
+  if (fa_node == nullptr) {
+    return nullptr;
+  }
+  auto manager = Manage(func_graph);
+  (void)manager->Replace(cnode, fa_node);
+  MS_LOG(INFO) << "create prompt flash attention success for stable diffusion.";
+  return nullptr;
+}
+
 std::shared_ptr<FlashAttentionParm> FlashAttentionFusion::ParseFAParam() const {
   FlashAttentionParm fa_param;
   //  op_attrs=FlashAttention:input_layout:BSH;
@@ -2878,6 +3065,10 @@ AnfNodePtr FlashAttentionFusion::Process(const std::string &patten_name, const F
   } else if (patten_name == kNameFlashAttentionPatternForSDEinsum) {
     MS_LOG(INFO) << "start create flash attention node for mindspore stable diffusion with Einsum.";
     flash_attention_node = CreateFlashAttentionNodeForSDEinsum(patten_name, func_graph, node, equiv, fa_param_ptr);
+  } else if (patten_name == kNameFlashAttentionPatternForSDWithAttenMask) {
+    MS_LOG(INFO) << "start create flash attention node for stable diffusion with attention mask.";
+    flash_attention_node =
+      CreateFlashAttentionNodeForSDWithAttenMask(patten_name, func_graph, node, equiv, fa_param_ptr);
   } else {
     MS_LOG(ERROR) << " not pattern.";
   }
