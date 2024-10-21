@@ -732,6 +732,9 @@ def tensor_tanh(input):
 # 147 isinf
 
 # 148 not_equal
+def tensor_not_equal(input, other):
+    return F.ne(input, other)
+
 
 # 149 triu
 
