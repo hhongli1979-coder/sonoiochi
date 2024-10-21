@@ -66,6 +66,17 @@ void LitePassManager::AddPass(const PassPtr &pass) {
   }
 }
 
+void AddPass(const PassPtr &pass, const std::set<std::string>& pass_blacklists) {
+  if (pass == nullptr) {
+    return;
+  }
+  if (pass_blacklists.find(pass->name()) != pass_blacklists.end()) {
+    MS_LOG(INFO) << "disable pass: " << pass_name;
+    return;
+  }
+  passes_.push_back(pass);
+}
+
 bool LitePassManager::RunPass(const FuncGraphPtr &func_graph, size_t pass_id, const PassPtr &pass) const {
   bool changed = false;
 #if defined(_WIN32) || defined(_WIN64)
