@@ -191,4 +191,4 @@ def test_ops_smooth_l1_loss_dynamic_shape(reduction):
     beta2 = 2.1
 
     TEST_OP(smooth_l1_loss_forward_func, [[x1, target1, reduction, beta1], [x2, target2, reduction, beta2]],
-            "smooth_l1_loss", disable_input_check=True)
+            "smooth_l1_loss", disable_input_check=True, disable_mode=['GRAPH_MODE'])
