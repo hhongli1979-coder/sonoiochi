@@ -21,6 +21,8 @@
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
 #include "include/backend/debug/profiler/profiling.h"
 #include "utils/file_utils.h"
+#include "plugin/device/ascend/hal/common/ascend_utils.h"
+#include "plugin/device/ascend/hal/hardware/ascend_collective_comm/dvm_collective_comm_lib.h"
 
 namespace mindspore {
 namespace kernel {
@@ -70,6 +72,13 @@ void DvmKernelMod::Initialize(const std::vector<TypeId> &inputs_type, const std:
   inputs_shape_.resize(inputs_type.size());
   outputs_shape_.resize(outputs_type.size());
   inputs_shape_ref_.resize(inputs_type.size());
+}
+
+void DvmKernelMod::InitCommInfo(const std::string &group_name) {
+  auto comm_ptr = device::ascend::DvmCollectiveCommLib::GetInstance().GetCommunicator(group_name);
+  MS_EXCEPTION_IF_NULL(comm_ptr);
+  kernel_.InitComm(comm_ptr);
+  MS_LOG(WARNING) << "DVM init communication info success!";
 }
 
 void DvmKernelMod::CodeGen(const std::vector<ShapeVector> &inputs_shape,
