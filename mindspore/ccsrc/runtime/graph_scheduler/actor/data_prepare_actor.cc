@@ -1099,6 +1099,11 @@ void DataPrepareActor::PrepareDataForSequenceAndScalarValue(const ValueNodePtr &
     SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(real_strategy_, *context, *device_context, node->fullname_with_scope(),
                                                 device_tensor->GetSize());
   }
+  MS_LOG(ERROR) << "===prepare scalar value, debug_string: " << node->DebugString() << ", node name: "
+                << node->fullname_with_scope() << ", graph: " << graph_str << ", device address size: "
+                << device_tensor->GetSize() << ", device address addr: " << device_tensor->GetPtr()
+                << ", node.get: " << node.get() << ", self: " << device_tensor;
+
   if (common::IsNeedProfileMemory()) {
     auto output_address = reinterpret_cast<uintptr_t>(device_tensor.get());
     MS_LOG(WARNING) << "Need Profile Memory, alloc type: PrepareDataForValueNode, device address class ptr: "

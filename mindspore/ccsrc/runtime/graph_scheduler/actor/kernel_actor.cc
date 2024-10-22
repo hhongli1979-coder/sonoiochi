@@ -722,7 +722,7 @@ void KernelActor::CopyInputDeviceTensor(DeviceTensor *device_tensor, size_t inpu
     input_kernel_tensors_[input_index]->set_size(device_tensor->GetSize());
   }
 
-  device::DynamicMemAllocatorDebugInfo::SetDebugInfo(GetAID().Name(), device::AllocatorType::kKernelOutput,
+  device::DynamicMemAllocatorDebugInfo::SetDebugInfo("KernelActor-"+GetAID().Name(), device::AllocatorType::kKernelOutput,
                                                      input_index);
   if (new_device_tensor->GetPtr() == nullptr) {
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, GetAID().Name(), device::tracker::MemType::kOther,
