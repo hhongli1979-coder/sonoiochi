@@ -39,7 +39,7 @@ using tensor::TensorPy;
 //
 const int64_t kIndexMax = std::numeric_limits<int64_t>::max();
 
-enum class TensorIndexType { None = 0, Ellipsis, Integer, Boolean, Slice, Tensor, List, Tuple, Array, Float };
+enum class TensorIndexType { None = 0, Ellipsis, Integer, Boolean, Slice, Tensor, List, Tuple, Array, Float, Invalid };
 enum class ValueTransferType {
   kUnknown,
   kTensorScatterUpdate,
@@ -286,6 +286,8 @@ class TensorIndex final {
     } else if (IsStubTensor(py_object)) {
       this->tensor_ = ConvertStubTensor(py_object);
       this->type_ = TensorIndexType::Tensor;
+    } else {
+      this->type_ = TensorIndexType::Invalid;
     }
   }
 
@@ -379,7 +381,7 @@ class TensorIndex final {
   py::array array_;
   py::list list_;
   py::tuple tuple_;
-  TensorIndexType type_;
+  TensorIndexType type_ = TensorIndexType::Invalid;
 
   // ***********************************************utils*******************************************
   static void CheckGetItemIndex(const TensorIndexType &index_data_type);
