@@ -70,3 +70,7 @@ def tensor_ceil(input):
 
 def tensor_cos(input):
     return cos(input)
+
+
+def tensor_log(input):
+    return F.log(input)
