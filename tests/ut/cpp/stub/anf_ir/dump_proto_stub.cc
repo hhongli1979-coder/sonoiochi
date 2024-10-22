@@ -15,12 +15,12 @@
  */
 #include "include/common/debug/dump_proto.h"
 #include "proto/mind_ir.pb.h"
-
-namespace mindspore {
-
-void DumpIRProto(const FuncGraphPtr &func_graph, const std::string &suffix) { return; }
-
-std::string GetFuncGraphProtoString(const FuncGraphPtr &func_graph) { return ""; }
-
-std::string GetOnnxProtoString(const FuncGraphPtr &func_graph) { return ""; }
-}  // namespace mindspore
+//
+//namespace mindspore {
+//
+//void DumpIRProto(const FuncGraphPtr &func_graph, const std::string &suffix) { return; }
+//
+//std::string GetFuncGraphProtoString(const FuncGraphPtr &func_graph) { return ""; }
+//
+//std::string GetOnnxProtoString(const FuncGraphPtr &func_graph) { return ""; }
+//}  // namespace mindspore
