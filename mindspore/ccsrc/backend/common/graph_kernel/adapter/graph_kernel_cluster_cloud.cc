@@ -23,6 +23,7 @@
 #include "mindspore/ops/op_def/comparison_ops.h"
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
+#include "mindspore/ops/op_def/other_ops.h"  // collective communication operations
 #include "include/common/utils/anfalgo.h"
 #include "utils/anf_utils.h"
 #include "utils/ms_context.h"
@@ -31,6 +32,7 @@
 #include "backend/common/graph_kernel/core/graph_kernel_utils.h"
 #include "backend/common/graph_kernel/core/value_depend_op_utils.h"
 #include "backend/common/graph_kernel/graph_kernel_helper.h"
+#include "backend/common/graph_kernel/adapter/graph_kernel_comm_info_manager.h"
 
 namespace mindspore::graphkernel {
 namespace {
@@ -267,10 +269,53 @@ class DvmSupportChecker {
     }
     return dvm_float_types.find(node_output_type) != dvm_float_types.end();
   }
+
   std::unordered_map<std::string, std::vector<std::function<bool(const AnfNodePtr &)>>> check_func_;
 };
 
 bool DvmSupported(const AnfNodePtr &node) { return DvmSupportChecker::Instance().Check(node); }
+
+  // int op
+  static std::vector<PrimitivePtr> int_ops{
+    prim::kPrimAdd, prim::kPrimSub, prim::kPrimMul,    prim::kPrimMaximum, prim::kPrimMinimum,
+    prim::kPrimNeg, prim::kPrimAbs, prim::kPrimSelect, prim::kPrimAssign,  prim::kPrimBroadcastTo};
+  if (std::any_of(int_ops.begin(), int_ops.end(),
+                  [&node](const PrimitivePtr &prim) { return IsPrimitiveCNode(node, prim); })) {
+    return (dvm_float_types.find(node_output_type) != dvm_float_types.end() || node_output_type == kNumberTypeInt32);
+  }
+  // slice op
+  static std::vector<PrimitivePtr> slice_ops{prim::kPrimSlice, prim::kPrimStridedSlice};
+  if (std::any_of(slice_ops.begin(), slice_ops.end(),
+                  [&node](const PrimitivePtr &prim) { return IsPrimitiveCNode(node, prim); })) {
+    return DvmSliceSupported(node, node_output_type);
+  }
+  // matmul op
+  static std::vector<PrimitivePtr> matmul_ops{prim::kPrimMatMul, prim::kPrimBatchMatMul};
+  if (std::any_of(matmul_ops.begin(), matmul_ops.end(),
+                  [&node](const PrimitivePtr &prim) { return IsPrimitiveCNode(node, prim); })) {
+    return DvmMatMulSupported(node, node_output_type);
+  }
+  if (IsPrimitiveCNode(node, prim::kPrimTranspose)) {
+    // for bf16, extra cast will be inserted, to do: move ConvertBFloat16 after garph kernel split
+    return node_output_type == kNumberTypeFloat16 || node_output_type == kNumberTypeFloat32;
+  }
+  // collective communication op
+  static std::vector<PrimitivePtr> comm_ops{prim::kPrimAllReduce, prim::kPrimReduceScatter, prim::kPrimAllGather};
+  if (std::any_of(comm_ops.begin(), comm_ops.end(),
+                  [&node](const PrimitivePtr &prim) { return IsPrimitiveCNode(node, prim); })) {
+    const std::string &device_target = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+    auto comm_info = GraphKernelCommInfoManager::Instance().GetCommInfo(device_target);
+    if (comm_info == nullptr) {
+      return false;
+    }
+    if (comm_info->IsTargetCommOp(node)) {
+      return true;
+    }
+    return false;
+  }
+  // other op
+  return dvm_float_types.find(node_output_type) != dvm_float_types.end();
+}
 
 const std::vector<OpWithLevel> clusterable_ops_with_level = {
   // all target

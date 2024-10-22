@@ -19,6 +19,7 @@
 
 #include <cstdint>
 #include <vector>
+#include <memory>
 
 namespace dvm {
 enum DType {
@@ -82,6 +83,7 @@ enum KernelType {
 class NDObject;
 class VKernel;
 class MsProfHelper;
+class Communicator;
 
 struct ShapeRef {
   ShapeRef() {}
@@ -102,6 +104,15 @@ struct RelocTable {
   size_t outputs_size;
 };
 
+struct RelocEntry {
+  RelocEntry() {}
+  RelocEntry(NDObject *p, void *a) : io(p), addr(a) {}
+  NDObject *io;
+  void *addr;
+};
+
+typedef void *(*WsAllocFunc)(uint64_t size, void *user_data);
+
 class Kernel {
  public:
   Kernel();
@@ -110,6 +121,11 @@ class Kernel {
   void Reset(KernelType type);
   void Reserve(size_t size);
   int ParallelNext();
+
+  /**
+   * @brief Necessary Initialization for communication
+   */
+  void InitComm(const std::shared_ptr<Communicator> comm);
 
   NDObject *Load(void *addr, ShapeRef *shape, DType type);
   NDObject *SliceLoad(void *addr, ShapeRef *shape, ShapeRef *start, ShapeRef *size, DType type);
@@ -137,7 +153,10 @@ class Kernel {
 
   NDObject *ElemAny(NDObject *input);
 
-  NDObject *MatMul(NDObject *lhs, NDObject *rhs, bool trans_a, bool trans_b);
+  NDObject *MatMul(NDObject *lhs, NDObject *rhs, bool trans_a, bool trans_b, NDObject *bias = nullptr);
+
+  // collective communication
+  NDObject *AllReduce(NDObject *input);
 
   void StageSwitch(KernelType type);
   NDObject *StageLoad(NDObject *stage_store);
@@ -147,9 +166,14 @@ class Kernel {
   uint64_t CodeGen();
   int Launch(void *workspace, void *stream);
   int Launch(const RelocTable &reloc_table, void **inputs, void **outputs, void *workspace, void *stream);
-  int Launch(NDObject **op, int size, void *stream);
   int MsProfLaunch(const char *op_name, const char *op_fullname, const RelocTable &reloc_table, void **inputs,
                    void **outputs, void *workspace, void *stream);
+
+  void EagerReset(WsAllocFunc ws_alloc, void *user_data);
+  void EagerCodeGen(const RelocEntry *reloc_table, size_t reloc_size);
+  int EagerLaunch(void *stream);
+  int EagerMsProfLaunch(void *stream);
+  void EagerClear();
 
   ShapeRef *GetShape(NDObject *op) const;
   DType GetDType(NDObject *op) const;

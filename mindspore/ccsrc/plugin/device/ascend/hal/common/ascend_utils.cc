@@ -215,6 +215,21 @@ bool EnableLccl() {
   }
 }
 
+// There are 2 requirements for enabling collective communication in DVM
+// 1. Jit level is set to O1
+// 2. Environment Variable MS_ENABLE_DVM_COMM is set to "on"
+bool EnableDvmComm() {
+  auto ascend_soc_version = MsContext::GetInstance()->ascend_soc_version();
+  if (ascend_soc_version != "ascend910b") {
+    return false;
+  }
+  const auto &jit_level = MsContext::GetInstance()->GetJitLevel();
+  if (jit_level == "O1" && common::GetEnv("MS_ENABLE_DVM_COMM") == "on") {
+    return true;
+  }
+  return false;
+}
+
 void InitializeAcl() {
   std::lock_guard<std::mutex> lock(g_acl_init_mutex);
   if (g_acl_initialized) {

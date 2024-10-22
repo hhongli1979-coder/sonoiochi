@@ -88,6 +88,8 @@ using CallbackThreadPtr = std::shared_ptr<CallbackThread>;
 
 bool EnableLccl();
 
+bool EnableDvmComm();
+
 void InitializeAcl();
 
 BACKEND_EXPORT std::string GetFormatMode();
