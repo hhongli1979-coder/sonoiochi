@@ -22,13 +22,8 @@ namespace mindspore {
 namespace kernel {
 namespace pyboost {
 namespace {
-bool IsFloatDataType(const BaseTensorPtr &x) {
-  auto x_type = x->data_type();
-  return (x_type == kNumberTypeFloat16 || x_type == kNumberTypeFloat32 || x_type == kNumberTypeBFloat16);
-}
-
-bool IsDvmSupportType(const TypeId dtype) {
-  switch (dtype) {
+bool IsSupportType(const TypeId &type) {
+  switch (type) {
     case kNumberTypeBool:
     case kNumberTypeFloat16:
     case kNumberTypeFloat32:
@@ -39,6 +34,8 @@ bool IsDvmSupportType(const TypeId dtype) {
       return false;
   }
 }
+
+bool InputCheck(const BaseTensorPtr &x) { return x->is_contiguous() && IsSupportType(x->data_type()); }
 
 DvmKernelAscend *GetKernel(const DeviceContext *device_context, size_t stream_id) {
   auto k = static_cast<DvmKernelAscend *>(DvmKernelManager::Instance().Get());
@@ -55,7 +52,7 @@ DvmKernelAscend *GetKernel(const DeviceContext *device_context, size_t stream_id
 
 tensor::BaseTensorPtr CastAscendDvm::Call(const BaseTensorPtr &input_tensor, const Int64ImmPtr &dtype) {
   auto dst_type = static_cast<TypeId>(GetValue<int64_t>(dtype));
-  if (!IsDvmSupportType(input_tensor->data_type()) || !IsDvmSupportType(dst_type)) {
+  if (!InputCheck(input_tensor) || !IsSupportType(dst_type)) {
     return CastAscend::Call(input_tensor, dtype);
   }
   MS_LOG(DEBUG) << op_name() << " call start";
@@ -75,7 +72,7 @@ tensor::BaseTensorPtr CastAscendDvm::Call(const BaseTensorPtr &input_tensor, con
 MS_REG_PYBOOST_DVM_OP(Ascend, Cast);
 
 tensor::BaseTensorPtr AbsAscendDvm::Call(const BaseTensorPtr &input_tensor) {
-  if (!IsFloatDataType(input_tensor)) {
+  if (!InputCheck(input_tensor)) {
     return AbsAscend::Call(input_tensor);
   }
   MS_LOG(DEBUG) << op_name() << " call start";
@@ -95,7 +92,7 @@ tensor::BaseTensorPtr AbsAscendDvm::Call(const BaseTensorPtr &input_tensor) {
 MS_REG_PYBOOST_DVM_OP(Ascend, Abs);
 
 tensor::BaseTensorPtr NegAscendDvm::Call(const BaseTensorPtr &input_tensor) {
-  if (!IsFloatDataType(input_tensor)) {
+  if (!InputCheck(input_tensor)) {
     return NegAscend::Call(input_tensor);
   }
   MS_LOG(DEBUG) << op_name() << " call start";
@@ -115,7 +112,7 @@ tensor::BaseTensorPtr NegAscendDvm::Call(const BaseTensorPtr &input_tensor) {
 MS_REG_PYBOOST_DVM_OP(Ascend, Neg);
 
 tensor::BaseTensorPtr ExpAscendDvm::Call(const BaseTensorPtr &input_tensor) {
-  if (!IsFloatDataType(input_tensor)) {
+  if (!InputCheck(input_tensor)) {
     return ExpAscend::Call(input_tensor);
   }
   MS_LOG(DEBUG) << op_name() << " call start";
@@ -135,7 +132,7 @@ tensor::BaseTensorPtr ExpAscendDvm::Call(const BaseTensorPtr &input_tensor) {
 MS_REG_PYBOOST_DVM_OP(Ascend, Exp);
 
 tensor::BaseTensorPtr SqrtAscendDvm::Call(const BaseTensorPtr &x_tensor) {
-  if (!IsFloatDataType(x_tensor)) {
+  if (!InputCheck(x_tensor)) {
     return SqrtAscend::Call(x_tensor);
   }
   MS_LOG(DEBUG) << op_name() << " call start";
@@ -155,7 +152,7 @@ tensor::BaseTensorPtr SqrtAscendDvm::Call(const BaseTensorPtr &x_tensor) {
 MS_REG_PYBOOST_DVM_OP(Ascend, Sqrt);
 
 tensor::BaseTensorPtr AddAscendDvm::Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) {
-  if (!IsFloatDataType(input_tensor)) {
+  if (!InputCheck(input_tensor) || !InputCheck(other_tensor)) {
     return AddAscend::Call(input_tensor, other_tensor);
   }
   MS_LOG(DEBUG) << op_name() << " call start";
@@ -175,7 +172,7 @@ tensor::BaseTensorPtr AddAscendDvm::Call(const BaseTensorPtr &input_tensor, cons
 MS_REG_PYBOOST_DVM_OP(Ascend, Add);
 
 tensor::BaseTensorPtr MulAscendDvm::Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) {
-  if (!IsFloatDataType(input_tensor)) {
+  if (!InputCheck(input_tensor) || !InputCheck(other_tensor)) {
     return MulAscend::Call(input_tensor, other_tensor);
   }
   MS_LOG(DEBUG) << op_name() << " call start";
@@ -195,7 +192,7 @@ tensor::BaseTensorPtr MulAscendDvm::Call(const BaseTensorPtr &input_tensor, cons
 MS_REG_PYBOOST_DVM_OP(Ascend, Mul);
 
 tensor::BaseTensorPtr SubAscendDvm::Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) {
-  if (!IsFloatDataType(input_tensor)) {
+  if (!InputCheck(input_tensor) || !InputCheck(other_tensor)) {
     return SubAscend::Call(input_tensor, other_tensor);
   }
   MS_LOG(DEBUG) << op_name() << " call start";
@@ -215,7 +212,7 @@ tensor::BaseTensorPtr SubAscendDvm::Call(const BaseTensorPtr &input_tensor, cons
 MS_REG_PYBOOST_DVM_OP(Ascend, Sub);
 
 tensor::BaseTensorPtr DivAscendDvm::Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) {
-  if (!IsFloatDataType(input_tensor)) {
+  if (!InputCheck(input_tensor) || !InputCheck(other_tensor)) {
     return DivAscend::Call(input_tensor, other_tensor);
   }
   MS_LOG(DEBUG) << op_name() << " call start";
@@ -236,7 +233,7 @@ MS_REG_PYBOOST_DVM_OP(Ascend, Div);
 
 tensor::BaseTensorPtr SigmoidAscendDvm::Call(const BaseTensorPtr &input_tensor) {
   // MS_LOG(DEBUG) << TypeIdToString(input_tensor->data_type());
-  if (!IsFloatDataType(input_tensor)) {
+  if (!InputCheck(input_tensor)) {
     return SigmoidAscend::Call(input_tensor);
   }
   MS_LOG(DEBUG) << op_name() << " call start";
@@ -259,7 +256,7 @@ tensor::BaseTensorPtr SigmoidAscendDvm::Call(const BaseTensorPtr &input_tensor) 
 MS_REG_PYBOOST_DVM_OP(Ascend, Sigmoid);
 
 tensor::BaseTensorPtr SigmoidGradAscendDvm::Call(const BaseTensorPtr &y_tensor, const BaseTensorPtr &dy_tensor) {
-  if (!IsFloatDataType(y_tensor)) {
+  if (!InputCheck(y_tensor) || !InputCheck(dy_tensor)) {
     return SigmoidGradAscend::Call(y_tensor, dy_tensor);
   }
   MS_LOG(DEBUG) << op_name() << " call start";
@@ -282,7 +279,7 @@ tensor::BaseTensorPtr SigmoidGradAscendDvm::Call(const BaseTensorPtr &y_tensor, 
 MS_REG_PYBOOST_DVM_OP(Ascend, SigmoidGrad);
 
 tensor::BaseTensorPtr SiLUAscendDvm::Call(const BaseTensorPtr &input_tensor) {
-  if (!IsFloatDataType(input_tensor)) {
+  if (!InputCheck(input_tensor)) {
     return SiLUAscend::Call(input_tensor);
   }
   MS_LOG(DEBUG) << op_name() << " call start";
@@ -306,7 +303,7 @@ tensor::BaseTensorPtr SiLUAscendDvm::Call(const BaseTensorPtr &input_tensor) {
 MS_REG_PYBOOST_DVM_OP(Ascend, SiLU);
 
 tensor::BaseTensorPtr SiLUGradAscendDvm::Call(const BaseTensorPtr &dout_tensor, const BaseTensorPtr &x_tensor) {
-  if (!IsFloatDataType(x_tensor)) {
+  if (!InputCheck(x_tensor) || !InputCheck(dout_tensor)) {
     return SiLUGradAscend::Call(dout_tensor, x_tensor);
   }
   MS_LOG(DEBUG) << op_name() << " call start";
@@ -334,9 +331,10 @@ tensor::BaseTensorPtr SiLUGradAscendDvm::Call(const BaseTensorPtr &dout_tensor, 
 }
 MS_REG_PYBOOST_DVM_OP(Ascend, SiLUGrad);
 
-tensor::BaseTensorPtr SumExtAscendDvm::Call(const BaseTensorPtr &input_tensor, const std::optional<ValueTuplePtr> &dim, const BoolImmPtr &keepdim, const std::optional<Int64ImmPtr> &dtype) {
+tensor::BaseTensorPtr SumExtAscendDvm::Call(const BaseTensorPtr &input_tensor, const std::optional<ValueTuplePtr> &dim,
+                                            const BoolImmPtr &keepdim, const std::optional<Int64ImmPtr> &dtype) {
   auto dst_type = dtype.has_value() ? static_cast<TypeId>(GetValue<int64_t>(dtype.value())) : kMetaTypeNone;
-  if (!IsFloatDataType(input_tensor) || (dst_type != kMetaTypeNone && !IsDvmSupportType(dst_type))) {
+  if (!InputCheck(input_tensor) || (dst_type != kMetaTypeNone && !IsSupportType(dst_type))) {
     return SumExtAscend::Call(input_tensor, dim, keepdim, dtype);
   }
   MS_LOG(DEBUG) << op_name() << " call start";
