@@ -117,8 +117,20 @@ class FrameStates {
 
 class Graph {
  public:
+  struct BreakInfo {
+    Instr *break_point_;
+    ValueNode *break_point_node_;
+    std::vector<int> alive_locals_;
+    std::vector<ValueNode *> alive_nodes_;
+    int bci_;
+    StopTraceReason reason_;
+  };
+
   Graph(PyCodeObject *co, PyObject *globals, const GraphJitConfig &conf);
   virtual ~Graph() {}
+
+  const BreakInfo &break_info() const { return break_info_; }
+  void set_break_info(const BreakInfo &info) { break_info_ = info; }
 
   ValueNode *GetGeneratorResult() const { return generator_result_; }
   void SetGeneratorResult(ValueNode *generator_result) { generator_result_ = generator_result; }
@@ -128,9 +140,12 @@ class Graph {
   PyCodeObject *GetCodeObj() const { return reinterpret_cast<PyCodeObject *>(co_.ptr()); }
   const py::object &GetGlobals() const { return f_globals_; }
 
-  void StopTraceAt(int bci, StopTraceReason reason) { stop_trace_info_ = {bci, reason}; }
-  int GetStopTraceBci() const { return stop_trace_info_.bci; }
-  StopTraceReason GetStopTraceReason() const { return stop_trace_info_.reason; }
+  void StopTraceAt(int bci, StopTraceReason reason) {
+    break_info_.bci_ = bci;
+    break_info_.reason_ = reason;
+  }
+  int GetStopTraceBci() const { return break_info_.bci_; }
+  StopTraceReason GetStopTraceReason() const { return break_info_.reason_; }
   const char *GetModuleName() const { return module_name_; }
 
   auto &GetCFG() { return cfg_; }
@@ -200,17 +215,14 @@ class Graph {
   void set_func_graph_builder(const std::shared_ptr<FuncGraphBuilder> &ptr) { func_graph_builder_ = ptr; }
   const auto &func_graph_builder() const { return func_graph_builder_; }
 
-  std::shared_ptr<MindGraphBuilder> GetGraphBuilder() const { return graph_builder_; }
-  void SetGraphBuilder(const std::shared_ptr<MindGraphBuilder> &graph_builder) { graph_builder_ = graph_builder; }
+  std::shared_ptr<MindGraphBuilder> graph_builder() const { return graph_builder_; }
+  void set_graph_builder(const std::shared_ptr<MindGraphBuilder> &graph_builder) { graph_builder_ = graph_builder; }
 
-  const std::vector<AbstractWrapperPtr> &GetFuncGraphArgs() const { return func_graph_args_; }
-  void SetFuncGraphArgs(const std::vector<AbstractWrapperPtr> &args) { func_graph_args_ = args; }
+  const std::vector<AbstractWrapperPtr> &func_graph_args() const { return func_graph_args_; }
+  void set_func_graph_args(const std::vector<AbstractWrapperPtr> &args) { func_graph_args_ = args; }
 
-  const std::vector<ValueNode *> &GetAliveNodes() const { return alive_nodes_; }
-  void SetAliveNodes(const std::vector<ValueNode *> &alive_nodes) { alive_nodes_ = alive_nodes; }
-
-  const std::vector<int> &GetAliveLocalsIds() const { return alive_locals_; }
-  void SetAliveLocalsIds(const std::vector<int> &alive_locals_ids) { alive_locals_ = alive_locals_ids; }
+  const std::vector<ValueNode *> &GetAliveNodes() const { return break_info_.alive_nodes_; }
+  const std::vector<int> &GetAliveLocals() const { return break_info_.alive_locals_; }
 
  private:
   void DumpBreakInfo(std::ostream *out) const;
@@ -237,10 +249,7 @@ class Graph {
 
   const char *module_name_;
 
-  struct StopTraceInfo {
-    int bci;  // trace stopped bci
-    StopTraceReason reason;
-  } stop_trace_info_;
+  BreakInfo break_info_;
 
   Allocator alloc_;
 
@@ -260,8 +269,6 @@ class Graph {
   std::shared_ptr<FuncGraphBuilder> func_graph_builder_;
   std::shared_ptr<MindGraphBuilder> graph_builder_;
   std::vector<AbstractWrapperPtr> func_graph_args_;
-  std::vector<ValueNode *> alive_nodes_;
-  std::vector<int> alive_locals_;
 };
 }  // namespace pijit
 }  // namespace mindspore

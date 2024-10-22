@@ -35,10 +35,9 @@ Graph::Graph(PyCodeObject *co, PyObject *globals, const GraphJitConfig &conf)
       prune_branch_count_(0),
       func_graph_builder_(nullptr),
       graph_builder_(),
-      func_graph_args_(),
-      alive_nodes_(),
-      alive_locals_() {
-  stop_trace_info_ = {-1, StopTraceReason::kNonStopTrace};
+      func_graph_args_() {
+  break_info_.bci_ = -1;
+  break_info_.reason_ = StopTraceReason::kNonStopTrace;
   if (!co) {
     frame_states_[0] = std::make_unique<FrameStates>();  // emplace empty frame
     module_name_ = "";

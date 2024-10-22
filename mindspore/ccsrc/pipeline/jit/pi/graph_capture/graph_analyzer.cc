@@ -1149,7 +1149,7 @@ void MindGraphAnalyzer::CollectCapturedAndInterpret() {
   GetCaptureInfo().interpret_.operations = graph_->prepare().operations_;
 
   if (!graphs_list_.empty()) {
-    alive_locals_ = graphs_list_.front()->GetAliveLocalsIds();
+    alive_locals_ = graphs_list_.front()->GetAliveLocals();
     for (Graph *graph : graphs_list_) {
       const std::vector<ValueNode *> &alive_nodes = graph->GetAliveNodes();
       std::copy(alive_nodes.begin(), alive_nodes.end(), std::back_inserter(GetCaptureInfo().interpret_.outputs));
@@ -1206,13 +1206,13 @@ static CallNode *FindBreakAtCall(Graph *graph) {
 }
 
 static bool TryAddSubGraphOutput(CallNode *call_node, Graph *parent_graph, Graph *sub_graph) {
-  const FuncGraphBuilderPtr &sub_fg_builder = sub_graph->GetGraphBuilder()->FGBuilder();
+  const FuncGraphBuilderPtr &sub_fg_builder = sub_graph->graph_builder()->FGBuilder();
   if (sub_fg_builder->graph() == nullptr) {
     MS_LOG(INFO) << "Failed to build sub-graph: " << sub_graph->ToString();
     return false;
   }
-  auto fg_builder = parent_graph->GetGraphBuilder()->FGBuilder();
-  const AbstractWrapperPtr res = fg_builder->AddNode(sub_fg_builder->graph(), sub_graph->GetFuncGraphArgs());
+  auto fg_builder = parent_graph->graph_builder()->FGBuilder();
+  const AbstractWrapperPtr res = fg_builder->AddNode(sub_fg_builder->graph(), sub_graph->func_graph_args());
 
   if (res == nullptr) {
     MS_LOG(INFO) << "Failed to add sub-graph node to parent-graph";
@@ -1274,10 +1274,20 @@ std::vector<ValueNode *> MindGraphAnalyzer::AnalyzeRecursive(Graph *graph, bool 
     return graph_outputs;
   }
   // 2.update BreakInfo
-  std::vector<int> alive_locals_ids;
-  const std::vector<ValueNode *> &alive_nodes = graph->CollectAliveNode(graph->GetStopTraceBci(), &alive_locals_ids);
-  graph->SetAliveNodes(alive_nodes);
-  graph->SetAliveLocalsIds(alive_locals_ids);
+  Graph::BreakInfo info;
+  int bci = graph->GetStopTraceBci();
+  info.bci_ = bci;
+  info.reason_ = graph->GetStopTraceReason();
+  info.alive_nodes_ = graph->CollectAliveNode(graph->GetStopTraceBci(), &info.alive_locals_);
+  if (info.bci_ != -1) {
+    MS_EXCEPTION_IF_CHECK_FAIL(bci >= 0 && bci < SizeToInt(graph->GetCFG()->instr_pool().size()),
+                               "bci error: " + std::to_string(bci));
+    info.break_point_ = graph->GetCFG()->instr_pool()[bci].get();
+    auto &nodes = graph->GetTracedNodes();
+    auto it = std::find_if(nodes.begin(), nodes.end(), [bci](auto *node) { return node->bci() == bci; });
+    info.break_point_node_ = it == nodes.end() ? nullptr : *it;
+  }
+  graph->set_break_info(info);
 
   // 3.if break in sub-graph, then analyze sub-graph recursively
   if (graph->GetStopTraceBci() != -1 && graph->GetStopTraceBci() == origin_break_bci) {
@@ -1308,7 +1318,7 @@ std::vector<ValueNode *> MindGraphAnalyzer::AnalyzeRecursive(Graph *graph, bool 
 bool MindGraphAnalyzer::AnalyzeSubGraphAliveLocals(Graph *sub_graph, const std::vector<ValueNode *> &alive_nodes,
                                                    std::vector<ValueNode *> *sub_graph_outputs) {
   bool finish = true;
-  auto mind_graph_builder = sub_graph->GetGraphBuilder();
+  auto mind_graph_builder = sub_graph->graph_builder();
   MS_EXCEPTION_IF_NULL(mind_graph_builder);
   auto func_graph_builder = mind_graph_builder->FGBuilder();
   MS_EXCEPTION_IF_NULL(func_graph_builder);

@@ -2716,10 +2716,10 @@ StopTraceReason MindGraphBuilder::BuildSubGraph(CallNode *call_node, int depth, 
     graph_->GuardInlinedFunc(call_node);
   }
   if (!trace_success) {
-    sg->GetGraph()->SetGraphBuilder(sg);
-    sg->GetGraph()->SetFuncGraphArgs(HandleInputArgs(args));
+    sg->GetGraph()->set_graph_builder(sg);
+    sg->GetGraph()->set_func_graph_args(HandleInputArgs(args));
     if (root_ == this) {
-      graph_->SetGraphBuilder(shared_from_this());
+      graph_->set_graph_builder(shared_from_this());
     }
   }
   return reason;
