@@ -4,10 +4,6 @@ if(NOT CMAKE_SYSTEM_NAME MATCHES "Darwin")
     set(libevent_LDFLAGS "-Wl,-z,now")
 endif()
 
-if("${ENABLE_HIDDEN}" STREQUAL "OFF" AND NOT MSVC)
-    string(REPLACE " -fvisibility=hidden" " -fvisibility=default" libevent_CFLAGS "${libevent_CFLAGS}")
-endif()
-
 if(NOT MINDSPORE_PROJECT_DIR)
 set(MINDSPORE_PROJECT_DIR ${CMAKE_SOURCE_DIR})
 endif()

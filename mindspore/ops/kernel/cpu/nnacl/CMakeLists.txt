@@ -247,7 +247,7 @@ if("${CMAKE_BUILD_TYPE}" STREQUAL "Debug")
     target_compile_definitions(nnacl_mid PRIVATE ENABLE_DEBUG)
 endif()
 
-if(ENABLE_CPU OR ENABLE_TESTCASES)
+if(ENABLE_CPU)
     if(${CMAKE_HOST_SYSTEM_PROCESSOR} MATCHES "aarch64")
         target_compile_definitions(nnacl_mid PRIVATE ENABLE_ARM ENABLE_ARM64 ENABLE_NEON)
         target_compile_options(nnacl_mid PRIVATE -ffast-math -flax-vector-conversions)

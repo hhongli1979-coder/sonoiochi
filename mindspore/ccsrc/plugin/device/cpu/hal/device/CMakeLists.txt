@@ -3,7 +3,7 @@ if("${ENABLE_HIDDEN}" STREQUAL "OFF" AND NOT MSVC)
     string(REPLACE " -fvisibility=hidden" " -fvisibility=default" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
 endif()
 
-if(ENABLE_CPU OR ENABLE_TESTCASES)
+if(ENABLE_CPU)
     file(GLOB_RECURSE DEVICE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "*.cc")
     list(REMOVE_ITEM DEVICE_SRC_LIST "mpi/mpi_adapter.cc" "mpi/mpi_export.cc")
 endif()
@@ -18,6 +18,6 @@ endif()
 
 set_property(SOURCE ${DEVICE_SRC_LIST}}
     PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_DEVICE)
-if(ENABLE_CPU OR ENABLE_TESTCASES)
+if(ENABLE_CPU)
     add_library(_mindspore_plugin_device_cpu_hal_device_obj OBJECT ${DEVICE_SRC_LIST})
 endif()

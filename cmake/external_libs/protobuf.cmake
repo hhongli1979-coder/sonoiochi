@@ -50,10 +50,6 @@ else()
     set(protobuf_LDFLAGS "-Wl,-z,relro,-z,now,-z,noexecstack")
 endif()
 
-if("${ENABLE_HIDDEN}" STREQUAL "OFF" AND NOT MSVC)
-    string(REPLACE " -fvisibility=hidden" " -fvisibility=default" protobuf_CXXFLAGS "${protobuf_CXXFLAGS}")
-endif()
-
 set(_ms_tmp_CMAKE_CXX_FLAGS ${CMAKE_CXX_FLAGS})
 set(CMAKE_CXX_FLAGS ${_ms_tmp_CMAKE_CXX_FLAGS})
 string(REPLACE " -Wall" "" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
