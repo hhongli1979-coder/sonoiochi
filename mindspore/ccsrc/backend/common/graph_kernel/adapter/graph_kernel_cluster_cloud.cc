@@ -23,6 +23,7 @@
 #include "mindspore/ops/op_def/comparison_ops.h"
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
+#include "mindspore/ops/op_def/other_ops.h"  // collective communication operations
 #include "include/common/utils/anfalgo.h"
 #include "utils/anf_utils.h"
 #include "utils/ms_context.h"
@@ -173,6 +174,24 @@ bool DvmSupported(const AnfNodePtr &node) {
   if (IsPrimitiveCNode(node, prim::kPrimTranspose)) {
     // for bf16, extra cast will be inserted, to do: move ConvertBFloat16 after garph kernel split
     return node_output_type == kNumberTypeFloat16 || node_output_type == kNumberTypeFloat32;
+  }
+  // collective communication op
+  static std::vector<PrimitivePtr> comm_ops{prim::kPrimAllReduce, prim::kPrimReduceScatter, prim::kPrimAllGather};
+  if (std::any_of(comm_ops.begin(), comm_ops.end(),
+                  [&node](const PrimitivePtr &prim) { return IsPrimitiveCNode(node, prim); })) {
+    auto prim = GetCNodePrimitive(node);
+    MS_EXCEPTION_IF_NULL(prim);
+    if (!prim->HasAttr(kAttrGroup)) {
+      return false;
+    }
+    // const std::string group = GetValue<std::string>(prim->GetAttr(kAttrGroup));
+    // std::unordered_set<std::string> dvm_comm_enabled_groups =
+    //   MultiAscendCollectiveCommLib::GetInstance().GetDvmCommEnabledGroups();
+    // if (device::ascend::EnableDvmComm() && dvm_comm_enabled_groups.count(group) != 0) {
+    //   MS_LOG(WARNING) << "DVM will cluster collective communication operator: " << node->fullname_with_scope();
+    //   return true;
+    // }
+    return true;
   }
   // other op
   return dvm_float_types.find(node_output_type) != dvm_float_types.end();

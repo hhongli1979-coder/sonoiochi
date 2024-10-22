@@ -31,6 +31,7 @@
 #include "runtime/collective/communication_group.h"
 #include "plugin/device/ascend/hal/hardware/ascend_collective_comm/multi_ascend_communication_group.h"
 #include "plugin/device/ascend/hal/hardware/ascend_collective_comm/ascend_collective_comm_lib.h"
+#include "plugin/device/ascend/hal/hardware/ascend_collective_comm/dvm_collective_comm_lib.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "utils/dlopen_macro.h"
 
@@ -79,11 +80,15 @@ class EXPORT_WRAPPER MultiAscendCollectiveCommLib : public CollectiveCommunicati
 
   std::unordered_set<std::string> GetLcclEnabledGroups();
 
+  std::unordered_set<std::string> GetDvmCommEnabledGroups();
+
   bool ResumeHcclComm() override;
 
  private:
   CollectiveCommunicationLib *ascend_collective_comm_lib_;
   CollectiveCommunicationLib *lowlatency_collective_comm_lib_;
+  CollectiveCommunicationLib *dvm_collective_comm_lib_;
+  std::unordered_set<std::string> dvm_comm_enabled_groups;
   std::unordered_set<std::string> lccl_enabled_groups;
   MultiAscendCollectiveCommLib();
   ~MultiAscendCollectiveCommLib() override = default;
