@@ -2,6 +2,9 @@ t_ext:
     description: |
         Transpose the input tensor.
 
+        .. warning::
+            This is an experimental API that is subject to change or deletion.
+
         Args:
             input (Tensor): The input tensor.
     
