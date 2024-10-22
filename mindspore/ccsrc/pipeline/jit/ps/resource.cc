@@ -315,7 +315,6 @@ BuiltInTypeMap &GetMethodMap() {
        {"scatter_div", std::string("tensor_scatter_div")},                 // P.TensorScatterDiv()
        {"slice_scatter", std::string("slice_scatter")},                    // slice_scatter()
        {"select_scatter", std::string("select_scatter")},                  // select_scatter()
-       {"norm", std::string("norm")},                                      // norm()
        {"unsorted_segment_min", std::string("unsorted_segment_min")},      // P.UnsortedSegmentMin()
        {"unsorted_segment_max", std::string("unsorted_segment_max")},      // P.UnsortedSegmentMax()
        {"unsorted_segment_prod", std::string("unsorted_segment_prod")},    // P.UnsortedSegmentProd()

@@ -18,6 +18,7 @@ from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 from mindspore.ops.composite.multitype_ops import _compile_utils as utils
 from mindspore.ops.auto_generate import add, max_
+from mindspore.ops.function.math_func import norm, norm_ext
 from mindspore.ops.auto_generate import clamp_tensor, clamp_scalar, erf, exp, tanh
 from mindspore.ops.function.math_func import mean, ceil, cos, eq
 from mindspore.ops.function.array_func import argmax
@@ -62,6 +63,14 @@ def deprecated_tensor_max(input, axis=None, keepdims=False, *, initial=None, whe
     if not return_indices:
         return values
     return values, indices
+
+
+def deprecated_tensor_norm(input, ord=None, dim=None, keepdim=False, dtype=None):
+    return norm(input, ord, dim, keepdim, dtype=dtype)
+
+
+def tensor_norm(input, p='fro', dim=None, keepdim=False, *, dtype=None):
+    return norm_ext(input, p, dim, keepdim, dtype=dtype)
 
 
 def tensor_ceil(input):

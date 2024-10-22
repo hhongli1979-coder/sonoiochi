@@ -1,0 +1,12 @@
+norm:
+  - op_yaml: deprecated/norm_op.yaml
+    py_method: deprecated_tensor_norm
+    Ascend: py_method
+    CPU: py_method
+    GPU: py_method
+
+  - op_yaml: norm_op.yaml
+    py_method: tensor_norm
+    Ascend: pyboost
+    CPU: pyboost
+    GPU: pyboost
