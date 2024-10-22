@@ -79,7 +79,7 @@ void EventPy::DispatchRecordEventTask(const StreamPyPtr &stream) {
       };
       if (!runtime::OpExecutor::NeedSync()) {
         runtime::OpExecutor::GetInstance().PushSimpleOpRunTask(
-          std::make_shared<runtime::PassthroughNoWaitDeviceTask>(record_fn));
+          std::make_shared<runtime::PassthroughDeviceTask>(record_fn));
       } else {
         record_fn();
       }
@@ -122,7 +122,7 @@ void EventPy::DispatchWaitEventTask(const StreamPyPtr &stream) {
       };
       if (!runtime::OpExecutor::NeedSync()) {
         runtime::OpExecutor::GetInstance().PushSimpleOpRunTask(
-          std::make_shared<runtime::PassthroughNoWaitDeviceTask>(wait_fn));
+          std::make_shared<runtime::PassthroughDeviceTask>(wait_fn));
       } else {
         wait_fn();
       }
