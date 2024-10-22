@@ -22,12 +22,13 @@ namespace mindspore {
 namespace kernel {
 namespace {
 void *WsAllocCallback(uint64_t size, void *user_data) {
-  // TODO: invoke ms memory alloc function
-  MS_LOG(ERROR) << "ERROR";
-  return nullptr;
+  auto kernel = static_cast<DvmKernelAscend *>(user_data);
+  void *dev_addr = nullptr;
+  auto &device_address =
+    kernel->workspace_.emplace_back(std::make_shared<device::ascend::AscendDeviceAddress>(dev_addr, size));
+  kernel->device_context_->device_res_manager_->AllocateMemory(device_address.get(), kernel->stream_id_);
+  return const_cast<void *>(device_address->GetPtr());
 }
-
-std::vector<void *> eager_wss;  // TODO: changed to local variable
 }  // namespace
 
 std::unordered_map<TypeId, dvm::DType> DvmKernelAscend::types_map_ = {{kNumberTypeFloat16, dvm::DType::kFloat16},
@@ -36,7 +37,7 @@ std::unordered_map<TypeId, dvm::DType> DvmKernelAscend::types_map_ = {{kNumberTy
                                                                       {kNumberTypeBool, dvm::DType::kBool},
                                                                       {kNumberTypeInt32, dvm::DType::kInt32}};
 
-DvmKernelAscend::DvmKernelAscend() { kernel_.EagerReset(WsAllocCallback, &eager_wss); }
+DvmKernelAscend::DvmKernelAscend() { kernel_.EagerReset(WsAllocCallback, this); }
 
 DvmKernelAscend::~DvmKernelAscend() {
   for (auto load : inputs_) {

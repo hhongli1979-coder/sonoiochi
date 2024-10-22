@@ -22,6 +22,7 @@
 #include <unordered_map>
 #include <queue>
 #include <mutex>
+#include "plugin/device/ascend/hal/device/ascend_device_address.h"
 #include "plugin/device/ascend/kernel/dvm/dvm.h"
 #include "mindspore/core/include/ir/base_tensor.h"
 #include "kernel/common/pyboost/op_runner.h"
@@ -32,13 +33,13 @@ namespace kernel {
 using ShapeRefPtr = std::shared_ptr<dvm::ShapeRef>;
 using BaseTensorPtr = tensor::BaseTensorPtr;
 using OpRunnerPtr = std::shared_ptr<pyboost::OpRunner>;
+using AscendDeviceAddressPtr = std::shared_ptr<device::ascend::AscendDeviceAddress>;
 
 class DvmKernelAscend : public DvmKernel {
  public:
   DvmKernelAscend();
   ~DvmKernelAscend();
   void Flush() override;
-
   dvm::NDObject *Input(const BaseTensorPtr &x);
   void Output(const BaseTensorPtr &tensor, dvm::NDObject *obj);
 
@@ -63,6 +64,7 @@ class DvmKernelAscend : public DvmKernel {
   dvm::Kernel kernel_;
   const DeviceContext *device_context_{nullptr};
   size_t stream_id_{0};
+  std::vector<AscendDeviceAddressPtr> workspace_;
 
  private:
   void Clear() {
@@ -72,6 +74,7 @@ class DvmKernelAscend : public DvmKernel {
     outputs_.clear();
     outputs_tensor_.clear();
     reloc_entry_.clear();
+    workspace_.clear();
     device_context_ = nullptr;
   }
 
@@ -88,7 +91,6 @@ class DvmKernelAscend : public DvmKernel {
   std::vector<BaseTensorPtr> outputs_tensor_;
   std::vector<dvm::RelocEntry> reloc_entry_;
   size_t input_used_{0};
-
   static std::unordered_map<TypeId, dvm::DType> types_map_;
 };
 }  // namespace kernel
