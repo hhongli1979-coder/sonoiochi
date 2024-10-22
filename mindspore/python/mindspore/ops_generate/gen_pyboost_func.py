@@ -183,10 +183,16 @@ def generate_pyboost_op_source_code(work_path, op_proto, template_paths, convert
         real_output = ', ' + converter.op_outputs
         proto_operator_name = op_proto.operator_name
         register_custom_kernel = ''
+        check_inplace_func = ''
+        for arg in op_proto.returns:
+            if arg.inplace != '':
+                check_inplace_func = f'ThrowExpectionWhenInternalOverlap({arg.inplace}_tensor);'
+                break
         if is_ascend and op_proto.ascend != 'default':
             call_impl = cus_tpl.replace(call_args=converter.call_args,
                                         return_values=converter.call_func_outputs,
                                         customize_func=op_proto.ascend + "Customize",
+                                        check_expression=check_inplace_func,
                                         )
             customize_include = f'#include "{K.MS_OPS_KERNEL_PATH}/ascend/pyboost/customize/{operator_name.lower()}.h"'
         elif is_cpu and op_proto.cpu != 'default':
@@ -424,6 +430,7 @@ def generate_pyboost_functions(work_path, yaml_data):
         grad_args_str = []
         call_args_str = []
         cast_args_str = []
+        view_arg_str = 'nullptr'
         convert_stub_str = ''
         optional_to_value_str = ''
         need_contiguous = 'true'
@@ -431,7 +438,7 @@ def generate_pyboost_functions(work_path, yaml_data):
         if op_proto.is_view:
             # view/aclnn op no need to contiguous tensor.
             need_contiguous = 'false'
-        for op_arg in op_proto.op_args:
+        for i, op_arg in enumerate(op_proto.op_args):
             cast_str = 'cast_'
             convert_optional_to_value_template = CppTemplate(
                 "auto ${output} = PyNativeAlgo::PyBoost::OptionalToValue(${input});\n")
@@ -492,17 +499,20 @@ def generate_pyboost_functions(work_path, yaml_data):
                         convert_optional_to_value_template.replace(input=call_arg,
                                                                    output=convert_optional_to_value_name)
                     grad_arg = convert_optional_to_value_name
+            if op_proto.is_view and i == 0:
+                view_arg_str = grad_arg
             grad_args_str.append(grad_arg)
             call_args_str.append(call_arg)
             cast_args_str.append(cast_arg)
         type_num, same_type = gen_signature_same_type_table(op_proto.indexes, operator_data)
-
+        multi_output_str = 'Multi' if op_proto.is_multi_output else ''
         funcion_tpl = template.PYBOOS_COMM_FUNCTION_TEMPLATE \
             if op_proto.is_comm_op else template.PYBOOST_FUNCTION_TEMPLATE
         pyboost_func_str += funcion_tpl.replace(func_name=op_proto.pyboost_function_name,
                                                 op_def_name=op_def_name_str, same_type=same_type,
                                                 type_num=type_num, parser_body=parser_body_str,
-                                                op_name=op_name_str,
+                                                view_arg=view_arg_str,
+                                                op_name=op_name_str, is_multi=multi_output_str,
                                                 convert_stub=convert_stub_str,
                                                 optional_to_value=optional_to_value_str,
                                                 call_args=call_args_str, grad_args=grad_args_str,
