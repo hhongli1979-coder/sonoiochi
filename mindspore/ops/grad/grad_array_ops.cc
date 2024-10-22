@@ -1096,12 +1096,30 @@ REG_BPROP_BUILDER("StridedSlice").SetUnusedInputs({i0, i9}).SetBody(BODYFUNC(ib)
   } else {
     x_shape_node = ib->EmitValue(MakeValue(x_shape_vec));
   }
-  auto dx = ib->Emit("StridedSliceGrad", {dout, x_shape_node, begin, end, strides},
-                     {{"begin_mask", begin_mask->BuildValue()},
-                      {"end_mask", end_mask->BuildValue()},
-                      {"ellipsis_mask", ellipsis_mask->BuildValue()},
-                      {"new_axis_mask", new_axis_mask->BuildValue()},
-                      {"shrink_axis_mask", shrink_axis_mask->BuildValue()}});
+
+  auto begin_arr = GetArrayValue<int64_t>(begin->BuildValue());
+  if (!begin_arr.has_value()) {
+    MS_EXCEPTION(ValueError) << "For gradient of 'StridedSlice', 'begin' can not be empty";
+  }
+  auto begin_val = begin_arr.value();
+
+  auto end_arr = GetArrayValue<int64_t>(end->BuildValue());
+  if (!end_arr.has_value()) {
+    MS_EXCEPTION(ValueError) << "For gradient of 'StridedSlice', 'end' can not be empty";
+  }
+  auto end_val = end_arr.value();
+
+  std::vector<ShapeVector> pad_list;
+  auto dout_shape_vec = ib->GetShape(dout);
+  for (size_t idx = 0; idx < begin_val.size(); ++idx) {
+    int64_t bef_val = begin_val[idx] > 0 ? begin_val[idx] : 0;
+    bef_val = begin_val[idx] < x_shape_vec[idx] ? begin_val[idx] : x_shape_vec[idx];
+    int64_t back_val = (x_shape_vec[idx] - end_val[idx]) > 0 ? (x_shape_vec[idx] - end_val[idx]) : 0;
+    (void)pad_list.emplace_back(ShapeVector{bef_val, back_val});
+    MS_LOG(ERROR) << "bef_val: " << bef_val << ", back_val: " << back_val << ", dout_shape_val: " << dout_shape_vec[idx] << ", plus: "
+    << bef_val + back_val + dout_shape_vec[idx] << ", x_shape_val: " << x_shape_vec[idx] << ".";
+  }
+  auto dx = ib->Emit("Pad", {dout}, {{"paddings", MakeValue(pad_list)}});
   auto dbegin = ib->OutZeros(begin);
   auto dend = ib->OutZeros(end);
   auto dstrides = ib->OutZeros(strides);
