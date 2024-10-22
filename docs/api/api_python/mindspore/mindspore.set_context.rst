@@ -334,3 +334,11 @@ mindspore.set_context
 
     异常：
         - **ValueError** - 输入key不是上下文中的属性。
+
+        - **exec_order** (str): 设置图模式kbk场景下，算子执行时的排序方法。不同的执行顺序会使得网络的执行内存和性能有所差异，当前仅支持两种排序方法：bfs和gpto，默认方法为bfs。
+
+          - bfs：默认的排序方法，kbk场景下不设置执行绪会默认使用bfs排序，综合性能相对较好。
+          - gpto：可选择的排序方法，该方法在micro_batch_interleave_num大于1场景下可能会有一些性能收益。
+
+    异常：
+        - **ValueError** - 输入key不是上文中的属性。
