@@ -438,6 +438,7 @@ def test_make_slice_scalar():
         ret = net(x)
         print("ret:", ret)
 
+
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard',
           essential_mark='essential')      
  def test_abs_abnormal():
