@@ -31,12 +31,6 @@ void *WsAllocCallback(uint64_t size, void *user_data) {
 }
 }  // namespace
 
-std::unordered_map<TypeId, dvm::DType> DvmKernelAscend::types_map_ = {{kNumberTypeFloat16, dvm::DType::kFloat16},
-                                                                      {kNumberTypeFloat32, dvm::DType::kFloat32},
-                                                                      {kNumberTypeBFloat16, dvm::DType::kBFloat16},
-                                                                      {kNumberTypeBool, dvm::DType::kBool},
-                                                                      {kNumberTypeInt32, dvm::DType::kInt32}};
-
 DvmKernelAscend::DvmKernelAscend() { kernel_.EagerReset(WsAllocCallback, this); }
 
 DvmKernelAscend::~DvmKernelAscend() {
@@ -58,12 +52,12 @@ dvm::NDObject *DvmKernelAscend::Input(const BaseTensorPtr &x) {
     }
     auto load = inputs_[input_used_++];
     load->shape = x->shape();  // directly point to BaseTensor shape
-    auto input_type = types_map_[x->data_type()];
+    auto input_type = TransType(x->data_type());
     auto load_op = kernel_.Load(nullptr, &(load->shape), input_type);
     auto op = input_type == dvm::DType::kBFloat16 ? kernel_.Cast(load_op, dvm::DType::kFloat32) : load_op;
     load->op = load_op;
+    load->tensor = x;
     ops_map_[xp] = op;
-    inputs_tensor_.push_back(x);
     return op;
   }
   return iter->second;
@@ -73,14 +67,12 @@ void DvmKernelAscend::Output(const BaseTensorPtr &tensor, dvm::NDObject *obj) {
   auto device_addr = tensor->device_address();
   MS_EXCEPTION_IF_NULL(device_addr);
   ops_map_[device_addr.get()] = obj;
-  outputs_.push_back(obj);
-  outputs_tensor_.push_back(tensor);
+  outputs_.emplace_back(obj, tensor);
 }
 
 void DvmKernelAscend::Flush() {
   if (outputs_.empty()) {
     Clear();
-    DvmKernelManager::Instance().FreeKernel(this);
     return;
   }
   // Async
@@ -92,18 +84,22 @@ void DvmKernelAscend::Flush() {
       reloc_entry_.reserve(input_used_);
       // Malloc for input tensors
       for (size_t i = 0; i < input_used_; ++i) {
-        runtime::DeviceAddressUtils::MallocForInput(device_context_, inputs_tensor_[i], false);
-        auto device_address = std::static_pointer_cast<device::DeviceAddress>(inputs_tensor_[i]->device_address());
+        auto input = inputs_[i];
+        runtime::DeviceAddressUtils::MallocForInput(device_context_, input->tensor, false);
+        auto device_address = std::static_pointer_cast<device::DeviceAddress>(input->tensor->device_address());
         MS_EXCEPTION_IF_NULL(device_address);
         auto storage_info = device_address->GetTensorStorageInfo();
         auto offset_addr = storage_info ? storage_info->storage_offset : 0;
-        reloc_entry_.emplace_back(
-          inputs_[i]->op, static_cast<void *>(static_cast<uint8_t *>(device_address->GetMutablePtr()) + offset_addr));
+        auto dev_mem = device_address->GetMutablePtr();
+        reloc_entry_.emplace_back(input->op, static_cast<void *>(static_cast<uint8_t *>(dev_mem) + offset_addr));
+        if (stream_id_ != device_address->stream_id()) { // TODO: public and use runtime::DeviceAddressUtils::GetCrossStreamAddressInfo
+          cross_stream_addrs_.emplace_back(device_address->stream_id(), dev_mem);
+        }
       }
       // Malloc for output tensors
       bool has_store = false;
-      for (size_t i = 0; i < outputs_.size(); ++i) {
-        auto &tensor = outputs_tensor_[i];
+      for (auto &out : outputs_) {
+        auto &tensor = out.tensor;
         auto address = tensor->device_address();
         if (tensor.use_count() == 1 && address.use_count() <= 2) {
           continue;
@@ -114,18 +110,16 @@ void DvmKernelAscend::Flush() {
                                                          device::tracker::MemType::kPyNativeOutput,
                                                          device_address->GetSize(), device_address.get());
           if (!device_context_->device_res_manager_->AllocateMemory(device_address.get())) {
-            MS_LOG(EXCEPTION) << "Allocate memory failed for dvm kernel outputs[" << i << "]";
+            MS_LOG(EXCEPTION) << "Allocate memory failed for dvm kernel output";
           }
         }
-        auto dst_type = types_map_[tensor->data_type()];
+        auto dst_type = TransType(tensor->data_type());
         kernel_.Store(device_address->GetMutablePtr(),
-                      dst_type != kernel_.GetDType(outputs_[i]) ? kernel_.Cast(outputs_[i], dst_type) : outputs_[i]);
+                      dst_type != kernel_.GetDType(out.op) ? kernel_.Cast(out.op, dst_type) : out.op);
         has_store = true;
       }
       if (!has_store) {
-        kernel_.EagerClear();
         Clear();
-        DvmKernelManager::Instance().FreeKernel(this);
         return;
       }
     }
@@ -145,19 +139,20 @@ void DvmKernelAscend::Flush() {
         runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative,
                                            runtime::ProfilerEvent::kPyNativeLaunchTask, "FlushEager", false);
         kernel_.EagerLaunch(stream_ptr);
-        kernel_.EagerClear();
         static auto sync = MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE) ||
                            MsContext::GetInstance()->get_param<std::string>(MS_CTX_DETERMINISTIC) == "ON";
         if (sync) {
           if (!device::ascend::AscendStreamMng::GetInstance().SyncAllStreams()) {
             MS_LOG(EXCEPTION) << "SyncStream failed for dvm kernel";
           }
-        } else {
-          runtime::DeviceAddressUtils::ProcessCrossStreamAddress("dvm_kernel", device_context_, stream_id_,
-                                                                 inputs_tensor_, outputs_tensor_);
+        } else if (!cross_stream_addrs_.empty()) {
+          auto &ms = device::MultiStreamController::GetInstance();
+          ms->Refresh(device_context_);
+          auto task_id_on_stream = ms->LaunchTaskIdOnStream(device_context_, stream_id_);
+          ms->RecordEvent(device_context_, task_id_on_stream, stream_id_, cross_stream_addrs_);
+          cross_stream_addrs_.clear();
         }
         Clear();
-        DvmKernelManager::Instance().FreeKernel(this);
       });
     }
     MS_LOG(DEBUG) << "Run device task dvm kernel end";

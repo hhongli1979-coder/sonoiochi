@@ -48,7 +48,22 @@ class DvmKernelAscend : public DvmKernel {
     return ShapeVector(shape_ref->data, shape_ref->data + shape_ref->size);
   }
 
-  dvm::DType TransType(TypeId type) { return types_map_[type]; }
+  dvm::DType TransType(TypeId type) {
+    switch (type) {
+      case kNumberTypeBool:
+        return dvm::DType::kBool;
+      case kNumberTypeInt32:
+        return dvm::DType::kInt32;
+      case kNumberTypeFloat16:
+        return dvm::DType::kFloat16;
+      case kNumberTypeFloat32:
+        return dvm::DType::kFloat32;
+      case kNumberTypeBFloat16:
+        return dvm::DType::kBFloat16;
+      default:
+        return dvm::DType::kTypeEnd;
+    }
+  }
 
   bool SetContextAndStream(const DeviceContext *device_context, size_t stream_id) {
     if (device_context_ == nullptr) {
@@ -70,28 +85,34 @@ class DvmKernelAscend : public DvmKernel {
   void Clear() {
     ops_map_.clear();
     input_used_ = 0;
-    inputs_tensor_.clear();
     outputs_.clear();
-    outputs_tensor_.clear();
     reloc_entry_.clear();
     workspace_.clear();
     device_context_ = nullptr;
+    kernel_.EagerClear();
+    DvmKernelManager::Instance().FreeKernel(this);
   }
 
   struct Load {
     Load() = default;
     dvm::ShapeRef shape;
     dvm::NDObject *op;
+    BaseTensorPtr tensor;
+  };
+
+  struct Store {
+    Store() = default;
+    Store(dvm::NDObject *p, const BaseTensorPtr &t) : op(p), tensor(t) {}
+    dvm::NDObject *op;
+    BaseTensorPtr tensor;
   };
 
   std::unordered_map<void *, dvm::NDObject *> ops_map_;
   std::vector<Load *> inputs_;
-  std::vector<BaseTensorPtr> inputs_tensor_;
-  std::vector<dvm::NDObject *> outputs_;
-  std::vector<BaseTensorPtr> outputs_tensor_;
+  std::vector<Store> outputs_;
   std::vector<dvm::RelocEntry> reloc_entry_;
+  std::vector<std::pair<uint32_t, void *>> cross_stream_addrs_;
   size_t input_used_{0};
-  static std::unordered_map<TypeId, dvm::DType> types_map_;
 };
 }  // namespace kernel
 }  // namespace mindspore
