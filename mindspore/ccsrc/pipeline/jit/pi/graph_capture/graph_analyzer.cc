@@ -1270,9 +1270,6 @@ std::vector<ValueNode *> MindGraphAnalyzer::AnalyzeRecursive(Graph *graph, bool 
       }
     }
   }
-  if (graph_outputs.empty()) {
-    return graph_outputs;
-  }
   // 2.update BreakInfo
   Graph::BreakInfo info;
   int bci = graph->GetStopTraceBci();
@@ -1328,6 +1325,7 @@ bool MindGraphAnalyzer::AnalyzeSubGraphAliveLocals(Graph *sub_graph, const std::
   auto &values = GetCaptureInfo().interpret_.values;
   auto &outputs_opt = GetCaptureInfo().outputs_optimize_;
   auto &sub_outputs = *sub_graph_outputs;
+  auto &traced_nodes = sub_graph->GetTracedNodes();
 
   for (auto node : alive_nodes) {
     if (IsNonLocalValue(node)) {
@@ -1357,18 +1355,21 @@ bool MindGraphAnalyzer::AnalyzeSubGraphAliveLocals(Graph *sub_graph, const std::
       continue;
     }
     MS_LOG(INFO) << "Add subgraph output failed: " << node->ToString();
+    if (std::find(traced_nodes.begin(), traced_nodes.end(), node) == traced_nodes.end()) {
+      MS_LOG(INFO) << "Not a traced node, skip it: " << node->ToString();
+      continue;
+//      MS_LOG(INFO) << "Can not build graph, graph is empty";
+//      sub_graph->StopTraceAt(0, StopTraceReason::kStopTraceDataDependsOnGraphOut);
+//      func_graph_builder->ClearOutputNodes();
+//      sub_graph_outputs->clear();
+//      finish = true;
+//      break;
+    }
     int new_break_bci = node->bci();
-    if (new_break_bci >= sub_graph->GetStopTraceBci()) {
+    if (new_break_bci <= 0 || new_break_bci >= sub_graph->GetStopTraceBci()) {
       MS_LOG(WARNING) << "Subgraph reset bci error, new bci: " << new_break_bci << ", old bci: " << node->ToString();
       // todo do not throw exception
       MS_EXCEPTION_IF_CHECK_FAIL(false, "Subgraph bci reset error!");
-    }
-    if (new_break_bci <= 0) {
-      MS_LOG(WARNING) << "Subgraph new break bci is " << new_break_bci << ", should not build graph";
-      func_graph_builder->ClearOutputNodes();
-      sub_graph_outputs->clear();
-      finish = true;
-      break;
     }
     MS_LOG(INFO) << "Reset subgraph break bci: " << new_break_bci;
     sub_graph->StopTraceAt(new_break_bci, StopTraceReason::kStopTraceDataDependsOnGraphOut);

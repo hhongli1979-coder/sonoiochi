@@ -16,11 +16,13 @@
 import sys
 import pytest
 
-from mindspore import Tensor, jit, context
+from mindspore import Tensor, jit, context, ops
 from mindspore._c_expression import get_code_extra
 
 from .share.utils import match_array
 from tests.mark_utils import arg_mark
+
+context.set_context(mode=context.PYNATIVE_MODE)
 
 
 def fib():
@@ -302,3 +304,97 @@ def test_call_function_graph_break_in_recursion():
     o2 = f1(x)
 
     match_array(o1, o2)
+
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_break_at_first_statement():
+    """
+    Feature: test graph break in call_function.
+    Description: graph break at first statement.
+    Expectation: The result of PIJit is same as pynative.
+    """
+
+    def f3():
+        next(G)  # break
+        a = Tensor([2, 4, 6])
+        return a + 1
+
+    def f2():
+        a = f3()
+        return ops.mul(a, 2)
+
+    def f1(x: Tensor, y: Tensor):
+        z = f2()
+        return x + y + z
+
+    x = Tensor([1, 2, 3])
+    y = Tensor([1, 1, 1])
+    o1 = f1(x, y)
+
+    f1 = jit(f1, mode='PIJit', jit_config=jit_cfg)
+    o2 = f1(x, y)
+
+    match_array(o1, o2)
+    assert_graph_break_count(f1, 1)
+
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_break_at_first_statement():
+    """
+    Feature: test graph break in call_function.
+    Description: graph break at first statement.
+    Expectation: The result of PIJit is same as pynative.
+    """
+
+    def f3():
+        next(G)  # break
+        a = Tensor([2, 4, 6])
+        return a + 1
+
+    def f2():
+        a = f3()
+        return ops.mul(a, 2)
+
+    def f1(x: Tensor, y: Tensor):
+        z = f2()
+        return x - y - z
+
+    x = Tensor([1, 2, 3])
+    y = Tensor([1, 1, 1])
+    o1 = f1(x, y)
+
+    f1 = jit(f1, mode='PIJit', jit_config=jit_cfg)
+    o2 = f1(x, y)
+
+    match_array(o1, o2)
+    assert_graph_break_count(f1, 1)
+
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_param_is_dict_and_is_alive_local():
+    """
+    Feature: test graph break in call_function.
+    Description: param is dict, and it is alive local.
+    Expectation: The result of PIJit is same as pynative.
+    """
+
+    def f2(x: Tensor, d: dict):
+        a = ops.add(d['a'], x)
+        next(G)  # break
+        b = ops.sub(d['b'], x)
+        return a, b
+
+    def f1(x: Tensor, y: Tensor):
+        d = {'a': x + y, 'b': x - y}
+        a, b = f2(x, d)
+        return a * b
+
+    x = Tensor([1, 2, 3])
+    y = Tensor([1, 1, 1])
+    o1 = f1(x, y)
+
+    f1 = jit(f1, mode='PIJit', jit_config=jit_cfg)
+    o2 = f1(x, y)
+
+    match_array(o1, o2)
+    assert_graph_break_count(f1, 1)
