@@ -2970,6 +2970,47 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             res = flattened[:new_size]
         return res.reshape(new_shape)
 
+    def resize_(self, *new_shape):
+        """
+        Changes shape and size of tensor in-place.
+
+        If the shape of the new tensor is larger than the shape of the original tensor, the new tensor will be filled
+        with 0. And if the shape of the new tensor is smaller than the shape of the original tensor, the new tensor is
+        filled with the elements of the original tensor in order.
+
+        Note:
+            Instead of changing the size of the input tensor and returns nothing as in numpy,
+            this method returns a new Tensor with the input size.
+            Numpy argument `refcheck` is not supported.
+
+        Args:
+            new_shape (Union[ints, tuple of ints]): Shape of resized tensor.
+
+        Returns:
+            Tensor.
+
+        See also:
+            - :func:`mindspore.Tensor.reshape`: Give a new shape to a tensor without changing its data.
+            - :func:`mindspore.Tensor.repeat`: Repeat elements of a tensor.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import numpy as np
+            >>> from mindspore import Tensor
+            >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6]], dtype=np.float32))
+            >>> y = x.resize_(3, 3)
+            >>> print(y)
+            [[1. 2. 3.]
+            [4. 5. 6.]
+            [0. 0. 0.]]
+            >>> y = x.resize_(2, 2)
+            >>> print(y)
+            [[1. 2.]
+            [3. 4.]]
+        """
+        return tensor_operator_registry.get('inplace_resize')(self)
     def det(self):
         r"""
         For details, please refer to :func:`mindspore.ops.det`.

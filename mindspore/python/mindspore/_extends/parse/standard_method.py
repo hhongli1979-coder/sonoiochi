@@ -1415,6 +1415,34 @@ def resize(x, *new_shape):
         res = flattened[:new_size]
     return res.reshape(new_shape)
 
+    def resize_(x, *new_shape):
+        """
+        Changes shape and size of array in-place.
+
+        Note:
+            Instead of changing the size of the input array and returns nothing as in numpy,
+            this method returns a new Tensor with the input size.
+            Numpy argument `refcheck` is not supported.
+
+        Args:
+            new_shape (Union[ints, tuple of ints]): Shape of resized array.
+
+        Returns:
+            Tensor.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> from mindspore import numpy as np
+            >>> x = np.array([[0, 1], [2, 3]])
+            >>> x = x.resize_(2, 3)
+            >>> print(x)
+            [[0 1 2]
+            [3 0 0]]
+        """
+        return tensor_operator_registry.get('inplace_resize')(self)
+
 
 def det(input):
     """
