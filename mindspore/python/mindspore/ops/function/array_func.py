@@ -799,7 +799,7 @@ def full(size, fill_value, *, dtype=None):  # pylint: disable=redefined-outer-na
         raise TypeError(
             f"For 'ops.full', 'size' must be a tuple or list of ints, but got {type(size)}.")
     if dtype is None:
-        dtype = mstype.int64
+        dtype = ops.typeof(fill_value)
     if dtype not in mstype.all_types:
         raise TypeError(
             f"For 'ops.full', 'dtype' must be mindspore.type, but got {dtype}.")
