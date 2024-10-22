@@ -16,13 +16,13 @@ fused_infer_attention_score:
       dtype: tensor
       default: None
     actual_seq_lengths:
-      dtype: tensor
+      dtype: tuple[int]
       default: None
-      type_cast: list[int], tuple[int]
+      type_cast: list[int], tensor
     actual_seq_lengths_kv:
-      dtype: tensor
+      dtype: tuple[int]
       default: None
-      type_cast: list[int], tuple[int]
+      type_cast: list[int], tensor
     dequant_scale1:
       dtype: tensor
       default: None
@@ -105,4 +105,5 @@ fused_infer_attention_score:
   function:
     disable: True
   dispatch:
-    enable: False
+    enable: True
+    Ascend: FusedInferAttentionScoreAscend
