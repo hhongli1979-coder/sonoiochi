@@ -415,7 +415,6 @@ BuiltInTypeMap &GetMethodMap() {
        {"type_as", std::string("type_as")},                                // astype()
        {"dim", prim::kPrimRank},                                           // P.Rank()
        {"index_add", std::string("index_add")},                            // index_add()
-       {"greater_equal", std::string("greater_equal")},                    // greater_equal()
        {"igamma", std::string("igamma")},                                  // igamma()
        {"igammac", std::string("igammac")},                                // igammac()
        {"isinf", std::string("isinf")},                                    // isinf()
