@@ -2343,8 +2343,9 @@ bool CheckFunctionalMethod(const TypeId &type_id, const ValuePtr &method_value) 
   if (!method_value->isa<StringImm>()) {
     MS_LOG(EXCEPTION) << "Expect a string, but got: " << method_value->ToString();
   }
-  auto method_name = method_value->cast_ptr<StringImm>()->value();
-  return prim::IsFunctionalMethod(type_id, method_name);
+  // auto method_name = method_value->cast_ptr<StringImm>()->value();
+  // return prim::IsFunctionalMethod(type_id, method_name);
+  return false;
 }
 
 EvalResultPtr StaticGetter(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args_abs_list,
