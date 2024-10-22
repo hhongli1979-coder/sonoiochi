@@ -1270,6 +1270,9 @@ std::vector<ValueNode *> MindGraphAnalyzer::AnalyzeRecursive(Graph *graph, bool 
       }
     }
   }
+  if (graph_outputs.empty()) {
+    return graph_outputs;
+  }
   // 2.update BreakInfo
   std::vector<int> alive_locals_ids;
   const std::vector<ValueNode *> &alive_nodes = graph->CollectAliveNode(graph->GetStopTraceBci(), &alive_locals_ids);
@@ -1304,7 +1307,7 @@ std::vector<ValueNode *> MindGraphAnalyzer::AnalyzeRecursive(Graph *graph, bool 
 
 bool MindGraphAnalyzer::AnalyzeSubGraphAliveLocals(Graph *sub_graph, const std::vector<ValueNode *> &alive_nodes,
                                                    std::vector<ValueNode *> *sub_graph_outputs) {
-  bool is_all_nodes_support_output = true;
+  bool finish = true;
   auto mind_graph_builder = sub_graph->GetGraphBuilder();
   MS_EXCEPTION_IF_NULL(mind_graph_builder);
   auto func_graph_builder = mind_graph_builder->FGBuilder();
@@ -1344,22 +1347,25 @@ bool MindGraphAnalyzer::AnalyzeSubGraphAliveLocals(Graph *sub_graph, const std::
       continue;
     }
     MS_LOG(INFO) << "Add subgraph output failed: " << node->ToString();
-    is_all_nodes_support_output = false;
     int new_break_bci = node->bci();
-    if (new_break_bci == -1) {
-      is_all_nodes_support_output = true;
-      MS_LOG(WARNING) << "Subgraph new break bci is -1 !!!";
-      break;
-    }
-    if (new_break_bci == sub_graph->GetStopTraceBci()) {
-      MS_LOG(WARNING) << "Subgraph bci reset error, bci didn't change: " << node->ToString();
+    if (new_break_bci >= sub_graph->GetStopTraceBci()) {
+      MS_LOG(WARNING) << "Subgraph reset bci error, new bci: " << new_break_bci << ", old bci: " << node->ToString();
+      // todo do not throw exception
       MS_EXCEPTION_IF_CHECK_FAIL(false, "Subgraph bci reset error!");
+    }
+    if (new_break_bci <= 0) {
+      MS_LOG(WARNING) << "Subgraph new break bci is " << new_break_bci << ", should not build graph";
+      func_graph_builder->ClearOutputNodes();
+      sub_graph_outputs->clear();
+      finish = true;
+      break;
     }
     MS_LOG(INFO) << "Reset subgraph break bci: " << new_break_bci;
     sub_graph->StopTraceAt(new_break_bci, StopTraceReason::kStopTraceDataDependsOnGraphOut);
+    finish = false;
     break;
   }
-  return is_all_nodes_support_output;
+  return finish;
 }
 
 void MindGraphAnalyzer::CollectGraphInputs() {
