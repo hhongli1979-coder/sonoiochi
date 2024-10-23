@@ -1952,12 +1952,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         perm = validator.check_transpose_axis(axes, self.ndim)
         return tensor_operator_registry.get('transpose')(self, perm)
 
-    def col2im(self, output_size, kernel_size, dilation, padding_value, stride):
-        """
-        For details, please refer to :func:`mindspore.ops.col2im`.
-        """
-        return tensor_operator_registry.get('col2im')(self, output_size, kernel_size, dilation, padding_value, stride)
-
     def reshape(self, *shape):
         r"""
         Rearranges the input Tensor based on the given `shape` .
