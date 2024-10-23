@@ -757,7 +757,7 @@ def _einsum_parse_equation(equation):
 def _einsum_parse_labels(l_equationlst, operands):
     align_rank = 0
     max_labels = 53
-    labels_count = [None] * max_labels
+    labels_count = [0] * max_labels
     labels2dimlst = [None] * max_labels
 
     if len(operands) != len(l_equationlst):
@@ -777,14 +777,13 @@ def _einsum_parse_labels(l_equationlst, operands):
                 end_dim = len(operand_shape) - len(sub_equ) + item_num
             if labels2dimlst[item] is None:
                 labels2dimlst[item] = operand_shape[start_dim:end_dim]
-                labels_count[item] = 1
                 align_rank += (end_dim - start_dim)
             else:
                 if labels2dimlst[item] != operand_shape[start_dim:end_dim]:
                     raise ValueError(f"For einsum, one label in 'equation' can only represent the same dimension "
                                         f"in 'operands', but '{_einsum_convert_sublist_to_label(item, True)}' "
                                         f"represented different dimensions.")
-                labels_count[item] += 1
+            labels_count[item] += 1
             start_dim = end_dim
         if item_num != len(sub_equ) or start_dim != len(operand_shape):
             raise ValueError(f"For einsum, the numbers of labels specified in the 'equation' does not match "
@@ -798,7 +797,7 @@ def _einsum_infer_output(r_equationlst, arrow_exist, labels2dimlst, labels_count
 
     if arrow_exist:
         for label in r_equationlst:
-            if labels2dimlst[label] is not None:
+            if labels_count[label] != 0:
                 output_shape += list(labels2dimlst[label])
                 if labels_perm_idx[label] is not None:
                     raise ValueError(f"For einsum, '{_einsum_convert_sublist_to_label(label, True)}' or {label} in "
@@ -809,7 +808,7 @@ def _einsum_infer_output(r_equationlst, arrow_exist, labels2dimlst, labels_count
                 raise ValueError(f"For einsum, the label to the right of arrow in the 'equation' must appear on "
                                     f"left, but '{_einsum_convert_sublist_to_label(label, True)}' does not.")
     else:
-        if labels_count[52] is not None:
+        if labels_count[52] != 0:
             output_shape += list(labels2dimlst[52])
             labels_perm_idx[52] = idx
             idx += len(labels2dimlst[52])
@@ -820,7 +819,7 @@ def _einsum_infer_output(r_equationlst, arrow_exist, labels2dimlst, labels_count
                 idx += len(labels2dimlst[label])
 
     for label, count in enumerate(labels_count):
-        if count is not None and labels_perm_idx[label] is None:
+        if count != 0 and labels_perm_idx[label] is None:
             labels_perm_idx[label] = idx
             idx += 1
 
