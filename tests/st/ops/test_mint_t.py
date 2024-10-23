@@ -33,33 +33,33 @@ def generate_expect_backward_output(x):
 
 
 @test_utils.run_with_cell
-def t_ext_forward_func(x):
-    return ms.ops.t_ext(x)
+def t_forward_func(x):
+    return ms.mint.t(x)
 
 
 @test_utils.run_with_cell
-def t_ext_backward_func(x):
-    return ms.grad(t_ext_forward_func, (0))(x)
+def t_backward_func(x):
+    return ms.grad(t_forward_func, (0))(x)
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0',
           card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize("mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-def test_ops_t_ext_normal0(mode):
+def test_t_normal0(mode):
     """
     Feature: pyboost function.
-    Description: test function t_ext forward and backward.
+    Description: test function t forward and backward.
     Expectation: expect correct result.
     """
     ms.context.set_context(mode=mode)
     if mode == ms.GRAPH_MODE:
         ms.context.set_context(jit_level='O0')
     x = generate_random_input((3, 4), np.float32)
-    output = t_ext_forward_func(ms.Tensor(x))
+    output = t_forward_func(ms.Tensor(x))
     expect = generate_expect_forward_output(x)
     np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
 
-    output = t_ext_backward_func(ms.Tensor(x))
+    output = t_backward_func(ms.Tensor(x))
     expect = generate_expect_backward_output(x)
     np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
 
@@ -67,28 +67,28 @@ def test_ops_t_ext_normal0(mode):
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level1',
           card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize("mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-def test_ops_t_ext_normal1(mode):
+def test_t_normal1(mode):
     """
     Feature: pyboost function.
-    Description: test function t_ext forward and backward.
+    Description: test function t forward and backward.
     Expectation: expect correct result.
     """
     ms.context.set_context(mode=mode)
     if mode == ms.GRAPH_MODE:
         ms.context.set_context(jit_level='O0')
     x = generate_random_input((6,), np.float32)
-    output = t_ext_forward_func(ms.Tensor(x))
+    output = t_forward_func(ms.Tensor(x))
     expect = generate_expect_forward_output(x)
     np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
 
-    output = t_ext_backward_func(ms.Tensor(x))
+    output = t_backward_func(ms.Tensor(x))
     expect = generate_expect_backward_output(x)
     np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level1',
           card_mark='onecard', essential_mark='unessential')
-def test_ops_t_ext_dynamic_shape0():
+def test_t_dynamic_shape0():
     """
     Feature: pyboost function.
     Description: test function t with dynamic shape and dynamic rank.
@@ -97,12 +97,12 @@ def test_ops_t_ext_dynamic_shape0():
     x = generate_random_input((2,), np.float32)
     y = generate_random_input((5, 6), np.float32)
 
-    TEST_OP(t_ext_forward_func, [[ms.Tensor(x)], [ms.Tensor(y)]], 't_ext', disable_mode=["GRAPH_MODE"])
+    TEST_OP(t_forward_func, [[ms.Tensor(x)], [ms.Tensor(y)]], 't_ext', disable_mode=["GRAPH_MODE"])
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level1',
           card_mark='onecard', essential_mark='unessential')
-def test_ops_t_ext_dynamic_shape1():
+def test_t_dynamic_shape1():
     """
     Feature: pyboost function.
     Description: test function t with dynamic shape and dynamic rank.
@@ -111,4 +111,4 @@ def test_ops_t_ext_dynamic_shape1():
     x = generate_random_input((2, 3), np.float32)
     y = generate_random_input((8,), np.float32)
 
-    TEST_OP(t_ext_forward_func, [[ms.Tensor(x)], [ms.Tensor(y)]], 't_ext', disable_mode=["GRAPH_MODE"])
+    TEST_OP(t_forward_func, [[ms.Tensor(x)], [ms.Tensor(y)]], 't_ext', disable_mode=["GRAPH_MODE"])
