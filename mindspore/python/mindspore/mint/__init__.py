@@ -226,7 +226,7 @@ from mindspore.ops.auto_generate import argsort_ext as argsort
 # 91
 
 # 92
-
+from mindspore.ops.auto_generate import polar_ext as polar
 # 93
 
 # 94
@@ -1471,7 +1471,7 @@ __all__ = [
     # 91
 
     # 92
-
+    'polar',
     # 93
 
     # 94
