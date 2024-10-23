@@ -1111,25 +1111,36 @@ void GraphExecutorPy::ParallelPostProcess(const std::string &phase, bool use_com
   // Slice Python parameter obj
   auto layout_graph = phase + kStepParallelGraph;
   // only Parallel graph has tensor_layout
+  MS_LOG(WARNING) << "COMPILE TIME DEBUG: ParallelPostProcess BEFORE GetFuncGraph.";
   auto root = GetFuncGraph(layout_graph);
+  MS_LOG(WARNING) << "COMPILE TIME DEBUG: ParallelPostProcess AFTER GetFuncGraph.";
   bool after_shard = false;
   if (phase.find("after_shard") != std::string::npos) {
     after_shard = true;
   }
   // Use compile cache
   if (use_compile_cache) {
+    MS_LOG(WARNING) << "COMPILE TIME DEBUG: ParallelPostProcess BEFORE InitCompileCacheParams.";
     parallel::InitCompileCacheParams(info_[phase]->resource);
+    MS_LOG(WARNING) << "COMPILE TIME DEBUG: ParallelPostProcess AFTER InitCompileCacheParams.";
     return;
   }
   // Initialize parameters for graph which auto-parallel not care.
   if (root == nullptr && !after_shard) {
     auto graph = info_[phase]->resource->func_graph();
     MS_EXCEPTION_IF_NULL(graph);
+
+    MS_LOG(WARNING) << "COMPILE TIME DEBUG: ParallelPostProcess BEFORE InitPynativeNoShardParams.";
     parallel::InitPynativeNoShardParams(graph);
+    MS_LOG(WARNING) << "COMPILE TIME DEBUG: ParallelPostProcess AFTER InitPynativeNoShardParams.";
+
     return;
   }
   MS_EXCEPTION_IF_NULL(root);
+
+  MS_LOG(WARNING) << "COMPILE TIME DEBUG: ParallelPostProcess BEFORE AutoParallelPostProcess.";
   parallel::AutoParallelPostProcess(root);
+  MS_LOG(WARNING) << "COMPILE TIME DEBUG: ParallelPostProcess AFTER AutoParallelPostProcess.";
 }
 
 // Clean all resource not used in the future and cache generated during compiling.
@@ -1295,19 +1306,31 @@ bool GraphExecutorPy::CompileInner(const py::object &source, const py::tuple &ar
   executor_info->resource = resource;
   info_[phase_] = executor_info;
   pip->Run();
-
+  MS_LOG(WARNING) << "COMPILE TIME DEBUG: BEFORE SavePassesConfig.";
   opt::SavePassesConfig(root_func_name);
   // Save the compiled graph to MsPipeLine.
+  MS_LOG(WARNING) << "COMPILE TIME DEBUG: BEFORE SaveCompiledGraph.";
   SaveCompiledGraph(phase_);
+  MS_LOG(WARNING) << "COMPILE TIME DEBUG: AFTER SaveCompiledGraph.";
+
   if (is_parallel_mode) {
+    MS_LOG(WARNING) << "COMPILE TIME DEBUG: BEFORE ParallelPostProcess.";
     ParallelPostProcess(phase_, use_compile_cache);
+    MS_LOG(WARNING) << "COMPILE TIME DEBUG: AFTER ParallelPostProcess.";
   }
 #ifdef ENABLE_DUMP_IR
   mindspore::RDR::Snapshot();
 #endif
+  MS_LOG(WARNING) << "COMPILE TIME DEBUG: BEFORE CleanCompileRes.";
   CleanCompileRes(resource);
+  MS_LOG(WARNING) << "COMPILE TIME DEBUG: AFTER CleanCompileRes.";
+
   EventMessage::PrintCompileEndMsg(phase_, obj_desc_);
+  MS_LOG(WARNING) << "COMPILE TIME DEBUG: AFTER PrintCompileEndMsg.";
+
   PhaseManager::GetInstance().ClearPhase();
+  MS_LOG(WARNING) << "COMPILE TIME DEBUG: AFTER ClearPhase.";
+
   MS_LOG(INFO) << "Finish compiling.";
   PROF_END(compile_graph);
   return true;
