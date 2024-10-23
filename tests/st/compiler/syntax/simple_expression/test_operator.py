@@ -446,7 +446,7 @@ def test_make_slice_scalar():
     Feature: Check the number of inputs of abs.
     Description: The number input of abs is one.
     Expectation: The number input of abs is one.
-    """
+    
     class Net(Cell):
         def construct(self, x, y):
             return P.Abs()(x, y)
