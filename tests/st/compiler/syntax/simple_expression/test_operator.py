@@ -456,4 +456,4 @@ def test_make_slice_scalar():
     net = Net()
     with pytest.raises(TypeError) as raises_info:
         net(x, y)
-    assert "For Operator[Abs], the number of inputs should be less than or equal to 1, but got 2" in str(raises_info.values)
+    assert "For Operator[Abs], the number of inputs should be less than or equal to 1, but got 2" in str(raises_info.value)
