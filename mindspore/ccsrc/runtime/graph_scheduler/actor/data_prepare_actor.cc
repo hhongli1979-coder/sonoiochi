@@ -1264,6 +1264,8 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
     } else if (host_tensor_address != device_tensor) {
       // In the scenario of training + inference , the device address of the weight node can not be changed when
       // multi-graphs sink mode is set.
+      device::DynamicMemAllocatorDebugInfo::SetDebugInfo("DataPrepareActor::PrepareDataForWeightNode",
+                                                         device::AllocatorType::kOther, 0);
       if (device_tensor->is_ptr_persisted() ||
           !AnfAlgo::IsEquivalentFormat(host_tensor_address->format(), device_tensor->format())) {
         if ((device_tensor->GetPtr() == nullptr) &&
