@@ -166,8 +166,6 @@ class FuncGraphBuilder {
   /// \param[in] name The func_graph name to set.
   void SetGraphName(const std::string &name);
 
-  static ValuePtr ConvertPyObjToValue(const py::object &obj);
-
   static AbstractBasePtr EvalValue(const ValuePtr &value, const AbstractBasePtrList &inputs_abs_list);
 
   static bool IsParameterSequence(const py::object &object);
@@ -250,6 +248,8 @@ class FuncGraphBuilder {
                                 const AbstractWrapperPtrList &inputs);
 
   static AnfNodePtr BuildFilterNode(const AnfNodePtr &node, const AbstractBasePtr &abs, const FuncGraphPtr &fg);
+
+  static AbstractBasePtr BuildAbstractForInputObject(const py::object &object);
 
   AbstractBasePtr FetchFuncGraphOutputAbstract(const ValuePtr &value) const;
 
