@@ -13,8 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """test graph break in call_function"""
-import sys
-import pytest
+import random
 
 from mindspore import Tensor, jit, context, ops
 from mindspore._c_expression import get_code_extra
@@ -398,3 +397,106 @@ def test_param_is_dict_and_is_alive_local():
 
     match_array(o1, o2)
     assert_graph_break_count(f1, 1)
+
+
+GLOBAL_SCALE = 2.0
+GLOBAL_TENSOR = ops.ones((4, 4))
+
+
+def f2(input_tensor: Tensor,
+       weights: Tensor,
+       params: dict,
+       sizes: tuple,
+       count: int,
+       tensors_list: list) -> tuple:
+    outer_tensor = input_tensor * weights
+
+    def f3(tensor1: Tensor,
+           tensor2: Tensor,
+           scale: float,
+           config: dict,
+           dims: tuple,
+           values: list,
+           flag: bool) -> Tensor:
+        scaled_tensor = tensor1 * GLOBAL_SCALE - count  # global var + free var
+        print('GRAPH BREAK', end='')
+        ret = ops.matmul(scaled_tensor, tensor2) + outer_tensor  # free var
+        ret = ret + config['bias']
+
+        if len(dims) > 2:
+            ret = ret.reshape(dims)
+            print('GRAPH BREAK', end='')
+            ret += 1
+
+        for val in values:
+            ret = ret + ops.mean(val)
+        return ret * scale
+
+    new_config = {
+        'bias': params['bias'] * 2,
+        'scale': params['scale'] * 1.5
+    }
+
+    new_dims = sizes + (1,)
+    if count > 5:
+        scale_factor = 2.0
+    else:
+        scale_factor = 1.0
+
+    print('GRAPH BREAK', end='')
+    result = f3(input_tensor,
+                weights,
+                scale_factor,
+                new_config,
+                new_dims,
+                tensors_list,
+                True)
+
+    return result, new_config, new_dims
+
+
+def f1(x: Tensor,
+       y: Tensor,
+       batch_size: int,
+       shape: tuple,
+       config: dict,
+       tensor_array: list) -> Tensor:
+    intermediate = x - ops.add(y, GLOBAL_TENSOR)
+    print('GRAPH BREAK', end='')
+    new_params = {
+        'bias': 0.5,
+        'scale': config['learning_rate']
+    }
+
+    result, updated_config, dims = f2(intermediate,
+                                      y,
+                                      new_params,
+                                      shape,
+                                      batch_size,
+                                      tensor_array)
+    print('GRAPH BREAK', end='')
+    return result * updated_config['scale']
+
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_many_params_and_many_alive_locals_and_free_vars():
+    """
+    Feature: test graph break in call_function.
+    Description: param is dict, and it is alive local.
+    Expectation: The result of PIJit is same as pynative.
+    """
+
+    x = ops.rand(4, 4)
+    y = ops.rand(4, 4)
+    batch_size = 8
+    shape = (2, 8)
+    config = {'learning_rate': 0.001}
+    tensor_array = [ops.rand(2, 2) for _ in range(3)]
+
+    o1 = f1(x, y, batch_size, shape, config, tensor_array)
+
+    compiled_f1 = jit(f1, mode='PIJit', jit_config=jit_cfg)
+    o2 = compiled_f1(x, y, batch_size, shape, config, tensor_array)
+
+    match_array(o1, o2, error=7)
+    assert_graph_break_count(compiled_f1, 1)
