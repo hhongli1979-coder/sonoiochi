@@ -376,6 +376,9 @@ from mindspore.ops.auto_generate import logsumexp_ext as logsumexp
 # 610
 from mindspore.ops.function.math_func import nan_to_num
 
+# 695
+from mindspore.ops.auto_generate import count_nonzero
+
 #1007
 from mindspore.ops.function.array_func import t_ext as t
 
@@ -1627,6 +1630,9 @@ __all__ = [
 
     # 610
     'nan_to_num',
+
+    # 695
+    'count_nonzero',
 
     # 1007
     't',
