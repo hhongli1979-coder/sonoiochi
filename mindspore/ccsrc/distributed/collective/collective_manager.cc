@@ -577,7 +577,7 @@ bool CollectiveManager::InitDeviceCommLib() {
   device_ctx_->Initialize();
 
   MS_EXCEPTION_IF_NULL(device_ctx_->device_res_manager_);
-  RETURN_IF_FALSE_WITH_LOG(device_ctx_->device_res_manager_->LoadCollectiveCommLib(),  // DUXIN
+  RETURN_IF_FALSE_WITH_LOG(device_ctx_->device_res_manager_->LoadCollectiveCommLib(),
                            "Failed to load communication library on the device side.");
   device_comm_lib_instance_ = device_ctx_->device_res_manager_->collective_comm_lib();
   MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);

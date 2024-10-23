@@ -41,11 +41,6 @@ class DvmInfer : public InferShapeFunctor {
   DvmKernelMod *kernel_;
 };
 
-class CommInfo {
- public:
-  std::string info;
-};
-
 class DvmKernelMod : public KernelMod {
  public:
   explicit DvmKernelMod(dvm::KernelType kernel_type, const std::string &op_name, const std::string &op_fullname);
@@ -104,7 +99,6 @@ class DvmKernelMod : public KernelMod {
   std::ostringstream dump_buf_;
   std::string op_name_;
   std::string op_fullname_;
-  std::shared_ptr<CommInfo> comm_info_;
 };
 
 class SingleDvmKernelMod : public DvmKernelMod {

@@ -32,6 +32,7 @@
 #include "backend/common/graph_kernel/core/graph_kernel_utils.h"
 #include "backend/common/graph_kernel/core/value_depend_op_utils.h"
 #include "backend/common/graph_kernel/graph_kernel_helper.h"
+#include "backend/common/graph_kernel/adapter/graph_kernel_comm_info_manager.h"
 
 namespace mindspore::graphkernel {
 namespace {
@@ -179,19 +180,15 @@ bool DvmSupported(const AnfNodePtr &node) {
   static std::vector<PrimitivePtr> comm_ops{prim::kPrimAllReduce, prim::kPrimReduceScatter, prim::kPrimAllGather};
   if (std::any_of(comm_ops.begin(), comm_ops.end(),
                   [&node](const PrimitivePtr &prim) { return IsPrimitiveCNode(node, prim); })) {
-    auto prim = GetCNodePrimitive(node);
-    MS_EXCEPTION_IF_NULL(prim);
-    if (!prim->HasAttr(kAttrGroup)) {
+    const std::string &device_target = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+    auto comm_info = GraphKernelCommInfoManager::Instance().GetCommInfo(device_target);
+    if (comm_info == nullptr) {
       return false;
     }
-    // const std::string group = GetValue<std::string>(prim->GetAttr(kAttrGroup));
-    // std::unordered_set<std::string> dvm_comm_enabled_groups =
-    //   MultiAscendCollectiveCommLib::GetInstance().GetDvmCommEnabledGroups();
-    // if (device::ascend::EnableDvmComm() && dvm_comm_enabled_groups.count(group) != 0) {
-    //   MS_LOG(WARNING) << "DVM will cluster collective communication operator: " << node->fullname_with_scope();
-    //   return true;
-    // }
-    return true;
+    if (comm_info->IsTargetCommOp(node)) {
+      return true;
+    }
+    return false;
   }
   // other op
   return dvm_float_types.find(node_output_type) != dvm_float_types.end();
