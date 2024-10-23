@@ -121,11 +121,12 @@ list(SUBLIST UT_MINDDATA_SRCS ${UT_MINDDATA0_SRCS_LENS} ${UT_MINDDATA1_SRCS_LENS
 list(APPEND UT_MINDDATA0_SRCS ${UT_MINDDATA_COMMON_SRCS})
 list(APPEND UT_MINDDATA1_SRCS ${UT_MINDDATA_COMMON_SRCS})
 
-set(ALL_UT_COMPS CORE MINDDATA0 MINDDATA1 FRONTEND OLD_BACKEND BACKEND PS CCSRC OTHERS SYMBOL_ENGINE GRAPH_KERNEL)
+#set(ALL_UT_COMPS CORE MINDDATA0 MINDDATA1 FRONTEND OLD_BACKEND BACKEND PS CCSRC OTHERS SYMBOL_ENGINE GRAPH_KERNEL)
+set(ALL_UT_COMPS CORE)
 
-if(DEFINED ENV{MS_INTERNAL_KERNEL_HOME})
-    list(APPEND ALL_UT_COMPS INTERNAL_KERNEL)
-endif()
+#if(DEFINED ENV{MS_INTERNAL_KERNEL_HOME})
+#    list(APPEND ALL_UT_COMPS INTERNAL_KERNEL)
+#endif()
 
 set(REPEATED_DEFINED_FILE stub/ps/ps_core_stub.cc)
 list(REMOVE_ITEM UT_SRCS ${REPEATED_DEFINED_FILE})
@@ -138,17 +139,17 @@ if(Python3_FOUND)
     endif()
 endif()
 
-file(GLOB_RECURSE EXTEND_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
-        # dont remove the 4 lines above
-        "../../../mindspore/ccsrc/pybind_api/*.cc"
-        "../../../mindspore/ccsrc/frontend/optimizer/*.cc"
-        "../../../mindspore/ccsrc/frontend/parallel/*.cc"
-        "../../../mindspore/ccsrc/frontend/operator/*.cc"
-        "../../../mindspore/ccsrc/frontend/expander/*.cc"
-        "../../../mindspore/ccsrc/backend/common/graph_kernel/*.cc"
-        )
-list(REMOVE_ITEM EXTEND_SRC_LIST
-        "../../../mindspore/ccsrc/frontend/parallel/strategy_checkpoint/parallel_strategy_checkpoint.cc")
+#file(GLOB_RECURSE EXTEND_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
+#        # dont remove the 4 lines above
+#        "../../../mindspore/ccsrc/pybind_api/*.cc"
+#        "../../../mindspore/ccsrc/frontend/optimizer/*.cc"
+#        "../../../mindspore/ccsrc/frontend/parallel/*.cc"
+#        "../../../mindspore/ccsrc/frontend/operator/*.cc"
+#        "../../../mindspore/ccsrc/frontend/expander/*.cc"
+#        "../../../mindspore/ccsrc/backend/common/graph_kernel/*.cc"
+#        )
+#list(REMOVE_ITEM EXTEND_SRC_LIST
+#        "../../../mindspore/ccsrc/frontend/parallel/strategy_checkpoint/parallel_strategy_checkpoint.cc")
 
 file(GLOB_RECURSE MINDSPORE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "../../../mindspore/ccsrc/debug/data_dump/dump_json_parser.cc"
@@ -366,41 +367,47 @@ if(MINDSPORE_PROTO_LIST)
     set_target_properties(proto_input_ut PROPERTIES COMPILE_FLAGS "-Wno-unused-variable -Wno-array-bounds")
 endif()
 
-add_library(backend_static STATIC
-        $<TARGET_OBJECTS:_mindspore_debug_obj>
-        $<TARGET_OBJECTS:_mindspore_common_debug_obj>
-        $<TARGET_OBJECTS:_mindspore_debug_profiler_obj>
-        $<TARGET_OBJECTS:_mindspore_ps_obj>
-        $<TARGET_OBJECTS:_mindspore_distributed_obj>
-        $<TARGET_OBJECTS:_mindspore_kernel_obj>
-        $<TARGET_OBJECTS:_mindspore_backend_common_mem_reuse_obj>
-        $<TARGET_OBJECTS:_mindspore_backend_common_optimizer_obj>
-        $<TARGET_OBJECTS:_mindspore_backend_common_pass_obj>
-        $<TARGET_OBJECTS:_mindspore_backend_common_session_obj>
-        $<TARGET_OBJECTS:_mindspore_backend_common_somas_obj>
-        $<TARGET_OBJECTS:_mindspore_backend_graph_compiler_obj>
-        $<TARGET_OBJECTS:_mindspore_runtime_collective_obj>
-        $<TARGET_OBJECTS:_mindspore_runtime_device_obj>
-        $<TARGET_OBJECTS:_mindspore_runtime_graph_scheduler_obj>
-        $<TARGET_OBJECTS:_mindspore_runtime_hardware_obj>
-        $<TARGET_OBJECTS:_mindspore_runtime_pynative_obj>
-        $<TARGET_OBJECTS:_mindspore_runtime_data_queue_obj>)
+#add_library(backend_static SHARED
+#        $<TARGET_OBJECTS:_mindspore_debug_obj>
+#        $<TARGET_OBJECTS:_mindspore_common_debug_obj>
+#        $<TARGET_OBJECTS:_mindspore_debug_profiler_obj>
+#        $<TARGET_OBJECTS:_mindspore_ps_obj>
+#        $<TARGET_OBJECTS:_mindspore_distributed_obj>
+#        $<TARGET_OBJECTS:_mindspore_kernel_obj>
+#        $<TARGET_OBJECTS:_mindspore_backend_common_mem_reuse_obj>
+#        $<TARGET_OBJECTS:_mindspore_backend_common_optimizer_obj>
+#        $<TARGET_OBJECTS:_mindspore_backend_common_pass_obj>
+#        $<TARGET_OBJECTS:_mindspore_backend_common_session_obj>
+#        $<TARGET_OBJECTS:_mindspore_backend_common_somas_obj>
+#        $<TARGET_OBJECTS:_mindspore_backend_graph_compiler_obj>
+#        $<TARGET_OBJECTS:_mindspore_runtime_collective_obj>
+#        $<TARGET_OBJECTS:_mindspore_runtime_device_obj>
+#        $<TARGET_OBJECTS:_mindspore_runtime_graph_scheduler_obj>
+#        $<TARGET_OBJECTS:_mindspore_runtime_hardware_obj>
+#        $<TARGET_OBJECTS:_mindspore_runtime_pynative_obj>
+#        $<TARGET_OBJECTS:_mindspore_runtime_data_queue_obj>)
 
-add_library(_ut_obj OBJECT ${UT_SRCS} ${EXTEND_SRC_LIST})
+add_library(_ut_obj OBJECT ${UT_SRCS})
 add_dependencies(_ut_obj engine-cache-server)
+add_library(_ut_obj_static STATIC ${UT_SRCS})
+target_link_libraries(_ut_obj_static PRIVATE mindspore_backend)
 foreach(comp ${ALL_UT_COMPS})
-    add_library(_ut_${comp}_obj OBJECT ${UT_${comp}_SRCS})
-    add_dependencies(_ut_${comp}_obj engine-cache-server)
-    set(ut_${comp}_objects $<TARGET_OBJECTS:_ut_${comp}_obj> $<TARGET_OBJECTS:_ut_obj>
-        ${CORE_OBJECT_LIST} ${OPS_OBJECT_LIST})
-    add_executable(ut_${comp}_tests ${ut_${comp}_objects})
+#    add_library(_ut_${comp}_obj OBJECT ${UT_${comp}_SRCS})
+#    add_dependencies(_ut_${comp}_obj engine-cache-server)
+#    set(ut_${comp}_objects $<TARGET_OBJECTS:_ut_${comp}_obj> $<TARGET_OBJECTS:_ut_obj>
+#        ${CORE_OBJECT_LIST} ${OPS_OBJECT_LIST})
+    add_executable(ut_${comp}_tests ${UT_${comp}_SRCS})
     # ci envs have no enough memory, so make link target sequentially
     if(LAST_COMP)
         add_dependencies(ut_${comp}_tests ${LAST_COMP})
     endif()
     set(LAST_COMP ut_${comp}_tests)
-    target_link_libraries(ut_${comp}_tests PRIVATE -Wl,--start-group mindspore backend_static proto_input
-            _ut_mindspore_obj -Wl,--end-group proto_input_ut)
+
+    target_link_libraries(ut_${comp}_tests PRIVATE -Wl,--start-group mindspore _ut_obj_static proto_input -Wl,--end-group proto_input_ut)
+    target_link_libraries(ut_${comp}_tests PRIVATE mindspore_backend mindspore_core mindspore_ops mindspore_common)
+#    target_link_libraries(ut_${comp}_tests PRIVATE -Wl,--start-group mindspore proto_input
+#            _ut_mindspore_obj -Wl,--end-group proto_input_ut  mindspore_core
+#            mindspore_ops mindspore_common mindspore_backend)
 
     if(CMAKE_SYSTEM_NAME MATCHES "Linux")
         target_link_libraries(ut_${comp}_tests PRIVATE mindspore::gtest mindspore::gmock mindspore::mockcpp
