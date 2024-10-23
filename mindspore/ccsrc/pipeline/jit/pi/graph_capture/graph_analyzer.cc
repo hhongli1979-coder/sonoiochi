@@ -725,22 +725,26 @@ void MindGraphAnalyzer::Analyze() {
       MS_LOG(INFO) << "no graph captured, trace break at " << co.FileName() << ", line "
                    << PyCode_Addr2Line(co.ptr(), origin_stop_bci);
     }
-    graph_->StopTraceAt(origin_stop_bci, StopTraceReason::kStopTraceDataDependsOnGraphOut);
-    need_interpret_ = true;
-    graphs_list_.clear();
-    GetCaptureInfo().clear();
+    if (!graphs_list_.empty()) {
+      MS_LOG(DEBUG) << "No graph captured, and graphs_list not empty";
+      GetCaptureInfo().captured_.clear();
+    } else {
+      graph_->StopTraceAt(origin_stop_bci, StopTraceReason::kStopTraceDataDependsOnGraphOut);
+      need_interpret_ = true;
+      GetCaptureInfo().clear();
 
-    GetCaptureInfo().interpret_.inputs = graph_->GetFrame(0).GetLocals();
-    GetCaptureInfo().interpret_.operations = collect_trace_nodes();
-    GetCaptureInfo().interpret_.outputs = graph_->CollectAliveNode(origin_stop_bci, &alive_locals_);
-    // remove side-effect node
-    auto is_remove = [this](ValueNode *node) {
-      const auto &rec = this->graph_->GetSideEffect();
-      return rec->IsRecord(node) && !rec->NeedTrack(node);
-    };
-    auto *ops = &GetCaptureInfo().interpret_.operations;
-    ops->erase(std::remove_if(ops->begin(), ops->end(), is_remove), ops->end());
-    return;
+      GetCaptureInfo().interpret_.inputs = graph_->GetFrame(0).GetLocals();
+      GetCaptureInfo().interpret_.operations = collect_trace_nodes();
+      GetCaptureInfo().interpret_.outputs = graph_->CollectAliveNode(origin_stop_bci, &alive_locals_);
+      // remove side-effect node
+      auto is_remove = [this](ValueNode *node) {
+        const auto &rec = this->graph_->GetSideEffect();
+        return rec->IsRecord(node) && !rec->NeedTrack(node);
+      };
+      auto *ops = &GetCaptureInfo().interpret_.operations;
+      ops->erase(std::remove_if(ops->begin(), ops->end(), is_remove), ops->end());
+      return;
+    }
   }
 
   ResetSideEffectRecord();
@@ -1292,10 +1296,17 @@ std::vector<ValueNode *> MindGraphAnalyzer::AnalyzeRecursive(Graph *graph, bool 
     if (call_node != nullptr) {
       MS_LOG(INFO) << "Found graph break at calling sub-graph: " << call_node->ToString();
       Graph *sub_graph = call_node->GetSubGraph();
+      int subgraph_orig_bci = sub_graph->GetStopTraceBci();
 
       const std::vector<ValueNode *> &sub_graph_outputs = AnalyzeRecursive(sub_graph, false);
 
-      bool succ = TryAddSubGraphOutput(call_node, graph, sub_graph);
+      bool succ = false;
+      if (sub_graph_outputs.empty() && sub_graph->GetStopTraceBci() == subgraph_orig_bci) {
+        MS_LOG(DEBUG) << "Subgraph is empty";
+        succ = true;
+      } else {
+        succ = TryAddSubGraphOutput(call_node, graph, sub_graph);
+      }
       if (succ) {
         graph_outputs.insert(graph_outputs.end(), sub_graph_outputs.begin(), sub_graph_outputs.end());
         graphs_list_.push_front(sub_graph);
