@@ -269,6 +269,7 @@ void MsContext::SetDefaultDeviceTarget() {
 
 void MsContext::SetDeviceTargetFromInner(const std::string &device_target) {
   if (seter_ != nullptr) {
+#ifndef ENABLE_TEST
     if (!InitFuncMap().empty()) {
       if (auto iter = InitFuncMap().find(device_target); iter == InitFuncMap().end()) {
         CheckEnv(device_target);
@@ -305,6 +306,7 @@ void MsContext::SetDeviceTargetFromInner(const std::string &device_target) {
         SetEnv(device_target);
       }
     }
+#endif
     MS_LOG(INFO) << "ms set context device target:" << device_target;
     seter_(device_target);
   }
