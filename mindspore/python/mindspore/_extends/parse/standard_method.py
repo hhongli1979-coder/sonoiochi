@@ -2841,7 +2841,15 @@ def tolist(x):
     """
     Convert a Tensor to List, if the input is Tensor scalar, Python scalar will be returned.
     """
-    return x.asnumpy().tolist()
+    if x.shape == ():
+        return TensorToScalar()(x)
+    result = []
+    for i in x:
+        if i.shape != ():
+            result.append(tolist(i))
+        else:
+            result.append(TensorToScalar()(i))
+    return result
 
 
 @constexpr

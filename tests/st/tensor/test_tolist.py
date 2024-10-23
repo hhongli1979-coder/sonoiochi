@@ -26,7 +26,7 @@ class Net(nn.Cell):
 
 
 @arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend'],
-          level_mark='level1',
+          level_mark='level0',
           card_mark='onecard',
           essential_mark='unessential')
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
@@ -36,7 +36,7 @@ def test_tensor_tolist(mode):
     Description: Verify the result of tolist
     Expectation: success
     """
-    ms.set_context(mode=mode)
+    ms.set_context(mode=mode, jit_syntax_level=ms.STRICT)
     x = Tensor([[1, 2, 3], [4, 5, 6]])
     net = Net()
     output = net(x)
