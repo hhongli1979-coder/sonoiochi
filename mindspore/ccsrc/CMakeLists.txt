@@ -465,12 +465,6 @@ foreach(number RANGE 1 ${CPU_KERNEL_OBJECT_COUNT})
     endif()
 endforeach()
 
-if(ENABLE_TESTCASES)
-    include_directories(${CMAKE_BINARY_DIR})
-    list(APPEND STUB_BACKEND_SOURCE ${CMAKE_SOURCE_DIR}/tests/ut/cpp/stub/ps/ps_core_stub.cc)
-    add_library(stub_backend_obj OBJECT ${STUB_BACKEND_SOURCE})
-endif()
-
 set_property(SOURCE ${BACKEND_SUB_OBJECTS_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_ME)
 add_library(mindspore_backend SHARED ${BACKEND_SUB_OBJECTS_SRC})
 
@@ -612,24 +606,6 @@ endif()
 if(ENABLE_MINDDATA)
     add_subdirectory(minddata/mindrecord)
     add_subdirectory(minddata/dataset)
-endif()
-
-if(ENABLE_TESTCASES)
-    include_directories(${CMAKE_BINARY_DIR})
-    list(APPEND STUB_COMMON_SOURCE ${CMAKE_SOURCE_DIR}/tests/ut/cpp/stub/ge/ge_operator_stub.cc)
-    list(APPEND STUB_COMMON_SOURCE ${CMAKE_SOURCE_DIR}/tests/ut/cpp/stub/transform/util.cc)
-    list(APPEND STUB_COMMON_SOURCE ${CMAKE_SOURCE_DIR}/tests/ut/cpp/stub/pipeline/action_stub.cc)
-    list(APPEND STUB_COMMON_SOURCE ${CMAKE_SOURCE_DIR}/tests/ut/cpp/stub/cluster/cluster_stub.cc)
-    list(APPEND STUB_COMMON_SOURCE ${CMAKE_SOURCE_DIR}/tests/ut/cpp/stub/profiling/parallel_strategy_profiling_stub.cc)
-    list(APPEND STUB_COMMON_SOURCE ${CMAKE_SOURCE_DIR}/tests/ut/cpp/stub/profiling/profiling_stub.cc)
-
-    list(APPEND EXPRESSION_STUB_SOURCE ${CMAKE_SOURCE_DIR}/tests/ut/cpp/stub/ps/ps_core_stub.cc)
-
-    add_library(stub_common STATIC ${STUB_COMMON_SOURCE})
-    target_link_libraries(mindspore_common PUBLIC stub_common)
-
-    add_library(expression_ STATIC ${EXPRESSION_STUB_SOURCE})
-    target_link_libraries(_c_expression PUBLIC expression_)
 endif()
 
 add_subdirectory(transform/graph_ir)

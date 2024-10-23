@@ -603,6 +603,7 @@ PYBIND11_MODULE(_c_expression, m) {
 #ifdef ENABLE_MINDDATA
     MS_LOG(INFO) << "Start releasing dataset handles...";
     py::module iterators = py::module::import("mindspore.dataset.engine.iterators");
+    MS_LOG(INFO) << "7777777777777777777777777777777";
     (void)iterators.attr("_cleanup")();
     MS_LOG(INFO) << "End release dataset handles.";
 #endif
