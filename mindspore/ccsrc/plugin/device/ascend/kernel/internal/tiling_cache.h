@@ -161,6 +161,9 @@ class TilingCacheMgr {
     if (cache_buf_.size() >= cache_capcity_) {
       dev_addr_ = nullptr;
       dev_offset_ = 0;
+      MS_LOG(ERROR) << "=================TilingCacheSetDevAddr1:" << aligned_size;
+      device::DynamicMemAllocatorDebugInfo::SetDebugInfo("TilingCacheSetDevAddr1",
+                                                         device::AllocatorType::kOther, 0);
       dev_addr_ = device::ascend::AscendMemoryPool::GetInstance().AllocTensorMem(aligned_size);
       tiling_cache_addr = dev_addr_;
       tiling_cache_elem->device_buf_.addr_ = tiling_cache_addr;
@@ -173,6 +176,9 @@ class TilingCacheMgr {
     } else {
       dev_addr_ = nullptr;
       dev_offset_ = 0;
+      MS_LOG(ERROR) << "=================TilingCacheSetDevAddr2:" << kMaxDevBlockSize;
+      device::DynamicMemAllocatorDebugInfo::SetDebugInfo("TilingCacheSetDevAddr2",
+                                                         device::AllocatorType::kOther, 0);
       dev_addr_ = device::ascend::AscendMemoryPool::GetInstance().AllocTensorMem(kMaxDevBlockSize);
       tiling_cache_addr = dev_addr_;
     }

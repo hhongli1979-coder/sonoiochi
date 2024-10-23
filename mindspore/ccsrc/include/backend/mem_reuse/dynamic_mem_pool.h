@@ -212,7 +212,7 @@ struct AllocatorDebugInfo {
   int output_index_{-1};
 };
 
-class DynamicMemAllocatorDebugInfo {
+class BACKEND_EXPORT DynamicMemAllocatorDebugInfo {
  public:
   static AllocatorDebugInfo &GetDebugInfo() noexcept { return debug_info_; }
 

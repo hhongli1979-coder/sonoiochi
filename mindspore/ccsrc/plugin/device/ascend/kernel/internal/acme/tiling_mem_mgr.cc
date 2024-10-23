@@ -190,6 +190,9 @@ TilingMemPoolDevice::TilingMemPoolDevice(size_t block_size, size_t block_num) : 
 }
 
 void *TilingMemPoolDevice::MallocInner(size_t size) {
+  MS_LOG(ERROR) << "=================TilingCache TilingMemPoolDevice::MallocInner:" << size;
+  device::DynamicMemAllocatorDebugInfo::SetDebugInfo("TilingMemPoolDevice::MallocInner",
+                                                     device::AllocatorType::kOther, 0);
   return device::ascend::AscendMemoryPool::GetInstance().AllocTensorMem(size);
 }
 
