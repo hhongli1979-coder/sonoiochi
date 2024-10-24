@@ -61,6 +61,16 @@ void UniqueDimAscend::UpdateOutputShapeAndSize(const std::vector<KernelTensor *>
   outputs[kIndex0]->SetShapeVector(output_shapes_[kIndex0]);
   outputs[kIndex1]->SetShapeVector(output_shapes_[kIndex1]);
   outputs[kIndex2]->SetShapeVector(output_shapes_[kIndex2]);
+
+  size_t type_size0 = UnitSizeInBytes(outputs[kIndex0]->dtype_id());
+  size_t size0 = SizeOf(output_shapes_[kIndex0]) * type_size0;
+  size_t type_size1 = UnitSizeInBytes(outputs[kIndex1]->dtype_id());
+  size_t size1 = SizeOf(output_shapes_[kIndex1]) * type_size1;
+  size_t type_size2 = UnitSizeInBytes(outputs[kIndex2]->dtype_id());
+  size_t size2 = SizeOf(output_shapes_[kIndex2]) * type_size2;
+  outputs[kIndex0]->set_size(size0);
+  outputs[kIndex1]->set_size(size1);
+  outputs[kIndex2]->set_size(size2);
 }
 
 MS_ACLNN_KERNEL_FACTORY_REG(UniqueDim, UniqueDimAscend);
