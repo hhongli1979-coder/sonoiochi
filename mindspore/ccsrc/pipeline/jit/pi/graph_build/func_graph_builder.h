@@ -206,6 +206,8 @@ class FuncGraphBuilder {
   AbstractWrapperPtr HandleGrad(const AbstractWrapperPtr &key, const FuncGraphPtr &forward_fg,
                                 const AbstractWrapperPtrList &inputs, bool need_unpack);
 
+  static AbstractBasePtr BuildAbstractForInputObject(const py::object &object);
+
   AbstractBasePtr FetchFuncGraphOutputAbstract(const ValuePtr &value) const;
 
   FuncGraphPtr graph_{nullptr};

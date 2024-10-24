@@ -90,6 +90,35 @@ bool TensorArgMutable(const py::object &obj, const ValuePtr &value) {
   return !py::hasattr(obj, const_arg_attr) || !py::cast<bool>(py::getattr(obj, const_arg_attr));
 }
 
+bool HasTensorWithGradData(const py::object &obj) {
+  if (py::isinstance<py::tuple>(obj)) {
+    auto obj_tuple = py::cast<py::tuple>(obj);
+    return std::any_of(obj_tuple.begin(), obj_tuple.end(),
+                       [](const auto &e) { return HasTensorWithGradData(py::cast<py::object>(e)); });
+  }
+  if (py::isinstance<py::list>(obj)) {
+    auto obj_tuple = py::cast<py::list>(obj);
+    return std::any_of(obj_tuple.begin(), obj_tuple.end(),
+                       [](const auto &e) { return HasTensorWithGradData(py::cast<py::object>(e)); });
+  }
+  if (py::isinstance<py::dict>(obj)) {
+    auto obj_dict = py::cast<py::dict>(obj);
+    return std::any_of(obj_dict.begin(), obj_dict.end(),
+                       [](const auto &e) { return HasTensorWithGradData(py::cast<py::object>(e.second)); });
+  }
+
+  if (!IsStubTensor(obj) && !py::isinstance<tensor::Tensor>(obj)) {
+    return false;
+  }
+  ValuePtr val;
+  if (!parse::ConvertData(obj, &val) || val == nullptr || !val->isa<tensor::BaseTensor>()) {
+    return false;
+  }
+  auto val_tensor = val->cast<tensor::BaseTensorPtr>();
+  auto grad_data = val_tensor->auto_grad_meta_data();
+  return grad_data != nullptr && grad_data->input_type() == InputType::kOpOutput;
+}
+
 bool NeedBroaden(const py::object &obj, const ValuePtr &value) {
   return TensorArgMutable(obj, value) || Mutable(obj, value) || value->isa<tensor::MetaSparseTensor>();
 }
@@ -328,9 +357,8 @@ bool FuncGraphBuilder::IsParameterSequence(const py::object &object) {
   return true;
 }
 
-AbstractWrapperPtr FuncGraphBuilder::AddTopGraphArgInput(const py::object &object) {
+AbstractBasePtr FuncGraphBuilder::BuildAbstractForInputObject(const py::object &object) {
   if (object.ptr() == nullptr) {
-    MS_LOG(INFO) << "Get top graph arg input failed.";
     return nullptr;
   }
   auto value = ConvertPyObjToValue(object);
@@ -341,7 +369,32 @@ AbstractWrapperPtr FuncGraphBuilder::AddTopGraphArgInput(const py::object &objec
   AbstractBasePtr abs = abstract::ToAbstract(value, nullptr, nullptr);
   if (broaden) {
     abs = AbstractBroaden(abs);
+  } else if (HasTensorWithGradData(object)) {
+    py::object can_be_mutable = python_adapter::CallPyFn("mindspore.common.mutable", "_check_element_type", object);
+    // Mutable can only handle scene when all element in python object can be braoden.
+    // If input sequence contains element such as None, string, mutable can not add be the input sequence.
+    if (!py::bool_(can_be_mutable)) {
+      MS_LOG(EXCEPTION) << "Input " << py::str(object) << " contains tensor with gradient but can not mutable.";
+    }
+    MS_LOG(INFO) << "Input object " << py::str(object) << " has tensor with auto grad data, need broaden";
+    abs = AbstractBroaden(abs);
   }
+  return abs;
+}
+
+AbstractWrapperPtr FuncGraphBuilder::AddTopGraphArgInput(const py::object &object) {
+  if (object.ptr() == nullptr) {
+    MS_LOG(INFO) << "Get top graph arg input failed.";
+    return nullptr;
+  }
+  if (py::isinstance<Cell>(object) || PyFunction_Check(object.ptr()) || PyMethod_Check(object.ptr())) {
+    return nullptr;
+  }
+  auto value = ConvertPyObjToValue(object);
+  if (value == nullptr) {
+    return nullptr;
+  }
+  auto abs = BuildAbstractForInputObject(object);
   if (abs == nullptr) {
     MS_LOG(INFO) << "Failed to add input for python object: " << std::string(py::str(object)) << "  " << object.ptr();
     return nullptr;
@@ -383,14 +436,9 @@ AbstractWrapperPtr FuncGraphBuilder::AddTopGraphVargsInputs(const py::object &va
   auto para = graph_->add_parameter();
   for (size_t i = 0; i < elements.size(); ++i) {
     auto cur_obj = vargs_tuple[i].cast<py::object>();
-    auto cur_val = elements[i];
-    bool broaden = NeedBroaden(cur_obj, cur_val);
-    auto cur_abs = abstract::ToAbstract(cur_val, nullptr, nullptr);
-    if (broaden) {
-      cur_abs = AbstractBroaden(cur_abs);
-    }
+    auto cur_abs = BuildAbstractForInputObject(cur_obj);
     if (cur_abs == nullptr) {
-      MS_LOG(INFO) << "Fail to convert args element " << cur_val->ToString();
+      MS_LOG(INFO) << "Fail to convert args element " << py::str(cur_obj);
       return nullptr;
     }
     new_elements.push_back(cur_abs);
@@ -437,13 +485,9 @@ AbstractWrapperPtr FuncGraphBuilder::AddTopGraphKwargsInputs(const py::object &k
       return nullptr;
     }
     auto cur_val_obj = kwargs_dict[cur_key_obj];
-    auto cur_value_abs = abstract::ToAbstract(cur_val, nullptr, nullptr);
-    bool broaden = NeedBroaden(cur_val_obj, cur_val);
-    if (broaden) {
-      cur_value_abs = AbstractBroaden(cur_value_abs);
-    }
+    auto cur_value_abs = BuildAbstractForInputObject(cur_val_obj);
     if (cur_value_abs == nullptr) {
-      MS_LOG(INFO) << "Fail to convert kwargs value element " << cur_val->ToString();
+      MS_LOG(INFO) << "Fail to convert kwargs value element " << py::str(cur_val_obj);
       return nullptr;
     }
     auto cur_key_abs = abstract::ToAbstract(cur_key_val, nullptr, nullptr);
