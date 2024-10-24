@@ -37,7 +37,7 @@ bool IsSupportType(const TypeId &type) {
 
 bool InputCheck(const BaseTensorPtr &x) { return x->is_contiguous() && IsSupportType(x->data_type()); }
 
-DvmKernelAscend *GetKernel(const DeviceContext *device_context, size_t stream_id) {
+inline DvmKernelAscend *GetKernel(const DeviceContext *device_context, size_t stream_id) {
   auto k = static_cast<DvmKernelAscend *>(DvmKernelManager::Instance().Get());
   if (!k->SetContextAndStream(device_context, stream_id)) {
     MS_LOG(WARNING) << "DvmKernelFlush";
@@ -47,6 +47,38 @@ DvmKernelAscend *GetKernel(const DeviceContext *device_context, size_t stream_id
     (void)k->SetContextAndStream(device_context, stream_id);
   }
   return k;
+}
+
+void UnaryCall(const OpRunnerPtr &op, const BaseTensorPtr &input, std::vector<tensor::BaseTensorPtr> *outputs,
+               dvm::UnaryOpType op_type) {
+  op->ProfileMemoryInfo();
+  auto device_context = op->device_context();
+  auto stream_id = op->stream_id();
+  // invoke this function before calling DvmKernelAscend::Input which needs DeviceAddress
+  PyBoostUtils::PrepareOpInputs(device_context, stream_id, input);
+  auto k = GetKernel(device_context, stream_id);
+  auto obj = k->kernel_.Unary(op_type, k->Input(input));
+  outputs->push_back(std::make_shared<tensor::BaseTensor>(input->data_type(), input->shape()));
+  (*outputs)[0]->set_need_pipeline_sync(true);
+  // invoke this function before calling DvmKernelAscend::Output which needs DeviceAddress
+  PyBoostUtils::PrepareOpOutputs(device_context, stream_id, *outputs);
+  k->Output((*outputs)[0], obj);
+  op->CreateOutputSimpleInfoForView();
+}
+
+void BinaryCall(const OpRunnerPtr &op, const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor,
+                std::vector<tensor::BaseTensorPtr> *outputs, dvm::BinaryOpType op_type) {
+  op->ProfileMemoryInfo();
+  auto device_context = op->device_context();
+  auto stream_id = op->stream_id();
+  PyBoostUtils::PrepareOpInputs(device_context, stream_id, input_tensor, other_tensor);
+  auto k = GetKernel(device_context, stream_id);
+  auto obj = k->kernel_.Binary(op_type, k->Input(input_tensor), k->Input(other_tensor));
+  outputs->push_back(std::make_shared<tensor::BaseTensor>(input_tensor->data_type(), k->GetShape(obj)));
+  (*outputs)[0]->set_need_pipeline_sync(true);
+  PyBoostUtils::PrepareOpOutputs(device_context, stream_id, *outputs);
+  k->Output((*outputs)[0], obj);
+  op->CreateOutputSimpleInfoForView();
 }
 }  // namespace
 
@@ -84,18 +116,9 @@ tensor::BaseTensorPtr AbsAscendDvm::Call(const BaseTensorPtr &input_tensor) {
     return AbsAscend::Call(input_tensor);
   }
   MS_LOG(DEBUG) << op_name() << " call start";
-  ProfileMemoryInfo();
-  PyBoostUtils::PrepareOpInputs(device_context_, stream_id_, input_tensor);
-  auto k = GetKernel(device_context_, stream_id_);
-  auto obj = k->kernel_.Unary(dvm::UnaryOpType::kAbs, k->Input(input_tensor));
-  auto output_tensor = std::make_shared<tensor::BaseTensor>(input_tensor->data_type(), input_tensor->shape());
-  output_tensor->set_need_pipeline_sync(true);
-  outputs_.push_back(output_tensor);
-  PyBoostUtils::PrepareOpOutputs(device_context_, stream_id_, outputs_);
-  k->Output(output_tensor, obj);
-  CreateOutputSimpleInfoForView();
+  UnaryCall(get_op(), input_tensor, &outputs_, dvm::UnaryOpType::kAbs);
   MS_LOG(DEBUG) << op_name() << " call end";
-  return output_tensor;
+  return outputs_[0];
 }
 MS_REG_PYBOOST_DVM_OP(Ascend, Abs);
 
@@ -124,18 +147,9 @@ tensor::BaseTensorPtr ExpAscendDvm::Call(const BaseTensorPtr &input_tensor) {
     return ExpAscend::Call(input_tensor);
   }
   MS_LOG(DEBUG) << op_name() << " call start";
-  ProfileMemoryInfo();
-  PyBoostUtils::PrepareOpInputs(device_context_, stream_id_, input_tensor);
-  auto k = GetKernel(device_context_, stream_id_);
-  auto obj = k->kernel_.Unary(dvm::UnaryOpType::kExp, k->Input(input_tensor));
-  auto output_tensor = std::make_shared<tensor::BaseTensor>(input_tensor->data_type(), input_tensor->shape());
-  output_tensor->set_need_pipeline_sync(true);
-  outputs_.push_back(output_tensor);
-  PyBoostUtils::PrepareOpOutputs(device_context_, stream_id_, outputs_);
-  k->Output(output_tensor, obj);
-  CreateOutputSimpleInfoForView();
+  UnaryCall(get_op(), input_tensor, &outputs_, dvm::UnaryOpType::kExp);
   MS_LOG(DEBUG) << op_name() << " call end";
-  return output_tensor;
+  return outputs_[0];
 }
 MS_REG_PYBOOST_DVM_OP(Ascend, Exp);
 
@@ -144,18 +158,9 @@ tensor::BaseTensorPtr SqrtAscendDvm::Call(const BaseTensorPtr &x_tensor) {
     return SqrtAscend::Call(x_tensor);
   }
   MS_LOG(DEBUG) << op_name() << " call start";
-  ProfileMemoryInfo();
-  PyBoostUtils::PrepareOpInputs(device_context_, stream_id_, x_tensor);
-  auto k = GetKernel(device_context_, stream_id_);
-  auto obj = k->kernel_.Unary(dvm::UnaryOpType::kSqrt, k->Input(x_tensor));
-  auto output_tensor = std::make_shared<tensor::BaseTensor>(x_tensor->data_type(), x_tensor->shape());
-  output_tensor->set_need_pipeline_sync(true);
-  outputs_.push_back(output_tensor);
-  PyBoostUtils::PrepareOpOutputs(device_context_, stream_id_, outputs_);
-  k->Output(output_tensor, obj);
-  CreateOutputSimpleInfoForView();
+  UnaryCall(get_op(), x_tensor, &outputs_, dvm::UnaryOpType::kSqrt);
   MS_LOG(DEBUG) << op_name() << " call end";
-  return output_tensor;
+  return outputs_[0];
 }
 MS_REG_PYBOOST_DVM_OP(Ascend, Sqrt);
 
@@ -164,18 +169,9 @@ tensor::BaseTensorPtr AddAscendDvm::Call(const BaseTensorPtr &input_tensor, cons
     return AddAscend::Call(input_tensor, other_tensor);
   }
   MS_LOG(DEBUG) << op_name() << " call start";
-  ProfileMemoryInfo();
-  PyBoostUtils::PrepareOpInputs(device_context_, stream_id_, input_tensor, other_tensor);
-  auto k = GetKernel(device_context_, stream_id_);
-  auto obj = k->kernel_.Binary(dvm::BinaryOpType::kAdd, k->Input(input_tensor), k->Input(other_tensor));
-  auto output_tensor = std::make_shared<tensor::BaseTensor>(input_tensor->data_type(), k->GetShape(obj));
-  output_tensor->set_need_pipeline_sync(true);
-  outputs_.push_back(output_tensor);
-  PyBoostUtils::PrepareOpOutputs(device_context_, stream_id_, outputs_);
-  k->Output(output_tensor, obj);
-  CreateOutputSimpleInfoForView();
+  BinaryCall(get_op(), input_tensor, other_tensor, &outputs_, dvm::BinaryOpType::kAdd);
   MS_LOG(DEBUG) << op_name() << " call end";
-  return output_tensor;
+  return outputs_[0];
 }
 MS_REG_PYBOOST_DVM_OP(Ascend, Add);
 
@@ -184,18 +180,9 @@ tensor::BaseTensorPtr MulAscendDvm::Call(const BaseTensorPtr &input_tensor, cons
     return MulAscend::Call(input_tensor, other_tensor);
   }
   MS_LOG(DEBUG) << op_name() << " call start";
-  ProfileMemoryInfo();
-  PyBoostUtils::PrepareOpInputs(device_context_, stream_id_, input_tensor, other_tensor);
-  auto k = GetKernel(device_context_, stream_id_);
-  auto obj = k->kernel_.Binary(dvm::BinaryOpType::kMul, k->Input(input_tensor), k->Input(other_tensor));
-  auto output_tensor = std::make_shared<tensor::BaseTensor>(input_tensor->data_type(), k->GetShape(obj));
-  output_tensor->set_need_pipeline_sync(true);
-  outputs_.push_back(output_tensor);
-  PyBoostUtils::PrepareOpOutputs(device_context_, stream_id_, outputs_);
-  k->Output(output_tensor, obj);
-  CreateOutputSimpleInfoForView();
+  BinaryCall(get_op(), input_tensor, other_tensor, &outputs_, dvm::BinaryOpType::kMul);
   MS_LOG(DEBUG) << op_name() << " call end";
-  return output_tensor;
+  return outputs_[0];
 }
 MS_REG_PYBOOST_DVM_OP(Ascend, Mul);
 
@@ -204,18 +191,9 @@ tensor::BaseTensorPtr SubAscendDvm::Call(const BaseTensorPtr &input_tensor, cons
     return SubAscend::Call(input_tensor, other_tensor);
   }
   MS_LOG(DEBUG) << op_name() << " call start";
-  ProfileMemoryInfo();
-  PyBoostUtils::PrepareOpInputs(device_context_, stream_id_, input_tensor, other_tensor);
-  auto k = GetKernel(device_context_, stream_id_);
-  auto obj = k->kernel_.Binary(dvm::BinaryOpType::kSub, k->Input(input_tensor), k->Input(other_tensor));
-  auto output_tensor = std::make_shared<tensor::BaseTensor>(input_tensor->data_type(), k->GetShape(obj));
-  output_tensor->set_need_pipeline_sync(true);
-  outputs_.push_back(output_tensor);
-  PyBoostUtils::PrepareOpOutputs(device_context_, stream_id_, outputs_);
-  k->Output(output_tensor, obj);
-  CreateOutputSimpleInfoForView();
+  BinaryCall(get_op(), input_tensor, other_tensor, &outputs_, dvm::BinaryOpType::kSub);
   MS_LOG(DEBUG) << op_name() << " call end";
-  return output_tensor;
+  return outputs_[0];
 }
 MS_REG_PYBOOST_DVM_OP(Ascend, Sub);
 
@@ -224,23 +202,13 @@ tensor::BaseTensorPtr DivAscendDvm::Call(const BaseTensorPtr &input_tensor, cons
     return DivAscend::Call(input_tensor, other_tensor);
   }
   MS_LOG(DEBUG) << op_name() << " call start";
-  ProfileMemoryInfo();
-  PyBoostUtils::PrepareOpInputs(device_context_, stream_id_, input_tensor, other_tensor);
-  auto k = GetKernel(device_context_, stream_id_);
-  auto obj = k->kernel_.Binary(dvm::BinaryOpType::kDiv, k->Input(input_tensor), k->Input(other_tensor));
-  auto output_tensor = std::make_shared<tensor::BaseTensor>(input_tensor->data_type(), k->GetShape(obj));
-  output_tensor->set_need_pipeline_sync(true);
-  outputs_.push_back(output_tensor);
-  PyBoostUtils::PrepareOpOutputs(device_context_, stream_id_, outputs_);
-  k->Output(output_tensor, obj);
-  CreateOutputSimpleInfoForView();
+  BinaryCall(get_op(), input_tensor, other_tensor, &outputs_, dvm::BinaryOpType::kDiv);
   MS_LOG(DEBUG) << op_name() << " call end";
-  return output_tensor;
+  return outputs_[0];
 }
 MS_REG_PYBOOST_DVM_OP(Ascend, Div);
 
 tensor::BaseTensorPtr SigmoidAscendDvm::Call(const BaseTensorPtr &input_tensor) {
-  // MS_LOG(DEBUG) << TypeIdToString(input_tensor->data_type());
   if (!InputCheck(input_tensor)) {
     return SigmoidAscend::Call(input_tensor);
   }
