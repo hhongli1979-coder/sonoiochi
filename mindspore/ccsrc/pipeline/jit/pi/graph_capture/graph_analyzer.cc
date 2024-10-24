@@ -1253,7 +1253,12 @@ static bool TryAddSubGraphOutput(CallNode *call_node, Graph *parent_graph, Graph
   return true;
 }
 
-std::vector<ValueNode *> MindGraphAnalyzer::AnalyzeRecursive(Graph *graph, bool is_top_graph) {
+std::pair<bool, std::vector<ValueNode *>> MindGraphAnalyzer::AnalyzeRecursive(Graph *graph, bool is_top_graph) {
+  if (!is_top_graph) {
+    if (graph->ShouldNeverCompile()) {
+      return {false, {}};
+    }
+  }
   // 1.UD analyze: alive nodes analysis for current graph
   const int origin_break_bci = graph->GetStopTraceBci();
   std::vector<ValueNode *> aliveLocals = GetAliveLocals(graph);
@@ -1296,18 +1301,17 @@ std::vector<ValueNode *> MindGraphAnalyzer::AnalyzeRecursive(Graph *graph, bool 
     if (call_node != nullptr) {
       MS_LOG(INFO) << "Found graph break at calling sub-graph: " << call_node->ToString();
       Graph *sub_graph = call_node->GetSubGraph();
-      int subgraph_orig_bci = sub_graph->GetStopTraceBci();
 
-      const std::vector<ValueNode *> &sub_graph_outputs = AnalyzeRecursive(sub_graph, false);
+      auto [has_graph, sub_graph_outputs] = AnalyzeRecursive(sub_graph, false);
 
-      bool succ = false;
-      if (sub_graph_outputs.empty() && sub_graph->GetStopTraceBci() == subgraph_orig_bci) {
-        MS_LOG(DEBUG) << "Subgraph is empty";
-        succ = true;
-      } else {
-        succ = TryAddSubGraphOutput(call_node, graph, sub_graph);
+      if (has_graph) {
+        if (sub_graph_outputs.empty()) {
+          MS_LOG(INFO) << "Subgraph is empty: " << sub_graph;
+        } else {
+          has_graph = TryAddSubGraphOutput(call_node, graph, sub_graph);
+        }
       }
-      if (succ) {
+      if (has_graph) {
         graph_outputs.insert(graph_outputs.end(), sub_graph_outputs.begin(), sub_graph_outputs.end());
         graphs_list_.push_front(sub_graph);
         if (is_top_graph) {
@@ -1320,7 +1324,7 @@ std::vector<ValueNode *> MindGraphAnalyzer::AnalyzeRecursive(Graph *graph, bool 
       }
     }
   }
-  return graph_outputs;
+  return {true, graph_outputs};
 }
 
 bool MindGraphAnalyzer::AnalyzeSubGraphAliveLocals(Graph *sub_graph, const std::vector<ValueNode *> &alive_nodes,
@@ -1369,12 +1373,12 @@ bool MindGraphAnalyzer::AnalyzeSubGraphAliveLocals(Graph *sub_graph, const std::
     if (std::find(traced_nodes.begin(), traced_nodes.end(), node) == traced_nodes.end()) {
       MS_LOG(INFO) << "Not a traced node, skip it: " << node->ToString();
       continue;
-//      MS_LOG(INFO) << "Can not build graph, graph is empty";
-//      sub_graph->StopTraceAt(0, StopTraceReason::kStopTraceDataDependsOnGraphOut);
-//      func_graph_builder->ClearOutputNodes();
-//      sub_graph_outputs->clear();
-//      finish = true;
-//      break;
+      //      MS_LOG(INFO) << "Can not build graph, graph is empty";
+      //      sub_graph->StopTraceAt(0, StopTraceReason::kStopTraceDataDependsOnGraphOut);
+      //      func_graph_builder->ClearOutputNodes();
+      //      sub_graph_outputs->clear();
+      //      finish = true;
+      //      break;
     }
     int new_break_bci = node->bci();
     if (new_break_bci <= 0 || new_break_bci >= sub_graph->GetStopTraceBci()) {

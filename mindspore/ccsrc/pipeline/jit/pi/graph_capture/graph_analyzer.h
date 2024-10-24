@@ -162,7 +162,7 @@ class MindGraphAnalyzer : public GraphAnalyzer {
   void ResetSideEffectRecord() const override;
 
  private:
-  std::vector<ValueNode *> AnalyzeRecursive(Graph *graph, bool is_top_graph);
+  std::pair<bool, std::vector<ValueNode *>> AnalyzeRecursive(Graph *graph, bool is_top_graph);
   bool AnalyzeSubGraphAliveLocals(Graph *sub_graph, const std::vector<ValueNode *> &alive_nodes,
                                   std::vector<ValueNode *> *sub_graph_outputs);
 

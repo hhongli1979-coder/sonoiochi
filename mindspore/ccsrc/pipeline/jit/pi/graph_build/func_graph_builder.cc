@@ -1243,7 +1243,8 @@ FuncGraphPtr FuncGraphBuilder::graph(bool force) {
 
 void FuncGraphBuilder::ClearNodeAbstract() {
   if (!has_set_output_) {
-    MS_LOG(INTERNAL_EXCEPTION) << "Graph not generated, can not clear abstract.";
+    //    MS_LOG(INTERNAL_EXCEPTION) << "Graph not generated, can not clear abstract.";
+    MS_LOG(INFO) << "Graph not generated, can not clear abstract.";
   }
   static const auto enable_eliminate_unused_element = (common::GetCompileConfig("ENABLE_DDE") != "0");
   auto top_graph = graph();

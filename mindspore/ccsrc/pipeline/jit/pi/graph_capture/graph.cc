@@ -177,6 +177,7 @@ bool Graph::IsBreakAtLoop() const {
  */
 bool Graph::ShouldNeverCompile() const {
   if (this->IsBreakAtLoop() && !this->RestoreLoopStatus()) {
+    MS_LOG(DEBUG) << "Is break at loop, should never compile";
     return true;
   }
 

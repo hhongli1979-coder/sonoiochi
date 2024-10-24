@@ -13,8 +13,8 @@
 # limitations under the License.
 # ============================================================================
 """test graph break in call_function"""
-import random
 
+import mindspore as ms
 from mindspore import Tensor, jit, context, ops
 from mindspore._c_expression import get_code_extra
 
@@ -244,7 +244,7 @@ def test_call_function_graph_break_three_layers_v2():
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-def test_call_function_graph_break_in_loop():
+def test_call_function_graph_break_in_loop_v1():
     """
     Feature: test graph break in call_function.
     Description: graph break in for loop.
@@ -272,6 +272,458 @@ def test_call_function_graph_break_in_loop():
     o2 = f1(x)
 
     match_array(o1, o2)
+    assert_graph_break_count(f1, 1)
+
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_call_function_graph_break_in_loop_v2():
+    """
+    Feature: test graph break in call_function.
+    Description: graph break in for loop.
+    Expectation: The result of PIJit is same as pynative.
+    """
+
+    def f3(x, y):
+        result = ops.zeros_like(x)
+        for i in range(5):
+            next(G)  # graph break
+            result += x * y
+        return result
+
+    def f2(x):
+        y = ms.tensor([2.0])
+        result = f3(x, y)
+        return result * 2
+
+    def f1(x):
+        result = f2(x)
+        return result + 1
+
+    x = ops.randn(3, 3)
+    o1 = f1(x)
+
+    compiled_f1 = jit(f1, mode='PIJit', jit_config=jit_cfg)
+    o2 = compiled_f1(x)
+
+    match_array(o1, o2, error=7)
+    assert_graph_break_count(compiled_f1, 1)
+
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_call_function_graph_break_in_loop_v3():
+    """
+    Feature: test graph break in call_function.
+    Description: graph break in for loop.
+    Expectation: The result of PIJit is same as pynative.
+    """
+
+    def f3(x: Tensor, num_loops: int) -> Tensor:
+        result = ops.zeros_like(x)
+        result += num_loops
+        for i in range(num_loops):
+            result += x * i
+            print('GRAPH BREAK', end='\n\n')
+            result = ops.relu(result)
+            result = result / (i + 1)
+        return result
+
+    def f2(x: Tensor, num_loops: int) -> Tensor:
+        x = x * 2
+        x = ops.sin(x)
+        return f3(x, num_loops)
+
+    def f1(x: Tensor, num_loops: int) -> Tensor:
+        x = x + 1
+        x = ops.cos(x)
+        return f2(x, num_loops)
+
+    x = ops.randn(10)
+    num_loops = 5
+    o1 = f1(x, num_loops)
+
+    compiled_f1 = jit(f1, mode='PIJit', jit_config=jit_cfg)
+    o2 = compiled_f1(x, num_loops)
+
+    match_array(o1, o2, error=7)
+    assert_graph_break_count(compiled_f1, 1)
+
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_call_function_graph_break_in_loop_v4():
+    """
+    Feature: test graph break in call_function.
+    Description: graph break in for loop.
+    Expectation: The result of PIJit is same as pynative.
+    """
+
+    def f3(input_tensor, loop_count):
+        result = ops.zeros_like(input_tensor)
+        for i in range(loop_count):
+            temp = input_tensor * i
+            result = result + ops.sin(temp)
+            if i % 2 == 0:
+                next(G)  # graph break
+                result = result * 2
+            else:
+                result = result / 2
+                next(G)  # graph break
+        return result
+
+    def f2(input_tensor, loop_count, factor):
+        a = input_tensor + factor
+        b = a * 2
+        c = ops.relu(b)
+        result = f3(c, loop_count)
+        d = result - factor
+        e = ops.sum(d)
+        return e
+
+    def f1(input_tensor, loop_count=5):
+        factor = ms.tensor(2.0)
+        intermediate_result = f2(input_tensor, loop_count, factor)  # 调用中间层函数
+        final_result = intermediate_result * input_tensor
+        output = ops.mean(final_result)
+        return output
+
+    x = ops.randn(3, 4)
+    o1 = f1(x)
+
+    compiled_f1 = jit(f1, mode='PIJit', jit_config=jit_cfg)
+    o2 = compiled_f1(x)
+
+    match_array(o1, o2, error=7)
+    assert_graph_break_count(compiled_f1, 1)
+
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_call_function_graph_break_in_loop_v5():
+    """
+    Feature: test graph break in call_function.
+    Description: graph break in for loop.
+    Expectation: The result of PIJit is same as pynative.
+    """
+
+    def f3(x: Tensor, repeat_times: int) -> Tensor:
+        result = x
+        for i in range(repeat_times):
+            result = result * 2 + ops.sin(result)
+
+        count = 0
+        while count < 3:
+            result = ops.relu(result) + ops.mean(result)
+            count += 1
+            next(G)  # graph break
+        return result
+
+    def f2(input_dict: dict) -> Tensor:
+        tensor_data = input_dict['data']
+        repeat_count = input_dict['count']
+        processed = tensor_data * 3.0 + ops.ones_like(tensor_data)
+        return f3(processed, repeat_count)
+
+    def f1(input_tensor: Tensor) -> Tensor:
+        input_dict = {
+            'data': input_tensor + 1.0,
+            'count': 5
+        }
+        result = f2(input_dict)
+        return ops.relu(result)
+
+    x = ops.randn(3, 4)
+    o1 = f1(x)
+
+    compiled_f1 = jit(f1, mode='PIJit', jit_config=jit_cfg)
+    o2 = compiled_f1(x)
+
+    match_array(o1, o2, error=7)
+    assert_graph_break_count(compiled_f1, 1)
+
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_call_function_graph_break_in_loop_v6():
+    """
+    Feature: test graph break in call_function.
+    Description: graph break at loop condition.
+    Expectation: The result of PIJit is same as pynative.
+    """
+
+    def f2(x: Tensor, y: int):
+        a = ops.ones((5, 5))
+        b = x + a
+        c = ops.zeros((5, 5))
+
+        while ops.sum(b) < 100:  # graph break
+            b = b * 2.5
+            c = c + b
+            d = ops.matmul(b, c)
+
+        e = ops.sin(d)
+        return e.mean()
+
+    def f1(t: Tensor, params: dict):
+        x = t * 2
+        y = params['factor']
+        z = f2(x, y)
+        w = ops.exp(z)
+        v = w + ms.tensor(params['offset'])
+        return ops.tanh(v)
+
+    x = ops.ones((5, 5))
+    params = {'factor': 3, 'offset': 1.5}
+    o1 = f1(x, params)
+
+    compiled_f1 = jit(f1, mode='PIJit', jit_config=jit_cfg)
+    o2 = compiled_f1(x, params)
+
+    match_array(o1, o2, error=7)
+    assert_graph_break_count(compiled_f1, 1)
+
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_call_function_graph_break_in_loop_v7():
+    """
+    Feature: test graph break in call_function.
+    Description: 1.graph break at loop body; 2.f1 call f2 at last statement.
+    Expectation: The result of PIJit is same as pynative.
+    """
+
+    def f2(x, y):
+        z = x + y
+        count = 0
+        while count < 3:
+            print('GRAPH BREAK', end='\n\n')
+            z = z * 2
+            z = z - 1
+            count += 1
+        return z
+
+    def f1(a, b):
+        c = a ** 2
+        d = b + 2
+        return f2(c, d)
+
+    x = Tensor([1, 2, 3])
+    y = Tensor([4, 5, 6])
+    o1 = f1(x, y)
+
+    compiled_f1 = jit(f1, mode='PIJit', jit_config=jit_cfg)
+    o2 = compiled_f1(x, y)
+
+    match_array(o1, o2, error=7)
+    assert_graph_break_count(compiled_f1, 1)
+
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_call_function_graph_break_in_loop_v8():
+    """
+    Feature: test graph break in call_function.
+    Description: 1.graph break at loop body; 2.f1 call f2 at last statement, and f2 call f3 at last statement.
+    Expectation: The result of PIJit is same as pynative.
+    """
+
+    def f3(x, y):
+        i = 0
+        while i < y:
+            i += 1
+            print('GRAPH BREAK', end='\n\n')
+            x = ops.sin(x)
+        return x
+
+    def f2(a, b):
+        a = a + b
+        a = ops.relu(a)
+        return f3(a, b)
+
+    def f1(x):
+        x = x * 2.0
+        x = ops.sqrt(x)
+        return f2(x, 3)
+
+    x = Tensor([1, 2, 3])
+    o1 = f1(x)
+
+    compiled_f1 = jit(f1, mode='PIJit', jit_config=jit_cfg)
+    o2 = compiled_f1(x)
+
+    match_array(o1, o2, error=7)
+    assert_graph_break_count(compiled_f1, 1)
+
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_call_function_graph_break_in_loop_v9():
+    """
+    Feature: test graph break in call_function.
+    Description: 1.graph break in loop body, at break statement.
+    Expectation: The result of PIJit is same as pynative.
+    """
+
+    def f2(x, y):
+        z = x + y
+        i = 0
+        while i < 10:
+            z = z * 2
+            if i % 2 != 0:
+                print('GRAPH BREAK', end='\n\n')
+                break
+            z = z - 1
+            i += 1
+        return z
+
+    def f1(a, b):
+        c = a * b
+        d = f2(c, b)
+        e = d / a
+        return e
+
+    x = Tensor([1., 2., 3.])
+    y = Tensor([4., 5., 6.])
+    o1 = f1(x, y)
+
+    compiled_f1 = jit(f1, mode='PIJit', jit_config=jit_cfg)
+    o2 = compiled_f1(x, y)
+
+    match_array(o1, o2, error=7)
+    assert_graph_break_count(compiled_f1, 1)
+
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_call_function_graph_break_in_loop_v10():
+    """
+    Feature: test graph break in call_function.
+    Description: 1.graph break at else statement (after loop body).
+    Expectation: The result of PIJit is same as pynative.
+    """
+
+    def f2(x, threshold):
+        result = ops.zeros_like(x)
+        i = 0
+        while i < x.shape[0]:
+            result += x * 2
+            if i > threshold:
+                break  # shouldn't reach here
+            result += 1
+            i += 1
+        else:
+            print('GRAPH BREAK', end='\n\n')
+            result = result / 2
+        return result
+
+    def f1(x, y):
+        z = x + y
+        w = f2(z, 10)
+        return w * 2
+
+    x = ops.randn(2, 4)
+    y = ops.randn(2, 4)
+    o1 = f1(x, y)
+
+    compiled_f1 = jit(f1, mode='PIJit', jit_config=jit_cfg)
+    o2 = compiled_f1(x, y)
+
+    match_array(o1, o2, error=7)
+    assert_graph_break_count(compiled_f1, 1)
+
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_call_function_graph_break_in_loop_v11():
+    """
+    Feature: test graph break in call_function.
+    Description: 1.graph break at while-loop body; 2.the last statement of loop body is Return (which means this the loop will only be executed once)
+    Expectation: The result of PIJit is same as pynative.
+    """
+
+    def f2(x, y):
+        z = x + y
+        i = 0
+        while i < 3:
+            z = z * 2
+            print('GRAPH BREAK', end='\n\n')
+            i += 1
+            return z  # the last statement of loop body is Return
+
+    def f1(a, b):
+        c = a * b
+        d = f2(c, b)
+        e = d + c
+        return e
+
+    x = ops.randn(2, 4)
+    y = ops.randn(2, 4)
+    o1 = f1(x, y)
+
+    compiled_f1 = jit(f1, mode='PIJit', jit_config=jit_cfg)
+    o2 = compiled_f1(x, y)
+
+    match_array(o1, o2, error=7)
+    assert_graph_break_count(compiled_f1, 1)
+
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_call_function_graph_break_in_loop_v12():
+    """
+    Feature: test graph break in call_function.
+    Description: 1.graph break at for-in-range-loop body; 2.the last statement of loop body is Return (which means this the loop will only be executed once)
+    Expectation: The result of PIJit is same as pynative.
+    """
+
+    def f2(x, y):
+        z = x + y
+        for i in range(3):
+            z = z + i
+            print('GRAPH BREAK', end='\n\n')
+            return z  # the last statement of loop body is Return
+
+    def f1(a, b):
+        c = a * b
+        d = f2(c, b)
+        e = d + c
+        return e
+
+    x = ops.randn(2, 4)
+    y = ops.randn(2, 4)
+    o1 = f1(x, y)
+
+    compiled_f1 = jit(f1, mode='PIJit', jit_config=jit_cfg)
+    o2 = compiled_f1(x, y)
+
+    match_array(o1, o2, error=7)
+    assert_graph_break_count(compiled_f1, 1)
+
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_call_function_graph_break_in_loop_v13():
+    """
+    Feature: test graph break in call_function.
+    Description: 1.f1 call f2 in loop; 2.f2 has graph break.
+    Expectation: The result of PIJit is same as pynative.
+    """
+
+    def f2(x, y):
+        z = x - y
+        z = z * 2
+        print('GRAPH BREAK', end='\n\n')
+        z = ops.sin(z)
+        return z
+
+    def f1(x, params):
+        result = x
+        for i in range(3):
+            result = ops.relu(result)
+            result = f2(result, params['y'])
+            result = ops.exp(result)
+        return result
+
+    x = Tensor([1., 2., 3.])
+    params = {
+        'y': Tensor([4.0, 5.0, 6.0])
+    }
+    o1 = f1(x, params)
+
+    compiled_f1 = jit(f1, mode='PIJit', jit_config=jit_cfg)
+    o2 = compiled_f1(x, params)
+
+    match_array(o1, o2, error=7)
+    assert_graph_break_count(compiled_f1, 1)
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
