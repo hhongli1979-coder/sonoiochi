@@ -1,0 +1,6 @@
+sub:
+  - op_yaml: sub_ext_op.yaml
+    py_method: tensor_sub # callback to python function "def tensor_sub"
+    Ascend: pyboost
+    CPU: pyboost
+    GPU: pyboost

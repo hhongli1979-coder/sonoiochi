@@ -175,7 +175,6 @@ BuiltInTypeMap &GetMethodMap() {
        {"slogdet", std::string("slogdet")},                                // slogdet
        {"trace", std::string("trace")},                                    // trace
        {"tril", std::string("tril")},                                      // tril
-       {"__sub__", std::string("sub")},                                    // C.sub
        {"__mul__", std::string("mul")},                                    // C.mul
        {"__matmul__", std::string("matmul")},                              // F.matmul
        {"xdivy", std::string("xdivy")},                                    // P.Xdivy
@@ -331,7 +330,6 @@ BuiltInTypeMap &GetMethodMap() {
        {"sum", std::string("sum")},                                        // P.ReduceSum
        {"sqrt", std::string("sqrt")},                                      // P.Sqrt()
        {"square", std::string("square")},                                  // P.Square()
-       {"sub", std::string("sub")},                                        // P.Sub()
        {"true_divide", std::string("true_divide")},                        // true_divide()
        {"triu", std::string("triu")},                                      // triu()
        {"subtract", std::string("subtract")},                              // true_divide()

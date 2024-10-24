@@ -1,0 +1,14 @@
+#deprecated sub
+sub:
+  args:
+    input:
+      dtype: tensor
+      type_cast: number
+    y:
+      dtype: tensor
+      type_cast: number
+  args_signature:
+    dtype_group: (input, y)
+  returns:
+    output:
+      dtype: tensor

@@ -14,14 +14,15 @@
 # ============================================================================
 """Tensor method for overload."""
 
-from mindspore.ops import operations as P
 from mindspore.ops import functional as F
-from mindspore.ops.composite.multitype_ops import _compile_utils as utils
+from mindspore.ops import operations as P
 from mindspore.ops.auto_generate import add
 from mindspore.ops.auto_generate import clamp_tensor, clamp_scalar
-from mindspore.ops.function.math_func import mean
+from mindspore.ops.auto_generate import sub
+from mindspore.ops.composite.multitype_ops import _compile_utils as utils
 from mindspore.ops.function.array_func import argmax
 from mindspore.ops.function.array_func import max as max_func
+from mindspore.ops.function.math_func import mean
 
 
 def tensor_clamp_tensor(input, min=None, max=None):
@@ -54,3 +55,7 @@ def tensor_max(input, axis=None, keepdims=False, *, initial=None, where=None, re
     if not return_indices:
         return values
     return values, indices
+
+
+def tensor_sub(input, y, alpha=1):
+    return sub(input, y)
