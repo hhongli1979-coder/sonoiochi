@@ -177,6 +177,7 @@ struct InputArgsInfo {
   SensType sens_type{SensType::kNormal};
   PrimitivePyPtr custom_bprop_prim{nullptr};
   ValuePtr out_value{nullptr};
+  abstract::AbstractBasePtr out_abs{nullptr};
   std::string obj_id;
   std::string cell_id;
   std::string already_run_cell_id;

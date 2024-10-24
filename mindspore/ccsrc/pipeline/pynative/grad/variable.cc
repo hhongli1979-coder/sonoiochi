@@ -44,6 +44,41 @@ void BackwardNode::UpdateNextEdges(const ValuePtrList &inputs) {
   }
 }
 
+void ReplaceTensorValue(ValuePtr &value, const ValuePtr &replaced_value) {
+  const auto &tensor = value->cast<tensor::BaseTensorPtr>();
+  MS_EXCEPTION_IF_NULL(tensor);
+  MS_LOG(ERROR) << "Before tensor value replace: " << tensor->ToString();
+  auto auto_grad_meta_data = tensor->auto_grad_meta_data();
+  // Get scalar tensor
+  if (auto_grad_meta_data == nullptr) {
+    return;
+  }
+  auto variable = auto_grad_meta_data->variable();
+  const auto &func_variable = std::dynamic_pointer_cast<FuncVariable>(variable);
+  if (func_variable == nullptr || !variable->is_need_grad()) {
+    return;
+  }
+  if (!func_variable->get_need_update_value()) {
+    return;
+  }
+  auto new_value_tensor = replaced_value->cast<tensor::BaseTensorPtr>();
+  tensor->set_data(new_value_tensor->data_ptr());
+  value = replaced_value;
+  MS_LOG(ERROR) << "After tensor value replace: " << tensor->ToString();
+}
+
+void ReplaceOutputValue(ValuePtr &value, const ValuePtrList &flatten_values) {
+  ValuePtrList tensor_outputs;
+  // TODO: check bool param
+  MS_LOG(ERROR) << "Before tensor value replace: " << value->ToString();
+  PyNativeAlgo::DataConvert::FlattenValueSeqArg(value, false, true, &tensor_outputs);
+  MS_LOG(ERROR) << "Size: " << tensor_outputs.size() << " " << flatten_values.size();
+  for (size_t i = 0; i < tensor_outputs.size(); ++i) {
+    ReplaceTensorValue(tensor_outputs[i], flatten_values[i]);
+  }
+  MS_LOG(ERROR) << "After tensor value replace: " << value->ToString();
+}
+
 ValuePtrList BackwardNode::PostProcess(const ValuePtrList &gradient_value) {
   ValuePtrList gradients;
   ValuePtrList flatten_values = PyNativeAlgo::DataConvert::FlattenTensorSeqInValueSeq(gradient_value, false);
@@ -55,6 +90,18 @@ ValuePtrList BackwardNode::PostProcess(const ValuePtrList &gradient_value) {
     const auto &gradient_tensor = flatten_values[index];
     (void)gradients.emplace_back(gradient_tensor);
   }
+  ValuePtrList forward_result;
+  for (auto index = gradient_index_.size(); index < flatten_values.size(); ++index) {
+    const auto output_tensor = flatten_values[index];
+    (void)forward_result.emplace_back(output_tensor);
+    MS_LOG(ERROR) << "output_tensor: " << output_tensor->ToString();
+  }
+  ValuePtrList flatten_output_values = PyNativeAlgo::DataConvert::FlattenTensorSeqInValueSeq(forward_result, false);
+  MS_LOG(ERROR) << "ValuePtr: " << op_output_->ToString() << " " << output_size_;
+  for (size_t i = 0; i < flatten_output_values.size(); ++i) {
+    MS_LOG(ERROR) << "Result: " << i << " " << flatten_output_values[i]->ToString();
+  }
+  ReplaceTensorValue(op_output_, flatten_output_values[0]);
   return gradients;
 }
 

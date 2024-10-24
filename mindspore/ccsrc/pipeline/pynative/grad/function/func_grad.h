@@ -162,6 +162,7 @@ class FuncGrad : public AutoGrad {
   ValuePtrList flatten_sens_out_{};
   FuncVariablePtr last_variable_{nullptr};
   ValuePtrList root_gradients_;
+  ValuePtr forward_result_{nullptr};
 };
 }  // namespace mindspore::pynative::autograd
 

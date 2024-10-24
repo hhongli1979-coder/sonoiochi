@@ -933,9 +933,9 @@ void GradExecutor::EndGraphInner(const py::object &obj, const py::object &out, c
   // Get top cell endgraph
   if (input_args_info->cell_id == top_cell()->cell_id()) {
     runtime::Pipeline::Get().WaitAll();
-    if (input_args_info->out_value == nullptr) {
-      input_args_info->out_value = PyNativeAlgo::DataConvert::PyObjToValue(out, false);
-    }
+    // if (input_args_info->out_value == nullptr) {
+    //   // input_args_info->out_value = PyNativeAlgo::DataConvert::PyObjToValue(out, false);
+    // }
     MS_LOG(DEBUG) << "Get cell output value " << input_args_info->out_value->ToString();
     EndGraphImpl(input_args_info);
   }

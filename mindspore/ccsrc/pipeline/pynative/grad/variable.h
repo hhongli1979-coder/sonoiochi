@@ -310,9 +310,15 @@ class FuncVariable : public Variable {
 
   std::string ToString() const override;
 
+  const bool get_need_update_value() const { return is_need_update_value; }
+
+  void set_need_update_value(bool need_update) { is_need_update_value = need_update; }
+
  private:
   // Grad for this variable, only leaf node has grad.
   tensor::BaseTensorPtr grad_;
+
+  bool is_need_update_value{false};
 };
 using FuncVariablePtr = std::shared_ptr<FuncVariable>;
 
