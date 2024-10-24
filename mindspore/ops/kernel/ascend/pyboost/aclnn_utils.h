@@ -64,7 +64,7 @@ using CacheTuple = std::tuple<uint64_t, mindspore::transform::aclOpExecutor *, P
 #define GET_EXECUTOR_FOR_PYBOOST(aclnn_api, ...)                                                  \
   [](const std::string &api_str, const auto &... args) -> auto {                                  \
     uint64_t hash_id = mindspore::transform::AclnnHash(api_str, args...);                         \
-    if (hash_id != 0 && hash_map_.count(hash_id) != 0) {                                          \
+    if (false) {                                          \
       hash_cache_.splice(hash_cache_.begin(), hash_cache_, hash_map_[hash_id]);                   \
       auto cur_run = hash_cache_.front();                                                         \
       const auto &ws_size = std::get<3>(cur_run);                                                 \
