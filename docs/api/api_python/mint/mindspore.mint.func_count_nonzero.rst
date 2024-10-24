@@ -17,5 +17,5 @@ mindspore.mint.count_nonzero
 
     异常：
         - **TypeError** - `input` 不是Tensor类型。
-        - **TypeError** - `dim` 类型不是int，tulpe(int)，list(int)或None。
+        - **TypeError** - `dim` 类型不是int，tuple(int)，list(int)或None。
         - **ValueError** - `dim` 取值不在 :math:`[-input.ndim, input.ndim)` 范围。
