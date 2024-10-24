@@ -32,6 +32,7 @@
 #include "runtime/graph_scheduler/actor/actor_set.h"
 #include "include/common/profiler.h"
 #include "include/backend/py_execute_utils.h"
+#include "backend/graph_compiler/ge_backend/ge_backend.h"
 
 namespace mindspore {
 namespace compile {
@@ -85,7 +86,7 @@ class BACKEND_EXPORT MindRTBackendBase : public Backend {
 
   // The parameter root_graph is a root graph, and the root graph maybe contain multiple sub graphs, It will traverse
   // all sub graphs to call CompileGraph.
-  const ActorInfo &CompileGraphs(const FuncGraphPtr &func_graph);
+  const ActorInfo CompileGraphs(const FuncGraphPtr &func_graph);
 
   // Run Graph in the graph mode.
   void RunGraph(const ActorInfo &actor_info, const VectorRef &args, VectorRef *outputs);
@@ -175,6 +176,8 @@ class BACKEND_EXPORT MindRTBackendBase : public Backend {
                               const device::DeviceType &new_target) const;
   bool CompileGraphsByKbkCache(const FuncGraphPtr &func_graph, DeviceContext *device_context);
   bool CacheCompileGraphs();
+  bool is_ge_backend_ = false;
+  GEBackendPtr ge_backend_;
 };
 }  // namespace compile
 }  // namespace mindspore

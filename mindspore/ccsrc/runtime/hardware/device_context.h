@@ -384,13 +384,17 @@ class GraphExecutor {
  public:
   virtual ~GraphExecutor() = default;
   virtual bool CompileGraph(const FuncGraphPtr &graph, const std::map<string, string> &compile_options) { return true; }
-  virtual bool RunGraph(const FuncGraphPtr &graph, const std::vector<tensor::Tensor> &inputs,
-                        std::vector<tensor::Tensor> *outputs, const std::map<string, string> &compile_options) {
+  virtual bool RunGraph(const FuncGraphPtr &graph, const std::vector<tensor::TensorPtr> &inputs,
+                        std::vector<tensor::TensorPtr> *outputs, const std::map<string, string> &compile_options) {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
   virtual std::string GetRandomStatus(const std::vector<FuncGraphPtr> &graphs) { return ""; }
   virtual size_t GetGraphFeatureMemory(const FuncGraphPtr &graph) const { return 0; }
-  virtual void InitGraphInfo(const FuncGraphPtr &graph) { return; };
+  virtual void InitGraphInfo(const FuncGraphPtr &graph) { return; }
+  virtual void AllocGEInputOutputMemory(const KernelGraphPtr &graph) const { return; }
+  virtual void AllocGEFixMemory() const { return; }
+  virtual void RunCheckpointGraph(const KernelGraphPtr &graph) { return; }
+  virtual void AllocGEWorkspaceMemory(const KernelGraphPtr &graph) { return; }
 
  protected:
   DeviceContext *device_context_{nullptr};

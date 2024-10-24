@@ -21,7 +21,6 @@
 #include <utility>
 #include <map>
 #include <set>
-#include "plugin/device/ascend/hal/hardware/ascend_deprecated_interface.h"
 #include "runtime/hardware/device_context.h"
 #include "runtime/device/memory_manager.h"
 #include "utils/ms_context.h"
@@ -90,8 +89,8 @@ class GeGraphExecutor : public GraphExecutor {
  public:
   ~GeGraphExecutor() override = default;
   bool CompileGraph(const FuncGraphPtr &graph, const std::map<string, string> &compile_options) override;
-  bool RunGraph(const FuncGraphPtr &graph, const std::vector<tensor::Tensor> &inputs,
-                std::vector<tensor::Tensor> *outputs, const std::map<string, string> &compile_options) override;
+  bool RunGraph(const FuncGraphPtr &graph, const std::vector<tensor::TensorPtr> &inputs,
+                std::vector<tensor::TensorPtr> *outputs, const std::map<string, string> &compile_options) override;
 
   static FuncGraphPtr BuildDFGraph(const FuncGraphPtr &anf_graph, const transform::TensorOrderMap &init_inputs_map,
                                    bool export_air);
@@ -114,8 +113,14 @@ class GeGraphExecutor : public GraphExecutor {
     output_datas_.clear();
   }
 
+  // for ge
+  void AllocGEInputOutputMemory(const KernelGraphPtr &graph) const;
+  void AllocGEWorkspaceMemory(const KernelGraphPtr &graph);
+
+  void RunCheckpointGraph(const KernelGraphPtr &graph) override;
+
  private:
-  bool RunGraphRefMode(const FuncGraphPtr &graph, const std::vector<tensor::Tensor> &inputs);
+  bool RunGraphRefMode(const FuncGraphPtr &graph, const std::vector<tensor::TensorPtr> &inputs);
   bool RunGraphRefModeInnner(const FuncGraphPtr &graph, const std::vector<GeTensor> &inputs,
                              std::vector<GeTensor> *outputs, void *stream);
   void BuildInputDataGeTensor(const KernelGraphPtr &kernel_graph);
@@ -146,6 +151,7 @@ class GeGraphExecutor : public GraphExecutor {
   int64_t pre_sink_size_{-1};
   bool disable_ge_kernel_ = IsDisableGeKernel();
   GeMessageManager ge_message_manager_;
+  mindspore::HashMap<FuncGraphPtr, bool> is_init_graph_run_;
 };
 }  // namespace ascend
 }  // namespace device

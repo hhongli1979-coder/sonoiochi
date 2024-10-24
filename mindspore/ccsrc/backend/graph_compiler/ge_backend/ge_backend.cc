@@ -1,0 +1,435 @@
+/**
+ * Copyright 2024 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include "backend/graph_compiler/ge_backend/ge_backend.h"
+
+#include <algorithm>
+#include <set>
+#include "backend/common/optimizer/common_backend_optimization.h"
+#include "include/backend/anf_runtime_algorithm.h"
+#include "ir/manager.h"
+#include "plugin/device/ascend/hal/hardware/ge_graph_optimization.h"
+#include "runtime/device/device_address_utils.h"
+#include "runtime/device/ms_device_shape_transfer.h"
+#include "include/common/utils/config_manager.h"
+#include "include/backend/debug/profiler/profiling.h"
+#include "utils/file_utils.h"
+#include "debug/data_dump/data_dumper.h"
+#ifndef ENABLE_SECURITY
+#include "include/backend/debug/data_dump/dump_json_parser.h"
+#include "include/backend/debug/data_dump/e2e_dump.h"
+#endif
+
+namespace mindspore::compile {
+namespace {
+constexpr size_t kNormalTensorNum = 1;
+constexpr size_t kMapTensorNum = 3;
+constexpr size_t kMapTensorKeyIndex = 0;
+constexpr size_t kMapTensorValueIndex = 1;
+constexpr size_t kMapTensorStatusIndex = 2;
+}  // namespace
+std::string GEBackend::CompileGraph(const FuncGraphPtr &func_graph, const device::DeviceContext *device_context) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  MS_EXCEPTION_IF_NULL(device_context);
+  MS_LOG(INFO) << "Status record: start compile graph.";
+  // Generate kernel graph.
+  std::vector<KernelGraphPtr> all_graphs;
+
+  auto device_target = device_context->GetDeviceType();
+  auto kg_mgr = std::make_shared<session::KernelGraphMgr>();
+  KernelGraphPtr root_graph = kg_mgr->ConstructKernelGraph(func_graph, &all_graphs, device_target);
+  MS_EXCEPTION_IF_NULL(root_graph);
+  for (const auto &graph : all_graphs) {
+    MS_EXCEPTION_IF_NULL(graph);
+    MS_LOG(INFO) << "Set root graph for graph: " << graph->graph_id() << " to: " << root_graph->graph_id() << ".";
+    graph->set_root_graph_id(root_graph->graph_id());
+    graph->set_run_mode(device::RunMode::kGraphMode);
+    graph->set_is_loop_count_sink(true);
+    graph->set_attrs(func_graph->attrs());
+    opt::OptimizationWithoutBackend(graph);
+  }
+
+  // Unify the MindIR, must be before of the graph optimization.
+  auto kernel_executor = device_context->GetKernelExecutor(false);
+  MS_EXCEPTION_IF_NULL(kernel_executor);
+  kernel_executor->AddMindIRPass(root_graph);
+
+  auto manager = MakeManager();
+  MS_EXCEPTION_IF_NULL(manager);
+  for (const auto &graph : all_graphs) {
+    MS_EXCEPTION_IF_NULL(graph);
+    graph->set_flag(kFlagEnableZeroCopyInGraph, true);
+    manager->AddFuncGraph(graph);
+    graph->set_manager(manager);
+    graph->SetInputNodes();
+  }
+  root_graph->SetInputNodes();
+  // std::set<KernelGraphPtr> memo;
+  // device::ascend::GEGraphOptimization::GetInstance().OptimizeGEGraph(root_graph, &memo);
+  kernel_executor->OptimizeGraph(root_graph);
+  if (!device_context->graph_executor_->CompileGraph(root_graph, {})) {
+    MS_LOG(EXCEPTION) << "Compile graph failed: " << root_graph->graph_id();
+  }
+  root_graph->CacheGraphOutputToFrontNodeWithIndex({root_graph->output()}, {func_graph->output()});
+
+  device_context->graph_executor_->InitGraphInfo(root_graph);
+
+  auto graph_info = GenerateGraphInfo(root_graph->graph_id());
+  graph_map_[graph_info] = root_graph;
+  graph_run_iter_[root_graph] = 0;
+  MS_LOG(INFO) << "Status record: end compile graph.";
+  return graph_info;
+}
+
+void GEBackend::ConstructInputs(const KernelGraphPtr &func_graph, const VectorRef &args,
+                                std::vector<tensor::TensorPtr> *inputs_tensor) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  auto inputs = func_graph->inputs();
+  if (inputs.size() != args.size()) {
+    MS_LOG(EXCEPTION) << "The args size " << args.size() << " is not equal to graph inputs size " << inputs.size();
+  }
+  std::vector<tensor::TensorPtr> args_tensor;
+  for (size_t i = 0; i < args.size(); ++i) {
+    std::vector<tensor::TensorPtr> flatten_tensors;
+    const auto &front_node = AnfAlgo::FetchFrontNodeByBackendNode(inputs[i], *func_graph);
+    AnfAlgo::FlattenInputArg(args[i], front_node, &flatten_tensors);
+    args_tensor.insert(args_tensor.end(), flatten_tensors.begin(), flatten_tensors.end());
+  }
+
+  auto input_nodes = func_graph->input_nodes();
+  if (args_tensor.size() != input_nodes.size()) {
+    MS_LOG(EXCEPTION) << "The args tensor size " << args_tensor.size() << " is not equal to graph input_nodes size "
+                      << input_nodes.size();
+  }
+
+  for (size_t i = 0; i < input_nodes.size(); ++i) {
+    auto device_tensor = AnfAlgo::GetMutableOutputAddr(input_nodes[i], 0, false);
+    MS_EXCEPTION_IF_NULL(device_tensor);
+    // skip const input
+    if (TEST_FLAG(device_tensor->flag(), device::kDeviceAddressFlagIgnoreDevicePtr)) {
+      MS_LOG(INFO) << "The input[" << i << "] is convert to const op, skip.";
+      continue;
+    }
+
+    // for weight
+    auto parameter = input_nodes[i]->cast<ParameterPtr>();
+    if (parameter != nullptr && common::AnfAlgo::IsParameterWeight(parameter)) {
+      // for unrefmode, param init in a dependent graph, and no need to put it into inputs
+      if (!IsEnableRefMode()) {
+        continue;
+      }
+      // for refmode,  copy to device just once
+      if (is_weight_init_[parameter]) {
+        continue;
+      }
+      // in different backend object, but has init
+      if (args_tensor[i]->device_address() == device_tensor) {
+        continue;
+      }
+      is_weight_init_[parameter] = true;
+    }
+
+    if (IsEnableRefMode()) {
+      // refmode, host->device
+      auto host_tensor_address =
+        std::dynamic_pointer_cast<mindspore::device::DeviceAddress>(args_tensor[i]->device_address());
+      if (host_tensor_address != device_tensor) {
+        host_tensor_address = device_tensor;
+        args_tensor[i]->set_device_address(host_tensor_address);
+      }
+      MS_EXCEPTION_IF_NULL(host_tensor_address);
+      SyncTensorData(args_tensor[i], device_tensor, input_nodes[i]);
+    } else {
+      // not refmode, just the host input tensor exclude weight
+      inputs_tensor->emplace_back(args_tensor[i]);
+    }
+  }
+}
+
+void GEBackend::SyncTensorData(const tensor::TensorPtr &host_tensor,
+                               const std::shared_ptr<device::DeviceAddress> &device_tensor, const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(host_tensor);
+  MS_EXCEPTION_IF_NULL(device_tensor);
+  MS_EXCEPTION_IF_NULL(node);
+  // memory has been allocate early in AllocGEInputOutputMemory
+  MS_EXCEPTION_IF_NULL(device_tensor->GetPtr());
+  // sync host tensor to device
+  auto get_tensor_by_index = [&host_tensor](size_t index) {
+    if (!host_tensor->isa<tensor::MapTensor>()) {
+      return host_tensor;
+    }
+    const auto &map_tensor = host_tensor->cast<tensor::MapTensorPtr>();
+    MS_EXCEPTION_IF_NULL(map_tensor);
+    switch (index) {
+      case kMapTensorKeyIndex:
+        return map_tensor->key_tensor();
+      case kMapTensorValueIndex:
+        return map_tensor->value_tensor();
+      case kMapTensorStatusIndex:
+        return map_tensor->status_tensor();
+      default:
+        MS_LOG(EXCEPTION) << "Invalid index:" << index << " for map tensor:" << host_tensor->ToString();
+    }
+  };
+  ShapeVector host_shape = {};
+  // GetRuntimePaddingShape doesn't support the value tuple node.
+  if (!node->isa<ValueNode>()) {
+    host_shape = trans::GetRuntimePaddingShape(node, 0);
+  }
+  auto get_tensor_num = (host_tensor->isa<tensor::MapTensor>() ? kMapTensorNum : kNormalTensorNum);
+  for (size_t i = 0; i < get_tensor_num; ++i) {
+    const auto &real_host_tensor = get_tensor_by_index(i);
+    MS_EXCEPTION_IF_NULL(real_host_tensor);
+    // Copy data from host tensor to device.
+    auto host_tensor_size = LongToSize(real_host_tensor->data().nbytes());
+    auto host_tensor_type = real_host_tensor->data_type();
+    if (node->isa<ValueNode>()) {
+      host_shape = real_host_tensor->shape();
+    }
+    if (!device_tensor->SyncHostToDevice(host_shape, host_tensor_size, host_tensor_type,
+                                         real_host_tensor->device_info().host_format_, real_host_tensor->data_ptr())) {
+      MS_LOG(EXCEPTION) << "SyncHostToDevice failed, node name: " + node->fullname_with_scope() +
+                             ", host tensor size: " + std::to_string(host_tensor_size) +
+                             ", host tensor type: " + std::to_string(static_cast<int>(host_tensor_type)) +
+                             ", device tensor size: " + std::to_string(device_tensor->GetSize());
+    }
+  }
+}
+
+void GEBackend::ConstructOutputs(const KernelGraphPtr &func_graph, std::vector<tensor::TensorPtr> *outputs) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  MS_EXCEPTION_IF_NULL(outputs);
+  auto graph_outputs = common::AnfAlgo::GetAllOutputWithIndex(func_graph->output());
+  for (size_t i = 0; i < graph_outputs.size(); ++i) {
+    const auto &[output_node, idx] = common::AnfAlgo::FetchRealNodeSkipMonadControl(graph_outputs[i]);
+    if (HasAbstractMonad(output_node)) {
+      continue;
+    }
+    if (common::AnfAlgo::IsNoOuputNode(output_node)) {
+      continue;
+    }
+    auto output_addr = AnfAlgo::GetMutableOutputAddr(output_node, idx, false);
+    auto out_tensor =
+      std::make_shared<tensor::Tensor>(output_addr->type_id(), output_addr->kernel_tensor()->GetShapeVector());
+    out_tensor->set_device_address(output_addr);
+    outputs->emplace_back(out_tensor);
+  }
+}
+
+void GEBackend::RunGraph(const std::string &graph_info, const device::DeviceContext *device_context,
+                         const VectorRef &args, std::vector<tensor::TensorPtr> *outputs) {
+  MS_LOG(INFO) << "Status record: start run graph: " << graph_info;
+  MS_EXCEPTION_IF_NULL(device_context);
+  MS_EXCEPTION_IF_NULL(outputs);
+  // is_run_save_graph
+  std::string graph_name = graph_info;
+  bool is_run_save_graph = false;
+  if (graph_info.substr(0, 5) == "save.") {
+    graph_name.erase(0, 5);
+    is_run_save_graph = true;
+  }
+
+  if (graph_map_.find(graph_name) == graph_map_.end()) {
+    MS_LOG(EXCEPTION) << "The graph is not found, graph: " << graph_name;
+  }
+  MS_EXCEPTION_IF_NULL(device_context->graph_executor_);
+  auto func_graph = graph_map_[graph_name];
+
+// for data_dump
+#ifndef ENABLE_SECURITY
+  bool debugger_actor_need = DumpJsonParser::GetInstance().e2e_dump_enabled();
+#endif
+#ifdef ENABLE_DEBUGGER
+  auto debugger = Debugger::GetInstance();
+  MS_EXCEPTION_IF_NULL(debugger);
+  if (debugger->DebuggerBackendEnabled()) {
+    debugger_actor_need = true;
+  }
+#endif
+#ifndef ENABLE_SECURITY
+  bool dump_flag = false;
+  if (debugger_actor_need) {
+    dump_flag = DebugOnStepBegin(func_graph);
+  }
+#endif
+
+  // for profiling
+  bool profile_started = ProfilerOnStepBegin(func_graph, device_context);
+
+  if (is_run_save_graph) {
+    device_context->graph_executor_->RunCheckpointGraph(func_graph);
+    return;
+  }
+  // alloc input, output device memory
+  device_context->graph_executor_->AllocGEInputOutputMemory(func_graph);
+  // alloc fixed feature memory when enable gekernel | const memory alloc in compilegraph
+  device_context->graph_executor_->AllocGEFixMemory();
+  // alloc workspace memory
+  device_context->graph_executor_->AllocGEWorkspaceMemory(func_graph);
+
+  // input, weight from host(args) to device(device_address in graph)
+  std::vector<tensor::TensorPtr> inputs_tensor;
+  ConstructInputs(func_graph, args, &inputs_tensor);
+
+  // run graph
+  std::vector<tensor::TensorPtr> outputs_tensor;
+  const std::map<string, string> compile_options;
+  MS_LOG(INFO) << "Start run graph, input size: " << inputs_tensor.size();
+  device_context->graph_executor_->RunGraph(func_graph, inputs_tensor, &outputs_tensor, compile_options);
+
+  // output ->VectorRef *outputs
+  ConstructOutputs(func_graph, outputs);
+
+// for data_dump
+#ifndef ENABLE_SECURITY
+  if (debugger_actor_need) {
+    DebugOnStepEnd(func_graph, device_context, dump_flag);
+  }
+#endif
+
+  // for profiling
+  ProfilerOnStepEnd(device_context, profile_started);
+
+  graph_run_iter_[func_graph]++;
+  MS_LOG(INFO) << "Status record: end run graph: " << graph_info;
+  return;
+
+  // 释放内存和其它资源
+}
+
+bool GEBackend::DebugOnStepBegin(const KernelGraphPtr &func_graph) {
+  MS_LOG(INFO) << "Debug on step begin.";
+  if (ConfigManager::GetInstance().dataset_mode() == DatasetMode::DS_SINK_MODE &&
+      ConfigManager::GetInstance().iter_num() != 1) {
+    MS_LOG(EXCEPTION) << "When using acl dump in data sink mode, sink size must be 1, but got "
+                      << ConfigManager::GetInstance().iter_num() << ".";
+  }
+  if (func_graph->IsDatasetGraph()) {
+    return false;
+  }
+
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  auto profiler = profiler::Profiler::GetInstance(kAscendDevice);
+  if (profiler == nullptr || !profiler->IsInitialized()) {
+    // &&device_ctx_->GetDeviceType() == device::DeviceType::kAscend) {
+    auto device_id = context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+    if (common::GetEnv("ENABLE_MS_GE_DUMP") != "1") {
+      return ACLDump(device_id, func_graph);
+    }
+  }
+  return false;
+}
+
+bool GEBackend::ACLDump(uint32_t device_id, const KernelGraphPtr &graph) {
+  std::vector<std::string> all_kernel_names;
+  std::vector<std::string> set_dump_names;
+  auto all_kernels = graph->execution_order();
+  std::for_each(all_kernels.begin(), all_kernels.end(), [&](const auto &k) {
+    all_kernel_names.push_back(k->fullname_with_scope());
+    auto dump_flag = common::AnfAlgo::GetDumpFlag(k);
+    if (dump_flag.has_value() && dump_flag.value().compare("true") == 0) {
+      (set_dump_names).push_back(k->fullname_with_scope());
+    }
+  });
+
+  auto step_count_num = graph_run_iter_[graph];
+  if (ConfigManager::GetInstance().dataset_mode() == DatasetMode::DS_SINK_MODE) {
+    step_count_num = 0;
+  }
+  DumpJsonParser::GetInstance().UpdateDumpIter(step_count_num);
+  MS_LOG(INFO) << "Dump iter: " << step_count_num;
+
+  auto enable_ge_dump = common::GetEnv("ENABLE_MS_GE_DUMP");
+  if (DumpJsonParser::GetInstance().async_dump_enabled() && enable_ge_dump != "1") {
+    bool is_init = false;
+    if ((enable_ge_dump != "1") && !(DumpJsonParser::GetInstance().DumpEnabledForIter())) {
+      is_init = true;
+    } else {
+      std::string dump_path = DumpJsonParser::GetInstance().path();
+      std::string dump_path_step = dump_path + "/" + std::to_string(step_count_num);
+      auto real_path = FileUtils::CreateNotExistDirs(dump_path_step, false);
+      if (!real_path.has_value()) {
+        MS_LOG(WARNING) << "Fail to create acl dump dir " << real_path.value();
+        return false;
+      }
+    }
+    auto registered_dumper = datadump::DataDumperRegister::Instance().GetDumperForBackend(device::DeviceType::kAscend);
+    if (registered_dumper != nullptr) {
+      registered_dumper->Initialize();
+      if (DumpJsonParser::GetInstance().dump_mode() ==
+          static_cast<uint32_t>(mindspore::DumpJsonParser::JsonDumpMode::DUMP_KERNELS_WITH_FLAG)) {
+        if (set_dump_names.empty()) {
+          MS_LOG(WARNING) << "[set dump] There is no target with dump flag.";
+          set_dump_names.push_back("NoSetDumpTarget");
+        }
+        registered_dumper->EnableDump(device_id, step_count_num, is_init, set_dump_names);
+      } else {
+        registered_dumper->EnableDump(device_id, step_count_num, is_init, all_kernel_names);
+      }
+    }
+    return true;
+  }
+  return false;
+}
+
+void GEBackend::DebugOnStepEnd(const KernelGraphPtr &graph, const device::DeviceContext *device_context,
+                               bool dump_flag) {
+  if (!dump_flag) {
+    return;
+  }
+  MS_LOG(INFO) << "Debug on step end. dump_iter: " << DumpJsonParser::GetInstance().cur_dump_iter();
+  auto registered_dumper = datadump::DataDumperRegister::Instance().GetDumperForBackend(device::DeviceType::kAscend);
+  if (registered_dumper != nullptr) {
+    device_context->device_res_manager_->SyncAllStreams();
+    registered_dumper->Finalize();
+  }
+  device_context->device_res_manager_->SyncAllStreams();
+}
+
+bool GEBackend::ProfilerOnStepBegin(const KernelGraphPtr &graph, const device::DeviceContext *device_context) {
+  auto profiler = profiler::Profiler::GetInstance(kAscendDevice);
+  if (profiler == nullptr || !profiler->IsInitialized() || !profiler->GetEnableFlag()) {
+    return false;
+  }
+  if (graph->IsDatasetGraph()) {
+    return false;
+  }
+
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_EXCEPTION_IF_NULL(device_context);
+  if (device_context->GetDeviceType() == device::DeviceType::kAscend) {
+    device_context->device_res_manager_->BindDeviceToCurrentThread(false);
+    MS_LOG(INFO) << "Dot step start timestamp.";
+    profiler->StepStart(graph_run_iter_[graph], device_context->device_res_manager_->GetStream());
+    return true;
+  }
+  return false;
+}
+
+void GEBackend::ProfilerOnStepEnd(const device::DeviceContext *device_context, bool profile_started) {
+  if (!profile_started) {
+    return;
+  }
+  auto profiler = profiler::Profiler::GetInstance(kAscendDevice);
+  MS_EXCEPTION_IF_NULL(device_context);
+  device_context->device_res_manager_->BindDeviceToCurrentThread(false);
+  device_context->device_res_manager_->SyncAllStreams();
+  MS_LOG(INFO) << "Dot step end timestamp.";
+  profiler->StepStop();
+  device_context->device_res_manager_->SyncAllStreams();
+}
+}  // namespace mindspore::compile
