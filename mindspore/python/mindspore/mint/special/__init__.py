@@ -18,6 +18,7 @@ from __future__ import absolute_import
 from mindspore.ops.auto_generate import erfc, expm1, sinc, log1p, round_op
 from mindspore.ops.function.nn_func import log_softmax_ext as log_softmax
 
+
 def round(input):
     r"""
     Returns half to even of a tensor element-wise.
@@ -50,7 +51,7 @@ def round(input):
         >>> print(output)
         [ 1.  2.  2.  2. -4.]
     """
-    return round_op(input, None)
+    return round_op(input, 0)
 
 __all__ = [
     'erfc',

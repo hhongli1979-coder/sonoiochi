@@ -1528,13 +1528,17 @@ void HandleFAResult(size_t actual_step, CNodePtr *acc_attention, CNodePtr *histo
       *cur_softmax_sum = CreateDepend(*cur_softmax_sum, *latest_send_oml);
       *cur_attn_out = CreateDepend(*cur_attn_out, *latest_send_oml);
     }
+    bool need_update = *latest_recv_oml == nullptr ? true : false;
     UpdateAttentionOutput(history_max, history_sum, acc_attention, *cur_softmax_max, *cur_softmax_sum, *cur_attn_out,
-                          fa_b, fa_s1, fa_n1, fa_h1, FASInputLayoutMode::BNSD, fa_index, actual_step, output_type_id);
+                          fa_b, fa_s1, fa_n1, fa_h1, FASInputLayoutMode::BNSD, fa_index, actual_step, output_type_id,
+                          need_update);
     *latest_fa_op = *acc_attention;
     if ((*latest_recv_oml) != nullptr) {
+      *latest_recv_oml = CreateDepend(*latest_recv_oml, *latest_fa_op);
       DismantleRecvOMLTensor(*latest_recv_oml, cur_attn_out, cur_softmax_max, cur_softmax_sum, q_shape);
       UpdateAttentionOutput(history_max, history_sum, acc_attention, *cur_softmax_max, *cur_softmax_sum, *cur_attn_out,
-                            fa_b, fa_s1, fa_n1, fa_h1, FASInputLayoutMode::BNSD, fa_index, actual_step, output_type_id);
+                            fa_b, fa_s1, fa_n1, fa_h1, FASInputLayoutMode::BNSD, fa_index, actual_step, output_type_id,
+                            true);
       *latest_fa_op = *acc_attention;
     }
   } else {
@@ -1561,6 +1565,7 @@ void HandleFAResult(size_t actual_step, CNodePtr *acc_attention, CNodePtr *histo
                             fa_b, fa_s1, fa_n1, fa_h1, FASInputLayoutMode::BNSD, fa_index, actual_step, output_type_id);
       *latest_fa_op = *acc_attention;
       if ((*latest_recv_oml) != nullptr) {
+        *latest_recv_oml = CreateDepend(*latest_recv_oml, *latest_fa_op);
         DismantleRecvOMLTensor(*latest_recv_oml, cur_attn_out, cur_softmax_max, cur_softmax_sum, q_shape);
         UpdateAttentionOutput(history_max, history_sum, acc_attention, *cur_softmax_max, *cur_softmax_sum,
                               *cur_attn_out, fa_b, fa_s1, fa_n1, fa_h1, FASInputLayoutMode::BNSD, fa_index, actual_step,
@@ -1739,6 +1744,7 @@ CNodePtr CreateReplaceFlashSPGraph(const FuncGraphManagerPtr &manager,
     }
   }
   acc_attention = CreateDepends(acc_attention, {latest_send_qkv, latest_recv_qkv, latest_send_oml, latest_recv_oml});
+  acc_attention->AddPrimalAttr(RING_ATTENTION_UPDATE_ATTN, MakeValue<int>(fa_index));
   acc_attention = NewCastNode(acc_attention, output_type_id);
   if (input_layout == FASInputLayoutMode::BSH) {
     auto tmp_tup1 = parallel::CreateTuple({0, 2, 1, 3});
@@ -2637,6 +2643,32 @@ bool AttachCommTupleNodeToFA(const std::map<int, std::vector<AnfNodePtr>> &index
   }
   return true;
 }
+
+void ProcessIndexMakeTupleInputMap(const AnfNodePtr &node, const CNodePtr &forward_cnode,
+                                   const NodeUsersMap &node_users_map, const std::string &origin_index,
+                                   std::map<int, std::vector<AnfNodePtr>> *index_make_tuple_input_map,
+                                   FuncGraphPtr *grad_graph) {
+  MS_LOG(INFO) << "Start to Handle the RA/FlashSP Send/Recv grad attaching for the forward comm node: "
+               << forward_cnode->DebugString();
+  auto comm_bprop_get_item = GetDoutGetItemByFuncGraphNode(node, node_users_map);
+  MS_EXCEPTION_IF_NULL(comm_bprop_get_item);
+  if (index_make_tuple_input_map->find(GetFaIndex(origin_index)) == index_make_tuple_input_map->end()) {
+    int fa_index = GetFaIndex(origin_index);
+    std::vector<AnfNodePtr> new_make_tuple_input = {NewValueNode(prim::kPrimMakeTuple), comm_bprop_get_item};
+    index_make_tuple_input_map->insert({fa_index, new_make_tuple_input});
+  } else {
+    auto &make_tuple_input = index_make_tuple_input_map->at(GetFaIndex(origin_index));
+    make_tuple_input.emplace_back(comm_bprop_get_item);
+  }
+  MS_LOG(INFO) << "Find the comm bprop getitem node to be attached: " << comm_bprop_get_item->DebugString()
+               << ", the corresponding forward node: " << forward_cnode->DebugString();
+  if (*grad_graph == nullptr) {
+    *grad_graph = comm_bprop_get_item->func_graph();
+  } else if (*grad_graph != comm_bprop_get_item->func_graph()) {
+    MS_LOG(EXCEPTION) << "Got Wrong Grad graph when attaching RA/FlashSP Send/Recv grad.";
+  }
+}
+
 bool FlashSPSendRecvNodeAttach(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) {
   if (root->has_flag(FLASH_SP_SEND_RECV_HAS_ATTACHED)) {
     return false;
@@ -2688,28 +2720,11 @@ bool FlashSPSendRecvNodeAttach(const FuncGraphPtr &root, const opt::OptimizerPtr
       }
       continue;
     }
-    if (!IsPrimitiveCNode(forward_cnode, prim::kPrimReceive) && !IsPrimitiveCNode(forward_cnode, prim::kPrimSend)) {
+    if (!IsPrimitiveCNode(forward_cnode, prim::kPrimReceive)) {
       continue;
     }
-    MS_LOG(INFO) << "Start to Handle the RA/FlashSP Send/Recv grad attaching for the forward comm node: "
-                 << forward_cnode->DebugString();
-    auto comm_bprop_get_item = GetDoutGetItemByFuncGraphNode(node, node_users_map);
-    MS_EXCEPTION_IF_NULL(comm_bprop_get_item);
-    if (index_make_tuple_input_map.find(GetFaIndex(origin_index)) == index_make_tuple_input_map.end()) {
-      int fa_index = GetFaIndex(origin_index);
-      std::vector<AnfNodePtr> new_make_tuple_input = {NewValueNode(prim::kPrimMakeTuple), comm_bprop_get_item};
-      index_make_tuple_input_map.insert({fa_index, new_make_tuple_input});
-    } else {
-      auto &make_tuple_input = index_make_tuple_input_map.at(GetFaIndex(origin_index));
-      make_tuple_input.emplace_back(comm_bprop_get_item);
-    }
-    MS_LOG(INFO) << "Find the comm bprop getitem node to be attached: " << comm_bprop_get_item->DebugString()
-                 << ", the corresponding forward node: " << forward_cnode->DebugString();
-    if (grad_graph == nullptr) {
-      grad_graph = comm_bprop_get_item->func_graph();
-    } else if (grad_graph != comm_bprop_get_item->func_graph()) {
-      MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Got Wrong Grad graph when attaching RA/FlashSP Send/Recv grad.";
-    }
+    ProcessIndexMakeTupleInputMap(node, forward_cnode, node_users_map, origin_index, &index_make_tuple_input_map,
+                                  &grad_graph);
   }
 
   if (index_fa_input_bprop_getitem_map.empty()) {

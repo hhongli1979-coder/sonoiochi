@@ -62,7 +62,6 @@ Tensor
     :nosignatures:
     :template: classtemplate.rst
 
-    mindspore.mint.multinomial
     mindspore.mint.normal
     mindspore.mint.rand_like
     mindspore.mint.rand
@@ -119,7 +118,6 @@ Tensor
     mindspore.mint.logical_or
     mindspore.mint.logical_xor
     mindspore.mint.mul
-    mindspore.mint.nan_to_num
     mindspore.mint.neg
     mindspore.mint.negative
     mindspore.mint.pow
@@ -197,7 +195,6 @@ BLAS和LAPACK运算
     mindspore.mint.bmm
     mindspore.mint.inverse
     mindspore.mint.matmul
-    mindspore.mint.outer
     mindspore.mint.trace
 
 其他运算

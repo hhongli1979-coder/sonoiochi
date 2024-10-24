@@ -435,10 +435,11 @@ def uniform_candidate_sampler(true_classes,
     .. warning::
         - The Ascend backend does not support the reproducibility of random numbers, so
           the `seed` parameter has no effect.
-        - Atlas training series does not support dynamic shape scenarios currently.
+        - The Ascend backend does not support dynamic shape scenarios currently.
 
     Args:
         true_classes (Tensor): A Tensor. The target classes with a Tensor shape of :math:`(batch\_size, num\_true)` .
+            The value range of the elements must be :math:`[0, range\_max)`.
         num_true (int): The number of target classes in each training example.
         num_sampled (int): The number of classes to randomly sample. The sampled_candidates will have a shape
             of num_sampled. If unique=True, num_sampled must be less than or equal to range_max.
@@ -1498,7 +1499,7 @@ def multinomial(input, num_samples, replacement=True, seed=None):
 
     Returns:
         Tensor, has the same rows with input. The number of sampled indices of each row is `num_samples`.
-        The dtype is float32.
+        The dtype is int32.
 
     Raises:
         TypeError: If `input` is not a Tensor whose dtype is not float32.
@@ -1611,6 +1612,9 @@ def multinomial_ext(input, num_samples, replacement=False, *, generator=None):
         but must be non-negative, finite and have a non-zero sum.
         When using values as weights, it can be understood as normalizing the input along the last dimension.
 
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
     Args:
         input (Tensor): The input tensor containing probabilities, must be 1 or 2 dimensions, with float32 data type.
         num_samples (int): Number of samples to draw.
@@ -1627,7 +1631,8 @@ def multinomial_ext(input, num_samples, replacement=False, *, generator=None):
     Raises:
         TypeError: If `input` is not a Tensor whose dtype is not in float16, float32, float64 or bfloat16.
         , 或是shape为(1, 1)的Tensor
-        TypeError: If `num_samples` is not an int, a Scalar of int or a Tensor of int with shape[1,1].
+        TypeError: If `num_samples` is not an int, a Scalar of int
+            or a Tensor with shape[1,] and only one int element.
         RuntimeError: If :math:`\text{num_samples} <= 0`.
         RuntimeError: If `replacement` is False, :math:`\text{num_samples} > shape` of the last dimension of `input`.
         RuntimeError: If shape of the last dimension of `input` exceeds ``2^24``.

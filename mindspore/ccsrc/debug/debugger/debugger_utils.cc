@@ -312,6 +312,10 @@ bool CheckOverFlow(const DeviceContext *device_context, std::vector<device::Devi
   uint32_t set_overflow_num = DumpJsonParser::GetInstance().overflow_number();
   uint32_t overflow_cont = OverflowCounter::GetInstance().getCount();
   bool is_overflow = false;
+  bool sync_ok = device_context->device_res_manager_->SyncAllStreams();
+  if (!sync_ok) {
+    MS_LOG(EXCEPTION) << "Sync stream error! Overflow check op launcher failed";
+  }
   if (set_overflow_num == 0) {
     is_overflow = datadump::CalCheckOverflow(device_context, kernel_tensors, stream_id);
   } else if (overflow_cont < set_overflow_num) {
@@ -388,7 +392,7 @@ inline std::shared_ptr<TensorData> PrepareStatTensorData(mindspore::tensor::Tens
   tensor_data->SetDataPtr(static_cast<char *>(out_tensor->data_c()));
   auto byte_size = LongToSize(out_tensor->data().nbytes());
   if (tensor_info.host_type == kNumberTypeInt4) {
-    int int4_nums_per_byte = 2;
+    uint32_t int4_nums_per_byte = 2;
     byte_size = byte_size / int4_nums_per_byte;
   }
   tensor_data->SetByteSize(byte_size);

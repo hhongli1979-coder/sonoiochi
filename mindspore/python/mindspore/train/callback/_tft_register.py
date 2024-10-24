@@ -20,6 +20,7 @@ from mindspore.parallel._utils import _get_device_num
 from mindspore import _checkparam as Validator
 from mindspore.train.callback._callback import Callback
 from mindspore import context
+from mindspore.common.parameter import Parameter
 from mindspore.communication import get_rank, get_group_size
 from mindspore import log as logger
 from mindspore.train.serialization import _get_cur_rank_dp
@@ -27,7 +28,7 @@ from mindspore._c_expression import _repair_device, _stop_device, _tft_sem_post
 from mindspore._c_expression import clean_tdt_channel
 from mindspore._c_expression import send_recv
 from mindspore._c_expression import CollectiveManager
-
+from mindspore._c_expression import _get_uce_process_strategy, _get_uce_mem_info
 
 def _get_ckpt_dir(step, ckpt_save_path, is_tmp_file):
     """ Common func to generate ckpt dir name."""
@@ -55,10 +56,7 @@ def _save_checkpoint_on_failure(step, save_info, args, cb_ctx):
     append_dict["batch_num"] = batch_num
     append_dict["__exception_save__"] = True
 
-    if cb_params.optimizer is not None:
-        append_dict["global_step"] = cb_params.optimizer.global_step
-    else:
-        append_dict["global_step"] = cb_params.network.optimizer.global_step
+    append_dict["global_step"] = Parameter([cb_ctx.global_step])
     outputs = cb_params.net_outputs
     if isinstance(outputs, (tuple, list)) and len(outputs) >= 3:
         append_dict["loss_scale"] = outputs[2]
@@ -105,13 +103,27 @@ or repair_info["repair_type"] == cb_ctx.tft.RepairType.RT_UCE_LOWLEVEL.value):
         send_recv(cb_params.network.trainable_params(), src_rank, dst_rank)
     logger.info("Finish _tft_repair_callback")
 
-def _tft_clean_callback(cb_ctx):
+
+def _tft_clean_callback(is_uce_error, ctx):
     """ Callback used for TFT clean function."""
     logger.info("Enter _tft_clean_callback")
+    ret = 0
+    if is_uce_error:
+        _get_uce_mem_info(ctx.device_id)
+        err_strategy = _get_uce_process_strategy()
+        logger.info("_tft_clean_callback err_strategy: {}".format(err_strategy))
+        if err_strategy == "RS_UCE_HIGHLEVEL":
+            ret = 0
+        elif err_strategy == "RS_UCE_LOWLEVEL":
+            ret = 2
+        else:
+            ret = 1
     clean_tdt_channel()
     logger.info("Enter _tft_clean_callback resume_hccl_comm")
     CollectiveManager.get_instance().resume_hccl_comm()
-    logger.info("Finish _tft_clean_callback")
+    logger.info("Finish _tft_clean_callback, ret: {}".format(ret))
+    return ret
+
 
 def _tft_stop_callback(cb_ctx):
     """ Callback used for TFT stop function."""
@@ -242,6 +254,7 @@ class TFTRegister(Callback):
         # let it raise errors if not install mindio_tft package
         from mindio_ttp import framework_ttp as tft
         self.tft = tft
+        self.global_step = 0
         Validator.check_non_negative_int(ctrl_port)
         self.has_init_replica = False
         self._controller_ip = ctrl_ip
@@ -315,6 +328,10 @@ class TFTRegister(Callback):
             self.has_init_replica = True
             self._set_tft_optimizer_replica(run_context)
         cb_params = run_context.original_args()
+        if cb_params.optimizer is not None:
+            self.global_step = int(cb_params.optimizer.global_step.data)
+        else:
+            self.global_step = int(cb_params.network.optimizer.global_step.data)
         logger.info("START Set optimizer finish step status to TFT. step: {}".format(cb_params.cur_step_num))
         self.tft.tft_end_updating_os(cb_params.cur_step_num)
         logger.info("END Set optimizer finish step status to TFT.")
@@ -330,6 +347,6 @@ class TFTRegister(Callback):
 
     def end(self, run_context):
         cur_rank = get_rank()
-        self.tft.tft_destroy_processor()
         if cur_rank == self._controller_rank_id:
             self.tft.tft_destroy_controller()
+        self.tft.tft_destroy_processor()

@@ -82,14 +82,12 @@ void CreateDeviceAddressForTensor(const FrontendOpRunInfoPtr &op_run_info, const
   if (tensor->device_address() != nullptr) {
     return;
   }
-
   // Create a device address for tensor
   const auto &device_context = runtime::OpRunner::GetDeviceContext(op_run_info->base_op_run_info.device_target);
   MS_EXCEPTION_IF_NULL(device_context);
-  auto device_address = runtime::DeviceAddressUtils::CreateDeviceAddress(device_context, tensor, tensor->shape(),
-                                                                         op_run_info->base_op_run_info.stream_id);
-  tensor->set_device_address(device_address);
-
+  auto tensor_size = LongToSize(tensor->data().nbytes());
+  runtime::DeviceAddressUtils::CreateOutputTensorAddress(device_context, op_run_info->base_op_run_info.stream_id,
+                                                         tensor, tensor_size);
   // Allocate a block of device memory
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kWaitTaskFinish,
                                      runtime::kDefaultOpName);
@@ -316,10 +314,6 @@ void ForwardExecutor::WaitForwardTask() {
   runtime::Pipeline::Get().frontend_stage()->Wait();
 }
 
-bool ForwardExecutor::IsVmOp(const std::string &op_name) const {
-  return kVmOperators.find(op_name) != kVmOperators.end();
-}
-
 size_t ForwardExecutor::GetStreamId() const { return GetCurStreamId(device_target_); }
 
 GradExecutorPtr ForwardExecutor::grad() const {
@@ -378,8 +372,8 @@ bool ForwardExecutor::enable_async() const {
 }
 
 bool ForwardExecutor::EnablePipeline(const std::string &op_name) const {
-  return enable_async() && !IsVmOp(op_name) && op_name != kOpNameCustom && !ScopedFallbackRunning::on() &&
-         !runtime::OpExecutor::NeedSync();
+  return enable_async() && !PyNativeAlgo::Common::IsVmOp(op_name) && op_name != kOpNameCustom &&
+         !ScopedFallbackRunning::on() && !runtime::OpExecutor::NeedSync();
 }
 
 void ForwardExecutor::DispatchFrontendTask(const FrontendOpRunInfoPtr &op_run_info) {
@@ -779,7 +773,7 @@ ValuePtr ForwardExecutor::RunOpWithBackendPolicy(const FrontendOpRunInfoPtr &op_
                                                  const BackendOpRunInfoPtr &backend_op_run_info) {
   MS_EXCEPTION_IF_NULL(op_run_info);
 #ifndef ENABLE_TEST
-  if (IsVmOp(op_run_info->base_op_run_info.op_name)) {
+  if (PyNativeAlgo::Common::IsVmOp(op_run_info->base_op_run_info.op_name)) {
     return RunOpInVM(op_run_info);
   }
   return RunOpInMs(op_run_info, backend_op_run_info);
@@ -799,7 +793,7 @@ ValuePtr ForwardExecutor::RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) con
       (void)op_run_info->base_op_run_info.expanded_input_values.emplace_back(op_run_info->op_grad_info->input_value[i]);
     }
   }
-  if (IsVmOp(op_run_info->base_op_run_info.op_name)) {
+  if (PyNativeAlgo::Common::IsVmOp(op_run_info->base_op_run_info.op_name)) {
     std::vector<ValuePtr> result(op_run_info->input_size);
     for (size_t i = 0; i < op_run_info->input_size; i++) {
       result[i] = CopyTensorValueWithNewId(op_run_info, op_run_info->op_grad_info->input_value[i]);
@@ -1031,8 +1025,6 @@ void ForwardExecutor::ClearRes() {
 
 void ForwardExecutor::ChildAfterFork() {
   MS_LOG(DEBUG) << "ForwardExecutor reinitialize after fork.";
-  MS_LOG(DEBUG) << "Reinitialize frontend_queue_.";
-  runtime::Pipeline::Get().frontend_stage()->ChildAfterFork();
   op_backend_ = std::make_unique<compile::OpBackend>();
   MS_LOG(DEBUG) << "ForwardExecutor reinitialize after fork done.";
 }

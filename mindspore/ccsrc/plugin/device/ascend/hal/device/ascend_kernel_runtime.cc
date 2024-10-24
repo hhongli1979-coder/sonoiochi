@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2023 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,8 +24,8 @@
 #include "include/common/utils/signal_util.h"
 #include "plugin/device/ascend/hal/device/ascend_device_address.h"
 #include "utils/ms_context.h"
-#include "plugin/device/ascend/hal/hardware/ascend_collective_comm_lib.h"
-#include "plugin/device/ascend/hal/hardware/hccl_watch_dog_thread.h"
+#include "plugin/device/ascend/hal/hardware/ascend_collective_comm/ascend_collective_comm_lib.h"
+#include "plugin/device/ascend/hal/hardware/ascend_collective_comm/hccl_watch_dog_thread.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/backend/optimizer/helper.h"
@@ -230,6 +230,19 @@ void AscendKernelRuntime::TaskExceptionCallback(aclrtExceptionInfo *task_fail_in
   auto error_code = CALL_ASCEND_API(aclrtGetErrorCodeFromExceptionInfo, task_fail_info);
   auto device_id = CALL_ASCEND_API(aclrtGetDeviceIdFromExceptionInfo, task_fail_info);
   auto tid = CALL_ASCEND_API(aclrtGetThreadIdFromExceptionInfo, task_fail_info);
+  if (UCEException::GetInstance().enable_uce()) {
+    if (aclrt_get_last_error != nullptr) {
+      auto rt_error = aclrt_get_last_error(thread_level);
+      MS_LOG(ERROR) << "Run task failed, error rt code [" << rt_error << "].";
+      if (rt_error == ACL_ERROR_RT_DEVICE_MEM_ERROR) {
+        UCEException::GetInstance().set_uce_flag(true);
+        MS_LOG(ERROR) << "UCEError occurs, wait to catch.";
+      } else if (rt_error == ACL_ERROR_RT_DEVICE_TASK_ABORT) {
+        UCEException::GetInstance().set_force_stop_flag(true);
+        MS_LOG(ERROR) << "ForceStopError occurs, wait to catch.";
+      }
+    }
+  }
   MS_LOG(ERROR) << "Run Task failed, task_id: " << task_id << ", stream_id: " << stream_id << ", tid: " << tid
                 << ", device_id: " << device_id << ", retcode: " << error_code << " (" << GetErrorMsg(error_code)
                 << ")";
@@ -689,6 +702,18 @@ void AscendKernelRuntime::CreateDefaultStream() {
   MS_EXCEPTION_IF_NULL(backward_recv_stream_);
 }
 
+size_t AscendKernelRuntime::GetCommunicationStreamIDByGroup(const std::string &group) {
+  auto res = group_comm_stream_.find(group);
+  if (res != group_comm_stream_.end()) {
+    return res->second;
+  }
+  size_t group_stream_id;
+  AscendStreamMng::GetInstance().CreateStream(&group_stream_id);
+  group_comm_stream_.insert(std::pair(group, group_stream_id));
+  MS_LOG(DEBUG) << "Create new stream " << group_stream_id << " for hccl group " << group;
+  return group_stream_id;
+}
+
 bool AscendKernelRuntime::InitDevice() {
   SetRtDevice(device_id_);
 
@@ -739,7 +764,7 @@ bool AscendKernelRuntime::DestroyHccl() {
     return true;
   }
   if (common::GetEnv(kSimulationLevel).empty() && !AscendCollectiveCommLib::GetInstance().DestroyHcclComm()) {
-    MS_LOG(ERROR) << "Hccl destroy failed.";
+    MS_LOG(WARNING) << "Hccl destroy failed.";
     return false;
   }
   MS_LOG(INFO) << "Hccl destroy successful.";

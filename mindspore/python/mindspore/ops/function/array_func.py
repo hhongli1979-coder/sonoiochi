@@ -65,7 +65,7 @@ from mindspore.ops._utils.utils import ms_arrange
 
 from mindspore.ops.auto_generate import cat, range, scatter_nd, deepcopy, masked_fill, diagonal, expand_dims, \
     flip, transpose, triu, unsorted_segment_sum, diag, gather, gather_d, gather_nd, reshape, masked_select, \
-    broadcast_to, strided_slice, ones, zeros, max_, min_, select
+    broadcast_to, strided_slice, ones, zeros, max_, min_, select, zero_
 from mindspore.ops.auto_generate import tensor_scatter_elements as tensor_scatter_elements_ext
 from mindspore.ops.auto_generate.gen_ops_prim import scatter_add_ext_op, slice_ext_op, gather_d_op
 from mindspore.ops.operations.manually_defined import tile, rank, scalar_cast
@@ -3299,13 +3299,13 @@ def tensor_scatter_elements(input_x, indices, updates, axis=0, reduction="none")
     Note:
         If some values of the `indices` exceed the upper or lower bounds of the index of `input_x`, instead of raising
         an index error, the corresponding `updates` will not be updated to `input_x`.
+        The backward is supported only for the case `updates.shape == indices.shape`.
 
     Args:
         input_x (Tensor): The target tensor. The rank must be at least 1.
         indices (Tensor): The index of `input_x` to do scatter operation whose data type must be mindspore.int32 or
             mindspore.int64. Same rank as  `input_x`. And accepted range is [-s, s) where s is the size along axis.
-        updates (Tensor): The tensor doing the scatter operation with `input_x`, has the same type as `input_x` and
-            the same shape as `indices`.
+        updates (Tensor): The tensor doing the scatter operation with `input_x`.
         axis (int): Which axis to scatter. Accepted range is [-r, r) where r = rank(input_x). Default: ``0``.
         reduction (str): Which reduction operation to scatter, supports ``"none"`` , ``"add"`` . Default: ``"none"``.
             When `reduction` is set to ``"none"``, `updates` will be assigned to `input_x` according to  `indices`.
@@ -3317,7 +3317,6 @@ def tensor_scatter_elements(input_x, indices, updates, axis=0, reduction="none")
     Raises:
         TypeError: If `indices` is neither int32 nor int64.
         ValueError: If anyone of the rank among `input_x`, `indices` and `updates` less than 1.
-        ValueError: If the shape of `updates` is not equal to the shape of `indices`.
         ValueError: If the rank of `updates` is not equal to the rank of `input_x`.
         RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter
             is required when data type conversion of Parameter is not supported.
@@ -3357,22 +3356,23 @@ def scatter(input, axis, index, src):
     Update the value in `src` to `input` according to the specified index.
     Refer to :func:`mindspore.ops.tensor_scatter_elements` for more details.
 
+    .. note::
+        The backward is supported only for the case `src.shape == index.shape`.
+
     Args:
         input (Tensor): The target tensor. The rank of `input` must be at least 1.
         axis (int): Which axis to scatter. Accepted range is [-r, r) where r = rank(input).
         index (Tensor): The index to do update operation whose data must be positive number with type of mindspore.int32
             or mindspore.int64. Same rank as `input` . And accepted range is [-s, s) where s is the size along axis.
-        src (Tensor, float): The tensor doing the update operation with `input` , has the same data type as
-            `input`, and the shape of `src` should be equal to the shape of `index`. Also can be a float number to
-            scatter.
+        src (Tensor, float): The data doing the update operation with `input`. Can be a tensor with the same data type
+            as `input` or a float number to scatter.
 
     Returns:
-        Tensor, has the same shape and type as `input` .
+        The backward is supported only for the case `src.shape == index.shape` when `src` is a tensor.
 
     Raises:
         TypeError: If `index` is neither int32 nor int64.
         ValueError: If rank of any of `input` , `index` and `src` less than 1.
-        ValueError: If the shape of `src` is not equal to the shape of `index` .
         ValueError: If the rank of `src` is not equal to the rank of `input` .
         TypeError: If the data type of `input` and `src` have different dtypes.
         RuntimeError: If `index` has negative elements.
@@ -7060,7 +7060,8 @@ def one_hot_ext(tensor, num_classes):
     off_value = Tensor(0, dtype=tensor.dtype)
     return one_hot_ext_impl(tensor, num_classes, on_value, off_value, -1)
 
-def from_numpy(obj):
+
+def from_numpy(array):
     r"""
     Convert numpy array to Tensor.
     If the data is not C contiguous, the data will be copied to C contiguous to construct the tensor.
@@ -7080,7 +7081,7 @@ def from_numpy(obj):
         >>> print(output)
         [1 2]
     """
-    return Tensor.from_numpy(obj)
+    return Tensor.from_numpy(array)
 
 __all__ = [
     'unique',
@@ -7098,6 +7099,7 @@ __all__ = [
     'ones_like',
     'zeros',
     'zeros_like',
+    'zero_',
     'shape',
     'shape_',
     'reverse',

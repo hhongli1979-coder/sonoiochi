@@ -374,6 +374,7 @@ class MSANFModelParser {
   void TrytoBuildCNodeAbstract();
   bool BuildPrimitiveNode(const mind_ir::PrimitiveProto &primitive_proto);
   bool BuildPrimitiveNodeFromProto(const mind_ir::ModelProto &model_proto);
+  bool BuildValueNodes(const mind_ir::ModelProto &model_proto);
   abstract::AbstractBasePtr BuildAbstractFunction(const mind_ir::AttributeProto &attr_proto);
   void CorrectFuncGraph(const FuncGraphPtr &root);
   bool BuildFuncGraph(const FuncGraphPtr &outputFuncGraph, const mind_ir::GraphProto &importProto);
@@ -424,7 +425,7 @@ class MSANFModelParser {
   ValuePtr ObtainValueInDictionaryForm(const mind_ir::AttributeProto &attr_proto);
   std::vector<std::shared_ptr<mindspore::QuantizationParam>> GenerateQuantizationParam(
     const mind_ir::TensorProto &attr_tensor);
-  FunctorPtr GenerateFunctorValue(const mind_ir::FunctorProto &functor_proto);
+  ValuePtr GenerateFunctorValue(const mind_ir::FunctorProto &functor_proto);
   FuncGraphPtr GenerateFuncGraphValue(const mind_ir::GraphProto &graph_proto);
   bool little_endian() const { return little_endian_; }
   mindspore::HashMap<std::string, abstract::AbstractBasePtr> GetAbstractForNode(
@@ -434,6 +435,7 @@ class MSANFModelParser {
 
   static tensor::TensorPtr GetIncTensor(const std::string &tensor_name);
   static void SetIncTensor(const std::string &tensor_name, const tensor::TensorPtr &tensor);
+  bool BuildParamsAndAttrs(const FuncGraphPtr &graph, const mind_ir::GraphProto &proto);
 
   FuncGraphPtr top_graph_ = nullptr;
   bool is_lite_ = false;
@@ -529,17 +531,22 @@ ValuePtr MSANFModelParser::GetValueFromAttributeProto(const mind_ir::AttributePr
 }
 
 FuncGraphPtr MSANFModelParser::GenerateFuncGraphValue(const mind_ir::GraphProto &graph_proto) {
+  static std::unordered_map<std::string, FuncGraphPtr> graphs;
+  auto it = graphs.find(graph_proto.name());
+  if (it != graphs.end()) {
+    return it->second;
+  }
   auto graph = std::make_shared<FuncGraph>();
+  graphs[graph_proto.name()] = graph;
   if (!BuildFuncGraph(graph, graph_proto)) {
     MS_LOG(ERROR) << "Failed to build funcgraph for " << graph_proto.name();
   }
   return graph;
 }
 
-FunctorPtr MSANFModelParser::GenerateFunctorValue(const mind_ir::FunctorProto &functor_proto) {
+ValuePtr MSANFModelParser::GenerateFunctorValue(const mind_ir::FunctorProto &functor_proto) {
   auto name = functor_proto.name();
   auto type = functor_proto.type();
-  auto values = GetValueFromAttributeProto(functor_proto.values(0));
   if (type == mind_ir::FunctorProto_FunctorType_SHAPE_CALC_FUNCTOR) {
     auto creator = FunctorRegistry::Instance().GetCreator(name);
     if (creator == nullptr) {
@@ -547,11 +554,12 @@ FunctorPtr MSANFModelParser::GenerateFunctorValue(const mind_ir::FunctorProto &f
       return nullptr;
     }
     auto functor = creator();
+    auto values = GetValueFromAttributeProto(functor_proto.values(0));
     functor->FromValue(values);
     return functor;
   }
-  MS_LOG(ERROR) << "Unknown functor type: " << type;
-  return nullptr;
+  MS_LOG(INFO) << "Unknown functor type: " << type;
+  return kValueAny;
 }
 
 tensor::TensorPtr MSANFModelParser::GenerateTensorPtrFromTensorProto(const mind_ir::TensorProto &attr_tensor) {
@@ -2248,7 +2256,7 @@ bool MSANFModelParser::BuildPrimitiveNodeFromProto(const mind_ir::ModelProto &mo
   std::vector<mind_ir::PrimitiveProto> graph_kernel_prim_proto;
   for (int i = 0; i < model_proto.primitives_size(); ++i) {
     auto prim_name = model_proto.primitives(i).name();
-    if (prim_name.find("GraphKernel") == 0) {
+    if (prim_name.find("GraphKernel") == 0 || prim_name.find("_packet") != std::string::npos) {
       (void)graph_kernel_prim_proto.emplace_back(model_proto.primitives(i));
     } else if (!BuildPrimitiveNode(model_proto.primitives(i))) {
       MS_LOG(ERROR) << "Parse primitives info for pb file failed! " << graph_kernel_prim_proto[i].DebugString();
@@ -2265,46 +2273,66 @@ bool MSANFModelParser::BuildPrimitiveNodeFromProto(const mind_ir::ModelProto &mo
   return true;
 }
 
+bool MSANFModelParser::BuildParamsAndAttrs(const FuncGraphPtr &graph, const mind_ir::GraphProto &proto) {
+  MS_EXCEPTION_IF_NULL(graph);
+  if (!proto.has_name()) {
+    MS_LOG(ERROR) << "KernelGraph under converting has not name!";
+    return false;
+  }
+  GraphDebugInfoPtr debug_info_ptr = graph->debug_info();
+  MS_EXCEPTION_IF_NULL(debug_info_ptr);
+  debug_info_ptr->set_name(proto.name());
+  if (!BuildAttrForFuncGraph(graph, proto)) {
+    MS_LOG(ERROR) << "Build attribute for graph fail!";
+  }
+  if (!ImportParametersForGraph(graph, proto)) {
+    MS_LOG(ERROR) << "Import parameters for graph fail!";
+    return false;
+  }
+  if (!ImportMapParametersForGraph(graph, proto)) {
+    MS_LOG(ERROR) << "Import map parameters for graph failed!";
+    return false;
+  }
+  return true;
+}
+
+bool MSANFModelParser::BuildValueNodes(const mind_ir::ModelProto &model_proto) {
+  const mind_ir::GraphProto &proto = model_proto.graph();
+  for (int i = 0; i < proto.node_size(); ++i) {
+    const mind_ir::NodeProto &node_proto = proto.node(i);
+    if (node_proto.op_type() == kConstantValueNode && !BuildValueNodeForFuncGraph(node_proto)) {
+      MS_LOG(ERROR) << "Build value node failed for " << node_proto.output(0);
+      return false;
+    }
+  }
+
+  for (int i = 0; i < model_proto.functions_size(); ++i) {
+    const auto &graph_proto = model_proto.functions(i);
+    if (!graph_proto.has_name()) {
+      continue;
+    }
+    for (int j = 0; j < graph_proto.node_size(); ++j) {
+      const mind_ir::NodeProto &node_proto = graph_proto.node(j);
+      if (node_proto.op_type() == kConstantValueNode && !BuildValueNodeForFuncGraph(node_proto)) {
+        MS_LOG(WARNING) << "Build value node failed for " << node_proto.output(0);
+      }
+    }
+  }
+  return true;
+}
+
 bool MSANFModelParser::Parse(const mind_ir::ModelProto &model_proto, const std::vector<FuncGraphPtr> &graphs,
                              mindspore::HashMap<std::string, AnfNodePtr> *name_to_node) {
   is_kernel_graph_ = graphs.front()->type_name() == kKernelGraphTypeName;
   if (name_to_node) {
     anfnode_build_map_ = *name_to_node;
   }
-  auto build_params_attrs = [this](const FuncGraphPtr &graph, const mind_ir::GraphProto &proto) {
-    MS_EXCEPTION_IF_NULL(graph);
-    if (!proto.has_name()) {
-      MS_LOG(ERROR) << "KernelGraph under converting has not name!";
-      return false;
-    }
-    GraphDebugInfoPtr debug_info_ptr = graph->debug_info();
-    MS_EXCEPTION_IF_NULL(debug_info_ptr);
-    debug_info_ptr->set_name(proto.name());
-    if (!BuildAttrForFuncGraph(graph, proto)) {
-      MS_LOG(ERROR) << "Build attribute for graph fail!";
-    }
-    if (!ImportParametersForGraph(graph, proto)) {
-      MS_LOG(ERROR) << "Import parameters for graph fail!";
-      return false;
-    }
-    if (!ImportMapParametersForGraph(graph, proto)) {
-      MS_LOG(ERROR) << "Import map parameters for graph failed!";
-      return false;
-    }
-    return true;
-  };
 
   // Build value node first
-  const mind_ir::GraphProto &proto = model_proto.graph();
-  for (int i = 0; i < proto.node_size(); ++i) {
-    const mind_ir::NodeProto &node_proto = proto.node(i);
-    if (node_proto.op_type() == kConstantValueNode) {
-      if (!BuildValueNodeForFuncGraph(node_proto)) {
-        MS_LOG(ERROR) << "Build value node failed for " << node_proto.output(0);
-        return false;
-      }
-    }
+  if (!BuildValueNodes(model_proto)) {
+    return false;
   }
+
   if (!BuildPrimitiveNodeFromProto(model_proto)) {
     return false;
   }
@@ -2314,7 +2342,7 @@ bool MSANFModelParser::Parse(const mind_ir::ModelProto &model_proto, const std::
   MS_EXCEPTION_IF_NULL(root);
   anfnode_build_map_[graph_build.name()] = NewValueNodeWithAbstract(root);
   top_graph_ = root;
-  if (!build_params_attrs(root, graph_build)) {
+  if (!BuildParamsAndAttrs(root, graph_build)) {
     MS_LOG(ERROR) << "Build funcgraph params and attrs failed.";
     return false;
   }
@@ -2334,7 +2362,7 @@ bool MSANFModelParser::Parse(const mind_ir::ModelProto &model_proto, const std::
     auto debug_info = graph->debug_info();
     debug_info->set_name(graph_name);
     anfnode_build_map_[graph_name] = NewValueNodeWithAbstract(graph);
-    if (!build_params_attrs(graph, graph_proto)) {
+    if (!BuildParamsAndAttrs(graph, graph_proto)) {
       MS_LOG(ERROR) << "Build funcgraph params and attrs failed.";
       return false;
     }
@@ -2647,8 +2675,8 @@ bool ParseModelProto(mind_ir::ModelProto *model, const std::string &path, const 
     size_t plain_len;
     auto plain_data = Decrypt(&plain_len, path, loader->dec_key(), loader->key_len(), loader->dec_mode());
     if (plain_data == nullptr) {
-      MS_LOG(ERROR)
-        << "Decrypt MindIR file failed, please check the correctness of the dec_key or dec_mode or the file integrity.";
+      MS_LOG(ERROR) << "Decrypt MindIR file failed, please check the correctness of the dec_key or dec_mode or the "
+                       "file integrity.";
       return false;
     }
     if (!model->ParseFromArray(reinterpret_cast<char *>(plain_data.get()), static_cast<int32_t>(plain_len))) {
@@ -2670,8 +2698,8 @@ bool ParseGraphProto(mind_ir::GraphProto *graph, const std::string &path, const 
     size_t plain_len;
     auto plain_data = Decrypt(&plain_len, path, loader->dec_key(), loader->key_len(), loader->dec_mode());
     if (plain_data == nullptr) {
-      MS_LOG(ERROR)
-        << "Decrypt MindIR file failed, please check the correctness of the dec_key or dec_mode or the file integrity.";
+      MS_LOG(ERROR) << "Decrypt MindIR file failed, please check the correctness of the dec_key or dec_mode or the "
+                       "file integrity.";
       return false;
     }
     if (!graph->ParseFromArray(reinterpret_cast<char *>(plain_data.get()), static_cast<int32_t>(plain_len))) {

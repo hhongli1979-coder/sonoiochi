@@ -116,6 +116,8 @@ struct Common {
     return buf.str().erase(buf.str().size() - end_char_size);
   }
   static bool IsHookNeedSaveInputs(const PrimitivePyPtr &prim);
+  static bool IsVmOp(const std::string &op_name);
+  static std::vector<int64_t> BuildShape(const abstract::AbstractBasePtr &abs);
   static void ClearRes();
 };
 
@@ -148,6 +150,7 @@ struct DataConvert {
                                    size_t op_index = 0);
   static void FlattenValueSeqArg(const ValuePtr &v, bool is_only_flatten_tensor_seq, bool is_filter_tensor,
                                  std::vector<ValuePtr> *flatten_v);
+  static ValuePtrList FlattenOnlyTensor(const ValuePtr &v);
   static void FlattenArgs(const std::vector<ValuePtr> &v_vec, std::vector<ValuePtr> *flatten_v, bool has_sens);
   static ValuePtrList FlattenTensorSeqInValue(const ValuePtr &v);
   static ValuePtrList FlattenTensorSeqInValueSeq(const ValuePtrList &v, bool only_flatten_tensor = true);
@@ -243,7 +246,7 @@ struct AutoGrad {
   static CallBackFn CreateGraphCallBack(const FuncGraphPtr &call_graph, const std::string &cache_key,
                                         const GraphCallCondition &graph_call_condition);
   static PrimitivePyPtr BuildBpropCutPrim(const PrimitivePtr &prim, bool is_need_recompute = false);
-  static void CheckRecomputeInputs(const GradParamPtr &grad_param);
+  static void CheckRecomputeInputs(const ValuePtrList &inputs, bool is_need_recompute);
   static TopCellInfo *FindPreTopcell(const GradExecutor *grad_executor, const OpGradInfoPtr &op_grad_info,
                                      const std::string &op_info, const ValuePtr &value);
   static void UpdateGradOpInfo(const GradExecutor *grad_executor, const OpGradInfoPtr &op_grad_info,

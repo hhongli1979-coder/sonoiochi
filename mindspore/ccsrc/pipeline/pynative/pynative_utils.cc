@@ -16,6 +16,7 @@
 #include "pipeline/pynative/pynative_utils.h"
 #include <algorithm>
 #include <vector>
+#include <set>
 #include "mindspore/ops/op_def/sparse_ops.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
@@ -60,7 +61,7 @@ std::string GetObjIdFromPython(const py::handle &obj) {
 }
 // for simply infer (simple infer will push abs in bprop queue)
 AbstractConverter kGradAbstractConverter;
-
+const std::set<std::string> kVmOperators = {"InsertGradientOf", "StopGradient", "HookBackward", "CellBackwardHook"};
 std::string GetIdForPyTupleOrList(const py::handle &obj) {
   auto p_list = py::cast<py::tuple>(obj);
   string prefix = py::isinstance<py::tuple>(obj) ? "Tuple<" : "List<";
@@ -189,22 +190,6 @@ tensor::BaseTensorPtr GetContiguousTensor(const tensor::BaseTensorPtr &input_ten
     PyBoost::DoGrad(contiguous_op, contiguous_run_info, {input_tensor});
   }
   return contiguous_tensor;
-}
-
-void UnsetValueAbstractCache(const ValuePtr &value) {
-  if (value->isa<tensor::BaseTensor>()) {
-    auto tensor = value->cast<tensor::BaseTensorPtr>();
-    tensor->set_abstract(std::weak_ptr<abstract::AbstractBase>());
-  } else if (value->isa<tensor::BaseTensor>()) {
-    auto tensor = value->cast<tensor::BaseTensorPtr>();
-    tensor->set_abstract(std::weak_ptr<abstract::AbstractBase>());
-  } else if (value->isa<ValueSequence>()) {
-    const auto &seq = value->cast<ValueSequencePtr>();
-    auto elements = seq->value();
-    for (const auto &element : elements) {
-      UnsetValueAbstractCache(element);
-    }
-  }
 }
 }  // namespace
 
@@ -610,7 +595,7 @@ void Common::StubNodeToValue(const FrontendOpRunInfoPtr &op_run_info) {
   kernel::pyboost::PyBoostUtils::set_cur_stream_id(op_run_info->base_op_run_info.stream_id);
   for (size_t i = 0; i < op_run_info->input_size; i++) {
     op_run_info->op_grad_info->input_value[i] = StubNodeToValueInner(op_run_info->op_grad_info->input_value[i]);
-    if (!op_run_info->is_view_op) {
+    if (!op_run_info->is_view_op && !IsVmOp(op_run_info->base_op_run_info.op_name)) {
       op_run_info->op_grad_info->input_value[i] =
         ConvertToContiguousValue(op_run_info->op_grad_info->input_value[i], op_run_info->requires_grad);
     }
@@ -1076,17 +1061,27 @@ bool Common::IsHookNeedSaveInputs(const PrimitivePyPtr &prim) {
   return false;
 }
 
+bool Common::IsVmOp(const std::string &op_name) { return kVmOperators.find(op_name) != kVmOperators.end(); }
+
+std::vector<int64_t> Common::BuildShape(const abstract::AbstractBasePtr &abs) {
+  MS_EXCEPTION_IF_NULL(abs);
+  auto base_shape = abs->BuildShape();
+  if (base_shape->isa<abstract::NoShape>()) {
+    return {};
+  }
+  auto shape = base_shape->cast<abstract::ShapePtr>();
+  MS_EXCEPTION_IF_NULL(shape);
+  return shape->shape();
+}
+
 void Common::ClearRes() { kGradAbstractConverter.clear(); }
 
 void AutoGrad::CacheOutputAbstract(const ValuePtr &v, const abstract::AbstractBasePtr &abs) {
   MS_EXCEPTION_IF_NULL(v);
   MS_EXCEPTION_IF_NULL(abs);
 
-  if (v->isa<tensor::BaseTensor>()) {
-    auto tensor = v->cast<tensor::BaseTensorPtr>();
-    tensor->set_abstract(abs);
-    kGradAbstractConverter.CacheAbstract(abs);
-  } else if (v->isa<ValueSequence>()) {
+  // Just check size.
+  if (v->isa<ValueSequence>()) {
     const auto &value_seq = v->cast<ValueSequencePtr>();
     const auto &abs_seq = abs->cast<abstract::AbstractSequencePtr>();
     if (abs_seq == nullptr) {
@@ -1095,9 +1090,6 @@ void AutoGrad::CacheOutputAbstract(const ValuePtr &v, const abstract::AbstractBa
     size_t value_size = value_seq->size();
     if (value_size != abs_seq->size()) {
       MS_LOG(EXCEPTION) << "Abstract size " << abs_seq->size() << " is not equal to value size " << value_size;
-    }
-    for (size_t i = 0; i < value_size; ++i) {
-      CacheOutputAbstract(value_seq->value()[i], abs_seq->elements()[i]);
     }
   }
 }
@@ -1491,6 +1483,13 @@ void DataConvert::FlattenValueSeqArg(const ValuePtr &v, bool is_only_flatten_ten
   }
 }
 
+ValuePtrList DataConvert::FlattenOnlyTensor(const ValuePtr &v) {
+  MS_EXCEPTION_IF_NULL(v);
+  ValuePtrList outputs;
+  FlattenValueSeqArg(v, false, true, &outputs);
+  return outputs;
+}
+
 ValuePtrList DataConvert::FlattenTensorSeqInValue(const ValuePtr &v) {
   MS_EXCEPTION_IF_NULL(v);
   ValuePtrList outputs;
@@ -1675,7 +1674,6 @@ void PyBoost::DataSyncForGraph(const kernel::pyboost::OpPtr &op, ValuePtrList &&
       auto device_address = std::static_pointer_cast<device::DeviceAddress>(output->device_address());
       runtime::DeviceAddressUtils::CreateKernelTensor(device_address, output);
       output->data_sync(true);
-      output->set_abstract(std::weak_ptr<abstract::AbstractBase>());
     }
     for (const auto &input : op_inputs) {
       if (input->isa<tensor::BaseTensor>()) {
@@ -1683,7 +1681,6 @@ void PyBoost::DataSyncForGraph(const kernel::pyboost::OpPtr &op, ValuePtrList &&
         auto device_address = std::static_pointer_cast<device::DeviceAddress>(tensor->device_address());
         runtime::DeviceAddressUtils::CreateKernelTensor(device_address, tensor);
       }
-      UnsetValueAbstractCache(input);
     }
   }
 }
@@ -2483,11 +2480,11 @@ PrimitivePyPtr AutoGrad::BuildBpropCutPrim(const PrimitivePtr &prim, bool is_nee
   return bprop_cut;
 }
 
-void AutoGrad::CheckRecomputeInputs(const GradParamPtr &grad_param) {
-  if (!grad_param->op_grad_info->is_need_recompute) {
+void AutoGrad::CheckRecomputeInputs(const ValuePtrList &inputs, bool is_need_recompute) {
+  if (!is_need_recompute) {
     return;
   }
-  for (const auto &input : grad_param->op_grad_info->input_value) {
+  for (const auto &input : inputs) {
     if (!input->isa<ValueSequence>()) {
       continue;
     }
