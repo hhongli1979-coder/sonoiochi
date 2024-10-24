@@ -15,7 +15,7 @@ count_nonzero:
 
         Raises:
             TypeError: If `input` is not tensor.
-            TypeError: If `dim` is not int, tuple, list or None.
+            TypeError: If `dim` is not int, tuple(int), list(int) or None.
             ValueError: If any value in `dim` is not in range [-x.ndim, x.ndim).
 
         Supported Platforms:
