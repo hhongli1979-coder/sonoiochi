@@ -77,6 +77,11 @@ class MIND_API Tensor : public Value {
   /// \return The pointer to the underlying data.
   void *data();
 
+  /// \brief Get the mutable device address of data.
+  ///
+  /// \return The pointer to the device address.
+  void *device_data() const;
+
   /// \brief Get tensor data size.
   ///
   /// \return The total number of elements in the tensor.
