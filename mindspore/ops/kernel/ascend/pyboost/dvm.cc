@@ -93,13 +93,10 @@ tensor::BaseTensorPtr CastAscendDvm::Call(const BaseTensorPtr &input_tensor, con
   auto k = GetKernel(device_context_, stream_id_);
   auto src_obj = k->Input(input_tensor);
   auto dst_dtype = k->TransType(dst_type);
-  dvm::NDObject *obj;
   if (dst_dtype == dvm::DType::kBFloat16) {
     dst_dtype = dvm::DType::kFloat32;
-    obj = k->kernel_.GetDType(src_obj) == dst_dtype ? src_obj : k->kernel_.Cast(src_obj, dst_dtype);
-  } else {
-    obj = k->kernel_.Cast(src_obj, dst_dtype);
   }
+  auto obj = k->kernel_.Cast(src_obj, dst_dtype);
   auto output_tensor = std::make_shared<tensor::BaseTensor>(dst_type, input_tensor->shape());
   output_tensor->set_need_pipeline_sync(true);
   outputs_.push_back(output_tensor);
@@ -333,12 +330,15 @@ tensor::BaseTensorPtr SumExtAscendDvm::Call(const BaseTensorPtr &input_tensor, c
   reduce_dim_ = std::make_shared<dvm::ShapeRef>(dim_value);
   auto reduce_obj = k->kernel_.Reduce(dvm::ReduceOpType::kSum, input_obj, reduce_dim_.get(), keepdim->value());
   auto output_type = input_tensor->data_type();
+  auto dst_dtype = input_type;
   if (dst_type != kMetaTypeNone) {
-    reduce_obj = k->kernel_.Cast(reduce_obj, k->TransType(dst_type));
+    dst_dtype = k->TransType(dst_type);
     output_type = dst_type;
-  } else if (input_type != dvm::DType::kFloat32) {
-    reduce_obj = k->kernel_.Cast(reduce_obj, input_type);
   }
+  if (dst_dtype == dvm::DType::kBFloat16) {
+    dst_dtype = dvm::DType::kFloat32;
+  }
+  reduce_obj = k->kernel_.Cast(reduce_obj, dst_dtype);
   auto output_tensor = std::make_shared<tensor::BaseTensor>(output_type, k->GetShape(reduce_obj));
   output_tensor->set_need_pipeline_sync(true);
   outputs_.push_back(output_tensor);
