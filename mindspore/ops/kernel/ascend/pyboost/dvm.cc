@@ -59,7 +59,15 @@ tensor::BaseTensorPtr CastAscendDvm::Call(const BaseTensorPtr &input_tensor, con
   ProfileMemoryInfo();
   PyBoostUtils::PrepareOpInputs(device_context_, stream_id_, input_tensor);
   auto k = GetKernel(device_context_, stream_id_);
-  auto obj = k->kernel_.Cast(k->Input(input_tensor), k->TransType(dst_type));
+  auto src_obj = k->Input(input_tensor);
+  auto dst_dtype = k->TransType(dst_type);
+  NDObject *obj;
+  if (dst_dtype == dvm::DType::kBFloat16) {
+    dst_dtype = dvm::DType::kFloat32;
+    obj = k->kernel_.GetDType(src_obj) == dst_dtype ? src_obj : k->kernel_.Cast(src_obj, dst_dtype);
+  } else {
+    obj = k->kernel_.Cast(src_obj, dst_dtype);
+  }
   auto output_tensor = std::make_shared<tensor::BaseTensor>(dst_type, input_tensor->shape());
   output_tensor->set_need_pipeline_sync(true);
   outputs_.push_back(output_tensor);
