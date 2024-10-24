@@ -61,7 +61,7 @@ tensor::BaseTensorPtr CastAscendDvm::Call(const BaseTensorPtr &input_tensor, con
   auto k = GetKernel(device_context_, stream_id_);
   auto src_obj = k->Input(input_tensor);
   auto dst_dtype = k->TransType(dst_type);
-  NDObject *obj;
+  dvm::NDObject *obj;
   if (dst_dtype == dvm::DType::kBFloat16) {
     dst_dtype = dvm::DType::kFloat32;
     obj = k->kernel_.GetDType(src_obj) == dst_dtype ? src_obj : k->kernel_.Cast(src_obj, dst_dtype);
