@@ -56,6 +56,43 @@ constexpr ssize_t kPyBufItemSize2 = 2;
 constexpr ssize_t kPyBufItemSize4 = 4;
 constexpr ssize_t kPyBufItemSize8 = 8;
 
+static std::unordered_map<int, py::dtype> g_dtype_map;
+
+static void InitializeDtypeMap() {
+  if (!g_dtype_map.empty()) {
+    return;
+  }
+  g_dtype_map[TypeId::kNumberTypeFloat16] = py::dtype::of<float16>();
+  g_dtype_map[TypeId::kNumberTypeBFloat16] = py::dtype::of<bfloat16>();
+  g_dtype_map[TypeId::kNumberTypeFloat32] = py::dtype::of<float>();
+  g_dtype_map[TypeId::kNumberTypeFloat64] = py::dtype::of<double>();
+  g_dtype_map[TypeId::kNumberTypeUInt8] = py::dtype::of<uint8_t>();
+  g_dtype_map[TypeId::kNumberTypeUInt16] = py::dtype::of<uint16_t>();
+  g_dtype_map[TypeId::kNumberTypeUInt32] = py::dtype::of<uint32_t>();
+  g_dtype_map[TypeId::kNumberTypeUInt64] = py::dtype::of<uint64_t>();
+  g_dtype_map[TypeId::kNumberTypeInt4] = py::dtype::of<int8_t>();
+  g_dtype_map[TypeId::kNumberTypeInt8] = py::dtype::of<int8_t>();
+  g_dtype_map[TypeId::kNumberTypeInt16] = py::dtype::of<int16_t>();
+  g_dtype_map[TypeId::kNumberTypeInt] = py::dtype::of<int32_t>();
+  g_dtype_map[TypeId::kNumberTypeInt32] = py::dtype::of<int32_t>();
+  g_dtype_map[TypeId::kNumberTypeInt64] = py::dtype::of<int64_t>();
+  g_dtype_map[TypeId::kNumberTypeBool] = py::dtype::of<bool>();
+  g_dtype_map[TypeId::kObjectTypeString] = py::dtype::of<uint8_t>();
+  g_dtype_map[TypeId::kNumberTypeComplex64] = py::dtype::of<std::complex<float>>();
+  g_dtype_map[TypeId::kNumberTypeComplex128] = py::dtype::of<std::complex<double>>();
+}
+
+static py::dtype GetPyDtype(const int type_id) {
+  if (g_dtype_map.empty()) {
+    InitializeDtypeMap();
+  }
+  auto iter = g_dtype_map.find(type_id);
+  if (iter != g_dtype_map.end()) {
+    return iter->second;
+  }
+  MS_LOG(EXCEPTION) << "Unsupported data type: " << type_id;
+}
+
 static TypeId GetDataType(const py::buffer_info &buf) {
   if (buf.format.size() == 1) {
     switch (buf.format.front()) {
@@ -612,9 +649,7 @@ py::array TensorPy::AsNumpy(const Tensor &tensor) {
   }
   // Otherwise, create numpy array by buffer protocol.
   auto info = GetPyBufferInfo(tensor);
-  py::dtype np_dtype = (tensor.data_type() == kNumberTypeBFloat16)
-                         ? py::detail::npy_format_descriptor<bfloat16>::dtype()
-                         : py::dtype(info);
+  py::dtype np_dtype = GetPyDtype(tensor.data_type());
   return py::array(np_dtype, info.shape, info.strides, info.ptr, owner);
 }
 
@@ -704,6 +739,8 @@ static ShapeVector GetShapeFromTuple(const py::tuple &tuple) {
   return shape;
 }
 void RegMetaTensor(const py::module *m) {
+  // Initialize the g_dtype_map.
+  InitializeDtypeMap();
   // Define python MetaTensor class.
   (void)py::class_<MetaTensor, std::shared_ptr<MetaTensor>>(*m, "MetaTensor")
     .def(py::init<TypePtr, const ShapeVector>(), py::arg("dtype"), py::arg("shape"))

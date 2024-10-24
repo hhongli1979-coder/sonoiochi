@@ -153,6 +153,7 @@ void RegLlmBoostUtils(py::module *m) { m->def("_set_format", &pipeline::SetForma
 namespace mindspore {
 void RegModule(py::module *m) {
   RegTyping(m);
+  RegNumpyTypes(m);
   RegCNode(m);
   RegCell(m);
   RegMetaFuncGraph(m);
@@ -173,7 +174,6 @@ void RegModule(py::module *m) {
   RegMsContext(m);
   RegSecurity(m);
   RegForkUtils(m);
-  RegNumpyTypes(m);
   RegAmpModule(m);
   RegStress(m);
   RegSendRecv(m);
