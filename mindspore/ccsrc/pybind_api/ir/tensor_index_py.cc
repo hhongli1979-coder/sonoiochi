@@ -82,6 +82,10 @@ std::ostream &operator<<(std::ostream &stream, const TensorIndex &tensor_index) 
       stream << tensor_index.floating_point();
       break;
     }
+    case TensorIndexType::Invalid: {
+      stream << "Invalid";
+      break;
+    }
   }
   return stream;
 }
