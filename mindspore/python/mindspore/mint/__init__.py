@@ -363,6 +363,10 @@ from mindspore.ops import triu
 # 308
 from mindspore.ops.auto_generate import mm_ext as mm
 
+# 527
+from mindspore.ops.auto_generate import as_strided
+from mindspore.ops.auto_generate import as_strided_grad #自测用
+
 # 538
 from mindspore.ops.function.math_func import histc_ext as histc
 
@@ -1614,6 +1618,9 @@ __all__ = [
     'histc',
     # 406
     'allclose',
+    # 527
+    'as_strided',
+    'as_strided_grad',
     # 553
     'logaddexp',
 
