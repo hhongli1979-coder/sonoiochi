@@ -131,7 +131,7 @@ from mindspore.ops.function.array_func import gather_ext
 # 48 isclose
 
 # 49 isfinite
-
+from mindspore.ops.auto_generate import isfinite
 # 50 isnan
 
 # 51 item
@@ -507,6 +507,9 @@ def deprecated_tensor_gather(input, input_indices, axis, batch_dims=0):
 # 48 isclose
 
 # 49 isfinite
+def tensor_isfinite(input):
+    return isfinite(input)
+
 
 # 50 isnan
 
