@@ -558,8 +558,8 @@ def deprecated_tensor_max(input, axis=None, keepdims=False, *, initial=None, whe
 # 66 maximum
 
 # 67 mean
-def tensor_mean(x, axis=None, keep_dims=False, dtype=None):
-    return mean(x, axis, keep_dims)
+def tensor_mean(input, axis=None, keep_dims=False, dtype=None):
+    return mean(input, axis, keep_dims)
 
 
 # 68 min
