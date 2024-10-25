@@ -41,7 +41,7 @@ from ..auto_generate import (ExpandDims, Reshape, TensorShape, Transpose, Gather
                              GatherNd, GatherD, Range, MaskedFill, RightShift, NonZero,
                              ResizeNearestNeighbor, Identity, Split, CumSum, CumProd, MaskedSelect,
                              Cummax, Cummin, Argmin, Concat, UnsortedSegmentSum, ScalarToTensor,
-                             Triu, BroadcastTo, StridedSlice, Select, TopkExt, SearchSorted, TypeAs)
+                             Triu, BroadcastTo, StridedSlice, Select, TopkExt, SearchSorted, TypeAs, CountNonZero)
 from .manually_defined import Rank, Shape, Tile, Cast, Ones, Zeros
 from ..auto_generate import ArgMaxWithValue, ArgMinWithValue
 from ..auto_generate import TensorScatterElements as TensorScatterElementsExt
@@ -6132,44 +6132,3 @@ class Bincount(Primitive):
     def __init__(self):
         """Initialize Bincount"""
         self.init_prim_io_names(inputs=['array', 'size', 'weights'], outputs=['bins'])
-
-
-class CountNonZero(Primitive):
-    """
-    Calculates the total number of non-zero entries in the input tensor along the
-    specified dimensions.
-
-    Refer to :func:`mindspore.ops.count_nonzero` for more details.
-
-    Args:
-        dims (Union[int, tuple(int), list(int)], optional): The dimensions to reduce.
-            Default: ``None`` , reduce over all dimensions.
-
-    Inputs:
-        - **x** (Tensor) - Input data is used to count non-zero numbers. With shape
-          :math:`(N, *)` where :math:`*` means, any number of additional dimensions.
-
-    Outputs:
-          Tensor, number of nonzero element across axis specified by `dims`.
-
-    Supported Platforms:
-        ``Ascend`` ``CPU``
-
-    Examples:
-        >>> x = Tensor([[0, 0, 1], [1, 1, 2], [0, 0, 1]], dtype=mindspore.int64)
-        >>> countnonzero = ops.CountNonZero(dims=[1])
-        >>> y = countnonzero(x)
-        >>> print(y)
-        [1 3 1]
-    """
-
-    @prim_attr_register
-    def __init__(self, dims=None):
-        dims = [] if dims is None else dims
-        self.init_prim_io_names(inputs=['x'], outputs=['y'])
-        validator.check_value_type('dims', dims, [int, list, tuple], "CountNonZero")
-        if isinstance(dims, (list, tuple)):
-            for i, each in enumerate(dims):
-                validator.check_value_type(f'dims[{i}]', each, [int], "CountNonZero")
-        self.dims = dims
-        self.add_prim_attr("dims", self.dims)

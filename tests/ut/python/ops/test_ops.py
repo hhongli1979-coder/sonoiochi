@@ -571,19 +571,6 @@ class EmbeddingLookup(nn.Cell):
         return res
 
 
-class CountNonZero(nn.Cell):
-    """CountNonZero net definition"""
-
-    def __init__(self, axis, keep_dims, dtype):
-        super(CountNonZero, self).__init__()
-        self.axis = axis
-        self.keep_dims = keep_dims
-        self.dtype = dtype
-
-    def construct(self, input_x):
-        nonzero_num = ops.count_nonzero(input_x, self.axis, self.keep_dims, self.dtype)
-        return nonzero_num
-
 
 class Mish(nn.Cell):
     """Mish net definition"""
@@ -2127,10 +2114,6 @@ test_case_math_ops = [
                                  pad=0, stride=1, dilation=1, group=1, data_format="NCDHW"),
         'desc_inputs': [Tensor(np.random.random((32, 3, 10, 32, 32)).astype(np.float16)),
                         Tensor(np.random.random((3, 3, 4, 6, 2)).astype(np.float16))],
-        'skip': ['backward']}),
-    ('CountNonZero', {
-        'block': CountNonZero(axis=(), keep_dims=False, dtype=mstype.int32),
-        'desc_inputs': [Tensor(np.random.rand(3, 16, 5, 4).astype(np.float32))],
         'skip': ['backward']}),
     ('FakeQuantWithMinMaxVars', {
         'block': Q.FakeQuantWithMinMaxVars(num_bits=8, narrow_range=False),
