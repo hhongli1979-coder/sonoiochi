@@ -414,7 +414,9 @@ void SliceParameterObj(const ParameterPtr &parameter, const TensorLayoutPtr &ten
     MS_LOG(WARNING) << "parameter: " << parameter->DebugString() << " doesn't have param_info.";
     return;
   }
+  MS_LOG(ERROR) << "before pipeline::GraphExecutorPy::GetInstance";
   auto graph_executor = pipeline::GraphExecutorPy::GetInstance();
+  MS_LOG(ERROR) << "after pipeline::GraphExecutorPy::GetInstance";
   MS_EXCEPTION_IF_NULL(graph_executor);
   auto phase = graph_executor->phase();
   auto py_obj = GetPyParameterObj(param_info, OBJ);
@@ -423,8 +425,10 @@ void SliceParameterObj(const ParameterPtr &parameter, const TensorLayoutPtr &ten
     return;
   }
   if (tensor_layout == nullptr) {
+    MS_LOG(ERROR) << "before " << SLICE_PARAMETER_FN_PATH << SLICE_PARAMETER_FN_NAME;
     (void)python_adapter::CallPyFn(SLICE_PARAMETER_FN_PATH, SLICE_PARAMETER_FN_NAME, py_obj, py::str(phase),
                                    py::none());
+    MS_LOG(ERROR) << "after " << SLICE_PARAMETER_FN_PATH << SLICE_PARAMETER_FN_NAME;
     return;
   }
   // create python layout obj
@@ -438,11 +442,15 @@ void SliceParameterObj(const ParameterPtr &parameter, const TensorLayoutPtr &ten
     slice_shape = tensor_layout->opt_shard_slice_shape();
   }
   auto full_shape = tensor_layout->tensor_shape().array();
+  MS_LOG(ERROR) << "before py::make_tuple";
   py::tuple layout =
     py::make_tuple(device_arrangement, tensor_map, slice_shape, field_size, uniform_split, opt_shard_group, full_shape);
+  MS_LOG(ERROR) << "after py::make_tuple";
 
   // Call Python _slice_parameter Fn to slice python parameter obj
+  MS_LOG(ERROR) << "before " << SLICE_PARAMETER_FN_PATH << SLICE_PARAMETER_FN_NAME;
   (void)python_adapter::CallPyFn(SLICE_PARAMETER_FN_PATH, SLICE_PARAMETER_FN_NAME, py_obj, py::str(phase), layout);
+  MS_LOG(ERROR) << "after " << SLICE_PARAMETER_FN_PATH << SLICE_PARAMETER_FN_NAME;
 
   // handle cloned parameter, like accu_grad and optimizer param
   auto grad_accumulation_shard = ParallelContext::GetInstance()->grad_accumulation_shard();
@@ -457,18 +465,23 @@ void SliceParameterObj(const ParameterPtr &parameter, const TensorLayoutPtr &ten
       py::object each_cloned_obj = obj_list[i];
       auto cloned_param_slice_shape = tensor_layout->slice_shape().array();
       if (!opt_shard_group.empty()) {
+        MS_LOG(ERROR) << "before IsAccuGradObj";
         if (!IsAccuGradObj(each_cloned_obj) || grad_accumulation_shard) {
           cloned_param_slice_shape = tensor_layout->opt_shard_slice_shape();
         }
+        MS_LOG(ERROR) << "before IsAccuGradObj";
         if (IsAccuGradObj(each_cloned_obj) && !grad_accumulation_shard) {
           // clear to avoid further accu grad parameter slicing for opt shard if grad_accumulation_shard is false
           opt_shard_group.clear();
         }
       }
+      MS_LOG(ERROR) << "before py::make_tuple";
       py::tuple cloned_param_layout = py::make_tuple(device_arrangement, tensor_map, cloned_param_slice_shape,
                                                      field_size, uniform_split, opt_shard_group, full_shape);
+      MS_LOG(ERROR) << "before " << SLICE_PARAMETER_FN_PATH << SLICE_PARAMETER_FN_NAME;
       (void)python_adapter::CallPyFn(SLICE_PARAMETER_FN_PATH, SLICE_PARAMETER_FN_NAME, each_cloned_obj, py::str(phase),
                                      cloned_param_layout);
+      MS_LOG(ERROR) << "after " << SLICE_PARAMETER_FN_PATH << SLICE_PARAMETER_FN_NAME;
     }
   }
 }
@@ -592,6 +605,7 @@ void InitPynativeNoShardParams(const FuncGraphPtr &root) {
 void AutoParallelPostProcess(const FuncGraphPtr &root) {
   auto parameters = root->parameters();
   for (auto &param : parameters) {
+    MS_LOG(ERROR) << "process param: " << param->fullname_with_scope() << ", " << param->debug_info();
     if (ParameterIsCloned(param)) {
       continue;
     }
@@ -601,7 +615,9 @@ void AutoParallelPostProcess(const FuncGraphPtr &root) {
     if (!param_ptr->has_default()) {
       continue;
     }
+    MS_LOG(ERROR) << "before SliceParameterObj";
     SliceParameterObj(param_ptr, layout);
+    MS_LOG(ERROR) << "after SliceParameterObj";
   }
 }
 

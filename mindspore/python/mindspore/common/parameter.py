@@ -988,13 +988,21 @@ class Parameter(Tensor_):
         if self.init_in_server and self.is_param_ps and isinstance(self.init_mode, Tensor) and \
                 self.init_mode.init is not None and _is_role_worker():
             if self.cache_enable:
+                logger.warning("before self.init_mode.init_data")
                 data = self.init_mode.init_data(*init_data_args)
+                logger.warning("after self.init_mode.init_data")
             else:
+                logger.warning("before self.init_mode.init_data")
                 data = self.init_mode.init_data(0, [1])
+                logger.warning("after self.init_mode.init_data")
         else:
+            logger.warning("before self.init_mode.init_data")
             data = self.init_mode.init_data(*init_data_args)
+            logger.warning("after self.init_mode.init_data")
 
+        logger.warning("before self._update_tensor_data")
         obj = self._update_tensor_data(data)
+        logger.warning("after self._update_tensor_data")
         if id(obj) != id(self):
             self._inited_param = obj
         obj.init_mode = None
