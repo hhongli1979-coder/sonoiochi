@@ -69,23 +69,6 @@ py::object MakeOutput(const StubNodePtr &node) {
   } else if (node->isa<AnyTypeNode>()) {
     auto tensor = node->cast<std::shared_ptr<AnyTypeNode>>();
     return py::cast(tensor);
-  } else if (node->isa<StringNode>()) {
-    const auto &value = node->WaitValue();
-    MS_EXCEPTION_IF_NULL(value);
-    const auto &string_value = value->cast<StringImmPtr>();
-    MS_EXCEPTION_IF_NULL(string_value);
-    py::str res = string_value->value();
-    return res;
-  } else if (node->isa<ScalarNode>()) {
-    const auto &value = node->WaitValue();
-    MS_EXCEPTION_IF_NULL(value);
-    const auto &scalar_value = value->cast<ScalarPtr>();
-    if (scalar_value) {
-      return ScalarPtrToPyData(scalar_value);
-    }
-    const auto &tensor = value->cast<tensor::TensorPtr>();
-    MS_EXCEPTION_IF_NULL(tensor);
-    return CheckAndConvertToScalar(tensor, node->ToAbstract());
   } else {
     auto tensor = node->cast<std::shared_ptr<NoneTypeNode>>();
     return py::cast(tensor);
@@ -346,6 +329,7 @@ std::pair<py::object, StubNodePtr> MakeTopNode(const TypePtr &type) {
 
 StubNodePtr MakeStubNode(const AbstractBasePtr &abs) {
   MS_EXCEPTION_IF_NULL(abs);
+  MS_LOG(DEBUG) << "Make stub node for Abstract: " << abs->ToString();
   const auto &type = abs->GetType();
   MS_EXCEPTION_IF_NULL(type);
   const auto &shape = abs->GetShape();
@@ -387,10 +371,6 @@ StubNodePtr MakeStubNode(const AbstractBasePtr &abs) {
     }
     scalar_node->SetAbstract(abs);
     return scalar_node;
-  } else if (type == kTypeAny) {
-    return std::make_shared<AnyTypeNode>();
-  } else if (type == kTypeNone) {
-    return std::make_shared<NoneTypeNode>();
   }
   MS_EXCEPTION(NotSupportError) << "Unsupported stub tensor for type: " << type->ToString();
 }
@@ -410,6 +390,51 @@ void FlattenStubNode(const StubNodePtr &node, std::vector<StubNodePtr> *flatten_
   } else {
     flatten_stub_nodes->push_back(node);
   }
+}
+
+py::object StubNodeToPyObject(const StubNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (node->isa<TensorNode>()) {
+    auto tensor = node->cast<std::shared_ptr<TensorNode>>();
+    return py::cast(tensor);
+  } else if (node->isa<SequenceNode>()) {
+    auto seq = node->cast<std::shared_ptr<SequenceNode>>();
+    MS_EXCEPTION_IF_NULL(seq);
+    auto abs = node->ToAbstract();
+    MS_EXCEPTION_IF_NULL(abs);
+
+    auto &elements = seq->Elements();
+    py::tuple out(elements.size());
+    for (size_t i = 0; i < elements.size(); ++i) {
+      out[i] = StubNodeToPyObject(elements[i]);
+    }
+    if (abs->isa<abstract::AbstractTuple>()) {
+      return out;
+    } else if (abs->isa<abstract::AbstractList>()) {
+      return out.cast<py::list>();
+    } else {
+      MS_LOG(EXCEPTION) << "The abstract of SequenceNode should be AbstractTuple or AbstractList, but got: "
+                        << abs->ToString();
+    }
+  } else if (node->isa<StringNode>()) {
+    const auto &value = node->WaitValue();
+    MS_EXCEPTION_IF_NULL(value);
+    const auto &string_value = value->cast<StringImmPtr>();
+    MS_EXCEPTION_IF_NULL(string_value);
+    py::str res = string_value->value();
+    return res;
+  } else if (node->isa<ScalarNode>()) {
+    const auto &value = node->WaitValue();
+    MS_EXCEPTION_IF_NULL(value);
+    const auto &scalar_value = value->cast<ScalarPtr>();
+    if (scalar_value) {
+      return ScalarPtrToPyData(scalar_value);
+    }
+    const auto &tensor = value->cast<tensor::TensorPtr>();
+    MS_EXCEPTION_IF_NULL(tensor);
+    return CheckAndConvertToScalar(tensor, node->ToAbstract());
+  }
+  MS_EXCEPTION(NotSupportError) << "Unsupported stub node: " << node->ToString() << " to py::object.";
 }
 
 void RegStubNodes(const py::module *m) {
