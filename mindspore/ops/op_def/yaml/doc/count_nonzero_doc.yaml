@@ -15,30 +15,30 @@ count_nonzero:
 
         Raises:
             TypeError: If `input` is not tensor.
-            TypeError: If `dim` is not int, tuple, list or None.
+            TypeError: If `dim` is not int, tuple(int), list(int) or None.
             ValueError: If any value in `dim` is not in range [-x.ndim, x.ndim).
 
         Supported Platforms:
             ``Ascend``
 
         Examples:
-            >>> from mindspore import Tensor, mint
+            >>> from mindspore import Tensor, ops
             >>> import numpy as np
             >>> import mindspore
             >>> # case 1: each value specified.
             >>> x = Tensor(np.array([[0, 1, 0], [1, 1, 0]]).astype(np.float32))
-            >>> nonzero_num = mint.count_nonzero(input=x, dim=[0, 1])
+            >>> nonzero_num = ops.count_nonzero(input=x, dim=[0, 1])
             >>> print(nonzero_num)
             [[3]]
             >>> # case 2: all value is default.
-            >>> nonzero_num = mint.count_nonzero(input=x)
+            >>> nonzero_num = ops.count_nonzero(input=x)
             >>> print(nonzero_num)
             3
             >>> # case 3: dim value was specified 0.
-            >>> nonzero_num = mint.count_nonzero(input=x, dim=[0,])
+            >>> nonzero_num = ops.count_nonzero(input=x, dim=[0,])
             >>> print(nonzero_num)
             [1 2 0]
             >>> # case 4: dim value was specified 1.
-            >>> nonzero_num = mint.count_nonzero(input=x, dim=[1,])
+            >>> nonzero_num = ops.count_nonzero(input=x, dim=[1,])
             >>> print(nonzero_num)
             [1 2]
