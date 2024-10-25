@@ -659,11 +659,12 @@ bool GraphBuilder::DoCellAccess(const Instr &instr) {
     push(frame_.Closure(oparg));
   } else if (opcode == LOAD_DEREF) {
     MS_EXCEPTION_IF_NULL(frame_.Closure(oparg)->GetValue());
-    auto aobj = frame_.Closure(oparg)->GetValue()->GetVobj();
-    MS_EXCEPTION_IF_NULL(aobj);
-    node = NewValueNode(aobj, opcode, oparg);
-    node->SetLineNo(instr.line());
-    push(node);
+    push(frame_.Closure(oparg)->GetValue());
+    //    auto aobj = frame_.Closure(oparg)->GetValue()->GetVobj();
+    //    MS_EXCEPTION_IF_NULL(aobj);
+    //    node = NewValueNode(aobj, opcode, oparg);
+    //    node->SetLineNo(instr.line());
+    //    push(node);
   } else if (opcode == STORE_DEREF) {
     value = pop();
     bool is_same = value->GetOpcode() == LOAD_DEREF && frame_.Closure(oparg) == frame_.Closure(value->GetOparg());

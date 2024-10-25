@@ -1342,7 +1342,10 @@ bool MindGraphAnalyzer::AnalyzeSubGraphAliveLocals(Graph *sub_graph, const std::
   auto &sub_outputs = *sub_graph_outputs;
   auto &traced_nodes = sub_graph->GetTracedNodes();
 
-  for (auto node : alive_nodes) {
+  std::list<ValueNode *> nodes(alive_nodes.begin(), alive_nodes.end());
+  while (!nodes.empty()) {
+    auto node = nodes.front();
+    nodes.pop_front();
     if (IsNonLocalValue(node)) {
       MS_LOG(INFO) << "Skip non local value used as graph output: " << node->ToString();
       continue;
@@ -1364,12 +1367,26 @@ bool MindGraphAnalyzer::AnalyzeSubGraphAliveLocals(Graph *sub_graph, const std::
       continue;
     }
 
-    if (func_graph_builder->AddOutput(node->abstract_wrapper(), true)) {
+    if (func_graph_builder->AddOutput(node->abstract_wrapper())) {
       MS_LOG(INFO) << "Add subgraph output success: " << node->ToString();
       sub_graph_outputs->push_back(node);
       continue;
     }
     MS_LOG(INFO) << "Add subgraph output failed: " << node->ToString();
+
+    AddNodeWithoutDuplicate(&GetCaptureInfo(), node);
+    if (Opcode(node->GetOpcode()).IsCall()) {
+      MS_LOG(INFO) << "This call node will executed in pynative: " << node->ToString();
+    }
+    auto inputs = node->getInputs();
+    std::for_each(inputs.begin(), inputs.end(), [this, &nodes, node](ValueNode *input) {
+      if (std::find(nodes.begin(), nodes.end(), input) == nodes.end()) {
+        nodes.push_back(input);
+        maybe_update_nodes_[input].push_back(node);
+      }
+    });
+    continue;
+
     if (std::find(traced_nodes.begin(), traced_nodes.end(), node) == traced_nodes.end()) {
       MS_LOG(INFO) << "Not a traced node, skip it: " << node->ToString();
       continue;
@@ -1391,6 +1408,8 @@ bool MindGraphAnalyzer::AnalyzeSubGraphAliveLocals(Graph *sub_graph, const std::
     finish = false;
     break;
   }
+  outputs_opt.inputs = CollectInputs(&outputs_opt.operations);
+  UpdateUseDefOrder(&outputs_opt.operations);
   return finish;
 }
 
