@@ -275,6 +275,12 @@ class COMMON_EXPORT Emitter {
     return ZerosLike(x);
   }
 
+  virtual NodePtr CopyExt(const NodePtr &variable, const NodePtr &value) { return Emit("CopyExt", {variable, value}); }
+  virtual NodePtr AsStrided(const NodePtr &input, const NodePtr &size, const NodePtr &stride,
+                            const NodePtr &storage_offset) {
+    return Emit("AsStrided", {input, size, stride, storage_offset});
+  }
+
   /// \brief Emit a value node
   template <typename T>
   NodePtr Value(const T &value) {
