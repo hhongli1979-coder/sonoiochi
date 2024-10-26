@@ -1656,6 +1656,7 @@ void PyBoost::UpdateStubOutput(const FrontendOpRunInfoPtr &op_run_info, const Ab
 void PyBoost::UpdateOpRunInfo(const kernel::pyboost::OpPtr &op, const FrontendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(op);
   MS_EXCEPTION_IF_NULL(op_run_info);
+  MS_LOG(ERROR) << ">>> UpdateOpRunInfo for op, " << op_run_info->base_op_run_info.op_name;
   // Create output value
   MakeOutputValue(op_run_info, op);
 
@@ -1664,6 +1665,7 @@ void PyBoost::UpdateOpRunInfo(const kernel::pyboost::OpPtr &op, const FrontendOp
 }
 
 void PyBoost::DataSyncForGraph(const kernel::pyboost::OpPtr &op, ValuePtrList &&op_inputs) {
+  MS_LOG(ERROR) << ">>> DataSyncForGraph for op, " << op->primitive()->name();
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode &&
@@ -1689,6 +1691,7 @@ PrimitivePtr PyBoost::ConvertPrimitive(const py::object &obj) {
   const auto &adapter = obj.cast<PrimitivePyAdapterPtr>();
   MS_EXCEPTION_IF_NULL(adapter);
 
+  MS_LOG(ERROR) << ">>> ConvertPrimitive for op, " << adapter->name();
   auto prim = adapter->attached_primitive();
   if (prim == nullptr) {
 #ifndef ENABLE_TEST
@@ -1737,6 +1740,7 @@ void PyBoost::SetAnyValueForAbstract(const kernel::pyboost::OpPtr &op) {
 
 void PyBoost::DoGrad(const kernel::pyboost::OpPtr &op, const FrontendOpRunInfoPtr &op_run_info,
                      ValuePtrList &&op_inputs) {
+  MS_LOG(ERROR) << ">>> DoGrad for op, " << op_run_info->base_op_run_info.op_name;
   static const std::string kDoGradName = "DoGrad";
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeFrontendTask,
                                      kDoGradName, false);

@@ -140,8 +140,9 @@ void TraceRecorder::BeginGraph(const py::object &func_name, const py::object &ph
   auto fg_debug_info = std::make_shared<GraphDebugInfo>(MakeTraceInfo<TraceOpt>(debug_info));
   const auto new_graph = std::make_shared<FuncGraph>(std::move(fg_debug_info));
   graph_stack_.push(new_graph);
-  MS_LOG(DEBUG) << "Start build graph, " << new_graph << "/" << new_graph->ToString() << ", arg size: " << args.size()
-                << ", args: " << py::str(py::cast<py::object>(args)) << ", phase_: " << phase_;
+  MS_LOG(ERROR) << ">>> Start build graph, " << new_graph << "/" << new_graph->ToString()
+                << ", arg size: " << args.size() << ", args: " << py::str(py::cast<py::object>(args))
+                << ", phase_: " << phase_;
   for (size_t i = 0; i < args.size(); ++i) {
     const auto &param = new_graph->add_parameter();
     std::stringstream param_name_buffer;
@@ -157,7 +158,7 @@ void TraceRecorder::BeginGraph(const py::object &func_name, const py::object &ph
 
 void TraceRecorder::EndGraph(const py::list &file_names, const py::list &linenos, const py::args &output_args) {
   const auto &func_graph = graph_stack_.top();
-  MS_LOG(DEBUG) << "End build graph, " << func_graph << "/" << func_graph->ToString()
+  MS_LOG(ERROR) << ">>> End build graph, " << func_graph << "/" << func_graph->ToString()
                 << ", output_args: " << py::str(py::cast<py::object>(output_args)) << ", phase_: " << phase_;
   const auto debug_info = GenerateDebugInfos(file_names, linenos);
   if (output_args.size() == 1) {  // Maybe function output.
@@ -195,7 +196,7 @@ void TraceRecorder::EndGraph(const py::list &file_names, const py::list &linenos
 }
 
 py::object TraceRecorder::RunGraph(const py::object &phase, const py::tuple &args) {
-  MS_LOG(DEBUG) << "Run graph, arg size: " << args.size() << ", args: " << py::str(py::cast<py::object>(args))
+  MS_LOG(ERROR) << ">>> Run graph, arg size: " << args.size() << ", args: " << py::str(py::cast<py::object>(args))
                 << ", phase: " << phase;
   auto graph_executor = mindspore::pipeline::GraphExecutorPy::GetInstance();
   MS_EXCEPTION_IF_NULL(graph_executor);
@@ -237,8 +238,8 @@ py::object TraceRecorder::RunGraph(const py::object &phase, const py::tuple &arg
 
 void TraceRecorder::NewNode(const py::object &prim_obj, const py::object &prim_res, const py::list &file_names,
                             const py::list &linenos, const py::object &do_signature, const py::args &inputs) {
-  MS_LOG(DEBUG) << "NewNode, prim_obj: " << py::str(prim_obj) << ", prim_res: [" << py::str(prim_res.get_type()) << "] "
-                << GetPyObjId(prim_res) << "/" << py::str(prim_res) << ", inputs size: " << inputs.size()
+  MS_LOG(ERROR) << ">>> NewNode, prim_obj: " << py::str(prim_obj) << ", prim_res: [" << py::str(prim_res.get_type())
+                << "] " << GetPyObjId(prim_res) << "/" << py::str(prim_res) << ", inputs size: " << inputs.size()
                 << ", inputs: " << py::str(py::cast<py::object>(inputs));
   const auto debug_info = GenerateDebugInfos(file_names, linenos);
   AnfNodePtrList node_inputs;
