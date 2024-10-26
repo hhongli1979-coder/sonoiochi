@@ -34,6 +34,7 @@
 #include "plugin/device/ascend/hal/device/ascend_device_address.h"
 #include "transform/acl_ir/acl_helper.h"
 #include "runtime/device/ms_device_shape_transfer.h"
+#include "transform/acl_ir/op_api_lib.h"
 
 namespace mindspore::transform {
 // Api data struct.
@@ -67,56 +68,6 @@ using _aclSetAclOpExecutorRepeatable = int (*)(aclOpExecutor *executor);
 using _aclSetTensorAddr = int (*)(aclOpExecutor *executor, const size_t index, aclTensor *tensor, void *addr);
 using _aclSetDynamicTensorAddr = int (*)(aclOpExecutor *executor, const size_t index, const size_t relativeIndex,
                                          aclTensorList *tensors, void *addr);
-
-extern std::vector<std::pair<void *, std::string>> opapi_lib_handle;
-extern void LoadOpApiLib();
-
-// Get op api func.
-inline std::string GetOpApiLibName() { return "/lib64/libopapi.so"; }
-
-inline std::string GetCustOpApiLibName() { return "/op_api/lib/libcust_opapi.so"; }
-
-inline void *GetOpApiFuncFromLib(void *handler, const char *lib_name, const char *api_name) {
-  MS_EXCEPTION_IF_NULL(handler);
-  auto func = dlsym(handler, api_name);
-  if (func == nullptr) {
-    MS_LOG(DEBUG) << "Dlsym " << api_name << " from " << lib_name << " failed!" << dlerror();
-  }
-  return func;
-}
-
-inline void *GetOpApiLibHandler(const std::string &lib_path) {
-  auto handler = dlopen(lib_path.c_str(), RTLD_LAZY);
-  if (handler == nullptr) {
-    MS_LOG(INFO) << "Dlopen " << lib_path << " failed!" << dlerror();
-  }
-  return handler;
-}
-
-inline void *GetOpApiFunc(const char *api_name) {
-  static std::map<string, void *> opapi_cache;
-  auto res = opapi_cache.find(string(api_name));
-  if (res != opapi_cache.end()) {
-    MS_LOG(DEBUG) << "OpApi " << api_name << " hit cache.";
-    return res->second;
-  }
-  if (opapi_lib_handle.size() == 0) {
-    LoadOpApiLib();
-  }
-  for (const auto &handle : opapi_lib_handle) {
-    const auto api_func = GetOpApiFuncFromLib(handle.first, handle.second.c_str(), api_name);
-    if (api_func != nullptr) {
-      (void)opapi_cache.emplace(string(api_name), api_func);
-      MS_LOG(DEBUG) << "Get OpApiFunc [" << api_name << "] from " << handle.second;
-      return api_func;
-    }
-  }
-  MS_LOG(WARNING) << "Dlsym " << api_name << " failed!";
-  (void)opapi_cache.emplace(string(api_name), nullptr);
-  return nullptr;
-}
-
-#define GET_OP_API_FUNC(func_name) reinterpret_cast<_##func_name>(GetOpApiFunc(#func_name))
 
 template <typename Tuple, size_t... I>
 auto ConvertToOpApiFunc(const Tuple &params, void *opApiAddr, std::index_sequence<I...>) {

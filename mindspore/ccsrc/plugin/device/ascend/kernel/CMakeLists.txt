@@ -36,7 +36,7 @@ add_library(_mindspore_plugin_device_ascend_kernel_910b_obj OBJECT ${SRC_IN_910B
 
 add_subdirectory(aicore)
 
-add_subdirectory(${MS_OPS_KERNEL_DIR}/ascend/ascendc "ascendc")
+#add_subdirectory(${MS_OPS_KERNEL_DIR}/ascend/ascendc "ascendc")
 include_directories(${MS_OPS_KERNEL_DIR}/ascend/aicpu/aicpu_ops)
 add_subdirectory(${MS_OPS_KERNEL_DIR}/ascend/aicpu/aicpu_ops aicpu/aicpu_ops)
 add_subdirectory(internal)
