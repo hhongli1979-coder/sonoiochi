@@ -102,20 +102,20 @@ class Edge {
   Status GetRedistributionCost(const TensorLayout &prev_op_output_layout, const TensorLayout &next_op_input_layout,
                                size_t type_length, const TypePtr &type, CostPtr *cost);
 
-  void set_pre_op_output(const std::vector<std::pair<std::shared_ptr<Strategy>, std::vector<TensorInfo>>> &output_set) {
+  void set_pre_op_output(const std::vector<std::pair<StrategyPtr, TensorLayout>> &output_set) {
     pre_op_output_ = output_set;
   }
-  void set_next_op_input(const std::vector<std::pair<std::shared_ptr<Strategy>, std::vector<TensorInfo>>> &input_set) {
+  void set_next_op_input(const std::vector<std::pair<StrategyPtr, TensorLayout>> &input_set) {
     next_op_input_ = input_set;
   }
 
   // Given a pair of output strategy and input strategy, return the corresponding costlist
   CostPtrList GetCostList(StrategyPtr output_str, StrategyPtr input_str);
 
-  std::vector<std::pair<std::shared_ptr<Strategy>, std::vector<TensorInfo>>> prev_op_output() const {
+  std::vector<std::pair<StrategyPtr, TensorLayout>> prev_op_output() const {
     return pre_op_output_;
   }
-  std::vector<std::pair<std::shared_ptr<Strategy>, std::vector<TensorInfo>>> next_op_input() const {
+  std::vector<std::pair<StrategyPtr, TensorLayout>> next_op_input() const {
     return next_op_input_;
   }
 
@@ -162,8 +162,8 @@ class Edge {
   std::shared_ptr<OperatorInfo> prev_op_, next_op_;
   std::map<CostPtrKey, CostPtrList> cost_map_;
   // pre_op_output_
-  std::vector<std::pair<std::shared_ptr<Strategy>, std::vector<TensorInfo>>> pre_op_output_;
-  std::vector<std::pair<std::shared_ptr<Strategy>, std::vector<TensorInfo>>> next_op_input_;
+  std::vector<std::pair<StrategyPtr, TensorLayout>> pre_op_output_;
+  std::vector<std::pair<StrategyPtr, TensorLayout>> next_op_input_;
   // the index of outputs of prev_op, and the index of inputs of next_op
   size_t prev_op_output_index_, next_op_input_index_;
 
@@ -186,6 +186,16 @@ class Edge {
 
   // Returns whether two double variable are equal.
   bool IsDoubleEqual(double x, double y) const { return std::abs(x - y) < EPS; }
+  // For accelarate InitEdgeCost
+  static std::map<std::string, std::vector<std::pair<std::pair<std::vector<std::pair<StrategyPtr, TensorLayout>>,
+                                                               std::vector<std::pair<StrategyPtr, TensorLayout>>>,
+                                                     std::map<CostPtrKey, CostPtrList>>>>
+    cost_map_cache_;
+  std::string GetEdgeNameNoNum();
+  bool CheckCacheEqual(const std::vector<std::pair<StrategyPtr, TensorLayout>> &layouts_a,
+                       const std::vector<std::pair<StrategyPtr, TensorLayout>> &layouts_b) const;
+  bool FindCostMapInCache();
+  void SaveCostMapToCache();
 };
 }  // namespace parallel
 }  // namespace mindspore
