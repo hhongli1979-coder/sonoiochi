@@ -143,7 +143,6 @@ auto call(Function f, Tuple t) {
   return call(f, t, std::make_index_sequence<size>{});
 }
 
-void LoadOpApiLib();
 void AclnnInit();
 void AclnnFinalize();
 

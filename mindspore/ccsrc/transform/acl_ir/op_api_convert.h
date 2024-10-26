@@ -69,6 +69,12 @@ using _aclSetTensorAddr = int (*)(aclOpExecutor *executor, const size_t index, a
 using _aclSetDynamicTensorAddr = int (*)(aclOpExecutor *executor, const size_t index, const size_t relativeIndex,
                                          aclTensorList *tensors, void *addr);
 
+inline std::string GetOpApiLibName() { return OpApiLib::GetInstance().OpApiLibPath(); }
+
+inline void *GetOpApiFunc(const char *api_name) { return OpApiLib::GetInstance().GetOpApiFunc(api_name); }
+
+#define GET_OP_API_FUNC(func_name) reinterpret_cast<_##func_name>(GetOpApiFunc(#func_name))
+
 template <typename Tuple, size_t... I>
 auto ConvertToOpApiFunc(const Tuple &params, void *opApiAddr, std::index_sequence<I...>) {
   using OpApiFunc = int (*)(typename std::decay<decltype(std::get<I>(params))>::type...);
