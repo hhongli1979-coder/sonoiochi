@@ -31,10 +31,9 @@
 #include "ir/tensor.h"
 #include "transform/acl_ir/acl_convert.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
-#include "plugin/device/ascend/hal/device/ascend_device_address.h"
 #include "transform/acl_ir/acl_helper.h"
-#include "runtime/device/ms_device_shape_transfer.h"
 #include "transform/acl_ir/op_api_lib.h"
+#include "transform/acl_ir/op_api_convert_utils.h"
 
 namespace mindspore::transform {
 // Api data struct.
@@ -404,12 +403,7 @@ inline aclTensor *ConvertType(const tensor::BaseTensorPtr &tensor) {
       format = ACL_FORMAT_ND;
   }
   auto acl_data_type = AclConverter::ConvertType(tensor->data_type());
-  auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
-  if (device_address->GetMutablePtr() == nullptr) {
-    MS_LOG(EXCEPTION) << "The device memory is null, please allocate the device memory for tensor "
-                      << tensor->ToString();
-  }
-  auto [view_shape, strides, offset, ori_dev_shape] = GetViewShapeAndStride(tensor, device_address);
+  auto [view_shape, strides, offset, ori_dev_shape] = GetViewShapeAndStride(tensor, tensor->device_address());
   auto acl_tensor = aclCreateTensor(view_shape.data(), view_shape.size(), acl_data_type, strides.data(), offset, format,
                                     ori_dev_shape.data(), ori_dev_shape.size(), device_address->GetMutablePtr());
   return acl_tensor;
