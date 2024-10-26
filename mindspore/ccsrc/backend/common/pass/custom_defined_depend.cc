@@ -199,6 +199,11 @@ bool CustomDefinedDepend::Run(const FuncGraphPtr &graph) {
   if (!json_path.has_value()) {
     MS_LOG_EXCEPTION << "Failed to get real path: " << depend_config_path;
   }
+  auto ret = FileUtils::GetRealPath(json_dir.value().c_str());
+  if (!ret.has_value()) {
+    MS_LOG(EXCEPTION) << "Cannot get real path of depend config path.";
+  }
+  json_dir = ret;
   auto rank_id = GetRankID();
   if (generate_bool_list) {
     std::string csv_path =
