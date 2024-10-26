@@ -2440,6 +2440,14 @@ ValueNode *GetSelfFromMethod(ValueNode *method) {
     return nullptr;
   }
   ValueNode *self = method->input(0);
+  if (self != nullptr && self->GetVobj() != nullptr && PyCell_Check(self->GetVobj()->GetPyObject().ptr())) {
+    if (method->GetGraph() != nullptr) {
+      auto self_object = PyMethod_GET_SELF(method->GetVobj()->GetPyObject().ptr());
+      return method->GetGraph()->NewValueNode(AObject::Convert(self_object), LOAD_CONST, 0);
+    } else {
+      MS_LOG(ERROR) << "the node [" << method->ToString() << "] has not graph";
+    }
+  }
   /**
    * (chaiyouheng):
    * Check method is a generic attribute
