@@ -44,7 +44,7 @@ def tensor_add(input, other, alpha=1):
     return add(input, other)
 
 
-def tensor_max(input, axis=None, keepdims=False, *, initial=None, where=None, return_indices=False):
+def tensor_max(input, axis=None, keepdims=False, *, initial=None, where=True, return_indices=False):
     if isinstance(axis, (list, tuple)):
         reduce_max = P.ReduceMax
         maximum = F.maximum
@@ -54,3 +54,43 @@ def tensor_max(input, axis=None, keepdims=False, *, initial=None, where=None, re
     if not return_indices:
         return values
     return values, indices
+
+
+def tensor_masked_select(tensor, mask):
+    return F.masked_select(tensor, mask)
+
+
+def tensor_maximum(input, other):
+    return F.maximum(input, other)
+
+
+def tensor_minimum(input, other):
+    return F.minimum(input, other)
+
+
+def tensor_nan_to_num(input, nan=0.0, posinf=None, neginf=None):
+    return F.nan_to_num(input, nan, posinf, neginf)
+
+
+def tensor_ne(input, other):
+    return F.ne(input, other)
+
+
+def tensor_neg(input):
+    return F.neg(input)
+
+
+def tensor_matmul(input, other):
+    return F.matmul(input, other)
+
+
+def tensor_mul(input, other):
+    return F.mul(input, other)
+
+
+def tensor_triu(input, diagonal=0):
+    return F.triu(input, diagonal)
+
+
+def tensor_not_equal(input, other):
+    return F.ne(input, other)
