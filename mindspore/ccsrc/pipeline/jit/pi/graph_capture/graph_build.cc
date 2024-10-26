@@ -2681,10 +2681,15 @@ StopTraceReason MindGraphBuilder::BuildSubGraph(CallNode *call_node, int depth, 
   auto reason = sg->TraceRun();
   MS_LOG(INFO) << "new subgraph->TraceRun end: " << py::str(func);
 
+  sg->GetGraph()->set_graph_builder(sg);
+  sg->GetGraph()->set_func_graph_args(HandleInputArgs(args));
+  if (root_ == this) {
+    graph_->set_graph_builder(shared_from_this());
+  }
+
   call_node->SetSubGraph(sg->GetGraph());
   sg->CollectSideEffectOutputs();
   auto sub_ret = sg->GetGraph()->GetRetVal();
-  bool trace_success = false;
   if (sub_ret == nullptr) {
     MS_LOG(INFO) << "Subgraph ret value is NULL!";
     sg->RollbackSideEffectRecords();
@@ -2697,7 +2702,6 @@ StopTraceReason MindGraphBuilder::BuildSubGraph(CallNode *call_node, int depth, 
       call_node->set_abstract_wrapper(ret_wrapper);
       MS_LOG(INFO) << "Constant fold call node " << call_node->ToString() << " to wrapper " << ret_wrapper->ToString();
     }
-    trace_success = true;
   } else {
     TraceGuard trace_guard(GetLocation(call_node));
     sg->FGBuilder()->SetGraphName(GetFuncGraphName(func, sg));
@@ -2711,17 +2715,9 @@ StopTraceReason MindGraphBuilder::BuildSubGraph(CallNode *call_node, int depth, 
     if (py::isinstance<Cell>(callable_obj)) {
       HandleCustomBProp(sub_graph, callable_obj);
     }
-    trace_success = true;
   }
   if (call_node->input(0)->GetOpcode() == MAKE_FUNCTION) {
     graph_->GuardInlinedFunc(call_node);
-  }
-  if (!trace_success) {
-    sg->GetGraph()->set_graph_builder(sg);
-    sg->GetGraph()->set_func_graph_args(HandleInputArgs(args));
-    if (root_ == this) {
-      graph_->set_graph_builder(shared_from_this());
-    }
   }
   return reason;
 }

@@ -1255,7 +1255,7 @@ static bool TryAddSubGraphOutput(CallNode *call_node, Graph *parent_graph, Graph
 
 std::pair<bool, std::vector<ValueNode *>> MindGraphAnalyzer::AnalyzeRecursive(Graph *graph, bool is_top_graph) {
   if (!is_top_graph) {
-    if (graph->ShouldNeverCompile()) {
+    if (graph->ShouldNeverCompile() || graph->GetStopTraceBci() == -1) {
       return {false, {}};
     }
   }
