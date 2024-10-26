@@ -202,6 +202,31 @@ def test_empty_dict_input():
 
 
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_graph_return_parameter():
+    """
+    Feature: One stage basic operation.
+    Description: Test one stage basic operation.
+    Expectation: No exception.
+    """
+    class Net(nn.Cell):
+        def __init__(self):
+            super(Net, self).__init__()
+            self.a = Parameter(Tensor([1, 2, 3]))
+
+        def construct(self, x):
+            return self.a, x + 1
+
+    context.set_context(mode=context.PYNATIVE_MODE)
+    net = Net()
+    m = Tensor([1, 2, 3])
+    ret = jit(Net.construct, mode="PIJit", jit_config=cfg)(net, m)
+    jcr = get_code_extra(Net.construct)
+    assert jcr["break_count_"] == 0
+    assert isinstance(ret, tuple)
+    assert isinstance(ret[0], Parameter)
+
+
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_tuple_slice():
     """
     Feature: One stage basic operation.

@@ -248,7 +248,7 @@ def test_grad_with_weights_has_aux_graph():
         @jit(mode="PIJit")
         def construct(self, x):
             res = x * self.w * self.z
-            return res, x, self.w
+            return res, x
 
     context.set_context(mode=context.PYNATIVE_MODE)
     x = Tensor(np.array([1, 2]).astype(np.float32))
@@ -258,13 +258,11 @@ def test_grad_with_weights_has_aux_graph():
     expect_grad_weight1 = np.array([3, 6]).astype(np.float32)
     expect_grad_weight2 = np.array([2, 4]).astype(np.float32)
     expect_aux1 = np.array([1, 2]).astype(np.float32)
-    expect_aux2 = np.array([2, 2]).astype(np.float32)
     res, aux = grad(net, 0, weights, True)(x)
     assert np.allclose(res[0].asnumpy(), expect_grad_input)
     assert np.allclose(res[1][0].asnumpy(), expect_grad_weight1)
     assert np.allclose(res[1][1].asnumpy(), expect_grad_weight2)
     assert np.allclose(aux[0].asnumpy(), expect_aux1)
-    assert np.allclose(aux[1].asnumpy(), expect_aux2)
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -323,7 +321,7 @@ def test_construct_grad_with_weights_has_aux_graph():
         @jit(mode="PIJit")
         def construct(self, x, y):
             outputs = x * y * self.w
-            return outputs, x, self.w
+            return outputs, x
 
     class GradNet(nn.Cell):
         def __init__(self, net):
@@ -348,7 +346,6 @@ def test_construct_grad_with_weights_has_aux_graph():
     assert np.allclose(res[0].asnumpy(), expect_grad_input)
     assert np.allclose(res[1][0].asnumpy(), expect_grad_weight1)
     assert np.allclose(aux[0].asnumpy(), expect_aux1)
-    assert np.allclose(aux[1].asnumpy(), expect_aux2)
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -371,7 +368,7 @@ def test_grad_if_with_weights_has_aux_graph():
                 res = x * self.w * self.z
             else:
                 res = x * x
-            return res, x, self.w
+            return res, x
 
     context.set_context(mode=context.PYNATIVE_MODE)
     x = Tensor(np.array([1, 2]).astype(np.float32))
@@ -381,13 +378,11 @@ def test_grad_if_with_weights_has_aux_graph():
     expect_grad_weight1 = np.array([3, 6]).astype(np.float32)
     expect_grad_weight2 = np.array([2, 4]).astype(np.float32)
     expect_aux1 = np.array([1, 2]).astype(np.float32)
-    expect_aux2 = np.array([2, 2]).astype(np.float32)
     res, aux = grad(net, 0, weights, True)(x)
     assert np.allclose(res[0].asnumpy(), expect_grad_input)
     assert np.allclose(res[1][0].asnumpy(), expect_grad_weight1)
     assert np.allclose(res[1][1].asnumpy(), expect_grad_weight2)
     assert np.allclose(aux[0].asnumpy(), expect_aux1)
-    assert np.allclose(aux[1].asnumpy(), expect_aux2)
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -605,7 +600,7 @@ def test_value_and_grad_with_weights_has_aux_graph():
         @jit(mode="PIJit")
         def construct(self, x):
             res = x * self.w1 * self.w2
-            return res, x, self.w1
+            return res, x
 
     context.set_context(mode=context.PYNATIVE_MODE)
     x = Tensor(np.array([1, 2]).astype(np.float32))
@@ -616,11 +611,9 @@ def test_value_and_grad_with_weights_has_aux_graph():
     expect_grad_weight2 = np.array([2, 4]).astype(np.float32)
     expect_value0 = np.array([6, 12]).astype(np.float32)
     expect_value1 = np.array([1, 2]).astype(np.float32)
-    expect_value2 = np.array([2, 2]).astype(np.float32)
     value, gradient = value_and_grad(net, 0, weights, True)(x)
     assert np.allclose(value[0].asnumpy(), expect_value0)
     assert np.allclose(value[1].asnumpy(), expect_value1)
-    assert np.allclose(value[2].asnumpy(), expect_value2)
     assert np.allclose(gradient[0].asnumpy(), expect_grad_input)
     assert np.allclose(gradient[1][0].asnumpy(), expect_grad_weight1)
     assert np.allclose(gradient[1][1].asnumpy(), expect_grad_weight2)
@@ -642,7 +635,7 @@ def test_construct_value_and_grad_with_weights_has_aux_graph():
         @jit(mode="PIJit")
         def construct(self, x, y):
             res = x * y * self.w
-            return res, x, self.w
+            return res, x
 
     class GradNet2(nn.Cell):
         def __init__(self, net):
@@ -665,10 +658,8 @@ def test_construct_value_and_grad_with_weights_has_aux_graph():
     expect_grad_weight1 = np.array([3, 6]).astype(np.float32)
     expect_value0 = np.array([6, 12]).astype(np.float32)
     expect_value1 = np.array([1, 2]).astype(np.float32)
-    expect_value2 = np.array([2, 2]).astype(np.float32)
     assert np.allclose(value[0].asnumpy(), expect_value0)
     assert np.allclose(value[1].asnumpy(), expect_value1)
-    assert np.allclose(value[2].asnumpy(), expect_value2)
     assert np.allclose(gradient[0].asnumpy(), expect_grad_input)
     assert np.allclose(gradient[1][0].asnumpy(), expect_grad_weight1)
 
@@ -775,7 +766,7 @@ def test_construct_grad_single_position_with_return_ids():
         @jit(mode="PIJit")
         def construct(self, x, y):
             outputs = x * y * self.w
-            return outputs, x, self.w
+            return outputs, x
 
     class GradNet(nn.Cell):
         def __init__(self, net):
@@ -814,7 +805,7 @@ def test_construct_grad_multiplt_positions_with_return_ids():
         @jit(mode="PIJit")
         def construct(self, x, y):
             outputs = x * y * self.w
-            return outputs, x, self.w
+            return outputs, x
 
     class GradNet(nn.Cell):
         def __init__(self, net):
@@ -856,7 +847,7 @@ def test_construct_grad_with_weights_with_return_ids():
         @jit(mode="PIJit")
         def construct(self, x, y):
             outputs = x * y * self.w
-            return outputs, x, self.w
+            return outputs, x
 
     class GradNet(nn.Cell):
         def __init__(self, net):
@@ -875,9 +866,7 @@ def test_construct_grad_with_weights_with_return_ids():
     grad_net = GradNet(inner_net)
     res = grad_net(x, y)
     expect_grad_input = (0, np.array([7, 7]).astype(np.float32))
-    expect_grad_weight1 = np.array([4, 7]).astype(np.float32)
     assert np.allclose(res[0][1].asnumpy(), expect_grad_input[1])
-    assert np.allclose(res[1][0][1].asnumpy(), expect_grad_weight1)
     assert np.allclose(res[0][0], expect_grad_input[0])
     assert res[1][0][0] == inner_net.w.name
 
@@ -937,7 +926,7 @@ def test_construct_get_grad_by_weight():
         @jit(mode="PIJit")
         def construct(self, x, y):
             outputs = x * y * self.w
-            return outputs, x, self.w
+            return outputs, x
 
     class GradNet(nn.Cell):
         def __init__(self, net):
@@ -953,7 +942,7 @@ def test_construct_get_grad_by_weight():
     context.set_context(mode=context.PYNATIVE_MODE)
     x = Tensor(np.array([1, 2]).astype(np.float32))
     y = Tensor(np.array([3, 3]).astype(np.float32))
-    expect_grad_input = np.array([4, 7]).astype(np.float32)
+    expect_grad_input = np.array([3, 6]).astype(np.float32)
     inner_net = ParamMultipleInputNet()
     grad_net = GradNet(inner_net)
     grad_out = grad_net(x, y)

@@ -757,6 +757,37 @@ bool IsGraphOutputValueNodeOrParameter(const AnfNodePtr &output, const py::tuple
   return false;
 }
 
+py::object AbstractRefTensorToParameterObject(const AbstractBasePtr &abs, const FuncGraphPtr &fg) {
+  auto abs_ref = abs->cast_ptr<abstract::AbstractRefTensor>();
+  MS_EXCEPTION_IF_NULL(abs_ref);
+  auto ref_key_value = abs_ref->ref_key_value()->cast<StringImmPtr>();
+  MS_EXCEPTION_IF_NULL(ref_key_value);
+  const auto &ref_key = ref_key_value->value();
+  for (auto input : fg->parameters()) {
+    if (!input->isa<Parameter>()) {
+      continue;
+    }
+    auto input_abs = input->abstract();
+    MS_EXCEPTION_IF_NULL(input_abs);
+    auto cur_abs_ref = input_abs->cast_ptr<abstract::AbstractRefTensor>();
+    if (cur_abs_ref == nullptr) {
+      continue;
+    }
+    auto cur_ref_key_value = cur_abs_ref->ref_key_value()->cast<StringImmPtr>();
+    MS_EXCEPTION_IF_NULL(cur_ref_key_value);
+    const auto &cur_ref_key = cur_ref_key_value->value();
+    if (cur_ref_key == ref_key) {
+      auto param = dyn_cast<Parameter>(input);
+      MS_EXCEPTION_IF_NULL(param);
+      auto ret = py::cast(param->default_param());
+      py::setattr(ret, "__ms_parameter_output__", py::bool_(true));
+      return ret;
+    }
+  }
+  MS_LOG(INFO) << "Failed to find parameter object for ref key: " << ref_key;
+  return py::object();
+}
+
 // SparseTensor Converters
 using TensorPtr = tensor::TensorPtr;
 using CSRTensor = tensor::CSRTensor;
