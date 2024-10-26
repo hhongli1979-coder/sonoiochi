@@ -211,6 +211,7 @@ BLAS和LAPACK运算
     mindspore.mint.broadcast_to
     mindspore.mint.cummax
     mindspore.mint.cummin
+    mindspore.mint.cumprod
     mindspore.mint.cumsum
     mindspore.mint.flatten
     mindspore.mint.flip
