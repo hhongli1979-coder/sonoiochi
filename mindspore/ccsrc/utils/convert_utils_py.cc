@@ -648,7 +648,7 @@ py::object AbstractSequenceToPyData(const VectorRef &value_list, const AbstractB
     }
     return ret;
   }
-  const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
+  const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() == kLax);
   // If FALLBACK_RUNTIME is not enable
   // The size of seq_abs may be larger than the size of value_list, because the backend will eliminate None.
   size_t ref_idx = 0;

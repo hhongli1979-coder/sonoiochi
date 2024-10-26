@@ -290,7 +290,7 @@ bool FuncGraphBuilder::CheckGraphOutput(const AbstractBasePtr &abs) {
     return IsValidScalar(abs);
   }
   return abs->isa<abstract::AbstractTensor>() || abs->isa<abstract::AbstractRowTensor>() ||
-         abs->isa<abstract::AbstractMapTensor>();
+         abs->isa<abstract::AbstractMapTensor>() || abs->isa<abstract::AbstractNone>();
 }
 
 void FuncGraphBuilder::AddLocalVariableNode(const AbstractWrapperPtr &wrapper, const AnfNodePtr &node) {
