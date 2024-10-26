@@ -372,6 +372,16 @@ Py_ssize_t GetIterableSize(const ValueNode *iterable) {
     return iterable->getInputs().size();
   }
 
+  if (iterable->GetVobj() == nullptr || iterable->GetVobj()->GetPyObject().ptr() == nullptr) {
+    if (iterable->has_abstract_wrapper()) {
+      auto abs = iterable->abstract_wrapper()->abstract();
+      if (abs->isa<abstract::AbstractSequence>()) {
+        auto abs_seq = abs->cast<abstract::AbstractSequencePtr>();
+        return abs_seq->size();
+      }
+    }
+  }
+
   AObject *seq = iterable->GetVobj();
   if (seq == nullptr) {
     return -1;
