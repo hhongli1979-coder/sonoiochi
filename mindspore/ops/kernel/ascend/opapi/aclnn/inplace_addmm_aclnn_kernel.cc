@@ -25,16 +25,16 @@ namespace kernel {
 void InplaceAddmmAclnnKernelMod::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                                   const std::vector<KernelTensor *> &outputs) {
   cube_math_type_ = OpApiUtil::GetCubeMathType(OpApiUtil::IsAllowMatmulHF32());
-  GetWorkspaceForResize(inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], inputs[kIndex3], inputs[kIndex4],
-                        cube_math_type_);
+  beta_ = transform::ConvertKernelTensor<ScalarPtr>(inputs[kIndex3]);
+  alpha_ = transform::ConvertKernelTensor<ScalarPtr>(inputs[kIndex4]);
+  GetWorkspaceForResize(inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], beta_, alpha_, cube_math_type_);
 }
 
 bool InplaceAddmmAclnnKernelMod::Launch(const std::vector<KernelTensor *> &inputs,
                                         const std::vector<KernelTensor *> &workspace,
                                         const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
-  RunOp(stream_ptr, workspace, inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], inputs[kIndex3], inputs[kIndex4],
-        cube_math_type_);
+  RunOp(stream_ptr, workspace, inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], beta_, alpha_, cube_math_type_);
   return true;
 }
 MS_ACLNN_KERNEL_FACTORY_REG(InplaceAddmm, InplaceAddmmAclnnKernelMod);
