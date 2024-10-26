@@ -1,0 +1,45 @@
+#operator convolution2d_padding
+convolution2d_padding:
+  args:
+    input:
+      dtype: tensor
+    weight:
+      dtype: tensor
+    bias:
+      dtype: tensor
+      default: None
+    stride:
+      dtype: tuple[int]
+      default: 1
+      type_cast: int, list[int]
+      arg_handler: to_strides
+    padding:
+      dtype: int
+      default: "'valid'"
+      arg_handler: str_to_enum
+    dilation:
+      dtype: tuple[int]
+      default: 1
+      type_cast: int, list[int]
+      arg_handler: to_dilations
+    transposed:
+      dtype: bool
+      default: False
+    output_padding:
+      dtype: tuple[int]
+      default: 0
+      type_cast: int, list[int]
+      arg_handler: to_output_padding
+    groups:
+      dtype: int
+      default: 1
+  returns:
+    output:
+      dtype: tensor
+  class:
+      name: Convolution2DPadding
+  function:
+      disable: True
+  dispatch:
+    enable: True
+    Ascend: Convolution2DPaddingAscend

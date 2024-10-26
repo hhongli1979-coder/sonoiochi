@@ -54,6 +54,7 @@ constexpr auto kAvgPoolGradVmOpName = "AvgPoolGradVm";
 constexpr auto kAvgPoolOpName = "AvgPool";
 constexpr auto kAvgPoolV1OpName = "AvgPoolV1";
 constexpr auto kConvolutionGradOpName = "ConvolutionGrad";
+constexpr auto kConvolution2DPaddingGradOpName = "Convolution2DPaddingGrad";
 constexpr auto kConv2DBackpropFilterOpName = "Conv2DBackpropFilter";
 constexpr auto kConv2DBackpropFilterDOpName = "Conv2DBackpropFilterD";
 constexpr auto kConv2DBackpropInputOpName = "Conv2DBackpropInput";

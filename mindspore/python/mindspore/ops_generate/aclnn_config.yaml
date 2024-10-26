@@ -276,7 +276,8 @@ LeakyReLUGradExt: 'aclnnLeakyReluBackward'
 # 97
 
 # 98
-
+Convolution2DPadding: 'aclnnConvolution'
+Convolution2DPaddingGrad: 'aclnnConvolutionBackward'
 # 99
 
 # 100
