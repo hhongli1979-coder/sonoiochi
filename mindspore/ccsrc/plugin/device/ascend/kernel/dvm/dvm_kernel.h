@@ -83,6 +83,9 @@ class DvmKernelAscend : public DvmKernel {
 
  private:
   void Clear() {
+    for (size_t i = 0; i < input_used_; i++) {
+      inputs_[i]->tensor.reset();
+    }
     ops_map_.clear();
     input_used_ = 0;
     outputs_.clear();
