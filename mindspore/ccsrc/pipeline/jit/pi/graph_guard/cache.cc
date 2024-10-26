@@ -117,11 +117,13 @@ OptCodePtr OptCodeHub::AddOptTarget(OptOptionPtr option) {
   OptCodePtr ret;
   for (auto &item : codeMap_) {
     if (*(item.first.get()) == *(option.get())) {
+      MS_LOG(DEBUG) << "Add opt target 1, size: " << item.second.size();
       ret = std::make_shared<OptCode>();
       item.second.push_back(ret);
       return ret;
     }
   }
+  MS_LOG(DEBUG) << "Add opt target 2";
   ret = std::make_shared<OptCode>();
   codeMap_[option].push_back(ret);
   ret->SetOption(option);
@@ -130,6 +132,10 @@ OptCodePtr OptCodeHub::AddOptTarget(OptOptionPtr option) {
 
 OptCodeSet OptCodeHub::GetOptTarget(OptOptionPtr option) {
   for (auto &item : codeMap_) {
+    MS_LOG(DEBUG) << "codeMap: OptOption: " << item.first.get();
+    for (auto &opt_code : item.second) {
+      MS_LOG(DEBUG) << "codeMap: OptCode: " << opt_code->GetPhase();
+    }
     if (*(item.first.get()) == *(option.get())) {
       return item.second;
     }
@@ -142,6 +148,7 @@ void OptCodeHub::UpdateOptTarget(OptOptionPtr option, OptCodePtr code) {
     if (*(item.first.get()) == *(option.get())) {
       auto it = std::find(item.second.begin(), item.second.end(), code);
       if (it != item.second.end()) {
+        MS_LOG(DEBUG) << "Update opt target, size: " << item.second.size();
         item.second.erase(it);
         item.second.push_back(code);
       }
@@ -155,9 +162,11 @@ void OptCodeHub::DelOptTarget(OptOptionPtr option, OptCodePtr code) {
     if (*(item.first.get()) == *(option.get())) {
       auto it = std::find(item.second.begin(), item.second.end(), code);
       if (it != item.second.end()) {
+        MS_LOG(DEBUG) << "Del opt target";
         item.second.erase(it);
       }
       if (item.second.size() == 0) {
+        MS_LOG(DEBUG) << "Del from codeMap";
         codeMap_.erase(item.first);
       }
       break;
