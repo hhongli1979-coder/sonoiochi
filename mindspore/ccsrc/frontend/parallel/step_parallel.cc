@@ -3873,6 +3873,7 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
   }
 
   DumpGraph(root, std::string(STEP_PARALLEL_BEGIN));
+  MS_LOG(ERROR) << "Now entering step parallel";
   RecordFlopsOriginShape(manager);
   AnfNodePtr ret = root->get_return();
   MS_EXCEPTION_IF_NULL(ret);
@@ -3950,7 +3951,7 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
 
   msTime.End();
   uint64_t time = msTime.GetRunTimeUS();
-  MS_LOG(INFO) << "Now leaving step parallel, used time: " << time << " us";
+  MS_LOG(ERROR) << "Now leaving step parallel, used time: " << time << " us";
   return changes;
 }
 }  // namespace parallel
