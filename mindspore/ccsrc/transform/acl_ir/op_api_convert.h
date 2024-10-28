@@ -371,7 +371,7 @@ inline aclTensor *ConvertType(const tensor::BaseTensorPtr &tensor) {
                       << tensor->ToString();
   }
   auto acl_data_type = AclConverter::ConvertType(tensor->data_type());
-  auto [view_shape, strides, offset, ori_dev_shape] = GetViewShapeAndStride(tensor, tensor->device_address());
+  auto [view_shape, strides, offset, ori_dev_shape] = GetViewShapeAndStride(tensor, device_address);
   auto acl_tensor = aclCreateTensor(view_shape.data(), view_shape.size(), acl_data_type, strides.data(), offset, format,
                                     ori_dev_shape.data(), ori_dev_shape.size(), device_address->GetMutablePtr());
   return acl_tensor;

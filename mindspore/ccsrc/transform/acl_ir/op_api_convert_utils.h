@@ -19,10 +19,11 @@
 #include "transform/acl_ir/acl_helper.h"
 #include "transform/acl_ir/op_api_lib.h"
 #include "ir/device_sync.h"
+#include "include/backend/device_address.h"
 
 namespace mindspore::transform {
 std::tuple<std::vector<int64_t>, std::vector<int64_t>, int64_t, std::vector<int64_t>> GetViewShapeAndStride(
-  const tensor::BaseTensorPtr &tensor, const DeviceSyncPtr &device_sync);
+  const tensor::BaseTensorPtr &tensor, const device::DeviceAddressPtr &device_address);
 }
 
 #endif  // MINDSPORE_CCSRC_TRANSFORM_ACL_IR_OP_API_CONVERT_UTILS_H_

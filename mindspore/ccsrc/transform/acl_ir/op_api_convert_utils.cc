@@ -21,14 +21,9 @@
 namespace mindspore::transform {
 
 std::tuple<std::vector<int64_t>, std::vector<int64_t>, int64_t, std::vector<int64_t>> GetViewShapeAndStride(
-  const tensor::BaseTensorPtr &tensor, const DeviceSyncPtr &device_sync) {
+  const tensor::BaseTensorPtr &tensor, const device::DeviceAddressPtr &device_address) {
   MS_EXCEPTION_IF_NULL(tensor);
-  MS_EXCEPTION_IF_NULL(device_sync);
-  auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(device_sync);
-  if (device_address->GetMutablePtr() == nullptr) {
-    MS_LOG(EXCEPTION) << "The device memory is null, please allocate the device memory for tensor "
-                      << tensor->ToString();
-  }
+  MS_EXCEPTION_IF_NULL(device_address);
 
   const auto &storage_info = tensor->storage_info();
   // Get dev shape
