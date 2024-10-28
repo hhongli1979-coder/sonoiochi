@@ -477,7 +477,6 @@ BuiltInTypeMap &GetMethodMap() {
        {"log_normal", std::string("log_normal")},                          // P.LogNormalReverse()
        {"argsort", std::string("argsort")},                                // argsort()
        {"trunc", std::string("trunc")},                                    // trunc()
-       {"where", std::string("where")},                                    // where()
        {"imag", std::string("imag")},                                      // imag()
        {"diff", std::string("diff")},                                      // diff()
        {"frac", std::string("frac")},                                      // frac()

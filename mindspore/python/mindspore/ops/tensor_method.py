@@ -21,6 +21,7 @@ from mindspore.ops.auto_generate import add, max_
 from mindspore.ops.auto_generate import clamp_tensor, clamp_scalar
 from mindspore.ops.function.math_func import mean, ceil, cos
 from mindspore.ops.function.array_func import argmax
+from mindspore.ops.function.array_func import where as where_func
 from mindspore.ops.function.array_func import max as max_func
 
 
@@ -30,6 +31,10 @@ def tensor_clamp_tensor(input, min=None, max=None):
 
 def tensor_clamp_scalar(input, min=None, max=None):
     return clamp_scalar(input, min, max)
+
+
+def tensor_where(input, condition, y):
+    return where_func(condition, input, y)
 
 
 def tensor_mean(x, axis=None, keep_dims=False, dtype=None):
