@@ -1227,8 +1227,14 @@ Status ParallelStrategySearch(const std::vector<AnfNodePtr> &all_nodes, const Fu
   //      components in the costgraph, and the DP algorithm runs on each of them.
   //
   // OUTPUT: the determined strategy for each operator.
-
+  MSLogTime msTime;
+  uint64_t time;
+  msTime.Start();
   InitCostGraph();
+  msTime.End();
+  time = msTime.GetRunTimeUS();
+  MS_LOG(ERROR) << "Now Init CostGraph end, used time: " << time << " us";
+  msTime.Start();
   bool use_sp = (ParallelContext::GetInstance()->strategy_search_mode() == kShardingPropagation) ||
                 (ParallelContext::GetInstance()->sharding_propagation());
   // Step 1
@@ -1247,14 +1253,25 @@ Status ParallelStrategySearch(const std::vector<AnfNodePtr> &all_nodes, const Fu
       MS_LOG(EXCEPTION) << "Constructing nodes for cost graph failed.";
     }
   }
+  msTime.End();
+  time = msTime.GetRunTimeUS();
+  MS_LOG(ERROR) << "Now ConstructCostGraphNode end, used time: " << time << " us";
   // Step 1.1
+  msTime.Start();
   ReshapeCostCompute(all_nodes);
+  msTime.End();
+  time = msTime.GetRunTimeUS();
+  MS_LOG(ERROR) << "Now ReshapeCostCompute end, used time: " << time << " us";
   // Step 2
+  msTime.Start();
   ConstructCostGraphEdges(all_nodes);
   MS_LOG(INFO) << "Constructing edges for cost graph succeeded. There are " << entire_costgraph->GetOperators().size()
                << " operators, and " << entire_costgraph->GetNumEdges() << " edges.";
-
+  msTime.End();
+  time = msTime.GetRunTimeUS();
+  MS_LOG(ERROR) << "Now ConstructCostGraphEdges end, used time: " << time << " us";
   // Step 3: Augment the costgraph.
+  msTime.Start();
   AugmentCostGraph(all_nodes);
   auto num_ops = entire_costgraph->GetOperators().size();
   SetOpsNumToExecutor(num_ops);
@@ -1266,8 +1283,11 @@ Status ParallelStrategySearch(const std::vector<AnfNodePtr> &all_nodes, const Fu
   if (!use_sp && entire_costgraph->CalculateMemoryCost() != SUCCESS) {
     MS_LOG(EXCEPTION) << "Calculating memory cost failed.";
   }
-
+  msTime.End();
+  time = msTime.GetRunTimeUS();
+  MS_LOG(ERROR) << "Now CalculateMemoryCost end, used time: " << time << " us";
   // Step 4: run the strategy searching algorithm
+  msTime.Start();
   if (use_sp) {
     entire_costgraph->StrategyPropagate(configured_stra_ops_);
   } else if (GetStrategy(entire_costgraph) != SUCCESS) {
@@ -1275,13 +1295,19 @@ Status ParallelStrategySearch(const std::vector<AnfNodePtr> &all_nodes, const Fu
     return FAILED;
   }
   MS_LOG(INFO) << "Searching strategy succeeded.";
-
+  msTime.End();
+  time = msTime.GetRunTimeUS();
+  MS_LOG(ERROR) << "Now StrategyPropagate end, used time: " << time << " us";
+  msTime.Start();
   if (entire_costgraph->InitSelectedStrategy() == SUCCESS) {
     MS_LOG(INFO) << "Init selected strategy succeeded.";
   } else {
     MS_LOG(EXCEPTION) << "Init selected strategy failed.";
   }
-
+  msTime.End();
+  time = msTime.GetRunTimeUS();
+  MS_LOG(ERROR) << "Now InitSelectedStrategy end, used time: " << time << " us";
+  msTime.Start();
   for (auto &op : entire_costgraph->GetOperators()) {
     // print the selected strategy
     StrategyPtr s_strategy = op->selected_strategy();
@@ -1298,13 +1324,19 @@ Status ParallelStrategySearch(const std::vector<AnfNodePtr> &all_nodes, const Fu
       cnode->AddAttr(OP_INFO_CREATED, MakeValue(true));
     }
   }
-  // Remove some operatorInfo from the CNODEs
+  msTime.End();
+  time = msTime.GetRunTimeUS();
+  MS_LOG(ERROR) << "Now selected_strategy end, used time: " << time << " us";
+  // Remove some operatorInfo from the 
+  msTime.Start();
   (void)IgnoreOperatorsInCostGraph();
 
   ops_in_a_loop_.clear();
   configured_stra_ops_.clear();
   ignore_candidate_.clear();
-
+  msTime.End();
+  time = msTime.GetRunTimeUS();
+  MS_LOG(ERROR) << "Now IgnoreOperatorsInCostGraph end, used time: " << time << " us";
   return SUCCESS;
 }
 
