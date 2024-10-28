@@ -42,7 +42,7 @@ from mindspore.ops.auto_generate.pyboost_inner_prim import roll_impl, cross_impl
 from mindspore.ops.operations.math_ops import Ormqr
 from mindspore.ops.operations.math_ops import DivMod
 from mindspore.ops.operations.array_ops import MatrixSetDiagV3, Transpose
-from mindspore.ops.auto_generate import (minimum, maximum, mul, sin, sinc, sinh, cummax, real, conj, add, sub, cos,
+from mindspore.ops.auto_generate import (minimum, maximum, mul, muls, sin, sinc, sinh, cummax, real, conj, add, sub, cos,
                                          cosh, nan_to_num, norm_op, lp_norm_v2_op,
                                          matrix_exp, sqrt, rsqrt, square, trace, nextafter, abs, acos, acosh, angle,
                                          asin, asinh, atan, atan2, atanh, ceil, equal, erf, erfc, erfinv, exp, expm1,
@@ -255,6 +255,13 @@ bitwise_xor_tensor_ = BitwiseXorTensor()
 remainder_tensor_tensor_ = RemainderTensorTensor()
 remainder_tensor_scalar_ = RemainderTensorScalar()
 remainder_scalar_tensor_ = RemainderScalarTensor()
+
+def mul_ext(input, other):
+    print("test mul_ext hhhhh")
+    if isinstance(other, (bool, int, float)):
+        return muls(input, other)
+    else:
+        return mul(input, other)
 
 def addn(x):
     """
