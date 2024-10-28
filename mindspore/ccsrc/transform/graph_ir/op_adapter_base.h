@@ -34,27 +34,7 @@
 #include "graph/tensor.h"
 #include "graph/types.h"
 #include "mindapi/base/format.h"
-
-namespace ge {
-class CustomOperator : public Operator {
- public:
-  CustomOperator(const string &name, const string &type) : Operator(name, type) {}
-
-  ~CustomOperator() override{};
-
-  void CustomInputRegister(const string &name) { Operator::InputRegister(name); }
-
-  void CustomOptionalInputRegister(const string &name) { Operator::OptionalInputRegister(name); }
-
-  void CustomOutputRegister(const string &name) { Operator::OutputRegister(name); }
-
-  void CustomRequiredAttrRegister(const string &name) { Operator::RequiredAttrRegister(name); }
-
-  void CustomInferFuncRegister(const std::function<graphStatus(Operator &)> &func) {
-    Operator::InferFuncRegister(func);
-  }
-};
-}  // namespace ge
+#include "transform/graph_ir/custom_operator.h"
 
 namespace mindspore {
 namespace transform {
