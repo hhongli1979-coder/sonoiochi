@@ -353,8 +353,11 @@ ValuePtrList GraphBackwardNode::CallBackward(const ValuePtrList &grads) {
     (void)args_.emplace_back(std::make_shared<ValueTuple>(key_inputs));
     (void)args_.emplace_back(std::make_shared<ValueTuple>(real_dout));
   }
+  MS_LOG(ERROR) << "start call" << " " << args_.ToString();
   auto gradient_vec_ref = graph_call_back(args_);
+  MS_LOG(ERROR) << "finish call" << " " << gradient_vec_ref.ToString();
   auto gradient_values = common::AnfAlgo::TransformVectorRefToMultiValue(gradient_vec_ref);
+  MS_LOG(ERROR) << "Output size: " << gradient_values.size();
   auto gradient_tensors = PostProcess(gradient_values);
   MS_LOG(DEBUG) << "End GraphBackwardNode CallBackward";
   return gradient_tensors;
@@ -455,6 +458,7 @@ void FuncGrad::BuildForwardLastNode(const ValuePtr &sens_gradient) {
   }
   auto root = std::make_shared<GraphRoot>("GraphRoot");
   root->UpdateNextEdges(flatten_sens_out_);
+  MS_LOG(ERROR) << "size: " << flatten_sens_out_.size();
   root_gradients_ = root->BuildFlattenSensGradient(root_gradient_value);
   auto sens_variable = std::make_shared<FuncVariable>(root, false);
   if (root_gradients_.empty()) {
@@ -464,17 +468,57 @@ void FuncGrad::BuildForwardLastNode(const ValuePtr &sens_gradient) {
   last_variable_ = sens_variable;
 }
 
+ValuePtr AbstractToValue(const AbstractBasePtr &abs) {
+  if (abs->isa<abstract::AbstractTensor>()) {
+    auto abs_tensor = abs->cast<abstract::AbstractTensorPtr>();
+    auto input_type_ptr = abs_tensor->BuildType()->cast<TensorTypePtr>();
+    MS_EXCEPTION_IF_NULL(input_type_ptr);
+    auto input_type_id = input_type_ptr->element()->type_id();
+    auto new_tensor_value =
+      std::make_shared<tensor::BaseTensor>(input_type_id, abs_tensor->GetShapeTrack()->GetShapeVector());
+    new_tensor_value->set_abstract(abs);
+    return new_tensor_value;
+  } else if (abs->isa<abstract::AbstractSequence>()) {
+    const auto &abs_vec = abs->cast<abstract::AbstractSequencePtr>();
+    std::vector<ValuePtr> value_seq{};
+    std::transform(abs_vec->elements().begin(), abs_vec->elements().end(), std::back_inserter(value_seq),
+                   [](const AbstractBasePtr abs_ele) { return AbstractToValue(abs_ele); });
+    ValuePtr result;
+    if (abs_vec->isa<abstract::AbstractList>()) {
+      return std::make_shared<ValueList>(value_seq);
+    }
+    return std::make_shared<ValueTuple>(value_seq);
+  } else if (abs->isa<abstract::AbstractDictionary>()) {
+    std::vector<std::pair<ValuePtr, ValuePtr>> key_values;
+    auto dic_abs = abs->cast<abstract::AbstractDictionaryPtr>();
+    for (const auto &elem : dic_abs->elements()) {
+      (void)key_values.emplace_back(AbstractToValue(elem.first), AbstractToValue(elem.second));
+    }
+    return std::make_shared<ValueDictionary>(key_values);
+  } else {
+    MS_LOG(DEBUG) << "Got a scalar in output: " << abs->ToString();
+    return abs->GetValue();
+  }
+}
+
 bool FuncGrad::KPynativeWithFProp(const GradParamPtr &grad_param) {
   MS_EXCEPTION_IF_NULL(grad_param);
   MS_LOG(DEBUG) << "Do KPynativeWithFProp";
   if (!grad_by_value_) {
     MS_LOG(EXCEPTION) << "High grad not support pyboost call";
   }
+  const auto &grad_executor = mindspore::pynative::PyNativeExecutor::grad_executor();
+  auto input_args_info = grad_executor->GetInputArgsInfoStackTop();
+  input_args_info->out_abs = grad_param->op_grad_info->out_abs;
+  input_args_info->out_value = AbstractToValue(input_args_info->out_abs);
+  grad_param->op_grad_info->out_value = input_args_info->out_value;
   ValuePtrList flatten_outputs;
   PyNativeAlgo::DataConvert::FlattenValueSeqArg(grad_param->op_grad_info->out_value, false, false, &flatten_outputs);
   size_t flatten_output_size = flatten_outputs.size();
   auto fn = BuildGraphBackwardNode(grad_param, flatten_output_size);
   auto variable = std::make_shared<FuncVariable>(fn, false);
+  variable->set_need_update_value(true);
+  (void)PyNativeAlgo::Common::SetValueGradInfo(input_args_info->out_value, InputType::kOpOutput);
   (void)variable_set_.insert(variable);
   SetFlattenTensorGradMetaData(flatten_outputs, variable);
   MS_LOG(DEBUG) << "End update next edge for " << variable->ToString();
@@ -513,13 +557,7 @@ BackwardNodePtr FuncGrad::BuildGraphBackwardNode(const GradParamPtr &grad_param,
   }
   grad_param->is_func_grad = true;
   auto [cache_hit, bprop_graph] = ir_bprop_->GetBpropGraph(grad_param);
-  bool is_jit_dynamic_shape = grad_param->is_jit_graph && (PyNativeExecutor::grad_executor()->config_no_graph() ||
-                                                           grad_param->use_dynamic_shape_process);
-  // Save replace info in first time
-  if (!cache_hit && is_jit_dynamic_shape && grad_param->has_added_v) {
-    const auto &jit = PyNativeExecutor::grad_executor()->jit();
-    jit->SaveForwardOutputTensorInfoInBpropGraph(bprop_graph, grad_param->graph_cache_key);
-  }
+  MS_LOG(DEBUG) << "Bprop Graph cache hit: " << cache_hit;
   VectorRef input_args;
   (void)std::transform(grad_param->op_grad_info->input_value.begin(), grad_param->op_grad_info->input_value.end(),
                        std::back_inserter(input_args), [](const ValuePtr &v) { return v; });
@@ -565,6 +603,9 @@ void FuncGrad::BackPropagate() {
       CallBackwardHooks(fn->op_output(), &gradient_in);
     }
     auto gradient_out = fn->CallBackward(gradient_in);
+    if (variable->get_need_update_value()) {
+      forward_result_ = fn->op_output();
+    }
     MS_LOG(DEBUG) << PyNativeAlgo::Common::PrintDebugInfo(gradient_out, "Begin print gradient out: ");
     if (gradient_out.size() != fn->next_edges().size()) {
       MS_LOG(EXCEPTION) << "Fn gradient size should be same as next edges size";
@@ -888,6 +929,7 @@ void FuncGrad::PruningGradGraph(const tensor::BaseTensorPtrList &weights, const 
 
   // Pruning all node in grad graph
   for (const auto &variable : variable_set_) {
+    MS_LOG(ERROR) << "Variable: " << variable->ToString() << " " << variable->get_need_update_value();
     if (variable->is_leaf()) {
       continue;
     }
@@ -963,6 +1005,6 @@ ValuePtr FuncGrad::Finish(const tensor::BaseTensorPtrList &weights, const std::v
   python_adapter::PyAdapterCallback::ProcessUnPairedCellHook(true);
   ValuePtr gradients = GetGrads(weights, grad_position, grad_attr);
   ClearGrads(weights);
-  return gradients;
+  return std::make_shared<ValueTuple>(std::vector<ValuePtr>{gradients, forward_result_});
 }
 }  // namespace mindspore::pynative::autograd

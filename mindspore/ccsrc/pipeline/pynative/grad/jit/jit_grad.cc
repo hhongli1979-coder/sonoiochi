@@ -51,22 +51,6 @@ FrontendOpRunInfoPtr GetOpRunInfo(const py::object &out, const py::args &args, c
   for (size_t i = 0; i < op_run_info->input_size; ++i) {
     op_run_info->op_grad_info->input_abs[i] = original_params[i]->abstract();
   }
-  if (modify_output) {
-    if (!py::isinstance<py::tuple>(out)) {
-      MS_LOG(EXCEPTION) << "The output value of jit func graph should be a tuple.";
-    }
-    auto tuple_out = py::cast<py::tuple>(out);
-    constexpr size_t tuple_out_size = 2;
-    if (tuple_out.size() != tuple_out_size) {
-      MS_LOG(EXCEPTION) << "The tuple size of output value of jit func graph should be 2.";
-    }
-    MS_EXCEPTION_IF_NULL(added_out_v);
-    // Forward output of op in jit graph
-    *added_out_v = PyNativeAlgo::DataConvert::PyObjToValue(tuple_out[1]);
-    op_run_info->real_out = PyNativeAlgo::DataConvert::PyObjToValue(tuple_out[0]);
-  } else {
-    op_run_info->real_out = PyNativeAlgo::DataConvert::PyObjToValue(out);
-  }
   return op_run_info;
 }
 
@@ -313,10 +297,9 @@ GradParamPtr Jit::CreateJitGradParam(const FrontendOpRunInfoPtr &op_run_info, co
   MS_EXCEPTION_IF_NULL(op_run_info);
   MS_EXCEPTION_IF_NULL(grad_executor);
   PyNativeAlgo::Common::SetGraphInputAndWeightsInfo(op_run_info, jit_forward_graph);
-  (void)PyNativeAlgo::Common::SetValueGradInfo(op_run_info->real_out, InputType::kOpOutput);
 
   MS_EXCEPTION_IF_NULL(jit_forward_graph);
-  RecordForwardGraphForJit(op_run_info, grad_executor, jit_forward_graph);
+  // RecordForwardGraphForJit(op_run_info, grad_executor, jit_forward_graph);
 
   MS_EXCEPTION_IF_NULL(jit_forward_graph->output()->abstract());
   if (grad_executor->dynamic_shape()->enable_unknown_shape() &&
@@ -370,23 +353,22 @@ void Jit::GradJitInner(const FrontendOpRunInfoPtr &op_run_info, const GradExecut
   const auto &top_cell = grad_executor->top_cell();
   top_cell->GetOpInfo(op_run_info, true);
 
-  // Step 2: Flatten output value for replacement
-  ValuePtrList flatten_actual_output_list;
-  PyNativeAlgo::DataConvert::FlattenValueSeqArg(op_run_info->real_out, false, true, &flatten_actual_output_list);
-  auto flatten_replace_value = std::make_shared<ValueTuple>(flatten_actual_output_list);
-  auto pre_top_cell = PyNativeAlgo::AutoGrad::FindPreTopcell(grad_executor, op_run_info->op_grad_info,
-                                                             op_run_info->op_grad_info->op_info, flatten_replace_value);
-  op_run_info->op_grad_info->out_value = flatten_replace_value;
-  MS_LOG(DEBUG) << "jit actual output value: " << op_run_info->real_out->ToString() << ", output id "
-                << PyNativeAlgo::Common::GetIdByValue(op_run_info->real_out);
+  // // Step 2: Flatten output value for replacement
+  // ValuePtrList flatten_actual_output_list;
+  // PyNativeAlgo::DataConvert::FlattenValueSeqArg(op_run_info->real_out, false, true, &flatten_actual_output_list);
+  // auto flatten_replace_value = std::make_shared<ValueTuple>(flatten_actual_output_list);
+  // auto pre_top_cell = PyNativeAlgo::AutoGrad::FindPreTopcell(grad_executor, op_run_info->op_grad_info,
+  //                                                            op_run_info->op_grad_info->op_info, flatten_replace_value);
+  // op_run_info->op_grad_info->out_value = flatten_replace_value;
+  // MS_LOG(DEBUG) << "jit actual output value: " << op_run_info->real_out->ToString() << ", output id "
+  //               << PyNativeAlgo::Common::GetIdByValue(op_run_info->real_out);
 
   auto &&grad_param = CreateJitGradParam(op_run_info, grad_executor, primal_func_graph, jit_grad_graph);
   auto auto_grad_cell_ptr = grad_executor->top_cell()->auto_grad_cell_ptr();
   grad_executor->dynamic_shape()->CheckNodeDynamic(grad_executor->top_cell(), grad_param->op_grad_info,
                                                    grad_param->graph_cache_key);
-  PyNativeAlgo::AutoGrad::UpdateGradOpInfo(grad_executor, grad_param->op_grad_info, pre_top_cell, true);
-  grad_param->op_grad_info->out_value = op_run_info->real_out;
-  UpdateAddCnodeFoward(grad_param->op_grad_info, grad_executor, added_node, added_out_v, grad_param->graph_cache_key);
+  // PyNativeAlgo::AutoGrad::UpdateGradOpInfo(grad_executor, grad_param->op_grad_info, pre_top_cell, true);
+  // grad_param->op_grad_info->out_value = op_run_info->real_out;
   if (!auto_grad_cell_ptr->KPynativeWithFProp(grad_param)) {
     MS_LOG(EXCEPTION) << "Failed to make adjoint for jit cnode";
   }
@@ -483,29 +465,23 @@ bool Jit::GetJitGradGraph(const pipeline::ResourcePtr &resource) {
   auto jit_forward_graph = resource->func_graph();
   MS_EXCEPTION_IF_NULL(jit_forward_graph);
   graph_executor->SetJitPrimalFuncGraph(BasicClone(jit_forward_graph), graph_phase_);
-  auto clone_graph = GetJitForwardGraphCNodeInfo(jit_forward_graph);
-  if (clone_graph != nullptr) {
-    graph_executor->SetJitGradGraph(clone_graph, graph_phase_);
-    return true;
-  }
 
   // Control flow doesn't eliminate forward
   auto is_control_flow = PyNativeAlgo::Common::IsControlFlowGraph(jit_forward_graph);
-  auto jit_output_has_dict = JitOutputHasDict(jit_forward_graph->output()->abstract());
-  set_eliminate_forward(!is_control_flow && !jit_output_has_dict);
+  jit_compile_info_[graph_phase_].is_control_flow_ = is_control_flow;
+  jit_compile_info_[graph_phase_].is_dynamic_shape_ = IsGraphDynamic(jit_forward_graph);
+  set_eliminate_forward(false);
   MS_LOG(DEBUG) << "Run ad grad eliminate_forward " << eliminate_forward_;
   auto grad_graph = ad::Grad(is_control_flow ? BasicClone(jit_forward_graph) : jit_forward_graph,
                              opt::Optimizer::MakeEmptyOptimizer(resource));
   MS_EXCEPTION_IF_NULL(grad_graph);
   graph_executor->SetJitGradGraph(grad_graph, graph_phase_);
-  ModifyOutputNode(jit_forward_graph);
-  jit_compile_info_[graph_phase_].has_added_v_ = jit_forward_graph->modify_output();
+  jit_compile_info_[graph_phase_].has_added_v_ = false;
 
   // Keep roots for only keeping forward func graph in resource.
   auto manager = resource->manager();
   MS_EXCEPTION_IF_NULL(manager);
   manager->KeepRoots({jit_forward_graph});
-  eliminate_forward_ = true;
   return true;
 }
 
@@ -584,10 +560,6 @@ py::object Jit::GradJit(const py::object &out, const py::args &args) {
   MS_EXCEPTION_IF_NULL(jit_forward_graph);
   // Get an actual forward output object.
   py::object ret = out;
-  if (jit_forward_graph->modify_output()) {
-    auto tuple_out = py::cast<py::tuple>(out);
-    ret = tuple_out[0];
-  }
   // Save dynamic shape info if output tensors of forward graph have dynamic shapes
   const auto &grad_executor = mindspore::pynative::PyNativeExecutor::grad_executor();
   // Make Adjoint for grad graph of jit.

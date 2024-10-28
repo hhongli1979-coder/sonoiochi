@@ -153,6 +153,12 @@ class ME_EXPORT GradExecutor {
   inline bool is_high_order_top_cell() const { return top_cell_ != nullptr && top_cell_->is_high_order_top_cell(); }
   void ChildAfterFork();
   void DispatchGradQueueTask(std::function<void(void)> &&task) const;
+  InputArgsInfoPtr GetInputArgsInfoStackTop() {
+    if (!input_args_info_stack_.empty()) {
+      return input_args_info_stack_.top();
+    }
+    return nullptr;
+  }
 
  private:
   ForwardExecutorPtr forward() const;
