@@ -244,6 +244,46 @@ def test_call_function_graph_break_three_layers_v2():
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_call_function_graph_break_four_layers_v1():
+    """
+    Feature: test graph break in call_function.
+    Description: one graph break in f4.
+    Expectation: The result of PIJit is same as pynative.
+    """
+
+    def f4(x: Tensor):
+        a = x + 1  # alive local
+        b = x * 2  # alive local
+        next(G)  # break
+        return a + b
+
+    def f3(x: Tensor):
+        a = f4(x)  # break
+        return x - a
+
+    def f2(x: Tensor):
+        a = x + 1  # alive local
+        b = x * 2  # alive local
+        return f3(a * b)  # break
+
+    def f1(x: Tensor):
+        a = x + 1  # alive local
+        b = x * 2  # alive local
+        c = f2(x)
+        return a + b + c
+
+    x = Tensor([1, 2, 3])
+    o1 = f1(x)
+
+    f1 = jit(f1, mode='PIJit', jit_config=jit_cfg)
+    x = Tensor([1, 2, 3])
+    o2 = f1(x)
+
+    match_array(o1, o2)
+    assert_graph_break_count(f1, 1)
+
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_call_function_graph_break_in_loop_v1():
     """
     Feature: test graph break in call_function.
@@ -953,9 +993,10 @@ def test_function_output_type_unsupported_v3():
         z = x + y[0]
         z = z * y[1]
         z = z - x
-        f = f2(z, {'value': y[1]})
+        f, c = f2(z, {'value': y[1]})
+        print('GRAPH BREAK', end='\n\n')
         result = f(z, y[0])
-        return result
+        return result + c
 
     x = Tensor([1.0, 2.0, 3.0])
     y = (2, 3)
