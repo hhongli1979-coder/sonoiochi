@@ -63,10 +63,8 @@ class COMMON_EXPORT SymbolEngineImpl : public SymbolEngine {
 
   std::mutex *GetInferMutex() { return &infer_mutex_; }
   bool Infer(const AbstractBasePtrList &inputs) override;
-  bool IsDependValue(const AnfNodePtr &node) override;
-  bool IsDependShape(const AnfNodePtr &node) override;
-  bool SupportInfer() override { return support_infer_; }
-  void QuerySymbolExpr(const AnfNodePtr &node, std::unordered_map<std::string, std::string> *symbol_expr_map) override;
+  bool IsDependValue(const AnfNodePtr &node);
+  bool IsDependShape(const AnfNodePtr &node);
 
   std::string ToString() const override { return "SymbolEngine_" + name_; }
   std::string DumpText() const override;
@@ -90,15 +88,10 @@ class COMMON_EXPORT SymbolEngineImpl : public SymbolEngine {
   SymbolPtr BuildCNodeSymbolicValue(OperationBuilder *builder, const PrimitivePtr &prim,
                                     const AbstractBasePtrList &inputs, const AbstractBasePtr &abstract,
                                     const CNodePtr &cnode);
-  virtual AbstractBasePtrList ExtractInputsAbstract(const CNodePtr &cnode);
-
-  std::string QuerySymbolExprHelper(const SymbolPtr &s,
-                                    const std::unordered_map<std::string, std::string> &symbol_expr_map);
 
   void BuildNodesSymbol(const FuncGraphPtr &fg, const AnfNodePtrList &cnodes);
   void BuildCNodeSymbol(const CNodePtr &cnode);
   bool SetParamSymbols(const CNodePtr &cnode, const FuncGraphPtr &sub_fg, size_t begin_input_index, size_t visit_cnt);
-  bool HasAbstractAny(const AbstractBasePtrList &inputs, const AbstractBasePtr &output);
   bool GeneralizeParamShape(const AnfNodePtr &param, const AbstractBasePtr &input_abs);
   bool GeneralizeParamValue(const AnfNodePtr &param, const AbstractBasePtr &input_abs);
   void CleanBuildingTmp();
@@ -108,7 +101,6 @@ class COMMON_EXPORT SymbolEngineImpl : public SymbolEngine {
   std::string name_;
   OpPtrList ops_;
   std::unique_ptr<OperationEmitter> emitter_;
-  bool support_infer_{true};
   std::mutex infer_mutex_;
   std::map<AnfNodePtr, DependStatus> depend_status_map_;
   std::map<FuncGraph *, size_t> visited_graph_;
@@ -128,6 +120,8 @@ inline AbstractBasePtr CloneAbstractIfSymbolExists(const AnfNodePtr &node) {
 }
 
 COMMON_EXPORT void CleanSymbols(const FuncGraphPtr &func_graph);
+COMMON_EXPORT AbstractBasePtrList ExtractInputsAbstract(const CNodePtr &cnode);
+COMMON_EXPORT bool HasAbstractAny(const AbstractBasePtrList &inputs, const AbstractBasePtr &output);
 }  // namespace symshape
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_INCLUDE_COMMON_SYMBOL_ENGINE_SYMBOL_ENGINE_IMPL_H_
