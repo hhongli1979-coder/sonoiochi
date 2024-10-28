@@ -26,6 +26,7 @@
 #include "op_def/math_ops.h"
 #include "op_def/other_ops.h"
 #include "op_def/lite_ops.h"
+#include "mindspore/ccsrc/backend/common/graph_kernel/graph_kernel_helper.h"
 
 namespace mindspore::opt {
 namespace {
@@ -202,21 +203,16 @@ CNodePtr MatmulReduceScatterFusion::CreateFusionCNode(const FuncGraphPtr &func_g
   auto matmul_cnode_users = matmul_cnode->func_graph()->manager()->node_users()[matmul_cnode];
   MS_CHECK_TRUE_RET(matmul_cnode_users.size() == 1, {});
 
-  // create op
   auto matmul_reduce_scatter_prim = prim::kPrimMatmulReduceScatter->Clone();
   MS_CHECK_TRUE_RET(matmul_reduce_scatter_prim, {});
 
-  auto is_trans_a = GetInputValueFromCNode<bool>(matmul_cnode, kIndex3);
-  auto is_trans_b = GetInputValueFromCNode<bool>(matmul_cnode, kIndex4);
+  auto is_trans_x1 = GetInputValueFromCNode<bool>(matmul_cnode, kIndex3);
+  auto is_trans_x2 = GetInputValueFromCNode<bool>(matmul_cnode, kIndex4);
 
-  // X1, X2 only support two dimensions
   auto input_x_shape = GetShape(input_x);
-
-  // Check if both inputs are 2-dimensional
   MS_CHECK_TRUE_RET(input_x_shape.size() == kSizeTwo, {});
   MS_CHECK_TRUE_RET(GetShape(input_w).size() == kSizeTwo, {});
 
-  // Define valid range for the second dimension [256, 65535)
   constexpr int64_t kMaxValue = 65535;
   constexpr int64_t kMinValue = 256;
   int64_t input_x_dim1 = input_x_shape[kIndex1];
@@ -227,21 +223,24 @@ CNodePtr MatmulReduceScatterFusion::CreateFusionCNode(const FuncGraphPtr &func_g
     return nullptr;
   }
 
-  // Ensure is_trans_a is false
-  MS_CHECK_TRUE_RET(!is_trans_a, {});
+  MS_CHECK_TRUE_RET(!is_trans_x1, {});
 
-  // add attr
   auto reduce_scatter_prim = GetCNodePrimitive(reduce_scatter_cnode);
-  auto rank_list_attr = reduce_scatter_prim->GetAttr(kAttrRankList);
-  matmul_reduce_scatter_prim->AddAttr(kAttrGroup, reduce_scatter_prim->GetAttr(kAttrGroup));
-  matmul_reduce_scatter_prim->AddAttr(kAttrRankSize, reduce_scatter_prim->GetAttr(kAttrRankSize));
-  matmul_reduce_scatter_prim->AddAttr(kAttrReduceOp, reduce_scatter_prim->GetAttr(kAttrOp));
-  matmul_reduce_scatter_prim->AddAttr(kAttrRankList, rank_list_attr);
-  matmul_reduce_scatter_prim->AddAttr(kAttrCommTurn, MakeValue<int64_t>(0));  // default value: 0
-  matmul_reduce_scatter_prim->AddAttr(kAttrIsTransA, MakeValue<bool>(is_trans_a));
-  matmul_reduce_scatter_prim->AddAttr(kAttrIsTransB, MakeValue<bool>(is_trans_b));
-
-  auto matmul_reduce_scatter_cnode = func_graph->NewCNode({NewValueNode(matmul_reduce_scatter_prim), input_x, input_w});
+  auto kernel_graph = func_graph->cast<std::shared_ptr<session::KernelGraph>>();
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  auto matmul_reduce_scatter_cnode = func_graph->NewCNode({
+    NewValueNode(matmul_reduce_scatter_prim),
+    input_x,
+    input_w,
+    kernel_graph->NewValueNode(mindspore::kNone),
+    kernel_graph->NewValueNode(MakeValue<bool>(is_trans_x1)),
+    kernel_graph->NewValueNode(MakeValue<bool>(is_trans_x2)),
+    kernel_graph->NewValueNode(reduce_scatter_prim->GetAttr(kAttrGroup)),
+    kernel_graph->NewValueNode(reduce_scatter_prim->GetAttr(kAttrRankSize)),
+    kernel_graph->NewValueNode(reduce_scatter_prim->GetAttr(kAttrOp)),
+    kernel_graph->NewValueNode(MakeValue<int64_t>(0)), // the default value of comm_turn is 0
+    kernel_graph->NewValueNode(MakeValue<int64_t>(1)) // the default value of stream_mode is 1
+  });
   if (matmul_reduce_scatter_cnode == nullptr) {
     MS_LOG(DEBUG) << "New matmul_reduce_scatter_cnode should not be null, but it is null.";
     return nullptr;
@@ -269,7 +268,6 @@ const VectorRef AllGatherMatmulFusion::DefineFusionPattern() const {
 
   auto allgather_x = VectorRef({is_allgather, x_input});
 
-  // ReduceScatter
   auto is_matmul = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMatMul>);
   MS_CHECK_TRUE_RET(is_matmul != nullptr, {});
   auto matmul = VectorRef({is_matmul, allgather_x, w_input, transpose_x1, transpose_x2});
@@ -297,14 +295,10 @@ CNodePtr AllGatherMatmulFusion::CreateFusionCNode(const FuncGraphPtr &func_graph
   std::vector<TypeId> valid_type_list = {kFloat16->type_id(), kBFloat16->type_id()};
   MS_CHECK_TRUE_RET(IsNodesDTypeSameAndValid({input_x, input_w}, valid_type_list), {});
 
-  // X1, X2 only support two dimensions
   auto input_x_shape = GetShape(input_x);
-
-  // Check if both inputs are 2-dimensional
   MS_CHECK_TRUE_RET(input_x_shape.size() == kSizeTwo, {});
   MS_CHECK_TRUE_RET(GetShape(input_w).size() == kSizeTwo, {});
 
-  // Define valid range for the second dimension [256, 65535)
   constexpr int64_t kMaxValue = 65535;
   constexpr int64_t kMinValue = 256;
   int64_t input_x_dim1 = input_x_shape[kIndex1];
@@ -315,25 +309,29 @@ CNodePtr AllGatherMatmulFusion::CreateFusionCNode(const FuncGraphPtr &func_graph
     return nullptr;
   }
 
-  auto is_trans_a = GetInputValueFromCNode<bool>(matmul_cnode, kIndex3);
-  auto is_trans_b = GetInputValueFromCNode<bool>(matmul_cnode, kIndex4);
-  MS_CHECK_TRUE_RET(!is_trans_a, {});  // Only support is_trans_a = false.
+  auto is_trans_x1 = GetInputValueFromCNode<bool>(matmul_cnode, kIndex3);
+  auto is_trans_x2 = GetInputValueFromCNode<bool>(matmul_cnode, kIndex4);
+  MS_CHECK_TRUE_RET(!is_trans_x1, {});  // Only support is_trans_x1 = false.
 
-  // create op
   auto all_gather_matmul_prim = prim::kPrimAllGatherMatmul->Clone();
   MS_CHECK_TRUE_RET(all_gather_matmul_prim, {});
-  // add attr
-  auto all_gather_prim = GetCNodePrimitive(all_gather_cnode);
-  auto rank_list_attr = all_gather_prim->GetAttr(kAttrRankList);
-  all_gather_matmul_prim->AddAttr(kAttrGroup, all_gather_prim->GetAttr(kAttrGroup));
-  all_gather_matmul_prim->AddAttr(kAttrRankSize, all_gather_prim->GetAttr(kAttrRankSize));
-  all_gather_matmul_prim->AddAttr(kAttrRankList, rank_list_attr);
-  all_gather_matmul_prim->AddAttr(kAttrCommTurn, MakeValue<int64_t>(0));     // default value: 0
-  all_gather_matmul_prim->AddAttr(kAttrGatherIndex, MakeValue<int64_t>(0));  // only support 0 currently
-  all_gather_matmul_prim->AddAttr(kAttrIsTransA, MakeValue<bool>(is_trans_a));
-  all_gather_matmul_prim->AddAttr(kAttrIsTransB, MakeValue<bool>(is_trans_b));
 
-  auto all_gather_matmul_cnode = func_graph->NewCNode({NewValueNode(all_gather_matmul_prim), input_x, input_w});
+  auto all_gather_prim = GetCNodePrimitive(all_gather_cnode);
+  auto kernel_graph = func_graph->cast<std::shared_ptr<session::KernelGraph>>();
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  auto all_gather_matmul_cnode = func_graph->NewCNode({
+    NewValueNode(all_gather_matmul_prim),
+    input_x,
+    input_w,
+    kernel_graph->NewValueNode(mindspore::kNone),
+    kernel_graph->NewValueNode(MakeValue<bool>(is_trans_x1)),
+    kernel_graph->NewValueNode(MakeValue<bool>(is_trans_x2)),
+    kernel_graph->NewValueNode(all_gather_prim->GetAttr(kAttrGroup)),
+    kernel_graph->NewValueNode(all_gather_prim->GetAttr(kAttrRankSize)),
+    kernel_graph->NewValueNode(MakeValue<int64_t>(0)), // the default value of gather_index is 0
+    kernel_graph->NewValueNode(MakeValue<int64_t>(0)), // the default value of comm_turn is 0
+    kernel_graph->NewValueNode(MakeValue<int64_t>(1)) // the default value of stream_mode is 1
+  });
   if (all_gather_matmul_cnode == nullptr) {
     MS_LOG(DEBUG) << "New all_gather_matmul_cnode should not be null, but it is null.";
     return nullptr;

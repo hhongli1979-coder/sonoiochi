@@ -20,42 +20,47 @@
 #include "runtime/device/kernel_runtime.h"
 #include "plugin/device/ascend/hal/hardware/ascend_collective_comm/ascend_collective_comm_lib.h"
 #include "kernel/ascend/opapi/aclnn/all_gather_matmul_aclnn_kernel.h"
+#include "mindspore/ops/common/index_enum.h"
+
 namespace mindspore {
 namespace kernel {
-void AllGatherMatmulAscend::InitializeCommunicationAttributes() {
-  trans_a_ = GetRequiredAttr<bool>(kAttrIsTransA);
-  trans_b_ = GetRequiredAttr<bool>(kAttrIsTransB);
-  group_ = GetRequiredAttr<std::string>(kAttrGroup);
+using namespace mindspore::ops::common;
+
+void AllGatherMatmulAscend::InitializeInputs(const std::vector<KernelTensor *> &inputs) {
+  trans_x1_ = inputs[kAllGatherMatmulInputTransX1Index]->GetValueWithCheck<bool>();
+  trans_x2_ = inputs[kAllGatherMatmulInputTransX2Index]->GetValueWithCheck<bool>();
+  input_x1_ = std::pair<KernelTensor *, bool>(inputs[kAllGatherMatmulInputX1Index], trans_x1_);
+  input_x2_ = std::pair<KernelTensor *, bool>(inputs[kAllGatherMatmulInputX2Index], trans_x2_);
+  group_ = inputs[kAllGatherMatmulInputGroupIndex]->GetValueWithCheck<std::string>();
   hccl_inner_comm_name_ = GetCommName(group_);
-  gather_index_ = GetRequiredAttr<int64_t>(kAttrGatherIndex);
+  gather_index_ = inputs[kAllGatherMatmulInputGatherIndexIndex]->GetValueWithCheck<int64_t>();
   if (gather_index_ != 0) {
     MS_LOG(EXCEPTION) << "gather_index must be 0, but got " << gather_index_;
   }
-  comm_turn_ = GetRequiredAttr<int64_t>(kAttrCommTurn);
+  comm_turn_ = inputs[kAllGatherMatmulInputCommTurnIndex]->GetValueWithCheck<int64_t>();
 }
 
 void AllGatherMatmulAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                              const std::vector<KernelTensor *> &outputs) {
   MS_EXCEPTION_IF_NULL(primitive_);
-
-  InitializeCommunicationAttributes();
-
-  // Support B matrix transposition
-  input_a_ = std::pair<KernelTensor *, bool>(inputs[kIndex0], trans_a_);
-  input_b_ = std::pair<KernelTensor *, bool>(inputs[kIndex1], trans_b_);
-  GetWorkspaceForResize(input_a_, input_b_, nullptr, hccl_inner_comm_name_, gather_index_, comm_turn_, stream_mode_,
-                        outputs[kIndex0], outputs[kIndex1]);
+  InitializeInputs(inputs);
+  GetWorkspaceForResize(
+    input_x1_, input_x2_, nullptr, hccl_inner_comm_name_, gather_index_, comm_turn_, stream_mode_,
+    outputs[kAllGatherMatmulOutputYIndex], outputs[kAllGatherMatmulOutputGatherOutIndex]
+  );
 }
 
 bool AllGatherMatmulAscend::Launch(const std::vector<KernelTensor *> &inputs,
                                    const std::vector<KernelTensor *> &workspace,
                                    const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
-
-  input_a_.first = inputs[kIndex0];
-  input_b_.first = inputs[kIndex1];
-  RunOp(stream_ptr, workspace, input_a_, input_b_, nullptr, hccl_inner_comm_name_, gather_index_, comm_turn_,
-        stream_mode_, outputs[kIndex0], outputs[kIndex1]);
+  input_x1_.first = inputs[kAllGatherMatmulInputX1Index];
+  input_x2_.first = inputs[kAllGatherMatmulInputX2Index];
+  RunOp(
+    stream_ptr, workspace,
+    input_x1_, input_x2_, nullptr, hccl_inner_comm_name_, gather_index_, comm_turn_, stream_mode_,
+    outputs[kAllGatherMatmulOutputYIndex], outputs[kAllGatherMatmulOutputGatherOutIndex]
+  );
   return true;
 }
 

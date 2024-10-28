@@ -194,6 +194,8 @@ using MemBlockPtr = std::shared_ptr<MemBlock>;
 int8_t GetCubeMathType();
 std::pair<int64_t, int64_t> UpdateGeneratorState(const tensor::BaseTensorPtr &seed, const tensor::BaseTensorPtr &offset,
                                                  int64_t step = 10);
+
+std::string GetCommName(const std::string &group);
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

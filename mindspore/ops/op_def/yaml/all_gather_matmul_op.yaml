@@ -1,0 +1,41 @@
+#operator all_gather_matmul
+all_gather_matmul:
+  args:
+    x1:
+      dtype: tensor
+    x2:
+      dtype: tensor
+    bias:
+      dtype: tensor
+      default: None
+    trans_x1:
+      dtype: bool
+      default: False
+    trans_x2:
+      dtype: bool
+      default: False
+    group:
+      dtype: str
+      default: "''"
+    rank_size:
+      dtype: int
+      default: 1
+    gather_index:
+      dtype: int
+      default: 0
+    comm_turn:
+      dtype: int
+      default: 0
+    stream_mode:
+      dtype: int
+      default: 1
+  args_signature:
+    dtype_group: (x1, x2)
+  returns:
+    output:
+      dtype: tensor
+    gatherOut:
+      dtype: tensor
+  dispatch:
+    enable: True
+    Ascend: AllGatherMatmulAscend
