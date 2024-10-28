@@ -230,9 +230,10 @@ AbstractObjectBase::Type AbstractObjectBase::GetPyType(PyTypeObject *tp) {
    * sub-class int, float, list, tuple, str, is mindspore unsupported
    */
   switch (tp->tp_flags & fast_type_mask) {
+    case Py_TPFLAGS_TUPLE_SUBCLASS:
+      return AbstractNamedTuple::IsNamedTuple(tp) ? kTypeNamedTuple : kTypeAnyValue;
     case Py_TPFLAGS_LONG_SUBCLASS:
     case Py_TPFLAGS_LIST_SUBCLASS:
-    case Py_TPFLAGS_TUPLE_SUBCLASS:
     case Py_TPFLAGS_UNICODE_SUBCLASS:
     case Py_TPFLAGS_DICT_SUBCLASS:
       return kTypeAnyValue;
@@ -279,9 +280,68 @@ AbstractObjectBase::Type AbstractObjectBase::GetMsType(PyTypeObject *tp) {
   return kTypeAnyValue;
 }
 
+AObject *AbstractObjectBase::Convert(const abstract::AbstractBasePtr &abstract) {
+  if (abstract == nullptr) {
+    return MakeAObject(kTypeAnyValue, nullptr, nullptr);
+  }
+  py::object res = AbstractWrapper::ConvertToPyObject(abstract);
+  if (res.ptr() != nullptr) {
+    return Convert(res.ptr());
+  }
+
+  if (abstract->isa<abstract::AbstractSequence>()) {
+    auto abstract_seq = abstract->cast<abstract::AbstractSequencePtr>();
+    const auto &elements = abstract_seq->elements();
+    std::vector<AObject *> items;
+    (void)std::transform(elements.begin(), elements.end(), std::back_inserter(items),
+                         [](const auto &e) { return Convert(e); });
+    if (abstract->isa<abstract::AbstractTuple>()) {
+      auto ret = static_cast<AbstractTuple *>(MakeAObject(kTypeTuple));
+      ret->Update(items);
+      return ret;
+    }
+    auto ret = static_cast<AbstractTuple *>(MakeAObject(kTypeList));
+    ret->Update(items);
+    return ret;
+  }
+
+  if (abstract->isa<abstract::AbstractDictionary>()) {
+    auto abstract_dict = abstract->cast<abstract::AbstractDictionaryPtr>();
+    const auto &elements = abstract_dict->elements();
+    auto ret = static_cast<AbstractDict *>(MakeAObject(kTypeDict));
+    for (auto e : elements) {
+      (void)ret->MapAdd(Convert(e.first), Convert(e.second));
+    }
+    return ret;
+  }
+
+  if (!abstract->isa<abstract::AbstractScalar>()) {
+    return MakeAObject(kTypeAnyValue, nullptr, nullptr);
+  }
+  auto type_id = abstract->BuildType()->type_id();
+  MS_LOG(INFO) << "Current type_id is " << TypeIdToString(type_id);
+  switch (type_id) {
+    case kNumberTypeInt:
+    case kNumberTypeInt64:
+    case kNumberTypeInt32:
+      return MakeAObject(kTypeInt, &PyLong_Type, nullptr);
+    case kNumberTypeFloat:
+    case kNumberTypeFloat16:
+    case kNumberTypeFloat32:
+    case kNumberTypeFloat64:
+      return MakeAObject(kTypeFloat, &PyFloat_Type, nullptr);
+    case kNumberTypeBool:
+      return MakeAObject(kTypeBool, &PyBool_Type, nullptr);
+    default:
+      return MakeAObject(kTypeAnyValue, nullptr, nullptr);
+  }
+}
+
 AObject *AbstractObjectBase::Convert(const AbstractWrapperPtr &wrapper) {
-  py::object res = AbstractWrapper::ConvertToPyObject(wrapper);
-  return Convert(res.ptr());
+  if (wrapper == nullptr) {
+    return Resource::Current()->pool()->New<AbstractObjectBase>(kTypeAnyValue);
+  }
+  return Convert(wrapper->abstract());
 }
 
 AObject *AbstractObjectBase::MakeAObject(AObject::Type type, PyTypeObject *tp, PyObject *o, RecMap *m) {
@@ -308,6 +368,9 @@ AObject *AbstractObjectBase::MakeAObject(AObject::Type type, PyTypeObject *tp, P
       break;
     case kTypeTuple:
       res = Resource::Current()->pool()->New<AbstractTuple>(h, m);
+      break;
+    case kTypeNamedTuple:
+      res = Resource::Current()->pool()->New<AbstractNamedTuple>(h, tp);
       break;
     case kTypeDict:
       res = Resource::Current()->pool()->New<AbstractDict>(h, m);
@@ -850,12 +913,12 @@ AObject *AbstractType::BuildAbstractInstance(const std::vector<AObject *> &args,
 // this function call object without error
 py::object AbstractType::BuildInstance(const std::vector<py::object> &args, int opcode) {
   if (value_.ptr() == nullptr) {
-    MS_LOG(DEBUG) << "create instance failed, unknown class";
+    MS_LOG(INFO) << "Create instance failed, unknown class";
     return py::object();
   }
   auto pair = Utils::PackCallStackArgs(args, opcode, true);
   if (pair.first.ptr() == nullptr) {
-    MS_LOG(DEBUG) << "create instance failed, unknown opcode or arguments";
+    MS_LOG(INFO) << "Create instance failed, unknown opcode or arguments";
     return py::object();
   }
   PyObject *const *vector_args = &PyTuple_GET_ITEM(pair.first.ptr(), 0);
@@ -1409,6 +1472,39 @@ py::object AbstractDict::GetPyObject() {
   }
   Update();
   return value_;
+}
+
+AbstractNamedTuple::AbstractNamedTuple(const py::object &o, PyTypeObject *tp)
+    : AbstractObject(kTypeNamedTuple, o), type_name_(tp->tp_name), keys_() {
+  type_object_ = tp;
+  PyObject *fields = PyObject_GetAttrString(reinterpret_cast<PyObject *>(tp), "_fields");
+  if (fields == nullptr || !PyTuple_Check(fields)) {
+    MS_LOG(INFO) << type_name_ << "._fields is not a tuple";
+    return;
+  }
+  for (Py_ssize_t i = 0; i < PyTuple_GET_SIZE(fields); ++i) {
+    const auto &name = py::cast<std::string>(PyTuple_GET_ITEM(fields, i));
+    keys_.push_back(name);
+  }
+}
+
+bool AbstractNamedTuple::IsNamedTuple(PyTypeObject *tp) {
+  // Currently, a subclass that extends namedtuple is not supported, so we add the restrict:
+  // PyTuple_GET_SIZE(tp->tp_bases) == 1
+  if (PyType_IsSubtype(tp, &PyTuple_Type) && PyTuple_GET_SIZE(tp->tp_bases) == 1) {
+    auto *obj = reinterpret_cast<PyObject *>(tp);
+    return py::hasattr(obj, "_fields") && py::hasattr(obj, "_make");
+  }
+  return false;
+}
+
+int AbstractNamedTuple::GetIndexOfKey(const std::string &name) const {
+  for (size_t i = 0; i < keys_.size(); ++i) {
+    if (keys_[i] == name) {
+      return SizeToInt(i);
+    }
+  }
+  return -1;
 }
 
 py::object AbstractTensor::GetTensor(bool sync) {

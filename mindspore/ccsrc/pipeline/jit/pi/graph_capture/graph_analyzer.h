@@ -18,8 +18,10 @@
 
 #include <set>
 #include <vector>
+#include <map>
 #include <memory>
 #include <string>
+#include <utility>
 #include "pipeline/jit/pi/graph_capture/cfg.h"
 #include "pipeline/jit/pi/graph_capture/abstract_object.h"
 #include "pipeline/jit/pi/graph_capture/graph_build.h"
@@ -79,6 +81,8 @@ class GraphAnalyzer {
      */
     Info outputs_optimize_;
 
+    std::map<ValueNode *, ValueNode *> replaced_nodes_;
+
     /**
      * for interpret inputs, it's ordered and same as original function.
      * if not break graph, outputs is return value, else outputs is ordered by stack values and alive locals.
@@ -136,7 +140,6 @@ class GraphAnalyzer {
   bool AnalyzeRecursive(Graph *g);
   bool AnalyzeCall(CallNode *);
   bool TryToCapture(AbstractNode *value);
-  bool HandleSideEffectNodeForCapture(AbstractNode *capture_node);
   bool AddToCaptured(ValueNode *value);
   bool HandleCallableToGraph(AObject *f);
   void CleanCapturedValue();
@@ -157,6 +160,12 @@ class MindGraphAnalyzer : public GraphAnalyzer {
   bool AnalyzeAliveLocals(std::vector<ValueNode *> aliveNodes) override;
   void ResetSideEffectRecord() const override;
   GraphBuilderPtr graph_builder_ = nullptr;
+
+ private:
+  ValueNode *MutateSequenceNode(ValueNode *node);
+  ValueNode *MutateNamedtupleNode(ValueNode *tuple_node, ValueNode *namedtuple_node);
+  std::pair<ValueNode *, ValueNode *> MutateDictNode(ValueNode *node);
+  std::map<ValueNode *, std::vector<ValueNode *>> maybe_update_nodes_;
 };
 }  // namespace pijit
 }  // namespace mindspore

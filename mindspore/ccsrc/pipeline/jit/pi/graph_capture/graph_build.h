@@ -42,7 +42,8 @@ struct TryBlock {
   bool IsFinallyBlock; /*record current block is in exception block or finally block*/
 };
 
-const std::vector<std::string> kAstFunctionList = {"mindspore.ops.function.array_func"};
+const std::vector<std::string> kAstFunctionList = {
+  "mindspore.ops.function.array_func", "mindspore.ops.function.nn_func", "mindspore.ops.function.math_func"};
 
 bool CheckSupportCreateInstance(CallNode *call_node);
 ValueNode *GetSelfFromMethod(ValueNode *method);
@@ -194,7 +195,7 @@ class GraphBuilder {
   bool ReplaceCall(CallNode *call_node, const py::object &func);
 
   // build abstract instance of python class
-  virtual bool HandleCallClass(CallNode *call_node);
+  virtual ValueNode *HandleCallClass(CallNode *call_node);
 
   // return false if has unsupported bytecode
   bool DoByteCode(const Instr &instr);
@@ -246,7 +247,7 @@ class GraphBuilder {
 
   bool ReplaceAll(ValueNode *old_node, ValueNode *new_node, bool *referenced = nullptr);
 
-  bool TraceRunForIterSequence(int jump_bci, bool is_range_type);
+  bool TraceRunForIterSequence(int jump_bci);
   bool TraceRunForIterEnumerate(int jump_bci);
   bool TraceRunForIterZip(int jump_bci);
   bool TraceRunForIterDictItems(int jump_bci);
@@ -268,7 +269,7 @@ class GraphBuilder {
   virtual bool DoGetItem(const Instr &instr);
   virtual bool DoItemAccess(const Instr &instr);
   bool DoStackOp(const Instr &instr);
-  bool DoLoadConst(const Instr &instr);
+  virtual bool DoLoadConst(const Instr &instr);
   bool DoListToTuple(const Instr &instr);
   bool DoGetIter(const Instr &instr);
   bool DoMakeFunction(const Instr &instr);
@@ -336,7 +337,7 @@ class MindGraphBuilder : public GraphBuilder {
  public:
   explicit MindGraphBuilder(const PyFrameWrapper &f);
   MindGraphBuilder(GraphBuilder *r, GraphBuilder *p, PyCodeObject *co, PyObject *globals)
-      : GraphBuilder(r, p, co, globals) {
+      : GraphBuilder(r, p, co, globals), side_effect_outputs_() {
     std::vector<std::string> comments;
     auto location = co ? std::make_shared<Location>(py::cast<std::string>(co->co_filename), co->co_firstlineno, 0,
                                                     co->co_firstlineno, 0, "", std::move(comments))
@@ -345,18 +346,20 @@ class MindGraphBuilder : public GraphBuilder {
     TraceGuard trace_guard(location);
     fg_builder_ = std::make_shared<FuncGraphBuilder>();
   }
-  bool trace_flag() { return true; }
+  bool trace_flag() override { return true; }
   mindspore::FuncGraphBuilderPtr FGBuilder() const { return fg_builder_; }
-  bool FGAddTopInputs(int args_count, bool has_vargs, bool has_kwargs);
-  bool FGAddInputs(const std::vector<ValueNode *> &args);
-  py::object FGAddNode(CallNode *call_node, const py::object &callable_info, const AbstractWrapperPtrList &args,
-                       StopTraceReason *stop_reason);
-  void FGAddOutput(bool is_top_graph);
+  void FGAddNode(CallNode *call_node, const py::object &callable_info, const AbstractWrapperPtrList &args,
+                 StopTraceReason *stop_reason);
+  void FGAddNode(CallNode *call_node, const ValuePtr &callable_value, const AbstractWrapperPtrList &args,
+                 StopTraceReason *stop_reason);
+  void FGAddNodeWithAst(CallNode *call_node, const py::object &callable_info, const std::vector<ValueNode *> &args,
+                        StopTraceReason *stop_reason);
   StopTraceReason BuildSubGraph(CallNode *call_node, int depth, const py::object &func,
                                 const GraphBuilderPtr &subgraph) override;
   py::object ResolveCallable(CallNode *call_node, StopTraceReason *stop_reason) override;
 
   LocationPtr GetLocation(CallNode *call_node) const;
+  AbstractWrapperPtrList HandleInputArgs(const std::vector<ValueNode *> args);
 
  protected:
   bool DoGetItem(const Instr &instr) override;
@@ -368,28 +371,55 @@ class MindGraphBuilder : public GraphBuilder {
   bool DoBinaryMul(const Instr &instr) override;
   bool DoCompare(const Instr &instr) override;
   bool DoBuildOp(const Instr &instr) override;
+  bool DoLoadConst(const Instr &instr) override;
+
   ValueNode *HandleGetattr(ValueNode *target_node, const Instr &instr) override;
   bool HandlePositionParams(const py::object &func, std::vector<ValueNode *> *params, FrameStates *frame) override;
   bool UnpackCallExParams(std::vector<ValueNode *> *params, int extra_local, bool *has_kw,
                           CallNode *call_node) override;
   bool HandleKWParams(const py::object &func, std::vector<ValueNode *> *params, FrameStates *frame) override;
   bool UnpackCallExDict(std::vector<ValueNode *> *params, CallNode *call_node) override;
-  bool HandleCallClass(CallNode *call_node) override;
+  ValueNode *HandleCallClass(CallNode *call_node) override;
 
  private:
-  AbstractWrapperPtrList HandleInputArgs(const std::vector<ValueNode *> args);
-  std::vector<ValueNode *> GetNewArgs(CallNode *call_node, AObject *vobj = nullptr);
+  void FGAddTopInputs();
+  bool FGAddInputs(const std::vector<ValueNode *> &args);
+
+  std::vector<ValueNode *> GetNewArgs(CallNode *call_node, AObject *vobj = nullptr,
+                                      const GraphBuilderPtr &subgraph = nullptr);
   bool IsGradCallable(ValueNode *node);
   py::object ResolveGradCall(CallNode *call_node, StopTraceReason *stop_reason);
+
+  py::object HandleConstantFoldFunc(const std::vector<py::object> &args, CallNode *call_node,
+                                    StopTraceReason *stop_reason);
+  py::object HandleMSCallable(CallNode *call_node, const py::object &callable_info, const py::object &original_callable,
+                              StopTraceReason *stop_reason);
+
+  // Collect side effect nodes that need to be returned from current graph.
+  void CollectSideEffectOutputs();
+  // Roll back the side effect nodes generated in current graph (and all its subgraphs).
+  void RollbackSideEffectRecords();
+  FuncGraphPtr BuildSubFuncGraph(const MindGraphBuilderPtr &subgraph_builder, const std::vector<ValueNode *> &args,
+                                 CallNode *call_node);
+  bool FGAddOutput(bool is_top_graph);
+  bool FGAddSideEffectOutput(bool is_top_graph);
+  bool HandleSubGraphOutput(const AbstractWrapperPtr &output, const MindGraphBuilderPtr &subgraph_builder,
+                            CallNode *call_node);
+  AbstractWrapperPtr FGTupleGetItem(const AbstractWrapperPtr &tuple, int index);
 
   AbstractWrapperPtr HandleGetShapeOfDynamicLengthTensor(const AbstractWrapperPtr &abstract_wrapper);
   std::pair<bool, std::vector<py::object>> GetConstantInputsObject(CallNode *call_node);
   py::object GetPyObject(ValueNode *node);
 
-  mindspore::FuncGraphBuilderPtr fg_builder_{nullptr};
-  std::string co_name_;
+  ValueNode *HandleMakeNamedtuple(CallNode *call_node);
+  AbstractWrapperPtr MakeNamedtupleInGraph(const CallNode *call_node, const AbstractNamedTuple *namedtuple_aobj);
+  bool CollectNamedtupleElements(const CallNode *call_node, const AbstractNamedTuple *namedtuple_aobj,
+                                 std::vector<AbstractWrapperPtr> *elems);
+  ValueNode *HandleNamedtupleGetElem(const Instr &instr, ValueNode *node);
+
   AbstractWrapperPtr HandleMultiOp(const Instr &instr, const std::vector<ValueNode *> &p, bool is_compare);
   AbstractWrapperPtr HandleBuildOp(const Instr &instr, const std::vector<ValueNode *> &p);
+  AbstractWrapperPtr HandleBuildStringOp(const PrimitivePtr &primitive, const AbstractWrapperPtrList &inputs_wrapper);
 
   BindArgumentsHelper<ValueNode *> PackInputsForFunc(const py::object &obj, int op_code,
                                                      const std::vector<ValueNode *> &inputs,
@@ -398,7 +428,13 @@ class MindGraphBuilder : public GraphBuilder {
   std::pair<FuncGraphPtr, BindArgumentsHelper<ValueNode *>> BuildForwardGraph(CallNode *call_node);
   AbstractWrapperPtrList HandleInputsForGrad(CallNode *call_node, BindArgumentsHelper<ValueNode *> forward_inputs);
   void HandleCustomBProp(const FuncGraphPtr &graph, const py::object &obj) const;
+  bool ConvertClassType(const py::object &callable_info, CallNode *call_node, StopTraceReason *stop_reason);
   std::pair<bool, py::object> ConvertBuiltInMethodOrFunction(const py::object &callable_info) const;
+
+  mindspore::FuncGraphBuilderPtr fg_builder_{nullptr};
+  std::string co_name_;
+  // Side effect outputs of this graph (including the side effect outputs of all its sub-graphs).
+  std::vector<ValueNode *> side_effect_outputs_;
 };
 }  // namespace pijit
 }  // namespace mindspore

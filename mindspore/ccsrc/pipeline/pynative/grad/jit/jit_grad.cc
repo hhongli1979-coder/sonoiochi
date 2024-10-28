@@ -39,13 +39,33 @@ const mindspore::HashSet<std::string> kExpanderWhiteList{
   kPrintOpName,
 };
 
+py::tuple ConvertDictArgs(const py::object &args) {
+  if (!py::isinstance<py::tuple>(args)) {
+    MS_LOG(EXCEPTION) << "Args should be tuple but got: " << py::str(args);
+  }
+  auto tuple_args = py::cast<py::tuple>(args);
+  py::list new_args;
+  for (const auto &e : tuple_args) {
+    auto element = py::cast<py::object>(e);
+    if (py::isinstance<py::dict>(element)) {
+      MS_LOG(INFO) << "Convert dict input " << py::str(element) << " to tuple with values.";
+      new_args.append(py::reinterpret_steal<py::tuple>(PyDict_Values(element.ptr())));
+    } else {
+      new_args.append(element);
+    }
+  }
+  return py::cast<py::tuple>(new_args);
+}
+
 FrontendOpRunInfoPtr GetOpRunInfo(const py::object &out, const py::args &args, const std::string &graph_phase,
                                   bool modify_output, const FuncGraphPtr &jit_forward_graph, ValuePtr *added_out_v) {
   auto op_run_info = std::make_shared<FrontendOpRunInfo>();
   op_run_info->requires_grad = true;
   op_run_info->is_jit_input = true;
   op_run_info->base_op_run_info.op_name = graph_phase;
-  PyNativeAlgo::PyParser::ParseOpInputByPythonObj(op_run_info, args);
+  // Dict input for graph should be converted to tuple after compile.
+  const auto &new_args = ConvertDictArgs(args);
+  PyNativeAlgo::PyParser::ParseOpInputByPythonObj(op_run_info, new_args);
   // Set input abs
   const auto &original_params = jit_forward_graph->parameters();
   for (size_t i = 0; i < op_run_info->input_size; ++i) {
@@ -386,7 +406,6 @@ void Jit::GradJitInner(const FrontendOpRunInfoPtr &op_run_info, const GradExecut
                                                    grad_param->graph_cache_key);
   PyNativeAlgo::AutoGrad::UpdateGradOpInfo(grad_executor, grad_param->op_grad_info, pre_top_cell, true);
   grad_param->op_grad_info->out_value = op_run_info->real_out;
-  UpdateAddCnodeFoward(grad_param->op_grad_info, grad_executor, added_node, added_out_v, grad_param->graph_cache_key);
   if (!auto_grad_cell_ptr->KPynativeWithFProp(grad_param)) {
     MS_LOG(EXCEPTION) << "Failed to make adjoint for jit cnode";
   }
@@ -483,29 +502,23 @@ bool Jit::GetJitGradGraph(const pipeline::ResourcePtr &resource) {
   auto jit_forward_graph = resource->func_graph();
   MS_EXCEPTION_IF_NULL(jit_forward_graph);
   graph_executor->SetJitPrimalFuncGraph(BasicClone(jit_forward_graph), graph_phase_);
-  auto clone_graph = GetJitForwardGraphCNodeInfo(jit_forward_graph);
-  if (clone_graph != nullptr) {
-    graph_executor->SetJitGradGraph(clone_graph, graph_phase_);
-    return true;
-  }
 
   // Control flow doesn't eliminate forward
   auto is_control_flow = PyNativeAlgo::Common::IsControlFlowGraph(jit_forward_graph);
-  auto jit_output_has_dict = JitOutputHasDict(jit_forward_graph->output()->abstract());
-  set_eliminate_forward(!is_control_flow && !jit_output_has_dict);
+  jit_compile_info_[graph_phase_].is_control_flow_ = is_control_flow;
+  jit_compile_info_[graph_phase_].is_dynamic_shape_ = IsGraphDynamic(jit_forward_graph);
+  set_eliminate_forward(false);
   MS_LOG(DEBUG) << "Run ad grad eliminate_forward " << eliminate_forward_;
   auto grad_graph = ad::Grad(is_control_flow ? BasicClone(jit_forward_graph) : jit_forward_graph,
                              opt::Optimizer::MakeEmptyOptimizer(resource));
   MS_EXCEPTION_IF_NULL(grad_graph);
   graph_executor->SetJitGradGraph(grad_graph, graph_phase_);
-  ModifyOutputNode(jit_forward_graph);
-  jit_compile_info_[graph_phase_].has_added_v_ = jit_forward_graph->modify_output();
+  jit_compile_info_[graph_phase_].has_added_v_ = false;
 
   // Keep roots for only keeping forward func graph in resource.
   auto manager = resource->manager();
   MS_EXCEPTION_IF_NULL(manager);
   manager->KeepRoots({jit_forward_graph});
-  eliminate_forward_ = true;
   return true;
 }
 
@@ -584,10 +597,6 @@ py::object Jit::GradJit(const py::object &out, const py::args &args) {
   MS_EXCEPTION_IF_NULL(jit_forward_graph);
   // Get an actual forward output object.
   py::object ret = out;
-  if (jit_forward_graph->modify_output()) {
-    auto tuple_out = py::cast<py::tuple>(out);
-    ret = tuple_out[0];
-  }
   // Save dynamic shape info if output tensors of forward graph have dynamic shapes
   const auto &grad_executor = mindspore::pynative::PyNativeExecutor::grad_executor();
   // Make Adjoint for grad graph of jit.

@@ -21,6 +21,7 @@
 #include <vector>
 #include <utility>
 #include <unordered_map>
+#include <unordered_set>
 #include <map>
 #include "pipeline/jit/pi/runtime.h"
 #include "pipeline/jit/pi/graph_capture/loop_unrolling.h"
@@ -41,6 +42,7 @@
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
 #include "pipeline/jit/pi/python_adapter/pydef.h"
 #include "pipeline/jit/ps/parse/data_converter.h"
+#include "frontend/operator/composite/composite.h"
 
 namespace mindspore {
 namespace pijit {
@@ -69,6 +71,7 @@ const std::unordered_map<int, bool (GraphBuilder::*)(const Instr &)> GraphBuilde
   {DUP_TOP_TWO, &GraphBuilder::DoStackOp},
   {NOP, &GraphBuilder::DoNop},
   {EXTENDED_ARG, &GraphBuilder::DoNop},
+  {GEN_START, &GraphBuilder::DoNop},
   {RETURN_VALUE, &GraphBuilder::DoReturn},
   {UNARY_POSITIVE, &GraphBuilder::DoUnary},
   {UNARY_NEGATIVE, &GraphBuilder::DoUnary},
@@ -333,7 +336,7 @@ bool GraphBuilder::UnpackDict(ValueNode *map) {
   PyObject *map_object = map->GetVobj() ? map->GetVobj()->GetPyObject().ptr() : nullptr;
   if (map->GetOpcode() == BUILD_MAP) {
     std::for_each(map->getInputs().begin(), map->getInputs().end(), [this](ValueNode *n) { this->push(n); });
-  } else if (map_object != nullptr) {
+  } else if (map_object != nullptr && PyDict_Check(map_object)) {
     auto keys = py::reinterpret_steal<py::object>(PyDict_Keys(map_object));
     // guard dict keys, transform to const key map......
     Py_ssize_t size = PyList_GET_SIZE(keys.ptr());
@@ -445,6 +448,10 @@ bool GraphBuilder::DoBuildWithUnpack(const Instr &instr) {
       MS_LOG(ERROR) << "Invalid unpack object. error : " << py::error_already_set().what();
       return false;
     }
+    // maybe there is empty tuple/list in BUILD_*_UNPACK*
+    if (size == 0) {
+      continue;
+    }
     push(*iter);
     DoUnpack({UNPACK_SEQUENCE, size});
     elements_cnt += size;
@@ -459,27 +466,25 @@ bool GraphBuilder::DoBuildWithUnpack(const Instr &instr) {
 bool GraphBuilder::DoBuildMapWithUnpack(const Instr &instr) {
   const std::vector<ValueNode *> iterables(frame_.GetStacks().end() - instr.arg(), frame_.GetStacks().end());
   popn(instr.arg());
-  std::vector<ValueNode *> stack_items;
-  std::for_each(iterables.rbegin(), iterables.rend(), [this, &stack_items](auto node) {
+  std::vector<ValueNode *> keys_values;
+  std::for_each(iterables.begin(), iterables.end(), [this, &keys_values](auto node) {
     if (node->GetOpcode() == BUILD_MAP) {
       std::for_each(node->getInputs().begin(), node->getInputs().end(),
-                    [&stack_items](ValueNode *input) { stack_items.push_back(input); });
+                    [&keys_values](ValueNode *input) { keys_values.push_back(input); });
     } else {
       PyObject *key = nullptr;
       PyObject *value = nullptr;
       Py_ssize_t pos = 0;
-      std::vector<ValueNode *> keys_values;
       while (PyDict_Next(node->GetVobj()->GetPyObject().ptr(), &pos, &key, &value)) {
         DoLoadConst({LOAD_CONST, -1, py::reinterpret_borrow<py::object>(key)});
         keys_values.push_back(pop());
         DoLoadConst({LOAD_CONST, -1, py::reinterpret_borrow<py::object>(value)});
         keys_values.push_back(pop());
       }
-      stack_items.insert(stack_items.end(), keys_values.begin(), keys_values.end());
     }
   });
-  std::for_each(stack_items.begin(), stack_items.end(), [this](auto node) { push(node); });
-  DoBuildOp({BUILD_MAP, static_cast<int>(stack_items.size() / 2)});
+  std::for_each(keys_values.begin(), keys_values.end(), [this](auto node) { push(node); });
+  DoBuildOp({BUILD_MAP, SizeToInt(keys_values.size() / 2)});
   return true;
 }
 
@@ -506,7 +511,7 @@ bool GraphBuilder::DoCall(const Instr &instr) {
     size_t args_size = PyTuple_GET_SIZE(args->GetVobj()->GetPyObject().ptr());
     UnpackElements(args);
     for (size_t i = 1; i < params.size(); ++i) {
-      push(params[0]);
+      push(params[i]);
     }
     DoBuildOp({BUILD_TUPLE, SizeToInt(args_size + params.size()) - 1});
     auto kwargs = PyObject_GetAttrString(params[0]->GetVobj()->GetPyObject().ptr(), "keywords");
@@ -803,7 +808,8 @@ bool GraphBuilder::DoExcMatch(const mindspore::pijit::Instr &instr) {
   if (res == 0) {
     cur_bci_ = instr.extra_jump()->bci();  // 没有匹配上，跳到目标bci
   } else {
-    cur_bci_++;  // 匹配到对应类型，fallthrough
+    // 匹配到对应类型，fallthrough
+    cur_bci_++;
   }
   return true;
 }
@@ -1081,16 +1087,18 @@ bool GraphBuilder::DoAttrAccess(const Instr &instr) {
     } else if (cache_result.cache_value_ != nullptr) {
       push(cache_result.cache_value_);
     } else {
-      push(HandleGetattr(o, instr));
+      ValueNode *node = HandleGetattr(o, instr);
+      if (node == nullptr) {
+        graph_->StopTraceAt(cur_bci_, StopTraceReason::kTrace_Fail);
+        return false;
+      }
+      push(node);
       auto attr = DoMixedPrecisionAttrAccess(instr, o, seek(0));
       if (attr) {
         seek(0) = attr;
       }
     }
   } else if (opcode == STORE_ATTR) {
-    if (trace_flag() && parent_ != nullptr) {
-      return false;
-    }
     auto o = pop();
     auto v = pop();
     auto node = NewValueNode(nullptr, instr, {v, o});
@@ -1848,6 +1856,7 @@ bool GraphBuilder::DoByteCode(const Instr &instr) {
     MS_LOG(WARNING) << "ByteCode " << Opcode(instr.op()).name() << " is not supported yet.";
     return false;
   }
+  MS_LOG(DEBUG) << "Do bytecode " << instr.ToString();
   auto infer_succ = (this->*(func_iter->second))(instr);
 
   const auto &nodes = graph_->GetTracedNodes();
@@ -1860,7 +1869,11 @@ bool GraphBuilder::DoByteCode(const Instr &instr) {
     MS_LOG(WARNING) << "Set Unknown Reason to " << instr.ToString() << " at bci " << cur_bci_;
   }
 
-  if (instr.op() == RETURN_VALUE || !infer_succ) {
+  if (instr.op() == RETURN_VALUE) {
+    return false;
+  }
+  if (!infer_succ) {
+    MS_LOG(INFO) << "Function " << graph_->GetCodeName() << " break graph at: " << instr.ToString();
     return false;
   }
 
@@ -2140,15 +2153,20 @@ bool CheckSupportCreateInstance(CallNode *call_node) {
     return true;
   }
 
+  // create empty container(list(),tuple(),dict(),zip())
+  static const std::set<PyTypeObject *> support_empty_create_instance_type = {
+    &PyList_Type, &PyTuple_Type, &PySet_Type, &PyFrozenSet_Type, &PyDict_Type, &PyZip_Type};
+  if (call_node->getInputs().size() == 1 &&
+      support_empty_create_instance_type.find(tp) != support_empty_create_instance_type.end()) {
+    return true;
+  }
+
   /**
    * maybe has sideeffect, limit create
    */
   static const std::set<PyTypeObject *> limit_create_instance_type = {
     &PyList_Type, &PyTuple_Type, &PySet_Type, &PyFrozenSet_Type, &PyDict_Type, &PyUnicode_Type, &PyEnum_Type,
   };
-  if (call_node->getInputs().size() == 1) {
-    return limit_create_instance_type.find(tp) != limit_create_instance_type.end();
-  }
   if (call_node->getInputs().size() != 2) {
     return false;
   }
@@ -2304,15 +2322,25 @@ void LogGuardFailed(ValueNode *node, const GraphJitConfig &conf, const std::stri
   GRAPH_JIT_LOG_F("%s", s.str().c_str());
 }
 
-bool GraphBuilder::HandleCallClass(CallNode *call_node) {
+static py::object FilterCTensorInZip(AObject *vobj, py::object obj) {
+  if (IsZipPyObject(reinterpret_cast<PyTypeObject *>(static_cast<AbstractType *>(vobj)->GetPyObject().ptr())) &&
+      IsCTensorPyObject(obj.ptr())) {
+    return ConvertCppTensorToMsTensor(obj);
+  } else {
+    return obj;
+  }
+}
+
+ValueNode *GraphBuilder::HandleCallClass(CallNode *call_node) {
   AObject *vobj = call_node->input(0)->GetVobj();
   if (!vobj || vobj->GetType() != AObject::kTypeType) {
-    return false;
+    return nullptr;
   }
-  AbstractType *t = static_cast<AbstractType *>(vobj);
+  auto *t = static_cast<AbstractType *>(vobj);
   AObject::Type type = t->GetTypeType();
   if (!trace_flag() && ClassInstantiationFold(call_node, type)) {
-    return true;
+    MS_LOG(INFO) << "Class instantiation folded";
+    return call_node;
   }
 
   const auto &params = call_node->getInputs();
@@ -2322,16 +2350,18 @@ bool GraphBuilder::HandleCallClass(CallNode *call_node) {
                   IsMsClass(t->GetPyObject().ptr());
   // create instance
   if (support_create_instance || constant) {
+    MS_LOG(INFO) << "Build instance, support_create_instance=" << support_create_instance << ", constant=" << constant;
     constant |= std::none_of(params.begin(), params.end(), [](ValueNode *i) { return !i->IsConstantValue(); });
     std::vector<py::object> args;
-    std::transform(params.begin() + 1, params.end(), std::back_inserter(args), [](ValueNode *n) {
+    std::transform(params.begin() + 1, params.end(), std::back_inserter(args), [vobj](ValueNode *n) {
       AObject *i = n->GetVobj();
-      return i ? i->GetPyObject() : py::object();
+      return i ? FilterCTensorInZip(vobj, i->GetPyObject()) : py::object();
     });
     py::object res = t->BuildInstance(args, call_node->GetOpcode());
     instance = res.ptr() ? AObject::Convert(res) : nullptr;
   } else if (reinterpret_cast<PyTypeObject *>(vobj->GetPyObject().ptr()) == &PySuper_Type) {
     // take super ptr and compare with PySuper_Type
+    MS_LOG(INFO) << "Build super object";
     instance = BuildSuperObject(graph_->GetCodeObj());
     this->graph_->GetTracedNodes().pop_back();
     if (PyErr_Occurred()) {
@@ -2341,16 +2371,19 @@ bool GraphBuilder::HandleCallClass(CallNode *call_node) {
 
   if (constant && instance != nullptr && GuardConstCallNodeParam(call_node, call_node->GetGraph(), INT_MAX)) {
     // make instance is constant
+    MS_LOG(INFO) << "Instance is constant, convert it to LOAD_CONST node";
     auto iter = this->graph_->GetTracedNodes().end() - 1;
     MS_EXCEPTION_IF_CHECK_FAIL(*iter == call_node, "CallNode must be last when build sub graph");
     *iter = NewValueNode(instance, LOAD_CONST, -1, {});
     seek(0) = *iter;
+    return seek(0);
   } else if (!instance) {
     // create abstract instance
+    MS_LOG(INFO) << "Build abstract instance";
     instance = t->BuildAbstractInstance(CollectObjects({params.begin() + 1, params.end()}), call_node->GetOpcode());
   }
   call_node->SetVobj(instance);
-  return instance != nullptr;
+  return call_node;
 }
 
 // NOTE: must be copy __code__, copy.deepcopy do nothing for code object
@@ -2487,7 +2520,7 @@ bool GraphBuilder::ReplaceCall(CallNode *call_node, const py::object &old_func) 
   return true;
 }
 
-MindGraphBuilder::MindGraphBuilder(const PyFrameWrapper &f) : GraphBuilder(f) {
+MindGraphBuilder::MindGraphBuilder(const PyFrameWrapper &f) : GraphBuilder(f), side_effect_outputs_() {
   std::vector<std::string> comments;
   auto co = f.GetCode();
   const char *name = co.Name();
@@ -2500,6 +2533,8 @@ MindGraphBuilder::MindGraphBuilder(const PyFrameWrapper &f) : GraphBuilder(f) {
   fg_builder_ = std::make_shared<FuncGraphBuilder>(true);
   fg_builder_->SetGraphName(std::string() + name + "_" + std::to_string(first_line));
   co_name_ = name;
+
+  this->FGAddTopInputs();
 }
 
 namespace {
@@ -2530,6 +2565,10 @@ bool CheckBuildSubGraph(const py::object &ret) {
       return true;
     }
   }
+  if (ret.ptr() == Py_None) {
+    // Function return None, or has no return statement.
+    return true;
+  }
   return !CheckConstPyObject(ret.ptr());
 }
 
@@ -2545,6 +2584,18 @@ std::string GetModuleName(const py::object &object) {
   }
   return std::string(module_name);
 }
+
+bool HasPyObj(const ValueNode *node) {
+  if (node == nullptr) {
+    MS_LOG(DEBUG) << "ValueNode is null";
+    return false;
+  }
+  if (node->GetVobj() != nullptr && node->GetVobj()->GetPyObject().ptr() != nullptr) {
+    return true;
+  }
+  MS_LOG(DEBUG) << "ValueNode's python object is null, node: " << node->ToString();
+  return false;
+}
 }  // namespace
 
 AbstractWrapperPtrList MindGraphBuilder::HandleInputArgs(const std::vector<ValueNode *> args) {
@@ -2555,7 +2606,11 @@ AbstractWrapperPtrList MindGraphBuilder::HandleInputArgs(const std::vector<Value
       ret.push_back(arg->abstract_wrapper());
       continue;
     }
+    MS_LOG(INFO) << "Can not find anf node for arg: " << arg->ToString();
     auto new_wrapper = FGBuilder()->AddLocalVariable(arg->GetVobj()->GetPyObject());
+    if (new_wrapper == nullptr) {
+      MS_LOG(INFO) << "Failed to add anf node for arg: " << arg->ToString();
+    }
     arg->set_abstract_wrapper(new_wrapper);
     ret.push_back(new_wrapper);
   }
@@ -2595,7 +2650,7 @@ StopTraceReason MindGraphBuilder::BuildSubGraph(CallNode *call_node, int depth, 
 
   std::vector<ValueNode *> args;
   if (PyFunction_Check(func.ptr())) {
-    args = GetNewArgs(call_node, AObject::Convert(func.ptr()));
+    args = GetNewArgs(call_node, AObject::Convert(func.ptr()), subgraph);
   } else {
     const auto &call_node_inputs = call_node->getInputs();
     (void)std::copy(call_node_inputs.begin() + 1, call_node_inputs.end(), std::back_inserter(args));
@@ -2611,37 +2666,141 @@ StopTraceReason MindGraphBuilder::BuildSubGraph(CallNode *call_node, int depth, 
   MS_LOG(INFO) << "new subgraph->TraceRun end: " << py::str(func);
 
   call_node->SetSubGraph(sg->GetGraph());
+  sg->CollectSideEffectOutputs();
   auto sub_ret = sg->GetGraph()->GetRetVal();
-  if (sub_ret != nullptr) {
-    if (!CheckBuildSubGraph(sub_ret->GetVobj()->GetPyObject())) {
-      call_node->SetVobj(sub_ret->GetVobj());
-    } else {
-      sg->FGBuilder()->SetGraphName(GetFuncGraphName(func, sg));
-      sg->FGAddOutput(false);
-      auto sub_graph = sg->FGBuilder()->graph();
-      if (sub_graph == nullptr) {
-        MS_LOG(INFO) << "subgraph trace null";
-        return StopTraceReason::kTrace_Fail;
-      } else {
-        TraceGuard trace_guard(GetLocation(call_node));
-        auto res = FGBuilder()->AddNode(sg->FGBuilder()->graph(), HandleInputArgs(args));
-        if (res != nullptr) {
-          MS_LOG(INFO) << "add fg node suc: ";
-          call_node->SetVobj(AObject::Convert(res));
-          call_node->set_abstract_wrapper(res);
-        }
-        auto callable_obj = GetPyObject(call_node->input(0));
-        if (py::isinstance<Cell>(callable_obj)) {
-          HandleCustomBProp(sub_graph, callable_obj);
-        }
-      }
+  if (sub_ret == nullptr) {
+    MS_LOG(INFO) << "Subgraph ret value is NULL!";
+    sg->RollbackSideEffectRecords();
+  } else if (!CheckBuildSubGraph(sub_ret->GetVobj()->GetPyObject()) && sg->side_effect_outputs_.empty()) {
+    // If there are side effect outputs, we need to build sub-graph and add these nodes as graph outputs.
+    MS_LOG(INFO) << "Subgraph ret value is const type, will not build subgraph";
+    call_node->SetVobj(sub_ret->GetVobj());
+    auto ret_wrapper = FGBuilder()->AddLocalVariable(sub_ret->GetVobj()->GetPyObject());
+    if (ret_wrapper != nullptr) {
+      call_node->set_abstract_wrapper(ret_wrapper);
+      MS_LOG(INFO) << "Constant fold call node " << call_node->ToString() << " to wrapper " << ret_wrapper->ToString();
+    }
+  } else {
+    TraceGuard trace_guard(GetLocation(call_node));
+    sg->FGBuilder()->SetGraphName(GetFuncGraphName(func, sg));
+
+    const FuncGraphPtr &sub_graph = BuildSubFuncGraph(sg, args, call_node);
+    if (sub_graph == nullptr) {
+      sg->RollbackSideEffectRecords();
+      return StopTraceReason::kTrace_Fail;
+    }
+    auto callable_obj = GetPyObject(call_node->input(0));
+    if (py::isinstance<Cell>(callable_obj)) {
+      HandleCustomBProp(sub_graph, callable_obj);
     }
   }
-  bool is_make_func = call_node->input(0)->GetOpcode() == MAKE_FUNCTION;
-  if (is_make_func) {
+  if (call_node->input(0)->GetOpcode() == MAKE_FUNCTION) {
     graph_->GuardInlinedFunc(call_node);
   }
   return reason;
+}
+
+void MindGraphBuilder::CollectSideEffectOutputs() {
+  const auto &side_effect_nodes = graph_->GetSideEffect()->GetRequiredNodes();
+  std::copy_if(side_effect_nodes.begin(), side_effect_nodes.end(), std::back_inserter(side_effect_outputs_),
+               [this](ValueNode *node) { return node->GetGraph() == graph_; });
+}
+
+namespace {
+void CollectAllSubGraphs(Graph *cur_graph, std::unordered_set<Graph *> *graphs) {
+  for (auto node : cur_graph->GetTracedNodes()) {
+    if (node->GetType() == ValueNode::Call) {
+      auto call_node = static_cast<CallNode *>(node);
+      if (call_node->GetSubGraph() != nullptr) {
+        graphs->insert(call_node->GetSubGraph());
+        CollectAllSubGraphs(call_node->GetSubGraph(), graphs);
+      }
+    }
+  }
+}
+}  // namespace
+
+void MindGraphBuilder::RollbackSideEffectRecords() {
+  if (side_effect_outputs_.empty()) {
+    return;
+  }
+  std::unordered_set<Graph *> graphs{graph_};
+  CollectAllSubGraphs(graph_, &graphs);
+
+  std::set<ValueNode *> new_side_effect_nodes;
+  for (const auto &pair : graph_->GetSideEffect()->nodes()) {
+    ValueNode *node = pair.first;
+    // Exclude the side-effect nodes generated in current graph (and all its subgraphs).
+    if (graphs.find(node->GetGraph()) == graphs.end()) {
+      new_side_effect_nodes.insert(node);
+    }
+  }
+  graph_->GetSideEffect()->ResetRecord(new_side_effect_nodes);
+}
+
+FuncGraphPtr MindGraphBuilder::BuildSubFuncGraph(const MindGraphBuilderPtr &subgraph_builder,
+                                                 const std::vector<ValueNode *> &args, CallNode *call_node) {
+  bool succ = subgraph_builder->FGAddOutput(false);
+  if (!succ) {
+    return nullptr;
+  }
+  const FuncGraphPtr &sub_graph = subgraph_builder->FGBuilder()->graph();
+  if (sub_graph == nullptr) {
+    MS_LOG(INFO) << "Subgraph's func graph is NULL";
+    return nullptr;
+  }
+  const AbstractWrapperPtr &res = FGBuilder()->AddNode(sub_graph, HandleInputArgs(args));
+  if (res == nullptr) {
+    MS_LOG(INFO) << "Add fg node failed: " << sub_graph->ToString();
+    return nullptr;
+  }
+  MS_LOG(DEBUG) << "Add fg node success: " << res->ToString();
+
+  succ = HandleSubGraphOutput(res, subgraph_builder, call_node);
+  return succ ? sub_graph : nullptr;
+}
+
+bool MindGraphBuilder::HandleSubGraphOutput(const AbstractWrapperPtr &output,
+                                            const MindGraphBuilderPtr &subgraph_builder, CallNode *call_node) {
+  if (subgraph_builder->FGBuilder()->GetOutputSize() == 1) {
+    // Only the output of function call, no side effect output.
+    call_node->SetVobj(AObject::Convert(output));
+    call_node->set_abstract_wrapper(output);
+  } else {
+    // output[0] is function call output, and output[1:] are side effect outputs.
+    AbstractWrapperPtr call_node_output = FGTupleGetItem(output, 0);
+    if (call_node_output == nullptr) {
+      return false;
+    }
+    call_node->SetVobj(AObject::Convert(call_node_output));
+    call_node->set_abstract_wrapper(call_node_output);
+    // Add sub-graph's side effect outputs to parent-graph.
+    for (size_t i = 0; i < subgraph_builder->side_effect_outputs_.size(); ++i) {
+      AbstractWrapperPtr side_effect_output = FGTupleGetItem(output, SizeToInt(i + 1));
+      if (side_effect_output == nullptr) {
+        return false;
+      }
+      // Build the mapping from sub-graph's ValueNode to parent-graph's AnfNode.
+      AnfNodePtr side_effect_anf_node = fg_builder_->ReadLocalVariable(side_effect_output);
+      MS_EXCEPTION_IF_NULL(side_effect_anf_node);
+      AbstractWrapperPtr side_effect_abs = subgraph_builder->side_effect_outputs_[i]->abstract_wrapper();
+      fg_builder_->UpdateNodesMap(side_effect_abs, side_effect_anf_node);
+    }
+    (void)std::copy(subgraph_builder->side_effect_outputs_.begin(), subgraph_builder->side_effect_outputs_.end(),
+                    std::back_inserter(side_effect_outputs_));
+  }
+  return true;
+}
+
+AbstractWrapperPtr MindGraphBuilder::FGTupleGetItem(const AbstractWrapperPtr &tuple, int index) {
+  MS_EXCEPTION_IF_NULL(tuple);
+  AbstractWrapperPtr idx = fg_builder_->AddLocalVariable(py::int_(index));
+  AbstractWrapperPtr ret = fg_builder_->AddNode(prim::kPrimTupleGetItem, {tuple, idx});
+  if (ret == nullptr || ret->abstract() == nullptr) {
+    MS_LOG(INFO) << "Failed to do tuple getitem, index: " << index << ", tuple: " << tuple->ToString();
+    return nullptr;
+  }
+  return ret;
 }
 
 // build sub-graph
@@ -2908,33 +3067,49 @@ bool GraphBuilder::CheckAndSetDefaultParams(const py::object &func, FrameStates 
 ValueNode *GetBoundSelf(CallNode *call_node) {
   ValueNode *func_val = call_node->input(0);
   AObject *vo = func_val->GetVobj();
+  PyObject *method_object = vo->GetPyObject().ptr();
   Graph *graph = call_node->GetGraph();
 
   ValueNode *self = nullptr;
+  bool is_method = false;
   switch (vo->GetType()) {
-    case AObject::kTypeBoundMethod: {
+    case AObject::kTypeBoundMethod:
       self = GetSelfFromMethod(func_val);
-      if (self == nullptr) {
-        AObject *tmp = func_val->get_attr(GraphBuilder::ID___self__);
-        ValueNode *node = graph->NewValueNode(tmp, LOAD_ATTR, -1, {func_val}, GraphBuilder::ID___self__);
-        node->SetGraph(call_node->GetGraph());
-        call_node->AddParam(node);
-        self = node;
-      }
+      is_method = true;
       break;
-    }
-    case AObject::kTypeCell: /* fallthrough */
+    case AObject::kTypeCell:
+      self = func_val;
+      break;
     case AObject::kTypeAnyValue:
+      if (method_object != nullptr &&
+          (Py_IS_TYPE(method_object, &PyMethodDescr_Type) || Py_IS_TYPE(method_object, &_PyMethodWrapper_Type))) {
+        // no bound self
+        break;
+      }
       self = func_val;
       break;
     case AObject::kTypeCFunction:
       self = GetSelfFromKnownMethod(call_node);
+      if (PyCFunction_GET_SELF(method_object) != nullptr && !PyModule_Check(PyCFunction_GET_SELF(method_object))) {
+        is_method = true;
+        if (func_val->GetOpcode() == LOAD_ATTR) {
+          self = func_val->input(0);
+          // check method is a generic attribute
+        }
+      }
       break;
     case AObject::kTypeFunction:
       break;
     default:
       MS_LOG(INTERNAL_EXCEPTION) << "unimplemented type " << vo->ToString();
       break;
+  }
+  if (is_method && self == nullptr) {
+    AObject *tmp = func_val->get_attr(GraphBuilder::ID___self__);
+    ValueNode *node = graph->NewValueNode(tmp, LOAD_ATTR, -1, {func_val}, GraphBuilder::ID___self__);
+    node->SetGraph(call_node->GetGraph());
+    call_node->AddParam(node);
+    self = node;
   }
   return self;
 }
@@ -3355,7 +3530,7 @@ bool GuardIterInputs(Graph *graph, ValueNode *seq_node, Py_ssize_t seq_size = -1
   return true;
 }
 
-bool GraphBuilder::TraceRunForIterSequence(int jump_bci, bool is_range_type) {
+bool GraphBuilder::TraceRunForIterSequence(int jump_bci) {
   // check for iter
   ValueNode *iter_node = seek(0);
   ValueNode *seq_node = iter_node->input(0);
@@ -3372,8 +3547,18 @@ bool GraphBuilder::TraceRunForIterSequence(int jump_bci, bool is_range_type) {
   }
 
   int &index = iter_node->marker_;
-  if (index == 0 && ((is_range_type && !GuardIterInputs(graph_, seq_node)) ||
-                     (!is_range_type && !GuardLoopSequence(graph_, seq_node)))) {
+  bool is_tuple = seq_node->GetVobj()->GetType() == AObject::kTypeTuple;
+  if (is_tuple) {
+    if (index != 0) {
+      seq_node = seek(1);
+    } else {
+      DoLoadConst({LOAD_CONST, 0, py::reinterpret_borrow<py::object>(reinterpret_cast<PyObject *>(&PyTuple_Type))});
+      push(iter_node->input(0));
+      DoCall({CALL_FUNCTION, 1});
+      std::swap(seek(0), seek(1));
+    }
+  }
+  if (index == 0 && !GuardLoopSequence(graph_, seq_node)) {
     // loop start.
     MS_LOG(INFO) << "guard loop sequence failed";
     return false;
@@ -3381,13 +3566,16 @@ bool GraphBuilder::TraceRunForIterSequence(int jump_bci, bool is_range_type) {
 
   if (index >= size) {
     pop();
+    if (is_tuple) {
+      pop();
+    }
     cur_bci_ = jump_bci;
     return true;
   }
 
   PyObject *item = PySequence_GetItem(seq, index);
   if (item == nullptr) {
-    MS_LOG(ERROR) << "trace for iter got an error " << py::error_already_set().what();
+    MS_LOG(INFO) << "trace for iter got an error " << py::error_already_set().what();
     PyErr_Clear();
     return false;
   }
@@ -3442,10 +3630,10 @@ bool GraphBuilder::TraceRunForIterEnumerate(int jump_bci) {
 
   // reduce iterable object
   ValueNode *seq_node = iterable_node;
-  PyObject *tuple = PyIter_Next(enumerate);
-  if (tuple == nullptr) {
+  PyObject *obj = PyIter_Next(enumerate);
+  if (obj == nullptr) {
     if (PyErr_Occurred() && !PyErr_ExceptionMatches(PyExc_StopIteration)) {
-      MS_LOG(ERROR) << "trace FOR_ITER got an error " << py::error_already_set().what();
+      MS_LOG(INFO) << "trace FOR_ITER got an error " << py::error_already_set().what();
       PyErr_Clear();
       return false;
     }
@@ -3454,16 +3642,35 @@ bool GraphBuilder::TraceRunForIterEnumerate(int jump_bci) {
     cur_bci_ = jump_bci;
     return true;
   }
-  PyObject *index = PyTuple_GET_ITEM(tuple, 0);
-  PyObject *item = PyTuple_GET_ITEM(tuple, 1);
-  ValueNode *index_node = NewValueNode(AObject::Convert(index), LOAD_CONST, -1, {});
-  ValueNode *item_node = NewValueNode(AObject::Convert(item), BINARY_SUBSCR, 0, {seq_node, index_node});
-  ValueNode *value_node = NewValueNode(AObject::Convert(tuple), BUILD_TUPLE, 2, {index_node, item_node});
-  Py_DECREF(tuple);
-  graph_->GetTracedNodes().push_back(item_node);
-  graph_->GetTracedNodes().push_back(value_node);
 
-  push(value_node);
+  auto tuple = py::reinterpret_steal<py::tuple>(obj);
+  py::object index = tuple[0];
+  ValueNode *result_node;
+  if (trace_flag()) {
+    DoLoadConst({LOAD_CONST, 0, index});
+    ValueNode *index_node = pop();
+    push(seq_node);
+    push(index_node);
+    if (!DoItemAccess({BINARY_SUBSCR, 0})) {
+      return false;
+    }
+    ValueNode *item_node = pop();
+    push(index_node);
+    push(item_node);
+    if (!DoBuildOp({BUILD_TUPLE, 2})) {
+      return false;
+    }
+    result_node = pop();
+  } else {
+    py::object item = tuple[1];
+    ValueNode *index_node = NewValueNode(AObject::Convert(index), LOAD_CONST, -1, {});
+    ValueNode *item_node = NewValueNode(AObject::Convert(item), BINARY_SUBSCR, 0, {seq_node, index_node});
+    result_node = NewValueNode(AObject::Convert(tuple), BUILD_TUPLE, 2, {index_node, item_node});
+    graph_->GetTracedNodes().push_back(item_node);
+    graph_->GetTracedNodes().push_back(result_node);
+  }
+
+  push(result_node);
   cur_bci_ = cur_bci_ + 1;
   return true;
 }
@@ -3483,7 +3690,8 @@ static bool CheckForIterZip(ValueNode *iter_node) {
   std::vector<ValueNode *> iterable_nodes = {zip_node->getInputs().begin() + 1, zip_node->getInputs().end()};
   auto iter = std::find_if(iterable_nodes.begin(), iterable_nodes.end(), [&graph](ValueNode *iterable_node) {
     PyObject *iterable = iterable_node->GetVobj()->GetPyObject().ptr();
-    return iterable == nullptr || !PySequence_Check(iterable) || !GuardLoopSequence(graph, iterable_node);
+    return iterable == nullptr || ((!PySequence_Check(iterable) || !GuardLoopSequence(graph, iterable_node)) &&
+                                   (!IsTensorPyObject(iterable) || !graph->GuardValueNode(iterable_node, GDeduce)));
   });
   if (iter != iterable_nodes.end()) {
     return false;
@@ -3509,7 +3717,7 @@ bool GraphBuilder::TraceRunForIterZip(int jump_bci) {
   py::object handle = py::reinterpret_steal<py::object>(tuple);
   if (handle.ptr() == nullptr) {
     if (PyErr_Occurred() && !PyErr_ExceptionMatches(PyExc_StopIteration)) {
-      MS_LOG(ERROR) << "trace FOR_ITER got an error " << py::error_already_set().what();
+      MS_LOG(INFO) << "trace FOR_ITER got an error " << py::error_already_set().what();
       PyErr_Clear();
       return false;
     }
@@ -3519,18 +3727,33 @@ bool GraphBuilder::TraceRunForIterZip(int jump_bci) {
     return true;
   }
 
-  std::vector<ValueNode *> inputs;
-  for (size_t tuple_index = 0; tuple_index < iterable_nodes.size(); ++tuple_index) {
-    PyObject *item = PyTuple_GET_ITEM(tuple, tuple_index);
-    ValueNode *seq_node = iterable_nodes[tuple_index];
-    ValueNode *index_node = NewValueNode(AObject::Convert(py::int_(*index)), LOAD_CONST, -1, {});
-    ValueNode *item_node = NewValueNode(AObject::Convert(item), BINARY_SUBSCR, 0, {seq_node, index_node});
-    inputs.push_back(item_node);
-    graph_->GetTracedNodes().push_back(item_node);
+  if (trace_flag()) {
+    for (auto seq_node : iterable_nodes) {
+      DoLoadConst({LOAD_CONST, 0, py::int_(*index)});
+      ValueNode *index_node = pop();
+      push(seq_node);
+      push(index_node);
+      if (!DoItemAccess({BINARY_SUBSCR, 0})) {
+        return false;
+      }
+    }
+    if (!DoBuildOp({BUILD_TUPLE, SizeToInt(iterable_nodes.size())})) {
+      return false;
+    }
+  } else {
+    std::vector<ValueNode *> inputs;
+    for (size_t tuple_index = 0; tuple_index < iterable_nodes.size(); ++tuple_index) {
+      PyObject *item = PyTuple_GET_ITEM(tuple, tuple_index);
+      ValueNode *seq_node = iterable_nodes[tuple_index];
+      ValueNode *index_node = NewValueNode(AObject::Convert(py::int_(*index)), LOAD_CONST, -1, {});
+      ValueNode *item_node = NewValueNode(AObject::Convert(item), BINARY_SUBSCR, 0, {seq_node, index_node});
+      inputs.push_back(item_node);
+      graph_->GetTracedNodes().push_back(item_node);
+    }
+    ValueNode *value_node = NewValueNode(AObject::Convert(tuple), BUILD_TUPLE, inputs.size(), inputs);
+    graph_->GetTracedNodes().push_back(value_node);
+    push(value_node);
   }
-  ValueNode *value_node = NewValueNode(AObject::Convert(tuple), BUILD_TUPLE, inputs.size(), inputs);
-  graph_->GetTracedNodes().push_back(value_node);
-  push(value_node);
 
   (*index)++;
   cur_bci_ = cur_bci_ + 1;
@@ -3543,15 +3766,9 @@ bool GraphBuilder::TraceRunForIterDictItems(int jump_bci) {
   int &index = iter_node->marker_;
   if (index == 0) {
     ValueNode *dict_item_node = iter_node->input(0);
-    if (dict_item_node->GetOpcode() == CALL_FUNCTION && dict_item_node->input(0)->GetOpcode() == LOAD_ATTR &&
-        dict_item_node->input(0)->GetName() == "items") {
-      // call expression "dict.items()"
-      push(dict_item_node->input(0)->input(0));
-    } else {
-      DoLoadConst({LOAD_CONST, 0, py::cast<py::object>(reinterpret_cast<PyObject *>(&PyDict_Type))});
-      push(dict_item_node);
-      DoCall({CALL_FUNCTION, 1});
-    }
+    DoLoadConst({LOAD_CONST, 0, py::cast<py::object>(reinterpret_cast<PyObject *>(&PyTuple_Type))});
+    push(dict_item_node);
+    DoCall({CALL_FUNCTION, 1});
     std::swap(seek(0), seek(1));
     dict_node = seek(1);
     if (!dict_item_node->IsConstantValue()) {
@@ -3580,27 +3797,13 @@ bool GraphBuilder::TraceRunForIterDictItems(int jump_bci) {
     cur_bci_ = jump_bci;
     return true;
   }
-  ValueNode *key_node = NewValueNode(AObject::Convert(key), LOAD_CONST, -1, {});
-  push(key_node);
+  ValueNode *key_node = NewValueNode(AObject::Convert(py::int_(index)), LOAD_CONST, -1, {});
   push(dict_node);
   push(key_node);
   DoItemAccess({BINARY_SUBSCR, 0});
-  DoBuildOp({BUILD_TUPLE, 2});
   index++;
   cur_bci_ = cur_bci_ + 1;
   return true;
-}
-
-bool IsRangeType(ValueNode *iter_node) {
-  if (iter_node->input(0)->GetOpcode() != CALL_FUNCTION) {
-    return false;
-  }
-  auto vobj = iter_node->input(0)->input(0)->GetVobj();
-  if (vobj == nullptr) {
-    return false;
-  }
-  PyTypeObject *type = reinterpret_cast<PyTypeObject *>(static_cast<AbstractType *>(vobj)->GetPyObject().ptr());
-  return type == &PyRange_Type;
 }
 
 bool GraphBuilder::TraceRunForIter(const Instr &instr) {
@@ -3619,10 +3822,11 @@ bool GraphBuilder::TraceRunForIter(const Instr &instr) {
     succ = TraceRunForIterEnumerate(instr.extra_jump()->bci());
   } else if (iterable->GetTypeObject() == &PyZip_Type) {
     succ = TraceRunForIterZip(instr.extra_jump()->bci());
-  } else if (iterable->GetTypeObject() == &PyDictItems_Type) {
+  } else if (iterable->GetTypeObject() == &PyDictKeys_Type || iterable->GetTypeObject() == &PyDictValues_Type ||
+             iterable->GetTypeObject() == &PyDictItems_Type) {
     succ = TraceRunForIterDictItems(instr.extra_jump()->bci());
   } else {
-    succ = TraceRunForIterSequence(instr.extra_jump()->bci(), IsRangeType(iter_node));
+    succ = TraceRunForIterSequence(instr.extra_jump()->bci());
   }
   if (!succ) {
     if (graph_->Config().GetBoolConfig(GraphJitConfig::kLogGraphBreak)) {
@@ -3999,47 +4203,69 @@ LocationPtr MindGraphBuilder::GetLocation(CallNode *call_node) const {
   return std::make_shared<Location>(file_name, line_no, 0, line_no, 0, "", std::move(comments));
 }
 
-bool MindGraphBuilder::FGAddTopInputs(int args_count, bool has_vargs, bool has_kwargs) {
-  const auto &locals = frame_.GetLocals();
-  MS_EXCEPTION_IF_CHECK_FAIL(args_count + has_vargs + has_kwargs <= SizeToInt(locals.size()),
-                             "Locals size check failed");
-  int cur_index = 0;
-  for (cur_index = 0; cur_index < args_count; ++cur_index) {
-    auto cur = locals[cur_index];
-    auto cur_object = cur->GetVobj()->GetPyObject();
-    if (cur_index == 0 && cur->GetName() == "self" && py::isinstance<Cell>(cur_object)) {
-      MS_LOG(INFO) << "Eliminate self node as input, node is " << cur->ToString();
-      continue;
+void MindGraphBuilder::FGAddTopInputs() {
+  auto add_input = [this](ValueNode *cur) {
+    if (cur == &ValueNode::kUnboundLocal) {
+      return; /* LOAD_DEREF */
     }
+    auto cur_object = cur->GetVobj()->GetPyObject();
     if (fg_builder_->IsParameterSequence(cur_object)) {
-      continue;
+      MS_LOG(WARNING) << "Get Parameter as function inputs, recompile if it's id changed";
+      graph_->GuardValueNode(cur, GuardLevel::GDeduce);
+      cur->SetOpcode(LOAD_CONST);
+      return;
     }
     auto ret = fg_builder_->AddTopGraphArgInput(cur_object);
     if (ret == nullptr) {
-      return false;
+      MS_LOG(INFO) << "erased arguments";
+      graph_->GuardValueNode(cur, GuardLevel::GDeduce);
+      cur->SetOpcode(LOAD_CONST);
+      return;
     }
     cur->set_abstract_wrapper(ret);
+    root()->GetGraph()->PrepareParameter(cur);
+  };
+  auto add_var_input = [this](ValueNode *cur, bool is_var_keywords) {
+    if (cur == &ValueNode::kUnboundLocal) {
+      return; /* LOAD_DEREF */
+    }
+    auto cur_object = cur->GetVobj()->GetPyObject();
+    auto ret = is_var_keywords ? fg_builder_->AddTopGraphKwargsInputs(cur_object)
+                               : fg_builder_->AddTopGraphVargsInputs(cur_object);
+    if (ret == nullptr) {
+      return;
+    }
+    cur->set_abstract_wrapper(ret);
+    root()->GetGraph()->PrepareParameter(cur);
+  };
+
+  bool has_vargs;
+  bool has_kwargs;
+  int args_count = PyCodeWrapper(GetGraph()->GetCodeObj()).ArgCount(&has_vargs, &has_kwargs);
+  const auto &locals = frame_.GetLocals();
+  MS_EXCEPTION_IF_CHECK_FAIL(args_count <= SizeToInt(locals.size()), "Locals size check failed");
+  args_count = args_count - has_vargs - has_kwargs;
+
+  for (const auto &node : frame_.GetClosures()) {
+    auto cur = node->GetValue();
+    if (cur != nullptr) {
+      add_input(cur); /* LOAD_DEREF */
+    }
+  }
+  int cur_index = 0;
+  for (cur_index = 0; cur_index < args_count; ++cur_index) {
+    auto cur = locals[cur_index];
+    add_input(cur);
   }
   if (has_vargs) {
     auto cur = locals[cur_index];
-    auto cur_object = cur->GetVobj()->GetPyObject();
-    auto ret = fg_builder_->AddTopGraphVargsInputs(cur_object);
-    if (ret == nullptr) {
-      return false;
-    }
-    cur->set_abstract_wrapper(ret);
+    add_var_input(cur, false);
     cur_index++;
   }
   if (has_kwargs) {
     auto cur = locals[cur_index];
-    auto cur_object = cur->GetVobj()->GetPyObject();
-    auto ret = fg_builder_->AddTopGraphKwargsInputs(cur_object);
-    if (ret == nullptr) {
-      return false;
-    }
-    cur->set_abstract_wrapper(ret);
+    add_var_input(cur, true);
   }
-  return true;
 }
 
 bool MindGraphBuilder::FGAddInputs(const std::vector<ValueNode *> &args) {
@@ -4058,38 +4284,76 @@ bool MindGraphBuilder::FGAddInputs(const std::vector<ValueNode *> &args) {
   return true;
 }
 
-void MindGraphBuilder::FGAddOutput(bool is_top_graph) {
-  if (auto ret = GetGraph()->GetRetVal()) {
-    MS_LOG(INFO) << "try add output for value node: " << ret->ToString();
-    if (FGBuilder()->AddOutput(ret->abstract_wrapper(), is_top_graph)) {
-      MS_LOG(INFO) << "add output succuss for value node: " << ret->ToString();
-    } else {
-      MS_LOG(INFO) << "add output fail for value node: " << ret->ToString();
+bool MindGraphBuilder::FGAddOutput(bool is_top_graph) {
+  if (GetGraph()->GetRetVal() == nullptr) {
+    MS_LOG(INFO) << "Add output failed, graph ret value is null";
+    return false;
+  }
+  ValueNode *ret = GetGraph()->GetRetVal();
+  if (FGBuilder()->AddOutput(ret->abstract_wrapper(), is_top_graph)) {
+    MS_LOG(DEBUG) << "Add output success for value node: " << ret->ToString();
+  } else {
+    MS_LOG(INFO) << "Add output fail for value node: " << ret->ToString();
+    return false;
+  }
+
+  // Top graph doesn't need to handle side effect nodes here. GraphAnalyzer will handle it later.
+  if (!is_top_graph) {
+    bool succ = FGAddSideEffectOutput(is_top_graph);
+    if (!succ) {
+      return false;
     }
   }
+  MS_LOG(INFO) << "Add graph output success, total outputs num: " << fg_builder_->GetOutputSize()
+               << ", side effect num: " << side_effect_outputs_.size();
+  return true;
 }
 
-py::object MindGraphBuilder::FGAddNode(CallNode *call_node, const py::object &callable_info,
-                                       const AbstractWrapperPtrList &args, StopTraceReason *stop_reason) {
-  MS_LOG(INFO) << "try add node: " << py::str(callable_info);
-  TraceGuard trace_guard(GetLocation(call_node));
-  auto res = FGBuilder()->AddNode(callable_info, args);
+bool MindGraphBuilder::FGAddSideEffectOutput(bool is_top_graph) {
+  for (ValueNode *node : side_effect_outputs_) {
+    bool succ = FGBuilder()->AddOutput(node->abstract_wrapper(), is_top_graph);
+    if (succ) {
+      MS_LOG(DEBUG) << "Add side effect output success: " << node->ToString();
+    } else {
+      MS_LOG(INFO) << "Add side effect output failed: " << node->ToString();
+      return false;
+    }
+  }
+  return true;
+}
+
+void UpdateNodeInfo(const AbstractWrapperPtr &res, CallNode *call_node, StopTraceReason *stop_reason) {
   if (res == nullptr) {
-    MS_LOG(INFO) << "add node fail";
+    MS_LOG(INFO) << "Add node fail";
     *stop_reason = StopTraceReason::kTrace_Fail;
   } else {
-    MS_LOG(INFO) << "add node suc";
+    MS_LOG(INFO) << "Add node succ";
     auto node = AObject::Convert(res);
-    MS_LOG(INFO) << py::str(node->GetPyObject());
     MS_LOG(INFO) << node->ToString();
     call_node->SetVobj(node);
     call_node->set_abstract_wrapper(res);
     *stop_reason = StopTraceReason::kNonStopTrace;
   }
-  return py::object();
 }
 
-std::vector<ValueNode *> MindGraphBuilder::GetNewArgs(CallNode *call_node, AObject *vobj) {
+void MindGraphBuilder::FGAddNode(CallNode *call_node, const py::object &callable_info,
+                                 const AbstractWrapperPtrList &args, StopTraceReason *stop_reason) {
+  MS_LOG(INFO) << "Try add node: " << py::str(callable_info);
+  TraceGuard trace_guard(GetLocation(call_node));
+  auto res = FGBuilder()->AddNode(callable_info, args);
+  UpdateNodeInfo(res, call_node, stop_reason);
+}
+
+void MindGraphBuilder::FGAddNode(CallNode *call_node, const ValuePtr &callable_value,
+                                 const AbstractWrapperPtrList &args, StopTraceReason *stop_reason) {
+  MS_LOG(INFO) << "Try add node: " << callable_value->ToString();
+  TraceGuard trace_guard(GetLocation(call_node));
+  auto res = FGBuilder()->AddNode(callable_value, args);
+  UpdateNodeInfo(res, call_node, stop_reason);
+}
+
+std::vector<ValueNode *> MindGraphBuilder::GetNewArgs(CallNode *call_node, AObject *vobj,
+                                                      const GraphBuilderPtr &subgraph) {
   std::vector<ValueNode *> new_arg_value_nodes;
   vobj = (vobj && vobj->GetType() != AObject::kTypePrimitive) ? vobj : call_node->input(0)->GetVobj();
   if (vobj->GetType() == AObject::kTypeCFunction) {
@@ -4097,11 +4361,13 @@ std::vector<ValueNode *> MindGraphBuilder::GetNewArgs(CallNode *call_node, AObje
   }
   auto new_callable_info = FindPyFunc(vobj);
   FrameStates f;
-  ResolveClosure(new_callable_info, call_node, &f);
-
-  // Need to consider repeat add issue.
-  if (!HandleCallParameters(new_callable_info, call_node, &f)) {
-    MS_LOG(INFO) << "HandleCallParameters error" << std::endl;
+  if (subgraph == nullptr) {
+    ResolveClosure(new_callable_info, call_node, &f);
+    if (!HandleCallParameters(new_callable_info, call_node, &f)) {
+      MS_LOG(INFO) << "HandleCallParameters error" << std::endl;
+    }
+  } else {
+    f = subgraph->frame();
   }
   PyCodeObject *co = reinterpret_cast<PyCodeObject *>(PyFunction_GET_CODE(new_callable_info.ptr()));
   int argc = co->co_argcount + co->co_kwonlyargcount;
@@ -4252,6 +4518,7 @@ std::pair<FuncGraphPtr, BindArgumentsHelper<ValueNode *>> MindGraphBuilder::Buil
   auto forward_node = grad_net_node->input(forward_node_index);
   bool has_sense = py::hasattr(grad_object, "sens_param") && (grad_object.attr("sens_param").ptr() == Py_True);
   auto func_info = forward_node->GetVobj()->GetPyObject();
+  bool is_cell = py::isinstance<Cell>(func_info);
   MS_EXCEPTION_IF_NULL(func_info.ptr());
 
   auto self_node =
@@ -4293,6 +4560,17 @@ std::pair<FuncGraphPtr, BindArgumentsHelper<ValueNode *>> MindGraphBuilder::Buil
     MS_LOG(INFO) << "Failed to get function graph builder for forward graph.";
     return std::pair<FuncGraphPtr, BindArgumentsHelper<ValueNode *>>(nullptr, bind_helper);
   }
+  MS_EXCEPTION_IF_NULL(fg->output());
+  auto fg_output_abs = fg->output()->abstract();
+  MS_EXCEPTION_IF_NULL(fg_output_abs);
+  bool need_filter = FuncGraphBuilder::CheckInvalidGradForwardOutput(fg_output_abs);
+  if (bind_vargs.size() != 0 || need_filter) {
+    MS_LOG(INFO) << "Build call graph for forward graph.";
+    std::vector<size_t> arg_len = {bind_args.size(), bind_vargs.size(), bind_kwargs.size()};
+    auto outer_fg = FuncGraphBuilder::BuildCallForwardGraphForGrad(fg, arg_len, is_cell, need_filter);
+    return std::pair<FuncGraphPtr, BindArgumentsHelper<ValueNode *>>(outer_fg, bind_helper);
+  }
+
   return std::pair<FuncGraphPtr, BindArgumentsHelper<ValueNode *>>(fg, bind_helper);
 }
 
@@ -4329,14 +4607,10 @@ AbstractWrapperPtrList MindGraphBuilder::HandleInputsForGrad(CallNode *call_node
   }
 
   AbstractWrapperPtrList final_wrapper;
+  // Eliminate self input for cell when building grad graph.
   bool input_offset = py::isinstance<Cell>(func_info) ? 1 : 0;
   (void)std::copy(wrapper_args.begin() + input_offset, wrapper_args.end(), std::back_inserter(final_wrapper));
-  if (!bind_vargs.empty()) {
-    std::for_each(bind_vargs.begin(), bind_vargs.end(), [this](ValueNode *i) { push(i); });
-    DoBuildOp({BUILD_TUPLE, static_cast<int>(bind_vargs.size())});
-    auto build_tuple = pop();
-    final_wrapper.emplace_back(build_tuple->abstract_wrapper());
-  }
+  (void)std::copy(wrapper_vargs.begin(), wrapper_vargs.end(), std::back_inserter(final_wrapper));
   return final_wrapper;
 }
 
@@ -4378,20 +4652,14 @@ py::object MindGraphBuilder::ResolveGradCall(CallNode *call_node, StopTraceReaso
     HandleCustomBProp(forward_fg, forward_net_object);
   }
 
-  const auto &bind_arguments_result = forward_result.second.results();
-  const auto &bind_vargs = bind_arguments_result.va_;
-  const auto &bind_kwargs = bind_arguments_result.kw_va_;
-  bool need_unpack = !bind_vargs.empty() || !bind_kwargs.empty();
-
   const auto &inputs_wrapper = HandleInputsForGrad(call_node, forward_result.second);
-  MS_LOG(INFO) << "need_unpack: " << need_unpack;
   for (auto input_wrapper : inputs_wrapper) {
     if (input_wrapper == nullptr) {
       MS_LOG(EXCEPTION) << "Input wrapper is NULL, failed to build graph.";
     }
     MS_LOG(INFO) << "input wrapper is: " << input_wrapper->ToString();
   }
-  auto ret = FGBuilder()->BuildGradNode(grad_net_wrapper, forward_fg, inputs_wrapper, need_unpack);
+  auto ret = FGBuilder()->BuildGradNode(grad_net_wrapper, forward_fg, inputs_wrapper);
   if (ret != nullptr) {
     call_node->SetVobj(AObject::Convert(ret));
     call_node->set_abstract_wrapper(ret);
@@ -4446,43 +4714,152 @@ static bool MindFGForbiddenConvertFunc(const py::handle &func) {
   //   1. function with side effect such as list.__setitem__.
   //   2. function return iterator, such as enumerate.
   static std::vector<std::string> forbidden_list = {
-    "Tensor.__setitem__", "list.append",      "list.pop",  "list.insert", "list.clear", "list.reverse",
-    "list.__setitem__",   "dict.__setitem__", "enumerate", "zip",         "map",        "filter"};
+    "Tensor.__setitem__",
+    "list.append",
+    "list.pop",
+    "list.insert",
+    "list.clear",
+    "list.reverse",
+    "list.__setitem__",
+    "dict.__setitem__",
+    "dict.update",
+    "dict.clear",
+    "dict.pop",
+    "dict.keys",
+    "enumerate",
+    "zip",
+    "map",
+    "filter",
+    "__setitem__",
+    "getattr",
+    "range",
+    "concat",
+  };
   return std::any_of(forbidden_list.begin(), forbidden_list.end(),
                      [&qualname](const std::string &name) { return qualname == name; });
 }
 
-std::pair<bool, py::object> MindGraphBuilder::ConvertBuiltInMethodOrFunction(const py::object &callable_info) const {
-  auto new_callable_info = callable_info;
-  bool should_parse_in_ast = false;
-  bool forbidden_convert = MindFGForbiddenConvertFunc(callable_info);
-  if (forbidden_convert) {
-    return std::pair<bool, py::object>(should_parse_in_ast, new_callable_info);
+std::string GetClassTypeName(const py::object &obj) {
+  if (!PyType_Check(obj.ptr())) {
+    return "";
   }
-  auto method = FGBuilder()->ConvertMethod(new_callable_info);
+  // desc has format "<class xxxx>", strip the '<' and '>' by offset 1.
+  std::string tp_name = reinterpret_cast<PyTypeObject *>(obj.ptr())->tp_name;
+  return "class '" + tp_name + "'";
+}
+
+py::object ConvertPythonBuiltInFunction(const py::object &obj, const std::string &func_name) {
+  py::str func_name_obj = py::str(func_name);
+  auto dict = python_adapter::GetPyObjAttr(python_adapter::GetPyModule("mindspore._extends.parse.resources"),
+                                           "convert_class_to_function_map");
+  auto callable_obj_ptr = PyDict_GetItem(dict.ptr(), func_name_obj.ptr());
+  return callable_obj_ptr == nullptr ? py::object() : py::cast<py::object>(callable_obj_ptr);
+}
+
+bool MindGraphBuilder::ConvertClassType(const py::object &callable_info, CallNode *call_node,
+                                        StopTraceReason *stop_reason) {
+  // Iterator is not currently supported and will be considered later.
+  if (PyIter_Check(callable_info.ptr())) {
+    return false;
+  }
+  const auto &class_type_name = GetClassTypeName(callable_info);
+  if (class_type_name == "") {
+    return false;
+  }
+  static std::map<std::string, ValuePtr> list_or_tuple_func_map = {
+    {"class 'list'", std::make_shared<prim::ListFunc>("list_func")},
+    {"class 'tuple'", std::make_shared<prim::TupleFunc>("tuple_func")}};
+  auto iter = list_or_tuple_func_map.find(class_type_name);
+  if (iter != list_or_tuple_func_map.end()) {
+    auto callable_value = iter->second;
+    MS_LOG(INFO) << "Found built-in class type: " << class_type_name;
+    std::vector<ValueNode *> args;
+    const auto &call_node_inputs = call_node->getInputs();
+    (void)std::copy(call_node_inputs.begin() + 1, call_node_inputs.end(), std::back_inserter(args));
+    FGAddNode(call_node, callable_value, HandleInputArgs(args), stop_reason);
+    return true;
+  }
+  auto py_builtin_func = ConvertPythonBuiltInFunction(callable_info, class_type_name);
+  if (py_builtin_func.ptr() != nullptr) {
+    MS_LOG(INFO) << "Convert python built-in function:" << py::str(callable_info) << " to " << py::str(py_builtin_func);
+    std::vector<ValueNode *> args;
+    const auto &call_node_inputs = call_node->getInputs();
+    (void)std::copy(call_node_inputs.begin() + 1, call_node_inputs.end(), std::back_inserter(args));
+    FGAddNode(call_node, py_builtin_func, HandleInputArgs(args), stop_reason);
+    return true;
+  }
+  return false;
+}
+
+std::pair<bool, py::object> MindGraphBuilder::ConvertBuiltInMethodOrFunction(const py::object &callable_info) const {
+  bool should_parse_in_ast = false;
+  if (MindFGForbiddenConvertFunc(callable_info)) {
+    return std::make_pair(should_parse_in_ast, callable_info);
+  }
+  auto method = FGBuilder()->ConvertMethod(callable_info);
   if (method.ptr() != nullptr) {
     MS_LOG(INFO) << "convert method :" << py::str(callable_info) << " to " << py::str(method);
-    new_callable_info = method;
-    should_parse_in_ast = should_parse_in_ast || PyMethod_Check(method.ptr()) || PyFunction_Check(method.ptr());
+    should_parse_in_ast = PyMethod_Check(method.ptr()) || PyFunction_Check(method.ptr());
+    return std::make_pair(should_parse_in_ast, method);
   }
-  auto func = FGBuilder()->ConvertFunction(new_callable_info);
+  auto func = FGBuilder()->ConvertFunction(callable_info);
   if (func.ptr() != nullptr) {
     MS_LOG(INFO) << "convert function:" << py::str(callable_info) << " to " << py::str(func);
-    new_callable_info = func;
-    should_parse_in_ast = should_parse_in_ast || PyMethod_Check(func.ptr()) || PyFunction_Check(func.ptr());
+    should_parse_in_ast = PyMethod_Check(func.ptr()) || PyFunction_Check(func.ptr());
+    return std::make_pair(should_parse_in_ast, func);
   }
-  if (!should_parse_in_ast && (PyMethod_Check(new_callable_info.ptr()) || PyFunction_Check(new_callable_info.ptr()))) {
-    const auto &module_name = GetModuleName(new_callable_info);
+  if (PyMethod_Check(callable_info.ptr()) || PyFunction_Check(callable_info.ptr())) {
+    const auto &module_name = GetModuleName(callable_info);
     bool match = std::any_of(kAstFunctionList.begin(), kAstFunctionList.end(), [&module_name](const std::string &name) {
       return module_name.substr(0, name.size()) == name;
     });
     if (match) {
-      MS_LOG(INFO) << "Found object " << py::str(new_callable_info) << " with module name " << module_name
+      MS_LOG(INFO) << "Found object " << py::str(callable_info) << " with module name " << module_name
                    << "should be parsed in ast.";
     }
     should_parse_in_ast = match;
   }
-  return std::pair<bool, py::object>(should_parse_in_ast, new_callable_info);
+  return std::make_pair(should_parse_in_ast, callable_info);
+}
+
+void MindGraphBuilder::FGAddNodeWithAst(CallNode *call_node, const py::object &callable_info,
+                                        const std::vector<ValueNode *> &args, StopTraceReason *stop_reason) {
+  // Need to add unpack call when handling kwargs.
+  if (call_node->GetOpcode() == CALL_FUNCTION_KW) {
+    auto res = FGBuilder()->AddNodeCallFunctionKw(callable_info, HandleInputArgs(args));
+    UpdateNodeInfo(res, call_node, stop_reason);
+    return;
+  } else if (call_node->GetOpcode() == CALL_FUNCTION_EX) {
+    auto res = FGBuilder()->AddNodeCallFunctionEx(callable_info, HandleInputArgs(args));
+    UpdateNodeInfo(res, call_node, stop_reason);
+    return;
+  }
+  FGAddNode(call_node, callable_info, HandleInputArgs(args), stop_reason);
+}
+
+// fix cyclomatic complexity
+py::object MindGraphBuilder::HandleMSCallable(CallNode *call_node, const py::object &callable_info,
+                                              const py::object &original_callable, StopTraceReason *stop_reason) {
+  std::vector<ValueNode *> args;
+  if (PyFunction_Check(callable_info.ptr())) {
+    args = GetNewArgs(call_node);
+  } else if (callable_info.ptr() != original_callable.ptr() && py::hasattr(callable_info, PYTHON_PRIMITIVE_FLAG) &&
+             (PyMethod_Check(original_callable.ptr()) || PyCFunction_Check(original_callable.ptr()))) {
+    // When x.y maps to primitive, x should be added to the first input of the primitive.
+    auto self_node = GetBoundSelf(call_node);
+    if (self_node == nullptr) {
+      MS_LOG(WARNING) << "Self of " << py::str(callable_info) << " is nullptr.";
+    } else {
+      args.insert(args.begin(), self_node);
+    }
+    const auto &call_node_inputs = call_node->getInputs();
+    (void)std::copy(call_node_inputs.begin() + 1, call_node_inputs.end(), std::back_inserter(args));
+  } else {
+    const auto &call_node_inputs = call_node->getInputs();
+    (void)std::copy(call_node_inputs.begin() + 1, call_node_inputs.end(), std::back_inserter(args));
+  }
+  FGAddNode(call_node, callable_info, HandleInputArgs(args), stop_reason);
+  return py::object();
 }
 
 py::object MindGraphBuilder::ResolveCallable(CallNode *call_node, StopTraceReason *stop_reason) {
@@ -4503,12 +4880,11 @@ py::object MindGraphBuilder::ResolveCallable(CallNode *call_node, StopTraceReaso
   if (FGBuilder()->CanConstantFoldFunc(callable_info)) {
     const auto &res = GetConstantInputsObject(call_node);
     if (res.first) {
-      const auto &inputs_obj = res.second;
-      MS_LOG(INFO) << "CanConstantFoldFunc for: " << py::str(callable_info);
-      JustCallAndSetResWithArgs(call_node, inputs_obj);
-      *stop_reason = StopTraceReason::kNonStopTrace;
-      return py::object();
+      return HandleConstantFoldFunc(res.second, call_node, stop_reason);
     }
+  }
+  if (ConvertClassType(callable_info, call_node, stop_reason)) {
+    return py::object();
   }
 
   auto convert_result = ConvertBuiltInMethodOrFunction(callable_info);
@@ -4519,39 +4895,23 @@ py::object MindGraphBuilder::ResolveCallable(CallNode *call_node, StopTraceReaso
     MS_LOG(INFO) << "Should be parsed by ast for object: " << py::str(callable_info);
     std::vector<ValueNode *> args;
     auto self_node = GetBoundSelf(call_node);
-    BindArgumentsHelper<ValueNode *> bind_helper =
-      PackInputsForFunc(callable_info, call_node->GetOpcode(), call_node->getInputs(), self_node);
-    auto bind_arguments_result = bind_helper.results();
-    const auto &bind_args = bind_arguments_result.args_;
-    const auto &bind_vargs = bind_arguments_result.va_;
-    const auto &bind_kwargs = bind_arguments_result.kw_va_;
-    if (!bind_kwargs.empty()) {
-      MS_LOG(WARNING) << "Encounter kwargs scene, builder can not handle yet.";
+    if (callable_info.ptr() != original_callable.ptr() && self_node != nullptr) {
+      args.push_back(self_node);
     }
-    (void)std::copy(bind_args.begin(), bind_args.end(), std::back_inserter(args));
-    (void)std::copy(bind_vargs.begin(), bind_vargs.end(), std::back_inserter(args));
-    return FGAddNode(call_node, callable_info, HandleInputArgs(args), stop_reason);
+    const auto &call_node_inputs = call_node->getInputs();
+    (void)std::copy(call_node_inputs.begin() + 1, call_node_inputs.end(), std::back_inserter(args));
+    FGAddNodeWithAst(call_node, callable_info, args, stop_reason);
+    return py::object();
   }
   if (FGBuilder()->CheckCallable(callable_info)) {
-    std::vector<ValueNode *> args;
-    if (PyFunction_Check(callable_info.ptr())) {
-      args = GetNewArgs(call_node);
-    } else if (PyMethod_Check(original_callable.ptr()) && callable_info != original_callable &&
-               py::hasattr(callable_info, PYTHON_PRIMITIVE_FLAG)) {
-      // When x.y maps to primitive, x should be added to the first input of the primitive.
-      args = GetNewArgs(call_node, AObject::Convert(callable_info.ptr()));
-    } else {
-      const auto &call_node_inputs = call_node->getInputs();
-      (void)std::copy(call_node_inputs.begin() + 1, call_node_inputs.end(), std::back_inserter(args));
-    }
-    return FGAddNode(call_node, callable_info, HandleInputArgs(args), stop_reason);
+    return HandleMSCallable(call_node, callable_info, original_callable, stop_reason);
   }
 
   py::object result = this->GraphBuilder::ResolveCallable(call_node, stop_reason);
   AObject *callable = call_node->input(0)->GetVobj();
-  bool pijit_specialized = original_callable == callable_info             // not converted
-                           || call_node->GetSubGraph() != nullptr         // pijit sub graph
-                           || callable->GetType() == AObject::kTypeType;  // pijit class instantiation
+  bool pijit_specialized = original_callable.ptr() == callable_info.ptr()  // not converted
+                           || call_node->GetSubGraph() != nullptr          // pijit sub graph
+                           || callable->GetType() == AObject::kTypeType;   // pijit class instantiation
   if (pijit_specialized) {
     return result;
   }
@@ -4560,24 +4920,207 @@ py::object MindGraphBuilder::ResolveCallable(CallNode *call_node, StopTraceReaso
   return FindPyFunc(AObject::Convert(callable_info));
 }
 
-bool MindGraphBuilder::HandleCallClass(CallNode *call_node) {
-  bool succ = GraphBuilder::HandleCallClass(call_node);
-  if (!succ) {
+py::object MindGraphBuilder::HandleConstantFoldFunc(const std::vector<py::object> &args, CallNode *call_node,
+                                                    StopTraceReason *stop_reason) {
+  py::object callable_info = GetPyObject(call_node->input(0));
+  MS_LOG(INFO) << "CanConstantFoldFunc for: " << py::str(callable_info);
+
+  JustCallAndSetResWithArgs(call_node, args);
+
+  py::object result = call_node->GetVobj()->GetPyObject();
+  if (result.ptr() != nullptr) {
+    const AbstractWrapperPtr &abs_wrapper = fg_builder_->AddLocalVariable(result);
+    call_node->set_abstract_wrapper(abs_wrapper);
+    *stop_reason = StopTraceReason::kNonStopTrace;
+  } else {
+    MS_LOG(INFO) << "Constant fold failed, result is null";
+    *stop_reason = StopTraceReason::kStopTraceInfer_Fail;
+  }
+  return py::object();
+}
+
+namespace {
+// Check if it is a scenario of creating namedtuple.
+bool IsMakeNamedtuple(const CallNode *call_node);
+// Check if it is a scenario of getting element from namedtuple.
+bool IsNamedtupleGetElem(const ValueNode *node, const std::string &name);
+// Create AObject for namedtuple.
+AbstractNamedTuple *MakeNamedtupleAObj(const CallNode *call_node);
+// Convert abstract::AbstractTuple to abstract::AbstractNamedTuple.
+abstract::AbstractNamedTuplePtr ConvertToAbstractNamedTuple(const AbstractBasePtr &abstract,
+                                                            const AbstractNamedTuple *namedtuple_aobj);
+}  // namespace
+
+ValueNode *MindGraphBuilder::HandleCallClass(CallNode *call_node) {
+  if (IsMakeNamedtuple(call_node)) {
+    return HandleMakeNamedtuple(call_node);
+  }
+  ValueNode *node = GraphBuilder::HandleCallClass(call_node);
+  if (node == nullptr) {
     MS_LOG(INFO) << "Failed to handle call class";
-    return false;
+    return nullptr;
   }
-  if (call_node->has_abstract_wrapper()) {
-    return true;
-  }
-  if (call_node->GetVobj() != nullptr && call_node->GetVobj()->GetPyObject().ptr() != nullptr) {
-    auto abs_wrapper = FGBuilder()->AddLocalVariable(call_node->GetVobj()->GetPyObject());
+  if (node->GetVobj() != nullptr && node->GetVobj()->GetPyObject().ptr() != nullptr) {
+    auto abs_wrapper = FGBuilder()->AddLocalVariable(node->GetVobj()->GetPyObject());
     if (abs_wrapper != nullptr) {
-      call_node->set_abstract_wrapper(abs_wrapper);
-      return true;
+      node->set_abstract_wrapper(abs_wrapper);
     }
   }
-  return false;
+  if (!node->has_abstract_wrapper()) {
+    MS_LOG(INFO) << "Failed to handle call class, failed to create abstract for node: " << node->ToString();
+    return nullptr;
+  }
+  return node;
 }
+
+namespace {
+bool IsMakeNamedtuple(const CallNode *call_node) {
+  AObject *callable = call_node->input(0)->GetVobj();
+  if (callable == nullptr || callable->GetType() != AObject::kTypeType) {
+    return false;
+  }
+  auto *abstract_type = static_cast<AbstractType *>(callable);
+  return abstract_type->GetTypeType() == AObject::kTypeNamedTuple;
+}
+}  // namespace
+
+// Do create namedtuple logic. Return node if success, else nullptr.
+ValueNode *MindGraphBuilder::HandleMakeNamedtuple(CallNode *call_node) {
+  MS_LOG(DEBUG) << "Start make namedtuple";
+  AbstractNamedTuple *namedtuple_aobj = MakeNamedtupleAObj(call_node);
+  if (namedtuple_aobj == nullptr) {
+    return nullptr;
+  }
+  AbstractWrapperPtr abs_wrapper = MakeNamedtupleInGraph(call_node, namedtuple_aobj);
+  if (abs_wrapper == nullptr || abs_wrapper->abstract() == nullptr) {
+    return nullptr;
+  }
+  call_node->set_abstract_wrapper(abs_wrapper);
+  call_node->SetVobj(namedtuple_aobj);
+  return call_node;
+}
+
+namespace {
+AbstractNamedTuple *MakeNamedtupleAObj(const CallNode *call_node) {
+  AObject *callable = call_node->input(0)->GetVobj();
+  MS_EXCEPTION_IF_NULL(callable);
+  auto *abstract_type = static_cast<AbstractType *>(callable);
+  // 1.create namedtuple python object
+  const auto &params = call_node->getInputs();
+  if (std::any_of(params.begin() + 1, params.end(), [](auto *node) { return !HasPyObj(node); })) {
+    MS_LOG(INFO) << "Create namedtuple failed, has null argument";
+    return nullptr;
+  }
+  std::vector<py::object> args;
+  std::transform(params.begin() + 1, params.end(), std::back_inserter(args),
+                 [](ValueNode *n) { return n->GetVobj()->GetPyObject(); });
+  py::object namedtuple = abstract_type->BuildInstance(args, call_node->GetOpcode());
+  if (namedtuple.ptr() == nullptr) {
+    MS_LOG(INFO) << "Create namedtuple python object failed";
+    return nullptr;
+  }
+  // 2.create AbstractNamedTuple
+  AObject *aobj = AObject::Convert(namedtuple);
+  if (aobj == nullptr || aobj->GetType() != AObject::kTypeNamedTuple) {
+    MS_LOG(INFO) << "Create AbstractNamedTuple AObject failed";
+    return nullptr;
+  }
+  return static_cast<AbstractNamedTuple *>(aobj);
+}
+}  // namespace
+
+AbstractWrapperPtr MindGraphBuilder::MakeNamedtupleInGraph(const CallNode *call_node,
+                                                           const AbstractNamedTuple *namedtuple_aobj) {
+  // 1.Collect all the tuple elements.
+  std::vector<AbstractWrapperPtr> elems;
+  bool succ = CollectNamedtupleElements(call_node, namedtuple_aobj, &elems);
+  if (!succ) {
+    return nullptr;
+  }
+  // 2.There is no primitive for making namedtuple, so we use MakeTuple to create tuple (not namedtuple) in graph.
+  const AbstractWrapperPtr &abs_wrapper = fg_builder_->AddNode(prim::kPrimMakeTuple, elems);
+  if (abs_wrapper == nullptr || abs_wrapper->abstract() == nullptr) {
+    return nullptr;
+  }
+  // 3.MakeTuple primitive's output is AbstractTuple, we must convert it to AbstractNamedTuple manually.
+  abstract::AbstractNamedTuplePtr new_abs = ConvertToAbstractNamedTuple(abs_wrapper->abstract(), namedtuple_aobj);
+  if (new_abs == nullptr) {
+    return nullptr;
+  }
+  AnfNodePtr node = fg_builder_->ReadLocalVariable(abs_wrapper);
+  MS_EXCEPTION_IF_NULL(node);
+  node->set_abstract(new_abs);
+  AbstractWrapperPtr new_abs_wrapper = std::make_shared<AbstractWrapper>(new_abs);
+  fg_builder_->UpdateNodesMap(new_abs_wrapper, node);
+  return new_abs_wrapper;
+}
+
+bool MindGraphBuilder::CollectNamedtupleElements(const CallNode *call_node, const AbstractNamedTuple *namedtuple_aobj,
+                                                 std::vector<AbstractWrapperPtr> *elems) {
+  // 1.Get the __new__ method of namedtuple
+  PyTypeObject *type_obj = namedtuple_aobj->GetTypeObject();
+  auto type_pyobj = py::reinterpret_borrow<py::object>(reinterpret_cast<PyObject *>(type_obj));
+  py::object new_method = py::getattr(type_pyobj, "__new__");
+  if (new_method.ptr() == nullptr || !PyFunction_Check(new_method.ptr())) {
+    MS_LOG(INFO) << "Failed to get __new__ method from namedtuple " << namedtuple_aobj->type_name();
+    return false;
+  }
+  // 2.Collect ValueNodes of the namedtuple elements
+  std::vector<ValueNode *> element_nodes;
+  ValueNode *cls_node = call_node->getInputs()[0];
+  try {
+    // This method throws an exception when arguments matching fails, so try-catch is required.
+    BindArgumentsHelper<ValueNode *> args_helper =
+      PackInputsForFunc(new_method, call_node->GetOpcode(), call_node->getInputs(), cls_node);
+    // The __new__ method of namedtuple does not have variable-length arguments, so we just ignore va_ and kw_va_.
+    const std::vector<ValueNode *> &args = args_helper.results().args_;
+    // The first argument is cls_node, it is not the data element of namedtuple, so we remove it.
+    (void)std::copy(args.begin() + 1, args.end(), std::back_inserter(element_nodes));
+  } catch (std::exception &e) {
+    MS_LOG(INFO) << "Failed to process __new__ method's arguments. Type name: " << namedtuple_aobj->type_name();
+    return false;
+  }
+  // 3.Convert ValueNode to AbstractWrapper
+  for (ValueNode *node : element_nodes) {
+    if (!node->has_abstract_wrapper()) {
+      // The ValueNode of namedtuple's default argument doesn't have abstract wrapper.
+      const AbstractWrapperPtr &abs_wrapper = fg_builder_->AddLocalVariable(node->GetVobj()->GetPyObject());
+      if (abs_wrapper == nullptr || abs_wrapper->abstract() == nullptr) {
+        return false;
+      }
+      node->set_abstract_wrapper(abs_wrapper);
+    }
+    elems->push_back(node->abstract_wrapper());
+  }
+  return true;
+}
+
+namespace {
+abstract::AbstractNamedTuplePtr ConvertToAbstractNamedTuple(const AbstractBasePtr &abstract,
+                                                            const AbstractNamedTuple *namedtuple_aobj) {
+  MS_EXCEPTION_IF_NULL(abstract);
+  AbstractBasePtrList abstract_keys;
+  for (const std::string &key : namedtuple_aobj->keys()) {
+    ValuePtr converted_key = nullptr;
+    bool succ = parse::ConvertData(py::str(key), &converted_key);
+    if (!succ) {
+      MS_LOG(INFO) << "Failed to convert namedtuple's key to ValuePtr: " << key;
+      return nullptr;
+    }
+    abstract_keys.push_back(converted_key->ToAbstract());
+  }
+
+  auto abstract_tuple = abstract->cast<abstract::AbstractTuplePtr>();
+  MS_EXCEPTION_IF_NULL(abstract_tuple);
+  auto abstract_namedtuple = std::make_shared<abstract::AbstractNamedTuple>(namedtuple_aobj->type_name(), abstract_keys,
+                                                                            abstract_tuple->elements());
+  // The type stored in the user_data will be used to create the namedtuple python object.
+  PyTypeObject *namedtuple_type = namedtuple_aobj->GetTypeObject();
+  auto type = py::reinterpret_borrow<py::object>(reinterpret_cast<PyObject *>(namedtuple_type));
+  abstract_namedtuple->set_user_data(kPijitNamedtupleType, std::make_shared<py::object>(type));
+  return abstract_namedtuple;
+}
+}  // namespace
 
 // Fix dynamic shape tensor get shape issue.
 // Guard and Renormalize strategy should be refactored later.
@@ -4600,6 +5143,9 @@ AbstractWrapperPtr MindGraphBuilder::HandleGetShapeOfDynamicLengthTensor(const A
 }
 
 ValueNode *MindGraphBuilder::HandleGetattr(ValueNode *target_node, const Instr &instr) {
+  if (IsNamedtupleGetElem(target_node, instr.name())) {
+    return HandleNamedtupleGetElem(instr, target_node);
+  }
   auto attr_node = NewValueNode(target_node->get_attr(instr.name()), instr, {target_node});
   MS_EXCEPTION_IF_NULL(attr_node);
   ValueNode *graph_attr_node = nullptr;
@@ -4612,6 +5158,22 @@ ValueNode *MindGraphBuilder::HandleGetattr(ValueNode *target_node, const Instr &
       return ret;
     }
   }
+
+  const auto &attr_names = graph_->Config().attr_as_param_list();
+  const auto &cur_name = instr.name();
+  if (std::any_of(attr_names.begin(), attr_names.end(), [&cur_name](const auto &name) { return cur_name == name; })) {
+    MS_LOG(INFO) << "Try adding attribute " << cur_name << " as graph input";
+    auto abstract_wrapper = fg_builder_->AddAttributeInput(attr_obj);
+    if (abstract_wrapper != nullptr) {
+      graph_attr_node = attr_node;
+      graph_attr_node->set_abstract_wrapper(abstract_wrapper);
+      root()->GetGraph()->PrepareParameter(attr_node);
+      return graph_attr_node;
+    } else {
+      MS_LOG(ERROR) << "Failed to add attribute " << cur_name << " as input failed.";
+    }
+  }
+
   // If the attr_obj can convert to anf node directly, return the origin attr node.
   auto abstract_wrapper = fg_builder_->AddAttrPythonObject(attr_obj);
   graph_attr_node = attr_node;
@@ -4639,17 +5201,48 @@ ValueNode *MindGraphBuilder::HandleGetattr(ValueNode *target_node, const Instr &
   return graph_attr_node;
 }
 
+namespace {
+// Check if it is a scenario of getting element from namedtuple.
+// For example: `Point = namedtuple('Point', ['x', 'y']); p = Point(1, 2)`, only `p.x` or `p.y` is getting element.
+// While `p.index()`, `p.count()`, or any other attributes or methods are not (they should fallback to getattr logic).
+bool IsNamedtupleGetElem(const ValueNode *node, const std::string &name) {
+  if (node != nullptr && node->GetVobj() != nullptr && node->GetVobj()->GetType() == AObject::kTypeNamedTuple) {
+    auto *namedtuple_aobj = static_cast<AbstractNamedTuple *>(node->GetVobj());
+    return namedtuple_aobj->HasKey(name);
+  }
+  return false;
+}
+}  // namespace
+
+ValueNode *MindGraphBuilder::HandleNamedtupleGetElem(const Instr &instr, ValueNode *node) {
+  MS_LOG(DEBUG) << "Do namedtuple getattr '" << instr.name() << "'";
+  // Convert namedtuple's getattr by name to tuple's getitem by index.
+  auto *namedtuple_aobj = static_cast<AbstractNamedTuple *>(node->GetVobj());
+  int idx = namedtuple_aobj->GetIndexOfKey(instr.name());
+  MS_EXCEPTION_IF_CHECK_FAIL(idx >= 0, "Can not find attribute '" + instr.name());
+
+  const AbstractWrapperPtr &abs = FGTupleGetItem(node->abstract_wrapper(), idx);
+
+  if (abs == nullptr || abs->abstract() == nullptr) {
+    MS_LOG(INFO) << "Failed to do namedtuple getitem, idx=" << idx << ", node: " << node->ToString();
+    return nullptr;
+  }
+  ValueNode *ret = NewValueNode(AObject::Convert(abs), instr, {node});
+  ret->set_abstract_wrapper(abs);
+  return ret;
+}
+
 AbstractWrapperPtr MindGraphBuilder::HandleMultiOp(const Instr &instr, const std::vector<ValueNode *> &p,
                                                    bool is_compare) {
   int opcode = instr.op();
   int oparg = instr.arg();
   std::string op_name;
   if (is_compare) {
-    op_name = pijit::GraphUtils::OpCompareArgToGraphName(oparg);
+    op_name = GraphUtils::OpCompareArgToGraphName(oparg);
   } else if (opcode == CONTAINS_OP) {
-    op_name = pijit::GraphUtils::ContainsOpToGraphName(oparg);
+    op_name = GraphUtils::ContainsOpToGraphName(oparg);
   } else {
-    op_name = pijit::GraphUtils::OpCodeToGraphName(opcode);
+    op_name = GraphUtils::OpCodeToGraphName(opcode);
   }
   MS_LOG(DEBUG) << "operation name is " << op_name;
   if (op_name == "") {
@@ -4665,7 +5258,11 @@ AbstractWrapperPtr MindGraphBuilder::HandleBuildOp(const Instr &instr, const std
   AbstractWrapperPtrList inputs_wrapper = HandleInputArgs(p);
   auto primitive = pijit::GraphUtils::GetPrimitive(opcode);
   if (primitive == nullptr) {
+    MS_LOG(INFO) << "Can not find primitive for " << instr.ToString();
     return nullptr;
+  }
+  if (primitive == prim::kPrimStringConcat) {
+    return HandleBuildStringOp(primitive, inputs_wrapper);
   }
   if (primitive == prim::kPrimMakeDict) {
     if (opcode == BUILD_CONST_KEY_MAP) {
@@ -4702,14 +5299,61 @@ AbstractWrapperPtr MindGraphBuilder::HandleBuildOp(const Instr &instr, const std
   return wrapper;
 }
 
+AbstractWrapperPtr MindGraphBuilder::HandleBuildStringOp(const PrimitivePtr &primitive,
+                                                         const AbstractWrapperPtrList &inputs_wrapper) {
+  // The string_concat primitive only supports concatenating two strings.
+  // Thus, if we want to concatenate multiple strings, we need to call this primitive multiple times.
+  MS_LOG(DEBUG) << "Handle BUILD_STRING op, concat " << inputs_wrapper.size() << " strings";
+  if (std::any_of(inputs_wrapper.begin(), inputs_wrapper.end(), [](auto abs) { return abs == nullptr; })) {
+    MS_LOG(INFO) << "Failed to do string concat, found null input arg";
+    return nullptr;
+  }
+  AbstractWrapperPtr result_str = inputs_wrapper[0];
+  for (size_t i = 1; i < inputs_wrapper.size(); ++i) {
+    const AbstractWrapperPtr &concated_str = fg_builder_->AddNode(primitive, {result_str, inputs_wrapper[i]});
+    if (concated_str == nullptr || concated_str->abstract() == nullptr) {
+      MS_LOG(INFO) << "Failed to do string concat. Left string: " << result_str->ToString()
+                   << ". Right string is inputs[" << i << "]: " << inputs_wrapper[i]->ToString();
+      return nullptr;
+    }
+    result_str = concated_str;
+  }
+  return result_str;
+}
+
 bool MindGraphBuilder::DoGetItem(const Instr &instr) {
   auto r = pop();
   auto l = pop();
   auto o = HandleMultiOp(instr, {l, r}, false);
-  auto v = NewValueNode(AObject::Convert(o), instr, {l, r});
-  v->set_abstract_wrapper(o);
-  push(v);
-  return true;
+  if (o != nullptr) {
+    auto v = NewValueNode(AObject::Convert(o), instr, {l, r});
+    v->set_abstract_wrapper(o);
+    push(v);
+    return true;
+  }
+  /*
+   * Currently, there are several known scenarios where MetaFuncGraph-getitem infer may fail:
+   * 1.Cell list getitem: The Cell to be retrieved fails to be parsed (e.g. due to side effects in Cell.construct(),
+   * such as STORE_ATTR).
+   * 2.Index Out-of-Bounds or Key not exist.
+   * In the first case, we can try to fallback to two-stages mode and do getitem from python object.
+   * But in the second case, fallback to two-stages is useless. However, we cannot distinguish which scenario caused
+   * getitem infer failure, so we always fallback to have a try.
+   */
+  MS_LOG(INFO) << "Getitem infer failed, fallback to do getitem from python obj. source: " << l->ToString()
+               << ", key: " << r->ToString();
+  push(l);
+  push(r);
+  if (GraphBuilder::DoGetItem(instr)) {
+    auto v = seek(0);
+    o = fg_builder_->AddLocalVariable(v->GetVobj()->GetPyObject());
+    if (o != nullptr) {
+      v->set_abstract_wrapper(o);
+      return true;
+    }
+  }
+  MS_LOG(INFO) << "Failed to getitem from python obj, do break graph";
+  return false;
 }
 
 bool MindGraphBuilder::DoUnary(const Instr &instr) {
@@ -4808,6 +5452,15 @@ bool MindGraphBuilder::DoContainsOp(const Instr &instr) {
   auto v = NewValueNode(AObject::Convert(o), instr, {l, r});
   v->set_abstract_wrapper(o);
   push(v);
+  return true;
+}
+
+bool MindGraphBuilder::DoLoadConst(const Instr &instr) {
+  const py::object &const_obj = instr.cnst();
+  const AbstractWrapperPtr &abs = fg_builder_->AddLocalVariable(const_obj);
+  auto node = NewValueNode(AObject::Convert(const_obj), instr, {});
+  node->set_abstract_wrapper(abs);
+  push(node);
   return true;
 }
 
