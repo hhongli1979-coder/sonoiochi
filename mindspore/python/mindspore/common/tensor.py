@@ -4768,6 +4768,41 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('ormqr')(self, input2, input3, left, transpose)
 
+    def random_(self, from_, to, *, generator=None):
+        r"""
+        Fill the tensor with numbers sampled from a discrete uniform distribution over an interval :math:`[low, high)`.
+
+        .. warning::
+            This is an experimental API that is subject to change or deletion.
+
+        Args:
+            from_ (int): the lower bound of the generated random number.
+            to (int): the upper bound of the generated random number. By default it's the upper limit of the input data type. Default: ``None``.
+
+        Keyword Args:
+            generator (:class:`mindspore.Generator`, optional): a pseudorandom number generator.
+                Default: ``None``, uses the default pseudorandom number generator.
+
+        Returns:
+            `self`.
+
+        Raises:
+            TypeError: If `from_` or `to` is not integer.
+            ValueError: If `from_` >= `to`.
+
+        Supported Platforms:
+            ``Ascend``
+
+        Examples:
+            >>> import mindspore as ms
+            >>> from mindspore import Tensor, ops
+            >>> a = Tensor([[2, 3, 4], [1, 2, 3]])
+            >>> low = 0
+            >>> high = 5
+            >>> print(a.random_(low, high).shape)
+            (2, 3)
+        """
+        return tensor_operator_registry.get('random_')(self, from_=from_, to=to, generator=generator)
 
     def masked_scatter(self, mask, x):
         r"""
