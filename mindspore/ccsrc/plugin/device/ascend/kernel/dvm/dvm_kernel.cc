@@ -92,19 +92,20 @@ void DvmKernelAscend::Flush() {
         auto offset_addr = storage_info ? storage_info->storage_offset * input->tensor->data().itemsize() : 0;
         auto dev_mem = device_address->GetMutablePtr();
         reloc_entry_.emplace_back(input->op, static_cast<void *>(static_cast<uint8_t *>(dev_mem) + offset_addr));
-        if (stream_id_ != device_address->stream_id()) { // TODO: public and use runtime::DeviceAddressUtils::GetCrossStreamAddressInfo
-          cross_stream_addrs_.emplace_back(device_address->stream_id(), dev_mem);
+        auto stream_id = device_address->stream_id();
+        if (stream_id_ != stream_id) {  // TODO: public and use runtime::DeviceAddressUtils::GetCrossStreamAddressInfo
+          cross_stream_addrs_.emplace_back(stream_id, dev_mem);
         }
       }
       // Malloc for output tensors
       bool has_store = false;
       for (auto &out : outputs_) {
         auto &tensor = out.tensor;
-        auto address = tensor->device_address();
-        if (tensor.use_count() == 1 && address.use_count() <= 2) {
+        auto device_address = std::static_pointer_cast<device::DeviceAddress>(tensor->device_address());
+        if (tensor.use_count() == 1 && device_address.use_count() <= 2 &&
+            device_address->address_common()->pointer_ref_count_.use_count() == 1) {
           continue;
         }
-        auto device_address = std::static_pointer_cast<device::DeviceAddress>(address);
         if (device_address->GetPtr() == nullptr) {
           device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative",
                                                          device::tracker::MemType::kPyNativeOutput,

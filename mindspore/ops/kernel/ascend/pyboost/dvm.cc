@@ -314,11 +314,7 @@ tensor::BaseTensorPtr SumExtAscendDvm::Call(const BaseTensorPtr &input_tensor, c
   ProfileMemoryInfo();
   PyBoostUtils::PrepareOpInputs(device_context_, stream_id_, input_tensor);
   auto k = GetKernel(device_context_, stream_id_);
-  auto input_obj = k->Input(input_tensor);
-  auto input_type = k->kernel_.GetDType(input_obj);
-  if (input_type != dvm::DType::kFloat32) {
-    input_obj = k->kernel_.Cast(input_obj, dvm::DType::kFloat32);
-  }
+  auto input_obj = k->kernel_.Cast(k->Input(input_tensor), dvm::DType::kFloat32);
   ShapeVector dim_value;
   if (dim.has_value()) {
     auto dim_data = dim.value()->value();
@@ -330,7 +326,7 @@ tensor::BaseTensorPtr SumExtAscendDvm::Call(const BaseTensorPtr &input_tensor, c
   reduce_dim_ = std::make_shared<dvm::ShapeRef>(dim_value);
   auto reduce_obj = k->kernel_.Reduce(dvm::ReduceOpType::kSum, input_obj, reduce_dim_.get(), keepdim->value());
   auto output_type = input_tensor->data_type();
-  auto dst_dtype = input_type;
+  auto dst_dtype = k->TransType(output_type);
   if (dst_type != kMetaTypeNone) {
     dst_dtype = k->TransType(dst_type);
     output_type = dst_type;
