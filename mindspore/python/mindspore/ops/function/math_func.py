@@ -256,13 +256,6 @@ remainder_tensor_tensor_ = RemainderTensorTensor()
 remainder_tensor_scalar_ = RemainderTensorScalar()
 remainder_scalar_tensor_ = RemainderScalarTensor()
 
-def mul_ext(input, other):
-    print("test mul_ext hhhhh")
-    if isinstance(other, (bool, int, float)):
-        return muls(input, other)
-    else:
-        return mul(input, other)
-
 def addn(x):
     """
     Computes addition of all input tensors element-wise.

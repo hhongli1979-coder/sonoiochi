@@ -27,15 +27,6 @@
 
 namespace mindspore::ops {
 
-static inline bool IsIntegralType(TypeId t) {
-  return t == kNumberTypeInt8 || t == kNumberTypeInt16 || t == kNumberTypeInt32 || t == kNumberTypeInt64 ||
-         t == kNumberTypeUInt8 || t == kNumberTypeUInt16 || t == kNumberTypeUInt32 || t == kNumberTypeUInt64;
-}
-
-static inline bool IsFloatType(TypeId t) {
-  return t == kNumberTypeFloat16 || t == kNumberTypeFloat32 || t == kNumberTypeFloat64 || t == kNumberTypeBFloat16;
-}
-
 BaseShapePtr MulsFuncImpl::InferShape(const PrimitivePtr &primitive,
                                                const std::vector<AbstractBasePtr> &input_args) const {
   MS_LOG(WARNING) << "BaseShapePtr MulsFuncImpl::InferShape" << "\n";
@@ -49,16 +40,13 @@ TypePtr MulsFuncImpl::InferType(const PrimitivePtr &primitive,
   MS_LOG(WARNING) << "TypePtr MulsFuncImpl::InferType" << "\n";
 
   auto input_type_x = input_args[kInputIndex0]->GetType();
+  MS_EXCEPTION_IF_NULL(input_type_x);
   auto input_type_alpha = input_args[kInputIndex1]->GetType();
+  MS_EXCEPTION_IF_NULL(input_type_alpha);
   MS_LOG(WARNING) << "input_type_x: " << input_type_x << "\n";
   MS_LOG(WARNING) << "input_type_alpha: " << input_type_alpha << "\n";
-
-  std::map<std::string, TypePtr> types;
-
-  (void)types.emplace("x", input_args[kInputIndex0]->GetType());
-  (void)types.emplace("y", input_args[kInputIndex1]->GetType());
-
-  return CheckAndConvertUtils::CheckMathBinaryOpTensorType(types, common_valid_types_with_complex_and_bool, primitive->name());
+  auto out_type = PromoteType(input_type_x, input_type_alpha, primitive->name());
+  return std::make_shared<TensorType>(out_type);
 }
 
 TypePtrList MulsFuncImpl::InferType(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
@@ -69,25 +57,13 @@ TypePtrList MulsFuncImpl::InferType(const PrimitivePtr &primitive, const ValuePt
   const auto &other_scalar = input_values[kIndex1]->cast<ScalarPtr>();
   MS_EXCEPTION_IF_NULL(other_scalar);
   const auto &input_type = input_tensor->Dtype();
-  const auto &input_type_id = input_tensor->Dtype()->type_id();
   const auto &other_type = other_scalar->type();
-  const auto &other_type_id = other_scalar->type()->type_id();
 
   MS_LOG(WARNING) << "input_type: " << input_type << "\n";
-  MS_LOG(WARNING) << "input_type_id: " << input_type_id << "\n";
   MS_LOG(WARNING) << "other_type: " << other_type << "\n";
-  MS_LOG(WARNING) << "other_type_id: " << other_type_id << "\n";
 
-  bool isFloatScalar = IsFloatType(other_type_id);
-  bool isIntTensor = IsIntegralType(input_type_id);
-
-  if (isFloatScalar && isIntTensor) {
-    return {other_type};
-  } else if (input_type_id == kNumberTypeBool) {
-    return {other_type};
-  } else {
-    return {input_type};
-  }
+  auto out_type = PromoteType(input_type_x, input_type_alpha, primitive->name());
+  return {out_type};
 }
 
 ShapeArray MulsFuncImpl::InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {

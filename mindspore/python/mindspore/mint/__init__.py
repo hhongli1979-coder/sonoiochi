@@ -84,8 +84,8 @@ from mindspore.ops.functional import log
 # 20
 
 # 21
-# from mindspore.ops.functional import mul
-from mindspore.ops.function.math_func import mul_ext as mul
+# # from mindspore.ops.functional import mul
+# from mindspore.ops.function.math_func import mul_ext as mul
 # 22
 
 # 23
@@ -1214,6 +1214,18 @@ def scatter(input, dim, index, src):
         [0. 0. 0. 0. 0.]]
     """
     return ops.function.array_func.scatter(input, dim, index, src)
+
+
+def mul(input, other):
+    """
+    Mul.
+    """
+    if isinstance(other, (bool, int, float)):
+        print("test muls hhhhh")
+        return ops.function.math_func.muls(input, other)
+    else:
+        print("test mul hhhhh")
+        return ops.function.math_func.mul(input, other)
 
 
 def allclose(input, other, rtol=1e-05, atol=1e-08, equal_nan=False):
