@@ -343,43 +343,6 @@ inline aclTensor *ConvertType(std::pair<mindspore::kernel::KernelTensor *, bool>
   return acl_tensor;
 }
 
-inline std::tuple<std::vector<int64_t>, std::vector<int64_t>, int64_t, std::vector<int64_t>> GetViewShapeAndStride(
-  const tensor::BaseTensorPtr &tensor, const device::DeviceAddressPtr &device_address) {
-  MS_EXCEPTION_IF_NULL(tensor);
-  MS_EXCEPTION_IF_NULL(device_address);
-
-  const auto &storage_info = tensor->storage_info();
-  // Get dev shape
-  auto get_dev_shape = [device_address, tensor](const std::string &tensor_format, const auto &tensor_shape) {
-    if (transform::AclHelper::CheckDefaultSupportFormat(tensor_format)) {
-      return tensor_shape;
-    }
-    int64_t groups = 1;
-    auto node_idx = device_address->GetNodeIndex();
-    if (node_idx.first != nullptr) {
-      groups = common::AnfAlgo::GetAttrGroups(node_idx.first, node_idx.second);
-    }
-    return trans::TransShapeToDevice(tensor_shape, tensor_format, tensor->data_type(), groups);
-  };
-
-  const auto &tensor_shape = tensor->shape();
-  const auto &tensor_format = device_address->format();
-  if (storage_info == nullptr) {
-    const auto &dev_shape = get_dev_shape(tensor_format, tensor_shape);
-
-    // Get contiguous strides
-    std::vector<int64_t> strides(tensor_shape.size(), 1);
-    for (int i = static_cast<int>(strides.size()) - 2; i >= 0; i--) {
-      strides[i] = tensor_shape[i + 1] * strides[i + 1];
-    }
-
-    return std::make_tuple(tensor_shape, strides, 0, dev_shape);
-  } else {
-    const auto &dev_shape = get_dev_shape(tensor_format, storage_info->ori_shape);
-    return std::make_tuple(tensor_shape, storage_info->strides, storage_info->storage_offset, dev_shape);
-  }
-}
-
 inline aclTensor *ConvertType(const tensor::BaseTensorPtr &tensor) {
   MS_EXCEPTION_IF_NULL(tensor);
   static const auto aclCreateTensor = GET_OP_API_FUNC(aclCreateTensor);
@@ -390,17 +353,22 @@ inline aclTensor *ConvertType(const tensor::BaseTensorPtr &tensor) {
   const auto shape_size = shape.size();
   aclFormat format = ACL_FORMAT_ND;
   switch (shape_size) {
-    case kSizeThree:
+    case kDim3:
       format = ACL_FORMAT_NCL;
       break;
-    case kSizeFour:
+    case kDim4:
       format = ACL_FORMAT_NCHW;
       break;
-    case kSizeFive:
+    case kDim5:
       format = ACL_FORMAT_NCDHW;
       break;
     default:
       format = ACL_FORMAT_ND;
+  }
+  auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
+  if (device_address->GetMutablePtr() == nullptr) {
+    MS_LOG(EXCEPTION) << "The device memory is null, please allocate the device memory for tensor "
+                      << tensor->ToString();
   }
   auto acl_data_type = AclConverter::ConvertType(tensor->data_type());
   auto [view_shape, strides, offset, ori_dev_shape] = GetViewShapeAndStride(tensor, tensor->device_address());
