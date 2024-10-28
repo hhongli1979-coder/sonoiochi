@@ -2583,7 +2583,7 @@ void ClearResPart1() {
     MS_LOG(INFO) << "End clear kernel runtime.";
   }
 
-  MS_LOG(INFO) << "Start Finalize StreamSynchronizer...";
+  MS_LOG(INFO) << "Finalize StreamSynchronizer...";
   device::StreamSynchronizer::GetInstance()->Finalize();
   MS_LOG(INFO) << "End Finalize StreamSynchronizer...";
 
