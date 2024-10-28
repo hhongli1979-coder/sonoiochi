@@ -1594,6 +1594,20 @@ static CNodePtr InsertAllGatherAfterCast(const std::pair<AnfNodePtr, int> &node_
   }
 }
 
+static CNodePtr InsertAllGatherAfterLoad(const std::pair<AnfNodePtr, int> &node_pair) {
+  auto cnode = node_pair.first->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto graph = cnode->func_graph();
+  MS_EXCEPTION_IF_NULL(graph);
+  auto manager = graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  CNodePtr res = cnode;
+  if (IsSomePrimitive(res, LOAD)) {
+    return res;
+  }
+  return nullptr;
+}
+
 void AddAllGatherAttrs(const CNodePtr &allgather, const CNodePtr &cnode, const AnfNodePtr &node,
                        const std::string &op_name, bool add_accu, bool is_with_mirror, bool grad_accumulation_shard) {
   // add fusion flag
@@ -1634,6 +1648,7 @@ static void InsertAllGatherOp(const FuncGraphPtr &root, const std::string &group
     op = CreateAllGatherOp(group);
   }
   CNodePtr cast_node = InsertAllGatherAfterCast(res);
+  CNodePtr load_node = InsertAllGatherAfterLoad(res);
   auto param_ptr = node->cast<ParameterPtr>();
   MS_EXCEPTION_IF_NULL(param_ptr);
   bool is_with_mirror = false;
@@ -1649,6 +1664,9 @@ static void InsertAllGatherOp(const FuncGraphPtr &root, const std::string &group
   if (!is_shared_param && cast_node) {
     allgather = ReplaceNode(op, cast_node, graph, PARALLEL_OPTIMIZER_ALLGATHER_NOT_COMPUTE, param_name, root);
     MS_LOG(INFO) << "Parallel optimizer is applied before Cast for " << param_name;
+  } else if ((!is_shared_param && load_node)) {
+    allgather = ReplaceNode(op, load_node, graph, PARALLEL_OPTIMIZER_ALLGATHER_NOT_COMPUTE, param_name, root);
+    MS_LOG(INFO) << "Parallel optimizer is applied after Load for " << param_name;
   } else {
     auto pre_node = node;
     AnfNodePtr pre_node_ = node;
