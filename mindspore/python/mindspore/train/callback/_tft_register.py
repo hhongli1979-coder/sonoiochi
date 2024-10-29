@@ -21,6 +21,7 @@ from mindspore import _checkparam as Validator
 from mindspore.train.callback._callback import Callback
 from mindspore import context
 from mindspore.common.parameter import Parameter
+from mindspore.common.tensor import Tensor
 from mindspore.communication import get_rank, get_group_size
 from mindspore import log as logger
 from mindspore.train.serialization import _get_cur_rank_dp
@@ -29,6 +30,7 @@ from mindspore._c_expression import clean_tdt_channel
 from mindspore._c_expression import send_recv
 from mindspore._c_expression import CollectiveManager
 from mindspore._c_expression import _get_uce_process_strategy, _get_uce_mem_info
+from mindspore._c_expression import Tensor as Tensor_
 
 def _get_ckpt_dir(step, ckpt_save_path, is_tmp_file):
     """ Common func to generate ckpt dir name."""
@@ -48,6 +50,9 @@ def _save_checkpoint_on_failure(step, save_info, args, cb_ctx):
     if cur_step_num > step:
         cur_epoch_num = (step - 1) // batch_num + 1
     step_num_in_epoch = int((step - 1) % batch_num + 1)
+
+    if not cb_ctx._is_params_consistent(cb_params.train_network):    # pylint: disable=W0212
+        raise RuntimeError("Can't save parameters, because they are left in inconsistent state!")
 
     append_dict = {}
     append_dict["epoch_num"] = cur_epoch_num
@@ -263,6 +268,13 @@ class TFTRegister(Callback):
         self.device_id = context.get_context("device_id")
         self._init_tft()
         self.ckpt_save_path = ckpt_save_path
+
+    def _is_params_consistent(self, train_network):
+        for key, param in train_network.parameters_and_names():
+            if key == "optimizer.g_one":
+                g_one = Tensor(Tensor_.move_to(param, "CPU", False))
+                return int(g_one) == 1
+        return False
 
     def _set_tft_optimizer_replica(self, run_context):
         """ set Mindio TFT optimizer replica info, used internal. """

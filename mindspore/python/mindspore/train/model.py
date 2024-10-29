@@ -119,6 +119,21 @@ def _save_final_ckpt(func):
             func(self, *args, **kwargs)
     return wrapper
 
+def _do_uce_check_and_report(tft, e):
+    e_str = str(e)
+    logger.warning("uce wrapper caught RuntimeError e_str:{}".format(e_str))
+    if "UCEError" in e_str:
+        logger.warning("uce wrapper report UCEError")
+        tft.tft_report_error(tft.ReportState.RS_UCE.value)
+    elif "ForceStopError" in e_str:
+        logger.warning("uce wrapper caught RuntimeError ForceStopError")
+        force_stop_err = tft.ReportState.RS_NORMAL.value
+        tft.tft_report_error(force_stop_err)
+    else:
+        logger.warning("uce wrapper caught RuntimeError rankid: {} OTHER ERROR")
+        tft.tft_report_error(tft.ReportState.RS_UNKNOWN.value)
+        raise e
+
 def _handle_tft(func):
     """
     Decorator function, which starts uce handle process when an exception occurs during training.
@@ -140,29 +155,22 @@ def _handle_tft(func):
                 try:
                     return func(self, *args, **kwargs)
                 except RuntimeError as e:
-                    logger.info("uce wrapper caught RuntimeError")
+                    logger.warning("uce wrapper caught RuntimeError.")
                     if not uce_env:
-                        logger.info("uce wrapper caught RuntimeError uce not enable")
+                        logger.warning("uce wrapper caught RuntimeError uce not enable.")
                         tft.tft_report_error(tft.ReportState.RS_UNKNOWN.value)
                         raise e
-                    e_str = str(e)
-                    logger.info("uce wrapper caught RuntimeError e_str:{}".format(e_str))
-                    if "UCEError" in e_str:
-                        logger.info("uce wrapper report UCEError")
-                        tft.tft_report_error(tft.ReportState.RS_UCE.value)
-                    elif "ForceStopError" in e_str:
-                        logger.info("uce wrapper caught RuntimeError ForceStopError")
-                        force_stop_err = tft.ReportState.RS_NORMAL.value
-                        tft.tft_report_error(force_stop_err)
-                    else:
-                        logger.info("uce wrapper caught RuntimeError rankid: {} OTHER ERROR")
+                    if not obj._is_params_consistent(self._train_network):  # pylint: disable=W0212
+                        logger.warning("Can't recovery parameters, because they are left in inconsistent state.")
                         tft.tft_report_error(tft.ReportState.RS_UNKNOWN.value)
                         raise e
+                    # uce is set and parameters are consistent, so we do uce check and report
+                    _do_uce_check_and_report(tft, e)
                     ret = tft.tft_wait_next_action()
                     if ret == tft.Action.EXIT.value:
                         raise e
                     repair_step = tft.tft_get_repair_step()
-                    logger.info("uce wrapper caught repair finish REPAIR STEP: {} batch_num: \
+                    logger.warning("uce wrapper caught repair finish REPAIR STEP: {} batch_num: \
 {}".format(repair_step, self.batch_num))
                     initial_epoch = int(repair_step/self.batch_num)
                     initial_step = repair_step % self.batch_num
@@ -186,11 +194,11 @@ def _handle_tft(func):
 
                     kwargs["initial_step"] = cb_initial_step
 
-                    logger.info("uce wrapper repair complete  \
+                    logger.warning("uce wrapper repair complete  \
 initial_epoch: {}, cb_initial_step: {} ".format(initial_epoch, cb_initial_step))
                     continue
                 except BaseException as e:
-                    logger.info("uce wrapper caught BaseException error")
+                    logger.warning("uce wrapper caught BaseException error")
                     tft.tft_report_error(tft.ReportState.RS_UNKNOWN.value)
                     raise e
         else:
