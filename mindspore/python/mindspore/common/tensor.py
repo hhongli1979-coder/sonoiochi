@@ -484,6 +484,8 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
     def __getitem__(self, index):
         if os.environ.get("TENSOR_INDEX_REFACTOR") == '1':
             out = tensor_operator_registry.get('__getitem_refactor__')(self, index)
+        elif os.environ.get("TENSOR_INDEX_REFACTOR") == '2':
+            out = Tensor_.__getitem_refactor_cpp__(self, index)
         else:
             out = tensor_operator_registry.get('__getitem__')(self, index)
             if out is not self:
@@ -494,6 +496,8 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
     def __setitem__(self, index, value):
         if os.environ.get("TENSOR_INDEX_REFACTOR") == '1':
             _ = tensor_operator_registry.get('__setitem_refactor__')(self, index, value)
+        elif os.environ.get("TENSOR_INDEX_REFACTOR") == '2':
+            _ = Tensor_.__setitem_refactor_cpp__(self, index, value)
         else:
             out = tensor_operator_registry.get('__setitem__')(self, index, value)
             if isinstance(out, tuple):

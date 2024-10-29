@@ -28,6 +28,7 @@
 #include "utils/log_adapter.h"
 #include "pipeline/pynative/pynative_execute.h"
 #include "mindspore/ops/op_def/array_ops.h"
+#include "pybind_api/ir/tensor_func_reg.h"
 
 namespace mindspore::tensor {
 using tensor::TensorPy;
@@ -2297,4 +2298,406 @@ py::object TensorIndex::SetItemIndexByIndexType(const TensorIndex &index, const 
   return output;
 }
 
+TensorPtr empty_tensor(size_t dim_num = 1) {
+  ShapeVector shape;
+  for (size_t i = 0; i < dim_num; i++) {
+    shape.emplace_back(0);
+  }
+  return std::make_shared<Tensor>(Tensor(TypeId::kNumberTypeUInt64, shape));
+}
+
+TensorPtrList record_tensor_index(TensorPtr index, TensorPtrList &remain_indexes, uint64_t dim) {
+  if (remain_indexes.size() > dim) {
+    remain_indexes[dim] = index;
+    return remain_indexes;
+  }
+  while (dim > remain_indexes.size()) {
+    // use empty_tensor with dim_num 9 to indicate unused dim
+    remain_indexes.emplace_back(empty_tensor(9));
+  }
+  remain_indexes.emplace_back(index);
+  return remain_indexes;
+}
+
+int count_indexed_dims(py::tuple indexes) {
+  int dim = 0;
+  for (auto index : indexes) {
+    if (py::isinstance<Tensor>(index)) {
+      TensorIndex idx = TensorIndex(index.cast<TensorPtr>());
+      if (idx.tensor()->data_type() == TypeId::kNumberTypeBool) {
+        dim += idx.tensor()->DataDim();
+      } else {
+        dim += 1;
+      }
+    } else if (py::isinstance<py::none>(index) || py::isinstance<py::ellipsis>(index) ||
+               py::isinstance<py::bool_>(index)) {
+      dim += 1;
+    }
+  }
+  return dim;
+}
+
+TensorPtr select_ext_op(TensorPtr self, int dim, int index) { return empty_tensor(); }
+
+TensorPtr slice_ext_op(TensorPtr self, int dim, int start, int end, int step) { return empty_tensor(); }
+
+BaseTensorPtr GetTensorPtr(const py::object &py_object) {
+  if (IsStubTensor(py_object)) {
+    auto py_stub = py::getattr(py_object, stub::PY_ATTR_STUB);
+    auto stub = py_stub.cast<stub::StubNodePtr>();
+    if (stub == nullptr) {
+      auto tensor_ptr = py::getattr(py_object, stub::PY_ATTR_TENSOR).cast<BaseTensorPtr>();
+      MS_EXCEPTION_IF_NULL(tensor_ptr);
+      return tensor_ptr;
+    }
+    auto tensor_ptr = stub->WaitValue()->cast<BaseTensorPtr>();
+    MS_EXCEPTION_IF_NULL(tensor_ptr);
+    return tensor_ptr;
+  } else if (py::isinstance<Tensor>(py_object)) {
+    auto tensor_ptr = py_object.cast<BaseTensorPtr>();
+    MS_EXCEPTION_IF_NULL(tensor_ptr);
+    return tensor_ptr;
+  } else {
+    MS_EXCEPTION(TypeError) << "Input data must be Tensor, but got " << py_object.get_type();
+  }
+}
+
+py::object do_select(const py::object &self, int dim, int index, int real_dim) {
+  BaseTensorPtr tensor_ptr = GetTensorPtr(self);
+  ShapeVector shape = tensor_ptr->shape();
+  auto dim_size = shape[dim];
+  if (index >= dim_size || index < -dim_size) {
+    MS_EXCEPTION(IndexError) << "Index: " << index << "is out of bounds for dimension " << real_dim << "with size "
+                             << dim_size;
+  }
+  if (index < 0) {
+    index = index + dim_size;
+  }
+  py::tuple py_tuple = py::make_tuple(self, py::cast(dim), py::cast(index));
+  py::args py_args = py::cast<py::args>(py_tuple);
+  return TensorMethodSelectExt(py_args, {});
+}
+
+int64_t get_index(py::object index, int64_t default_value) {
+  if (index == py::none()) {
+    return default_value;
+  }
+  if (py::isinstance<Tensor>(index)) {
+    auto out = TensorIndex(index);
+    return out.integer();
+  }
+  return index.cast<int64_t>();
+}
+
+py::object do_slice(const py::object &self, int dim, py::slice index, int real_dim) {
+  BaseTensorPtr tensor_ptr = GetTensorPtr(self);
+  auto step = get_index(index.attr("step"), 1);
+  if (step <= 0) {
+    MS_EXCEPTION(ValueError) << "slice step must be positive";
+  }
+  auto start = get_index(index.attr("start"), 0);
+  auto end = get_index(index.attr("stop"), tensor_ptr->shape()[dim]);
+  if (start == 0 && end == tensor_ptr->shape()[dim] && step == 1) {
+    return self;
+  }
+  py::tuple py_tuple = py::make_tuple(self, py::int_(dim), py::int_(start), py::int_(end), py::int_(step));
+  py::args py_args = py::cast<py::args>(py_tuple);
+  return TensorMethodSliceExt(py_args, {});
+}
+
+py::object expand_dim(const py::object &py_data, int64_t axis) {
+  py::module np = py::module::import("numpy");
+  auto out1 = IsStubTensor(py_data) ? ConvertStubTensor(py_data) : py::cast<TensorPtr>(py_data);
+  auto out2 = TensorPy::AsNumpy(*out1);
+  auto np1 = np.attr("expand_dims")(out2, axis);
+
+  auto ms1 = TensorPy::MakeTensor(np1);
+  auto out3 = py::cast(ms1);
+  return out3;
+}
+
+bool is_contained_type(TypeId type_id) {
+  std::vector<TypeId> types = {kNumberTypeBool,   kNumberTypeInt8,   kNumberTypeInt16,
+                               kNumberTypeInt32,  kNumberTypeInt64,  kNumberTypeUInt8,
+                               kNumberTypeUInt16, kNumberTypeUInt32, kNumberTypeUInt64};
+  for (size_t i = 0; i < types.size(); i++) {
+    if (type_id == types[i]) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool is_int_type(TypeId type_id) {
+  std::vector<TypeId> types = {kNumberTypeInt8,  kNumberTypeInt16,  kNumberTypeInt32,  kNumberTypeInt64,
+                               kNumberTypeUInt8, kNumberTypeUInt16, kNumberTypeUInt32, kNumberTypeUInt64};
+  for (size_t i = 0; i < types.size(); i++) {
+    if (type_id == types[i]) {
+      return true;
+    }
+  }
+  return false;
+}
+
+py::object process_dim_in_multi_dim_index(const py::object &prev_result, const py::object &orig_tensor,
+                                          const py::object &index, int *dim, int indexed_dims, int real_dim,
+                                          TensorPtrList &remain_indexes) {
+  if (py::isinstance<py::bool_>(index)) {
+    py::tuple py_tuple = py::make_tuple(prev_result, py::int_(*dim));
+    py::args py_args = py::cast<py::args>(py_tuple);
+    auto result = TensorMethodExpandDims(py_args, {});
+    TensorPtr index_for_bool;
+    if (py::cast<bool>(index) == true) {
+      std::vector<int64_t> input = {0};
+      TypePtr type_ptr = TypeIdToType(kNumberTypeInt64);
+      index_for_bool = std::make_shared<Tensor>(Tensor(input, type_ptr));
+    } else {
+      std::vector<int64_t> input = {};
+      TypePtr type_ptr = TypeIdToType(kNumberTypeInt64);
+      index_for_bool = std::make_shared<Tensor>(Tensor(input, type_ptr));
+    }
+    record_tensor_index(index_for_bool, remain_indexes, *dim);
+    *dim = *dim + 1;
+    return result;
+  }
+  if (py::isinstance<py::int_>(index)) {
+    auto int_index = py::cast<int>(index);
+    return do_select(prev_result, *dim, int_index, real_dim);
+  }
+  if (py::isinstance<py::slice>(index)) {
+    auto slice_index = py::cast<py::slice>(index);
+    auto out = do_slice(prev_result, *dim, slice_index, real_dim);
+    *dim = *dim + 1;
+    return out;
+  }
+  if (py::isinstance<py::ellipsis>(index)) {
+    TensorIndex idx = TensorIndex(orig_tensor);
+    dim[0] += (idx.tensor()->DataDim() - indexed_dims);
+    return prev_result;
+  }
+  if (index == py::none()) {
+    py::tuple py_tuple = py::make_tuple(prev_result, py::int_(*dim));
+    py::args py_args = py::cast<py::args>(py_tuple);
+    auto result = TensorMethodExpandDims(py_args, {});
+    dim[0] += 1;
+    return result;
+  }
+  if (py::isinstance<Tensor>(index)) {
+    auto result = prev_result;
+    auto idx = TensorIndex(index);
+    auto type_id = idx.tensor()->data_type();
+    auto ndim = idx.tensor()->DataDim();
+    if (ndim == 0 && is_contained_type(type_id)) {
+      if (is_int_type(type_id)) {
+        return do_select(prev_result, *dim, idx.integer(), real_dim);
+      }
+      py::tuple py_tuple = py::make_tuple(prev_result, py::int_(*dim));
+      py::args py_args = py::cast<py::args>(py_tuple);
+      auto result = TensorMethodExpandDims(py_args, {});
+      TensorPtr index_for_bool;
+      if (py::cast<bool>(index) == true) {
+        std::vector<int64_t> input = {0};
+        TypePtr type_ptr = TypeIdToType(kNumberTypeInt64);
+        index_for_bool = std::make_shared<Tensor>(Tensor(input, type_ptr));
+      } else {
+        index_for_bool = empty_tensor();
+      }
+      record_tensor_index(index_for_bool, remain_indexes, *dim);
+      dim[0] += 1;
+      return result;
+    }
+    TensorPtr tensor_ptr = index.cast<TensorPtr>();
+    record_tensor_index(tensor_ptr, remain_indexes, *dim);
+    *dim = *dim + 1;
+    return result;
+  }
+  MS_EXCEPTION(TypeError) << "Invalid tensor index type" << index;
+}
+
+py::object process_multi_dim_index(const py::object &self, py::tuple indexes, TensorPtrList &remain_indexes,
+                                   int indexed_dims) {
+  auto self_view = self;
+  int dim = 0;
+  for (size_t i = 0; i < indexes.size(); i++) {
+    py::object py_index = indexes[i];
+    if (py::isinstance<py::list>(indexes[i]) || py::isinstance<py::tuple>(indexes[i])) {
+      TensorPtr tensor_ptr = indexes[i].cast<TensorPtr>();
+      py_index = py::cast(tensor_ptr);
+    }
+    self_view = process_dim_in_multi_dim_index(self_view, self, py_index, &dim, indexed_dims, i, remain_indexes);
+  }
+  return self_view;
+}
+
+py::tuple wrap_index_to_tuple(const py::object &py_index) {
+  if (py::isinstance<py::tuple>(py_index)) {
+    return py_index;
+  }
+  if (py::isinstance<py::list>(py_index)) {
+    py::list py_list = py_index.cast<py::list>();
+    bool is_contained_type = true;
+    for (size_t i = 0; i < py_list.size(); i++) {
+      if (!(py::isinstance<Tensor>(py_list[i]) || py::isinstance<py::list>(py_list[i]) ||
+            py::isinstance<py::tuple>(py_list[i]) || py::isinstance<py::slice>(py_list[i]) ||
+            py::isinstance<py::none>(py_list[i]) || py::isinstance<py::ellipsis>(py_list[i]))) {
+        is_contained_type = false;
+        break;
+      }
+    }
+    if (py_list.size() < 32 && is_contained_type) {
+      py::tuple out(py_list);
+      return out;
+    }
+  }
+  return py::make_tuple(py_index);
+}
+
+std::pair<ValuePtr, ShapeVector> TensorIndex::GetTensorValueShape(const py::object &py_data) {
+  if (IsStubTensor(py_data)) {
+    auto value = GetStubTensorValue(py_data);
+    MS_EXCEPTION_IF_NULL(value);
+    auto abs = value->ToAbstract();
+    MS_EXCEPTION_IF_NULL(abs);
+    ShapeVector data_shape = dyn_cast<abstract::Shape>(abs->BuildShape())->shape();
+    return std::pair<ValuePtr, ShapeVector>(value, data_shape);
+  }
+  if (py::isinstance<Tensor>(py_data)) {
+    auto tensor = py_data.cast<TensorPtr>();
+    MS_EXCEPTION_IF_NULL(tensor);
+    return std::pair<ValuePtr, ShapeVector>(tensor, tensor->shape());
+  }
+  MS_EXCEPTION(TypeError) << "For tensor getitem, the type of input should be tensor, but got " << py_data;
+}
+
+py::object index_op(const py::object &py_data, const py::object &py_index) {
+  py::object out;
+  return out;
+}
+
+py::object TensorIndex::GetItemRefactor(const py::object &py_data, const py::object &py_index) {
+  if (py::isinstance<py::bool_>(py_index)) {
+    // data_value: kPrimExpandDims
+    // bool_index: Tensor([1], int64) / Tensor([], int64)
+    // kPrimIndex
+    py::tuple py_tuple = py::make_tuple(prev_result, py::int_(0));
+    py::args py_args = py::cast<py::args>(py_tuple);
+    auto self_viewed = TensorMethodExpandDims(py_args, {});
+    TensorPtr index_for_bool;
+    if (py::cast<bool>(index) == true) {
+      std::vector<int64_t> input = {0};
+      TypePtr type_ptr = TypeIdToType(kNumberTypeInt64);
+      index_for_bool = std::make_shared<Tensor>(Tensor(input, type_ptr));
+    } else {
+      std::vector<int64_t> input = {};
+      TypePtr type_ptr = TypeIdToType(kNumberTypeInt64);
+      index_for_bool = std::make_shared<Tensor>(Tensor(input, type_ptr));
+    }
+    std::vector<TensorPtr> tensor_ptr_list = {index_for_bool};
+    py::object py_list = py::cast(tensor_ptr_list);
+    py::tuple py_tuple2 = py::make_tuple(self_viewed, py_list);
+    py::args py_args2 = py::cast<py::args>(py_tuple2);
+    auto out = TensorMethodIndex(py_args2, {});
+    return out;
+  }
+  if (py::isinstance<py::int_>(py_index)) {
+    auto int_index = py::cast<int>(py_index);
+    return do_select(py_data, 0, int_index, 0);
+  }
+  if (py::isinstance<py::slice>(py_index)) {
+    auto slice_index = py::cast<py::slice>(py_index);
+    return do_slice(py_data, 0, slice_index, 0);
+  }
+  if (py_index == py::none()) {
+    py::tuple py_tuple = py::make_tuple(py_data, py::int_(0));
+    py::args py_args = py::cast<py::args>(py_tuple);
+    return TensorMethodExpandDims(py_args, {});
+  }
+  if (py::isinstance<py::ellipsis>(py_index)) {
+    return py_data;
+  }
+  // wrap index into tuple
+  auto indexes = wrap_index_to_tuple(py_index);
+  auto indexed_dims = count_indexed_dims(indexes);
+  TensorIndex tensor_index = TensorIndex(py_data);
+  auto ndim = tensor_index.tensor()->DataDim();
+  if (ndim < indexed_dims) {
+    MS_EXCEPTION(TypeError) << "too many indices for tensor with dimension size " << ndim;
+  }
+  TensorPtrList remain_indexes;
+  auto self_viewed = process_multi_dim_index(py_data, indexes, remain_indexes, indexed_dims);
+  if (remain_indexes.empty()) {
+    return self_viewed;
+  }
+  auto remain_indexes_obj = py::cast(remain_indexes);
+  return index_op(self_viewed, remain_indexes_obj);
+}
+
+void copy_ext_op(const py::object &py_data, const py::object &py_value) {
+  // todo
+}
+
+void inplace_index_put_op(const py::object &py_data, TensorPtrList remain_indexes, const py::object &py_value) {
+  // todo
+}
+
+py::object TensorIndex::SetItemRefactor(const py::object &py_data, const py::object &py_index,
+                                        const py::object &py_value) {
+  py::object tensor_value = py_value;
+  if (!py::isinstance<Tensor>(py_value)) {
+    if (py::isinstance<py::bool_>(py_value) || py::isinstance<py::int_>(py_value) ||
+        py::isinstance<py::float_>(py_value) || py::isinstance<py::list>(py_value) ||
+        py::isinstance<py::tuple>(py_value)) {
+      tensor_value = py::cast(py_value.cast<TensorPtr>());
+    } else {
+      auto temp_tensor_data = TensorIndex(py_data);
+      auto temp_tensor_value = TensorIndex(py_value);
+      MS_EXCEPTION(TypeError) << "Can't assign a Type "
+                              << TypeIdToString(temp_tensor_value.tensor()->data_type(), false) << " to a Type "
+                              << TypeIdToString(temp_tensor_data.tensor()->data_type(), false);
+    }
+  }
+  if (py::isinstance<py::bool_>(py_index) && py::cast<py::bool_>(py_index) == false) {
+    return py_data;
+  }
+  if (py::isinstance<py::ellipsis>(py_index)) {
+    copy_ext_op(py_data, tensor_value);
+    return py_data;
+  }
+  if (py_index == py::none() || (py::isinstance<py::bool_>(py_index) && py::cast<py::bool_>(py_index) == true)) {
+    // data_value: kPrimExpandDims
+    // bool_index: Tensor([1], int64) / Tensor([], int64)
+    // kPrimIndex
+    auto self_viewed = expand_dim(py_data, 0);
+    copy_ext_op(self_viewed, tensor_value);
+    return py_data;
+  }
+  if (py::isinstance<py::int_>(py_index)) {
+    auto int_index = py::cast<py::int_>(py_index);
+    auto self_viewed = do_select(py_data, 0, int_index, 0);
+    copy_ext_op(self_viewed, tensor_value);
+    return py_data;
+  }
+  if (py::isinstance<py::slice>(py_index)) {
+    auto slice_index = py::cast<py::slice>(py_index);
+    auto self_viewed = do_slice(py_data, 0, slice_index, 0);
+    copy_ext_op(self_viewed, tensor_value);
+    return py_data;
+  }
+  // wrap index into tuple
+  auto indexes = wrap_index_to_tuple(py_index);
+  auto indexed_dims = count_indexed_dims(indexes);
+  TensorIndex tensor_index = TensorIndex(py_data);
+  auto ndim = tensor_index.tensor()->DataDim();
+  if (ndim < indexed_dims) {
+    MS_EXCEPTION(TypeError) << "too many indices for tensor with dimension size " << ndim;
+  }
+  TensorPtrList remain_indexes;
+  auto self_viewed = process_multi_dim_index(py_data, indexes, remain_indexes, indexed_dims);
+  if (remain_indexes.empty()) {
+    copy_ext_op(self_viewed, tensor_value);
+    return py_data;
+  }
+  inplace_index_put_op(self_viewed, remain_indexes, tensor_value);
+  return py_data;
+}
 }  // namespace mindspore::tensor

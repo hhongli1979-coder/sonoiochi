@@ -175,3 +175,37 @@ def test_getitem_refactor(mode):
     assert np.allclose(np_y, ms_y.asnumpy()), f"y:{np_y} {np_y.shape}, ms_y:{ms_y} {ms_y.shape}"
 
     del os.environ["TENSOR_INDEX_REFACTOR"]
+
+
+def tensor_getitem_func_cpp(x):
+    y0 = x[0]
+    y1 = x[0:2]
+    y2 = x[True]
+    y3 = x[False]
+    y4 = x[None]
+    y5 = x[...]
+    y6 = x[0:2, None, ...]
+    y7 = x[[0, 1]]
+    return y0, y1, y2, y3, y4, y5, y6, y7
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE,])
+def test_getitem_refactor_cpp(mode):
+    """
+    Feature: tensor getitem
+    Description: Verify the result of tensor getitem with refactor codes
+    Expectation: success
+    """
+    ms.set_context(mode=mode)
+    os.environ["TENSOR_INDEX_REFACTOR"] = "2"
+    np_x = np.arange(2*3*4).reshape(2, 3, 4)
+    ms_x = Tensor(np_x)
+    # basic index
+    np_y = tensor_getitem_func_cpp(np_x)
+    ms_y = tensor_getitem_func_cpp(ms_x)
+    for i in range(len(np_y)):
+        assert np.allclose(
+            np_y[i], ms_y[i].asnumpy()), f"idx:{i}, np_y:{np_y[i]} {np_y[i].shape}, ms_y:{ms_y[i]} {ms_y[i].shape}"
+    # tensor index
+    del os.environ["TENSOR_INDEX_REFACTOR"]

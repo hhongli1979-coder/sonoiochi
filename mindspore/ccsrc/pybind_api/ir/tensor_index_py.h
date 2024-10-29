@@ -364,6 +364,14 @@ class TensorIndex final {
   static py::object SetItemIndexByIndexType(const TensorIndex &index, const py::object &py_index,
                                             const ShapeVector &data_shape, const TypePtr &data_type,
                                             const TensorIndexType &value_type, bool is_parameter);
+
+  static py::object GetItemRefactor(const py::object &py_data, const py::object &py_index);
+
+  static py::object SetItemRefactor(const py::object &py_data, const py::object &py_index,
+                                    const py::object &py_value);
+
+  static std::pair<ValuePtr, ShapeVector> GetTensorValueShape(const py::object &py_data);
+
   static py::handle py_index_handle_;
   static py::handle py_value_handle_;
   static bool is_ascend_;
