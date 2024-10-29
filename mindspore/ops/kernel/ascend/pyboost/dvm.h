@@ -32,6 +32,8 @@
 #include "kernel/ascend/pyboost/auto_generate/sigmoid_grad.h"
 #include "kernel/ascend/pyboost/auto_generate/silu.h"
 #include "kernel/ascend/pyboost/auto_generate/silu_grad.h"
+#include "kernel/ascend/pyboost/auto_generate/gelu.h"
+#include "kernel/ascend/pyboost/auto_generate/gelu_grad.h"
 #include "kernel/ascend/pyboost/auto_generate/sum_ext.h"
 
 namespace mindspore {
@@ -152,6 +154,24 @@ class SiLUGradAscendDvm : public SiLUGradAscend {
   ~SiLUGradAscendDvm() = default;
 
   tensor::BaseTensorPtr Call(const BaseTensorPtr &dout_tensor, const BaseTensorPtr &x_tensor) override;
+};
+
+class GeLUAscendDvm : public GeLUAscend {
+ public:
+  GeLUAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
+      : GeLUAscend(std::move(primitive), device_context) {}
+  ~GeLUAscendDvm() = default;
+
+  tensor::BaseTensorPtr Call(const BaseTensorPtr &input_tensor) override;
+};
+
+class GeLUGradAscendDvm : public GeLUGradAscend {
+ public:
+  GeLUGradAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
+      : GeLUGradAscend(std::move(primitive), device_context) {}
+  ~GeLUGradAscendDvm() = default;
+
+  tensor::BaseTensorPtr Call(const BaseTensorPtr &dy_tensor, const BaseTensorPtr &x_tensor, const BaseTensorPtr &y_tensor) override;
 };
 
 class SumExtAscendDvm : public SumExtAscend {

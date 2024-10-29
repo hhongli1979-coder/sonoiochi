@@ -304,6 +304,124 @@ tensor::BaseTensorPtr SiLUGradAscendDvm::Call(const BaseTensorPtr &dout_tensor, 
 }
 MS_REG_PYBOOST_DVM_OP(Ascend, SiLUGrad);
 
+tensor::BaseTensorPtr GeLUAscendDvm::Call(const BaseTensorPtr &input_tensor) {
+  if (!InputCheck(input_tensor)) {
+    return GeLUAscend::Call(input_tensor);
+  }
+  MS_LOG(DEBUG) << op_name() << " call start";
+  ProfileMemoryInfo();
+  PyBoostUtils::PrepareOpInputs(device_context_, stream_id_, input_tensor);
+  auto k = GetKernel(device_context_, stream_id_);
+  auto x_obj = k->Input(input_tensor);
+  auto input_dtype = k->kernel_.GetDType(x_obj);
+
+  // Constants used in the GeLU approximation
+  constexpr float csv_value = 0.044715f;
+  constexpr float csv_value_sqrt_eight_div_pi = -1.5957691216057308f;
+  x_obj = k->kernel_.Cast(x_obj, dvm::DType::kFloat32);
+
+  // Compute x^2
+  auto x_squared = k->kernel_.Binary(dvm::BinaryOpType::kMul, x_obj, x_obj);
+  // Compute x^3
+  auto x_cubed = k->kernel_.Binary(dvm::BinaryOpType::kMul, x_squared, x_obj);
+  // mul_1 = x_cubed * csv_value
+  auto mul_1 = k->kernel_.Binary(dvm::BinaryOpType::kMul, x_cubed, csv_value);
+  // tanh_res = x_obj + mul_1
+  auto tanh_res = k->kernel_.Binary(dvm::BinaryOpType::kAdd, x_obj, mul_1);
+  // y = tanh_res * csv_value_sqrt_eight_div_pi
+  auto y = k->kernel_.Binary(dvm::BinaryOpType::kMul, tanh_res, csv_value_sqrt_eight_div_pi);
+  // exp_0 = exp(y)
+  auto exp_0 = k->kernel_.Unary(dvm::UnaryOpType::kExp, y);
+  // add_0 = exp_0 + 1
+  auto add_0 = k->kernel_.Binary(dvm::BinaryOpType::kAdd, exp_0, 1.0f);
+  // result = x_obj / add_0
+  auto result = k->kernel_.Binary(dvm::BinaryOpType::kDiv, x_obj, add_0);
+
+  result = k->kernel_.Cast(result, input_dtype);
+
+  // Prepare output tensor
+  auto output_tensor = std::make_shared<tensor::BaseTensor>(input_tensor->data_type(), input_tensor->shape());
+  output_tensor->set_need_pipeline_sync(true);
+  outputs_.push_back(output_tensor);
+  PyBoostUtils::PrepareOpOutputs(device_context_, stream_id_, outputs_);
+  k->Output(output_tensor, result);
+  CreateOutputSimpleInfoForView();
+  MS_LOG(DEBUG) << op_name() << " call end";
+  return output_tensor;
+}
+MS_REG_PYBOOST_DVM_OP(Ascend, GeLU);
+
+tensor::BaseTensorPtr GeLUGradAscendDvm::Call(const BaseTensorPtr &dy_tensor, const BaseTensorPtr &x_tensor,
+                                              const BaseTensorPtr &y_tensor) {
+  if (!InputCheck(dy_tensor) || !InputCheck(x_tensor)) {
+    return GeLUGradAscend::Call(dy_tensor, x_tensor, y_tensor);
+  }
+  MS_LOG(DEBUG) << op_name() << " call start";
+  ProfileMemoryInfo();
+  PyBoostUtils::PrepareOpInputs(device_context_, stream_id_, dy_tensor, x_tensor);
+  auto k = GetKernel(device_context_, stream_id_);
+  auto dy_obj = k->Input(dy_tensor);
+  auto x_obj = k->Input(x_tensor);
+  auto input_dtype = k->kernel_.GetDType(x_obj);
+
+  // Constants used in the GeLU gradient computation
+  constexpr float cs_value = 0.044715f;
+  constexpr float cs_sqrt_two_div_pi = 0.7978845608028564f;  // sqrt(2 / π)
+  constexpr float cs_value_tri = 0.134145f;                  // cs_value * 3
+  x_obj = k->kernel_.Cast(x_obj, dvm::DType::kFloat32);
+  dy_obj = k->kernel_.Cast(dy_obj, dvm::DType::kFloat32);
+  // Compute x^2
+  auto x_squared = k->kernel_.Binary(dvm::BinaryOpType::kMul, x_obj, x_obj);
+  // Compute x^3
+  auto x_cubed = k->kernel_.Binary(dvm::BinaryOpType::kMul, x_squared, x_obj);
+  // Calculate mul_right
+  auto mul_double_mul_tri = k->kernel_.Binary(dvm::BinaryOpType::kMul, cs_value_tri, x_squared);
+  auto mul_add_one = k->kernel_.Binary(dvm::BinaryOpType::kAdd, 1.0f, mul_double_mul_tri);
+  auto mul_right = k->kernel_.Binary(dvm::BinaryOpType::kMul, cs_sqrt_two_div_pi, mul_add_one);
+  // Calculate tanh_para
+  auto mul_triple_mul_csvalue = k->kernel_.Binary(dvm::BinaryOpType::kMul, cs_value, x_cubed);
+  auto mul_add_x = k->kernel_.Binary(dvm::BinaryOpType::kAdd, x_obj, mul_triple_mul_csvalue);
+  auto tanh_para = k->kernel_.Binary(dvm::BinaryOpType::kMul, cs_sqrt_two_div_pi, mul_add_x);
+  // Compute tanh_res = tanh(tanh_para)
+  auto Tanh = [&k](const auto &input) {
+    // Implement tanh(x) = 1 - 2 / (e^{2x} + 1)
+    auto two_input = k->kernel_.Binary(dvm::BinaryOpType::kMul, input, 2.0f);
+    auto exp_two_input = k->kernel_.Unary(dvm::UnaryOpType::kExp, two_input);
+    auto denom = k->kernel_.Binary(dvm::BinaryOpType::kAdd, exp_two_input, 1.0f);
+    auto two_div_denom = k->kernel_.Binary(dvm::BinaryOpType::kDiv, 2.0f, denom);
+    return k->kernel_.Binary(dvm::BinaryOpType::kSub, 1.0f, two_div_denom);
+  };
+  auto tanh_res = Tanh(tanh_para);
+  // Compute 0.5 * (1.0 + tanh_res)
+  auto tanh_res_add_one = k->kernel_.Binary(dvm::BinaryOpType::kAdd, 1.0f, tanh_res);
+  auto half_mul_tanh_res_add_one = k->kernel_.Binary(dvm::BinaryOpType::kMul, 0.5f, tanh_res_add_one);
+  // Compute 1.0 - tanh_res^2
+  auto tanh_res_squared = k->kernel_.Binary(dvm::BinaryOpType::kMul, tanh_res, tanh_res);
+  auto one_sub_tanh_res_squared = k->kernel_.Binary(dvm::BinaryOpType::kSub, 1.0f, tanh_res_squared);
+  // Compute 0.5 * x_obj * (1 - tanh_res^2)
+  auto half_mul_x = k->kernel_.Binary(dvm::BinaryOpType::kMul, 0.5f, x_obj);
+  auto mul_tmp = k->kernel_.Binary(dvm::BinaryOpType::kMul, half_mul_x, one_sub_tanh_res_squared);
+  // Compute mul_final = mul_tmp * mul_right
+  auto mul_final = k->kernel_.Binary(dvm::BinaryOpType::kMul, mul_tmp, mul_right);
+  // Compute result_tmp = half_mul_tanh_res_add_one + mul_final
+  auto result_tmp = k->kernel_.Binary(dvm::BinaryOpType::kAdd, half_mul_tanh_res_add_one, mul_final);
+  // Compute result = dy_obj * result_tmp
+  auto result = k->kernel_.Binary(dvm::BinaryOpType::kMul, dy_obj, result_tmp);
+
+  result = k->kernel_.Cast(result, input_dtype);
+
+  // Prepare output tensor
+  auto output_tensor = std::make_shared<tensor::BaseTensor>(x_tensor->data_type(), x_tensor->shape());
+  output_tensor->set_need_pipeline_sync(true);
+  outputs_.push_back(output_tensor);
+  PyBoostUtils::PrepareOpOutputs(device_context_, stream_id_, outputs_);
+  k->Output(output_tensor, result);
+  CreateOutputSimpleInfoForView();
+  MS_LOG(DEBUG) << op_name() << " call end";
+  return output_tensor;
+}
+MS_REG_PYBOOST_DVM_OP(Ascend, GeLUGrad);
+
 tensor::BaseTensorPtr SumExtAscendDvm::Call(const BaseTensorPtr &input_tensor, const std::optional<ValueTuplePtr> &dim,
                                             const BoolImmPtr &keepdim, const std::optional<Int64ImmPtr> &dtype) {
   auto dst_type = dtype.has_value() ? static_cast<TypeId>(GetValue<int64_t>(dtype.value())) : kMetaTypeNone;
