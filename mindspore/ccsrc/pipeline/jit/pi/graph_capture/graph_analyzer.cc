@@ -1279,6 +1279,10 @@ std::pair<bool, std::vector<ValueNode *>> MindGraphAnalyzer::AnalyzeRecursive(Gr
       }
     }
   }
+  if (!is_top_graph && graph->GetStopTraceBci() <= 0) {
+    MS_LOG(INFO) << "Do not inline this subgraph: " << graph;
+    return {false, {}};
+  }
   // 2.update BreakInfo
   Graph::BreakInfo info;
   int bci = graph->GetStopTraceBci();
@@ -1327,6 +1331,10 @@ std::pair<bool, std::vector<ValueNode *>> MindGraphAnalyzer::AnalyzeRecursive(Gr
   return {true, graph_outputs};
 }
 
+namespace {
+bool IsLoadDeref(const ValueNode *node) { return node->GetOpcode() == LOAD_ATTR && node->GetName() == "cell_contents"; }
+}  // namespace
+
 bool MindGraphAnalyzer::AnalyzeSubGraphAliveLocals(Graph *sub_graph, const std::vector<ValueNode *> &alive_nodes,
                                                    std::vector<ValueNode *> *sub_graph_outputs) {
   bool finish = true;
@@ -1341,6 +1349,7 @@ bool MindGraphAnalyzer::AnalyzeSubGraphAliveLocals(Graph *sub_graph, const std::
   auto &outputs_opt = GetCaptureInfo().outputs_optimize_;
   auto &sub_outputs = *sub_graph_outputs;
   auto &traced_nodes = sub_graph->GetTracedNodes();
+  bool has_outputs_optimize = false;
 
   std::list<ValueNode *> nodes(alive_nodes.begin(), alive_nodes.end());
   while (!nodes.empty()) {
@@ -1366,36 +1375,57 @@ bool MindGraphAnalyzer::AnalyzeSubGraphAliveLocals(Graph *sub_graph, const std::
     if (std::find(outputs_opt.operations.begin(), outputs_opt.operations.end(), node) != outputs_opt.operations.end()) {
       continue;
     }
+    auto &replaced_nodes = GetCaptureInfo().replaced_nodes_;
+    if (replaced_nodes.find(node) != replaced_nodes.end()) {
+      MS_LOG(DEBUG) << "Already added as replaced_nodes: " << node->ToString();
+      continue;
+    }
 
-    if (func_graph_builder->AddOutput(node->abstract_wrapper())) {
+    if (IsLoadDeref(node)) {
+      MS_LOG(INFO) << "Handle free variable node: " << node->ToString();
+      has_outputs_optimize = true;
+      auto *capture_info = &GetCaptureInfo();
+      AddNodeWithoutDuplicate(capture_info, node);
+      MS_EXCEPTION_IF_CHECK_FAIL(node->getInputs().size() == 1, "inputs.size() should be 1");
+      auto binary_subscr = node->getInputs()[0];
+      AddNodeWithoutDuplicate(capture_info, binary_subscr);
+      MS_EXCEPTION_IF_CHECK_FAIL(binary_subscr->getInputs().size() == 2, "inputs.size() should be 2");
+      auto load_attr = binary_subscr->getInputs()[0];
+      AddNodeWithoutDuplicate(capture_info, load_attr);
+      MS_EXCEPTION_IF_CHECK_FAIL(node->getInputs().size() == 1, "inputs.size() should be 1");
+      auto src_node = load_attr->getInputs()[0];
+      nodes.push_back(src_node);
+      maybe_update_nodes_[src_node].push_back(load_attr);
+      continue;
+    }
+
+    if (func_graph_builder->AddOutput(node->abstract_wrapper(), true)) {
       MS_LOG(INFO) << "Add subgraph output success: " << node->ToString();
       sub_graph_outputs->push_back(node);
       continue;
     }
     MS_LOG(INFO) << "Add subgraph output failed: " << node->ToString();
 
-    AddNodeWithoutDuplicate(&GetCaptureInfo(), node);
-    if (Opcode(node->GetOpcode()).IsCall()) {
-      MS_LOG(INFO) << "This call node will executed in pynative: " << node->ToString();
-    }
-    auto inputs = node->getInputs();
-    std::for_each(inputs.begin(), inputs.end(), [this, &nodes, node](ValueNode *input) {
-      if (std::find(nodes.begin(), nodes.end(), input) == nodes.end()) {
-        nodes.push_back(input);
-        maybe_update_nodes_[input].push_back(node);
-      }
-    });
-    continue;
+    //    AddNodeWithoutDuplicate(&GetCaptureInfo(), node);
+    //    if (Opcode(node->GetOpcode()).IsCall()) {
+    //      MS_LOG(INFO) << "This call node will executed in pynative: " << node->ToString();
+    //    }
+    //    auto inputs = node->getInputs();
+    //    std::for_each(inputs.begin(), inputs.end(), [this, &nodes, node](ValueNode *input) {
+    //      if (std::find(nodes.begin(), nodes.end(), input) == nodes.end()) {
+    //        nodes.push_back(input);
+    //        maybe_update_nodes_[input].push_back(node);
+    //      }
+    //    });
+    //    continue;
 
     if (std::find(traced_nodes.begin(), traced_nodes.end(), node) == traced_nodes.end()) {
-      MS_LOG(INFO) << "Not a traced node, skip it: " << node->ToString();
-      continue;
-      //      MS_LOG(INFO) << "Can not build graph, graph is empty";
-      //      sub_graph->StopTraceAt(0, StopTraceReason::kStopTraceDataDependsOnGraphOut);
-      //      func_graph_builder->ClearOutputNodes();
-      //      sub_graph_outputs->clear();
-      //      finish = true;
-      //      break;
+      MS_LOG(INFO) << "Not a traced node, abandon current subgraph: " << sub_graph << ", node: " << node->ToString();
+      sub_graph->StopTraceAt(0, StopTraceReason::kStopTraceDataDependsOnGraphOut);
+      func_graph_builder->ClearOutputNodes();
+      sub_graph_outputs->clear();
+      finish = true;
+      break;
     }
     int new_break_bci = node->bci();
     if (new_break_bci <= 0 || new_break_bci >= sub_graph->GetStopTraceBci()) {
@@ -1408,8 +1438,10 @@ bool MindGraphAnalyzer::AnalyzeSubGraphAliveLocals(Graph *sub_graph, const std::
     finish = false;
     break;
   }
-  outputs_opt.inputs = CollectInputs(&outputs_opt.operations);
-  UpdateUseDefOrder(&outputs_opt.operations);
+  if (has_outputs_optimize) {
+    outputs_opt.inputs = CollectInputs(&outputs_opt.operations);
+    UpdateUseDefOrder(&outputs_opt.operations);
+  }
   return finish;
 }
 

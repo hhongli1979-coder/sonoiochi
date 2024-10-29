@@ -763,7 +763,8 @@ def test_call_function_graph_break_in_loop_v13():
     o2 = compiled_f1(x, params)
 
     match_array(o1, o2, error=7)
-    assert_graph_break_count(compiled_f1, 1)
+    jcr = get_code_extra(f1)
+    assert jcr['stat'] == 'NEVER_COMPILE'
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -862,7 +863,7 @@ def test_break_at_first_statement():
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-def test_param_is_dict_and_is_alive_local():
+def test_param_is_dict_and_is_alive_local_v1():
     """
     Feature: test graph break in call_function.
     Description: param is dict, and it is alive local.
@@ -886,6 +887,37 @@ def test_param_is_dict_and_is_alive_local():
 
     f1 = jit(f1, mode='PIJit', jit_config=jit_cfg)
     o2 = f1(x, y)
+
+    match_array(o1, o2)
+    assert_graph_break_count(f1, 1)
+
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_param_is_dict_and_is_alive_local_v2():
+    """
+    Feature: test graph break in call_function.
+    Description: param is dict, and it is alive local.
+    Expectation: The result of PIJit is same as pynative.
+    """
+
+    d = {'a': Tensor([1., 2., 3.]), 'b': ops.randn(3)}
+
+    def f2(x: Tensor):
+        d2 = d
+        a = ops.add(d2['a'], x)
+        next(G)  # break
+        b = ops.sub(d2['b'], x)
+        return a, b
+
+    def f1(x: Tensor):
+        a, b = f2(x)
+        return a * b
+
+    x = Tensor([1, 2, 3])
+    o1 = f1(x)
+
+    f1 = jit(f1, mode='PIJit', jit_config=jit_cfg)
+    o2 = f1(x)
 
     match_array(o1, o2)
     assert_graph_break_count(f1, 1)
