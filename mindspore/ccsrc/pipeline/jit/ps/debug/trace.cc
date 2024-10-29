@@ -715,6 +715,15 @@ void GetEvalStackInfo(std::ostringstream &oss) {
     }
   }
   bool empty_stack_info = oss.str() == "\n";
+  if (empty_stack_info) {
+    const DebugInfoPtr &debug_info = TraceManager::parser_debug_info();
+    if (debug_info != nullptr && TraceManager::parser_debug_info_flag() == true) {
+      auto debug_str = trace::GetTracedDebugInfoStr(debug_info);
+      if (!debug_str.empty()) {
+        oss << "\n" << debug_str;
+      }
+    }
+  } 
 
 #ifndef ENABLE_SECURITY
   std::string msg =
@@ -733,9 +742,6 @@ void GetEvalStackInfo(std::ostringstream &oss) {
 #endif
   stack.clear();
   MS_LOG(INFO) << "Get graph analysis information end";
-  if (empty_stack_info) {
-    oss.str("");
-  }
 }
 
 // Trace the graph evaluator stack
