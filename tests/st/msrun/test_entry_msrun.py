@@ -190,3 +190,94 @@ def test_msrun_with_rank_table_wrong_device_num():
     assert result.find("Rank_id [1] corresponds to Device_id [1]") != -1
     assert result.find("Rank_id [2] corresponds to Device_id [2]") != -1
     assert result.find("Rank_id [3] corresponds to Device_id [3]") != -1
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='allcards', essential_mark='unessential')
+def test_msrun_with_worker_log_rename():
+    """
+    Feature: 'msrun' launch utility.
+    Description: Launch distributed training job with dynamic cluster using msrun with argument
+                 "--worker_log_name", then check whether log files are renamed.
+    Expectation: All workers are spawned, their log files are successfully renamed.
+    """
+    ms.set_context(jit_level='O0')
+    os.environ['GLOG_v'] = str(2)
+
+    return_code = os.system(
+        "msrun --worker_num=4 --local_worker_num=4 --master_addr=127.0.0.1 --master_port=10969 --join=True "\
+        "--log_dir=./rename_worker_log --worker_log_name=prefix_{ip}_{hostname}_suffix "\
+        "test_msrun.py --device_target=Ascend --dataset_path=/home/workspace/mindspore_dataset/mnist"
+    )
+    command = "[ $(find ./rename_worker_log/ -maxdepth 1 -type f -name 'prefix_*.log' | wc -l) "\
+              "-gt 0 ] && echo 'files exist' || echo 'no files'"
+    result = subprocess.getoutput(command)
+    assert return_code == 0
+    assert result == "files exist"
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='allcards', essential_mark='unessential')
+def test_msrun_with_worker_log_without_rename():
+    """
+    Feature: 'msrun' launch utility.
+    Description: Launch distributed training job with dynamic cluster using msrun with argument
+                 "--worker_log_name", then check whether log files are renamed.
+    Expectation: All workers are spawned, their log files are successfully renamed.
+    """
+    ms.set_context(jit_level='O0')
+    os.environ['GLOG_v'] = str(2)
+
+    return_code = os.system(
+        "msrun --worker_num=4 --local_worker_num=4 --master_addr=127.0.0.1 --master_port=10969 "\
+        "--join=True --log_dir=./not_rename_worker_log test_msrun.py "\
+        "--device_target=Ascend --dataset_path=/home/workspace/mindspore_dataset/mnist"
+    )
+    command = "[ $(find ./not_rename_worker_log/ -maxdepth 1 -type f -name 'worker_*.log' | wc -l) "\
+              "-gt 0 ] && echo 'files exist' || echo 'no files'"
+    result = subprocess.getoutput(command)
+    assert return_code == 0
+    assert result == "files exist"
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='allcards', essential_mark='unessential')
+def test_msrun_with_tail_all_workers():
+    """
+    Feature: 'msrun' launch utility.
+    Description: Launch distributed training job with dynamic cluster using msrun with argument
+                 "--tail_worker_log", then check whether worker log files are output to console.
+    Expectation: All workers are spawned, worker log files are successfully output to console.
+    """
+    ms.set_context(jit_level='O0')
+    os.environ['GLOG_v'] = str(2)
+
+    return_code = os.system(
+        "msrun --worker_num=4 --local_worker_num=4 --master_addr=127.0.0.1 --master_port=10969 --join=True "\
+        "--log_dir=./test_tail_worker_log test_msrun.py --device_target=Ascend "\
+        "--dataset_path=/home/workspace/mindspore_dataset/mnist 2>&1 | tee ./all_workers.txt"
+    )
+    result = subprocess.run("grep -rn ' This node ' ./all_workers.txt")
+    assert return_code == 0
+    assert result.find("This node 0 rank id: 0") != -1
+    assert result.find("This node 1 rank id: 1") != -1
+    assert result.find("This node 2 rank id: 2") != -1
+    assert result.find("This node 3 rank id: 3") != -1
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='allcards', essential_mark='unessential')
+def test_msrun_with_tail_single_worker():
+    """
+    Feature: 'msrun' launch utility.
+    Description: Launch distributed training job with dynamic cluster using msrun with argument
+                 "--tail_worker_log", then check whether worker log files are output to console.
+    Expectation: All workers are spawned, worker log files are successfully output to console.
+    """
+    ms.set_context(jit_level='O0')
+    os.environ['GLOG_v'] = str(2)
+
+    return_code = os.system(
+        "msrun --worker_num=4 --local_worker_num=4 --master_addr=127.0.0.1 --master_port=10969 --join=True "\
+        "--tail_worker_log=0 --log_dir=./test_tail_worker_log test_msrun.py --device_target=Ascend "\
+        "--dataset_path=/home/workspace/mindspore_dataset/mnist 2>&1 | tee ./single_worker.txt"
+    )
+    result = subprocess.run("grep -rn ' This node ' ./single_worker.txt")
+    assert return_code == 0
+    assert result.find("This node 0 rank id: 0") != -1

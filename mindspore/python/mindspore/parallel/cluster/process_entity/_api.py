@@ -17,6 +17,7 @@ import os
 import re
 import sys
 import subprocess
+import socket
 import mindspore.log as logger
 from ._utils import _generate_cmd_args_list, _generate_cmd_args_list_with_core, _generate_url,\
                     _is_local_ip, _send_scale_num
@@ -26,13 +27,16 @@ class _Node:
     Base class for dynamic networking nodes.
 
     """
-    def __init__(self, worker_num, sched_host, sched_port, timeout, args_list, output_file):
+    def __init__(self, worker_num, sched_host, sched_port, timeout, args_list, output_file, tail_worker_log, join):
         self.worker_num = worker_num
         self.sched_host = sched_host
         self.sched_port = sched_port
         self.args_list = args_list
         self.output_file = output_file
         self.timeout = timeout
+        self.tail_worker_log = tail_worker_log
+        self.join = join
+
 
     def run(self):
         """
@@ -43,6 +47,7 @@ class _Node:
         os.environ["MS_SCHED_HOST"] = self.sched_host
         os.environ["MS_SCHED_PORT"] = str(self.sched_port)
         os.environ["MS_TOPO_TIMEOUT"] = str(self.timeout)
+
 
 class _MetaServerNode(_Node):
     """
@@ -59,14 +64,14 @@ class _MetaServerNode(_Node):
         with open(self.output_file, "w") as file_handle:
             return subprocess.Popen(self.args_list, stdout=file_handle, stderr=subprocess.STDOUT)
 
+
 class _ComputeGraphNode(_Node):
     """
     Worker node for dynamic networking. Inherits from the Node class.
     """
-    def __init__(self, worker_num, sched_host, sched_port, timeout, node_id, args_list, output_file):
-        super().__init__(worker_num, sched_host, sched_port, timeout, args_list, output_file)
+    def __init__(self, worker_num, sched_host, sched_port, timeout, node_id, args_list, output_file, tail_worker_log, join):
+        super().__init__(worker_num, sched_host, sched_port, timeout, args_list, output_file, tail_worker_log, join)
         self.node_id = node_id
-
 
     def run(self):
         """
@@ -79,8 +84,20 @@ class _ComputeGraphNode(_Node):
         if self.node_id is not None:
             os.environ["MS_NODE_ID"] = str(self.node_id)
         os.environ["MS_ROLE"] = "MS_WORKER"
+        tail_worker_process = None
         with open(self.output_file, "w") as file_handle:
-            return subprocess.Popen(self.args_list, stdout=file_handle, stderr=subprocess.STDOUT)
+            worker_process = subprocess.Popen(self.args_list, stdout=file_handle, stderr=subprocess.STDOUT)
+            if self.join and self.tail_worker_log == "-1":
+                tail_worker_process = self.output_to_console()
+            elif self.join and str(self.node_id) in self.tail_worker_log:
+                tail_worker_process = self.output_to_console()
+            return worker_process, tail_worker_process
+    
+    def output_to_console(self):
+        """
+        Output worker log file to console.
+        """
+        return subprocess.Popen(['tail', '-f', self.output_file])
 
 
 class _ProcessManager:
@@ -99,6 +116,7 @@ class _ProcessManager:
         """
         self.msn_process = None
         self.cgn_processes = []
+        self.tail_cgn_processes = []
 
         """`is_master` flags whether the current node is the master node."""
         self.is_master = _is_local_ip(args.master_addr)
@@ -115,6 +133,8 @@ class _ProcessManager:
 
         self.log_dir = args.log_dir
         self.join = args.join
+        self.worker_log_name = args.worker_log_name
+        self.tail_worker_log = args.tail_worker_log
         self.cluster_time_out = args.cluster_time_out
         self.bind_core = args.bind_core
         self.rank_table_file = args.rank_table_file
@@ -190,7 +210,7 @@ class _ProcessManager:
         os.environ['RANK_ID'] = str(0)
         msn = _MetaServerNode(self.worker_num, self.master_addr, self.master_port, self.cluster_time_out,
                               _generate_cmd_args_list(self.cmd, self.cmd_args),
-                              os.path.join(self.log_dir, "scheduler.log"))
+                              os.path.join(self.log_dir, "scheduler.log"), self.tail_worker_log, self.join)
         self.msn_process = msn.run()
 
     def start_workers(self):
@@ -238,9 +258,11 @@ class _ProcessManager:
             else:
                 cmd = _generate_cmd_args_list(self.cmd, self.cmd_args)
             cgn = _ComputeGraphNode(self.worker_num, self.master_addr, self.master_port, self.cluster_time_out,
-                                    node_id, cmd, log_name)
-            process = cgn.run()
+                                    node_id, cmd, log_name, self.tail_worker_log, self.join)
+            process, tail_process = cgn.run()
             self.cgn_processes.append(process)
+            self.tail_cgn_processes.append(tail_process)
+
 
     def join_processes(self):
         """
@@ -269,6 +291,9 @@ class _ProcessManager:
                 for p in self.cgn_processes:
                     if p.poll() is None:
                         p.kill()
+                for p_tail in self.tail_cgn_processes:
+                    if p_tail.poll() is None:
+                        p_tail.kill()
                 break
             elif len(success_cgn_processes) == len(self.cgn_processes):
                 logger.info("All workers successfully exit!")
@@ -287,6 +312,7 @@ class _ProcessManager:
             raise RuntimeError("Distributed job exited with exception. Please check logs in "
                                f"directory: {self.log_dir}.")
 
+
     def stop_processes(self):
         """
         Stops all running processes.
@@ -300,6 +326,7 @@ class _ProcessManager:
             self.msn_process.terminate()
             self.msn_process.join()
 
+
     def stop_and_restart(self):
         """
         Stops all running processes and restarts the scheduler and workers.
@@ -310,25 +337,28 @@ class _ProcessManager:
             self.start_scheduler()
         self.start_workers()
 
+
     def _get_node_id_and_log_path(self, index):
         """
         Generate node id and log path for corresponding process.
         """
+        formatted_log_name = self.format_worker_log_name()
         if self.local_worker_num > self.worker_num:
             raise ValueError(f"Total worker number is {self.worker_num}, "
                              f"but got exceeded local worker number: {self.local_worker_num}.")
         if self.local_worker_num == self.worker_num:
-            return index, os.path.join(self.log_dir, "worker_" + str(index) + ".log")
+            return index, os.path.join(self.log_dir, formatted_log_name  + "_" + str(index) + ".log")
 
         if self.node_rank >= 0:
             # We assume that each node has same process number.
             node_id = self.node_rank * self.local_worker_num + index
-            log_name = os.path.join(self.log_dir, "worker_" + str(node_id) + ".log")
+            log_name = os.path.join(self.log_dir, formatted_log_name  + "_" + str(node_id) + ".log")
         else:
             # If node_rank is default value -1, let MindSpore assign rank id.
             node_id = None
-            log_name = os.path.join(self.log_dir, "worker_" + str(index) + ".log")
+            log_name = os.path.join(self.log_dir, formatted_log_name  + "_" + str(index) + ".log")
         return node_id, log_name
+
 
     def _analyze_log(self):
         """
@@ -350,3 +380,26 @@ class _ProcessManager:
             logger.error(f"Time out nodes are {time_out_node_ids}")
 
         os.system(f"grep -rn -E 'ERROR|CRITICAL|Traceback|Error' -C 5 {self.log_dir}")
+
+
+    def format_worker_log_name(self):
+        """
+        Format worker log files' name.
+        """
+        if not self.worker_log_name:
+            worker_log_name = "worker"
+        else:
+            parts = [part.strip() for part in self.worker_log_name.split('_') if part.strip()]
+            formatted_parts = []
+            for part in parts:
+                if part == '{ip}':
+                    current_ip = socket.socket(socket.AF_INET, socket.SOCK_DGRAM).getsockname()[0]
+                    formatted_parts.append(current_ip)
+                elif part == '{hostname}':
+                    current_hostname = socket.gethostname()
+                    formatted_parts.append(current_hostname)
+                else:
+                    formatted_parts.append(part)
+
+            worker_log_name = '_'.join(formatted_parts)
+        return worker_log_name
