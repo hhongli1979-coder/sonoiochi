@@ -24,7 +24,6 @@
 
 namespace mindspore {
 namespace kernel {
-
 class MatmulReduceScatterAscend : public AclnnKernelMod {
  public:
   MatmulReduceScatterAscend() : AclnnKernelMod(std::move("aclnnMatmulReduceScatter")) {}
@@ -35,11 +34,11 @@ class MatmulReduceScatterAscend : public AclnnKernelMod {
 
  private:
   DEFINE_GET_WORKSPACE_FOR_RESIZE()
-  std::pair<KernelTensor *, bool> input_a_;
-  std::pair<KernelTensor *, bool> input_b_;
-  bool trans_a_;
-  bool trans_b_;
-  void InitializeCommonAttributes();
+  void InitializeInputs(const std::vector<KernelTensor *> &inputs);
+  std::pair<KernelTensor *, bool> input_x1_;
+  std::pair<KernelTensor *, bool> input_x2_;
+  bool trans_x1_;
+  bool trans_x2_;
   std::string group_;
   std::string hccl_inner_comm_name_;
   std::string reduce_op_;

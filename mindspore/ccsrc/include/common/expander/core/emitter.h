@@ -359,6 +359,20 @@ class COMMON_EXPORT Emitter {
                         const NodePtr &alpha) {
     return Emit("Addmm", {input, mat1, mat2, beta, alpha});
   }
+  virtual NodePtr AllGatherMatmul(
+    const NodePtr &x1_tensor,
+    const NodePtr &x2_tensor,
+    const NodePtr &bias_tensor,
+    const NodePtr &trans_x1,
+    const NodePtr &trans_x2,
+    const NodePtr &group,
+    const NodePtr &rank_size,
+    const NodePtr &gather_index,
+    const NodePtr &comm_turn,
+    const NodePtr &stream_mode
+  ) {
+    return Emit("AllGatherMatmul", {x1_tensor, x2_tensor, bias_tensor, trans_x1, trans_x2, group, rank_size, gather_index, comm_turn, stream_mode});
+  }
   virtual NodePtr Arange(const NodePtr &start, const NodePtr &end, const NodePtr &step, const NodePtr &dtype) {
     return Emit("Arange", {start, end, step, dtype});
   }
@@ -615,6 +629,20 @@ class COMMON_EXPORT Emitter {
   virtual NodePtr LogicalOr(const NodePtr &x, const NodePtr &y) { return Emit("LogicalOr", {x, y}); }
   virtual NodePtr MaskedFill(const NodePtr &input_x, const NodePtr &mask, const NodePtr &value) {
     return Emit("MaskedFill", {input_x, mask, value});
+  }
+  virtual NodePtr MatmulReduceScatter(
+    const NodePtr &x1_tensor,
+    const NodePtr &x2_tensor,
+    const NodePtr &bias_tensor,
+    const NodePtr &trans_x1,
+    const NodePtr &trans_x2,
+    const NodePtr &group,
+    const NodePtr &rank_size,
+    const NodePtr &reduce_op,
+    const NodePtr &comm_turn,
+    const NodePtr &stream_mode
+  ) {
+    return Emit("MatmulReduceScatter", {x1_tensor, x2_tensor, bias_tensor, trans_x1, trans_x2, group, rank_size, reduce_op, comm_turn, stream_mode});
   }
   virtual NodePtr MatrixInverseExt(const NodePtr &input) { return Emit("MatrixInverseExt", {input}); }
   virtual NodePtr Max(const NodePtr &input) { return Emit("Max", {input}); }

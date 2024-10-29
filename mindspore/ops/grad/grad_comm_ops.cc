@@ -19,8 +19,11 @@
 #include "include/common/utils/utils.h"
 #include "ir/anf.h"
 #include "mindspore/ccsrc/include/common/utils/utils.h"
+#include "mindspore/ops/common/index_enum.h"
 
 namespace mindspore::expander::bprop {
+using namespace mindspore::ops::common;
+
 std::string GetStringFromNode(const NodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   ValuePtr value_ptr = node->BuildValue();
@@ -227,5 +230,130 @@ REG_BPROP_BUILDER("InnerCommIsend").SetUnusedInputs({i0, i4, i5}).SetBody(BODYFU
 
   return {dx, ib->OutZeros(rank), ib->OutZeros(group), ib->OutZeros(tag)};
 });
+
+REG_BPROP_BUILDER("AllGatherMatmul").SetUnusedInputs({i0, i2, i7, i8, i9}).SetBody(BODYFUNC(ib) {
+  auto x1 = ib->GetInput(kAllGatherMatmulInputX1Index);
+  auto x2 = ib->GetInput(kAllGatherMatmulInputX2Index);
+  auto bias = ib->GetInput(kAllGatherMatmulInputBiasIndex);
+  auto trans_x1 = ib->GetInput(kAllGatherMatmulInputTransX1Index);
+  auto trans_x2 = ib->GetInput(kAllGatherMatmulInputTransX2Index);
+  auto group = ib->GetInput(kAllGatherMatmulInputGroupIndex);
+  auto rank_size = ib->GetInput(kAllGatherMatmulInputRankSizeIndex);
+  auto gather_index = ib->GetInput(kAllGatherMatmulInputGatherIndexIndex);
+  auto comm_turn = ib->GetInput(kAllGatherMatmulInputCommTurnIndex);
+  auto stream_mode = ib->GetInput(kAllGatherMatmulInputStreamModeIndex);
+  auto out = ib->GetInput(kAllGatherMatmulInputNum);
+  auto d_out = ib->GetInput(kAllGatherMatmulInputNum + 1);
+
+  auto trans_x1_value = mindspore::GetScalarValue<bool>(trans_x1->BuildValue()).value();
+  auto trans_x2_value = mindspore::GetScalarValue<bool>(trans_x2->BuildValue()).value();
+
+  NodePtr d_all_gather_x1;
+  if (trans_x1_value) {
+    d_all_gather_x1 = ib->MatMul(x2, ib->TupleGetItem(d_out, 0), (trans_x1_value && trans_x2_value), (trans_x1_value || (!trans_x2_value)))
+      + ib->TupleGetItem(d_out, 1);
+  } else {
+    d_all_gather_x1 = ib->MatMul(ib->TupleGetItem(d_out, 0), x2, (trans_x1_value && trans_x2_value), (trans_x1_value || (!trans_x2_value)))
+      + ib->TupleGetItem(d_out, 1);
+  }
+  auto d_x1 = ib->Emit(
+    kReduceScatterOpName,
+    {d_all_gather_x1},
+    {
+      {"op", MakeValue("sum")},
+      {"rank_size", rank_size->BuildValue()},
+      {"group", group->BuildValue()},
+      {"fusion", MakeValue<int64_t>(0)},
+      {"no_eliminate", MakeValue(true)}
+    }
+  );
+  NodePtr d_x2;
+  if (trans_x2_value) {
+    d_x2 = ib->MatMul(ib->TupleGetItem(d_out, 0), ib->TupleGetItem(out, 1), (!trans_x1_value) || trans_x2_value, trans_x1_value && trans_x2_value);
+  } else {
+    d_x2 = ib->MatMul(ib->TupleGetItem(out, 1), ib->TupleGetItem(d_out, 0), (!trans_x1_value) || trans_x2_value, trans_x1_value && trans_x2_value);
+  }
+
+  return {
+    d_x1,
+    d_x2,
+    ib->OutZeros(bias),
+    ib->OutZeros(trans_x1),
+    ib->OutZeros(trans_x2),
+    ib->Tensor(0),
+    ib->OutZeros(rank_size),
+    ib->OutZeros(gather_index),
+    ib->OutZeros(comm_turn),
+    ib->OutZeros(stream_mode)
+  };
+});
+
+REG_BPROP_BUILDER("MatmulReduceScatter").SetUnusedInputs({i2, i7, i8, i9}).SetBody(BODYFUNC(ib) {
+  auto x1 = ib->GetInput(kMatmulReduceScatterInputX1Index);
+  auto x2 = ib->GetInput(kMatmulReduceScatterInputX2Index);
+  auto bias = ib->GetInput(kMatmulReduceScatterInputBiasIndex);
+  auto trans_x1 = ib->GetInput(kMatmulReduceScatterInputTransX1Index);
+  auto trans_x2 = ib->GetInput(kMatmulReduceScatterInputTransX2Index);
+  auto group = ib->GetInput(kMatmulReduceScatterInputGroupIndex);
+  auto rank_size = ib->GetInput(kMatmulReduceScatterInputRankSizeIndex);
+  auto reduce_op = ib->GetInput(kMatmulReduceScatterInputReduceOpIndex);
+  auto comm_turn = ib->GetInput(kMatmulReduceScatterInputCommTurnIndex);
+  auto stream_mode = ib->GetInput(kMatmulReduceScatterInputStreamModeIndex);
+  auto out = ib->GetInput(kMatmulReduceScatterInputNum);
+  auto d_out = ib->GetInput(kMatmulReduceScatterInputNum + 1);
+
+  auto trans_x1_value = mindspore::GetScalarValue<bool>(trans_x1->BuildValue()).value();
+  auto trans_x2_value = mindspore::GetScalarValue<bool>(trans_x2->BuildValue()).value();
+
+  NodePtr all_gather_matmul_out;
+  if (trans_x1_value) {
+    all_gather_matmul_out = ib->AllGatherMatmul(
+      x2,
+      d_out,
+      ib->EmitValue(mindspore::kNone),
+      ib->Value(trans_x1_value && trans_x2_value),
+      ib->Value(trans_x1_value || (!trans_x2_value)),
+      group,
+      rank_size,
+      ib->Value<int64_t>(0),
+      comm_turn,
+      stream_mode
+    );
+  } else {
+    all_gather_matmul_out = ib->AllGatherMatmul(
+      d_out,
+      x2,
+      ib->EmitValue(mindspore::kNone),
+      ib->Value(trans_x1_value && trans_x2_value),
+      ib->Value(trans_x1_value || (!trans_x2_value)),
+      group,
+      rank_size,
+      ib->Value<int64_t>(0),
+      comm_turn,
+      stream_mode
+    );
+  }
+  auto d_x1 = ib->TupleGetItem(all_gather_matmul_out, 0);
+  NodePtr d_x2;
+  if (trans_x2_value) {
+    d_x2 = ib->MatMul(ib->TupleGetItem(all_gather_matmul_out, 1), x1, (!trans_x1_value) || trans_x2_value, trans_x1_value && trans_x2_value);
+  } else {
+    d_x2 = ib->MatMul(x1, ib->TupleGetItem(all_gather_matmul_out, 1), (!trans_x1_value) || trans_x2_value, trans_x1_value && trans_x2_value);
+  }
+
+  return {
+    d_x1,
+    d_x2,
+    ib->OutZeros(bias),
+    ib->OutZeros(trans_x1),
+    ib->OutZeros(trans_x2),
+    ib->Tensor(0),
+    ib->OutZeros(rank_size),
+    ib->Tensor(0),
+    ib->OutZeros(comm_turn),
+    ib->OutZeros(stream_mode)
+  };
+});
+
 REG_BPROP_BUILDERS_END
 }  // namespace mindspore::expander::bprop

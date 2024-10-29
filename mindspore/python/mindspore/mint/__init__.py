@@ -364,6 +364,8 @@ from mindspore.ops.auto_generate import logaddexp_ext as logaddexp
 # 610
 from mindspore.ops.function.math_func import nan_to_num
 
+from mindspore.ops.auto_generate import all_gather_matmul, matmul_reduce_scatter
+
 
 def add(input, other, *, alpha=1):
     r"""
@@ -1554,6 +1556,9 @@ __all__ = [
 
     # 610
     'nan_to_num',
+
+    'all_gather_matmul',
+    'matmul_reduce_scatter',
 ]
 
 setattr(tensor_operator_registry_for_mint, 'add', add)

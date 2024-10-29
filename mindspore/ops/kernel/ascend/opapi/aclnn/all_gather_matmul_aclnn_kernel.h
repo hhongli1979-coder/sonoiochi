@@ -35,11 +35,11 @@ class AllGatherMatmulAscend : public AclnnKernelMod {
 
  private:
   DEFINE_GET_WORKSPACE_FOR_RESIZE()
-  std::pair<KernelTensor *, bool> input_a_;
-  std::pair<KernelTensor *, bool> input_b_;
-  bool trans_a_;
-  bool trans_b_;
-  void InitializeCommunicationAttributes();
+  std::pair<KernelTensor *, bool> input_x1_;
+  std::pair<KernelTensor *, bool> input_x2_;
+  bool trans_x1_;
+  bool trans_x2_;
+  void InitializeInputs(const std::vector<KernelTensor *> &inputs);
   std::string group_;
   std::string hccl_inner_comm_name_;
   int64_t gather_index_;

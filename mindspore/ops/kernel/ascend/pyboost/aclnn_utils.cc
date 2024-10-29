@@ -20,6 +20,9 @@
 #include "runtime/pipeline/pipeline.h"
 #include "runtime/pipeline/task/device_task.h"
 #include "runtime/pynative/op_executor.h"
+#include "plugin/device/ascend/hal/hardware/ascend_collective_comm/ascend_collective_comm_lib.h"
+#include "plugin/device/ascend/hal/hardware/ascend_collective_comm/dummy_ascend_collective_comm_lib.h"
+
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
@@ -34,6 +37,13 @@ std::pair<int64_t, int64_t> UpdateGeneratorState(const tensor::BaseTensorPtr &se
   auto offset_value = *offset_ptr;
   *offset_ptr += step;
   return {seed_value, offset_value};
+}
+
+std::string GetCommName(const std::string &group) {
+  if (!common::GetEnv(kSimulationLevel).empty()) {
+    return device::DummyAscendCollectiveCommLib::GetInstance().HcclInnerCommName(group);
+  }
+  return device::ascend::AscendCollectiveCommLib::GetInstance().HcclInnerCommName(group);
 }
 }  // namespace pyboost
 }  // namespace kernel
