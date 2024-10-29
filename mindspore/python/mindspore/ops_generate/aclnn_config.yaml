@@ -352,3 +352,6 @@ InplaceErfinv: 'aclnnInplaceErfinv'
 
 # 1039
 InplaceFloor: 'aclnnInplaceFloor'
+
+# 1045
+InplaceUniform: 'aclnnInplaceUniform'
