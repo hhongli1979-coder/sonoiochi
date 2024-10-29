@@ -327,6 +327,7 @@ from mindspore.ops.function.random_func import randn_ext as randn
 from mindspore.ops.function.random_func import randn_like_ext as randn_like
 from mindspore.ops.function.random_func import randint_ext as randint
 from mindspore.ops.function.random_func import randint_like_ext as randint_like
+from mindspore.ops.function.random_func import randperm_ext as randperm
 # 210
 from mindspore.ops.auto_generate import floor
 # 231
@@ -1590,6 +1591,7 @@ __all__ = [
     'randn_like',
     'randint',
     'randint_like',
+    'randperm',
     # 210
     'floor',
     # 231
