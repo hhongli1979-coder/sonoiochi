@@ -27,13 +27,9 @@ class CustomOperator : public Operator {
   ~CustomOperator() override = default;
 
   void CustomInputRegister(const string &name);
-
   void CustomOptionalInputRegister(const string &name);
-
   void CustomOutputRegister(const string &name);
-
   void CustomRequiredAttrRegister(const string &name);
-
   void CustomInferFuncRegister(const std::function<graphStatus(Operator &)> &func);
 };
 }  // namespace ge

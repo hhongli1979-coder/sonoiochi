@@ -15,6 +15,8 @@
  */
 
 #include "transform/acl_ir/op_api_lib.h"
+#include <map>
+
 namespace mindspore::transform {
 namespace {
 

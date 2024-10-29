@@ -16,6 +16,8 @@
 
 #ifndef MINDSPORE_CCSRC_TRANSFORM_ACL_IR_OP_API_CONVERT_UTILS_H_
 #define MINDSPORE_CCSRC_TRANSFORM_ACL_IR_OP_API_CONVERT_UTILS_H_
+#include <vector>
+#include <tuple>
 #include "transform/acl_ir/acl_helper.h"
 #include "transform/acl_ir/op_api_lib.h"
 #include "ir/device_sync.h"
