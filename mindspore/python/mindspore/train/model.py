@@ -28,6 +28,7 @@ import numpy as np
 
 import mindspore
 import mindspore.dataset as ds
+from time import perf_counter
 from mindspore import log as logger
 from mindspore.train.serialization import save_checkpoint, load_checkpoint
 from mindspore.train.callback._checkpoint import ModelCheckpoint, _chg_ckpt_file_name_if_same_exist
@@ -899,27 +900,58 @@ class Model:
             self._reset_training_step_for_normal_process(cb_params, dataset_helper)
 
             # For data sink dataset_helper only iter once, other wise iter epoch_size times.
+            rank_id = int(os.getenv("RANK_ID", "1"))
+            profile_loss = os.getenv("ENABLE_HOST_PROF", False)
             for inputs in dataset_helper:
+                if profile_loss and rank_id % 1024 == 0:
+                    get_inputs_start_time = perf_counter()
                 if is_graph:
+                    if profile_loss and rank_id % 1024 == 0:
+                        get_sink_size_start_time = perf_counter()
                     cb_params.cur_step_num += dataset_helper.sink_size()
+                    if profile_loss and rank_id % 1024 == 0:
+                        get_sink_size_end_time = perf_counter()
+                        get_sink_size_time = (get_sink_size_end_time - get_sink_size_start_time) * 1000
                 else:
                     cb_params.cur_step_num += 1
                 self._current_step_num = int((cb_params.cur_step_num - 1) % cb_params.batch_num + 1)
                 self._store_training_step_info(cb_params)
                 cb_params.train_dataset_element = inputs
+                if profile_loss and rank_id % 1024 == 0:
+                    callback_begin_start_time = perf_counter()
                 list_callback.on_train_step_begin(run_context)
+                if profile_loss and rank_id % 1024 == 0:
+                    callback_begin_end_time = perf_counter()
+                    callback_begin_cost_time = (callback_begin_end_time - callback_begin_start_time) * 1000
                 train_network = self._check_network_mode(train_network, True)
+                if profile_loss and rank_id % 1024 == 0:
+                    train_net_start_time = perf_counter()
                 outputs = train_network(*inputs)
+                if profile_loss and rank_id % 1024 == 0:
+                    train_net_end_time = perf_counter()
+                    train_net_cost_time = (train_net_end_time - train_net_start_time) * 1000
                 cb_params.net_outputs = outputs
 
                 # In disaster recovery scenarios, need not to execute callbacks if this step executes failed.
                 need_exec_callback_step_end = not (self.enable_recovery and _get_recovery_context("need_reset"))
                 if need_exec_callback_step_end:
+                    if profile_loss and rank_id % 1024 == 0:
+                        callback_end_start_time = perf_counter()
                     list_callback.on_train_step_end(run_context)
+                    if profile_loss and rank_id % 1024 == 0:
+                        callback_end_end_time = perf_counter()
+                        callback_end_cost_time = (callback_end_end_time - callback_end_start_time) * 1000
 
                 # Embedding cache server only run one step.
                 if is_embedding_cache_server:
                     break
+                if profile_loss and rank_id % 1024 == 0:
+                    get_inputs_end_time = perf_counter()
+                    get_inputs_cost_time = (get_inputs_end_time - get_inputs_start_time) * 1000
+                    logger.warning(f"end-to-end per_step time: {get_inputs_cost_time} ms, get sink size cost time: "
+                                   f"{get_sink_size_time} ms, callback begin cost {callback_begin_cost_time}, "
+                                   f"call train net cost: {train_net_cost_time} ms, "
+                                   f"callback end cost: {callback_end_cost_time} ms")
 
             dataset_helper.continue_send()
 
