@@ -139,7 +139,11 @@ void DvmKernelAscend::Flush() {
       runtime::OpExecutor::DispatchLaunchTask([this, stream_ptr]() {
         runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative,
                                            runtime::ProfilerEvent::kPyNativeLaunchTask, "FlushEager", false);
-        kernel_.EagerLaunch(stream_ptr);
+        if (profiler::Profiler::GetInstance(kAscendDevice)->GetEnableFlag()) {
+          kernel_.EagerMsProfLaunch(stream_ptr);
+        } else {
+          kernel_.EagerLaunch(stream_ptr);
+        }
         static auto sync = MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE) ||
                            MsContext::GetInstance()->get_param<std::string>(MS_CTX_DETERMINISTIC) == "ON";
         if (sync) {
