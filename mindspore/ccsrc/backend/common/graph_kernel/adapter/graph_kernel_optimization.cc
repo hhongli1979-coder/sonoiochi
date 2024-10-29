@@ -99,6 +99,7 @@ void GraphKernelOptimizer::Init() const {
   SPLIT_MODEL_REGISTER(kGPUDevice, inner::SplitModelGpu);
 }
 
+
 PassManagerPtr GraphKernelOptimizer::PreProcess() const {
   auto pm = std::make_shared<GraphKernelPassManager>(0, "preprocess");
   // Remove redundant TupleGetItem to enable cluster ops before and after TupleGetItem
