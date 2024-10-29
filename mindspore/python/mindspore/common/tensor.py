@@ -2557,8 +2557,13 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             self.slice_shape_of_persistent_data_ = data_shape
             self.slice_num_of_persistent_data_ = slice_num_of_persistent_data
 
+        from mindspore.common.initializer import Zero as ZeroInitializer
+
         try:
-            data = np.ndarray(data_shape, dtype=mstype.dtype_to_nptype(self.dtype))
+            if isinstance(self.init, ZeroInitializer):
+                data = np.zeros(data_shape, dtype=mstype.dtype_to_nptype(self.dtype))
+            else:
+                data = np.ndarray(data_shape, dtype=mstype.dtype_to_nptype(self.dtype))
         except ValueError as e:
             msg = "Error shape={}".format(shape)
             logger.critical(msg)
@@ -2593,9 +2598,10 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
                     np.random.seed(self._np_seed)
                     self.init.seed, _ = self.seed
 
-        with seed_context(self.init):
-            if slice_num_of_persistent_data == 1:
-                self.init(data)
+        if not isinstance(self.init, ZeroInitializer):
+            with seed_context(self.init):
+                if slice_num_of_persistent_data == 1:
+                    self.init(data)
         self.init = None
 
         # At embedding cache scenes. When size of tensor is out of range, we store data to persistent storage
