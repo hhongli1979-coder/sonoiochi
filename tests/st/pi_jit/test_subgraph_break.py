@@ -1009,6 +1009,46 @@ def test_function_output_type_unsupported_v3():
     assert_graph_break_count(compiled_f1, 1)
 
 
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_function_output_type_unsupported_v4():
+    """
+    Feature: test graph break in call_function.
+    Description: f1 call f2, and f2 will return f3. Then f1 will call f3.
+    Expectation: The result of PIJit is same as pynative.
+    """
+    VAR = 0.25
+
+    def f3(x: Tensor, y: int) -> Tensor:
+        z = x * y
+        a = VAR
+        print('GRAPH BREAK', end='\n\n')
+        z = z + x
+        return z * a
+
+    def f2(a: Tensor, b: dict) -> callable:
+        c = a + b['value']
+        c = c * 2
+        return f3, c
+
+    def f1(x: Tensor, y: tuple) -> Tensor:
+        z = x + y[0]
+        z = z * y[1]
+        z = z - x
+        f, c = f2(z, {'value': y[1]})
+        result = f(z, y[0])
+        return result + c
+
+    x = Tensor([1.0, 2.0, 3.0])
+    y = (2, 3)
+    o1 = f1(x, y)
+
+    compiled_f1 = jit(f1, mode='PIJit', jit_config=jit_cfg)
+    o2 = compiled_f1(x, y)
+
+    match_array(o1, o2, error=7)
+    assert_graph_break_count(compiled_f1, 1)
+
+
 GLOBAL_SCALE = 2.0
 GLOBAL_TENSOR = ops.ones((4, 4))
 
