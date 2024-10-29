@@ -453,73 +453,105 @@ PythonArgParser::PythonArgParser(std::vector<std::string> fmts, const std::strin
   }
 }
 
-std::string PythonArgParser::parse_error(const py::list &args, const py::dict &kwargs) {
-  std::vector<std::string> arg_info_list;
+std::string PythonArgParser::parse_error(const py::list &args, const py::dict &kwargs, const bool &is_method) {
+  std::vector<std::string> type_list = is_method ? std::vector<std::string>{"Tensor"} : std::vector<std::string>{};
   for (const auto &py_arg : args) {
-    (void)arg_info_list.emplace_back(
+    (void)type_list.emplace_back(
       PyNativeAlgo::PyParser::BuilidPyInputTypeString(py::reinterpret_borrow<py::object>(py_arg)));
   }
   for (const auto &py_kwarg : kwargs) {
     std::string kwarg_info = py::str(py_kwarg.first);
     kwarg_info += "=";
     kwarg_info += PyNativeAlgo::PyParser::BuilidPyInputTypeString(py::reinterpret_borrow<py::object>(py_kwarg.second));
-    (void)arg_info_list.emplace_back(kwarg_info);
+    (void)type_list.emplace_back(kwarg_info);
   }
-  return prim::BuildFunctionalErrorMsg(function_name_, arg_info_list);
+  return prim::BuildFunctionalErrorMsg(function_name_, type_list);
+}
+
+template <typename T, typename U>
+bool check_list_type(const py::object &obj) {
+  if (!py::isinstance<T>(obj)) {
+    return false;
+  }
+  auto seq = py::cast<T>(obj);
+  size_t size = seq.size();
+  for (size_t i = 0; i < size; ++i) {
+    if (!py::isinstance<U>(seq[i])) {
+      return false;
+    }
+  }
+  return true;
+}
+
+template <typename T, typename U>
+bool check_item_type(const py::object &obj, const size_t &index) {
+  if (!py::isinstance<T>(obj)) {
+    return false;
+  }
+  auto seq = py::cast<T>(obj);
+  if (!py::isinstance<U>(seq[index])) {
+    return false;
+  }
+  return true;
+}
+
+bool check_args_as_intlist(const py::object &obj, bool as_intlist) {
+  return as_intlist && (py::isinstance<py::int_>(obj) || check_item_type<py::list, py::int_>(obj, kIndex0) ||
+                        check_item_type<py::tuple, py::int_>(obj, kIndex0));
+}
+
+bool FunctionSignature::CheckParamValid(const py::object &obj, const FunctionParameter &param) {
+  if (py::isinstance<py::none>(obj)) {
+    if (!param.allow_none_) {
+      return false;
+    }
+    return true;
+  } else if (param.check(obj)) {
+    return true;
+  }
+  return false;
 }
 
 bool FunctionSignature::parse(const py::list &args, const py::dict &kwargs, py::list *python_args) {
   size_t nargs = args ? args.size() : 0;
   size_t nkwargs = kwargs ? kwargs.size() : 0;
   size_t arg_pos = 0;
-  if (nargs > max_args_) {
+  bool as_intlist =
+    (max_args_ == 1) && (params_[0].type_ == OP_DTYPE::DT_LIST_INT || params_[0].type_ == OP_DTYPE::DT_TUPLE_INT);
+
+  if (nargs > max_args_ && !as_intlist) {
     return false;
   }
   for (auto &param : params_) {
     bool is_kwd = false;
     py::object obj;
-    bool obj_not_found = true;
     if (arg_pos < nargs) {
-      obj_not_found = false;
       obj = (args)[arg_pos];
     } else if (kwargs) {
       is_kwd = true;
       py::str key_object(param.name_);
       if (PyDict_Contains(kwargs.ptr(), key_object.ptr())) {
-        obj_not_found = false;
         obj = py::reinterpret_borrow<py::object>(PyDict_GetItem(kwargs.ptr(), key_object.ptr()));
-      } else {
-        obj_not_found = true;
+        nkwargs--;
       }
     }
-
-    if (obj_not_found) {
+    bool check_arg_as_intlist = !is_kwd && (arg_pos++ == 0) && as_intlist;
+    if (!obj) {
       if (!param.optional_) {
         return false;
       }
       python_args->append(param.get_default_value());
-    } else if (py::isinstance<py::none>(obj)) {
-      if (!param.allow_none_) {
-        return false;
-      }
+    } else if (CheckParamValid(obj, param)) {
       python_args->append(obj);
-    } else if (param.check(obj)) {
-      python_args->append(obj);
+    } else if (check_args_as_intlist(args, check_arg_as_intlist)) {
+      // tensor.reshape(1, 2, 3) as tensor.reshape((1, 2, 3))
+      python_args->append(args);
+      arg_pos = nargs;
     } else {
       return false;
     }
-
-    if (!is_kwd) {
-      arg_pos++;
-    } else if (obj) {
-      nkwargs--;
-    }
   }
-
-  if (nkwargs > 0) {
-    return false;
-  }
-  return true;
+  return nkwargs == 0;
 }
 
 FunctionSignature::FunctionSignature(const std::string &fmt, int index) : min_args_(0), max_args_(0), index_(index) {
@@ -649,21 +681,6 @@ bool check_bool_list(const py::object &obj) {
   return true;
 }
 
-template <typename T, typename U>
-bool check_list_type(const py::object &obj) {
-  if (!py::isinstance<T>(obj)) {
-    return false;
-  }
-  auto seq = py::cast<T>(obj);
-  size_t size = seq.size();
-  for (size_t i = 0; i < size; ++i) {
-    if (!py::isinstance<U>(seq[i])) {
-      return false;
-    }
-  }
-  return true;
-}
-
 template <typename T>
 bool is_scalar_list(const py::object &obj) {
   if (!py::isinstance<T>(obj)) {
@@ -747,7 +764,7 @@ bool TypeCheck(const py::object &obj, const ops::OP_DTYPE &type, bool optional) 
   return false;
 }
 
-bool FunctionParameter::check(const py::object &obj) {
+bool FunctionParameter::check(const py::object &obj) const {
   if (!TypeCheck(obj, type_, optional_)) {
     bool res = std::accumulate(cast_types_.begin(), cast_types_.end(), false,
                                [&](bool acc, const auto &type) { return acc || TypeCheck(obj, type, optional_); });
