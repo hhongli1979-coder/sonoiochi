@@ -65,7 +65,8 @@ from mindspore.ops._utils.utils import ms_arrange
 
 from mindspore.ops.auto_generate import cat, range, scatter_nd, deepcopy, masked_fill, diagonal, expand_dims, \
     flip, transpose, triu, unsorted_segment_sum, diag, gather, gather_d, gather_nd, reshape, masked_select, \
-    broadcast_to, strided_slice, ones, zeros, max_, min_, select, zero_, type_as, view_as
+    broadcast_to, strided_slice, ones, zeros, max_, min_, select, zero_, type_as, view_as, index_fill_scalar, \
+    index_fill_tensor
 from mindspore.ops.auto_generate import tensor_scatter_elements as tensor_scatter_elements_ext
 from mindspore.ops.auto_generate.gen_ops_prim import scatter_add_ext_op, gather_d_op
 from mindspore.ops.operations.manually_defined import tile, rank, scalar_cast
@@ -4306,11 +4307,14 @@ def index_fill(x, axis, index, value):
          [-2. 5. -2.]
          [-2. 8. -2.]]
     """
-    if isinstance(axis, int) and not isinstance(axis, bool):
-        axis = cast_(axis, mstype.int32)
+    # if isinstance(axis, int) and not isinstance(axis, bool):
+    #     axis = cast_(axis, mstype.int32)
     if isinstance(value, (bool, float, int)):
-        value = cast_(value, x.dtype)
-    return index_fill_(x, axis, index, value)
+        # value = cast_(value, x.dtype)
+        return index_fill_scalar(x, axis, index, value)
+    if isinstance(value, Tensor):
+        return index_fill_tensor(x, axis, index, value)
+    raise TypeError(f"for 'index_fill', 'value' must be a number or Tensor, but got {type(value)}.")
 
 
 @constexpr
