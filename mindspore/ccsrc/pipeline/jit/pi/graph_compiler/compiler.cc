@@ -93,7 +93,8 @@ py::tuple MergeAllArgments(PyObject *args, PyObject *kwargs) {
 }
 
 py::tuple EliminateStubTensor(const py::tuple &args) {
-  static bool enable_pynative_graph_pipeline = common::IsEnableRuntimeConfig(common::kRuntimePyNativeAndGraphPipeline);
+  static bool enable_pynative_graph_pipeline =
+    !common::IsDisableRuntimeConfig(common::kRuntimePyNativeAndGraphPipeline);
   py::tuple new_args = py::reinterpret_steal<py::tuple>(PyTuple_New(args.size()));
   for (size_t idx = 0; idx < args.size(); idx++) {
     if (!enable_pynative_graph_pipeline) {

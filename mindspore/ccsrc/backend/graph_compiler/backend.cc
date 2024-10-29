@@ -508,7 +508,8 @@ void MindRTBackend::RunGraphByActors(const ActorInfo &actor_info, const GraphCom
   }
   MS_EXCEPTION_IF_NULL(actor_set);
 
-  static bool enable_pynative_graph_pipeline = common::IsEnableRuntimeConfig(common::kRuntimePyNativeAndGraphPipeline);
+  static bool enable_pynative_graph_pipeline =
+    !common::IsDisableRuntimeConfig(common::kRuntimePyNativeAndGraphPipeline);
   bool is_pynative_bprop_graph = root_graph_->has_flag(kFlagIsPynativeBpropGraph);
   if (enable_pynative_graph_pipeline && !is_pynative_bprop_graph) {
     if (outputs->size() != 1) {

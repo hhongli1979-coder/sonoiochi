@@ -604,7 +604,8 @@ py::object Jit::GradJit(const py::object &out, const py::args &args) {
   ValuePtr added_out_v = nullptr;
   const auto &op_run_info = GetOpRunInfo(out, args, graph_phase_, jit_forward_graph);
 
-  static bool enable_pynative_graph_pipeline = common::IsEnableRuntimeConfig(common::kRuntimePyNativeAndGraphPipeline);
+  static bool enable_pynative_graph_pipeline =
+    !common::IsDisableRuntimeConfig(common::kRuntimePyNativeAndGraphPipeline);
   bool is_stub_out = enable_pynative_graph_pipeline;
 
   if (forward_modify_output) {

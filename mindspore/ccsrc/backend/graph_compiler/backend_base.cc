@@ -1471,7 +1471,7 @@ void MindRTBackendBase::ConstructOutputs(runtime::ActorSet *actor_set, VectorRef
       actor_set->output_actor_->UpdateOutputDeviceAddress();
     }
     static bool enable_pynative_graph_pipeline =
-      common::IsEnableRuntimeConfig(common::kRuntimePyNativeAndGraphPipeline);
+      !common::IsDisableRuntimeConfig(common::kRuntimePyNativeAndGraphPipeline);
     bool is_pynative_bprop_graph = root_graph->has_flag(kFlagIsPynativeBpropGraph);
     if (enable_pynative_graph_pipeline && !is_pynative_bprop_graph) {
       return;
@@ -1564,7 +1564,8 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
   MS_EXCEPTION_IF_NULL(graph_iter->second);
   const auto &graph_compiler_info = *(graph_iter->second);
 
-  static bool enable_pynative_graph_pipeline = common::IsEnableRuntimeConfig(common::kRuntimePyNativeAndGraphPipeline);
+  static bool enable_pynative_graph_pipeline =
+    !common::IsDisableRuntimeConfig(common::kRuntimePyNativeAndGraphPipeline);
   bool enable_run_graph_by_single_op =
     std::any_of(graph_compiler_info.graphs_.begin(), graph_compiler_info.graphs_.end(),
                 [](const KernelGraphPtr &graph) { return graph->has_flag(kFlagEnableRunGraphBySingleOp); });
