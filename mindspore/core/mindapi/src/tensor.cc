@@ -41,6 +41,14 @@ const void *Tensor::data() const { return ToRef<TensorImpl>(impl_).data_c(); }
 
 void *Tensor::data() { return ToRef<TensorImpl>(impl_).data_c(); }
 
+void *Tensor::device_data() const {
+  const auto &addr = ToRef<TensorImpl>(impl_).device_address();
+  if (addr == nullptr) {
+    return nullptr;
+  }
+  return addr->GetMutablePtr();
+}
+
 size_t Tensor::DataSize() const { return ToRef<TensorImpl>(impl_).DataSize(); }
 
 size_t Tensor::Size() const { return ToRef<TensorImpl>(impl_).Size(); }

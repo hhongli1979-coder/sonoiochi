@@ -435,6 +435,7 @@ set(BACKEND_SUB_COMP
         runtime/pynative
         runtime/pipeline
         runtime/data_queue
+        mindapi
         plugin/device/cpu/hal/device
         plugin/device/cpu/hal/hardware
         plugin/device/cpu/hal/profiler

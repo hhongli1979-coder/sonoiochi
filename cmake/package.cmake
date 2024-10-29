@@ -403,12 +403,24 @@ install(
     COMPONENT mindspore
 )
 
+## Public header files for mindapi
+install(DIRECTORY ${CMAKE_SOURCE_DIR}/mindspore/core/include/mindapi/base
+    DESTINATION ${INSTALL_BASE_DIR}/include/mindapi
+    COMPONENT mindspore)
 install(
     FILES
-        ${CMAKE_SOURCE_DIR}/mindspore/core/include/mindapi/base/format.h
-        ${CMAKE_SOURCE_DIR}/mindspore/core/include/mindapi/base/type_id.h
-        ${CMAKE_SOURCE_DIR}/mindspore/core/include/mindapi/base/types.h
-    DESTINATION ${INSTALL_BASE_DIR}/include/mindapi/base
+        ${CMAKE_SOURCE_DIR}/mindspore/core/include/mindapi/ir/common.h
+        ${CMAKE_SOURCE_DIR}/mindspore/core/include/mindapi/ir/value.h
+        ${CMAKE_SOURCE_DIR}/mindspore/core/include/mindapi/ir/tensor.h
+    DESTINATION ${INSTALL_BASE_DIR}/include/mindapi/ir
+    COMPONENT mindspore)
+install(DIRECTORY ${CMAKE_SOURCE_DIR}/mindspore/core/include/mindapi/utils
+    DESTINATION ${INSTALL_BASE_DIR}/include/mindapi
+    COMPONENT mindspore)
+
+## third_party header files
+install(DIRECTORY ${pybind11_INC}/pybind11
+    DESTINATION ${INSTALL_BASE_DIR}/include/third_party
     COMPONENT mindspore)
 
 ## config files
