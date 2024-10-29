@@ -376,14 +376,11 @@ StubNodePtr MakeStubNode(const AbstractBasePtr &abs) {
 }
 
 void FlattenStubNode(const StubNodePtr &node, std::vector<StubNodePtr> *flatten_stub_nodes) {
+  MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(flatten_stub_nodes);
-  if (node->isa<SequenceNode>()) {
-    auto seq = node->cast<std::shared_ptr<SequenceNode>>();
-    MS_EXCEPTION_IF_NULL(seq);
+  auto seq = node->cast<std::shared_ptr<SequenceNode>>();
+  if (seq) {
     auto &elements = seq->Elements();
-    if (elements.empty()) {
-      return;
-    }
     for (size_t i = 0; i < elements.size(); ++i) {
       FlattenStubNode(elements[i], flatten_stub_nodes);
     }

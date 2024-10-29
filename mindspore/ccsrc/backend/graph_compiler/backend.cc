@@ -520,11 +520,10 @@ void MindRTBackend::RunGraphByActors(const ActorInfo &actor_info, const GraphCom
     }
     auto stub_output = utils::cast<stub::StubNodePtr>((*outputs)[0]);
     MS_EXCEPTION_IF_NULL(stub_output);
-    std::shared_ptr<std::vector<stub::StubNodePtr>> flatten_stub_nodes =
-      std::make_shared<std::vector<stub::StubNodePtr>>();
-    stub::FlattenStubNode(stub_output, flatten_stub_nodes.get());
-
-    actor_set->output_actor_->SetStubOutput(flatten_stub_nodes);
+    auto &flatten_stub_nodes = actor_set->output_actor_->GetFlattenStubNodes();
+    runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kOutputProcess,
+                                       "FlattenStubNode");
+    stub::FlattenStubNode(stub_output, &flatten_stub_nodes);
   }
 
   if (root_graph_->has_flag(kFlagIsPynativeBpropGraph)) {

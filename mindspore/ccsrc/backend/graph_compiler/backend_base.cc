@@ -1575,6 +1575,8 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
     MS_EXCEPTION_IF_NULL(root_graph_);
     const auto output_node = root_graph_->output();
     MS_EXCEPTION_IF_NULL(output_node);
+    runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kOutputProcess,
+                                       "MakeStubNode");
     auto stub_output = stub::MakeStubNode(output_node->abstract());
     MS_EXCEPTION_IF_NULL(stub_output);
     outputs->push_back(stub_output);

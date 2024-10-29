@@ -396,6 +396,8 @@ bool HostQueueDataSourceActor::IsSameDeviceType() const {
 }
 
 void HostQueueDataSourceActor::ReleaseData() {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kOutputProcess,
+                                     "DataSourceActorReleaseData");
   // The step end need free the host queue tensor.
   MS_EXCEPTION_IF_NULL(host_queue_);
   host_queue_->Pop();
