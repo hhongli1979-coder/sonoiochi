@@ -2295,6 +2295,17 @@ REG_BPROP_BUILDER("Erfinv").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
   return {dx};
 });
 
+REG_BPROP_BUILDER("InplaceErfinv").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto dout = ib->GetInput(kIndex2);
+  auto x_type = ib->GetDtype(x);
+  auto sqrt = ib->Sqrt(ib->Tensor(pi, x_type));
+  auto root_pi_over_two = ib->RealDiv(sqrt, ib->Tensor(2, x_type));
+  auto exp_self_erfinv_pow_2 = ib->Exp(ib->Pow(ib->Erfinv(x), ib->Tensor(2, x_type)));
+  auto dx = ib->Mul(ib->Mul(root_pi_over_two, exp_self_erfinv_pow_2), dout);
+  return {dx};
+});
+
 REG_BPROP_BUILDER("Bernoulli").SetUnusedInputs({i0, i1, i2, i3}).SetBody(ReturnZeros);
 
 REG_BPROP_BUILDER("BernoulliExt").SetUnusedInputs({i3, i4}).SetBody(BODYFUNC(ib) {

@@ -4239,6 +4239,15 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('erfinv')(self)
 
+    def erfinv_(self):
+        r"""
+        In-place version of erfinv(), for details, please refer to :func:`mindspore.ops.erfinv`.
+
+        .. warning::
+            This is an experimental API that is subject to change or deletion.
+        """
+        return tensor_operator_registry.get('erfinv_')(self)
+
     def less_equal(self, other):
         r"""
         For details, please refer to :func:`mindspore.ops.less_equal`.
