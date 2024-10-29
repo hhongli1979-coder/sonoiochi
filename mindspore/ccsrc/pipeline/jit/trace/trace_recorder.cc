@@ -476,6 +476,15 @@ void TraceRecorder::SetTupleNode(const py::tuple &tuple_obj, const AnfNodePtr &n
     if (!IsMutable(tuple_obj) && !py::isinstance<tensor::MetaTensor>(tuple_obj[i])) {
       continue;
     }
+
+    if (prim != nullptr &&
+        (prim->name().find("T-PrimFunc-InnerComm") == 0 || prim->name().find("T-PrimFunc-FlashAttentionScore") == 0)) {
+      MS_LOG(ERROR) << "Attach for special op, " << prim->name() << ", node: " << node->DebugString()
+                    << ", obj: " << py::str(tuple_obj[i]);
+      SetNode(tuple_obj[i], node, debug_info, set_abstract);
+      return;
+    }
+
     // Create Tuple GetItem CNode.
     AnfNodePtrList tuple_getitem_inputs = {NewValueNode(prim::kPrimTupleGetItem)};
     (void)tuple_getitem_inputs.emplace_back(node);
