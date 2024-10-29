@@ -51,10 +51,26 @@ ValueTuplePtr GetTransposePerm(const BaseTensorPtr &weight_tensor) {
 void DenseAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                           const BaseTensorPtr &weight_tensor, const std::optional<BaseTensorPtr> &bias_tensor) {
   MS_LOG(DEBUG) << "Dense Launch start";
-  // the scenario of bias.rank >= 2D is not supported currently.
-  if (bias_tensor.has_value() && bias_tensor.value()->shape().size() >= kDim2) {
-    MS_EXCEPTION(ValueError) << "For Dense, the dim of bias should be equal to 0 or 1"
-                             << ", but got dim of bias is " << bias_tensor.value()->shape().size() << ".";
+  auto x_type = input_tensor->Dtype();
+  auto w_type = input_tensor->Dtype();
+  // all dtypes should be the same
+  if (x_type->type_id() != w_type->type_id()) {
+    MS_EXCEPTION(TypeError) << "For Dense'"
+                            << "', the type of 'input' should be same as 'weight', but got 'input' with type Tensor["
+                            << x_type->ToString() << "] and 'weight' with type Tensor[" << w_type->ToString() << "].";
+  }
+  if (bias_tensor.has_value()) {
+    auto b_value = bias_tensor.value();
+    auto b_type = b_value->Dtype();
+    if (x_type->type_id() != b_type->type_id()) {
+      MS_EXCEPTION(TypeError) << "For Dense, all dtypes should be the same, but got 'input' with type Tensor["
+                              << x_type->ToString() << "] and 'bias' with type Tensor[" << b_type->ToString() << "].";
+    }
+    // the scenario of bias.rank >= 2D is not supported currently.
+    if (b_value->shape().size() >= kDim2) {
+      MS_EXCEPTION(ValueError) << "For Dense, the dim of bias should be equal to 0 or 1"
+                               << ", but got dim of bias is " << b_value->shape().size() << ".";
+    }
   }
   size_t w_rank = weight_tensor->shape().size();
   if (w_rank != kDim1 && w_rank != kDim2) {
@@ -86,7 +102,8 @@ void DenseAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorP
     for (size_t i = 0; i < input_tensor_rank - 1; ++i) {
       flattened_dim = flattened_dim * input_tensor_shape[i];
     }
-    std::vector<ValuePtr> flattened_vector(2);
+    int64_t flattened_vector_size = 2;
+    std::vector<ValuePtr> flattened_vector(flattened_vector_size);
     flattened_vector[kIndex0] = MakeValue(static_cast<int64_t>(flattened_dim));
     flattened_vector[kIndex1] = MakeValue(static_cast<int64_t>(input_tensor_shape[input_tensor_rank - 1]));
     ValueTuplePtr flattened_size = std::make_shared<ValueTuple>(flattened_vector);
@@ -103,7 +120,7 @@ void DenseAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorP
     std::transform(input_tensor_shape.begin(), input_tensor_shape.end(), std::back_inserter(out_shape),
                    [](int64_t x) { return MakeValue(x); });
     auto addmm_out_shape = addmm_out->shape();
-    out_shape[input_tensor_rank - 1] = MakeValue(static_cast<int64_t>(addmm_out_shape[1]));
+    out_shape[input_tensor_rank - 1] = MakeValue(static_cast<int64_t>(addmm_out_shape[kIndex1]));
     auto new_shape = std::make_shared<ValueTuple>(out_shape);
 
     auto view_op = CREATE_PYBOOST_OP(View, device_name);
