@@ -916,6 +916,19 @@ REG_BPROP_BUILDER("Mul").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   return BinopGradCommon(ib, x, y, bc_dx, bc_dy);
 });
 
+REG_BPROP_BUILDER("Muls").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto alpha = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  auto x_dtype = ib->GetDtype(x);
+
+  NodePtr bc_dx = nullptr;
+  if (x->need_compute_grad_out()) {
+    bc_dx = ib->Emit("Muls", {dout, alpha});
+  }
+  return {ib->Cast(bc_dx, x_dtype), ib->OutZeros(alpha)};
+});
+
 REG_BPROP_BUILDER("Sub").SetUnusedInputs({i0, i1, i2}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto y = ib->GetInput(kIndex1);
@@ -2852,55 +2865,39 @@ REG_BPROP_BUILDER("Lerp").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
   auto weight = ib->GetInput(kIndex2);
   auto dout = ib->GetInput(kIndex4);
   auto dout_type = ib->GetDtype(dout);
-  ValuePtr v = weight->BuildValue();
-  NodePtr sub_w, mul_w, dstart, dend, dweight;
-  if (v->isa<tensor::BaseTensor>() || v->isa<ValueAny>()) {
-    mul_w = weight;
-    dend = ib->Mul(dout, weight);
-    ib->Emit("InplaceFillScalar", {mul_w, ib->Value<int64_t>(1)});
-    sub_w = ib->Sub(mul_w, weight);
-    dstart = ib->Mul(dout, sub_w);
-    dweight = ib->Mul(dout, ib->Sub(end, start));
+  NodePtr sub_w, dstart, dend, dweight;
+  dend = ib->Mul(dout, weight);
+  auto weight_shape = ib->GetShape(weight);
+  if (IsDynamicRank(weight_shape) || IsDynamicShape(weight_shape)) {
+    sub_w = ib->Sub(ib->Tensor(1.0, ib->GetDtype(weight)), weight);
   } else {
-    auto val = GetValue<float>(v);
-    sub_w = ib->Tensor(1.0 - val, dout_type);
-    mul_w = ib->Tensor(val, dout_type);
-    dstart = ib->Mul(dout, sub_w);
-    dend = ib->Mul(dout, mul_w);
+    auto weight_tensor = ib->Emit("FillScalar", {ib->Value<ShapeVector>(weight_shape), ib->Value<float>(1.0),
+                                                 ib->Value<int64_t>(ib->GetDtype(weight)->type_id())});
+    sub_w = ib->Sub(weight_tensor, weight);
   }
-
+  dstart = ib->Mul(dout, sub_w);
+  dweight = ib->Mul(dout, ib->Sub(end, start));
   auto tmp = BinopGradCommon(ib, start, end, dstart, dend);
   dstart = tmp[0];
   dend = tmp[1];
-  if (v->isa<tensor::BaseTensor>() || v->isa<ValueAny>()) {
-    auto tmp2 = BinopGradCommon(ib, start, weight, dstart, dweight);
-    dweight = tmp2[1];
-  } else {
-    dweight = ib->ZerosLike(weight);
-  }
+  auto tmp2 = BinopGradCommon(ib, start, weight, dstart, dweight);
+  dweight = tmp2[1];
   return {dstart, dend, dweight};
 });
 
-REG_BPROP_BUILDER("Lerps").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("LerpScalar").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
   auto start = ib->GetInput(kIndex0);
   auto end = ib->GetInput(kIndex1);
   auto weight = ib->GetInput(kIndex2);
   auto dout = ib->GetInput(kIndex4);
-  dout = ib->Cast(dout, kFloat32);
-  auto dout_type = ib->GetDtype(dout);
-  NodePtr sub_w, mul_w;
-
-  auto val = ib->ScalarToTensor(weight, ib->GetDtype(start));
-  sub_w = ib->Sub(ib->Tensor(1.0), val);
-  mul_w = val;
-
-  auto dstart = ib->Mul(dout, sub_w);
-  auto dend = ib->Mul(dout, mul_w);
+  auto val = GetScalarValue<float>(weight->BuildValue());
+  NodePtr dstart = val.has_value() ? ib->Emit("Muls", {dout, ib->Value<float>(1.0 - static_cast<double>(val.value()))})
+                                   : ib->Emit("Muls", {dout, ib->ScalarSub(ib->Value<float>(1.0), weight)});
+  auto dend = ib->Emit("Muls", {dout, weight});
   auto tmp = BinopGradCommon(ib, start, end, dstart, dend);
   dstart = tmp[0];
   dend = tmp[1];
-
-  return {dstart, dend, ib->ZerosLike(weight)};
+  return {dstart, dend, ib->OutZeros(weight)};
 });
 
 REG_BPROP_BUILDER("TridiagonalMatMul").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) {

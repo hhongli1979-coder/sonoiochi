@@ -25,32 +25,36 @@ std::vector<GeneralInferParam> prepare_params() {
       InferInfoParam{ShapeVector{2, 3, 4}, kNumberTypeFloat32},
       InferInfoParam{ShapeVector{2, 3, 4}, kNumberTypeFloat32},
     })
-    .FeedExpectedOutput({{2}}, {kNumberTypeInt64});
+    .FeedExpectedOutput({{2, 3, 4}}, {kNumberTypeFloat32});
   generator
     .FeedInputArgs({
       InferInfoParam{ShapeVector{2, 3, 4}, kNumberTypeFloat16},
       InferInfoParam{ShapeVector{2, 3, 4}, kNumberTypeFloat16},
       InferInfoParam{ShapeVector{2, 3, 4}, kNumberTypeFloat16},
     })
-    .FeedExpectedOutput({{2}}, {kNumberTypeInt64});
-  generator.FeedInputArgs({
-    InferInfoParam{ShapeVector{2, 3, 4}, kNumberTypeFloat16},
-    InferInfoParam{ShapeVector{2, 1, 4}, kNumberTypeFloat16},
-    InferInfoParam{ShapeVector{2, 3, 4}, kNumberTypeFloat16},
-  });
+    .FeedExpectedOutput({{2, 3, 4}}, {kNumberTypeFloat16});
+  generator
+    .FeedInputArgs({
+      InferInfoParam{ShapeVector{2, 3, 4}, kNumberTypeFloat16},
+      InferInfoParam{ShapeVector{2, 1, 4}, kNumberTypeFloat16},
+      InferInfoParam{ShapeVector{2, 3, 4}, kNumberTypeFloat16},
+    })
+    .FeedExpectedOutput({{2, 3, 4}}, {kNumberTypeFloat16});
   return generator.Generate();
 }
 
 std::vector<GeneralInferParam> prepare_params_1() {
   GeneralInferParamGenerator generator;
-  generator.FeedInputArgs({
-    InferInfoParam{ShapeVector{2, 3, 4}, kNumberTypeFloat32},
-    InferInfoParam{ShapeVector{2, 1, 4}, kNumberTypeFloat32},
-    InferInfoParam{ShapeArray{}, kNumberTypeFloat32, CreateScalar<float>(0.5)},
-  });
+  generator
+    .FeedInputArgs({
+      InferInfoParam{ShapeVector{2, 3, 4}, kNumberTypeFloat32},
+      InferInfoParam{ShapeVector{2, 1, 4}, kNumberTypeFloat32},
+      InferInfoParam{ShapeArray{{}}, kNumberTypeFloat32, CreateScalar<float>(0.5)},
+    })
+    .FeedExpectedOutput({{2, 3, 4}}, {kNumberTypeFloat32});
   return generator.Generate();
 }
 }  // namespace
 INSTANTIATE_TEST_CASE_P(Lerp, GeneralInferTest, testing::ValuesIn(prepare_params()));
-INSTANTIATE_TEST_CASE_P(Lerps, GeneralInferTest, testing::ValuesIn(prepare_params_1()));
+INSTANTIATE_TEST_CASE_P(LerpScalar, GeneralInferTest, testing::ValuesIn(prepare_params_1()));
 }  // namespace mindspore::ops

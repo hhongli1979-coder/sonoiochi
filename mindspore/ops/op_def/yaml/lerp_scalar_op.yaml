@@ -1,5 +1,5 @@
-#operator lerps
-lerps:
+#operator lerp_scalar
+lerp_scalar:
   args:
     input:
       dtype: tensor
@@ -12,4 +12,4 @@ lerps:
       dtype: tensor
   dispatch:
     enable: True
-    Ascend: LerpsAscend
+    Ascend: LerpScalarAscend

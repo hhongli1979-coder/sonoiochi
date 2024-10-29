@@ -14,21 +14,25 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_LERPS_H_
-#define MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_LERPS_H_
+#ifndef MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_MULS_H_
+#define MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_MULS_H_
 
+#include <memory>
 #include <vector>
+#include "mindapi/base/types.h"
 #include "ops/ops_func_impl/op_func_impl.h"
 
 namespace mindspore {
 namespace ops {
-class OPS_API LerpsFuncImpl : public OpFuncImpl {
+class OPS_API MulsFuncImpl : public OpFuncImpl {
  public:
-  ShapeArray InferShape(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const override;
-  std::vector<TypeId> InferType(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const override;
-  bool GeneralInferRegistered() const override { return true; };
+  BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
+  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
+  // simply infer
+  ShapeArray InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const override;
+  TypePtrList InferType(const PrimitivePtr &primitive, const ValuePtrList &input_values) const override;
 };
 }  // namespace ops
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_LERPS_H_
+#endif  // MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_MULS_H_

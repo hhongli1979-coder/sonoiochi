@@ -38,15 +38,14 @@ def lerp_backward_func(x, y, z):
 
 def set_mode(mode):
     if mode == "GRAPH_MODE":
-        ms.context.set_context(mode=ms.GRAPH_MODE, jit_config={"jit_level": "O0"})
+        ms.context.set_context(mode=ms.GRAPH_MODE,
+                               jit_config={"jit_level": "O0"})
     else:
         ms.context.set_context(mode=ms.PYNATIVE_MODE)
 
 
 @arg_mark(
-    plat_marks=[
-        "platform_ascend"
-    ],
+    plat_marks=["platform_ascend"],
     level_mark="level0",
     card_mark="onecard",
     essential_mark="essential",
@@ -59,27 +58,26 @@ def test_mint_lerp_normal(context_mode):
     Expectation: expect correct result.
     """
     set_mode(context_mode)
-    x = generate_random_input((2,3,4), np.float32)
-    y = generate_random_input((2,3,4), np.float32)
-    z = generate_random_input((2,3,4), np.float32)
+    x = generate_random_input((2, 3, 4), np.float32)
+    y = generate_random_input((2, 3, 4), np.float32)
+    z = generate_random_input((2, 3, 4), np.float32)
     output = lerp_forward_func(ms.Tensor(x), ms.Tensor(y), ms.Tensor(z))
-    backward_output = lerp_backward_func(ms.Tensor(x), ms.Tensor(y), ms.Tensor(z))
+    backward_output = lerp_backward_func(ms.Tensor(x), ms.Tensor(y),
+                                         ms.Tensor(z))
     assert output.asnumpy().dtype == "float32"
-    assert output.asnumpy().shape == (2,3,4)
+    assert output.asnumpy().shape == (2, 3, 4)
     assert backward_output[0].asnumpy().dtype == "float32"
-    assert backward_output[0].asnumpy().shape == (2,3,4)
-    output = lerp_forward_func(ms.Tensor(x), ms.Tensor(y) ,0.5)
+    assert backward_output[0].asnumpy().shape == (2, 3, 4)
+    output = lerp_forward_func(ms.Tensor(x), ms.Tensor(y), 0.5)
     backward_output = lerp_backward_func(ms.Tensor(x), ms.Tensor(y), 0.5)
     assert output.asnumpy().dtype == "float32"
-    assert output.asnumpy().shape == (2,3,4)
+    assert output.asnumpy().shape == (2, 3, 4)
     assert backward_output[0].asnumpy().dtype == "float32"
-    assert backward_output[0].asnumpy().shape == (2,3,4)
+    assert backward_output[0].asnumpy().shape == (2, 3, 4)
 
 
 @arg_mark(
-    plat_marks=[
-        "platform_ascend"
-    ],
+    plat_marks=["platform_ascend"],
     level_mark="level1",
     card_mark="onecard",
     essential_mark="unessential",
@@ -93,10 +91,15 @@ def test_mint_lerp_dynamic_shape():
     input1 = ms.Tensor(generate_random_input((2, 3, 4), np.float32))
     input2 = ms.Tensor(generate_random_input((2, 3, 4), np.float32))
     input3 = ms.Tensor(generate_random_input((2, 3, 4), np.float32))
-    
+
     input4 = ms.Tensor(generate_random_input((2, 3, 4, 5), np.float32))
     input5 = ms.Tensor(generate_random_input((2, 3, 4, 5), np.float32))
     input6 = ms.Tensor(generate_random_input((2, 3, 4, 5), np.float32))
-    TEST_OP(lerp_forward_func, [[input1,input2,input3], [input4,input5,input6]], 'lerp', disable_yaml_check=True)
+    TEST_OP(lerp_forward_func,
+            [[input1, input2, input3], [input4, input5, input6]],
+            'lerp',
+            disable_yaml_check=True)
 
-    TEST_OP(lerp_forward_func, [[input1,input2,0.5], [input4,input5,0.7]], 'lerp', disable_yaml_check=True)
+    TEST_OP(lerp_forward_func, [[input1, input2, 0.5], [input4, input5, 0.7]],
+            'lerp',
+            disable_yaml_check=True)

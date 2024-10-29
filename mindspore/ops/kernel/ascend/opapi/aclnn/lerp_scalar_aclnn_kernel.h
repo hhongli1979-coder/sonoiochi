@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_LERPS_ACLNN_KERNEL_MOD_H_
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_LERPS_ACLNN_KERNEL_MOD_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_LERP_SCALAR_ACLNN_KERNEL_MOD_H_
+#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_LERP_SCALAR_ACLNN_KERNEL_MOD_H_
 #include <vector>
 #include <utility>
 #include "ops/base_operator.h"
@@ -24,10 +24,10 @@
 namespace mindspore {
 namespace kernel {
 
-class LerpsAscend : public AclnnKernelMod {
+class LerpScalarAscend : public AclnnKernelMod {
  public:
-  LerpsAscend() : AclnnKernelMod(std::move("aclnnLerps")) {}
-  ~LerpsAscend() = default;
+  LerpScalarAscend() : AclnnKernelMod(std::move("aclnnLerps")) {}
+  ~LerpScalarAscend() = default;
   bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
               const std::vector<KernelTensor *> &outputs, void *stream_ptr) override;
   void GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
@@ -39,4 +39,4 @@ class LerpsAscend : public AclnnKernelMod {
 }  // namespace kernel
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_LERPS_ACLNN_KERNEL_MOD_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_LERP_SCALAR_ACLNN_KERNEL_MOD_H_

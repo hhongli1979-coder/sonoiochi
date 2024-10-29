@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "infer/ops_func_impl/lerps.h"
+#include "infer/ops_func_impl/lerp_scalar.h"
 #include "utils/check_convert_utils.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "ops/ops_func_impl/simple_infer.h"
@@ -25,7 +25,7 @@
 namespace mindspore {
 namespace ops {
 
-ShapeArray LerpsFuncImpl::InferShape(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const {
+ShapeArray LerpScalarFuncImpl::InferShape(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const {
   auto op_name = primitive->name();
   auto start_shape = input_infos[kInputIndex0]->GetShape();
   auto end_shape = input_infos[kInputIndex1]->GetShape();
@@ -34,7 +34,8 @@ ShapeArray LerpsFuncImpl::InferShape(const PrimitivePtr &primitive, const InferI
   return ShapeArray{broadcast_shape};
 }
 
-std::vector<TypeId> LerpsFuncImpl::InferType(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const {
+std::vector<TypeId> LerpScalarFuncImpl::InferType(const PrimitivePtr &primitive,
+                                                  const InferInfoPtrList &input_infos) const {
   return {input_infos[kInputIndex0]->GetType()};
 }
 }  // namespace ops

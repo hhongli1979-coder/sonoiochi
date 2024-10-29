@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/lerps.h"
+#include "kernel/ascend/pyboost/customize/lerp_scalar.h"
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/op_register.h"
@@ -24,26 +24,25 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr LerpsAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                          const BaseTensorPtr &end_tensor, const ScalarPtr &weight) {
+tensor::BaseTensorPtr LerpScalarAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                                const BaseTensorPtr &end_tensor, const ScalarPtr &weight) {
   OpRunner::InferOpOutput(op, input_tensor, end_tensor, weight);
   // No need to convert input
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor, end_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(
-    std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, end_tensor, weight]() {
-      MS_LOG(DEBUG) << "Run device task Lerps start";
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, input_tensor, end_tensor);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
-      LAUNCH_ACLNN(aclnnLerps, device_context, op->stream_id(), input_tensor, end_tensor, weight, outputs[0]);
-      MS_LOG(DEBUG) << "Run device task Lerps end";
-    }));
+  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, end_tensor, weight]() {
+    MS_LOG(DEBUG) << "Run device task Lerps start";
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, input_tensor, end_tensor);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    LAUNCH_ACLNN(aclnnLerps, device_context, op->stream_id(), input_tensor, end_tensor, weight, outputs[0]);
+    MS_LOG(DEBUG) << "Run device task Lerps end";
+  }));
   return op->output(0);
 }
 }  // namespace pyboost
