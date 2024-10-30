@@ -19,6 +19,8 @@
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
+#include "kernel/ascend/pyboost/auto_generate/sum_ext.h"
+#include "kernel/ascend/pyboost/auto_generate/ne_scalar.h"
 
 namespace mindspore {
 namespace kernel {
@@ -35,32 +37,18 @@ tensor::BaseTensorPtr CountNonZeroAscendCustomize(const std::shared_ptr<OpRunner
     MAKE_SCALAR(0, other_type, other);
   }
   BoolImmPtr keep_dims = std::make_shared<BoolImm>(false);
-  const auto keep_dims_imm = GetValue<bool>(keep_dims);
-  std::vector<int64_t> dims_vector{};
-  TypeId out_dtype = kNumberTypeInt64;
+  Int64ImmPtr out_dtype = std::make_shared<Int64Imm>(kNumberTypeInt64);
   OpRunner::InferOpOutput(op, input_tensor, dims);
+  auto device_context = op->device_context();
 
-  if (dims.has_value()) {
-    dims_vector = ConvertValueTupleToVector<int64_t>(dims.value());
-  }
+  const auto &device_name = device_context->device_context_key_.device_name_;
 
-  auto ne_tensor = std::make_shared<BaseTensor>(kNumberTypeBool, input_tensor->shape());
-  PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor, ne_tensor);
-  PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
-  // Async
+  auto nescalar_op = CREATE_PYBOOST_OP(NeScalar, device_name);
+  auto ne_tensor = nescalar_op->Call(input_tensor, other);
 
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(
-    [op, input_tensor, other, dims_vector, keep_dims_imm, out_dtype, ne_tensor]() {
-      auto device_context = op->device_context();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(op->device_context(), input_tensor, ne_tensor);
-      // Malloc for output tensors
-      const auto &outputs = op->outputs();
-      PyBoostUtils::MallocOpOutputs(op->device_context(), outputs);
-      LAUNCH_ACLNN(aclnnNeScalar, device_context, op->stream_id(), input_tensor, other, ne_tensor);
-      LAUNCH_ACLNN(aclnnReduceSum, device_context, op->stream_id(), ne_tensor, dims_vector, keep_dims_imm, out_dtype,
-                   outputs[0]);
-    }));
+  auto reducesum_op = CREATE_PYBOOST_OP(SumExt, device_name);
+  auto output_tensor = reducesum_op->Call(ne_tensor, dims, keep_dims, out_dtype);
+  op->set_outputs({output_tensor});
   return op->output(0);
 }
 }  // namespace pyboost
