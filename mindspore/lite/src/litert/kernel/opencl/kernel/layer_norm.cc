@@ -42,7 +42,7 @@ int LayerNormOpenCLKernel::CheckSpecs() {
   CHECK_NULL_RETURN(input);
   auto *output = out_tensors_.at(0);
   CHECK_NULL_RETURN(output);
-  if (input->shape().size() != DIMENSION_4D) {
+  if (input->shape().size() != DIMENSION_4D && input->shape().size() != DIMENSION_2D) {
     MS_LOG(WARNING) << "UnSupported in_tensors_.shape.size: " << input->shape().size();
     return RET_ERROR;
   }
@@ -51,7 +51,7 @@ int LayerNormOpenCLKernel::CheckSpecs() {
   if (normalized_axis_ < 0) {
     normalized_axis_ += input->shape().size();
   }
-  if (normalized_axis_ != DIMENSION_3D) {
+  if (normalized_axis_ != DIMENSION_3D && normalized_axis_ != DIMENSION_1D) {
     MS_LOG(WARNING) << "UnSupported normalized_axis_ : " << normalized_axis_;
     return RET_ERROR;
   }
@@ -307,7 +307,8 @@ int LayerNormOpenCLKernel::Prepare() {
     MS_LOG(ERROR) << "Build kernel failed.";
     return ret;
   }
-  kernel_name_mean_var += "Axis" + std::to_string(normalized_axis_) + "NHWC4";
+  kernel_name_mean_var +=
+    "Axis" + std::to_string(normalized_axis_) + "Dim" + std::to_string(in_tensors_.at(0)->shape().size()) + "NHWC4";
   ocl_runtime_->BuildKernel(kernel_mean_var_, program_name, kernel_name_mean_var, build_options_ext);
   MS_LOG(DEBUG) << kernel_name << " Init Done!";
   if (SetConstArgs() != RET_OK) {
