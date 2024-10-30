@@ -17,7 +17,7 @@
 #include <vector>
 #include <tuple>
 #include <string>
-#include "transform/acl_ir/op_api_convert_utils.h"
+#include "transform/acl_ir/aclnn_utils.h"
 #include "plugin/device/ascend/hal/device/ascend_device_address.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 

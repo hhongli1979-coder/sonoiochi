@@ -33,7 +33,7 @@
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "transform/acl_ir/acl_helper.h"
 #include "transform/acl_ir/op_api_lib.h"
-#include "transform/acl_ir/op_api_convert_utils.h"
+#include "transform/acl_ir/aclnn_utils.h"
 
 namespace mindspore::transform {
 // Api data struct.
