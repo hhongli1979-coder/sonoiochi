@@ -27,6 +27,7 @@ from mindspore.context import set_auto_parallel_context
 from mindspore.ops.operations.nn_ops import FlashAttentionScore
 from mindspore.ops.auto_generate import FusedInferAttentionScore
 from mindspore.ops import operations as P
+from mindspore.nn.wrap.cell_wrapper import PipelineCell
 from tests.ut.python.ops.test_math_ops import VirtualLoss
 
 
@@ -633,3 +634,38 @@ def test_ring_attention_semi_auto_parallel_for_fused_infer_attention_score(input
     net = FiasNet(N, input_layout=input_layout, strategy=strategies, sparse_mode=0, enable_ring_attention=True,
                   softmax_lse_flag=True)
     compile_net(net, *inputs)
+
+class PPNet(nn.Cell):
+    def __init__(self, N, input_layout, dp, mp, sp, enable_ring_attention=True, use_send_recv=True):
+        super().__init__()
+        self.block = nn.CellList()
+
+        for i in range(2):
+            cell = Net(N, input_layout=input_layout, dp=dp, mp=mp, sp=sp, \
+                       enable_ring_attention=enable_ring_attention, use_send_recv=use_send_recv)
+            cell.pipeline_stage = i
+            self.block.append(cell)
+
+    def construct(self, x):
+        for i in range(2):
+            x = self.block[i](x)
+        return x
+
+@pytest.mark.parametrize('input_layout', ["BSH", "BNSD"])
+def test_pipeline_ring_attention(input_layout):
+    """
+    Feature:test_pipeline_ring_attention
+    Description:test_pipeline_ring_attention
+    Expectation:success
+    """
+    context.set_auto_parallel_context(device_num=16, global_rank=0, pipeline_stages=2)
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
+    dp = 1
+    mp = 1
+    sp = 4
+    B, N, S, D = 8, 16, 1024, 128
+    query, key, value, real_shift, attn_mask, _, _ = generate_inputs(B, N, S, D,
+                                                                     input_layout)
+    net = PipelineCell(PPNet(N, input_layout=input_layout, dp=dp, mp=mp, sp=sp, \
+                             enable_ring_attention=True, use_send_recv=True), 4)
+    compile_net(net, query, key, value, real_shift, attn_mask)
