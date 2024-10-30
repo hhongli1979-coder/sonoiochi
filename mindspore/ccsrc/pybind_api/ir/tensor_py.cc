@@ -56,6 +56,9 @@ constexpr ssize_t kPyBufItemSize1 = 1;
 constexpr ssize_t kPyBufItemSize2 = 2;
 constexpr ssize_t kPyBufItemSize4 = 4;
 constexpr ssize_t kPyBufItemSize8 = 8;
+py::object g_py_tensor;
+py::object g_py_stub_tensor;
+py::object g_py_parameter;
 
 static TypeId GetDataType(const py::buffer_info &buf) {
   if (buf.format.size() == 1) {
@@ -695,6 +698,55 @@ py::array TensorPy::AsNumpyOfSlice(const Tensor &tensor, const int32_t param_key
   return data_numpy->py_array(owner);
 }
 
+int GetTensorIndexEnv() {
+  const char *const env = std::getenv("TENSOR_INDEX_REFACTOR");
+  if (env == nullptr) {
+    if (MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice &&
+        common::GetEnv("MS_PYNATIVE_CONFIG_STATIC_SHAPE") == "") {
+      return 2;
+    } else {
+      return 0;
+    }
+  }
+  if (strcmp(env, "0") == 0) {
+    return 0;
+  }
+  if (strcmp(env, "1") == 0) {
+    return 1;
+  }
+  if (strcmp(env, "2") == 0) {
+    if (MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice &&
+        common::GetEnv("MS_PYNATIVE_CONFIG_STATIC_SHAPE") == "") {
+      return 2;
+    } else {
+      return 0;
+    }
+  }
+  return 0;
+}
+
+py::object TensorPy::TensorGetItem(const py::object &py_data, const py::object &py_index) {
+  const int ms_level = GetTensorIndexEnv();
+  if (ms_level == 1) {
+    return py_data.attr("_getitem_refactor")(py_index);
+  } else if (ms_level == 2) {
+    return TensorIndex::TensorGetItem(py_data, py_index);
+  } else {
+    return py_data.attr("_getitem_origin")(py_index);
+  }
+}
+
+py::object TensorPy::TensorSetItem(const py::object &py_data, const py::object &py_index, const py::object &py_value) {
+  const int ms_level = GetTensorIndexEnv();
+  if (ms_level == 1) {
+    return py_data.attr("_setitem_refactor")(py_index, py_value);
+  } else if (ms_level == 2) {
+    return TensorIndex::TensorSetItem(py_data, py_index, py_value);
+  } else {
+    return py_data.attr("_setitem_origin")(py_index, py_value);
+  }
+}
+
 static ShapeVector GetShapeFromTuple(const py::tuple &tuple) {
   ShapeVector shape;
   const size_t size = tuple.size();
@@ -850,6 +902,8 @@ void RegMetaTensor(const py::module *m) {
     .def("_flatten_tensors", Tensor::FlattenTensors, py::arg("fusion_size") = 0)
     .def("setitem_index_info", TensorIndex::SetItemIndexInfo)
     .def("getitem_index_info", TensorIndex::GetItemIndexInfo)
+    .def("__getitem__", TensorPy::TensorGetItem)
+    .def("__setitem__", TensorPy::TensorSetItem)
     .def("_is_flattened", Tensor::IsFlattened)
     .def("_get_flattened_tensors", Tensor::GetFlattenedTensors)
     .def("_get_fusion_size", Tensor::GetFusionSize)
@@ -1059,17 +1113,17 @@ void RegMetaTensor(const py::module *m) {
     .def("_offload", &TensorPy::Offload)
     .def("set_device_address", &TensorPy::SetDeviceAddress, py::arg("addr"), py::arg("shape"), py::arg("dtype"))
     .def(py::pickle(
-        [](const Tensor &t) {  // __getstate__
-          /* Return a tuple that fully encodes the state of the object */
-          return py::make_tuple(TensorPy::SyncAsNumpy(t));
-        },
-        [](const py::tuple &t) {  // __setstate__
-          if (t.size() != 1) {
-            throw std::runtime_error("Invalid state!");
-          }
-          /* Create a new C++ instance */
-          return TensorPy::MakeTensor(t[0].cast<py::array>());
-        }));
+      [](const Tensor &t) {  // __getstate__
+        /* Return a tuple that fully encodes the state of the object */
+        return py::make_tuple(TensorPy::SyncAsNumpy(t));
+      },
+      [](const py::tuple &t) {  // __setstate__
+        if (t.size() != 1) {
+          throw std::runtime_error("Invalid state!");
+        }
+        /* Create a new C++ instance */
+        return TensorPy::MakeTensor(t[0].cast<py::array>());
+      }));
   RegTensorFunc(&tensor_class);
 }
 
