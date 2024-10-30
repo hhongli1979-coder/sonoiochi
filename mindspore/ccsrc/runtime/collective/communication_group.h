@@ -42,6 +42,9 @@ class CommunicationGroup {
   // Initialize the communication group. For example, assign some hardware resources, etc.
   virtual bool Initialize(void *root_info) = 0;
 
+  // Initialize the sub communication group which is splited from the global communication group.
+  virtual bool InitializeDeviceComm() { return false; }
+
   // Finalize the communication group. For example, destroy the group, etc.
   virtual bool Finalize() = 0;
 

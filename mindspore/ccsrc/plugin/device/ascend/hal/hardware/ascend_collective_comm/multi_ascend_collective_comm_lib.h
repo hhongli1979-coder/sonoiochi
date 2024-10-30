@@ -81,6 +81,8 @@ class EXPORT_WRAPPER MultiAscendCollectiveCommLib : public CollectiveCommunicati
 
   bool ResumeHcclComm() override;
 
+  // void *HcclCommunicator(const std::string &group_name) override;
+
  private:
   CollectiveCommunicationLib *ascend_collective_comm_lib_;
   CollectiveCommunicationLib *lowlatency_collective_comm_lib_;

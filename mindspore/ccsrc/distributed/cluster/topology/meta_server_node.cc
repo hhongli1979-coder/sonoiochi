@@ -51,6 +51,7 @@ constexpr char kRankTableServerList[] = "server_list";
 constexpr char kRankTableDevice[] = "device";
 constexpr char kRankTablePodIp[] = "pod_ip";
 constexpr char kRankTableRankId[] = "rank_id";
+constexpr char kRankTableDeviceId[] = "device_id";
 
 MetaServerNode::~MetaServerNode() {
   try {
@@ -238,7 +239,7 @@ MessageBase *const MetaServerNode::ProcessRegister(MessageBase *const message) {
     (void)time(&(node_info->last_update));
     nodes_[node_id] = node_info;
     MS_LOG(WARNING) << "The new node: " << node_id << "(role: " << role << ")"
-                    << ", rank id: " << rank_id << ", device id: " << node_info->device_id
+                    << ", rank id: " << rank_id << ", device id: " << device_id
                     << ", hostname: " << node_info->host_name << ", ip: " << host_ip
                     << " is registered successfully. Currently registered node number: " << nodes_.size()
                     << ", expected node number: " << total_node_num_;
@@ -521,8 +522,10 @@ void MetaServerNode::UpdateTopoState() {
 
 bool MetaServerNode::TransitionToInitialized() {
   if (nodes_.size() == total_node_num_) {
-    // If RANK_TABLE_FILE is set, reassign rank ids based on provided rank table file.
+    // If env RANK_TABLE_FILE is set, reassign rank ids based on provided rank table file. Any irregular behavior of the
+    // rank table file will make the rank table mode not be started.
     if (!ReassignNodeRankFromRanktablefile()) {
+      (void)metadata_.insert({kEnableRankTable, "false"});
       // After all nodes are successfully registered, reassign rank ids so they could be continuous.
       ReassignNodeRank();
     }
@@ -726,7 +729,7 @@ bool MetaServerNode::ReassignNodeRankFromRanktablefile() {
         return false;
       }
 
-      std::map<std::string, std::vector<std::string>> mapped_rank_id;
+      std::map<std::string, std::vector<std::pair<std::string, std::string>>> mapped_info;
       for (const auto &server_list : rank_table_file_data[kRankTableServerList]) {
         if (server_list.find(kRankTablePodIp) == server_list.end()) {
           MS_LOG(WARNING) << "Cannot find key 'pod_ip' in 'server_list' from rank table file. Won't reassign rank id "
@@ -736,8 +739,18 @@ bool MetaServerNode::ReassignNodeRankFromRanktablefile() {
         std::string pod_ip = server_list[kRankTablePodIp];
         for (const auto &device : server_list[kRankTableDevice]) {
           std::string rank_id = device[kRankTableRankId];
-          (void)mapped_rank_id[pod_ip].push_back(rank_id);
+          std::string device_id = device[kRankTableDeviceId];
+          (void)mapped_info[pod_ip].push_back(std::make_pair(device_id, rank_id));
         }
+      }
+
+      // +++===
+      for (const auto &info : mapped_info) {
+        MS_LOG(WARNING) << "+++=== pod_id" << info.first;
+        for (const auto &pod_ip : info.second) {
+          MS_LOG(WARNING) << "+++=== device_id: " << pod_ip.first << ", rank_id: " << pod_ip.second;
+        }
+        MS_LOG(WARNING) << "+++========================================";
       }
 
       std::map<std::string, uint32_t> mapped_local_rank_size;
@@ -755,25 +768,31 @@ bool MetaServerNode::ReassignNodeRankFromRanktablefile() {
                              "reassign rank id based on rank table file.";
           return false;
         }
-        if (mapped_rank_id.find(node_info->host_ip) == mapped_rank_id.end()) {
+        if (mapped_info.find(node_info->host_ip) == mapped_info.end()) {
           MS_LOG(WARNING) << "Current node's HOST_IP cannot be found in rank table file. Won't reassign rank id based "
                              "on rank table file.";
           return false;
         } else {
-          if (mapped_local_rank_size[node_info->host_ip] != mapped_rank_id[node_info->host_ip].size()) {
+          if (mapped_local_rank_size[node_info->host_ip] != mapped_info[node_info->host_ip].size()) {
             MS_LOG(WARNING) << "Current node's DEVICE_ID [" << mapped_local_rank_size[node_info->host_ip]
-                            << "] is not equal to total number of devices ["
-                            << mapped_rank_id[node_info->host_ip].size()
+                            << "] is not equal to total number of devices [" << mapped_info[node_info->host_ip].size()
                             << "] in rank table file. Won't reassign rank id based on rank table file.";
             return false;
           } else {
-            std::string new_rank = mapped_rank_id[node_info->host_ip][device_id];
+            std::string new_device = mapped_info[node_info->host_ip][device_id].first;
+            std::string new_rank = mapped_info[node_info->host_ip][device_id].second;
             MS_LOG(WARNING) << "Reassign rank id from rank table file, node id: " << node_info->node_id
                             << ", role: " << role << ", with host ip: " << node_info->host_ip
-                            << ", device id: " << node_info->device_id << ", old rank id: " << node_info->rank_id
-                            << ", new rank id: " << new_rank;
+                            << ", old device id: " << node_info->device_id << ", new device id: " << new_device
+                            << ", old rank id: " << node_info->rank_id << ", new rank id: " << new_rank;
+            node_info->device_id = std::stoul(new_device);
+            // +++===
+            // MS_LOG(WARNING) << "+++=== env DEVICE_ID is: " << common::GetEnv("DEVICE_ID");
+            // common::SetEnv("DEVICE_ID", new_device.c_str());
+            // MS_LOG(WARNING) << "+++=== set env DEVICE_ID to: " << common::GetEnv("DEVICE_ID");
             node_info->rank_id = std::stoul(new_rank);
-            (void)metadata_.insert(std::make_pair(role + node_info->node_id, std::to_string(node_info->rank_id)));
+            (void)metadata_.insert(std::make_pair(role + node_info->node_id, std::to_string(node_info->rank_id) + "," +
+                                                                               std::to_string(node_info->device_id)));
           }
         }
       }
@@ -782,6 +801,7 @@ bool MetaServerNode::ReassignNodeRankFromRanktablefile() {
                       << e.what();
       return false;
     }
+    (void)metadata_.insert({kEnableRankTable, "true"});
     return true;
   }
   return false;

@@ -16,6 +16,7 @@
 import os
 import re
 import sys
+import json
 import subprocess
 import mindspore.log as logger
 from ._utils import _generate_cmd_args_list, _generate_cmd_args_list_with_core, _generate_url,\
@@ -162,6 +163,7 @@ class _ProcessManager:
         """
         os.environ["RANK_SIZE"] = str(self.exported_rank_size)
         if self.rank_table_file != "":
+            self._check_rank_table_file()
             os.environ["RANK_TABLE_FILE"] = self.rank_table_file
             logger.warning(f"msrun launching distributed job with user configured rank table file path:"
                            f"{self.rank_table_file}")
@@ -350,3 +352,15 @@ class _ProcessManager:
             logger.error(f"Time out nodes are {time_out_node_ids}")
 
         os.system(f"grep -rn -E 'ERROR|CRITICAL|Traceback|Error' -C 5 {self.log_dir}")
+
+    def _check_rank_table_file(self):
+        env_visible_devices = os.getenv("ASCEND_RT_VISIBLE_DEVICES")
+        logger.error(f"+++=== env_visible_devices: {env_visible_devices}, type: {type(env_visible_devices)}")
+        if env_visible_devices is not None:
+            logger.error(f"+++=== env_visible_devices len: {len(env_visible_devices)}")
+        if env_visible_devices is None or env_visible_devices == (",".join(map(str, range(8)))):
+            return
+        logger.warning(f"The env ASCEND_RT_VISIBLE_DEVICES is set to {env_visible_devices}, which means that not all devices "
+                       "on this node are available. Please note that this may cause failure when initializing collective "
+                       "communicator by rank table.")
+        

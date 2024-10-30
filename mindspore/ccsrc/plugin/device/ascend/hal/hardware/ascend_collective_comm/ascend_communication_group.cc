@@ -30,7 +30,9 @@ AscendCommunicationGroup::AscendCommunicationGroup(const std::string &name, cons
                                                    uint32_t local_group_size)
     : CommunicationGroup(name, group_ranks, global_rank, local_group_rank, local_group_size),
       unique_id_({}),
-      comm_(nullptr) {
+      comm_(nullptr),
+      global_comm_(nullptr),
+      config_({}) {
   auto ret = memset_s(inner_comm_name_, INNER_COMM_NAME_MAX_LENGTH, 0x00, INNER_COMM_NAME_MAX_LENGTH);
   if (ret != EOK) {
     MS_LOG(ERROR) << "memset_s errorno: " << ret;
@@ -76,6 +78,79 @@ bool AscendCommunicationGroup::Initialize(void *root_info) {
   (void)CALL_ASCEND_API(aclrtResetDevice, device_id);
   return true;
 }
+
+bool AscendCommunicationGroup::InitializeDeviceComm() {
+  if (initialized_) {
+    return false;
+  }
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  (void)CALL_ASCEND_API(aclrtSetDevice, device_id);
+  MS_LOG(WARNING) << "+++=== InitializeDeviceComm --- aclrtSetDevice: " << device_id;
+  uint32_t group_rank;
+  auto group_size = size_;
+  if (!common::GetEnv(kSimulationLevel).empty()) {
+    group_size = 1;
+    group_rank = 0;
+  } else {
+    group_rank = GetGroupRank(global_rank_);
+  }
+
+  std::string rank_table_file_path = common::GetEnv("RANK_TABLE_FILE");
+  MS_LOG(WARNING) << "+++=== InitializeDeviceComm --- name_: " << name_ << ", group_rank: " << group_rank
+                  << ", local_group_rank_: " << local_group_rank_ << ", global_comm_: " << global_comm_;
+
+  if (name_ == kHCCLGlobalGroupName) {
+    MS_LOG(INFO) << "Start to initialize communicator by HcclCommInitClusterInfoConfig for " << name_;
+    HcclCommConfigInit(&config_);
+    MS_LOG(WARNING) << "+++=== HcclCommInitClusterInfoConfig --- HcclCommConfigInit done!!!";
+    // config_.hcclBufferSize = 200;
+    // strcpy(config_.hcclCommName, "comm_1");
+    MS_LOG(WARNING) << "+++=== HcclCommInitClusterInfoConfig --- HcclCommConfig bufferSize: " << config_.hcclBufferSize
+                    << ", CommName : " << config_.hcclCommName;
+    if (HcclCommInitClusterInfoConfig(static_cast<const char *>(rank_table_file_path.c_str()),
+                                      static_cast<uint32_t>(global_rank_), &config_,
+                                      &comm_) != static_cast<int32_t>(HCCL_SUCCESS)) {
+      const string &error_message = ErrorManagerAdapter::GetErrorMessage(true);
+      MS_LOG(ERROR) << "HcclCommInitClusterInfoConfig failed. " + error_message;
+      return false;
+    }
+    MS_LOG(WARNING) << "+++=== HcclCommInitClusterInfoConfig -- real global_comm_: " << comm_;
+    MS_LOG(INFO) << "End to initialize communicator by HcclCommInitClusterInfoConfig for " << name_;
+  } else {
+    MS_LOG(INFO) << "Start to initialize communicator by HcclCreateSubCommConfig for " << name_;
+    MS_EXCEPTION_IF_NULL(global_comm_);
+    HcclCommConfigInit(&config_);
+    MS_LOG(WARNING) << "+++=== HcclCreateSubCommConfig --- HcclCommConfigInit done!!!";
+    // config_.hcclBufferSize = 200;
+    // strcpy(config_.hcclCommName, "sub_comm_1");
+    MS_LOG(WARNING) << "+++=== HcclCreateSubCommConfig --- HcclCommConfig bufferSize: " << config_.hcclBufferSize
+                    << ", CommName : " << config_.hcclCommName;
+    std::hash<std::string> to_hash;
+    size_t sub_comm_id = to_hash(name_);
+    MS_LOG(WARNING) << "+++=== hash HcclCreateSubCommConfig --- subCommId is " << sub_comm_id;
+    uint32_t array_group_ranks[group_size];
+    std::copy(group_ranks_.begin(), group_ranks_.end(), array_group_ranks);
+    if (HcclCreateSubCommConfig(&global_comm_, static_cast<uint32_t>(group_size), array_group_ranks,
+                                static_cast<uint64_t>(sub_comm_id), static_cast<uint32_t>(group_rank), &config_,
+                                &comm_) != static_cast<int32_t>(HCCL_SUCCESS)) {
+      const string &error_message = ErrorManagerAdapter::GetErrorMessage(true);
+      MS_LOG(ERROR) << "HcclCreateSubCommConfig failed. " + error_message;
+      return false;
+    }
+    MS_LOG(INFO) << "End to initialize communicator by HcclCreateSubCommConfig for " << name_;
+  }
+  // Get HCCL comm name which is used in graph sink mode for GE.
+  if (HcclGetCommName(comm_, inner_comm_name_) != static_cast<int32_t>(HCCL_SUCCESS)) {
+    const string &error_message = ErrorManagerAdapter::GetErrorMessage(true);
+    MS_LOG(ERROR) << "HcclGetCommName failed. " + error_message;
+    return false;
+  }
+  initialized_ = true;
+  (void)CALL_ASCEND_API(aclrtResetDevice, device_id);
+  return true;
+}  // namespace ascend
 
 bool AscendCommunicationGroup::Finalize() {
   if (!initialized_) {

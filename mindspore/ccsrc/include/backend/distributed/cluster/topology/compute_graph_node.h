@@ -83,6 +83,11 @@ class BACKEND_EXPORT ComputeGraphNode : public NodeBase {
   // Return client ip of this cgn which is used for cluster building.
   const std::string &client_ip() const;
 
+  // Return device id of this cgn which is used for cluster building. When reassigning rank ids based on rank table
+  // file, this device id is used to occupy the physical card.
+  uint32_t device_id() const { return device_id_; }
+  void set_device_id(uint32_t device_id) { device_id_ = device_id; }
+
  private:
   // Send the register message to the meta server node when this node process startup.
   bool Register();

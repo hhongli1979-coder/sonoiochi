@@ -37,11 +37,22 @@ bool MultiAscendCommunicationGroup::Initialize(void *root_info) {
     MS_LOG(INFO) << "Successfully initialize LCCL group " << name_;
   }
 #endif
+  MS_LOG(WARNING) << "+++=== MultiAscendCommunicationGroup::Initialize() using root_info!!!";
   if (!hccl_group_->Initialize(root_info)) {
-    MS_LOG(ERROR) << "Failed to initialize HCCL group " << name_;
+    MS_LOG(ERROR) << "Failed to initialize HCCL group " << name_ << " by root info.";
     return false;
   }
-  MS_LOG(INFO) << "Successfully initialize HCCL group " << name_;
+  MS_LOG(INFO) << "Successfully initialize HCCL group " << name_ << " by root info.";
+  return true;
+}
+
+bool MultiAscendCommunicationGroup::InitializeDeviceComm() {
+  MS_LOG(WARNING) << "+++=== MultiAscendCommunicationGroup::InitializeDeviceComm() using global_comm!!!";
+  if (!hccl_group_->InitializeDeviceComm()) {
+    MS_LOG(ERROR) << "Failed to initialize HCCL group " << name_ << " by rank table.";
+    return false;
+  }
+  MS_LOG(INFO) << "Successfully initialize HCCL group " << name_ << " by rank table.";
   return true;
 }
 
@@ -66,7 +77,6 @@ bool MultiAscendCommunicationGroup::Finalize() {
 void *MultiAscendCommunicationGroup::GenerateRootInfo(size_t *root_info_size) {
   MS_EXCEPTION_IF_NULL(hccl_group_);
   void *root_info = hccl_group_->GenerateRootInfo(root_info_size);
-  MS_EXCEPTION_IF_NULL(root_info);
   return root_info;
 }
 
