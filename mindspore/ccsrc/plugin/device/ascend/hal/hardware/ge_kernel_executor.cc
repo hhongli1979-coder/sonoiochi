@@ -1294,4 +1294,13 @@ bool GeKernelExecutor::ExecuteKernelTask(const runtime::KernelTaskType &task_typ
   auto ret = PySyncRuning(stream);
   return ret;
 }
+
+bool GeKernelExecutor::ExecuteKernelTask(const runtime::KernelTaskType &task_type,
+                                         const std::vector<device::DeviceAddress *> &input_addr_list,
+                                         const std::vector<device::DeviceAddress *> &output_addr_list,
+                                         const size_t &stream_id) const {
+  MS_LOG(DEBUG) << "task_type:" << task_type;
+  kernel::pyboost::CustomizeCopyAscend(device_context_, input_addr_list[0], output_addr_list[0], stream_id);
+  return true;
+}
 }  // namespace mindspore::device::ascend
