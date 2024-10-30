@@ -1,4 +1,4 @@
-# Copyright 2022 Huawei Technologies Co., Ltd
+# Copyright 2024 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -70,3 +70,22 @@ def test_log2(mode):
     expect_output = np.array([1, 2, 3], dtype=np.float32)
 
     assert np.allclose(output.asnumpy(), expect_output)
+
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+def test_log(mode):
+    """
+    Feature: test Tensor.log.
+    Description: Verify the result of Tensor.log..
+    Expectation: expect correct forward result.
+    """
+    ms.set_context(mode=mode)
+    x_np = np.array([2, 4, 8]).astype(np.float32)
+    x = Tensor(x_np, dtype=ms.float32)
+    output = x.log()
+    expect_output = np.log(x_np)
+
+    assert np.allclose(output.asnumpy(), expect_output, rtol=5e-3, atol=1e-4)

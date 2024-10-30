@@ -1890,12 +1890,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('pow')(self, exponent)
 
-    def log(self):
-        """
-        For details, please refer to :func:`mindspore.ops.log`.
-        """
-        return tensor_operator_registry.get('log')(self)
-
     def log10(self):
         r"""
         For details, please refer to :func:`mindspore.ops.log10`.
@@ -4236,12 +4230,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('erfinv')(self)
 
-    def less_equal(self, other):
-        r"""
-        For details, please refer to :func:`mindspore.ops.less_equal`.
-        """
-        return tensor_operator_registry.get('less_equal')(self, other)
-
     def lcm(self, other):
         r"""
         For details, please refer to :func:`mindspore.ops.lcm`.
@@ -4411,42 +4399,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             False
         """
         return self.dtype in mstype.signed_type
-
-    def le(self, other):
-        r"""
-        For details, please refer to :func:`mindspore.ops.le`.
-        """
-        return tensor_operator_registry.get('le')(self, other)
-
-    def less(self, other):
-        r"""
-        For details, please refer to :func:`mindspore.ops.less`.
-        """
-        return tensor_operator_registry.get('less')(self, other)
-
-    def lt(self, other):
-        """
-        Alias for :func:`mindspore.Tensor.less`.
-        """
-        return self.less(other)
-
-    def logical_and(self, other):
-        r"""
-        For details, please refer to :func:`mindspore.ops.logical_and`.
-        """
-        return tensor_operator_registry.get('logical_and')(self, other)
-
-    def logical_not(self):
-        r"""
-        For details, please refer to :func:`mindspore.ops.logical_not`.
-        """
-        return tensor_operator_registry.get('logical_not')(self)
-
-    def logical_or(self, other):
-        r"""
-        For details, please refer to :func:`mindspore.ops.logical_or`.
-        """
-        return tensor_operator_registry.get('logical_or')(self, other)
 
     def logical_xor(self, other):
         r"""

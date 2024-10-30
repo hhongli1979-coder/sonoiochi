@@ -19,10 +19,10 @@ from mindspore.ops import functional as F
 from mindspore.ops.composite.multitype_ops import _compile_utils as utils
 from mindspore.ops.auto_generate import add, max_
 from mindspore.ops.auto_generate import clamp_tensor, clamp_scalar
-from mindspore.ops.function.math_func import mean
+from mindspore.ops.function.math_func import mean, le, logical_and, logical_or, logical_not
 from mindspore.ops.function.array_func import argmax
 from mindspore.ops.function.array_func import max as max_func
-
+from mindspore.ops.functional import less, log
 
 def tensor_clamp_tensor(input, min=None, max=None):
     return clamp_tensor(input, min, max)
@@ -62,3 +62,26 @@ def deprecated_tensor_max(input, axis=None, keepdims=False, *, initial=None, whe
     if not return_indices:
         return values
     return values, indices
+
+def tensor_le(input, other):
+    return le(input, other)
+
+
+def tensor_less(input, other):
+    return less(input, other)
+
+
+def tensor_log(input):
+    return log(input)
+
+
+def tensor_logical_and(input, other):
+    return logical_and(input, other)
+
+
+def tensor_logical_not(input):
+    return logical_not(input)
+
+
+def tensor_logical_or(input, other):
+    return logical_or(input, other)
