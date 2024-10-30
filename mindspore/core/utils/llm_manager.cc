@@ -61,6 +61,12 @@ bool LLMManager::need_force_resize(const std::string &kernel_name) {
 }
 
 bool LLMManager::bind_thread_core(const std::string &thread_name) {
+  auto status_it = thread_bind_status_.find(thread_name);
+  if (status_it != thread_bind_status_.end() && status_it->second) {
+    // already bind thread, skip
+    return true;
+  }
+
   auto it = thread_bind_policy_.find(thread_name);
   if (it == thread_bind_policy_.end()) {
     // no thread bind policy
@@ -92,6 +98,8 @@ bool LLMManager::bind_thread_core(const std::string &thread_name) {
   pthread_setaffinity_np(pthread_self(), sizeof(cpu_set_t), &cpuset);
 
   MS_LOG(INFO) << "bind thread: " << thread_name << " to core: " << bind_core_id;
+  thread_bind_status_[thread_name] = true;
+
   return true;
 }
 
