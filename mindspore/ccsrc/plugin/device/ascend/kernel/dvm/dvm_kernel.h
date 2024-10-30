@@ -33,7 +33,6 @@ namespace kernel {
 using ShapeRefPtr = std::shared_ptr<dvm::ShapeRef>;
 using BaseTensorPtr = tensor::BaseTensorPtr;
 using OpRunnerPtr = std::shared_ptr<pyboost::OpRunner>;
-using AscendDeviceAddressPtr = std::shared_ptr<device::ascend::AscendDeviceAddress>;
 
 class DvmKernelAscend : public DvmKernel {
  public:
@@ -76,10 +75,17 @@ class DvmKernelAscend : public DvmKernel {
     return stream_id_ == stream_id && device_context_ == device_context;
   }
 
+  void *AllocWorkspace(uint64_t size) {
+    auto &store = outputs_.emplace_back();
+    store.op = nullptr;
+    store.dev_addr = std::make_shared<device::ascend::AscendDeviceAddress>(nullptr, size);
+    device_context_->device_res_manager_->AllocateMemory(store.dev_addr.get(), stream_id_);
+    return store.dev_addr->GetMutablePtr();
+  }
+
   dvm::Kernel kernel_;
   const DeviceContext *device_context_{nullptr};
   size_t stream_id_{0};
-  std::vector<AscendDeviceAddressPtr> workspace_;
 
  private:
   void Clear() {
@@ -90,7 +96,6 @@ class DvmKernelAscend : public DvmKernel {
     input_used_ = 0;
     outputs_.clear();
     reloc_entry_.clear();
-    workspace_.clear();
     device_context_ = nullptr;
     kernel_.EagerClear();
     DvmKernelManager::Instance().FreeKernel(this);
@@ -105,9 +110,12 @@ class DvmKernelAscend : public DvmKernel {
 
   struct Store {
     Store() = default;
-    Store(dvm::NDObject *p, const BaseTensorPtr &t) : op(p), tensor(t) {}
+    Store(dvm::NDObject *p, const BaseTensorPtr &t) : op(p) {
+      dev_addr = std::static_pointer_cast<device::DeviceAddress>(t->device_address());
+      MS_EXCEPTION_IF_NULL(dev_addr);
+    }
     dvm::NDObject *op;
-    BaseTensorPtr tensor;
+    device::DeviceAddressPtr dev_addr;
   };
 
   std::unordered_map<void *, dvm::NDObject *> ops_map_;

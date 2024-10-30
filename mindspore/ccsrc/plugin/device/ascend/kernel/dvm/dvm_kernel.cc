@@ -23,11 +23,7 @@ namespace kernel {
 namespace {
 void *WsAllocCallback(uint64_t size, void *user_data) {
   auto kernel = static_cast<DvmKernelAscend *>(user_data);
-  void *dev_addr = nullptr;
-  auto &device_address =
-    kernel->workspace_.emplace_back(std::make_shared<device::ascend::AscendDeviceAddress>(dev_addr, size));
-  kernel->device_context_->device_res_manager_->AllocateMemory(device_address.get(), kernel->stream_id_);
-  return const_cast<void *>(device_address->GetPtr());
+  return kernel->AllocWorkspace(size);
 }
 }  // namespace
 
@@ -64,10 +60,8 @@ dvm::NDObject *DvmKernelAscend::Input(const BaseTensorPtr &x) {
 }
 
 void DvmKernelAscend::Output(const BaseTensorPtr &tensor, dvm::NDObject *obj) {
-  auto device_addr = tensor->device_address();
-  MS_EXCEPTION_IF_NULL(device_addr);
-  ops_map_[device_addr.get()] = obj;
-  outputs_.emplace_back(obj, tensor);
+  auto &store = outputs_.emplace_back(obj, tensor);
+  ops_map_[store.dev_addr.get()] = obj;
 }
 
 void DvmKernelAscend::Flush() {
@@ -100,9 +94,8 @@ void DvmKernelAscend::Flush() {
       // Malloc for output tensors
       bool has_store = false;
       for (auto &out : outputs_) {
-        auto &tensor = out.tensor;
-        auto device_address = std::static_pointer_cast<device::DeviceAddress>(tensor->device_address());
-        if (tensor.use_count() == 1 && device_address.use_count() <= 2 &&
+        auto &device_address = out.dev_addr;
+        if (device_address.use_count() == 1 &&
             device_address->address_common()->pointer_ref_count_.use_count() == 1) {
           continue;
         }
@@ -114,7 +107,7 @@ void DvmKernelAscend::Flush() {
             MS_LOG(EXCEPTION) << "Allocate memory failed for dvm kernel output";
           }
         }
-        auto dst_type = TransType(tensor->data_type());
+        auto dst_type = TransType(device_address->type_id());
         kernel_.Store(device_address->GetMutablePtr(),
                       dst_type != kernel_.GetDType(out.op) ? kernel_.Cast(out.op, dst_type) : out.op);
         has_store = true;
