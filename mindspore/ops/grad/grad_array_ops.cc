@@ -1881,7 +1881,7 @@ REG_BPROP_BUILDER("Chunk").SetUnusedInputs({i0, i1, i2, i3}).SetBody(BODYFUNC(ib
   return {dx, ib->OutZeros(chunks), ib->OutZeros(axis)};
 });
 
-REG_BPROP_BUILDER("SliceExt").SetUnusedInputs({i5}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("SliceExt").SetUnusedInputs({i0, i5}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto axis = ib->GetInput(kIndex1);
   auto begin = ib->GetInput(kIndex2);
@@ -2093,7 +2093,7 @@ DEF_PURE_SHAPE_CALC(g_select_ext)
     return {size, size};
   });
 
-REG_BPROP_BUILDER("SelectExt").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("SelectExt").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto axis = ib->GetInput(kIndex1);
   auto index = ib->GetInput(kIndex2);

@@ -364,6 +364,13 @@ class TensorIndex final {
   static py::object SetItemIndexByIndexType(const TensorIndex &index, const py::object &py_index,
                                             const ShapeVector &data_shape, const TypePtr &data_type,
                                             const TensorIndexType &value_type, bool is_parameter);
+
+  static py::object TensorGetItem(const py::object &py_data, const py::object &py_index);
+
+  static py::object TensorSetItem(const py::object &py_data, const py::object &py_index, const py::object &py_value);
+
+  static py::array MakeNdArray(const py::object &a, int64_t dim_size);
+
   static py::handle py_index_handle_;
   static py::handle py_value_handle_;
   static bool is_ascend_;
@@ -471,7 +478,6 @@ class TensorIndex final {
 
   static py::object DeepList(const py::object &array_like, int64_t dim_size);
   static py::object DeepTensorToNdArray(const py::object &array_like);
-  static py::array MakeNdArray(const py::object &a, int64_t dim_size);
 
   // This is the c++ version of _transform_ellipsis_to_slice in
   // "mindspore/python/mindspore/ops/composite/multitype_ops/_compile_utils.py"
