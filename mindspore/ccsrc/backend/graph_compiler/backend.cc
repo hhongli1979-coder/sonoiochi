@@ -508,10 +508,7 @@ void MindRTBackend::RunGraphByActors(const ActorInfo &actor_info, const GraphCom
   }
   MS_EXCEPTION_IF_NULL(actor_set);
 
-  static bool enable_pynative_graph_pipeline =
-    !common::IsDisableRuntimeConfig(common::kRuntimePyNativeAndGraphPipeline);
-  bool is_pynative_bprop_graph = root_graph_->has_flag(kFlagIsPynativeBpropGraph);
-  if (enable_pynative_graph_pipeline && !is_pynative_bprop_graph) {
+  if (enable_pynative_graph_pipeline_) {
     if (outputs->size() != 1) {
       MS_LOG(EXCEPTION) << "Invalid outputs number of graph: " << actor_info
                         << ", expected: 1, but got: " << outputs->size();

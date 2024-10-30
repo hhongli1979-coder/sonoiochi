@@ -20,6 +20,7 @@
 #include <sstream>
 #include <ostream>
 #include <iostream>
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace common {
@@ -157,6 +158,13 @@ bool IsEnableAclnnViewOp(const std::string &op) {
     return true;
   }
   return false;
+}
+
+bool IsEnablePyNativeAndGraphPipeline() {
+  static bool enable_pynative_graph_pipeline =
+    !common::IsDisableRuntimeConfig(common::kRuntimePyNativeAndGraphPipeline);
+  return enable_pynative_graph_pipeline &&
+         (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode);
 }
 }  // namespace common
 }  // namespace mindspore

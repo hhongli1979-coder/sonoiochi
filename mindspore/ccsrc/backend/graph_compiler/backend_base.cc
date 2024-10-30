@@ -1470,10 +1470,7 @@ void MindRTBackendBase::ConstructOutputs(runtime::ActorSet *actor_set, VectorRef
     if (!is_embedding_cache_server) {
       actor_set->output_actor_->UpdateOutputDeviceAddress();
     }
-    static bool enable_pynative_graph_pipeline =
-      !common::IsDisableRuntimeConfig(common::kRuntimePyNativeAndGraphPipeline);
-    bool is_pynative_bprop_graph = root_graph->has_flag(kFlagIsPynativeBpropGraph);
-    if (enable_pynative_graph_pipeline && !is_pynative_bprop_graph) {
+    if (enable_pynative_graph_pipeline_) {
       return;
     }
 
@@ -1564,14 +1561,18 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
   MS_EXCEPTION_IF_NULL(graph_iter->second);
   const auto &graph_compiler_info = *(graph_iter->second);
 
-  static bool enable_pynative_graph_pipeline =
-    !common::IsDisableRuntimeConfig(common::kRuntimePyNativeAndGraphPipeline);
+  // ToDo lzylog move to compile phase;
+  bool enable_pynative_graph_pipeline = common::IsEnablePyNativeAndGraphPipeline();
   bool enable_run_graph_by_single_op =
     std::any_of(graph_compiler_info.graphs_.begin(), graph_compiler_info.graphs_.end(),
                 [](const KernelGraphPtr &graph) { return graph->has_flag(kFlagEnableRunGraphBySingleOp); });
   bool is_pynative_bprop_graph = root_graph_->has_flag(kFlagIsPynativeBpropGraph);
+  bool is_pynative_in_kbk_mode =
+    ms_execution_mode_ == kPynativeMode && !pynative::GraphAdapter::IsPynativeGeGraphSink(root_graph_);
 
-  if (enable_pynative_graph_pipeline && !enable_run_graph_by_single_op && !is_pynative_bprop_graph) {
+  enable_pynative_graph_pipeline_ = is_pynative_in_kbk_mode && enable_pynative_graph_pipeline &&
+                                    !enable_run_graph_by_single_op && !is_pynative_bprop_graph;
+  if (enable_pynative_graph_pipeline_) {
     // 1. Construct stub output.
     MS_EXCEPTION_IF_NULL(root_graph_);
     const auto output_node = root_graph_->output();
@@ -1590,13 +1591,11 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
 
       // Run in the pynative mode.
       // There will be more than one kernel graph in heterogeneous scenario in a jit of PyNative Mode.
-      if (ms_execution_mode_ == kPynativeMode && !pynative::GraphAdapter::IsPynativeGeGraphSink(root_graph_)) {
-        // The tensor needs to be converted to contiguous before being given to the actors.
-        // After the view feature is supported in the graph mode, the following code will be deleted.
-        ContiguousArgs(args, graph_compiler_info);
-        VectorRef output({stub_output});
-        RunGraphByCondition(actor_info, graph_compiler_info, args, &output);
-      }
+      // The tensor needs to be converted to contiguous before being given to the actors.
+      // After the view feature is supported in the graph mode, the following code will be deleted.
+      ContiguousArgs(args, graph_compiler_info);
+      VectorRef output({stub_output});
+      RunGraphByCondition(actor_info, graph_compiler_info, args, &output);
     });
     runtime::Pipeline::Get().frontend_stage()->Push(run_graph_task);
     return;

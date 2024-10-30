@@ -175,6 +175,8 @@ class BACKEND_EXPORT MindRTBackendBase : public Backend {
                               const device::DeviceType &new_target) const;
   bool CompileGraphsByKbkCache(const FuncGraphPtr &func_graph, DeviceContext *device_context);
   bool CacheCompileGraphs();
+
+  bool enable_pynative_graph_pipeline_{false};
 };
 }  // namespace compile
 }  // namespace mindspore
