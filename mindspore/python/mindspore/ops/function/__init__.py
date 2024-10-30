@@ -169,6 +169,7 @@ from .array_func import (
     arange_ext,
     type_as,
     view_as,
+    expand_as,
 )
 from .parameter_func import (
     assign,
