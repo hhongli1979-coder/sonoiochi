@@ -1258,6 +1258,11 @@ std::pair<bool, std::vector<ValueNode *>> MindGraphAnalyzer::AnalyzeRecursive(Gr
     if (graph->ShouldNeverCompile() || graph->GetStopTraceBci() == -1) {
       return {false, {}};
     }
+    PyCodeWrapper co(graph->GetCodeObj());
+    if (co.CellVarsSize() > 0) {
+      MS_LOG(INFO) << "Subgraph has cellvar, do not inline it: " << graph;
+      return {false, {}};
+    }
   }
   // 1.UD analyze: alive nodes analysis for current graph
   const int origin_break_bci = graph->GetStopTraceBci();

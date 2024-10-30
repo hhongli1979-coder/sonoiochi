@@ -3243,6 +3243,8 @@ bool GraphBuilder::HandleCallParameters(const py::object &func_info, CallNode *c
       cell_node->AddCellOper(n);
       cell_node->SetValue(arg_node);
       Py_XSETREF(PyCell_GET(cell), cell_contents);
+      MS_LOG(DEBUG) << "cell2arg: cell[" << i << "] -> arg[" << arg_index
+                    << "]: " << (arg_node != nullptr ? arg_node->ToString() : "NULL");
       // cell variable is eliminate
       // call_node->AddParam(n);
     }
@@ -3416,8 +3418,10 @@ void GraphBuilder::ResolveClosure(const py::object &func_info, CallNode *call_no
         auto cell_contents_node = TrackExtraAttrArgs(freevar, "cell_contents");
         MS_EXCEPTION_IF_NULL(cell_contents_node->GetVobj()->GetPyObject().ptr());
         freevar->SetValue(cell_contents_node);
+        MS_LOG(DEBUG) << "Closure[" << (ncells + i) << "] cell_contents: " << cell_contents_node->ToString();
       }
       frame->SetClosure(ncells + i, freevar);
+      MS_LOG(DEBUG) << "Set closure[" << (ncells + i) << "]: " << freevar->ToString();
     }
   }
 }
@@ -4297,11 +4301,11 @@ bool MindGraphBuilder::FGAddInputs(const std::vector<ValueNode *> &args) {
   for (size_t i = 0; i < args_wrapper.size(); ++i) {
     auto ret_abstract_wrapper = FGBuilder()->AddSubGraphInput(args_wrapper[i]);
     if (ret_abstract_wrapper == nullptr) {
-      MS_LOG(INFO) << "Add input fail for input: " << args[i]->ToString();
+      MS_LOG(INFO) << "Add input fail for input[" << i << "]: " << args[i]->ToString();
       return false;
     }
     args[i]->set_abstract_wrapper(ret_abstract_wrapper);
-    MS_LOG(INFO) << "Add input success for input: " << args[i]->ToString();
+    MS_LOG(INFO) << "Add input success for input[" << i << "]: " << args[i]->ToString();
   }
   return true;
 }
