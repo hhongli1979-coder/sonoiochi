@@ -690,6 +690,7 @@ void Resource::GetCompileCacheResource(const py::list &compile_cache_dep_files, 
       << "The env MS_DEV_FORCE_USE_COMPILE_CACHE has been set. It will force to use the compile cache without "
          "checking whether the network has been changed. Please note the correctness.";
   } else {
+    MS_VLOG(VL_PARALLEL) << "Start initializing compilation catch.";
     MS_EXCEPTION_IF_NULL(compile_cache_consistent);
     if (!*compile_cache_consistent) {
       MS_LOG(WARNING) << "Check the consistency of dependency files hash failed. Execute all the compilation actions.";
@@ -704,6 +705,7 @@ void Resource::GetCompileCacheResource(const py::list &compile_cache_dep_files, 
       MS_LOG(WARNING) << "Check the consistency of dependency files hash failed. Execute all the compilation actions.";
       return;
     }
+    MS_VLOG(VL_PARALLEL) << "End initializing compilation catch.";
   }
   func_graph_ = compile_cache_manager_->GetCachedFuncGraph(manager_, weights, queue_name);
   layout_map_ = compile_cache_manager_->layout_map();

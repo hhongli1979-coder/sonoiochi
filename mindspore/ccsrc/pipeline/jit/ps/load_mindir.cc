@@ -29,6 +29,7 @@
 namespace mindspore {
 namespace pipeline {
 bool InferMindIR(const ResourcePtr &resource) {
+  MS_VLOG(VL_PIPELINE) << "Performing the action of inferring function graph loaded from mindir";
   MS_EXCEPTION_IF_NULL(resource);
   const auto &root = resource->func_graph();
   InferFuncGraphLoaded(root);
@@ -132,6 +133,7 @@ void ModifyGraphs(const FuncGraphPtr &func_graph) {
 }
 
 bool ModifyGraphGeneratedByMindIR(const ResourcePtr &resource) {
+  MS_VLOG(VL_PIPELINE) << "Performing the action of modifying the function graph generated from mindir";
   MS_EXCEPTION_IF_NULL(resource);
   const auto &func_graph = resource->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);

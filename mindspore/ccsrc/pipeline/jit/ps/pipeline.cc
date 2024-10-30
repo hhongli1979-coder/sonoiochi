@@ -1498,8 +1498,10 @@ void CacheFuncGraph(const ResourcePtr &resource) {
     return;
   }
   {
+    MS_VLOG(VL_PIPELINE) << "Start saving compilation cache function for function graph.";
     MsProfileStatGuard stat_guard("SaveCacheFuncGraph");
     resource->CacheFuncGraph();
+    MS_VLOG(VL_PIPELINE) << "End saving compilation cache function for function graph.";
   }
 }
 
@@ -1644,6 +1646,7 @@ void Pipeline::Run() {
   ProfileExecute(MsProfile::GetProfile(), [this, &user_graph, &last_compile_action, &already_print_profile]() {
     size_t i = 0;
     for (auto &action : actions_) {
+      MS_VLOG(VL_PIPELINE) << "Start performing graph compilation action: " << action.first;
 #ifdef ENABLE_TIMELINE
       DumpTime &dump_time = DumpTime::GetInstance();
       dump_time.Record(action.first, GetTime(), true);
@@ -1708,6 +1711,7 @@ void Pipeline::Run() {
 #ifdef ENABLE_TIMELINE
       dump_time.Record(action.first, GetTime(), false);
 #endif
+      MS_VLOG(VL_PIPELINE) << "End performing graph compilation action: " << action.first;
     }
   });
 

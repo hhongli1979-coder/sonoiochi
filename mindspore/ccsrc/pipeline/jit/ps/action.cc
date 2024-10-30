@@ -251,6 +251,7 @@ bool IsDynamicShapeGraph(const FuncGraphPtr &func_graph) {
 abstract::AnalysisResult AbstractAnalyze(const abstract::AnalysisEnginePtr &engine, const FuncGraphPtr &func_graph,
                                          const abstract::AbstractBasePtrList &args_abs, bool is_load_resoure,
                                          bool clear) {
+  MS_VLOG(VL_ANALYZER) << "Performing type inference.";
   MS_LOG(DEBUG) << "AbstractAnalyze start";
   py::gil_scoped_acquire gil;
   MS_EXCEPTION_IF_NULL(engine);
@@ -322,6 +323,7 @@ abstract::AnalysisResult AbstractAnalyzeWithResourceClean(const ValuePtr &func,
 
 FuncGraphPtr ProgramSpecialize(const abstract::AnalysisEnginePtr &engine, const FuncGraphPtr &func_graph,
                                const abstract::AnalysisContextPtr &context) {
+  MS_VLOG(VL_ANALYZER) << "Performing subgraph specialization.";
   MS_EXCEPTION_IF_NULL(engine);
   MS_LOG(DEBUG) << "ProgramSpecialize start";
   abstract::ProgramSpecializer specializer(engine);
@@ -613,6 +615,7 @@ void BuildTopGraph(const FuncGraphPtr &func_graph, const py::object &input,
 }  // namespace
 
 bool BootstrapAction(const ResourcePtr &resource) {
+  MS_VLOG(VL_PIPELINE) << "Performing Python code parsing.";
   MS_EXCEPTION_IF_NULL(resource);
   TraceManager::OpenParserDebugInfoFlag();
   if (!resource->source_input()) {
@@ -906,6 +909,7 @@ void SetCalledSubGraphMixedPrecisionFlag(const FuncGraphPtr &func_graph) {
 
 // Make the reusable cell to be the reusable function graph.
 bool GraphReusingAction(const ResourcePtr &resource) {
+  MS_VLOG(VL_PIPELINE) << "Performing analysis and identifying reusable computational graphs for graph reuse.";
   MS_EXCEPTION_IF_NULL(resource);
   bool cell_reused = false;
   auto func_graph = resource->func_graph();
@@ -1045,6 +1049,7 @@ bool SetMixedPrecisionAction(const ResourcePtr &resource) {
 }
 
 bool AutoMonadAction(const ResourcePtr &resource) {
+  MS_VLOG(VL_PIPELINE) << "Performing side effects in computational graphs to ensure execution order.";
   MS_EXCEPTION_IF_NULL(resource);
   if (resource->manager() == nullptr) {
     MS_LOG(INTERNAL_EXCEPTION) << "Auto-Monad failed, manager is null";
@@ -1111,7 +1116,9 @@ abstract::AbstractBasePtrList GetArgsAbs(const ResourcePtr &resource) {
 }  // namespace
 
 bool TypeInferenceAction(const ResourcePtr &resource) {
-  EventMessage::PrintCompileStatusMessage("Start performing static analysis and type inference.");
+  const std::string status_message = "Performing static analysis and type inference.";
+  EventMessage::PrintCompileStatusMessage(status_message);
+  MS_VLOG(VL_PIPELINE) << status_message;
   MS_EXCEPTION_IF_NULL(resource);
   if (resource->func_graph() == nullptr) {
     MS_LOG(INTERNAL_EXCEPTION) << "AbstractSpecialize error";
@@ -1167,6 +1174,7 @@ bool OptimizeAction(const ResourcePtr &resource, const std::vector<PassItem> &pa
   MS_EXCEPTION_IF_NULL(resource);
   size_t counter = 0;
   for (auto &pass : passes) {
+    MS_VLOG(VL_OPTIMIZER) << "Initiate graph optimization: " << pass.first;
     ProcessStatus::GetInstance().RecordStart(pass.first);
     uint64_t start_time = profiler::GetClockSyscnt();
     auto profile_context = MsProfile::GetProfile()->Step(pass.first);
@@ -1201,6 +1209,7 @@ bool OptimizeAction(const ResourcePtr &resource, const std::vector<PassItem> &pa
     ProfileExecute(profile_context, pass_func);
     (void)profiler::CollectHostInfo(kCompiler, kOptimize, pass.first, start_time, profiler::GetClockSyscnt(), 0);
     ProcessStatus::GetInstance().RecordEnd();
+    MS_VLOG(VL_OPTIMIZER) << "Finish graph optimization: " << pass.first;
   }
 
   return true;
@@ -1215,7 +1224,9 @@ bool OptInlineAction(const ResourcePtr &resource) {
 }
 
 bool VmOptimizeAction(const ResourcePtr &resource) {
-  EventMessage::PrintCompileStatusMessage("Start performing graph optimization.");
+  const std::string status_message = "Performing graph optimization.";
+  EventMessage::PrintCompileStatusMessage(status_message);
+  MS_VLOG(VL_PIPELINE) << status_message;
 #if defined(__linux__) && defined(WITH_BACKEND)
   if (ps::PSContext::instance()->is_ps_mode()) {
     (void)kVmPasses.emplace_back(PassItem("server_communication_op_fusion", [](const ResourcePtr &res) -> bool {
@@ -1659,7 +1670,9 @@ void SetRunMode(const ResourcePtr &resource) {
 }
 
 bool TaskEmitAction(const ResourcePtr &resource) {
-  EventMessage::PrintCompileStatusMessage("Start generating kernels.");
+  const std::string status_message = "Performing the action of generating kernels.";
+  EventMessage::PrintCompileStatusMessage(status_message);
+  MS_VLOG(VL_PIPELINE) << status_message;
   MS_EXCEPTION_IF_NULL(resource);
   FuncGraphPtr func_graph = resource->func_graph();
   if (func_graph == nullptr) {
@@ -1709,6 +1722,7 @@ bool TaskEmitAction(const ResourcePtr &resource) {
 }
 
 bool ExecuteAction(const ResourcePtr &resource) {
+  MS_VLOG(VL_PIPELINE) << "Performing the action of executing backend compilation.";
   MS_EXCEPTION_IF_NULL(resource);
   if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode &&
       CheckGraphOutputConstOrParameter(resource->func_graph())) {
@@ -1846,6 +1860,7 @@ bool AutoParallelAction(const ResourcePtr &resource) { return AutoParallelPass(r
 bool SilentCheckAction(const ResourcePtr &resource) { return SilentCheckPass(resource); }
 
 bool ValidateAction(const ResourcePtr &resource) {
+  MS_VLOG(VL_PIPELINE) << "Performing the action of validating the computational graphs";
   auto res = ValidatePass(resource);
 #ifdef DEBUG
   FuncGraphLoopBreaker::Inst().Dump();
@@ -1854,6 +1869,7 @@ bool ValidateAction(const ResourcePtr &resource) {
 }
 
 bool SetMindIRGraphAction(const ResourcePtr &resource) {
+  MS_VLOG(VL_PIPELINE) << "Performing the action of loading and parsing mindir.";
   MS_EXCEPTION_IF_NULL(resource);
   resource->set_is_load(true);
   auto cell = py::cast<CellPtr>(resource->source_input());
