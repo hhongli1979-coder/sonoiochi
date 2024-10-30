@@ -23,7 +23,6 @@ from mindspore.ops.function.math_func import mean, ceil, cos
 from mindspore.ops.function.array_func import argmax
 from mindspore.ops.function.array_func import max as max_func
 
-
 def tensor_clamp_tensor(input, min=None, max=None):
     return clamp_tensor(input, min, max)
 
@@ -70,3 +69,7 @@ def tensor_ceil(input):
 
 def tensor_cos(input):
     return cos(input)
+
+
+def tensor_less(input, other):
+    return F.less(input, other)
