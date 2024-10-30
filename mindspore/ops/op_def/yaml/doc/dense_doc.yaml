@@ -6,8 +6,8 @@ dense:
         output = input * weight^{T} + bias
 
     .. warning::
-        This is an experimental API that is subject to change or deletion.
-        In PYNATIVE mode, If `bias` is not 1D, the `input` cannot be greater than 6D.
+        - This is an experimental API that is subject to change or deletion.
+        - In PYNATIVE mode, if `bias` is not 1D, the `input` cannot be greater than 6D.
 
     Args:
         input (Tensor): Input Tensor of shape :math:`(*, in\_channels)`,
@@ -24,7 +24,7 @@ dense:
         TypeError: If `input` is not Tensor.
         TypeError: If `weight` is not Tensor.
         TypeError: If `bias` is not Tensor.
-        RuntimeError: In PYNATIVE mode, If `bias` is not 1D and `input` is greater than 6D.
+        RuntimeError: If `bias` is not 1D and `input` is greater than 6D in PYNATIVE mode.
 
     Supported Platforms:
         ``Ascend`` ``GPU``  ``CPU``
