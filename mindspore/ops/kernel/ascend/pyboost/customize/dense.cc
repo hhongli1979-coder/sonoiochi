@@ -52,7 +52,7 @@ void DenseAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorP
                           const BaseTensorPtr &weight_tensor, const std::optional<BaseTensorPtr> &bias_tensor) {
   MS_LOG(DEBUG) << "Dense Launch start";
   auto x_type = input_tensor->Dtype();
-  auto w_type = input_tensor->Dtype();
+  auto w_type = weight_tensor->Dtype();
   // all dtypes should be the same
   if (x_type->type_id() != w_type->type_id()) {
     MS_EXCEPTION(TypeError) << "For Dense'"
