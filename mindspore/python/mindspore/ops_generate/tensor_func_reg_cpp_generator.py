@@ -234,7 +234,7 @@ class TensorFuncRegCppGenerator(BaseGenerator):
             formatted_class_name = format_func_api_name(func_api_name)
             func_header_body_list.append(self._get_overload_tensor_func_header_body_str(func_protos))
             func_header_def_list.append(self.header_func_def_template.replace(class_name=formatted_class_name))
-            func_call_body_list.append(self._get_overload_func_call_str(func_api_name, func_protos))
+            func_call_body_list.append(self._get_overload_func_call_str(formatted_class_name, func_protos))
             func_def_body_list.append(self.func_def_reg.replace(func_name=func_api_name,
                                                                 class_name=formatted_class_name))
             if func_api_name in alias_func_mapping:
@@ -285,7 +285,7 @@ class TensorFuncRegCppGenerator(BaseGenerator):
             if len(self_index) != 1:
                 raise ValueError(
                     f'There must be only one field named \'input\'. But got {len(self_index)} in {func_api_name}')
-        overload_func_call_str = self.TENSOR_FUNC_OVERLOAD_CALL_BODY_REG.replace(class_name=func_api_name.capitalize(),
+        overload_func_call_str = self.TENSOR_FUNC_OVERLOAD_CALL_BODY_REG.replace(class_name=func_api_name,
                                                                                  func_name=func_api_name,
                                                                                  signatures=signatures_str,
                                                                                  dispatch_cases=dispatch_cases_str,
