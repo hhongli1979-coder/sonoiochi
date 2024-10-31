@@ -237,6 +237,10 @@ class COMMON_EXPORT ParallelContext {
   void set_do_transform(const bool);
   bool do_transform() const { return do_transform_; }
 
+  void set_is_dynamic_shape_parallel(bool);
+  bool is_dynamic_shape_parallel() const { return is_dynamic_shape_parallel_; }
+  bool dynamic_shape_parallel_flag_is_set() const { return dynamic_shape_parallel_flag_is_set_; }
+
   void set_stra_file_only_trainable_params(const bool);
   bool stra_file_only_trainable_params() const { return stra_file_only_trainable_params_; }
 
@@ -308,6 +312,8 @@ class COMMON_EXPORT ParallelContext {
   bool direct_split_ = false;
   bool pipeline_result_broadcast_ = false;
   std::vector<symshape::SymbolInfoList> symbol_infos_;
+  bool is_dynamic_shape_parallel_ = false;
+  bool dynamic_shape_parallel_flag_is_set_ = false;
 };
 }  // namespace mindspore::parallel
 #endif  // MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_PARALLEL_CONTEXT_H_

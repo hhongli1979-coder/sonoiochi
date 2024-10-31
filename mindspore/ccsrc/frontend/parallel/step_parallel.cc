@@ -1494,7 +1494,9 @@ static std::pair<AnfNodePtr, int64_t> FindParallelCareNode(const AnfNodePtr &nod
   MS_EXCEPTION_IF_NULL(func_graph);
   FuncGraphManagerPtr manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
-  AnfNodeIndexSet node_set = manager->node_users()[node];
+  AnfNodeIndexSet &node_set = manager->node_users()[node];
+  AnfNodeIndexSet node_sub_set;
+
   for (auto &node_pair : node_set) {
     CNodePtr cnode = node_pair.first->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
@@ -1505,25 +1507,26 @@ static std::pair<AnfNodePtr, int64_t> FindParallelCareNode(const AnfNodePtr &nod
     MS_EXCEPTION_IF_NULL(prim_node_anf);
     PrimitivePtr node_prim = prim_node_anf->value()->cast<PrimitivePtr>();
     MS_EXCEPTION_IF_NULL(node_prim);
-    if ((node_prim->name() == DEPEND && node_pair.second != 1) || IsPrimitiveCNode(cnode, prim::kPrimReceive) ||
-        IsPrimitiveCNode(cnode, prim::kPrimSend)) {
+    auto node_prim_name = node_prim->name();
+    if ((node_prim_name == DEPEND && node_pair.second != 1) || node_prim_name == RECEIVE || node_prim_name == SEND) {
       continue;
     }
-    if (node_prim->name() == UPDATESTATE && node_pair.second > 0) {
+    if (node_prim_name == UPDATESTATE && node_pair.second > 0) {
       continue;
     }
     if (IsParallelCareNode(cnode) && cnode->has_user_data<OperatorInfo>()) {
       return node_pair;
-    } else {
-      auto tmp_pair = FindParallelCareNode(node_pair.first, recursion_num + 1);
-      if (tmp_pair.first != nullptr) {
-        return tmp_pair;
-      }
+    }
+    node_sub_set.insert(node_pair);
+  }
+  for (auto &node_pair : node_sub_set) {
+    auto tmp_pair = FindParallelCareNode(node_pair.first, recursion_num + 1);
+    if (tmp_pair.first != nullptr) {
+      return tmp_pair;
     }
   }
   return std::make_pair(nullptr, 0);
 }
-
 static std::pair<AnfNodePtr, int64_t> FindSubGraph(const FuncGraphPtr &graph, const AnfNodePtr &parameter) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(parameter);
@@ -1533,7 +1536,7 @@ static std::pair<AnfNodePtr, int64_t> FindSubGraph(const FuncGraphPtr &graph, co
   if (prim_anf_node_pair.first != nullptr) {
     return prim_anf_node_pair;
   }
-  AnfNodeIndexSet param_sub_set = manager->node_users()[parameter];
+  AnfNodeIndexSet &param_sub_set = manager->node_users()[parameter];
   for (auto &param_pair : param_sub_set) {
     CNodePtr param_cnode = param_pair.first->cast<CNodePtr>();
     AnfNodePtr graph_value_node;
@@ -1628,6 +1631,7 @@ static void InsertAllGatherOp(const FuncGraphPtr &root, const std::string &group
   Operator op;
   CNodePtr allgather;
   auto param_name = node->cast<ParameterPtr>()->name();
+
   if (op_name == MICRO_STEP_ALL_GATHER) {
     op = CreateMicroStepAllGatherOp(group);
   } else {
@@ -1637,6 +1641,7 @@ static void InsertAllGatherOp(const FuncGraphPtr &root, const std::string &group
   auto param_ptr = node->cast<ParameterPtr>();
   MS_EXCEPTION_IF_NULL(param_ptr);
   bool is_with_mirror = false;
+
   if (param_ptr->user_data<TensorLayout>()) {
     auto opt_shard_mirror_group = param_ptr->user_data<TensorLayout>()->opt_shard_mirror_group();
     is_with_mirror = !opt_shard_mirror_group.empty();
@@ -1646,14 +1651,17 @@ static void InsertAllGatherOp(const FuncGraphPtr &root, const std::string &group
       is_with_mirror = mirror_group.size() > 1;
     }
   }
+
   if (!is_shared_param && cast_node) {
     allgather = ReplaceNode(op, cast_node, graph, PARALLEL_OPTIMIZER_ALLGATHER_NOT_COMPUTE, param_name, root);
     MS_LOG(INFO) << "Parallel optimizer is applied before Cast for " << param_name;
+
   } else {
     auto pre_node = node;
     AnfNodePtr pre_node_ = node;
     auto &node_user_map = manager->node_users();
     TypePtr next_node_dtype = FindChildCastWithFP32ToFP16(res, node_user_map);
+
     if (next_node_dtype) {
       MS_LOG(INFO) << "Inserting Cast from float32 to float16 for node " << node->fullname_with_scope() << " for saving"
                    << " communication.";
@@ -1664,6 +1672,7 @@ static void InsertAllGatherOp(const FuncGraphPtr &root, const std::string &group
     allgather = cnode->input(IntToSize(res.second))->cast<CNodePtr>();
     MS_LOG(INFO) << "Parallel optimizer is applied before " << cnode->DebugString() << " for " << param_name;
   }
+
   bool add_accu = root->has_flag(kAccumulation);
   AddAllGatherAttrs(allgather, cnode, node, op_name, add_accu, is_with_mirror, grad_accumulation_shard);
 }
@@ -1672,24 +1681,21 @@ bool IsForwardCNode(const CNodePtr &cnode) {
   if (cnode->in_forward_flag()) {
     return true;
   }
-  if (cnode->input(0) && IsValueNode<FuncGraph>(cnode->input(0))) {
-    auto func_graph = GetValueNode<FuncGraphPtr>(cnode->input(0));
-    auto orders = func_graph->GetOrderedCnodes();
-    return std::any_of(orders.begin(), orders.end(), [](const auto &c_node) { return c_node->in_forward_flag(); });
-  }
+
   return false;
 }
 
-void InsertParallelOpt(const FuncGraphPtr &root, const AnfNodePtr &parameter, const std::string &opt_shard_group,
+void InsertParallelOpt(const FuncGraphManagerPtr &manager, const AnfNodeIndexSet &param_sub_set,
+                       const FuncGraphPtr &root, const AnfNodePtr &parameter, const std::string &opt_shard_group,
                        const std::string &op_name) {
-  // insert all gather
-  FuncGraphManagerPtr manager = root->manager();
-  MS_EXCEPTION_IF_NULL(manager);
-  auto param_sub_set = manager->node_users()[parameter];
   bool insert_flag = false;
+  auto param_ptr = parameter->cast<ParameterPtr>();
+  MS_EXCEPTION_IF_NULL(param_ptr);
+  bool is_shared_param = param_ptr->user_data<TensorLayout>()->is_shared_param();
   for (auto &param_pair : param_sub_set) {
     auto cnode = param_pair.first->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
+
     if (IsForwardCNode(cnode) && !IsPrimitiveCNode(cnode, prim::kPrimReceive) &&
         !(IsPrimitiveCNode(cnode, prim::kPrimDepend) && param_pair.second == INDEX_TWO)) {
       if (insert_flag) {
@@ -1697,8 +1703,6 @@ void InsertParallelOpt(const FuncGraphPtr &root, const AnfNodePtr &parameter, co
         auto next_cnode = FindCNode(parameter, op_name, cnode->func_graph(), 0);
         if (next_cnode.first) {
           manager->SetEdge(cnode, param_pair.second, next_cnode.second);
-          auto param_ptr = parameter->cast<ParameterPtr>();
-          MS_EXCEPTION_IF_NULL(param_ptr);
           AddNodeMirrorInfo(cnode, param_ptr->name());
           MS_LOG(INFO) << "Parallel optimizer is shared between " << parameter->ToString() << " and "
                        << GetPrimName(cnode);
@@ -1706,18 +1710,14 @@ void InsertParallelOpt(const FuncGraphPtr &root, const AnfNodePtr &parameter, co
           MS_LOG(ERROR) << "Can not find the shared AllGather with multiple node users.";
         }
       } else {
-        // insert allgather operator between shard parameter and cnode
-        auto param_ptr = parameter->cast<ParameterPtr>();
-        MS_EXCEPTION_IF_NULL(param_ptr);
-        bool is_shared_param = param_ptr->user_data<TensorLayout>()->is_shared_param();
         InsertAllGatherOp(root, opt_shard_group, param_pair, parameter, op_name, is_shared_param);
         insert_flag = true;
       }
     }
   }
 }
-
-static void ApplyParallelOptOnParam(const FuncGraphPtr &root, const AnfNodePtr &parameter,
+static void ApplyParallelOptOnParam(const FuncGraphManagerPtr &manager, const AnfNodeIndexSet &param_sub_set,
+                                    const FuncGraphPtr &root, const AnfNodePtr &parameter,
                                     const std::string &opt_shard_group) {
   auto enable_opt_shard = ParallelContext::GetInstance()->enable_parallel_optimizer();
   if (!enable_opt_shard) {
@@ -1733,7 +1733,6 @@ static void ApplyParallelOptOnParam(const FuncGraphPtr &root, const AnfNodePtr &
       (split_stage_num <= 1 || !ParameterRequireGrad(parameter) || !root->has_flag(kTraining))) {
     return;
   }
-
   // set all gather type
   int64_t grad_accumulation_step = ParallelContext::GetInstance()->grad_accumulation_step();
   std::string op_name = ALL_GATHER;
@@ -1742,9 +1741,7 @@ static void ApplyParallelOptOnParam(const FuncGraphPtr &root, const AnfNodePtr &
       op_name = MICRO_STEP_ALL_GATHER;
     }
   }
-
-  // insert all gather
-  InsertParallelOpt(root, parameter, opt_shard_group, op_name);
+  InsertParallelOpt(manager, param_sub_set, root, parameter, opt_shard_group, op_name);
 }
 
 // When this function returns non-empty string, that means parallel optimizer is applied on this parameter.
@@ -1828,22 +1825,30 @@ static std::string SetParallelShape(const AnfNodePtr &parameter, const std::pair
   }
   return opt_shard_group;
 }
-
+extern std::unordered_set<AnfNodePtr> redundancy_node;
 static void CoverSliceShape(const FuncGraphPtr &root) {
   MS_EXCEPTION_IF_NULL(root);
   auto parameters = root->parameters();
+  FuncGraphManagerPtr manager = root->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  auto param_sub_map = manager->node_users();
   for (auto &parameter : parameters) {
+    if (redundancy_node.find(parameter) != redundancy_node.end()) {
+      continue;
+    }
+    auto param_sub_set = param_sub_map.at(parameter);
+
     MS_EXCEPTION_IF_NULL(parameter->Shape());
     auto iter = g_RefMap.find(parameter);
     if (iter != g_RefMap.cend()) {
       std::string group = SetParallelShape(parameter, g_RefMap[parameter], root);
       // find all forward nodes that use parameter in graphs and insert allgather if group is not empty
-      SetSharedParameterFlag(root, parameter);
-      ApplyParallelOptOnParam(root, parameter, group);
+      ApplyParallelOptOnParam(manager, param_sub_set, root, parameter, group);
       continue;
     }
 
     std::pair<AnfNodePtr, int64_t> res = FindSubGraph(root, parameter);
+
     if (res.first == nullptr) {
       MS_LOG(INFO) << "Parameter " << parameter->ToString() << " is not in graph, thus no need to set parallel shape";
       if (parameter->has_user_data<TensorLayout>()) {
@@ -1857,7 +1862,7 @@ static void CoverSliceShape(const FuncGraphPtr &root) {
       std::string group = SetParallelShape(parameter, res, root);
       // find all forward nodes that use parameter in graphs and insert allgather if group is not empty
       SetSharedParameterFlag(root, parameter);
-      ApplyParallelOptOnParam(root, parameter, group);
+      ApplyParallelOptOnParam(manager, param_sub_set, root, parameter, group);
       MS_LOG(DEBUG) << "Parameter " << parameter->ToString() << " shape " << parameter->Shape()->ToString();
     }
   }
@@ -2032,7 +2037,7 @@ void SetVirtualDatasetStrategy(const CNodePtr &node) {
     }
     std::vector<Shapes> shape_list;
     std::vector<NewShapes> new_shape_list;
-    if (InDynamicGraph(node)) {
+    if (IsForwordDynamicShape()) {
       shape_list = ExtractRealDivisor(node);
       MS_LOG(INFO) << "The node is in dynamic shape graph, the real divisor is " << ShapesToString(shape_list[0]);
     } else {
@@ -2703,7 +2708,7 @@ static void SplitSens(const CNodePtr &grad_sens_node, const TensorLayout &loss_g
       sens_tensor_param->set_user_data<TensorLayout>(std::make_shared<TensorLayout>(loss_grad_layout));
       return;
     }
-    bool is_dynamic = InDynamicGraph(sens_tensor_node->cast<CNodePtr>());
+    bool is_dynamic = IsForwordDynamicShape();
     if (sens_tensor_node->isa<CNode>() && !is_dynamic) {
       auto op_list_ptr = InferSensRedistribution(sens_tensor_node, loss_grad_layout);
       if (op_list_ptr == nullptr) {
@@ -2900,7 +2905,7 @@ static void HandleSens(const std::vector<std::pair<CNodePtr, LossNodeInfo>> &sen
 }
 
 static void ParallelCommunication(const FuncGraphPtr &root, const std::vector<AnfNodePtr> &all_nodes,
-                                  const FuncGraphManagerPtr &manager) {
+                                  const FuncGraphManagerPtr &manager, const NodeUsersMap &node_users_map) {
   MS_EXCEPTION_IF_NULL(root);
   MS_EXCEPTION_IF_NULL(manager);
 
@@ -2909,7 +2914,6 @@ static void ParallelCommunication(const FuncGraphPtr &root, const std::vector<An
   // split sens must before inserting the operators.
   HandleSens(sens_loss_pairs);
 
-  const auto &node_users_map = manager->node_users();
   for (auto &node : all_nodes) {
     MS_EXCEPTION_IF_NULL(node);
     if (node->isa<CNode>()) {
@@ -3080,6 +3084,10 @@ static void SetForwardFlag(const AnfNodeSet &all_nodes) {
       continue;
     }
     auto cnode = node->cast<CNodePtr>();
+    if (IsValueNode<FuncGraph>(cnode->input(0))) {
+      cnode->set_in_forward_flag(true);
+      continue;
+    }
     if (!IsValueNode<Primitive>(cnode->input(0))) {
       continue;
     }
@@ -3165,6 +3173,10 @@ static void HandleRootReshapeAndSaveStrategy(const std::vector<AnfNodePtr> &all_
       continue;
     }
     auto cnode = node->cast<CNodePtr>();
+    if (IsValueNode<FuncGraph>(cnode->input(0))) {
+      cnode->set_in_forward_flag(true);
+      continue;
+    }
     if (!IsValueNode<Primitive>(cnode->input(0))) {
       continue;
     }
@@ -3906,7 +3918,6 @@ static void ParallelPartProcess(const std::vector<AnfNodePtr> &all_nodes, const 
 
   HandleForwardMakeTupleAndMakeList(all_nodes);
 
-  // if the input or parameter has multiple users, check whether its split strategies are consistent.
   CheckParameterSplit(all_nodes);
 
   HandleSymbolicKeyInstance(root, all_nodes);
@@ -3917,13 +3928,11 @@ static void ParallelPartProcess(const std::vector<AnfNodePtr> &all_nodes, const 
   // handle input is not used
   HandleNoUsedParameter(root);
 
-  // set the shape for optimizer's clone tensor
   SetClonedTensorShapeForOptimizer(root);
 
   HandleCameAndAdaFactorOpt(root, all_nodes, manager);
 
   InsertUniformRealForTaggedNodes(manager, all_nodes);
-
   auto adasum_param_tensor_layout_map = AdaSumParamTensorLayout(root);
   bool is_apply_adasum = HandleAdaSum(root, all_nodes, &adasum_param_tensor_layout_map);
 
@@ -3943,10 +3952,15 @@ static void ParallelPartProcess(const std::vector<AnfNodePtr> &all_nodes, const 
     pipeline_processor->Init(all_nodes);
     pipeline_processor->ModifySendRecvAttr(all_nodes);
   }
+
   // ForwardCommunication BackwardCommunication TensorRedistribution
-  ParallelCommunication(root, all_nodes, manager);
+  auto node_users_map = manager->node_users();
+  ParallelCommunication(root, all_nodes, manager, node_users_map);
+
   SplitNotParallelCareOpsInterleaved(root);
+
   EraseVirtualConverter(root);
+
   if (is_apply_adasum) {
     HandleMirrorInAdaSum(root, &adasum_param_tensor_layout_map);
   }
@@ -3964,22 +3978,29 @@ static void ParallelPartProcess(const std::vector<AnfNodePtr> &all_nodes, const 
     pipeline_processor->ElimGraphStage();
     pipeline_processor->ModifyParameterList();
   }
+
   parallel::ParallelContext::GetInstance()->set_fine_grained_micro_interleaved_size(-1);
-  // save strategy as checkpoint for multi-train
+
   auto all_nodes_after_pp = TopoSort(root->get_return(), SuccDeeperSimple);
+
   if (StrategyCheckpoint::GetInstance().SaveCheckPointOn()) {
     CheckpointStrategy(all_nodes_after_pp, root);
   }
+
   auto comm_group = FindCommonMirrorGroup(root);
   StrategyCheckpoint::GetInstance().set_common_mirror_group(comm_group);
+
   MoveMicroMirrorOutCallFunc(root);
+
   HandleGlobalNormScale(root, manager);
+
   if (pipeline_stages > 1 && is_pp_interleave) {
     pipeline_processor->HandleSendParam();
     MarkForwardCNode(root);
   }
+
   MergeMicroMirrorForSharedParameter(root);
-  // Insert TensorToTuple for FlashAttentionScore if input actual_seq_len is tensor
+
   PostProcessActualSeqLenInputForFlashAttentionScore(root, all_nodes_after_pp);
   return;
 }
@@ -4108,7 +4129,6 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
     MS_EXCEPTION_IF_NULL(res);
     manager = res->manager();
   }
-
   MS_EXCEPTION_IF_NULL(manager);
   auto pipeline_stages = ParallelContext::GetInstance()->pipeline_stage_split_num();
   if (IsTraining(manager)) {
@@ -4147,8 +4167,7 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
   MicroBatchPreProcess(root, manager, all_nodes);
   // mark the forward cnodes, parallel only care these nodes
   MarkForwardCNode(root);
-  // tag dynamic shape graph
-  TagDynamicShapeFuncGraph(root);
+
   UpdateMicroBatchInterleavedStatus(all_nodes);
   if (load_strategy_on || parallel_mode != kAutoParallel) {
     TOTAL_OPS = 0;
