@@ -810,7 +810,7 @@ def _transform_parallel_safetensor(rank_id, param_total_dict, param_attr_dict, s
     return transform_param_dict
 
 
-def unified_safetensors(src_dir, src_strategy_file, dst_dir, file_name_regex=None, max_process_num=64):
+def unified_safetensors(src_dir, src_strategy_file, dst_dir, max_process_num=64):
     """
     Merge multiple safetensor files into a unified safetensor file.
 
@@ -818,7 +818,6 @@ def unified_safetensors(src_dir, src_strategy_file, dst_dir, file_name_regex=Non
         src_dir (str): Source weight saving directory.
         src_strategy_file (str): Source weight segmentation strategy file.
         dst_dir (str): Target save directory.
-        file_name_regex (str): Regular expression used to match the file that needs to be unified. Defaults: ``None``.
         max_process_num (int): Maximum number of processes. Default: 64.
 
     Raises:
@@ -838,7 +837,7 @@ def unified_safetensors(src_dir, src_strategy_file, dst_dir, file_name_regex=Non
     _make_dir(dst_dir, "path")
     if os.path.isfile(src_dir):
         raise ValueError("For 'unified_safetensors', the 'src_dir' can not be a file.")
-    all_safetensor_files_map = _collect_safetensor_files(src_dir, file_name_regex=file_name_regex)
+    all_safetensor_files_map = _collect_safetensor_files(src_dir)
     all_ckpt_files_map = _collect_safetensor_files(src_dir, format='ckpt')
     if all_safetensor_files_map and all_ckpt_files_map:
         raise ValueError("For 'unified_safetensors', the 'src_dir' cannot contain "
