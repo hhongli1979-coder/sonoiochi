@@ -1241,7 +1241,9 @@ void Somas::UnReuseNodeProcess(const session::KernelGraph &graph) {
 void Somas::CommunicationNodeProcess() {
   for (const auto &node : nodes_list_) {
     MS_EXCEPTION_IF_NULL(node);
-    if (node->GetType() != kCommunicationNode) {
+
+    if (node->GetType() != kCommunicationNode ||
+        node->scope_full_name_.find(kMatMulAllReduceOpName) != std::string::npos) {
       continue;
     }
 
