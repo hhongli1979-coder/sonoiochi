@@ -41,7 +41,7 @@ from mindspore.common.sparse_tensor import RowTensor as PythonRowTensor
 from mindspore._c_expression.amp import get_curr_amp_strategy
 from mindspore._c_expression import GraphExecutor_, JitExecutor_, Tensor, CSRTensor, RowTensor, COOTensor, \
     PyNativeExecutor_, verify_inputs_signature, init_exec_dataset, _set_dataset_mode_config, init_pipeline, \
-    _ms_memory_recycle, _bind_device_ctx
+    _ms_memory_recycle, _bind_device_ctx, MSContext
 from mindspore.parallel._ps_context import _is_role_sched
 from mindspore.parallel._utils import _check_full_batch, _get_parameter_broadcast, _is_pynative_parallel, \
     _is_in_auto_parallel_mode, _is_parallel_mode
@@ -529,6 +529,14 @@ def _get_parameter_ids(args, kwargs):
     return parameter_ids
 
 
+class _JitPipelineScope():
+    def __init__(self):
+        MSContext.get_instance()._set_jit_pipeline_running(True)
+
+    def __del__(self):
+        MSContext.get_instance()._set_jit_pipeline_running(False)
+
+
 class _MindsporeFunctionExecutor:
     """
     Represents a function compiled by graph compiler.
@@ -569,6 +577,7 @@ class _MindsporeFunctionExecutor:
 
     @_wrap_func
     def __call__(self, *args, **kwargs):
+        jit_pipeline_scope = _JitPipelineScope()
         args_list = args
         if self.obj is not None:
             args_list = args_list[1:]

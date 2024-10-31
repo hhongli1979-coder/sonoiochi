@@ -14,6 +14,7 @@
 # ============================================================================
 """ test graph JIT Fallback runtime feature """
 import pytest
+import os
 import numpy as np
 import mindspore as ms
 from mindspore.common.initializer import TruncatedNormal
@@ -1087,7 +1088,6 @@ def test_pynative_jit_dict_grad_2():
     ms.set_context(mode=ms.GRAPH_MODE)
 
 
-@pytest.mark.skip(reason="Jit pipeline is in strict mode.")
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level0', card_mark='onecard',
           essential_mark='unessential')
 def test_jitclass_grad():
@@ -1122,7 +1122,8 @@ def test_jitclass_grad():
         def _mod_x(self):
             obj.x = -1*obj.x
 
-
+    origin_jit_syntax_level = os.getenv('MS_DEV_JIT_SYNTAX_LEVEL')
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
     ms.set_context(mode=ms.PYNATIVE_MODE)
     ms_net = ModNet()
     x_before = obj.x
@@ -1131,6 +1132,7 @@ def test_jitclass_grad():
     ms_out2 = ms_net(y)
     ms_grad = GradNet(ms_net)(y)
     ms.set_context(mode=ms.GRAPH_MODE)
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = origin_jit_syntax_level
 
     assert ms_out == -16
     assert ms_out2 == 16

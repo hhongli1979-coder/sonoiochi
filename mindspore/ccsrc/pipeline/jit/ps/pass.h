@@ -35,7 +35,6 @@ namespace pipeline {
 using PassItem = std::pair<std::string, std::function<bool(ResourcePtr)>>;
 
 extern std::vector<PassItem> kVmPasses;
-extern std::vector<PassItem> kJitPasses;
 extern std::vector<PassItem> kInlinePasses;
 extern std::vector<PassItem> kPynativePasses;
 
@@ -61,6 +60,20 @@ FuncGraphPtr PrimBpOptPassStep2(const opt::irpass::OptimizeIRPassLib &irpass, co
 FuncGraphPtr JitBpropGraphPass(const ResourcePtr &resource, bool need_renormalize);
 FuncGraphPtr FinalBpropGraphPass(const ResourcePtr &resource, bool has_control_flow);
 void UpdateArgsSpec(const FuncGraphPtr &func_graph, const ResourcePtr &resource);
+bool RewriterBeforeOptAPass(const ResourcePtr &resource);
+bool ExpandDumpFlagPass(const ResourcePtr &resource);
+bool JitOptPassAGroup(const ResourcePtr &resource);
+bool JitRewriterAfterOptAPass(const ResourcePtr &resource);
+bool JitOptPassBGroup(const ResourcePtr &resource);
+bool LoopUnrollPass(const ResourcePtr &resource);
+bool OptPassAfterCconvGroup(const ResourcePtr &resource);
+bool RemoveValueNodeDuplicationsPassForJit(const ResourcePtr &resource);
+bool PartialUnusedArgsEliminatePass(const ResourcePtr &resource);
+bool EnvironConversionPass(const ResourcePtr &resource);
+bool PyInterpretToExecutePass(const ResourcePtr &resource);
+bool ConvertAfterRewriterPass(const ResourcePtr &resource);
+bool OrderPyExecuteAfterRewriterPass(const ResourcePtr &resource);
+bool RewriterAfterOptAPass(const ResourcePtr &resource);
 }  // namespace pipeline
 }  // namespace mindspore
 

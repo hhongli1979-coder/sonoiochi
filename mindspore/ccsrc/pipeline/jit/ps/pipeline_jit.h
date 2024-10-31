@@ -22,21 +22,6 @@
 
 namespace mindspore {
 namespace pipeline {
-class PipelineJit {
- public:
-  PipelineJit(const ResourcePtr &res, const std::vector<ActionItem> &actions) : resource_(res), actions_(actions) {}
-
-  ~PipelineJit() = default;
-
-  void Run();
-
-  ResourcePtr resource() { return resource_; }
-
- private:
-  ResourcePtr resource_;
-  std::vector<ActionItem> actions_;
-};
-
 class JitExecutorPy : public ExecutorPy {
  public:
   static std::shared_ptr<JitExecutorPy> GetInstance() {

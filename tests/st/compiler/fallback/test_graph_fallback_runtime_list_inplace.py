@@ -14,6 +14,7 @@
 # ============================================================================
 """Test graph list inplace operation"""
 import pytest
+import os
 import numpy as np
 
 import mindspore.nn as nn
@@ -1237,7 +1238,6 @@ def test_list_inplace_with_attribute_of_jit_class_5():
     assert id(ret2) == id(x)
 
 
-@pytest.mark.skip(reason="Jit pipeline is in strict mode.")
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_list_inplace_with_stub_tensor():
     """
@@ -1254,6 +1254,8 @@ def test_list_inplace_with_stub_tensor():
         def construct(self, index):
             return self.x[index]
 
+    origin_jit_syntax_level = os.getenv('MS_DEV_JIT_SYNTAX_LEVEL')
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
     context.set_context(mode=context.PYNATIVE_MODE)
     x = [ops.add(Tensor(1), 1), ops.add(Tensor(2), 2)]
     index = Tensor(0)
@@ -1261,6 +1263,7 @@ def test_list_inplace_with_stub_tensor():
     ret = net(index)
     assert ret == Tensor(2)
     context.set_context(mode=context.GRAPH_MODE)
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = origin_jit_syntax_level
 
 
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')

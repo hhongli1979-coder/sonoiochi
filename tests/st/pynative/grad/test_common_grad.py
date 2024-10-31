@@ -13,7 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """ test_bprop """
-import pytest
+import os
 import numpy as np
 import mindspore as ms
 from mindspore import grad
@@ -211,7 +211,6 @@ def test_jit_network_with_list_output():
     assert np.allclose(output_grad.asnumpy(), output_y, 0.0001, 0.0001)
 
 
-@pytest.mark.skip(reason="Jit pipeline is in strict mode.")
 @arg_mark(plat_marks=['cpu_linux'],
           level_mark='level0',
           card_mark='onecard',
@@ -246,12 +245,15 @@ def test_jit_network_with_list_inplace():
             grads = self.grad(self.network)(*inputs)
             return grads
 
+    origin_jit_syntax_level = os.getenv('MS_DEV_JIT_SYNTAX_LEVEL')
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
     input1 = Tensor([2])
     input2 = [Tensor([1]), Tensor([2]), Tensor([3]), Tensor([4])]
     list_inplace_net = ListInplaceNet()
     list_inplace_grad = ListInplaceGradCell(list_inplace_net)
     out_grad = list_inplace_grad(input1, input2)
     assert out_grad == 0
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = origin_jit_syntax_level if origin_jit_syntax_level else ""
 
 
 @arg_mark(plat_marks=['cpu_linux'],

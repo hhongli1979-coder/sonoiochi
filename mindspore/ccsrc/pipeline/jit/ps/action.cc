@@ -35,6 +35,7 @@
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
 #include "include/common/utils/parallel_context.h"
+#include "include/common/fallback.h"
 #include "abstract/abstract_value.h"
 #include "frontend/operator/composite/composite.h"
 #include "frontend/parallel/step_auto_parallel.h"
@@ -42,7 +43,6 @@
 #include "frontend/parallel/step_parallel_utils.h"
 #include "frontend/parallel/shard/shard.h"
 #include "pipeline/jit/ps/pipeline_jit.h"
-#include "pipeline/jit/ps/pass.h"
 #include "pipeline/jit/ps/parse/parse_base.h"
 #include "pipeline/jit/ps/parse/data_converter.h"
 #include "pipeline/jit/ps/static_analysis/auto_monad.h"
@@ -1235,13 +1235,6 @@ bool VmOptimizeAction(const ResourcePtr &resource) {
   return ret;
 }
 
-bool JitOptimizeAction(const ResourcePtr &resource) {
-  EventMessage::PrintCompileStatusMessage("Start performing graph optimization.");
-  bool ret = OptimizeAction(resource, kJitPasses);
-  TraceManager::CloseParserDebugInfoFlag();
-  return ret;
-}
-
 static bool IsCtrlSink() {
   auto ms_ctx = MsContext::GetInstance();
   if (ms_ctx->get_param<int>(MS_CTX_EXECUTION_MODE) != kGraphMode) {
@@ -1281,6 +1274,10 @@ bool GetJitBpropGraph(const ResourcePtr &resource) {
 bool RewriterAfterOptAPassAfterJitBprop(const ResourcePtr &resource) {
   // This function is only used to convert unsupported syntax into PyExecute nodes through Fallback,
   // when the forward graph is decorated with 'jit', and is derivative in pynative mode.
+  const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
+  if (!allow_fallback_runtime) {
+    return true;
+  }
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   if (context->not_convert_jit()) {
@@ -2086,54 +2083,6 @@ std::vector<ActionItem> MindIRPipeline() {
   (void)actions.emplace_back(std::make_pair(kModifyMindirGraph, ModifyGraphGeneratedByMindIR));
   (void)actions.emplace_back(std::make_pair(kInferMindir, InferMindIR));
   (void)actions.emplace_back(std::make_pair(kValidate, ValidateAction));
-  return actions;
-}
-
-std::vector<ActionItem> JitPipeline(bool build_top_graph) {
-  std::vector<ActionItem> actions;
-
-  if (build_top_graph) {
-    (void)actions.emplace_back(std::make_pair(kBootstrap, BootstrapAction));
-  }
-
-  // Evaluate type and shape, and specialize.
-  (void)actions.emplace_back(std::make_pair(kTypeInference, TypeInferenceAction));
-
-  // Auto-monad for side-effects handling.
-  (void)actions.emplace_back(std::make_pair(kAutoMonad, AutoMonadAction));
-
-  (void)actions.emplace_back(std::make_pair(kGraphReusing, GraphReusingAction));
-
-  // Optimize
-  (void)actions.emplace_back(std::make_pair(kOptimize, JitOptimizeAction));
-
-  (void)actions.emplace_back(std::make_pair(kAutoMonadReorder, OrderEnforceAction));
-
-  // Eliminate forward cnode for grad graph
-  (void)actions.emplace_back(std::make_pair(kGetJitBpropGraph, GetJitBpropGraph));
-
-  // Mind Compiler finish.
-  (void)actions.emplace_back(std::make_pair(kValidate, ValidateAction));
-
-  auto is_precompile_only = MsContext::GetInstance()->get_param<bool>(MS_CTX_PRECOMPILE_ONLY);
-  if (is_precompile_only) {
-    MS_LOG(INFO) << "PrecompileOnly, stop run graph";
-    return actions;
-  }
-
-#ifndef WITH_BACKEND
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  if (ms_context->backend_policy() != "ge") {
-#endif
-    // Compile the ANF graph
-    (void)actions.emplace_back(std::make_pair(kTaskEmit, TaskEmitAction));
-
-    // Execute the graph
-    (void)actions.emplace_back(std::make_pair(kExecute, ExecuteAction));
-#ifndef WITH_BACKEND
-  }
-#endif
   return actions;
 }
 }  // namespace pipeline

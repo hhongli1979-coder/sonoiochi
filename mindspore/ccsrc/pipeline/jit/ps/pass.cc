@@ -164,15 +164,6 @@ bool RewriterBeforeOptAPass(const ResourcePtr &resource) {
 }
 REGISTER_PASS_FUNC_IMPL(RewriterBeforeOptAPass)
 
-bool JitRewriterAfterOptAPass(const ResourcePtr &resource) {
-  MS_EXCEPTION_IF_NULL(resource);
-  FuncGraphPtr func_graph = resource->func_graph();
-  MS_EXCEPTION_IF_NULL(func_graph);
-  (void)opt::JitRewriterAfterOptA(func_graph, resource->manager());
-  UpdateArgsSpec(func_graph, resource);
-  return true;
-}
-
 bool TransformTopGraphPass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   if (resource->func_graph() == nullptr) {
@@ -204,6 +195,10 @@ bool RewriterAfterOptAPass(const ResourcePtr &resource) {
 REGISTER_PASS_FUNC_IMPL(RewriterAfterOptAPass)
 
 bool ConvertAfterRewriterPass(const ResourcePtr &resource) {
+  const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
+  if (!allow_fallback_runtime) {
+    return true;
+  }
   MS_EXCEPTION_IF_NULL(resource);
   FuncGraphPtr func_graph = resource->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
@@ -214,6 +209,10 @@ bool ConvertAfterRewriterPass(const ResourcePtr &resource) {
 REGISTER_PASS_FUNC_IMPL(ConvertAfterRewriterPass)
 
 bool OrderPyExecuteAfterRewriterPass(const ResourcePtr &resource) {
+  const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
+  if (!allow_fallback_runtime) {
+    return true;
+  }
   MS_EXCEPTION_IF_NULL(resource);
   FuncGraphPtr func_graph = resource->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
@@ -590,9 +589,11 @@ opt::OptPassConfig GetJitOptPassA1(const opt::irpass::OptimizeIRPassLib &irpass)
     irpass.tuple_to_list_eliminator_,
     irpass.tuple_list_get_item_eliminator_,
     irpass.make_slice_get_slice_eliminator_,
-    // irpass.tuple_list_set_item_eliminator_,
     irpass.tuple_list_get_item_depend_reorder_,
     irpass.tuple_list_convert_item_index_to_positive_,
+    irpass.dict_get_item_eliminator_,
+    irpass.dict_get_item_const_eliminator_,
+    irpass.dict_set_item_eliminator_,
 
     irpass.environ_get_eliminate_,
     irpass.environ_get_add_eliminate_,
@@ -819,7 +820,7 @@ OptPassGroupMap GetSymbolEngineOptPass(const opt::irpass::OptimizeIRPassLib &irp
   return map;
 }
 
-OptPassGroupMap GetFrontendOpEliminatePasses(const opt::irpass::OptimizeIRPassLib &irpass) {
+OptPassGroupMap GetJitOptPassesB(const opt::irpass::OptimizeIRPassLib &irpass) {
   opt::OptPassConfig frontend_op_eliminate = opt::OptPassConfig({
     irpass.stop_gradient_eliminate_,
     irpass.mutable_op_eliminate_,
@@ -832,6 +833,7 @@ OptPassGroupMap GetFrontendOpEliminatePasses(const opt::irpass::OptimizeIRPassLi
   opt::OptPassConfig inline_after_opt_a = opt::OptPassConfig({
     irpass.reset_defer_inline_,
     irpass.inline_,
+    irpass.tuple_list_get_item_eliminator_,
   });
 
   OptPassGroupMap opt_map(
@@ -860,8 +862,7 @@ void InitOpt(const ResourcePtr &resource) {
     g_pass_opts["symbol_engine_opt"] =
       Optimizer::MakeOptimizer("symbol_engine_opt", resource, GetSymbolEngineOptPass(irpass), true, true);
     g_pass_opts["jit_opt_a"] = Optimizer::MakeOptimizer("jit_opt_a", resource, GetJitOptPassesA(irpass));
-    g_pass_opts["frontend_op_eliminate"] =
-      Optimizer::MakeOptimizer("frontend_op_eliminate", resource, GetFrontendOpEliminatePasses(irpass));
+    g_pass_opts["jit_opt_b"] = Optimizer::MakeOptimizer("jit_opt_b", resource, GetJitOptPassesB(irpass));
   }
 }
 }  // namespace
@@ -901,9 +902,7 @@ bool OptPassTransformGraphGroup(const ResourcePtr &resource) { return OptPassGro
 bool ControlGroup(const ResourcePtr &resource) { return OptPassGroup(resource, "opt_control"); }
 bool PrepareGroup(const ResourcePtr &resource) { return OptPassGroup(resource, "opt_prepare"); }
 bool OptAfterRecomputeGroup(const ResourcePtr &resource) { return OptPassGroup(resource, "opt_after_recompute"); }
-bool FrontendOpEliminateOptPassGroup(const ResourcePtr &resource) {
-  return OptPassGroup(resource, "frontend_op_eliminate");
-}
+bool JitOptPassBGroup(const ResourcePtr &resource) { return OptPassGroup(resource, "jit_opt_b"); }
 
 bool OptPassRNGroup(const ResourcePtr &resource) { return OptPassGroup(resource, "renormal"); }
 bool SymEngOptGroup(const ResourcePtr &resource) { return OptPassGroup(resource, "symbol_engine_opt"); }
@@ -1562,18 +1561,6 @@ std::vector<PassItem> kVmPasses = {
   // The pass cache hccl group, so the hccl group should be created before the pass
   {"handle_group_info", HandleGroupInfoPass},
   {"symbol_engine_optimizer", SymEngOptGroup}};
-
-std::vector<PassItem> kJitPasses = {{"rewriter_before_opt_a", RewriterBeforeOptAPass},
-                                    {"expand_dump_flag", ExpandDumpFlagPass},
-                                    {"opt_a", JitOptPassAGroup},
-                                    {"jit_rewriter_after_opt_a", JitRewriterAfterOptAPass},
-                                    {"frontend_op_eliminate", FrontendOpEliminateOptPassGroup},
-                                    {"cconv", CconvPass},
-                                    {"loop_unroll", LoopUnrollPass},
-                                    {"opt_after_cconv", OptPassAfterCconvGroup},
-                                    {"remove_dup_value", RemoveValueNodeDuplicationsPassForJit},
-                                    {"partial_unused_args_eliminate", PartialUnusedArgsEliminatePass},
-                                    {"environ_conv", EnvironConversionPass}};
 
 std::vector<PassItem> kPynativePasses = {{"opt_a", OptPassAGroup},
                                          {"opt_b", OptPassBGroup},

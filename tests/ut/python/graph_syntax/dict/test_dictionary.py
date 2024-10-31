@@ -95,7 +95,6 @@ def test_dict4():
     assert out_me == x + x
 
 
-# @pytest.mark.skip(reason="Strict and Lax mode are not consistent.")
 def test_dict_with_multitype_keys_1():
     """
     Feature: dict with multitype keys
@@ -136,7 +135,6 @@ def test_dict_with_multitype_keys_2():
     assert result == 100.5
 
 
-# @pytest.mark.skip(reason="Strict and Lax mode are not consistent.")
 def test_dict_with_multitype_keys_3():
     """
     Feature: dict with multitype keys

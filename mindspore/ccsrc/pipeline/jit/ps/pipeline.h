@@ -123,11 +123,11 @@ class ExecutorPy : public std::enable_shared_from_this<ExecutorPy> {
   void ReleaseResourceOnException(const py::object &phase);
   bool InitParams(const py::dict &init_params, const std::string &phase) const;
 
-  bool executor_running_{false};
   std::string queue_name_;
   py::list compile_cache_dep_files_;
-  bool compile_cache_consistent_{true};
   py::dict weights_;
+  bool executor_running_{false};
+  bool compile_cache_consistent_{true};
 };
 using ExecutorPyPtr = std::shared_ptr<ExecutorPy>;
 
@@ -268,6 +268,7 @@ void RecordIR(const size_t action_index, const size_t action_size, const std::st
 #endif
 AbstractBasePtr ArgsToAbstract(const py::object &arg, const ValuePtr &value, bool enable_tuple_broaden = false);
 void AddManagerForFuncGraphArgs(const ResourcePtr &resource, const ValuePtrList &arguments);
+py::object BaseRefToPyDataWithUserData(const BaseRef &value, const AbstractBasePtr &abs);
 }  // namespace pipeline
 }  // namespace mindspore
 

@@ -28,6 +28,8 @@ namespace fallback {
 COMMON_EXPORT bool HasPyExecuteOutput();
 COMMON_EXPORT py::object PopPyExecuteOutput();
 COMMON_EXPORT void PushPyExecuteOutput(const py::object &output);
+COMMON_EXPORT int GetJitSyntaxLevelFromEnv();
+COMMON_EXPORT int GetJitSyntaxLevelFromJitConfig();
 COMMON_EXPORT int GetJitSyntaxLevel();
 COMMON_EXPORT abstract::AbstractSequencePtr GenerateAbstractSequence(const BaseShapePtr &base_shape,
                                                                      const TypePtr &type, bool is_dyn_shape);

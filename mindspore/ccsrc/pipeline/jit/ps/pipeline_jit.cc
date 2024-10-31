@@ -22,6 +22,7 @@
 #include "frontend/optimizer/ad/dfunctor.h"
 #include "frontend/optimizer/ad/prim_bprop_optimizer.h"
 #include "utils/phase.h"
+#include "include/common/fallback.h"
 
 namespace mindspore {
 namespace pipeline {
@@ -30,11 +31,6 @@ JitExecutorPyPtr JitExecutorPy::executor_ = nullptr;
 std::mutex JitExecutorPy::instance_lock_;
 
 namespace {
-std::vector<ActionItem> GetJitActions(bool build_top_graph = true) {
-  compile::SetMindRTEnable();
-  return JitPipeline(build_top_graph);
-}
-
 void CacheFuncGraph(const ResourcePtr &resource) {
   if (!resource->EnableCompileCache()) {
     return;
@@ -45,71 +41,125 @@ void CacheFuncGraph(const ResourcePtr &resource) {
   }
 }
 
-class JitSyntaxLevelScope {
- public:
-  JitSyntaxLevelScope() {
-    MS_LOG(INFO) << "Set jit to strict mode.";
-    origin_jit_syntax_level_ = common::GetEnv("MS_DEV_JIT_SYNTAX_LEVEL");
-    common::SetEnv("MS_DEV_JIT_SYNTAX_LEVEL", "0");
-  }
-  ~JitSyntaxLevelScope() { common::SetEnv("MS_DEV_JIT_SYNTAX_LEVEL", origin_jit_syntax_level_.c_str()); }
-
- private:
-  std::string origin_jit_syntax_level_;
-};
-}  // namespace
-
-void PipelineJit::Run() {
-  MS_LOG(INFO) << "Pipeline jit run";
-  MS_EXCEPTION_IF_NULL(resource_);
-  FuncGraphPtr user_graph = nullptr;
-  const std::string last_compile_action = kValidate;
-  ProfileExecute(MsProfile::GetProfile(), [this, &user_graph, &last_compile_action]() {
-    size_t i = 0;
-    for (auto &action : actions_) {
-      bool result = true;
-      ProfileExecute(MsProfile::GetProfile()->Step(action.first), [&result, &action, this]() {
-        MS_LOG(INFO) << "Status record: start " << action.first << " action.";
-        result = action.second(resource_);
-        MS_LOG(INFO) << "Status record: end " << action.first << " action.";
-        if (IS_OUTPUT_ON(mindspore::kInfo)) {
-          auto func_graph = resource_->func_graph();
-          MS_EXCEPTION_IF_NULL(func_graph);
-          auto manager = func_graph->manager();
-          MS_EXCEPTION_IF_NULL(manager);
-          MS_LOG(INFO) << "Extra status record: total func graphs: " << manager->func_graphs().size()
-                       << ", total nodes: " << manager->all_nodes().size();
+void Optimize(const ResourcePtr &resource, const std::vector<PassItem> &passes) {
+  MS_EXCEPTION_IF_NULL(resource);
+  bool already_print_profile = false;
+  ProfileExecute(MsProfile::GetProfile(), [&resource, &passes, &already_print_profile]() {
+    static const std::string last_compile_action = kValidate;
+    static const auto compile_profile_finish_action = common::GetCompileConfig("COMPILE_PROFILE_FINISH_ACTION");
+    size_t counter = 0;
+    for (auto &pass : passes) {
+      ProcessStatus::GetInstance().RecordStart(pass.first);
+      auto profile_context = MsProfile::GetProfile()->Step(pass.first);
+      auto pass_func = [&pass, &resource, &counter]() {
+        MS_LOG(INFO) << "Pass " << pass.first << " start ...";
+        auto result = pass.second(resource);
+        if (!result) {
+          MS_LOG(INTERNAL_EXCEPTION) << "Pass running to end, failed in pass:" << pass.first;
         }
-      });
-      if (!result) {
-        MS_LOG(INTERNAL_EXCEPTION) << "Pipeline running to end, failed in step:" << action.first;
+#ifdef ENABLE_DUMP_IR
+        auto context = MsContext::GetInstance();
+        MS_EXCEPTION_IF_NULL(context);
+        if (context->CanDump(kIntroductory) && resource->func_graph() != nullptr) {
+          auto fg_name = "opt_pass_" + std::to_string(counter) + "_" + pass.first;
+          auto func_graph = resource->func_graph();
+          MS_EXCEPTION_IF_NULL(func_graph);
+          DumpIR(fg_name + ".ir", func_graph);
+          MS_LOG(DEBUG) << "Dump " << fg_name << " func graph.";
+        }
+#endif
+        counter++;
+        MS_LOG(INFO) << "Pass " << pass.first << " end.";
+      };
+      ProfileExecute(profile_context, pass_func);
+      ProcessStatus::GetInstance().RecordEnd();
+      if (pass.first == kTaskEmit) {
+        SetLoopCount(resource);
+      } else if (pass.first == last_compile_action) {
+        CacheFuncGraph(resource);
+        ResetId(resource);
       }
 
-      if (EnabledProfile() && action.first == last_compile_action) {
+      if (EnabledProfile() && compile_profile_finish_action == pass.first) {
         ProfileExecuteBreak(MsProfile::GetProfile());
         MsProfile::Print();
+        already_print_profile = true;
       }
-
-      if (action.first == kTaskEmit) {
-        SetLoopCount(resource_);
-      } else if (action.first == last_compile_action) {
-        CacheFuncGraph(resource_);
-        ResetId(resource_);
-      }
-      FuncGraphPtr graph = resource_->func_graph();
-#ifdef ENABLE_DUMP_IR
-      std::string filename = GetBaseNameForIR(SizeToLong(i), action.first);
-      RecordIR(i, actions_.size(), action.first, graph, &user_graph);
-#endif
-      i++;
     }
   });
 
   if (EnabledProfile()) {
+    if (!already_print_profile) {
+      MsProfile::Print();
+    }
     MsProfile::Reset();
   }
-  MS_LOG(INFO) << "End";
 }
+
+void DoOptimize(const ResourcePtr &resource, bool build_top_graph = true) {
+  compile::SetMindRTEnable();
+
+  std::vector<PassItem> jit_passes = {{kTypeInference, TypeInferenceAction},
+                                      {kAutoMonad, AutoMonadAction},
+                                      {kGraphReusing, GraphReusingAction},
+                                      {"py_interpret_to_execute", PyInterpretToExecutePass},
+                                      {"rewriter_before_opt_a", RewriterBeforeOptAPass},
+                                      {"expand_dump_flag", ExpandDumpFlagPass},
+                                      {"opt_a", JitOptPassAGroup},
+                                      {"py_interpret_to_execute_after_opt_a", PyInterpretToExecutePass},
+                                      {"rewriter_after_opt_a", RewriterAfterOptAPass},
+                                      {"convert_after_rewriter", ConvertAfterRewriterPass},
+                                      {"order_py_execute_after_rewriter", OrderPyExecuteAfterRewriterPass},
+                                      {"opt_b", JitOptPassBGroup},
+                                      {"cconv", CconvPass},
+                                      {"loop_unroll", LoopUnrollPass},
+                                      {"opt_after_cconv", OptPassAfterCconvGroup},
+                                      {"remove_dup_value", RemoveValueNodeDuplicationsPassForJit},
+                                      {"partial_unused_args_eliminate", PartialUnusedArgsEliminatePass},
+                                      {"environ_conv", EnvironConversionPass},
+                                      {kAutoMonadReorder, OrderEnforceAction},
+                                      {kGetJitBpropGraph, GetJitBpropGraph},
+                                      {kRewriterAfterJitBprop, RewriterAfterOptAPassAfterJitBprop},
+                                      {kValidate, ValidatePass}};
+  if (build_top_graph) {
+    jit_passes.insert(jit_passes.begin(), {kBootstrap, BootstrapAction});
+  }
+#ifndef WITH_BACKEND
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if (ms_context->backend_policy() != "ge") {
+#endif
+    // Compile the ANF graph
+    (void)jit_passes.emplace_back(std::make_pair(kTaskEmit, TaskEmitAction));
+
+    // Execute the graph
+    (void)jit_passes.emplace_back(std::make_pair(kExecute, ExecuteAction));
+
+    // Create backend asynchronously.
+    resource->SetBackendAsync([]() {
+      auto backend = compile::CreateBackend();
+      return backend;
+    });
+#ifndef WITH_BACKEND
+  }
+#endif
+
+  Optimize(resource, jit_passes);
+}
+
+bool JitSyntaxLevelSetByUser() {
+  if (fallback::GetJitSyntaxLevelFromEnv() != -1) {
+    return true;
+  }
+  if (fallback::GetJitSyntaxLevelFromJitConfig() != -1) {
+    return true;
+  }
+  if (MsContext::GetInstance()->IsSetExplicitly(MS_CTX_JIT_SYNTAX_LEVEL)) {
+    return true;
+  }
+  return false;
+}
+}  // namespace
 
 bool JitExecutorPy::SetSource(const py::object &source) {
   // Check if the function or net is valid.
@@ -134,7 +184,9 @@ bool JitExecutorPy::SetPhase(const py::object &phase) {
 
 bool JitExecutorPy::CompileInner(const py::object &source, const py::tuple &args, const py::dict &kwargs,
                                  const py::object &phase) {
-  JitSyntaxLevelScope jit_syntax_level_scope;
+  if (!JitSyntaxLevelSetByUser()) {
+    common::SetEnv("MS_DEV_JIT_SYNTAX_LEVEL", "0");
+  }
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   ms_context->SetCellReuseLevel(CellReuseLevel::kNoCellReuse);
@@ -152,21 +204,7 @@ bool JitExecutorPy::CompileInner(const py::object &source, const py::tuple &args
   // Get the parameters items and add the value to args_abs.
   ConvertArgs(args, kwargs, resource, executor_info);
   info_[phase_] = executor_info;
-
-  auto actions = GetJitActions();
-  bool need_create_backend = std::any_of(actions.begin(), actions.end(), [](const auto &action) {
-    return action.first == kTaskEmit || action.first == kExecute;
-  });
-  if (need_create_backend) {
-    // Create backend asynchronously.
-    resource->SetBackendAsync([]() {
-      auto backend = compile::CreateBackend();
-      return backend;
-    });
-  }
-  auto pip = std::make_shared<PipelineJit>(resource, actions);
-  // Execute the jit actions.
-  pip->Run();
+  DoOptimize(resource);
   // Save the compiled graph to MsPipeLine.
   SaveCompiledGraph(phase_);
   CleanCompileRes(resource);
@@ -191,21 +229,7 @@ bool JitExecutorPy::CompileInner(const FuncGraphPtr &graph, const py::tuple &arg
   // Get the parameters items and add the value to args_abs.
   ConvertArgs(args, kwargs, resource, executor_info);
   info_[phase] = executor_info;
-
-  auto actions = GetJitActions(false);
-  bool need_create_backend = std::any_of(actions.begin(), actions.end(), [](const auto &action) {
-    return action.first == kTaskEmit || action.first == kExecute;
-  });
-  if (need_create_backend) {
-    // Create backend asynchronously.
-    resource->SetBackendAsync([]() {
-      auto backend = compile::CreateBackend();
-      return backend;
-    });
-  }
-  auto pip = std::make_shared<PipelineJit>(resource, actions);
-  // Execute the jit actions.
-  pip->Run();
+  DoOptimize(resource, false);
   // Save the compiled graph to MsPipeLine.
   SaveCompiledGraph(phase_);
   CleanCompileRes(resource);
@@ -350,7 +374,7 @@ py::object JitExecutorPy::RunInner(const py::tuple &args, const py::object &phas
   const auto &output_abs = output->abstract();
   MS_EXCEPTION_IF_NULL(output_abs);
   BaseRef value = (*run)(execute_info->arg_list);
-  py::object res = BaseRefToPyData(value, output_abs);
+  py::object res = BaseRefToPyDataWithUserData(value, output_abs);
   ClearRunArgumentsResource(args.size(), &execute_info->arg_list);
   PhaseManager::GetInstance().ClearPhase();
   MS_LOG(DEBUG) << "Run end";

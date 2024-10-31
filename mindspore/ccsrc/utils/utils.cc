@@ -462,6 +462,12 @@ std::string GetPythonStackStr() {
   return ss.str();
 }
 
+bool IsGraphModeOrJit() {
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  return context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode || context_ptr->jit_pipeline_running();
+}
+
 AnfNodeWeakPtrList SuccDeeperWithAttrGraph(const AnfNodePtr &node) {
   if (node == nullptr) {
     return {};
