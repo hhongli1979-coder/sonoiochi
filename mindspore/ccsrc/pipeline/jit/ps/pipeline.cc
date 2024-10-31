@@ -1112,24 +1112,31 @@ void GraphExecutorPy::ParallelPostProcess(const std::string &phase, bool use_com
   auto layout_graph = phase + kStepParallelGraph;
   // only Parallel graph has tensor_layout
   auto root = GetFuncGraph(layout_graph);
+  MS_LOG(ERROR) << "after GetFuncGraph";
   bool after_shard = false;
   if (phase.find("after_shard") != std::string::npos) {
     after_shard = true;
   }
   // Use compile cache
   if (use_compile_cache) {
+    MS_LOG(ERROR) << "before InitCompileCacheParams";
     parallel::InitCompileCacheParams(info_[phase]->resource);
+    MS_LOG(ERROR) << "after InitCompileCacheParams";
     return;
   }
   // Initialize parameters for graph which auto-parallel not care.
   if (root == nullptr && !after_shard) {
     auto graph = info_[phase]->resource->func_graph();
     MS_EXCEPTION_IF_NULL(graph);
+    MS_LOG(ERROR) << "before InitPynativeNoShardParams";
     parallel::InitPynativeNoShardParams(graph);
+    MS_LOG(ERROR) << "after InitPynativeNoShardParams";
     return;
   }
   MS_EXCEPTION_IF_NULL(root);
+  MS_LOG(ERROR) << "before AutoParallelPostProcess";
   parallel::AutoParallelPostProcess(root);
+  MS_LOG(ERROR) << "after AutoParallelPostProcess";
 }
 
 // Clean all resource not used in the future and cache generated during compiling.
@@ -1207,14 +1214,18 @@ bool GraphExecutorPy::CompileInner(const FuncGraphPtr &graph, const py::tuple &a
   // Save the compiled graph to MsPipeLine.
   SaveCompiledGraph(phase);
   if (is_auto_parallel) {
+    MS_LOG(ERROR) << "before ParallelPostProcess";
     ParallelPostProcess(phase, use_compile_cache);
+    MS_LOG(ERROR) << "after ParallelPostProcess";
   }
 #ifdef ENABLE_DUMP_IR
   mindspore::RDR::Snapshot();
 #endif
+  MS_LOG(ERROR) << "before CleanCompileRes";
   CleanCompileRes(resource);
+  MS_LOG(ERROR) << "after CleanCompileRes";
   PhaseManager::GetInstance().ClearPhase();
-  MS_LOG(INFO) << "Finish compiling.";
+  MS_LOG(ERROR) << "Finish compiling.";
   return true;
 }
 

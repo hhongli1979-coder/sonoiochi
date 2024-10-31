@@ -36,6 +36,7 @@ namespace mindspore::random {
 //
 template <typename T, typename Generator, typename Distribution, typename... Args>
 void GenerateRandoms(std::uint64_t seed, size_t skip, T *buf, size_t size, Args... args) {
+  MS_LOG(ERROR) << "GenerateRandoms start";
   MS_EXCEPTION_IF_NULL(buf);
   Generator gen{seed};
   gen.discard(skip);
@@ -43,6 +44,7 @@ void GenerateRandoms(std::uint64_t seed, size_t skip, T *buf, size_t size, Args.
   for (size_t i = 0; i < size; ++i) {
     buf[i] = T(dis(gen));
   }
+  MS_LOG(ERROR) << "GenerateRandoms finish";
 }
 
 // Compute number of task and batch size of each task.
@@ -73,6 +75,9 @@ void GenerateRandomsParallel(std::uint64_t input_seed, T *buf, size_t buf_size, 
   auto &thread_pool = common::ThreadPool::GetInstance();
   auto [task_num, batch_size] = ComputeTaskNumSize(buf_size, thread_pool.GetSyncRunThreadNum());
 
+  MS_LOG(ERROR) << "buf_size=" << buf_size << ", thread_pool.GetSyncRunThreadNum=" << thread_pool.GetSyncRunThreadNum()
+                << ", task_num=" << task_num << ", batch_size=" << batch_size;
+
   // Generate random seed if required.
   std::uint64_t seed = input_seed;
   if (seed == 0) {
@@ -82,7 +87,9 @@ void GenerateRandomsParallel(std::uint64_t input_seed, T *buf, size_t buf_size, 
 
   if (task_num == 1) {
     // Use single thread for small data size.
+    MS_LOG(ERROR) << "before GenerateRandoms<T, Generator, Distribution>";
     GenerateRandoms<T, Generator, Distribution>(seed, 0, buf, buf_size, args...);
+    MS_LOG(ERROR) << "after GenerateRandoms<T, Generator, Distribution>";
     return;
   }
 
@@ -93,15 +100,19 @@ void GenerateRandomsParallel(std::uint64_t input_seed, T *buf, size_t buf_size, 
   size_t skip = 0;
   for (size_t i = 0; i < task_num; ++i) {
     const auto task_size = ((i == task_num - 1) ? (buf_size - (task_num - 1) * batch_size) : batch_size);
-    (void)tasks.emplace_back([seed, skip, task_buf, task_size, args...]() {
+    (void)tasks.emplace_back([seed, skip, task_buf, task_size, i, args...]() {
+      MS_LOG(ERROR) << "task id=" << i << " start, task_size=" << task_size;
       GenerateRandoms<T, Generator, Distribution>(seed, skip, task_buf, task_size, args...);
+      MS_LOG(ERROR) << "task id=" << i << " finish";
       return common::SUCCESS;
     });
     skip += task_size;
     task_buf += task_size;
   }
   // Parallel execute tasks by thread pool.
+  MS_LOG(ERROR) << "before thread_pool.SyncRun";
   (void)thread_pool.SyncRun(tasks);
+  MS_LOG(ERROR) << "after thread_pool.SyncRun";
 }
 
 //
