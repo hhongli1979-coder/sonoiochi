@@ -24,8 +24,8 @@
 #include "include/backend/device_address.h"
 
 namespace mindspore::transform {
-std::tuple<std::vector<int64_t>, std::vector<int64_t>, int64_t, std::vector<int64_t>> GetViewShapeAndStride(
-  const tensor::BaseTensorPtr &tensor, const device::DeviceAddressPtr &device_address);
+BACKEND_EXPORT std::tuple<std::vector<int64_t>, std::vector<int64_t>, int64_t, std::vector<int64_t>>
+GetViewShapeAndStride(const tensor::BaseTensorPtr &tensor, const device::DeviceAddressPtr &device_address);
 
 template <typename Function, typename Tuple, size_t... I>
 auto call(Function f, Tuple t, std::index_sequence<I...>) {

@@ -28,9 +28,10 @@
 #include "acl/acl_base.h"
 #include "acl/acl.h"
 #include "transform/symbol/symbol_utils.h"
+#include "include/backend/visible.h"
 
 namespace mindspore::transform {
-class OpApiLib {
+class BACKEND_EXPORT OpApiLib {
  public:
   static OpApiLib &GetInstance();
   void *GetOpApiFunc(const char *api_name);
