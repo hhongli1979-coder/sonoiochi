@@ -24,12 +24,10 @@ class MoveTo {
   __aicore__ explicit MoveTo() {}
 
   __aicore__ inline void setTiling(uint32_t core_num_in, uint64_t buffer_num_in, uint64_t buffer_size_in, uint64_t big_core_num_in,
-                                   uint64_t big_core_loop_count, uint64_t big_core_copy_len,
-                                   uint64_t big_core_copy_count, uint64_t big_core_tail_copy_size,
-                                   uint64_t big_core_tail_copy_len, uint64_t big_core_tail_copy_count,
-                                   uint64_t small_core_loop_count, uint64_t small_core_copy_len,
-                                   uint64_t small_core_copy_count, uint64_t small_core_tail_copy_size,
-                                   uint64_t small_core_tail_copy_len, uint64_t small_core_tail_copy_count,
+                                   uint64_t big_core_loop_count,
+                                   uint64_t big_core_copy_count, uint64_t big_core_tail_copy_count,
+                                   uint64_t small_core_loop_count,
+                                   uint64_t small_core_copy_count, uint64_t small_core_tail_copy_count,
                                    uint64_t small_core_block_num_in) {
     core_idx = GetBlockIdx();
     this->core_num = core_num_in;
@@ -38,17 +36,11 @@ class MoveTo {
     this->big_core_num = big_core_num_in;
     if (core_idx < big_core_num) {
       this->loop_count = big_core_loop_count;
-      this->copy_len = big_core_copy_len;
       this->copy_count = big_core_copy_count;
-      this->tail_copy_size = big_core_tail_copy_size;
-      this->tail_copy_len = big_core_tail_copy_len;
       this->tail_copy_count = big_core_tail_copy_count;
     } else {
       this->loop_count = small_core_loop_count;
-      this->copy_len = small_core_copy_len;
       this->copy_count = small_core_copy_count;
-      this->tail_copy_size = small_core_tail_copy_size;
-      this->tail_copy_len = small_core_tail_copy_len;
       this->tail_copy_count = small_core_tail_copy_count;
     }
     this->small_core_block_num = small_core_block_num_in;
@@ -58,11 +50,15 @@ class MoveTo {
     if (core_idx >= core_num) {
       return;
     }
-    for (int32_t i = 0; i < loop_count; ++i) {
-      CopyIn(i);
-      Compute(i);
-      CopyOut(i);
+    int32_t i = 0;
+    for (; i < loop_count; ++i) {
+      CopyIn(i, copy_count);
+      Compute(i, copy_count);
+      CopyOut(i, copy_count);
     }
+    CopyIn(i, tail_copy_count);
+    Compute(i, tail_copy_count);
+    CopyOut(i, tail_copy_count);
   }
 
   __aicore__ inline void Init(GM_ADDR in, GM_ADDR out) {
@@ -77,16 +73,24 @@ class MoveTo {
   }
 
 private:
-  __aicore__ inline void CopyIn(uint32_t idx) {
-    // TODO
+  __aicore__ inline void CopyIn(uint32_t idx, uint64_t count) {
+    LocalTensor<float> in_local = inQue.AllocTensor<float>();
+    DataCopy(in_local, inGm[idx * count], count);
+    inQue.EnQue(in_local);
   }
 
-  __aicore__ inline void CopyOut(uint32_t idx) {
-    // TODO
+  __aicore__ inline void CopyOut(uint32_t idx, uint64_t count) {
+    LocalTensor<float> in_local = inQue.DeQue<float>();
+    LocalTensor<float> out_local = outQue.AllocTensor<float>();
+    DataCopy(out_local, in_local, count);
+    outQue.EnQue<float>(out_local);
+    inQue.FreeTensor();
   }
 
-  __aicore__ inline void Compute(uint32_t idx) {
-    // TODO
+  __aicore__ inline void Compute(uint32_t idx, uint64_t count) {
+    LocalTensor<float> out_local = outQue.DeQue<float>();
+    DataCopy(outGm[idx * count], out_local, count);
+    outQue.FreeTensor(out_local);
   }
 
   AscendC::TPipe pipe;
@@ -95,9 +99,6 @@ private:
   AscendC::GlobalTensor<float> inGm;
   AscendC::GlobalTensor<float> outGm;
 
-  __gm__ float *__restrict__ gm_in{nullptr};
-  __gm__ float *__restrict__ gm_out{nullptr};
-
   uint32_t core_idx{0};
   uint32_t core_num{0};
   uint32_t big_core_num{0};
@@ -105,10 +106,7 @@ private:
   uint64_t buffer_num{0};
   uint64_t buffer_size{0};
   uint64_t loop_count{0};
-  uint64_t copy_len{0};
   uint64_t copy_count{0};
-  uint64_t tail_copy_size{0};
-  uint64_t tail_copy_len{0};
   uint64_t tail_copy_count{0};
   uint64_t small_core_block_num{0};
 };
@@ -120,23 +118,16 @@ extern "C" __global__ __aicore__ void move_to(GM_ADDR in, GM_ADDR out, GM_ADDR w
   const uint64_t buffer_size = tiling_data.buffer_size;
   const uint64_t big_core_num = tiling_data.big_core_num;
   const uint64_t big_core_loop_count = tiling_data.big_core_loop_count;
-  const uint64_t big_core_copy_len = tiling_data.big_core_copy_len;
   const uint64_t big_core_copy_count = tiling_data.big_core_copy_count;
-  const uint64_t big_core_tail_copy_size = tiling_data.big_core_tail_copy_size;
-  const uint64_t big_core_tail_copy_len = tiling_data.big_core_tail_copy_len;
   const uint64_t big_core_tail_copy_count = tiling_data.big_core_tail_copy_count;
   const uint64_t small_core_loop_count = tiling_data.small_core_loop_count;
-  const uint64_t small_core_copy_len = tiling_data.small_core_copy_len;
   const uint64_t small_core_copy_count = tiling_data.small_core_copy_count;
-  const uint64_t small_core_tail_copy_size = tiling_data.small_core_tail_copy_size;
-  const uint64_t small_core_tail_copy_len = tiling_data.small_core_tail_copy_len;
   const uint64_t small_core_tail_copy_count = tiling_data.small_core_tail_copy_count;
   const uint64_t small_core_block_num = tiling_data.small_core_block_num;
 
   MoveTo op;
-  op.setTiling(core_num, buffer_num, buffer_size, big_core_num, big_core_loop_count, big_core_copy_len, big_core_copy_count,
-               big_core_tail_copy_size, big_core_tail_copy_len, big_core_tail_copy_count, small_core_loop_count,
-               small_core_copy_len, small_core_copy_count, small_core_tail_copy_size, small_core_tail_copy_len,
+  op.setTiling(core_num, buffer_num, buffer_size, big_core_num, big_core_loop_count, big_core_copy_count,
+               big_core_tail_copy_count, small_core_loop_count, small_core_copy_count,
                small_core_tail_copy_count, small_core_block_num);
   op.Init(in, out);
   op.Process();

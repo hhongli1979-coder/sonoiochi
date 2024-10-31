@@ -31,10 +31,7 @@ constexpr uint64_t kMaxDataCopySize = kMaxBlockCount * kMaxBlockLen * kBlockByte
 
 struct CopyParameters {
   uint64_t loop_count_;
-  uint64_t copy_len_;
   uint64_t copy_count_;
-  uint64_t tail_copy_size_;
-  uint64_t tail_copy_len_;
   uint64_t tail_copy_count_;
 };
 
@@ -71,10 +68,8 @@ std::pair<uint64_t, uint64_t> GetBlockLenAndCount(uint64_t block_num, uint64_t m
 CopyParameters GetCopyParameters(uint64_t data_block_num, uint64_t buffer_block_num) {
   CopyParameters copy_parameters;
   copy_parameters.loop_count_ = data_block_num / buffer_block_num;
-  std::tie(copy_parameters.copy_len_, copy_parameters.copy_count_) = GetBlockLenAndCount(buffer_block_num);
-  copy_parameters.tail_copy_size_ = data_block_num % buffer_block_num;
-  std::tie(copy_parameters.tail_copy_len_, copy_parameters.tail_copy_count_) = GetBlockLenAndCount(
-    copy_parameters.tail_copy_size_);
+  copy_parameters.copy_count_ = buffer_block_num;
+  copy_parameters.tail_copy_count_ = data_block_num % buffer_block_num;
   return copy_parameters;
 }
 } // namespace
@@ -112,17 +107,11 @@ static ge::graphStatus TilingFunc(gert::TilingContext *context) {
   tiling.set_buffer_size(buffer_size * kBlockByteSize);
   tiling.set_big_core_num(big_core_num);
   tiling.set_big_core_loop_count(big_copy_parameter.loop_count_);
-  tiling.set_big_core_copy_len(big_copy_parameter.copy_len_);
   tiling.set_big_core_copy_count(big_copy_parameter.copy_count_);
-  tiling.set_big_core_tail_copy_size(big_copy_parameter.tail_copy_size_);
-  tiling.set_big_core_tail_copy_len(big_copy_parameter.tail_copy_len_);
-  tiling.set_big_core_tail_copy_count(big_copy_parameter.tail_copy_count_);
+  tiling.set_big_core_tail_copy_size(big_copy_parameter.tail_copy_count_);
   tiling.set_small_core_loop_count(small_copy_parameter.loop_count_);
-  tiling.set_small_core_copy_len(small_copy_parameter.copy_len_);
   tiling.set_small_core_copy_count(small_copy_parameter.copy_count_);
-  tiling.set_small_core_tail_copy_size(small_copy_parameter.tail_copy_size_);
-  tiling.set_small_core_tail_copy_len(small_copy_parameter.tail_copy_len_);
-  tiling.set_small_core_tail_copy_count(small_copy_parameter.tail_copy_count_);
+  tiling.set_small_core_tail_copy_size(small_copy_parameter.tail_copy_count_);
   tiling.set_small_core_block_num(small_core_block_num);
   tiling.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
   context->GetRawTilingData()->SetDataSize(tiling.GetDataSize());
