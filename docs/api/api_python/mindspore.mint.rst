@@ -230,6 +230,7 @@ mindspore.mint.nn
     :template: classtemplate.rst
 
     mindspore.mint.nn.L1Loss
+    mindspore.mint.nn.SmoothL1Loss
 
 卷积层
 ^^^^^^^^^^^^^^^^^^

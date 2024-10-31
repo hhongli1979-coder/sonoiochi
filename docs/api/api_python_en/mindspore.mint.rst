@@ -230,6 +230,7 @@ Loss Functions
     :template: classtemplate.rst
 
     mindspore.mint.nn.L1Loss
+    mindspore.mint.nn.SmoothL1Loss
 
 Convolution Layers
 ^^^^^^^^^^^^^^^^^^
