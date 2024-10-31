@@ -15,7 +15,7 @@
 """test graph break in call_function"""
 
 import mindspore as ms
-from mindspore import Tensor, jit, context, ops
+from mindspore import Tensor, jit, context, ops, nn
 from mindspore._c_expression import get_code_extra
 
 from .share.utils import match_array
@@ -42,6 +42,23 @@ def assert_graph_break_count(func, break_count: int):
     assert jcr is not None
     assert jcr['stat'] == 'GRAPH_CALLABLE'
     assert jcr['break_count_'] == break_count
+
+
+def assert_equals(x, y):
+    if isinstance(x, tuple):
+        assert isinstance(y, tuple)
+        assert len(x) == len(y)
+        for i, j in zip(x, y):
+            assert_equals(i, j)
+    elif isinstance(x, list):
+        assert isinstance(y, tuple)
+        assert len(x) == len(y)
+        for i, j in zip(x, y):
+            assert_equals(i, j)
+    elif isinstance(x, Tensor):
+        match_array(x, y, error=7)
+    else:
+        assert x == y
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -1182,3 +1199,64 @@ def test_many_params_and_many_alive_locals_and_free_vars():
 
     match_array(o1, o2, error=7)
     assert_graph_break_count(compiled_f1, 1)
+
+
+class SetattrNetV1(nn.Cell):
+    def __init__(self):
+        super().__init__()
+        self.scalar = 5
+        self.tensor = Tensor([1.0, 2.0, 3.0])
+        self.tuple_attr = (10, 20)
+        self.list_attr = [Tensor([2.0, 4.0, 6.0]), Tensor([1.0, 3.0, 5.0])]
+
+    def construct(self, x):
+        return self._layer1(x)
+
+    def _layer1(self, x):
+        self.scalar += 1
+        self.tensor -= x
+        result = self._layer2(x)
+        self.scalar += 2
+        return result + self.tensor
+
+    def _layer2(self, x):
+        self.list_attr = [self.list_attr[0] * 2, self.list_attr[1] / 2]
+        result = self._layer3(x, self.tuple_attr[0])
+        self.tuple_attr = (self.tuple_attr[0] - self.tuple_attr[1],)
+        return result + self.list_attr[0]
+
+    def _layer3(self, x, val):
+        temp = self.tensor + val
+        result = temp + self._layer4(x, val)
+        self.tensor = temp - x
+        return result
+
+    def _layer4(self, x, val):
+        temp = self.scalar * x - val
+        print('GRAPH BREAK', end='\n\n')
+        self.scalar -= 1
+        return temp
+
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_setattr_side_effect_v1():
+    """
+    Feature: test graph break in call_function.
+    Description: Has setattr side-effect operations.
+    Expectation: The result of PIJit is same as pynative.
+    """
+
+    x = Tensor([0.5, 1.0, 1.5])
+    net1 = SetattrNetV1()
+    o1 = net1(x)
+
+    net2 = SetattrNetV1()
+    net2.construct = jit(net2.construct, mode='PIJit', jit_config=jit_cfg)
+    o2 = net2(x)
+
+    match_array(o1, o2, error=7)
+    assert_graph_break_count(net2.construct, 1)
+    assert_equals(net1.scalar, net2.scalar)
+    match_array(net1.tensor, net2.tensor, error=7)
+    assert_equals(net1.list_attr, net2.list_attr)
+    assert_equals(net1.tuple_attr, net2.tuple_attr)
