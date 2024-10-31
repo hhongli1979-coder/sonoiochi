@@ -23,5 +23,11 @@ void RunGraphTask::Run() {
   MS_EXCEPTION_IF_NULL(func_);
   func_();
 }
+
+void RunGraphTask::SetException(const std::exception_ptr &e) {
+  if (stub_output_) {
+    stub_output_->SetException(e);
+  }
+}
 }  // namespace runtime
 }  // namespace mindspore

@@ -82,16 +82,8 @@ class OutputActor : public AbstractActor {
     current_count_ = 0;
   }
 
-  std::vector<stub::StubNodePtr> &GetFlattenStubNodes() { return flatten_stub_nodes_; }
-
-  // void SetStubOutput(const std::shared_ptr<std::vector<stub::StubNodePtr>> &flatten_stub_nodes) {
-  //   MS_EXCEPTION_IF_NULL(flatten_stub_nodes);
-  //   if (outputs_num_ != flatten_stub_nodes->size()) {
-  //     MS_LOG(EXCEPTION) << "Invalid flatten stub nodes number, expected: " << outputs_num_
-  //                       << ", but got: " << flatten_stub_nodes->size();
-  //   }
-  //   flatten_stub_nodes_ = flatten_stub_nodes;
-  // }
+  // Set the stub output node and flatten them to vector by output position.
+  void SetStubOutput(const stub::StubNodePtr &stub_output);
 
  protected:
   void Init() override;
@@ -126,7 +118,8 @@ class OutputActor : public AbstractActor {
 
   std::map<KernelWithIndex, DeviceTensorPtr> output_node_to_tensor_device_address_;
 
-  std::vector<stub::StubNodePtr> flatten_stub_nodes_;
+  // All flatten stub node(TensorNode, ScalarNode, StubString) by output position, used in graph pipeline case.
+  std::vector<stub::StubNodePtr> flatten_stub_nodes_{};
 };
 
 using OutputActorPtr = std::shared_ptr<OutputActor>;

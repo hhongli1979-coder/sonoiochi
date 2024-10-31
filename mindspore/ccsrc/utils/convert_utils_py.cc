@@ -376,12 +376,6 @@ static ValueNameToConverterVector value_name_to_converter = {
      auto stub_node = value->cast<stub::StubNodePtr>();
      return stub::StubNodeToPyObject(stub_node);
    }},
-  // // Stub TensorNode
-  // {stub::TensorNode::kTypeId,
-  //  [](const ValuePtr &value, const AbstractBasePtr &) -> py::object {
-  //    auto tensor_node = value->cast<std::shared_ptr<stub::TensorNode>>();
-  //    return py::cast(tensor_node);
-  //  }},
   // CSRTensor
   {tensor::CSRTensor::kTypeId,
    [](const ValuePtr &value, const AbstractBasePtr &) -> py::object {
@@ -420,39 +414,6 @@ static ValueNameToConverterVector value_name_to_converter = {
      auto value_sequeue = value->cast<ValueSequencePtr>();
      return ValueSequenceToPyData(value_sequeue, abs);
    }},
-  // // Stub SequenceNode
-  // {stub::SequenceNode::kTypeId,
-  //  [](const ValuePtr &value, const AbstractBasePtr &) -> py::object {
-  //    auto seq_node = value->cast<stub::SequenceNodePtr>();
-  //    MS_EXCEPTION_IF_NULL(seq_node);
-  //    return seq_node->GetElements();
-  //  }},
-  // // Stub String
-  // {stub::StringNode::kTypeId,
-  //  [](const ValuePtr &value, const AbstractBasePtr &) -> py::object {
-  //    auto string_node = value->cast<stub::StringNodePtr>();
-  //    MS_EXCEPTION_IF_NULL(string_node);
-  //    const auto &value_in_stub_node = string_node->WaitValue();
-  //    MS_EXCEPTION_IF_NULL(value_in_stub_node);
-  //    const auto &string_value = value_in_stub_node->cast<StringImmPtr>();
-  //    MS_EXCEPTION_IF_NULL(string_value);
-  //    py::str res = string_value->value();
-  //    return res;
-  //  }},
-  // // Stub Scalar
-  // {stub::ScalarNode::kTypeId,
-  //  [](const ValuePtr &value, const AbstractBasePtr &abs) -> py::object {
-  //    auto scalar_node = value->cast<stub::ScalarNodePtr>();
-  //    const auto &value_in_stub_node = scalar_node->WaitValue();
-  //    MS_EXCEPTION_IF_NULL(value_in_stub_node);
-  //    const auto &scalar_value = value_in_stub_node->cast<ScalarPtr>();
-  //    if (scalar_value) {
-  //      return ScalarPtrToPyData(scalar_value);
-  //    }
-  //    const auto &tensor = value_in_stub_node->cast<tensor::TensorPtr>();
-  //    MS_EXCEPTION_IF_NULL(tensor);
-  //    return CheckAndConvertToScalar(tensor, abs);
-  //  }},
   // ValueDictionary
   {ValueDictionary::kTypeId,
    [](const ValuePtr &value, const AbstractBasePtr &abs) -> py::object {

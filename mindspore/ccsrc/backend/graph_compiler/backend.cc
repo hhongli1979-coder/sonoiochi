@@ -61,6 +61,7 @@
 #include "runtime/device/device_address_utils.h"
 #include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
 #include "runtime/pipeline/pipeline.h"
+#include "runtime/pipeline/task/run_graph_task.h"
 #include "include/common/utils/stub_tensor.h"
 
 namespace mindspore {
@@ -428,8 +429,19 @@ void CreateKernelTensor(const VectorRef &args) {
   }
 }
 
+MindRTBackend::~MindRTBackend() {
+  if (enable_graph_pipeline_) {
+    GilReleaseWithCheck gil_release;
+    runtime::Pipeline::Get().frontend_stage()->Wait();
+  }
+}
+
 runtime::ActorSet *MindRTBackend::RealCompileGraphBeforeRunActor(const GraphCompilerInfo &graph_compiler_info,
                                                                  const VectorRef &args, bool no_multi_graph) {
+  WaitTaskFinish();
+  WaitMultiStream(graph_compiler_info);
+  ContiguousArgs(args, graph_compiler_info);
+  WaitTaskFinish();
   auto graphs = graph_compiler_info.graphs_;
   auto device_contexts = graph_compiler_info.device_contexts_;
   CreateKernelTensor(args);
@@ -490,10 +502,9 @@ runtime::ActorSet *MindRTBackend::RealCompileGraphBeforeRunActor(const GraphComp
 void MindRTBackend::RunGraphByActors(const ActorInfo &actor_info, const GraphCompilerInfo &graph_compiler_info,
                                      const VectorRef &args, VectorRef *outputs) {
   MS_LOG(INFO) << "Status record: begin run actor: " << actor_info;
-  WaitTaskFinish();
   MS_EXCEPTION_IF_NULL(graph_compiler_);
   auto graphs = graph_compiler_info.graphs_;
-  auto device_contexts = graph_compiler_info.device_contexts_;
+  auto &device_contexts = graph_compiler_info.device_contexts_;
   if (device_contexts.size() != graphs.size()) {
     MS_LOG(EXCEPTION) << "Graphs size " << graphs.size() << " is not equal to device_contexts size "
                       << device_contexts.size();
@@ -505,25 +516,57 @@ void MindRTBackend::RunGraphByActors(const ActorInfo &actor_info, const GraphCom
   auto actor_set = runtime::GraphScheduler::GetInstance().Fetch(actor_info);
   if (actor_set == nullptr) {
     actor_set = RealCompileGraphBeforeRunActor(graph_compiler_info, args, no_multi_graph);
+    first_step_ = true;
   }
   MS_EXCEPTION_IF_NULL(actor_set);
 
-  if (enable_pynative_graph_pipeline_) {
-    if (outputs->size() != 1) {
-      MS_LOG(EXCEPTION) << "Invalid outputs number of graph: " << actor_info
-                        << ", expected: 1, but got: " << outputs->size();
-    }
-    if (!utils::isa<stub::StubNodePtr>((*outputs)[0])) {
-      MS_LOG(EXCEPTION) << "Invalid output element, expected a StubNode, but got: " << (*outputs)[0].ToString();
-    }
-    auto stub_output = utils::cast<stub::StubNodePtr>((*outputs)[0]);
-    MS_EXCEPTION_IF_NULL(stub_output);
-    auto &flatten_stub_nodes = actor_set->output_actor_->GetFlattenStubNodes();
+  if (enable_graph_pipeline_) {
+    MS_LOG(DEBUG) << "Enable pynative graph pipeline for actor set: " << actor_info;
+    // 1. Construct stub output.
+    MS_EXCEPTION_IF_NULL(root_graph_);
+    const auto output_node = root_graph_->output();
+    MS_EXCEPTION_IF_NULL(output_node);
     runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kOutputProcess,
-                                       "FlattenStubNode");
-    stub::FlattenStubNode(stub_output, &flatten_stub_nodes);
+                                       "MakeStubNode");
+    auto stub_output_pair = stub::MakeStubNode(output_node->abstract());
+    if (stub_output_pair.second) {
+      // 2. Async run graph.
+      auto &stub_output = stub_output_pair.first;
+      MS_EXCEPTION_IF_NULL(stub_output);
+      outputs->push_back(stub_output);
+
+      auto run_graph_task = std::make_shared<runtime::RunGraphTask>(
+        [=, &graph_compiler_info]() {
+          actor_set->output_actor_->SetStubOutput(stub_output);
+          RunActorSet(actor_info, actor_set, graph_compiler_info, args, no_multi_graph, outputs);
+        },
+        stub_output);
+      GilReleaseWithCheck release_gil;
+      runtime::Pipeline::Get().frontend_stage()->Push(run_graph_task);
+      return;
+    }
+    enable_graph_pipeline_ = false;
+    MS_LOG(INFO) << "Failed to create Stub output, encountered an unsupported output type. Currently, only output "
+                    "types that include: Tensor, Scalar, String, fixed-length Sequence, are supported. The "
+                    "single op and graph pipeline has been disabled, so the performance will not be improved.";
   }
 
+  RunActorSet(actor_info, actor_set, graph_compiler_info, args, no_multi_graph, outputs);
+}
+
+void MindRTBackend::RunActorSet(const ActorInfo &actor_info, runtime::ActorSet *actor_set,
+                                const GraphCompilerInfo &graph_compiler_info, const VectorRef &args,
+                                bool no_multi_graph, VectorRef *outputs) {
+  if (!first_step_) {
+    WaitTaskFinish();
+    WaitMultiStream(graph_compiler_info);
+    ContiguousArgs(args, graph_compiler_info);
+    WaitTaskFinish();
+  }
+  first_step_ = false;
+
+  auto graphs = graph_compiler_info.graphs_;
+  auto &device_contexts = graph_compiler_info.device_contexts_;
   if (root_graph_->has_flag(kFlagIsPynativeBpropGraph)) {
     for (size_t i = 0; i < graphs.size(); ++i) {
       graph_adapter_.UpdateForwardOutputInBpropGraph(graphs[i], device_contexts[i], no_multi_graph);
@@ -570,6 +613,9 @@ void MindRTBackend::RunMsGradGraph(const CNodePtr &kernel, const VectorRef &args
 
 void MindRTBackend::RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_info, const VectorRef &args,
                                        VectorRef *outputs) {
+  WaitTaskFinish();
+  WaitMultiStream(graph_compiler_info);
+  ContiguousArgs(args, graph_compiler_info);
   WaitTaskFinish();
 
   MS_LOG(INFO) << "Status record: begin run graph by single op";

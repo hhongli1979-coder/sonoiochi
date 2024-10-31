@@ -19,19 +19,24 @@
 
 #include <functional>
 #include <memory>
+#include <utility>
 
+#include "include/common/utils/stub_tensor.h"
 #include "runtime/pipeline/task/task.h"
 
 namespace mindspore {
 namespace runtime {
 class RunGraphTask : public AsyncTask {
  public:
-  explicit RunGraphTask(std::function<void()> &&func) : AsyncTask(kRunGraphTask), func_(std::move(func)) {}
+  explicit RunGraphTask(std::function<void()> &&func, const stub::StubNodePtr &stub_output)
+      : AsyncTask(kRunGraphTask), func_(std::move(func)), stub_output_(stub_output) {}
   ~RunGraphTask() override = default;
   void Run() override;
+  void SetException(const std::exception_ptr &e) override;
 
  protected:
   std::function<void()> func_;
+  stub::StubNodePtr stub_output_;
 };
 using RunGraphTaskPtr = std::shared_ptr<RunGraphTask>;
 }  // namespace runtime

@@ -160,11 +160,5 @@ bool IsEnableAclnnViewOp(const std::string &op) {
   return false;
 }
 
-bool IsEnablePyNativeAndGraphPipeline() {
-  static bool enable_pynative_graph_pipeline =
-    !common::IsDisableRuntimeConfig(common::kRuntimePyNativeAndGraphPipeline);
-  return enable_pynative_graph_pipeline &&
-         (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode);
-}
 }  // namespace common
 }  // namespace mindspore

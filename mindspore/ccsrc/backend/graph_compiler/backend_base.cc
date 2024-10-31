@@ -42,7 +42,6 @@
 #include "runtime/device/multi_stream_controller.h"
 #include "runtime/graph_scheduler/graph_compiler.h"
 #include "runtime/pynative/graph_adapter.h"
-#include "runtime/pipeline/task/run_graph_task.h"
 #include "runtime/pipeline/pipeline.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "utils/log_adapter.h"
@@ -737,6 +736,46 @@ bool MindRTBackendBase::LoadBackendInfo() {
   return true;
 }
 
+bool MindRTBackendBase::CheckEnableGraphPipeline(std::shared_ptr<GraphCompilerInfo> &graph_compiler_info) {
+  MS_EXCEPTION_IF_NULL(graph_compiler_info);
+
+  bool enable_pynative_graph_pipeline = IsEnablePyNativeAndGraphPipeline();
+  if (!enable_pynative_graph_pipeline) {
+    return false;
+  }
+
+  bool is_pynative_in_kbk_mode =
+    (ms_execution_mode_ == kPynativeMode) && !pynative::GraphAdapter::IsPynativeGeGraphSink(root_graph_);
+  if (!is_pynative_in_kbk_mode) {
+    return false;
+  }
+
+  bool is_pynative_bprop_graph = root_graph_->has_flag(kFlagIsPynativeBpropGraph);
+  if (is_pynative_bprop_graph) {
+    return false;
+  }
+
+  bool enable_run_graph_by_single_op =
+    std::any_of(graph_compiler_info->graphs_.begin(), graph_compiler_info->graphs_.end(),
+                [](const KernelGraphPtr &graph) { return graph->has_flag(kFlagEnableRunGraphBySingleOp); });
+  if (enable_run_graph_by_single_op) {
+    return false;
+  }
+
+  for (const auto &graph : graph_compiler_info->graphs_) {
+    MS_EXCEPTION_IF_NULL(graph);
+    if (std::any_of(graph->execution_order().begin(), graph->execution_order().end(), [&](const CNodePtr &kernel) {
+          MS_EXCEPTION_IF_NULL(kernel);
+          return common::AnfAlgo::GetCNodeName(kernel) == "PyExecute";
+        })) {
+      return false;
+    }
+  }
+
+  MS_LOG(INFO) << "Enable pynative and graph pipeline for graph: " << graph_compiler_info->name_;
+  return true;
+}
+
 namespace {
 bool EnableKBKCompileCache(const FuncGraphPtr &func_graph, const device::DeviceType &device_type,
                            device::RunMode run_mode) {
@@ -908,6 +947,9 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
     runtime::GraphScheduler::GetInstance().Schedule(actor_set);
     PROF_END(GraphScheduler);
   }
+
+  enable_graph_pipeline_ = CheckEnableGraphPipeline(graph_compiler_info);
+
   const ActorInfo &actor_info = graph_compiler_info->name_;
   (void)actor_to_graph_compiler_info_.emplace(graph_compiler_info->name_, std::move(graph_compiler_info));
 
@@ -1470,7 +1512,9 @@ void MindRTBackendBase::ConstructOutputs(runtime::ActorSet *actor_set, VectorRef
     if (!is_embedding_cache_server) {
       actor_set->output_actor_->UpdateOutputDeviceAddress();
     }
-    if (enable_pynative_graph_pipeline_) {
+    if (enable_graph_pipeline_) {
+      MS_LOG(DEBUG) << "Enable pynative graph pipeline for actor set: " << actor_set->name_
+                    << ", early stop ConstructOutputs.";
       return;
     }
 
@@ -1561,61 +1605,18 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
   MS_EXCEPTION_IF_NULL(graph_iter->second);
   const auto &graph_compiler_info = *(graph_iter->second);
 
-  // ToDo lzylog move to compile phase;
-  bool enable_pynative_graph_pipeline = common::IsEnablePyNativeAndGraphPipeline();
-  bool enable_run_graph_by_single_op =
-    std::any_of(graph_compiler_info.graphs_.begin(), graph_compiler_info.graphs_.end(),
-                [](const KernelGraphPtr &graph) { return graph->has_flag(kFlagEnableRunGraphBySingleOp); });
-  bool is_pynative_bprop_graph = root_graph_->has_flag(kFlagIsPynativeBpropGraph);
-  bool is_pynative_in_kbk_mode =
-    ms_execution_mode_ == kPynativeMode && !pynative::GraphAdapter::IsPynativeGeGraphSink(root_graph_);
-
-  enable_pynative_graph_pipeline_ = is_pynative_in_kbk_mode && enable_pynative_graph_pipeline &&
-                                    !enable_run_graph_by_single_op && !is_pynative_bprop_graph;
-  if (enable_pynative_graph_pipeline_) {
-    // 1. Construct stub output.
-    MS_EXCEPTION_IF_NULL(root_graph_);
-    const auto output_node = root_graph_->output();
-    MS_EXCEPTION_IF_NULL(output_node);
-    runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kOutputProcess,
-                                       "MakeStubNode");
-    auto stub_output = stub::MakeStubNode(output_node->abstract());
-    MS_EXCEPTION_IF_NULL(stub_output);
-    outputs->push_back(stub_output);
-
-    // 2. Async run graph.
-    auto run_graph_task = std::make_shared<runtime::RunGraphTask>([=, &graph_compiler_info]() {
-      // For pynative and graph mix execution.
-      WaitTaskFinish();
-      WaitMultiStream(graph_compiler_info);
-
-      // Run in the pynative mode.
-      // There will be more than one kernel graph in heterogeneous scenario in a jit of PyNative Mode.
-      // The tensor needs to be converted to contiguous before being given to the actors.
-      // After the view feature is supported in the graph mode, the following code will be deleted.
-      ContiguousArgs(args, graph_compiler_info);
-      VectorRef output({stub_output});
-      RunGraphByCondition(actor_info, graph_compiler_info, args, &output);
-    });
-    runtime::Pipeline::Get().frontend_stage()->Push(run_graph_task);
-    return;
-  }
-
-  // For pynative and graph mix execution.
-  WaitTaskFinish();
-  WaitMultiStream(graph_compiler_info);
-
   // Run in the pynative mode.
   MS_EXCEPTION_IF_NULL(outputs);
   // There will be more than one kernel graph in heterogeneous scenario in a jit of PyNative Mode.
   if (ms_execution_mode_ == kPynativeMode && !pynative::GraphAdapter::IsPynativeGeGraphSink(root_graph_)) {
     // The tensor needs to be converted to contiguous before being given to the actors.
     // After the view feature is supported in the graph mode, the following code will be deleted.
-    ContiguousArgs(args, graph_compiler_info);
     RunGraphByCondition(actor_info, graph_compiler_info, args, outputs);
     return;
   }
 
+  WaitTaskFinish();
+  WaitMultiStream(graph_compiler_info);
   MS_LOG(INFO) << "Status record: start run actor: " << actor_info;
   uint64_t start_time_ = profiler::GetClockSyscnt();
   std::vector<std::vector<tensor::TensorPtr>> input_tensors;
@@ -2037,7 +2038,8 @@ std::shared_ptr<GraphCompilerInfo> MindRTBackendBase::ConstructGraphCompilerInfo
 
   return std::make_shared<GraphCompilerInfo>(graphs, device_contexts, tensors_mask, input_tensors, control_nodes_,
                                              root_graph->parameters(), parser, outputs_order, outputs_num,
-                                             root_graph->GetPositionalArgsCount(), name, false, strategy, compile_func);
+                                             root_graph->GetPositionalArgsCount(), name, false, strategy, compile_func,
+                                             root_graph->phase());
 }
 
 void MindRTBackendBase::ParseControlNodes(const GraphCompilerInfo &graph_compile_info) {

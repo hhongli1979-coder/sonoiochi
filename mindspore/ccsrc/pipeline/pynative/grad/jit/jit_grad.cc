@@ -40,7 +40,8 @@ const mindspore::HashSet<std::string> kExpanderWhiteList{
 };
 
 FrontendOpRunInfoPtr GetOpRunInfo(const py::object &out, const py::args &args, const std::string &graph_phase,
-                                  const FuncGraphPtr &jit_forward_graph) {
+                                  bool modify_output, const FuncGraphPtr &jit_forward_graph, ValuePtr *added_out_v,
+                                  bool is_stub) {
   auto op_run_info = std::make_shared<FrontendOpRunInfo>();
   op_run_info->requires_grad = true;
   op_run_info->is_jit_input = true;
@@ -51,22 +52,22 @@ FrontendOpRunInfoPtr GetOpRunInfo(const py::object &out, const py::args &args, c
   for (size_t i = 0; i < op_run_info->input_size; ++i) {
     op_run_info->op_grad_info->input_abs[i] = original_params[i]->abstract();
   }
-  // if (modify_output) {
-  // if (!py::isinstance<py::tuple>(out)) {
-  //   MS_LOG(EXCEPTION) << "The output value of jit func graph should be a tuple.";
-  // }
-  // auto tuple_out = py::cast<py::tuple>(out);
-  // constexpr size_t tuple_out_size = 2;
-  // if (tuple_out.size() != tuple_out_size) {
-  //   MS_LOG(EXCEPTION) << "The tuple size of output value of jit func graph should be 2.";
-  // }
-  // MS_EXCEPTION_IF_NULL(added_out_v);
-  // // Forward output of op in jit graph
-  // *added_out_v = PyNativeAlgo::DataConvert::PyObjToValue(tuple_out[1]);
-  // op_run_info->real_out = PyNativeAlgo::DataConvert::PyObjToValue(tuple_out[0]);
-  // } else {
-  // op_run_info->real_out = PyNativeAlgo::DataConvert::PyObjToValue(out);
-  // }
+  if (modify_output) {
+    if (!py::isinstance<py::tuple>(out)) {
+      MS_LOG(EXCEPTION) << "The output value of jit func graph should be a tuple.";
+    }
+    auto tuple_out = py::cast<py::tuple>(out);
+    constexpr size_t tuple_out_size = 2;
+    if (tuple_out.size() != tuple_out_size) {
+      MS_LOG(EXCEPTION) << "The tuple size of output value of jit func graph should be 2.";
+    }
+    MS_EXCEPTION_IF_NULL(added_out_v);
+    // Forward output of op in jit graph
+    *added_out_v = PyNativeAlgo::DataConvert::PyObjToValue(tuple_out[1], is_stub);
+    op_run_info->real_out = PyNativeAlgo::DataConvert::PyObjToValue(tuple_out[0], is_stub);
+  } else {
+    op_run_info->real_out = PyNativeAlgo::DataConvert::PyObjToValue(out, is_stub);
+  }
   return op_run_info;
 }
 
@@ -309,7 +310,8 @@ void Jit::MakeCNodeForJit(const FrontendOpRunInfoPtr &op_run_info, const GradExe
 }
 
 GradParamPtr Jit::CreateJitGradParam(const FrontendOpRunInfoPtr &op_run_info, const GradExecutor *grad_executor,
-                                     const FuncGraphPtr &jit_forward_graph, const FuncGraphPtr &jit_grad_graph) {
+                                     const FuncGraphPtr &jit_forward_graph, const FuncGraphPtr &jit_grad_graph,
+                                     const std::string &graph_phase) {
   MS_EXCEPTION_IF_NULL(op_run_info);
   MS_EXCEPTION_IF_NULL(grad_executor);
   PyNativeAlgo::Common::SetGraphInputAndWeightsInfo(op_run_info, jit_forward_graph);
@@ -335,7 +337,7 @@ GradParamPtr Jit::CreateJitGradParam(const FrontendOpRunInfoPtr &op_run_info, co
   auto grad_param = std::make_shared<GradParam>(op_run_info->op_grad_info, grad_executor->use_dynamic_shape_process());
   grad_param->is_control_flow = compile_info_.is_control_flow_;
 
-  grad_param->has_added_v = jit_compile_info_[graph_phase_].has_added_v_;
+  grad_param->has_added_v = jit_compile_info_[graph_phase].has_added_v_;
   grad_param->is_jit_graph = true;
   // As long as the jit is in the process of dynamic shape,
   // let it run actor execution to avoid backend pass
@@ -343,7 +345,7 @@ GradParamPtr Jit::CreateJitGradParam(const FrontendOpRunInfoPtr &op_run_info, co
 
   grad_param->fg = jit_grad_graph;
   grad_param->source_fg = jit_forward_graph;
-  grad_param->graph_cache_key = graph_phase_;
+  grad_param->graph_cache_key = graph_phase;
   grad_param->jit_out_has_dict = JitOutputHasDict(op_run_info->op_grad_info->out_abs);
   return grad_param;
 }
@@ -363,9 +365,10 @@ void Jit::RecordForwardGraphForJit(const FrontendOpRunInfoPtr &op_run_info, cons
 
 void Jit::GradJitInner(const FrontendOpRunInfoPtr &op_run_info, const GradExecutor *grad_executor,
                        const FuncGraphPtr &primal_func_graph, const FuncGraphPtr &jit_grad_graph,
-                       const CNodePtr &added_node, const ValuePtr &added_out_v) {
+                       const CNodePtr &added_node, const ValuePtr &added_out_v, const std::string &graph_phase) {
   MS_EXCEPTION_IF_NULL(op_run_info);
   MS_EXCEPTION_IF_NULL(grad_executor);
+  compile_info_ = jit_compile_info_.at(graph_phase);
   // Step 1: Get jit op info
   const auto &top_cell = grad_executor->top_cell();
   top_cell->GetOpInfo(op_run_info, true);
@@ -380,7 +383,7 @@ void Jit::GradJitInner(const FrontendOpRunInfoPtr &op_run_info, const GradExecut
   MS_LOG(DEBUG) << "jit actual output value: " << op_run_info->real_out->ToString() << ", output id "
                 << PyNativeAlgo::Common::GetIdByValue(op_run_info->real_out);
 
-  auto &&grad_param = CreateJitGradParam(op_run_info, grad_executor, primal_func_graph, jit_grad_graph);
+  auto &&grad_param = CreateJitGradParam(op_run_info, grad_executor, primal_func_graph, jit_grad_graph, graph_phase);
   auto auto_grad_cell_ptr = grad_executor->top_cell()->auto_grad_cell_ptr();
   grad_executor->dynamic_shape()->CheckNodeDynamic(grad_executor->top_cell(), grad_param->op_grad_info,
                                                    grad_param->graph_cache_key);
@@ -597,65 +600,32 @@ py::object Jit::GradJit(const py::object &out, const py::args &args) {
     graph_phase_.clear();
     return ret;
   }
-  // main thread: python StubTensor->C++ TensorNode
-  // front stage: C++ TensorNode->Tensor
-  // So C++ input py::object &out must be C++ TensorNode->Tensor
-  compile_info_ = jit_compile_info_.at(graph_phase_);
+
+  bool enable_pynative_graph_pipeline = IsEnablePyNativeAndGraphPipeline();
+  bool is_stub = enable_pynative_graph_pipeline;
   ValuePtr added_out_v = nullptr;
-  const auto &op_run_info = GetOpRunInfo(out, args, graph_phase_, jit_forward_graph);
-
-  bool enable_pynative_graph_pipeline = common::IsEnablePyNativeAndGraphPipeline();
-  bool is_stub_out = enable_pynative_graph_pipeline;
-
-  if (forward_modify_output) {
-    if (!py::isinstance<py::tuple>(out)) {
-      MS_LOG(EXCEPTION) << "The output value of jit func graph should be a tuple.";
-    }
-    auto tuple_out = py::cast<py::tuple>(out);
-    constexpr size_t tuple_out_size = 2;
-    if (tuple_out.size() != tuple_out_size) {
-      MS_LOG(EXCEPTION) << "The tuple size of output value of jit func graph should be 2.";
-    }
-    // MS_EXCEPTION_IF_NULL(added_out_v);
-    // Forward output of op in jit graph
-    added_out_v = PyNativeAlgo::DataConvert::PyObjToValue(tuple_out[1], is_stub_out);
-    op_run_info->real_out = PyNativeAlgo::DataConvert::PyObjToValue(tuple_out[0], is_stub_out);
-  } else {
-    op_run_info->real_out = PyNativeAlgo::DataConvert::PyObjToValue(out, is_stub_out);
-  }
-
+  const auto &op_run_info =
+    GetOpRunInfo(out, args, graph_phase_, jit_forward_graph->modify_output(), jit_forward_graph, &added_out_v, is_stub);
   PyNativeAlgo::Common::DumpGraphIR("jit_forward_graph.ir", jit_forward_graph);
-  // handle real output if async else sync
   auto jit_grad_graph = executor->GetJitGradGraph(graph_phase_);
-  if (compile_info_.is_dynamic_shape_) {
+  if (jit_compile_info_.at(graph_phase_).is_dynamic_shape_) {
     grad_executor->set_use_dynamic_shape_process(true);
   }
-  auto primal_func_graph = executor->GetJitPrimalFuncGraph(graph_phase_);
-  auto added_node = GetAddedNode(jit_forward_graph);
 
-  // StubNodeToValueInner
   if (enable_pynative_graph_pipeline) {
-    auto grad_jit_task = std::make_shared<BpropTask>([=]() {
-      if (forward_modify_output) {
-        op_run_info->real_out = PyNativeAlgo::Common::StubNodeToValueInner(op_run_info->real_out);
-      } else {
-        op_run_info->real_out = PyNativeAlgo::Common::StubNodeToValueInner(op_run_info->real_out);
-      }
+    auto grad_jit_task = std::make_shared<BpropTask>([=, graph_phase = this->graph_phase_]() {
+      op_run_info->real_out = PyNativeAlgo::Common::StubNodeToValueInner(op_run_info->real_out);
 
       ValuePtr real_added_out_v =
         added_out_v != nullptr ? PyNativeAlgo::Common::StubNodeToValueInner(added_out_v) : nullptr;
-      GradJitInner(op_run_info, grad_executor.get(), primal_func_graph, jit_grad_graph, added_node, real_added_out_v);
+      GradJitInner(op_run_info, grad_executor.get(), executor->GetJitPrimalFuncGraph(graph_phase), jit_grad_graph,
+                   GetAddedNode(jit_forward_graph), real_added_out_v, graph_phase);
     });
-    static bool enable_pynative_graph_pipeline_grad_sync =
-      common::IsEnableRuntimeConfig("pynative_and_graph_pipeline_grad_sync");  // lzylog
-    if (enable_pynative_graph_pipeline_grad_sync) {
-      runtime::Pipeline::Get().WaitAll();
-      grad_jit_task->Run();  // lzylog
-    } else {
-      runtime::Pipeline::Get().frontend_stage()->Push(grad_jit_task);
-    }
+    GilReleaseWithCheck release_gil;
+    runtime::Pipeline::Get().frontend_stage()->Push(grad_jit_task);
   } else {
-    GradJitInner(op_run_info, grad_executor.get(), primal_func_graph, jit_grad_graph, added_node, added_out_v);
+    GradJitInner(op_run_info, grad_executor.get(), executor->GetJitPrimalFuncGraph(graph_phase_), jit_grad_graph,
+                 GetAddedNode(jit_forward_graph), added_out_v, graph_phase_);
   }
 
   Reset();

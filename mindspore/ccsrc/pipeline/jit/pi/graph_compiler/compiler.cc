@@ -43,12 +43,9 @@ bool IsValidRunArg(const py::object &obj, bool enable_tuple_broaden) {
     }
     return !GraphUtils::IsConst(obj);
   }
-  // If the container input is empty and not variable length, graph treat it as constant, it should be erased in
+  // If the container input is empty and not variable length, graph treat it as constant, it should be erased in inputs.
   if (!GraphUtils::IsDynamicLength(obj) && GraphUtils::IsEmptyContainer(obj)) {
     return false;
-  }
-  if (py::isinstance<stub::TensorNode>(obj)) {
-    return true;
   }
   return GraphUtils::IsMutable(obj) || GraphUtils::IsGradForScalar(obj) ||
          (enable_tuple_broaden && GraphUtils::IsTupleCanBroaden(obj));
@@ -100,28 +97,6 @@ py::tuple EliminateStubTensor(const py::tuple &args) {
   return new_args;
 }
 
-py::tuple StubTensorToStubNode(const py::tuple &args) {
-  py::tuple new_args = py::reinterpret_steal<py::tuple>(PyTuple_New(args.size()));
-  for (size_t idx = 0; idx < args.size(); idx++) {
-    if (IsStubTensor(args[idx])) {
-      auto py_stub = py::getattr(args[idx], stub::PY_ATTR_STUB);
-      auto stub = py_stub.cast<stub::StubNodePtr>();
-      if (stub == nullptr) {
-        auto tensor = py::getattr(args[idx], stub::PY_ATTR_TENSOR);
-        MS_EXCEPTION_IF_NULL(tensor);
-        new_args[idx] = tensor;
-      } else {
-        new_args[idx] = py_stub;
-      }
-    } else if (py::isinstance<py::tuple>(args[idx])) {
-      new_args[idx] = StubTensorToStubNode(args[idx]);
-    } else {
-      new_args[idx] = args[idx];
-    }
-  }
-  return new_args;
-}
-
 py::tuple EliminateSelf(const py::tuple &args, const std::string &name) {
   if (!args.empty() && !GraphUtils::IsTensor(args[0]) && py::hasattr(args[0], common::SafeCStr(name))) {
     return py::reinterpret_steal<py::tuple>(PyTuple_GetSlice(args.ptr(), 1, args.size()));
@@ -165,12 +140,7 @@ py::tuple ExpandVariableArgs(const py::tuple &args, int co_flags, int co_argcoun
 PyObject *RunGraph(const std::string &phase, const py::tuple &args, const std::string &name, int co_flags,
                    bool enable_tuple_broaden) {
   py::tuple args_tuple = EliminateSelf(args, name);
-  bool enable_pynative_graph_pipeline = common::IsEnablePyNativeAndGraphPipeline();
-  if (!enable_pynative_graph_pipeline) {
-    args_tuple = EliminateStubTensor(args_tuple);
-  } else {
-    args_tuple = StubTensorToStubNode(args_tuple);
-  }
+  args_tuple = EliminateStubTensor(args_tuple);
   MarkArgmentMutable(args_tuple);
   args_tuple = EliminateInvalidArgs(args_tuple, co_flags, enable_tuple_broaden);
   MS_LOG(INFO) << "Args for run: " << std::string(py::str(args_tuple));

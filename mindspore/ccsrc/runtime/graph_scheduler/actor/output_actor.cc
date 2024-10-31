@@ -177,23 +177,19 @@ void OutputActor::RunOpControl(AID *const, OpContext<DeviceTensor> *const contex
       if (device_tensor_store_key.second != nullptr && device_tensor_store_key.second->isa<ValueNode>()) {
         const auto &value = device_tensor_store_key.second->cast<ValueNodePtr>()->value();
         MS_EXCEPTION_IF_NULL(value);
+        if (!flatten_stub_nodes_.empty()) {
+          const auto &stub_node = flatten_stub_nodes_.at(device_tensor_store_key.first);
+          MS_EXCEPTION_IF_NULL(stub_node);
+          stub_node->SetValue(value);
+        }
         if (value->isa<tensor::Tensor>()) {
           outputs_[device_tensor_store_key.first] = value->cast<tensor::TensorPtr>();
-          if (!flatten_stub_nodes_.empty()) {
-            const auto &stub_node = flatten_stub_nodes_.at(device_tensor_store_key.first);
-            MS_EXCEPTION_IF_NULL(stub_node);
-            // outputs_[device_tensor_store_key.first]->set_need_pipeline_sync(true);
-            stub_node->SetValue(outputs_[device_tensor_store_key.first]);
-          }
           continue;
         } else if (value->isa<Scalar>()) {
           outputs_[device_tensor_store_key.first] = ScalarToTensor(value->cast<ScalarPtr>());
-          // if (!flatten_stub_nodes_.empty()) {
-          //   const auto &stub_node = flatten_stub_nodes_.at(device_tensor_store_key.first);
-          //   MS_EXCEPTION_IF_NULL(stub_node);
-          //   outputs_[device_tensor_store_key.first]->set_need_pipeline_sync(true);
-          //   stub_node->SetValue(outputs_[device_tensor_store_key.first]);
-          // }
+          continue;
+        } else if (value->isa<StringImm>()) {
+          MS_LOG(DEBUG) << "Output value node:" << device_tensor_store_key.second->DebugString();
           continue;
         } else {
           MS_LOG(DEBUG) << "Output value node:" << device_tensor_store_key.second->DebugString();
@@ -401,6 +397,17 @@ TensorPtr OutputActor::CreateOutputTensor(const AnfNodePtr &output_node, size_t 
 
   tensor->set_need_release_device_mem(true);
   return tensor;
+}
+
+void OutputActor::SetStubOutput(const stub::StubNodePtr &stub_output) {
+  MS_EXCEPTION_IF_NULL(stub_output);
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kOutputProcess,
+                                     "FlattenStubNode");
+  stub::FlattenStubNode(stub_output, &flatten_stub_nodes_);
+  if (flatten_stub_nodes_.size() != outputs_num()) {
+    MS_LOG(EXCEPTION) << "Invalid output number for flatten stub output nodes, expect: " << outputs_num()
+                      << ", but got: " << flatten_stub_nodes_.size();
+  }
 }
 
 void OutputActor::UpdateOutputDeviceAddress() {
