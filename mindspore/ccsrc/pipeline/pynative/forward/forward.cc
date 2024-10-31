@@ -398,6 +398,7 @@ void ForwardExecutor::ForwardRunViewKernelTask(const FrontendOpRunInfoPtr &op_ru
   }
   MS_LOG(DEBUG) << "Start, task_type:" << task_type;
   MS_EXCEPTION_IF_NULL(op_backend_);
+  MS_LOG(ERROR) << ">>> Run view op, " << op_run_info->base_op_run_info.op_name;
   op_backend_->RunViewKernelTask(op_run_info->base_op_run_info, task_type, enable_async);
 
   MS_LOG(DEBUG) << "End";
@@ -564,6 +565,7 @@ ValuePtr ForwardExecutor::RunSliceOpFrontend(const std::vector<ValuePtr> &input_
 void ForwardExecutor::RunOpFrontend(const FrontendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(op_run_info);
   MS_LOG(DEBUG) << "RunOp name: " << op_run_info->base_op_run_info.op_name;
+  MS_LOG(ERROR) << ">>> Run frontend op, " << op_run_info->base_op_run_info.op_name;
 #ifndef ENABLE_TEST
   auto strides_calc_info =
     ops::ViewStridesCalcFactory::GetInstance().GetStridesCalcFunc(op_run_info->base_op_run_info.op_name);
@@ -747,6 +749,7 @@ VectorRef ForwardExecutor::RunOpBackendInner(const FrontendOpRunInfoPtr &op_run_
 
   VectorRef outputs;
   MS_EXCEPTION_IF_NULL(op_backend_);
+  MS_LOG(ERROR) << ">>> Run op, " << op_run_info->base_op_run_info.op_name;
   op_backend_->Run(backend_op_run_info, backend_op_run_info->base_op_run_info.device_target, device_id, &outputs);
 
   if (op_run_info->base_op_run_info.has_dynamic_output ||
