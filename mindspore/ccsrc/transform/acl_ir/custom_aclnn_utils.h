@@ -14,13 +14,36 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_BACKEND_COMMON_GRAPH_KERNEL_CUSTOM_LAUNCH_ACLNN_H_
-#define MINDSPORE_CCSRC_BACKEND_COMMON_GRAPH_KERNEL_CUSTOM_LAUNCH_ACLNN_H_
-#include "backend/common/graph_kernel/test_api.h"
+#ifndef MINDSPORE_CCSRC_BACKEND_COMMON_GRAPH_KERNEL_CUSTOM_UTILS_H_
+#define MINDSPORE_CCSRC_BACKEND_COMMON_GRAPH_KERNEL_CUSTOM_UTILS_H_
+#include <vector>
+#include <iostream>
+#include "include/backend/visible.h"
 #include "ir/dtype/type_id.h"
+#include "ir/tensor.h"
 #include "transform/acl_ir/op_api_convert.h"
 
-#define CUSTOM_LAUNCH_ACLNN(aclnn_api, acl_stream, ...)                                                              \
+namespace mindspore::custom {
+
+using Tensor = mindspore::tensor::Tensor;
+using TensorPtr = mindspore::tensor::TensorPtr;
+
+struct BACKEND_EXPORT MemBlock {
+  MemBlock(size_t size);
+  ~MemBlock();
+  void *ptr_;
+};
+
+class BACKEND_EXPORT CustomUtils {
+ public:
+  static void *GetCurrentStream();
+  static void *AllocateMemory(size_t size);
+  static void FreeMemory(void *ptr);
+};
+}  // namespace mindspore::custom
+
+namespace mindspore {
+#define CUSTOM_LAUNCH_ACLNN(aclnn_api, ...)                                                                          \
   do {                                                                                                               \
     static const auto initMemAddr = transform::GetOpApiFunc("InitHugeMemThreadLocal");                               \
     static const auto getWorkspaceSizeFuncAddr = transform::GetOpApiFunc(#aclnn_api "GetWorkspaceSize");             \
@@ -46,11 +69,12 @@
     }                                                                                                                \
     void *workspace_addr = nullptr;                                                                                  \
     if (workspace_size != 0) {                                                                                       \
-      auto workspace_tensor = mindspore::testapi::Utils::Empty(TypeId::kNumberTypeFloat32, {10}, "Ascend");          \
-      workspace_addr = const_cast<void *>(workspace_tensor->device_address()->GetMutablePtr());                      \
+      auto work_ptr = std::make_shared<custom::MemBlock>(workspace_size);                                            \
+      workspace_addr = work_ptr->ptr_;                                                                               \
     }                                                                                                                \
     auto run_api_func =                                                                                              \
       reinterpret_cast<int (*)(void *, uint64_t, transform::aclOpExecutor *, const aclrtStream)>(opApiFuncAddr);     \
+    auto acl_stream = mindspore::custom::CustomUtils::GetCurrentStream();                                            \
     auto api_ret = run_api_func(workspace_addr, workspace_size, executor, acl_stream);                               \
     if (api_ret != 0) {                                                                                              \
       MS_LOG(EXCEPTION) << "Call " << #aclnn_api << " failed, detail:" << aclGetRecentErrMsg();                      \
@@ -64,5 +88,6 @@
       unInitMemFunc(nullptr, false);                                                                                 \
     }                                                                                                                \
   } while (false)
+}  // namespace mindspore
 
-#endif  // MS_ACLNN_AMD_H
+#endif  // MINDSPORE_CCSRC_BACKEND_COMMON_GRAPH_KERNEL_CUSTOM_UTILS_H_
