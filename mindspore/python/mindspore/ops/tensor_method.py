@@ -19,9 +19,11 @@ from mindspore.ops import functional as F
 from mindspore.ops.composite.multitype_ops import _compile_utils as utils
 from mindspore.ops.auto_generate import add, max_
 from mindspore.ops.auto_generate import clamp_tensor, clamp_scalar
-from mindspore.ops.function.math_func import mean, ceil, cos
+from mindspore.ops.auto_generate import neg, rsqrt, pow
+from mindspore.ops.function.math_func import mean, ceil, cos, round
 from mindspore.ops.function.array_func import argmax
 from mindspore.ops.function.array_func import max as max_func
+from mindspore.ops.operations.manually_defined import tile
 
 
 def tensor_clamp_tensor(input, min=None, max=None):
@@ -70,3 +72,23 @@ def tensor_ceil(input):
 
 def tensor_cos(input):
     return cos(input)
+
+
+def tensor_neg(input):
+    return neg(input)
+
+
+def tensor_rsqrt(input):
+    return rsqrt(input)
+
+
+def tensor_tile(input, dims):
+    return tile(input, dims)
+
+
+def tensor_round(input, decimals=0):
+    return round(input, decimals=decimals)
+
+
+def tensor_pow(input, exponent):
+    return pow(input, exponent)

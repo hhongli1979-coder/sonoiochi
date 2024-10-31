@@ -251,7 +251,6 @@ BuiltInTypeMap &GetMethodMap() {
        {"log1p", std::string("log1p")},                                    // P.Log1p()
        {"logcumsumexp", std::string("logcumsumexp")},                      // logcumsumexp()
        {"logit", std::string("logit")},                                    // Logit()
-       {"negative", std::string("negative")},                              // neg()
        {"logdet", std::string("logdet")},                                  // logdet()
        {"log_matrix_determinant", std::string("log_matrix_determinant")},  // log_matrix_determinant()
        {"matrix_determinant", std::string("matrix_determinant")},          // matrix_determinant()
@@ -259,7 +258,6 @@ BuiltInTypeMap &GetMethodMap() {
        {"det", std::string("det")},                                        // matrix_determinant()
        {"ndimension", std::string("ndim_")},                               // ndimension()
        {"min", std::string("min")},                                        // P.reduce_min()
-       {"pow", std::string("pow")},                                        // P.Pow()
        {"log", std::string("log")},                                        // P.Log()
        {"nelement", std::string("numel")},                                 // numel()
        {"numel", std::string("numel")},                                    // numel()
@@ -280,7 +278,6 @@ BuiltInTypeMap &GetMethodMap() {
        {"rad2deg", std::string("rad2deg")},                                // F.rad2deg()
        {"deg2rad", std::string("deg2rad")},                                // F.deg2rad()
        {"dot", std::string("dot")},                                        // composite.dot()
-       {"round", std::string("round_")},                                   // P.Round()
        {"roll", std::string("roll")},                                      // P.Roll()
        {"rot90", std::string("rot90")},                                    // rot90()
        {"fill", std::string("fill")},                                      // P.fill()
@@ -323,7 +320,6 @@ BuiltInTypeMap &GetMethodMap() {
        {"renorm", std::string("renorm")},                                  // renorm()
        {"real", std::string("real")},                                      // real()
        {"reciprocal", std::string("reciprocal")},                          // reciprocal()
-       {"rsqrt", std::string("rsqrt")},                                    // rsqrt()
        {"trace", std::string("trace")},                                    // P.Eye()
        {"var", std::string("var")},                                        // P.ReduceSum
        {"std", std::string("std")},                                        // P.ReduceSum
@@ -375,7 +371,6 @@ BuiltInTypeMap &GetMethodMap() {
        {"erfc", std::string("erfc")},                                      // P.Erfc()
        {"argmax_with_value", std::string("argmax_with_value")},            // P.ArgMaxWithValue
        {"argmin_with_value", std::string("argmin_with_value")},            // P.ArgMinWithValue
-       {"tile", std::string("tile")},                                      // P.Tile
        {"topk", std::string("topk")},                                      // P.TopK()
        {"top_k", std::string("top_k")},                                    // P.TopK()
        {"isfinite", std::string("isfinite")},                              // P.isfinite()
