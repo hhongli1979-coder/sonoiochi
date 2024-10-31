@@ -9,8 +9,8 @@ mindspore.ops.dense
         output = input * weight^{T} + bias
 
     .. warning::
-        这是一个实验性API，后续可能修改或删除。
-        在PYNATIVE模式下，如果 `bias` 不是1D， `input` 不可以大于6D。
+        - 这是一个实验性API，后续可能修改或删除。
+        - 在PYNATIVE模式下，如果 `bias` 不是1D， `input` 不可以大于6D。
 
     参数：
         - **input** (Tensor) - 输入Tensor，shape是 :math:`(*, in\_channels)`，其中 :math:`*` 表示任意的附加维度。
