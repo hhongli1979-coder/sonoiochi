@@ -430,7 +430,8 @@ AbstractWrapperPtr FuncGraphBuilder::AddTopGraphArgInput(const py::object &objec
     MS_LOG(INFO) << "Get top graph arg input failed.";
     return nullptr;
   }
-  if (py::isinstance<Cell>(object) || PyFunction_Check(object.ptr()) || PyMethod_Check(object.ptr())) {
+  if (py::isinstance<Cell>(object) || PyFunction_Check(object.ptr()) || PyMethod_Check(object.ptr()) ||
+      object.ptr() == Py_None) {
     return nullptr;
   }
   auto abs = BuildAbstractForInputObject(object);
