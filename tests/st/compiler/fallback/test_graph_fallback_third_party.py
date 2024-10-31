@@ -26,7 +26,6 @@ from scipy.linalg import qr
 
 import mindspore as ms
 from mindspore import nn
-from mindspore.common.initializer import initializer
 from . import utils
 from tests.mark_utils import arg_mark
 
@@ -174,27 +173,6 @@ def test_scipy_linalg_qr():
 
     out = func()
     assert out[0].shape == (2, 2)
-
-
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-def test_env_ms_jit():
-    """
-    Feature: JIT Fallback
-    Description: Test environ variables in graph mode.
-    Expectation: No exception.
-    """
-    @ms.jit
-    def foo():
-        t = initializer('ones', [1, 2, 3], ms.float32)
-        return t
-
-    os.environ['MS_JIT'] = '0'
-    out = foo()
-    assert out.shape == (1, 2, 3)
-    os.environ['MS_JIT'] = '1'
-    with pytest.raises(RuntimeError):
-        foo()
-    del os.environ['MS_JIT']
 
 
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')

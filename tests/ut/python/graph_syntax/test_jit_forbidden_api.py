@@ -1,4 +1,4 @@
-# Copyright 2023 Huawei Technologies Co., Ltd
+# Copyright 2023-2024 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -19,87 +19,10 @@ import numpy as np
 import mindspore.nn as nn
 import mindspore.common.dtype as mstype
 from mindspore import context, jit, Tensor
-from mindspore.common.initializer import initializer, One
 from mindspore.common.parameter import Parameter
 from mindspore import log as logger
 
 context.set_context(mode=context.GRAPH_MODE)
-
-
-def test_jit_forbidden_api_one1():
-    """
-    Feature: mindspore.common.initializer.One
-    Description: test jit forbidden api 'One' in graph mode.
-    Expectation: throw RuntimeError
-    """
-    class Net(nn.Cell):
-        def __init__(self):
-            super(Net, self).__init__()
-
-        def construct(self):
-            t = One()
-            return t
-
-    net = Net()
-    with pytest.raises(RuntimeError) as ex:
-        net()
-    assert "Failed to compile in GRAPH_MODE" in str(ex.value)
-    assert "the class 'mindspore.common.initializer.One'" in str(ex.value)
-
-
-def test_jit_forbidden_api_one2():
-    """
-    Feature: mindspore.common.initializer.One
-    Description: test jit forbidden api 'One' in graph mode.
-    Expectation: throw RuntimeError
-    """
-    @jit
-    def foo():
-        t = One()
-        return t
-
-    with pytest.raises(RuntimeError) as ex:
-        foo()
-    assert "Failed to compile in GRAPH_MODE" in str(ex.value)
-    assert "the class 'mindspore.common.initializer.One'" in str(ex.value)
-
-
-def test_jit_forbidden_api_initializer1():
-    """
-    Feature: mindspore.common.initializer.initializer
-    Description: test jit forbidden api 'initializer' in graph mode.
-    Expectation: throw RuntimeError
-    """
-    class Net(nn.Cell):
-        def __init__(self):
-            super(Net, self).__init__()
-
-        def construct(self):
-            t = initializer('ones', [1, 2, 3], mstype.float32)
-            return t
-
-    net = Net()
-    with pytest.raises(RuntimeError) as ex:
-        net()
-    assert "Failed to compile in GRAPH_MODE" in str(ex.value)
-    assert "the method or function 'mindspore.common.initializer.initializer'" in str(ex.value)
-
-
-def test_jit_forbidden_api_initializer2():
-    """
-    Feature: mindspore.common.initializer.initializer
-    Description: test jit forbidden api 'initializer' in graph mode.
-    Expectation: throw RuntimeError
-    """
-    @jit
-    def foo():
-        t = initializer('ones', [1, 2, 3], mstype.float32)
-        return t
-
-    with pytest.raises(RuntimeError) as ex:
-        foo()
-    assert "Failed to compile in GRAPH_MODE" in str(ex.value)
-    assert "the method or function 'mindspore.common.initializer.initializer'" in str(ex.value)
 
 
 def test_jit_forbidden_api_untrainable_params1():

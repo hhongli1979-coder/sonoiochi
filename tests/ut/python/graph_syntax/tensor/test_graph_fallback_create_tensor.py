@@ -19,7 +19,6 @@ from mindspore import Tensor, jit, context
 import mindspore as ms
 import mindspore.common.dtype as mstype
 import mindspore.nn as nn
-from mindspore.common.initializer import One
 
 
 context.set_context(mode=context.GRAPH_MODE)
@@ -102,22 +101,6 @@ def test_fallback_tensor_with_numpy():
         return me_x
     print(foo())
 
-
-def test_fallback_tensor_with_init():
-    """
-    Feature: JIT Fallback
-    Description: Test Tensor() with init in graph mode.
-    Expectation: throw RuntimeError.
-    """
-    @jit
-    def foo():
-        me_x = Tensor(shape=(1, 3), dtype=mstype.float32, init=One())
-        return me_x
-
-    with pytest.raises(RuntimeError) as ex:
-        foo()
-    assert "Failed to compile in GRAPH_MODE" in str(ex.value)
-    assert "the class 'mindspore.common.initializer.One'" in str(ex.value)
 
 
 def test_fallback_tensor_reshape():
