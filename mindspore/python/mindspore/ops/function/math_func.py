@@ -2761,6 +2761,9 @@ def linspace_ext(start, end, steps, *, dtype=None):
         &output = [start, start+step, start+2*step, ... , end]
         \end{aligned}
 
+    .. warning::
+        Atlas training series does not support int16 dtype currently.
+
     Args:
         start (Union[float, int]): Start value of interval.
             It can be a float or integer.
@@ -7518,7 +7521,7 @@ def norm_ext(input, p='fro', dim=None, keepdim=False, *, dtype=None):
         This is an experimental API that is subject to change or deletion.
 
     Args:
-        input (Tensor): The input of LogSigmoid with data type of bfloat16, float16 or float32.
+        input (Tensor): The input of norm with data type of bfloat16, float16 or float32.
             The shape is :math:`(*)` where :math:`*` means, any number of additional dimensions.
         p (Union[int, float, inf, -inf, 'fro', 'nuc'], optional): norm's mode. refer to the table above for
             behavior. Default: ``fro`` .
@@ -7554,12 +7557,21 @@ def norm_ext(input, p='fro', dim=None, keepdim=False, *, dtype=None):
         >>> print(ops.function.math_func.norm_ext(x, 2.0))
         38.327538
     """
+    if not isinstance(input, (Tensor, Tensor_)):
+        raise TypeError(f"For `norm_ext`, the `input` must be Tensor!, but get {type(input)}.")
+
+    if (dim is not None) or keepdim or (dtype is not None):
+        raise ValueError(f"For `norm_ext`, the value of `dim`, `keepdim` and `dtype` must be default value currently.")
+
     if isinstance(p, (int, float)):
         if float(p) in [0.0, 1.0, 2.0, 3.0]:
             return norm_op(input, p, dim, keepdim, dtype)
-        if dtype is None:
+        if input.dtype in [mstype.bfloat16, mstype.float16, mstype.float32]:
             return lp_norm_v2_op(input, p, dim, keepdim, 0.0)
+        dtype = input.dtype
+        input = ops.cast(input, mstype.float32)
         return ops.cast(lp_norm_v2_op(input, p, dim, keepdim, 0.0), dtype)
+
     if p == 'fro':
         if isinstance(dim, (list, tuple)) and len(dim) > 2:
             raise ValueError(f"For `norm_ext`, the size of `dim` cannot be greater than 2 "

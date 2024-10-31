@@ -1317,6 +1317,41 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('add')(self, other)
 
+    def add_(self, other, *, alpha=1):
+        """
+        inplace update self by following compute:
+            self = self + other * alpha.
+
+        .. warning::
+            This is an experimental API that is subject to change or deletion.
+            The `other` tensor must be broadcastable with the `self` tensor. It may be of a different data type.
+
+        Args:
+            other (Tensor): the source tensor Add to self Tensor.
+            alpha (Number): no effect currently.
+
+        Returns:
+            Return self Tensor.
+
+        Supported Platforms:
+            ``Ascend``
+
+        Examples:
+            >>> import numpy as np
+            >>> from mindspore import Tensor
+            >>> a = Tensor(np.ones((2,3)).astype("float32"))
+            >>> b = Tensor(np.ones((2,3)).astype("float32"))
+            >>> a.add_(b)
+            >>> print(a)
+            [[2. 2. 2.]
+            [2. 2. 2.]]
+        """
+        if isinstance(other, (int, float)):
+            ret = tensor_operator_registry.get("adds_")(self, other, alpha)
+        else:
+            ret = tensor_operator_registry.get("add_")(self, other, alpha)
+        return ret
+
     def subtract(self, other, *, alpha=1):
         r"""
         For details, please refer to :func:`mindspore.ops.subtract`.
@@ -2861,8 +2896,13 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             self.slice_shape_of_persistent_data_ = data_shape
             self.slice_num_of_persistent_data_ = slice_num_of_persistent_data
 
+        from mindspore.common.initializer import Zero as ZeroInitializer
+
         try:
-            data = np.ndarray(data_shape, dtype=mstype.dtype_to_nptype(self.dtype))
+            if isinstance(self.init, ZeroInitializer):
+                data = np.zeros(data_shape, dtype=mstype.dtype_to_nptype(self.dtype))
+            else:
+                data = np.ndarray(data_shape, dtype=mstype.dtype_to_nptype(self.dtype))
         except ValueError as e:
             msg = "Error shape={}".format(shape)
             logger.critical(msg)
@@ -2897,9 +2937,10 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
                     np.random.seed(self._np_seed)
                     self.init.seed, _ = self.seed
 
-        with seed_context(self.init):
-            if slice_num_of_persistent_data == 1:
-                self.init(data)
+        if not isinstance(self.init, ZeroInitializer):
+            with seed_context(self.init):
+                if slice_num_of_persistent_data == 1:
+                    self.init(data)
         self.init = None
 
         # At embedding cache scenes. When size of tensor is out of range, we store data to persistent storage
@@ -4563,6 +4604,31 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('zeros')(size, dtype)
 
+    def zero_(self):
+        r"""
+        Return a tensor filled with zeros.
+
+        .. warning::
+            This is an experimental API that is subject to change or deletion.
+
+        Returns:
+            Return a tensor. Fill self tensor with zeros.
+
+        Supported Platforms:
+            ``Ascend``
+
+        Examples:
+            >>> import numpy as np
+            >>> import mindspore
+            >>> from mindspore import Tensor
+            >>> x = Tensor(np.array([2, 2]))
+            >>> output = x.zero_()
+            >>> print(output)
+            [[0. 0.]
+             [0. 0.]]
+        """
+        return tensor_operator_registry.get('zero_')(self)
+
     def new_ones(self, size, dtype=None):
         r"""
         Return a tensor of `size` filled with ones.
@@ -4689,7 +4755,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('lu_solve')(self, LU_data, LU_pivots)
 
-
     def nextafter(self, other):
         r"""
         For details, please refer to :func:`mindspore.ops.nextafter`.
@@ -4703,14 +4768,12 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         validator.check_value_type('some', some, bool, 'Tensor.qr')
         return tensor_operator_registry.get('qr')(self, 'reduced' if some else 'complete')
 
-
     def ormqr(self, input2, input3, left=True, transpose=False):
         r"""
         For details, please refer to :func:`mindspore.ops.ormqr`,
         Args `input2` and `input3` correspond to the args `tau` and `other` of :func:`mindspore.ops.ormqr`.
         """
         return tensor_operator_registry.get('ormqr')(self, input2, input3, left, transpose)
-
 
     def masked_scatter(self, mask, x):
         r"""
@@ -4751,7 +4814,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             [5. 6. 3. 7.]
         """
         return tensor_operator_registry.get('masked_scatter')()(self, mask, x)
-
 
     def index_put(self, indices, values, accumulate=False):
         r"""
@@ -4805,7 +4867,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         _index_put = tensor_operator_registry.get('index_put')(0 if accumulate is False else 1)
         return _index_put(self, values, indices)
 
-
     def move_to(self, to, blocking=True):
         r"""
         Copy Tensor to target device synchronously or asynchronously, default synchronously. only support PyNative mode.
@@ -4840,7 +4901,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         if mode != context.PYNATIVE_MODE:
             raise ValueError(f"The method of 'move_to' only supported in pynative mode, but got: {mode}.")
         return Tensor(Tensor_.move_to(self, to, blocking), device="CPU" if to == "CPU" else None)
-
 
     def _offload(self):
         r"""
@@ -4886,44 +4946,6 @@ def _vm_compare(*args):
     return Tensor(np.array(fn(y)))
 
 
-def _check_sequence_shape(input_data):
-    """Check the shape of tensor input with type of sequence."""
-    max_dims_reached = False
-    max_ndim = 64 # corresponding to NPY_MAXDIMS
-    out_shape = [0]*max_ndim
-
-    def check_shape_recursive(input_data, curr_ndim):
-        nonlocal max_dims_reached, max_ndim, out_shape
-        if curr_ndim > max_ndim:
-            return False
-        if not isinstance(input_data, (tuple, list)):
-            if max_dims_reached and curr_ndim != max_ndim:
-                max_ndim = curr_ndim
-                return False
-            max_dims_reached = True
-            max_ndim = curr_ndim
-            return True
-        if not max_dims_reached:
-            out_shape[curr_ndim] = len(input_data)
-        else:
-            if out_shape[curr_ndim] != len(input_data):
-                max_ndim = curr_ndim
-                return False
-        if not input_data:
-            # process empty list
-            if not check_shape_recursive(None, curr_ndim + 1):
-                return False
-        for data in input_data:
-            if not check_shape_recursive(data, curr_ndim + 1):
-                return False
-        return True
-
-    if not check_shape_recursive(input_data, 0):
-        raise ValueError(f"When initializing a tensor with a sequence, the sequence has an inhomogeneous shape "
-                         f"after {max_ndim} dimensions. The detected shape was {tuple(out_shape[:max_ndim])} "
-                         f"+ inhomogeneous part.")
-
-
 def _check_tensor_input(input_data=None, dtype=None, shape=None, init=None):
     """Check the tensor input."""
     if input_data is not None and shape is not None:
@@ -4937,8 +4959,13 @@ def _check_tensor_input(input_data=None, dtype=None, shape=None, init=None):
         if isinstance(input_data, np.ndarray) and input_data.ndim >= 1 and input_data.size == 0:
             raise ValueError("input_data can not contain zero dimension.")
         if isinstance(input_data, (tuple, list)):
-            _check_sequence_shape(input_data)
-            if np.array(input_data).ndim >= 1 and np.array(input_data).size == 0:
+            try:
+                np_data = np.array(input_data)
+            except ValueError as e:
+                if "The requested array has an inhomogeneous shape" in str(e):
+                    raise TypeError(f"For Tensor, the input_data is {input_data} that contain unsupported element.")
+                raise
+            if np_data.ndim >= 1 and np_data.size == 0:
                 raise ValueError("input_data can not contain zero dimension.")
 
     if shape is not None and not (hasattr(init, "__enable_zero_dim__") and init.__enable_zero_dim__) and 0 in shape:

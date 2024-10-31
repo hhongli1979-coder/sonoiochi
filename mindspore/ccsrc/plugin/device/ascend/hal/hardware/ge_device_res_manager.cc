@@ -510,6 +510,18 @@ size_t GeDeviceResManager::GetCommunicationStreamID() const {
   return runtime_instance_->communication_stream_id();
 }
 
+size_t GeDeviceResManager::GetCommunicationStreamIDByGroup(const std::string &group) const {
+  if (!BindDeviceToCurrentThread(false)) {
+    MS_LOG(ERROR) << "Bind context to current thread failed";
+    return false;
+  }
+  if (runtime_instance_ == nullptr) {
+    MS_LOG(WARNING) << "runtime_instance_ is nullptr, can not to get communication stream by group";
+    return GetCommunicationStreamID();
+  }
+  return runtime_instance_->GetCommunicationStreamIDByGroup(group);
+}
+
 void GeDeviceResManager::SetCurrentStreamId(size_t stream_id) {
   if (!BindDeviceToCurrentThread(false)) {
     MS_LOG(ERROR) << "Bind context to current thread failed";
@@ -587,8 +599,15 @@ std::pair<vector<size_t>, vector<size_t>> GeDeviceResManager::AllocDeviceMemoryF
     char *ptr = reinterpret_cast<char *>(device_ptr);
     for (size_t i = 0; i < tensor_list.size(); ++i) {
       const auto &tensor = tensor_list[i];
+      auto format = Format::DEFAULT_FORMAT;
+      if (tensor->device_address() != nullptr) {
+        const auto temp_device_address = tensor->device_address();
+        auto const src_device_address = std::dynamic_pointer_cast<const AscendDeviceAddress>(temp_device_address);
+        MS_EXCEPTION_IF_NULL(src_device_address);
+        format = FromStrToEnum(src_device_address->format());
+      }
       auto device_address = CreateDeviceAddress(reinterpret_cast<void *>(ptr), before_padding_sizes[i], tensor->shape(),
-                                                Format::ND, tensor->data_type(), device_name, device_id, stream_id);
+                                                format, tensor->data_type(), device_name, device_id, stream_id);
       MS_LOG(DEBUG) << "Create DeviceAddress, ptr:" << ptr << ", size:" << before_padding_sizes[i]
                     << ", shape:" << tensor->shape() << ", data_type:" << TypeIdToString(tensor->data_type());
       MS_EXCEPTION_IF_NULL(device_address);
@@ -631,7 +650,14 @@ std::pair<vector<size_t>, vector<size_t>> GeDeviceResManager::AllocDeviceMemoryF
   for (size_t i = 0; i < tensor_list.size(); ++i) {
     const auto &tensor = tensor_list[i];
     const auto &ptr = device_ptr_list[i];
-    auto device_address = CreateDeviceAddress(ptr, before_padding_sizes[i], tensor->shape(), Format::ND,
+    auto format = Format::DEFAULT_FORMAT;
+    if (tensor->device_address() != nullptr) {
+      const auto temp_device_address = tensor->device_address();
+      auto const src_device_address = std::dynamic_pointer_cast<const AscendDeviceAddress>(temp_device_address);
+      MS_EXCEPTION_IF_NULL(src_device_address);
+      format = FromStrToEnum(src_device_address->format());
+    }
+    auto device_address = CreateDeviceAddress(ptr, before_padding_sizes[i], tensor->shape(), format,
                                               tensor->data_type(), device_name, device_id, stream_id);
     MS_LOG(DEBUG) << "Create DeviceAddress, ptr:" << ptr << ", size:" << before_padding_sizes[i]
                   << ", shape:" << tensor->shape() << ", data_type:" << TypeIdToString(tensor->data_type());
@@ -812,6 +838,9 @@ void GeDeviceResManager::UceMemRepair(int32_t device_id) {
 
 void GeDeviceResManager::StopDevice(int32_t device_id) {
   UCEException::GetInstance().set_force_stop_flag(true);
+  // Wait 1 s to avoid stop device and suspension occur at the same time.
+  const int64_t kTimeToWait = 1;
+  std::this_thread::sleep_for(std::chrono::seconds(kTimeToWait));
   MS_LOG(INFO) << "Device id [" << device_id << "] stop device.";
   uint32_t timeout = 0;
   auto ret = CALL_ASCEND_API(aclrtDeviceTaskAbort, device_id, timeout);
