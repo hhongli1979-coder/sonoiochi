@@ -697,7 +697,10 @@ CNodePtr NewReceiveNode(const AnfNodePtr &parameter, int64_t tag, int64_t src_ra
   common::AnfAlgo::SetNodeAttr(parallel::GROUP_BACK, MakeValue(group_name), recv_node);
   common::AnfAlgo::SetNodeAttr(parallel::SHAPE, MakeValue(recv_shape), recv_node);
   common::AnfAlgo::SetNodeAttr(parallel::DTYPE, TypeIdToType(type_id), recv_node);
-  common::AnfAlgo::SetNodeAttr("flash_tag", MakeValue("True"), recv_node);
+  auto pipeline_stages = ParallelContext::GetInstance()->pipeline_stage_split_num();
+  if (pipeline_stages <= 1) {
+    common::AnfAlgo::SetNodeAttr("flash_tag", MakeValue("True"), recv_node);
+  }
   recv_node->set_scope(parameter->scope());
   return recv_node;
 }
