@@ -165,7 +165,6 @@ class TensorFuncRegCppGenerator(BaseGenerator):
 
         return single_op_func_data, overload_op_func_data
 
-
     def _get_single_op_str(self, single_op_func_data, alias_func_mapping):
         """
         Generates C++ strings for single operation function registrations.
@@ -220,16 +219,6 @@ class TensorFuncRegCppGenerator(BaseGenerator):
         func_header_body_list, func_header_def_list = [], []
         func_call_body_list, func_def_body_list = [], []
 
-        def format_func_api_name(func_api_name):
-            """
-            Generates formatted string for function names, e.g., add_ext -> AddExt.
-            """
-            if '_' in func_api_name:
-                formatted_func_api_name = ''.join([name.capitalize() for name in func_api_name.split('_')])
-            else:
-                formatted_func_api_name = func_api_name.capitalize()
-            return formatted_func_api_name
-
         for func_api_name, func_protos in overload_op_func_data.items():
             formatted_class_name = format_func_api_name(func_api_name)
             func_header_body_list.append(self._get_overload_tensor_func_header_body_str(func_protos))
@@ -242,7 +231,6 @@ class TensorFuncRegCppGenerator(BaseGenerator):
                     func_def_body_list.append(self.func_def_reg.replace(func_name=alias_func_name,
                                                                         class_name=formatted_class_name))
         return func_header_body_list, func_header_def_list, func_call_body_list, func_def_body_list
-
 
     def _get_overload_tensor_func_header_body_str(self, func_protos):
         """
@@ -285,7 +273,8 @@ class TensorFuncRegCppGenerator(BaseGenerator):
             if len(self_index) != 1:
                 raise ValueError(
                     f'There must be only one field named \'input\'. But got {len(self_index)} in {func_api_name}')
-        overload_func_call_str = self.TENSOR_FUNC_OVERLOAD_CALL_BODY_REG.replace(class_name=func_api_name.capitalize(),
+        formatted_class_name = format_func_api_name(func_api_name)
+        overload_func_call_str = self.TENSOR_FUNC_OVERLOAD_CALL_BODY_REG.replace(class_name=formatted_class_name,
                                                                                  func_name=func_api_name,
                                                                                  signatures=signatures_str,
                                                                                  dispatch_cases=dispatch_cases_str,
@@ -448,3 +437,14 @@ class TensorFuncRegCppGenerator(BaseGenerator):
                 arg_handler_processor.append(arg_handler_str)
 
         return arg_handler_processor
+
+
+def format_func_api_name(func_api_name):
+    """
+    Generates formatted string for function names, e.g., add_ext -> AddExt.
+    """
+    if '_' in func_api_name:
+        formatted_func_api_name = ''.join([name.capitalize() for name in func_api_name.split('_')])
+    else:
+        formatted_func_api_name = func_api_name.capitalize()
+    return formatted_func_api_name
