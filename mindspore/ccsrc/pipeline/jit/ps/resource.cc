@@ -443,8 +443,6 @@ BuiltInTypeMap &GetMethodMap() {
        {"isinf", std::string("isinf")},                                    // isinf()
        {"isnan", std::string("isnan")},                                    // isnan()
        {"le", std::string("le")},                                          // le()
-       {"less", std::string("less")},                                      // less()
-       {"lt", std::string("less")},                                        // lt()
        {"logical_and", std::string("logical_and")},                        // logical_and()
        {"logical_not", std::string("logical_not")},                        // logical_not()
        {"logical_or", std::string("logical_or")},                          // logical_or()
