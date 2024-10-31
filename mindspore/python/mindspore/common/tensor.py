@@ -4050,7 +4050,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         return tensor_operator_registry.get('msort')(self)
 
 
-
     def new_zeros(self, size, dtype=None):
         r"""
         Return a tensor of `size` filled with zeros.
