@@ -396,6 +396,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"add", std::string("add")},                                        // P.Add()
        {"add_", std::string("add_")},                                      // add_()
        {"sub_", std::string("sub_")},                                      // sub_()
+       {"copy_", std::string("copy_")},                                    // copy_()
        {"addbmm", std::string("addbmm")},                                  // addbmm()
        {"addmm", std::string("addmm")},                                    // addmm()
        {"addmv", std::string("addmv")},                                    // addmv()
