@@ -279,7 +279,7 @@ CNodePtr InferenceMatmulSplitFusion::CreateMatmulBiasAddSplitNode(const FuncGrap
   MS_EXCEPTION_IF_NULL(matmul_w);
   auto input_bias = biasAdd_cnode->input(kIndex2);
   MS_EXCEPTION_IF_NULL(input_bias);
-  const std::set<TypeId> support_dtype = {kNumberTypeFloat16, kNumberTypeBFloat16};
+  const std::set<TypeId> support_dtype = {kNumberTypeFloat16};
   if (!CheckSupportDataType(matmul_x, support_dtype) || !CheckMatMulDataFormat(matmul_cnode)) {
     return nullptr;
   }
