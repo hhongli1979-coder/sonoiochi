@@ -26,7 +26,7 @@
 #include "include/common/utils/utils.h"
 #include "include/backend/optimizer/helper.h"
 #include "include/backend/optimizer/optimizer.h"
-#include "mindspore/ops/infer/ops_func_impl/matmul_allreduce_addrmsnorm.h"
+#include "mindspore/ops/infer/ops_func_impl/matmul_allreduce_add_rmsnorm.h"
 #include "plugin/device/ascend/optimizer/common/gllo_utils.h"
 #include "ops_utils/op_utils.h"
 #include "ir/anf.h"
