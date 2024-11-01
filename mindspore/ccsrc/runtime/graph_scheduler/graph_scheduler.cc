@@ -33,6 +33,8 @@
 #include "runtime/graph_scheduler/optimizer/invalid_data_arrow_elimination.h"
 #include "runtime/graph_scheduler/optimizer/batch_data_arrow_fusion.h"
 #include "runtime/graph_scheduler/optimizer/multi_actor_fusion.h"
+#include "runtime/graph_scheduler/parameter_store.h"
+#include "runtime/graph_scheduler/graph_parameter_store.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "include/common/profiler.h"
 #include "actor/actormgr.h"
@@ -518,6 +520,9 @@ void GraphScheduler::Initialize() {
   init_ = true;
 
   BindNumaNode();
+  // hlj 这里加新接口？
+  (void)kKernelTypeToLinkFunc.emplace(KernelTransformType::kGraphParameterStore,
+                                      &GraphScheduler::LinkDataArrowForGraphParameterStore);
   (void)kKernelTypeToLinkFunc.emplace(KernelTransformType::kDeviceDataSourceActor,
                                       &GraphScheduler::LinkDataArrowForBaseActor);
   (void)kKernelTypeToLinkFunc.emplace(KernelTransformType::kHostDataSourceActor,
@@ -1128,14 +1133,30 @@ ActorSet *GraphScheduler::Fetch(const ActorInfo &actor_info) const {
 }
 
 ActorSetPtr GraphScheduler::Build(const GraphCompilerInfo &graph_compiler_info) {
+  // hlj 获取单例，根据name调用insert函数，函数内部自动创建对象。
+  ParameterStore &parameterStore = ParameterStore::GetInstance();
+  parameterStore.Insert(graph_compiler_info.name_);
+
   auto actor_set = std::make_shared<ActorSet>(graph_compiler_info.name_);
   MS_EXCEPTION_IF_NULL(actor_set);
   (void)actors_.emplace(actor_set->name_, actor_set);
 
   TryEnableKbkSubGraphExecMode(graph_compiler_info, actor_set.get());
 
-  auto host_queue = std::make_shared<HostTensorQueue>();
-  actor_set->data_source_actors_ = BuildDataSourceActor(graph_compiler_info, host_queue);
+  // hlj 新逻辑，创建当前图的graph paramter store
+  if (True) {
+    BuildGraphParameterStore(graph_compiler_info);
+    actor_set->data_prepare_actor_ = BuildDataPrepareActorForGraphParameterStore(graph_compiler_info);
+
+  } else {
+    auto host_queue = std::make_shared<HostTensorQueue>();
+    actor_set->data_source_actors_ = BuildDataSourceActor(graph_compiler_info, host_queue);
+    actor_set->data_prepare_actor_ =
+      BuildDataPrepareActor(graph_compiler_info, actor_set->data_source_actors_, host_queue);
+  }
+
+  // auto host_queue = std::make_shared<HostTensorQueue>();
+  // actor_set->data_source_actors_ = BuildDataSourceActor(graph_compiler_info, host_queue);
   actor_set->custom_actors_ = BuildCustomActor(graph_compiler_info);
   actor_set->kernel_actors_ = BuildKernelActor(graph_compiler_info);
   actor_set->super_kernel_actors_ = BuildSuperKernelActor(graph_compiler_info);
@@ -1143,8 +1164,8 @@ ActorSetPtr GraphScheduler::Build(const GraphCompilerInfo &graph_compiler_info) 
     any_type_graph_scheduler_.Build(graph_compiler_info, memory_manager_aid_, debug_aid_);
   actor_set->loop_count_actor_ = BuildLoopCountActor(graph_compiler_info);
   actor_set->output_actor_ = BuildOutputActor(graph_compiler_info);
-  actor_set->data_prepare_actor_ =
-    BuildDataPrepareActor(graph_compiler_info, actor_set->data_source_actors_, host_queue);
+  // actor_set->data_prepare_actor_ =
+  // BuildDataPrepareActor(graph_compiler_info, actor_set->data_source_actors_, host_queue);
   actor_set->control_actors_ = control_node_scheduler_.Build(graph_compiler_info, memory_manager_aid_);
   actor_set->swap_actors_ = swap_node_scheduler_.Build(graph_compiler_info, recorder_aid_);
 
@@ -1330,6 +1351,7 @@ void GraphScheduler::Link(ActorSet *actor_set, const GraphCompilerInfo &graph_co
     }
 
     if (graph->is_graph_run_mode() || graph->is_any_type_input()) {
+      // hlj 连数据边入口位置。
       LinkDataArrowInSinkMode(graph, graph_compiler_info, &auto_monad_actors);
     } else {
       // In the control flow, the communication nodes need to be guaranteed to be executed in order. The order
@@ -1374,6 +1396,9 @@ void GraphScheduler::Link(ActorSet *actor_set, const GraphCompilerInfo &graph_co
   // Need to call after all link task finish, because all kernel actor of super kernel actor will be initialized and
   // need to known the graph output(ref count: SIZE_MAX)
   LinkKernelActorsForSubGraphExecute(actor_set);
+
+  // hlj Link最后,这里加个新的函数,遍历当前actor_set,看看哪个actor输入边啥也没有,dataPrepareActor连一条控制边过去帮助启动
+  LinkControlArrowForNothing();
 }
 
 void GraphScheduler::ProcessContinuousMemoryInfo(const ActorSetPtr &actor_set,
@@ -1951,7 +1976,16 @@ void GraphScheduler::LinkDataArrowInSinkMode(const KernelGraphPtr &graph, const 
     KernelWithIndex from_kernel_with_output_idx = std::make_pair(input_node, 0);
     KernelWithIndex to_kernel_with_input_idx = std::make_pair(input_node, node_index);
     // The gather of linking data arrows of kernel by the different from kernel type.
+    // hlj 这里加开关，如果走新流程，直接不走下面函数。
+    // 新的引用计数流程放哪呢？原始是走LinkDataArrow，里面判断actor类型来选择对应的执行函数。问题是现在actor直接没了。
+    // 走进LinkDataArrow,判断的时候复用IsHostQueueDSActor，这样判断的结果走GraphParameterStoreActor
+    // 然后新逻辑里面只有增加引用计数。
+    // if (true) {
+    //   CalculateRefCountForGraphParameterStore();
+    // } else {
     LinkDataArrow(to_actor, graph_compiler_info, graph, from_kernel_with_output_idx, to_kernel_with_input_idx);
+    // }
+    // LinkDataArrow(to_actor, graph_compiler_info, graph, from_kernel_with_output_idx, to_kernel_with_input_idx);
   }
 
   if (graph->is_any_type_input()) {
@@ -2111,6 +2145,13 @@ void GraphScheduler::LinkDataArrowForDeviceTensorStore(AbstractActor *const, Abs
   auto device_tensor_store_key = AnfAlgo::FetchFrontNodeByBackendNode(from_kernel, *graph);
   (void)to_actor->device_tensor_store_keys_.emplace_back(to_kernel_with_input_idx.second, device_tensor_store_key);
 }
+
+// 这里是新的数据边逻辑,引用计数的计算,算完放在对应的GraphParameterStore里面,
+// 这里同时要把后续的to_actor需要的信息存到parameter_indexs里面
+void GraphScheduler::LinkDataArrowForGraphParameterStore(AbstractActor *const to_actor,
+                                                         const KernelWithIndex &from_kernel_with_output_idx,
+                                                         const KernelWithIndex &to_kernel_with_input_idx,
+                                                         const KernelGraphPtr &graph) {}
 
 void GraphScheduler::LinkDataArrowForInternalParameter(AbstractActor *const, AbstractActor *to_actor,
                                                        const KernelWithIndex &from_kernel_with_output_idx,
@@ -2892,11 +2933,20 @@ void GraphScheduler::LinkControlArrowForDataPrepareActor(DataPrepareActor *data_
   MS_EXCEPTION_IF_NULL(actor_set);
   MS_EXCEPTION_IF_NULL(parser);
 
-  // Data prepare actor --> data source actor.
-  for (auto &data_source_actor : actor_set->data_source_actors_) {
-    MS_EXCEPTION_IF_NULL(data_source_actor);
-    SchedulerHelper::AddControlArrow(data_prepare_actor, data_source_actor.get());
+  // hlj 这里不使能，才走老流程。这里控制边，我理解新流程直接不走就行？
+  if (false) {
+    // Data prepare actor --> data source actor.
+    for (auto &data_source_actor : actor_set->data_source_actors_) {
+      MS_EXCEPTION_IF_NULL(data_source_actor);
+      SchedulerHelper::AddControlArrow(data_prepare_actor, data_source_actor.get());
+    }
   }
+
+  // Data prepare actor --> data source actor.
+  // for (auto &data_source_actor : actor_set->data_source_actors_) {
+  //   MS_EXCEPTION_IF_NULL(data_source_actor);
+  //   SchedulerHelper::AddControlArrow(data_prepare_actor, data_source_actor.get());
+  // }
 
   // In control flow, control arrow of no input kernel actor needs to be connected to the corresponding entrance actor.
   if (!parser->IsInited()) {

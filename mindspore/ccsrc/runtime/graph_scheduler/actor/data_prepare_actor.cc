@@ -49,16 +49,6 @@ constexpr size_t kMapTensorValueIndex = 1;
 constexpr size_t kMapTensorStatusIndex = 2;
 constexpr size_t kPinMemThreshold = 1024 << 10;
 
-bool IsEmptySequenceTensor(const TensorPtr &tensor) {
-  MS_EXCEPTION_IF_NULL(tensor);
-  if (tensor->base_shape_ptr() == nullptr || (!tensor->base_shape_ptr()->isa<abstract::SequenceShape>())) {
-    return false;
-  }
-  const auto &sequence_shape = tensor->base_shape_ptr()->cast<abstract::SequenceShapePtr>();
-  MS_EXCEPTION_IF_NULL(sequence_shape);
-  return sequence_shape->size() == 0;
-}
-
 bool IsDataTakenOverByMemOffload(const DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(device_context);
   if (device_context->GetDeviceType() == device::DeviceType::kCPU) {
@@ -323,30 +313,13 @@ void SyncTensorTrunk(const std::vector<std::vector<TensorPtr>> &input_tensors) {
     }
   }
 }
-
-void UpdateDataNodeDeviceAddressSize(const AnfNodePtr &input_node, const TensorPtr &input_tensor,
-                                     const device::DeviceAddressPtr &device_address) {
-  MS_EXCEPTION_IF_NULL(input_node);
-  MS_EXCEPTION_IF_NULL(input_tensor);
-  MS_EXCEPTION_IF_NULL(device_address);
-  TypeId output_type_id = AnfAlgo::GetOutputDeviceDataType(input_node, 0);
-  if (output_type_id == kTypeUnknown) {
-    output_type_id = common::AnfAlgo::GetOutputInferDataType(input_node, 0);
-  }
-  auto device_shape =
-    trans::TransShapeToDevice(input_tensor->shape(), device_address->format(), input_node, 0, output_type_id);
-  size_t type_size = GetTypeByte(TypeIdToType(output_type_id));
-  auto device_address_size = type_size * SizeOf(device_shape);
-  MS_LOG(INFO) << "Size of device_address is updated from " << device_address->GetSize() << " to "
-               << device_address_size;
-  device_address->SetSize(device_address_size);
-}
 }  // namespace
 
 mindspore::HashSet<const tensor::Tensor *> DataPrepareActor::tensors_need_reprepare_ = {};
 
 std::atomic<size_t> DataPrepareActor::execution_count_ = 0;
 
+// hlj 主要做三件事：1.应该也可以保持不动吧？  2.可以直接替换(主要更改一下size拿的位置就行)  3.保持不动
 void DataPrepareActor::Init() {
   MS_EXCEPTION_IF_NULL(graph_compiler_info_);
   strategy_ = graph_compiler_info_->strategy_;
@@ -358,7 +331,9 @@ void DataPrepareActor::Init() {
   if (host_data_source_actor_ != nullptr) {
     host_data_size = host_data_source_actor_->data_nodes().size();
   }
+  // hlj??? 这里好像有点特殊操作
   has_parameter_input_ = graph_compiler_info_->inputs_num_ > host_data_size;
+
   MS_LOG(INFO) << graph_compiler_info_->name_
                << " has the parameter input num: " << graph_compiler_info_->inputs_num_ - host_data_size;
 
@@ -368,49 +343,6 @@ void DataPrepareActor::Init() {
       has_dynamic_shape_ = true;
       break;
     }
-  }
-}
-
-void DataPrepareActor::UpdateDynamicShapeAndSize(const AnfNodePtr &input_node, const TensorPtr &input_tensor) const {
-  MS_EXCEPTION_IF_NULL(input_node);
-  if (input_tensor == nullptr || IsEmptySequenceTensor(input_tensor)) {
-    return;
-  }
-  if (!input_node->isa<Parameter>()) {
-    return;
-  }
-  auto input_param = input_node->cast<ParameterPtr>();
-  MS_EXCEPTION_IF_NULL(input_param);
-  auto device_address = AnfAlgo::GetMutableOutputAddr(input_node, 0, false);
-  MS_EXCEPTION_IF_NULL(device_address);
-  if (!input_param->has_dynamic_shape() && !IsDynamic(device_address->host_shape())) {
-    return;
-  }
-
-  // Update shape.
-  MS_LOG(DEBUG) << "Update dynamic shape for parameter:" << input_param->DebugString();
-  const auto &output_kernel_tensor = AnfAlgo::GetOutputKernelTensor(input_node, 0);
-  MS_EXCEPTION_IF_NULL(output_kernel_tensor);
-  if (input_tensor->base_shape_ptr() == nullptr || (!input_tensor->base_shape_ptr()->isa<abstract::SequenceShape>())) {
-    output_kernel_tensor->SetShape(input_tensor->ToAbstract()->GetShape());
-    return;
-  }
-  output_kernel_tensor->SetShape(input_tensor->base_shape_ptr());
-
-  // Update size.
-  auto device_format = device_address->format();
-  static const std::set<std::string> kNormalFormat = {
-    kOpFormat_DEFAULT, kOpFormat_ND, kOpFormat_NCHW, kOpFormat_NHWC, kOpFormat_HWCN,
-  };
-  if (kNormalFormat.find(device_format) != kNormalFormat.end()) {
-    auto tensor_data_size = input_tensor->data().nbytes();
-    MS_LOG(DEBUG) << "Set device address:" << device_address << " size from:" << device_address->GetSize()
-                  << " to:" << tensor_data_size;
-    device_address->SetSize(tensor_data_size);
-  } else {
-    MS_LOG(DEBUG) << "Update data node device address size";
-    // Size of 5D format device_address is larger than tensor_data_size.
-    UpdateDataNodeDeviceAddressSize(input_node, input_tensor, device_address);
   }
 }
 
@@ -580,35 +512,7 @@ TensorPtr DataPrepareActor::FetchInputTensor(const std::vector<TensorPtr> &tenso
   }
   auto arg_index = iter - graph_compiler_info_->origin_parameters_order_.begin();
   auto tensor = FetchInputTensorByArg(args, arg_index, front_node);
-  // The tensor needs to be converted to contiguous before being given to the actors.
-  // After the view feature is supported in the graph mode, the following code will be deleted.
-  DeviceAddressUtils::ConvertContiguousTensorSync(tensor);
-  runtime::DeviceAddressUtils::CreateKernelTensor(tensor);
-  return tensor;
-}
-
-TensorPtr DataPrepareActor::FetchInputTensorByArg(const VectorRef &args, size_t arg_index,
-                                                  const KernelWithIndex &front_node) const {
-  if (arg_index >= args.size()) {
-    MS_LOG(INFO) << "Arg index out of args range, index is " << arg_index << " and args size is " << args.size();
-    return nullptr;
-  }
-
-  std::vector<tensor::TensorPtr> flatten_tensors;
-  AnfAlgo::FlattenInputArg(args[arg_index], front_node.first, &flatten_tensors);
-  auto input_tensor_index = FetchInputTensorIndex(front_node);
-  if (input_tensor_index >= flatten_tensors.size()) {
-    MS_LOG(INFO) << "Input tensor index out of args range, index is " << input_tensor_index << " and tensors size is "
-                 << flatten_tensors.size();
-    return nullptr;
-  }
-
-  auto tensor = flatten_tensors[input_tensor_index];
-  // The tensor needs to be converted to contiguous before being given to the actors.
-  // After the view feature is supported in the graph mode, the following code will be deleted.
-  DeviceAddressUtils::ConvertContiguousTensorSync(tensor);
-  runtime::DeviceAddressUtils::CreateKernelTensor(tensor);
-
+  // The tensor needs to be updated if modified.
   if (tensor != nullptr && tensor->update_value_callback() == nullptr && tensor->is_parameter()) {
     static auto callback = [](const tensor::Tensor *tensor) { tensors_need_reprepare_.insert(tensor); };
     tensor->set_update_value_callback(callback);
@@ -618,23 +522,11 @@ TensorPtr DataPrepareActor::FetchInputTensorByArg(const VectorRef &args, size_t 
     auto erased_num = tensors_need_reprepare_.erase(tensor.get());
     MS_LOG(DEBUG) << "Erase " << erased_num << " tensor which is reprepared.";
   }
-
+  // The tensor needs to be converted to contiguous before being given to the actors.
+  // After the view feature is supported in the graph mode, the following code will be deleted.
+  DeviceAddressUtils::ConvertContiguousTensorSync(tensor);
+  runtime::DeviceAddressUtils::CreateKernelTensor(tensor);
   return tensor;
-}
-
-size_t DataPrepareActor::FetchInputTensorIndex(const KernelWithIndex &front_node) const {
-  MS_EXCEPTION_IF_NULL(front_node.first);
-  if (common::AnfAlgo::IsDynamicSequence(front_node.first)) {
-    return 0;
-  }
-
-  const auto &abs = front_node.first->abstract();
-  MS_EXCEPTION_IF_NULL(abs);
-  if (abs->isa<abstract::AbstractSequence>()) {
-    return front_node.second;
-  }
-
-  return 0;
 }
 
 void DataPrepareActor::PrepareDataForDeviceTensorStore(const std::vector<std::vector<TensorPtr>> &input_tensors,

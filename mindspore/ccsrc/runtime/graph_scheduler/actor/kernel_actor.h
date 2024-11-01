@@ -232,6 +232,8 @@ class KernelActor : public DebugAwareActor {
   bool is_stream_recv_actor_{false};
   // Flag for indicating if current actor is multi-thread safe, which was generate at compile time.
   bool is_multi_stream_safe_{false};
+  // Record ref output and input map.
+  std::vector<std::map<KernelWithIndex, KernelWithIndex>> ref_out_in_map_;
 
  private:
   friend class GraphScheduler;

@@ -26,10 +26,13 @@
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/distributed/ps/ps_context.h"
 #ifndef BUILD_LITE
+#include "runtime/graph_scheduler/parameter_store.h"
 #include "include/backend/distributed/recovery/recovery_context.h"
 #include "runtime/graph_scheduler/actor/kernel_async_launch_actor.h"
 #include "runtime/graph_scheduler/actor/kernel_async_infer_actor.h"
 #include "runtime/graph_scheduler/actor/kernel_async_resize_actor.h"
+#include "runtime/graph_scheduler/actor/memory_manager_actor.h"
+#include "runtime/device/device_address_utils.h"
 #endif
 
 namespace mindspore {
@@ -46,6 +49,7 @@ bool ActorDispatcher::enable_sub_graph_execute_for_cur_actor_set_ = false;
 bool ActorDispatcher::enable_static_shape_ = false;
 bool ActorDispatcher::enable_trace_dynamic_memory_ = false;
 bool ActorDispatcher::enable_use_trace_memory_ = false;
+bool ActorDispatcher::enable_input_optimize_for_cur_actor_set_ = true;
 
 bool IsRunningFailed(const OpContext<DeviceTensor> *context) {
   if (UCEException::GetInstance().enable_uce()) {
@@ -277,6 +281,19 @@ bool EnableKbkSubGraphExecute() {
   return true;
 }
 
+bool EnableInputOptimize() {
+  static bool disable_input_optimize = common::IsEnableRuntimeConfig(common::kRuntimeDisableInputOptimize);
+  if (disable_input_optimize) {
+    return false;
+  }
+
+  if (!ActorDispatcher::enable_input_optimize_for_cur_actor_set()) {
+    return false;
+  }
+
+  return true;
+}
+
 bool EnableRuntimePipeline() {
   static bool disable_runtime_pipeline = common::IsDisableRuntimeConfig(common::kRuntimePipeline);
   if (disable_runtime_pipeline) {
@@ -448,7 +465,13 @@ KernelTransformType FetchKernelTransformType(const AnfNodePtr &node, const Kerne
 
   if (IsDeviceQueueDSActor(real_node, strategy)) {
     type = KernelTransformType::kDeviceDataSourceActor;
-  } else if (IsHostQueueDSActor(real_node, kernel_graph, host_parameters, strategy)) {
+  } 
+  
+  //hlj 增加新逻辑,复用IsHostQueueDSActor,并且同时判断是否使能新流程
+  else if (IsHostQueueDSActor(real_node, kernel_graph, host_parameters, strategy) && true){
+    type = KernelTransformType::kGraphParameterStore;
+  }
+  else if (IsHostQueueDSActor(real_node, kernel_graph, host_parameters, strategy)) {
     type = KernelTransformType::kHostDataSourceActor;
   } else if (IsCustomActor(real_node)) {
     type = KernelTransformType::kCustomActor;
@@ -696,6 +719,192 @@ std::string GenerateActorIdByKernel(const AnfNodePtr &node) {
   auto id = std::to_string(actor_index++) + "_" + node->fullname_with_scope();
   actor_ids[node.get()] = id;
   return id;
+}
+
+size_t FetchInputTensorIndex(const KernelWithIndex &front_node) {
+  MS_EXCEPTION_IF_NULL(front_node.first);
+  if (common::AnfAlgo::IsDynamicSequence(front_node.first)) {
+    return 0;
+  }
+
+  const auto &abs = front_node.first->abstract();
+  MS_EXCEPTION_IF_NULL(abs);
+  if (abs->isa<abstract::AbstractSequence>()) {
+    return front_node.second;
+  }
+
+  return 0;
+}
+
+TensorPtr FetchInputTensorByArg(const VectorRef &args, size_t arg_index, const KernelWithIndex &front_node) {
+  if (arg_index >= args.size()) {
+    MS_LOG(INFO) << "Arg index out of args range, index is " << arg_index << " and args size is " << args.size();
+    return nullptr;
+  }
+
+  std::vector<tensor::TensorPtr> flatten_tensors;
+  AnfAlgo::FlattenInputArg(args[arg_index], front_node.first, &flatten_tensors);
+  auto input_tensor_index = FetchInputTensorIndex(front_node);
+  if (input_tensor_index >= flatten_tensors.size()) {
+    MS_LOG(INFO) << "Input tensor index out of args range, index is " << input_tensor_index << " and tensors size is "
+                 << flatten_tensors.size();
+    return nullptr;
+  }
+
+  auto tensor = flatten_tensors[input_tensor_index];
+  // The tensor needs to be converted to contiguous before being given to the actors.
+  // After the view feature is supported in the graph mode, the following code will be deleted.
+  DeviceAddressUtils::ConvertContiguousTensorSync(tensor);
+  runtime::DeviceAddressUtils::CreateKernelTensor(tensor);
+
+  return tensor;
+}
+
+bool IsEmptySequenceTensor(const TensorPtr &tensor) {
+  MS_EXCEPTION_IF_NULL(tensor);
+  if (tensor->base_shape_ptr() == nullptr || (!tensor->base_shape_ptr()->isa<abstract::SequenceShape>())) {
+    return false;
+  }
+  const auto &sequence_shape = tensor->base_shape_ptr()->cast<abstract::SequenceShapePtr>();
+  MS_EXCEPTION_IF_NULL(sequence_shape);
+  return sequence_shape->size() == 0;
+}
+
+void UpdateDataNodeDeviceAddressSize(const AnfNodePtr &input_node, const TensorPtr &input_tensor,
+                                     const device::DeviceAddressPtr &device_address) {
+  MS_EXCEPTION_IF_NULL(input_node);
+  MS_EXCEPTION_IF_NULL(input_tensor);
+  MS_EXCEPTION_IF_NULL(device_address);
+  TypeId output_type_id = AnfAlgo::GetOutputDeviceDataType(input_node, 0);
+  if (output_type_id == kTypeUnknown) {
+    output_type_id = common::AnfAlgo::GetOutputInferDataType(input_node, 0);
+  }
+  auto device_shape =
+    trans::TransShapeToDevice(input_tensor->shape(), device_address->format(), input_node, 0, output_type_id);
+  size_t type_size = GetTypeByte(TypeIdToType(output_type_id));
+  auto device_address_size = type_size * SizeOf(device_shape);
+  MS_LOG(INFO) << "Size of device_address is updated from " << device_address->GetSize() << " to "
+               << device_address_size;
+  device_address->SetSize(device_address_size);
+}
+
+void UpdateDynamicShapeAndSize(const AnfNodePtr &input_node, const TensorPtr &input_tensor) {
+  MS_EXCEPTION_IF_NULL(input_node);
+  if (input_tensor == nullptr || IsEmptySequenceTensor(input_tensor)) {
+    return;
+  }
+  if (!input_node->isa<Parameter>()) {
+    return;
+  }
+  auto input_param = input_node->cast<ParameterPtr>();
+  MS_EXCEPTION_IF_NULL(input_param);
+  auto device_address = AnfAlgo::GetMutableOutputAddr(input_node, 0, false);
+  MS_EXCEPTION_IF_NULL(device_address);
+  if (!input_param->has_dynamic_shape() && !IsDynamic(device_address->host_shape())) {
+    return;
+  }
+
+  // Update shape.
+  MS_LOG(DEBUG) << "Update dynamic shape for parameter:" << input_param->DebugString();
+  const auto &output_kernel_tensor = AnfAlgo::GetOutputKernelTensor(input_node, 0);
+  MS_EXCEPTION_IF_NULL(output_kernel_tensor);
+  if (input_tensor->base_shape_ptr() == nullptr || (!input_tensor->base_shape_ptr()->isa<abstract::SequenceShape>())) {
+    output_kernel_tensor->SetShape(input_tensor->ToAbstract()->GetShape());
+    return;
+  }
+  output_kernel_tensor->SetShape(input_tensor->base_shape_ptr());
+
+  // Update size.
+  auto device_format = device_address->format();
+  static const std::set<std::string> kNormalFormat = {
+    kOpFormat_DEFAULT, kOpFormat_ND, kOpFormat_NCHW, kOpFormat_NHWC, kOpFormat_HWCN,
+  };
+  if (kNormalFormat.find(device_format) != kNormalFormat.end()) {
+    auto tensor_data_size = input_tensor->data().nbytes();
+    MS_LOG(DEBUG) << "Set device address:" << device_address << " size from:" << device_address->GetSize()
+                  << " to:" << tensor_data_size;
+    device_address->SetSize(tensor_data_size);
+  } else {
+    MS_LOG(DEBUG) << "Update data node device address size";
+    // Size of 5D format device_address is larger than tensor_data_size.
+    UpdateDataNodeDeviceAddressSize(input_node, input_tensor, device_address);
+  }
+}
+
+DeviceTensorPtr FetchParameter(const ParameterInfo &parameter_index, OpContext<DeviceTensor> *const context,
+                               const DeviceContext *device_context, const AID &from_aid) {
+  auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
+  // Return device tensor from graph parameter store if data prepared.
+  auto input_addr_index = parameter_index.second.second;
+  auto device_tensor = graph_parameter_store->FetchInput(input_addr_index, device_context->GetDeviceType());
+  if (graph_parameter_store->get_device_tensor_prepared(input_addr_index)) {
+    return device_tensor;
+  }
+
+  auto front_node = parameter_index.first.first;
+  auto args_index = parameter_index.second.first;
+  auto backend_node = parameter_index.first.second;
+  MS_EXCEPTION_IF_NULL(front_node.first);
+  MS_EXCEPTION_IF_NULL(backend_node.first);
+  MS_LOG(DEBUG) << "Prepare parameter input, actor: " << from_aid.Name() << ", input index: " << parameter_index.first
+                << ", args index: " << args_index << ", front node: " << front_node.first->fullname_with_scope()
+                << ", backend node: " << backend_node.first->fullname_with_scope()
+                << ", graph parameter device tensors index: " << input_addr_index;
+  auto tensor = graph_parameter_store->FetchTensor(args_index, front_node);
+  MS_EXCEPTION_IF_NULL(tensor);
+
+  auto tensor_address = std::dynamic_pointer_cast<DeviceTensor>(tensor->device_address());
+  // Set device tensor to store if tensor address already prepared.
+  if (tensor_address != nullptr && tensor_address->GetPtr() != nullptr) {
+    if (device_tensor != tensor_address) {
+      graph_parameter_store->RefreshInput(input_addr_index, tensor_address, device_context->GetDeviceType());
+    }
+    UpdateRefCount(tensor_address.get(), true);
+    graph_parameter_store->set_device_tensor_prepared(input_addr_index, true);
+    return tensor_address;
+  }
+
+  try {
+    if (tensor_address == nullptr) {
+      tensor_address = device_tensor;
+    }
+
+    // New kernel tensor if has no one.
+    if (tensor_address->kernel_tensor() == nullptr) {
+      DeviceAddressUtils::CreateKernelTensor(tensor_address, tensor);
+    }
+
+    // Update dynamic shape and size.
+    auto parameter = backend_node.first->cast<ParameterPtr>();
+    MS_EXCEPTION_IF_NULL(parameter);
+    if (parameter->has_dynamic_shape() || IsDynamic(tensor_address->host_shape())) {
+      UpdateDynamicShapeAndSize(parameter, tensor);
+    }
+    if (common::AnfAlgo::IsParameterWeight(parameter)) {
+      UpdateRefCount(tensor_address.get(), true);
+    }
+    tensor->set_device_address(tensor_address);
+
+    if (tensor_address->GetPtr() == nullptr) {
+      std::vector<DeviceTensor *> allocate_list = {tensor_address.get()};
+      MemoryManagerActor::GetInstance()->AllocateMemory(&allocate_list, device_context, context, from_aid);
+    }
+
+    if (!tensor_address->SyncHostToDevice(trans::GetRuntimePaddingShape(front_node.first, front_node.second),
+                                          LongToSize(tensor->data().nbytes()), tensor->data_type(),
+                                          tensor->device_info().host_format_, tensor->data_ptr())) {
+      MS_LOG(EXCEPTION) << "Fetch parameter sync host to device failed.";
+    }
+  } catch (const std::exception &e) {
+    MsException::Instance().SetException();
+    std::string error_info =
+      "#umsg#Kernel error:#umsg#fetch parameter failed, actor [" + from_aid.Name() + "], exception: " + e.what();
+    if ((*context).error_info_.empty()) {
+      (*context).error_info_ = error_info;
+    }
+  }
+
+  return tensor_address;
 }
 }  // namespace runtime
 }  // namespace mindspore

@@ -40,6 +40,20 @@ using mindspore::device::DeviceContext;
 // of one step.
 class DataPrepareActor : public DebugAwareActor {
  public:
+  // hlj 原始入参有host_data_source_actor， host_tensor_queue_,
+  // 重载构造函数，入参改为graph_parameter_store，别的入参全部保留
+  DataPrepareActor(const std::string &name, const AID &memory_manager_aid, const AID *debug_aid,
+                   const AID *profiler_aid, const GraphCompilerInfo *graph_compiler_info,
+                   const GraphParameterStorePtr &graph_parameter_store)
+      : DebugAwareActor(name, KernelTransformType::kDataPrepareActor, nullptr, memory_manager_aid, debug_aid,
+                        profiler_aid),
+        graph_compiler_info_(graph_compiler_info),
+        strategy_(GraphExecutionStrategy::kPipeline),
+        real_strategy_(GraphExecutionStrategy::kPipeline),
+        has_continuous_memory_(false),
+        first_step_(true),
+        has_parameter_input_(false) {}
+
   DataPrepareActor(const std::string &name, const AID &memory_manager_aid, const AID *debug_aid,
                    const AID *profiler_aid, const GraphCompilerInfo *graph_compiler_info,
                    const HostQueueDSActorPtr &host_data_source_actor, const HostTensorQueuePtr &host_tensor_queue)
@@ -53,6 +67,7 @@ class DataPrepareActor : public DebugAwareActor {
         has_continuous_memory_(false),
         first_step_(true),
         has_parameter_input_(false) {}
+
   ~DataPrepareActor() override = default;
 
   // The process entry of data prepare.
@@ -78,14 +93,11 @@ class DataPrepareActor : public DebugAwareActor {
  private:
   friend class GraphScheduler;
 
-  void UpdateDynamicShapeAndSize(const AnfNodePtr &input_node, const TensorPtr &input_tensor) const;
   void UpdateDeviceAddressForDataNode(const AnfNodePtr &input_node, const TensorPtr &input_tensor);
 
   // Fetch the input info.
   TensorPtr FetchInputTensor(const std::vector<TensorPtr> &tensors, size_t tensor_index, const VectorRef &args,
                              const KernelWithIndex &front_node) const;
-  TensorPtr FetchInputTensorByArg(const VectorRef &args, size_t arg_index, const KernelWithIndex &front_node) const;
-  size_t FetchInputTensorIndex(const KernelWithIndex &front_node) const;
 
   void PrepareDataForDeviceTensorStore(const std::vector<std::vector<TensorPtr>> &input_tensors, const VectorRef &args,
                                        OpContext<DeviceTensor> *const context);

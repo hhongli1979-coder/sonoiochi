@@ -107,6 +107,12 @@ class BACKEND_EXPORT GraphScheduler {
   // The Global actors contain memory manager actor, recorder actor and debug actor.
   void BuildAndScheduleGlobalActor();
 
+  // hlj 这里直接通过parameterStore单例获取到当前处理的图，然后内部逻辑大部分复用BuildDataSourceActor，一部分更改。
+  // 这里主要就做一件事情，构建parameter_device_tensors_。原先的device_contexts_, data_node_position_map_, 都不要
+  // 保存的是DeviceTensorPtr。这里从node上 getmutabledeviceaddress可以直接拿到device_address_ptr，但是，
+  // 要拷贝一份，拷贝的才放到store里面，不能直接用node上的DeviceAddressPtr,这是个共享指针，同时持有不好释放。这里拷贝操作参考ReleaseData
+  void BuildGraphParameterStore(const GraphCompilerInfo &graph_compiler_info);
+
   // Transform the nodes of graph to actors.
   ActorSetPtr Build(const GraphCompilerInfo &graph_compiler_info);
   // Link actors to DAG through the edge connection of graph and graph execution strategy.
@@ -128,6 +134,9 @@ class BACKEND_EXPORT GraphScheduler {
   DataPrepareActorPtr BuildDataPrepareActor(const GraphCompilerInfo &graph_compiler_info,
                                             const std::vector<DataSourceActorPtr> &data_source_actors,
                                             const HostTensorQueuePtr &host_queue);
+  // hlj 新的BuildDataPrepareActor接口，老接口是往里面放一个data source actor，这里直接放chosen graph parameter
+  // store这个对象。
+  DataPrepareActorPtr BuildDataPrepareActorForGraphParameterStore(const GraphCompilerInfo &graph_compiler_info);
   std::vector<AbstractActorPtr> BuildNoInputKernelActor(const ActorSet *actor_set,
                                                         GraphExecutionStrategy strategy) const;
 
@@ -168,6 +177,12 @@ class BACKEND_EXPORT GraphScheduler {
   void LinkDataArrowForDeviceTensorStore(AbstractActor *const from_actor, AbstractActor *const to_actor,
                                          const KernelWithIndex &from_kernel_with_output_idx,
                                          const KernelWithIndex &to_kernel_with_input_idx, const KernelGraphPtr &graph);
+  // hlj
+  // 新增接口,这里没有数据边连接,只有引用计数的计算,删去from_actor,原始from_actor的数据直接调用单例的GetGraphParameterStore获取.
+  void LinkDataArrowForGraphParameterStore(AbstractActor *const to_actor,
+                                           const KernelWithIndex &from_kernel_with_output_idx,
+                                           const KernelWithIndex &to_kernel_with_input_idx,
+                                           const KernelGraphPtr &graph);
   void LinkDataArrowForHostDSActor(AbstractActor *const from_actor, AbstractActor *const to_actor,
                                    const KernelWithIndex &from_kernel_with_output_idx,
                                    const KernelWithIndex &to_kernel_with_input_idx, const KernelGraphPtr &graph);
