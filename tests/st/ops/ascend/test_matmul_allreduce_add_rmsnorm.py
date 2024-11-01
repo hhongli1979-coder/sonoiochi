@@ -40,12 +40,12 @@ def generate_random_input(seed, b, s, k, n, dtype):
 class Matmul_AllReduce_Add_RmsNormNet(nn.Cell):
     def __init__(self, epsilon):
         super().__init__()
-        self.matmul = p.Matmul()
+        self.matmul = p.MatMul()
         self.allreduce = P.AllReduce()
         self.rmsnorm = P.RmsNorm(epsilon)
 
-    def construct(self, x1, x2, bias, residual, gamma):
-        mmout = self.matmul(x1, x2) + bias
+    def construct(self, x1, x2, residual, gamma):
+        mmout = self.matmul(x1, x2)
         allreduceout = self.allreduce(mmout)
         y = allreduceout + residual
         rmsnormout = self.rmsnorm(y, gamma)

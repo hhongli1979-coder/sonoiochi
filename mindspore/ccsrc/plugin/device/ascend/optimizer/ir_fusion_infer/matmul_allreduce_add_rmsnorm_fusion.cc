@@ -31,7 +31,7 @@
 #include "ops_utils/op_utils.h"
 #include "ir/anf.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
-#include "plugin/device/ascend/optimizer/ir_fusion/matmul_allreduce_add_rmsnorm_fusion.h"
+#include "plugin/device/ascend/optimizer/ir_fusion_infer/matmul_allreduce_add_rmsnorm_fusion.h"
 
 namespace mindspore {
 namespace opt {
