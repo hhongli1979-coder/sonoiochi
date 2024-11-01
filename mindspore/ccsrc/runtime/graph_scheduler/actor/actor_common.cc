@@ -26,10 +26,13 @@
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/distributed/ps/ps_context.h"
 #ifndef BUILD_LITE
+#include "runtime/graph_scheduler/parameter_store.h"
 #include "include/backend/distributed/recovery/recovery_context.h"
 #include "runtime/graph_scheduler/actor/kernel_async_launch_actor.h"
 #include "runtime/graph_scheduler/actor/kernel_async_infer_actor.h"
 #include "runtime/graph_scheduler/actor/kernel_async_resize_actor.h"
+#include "runtime/graph_scheduler/actor/memory_manager_actor.h"
+#include "runtime/device/device_address_utils.h"
 #endif
 
 namespace mindspore {
@@ -46,6 +49,7 @@ bool ActorDispatcher::enable_sub_graph_execute_for_cur_actor_set_ = false;
 bool ActorDispatcher::enable_static_shape_ = false;
 bool ActorDispatcher::enable_trace_dynamic_memory_ = false;
 bool ActorDispatcher::enable_use_trace_memory_ = false;
+bool ActorDispatcher::enable_input_optimize_for_cur_actor_set_ = true;
 
 bool IsRunningFailed(const OpContext<DeviceTensor> *context) {
   if (UCEException::GetInstance().enable_uce()) {
@@ -271,6 +275,19 @@ bool EnableKbkSubGraphExecute() {
   }
 
   if (!ActorDispatcher::enable_sub_graph_execute_for_cur_actor_set()) {
+    return false;
+  }
+
+  return true;
+}
+
+bool EnableInputOptimize() {
+  static bool disable_input_optimize = common::IsEnableRuntimeConfig(common::kRuntimeDisableInputOptimize);
+  if (disable_input_optimize) {
+    return false;
+  }
+
+  if (!ActorDispatcher::enable_input_optimize_for_cur_actor_set()) {
     return false;
   }
 
@@ -696,6 +713,181 @@ std::string GenerateActorIdByKernel(const AnfNodePtr &node) {
   auto id = std::to_string(actor_index++) + "_" + node->fullname_with_scope();
   actor_ids[node.get()] = id;
   return id;
+}
+
+size_t FetchInputTensorIndex(const KernelWithIndex &front_node) {
+  MS_EXCEPTION_IF_NULL(front_node.first);
+  if (common::AnfAlgo::IsDynamicSequence(front_node.first)) {
+    return 0;
+  }
+
+  const auto &abs = front_node.first->abstract();
+  MS_EXCEPTION_IF_NULL(abs);
+  if (abs->isa<abstract::AbstractSequence>()) {
+    return front_node.second;
+  }
+
+  return 0;
+}
+
+TensorPtr FetchInputTensorByArg(const VectorRef &args, size_t arg_index, const KernelWithIndex &front_node) {
+  if (arg_index >= args.size()) {
+    MS_LOG(INFO) << "Arg index out of args range, index is " << arg_index << " and args size is " << args.size();
+    return nullptr;
+  }
+
+  std::vector<tensor::TensorPtr> flatten_tensors;
+  AnfAlgo::FlattenInputArg(args[arg_index], front_node.first, &flatten_tensors);
+  auto input_tensor_index = FetchInputTensorIndex(front_node);
+  if (input_tensor_index >= flatten_tensors.size()) {
+    MS_LOG(INFO) << "Input tensor index out of args range, index is " << input_tensor_index << " and tensors size is "
+                 << flatten_tensors.size();
+    return nullptr;
+  }
+
+  auto tensor = flatten_tensors[input_tensor_index];
+  // The tensor needs to be converted to contiguous before being given to the actors.
+  // After the view feature is supported in the graph mode, the following code will be deleted.
+  DeviceAddressUtils::ConvertContiguousTensorSync(tensor);
+  runtime::DeviceAddressUtils::CreateKernelTensor(tensor);
+
+  return tensor;
+}
+
+bool IsEmptySequenceTensor(const TensorPtr &tensor) {
+  MS_EXCEPTION_IF_NULL(tensor);
+  if (tensor->base_shape_ptr() == nullptr || (!tensor->base_shape_ptr()->isa<abstract::SequenceShape>())) {
+    return false;
+  }
+  const auto &sequence_shape = tensor->base_shape_ptr()->cast<abstract::SequenceShapePtr>();
+  MS_EXCEPTION_IF_NULL(sequence_shape);
+  return sequence_shape->size() == 0;
+}
+
+void UpdateDynamicShapeAndSize(const TensorPtr &input_tensor, const DeviceTensorPtr device_tensor) {
+  MS_EXCEPTION_IF_NULL(device_tensor);
+  if (input_tensor == nullptr || IsEmptySequenceTensor(input_tensor)) {
+    return;
+  }
+
+  if (!IsDynamic(device_tensor->host_shape())) {
+    return;
+  }
+
+  // Update shape.
+  const auto &output_kernel_tensor = device_tensor->kernel_tensor();
+  MS_EXCEPTION_IF_NULL(output_kernel_tensor);
+  if (input_tensor->base_shape_ptr() == nullptr || (!input_tensor->base_shape_ptr()->isa<abstract::SequenceShape>())) {
+    output_kernel_tensor->SetShape(input_tensor->ToAbstract()->GetShape());
+    return;
+  }
+  output_kernel_tensor->SetShape(input_tensor->base_shape_ptr());
+
+  // Update size.
+  auto device_format = device_tensor->format();
+  static const std::set<std::string> kNormalFormat = {
+    kOpFormat_DEFAULT, kOpFormat_ND, kOpFormat_NCHW, kOpFormat_NHWC, kOpFormat_HWCN,
+  };
+  if (kNormalFormat.find(device_format) != kNormalFormat.end()) {
+    auto tensor_data_size = input_tensor->data().nbytes();
+    MS_LOG(DEBUG) << "Set device address:" << device_tensor << " size from:" << device_tensor->GetSize()
+                  << " to:" << tensor_data_size;
+    device_tensor->SetSize(tensor_data_size);
+  } else {
+    MS_LOG(DEBUG) << "Update data node device address size";
+    // Size of 5D format device_address is larger than tensor_data_size.
+  }
+}
+
+void SyncHostToDeviceForParameter(size_t index, const TensorPtr tensor, OpContext<DeviceTensor> *const context,
+                                  const DeviceContext *device_context, const AID &from_aid) {
+  auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
+  auto device_tensors = graph_parameter_store->FetchInput(index);
+  for (const auto device_tensor : device_tensors) {
+    // Update dynamic shape and size.
+    MS_EXCEPTION_IF_NULL(device_tensor);
+    UpdateDynamicShapeAndSize(tensor, device_tensor);
+    graph_parameter_store->ResetAddrRefCount(index, device_tensor->GetDeviceType());
+
+    if (device_tensor->GetPtr() == nullptr) {
+      std::vector<DeviceTensor *> allocate_list = {device_tensor.get()};
+      MemoryManagerActor::GetInstance()->AllocateMemory(&allocate_list, device_context, context, from_aid);
+    }
+
+    if (!device_tensor->AsyncHostToDevice(LongToSize(tensor->data().nbytes()), tensor->data_type(),
+                                          tensor->data_ptr()->data())) {
+      MS_LOG(EXCEPTION) << "Fetch parameter async host to device failed.";
+    }
+  }
+}
+
+void PrepareParameter(const std::pair<KernelWithIndex, size_t> &parameter_index, const DeviceTensorPtr &device_tensor,
+                      OpContext<DeviceTensor> *const context, const DeviceContext *device_context,
+                      const AID &from_aid) {
+  auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
+  auto index = parameter_index.second;
+  if (graph_parameter_store->get_device_tensor_prepared(index)) {
+    return;
+  }
+  auto front_node = parameter_index.first;
+  MS_EXCEPTION_IF_NULL(front_node.first);
+  MS_LOG(DEBUG) << "Prepare parameter input, actor: " << from_aid.Name() << ", args index: " << index
+                << ", front node: " << front_node.first->fullname_with_scope();
+  auto tensor = graph_parameter_store->FetchTensor(index, front_node);
+  MS_EXCEPTION_IF_NULL(tensor);
+  auto tensor_address = std::dynamic_pointer_cast<DeviceTensor>(tensor->device_address());
+
+  try {
+    // Prepare data if got tensor address.
+    if (tensor_address != nullptr) {
+      UpdateRefCount(tensor_address.get(), true);
+      graph_parameter_store->set_device_tensor_prepared(index, true);
+      if (tensor_address->GetPtr() != nullptr && tensor_address == device_tensor) {
+        return;
+      }
+      graph_parameter_store->RefreshInput(index, tensor_address, tensor_address->GetDeviceType(), SIZE_MAX);
+      if (tensor_address->GetPtr() == nullptr) {
+        SyncHostToDeviceForParameter(index, tensor, context, device_context, from_aid);
+      }
+      return;
+    }
+
+    if (device_tensor == nullptr) {
+      MS_LOG(EXCEPTION) << "Device tensor in graph parameter store can not be null.";
+    }
+
+    // New kernel tensor if has no one.
+    if (device_tensor->kernel_tensor() == nullptr) {
+      DeviceAddressUtils::CreateKernelTensor(device_tensor, tensor);
+    }
+    SyncHostToDeviceForParameter(index, tensor, context, device_context, from_aid);
+    tensor->set_device_address(device_tensor);
+    graph_parameter_store->set_device_tensor_prepared(index, true);
+  } catch (const std::exception &e) {
+    MsException::Instance().SetException();
+    std::string error_info =
+      "#umsg#Kernel error:#umsg#fetch parameter failed, actor [" + from_aid.Name() + "], exception: " + e.what();
+    if ((*context).error_info_.empty()) {
+      (*context).error_info_ = error_info;
+    }
+  }
+}
+
+DeviceTensorPtr FetchParameter(const std::pair<KernelWithIndex, size_t> &parameter_index,
+                               OpContext<DeviceTensor> *const context, const DeviceContext *device_context,
+                               const AID &from_aid) {
+  auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
+  // Return device tensor from graph parameter store if data prepared.
+  auto index = parameter_index.second;
+  auto device_tensor = graph_parameter_store->FetchInput(index, device_context->GetDeviceType());
+  if (graph_parameter_store->get_device_tensor_prepared(index)) {
+    return device_tensor;
+  }
+
+  static std::mutex mtx;
+  std::lock_guard<std::mutex> lock(mtx);
+  PrepareParameter(parameter_index, device_tensor, context, device_context, from_aid);
+  return device_tensor;
 }
 }  // namespace runtime
 }  // namespace mindspore
