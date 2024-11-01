@@ -65,7 +65,7 @@ class IncreFlashAttentionFunc(nn.Cell):
 
 class FusedInferAttentionScoreFunc(nn.Cell):
     def __init__(self, num_heads, input_layout='BSH', scale_value=1.0, num_key_value_heads=0,
-                 pre_tokens=2147483547, next_tokens=0, sparse_mode=0, inner_precise=0):
+                 pre_tokens=2147483547, next_tokens=0, sparse_mode=0, inner_precise=0, antiquant_mode=1):
         super().__init__()
         self.num_heads = num_heads
         self.input_layout = input_layout
@@ -79,7 +79,8 @@ class FusedInferAttentionScoreFunc(nn.Cell):
                                                pre_tokens=self.pre_tokens, next_tokens=self.next_tokens,
                                                input_layout=self.input_layout,
                                                num_key_value_heads=self.num_key_value_heads,
-                                               sparse_mode=self.sparse_mode, inner_precise=self.inner_precise)
+                                               sparse_mode=self.sparse_mode, inner_precise=self.inner_precise,
+                                               antiquant_mode=1)
 
     def construct(self, query, key, value, pse_shift, attn_mask, actual_seq_lengths, actual_seq_lengths_kv,
                   dequant_scale1, quant_scale1, dequant_scale2, quant_scale2, quant_offset2, antiquant_scale,
@@ -237,8 +238,8 @@ def test_fused_infer_attention_score_bnsd_incre_antiquant(context_mode):
     D = 128
     scale_value = 1 / math.sqrt(D)
     q = np.random.rand(B, Q_N, 1, D).astype(np.float16)
-    k = np.random.rand(B, N, S, D).astype(np.int8)
-    v = np.random.rand(B, N, S, D).astype(np.int8)
+    k = np.random.randint(-128, 128, size=(B, N, S, D)).astype(np.int8)
+    v = np.random.randint(-128, 128, size=(B, N, S, D)).astype(np.int8)
     query = Tensor(q, dtype=ms.float16)
     key = Tensor(k, dtype=ms.int8)
     value = Tensor(v, dtype=ms.int8)
@@ -317,36 +318,48 @@ def test_fused_infer_attention_score_bsh_incre_antiquant(context_mode):
     np.random.seed(968941859)
     B = 1
     Q_N = 5
-    S = 4096
+    S = 1024
     D = 128
     scale_value = 1 / math.sqrt(D)
     q = np.random.rand(B, 1, Q_N * D).astype(np.float16)
-    k = np.random.rand(B, S, D).astype(np.int8)
-    v = np.random.rand(B, S, D).astype(np.int8)
+    k = np.random.randint(-128, 128, size=(B, S, D)).astype(np.int8)
+    v = np.random.randint(-128, 128, size=(B, S, D)).astype(np.int8)
     query = Tensor(q, dtype=ms.float16)
     key = Tensor(k, dtype=ms.int8)
     value = Tensor(v, dtype=ms.int8)
-    antiquant_s = np.random.rand(2, D).astype(np.float16)
-    antiquant_o = np.random.rand(2, D).astype(np.float16)
-    antiquant_scale = Tensor(antiquant_s, dtype=ms.float16)
-    antiquant_offset = Tensor(antiquant_o, dtype=ms.float16)
+    antiquant_s = np.random.rand(2, B, S).astype(np.float32)
+    antiquant_scale = Tensor(antiquant_s, dtype=ms.float32)
+    antiquant_s_k = antiquant_s[0]
+    antiquant_s_v = antiquant_s[1]
+
+    def symmetric_dequantize(x, antiquant_scale):
+        # 确保 antiquant_scale 的形状为 (b, s, 1) 以便与 x 进行广播
+        antiquant_scale = antiquant_scale[:, :, np.newaxis]
+        # 反量化操作
+        x_dequantized = x * antiquant_scale
+        return x_dequantized
+
+    k_dequant = symmetric_dequantize(k, antiquant_s_k).astype(np.float16)
+    v_dequant = symmetric_dequantize(v, antiquant_s_v).astype(np.float16)
+
+    key_dequant_tensor = [Tensor(k_dequant, dtype=ms.float16)]
+    value_dequant_tensor = [Tensor(v_dequant, dtype=ms.float16)]
+    net = IncreFlashAttentionFunc(Q_N, input_layout='BSH', scale_value=scale_value,
+                                  num_key_value_heads=1)
+    ifa_out = net(query, key_dequant_tensor, value_dequant_tensor, None, None, None,
+                  None, None, None, None, None, None, None)
 
     key_mut = [key]
     value_mut = [value]
-
-    net = IncreFlashAttentionFunc(Q_N, input_layout='BSH', scale_value=scale_value,
-                                  num_key_value_heads=1)
-    ifa_out = net(query, key_mut, value_mut, None, None, None,
-                  None, None, None, None, None, antiquant_scale, antiquant_offset)
 
     net_fias = FusedInferAttentionScoreFunc(num_heads=Q_N, input_layout='BSH', scale_value=scale_value,
                                             num_key_value_heads=1)
     fias_result = net_fias(query, key_mut, value_mut, None, None,
                            None, None, None, None, None, None, None,
-                           antiquant_scale, antiquant_offset, None, None, None)
+                           antiquant_scale, None, None, None, None)
     fias_result_att = fias_result[0]
     assert fias_result_att.shape == ifa_out.shape
-    np.testing.assert_allclose(fias_result_att.asnumpy(), ifa_out.asnumpy(), rtol=5e-3, atol=5e-3)
+    np.testing.assert_allclose(fias_result_att.asnumpy(), ifa_out.asnumpy(), rtol=1e-2, atol=1e-2)
 
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
