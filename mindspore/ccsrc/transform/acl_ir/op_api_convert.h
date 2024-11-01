@@ -34,6 +34,7 @@
 #include "transform/acl_ir/acl_helper.h"
 #include "transform/acl_ir/op_api_lib.h"
 #include "transform/acl_ir/aclnn_utils.h"
+#include "mindapi/ir/tensor.h"
 
 namespace mindspore::transform {
 // Api data struct.
@@ -422,6 +423,11 @@ inline aclTensorList *ConvertType(const std::vector<tensor::BaseTensorPtr> &tens
 inline aclTensor *ConvertType(const tensor::TensorPtr &tensor) {
   MS_EXCEPTION_IF_NULL(tensor);
   return ConvertType(tensor->cast<tensor::BaseTensorPtr>());
+}
+
+inline aclTensor *ConvertType(const api::TensorPtr &tensor) {
+  MS_EXCEPTION_IF_NULL(tensor);
+  return ConvertType(std::dynamic_pointer_cast<tensor::Tensor>(tensor->impl()));
 }
 
 inline aclTensor *ConvertType(const std::optional<tensor::TensorPtr> &value) {
