@@ -21,6 +21,7 @@
 #include <mutex>
 #include <functional>
 #include "include/backend/visible.h"
+#include "runtime/hardware/device_context.h"
 
 namespace mindspore {
 class BACKEND_EXPORT DvmKernel {
@@ -28,6 +29,17 @@ class BACKEND_EXPORT DvmKernel {
   DvmKernel() = default;
   virtual ~DvmKernel() = default;
   virtual void Flush() {}
+
+  void Reset(const device::DeviceContext *context, size_t stream_id) {
+    device_context_ = context;
+    stream_id_ = stream_id;
+  }
+  const device::DeviceContext *device_context() const { return device_context_; }
+  size_t stream_id() const { return stream_id_; }
+
+ protected:
+  const device::DeviceContext *device_context_;
+  size_t stream_id_;
 };
 
 class BACKEND_EXPORT DvmKernelManager {
@@ -39,10 +51,15 @@ class BACKEND_EXPORT DvmKernelManager {
   static DvmKernelManager &Instance();
   void Register(const BuildFunc &builder) { build_func_ = builder; }
 
-  DvmKernel *Get() {
-    if (current_ == nullptr) {
-      current_ = NewKernel();
+  DvmKernel *Get(const device::DeviceContext *context, size_t stream) {
+    if (current_) {
+      if (current_->stream_id() == stream) {
+        return current_;
+      }
+      current_->Flush();
     }
+    current_ = NewKernel();
+    current_->Reset(context, stream);
     return current_;
   }
 

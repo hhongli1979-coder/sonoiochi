@@ -42,6 +42,13 @@ class DvmKernelAscend : public DvmKernel {
   dvm::NDObject *Input(const BaseTensorPtr &x);
   void Output(const BaseTensorPtr &tensor, dvm::NDObject *obj);
 
+  BaseTensorPtr Output(dvm::NDObject *obj, TypeId dtype, const ShapeVector &shape) {
+    auto tensor = std::make_shared<tensor::BaseTensor>(dtype, shape);
+    runtime::DeviceAddressUtils::CreateOutputTensorAddress(device_context_, stream_id_, tensor, LongToSize(tensor->data().nbytes()));
+    Output(tensor, obj);
+    return tensor;
+  }
+
   ShapeVector GetShape(dvm::NDObject *obj) {
     auto shape_ref = kernel_.GetShape(obj);
     return ShapeVector(shape_ref->data, shape_ref->data + shape_ref->size);
@@ -64,17 +71,6 @@ class DvmKernelAscend : public DvmKernel {
     }
   }
 
-  bool SetContextAndStream(const DeviceContext *device_context, size_t stream_id) {
-    if (device_context_ == nullptr) {
-      // first invocation
-      device_context_ = device_context;
-      stream_id_ = stream_id;
-      return true;
-    }
-    // other invocations need check if device_context changed or stream_id changed
-    return stream_id_ == stream_id && device_context_ == device_context;
-  }
-
   void *AllocWorkspace(uint64_t size) {
     auto &store = outputs_.emplace_back();
     store.op = nullptr;
@@ -84,8 +80,6 @@ class DvmKernelAscend : public DvmKernel {
   }
 
   dvm::Kernel kernel_;
-  const DeviceContext *device_context_{nullptr};
-  size_t stream_id_{0};
 
  private:
   void Clear() {
@@ -96,7 +90,6 @@ class DvmKernelAscend : public DvmKernel {
     input_used_ = 0;
     outputs_.clear();
     reloc_entry_.clear();
-    device_context_ = nullptr;
     kernel_.EagerClear();
     DvmKernelManager::Instance().FreeKernel(this);
   }
