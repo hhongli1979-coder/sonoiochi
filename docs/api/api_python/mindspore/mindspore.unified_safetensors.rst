@@ -1,7 +1,7 @@
 mindspore.unified_safetensors
 ==============================
 
-.. py:function:: mindspore.unified_safetensors(src_dir, src_strategy_file, dst_dir, file_name_regex=None, max_process_num=64)
+.. py:function:: mindspore.unified_safetensors(src_dir, src_strategy_file, dst_dir, max_process_num=64)
 
     将多个safetensors文件合并为一系列统一的safetensors文件。
 
@@ -9,7 +9,6 @@ mindspore.unified_safetensors
         - **src_dir** (str) - 源权重保存目录。
         - **src_strategy_file** (str) - 源权重切分策略文件。
         - **dst_dir** (str) - 目标保存目录。
-        - **file_name_regex** (str) - 用于匹配需要合并的文件的正则表达式。默认值：``None``。
         - **max_process_num** (int) - 最大进程数。默认值：64。
 
     异常：
