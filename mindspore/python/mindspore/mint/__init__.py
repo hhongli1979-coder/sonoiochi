@@ -41,7 +41,8 @@ from mindspore.ops.function.math_func import roll
 # 2
 from mindspore.ops.function.math_func import sin
 # 3
-
+from mindspore.mint.functional_overload import clamp
+from mindspore.mint.functional_overload import clip
 # 4
 from mindspore.ops.auto_generate import sinc
 from mindspore.ops.auto_generate import sinh
@@ -364,8 +365,6 @@ from mindspore.ops.auto_generate import logaddexp_ext as logaddexp
 # 610
 from mindspore.ops.function.math_func import nan_to_num
 
-from functional_overload import clamp
-from functional_overload import clip
 
 def add(input, other, *, alpha=1):
     r"""
