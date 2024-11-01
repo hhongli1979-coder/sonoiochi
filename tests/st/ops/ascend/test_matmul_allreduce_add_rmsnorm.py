@@ -18,7 +18,6 @@ import pytest
 import mindspore.common.dtype as mstype
 from mindspore import Tensor
 from mindspore.ops import operations as P
-from mindspore.ops.auto_generate import MatMulExt
 from mindspore.ops.auto_generate import MatmulAllReduceAddRmsNorm
 from mindspore import nn, Tensor, context, JitConfig
 import mindspore.communication.management as D
@@ -41,7 +40,7 @@ def generate_random_input(seed, b, s, k, n, dtype):
 class Matmul_AllReduce_Add_RmsNormNet(nn.Cell):
     def __init__(self, epsilon):
         super().__init__()
-        self.matmul = MatMulExt()
+        self.matmul = p.Matmul()
         self.allreduce = P.AllReduce()
         self.rmsnorm = P.RmsNorm(epsilon)
 
@@ -55,7 +54,7 @@ class Matmul_AllReduce_Add_RmsNormNet(nn.Cell):
 class MatmulAllReduceAddRmsNormNet(nn.Cell):
     def __init__(self):
         super().__init__()
-        self.matmul_allreduce_addrmsnorm = MatmulAllReduceAddRmsNorm()
+        self.matmul_allreduce_add_rmsnorm = MatmulAllReduceAddRmsNorm()
 
     def construct(self, x1, x2, bias, residual, gamma, group, epsilon=1e-6,
                   reduceOp='sum', commTurn=0, streamMode=1):
@@ -66,7 +65,7 @@ class MatmulAllReduceAddRmsNormNet(nn.Cell):
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('tensor_type', [mstype.float16, mstype.bfloat16])
 @pytest.mark.parametrize('mode', [context.PYNATIVE_MODE, context.GRAPH_MODE])
-def test_matmul_allreduce_addrmsnorm_forward(mode, tensor_type):
+def test_matmul_allreduce_add_rmsnorm_forward(mode, tensor_type):
     context.set_context(device_target="Ascend", mode=mode)
     D.init()
 
