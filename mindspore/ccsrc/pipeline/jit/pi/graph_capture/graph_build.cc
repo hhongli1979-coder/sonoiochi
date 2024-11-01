@@ -2692,7 +2692,7 @@ StopTraceReason MindGraphBuilder::BuildSubGraph(CallNode *call_node, int depth, 
   auto sub_ret = sg->GetGraph()->GetRetVal();
   if (sub_ret == nullptr) {
     MS_LOG(INFO) << "Subgraph ret value is NULL!";
-    sg->RollbackSideEffectRecords();
+//    sg->RollbackSideEffectRecords();
   } else if (!CheckBuildSubGraph(sub_ret->GetVobj()->GetPyObject()) && sg->side_effect_outputs_.empty()) {
     // If there are side effect outputs, we need to build sub-graph and add these nodes as graph outputs.
     MS_LOG(INFO) << "Subgraph ret value is const type, will not build subgraph";
@@ -2708,7 +2708,7 @@ StopTraceReason MindGraphBuilder::BuildSubGraph(CallNode *call_node, int depth, 
 
     const FuncGraphPtr &sub_graph = BuildSubFuncGraph(sg, args, call_node);
     if (sub_graph == nullptr) {
-      sg->RollbackSideEffectRecords();
+//      sg->RollbackSideEffectRecords();
       return StopTraceReason::kTrace_Fail;
     }
     auto callable_obj = GetPyObject(call_node->input(0));

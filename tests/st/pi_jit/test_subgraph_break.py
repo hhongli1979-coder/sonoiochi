@@ -51,7 +51,7 @@ def assert_equals(x, y):
         for i, j in zip(x, y):
             assert_equals(i, j)
     elif isinstance(x, list):
-        assert isinstance(y, tuple)
+        assert isinstance(y, list)
         assert len(x) == len(y)
         for i, j in zip(x, y):
             assert_equals(i, j)

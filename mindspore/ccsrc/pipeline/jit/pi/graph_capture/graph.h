@@ -203,7 +203,10 @@ class Graph {
   void SetSideEffect(const std::shared_ptr<SideEffect> &handler);
 
   // collect alive node, output bitmap
-  std::vector<ValueNode *> CollectAliveNode(int bci, std::vector<int> * = nullptr, BitMap * = nullptr) const;
+  std::vector<ValueNode *> CollectAliveNode(int bci, std::vector<int> * = nullptr, BitMap * = nullptr,
+                                            bool collect_side_effect = true) const;
+  std::vector<ValueNode *> CollectSideEffectAliveNodes(int bci) const;
+  std::vector<ValueNode *> CollectSideEffectRecords(int bci) const;
 
   // collect alive node, clear the bit if alive local is unbound
   static std::vector<ValueNode *> CollectAliveNode(const FrameStates &, BitMap *, std::vector<int> * = nullptr);

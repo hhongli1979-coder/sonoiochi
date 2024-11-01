@@ -140,6 +140,8 @@ class SideEffect {
   // return the side-effect handler required nodes
   const std::set<ValueNode *> &GetRequiredNodes() const;
 
+  std::vector<ValueNode *> GetKeepAlive(ValueNode *node) const;
+
  private:
   struct Entry {
     ValueNode *node_;
