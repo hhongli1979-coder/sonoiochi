@@ -49,6 +49,8 @@
 #include "runtime/graph_scheduler/actor/control_flow/condition_switch_actor.h"
 #include "runtime/graph_scheduler/actor/control_flow/condition_gather_actor.h"
 #include "runtime/graph_scheduler/actor/memory/memory_swap_actor.h"
+#include "runtime/graph_scheduler/graph_parameter_store.h"
+#include "runtime/graph_scheduler/parameter_store.h"
 
 #ifdef ENABLE_RPC_ACTOR
 #include "runtime/graph_scheduler/actor/rpc/send_actor.h"
@@ -108,6 +110,7 @@ struct ActorSet {
 
   DataPrepareActorPtr data_prepare_actor_{nullptr};
   std::vector<DataSourceActorPtr> data_source_actors_;
+
   std::vector<KernelActorPtr> kernel_actors_;
   std::vector<KernelInferActorPtr> kernel_infer_actors_;
   std::vector<KernelResizeActorPtr> kernel_resize_actors_;
@@ -145,6 +148,8 @@ struct ActorSet {
 
   // Whether this graph could be executed as kbk graph mode which disable kernel actor message mechanism.
   bool enable_kbk_sub_graph_execute_{true};
+  // Whether this graph could optimize input data prepare.
+  bool enable_input_optimize_{true};
 };
 using ActorSetPtr = std::shared_ptr<ActorSet>;
 

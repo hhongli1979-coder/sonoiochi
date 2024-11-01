@@ -529,6 +529,8 @@ void GraphScheduler::Initialize() {
                                       &GraphScheduler::LinkDataArrowForBaseActor);
   (void)kKernelTypeToLinkFunc.emplace(KernelTransformType::kDeviceTensorStore,
                                       &GraphScheduler::LinkDataArrowForDeviceTensorStore);
+  (void)kKernelTypeToLinkFunc.emplace(KernelTransformType::kGraphParameterStore,
+                                      &GraphScheduler::LinkDataArrowForDeviceTensorStore);
   (void)kKernelTypeToLinkFunc.emplace(KernelTransformType::kInternalParameter,
                                       &GraphScheduler::LinkDataArrowForInternalParameter);
   (void)kKernelTypeToLinkFunc.emplace(KernelTransformType::kSendActor, &GraphScheduler::LinkDataArrowForBaseActor);
@@ -2111,6 +2113,12 @@ void GraphScheduler::LinkDataArrowForDeviceTensorStore(AbstractActor *const, Abs
   auto device_tensor_store_key = AnfAlgo::FetchFrontNodeByBackendNode(from_kernel, *graph);
   (void)to_actor->device_tensor_store_keys_.emplace_back(to_kernel_with_input_idx.second, device_tensor_store_key);
 }
+
+// calculate ref count and save info into parameter_indexs for parameter actors
+void GraphScheduler::LinkDataArrowForGraphParameterStore(AbstractActor *const, AbstractActor *const to_actor,
+                                                         const KernelWithIndex &from_kernel_with_output_idx,
+                                                         const KernelWithIndex &to_kernel_with_input_idx,
+                                                         const KernelGraphPtr &graph) {}
 
 void GraphScheduler::LinkDataArrowForInternalParameter(AbstractActor *const, AbstractActor *to_actor,
                                                        const KernelWithIndex &from_kernel_with_output_idx,

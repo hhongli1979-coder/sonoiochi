@@ -43,10 +43,12 @@ namespace runtime {
 using mindspore::session::KernelWithIndex;
 using tensor::TensorPtr;
 using DeviceTensor = mindspore::device::DeviceAddress;
+using DeviceTensorPtr = std::shared_ptr<DeviceTensor>;
 using mindspore::device::DeviceContext;
 using mindspore::device::KernelInfo;
 using CompileFunc = std::function<KernelGraphPtr(
   const GraphSegmentPtr &, const std::pair<AnfNodePtrList, AnfNodePtrList> &, const DeviceContext *, device::RunMode)>;
+using ParameterInfo = std::pair<std::pair<KernelWithIndex, KernelWithIndex>, std::pair<size_t, size_t>>;
 
 // The execution result of actor.
 constexpr int kSuccess = 0;
@@ -77,6 +79,7 @@ const char kFusionActorNameSuffix[] = "_FusionActor";
 const char kMemoryAllocActorNameSuffix[] = "_MemoryAllocActor";
 const char kMemoryFreeActorNameSuffix[] = "_MemoryFreeActor";
 const char kCopyActorNameSignFromStore[] = "_device_tensor_store:";
+const char kReplaceDataSourceActorStore[] = "_graph_parameter_store:";
 const char kMemSwapInActorNameSuffix[] = "_MemorySwapInActor";
 const char kMemSwapOutActorNameSuffix[] = "_MemorySwapOutActor";
 const char kMemSwapActorNamePrefix[] = "MemorySwapActor_";
@@ -100,6 +103,8 @@ enum class KernelTransformType {
   kLoopCountActor,
   kOutputActor,
   kDeviceTensorStore,
+  // New logic when hostDataSourceActor
+  kGraphParameterStore,
   // Internal parameter is the output of previous kernel graph which is related to the input of next kernel graph.
   kInternalParameter,
   // Control flow actor type.
@@ -270,7 +275,7 @@ class ActorDispatcher {
   }
 
   template <typename T, typename... Args0, typename... Args1>
-  static void Send(const AID &aid, void (T::*method)(Args0...), Args1 &&... args) {
+  static void Send(const AID &aid, void (T::*method)(Args0...), Args1 &&...args) {
     if (is_multi_thread_execution_) {
       auto tuple = std::make_tuple(std::forward<Args1>(args)...);
       Async(aid, method, std::move(tuple));
@@ -296,7 +301,7 @@ class ActorDispatcher {
   }
 
   template <typename T, typename... Args0, typename... Args1>
-  static void SendSync(const AID &aid, void (T::*method)(Args0...), Args1 &&... args) {
+  static void SendSync(const AID &aid, void (T::*method)(Args0...), Args1 &&...args) {
     auto actor_manager = ActorMgr::GetActorMgrRef();
     auto base_actor = actor_manager->GetActor(aid);
     T *actor = static_cast<T *>(base_actor.get());
@@ -305,7 +310,7 @@ class ActorDispatcher {
   }
 
   template <typename T, typename... Args0, typename... Args1>
-  static void SendSync(OpActor<DeviceTensor> *to_actor, void (T::*method)(Args0...), Args1 &&... args) {
+  static void SendSync(OpActor<DeviceTensor> *to_actor, void (T::*method)(Args0...), Args1 &&...args) {
     T *actor = static_cast<T *>(to_actor);
     MS_EXCEPTION_IF_NULL(actor);
     (actor->*method)(std::forward<Args1>(args)...);
@@ -364,6 +369,11 @@ class ActorDispatcher {
   }
   static bool enable_use_trace_memory() { return enable_use_trace_memory_; }
 
+  static void set_enable_input_optimize_for_cur_actor_set(bool enable_input_optimize) {
+    enable_input_optimize_for_cur_actor_set_ = enable_input_optimize;
+  }
+  static bool enable_input_optimize_for_cur_actor_set() { return enable_input_optimize_for_cur_actor_set_; }
+
   // The first five executions are for warm-up, the next five executions are statistics of multi thread execution
   // time, and the next next five executions are statistics of single thread execution time. The first 30 step which
   // do search if there are cpu kernels.
@@ -402,6 +412,7 @@ class ActorDispatcher {
   static bool enable_sub_graph_execute_for_cur_actor_set_;
   static bool enable_trace_dynamic_memory_;
   static bool enable_use_trace_memory_;
+  static bool enable_input_optimize_for_cur_actor_set_;
 };
 
 bool IsRunningFailed(const OpContext<DeviceTensor> *context);
@@ -451,6 +462,10 @@ void ResetPipelineAndTraceMemoryStatus();
 // super kernel actor directly.
 bool EnableKbkSubGraphExecute();
 
+// Input optimization is to distribute the data prepare process to operators.
+// Graph sink and any type are not supported.
+bool EnableInputOptimize();
+
 // Whether enable async launch kernel or infer->resize->launch pipeline.
 // Set ture will enable async launch, and also enable infer->resize->launch pipeline if actor set contains dynamic
 // shape kernel.
@@ -489,6 +504,11 @@ bool is_embedding_cache_server();
 
 std::string GetActorIdByKernel(const AnfNodePtr &node);
 std::string GenerateActorIdByKernel(const AnfNodePtr &node);
+
+TensorPtr FetchInputTensorByArg(const VectorRef &args, size_t arg_index, const KernelWithIndex &front_node);
+void UpdateDynamicShapeAndSize(const AnfNodePtr &input_node, const TensorPtr &input_tensor);
+DeviceTensorPtr FetchParameter(const ParameterInfo &parameter_index, OpContext<DeviceTensor> *const context,
+                               const DeviceContext *device_context, const AID &from_aid);
 }  // namespace runtime
 }  // namespace mindspore
 
