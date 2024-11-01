@@ -180,6 +180,22 @@ using MemBlockPtr = std::shared_ptr<MemBlock>;
 int8_t GetCubeMathType();
 std::pair<int64_t, int64_t> UpdateGeneratorState(const tensor::BaseTensorPtr &seed, const tensor::BaseTensorPtr &offset,
                                                  int64_t step = 10);
+
+// This interface is only used to get value from tensor
+template <typename T>
+std::vector<T> GetArrayTensorValue(const tensor::BaseTensorPtr &tensor);
+
+// This interface is only used to get value from a scalar tensor
+template <typename T>
+T GetScalarTensorValue(const tensor::BaseTensorPtr &tensor);
+
+// Make a scalar with a scalar tensor
+ScalarPtr MakeScalar(const tensor::BaseTensorPtr &tensor);
+
+// Make a scalar from a number with target type
+template <typename T>
+ScalarPtr MakeScalar(T num, TypeId type_id);
+
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore
