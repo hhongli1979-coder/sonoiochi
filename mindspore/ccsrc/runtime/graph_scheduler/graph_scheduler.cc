@@ -307,6 +307,41 @@ void DoDisasterRecovery(const std::string &actor_set_name) {
 }
 #endif
 
+// Check whether this graph could optimize input data prepare.
+bool CheckInputOptimizeCondition(const std::vector<KerelGraphPtr> &graphs) {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if (!ms_context->IsKByKExecutorMode()) {
+    return false;
+  }
+
+  for (const auto &graph : graphs) {
+    MS_EXCEPTION_IF_NULL(graph);
+    // Do not support any type currently.
+    if (graph->is_any_type_input()) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+void UpdateInputOptimizeForCurActorSet(const ActorSet *actor_set) {
+  MS_EXCEPTION_IF_NULL(actor_set);
+  ActorDispatcher::set_enable_input_optimize_for_cur_actor_set(actor_set->enable_input_optimize_);
+}
+
+// Try to enable input optimize.
+void TryEnableInputOptimize(const GraphCompilerInfo &graph_compiler_info, ActorSet *const actor_set) {
+  MS_EXCEPTION_IF_NULL(actor_set);
+
+  actor_set->enable_input_optimize_ = CheckInputOptimizeCondition(graph_compiler_info.graphs_);
+  UpdateInputOptimizeForCurActorSet(actor_set);
+  if (EnableInputOptimize()) {
+    MS_LOG(INFO) << "Enable input optimize for actor set: " << actor_set->name_;
+  }
+}
+
 // Check whether this graph could be executed as kbk graph mode which disable kernel actor message mechanism.
 bool CheckKbkSubGraphExecConditon(const std::vector<KernelGraphPtr> &graphs) {
   auto ms_context = MsContext::GetInstance();
@@ -921,6 +956,14 @@ void ProcessUceError(ActorSet *const actor_set) {
   }
 }
 
+void RefreshGraphParameterStore(ActorSet *const actor_set,const VectorRef &args) {
+  ParameterStore::GetInstance().SetChosenGraphName(actor_set->name_);
+  auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
+  MS_EXCEPTION_IF_NULL(graph_parameter_store);
+  graph_parameter_store->set_input_args(&args);
+  UpdateInputOptimizeForCurActorSet(actor_set);
+}
+
 void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<std::vector<TensorPtr>> &input_tensors,
                          const VectorRef &args, GraphExecutionStrategy strategy) {
   MS_EXCEPTION_IF_NULL(actor_set);
@@ -960,6 +1003,8 @@ void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<std::vecto
   MS_EXCEPTION_IF_NULL(op_context_setter);
 #endif
 
+  // Store step parameter input.
+  RefreshGraphParamerterStore(actor_set, args);
   // Trigger data prepare actor running.
   MS_EXCEPTION_IF_NULL(ActorMgr::GetActorMgrRef());
   auto thread_pool = ActorMgr::GetActorMgrRef()->GetActorThreadPool();
