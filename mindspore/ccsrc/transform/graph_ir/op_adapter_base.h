@@ -44,8 +44,6 @@ class CustomOperator : public Operator {
 
   void CustomInputRegister(const string &name) { Operator::InputRegister(name); }
 
-  void CustomOptionalInputRegister(const string &name) { Operator::OptionalInputRegister(name); }
-
   void CustomOutputRegister(const string &name) { Operator::OutputRegister(name); }
 
   void CustomRequiredAttrRegister(const string &name) { Operator::RequiredAttrRegister(name); }
@@ -242,7 +240,7 @@ class AscendQuantRoundMode {
 class FASInputLayoutMode {
  public:
   static std::string ConvertEnumToString(int64_t id) {
-    static const std::vector<std::string> input_layout_modes = {"BSH", "BNSD", "SBH", "BSND", "TND"};
+    static const std::vector<std::string> input_layout_modes = {"BSH", "BNSD", "SBH", "BSND", "TND", "NSD", "SH"};
     if (id < 0 || id >= static_cast<int64_t>(input_layout_modes.size())) {
       MS_LOG(EXCEPTION) << "Invalid input layout mode " << id;
       return "";
