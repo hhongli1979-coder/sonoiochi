@@ -3079,5 +3079,16 @@ REG_BPROP_BUILDER("InsertGemV2InBackward").SetBody(BODYFUNC(ib) {
                  [&ib](const NodePtr &node) { return ib->OutZeros(node); });
   return gradients;
 });
+
+REG_BPROP_BUILDER("IndexCopy").SetUnusedInputs({i0, i4}).SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto dim = ib->GetInput(kIndex1);
+  auto index = ib->GetInput(kIndex2);
+  auto source = ib->GetInput(kIndex3);
+  auto dout = ib->GetInput(kIndex5);
+  auto zero_value = ib->ZerosLike(source);
+  auto x_grad = ib->Emit("IndexCopy", {dout, dim, index, zero_value});
+  return {x_grad, ib->OutZeros(dim), ib->OutZeros(index), zero_value};
+});
 REG_BPROP_BUILDERS_END
 }  // namespace mindspore::expander::bprop

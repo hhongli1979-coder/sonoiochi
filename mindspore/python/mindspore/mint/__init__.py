@@ -222,6 +222,7 @@ from mindspore.ops.auto_generate import trunc
 # 89
 from mindspore.ops.auto_generate import argsort_ext as argsort
 # 90
+from mindspore.ops.auto_generate import index_copy
 
 # 91
 
@@ -1475,7 +1476,7 @@ __all__ = [
     # 89
     'argsort',
     # 90
-
+    'index_copy',
     # 91
 
     # 92
