@@ -55,6 +55,23 @@ int64_t GetOutputHW(const ShapeVector &input_shape, const ShapeVector &weight_sh
            output_padding[i] + 1;
   }
 }
+
+inline void IndicesCheckPositiveVector(const string &arg_name, const ArrayValue<int64_t> &array,
+                                       const string &prim_name, bool exclude_zeros) {
+  for (size_t i = 0; i < array.size(); ++i) {
+    if (exclude_zeros) {
+      if (MS_UNLIKELY(array[i] <= 0)) {
+        MS_EXCEPTION(ValueError) << "For " << prim_name << ", '" << arg_name << "' must be positive, but it's "
+                                 << array.ToString() << ".";
+      }
+    } else {
+      if (MS_UNLIKELY(array[i] < 0)) {
+        MS_EXCEPTION(ValueError) << "For " << prim_name << ", '" << arg_name << "' must be not negetive, but it's "
+                                 << array.ToString() << ".";
+      }
+    }
+  }
+}
 }  // namespace
 
 BaseShapePtr ConvolutionFuncImpl::InferShape(const PrimitivePtr &primitive,
@@ -68,17 +85,33 @@ BaseShapePtr ConvolutionFuncImpl::InferShape(const PrimitivePtr &primitive,
   auto weight_shape_ptr = input_args[kWightIdx]->GetShape();
   const auto &input_shape = input_shape_ptr->GetShapeVector();
   const auto &weight_shape = weight_shape_ptr->GetShapeVector();
+  const auto conv2d_shape_size = 4;
+  auto prim_name = primitive->name();
 
   if (IsDynamicRank(input_shape) || IsDynamicRank(weight_shape)) {
+    if (!IsDynamicRank(input_shape)) {
+      (void)CheckAndConvertUtils::CheckInteger("input rank", SizeToLong(input_shape.size()), kEqual, conv2d_shape_size,
+                                               prim_name);
+      auto output_shape = {input_shape[0], abstract::Shape::kShapeDimAny, abstract::Shape::kShapeDimAny,
+                           abstract::Shape::kShapeDimAny};
+      return std::make_shared<abstract::Shape>(output_shape);
+    }
+    if (!IsDynamicRank(weight_shape)) {
+      (void)CheckAndConvertUtils::CheckInteger("weight rank", SizeToLong(weight_shape.size()), kEqual,
+                                               conv2d_shape_size, prim_name);
+      auto output_shape = {abstract::Shape::kShapeDimAny, weight_shape[0], abstract::Shape::kShapeDimAny,
+                           abstract::Shape::kShapeDimAny};
+      return std::make_shared<abstract::Shape>(output_shape);
+    }
     std::vector<int64_t> output_shape = {abstract::Shape::kShapeRankAny};
     return std::make_shared<abstract::Shape>(output_shape);
   }
 
   // Support conv2d first
-  if (input_shape.size() != kConvolutionInputDims || weight_shape.size() != kConvolutionInputDims) {
-    MS_LOG(EXCEPTION) << "Input and weight shape size must be " << kConvolutionInputDims
-                      << ", but got input_shape:" << input_shape << ", weight_shape:" << weight_shape;
-  }
+  int64_t input_rank = SizeToLong(input_shape.size());
+  int64_t weight_rank = SizeToLong(weight_shape.size());
+  (void)CheckAndConvertUtils::CheckInteger("input rank", input_rank, kEqual, conv2d_shape_size, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("weight rank", weight_rank, kEqual, conv2d_shape_size, prim_name);
 
   int64_t N = input_shape[0];
   int64_t Co = abstract::Shape::kShapeDimAny;
@@ -121,6 +154,63 @@ BaseShapePtr ConvolutionFuncImpl::InferShape(const PrimitivePtr &primitive,
   const auto &padding = padding_opt.value();
   const auto &dilation = dilation_opt.value();
   const auto &output_padding = output_padding_opt.value();
+
+  if (!IsDynamic(input_shape) && !IsDynamic(weight_shape)) {
+    abstract::CheckShapeAnyAndPositive(prim_name + " x_shape", input_shape);
+    abstract::CheckShapeAnyAndPositive(prim_name + " w_shape", weight_shape);
+
+    IndicesCheckPositiveVector("stride", stride, prim_name, true);
+    IndicesCheckPositiveVector("padding", padding, prim_name, false);
+    IndicesCheckPositiveVector("dilation", dilation, prim_name, true);
+    IndicesCheckPositiveVector("output_padding", output_padding, prim_name, false);
+
+    auto group_opt = GetScalarValue<int64_t>(input_args[kIndex8]->GetValue());
+    int64_t groups = group_opt.value();
+    (void)CheckAndConvertUtils::CheckInteger("groups", groups, kGreaterEqual, 1);
+    auto out_channels = weight_shape[kIndex0];
+    (void)CheckAndConvertUtils::CheckInteger("out_channels", out_channels, kGreaterEqual, groups);
+    (void)CheckAndConvertUtils::CheckInteger("out_channels/groups", out_channels % groups, kEqual, 0);
+
+    if (transposed) {
+      (void)CheckAndConvertUtils::CheckInteger("in_channels", input_shape[kIndex1], kEqual, weight_shape[kIndex0]);
+      if (!input_args[kIndex2]->isa<abstract::AbstractNone>()) {
+        auto bias_shape_vec = input_args[kIndex2]->GetShape()->GetShapeVector();
+        if (!IsDynamicRank(bias_shape_vec) && !IsDynamic(bias_shape_vec)) {
+          int64_t bias_rank = SizeToLong(bias_shape_vec.size());
+          const auto bias_shape_size = 1;
+          (void)CheckAndConvertUtils::CheckInteger("bias rank", bias_rank, kEqual, bias_shape_size, prim_name);
+          (void)CheckAndConvertUtils::CheckInteger("bias of size", bias_shape_vec[kIndex0], kEqual,
+                                                   weight_shape[kIndex1] * groups);
+        }
+      }
+    } else {
+      std::vector<int64_t> input_shape_with_padding;
+      std::vector<int64_t> kernel_shape_with_dilation;
+
+      auto in_channels = input_shape[kIndex1];
+      (void)CheckAndConvertUtils::CheckInteger("in_channels/groups", in_channels / groups, kEqual,
+                                               weight_shape[kIndex1]);
+
+      if (!input_args[kIndex2]->isa<abstract::AbstractNone>()) {
+        auto bias_shape_vec = input_args[kIndex2]->GetShape()->GetShapeVector();
+        if (!IsDynamicRank(bias_shape_vec) && !IsDynamic(bias_shape_vec)) {
+          int64_t bias_rank = SizeToLong(bias_shape_vec.size());
+          const auto bias_shape_size = 1;
+          (void)CheckAndConvertUtils::CheckInteger("bias rank", bias_rank, kEqual, bias_shape_size, prim_name);
+          (void)CheckAndConvertUtils::CheckInteger("bias of size", bias_shape_vec[kIndex0], kEqual,
+                                                   weight_shape[kIndex0]);
+        }
+      }
+      for (int64_t i = 2; i < input_rank; i++) {
+        input_shape_with_padding.push_back(input_shape[i] + 2 * padding[i - 2]);
+        kernel_shape_with_dilation.push_back(dilation[i - 2] * (weight_shape[i] - 1) + 1);
+        if (input_shape_with_padding.back() < kernel_shape_with_dilation.back()) {
+          MS_EXCEPTION(ValueError) << "Kernel size: " << kernel_shape_with_dilation
+                                   << " can't be greater than actual input size:" << input_shape_with_padding;
+        }
+      }
+    }
+  }
 
   constexpr size_t h_begin_pos = 2;  // 'NCHW', the pos of 'H' is 2
   constexpr size_t w_begin_pos = 3;  // 'NCHW', the pos of 'W' is 3

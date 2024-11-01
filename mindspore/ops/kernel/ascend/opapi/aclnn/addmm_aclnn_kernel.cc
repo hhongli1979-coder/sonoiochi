@@ -77,7 +77,7 @@ void AddmmAclnnKernelMod::GetWorkSpaceInfo(const std::vector<KernelTensor *> &in
                         << TypeIdToString(alpha_dtype_id);
   }
   GetWorkspaceForResize(inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], beta_, alpha_, outputs[kIndex0],
-                        OpApiUtil::GetCubeMathType());
+                        OpApiUtil::GetCubeMathType(OpApiUtil::IsAllowMatmulHF32()));
 }
 
 bool AddmmAclnnKernelMod::Launch(const std::vector<KernelTensor *> &inputs,
@@ -85,7 +85,7 @@ bool AddmmAclnnKernelMod::Launch(const std::vector<KernelTensor *> &inputs,
                                  const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
   RunOp(stream_ptr, workspace, inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], beta_, alpha_, outputs[kIndex0],
-        OpApiUtil::GetCubeMathType());
+        OpApiUtil::GetCubeMathType(OpApiUtil::IsAllowMatmulHF32()));
   return true;
 }
 MS_ACLNN_KERNEL_FACTORY_REG(Addmm, AddmmAclnnKernelMod);

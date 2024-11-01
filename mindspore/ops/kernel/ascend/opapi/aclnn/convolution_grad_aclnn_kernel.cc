@@ -43,8 +43,9 @@ void ConvolutionGradAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &
   bias_size_ = {dout_shape[1]};
 
   GetWorkspaceForResize(inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], bias_size_, stride_, padding_, dilation_,
-                        transposed_, output_padding_, groups_, output_mask_, OpApiUtil::GetCubeMathType(),
-                        outputs[kIndex0], outputs[kIndex1], outputs[kIndex2]);
+                        transposed_, output_padding_, groups_, output_mask_,
+                        OpApiUtil::GetCubeMathType(OpApiUtil::IsAllowConvHF32()), outputs[kIndex0], outputs[kIndex1],
+                        outputs[kIndex2]);
 }
 
 bool ConvolutionGradAscend::Launch(const std::vector<KernelTensor *> &inputs,
@@ -52,8 +53,8 @@ bool ConvolutionGradAscend::Launch(const std::vector<KernelTensor *> &inputs,
                                    const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
   RunOp(stream_ptr, workspace, inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], bias_size_, stride_, padding_,
-        dilation_, transposed_, output_padding_, groups_, output_mask_, OpApiUtil::GetCubeMathType(), outputs[kIndex0],
-        outputs[kIndex1], outputs[kIndex2]);
+        dilation_, transposed_, output_padding_, groups_, output_mask_,
+        OpApiUtil::GetCubeMathType(OpApiUtil::IsAllowConvHF32()), outputs[kIndex0], outputs[kIndex1], outputs[kIndex2]);
   return true;
 }
 
