@@ -1,0 +1,36 @@
+#operator matmul_allreduce_add_rmsnorm
+matmul_allreduce_add_rmsnorm:
+  args:
+    x1:
+      dtype: tensor
+    x2:
+      dtype: tensor
+    bias:
+      dtype: tensor
+    residual:
+      dtype: tensor
+    gamma:
+      dtype: tensor
+    epsilon:
+      dtype: float
+    group:
+      dtype: str
+    reduceOp:
+      dtype: str
+      default: "'sum'"
+    commTurn:
+      dtype: int
+      default: 0
+    streamMode:
+      dtype: int
+      default: 1
+  returns:
+    y:
+      dtype: tensor
+    normOut:
+      dtype: tensor
+  class:
+    name: MatmulAllReduceAddRmsNorm
+  dispatch:
+    enable: True
+    Ascend: MatmulAllReduceAddRmsNormAscend
