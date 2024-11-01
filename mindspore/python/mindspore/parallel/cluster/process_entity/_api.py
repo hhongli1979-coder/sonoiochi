@@ -89,6 +89,10 @@ class _ComputeGraphNode(_Node):
             worker_process = subprocess.Popen(self.args_list, stdout=file_handle, stderr=subprocess.STDOUT)
             if self.join and (self.tail_worker_log == "-1" or str(self.node_id) in self.tail_worker_log):
                 tail_worker_process = self.output_to_console()
+            elif self.join and (str(self.node_id) not in self.tail_worker_log):
+                logger.warning(f"The --tail_worker_log is: {self.tail_worker_log}, which is beyond the maximum "
+                               "of local_worker_num. So worker logs will not be output to console.\n"
+                               "Reset --tail_worker_log, if you want to output worker log output to console.")
             return worker_process, tail_worker_process
 
     def output_to_console(self):

@@ -106,14 +106,15 @@ def get_args():
         "--worker_log_name",
         default="",
         type=str,
-        help="specifies the worker log output file name, the default name will be worker_[rankid]."
+        help="specifies the worker log output file name, the default name will be worker_[rank_id].log."
     )
     parser.add_argument(
         "--tail_worker_log",
         default="-1",
         type=str,
-        help="tail worker log output to console, or tail the specified worker log "
-             "(e.g. --tail_log=0 tail the worker 0 log to console)."
+        help="tail all worker logs to console by default, or tail log for the specified rank_id "
+             "(e.g. --tail_worker_log=0,1 tail both worker_0.log and worker_1.log to console). "
+             "The input should be in [0, local_worker_number]."
     )
     parser.add_argument(
         "task_script",
