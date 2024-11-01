@@ -19,16 +19,13 @@
 
 namespace mindspore::transform {
 namespace {
-
 std::string GetOpApiLibName() { return "/lib64/libopapi.so"; }
-
 std::string GetCustOpApiLibName() { return "/op_api/lib/libcust_opapi.so"; }
 
 std::vector<std::string> ParseCustomPriority(std::string file_name) {
   std::ifstream file(file_name);
   std::string line;
   std::vector<std::string> vendor_names;
-
   if (!file.is_open()) {
     MS_LOG(INFO) << "Could not open the file " << file_name;
     return vendor_names;
@@ -43,7 +40,6 @@ std::vector<std::string> ParseCustomPriority(std::string file_name) {
       MS_LOG(ERROR) << "Can not parse file: " << file_name;
       break;
     }
-
     pos = pos + 1;
     while (pos < line.size()) {
       auto new_pos = line.find(',', pos);
@@ -100,7 +96,6 @@ inline void *GetOpApiLibHandler(const std::string &lib_path) {
   }
   return handler;
 }
-
 }  // namespace
 
 OpApiLib &OpApiLib::GetInstance() {

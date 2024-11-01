@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_BACKEND_COMMON_GRAPH_KERNEL_CUSTOM_UTILS_H_
 #include <vector>
 #include <iostream>
+#include <memory>
 #include "include/backend/visible.h"
 #include "ir/dtype/type_id.h"
 #include "ir/tensor.h"
@@ -29,7 +30,7 @@ using Tensor = mindspore::tensor::Tensor;
 using TensorPtr = mindspore::tensor::TensorPtr;
 
 struct BACKEND_EXPORT MemBlock {
-  MemBlock(size_t size);
+  explicit MemBlock(size_t size);
   ~MemBlock();
   void *ptr_;
 };

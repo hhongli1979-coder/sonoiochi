@@ -37,7 +37,5 @@ auto call(Function f, Tuple t) {
   static constexpr auto size = std::tuple_size<Tuple>::value;
   return call(f, t, std::make_index_sequence<size>{});
 }
-
 }  // namespace mindspore::transform
-
 #endif  // MINDSPORE_CCSRC_TRANSFORM_ACL_IR_OP_API_CONVERT_UTILS_H_

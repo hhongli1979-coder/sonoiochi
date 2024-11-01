@@ -22,7 +22,6 @@
 #include "runtime/device/ms_device_shape_transfer.h"
 
 namespace mindspore::transform {
-
 std::tuple<std::vector<int64_t>, std::vector<int64_t>, int64_t, std::vector<int64_t>> GetViewShapeAndStride(
   const tensor::BaseTensorPtr &tensor, const device::DeviceAddressPtr &device_address) {
   MS_EXCEPTION_IF_NULL(tensor);
@@ -59,5 +58,4 @@ std::tuple<std::vector<int64_t>, std::vector<int64_t>, int64_t, std::vector<int6
     return std::make_tuple(tensor_shape, storage_info->strides, storage_info->storage_offset, dev_shape);
   }
 }
-
 }  // namespace mindspore::transform

@@ -16,9 +16,7 @@
 #include "transform/acl_ir/custom_aclnn_utils.h"
 #include "runtime/pynative/op_runner.h"
 #include "mindspore/ops/kernel/common/pyboost/pyboost_utils.h"
-#include "runtime/device/device_address_utils.h"
 namespace mindspore::custom {
-
 MemBlock::MemBlock(size_t size) {
   auto device_context = runtime::OpRunner::GetDeviceContext("Ascend");
   auto stream_id = kernel::pyboost::PyBoostUtils::cur_stream_id();
