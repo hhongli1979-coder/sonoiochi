@@ -14,6 +14,7 @@
 # ============================================================================
 # pylint: disable=unused-variable
 import numpy as np
+import pytest
 import mindspore as ms
 from mindspore import ops
 from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
@@ -40,7 +41,8 @@ def copy_backward_func(x, y):
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-def test_copy_std():
+@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+def test_copy_std(context_mode):
     """
     Feature: standard forward, backward features.
     Description: test function copy.
@@ -55,7 +57,7 @@ def test_copy_std():
     expect_z = np.expand_dims(z.repeat(3, axis=1), axis=0).repeat(2, axis=0)
     # expect_z_grad = np.ones_like(z, dtype=np.float32) * 6
 
-    ms.context.set_context(mode=ms.PYNATIVE_MODE)
+    ms.context.set_context(mode=context_mode)
     output_y = copy_forward_func(ms.Tensor(x), ms.Tensor(y))
     # output_y_grad = copy_backward_func(ms.Tensor(x), ms.Tensor(y))
 
@@ -69,7 +71,7 @@ def test_copy_std():
     # np.allclose(output_z_grad[1].asnumpy(), expect_z_grad, rtol=1e-5, equal_nan=True)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
 def test_copy_dynamic_shape():
     """
     Feature: dynamic shape forward, backward features.
@@ -81,12 +83,12 @@ def test_copy_dynamic_shape():
     tensor_x2 = ms.Tensor(generate_random_input((3, 4, 5), np.float32))
     tensor_y2 = ms.Tensor(generate_random_input((1, 1, 5), np.float32))  # broadcast
 
-    TEST_OP(copy_forward_func, [[tensor_x1, tensor_y1], [tensor_x2, tensor_y2]], 'copy_ext',
-            disable_mode=['GRAPH_MODE', 'GRAPH_MODE_O0'], disable_grad=True)
+    TEST_OP(copy_forward_func, [[tensor_x1, tensor_y1], [tensor_x2, tensor_y2]], 'copy_ext', disable_grad=True)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-def test_copy_bfloat16():
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
+@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+def test_copy_bfloat16(context_mode):
     """
     Feature: test copy functional API.
     Description: testcase for copy functional API.
@@ -98,7 +100,7 @@ def test_copy_bfloat16():
     expect = np.expand_dims(y.repeat(5, axis=1), axis=0).repeat(3, axis=0)
     # expect_grad = np.ones_like(y).astype(np.float32) * 15
 
-    ms.context.set_context(mode=ms.PYNATIVE_MODE)
+    ms.context.set_context(mode=context_mode)
     output = copy_forward_func(ms.Tensor(x, dtype=ms.bfloat16), ms.Tensor(y, dtype=ms.bfloat16))
     # output_grad = copy_backward_func(ms.Tensor(x, dtype=ms.bfloat16), ms.Tensor(y, dtype=ms.bfloat16))
 

@@ -13,6 +13,8 @@ copy_ext:
       inplace: variable
   labels:
     side_effect_mem: True
+    inplace_prim: True
+    inplace_input: (1, 0)
   class:
     name: CopyExt
   dispatch:

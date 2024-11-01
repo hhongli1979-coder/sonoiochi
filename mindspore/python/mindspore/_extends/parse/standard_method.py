@@ -44,6 +44,7 @@ from ...ops.operations._inner_ops import Format
 from ...ops.operations import _csr_ops
 from ...ops.operations import _map_tensor_ops
 from ...ops.operations._sequence_ops import TensorToScalar
+from ...ops.auto_generate import CopyExt
 from ...ops.primitive import constexpr, _primexpr
 from ...common import dtype as mstype
 from ...ops.operations._sequence_ops import ListAppend, ListInsert, SequenceMax, SequenceMin, \
@@ -4484,3 +4485,7 @@ def add_(input, other):
 
 def sub_(input, other):
     return P.AssignSub()(input, other)
+
+
+def copy_(input, other):
+    return CopyExt()(input, other)
