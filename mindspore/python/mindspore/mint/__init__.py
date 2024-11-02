@@ -84,7 +84,8 @@ from mindspore.ops.functional import log
 # 20
 
 # 21
-from mindspore.ops.functional import mul
+# # from mindspore.ops.functional import mul
+# from mindspore.ops.function.math_func import mul_ext as mul
 # 22
 
 # 23
@@ -331,6 +332,8 @@ from mindspore.ops.function.random_func import randint_like_ext as randint_like
 from mindspore.ops.auto_generate import floor
 # 231
 from mindspore.ops.function.math_func import inverse_ext as inverse
+# 239
+from mindspore.ops.function.math_func import lerp_ext as lerp 
 # 244
 from mindspore.ops.auto_generate import log1p
 # 261
@@ -1223,6 +1226,18 @@ def scatter(input, dim, index, src):
     return ops.function.array_func.scatter(input, dim, index, src)
 
 
+def mul(input, other):
+    """
+    Mul.
+    """
+    if isinstance(other, (bool, int, float)):
+        print("test muls hhhhh")
+        return ops.function.math_func.muls(input, other)
+    else:
+        print("test mul hhhhh")
+        return ops.function.math_func.mul(input, other)
+
+
 def allclose(input, other, rtol=1e-05, atol=1e-08, equal_nan=False):
     """
     .. warning:
@@ -1584,7 +1599,10 @@ __all__ = [
     'erfc',
     # 208
     'eye',
-
+    
+    # 239
+    'lerp',
+    
     # 256
     'median',
     'rand',

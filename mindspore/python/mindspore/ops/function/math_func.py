@@ -42,7 +42,7 @@ from mindspore.ops.auto_generate.pyboost_inner_prim import roll_impl, cross_impl
 from mindspore.ops.operations.math_ops import Ormqr
 from mindspore.ops.operations.math_ops import DivMod
 from mindspore.ops.operations.array_ops import MatrixSetDiagV3, Transpose
-from mindspore.ops.auto_generate import (minimum, maximum, mul, sin, sinc, sinh, cummax, real, conj, add, sub, cos,
+from mindspore.ops.auto_generate import (minimum, maximum, mul, muls, sin, sinc, sinh, cummax, real, conj, add, sub, cos,
                                          cosh, nan_to_num, norm_op, lp_norm_v2_op,
                                          matrix_exp, sqrt, rsqrt, square, trace, nextafter, abs, acos, acosh, angle,
                                          asin, asinh, atan, atan2, atanh, ceil, equal, erf, erfc, erfinv, exp, expm1,
@@ -204,6 +204,7 @@ isinf_ = P.IsInf()
 isnan_ = P.IsNan()
 lcm_ = Lcm()
 lerp_ = P.Lerp()
+lerp_scalar_ = P.LerpScalar()
 lgamma_ = P.Lgamma()
 linspace_ = P.LinSpace()
 log1p_ = P.Log1p()
@@ -5230,6 +5231,53 @@ def lerp(input, end, weight):
         >>> print(output)
         [5.5 6. 6.5 7. ]
     """
+    return lerp_(input, end, weight)
+
+def lerp_ext(input, end, weight):
+    """
+    Does a linear interpolation of two tensors input and end based on a float or tensor weight.
+
+    If `weight` is a tensor, the shapes of three inputs need to be broadcast;
+    If `weight` is a float, the shapes of `input` and `end` need to be broadcast.
+
+    .. math::
+
+        output_{i} = input_{i} + weight_{i} * (end_{i} - input_{i})
+
+    Args:
+        input (Tensor): The tensor with the starting points. Data type must be float16 or float32.
+        end (Tensor): The tensor with the ending points. Data type must be the same as `input`.
+        weight (Union[float, Tensor]): The weight for the interpolation formula. Must be a float
+            or a scalar tensor with float16 or float32 data type.
+
+    Returns:
+        Tensor, has the same type and shape as input `input`.
+
+    Raises:
+        TypeError: If `input` or `end` is not a tensor.
+        TypeError: If `weight` is neither scalar(float) nor tensor.
+        TypeError: If dtype of `input` or `end` is neither float16 nor float32.
+        TypeError: If dtype of `weight` is neither float16 nor float32 when it is a tensor.
+        TypeError: If `input` and `end` have different data types.
+        TypeError: If `input`, `end` and `weight` have different data types when `weight` is a tensor.
+        ValueError: If `end` could not be broadcast to a tensor with shape of `input`.
+        ValueError: If `weight` could not be broadcast to tensors with shapes of `input` and `end` when it is a tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> input = Tensor(np.array([1., 2., 3., 4.]), mindspore.float32)
+        >>> end = Tensor(np.array([10., 10., 10., 10.]), mindspore.float32)
+        >>> output = ops.lerp(input, end, 0.5)
+        >>> print(output)
+        [5.5 6. 6.5 7. ]
+    """
+    if isinstance(weight, float):
+        return lerp_scalar_(input, end, weight)
     return lerp_(input, end, weight)
 
 
@@ -12236,6 +12284,7 @@ __all__ = [
     'lcm',
     'le',
     'lerp',
+    'lerp_ext',
     'norm',
     'vector_norm',
     'matrix_norm',
