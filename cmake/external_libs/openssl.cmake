@@ -124,7 +124,11 @@ if(BUILD_LITE)
     add_library(mindspore::crypto ALIAS openssl::crypto)
 else()
     if(${CMAKE_SYSTEM_NAME} MATCHES "Linux" OR APPLE)
-        set(openssl_CFLAGS -fvisibility=hidden)
+        if("${ENABLE_HIDDEN}" STREQUAL "OFF")
+            set(openssl_CFLAGS -fvisibility=default)
+        else()
+            set(openssl_CFLAGS -fvisibility=hidden)
+        endif()
         mindspore_add_pkg(openssl
                 VER 1.1.1k
                 LIBS ssl crypto

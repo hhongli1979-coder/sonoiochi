@@ -2,11 +2,18 @@ if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-delete-non-abstract-non-virtual-dtor -Wno-overloaded-virtual")
 endif()
 
+include_directories(${CMAKE_CURRENT_SOURCE_DIR})
+
+if("${ENABLE_HIDDEN}" STREQUAL "OFF" AND NOT MSVC)
+    string(REPLACE " -Werror " " " CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
+    string(REPLACE " -fvisibility=hidden" " -fvisibility=default" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
+endif()
+
 if(${CMAKE_SYSTEM_NAME} MATCHES "Linux" AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER 11)
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-maybe-uninitialized")
 endif()
 
-if(ENABLE_CPU)
+if(ENABLE_CPU OR ENABLE_TESTCASES)
     file(GLOB CPU_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "*.cc"
         "eigen/*.cc"
@@ -77,7 +84,7 @@ endif()
 set(CPU_SRC_LIST ${CPU_SRC_LIST} ${AKG_CPU_SRC_LIST})
 set_property(SOURCE ${CPU_SRC_LIST}
         PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_KERNEL)
-if(ENABLE_CPU)
+if(ENABLE_CPU OR ENABLE_TESTCASES)
     set(CPU_OBJECT_COUNT 1)
     src_separate_compile(
         OBJECT_NAME _mindspore_plugin_device_cpu_kernel_obj
