@@ -236,7 +236,130 @@ void ValidateTopGraphOutput(const AnfNodePtr &node) {
   CheckDeadNodeInOutputRecursively(node, abstract);
 }
 
+std::set<std::string> GetAllRefKeys(const AnfNodePtrList &nodes) {
+  std::set<std::string> ref_keys;
+  for (size_t i = 0; i < nodes.size(); ++i) {
+    auto abs = nodes[i]->abstract();
+    if (abs == nullptr || !abs->isa<abstract::AbstractRefTensor>()) {
+      continue;
+    }
+    auto ref_key = abstract::GetRefKeyFromAbstract(abs);
+    if (ref_key == "") {
+      MS_LOG(EXCEPTION) << "The AbstractRefTensor has no ref_key: " << abs->ToString();
+    }
+    MS_LOG(DEBUG) << "The ref_key is: " << ref_key;
+    ref_keys.insert(ref_key);
+  }
+  return ref_keys;
+}
+
+bool IsInplaceOps(const AnfNodePtr &node) {
+  if (!node->isa<CNode>()) {
+    return false;
+  }
+  auto prim_node = node->cast<CNodePtr>()->input(0);
+  auto prim = GetValueNode<PrimitivePtr>(prim_node);
+  if (prim != nullptr) {
+    return prim->inplace_prim();
+  }
+  return false;
+}
+
+bool HasRefKeyInput(const AnfNodePtr &node, const std::string &ref_key) {
+  auto inputs = node->cast<CNodePtr>()->inputs();
+  for (auto input : inputs) {
+    auto abs = input->abstract();
+    bool ref_key_input =
+      abs && abs->isa<abstract::AbstractRefTensor>() && (abstract::GetRefKeyFromAbstract(abs) == ref_key);
+    if (ref_key_input) {
+      return true;
+    }
+  }
+  return false;
+}
+
+void CheckInplaceValidationInGrad(const FuncGraphPtr &func_graph) {
+  // If the func_graph is from grad
+  auto nodes = TopoSort(func_graph->get_return());
+  auto all_refkeys = GetAllRefKeys(nodes);
+  std::map<AnfNodePtr, int64_t> node_version;
+  constexpr size_t first_index = 1;
+  constexpr size_t second_index = 2;
+  for (auto refkey : all_refkeys) {
+    // init
+    for (size_t i = 0; i < nodes.size(); ++i) {
+      MS_LOG(DEBUG) << "i:" << i << "  nodes[i]:" << nodes[i]->DebugString();
+      auto node = nodes[i];
+      auto node_abs = node->abstract();
+      bool is_ref_key = node_abs && node_abs->isa<abstract::AbstractRefTensor>() &&
+                        (abstract::GetRefKeyFromAbstract(node_abs) == refkey);
+      if (is_ref_key) {
+        node_version[node] = 0;
+      } else {
+        node_version[node] = -1;
+      }
+    }
+
+    for (size_t i = 0; i < nodes.size(); ++i) {
+      auto node = nodes[i];
+      if (!node->isa<CNode>()) {
+        continue;
+      }
+      auto cnode = node->cast<CNodePtr>();
+      int64_t version = node_version[node];
+      // Has ref_key input: Load, InplaceOps, UpdateState
+      auto inputs = cnode->inputs();
+      if (HasRefKeyInput(node, refkey)) {
+        if (IsPrimitiveCNode(node, prim::kPrimLoad)) {
+          auto first_input_version = node_version[cnode->input(first_index)];
+          auto second_input_version = node_version[cnode->input(second_index)];
+          if (first_input_version >= second_input_version) {
+            node_version[node] = first_input_version;
+            continue;
+          }
+          node_version[node] = second_input_version;
+          continue;
+        } else if (IsInplaceOps(node)) {
+          auto u_monad = inputs[inputs.size() - 1];
+          node_version[node] = node_version[u_monad] + 1;
+          continue;
+        } else if (IsPrimitiveCNode(node, prim::kPrimUpdateState)) {
+          node_version[node] = node_version[cnode->input(second_index)];
+          continue;
+        }
+      }
+
+      std::vector<int64_t> inputs_version;
+      for (auto input : inputs) {
+        if (input->isa<ValueNode>()) {
+          continue;
+        }
+        if (node_version[input] != -1) {
+          (void)inputs_version.push_back(node_version[input]);
+        }
+      }
+      if (inputs_version.size() >= 1) {
+        for (size_t index = 0; index < inputs_version.size() - 1; ++index) {
+          if (inputs_version[index] != inputs_version[index + 1]) {
+            MS_LOG(EXCEPTION)
+              << "One of the variables needed for gradient computation has been modified by an inplace operation."
+              << trace::GetDebugInfoStr(node->debug_info());
+          }
+        }
+        version = inputs_version[0];
+      }
+      node_version[node] = version;
+    }
+  }
+}
+
 void Validate(const FuncGraphPtr &func_graph) {
+  MS_LOG(DEBUG) << "Check the validation of func_graph:" << func_graph->ToString();
+  if (func_graph->has_flag(kFuncGraphFlagJNodeParentFunc)) {
+    MS_LOG(DEBUG) << "The func_graph has backward_func_graph_flag:" << func_graph->ToString();
+    CheckInplaceValidationInGrad(func_graph);
+  }
+
   ValidateTopGraphOutput(func_graph->output());
   const auto &all_nodes = TopoSort(func_graph->return_node(), SuccDeeperSimple);
   for (auto node : all_nodes) {
