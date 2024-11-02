@@ -1,0 +1,26 @@
+#operator std_mean
+std_mean:
+    args:
+        input:
+            dtype: tensor
+        dim:
+            dtype: tuple[int]
+            type_cast: int, list[int], tensor
+            default: None
+        correction:
+            dtype: int
+            default: 1
+        keepdim:
+            dtype: bool
+            default: False
+    returns:
+        output:
+            dtype: tuple[tensor]
+    class:
+        name: StdMean
+    function:
+        name: std_mean_ext
+    dispatch:
+        enable: True
+        Ascend: StdMeanAscend
+        
