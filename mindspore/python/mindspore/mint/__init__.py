@@ -232,7 +232,7 @@ from mindspore.ops.auto_generate import trunc
 # 94
 from mindspore.ops.function.math_func import tanh
 # 95
-
+from mindspore.ops.function.math_func import diff_ext as diff
 # 96
 
 # 97
@@ -2037,6 +2037,8 @@ __all__ = [
     # 695
     'count_nonzero',
 
+    # 1100
+    'diff',
     # 1007
     't',
 ]
