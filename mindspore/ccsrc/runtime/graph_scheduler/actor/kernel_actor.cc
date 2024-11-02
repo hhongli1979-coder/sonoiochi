@@ -325,11 +325,10 @@ void KernelActor::InitShapeDependInfo() {
 
 void KernelActor::MakeInputContiguous(OpContext<DeviceTensor> *const context) {
   for (size_t i = 0; i < input_device_tensors_.size(); ++i) {
-    const auto &storage_info = input_device_tensors_[i]->GetTensorStorageInfo();
-    if (storage_info && !storage_info->is_contiguous) {
+    const auto &old_storage_info = input_device_tensors_[i]->GetTensorStorageInfo();
+    if (old_storage_info) {
       // Make new device tensor and run InplaceCopy to make contiguous.
       auto stream_id = device_contexts_[0]->device_res_manager_->GetCurrentStreamId();
-      const auto &old_storage_info = input_device_tensors_[i]->GetTensorStorageInfo();
       MS_EXCEPTION_IF_NULL(old_storage_info);
       auto address_size =
         GetTypeByte(TypeIdToType(input_device_tensors_[i]->type_id())) * SizeOf(old_storage_info->shape);

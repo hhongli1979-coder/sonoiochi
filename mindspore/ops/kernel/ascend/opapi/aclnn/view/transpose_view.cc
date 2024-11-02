@@ -48,6 +48,6 @@ bool TransposeView::Launch(const std::vector<KernelTensor *> &inputs, const std:
   return true;
 }
 
-MS_ACLNN_KERNEL_FACTORY_REG(TransposeView, TransposeView);
+MS_ACLNN_KERNEL_FACTORY_REG(Transpose, TransposeView);
 }  // namespace kernel
 }  // namespace mindspore
