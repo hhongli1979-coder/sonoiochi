@@ -4869,6 +4869,61 @@ py::object MindGraphBuilder::HandleMSCallable(CallNode *call_node, const py::obj
     const auto &call_node_inputs = call_node->getInputs();
     (void)std::copy(call_node_inputs.begin() + 1, call_node_inputs.end(), std::back_inserter(args));
   }
+
+  const std::string setattr_prefix = "Prim[RealSetattr]";
+  std::string cur_str = py::str(callable_info).cast<std::string>();
+  if (cur_str.substr(0, setattr_prefix.size()) == setattr_prefix) {
+    MS_LOG(ERROR) << "###### encounter setattr.";
+    const auto &args_wrapper = HandleInputArgs(args);
+    for (auto e : args_wrapper) {
+      MS_LOG(ERROR) << "###### input wrapper: " << e->ToString();
+    }
+
+    auto object_abstract = args_wrapper[0]->abstract();
+    auto object = object_abstract->BuildValue()->cast_ptr<parse::PyObjectWrapper>()->obj();
+    MS_LOG(ERROR) << "##### current object: " << py::str(object);
+
+    const std::string key = "tmp_key";
+
+    py::module mod = python_adapter::GetPyModule("mindspore.common._jit_fallback_utils");
+    constexpr auto set_local_variable = "setattr_set_local_variable";
+    (void)python_adapter::CallPyModFn(mod, set_local_variable, key, object);
+
+    AbstractWrapperPtrList new_ret;
+    auto new_object_wrapper = FGBuilder()->AddLocalVariable(py::str(key));
+    new_ret.push_back(new_object_wrapper);
+    new_ret.push_back(args_wrapper[1]);
+    new_ret.push_back(args_wrapper[2]);
+    FGAddNode(call_node, callable_info, new_ret, stop_reason);
+    return py::object();
+  }
+
+  const std::string getattr_prefix = "Prim[RealGetattr]";
+  if (cur_str.substr(0, setattr_prefix.size()) == getattr_prefix) {
+    MS_LOG(ERROR) << "###### encounter getattr.";
+    const auto &args_wrapper = HandleInputArgs(args);
+    for (auto e : args_wrapper) {
+      MS_LOG(ERROR) << "###### input wrapper: " << e->ToString();
+    }
+
+    auto object_abstract = args_wrapper[0]->abstract();
+    auto object = object_abstract->BuildValue()->cast_ptr<parse::PyObjectWrapper>()->obj();
+    MS_LOG(ERROR) << "##### current object: " << py::str(object);
+
+    const std::string key = "tmp_key";
+
+    py::module mod = python_adapter::GetPyModule("mindspore.common._jit_fallback_utils");
+    constexpr auto set_local_variable = "setattr_set_local_variable";
+    (void)python_adapter::CallPyModFn(mod, set_local_variable, key, object);
+
+    AbstractWrapperPtrList new_ret;
+    auto new_object_wrapper = FGBuilder()->AddLocalVariable(py::str(key));
+    new_ret.push_back(new_object_wrapper);
+    new_ret.push_back(args_wrapper[1]);
+    FGAddNode(call_node, callable_info, new_ret, stop_reason);
+    return py::object();
+  }
+
   FGAddNode(call_node, callable_info, HandleInputArgs(args), stop_reason);
   return py::object();
 }

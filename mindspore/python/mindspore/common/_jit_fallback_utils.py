@@ -108,3 +108,16 @@ def dict_inplace_setitem(dict_obj, key, target):
     """Inplace dictionary setitem operation for dict_obj."""
     dict_obj[key] = target
     return dict_obj
+
+
+_setattr_map = {}
+
+
+def setattr_get_local_variable(name):
+    """Get the local variable according name."""
+    return _setattr_map.get(name)
+
+
+def setattr_set_local_variable(name, value):
+    """Set the local variable with name and value."""
+    _setattr_map[name] = value
