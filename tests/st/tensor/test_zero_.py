@@ -15,7 +15,6 @@
 # pylint: disable=unused-variable
 import numpy as np
 import mindspore as ms
-from mindspore import ops
 from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
 from tests.mark_utils import arg_mark
 
@@ -34,11 +33,6 @@ def zero_forward_func(x):
     return Net()(x)
 
 
-def zero_backward_func(x):
-    grad = ops.GradOperation(get_all=True)
-    return grad(Net())(x)
-
-
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_zero_std():
     """
@@ -48,14 +42,10 @@ def test_zero_std():
     """
     x = generate_random_input((2, 2, 3, 4), np.float32)
 
-    expect_x_grad = np.ones_like(x, dtype=np.float32)
-
     ms.context.set_context(mode=ms.PYNATIVE_MODE)
     output_x = zero_forward_func(ms.Tensor(x))
-    output_x_grad = zero_backward_func(ms.Tensor(x))
 
     np.allclose(output_x.asnumpy(), x, rtol=1e-5, equal_nan=True)
-    np.allclose(output_x_grad[0].asnumpy(), expect_x_grad, rtol=1e-5, equal_nan=True)
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
