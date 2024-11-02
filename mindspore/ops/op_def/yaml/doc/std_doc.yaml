@@ -1,0 +1,47 @@
+std:
+    description: |
+        Returns the standard-deviation of the input Tensor along dimension(s) specified by `dim`.
+
+        .. math::
+            out=\sqrt{\frac{1}{N-\delta N}\sum_{j-1}^{N-1}\left(s e l f_{i j}-\overline{x_{i}}\right)^{2}}
+
+        warning:
+            This is an experimental API that is subject to change or deletion.
+
+        Args:
+            dim (Union[int, tuple(int), list(int), Tensor], optional): The dimensions to reduce.
+                Default: ``None`` , reduce all dimensions. Only constant value is allowed.
+                Let `r` be rank of `input`, it should be in the range :math:`[-r,r)`.
+            correction (int, optional):  Whether to use Bessel's correction.
+                If ``1`` , will use the Bessel correction correction estimation.
+                If ``0`` , will through the biased estimation to calculate the standard deviation.
+                Default: ``1`` .
+            keepdim (bool, optional): Whether the output Tensor has dim retained or not.
+                If ``True`` , keep these reduced dimensions specified by `dim` and the length is 1.
+                If ``False`` , don't keep these dimensions.
+                Default: ``Fasle`` .
+
+        Inputs:
+            - **input** (Tensor[Number]) - The input Tensor with shape
+              :math:`(N, *)` where :math:`*` means any number of additional dimensions.
+              Supported dtypes: float16, float32.
+
+        Outputs:
+            Tensor(output_std) the standard deviation.
+
+        Raises:
+            TypeError: If `keepdim` is not a bool.
+            TypeError: If `input` is not a Tensor.
+            ValueError: If `dim` is not one of the following: int, tuple, list or Tensor.
+
+        Supported Platforms:
+            ``Ascend``
+
+        Examples:
+            >>> import numpy as np
+            >>> from mindspore import mint, Tensor
+            >>> input = Tensor(np.array([[1, 2, 3], [-1, 1, 4]]).astype(np.float32))
+            >>> op = mint.std(dim=1, correction=1, keepdim=False)
+            >>> output = op(input)
+            >>> print(output)
+            [1.      2.5166113]
