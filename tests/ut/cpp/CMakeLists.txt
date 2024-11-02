@@ -146,6 +146,7 @@ file(GLOB_RECURSE EXTEND_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "../../../mindspore/ccsrc/frontend/operator/*.cc"
         "../../../mindspore/ccsrc/frontend/expander/*.cc"
         "../../../mindspore/ccsrc/backend/common/graph_kernel/*.cc"
+        "../../../mindspore/ccsrc/backend/common/expander/*.cc"
         )
 list(REMOVE_ITEM EXTEND_SRC_LIST
         "../../../mindspore/ccsrc/frontend/parallel/strategy_checkpoint/parallel_strategy_checkpoint.cc")
