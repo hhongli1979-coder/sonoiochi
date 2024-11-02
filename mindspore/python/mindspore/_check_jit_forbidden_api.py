@@ -1,4 +1,4 @@
-# Copyright 2023 Huawei Technologies Co., Ltd
+# Copyright 2023-2024 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -18,7 +18,7 @@ import types
 from functools import wraps
 from mindspore import log as logger
 
-# module: such as "mindspore.common.initializer"
+# module: such as "mindspore.context"
 _jit_forbidden_module = set()
 _jit_forbidden_method = set()
 
@@ -101,6 +101,5 @@ def is_invalid_or_jit_forbidden_method(obj, obj_type, attr):
     method_info = method.__module__ + '.' + method.__qualname__
     return method_info in _jit_forbidden_method
 
-add_jit_forbidden_module("mindspore.common.initializer")
 add_jit_forbidden_module("mindspore.context")
 add_jit_forbidden_module("mindspore.log")
