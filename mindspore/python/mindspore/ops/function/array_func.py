@@ -12,7 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-
 """Operators for function."""
 from __future__ import absolute_import
 
@@ -38,25 +37,9 @@ from mindspore.ops.auto_generate.gen_ops_prim import SplitTensor
 from mindspore.ops.auto_generate.gen_ops_prim import SplitWithSize, RepeatInterleaveInt, RepeatInterleaveTensor
 from mindspore.ops.auto_generate.pyboost_inner_prim import _PyboostSearchSortedPrim
 from mindspore.ops.operations.array_ops import (
-    UniqueConsecutive,
-    MatrixDiagV3,
-    MatrixDiagPartV3,
-    MatrixSetDiagV3,
-    Fills,
-    Col2Im,
-    ScatterNdMax,
-    ScatterNdMul,
-    IndexFill,
-    AffineGrid,
-    Im2Col,
-    Expand,
-    Lstsq,
-    Mvlgamma,
-    Tril,
-    Argmax,
-    ArgMaxWithValue,
-    ArgMinWithValue
-)
+    UniqueConsecutive, MatrixDiagV3, MatrixDiagPartV3, MatrixSetDiagV3, Fills,
+    Col2Im, ScatterNdMax, ScatterNdMul, IndexFill, AffineGrid, Im2Col, Expand,
+    Lstsq, Mvlgamma, Tril, Argmax, ArgMaxWithValue, ArgMinWithValue)
 from mindspore.common import Tensor
 from mindspore.ops._primitive_cache import _get_cache_prim
 from mindspore import _checkparam as validator
@@ -65,7 +48,7 @@ from mindspore.ops._utils.utils import ms_arrange
 
 from mindspore.ops.auto_generate import cat, range, scatter_nd, deepcopy, masked_fill, diagonal, expand_dims, \
     flip, transpose, triu, unsorted_segment_sum, diag, gather, gather_d, gather_nd, reshape, masked_select, \
-    broadcast_to, strided_slice, ones, zeros, max_, min_, select, zero_, view_as
+    broadcast_to, strided_slice, ones, zeros, max_, min_, select, zero_, view_as, type_as
 from mindspore.ops.auto_generate import tensor_scatter_elements as tensor_scatter_elements_ext
 from mindspore.ops.auto_generate.gen_ops_prim import scatter_add_ext_op, slice_ext_op, gather_d_op
 from mindspore.ops.operations.manually_defined import tile, rank, scalar_cast
@@ -149,13 +132,13 @@ non_zero_ext_ = NonZeroExt()
 @_primexpr
 def get_x_shape(x_shape):
     if ops.is_sequence_shape_unknown(x_shape):
-        return (-2,)
+        return (-2, )
     if ops.is_sequence_value_unknown(x_shape):
-        return (-1,)
+        return (-1, )
     s = 1
     for i in x_shape:
         s = s * i
-    return (s,)
+    return (s, )
 
 
 @constexpr
@@ -164,7 +147,6 @@ def _check_attr_dtype(param_name, input_dtype, allow_dtypes, cls_name):
 
 
 check_flatten_order_const = constexpr(validator.check_flatten_order)
-
 
 ##############################
 # Tensor Creation Functions.
@@ -193,16 +175,27 @@ def _get_max_type(start, end, step):
     arg_map = [start, end, step]
     arg_type_map = [str(_get_type(i)) for i in arg_map]
     for arg_value in arg_map:
-        if not (isinstance(arg_value, (float, int))
-                or (isinstance(arg_value, Tensor) and arg_value.dtype in valid_dtypes)):
+        if not (isinstance(arg_value, (float, int)) or
+                (isinstance(arg_value, Tensor)
+                 and arg_value.dtype in valid_dtypes)):
             raise TypeError(
                 f"For arange, the input type must be int or float or a TensorScalar in {valid_dtypes},"
                 f" but got {_get_type(arg_value)}")
 
-    type_map = {'Float64': '3', 'Float32': '2', "<class 'float'>": '2', 'Int64': '1', "<class 'int'>": '1',
-                'Int32': '0'}
-    type_map_reverse = {'3': mstype.float64,
-                        '2': mstype.float32, '1': mstype.int64, '0': mstype.int32}
+    type_map = {
+        'Float64': '3',
+        'Float32': '2',
+        "<class 'float'>": '2',
+        'Int64': '1',
+        "<class 'int'>": '1',
+        'Int32': '0'
+    }
+    type_map_reverse = {
+        '3': mstype.float64,
+        '2': mstype.float32,
+        '1': mstype.int64,
+        '0': mstype.int32
+    }
     type_level = [type_map.get(i) for i in arg_type_map]
     max_level = builtins.max(type_level)
     return type_map_reverse.get(max_level)
@@ -275,8 +268,10 @@ def arange(start=0, end=None, step=1, *, dtype=None):
     step = _cast_type(step, max_type)
 
     if start.shape != () or end.shape != () or step.shape != ():
-        raise ValueError(f"For arange, the input args must be a TensorScalar,"
-                         f" but got start shape:{start.shape}, end shape:{end.shape}, step shape:{step.shape}")
+        raise ValueError(
+            f"For arange, the input args must be a TensorScalar,"
+            f" but got start shape:{start.shape}, end shape:{end.shape}, step shape:{step.shape}"
+        )
     data = range_(start, end, step)
     if dtype is not None:
         data = cast_(data, dtype)
@@ -418,7 +413,12 @@ def eye(n, m=None, dtype=None):
     return eye_(n, m, dtype)
 
 
-def hamming_window(window_length, periodic=True, alpha=0.54, beta=0.46, *, dtype=None):
+def hamming_window(window_length,
+                   periodic=True,
+                   alpha=0.54,
+                   beta=0.46,
+                   *,
+                   dtype=None):
     r"""
     Returns the Hamming window.
 
@@ -454,25 +454,31 @@ def hamming_window(window_length, periodic=True, alpha=0.54, beta=0.46, *, dtype
         [0.08 0.39785218 0.91214782  0.91214782  0.39785218 0.08]
     """
     if not isinstance(window_length, int):
-        raise TypeError(f"For array function 'hamming_window', 'window_length' must be int, but got"
-                        f" {type(window_length)}.")
+        raise TypeError(
+            f"For array function 'hamming_window', 'window_length' must be int, but got"
+            f" {type(window_length)}.")
     if window_length < 0:
         raise ValueError(
-            f"For array function 'hamming_window', 'window_length' must be non negative number.")
+            f"For array function 'hamming_window', 'window_length' must be non negative number."
+        )
     if not isinstance(periodic, bool):
         raise TypeError(
-            f"For array function 'hamming_window', 'periodic' must be bool, but got {type(periodic)}.")
+            f"For array function 'hamming_window', 'periodic' must be bool, but got {type(periodic)}."
+        )
     if not isinstance(alpha, float):
         raise TypeError(
-            f"For array function 'hamming_window', 'alpha' must be float, but got {type(alpha)}.")
+            f"For array function 'hamming_window', 'alpha' must be float, but got {type(alpha)}."
+        )
     if not isinstance(beta, float):
         raise TypeError(
-            f"For array function 'hamming_window', 'beta' must be float, but got {type(beta)}.")
+            f"For array function 'hamming_window', 'beta' must be float, but got {type(beta)}."
+        )
     if window_length <= 1:
         return Tensor(np.ones(window_length))
     if dtype is not None and dtype not in mstype.float_type:
         raise TypeError(
-            f"For array function 'hamming_window', 'dtype' must be floating point dtypes, but got {dtype}.")
+            f"For array function 'hamming_window', 'dtype' must be floating point dtypes, but got {dtype}."
+        )
 
     dtype = mstype.float32 if dtype is None else dtype
     op = _get_cache_prim(P.HammingWindow)(periodic, alpha, beta, dtype)
@@ -553,7 +559,7 @@ def ravel(input):
         >>> print(output.shape)
         (4,)
     """
-    return ops.reshape(input, (-1,))
+    return ops.reshape(input, (-1, ))
 
 
 def matrix_band_part(x, lower, upper):
@@ -642,15 +648,22 @@ def padding(x, pad_dim_size=8):
 
 
 @constexpr
-def _check_axis_type(axis, type_int=True, type_tuple=True, type_list=True, ops_name="ops"):
+def _check_axis_type(axis,
+                     type_int=True,
+                     type_tuple=True,
+                     type_list=True,
+                     ops_name="ops"):
     """Check axis argument type."""
     if type_int and isinstance(axis, int):
         return True
-    if (type_tuple and isinstance(axis, tuple)) or (type_list and isinstance(axis, list)):
+    if (type_tuple
+            and isinstance(axis, tuple)) or (type_list
+                                             and isinstance(axis, list)):
         for ax in axis:
             if not isinstance(ax, int):
                 raise TypeError(
-                    f"For {ops_name}, each axis must be integer, but got {type(ax)} in {axis}.")
+                    f"For {ops_name}, each axis must be integer, but got {type(ax)} in {axis}."
+                )
         return True
 
     type_str = ""
@@ -661,7 +674,8 @@ def _check_axis_type(axis, type_int=True, type_tuple=True, type_list=True, ops_n
     if type_list:
         type_str += "list, "
     raise TypeError(
-        f"For {ops_name}, the axis should be {type_str}, but got {type(axis)}.")
+        f"For {ops_name}, the axis should be {type_str}, but got {type(axis)}."
+    )
 
 
 def one_hot(indices, depth, on_value=1, off_value=0, axis=-1):
@@ -797,12 +811,14 @@ def full(size, fill_value, *, dtype=None):  # pylint: disable=redefined-outer-na
     """
     if not isinstance(size, (list, tuple)):
         raise TypeError(
-            f"For 'ops.full', 'size' must be a tuple or list of ints, but got {type(size)}.")
+            f"For 'ops.full', 'size' must be a tuple or list of ints, but got {type(size)}."
+        )
     if dtype is None:
         dtype = mstype.int64
     if dtype not in mstype.all_types:
         raise TypeError(
-            f"For 'ops.full', 'dtype' must be mindspore.type, but got {dtype}.")
+            f"For 'ops.full', 'dtype' must be mindspore.type, but got {dtype}."
+        )
     if isinstance(size, list):
         size = tuple(size)
     return ops.fill(dtype, size, fill_value)
@@ -884,7 +900,8 @@ def full_like(input, fill_value, *, dtype=None):
     """
     if not isinstance(input, Tensor):
         raise TypeError(
-            f"For ops.full_like, the argument 'x' must be tensor, but got {type(input)}")
+            f"For ops.full_like, the argument 'x' must be tensor, but got {type(input)}"
+        )
     if dtype is None:
         dtype = input.dtype
     return full(input.shape, fill_value, dtype=dtype)
@@ -927,16 +944,19 @@ def chunk(input, chunks, axis=0):
     """
     if not isinstance(input, Tensor):
         raise TypeError(
-            f'For ops.chunk parameter `input` must be Tensor, but got {type(input)}')
+            f'For ops.chunk parameter `input` must be Tensor, but got {type(input)}'
+        )
     _check_axis_type(axis, True, False, False, "ops.chunk")
     arr_axis = _canonicalize_axis(axis, input.ndim)
 
     if not isinstance(chunks, int):
         raise TypeError(
-            f"For ops.chunk type of argument `chunks` should be integer, but got {type(chunks)}")
+            f"For ops.chunk type of argument `chunks` should be integer, but got {type(chunks)}"
+        )
     if chunks <= 0:
         raise ValueError(
-            f"For ops.chunk parameter 'chunks' must be greater than 0, but got {chunks}")
+            f"For ops.chunk parameter 'chunks' must be greater than 0, but got {chunks}"
+        )
 
     arr_shape = input.shape
     length_along_dim = arr_shape[arr_axis]
@@ -956,11 +976,11 @@ def chunk(input, chunks, axis=0):
         size1 = _tuple_setitem(arr_shape, arr_axis, length1)
         start2 = _tuple_setitem(start1, arr_axis, length1)
         size2 = _tuple_setitem(arr_shape, arr_axis, length2)
-        res = _get_cache_prim(P.Split)(arr_axis, true_chunks)(
-            tensor_slice(input, start1, size1))
+        res = _get_cache_prim(P.Split)(arr_axis, true_chunks)(tensor_slice(
+            input, start1, size1))
         if length2:
-            res += _get_cache_prim(P.Split)(arr_axis,
-                                            1)(tensor_slice(input, start2, size2))
+            res += _get_cache_prim(P.Split)(arr_axis, 1)(tensor_slice(
+                input, start2, size2))
     return res
 
 
@@ -1016,12 +1036,14 @@ def fills(x, value):
         value_ = float(value)
     elif isinstance(value, Tensor):
         if value.ndim != 0:
-            raise ValueError(f"For 'ops.fills', if the argument 'value' is a tensor, the number of its dimension"
-                             f" should be 0, but got {value.ndim}")
+            raise ValueError(
+                f"For 'ops.fills', if the argument 'value' is a tensor, the number of its dimension"
+                f" should be 0, but got {value.ndim}")
         value_ = value.astype(mstype.float32)
     else:
-        raise TypeError(f"For 'ops.fills', the type of argument 'value' should be int, float or Tensor,"
-                        f" but got {type(value)}")
+        raise TypeError(
+            f"For 'ops.fills', the type of argument 'value' should be int, float or Tensor,"
+            f" but got {type(value)}")
     return fills_(x, value_)
 
 
@@ -1226,7 +1248,11 @@ def unique(input):
     return y, idx
 
 
-def unique_ext(input, sorted=True, return_inverse=False, return_counts=False, dim=None):
+def unique_ext(input,
+               sorted=True,
+               return_inverse=False,
+               return_counts=False,
+               dim=None):
     """
     Returns the unique elements of input tensor.
 
@@ -1283,13 +1309,14 @@ def unique_ext(input, sorted=True, return_inverse=False, return_counts=False, di
     """
     if not F.isconstant(return_inverse) or not F.isconstant(return_counts):
         raise ValueError(
-            f"For 'unique_ext', 'return_inverse' and 'return_counts' cannot be mutable")
+            f"For 'unique_ext', 'return_inverse' and 'return_counts' cannot be mutable"
+        )
     if dim is None:
-        y, inverse, counts = unique2_(
-            input, sorted, return_inverse, return_counts)
+        y, inverse, counts = unique2_(input, sorted, return_inverse,
+                                      return_counts)
     else:
-        validator.check_value_type(
-            "return_counts", return_counts, [bool], "unique_ext")
+        validator.check_value_type("return_counts", return_counts, [bool],
+                                   "unique_ext")
         y, inverse, counts = unique_dim_(input, sorted, return_inverse, dim)
     if return_inverse and return_counts:
         return y, inverse, counts
@@ -1350,7 +1377,10 @@ def unique_with_pad(x, pad_num):
     return _get_cache_prim(P.UniqueWithPad)()(x, pad_num)
 
 
-def unique_consecutive(input, return_idx=False, return_counts=False, axis=None):
+def unique_consecutive(input,
+                       return_idx=False,
+                       return_counts=False,
+                       axis=None):
     """
     Returns the elements that are unique in each consecutive group of equivalent elements in the input tensor.
 
@@ -1397,8 +1427,9 @@ def unique_consecutive(input, return_idx=False, return_counts=False, axis=None):
 
     if not isinstance(input, (Tensor, Tensor_)):
         raise TypeError("For 'unique_consecutive', 'input' must be Tensor.")
-    unique_consecutive_op = _get_cache_prim(
-        UniqueConsecutive)(return_idx, return_counts, axis)
+    unique_consecutive_op = _get_cache_prim(UniqueConsecutive)(return_idx,
+                                                               return_counts,
+                                                               axis)
     output, idx, counts = unique_consecutive_op(input)
     if return_idx and return_counts:
         return output, idx, counts
@@ -1409,7 +1440,13 @@ def unique_consecutive(input, return_idx=False, return_counts=False, axis=None):
     return output
 
 
-def searchsorted(sorted_sequence, values, *, out_int32=False, right=False, side=None, sorter=None):
+def searchsorted(sorted_sequence,
+                 values,
+                 *,
+                 out_int32=False,
+                 right=False,
+                 side=None,
+                 sorter=None):
     """
     Return the position indices such that after inserting the values into the `sorted_sequence`, the order of innermost
     dimension of the `sorted_sequence` remains unchanged.
@@ -1462,8 +1499,9 @@ def searchsorted(sorted_sequence, values, *, out_int32=False, right=False, side=
     validator.check_value_type("right", right, [bool], "search_sorted")
     dtype = mstype.int32 if bool(out_int32) else mstype.int64
     if (side == "left" and right is True):
-        raise ValueError(f"For 'searchsorted', side and right can't be set to opposites,"
-                         f"got side of left while right was True.")
+        raise ValueError(
+            f"For 'searchsorted', side and right can't be set to opposites,"
+            f"got side of left while right was True.")
     if side == "right":
         right = True
     return search_sorted_(sorted_sequence, values, sorter, dtype, right)
@@ -1661,7 +1699,9 @@ def reverse_sequence(x, seq_lengths, seq_dim, batch_dim=0):
         [[4. 3. 2. 1.]
          [8. 7. 6. 5.]]
     """
-    return _get_cache_prim(P.ReverseSequence)(seq_dim=seq_dim, batch_dim=batch_dim)(x, seq_lengths)
+    return _get_cache_prim(P.ReverseSequence)(seq_dim=seq_dim,
+                                              batch_dim=batch_dim)(x,
+                                                                   seq_lengths)
 
 
 def flatten(input, order='C', *, start_dim=1, end_dim=-1):
@@ -1729,7 +1769,7 @@ def flatten(input, order='C', *, start_dim=1, end_dim=-1):
         x_rank = rank_(input)
         # If input is a 0-dimensional Tensor, a 1-dimensional Tensor will be returned.
         if x_rank in (0, 1):
-            return reshape_(input, (-1,))
+            return reshape_(input, (-1, ))
         perm = ops.make_range(0, x_rank)
         new_order = ops.tuple_reversed(perm)
         input = transpose_(input, new_order)
@@ -1739,7 +1779,7 @@ def flatten(input, order='C', *, start_dim=1, end_dim=-1):
     x_rank = rank_(input)
     if start_dim == 1 and end_dim == -1:
         if x_rank in (0, 1):
-            return reshape_(input, (-1,))
+            return reshape_(input, (-1, ))
         return flatten_(input)
 
     # Check axis.
@@ -1748,7 +1788,7 @@ def flatten(input, order='C', *, start_dim=1, end_dim=-1):
     check_dim_valid(start_dim, end_dim)
     # If input is a 0-dimensional Tensor, a 1-dimensional Tensor will be returned.
     if x_rank in (0, 1):
-        return reshape_(input, (-1,))
+        return reshape_(input, (-1, ))
     # If no dimensions to flatten, return the original object.
     if start_dim == end_dim:
         return input
@@ -1758,7 +1798,7 @@ def flatten(input, order='C', *, start_dim=1, end_dim=-1):
     while idx <= end_dim:
         dim_length *= x_shape[idx]
         idx += 1
-    new_shape = x_shape[:start_dim] + (dim_length,) + x_shape[end_dim + 1:]
+    new_shape = x_shape[:start_dim] + (dim_length, ) + x_shape[end_dim + 1:]
     return reshape_(input, new_shape)
 
 
@@ -3270,7 +3310,11 @@ def tensor_scatter_min(input_x, indices, updates):
     return tensor_scatter_min_(input_x, indices, updates)
 
 
-def tensor_scatter_elements(input_x, indices, updates, axis=0, reduction="none"):
+def tensor_scatter_elements(input_x,
+                            indices,
+                            updates,
+                            axis=0,
+                            reduction="none"):
     """
     Write all elements in `updates` to the index specified by `indices` in `input_x` according to the reduction
     operation specified by `reduction`.
@@ -3348,7 +3392,8 @@ def tensor_scatter_elements(input_x, indices, updates, axis=0, reduction="none")
          [ 5  5 14]
          [ 7 15 11]]
     """
-    return tensor_scatter_elements_ext(input_x, indices, updates, axis, reduction)
+    return tensor_scatter_elements_ext(input_x, indices, updates, axis,
+                                       reduction)
 
 
 def scatter(input, axis, index, src):
@@ -3548,24 +3593,28 @@ def slice_scatter(input, src, axis=0, start=None, end=None, step=1):
     _check_is_tensor("input", input, "slice_scatter")
     _check_is_tensor("src", src, "slice_scatter")
     input_shape = input.shape
-    input_rank, index, axis = _get_slice_scatter_const(
-        input_shape, axis, start, end, step)
+    input_rank, index, axis = _get_slice_scatter_const(input_shape, axis,
+                                                       start, end, step)
 
     src_shape = src.shape
-    index_shape = input_shape[:axis] + (len(index),) + input_shape[axis + 1:]
+    index_shape = input_shape[:axis] + (len(index), ) + input_shape[axis + 1:]
     index_tensor = ms.Tensor(index)
     for _ in builtins.range(axis):
         index_tensor = index_tensor.expand_dims(0)
 
     if index_shape != src_shape:
-        raise ValueError(f"For slice_scatter, src shape should be equal to the slice size,"
-                         f"but got src shape {src_shape} and slice shape {index_shape}")
+        raise ValueError(
+            f"For slice_scatter, src shape should be equal to the slice size,"
+            f"but got src shape {src_shape} and slice shape {index_shape}")
     for _ in builtins.range(input_rank - axis - 1):
         index_tensor = index_tensor.expand_dims(-1)
     index_tensor = index_tensor.broadcast_to(src.shape)
     if index_tensor.dtype not in mstype.int_type:
         index_tensor = index_tensor.astype(mstype.int64)
-    return tensor_scatter_elements(input, axis=axis, indices=index_tensor, updates=src)
+    return tensor_scatter_elements(input,
+                                   axis=axis,
+                                   indices=index_tensor,
+                                   updates=src)
 
 
 def select_scatter(input, src, axis, index):
@@ -3671,8 +3720,8 @@ def space_to_batch_nd(input_x, block_size, paddings):
          [[[3.]]]
          [[[4.]]]]
     """
-    _space_to_batch_nd = _get_cache_prim(
-        P.SpaceToBatchND)(block_size, paddings)
+    _space_to_batch_nd = _get_cache_prim(P.SpaceToBatchND)(block_size,
+                                                           paddings)
     return _space_to_batch_nd(input_x)
 
 
@@ -3740,7 +3789,12 @@ def batch_to_space_nd(input_x, block_shape, crops):
     return _batch_to_space_nd(input_x)
 
 
-def matrix_diag(x, k=0, num_rows=-1, num_cols=-1, padding_value=0, align="RIGHT_LEFT"):
+def matrix_diag(x,
+                k=0,
+                num_rows=-1,
+                num_cols=-1,
+                padding_value=0,
+                align="RIGHT_LEFT"):
     r"""
     Returns a Tensor with the contents in `x` as k[0]-th to k[1]-th diagonals of a matrix, with everything else padded
     with `padding_value`. `num_rows` and `num_cols` specify the dimension of the innermost matrix of the output. If both
@@ -3835,7 +3889,8 @@ def matrix_diag(x, k=0, num_rows=-1, num_cols=-1, padding_value=0, align="RIGHT_
         num_rows = cast_(num_rows, mstype.int32)
     if isinstance(num_cols, int) and not isinstance(num_cols, bool):
         num_cols = cast_(num_cols, mstype.int32)
-    if isinstance(padding_value, (float, int)) and not isinstance(padding_value, bool):
+    if isinstance(padding_value,
+                  (float, int)) and not isinstance(padding_value, bool):
         padding_value = cast_(padding_value, x.dtype)
     matrix_diag_v3 = _get_cache_prim(MatrixDiagV3)(align)
     return matrix_diag_v3(x, k, num_rows, num_cols, padding_value)
@@ -4368,7 +4423,8 @@ def index_select(input, axis, index):
             f"For 'index_select', `input` and `index` must be all tensors.")
     if index.ndim != 1:
         raise ValueError(
-            f"For 'index_select', the dimension of `index` must be 1, but got {index.ndim}")
+            f"For 'index_select', the dimension of `index` must be 1, but got {index.ndim}"
+        )
     axis = _check_check_axis_in_range(axis, input.ndim)
     return gather_(input, index, axis)
 
@@ -4462,10 +4518,12 @@ def is_nonzero(input):
     """
     if not isinstance(input, Tensor):
         raise TypeError(
-            f'For is_nonzero, the input must be a Tensor, but got {type(input)}.')
+            f'For is_nonzero, the input must be a Tensor, but got {type(input)}.'
+        )
     if input.numel() != 1:
         raise ValueError(
-            f"For is_nonzero, the numel of input must be 1, but got {input.numel()}.")
+            f"For is_nonzero, the numel of input must be 1, but got {input.numel()}."
+        )
     out = ops.squeeze(input)
     return bool(out)
 
@@ -4858,24 +4916,29 @@ def split(tensor, split_size_or_sections, axis=0):
         if split_size_or_sections > 0:
             res = _split_int(tensor, split_size_or_sections, arr_axis)
         else:
-            raise ValueError(f"For split, the value of 'split_size_or_sections' must be more than zero, "
-                             f"but got {split_size_or_sections}.")
+            raise ValueError(
+                f"For split, the value of 'split_size_or_sections' must be more than zero, "
+                f"but got {split_size_or_sections}.")
     elif isinstance(split_size_or_sections, (list, tuple)):
         for item in split_size_or_sections:
             if type(item) is not int:
                 raise TypeError(
-                    f"Each element in 'split_size_or_sections' should be integer, but got {type(item)}.")
+                    f"Each element in 'split_size_or_sections' should be integer, but got {type(item)}."
+                )
             if item < 0:
-                raise TypeError(f"Each element in 'split_size_or_sections' should be non-negative, "
-                                f"but got {split_size_or_sections}.")
+                raise TypeError(
+                    f"Each element in 'split_size_or_sections' should be non-negative, "
+                    f"but got {split_size_or_sections}.")
 
         if sum(split_size_or_sections) != tensor.shape[arr_axis]:
-            raise ValueError(f"The sum of 'split_size_or_sections' should be equal to {tensor.shape[arr_axis]}, "
-                             f"but got {sum(split_size_or_sections)}.")
+            raise ValueError(
+                f"The sum of 'split_size_or_sections' should be equal to {tensor.shape[arr_axis]}, "
+                f"but got {sum(split_size_or_sections)}.")
         res = _split_sub_tensors(tensor, split_size_or_sections, arr_axis)
     else:
-        raise TypeError(f"Type of Argument `split_size_or_sections` should be integer, tuple(int) or list(int), "
-                        f"but got {type(split_size_or_sections)}")
+        raise TypeError(
+            f"Type of Argument `split_size_or_sections` should be integer, tuple(int) or list(int), "
+            f"but got {type(split_size_or_sections)}")
     return tuple(res)
 
 
@@ -4922,8 +4985,9 @@ def split_ext(tensor, split_size_or_sections, axis=0):
     elif isinstance(split_size_or_sections, (list, tuple)):
         res = split_with_size(tensor, split_size_or_sections, axis)
     else:
-        raise TypeError(f"Type of Argument `split_size_or_sections` should be integer, tuple(int) or list(int), "
-                        f"but got {type(split_size_or_sections)}")
+        raise TypeError(
+            f"Type of Argument `split_size_or_sections` should be integer, tuple(int) or list(int), "
+            f"but got {type(split_size_or_sections)}")
     return res
 
 
@@ -5125,7 +5189,7 @@ def _tensor_split_sub_tensors(x, indices_or_sections, axis):
     """
     length_along_dim = x.shape[axis]
     indices_or_sections = tuple(indices_or_sections)
-    indices_or_sections += (length_along_dim,)
+    indices_or_sections += (length_along_dim, )
 
     sub_tensors = []
     strides = _list_comprehensions(x.ndim, 1, True)
@@ -5227,21 +5291,24 @@ def tensor_split(input, indices_or_sections, axis=0):
     handle_axis = _canonicalize_axis(axis, input.ndim)
     if type(indices_or_sections) is int:
         if indices_or_sections > 0:
-            res = _tensor_split_sub_int(
-                input, indices_or_sections, handle_axis)
+            res = _tensor_split_sub_int(input, indices_or_sections,
+                                        handle_axis)
         else:
-            raise ValueError(f"For tensor_split, the value of 'indices_or_sections' must be more than zero "
-                             f"but got {indices_or_sections}")
+            raise ValueError(
+                f"For tensor_split, the value of 'indices_or_sections' must be more than zero "
+                f"but got {indices_or_sections}")
     elif isinstance(indices_or_sections, (list, tuple)):
         for item in indices_or_sections:
             if type(item) is not int:
                 raise TypeError(
-                    f"Each element in 'indices_or_sections' should be integer, but got {type(item)}.")
-        res = _tensor_split_sub_tensors(
-            input, indices_or_sections, handle_axis)
+                    f"Each element in 'indices_or_sections' should be integer, but got {type(item)}."
+                )
+        res = _tensor_split_sub_tensors(input, indices_or_sections,
+                                        handle_axis)
     else:
-        raise TypeError(f"Type of Argument `indices_or_sections` should be integer, tuple(int) or list(int), "
-                        f"but got {type(indices_or_sections)}")
+        raise TypeError(
+            f"Type of Argument `indices_or_sections` should be integer, tuple(int) or list(int), "
+            f"but got {type(indices_or_sections)}")
 
     return res
 
@@ -5277,7 +5344,8 @@ def vsplit(input, indices_or_sections):
         raise TypeError(f'expect `x` is a Tensor, but got {type(input)}')
     if input.ndim < 1:
         raise ValueError(
-            f'vsplit expect `x` is a Tensor with at least 1 dimension, but got {input.ndim}')
+            f'vsplit expect `x` is a Tensor with at least 1 dimension, but got {input.ndim}'
+        )
     return tensor_split(input, indices_or_sections, 0)
 
 
@@ -5314,7 +5382,8 @@ def hsplit(input, indices_or_sections):
         raise TypeError(f'expect `x` is a Tensor, but got {type(input)}')
     if input.ndim < 2:
         raise ValueError(
-            f'hsplit expect `x` is a Tensor with at least 2 dimension, but got {input.ndim}')
+            f'hsplit expect `x` is a Tensor with at least 2 dimension, but got {input.ndim}'
+        )
 
     return tensor_split(input, indices_or_sections, 1)
 
@@ -5348,7 +5417,8 @@ def dsplit(input, indices_or_sections):
         raise TypeError(f'expect `x` is a Tensor, but got {type(input)}')
     if input.ndim < 3:
         raise ValueError(
-            f'dsplit expect `x` is a Tensor with at least 3 dimension, but got {input.ndim}')
+            f'dsplit expect `x` is a Tensor with at least 3 dimension, but got {input.ndim}'
+        )
 
     return tensor_split(input, indices_or_sections, 2)
 
@@ -5486,7 +5556,7 @@ def argmax(input, dim=None, keepdim=False):
         input = input.astype(mstype.int32)
     is_dim_none = False
     if dim is None:
-        input = reshape_(input, (-1,))
+        input = reshape_(input, (-1, ))
         dim = 0
         is_dim_none = True
     out = _get_cache_prim(Argmax)(dim, mstype.int64)(input)
@@ -5671,8 +5741,8 @@ def narrow(input, axis, start, length):
     validator.check_value_type("input", input, Tensor, "narrow")
     validator.check_axis_in_range(axis, input.ndim)
     validator.check_int_range(start, 0, input.shape[axis], validator.INC_LEFT)
-    validator.check_int_range(
-        length, 1, input.shape[axis] - start, validator.INC_BOTH)
+    validator.check_int_range(length, 1, input.shape[axis] - start,
+                              validator.INC_BOTH)
 
     begins = [0] * input.ndim
     begins[axis] = start
@@ -5913,8 +5983,8 @@ def _check_unfold_params(param, param_name, param_size):
     """Check the parameters of unfold op."""
     validator.check_value_type(param_name, param, [int, tuple, list], 'unfold')
     param = (param, param) if isinstance(param, int) else param
-    validator.check(param_name + " size", len(param), "",
-                    param_size, validator.IN, 'unfold')
+    validator.check(param_name + " size", len(param), "", param_size,
+                    validator.IN, 'unfold')
     if param_name == "padding":
         validator.check_non_negative_int_sequence(param, param_name, 'unfold')
     else:
@@ -6002,7 +6072,7 @@ def unfold(input, kernel_size, dilation=1, padding=0, stride=1):
                                         pads=padding)
     tmp = unfold_op(input)
     tmp_shape = ops.shape(tmp)
-    out_shape = tmp_shape[:1] + (-1,) + tmp_shape[-1:]
+    out_shape = tmp_shape[:1] + (-1, ) + tmp_shape[-1:]
     out = ops.reshape(tmp, out_shape)
     return out
 
@@ -6018,14 +6088,16 @@ def _check_is_tensor(param_name, input, cls_name):
     """Returns True if input is Tensor."""
     if not isinstance(input, Tensor):
         raise TypeError(
-            f"For {cls_name}, {param_name} must be a Tensor, but got {type(input)}.")
+            f"For {cls_name}, {param_name} must be a Tensor, but got {type(input)}."
+        )
 
 
 @_primexpr
 def _check_diagonal_scatter_shape(diag_shape, src_shape):
     if diag_shape != src_shape:
-        raise ValueError(f"For diagonal_scatter, the shape of src should equal to the shape of input diagonal,"
-                         f"but got src.shape {src_shape} and diagonal shape {diag_shape}.")
+        raise ValueError(
+            f"For diagonal_scatter, the shape of src should equal to the shape of input diagonal,"
+            f"but got src.shape {src_shape} and diagonal shape {diag_shape}.")
 
 
 def diagonal_scatter(input, src, offset=0, dim1=0, dim2=1):
@@ -6104,7 +6176,7 @@ def diagonal_scatter(input, src, offset=0, dim1=0, dim2=1):
     src = src - input_diag
     src = ops.diag_embed(src, offset, dim1, dim2)
     input = input + src
-    begin = (0,) * input.ndim
+    begin = (0, ) * input.ndim
     return slice(input, begin, input_shape)
 
 
@@ -6332,21 +6404,24 @@ def column_stack(tensors):
     """
     if not isinstance(tensors, (list, tuple)):
         raise TypeError(
-            f"For column_stack, the input must be list or tuple of tensors, but got {type(tensors)}.")
+            f"For column_stack, the input must be list or tuple of tensors, but got {type(tensors)}."
+        )
 
     trans_x = ()
     for tensor in tensors:
         if not isinstance(tensor, Tensor):
             raise TypeError(
-                f"For column_stack, the input element must be tensor, but got {type(tensor)}.")
+                f"For column_stack, the input element must be tensor, but got {type(tensor)}."
+            )
         if tensor.ndim < 1:
             tensor = expand_dims(tensor, 0)
         if tensor.ndim == 1:
             tensor = expand_dims(tensor, 1)
-        trans_x += (tensor,)
+        trans_x += (tensor, )
     if not trans_x:
         raise ValueError(
-            f"For column_stack, the input must have at least 1 tensor, but got 0.")
+            f"For column_stack, the input must have at least 1 tensor, but got 0."
+        )
     _concat = _get_cache_prim(P.Concat)(1)
     return _concat(trans_x)
 
@@ -6383,16 +6458,18 @@ def hstack(tensors):
     """
     if not isinstance(tensors, (list, tuple)):
         raise TypeError(
-            f"For hstack, the input must be list or tuple, but got {type(tensors)}.")
+            f"For hstack, the input must be list or tuple, but got {type(tensors)}."
+        )
 
     tuple_of_tensor = ()
     for tensor in tensors:
         if not isinstance(tensor, Tensor):
             raise TypeError(
-                f"For hstack, the input element must be tensor, but got {type(tensor)}.")
+                f"For hstack, the input element must be tensor, but got {type(tensor)}."
+            )
         if tensor.ndim < 1:
             tensor = expand_dims(tensor, 0)
-        tuple_of_tensor += (tensor,)
+        tuple_of_tensor += (tensor, )
     if not tuple_of_tensor:
         raise ValueError(
             "For hstack, the input must have at least 1 tensor, but got 0.")
@@ -6415,7 +6492,7 @@ def _check_axis_valid(axis, ndim):
     if isinstance(axis, (tuple, list)):
         axis = tuple(map(lambda x: _check_check_axis_in_range(x, ndim), axis))
         return axis
-    return (_check_check_axis_in_range(axis, ndim),)
+    return (_check_check_axis_in_range(axis, ndim), )
 
 
 @constexpr
@@ -6424,8 +6501,10 @@ def _get_moved_perm(ndim, source, destination):
     Helper function for movedim, returns permutation after moving axis
     from source to destination.
     """
-    dest_sorted_idx = [i for i, _ in sorted(
-        enumerate(destination), key=operator.itemgetter(1))]
+    dest_sorted_idx = [
+        i
+        for i, _ in sorted(enumerate(destination), key=operator.itemgetter(1))
+    ]
     axis_orig = [i for i in builtins.range(0, ndim) if i not in source]
 
     k = 0
@@ -6553,7 +6632,8 @@ def swapaxes(input, axis0, axis1):
     '''
     if not isinstance(input, Tensor):
         raise TypeError(
-            f'For ops.swapaxes, parameter `input` must be Tensor, but got {type(input)}')
+            f'For ops.swapaxes, parameter `input` must be Tensor, but got {type(input)}'
+        )
 
     axis0, axis1 = _check_swapaxes_axis((axis0, axis1), input.ndim)
     if axis0 == axis1:
@@ -6613,15 +6693,17 @@ def _check_is_int(arg_value, arg_name, op_name):
 
 @_primexpr
 def _check_positive_int(arg_value, arg_name, op_name):
-    arg_value = validator.check_int_range(
-        arg_value, 0, 2147483647, validator.INC_RIGHT, arg_name, op_name)
+    arg_value = validator.check_int_range(arg_value, 0, 2147483647,
+                                          validator.INC_RIGHT, arg_name,
+                                          op_name)
     return arg_value
 
 
 @constexpr
 def _check_axis_range(arg_value, limit, arg_name, op_name):
-    arg_value = validator.check_int_range(
-        arg_value, -limit, limit, validator.INC_LEFT, arg_name, op_name)
+    arg_value = validator.check_int_range(arg_value, -limit, limit,
+                                          validator.INC_LEFT, arg_name,
+                                          op_name)
     return arg_value
 
 
@@ -6643,7 +6725,8 @@ def _cal_reshape(x_shape, rep, axis):
 def _check_rank_range(x_rank, limit, arg_name, op_name):
     if x_rank > limit:
         raise ValueError(
-            f"For {op_name}, the rank of {arg_name} should be less than or equal to {limit}, but got {x_rank}.")
+            f"For {op_name}, the rank of {arg_name} should be less than or equal to {limit}, but got {x_rank}."
+        )
     return x_rank
 
 
@@ -6841,11 +6924,11 @@ def sequence_mask(lengths, maxlen=None):
          [[ True  True False False ]
           [ True  True  True  True ]]]
     """
-    const_utils.check_type_valid(
-        ops.dtype(lengths), [mstype.int64, mstype.int32], 'lengths')
+    const_utils.check_type_valid(ops.dtype(lengths),
+                                 [mstype.int64, mstype.int32], 'lengths')
 
     if maxlen is None:
-        flatten_data = reshape_(lengths, (-1,))
+        flatten_data = reshape_(lengths, (-1, ))
         flatten_data = cast_(flatten_data, mstype.float32)
         _, value = arg_max_with_value_(flatten_data)
         maxlen = cast_(value, mstype.int32)
@@ -6853,8 +6936,8 @@ def sequence_mask(lengths, maxlen=None):
         maxlen = _check_positive_int(maxlen, "maxlen", "sequence_mask")
         maxlen = scalar_to_tensor_(maxlen, mstype.int32)
 
-    range_vector = range_(scalar_to_tensor_(0, mstype.int32),
-                          maxlen, scalar_to_tensor_(1, mstype.int32))
+    range_vector = range_(scalar_to_tensor_(0, mstype.int32), maxlen,
+                          scalar_to_tensor_(1, mstype.int32))
     mask = expand_dims(lengths, -1)
     result = range_vector < mask
     return result
@@ -6962,7 +7045,8 @@ def max_ext(input, dim=None, keepdim=False):
     if dim is None:
         if keepdim is not False:
             raise ValueError(
-                f"For 'max', the `keepdim` must be False when the `dim` is None, but got {keepdim}")
+                f"For 'max', the `keepdim` must be False when the `dim` is None, but got {keepdim}"
+            )
         return max_(input)
     argmax_with_value_op = _get_cache_prim(ArgMaxWithValue)(dim, keepdim)
     indices, values = argmax_with_value_op(input)
@@ -7012,7 +7096,8 @@ def min_ext(input, dim=None, keepdim=False):
     if dim is None:
         if keepdim is not False:
             raise ValueError(
-                f"For 'min', the `keepdim` must be False when the `dim` is None, but got {keepdim}")
+                f"For 'min', the `keepdim` must be False when the `dim` is None, but got {keepdim}"
+            )
         return min_(input)
     argmin_with_value_op = _get_cache_prim(ArgMinWithValue)(dim, keepdim)
     indices, values = argmin_with_value_op(input)
@@ -7082,6 +7167,7 @@ def from_numpy(array):
         [1 2]
     """
     return Tensor.from_numpy(array)
+
 
 __all__ = [
     'unique',
@@ -7223,5 +7309,6 @@ __all__ = [
     'deepcopy',
     'flip',
     'view_as',
+    'type_as',
 ]
 __all__.sort()

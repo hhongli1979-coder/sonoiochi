@@ -12,23 +12,14 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-
 """
 Function operator.
 
 A collection of function to build neural networks or to compute functions.
 """
 
-from . import (
-    array_func,
-    parameter_func,
-    math_func,
-    nn_func,
-    linalg_func,
-    clip_func,
-    fft_func,
-    reshard_func
-)
+from . import (array_func, parameter_func, math_func, nn_func, linalg_func,
+               clip_func, fft_func, reshard_func)
 from .array_func import (
     unique,
     unique_with_pad,
@@ -168,6 +159,7 @@ from .array_func import (
     deepcopy,
     arange_ext,
     view_as,
+    type_as,
 )
 from .parameter_func import (
     assign,
@@ -553,15 +545,7 @@ from .nn_func import (
     hardsigmoid,
     group_norm,
 )
-from .linalg_func import (
-    cond,
-    eig,
-    eigvals,
-    geqrf,
-    svd,
-    pinv,
-    qr
-)
+from .linalg_func import (cond, eig, eigvals, geqrf, svd, pinv, qr)
 from .sparse_func import (
     coalesce,
     coo2csr,
@@ -623,30 +607,11 @@ from .random_func import (
     multinomial_with_replacement,
     randperm,
 )
-from .grad import (
-    grad_func,
-    grad,
-    value_and_grad,
-    jacfwd,
-    jacrev,
-    jet,
-    derivative,
-    jvp,
-    vjp,
-    linearize,
-    stop_gradient,
-    get_grad
-)
-from .debug_func import (
-    print_,
-    tensordump
-)
-from .image_func import (
-    bounding_box_decode,
-    bounding_box_encode,
-    check_valid,
-    crop_and_resize
-)
+from .grad import (grad_func, grad, value_and_grad, jacfwd, jacrev, jet,
+                   derivative, jvp, vjp, linearize, stop_gradient, get_grad)
+from .debug_func import (print_, tensordump)
+from .image_func import (bounding_box_decode, bounding_box_encode, check_valid,
+                         crop_and_resize)
 from .spectral_func import (
     blackman_window,
     bartlett_window,
@@ -657,69 +622,15 @@ from .vmap_func import (
     _VmapGeneralRule,
 )
 from .sparse_unary_func import (
-    csr_cos,
-    csr_tan,
-    csr_inv,
-    csr_exp,
-    csr_relu,
-    csr_expm1,
-    csr_isfinite,
-    csr_asin,
-    csr_sqrt,
-    csr_log,
-    csr_isnan,
-    csr_acos,
-    csr_floor,
-    csr_atan,
-    csr_square,
-    csr_relu6,
-    csr_sinh,
-    csr_ceil,
-    csr_cosh,
-    csr_softsign,
-    csr_log1p,
-    csr_round,
-    csr_tanh,
-    csr_neg,
-    csr_asinh,
-    csr_acosh,
-    csr_abs,
-    csr_isinf,
-    csr_atanh,
-    csr_sigmoid,
-    csr_sin,
-    coo_cos,
-    coo_tan,
-    coo_inv,
-    coo_exp,
-    coo_relu,
-    coo_expm1,
-    coo_isfinite,
-    coo_asin,
-    coo_sqrt,
-    coo_log,
-    coo_isnan,
-    coo_acos,
-    coo_floor,
-    coo_atan,
-    coo_square,
-    coo_relu6,
-    coo_sinh,
-    coo_ceil,
-    coo_cosh,
-    coo_softsign,
-    coo_log1p,
-    coo_round,
-    coo_tanh,
-    coo_neg,
-    coo_asinh,
-    coo_acosh,
-    coo_abs,
-    coo_isinf,
-    coo_atanh,
-    coo_sigmoid,
-    coo_sin
-)
+    csr_cos, csr_tan, csr_inv, csr_exp, csr_relu, csr_expm1, csr_isfinite,
+    csr_asin, csr_sqrt, csr_log, csr_isnan, csr_acos, csr_floor, csr_atan,
+    csr_square, csr_relu6, csr_sinh, csr_ceil, csr_cosh, csr_softsign,
+    csr_log1p, csr_round, csr_tanh, csr_neg, csr_asinh, csr_acosh, csr_abs,
+    csr_isinf, csr_atanh, csr_sigmoid, csr_sin, coo_cos, coo_tan, coo_inv,
+    coo_exp, coo_relu, coo_expm1, coo_isfinite, coo_asin, coo_sqrt, coo_log,
+    coo_isnan, coo_acos, coo_floor, coo_atan, coo_square, coo_relu6, coo_sinh,
+    coo_ceil, coo_cosh, coo_softsign, coo_log1p, coo_round, coo_tanh, coo_neg,
+    coo_asinh, coo_acosh, coo_abs, coo_isinf, coo_atanh, coo_sigmoid, coo_sin)
 from .clip_func import (
     clip_by_value,
     clip_by_norm,
@@ -727,38 +638,17 @@ from .clip_func import (
     clip,
     clip_by_global_norm,
 )
-from .fft_func import (
-    fft,
-    fft2,
-    fftn,
-    fftshift,
-    ifft,
-    ifft2,
-    ifftn,
-    ifftshift,
-    rfft,
-    irfft,
-    rfft2,
-    irfft2,
-    rfftn,
-    irfftn,
-    hfft,
-    ihfft,
-    hfft2,
-    ihfft2,
-    hfftn,
-    ihfftn,
-    fftfreq,
-    rfftfreq
-)
+from .fft_func import (fft, fft2, fftn, fftshift, ifft, ifft2, ifftn,
+                       ifftshift, rfft, irfft, rfft2, irfft2, rfftn, irfftn,
+                       hfft, ihfft, hfft2, ihfft2, hfftn, ihfftn, fftfreq,
+                       rfftfreq)
 from .other_func import (
     depend,
     partial,
     rotary_position_embedding,
 )
 from .reshard_func import (
-    reshard,
-)
+    reshard, )
 
 from ..operations.manually_defined import (rank, scalar_cast)
 
