@@ -26,6 +26,7 @@
 #include "pipeline/pynative/grad/function/func_grad.h"
 #include "pipeline/pynative/grad/ir/ir_grad.h"
 #include "pipeline/pynative/pynative_utils.h"
+#include "pipeline/pynative/grad/grad_utils.h"
 #include "pipeline/jit/ps/pipeline.h"
 #include "ir/cell.h"
 #include "ir/func_graph_cloner.h"
@@ -298,7 +299,7 @@ std::string GetWeightsObjIdsByWeights(const py::object &weights) {
   return weights_obj_id;
 }
 
-void FreeSpecialOpValue(const std::string &op_name, const FrontendOpRunInfoPtr &op_run_info, ValuePtr *const output) {
+void FreeSpecialOpValue(const std::string &op_name, const OpGradInfoPtr &op_grad_info, ValuePtr *const output) {
   // Special cases, manually free more inputs.
   static mindspore::HashSet<std::string> kMulOp{
     kMulOpName,
@@ -329,56 +330,54 @@ void FreeSpecialOpValue(const std::string &op_name, const FrontendOpRunInfoPtr &
   } else if (kMulOp.find(op_name) != kMulOp.end()) {
     // 3. For operators like Mul, the dx ONLY rely on y, and dy ONLY rely on x.
     //    so if y is a valuenode, the dy is useless, we can free x in ahead.
-    bool x_is_const_value = PyNativeAlgo::Common::IsConstant(op_run_info->op_grad_info->input_value_grad_type[kIndex0]);
-    bool y_is_const_value = PyNativeAlgo::Common::IsConstant(op_run_info->op_grad_info->input_value_grad_type[kIndex1]);
-    if (x_is_const_value && op_run_info->op_grad_info->input_value[kIndex1]->isa<tensor::BaseTensor>()) {
-      op_run_info->op_grad_info->input_value[kIndex1] =
-        PyNativeAlgo::Common::CreateFakeValueWithoutDeviceAddress(op_run_info->op_grad_info->input_value[kIndex1]);
+    bool x_is_const_value = PyNativeAlgo::Common::IsConstant(op_grad_info->input_value_grad_type[kIndex0]);
+    bool y_is_const_value = PyNativeAlgo::Common::IsConstant(op_grad_info->input_value_grad_type[kIndex1]);
+    if (x_is_const_value && op_grad_info->input_value[kIndex1]->isa<tensor::BaseTensor>()) {
+      op_grad_info->input_value[kIndex1] =
+        PyNativeAlgo::Common::CreateFakeValueWithoutDeviceAddress(op_grad_info->input_value[kIndex1]);
       MS_LOG(DEBUG) << "Clear device address for inputs[1] of " << op_name;
     }
-    if (y_is_const_value && op_run_info->op_grad_info->input_value[kIndex0]->isa<tensor::BaseTensor>()) {
-      op_run_info->op_grad_info->input_value[kIndex0] =
-        PyNativeAlgo::Common::CreateFakeValueWithoutDeviceAddress(op_run_info->op_grad_info->input_value[kIndex0]);
+    if (y_is_const_value && op_grad_info->input_value[kIndex0]->isa<tensor::BaseTensor>()) {
+      op_grad_info->input_value[kIndex0] =
+        PyNativeAlgo::Common::CreateFakeValueWithoutDeviceAddress(op_grad_info->input_value[kIndex0]);
       MS_LOG(DEBUG) << "Clear device address for inputs[0] of " << op_name;
     }
   } else if (kDivOp.find(op_name) != kDivOp.end()) {
     // 3. For operators like Div, the dy does not rely on output node, so if y is a valuenode, we can free output.
-    if (PyNativeAlgo::Common::IsConstant(op_run_info->op_grad_info->input_value_grad_type[kIndex1])) {
+    if (PyNativeAlgo::Common::IsConstant(op_grad_info->input_value_grad_type[kIndex1])) {
       *output = PyNativeAlgo::Common::CreateFakeValueWithoutDeviceAddress(*output);
       MS_LOG(DEBUG) << "Clear device address for the output of " << op_name;
     }
   }
 }
 
-void FreeUselessValue(const FrontendOpRunInfoPtr &op_run_info, const GradParamPtr &grad_param,
+void FreeUselessValue(const OpGradInfoPtr &op_grad_info, const GradParamPtr &grad_param,
                       const TopCellInfoPtr &top_cell) {
-  MS_EXCEPTION_IF_NULL(op_run_info);
+  MS_EXCEPTION_IF_NULL(op_grad_info);
   MS_EXCEPTION_IF_NULL(grad_param);
   MS_EXCEPTION_IF_NULL(top_cell);
   if (top_cell->is_high_order_top_cell()) {
     return;
   }
 
-  const auto &unused_inputs = BpropExpander::GetUnusedInputs(op_run_info->op_grad_info->op_prim->name());
+  const auto &unused_inputs = BpropExpander::GetUnusedInputs(op_grad_info->op_prim->name());
+  size_t input_size = op_grad_info->input_value.size() - op_grad_info->weight_size;
   for (const auto i : unused_inputs) {
-    if (i < op_run_info->input_size) {
+    if (i < input_size) {
       // Free bprop not used input
-      op_run_info->op_grad_info->input_value[i] =
-        PyNativeAlgo::Common::CreateFakeValueWithoutDeviceAddress(op_run_info->op_grad_info->input_value[i]);
-    } else if (i == op_run_info->input_size) {
+      op_grad_info->input_value[i] =
+        PyNativeAlgo::Common::CreateFakeValueWithoutDeviceAddress(op_grad_info->input_value[i]);
+    } else if (i == input_size) {
       // current op output tensor used in bprop graph, set used_in_bprop_graph which affect follow op free its inputs
-      if (op_run_info->op_grad_info->used_in_bprop_graph) {
-        PyNativeAlgo::Common::SetOutputUsedInBpropGraph(op_run_info->op_grad_info->out_value);
-      } else {
+      if (!op_grad_info->used_in_bprop_graph) {
         // Process output, free bprop not used output value
-        op_run_info->op_grad_info->out_value =
-          PyNativeAlgo::Common::CreateFakeValueWithoutDeviceAddress(op_run_info->op_grad_info->out_value);
+        op_grad_info->out_value = PyNativeAlgo::Common::CreateFakeValueWithoutDeviceAddress(op_grad_info->out_value);
         grad_param->out_used_in_bporp_graph = false;
       }
     }
   }
   // Free special op memory
-  FreeSpecialOpValue(op_run_info->op_grad_info->op_prim->name(), op_run_info, &op_run_info->op_grad_info->out_value);
+  FreeSpecialOpValue(op_grad_info->op_prim->name(), op_grad_info, &op_grad_info->out_value);
 }
 
 GradParamPtr CreateOpGradParam(const FrontendOpRunInfoPtr &op_run_info, const TopCellInfoPtr &top_cell) {
@@ -387,7 +386,7 @@ GradParamPtr CreateOpGradParam(const FrontendOpRunInfoPtr &op_run_info, const To
   op_run_info->op_grad_info->out_abs = op_run_info->base_op_run_info.abstract;
 
   auto grad_param = std::make_shared<GradParam>(op_run_info->op_grad_info, top_cell->use_dynamic_shape_process());
-  FreeUselessValue(op_run_info, grad_param, top_cell);
+  FreeUselessValue(op_run_info->op_grad_info, grad_param, top_cell);
   return grad_param;
 }
 
@@ -481,7 +480,7 @@ void SetCustomBpropInputs(const py::object &obj, autograd::CustomContext *contex
         MS_EXCEPTION_IF_NULL(tensor);
         (void)context->inputs.emplace_back(tensor);
         (void)context->input_value_grad_type.emplace_back(
-          PyNativeAlgo::Common::SetValueGradInfo(tensor, InputType::kConstant));
+          PyNativeAlgo::AutoGradUtil::SetValueGradInfo(tensor, InputType::kConstant));
       }
     }
   }
@@ -588,7 +587,7 @@ void GradExecutor::HandleInputArgsForTopCell(const InputArgsInfoPtr &input_args_
     const auto &v = input_value[i];
     auto param_i_abs = PyNativeAlgo::Common::SetAbstractValueToAnyValue(v->ToAbstract());
     if (!top_cell()->is_bprop_need_get_forward_graph()) {
-      (void)PyNativeAlgo::Common::SetValueGradInfo(v, InputType::kInput);
+      (void)PyNativeAlgo::AutoGradUtil::SetValueGradInfo(v, InputType::kInput);
       (void)input_param_values.emplace_back(v);
       (void)abs_list.emplace_back(param_i_abs);
     }
@@ -911,15 +910,15 @@ void GradExecutor::SetForwardLastNodeInfo(const ValuePtr &v) const {
     value = coo_tensorptr->GetValues();
   }
   // Set last output abstract and will be used for sens
-  auto fake_v = PyNativeAlgo::Common::CreateFakeValueWithoutDeviceAddress(value);
-  (void)PyNativeAlgo::Common::SetValueGradInfo(fake_v, InputType::kOpOutput);
-  top_cell()->SetLastOutputValueForwardOutputFlag(fake_v);
+  (void)PyNativeAlgo::AutoGradUtil::SetValueGradInfo(value, InputType::kOpOutput);
+  top_cell()->SetLastOutputValueForwardOutputFlag(value);
+  auto fake_val = ShallowCopyTensorValue(value);
   if (forward()->enable_async()) {
     auto auto_grad_cell_ptr = top_cell()->auto_grad_cell_ptr();
-    auto task = [auto_grad_cell_ptr, fake_v]() { auto_grad_cell_ptr->UpdateOutputNodeOfTopCell(fake_v); };
+    auto task = [auto_grad_cell_ptr, fake_val]() { auto_grad_cell_ptr->UpdateOutputNodeOfTopCell(fake_val); };
     DispatchGradQueueTask(std::move(task));
   } else {
-    top_cell()->auto_grad_cell_ptr()->UpdateOutputNodeOfTopCell(fake_v);
+    top_cell()->auto_grad_cell_ptr()->UpdateOutputNodeOfTopCell(fake_val);
   }
 }
 
@@ -1731,7 +1730,7 @@ void GradExecutor::MakeNestedCnode(bool has_custom_bprop, const std::vector<Valu
   op_run_info->requires_grad = true;
   op_run_info->op_grad_info->input_value = forward_args;
   op_run_info->input_size = forward_args.size();
-  auto out_value = PyNativeAlgo::DataConvert::BaseRefToValue(out, true, true, top_cell_->op_index());
+  auto out_value = PyNativeAlgo::AutoGradUtil::BaseRefToValue(out, true, true, top_cell_->op_index());
   MS_EXCEPTION_IF_NULL(out_value);
   // Get output values
   if (has_custom_bprop && !out_value->isa<ValueSequence>()) {
@@ -2197,7 +2196,7 @@ void GradExecutor::CallCustomBprop(const py::object &obj, const py::object out, 
   for (size_t i = 0; i < args.size(); ++i) {
     auto input = PyNativeAlgo::DataConvert::PyObjToValue(args[i]);
     (void)context.input_value_grad_type.emplace_back(
-      PyNativeAlgo::Common::SetValueGradInfo(input, InputType::kConstant));
+      PyNativeAlgo::AutoGradUtil::SetValueGradInfo(input, InputType::kConstant));
     (void)context.inputs.emplace_back(std::move(input));
     list_inputs.append(args[i]);
   }
@@ -2206,7 +2205,7 @@ void GradExecutor::CallCustomBprop(const py::object &obj, const py::object out, 
   if (context.is_recompute) {
     output = ConvertOutputValueToTensor(output, !top_cell()->jit_out_has_dict());
   }
-  (void)PyNativeAlgo::Common::SetValueGradInfo(output, InputType::kOpOutput);
+  (void)PyNativeAlgo::AutoGradUtil::SetValueGradInfo(output, InputType::kOpOutput);
   context.output = std::move(output);
   context.original_output = out;
   SetCustomBpropInputs(obj, &context);
@@ -2243,18 +2242,18 @@ void GradExecutor::SaveOutputNodeMap(const std::string &obj_id, const FrontendOp
 void GradExecutor::DoOpGrad(const FrontendOpRunInfoPtr &op_run_info) const {
   MS_EXCEPTION_IF_NULL(op_run_info);
   top_cell()->GetOpInfo(op_run_info, false);
-  auto pre_top_cell = PyNativeAlgo::AutoGrad::FindPreTopcell(this, op_run_info->op_grad_info,
-                                                             op_run_info->op_grad_info->op_info, op_run_info->real_out);
+  auto pre_top_cell = PyNativeAlgo::Common::FindPreTopcell(this, op_run_info->op_grad_info,
+                                                           op_run_info->op_grad_info->op_info, op_run_info->real_out);
   auto &&grad_param = CreateOpGradParam(op_run_info, top_cell());
   if (forward()->enable_async()) {
     auto auto_grad_cell_ptr = top_cell()->auto_grad_cell_ptr();
     auto task = [auto_grad_cell_ptr, grad_param, pre_top_cell, this]() {
-      PyNativeAlgo::AutoGrad::UpdateGradOpInfo(this, grad_param->op_grad_info, pre_top_cell, false);
+      PyNativeAlgo::Common::UpdateGradOpInfo(this, grad_param->op_grad_info, pre_top_cell, false);
       (void)auto_grad_cell_ptr->KPynativeOp(grad_param);
     };
     DispatchGradQueueTask(std::move(task));
   } else {
-    PyNativeAlgo::AutoGrad::UpdateGradOpInfo(this, grad_param->op_grad_info, pre_top_cell, false);
+    PyNativeAlgo::Common::UpdateGradOpInfo(this, grad_param->op_grad_info, pre_top_cell, false);
     (void)top_cell()->auto_grad_cell_ptr()->KPynativeOp(grad_param);
   }
 }

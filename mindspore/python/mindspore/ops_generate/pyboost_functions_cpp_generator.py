@@ -103,6 +103,8 @@ class PyboostFunctionsGenerator(BaseGenerator):
             # communication operators have different func template
             function_tpl = self.PYBOOST_COMM_FUNCTION_TEMPLATE \
                 if op_proto.op_dispatch.is_comm_op else self.PYBOOST_FUNCTION_TEMPLATE
+            view_arg_str = grad_args_str[0] if op_proto.op_view and grad_args_str else 'nullptr'
+            multi_output_str = 'Multi' if pyboost_utils.is_op_multi_output(op_proto.op_returns) else ''
             pyboost_func_str += function_tpl.replace(func_name=op_pyboost_func_name,
                                                      op_def_name=op_def_name_str,
                                                      type_num=type_num,
@@ -115,7 +117,9 @@ class PyboostFunctionsGenerator(BaseGenerator):
                                                      optional_to_value=optional_to_value_str,
                                                      call_args=call_args_str,
                                                      grad_args=grad_args_str,
-                                                     cast_args=cast_args_str)
+                                                     cast_args=cast_args_str,
+                                                     view_arg=view_arg_str,
+                                                     is_multi=multi_output_str)
             pyboost_func_str = pyboost_func_str + template.NEW_LINE + template.NEW_LINE
             pyboost_op_name = op_parser.get_pyboost_name()
             pyboost_func_name = op_parser.get_pyboost_func_name()
