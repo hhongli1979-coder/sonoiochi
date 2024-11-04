@@ -55,7 +55,7 @@ void MatmulAllReduceAddRmsNormAscend::GetWorkSpaceInfo(const std::vector<KernelT
   const auto &commTurn_ = std::get<3>(params);
   const auto &streamMode_ = std::get<4>(params);
 
-  GetWorkspaceForResize(inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], inputs[kIndex3], inputs[kIndex4], eps_,
+  GetWorkspaceForResize(inputs[kIndex0], inputs[kIndex1], nullptr, inputs[kIndex3], inputs[kIndex4], eps_,
                         group_, reduceOp_, commTurn_, streamMode_, outputs[kIndex0], outputs[kIndex1]);
 }
 
@@ -70,7 +70,7 @@ bool MatmulAllReduceAddRmsNormAscend::Launch(const std::vector<KernelTensor *> &
   const auto &commTurn_ = std::get<3>(params);
   const auto &streamMode_ = std::get<4>(params);
 
-  RunOp(stream_ptr, workspace, inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], inputs[kIndex3], inputs[kIndex4],
+  RunOp(stream_ptr, workspace, inputs[kIndex0], inputs[kIndex1], nullptr, inputs[kIndex3], inputs[kIndex4],
         eps_, group_, reduceOp_, commTurn_, streamMode_, outputs[kIndex0], outputs[kIndex1]);
         
   return true;
