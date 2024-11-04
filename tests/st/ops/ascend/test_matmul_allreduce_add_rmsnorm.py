@@ -86,7 +86,7 @@ def test_matmul_allreduce_add_rmsnorm_forward(mode, tensor_type):
         matmulallreduceaddrmsnormnet.set_jit_config(JitConfig(jit_level="O0", infer_boost="on"))
         matmul_allreduce_add_rmsnormnet.set_jit_config(JitConfig(jit_level="O0", infer_boost="on"))
     expect_output = matmul_allreduce_add_rmsnormnet(x1_tensor, x2_tensor, residual_tensor, gamma_tensor)
-    output = matmulallreduceaddrmsnormnet(x1_tensor, x2_tensor, bias_tensor, residual_tensor, gamma_tensor, group, epsilon)
+    output = matmulallreduceaddrmsnormnet(x1_tensor, x2_tensor, bias_tensor, residual_tensor, gamma_tensor, epsilon, group)
 
     # compare
     assert np.allclose(output[0].float().asnumpy(), expect_output[0].float().asnumpy(), rtol=5e-3, atol=5e-3)
