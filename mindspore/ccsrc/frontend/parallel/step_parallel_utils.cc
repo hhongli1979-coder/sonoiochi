@@ -1072,6 +1072,7 @@ AnfNodePtr GetChildCastNode(const AnfNodePtr &node_ptr, const NodeUsersMap &node
   }
   auto users = node_users_map.at(node_ptr);
   for (auto &node_user : users) {
+    MS_EXCEPTION_IF_NULL(node_user.first);
     cnode = node_user.first->cast<CNodePtr>();
     if (!cnode || !cnode->in_forward_flag()) {
       continue;
