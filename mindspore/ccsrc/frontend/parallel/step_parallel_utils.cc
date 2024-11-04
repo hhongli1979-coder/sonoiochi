@@ -2133,7 +2133,7 @@ OperatorInfoPtr CreateOperatorInfo(const CNodePtr &cnode) {
   (*op_info).set_input_value(input_value);
   (*op_info).set_outputs_dtype(cnode->Type());
   (*op_info).set_cnode(cnode);
-  if (InDynamicGraph(cnode) && IsDynamicShapesList(shape_list)) {
+  if (IsForwordDynamicShape() && IsDynamicShapesList(shape_list)) {
     Shapes in_real_divisors;
     Shapes out_real_divisors;
     in_real_divisors = GetRealDivisorSymbols(shape_list[INPUT_SYMBOLS_INDEX], symbol_list[INPUT_SYMBOLS_INDEX]);

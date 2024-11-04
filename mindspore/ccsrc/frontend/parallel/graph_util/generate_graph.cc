@@ -149,15 +149,19 @@ const char *GetOpPythonPath(const char *op_name) {
 
 ValuePtr CreateOpInstance(const OperatorAttrs &attrs, const OperatorName &op_name, const std::string &instance_name) {
   const auto op_path = GetOpPythonPath(op_name.c_str());
+
   std::vector<py::object> arg_list;
   (void)std::transform(attrs.begin(), attrs.end(), std::back_inserter(arg_list),
                        [](const Attr &attr) { return ValueToPyData(attr.second); });
+
   py::object obj =
     python_adapter::CallPyFn(GET_OP_FUNCTION_PATH, GET_OP_FUNCTION, op_name, op_path, instance_name, arg_list);
+
   ValuePtr op_instance = nullptr;
   bool succ = parse::ConvertData(obj, &op_instance);
+
   if (!succ) {
-    MS_LOG(ERROR) << "Failure:get Python op " << op_path << " from " << op_name << " fail";
+    MS_LOG(ERROR) << "Failure: get Python op " << op_path << " from " << op_name << " fail";
     return nullptr;
   }
   return op_instance;
@@ -167,7 +171,6 @@ std::vector<AnfNodePtr> ConvertToRealInputs(const OperatorName &op_name, const s
                                             const AnfNodePtrList &inputs, const OperatorAttrs &attrs) {
   auto op_def = mindspore::ops::GetOpDef(op_name);
   if (op_def == nullptr) {
-    // Create old op from python for creating some attr in __init__.
     auto prim_value = CreateOpInstance(attrs, op_name, instance_name);
     AnfNodePtrList node_inputs = {NewValueNode(prim_value)};
     node_inputs.insert(node_inputs.end(), inputs.begin(), inputs.end());

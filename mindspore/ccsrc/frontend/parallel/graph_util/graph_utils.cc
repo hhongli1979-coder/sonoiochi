@@ -123,6 +123,7 @@ AnfNodePtr GetAccuGrad(const std::vector<AnfNodePtr> &parameters, const std::str
 
     auto param_ptr = param->cast<ParameterPtr>();
     MS_EXCEPTION_IF_NULL(param_ptr);
+
     auto accu_grads_name = std::string(ACCU_GRADS) + "." + weight_name;
     if (param_ptr->name() == accu_grads_name) {
       MS_LOG(INFO) << "Find the accumulation grad node: " << param_ptr->name();
@@ -144,6 +145,7 @@ std::vector<AnfNodePtr> CreateMirrorInput(const FuncGraphPtr &root, const Operat
 
   int64_t grad_accumulation_step = ParallelContext::GetInstance()->grad_accumulation_step();
   int64_t split_stage_num = ParallelContext::GetInstance()->pipeline_stage_split_num();
+
   if (grad_accumulation_step > 1 || split_stage_num > 1) {
     auto parameters = root->parameters();
     grad_accu = GetAccuGrad(parameters, weight_name);
@@ -173,9 +175,8 @@ std::vector<AnfNodePtr> CreateMirrorInput(const FuncGraphPtr &root, const Operat
       (void)new_node_input.insert(new_node_input.cbegin() + position - 1, val);
     }
   }
-
   new_node_input = ConvertToRealInputs(op_name, instance_name, new_node_input, arg_forward.first);
-  // if the op have 'group' attr, set the rank list name for the op
+
   SetCommunicationOpGroupLabel(new_node_input);
   return new_node_input;
 }
@@ -746,17 +747,18 @@ Status ConvertParamsToInputs(const Operator &op, const TensorRedistributionPtr &
 std::vector<AnfNodePtr> CreateInput(const Operator &op, const AnfNodePtr &pre_node, const std::string &instance_name,
                                     const CNodePtr &cur_cnode) {
   MS_EXCEPTION_IF_NULL(pre_node);
-  OperatorArgs arg_forward = op.second;
-  OperatorParams params = arg_forward.second;
 
+  OperatorArgs arg_forward = op.second;
+
+  OperatorParams params = arg_forward.second;
   std::vector<AnfNodePtr> new_node_input = {pre_node};
   MS_LOG(INFO) << "CreateInput param.empty=" << params.empty() << ", pre_node=" << pre_node->fullname_with_scope()
                << ", op=" << op.first;
+
   bool is_done = false;
   if (cur_cnode != nullptr) {
     TensorRedistributionPtr tensor_redistribution = GetTensorRedistributionFromCNode(cur_cnode);
-    // 1. Only deal with Reshape in user scripts.
-    // 2. Deal with non-user Reshape. If only have StrideSliceD, Concat and Split cannot reach.
+
     if (tensor_redistribution != nullptr &&
         (tensor_redistribution->IsAssembledStaticShape() || tensor_redistribution->IsMultiDynamicAxisReshape())) {
       MS_LOG(DEBUG) << cur_cnode->fullname_with_scope() << " distribute_operator is not nullptr";
@@ -771,7 +773,6 @@ std::vector<AnfNodePtr> CreateInput(const Operator &op, const AnfNodePtr &pre_no
   }
 
   if (IsToBeInsertedSplitOp(op) && !is_done && cur_cnode != nullptr) {
-    // it means Split on static shape scene.
     auto ret = ConvertSplitInputs(params, cur_cnode->func_graph(), &new_node_input);
     MS_EXCEPTION_IF_CHECK_FAIL(ret == SUCCESS, "Insert split op failed.");
     is_done = true;
@@ -790,7 +791,7 @@ std::vector<AnfNodePtr> CreateInput(const Operator &op, const AnfNodePtr &pre_no
   if (!IsToBeInsertedSplitOp(op)) {
     new_node_input = ConvertToRealInputs(op.first, instance_name, new_node_input, arg_forward.first);
   }
-  // if the op have 'group' attr, set the rank list name for the op
+
   SetCommunicationOpGroupLabel(new_node_input);
   return new_node_input;
 }
@@ -856,7 +857,6 @@ std::vector<AnfNodePtr> ReplaceOpInput(const Operator &replace_op, const std::st
 CNodePtr InsertNode(const Operator &op, const CNodePtr &node, size_t index, const AnfNodePtr &pre_node,
                     const FuncGraphPtr &func_graph, const std::string &instance_name, const std::string &param_name,
                     const FuncGraphPtr &root, const TensorRedistributionPtr &tensor_redistribution) {
-  // insert new node before the node
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(func_graph);
   FuncGraphManagerPtr manager = func_graph->manager();
@@ -872,10 +872,12 @@ CNodePtr InsertNode(const Operator &op, const CNodePtr &node, size_t index, cons
   }
 
   CNodePtr new_node = func_graph->NewCNode(node_input);
+
   MS_EXCEPTION_IF_NULL(new_node);
   if (instance_name.find(SPLIT_SENS) == std::string::npos) {
     new_node->set_in_forward_flag(true);  // mark forward flag
   }
+
   auto new_node_value = node_input[0]->cast<ValueNodePtr>();
   MS_EXCEPTION_IF_NULL(new_node_value);
   auto new_node_prim = new_node_value->value()->cast<PrimitivePtr>();
@@ -904,6 +906,7 @@ CNodePtr InsertNode(const Operator &op, const CNodePtr &node, size_t index, cons
       new_node->AddPrimalAttr(MICRO, node->GetPrimalAttr(MICRO));
     }
   }
+
   manager->SetEdge(node, SizeToInt(index), new_node);
   MS_LOG(INFO) << "Insert " << instance_name << " success";
   return new_node;
