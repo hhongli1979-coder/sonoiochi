@@ -1679,7 +1679,35 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         Alias for :func:`mindspore.Tensor.abs`.
         """
         return self.abs()
+        
+    def floor_(self):
+        r"""
+        Rounds a tensor down to the closest integer element-wise.
 
+        .. math::
+            out_i = \lfloor input_i \rfloor
+
+        .. warning::
+
+            This is an experimental API that is subject to change or deletion.
+
+        Returns:
+            Return a tensor with the same shape of input.
+
+        Supported Platforms:
+            ``Ascend``
+
+        Examples:
+            >>> import numpy as np
+            >>> import mindspore
+            >>> from mindspore import Tensor
+            >>> x = Tensor(np.array([1.1, 2.5, -1.5], mindspore.float32)
+            >>> x.floor_()
+            >>> print(x)
+            [1. 2. -2.]
+        """
+        return tensor_operator_registry.get('floor_')(self)
+    
     def floor_divide(self, other):
         """
         For details, please refer to :func:`mindspore.ops.floor_divide`.
@@ -2555,6 +2583,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             axis = validator.check_axis_valid(axis, self.ndim)
 
         return self.max(axis, keepdims) - self.min(axis, keepdims)
+
     def clamp_(self, min=None, max=None):
         r"""
         Clamps tensor values between the specified minimum value and maximum value.
