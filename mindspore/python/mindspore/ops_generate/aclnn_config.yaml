@@ -74,6 +74,7 @@ StackExt: 'aclnnStack'
 TopkExt: 'aclnnTopk'
 WeightQuantBatchMatmul: 'aclnnWeightQuantBatchMatmulV2'
 TraceExt: 'aclnnTrace'
+PromptFlashAttention: 'aclnnPromptFlashAttentionV3'
 IncreFlashAttention: 'aclnnIncreFlashAttentionV4'
 AdaptiveAvgPool2DExt: 'aclnnAdaptiveAvgPool2d'
 AdaptiveAvgPool2DGradExt: 'aclnnAdaptiveAvgPool2dBackward'
@@ -323,6 +324,9 @@ MishGradExt: 'aclnnMishBackward'
 # 301
 TrilExt: 'aclnnTril'
 
+# 520
+BincountExt: 'aclnnBincount'
+
 # 538
 HistcExt: 'aclnnHistc'
 
@@ -332,6 +336,9 @@ LogAddExp: 'aclnnLogAddExp'
 # 556
 LogSigmoid: 'aclnnLogSigmoidForward'
 LogSigmoidGrad: 'aclnnLogSigmoidBackward'
+
+# 557
+LogSumExp: 'aclnnLogSumExp'
 
 # 679
 Swiglu: 'aclnnSwiGlu'

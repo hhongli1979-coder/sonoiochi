@@ -697,7 +697,7 @@ REG_BPROP_BUILDER("Dense").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
         dx = ib->OutZeros(x);
       }
       if (w->need_compute_grad_out()) {
-        dw = ib->Mv(ib->Transpose(x, ib->Value(ShapeVector{1, 0})), dout);
+        dw = ib->Emit("MatMulExt", {ib->Transpose(x, ib->Value(ShapeVector{1, 0})), dout});
         if (is_complex) {
           dw = ib->Emit("Conj", {dw});
         }
@@ -1298,6 +1298,22 @@ REG_BPROP_BUILDER("NLLLoss").SetBody(BODYFUNC(ib) {
   return {dx, ib->OutZeros(labels), ib->OutZeros(weight), ib->OutZeros(reduction), ib->OutZeros(ignore_index)};
 });
 
+REG_BPROP_BUILDER("NLLLoss2d").SetBody(BODYFUNC(ib) {
+  // logits,labels weight reduction
+  auto logits = ib->GetInput(kIndex0);
+  auto labels = ib->GetInput(kIndex1);
+  auto weight = ib->GetInput(kIndex2);
+  auto reduction = ib->GetInput(kIndex3);
+  auto ignore_index = ib->GetInput(kIndex4);
+
+  auto out = ib->GetInput(kIndex5);
+  auto dout = ib->GetInput(kIndex6);
+  auto total_weight = ib->TupleGetItem(out, 1);
+  auto dout_x = ib->TupleGetItem(dout, 0);
+  auto dx = ib->Emit("NLLLoss2dGrad", {dout_x, logits, labels, weight, reduction, ignore_index, total_weight});
+  return {dx, ib->OutZeros(labels), ib->OutZeros(weight), ib->OutZeros(reduction), ib->OutZeros(ignore_index)};
+});
+
 REG_BPROP_BUILDER("ResizeBilinear").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto dout = ib->GetInput(kIndex2);
@@ -1355,6 +1371,8 @@ REG_BPROP_BUILDER("L1LossExt").SetUnusedInputs({i3}).SetBody((BODYFUNC(ib) {
   auto dx = ib->Emit("L1LossBackwardExt", {grad_output, input, target, reduction});
   auto dy = ib->Emit("L1LossBackwardExt", {grad_output, target, input, reduction});
   std::vector<NodePtr> ret = BinopGradCommon(ib, input, target, dx, dy);
+  ret[kIndex0] = ib->Cast(ret[kIndex0], ib->GetDtype(input));
+  ret[kIndex1] = ib->Cast(ret[kIndex1], ib->GetDtype(target));
   ret.emplace_back(ib->OutZeros(reduction));
   return ret;
 }));

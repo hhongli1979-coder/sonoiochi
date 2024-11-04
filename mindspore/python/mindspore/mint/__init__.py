@@ -35,6 +35,7 @@ from mindspore.ops.function.array_func import unique_ext as unique
 from mindspore.ops.function.array_func import chunk_ext as chunk
 from mindspore.ops.function.math_func import isclose
 from mindspore.ops.auto_generate import abs
+from mindspore.ops.auto_generate import clone
 # 1
 from mindspore.ops.function.math_func import divide, div
 from mindspore.ops.auto_generate import topk_ext as topk
@@ -321,6 +322,7 @@ from mindspore.ops.auto_generate import erfc
 from mindspore.ops.auto_generate import expm1
 # 208
 from mindspore.ops.function.array_func import eye
+from mindspore.ops.function.random_func import randperm_ext as randperm
 from mindspore.ops.function.random_func import rand_ext as rand
 from mindspore.ops.function.random_func import rand_like_ext as rand_like
 from mindspore.ops.function.random_func import randn_ext as randn
@@ -356,6 +358,8 @@ from mindspore.ops.auto_generate import outer_ext as outer
 
 # 304
 from mindspore.ops.function.array_func import tril_ext as tril
+# 520
+from mindspore.ops.function.math_func import bincount_ext as bincount
 
 # 305
 from mindspore.ops import triu
@@ -366,12 +370,17 @@ from mindspore.ops.function.math_func import histc_ext as histc
 # 553
 from mindspore.ops.auto_generate import logaddexp_ext as logaddexp
 
+# 557
+from mindspore.ops.auto_generate import logsumexp_ext as logsumexp
+
 # 610
 from mindspore.ops.function.math_func import nan_to_num
 
 # 695
 from mindspore.ops.auto_generate import count_nonzero
 
+#1007
+from mindspore.ops.auto_generate import t_ext as t
 
 def add(input, other, *, alpha=1):
     r"""
@@ -549,6 +558,53 @@ def all(input, dim=None, keepdim=False):
         [False True]
     """
     return ops.function.math_func.all(input, dim, keepdim)
+
+
+def allclose(input, other, rtol=1e-05, atol=1e-08, equal_nan=False):
+    """
+    Returns a new Tensor with boolean elements representing if each element of `input`
+    is “close” to the corresponding element of `other`. Closeness is defined as:
+
+    .. math::
+        |input-other| ≤ atol + rtol × |other|
+
+    .. warning:
+            This is an experimental API that is subject to change or deletion.
+
+    Args:
+        input (Tensor): First tensor to compare.
+            Support dtype: float16, float32, float64, int8, int16, int32, int64 and uint8.
+            On Ascend, more dtypes are support: bool and bfloat16.
+        other (Tensor): Second tensor to compare. Dtype must be same as `input`.
+        rtol (Union[float, int, bool], optional): Relative tolerance. Default: ``1e-05`` .
+        atol (Union[float, int, bool], optional): Absolute tolerance. Default: ``1e-08`` .
+        equal_nan (bool, optional): If ``True`` , then two NaNs will be considered equal. Default: ``False``.
+
+    Returns:
+        A bool Scalar.
+
+    Raises:
+        TypeError: `input` or `other` is not Tensor.
+        TypeError: `input` or `other` dtype is not support.
+        TypeError: `atol` or `rtol` is not float, int or bool.
+        TypeError: `equal_nan` is not bool.
+        TypeError: `input` and `other` have different dtypes.
+        ValueError: `input` and `other` cannot broadcast.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> input = Tensor(np.array([1.3, 2.1, 3.2, 4.1, 5.1]), mindspore.float16)
+        >>> other = Tensor(np.array([1.3, 3.3, 2.3, 3.1, 5.1]), mindspore.float16)
+        >>> output = mint.allclose(input, other)
+        >>> print(output)
+        False
+    """
+    return isclose(input, other, rtol, atol, equal_nan).all().item()
 
 
 def cat(tensors, dim=0):
@@ -1158,7 +1214,8 @@ def item(input):
     if not isinstance(input, Tensor):
         raise TypeError(f"the input must be a Tensor, but got {type(input)}")
     if input.size != 1:
-        raise RuntimeError("a Tensor with {} elements cannot be converted to Scalar".format(input.size))
+        raise RuntimeError(
+            "a Tensor with {} elements cannot be converted to Scalar".format(input.size))
     return input.asnumpy().item()
 
 
@@ -1672,6 +1729,7 @@ __all__ = [
     'ones_like',
     'zeros_like',
     'abs',
+    'clone',
     'erf',
     'where',
     'isclose',
@@ -1747,6 +1805,7 @@ __all__ = [
     # 31
     'cummax',
     'cummin',
+    'einsum',
     'sub',
     # 33
     'split',
@@ -1982,6 +2041,7 @@ __all__ = [
 
     # 256
     'median',
+    'randperm',
     'rand',
     'rand_like',
     'randn',
@@ -2014,17 +2074,29 @@ __all__ = [
     # 305
     'triu',
 
+    # 406
+    'allclose',
+
+    # 520
+    'bincount',
+
     # 538
     'histc',
 
     # 553
     'logaddexp',
 
+    # 557
+    'logsumexp',
+
     # 610
     'nan_to_num',
 
     # 695
     'count_nonzero',
+
+    # 1007
+    't',
 ]
 
 setattr(tensor_operator_registry_for_mint, 'add', add)
@@ -2039,7 +2111,8 @@ setattr(tensor_operator_registry_for_mint, 'item', item)
 setattr(tensor_operator_registry_for_mint, 'max', max)
 setattr(tensor_operator_registry_for_mint, 'mean', mean)
 setattr(tensor_operator_registry_for_mint, 'min', min)
-setattr(tensor_operator_registry_for_mint, 'repeat_interleave', repeat_interleave)
+setattr(tensor_operator_registry_for_mint,
+        'repeat_interleave', repeat_interleave)
 setattr(tensor_operator_registry_for_mint, 'ne', ne)
 setattr(tensor_operator_registry_for_mint, 'round', round)
 setattr(tensor_operator_registry_for_mint, 'sin', sin)

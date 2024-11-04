@@ -1030,6 +1030,11 @@ REG_BPROP_BUILDER("Identity").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
   return {dout};
 });
 
+REG_BPROP_BUILDER("Clone").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
+  auto dout = ib->GetInput(kIndex2);
+  return {dout};
+});
+
 REG_BPROP_BUILDER("Range").SetUnusedInputs({i0, i1, i2, i3, i4}).SetBody(ReturnZeros);
 REG_BPROP_BUILDER("Arange").SetUnusedInputs({i0, i1, i2}).SetBody(ReturnZeros);
 
@@ -1139,7 +1144,7 @@ REG_BPROP_BUILDER("Eye").SetUnusedInputs({i0, i1, i3, i4}).SetBody(BODYFUNC(ib) 
   return {ib->OutZeros(n), ib->OutZeros(m), ib->OutZeros(t)};
 });
 
-REG_BPROP_BUILDER("Select").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("Select").SetUnusedInputs({i1, i2, i3}).SetBody(BODYFUNC(ib) {
   auto cond = ib->GetInput(kIndex0);
   auto x = ib->GetInput(kIndex1);
   auto y = ib->GetInput(kIndex2);
@@ -1297,6 +1302,16 @@ REG_BPROP_BUILDER("Reshape").SetUnusedInputs({i0, i1, i2}).SetBody(BODYFUNC(ib) 
     dx = ib->Reshape(dout, ib->Shape(x));
   }
   return {dx, ib->OutZeros(shp)};
+});
+
+REG_BPROP_BUILDER("ViewAs").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto other = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  auto shape_x = ib->Shape(x);
+  NodePtr dx;
+  dx = ib->Reshape(dout, shape_x);
+  return {dx, ib->OutZeros(other)};
 });
 
 REG_BPROP_BUILDER("NonZero").SetUnusedInputs({i0, i1, i2}).SetBody(ReturnZeros);
@@ -1757,6 +1772,14 @@ REG_BPROP_BUILDER("Cast").SetUnusedInputs({i0, i1, i2}).SetBody(BODYFUNC(ib) {
   return {dx_, ib->OutZeros(t)};
 });
 
+REG_BPROP_BUILDER("TypeAs").SetUnusedInputs({i1, i2}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto y = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  NodePtr dx = ib->Emit("TypeAs", {dout, x});
+  return {dx, ib->OutZeros(y)};
+});
+
 REG_BPROP_BUILDER("ExpandDims").SetUnusedInputs({i0, i1, i2}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto axis = ib->GetInput(kIndex1);
@@ -1826,6 +1849,16 @@ REG_BPROP_BUILDER("TransposeExt").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib)
   auto dout = ib->GetInput(kIndex4);
   auto dx = ib->Emit("TransposeExt", {dout, dim0, dim1});
   return {dx, ib->OutZeros(dim0), ib->OutZeros(dim1)};
+});
+
+REG_BPROP_BUILDER("TExt").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto dout = ib->GetInput(kIndex2);
+  auto x_shape = ib->GetShape(x);
+  if (IsDynamicRank(x_shape) || x_shape.size() == 2) {
+    return {ib->Emit("TExt", {dout})};
+  }
+  return {dout};
 });
 
 REG_BPROP_BUILDER("Slice").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
@@ -2073,12 +2106,12 @@ DEF_PURE_SHAPE_CALC(g_select_ext)
     return {size, size};
   });
 
-REG_BPROP_BUILDER("SelectExt").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("SelectExt").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto axis = ib->GetInput(kIndex1);
   auto index = ib->GetInput(kIndex2);
   auto dout = ib->GetInput(kIndex4);
-  auto res = ib->ShapeCalc(g_select_ext, {x, axis, index}, {1, 2, 3});
+  auto res = ib->ShapeCalc(g_select_ext, {x, axis, index}, {1, 2});
   auto dout_expand = ib->Emit("ExpandDims", {dout, axis});
   auto dx = ib->Emit(kConcatOpName,
                      {ib->MakeTuple({ib->Emit("Zeros", {res[0], ib->Value<int64_t>(ib->GetDtypeId(dout))}), dout_expand,
