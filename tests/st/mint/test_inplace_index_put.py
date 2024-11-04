@@ -24,7 +24,8 @@ from tests.st.pynative.utils import GradOfAllInputs
 
 class InplaceIndexPutNet(nn.Cell):
     def construct(self, x, indices, values, accumulate):
-        return x.index_put_(indices, values, accumulate)
+        y = x * 1
+        return y.index_put_(indices, values, accumulate)
 
 def generate_random_input(shape, dtype):
     return np.random.randn(*shape).astype(dtype)
@@ -84,7 +85,7 @@ def test_inplace_index_put_forward(mode):
     np.testing.assert_allclose(output_forward2.asnumpy(), expect_forward2, rtol=1e-5)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
 def test_inplace_index_put_backward(mode):
     """
