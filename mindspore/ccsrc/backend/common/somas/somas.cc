@@ -212,6 +212,7 @@ bool Somas::Assign(const session::KernelGraph &graph) {
 }
 
 bool Somas::Assign(const KernelGraphPtr &graph_ptr) {
+  // somas assign
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   MS_EXCEPTION_IF_NULL(graph_ptr);
