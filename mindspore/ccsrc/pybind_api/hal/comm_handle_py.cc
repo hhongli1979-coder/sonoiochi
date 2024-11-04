@@ -22,7 +22,6 @@
 #include "include/common/pybind_api/api_register.h"
 #include "pipeline/pynative/forward/forward_task.h"
 #include "pipeline/pynative/pynative_utils.h"
-#include "runtime/pynative/dvm_kernel.h"
 
 namespace mindspore {
 namespace hal {
@@ -56,7 +55,6 @@ void CommHandlePy::Wait() {
 
         comm_handle->ReleaseMultiStreamEvent(cur_stream_id);
       };
-      DvmKernelFlush();
       if (!runtime::OpExecutor::NeedSync()) {
         runtime::OpExecutor::GetInstance().PushSimpleOpRunTask(
           std::make_shared<runtime::PassthroughNoWaitDeviceTask>(wait_fn));

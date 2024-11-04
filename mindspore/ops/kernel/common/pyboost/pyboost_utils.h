@@ -45,8 +45,6 @@ class BACKEND_EXPORT PyBoostUtils {
 
   static void DispatchRun(const std::shared_ptr<runtime::PyBoostDeviceTask> &task);
 
-  static void DispatchRun(const std::shared_ptr<runtime::DvmDeviceTask> &task);
-
   static DeviceSyncPtr ContiguousByDeviceAddress(const DeviceSyncPtr &device_sync);
 
   // Create device address
