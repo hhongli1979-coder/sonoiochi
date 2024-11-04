@@ -73,7 +73,7 @@ def test_matmul_allreduce_add_rmsnorm_forward(mode, tensor_type):
     x1, x2, bias, residual, gamma = generate_random_input(3, b, s, k, n, np.float32)
     x1_tensor = Tensor(x1, dtype=tensor_type)
     x2_tensor = Tensor(x2, dtype=tensor_type)
-    bias_tensor = None
+    bias_tensor = Tensor()
     residual_tensor = Tensor(residual, dtype=tensor_type)
     gamma_tensor = Tensor(gamma, dtype=tensor_type)
     group = D.HCCL_WORLD_COMM_GROUP
