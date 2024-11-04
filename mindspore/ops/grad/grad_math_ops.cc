@@ -1654,7 +1654,7 @@ REG_BPROP_BUILDER("IndexAdd").SetUnusedInputs({i0, i2, i3}).SetBody(BODYFUNC(ib)
   return {dout, ib->OutZeros(indices), dy};
 });
 
-REG_BPROP_BUILDER("InplaceIndexPut").SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("InplaceIndexPut").SetUnusedInputs({i0, i4}).SetBody(BODYFUNC(ib) {
   auto input = ib->GetInput(kIndex0);
   auto indices = ib->GetInput(kIndex1);
   auto values = ib->GetInput(kIndex2);
