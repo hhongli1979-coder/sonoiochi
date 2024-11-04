@@ -111,3 +111,7 @@ def tensor_repeat_interleave(input, repeats, dim=None):
 
 def tensor_to(input, dtype):
     return cast(input, dtype)
+
+
+def deprecated_tensor_flip(input, axis):
+    return F.flip(input, axis)
