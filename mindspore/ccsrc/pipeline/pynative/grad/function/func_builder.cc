@@ -436,6 +436,15 @@ NodePtr FuncBuilder::Concat(const NodePtr &tensors, const NodePtr &axis) {
   return NativeFunc::Concat(tensors, axis);
 }
 
+NodePtr FuncBuilder::CopyExt(const NodePtr &variable, const NodePtr &value) {
+  return NativeFunc::CopyExt(variable, value);
+}
+
+NodePtr FuncBuilder::AsStrided(const NodePtr &input, const NodePtr &size, const NodePtr &stride,
+                               const NodePtr &storage_offset) {
+  return NativeFunc::AsStrided(input, size, stride, storage_offset);
+}
+
 NodePtr FuncBuilder::Abs(const NodePtr &input) { return NativeFunc::Abs(input); }
 
 NodePtr FuncBuilder::AdamW(const NodePtr &var, const NodePtr &m, const NodePtr &v, const NodePtr &max_v,
