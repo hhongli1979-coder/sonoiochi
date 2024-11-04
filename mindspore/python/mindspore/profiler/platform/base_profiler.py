@@ -16,9 +16,9 @@
 from abc import ABC, abstractmethod
 
 
-class ProfilerInterface(ABC):
+class BaseProfiler(ABC):
     """
-    ProfilerProduct is the base class of all profiler product.
+    BaseProfiler is the base class for all platform profilers.
     """
 
     @abstractmethod
@@ -34,7 +34,7 @@ class ProfilerInterface(ABC):
         """
 
     @abstractmethod
-    def analyse(self, offline_path=None, pretty=False, step_list=None):
+    def analyse(self, **kwargs):
         """
         Analyse profiling result.
         """
