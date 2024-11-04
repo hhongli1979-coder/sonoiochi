@@ -16,10 +16,9 @@
 import numpy as np
 import pytest
 import mindspore.common.dtype as mstype
-from mindspore import Tensor
 from mindspore.ops import operations as P
 from mindspore.ops.auto_generate import MatmulAllReduceAddRmsNorm
-from mindspore import nn, Tensor, context, JitConfig
+from mindspore import nn, Tensor, context, JitConfig, ops
 import mindspore.communication.management as D
 from tests.mark_utils import arg_mark
 
@@ -36,6 +35,11 @@ def generate_random_input(seed, b, s, k, n, dtype):
     bias = np.random.randn(n).astype(dtype)
     gamma = np.random.randn(n).astype(dtype)
     return x1, x2, bias, residual, gamma
+
+def get_empty_tensor(dtype=mstype.float32):
+    x = Tensor([1], dtype)
+    output = ops.slice(x, (0,), (0,))
+    return output
 
 class Matmul_AllReduce_Add_RmsNormNet(nn.Cell):
     def __init__(self, epsilon):
@@ -73,7 +77,7 @@ def test_matmul_allreduce_add_rmsnorm_forward(mode, tensor_type):
     x1, x2, bias, residual, gamma = generate_random_input(3, b, s, k, n, np.float32)
     x1_tensor = Tensor(x1, dtype=tensor_type)
     x2_tensor = Tensor(x2, dtype=tensor_type)
-    bias_tensor = Tensor()
+    bias_tensor = get_empty_tensor(dtype=tensor_type)
     residual_tensor = Tensor(residual, dtype=tensor_type)
     gamma_tensor = Tensor(gamma, dtype=tensor_type)
     group = D.HCCL_WORLD_COMM_GROUP
