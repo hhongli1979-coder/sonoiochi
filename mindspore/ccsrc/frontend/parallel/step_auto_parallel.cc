@@ -152,7 +152,7 @@ bool StepAutoParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
   if (is_skip && !ParallelContext::GetInstance()->direct_split()) {
     msTime.End();
     uint64_t time = msTime.GetRunTimeUS();
-    MS_LOG(INFO) << "Now leaving step auto parallel, used time: " << time << " us";
+    MS_LOG(ERROR) << "Now leaving step auto parallel, used time: " << time << " us";
     return changes;
   }
   MS_LOG(INFO) << "search_mode: " << strategy_search_mode;
@@ -167,7 +167,7 @@ bool StepAutoParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
     DumpGraph(root, std::string(STEP_AUTO_PARALLEL_BEGIN));
   }
 #endif
-  MS_LOG(INFO) << "Now entering step auto parallel";
+  MS_LOG(ERROR) << "Now entering step auto parallel";
   TOTAL_OPS = 0;
   AnfNodePtr ret = root->get_return();
   std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
@@ -208,7 +208,7 @@ bool StepAutoParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
 
   msTime.End();
   uint64_t time = msTime.GetRunTimeUS();
-  MS_LOG(INFO) << "Now leaving step auto parallel, used time: " << time << " us";
+  MS_LOG(ERROR) << "Now leaving step auto parallel, used time: " << time << " us";
   return changes;
 }
 
