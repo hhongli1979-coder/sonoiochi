@@ -437,8 +437,10 @@ void StridedSliceInfo::ChangeCNodeBegin() {
   }
   auto begin_new_value = MakeValue(begin_new);
   auto new_begin_value_node = std::make_shared<ValueNode>(begin_new_value);
-  auto manager = cnode_->func_graph()->manager();
-  manager->SetEdge(cnode_, STRIDE_SLICE_CNODE_BEGIN_INDEX, new_begin_value_node);
+  for (auto &cnode : cnodes_) {
+    auto manager = cnode->func_graph()->manager();
+    manager->SetEdge(cnode, STRIDE_SLICE_CNODE_BEGIN_INDEX, new_begin_value_node);
+  }
 }
 
 void StridedSliceInfo::ChangeCNodeEnd() {
@@ -453,8 +455,10 @@ void StridedSliceInfo::ChangeCNodeEnd() {
   }
   auto end_new_value = MakeValue(end_new);
   auto new_end_value_node = std::make_shared<ValueNode>(end_new_value);
-  auto manager = cnode_->func_graph()->manager();
-  manager->SetEdge(cnode_, STRIDE_SLICE_CNODE_END_INDEX, new_end_value_node);
+  for (auto &cnode : cnodes_) {
+    auto manager = cnode->func_graph()->manager();
+    manager->SetEdge(cnode, STRIDE_SLICE_CNODE_END_INDEX, new_end_value_node);
+  }
 }
 
 Status StridedSliceInfo::InferMirrorOps() {
