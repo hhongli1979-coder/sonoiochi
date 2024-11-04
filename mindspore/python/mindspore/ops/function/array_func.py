@@ -186,18 +186,10 @@ def _get_type(x):
         return x.dtype
     return ops.typeof(x)
 
-
+@constexpr
 def _get_max_type(start, end, step):
     """get max input type with `level`"""
-    valid_dtypes = [mstype.int32, mstype.float32, mstype.int64, mstype.float64]
-    arg_map = [start, end, step]
-    arg_type_map = [str(_get_type(i)) for i in arg_map]
-    for arg_value in arg_map:
-        if not (isinstance(arg_value, (float, int))
-                or (isinstance(arg_value, Tensor) and arg_value.dtype in valid_dtypes)):
-            raise TypeError(
-                f"For arange, the input type must be int or float or a TensorScalar in {valid_dtypes},"
-                f" but got {_get_type(arg_value)}")
+    arg_type_map = [str(_get_type(start)), str(_get_type(end)), str(_get_type(step))]
 
     type_map = {'Float64': '3', 'Float32': '2', "<class 'float'>": '2', 'Int64': '1', "<class 'int'>": '1',
                 'Int32': '0'}
