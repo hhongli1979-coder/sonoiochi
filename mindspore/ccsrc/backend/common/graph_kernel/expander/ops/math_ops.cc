@@ -50,8 +50,8 @@ REG_EXPANDER_FUNC("AssignAdd").SetBody(BODYFUNC(ib) {
 });
 
 REG_EXPANDER_FUNC("Tanh").SetBody(BODYFUNC(ib) {
-  if (ib->input(kIndex0)->GetDtype() == TypeIdToType(kNumberTypeBFloat16)) {
-    MS_LOG(DEBUG) << "For Tanh expander, input cannot be bfloat16";
+  if (ib->input(kIndex0)->GetDtype() != TypeIdToType(kNumberTypeFloat32)) {
+    MS_LOG(DEBUG) << "For Tanh expander, input must be float32";
     return {};
   }
   auto result = ib->Tanh(ib->input(kIndex0));
@@ -59,8 +59,8 @@ REG_EXPANDER_FUNC("Tanh").SetBody(BODYFUNC(ib) {
 });
 
 REG_EXPANDER_FUNC("Sinh").SetBody(BODYFUNC(ib) {
-  if (ib->input(kIndex0)->GetDtype() == TypeIdToType(kNumberTypeBFloat16)) {
-    MS_LOG(DEBUG) << "For Sinh expander, input cannot be bfloat16";
+  if (ib->input(kIndex0)->GetDtype() != TypeIdToType(kNumberTypeFloat32)) {
+    MS_LOG(DEBUG) << "For Sinh expander, input must be float32";
     return {};
   }
   auto result = ib->Sinh(ib->input(kIndex0));
@@ -68,8 +68,8 @@ REG_EXPANDER_FUNC("Sinh").SetBody(BODYFUNC(ib) {
 });
 
 REG_EXPANDER_FUNC("Cosh").SetBody(BODYFUNC(ib) {
-  if (ib->input(kIndex0)->GetDtype() == TypeIdToType(kNumberTypeBFloat16)) {
-    MS_LOG(DEBUG) << "For cosh expander, input cannot be bfloat16";
+  if (ib->input(kIndex0)->GetDtype() != TypeIdToType(kNumberTypeFloat32)) {
+    MS_LOG(DEBUG) << "For Cosh expander, input must be float32";
     return {};
   }
   auto result = ib->Cosh(ib->input(kIndex0));
@@ -167,22 +167,27 @@ REG_EXPANDER_FUNC("Addcmul").SetBody(BODYFUNC(ib) {
 REG_EXPANDER_FUNC("DivMod").SetBody(BODYFUNC(ib) {
   auto input1 = ib->input(kIndex0);
   auto input2 = ib->input(kIndex1);
+  auto rounding_mode = ib->input(kIndex2);
+  auto rounding_mode_value = GetValue<int64_t>(rounding_mode->GetValue());
   auto f32 = TypeIdToType(kNumberTypeFloat32);
-  auto need_cast = input1->GetDtype() != TypeIdToType(kNumberTypeFloat32);
   auto out_type = input1->GetDtype();
-  if (need_cast) {
+  auto floor_f16 = rounding_mode_value == ops::RoundingMode::FLOOR && out_type == TypeIdToType(kNumberTypeFloat16);
+  if (!(out_type == f32) && !floor_f16) {
     input1 = ib->Cast(input1, f32);
     input2 = ib->Cast(input2, f32);
   }
-  auto rounding_mode = ib->input(kIndex2);
-  auto rounding_mode_value = GetValue<int64_t>(rounding_mode->GetValue());
   auto result = ib->Div(input1, input2);
-  result = need_cast ? ib->Cast(result, out_type) : result;
+  result = floor_f16 ? ib->Cast(result, f32) : result;
   if (rounding_mode_value == ops::RoundingMode::FLOOR) {
     result = ib->Floor(result);
   } else if (rounding_mode_value == ops::RoundingMode::TRUNC) {
+    if (out_type == TypeIdToType(kNumberTypeBFloat16) || out_type == TypeIdToType(kNumberTypeFloat16)) {
+      result = ib->Cast(result, out_type);
+      result = ib->Cast(result, f32);
+    }
     result = ib->Trunc(result);
   }
+  result = out_type == f32 ? result : ib->Cast(result, out_type);
   return {result};
 });
 
@@ -227,7 +232,7 @@ REG_EXPANDER_FUNC("MeanExt").SetBody(BODYFUNC(ib) {
     }
   }
   auto sum_x = ib->ReduceSum(input, axis_, GetValue<bool>(keep_dims->GetValue()));
-  auto result = ib->Div(sum_x, ib->Tensor(sz, TypeIdToType(kNumberTypeFloat32)));
+  auto result = ib->Div(sum_x, sz);
   result = out_type == kNumberTypeFloat32 ? result : ib->Cast(result, out_type);
   return {result};
 });
@@ -237,9 +242,9 @@ REG_EXPANDER_FUNC("AcoshExt").SetBody(BODYFUNC(ib) {
   auto f32 = TypeIdToType(kNumberTypeFloat32);
   auto need_cast = input->GetDtype() != TypeIdToType(kNumberTypeFloat32);
   auto cast = need_cast ? ib->Cast(input, f32) : input;
-  auto mul = ib->Add(ib->Mul(cast, cast), ib->Tensor(-1, f32));
+  auto mul = ib->Add(ib->Mul(cast, cast), -1);
   auto ln1 = ib->Log(ib->Add(ib->Sqrt(mul), cast));
-  auto ln2 = ib->Add(ib->Log(cast), ib->Tensor(6.931472e-01f, f32));
+  auto ln2 = ib->Add(ib->Log(cast), 6.931472e-01f);
   auto res = ib->Minimum(ln1, ln2);
   res = need_cast ? ib->Cast(res, input->GetDtype()) : res;
   return {res};
@@ -248,13 +253,13 @@ REG_EXPANDER_FUNC("AcoshExt").SetBody(BODYFUNC(ib) {
 REG_EXPANDER_FUNC("AsinhExt").SetBody(BODYFUNC(ib) {
   auto input = ib->input(kIndex0);
   auto f32 = TypeIdToType(kNumberTypeFloat32);
-  auto need_cast = input->GetDtype() != TypeIdToType(kNumberTypeFloat32);
+  auto need_cast = input->GetDtype() != f32;
   auto cast = need_cast ? ib->Cast(input, f32) : input;
   auto abs = ib->Abs(cast);
-  auto mul = ib->Add(ib->Mul(abs, abs), ib->Tensor(1, f32));
+  auto mul = ib->Add(ib->Mul(abs, abs), 1);
   auto add = ib->Add(ib->Sqrt(mul), abs);
   auto res = ib->Log(add);
-  auto min = ib->Mul(res, ib->Tensor(-1, f32));
+  auto min = ib->Neg(res);
   auto ge = ib->Greater(cast, ib->Tensor(0, f32));
   res = ib->Select(ge, res, min);
   res = need_cast ? ib->Cast(res, input->GetDtype()) : res;
@@ -280,8 +285,8 @@ REG_EXPANDER_FUNC("Erf").SetBody(BODYFUNC(ib) {
   // else, Erf(x) = 1 or -1
   auto need_cast = x->GetDtype() != TypeIdToType(kNumberTypeFloat32);
   auto cast_1 = need_cast ? ib->Cast(x, kNumberTypeFloat32) : x;
-  cast_1 = ib->Minimum(cast_1, ib->Tensor(t, TypeIdToType(kNumberTypeFloat32)));
-  cast_1 = ib->Maximum(cast_1, ib->Tensor(-t, TypeIdToType(kNumberTypeFloat32)));
+  cast_1 = ib->Minimum(cast_1, t);
+  cast_1 = ib->Maximum(cast_1, -t);
   auto mul_2 = ib->Mul(cast_1, cast_1);
   auto mul_3 = ib->Mul(mul_2, a1);
   mul_3 = ib->Add(mul_3, a2);

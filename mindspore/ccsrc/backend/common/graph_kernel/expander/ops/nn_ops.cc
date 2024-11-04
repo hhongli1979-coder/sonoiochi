@@ -335,14 +335,12 @@ REG_EXPANDER_FUNC("EluExt").SetBody(BODYFUNC(ib) {
   auto need_cast = input->GetDtype() != f32;
   auto cast_1 = need_cast ? ib->Cast(input, f32) : input;
   auto alpha = ib->input(kIndex1);
-  auto const_zero = ib->Tensor(0, f32);
-  auto const_one = ib->Tensor(1, f32);
-  auto min = ib->Minimum(cast_1, const_zero);
+  auto min = ib->Minimum(cast_1, 0);
   auto exp = ib->Exp(min);
-  auto sub = ib->Sub(exp, const_one);
+  auto sub = ib->Sub(exp, 1);
   auto mul = ib->Mul(sub, alpha);
   NodePtr result;
-  auto m_x = ib->Maximum(cast_1, const_zero);
+  auto m_x = ib->Maximum(cast_1, 0);
   result = ib->Add(m_x, mul);
   result = need_cast ? ib->Cast(result, input->GetDtype()) : result;
   return {result};
@@ -359,8 +357,7 @@ REG_EXPANDER_FUNC("SoftplusExt").SetBody(BODYFUNC(ib) {
   beta = ib->ScalarToTensor(beta, f32);
   auto mul = ib->Mul(cast_1, beta);
   auto exp_x = ib->Exp(mul);
-  auto const_one = ib->Tensor(1.0, f32);
-  auto exp_x_add_one = ib->Add(exp_x, const_one);
+  auto exp_x_add_one = ib->Add(exp_x, 1);
   auto result = ib->Div(ib->Log(exp_x_add_one), beta);
   auto greater_t = ib->Greater(mul, threshold);
   result = ib->Select(greater_t, cast_1, result);
@@ -377,7 +374,7 @@ REG_EXPANDER_FUNC("HShrink").SetBody(BODYFUNC(ib) {
   auto lambd = ib->input(kIndex1);
   auto abs = ib->Abs(input);
   auto const_zero = ib->Tensor(0, input->GetDtype());
-  auto le_cmp = ib->LessEqual(input, lambd);
+  auto le_cmp = ib->LessEqual(abs, lambd);
   auto result = ib->Select(le_cmp, const_zero, input);
   return {result};
 });
@@ -387,9 +384,9 @@ REG_EXPANDER_FUNC("HSigmoid").SetBody(BODYFUNC(ib) {
   auto f32 = TypeIdToType(kNumberTypeFloat32);
   auto need_cast = input->GetDtype() != f32;
   auto cast_1 = need_cast ? ib->Cast(input, f32) : input;
-  auto div_add = ib->Add(ib->Div(cast_1, ib->Tensor(6, f32)), ib->Tensor(0.5, f32));
-  auto result = ib->Minimum(div_add, ib->Tensor(1, f32));
-  result = ib->Maximum(result, ib->Tensor(0, f32));
+  auto div_add = ib->Add(ib->Div(cast_1, 6), 0.5);
+  auto result = ib->Minimum(div_add, 1);
+  result = ib->Maximum(result, 0);
   result = need_cast ? ib->Cast(result, input->GetDtype()) : result;
   return {result};
 });
@@ -399,13 +396,10 @@ REG_EXPANDER_FUNC("HSwish").SetBody(BODYFUNC(ib) {
   auto f32 = TypeIdToType(kNumberTypeFloat32);
   auto need_cast = input->GetDtype() != f32;
   auto cast_1 = need_cast ? ib->Cast(input, f32) : input;
-  auto const_0 = ib->Tensor(0, f32);
-  auto const_3 = ib->Tensor(3, f32);
-  auto const_6 = ib->Tensor(6, f32);
-  auto in_add = ib->Add(cast_1, const_3);
-  auto in_max = ib->Maximum(in_add, const_0);
-  auto in_min = ib->Minimum(in_max, const_6);
-  auto in_div = ib->RealDiv(in_min, const_6);
+  auto in_add = ib->Add(cast_1, 3);
+  auto in_max = ib->Maximum(in_add, 0);
+  auto in_min = ib->Minimum(in_max, 6);
+  auto in_div = ib->RealDiv(in_min, 6);
   auto result = ib->Mul(in_div, cast_1);
   result = need_cast ? ib->Cast(result, input->GetDtype()) : result;
   return {result};
@@ -431,13 +425,11 @@ REG_EXPANDER_FUNC("BinaryCrossEntropy").SetBody(BODYFUNC(ib) {
     weight = ib->Cast(weight, f32);
   }
   auto mode = ib->input(kIndex3);
-  auto minus_one = ib->Tensor(-1, f32);
-  auto const_one = ib->Tensor(1, f32);
   auto log1 = ib->Log(logits);
   auto mul1 = ib->Mul(labels, log1);
-  auto log2 = ib->Log(ib->Add(ib->Mul(logits, minus_one), const_one));
-  auto mul2 = ib->Mul(ib->Add(ib->Mul(labels, minus_one), const_one), log2);
-  auto ln = ib->Mul(ib->Mul(ib->Add(mul1, mul2), minus_one), weight);
+  auto log2 = ib->Log(ib->Add(ib->Neg(logits), 1));
+  auto mul2 = ib->Mul(ib->Add(ib->Neg(labels), 1), log2);
+  auto ln = ib->Mul(ib->Neg(ib->Add(mul1, mul2)), weight);
   auto mode_num = GetValue<int64_t>(mode->GetValue());
   if (mode_num == 2) {
     ln = need_cast ? ib->Cast(ln, dtype) : ln;
@@ -457,7 +449,7 @@ REG_EXPANDER_FUNC("BinaryCrossEntropy").SetBody(BODYFUNC(ib) {
     for (int64_t i = 0; i < SizeToLong(reduce_axis.size()); ++i) {
       sz *= ln->GetShape()[i];
     }
-    result = ib->Div(result, ib->Tensor(sz, f32));
+    result = ib->Div(result, sz);
   }
   result = need_cast ? ib->Cast(result, dtype) : result;
   return {result};
@@ -481,24 +473,22 @@ REG_EXPANDER_FUNC("BCEWithLogitsLoss").SetBody(BODYFUNC(ib) {
   }
   auto f32 = TypeIdToType(kNumberTypeFloat32);
   auto dtype = logits->GetDtype();
-  auto need_cast = dtype != TypeIdToType(kNumberTypeFloat32);
+  auto need_cast = dtype != f32;
   if (need_cast) {
     logits = ib->Cast(logits, f32);
     labels = ib->Cast(labels, f32);
     weight = ib->Cast(weight, f32);
     post = ib->Cast(post, f32);
   }
-  auto const_1 = ib->Tensor(1, f32);
-  logits = ib->Div(const_1, ib->Add(const_1, ib->Exp(ib->Sub(ib->Tensor(0, f32), logits))));
-  auto mode = ib->input(kIndex4);
-  auto minus_one = ib->Tensor(-1, f32);
   auto const_one = ib->Tensor(1, f32);
+  logits = ib->Div(const_one, ib->Add(const_one, ib->Exp(ib->Neg(logits))));
+  auto mode = ib->input(kIndex4);
   auto log1 = ib->Log(logits);
   auto mul1 = ib->Mul(labels, log1);
   mul1 = ib->Mul(mul1, post);
-  auto log2 = ib->Log(ib->Add(ib->Mul(logits, minus_one), const_one));
-  auto mul2 = ib->Mul(ib->Add(ib->Mul(labels, minus_one), const_one), log2);
-  auto ln = ib->Mul(ib->Mul(ib->Add(mul1, mul2), minus_one), weight);
+  auto log2 = ib->Log(ib->Add(ib->Neg(logits), 1));
+  auto mul2 = ib->Mul(ib->Add(ib->Neg(labels), 1), log2);
+  auto ln = ib->Mul(ib->Neg(ib->Add(mul1, mul2)), weight);
   auto mode_num = GetValue<int64_t>(mode->GetValue());
   if (mode_num == 2) {
     ln = need_cast ? ib->Cast(ln, dtype) : ln;
@@ -518,7 +508,7 @@ REG_EXPANDER_FUNC("BCEWithLogitsLoss").SetBody(BODYFUNC(ib) {
     for (int64_t i = 0; i < SizeToLong(reduce_axis.size()); ++i) {
       sz *= ln->GetShape()[i];
     }
-    result = ib->Div(result, ib->Tensor(sz, f32));
+    result = ib->Div(result, sz);
   }
   result = need_cast ? ib->Cast(result, dtype) : result;
   return {result};

@@ -94,9 +94,9 @@ class IrBuilder {
   // meta ops begin
   inline NodePtr Abs(const NodePtr &node) const { return e->Emit(MetaOp::Abs, {node}); }
   inline NodePtr Add(const NodePtr &lhs, const NodePtr &rhs) const { return e->Emit(MetaOp::Add, {lhs, rhs}); }
-  inline NodePtr Add(const NodePtr &x, float n) const {
-    auto const_n = Tensor(n, x->GetDtype());
-    return e->Emit(MetaOp::Add, {x, const_n});
+  template <typename T>
+  inline NodePtr Add(const NodePtr &x, T n) const {
+    return Add(x, Tensor(n, x->GetDtype()));
   }
   inline NodePtr Assign(const NodePtr &dst, const NodePtr &src) const { return e->Emit(MetaOp::Assign, {dst, src}); }
   inline NodePtr BroadcastTo(const NodePtr &node, const NodePtr &shape) const {
@@ -117,7 +117,15 @@ class IrBuilder {
     return e->Emit(MetaOp::Concat, new_inputs);
   }
   inline NodePtr Div(const NodePtr &lhs, const NodePtr &rhs) const { return e->Emit(MetaOp::Div, {lhs, rhs}); }
+  template <typename T>
+  inline NodePtr Div(const NodePtr &x, T n) const {
+    return Div(x, Tensor(n, x->GetDtype()));
+  }
   inline NodePtr RealDiv(const NodePtr &lhs, const NodePtr &rhs) const { return e->Emit(MetaOp::RealDiv, {lhs, rhs}); }
+  template <typename T>
+  inline NodePtr RealDiv(const NodePtr &x, T n) const {
+    return RealDiv(x, Tensor(n, x->GetDtype()));
+  }
   inline NodePtr Equal(const NodePtr &lhs, const NodePtr &rhs) const { return e->Emit(MetaOp::Equal, {lhs, rhs}); }
   inline NodePtr Exp(const NodePtr &node) const { return e->Emit(MetaOp::Exp, {node}); }
   inline NodePtr Gather(const NodePtr &param, const NodePtr &indices, const NodePtr &axis) const {
@@ -146,9 +154,9 @@ class IrBuilder {
     return e->Emit(MetaOp::MatMul, {a, b, transpose_a, transpose_b});
   }
   inline NodePtr Mul(const NodePtr &lhs, const NodePtr &rhs) const { return e->Emit(MetaOp::Mul, {lhs, rhs}); }
-  inline NodePtr Mul(const NodePtr &x, float n) const {
-    auto const_n = Tensor(n, x->GetDtype());
-    return e->Emit(MetaOp::Mul, {x, const_n});
+  template <typename T>
+  inline NodePtr Mul(const NodePtr &x, T n) const {
+    return Mul(x, Tensor(n, x->GetDtype()));
   }
   inline NodePtr Neg(const NodePtr &node) const { return e->Emit(MetaOp::Neg, {node}); }
   inline NodePtr ReduceMax(const NodePtr &node, const NodePtr &axis, const NodePtr &keepdims) const {
@@ -179,6 +187,10 @@ class IrBuilder {
     return e->Emit(MetaOp::StridedSlice, {input, begin, end, strides});
   }
   inline NodePtr Sub(const NodePtr &lhs, const NodePtr &rhs) const { return e->Emit(MetaOp::Sub, {lhs, rhs}); }
+  template <typename T>
+  inline NodePtr Sub(const NodePtr &x, T n) const {
+    return Sub(x, Tensor(n, x->GetDtype()));
+  }
   inline NodePtr Tanh(const NodePtr &node) const {
     // Tanh(x) = 1 - 2/(e^{2x}+1)
     auto f32 = TypeIdToType(kNumberTypeFloat32);
@@ -223,8 +235,14 @@ class IrBuilder {
   }
   inline NodePtr Maximum(const NodePtr &lhs, const NodePtr &rhs) const { return e->Emit(MetaOp::Maximum, {lhs, rhs}); }
   inline NodePtr Minimum(const NodePtr &lhs, const NodePtr &rhs) const { return e->Emit(MetaOp::Minimum, {lhs, rhs}); }
-  inline NodePtr Maximum(const NodePtr &lhs, float num) const { return Maximum(lhs, Tensor(num, lhs->GetDtype())); }
-  inline NodePtr Minimum(const NodePtr &lhs, float num) const { return Minimum(lhs, Tensor(num, lhs->GetDtype())); }
+  template <typename T>
+  inline NodePtr Maximum(const NodePtr &lhs, T num) const {
+    return Maximum(lhs, Tensor(num, lhs->GetDtype()));
+  }
+  template <typename T>
+  inline NodePtr Minimum(const NodePtr &lhs, T num) const {
+    return Minimum(lhs, Tensor(num, lhs->GetDtype()));
+  }
   // meta ops end
  protected:
   EmitterPtr e;

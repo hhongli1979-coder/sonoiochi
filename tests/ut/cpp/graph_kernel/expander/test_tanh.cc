@@ -67,7 +67,5 @@ TEST_P(TestTanhExpander, Tanh) {
   EXPECT_EQ(gknodes.size(), 1);
 }
 
-INSTANTIATE_TEST_CASE_P(TestOpTanh, TestTanhExpander,
-                        testing::Values(TanhParams{{16, 16}, {16, 16}, kFloat16},
-                                        TanhParams{{16, 16}, {16, 16}, kFloat32}));
+INSTANTIATE_TEST_CASE_P(TestOpTanh, TestTanhExpander, testing::Values(TanhParams{{16, 16}, {16, 16}, kFloat32}));
 }  // namespace mindspore::graphkernel::test
