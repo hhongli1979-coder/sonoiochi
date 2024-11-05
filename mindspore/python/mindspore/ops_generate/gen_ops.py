@@ -564,13 +564,7 @@ class {class_name}(Primitive):\n"""
 {init_code}
 
     def __call__(self, {', '.join(call_args)}):"""
-        is_pyboost = is_pyboost_enable(operator_data)
-        if is_pyboost:
-            primitive_code += f"""
-          return _convert_stub({pyboost_func_name}(self, ["""
-        else:
-            primitive_code += f"""
-          return super().__call__("""
+        args_code = ''
         if inputs_args:
             args_with_handler = []
             for arg in inputs_args:
@@ -579,15 +573,48 @@ class {class_name}(Primitive):\n"""
                     args_with_handler.append(_generate_arg_handler(class_name, arg, args_handlers[arg], is_optional))
                 else:
                     args_with_handler.append(arg)
-            primitive_code += ', '.join(args_with_handler)
-
+            args_code += ', '.join(args_with_handler)
         if init_args:
-            primitive_code += ', '
-            primitive_code += ', '.join([f'self.{arg}' for arg in init_args])
+            args_code += ', '
+            args_code += ', '.join([f'self.{arg}' for arg in init_args])
+
+        is_pyboost = is_pyboost_enable(operator_data)
+        if is_pyboost:
+            primitive_code += f"""
+
+        # Add for jit context.
+        if jit_context() and jit_context().compiled:
+            return None
+"""
+
+            primitive_code += f"""
+        res = _convert_stub({pyboost_func_name}(self, ["""
+        else:
+            primitive_code += f"""
+        res = super().__call__("""
+
+        primitive_code += args_code
+
         if is_pyboost:
             primitive_code += """]))"""
         else:
             primitive_code += """)
+"""
+
+        if is_pyboost:
+            primitive_code += f"""
+
+        # Add for jit context.
+        if jit_context():
+            if is_stub_tensor(res):
+                res = res.stub_sync()
+            return jit_context().run_op(self, res, """
+            primitive_code += args_code
+            primitive_code += """)
+"""
+
+        primitive_code += f"""
+        return res
 """
 
         gen_py += primitive_code
@@ -827,11 +854,13 @@ from mindspore.ops.primitive import Primitive, prim_arg_register
 from mindspore.ops import signature as sig
 from mindspore.common import dtype as mstype
 from mindspore.common._decorator import deprecated
+from mindspore.common.jit_context import jit_context
 from mindspore.ops._primitive_cache import _get_cache_prim
 from mindspore.ops.auto_generate.gen_arg_dtype_cast import type_it
 from mindspore.ops.auto_generate.gen_arg_handler import *
 from mindspore._c_expression import OpDtype
 from mindspore.common._stub_tensor import _convert_stub
+from mindspore._checkparam import is_stub_tensor
 """
 
 ops_py_def_header = f"""
