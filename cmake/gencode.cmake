@@ -8,6 +8,7 @@ endif()
 # and ops/op_def/auto_generate/gen_ops_def.cc
 execute_process(COMMAND "${PYTHON_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/../../mindspore/python/mindspore/ops_generate/gen_ops.py"
+        --enable_ascend=${ENABLE_D} --enable_cpu=${ENABLE_CPU} --enable_gpu=${ENABLE_GPU}
         RESULT_VARIABLE STATUS)
 if(NOT STATUS EQUAL "0")
     message(FATAL_ERROR "Generate operator python/c++ definitions FAILED.")

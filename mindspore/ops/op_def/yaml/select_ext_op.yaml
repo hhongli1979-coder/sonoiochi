@@ -15,3 +15,5 @@ select_ext:
         name: SelectExt
     dispatch:
         enable: True
+        CPU: None
+        GPU: None
