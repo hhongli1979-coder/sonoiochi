@@ -427,3 +427,15 @@ def vm_impl_sum_ext(self):
         return Tensor(np.array(out))
 
     return vm_impl
+
+
+@vm_impl_getters.register("tuple_setitem")
+def vm_impl_sum_ext(self):
+    """Generate vm_impl function for tuple_setitem"""
+
+    def vm_impl(x, y, z):
+        x = list(x)
+        x[y] = z
+        return tuple(x)
+
+    return vm_impl

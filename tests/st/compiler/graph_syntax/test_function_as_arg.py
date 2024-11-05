@@ -14,6 +14,7 @@
 # ============================================================================
 """ test graph function as input argument. """
 import pytest
+import os
 import numpy as np
 
 from mindspore import Tensor, jit, ops
@@ -153,6 +154,8 @@ def test_jit_function_input_a_cannot_compile_func():
     Expectation: the MyClass has jit decorator resolved as a function using NameSpace.
     """
 
+    origin_jit_syntax_level = os.getenv('MS_DEV_JIT_SYNTAX_LEVEL')
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
     func = MyClass.forward2  # jit_function
 
     def forward1(*args, **kwargs):
@@ -161,6 +164,7 @@ def test_jit_function_input_a_cannot_compile_func():
     import copy
     a = forward1(copy.deepcopy, Tensor([1, 2]))
     assert np.allclose(a.asnumpy(), np.array([1, 2]))
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = origin_jit_syntax_level if origin_jit_syntax_level else ""
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -171,6 +175,8 @@ def test_jit_function_input_a_func_with_fallback():
     Expectation: the MyClass has jit decorator resolved as a function using NameSpace.
     """
 
+    origin_jit_syntax_level = os.getenv('MS_DEV_JIT_SYNTAX_LEVEL')
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
     func = MyClass.forward2  # jit_function
 
     def forward1(*args, **kwargs):
@@ -183,6 +189,7 @@ def test_jit_function_input_a_func_with_fallback():
 
     a = forward1(func1, Tensor([1, 2]))
     assert np.allclose(a.asnumpy(), np.array([2, 4]))
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = origin_jit_syntax_level if origin_jit_syntax_level else ""
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')

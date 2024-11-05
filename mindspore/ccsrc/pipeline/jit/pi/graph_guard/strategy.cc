@@ -23,7 +23,7 @@
 #include "pybind11/pybind11.h"
 #include "pybind_api/ir/primitive_py.h"
 #include "include/common/utils/convert_utils_py.h"
-#include "pipeline/jit/ps/pipeline.h"
+#include "pipeline/jit/ps/pipeline_jit.h"
 #include "pipeline/jit/pi/utils/utils.h"
 #include "pipeline/jit/pi/python_adapter/pydef.h"
 #include "pipeline/jit/pi/utils/opcode_declare.h"
@@ -115,7 +115,7 @@ void OptStrategy::MakeGCStrategy(OptCodeHubPtr hub, int limit_size, int limit_co
       }
     }
     if (limit_size > 0) {
-      auto graph_executor = mindspore::pipeline::GraphExecutorPy::GetInstance();
+      auto jit_executor = GetExecutor();
       OptCodeSet toDel;
       if (enable_dynamicshape) {
         ShrinkCodeSet(&set, except);
@@ -126,7 +126,7 @@ void OptStrategy::MakeGCStrategy(OptCodeHubPtr hub, int limit_size, int limit_co
         }
         std::string phase = item->GetPhase();
         if (phase.size() > 0) {
-          FuncGraphPtr ms_func_graph = graph_executor->GetFuncGraph(phase);
+          FuncGraphPtr ms_func_graph = jit_executor->GetFuncGraph(phase);
           int node_count = SizeToInt(ms_func_graph->nodes().size());
           for (auto fg : ms_func_graph->func_graphs_used_total()) {
             node_count += SizeToInt(fg->nodes().size());
