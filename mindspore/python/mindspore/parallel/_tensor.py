@@ -275,6 +275,39 @@ def _load_tensor_by_layout(tensor, layout, rank_id):
     return Tensor(tensor_slice, tensor.dtype)
 
 
+def _load_tensor_shape_by_layout(tensor, layout, rank_id):
+    if not isinstance(layout, tuple):
+        raise TypeError("The layout should be tuple! layout is {}".format(layout))
+    if len(layout) < 7:
+        raise ValueError("The length of layout must be larger than 6! layout is {}".format(layout))
+    dev_mat = layout[0]
+    tensor_map = layout[1]
+    slice_shape = layout[2]
+    if not tensor_map:
+        return tensor
+    uniform_split = layout[4]
+    group = layout[5]
+    full_shape = layout[6]
+    if uniform_split == 0:
+        raise RuntimeError("The load tensor only support uniform split now")
+    tensor_slice_shape = _load_tensor_shape(tensor, dev_mat, tensor_map, full_shape, rank_id)
+    if tensor_slice_shape != slice_shape and not group:
+        return slice_shape
+    if group:
+        # get a totally shard tensor slice for parallel optimizer
+        size = get_group_size(group)
+        if tensor_slice_shape != tuple(slice_shape) and slice_shape:
+            slice_shape_extend = copy.deepcopy(slice_shape)
+            slice_shape_extend[0] = slice_shape[0] * size
+            tensor_slice_shape = slice_shape_extend
+        dim0_size = tensor_slice_shape // size
+        if len(tensor_slice_shape) > 1:
+            tensor_slice_shape = (dim0_size, ) + tensor_slice_shape[1:]
+        else:
+            tensor_slice_shape = (dim0_size, )
+    return tensor_slice_shape
+
+
 def _reshape_param_data(param_data, dev_mat, tensor_map):
     """
     Combine param slice by the device matrix and the tensor map, used in model parallel scenario.

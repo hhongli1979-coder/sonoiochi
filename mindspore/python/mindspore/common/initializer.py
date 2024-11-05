@@ -18,13 +18,15 @@ from __future__ import absolute_import
 
 import numbers
 import math
-
+from contextlib import contextmanager
 from functools import reduce
 import numpy as np
+
 from mindspore.common.seed import get_seed, _get_graph_seed
 from mindspore.common import dtype as mstype
 from mindspore.common.tensor import Tensor
 from mindspore._c_expression import _random_normal, _random_uniform, _truncated_normal
+from mindspore._c_expression import Tensor as Tensor_
 
 _INITIALIZER_ALIAS = dict()
 
@@ -856,8 +858,20 @@ def initializer(init, shape=None, dtype=mstype.float32):
     elif isinstance(init, numbers.Number):
         init = Constant(init)
     shape = shape if shape is not None else init.shape
+    if getattr(init, "uninitial", False):
+        return Tensor_(dtype=dtype, shape=shape)
     init_obj = Tensor(dtype=dtype, shape=shape, init=init)
     return init_obj
+
+
+@contextmanager
+def no_init_weights():
+    init_class = globals()["Initializer"]
+    setattr(init_class, "uninitial", True)
+    try:
+        yield
+    finally:
+        setattr(init_class, "uninitial", False)
 
 
 __all__ = [
