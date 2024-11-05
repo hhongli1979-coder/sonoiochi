@@ -35,6 +35,7 @@ struct CopyParameters {
   uint64_t tail_copy_count_;
 };
 
+/*
 std::pair<uint64_t, uint64_t> GetBlockLenAndCount(uint64_t block_num, uint64_t max_block_len = kMaxBlockLen) {
   // Factorization.
   std::queue<uint64_t> factors;
@@ -64,6 +65,7 @@ std::pair<uint64_t, uint64_t> GetBlockLenAndCount(uint64_t block_num, uint64_t m
   uint64_t block_count = block_num / block_len;
   return {block_len, block_count};
 }
+*/
 
 CopyParameters GetCopyParameters(uint64_t data_block_num, uint64_t buffer_block_num) {
   CopyParameters copy_parameters;
@@ -172,37 +174,31 @@ ge::graphStatus InferDataType(gert::InferDataTypeContext *context) {
 namespace ops {
 class MoveTo : public OpDef {
 public:
-  explicit MoveTo(const char *name)
-    : OpDef(name) {
-    this->Input("from")
+  explicit MoveTo(const char *name) : OpDef(name) {
+    this->Input("input")
         .ParamType(REQUIRED)
         .DataType({ge::DT_FLOAT16, ge::DT_FLOAT, ge::DT_INT8, ge::DT_INT16, ge::DT_INT32, ge::DT_UINT8, ge::DT_UINT16,
                    ge::DT_BF16})
         .Format({ge::FORMAT_ND, ge::FORMAT_ND, ge::FORMAT_ND, ge::FORMAT_ND, ge::FORMAT_ND, ge::FORMAT_ND,
-                 ge::FORMAT_ND,
-                 ge::FORMAT_ND})
+                 ge::FORMAT_ND, ge::FORMAT_ND})
         .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND, ge::FORMAT_ND, ge::FORMAT_ND, ge::FORMAT_ND, ge::FORMAT_ND,
                              ge::FORMAT_ND, ge::FORMAT_ND});
-    this->Output("to")
+    this->Output("output")
         .ParamType(REQUIRED)
         .DataType({ge::DT_FLOAT16, ge::DT_FLOAT, ge::DT_INT8, ge::DT_INT16, ge::DT_INT32, ge::DT_UINT8, ge::DT_UINT16,
                    ge::DT_BF16})
         .Format({ge::FORMAT_ND, ge::FORMAT_ND, ge::FORMAT_ND, ge::FORMAT_ND, ge::FORMAT_ND, ge::FORMAT_ND,
-                 ge::FORMAT_ND,
-                 ge::FORMAT_ND})
+                 ge::FORMAT_ND, ge::FORMAT_ND})
         .UnknownShapeFormat({ge::FORMAT_ND, ge::FORMAT_ND, ge::FORMAT_ND, ge::FORMAT_ND, ge::FORMAT_ND, ge::FORMAT_ND,
                              ge::FORMAT_ND, ge::FORMAT_ND});
 
     this->SetInferShape(ge::InferShape);
     this->SetInferDataType(ge::InferDataType);
+    this->AICore().SetTiling(optiling::TilingFunc);
+    this->AICore().SetCheckSupport(optiling::CheckSupported);
 
     this->AICore()
-        .SetTiling(optiling::TilingFunc)
-        .AddConfig("ascend910")
-        .AddConfig("ascend910b")
-        .AddConfig("ascend310p")
-        .AddConfig("ascend910c")
-        .SetCheckSupport(optiling::CheckSupported);
+        .AddConfig("ascend910").AddConfig("ascend910b").AddConfig("ascend310p").AddConfig("ascend910c");
   }
 };
 
