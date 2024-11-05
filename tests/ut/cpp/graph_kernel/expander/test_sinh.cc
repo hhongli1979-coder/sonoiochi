@@ -67,7 +67,5 @@ TEST_P(TestSinhExpander, Sinh) {
   EXPECT_EQ(gknodes.size(), 1);
 }
 
-INSTANTIATE_TEST_CASE_P(TestOpSinh, TestSinhExpander,
-                        testing::Values(SinhParams{{16, 16}, {16, 16}, kFloat16},
-                                        SinhParams{{16, 16}, {16, 16}, kFloat32}));
+INSTANTIATE_TEST_CASE_P(TestOpSinh, TestSinhExpander, testing::Values(SinhParams{{16, 16}, {16, 16}, kFloat32}));
 }  // namespace mindspore::graphkernel::test

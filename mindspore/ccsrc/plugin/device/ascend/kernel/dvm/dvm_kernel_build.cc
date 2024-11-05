@@ -76,6 +76,7 @@ static std::unordered_map<std::string, std::pair<OpType, int>> op_type_map = {
   {"Exp", {OP_UNARY, dvm::UnaryOpType::kExp}},
   {"Log", {OP_UNARY, dvm::UnaryOpType::kLog}},
   {"Sqrt", {OP_UNARY, dvm::UnaryOpType::kSqrt}},
+  {"Round", {OP_UNARY, dvm::UnaryOpType::kRound}},
   {"Floor", {OP_UNARY, dvm::UnaryOpType::kFloor}},
   {"Ceil", {OP_UNARY, dvm::UnaryOpType::kCeil}},
   {"Trunc", {OP_UNARY, dvm::UnaryOpType::kTrunc}},
