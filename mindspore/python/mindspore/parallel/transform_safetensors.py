@@ -758,16 +758,8 @@ def _collect_safetensor_files(src_safetensors_dir, format='safetensors', file_su
         else:
             safetensor_file_name = os.path.join(safetensor_dir, f"*{file_suffix}.{format}")
         rank_ckpts = glob.glob(safetensor_file_name)
-        if file_name_regex is not None:
-            match_file = [safetensor_file for safetensor_file in rank_ckpts if
-                          re.findall(file_name_regex, safetensor_file)]
-            if len(match_file) != 1:
-                raise ValueError(
-                    f"For '_collect_safetensor_files', the 'file_name_regex' regularization can only match one file "
-                    f"name, but got {len(match_file)}.")
-            all_safetensor_files_map[rank_id] = match_file[0]
-        else:
-            rank_ckpts.sort(key=os.path.getctime)
+        rank_ckpts.sort(key=os.path.getctime)
+        if rank_ckpts:
             all_safetensor_files_map[rank_id] = rank_ckpts[-1]
     return all_safetensor_files_map
 

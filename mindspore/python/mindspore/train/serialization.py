@@ -3024,6 +3024,7 @@ def load_distributed_checkpoint(network, checkpoint_filenames=None, predict_stra
                 rank_id = get_rank()
             except RuntimeError:
                 rank_id = 0
+                logger.warning(f"Get rank failed, default loading weight for rank 0.")
             _load_parallel_checkpoint(
                 (unified_safetensors_dir, predict_strategy, network, None, rank_id, output_format, name_map))
         else:
