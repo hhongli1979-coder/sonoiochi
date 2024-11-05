@@ -2887,7 +2887,32 @@ REG_BPROP_BUILDER("AddV2").SetUnusedInputs({i0, i1, i2}).SetBody(BODYFUNC(ib) {
   return {BinopGradCommon(ib, x, y, bc_dx, bc_dy)};
 });
 
-REG_BPROP_BUILDER("Addcdiv").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) { return BpropAddcCommon(ib, "Addcdiv"); });
+REG_BPROP_BUILDER("Addcdiv").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) { 
+  auto input = ib->GetInput(kIndex0);
+  auto tensor1 = ib->GetInput(kIndex1);
+  auto tensor2 = ib->GetInput(kIndex2);
+  auto value = ib->GetInput(kIndex3);
+  auto dout = ib->GetInput(kIndex4);
+
+  NodePtr bc_dinput = nullptr;
+  NodePtr bc_dvalue = nullptr;
+  NodePtr bc_dtensor1 = nullptr;
+  NodePtr bc_dtensor2 = nullptr;
+
+  if(input->need_compute_grad_out()){
+    bc_dinput = dout;
+  }
+  if(tensor1->need_compute_grad_out()){
+    bc_dtensor1 = ib->Mul(value, ib->Div(dout, tensor2));
+  }
+  if(tensor2->need_compute_grad_out()){
+    bc_dtensor2 = ib->Mul(ib->Tensor(-1.0,ib->GetDtype(dout)), ib->Mul(value, ib->Div(dout, tensor1 * tensor2)));
+  }
+  if(value->need_compute_grad_out()){
+    bc_dvalue = ib->Mul(tensor1, ib->Div(dout, tensor2))
+  }
+  retrun {bc_dinput,bc_dtensor1,bc_dtensor2,bc_dvalue};
+});
 
 REG_BPROP_BUILDER("Addcmul").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) { return BpropAddcCommon(ib, "Addcmul"); });
 
