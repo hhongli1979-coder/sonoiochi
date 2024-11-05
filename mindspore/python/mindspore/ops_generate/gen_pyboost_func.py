@@ -36,7 +36,19 @@ from pyboost_op_cpp_code_generator import (
 from pyboost_overload_functions_cpp_generator import PyboostOverloadFunctionsGenerator
 
 
-def gen_pyboost_code(work_path, op_protos, doc_yaml_data, tensor_method_protos, mint_func_protos, alias_func_mapping):
+def get_enable_device(args):
+    enable_device = []
+    if args.enable_ascend:
+        enable_device.append('ascend')
+    if args.enable_cpu:
+        enable_device.append('cpu')
+    if args.enable_gpu:
+        enable_device.append('gpu')
+    return enable_device
+
+
+def gen_pyboost_code(work_path, op_protos, doc_yaml_data, tensor_method_protos, mint_func_protos, alias_func_mapping,
+                     args):
     """ gen_pyboost_code """
     call_pyboost_inner_prim_generator(work_path, op_protos)
     call_pyboost_functions_py_generator(work_path, op_protos, doc_yaml_data)
@@ -44,7 +56,8 @@ def gen_pyboost_code(work_path, op_protos, doc_yaml_data, tensor_method_protos, 
     call_pyboost_overload_functions_cpp_generator(work_path, op_protos, mint_func_protos, alias_func_mapping)
     call_pyboost_grad_functions_cpp_generator(work_path, op_protos)
     call_pyboost_native_grad_functions_generator(work_path, op_protos)
-    call_pyboost_op_cpp_code_generator(work_path, op_protos)
+    enable_device = get_enable_device(args)
+    call_pyboost_op_cpp_code_generator(work_path, op_protos, enable_device)
 
 
 def call_pyboost_inner_prim_generator(work_path, op_protos):
@@ -80,14 +93,15 @@ def call_pyboost_native_grad_functions_generator(work_path, op_protos):
     cc_generator.generate(work_path, op_protos)
 
 
-def call_pyboost_op_cpp_code_generator(work_path, op_protos):
+def call_pyboost_op_cpp_code_generator(work_path, op_protos, enable_device):
     call_PyboostCommonOpCppCodeGenerator(work_path, op_protos)
-    call_PyboostOpHeaderGenerator(work_path, op_protos)
-    call_PyboostOpCppGenerator(work_path, op_protos)
-    call_PyboostViewOpCppGenerator(work_path, op_protos)
-    call_AclnnOpCppCodeGenerator(work_path, op_protos)
     delete_residual_files(work_path, op_protos)
     call_PyboostOpRegisterCppCodeGenerator(work_path, op_protos)
+    for device in enable_device:
+        call_PyboostOpHeaderGenerator(work_path, op_protos, device)
+        call_PyboostOpCppGenerator(work_path, op_protos, device)
+        call_PyboostViewOpCppGenerator(work_path, op_protos, device)
+        call_AclnnOpCppCodeGenerator(work_path, op_protos, device)
 
 
 def call_PyboostCommonOpCppCodeGenerator(work_path, op_protos):
@@ -95,48 +109,24 @@ def call_PyboostCommonOpCppCodeGenerator(work_path, op_protos):
     generator.generate(work_path, op_protos)
 
 
-def call_PyboostOpHeaderGenerator(work_path, op_protos):
-    generator = PyboostOpHeaderGenerator('ascend')
-    generator.generate(work_path, op_protos)
-
-    generator = PyboostOpHeaderGenerator('gpu')
-    generator.generate(work_path, op_protos)
-
-    generator = PyboostOpHeaderGenerator('cpu')
+def call_PyboostOpHeaderGenerator(work_path, op_protos, device):
+    generator = PyboostOpHeaderGenerator(device)
     generator.generate(work_path, op_protos)
 
 
-def call_PyboostOpCppGenerator(work_path, op_protos):
-    ascend_op_cpp_generator = PyboostOpCppGenerator('ascend')
+def call_PyboostOpCppGenerator(work_path, op_protos, device):
+    ascend_op_cpp_generator = PyboostOpCppGenerator(device)
     ascend_op_cpp_generator.generate(work_path, op_protos)
 
-    cpu_op_cpp_generator = PyboostOpCppGenerator('cpu')
-    cpu_op_cpp_generator.generate(work_path, op_protos)
 
-    gpu_op_cpp_generator = PyboostOpCppGenerator('gpu')
-    gpu_op_cpp_generator.generate(work_path, op_protos)
-
-
-def call_PyboostViewOpCppGenerator(work_path, op_protos):
-    ascend_view_op_cpp_generator = PyboostViewOpCppGenerator('ascend')
+def call_PyboostViewOpCppGenerator(work_path, op_protos, device):
+    ascend_view_op_cpp_generator = PyboostViewOpCppGenerator(device)
     ascend_view_op_cpp_generator.generate(work_path, op_protos)
 
-    cpu_view_op_cpp_generator = PyboostViewOpCppGenerator('cpu')
-    cpu_view_op_cpp_generator.generate(work_path, op_protos)
 
-    gpu_view_op_cpp_generator = PyboostViewOpCppGenerator('gpu')
-    gpu_view_op_cpp_generator.generate(work_path, op_protos)
-
-
-def call_AclnnOpCppCodeGenerator(work_path, op_protos):
-    ascend_aclnn_cpp_generator = AclnnOpCppCodeGenerator('ascend')
+def call_AclnnOpCppCodeGenerator(work_path, op_protos, device):
+    ascend_aclnn_cpp_generator = AclnnOpCppCodeGenerator(device)
     ascend_aclnn_cpp_generator.generate(work_path, op_protos)
-
-    cpu_aclnn_cpp_generator = AclnnOpCppCodeGenerator('cpu')
-    cpu_aclnn_cpp_generator.generate(work_path, op_protos)
-
-    gpu_aclnn_cpp_generator = AclnnOpCppCodeGenerator('gpu')
-    gpu_aclnn_cpp_generator.generate(work_path, op_protos)
 
 
 def call_PyboostOpRegisterCppCodeGenerator(work_path, op_protos):
