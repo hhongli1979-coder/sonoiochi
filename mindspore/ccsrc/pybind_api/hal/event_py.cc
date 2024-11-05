@@ -23,7 +23,6 @@
 #include "pipeline/pynative/forward/forward_task.h"
 #include "pipeline/pynative/pynative_utils.h"
 #include "runtime/device/multi_stream_controller.h"
-#include "runtime/pynative/dvm_kernel.h"
 
 namespace mindspore {
 namespace hal {
@@ -78,7 +77,6 @@ void EventPy::DispatchRecordEventTask(const StreamPyPtr &stream) {
                       << stream_ptr << ", task_id_on_stream:" << *task_id_on_stream;
         EventCnt::DecreaseUnrecordedCnt(event);
       };
-      DvmKernelFlush();
       if (!runtime::OpExecutor::NeedSync()) {
         runtime::OpExecutor::GetInstance().PushSimpleOpRunTask(
           std::make_shared<runtime::PassthroughNoWaitDeviceTask>(record_fn));
@@ -122,7 +120,6 @@ void EventPy::DispatchWaitEventTask(const StreamPyPtr &stream) {
         (void)device::MultiStreamController::GetInstance()->WaitEvent(stream->device_ctx(), *task_id_on_stream,
                                                                       record_stream_id, stream->stream_id());
       };
-      DvmKernelFlush();
       if (!runtime::OpExecutor::NeedSync()) {
         runtime::OpExecutor::GetInstance().PushSimpleOpRunTask(
           std::make_shared<runtime::PassthroughNoWaitDeviceTask>(wait_fn));

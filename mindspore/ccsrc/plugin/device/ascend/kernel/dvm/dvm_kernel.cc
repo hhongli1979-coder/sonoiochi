@@ -70,7 +70,7 @@ void DvmKernelAscend::Flush() {
     return;
   }
   // Async
-  pyboost::PyBoostUtils::DispatchRun(std::make_shared<runtime::DvmDeviceTask>([this]() {
+  auto task = std::make_shared<runtime::DvmDeviceTask>([this]() {
     MS_LOG(DEBUG) << "Run device task dvm kernel start";
     {
       runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyBoostDeviceTask,
@@ -95,8 +95,7 @@ void DvmKernelAscend::Flush() {
       bool has_store = false;
       for (auto &out : outputs_) {
         auto &device_address = out.dev_addr;
-        if (device_address.use_count() == 1 &&
-            device_address->address_common()->pointer_ref_count_.use_count() == 1) {
+        if (device_address.use_count() == 1 && device_address->address_common()->pointer_ref_count_.use_count() == 1) {
           continue;
         }
         if (device_address->GetPtr() == nullptr) {
@@ -137,13 +136,11 @@ void DvmKernelAscend::Flush() {
         } else {
           kernel_.EagerLaunch(stream_ptr);
         }
-        static auto sync = MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE) ||
-                           MsContext::GetInstance()->get_param<std::string>(MS_CTX_DETERMINISTIC) == "ON";
-        if (sync) {
-          if (!device::ascend::AscendStreamMng::GetInstance().SyncAllStreams()) {
-            MS_LOG(EXCEPTION) << "SyncStream failed for dvm kernel";
-          }
-        } else if (!cross_stream_addrs_.empty()) {
+        static bool sync = common::GetEnv("MS_DEV_DVM_SYNC") == "1";
+        if (sync && !device::ascend::AscendStreamMng::GetInstance().SyncAllStreams()) {
+          MS_LOG(EXCEPTION) << "SyncStream failed for dvm kernel";
+        }
+        if (!cross_stream_addrs_.empty()) {
           auto &ms = device::MultiStreamController::GetInstance();
           ms->Refresh(device_context_);
           auto task_id_on_stream = ms->LaunchTaskIdOnStream(device_context_, stream_id_);
@@ -154,7 +151,9 @@ void DvmKernelAscend::Flush() {
       });
     }
     MS_LOG(DEBUG) << "Run device task dvm kernel end";
-  }));
+  });
+  runtime::ProfilerAnalyzer::GetInstance().RecordFlowData(task->task_id());
+  runtime::OpExecutor::GetInstance().PushOpRunTask(task);
 }
 
 MS_REGISTER_DVM_KERNEL(DvmKernelAscend);

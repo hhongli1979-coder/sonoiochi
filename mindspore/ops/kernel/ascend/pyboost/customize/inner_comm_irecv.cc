@@ -22,7 +22,6 @@
 #include "plugin/device/ascend/kernel/hccl/hcom_util.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
 #include "kernel/ascend/pyboost/customize/comm_common.h"
-#include "runtime/pynative/dvm_kernel.h"
 
 namespace mindspore {
 namespace kernel {
@@ -58,7 +57,6 @@ void InnerCommIrecvAscendCustomize(const std::shared_ptr<OpRunner> &op, const In
     CommonCommAscendFunc(op, nullptr, group, launch_func, post_func);
   };
 
-  DvmKernelFlush();
   if (runtime::OpExecutor::NeedSync()) {
     run_func();
   } else {

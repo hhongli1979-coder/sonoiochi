@@ -26,7 +26,6 @@
 #include "runtime/pipeline/pipeline.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
-#include "runtime/pynative/dvm_kernel.h"
 
 namespace mindspore::compile {
 namespace {
@@ -111,7 +110,6 @@ void OpBackend::RunOpImpl(bool single_op_cache_hit, const OpCompilerInfoPtr &op_
 
   auto device_context = op_compiler_info->device_context_;
   auto &op_executor = runtime::OpExecutor::GetInstance();
-  DvmKernelFlush();
   if (!DisableRunOpAsync(op_compiler_info, op_run_info)) {
     MS_LOG(DEBUG) << "Async exec enabled, op: " << op_run_info->base_op_run_info.op_name;
     DispatchOpTask(single_op_cache_hit, outputs, op_compiler_info, op_run_info);
@@ -161,7 +159,6 @@ void OpBackend::RunOpImplDynamic(bool single_op_cache_hit, const OpCompilerInfoP
   if (!single_op_cache_hit) {
     pynative::OpCompiler::GetInstance().KernelBuild(op_compiler_info, device_context, true);
   }
-  DvmKernelFlush();
   if (!DisableRunOpAsync(op_compiler_info, op_run_info)) {
     MS_LOG(DEBUG) << "Async exec enabled, op: " << op_run_info->base_op_run_info.op_name;
     auto input_tensors = runtime::OpRunner::GetTensorWithoutValueMask(op_run_info);
@@ -591,7 +588,7 @@ void ViewBackend::RunViewKernelTask(const pynative::BaseOpRunInfo &base_op_run_i
                  std::back_inserter(output_addr_list), [](const auto &tensor) {
                    return std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
                  });
-  DvmKernelFlush();
+
   if (enable_async) {
     RunViewKernelTaskAsyncImpl(task_type, device_context, input_addr_list, output_addr_list,
                                base_op_run_info.stream_id);
@@ -604,7 +601,6 @@ void ViewBackend::RunViewKernelTask(const pynative::BaseOpRunInfo &base_op_run_i
 
 void ViewBackend::RunAllocMemTask(DeviceContext *device_context, const tensor::BaseTensorPtr &tensor, bool enable_async,
                                   bool is_cpu_address_exist) const {
-  DvmKernelFlush();
   if (!enable_async) {
     WaitTasksFinish();
     return AllocateMemForTensor(tensor, device_context, is_cpu_address_exist);

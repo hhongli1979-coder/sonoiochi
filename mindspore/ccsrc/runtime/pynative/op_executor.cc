@@ -17,8 +17,8 @@
 #include "runtime/pynative/op_executor.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "runtime/pipeline/pipeline.h"
-#include "include/backend/mem_reuse/mem_dynamic_allocator.h"
 #include "runtime/pynative/dvm_kernel.h"
+#include "include/backend/mem_reuse/mem_dynamic_allocator.h"
 
 namespace mindspore::runtime {
 OpExecutor &OpExecutor::GetInstance() {
@@ -36,12 +36,14 @@ void OpExecutor::Reset() {
 }
 
 void OpExecutor::PushOpRunTask(const std::shared_ptr<DeviceOpRunTask> &op_run_task) {
+  DvmKernelFlush();
   MS_EXCEPTION_IF_NULL(op_run_task);
   MS_EXCEPTION_IF_NULL(op_run_task->context());
   runtime::Pipeline::Get().backend_stage()->Push(op_run_task);
 }
 
 void OpExecutor::PushOpRunTask(const std::shared_ptr<PyBoostDeviceTask> &op_run_task) {
+  DvmKernelFlush();
   MS_EXCEPTION_IF_NULL(op_run_task);
   runtime::Pipeline::Get().backend_stage()->Push(op_run_task);
 }
@@ -52,6 +54,7 @@ void OpExecutor::PushOpRunTask(const std::shared_ptr<DvmDeviceTask> &op_run_task
 }
 
 void OpExecutor::PushSimpleOpRunTask(const std::shared_ptr<AsyncTask> &op_run_task) {
+  DvmKernelFlush();
   runtime::Pipeline::Get().backend_stage()->Push(op_run_task);
 }
 
@@ -92,10 +95,7 @@ void OpExecutor::RegisterCallbackForMemoryPool() {
 void OpExecutor::ChildAfterFork() {
   MS_LOG(DEBUG) << "OpExecutor reinitialize after fork";
   // Refresh the lazy callback in Tensor.
-  tensor::Tensor::RegisterLazyCallback([]() {
-    DvmKernelFlush();
-    runtime::Pipeline::Get().WaitAll();
-  });
+  tensor::Tensor::RegisterLazyCallback([]() { runtime::Pipeline::Get().WaitAll(); });
   RegisterCallbackForMemoryPool();
   MS_LOG(DEBUG) << "OpExecutor reinitialize after fork done.";
 }
