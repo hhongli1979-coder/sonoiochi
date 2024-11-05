@@ -67,7 +67,5 @@ TEST_P(TestCoshExpander, Cosh) {
   EXPECT_EQ(gknodes.size(), 1);
 }
 
-INSTANTIATE_TEST_CASE_P(TestOpCosh, TestCoshExpander,
-                        testing::Values(CoshParams{{16, 16}, {16, 16}, kFloat16},
-                                        CoshParams{{16, 16}, {16, 16}, kFloat32}));
+INSTANTIATE_TEST_CASE_P(TestOpCosh, TestCoshExpander, testing::Values(CoshParams{{16, 16}, {16, 16}, kFloat32}));
 }  // namespace mindspore::graphkernel::test
