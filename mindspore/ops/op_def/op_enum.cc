@@ -216,6 +216,9 @@ REG_STRING_TO_ENUM_SPECIAL(flip_mode, StrToEnumMap{{"BITFLIP", FlipMode::BITFLIP
                                                    {"MULTIPLY_MAX", FlipMode::MULTIPLY_MAX}});
 }  // namespace
 
+// To
+REG_STRING_TO_ENUM_SPECIAL(to, StrToEnumMap{{"ASCEND", ToEnum::ASCEND}, {"GPU", ToEnum::GPU}, {"CPU", ToEnum::CPU}});
+
 int64_t StringToEnumImpl(const std::string &op_name, const std::string &arg_name, const std::string &enum_string) {
   const auto &string_to_enum_map = reg_string_to_enum_helper.GetValues(arg_name);
   const auto enum_val_iter = string_to_enum_map.find(StrToUpper(enum_string));

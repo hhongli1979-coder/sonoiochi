@@ -872,6 +872,24 @@ ShapeVector CheckAndConvertUtils::CheckTensorShapeSame(const std::map<std::strin
   return check_shape;
 }
 
+ShapeVector CheckAndConvertUtils::CheckShapeVectorSame(const std::map<std::string, ShapeVector> &shapes,
+                                                       const ShapeVector &check_shape, const std::string &prim_name) {
+  if (shapes.empty()) {
+    MS_EXCEPTION(ArgumentError) << "Trying to use the function to check a empty shapes map!";
+  }
+  for (const auto &shape : shapes) {
+    auto _shape_ = shape.second;
+    (void)CheckPositiveVectorExcludeZero(shape.first, _shape_, prim_name);
+    if (!ShapeVectorIsSame(_shape_, check_shape)) {
+      std::ostringstream buffer;
+      buffer << "The primitive[" << prim_name << "]'s input arguments " << shape.first << " shape should equal to "
+             << ShapeVectorToStr(check_shape) << ", but get the real shape " << ShapeVectorToStr(_shape_) << ".";
+      MS_EXCEPTION(ValueError) << buffer.str();
+    }
+  }
+  return check_shape;
+}
+
 TypePtr CheckAndConvertUtils::CheckTensorTypeValid(const std::string &type_name, const TypePtr &type,
                                                    const std::set<TypePtr> &check_list, const std::string &prim_name) {
   // note that the return type might be different from input type
@@ -1588,6 +1606,16 @@ void CheckAndConvertUtils::CheckTypeIdValid(const std::string &arg_name, TypeId 
     MS_EXCEPTION(TypeError) << "For primitive[" << prim_name << "], the input[" << arg_name
                             << "] supports types: " << TypeIdListToString(valid_types) << ". But got "
                             << TypeIdToString(type) << ".";
+  }
+}
+
+void CheckAndConvertUtils::CheckTypeIdSame(const std::string &arg_name_1, const TypeId &type_id_1,
+                                           const std::string &arg_name_2, const TypeId &type_id_2,
+                                           const std::string &prim_name) {
+  if (type_id_1 != type_id_2) {
+    MS_EXCEPTION(TypeError) << "For primitive[" << prim_name << "], the input [" << arg_name_1 << "] and ["
+                            << arg_name_2 << "] should have the same type, but got: " << TypeIdToString(type_id_1)
+                            << " and " << TypeIdToString(type_id_2) << ".";
   }
 }
 

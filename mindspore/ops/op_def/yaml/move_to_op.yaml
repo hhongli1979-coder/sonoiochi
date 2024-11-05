@@ -1,0 +1,19 @@
+#operator move_to
+move_to:
+    args:
+        input:
+            dtype: tensor
+        to:
+            dtype: int
+            default: "'Ascend'"
+            prim_init: True
+            arg_handler: str_to_enum
+        blocking:
+            dtype: bool
+            default: True
+    returns:
+        output:
+            dtype: tensor
+    dispatch:
+        enable: True
+        Ascend: MoveToAscend
