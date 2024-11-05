@@ -302,13 +302,14 @@ void GeDeviceContext::InitGe(const std::shared_ptr<MsContext> &inst_context) {
 
   std::map<std::string, std::string> ge_options;
   GetGeOptions(inst_context, &ge_options);
-  {
-    // Release GIL before calling into (potentially long-running) C++ code
-    GilReleaseWithCheck gil_release;
-    if (::ge::GEInitialize(ge_options) != ::ge::GRAPH_SUCCESS) {
-      MS_LOG(EXCEPTION) << "Initialize GE failed!";
-    }
-  }
+  // 验证模型初始化阶段去除 GE 初始化流程对推理结果的影响
+//  {
+//    // Release GIL before calling into (potentially long-running) C++ code
+//    GilReleaseWithCheck gil_release;
+//    if (::ge::GEInitialize(ge_options) != ::ge::GRAPH_SUCCESS) {
+//      MS_LOG(EXCEPTION) << "Initialize GE failed!";
+//    }
+//  }
   // should be called after ge initialize.
   SetAclOpDebugOption(inst_context);
 
