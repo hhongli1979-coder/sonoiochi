@@ -23,10 +23,8 @@
 #include "transform/graph_ir/op_adapter_base.h"
 
 namespace mindspore {
-using mindspore::transform::MoveToMode;
 namespace kernel {
 namespace pyboost {
-
 constexpr int64_t kAscned = 0;
 constexpr int64_t kCPU = 2;
 

@@ -781,7 +781,7 @@ constexpr auto kRealElementsSize = "real_elements_size";
 // };
 
 // MoveTo dst string
-constexpr auto kToNup = "NPU";
+constexpr auto kToNpu = "NPU";
 constexpr auto kToCpu = "CPU";
 constexpr auto kToDisk = "Disk";
 constexpr auto kRegisteredCpu = "RegisteredCPU";
