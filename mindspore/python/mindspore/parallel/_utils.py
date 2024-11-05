@@ -27,7 +27,7 @@ from mindspore.communication._comm_helper import _is_initialized
 from mindspore.parallel._auto_parallel_context import auto_parallel_context
 from mindspore.common.seed import get_seed
 from mindspore._c_expression import GraphExecutor_
-from mindspore.parallel._tensor import _load_tensor_by_layout
+from mindspore.parallel._tensor import _load_tensor_by_layout, _load_tensor_shape_by_layout
 
 SUPPORTED_TUPLE_IN_TUPLE_STRATEGY = ["GroupedMatmul", "FusedInferAttentionScore", "Custom"]
 
@@ -104,31 +104,63 @@ def _need_to_full():
     return not _get_full_batch()
 
 
+# def _slice_parameter(parameter, phase, layout):
+#     """Slice python parameter obj according to the layout."""
+#     is_train_phase = phase.startswith('train')
+#     is_prefill_phase = phase.startswith('prefill')
+#     if layout is not None and parameter.from_ckpt and not is_train_phase:
+#         is_opt_shard_group = layout[5]
+#         if not parameter.sliced and is_prefill_phase and is_opt_shard_group:
+#             rank = get_rank()
+#             new_tensor = _load_tensor_by_layout(parameter, layout, rank)
+#             parameter.set_data(new_tensor, True)
+#             return
+#         layout_shape = layout[2]
+#         parameter.shape = tuple(layout_shape)
+#         return
+#     graph_executor = GraphExecutor_.get_instance()
+#     new_param = parameter.init_data(layout, set_sliced=True)
+#     parameter = new_param
+#     graph_executor.updata_param_node_default_input(phase, {parameter.name: parameter})
+#     if layout is None:
+#         parameter.sliced = True
+#         return
+#     if not parameter.sliced:
+#         rank = get_rank()
+#         new_tensor = _load_tensor_by_layout(parameter, layout, rank)
+#         parameter.set_data(new_tensor, True)
+
 def _slice_parameter(parameter, phase, layout):
     """Slice python parameter obj according to the layout."""
-    is_train_phase = phase.startswith('train')
-    is_prefill_phase = phase.startswith('prefill')
-    if layout is not None and parameter.from_ckpt and not is_train_phase:
-        is_opt_shard_group = layout[5]
-        if not parameter.sliced and is_prefill_phase and is_opt_shard_group:
+    logger.warning("111 _slice_parameter 111")
+    graph_executor = GraphExecutor_.get_instance()
+    if getattr(parameter, "init_param", False):
+        logger.warning("222 _slice_parameter 222")
+        if layout is None:
+            logger.warning("333 _slice_parameter 333")
+            parameter.sliced = True
+            graph_executor.updata_param_node_default_input(phase, {parameter.name: parameter})
+            return
+        if not parameter.sliced:
+            logger.warning("444 _slice_parameter 444")
+            rank = get_rank()
+            new_tensor_shape = _load_tensor_shape_by_layout(parameter, layout, rank)
+            parameter.shape = new_tensor_shape
+    else:
+        logger.warning("555 _slice_parameter 555")
+        new_param = parameter.init_data(layout, set_sliced=True)
+        parameter = new_param
+        graph_executor.updata_param_node_default_input(phase, {parameter.name: parameter})
+        if layout is None:
+            logger.warning("666 _slice_parameter 666")
+
+            parameter.sliced = True
+            return
+        if not parameter.sliced:
+            logger.warning("777 _slice_parameter 777")
             rank = get_rank()
             new_tensor = _load_tensor_by_layout(parameter, layout, rank)
             parameter.set_data(new_tensor, True)
-            return
-        layout_shape = layout[2]
-        parameter.shape = tuple(layout_shape)
-        return
-    graph_executor = GraphExecutor_.get_instance()
-    new_param = parameter.init_data(layout, set_sliced=True)
-    parameter = new_param
-    graph_executor.updata_param_node_default_input(phase, {parameter.name: parameter})
-    if layout is None:
-        parameter.sliced = True
-        return
-    if not parameter.sliced:
-        rank = get_rank()
-        new_tensor = _load_tensor_by_layout(parameter, layout, rank)
-        parameter.set_data(new_tensor, True)
 
 
 def _slice_tensor(tensor, layout, rank_id):
