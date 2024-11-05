@@ -51,10 +51,17 @@ class MS_CORE_API LLMManager {
 
   bool need_force_resize(const std::string &kernel_name);
 
+  void add_kernel_input_to_graph_input(void *kernel, size_t kernel_input_index,
+                                       const std::string &graph_input_index);
+
+  std::pair<bool, std::string> find_graph_input_mapping(void *kernel, size_t kernel_input_index);
+
  private:
   bool force_resize_kernel_{false};
   std::map<std::string, tensor::TensorDataPtr> graph_inputs_map_;
   std::set<std::string> force_resize_kernel_set_{};
+
+  std::map<void *, std::vector<std::pair<size_t, std::string>>> kernel_to_graph_input_map_;
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_UTILS_LLM_MANAGER_H_

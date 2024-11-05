@@ -782,6 +782,8 @@ void DataPrepareActor::RecordGraphInputs(const std::vector<TensorPtr> &host_tens
     auto host_tensor = host_tensors[i];
     auto param_index = host_param_indexes[i];
     const auto &origin_parameter = graph_compiler_info_->origin_parameters_order_[param_index];
+    // MS_LOG(WARNING) << "Record graph input param index: " << param_index
+    //                 << " name: " << origin_parameter->fullname_with_scope();
     // host_tensor must not be nullptr
     llm_manager.add_graph_input(origin_parameter->fullname_with_scope(), host_tensor->data_ptr());
   }
