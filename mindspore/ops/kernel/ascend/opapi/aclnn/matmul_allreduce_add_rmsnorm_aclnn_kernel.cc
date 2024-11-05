@@ -27,10 +27,6 @@
 namespace mindspore {
 namespace kernel {
 namespace {
-std::string GetCommName(const std::string &group) {
-    return device::ascend::AscendCollectiveCommLib::GetInstance().HcclInnerCommName(group);
-}
-
 std::tuple<std::string, double, std::string, int64_t, int64_t>
 MatmulAllReduceAddRmsNormGenerate(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
   auto eps_dtype_id = inputs[kIndex5]->dtype_id();
@@ -40,7 +36,7 @@ MatmulAllReduceAddRmsNormGenerate(const std::vector<KernelTensor *> &inputs, con
   auto reduceOp = inputs[kIndex7]->GetValueWithCheck<std::string>();
   auto commTurn = inputs[kIndex8]->GetValueWithCheck<int64_t>();
   auto streamMode = inputs[kIndex9]->GetValueWithCheck<int64_t>();
-  auto inner_hccl_comm_name = GetCommName(group);
+  auto inner_hccl_comm_name = device::ascend::AscendCollectiveCommLib::GetInstance().HcclInnerCommName(group);
   
   return std::make_tuple(inner_hccl_comm_name, eps, reduceOp, commTurn, streamMode);
 }
@@ -55,7 +51,7 @@ void MatmulAllReduceAddRmsNormAscend::GetWorkSpaceInfo(const std::vector<KernelT
   const auto &commTurn_ = std::get<3>(params);
   const auto &streamMode_ = std::get<4>(params);
 
-  GetWorkspaceForResize(inputs[kIndex0], inputs[kIndex1], nullptr, inputs[kIndex3], inputs[kIndex4], eps_,
+  GetWorkspaceForResize(inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], inputs[kIndex3], inputs[kIndex4], eps_,
                         group_, reduceOp_, commTurn_, streamMode_, outputs[kIndex0], outputs[kIndex1]);
 }
 
@@ -70,7 +66,7 @@ bool MatmulAllReduceAddRmsNormAscend::Launch(const std::vector<KernelTensor *> &
   const auto &commTurn_ = std::get<3>(params);
   const auto &streamMode_ = std::get<4>(params);
 
-  RunOp(stream_ptr, workspace, inputs[kIndex0], inputs[kIndex1], nullptr, inputs[kIndex3], inputs[kIndex4],
+  RunOp(stream_ptr, workspace, inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], inputs[kIndex3], inputs[kIndex4],
         eps_, group_, reduceOp_, commTurn_, streamMode_, outputs[kIndex0], outputs[kIndex1]);
         
   return true;

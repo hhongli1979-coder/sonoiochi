@@ -18,7 +18,7 @@ import pytest
 import mindspore.common.dtype as mstype
 from mindspore.ops import operations as P
 from mindspore.ops.auto_generate import MatmulAllReduceAddRmsNorm
-from mindspore import nn, Tensor, context, JitConfig, ops
+from mindspore import nn, Tensor, context, JitConfig
 import mindspore.communication.management as D
 from tests.mark_utils import arg_mark
 
@@ -32,13 +32,9 @@ def generate_random_input(seed, b, s, k, n, dtype):
         x1 = np.random.randn(b, s, k).astype(dtype)
         residual = np.random.randn(b, s, n).astype(dtype)
     x2 = np.random.randn(k, n).astype(dtype)
+    bias = np.random.randn(n).astype(dtype)
     gamma = np.random.randn(n).astype(dtype)
-    return x1, x2, residual, gamma
-
-def get_empty_tensor(dtype=mstype.float32):
-    x = Tensor([1], dtype)
-    output = ops.slice(x, (0,), (0,))
-    return output
+    return x1, x2, bias, residual, gamma
 
 class Matmul_AllReduce_Add_RmsNormNet(nn.Cell):
     def __init__(self, epsilon):
@@ -47,8 +43,8 @@ class Matmul_AllReduce_Add_RmsNormNet(nn.Cell):
         self.allreduce = P.AllReduce()
         self.rmsnorm = P.RmsNorm(epsilon)
 
-    def construct(self, x1, x2, residual, gamma):
-        mmout = self.matmul(x1, x2)
+    def construct(self, x1, x2, bias, residual, gamma):
+        mmout = self.matmul(x1, x2) + bias
         allreduceout = self.allreduce(mmout)
         y = allreduceout + residual
         rmsnormout = self.rmsnorm(y, gamma)
@@ -57,26 +53,26 @@ class Matmul_AllReduce_Add_RmsNormNet(nn.Cell):
 class MatmulAllReduceAddRmsNormNet(nn.Cell):
     def __init__(self):
         super().__init__()
-        self.matmul_allreduce_add_rmsnorm = MatmulAllReduceAddRmsNorm()
+        self.matmul_allreduce_addrmsnorm = MatmulAllReduceAddRmsNorm()
 
     def construct(self, x1, x2, bias, residual, gamma, epsilon, group,
                   reduceOp='sum', commTurn=0, streamMode=1):
-        y, normOut = self.matmul_allreduce_add_rmsnorm(x1, x2, bias, residual, gamma, epsilon, group,
+        y, normOut = self.matmul_allreduce_addrmsnorm(x1, x2, bias, residual, gamma, epsilon, group,
                                                         reduceOp, commTurn, streamMode)
         return y, normOut
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('tensor_type', [mstype.float16, mstype.bfloat16])
 @pytest.mark.parametrize('mode', [context.PYNATIVE_MODE, context.GRAPH_MODE])
-def test_matmul_allreduce_add_rmsnorm_forward(mode, tensor_type):
+def test_matmul_allreduce_addrmsnorm_forward(mode, tensor_type):
     context.set_context(device_target="Ascend", mode=mode)
     D.init()
 
     b, s, k, n = 0, 3, 4, 3
-    x1, x2, residual, gamma = generate_random_input(3, b, s, k, n, np.float32)
+    x1, x2, bias, residual, gamma = generate_random_input(3, b, s, k, n, np.float32)
     x1_tensor = Tensor(x1, dtype=tensor_type)
     x2_tensor = Tensor(x2, dtype=tensor_type)
-    bias_tensor = get_empty_tensor(dtype=tensor_type)
+    bias_tensor = Tensor(bias, dtype=tensor_type)
     residual_tensor = Tensor(residual, dtype=tensor_type)
     gamma_tensor = Tensor(gamma, dtype=tensor_type)
     group = D.HCCL_WORLD_COMM_GROUP
@@ -88,7 +84,7 @@ def test_matmul_allreduce_add_rmsnorm_forward(mode, tensor_type):
     if mode == context.GRAPH_MODE:
         matmulallreduceaddrmsnormnet.set_jit_config(JitConfig(jit_level="O0", infer_boost="on"))
         matmul_allreduce_add_rmsnormnet.set_jit_config(JitConfig(jit_level="O0", infer_boost="on"))
-    expect_output = matmul_allreduce_add_rmsnormnet(x1_tensor, x2_tensor, residual_tensor, gamma_tensor)
+    expect_output = matmul_allreduce_add_rmsnormnet(x1_tensor, x2_tensor, bias_tensor, residual_tensor, gamma_tensor)
     output = matmulallreduceaddrmsnormnet(x1_tensor, x2_tensor, bias_tensor, residual_tensor, gamma_tensor, epsilon, group)
 
     # compare
@@ -104,10 +100,10 @@ def test_matmul_allreduce_addrmsnorm_forward_dynamic_shape(mode, tensor_type):
     D.init()
 
     b, s, k, n = 0, 3, 4, 3
-    x1, x2, residual, gamma = generate_random_input(3, b, s, k, n, np.float32)
+    x1, x2, bias, residual, gamma = generate_random_input(3, b, s, k, n, np.float32)
     x1_tensor = Tensor(x1, dtype=tensor_type)
     x2_tensor = Tensor(x2, dtype=tensor_type)
-    bias_tensor = get_empty_tensor(dtype=tensor_type)
+    bias_tensor = Tensor(bias, dtype=tensor_type)
     residual_tensor = Tensor(residual, dtype=tensor_type)
     gamma_tensor = Tensor(gamma, dtype=tensor_type)
     group = D.HCCL_WORLD_COMM_GROUP
@@ -120,6 +116,7 @@ def test_matmul_allreduce_addrmsnorm_forward_dynamic_shape(mode, tensor_type):
     gamma_dyn_shape = [None]
     x1_dyn = Tensor(shape=x1_dyn_shape, dtype=tensor_type)
     x2_dyn = Tensor(shape=x2_dyn_shape, dtype=tensor_type)
+    bias_dyn = Tensor(shape=bias_dyn_shape, dtype=tensor_type)
     residual_dyn = Tensor(shape=residual_dyn_shape, dtype=tensor_type)
     gamma_dyn = Tensor(shape=gamma_dyn_shape, dtype=tensor_type)
     
@@ -130,8 +127,8 @@ def test_matmul_allreduce_addrmsnorm_forward_dynamic_shape(mode, tensor_type):
         matmulallreduceaddrmsnormnet.set_jit_config(JitConfig(jit_level="O0", infer_boost="on"))
         matmul_allreduce_add_rmsnormnet.set_jit_config(JitConfig(jit_level="O0", infer_boost="on"))
     
-    expect_output = matmul_allreduce_add_rmsnormnet(x1_tensor, x2_tensor, residual_tensor, gamma_tensor)
-    matmulallreduceaddrmsnormnet.set_inputs(x1_dyn, x2_dyn, bias_tensor, residual_dyn, gamma_dyn, epsilon, group)
+    expect_output = matmul_allreduce_add_rmsnormnet(x1_tensor, x2_tensor, bias_tensor, residual_tensor, gamma_tensor)
+    matmulallreduceaddrmsnormnet.set_inputs(x1_dyn, x2_dyn, bias_dyn, residual_dyn, gamma_dyn)
     output = matmulallreduceaddrmsnormnet(x1_tensor, x2_tensor, bias_tensor, residual_tensor, gamma_tensor, epsilon, group)
 
     # compare
@@ -147,10 +144,10 @@ def test_matmul_allreduce_addrmsnorm_forward_fusion(mode, tensor_type):
     D.init()
 
     b, s, k, n = 0, 3, 4, 3
-    x1, x2, residual, gamma = generate_random_input(3, b, s, k, n, np.float32)
+    x1, x2, bias, residual, gamma = generate_random_input(3, b, s, k, n, np.float32)
     x1_tensor = Tensor(x1, dtype=tensor_type)
     x2_tensor = Tensor(x2, dtype=tensor_type)
-    bias_tensor = get_empty_tensor(dtype=tensor_type)
+    bias_tensor = Tensor(bias, dtype=tensor_type)
     residual_tensor = Tensor(residual, dtype=tensor_type)
     gamma_tensor = Tensor(gamma, dtype=tensor_type)
     group = D.HCCL_WORLD_COMM_GROUP
@@ -159,9 +156,10 @@ def test_matmul_allreduce_addrmsnorm_forward_fusion(mode, tensor_type):
     # calculate
     matmulallreduceaddrmsnormnet = MatmulAllReduceAddRmsNormNet()
     matmul_allreduce_add_rmsnormnet = Matmul_AllReduce_Add_RmsNormNet(epsilon)
-    matmulallreduceaddrmsnormnet.set_jit_config(JitConfig(jit_level="O0", infer_boost="on"))
-    matmul_allreduce_add_rmsnormnet.set_jit_config(JitConfig(jit_level="O0", infer_boost="on"))
-    expect_output = matmul_allreduce_add_rmsnormnet(x1_tensor, x2_tensor, residual_tensor, gamma_tensor)
+    if mode == context.GRAPH_MODE:
+        matmulallreduceaddrmsnormnet.set_jit_config(JitConfig(jit_level="O0", infer_boost="on"))
+        matmul_allreduce_add_rmsnormnet.set_jit_config(JitConfig(jit_level="O0", infer_boost="on"))
+    expect_output = matmul_allreduce_add_rmsnormnet(x1_tensor, x2_tensor, bias_tensor, residual_tensor, gamma_tensor)
     output = matmulallreduceaddrmsnormnet(x1_tensor, x2_tensor, bias_tensor, residual_tensor, gamma_tensor, epsilon, group)
 
     # compare

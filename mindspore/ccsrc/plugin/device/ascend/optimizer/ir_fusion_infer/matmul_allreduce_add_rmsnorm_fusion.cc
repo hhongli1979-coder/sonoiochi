@@ -35,14 +35,12 @@
 
 namespace mindspore {
 namespace opt {
-
 const BaseRef MatMulAllReduceAddRmsNormFusion::DefinePattern() const {
-  VectorRef matmul_ref = VectorRef({prim::kPrimMatMulExt, x1_, x2_});
+  VectorRef matmul_ref = VectorRef({prim::kPrimMatMul, x1_, x2_});
   VectorRef add_ref1 = VectorRef({prim::kPrimAdd, matmul_ref, bias_});
   VectorRef allreduce_ref = VectorRef({prim::kPrimAllReduce, add_ref1});
   VectorRef add_ref2 = VectorRef({prim::kPrimAdd, allreduce_ref, residual_});
   VectorRef pattern_ref = VectorRef({prim::kPrimRmsNorm, add_ref2, gamma_, eps_});
-
   return pattern_ref;
 }
 
