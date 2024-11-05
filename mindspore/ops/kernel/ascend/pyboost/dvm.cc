@@ -115,7 +115,7 @@ tensor::BaseTensorPtr AbsAscendDvm::Call(const BaseTensorPtr &input_tensor) {
   MS_LOG(DEBUG) << op_name() << " call start";
   UnaryCall(get_op(), input_tensor, &outputs_, dvm::UnaryOpType::kAbs);
   MS_LOG(DEBUG) << op_name() << " call end";
-  return outputs_[0];
+  return outputs_.front();
 }
 MS_REG_PYBOOST_DVM_OP(Ascend, Abs);
 
@@ -140,7 +140,7 @@ tensor::BaseTensorPtr ExpAscendDvm::Call(const BaseTensorPtr &input_tensor) {
   MS_LOG(DEBUG) << op_name() << " call start";
   UnaryCall(get_op(), input_tensor, &outputs_, dvm::UnaryOpType::kExp);
   MS_LOG(DEBUG) << op_name() << " call end";
-  return outputs_[0];
+  return outputs_.front();
 }
 MS_REG_PYBOOST_DVM_OP(Ascend, Exp);
 
@@ -151,9 +151,153 @@ tensor::BaseTensorPtr SqrtAscendDvm::Call(const BaseTensorPtr &x_tensor) {
   MS_LOG(DEBUG) << op_name() << " call start";
   UnaryCall(get_op(), x_tensor, &outputs_, dvm::UnaryOpType::kSqrt);
   MS_LOG(DEBUG) << op_name() << " call end";
-  return outputs_[0];
+  return outputs_.front();
 }
 MS_REG_PYBOOST_DVM_OP(Ascend, Sqrt);
+
+tensor::BaseTensorPtr ReciprocalAscendDvm::Call(const BaseTensorPtr &x_tensor) {
+  if (!InputCheck(x_tensor)) {
+    return ReciprocalAscend::Call(x_tensor);
+  }
+  MS_LOG(DEBUG) << op_name() << " call start";
+  UnaryCall(get_op(), x_tensor, &outputs_, dvm::UnaryOpType::kReciprocal);
+  MS_LOG(DEBUG) << op_name() << " call end";
+  return outputs_.front();
+}
+MS_REG_PYBOOST_DVM_OP(Ascend, Reciprocal);
+
+tensor::BaseTensorPtr LogicalNotAscendDvm::Call(const BaseTensorPtr &x_tensor) {
+  if (!InputCheck(x_tensor)) {
+    return LogicalNotAscend::Call(x_tensor);
+  }
+  MS_LOG(DEBUG) << op_name() << " call start";
+  UnaryCall(get_op(), x_tensor, &outputs_, dvm::UnaryOpType::kLogicalNot);
+  MS_LOG(DEBUG) << op_name() << " call end";
+  return outputs_.front();
+}
+MS_REG_PYBOOST_DVM_OP(Ascend, LogicalNot);
+
+tensor::BaseTensorPtr IsFiniteAscendDvm::Call(const BaseTensorPtr &x_tensor) {
+  if (!InputCheck(x_tensor)) {
+    return IsFiniteAscend::Call(x_tensor);
+  }
+  MS_LOG(DEBUG) << op_name() << " call start";
+  UnaryCall(get_op(), x_tensor, &outputs_, dvm::UnaryOpType::kIsFinite);
+  MS_LOG(DEBUG) << op_name() << " call end";
+  return outputs_.front();
+}
+MS_REG_PYBOOST_DVM_OP(Ascend, IsFinite);
+
+tensor::BaseTensorPtr RoundAscendDvm::Call(const BaseTensorPtr &x_tensor, const Int64ImmPtr &decimals) {
+  if (!InputCheck(x_tensor) || decimals->value() != 0) {
+    return RoundAscend::Call(x_tensor, decimals);
+  }
+  MS_LOG(DEBUG) << op_name() << " call start";
+  UnaryCall(get_op(), x_tensor, &outputs_, dvm::UnaryOpType::kRound);
+  MS_LOG(DEBUG) << op_name() << " call end";
+  return outputs_.front();
+}
+MS_REG_PYBOOST_DVM_OP(Ascend, Round);
+
+tensor::BaseTensorPtr CeilAscendDvm::Call(const BaseTensorPtr &x_tensor) {
+  if (!InputCheck(x_tensor)) {
+    return CeilAscend::Call(x_tensor);
+  }
+  MS_LOG(DEBUG) << op_name() << " call start";
+  UnaryCall(get_op(), x_tensor, &outputs_, dvm::UnaryOpType::kCeil);
+  MS_LOG(DEBUG) << op_name() << " call end";
+  return outputs_.front();
+}
+MS_REG_PYBOOST_DVM_OP(Ascend, Ceil);
+
+tensor::BaseTensorPtr FloorAscendDvm::Call(const BaseTensorPtr &x_tensor) {
+  if (!InputCheck(x_tensor)) {
+    return FloorAscend::Call(x_tensor);
+  }
+  MS_LOG(DEBUG) << op_name() << " call start";
+  UnaryCall(get_op(), x_tensor, &outputs_, dvm::UnaryOpType::kFloor);
+  MS_LOG(DEBUG) << op_name() << " call end";
+  return outputs_.front();
+}
+MS_REG_PYBOOST_DVM_OP(Ascend, Floor);
+
+tensor::BaseTensorPtr TruncAscendDvm::Call(const BaseTensorPtr &x_tensor) {
+  if (!InputCheck(x_tensor)) {
+    return TruncAscend::Call(x_tensor);
+  }
+  MS_LOG(DEBUG) << op_name() << " call start";
+  UnaryCall(get_op(), x_tensor, &outputs_, dvm::UnaryOpType::kTrunc);
+  MS_LOG(DEBUG) << op_name() << " call end";
+  return outputs_.front();
+}
+MS_REG_PYBOOST_DVM_OP(Ascend, Trunc);
+
+tensor::BaseTensorPtr EqualAscendDvm::Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) {
+  if (!InputCheck(input_tensor) || !InputCheck(other_tensor)) {
+    return EqualAscend::Call(input_tensor, other_tensor);
+  }
+  MS_LOG(DEBUG) << op_name() << " call start";
+  BinaryCall(get_op(), input_tensor, other_tensor, &outputs_, dvm::BinaryOpType::kEqual);
+  MS_LOG(DEBUG) << op_name() << " call end";
+  return outputs_.front();
+}
+MS_REG_PYBOOST_DVM_OP(Ascend, Equal);
+
+tensor::BaseTensorPtr NotEqualAscendDvm::Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) {
+  if (!InputCheck(input_tensor) || !InputCheck(other_tensor)) {
+    return NotEqualAscend::Call(input_tensor, other_tensor);
+  }
+  MS_LOG(DEBUG) << op_name() << " call start";
+  BinaryCall(get_op(), input_tensor, other_tensor, &outputs_, dvm::BinaryOpType::kNotEqual);
+  MS_LOG(DEBUG) << op_name() << " call end";
+  return outputs_.front();
+}
+MS_REG_PYBOOST_DVM_OP(Ascend, NotEqual);
+
+tensor::BaseTensorPtr GreaterAscendDvm::Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) {
+  if (!InputCheck(input_tensor) || !InputCheck(other_tensor)) {
+    return GreaterAscend::Call(input_tensor, other_tensor);
+  }
+  MS_LOG(DEBUG) << op_name() << " call start";
+  BinaryCall(get_op(), input_tensor, other_tensor, &outputs_, dvm::BinaryOpType::kGreater);
+  MS_LOG(DEBUG) << op_name() << " call end";
+  return outputs_.front();
+}
+MS_REG_PYBOOST_DVM_OP(Ascend, Greater);
+
+tensor::BaseTensorPtr GreaterEqualAscendDvm::Call(const BaseTensorPtr &input_tensor,
+                                                  const BaseTensorPtr &other_tensor) {
+  if (!InputCheck(input_tensor) || !InputCheck(other_tensor)) {
+    return GreaterEqualAscend::Call(input_tensor, other_tensor);
+  }
+  MS_LOG(DEBUG) << op_name() << " call start";
+  BinaryCall(get_op(), input_tensor, other_tensor, &outputs_, dvm::BinaryOpType::kGreaterEqual);
+  MS_LOG(DEBUG) << op_name() << " call end";
+  return outputs_.front();
+}
+MS_REG_PYBOOST_DVM_OP(Ascend, GreaterEqual);
+
+tensor::BaseTensorPtr LessAscendDvm::Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) {
+  if (!InputCheck(input_tensor) || !InputCheck(other_tensor)) {
+    return LessAscend::Call(input_tensor, other_tensor);
+  }
+  MS_LOG(DEBUG) << op_name() << " call start";
+  BinaryCall(get_op(), input_tensor, other_tensor, &outputs_, dvm::BinaryOpType::kLess);
+  MS_LOG(DEBUG) << op_name() << " call end";
+  return outputs_.front();
+}
+MS_REG_PYBOOST_DVM_OP(Ascend, Less);
+
+tensor::BaseTensorPtr LessEqualAscendDvm::Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) {
+  if (!InputCheck(input_tensor) || !InputCheck(other_tensor)) {
+    return LessEqualAscend::Call(input_tensor, other_tensor);
+  }
+  MS_LOG(DEBUG) << op_name() << " call start";
+  BinaryCall(get_op(), input_tensor, other_tensor, &outputs_, dvm::BinaryOpType::kLessEqual);
+  MS_LOG(DEBUG) << op_name() << " call end";
+  return outputs_.front();
+}
+MS_REG_PYBOOST_DVM_OP(Ascend, LessEqual);
 
 tensor::BaseTensorPtr AddAscendDvm::Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) {
   if (!InputCheck(input_tensor) || !InputCheck(other_tensor)) {
@@ -162,7 +306,7 @@ tensor::BaseTensorPtr AddAscendDvm::Call(const BaseTensorPtr &input_tensor, cons
   MS_LOG(DEBUG) << op_name() << " call start";
   BinaryCall(get_op(), input_tensor, other_tensor, &outputs_, dvm::BinaryOpType::kAdd);
   MS_LOG(DEBUG) << op_name() << " call end";
-  return outputs_[0];
+  return outputs_.front();
 }
 MS_REG_PYBOOST_DVM_OP(Ascend, Add);
 
@@ -173,7 +317,7 @@ tensor::BaseTensorPtr MulAscendDvm::Call(const BaseTensorPtr &input_tensor, cons
   MS_LOG(DEBUG) << op_name() << " call start";
   BinaryCall(get_op(), input_tensor, other_tensor, &outputs_, dvm::BinaryOpType::kMul);
   MS_LOG(DEBUG) << op_name() << " call end";
-  return outputs_[0];
+  return outputs_.front();
 }
 MS_REG_PYBOOST_DVM_OP(Ascend, Mul);
 
@@ -184,7 +328,7 @@ tensor::BaseTensorPtr SubAscendDvm::Call(const BaseTensorPtr &input_tensor, cons
   MS_LOG(DEBUG) << op_name() << " call start";
   BinaryCall(get_op(), input_tensor, other_tensor, &outputs_, dvm::BinaryOpType::kSub);
   MS_LOG(DEBUG) << op_name() << " call end";
-  return outputs_[0];
+  return outputs_.front();
 }
 MS_REG_PYBOOST_DVM_OP(Ascend, Sub);
 
@@ -195,9 +339,64 @@ tensor::BaseTensorPtr DivAscendDvm::Call(const BaseTensorPtr &input_tensor, cons
   MS_LOG(DEBUG) << op_name() << " call start";
   BinaryCall(get_op(), input_tensor, other_tensor, &outputs_, dvm::BinaryOpType::kDiv);
   MS_LOG(DEBUG) << op_name() << " call end";
-  return outputs_[0];
+  return outputs_.front();
 }
 MS_REG_PYBOOST_DVM_OP(Ascend, Div);
+
+tensor::BaseTensorPtr PowAscendDvm::Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) {
+  if (!InputCheck(input_tensor) || !InputCheck(other_tensor)) {
+    return PowAscend::Call(input_tensor, other_tensor);
+  }
+  MS_LOG(DEBUG) << op_name() << " call start";
+  BinaryCall(get_op(), input_tensor, other_tensor, &outputs_, dvm::BinaryOpType::kPow);
+  MS_LOG(DEBUG) << op_name() << " call end";
+  return outputs_.front();
+}
+MS_REG_PYBOOST_DVM_OP(Ascend, Pow);
+
+tensor::BaseTensorPtr MaximumAscendDvm::Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) {
+  if (!InputCheck(input_tensor) || !InputCheck(other_tensor)) {
+    return MaximumAscend::Call(input_tensor, other_tensor);
+  }
+  MS_LOG(DEBUG) << op_name() << " call start";
+  BinaryCall(get_op(), input_tensor, other_tensor, &outputs_, dvm::BinaryOpType::kMaximum);
+  MS_LOG(DEBUG) << op_name() << " call end";
+  return outputs_.front();
+}
+MS_REG_PYBOOST_DVM_OP(Ascend, Maximum);
+
+tensor::BaseTensorPtr MinimumAscendDvm::Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) {
+  if (!InputCheck(input_tensor) || !InputCheck(other_tensor)) {
+    return MinimumAscend::Call(input_tensor, other_tensor);
+  }
+  MS_LOG(DEBUG) << op_name() << " call start";
+  BinaryCall(get_op(), input_tensor, other_tensor, &outputs_, dvm::BinaryOpType::kMinimum);
+  MS_LOG(DEBUG) << op_name() << " call end";
+  return outputs_.front();
+}
+MS_REG_PYBOOST_DVM_OP(Ascend, Minimum);
+
+tensor::BaseTensorPtr LogicalAndAscendDvm::Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) {
+  if (!InputCheck(input_tensor) || !InputCheck(other_tensor)) {
+    return LogicalAndAscend::Call(input_tensor, other_tensor);
+  }
+  MS_LOG(DEBUG) << op_name() << " call start";
+  BinaryCall(get_op(), input_tensor, other_tensor, &outputs_, dvm::BinaryOpType::kLogicalAnd);
+  MS_LOG(DEBUG) << op_name() << " call end";
+  return outputs_.front();
+}
+MS_REG_PYBOOST_DVM_OP(Ascend, LogicalAnd);
+
+tensor::BaseTensorPtr LogicalOrAscendDvm::Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) {
+  if (!InputCheck(input_tensor) || !InputCheck(other_tensor)) {
+    return LogicalOrAscend::Call(input_tensor, other_tensor);
+  }
+  MS_LOG(DEBUG) << op_name() << " call start";
+  BinaryCall(get_op(), input_tensor, other_tensor, &outputs_, dvm::BinaryOpType::kLogicalOr);
+  MS_LOG(DEBUG) << op_name() << " call end";
+  return outputs_.front();
+}
+MS_REG_PYBOOST_DVM_OP(Ascend, LogicalOr);
 
 tensor::BaseTensorPtr SigmoidAscendDvm::Call(const BaseTensorPtr &input_tensor) {
   if (!InputCheck(input_tensor)) {

@@ -35,6 +35,24 @@
 #include "kernel/ascend/pyboost/auto_generate/gelu.h"
 #include "kernel/ascend/pyboost/auto_generate/gelu_grad.h"
 #include "kernel/ascend/pyboost/auto_generate/sum_ext.h"
+#include "kernel/ascend/pyboost/auto_generate/reciprocal.h"
+#include "kernel/ascend/pyboost/auto_generate/logical_not.h"
+#include "kernel/ascend/pyboost/auto_generate/isfinite.h"
+#include "kernel/ascend/pyboost/auto_generate/round.h"
+#include "kernel/ascend/pyboost/auto_generate/ceil.h"
+#include "kernel/ascend/pyboost/auto_generate/floor.h"
+#include "kernel/ascend/pyboost/auto_generate/trunc.h"
+#include "kernel/ascend/pyboost/auto_generate/pow.h"
+#include "kernel/ascend/pyboost/auto_generate/maximum.h"
+#include "kernel/ascend/pyboost/auto_generate/minimum.h"
+#include "kernel/ascend/pyboost/auto_generate/logical_and.h"
+#include "kernel/ascend/pyboost/auto_generate/logical_or.h"
+#include "kernel/ascend/pyboost/auto_generate/equal.h"
+#include "kernel/ascend/pyboost/auto_generate/not_equal.h"
+#include "kernel/ascend/pyboost/auto_generate/greater.h"
+#include "kernel/ascend/pyboost/auto_generate/greater_equal.h"
+#include "kernel/ascend/pyboost/auto_generate/less.h"
+#include "kernel/ascend/pyboost/auto_generate/less_equal.h"
 
 namespace mindspore {
 namespace kernel {
@@ -84,6 +102,123 @@ class SqrtAscendDvm : public SqrtAscend {
   tensor::BaseTensorPtr Call(const BaseTensorPtr &x_tensor) override;
 };
 
+class ReciprocalAscendDvm : public ReciprocalAscend {
+ public:
+  ReciprocalAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
+      : ReciprocalAscend(std::move(primitive), device_context) {}
+  ~ReciprocalAscendDvm() = default;
+
+  tensor::BaseTensorPtr Call(const BaseTensorPtr &x_tensor) override;
+};
+
+class LogicalNotAscendDvm : public LogicalNotAscend {
+ public:
+  LogicalNotAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
+      : LogicalNotAscend(std::move(primitive), device_context) {}
+  ~LogicalNotAscendDvm() = default;
+
+  tensor::BaseTensorPtr Call(const BaseTensorPtr &x_tensor) override;
+};
+
+class IsFiniteAscendDvm : public IsFiniteAscend {
+ public:
+  IsFiniteAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
+      : IsFiniteAscend(std::move(primitive), device_context) {}
+  ~IsFiniteAscendDvm() = default;
+
+  tensor::BaseTensorPtr Call(const BaseTensorPtr &x_tensor) override;
+};
+
+class RoundAscendDvm : public RoundAscend {
+ public:
+  RoundAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
+      : RoundAscend(std::move(primitive), device_context) {}
+  ~RoundAscendDvm() = default;
+
+  tensor::BaseTensorPtr Call(const BaseTensorPtr &input_tensor, const Int64ImmPtr &decimals) override;
+};
+
+class CeilAscendDvm : public CeilAscend {
+ public:
+  CeilAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
+      : CeilAscend(std::move(primitive), device_context) {}
+  ~CeilAscendDvm() = default;
+
+  tensor::BaseTensorPtr Call(const BaseTensorPtr &x_tensor) override;
+};
+
+class FloorAscendDvm : public FloorAscend {
+ public:
+  FloorAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
+      : FloorAscend(std::move(primitive), device_context) {}
+  ~FloorAscendDvm() = default;
+
+  tensor::BaseTensorPtr Call(const BaseTensorPtr &x_tensor) override;
+};
+
+class TruncAscendDvm : public TruncAscend {
+ public:
+  TruncAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
+      : TruncAscend(std::move(primitive), device_context) {}
+  ~TruncAscendDvm() = default;
+
+  tensor::BaseTensorPtr Call(const BaseTensorPtr &x_tensor) override;
+};
+
+class EqualAscendDvm : public EqualAscend {
+ public:
+  EqualAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
+      : EqualAscend(std::move(primitive), device_context) {}
+  ~EqualAscendDvm() = default;
+
+  tensor::BaseTensorPtr Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) override;
+};
+
+class NotEqualAscendDvm : public NotEqualAscend {
+ public:
+  NotEqualAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
+      : NotEqualAscend(std::move(primitive), device_context) {}
+  ~NotEqualAscendDvm() = default;
+
+  tensor::BaseTensorPtr Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) override;
+};
+
+class GreaterAscendDvm : public GreaterAscend {
+ public:
+  GreaterAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
+      : GreaterAscend(std::move(primitive), device_context) {}
+  ~GreaterAscendDvm() = default;
+
+  tensor::BaseTensorPtr Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) override;
+};
+
+class GreaterEqualAscendDvm : public GreaterEqualAscend {
+ public:
+  GreaterEqualAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
+      : GreaterEqualAscend(std::move(primitive), device_context) {}
+  ~GreaterEqualAscendDvm() = default;
+
+  tensor::BaseTensorPtr Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) override;
+};
+
+class LessAscendDvm : public LessAscend {
+ public:
+  LessAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
+      : LessAscend(std::move(primitive), device_context) {}
+  ~LessAscendDvm() = default;
+
+  tensor::BaseTensorPtr Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) override;
+};
+
+class LessEqualAscendDvm : public LessEqualAscend {
+ public:
+  LessEqualAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
+      : LessEqualAscend(std::move(primitive), device_context) {}
+  ~LessEqualAscendDvm() = default;
+
+  tensor::BaseTensorPtr Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) override;
+};
+
 class AddAscendDvm : public AddAscend {
  public:
   AddAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
@@ -116,6 +251,49 @@ class DivAscendDvm : public DivAscend {
   DivAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
       : DivAscend(std::move(primitive), device_context) {}
   ~DivAscendDvm() = default;
+
+  tensor::BaseTensorPtr Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) override;
+};
+
+class PowAscendDvm : public PowAscend {
+ public:
+  PowAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
+      : PowAscend(std::move(primitive), device_context) {}
+  ~PowAscendDvm() = default;
+
+  tensor::BaseTensorPtr Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) override;
+};
+
+class MaximumAscendDvm : public MaximumAscend {
+ public:
+  MaximumAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
+      : MaximumAscend(std::move(primitive), device_context) {}
+  ~MaximumAscendDvm() = default;
+
+  tensor::BaseTensorPtr Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) override;
+};
+class MinimumAscendDvm : public MinimumAscend {
+ public:
+  MinimumAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
+      : MinimumAscend(std::move(primitive), device_context) {}
+  ~MinimumAscendDvm() = default;
+
+  tensor::BaseTensorPtr Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) override;
+};
+class LogicalAndAscendDvm : public LogicalAndAscend {
+ public:
+  LogicalAndAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
+      : LogicalAndAscend(std::move(primitive), device_context) {}
+  ~LogicalAndAscendDvm() = default;
+
+  tensor::BaseTensorPtr Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) override;
+};
+
+class LogicalOrAscendDvm : public LogicalOrAscend {
+ public:
+  LogicalOrAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
+      : LogicalOrAscend(std::move(primitive), device_context) {}
+  ~LogicalOrAscendDvm() = default;
 
   tensor::BaseTensorPtr Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) override;
 };
@@ -171,7 +349,8 @@ class GeLUGradAscendDvm : public GeLUGradAscend {
       : GeLUGradAscend(std::move(primitive), device_context) {}
   ~GeLUGradAscendDvm() = default;
 
-  tensor::BaseTensorPtr Call(const BaseTensorPtr &dy_tensor, const BaseTensorPtr &x_tensor, const BaseTensorPtr &y_tensor) override;
+  tensor::BaseTensorPtr Call(const BaseTensorPtr &dy_tensor, const BaseTensorPtr &x_tensor,
+                             const BaseTensorPtr &y_tensor) override;
 };
 
 class SumExtAscendDvm : public SumExtAscend {
@@ -180,7 +359,8 @@ class SumExtAscendDvm : public SumExtAscend {
       : SumExtAscend(std::move(primitive), device_context) {}
   ~SumExtAscendDvm() = default;
   ShapeRefPtr reduce_dim_;
-  tensor::BaseTensorPtr Call(const BaseTensorPtr &input_tensor, const std::optional<ValueTuplePtr> &dim, const BoolImmPtr &keepdim, const std::optional<Int64ImmPtr> &dtype) override;
+  tensor::BaseTensorPtr Call(const BaseTensorPtr &input_tensor, const std::optional<ValueTuplePtr> &dim,
+                             const BoolImmPtr &keepdim, const std::optional<Int64ImmPtr> &dtype) override;
 };
 }  // namespace pyboost
 }  // namespace kernel
