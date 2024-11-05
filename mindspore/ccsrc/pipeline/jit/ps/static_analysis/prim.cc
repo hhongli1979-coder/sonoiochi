@@ -2776,6 +2776,7 @@ AnfNodePtr CheckAndConvertPrimitiveArgs(const PrimitivePtr &prim,
   auto new_cnode = CheckAndConvertPrimitiveArgs(prim, graph, args_pair, eval_func, is_preprocessed);
   MS_LOG(DEBUG) << "Convert primitive args: " << prim->name() << ". node: " << out_conf->node()->DebugString()
                 << ", new_node: " << new_cnode->DebugString();
+  new_cnode->set_debug_info(out_conf->node()->debug_info());
   return new_cnode;
 }
 
