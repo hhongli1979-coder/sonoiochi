@@ -123,7 +123,7 @@ void SetHeteInfoForParamDeviceAddress(const ParameterPtr &parameter, const Kerne
   } else if (device_str == kToCpu) {
     kernel_tensor->set_heterogeneous_info(std::make_shared<kernel::HeterogeneousInfo>());
     kernel_tensor->heterogeneous_info()->need_alloc_hete_res_ = kernel::NeedAllocateHeteRes::NeedHostMem;
-  } else if (device_str == kMoveToDisk) {
+  } else if (device_str == kToDisk) {
     kernel_tensor->set_heterogeneous_info(std::make_shared<kernel::HeterogeneousInfo>());
     kernel_tensor->heterogeneous_info()->need_alloc_hete_res_ = kernel::NeedAllocateHeteRes::NeedDiskFile;
   }
@@ -571,9 +571,9 @@ void DeviceAddressUtils::CreateKernelOutputDeviceAddress(const DeviceContext *de
       MS_LOG(DEBUG) << "Kernel tensor created without set stream id, but set after device address created.";
       if (is_move_to) {
         kernel_tensor->set_heterogeneous_info(std::make_shared<kernel::HeterogeneousInfo>());
-        if (move_to == kMoveToCpu) {
+        if (move_to == kToCpu) {
           kernel_tensor->heterogeneous_info()->need_alloc_hete_res_ = kernel::NeedAllocateHeteRes::NeedHostMem;
-        } else if (move_to == kMoveToDisk) {
+        } else if (move_to == kToDisk) {
           kernel_tensor->heterogeneous_info()->need_alloc_hete_res_ = kernel::NeedAllocateHeteRes::NeedDiskFile;
         } else if (move_to == kRegisteredCpu) {
           kernel_tensor->heterogeneous_info()->need_alloc_hete_res_ = kernel::NeedAllocateHeteRes::NeedRegisterHost;

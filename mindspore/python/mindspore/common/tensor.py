@@ -24,6 +24,8 @@ import numpy as np
 from mindspore.communication.management import get_group_size
 from mindspore.common._utils import is_shape_unknown
 from mindspore.common.seed import get_seed
+from sympy import preview
+
 from mindspore import context
 from mindspore import log as logger
 from mindspore.common import dtype as mstype
@@ -4486,7 +4488,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         return index_put_(self, indices, values, accumulate)
 
 
-    def move_to(self, to, blocking=True):
+    def move_to(self, to, blocking=True, perform_test="old"):
         r"""
         Copy Tensor to target device synchronously or asynchronously, default synchronously. only support PyNative mode.
 
@@ -4519,10 +4521,13 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         mode = context.get_context("mode")
         if mode != context.PYNATIVE_MODE:
             raise ValueError(f"The method of 'move_to' only supported in pynative mode, but got: {mode}.")
-
-        # return Tensor_.move_to(self, to, blocking)
+        if perform_test == "old":
+            return Tensor_.move_to(self, to, blocking)
+        elif perform_test == "new":
+            return Tensor(tensor_operator_registry.get('move_to')(self, to, blocking), device="CPU" if to == "CPU" else None)
+        else:
+            raise ValueError(f"The value of 'perform_test' must be one of ['old', 'new'], but got {perform_test}")
         # return Tensor(Tensor_.move_to(self, to, blocking), device="CPU" if to == "CPU" else None)
-        return Tensor(tensor_operator_registry.get('move_to')(self, to, blocking), device="CPU" if to == "CPU" else None)
 
     def _offload(self):
         r"""

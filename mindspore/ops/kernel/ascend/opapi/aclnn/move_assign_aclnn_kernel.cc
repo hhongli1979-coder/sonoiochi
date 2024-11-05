@@ -39,7 +39,7 @@ bool MoveAssignAscend::Launch(const std::vector<KernelTensor *> &inputs, const s
     // Map input host to device
     // auto right_value_addr = map_function(inputs[kIndex0])
     // auto left_value_addr = map_function(inputs[kIndex1])
-  } else if (to == kToCpu) {
+  } else if (to == kToCPU) {
     // Map output device to host
     // auto right_value_addr = map_function(inputs[kIndex0])
     // auto left_value_addr = map_function(inputs[kIndex1])

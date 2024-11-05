@@ -26,11 +26,6 @@
 
 namespace mindspore {
 namespace kernel {
-namespace {
-constexpr int64_t kAscned = 0;
-constexpr int64_t kCPU = 2;
-}
-
 void MoveToAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                     const std::vector<KernelTensor *> &outputs) {
   GetWorkspaceForResize(inputs[kIndex0], outputs[kIndex0]);
@@ -40,10 +35,10 @@ bool MoveToAscend::Launch(const std::vector<KernelTensor *> &inputs, const std::
                           const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
   auto to = transform::ConvertKernelTensor<int64_t>(inputs[kIndex1]);
-  if (to == kAscned) {
+  if (to == kToAscend) {
     // Map input host to device
     // auto input_addr = map_function(inputs[kIndex0])
-  } else if (to == kCPU) {
+  } else if (to == kToCPU) {
     // Map output device to host
     // auto output_addr = map_function(outputs[kIndex0])
   }

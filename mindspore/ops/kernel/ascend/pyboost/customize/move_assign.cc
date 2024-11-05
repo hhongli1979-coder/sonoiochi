@@ -41,7 +41,7 @@ tensor::BaseTensorPtr MoveAssignAscendCustomize(const std::shared_ptr<OpRunner> 
     if (to_value == kToAscend) {
       // Map input host to device
       // auto input_addr = map_function(inputs[kIndex0])
-    } else if (to_value == kToCpu) {
+    } else if (to_value == kToCPU) {
       // Map output device to host
       // auto output_addr = map_function(outputs[kIndex0])
     }

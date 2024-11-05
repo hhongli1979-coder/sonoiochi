@@ -786,6 +786,11 @@ constexpr auto kToCpu = "CPU";
 constexpr auto kToDisk = "Disk";
 constexpr auto kRegisteredCpu = "RegisteredCPU";
 
+// device string
+constexpr int64_t kToAscend = 0;
+constexpr int64_t kToGPU = 1;
+constexpr int64_t kToCPU = 2;
+
 // Return vec<filename, line number, function name>
 COMMON_EXPORT std::vector<std::tuple<std::string, int, std::string>> GetPythonStack_();
 COMMON_EXPORT std::string GetPythonStackStr_();

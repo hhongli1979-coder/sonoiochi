@@ -25,9 +25,6 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-constexpr int64_t kAscned = 0;
-constexpr int64_t kCPU = 2;
-
 tensor::BaseTensorPtr MoveToAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                             const Int64ImmPtr &to, const BoolImmPtr &blocking) {
   OpRunner::InferOpOutput(op, input_tensor, to, blocking);
@@ -36,10 +33,10 @@ tensor::BaseTensorPtr MoveToAscendCustomize(const std::shared_ptr<OpRunner> &op,
   auto device_context = op->device_context();
   auto to_value = GetValue<int64_t>(to);
   const auto &outputs = op->outputs();
-  auto from = kCPU;
+  auto from = kToCPU;
   auto input_addr = std::dynamic_pointer_cast<device::DeviceAddress>(input_tensor->device_address());
   if (input_addr != nullptr && input_addr->GetDeviceType() == device::DeviceType::kAscend) {
-    from = kAscned;
+    from = kToAscend;
   }
   if (from == to_value) {
     MS_LOG(EXCEPTION) << "The device type of input is same as the target device of moving.";
@@ -55,9 +52,9 @@ tensor::BaseTensorPtr MoveToAscendCustomize(const std::shared_ptr<OpRunner> &op,
   const auto size = LongToSize(input_tensor->data().nbytes());
   void *host_ptr = nullptr;
   BaseTensorPtr host_tensor = nullptr;
-  if (from == kCPU) {
+  if (from == kToCPU) {
     // Create Input DeviceAddress
-    PyBoostUtils::PrepareOpInputs(device_context, stream_id, 0, input_tensor);
+    PyBoostUtils::PrepareOpInputs(device_context, stream_id, input_tensor);
     input_addr = std::dynamic_pointer_cast<device::DeviceAddress>(input_tensor->device_address());
     MS_EXCEPTION_IF_NULL(input_addr);
     // No need to set device address for BaseTensor. It is used to store a mapped device ptr which registered to CANN.
@@ -74,7 +71,7 @@ tensor::BaseTensorPtr MoveToAscendCustomize(const std::shared_ptr<OpRunner> &op,
 
     PyBoostUtils::MallocOpOutputs(device_context, outputs);
   }
-  if (from == kAscned) {
+  if (from == kToAscend) {
     // No need to set device address for BaseTensor. It is used to store a mapped device ptr which registered to CANN.
     output_tensor->set_device_address(nullptr);
     host_ptr = output_tensor->data_c();
