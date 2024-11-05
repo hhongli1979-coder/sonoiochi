@@ -36,7 +36,9 @@
 namespace mindspore {
 namespace opt {
 const BaseRef MatMulAllReduceAddRmsNormFusion::DefinePattern() const {
-  VectorRef matmul_ref = VectorRef({prim::kPrimMatMul, x1_, x2_});
+  auto transpose_a = std::make_shared<Var>();
+  auto transpose_b = std::make_shared<Var>();
+  VectorRef matmul_ref = VectorRef({prim::kPrimMatMul, x1_, x2_, transpose_a, transpose_b});
   VectorRef add_ref1 = VectorRef({prim::kPrimAdd, matmul_ref, bias_});
   VectorRef allreduce_ref = VectorRef({prim::kPrimAllReduce, add_ref1});
   VectorRef add_ref2 = VectorRef({prim::kPrimAdd, allreduce_ref, residual_});
@@ -168,6 +170,8 @@ const AnfNodePtr MatMulAllReduceAddRmsNormFusion::Process(const FuncGraphPtr &gr
   // replace
   (void)manager->Replace(tensor_add, add_result);
   (void)manager->Replace(rms_norm, rms_norm_result);
+
+  MS_LOG(ERROR) << "pass matmul_allreduce_add_rmsnorm_fusion success.";
 
   return matmulallreduceaddrmsnorm_cnode;
 }
