@@ -10,6 +10,11 @@ set(MS_OPS_KERNEL_DIR "${CMAKE_SOURCE_DIR}/mindspore/ops/kernel")
 
 set(SERVER_FLATBUFFER_OUTPUT "${CMAKE_BINARY_DIR}/schema")
 
+if("${ENABLE_HIDDEN}" STREQUAL "OFF" AND NOT MSVC)
+    string(REPLACE " -Werror " " " CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
+    string(REPLACE " -fvisibility=hidden" " -fvisibility=default" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
+endif()
+
 ## Function for setting NVCC flag and cuda arch list
 function(set_nvcc_flag CUDA_NVCC_FLAGS CUDA_ARCH_LIST)
     # Detect gpu archs by cudaGetDeviceProperties.
@@ -399,9 +404,9 @@ foreach(_comp ${COMMON_SUB_COMP})
     endif()
 endforeach()
 
-
 add_library(mindspore_common SHARED ${COMMON_SUB_OBJECTS_SRC})
 target_link_libraries(mindspore_common PRIVATE mindspore_core mindspore_ops proto_input mindspore::protobuf)
+
 set_target_properties(mindspore_common PROPERTIES INSTALL_RPATH $ORIGIN)
 if(CMAKE_SYSTEM_NAME MATCHES "Windows" OR CMAKE_SYSTEM_NAME MATCHES "Darwin")
     target_link_libraries(mindspore_common PRIVATE mindspore::pybind11_module)
@@ -464,12 +469,6 @@ foreach(number RANGE 1 ${CPU_KERNEL_OBJECT_COUNT})
         endif()
     endif()
 endforeach()
-
-if(ENABLE_TESTCASES)
-    include_directories(${CMAKE_BINARY_DIR})
-    list(APPEND STUB_BACKEND_SOURCE ${CMAKE_SOURCE_DIR}/tests/ut/cpp/stub/ps/ps_core_stub.cc)
-    add_library(stub_backend_obj OBJECT ${STUB_BACKEND_SOURCE})
-endif()
 
 set_property(SOURCE ${BACKEND_SUB_OBJECTS_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_ME)
 add_library(mindspore_backend SHARED ${BACKEND_SUB_OBJECTS_SRC})

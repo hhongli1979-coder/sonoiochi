@@ -18,7 +18,9 @@
 
 namespace mindspore {
 namespace runtime {
+namespace {
 std::unordered_map<std::string, AbstractActor *> kActorNameToActor;
+}
 
 // The operation of the map of kActorNameToActor.
 void InsertActor(AbstractActor *actor) {
