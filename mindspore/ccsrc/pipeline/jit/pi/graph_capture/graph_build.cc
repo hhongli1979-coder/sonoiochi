@@ -4347,20 +4347,22 @@ void UpdateNodeInfo(const AbstractWrapperPtr &res, CallNode *call_node, StopTrac
   }
 }
 
-void MindGraphBuilder::FGAddNode(CallNode *call_node, const py::object &callable_info,
-                                 const AbstractWrapperPtrList &args, StopTraceReason *stop_reason) {
+AbstractWrapperPtr MindGraphBuilder::FGAddNode(CallNode *call_node, const py::object &callable_info,
+                                               const AbstractWrapperPtrList &args, StopTraceReason *stop_reason) {
   MS_LOG(INFO) << "Try add node: " << py::str(callable_info);
   TraceGuard trace_guard(GetLocation(call_node));
   auto res = FGBuilder()->AddNode(callable_info, args);
   UpdateNodeInfo(res, call_node, stop_reason);
+  return res;
 }
 
-void MindGraphBuilder::FGAddNode(CallNode *call_node, const ValuePtr &callable_value,
-                                 const AbstractWrapperPtrList &args, StopTraceReason *stop_reason) {
+AbstractWrapperPtr MindGraphBuilder::FGAddNode(CallNode *call_node, const ValuePtr &callable_value,
+                                               const AbstractWrapperPtrList &args, StopTraceReason *stop_reason) {
   MS_LOG(INFO) << "Try add node: " << callable_value->ToString();
   TraceGuard trace_guard(GetLocation(call_node));
   auto res = FGBuilder()->AddNode(callable_value, args);
   UpdateNodeInfo(res, call_node, stop_reason);
+  return res;
 }
 
 std::vector<ValueNode *> MindGraphBuilder::GetNewArgs(CallNode *call_node, AObject *vobj,
@@ -4894,7 +4896,9 @@ py::object MindGraphBuilder::HandleMSCallable(CallNode *call_node, const py::obj
     new_ret.push_back(new_object_wrapper);
     new_ret.push_back(args_wrapper[1]);
     new_ret.push_back(args_wrapper[2]);
-    FGAddNode(call_node, callable_info, new_ret, stop_reason);
+    auto ret = FGAddNode(call_node, callable_info, new_ret, stop_reason);
+    auto ret_node = FGBuilder()->GetNodeByWrapper(ret);
+    FGBuilder()->AddIsolatedNode(ret_node);
     return py::object();
   }
 

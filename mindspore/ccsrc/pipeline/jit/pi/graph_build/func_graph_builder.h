@@ -215,6 +215,8 @@ class FuncGraphBuilder {
 
   size_t origin_top_input_num() const { return origin_top_input_num_; }
 
+  void AddIsolatedNode(const AnfNodePtr &node) { isolated_nodes_.push_back(node); }
+
  private:
   static bool CheckCallable(const ValuePtr &value, const AbstractBasePtr &abs);
 
@@ -257,10 +259,16 @@ class FuncGraphBuilder {
 
   void UpdateParameterFuncGraph(const AnfNodePtr &node);
 
+  AnfNodePtr AttachIsolatedNode(const AnfNodePtr &node) const;
+
+  AnfNodePtr GenerateOutputNode();
+
   FuncGraphPtr graph_{nullptr};
   bool has_set_output_{false};
   HashMap<AbstractWrapperPtr, AnfNodePtr> key_to_node_;
   std::vector<AnfNodePtr> output_nodes_;
+
+  std::vector<AnfNodePtr> isolated_nodes_;
 
   // Store all previous builders for subgraph call and control flow.
   std::vector<FuncGraphBuilder *> prev_builders_;
