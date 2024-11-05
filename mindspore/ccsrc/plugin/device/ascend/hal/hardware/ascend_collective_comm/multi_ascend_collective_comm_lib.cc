@@ -55,6 +55,9 @@ bool MultiAscendCollectiveCommLib::InitializeWatchDog(uint32_t global_rank_id, u
 }
 
 bool MultiAscendCollectiveCommLib::Initialize(uint32_t global_rank, uint32_t global_rank_size, uint32_t local_rank_id) {
+  if (initialized_) {
+    return false;
+  }
   global_rank_id_ = global_rank;
   global_rank_size_ = global_rank_size;
   local_rank_id_ = local_rank_id;
@@ -85,6 +88,10 @@ bool MultiAscendCollectiveCommLib::Initialize(uint32_t global_rank, uint32_t glo
   RETURN_IF_FALSE_WITH_LOG(ascend_collective_comm_lib_->Initialize(global_rank, global_rank_size, local_rank_id),
                            "Failed to initialize HCCL.");
   MS_LOG(INFO) << "Successfully initialize HCCL.";
+  MS_LOG(WARNING) << "+++=== MultiAscendCollectiveCommLib::Initialize::::::initialized_: " << initialized_
+                  << "finalized_: " << finalized_;
+  initialized_ = true;
+  finalized_ = false;
   return true;
 }
 
