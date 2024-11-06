@@ -137,7 +137,7 @@ from mindspore.ops.function.array_func import gather_ext
 # 51 item
 
 # 52 le
-
+from mindspore.ops.function.math_func import le
 # 53 less
 
 # 54 less_equal
@@ -147,11 +147,11 @@ from mindspore.ops.function.array_func import gather_ext
 # 56 log2
 
 # 57 logical_and
-
+from mindspore.ops.function.math_func import  logical_and
 # 58 logical_not
-
+from mindspore.ops.function.math_func import  logical_not
 # 59 logical_or
-
+from mindspore.ops.function.math_func import  logical_or
 # 60 long
 
 # 61 lt
@@ -278,7 +278,7 @@ from mindspore.ops.auto_generate import tanh
 # 121 contiguous
 
 # 122 where
-
+from mindspore.ops.function.array_func import where as where_func
 # 123 div_
 
 # 124 fill_
@@ -513,20 +513,38 @@ def deprecated_tensor_gather(input, input_indices, axis, batch_dims=0):
 # 51 item
 
 # 52 le
+def tensor_le(input, other):
+    return le(input, other)
+
 
 # 53 less
+def tensor_less(input, other):
+    return F.less(input, other)
+
 
 # 54 less_equal
 
 # 55 log
+def tensor_log(input):
+    return F.log(input)
+
 
 # 56 log2
 
 # 57 logical_and
+def tensor_logical_and(input, other):
+    return logical_and(input, other)
+
 
 # 58 logical_not
+def tensor_logical_not(input):
+    return logical_not(input)
+
 
 # 59 logical_or
+def tensor_logical_or(input, other):
+    return logical_or(input, other)
+
 
 # 60 long
 
@@ -662,6 +680,9 @@ def tensor_tanh(input):
 # 112 tril
 
 # 113 trunc
+def tensor_trunc(input):
+    return F.trunc(input)
+
 
 # 114 type
 
@@ -680,6 +701,13 @@ def tensor_tanh(input):
 # 121 contiguous
 
 # 122 where
+def tensor_where(input, condition, y):
+    return where_func(condition, input, y)
+
+
+def deprecated_tensor_where(input, condition, y):
+    return where_func(condition, input, y)
+
 
 # 123 div_
 
