@@ -317,7 +317,6 @@ BuiltInTypeMap &GetMethodMap() {
        {"trace", std::string("trace")},                                    // P.Eye()
        {"var", std::string("var")},                                        // P.ReduceSum
        {"std", std::string("std")},                                        // P.ReduceSum
-       {"sum", std::string("sum")},                                        // P.ReduceSum
        {"sqrt", std::string("sqrt")},                                      // P.Sqrt()
        {"square", std::string("square")},                                  // P.Square()
        {"sub", std::string("sub")},                                        // P.Sub()
