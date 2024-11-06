@@ -40,6 +40,7 @@ void MatmulAllReduceAddRmsNormAscendCustomize(const std::shared_ptr<OpRunner> &o
   auto streamMode_imm = GetValue<int64_t>(streamMode);
 
   // judge empty input bias
+  std::shared_ptr<BaseTensor> bias_tensor = bias_tensor;
   MS_LOG(ERROR) << "bias_tensor: " << bias_tensor->ToString();
   if (bias_tensor->ElementsNum() == 0) {
     bias_tensor.reset();
