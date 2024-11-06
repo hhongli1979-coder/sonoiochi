@@ -14,6 +14,7 @@
 # ============================================================================
 """Utils of auto parallel"""
 import os
+from time import perf_counter
 from importlib import import_module
 import numpy as np
 import mindspore as ms
@@ -119,7 +120,14 @@ def _slice_parameter(parameter, phase, layout):
         parameter.shape = tuple(layout_shape)
         return
     graph_executor = GraphExecutor_.get_instance()
+    time_start = perf_counter()
+    logger.warning(f"Init parameter start: {parameter.name}, shape: {parameter.shape}")
     new_param = parameter.init_data(layout, set_sliced=True)
+    logger.warning(f"Init parameter end: {parameter.name}, shape: {parameter.shape}")
+    time_end = perf_counter()
+    duration = time_end - time_start
+    logger.warning(f"Init parameter: {parameter.name}, shape: {new_param.shape}, "
+                   f"sliced: {new_param.sliced}, duration: {duration}")
     parameter = new_param
     graph_executor.updata_param_node_default_input(phase, {parameter.name: parameter})
     if layout is None:
@@ -127,8 +135,15 @@ def _slice_parameter(parameter, phase, layout):
         return
     if not parameter.sliced:
         rank = get_rank()
+        time_start = perf_counter()
+        logger.warning(f"Init load tensor by layout start: {parameter.name}, shape: {parameter.shape}")
         new_tensor = _load_tensor_by_layout(parameter, layout, rank)
+        logger.warning(f"Init load tensor by layout end: {parameter.name}, shape: {parameter.shape}")
+        time_end = perf_counter()
+        duration = time_end - time_start
         parameter.set_data(new_tensor, True)
+        logger.warning(f"Load parameter data: {parameter.name}, shape: {new_param.shape}, "
+                       f"sliced: {new_param.sliced}, duration: {duration}")
 
 
 def _slice_tensor(tensor, layout, rank_id):
