@@ -34,6 +34,7 @@ class MatmulAllReduceAddRmsNormAscend : public AclnnKernelMod {
 
  private:
   DEFINE_GET_WORKSPACE_FOR_RESIZE()
+  bool is_bias_empty_;
 };
 }  // namespace kernel
 }  // namespace mindspore
