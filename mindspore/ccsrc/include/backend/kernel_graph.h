@@ -500,6 +500,9 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   bool is_need_gil() const { return is_need_gil_; }
 
   bool IsDatasetGraph() const;
+  std::vector<uint32_t> GetCommRanks(const std::string &group_name) const;
+  void DumpExecuteOrder(const CNodePtr &cnode, const std::string &group_name, const size_t index,
+                        std::ofstream &ofs_execute_order, std::ofstream &ofs_execute_order_info) const;
 
   void set_is_from_single_op(bool is_from_single_op) { is_from_single_op_ = is_from_single_op; }
   bool is_from_single_op() const { return is_from_single_op_; }
@@ -688,6 +691,9 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   // Number of labels. This is also the 'batch_num' for DavinciModel,
   // It should be 1 if no labels used for control flow.
   uint32_t label_num_ = 1;
+
+  // group_name -> comm_rank
+  mutable std::unordered_map<std::string, std::vector<uint32_t>> comm_rank_cache_;
 
   // Indicate whether the kernels in the graphs acquire Python GIL.
   bool is_need_gil_{false};
