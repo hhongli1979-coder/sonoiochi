@@ -218,6 +218,7 @@ class PackCallStackHelper {
   int opcode_;
 };
 
+// similar to inspect.signature(func).bind(*args, **kw).apply_defaults()
 template <typename E>
 class BindArgumentsHelper {
  public:
@@ -228,7 +229,9 @@ class BindArgumentsHelper {
      * def func(a,/,b,*va,c,**kw_va):
      *    pass
      * func.__code__.co_varnames = ('a', 'b', 'c', 'va', 'kw_va')
-     * args = [a, b, c, va, kw_va]
+     * args_ = [a, b, c]
+     * va_ = [*va]
+     * kw_va_ = {**kw_va}
      */
     std::vector<E> args_;
     std::vector<E> va_;

@@ -2865,218 +2865,6 @@ StopTraceReason GraphBuilder::BuildSubGraph(CallNode *call_node, int depth, cons
   return StopTraceReason::kNonStopTrace;
 }
 
-bool GraphBuilder::UnpackDynamicLengthDictByBytecode(std::vector<ValueNode *> *params, CallNode *call_node,
-                                                     ValueNode *dict_node) {
-  // user defined mappings, dynamic length dictionary unpack
-  if (dict_node->GetVobj()->GetType() != AObject::kTypeDict) {
-    return false;
-  }
-  auto dict = static_cast<AbstractDict *>(dict_node->GetVobj());
-  if (!dict->IsElementValid()) {
-    return false;
-  }
-  /**
-   * must be guard this dict length
-   */
-  py::dict py_dict = dict->GetPyObject();
-  py::tuple keys(py_dict.size());
-  PyObject *key;
-  PyObject *value;
-  Py_ssize_t pos = 0;
-  Py_ssize_t cnt = 0;
-  while (PyDict_Next(py_dict.ptr(), &pos, &key, &value)) {
-    PyObject *py_key = key;
-    MS_EXCEPTION_IF_CHECK_FAIL(PyUnicode_CheckExact(py_key), "key must be string");
-    PyObject *py_value = value;
-    ValueNode *index = NewValueNode(AObject::Convert(py_key), LOAD_CONST, -1, {});
-    ValueNode *val = NewValueNode(AObject::Convert(py_value), BINARY_SUBSCR, 0, {dict_node, index});
-    keys[cnt++] = py_key;
-    params->push_back(val);
-    call_node->AddParam(val);
-  }
-  ValueNode *const_keys = NewValueNode(AObject::Convert(keys), LOAD_CONST, -1, {});
-  params->push_back(const_keys);
-  return true;
-}
-
-bool GraphBuilder::UnpackCallExDict(std::vector<ValueNode *> *params, CallNode *call_node) {
-  ValueNode *dict_node = params->back();
-  params->clear();
-  if (dict_node->GetOpcode() != BUILD_MAP) {
-    return UnpackDynamicLengthDictByBytecode(params, call_node, dict_node);
-  }
-  if (dict_node->GetOparg() == 0) {
-    return true;
-  }
-  py::tuple keys(dict_node->GetOparg());
-  for (int i = 0; i < dict_node->GetOparg(); ++i) {
-    AObject *k = dict_node->input(i * 2)->GetVobj();
-    if (k->GetType() != AObject::kTypeString) {
-      MS_LOG(DEBUG) << "for unpack-call, dict keys must be string";
-      return false;
-    }
-    keys[i] = k->GetPyObject();
-    params->push_back(dict_node->input((i << 1) + 1));
-    MS_EXCEPTION_IF_CHECK_FAIL(keys[i].ptr(), "the keys of unpack-call must be a const string");
-  }
-  ValueNode *const_keys = this->NewValueNode(AObject::Convert(keys), LOAD_CONST, -1, {});
-  params->push_back(const_keys);
-  return true;
-}
-
-bool GraphBuilder::UnpackDynamicLengthTupleByBytecode(std::vector<ValueNode *> *params, ValueNode *args_node,
-                                                      CallNode *call_node) {
-  // user-defined sequence, dynamic length tuple unpack
-  if (args_node->GetVobj() && args_node->GetVobj()->GetType() != AObject::kTypeTuple &&
-      args_node->GetVobj()->GetType() != AObject::kTypeList) {
-    return false;
-  }
-  AbstractTuple *tuple = static_cast<AbstractTuple *>(args_node->GetVobj());
-  if (!tuple->IsElementValid()) {
-    return false;
-  }
-  /**
-   * must be guard this tuple length
-   */
-  auto items = tuple->items();
-  std::vector<ValueNode *> args;
-  for (size_t i = 0; i < items.size(); i++) {
-    ValueNode *idx_node = this->NewValueNode(AObject::Convert(py::int_(i)), LOAD_CONST, -1, {});
-    auto value = this->NewValueNode(items[i], BINARY_SUBSCR, 0, {args_node, idx_node});
-    args.push_back(value);
-
-    call_node->AddParam(value);
-  }
-  params->insert(params->begin(), args.begin(), args.end());
-  return true;
-}
-
-// unpack CALL_FUNCTION_EX parameters
-// should do this when bytecode analyze ? replace origin opcode
-bool GraphBuilder::UnpackCallExParams(std::vector<ValueNode *> *params, int extra_local, bool *has_kw,
-                                      CallNode *call_node) {
-  bool has_dict = params->size() > 1;
-  ValueNode *args_node = params->operator[](0);
-  if (!has_dict) {
-    params->clear();
-  } else if (!UnpackCallExDict(params, call_node)) {
-    return false;
-  }
-  *has_kw = params->size();
-  if (args_node->GetOpcode() != BUILD_TUPLE && args_node->GetOpcode() != BUILD_LIST) {
-    return UnpackDynamicLengthTupleByBytecode(params, args_node, call_node);
-  }
-  params->insert(params->begin(), args_node->getInputs().begin(), args_node->getInputs().end());
-  return true;
-}
-
-bool GraphBuilder::PackKwParams(const py::object &func, std::vector<ValueNode *> *params, FrameStates *frame,
-                                std::vector<ValueNode *> *kwvargs) {
-  PyCodeWrapper co(PyFunction_GET_CODE(func.ptr()));
-  AObject *keys_info = params->back()->GetVobj();
-  if (params->back()->GetOpcode() != LOAD_CONST || keys_info->GetType() != AObject::kTypeTuple) {
-    return false;  // other case
-  }
-
-  const int posonlyargcount = co.PositionOnlyArgCount();
-  py::object varnames = co.VarNames();
-
-  PyObject **vars = &PyTuple_GET_ITEM(varnames.ptr(), 0);
-  bool has_va;
-  bool has_kw_va;
-  int argc = co.ArgCount(&has_va, &has_kw_va);
-  argc = argc - has_va - has_kw_va;
-  PyObject **kwnames = &PyTuple_GET_ITEM(keys_info->GetPyObject().ptr(), 0);
-  const int k_cnt = PyTuple_GET_SIZE(keys_info->GetPyObject().ptr());
-  // kwnames must be string
-  MS_ASSERT(static_cast<AbstractTuple *>(keys_info)->GetElementType() == AObject::kTypeString);
-  MS_EXCEPTION_IF_CHECK_FAIL(SizeToInt(params->size()) > k_cnt, "check param");
-
-  int kw_2_p_cnt = 0;
-
-  // for each kw argument
-  for (int i = k_cnt - 1; i >= 0; --i) {
-    PyObject *key = kwnames[i];
-    // find position and kwonly argument for key
-    int pos = std::find_if(vars, vars + argc, [&key](PyObject *k) { return !PyUnicode_Compare(key, k); }) - vars;
-    if (pos < posonlyargcount) {
-      MS_LOG(DEBUG) << "position only argument specified by key-word";
-      return false;
-    }
-
-    ValueNode *v = *(params->end() - 1 - k_cnt + i);
-    // if key is position arg, store it
-    if (pos < argc) {
-      frame->SetLocal(pos, v);
-      kw_2_p_cnt++;
-      continue;
-    }
-    ValueNode *k = NewValueNode(AObject::Convert(key), LOAD_CONST, -1, {});
-
-    kwvargs->push_back(k);
-    kwvargs->push_back(v);
-  }
-
-  params->resize(params->size() - 1 - k_cnt);
-  if (!has_kw_va) {
-    return kw_2_p_cnt == k_cnt;  // if not equal, too many key-word arguments
-  }
-  return true;
-}
-
-bool GraphBuilder::HandleKWParams(const py::object &func, std::vector<ValueNode *> *params, FrameStates *frame) {
-  PyCodeObject *co = reinterpret_cast<PyCodeObject *>(PyFunction_GET_CODE(func.ptr()));
-  std::vector<ValueNode *> kwvargs;
-  if (!PackKwParams(func, params, frame, &kwvargs)) {
-    // illegal arguments
-    return false;
-  }
-
-  const int argc = co->co_argcount + co->co_kwonlyargcount;
-  if (!(co->co_flags & CO_VARKEYWORDS)) {
-    // kw_2_p_cnt == k_cnt, all kw arguments is positions arguments
-    return true;
-  }
-
-  int kwvarg_loc = argc + ((co->co_flags & CO_VARARGS) ? 1 : 0);
-  AObject *dict = AObject::BuildOperations(CollectObjects(kwvargs), BUILD_MAP);
-  frame->SetLocal(kwvarg_loc, NewValueNode(dict, BUILD_MAP, kwvargs.size() / 2, kwvargs));
-
-  static_cast<CallNode *>(seek(0))->AddParam(frame->Local(kwvarg_loc));
-  return true;
-}
-
-bool GraphBuilder::CheckAndSetDefaultParams(const py::object &func, FrameStates *frame, int position_argc) {
-  PyCodeObject *co = reinterpret_cast<PyCodeObject *>(PyFunction_GET_CODE(func.ptr()));
-  PyObject *defs = PyFunction_GET_DEFAULTS(func.ptr());
-  PyObject *kwdefs = PyFunction_GET_KW_DEFAULTS(func.ptr());
-
-  const int argc = co->co_argcount + co->co_kwonlyargcount;
-  py::object varnames_release_handle = PyCodeWrapper(co).VarNames();
-  PyObject *vars = varnames_release_handle.ptr();
-
-  int defs_off = defs ? co->co_argcount - PyTuple_GET_SIZE(defs) : INT_MAX;
-  for (int i = position_argc; i < argc; ++i) {
-    if (frame->Local(i) != &ValueNode::kUnboundLocal) {
-      continue;
-    }
-    PyObject *val;
-    if (i < co->co_argcount) {
-      val = i < defs_off ? nullptr : PyTuple_GET_ITEM(defs, i - defs_off);
-    } else {
-      val = kwdefs == nullptr ? nullptr : PyDict_GetItem(kwdefs, PyTuple_GET_ITEM(vars, i));
-    }
-    if (val == nullptr) {
-      MS_LOG(DEBUG) << "no " << (i < defs_off ? "" : "kw-") << "default parameter error";
-      return false;
-    }
-    auto vo = AObject::Convert(val);
-    ValueNode *c = NewValueNode(vo, LOAD_CONST, -1, {});
-    frame->SetLocal(i, c);
-  }
-  return true;
-}
-
 ValueNode *GetBoundSelf(CallNode *call_node) {
   ValueNode *func_val = call_node->input(0);
   AObject *vo = func_val->GetVobj();
@@ -3127,94 +2915,21 @@ ValueNode *GetBoundSelf(CallNode *call_node) {
   return self;
 }
 
-bool GraphBuilder::HandlePositionParams(const py::object &func, std::vector<ValueNode *> *params, FrameStates *frame) {
-  CallNode *call_node = reinterpret_cast<CallNode *>(seek(0));
-  PyCodeObject *co = reinterpret_cast<PyCodeObject *>(PyFunction_GET_CODE(func.ptr()));
-  auto vobj = trace_flag() ? AObject::Convert(func.ptr()) : call_node->input(0)->GetVobj();
-  AObject::Type callable_type = vobj->GetType();
-
-  ValueNode *self = GetBoundSelf(call_node);
-  if (self != nullptr) {
-    params->insert(params->begin(), self);
-  }
-
-  const int argc = co->co_argcount;
-  const int has_varg = (co->co_flags & CO_VARARGS) ? 1 : 0;
-  const int has_kwvarg = (co->co_flags & CO_VARKEYWORDS) ? 1 : 0;
-  const int varg_loc = argc + co->co_kwonlyargcount;
-  const int kwvarg_loc = argc + co->co_kwonlyargcount + has_varg;
-  int pargc = params->size();
-  if (pargc > argc && !has_varg) {
-    MS_LOG(DEBUG) << "too many parameters";
-    return false;
-  }
-  bool append_self_to_varg = has_varg && self && callable_type == AObject::kTypeBoundMethod && argc == 0;
-  if (append_self_to_varg) {  // self is in variable arguments
-    MS_LOG(INFO) << "not implement append self to variable arguments, inline failed";
-    return false;
-  }
-
-  if (has_kwvarg && frame->Local(kwvarg_loc) == &ValueNode::kUnboundLocal) {
-    auto vo = AObject::Convert(py::dict());
-    auto m = NewValueNode(vo, BUILD_MAP, 0, {});
-    call_node->AddParam(m);
-    frame->SetLocal(kwvarg_loc, m);
-  }
-
-  if (has_varg) {
-    int vargc = pargc > argc ? pargc - argc : 0;
-    std::vector<ValueNode *> vargs(params->end() - vargc, params->end());
-    params->resize(params->size() - vargc);
-
-    auto vo = AObject::BuildOperations(CollectObjects(vargs), BUILD_TUPLE);
-    ValueNode *build_tuple = NewValueNode(vo, BUILD_TUPLE, vargc, vargs);
-    call_node->AddParam(build_tuple);
-    frame->SetLocal(varg_loc, build_tuple);
-  }
-
-  pargc = params->size();
-  for (int i = pargc - 1; i >= 0; --i) {
-    if (frame->Local(i) != &ValueNode::kUnboundLocal) {
-      MS_LOG(DEBUG) << "duplicate key-word parameter error";
-      return false;
-    }
-    frame->SetLocal(i, params->back());
-    params->pop_back();
-  }
-  return CheckAndSetDefaultParams(func, frame, pargc);
-}
-
 bool GraphBuilder::HandleCallParameters(const py::object &func_info, CallNode *call_node, FrameStates *frame) {
 #if IS_PYTHON_3_11_PLUS
   MS_LOG(ERROR) << "not implement in python3.11";
   return false;
 #else
-  if (func_info.ptr() == nullptr) {
-    MS_LOG(EXCEPTION) << "HandleCallParameters with empty func_info input.";
-  }
-  PyCodeObject *co = reinterpret_cast<PyCodeObject *>(PyFunction_GET_CODE(func_info.ptr()));
-  frame->ResizeLocal(co->co_nlocals);
-
-  std::vector<ValueNode *> params(call_node->getInputs().begin() + 1, call_node->getInputs().end());
-  int op = call_node->GetOpcode();
-  bool has_kw = (op == CALL_FUNCTION_KW);
-  if (op == CALL_FUNCTION_EX && !UnpackCallExParams(&params, co->co_nlocals, &has_kw, call_node)) {
-    return false;  // ex_dict infer failed or user-defined sequence and map arguments
-  }
-  if (has_kw && !HandleKWParams(func_info, &params, frame)) {
+  if (!HandleCallParametersHelper(func_info, call_node, frame)) {
     return false;
   }
-  if (!HandlePositionParams(func_info, &params, frame)) {
-    return false;
-  }
-
-  MS_EXCEPTION_IF_CHECK_FAIL(params.size() == 0, "check parameters handle");
 
   // python3.10 and lower only
   // after store all params
   // cell2arg
-  const Py_ssize_t ncells = PyCodeWrapper(co).CellVarsSize();
-  const Py_ssize_t *c2a_arr = co->co_cell2arg;
+  PyCodeWrapper co(PyFunction_GET_CODE(func_info.ptr()));
+  const Py_ssize_t ncells = co.CellVarsSize();
+  const Py_ssize_t *c2a_arr = co.ptr()->co_cell2arg;
   for (int i = 0; c2a_arr != nullptr && i < ncells; ++i) {
     if (c2a_arr[i] != CO_CELL_NOT_AN_ARG) {
       Py_ssize_t arg_index = c2a_arr[i];
@@ -3238,8 +2953,49 @@ bool GraphBuilder::HandleCallParameters(const py::object &func_info, CallNode *c
       // call_node->AddParam(n);
     }
   }
+
+  auto &trace_nodes = graph_->GetTracedNodes();
+  trace_nodes.erase(std::remove(trace_nodes.begin(), trace_nodes.end(), call_node), trace_nodes.end());
+  trace_nodes.push_back(call_node);
   return true;
 #endif
+}
+
+bool GraphBuilder::HandleCallParametersHelper(const py::object &func, CallNode *call_node, FrameStates *frame) {
+  auto args = PackCallArgs({call_node->getInputs().begin() + 1, call_node->getInputs().end()}, call_node->GetOpcode());
+  if (args == nullptr) {
+    return false;
+  }
+  auto self = GetBoundSelf(call_node);
+  if (self != nullptr) {
+    args->args_.insert(args->args_.begin(), self);
+  }
+  auto result = BindFuncArgs(func, *args);
+  if (result == nullptr) {
+    return false;
+  }
+  PyCodeWrapper co(PyFunction_GET_CODE(func.ptr()));
+  bool has_va;
+  bool has_kw_va;
+  size_t argc = co.ArgCount(&has_va, &has_kw_va);
+
+  frame->GetLocals() = result->args_;
+  if (has_va) {
+    std::for_each(result->va_.begin(), result->va_.end(), [this](auto i) { push(i); });
+    DoBuildOp({BUILD_TUPLE, static_cast<int>(result->va_.size())});
+    frame->GetLocals().push_back(pop());
+  }
+  if (has_kw_va) {
+    std::for_each(result->kw_va_.begin(), result->kw_va_.end(), [this](const std::pair<std::string, ValueNode *> &i) {
+      push(NewValueNode(AObject::Convert(py::str(i.first)), LOAD_CONST, 0));
+      push(i.second);
+    });
+    DoBuildOp({BUILD_MAP, static_cast<int>(result->kw_va_.size())});
+    frame->GetLocals().push_back(pop());
+  }
+  MS_EXCEPTION_IF_CHECK_FAIL(argc == frame->GetLocals().size(), "arguments mismatch");
+  frame->ResizeLocal(co.LocalSize());
+  return true;
 }
 
 static void SetGradFuncInfo(mindspore::pijit::CallNode *call_node);
@@ -3446,6 +3202,74 @@ void SetMixedPrecisionType(CallNode *call_node, FrameStates *frame) {
       }
     }
   }
+}
+
+std::unique_ptr<GraphBuilder::CallArgs> GraphBuilder::PackCallArgs(const std::vector<ValueNode *> &inputs, int opcode) {
+  bool cast_success = true;
+  auto cast_keys = [](ValueNode *node) {
+    MS_EXCEPTION_IF_CHECK_FAIL(node->IsConstantValue(), "'CALL_FUNCTION_KW' has error stack");
+    return node->GetVobj()->GetPyObject().cast<std::vector<std::string>>();
+  };
+  auto cast_seq = [this, &cast_success](ValueNode *node) {
+    size_t size = this->frame_.GetStacks().size();
+    if (!cast_success || !this->UnpackElements(node)) {
+      MS_LOG(ERROR) << "Unpack failed for argument [" << node->ToString() << "]";
+      cast_success = false;
+      return std::vector<ValueNode *>();
+    }
+    size = this->frame_.GetStacks().size() - size;
+    std::vector<ValueNode *> res = {frame_.GetStacks().end() - size, frame_.GetStacks().end()};
+    popn(size);
+    return res;
+  };
+  auto cast_map = [this, &cast_success](ValueNode *node) {
+    size_t size = this->frame_.GetStacks().size();
+    if (!cast_success || !this->UnpackDict(node)) {
+      MS_LOG(ERROR) << "Unpack failed for argument [" << node->ToString() << "]";
+      cast_success = false;
+      return std::map<std::string, ValueNode *>();
+    }
+    size = this->frame_.GetStacks().size() - size;
+    std::map<std::string, ValueNode *> res;
+    for (; size > 0; size -= kTwo) {
+      ValueNode *v_node = pop();
+      ValueNode *k_node = pop();
+      PyObject *k = k_node->GetVobj() ? k_node->GetVobj()->GetPyObject().ptr() : nullptr;
+      if (k == nullptr || !PyUnicode_Check(k)) {
+        MS_LOG(ERROR) << "keyword must be string";
+        cast_success = false;
+        return std::map<std::string, ValueNode *>();
+      }
+      res[PyUnicode_AsUTF8(k)] = v_node;
+    }
+    return res;
+  };
+  // transform node to arguments
+  PackCallStackHelper<ValueNode *> pack_helper(opcode);
+  if (pack_helper.Pack(inputs, cast_keys, cast_seq, cast_map) && cast_success) {
+    return std::make_unique<CallArgs>(std::move(pack_helper.result()));
+  }
+  return nullptr;
+}
+
+std::unique_ptr<GraphBuilder::BindArgs> GraphBuilder::BindFuncArgs(const py::object &func, const CallArgs &args) {
+  MS_EXCEPTION_IF_CHECK_FAIL(func && PyFunction_Check(func.ptr()), "must be function object");
+
+  // match arguments
+  BindArgumentsHelper<ValueNode *> bind_helper(reinterpret_cast<PyCodeObject *>(PyFunction_GET_CODE(func.ptr())));
+  if (!bind_helper.Bind(args.args_, args.kw_)) {
+    return nullptr;
+  }
+  // apply defaults
+  PyObject *defaults = PyFunction_GET_DEFAULTS(func.ptr());
+  PyObject *kw_defaults = PyFunction_GET_KW_DEFAULTS(func.ptr());
+  auto convert = [this](PyObject *, PyObject *, PyObject *value) {
+    return this->NewValueNode(AObject::Convert(value), LOAD_CONST, 0);
+  };
+  if (!bind_helper.ApplyDefault(defaults, kw_defaults, convert)) {
+    return nullptr;
+  }
+  return std::make_unique<BindArgs>(std::move(bind_helper.results()));
 }
 
 StopTraceReason GraphBuilder::HandleCall(int depth) {
@@ -4436,60 +4260,18 @@ std::pair<bool, std::vector<py::object>> MindGraphBuilder::GetConstantInputsObje
   return std::pair<bool, std::vector<py::object>>(true, input_objects);
 }
 
-BindArgumentsHelper<ValueNode *> MindGraphBuilder::PackInputsForFunc(const py::object &obj, int op_code,
-                                                                     const std::vector<ValueNode *> &inputs,
-                                                                     ValueNode *self_node, bool eliminate_sens) {
+std::unique_ptr<GraphBuilder::BindArgs> MindGraphBuilder::PackInputsForFunc(const py::object &obj, int op_code,
+                                                                            const std::vector<ValueNode *> &inputs,
+                                                                            ValueNode *self_node, bool eliminate_sens) {
   auto func_info = obj;
   func_info = FindPyFunc(AObject::Convert(func_info));
-  PyCodeObject *co = reinterpret_cast<PyCodeObject *>(PyFunction_GET_CODE(func_info.ptr()));
-  BindArgumentsHelper<ValueNode *> bind_helper(co);
 
-  bool pack_success = true;
-  auto cast_keys = [](ValueNode *node) {
-    MS_EXCEPTION_IF_CHECK_FAIL(node->IsConstantValue(), "'CALL_FUNCTION_KW' has error stack");
-    return node->GetVobj()->GetPyObject().cast<std::vector<std::string>>();
-  };
-  auto cast_seq = [this, &pack_success](ValueNode *node) {
-    size_t size = this->frame_.GetStacks().size();
-    if (!pack_success || !this->UnpackElements(node)) {
-      MS_LOG(ERROR) << "Unpack failed for argument [" << node->ToString() << "]";
-      pack_success = false;
-      return std::vector<ValueNode *>();
-    }
-    size = this->frame_.GetStacks().size() - size;
-    std::vector<ValueNode *> res = {frame_.GetStacks().end() - size, frame_.GetStacks().end()};
-    popn(size);
-    pack_success = true;
-    return res;
-  };
-  auto cast_map = [this, &pack_success](ValueNode *node) {
-    size_t size = this->frame_.GetStacks().size();
-    if (!pack_success || !this->UnpackDict(node)) {
-      MS_LOG(ERROR) << "Unpack failed for argument [" << node->ToString() << "]";
-      pack_success = false;
-      return std::map<std::string, ValueNode *>();
-    }
-    size = this->frame_.GetStacks().size() - size;
-    std::map<std::string, ValueNode *> res;
-    for (; size > 0; size -= kTwo) {
-      ValueNode *v_node = pop();
-      ValueNode *k_node = pop();
-      PyObject *k = k_node->GetVobj() ? k_node->GetVobj()->GetPyObject().ptr() : nullptr;
-      if (k == nullptr || !PyUnicode_Check(k)) {
-        MS_LOG(ERROR) << "keyword must be string";
-        pack_success = false;
-        return std::map<std::string, ValueNode *>();
-      }
-      res[PyUnicode_AsUTF8(k)] = v_node;
-    }
-    return res;
-  };
-  PackCallStackHelper<ValueNode *> pack_helper(op_code);
-  if (!pack_helper.Pack({inputs.begin() + 1, inputs.end()}, cast_keys, cast_seq, cast_map)) {
+  auto pack_result = PackCallArgs({inputs.begin() + 1, inputs.end()}, op_code);
+  if (pack_result == nullptr) {
     MS_LOG(EXCEPTION) << "Pack helper pack failed.";
   }
   if (eliminate_sens) {
-    auto &result = pack_helper.result();
+    auto &result = *pack_result;
     auto &kw = result.kw_;
     auto iter = kw.find("sens");
     if (iter != kw.end()) {
@@ -4500,26 +4282,18 @@ BindArgumentsHelper<ValueNode *> MindGraphBuilder::PackInputsForFunc(const py::o
     }
   }
   if (self_node != nullptr) {
-    auto &args = pack_helper.result().args_;
+    auto &args = pack_result->args_;
     args.insert(args.begin(), self_node);
   }
-#if !IS_PYTHON_3_11_PLUS
-  if (!bind_helper.Bind(pack_helper.result().args_, pack_helper.result().kw_)) {
+  auto result = BindFuncArgs(func_info, *pack_result);
+  if (result == nullptr) {
     MS_LOG(EXCEPTION) << "Bind helper bind args failed.";
   }
-  PyObject *defaults = PyFunction_GET_DEFAULTS(func_info.ptr());
-  PyObject *kw_defaults = PyFunction_GET_KW_DEFAULTS(func_info.ptr());
-  auto convert = [this](PyObject *, PyObject *, PyObject *value) {
-    return this->NewValueNode(AObject::Convert(value), LOAD_CONST, 0);
-  };
-  if (!bind_helper.ApplyDefault(defaults, kw_defaults, convert)) {
-    MS_LOG(EXCEPTION) << "Bind helper apply default failed.";
-  }
-#endif
-  return bind_helper;
+  return result;
 }
 
-std::pair<FuncGraphPtr, BindArgumentsHelper<ValueNode *>> MindGraphBuilder::BuildForwardGraph(CallNode *call_node) {
+std::pair<FuncGraphPtr, std::unique_ptr<GraphBuilder::BindArgs>> MindGraphBuilder::BuildForwardGraph(
+  CallNode *call_node) {
   auto grad_net_node = static_cast<CallNode *>(call_node->input(0));
   MS_EXCEPTION_IF_NULL(grad_net_node);
   constexpr size_t grad_operation_index = 0;
@@ -4534,10 +4308,9 @@ std::pair<FuncGraphPtr, BindArgumentsHelper<ValueNode *>> MindGraphBuilder::Buil
 
   auto self_node =
     py::isinstance<Cell>(func_info) ? NewValueNode(AObject::Convert(func_info), LOAD_CONST, -1, {}) : nullptr;
-  BindArgumentsHelper<ValueNode *> bind_helper =
-    PackInputsForFunc(func_info, call_node->GetOpcode(), call_node->getInputs(), self_node, has_sense);
+  auto bind_helper = PackInputsForFunc(func_info, call_node->GetOpcode(), call_node->getInputs(), self_node, has_sense);
 
-  auto bind_arguments_result = bind_helper.results();
+  const auto &bind_arguments_result = *bind_helper;
   const auto &bind_args = bind_arguments_result.args_;
   const auto &bind_vargs = bind_arguments_result.va_;
   const auto &bind_kwargs = bind_arguments_result.kw_va_;
@@ -4564,12 +4337,12 @@ std::pair<FuncGraphPtr, BindArgumentsHelper<ValueNode *>> MindGraphBuilder::Buil
   auto forward_graph_builder = std::dynamic_pointer_cast<MindGraphBuilder>(this->sub_graph);
   if (forward_graph_builder == nullptr) {
     MS_LOG(INFO) << "Failed to get function graph builder for forward graph.";
-    return std::pair<FuncGraphPtr, BindArgumentsHelper<ValueNode *>>(nullptr, bind_helper);
+    return {nullptr, std::move(bind_helper)};
   }
   auto fg = forward_graph_builder->FGBuilder()->graph();
   if (fg == nullptr) {
     MS_LOG(INFO) << "Failed to get function graph builder for forward graph.";
-    return std::pair<FuncGraphPtr, BindArgumentsHelper<ValueNode *>>(nullptr, bind_helper);
+    return {nullptr, std::move(bind_helper)};
   }
   MS_EXCEPTION_IF_NULL(fg->output());
   auto fg_output_abs = fg->output()->abstract();
@@ -4579,14 +4352,14 @@ std::pair<FuncGraphPtr, BindArgumentsHelper<ValueNode *>> MindGraphBuilder::Buil
     MS_LOG(INFO) << "Build call graph for forward graph.";
     std::vector<size_t> arg_len = {bind_args.size(), bind_vargs.size(), bind_kwargs.size()};
     auto outer_fg = FuncGraphBuilder::BuildCallForwardGraphForGrad(fg, arg_len, is_cell, need_filter);
-    return std::pair<FuncGraphPtr, BindArgumentsHelper<ValueNode *>>(outer_fg, bind_helper);
+    return {outer_fg, std::move(bind_helper)};
   }
 
-  return std::pair<FuncGraphPtr, BindArgumentsHelper<ValueNode *>>(fg, bind_helper);
+  return {fg, std::move(bind_helper)};
 }
 
 AbstractWrapperPtrList MindGraphBuilder::HandleInputsForGrad(CallNode *call_node,
-                                                             BindArgumentsHelper<ValueNode *> forward_inputs) {
+                                                             const std::unique_ptr<BindArgs> &forward_inputs) {
   auto grad_net_node = static_cast<CallNode *>(call_node->input(0));
   MS_EXCEPTION_IF_NULL(grad_net_node);
   constexpr size_t grad_operation_index = 0;
@@ -4598,7 +4371,7 @@ AbstractWrapperPtrList MindGraphBuilder::HandleInputsForGrad(CallNode *call_node
   auto func_info = forward_node->GetVobj()->GetPyObject();
   MS_EXCEPTION_IF_NULL(func_info.ptr());
 
-  const auto &bind_arguments_result = forward_inputs.results();
+  const auto &bind_arguments_result = *forward_inputs;
   const auto &bind_args = bind_arguments_result.args_;
   const auto &bind_vargs = bind_arguments_result.va_;
   const auto &bind_kwargs = bind_arguments_result.kw_va_;
@@ -5077,22 +4850,20 @@ bool MindGraphBuilder::CollectNamedtupleElements(const CallNode *call_node, cons
     return false;
   }
   // 2.Collect ValueNodes of the namedtuple elements
-  std::vector<ValueNode *> element_nodes;
-  ValueNode *cls_node = call_node->getInputs()[0];
-  try {
-    // This method throws an exception when arguments matching fails, so try-catch is required.
-    BindArgumentsHelper<ValueNode *> args_helper =
-      PackInputsForFunc(new_method, call_node->GetOpcode(), call_node->getInputs(), cls_node);
-    // The __new__ method of namedtuple does not have variable-length arguments, so we just ignore va_ and kw_va_.
-    const std::vector<ValueNode *> &args = args_helper.results().args_;
-    // The first argument is cls_node, it is not the data element of namedtuple, so we remove it.
-    (void)std::copy(args.begin() + 1, args.end(), std::back_inserter(element_nodes));
-  } catch (std::exception &e) {
-    MS_LOG(INFO) << "Failed to process __new__ method's arguments. Type name: " << namedtuple_aobj->type_name();
+  auto args = PackCallArgs({call_node->getInputs().begin() + 1, call_node->getInputs().end()}, call_node->GetOpcode());
+  if (args == nullptr) {
     return false;
   }
+  args->args_.insert(args->args_.begin(), call_node->input(0));
+  auto result = BindFuncArgs(new_method, *args);
+  if (result == nullptr) {
+    return false;
+  }
+  // The __new__ method of namedtuple does not have variable-length arguments, so we just ignore va_ and kw_va_.
+  // The first argument is cls_node, it is not the data element of namedtuple, so we remove it.
   // 3.Convert ValueNode to AbstractWrapper
-  for (ValueNode *node : element_nodes) {
+  for (auto iter = result->args_.begin() + 1, end = result->args_.end(); iter != end; ++iter) {
+    auto node = *iter;
     if (!node->has_abstract_wrapper()) {
       // The ValueNode of namedtuple's default argument doesn't have abstract wrapper.
       const AbstractWrapperPtr &abs_wrapper = FGBuilder()->AddLocalVariable(node->GetVobj()->GetPyObject());
@@ -5498,174 +5269,6 @@ bool MindGraphBuilder::DoLoadConst(const Instr &instr) {
   auto node = NewValueNode(AObject::Convert(const_obj), instr, {});
   node->set_abstract_wrapper(abs);
   push(node);
-  return true;
-}
-
-bool MindGraphBuilder::HandlePositionParams(const py::object &func, std::vector<ValueNode *> *params,
-                                            FrameStates *frame) {
-  CallNode *call_node = reinterpret_cast<CallNode *>(seek(0));
-  PyCodeObject *co = reinterpret_cast<PyCodeObject *>(PyFunction_GET_CODE(func.ptr()));
-  auto vobj = trace_flag() ? AObject::Convert(func.ptr()) : call_node->input(0)->GetVobj();
-  AObject::Type callable_type = vobj->GetType();
-
-  ValueNode *self = GetBoundSelf(call_node);
-  if (self != nullptr) {
-    params->insert(params->begin(), self);
-  }
-
-  const int argc = co->co_argcount;
-  const int has_varg = (co->co_flags & CO_VARARGS) ? 1 : 0;
-  const int has_kwvarg = (co->co_flags & CO_VARKEYWORDS) ? 1 : 0;
-  const int varg_loc = argc + co->co_kwonlyargcount;
-  const int kwvarg_loc = argc + co->co_kwonlyargcount + has_varg;
-  int pargc = params->size();
-  if (pargc > argc && !has_varg) {
-    MS_LOG(DEBUG) << "too many parameters";
-    return false;
-  }
-  bool append_self_to_varg = has_varg && self && callable_type == AObject::kTypeBoundMethod && argc == 0;
-  if (append_self_to_varg) {  // self is in variable arguments
-    MS_LOG(INFO) << "not implement append self to variable arguments, inline failed";
-    return false;
-  }
-
-  if (has_kwvarg && frame->Local(kwvarg_loc) == &ValueNode::kUnboundLocal) {
-    auto vo = AObject::Convert(py::dict());
-    auto m = NewValueNode(vo, BUILD_MAP, 0, {});
-    call_node->AddParam(m);
-    frame->SetLocal(kwvarg_loc, m);
-  }
-
-  if (has_varg) {
-    int vargc = pargc > argc ? pargc - argc : 0;
-    std::vector<ValueNode *> vargs(params->end() - vargc, params->end());
-    params->resize(params->size() - vargc);
-    std::for_each(vargs.begin(), vargs.end(), [this](ValueNode *i) { this->push(i); });
-    DoBuildOp({BUILD_TUPLE, static_cast<int>(vargs.size())});
-    ValueNode *build_tuple = pop();
-    call_node->AddParam(build_tuple);
-    frame->SetLocal(varg_loc, build_tuple);
-  }
-
-  pargc = params->size();
-  for (int i = pargc - 1; i >= 0; --i) {
-    if (frame->Local(i) != &ValueNode::kUnboundLocal) {
-      MS_LOG(DEBUG) << "duplicate key-word parameter error";
-      return false;
-    }
-    frame->SetLocal(i, params->back());
-    params->pop_back();
-  }
-
-  return CheckAndSetDefaultParams(func, frame, pargc);
-}
-
-bool MindGraphBuilder::UnpackCallExParams(std::vector<ValueNode *> *params, int extra_local, bool *has_kw,
-                                          CallNode *call_node) {
-  bool has_dict = params->size() > 1;
-  ValueNode *args_node = params->operator[](0);
-  if (!has_dict) {
-    params->clear();
-  } else if (!UnpackCallExDict(params, call_node)) {
-    return false;
-  }
-  *has_kw = params->size();
-
-  if (args_node->GetVobj() == nullptr) {
-    return false;
-  }
-  py::object object = args_node->GetVobj()->GetPyObject();
-  if (!py::isinstance<py::tuple>(object) && !py::isinstance<py::list>(object)) {
-    return false;
-  }
-  size_t args_len = 0;
-  if (py::isinstance<py::tuple>(object)) {
-    args_len = py::len(py::cast<py::tuple>(object));
-  } else {
-    args_len = py::len(py::cast<py::list>(object));
-  }
-  if (args_len == 0) {
-    return true;
-  }
-
-  std::vector<ValueNode *> new_args_inputs;
-  for (size_t i = 0; i < args_len; ++i) {
-    Instr instr(BINARY_SUBSCR, 2);
-    auto l = args_node;
-    auto r = NewValueNode(AObject::Convert(py::int_(i)), LOAD_CONST, -1, {});
-    auto o = HandleMultiOp(instr, {l, r}, false);
-    auto node = NewValueNode(AObject::Convert(o), instr, {l, r});
-    node->set_abstract_wrapper(o);
-    new_args_inputs.push_back(node);
-  }
-
-  params->insert(params->begin(), new_args_inputs.begin(), new_args_inputs.end());
-  return true;
-}
-
-bool MindGraphBuilder::HandleKWParams(const py::object &func, std::vector<ValueNode *> *params, FrameStates *frame) {
-  PyCodeObject *co = reinterpret_cast<PyCodeObject *>(PyFunction_GET_CODE(func.ptr()));
-  std::vector<ValueNode *> kwvargs;
-  if (!PackKwParams(func, params, frame, &kwvargs)) {
-    // illegal arguments
-    return false;
-  }
-
-  const int argc = co->co_argcount + co->co_kwonlyargcount;
-  if (!(co->co_flags & CO_VARKEYWORDS)) {
-    // kw_2_p_cnt == k_cnt, all kw arguments is positions arguments
-    return true;
-  }
-
-  int kwvarg_loc = argc + ((co->co_flags & CO_VARARGS) ? 1 : 0);
-  std::for_each(kwvargs.begin(), kwvargs.end(), [this](ValueNode *i) { this->push(i); });
-  DoBuildOp({BUILD_MAP, SizeToInt(kwvargs.size() / 2)});
-  ValueNode *new_node = pop();
-  frame->SetLocal(kwvarg_loc, new_node);
-  graph_->GetTracedNodes().pop_back();
-
-  static_cast<CallNode *>(seek(0))->AddParam(frame->Local(kwvarg_loc));
-  return true;
-}
-
-bool MindGraphBuilder::UnpackCallExDict(std::vector<ValueNode *> *params, CallNode *call_node) {
-  ValueNode *dict_node = params->back();
-  params->clear();
-
-  if (dict_node->GetVobj() == nullptr) {
-    return false;
-  }
-
-  auto object = dict_node->GetVobj()->GetPyObject();
-  if (!py::isinstance<py::dict>(object)) {
-    return false;
-  }
-  auto dict_object = py::cast<py::dict>(object);
-  Py_ssize_t dict_len = py::len(dict_object);
-  if (dict_len == 0) {
-    return true;
-  }
-
-  py::tuple keys(dict_len);
-  size_t i = 0;
-  for (const auto &pair : dict_object) {
-    auto cur_key = pair.first;
-    if (!py::isinstance<py::str>(cur_key)) {
-      return false;
-    }
-    keys[i] = cur_key;
-    Instr instr(BINARY_SUBSCR, 2);
-    auto l = dict_node;
-    auto r = NewValueNode(AObject::Convert(py::cast<py::str>(cur_key)), LOAD_CONST, -1, {});
-    auto o = HandleMultiOp(instr, {l, r}, false);
-    auto node = NewValueNode(AObject::Convert(o), instr, {l, r});
-    node->set_abstract_wrapper(o);
-    params->push_back(node);
-    i++;
-  }
-
-  ValueNode *const_keys = this->NewValueNode(AObject::Convert(keys), LOAD_CONST, -1, {});
-  params->push_back(const_keys);
   return true;
 }
 
