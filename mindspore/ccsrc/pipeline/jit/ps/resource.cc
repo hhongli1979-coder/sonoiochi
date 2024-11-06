@@ -434,7 +434,6 @@ BuiltInTypeMap &GetMethodMap() {
        {"maximum", std::string("maximum")},                                // maximum()
        {"msort", std::string("msort")},                                    // msort()
        {"mm", std::string("mm")},                                          // mm()
-       {"mul", std::string("mul")},                                        // mul()
        {"multiply", std::string("multiply")},                              // multiply()
        {"nan_to_num", std::string("nan_to_num")},                          // nan_to_num()
        {"nansum", std::string("nansum")},                                  // nansum()
