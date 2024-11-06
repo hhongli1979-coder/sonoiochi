@@ -30,5 +30,5 @@ std::vector<GeneralInferParam> prepare_params() {
     return generator.Generate();
 }
 } 
-INSTANTIATE_TEST_CASE_P(AddcdivExt, GeneralInferTest, testing::ValuesIn(prepare_params()))
+INSTANTIATE_TEST_CASE_P(AddcdivExt, GeneralInferTest, testing::ValuesIn(prepare_params()));
 }  // namespace mindspore
