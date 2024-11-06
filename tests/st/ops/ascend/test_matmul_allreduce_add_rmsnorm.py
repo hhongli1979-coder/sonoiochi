@@ -22,7 +22,6 @@ from mindspore import nn, Tensor, context, JitConfig
 import mindspore.communication.management as D
 from tests.mark_utils import arg_mark
 
-
 def generate_random_input(seed, b, s, k, n, dtype):
     np.random.seed(seed)
     if b == 0:
@@ -178,4 +177,3 @@ def test_matmul_allreduce_addrmsnorm_forward_fusion(mode, tensor_type):
     # compare
     assert np.allclose(output[0].float().asnumpy(), expect_output[0], rtol=5e-3, atol=5e-3)
     assert np.allclose(output[1].float().asnumpy(), expect_output[1], rtol=5e-3, atol=5e-3)
-    
