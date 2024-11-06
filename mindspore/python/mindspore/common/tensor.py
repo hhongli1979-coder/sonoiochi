@@ -1876,13 +1876,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
                 input_y = tensor_operator_registry.get('cast')(input_y, mstype.float32)
         return tensor_operator_registry.get('select')(condition, self, input_y)
 
-    def transpose(self, *axes):
-        r"""
-        For details, please refer to :func:`mindspore.ops.transpose`.
-        """
-        perm = validator.check_transpose_axis(axes, self.ndim)
-        return tensor_operator_registry.get('transpose')(self, perm)
-
     def col2im(self, output_size, kernel_size, dilation, padding_value, stride):
         """
         For details, please refer to :func:`mindspore.ops.col2im`.

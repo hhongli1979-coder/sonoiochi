@@ -1,10 +1,14 @@
-#operator transpose
+#deprecated transpose
 transpose:
   args:
     input:
       dtype: tensor
-    dims:
+    axes:
       dtype: tuple[int]
+      default: ()
   returns:
     output:
       dtype: tensor
+  view: True
+  dispatch:
+    enable: True
