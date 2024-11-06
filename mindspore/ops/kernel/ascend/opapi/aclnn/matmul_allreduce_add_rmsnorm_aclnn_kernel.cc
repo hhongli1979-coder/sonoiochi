@@ -26,9 +26,9 @@
 
 namespace mindspore {
 namespace kernel {
-namespace {
 std::tuple<std::string, double, std::string, int64_t, int64_t>
-MatmulAllReduceAddRmsNormGenerate(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
+MatmulAllReduceAddRmsNormAscend::MatmulAllReduceAddRmsNormGenerate(const std::vector<KernelTensor *> &inputs, 
+                                                                   const std::vector<KernelTensor *> &outputs) {
   auto eps_dtype_id = inputs[kIndex5]->dtype_id();
   auto eps = (eps_dtype_id == kNumberTypeFloat32) ? static_cast<double>(inputs[kIndex5]->GetValueWithCheck<float>())
                                               : inputs[kIndex5]->GetValueWithCheck<double>();
@@ -46,7 +46,6 @@ MatmulAllReduceAddRmsNormGenerate(const std::vector<KernelTensor *> &inputs, con
 
   return std::make_tuple(inner_hccl_comm_name, eps, reduceOp, commTurn, streamMode);
 }
-}  // namespace
 
 void MatmulAllReduceAddRmsNormAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                           const std::vector<KernelTensor *> &outputs) {

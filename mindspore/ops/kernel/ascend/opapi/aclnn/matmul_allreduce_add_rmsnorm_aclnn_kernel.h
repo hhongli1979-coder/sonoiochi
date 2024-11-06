@@ -34,6 +34,8 @@ class MatmulAllReduceAddRmsNormAscend : public AclnnKernelMod {
 
  private:
   DEFINE_GET_WORKSPACE_FOR_RESIZE()
+  std::tuple<std::string, double, std::string, int64_t, int64_t>
+  MatmulAllReduceAddRmsNormGenerate(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs);
   bool is_bias_empty_;
 };
 }  // namespace kernel
