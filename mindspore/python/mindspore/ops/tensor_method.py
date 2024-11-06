@@ -607,6 +607,9 @@ def deprecated_tensor_min(input, axis=None, keepdims=False, *, initial=None, whe
 # 69 minimum
 
 # 70 mul
+def tensor_mul(input, other):
+    return F.mul(input, other)
+
 
 # 71 nan_to_num
 def tensor_nan_to_num(input, nan=0.0, posinf=None, neginf=None):
