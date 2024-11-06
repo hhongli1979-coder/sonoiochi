@@ -375,8 +375,9 @@ DeviceMemPtr AbstractDynamicMemPool::AllocTensorMem(size_t size, bool from_persi
 }
 
 // Alloc mem buf from mem pool, return mem buf and its allocator
-std::pair<MemBuf *, MemBufAllocator *> AllocTinyMemBuf(size_t align_size, bool from_persistent_mem = false,
-                                                       uint32_t stream_id = kDefaultStreamIndex) {
+std::pair<MemBuf *, MemBufAllocator *> AbstractDynamicMemPool::AllocTinyMemBuf(size_t align_size,
+                                                                               bool from_persistent_mem,
+                                                                              uint32_t stream_id) {
   if (tiny_allocator_ == nullptr) {
     tiny_allocator_ = GenerateAllocator(false, stream_id);
   }
