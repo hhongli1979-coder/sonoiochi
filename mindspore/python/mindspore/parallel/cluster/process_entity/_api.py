@@ -63,9 +63,10 @@ class _ComputeGraphNode(_Node):
     """
     Worker node for dynamic networking. Inherits from the Node class.
     """
-    def __init__(self, worker_num, sched_host, sched_port, timeout, node_id, args_list, output_file):
+    def __init__(self, worker_num, sched_host, sched_port, timeout, node_id, args_list, output_file, is_simulation):
         super().__init__(worker_num, sched_host, sched_port, timeout, args_list, output_file)
         self.node_id = node_id
+        self.is_simulation = is_simulation
 
 
     def run(self):
@@ -78,7 +79,11 @@ class _ComputeGraphNode(_Node):
         super().run()
         if self.node_id is not None:
             os.environ["MS_NODE_ID"] = str(self.node_id)
-        os.environ["MS_ROLE"] = "MS_WORKER"
+
+        if not self.is_simulation:
+            os.environ["MS_ROLE"] = "MS_WORKER"
+        else:
+            os.environ.pop("MS_SCHED_HOST", None)
         with open(self.output_file, "w") as file_handle:
             return subprocess.Popen(self.args_list, stdout=file_handle, stderr=subprocess.STDOUT)
 
@@ -120,20 +125,20 @@ class _ProcessManager:
         self.rank_table_file = args.rank_table_file
 
         self.sim_level = args.sim_level
-        self.sim_rank_id = args.sim_rank_id
+        #self.sim_rank_id = args.sim_rank_id
         self.is_simulation = (self.sim_level != -1)
         if self.is_simulation:
             # If simulation level is set, reset the worker_num and local_worker_num to 1
             # so that host cluster could be initialized.
-            self.worker_num = 1
-            self.local_worker_num = 1
+            #self.worker_num = 1
+            #self.local_worker_num = 1
             os.environ["MS_SIMULATION_LEVEL"] = str(self.sim_level)
         elif os.getenv("MS_SIMULATION_LEVEL"):
             # If simulation level env is set, load RANK_ID and RANK_SIZE envs.
-            self.worker_num = 1
-            self.local_worker_num = 1
+            #self.worker_num = 1
+            #self.local_worker_num = 1
             self.is_simulation = True
-            self.sim_rank_id = os.getenv("RANK_ID", "0")
+            #self.sim_rank_id = os.getenv("RANK_ID", "0")
             if os.getenv("RANK_SIZE"):
                 self.exported_rank_size = os.getenv("RANK_SIZE")
 
@@ -173,7 +178,7 @@ class _ProcessManager:
             else:
                 sys.exit()
         else:
-            if self.is_master:
+            if self.is_master and not self.is_simulation:
                 self.start_scheduler()
         self.start_workers()
 
@@ -208,8 +213,8 @@ class _ProcessManager:
                            "You can access 'RANK_ID' environment variable after calling "
                            "'mindspore.communication.init()'")
 
-        if self.is_simulation and self.worker_num != 1:
-            raise ValueError(f"Simulation level is set, worker_num must be 1, but got {self.worker_num}.")
+        #if self.is_simulation and self.worker_num != 1:
+            #raise ValueError(f"Simulation level is set, worker_num must be 1, but got {self.worker_num}.")
 
         for i in range(self.local_worker_num):
             os.environ["DEVICE_ID"] = str(i)
@@ -223,9 +228,9 @@ class _ProcessManager:
                 os.environ["RANK_ID"] = str(node_id)
                 logger.warning(f"Start worker process with rank id:{node_id}, log file:{log_name}. "
                                "Environment variable [RANK_ID] is exported.")
-            if self.is_simulation:
+            #if self.is_simulation:
                 # Reset RANK_ID env to sim_rank_id.
-                os.environ["RANK_ID"] = str(self.sim_rank_id)
+                #os.environ["RANK_ID"] = str(self.sim_rank_id)
 
             cpu_num = subprocess.getoutput("cat /proc/cpuinfo|grep processor|wc -l")
             if not cpu_num.isdigit():
@@ -238,7 +243,7 @@ class _ProcessManager:
             else:
                 cmd = _generate_cmd_args_list(self.cmd, self.cmd_args)
             cgn = _ComputeGraphNode(self.worker_num, self.master_addr, self.master_port, self.cluster_time_out,
-                                    node_id, cmd, log_name)
+                                    node_id, cmd, log_name, self.is_simulation)
             process = cgn.run()
             self.cgn_processes.append(process)
 
