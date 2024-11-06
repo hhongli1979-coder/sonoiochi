@@ -39,7 +39,7 @@ MatmulAllReduceAddRmsNormAscend::MatmulAllReduceAddRmsNormGenerate(const std::ve
   auto inner_hccl_comm_name = device::ascend::AscendCollectiveCommLib::GetInstance().HcclInnerCommName(group);
   
   auto bias_shape_ptr = inputs[kIndex2]->GetShape();
-  auto bias_tensor_shape_ptr = bias_shape_ptr->cast<abstract::TensorShape>();
+  auto bias_tensor_shape_ptr = bias_shape_ptr->cast<abstract::TensorShapePtr>();
   is_bias_empty_ = bias_tensor_shape_ptr->IsDimZero();
   if (is_bias_empty_) {
     MS_LOG(ERROR) << "bias is empty.";
