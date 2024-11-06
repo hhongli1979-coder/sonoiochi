@@ -1,0 +1,166 @@
+/**
+ * Copyright 2024 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#ifndef MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_GRAPH_PARAMETER_STORE_H_
+#define MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_GRAPH_PARAMETER_STORE_H_
+
+#include <memory>
+#include <map>
+#include <vector>
+#include <utility>
+#include <shared_mutex>
+#include "utils/ms_utils.h"
+#include "include/backend/visible.h"
+#include "include/backend/device_address.h"
+
+namespace mindspore {
+namespace runtime {
+using DeviceTensor = mindspore::device::DeviceAddress;
+using DeviceTensorType = mindspore::device::DeviceType;
+using DeviceTensorPtr = std::shared_ptr<DeviceTensor>;
+using KernelWithIndex = std::pair<AnfNodePtr, size_t>;
+
+// The device tensor mainly includes address ptr, size and reference count,
+// which represents the basic data structure of kernel launch and transfers between actors.
+// The args are input from the front every step.
+// The parameter device tensors (such as weight and non-weight parameter) and the args are save in
+// the store, so they can be known by actors and be used for preparing data in actor.
+class BACKEND_EXPORT GraphParameterStore {
+ public:
+  GraphParameterStore() = default;
+  ~GraphParameterStore() = default;
+
+  void set_input_args(const VectorRef &args) { input_args_ = args; }
+  VectorRef get_input_args() const { return input_args_; }
+
+  void set_device_tensor_prepared(size_t index, bool is_prepared) {
+    if (index >= parameter_device_tensors_.size()) {
+      MS_LOG(EXCEPTION) << "Set parameter position is larger than the size of parameter device tensors.";
+    }
+    parameter_device_tensors_[index].second = is_prepared;
+  }
+  bool get_device_tensor_prepared(size_t index) {
+    if (index >= parameter_device_tensors_.size()) {
+      MS_LOG(EXCEPTION) << "Get parameter position is larger than the size of parameter device tensors.";
+    }
+    return parameter_device_tensors_[index].second;
+  }
+  // Reset the parameter info at the step beginning.
+  void Reset() {
+    for (auto &device_tensors : parameter_device_tensors_) {
+      device_tensors.second = false;
+      for (auto &device_tensor : device_tensors.first) {
+        MS_EXCEPTION_IF_NULL(device_tensor);
+        device_tensor->ResetRefCount();
+      }
+    }
+  }
+
+  // Fetch device tensor with index from parameter_device_tensors_.
+  std::vector<DeviceTensorPtr> FetchInput(size_t index) const {
+    if (index >= parameter_device_tensors_.size()) {
+      MS_LOG(EXCEPTION) << "Fetch parameter position is larger than the size of parameter device tensors.";
+    }
+    std::shared_lock<std::shared_mutex> lock(param_mutex_);
+    const auto &device_tensors = parameter_device_tensors_[index].first;
+    return device_tensors;
+  }
+
+  DeviceTensorPtr FetchInput(size_t index, DeviceTensorType value_type) const {
+    if (index >= parameter_device_tensors_.size()) {
+      MS_LOG(EXCEPTION) << "Fetch parameter position is larger than the size of parameter device tensors.";
+    }
+    std::shared_lock<std::shared_mutex> lock(param_mutex_);
+    const auto &device_tensors = parameter_device_tensors_[index].first;
+    for (const auto &device_tensor : device_tensors) {
+      MS_EXCEPTION_IF_NULL(device_tensor);
+      if (device_tensor->GetDeviceType() == value_type) {
+        return device_tensor;
+      }
+    }
+    return nullptr;
+  }
+
+  // Refresh device tensor of the position in parameter_device_tensors_.
+  void RefreshInput(size_t index, const std::vector<DeviceTensorPtr> &values) {
+    if (index >= parameter_device_tensors_.size()) {
+      MS_LOG(EXCEPTION) << "Refresh parameter position is larger than the size of parameter device tensors.";
+    }
+    std::unique_lock<std::shared_mutex> lock(param_mutex_);
+    parameter_device_tensors_[index].first = values;
+  }
+
+  void RefreshInput(size_t index, const DeviceTensorPtr &value, DeviceTensorType value_type) {
+    if (index >= parameter_device_tensors_.size()) {
+      MS_LOG(EXCEPTION) << "Refresh parameter position is larger than the size of parameter device tensors.";
+    }
+    std::unique_lock<std::shared_mutex> lock(param_mutex_);
+    auto device_tensors = parameter_device_tensors_[index].first;
+    for (size_t i = 0; i < device_tensors.size(); ++i) {
+      MS_EXCEPTION_IF_NULL(device_tensors[i]);
+      if (device_tensors[i]->GetDeviceType() == value_type) {
+        device_tensors[i] = value;
+        return;
+      }
+    }
+    parameter_device_tensors_[index].first.emplace_back(value);
+  }
+
+  // Push the device tensor to parameter_device_tensors_.
+  void Push(const std::vector<DeviceTensorPtr> &values) {
+    std::unique_lock<std::shared_mutex> lock(param_mutex_);
+    parameter_device_tensors_.emplace_back(values, false);
+  }
+
+  // Fetch Tensor with index from input_args_.
+  TensorPtr FetchTensor(size_t args_index, const KernelWithIndex &node) const {
+    const auto &tensor = FetchInputTensorByArg(input_args_, args_index, node);
+    return tensor;
+  }
+
+  void InsertNode(const KernelWithIndex &node, size_t index) { (void)data_node_position_map_.emplace(node, index); }
+  void RemoveNode(const KernelWithIndex &node) {
+    const auto &iter = data_node_position_map_.find(node);
+    if (iter != data_node_position_map_.end()) {
+      data_node_position_map_.erase(iter);
+    }
+  }
+
+  void Clear() {
+    data_node_position_map_.clear();
+
+    std::unique_lock<std::shared_mutex> lock(param_mutex_);
+    parameter_device_tensors_.clear();
+  }
+
+ private:
+  // The input args refresh in every step.
+  VectorRef input_args_;
+  // The device tensors used for launch and transfer between actors, each position contains device tensor of
+  // different device types but from same front node. Besides, mark whether the device tensor of each
+  // position is data prepared.
+  std::vector<std::pair<std::vector<DeviceTensorPtr>, bool>> parameter_device_tensors_;
+  // Record node and device tensors index map.
+  std::map<KernelWithIndex, size_t> data_node_position_map_;
+
+  // Read/Write lock for map.
+  mutable std::shared_mutex param_mutex_;
+};
+using GraphParameterStorePtr = std::shared_ptr<GraphParameterStore>;
+}  // namespace runtime
+}  // namespace mindspore
+
+#endif  // MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_GRAPH_PARAMETER_STORE_H_

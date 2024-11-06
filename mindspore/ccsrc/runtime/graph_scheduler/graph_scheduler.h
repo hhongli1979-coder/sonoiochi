@@ -168,6 +168,10 @@ class BACKEND_EXPORT GraphScheduler {
   void LinkDataArrowForDeviceTensorStore(AbstractActor *const from_actor, AbstractActor *const to_actor,
                                          const KernelWithIndex &from_kernel_with_output_idx,
                                          const KernelWithIndex &to_kernel_with_input_idx, const KernelGraphPtr &graph);
+  void LinkDataArrowForGraphParameterStore(AbstractActor *const from_actor, AbstractActor *const to_actor,
+                                           const KernelWithIndex &from_kernel_with_output_idx,
+                                           const KernelWithIndex &to_kernel_with_input_idx,
+                                           const KernelGraphPtr &graph);
   void LinkDataArrowForHostDSActor(AbstractActor *const from_actor, AbstractActor *const to_actor,
                                    const KernelWithIndex &from_kernel_with_output_idx,
                                    const KernelWithIndex &to_kernel_with_input_idx, const KernelGraphPtr &graph);
