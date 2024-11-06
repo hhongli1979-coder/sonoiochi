@@ -601,7 +601,9 @@ void AutoParallelPostProcess(const FuncGraphPtr &root) {
     if (!param_ptr->has_default()) {
       continue;
     }
+    MS_LOG(ERROR) << "before SliceParameterObj";
     SliceParameterObj(param_ptr, layout);
+    MS_LOG(ERROR) << "after SliceParameterObj";
   }
 }
 
