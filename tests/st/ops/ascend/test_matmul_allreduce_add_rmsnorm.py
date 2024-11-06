@@ -18,7 +18,7 @@ import pytest
 import mindspore.common.dtype as mstype
 from mindspore.ops import operations as P
 from mindspore.ops.auto_generate import MatmulAllReduceAddRmsNorm
-from mindspore import nn, Tensor, context, JitConfig
+from mindspore import nn, Tensor, context, JitConfig, ops
 import mindspore.communication.management as D
 from tests.mark_utils import arg_mark
 
@@ -46,7 +46,7 @@ def generate_expect_output(x1, x2, bias, residual, gamma, epsilon):
 
 def get_empty_tensor(dtype):
     x = Tensor([1], dtype)
-    output = P.slice(x, (0,), (0,))
+    output = ops.slice(x, (0,), (0,))
     return output
 
 class Matmul_AllReduce_Add_RmsNormNet(nn.Cell):
