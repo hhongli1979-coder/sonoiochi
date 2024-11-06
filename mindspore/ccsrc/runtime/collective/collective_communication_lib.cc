@@ -13,25 +13,33 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
+#include <iostream>
 #include "runtime/collective/collective_communication_lib.h"
 
 namespace mindspore {
 namespace device {
 bool CollectiveCommunicationLib::Finalize() {
+  std::cout << "+++=== entry CollectiveCommunicationLib::Finalize() " << std::endl;
   if (!initialized_ || finalized_.load()) {
+    std::cout << "+++=== initialized_" << initialized_ << ", finalized_" << finalized_ << std::endl;
+    std::cout << "+++=== CollectiveCommunicationLib::Finalize() initialized_" << std::endl;
     return true;
   }
 
+  std::cout << "+++=== CollectiveCommunicationLib::Finalize() group len: " << groups_.size();
+
   for (const auto &group : groups_) {
+    std::cout << "+++=== group_name: " << group.first << ", group: " << group.second << std::endl;
     CHECK_IF_NULL(group.second);
     if (!group.second->Finalize()) {
+      std::cout << "+++=== group_name: " << group.first << ", finalize done" << std::endl;
       return false;
     }
   }
   groups_.clear();
   initialized_ = false;
   finalized_ = true;
+  std::cout << "+++=== end CollectiveCommunicationLib::Finalize() ";
   return true;
 }
 
