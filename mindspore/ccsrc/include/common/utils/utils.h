@@ -491,6 +491,7 @@ constexpr auto kChannelNameNpuLog = "_npu_log";
 constexpr auto kCompilerCacheEnable = "MS_COMPILER_CACHE_ENABLE";
 constexpr auto kCompilerCachePath = "MS_COMPILER_CACHE_PATH";
 constexpr auto kSimulationLevel = "MS_SIMULATION_LEVEL";
+constexpr auto kSimulationOutputPath = "MS_SIMULATION_OUTPUT_PATH";
 constexpr auto kSimulationLevelCompileGraph = "0";
 constexpr auto kSimulationLevelCompileKernel = "1";
 
@@ -640,6 +641,11 @@ constexpr auto kKernelGraphTypeName = "KernelGraph";
 constexpr auto kDefaultGroup = "DefaultGroup";
 constexpr auto kKernelGroup = "KernelGroup";
 constexpr auto kGraphGroup = "GraphGroup";
+
+// dump execute order
+constexpr auto kExecuteOrderFileName = "execute_order.csv";
+constexpr auto kCommExecuteOrderFileName = "comm_execute_order.csv";
+constexpr auto kCommExecuteOrderInfoFileName = "comm_execute_order_info.csv";
 
 // compile cache
 constexpr auto kUniqueCacheName = "UniqueCacheName";

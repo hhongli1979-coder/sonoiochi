@@ -13,9 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include "include/common/debug/common.h"
 #include "include/backend/kernel_graph.h"
 #include <algorithm>
 #include <exception>
+#include <iomanip>
 #include <queue>
 #include <set>
 #include "abstract/ops/primitive_infer_map.h"
@@ -35,6 +37,8 @@
 #include "mindspore/ops/op_def/other_ops.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "runtime/device/kernel_runtime_manager.h"
+#include "include/backend/distributed/collective/collective_manager.h"
+#include "utils/file_utils.h"
 #include "utils/anf_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/hash_set.h"
@@ -82,6 +86,24 @@ AnfNodePtrList GetCallRealOutputs(const AnfNodePtr &call_node) {
   return real_inputs;
 }
 
+std::string OpenExecuteOrderPath(const std::string &file_name, std::ofstream &ofs, const std::string &save_path) {
+  auto path = GetSaveGraphsPathName(file_name, save_path);
+  auto real_path_opt = Common::CreatePrefixPath(path);
+  if (!real_path_opt.has_value()) {
+    MS_LOG(ERROR) << "Get dump execute order real path failed. PATH=" << path;
+  }
+
+  const auto &real_path = real_path_opt.value();
+  ChangeFileMode(real_path, S_IRWXU);
+  ofs.open(real_path, std::ofstream::out | std::ofstream::app);
+
+  if (!ofs.is_open()) {
+    MS_LOG(ERROR) << "Open dump execute order file failed. PATH=" << path;
+  }
+
+  return real_path;
+}
+
 bool IsSameLabel(const CNodePtr &left, const CNodePtr &right) {
   if (left == right) {
     return true;
@@ -124,6 +146,77 @@ void SyncDeviceInfoToValueNode(const ValueNodePtr &value_node, std::vector<std::
       device_types->emplace_back(kTypeUnknown);
     }
   }
+}
+
+std::tuple<std::string, std::string, std::string, std::string, size_t, size_t> GetInputOutputShapeAndType(
+  const CNodePtr &cnode) {
+  MS_EXCEPTION_IF_NULL(cnode);
+
+  auto GetShapeAndType = [](AbstractBasePtr &abs) {
+    MS_EXCEPTION_IF_NULL(abs);
+    auto shape = abs->GetShapeTrack();
+    std::string shape_str = shape ? shape->ToString() : "UnknownShape";
+
+    std::string type_str = "UnknownType";
+    auto abs_tensor = abs->cast<abstract::AbstractTensorPtr>();
+    const auto &element_abs = abs_tensor ? abs_tensor->element() : nullptr;
+    if (element_abs) {
+      auto dtype = element_abs->BuildType();
+      MS_EXCEPTION_IF_NULL(dtype);
+      type_str = dtype->ToString();
+    } else {
+      auto type = abs->BuildType();
+      MS_EXCEPTION_IF_NULL(type);
+      type_str = type->ToString();
+    }
+    return std::make_tuple(shape_str, type_str, abs_tensor);
+  };
+
+  auto CalculateSize = [](const abstract::AbstractTensorPtr &abs_tensor) -> size_t {
+    if (!abs_tensor) {
+      return 0;
+    }
+
+    auto base_shape = abs_tensor->GetShape();
+    MS_EXCEPTION_IF_NULL(base_shape);
+
+    auto shape = base_shape->cast<abstract::ShapePtr>();
+    if (!shape) {
+      return 0;
+    }
+
+    auto data_size = SizeOf(shape->shape());
+    if (data_size == 0) {
+      return 0;
+    }
+
+    const auto &element_abs = abs_tensor->element();
+    MS_EXCEPTION_IF_NULL(element_abs);
+    auto dtype = element_abs->BuildType();
+    MS_EXCEPTION_IF_NULL(dtype);
+    auto type_id = dtype->type_id();
+    auto type_size = abstract::TypeIdSize(type_id);
+
+    if (type_size == 0) {
+      return 0;
+    }
+    return data_size * type_size;
+  };
+
+  auto input_abs = cnode->input(1)->abstract();
+  auto output_abs = cnode->abstract();
+
+  if (!input_abs || !output_abs) {
+    return std::make_tuple("UnknownShape", "UnknownType", "UnknownShape", "UnknownType", 0, 0);
+  }
+
+  auto [input_shape_str, input_type_str, input_abs_tensor] = GetShapeAndType(input_abs);
+  auto [output_shape_str, output_type_str, output_abs_tensor] = GetShapeAndType(output_abs);
+
+  size_t input_size = CalculateSize(input_abs_tensor);
+  size_t output_size = CalculateSize(output_abs_tensor);
+
+  return {input_shape_str, input_type_str, output_shape_str, output_type_str, input_size, output_size};
 }
 
 void SetInternalOutputAttr(const AnfNodePtr &node) {
@@ -926,18 +1019,47 @@ std::vector<CNodePtr> KernelGraph::FindNodeByPrimitive(const std::vector<Primiti
 }
 
 void KernelGraph::PrintGraphExecuteOrder() const {
-  if (!(IS_OUTPUT_ON(mindspore::kInfo))) {
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  bool save_graph = context_ptr->get_param<int>(MS_CTX_SAVE_GRAPHS_FLAG);
+
+  std::string dry_run_output_path = common::GetEnv(kSimulationOutputPath);
+  bool is_dry_run = !common::GetEnv(kSimulationLevel).empty();
+
+  // save graph or dry run
+  bool should_dump_execute_order = (save_graph || is_dry_run || !dry_run_output_path.empty());
+
+  // not info and not save execute order
+  if (!(IS_OUTPUT_ON(mindspore::kInfo)) && !should_dump_execute_order) {
     return;
   }
+
+  std::ofstream ofs_execute_order;
+  std::ofstream ofs_comm_execute_order;
+  std::ofstream ofs_comm_execute_order_info;
+
+  std::string execute_order_real_path;
+  std::string comm_execute_order_real_path;
+  std::string comm_execute_order_info_real_path;
+
+  if (should_dump_execute_order) {
+    execute_order_real_path = OpenExecuteOrderPath(kExecuteOrderFileName, ofs_execute_order, dry_run_output_path);
+    comm_execute_order_real_path =
+      OpenExecuteOrderPath(kCommExecuteOrderFileName, ofs_comm_execute_order, dry_run_output_path);
+    comm_execute_order_info_real_path =
+      OpenExecuteOrderPath(kCommExecuteOrderInfoFileName, ofs_comm_execute_order_info, dry_run_output_path);
+  }
+
   MS_LOG(INFO) << "Graph " << graph_id_ << " execution order:";
   for (size_t i = 0; i < execution_order_.size(); i++) {
     CNodePtr cur_cnode_ptr = execution_order_[i];
     MS_EXCEPTION_IF_NULL(cur_cnode_ptr);
 
     std::string event_str;
+    std::string event_id;
     if (common::AnfAlgo::HasNodeAttr(kAttrEventId, cur_cnode_ptr)) {
-      event_str =
-        ", event id[" + std::to_string(common::AnfAlgo::GetNodeAttr<uint32_t>(cur_cnode_ptr, kAttrEventId)) + "]";
+      event_id = std::to_string(common::AnfAlgo::GetNodeAttr<uint32_t>(cur_cnode_ptr, kAttrEventId));
+      event_str = ", event id[" + event_id + "]";
     }
 
     std::string label_str;
@@ -964,16 +1086,104 @@ void KernelGraph::PrintGraphExecuteOrder() const {
     }
 
     std::string group_str;
+    std::string group_name;
     if (AnfAlgo::GetKernelType(cur_cnode_ptr) == HCCL_KERNEL &&
         common::AnfAlgo::HasNodeAttr(kAttrGroup, cur_cnode_ptr)) {
-      group_str = ", group[" + common::AnfAlgo::GetNodeAttr<std::string>(cur_cnode_ptr, kAttrGroup) + "]";
+      group_name = common::AnfAlgo::GetNodeAttr<std::string>(cur_cnode_ptr, kAttrGroup);
+      group_str = ", group[" + group_name + "]";
+
+      if (should_dump_execute_order) {
+        DumpCommExecuteOrder(cur_cnode_ptr, group_name, i, ofs_comm_execute_order, ofs_comm_execute_order_info);
+      }
     }
 
     MS_LOG(INFO) << "Index[" << i << "], node name[" << cur_cnode_ptr->fullname_with_scope() << "], logic id["
                  << AnfAlgo::GetStreamDistinctionLabel(cur_cnode_ptr.get()) << "], stream id["
                  << AnfAlgo::GetStreamId(cur_cnode_ptr) << "], node info[" << cur_cnode_ptr->DebugString() << "]"
                  << event_str << label_str << active_stream_str << group_str;
+
+    if (should_dump_execute_order) {
+      ofs_execute_order << std::to_string(graph_id_) << "," << std::to_string(i) << ","
+                        << std::quoted(cur_cnode_ptr->fullname_with_scope()) << ","
+                        << std::quoted(std::to_string(AnfAlgo::GetStreamDistinctionLabel(cur_cnode_ptr.get()))) << ","
+                        << std::to_string(AnfAlgo::GetStreamId(cur_cnode_ptr)) << ","
+                        << std::quoted(cur_cnode_ptr->DebugString()) << "," << std::quoted(event_id) << ","
+                        << std::quoted(group_name) << "\n";
+    }
   }
+
+  if (should_dump_execute_order) {
+    ofs_execute_order.close();
+    ChangeFileMode(execute_order_real_path, S_IRUSR);
+
+    ofs_comm_execute_order.close();
+    ChangeFileMode(comm_execute_order_real_path, S_IRUSR);
+
+    ofs_comm_execute_order_info.close();
+    ChangeFileMode(comm_execute_order_info_real_path, S_IRUSR);
+  }
+}
+
+void KernelGraph::DumpCommExecuteOrder(const CNodePtr &cnode, const std::string &group_name, const size_t index,
+                                       std::ofstream &ofs_comm_execute_order,
+                                       std::ofstream &ofs_comm_execute_order_info) const {
+  auto comm_ranks = GetCommRanks(group_name);
+  //  {1, 2, 3, 4} -> "1 2 3 4"
+  std::string comm_ranks_str =
+    std::accumulate(comm_ranks.begin(), comm_ranks.end(), std::string(),
+                    [](std::string a, int b) { return a.empty() ? std::to_string(b) : a + " " + std::to_string(b); });
+
+  uint32_t src_rank = std::numeric_limits<uint32_t>::max();
+  uint32_t dest_rank = std::numeric_limits<uint32_t>::max();
+  uint32_t root_rank = std::numeric_limits<uint32_t>::max();
+
+  if (common::AnfAlgo::HasNodeAttr(kAttrSrcRank, cnode)) {
+    src_rank = comm_ranks[common::AnfAlgo::GetNodeAttr<int64_t>(cnode, kAttrSrcRank)];
+  }
+
+  if (common::AnfAlgo::HasNodeAttr(kAttrDestRank, cnode)) {
+    dest_rank = comm_ranks[common::AnfAlgo::GetNodeAttr<int64_t>(cnode, kAttrDestRank)];
+  }
+
+  if (common::AnfAlgo::HasNodeAttr(kAttrRootRank, cnode)) {
+    root_rank = comm_ranks[common::AnfAlgo::GetNodeAttr<int64_t>(cnode, kAttrRootRank)];
+  }
+
+  auto prim = GetValueNode<PrimitivePtr>(cnode->input(kIndex0));
+  MS_EXCEPTION_IF_NULL(prim);
+
+  auto [input_shape_str, input_type_str, output_shape_str, output_type_str, input_size, output_size] =
+    GetInputOutputShapeAndType(cnode);
+  ofs_comm_execute_order << graph_id_ << "," << index << "," << group_name << "," << comm_ranks_str << ","
+                         << prim->ToString() << ","
+                         << (src_rank == std::numeric_limits<uint32_t>::max() ? "" : std::to_string(src_rank)) << ","
+                         << (dest_rank == std::numeric_limits<uint32_t>::max() ? "" : std::to_string(dest_rank)) << ","
+                         << (root_rank == std::numeric_limits<uint32_t>::max() ? "" : std::to_string(root_rank)) << ","
+                         << std::quoted(input_shape_str) << "," << std::quoted(input_type_str) << ","
+                         << std::quoted(output_shape_str) << "," << std::quoted(output_type_str) << "," << input_size
+                         << "," << output_size << "\n";
+
+  ofs_comm_execute_order_info << graph_id_ << "," << index << "," << cnode->fullname_with_scope() << "\n";
+}
+
+std::vector<uint32_t> KernelGraph::GetCommRanks(const std::string &group_name) const {
+  std::vector<uint32_t> comm_ranks;
+  // all rank communication
+  if (group_name == "hccl_world_group") {
+    uint32_t rank_size = distributed::collective::CollectiveManager::instance()->global_rank_size();
+    comm_ranks.resize(rank_size);
+    std::iota(comm_ranks.begin(), comm_ranks.end(), 0);
+  } else {
+    // get rank list from cache
+    auto it = comm_rank_cache_.find(group_name);
+    if (it != comm_rank_cache_.end()) {
+      comm_ranks = it->second;
+    } else {
+      comm_ranks = distributed::collective::CollectiveManager::instance()->GetGroupRanks(group_name);
+      comm_rank_cache_[group_name] = comm_ranks;
+    }
+  }
+  return comm_ranks;
 }
 
 void KernelGraph::AddInternalOutput(const AnfNodePtr &front_node, const AnfNodePtr &node, size_t output_idx,
