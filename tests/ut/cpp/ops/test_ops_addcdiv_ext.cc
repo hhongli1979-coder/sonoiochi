@@ -21,10 +21,11 @@ namespace  {
 std::vector<GeneralInferParam> prepare_params() {
     GeneralInferParamGenerator generator;
     generator
-        .FeedInputArgs({InferInfoParma{ShapeVector{2,3}, kNumberTypeFloat32},
-            InferInfoParma{ShapeVector{2,3}, kNumberTypeFloat32},
-            InferInfoParma{ShapeVector{2,3}, kNumberTypeFloat32},
-            InferInfoParma{ShapeVector{}, kNumberTypeFloat32}})
+        .FeedInputArgs({InferInfoParam{ShapeVector{2,3}, kNumberTypeFloat32},
+            InferInfoParam{ShapeVector{2,3}, kNumberTypeFloat32},
+            InferInfoParam{ShapeVector{2,3}, kNumberTypeFloat32},
+            InferInfoParam{ShapeVector{}, kNumberTypeFloat32, CreateScalar<float>(1.0)}
+            })
         .FeedExpectedOutput({{2,3}}, {kNumberTypeFloat32});
     return generator.Generate();
 }
