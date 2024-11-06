@@ -22,6 +22,7 @@
 #include <unordered_map>
 #include <queue>
 #include <mutex>
+#include <utility>
 #include "plugin/device/ascend/hal/device/ascend_device_address.h"
 #include "plugin/device/ascend/kernel/dvm/dvm.h"
 #include "mindspore/core/include/ir/base_tensor.h"
@@ -44,7 +45,8 @@ class DvmKernelAscend : public DvmKernel {
 
   BaseTensorPtr Output(dvm::NDObject *obj, TypeId dtype, const ShapeVector &shape) {
     auto tensor = std::make_shared<tensor::BaseTensor>(dtype, shape);
-    runtime::DeviceAddressUtils::CreateOutputTensorAddress(device_context_, stream_id_, tensor, LongToSize(tensor->data().nbytes()));
+    runtime::DeviceAddressUtils::CreateOutputTensorAddress(device_context_, stream_id_, tensor,
+                                                           LongToSize(tensor->data().nbytes()));
     Output(tensor, obj);
     return tensor;
   }
@@ -53,6 +55,8 @@ class DvmKernelAscend : public DvmKernel {
     auto shape_ref = kernel_.GetShape(obj);
     return ShapeVector(shape_ref->data, shape_ref->data + shape_ref->size);
   }
+
+  dvm::ShapeRef *GetShapeRef(const ShapeVector &shape);
 
   dvm::DType TransType(TypeId type) {
     switch (type) {
@@ -90,6 +94,7 @@ class DvmKernelAscend : public DvmKernel {
     input_used_ = 0;
     outputs_.clear();
     reloc_entry_.clear();
+    cached_shape_.clear();
     kernel_.EagerClear();
     DvmKernelManager::Instance().FreeKernel(this);
   }
@@ -116,6 +121,7 @@ class DvmKernelAscend : public DvmKernel {
   std::vector<Store> outputs_;
   std::vector<dvm::RelocEntry> reloc_entry_;
   std::vector<std::pair<uint32_t, void *>> cross_stream_addrs_;
+  std::vector<std::pair<ShapeVector, dvm::ShapeRef>> cached_shape_;
   size_t input_used_{0};
 };
 }  // namespace kernel

@@ -35,6 +35,13 @@ DvmKernelAscend::~DvmKernelAscend() {
   }
 }
 
+dvm::ShapeRef *DvmKernelAscend::GetShapeRef(const ShapeVector &shape) {
+  cached_shape_.emplace_back(shape, dvm::ShapeRef());
+  auto &item = cached_shape_[cached_shape_.size() - 1];
+  item.second = item.first;
+  return &item.second;
+}
+
 dvm::NDObject *DvmKernelAscend::Input(const BaseTensorPtr &x) {
   auto device_addr = x->device_address();
   MS_EXCEPTION_IF_NULL(device_addr);
