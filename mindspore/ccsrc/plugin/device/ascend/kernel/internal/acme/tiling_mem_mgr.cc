@@ -92,8 +92,8 @@ void *TilingMemPool::Malloc(size_t size) {
 
   if (head_ == tail_) {
     auto ret = MallocOneOffMem(aligned_size);
-    TMP_LOG(INFO) << "Malloc one off memory because of empty slots, addr: " << ret << ", size: " << size
-                  << ", aligned_size: " << aligned_size;
+    TMP_LOG(ERROR) << "Malloc one off memory because of empty slots, addr: " << ret << ", size: " << size
+                   << ", aligned_size: " << aligned_size;
     return ret;
   }
 
@@ -127,8 +127,9 @@ void *TilingMemPool::Malloc(size_t size) {
 
   if (ret_addr == nullptr) {
     auto ret = MallocOneOffMem(aligned_size);
-    TMP_LOG(INFO) << "Malloc one off memory because of not enough memory in slot, addr: " << ret << ", size: " << size
-                  << ", aligned_size: " << aligned_size;
+
+    TMP_LOG(ERROR) << "Malloc one off memory because of not enough memory in slot, addr: " << ret << ", size: " << size
+                   << ", aligned_size: " << aligned_size;
     return ret;
   }
 
@@ -190,6 +191,9 @@ TilingMemPoolDevice::TilingMemPoolDevice(size_t block_size, size_t block_num) : 
 }
 
 void *TilingMemPoolDevice::MallocInner(size_t size) {
+  // MS_LOG(ERROR) << "=================TilingCache TilingMemPoolDevice::MallocInner:" << size;
+  device::DynamicMemAllocatorDebugInfo::SetDebugInfo("TilingMemPoolDevice::MallocInner", device::AllocatorType::kOther,
+                                                     0);
   return device::ascend::AscendMemoryPool::GetInstance().AllocTensorMem(size);
 }
 

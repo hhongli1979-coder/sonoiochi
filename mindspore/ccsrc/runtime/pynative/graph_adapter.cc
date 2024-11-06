@@ -115,8 +115,8 @@ bool CopyTensorData(const tensor::BaseTensorPtr &tensor, const device::DeviceAdd
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
-  device::DynamicMemAllocatorDebugInfo::SetDebugInfo(node->fullname_with_scope(), device::AllocatorType::kConstantValue,
-                                                     0);
+  device::DynamicMemAllocatorDebugInfo::SetDebugInfo("CopyTensor-" + node->fullname_with_scope(),
+                                                     device::AllocatorType::kConstantValue, 0);
   if (device_address->GetPtr() == nullptr) {
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "CopyTensorData", "CopyTensorData", "");
     auto mem_type =
