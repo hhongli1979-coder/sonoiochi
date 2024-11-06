@@ -43,6 +43,8 @@ MatmulAllReduceAddRmsNormAscend::MatmulAllReduceAddRmsNormGenerate(const std::ve
   is_bias_empty_ = bias_tensor_shape_ptr->IsDimZero();
   if (is_bias_empty_) {
     MS_LOG(ERROR) << "bias is empty.";
+  } else {
+    MS_LOG(ERROR) << "bias is not empty.";
   }
 
   return std::make_tuple(inner_hccl_comm_name, eps, reduceOp, commTurn, streamMode);
