@@ -342,6 +342,8 @@ void AbstractDynamicMemPool::ReleaseDeviceRes() {
   }
   addr_mem_buf_allocators_.clear();
 
+  tiny_allocator_->ReleaseDeviceRes();
+
   MS_LOG(INFO) << "Release device resource for " << GetMemoryPoolType() << " : " << mem_stat_.ToReadableString() << ".";
   for (const auto &stream_id_allocator : stream_id_allocators_) {
     const auto &allocator = stream_id_allocator.second;
@@ -372,8 +374,29 @@ DeviceMemPtr AbstractDynamicMemPool::AllocTensorMem(size_t size, bool from_persi
   return mem_buf_allocator.first->addr_;
 }
 
+// Alloc mem buf from mem pool, return mem buf and its allocator
+std::pair<MemBuf *, MemBufAllocator *> AllocTinyMemBuf(size_t align_size, bool from_persistent_mem = false,
+                                                       uint32_t stream_id = kDefaultStreamIndex) {
+  if (tiny_allocator_ == nullptr) {
+    tiny_allocator_ = GenerateAllocator(false, stream_id);
+  }
+  auto mem_buf = tiny_allocator_->Malloc(align_size);
+  if (MS_UNLIKELY(mem_buf == nullptr)) {
+    return std::make_pair<nullptr, nullptr>;
+  }
+  mem_stat_.used_size_ += mem_buf->size_;
+  mem_stat_.UpdatePeakSize();
+  return std::make_pair<mem_buf, tiny_allocator_>;
+}
+
 std::pair<MemBuf *, MemBufAllocator *> AbstractDynamicMemPool::AllocMemBuf(size_t align_size, bool from_persistent_mem,
                                                                            uint32_t stream_id) {
+  if (align_size < kMBToByte) {
+    auto ans = AllocTinyMemBuf(align_size, from_persistent_mem, stream_id);
+    if (ans.first != nullptr) {
+      return ans;
+    }
+  }
   auto allocator = GetMemBufAllocator(align_size, from_persistent_mem, stream_id);
   auto mem_buf = allocator->Malloc(align_size);
   if (MS_UNLIKELY(mem_buf == nullptr)) {
@@ -873,12 +896,15 @@ std::string AbstractDynamicMemPool::DynamicMemPoolStateInfo() const {
     ss << stream_id_allocator.second->DumpStateInfo();
   }
 
+  ss << "tiny allocator : \n" << tiny_allocator_->DumpStateInfo();
+
   ss << "The dynamic memory pool stat info : " << mem_stat_.ToReadableString()
      << ", actual peak used mem:" << ActualPeakStatistics() / kMBToByte
      << "M. Weight used size:" << mem_buf_used_stat[static_cast<int>(AllocatorType::kWeight)] / kMBToByte
      << "M, constant value used size:" << mem_buf_used_stat[static_cast<int>(AllocatorType::kConstantValue)] / kMBToByte
      << "M, kernel output used size:" << mem_buf_used_stat[static_cast<int>(AllocatorType::kKernelOutput)] / kMBToByte
      << "M, other used size:" << mem_buf_used_stat[static_cast<int>(AllocatorType::kOther)] / kMBToByte << "M.\n";
+  DumpDynamicMemPoolDebugInfo();
   return ss.str();
 }
 
@@ -909,6 +935,8 @@ void AbstractDynamicMemPool::DumpDynamicMemPoolDebugInfo() {
        << "\n";
     ss << stream_id_allocator.second->DumpDebugInfo();
   }
+
+  ss << "tiny allocator :\n" << tiny_allocator_->DumpDebugInfo();
 
   // Write info file.
   static std::atomic<size_t> file_count = 0;
