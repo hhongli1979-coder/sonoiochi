@@ -108,6 +108,7 @@ def test_gather_2x1():
     Description: gather net with strategy in semi auto parallel, gather axis is 0.
     Expectation: compile done without error.
     """
+    context.set_context(save_graphs=True, save_graphs_path='./graphs')
     strategy1 = ((1, 2), (4,))
     strategy2 = ((4, 2), (4, 2))
     net = GradWrap(NetWithLoss(Net(shape=(8,), axis=0, strategy1=strategy1, strategy2=strategy2)))
