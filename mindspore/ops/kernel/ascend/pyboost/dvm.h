@@ -53,6 +53,7 @@
 #include "kernel/ascend/pyboost/auto_generate/greater_equal.h"
 #include "kernel/ascend/pyboost/auto_generate/less.h"
 #include "kernel/ascend/pyboost/auto_generate/less_equal.h"
+#include "kernel/ascend/pyboost/auto_generate/add_ext.h"
 
 namespace mindspore {
 namespace kernel {
@@ -361,6 +362,15 @@ class SumExtAscendDvm : public SumExtAscend {
   ShapeRefPtr reduce_dim_;
   tensor::BaseTensorPtr Call(const BaseTensorPtr &input_tensor, const std::optional<ValueTuplePtr> &dim,
                              const BoolImmPtr &keepdim, const std::optional<Int64ImmPtr> &dtype) override;
+};
+
+class AddExtAscendDvm : public AddExtAscend {
+ public:
+  AddExtAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
+      : AddExtAscend(std::move(primitive), device_context) {}
+  ~AddExtAscendDvm() = default;
+  tensor::BaseTensorPtr Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor,
+                             const ScalarPtr &alpha) override;
 };
 }  // namespace pyboost
 }  // namespace kernel
