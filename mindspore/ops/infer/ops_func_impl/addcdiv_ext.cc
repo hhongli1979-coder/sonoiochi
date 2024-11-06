@@ -17,9 +17,10 @@ ShapeArray AddcdivExtFuncImpl::InferShape(const PrimitivePtr &primitive, const I
 }
 
 std::vector<TypeId> AddcdivExtFuncImpl::InferType(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const{
-    MS_EXCEPTION_IF_NULL(input_infos[0]);
-    auto input_type = input_infos[kInputIndex0]->GetType();
-    return input_type->Clone();
+    MS_EXCEPTION_IF_NULL(input_infos[kInputIndex0]);
+    return { input_infos[kInputIndex0]->GetType() };
 }
+
+REGISTER_SIMPLE_INFER(kNameAddcdivExt, AddcdivExtFuncImpl)
 }
 }
