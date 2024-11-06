@@ -97,7 +97,7 @@ class BACKEND_EXPORT AbstractAscendMemoryPoolSupportProxy : public AbstractAscen
   }
 
  protected:
-  const AbstractAscendMemoryPoolSupport *proxy_;
+  AbstractAscendMemoryPoolSupport const *proxy_;
 };
 
 class BACKEND_EXPORT DefaultAscendMemoryPool : public AbstractAscendMemoryPoolSupport,
