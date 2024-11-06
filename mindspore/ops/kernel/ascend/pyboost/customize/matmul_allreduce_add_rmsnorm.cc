@@ -40,29 +40,29 @@ void MatmulAllReduceAddRmsNormAscendCustomize(const std::shared_ptr<OpRunner> &o
   auto streamMode_imm = GetValue<int64_t>(streamMode);
 
   // judge empty input bias
-  std::shared_ptr<BaseTensor> bias_tensor = bias_tensor;
+  std::shared_ptr<BaseTensor> bias_tensor_input = bias_tensor;
   MS_LOG(ERROR) << "bias_tensor: " << bias_tensor->ToString();
   if (bias_tensor->ElementsNum() == 0) {
-    bias_tensor.reset();
+    bias_tensor_input.reset();
   }
 
-  OpRunner::InferOpOutput(op, x1_tensor, x2_tensor, bias_tensor, residual_tensor, gamma_tensor, epsilon,
+  OpRunner::InferOpOutput(op, x1_tensor, x2_tensor, bias_tensor_input, residual_tensor, gamma_tensor, epsilon,
   group, reduceOp, commTurn, streamMode);
   
-  PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), x1_tensor, x2_tensor, bias_tensor, residual_tensor, gamma_tensor);
+  PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), x1_tensor, x2_tensor, bias_tensor_input, residual_tensor, gamma_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
   PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(
-    [op, x1_tensor, x2_tensor, bias_tensor, residual_tensor, gamma_tensor, epsilon_imm, group_imm, reduceOp_imm, commTurn_imm, streamMode_imm]() {
+    [op, x1_tensor, x2_tensor, bias_tensor_input, residual_tensor, gamma_tensor, epsilon_imm, group_imm, reduceOp_imm, commTurn_imm, streamMode_imm]() {
       MS_LOG(DEBUG) << "Run device task MatmulAllReduceAddRmsNorm start";
       auto device_context = op->device_context();
       const auto &outputs = op->outputs();
       // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(op->device_context(), x1_tensor, x2_tensor, bias_tensor, residual_tensor, gamma_tensor);
+      PyBoostUtils::MallocOpInputs(op->device_context(), x1_tensor, x2_tensor, bias_tensor_input, residual_tensor, gamma_tensor);
       // Malloc for output tensors
       PyBoostUtils::MallocOpOutputs(op->device_context(), op->outputs());
-      LAUNCH_ACLNN(aclnnMatmulAllReduceAddRmsNorm, device_context, op->stream_id(), x1_tensor, x2_tensor, bias_tensor,
+      LAUNCH_ACLNN(aclnnMatmulAllReduceAddRmsNorm, device_context, op->stream_id(), x1_tensor, x2_tensor, bias_tensor_input,
         residual_tensor, gamma_tensor, epsilon_imm, group_imm, reduceOp_imm, commTurn_imm, streamMode_imm, outputs[kIndex0], outputs[kIndex1]); 
       MS_LOG(DEBUG) << "Run device task MatmulAllReduceAddRmsNorm end";
     }));
