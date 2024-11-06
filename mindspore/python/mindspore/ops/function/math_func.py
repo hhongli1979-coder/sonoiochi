@@ -36,7 +36,7 @@ from mindspore.ops.auto_generate import Cummin, BatchMatMul, BernoulliExt, lin_s
     BitwiseAndTensor, BitwiseOrScalar, BitwiseOrTensor, BitwiseXorScalar, BitwiseXorTensor, RemainderTensorTensor,\
     RemainderTensorScalar, RemainderScalarTensor
 from mindspore.ops import auto_generate
-from mindspore.ops.operations.math_ops import STFT
+from mindspore.ops.operations.math_ops import STFT,AddcdivExt
 from mindspore.ops.operations.math_ops import LuUnpack
 from mindspore.ops.auto_generate.pyboost_inner_prim import roll_impl, cross_impl
 from mindspore.ops.operations.math_ops import Ormqr
@@ -152,6 +152,7 @@ accumulate_ = P.AccumulateNV2()
 acos_ = P.ACos()
 acosh_ = P.Acosh()
 addcdiv_ = P.Addcdiv()
+addcdiv_ext_ = AddcdivExt()
 addcuml_ = P.Addcmul()
 addn_ = P.AddN()
 angle_ = Angle()

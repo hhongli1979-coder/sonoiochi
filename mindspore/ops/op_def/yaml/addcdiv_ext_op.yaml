@@ -8,7 +8,7 @@ addcdiv_ext:
       dtype: tensor
     value:
       dtype: number
-      default: 1
+      type_cast: tensor
   returns:
     out:
       dtype: tensor
@@ -16,4 +16,5 @@ addcdiv_ext:
     disable: True
   dispatch:
     enable: True
-    # Ascend: AddcdivExtAscend
+  class:
+    name: AddcdivExt
