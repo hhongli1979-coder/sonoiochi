@@ -43,11 +43,8 @@ void MatmulAllReduceAddRmsNormAscendCustomize(const std::shared_ptr<OpRunner> &o
   auto commTurn_imm = GetValue<int64_t>(commTurn);
   auto streamMode_imm = GetValue<int64_t>(streamMode);
 
-  // empty input bias
-  if (bias_tensor->ElementsNum() == 0) {
-    MS_LOG(INFO) << "input bias is empty tensor.";
-    bias_tensor = nullptr;
-  }
+  // judge empty input bias
+  MS_LOG(ERROR) << "element size of bias is: " << bias_tensor->ElementsNum();
 
   OpRunner::InferOpOutput(op, x1_tensor, x2_tensor, bias_tensor, residual_tensor, gamma_tensor, epsilon,
   group, reduceOp, commTurn, streamMode);
