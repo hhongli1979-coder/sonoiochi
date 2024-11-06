@@ -32,7 +32,7 @@ from mindspore.common.hook_handle import _TensorHookHandle
 from mindspore.common._utils import get_slice_num
 from mindspore.common._register_for_tensor import tensor_operator_registry
 from mindspore.common._tensor_overload import (add_mint, item_mint, isnan_mint, flatten_mint,
-                                               max_mint, mean_mint, min_mint, split_mint, sub_mint)
+                                               max_mint, mean_mint, min_mint, sub_mint)
 from mindspore._c_expression import Tensor as Tensor_
 from mindspore import _checkparam as validator
 from mindspore._checkparam import check_is_number, is_stub_tensor, check_hook_fn
@@ -391,7 +391,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
     @add_mint
     def __add__(self, other):
         return tensor_operator_registry.get('__add__')(self, other)
-
 
     def __and__(self, other):
         if isinstance(other, (int, bool, float, Tensor)):
@@ -3752,13 +3751,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get("xdivy")(self, y)
 
-    @split_mint
-    def split(self, split_size_or_sections, axis=0):
-        """
-        For details, please refer to :func:`mindspore.ops.split`.
-        """
-        return tensor_operator_registry.get('split')(self, split_size_or_sections, axis)
-
     def tensor_split(self, indices_or_sections, axis=0):
         """
         For details, please refer to :func:`mindspore.ops.tensor_split`.
@@ -4561,7 +4553,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('lu_solve')(self, LU_data, LU_pivots)
 
-
     def nextafter(self, other):
         r"""
         For details, please refer to :func:`mindspore.ops.nextafter`.
@@ -4575,14 +4566,12 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         validator.check_value_type('some', some, bool, 'Tensor.qr')
         return tensor_operator_registry.get('qr')(self, 'reduced' if some else 'complete')
 
-
     def ormqr(self, input2, input3, left=True, transpose=False):
         r"""
         For details, please refer to :func:`mindspore.ops.ormqr`,
         Args `input2` and `input3` correspond to the args `tau` and `other` of :func:`mindspore.ops.ormqr`.
         """
         return tensor_operator_registry.get('ormqr')(self, input2, input3, left, transpose)
-
 
     def masked_scatter(self, mask, x):
         r"""
@@ -4623,7 +4612,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             [5. 6. 3. 7.]
         """
         return tensor_operator_registry.get('masked_scatter')()(self, mask, x)
-
 
     def index_put(self, indices, values, accumulate=False):
         r"""
@@ -4677,7 +4665,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         _index_put = tensor_operator_registry.get('index_put')(0 if accumulate is False else 1)
         return _index_put(self, values, indices)
 
-
     def move_to(self, to, blocking=True):
         r"""
         Copy Tensor to target device synchronously or asynchronously, default synchronously. only support PyNative mode.
@@ -4712,7 +4699,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         if mode != context.PYNATIVE_MODE:
             raise ValueError(f"The method of 'move_to' only supported in pynative mode, but got: {mode}.")
         return Tensor(Tensor_.move_to(self, to, blocking), device="CPU" if to == "CPU" else None)
-
 
     def _offload(self):
         r"""
@@ -4761,8 +4747,8 @@ def _vm_compare(*args):
 def _check_sequence_shape(input_data):
     """Check the shape of tensor input with type of sequence."""
     max_dims_reached = False
-    max_ndim = 64 # corresponding to NPY_MAXDIMS
-    out_shape = [0]*max_ndim
+    max_ndim = 64  # corresponding to NPY_MAXDIMS
+    out_shape = [0] * max_ndim
 
     def check_shape_recursive(input_data, curr_ndim):
         nonlocal max_dims_reached, max_ndim, out_shape
