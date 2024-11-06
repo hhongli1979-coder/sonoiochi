@@ -2890,14 +2890,14 @@ REG_BPROP_BUILDER("AddV2").SetUnusedInputs({i0, i1, i2}).SetBody(BODYFUNC(ib) {
 REG_BPROP_BUILDER("Addcdiv").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) { return BpropAddcCommon(ib, "Addcdiv"); });
 
 REG_BPROP_BUILDER("AddcdivExt").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) { 
-  auto input = ib->GetInput(kindex0);
-  auto tensor1 = ib->GetInput(kindex1);
-  auto tensor2 = ib->GetInput(kindex2);
-  auto value = ib->GetInput(kindex4);
-  auto dout = ib->GetInput(kindex5);
+  auto input = ib->GetInput(kIndex0);
+  auto tensor1 = ib->GetInput(kIndex1);
+  auto tensor2 = ib->GetInput(kIndex2);
+  auto value = ib->GetInput(kIndex4);
+  auto dout = ib->GetInput(kIndex5);
   
   auto bc_dinput = dout;
-  NodePrt inner_out = ib->Add((ib->Mul((ib->Div(tensor1,tensor2)), ib->ScalarToTensor(value))),input);
+  NodePtr inner_out = ib->Add((ib->Mul((ib->Div(tensor1,tensor2)), ib->ScalarToTensor(value))),input);
 
   if(input->need_compute_grad_out()){
     bd_dinput = BinopGradCommon(ib, inner_out, input, dout, bc_dinput)[1];
@@ -2905,17 +2905,17 @@ REG_BPROP_BUILDER("AddcdivExt").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) {
     bc_dinput = ib->OutZeros(input);
   }
 
-  auto bc_tensor1 = tensor1->need_compute_grad_out() ? BinopGradCommon(ib, inner_out, tensor1, dout, ib->Mul(ib->ScalarToTensor(value), ib->Div(dout,tensor2)))[1] 
-                                                      : ib->Outzeros(tensor1);
-  auto bc_tensor2 = tensor2->need_compute_grad_out() ? BinopGradCommon(ib, inner_out, tensor2, dout, ib->Mul(
+  auto bc_dtensor1 = tensor1->need_compute_grad_out() ? BinopGradCommon(ib, inner_out, tensor1, dout, ib->Mul(ib->ScalarToTensor(value), ib->Div(dout,tensor2)))[1] 
+                                                      : ib->OutZeros(tensor1);
+  auto bc_dtensor2 = tensor2->need_compute_grad_out() ? BinopGradCommon(ib, inner_out, tensor2, dout, ib->Mul(
                                                           ib->Tensor(-1.0,ib->GetType(dout)),ib->Mul(
                                                             ib->scalarToTensor(value),ib->Div(
                                                               dout, ib->Mul(tensor1,tensor2)
                                                               )
                                                             )
                                                           ))[1]
-                                                      : ib->Outzeros(tensor2);
-  return{bc_dinput, bc_dtensor1, bc_dtensor2, ib->Outzeros(Value)}
+                                                      : ib->OutZeros(tensor2);
+  return{bc_dinput, bc_dtensor1, bc_dtensor2, ib->OutZeros(Value)};
 };
 
 REG_BPROP_BUILDER("Addcmul").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) { return BpropAddcCommon(ib, "Addcmul"); });
