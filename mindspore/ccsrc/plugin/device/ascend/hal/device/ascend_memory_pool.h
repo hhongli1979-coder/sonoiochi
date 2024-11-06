@@ -36,36 +36,24 @@ namespace device {
 namespace ascend {
 class BACKEND_EXPORT AbstractAscendMemoryPoolSupportProxy : public AbstractAscendMemoryPoolSupport {
  public:
-  AbstractAscendMemoryPoolSupportProxy(const AbstractAscendMemoryPoolSupport *proxy) : proxy_(proxy) {}
+  AbstractAscendMemoryPoolSupportProxy(AbstractAscendMemoryPoolSupport *proxy) : proxy_(proxy) {}
   ~AbstractAscendMemoryPoolSupportProxy() override = default;
 
-  size_t AllocDeviceMem(size_t size, DeviceMemPtr *addr) override {
-    return proxy_->AllocDeviceMem(size, addr);
-  }
+  size_t AllocDeviceMem(size_t size, DeviceMemPtr *addr) override { return proxy_->AllocDeviceMem(size, addr); }
 
-  bool FreeDeviceMem(const DeviceMemPtr &addr) override {
-    return proxy_->FreeDeviceMem(addr);
-  }
+  bool FreeDeviceMem(const DeviceMemPtr &addr) override { return proxy_->FreeDeviceMem(addr); }
 
   size_t MmapDeviceMem(const size_t size, const DeviceMemPtr addr) override {
     return proxy_->MmapDeviceMem(size, addr);
   }
 
-  size_t GetMaxUsedMemSize() const override {
-    return proxy_->GetMaxUsedMemSize();
-  }
+  size_t GetMaxUsedMemSize() const override { return proxy_->GetMaxUsedMemSize(); }
 
-  size_t GetVmmUsedMemSize() const override {
-    return proxy_->GetVmmUsedMemSize();
-  }
+  size_t GetVmmUsedMemSize() const override { return proxy_->GetVmmUsedMemSize(); }
 
-  size_t free_mem_size() override {
-    return proxy_->free_mem_size();
-  }
+  size_t free_mem_size() override { return proxy_->free_mem_size(); }
 
-  uint64_t total_mem_size() const override {
-    return proxy_->total_mem_size();
-  }
+  uint64_t total_mem_size() const override { return proxy_->total_mem_size(); }
 
   // Set mem pool block size
   void SetMemPoolBlockSize(size_t available_device_mem_size) override {
@@ -80,13 +68,9 @@ class BACKEND_EXPORT AbstractAscendMemoryPoolSupportProxy : public AbstractAscen
   }
 
   // The related interface of device memory eager free.
-  const bool IsEnableEagerFree() const override {
-    return proxy_->IsEnableEagerFree();
-  }
+  const bool IsEnableEagerFree() const override { return proxy_->IsEnableEagerFree(); }
 
-  const bool SyncAllStreams() override {
-    return proxy_->SyncAllStreams();
-  }
+  const bool SyncAllStreams() override { return proxy_->SyncAllStreams(); }
 
   size_t AllocDeviceMemByEagerFree(size_t size, DeviceMemPtr *addr) override {
     return proxy_->AllocDeviceMemByEagerFree(size, addr);
@@ -97,11 +81,10 @@ class BACKEND_EXPORT AbstractAscendMemoryPoolSupportProxy : public AbstractAscen
   }
 
  protected:
-  AbstractAscendMemoryPoolSupport const *proxy_;
+  AbstractAscendMemoryPoolSupport *proxy_;
 };
 
-class BACKEND_EXPORT DefaultAscendMemoryPool : public AbstractAscendMemoryPoolSupport,
-                                               public AbstractDynamicMemPool {
+class BACKEND_EXPORT DefaultAscendMemoryPool : public AbstractAscendMemoryPoolSupport, public AbstractDynamicMemPool {
  public:
   DefaultAscendMemoryPool();
   DefaultAscendMemoryPool(const DefaultAscendMemoryPool &) = delete;
