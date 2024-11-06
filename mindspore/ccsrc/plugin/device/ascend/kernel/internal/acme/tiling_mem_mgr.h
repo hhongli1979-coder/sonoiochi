@@ -56,6 +56,14 @@ class TilingMemPool {
 
   std::string GetName() const { return name_; }
 
+  inline bool IsOneOffMem(void *addr) {
+    if (addr < mem_base_ptr_ || addr >= mem_base_ptr_ + total_size_) {
+      return true;
+    }
+
+    return false;
+  }
+
  protected:
   virtual void *MallocInner(size_t size) { return nullptr; }
   virtual void FreeInner(void *addr) {}

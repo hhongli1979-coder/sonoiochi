@@ -201,20 +201,26 @@ void AcmeKernelMod::GetOrGenerateTiling(const std::vector<KernelTensor *> &input
     tiling_info->host_run_info_->SetWorkSpaceSize(workspace_size_list_);
     auto tiling_info_ptr = std::make_shared<TilingCacheItem>(tiling_info, host_addr, tiling_size);
     auto ret = AcmeTilingCache::GetInstance().Insert(key, tiling_info_ptr);
-    if (!ret) {
+    if (!ret || TilingMemMgr::GetInstance().pool_device_.IsOneOffMem(device_addr)) {
       // op cache is full, comb out some items which are not recently used with high probability
       auto erased_items = AcmeTilingCache::GetInstance().CombOutSuspectedUselessItems();
+      size_t released_size = 0;
       for (auto &item : erased_items) {
         TilingMemMgr::GetInstance().pool_device_.Free(item->tiling_info_->tiling_addr_, item->size_);
         TilingMemMgr::GetInstance().pool_host_.Free(item->host_addr_, item->size_);
+        released_size += item->size_;
       }
       TilingMemMgr::GetInstance().pool_device_.Rearrange();
       TilingMemMgr::GetInstance().pool_host_.Rearrange();
+      MS_LOG(ERROR) << "Trigger Combout:" << kernel_name_ << ", items num: " << erased_items.size() << ", mem_size: " << released_size;
 
       // try insert again, store the ptr to free memory if failed
-      ret = AcmeTilingCache::GetInstance().Insert(key, tiling_info_ptr);
       if (!ret) {
-        not_cached_item_ = tiling_info_ptr;
+        MS_LOG(ERROR) << "Insert failed";
+        ret = AcmeTilingCache::GetInstance().Insert(key, tiling_info_ptr);
+        if (!ret) {
+          not_cached_item_ = tiling_info_ptr;
+        }
       }
     }
     last_item_ = tiling_info_ptr;
