@@ -383,11 +383,11 @@ std::pair<MemBuf *, MemBufAllocator *> AbstractDynamicMemPool::AllocTinyMemBuf(s
   }
   auto mem_buf = tiny_allocator_->Malloc(align_size);
   if (MS_UNLIKELY(mem_buf == nullptr)) {
-    return std::make_pair<nullptr, nullptr>;
+    return std::make_pair(nullptr, nullptr);
   }
   mem_stat_.used_size_ += mem_buf->size_;
   mem_stat_.UpdatePeakSize();
-  return std::make_pair<mem_buf, tiny_allocator_>;
+  return std::make_pair(mem_buf, tiny_allocator_);
 }
 
 std::pair<MemBuf *, MemBufAllocator *> AbstractDynamicMemPool::AllocMemBuf(size_t align_size, bool from_persistent_mem,
