@@ -69,11 +69,13 @@ def test_assign_only_grad():
         def construct(self, x, y):
             return grad_all_list(self.net, self.parameter_tuple)(x, y)
 
-    assign_net = AssignOnlyNet()
-    net = GradNet(assign_net)
-    x = Tensor(np.array([2.0], np.float32))
-    y = Tensor(np.array([3.0], np.float32))
-    print(net(x, y))
+    with pytest.raises(RuntimeError) as err1:
+        assign_net = AssignOnlyNet()
+        net = GradNet(assign_net)
+        x = Tensor(np.array([2.0], np.float32))
+        y = Tensor(np.array([3.0], np.float32))
+        print(net(x, y))
+    assert "A leaf Variable that requires grad is being used in an in-place operation" in str(err1.value)
 
 
 def test_load_assign_grad():
@@ -98,11 +100,13 @@ def test_load_assign_grad():
         def construct(self, x, y):
             return grad_all_list(self.net, self.parameter_tuple)(x, y)
 
-    assign_net = AssignNet()
-    net = GradNet(assign_net)
-    x = Tensor(np.array([2.0], np.float32))
-    y = Tensor(np.array([3.0], np.float32))
-    print(net(x, y))
+    with pytest.raises(RuntimeError) as err1:
+        assign_net = AssignNet()
+        net = GradNet(assign_net)
+        x = Tensor(np.array([2.0], np.float32))
+        y = Tensor(np.array([3.0], np.float32))
+        print(net(x, y))
+    assert "A leaf Variable that requires grad is being used in an in-place operation" in str(err1.value)
 
 
 def test_insert_gradient_of():
@@ -202,7 +206,7 @@ def test_user_defined_bad_bprop():
         net(x, y)
 
 
-# shoul compile success and Print in presented in the final function graph.
+# should compile success and Print in presented in the final function graph.
 @security_off_wrap
 @pytest.mark.skip(reason="isolated nodes exception")
 def test_unused_var():
@@ -229,7 +233,7 @@ def test_unused_var():
     print(net(x, y))
 
 
-# shoul compile success and Print in presented in the final function graph.
+# should compile success and Print in presented in the final function graph.
 @security_off_wrap
 @pytest.mark.skip(reason="isolated nodes exception")
 def test_hof_unused_var():
@@ -259,7 +263,7 @@ def test_hof_unused_var():
     print(net(x, y))
 
 
-# shoul compile success and Print in presented in the final function graph.
+# should compile success and Print in presented in the final function graph.
 @security_off_wrap
 @pytest.mark.skip(reason="isolated nodes exception")
 def test_partial_hof_unused_var():
@@ -345,12 +349,14 @@ def test_grad_fv_and_insert_gradient_of():
             out = self.getG(x)
             return out
 
-    net = FvAndInsertGradientNet()
-    input_data = Tensor(np.array([1.0], np.float32))
-    # if use grad_all_list, the generated graph will have EnvironSet
-    # as gradient for inputs is constant zero, so it will depend on result of grad.
-    grad_net = grad_by_list(net, ParameterTuple(net.trainable_params()))
-    print(grad_net(input_data))
+    with pytest.raises(RuntimeError) as err1:
+        net = FvAndInsertGradientNet()
+        input_data = Tensor(np.array([1.0], np.float32))
+        # if use grad_all_list, the generated graph will have EnvironSet
+        # as gradient for inputs is constant zero, so it will depend on result of grad.
+        grad_net = grad_by_list(net, ParameterTuple(net.trainable_params()))
+        print(grad_net(input_data))
+    assert "A leaf Variable that requires grad is being used in an in-place operation" in str(err1.value)
 
 
 # should compile success as cnode with Partial primitive will not bind an additional U monad.
@@ -433,6 +439,7 @@ def test_grad_with_high_order_cnode():
             self.net = net
 
         def construct(self, x, y):
+            # pylint: disable=E1102
             grad_net = ms.ops.grad(self.net)
             return grad_net(x, y)
 
