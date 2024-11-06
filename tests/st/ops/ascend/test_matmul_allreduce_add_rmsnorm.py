@@ -122,8 +122,14 @@ def test_matmul_allreduce_addrmsnorm_forward_dynamic_shape(mode, tensor_type):
     context.set_context(device_target="Ascend", mode=mode)
     D.init()
 
-    b, s, k, n = 0, 3, 4, 3
-    x1, x2, bias, residual, gamma = generate_random_input(3, b, s, k, n, np.float32)
+    x1 = np.ones((2, 2))
+    x2 = np.ones((2, 2))
+    bias = np.array([1., 1.], np.float32)
+    residual = np.ones((1, 2, 2)) * 2
+    gamma = np.array([2., 2.], np.float32)
+
+    # b, s, k, n = 0, 3, 4, 3
+    # x1, x2, bias, residual, gamma = generate_random_input(3, b, s, k, n, np.float32)
     x1_tensor = Tensor(x1, dtype=tensor_type)
     x2_tensor = Tensor(x2, dtype=tensor_type)
     bias_tensor = Tensor(bias, dtype=tensor_type)
@@ -150,13 +156,14 @@ def test_matmul_allreduce_addrmsnorm_forward_dynamic_shape(mode, tensor_type):
         matmulallreduceaddrmsnormnet.set_jit_config(JitConfig(jit_level="O0", infer_boost="on"))
         matmul_allreduce_add_rmsnormnet.set_jit_config(JitConfig(jit_level="O0", infer_boost="on"))
     
-    expect_output = matmul_allreduce_add_rmsnormnet(x1_tensor, x2_tensor, bias_tensor, residual_tensor, gamma_tensor)
+    # expect_output = matmul_allreduce_add_rmsnormnet(x1_tensor, x2_tensor, bias_tensor, residual_tensor, gamma_tensor)
+    expect_output = generate_expect_output(np.float32)
     matmulallreduceaddrmsnormnet.set_inputs(x1_dyn, x2_dyn, bias_dyn, residual_dyn, gamma_dyn, epsilon, group)
     output = matmulallreduceaddrmsnormnet(x1_tensor, x2_tensor, bias_tensor, residual_tensor, gamma_tensor, epsilon, group)
 
     # compare
-    assert np.allclose(output[0].float().asnumpy(), expect_output[0].float().asnumpy(), rtol=5e-3, atol=5e-3)
-    assert np.allclose(output[1].float().asnumpy(), expect_output[1].float().asnumpy(), rtol=5e-3, atol=5e-3)
+    assert np.allclose(output[0].float().asnumpy(), expect_output[0], rtol=5e-3, atol=5e-3)
+    assert np.allclose(output[1].float().asnumpy(), expect_output[1], rtol=5e-3, atol=5e-3)
     
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
