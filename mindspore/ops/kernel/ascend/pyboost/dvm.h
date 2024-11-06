@@ -54,6 +54,7 @@
 #include "kernel/ascend/pyboost/auto_generate/less.h"
 #include "kernel/ascend/pyboost/auto_generate/less_equal.h"
 #include "kernel/ascend/pyboost/auto_generate/add_ext.h"
+#include "kernel/ascend/pyboost/auto_generate/tile.h"
 
 namespace mindspore {
 namespace kernel {
@@ -359,7 +360,6 @@ class SumExtAscendDvm : public SumExtAscend {
   SumExtAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
       : SumExtAscend(std::move(primitive), device_context) {}
   ~SumExtAscendDvm() = default;
-  ShapeRefPtr reduce_dim_;
   tensor::BaseTensorPtr Call(const BaseTensorPtr &input_tensor, const std::optional<ValueTuplePtr> &dim,
                              const BoolImmPtr &keepdim, const std::optional<Int64ImmPtr> &dtype) override;
 };
@@ -371,6 +371,14 @@ class AddExtAscendDvm : public AddExtAscend {
   ~AddExtAscendDvm() = default;
   tensor::BaseTensorPtr Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor,
                              const ScalarPtr &alpha) override;
+};
+
+class TileAscendDvm : public TileAscend {
+ public:
+  TileAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
+      : TileAscend(std::move(primitive), device_context) {}
+  ~TileAscendDvm() = default;
+  tensor::BaseTensorPtr Call(const BaseTensorPtr &input_tensor, const ValueTuplePtr &dims) override;
 };
 }  // namespace pyboost
 }  // namespace kernel

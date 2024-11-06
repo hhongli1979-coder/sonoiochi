@@ -19,6 +19,7 @@
 #include <vector>
 #include <unordered_set>
 #include "base/bfloat16.h"
+#include "infer/ops_func_impl/tile.h"
 
 namespace mindspore {
 namespace kernel {
@@ -636,8 +637,8 @@ tensor::BaseTensorPtr SumExtAscendDvm::Call(const BaseTensorPtr &input_tensor, c
           dim_value.push_back(dim_item->cast<Int64ImmPtr>()->value());
         }
       }
-      reduce_dim_ = std::make_shared<dvm::ShapeRef>(dim_value);
-      auto reduce_obj = k->kernel_.Reduce(dvm::ReduceOpType::kSum, input_obj, reduce_dim_.get(), keepdim->value());
+      auto reduce_obj =
+        k->kernel_.Reduce(dvm::ReduceOpType::kSum, input_obj, k->GetShapeRef(dim_value), keepdim->value());
       auto output_type = input_tensor->data_type();
       auto dst_dtype = k->TransType(output_type);
       if (dst_type != kMetaTypeNone) {
@@ -682,6 +683,32 @@ tensor::BaseTensorPtr AddExtAscendDvm::Call(const BaseTensorPtr &input_tensor, c
   return outputs_.front();
 }
 MS_REG_PYBOOST_DVM_OP(Ascend, AddExt);
+
+tensor::BaseTensorPtr TileAscendDvm::Call(const BaseTensorPtr &input_tensor, const ValueTuplePtr &dims) {
+  if (!InputCheck(input_tensor)) {
+    return TileAscend::Call(input_tensor, dims);
+  }
+  auto input_shape = input_tensor->shape();
+  ShapeVector output_shape = ConvertValueTupleToVector<int64_t>(dims);
+  ops::AdaptShapeAndMultipies(&input_shape, &output_shape);
+  for (size_t i = 0; i < output_shape.size(); ++i) {
+    if (output_shape[i] != 1 && input_shape[i] != 1) {
+      return TileAscend::Call(input_tensor, dims);
+    }
+    output_shape[i] *= input_shape[i];
+  }
+  MS_LOG(DEBUG) << op_name() << " call start";
+  DvmCall(
+    this,
+    [&](DvmKernelAscend *k) -> BaseTensorPtr {
+      auto out_obj = k->kernel_.Broadcast(k->Input(input_tensor), k->GetShapeRef(output_shape));
+      return k->Output(out_obj, input_tensor->data_type(), output_shape);
+    },
+    input_tensor);
+  MS_LOG(DEBUG) << op_name() << " call end";
+  return outputs_.front();
+}
+MS_REG_PYBOOST_DVM_OP(Ascend, Tile);
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore
