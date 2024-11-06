@@ -66,6 +66,7 @@
 #include "mindspore/ops/op_def/nn_ops.h"
 #include "mindspore/ops/infer/ops_func_impl/flash_attention_score.h"
 #include "mindspore/ccsrc/frontend/parallel/step_parallel_utils.h"
+#include "mindspore/ccsrc/frontend/parallel/ops_info/operator_info.h"
 
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "include/backend/distributed/ps/util.h"
@@ -2135,6 +2136,17 @@ static void ExtractStrategyAndInit(const CNodePtr &cnode, const PrimitivePtr &pr
       MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Failure:operator " << prim->name() << " init failed"
                                          << trace::DumpSourceLines(cnode);
     }
+  }
+
+  char *env_var = std::getenv("MS_PARALLEL_DETAILED_IR");
+  if (env_var != nullptr && *env_var == '1') {
+    TensorMaps inputs_tensor_map = op_info->inputs_tensor_map();
+    TensorMaps outputs_tensor_map = op_info->outputs_tensor_map();
+    Shape device_matrix = op_info->dev_matrix_shape();
+
+    prim->set_attr("tensor_map", MakeValue(inputs_tensor_map));
+    prim->set_attr("outputs_tensor_map", MakeValue(outputs_tensor_map));
+    prim->set_attr("device_matrix", MakeValue(device_matrix));
   }
 }
 
