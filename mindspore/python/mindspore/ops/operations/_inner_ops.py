@@ -70,6 +70,12 @@ class RealGetattr(Primitive):
         self.add_prim_attr("side_effect_mem", True)
 
 
+class GetPyObj(Primitive):
+    @prim_attr_register
+    def __init__(self):
+        self.add_prim_attr("side_effect_mem", False)
+
+
 class Generator(Primitive):
     r"""
     Manage the state of random number generation.

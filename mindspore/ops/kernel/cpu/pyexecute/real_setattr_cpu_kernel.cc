@@ -1,5 +1,5 @@
 /**
- * Copyright 2022-2023 Huawei Technologies Co., Ltd
+ * Copyright 2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,6 +27,7 @@
 #include "plugin/device/cpu/hal/device/cpu_common.h"
 #include "include/common/fallback.h"
 #include "include/common/utils/python_adapter.h"
+#include "include/common/utils/convert_utils_py.h"
 #include "include/common/utils/python_fallback_running.h"
 #include "include/backend/py_execute_utils.h"
 #include "include/backend/optimizer/helper.h"
@@ -42,17 +43,73 @@ bool RealSetattrCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
   return true;
 }
 
+ValuePtr GetValueByAbstract(const abstract::AbstractBase *abstract) {
+  MS_EXCEPTION_IF_NULL(abstract);
+  if (!abstract->isa<kernel::KernelTensor>()) {
+    MS_LOG(EXCEPTION) << "Invalid kernel tensor:" << abstract->ToString();
+  }
+  const auto &kernel_tensor = dynamic_cast<const kernel::KernelTensor *>(abstract);
+  MS_EXCEPTION_IF_NULL(kernel_tensor);
+
+  if (kernel_tensor->GetValueTrack() != nullptr && !kernel_tensor->GetValueTrack()->isa<ValueAny>()) {
+    return kernel_tensor->GetValueTrack();
+  } else if (IsShapeEmpty(kernel_tensor->GetShapeVector())) {
+    auto type_id =
+      (kernel_tensor->dtype_id() == TypeId::kTypeUnknown ? TypeId::kNumberTypeInt64 : kernel_tensor->dtype_id());
+    return std::make_shared<tensor::Tensor>(type_id, kernel_tensor->GetShapeVector());
+  }
+
+  MS_LOG(DEBUG) << "Type:" << kernel_tensor->dtype_id() << " shape:" << kernel_tensor->GetShapeVector()
+                << " size:" << kernel_tensor->size();
+  auto real_value = kernel_tensor->GetValue();
+  MS_EXCEPTION_IF_NULL(real_value);
+  if (!real_value->isa<KernelTensorValue>()) {
+    MS_LOG(EXCEPTION) << "Invalid kernel tensor value:" << real_value->ToString();
+  }
+
+  auto kernel_tensor_value = real_value->cast<KernelTensorValuePtr>();
+  MS_EXCEPTION_IF_NULL(kernel_tensor_value);
+  if (kernel_tensor->GetType() != nullptr && kernel_tensor->GetType()->isa<Number>()) {
+    return common::AnfAlgo::ValueToScalar(kernel_tensor_value, kernel_tensor->GetType()->type_id());
+  }
+
+  tensor::TensorPtr tensor =
+    std::make_shared<tensor::Tensor>(kernel_tensor->dtype_id(), kernel_tensor->GetShapeVector());
+  MS_EXCEPTION_IF_NULL(tensor);
+  if (LongToSize(tensor->data().nbytes()) != kernel_tensor_value->GetDataSize()) {
+    MS_LOG(EXCEPTION) << "Invalid host tensor size:" << tensor->data().nbytes()
+                      << " and kernel tensor size:" << kernel_tensor_value->GetDataSize() << " for pyexecute.";
+  }
+  auto data_ptr = tensor->data_c();
+  MS_EXCEPTION_IF_NULL(data_ptr);
+  const auto &res = memcpy_s(data_ptr, kernel_tensor_value->GetDataSize(), kernel_tensor_value->GetDataPtr(),
+                             kernel_tensor_value->GetDataSize());
+  if (res != EOK) {
+    MS_LOG(EXCEPTION) << "memcpy failed. res: " << res << ", for tensor:" << tensor->ToString()
+                      << " size:" << kernel_tensor_value->GetDataSize();
+  }
+  return tensor;
+}
+
 bool RealSetattrCpuKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &,
                                      const std::vector<KernelTensor *> &outputs) {
   MS_LOG(ERROR) << "Launch real setattr, inputs.size: " << inputs.size() << ", outputs: " << outputs.size();
   py::gil_scoped_acquire gil_acquire;
 
-  const std::string key = "tmp_key";
+  /*const std::string key = "tmp_key";
   py::module mod = python_adapter::GetPyModule("mindspore.common._jit_fallback_utils");
   constexpr auto get_local_variable = "setattr_get_local_variable";
-  auto ret = python_adapter::CallPyModFn(mod, get_local_variable, key);
+  auto ret = python_adapter::CallPyModFn(mod, get_local_variable, key);*/
+
+  AbstractBase *object_input = inputs[0];
+  auto ret = *(object_input->user_data<py::object>("python_object_result"));
+
   MS_LOG(ERROR) << "%%%%%%%% object to change: " << py::str(ret);
-  py::setattr(ret, "x", py::int_(1));
+  MS_LOG(ERROR) << "outputs[0]: " << outputs[0]->ToString();
+
+  auto ret_value = GetValueByAbstract(inputs[2]);
+  MS_LOG(ERROR) << "ret_value: " << ret_value->ToString();
+  py::setattr(ret, "x", ValueToPyData(ret_value));
 
   return true;
 }

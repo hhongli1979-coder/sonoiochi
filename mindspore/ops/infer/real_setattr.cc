@@ -50,11 +50,8 @@ class RealSetattrInfer : public abstract::OpInferBase {
   AbstractBasePtr InferShapeAndType(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                     const std::vector<AbstractBasePtr> &input_args) const override{
     MS_EXCEPTION_IF_NULL(primitive);
-    for (const auto &arg : input_args) {
-      MS_LOG(ERROR) << "Input arg: " << arg->ToString();
-    }
-    std::vector<int64_t> shpx{1};
-    return std::make_shared<abstract::AbstractTensor>(kFloat32, shpx);
+    constexpr size_t target_value_index = 2;
+    return input_args[target_value_index]->Broaden();
   }
 };
 

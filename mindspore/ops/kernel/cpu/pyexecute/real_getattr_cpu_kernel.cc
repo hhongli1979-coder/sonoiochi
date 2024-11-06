@@ -47,14 +47,32 @@ bool RealGetattrCpuKernelMod::Launch(const std::vector<KernelTensor *> &inputs, 
   MS_LOG(ERROR) << "Launch real setattr, inputs.size: " << inputs.size() << ", outputs: " << outputs.size();
   py::gil_scoped_acquire gil_acquire;
 
-  const std::string key = "tmp_key";
+  /*const std::string key = "tmp_key";
   py::module mod = python_adapter::GetPyModule("mindspore.common._jit_fallback_utils");
   constexpr auto get_local_variable = "setattr_get_local_variable";
   auto ret = python_adapter::CallPyModFn(mod, get_local_variable, key);
-  MS_LOG(ERROR) << "%%%%%%%% object to change: " << py::str(ret);
+  MS_LOG(ERROR) << "%%%%%%%% object to change: " << py::str(ret);*/
 
+  AbstractBase *object_input = inputs[0];
+  auto ret = *(object_input->user_data<py::object>("python_object_result"));
   auto attr = py::getattr(ret, "x");
-  MS_LOG(ERROR) << "result for getattr: " << py::str(attr);
+
+  try {
+    auto tensor = pyexecute::GetValueByPyObj(attr);
+    if (outputs[0]->size() != LongToSize(tensor->data().nbytes())) {
+      MS_LOG(EXCEPTION) << "Invalid output size:" << outputs[0]->size()
+                        << " and tensor size:" << tensor->data().nbytes();
+    }
+    const auto &res = memcpy_s(reinterpret_cast<char *>(outputs[0]->device_ptr()), outputs[0]->size(), tensor->data_c(),
+                               outputs[0]->size());
+    if (res != EOK) {
+      MS_LOG(EXCEPTION) << "memcpy failed. res: " << res << ", for tensor:" << tensor->ToString()
+                        << " size:" << outputs[0]->size();
+    }
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << "Tmp error.";
+    return false;
+  }
 
   return true;
 }
