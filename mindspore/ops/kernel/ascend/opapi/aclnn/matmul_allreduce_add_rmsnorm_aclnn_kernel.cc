@@ -40,11 +40,6 @@ void MatmulAllReduceAddRmsNormAscend::InitInputAttributes(const std::vector<Kern
   auto bias_shape_vector = inputs[kIndex2]->GetShapeVector();
   is_bias_empty_ = std::any_of(bias_shape_vector.begin(), bias_shape_vector.end(),
                                          [](const int64_t &dim) { return dim == 0; });
-  if (is_bias_empty_) {
-    MS_LOG(ERROR) << "bias is empty.";
-  } else {
-    MS_LOG(ERROR) << "bias is not empty.";
-  }
 }
 
 void MatmulAllReduceAddRmsNormAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,

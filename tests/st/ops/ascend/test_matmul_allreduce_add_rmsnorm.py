@@ -83,15 +83,13 @@ def test_matmul_allreduce_addrmsnorm_forward(mode, tensor_type):
 
     x1 = np.ones((2, 2))
     x2 = np.ones((2, 2))
-    # bias = np.array([1., 1.], np.float32)
-    bias = 0
+    bias = np.array([1., 1.], np.float32)
     residual = np.ones((1, 2, 2)) * 2
     gamma = np.array([2., 2.], np.float32)
 
     x1_tensor = Tensor(x1, dtype=tensor_type)
     x2_tensor = Tensor(x2, dtype=tensor_type)
-    # bias_tensor = Tensor(bias, dtype=tensor_type)
-    bias_tensor = get_empty_tensor(dtype=tensor_type)
+    bias_tensor = Tensor(bias, dtype=tensor_type)
     residual_tensor = Tensor(residual, dtype=tensor_type)
     gamma_tensor = Tensor(gamma, dtype=tensor_type)
     group = D.HCCL_WORLD_COMM_GROUP
