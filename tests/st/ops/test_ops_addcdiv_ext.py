@@ -20,7 +20,7 @@ from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
 from tests.st.utils import test_utils
 from tests.mark_utils import arg_mark
 
-# ms.context.set_context(device_target="Ascend")
+ms.context.set_context(device_target="Ascend")
 
 def generate_random_input(shape1, shape2, shape3, dtype):
     x1 = np.random.normal(0, 10, shape1).astype(dtype)
