@@ -17,7 +17,7 @@ import numpy as np
 import pytest
 import mindspore.common.dtype as mstype
 from mindspore.ops import operations as P
-from mindspore.ops.auto_generate import MatmulAllReduceAddRmsNorm
+from mindspore.ops.operations import _infer_ops as infer_ops
 from mindspore import nn, Tensor, context, JitConfig, ops
 import mindspore.communication.management as D
 from tests.mark_utils import arg_mark
@@ -66,7 +66,7 @@ class Matmul_AllReduce_Add_RmsNormNet(nn.Cell):
 class MatmulAllReduceAddRmsNormNet(nn.Cell):
     def __init__(self):
         super().__init__()
-        self.matmul_allreduce_addrmsnorm = MatmulAllReduceAddRmsNorm()
+        self.matmul_allreduce_addrmsnorm = infer_ops.MatmulAllReduceAddRmsNorm()
 
     def construct(self, x1, x2, bias, residual, gamma, epsilon, group,
                   reduceOp='sum', commTurn=0, streamMode=1):
