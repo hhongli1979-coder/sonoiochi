@@ -1813,7 +1813,7 @@ void GradExecutor::DoParameterReplace(const FuncGraphPtr &first_grad_fg, const G
     const auto it = outer_graph_info->weight_params.find(weight.first);
     if (it != outer_graph_info->weight_params.end()) {
       // Can find in outer graph
-      MS_LOG(DEBUG) << "Replace weight param name " << weight.second->name() << ", id " << weight.first;
+      MS_LOG(ERROR) << "Replace weight param name " << weight.second->name() << ", id " << weight.first;
       (void)inputs->emplace_back(it->second);
     } else {
       MS_LOG(DEBUG) << "Can't find weight param name " << weight.second->name() << ", id " << weight.first;
