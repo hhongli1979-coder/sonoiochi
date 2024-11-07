@@ -387,7 +387,7 @@ std::pair<MemBuf *, MemBufAllocator *> AbstractDynamicMemPool::AllocTinyMemBuf(s
   }
   mem_stat_.used_size_ += mem_buf->size_;
   mem_stat_.UpdatePeakSize();
-  return std::make_pair(mem_buf, tiny_allocator_);
+  return std::make_pair(mem_buf, tiny_allocator_.get());
 }
 
 std::pair<MemBuf *, MemBufAllocator *> AbstractDynamicMemPool::AllocMemBuf(size_t align_size, bool from_persistent_mem,
@@ -870,7 +870,10 @@ void SplitAndDumpLog(const std::string &log_str) {
 }
 };  // namespace
 
-void AbstractDynamicMemPool::DumpDynamicMemPoolStateInfo() { SplitAndDumpLog(DynamicMemPoolStateInfo()); }
+void AbstractDynamicMemPool::DumpDynamicMemPoolStateInfo() {
+  SplitAndDumpLog(DynamicMemPoolStateInfo());
+  DumpDynamicMemPoolDebugInfo();
+}
 
 std::string AbstractDynamicMemPool::DynamicMemPoolStateInfo() const {
   std::stringstream ss;
@@ -905,7 +908,6 @@ std::string AbstractDynamicMemPool::DynamicMemPoolStateInfo() const {
      << "M, constant value used size:" << mem_buf_used_stat[static_cast<int>(AllocatorType::kConstantValue)] / kMBToByte
      << "M, kernel output used size:" << mem_buf_used_stat[static_cast<int>(AllocatorType::kKernelOutput)] / kMBToByte
      << "M, other used size:" << mem_buf_used_stat[static_cast<int>(AllocatorType::kOther)] / kMBToByte << "M.\n";
-  DumpDynamicMemPoolDebugInfo();
   return ss.str();
 }
 
