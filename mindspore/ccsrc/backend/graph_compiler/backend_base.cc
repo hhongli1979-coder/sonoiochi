@@ -506,9 +506,12 @@ bool MindRTBackendBase::CompileGraphsByKbkCache(const FuncGraphPtr &func_graph, 
   MS_EXCEPTION_IF_NULL(graph_compiler_);
   try {
     MS_LOG(INFO) << "Status record: Start load backend kernel graph.";
+    PROF_START(CompileGraphForKernelRunModeUseCache);
+
     if (!graph_compiler_->CompileGraphForKernelRunModeUseCache(func_graph, device_context)) {
       return false;
     }
+    PROF_END(CompileGraphForKernelRunModeUseCache);
     PROF_START(LoadBackendInfo);
     if (!LoadBackendInfo()) {
       return false;
@@ -893,7 +896,9 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
   }
 
   // Construct the graph compiler info.
+  PROF_START(ConstructGraphCompilerInfo);
   auto graph_compiler_info = ConstructGraphCompilerInfo(root_graph);
+  PROF_END(ConstructGraphCompilerInfo);
   MS_LOG(INFO) << "Status record: construct the graph compiler info.";
   MS_EXCEPTION_IF_NULL(graph_compiler_info);
   if ((ms_execution_mode_ == kGraphMode ||
