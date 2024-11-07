@@ -1007,6 +1007,12 @@ size_t AbstractDynamicMemPool::ActualPeakStatistics() const {
   size_t peak_size = 0;
   for (auto &stream_id_allocator : stream_id_allocators_) {
     peak_size += stream_id_allocator.second->ActualPeakSize();
+    MS_LOG(INFO) << "allocator : " << stream_id_allocator.second->BriefInfo() << " peak size : "
+                 << stream_id_allocator.second->ActualPeakSize();
+  }
+  if (tiny_allocator_) {
+    peak_size += tiny_allocator_->ActualPeakSize();
+    MS_LOG(INFO) << "tiny allocator peak size : " << tiny_allocator_->ActualPeakSize();
   }
   return peak_size;
 }
