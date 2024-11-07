@@ -394,7 +394,7 @@ std::pair<MemBuf *, MemBufAllocator *> AbstractDynamicMemPool::AllocTinyMemBuf(s
 std::pair<MemBuf *, MemBufAllocator *> AbstractDynamicMemPool::AllocMemBuf(size_t align_size, bool from_persistent_mem,
                                                                            uint32_t stream_id) {
   if (common::GetEnv("MS_ENABLE_TINY_POOL") == "1") {
-    if (!from_persistent_mem && align_size < kMBToByte) {
+    if (from_persistent_mem && align_size < kMBToByte) {
       auto ans = AllocTinyMemBuf(align_size, from_persistent_mem, stream_id);
       if (ans.first != nullptr) {
         return ans;
