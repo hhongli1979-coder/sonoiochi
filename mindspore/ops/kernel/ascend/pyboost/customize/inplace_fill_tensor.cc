@@ -30,7 +30,7 @@ tensor::BaseTensorPtr InplaceFillTensorAscendCustomize(const std::shared_ptr<OpR
                                                        const BaseTensorPtr &value) {
   OpRunner::InferOpOutput(op, input, value);
   // No need to convert input
-  bool is_host_tensor = value->device_address() == nullptr && value->isa<Tensor>();
+  bool is_host_tensor = value->device_address() == nullptr && value->isa<tensor::Tensor>();
   if (!is_host_tensor) {
     PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), value);
   }

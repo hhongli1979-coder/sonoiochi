@@ -15,6 +15,7 @@
  */
 
 #include "transform/acl_ir/op_api_cache.h"
+#include "mindspore/core/include/utils/anf_utils.h"
 
 namespace mindspore::transform {
 namespace {
