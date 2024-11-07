@@ -85,9 +85,9 @@ void InsertMoveTo::CollectOffloadedParameter() {
       std::string device_str = py::cast<std::string>(user_data->obj);
       if (device_str.empty() || (device_str != kToCpu && device_str != kToDisk)) {
         if (device_str == kRegisteredCpu) {
-          MS_LOG(INFO) << "Offloaded paramter is set registerd cpu, no need to insert MoveTo for it";
+          MS_LOG(INFO) << "Offloaded paramter is set registerd cpu";
         }
-        continue;
+        // continue;
       }
       const auto is_side_effect = common::AnfAlgo::HasNodeAttr(GRAPH_FLAG_SIDE_EFFECT_MEM, cnode) &&
                                   common::AnfAlgo::GetNodeAttr<bool>(cnode, GRAPH_FLAG_SIDE_EFFECT_MEM);
@@ -148,7 +148,12 @@ void InsertMoveTo::InsertParamMoveAssign(const ParameterPtr &parameter, const Of
   }
   MS_EXCEPTION_IF_NULL(next_node);
 
-  const MoveAssignInfo move_assign_info{info.offload_device_.c_str(), parameter, move_to, info.user_node_, next_node};
+  std::string to_str = info.offload_device_;
+  if (info.offload_device_ == kRegisteredCpu) {
+    to_str = kToCpu;
+  }
+
+  const MoveAssignInfo move_assign_info{to_str.c_str(), parameter, move_to, info.user_node_, next_node};
   const auto &move_assign_node = MoveToUtils::InsertMoveAssign(kernel_graph_, move_assign_info);
   MS_EXCEPTION_IF_NULL(move_assign_node);
 

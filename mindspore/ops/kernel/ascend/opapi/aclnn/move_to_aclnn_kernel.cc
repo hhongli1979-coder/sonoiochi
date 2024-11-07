@@ -37,14 +37,7 @@ bool MoveToAscend::Launch(const std::vector<KernelTensor *> &inputs, const std::
   MS_EXCEPTION_IF_NULL(stream_ptr);
   auto to_imm = transform::ConvertKernelTensor<int64_t>(inputs[kIndex1]);
   auto to_string = MoveToMode::ConvertEnumToString(to_imm);
-  if (to_string == "Ascend") {
-    // Map input host to device
-    // auto input_addr = map_function(inputs[kIndex0])
-  } else if (to_string == "CPU") {
-    // Map output device to host
-    // auto output_addr = map_function(outputs[kIndex0])
-  }
-//  RunOp(stream_ptr, workspace, input_addr, outputs[kIndex0]);
+  RunOp(stream_ptr, workspace, inputs[kIndex0], outputs[kIndex0]);
   return true;
 }
 
