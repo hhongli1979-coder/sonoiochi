@@ -378,6 +378,7 @@ DeviceMemPtr AbstractDynamicMemPool::AllocTensorMem(size_t size, bool from_persi
 std::pair<MemBuf *, MemBufAllocator *> AbstractDynamicMemPool::AllocTinyMemBuf(size_t align_size,
                                                                                bool from_persistent_mem,
                                                                               uint32_t stream_id) {
+  MS_LOG(INFO) << "Malloc from tiny allocator, size : " << align_size;
   if (tiny_allocator_ == nullptr) {
     tiny_allocator_ = GenerateAllocator(false, stream_id);
   }
