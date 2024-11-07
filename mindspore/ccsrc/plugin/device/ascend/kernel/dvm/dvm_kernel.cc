@@ -78,7 +78,7 @@ void DvmKernelAscend::Flush() {
   }
   // Async
   auto task = std::make_shared<runtime::DvmDeviceTask>([this]() {
-    MS_LOG(DEBUG) << "Run device task dvm kernel start";
+    MS_LOG(DEBUG) << "Run device task dvm kernel start, kernel id is " << id();
     {
       runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyBoostDeviceTask,
                                          "MallocIO", false);
@@ -157,7 +157,7 @@ void DvmKernelAscend::Flush() {
         Clear();
       });
     }
-    MS_LOG(DEBUG) << "Run device task dvm kernel end";
+    MS_LOG(DEBUG) << "Run device task dvm kernel end, kernel id is " << id();
   });
   runtime::ProfilerAnalyzer::GetInstance().RecordFlowData(task->task_id());
   runtime::OpExecutor::GetInstance().PushOpRunTask(task);
