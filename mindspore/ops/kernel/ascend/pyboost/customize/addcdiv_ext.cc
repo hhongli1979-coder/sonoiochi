@@ -27,8 +27,8 @@ tensor::BaseTensorPtr AddcdivExtAscendCustomize(const std::shared_ptr<OpRunner> 
   const BaseTensorPtr &tensor1_tensor, const BaseTensorPtr &tensor2_tensor, const ScalarPtr &value) {
   OpRunner::InferOpOutput(op, input_tensor, tensor1_tensor, tensor2_tensor, value);
 
-  PyBoostUtils::PrepareOpInputs(op->device_context(), op->strem_id(), input_tensor, tensor1_tensor, tensor2_tensor);
-  PyBoostUtils::PrepareOpOutputs(op->device_contest(), op->stream_id(), op->outputs());
+  PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor, tensor1_tensor, tensor2_tensor);
+  PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
   
   // Async
   PyBoostUtils::DispatchRun(
