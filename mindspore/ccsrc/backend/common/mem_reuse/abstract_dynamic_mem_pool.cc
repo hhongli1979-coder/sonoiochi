@@ -393,15 +393,26 @@ std::pair<MemBuf *, MemBufAllocator *> AbstractDynamicMemPool::AllocTinyMemBuf(s
 
 std::pair<MemBuf *, MemBufAllocator *> AbstractDynamicMemPool::AllocMemBuf(size_t align_size, bool from_persistent_mem,
                                                                            uint32_t stream_id) {
-  if (common::GetEnv("MS_ENABLE_TINY_POOL") == "1") {
-    if (from_persistent_mem && align_size < kMBToByte) {
-      auto ans = AllocTinyMemBuf(align_size, from_persistent_mem, stream_id);
-      if (ans.first != nullptr) {
-        return ans;
+  static bool enable_tiny_pool = common::GetEnv("MS_ENABLE_TINY_POOL") == "1";
+  static bool enable_full_pool = common::GetEnv("MS_ENABLE_FULL_POOL") == "1";
+  if (enable_tiny_pool) {
+    if (enable_full_pool) {
+      if (align_size < kMBToByte) {
+        auto ans = AllocTinyMemBuf(align_size, from_persistent_mem, stream_id);
+        if (ans.first != nullptr) {
+          return ans;
+        }
+      }
+    } else {
+      if (!from_persistent_mem && align_size < kMBToByte) {
+        auto ans = AllocTinyMemBuf(align_size, from_persistent_mem, stream_id);
+        if (ans.first != nullptr) {
+          return ans;
+        }
       }
     }
   }
-  
+
   auto allocator = GetMemBufAllocator(align_size, from_persistent_mem, stream_id);
   auto mem_buf = allocator->Malloc(align_size);
   if (MS_UNLIKELY(mem_buf == nullptr)) {
