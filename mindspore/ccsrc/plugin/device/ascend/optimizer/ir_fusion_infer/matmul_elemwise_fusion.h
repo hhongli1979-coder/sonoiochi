@@ -85,6 +85,17 @@ class MatmulElemGeluFusion : public MatmulElemFusionBase {
   const std::string GetElemwiseType() const override { return "gelu"; }
 };
 
+class MatmulElemFastGeluFusion : public MatmulElemFusionBase {
+ public:
+  explicit MatmulElemFastGeluFusion(bool multigraph = true)
+      : MatmulElemFusionBase(multigraph, "matmul_elem_fast_gelu_fusion", kUnaryInputNum) {}
+  ~MatmulElemFastGeluFusion() override = default;
+
+ protected:
+  const VectorRef DefineMatmulFusionPattern(const VectorRef &predecessor) const override;
+  const std::string GetElemwiseType() const override { return "fastgelu"; }
+};
+
 }  // namespace opt
 }  // namespace mindspore
 
