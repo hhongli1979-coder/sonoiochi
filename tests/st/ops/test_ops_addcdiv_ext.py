@@ -37,7 +37,7 @@ def addcdiv_ext_forward_func(x1, x2, x3, value = 1):
 
 @test_utils.run_with_cell
 def addcdiv_ext_backward_func(x1, x2, x3, value = 1):
-    return ms.grad(addcdiv_ext_forward_func(x1, x2, x3, value))
+    return ms.grad(addcdiv_ext_forward_func)(x1, x2, x3, value)
 
 @test_utils.run_with_cell
 def addcdiv_ext_vmap_func(x):
