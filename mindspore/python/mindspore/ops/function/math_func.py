@@ -52,7 +52,7 @@ from mindspore.ops.auto_generate import (minimum, maximum, mul, sin, sinc, sinh,
                                          acosh_ext, asin_ext, asinh_ext, atan_ext, tan, median_ext_op, median_dim_op,
                                          xlogy_op, xlogy_scalar_other_op, xlogy_scalar_self_op, trunc, histc_ext,
                                          bincount_ext, rotated_iou_op, cat, narrow, var_op, pow, pow_scalar_tensor_op,
-                                         pow_tensor_scalar_op)
+                                         pow_tensor_scalar_op, grouped_matmul, transpose_ext)
 
 
 from mindspore.ops.auto_generate.gen_ops_def import add_ext, sub_ext, bmm_ext
@@ -12241,6 +12241,36 @@ def rotated_iou(boxes, query_boxes, trans=False, mode=0, is_cross=True, v_thresh
     return cast_(iou, origin_dtype)
 
 
+def gmm(x, weight, *, bias=None, group_list=None, group_type=-1):
+    return grouped_matmul(x, weight, bias=bias, group_list=group_list, split_item=3, group_type=group_type)
+
+
+def _for_each_transpose(inputs):
+    inputs_t = []
+    for input_i in inputs:
+        input_i_t = transpose_ext(input_i, -1, -2)
+        inputs_t.append(input_i_t)
+    return inputs_t
+
+
+def gmm_backward(grad, x, weight, *, group_list=None):
+    num_w = len(weight)
+
+    xt = _for_each_transpose(x)
+    wt = _for_each_transpose(weight)
+    
+    dx = gmm(grad, wt, bias=None, group_list=group_list, group_type=0)
+    dw = gmm(xt, grad, bias=None, group_list=group_list, group_type=2)
+    dw_output = []
+    for i in range(num_w):
+        dw_i_tensor = dw[i].reshape(weight[i].shape)
+        dw_output.append(dw_i_tensor)
+    
+    db = []
+
+    return dx, dw_output, db
+
+
 __all__ = [
     'addn',
     'absolute',
@@ -12519,5 +12549,7 @@ __all__ = [
     'dot',
     'batch_dot',
     'eps',
+    'gmm',
+    'gmm_backward',
 ]
 __all__.sort()

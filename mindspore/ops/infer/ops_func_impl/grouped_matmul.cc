@@ -139,6 +139,7 @@ std::vector<ShapeVector> GroupedMatmulFuncImpl::GetTupleShape(abstract::Abstract
   }
   return tuple_shape;
 }
+
 int64_t GroupedMatmulFuncImpl::GetInt64Attr(const std::vector<AbstractBasePtr> &input_args, const size_t idx,
                                             const std::string &op_name, const string &attr_name) const {
   MS_EXCEPTION_IF_NULL(input_args[idx]);
@@ -154,6 +155,7 @@ int64_t GroupedMatmulFuncImpl::GetInt64Attr(const std::vector<AbstractBasePtr> &
   auto attr_value = static_cast<int64_t>(attr_opt.value());
   return attr_value;
 }
+
 BaseShapePtr GroupedMatmulFuncImpl::InferShape(const PrimitivePtr &primitive,
                                                const std::vector<AbstractBasePtr> &input_args) const {
   MS_EXCEPTION_IF_NULL(primitive);
