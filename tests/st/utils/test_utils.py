@@ -108,11 +108,15 @@ def compare(output, expect):
             raise ValueError(f"compare failed \n output: {output.asnumpy()}\n expect: {expect}")
 
 
+def generate_random_input(shape, dtype):
+    return np.random.randn(*shape).astype(dtype)
+
+
 def get_inputs_np(shapes, dtypes):
     np.random.seed(10)
     inputs_np = []
     for shape, dtype in zip(shapes, dtypes):
-        inputs_np.append(np.random.randn(*shape).astype(dtype))
+        inputs_np.append(generate_random_input(shape, dtype))
     return inputs_np
 
 

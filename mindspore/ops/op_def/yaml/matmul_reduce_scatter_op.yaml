@@ -1,0 +1,31 @@
+matmul_reduce_scatter:
+  args:
+    self_:
+      dtype: tensor
+    x2:
+      dtype: tensor
+    group:
+      dtype: str
+    world_size:
+      dtype: int
+    reduce_op:
+      dtype: str
+      default: "'sum'"
+    bias:
+      dtype: tensor
+      default: None
+    comm_turn:
+      dtype: int
+      default: 0
+    trans_self:
+      dtype: bool
+      default: False
+    trans_x2:
+      dtype: bool
+      default: False
+  returns:
+    output:
+      dtype: tensor
+  dispatch:
+    enable: True
+    Ascend: MatmulReduceScatterAscend

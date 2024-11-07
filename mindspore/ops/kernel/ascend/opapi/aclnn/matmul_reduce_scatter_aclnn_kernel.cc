@@ -13,45 +13,52 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 #include <cstdint>
 #include <string>
 #include "include/common/utils/utils.h"
 #include "ir/tensor.h"
 #include "runtime/device/kernel_runtime.h"
 #include "kernel/ascend/opapi/aclnn/matmul_reduce_scatter_aclnn_kernel.h"
+#include "mindspore/ccsrc/transform/acl_ir/op_api_util.h"
+#include "mindspore/ops/common/index_enum.h"
+
 namespace mindspore {
 namespace kernel {
-void MatmulReduceScatterAscend::InitializeCommonAttributes() {
-  trans_a_ = GetRequiredAttr<bool>(kAttrIsTransA);
-  trans_b_ = GetRequiredAttr<bool>(kAttrIsTransB);
-  group_ = GetRequiredAttr<std::string>(kAttrGroup);
-  hccl_inner_comm_name_ = GetCommName(group_);
-  reduce_op_ = GetRequiredAttr<std::string>(kAttrReduceOp);
-  comm_turn_ = GetRequiredAttr<int64_t>(kAttrCommTurn);
+using namespace mindspore::ops::common;
+
+void MatmulReduceScatterAscend::InitializeInputs(const std::vector<KernelTensor *> &inputs) {
+  trans_self_ = inputs[kMatmulReduceScatterInputTransSelfIndex]->GetValueWithCheck<bool>();
+  trans_x2_ = inputs[kMatmulReduceScatterInputTransX2Index]->GetValueWithCheck<bool>();
+  self_ = std::pair<KernelTensor *, bool>(inputs[kMatmulReduceScatterInputSelfIndex], trans_self_);
+  x2_ = std::pair<KernelTensor *, bool>(inputs[kMatmulReduceScatterInputX2Index], trans_x2_);
+  group_ = inputs[kMatmulReduceScatterInputGroupIndex]->GetValueWithCheck<std::string>();
+  hccl_inner_comm_name_ = mindspore::transform::OpApiUtil::GetCommName(group_);
+  reduce_op_ = inputs[kMatmulReduceScatterInputReduceOpIndex]->GetValueWithCheck<std::string>();
+  comm_turn_ = inputs[kMatmulReduceScatterInputCommTurnIndex]->GetValueWithCheck<int64_t>();
 }
 
 void MatmulReduceScatterAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                                  const std::vector<KernelTensor *> &outputs) {
   MS_EXCEPTION_IF_NULL(primitive_);
-
-  InitializeCommonAttributes();
-
-  // Support B matrix transposition
-  input_a_ = std::pair<KernelTensor *, bool>(inputs[kIndex0], trans_a_);
-  input_b_ = std::pair<KernelTensor *, bool>(inputs[kIndex1], trans_b_);
-  GetWorkspaceForResize(input_a_, input_b_, nullptr, hccl_inner_comm_name_, reduce_op_, comm_turn_, stream_mode_,
-                        outputs[kIndex0]);
+  InitializeInputs(inputs);
+  GetWorkspaceForResize(
+    self_, x2_, nullptr, hccl_inner_comm_name_, reduce_op_, comm_turn_, stream_mode_,
+    outputs[kMatmulReduceScatterOutputYIndex]
+  );
 }
 
 bool MatmulReduceScatterAscend::Launch(const std::vector<KernelTensor *> &inputs,
                                        const std::vector<KernelTensor *> &workspace,
                                        const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
-
-  input_a_.first = inputs[kIndex0];
-  input_b_.first = inputs[kIndex1];
-  RunOp(stream_ptr, workspace, input_a_, input_b_, nullptr, hccl_inner_comm_name_, reduce_op_, comm_turn_, stream_mode_,
-        outputs[kIndex0]);
+  self_.first = inputs[kMatmulReduceScatterInputSelfIndex];
+  x2_.first = inputs[kMatmulReduceScatterInputX2Index];
+  RunOp(
+    stream_ptr, workspace,
+    self_, x2_, nullptr, hccl_inner_comm_name_, reduce_op_, comm_turn_, stream_mode_,
+    outputs[kMatmulReduceScatterOutputYIndex]
+  );
   return true;
 }
 
