@@ -1053,7 +1053,8 @@ void KernelGraph::DumpExecuteOrder(const CNodePtr &cnode, const std::string &gro
   auto prim = GetValueNode<PrimitivePtr>(cnode->input(kIndex0));
   MS_EXCEPTION_IF_NULL(prim);
 
-  ofs_execute_order << graph_id_ << "," << index << "," << comm_ranks_str << "," << prim->ToString() << ","
+  ofs_execute_order << graph_id_ << "," << index << "," << group_name << "," << comm_ranks_str << ","
+                    << prim->ToString() << ","
                     << (src_rank == std::numeric_limits<uint32_t>::max() ? "" : std::to_string(src_rank)) << ","
                     << (dest_rank == std::numeric_limits<uint32_t>::max() ? "" : std::to_string(dest_rank)) << ","
                     << (root_rank == std::numeric_limits<uint32_t>::max() ? "" : std::to_string(root_rank)) << "\n";
