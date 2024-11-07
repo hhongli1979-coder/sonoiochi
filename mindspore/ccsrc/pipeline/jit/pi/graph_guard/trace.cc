@@ -1492,24 +1492,26 @@ static std::unordered_map<int, PythonBytecodeFuncSet> kBytecodeExecuter = {
     }}},
   {INPLACE_AND,
    {ByteCodeTest(INPLACE_AND),
-    [](int opargs, const PyObjectArray &objs, PTraceContext ctx) -> PyObject * {
-      if (ByteCodeCheck(INPLACE_AND, opargs, objs)) {
-        return PyNumber_InPlaceAnd(objs[0], objs[1]);
-      } else {
-        Py_INCREF(objs[0]);
-        return objs[0];
-      }
-    }}},
+    [](int opargs, const PyObjectArray &objs, PTraceContext ctx) -> PyObject
+                                                                   * {
+                                                                     if (ByteCodeCheck(INPLACE_AND, opargs, objs)) {
+                                                                       return PyNumber_InPlaceAnd(objs[0], objs[1]);
+                                                                     } else {
+                                                                       Py_INCREF(objs[0]);
+                                                                       return objs[0];
+                                                                     }
+                                                                   }}},
   {INPLACE_XOR,
    {ByteCodeTest(INPLACE_XOR),
-    [](int opargs, const PyObjectArray &objs, PTraceContext ctx) -> PyObject * {
-      if (ByteCodeCheck(INPLACE_XOR, opargs, objs)) {
-        return PyNumber_InPlaceXor(objs[0], objs[1]);
-      } else {
-        Py_INCREF(objs[0]);
-        return objs[0];
-      }
-    }}},
+    [](int opargs, const PyObjectArray &objs, PTraceContext ctx) -> PyObject
+                                                                   * {
+                                                                     if (ByteCodeCheck(INPLACE_XOR, opargs, objs)) {
+                                                                       return PyNumber_InPlaceXor(objs[0], objs[1]);
+                                                                     } else {
+                                                                       Py_INCREF(objs[0]);
+                                                                       return objs[0];
+                                                                     }
+                                                                   }}},
   {INPLACE_OR,
    {ByteCodeTest(INPLACE_OR),
     [](int opargs, const PyObjectArray &objs, PTraceContext ctx) -> PyObject
@@ -1835,6 +1837,9 @@ static std::unordered_map<int, PythonBytecodeFuncSet> kBytecodeExecuter = {
 OpTrace::OpTrace(PyObject *obj, int opcode, int opargs, TraceVector params, std::string name)
     : Trace(obj, nullptr), opcode_(opcode), opargs_(opargs), params_(params), name_(name) {
   curType_ = TraceType::Operation;
+  if (opcode_ == CALL_FUNCTION || opcode_ == CALL_FUNCTION_EX || opcode_ == CALL_FUNCTION_KW || opcode_ == LOAD_ATTR) {
+    opargs_ = -1;
+  }
   if (!std::any_of(params.begin(), params.end(), [](const TracePtr &item) { return !item->IsConst(); })) {
     is_const_ = true;
   } else if (name.find(kIsSeqValUnknown) != std::string::npos || name.find(kIsSeqShapeUnknown) != std::string::npos) {
