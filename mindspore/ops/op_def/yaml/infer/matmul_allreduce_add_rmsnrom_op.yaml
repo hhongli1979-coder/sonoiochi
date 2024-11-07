@@ -29,6 +29,8 @@ matmul_allreduce_add_rmsnorm:
       dtype: tensor
     normOut:
       dtype: tensor
+  function:
+    disable: True
   class:
     name: MatmulAllReduceAddRmsNorm
   dispatch:
