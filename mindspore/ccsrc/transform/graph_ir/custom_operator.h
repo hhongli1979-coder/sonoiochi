@@ -24,7 +24,7 @@ namespace ge {
 class CustomOperator : public Operator {
  public:
   CustomOperator(const string &name, const string &type);
-  ~CustomOperator() override = default;
+  ~CustomOperator() override{};
 
   void CustomInputRegister(const string &name);
   void CustomOptionalInputRegister(const string &name);
