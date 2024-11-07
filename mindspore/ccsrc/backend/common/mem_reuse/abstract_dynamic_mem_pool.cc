@@ -342,7 +342,7 @@ void AbstractDynamicMemPool::ReleaseDeviceRes() {
   }
   addr_mem_buf_allocators_.clear();
 
-  tiny_allocator_->ReleaseDeviceRes();
+  if (tiny_allocator_) { tiny_allocator_->ReleaseDeviceRes(); }
 
   MS_LOG(INFO) << "Release device resource for " << GetMemoryPoolType() << " : " << mem_stat_.ToReadableString() << ".";
   for (const auto &stream_id_allocator : stream_id_allocators_) {
@@ -903,7 +903,9 @@ std::string AbstractDynamicMemPool::DynamicMemPoolStateInfo() const {
     ss << stream_id_allocator.second->DumpStateInfo();
   }
 
-  ss << "tiny allocator : \n" << tiny_allocator_->DumpStateInfo();
+  if (tiny_allocator_) {
+    ss << "tiny allocator : \n" << tiny_allocator_->DumpStateInfo();
+  }
 
   ss << "The dynamic memory pool stat info : " << mem_stat_.ToReadableString()
      << ", actual peak used mem:" << ActualPeakStatistics() / kMBToByte
@@ -942,7 +944,9 @@ void AbstractDynamicMemPool::DumpDynamicMemPoolDebugInfo() {
     ss << stream_id_allocator.second->DumpDebugInfo();
   }
 
-  ss << "tiny allocator :\n" << tiny_allocator_->DumpDebugInfo();
+  if (tiny_allocator_) {
+    ss << "tiny allocator :\n" << tiny_allocator_->DumpDebugInfo();
+  }
 
   // Write info file.
   static std::atomic<size_t> file_count = 0;
