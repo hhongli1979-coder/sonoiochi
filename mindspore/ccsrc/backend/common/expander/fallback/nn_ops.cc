@@ -21,6 +21,7 @@
 #include "mindapi/base/types.h"
 #include "ops_utils/op_utils.h"
 #include "mindspore/ops/op_def/nn_ops.h"
+#include <cstdint>
 #include "mindspore/ops/op_def/auto_generate/gen_ops_name.h"
 #include "infer/renorm.h"
 #include "infer/scatter_update.h"
@@ -97,6 +98,38 @@ REG_FALLBACK_BUILDER("SiLU").SetBody(BODYFUNC(ib) {
   auto input_x = ib->GetInput(kIndex0);
   auto s = ib->Emit("Sigmoid", {ib->GetInput(kIndex0)});
   return {ib->Mul(input_x, s)};
+});
+
+DEF_PURE_SHAPE_CALC(g_transpose_ext_shape_cal)
+  .SetCalc([](const ShapeArray &inputs) -> ShapeArray {
+    auto input_shape = inputs.at(kIndex0);
+    auto input_rank = SizeToLong(input_shape.size());
+    auto dim0 = inputs.at(kIndex1).at(0);
+    auto dim1 = inputs.at(kIndex2).at(0);
+    dim0 = dim0 < 0 ? input_rank + dim0 : dim0;
+    dim1 = dim1 < 0 ? dim1 + input_rank : dim1;
+    std::vector<int64_t> perm(input_rank);
+    std::iota(perm.begin(), perm.end(), 0);
+    if (dim0 != dim1) {
+      std::swap(perm[dim0], perm[dim1]);
+    }
+    return {perm};
+  })
+  .SetInfer([](const ShapeArray &inputs, const HashSet<size_t> &) -> std::vector<int64_t> {
+    auto input_shape = inputs.at(kIndex0);
+    if (IsDynamicRank(input_shape)) {
+      return {-1};
+    }
+    return {SizeToLong(input_shape.size())};
+  });
+
+REG_FALLBACK_BUILDER("TransposeExt").SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto dim0 = ib->GetInput(kIndex1);
+  auto dim1 = ib->GetInput(kIndex1);
+  auto perm = ib->ShapeCalc(g_transpose_ext_shape_cal, {input, dim0, dim1}, {1, 2})[0];
+  auto out = ib->Transpose(input, perm);
+  return {out};
 });
 
 REG_FALLBACK_BUILDER("SiLUGrad").SetBody(BODYFUNC(ib) {
