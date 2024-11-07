@@ -72,3 +72,10 @@ def test_zeros_like_dynamic_shape():
     tensor_2 = Tensor(np.arange(24).reshape(2, 3, 4), dtype=mstype.float32)
 
     TEST_OP(zeros_like_forward_func, [[tensor_1], [tensor_2]], '', disable_yaml_check=True)
+
+
+tensor_1 = Tensor(np.arange(6).reshape(2, 3), dtype=mstype.float32)
+
+tensor_2 = Tensor(np.arange(24).reshape(2, 3, 4), dtype=mstype.float32)
+
+TEST_OP(zeros_like_forward_func, [[tensor_1], [tensor_2]], '', disable_yaml_check=True)
