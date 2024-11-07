@@ -1216,7 +1216,7 @@ static CallNode *FindBreakAtCall(Graph *graph) {
 static bool TryAddSubGraphOutput(CallNode *call_node, Graph *parent_graph, Graph *sub_graph) {
   const FuncGraphBuilderPtr &sub_fg_builder = sub_graph->graph_builder()->FGBuilder();
   if (sub_fg_builder->graph() == nullptr) {
-    MS_LOG(INFO) << "Failed to build sub-graph: " << sub_graph->ToString();
+    MS_LOG(INFO) << "Failed to build sub-graph: " << sub_graph->GetCodeName();
     return false;
   }
   auto fg_builder = parent_graph->graph_builder()->FGBuilder();
