@@ -338,6 +338,39 @@ def addcdiv(input, tensor1, tensor2, value=1):
     """
     return addcdiv_(input, tensor1, tensor2, Tensor(value))
 
+def addcdiv_ext(input, tensor1, tensor2, value=1):
+    r"""
+    Performs the element-wise division of tensor tensor1 by tensor tensor2,
+    multiply the result by the scalar value and add it to input data.
+
+    .. math::
+        y[i] = input[i] + value[i] * (tensor1[i] / tensor2[i])
+
+    Args:
+        input (Tensor): The tensor to be added.
+        tensor1 (Tensor): The numerator tensor.
+        tensor2 (Tensor): The denominator tensor.
+        value (Number): The multiplier for tensor1/tensor2. Default: ``1`` .
+
+    Returns:
+        Tensor, has the same shape and dtype as tensor1/tensor2.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> input_data = Tensor(np.array([1, 1, 1, 1]), mindspore.float32)
+        >>> x1 = Tensor(np.array([1, 2, 3, 4]), mindspore.float32)
+        >>> x2 = Tensor(np.array([4, 3, 2, 1]), mindspore.float32)
+        >>> value = Tensor([1], mindspore.float32)
+        >>> y = ops.addcdiv(input_data, x1, x2, value)
+        >>> print(y)
+        [1.25      1.6666667 2.5       5.       ]
+    """
+    return addcdiv_(input, tensor1, tensor2, Tensor(value))
 
 def addcmul(input, tensor1, tensor2, value=1):
     r"""
