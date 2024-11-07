@@ -245,6 +245,9 @@ from mindspore.ops.function.nn_func import mse_loss_ext
 # 393
 from mindspore.mint.nn.layer.basic import Dropout2d
 
+# 411
+from mindspore.ops.auto_generate import PixelShuffle
+
 # 674
 from mindspore.mint.nn.layer.normalization import BatchNorm1d
 
@@ -893,6 +896,8 @@ __all__ = [
 
     # 393
     'Dropout2d',
+    # 411
+    'PixelShuffle',
     # 556
     'LogSigmoid',
     # 674

@@ -245,6 +245,9 @@ from mindspore.ops.function.nn_func import mse_loss_ext as mse_loss
 # 324
 from mindspore.ops.auto_generate import elu_ext as elu
 
+# 411
+from mindspore.ops.auto_generate import pixel_shuffle
+
 # 556
 from mindspore.ops.function.nn_func import logsigmoid_ext as logsigmoid
 
@@ -871,4 +874,7 @@ __all__ = [
     'adaptive_avg_pool2d',
     # 393
     'dropout2d',
+    
+    # 411
+    'pixel_shuffle',
 ]
