@@ -323,14 +323,12 @@ bool CheckModelConfigureInfo(const mind_ir::ModelProto &model_proto) {
   }
   const auto &producer_name = model_proto.producer_name();
   MS_LOG(INFO) << "Producer name: " << producer_name;
-
   if (!model_proto.has_model_version()) {
     MS_LOG(ERROR) << "Parse model producer version from pb file failed!";
     return false;
   }
   const auto &model_version = model_proto.model_version();
   MS_LOG(INFO) << "Producer version: " << model_version;
-
   int64_t mind_ir_version = 0;
   if (model_proto.has_mind_ir_version()) {
     mind_ir_version = model_proto.mind_ir_version();
@@ -2324,11 +2322,9 @@ bool MSANFModelParser::Parse(const mind_ir::ModelProto &model_proto, const std::
   if (!BuildValueNodes(model_proto)) {
     return false;
   }
-
   if (!BuildPrimitiveNodeFromProto(model_proto)) {
     return false;
   }
-
   const mind_ir::GraphProto &graph_build = model_proto.graph();
   const auto &root = FindGraphByName(graphs, graph_build.name());
   MS_EXCEPTION_IF_NULL(root);
@@ -2359,7 +2355,6 @@ bool MSANFModelParser::Parse(const mind_ir::ModelProto &model_proto, const std::
       return false;
     }
   }
-
   // Parser the proto.
   if (!ImportNodesForGraph(root, graph_build)) {
     MS_LOG(ERROR) << "Build funcgraph " << graph_build.name() << " value node and cnode failed.";

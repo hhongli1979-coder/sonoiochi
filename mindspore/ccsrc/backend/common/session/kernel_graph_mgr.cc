@@ -43,6 +43,7 @@ namespace {
 constexpr size_t kMaxDepth = 128;
 constexpr size_t kFirstIndex = 1;
 constexpr int64_t kPairIdx1 = 1;
+constexpr auto kControlNodeJsonSuffix = "_backinfo.json";
 // uint32_t max value is 4294967295
 // graph id in graph mode start from 0
 // graph id in pynative mode start from 4000000000
@@ -1659,6 +1660,19 @@ void KernelGraphMgr::CacheKernelGraph(const std::vector<KernelGraphPtr> &kgs) {
     MS_LOG(ERROR) << "Failed to cache kernel graph to json.";
     return;
   }
+  // cache root graph and subgraph id
+  const std::string &backinfo_json_path = cache_path + kControlNodeJsonSuffix;
+  MS_LOG(DEBUG) << "Backinfo json path:" << backinfo_json_path;
+  nlohmann::json new_data_json;
+  nlohmann::json backinfo_json;
+  std::vector<std::string> graph_ids;
+  graph_ids.push_back(std::to_string(kg->graph_id()));
+  for (const auto &graph : child_graphs) {
+    graph_ids.push_back(std::to_string(graph->graph_id()));
+  }
+  new_data_json[kRootGraphForSingleCache] = graph_ids;
+  backinfo_json[kRootToSubGraphs] = new_data_json;
+  Common::SaveStringToFile(backinfo_json_path, backinfo_json.dump());
   MS_LOG(INFO) << "Cache kernel graph " << kg->ToString() << " success.";
 }
 
@@ -2700,7 +2714,6 @@ bool KernelGraphMgr::ParseKernelGraphNodesAndAttrs(const nlohmann::json &model_j
     MS_LOG(DEBUG) << "Parse graph " << graph_name << " nodes and attrs.";
     ParseSingleKernelGraphNodesAndAttrs(graph_json);
   }
-
   if (model_json.contains(kIncludeNotCutAttrAnf)) {
     for (const auto &front_node_name : model_json[kIncludeNotCutAttrAnf]) {
       auto &context = CompileCacheContext::GetInstance();
@@ -2754,11 +2767,15 @@ bool KernelGraphMgr::ParseSingleKernelGraphNodesAndAttrs(const nlohmann::json &g
   HandleGraphComplexAttr(graphs_, graph_json, graph.get());
   PROF_END(Cache_HandleGraphComplexAttr);
   PROF_START(Cache_manager_all);
+  PROF_START(Cache_MakeManager);
   FuncGraphManagerPtr manager = MakeManager({graph});
+  PROF_END(Cache_MakeManager);
+  PROF_START(Cache_ifManager);
   if (manager) {
     manager->AddFuncGraph(graph);
     graph->set_manager(manager);
   }
+  PROF_END(Cache_ifManager);
   PROF_START(Cache_manager_SetInputNodes);
   graph->SetInputNodes();
   PROF_END(Cache_manager_SetInputNodes);
@@ -2870,6 +2887,8 @@ std::vector<KernelGraphPtr> KernelGraphMgr::ConstructMultiKernelGraphByCache(
   std::vector<KernelGraphPtr> all_out_graph;
   auto cache_path = context.GetBackendGraphCachePath(func_graph);
   PROF_START(Cache_ConstructMultiKernel_for);
+  MindIRLoader mindir_loader;
+  mindspore::HashMap<std::string, AnfNodePtr> name_to_node;
   for (const auto &pair : model_json.items()) {
     const auto &graph_name = pair.key();
     const auto &graph_json = pair.value();
@@ -2880,22 +2899,45 @@ std::vector<KernelGraphPtr> KernelGraphMgr::ConstructMultiKernelGraphByCache(
     if (!graph_json.contains(kGraphId)) {
       MS_LOG(EXCEPTION) << "Failed to get graph id for graph:" << graph_name << " from json.";
     }
-    auto kernel_graph_iter = kernel_graphids_for_mindir.find(graph_json[kGraphId]);
-    if (kernel_graph_iter == kernel_graphids_for_mindir.end()) {
-      MS_LOG(EXCEPTION) << "Failed find kernel graph:" << kernel_graph_iter->second->ToString()
-                        << " for graph id:" << graph_json[kGraphId];
+    auto kernel_graph = std::make_shared<KernelGraph>();
+    if (common::GetEnv("THREAD_MINDIR_JSON") == "True") {
+      auto kernel_graph_iter = kernel_graphids_for_mindir.find(graph_json[kGraphId]);
+      if (kernel_graph_iter == kernel_graphids_for_mindir.end()) {
+        MS_LOG(EXCEPTION) << "Failed find kernel graph:" << kernel_graph_iter->second->ToString()
+                          << " for graph id:" << graph_json[kGraphId];
+      }
+      kernel_graph = kernel_graph_iter->second;
+      MS_EXCEPTION_IF_NULL(kernel_graph);
+    } else {
+      kernel_graph->set_graph_id(graph_json[kGraphId]);
+      kernel_graph->set_is_from_cache(true);
     }
-    auto kernel_graph = kernel_graph_iter->second;
-    MS_EXCEPTION_IF_NULL(kernel_graph);
     ++graph_sum_;
     graphs_[graph_json[kGraphId]] = kernel_graph;
     all_out_graph.push_back(kernel_graph);
-    auto name_to_node_iter = graph_ids_node_name.find(graph_json[kGraphId]);
-    if (name_to_node_iter == graph_ids_node_name.end()) {
-      MS_LOG(EXCEPTION) << "Failed find name_to_node for kernel graph:" << kernel_graph->ToString()
-                        << " for graph id:" << graph_json[kGraphId];
+    mindspore::HashMap<std::string, AnfNodePtr> name_to_node;
+    if (common::GetEnv("THREAD_MINDIR_JSON") == "True") {
+      auto name_to_node_iter = graph_ids_node_name.find(graph_json[kGraphId]);
+      if (name_to_node_iter == graph_ids_node_name.end()) {
+        MS_LOG(EXCEPTION) << "Failed find name_to_node for kernel graph:" << kernel_graph->ToString()
+                          << " for graph id:" << graph_json[kGraphId];
+      }
+      name_to_node = name_to_node_iter->second;
+    } else {
+      std::string mindir_path = GetKernelGraphMindIRPath(kernel_graph, cache_path);
+      auto real_path = Common::CreatePrefixPath(mindir_path, true);
+      if (!CheckPath(real_path)) {
+        MS_LOG(EXCEPTION) << "Invalid mindir path:" << mindir_path;
+      }
+      MS_LOG(INFO) << "Start load mindir for graph:" << kernel_graph->ToString();
+      PROF_START(CacheMulti_LoadMindIR);
+      if (!mindir_loader.LoadMindIR(real_path.value(), {kernel_graph}, &name_to_node)) {
+        MS_LOG(EXCEPTION) << "Load mindir from: " << real_path.value() << " for graaph:" << kernel_graph->ToString()
+                          << " failed.";
+      }
+      PROF_END(CacheMulti_LoadMindIR);
+      MS_LOG(INFO) << "End load mindir for graph:" << kernel_graph->ToString();
     }
-    auto &name_to_node = name_to_node_iter->second;
     PROF_START(CacheMulti_SetBackNameToBackNode);
     context.SetBackNameToBackNode(name_to_node);
     PROF_END(CacheMulti_SetBackNameToBackNode);
@@ -2962,9 +3004,16 @@ std::vector<KernelGraphPtr> KernelGraphMgr::ConstructSingleKernelGraphByCache(
   std::map<GraphId, mindspore::HashMap<std::string, AnfNodePtr>> graph_ids_node_name) {
   // construct kernel graph and its params that exist correspond frontend param
   auto &context = CompileCacheContext::GetInstance();
+  auto frontend_graph = context.FrontGraph();
+  if (!frontend_graph) {
+    MS_LOG(EXCEPTION) << "The frontend graph is null";
+  }
+  auto cache_path = context.GetBackendGraphCachePath(frontend_graph);
   mindspore::HashMap<std::string, AnfNodePtr> name_to_node;
-  for (const auto &map_iter : graph_ids_node_name) {
-    name_to_node.insert(map_iter.second.begin(), map_iter.second.end());
+  if (common::GetEnv("THREAD_MINDIR_JSON") == "True") {
+    for (const auto &map_iter : graph_ids_node_name) {
+      name_to_node.insert(map_iter.second.begin(), map_iter.second.end());
+    }
   }
   (void)std::for_each(name_to_params_.begin(), name_to_params_.end(), [&name_to_node](const auto &ele) {
     if (!ele.second.expired()) {
@@ -2977,13 +3026,18 @@ std::vector<KernelGraphPtr> KernelGraphMgr::ConstructSingleKernelGraphByCache(
     if (!IsValidGraphKey(iter.key())) {
       continue;
     }
-    auto kernel_graph_iter = kernel_graphids_for_mindir.find(iter.value()[kGraphId]);
-    if (kernel_graph_iter == kernel_graphids_for_mindir.end()) {
-      MS_LOG(EXCEPTION) << "Failed find kernel graph:" << kernel_graph_iter->second->ToString()
-                        << " for graph id:" << iter.value()[kGraphId];
+    auto kernel_graph = NewKernelGraph();
+    if (common::GetEnv("THREAD_MINDIR_JSON") == "True") {
+      auto kernel_graph_iter = kernel_graphids_for_mindir.find(iter.value()[kGraphId]);
+      if (kernel_graph_iter == kernel_graphids_for_mindir.end()) {
+        MS_LOG(EXCEPTION) << "Failed find kernel graph:" << kernel_graph_iter->second->ToString()
+                          << " for graph id:" << iter.value()[kGraphId];
+      }
+      kernel_graph = kernel_graph_iter->second;
+      MS_EXCEPTION_IF_NULL(kernel_graph);
+    } else {
+      kernel_graph->set_is_from_cache(true);
     }
-    auto kernel_graph = kernel_graph_iter->second;
-    MS_EXCEPTION_IF_NULL(kernel_graph);
     all_out_graph->push_back(kernel_graph);
     const auto &graph_name = kernel_graph->ToString();
     if (!model_json.contains(graph_name)) {
@@ -3016,10 +3070,22 @@ std::vector<KernelGraphPtr> KernelGraphMgr::ConstructSingleKernelGraphByCache(
     }
   }
   PROF_END(Cache_single_for);
-  std::vector<FuncGraphPtr> graphs_for_load;
-  (void)(std::transform(all_out_graph->begin(), all_out_graph->end(), std::back_inserter(graphs_for_load),
-                        [](const KernelGraphPtr &g) { return g; }));
-
+  if (common::GetEnv("THREAD_MINDIR_JSON") != "True") {
+    std::vector<FuncGraphPtr> graphs_for_load;
+    (void)(std::transform(all_out_graph->begin(), all_out_graph->end(), std::back_inserter(graphs_for_load),
+                          [](const KernelGraphPtr &g) { return g; }));
+    MindIRLoader mindir_loader;
+    std::string mindir_path = cache_path + kMindIrSuffix;
+    auto real_path = Common::CreatePrefixPath(mindir_path, true);
+    if (!CheckPath(real_path)) {
+      MS_LOG(EXCEPTION) << "Invalid mindir path:" << mindir_path;
+    }
+    PROF_START(CacheSingle_LoadMindIR);
+    if (!mindir_loader.LoadMindIR(real_path.value(), graphs_for_load, &name_to_node)) {
+      MS_LOG(EXCEPTION) << "Load mindir from: " << real_path.value() << " failed.";
+    }
+    PROF_END(CacheSingle_LoadMindIR);
+  }
   (void)std::for_each(name_to_node.begin(), name_to_node.end(), [](const auto &ele) {
     auto node = ele.second;
     MS_EXCEPTION_IF_NULL(node);
@@ -3054,33 +3120,34 @@ std::vector<KernelGraphPtr> KernelGraphMgr::ConstructSingleKernelGraphByCache(
     }
   }
 #endif
-  MS_LOG(WARNING)
-    << "Use the compile cache to construct kernel graph success, and will execute the preprocess before run directly.";
+  MS_LOG(WARNING) << "Use the compile cache to construct kernel graph success, and will execute the preprocess "
+                     "before run directly.";
   return {all_out_graph->front()};
 }
 
-std::map<GraphId, KernelGraphPtr> LoadBackInfoForGraphIds() {
+std::tuple<std::map<GraphId, KernelGraphPtr>, vector<KernelGraphPtr>> LoadBackInfoForGraphIds() {
   MS_LOG(INFO) << "Use compile cache to load kernel graph ids from backInfo json.";
   auto &context = CompileCacheContext::GetInstance();
   auto func_graph = context.FrontGraph();
   MS_EXCEPTION_IF_NULL(func_graph);
   auto cache_path = context.GetBackendGraphCachePath(func_graph);
-  auto json_path = cache_path + "_backinfo.json";
-  MS_LOG(DEBUG) << "Backinfo Json path: " << json_path;
+  // const std::string &backinfo_json_path = cache_path + "_backinfo.json";
+  const std::string &backinfo_json_path = cache_path + kControlNodeJsonSuffix;
+  MS_LOG(DEBUG) << "Backinfo Json path: " << backinfo_json_path;
 
   nlohmann::json data_json;
-  std::ifstream json_stream(json_path);
+  std::ifstream json_stream(backinfo_json_path);
   if (!json_stream.is_open()) {
-    MS_LOG(ERROR) << "Load Backinfo json file: " << json_path << " error, backinfo json cache missed.";
+    MS_LOG(ERROR) << "Load Backinfo json file: " << backinfo_json_path << " error, backinfo json cache missed.";
   }
   json_stream >> data_json;
-  if (!data_json.contains(kControlNodeCache)) {
+  if (!data_json.contains(kControlNodeCache) or !data_json.contains(kRootToSubGraphs)) {
     MS_LOG(WARNING) << "No control node info in control cache json file.";
   }
 
   auto control_node_json = data_json[kControlNodeCache];
   // Load kernel graph ids for mindir.
-  std::map<GraphId, KernelGraphPtr> kernel_graph_ids_for_mindir;
+  std::map<GraphId, KernelGraphPtr> kernel_graph_ids_for_multi_cache;
   if (control_node_json.contains(kKernelGraphToDeviceContext)) {
     const auto &kernel_graph_json = control_node_json[kKernelGraphToDeviceContext];
     for (const auto &kernelgraph : kernel_graph_json) {
@@ -3088,11 +3155,27 @@ std::map<GraphId, KernelGraphPtr> LoadBackInfoForGraphIds() {
       auto temp_kernel_graph = std::make_shared<KernelGraph>();
       temp_kernel_graph->set_graph_id(graph_id);
       temp_kernel_graph->set_is_from_cache(true);
-      kernel_graph_ids_for_mindir[graph_id] = temp_kernel_graph;
+      kernel_graph_ids_for_multi_cache[graph_id] = temp_kernel_graph;
     }
   }
+  MS_LOG(ERROR) << "Load backinfo for kernel_graph_ids_for_multi_cache success.";
+  // Load root kernel and its subkernel graph ids for mindir
+  const auto &graph_ids_json = data_json[kRootToSubGraphs];
+  vector<KernelGraphPtr> kernel_graphs_for_single;
+  if (graph_ids_json.contains(kRootGraphForSingleCache)) {
+    const auto &ids_json = graph_ids_json[kRootGraphForSingleCache];
+    for (const auto &graph_id : ids_json) {
+      auto temp_kernel_graph = std::make_shared<KernelGraph>();
+      temp_kernel_graph->set_graph_id(graph_id.get<GraphId>());
+      temp_kernel_graph->set_is_from_cache(true);
+      kernel_graphs_for_single.push_back(temp_kernel_graph);
+      MS_LOG(ERROR) << "Load backinfo for kernel graph type:" << temp_kernel_graph->graph_id()
+                    << temp_kernel_graph->type_name();
+    }
+  }
+  MS_LOG(ERROR) << "Load backinfo for kernel_graphs_for_single success.";
   MS_LOG(INFO) << "Load kernel graph ids from backInfo json success.";
-  return kernel_graph_ids_for_mindir;
+  return std::make_tuple(kernel_graph_ids_for_multi_cache, kernel_graphs_for_single);
 }
 
 std::vector<KernelGraphPtr> KernelGraphMgr::ConstructKernelGraph(std::vector<KernelGraphPtr> *all_out_graph) {
@@ -3103,41 +3186,76 @@ std::vector<KernelGraphPtr> KernelGraphMgr::ConstructKernelGraph(std::vector<Ker
     MS_LOG(EXCEPTION) << "The frontend graph is null";
   }
   auto cache_path = context.GetBackendGraphCachePath(frontend_graph);
-  // Load Mindir by thread.
-  PROF_START(LoadBackInfoForGraphIds);
-  auto kernel_graphids_for_mindir = LoadBackInfoForGraphIds();
-  PROF_END(LoadBackInfoForGraphIds);
-  std::map<GraphId, mindspore::HashMap<std::string, AnfNodePtr>> graph_ids_node_name;
-  PROF_START(Cache_thread_load_mindir);
-  std::thread loadmindir([&cache_path, &kernel_graphids_for_mindir, &graph_ids_node_name]() {
-    KernelGraphPtr kernel_graph = nullptr;
-    for (auto kernel_iter : kernel_graphids_for_mindir) {
-      kernel_graph = kernel_iter.second;
-      MS_EXCEPTION_IF_NULL(kernel_graph);
-      std::string mindir_path = GetKernelGraphMindIRPath(kernel_graph, cache_path);
-      auto real_path = Common::CreatePrefixPath(mindir_path, true);
-      if (!CheckPath(real_path)) {
-        MS_LOG(EXCEPTION) << "Invalid mindir path:" << mindir_path;
-      }
-      MS_LOG(INFO) << "Start load mindir for graph:" << kernel_graph->ToString();
-      MindIRLoader mindir_loader;
-      mindspore::HashMap<std::string, AnfNodePtr> name_to_node;
-      PROF_START(Cache_LoadMindIR);
-      mindir_loader.LoadMindIR(real_path.value(), {kernel_graph}, &name_to_node);
-      PROF_END(Cache_LoadMindIR);
-      graph_ids_node_name[kernel_graph->graph_id()] = name_to_node;
-    };
-  });
   std::string json_path = cache_path + kJsonSuffix;
+  std::map<GraphId, mindspore::HashMap<std::string, AnfNodePtr>> graph_ids_node_name;
+  std::map<GraphId, KernelGraphPtr> kernel_graphids_for_mindir;
+  vector<KernelGraphPtr> kernel_graphs_for_single;
   nlohmann::json model_json;
-  PROF_START(Cache_LoadJson);
-  auto load_json_success = LoadJson(json_path, &model_json);
-  PROF_END(Cache_LoadJson);
-  if (!load_json_success) {
-    MS_LOG(EXCEPTION) << "Load json file " << json_path << " failed.";
+  if (common::GetEnv("THREAD_MINDIR_JSON") == "True") {
+    MS_LOG(ERROR) << "******************* thread";
+    // Load Mindir by thread.
+    PROF_START(LoadBackInfoForGraphIds);
+    kernel_graphids_for_mindir = std::get<0>(LoadBackInfoForGraphIds());
+    kernel_graphs_for_single = std::get<1>(LoadBackInfoForGraphIds());
+    PROF_END(LoadBackInfoForGraphIds);
+    std::vector<FuncGraphPtr> graphs_for_load;
+    (void)(std::transform(kernel_graphs_for_single.begin(), kernel_graphs_for_single.end(),
+                          std::back_inserter(graphs_for_load), [](const KernelGraphPtr &g) { return g; }));
+    PROF_START(Cache_thread_load_mindir);
+    std::thread loadmindir([cache_path, &kernel_graphids_for_mindir, &graph_ids_node_name, &graphs_for_load]() {
+      KernelGraphPtr kernel_graph = nullptr;
+      std::string mindir_path;
+      for (auto kernel_iter : kernel_graphids_for_mindir) {
+        kernel_graph = kernel_iter.second;
+        MS_EXCEPTION_IF_NULL(kernel_graph);
+        if (kernel_graphids_for_mindir.size() <= 1) {
+          mindir_path = cache_path + kMindIrSuffix;
+          MS_LOG(DEBUG) << "Load mindir for single graph cache from mindir_path " << mindir_path;
+        } else {
+          mindir_path = GetKernelGraphMindIRPath(kernel_graph, cache_path);
+          MS_LOG(DEBUG) << "Load mindir for multi graph cache from mindir_path " << mindir_path;
+        }
+        auto real_path = Common::CreatePrefixPath(mindir_path, true);
+        if (!CheckPath(real_path)) {
+          MS_LOG(EXCEPTION) << "Invalid mindir path:" << mindir_path;
+        }
+        MindIRLoader mindir_loader;
+        mindspore::HashMap<std::string, AnfNodePtr> name_to_node;
+        PROF_START(Cache_LoadMindIR);
+        if (kernel_graphids_for_mindir.size() <= 1) {
+          MS_LOG(INFO) << "Start load mindir for single graph cache.";
+          if (!mindir_loader.LoadMindIR(real_path.value(), graphs_for_load, &name_to_node)) {
+            MS_LOG(EXCEPTION) << "Load mindir for single graph cache from: " << real_path.value()
+                              << " for graph:" << kernel_graph->ToString() << " failed.";
+          }
+        } else {
+          MS_LOG(INFO) << "Start load mindir for multi graph cache, graph:" << kernel_graph->ToString();
+          if (!mindir_loader.LoadMindIR(real_path.value(), {kernel_graph}, &name_to_node)) {
+            MS_LOG(EXCEPTION) << "Load mindir for multi graph cache from: " << real_path.value()
+                              << " for graph:" << kernel_graph->ToString() << " failed.";
+          }
+        }
+        PROF_END(Cache_LoadMindIR);
+        graph_ids_node_name[kernel_graph->graph_id()] = name_to_node;
+      }
+    });
+    PROF_START(Cache_LoadJson);
+    auto load_json_success = LoadJson(json_path, &model_json);
+    PROF_END(Cache_LoadJson);
+    if (!load_json_success) {
+      MS_LOG(EXCEPTION) << "Load json file " << json_path << " failed.";
+    }
+    loadmindir.join();
+    PROF_END(Cache_thread_load_mindir);
+  } else {
+    MS_LOG(ERROR) << "******************* origin";
+    PROF_START(Cache_LoadJson);
+    auto load_json_success = LoadJson(json_path, &model_json);
+    PROF_END(Cache_LoadJson);
+    if (!load_json_success) {
+      MS_LOG(EXCEPTION) << "Load json file " << json_path << " failed.";
+    }
   }
-  loadmindir.join();
-  PROF_END(Cache_thread_load_mindir);
   if (!frontend_graph->func_graphs_used_total().empty() && model_json.contains(kKernelGraphNum) &&
       model_json[kKernelGraphNum] > 1) {
     MS_LOG(INFO) << "Construct kernel graph by cache for multi graphs.";
@@ -3282,7 +3400,8 @@ std::string KernelGraphMgr::AddPartialParametersMap(const AnfNodePtr &partial_no
   auto partial_cnode = partial_node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(partial_cnode);
   auto partial_graph = GetValueNode<FuncGraphPtr>(partial_cnode->input(kFirstDataInputIndex));
-  // If graph is nullptr, it means that the funcgraph in the partial node is a deadnode, and the processing is skipped.
+  // If graph is nullptr, it means that the funcgraph in the partial node is a deadnode, and the processing is
+  // skipped.
   if (partial_graph == nullptr) {
     return kNoTarget;
   }
