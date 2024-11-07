@@ -33,7 +33,7 @@ from mindspore.ops.operations._sequence_ops import TupleToTensor
 from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
 from mindspore.ops.operations._sequence_ops import TensorToList
 from mindspore.ops.auto_generate import OnesLikeExt, ZerosLikeExt, FillScalar, FillTensor, Arange, Chunk, UniqueDim, \
-    Unique2, SortExt, NonZero, NonZeroExt, Scatter, ScatterValue
+    Unique2, SortExt, NonZero, NonZeroExt, Scatter, ScatterValue, FullLike
 from mindspore.ops.auto_generate.gen_ops_prim import SplitTensor
 from mindspore.ops.auto_generate.gen_ops_prim import SplitWithSize, RepeatInterleaveInt, RepeatInterleaveTensor
 from mindspore.ops.auto_generate.pyboost_inner_prim import _PyboostSearchSortedPrim
@@ -144,6 +144,7 @@ unique_dim_ = UniqueDim()
 unique2_ = Unique2()
 non_zero_ = NonZero()
 non_zero_ext_ = NonZeroExt()
+full_like_ext_ = FullLike()
 
 
 @_primexpr
@@ -844,6 +845,50 @@ def full_ext(size, fill_value, *, dtype=None):  # pylint: disable=redefined-oute
          [0. 0. 0.]]
     """
     return fill_scalar_(size, fill_value, dtype)
+
+
+def full_like_ext(input, fill_value, *, dtype=None):
+    """
+    Return a Tensor of the same shape as `input` and filled with `fill_value`.
+
+    Args:
+        input (Tensor): input Tensor and the output Tensor have the same shape as `input`.
+        fill_value (Number): Value to fill the returned Tensor. Complex numbers are not supported for now.
+
+    Keyword Args:
+        dtype (mindspore.dtype, optional): The specified type of output tensor. `bool_` and `number` are supported,
+            for details, please refer to :class:`mindspore.dtype` . Default: ``None`` .
+
+    Returns:
+        Tensor.
+
+    Raises:
+        TypeError: If `input` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor, ops
+        >>> input = Tensor([[0, 1], [2, 1]], dtype=mindspore.int32)
+        >>> output = ops.full_like_ext(input, 1)
+        >>> print(output)
+        [[1. 1.]
+         [1. 1.]]
+        >>> input = Tensor([[0, 1, 1], [2, 1, 2], [1, 3, 4]], dtype=mindspore.int32)
+        >>> output = ops.full_like_ext(input, 0)
+        >>> print(output)
+        [[0. 0. 0.]
+         [0. 0. 0.]
+         [0. 0. 0.]]
+    """
+    if not isinstance(input, Tensor):
+        raise TypeError(
+            f"For ops.full_like_ext, the argument 'x' must be tensor, but got {type(input)}")
+    if dtype is None:
+        dtype = input.dtype
+    return full_like_ext_(input, fill_value, dtype)
 
 
 def full_like(input, fill_value, *, dtype=None):
