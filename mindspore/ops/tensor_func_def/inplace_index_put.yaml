@@ -1,0 +1,6 @@
+inplace_index_put:
+  op_yaml: inplace_index_put_op.yaml
+  py_method: tensor_inplace_index_put
+  Ascend: pyboost
+  CPU: py_method
+  GPU: py_method

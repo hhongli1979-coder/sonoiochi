@@ -1,0 +1,6 @@
+copy_ext:
+  op_yaml: copy_ext_op.yaml
+  py_method: tensor_copy_ext
+  Ascend: pyboost
+  CPU: py_method
+  GPU: py_method

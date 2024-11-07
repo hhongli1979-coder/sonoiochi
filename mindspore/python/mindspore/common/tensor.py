@@ -17,7 +17,6 @@
 __all__ = ['Tensor']
 
 import abc
-import os
 import math
 import numbers
 import numpy as np
@@ -481,29 +480,35 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         out = tensor_operator_registry.get('__le__')(self, other)
         return out
 
-    def __getitem__(self, index):
-        if os.environ.get("TENSOR_INDEX_REFACTOR") == '1':
-            out = tensor_operator_registry.get('__getitem_refactor__')(self, index)
-        else:
-            out = tensor_operator_registry.get('__getitem__')(self, index)
-            if out is not self:
-                out.parent_tensor_ = self
-                out.index_of_parent_ = index
+    def _getitem_refactor(self, index):
+        """Handle tensor getitem refactor"""
+        out = tensor_operator_registry.get('__getitem_refactor__')(self, index)
         return out
 
-    def __setitem__(self, index, value):
-        if os.environ.get("TENSOR_INDEX_REFACTOR") == '1':
-            _ = tensor_operator_registry.get('__setitem_refactor__')(self, index, value)
-        else:
-            out = tensor_operator_registry.get('__setitem__')(self, index, value)
-            if isinstance(out, tuple):
-                if self.parent_tensor_ is not None and self.index_of_parent_ is not None:
-                    self.parent_tensor_.__setitem__(self.index_of_parent_, out[0])
-                    return self
-                return self
-            self.assign_value(out)
+    def _setitem_refactor(self, index, value):
+        """Handle tensor getitem refactor"""
+        out = tensor_operator_registry.get('__setitem_refactor__')(self, index, value)
+        return out
+
+    def _getitem_origin(self, index):
+        """Handle tensor getitem origin"""
+        out = tensor_operator_registry.get('__getitem__')(self, index)
+        if out is not self:
+            out.parent_tensor_ = self
+            out.index_of_parent_ = index
+        return out
+
+    def _setitem_origin(self, index, value):
+        """Handle tensor getitem origin"""
+        out = tensor_operator_registry.get('__setitem__')(self, index, value)
+        if isinstance(out, tuple):
             if self.parent_tensor_ is not None and self.index_of_parent_ is not None:
-                self.parent_tensor_.__setitem__(self.index_of_parent_, self)
+                self.parent_tensor_.__setitem__(self.index_of_parent_, out[0])
+                return self
+            return self
+        self.assign_value(out)
+        if self.parent_tensor_ is not None and self.index_of_parent_ is not None:
+            self.parent_tensor_.__setitem__(self.index_of_parent_, self)
         return self
 
     def __gt__(self, other):
