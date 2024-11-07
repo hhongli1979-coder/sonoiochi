@@ -1,11 +1,13 @@
-.. py:property:: concentration
+.. py:method:: concentration
+    :property:
 
     Return the concentration, aka the alpha parameter, of the distribution.
 
     Returns
         Tensor, concentration.
 
-.. py:property:: rate
+.. py:method:: rate
+    :property:
 
     Return the rate, aka the beta parameter, of the distribution.
 

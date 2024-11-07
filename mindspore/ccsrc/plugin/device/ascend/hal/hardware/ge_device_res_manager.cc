@@ -24,9 +24,6 @@
 #include "plugin/device/ascend/hal/hardware/ge_utils.h"
 #include <utility>
 #include <unordered_set>
-#include <vector>
-#include <algorithm>
-#include <numeric>
 
 #include "plugin/device/cpu/hal/device/cpu_memory_manager.h"
 #include "plugin/device/ascend/hal/device/ascend_memory_manager.h"
@@ -83,8 +80,6 @@ void GeDeviceResManager::Initialize() {
   }
   mem_manager_ = runtime_instance_->GetMemoryManager();
   MS_EXCEPTION_IF_NULL(mem_manager_);
-  mem_pool_ = mem_manager_->GetMemoryPool();
-  MS_EXCEPTION_IF_NULL(mem_pool_);
   if (ms_context->get_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD)) {
     swap_manager_ = std::make_shared<SwapManager>(kDefaultStreamIndex, &AscendMemoryPool::GetInstance(),
                                                   &AscendPinMemPool::GetInstance());
@@ -101,10 +96,7 @@ void GeDeviceResManager::SetCPUMemManager() {
   }
   runtime_instance_ = nullptr;
   mem_manager_ = std::make_shared<cpu::CPUMemoryManager>();
-  mem_manager_->Initialize();
   MS_EXCEPTION_IF_NULL(mem_manager_);
-  mem_pool_ = mem_manager_->GetMemoryPool();
-  MS_EXCEPTION_IF_NULL(mem_pool_);
   is_use_cpu_memory_ = true;
 }
 
@@ -121,7 +113,7 @@ bool GeDeviceResManager::IsEnableVmm() const { return AscendVmmAdapter::GetInsta
 
 bool GeDeviceResManager::AllocateMemory(DeviceAddress *const &address, uint32_t stream_id) const {
   MS_EXCEPTION_IF_NULL(address);
-  MS_EXCEPTION_IF_NULL(mem_pool_);
+  MS_EXCEPTION_IF_NULL(mem_manager_);
 
   if (IsEnableRefMode() && (address->GetDeviceType() != device_context_->GetDeviceType())) {
     MS_LOG(EXCEPTION) << "The device address type is wrong: type name in address:"
@@ -171,12 +163,8 @@ bool GeDeviceResManager::AllocateMemory(DeviceAddress *const &address, uint32_t 
 
     device_ptr = swap_manager_->AllocDeviceMemory(address->GetSize(), stream_id);
   } else {
-    size_t align_size = address->GetSize();
-    if (!is_use_cpu_memory_) {
-      align_size = device::MemoryManager::GetCommonAlignSize(address->GetSize());
-    }
-    device_ptr =
-      mem_pool_->AllocTensorMem(align_size, address->from_persistent_mem(), address->need_recycle(), stream_id);
+    device_ptr = mem_manager_->MallocMemFromMemPool(address->GetSize(), address->from_persistent_mem(),
+                                                    address->need_recycle(), stream_id);
   }
 
   if (!device_ptr) {
@@ -194,15 +182,11 @@ bool GeDeviceResManager::AllocateMemory(DeviceAddress *const &address, uint32_t 
 void *GeDeviceResManager::AllocateMemory(size_t size, uint32_t stream_id) const {
   MS_EXCEPTION_IF_NULL(runtime_instance_);
   runtime_instance_->SetContext();
-  MS_EXCEPTION_IF_NULL(mem_pool_);
+  MS_EXCEPTION_IF_NULL(mem_manager_);
   if (swap_manager_ != nullptr) {
     return swap_manager_->AllocDeviceMemory(size, stream_id);
   }
-  size_t align_size = size;
-  if (!is_use_cpu_memory_) {
-    align_size = device::MemoryManager::GetCommonAlignSize(size);
-  }
-  return mem_pool_->AllocTensorMem(align_size, false, false, stream_id);
+  return mem_manager_->MallocMemFromMemPool(size, false, false, stream_id);
 }
 
 void *GeDeviceResManager::AllocateStaticMemory(size_t size, uint32_t stream_id) const {
@@ -215,112 +199,105 @@ void *GeDeviceResManager::AllocateStaticMemory(size_t size, uint32_t stream_id) 
 }
 
 size_t GeDeviceResManager::GetMaxUsedMemorySize() const {
-  MS_EXCEPTION_IF_NULL(mem_pool_);
-  return mem_pool_->GetMaxUsedMemSize();
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  return mem_manager_->GetMaxUsedMemorySize();
 }
 
 void GeDeviceResManager::FreeMemory(DeviceAddress *const &address) const {
   MS_EXCEPTION_IF_NULL(address);
-  if (swap_manager_ != nullptr) {
-    const auto &hete_info =
-      address->kernel_tensor() == nullptr ? nullptr : address->kernel_tensor()->heterogeneous_info();
-    if (hete_info != nullptr) {
-      if (hete_info->host_ptr_ != nullptr) {
-        swap_manager_->FreeHostMemory(hete_info->host_ptr_);
-        hete_info->host_ptr_ = nullptr;
-      }
-      if (!hete_info->file_name_.empty()) {
-        swap_manager_->DeleteFile(hete_info->file_name_);
-        hete_info->file_name_ = "";
-      }
+  const auto &hete_info =
+    address->kernel_tensor() == nullptr ? nullptr : address->kernel_tensor()->heterogeneous_info();
+  if (hete_info != nullptr && swap_manager_ != nullptr) {
+    if (hete_info->host_ptr_ != nullptr) {
+      swap_manager_->FreeHostMemory(hete_info->host_ptr_);
+      hete_info->host_ptr_ = nullptr;
+    }
+    if (!hete_info->file_name_.empty()) {
+      swap_manager_->DeleteFile(hete_info->file_name_);
+      hete_info->file_name_ = "";
     }
   }
-
-  void *device_ptr = address->GetMutablePtr();
-  if (device_ptr != nullptr) {
-    if (!address->from_mem_pool()) {
-      MS_LOG(DEBUG) << "device address:" << address << " ptr:" << device_ptr << " not from pool";
-      return;
-    }
-
-    MS_LOG(DEBUG) << "Free memory from device address:" << address << " ptr:" << device_ptr;
-    FreeMemory(device_ptr);
-    address->set_ptr(nullptr);
+  if (address->GetPtr() != nullptr) {
+    DeviceResManager::FreeMemory(address);
   }
 }
 
 void GeDeviceResManager::FreeMemory(void *ptr) const {
   MS_EXCEPTION_IF_NULL(ptr);
-  MS_EXCEPTION_IF_NULL(mem_pool_);
-  mem_pool_->FreeTensorMem(ptr);
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  mem_manager_->FreeMemFromMemPool(ptr);
 }
 
 void GeDeviceResManager::FreePartMemorys(const std::vector<void *> &free_addrs, const std::vector<void *> &keep_addrs,
                                          const std::vector<size_t> &keep_addr_sizes) const {
-  mem_pool_->FreePartTensorMems(free_addrs, keep_addrs, keep_addr_sizes);
+  AscendMemoryPool::GetInstance().FreePartTensorMems(free_addrs, keep_addrs, keep_addr_sizes);
 }
 
 void GeDeviceResManager::DefragMemory() { AscendMemoryPool::GetInstance().DefragMemory(); }
 
 // Relevant function to manage memory statistics
 size_t GeDeviceResManager::GetTotalMemStatistics() const {
-  MS_EXCEPTION_IF_NULL(mem_pool_);
-  return mem_pool_->TotalMemStatistics();
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  return mem_manager_->GetTotalMemStatistics();
 }
 
 size_t GeDeviceResManager::GetTotalUsedMemStatistics() const {
-  MS_EXCEPTION_IF_NULL(mem_pool_);
-  return mem_pool_->TotalUsedMemStatistics();
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  return mem_manager_->GetTotalUsedMemStatistics();
 }
 
 size_t GeDeviceResManager::GetTotalIdleMemStatistics() const {
-  MS_EXCEPTION_IF_NULL(mem_pool_);
-  return mem_pool_->TotalIdleMemStatistics();
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  return mem_manager_->GetTotalIdleMemStatistics();
 }
 
 size_t GeDeviceResManager::GetTotalEagerFreeMemStatistics() const {
-  MS_EXCEPTION_IF_NULL(mem_pool_);
-  return mem_pool_->TotalEagerFreeMemStatistics();
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  return mem_manager_->GetTotalEagerFreeMemStatistics();
 }
 
 size_t GeDeviceResManager::GetUsedMemPeakStatistics() const {
-  MS_EXCEPTION_IF_NULL(mem_pool_);
-  return mem_pool_->MaxMemAllocatedStatistics();
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  return mem_manager_->GetUsedMemPeakStatistics();
 }
 
 size_t GeDeviceResManager::GetReservedMemPeakStatistics() const {
-  MS_EXCEPTION_IF_NULL(mem_pool_);
-  return mem_pool_->MaxMemReservedStatistics();
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  return mem_manager_->GetReservedMemPeakStatistics();
 }
 
 std::unordered_map<std::string, std::size_t> GeDeviceResManager::GetBlockCountsStatistics() const {
-  MS_EXCEPTION_IF_NULL(mem_pool_);
-  return mem_pool_->BlockCountsStatistics();
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  return mem_manager_->GetBlockCountsStatistics();
 }
 
 std::unordered_map<std::string, std::size_t> GeDeviceResManager::GetBlockUnitSizeStatistics() const {
-  MS_EXCEPTION_IF_NULL(mem_pool_);
-  return mem_pool_->BlockUnitSizeStatistics();
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  return mem_manager_->GetBlockUnitSizeStatistics();
 }
 
 DeviceMemInfo GeDeviceResManager::GetCommonMemBlocksInfoStatistics() const {
-  MS_EXCEPTION_IF_NULL(mem_pool_);
-  return mem_pool_->CommonMemBlocksInfoStatistics();
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  return mem_manager_->GetCommonMemBlocksInfoStatistics();
 }
 
 DeviceMemInfo GeDeviceResManager::GetPersistentMemBlocksInfoStatistics() const {
-  MS_EXCEPTION_IF_NULL(mem_pool_);
-  return mem_pool_->PersistentMemBlocksInfoStatistics();
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  return mem_manager_->GetPersistentMemBlocksInfoStatistics();
 }
 
 void GeDeviceResManager::ResetMaxMemoryReserved() {
-  MS_EXCEPTION_IF_NULL(mem_pool_);
-  mem_pool_->ResetMaxMemReserved();
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  auto memory_pool = mem_manager_->GetMemoryPool();
+  MS_EXCEPTION_IF_NULL(memory_pool);
+  memory_pool->ResetMaxMemReserved();
 }
 
 void GeDeviceResManager::ResetMaxMemoryAllocated() {
-  MS_EXCEPTION_IF_NULL(mem_pool_);
-  mem_pool_->ResetMaxMemAllocated();
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  auto memory_pool = mem_manager_->GetMemoryPool();
+  MS_EXCEPTION_IF_NULL(memory_pool);
+  memory_pool->ResetMaxMemAllocated();
 }
 
 void GeDeviceResManager::SwapIn(const void *host_ptr, void *device_ptr, size_t mem_size, void *stream) {
@@ -335,7 +312,7 @@ std::vector<void *> GeDeviceResManager::AllocateContinuousMemory(const std::vect
                                                                  uint32_t stream_id) const {
   MS_EXCEPTION_IF_NULL(runtime_instance_);
   runtime_instance_->SetContext();
-  MS_EXCEPTION_IF_NULL(mem_pool_);
+  MS_EXCEPTION_IF_NULL(mem_manager_);
   std::vector<size_t> aligned_size_list;
   for (auto size : size_list) {
     auto align_size = device::MemoryManager::GetCommonAlignSize(size);
@@ -344,7 +321,7 @@ std::vector<void *> GeDeviceResManager::AllocateContinuousMemory(const std::vect
   if (swap_manager_ != nullptr) {
     return swap_manager_->AllocDeviceContinuousMem(aligned_size_list, stream_id);
   }
-  return mem_pool_->AllocContinuousTensorMem(aligned_size_list, stream_id);
+  return mem_manager_->MallocContinuousMemFromMemPool(aligned_size_list, stream_id);
 }
 
 DeviceAddressPtr GeDeviceResManager::CreateDeviceAddress(const KernelTensorPtr &kernel_tensor) const {
@@ -519,18 +496,6 @@ size_t GeDeviceResManager::GetCommunicationStreamID() const {
   return runtime_instance_->communication_stream_id();
 }
 
-size_t GeDeviceResManager::GetCommunicationStreamIDByGroup(const std::string &group) const {
-  if (!BindDeviceToCurrentThread(false)) {
-    MS_LOG(ERROR) << "Bind context to current thread failed";
-    return false;
-  }
-  if (runtime_instance_ == nullptr) {
-    MS_LOG(WARNING) << "runtime_instance_ is nullptr, can not to get communication stream by group";
-    return GetCommunicationStreamID();
-  }
-  return runtime_instance_->GetCommunicationStreamIDByGroup(group);
-}
-
 void GeDeviceResManager::SetCurrentStreamId(size_t stream_id) {
   if (!BindDeviceToCurrentThread(false)) {
     MS_LOG(ERROR) << "Bind context to current thread failed";
@@ -591,42 +556,6 @@ std::pair<vector<size_t>, vector<size_t>> GeDeviceResManager::AllocDeviceMemoryF
   const std::vector<tensor::TensorPtr> &tensor_list, bool enable_mem_align) {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   std::vector<size_t> before_padding_sizes = GetUniqueTensorListSize(tensor_list);
-  if (enable_mem_align == false) {
-    size_t total_size = std::accumulate(before_padding_sizes.begin(), before_padding_sizes.end(), 0);
-    auto stream_id = DefaultStream();
-    auto total_align_size = device::MemoryManager::GetCommonAlignSize(total_size);
-    auto device_ptr = mem_manager_->MallocMemFromMemPool(total_align_size, false, false, stream_id);
-    if (!device_ptr) {
-      MS_LOG(EXCEPTION) << "Alloc device memory failed!";
-    }
-    auto ms_context = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(ms_context);
-    auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-    const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-
-    // create device for all tensor in tensor list
-    char *ptr = reinterpret_cast<char *>(device_ptr);
-    for (size_t i = 0; i < tensor_list.size(); ++i) {
-      const auto &tensor = tensor_list[i];
-      auto device_address = CreateDeviceAddress(reinterpret_cast<void *>(ptr), before_padding_sizes[i], tensor->shape(),
-                                                Format::ND, tensor->data_type(), device_name, device_id, stream_id);
-      MS_LOG(DEBUG) << "Create DeviceAddress, ptr:" << ptr << ", size:" << before_padding_sizes[i]
-                    << ", shape:" << tensor->shape() << ", data_type:" << TypeIdToString(tensor->data_type());
-      MS_EXCEPTION_IF_NULL(device_address);
-      if (tensor->device_address() == nullptr) {
-        device_address->SyncHostToDevice(before_padding_sizes[i], tensor->data_c());
-      } else {
-        device_address->SyncDeviceToDevice(tensor->device_address().get());
-      }
-      tensor->set_device_address(device_address);
-      ptr += before_padding_sizes[i];
-    }
-    std::vector<size_t> after_padding_sizes(before_padding_sizes.size());
-    std::copy(before_padding_sizes.begin(), before_padding_sizes.end(), after_padding_sizes.begin());
-    after_padding_sizes.back() = total_align_size - total_size + before_padding_sizes.back();
-    return std::make_pair(before_padding_sizes, after_padding_sizes);
-  }
-
   std::vector<size_t> after_padding_sizes;
   for (auto &size : before_padding_sizes) {
     auto align_size = device::MemoryManager::GetCommonAlignSize(size);

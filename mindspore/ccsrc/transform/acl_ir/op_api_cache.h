@@ -225,25 +225,24 @@ bool HitCacheSingle(const char *aclnn_api, aclOpExecutor **executor, uint64_t *w
 }
 
 // New cache hash.
-BACKEND_EXPORT void GatherHash(mindspore::kernel::KernelTensor *);
-BACKEND_EXPORT void GatherHash(const std::pair<mindspore::kernel::KernelTensor *, bool> &);
-BACKEND_EXPORT void GatherHash(const std::vector<mindspore::kernel::KernelTensor *> &);
-BACKEND_EXPORT void GatherHash(const device::DeviceAddressPtr &);
+void GatherHash(mindspore::kernel::KernelTensor *);
+void GatherHash(const std::pair<mindspore::kernel::KernelTensor *, bool> &);
+void GatherHash(const std::vector<mindspore::kernel::KernelTensor *> &);
+void GatherHash(const device::DeviceAddressPtr &);
 
-BACKEND_EXPORT void GatherHash(const mindspore::tensor::BaseTensorPtr &);
-BACKEND_EXPORT void GatherHash(const std::optional<tensor::BaseTensorPtr> &);
-BACKEND_EXPORT void GatherHash(const std::vector<tensor::BaseTensorPtr> &);
-BACKEND_EXPORT void GatherHash(const mindspore::tensor::TensorPtr &);
-BACKEND_EXPORT void GatherHash(const std::optional<tensor::TensorPtr> &);
-BACKEND_EXPORT void GatherHash(const std::vector<tensor::TensorPtr> &);
-BACKEND_EXPORT void GatherHash(const std::vector<int64_t> &);
+void GatherHash(const mindspore::tensor::BaseTensorPtr &);
+void GatherHash(const std::optional<tensor::BaseTensorPtr> &);
+void GatherHash(const std::vector<tensor::BaseTensorPtr> &);
+void GatherHash(const mindspore::tensor::TensorPtr &);
+void GatherHash(const std::optional<tensor::TensorPtr> &);
+void GatherHash(const std::vector<tensor::TensorPtr> &);
 
 template <typename T>
-BACKEND_EXPORT void GatherHash(const T &value) {
+void GatherHash(const T &value) {
   GatherInfo(value);
 }
 
-BACKEND_EXPORT void GatherHash();
+void GatherHash();
 
 template <typename T, typename... Args>
 void GatherHash(const T &arg, const Args &... args) {

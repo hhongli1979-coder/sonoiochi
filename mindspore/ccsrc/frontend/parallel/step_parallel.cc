@@ -359,7 +359,6 @@ static void InsertRedistribution(const RedistributionOpListPtr &redistribution_o
   MS_EXCEPTION_IF_NULL(func_graph);
   FuncGraphManagerPtr manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
-
   if ((redistribution_oplist_ptr->first).size() != (redistribution_oplist_ptr->second).size()) {
     MS_LOG_WITH_NODE(EXCEPTION, node) << "size of OperatorVector and OutPutInfoVector must be the same!";
   }
@@ -368,10 +367,6 @@ static void InsertRedistribution(const RedistributionOpListPtr &redistribution_o
   if (pos_u >= node->size()) {
     MS_LOG_WITH_NODE(EXCEPTION, node) << "InsertRedistribution:pos can't be larger than node's inputs'size";
   }
-  // Check existence of dump and dumpprev
-  // If found, this pair stores (TensorDump Node, Parent Node of TensorDump<a.k.a node->input(pos_u)>)
-  auto dump_and_dumpprev = FindDumpAndDumpPrev(node, pos_u, manager);
-
   for (size_t index = 0; index < (redistribution_oplist_ptr->first).size(); ++index) {
     // Create new node
     AnfNodePtr target_node = node->input(pos_u);
@@ -402,11 +397,6 @@ static void InsertRedistribution(const RedistributionOpListPtr &redistribution_o
       (void)InsertMakeTuple(target_node, (redistribution_oplist_ptr->second)[index].second, func_graph);
     }
   }
-  AnfNodePtr last_insert_node = node->input(pos_u);
-  MS_EXCEPTION_IF_NULL(last_insert_node);
-  CNodePtr last_insert_op = last_insert_node->cast<CNodePtr>();
-  ProcessParallelTensorDump(dump_and_dumpprev.first, dump_and_dumpprev.second, node, last_insert_op, func_graph,
-                            pre_node->scope());
 }
 
 static void InsertGetTensorSliceOp(const Operator &op, const CNodePtr &node, const FuncGraphPtr &func_graph,
@@ -1339,19 +1329,15 @@ static CNodePtr SkipTrivialNodesMoveUp(CNodePtr node) {
   }
 }
 
-static bool NeedGradient(const ParameterPtr &param_ptr) {
-  if (param_ptr->param_info() && param_ptr->param_info()->requires_grad()) {
-    return true;
-  }
-  return false;
-}
-
 static void DoInsertMirrorOps(const FuncGraphPtr &root, const MirrorOps &mirror_ops, const CNodePtr &node) {
   FuncGraphPtr func_graph = node->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
   FuncGraphManagerPtr manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
-  auto mirror_size = IsPrimitiveCNode(node, prim::kPrimSend) ? 1 : mirror_ops.size();
+  auto mirror_size = mirror_ops.size();
+  if (IsPrimitiveCNode(node, prim::kPrimSend)) {
+    mirror_size = 1;
+  }
 
   for (size_t index = 1; index <= mirror_size; ++index) {
     OperatorVector backward_op = mirror_ops[index - 1];
@@ -1372,7 +1358,7 @@ static void DoInsertMirrorOps(const FuncGraphPtr &root, const MirrorOps &mirror_
     bool is_shared_param = false;
     if (param_ptr) {
       param_name = param_ptr->name();
-      if (!NeedGradient(param_ptr)) {
+      if (!param_ptr->param_info() || !param_ptr->param_info()->requires_grad()) {
         MS_LOG(INFO) << param_name << " do not need gradient. Skip inserting mirror.";
         continue;
       }
@@ -2131,24 +2117,6 @@ static void ExtractStrategyAndInit(const CNodePtr &cnode, const PrimitivePtr &pr
   }
 }
 
-void ClearCnodesForOperator(const std::vector<AnfNodePtr> &all_nodes) {
-  for (auto &node : all_nodes) {
-    auto cnode = node->cast<CNodePtr>();
-    if (!CheckExtractInformation(cnode) || IsPrimitiveCNode(node, prim::kPrimSend)) {
-      continue;
-    }
-
-    auto find_iter = cnode->attrs().find(OP_INFO_CREATED);
-    if (find_iter != cnode->attrs().end()) {
-      auto op = GetDistributeOperator(cnode);
-      if (op != nullptr) {
-        op->clear_cnodes();
-      }
-      continue;
-    }
-  }
-}
-
 void ExtractInformation(const std::vector<AnfNodePtr> &all_nodes) {
   SetStridedSliceSplitStrategy(all_nodes);
   for (auto &node : all_nodes) {
@@ -2162,6 +2130,7 @@ void ExtractInformation(const std::vector<AnfNodePtr> &all_nodes) {
       if (find_iter != cnode->attrs().end()) {
         auto op = GetDistributeOperator(cnode);
         if (op != nullptr) {
+          op->clear_cnodes();
           op->set_cnode(cnode);
         }
         continue;
@@ -2199,7 +2168,6 @@ static std::shared_ptr<TensorLayout> FindNextLayout(const AnfNodePtr &cnode, boo
   auto node_set = NextNodeUsers(cnode);
   for (auto &node_pair : node_set) {
     auto use_apply = node_pair.first->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(use_apply);
     if (visit->find(use_apply) != visit->end()) {
       continue;
     }
@@ -3984,51 +3952,20 @@ static void ParallelPartProcess(const std::vector<AnfNodePtr> &all_nodes, const 
   return;
 }
 
-void SaveStrategyToFile(const std::vector<AnfNodePtr> &all_nodes) {
-  if (!StrategyCheckpoint::GetInstance().SaveAutoOpStrategyOn() || !CheckShardingPropagation()) {
-    return;
-  }
-  StrategyMap stra_map;
-  StrategyMap out_stra_map;
-
-  for (auto &node : all_nodes) {
-    auto cnode = node->cast<CNodePtr>();
-    if (cnode == nullptr) {
-      continue;
-    }
-    std::string strategy_key_name = cnode->fullname_with_scope();
-    OperatorInfoPtr op = cnode->user_data<OperatorInfo>();
-    if (op == nullptr) {
-      continue;
-    }
-    StrategyPtr s_strategy = op->selected_strategy();
-    if (s_strategy != nullptr) {
-      stra_map[strategy_key_name] = s_strategy;
-    }
-    StrategyPtr o_strategy = op->out_strategy();
-    if (o_strategy != nullptr) {
-      out_stra_map[strategy_key_name] = o_strategy;
-    }
-  }
-  if (StrategyCheckpoint::GetInstance().SaveAutoOpStrategy(stra_map, out_stra_map) != SUCCESS) {
-    MS_LOG(EXCEPTION) << "Save strategy checkpoint failed";
-  }
-  MS_LOG(INFO) << "Success save strategies to file.";
-}
-
-void LoadStrategyFromFile(const std::vector<AnfNodePtr> &all_nodes) {
-  if (!StrategyCheckpoint::GetInstance().LoadAutoOpStrategyOn()) {
-    return;
-  }
+Status LoadStrategyFromFile(const std::vector<AnfNodePtr> &all_nodes) {
   StrategyMap stra_map;
   StrategyMap out_stra_map;
   if ((StrategyCheckpoint::GetInstance().LoadAutoOpStrategy(&stra_map, &out_stra_map) != SUCCESS)) {
-    return;
+    return FAILED;
   }
   MS_LOG(INFO) << "Load strategies map from json successfully";
   SetStridedSliceSplitStrategy(all_nodes);
   for (auto &node : all_nodes) {
     auto cnode = node->cast<CNodePtr>();
+    if (cnode == nullptr) {
+      MS_LOG(INFO) << "This node is not a cnode";
+      continue;
+    }
     if (!CheckExtractInformation(cnode) || IsPrimitiveCNode(node, prim::kPrimSend)) {
       continue;
     }
@@ -4037,17 +3974,10 @@ void LoadStrategyFromFile(const std::vector<AnfNodePtr> &all_nodes) {
     OperatorInfoPtr operator_info = CreateOperatorInfo(cnode);
     MS_EXCEPTION_IF_NULL(operator_info);
 
-    ValueNodePtr prim_anf_node = cnode->input(0)->cast<ValueNodePtr>();
-    PrimitivePtr prim = GetValueNode<PrimitivePtr>(prim_anf_node);
-
-    if (prim->name() == RESHAPE) {
-      cnode->set_user_data<OperatorInfo>(operator_info);
-      continue;
-    }
-
     std::string strategy_key_name = cnode->fullname_with_scope();
     if (stra_map.find(strategy_key_name) == stra_map.end()) {
-      MS_LOG_WITH_NODE(EXCEPTION, node) << "Not found strategy for " << strategy_key_name;
+      MS_LOG(INFO) << "Not found strategy for " << strategy_key_name;
+      return FAILED;
     }
     StrategyPtr s_strategy = stra_map[strategy_key_name];
     operator_info->SetSelectedStrategy(s_strategy, 0);
@@ -4061,32 +3991,18 @@ void LoadStrategyFromFile(const std::vector<AnfNodePtr> &all_nodes) {
     if (initRet == SUCCESS) {
       MS_LOG(INFO) << "Init selected strategy succeeded.";
     } else {
-      MS_LOG(EXCEPTION) << "Init selected strategy failed.";
+      MS_LOG(INFO) << "Init selected strategy failed.";
+      return initRet;
     }
     cnode->set_user_data<OperatorInfo>(operator_info);
-    cnode->AddAttr(OP_INFO_CREATED, MakeValue(true));
   }
   MS_LOG(INFO) << "End load strategies from file";
-}
-
-bool ReorderForPipelineSplitAndGradAccu(const FuncGraphPtr &root, const FuncGraphManagerPtr &manager,
-                                        const std::string &parallel_mode) {
-  // control whether use model_parallel mode
-  if (!IsAutoParallelCareGraph(root) || (root->has_flag(SEMI_AUTO_PARALLEL_RUN_ONCE_ONLY)) || HasNestedMetaFg(root)) {
-    if (!root->has_flag(CHECK_SET_STRATEGY_VALID_ONCE_ONLY)) {
-      MS_LOG(INFO) << "Strategies would be ignored in " << parallel_mode
-                   << ", shard() only valid in [semi_]auto_parallel.";
-      root->set_flag(CHECK_SET_STRATEGY_VALID_ONCE_ONLY, true);
-    }
-    auto pipeline_stages = ParallelContext::GetInstance()->pipeline_stage_split_num();
-    ReorderForPipelineSplit(root, manager, pipeline_stages);
-    ReorderForGradAccumulation(root, manager);
-    return true;
-  }
-  return false;
+  return SUCCESS;
 }
 
 bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) {
+  MSLogTime msTime;
+  msTime.Start();
 #if defined(__linux__) && defined(WITH_BACKEND)
   if (ps::PSContext::instance()->is_server() || ps::PSContext::instance()->is_scheduler()) {
     return false;
@@ -4095,7 +4011,7 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
   MS_EXCEPTION_IF_NULL(root);
   MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
   std::string parallel_mode = ParallelContext::GetInstance()->parallel_mode();
-  bool load_strategy_on = StrategyCheckpoint::GetInstance().LoadAutoOpStrategyOn();
+  bool loadOn = StrategyCheckpoint::GetInstance().LoadAutoOpStrategyOn();
   HandleDataParallel();
   FuncGraphManagerPtr manager;
   pipeline::ResourceBasePtr res;
@@ -4114,12 +4030,20 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
   if (IsTraining(manager)) {
     root->set_flag(kTraining, true);
   }
-  if (ReorderForPipelineSplitAndGradAccu(root, manager, parallel_mode)) {
-    return false;
+  // assume no change to graph
+  bool changes = false;
+  // control whether use model_parallel mode
+  if (!IsAutoParallelCareGraph(root) || (root->has_flag(SEMI_AUTO_PARALLEL_RUN_ONCE_ONLY)) || HasNestedMetaFg(root)) {
+    if (!root->has_flag(CHECK_SET_STRATEGY_VALID_ONCE_ONLY)) {
+      MS_LOG(INFO) << "Strategies would be ignored in " << parallel_mode
+                   << ", shard() only valid in [semi_]auto_parallel.";
+      root->set_flag(CHECK_SET_STRATEGY_VALID_ONCE_ONLY, true);
+    }
+    ReorderForPipelineSplit(root, manager, pipeline_stages);
+    ReorderForGradAccumulation(root, manager);
+    return changes;
   }
 
-  MSLogTime msTime;
-  msTime.Start();
   DumpGraph(root, std::string(STEP_PARALLEL_BEGIN));
   RecordFlopsOriginShape(manager);
   AnfNodePtr ret = root->get_return();
@@ -4131,16 +4055,13 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
     all_nodes = TopoSort(ret, SuccDeeperSimple);
   }
   if (pipeline_stages <= 1) {
-    if (parallel_mode != kAutoParallel || load_strategy_on) {
+    if (parallel_mode != kAutoParallel || loadOn) {
       if (ParallelInit() != SUCCESS) {
         MS_LOG_WITH_NODE(EXCEPTION, ret) << "Parallel init failed";
       }
     }
   }
-  // Different pass may have different cnodes handle, need clear the old first and then reset cnodes
-  if (CheckShardingPropagation()) {
-    ClearCnodesForOperator(all_nodes);
-  }
+
   // Insert TupleToTensor for FA if actual_seq_len input is tuple type.
   PreProcessActualSeqLenInputForFlashAttentionScore(root, all_nodes);
 
@@ -4150,7 +4071,7 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
   // tag dynamic shape graph
   TagDynamicShapeFuncGraph(root);
   UpdateMicroBatchInterleavedStatus(all_nodes);
-  if (load_strategy_on || parallel_mode != kAutoParallel) {
+  if (parallel_mode != kAutoParallel) {
     TOTAL_OPS = 0;
     ExceptionIfHasCommunicationOp(all_nodes);
 
@@ -4162,13 +4083,25 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
     }
   }
 
-  LoadStrategyFromFile(all_nodes);
-  if (!load_strategy_on && (parallel_mode != kAutoParallel || CheckShardingPropagation())) {
+  if (loadOn) {
+    TOTAL_OPS = 0;
+    ExceptionIfHasCommunicationOp(all_nodes);
+
+    if (IsInsertVirtualOutput(root)) {
+      InsertVirtualOutput(root, all_nodes);
+      AnfNodePtr ret_after = root->get_return();
+      MS_EXCEPTION_IF_NULL(ret_after);
+      all_nodes = TopoSort(ret_after, SuccDeeperSimple);
+    }
+
+    if (LoadStrategyFromFile(all_nodes) == SUCCESS) {
+      MS_LOG(ERROR) << "Load strategies successfully.";
+    }
+  } else if (parallel_mode != kAutoParallel || CheckShardingPropagation()) {
     // semi: extract shape and strategy, set operator_info
     // auto: create opInfo for step parallel generated op and reset cnode for existing ones
     ExtractInformation(all_nodes);
   }
-  SaveStrategyToFile(all_nodes);
 
   ParallelPartProcess(all_nodes, root, manager);
   BroadcastLastResult(root, manager);
@@ -4188,7 +4121,7 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
   msTime.End();
   uint64_t time = msTime.GetRunTimeUS();
   MS_LOG(INFO) << "Now leaving step parallel, used time: " << time << " us";
-  return false;
+  return changes;
 }
 }  // namespace parallel
 }  // namespace mindspore

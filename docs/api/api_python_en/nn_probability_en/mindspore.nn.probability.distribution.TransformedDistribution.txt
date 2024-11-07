@@ -1,25 +1,29 @@
-.. py:property:: bijector
+.. py:method:: bijector
+    :property:
 
     Return the bijector.
 
     Returns
         Bijector, the bijector.
 
-.. py:property:: distribution
+.. py:method:: distribution
+    :property:
 
     Return the distribution before transformation.
 
     Returns
         Distribution, the distribution before transformation.
 
-.. py:property:: dtype
+.. py:method:: dtype
+    :property:
 
     Return the data type of distribution.
 
     Returns
         mindspore.dtype, the data type of distribution.
 
-.. py:property:: is_linear_transformation
+.. py:method:: is_linear_transformation
+    :property:
 
     Return whether the bijector is linear.
 

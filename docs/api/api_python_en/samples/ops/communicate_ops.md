@@ -506,16 +506,15 @@ import numpy as np
 import mindspore as ms
 from mindspore.communication import init
 import mindspore.ops as ops
-import mindspore.nn as nn
 
 ms.set_context(mode=ms.GRAPH_MODE)
 init()
 class BarrierNet(nn.Cell):
-    def __init__(self):
-    ​    super(BarrierNet, self).__init__()
-    ​    self.barrier = ops.Barrier()
-    def construct(self):
-    ​    self.barrier()
+  def __init__(self):
+​    super(BarrierNet, self).__init__()
+​    self.barrier = ops.Barrier()
+  def construct(self):
+​    self.barrier()
 
 net = BarrierNet()
 net()

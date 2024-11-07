@@ -1,4 +1,5 @@
-.. py:property:: bijector
+.. py:method:: bijector
+    :property:
 
     Return base bijector. 
 

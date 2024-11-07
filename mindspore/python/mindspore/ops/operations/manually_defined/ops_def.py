@@ -938,10 +938,6 @@ class Tile(Primitive):
 
     Refer to :func:`mindspore.ops.tile` for more details.
 
-    Note:
-        On Ascend, the number of `dims` should not exceed 8, and currently does not support scenarios
-        where more than 4 dimensions are repeated simultaneously.
-
     Inputs:
         - **input** (Tensor) - The tensor whose elements need to be repeated. Set the shape of input tensor as
           :math:`(x_1, x_2, ..., x_S)` .
@@ -1029,10 +1025,6 @@ def tile(input, dims):
     Creates a new tensor by replicating `input` `dims` times. The i'th dimension of
     output tensor has `input.shape[i] * dims[i]` elements, and the values of `input`
     are replicated `dims[i]` times along the i'th dimension.
-
-    Note:
-        On Ascend, the number of `dims` should not exceed 8, and currently does not support scenarios
-        where more than 4 dimensions are repeated simultaneously.
 
     Args:
         input (Tensor): The tensor whose elements need to be repeated. Set the shape of input tensor as

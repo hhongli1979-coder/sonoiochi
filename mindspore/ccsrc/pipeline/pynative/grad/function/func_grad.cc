@@ -236,7 +236,7 @@ void ReleaseResource(const VariablePtr &variable) {
   const auto &forward = PyNativeExecutor::forward_executor();
   if (forward->enable_async()) {
     const auto task = [variable]() { variable->Release(); };
-    runtime::Pipeline::Get().backend_stage()->Push(std::make_shared<BpropTask>(task));
+    runtime::Pipeline::Get().bprop_stage()->Push(std::make_shared<BpropTask>(task));
   } else {
     variable->Release();
   }
@@ -419,6 +419,7 @@ bool FuncGrad::KPynativeOp(const GradParamPtr &grad_param) {
       fn = BuildCustomBackwardNode(prim, flatten_inputs, grad_param->op_grad_info, flatten_output_size);
     }
   } else {
+    PyNativeAlgo::AutoGrad::CheckRecomputeInputs(grad_param);
     grad_param->op_grad_info->out_abs = GenerateFlattenAbs(flatten_outputs);
     fn = BuildHookBackwardNode(prim, flatten_inputs, grad_param->op_grad_info, flatten_output_size);
   }
@@ -484,7 +485,6 @@ bool FuncGrad::KPynativeWithFProp(const GradParamPtr &grad_param) {
 void FuncGrad::CallCustomBprop(const CustomContext &context) {
   MS_LOG(DEBUG) << "Begin Call CallCustomBprop";
   BackwardNodePtr custom_fn;
-  PyNativeAlgo::AutoGrad::CheckRecomputeInputs(context.inputs, context.is_recompute);
   auto flatten_inputs = PyNativeAlgo::DataConvert::FlattenTensorSeqInValueSeq(context.inputs);
   auto flatten_outputs = PyNativeAlgo::DataConvert::FlattenTensorSeqInValue(context.output);
   ConstructParameterNodes(flatten_inputs);
@@ -548,7 +548,6 @@ void FuncGrad::BackPropagate() {
     if (!variable->is_need_propagate() || !variable->is_need_grad()) {
       MS_LOG(DEBUG) << "No need grad, variable is: " << variable->ToString();
       WeightNodeNotInGradButHasTensorHook(variable, fn);
-      ReleaseResource(variable);
       continue;
     }
     if (static_cast<bool>(MS_UNLIKELY(variable->is_fake_bprop()))) {

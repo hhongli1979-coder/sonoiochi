@@ -1,11 +1,13 @@
-.. py:property:: high
+.. py:method:: high
+    :property:
 
     Return the upper bound of the distribution.
 
     Returns
         Tensor, the upper bound of the distribution.
 
-.. py:property:: low
+.. py:method:: low
+    :property:
 
     Return the upper bound of the distribution.
 

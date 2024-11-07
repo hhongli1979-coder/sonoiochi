@@ -82,12 +82,14 @@ void CreateDeviceAddressForTensor(const FrontendOpRunInfoPtr &op_run_info, const
   if (tensor->device_address() != nullptr) {
     return;
   }
+
   // Create a device address for tensor
   const auto &device_context = runtime::OpRunner::GetDeviceContext(op_run_info->base_op_run_info.device_target);
   MS_EXCEPTION_IF_NULL(device_context);
-  auto tensor_size = LongToSize(tensor->data().nbytes());
-  runtime::DeviceAddressUtils::CreateOutputTensorAddress(device_context, op_run_info->base_op_run_info.stream_id,
-                                                         tensor, tensor_size);
+  auto device_address = runtime::DeviceAddressUtils::CreateDeviceAddress(device_context, tensor, tensor->shape(),
+                                                                         op_run_info->base_op_run_info.stream_id);
+  tensor->set_device_address(device_address);
+
   // Allocate a block of device memory
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kWaitTaskFinish,
                                      runtime::kDefaultOpName);
@@ -1025,6 +1027,8 @@ void ForwardExecutor::ClearRes() {
 
 void ForwardExecutor::ChildAfterFork() {
   MS_LOG(DEBUG) << "ForwardExecutor reinitialize after fork.";
+  MS_LOG(DEBUG) << "Reinitialize frontend_queue_.";
+  runtime::Pipeline::Get().frontend_stage()->ChildAfterFork();
   op_backend_ = std::make_unique<compile::OpBackend>();
   MS_LOG(DEBUG) << "ForwardExecutor reinitialize after fork done.";
 }

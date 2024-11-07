@@ -1,4 +1,5 @@
-.. py:property:: sharpness
+.. py:method:: sharpness
+    :property:
 
     Return the sharpness parameter of the distribution.
 

@@ -457,16 +457,11 @@ void SetCustomBpropInputs(const py::object &obj, autograd::CustomContext *contex
       if (used_inputs.find(i) == used_inputs.end()) {
         auto fake_value = PyNativeAlgo::Common::CreateFakeValueWithoutDeviceAddress(input_value);
         context->inputs[i] = fake_value;
-        py::list origin_inputs = context->original_inputs.cast<py::list>();
-        origin_inputs[i] = py::none();
-        MS_LOG(DEBUG) << "Clear input value" << i << "device address";
       }
     }
     if (used_inputs.find(input_size) == used_inputs.end()) {
       auto fake_value = PyNativeAlgo::Common::CreateFakeValueWithoutDeviceAddress(context->output);
       context->output = fake_value;
-      context->original_output = py::none();
-      MS_LOG(DEBUG) << "Clear output value device address";
     }
   }
 
@@ -608,9 +603,6 @@ void GradExecutor::HandleInputArgsForTopCell(const InputArgsInfoPtr &input_args_
     top_cell_->set_auto_grad_cell_ptr(
       std::make_shared<autograd::IrGrad>(input_param_values, abs_list, op_num_in_bprop_graph_ * kContainerRatio,
                                          !top_cell_->is_high_order_top_cell(), is_run_recompute_));
-    // Only ir grad need resource.
-    auto resource = std::make_shared<pipeline::Resource>();
-    top_cell_->set_resource(resource);
   } else {
     top_cell_->set_auto_grad_cell_ptr(
       std::make_shared<autograd::FuncGrad>(input_param_values, op_num_in_bprop_graph_ * kContainerRatio,
@@ -802,6 +794,7 @@ void GradExecutor::MakeNewTopCell(const InputArgsInfoPtr &input_args_info) {
 
   auto fg = std::make_shared<FuncGraph>();
   fg->debug_info()->set_name("pynative_forward_graph");
+  auto resource = std::make_shared<pipeline::Resource>();
 
   pre_top_cell_ = nullptr;
   finded_top_cell_ = nullptr;
@@ -821,7 +814,7 @@ void GradExecutor::MakeNewTopCell(const InputArgsInfoPtr &input_args_info) {
   MS_LOG(DEBUG) << "Get obj id with grad order " << obj_id_with_grad_order;
   top_cell_ = std::make_shared<TopCellInfo>(
     input_args_info->is_high_order_top_cell, grad_order_, obj_id_with_grad_order, input_args_info->cell_id,
-    input_args_info->already_run_cell_id, nullptr, fg, op_num_in_bprop_graph_ * kContainerRatio);
+    input_args_info->already_run_cell_id, resource, fg, op_num_in_bprop_graph_ * kContainerRatio);
   top_cell_->set_forward_already_run(true);
   top_cell_->set_input_args_id(input_args_info->input_args_id);
   auto use_dynamic_shape_process = GetTopCellDynamicFlag(input_args_info, obj_id_with_grad_order);
@@ -1197,6 +1190,7 @@ py::object GradExecutor::RunGrad(const prim::GradOperationPtr &grad, const py::o
     (void)need_gc_top_cell_list_.emplace_back(top_cell_);
     ClearBpropTask();
     top_cell_->ClearMetaGradInfo();
+
     // If top cell is pipeline top cell, finded_top_cell_ will be itself;
     // Otherwise, it ir top cell in already_run_top_cell_;
     if (!ReplacePipelineTopCellForwardOutput()) {
@@ -1475,7 +1469,6 @@ FuncGraphPtr GradExecutor::GetBpropGraph(const autograd::GradAttr &grad_attr,
   if (top_cell()->need_do_final_opt()) {
     bprop_graph = BpropGraphFinalOpt(bprop_graph, top_cell()->has_control_flow());
   }
-  MS_EXCEPTION_IF_NULL(top_cell()->resource());
   if (top_input_args_info_->is_high_order_top_cell) {
     MS_LOG(DEBUG) << "Get high grad";
     top_cell()->resource()->set_optimize_graph(bprop_graph);
@@ -2190,7 +2183,7 @@ void GradExecutor::CallCustomBprop(const py::object &obj, const py::object out, 
   context.cell_name = cell_ptr->name();
   context.is_recompute = cell_ptr->HasAttr(kNeedRecompute);
   context.bprop_fn = py::getattr(obj, parse::CUSTOM_BPROP_NAME);
-  (void)CheckBpropWithJit(context.bprop_fn);
+  MS_LOG(DEBUG) << CheckBpropWithJit(context.bprop_fn);
   context.inputs.reserve(args.size() + kSizeEight);
   context.input_value_grad_type.reserve(args.size() + kSizeEight);
   py::list list_inputs;
@@ -2385,6 +2378,11 @@ void GradExecutor::WaitBpropTask() const {
 
 void GradExecutor::ChildAfterFork() {
   MS_LOG(DEBUG) << "GradExecutor reinitialize after fork.";
+  const auto &bprop_queue = runtime::Pipeline::Get().bprop_stage();
+  if (bprop_queue != nullptr) {
+    MS_LOG(DEBUG) << "Reinitialize bprop_queue_.";
+    bprop_queue->ChildAfterFork();
+  }
   runtime::PyBoostOpExecute::GetInstance().ClearBackend();
   MS_LOG(DEBUG) << "GradExecutor reinitialize after fork done.";
 }

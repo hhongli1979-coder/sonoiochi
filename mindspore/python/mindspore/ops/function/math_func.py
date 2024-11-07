@@ -4124,7 +4124,7 @@ def histc(input, bins=100, min=0., max=0.):
         max (int, float, optional): An optional float of the upper end of the range (inclusive). Default: ``0.0`` .
 
     Returns:
-        1-D Tensor. If the input is int32, the output returns int32, otherwise it returns float32.
+        Tensor, 1-D Tensor with type int32.
 
     Raises:
         TypeError: If `input` is not a Tensor.
@@ -4142,7 +4142,7 @@ def histc(input, bins=100, min=0., max=0.):
         >>> x = Tensor([1., 2, 1])
         >>> y = ops.histc(x, bins=4, min=0.0, max=3.0)
         >>> print(y)
-        [0. 2. 1. 0.]
+        [0 2 1 0]
     """
     if not isinstance(min, (int, float)):
         raise TypeError(f"For 'histc', parameter 'min' must be an int or float, but got {type(min)}.")
@@ -7554,18 +7554,12 @@ def norm_ext(input, p='fro', dim=None, keepdim=False, *, dtype=None):
         >>> print(ops.function.math_func.norm_ext(x, 2.0))
         38.327538
     """
-    if (dim is not None) or keepdim or (dtype is not None):
-        raise ValueError(f"For `norm_ext`, the value of `dim`, `keepdim` and `dtype` must be default value currently.")
-
+    if p in [0.0, 1.0, 2.0, 3.0]:
+        return norm_op(input, p, dim, keepdim, dtype)
     if isinstance(p, (int, float)):
-        if float(p) in [0.0, 1.0, 2.0, 3.0]:
-            return norm_op(input, p, dim, keepdim, dtype)
-        if input.dtype in [mstype.bfloat16, mstype.float16, mstype.float32]:
+        if dtype is None:
             return lp_norm_v2_op(input, p, dim, keepdim, 0.0)
-        dtype = input.dtype
-        input = ops.cast(input, mstype.float32)
         return ops.cast(lp_norm_v2_op(input, p, dim, keepdim, 0.0), dtype)
-
     if p == 'fro':
         if isinstance(dim, (list, tuple)) and len(dim) > 2:
             raise ValueError(f"For `norm_ext`, the size of `dim` cannot be greater than 2 "
@@ -11903,8 +11897,7 @@ def batch_dot(x1, x2, axes=None):
 
     return final_result
 
-
-def round(input, *, decimals=0):
+def round(input, *, decimals=None):
     r"""
     Returns half to even of a tensor element-wise.
 

@@ -39,6 +39,7 @@ namespace {
 void CreateTensor(const TypeId &type_id, const ShapeVector &shape_vector, const AbstractBasePtr &abstract_tensor,
                   std::vector<tensor::BaseTensorPtr> *outputs) {
   auto output_tensor = std::make_shared<tensor::BaseTensor>(type_id, shape_vector);
+  output_tensor->set_abstract(abstract_tensor);
   output_tensor->set_need_pipeline_sync(true);
   (void)outputs->emplace_back(output_tensor);
   MS_LOG(DEBUG) << "Create output tensor " << output_tensor->ToString();
@@ -51,6 +52,12 @@ void CreateTensor(const TypeId &type_id, const ShapeVector &shape_vector, std::v
   MS_LOG(DEBUG) << "Create output tensor " << output_tensor->ToString();
 }
 }  // namespace
+
+AbstractBasePtr ToAbstractNoValue(const tensor::BaseTensorPtr &tensor) {
+  auto abs = tensor->GetAbstractCache();
+  abs->set_value(kValueAny);
+  return abs;
+}
 
 void PyBoostUtils::CreateOutputTensor(const TypeId &type_id, const ShapeVector &shape_vector,
                                       std::vector<tensor::BaseTensorPtr> *outputs) {

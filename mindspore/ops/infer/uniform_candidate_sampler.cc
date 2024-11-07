@@ -57,6 +57,14 @@ abstract::TupleShapePtr UCSInferShape(const PrimitivePtr &primitive, const std::
   auto input_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_shape_ptr);
   auto input_shape = input_shape_map[kShape];
 
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  bool is_ascend = (context->ascend_soc_version() == kAscendVersion910);
+  if (is_ascend && IsDynamic(input_shape)) {
+    MS_EXCEPTION(ValueError)
+      << "UniformCandidateSampler does not support dynamic shape scenarios on Ascend Atlas training series currently.";
+  }
+
   if (IsDynamicRank(input_shape)) {
     auto unknow_shape_ptr = std::make_shared<abstract::Shape>(std::vector<int64_t>{abstract::Shape::kShapeRankAny});
     return std::make_shared<abstract::TupleShape>(

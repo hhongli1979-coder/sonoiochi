@@ -280,8 +280,6 @@ class BACKEND_EXPORT DeviceResManager {
 
   virtual size_t GetCommunicationStreamID() const { return kDefaultStreamIndex; };
 
-  virtual size_t GetCommunicationStreamIDByGroup(const std::string &group) const { return GetCommunicationStreamID(); };
-
   // Destroy a stream bound to the input parameter "stream_id".
   virtual bool DestroyStream(size_t stream_id) const { return false; }
 
@@ -458,17 +456,6 @@ class BACKEND_EXPORT KernelExecutor {
     auto kernel_mod = AnfAlgo::GetKernelMod(node);
     MS_EXCEPTION_IF_NULL(kernel_mod);
     return kernel_mod->GetLaunchIgnoredInputAddressIdx();
-  }
-
-  virtual bool IsLaunchIgnoredInputAddressIdx(const AnfNodePtr &node, size_t input_idx) const {
-    MS_EXCEPTION_IF_NULL(node);
-    auto kernel_mod = AnfAlgo::GetKernelMod(node);
-    MS_EXCEPTION_IF_NULL(kernel_mod);
-    auto ignored_input_list = kernel_mod->GetLaunchIgnoredInputAddressIdx();
-    if (std::find(ignored_input_list.begin(), ignored_input_list.end(), input_idx) != ignored_input_list.end()) {
-      return true;
-    }
-    return false;
   }
 
  protected:

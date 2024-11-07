@@ -270,7 +270,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
                     validator.check_value_type('const_arg', const_arg, bool, 'Tensor')
 
         if device is not None and device != "CPU":
-            raise ValueError(f"Only 'CPU' is supported for device, but got {device}.")
+            raise ValueError(f"Only 'CPU' is supported for device, but got ${device}.")
 
         self.const_arg = const_arg
         self.virtual_flag = False
@@ -523,12 +523,9 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         return state
 
     def __setstate__(self, state):
-        if isinstance(state, tuple):
-            value = state
-        else:
-            value = state.pop("value")
-            self.__dict__.update(state)
+        value = state.pop("value")
         Tensor_.__setstate__(self, value)
+        self.__dict__.update(state)
 
     @property
     def shape(self):
@@ -1316,41 +1313,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         For details, please refer to :func:`mindspore.ops.add`.
         """
         return tensor_operator_registry.get('add')(self, other)
-
-    def add_(self, other, *, alpha=1):
-        """
-        inplace update self by following compute:
-            self = self + other * alpha.
-
-        .. warning::
-            This is an experimental API that is subject to change or deletion.
-            The `other` tensor must be broadcastable with the `self` tensor. It may be of a different data type.
-
-        Args:
-            other (Tensor): the source tensor Add to self Tensor.
-            alpha (Number): no effect currently.
-
-        Returns:
-            Return self Tensor.
-
-        Supported Platforms:
-            ``Ascend``
-
-        Examples:
-            >>> import numpy as np
-            >>> from mindspore import Tensor
-            >>> a = Tensor(np.ones((2,3)).astype("float32"))
-            >>> b = Tensor(np.ones((2,3)).astype("float32"))
-            >>> a.add_(b)
-            >>> print(a)
-            [[2. 2. 2.]
-            [2. 2. 2.]]
-        """
-        if isinstance(other, (int, float)):
-            ret = tensor_operator_registry.get("adds_")(self, other, alpha)
-        else:
-            ret = tensor_operator_registry.get("add_")(self, other, alpha)
-        return ret
 
     def subtract(self, other, *, alpha=1):
         r"""
@@ -2495,6 +2457,8 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             [0. 0. 0.]
             [0. 0. 0.]]
         """
+        if non_blocking:
+            logger.warning(f"'non_blocking' == True has no effect")
         return tensor_operator_registry.get("copy_")(self, src)
 
     @max_mint
@@ -4541,7 +4505,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('mul')(self, value)
 
-    def nan_to_num(self, nan=None, posinf=None, neginf=None):
+    def nan_to_num(self, nan=0.0, posinf=None, neginf=None):
         """
         For details, please refer to :func:`mindspore.ops.nan_to_num`.
         """
@@ -4597,31 +4561,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
              [0. 0.]]
         """
         return tensor_operator_registry.get('zeros')(size, dtype)
-
-    def zero_(self):
-        r"""
-        Return a tensor filled with zeros.
-
-        .. warning::
-            This is an experimental API that is subject to change or deletion.
-
-        Returns:
-            Return a tensor. Fill self tensor with zeros.
-
-        Supported Platforms:
-            ``Ascend``
-
-        Examples:
-            >>> import numpy as np
-            >>> import mindspore
-            >>> from mindspore import Tensor
-            >>> x = Tensor(np.array([2, 2]))
-            >>> output = x.zero_()
-            >>> print(output)
-            [[0. 0.]
-             [0. 0.]]
-        """
-        return tensor_operator_registry.get('zero_')(self)
 
     def new_ones(self, size, dtype=None):
         r"""

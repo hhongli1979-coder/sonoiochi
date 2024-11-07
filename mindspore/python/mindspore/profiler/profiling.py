@@ -65,8 +65,6 @@ from mindspore.profiler.parser.ascend_integrate_generator import AscendIntegrate
 from mindspore.profiler.parser.ascend_analysis.file_manager import FileManager
 from mindspore.profiler.parser.ascend_analysis.path_manager import PathManager
 from mindspore.profiler.parser.ascend_analysis.constant import Constant
-from mindspore.profiler.common.util import timeit
-
 
 INIT_OP_NAME = 'Default/InitDataSetQueue'
 
@@ -243,8 +241,8 @@ class Profiler:
 
         l2_cache (bool, optional): (Ascend only) Whether to collect l2 cache data, collect when True.
             Default: ``False`` .
-        hbm_ddr (bool, optional): (Ascend only) Whether to collect On-Chip Memory/DDR read and write rate data,
-            collect when True. Default: ``False`` .
+        hbm_ddr (bool, optional): (Ascend only) Whether to collect HBM/DDR read and write rate data, collect when True.
+            Default: ``False`` .
         pcie (bool, optional): (Ascend only) Whether to collect PCIe bandwidth data, collect when True.
             Default: ``False`` .
         sync_enable (bool, optional): (GPU only) Whether the profiler collects operators in a synchronous way.
@@ -1485,7 +1483,6 @@ class Profiler:
         else:
             MultiProcessPool().add_async_job(self._ascend_graph_analyse_inner)
 
-    @timeit("Profiler analyse done")
     def _ascend_graph_analyse_inner(self, offline_path=None):
         """Ascend graph mode analyse."""
         job_id = self._get_profiling_job_id(offline_path)
@@ -1916,7 +1913,4 @@ class Profiler:
         if not isinstance(self._with_stack, bool):
             logger.warning(f"For '{self.__class__.__name__}', the parameter with_stack must be bool, but got "
                            f"type {type(self._with_stack)}, it will be set to False.")
-            self._with_stack = False
-        if self._with_stack and self._profile_framework not in ["time", "all"]:
-            logger.warning("When using the with_stack parameter, the profile_framework parameter must be enabled.")
             self._with_stack = False

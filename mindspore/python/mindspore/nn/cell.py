@@ -540,6 +540,14 @@ class Cell(Cell_):
                             f"{default_args} default argument, total {positional_args + default_args}, "
                             f"but got {len(args)}.")
 
+    def _reset_hook(self):
+        self._forward_pre_hook = None
+        self._forward_hook = None
+        self._backward_pre_hook = None
+        self._cell_backward_pre_hook = None
+        self._backward_hook = None
+        self._cell_backward_hook = None
+
     def _hook_fn_registered(self):
         '''Hook function in graph mode'''
         # Check super().__init__() in graph mode.
@@ -553,6 +561,7 @@ class Cell(Cell_):
             self._is_recursion_hook = True
             for cell in self.cells():
                 if cell._hook_fn_registered():
+                    cell._reset_hook()
                     return True
         return False
 
@@ -596,7 +605,8 @@ class Cell(Cell_):
         strategy for others will be set by sharding propagation.
         in_strategy and out_strategy define the input and output layout respectively.
         in_strategy/out_strategy should be a tuple, each element of which corresponds to the desired layout of
-        this input/output, which can refer to the description of `mindspore.ops.Primitive.shard`.
+        this input/output, and None represents data_parallel,
+        which can refer to the description of `mindspore.ops.Primitive.shard`.
         The parallel strategies of remaining operators are derived from the strategy specified by the input and output.
 
         Note:
@@ -605,8 +615,8 @@ class Cell(Cell_):
             If the input contain Parameter, its strategy should be set in `in_strategy`.
 
         Args:
-            in_strategy (tuple): Define the layout of inputs, each element of the tuple should be a tuple. Tuple
-                                 defines the layout of the corresponding input.
+            in_strategy (tuple): Define the layout of inputs, each element of the tuple should be a tuple or None. Tuple
+                             defines the layout of the corresponding input and None represents a data parallel strategy.
             out_strategy (Union[None, tuple]): Define the layout of outputs similar with in_strategy.
                                                It is not in use right now. Default: ``None`` .
             parameter_plan (Union[dict, None]): Define the layout for the specified parameters. Each element in dict
@@ -641,7 +651,7 @@ class Cell(Cell_):
             ...   def __init__(self):
             ...     self.block1 = Block()
             ...     self.block2 = Block()
-            ...     self.block2_shard = self.block2.shard(in_strategy=((2, 1),),
+            ...     self.block2_shard = self.block2.shard(in_strategy=((2, 1),), out_strategy=(None,),
             ...                                           parameter_plan={'self.block2.shard.dense1.weight': (4, 1)})
             ...   def construct(self, x):
             ...     x = self.block1(x)

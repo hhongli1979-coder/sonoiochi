@@ -844,8 +844,6 @@ class _Context:
                             "interleaved_layernorm_comm": (ms_ctx_param.interleaved_layernorm_comm, bool),
                             "enable_allreduce_slice_to_reducescatter":
                                 (ms_ctx_param.enable_allreduce_slice_to_reducescatter, bool),
-                            "enable_interleave_split_concat_branch":
-                                (ms_ctx_param.enable_interleave_split_concat_branch, bool),
                             "enable_offloading_packed_experts": (ms_ctx_param.enable_offloading_packed_experts, bool),
                             "compute_communicate_fusion_level":
                                 (ms_ctx_param.compute_communicate_fusion_level, int),
@@ -1508,11 +1506,6 @@ def set_context(**kwargs):
                 Be caution when using this level.
 
             - dump_as_text: dumps detail info as text files. Default: ``False`` .
-            - enable_cluster_ops: Add user-specified operator to the set of operators involved in fusion. For example,
-              by setting ``--enable_cluster_ops=MatMul``, MatMul operator can be included in the fusion process.
-            - enable_pass/disable_pass: Enable/disable user-specified custom fusion passes. See details in
-              `Custom Fusion Pass
-              <https://www.mindspore.cn/docs/en/master/model_train/custom_program/fusion_pass.html>`_.
 
         enable_reduce_precision (bool): Whether to enable precision reduction.
             If the operator does not support the user-specified precision, the precision will
@@ -1553,8 +1546,7 @@ def set_context(**kwargs):
             which means use the default num.
         runtime_num_threads(int): The thread pool number of cpu kernel used in runtime,
             which must bigger than or equal to 0. Default value is ``30`` , if you run many processes at
-            the same time, you should set the value smaller to avoid thread contention. If set runtime_num_threads to 1,
-            the runtime asynchronous pipeline capability cannot be enabled, which may affect performance.
+            the same time, you should set the value smaller to avoid thread contention.
         disable_format_transform (bool): Whether to disable the automatic format transform function from NCHW to NHWC.
             When the network training performance of fp16 is worse than fp32, `disable_format_transform` can be set to
             ``True`` to try to improve training performance. Default: ``False`` .

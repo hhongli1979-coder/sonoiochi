@@ -22,7 +22,7 @@
 
 namespace dvm {
 enum DType {
-  kBool = 0,
+  kInt8 = 0,
   kFloat16,
   kBFloat16,
   kFloat32,
@@ -38,10 +38,6 @@ enum UnaryOpType {
   kReciprocal,
   kIsFinite,
   kLogicalNot,
-  kRound,
-  kFloor,
-  kCeil,
-  kTrunc,
   kUnaryOpEnd,
 };
 

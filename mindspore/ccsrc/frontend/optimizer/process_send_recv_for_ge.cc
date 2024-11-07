@@ -381,7 +381,7 @@ void ProcessSendRecvForGE(const FuncGraphPtr &graph) {
   if (context->IsKByKExecutorMode()) {
     return;
   }
-  if (IsDisableGeKernel()) {
+  if (common::IsDisableRuntimeConfig(common::kRuntimeGeKernel)) {
     ProcessSpecialNodes(graph, all_nodes, send_cnt);
   }
 }

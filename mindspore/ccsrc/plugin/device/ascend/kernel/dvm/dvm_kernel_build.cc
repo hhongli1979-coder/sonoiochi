@@ -76,10 +76,6 @@ static std::unordered_map<std::string, std::pair<OpType, int>> op_type_map = {
   {"Exp", {OP_UNARY, dvm::UnaryOpType::kExp}},
   {"Log", {OP_UNARY, dvm::UnaryOpType::kLog}},
   {"Sqrt", {OP_UNARY, dvm::UnaryOpType::kSqrt}},
-  {"Round", {OP_UNARY, dvm::UnaryOpType::kRound}},
-  {"Floor", {OP_UNARY, dvm::UnaryOpType::kFloor}},
-  {"Ceil", {OP_UNARY, dvm::UnaryOpType::kCeil}},
-  {"Trunc", {OP_UNARY, dvm::UnaryOpType::kTrunc}},
   {"Neg", {OP_NEG, 0}},
   {"Cast", {OP_CAST, 0}},
   {"Add", {OP_BINARY, dvm::BinaryOpType::kAdd}},
@@ -507,13 +503,13 @@ class OpBuilder {
 
 std::unordered_map<dvm::DType, TypeId> OpBuilder::v_type_map = {{dvm::DType::kFloat32, TypeId::kNumberTypeFloat32},
                                                                 {dvm::DType::kFloat16, TypeId::kNumberTypeFloat16},
-                                                                {dvm::DType::kBool, TypeId::kNumberTypeBool},
+                                                                {dvm::DType::kInt8, TypeId::kNumberTypeBool},
                                                                 {dvm::DType::kInt32, TypeId::kNumberTypeInt32},
                                                                 {dvm::DType::kBFloat16, TypeId::kNumberTypeBFloat16}};
 
 std::unordered_map<TypeId, dvm::DType> OpBuilder::ms_type_map = {{TypeId::kNumberTypeFloat32, dvm::DType::kFloat32},
                                                                  {TypeId::kNumberTypeFloat16, dvm::DType::kFloat16},
-                                                                 {TypeId::kNumberTypeBool, dvm::DType::kBool},
+                                                                 {TypeId::kNumberTypeBool, dvm::DType::kInt8},
                                                                  {TypeId::kNumberTypeInt32, dvm::DType::kInt32},
                                                                  {TypeId::kNumberTypeBFloat16, dvm::DType::kBFloat16}};
 

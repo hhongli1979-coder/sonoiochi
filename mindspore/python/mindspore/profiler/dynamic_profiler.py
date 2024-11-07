@@ -218,7 +218,7 @@ class DynamicProfilerMonitorBase(Callback):
     def __init__(self, cfg_path, output_path=None, poll_interval=2, **kwargs):
         self._cfg_path = cfg_path
         self._cfg_json_path = os.path.join(self._cfg_path, "profiler_config.json")
-        self._cfg_json_path = os.path.realpath(self._cfg_json_path)
+        self._cfg_json_path = os.path.abspath(self._cfg_json_path)
         self._output_path = "dyn_profile_data" if output_path is None else output_path
         self._poll_interval = poll_interval
         if not isinstance(self._poll_interval, int):
@@ -428,7 +428,8 @@ def worker_func(loop_flag, poll_interval, shm, cfg_path):
 
 if sys.version_info >= (3, 8):
     from multiprocessing import shared_memory
-    from unittest.mock import patch
+    from multiprocessing import resource_tracker
+
 
     class DynamicProfilerMonitor(DynamicProfilerMonitorBase):
         r"""
@@ -520,12 +521,9 @@ if sys.version_info >= (3, 8):
             while try_times:
                 try:
                     # Step 1: try to open shm file, first time shm not exists.
-                    # Python incorrectly tracks shared memory even if it is not
-                    # created by the process. The following patch is a workaround.
-                    with patch("multiprocessing.resource_tracker.register",
-                               lambda *args, **kwargs: None):
-                        self._shm = shared_memory.SharedMemory(name=self._shm_name)
+                    self._shm = shared_memory.SharedMemory(name=self._shm_name)
                     self._is_create_process = False
+                    resource_tracker.unregister(self._shm._name, 'shared_memory')
                     logger.info("Rank %d shared memory is connected.", self._rank_id)
                     break
                 except FileNotFoundError:
@@ -544,7 +542,7 @@ if sys.version_info >= (3, 8):
                         time.sleep(random.uniform(0, 0.02))  # sleep 0 ~ 20 ms
 
             if try_times <= 0:
-                raise RuntimeError(f"Rank {self._rank_id} failed to create shared memory.")
+                raise RuntimeError("Failed to create shared memory.")
 
 else:
     import mmap
@@ -606,7 +604,7 @@ else:
             self._shm_name = time.strftime("DynamicProfileShm%Y%m%d%H", time.localtime())
             self._shm_dir = os.path.join(self._cfg_path, "shm")
             PathManager.make_dir_safety(self._shm_dir)
-            self._shm_path = os.path.realpath(os.path.join(self._shm_dir, self._shm_name))
+            self._shm_path = os.path.abspath(os.path.join(self._shm_dir, self._shm_name))
 
             super().__init__(cfg_path, output_path, poll_interval, **kwargs)
             logger.warning("Dynamic profiler is not work well on python 3.7x, "

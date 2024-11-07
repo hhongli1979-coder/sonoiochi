@@ -435,11 +435,10 @@ def uniform_candidate_sampler(true_classes,
     .. warning::
         - The Ascend backend does not support the reproducibility of random numbers, so
           the `seed` parameter has no effect.
-        - The Ascend backend does not support dynamic shape scenarios currently.
+        - Atlas training series does not support dynamic shape scenarios currently.
 
     Args:
         true_classes (Tensor): A Tensor. The target classes with a Tensor shape of :math:`(batch\_size, num\_true)` .
-            The value range of the elements must be :math:`[0, range\_max)`.
         num_true (int): The number of target classes in each training example.
         num_sampled (int): The number of classes to randomly sample. The sampled_candidates will have a shape
             of num_sampled. If unique=True, num_sampled must be less than or equal to range_max.
@@ -1499,7 +1498,7 @@ def multinomial(input, num_samples, replacement=True, seed=None):
 
     Returns:
         Tensor, has the same rows with input. The number of sampled indices of each row is `num_samples`.
-        The dtype is int32.
+        The dtype is float32.
 
     Raises:
         TypeError: If `input` is not a Tensor whose dtype is not float32.

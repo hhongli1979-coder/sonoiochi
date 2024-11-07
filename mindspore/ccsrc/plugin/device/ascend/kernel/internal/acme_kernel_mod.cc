@@ -17,21 +17,12 @@
 #include "plugin/device/ascend/kernel/internal/acme_kernel_mod.h"
 
 #include <functional>
-#include <utility>
 #include "plugin/device/ascend/kernel/internal/acme/acme_helper.h"
 #include "plugin/device/ascend/kernel/internal/internal_kernel_in_out_map.h"
 #include "transform/acl_ir/op_api_cache.h"
 
 namespace mindspore {
 namespace kernel {
-AcmeKernelMod::~AcmeKernelMod() {
-  if (not_cached_item_ != nullptr) {
-    TilingMemMgr::GetInstance().pool_device_.Free(not_cached_item_->tiling_info_->tiling_addr_,
-                                                  not_cached_item_->size_);
-    TilingMemMgr::GetInstance().pool_host_.Free(not_cached_item_->host_addr_, not_cached_item_->size_);
-  }
-}
-
 bool AcmeKernelMod::Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
   acme_to_ms_input_indices_mapper_.clear();
   acme_to_ms_output_indices_mapper_.clear();
@@ -101,27 +92,27 @@ bool AcmeKernelMod::IsNeedRecreate(const std::vector<KernelTensor *> &inputs,
       switch (data_type) {
         case kNumberTypeBool: {
           auto value = input->GetValueWithCheck<bool>();
-          transform::GatherHash(value);
+          transform::GatherInfo(value);
           break;
         }
         case kNumberTypeInt32: {
           auto value = input->GetValueWithCheck<int32_t>();
-          transform::GatherHash(value);
+          transform::GatherInfo(value);
           break;
         }
         case kNumberTypeInt64: {
           auto value = input->GetValueWithCheck<int64_t>();
-          transform::GatherHash(value);
+          transform::GatherInfo(value);
           break;
         }
         case kNumberTypeFloat32: {
           auto value = input->GetValueWithCheck<float>();
-          transform::GatherHash(value);
+          transform::GatherInfo(value);
           break;
         }
         case kNumberTypeFloat64: {
           auto value = input->GetValueWithCheck<double>();
-          transform::GatherHash(value);
+          transform::GatherInfo(value);
           break;
         }
         default:
@@ -133,12 +124,12 @@ bool AcmeKernelMod::IsNeedRecreate(const std::vector<KernelTensor *> &inputs,
       switch (data_type) {
         case kNumberTypeInt32: {
           auto value = input->GetValueWithCheck<std::vector<int32_t>>();
-          transform::GatherHash(value);
+          transform::GatherInfo(value);
           break;
         }
         case kNumberTypeInt64: {
           auto value = input->GetValueWithCheck<std::vector<int64_t>>();
-          transform::GatherHash(value);
+          transform::GatherInfo(value);
           break;
         }
         default:
@@ -146,7 +137,7 @@ bool AcmeKernelMod::IsNeedRecreate(const std::vector<KernelTensor *> &inputs,
                                      << ", index: " << idx;
       }
     } else if (type == kMetaTypeNone) {
-      transform::GatherHash(type);
+      transform::GatherInfo(type);
     } else if (type != kObjectTypeTensorType) {
       MS_LOG(INTERNAL_EXCEPTION) << "Unsupported type: " << type << ", kenrel_name: " << kernel_name_
                                  << ", index: " << idx;
@@ -172,17 +163,10 @@ uint64_t AcmeKernelMod::GenerateTilingKey(const std::vector<KernelTensor *> &inp
 void AcmeKernelMod::GetOrGenerateTiling(const std::vector<KernelTensor *> &inputs,
                                         const std::vector<KernelTensor *> &outputs) {
   auto key = GenerateTilingKey(inputs);
-  std::lock_guard<SimpleSpinLock> lock(lock_);
   auto tiling_cache_item = AcmeTilingCache::GetInstance().Bind(key);
   AcmeTilingCache::GetInstance().Unbind(last_item_);
-  if (not_cached_item_ != nullptr) {
-    TilingMemMgr::GetInstance().pool_device_.Free(not_cached_item_->tiling_info_->tiling_addr_,
-                                                  not_cached_item_->size_);
-    TilingMemMgr::GetInstance().pool_host_.Free(not_cached_item_->host_addr_, not_cached_item_->size_);
-    not_cached_item_ = nullptr;
-  }
-
   if (tiling_cache_item == nullptr) {
+    std::lock_guard<SimpleSpinLock> lock(lock_);
     auto tiling_size = acme_op_->GetTilingSize();
     auto host_addr = TilingMemMgr::GetInstance().pool_host_.Malloc(tiling_size);
     acme::HostRunInfoPtr host_run_info_ptr = nullptr;
@@ -211,11 +195,8 @@ void AcmeKernelMod::GetOrGenerateTiling(const std::vector<KernelTensor *> &input
       TilingMemMgr::GetInstance().pool_device_.Rearrange();
       TilingMemMgr::GetInstance().pool_host_.Rearrange();
 
-      // try insert again, store the ptr to free memory if failed
-      ret = AcmeTilingCache::GetInstance().Insert(key, tiling_info_ptr);
-      if (!ret) {
-        not_cached_item_ = tiling_info_ptr;
-      }
+      // try insert again, ignore the result of the insertion
+      (void)AcmeTilingCache::GetInstance().Insert(key, tiling_info_ptr);
     }
     last_item_ = tiling_info_ptr;
   } else {
@@ -280,13 +261,15 @@ int AcmeKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const std::
     return KRET_RESIZE_FAILED;
   }
 
+  acme::ShapeInfoList acme_inputs_shape;
+  acme::ShapeInfoList acme_outputs_shape;
   for (size_t i = 0; i < acme_to_ms_input_indices_mapper_.size(); i++) {
     auto ms_index = acme_to_ms_input_indices_mapper_[i];
     auto shape = TransAcmeShape(inputs[ms_index]->GetShapeVector());
     if (inputs[ms_index]->dtype_id() == kMetaTypeNone) {
       shape = {};
     }
-    acme_inputs_shape_[i] = std::move(shape);
+    acme_inputs_shape.emplace_back(shape);
   }
 
   for (size_t i = 0; i < acme_to_ms_output_indices_mapper_.size(); i++) {
@@ -295,10 +278,10 @@ int AcmeKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const std::
     if (outputs[ms_index]->dtype_id() == kMetaTypeNone) {
       shape = {};
     }
-    acme_outputs_shape_[i] = std::move(shape);
+    acme_outputs_shape.emplace_back(shape);
   }
 
-  auto acme_ret = acme_op_->UpdateShape(acme_inputs_shape_, acme_outputs_shape_);
+  auto acme_ret = acme_op_->UpdateShape(acme_inputs_shape, acme_outputs_shape);
   if (acme_ret != acme::kAcmeOk) {
     MS_LOG(ERROR) << "AcmeKernel UpdateShape failed, kernel_name: " << kernel_name_;
     return KRET_RESIZE_FAILED;

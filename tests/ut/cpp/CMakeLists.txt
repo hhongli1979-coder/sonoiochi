@@ -146,7 +146,6 @@ file(GLOB_RECURSE EXTEND_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "../../../mindspore/ccsrc/frontend/operator/*.cc"
         "../../../mindspore/ccsrc/frontend/expander/*.cc"
         "../../../mindspore/ccsrc/backend/common/graph_kernel/*.cc"
-        "../../../mindspore/ccsrc/backend/common/expander/*.cc"
         )
 list(REMOVE_ITEM EXTEND_SRC_LIST
         "../../../mindspore/ccsrc/frontend/parallel/strategy_checkpoint/parallel_strategy_checkpoint.cc")
@@ -231,7 +230,6 @@ file(GLOB_RECURSE MINDSPORE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "../../../mindspore/ccsrc/plugin/device/ascend/optimizer/ge/*.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/optimizer/ge_backend_optimization.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/optimizer/ge_optimization.cc"
-        "../../../mindspore/ccsrc/plugin/device/ascend/optimizer/optimizer_utils.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/optimizer/get_value_helper.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/optimizer/backend_common_unify_mindir.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/optimizer/format_type/insert_cast.cc"

@@ -600,9 +600,8 @@ bool GeGraphExecutor::CompileGraph(const KernelGraphPtr &graph,
   std::map<std::string, ShapeVector> origin_shape;
   const auto &tensor_order_map = GetDefaultParams(graph, &origin_shape);
   auto name = GetGraphName(graph);
-  auto init_compile_cache = compile_cache_context.init_compile_cache();
   bool has_cache = CacheFileExists(name);
-  if (use_compile_cache && init_compile_cache && has_cache) {
+  if (use_compile_cache && has_cache) {
     MS_LOG(INFO) << "Use ge compile cache, and skip specific optimization and ge_adapter execution";
     if (!BuildFakeGraph(graph)) {
       return false;
@@ -776,7 +775,6 @@ void GeGraphExecutor::AddRefCorrespondPairs(const KernelGraphPtr &graph,
     ++ge_index;
   }
 
-  std::set<uint32_t> inputs_index;
   std::vector<std::pair<uint32_t, uint32_t>> kg_io_indexes;
   for (auto in_out_index : io_indexes) {
     if (in_out_index.first >= graph_inputs.size() || in_out_index.second >= graph_outputs.size()) {
@@ -788,15 +786,11 @@ void GeGraphExecutor::AddRefCorrespondPairs(const KernelGraphPtr &graph,
     session::AnfWithOutIndex origin_node = std::make_pair(graph_inputs[in_out_index.first], 0);
     session::AnfWithOutIndex final_node = graph_outputs[in_out_index.second];
     if (origin_node.first == final_node.first) {
-      if (inputs_index.find(in_out_index.first) == inputs_index.end()) {
-        kg_io_indexes.emplace_back(
-          std::make_pair(input_index_ge_to_kg[in_out_index.first], output_index_ge_to_kg[in_out_index.second]));
-        inputs_index.insert(in_out_index.first);
-      }
+      kg_io_indexes.emplace_back(
+        std::make_pair(input_index_ge_to_kg[in_out_index.first], output_index_ge_to_kg[in_out_index.second]));
       MS_LOG(INFO) << "The origin node is same as final node, node: " << origin_node.first->fullname_with_scope();
       continue;
     }
-
     if (ref_out_in_map.count(final_node) != 0) {
       MS_LOG(INFO) << "The node is already in ref_out_in_map, node: " << final_node.first->fullname_with_scope()
                    << ", index: " << final_node.second;
@@ -811,12 +805,8 @@ void GeGraphExecutor::AddRefCorrespondPairs(const KernelGraphPtr &graph,
     }
 
     ref_out_in_map.emplace(final_node, origin_node);
-    if (inputs_index.find(in_out_index.first) == inputs_index.end()) {
-      kg_io_indexes.emplace_back(
-        std::make_pair(input_index_ge_to_kg[in_out_index.first], output_index_ge_to_kg[in_out_index.second]));
-      inputs_index.insert(in_out_index.first);
-    }
-
+    kg_io_indexes.emplace_back(
+      std::make_pair(input_index_ge_to_kg[in_out_index.first], output_index_ge_to_kg[in_out_index.second]));
     MS_LOG(INFO) << "Convert io_index [" << in_out_index.first << ", " << in_out_index.second
                  << "] to ref_out_in_map, final_node: " << final_node.first->fullname_with_scope()
                  << ", index:" << final_node.second << ", origin_node: " << origin_node.first->fullname_with_scope()
@@ -852,10 +842,7 @@ bool GeGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<str
     const auto &tensor_order_map = GetDefaultParams(graph, &origin_shape);
     auto &compile_cache_context = CompileCacheContext::GetInstance();
     auto use_compile_cache = compile_cache_context.UseCompileCache();
-    auto init_compile_cache = compile_cache_context.init_compile_cache();
-    auto name = GetGraphName(graph);
-    bool has_cache = CacheFileExists(name);
-    if (use_compile_cache && init_compile_cache && has_cache) {
+    if (use_compile_cache) {
       MS_LOG(INFO) << "Use ge compile cache, and skip specific optimization and ge_adapter execution";
 
       if (!BuildFakeGraph(kg)) {
@@ -1115,34 +1102,26 @@ std::vector<GeTensor> GeGraphExecutor::CreateOutputGeTensorList(const std::vecto
 }
 
 void GeGraphExecutor::DoAsyncCkpt(const FuncGraphPtr &graph) {
-  static std::string env = common::GetEnv("MS_ENABLE_CKPT_D2H_ASYNC");
-  if (env != "1") {
-    return;
-  }
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  auto need_async_ckpt = ms_context->get_param<bool>(MS_CTX_NEED_CKPT);
-  if (!need_async_ckpt) {
-    return;
-  }
   MS_EXCEPTION_IF_NULL(graph);
   auto kg = std::dynamic_pointer_cast<session::KernelGraph>(graph);
-  if (kg == nullptr) {
-    return;
-  }
-  auto cur_step = ms_context->get_param<int>(MS_CTX_CUR_STEP_NUM);
-  auto save_steps = ms_context->get_param<int>(MS_CTX_SAVE_CKPT_STEPS);
-  auto last_triggered_step = ms_context->get_param<int>(MS_CTX_LAST_TRIGGERED_STEP);
-  MS_LOG(DEBUG) << "cur_step:" << cur_step << ", save_steps: " << save_steps
-                << ", last_triggered_step:" << last_triggered_step;
-  if (cur_step >= (last_triggered_step + save_steps)) {
-    if (SkipOrResetCopyAction()) {
-      MS_LOG(INFO) << "Enable async d2h copy";
-      SavePrevStepWeight(kg->GetRootWeights(), ResManager()->GetCopyDataStream());
-    }
-    if (kg->has_attr(kIsRefGraph) && GetValue<bool>(kg->get_attr(kIsRefGraph)) && SkipOrResetSyncAction()) {
-      MS_LOG(INFO) << "Ref graph sync once action";
-      SyncCopyStream(ResManager()->GetCopyDataStream());
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto env = common::GetEnv("MS_ENABLE_CKPT_D2H_ASYNC");
+  if (env == "1" && ms_context->get_param<bool>(MS_CTX_NEED_CKPT) && kg != nullptr) {
+    auto cur_step = ms_context->get_param<int>(MS_CTX_CUR_STEP_NUM);
+    auto save_steps = ms_context->get_param<int>(MS_CTX_SAVE_CKPT_STEPS);
+    auto last_triggered_step = ms_context->get_param<int>(MS_CTX_LAST_TRIGGERED_STEP);
+    MS_LOG(DEBUG) << "cur_step:" << cur_step << ", save_steps: " << save_steps
+                  << ", last_triggered_step:" << last_triggered_step;
+    if (cur_step >= (last_triggered_step + save_steps)) {
+      if (SkipOrResetCopyAction()) {
+        MS_LOG(INFO) << "Enable async d2h copy";
+        SavePrevStepWeight(kg->GetRootWeights(), ResManager()->GetCopyDataStream());
+      }
+      if (kg->has_attr(kIsRefGraph) && GetValue<bool>(kg->get_attr(kIsRefGraph)) && SkipOrResetSyncAction()) {
+        MS_LOG(INFO) << "Ref graph sync once action";
+        SyncCopyStream(ResManager()->GetCopyDataStream());
+      }
     }
   }
 }
@@ -1153,6 +1132,11 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
   MS_EXCEPTION_IF_NULL(graph);
   auto graph_name = GetGraphName(graph);
   uint64_t start_time = profiler::GetClockSyscnt();
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if (ms_context->get_param<bool>(MS_CTX_ENABLE_HCCL_WATCHDOG)) {
+    MsException::Instance().CheckException();
+  }
   DoAsyncCkpt(graph);
   if (IsEnableRefMode()) {
     if (!RunGraphRefMode(graph, inputs)) {

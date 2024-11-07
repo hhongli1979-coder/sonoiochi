@@ -1,11 +1,13 @@
-.. py:property:: shift
+.. py:method:: shift
+    :property:
 
     Return the shift parameter of the bijector.
 
     Returns
         Tensor, the shift parameter of the bijector.
 
-.. py:property:: scale
+.. py:method:: scale
+    :property:
 
     Return the scale parameter of the bijector.
 

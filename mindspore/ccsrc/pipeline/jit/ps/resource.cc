@@ -474,7 +474,6 @@ BuiltInTypeMap &GetMethodMap() {
        {"ne", std::string("ne")},                                          // ne()
        {"not_equal", std::string("not_equal")},                            // not_equal()
        {"new_zeros", std::string("new_zeros")},                            // new_zeros()
-       {"zero_", std::string("zero_")},                                    // zero_()
        {"new_ones", std::string("new_ones")},                              // new_ones()
        {"sgn", std::string("sgn")},                                        // sgn()
        {"sign", std::string("sign")},                                      // sign()
@@ -695,9 +694,7 @@ void Resource::GetCompileCacheResource(const py::list &compile_cache_dep_files, 
       MS_LOG(WARNING) << "Check the consistency of dependency files hash failed. Execute all the compilation actions.";
       return;
     }
-    if (!common::UseHostCollective()) {
-      context.set_init_compile_cache(true);
-    }
+    context.set_init_compile_cache(true);
     compile_cache_manager_->InitCompileCacheHash(compile_cache_dep_files);
     *compile_cache_consistent = compile_cache_manager_->CanLoadCache();
     if (!*compile_cache_consistent) {

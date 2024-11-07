@@ -1,4 +1,5 @@
-.. py:property:: rate
+.. py:method:: rate
+    :property:
 
     Return rate.
 

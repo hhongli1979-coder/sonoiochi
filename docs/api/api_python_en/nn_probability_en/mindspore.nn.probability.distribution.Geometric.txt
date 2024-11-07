@@ -1,4 +1,5 @@
-.. py:property:: probs
+.. py:method:: probs
+    :property:
 
     Return the probability of success.
 

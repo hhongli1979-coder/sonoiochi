@@ -28,7 +28,6 @@ class ConstructGraph {
   ConstructGraph();
   const std::shared_ptr<session::KernelGraph> &GetGraph() const;
   ParameterPtr NewScalarInput(const std::string &name, const TypePtr &type);
-  ParameterPtr NewScalarInput(const std::string &name, const ValuePtr &value, const TypePtr &type);
   ParameterPtr NewTensorInput(const std::string &name, const TypePtr &type, const ShapeVector &shape);
   ParameterPtr NewTupleInput(const std::string &name, const std::vector<std::pair<TypePtr, ShapeVector>> &pairs,
                              bool use_scalar = false);

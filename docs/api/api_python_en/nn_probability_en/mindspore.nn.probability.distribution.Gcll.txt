@@ -1,11 +1,13 @@
-.. py:property:: loc
+.. py:method:: loc
+    :property:
 
     Return the loc parameter of the distribution.
 
     Returns
         Tensor, the loc parameter of the distribution.
 
-.. py:property:: scale
+.. py:method:: scale
+    :property:
 
     Return the scale parameter of the distribution.
 

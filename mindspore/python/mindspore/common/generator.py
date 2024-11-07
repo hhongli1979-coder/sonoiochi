@@ -56,6 +56,12 @@ class Generator:
     A generator that manages the state of random numbers and provides seed and offset for random functions.
     When the seed and offset are fixed, the random function generates the same random sequence.
 
+    Inputs:
+        - **step** (int) - Set the step size for offset update.
+
+    Outputs:
+        Tuple consisting of the seed and offset of generator.
+
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
@@ -193,7 +199,7 @@ def manual_seed(seed):  # pylint: disable=redefined-outer-name
         >>> print(initial_seed())
         13
     """
-    return default_generator.manual_seed(seed)
+    default_generator.manual_seed(seed)
 
 
 def initial_seed():

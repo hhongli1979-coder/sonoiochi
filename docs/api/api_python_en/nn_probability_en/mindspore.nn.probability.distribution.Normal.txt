@@ -1,11 +1,13 @@
-.. py:property:: mean
+.. py:method:: mean
+    :property:
 
     Return the mean of the distribution.
 
     Returns
         Tensor, the mean of the distribution.
 
-.. py:property:: sd
+.. py:method:: sd
+    :property:
 
     Return the standard deviation of the distribution.
 

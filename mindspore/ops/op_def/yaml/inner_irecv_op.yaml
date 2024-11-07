@@ -1,6 +1,8 @@
 #operator inner irecv
 inner_comm_irecv:
     args:
+        input:
+            dtype: tensor
         tag:
             dtype: int
         src:
@@ -11,7 +13,6 @@ inner_comm_irecv:
             dtype: str
         dtype:
             dtype: TypeId
-            arg_handler: dtype_to_type_id
     returns:
         output:
             dtype: tensor

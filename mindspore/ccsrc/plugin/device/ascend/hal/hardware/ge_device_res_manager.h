@@ -143,7 +143,6 @@ class GeDeviceResManager : public DeviceResManager {
   std::vector<uint32_t> GetStreamIds() const override;
   void *GetStream(size_t stream_id) const override;
   size_t GetCommunicationStreamID() const override;
-  size_t GetCommunicationStreamIDByGroup(const std::string &group) const override;
   void SetCurrentStreamId(size_t stream_id) override;
   size_t GetCurrentStreamId() const override;
   bool QueryStream(size_t stream_id) const override;
@@ -186,7 +185,6 @@ class GeDeviceResManager : public DeviceResManager {
   bool is_use_cpu_memory_ = false;
   MemUceInfo mem_uce_info_;
   std::mutex mem_uce_info_mutex_;
-  DynamicMemPool *mem_pool_;
 };
 }  // namespace ascend
 }  // namespace device

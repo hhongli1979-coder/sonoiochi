@@ -509,9 +509,11 @@ bool MindRTBackendBase::CompileGraphsByKbkCache(const FuncGraphPtr &func_graph, 
     if (!graph_compiler_->CompileGraphForKernelRunModeUseCache(func_graph, device_context)) {
       return false;
     }
+    PROF_START(LoadBackendInfo);
     if (!LoadBackendInfo()) {
       return false;
     }
+    PROF_END(LoadBackendInfo);
     MS_LOG(INFO) << "Status record: End load backend kernel graph.";
     return true;
   } catch (std::exception &e) {

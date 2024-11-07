@@ -6,7 +6,7 @@ norm:
     p:
       dtype: float
       type_cast: int, tensor
-      default: 2.0
+      default: None
     dim:
       dtype: tuple[int]
       type_cast: int, list[int]
