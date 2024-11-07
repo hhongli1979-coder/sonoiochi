@@ -19,9 +19,10 @@
 
 #include <string>
 #include "ge/ge_api.h"
+#include "include/backend/visible.h"
 
 namespace ge {
-class CustomOperator : public Operator {
+class BACKEND_EXPORT CustomOperator : public Operator {
  public:
   CustomOperator(const string &name, const string &type);
   ~CustomOperator() override{};
