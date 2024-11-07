@@ -23,7 +23,6 @@
 
 namespace mindspore {
 namespace kernel {
-
 class MatmulAllReduceAddRmsNormAscend : public AclnnKernelMod {
  public:
   MatmulAllReduceAddRmsNormAscend() : AclnnKernelMod(std::move("aclnnMatmulAllReduceAddRmsNorm")) {}
@@ -34,9 +33,13 @@ class MatmulAllReduceAddRmsNormAscend : public AclnnKernelMod {
 
  private:
   DEFINE_GET_WORKSPACE_FOR_RESIZE()
-  std::tuple<std::string, double, std::string, int64_t, int64_t>
-  MatmulAllReduceAddRmsNormGenerate(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs);
+  void InitInputAttributes(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs);
   bool is_bias_empty_;
+  double eps_;
+  std::string commName_;
+  std::string reduceOp_;
+  int64_t commTurn_;
+  int64_t streamMode_;
 };
 }  // namespace kernel
 }  // namespace mindspore

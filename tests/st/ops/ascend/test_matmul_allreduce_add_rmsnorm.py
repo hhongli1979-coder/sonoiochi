@@ -103,10 +103,7 @@ def test_matmul_allreduce_addrmsnorm_forward(mode, tensor_type):
         matmulallreduceaddrmsnormnet.set_jit_config(JitConfig(jit_level="O0", infer_boost="on"))
     expect_output = generate_expect_output(x1, x2, bias, residual, gamma, epsilon)
     output = matmulallreduceaddrmsnormnet(x1_tensor, x2_tensor, bias_tensor, residual_tensor, gamma_tensor, epsilon, group)
-    print("expect_output: ")
-    print(expect_output)
-    print("output: ")
-    print(output)
+
     # compare
     assert np.allclose(output[0].float().asnumpy(), expect_output[0], rtol=5e-3, atol=5e-3)
     assert np.allclose(output[1].float().asnumpy(), expect_output[1], rtol=5e-3, atol=5e-3)

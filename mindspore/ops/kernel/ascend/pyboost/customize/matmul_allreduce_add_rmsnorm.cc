@@ -56,6 +56,7 @@ void MatmulAllReduceAddRmsNormAscendCustomize(const std::shared_ptr<OpRunner> &o
       PyBoostUtils::MallocOpInputs(op->device_context(), x1_tensor, x2_tensor, bias_tensor, residual_tensor, gamma_tensor);
       // Malloc for output tensors
       PyBoostUtils::MallocOpOutputs(op->device_context(), op->outputs());
+      // for empty bias input
       if (bias_tensor->ElementsNum() == 0) {
         LAUNCH_ACLNN(aclnnMatmulAllReduceAddRmsNorm, device_context, op->stream_id(), x1_tensor, x2_tensor, nullptr,
         residual_tensor, gamma_tensor, epsilon_imm, group_imm, reduceOp_imm, commTurn_imm, streamMode_imm, outputs[kIndex0], outputs[kIndex1]);
