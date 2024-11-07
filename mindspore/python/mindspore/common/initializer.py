@@ -18,9 +18,11 @@ from __future__ import absolute_import
 
 import numbers
 import math
+import os
 
 from functools import reduce
 import numpy as np
+from mindspore import log as logger
 from mindspore.common.seed import get_seed, _get_graph_seed
 from mindspore.common import dtype as mstype
 from mindspore.common.tensor import Tensor
@@ -106,12 +108,18 @@ def _numpy_seed():
 def _init_random_normal(mean, sigma, shape):
     if sigma < 0:
         raise ValueError("sigma < 0")
+    if os.getenv('MS_DEV_SKIP_PARAM_RANDOM_INIT'):
+        data = np.zeros(shape=shape, dtype=np.float32)
+        return data
     data = np.ndarray(shape=shape, dtype=np.float32)
     _random_normal(_numpy_seed(), data, mean, sigma)
     return data
 
 
 def _init_random_uniform(a, b, shape):
+    if os.getenv('MS_DEV_SKIP_PARAM_RANDOM_INIT'):
+        data = np.zeros(shape=shape, dtype=np.float32)
+        return data
     data = np.ndarray(shape=shape, dtype=np.float32)
     _random_uniform(_numpy_seed(), data, a, b)
     return data
@@ -120,6 +128,9 @@ def _init_random_uniform(a, b, shape):
 def _init_truncated_normal(a, b, mean, sigma, shape):
     if sigma < 0:
         raise ValueError("sigma < 0")
+    if os.getenv('MS_DEV_SKIP_PARAM_RANDOM_INIT'):
+        data = np.zeros(shape=shape, dtype=np.float32)
+        return data
     data = np.ndarray(shape=shape, dtype=np.float32)
     _truncated_normal(_numpy_seed(), data, a, b, mean, sigma)
     return data
@@ -139,7 +150,7 @@ class Zero(Initializer):
     """
 
     def _initialize(self, arr):
-        arr.fill(0)
+        pass
 
 
 @_register('ones')
@@ -156,7 +167,8 @@ class One(Initializer):
     """
 
     def _initialize(self, arr):
-        arr.fill(1)
+        ones = np.ones(shape=arr.shape, dtype=arr.dtype)
+        _assignment(arr, ones)
 
 
 def _calculate_fan_in_and_fan_out(shape):

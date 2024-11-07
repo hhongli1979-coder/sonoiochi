@@ -2797,7 +2797,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             self.slice_num_of_persistent_data_ = slice_num_of_persistent_data
 
         try:
-            data = np.ndarray(data_shape, dtype=mstype.dtype_to_nptype(self.dtype))
+            data = np.zeros(data_shape, dtype=mstype.dtype_to_nptype(self.dtype))
         except ValueError as e:
             msg = "Error shape={}".format(shape)
             logger.critical(msg)
@@ -2834,7 +2834,9 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
         with seed_context(self.init):
             if slice_num_of_persistent_data == 1:
+                logger.warning(f"start to init data: shape={data_shape}")
                 self.init(data)
+                logger.warning(f"init data finish")
         self.init = None
 
         # At embedding cache scenes. When size of tensor is out of range, we store data to persistent storage
