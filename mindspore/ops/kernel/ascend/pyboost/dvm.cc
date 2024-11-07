@@ -70,6 +70,7 @@ void DvmCall(OpRunner *op, const F &func, const Args &... inputs) {
   op->ProfileMemoryInfo();
   PyBoostUtils::PrepareOpInputs(context, stream, inputs...);
   auto k = static_cast<DvmKernelAscend *>(DvmKernelManager::Instance().Get(context, stream));
+  MS_LOG(DEBUG) << "kernel id is " << k->id();
   auto tensor = func(k);
   tensor->set_need_pipeline_sync(true);
   auto &outputs = const_cast<std::vector<tensor::BaseTensorPtr> &>(op->outputs());
@@ -85,6 +86,7 @@ void UnaryCall(const OpRunnerPtr &op, const BaseTensorPtr &input, std::vector<te
   // invoke this function before calling DvmKernelAscend::Input which needs DeviceAddress
   PyBoostUtils::PrepareOpInputs(device_context, stream_id, input);
   auto k = static_cast<DvmKernelAscend *>(DvmKernelManager::Instance().Get(device_context, stream_id));
+  MS_LOG(DEBUG) << "kernel id is " << k->id();
   auto obj = k->kernel_.Unary(op_type, k->Input(input));
   outputs->push_back(std::make_shared<tensor::BaseTensor>(input->data_type(), input->shape()));
   (*outputs)[0]->set_need_pipeline_sync(true);
@@ -101,6 +103,7 @@ void BinaryCall(const OpRunnerPtr &op, const BaseTensorPtr &input_tensor, const 
   auto stream_id = op->stream_id();
   PyBoostUtils::PrepareOpInputs(device_context, stream_id, input_tensor, other_tensor);
   auto k = static_cast<DvmKernelAscend *>(DvmKernelManager::Instance().Get(device_context, stream_id));
+  MS_LOG(DEBUG) << "kernel id is " << k->id();
   auto obj = k->kernel_.Binary(op_type, k->Input(input_tensor), k->Input(other_tensor));
   outputs->push_back(std::make_shared<tensor::BaseTensor>(input_tensor->data_type(), k->GetShape(obj)));
   (*outputs)[0]->set_need_pipeline_sync(true);

@@ -36,10 +36,13 @@ class BACKEND_EXPORT DvmKernel {
   }
   const device::DeviceContext *device_context() const { return device_context_; }
   size_t stream_id() const { return stream_id_; }
+  void set_id(size_t id) { id_ = id; }
+  size_t id() const { return id_; }
 
  protected:
   const device::DeviceContext *device_context_;
   size_t stream_id_;
+  size_t id_{0};
 };
 
 class BACKEND_EXPORT DvmKernelManager {
@@ -60,6 +63,7 @@ class BACKEND_EXPORT DvmKernelManager {
     }
     current_ = NewKernel();
     current_->Reset(context, stream);
+    current_->set_id(id_.fetch_add(1, std::memory_order_relaxed));
     return current_;
   }
 
@@ -92,6 +96,7 @@ class BACKEND_EXPORT DvmKernelManager {
   std::queue<DvmKernel *> pool_;
   std::mutex mutex_;
   DvmKernel *current_{nullptr};
+  std::atomic<size_t> id_{0};
 };
 
 // before run/push current task, should generate dvm device task first
