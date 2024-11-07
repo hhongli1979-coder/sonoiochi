@@ -16,5 +16,6 @@
 
 from ._check_version import check_version_and_env_config
 from .run_check import run_check
+from .run_order_check import run_order_check
 
-__all__ = ['run_check']
+__all__ = ['run_check', 'run_order_check']

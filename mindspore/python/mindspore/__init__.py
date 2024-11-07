@@ -15,7 +15,7 @@
 """.. MindSpore package."""
 from __future__ import absolute_import
 
-from mindspore.run_check import run_check
+from mindspore.run_check import run_check, run_order_check
 from mindspore import common, dataset, mindrecord, train, log, amp
 from mindspore import profiler, communication, numpy, parallel, hal
 from mindspore.common import *
@@ -41,7 +41,7 @@ from mindspore import _install_custom
 from mindspore import mint
 from mindspore.ops_generate import arg_dtype_cast, arg_handler
 
-__all__ = ["run_check"]
+__all__ = ["run_check", "run_order_check"]
 __all__.extend(__version__)
 __all__.extend(common.__all__)
 __all__.extend(train.__all__)

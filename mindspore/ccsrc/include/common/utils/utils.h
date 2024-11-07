@@ -641,6 +641,10 @@ constexpr auto kDefaultGroup = "DefaultGroup";
 constexpr auto kKernelGroup = "KernelGroup";
 constexpr auto kGraphGroup = "GraphGroup";
 
+// dump execute order
+constexpr auto kExecuteOrderFileName = "execute_order.csv";
+constexpr auto kExecuteOrderInfoFileName = "execute_order_info.csv";
+
 // compile cache
 constexpr auto kUniqueCacheName = "UniqueCacheName";
 constexpr auto kDistributedSplit = "distribtued_split";
