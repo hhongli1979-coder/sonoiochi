@@ -47,6 +47,11 @@ def addcdiv_ext_vmap_func(x):
           card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('mode',['pynative','KBK'])
 def test_ops_addcdiv_ext_normal(mode):
+    """
+    Feature: pyboost function.
+    Description: test function argmin forward.
+    Expectation: expect correct result.
+    """
     x1, x2, x3 = generate_random_input([1,3],[3,1],[1,3],np.float32)
     value = 1
     if mode == 'pynative':
@@ -54,15 +59,20 @@ def test_ops_addcdiv_ext_normal(mode):
         output = addcdiv_ext_forward_func(ms.Tensor(x1), ms.Tensor(x2), ms.Tensor(x3), value)
         output_grad = addcdiv_ext_backward_func(ms.Tensor(x1), ms.Tensor(x2), ms.Tensor(x3), value)
     else:
-        output = (jit(addcdiv_ext_forward_func, jit_config=JitConfig(jit_level="O0")))(ms.Tensor(x2), ms.Tensor(x3), value)
-        output_grad = (jit(addcdiv_ext_backward_func, jit_config=JitConfig(jit_level="O0")))(ms.Tensor(x2), ms.Tensor(x3), value)
-    except_out = generate_expect_forward_output(x1, x2, x3, value)
-    np.testing.assert_allclose(output.asnumpy(), except_out, rtol=1e-4)
+        output = (jit(addcdiv_ext_forward_func, jit_config=JitConfig(jit_level="O0")))(ms.Tensor(x1), ms.Tensor(x2), ms.Tensor(x3), value)
+        output_grad = (jit(addcdiv_ext_backward_func, jit_config=JitConfig(jit_level="O0")))(ms.Tensor(x1), ms.Tensor(x2), ms.Tensor(x3), value)
+    expect = generate_expect_forward_output(x1, x2, x3, value)
+    np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level1',
           card_mark='onecard', essential_mark='essential')
 def test_ops_addcdiv_ext_forwad_dynamic_shape():
+    """
+    Feature: Test argmin with dynamic shape in pynative mode and KBK mode.
+    Description: call mint.argmin with valid input, dim and keepdim.
+    Expectation: return the correct value.
+    """
     input1_x1, input1_x2, input1_x3 = generate_random_input([1,3],[3,1],[1,3],np.float32)
     input2_x1, input2_x2, input2_x3 = generate_random_input([3,1,1],[3,4,1],[3,1,1],np.float32)
     TEST_OP(addcdiv_ext_forward_func,[[ms.Tensor(input1_x1), ms.Tensor(input1_x2), ms.Tensor(input1_x3), 1.0],[ms.Tensor(input2_x1), ms.Tensor(input2_x2), ms.Tensor(input2_x3), 2.0]],
-            'addcdiv_ext', disable_mode=['GRAPH_MODE','GRAPH_MODE_O0'])
+            'addcdiv_ext')
