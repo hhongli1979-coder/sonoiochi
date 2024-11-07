@@ -20,11 +20,13 @@
 #include "kernel/common/pyboost/auto_generate/addcdiv_ext.h"
 #include "ir/tensor.h"
 #include "ir/scalar.h"
+#include <memory>
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-  tensor::BaseTensorPtr AddcdivAscendCustomize(const std::shared_ptr<Oprunner> &op, const BaseTensorPtr &input_tensor, const BaseTensorPtr &tensor1_tensor, const BaseTensorPtr &tensor2_tensor, const ScalarPtr &value) override;
+  tensor::BaseTensorPtr AddcdivAscendCustomize(const std::shared_ptr<Oprunner> &op, const BaseTensorPtr &input_tensor, 
+    const BaseTensorPtr &tensor1_tensor, const BaseTensorPtr &tensor2_tensor, const ScalarPtr &value) override;
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore
