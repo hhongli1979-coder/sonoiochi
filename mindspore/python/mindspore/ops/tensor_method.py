@@ -568,7 +568,7 @@ def tensor_max(input):
     return max_(input)
 
 
-def deprecated_tensor_max(input, axis=None, keepdims=False, *, initial=None, where=None, return_indices=False):
+def deprecated_tensor_max(input, axis=None, keepdims=False, *, initial=None, where=True, return_indices=False):
     if isinstance(axis, (list, tuple)):
         reduce_max = P.ReduceMax
         maximum = F.maximum
@@ -800,8 +800,14 @@ def deprecated_tensor_where(input, condition, y):
 # 147 isinf
 
 # 148 not_equal
+def tensor_not_equal(input, other):
+    return F.ne(input, other)
+
 
 # 149 triu
+def tensor_triu(input, diagonal=0):
+    return F.triu(input, diagonal)
+
 
 # 150 __eq__
 
