@@ -52,7 +52,9 @@ def test_full_like_normal(mode):
     np.testing.assert_allclose(output.asnumpy(), expect_out, rtol=1e-3)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@pytest.mark.level1
+@pytest.mark.env_onecard
+@pytest.mark.platform_arm_ascend_training
 def test_full_like_dynamic_shape():
     """
     Feature: Test full_like with dynamic shape in graph mode.
