@@ -2860,9 +2860,12 @@ def _gather_tasks(unified_safetensors_dir, predict_strategy, network, dst_safete
 def load_distributed_checkpoint(network, checkpoint_filenames=None, predict_strategy=None,
                                 train_strategy_filename=None, strict_load=False, dec_key=None, dec_mode='AES-GCM',
                                 format='ckpt', unified_safetensors_dir=None, dst_safetensors_dir=None, rank_id=None,
-                                output_format='ckpt', name_map=None, max_process_num=64):
+                                output_format='safetensors', name_map=None, max_process_num=64):
     """
     Load checkpoint into net for distributed predication. Used in the case of distributed inference.
+
+    Note:
+        `output_format` will only take effect when `format` is set to `safetensors` and `network` is set to `None`.
 
     Args:
         network (Cell): Network for distributed predication.
@@ -2892,7 +2895,7 @@ def load_distributed_checkpoint(network, checkpoint_filenames=None, predict_stra
                        globally by initializing the network; In save mode, save the file according to the input
                        sequence number. If it is not input, save the entire file.
         output_format (str, optional): Control the format of the output checkpoint after conversion.
-            It can be set to either "ckpt" or "safetensors". Default: "ckpt".
+            It can be set to either "ckpt" or "safetensors". Default: "safetensors".
         name_map (dict): The weight mapping dictionary will modify the weight names according to the mapping
             dictionary before loading or saving the segmented weights into the network. Default: None.
         max_process_num (int): Maximum number of processes. Default: 64.
