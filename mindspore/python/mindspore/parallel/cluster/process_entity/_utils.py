@@ -16,6 +16,7 @@
 import os
 import json
 import socket
+import ipaddress
 import mindspore.log as logger
 
 def _generate_cmd(cmd, cmd_args, output_name):
@@ -92,6 +93,23 @@ def _is_local_ip(ip_address):
                 return True
     return False
 
+
+def _get_ip_by_hostname(hostname):
+    """
+    Convert hostname to ip address.
+
+    """
+    try:
+        ipaddress.IPv4Address(hostname)
+        return hostname
+    except ipaddress.AddressValueError:
+        try:
+            ip_address = socket.gethotbyname(hostname)
+            logger.info(f"Convert input host name:{hostname} to ip address:{ip_address}.")
+            return ip_address
+        except socket.gaierror as e:
+            raise RuntimeError(f"DNS resolution failed: {e}. Please check whether the correct host name is input.")
+    
 
 def _send_scale_num(url, scale_num):
     """
