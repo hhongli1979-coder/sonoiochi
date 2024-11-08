@@ -16,33 +16,40 @@ import pytest
 import numpy as np
 import mindspore as ms
 from mindspore.common import dtype as mstype
-from mindspore import mint, Tensor, jit, JitConfig, nn
+from mindspore import mint, Tensor, jit, JitConfig, nn, context
 from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
 from tests.mark_utils import arg_mark
+from tests.st.utils import test_utils
 
 
+@test_utils.run_with_cell
 def full_like_forward_func(x, fill_value, dtype):
     y = mint.full_like(x, fill_value, dtype=dtype)
     return y
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+@pytest.mark.level0
+@pytest.mark.env_onecard
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.parametrize("mode", ['pynative', 'KBK'])
 def test_full_like_normal(mode):
     """
     Feature: mint.full_like
     Description: Verify the result of mint.full_like
     Expectation: success
     """
-    ms.set_context(mode=mode)
-    if mode == ms.GRAPH_MODE:
-        ms.context.set_context(jit_level='O0')
     x = Tensor([[[0, 1, 2, 3], [4, 5, 6, 7], [8, 9, 10, 11]]], dtype=mstype.int32)
     fill_value = 11
     dtype = mstype.float32
-    out = full_like_forward_func(x, fill_value, dtype)
     expect_out = np.array([[[11, 11, 11, 11], [11, 11, 11, 11], [11, 11, 11, 11]]], dtype=np.float32)
-    assert np.allclose(out.asnumpy(), expect_out)
+    if mode == 'pynative':
+        context.set_context(mode=ms.PYNATIVE_MODE)
+        output = full_like_forward_func(x, fill_value, dtype)
+    else:
+        context.set_context(mode=ms.GRAPH_MODE)
+        output = (jit(full_like_forward_func, jit_config=JitConfig(jit_level="O0")))(x, fill_value, dtype)
+    np.testing.assert_allclose(output.asnumpy(), expect_out, rtol=1e-3)
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
