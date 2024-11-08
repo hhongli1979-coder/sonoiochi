@@ -21,7 +21,7 @@ from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
 from tests.mark_utils import arg_mark
 
 
-def full_like_forward_func(x, fill_value, dtype=None):
+def full_like_forward_func(x, fill_value, dtype):
     y = mint.full_like(x, fill_value, dtype=dtype)
     return y
 
@@ -40,7 +40,7 @@ def test_full_like_normal(mode):
     x = Tensor([[[0, 1, 2, 3], [4, 5, 6, 7], [8, 9, 10, 11]]], dtype=mstype.int32)
     fill_value = 11
     dtype = mstype.float32
-    out = full_like_forward_func(x, fill_value, dtype=dtype)
+    out = full_like_forward_func(x, fill_value, dtype)
     expect_out = np.array([[[11, 11, 11, 11], [11, 11, 11, 11], [11, 11, 11, 11]]], dtype=np.float32)
     assert np.allclose(out.asnumpy(), expect_out)
 
