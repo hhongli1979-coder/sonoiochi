@@ -502,13 +502,16 @@ void MindRTBackend::RunGraphByActors(const ActorInfo &actor_info, const GraphCom
     }
   }
 
-  auto input_tensors = GetRunGraphInputs(graph_compiler_info, args);
-  if (graphs.size() > input_tensors.size()) {
-    MS_LOG(EXCEPTION) << "The actor_set " << actor_info << " graphs size " << graphs.size()
-                      << " should less than or equal to inputs size " << input_tensors.size();
+  std::vector<std::vector<tensor::TensorPtr>> input_tensors;
+  if (!EnableInputOptimize()) {
+    input_tensors = GetRunGraphInputs(graph_compiler_info, args);
+    if (graphs.size() > input_tensors.size()) {
+      MS_LOG(EXCEPTION) << "The actor_set " << actor_info << " graphs size " << graphs.size()
+                        << " should less than or equal to inputs size " << input_tensors.size();
+    }
+    pynative::GraphAdapter::HandleHeterogeneousTensors(input_tensors, device_contexts, actor_set);
+    CreateKernelTensor(input_tensors, device_contexts);
   }
-  pynative::GraphAdapter::HandleHeterogeneousTensors(input_tensors, device_contexts, actor_set);
-  CreateKernelTensor(input_tensors, device_contexts);
 
   // Release GIL and run actor DAG.
   GilReleaseWithCheck release_gil;

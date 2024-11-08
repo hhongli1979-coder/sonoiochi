@@ -228,7 +228,9 @@ void SuperKernelActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *const con
           (void)memory_free_list.emplace_back(input_data->data_);
         }
       } else {
-        CorrectRefCount(index, input_data->data_);
+        if (!EnableInputOptimize()) {
+          CorrectRefCount(index, input_data->data_);
+        }
       }
     }
     memory_free_lists_.push(memory_free_list);
@@ -527,6 +529,17 @@ void SuperKernelActor::UpdateOutputAddress(
   }
 }
 
+void FetchParameter(const KernelActorPtr &kernel_actor, OpContext<DeviceTensor> *const context) {
+  if (!EnableInputOptimize()) {
+    return;
+  }
+  for (const auto &parameter_index : kernel_actor->parameter_indexs_) {
+    auto device_tensor =
+      FetchParameter(parameter_index.second, context, kernel_actor->device_contexts_[0], kernel_actor->GetAID());
+    kernel_actor->input_device_tensors_[parameter_index.first] = device_tensor.get();
+  }
+}
+
 bool SuperKernelActor::LaunchAllKernels(OpContext<DeviceTensor> *const context) {
   size_t kernel_num = kernel_actors_.size();
   for (size_t i = 0; i < kernel_num; i++) {
@@ -543,7 +556,16 @@ bool SuperKernelActor::LaunchAllKernels(OpContext<DeviceTensor> *const context) 
     const auto &iter = kernel_input_to_graph_input_indices_.find(kernel.get());
     if (iter != kernel_input_to_graph_input_indices_.end()) {
       std::vector<std::pair<size_t, size_t>> &input_to_graph_input_indices = iter->second;
+      FetchParameter(kernel_actor, context);
       for (const auto &item : input_to_graph_input_indices) {
+        if (EnableInputOptimize()) {
+          if (input_device_tensors_[item.second] == nullptr) {
+            input_device_tensors_[item.second] = kernel_actor->input_device_tensors_[item.first];
+          }
+          if (param_first_used_kernel_actors_.at(item.second) == kernel_actor) {
+            CorrectRefCount(item.second, input_device_tensors_[item.second]);
+          }
+        }
         kernel_actor->SetInputDeviceTensor(input_device_tensors_[item.second], item.first);
         kernel_actor->memory_free_list_[item.first] = input_device_tensors_[item.second];
         kernel_actor->CopyInputDeviceTensor(input_device_tensors_[item.second], item.first, context);

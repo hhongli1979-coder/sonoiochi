@@ -148,6 +148,22 @@ void OutputActor::ClearOutputCache() {
   current_count_ = 0;
 }
 
+void OutputActor::FetchParameterInput(OpContext<DeviceTensor> *const context) {
+  if (!EnableInputOptimize()) {
+    return;
+  }
+  for (const auto &parameter_index : parameter_indexs_) {
+    auto output_position = parameter_index.first;
+    if (output_position >= device_contexts_.size()) {
+      MS_LOG(ERROR) << "The output position is of range: " << output_position;
+      return;
+    }
+    auto &device_context = device_contexts_[output_position];
+    auto device_tensor = FetchParameter(parameter_index.second, context, device_context, GetAID());
+    output_device_tensors_[output_position] = device_tensor.get();
+  }
+}
+
 void OutputActor::RunOpControl(AID *const, OpContext<DeviceTensor> *const context) {
   ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kOutputProcess, GetAID().Name());
   MS_EXCEPTION_IF_NULL(context);
@@ -197,6 +213,8 @@ void OutputActor::RunOpControl(AID *const, OpContext<DeviceTensor> *const contex
       const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(device_tensor_store_key.second, 0, false);
       output_device_tensors_[device_tensor_store_key.first] = device_tensor.get();
     }
+
+    FetchParameterInput(context);
 
     current_outputs_num_ = 0;
     current_count_ = 0;

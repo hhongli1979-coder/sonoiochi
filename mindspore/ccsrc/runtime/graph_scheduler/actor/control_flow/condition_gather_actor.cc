@@ -153,6 +153,8 @@ void ConditionGatherActor::FetchInput(OpContext<DeviceTensor> *const context) {
     input_device_tensors_[device_tensor_store_key.first - start_index] = device_tensor.get();
   }
 
+  ControlActor::FetchParameterInput(context);
+
   if (output_data_.size() != output_data_arrows_.size()) {
     MS_LOG(EXCEPTION) << "Invalid output data size:" << output_data_.size()
                       << " and output data arrow size:" << output_data_arrows_.size() << " for actor:" << GetAID();
