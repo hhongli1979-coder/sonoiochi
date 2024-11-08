@@ -138,6 +138,7 @@ void DvmKernelAscend::Flush() {
       runtime::OpExecutor::DispatchLaunchTask([this, stream_ptr]() {
         runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative,
                                            runtime::ProfilerEvent::kPyNativeLaunchTask, "FlushEager", false);
+        MS_LOG(DEBUG) << "Run launch task dvm kernel start, kernel id is " << id();
         if (profiler::Profiler::GetInstance(kAscendDevice)->GetEnableFlag()) {
           kernel_.EagerMsProfLaunch(stream_ptr);
         } else {
@@ -155,6 +156,7 @@ void DvmKernelAscend::Flush() {
           cross_stream_addrs_.clear();
         }
         Clear();
+        MS_LOG(DEBUG) << "Run launch task dvm kernel end, kernel id is " << id();
       });
     }
     MS_LOG(DEBUG) << "Run device task dvm kernel end, kernel id is " << id();
