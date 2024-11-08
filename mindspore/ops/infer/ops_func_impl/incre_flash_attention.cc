@@ -31,6 +31,7 @@
 
 namespace mindspore {
 namespace ops {
+namespace {
 constexpr size_t kInputQueryBSHRank = 3;
 constexpr size_t kInputQueryBNSDRank = 4;
 
@@ -369,6 +370,7 @@ BaseShapePtr IncreFlashAttentionInferShape(const PrimitivePtr &primitive,
     return IncreFlashAttentionInferShapeBNSD(primitive, input_args);
   }
 }
+}  // namespace
 
 BaseShapePtr IncreFlashAttentionFuncImpl::InferShape(const PrimitivePtr &primitive,
                                                      const std::vector<AbstractBasePtr> &input_args) const {

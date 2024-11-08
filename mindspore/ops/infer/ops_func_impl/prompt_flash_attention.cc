@@ -32,6 +32,7 @@
 
 namespace mindspore {
 namespace ops {
+namespace {
 constexpr size_t kInputQueryBSHRank = 3;
 constexpr size_t kInputQueryBNSDRank = 4;
 constexpr int64_t SPARSE_LEFTUP_ATTENTION_SIZE = 2048;
@@ -297,6 +298,7 @@ ShapeVector InferShapeBNSD(const PrimitivePtr &primitive, const std::vector<Abst
 
   return ShapeVector{dim_b, q_n, dim_q_s, dim_d};
 }
+}  // namespace
 
 BaseShapePtr PromptFlashAttentionFuncImpl::InferShape(const PrimitivePtr &primitive,
                                                       const std::vector<AbstractBasePtr> &input_args) const {
