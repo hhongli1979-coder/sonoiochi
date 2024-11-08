@@ -115,6 +115,24 @@ static const size_t kDefaultRetryInterUpper = 5;
     }                                                                          \
   } while (false)
 
+#define EXECUTE_WITH_RETRY_U(func, retry, interval, err_msg)                     \
+  do {                                                                         \
+    bool success = false;                                                      \
+    for (size_t i = 1; i <= retry; ++i) {                                      \
+      success = func();                                                        \
+      if (!success) {                                                          \
+        MS_LOG(WARNING) << err_msg << ", retry(" << i << "/" << retry << ")."; \
+        (void)usleep(100000);                                                 \
+      } else {                                                                 \
+        break;                                                                 \
+      }                                                                        \
+    }                                                                          \
+    if (!success) {                                                            \
+      return false;                                                            \
+    }                                                                          \
+  } while (false)
+
+
 #define EXECUTE_WITH_TIMEOUT(func, interval, err_msg, success, time) \
   do {                                                               \
     success = false;                                                 \

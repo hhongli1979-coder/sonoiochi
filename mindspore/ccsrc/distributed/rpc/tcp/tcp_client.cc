@@ -67,7 +67,7 @@ void TCPClient::Finalize() {
 }
 
 bool TCPClient::Connect(const std::string &dst_url, size_t retry_count, const MemFreeCallback &free_cb) {
-  unsigned int interval = 2;
+//  unsigned int interval = 2;
   for (size_t i = 0; i < retry_count; ++i) {
     if (tcp_comm_->Connect(dst_url, free_cb)) {
       MS_LOG(INFO) << "Connected to the tcp server " << dst_url << " successfully.";
@@ -79,7 +79,7 @@ bool TCPClient::Connect(const std::string &dst_url, size_t retry_count, const Me
         MS_LOG(ERROR) << "Can not disconnect from the server: " << dst_url;
         return false;
       }
-      (void)sleep(interval);
+      (void)usleep(100000);
     }
   }
   return false;

@@ -273,7 +273,8 @@ bool QueryFinishTransform(const std::string &actor_set_name) {
       }
     }
     if (!success) {
-      (void)sleep(kInterval);
+      MS_LOG(WARNING) << "sleep sleep sleep";
+      (void)usleep(100000);
     } else {
       break;
     }

@@ -31,6 +31,8 @@
 #include "ps/core/comm_util.h"
 #include "ps/core/cluster_config.h"
 #include "include/common/debug/common.h"
+#include "utils/profile.h"
+
 
 namespace mindspore {
 namespace distributed {
@@ -72,13 +74,18 @@ std::shared_ptr<ClusterContext> ClusterContext::instance() {
 }
 
 bool ClusterContext::Initialize() {
+  MS_LOG(WARNING) << "**** ClusterContext::Initialize() *****";
+  double t1 = GetTime();
   if (inited_) {
     MS_LOG(INFO) << "The cluster has been initialized.";
     return true;
   }
-
+  double t2 = GetTime();
+  MS_LOG(WARNING) << "****ClusterContext::Initialize() t2-t1 time: " << t2 - t1;
   // Step 1: Initialize cluster configuration.
   InitClusterConfig();
+  double t3 = GetTime();
+  MS_LOG(WARNING) << "****ClusterContext::Initialize() t3-t2 time: " << t3 - t2;
 
   // Step 2: Build network for this cluster. Every process will block in this method until networking is done.
   if (!BuildCluster()) {
@@ -86,6 +93,8 @@ bool ClusterContext::Initialize() {
     MS_LOG(ERROR) << "Building networking for " << node_role_ << " failed.";
     return false;
   }
+  double t4 = GetTime();
+  MS_LOG(WARNING) << "****ClusterContext::Initialize() t4-t3 time: " << t4 - t3;
 
   // Step 3: Initialize some modules for the node, e.g., actor route table proxy.
   if (!IsScheduler()) {
@@ -95,6 +104,8 @@ bool ClusterContext::Initialize() {
     actor_route_table_proxy_ = std::make_shared<ActorRouteTableProxy>(cgn);
     MS_EXCEPTION_IF_NULL(actor_route_table_proxy_);
   }
+  double t5 = GetTime();
+  MS_LOG(WARNING) << "****ClusterContext::Initialize() t5-t4 time: " << t5 - t4;
 
   inited_ = true;
   finalized_ = false;
@@ -192,7 +203,9 @@ bool ClusterContext::BuildCluster() {
     return this->node_base_->Initialized();
   };
   size_t retry_num = node_base_->topo_timeout() / topology::kExecuteInterval;
-  EXECUTE_WITH_RETRY(check_func, retry_num, topology::kExecuteInterval, "Topology build timed out.");
+//  EXECUTE_WITH_RETRY(check_func, retry_num, topology::kExecuteInterval, "Topology build timed out.");
+  EXECUTE_WITH_RETRY_U(check_func, retry_num, topology::kExecuteInterval, "Topology build timed out.");
+
   PROF_END(BuildCluster);
   MS_LOG(WARNING) << "Cluster is successfully initialized.";
 

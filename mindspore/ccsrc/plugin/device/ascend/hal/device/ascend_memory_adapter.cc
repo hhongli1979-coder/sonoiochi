@@ -22,6 +22,8 @@
 #include "transform/symbol/acl_rt_symbol.h"
 #include "transform/symbol/symbol_utils.h"
 #include "utils/ms_utils.h"
+#include "utils/profile.h"
+
 
 namespace mindspore {
 namespace device {
@@ -94,15 +96,17 @@ size_t AscendMemAdapter::GetDeviceMemSizeFromContext() const {
 }
 
 bool AscendMemAdapter::Initialize() {
+  double t1 = GetTime();
+  MS_LOG(WARNING) << "****AscendMemAdapter::Initialize start*****";
   if (initialized_) {
     return true;
   }
-
+  MS_LOG(WARNING) << "****AscendMemAdapter::Initialize UseSimulationApi()*****";
   if (UseSimulationApi()) {
     SimulationInitialize();
     return true;
   }
-
+  MS_LOG(WARNING) << "****AscendMemAdapter::Initialize MsContext::GetInstance()*****";
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   auto ret = CALL_ASCEND_API(aclrtGetMemInfo, ACL_HBM_MEM, &device_hbm_free_size_, &device_hbm_total_size_);
@@ -110,6 +114,7 @@ bool AscendMemAdapter::Initialize() {
     MS_LOG(EXCEPTION) << "Internal Error: Get Device HBM memory size failed, ret = " << ret
                       << ", total HBM size :" << device_hbm_total_size_;
   }
+  double t2 = GetTime();
 
   if (device_hbm_free_size_ < LongToSize(DoubleToLong(device_hbm_total_size_ * kHalfRatio))) {
     unsigned int device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
@@ -119,11 +124,14 @@ bool AscendMemAdapter::Initialize() {
                     << " Device HBM free size:" << device_hbm_free_size_
                     << " may be other processes occupying this card, check as: ps -ef|grep python";
   }
+  double t3 = GetTime();
 
   // get user define max backend memory
   auto user_define_ms_size = GetDeviceMemSizeFromContext();
   auto recommend_mem_size_for_others = LongToSize(DoubleToLong(device_hbm_free_size_ * kReservedMemoryRatio));
   size_t reserved_mem_size_for_others;
+  double t4 = GetTime();
+
   if (user_define_ms_size == 0) {
     ms_used_hbm_size_ = DoubleToLong(device_hbm_free_size_ * kMSMemoryRatio);
     // sub the extra reserved 10mb after rounding down the 2mb
@@ -148,6 +156,7 @@ bool AscendMemAdapter::Initialize() {
                          "'variable_memory_max_size'/'max_device_memory'";
     }
   }
+  double t6 = GetTime();
 
   if (AscendVmmAdapter::GetInstance().IsEnabled()) {
     ms_used_hbm_size_ = SizeToLong(AscendVmmAdapter::GetInstance().GetRoundDownAlignSize(ms_used_hbm_size_));
@@ -157,6 +166,7 @@ bool AscendMemAdapter::Initialize() {
     ms_used_hbm_size_ = SizeToLong(GetRoundDownAlignSize(ms_used_hbm_size_));
   }
   max_available_ms_hbm_size_ = ms_used_hbm_size_;
+  double t7 = GetTime();
 
   auto get_init_info = [this, &reserved_mem_size_for_others, &recommend_mem_size_for_others,
                         &user_define_ms_size]() -> std::string {
@@ -169,12 +179,16 @@ bool AscendMemAdapter::Initialize() {
         << "G, MindSpore Used HBM Size:" << ms_used_hbm_size_ / kMBToByte << "M.";
     return oss.str();
   };
+  double t8 = GetTime();
 
   MS_LOG(INFO) << get_init_info();
   if (common::IsEnableRuntimeConfig(common::kRuntimeMemoryStat)) {
     std::cout << "[MS_RUNTIME_PROF]" << get_init_info() << std::endl;
   }
   initialized_ = true;
+  double t9 = GetTime();
+  MS_LOG(WARNING) << "****AscendMemAdapter::Initialize() time: t2-t1: "<< t2-t1 << "t3-t2: " << t3-t2 << "t4-t3: " << t4-t3 << "t6-t4: " << t6-t4 << "t7-t6: " << t7-t6 << "t8-t7: " << t8-t7 << "t9-t8: " << t9-t8 ;
+  MS_LOG(WARNING) << "****AscendMemAdapter::Initialize() total time: t9-t1: "<< t9-t1 ;
   return true;
 }
 

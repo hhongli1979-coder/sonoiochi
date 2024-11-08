@@ -16,6 +16,8 @@
 
 #include "plugin/device/ascend/hal/hardware/ascend_collective_comm/multi_ascend_collective_comm_lib.h"
 #include "include/backend/distributed/collective/collective_manager.h"
+#include "utils/profile.h"
+
 
 namespace mindspore {
 namespace device {
@@ -55,10 +57,13 @@ bool MultiAscendCollectiveCommLib::InitializeWatchDog(uint32_t global_rank_id, u
 }
 
 bool MultiAscendCollectiveCommLib::Initialize(uint32_t global_rank, uint32_t global_rank_size, uint32_t local_rank_id) {
+  MS_LOG(WARNING) << "**** MultiAscendCollectiveCommLib::Initialize start*****";
+  double t1 = GetTime();
   global_rank_id_ = global_rank;
   global_rank_size_ = global_rank_size;
   local_rank_id_ = local_rank_id;
 #ifdef ENABLE_INTERNAL_KERNELS
+  double t2 = GetTime();
   if (device::ascend::EnableLccl()) {
     std::string lowlatency_comm_lib_name = GetCurrentDir() + "/ascend/liblowlatency_collective.so";
     auto loader = std::make_shared<CollectiveCommLibLoader>(lowlatency_comm_lib_name);
@@ -77,14 +82,18 @@ bool MultiAscendCollectiveCommLib::Initialize(uint32_t global_rank, uint32_t glo
                        "communication group within single node in KernelByKernel for now.";
     RETURN_IF_FALSE_WITH_LOG(lowlatency_collective_comm_lib_->Initialize(global_rank, global_rank_size, local_rank_id),
                              "Failed to initialize LCCL.");
-    MS_LOG(INFO) << "Successfully initialize LCCL.";
+    MS_LOG(WARNING) << "Successfully initialize LCCL.";
   }
+  double t3 = GetTime();
+  MS_LOG(WARNING) << "****Successfully initialize LCCL. time: t3-t2: "<< t3-t2;
 #endif
   ascend_collective_comm_lib_ = &AscendCollectiveCommLib::GetInstance();
   MS_EXCEPTION_IF_NULL(ascend_collective_comm_lib_);
   RETURN_IF_FALSE_WITH_LOG(ascend_collective_comm_lib_->Initialize(global_rank, global_rank_size, local_rank_id),
                            "Failed to initialize HCCL.");
-  MS_LOG(INFO) << "Successfully initialize HCCL.";
+  MS_LOG(WARNING) << "Successfully initialize HCCL.";
+  double t4 = GetTime();
+  MS_LOG(WARNING) << "****MultiAscendCollectiveCommLib::Initialize time: t4-t1: "<< t4-t1;
   return true;
 }
 

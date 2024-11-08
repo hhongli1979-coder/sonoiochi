@@ -130,7 +130,6 @@ def _slice_parameter(parameter, phase, layout):
         new_tensor = _load_tensor_by_layout(parameter, layout, rank)
         parameter.set_data(new_tensor, True)
 
-
 def _slice_tensor(tensor, layout, rank_id):
     """Slice python tensor obj according to the layout."""
     new_tensor = _load_tensor_by_layout(tensor, layout, rank_id)

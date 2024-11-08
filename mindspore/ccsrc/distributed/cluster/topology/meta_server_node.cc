@@ -510,8 +510,8 @@ void MetaServerNode::UpdateTopoState() {
       }
 
       nodes_mutex_.unlock();
-      static const size_t interval = 3;
-      (void)sleep(interval);
+//      static const size_t interval = 3;
+      (void)usleep(100000);
     }
   } catch (const std::exception &e) {
     nodes_mutex_.unlock();

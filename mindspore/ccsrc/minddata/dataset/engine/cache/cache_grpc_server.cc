@@ -192,6 +192,7 @@ Status CacheServerGreeterImpl::MonitorUnixSocket() {
       MS_LOG(WARNING) << "Unix socket is removed.";
       TaskManager::WakeUpWatchDog();
     }
+    //daixiugai
     std::this_thread::sleep_for(std::chrono::seconds(kMonitorIntervalInSec));
   } while (true);
 #endif

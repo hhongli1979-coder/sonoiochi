@@ -58,6 +58,8 @@
 #include "kernel/framework_utils.h"
 #include "transform/symbol/acl_rt_symbol.h"
 #include "transform/symbol/symbol_utils.h"
+#include "utils/profile.h"
+
 
 using std::vector;
 constexpr uint32_t kProfilingMaxTaskIdInStream = 65531;
@@ -289,17 +291,29 @@ void AscendKernelRuntime::PreInit() {
 #endif
 
 bool AscendKernelRuntime::Init() {
+  MS_LOG(WARNING) << "****AscendKernelRuntime::Init() start*****";
+  double t1 = GetTime();
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto execution_mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE);
+  double t2 = GetTime();
+  MS_LOG(WARNING) << "****AscendKernelRuntime::Init() t2-t1 time: " << t2 - t1;
+
 #ifndef ENABLE_SECURITY
+  double t3 = GetTime();
+
   auto profiler_manager = profiler::ProfilerManager::GetInstance();
   MS_EXCEPTION_IF_NULL(profiler_manager);
   auto profiling_flag = profiler_manager->GetProfilingEnableFlag();
   if (execution_mode == kPynativeMode && profiling_flag) {
     pynative_mode_profiling_flag_ = true;
   }
+  double t4 = GetTime();
+  MS_LOG(WARNING) << "****AscendKernelRuntime::Init() t4-t3 time: " << t4 - t3;
+
 #endif
+  double t5 = GetTime();
+
   if (initialized_) {
     SetContextForce();
     return true;
@@ -309,16 +323,26 @@ bool AscendKernelRuntime::Init() {
     MS_LOG(WARNING) << "Init ErrorManager failed.";
   }
   bool init_device = false;
+  double t51 = GetTime();
+
+  MS_LOG(WARNING) << "****AscendKernelRuntime::Init() t51-t5 time: " << t51 - t5;
+
   try {
     // Start up profiling before aclrtSetDevice
+    double t61 = GetTime();
+
     bool ret = InitDevice();
     if (!ret) {
       return ret;
     }
     init_device = true;
+    double t6 = GetTime();
+    MS_LOG(WARNING) << "****AscendKernelRuntime::Init() t6-t61 time: " << t6 - t61;
+
 #ifdef ENABLE_DEBUGGER
     SetDebugger();
 #endif
+    double t7 = GetTime();
     mem_manager_ = std::make_shared<AscendMemoryManager>();
     MS_EXCEPTION_IF_NULL(mem_manager_);
     mem_manager_->Initialize();
@@ -340,6 +364,9 @@ bool AscendKernelRuntime::Init() {
         return false;
       }
     }
+    double t8 = GetTime();
+    MS_LOG(WARNING) << "****AscendKernelRuntime::Init() t8-t7 time: " << t8 - t7;
+
     if (op_execute_timeout >= notify_wait_timeout) {
       MS_LOG(WARNING) << "OpExecuteTimeout should be less than NotifyWaitTimeout, but got OpExecuteTimeout "
                       << op_execute_timeout << ", notify_wait_timeout " << notify_wait_timeout << "."
@@ -348,9 +375,12 @@ bool AscendKernelRuntime::Init() {
     }
     // 310P does not contain the following interfaces
     if (ms_context->ascend_soc_version() != "ascend310p" && ms_context->ascend_soc_version() != "ascend310b") {
+      double t81 = GetTime();
+
       const uint32_t reserve_time = 180;
       uint32_t op_wait_timeout = notify_wait_timeout + reserve_time;
       auto acl_ret = CALL_ASCEND_API(aclrtSetOpWaitTimeout, op_wait_timeout);
+      double t82 = GetTime();
       if (acl_ret != ACL_SUCCESS) {
         MS_LOG(EXCEPTION) << "Set op wait timeout failed, error: " << acl_ret;
       }
@@ -358,6 +388,9 @@ bool AscendKernelRuntime::Init() {
       if (acl_ret != ACL_SUCCESS) {
         MS_LOG(EXCEPTION) << "Set op execute timeout failed, error: " << acl_ret;
       }
+      double t83 = GetTime();
+      MS_LOG(WARNING) << "****AscendKernelRuntime::Init() t83-t82 time: " << t83 - t82 << " t82-t81: " << t82-t81;
+
     }
   } catch (const std::exception &e) {
     if (init_device) {
@@ -369,6 +402,10 @@ bool AscendKernelRuntime::Init() {
   }
 
   initialized_ = true;
+  MS_LOG(WARNING) << "****AscendKernelRuntime::Init() end*****";
+  double t9 = GetTime();
+  MS_LOG(WARNING) << "****AscendKernelRuntime::Init() total time: " << t9 - t1;
+
   return true;
 }
 

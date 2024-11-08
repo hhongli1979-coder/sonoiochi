@@ -26,6 +26,8 @@
 #include "include/backend/distributed/ps/ps_context.h"
 #include "include/backend/distributed/rpc/tcp/constants.h"
 #include "utils/convert_utils_base.h"
+#include "utils/profile.h"
+
 
 namespace mindspore {
 namespace distributed {
@@ -156,6 +158,8 @@ bool ComputeGraphNode::Finalize(bool force) {
 }
 
 bool ComputeGraphNode::Register() {
+  MS_LOG(WARNING) << "**** ComputeGraphNode::Register() *****";
+  double t1 = GetTime();
   MS_EXCEPTION_IF_NULL(hb_client_);
   MS_EXCEPTION_IF_NULL(tcp_client_);
   const auto &server_url = meta_server_addr_.GetUrl();
@@ -195,12 +199,18 @@ bool ComputeGraphNode::Register() {
   std::string content = reg_msg.SerializeAsString();
   auto message = CreateMessage(server_url, MessageName::kRegistration, content);
   MS_EXCEPTION_IF_NULL(message);
+  double t2 = GetTime();
+  MS_LOG(WARNING) << "**** ComputeGraphNode::Register() t2-t1 time: " << t2 - t1;
 
   const uint32_t timeout = 10;
   MessageBase *response = hb_client_->ReceiveSync(std::move(message), timeout);
   if (response == nullptr) {
     return false;
   }
+  double t3 = GetTime();
+  MS_LOG(WARNING) << "**** ComputeGraphNode::Register() t3-t2 time: " << t3 - t2;
+
+
   auto body = response->body;
   delete response;
   response = nullptr;
@@ -317,7 +327,7 @@ bool ComputeGraphNode::Heartbeat() {
 
       uint32_t interval = IntToUint(distrib(gen));
       MS_LOG(DEBUG) << "Heart beat interval " << interval;
-      (void)sleep(interval);
+      (void)usleep(100000);
     }
   } catch (const std::exception &e) {
     MsException::Instance().SetException();
@@ -334,7 +344,7 @@ bool ComputeGraphNode::ReconnectIfNeeded(const std::function<bool(void)> &func, 
     if (!success) {
       // Retry to reconnect to the meta server.
       MS_LOG(WARNING) << error;
-      (void)sleep(kExecuteInterval);
+      (void)usleep(100000);
       (void)Reconnect();
     }
     --retry;
@@ -352,7 +362,7 @@ bool ComputeGraphNode::ReconnectWithTimeoutWindow(const std::function<bool(void)
     if (!success) {
       // Retry to reconnect to the meta server.
       MS_LOG(WARNING) << error;
-      (void)sleep(kExecuteInterval);
+      (void)usleep(100000);
       (void)Reconnect();
     }
   }

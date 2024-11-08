@@ -148,6 +148,7 @@ bool MuxSendAscendKernel::Connect(const int dest_rank) {
       if (!tcp_client_->Connect(server_url, retry)) {
         MS_LOG(ERROR) << "Failed to connect to server";
       }
+      MS_LOG(WARNING) << "sleep sleep sleep";
       (void)sleep(interval);
     }
   }

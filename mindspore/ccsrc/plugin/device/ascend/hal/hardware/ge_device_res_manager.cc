@@ -398,6 +398,8 @@ DeviceAddressPtr GeDeviceResManager::CreateDeviceAddress(void *ptr, size_t size,
 
 void GeDeviceResManager::GeSetContextOptions(const std::shared_ptr<MsContext> &ms_context_ptr,
                                              transform::SessionOptions *options) {
+  MS_LOG(WARNING) << "---- GeSetContextOptions start ---- ";
+
   MS_EXCEPTION_IF_NULL(options);
   if (ms_context_ptr->get_param<std::string>(MS_CTX_GRAPH_MEMORY_MAX_SIZE) != "0") {
     (*options)["ge.graphMemoryMaxSize"] = ms_context_ptr->get_param<std::string>(MS_CTX_GRAPH_MEMORY_MAX_SIZE);
@@ -414,6 +416,9 @@ void GeDeviceResManager::GeSetContextOptions(const std::shared_ptr<MsContext> &m
   (*options)["ge.exec.atomicCleanPolicy"] = atomic_clean_policy;
   MS_LOG(INFO) << "Set GE atomic clean policy to " << atomic_clean_policy << ".";
   (*options)["ge.graphRunMode"] = "1";
+
+  MS_LOG(WARNING) << "---- GeSetContextOptions end ---- ";
+
 }
 
 void GeDeviceResManager::CreateSessionAndGraphRunner() {

@@ -26,6 +26,8 @@
 #include "include/backend/distributed/recovery/recovery_context.h"
 #include "distributed/persistent/storage/json_utils.h"
 #include "runtime/collective/dummy_collective_communication_lib.h"
+#include "utils/profile.h"
+
 
 namespace mindspore {
 namespace distributed {
@@ -374,6 +376,7 @@ bool CollectiveManager::CreateCommunicationGroup(const std::string &group_name,
       ret = CheckUniqueIDLatest(group_name, root_info_size, root_info);
       if (!ret) {
         // The time interval for querying latest unique id from scheduler: 3 second.
+        //daixiugai
         constexpr uint32_t kWaitDuration = 3;
         std::this_thread::sleep_for(std::chrono::seconds(kWaitDuration));
       }
@@ -391,8 +394,11 @@ bool CollectiveManager::CreateCommunicationGroup(const std::string &group_name,
   MS_LOG(WARNING) << "Begin initialize communication group on the device side: " << group_name;
 
   // Timeout limit in seconds to wait finish initializing device communication group.
+  double t1 = GetTime();
   int64_t comm_init_timout = GetCommunicatorInitTimeout();
   PROF_START(InitDeviceCommunicator);
+  double t2 = GetTime();
+  MS_LOG(WARNING) << "**** GetCommunicatorInitTimeout() time: " << t2 - t1;
   // Initialize communication group on the device side in thread with timeout limit.
   ret = ExecuteFuncInThread(init_device_comm_group_func, comm_init_timout, "init_device_comm_group_func",
                             "to initialize communicator for group " + group_name);

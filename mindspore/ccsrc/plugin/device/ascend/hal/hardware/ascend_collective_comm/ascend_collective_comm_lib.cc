@@ -68,6 +68,7 @@ namespace ascend {
 AscendCollectiveCommLib::AscendCollectiveCommLib() { global_group_name_ = kHCCLGlobalGroupName; }
 
 bool AscendCollectiveCommLib::InitializeHccl() {
+  MS_LOG(WARNING) << "**** AscendCollectiveCommLib::InitializeHccl() start*****";
   if (initialized_) {
     return false;
   }
