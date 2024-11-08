@@ -140,6 +140,7 @@ class OpProto:
         is_view = False
         if 'view' in yaml.keys():
             is_view = True
+        is_multi_output = is_op_multi_output(return_args)
         op_proto = OpProto(op_name, op_args, return_args, class_name,
                            is_pyboost, is_view, cpu, gpu, ascend, prim_init, is_dispatch, is_multi_output, is_comm_op)
         return op_proto
