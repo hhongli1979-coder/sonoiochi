@@ -33,11 +33,11 @@ def generate_expect_forward_output(x1, x2, x3, value = 1):
 
 @test_utils.run_with_cell
 def addcdiv_ext_forward_func(x1, x2, x3, value = 1):
-    return mint.addcdiv(x1, x2, x3, value)
+    return mint.addcdiv(x1, x2, x3, value=value)
 
 @test_utils.run_with_cell
 def addcdiv_ext_backward_func(x1, x2, x3, value = 1):
-    return ms.grad(addcdiv_ext_forward_func)(x1, x2, x3, value)
+    return ms.grad(addcdiv_ext_forward_func)(x1, x2, x3, value=value)
 
 @test_utils.run_with_cell
 def addcdiv_ext_vmap_func(x):
@@ -56,11 +56,11 @@ def test_ops_addcdiv_ext_normal(mode):
     value = 1
     if mode == 'pynative':
         ms.context.set_context(mode=ms.PYNATIVE_MODE)
-        output = addcdiv_ext_forward_func(ms.Tensor(x1), ms.Tensor(x2), ms.Tensor(x3), value)
-        output_grad = addcdiv_ext_backward_func(ms.Tensor(x1), ms.Tensor(x2), ms.Tensor(x3), value)
+        output = addcdiv_ext_forward_func(ms.Tensor(x1), ms.Tensor(x2), ms.Tensor(x3), value=value)
+        output_grad = addcdiv_ext_backward_func(ms.Tensor(x1), ms.Tensor(x2), ms.Tensor(x3), value=value)
     else:
-        output = (jit(addcdiv_ext_forward_func, jit_config=JitConfig(jit_level="O0")))(ms.Tensor(x1), ms.Tensor(x2), ms.Tensor(x3), value)
-        output_grad = (jit(addcdiv_ext_backward_func, jit_config=JitConfig(jit_level="O0")))(ms.Tensor(x1), ms.Tensor(x2), ms.Tensor(x3), value)
+        output = (jit(addcdiv_ext_forward_func, jit_config=JitConfig(jit_level="O0")))(ms.Tensor(x1), ms.Tensor(x2), ms.Tensor(x3), value=value)
+        output_grad = (jit(addcdiv_ext_backward_func, jit_config=JitConfig(jit_level="O0")))(ms.Tensor(x1), ms.Tensor(x2), ms.Tensor(x3),value=value)
     expect = generate_expect_forward_output(x1, x2, x3, value)
     np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
 
@@ -74,5 +74,5 @@ def test_ops_addcdiv_ext_forwad_dynamic_shape():
     """
     input1_x1, input1_x2, input1_x3 = generate_random_input([1,3],[3,1],[1,3],np.float32)
     input2_x1, input2_x2, input2_x3 = generate_random_input([3,1,1],[3,4,1],[3,1,1],np.float32)
-    TEST_OP(addcdiv_ext_forward_func,[[ms.Tensor(input1_x1), ms.Tensor(input1_x2), ms.Tensor(input1_x3), 1.0],[ms.Tensor(input2_x1), ms.Tensor(input2_x2), ms.Tensor(input2_x3), 2.0]],
+    TEST_OP(addcdiv_ext_forward_func,[[ms.Tensor(input1_x1), ms.Tensor(input1_x2), ms.Tensor(input1_x3), value=1.0],[ms.Tensor(input2_x1), ms.Tensor(input2_x2), ms.Tensor(input2_x3), value=2.0]],
             'addcdiv_ext',disable_mode=['GRAPH_MODE','GRAPH_MODE_O0'])
