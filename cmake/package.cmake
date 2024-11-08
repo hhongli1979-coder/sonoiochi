@@ -62,12 +62,11 @@ install(
     COMPONENT mindspore
 )
 
-if(ENABLE_TESTCASES)
-    install(
-        TARGETS proto_input
-        DESTINATION ${INSTALL_LIB_DIR}
-        COMPONENT mindspore)
-endif()
+install(
+    TARGETS proto_input
+    DESTINATION ${INSTALL_LIB_DIR}
+    COMPONENT mindspore
+)
 
 if(ENABLE_D)
     install(
