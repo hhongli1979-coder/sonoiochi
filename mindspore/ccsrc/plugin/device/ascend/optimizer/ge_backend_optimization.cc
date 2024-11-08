@@ -76,6 +76,7 @@
 #include "backend/common/pass/communication_op_fusion.h"
 #include "backend/common/pass/concat_outputs_for_all_gather.h"
 #include "backend/common/pass/split_inputs_for_reduce_scatter.h"
+#include "backend/common/pass/overlap_grad_reduce.h"
 
 namespace mindspore {
 namespace opt {
@@ -341,6 +342,11 @@ void GEAfterInlineOptimize(const KernelGraphPtr &kernel_graph) {
   after_inline_pm->AddPass(std::make_shared<CommonSubexpressionElimination>());
   after_inline_pm->AddPass(std::make_shared<EliminateMaketupleGetitem>());
   after_inline_pm->AddPass(std::make_shared<InsertMoveTo>());
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if (ms_context->get_param<bool>(MS_CTX_ENABLE_GRAD_COMM_OPT)) {
+    after_inline_pm->AddPass(std::make_shared<OverlapGradReduce>());
+  }
   optimizer->AddPassManager(after_inline_pm);
   (void)optimizer->Optimize(kernel_graph);
   kernel_graph->SetExecOrderByDefault();
