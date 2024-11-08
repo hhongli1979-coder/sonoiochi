@@ -82,6 +82,17 @@ class BACKEND_EXPORT GraphParameterStore {
     user_cnt[inner_idx]++;
   }
 
+  size_t get_user_cnt(size_t outer_idx, size_t inner_idx) {
+    if (outer_idx >= user_cnts_.size()) {
+      MS_LOG(EXCEPTION) << "Outer idx " << outer_idx << " is larger than user cnt size " << user_cnts_.size();
+    }
+    auto &user_cnt = user_cnts_[outer_idx];
+    if (inner_idx >= user_cnt.size()) {
+      MS_LOG(EXCEPTION) << "Inner idx " << inner_idx << " is larger than user cnt size " << user_cnt.size();
+    }
+    return user_cnt[inner_idx];
+  }
+
   void insert_non_weight_ref_max_inputs(size_t index) {
     if (index >= parameter_device_tensors_.size()) {
       MS_LOG(EXCEPTION) << "Parameter position is larger than the size of parameter device tensors.";
@@ -92,118 +103,35 @@ class BACKEND_EXPORT GraphParameterStore {
   std::set<size_t> get_non_weight_ref_max_inputs() { return non_weight_ref_max_inputs_; }
 
   // Reset the prepare state at the step beginning.
-  void ResetPrepareState() {
-    for (size_t i = 0; i < parameter_device_tensors_.size(); ++i) {
-      auto &device_tensors = parameter_device_tensors_[i];
-      device_tensors.second = false;
-    }
-  }
+  void ResetPrepareState();
 
-  void ResetAddrRefCount(size_t index, DeviceTensorType value_type) {
-    if (index >= parameter_device_tensors_.size() || parameter_device_tensors_.size() != user_cnts_.size()) {
-      MS_LOG(EXCEPTION) << "Fetch parameter position is larger than the size of parameter device tensors.";
-    }
-    auto &user_cnt = user_cnts_[index];
-    std::unique_lock<std::shared_mutex> lock(param_mutex_);
-    const auto &device_tensors = parameter_device_tensors_[index].first;
-    for (size_t i = 0; i < device_tensors.size(); ++i) {
-      MS_EXCEPTION_IF_NULL(device_tensors[i]);
-      if (device_tensors[i]->GetDeviceType() == value_type) {
-        device_tensors[i]->set_original_ref_count(user_cnt[i]);
-        device_tensors[i]->ResetRefCount();
-        return;
-      }
-    }
-  }
+  void ResetAddrRefCount(size_t index, DeviceTensorType value_type);
 
   // Fetch device tensor with index from parameter_device_tensors_.
-  DeviceTensorPtr FetchInput(size_t index, DeviceTensorType value_type) const {
-    if (index >= parameter_device_tensors_.size()) {
-      MS_LOG(EXCEPTION) << "Fetch parameter position is larger than the size of parameter device tensors.";
-    }
-    std::shared_lock<std::shared_mutex> lock(param_mutex_);
-    const auto &device_tensors = parameter_device_tensors_[index].first;
-    for (const auto &device_tensor : device_tensors) {
-      MS_EXCEPTION_IF_NULL(device_tensor);
-      if (device_tensor->GetDeviceType() == value_type) {
-        return device_tensor;
-      }
-    }
-    return nullptr;
-  }
+  DeviceTensorPtr FetchInput(size_t index, DeviceTensorType value_type) const;
 
-  std::vector<DeviceTensorPtr> FetchInput(size_t index) const {
-    if (index >= parameter_device_tensors_.size()) {
-      MS_LOG(EXCEPTION) << "Fetch parameter position is larger than the size of parameter device tensors.";
-    }
-    std::shared_lock<std::shared_mutex> lock(param_mutex_);
-    return parameter_device_tensors_[index].first;
-  }
+  std::vector<DeviceTensorPtr> FetchInput(size_t index) const;
 
   // Refresh device tensor of the position in parameter_device_tensors_.
-  void RefreshInput(size_t index, const std::vector<DeviceTensorPtr> &values, const std::vector<size_t> &user_cnt) {
-    if (index >= parameter_device_tensors_.size()) {
-      MS_LOG(EXCEPTION) << "Refresh parameter position is larger than the size of parameter device tensors.";
-    }
-    if (values.size() != user_cnt.size()) {
-      MS_LOG(EXCEPTION) << "Refresh parameter and user cnt size are not same, the device tensor size: " << values.size()
-                        << ", user cnt size: " << user_cnt;
-    }
-    std::unique_lock<std::shared_mutex> lock(param_mutex_);
-    parameter_device_tensors_[index].first = values;
-    user_cnts_[index] = user_cnt;
-  }
+  void RefreshInput(size_t index, const std::vector<DeviceTensorPtr> &values, const std::vector<size_t> &user_cnt);
 
   // Push the device tensor and user count to parameter_device_tensors_.
-  void Push(const std::vector<DeviceTensorPtr> &values) {
-    std::unique_lock<std::shared_mutex> lock(param_mutex_);
-    parameter_device_tensors_.emplace_back(values, false);
-    user_cnts_.emplace_back(std::vector<size_t>(values.size(), 0));
-  }
+  void Push(const std::vector<DeviceTensorPtr> &values);
 
-  void Push(size_t index, const DeviceTensorPtr &value, DeviceTensorType value_type, size_t cnt) {
-    if (index >= parameter_device_tensors_.size()) {
-      MS_LOG(EXCEPTION) << "Refresh parameter position is larger than the size of parameter device tensors.";
-    }
-    std::unique_lock<std::shared_mutex> lock(param_mutex_);
-    auto &device_tensors = parameter_device_tensors_[index].first;
-    auto &user_cnt = user_cnts_[index];
-    for (size_t i = 0; i < device_tensors.size(); ++i) {
-      if (device_tensors[i] == nullptr || device_tensors[i]->GetDeviceType() == value_type) {
-        device_tensors[i] = value;
-        user_cnt[i] = cnt;
-        return;
-      }
-    }
-    parameter_device_tensors_[index].first.emplace_back(value);
-    user_cnts_[index].emplace_back(cnt);
-  }
+  void Push(size_t index, const DeviceTensorPtr &value, DeviceTensorType value_type, size_t cnt);
 
   // Fetch Tensor with index from input_args_.
-  TensorPtr FetchTensor(size_t args_index, const KernelWithIndex &node) const {
-    const auto &tensor = FetchInputTensorByArg(*input_args_, args_index, node);
-    return tensor;
-  }
+  TensorPtr FetchTensor(size_t args_index, const KernelWithIndex &node) const;
+
+  // Release non weight input data at the end of run graph.
+  void ReleaseNonWeightInput();
 
   void Clear() {
     std::unique_lock<std::shared_mutex> lock(param_mutex_);
     parameter_device_tensors_.clear();
   }
 
-  // Release non weight input data at the end of run graph.
-  void ReleaseNonWeightInput() {
-    for (auto index : non_weight_ref_max_inputs_) {
-      auto &device_tensors = parameter_device_tensors_[index].first;
-      for (size_t i = 0 : i < device_tensors.size(); ++i) {
-        if (device_tensors[i] == nullptr) {
-          continue;
-        }
-        if (device_tensors[i]->original_ref_count() == SIZE_MAX && !device_tensors[i]->is_ptr_persisted()) {
-          parameter_device_tensors_[index].first.at(i) = nullptr;
-        }
-      }
-    }
-  }
+  const std::vector<std::pair<std::vector<DeviceTensorPtr>, bool>> &GetAll() const { return parameter_device_tensors_; }
 
  private:
   // The input args refresh in every step.

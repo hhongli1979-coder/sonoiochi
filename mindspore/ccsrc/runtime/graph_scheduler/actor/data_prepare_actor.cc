@@ -462,6 +462,33 @@ void DataPrepareActor::SetInitTensorsIfNeeded(const std::vector<std::vector<Tens
   }
 }
 
+void DataPrepareActor::PrepareDataBeforeInputOptimize(const std::vector<std::vector<TensorPtr>> &input_tensors,
+                                                      const VectorRef &args, OpContext<DeviceTensor> *const context,
+                                                      uint64_t start_time) {
+  if (!EnableInputOptimize()) {
+    return;
+  }
+  ParameterStore::GetInstance().GetGraphParameterStore()->ResetPrepareState();
+  if (first_step_) {
+    PrepareDataForDeviceTensorStore(input_tensors, args, context);
+  }
+  first_step_ = false;
+  // Debug actor is blocked, must wait debug actor callback message to process continue.
+  if (debug_aid_ != nullptr && strategy_ == GraphExecutionStrategy::kPipeline) {
+    SendDebugReq(context);
+    return;
+  }
+
+  if (profiler_aid_ != nullptr && strategy_ == GraphExecutionStrategy::kPipeline) {
+    SendProfilerReq(context);
+    return;
+  }
+
+  PROFILER_END(start_time, runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kPreLaunch, GetAID().Name(),
+               false);
+  PostRun(context);
+}
+
 void DataPrepareActor::PrepareData(const std::vector<std::vector<TensorPtr>> &input_tensors, const VectorRef &args,
                                    OpContext<DeviceTensor> *const context, GraphExecutionStrategy real_strategy) {
   MS_EXCEPTION_IF_NULL(context);
@@ -476,6 +503,7 @@ void DataPrepareActor::PrepareData(const std::vector<std::vector<TensorPtr>> &in
   try {
     // Preprocess before prepare data for data prepare actor.
     PreprocessBeforePrepareData();
+    PrepareDataBeforeInputOptimize(input_tensors, args, context, start_time);
   } catch (const std::exception &e) {
     MsException::Instance().SetException();
     std::string error_info = e.what();
@@ -643,6 +671,10 @@ void DataPrepareActor::PrepareDataForDeviceTensorStore(const std::vector<std::ve
                     << " backend is weight:" << IsPersistentDeviceTensor(input_node)
                     << " front is weight:" << parser->IsRootGraphPersistentDeviceTensor(front_node);
       if (IsPersistentDeviceTensor(input_node) && parser->IsRootGraphPersistentDeviceTensor(front_node)) {
+        if (EnableInputOptimize()) {
+          (void)FetchParameter(std::make_pair({front_node, 0}, j), context, real_device_context, GetAID());
+          continue;
+        }
         std::vector<TensorPtr> graph_tensors = input_tensors.empty() ? std::vector<TensorPtr>() : input_tensors[i];
         TensorPtr input_tensor = FetchInputTensor(graph_tensors, j, args, {front_node, 0});
         PrepareDataForWeightNode(input_node, front_node, input_tensor, real_device_context, context);
@@ -1271,6 +1303,11 @@ void DataPrepareActor::PrepareDeviceTensorStoreForControlNode(const ControlNodeP
     auto &front_parameter = control_node_parameters[i].first;
     MS_EXCEPTION_IF_NULL(front_parameter);
     if (!control_node_parser->IsRootGraphPersistentDeviceTensor(front_parameter)) {
+      continue;
+    }
+
+    if (EnableInputOptimize()) {
+      (void)FetchParameter(std::make_pair(control_node_parameters[i], i), context, nullptr, GetAID());
       continue;
     }
 
