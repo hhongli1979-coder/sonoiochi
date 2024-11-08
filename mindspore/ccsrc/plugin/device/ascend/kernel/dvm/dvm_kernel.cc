@@ -71,6 +71,14 @@ void DvmKernelAscend::Output(const BaseTensorPtr &tensor, dvm::NDObject *obj) {
   ops_map_[store.dev_addr.get()] = obj;
 }
 
+bool DvmKernelAscend::HasTensor(const BaseTensorPtr &x) {
+  auto device_addr = x->device_address();
+  if (device_addr == nullptr) {
+    return false;
+  }
+  return ops_map_.find(device_addr.get()) != ops_map_.end();
+}
+
 void DvmKernelAscend::Flush() {
   if (outputs_.empty()) {
     Clear();
