@@ -103,6 +103,20 @@ def get_args():
              "'rank table file manner' but to help support other features."
     )
     parser.add_argument(
+        "--worker_log_name",
+        default="",
+        type=str,
+        help="specifies the worker log output file name, the default name will be worker_[rank_id].log."
+    )
+    parser.add_argument(
+        "--tail_worker_log",
+        default="-1",
+        type=str,
+        help="tail all worker logs to console by default, or tail log for the specified rank_id "
+             "(e.g. --tail_worker_log=0,1 tail both worker_0.log and worker_1.log to console). "
+             "The input should be in [0, local_worker_number]."
+    )
+    parser.add_argument(
         "task_script",
         type=str,
         help="The full path to the script that will be launched in distributed manner, followed "
