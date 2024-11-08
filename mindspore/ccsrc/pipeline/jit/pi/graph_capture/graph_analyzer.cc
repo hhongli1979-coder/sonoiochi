@@ -1312,7 +1312,9 @@ std::pair<bool, std::vector<ValueNode *>> MindGraphAnalyzer::AnalyzeRecursive(Gr
   if (graph->GetStopTraceBci() != -1 && graph->GetStopTraceBci() == origin_break_bci) {
     CallNode *call_node = FindBreakAtCall(graph);
     if (call_node != nullptr) {
-      MS_LOG(INFO) << "Found graph break at calling sub-graph: " << call_node->ToString();
+      auto fname = Utils::GetPyName(call_node->GetGraph()->GetCodeObj()->co_filename);
+      MS_LOG(INFO) << "Found graph break at calling sub-graph: " << call_node->ToString() << ", file: \"" << fname
+                   << ":" << call_node->GetLineNo() << "\"";
       Graph *sub_graph = call_node->GetSubGraph();
 
       auto [has_graph, sub_graph_outputs] = AnalyzeRecursive(sub_graph, false);

@@ -538,15 +538,12 @@ std::vector<ValueNode *> Graph::CollectAliveNode(int bci, std::vector<int> *ids,
       *map = std::move(alive);
     }
   }
-  if (!collect_side_effect || GetSideEffect()->IsEmpty()) {
-    return result;
+  if (collect_side_effect && !GetSideEffect()->IsEmpty()) {
+    auto side_effect_nodes = CollectSideEffectAliveNodes(bci);
+    result.insert(result.end(), side_effect_nodes.begin(), side_effect_nodes.end());
+    MS_LOG(DEBUG) << "Has " << side_effect_nodes.size() << " side-effect nodes";
   }
   // alive locals must be original node
-  //  result.insert(result.end(), side_effect_->GetRequiredNodes().begin(), side_effect_->GetRequiredNodes().end());
-  auto side_effect_nodes = CollectSideEffectAliveNodes(bci);
-  result.insert(result.end(), side_effect_nodes.begin(), side_effect_nodes.end());
-  MS_LOG(DEBUG) << "Has " << side_effect_nodes.size() << " side-effect nodes";
-
   for (auto &node : result) {
     auto new_node = this->GetSideEffect()->GetSource(node);
     if (new_node->GetOpcode() == LOAD_ATTR) {  // transform the alive attribute source
