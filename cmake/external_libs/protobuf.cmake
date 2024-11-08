@@ -41,13 +41,8 @@ else()
                 -fPIC -fvisibility=hidden -D_FORTIFY_SOURCE=2 -O2")
         endif()
     else()
-        if(ENABLE_TESTCASES)
-            set(protobuf_CXXFLAGS "-fstack-protector-all -Wno-maybe-uninitialized -Wno-unused-parameter \
-                -fPIC -fvisibility=default -D_FORTIFY_SOURCE=2 -O2")
-        else()
-            set(protobuf_CXXFLAGS "-fstack-protector-all -Wno-maybe-uninitialized -Wno-unused-parameter \
-                -fPIC -fvisibility=hidden -D_FORTIFY_SOURCE=2 -O2")
-        endif()
+        set(protobuf_CXXFLAGS "-fstack-protector-all -Wno-maybe-uninitialized -Wno-unused-parameter \
+            -fPIC -fvisibility=hidden -D_FORTIFY_SOURCE=2 -O2")
         if(NOT ENABLE_GLIBCXX)
             set(protobuf_CXXFLAGS "${protobuf_CXXFLAGS} -D_GLIBCXX_USE_CXX11_ABI=0")
         endif()
@@ -86,6 +81,18 @@ mindspore_add_pkg(protobuf
             -Dprotobuf_MSVC_STATIC_RUNTIME=OFF
         PATCHES ${PROTOBUF_PATCH_ROOT}/CVE-2021-22570.patch
         PATCHES ${PROTOBUF_PATCH_ROOT}/CVE-2022-1941.patch)
+elseif(ENABLE_TESTCASES)
+    mindspore_add_pkg(protobuf
+        VER 3.13.0
+        LIBS protobuf
+        EXE protoc
+        URL ${REQ_URL}
+        SHA256 ${SHA256}
+        CMAKE_PATH cmake/
+        CMAKE_OPTION -Dprotobuf_BUILD_TESTS=OFF -Dprotobuf_BUILD_SHARED_LIBS=OFF -DCMAKE_BUILD_TYPE=Release
+        PATCHES ${PROTOBUF_PATCH_ROOT}/CVE-2021-22570.patch
+        PATCHES ${PROTOBUF_PATCH_ROOT}/CVE-2022-1941.patch
+        PATCHES ${PROTOBUF_PATCH_ROOT}/protobuf_ut.patch)
 else()
 mindspore_add_pkg(protobuf
         VER 3.13.0
