@@ -203,7 +203,7 @@ bool GraphViewReplacePass::Run(const FuncGraphPtr &func_graph) {
     MS_EXCEPTION_IF_NULL(kernel_graph);
     if (IsViewOp(kernel_name)) {
       MakeRefPairForNode(cnode, kernel_graph);
-      return true;
+      continue;
     }
     // For concat and split
     if (!CheckReverseOp(cnode)) {
