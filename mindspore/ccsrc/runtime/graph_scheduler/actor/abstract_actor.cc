@@ -166,6 +166,7 @@ void AbstractActor::FetchParameterByTensorStore(
   ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kInputProcess, "FetchParameter", true);
   for (const auto &parameter_index : parameter_indexs_) {
     auto device_tensor = FetchParameter(parameter_index.second, context, device_contexts_[0], GetAID());
+    MS_EXCEPTION_IF_NULL(device_tensor);
     if ((*input_device_tensors)[parameter_index.first] != device_tensor.get()) {
       (*input_device_tensors)[parameter_index.first] = device_tensor.get();
       (*memory_free_tensors)[parameter_index.first] = device_tensor.get();

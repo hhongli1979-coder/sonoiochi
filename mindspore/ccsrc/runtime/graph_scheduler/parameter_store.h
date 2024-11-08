@@ -34,7 +34,7 @@ class BACKEND_EXPORT ParameterStore {
     static ParameterStore instance;
     return instance;
   }
-  void Insert(const std::string &graph_name) {
+  void Insert(const std::string &graph_name, size_t front_parameter_size) {
     const auto &iter = graph_parameter_stores_.find(graph_name);
     if (iter != graph_parameter_stores_.end()) {
       MS_LOG(WARNING) << "Graph " << graph_name << " has already graph parameter store.";

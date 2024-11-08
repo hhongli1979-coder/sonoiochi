@@ -141,6 +141,7 @@ class AbstractActor : public OpActor<DeviceTensor> {
   AbstractActor *memory_alloc_insert_position() const { return memory_alloc_insert_position_; }
   AbstractActor *memory_free_insert_position() const { return memory_free_insert_position_; }
   const std::vector<const DeviceContext *> &device_contexts() { return device_contexts_; }
+  const std::vector<std::pair<size_t, ParameterInfo>> &parameter_indexs() const { return parameter_indexs_; }
 
   // Reset state for UCE.
   virtual void ResetState() { MS_LOG(INFO) << "Actor " << GetAID().Name() << " no need to reset state."; }
