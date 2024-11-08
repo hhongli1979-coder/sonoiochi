@@ -1017,7 +1017,7 @@ def main():
 
     # make auto_generate dir
     cc_path = os.path.join(work_path, K.MS_OP_DEF_AUTO_GENERATE_PATH)
-    pathlib.Path(cc_path).mkdir(parents=True, exist_ok=True)
+    pathlib.Path(cc_path).mkdir(mode=0o700, parents=True, exist_ok=True)
 
     # generate arg_handler files
     generate_arg_handler_files(work_path)

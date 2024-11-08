@@ -49,7 +49,7 @@ def generate_pyboost_base_op_header_code(work_path, op_name_str, operator_name, 
                                                                              call_args=call_args_with_type,
                                                                              return_type=cpp_func_return)
     op_header_dir_path = os.path.join(work_path, f"{K.MS_COMMON_PYBOOST_KERNEL_PATH}/auto_generate/")
-    pathlib.Path(op_header_dir_path).mkdir(parents=True, exist_ok=True)
+    pathlib.Path(op_header_dir_path).mkdir(mode=0o700, parents=True, exist_ok=True)
     tmp_op_file_path = os.path.join(op_header_dir_path, "tmp_" + operator_name + ".h")
     dst_op_file_path = os.path.join(op_header_dir_path, operator_name + ".h")
     write_file(tmp_op_file_path, pyboost_op_header_str)
@@ -66,7 +66,7 @@ def generate_pyboost_op_header_code(header_data: FuncHeaderData):
                                           call_args_with_type=header_data.call_args_with_type,
                                           return_type=header_data.cpp_func_return)
         op_header_dir_path = os.path.join(header_data.work_path, gen_path)
-        pathlib.Path(op_header_dir_path).mkdir(parents=True, exist_ok=True)
+        pathlib.Path(op_header_dir_path).mkdir(mode=0o700, parents=True, exist_ok=True)
         tmp_op_file_path = os.path.join(op_header_dir_path, "tmp_" + header_data.operator_name + ".h")
         dst_op_file_path = os.path.join(op_header_dir_path, header_data.operator_name + ".h")
         write_file(tmp_op_file_path, pyboost_op_str)
@@ -268,7 +268,7 @@ def generate_pyboost_op_register_source_code(work_path, all_ops, all_operator_na
     op_register_file_str = template.PYBOOST_OP_REGISTER_TEMPLATE.replace(op_includes=include_str,
                                                                          op_factory_templates=factory_str)
     op_register_dir_path = os.path.join(work_path, f"{K.MS_COMMON_PYBOOST_KERNEL_PATH}/auto_generate/")
-    pathlib.Path(op_register_dir_path).mkdir(parents=True, exist_ok=True)
+    pathlib.Path(op_register_dir_path).mkdir(mode=0o700, parents=True, exist_ok=True)
     tmp_op_register_file_path = os.path.join(op_register_dir_path, "tmp_" + "op_register.cc")
     dst_op_register_file_path = os.path.join(op_register_dir_path, "op_register.cc")
     write_file(tmp_op_register_file_path, op_register_file_str)
@@ -363,7 +363,7 @@ def generate_ops_header_files(work_path, yaml_data, extra_ops=None):
         extern_str += extern_template.replace(op_name=class_name)
     ops_header_file = template.GEN_OPS_DEF_HEADER_TEMPLATE.replace(extern_variable=extern_str)
     dir_path = os.path.join(work_path, K.MS_OP_DEF_AUTO_GENERATE_PATH)
-    pathlib.Path(dir_path).mkdir(parents=True, exist_ok=True)
+    pathlib.Path(dir_path).mkdir(mode=0o700, parents=True, exist_ok=True)
     dst_file_path = os.path.join(dir_path, "gen_ops_def.h")
     tmp_file_path = os.path.join(dir_path, "tmp_gen_ops_def.h")
     write_file(tmp_file_path, ops_header_file)
@@ -518,7 +518,7 @@ def generate_pyboost_functions(work_path, yaml_data):
                                                                  function_body=pyboost_func_str,
                                                                  register_function_body=register_func_str)
     dir_path = os.path.join(work_path, "mindspore/ccsrc/pipeline/pynative/op_function/auto_generate")
-    pathlib.Path(dir_path).mkdir(parents=True, exist_ok=True)
+    pathlib.Path(dir_path).mkdir(mode=0o700, parents=True, exist_ok=True)
     tmp_file_path = os.path.join(dir_path, "tmp_pyboost_functions.cc")
     dst_file_path = os.path.join(dir_path, "pyboost_functions.cc")
     write_file(tmp_file_path, pyboost_func_file)
@@ -622,7 +622,7 @@ def generate_pyboost_grad_functions(work_path, yaml_data):
                                                       function_body=pyboost_func_str,
                                                       register_function_body=register_func_str)
     dir_path = os.path.join(work_path, "mindspore/ccsrc/runtime/pynative/op_function/auto_generate")
-    pathlib.Path(dir_path).mkdir(parents=True, exist_ok=True)
+    pathlib.Path(dir_path).mkdir(mode=0o700, parents=True, exist_ok=True)
     tmp_file_path = os.path.join(dir_path, "tmp_pyboost_grad_functions.cc")
     dst_file_path = os.path.join(dir_path, "pyboost_grad_functions.cc")
     write_file(tmp_file_path, pyboost_func_file)
@@ -682,7 +682,7 @@ def generate_pyboost_native_grad_functions(work_path, yaml_data):
     native_grad_func_header_file = template.PYBOOST_NATIVE_GRAD_FUNCTIONS_HEADER_TEMPLATE.replace(
         native_grad_func_def=native_function_headers_str)
     dir_path = os.path.join(work_path, "mindspore/ccsrc/pipeline/pynative/grad/function/auto_generate")
-    pathlib.Path(dir_path).mkdir(parents=True, exist_ok=True)
+    pathlib.Path(dir_path).mkdir(mode=0o700, parents=True, exist_ok=True)
     tmp_file_path = os.path.join(dir_path, "tmp_pyboost_native_grad_functions.cc")
     dst_file_path = os.path.join(dir_path, "pyboost_native_grad_functions.cc")
     write_file(tmp_file_path, native_grad_func_file)
@@ -929,7 +929,7 @@ def gen_pyboost_inner_prim(work_path, op_yaml_data):
                                                         process_func=process_func, func_impl_name=operator_name,
                                                         processed_args=processed_args)
     dir_path = os.path.join(work_path, "mindspore/python/mindspore/ops/auto_generate")
-    pathlib.Path(dir_path).mkdir(parents=True, exist_ok=True)
+    pathlib.Path(dir_path).mkdir(mode=0o700, parents=True, exist_ok=True)
     dst_file_path = os.path.join(dir_path, "pyboost_inner_prim.py")
     tmp_file_path = os.path.join(dir_path, "tmp_pyboost_inner_prim.py")
     write_file(tmp_file_path, gen_header + gen_py)
@@ -1000,7 +1000,7 @@ def gen_pyboost_py_func(work_path, op_yaml_data, doc_data):
                                                             func_impl_name=func_impl_name,
                                                             input_args=input_args)
     dir_path = os.path.join(work_path, "mindspore/python/mindspore/ops/auto_generate")
-    pathlib.Path(dir_path).mkdir(parents=True, exist_ok=True)
+    pathlib.Path(dir_path).mkdir(mode=0o700, parents=True, exist_ok=True)
     dst_file_path = os.path.join(dir_path, "gen_extend_func.py")
     tmp_file_path = os.path.join(dir_path, "tmp_gen_extend_func.py")
     write_file(tmp_file_path, py_header + gen_py)
