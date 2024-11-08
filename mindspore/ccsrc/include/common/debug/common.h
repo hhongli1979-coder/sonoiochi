@@ -96,6 +96,19 @@ inline std::string GetSaveGraphsPathName(const std::string &file_name, const std
   return save_graphs_path + "/rank_" + std::to_string(GetRank()) + "/" + file_name;
 }
 
+inline std::string GetExecuteOrderPathName(const std::string &fileName) {
+  std::string execute_order_path = common::GetConfigValue(common::kRuntimeConf, common::kRuntimeExecuteOrderPath);
+  if (execute_order_path.empty()) {
+    execute_order_path = ".";
+  }
+
+  if (IsStandAlone()) {
+    return execute_order_path + "/" + fileName;
+  } else {
+    return execute_order_path + "/rank_" + std::to_string(GetRank()) + "/" + fileName;
+  }
+}
+
 inline std::string ErrnoToString(const int error_number) {
   std::ostringstream ret_info;
   ret_info << " Errno: " << error_number;

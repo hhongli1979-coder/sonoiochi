@@ -52,6 +52,7 @@
 #include "frontend/parallel/dynamic_shape/dynamic_shape.h"
 #include "frontend/expander/utils.h"
 #include "include/common/utils/config_manager.h"
+#include "include/common/utils/utils.h"
 #include "include/common/utils/convert_utils.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "include/common/utils/python_utils.h"
@@ -62,6 +63,7 @@
 #include "utils/crypto.h"
 #include "utils/phase.h"
 #include "utils/compile_config.h"
+#include "utils/file_utils.h"
 #include "include/common/utils/comm_manager.h"
 #include "include/common/utils/stub_tensor.h"
 #include "utils/interpret_node_recorder.h"
@@ -423,6 +425,27 @@ void AddManagerForFuncGraphArgs(const ResourcePtr &resource, const ValuePtrList 
   MS_EXCEPTION_IF_NULL(manager);
   for (const auto &arg : arguments) {
     AddManager(manager, arg);
+  }
+}
+
+void CreateDumpExecuteOrderPath() {
+  // excel and excel head
+  std::vector<std::pair<std::string, std::string>> files_info = {
+    {kExecuteOrderFileName, "graph_id,index,group,comm_rank,primitive,src_rank,dest_rank,root_rank"},
+    {kExecuteOrderInfoFileName, "graph_id,index,node_name"}};
+
+  for (const auto &[file_name, head_str] : files_info) {
+    auto path = GetExecuteOrderPathName(file_name);
+    auto real_path_opt = mindspore::Common::CreatePrefixPath(path);
+
+    if (!real_path_opt.has_value()) {
+      MS_LOG(ERROR) << "Create dump execute order prefix path failed. PATH=" << path;
+      continue;
+    }
+
+    // clean file
+    unlink(real_path_opt.value().c_str());
+    (void)Common::SaveStringToFile(path, head_str);
   }
 }
 
@@ -1636,6 +1659,12 @@ void SaveGraphForReadability(const std::string &action_name, const FuncGraphPtr 
 
 void Pipeline::Run() {
   MS_LOG(INFO) << "Pipeline run";
+  bool save_execute_order = common::IsEnableRuntimeConfig(common::kRuntimeSaveExecuteOrder);
+  std::string execute_order_path = common::GetConfigValue(common::kRuntimeConf, common::kRuntimeExecuteOrderPath);
+  bool should_dump_execute_order = (save_execute_order || !execute_order_path.empty());
+  if (should_dump_execute_order) {
+    CreateDumpExecuteOrderPath();
+  }
   MS_EXCEPTION_IF_NULL(resource_);
   FuncGraphPtr user_graph = nullptr;
   const std::string last_compile_action = kValidate;
