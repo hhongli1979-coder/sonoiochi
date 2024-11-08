@@ -169,7 +169,8 @@ PyObject *RunGraph(const std::string &phase, const py::tuple &args, const std::s
   py::object ret = graph_executor->Run(args_tuple, py::str(phase));
   int mode = MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE);
   auto executor = pynative::PyNativeExecutor::GetInstance();
-  if (mode == kPynativeMode && executor->grad_flag()) {
+  if (mode == kPynativeMode && executor->RequiresGrad()) {
+    MS_LOG(INFO) << "Do GradJit";
     executor->grad_executor()->jit()->set_graph_phase(phase);
     executor->GradJit(ret, args_tuple);
   }
