@@ -15,7 +15,7 @@
 import pytest
 import numpy as np
 import mindspore as ms
-from mindspore import Tensor, mint, jit, JitConfig, ops
+from mindspore import ops, jit, JitConfig, ops
 from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
 from tests.st.utils import test_utils
 from tests.mark_utils import arg_mark
@@ -33,7 +33,7 @@ def generate_expect_forward_output(x1, x2, x3, value = 1):
 
 @test_utils.run_with_cell
 def addcdiv_ext_forward_func(x1, x2, x3, value = 1):
-    return mint.addcdiv(x1, x2, x3, value)
+    return ops.addcdiv(x1, x2, x3, value)
 
 @test_utils.run_with_cell
 def addcdiv_ext_backward_func(x1, x2, x3, value = 1):
@@ -62,7 +62,7 @@ def test_ops_addcdiv_ext_normal(mode):
         output = (jit(addcdiv_ext_forward_func, jit_config=JitConfig(jit_level="O0")))(ms.Tensor(x1), ms.Tensor(x2), ms.Tensor(x3), value)
         output_grad = (jit(addcdiv_ext_backward_func, jit_config=JitConfig(jit_level="O0")))(ms.Tensor(x1), ms.Tensor(x2), ms.Tensor(x3), value)
     expect = generate_expect_forward_output(x1, x2, x3, value)
-    np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
+    np.testing.assert_allclose(output.numpy(), expect, rtol=1e-3)
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level1',
           card_mark='onecard', essential_mark='essential')
