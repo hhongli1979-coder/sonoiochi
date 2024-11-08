@@ -67,7 +67,7 @@ def test_full_like_dynamic_shape():
     fill_value2 = 3
     dtype1 = mstype.float16
     dtype2 = mstype.float32
-
-    TEST_OP(full_like_forward_func, [[tensor1, fill_value1, dtype1],
-                                     [tensor2, fill_value2, dtype2]],
-                                     '', disable_yaml_check=True, disable_grad=True)
+    test_cell = test_utils.to_cell_obj(full_like_forward_func)
+    TEST_OP(test_cell, [[tensor1, fill_value1, dtype1],
+                        [tensor2, fill_value2, dtype2]],
+                        '', disable_yaml_check=True, disable_grad=True)
