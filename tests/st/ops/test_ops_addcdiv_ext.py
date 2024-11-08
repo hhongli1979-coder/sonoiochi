@@ -74,5 +74,5 @@ def test_ops_addcdiv_ext_forwad_dynamic_shape():
     """
     input1_x1, input1_x2, input1_x3 = generate_random_input([1,3],[3,1],[1,3],np.float32)
     input2_x1, input2_x2, input2_x3 = generate_random_input([3,1,1],[3,4,1],[3,1,1],np.float32)
-    TEST_OP(addcdiv_ext_forward_func,[[ms.Tensor(input1_x1), ms.Tensor(input1_x2), ms.Tensor(input1_x3), value=1.0],[ms.Tensor(input2_x1), ms.Tensor(input2_x2), ms.Tensor(input2_x3), value=2.0]],
+    TEST_OP(addcdiv_ext_forward_func,[[ms.Tensor(input1_x1), ms.Tensor(input1_x2), ms.Tensor(input1_x3), 1.0],[ms.Tensor(input2_x1), ms.Tensor(input2_x2), ms.Tensor(input2_x3), 2.0]],
             'addcdiv_ext',disable_mode=['GRAPH_MODE','GRAPH_MODE_O0'])
