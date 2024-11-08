@@ -91,10 +91,7 @@ class CPUKernelExecutor : public KernelExecutor {
   bool ExecuteKernelTask(const runtime::KernelTaskType &task_type,
                          const std::vector<device::DeviceAddress *> &input_addr_list,
                          const std::vector<device::DeviceAddress *> &output_addr_list,
-                         const size_t &stream_id) const override {
-    MS_LOG(ERROR) << "CPU kernel not support auto contiguous, please use Tensor.Contiguous() manually.";
-    return false;
-  }
+                         const size_t &stream_id) const override;
 
  private:
   // Select the matching backend kernels according to the data type and format of input and output for all
