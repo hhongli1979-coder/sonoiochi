@@ -2230,3 +2230,32 @@ def test_tensor_searchsorted():
     match_res(mnp_x.searchsorted, x.searchsorted, y, side='right')
     match_res(mnp_x.searchsorted, x.searchsorted, y, sorter=sorter)
     match_res(mnp_x.searchsorted, x.searchsorted, y, side='right', sorter=sorter)
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0',
+          card_mark='onecard', essential_mark='unessential')
+def test_comp_absolute():
+    """
+    Feature: absolute
+    Description: Verify the result of absolute
+    Expectation: throw error
+    """
+    # check int32
+    inputA = onp.asarray([1, 2, 3, -4, -5], onp.int32)
+    input_m = ms.Tensor(inputA, ms.int32)
+
+    output = onp.absolute(inputA)
+    output_m = mnp.absolute(input_m)
+
+    # check result
+    assert onp.all(output == output_m.asnumpy())
+
+    # check float32
+    inputA = onp.asarray([1, 2.2, 3, -4.5, -5.6], onp.float32)
+    input_m = ms.Tensor(inputA, ms.float32)
+
+    output = onp.absolute(inputA)
+    output_m = mnp.absolute(input_m)
+
+    # check result
+    assert onp.all(output == output_m.asnumpy())
