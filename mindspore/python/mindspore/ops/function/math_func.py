@@ -52,7 +52,7 @@ from mindspore.ops.auto_generate import (minimum, maximum, mul, sin, sinc, sinh,
                                          acosh_ext, asin_ext, asinh_ext, atan_ext, tan, median_ext_op, median_dim_op,
                                          xlogy_op, xlogy_scalar_other_op, xlogy_scalar_self_op, trunc, histc_ext,
                                          bincount_ext, rotated_iou_op, cat, narrow, var_op, pow, pow_scalar_tensor_op,
-                                         pow_tensor_scalar_op)
+                                         pow_tensor_scalar_op, multi_scale_deformable_attn_op)
 
 
 from mindspore.ops.auto_generate.gen_ops_def import add_ext, sub_ext, bmm_ext
@@ -12240,6 +12240,47 @@ def rotated_iou(boxes, query_boxes, trans=False, mode=0, is_cross=True, v_thresh
     iou = rotated_iou_op(boxes_cp, query_boxes_cp, trans, mode, is_cross, v_threshold, e_threshold)
     return cast_(iou, origin_dtype)
 
+def multi_scale_deformable_attn_function(value, shape, offset, locations, weight):
+    r"""
+    The multi-scale deformable attention mechanism fuses the feature maps of multiple perspectives.
+
+    .. note::
+        Atlas training series products are not supported.
+
+    Args:
+        value (Tensor): Feature tensor, the data type support float32 and float16. The shape is :math:`(bs, num_keys, num_heads, embed_dims)`. Among them, bs is the batch size, num_keys is the size of the feature map, num_heads is the number of heads, embed_dims is the dimension of the fearure map, where embed_dims needs to be a multiple of ``8``.
+        shape (Tensor): Shape of feature, the data type support int32 and int64. The shape is :math:`(num_levels, 2)`. Among them, num_levels is the number of feature maps, and 2 represents H and W respectively.
+        offset (Tensor): Offset tensor, the data type support int32 and int64. The shape is :math:`(num_levels)`.
+        locations (Tensor): Location tensor, the data type support float32 and float16. The shape is :math:`(bs, num_queries, num_heads, num_levels, num_points, 2)`. Among them, bs is the batch size, num_queries is the number of queries, num_heads is the number of heads, num_levels is the number of feature maps, num_points is the number of sampling points, and ``2`` represents x and y respectively.
+        weight (Tensor): Weight tensor, the data type support float32 and float16. The shape is :math:`(bs, num_queries, num_heads, num_levels, num_points)`. Among them, bs is the batch size, num_queries is the number of queries, num_heads is the number of heads, num_levels is the number of feature maps, num_points is the number of sampling points.
+
+    Returns:
+        Tensor, The fused feature tensor, the data type is float32 or float16. The shape is :math:`(bs, num_queries, num_heads*embed_dims)`.
+
+    Raises:
+        RuntimeError: If `value` data type is not float32 or float16.
+        RuntimeError: If `shape` data type is not int32 or int64.
+        RuntimeError: If `offset` data type is not int32 or int64.
+        RuntimeError: If `locations` data type is not float32 or float16.
+        RuntimeError: If `weight` data type is not float32 or float16.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore as ms
+        >>> import numpy as np
+        >>> value = Tensor(np.random.randn(2, 3, 4, 8), dtype=ms.float32)
+        >>> data = [[1, 2], [3, 4], [5, 6]]
+        >>> shape = ms.Tensor(data, dtype=ms.int32)
+        >>> data1 = [1, 2, 3]
+        >>> shape = ms.Tensor(data1, dtype=ms.int32)
+        >>> locations = ms.Tensor(np.random.randn(2, 3, 4, 3, 2, 2), dtype=ms.float32)
+        >>> weight = ms.Tensor(np.random.randn(2, 3, 4, 3, 2), dtype=ms.float32)
+        >>> out = ms.ops.multi_scale_deformable_attn_function(value, shape, offset, locations, weight)
+    """
+    return multi_scale_deformable_attn_op(value, shape, offset, locations, weight);
+
 
 __all__ = [
     'addn',
@@ -12519,5 +12560,6 @@ __all__ = [
     'dot',
     'batch_dot',
     'eps',
+    'multi_scale_deformable_attn_function',
 ]
 __all__.sort()
