@@ -170,7 +170,6 @@ def test_matmul_allreduce_addrmsnorm_forward_fusion(mode, tensor_type):
     bias_tensor = Tensor(bias, dtype=tensor_type)
     residual_tensor = Tensor(residual, dtype=tensor_type)
     gamma_tensor = Tensor(gamma, dtype=tensor_type)
-    group = D.HCCL_WORLD_COMM_GROUP
     epsilon = 1e-6
 
     # calculate
