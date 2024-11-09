@@ -746,7 +746,7 @@ void TensorIndexGetitem::GetStrideInfoFromTuple(const AnfNodePtr &data_node, con
     get_shape_prim->set_attr(kAttrTupleIndexTypes, MakeValue(tuple_index_types));
     auto get_shape_node = NewValueNode(get_shape_prim);
     auto slice_shape_node = res_graph_->NewCNode({get_shape_node, slice_node});
-    slice_node = res_graph_->NewCNode({MakeReshapeNode(), slice_node, slice_shape_node});
+    slice_node = res_graph_->NewCNodeInOrder({MakeReshapeNode(), slice_node, slice_shape_node});
   }
   res_graph_->set_output(slice_node);
 }
