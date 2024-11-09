@@ -8,7 +8,6 @@ moe_gating_top_k_softmax:
       default: None
     k:
       dtype: int
-      prim_init: True
   returns:
     y:
       dtype: tensor
