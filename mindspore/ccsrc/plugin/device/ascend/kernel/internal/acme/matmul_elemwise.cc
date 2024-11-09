@@ -23,7 +23,7 @@ namespace mindspore {
 namespace kernel {
 namespace {
 constexpr auto matmul_elemwise_fusion_relu_str = "relu";
-constexpr auto matmul_elemwise_fusion_gelu_str = "gelu";
+constexpr auto matmul_elemwise_fusion_gelu_str = "gelu";  // aded some comment to test CI
 constexpr auto matmul_elemwise_fusion_biasadd_str = "bias_add";
 constexpr auto matmul_elemwise_fusion_biasadd_fastgelu_str = "bias_add_fastgelu";
 }  // namespace
