@@ -697,7 +697,7 @@ REG_BPROP_BUILDER("Dense").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
         dx = ib->OutZeros(x);
       }
       if (w->need_compute_grad_out()) {
-        dw = ib->Mv(ib->Transpose(x, ib->Value(ShapeVector{1, 0})), dout);
+        dw = ib->Emit("MatMulExt", {ib->Transpose(x, ib->Value(ShapeVector{1, 0})), dout});
         if (is_complex) {
           dw = ib->Emit("Conj", {dw});
         }
@@ -1355,6 +1355,8 @@ REG_BPROP_BUILDER("L1LossExt").SetUnusedInputs({i3}).SetBody((BODYFUNC(ib) {
   auto dx = ib->Emit("L1LossBackwardExt", {grad_output, input, target, reduction});
   auto dy = ib->Emit("L1LossBackwardExt", {grad_output, target, input, reduction});
   std::vector<NodePtr> ret = BinopGradCommon(ib, input, target, dx, dy);
+  ret[kIndex0] = ib->Cast(ret[kIndex0], ib->GetDtype(input));
+  ret[kIndex1] = ib->Cast(ret[kIndex1], ib->GetDtype(target));
   ret.emplace_back(ib->OutZeros(reduction));
   return ret;
 }));

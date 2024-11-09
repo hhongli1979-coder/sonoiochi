@@ -35,6 +35,7 @@
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "include/common/debug/common.h"
 #include "include/common/debug/anf_ir_dump.h"
+#include "include/common/utils/compile_cache_context.h"
 #ifdef ENABLE_DUMP_IR
 #include "debug/rdr/string_recorder.h"
 #endif
@@ -88,6 +89,11 @@ void SetSomasResult(std::vector<std::pair<size_t, size_t>> &&output_somas_result
   if (!kernel_info->SetSomasResult(std::move(output_somas_result), std::move(workspace_somas_result))) {
     MS_LOG(INTERNAL_EXCEPTION) << "Node " << node->DebugString() << "set somas result fail. ";
   }
+}
+
+bool ShouldSkipNode(const SomasNodePtr &node) {
+  return node->GetType() != kCommunicationNode ||
+         node->scope_full_name_.find(kMatMulAllReduceOpName) != std::string::npos;
 }
 
 void MergeBlocks(std::vector<Block> *block_list, std::stack<Block> *merged_blocks) {
@@ -226,7 +232,7 @@ size_t Somas::GetCommunicationReservedSize() const { return 0; }
 void Somas::CommunicationTensorProcess(const std::vector<SomasTensorPtr> &tensors) const {}
 
 bool Somas::GetEnableCacheFlag(const session::KernelGraph &graph) const {
-  return graph.execution_order().size() >= kCachedResultThreshold;
+  return graph.execution_order().size() >= kCachedResultThreshold && CompileCacheEnable();
 }
 
 std::pair<bool, std::string> Somas::GetDebugConfig() const {
@@ -332,6 +338,7 @@ void Somas::SaveSomasResult(const session::KernelGraph &graph) {
 
   std::string filename = Common::GetCompilerCachePath() + "/somas_meta/somas_graph_" +
                          std::to_string(graph.graph_id()) + "_" + hash_id_ + ".json";
+  MS_LOG(INFO) << "Save Somas Cache file " << filename;
   (void)Common::SaveStringToFile(filename, somas_json.dump());
 }
 
@@ -1239,7 +1246,7 @@ void Somas::UnReuseNodeProcess(const session::KernelGraph &graph) {
 void Somas::CommunicationNodeProcess() {
   for (const auto &node : nodes_list_) {
     MS_EXCEPTION_IF_NULL(node);
-    if (node->GetType() != kCommunicationNode) {
+    if (ShouldSkipNode(node)) {
       continue;
     }
 
