@@ -91,6 +91,7 @@ void PythonTracer::start(size_t max_threads, uint32_t rank_id) {
     }
   }
   active_ = true;
+  MS_LOG(WARNING) << "------------------PythonTracer::start";
 }
 
 void PythonTracer::stop() {
@@ -106,6 +107,7 @@ void PythonTracer::stop() {
   while (!call_syscnt_.empty()) {
     call_syscnt_.pop();
   }
+  MS_LOG(WARNING) << "------------------PythonTracer::stop";
 }
 
 void PythonTracer::Flush() {
@@ -130,6 +132,7 @@ void PythonTracer::Flush() {
     ProfilingDataDumper::GetInstance().Report(std::move(op_range));
   }
   data_chunk_buf_.clear();
+  MS_LOG(WARNING) << "------------------PythonTracer::Flush";
 }
 
 void PythonTracer::clear() {

@@ -499,6 +499,9 @@ class COMMON_EXPORT ProfilerAnalyzer {
   // Enable MindInsight Profile
   void EnableMiProfile();
 
+  // Enable MindInsight Profile
+  void DisableMiProfile();
+
   // The used by ProfilerRecorder to record data.
   bool profiler_enable() const;
   bool enable_by_env() const { return profiler_enable_; }
@@ -521,7 +524,10 @@ class COMMON_EXPORT ProfilerAnalyzer {
 
  private:
   ProfilerAnalyzer() = default;
-  ~ProfilerAnalyzer() { Clear(); }
+  ~ProfilerAnalyzer() { 
+    Clear();
+    MS_LOG(WARNING) << "~ProfilerAnalyzer()";
+  }
   DISABLE_COPY_AND_ASSIGN(ProfilerAnalyzer);
 
   void Initialize();
