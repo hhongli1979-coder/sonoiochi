@@ -20,10 +20,12 @@
 #include <vector>
 #include <string>
 #include <memory>
+#include <tuple>
 #include "ir/anf.h"
 #include "ir/tensor.h"
 #include "kernel/kernel.h"
 #include "mindapi/base/types.h"
+#include "include/backend/device_address.h"
 
 namespace mindspore {
 namespace transform {
@@ -73,6 +75,9 @@ class BACKEND_EXPORT AclHelper {
 
   // convert ms Reduction to ge
   static int64_t ConvertMsReductionToGe(Reduction ms_reduction);
+
+  static std::tuple<std::vector<int64_t>, std::vector<int64_t>, int64_t, std::vector<int64_t>> GetViewShapeAndStride(
+    const tensor::BaseTensorPtr &tensor, const device::DeviceAddressPtr &device_address);
 };
 }  // namespace transform
 }  // namespace mindspore
