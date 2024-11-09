@@ -231,7 +231,7 @@ from mindspore.ops.auto_generate import sigmoid
 # 97 sort
 from mindspore.ops.function.array_func import sort, sort_ext
 # 98 split
-
+from mindspore.ops.function.array_func import split
 # 99 sqrt
 
 # 100 square
@@ -259,7 +259,7 @@ from mindspore.ops.auto_generate import tanh
 # 111 transpose
 
 # 112 tril
-
+from mindspore.ops.function.array_func import tril
 # 113 trunc
 
 # 114 type
@@ -595,8 +595,8 @@ def tensor_maximum(input, other):
 
 
 # 67 mean
-def tensor_mean(x, axis=None, keep_dims=False, dtype=None):
-    return mean(x, axis, keep_dims)
+def tensor_mean(input, axis=None, keep_dims=False, dtype=None):
+    return mean(input, axis, keep_dims)
 
 
 # 68 min
@@ -706,6 +706,9 @@ def tensor_sort_ext(input, *, dim=-1, descending=False, stable=False):
     return sort_ext(input, dim=dim, descending=descending, stable=stable)
 
 # 98 split
+def deprecated_tensor_split(input, split_size_or_sections, axis=0):
+    return split(input, split_size_or_sections, axis)
+
 
 # 99 sqrt
 
@@ -736,6 +739,9 @@ def tensor_tanh(input):
 # 111 transpose
 
 # 112 tril
+def deprecated_tensor_tril(input, diagonal=0):
+    return tril(input, diagonal)
+
 
 # 113 trunc
 def tensor_trunc(input):
