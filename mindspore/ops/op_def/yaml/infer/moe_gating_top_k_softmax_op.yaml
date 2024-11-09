@@ -1,0 +1,21 @@
+#operator moe_gating_top_k_softmax
+moe_gating_top_k_softmax:
+  args:
+    x:
+      dtype: tensor
+    finished:
+      dtype: tensor
+      default: None
+    k:
+      dtype: int
+  returns:
+    y:
+      dtype: tensor
+    expertIdx:
+      dtype: tensor
+    rowIdx:
+      dtype: tensor
+  function:
+    disable: True
+  dispatch:
+    enable: True
