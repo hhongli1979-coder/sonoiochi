@@ -20,9 +20,11 @@
 #include <vector>
 #include <string>
 #include <memory>
+#include <tuple>
 #include "ir/anf.h"
 #include "ir/tensor.h"
 #include "kernel/kernel.h"
+#include "include/backend/device_address.h"
 
 namespace mindspore {
 namespace transform {
@@ -69,6 +71,9 @@ class BACKEND_EXPORT AclHelper {
 
   // Set identity flag.
   static bool NeedIdentityFlag(const std::vector<std::string> &formats);
+
+  static std::tuple<std::vector<int64_t>, std::vector<int64_t>, int64_t, std::vector<int64_t>> GetViewShapeAndStride(
+    const tensor::BaseTensorPtr &tensor, const device::DeviceAddressPtr &device_address);
 };
 }  // namespace transform
 }  // namespace mindspore
