@@ -1218,3 +1218,36 @@ class CustomOpBuilder:
                                        verbose=verbose)
         mod = CustomOpBuilder._loaded_ops[self.name] = CustomOpMuduleWrapper(op_module)
         return mod
+
+
+class CustomOpBuilderAscend(CustomOpBuilder):
+    """CustomOpBuilderAscend"""
+
+    def __init__(self, name):
+        super(CustomOpBuilderAscend, self).__init__(name)
+
+    def include_paths(self):
+        """include paths"""
+        include_list = []
+        include_list.append(os.path.join(CustomOpBuilder._mindspore_path, "include"))
+        include_list.append(os.path.join(CustomOpBuilder._mindspore_path, "include", "third_party"))
+        ascend_path = os.getenv("ASCEND_OPP_PATH").split('opp')[0]
+        include_list.append(os.path.join(ascend_path, "include"))
+        include_list.append(
+            os.path.join(CustomOpBuilder._mindspore_path, "lib/plugin/ascend/include/transform/acl_ir/"))
+        include_list.append(
+            os.path.join(CustomOpBuilder._mindspore_path, "lib/plugin/ascend/include/"))
+        return include_list
+
+    def extra_ldflags(self):
+        """extra ld flags"""
+        ascend_path = os.getenv("ASCEND_OPP_PATH").split('opp')[0]
+        flags = [
+            '-L' + os.path.join(CustomOpBuilder._mindspore_path, 'lib'),
+            '-L' + os.path.join(CustomOpBuilder._mindspore_path, 'lib/plugin'),
+            '-L' + os.path.join(ascend_path, "lib64"),
+            '-lmindspore_core',
+            '-lmindspore_backend',
+            '-l:libmindspore_ascend.so.2'
+        ]
+        return flags

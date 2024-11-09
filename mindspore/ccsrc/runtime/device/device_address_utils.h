@@ -237,7 +237,7 @@ class BACKEND_EXPORT DeviceAddressUtils {
     });
   }
 
-  template <typename T, typename = typename std::enable_if_t<!is_vector<T>::value && !is_optional<T>::value, T>>
+  template <typename T>
   static void GetCrossStreamAddressInfo(size_t op_stream_id,
                                         std::vector<std::pair<uint32_t, void *>> *cross_stream_addresses,
                                         const T &input) {
