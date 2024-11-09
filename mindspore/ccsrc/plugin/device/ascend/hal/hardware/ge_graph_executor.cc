@@ -376,12 +376,9 @@ void SetOutput(GeDeviceResManager *res_manager, GeTensor *ge_output, const AnfNo
   auto output_addr = AnfAlgo::GetMutableOutputAddr(output_node, idx, false);
   output_addr->SetSize(ge_output->GetSize());
   auto &&ge_data_uni = ge_output->ResetData();
-  auto deleter = ge_data_uni.get_deleter();
   auto ge_data = ge_data_uni.release();
-  MS_EXCEPTION_IF_NULL(ge_data);
   output_addr->set_is_ptr_persisted(false);
   output_addr->set_from_mem_pool(false);
-  output_addr->set_deleter(deleter);
   output_addr->set_ptr(ge_data);
   auto placement = ge_output->GetTensorDesc().GetPlacement();
   if (placement == ::ge::kPlacementHost) {
@@ -691,6 +688,7 @@ size_t GeGraphExecutor::GetGraphWorkSpaceMemory(const std::string &graph_name) c
 void GeGraphExecutor::AllocGEFixMemory() const {
   MS_LOG(INFO) << "Start AllocGEFixMemory";
   auto res_manager = ResManager();
+  // MS_LOG(ERROR) << "----------GeGraphExecutor::AllocGEFixMemory() size: " << size << std::endl;
   auto alloc_func = [&res_manager](size_t size) { return res_manager->AllocateStaticMemory(size); };
   auto update_func = [](bool is_refreshable, const transform::RunOptions &options, const void *const memory,
                         size_t size) {
@@ -709,6 +707,7 @@ void GeGraphExecutor::AllocGEFixMemory() const {
     return graph_runner->UpdateFeatureMemory(options, memory, size);
   };
   GEMemoryManager::Instance().AllocGEMemory(alloc_func, update_func);
+  MS_LOG(ERROR) << "End AllocGEFixMemory";
 }
 
 void GeGraphExecutor::InitGEFixMemory(const KernelGraphPtr &graph, size_t stream_id) const {

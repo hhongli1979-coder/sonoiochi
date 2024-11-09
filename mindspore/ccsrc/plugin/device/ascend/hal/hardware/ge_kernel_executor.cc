@@ -53,7 +53,7 @@
 #include "plugin/device/ascend/kernel/host/host_kernel_build.h"
 #include "plugin/device/ascend/kernel/host/host_kernel_metadata.h"
 #include "kernel/ascend/opapi/aclnn_kernel_mod.h"
-#include "plugin/factory/ms_factory.h"
+#include "include/common/factory/ms_factory.h"
 #include "kernel/kernel_build_info.h"
 #include "transform/acl_ir/acl_helper.h"
 #include "transform/acl_ir/op_api_util.h"
@@ -972,7 +972,7 @@ kernel::KernelModPtr GeKernelExecutor::CreateKernelMod(const std::string &op_nam
 }
 
 void GeKernelExecutor::DoStreamAssign(const KernelGraphPtr &kernel_graph,
-                                      const std::vector<std::pair<CNodePtr, CNodePtr>> &sched_events) {
+                                      const std::vector<std::pair<CNodePtr, CNodePtr>> &sched_events) const {
   MS_LOG(DEBUG) << "Status record: start stream assign.";
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
@@ -986,7 +986,7 @@ void GeKernelExecutor::DoStreamAssign(const KernelGraphPtr &kernel_graph,
   if (common::IsDisableRuntimeConfig(common::kRuntimeMultiStream)) {
     MS_LOG(INFO) << "Force single stream.";
   } else {
-    AclStreamAssign::GetInstance().AssignStream(NOT_NULL(kernel_graph), sched_events);
+    AclStreamAssign::GetInstance().AssignStream(NOT_NULL(kernel_graph), sched_events, res_manager_);
   }
 #ifdef ENABLE_DUMP_IR
   auto context_ptr = MsContext::GetInstance();
@@ -1220,8 +1220,18 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelT
     bool ret = kernel_mod->Launch(inputs, workspace, outputs, stream);
     if (!ret) {
       MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
-      if (!UCEException::GetInstance().get_has_throw_error()) {
-        res_manager_->ResetStreamAndCtx();
+      if (UCEException::GetInstance().enable_uce()) {
+        auto rts_code = aclrt_get_last_error(thread_level);
+        MS_LOG(ERROR) << "Launch kernel failed, get last error is " << rts_code;
+        if (rts_code == ACL_ERROR_RT_DEVICE_MEM_ERROR && !UCEException::GetInstance().get_has_throw_error()) {
+          UCEException::GetInstance().set_uce_flag(true);
+        }
+        if (rts_code == ACL_ERROR_RT_DEVICE_TASK_ABORT) {
+          UCEException::GetInstance().set_force_stop_flag(true);
+        }
+        if (!UCEException::GetInstance().get_has_throw_error()) {
+          res_manager_->ResetStreamAndCtx();
+        }
       }
       return false;
     }

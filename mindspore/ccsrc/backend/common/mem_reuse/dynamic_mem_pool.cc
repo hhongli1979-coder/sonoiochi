@@ -44,7 +44,7 @@ static const std::map<AllocatorType, std::string> kAllocatorTypeString = {
   {AllocatorType::kGraphOutput, "graph output"},
   {AllocatorType::kWorkspace, "workspace"},
   {AllocatorType::kOther, "other"},
-};
+  {AllocatorType::kKernelInput, "kernel input"}};
 
 const std::string &AllocatorTypeToString(AllocatorType allocator_type) {
   return kAllocatorTypeString.at(allocator_type);

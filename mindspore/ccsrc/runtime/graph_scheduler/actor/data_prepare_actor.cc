@@ -134,7 +134,8 @@ void SyncTensorData(const TensorPtr &host_tensor, const DeviceTensorPtr &device_
   MS_EXCEPTION_IF_NULL(context);
   const bool taken_over_by_swap_manager = IsDataTakenOverByMemOffload(device_context);
   auto allocator_type = node->isa<ValueNode>() ? device::AllocatorType::kConstantValue : device::AllocatorType::kWeight;
-  device::DynamicMemAllocatorDebugInfo::SetDebugInfo(node->fullname_with_scope(), allocator_type, 0);
+  device::DynamicMemAllocatorDebugInfo::SetDebugInfo(
+    "sync tensor data - " + node->fullname_with_scope() + node->DebugString(), allocator_type, 0);
   bool need_alloc_memory = !taken_over_by_swap_manager && (device_tensor->GetPtr() == nullptr);
   auto graph_str = (node->func_graph() == nullptr) ? "" : node->func_graph()->ToString();
   auto mem_type = node->isa<ValueNode>() ? device::tracker::MemType::kConstantValue : device::tracker::MemType::kWeight;
@@ -973,7 +974,9 @@ void DataPrepareActor::PrepareDataForControlValueNode(const KernelWithIndex &nod
   tensor->set_device_address(device_tensor);
   UpdateRefCount(device_tensor.get(), true);
 
-  device::DynamicMemAllocatorDebugInfo::SetDebugInfo(node->DebugString(), device::AllocatorType::kConstantValue, 0);
+  device::DynamicMemAllocatorDebugInfo::SetDebugInfo(
+    "prepare control value node - " + node->fullname_with_scope() + node->DebugString(),
+    device::AllocatorType::kConstantValue, 0);
   auto graph_str = (node->func_graph() == nullptr) ? "" : node->func_graph()->ToString();
   UpdateTracker("PrepareDataForControlValueNode", node, graph_str, device::tracker::MemType::kConstantValue,
                 device_tensor);
@@ -1025,8 +1028,9 @@ void DataPrepareActor::PrepareDataForStringValue(const ValueNodePtr &node, size_
   }
   MS_LOG(INFO) << "Prepare device data for value node: " << node->DebugString();
 
-  device::DynamicMemAllocatorDebugInfo::SetDebugInfo(node->fullname_with_scope(), device::AllocatorType::kConstantValue,
-                                                     0);
+  device::DynamicMemAllocatorDebugInfo::SetDebugInfo(
+    "prepare string value - " + node->fullname_with_scope() + node->DebugString(),
+    device::AllocatorType::kConstantValue, 0);
   auto graph_str = (node->func_graph() == nullptr) ? "" : node->func_graph()->ToString();
   UpdateTracker("PrepareDataForStringValue", node, graph_str, device::tracker::MemType::kConstantValue, device_tensor);
   if (!device_context->device_res_manager_->AllocateMemory(device_tensor.get(), kDefaultStreamIndex)) {
@@ -1088,8 +1092,9 @@ void DataPrepareActor::PrepareDataForSequenceAndScalarValue(const ValueNodePtr &
 
   UpdateRefCount(device_tensor.get(), true);
   MS_LOG(DEBUG) << "Prepare device data for value node: " << node->DebugString();
-  device::DynamicMemAllocatorDebugInfo::SetDebugInfo(node->fullname_with_scope(), device::AllocatorType::kConstantValue,
-                                                     0);
+  device::DynamicMemAllocatorDebugInfo::SetDebugInfo(
+    "prepare scalar value - " + node->fullname_with_scope() + node->DebugString(),
+    device::AllocatorType::kConstantValue, 0);
   // 1. Allocate device memory for value node.
   auto graph_str = (node->func_graph() == nullptr) ? "" : node->func_graph()->ToString();
   UpdateTracker("PrepareDataForSequenceAndScalarValue", node, graph_str, device::tracker::MemType::kConstantValue,
@@ -1098,6 +1103,12 @@ void DataPrepareActor::PrepareDataForSequenceAndScalarValue(const ValueNodePtr &
     SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(real_strategy_, *context, *device_context, node->fullname_with_scope(),
                                                 device_tensor->GetSize());
   }
+  MS_LOG(INFO) << "===prepare scalar value, debug_string: " << node->DebugString()
+                << ", node name: " << node->fullname_with_scope() << ", graph: " << graph_str
+                << ", device address size: " << device_tensor->GetSize()
+                << ", device address addr: " << device_tensor->GetPtr() << ", node.get: " << node.get()
+                << ", self: " << device_tensor;
+
   if (common::IsNeedProfileMemory()) {
     auto output_address = reinterpret_cast<uintptr_t>(device_tensor.get());
     MS_LOG(WARNING) << "Need Profile Memory, alloc type: PrepareDataForValueNode, device address class ptr: "
@@ -1161,7 +1172,8 @@ void DataPrepareActor::CopyDataFromDeviceTensorStore(const AnfNodePtr &front_nod
       {another_device_name, device_context->device_context_key().device_id_});
     MS_EXCEPTION_IF_NULL(another_device_context);
     auto type = backend_node->isa<ValueNode>() ? device::AllocatorType::kConstantValue : device::AllocatorType::kWeight;
-    device::DynamicMemAllocatorDebugInfo::SetDebugInfo(backend_node->fullname_with_scope(), type, 0);
+    device::DynamicMemAllocatorDebugInfo::SetDebugInfo(
+      "copy tensor store - " + backend_node->fullname_with_scope() + backend_node->DebugString(), type, 0);
     bool need_alloc_memory = (another_device_tensor->GetPtr() == nullptr);
     auto graph_str = (backend_node->func_graph() == nullptr) ? "" : backend_node->func_graph()->ToString();
     if (need_alloc_memory) {
@@ -1257,8 +1269,11 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
     } else if (host_tensor_address != device_tensor) {
       // In the scenario of training + inference , the device address of the weight node can not be changed when
       // multi-graphs sink mode is set.
+
       if (device_tensor->is_ptr_persisted() ||
           !AnfAlgo::IsEquivalentFormat(host_tensor_address->format(), device_tensor->format())) {
+        device::DynamicMemAllocatorDebugInfo::SetDebugInfo("DataPrepareActor::PrepareDataForWeightNode",
+                                                           device::AllocatorType::kOther, 0);
         if ((device_tensor->GetPtr() == nullptr) &&
             (!device_context->device_res_manager_->AllocateMemory(device_tensor.get(), kDefaultStreamIndex))) {
           SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(real_strategy_, *context, *device_context,

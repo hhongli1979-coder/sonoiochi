@@ -470,7 +470,8 @@ void ControlActor::UpdateOutputData(OpData<DeviceTensor> *const output_data, con
       const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
         {device_tensor->device_name(), device_tensor->device_id()});
       MS_EXCEPTION_IF_NULL(device_context);
-      device::DynamicMemAllocatorDebugInfo::SetDebugInfo(GetAID().Name(), device::AllocatorType::kOther, 0);
+      device::DynamicMemAllocatorDebugInfo::SetDebugInfo("ControlActor-" + GetAID().Name(),
+                                                         device::AllocatorType::kOther, 0);
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, GetAID().Name(), "UpdateOutputData", "");
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, GetAID().Name(), device::tracker::MemType::kOther,
                                                      device_tensor->GetSize(), device_tensor.get());
@@ -630,7 +631,8 @@ void ControlActor::MergeDeviceAddress(OpContext<DeviceTensor> *const context,
   kernel_tensor->set_stream_id(addr_list[0]->stream_id());
   const auto &new_device_tensor = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
   MS_EXCEPTION_IF_NULL(new_device_tensor);
-
+  device::DynamicMemAllocatorDebugInfo::SetDebugInfo("ControlActor::MergeDeviceAddress", device::AllocatorType::kOther,
+                                                     0);
   MS_LOG(DEBUG) << "Create device tensor:" << new_device_tensor << " type:" << new_device_tensor->type_id();
   if (!device_context->device_res_manager_->AllocateMemory(new_device_tensor.get(), kDefaultStreamIndex)) {
     SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(GraphExecutionStrategy::kPipeline, *context, *device_context,
@@ -721,6 +723,8 @@ void ControlActor::MergeEmptyAddressDeviceAddress(OpContext<DeviceTensor> *const
   new_device_tensor->set_dynamic_ref_count(0);
   new_device_tensor->set_original_ref_count(SIZE_MAX);
   new_device_tensor->ResetRefCount();
+  device::DynamicMemAllocatorDebugInfo::SetDebugInfo("ControlActor::MergeEmptyAddressDeviceAddress",
+                                                     device::AllocatorType::kOther, 0);
   if (!device_context->device_res_manager_->AllocateMemory(new_device_tensor.get(), kDefaultStreamIndex)) {
     SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(GraphExecutionStrategy::kPipeline, *context, *device_context,
                                                 GetAID().Name(), new_device_tensor->GetSize());
@@ -728,6 +732,36 @@ void ControlActor::MergeEmptyAddressDeviceAddress(OpContext<DeviceTensor> *const
   created_device_tensors_.emplace_back(new_device_tensor);
   (*device_tensor) = new_device_tensor.get();
   MS_LOG(DEBUG) << "actor:" << GetAID() << " create new device address:" << new_device_tensor << " for empty addr list";
+}
+
+void ControlActor::ResetState() {
+  MS_LOG(INFO) << "Start free control actor " << GetAID();
+  while (!memory_free_lists_.empty()) {
+    auto device_tensors = memory_free_lists_.front();
+    memory_free_lists_.pop();
+    MS_LOG(WARNING) << "device tensors size: " << device_tensors.size();
+    for (auto device_tensor : device_tensors) {
+      if (device_tensor == nullptr || device_tensor->GetPtr() == nullptr) {
+        continue;
+      }
+      // Weight can not be free.
+      if ((device_tensor->ref_count() == SIZE_MAX) && (device_tensor->dynamic_ref_count() == INT32_MAX)) {
+        continue;
+      }
+      auto held_by_nodes = device_tensor->held_by_nodes();
+      if (!held_by_nodes.empty()) {
+        FreeMemoryByValueNode(held_by_nodes, device_tensor);
+        continue;
+      }
+      const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+        {device_tensor->device_name(), device_tensor->device_id()});
+      MS_EXCEPTION_IF_NULL(device_context);
+      FreeMemoryByDeviceContext(device_tensor, device_context);
+    }
+  }
+  created_device_tensors_.clear();
+  last_step_created_device_tensors_.clear();
+  MS_LOG(INFO) << "End free control actor " << GetAID();
 }
 }  // namespace runtime
 }  // namespace mindspore
