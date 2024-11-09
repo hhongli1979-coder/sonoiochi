@@ -91,7 +91,7 @@ class CompareGeIdx {
   }
 };
 
-class BACKEND_EXPORT AclConverter {
+class AclConverter {
  public:
   void ConvertToAclOpType(const std::string &prim_name);
   void ResizeAclOpInputs(const PrimitivePtr &prim, const std::vector<KernelTensor *> &inputs);

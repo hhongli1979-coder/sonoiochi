@@ -20,6 +20,7 @@
 #include <vector>
 #include <string>
 #include <memory>
+#include <tuple>
 #include "ir/anf.h"
 #include "ir/tensor.h"
 #include "kernel/kernel.h"

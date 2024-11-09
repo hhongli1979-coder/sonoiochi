@@ -19,6 +19,7 @@
 
 #include <vector>
 #include <string>
+#include <utility>
 #include "include/backend/visible.h"
 
 namespace mindspore::transform {
