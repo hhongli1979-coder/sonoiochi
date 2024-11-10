@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""ascend memory viewer"""
 import os
 from decimal import Decimal
 
@@ -38,6 +39,9 @@ class MemoryRecordBean:
 
     @property
     def row(self) -> list:
+        """
+        Get row data
+        """
         return [
             self.component,
             self.time_us_str,
@@ -49,43 +53,73 @@ class MemoryRecordBean:
 
     @property
     def component(self) -> str:
+        """
+        Get component
+        """
         return self._data.get("Component", "")
 
     @property
     def time_us_str(self) -> str:
+        """
+        Get time in us
+        """
         ts_us = self._data.get("Timestamp(us)", 0)
         return str(ts_us)
 
     @property
     def total_allocated_mb(self) -> float:
+        """
+        Get total allocated memory in MB
+        """
         return float(self._data.get("Total Allocated(KB)", 0)) / self.KB_TO_MB
 
     @property
     def total_reserved_mb(self) -> float:
+        """
+        Get total reserved memory in MB
+        """
         return float(self._data.get("Total Reserved(KB)", 0)) / self.KB_TO_MB
 
     @property
     def total_active_mb(self) -> float:
+        """
+        Get total active memory in MB
+        """
         return float(self._data.get("Total Active(KB)", 0)) / self.KB_TO_MB
 
     @property
     def device_type(self) -> float:
+        """
+        Get device type
+        """
         return self._data.get("Device Type", "")
 
     @property
     def total_allocated_kb(self) -> float:
+        """
+        Get total allocated memory in KB
+        """
         return float(self._data.get("Total Allocated(KB)", 0))
 
     @property
     def total_reserved_kb(self) -> float:
+        """
+        Get total reserved memory in KB
+        """
         return float(self._data.get("Total Reserved(KB)", 0))
 
     @property
     def total_active_kb(self) -> float:
+        """
+        Get total active memory in KB
+        """
         return float(self._data.get("Total Active(KB)", 0))
 
     @property
     def time_us(self) -> Decimal:
+        """
+        Get time in us
+        """
         return Decimal(self._data.get("Timestamp(us)", 0))
 
     def is_ge_component(self):
@@ -125,23 +159,23 @@ class AscendMemoryViewer(BaseViewer):
         "Device Type",
     ]
 
-    def __init__(self):
+    def __init__(self, **kwargs):
         super().__init__()
-        self._prof_context = ProfContext()
-        self._output_path = self._prof_context.output_path
-        self._rank_id = self._prof_context.rank_id
-        self._mindstudio_profiler_output_path = (
-            self._prof_context.mindstudio_profiler_output_path
-        )
-        self._ascend_ms_output_path = self._prof_context.ascend_ms_output_path
+        self._rank_id = kwargs.get("rank_id", 0)
+        self._output_path = kwargs.get("ascend_profiler_output_path")
+        self._framework_path = kwargs.get("framework_path")
+        self._mindstudio_profiler_output_path = kwargs.get("mindstudio_profiler_output_path")
         self._ge_memory_record = []
         self._ms_memory_record = []
 
     def save(self, data=None):
+        """
+        Save memory data
+        """
         try:
             self._copy_npu_module_mem_csv()
             self._parse_memory_record()
-        except Exception as e:
+        except Exception as e: # pylint: disable=W0703
             logger.error("Failed to save memory data: %s", e)
 
     def _copy_npu_module_mem_csv(self):
@@ -150,7 +184,7 @@ class AscendMemoryViewer(BaseViewer):
             self._mindstudio_profiler_output_path, "npu_module_mem"
         )
         target_file_path = os.path.join(
-            self._ascend_ms_output_path, "npu_module_mem.csv"
+            self._output_path, "npu_module_mem.csv"
         )
         FileManager.combine_csv_file(npu_module_mem_file_list, target_file_path)
 
@@ -160,7 +194,7 @@ class AscendMemoryViewer(BaseViewer):
         self._parse_ms_memory_record()
         combined_memory_data = self._combine_ge_ms_memory_record()
         target_file_path = os.path.join(
-            self._ascend_ms_output_path, "memory_record.csv"
+            self._output_path, "memory_record.csv"
         )
         FileManager.create_csv_file(
             target_file_path, combined_memory_data, self.TARGET_MEMORY_RECORD_HEADERS
@@ -179,7 +213,7 @@ class AscendMemoryViewer(BaseViewer):
     def _parse_ms_memory_record(self):
         """Parse mindspore memory record data"""
         memory_record_file = os.path.join(
-            self._mindstudio_profiler_output_path,
+            self._framework_path,
             f"cpu_ms_memory_record_{self._rank_id}.txt",
         )
         data = FileManager.read_txt_file(memory_record_file)

@@ -80,17 +80,42 @@ class TaskManager:
         Args:
             data (Any): The data to be processed by the workflows.
         """
-        with ProcessPoolExecutor() as executor:
-            future_to_flow = {
-                executor.submit(self._run_flow, flow_name, workflow, data): flow_name
-                for flow_name, workflow in self.workflows.items()
-            }
-            for future in as_completed(future_to_flow):
-                flow_name = future_to_flow[future]
-                try:
-                    future.result()
-                except Exception as e: # pylint: disable=W0703
-                    logger.error("Flow %s encountered an error: %s", flow_name, e)
+        # with ProcessPoolExecutor() as executor:
+        #     future_to_flow = {
+        #         executor.submit(self._run_flow, flow_name, workflow, data): flow_name
+        #         for flow_name, workflow in self.workflows.items()
+        #     }
+        #     for future in as_completed(future_to_flow):
+        #         flow_name = future_to_flow[future]
+        #         try:
+        #             future.result()
+        #         except Exception as e: # pylint: disable=W0703
+        #             logger.error("Flow %s encountered an error: %s", flow_name, e)
+        
+        from multiprocessing import Process
+        processes = []
+        for flow_name, workflow in self.workflows.items():
+            p = Process(target=self._run_flow, args=(flow_name, workflow, data))
+            processes.append(p)
+            p.start()
+        
+        for p in processes:
+            p.join()
+        # from multiprocessing import Pool, cpu_count
+        
+        # # 根据CPU核心数和钩子函数数量决定进程池大小
+        # process_count = min(len(self.workflows), cpu_count())
+        # with Pool(processes=process_count) as pool:
+        #     results = []
+        #     for flow_name, workflow in self.workflows.items():
+        #         result = pool.apply_async(self._run_flow, args=(flow_name, workflow, data))
+        #         results.append((flow_name, result))
+            
+        #     for flow_name, result in results:
+        #         try:
+        #             result.get()
+        #         except Exception as e:  # pylint: disable=W0703
+        #             logger.error("Flow %s encountered an error: %s", flow_name, e)
 
     def _run_flow(self, flow_name: str, workflow: WorkFlow, data: Any) -> None:
         """

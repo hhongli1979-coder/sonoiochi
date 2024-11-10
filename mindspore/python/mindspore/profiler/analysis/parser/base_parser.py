@@ -105,22 +105,35 @@ class BaseParser:
             p = Process(target=hook, args=(res,))
             p.start()
             processes.append(p)
-        
+
         for p in processes:
             p.join()
-        # with ProcessPoolExecutor() as executor:
-        #     future_to_hook = {
-        #         executor.submit(hook, res): hook.__name__ 
-        #         for hook in self._post_hooks
-        #     }
-            
-        #     for future in as_completed(future_to_hook):
-        #         hook_name = future_to_hook[future]
-        #         try:
-        #             future.result()
-        #             logger.info("Hook %s executed successfully", hook_name)
-        #         except Exception as exc:
-        #             logger.error("Hook %s executed failed: %s", hook_name, exc)
+        
+        # from multiprocessing import Pool, cpu_count
+        
+        # # 根据CPU核心数和钩子函数数量决定进程池大小
+        # process_count = min(len(self._post_hooks), cpu_count())
+        # with Pool(processes=process_count) as pool:
+        #     try:
+        #         # 批量提交所有任务
+        #         results = [
+        #             (hook.__name__, pool.apply_async(hook, (res,)))
+        #             for hook in self._post_hooks
+        #         ]
+                
+        #         # 设置合理的超时时间
+        #         TIMEOUT = 3600  # 1小时超时
+        #         for hook_name, async_result in results:
+        #             try:
+        #                 async_result.get(timeout=TIMEOUT)
+        #                 logger.info("Hook %s completed successfully", hook_name)
+        #             except TimeoutError:
+        #                 logger.error("Hook %s timed out after %d seconds", hook_name, TIMEOUT)
+        #             except Exception as exc:
+        #                 logger.error("Hook %s failed: %s", hook_name, exc)
+
+        #     except Exception as exc:
+        #         logger.error("Pool execution failed: %s", exc)
 
     def _parse(self, data: Any) -> Any:
         """

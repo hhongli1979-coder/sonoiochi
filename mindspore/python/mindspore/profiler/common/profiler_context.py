@@ -30,6 +30,7 @@ from mindspore.profiler.common.constant import (
     DeviceTarget,
     ProfilerLevel,
     ProfilerActivity,
+    AicoreMetrics
 )
 from mindspore.profiler.common.profiler_parameters import ProfilerParameters
 from mindspore.profiler.common.profiler_output_path import ProfilerOutputPath
@@ -71,6 +72,30 @@ class ProfilerContext:
             "dynamic_status": self._dynamic_status,
             "model_iteration_dict": self._model_iteration_dict,
         }
+
+    def load_offline_profiler_params(self, profiler_parameters: Dict[str, Any]) -> None:
+        """
+        Update profiler parameters from profiler_info.json
+        """
+        if not profiler_parameters:
+            raise ValueError("Profiler parameters is empty")
+
+        for param, (_, _) in self._profiler_params_mgr.PARAMS.items():
+            if param in profiler_parameters:
+                # 处理特殊类型的参数
+                if param == "profiler_level":
+                    value = ProfilerLevel(profiler_parameters[param])
+                elif param == "aicore_metrics":
+                    value = AicoreMetrics(profiler_parameters[param])
+                elif param == "activities":
+                    value = [ProfilerActivity(activity) for activity in profiler_parameters[param]]
+                else:
+                    value = profiler_parameters[param]
+
+                setattr(self._profiler_params_mgr, param, value)
+                print(f"load_offline_profiler_params: {param} = {value}")
+
+        print(f"original_params : {self._profiler_params_mgr.original_params}")
 
     @property
     def device_target_set(self) -> Set[str]:
@@ -226,10 +251,30 @@ class ProfilerContext:
         """Get rank id."""
         return self._rank_id
 
+    @rank_id.setter
+    def rank_id(self, value: str) -> None:
+        """Set rank id."""
+        if not value:
+            raise ValueError("Rank id must be a non-empty string")
+
+        if not value.isdigit():
+            raise ValueError("Rank id must be a number")
+        self._rank_id = value
+
     @property
     def device_id(self) -> str:
         """Get device id."""
         return self._device_id
+
+    @device_id.setter
+    def device_id(self, value) -> None:
+        """Set device id."""
+        if not value:
+            raise ValueError("Device id must be a non-empty string")
+
+        if not value.isdigit():
+            raise ValueError("Device id must be a number")
+        self._device_id = value
 
     @property
     def dynamic_status(self) -> bool:
@@ -270,7 +315,7 @@ class ProfilerContext:
         self._device_id = str(context.get_context("device_id"))
 
         if not self._device_id or not self._device_id.isdigit():
-            if GlobalComm.INITED and self._device_target == DeviceTarget.ASCEND.value:
+            if GlobalComm.INITED and self._device_target == DeviceTarget.NPU.value:
                 self._device_id = str(get_local_rank())
             else:
                 self._device_id = os.getenv("DEVICE_ID")
@@ -283,7 +328,7 @@ class ProfilerContext:
         """
         Initialize the rank ID.
         """
-        if GlobalComm.INITED and self._device_target == DeviceTarget.ASCEND.value:
+        if GlobalComm.INITED and self._device_target == DeviceTarget.NPU.value:
             self._rank_id = str(get_rank())
         else:
             self._rank_id = os.getenv("RANK_ID")

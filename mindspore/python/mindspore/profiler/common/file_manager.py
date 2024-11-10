@@ -187,7 +187,8 @@ class FileManager:
             return
 
         PathManager.check_input_file_path(src_path)
-        PathManager.check_directory_path_readable(dst_path)
+        src_dir = os.path.dirname(src_path)
+        PathManager.check_directory_path_readable(src_dir)
         dst_dir = os.path.dirname(dst_path)
         PathManager.check_directory_path_writeable(dst_dir)
 

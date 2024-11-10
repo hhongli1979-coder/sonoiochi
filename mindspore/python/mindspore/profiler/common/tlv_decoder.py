@@ -18,27 +18,18 @@ import struct
 from typing import List, Dict, Union
 
 from mindspore import log as logger
-
-from mindspore.profiler.parser.ascend_analysis.constant import Constant
+from mindspore.profiler.common.constant import FileConstant
 
 
 class TLVDecoder:
     """
     The class of TLV format data decoder.
-
-    Args:
-        all_bytes(bytes): all the bytes data of tlv format binary file.
-        event_class(any): class of events to decode.
-        fix_data_struct_size(int): a constant value.
-
-    Return:
-        List[any]: event list of input event class.
     """
-    _type_len = 2
-    _length_len = 4
+    _TYPE_LEN = 2
+    _LENGTH_LEN = 4
 
     @classmethod
-    def decode(cls, all_bytes: bytes, event_class: any, fix_data_struct_size: int):
+    def decode(cls, all_bytes: bytes, fix_data_formats: any, fix_data_struct_size: int) -> List:
         """Decode all the data."""
         result_data = []
         records = cls.tlv_list_decode(all_bytes)
@@ -48,8 +39,8 @@ class TLVDecoder:
                 continue
             fix_data_bytes = record[0: fix_data_struct_size]
             tlv_fields = cls.tlv_list_decode(record[fix_data_struct_size:], is_field=True)
-            tlv_fields[Constant.FIX_SIZE_BYTES] = fix_data_bytes
-            result_data.append(event_class(tlv_fields))
+            tlv_fields[FileConstant.FIX_SIZE_DATA] = struct.unpack(fix_data_formats, fix_data_bytes)
+            result_data.append(tlv_fields)
         return result_data
 
     @classmethod
@@ -59,18 +50,18 @@ class TLVDecoder:
         index = 0
         all_bytes_len = len(tlv_bytes)
         while index < all_bytes_len:
-            if index + cls._type_len > all_bytes_len:
-                logger.warning("The collected data has been lost")
+            if index + cls._TYPE_LEN > all_bytes_len:
+                logger.warning(f"Failed to decode TLV: type field truncated at index {index}")
                 break
-            type_id = struct.unpack("<H", tlv_bytes[index: index + cls._type_len])[0]
-            index += cls._type_len
-            if index + cls._length_len > all_bytes_len:
-                logger.warning("The collected data has been lost")
+            type_id = struct.unpack("<H", tlv_bytes[index: index + cls._TYPE_LEN])[0]
+            index += cls._TYPE_LEN
+            if index + cls._LENGTH_LEN > all_bytes_len:
+                logger.warning(f"Failed to decode TLV: length field truncated at index {index}")
                 break
-            value_len = struct.unpack("<I", tlv_bytes[index: index + cls._length_len])[0]
-            index += cls._length_len
+            value_len = struct.unpack("<I", tlv_bytes[index: index + cls._LENGTH_LEN])[0]
+            index += cls._LENGTH_LEN
             if index + value_len > all_bytes_len:
-                logger.warning("The collected data has been lost")
+                logger.warning(f"Failed to decode TLV: value field truncated at index {index}")
                 break
             value = tlv_bytes[index: index + value_len]
             index += value_len

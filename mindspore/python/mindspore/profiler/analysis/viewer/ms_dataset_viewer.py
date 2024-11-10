@@ -17,9 +17,10 @@ import os
 from collections import defaultdict
 from typing import List, Dict, Any
 
-from mindspore.profiler.analysis.viewer.base_viewer import BaseViewer
+from mindspore.profiler.common.constant import FileConstant
 from mindspore.profiler.common.file_manager import FileManager
-from mindspore.profiler.analysis.parser.timeline_event.mindspore_op_event import MindSporeOpEvent
+from mindspore.profiler.analysis.viewer.base_viewer import BaseViewer
+from mindspore.profiler.analysis.parser.timeline_event.fwk_event import FwkCompleteEvent, OpRangeStructField
 
 
 class MsDatasetViewer(BaseViewer):
@@ -58,20 +59,23 @@ class MsDatasetViewer(BaseViewer):
         FileManager.create_csv_file(self._save_path, dataset_statistics, self._COL_NAMES)
 
     @staticmethod
-    def _calculate_data(op_range_list: List[MindSporeOpEvent]) -> List[List[Any]]:
+    def _calculate_data(fwk_tlv_data: List[Dict]) -> List[List[Any]]:
         """
         Calculate statistics for dataset operations.
 
         Args:
-            op_range_list: List of mindspore op event.
+            fwk_tlv_data: List of fwk_tlv_data.
 
         Returns:
             A list of statistics for each dataset operation.
         """
         dataset_op_data = []
-        for mindspore_op in op_range_list:
-            if mindspore_op.name.split('::')[0] == 'Dataset':
-                dataset_op_data.append(mindspore_op)
+        for data in fwk_tlv_data:
+            if (data[FileConstant.FIX_SIZE_DATA][OpRangeStructField.START_NS.value] <
+                    data[FileConstant.FIX_SIZE_DATA][OpRangeStructField.END_NS.value]):  # dur > 0
+                event = FwkCompleteEvent(data)
+                if event.name.split('::')[0] == 'Dataset':
+                    dataset_op_data.append(event)
 
         dataset_op_stats = defaultdict(list)
         for op_data in dataset_op_data:

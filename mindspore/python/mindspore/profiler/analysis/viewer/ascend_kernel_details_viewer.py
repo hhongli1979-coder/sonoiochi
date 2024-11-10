@@ -17,9 +17,7 @@ import csv
 
 from mindspore import log as logger
 from mindspore.profiler.analysis.viewer.base_viewer import BaseViewer
-from mindspore.profiler.common.file_manager import FileManager
 from mindspore.profiler.common.constant import OpSummaryHeaders
-from mindspore.profiler.common.constant import TimelineLayer
 
 
 class AscendKernelDetailsViewer(BaseViewer):
@@ -43,7 +41,7 @@ class AscendKernelDetailsViewer(BaseViewer):
 
         self.op_summary_headers = None
         self.op_summary = None
-        self.timeline_trace = None
+        self.trace_container = None
         self.kernel_details_headers = None
 
     def save(self, data):
@@ -53,18 +51,23 @@ class AscendKernelDetailsViewer(BaseViewer):
             self._update_headers()
             self._write_data()
         except Exception as e:
-            logger.warning("Failed to save kernel details: %s", e)
+            import traceback
+            logger.warning(
+                "Failed to save kernel details: %s\nTraceback:\n%s",
+                str(e),
+                ''.join(traceback.format_tb(e.__traceback__))
+            )
 
     def _check_input_data(self, data):
-        self.timeline_trace = data.get("trace_event_recorder", None)
+        self.trace_container = data.get("trace_view_container", None)
         self.op_summary = data.get("op_summary", None)
         self.op_summary_headers = data.get("op_summary_headers", None)
 
         if self.op_summary is None or len(self.op_summary) == 0:
             raise ValueError("op summary is empty")
 
-        if self.timeline_trace is None:
-            raise ValueError("trace is empty")
+        if self.trace_container is None:
+            raise ValueError("trace view container is None")
 
     def _write_data(self):
         with open(self._save_path, "w", newline="", encoding="utf-8") as csvfile:
@@ -90,13 +93,7 @@ class AscendKernelDetailsViewer(BaseViewer):
         print(f"Kernel details headers: {self.kernel_details_headers}")
 
     def _update_kernel_name(self):
-        dev_kernels = (
-            self.timeline_trace.get_process_data_by_name(
-                TimelineLayer.ASCEND_HARDWARE.value
-            )
-            .get_cross_pid_flow_event()
-            .values()
-        )
+        dev_kernels = self.trace_container.hardware_op_event
 
         if dev_kernels is None or len(dev_kernels) == 0:
             logger.warning("device kernels is empty")
@@ -104,11 +101,11 @@ class AscendKernelDetailsViewer(BaseViewer):
 
         # build device kernel to framework launch op map
         dev_kernel_to_fwk_op = {}
-        for per_tid_kernels in dev_kernels:
+        for _, per_tid_kernels in dev_kernels.items():
             for kernel in per_tid_kernels:
                 dev_kernel_name = kernel.name
                 dev_kerel_ts = str(kernel.ts)
-                dev_kernel_to_fwk_op[(dev_kernel_name, dev_kerel_ts)] = kernel.pre.name
+                dev_kernel_to_fwk_op[(dev_kernel_name, dev_kerel_ts)] = kernel.parent.name
 
         launch_ops = [None] * len(self.op_summary)
         for index, summary in enumerate(self.op_summary):

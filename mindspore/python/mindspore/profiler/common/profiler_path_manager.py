@@ -31,8 +31,6 @@ class ProfilerPathManager:
 
     _ASCEND_MS_DIR = "{}_{}_{}_ascend_ms"
 
-    _ANALYSIS_CACHE = {}
-
     def __init__(self):
         self._prof_ctx = ProfilerContext()
         self._output_path = self._prof_ctx.output_path
@@ -40,22 +38,49 @@ class ProfilerPathManager:
         # initialize ascend_ms_dir
         self._prof_ctx.ascend_ms_dir = self._get_ascend_ms_dir()
 
-        self._create_profiler_paths()
-
-    @staticmethod
-    def clean_analysis_cache():
+    def clean_analysis_cache(self):
         """
         Clean the profiler analysis cache.
         """
-        pass
+        ANALYSIS_CACHE = (
+            # ASEND_PROFILER_OUTPUT_PATH
+            self._prof_ctx.ascend_profiler_output_path,
+            # PROF_XXX/mindstudio_profiler_output
+            self._prof_ctx.msprof_profile_output_path,
+            # PROF_XXX/mindstudio_profiler_log
+            self._prof_ctx.msprof_profile_log_path,
+            # PROF_XXX/host/sqlite
+            os.path.join(self._prof_ctx.msprof_profile_host_path, "sqlite"),
+            # PROF_XXX/host/data/all_file.complete
+            os.path.join(self._prof_ctx.msprof_profile_host_path, "data", "all_file.complete"),
+            # PROF_XXX/device_x/sqlite
+            os.path.join(self._prof_ctx.msprof_profile_device_path, "sqlite"),
+            # PROF_XXX/device_x/data/all_file.complete
+            os.path.join(self._prof_ctx.msprof_profile_device_path, "data", "all_file.complete"),
+        )
+
+        for cache_path in ANALYSIS_CACHE:
+            if os.path.isfile(cache_path):
+                PathManager.remove_file_safety(cache_path)
+            elif os.path.isdir(cache_path):
+                PathManager.remove_path_safety(cache_path)
 
     def create_output_path(self):
+        """
+        Create ASCEND_PROFILER_OUTPUT dir, this method should call before analysis
+        """
         PathManager.make_dir_safety(self._prof_ctx.ascend_profiler_output_path)
 
     def reset_ascend_ms_dir(self):
+        """
+        reset xxx_ascend_ms name
+        """
         self._prof_ctx.ascend_ms_dir = self._get_ascend_ms_dir()
 
-    def _create_profiler_paths(self):
+    def create_profiler_paths(self):
+        """
+        Create xxx_ascend_ms and FRAMEWORK dir, this method should call before Profiler start
+        """
         PathManager.make_dir_safety(self._prof_ctx.ascend_ms_dir)
         PathManager.make_dir_safety(self._prof_ctx.framework_path)
         logger.info(
@@ -63,6 +88,9 @@ class ProfilerPathManager:
         )
 
     def _get_ascend_ms_dir(self) -> str:
+        """
+        Generate xxx_ascend_ms name
+        """
         return self._ASCEND_MS_DIR.format(
             socket.gethostname(),
             os.getpid(),

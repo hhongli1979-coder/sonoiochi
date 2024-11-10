@@ -12,12 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-
+"""Parser for Ascend CANN profiling data."""
 import os
-import csv
 import glob
-import numpy as np
 from typing import Dict, Optional
+
+import numpy as np
 
 from mindspore import log as logger
 from mindspore.profiler.analysis.parser.base_parser import BaseParser
@@ -32,6 +32,7 @@ class AscendMsprofParser(BaseParser):
     _OP_SUMMARY_FILE_PATTERN = "op_summary_*.csv"
 
     def __init__(self, next_parser: Optional[BaseParser] = None, **kwargs):
+        """Initialize AscendMsprofParser."""
         super().__init__(next_parser)
         self._kwargs = kwargs
         self._msprof_profile_output_path = self._kwargs.get(
@@ -42,14 +43,13 @@ class AscendMsprofParser(BaseParser):
         self.msprof_timeline = []
 
     def _parse(self, data=None) -> Dict:
-        """
-        Parse profiling data and update the input dictionary.
+        """Parse profiling data and update the input dictionary.
 
         Args:
-            data (Dict): The input data dictionary.
+            data (Dict, optional): Input data dictionary. Defaults to None.
 
         Returns:
-            Dict: The updated data dictionary with msprof timeline.
+            Dict: Updated data with op_summary, headers and timeline information.
         """
         if data is None:
             data = {}
@@ -66,7 +66,11 @@ class AscendMsprofParser(BaseParser):
         return data
 
     def _parse_op_summary(self):
-        """Parse operation summary data."""
+        """Parse operation summary data from CSV files.
+
+        Raises:
+            RuntimeError: If no op summary files are found or read file failed.
+        """
         file_path_list = glob.glob(
             os.path.join(
                 self._msprof_profile_output_path, self._OP_SUMMARY_FILE_PATTERN
@@ -74,7 +78,7 @@ class AscendMsprofParser(BaseParser):
         )
         if not file_path_list:
             logger.error(
-                f"No op_summary_*.csv found in {self._msprof_profile_output_path}."
+                f"Failed to find op_summary_*.csv in directory: {self._msprof_profile_output_path}"
             )
             return
 
@@ -88,7 +92,11 @@ class AscendMsprofParser(BaseParser):
                 self.op_summary = np.concatenate([self.op_summary, csv_data_np], axis=0)
 
     def _parse_msprof_timeline(self) -> None:
-        """Parse msprof timeline from JSON files."""
+        """Parse msprof timeline data from JSON files.
+
+        Raises:
+            RuntimeError: If no msprof JSON files are found in the specified directory.
+        """
         pattern = os.path.join(
             self._msprof_profile_output_path, self._MSPROF_TIMELINE_FILE_PATTERN
         )
@@ -96,28 +104,30 @@ class AscendMsprofParser(BaseParser):
 
         if not file_path_list:
             raise RuntimeError(
-                f"No msprof JSON files found in {self._msprof_profile_output_path}."
+                f"Failed to find msprof JSON files in directory: {self._msprof_profile_output_path}"
             )
-        # Handle possible slice data.
         for file_path in file_path_list:
             self._process_timeline_file(file_path)
         if not self.msprof_timeline:
             logger.error(
-                f"Cannot find msprof timeline data. The data may be not collected."
+                "Failed to collect msprof timeline data"
             )
 
     def _process_timeline_file(self, file_path: str) -> None:
-        """
-        Process a single timeline JSON file.
+        """Process a single timeline JSON file.
 
         Args:
-            file_path (str): Path to the JSON file.
+            file_path (str): Path to the JSON file to process.
         """
         try:
             timeline_data = FileManager.read_json_file(file_path)
             if timeline_data:
                 self.msprof_timeline.extend(timeline_data)
             else:
-                logger.warning(f"Msporf timeline data in {file_path} is empty.")
+                logger.warning(
+                    f"Msporf timeline data in {file_path} is empty."
+                )
         except RuntimeError as err:
-            logger.error(f"Failed to read file {file_path}. Error: {err}")
+            logger.error(
+                f"Failed to read file: {file_path}. Error: {str(err)}"
+            )

@@ -14,6 +14,7 @@
 # ============================================================================
 """NPU platform profiler."""
 import os
+import re
 import glob
 import json
 
@@ -38,6 +39,7 @@ from mindspore.profiler.analysis.parser.framework_cann_relation_parser import Fr
 from mindspore.profiler.analysis.viewer.ascend_timeline_viewer import AscendTimelineViewer
 from mindspore.profiler.analysis.viewer.ascend_kernel_details_viewer import AscendKernelDetailsViewer
 from mindspore.profiler.analysis.viewer.ascend_step_trace_time_viewer import AscendStepTraceTimeViewer
+from mindspore.profiler.analysis.viewer.ascend_integrate_viewer import AscendIntegrateViewer
 from mindspore.profiler.analysis.parser.ms_minddata_parser import MindDataParser
 from mindspore.profiler.analysis.viewer.ms_minddata_viewer import (
     MindDataPipelineRawViewer,
@@ -55,8 +57,7 @@ class NpuProfiler(BaseProfiler):
         super().__init__()
         self._prof_ctx = ProfilerContext()
         self._profiler_info = ProfilerInfo()
-        # create profiler paths
-        self._profiler_path_mgr = ProfilerPathManager()
+        self._prof_path_mgr = ProfilerPathManager()
 
         self._profiler = None
         if ProfilerActivity.NPU in self._prof_ctx.activities:
@@ -70,7 +71,7 @@ class NpuProfiler(BaseProfiler):
                 json.dumps(self._prof_ctx.npu_profiler_params),
             )
 
-        print(f"profiler param = {self._prof_ctx.npu_profiler_params}")
+        logger.info(f"profiler param = {self._prof_ctx.npu_profiler_params}")
         # record original profiler params
         self._profiler_info.profiler_parameters = self._prof_ctx.original_params
         self._profiler_info.ms_profiler_info = {
@@ -85,13 +86,6 @@ class NpuProfiler(BaseProfiler):
             logger.info("NpuProfiler init minddata profiler")
 
         self._prof_mgr = c_expression.ProfilerManager.get_instance()
-        if ProfilerActivity.CPU in self._prof_ctx.activities:
-            _framework_profiler_enable_mi()
-            self._prof_mgr.set_profile_framework("time")
-            logger.info("NpuProfiler enable framework profiler")
-        else:
-            self._prof_mgr.set_profile_framework("NULL")
-            logger.info("NpuProfiler disable framework profiler")
 
         print("self._prof_ctx.output_path: ", self._prof_ctx.output_path)
         print("self._prof_ctx.ascend_ms_dir: ", self._prof_ctx.ascend_ms_dir)
@@ -100,6 +94,13 @@ class NpuProfiler(BaseProfiler):
     def start(self) -> None:
         """Start profiling."""
         logger.info("NpuProfiler start.")
+        self._prof_path_mgr.create_profiler_paths()
+
+        if ProfilerActivity.CPU in self._prof_ctx.activities:
+            _framework_profiler_enable_mi()
+            self._prof_mgr.set_profile_framework("time")
+            logger.info("NpuProfiler start enable framework")
+
         if self._profiler:
             self._profiler.start()
 
@@ -112,6 +113,10 @@ class NpuProfiler(BaseProfiler):
         if self._profiler:
             self._profiler.stop()
 
+        if ProfilerActivity.CPU in self._prof_ctx.activities:
+            self._prof_mgr.set_profile_framework("NULL")
+            logger.info("NpuProfiler stop disable framework")
+
         if self._prof_ctx.data_process:
             self._md_profiler.stop()
             self._md_profiler.save(self._prof_ctx.framework_path)
@@ -123,12 +128,8 @@ class NpuProfiler(BaseProfiler):
         """Analyse the profiling data."""
         logger.info("NpuProfiler analyse.")
 
-        self._pre_analyse()
-
-        parser_time = NPUProfilerAnalysis.analyse(**self._prof_ctx.to_dict())
-        self._profiler_info.analysis_cost_time = parser_time
-        self._profiler_info.save(self._prof_ctx.ascend_ms_dir, self._prof_ctx.rank_id)
-        self._profiler_path_mgr.reset_ascend_ms_dir()
+        NPUProfilerAnalysis.online_analyse()
+        ProfilerPathManager.reset()
 
     def finalize(self) -> None:
         """Finalize profiling data."""
@@ -136,45 +137,88 @@ class NpuProfiler(BaseProfiler):
         if self._profiler:
             self._profiler.finalize()
 
-    def _pre_analyse(self) -> None:
-        prof_dir = glob.glob(os.path.join(self._prof_ctx.ascend_ms_dir, "PROF_*"))
-        if not prof_dir:
-            logger.error(f"No profiler data found in {self._prof_ctx.ascend_ms_dir}")
-            return
-        # set msprof profile path
-        self._prof_ctx.msprof_profile_path = prof_dir[0]
-
-        # create output path
-        self._profiler_path_mgr.create_output_path()
-        self._profiler_info.load_time_parameters(
-            self._prof_ctx.msprof_profile_path,
-            self._prof_ctx.msprof_profile_host_path
-        )
-        TimeConverter.init_parameters(**self._profiler_info.time_parameters)
-
 
 class NPUProfilerAnalysis:
-
-    _task_mgr = TaskManager()
+    @classmethod
+    def online_analyse(cls):
+        cls._pre_analyse_online()
+        cls._run_tasks(**ProfilerContext().to_dict())
 
     @classmethod
-    def analyse(cls, **kwargs) -> dict:
-        cls._task_mgr.create_flow(
+    def offline_analyse(cls, path: str):
+        cls._pre_analyse_offline(path)
+        cls._run_tasks(**ProfilerContext().to_dict())
+
+    @classmethod
+    def _pre_analyse_online(cls):
+        prof_ctx = ProfilerContext()
+        prof_dir = glob.glob(os.path.join(prof_ctx.ascend_ms_dir, "PROF_*"))
+        if not prof_dir:
+            logger.error(f"No PROF_* directory found in {prof_ctx.ascend_ms_dir}")
+            return
+
+        prof_ctx.msprof_profile_path = prof_dir[0]
+        ProfilerPathManager().clean_analysis_cache()
+        ProfilerPathManager().create_output_path()
+        ProfilerInfo().load_time_parameters(
+            prof_ctx.msprof_profile_path,
+            prof_ctx.msprof_profile_host_path
+        )
+        TimeConverter.init_parameters(**ProfilerInfo().time_parameters)
+
+    @classmethod
+    def _pre_analyse_offline(cls, ascend_ms_dir: str):
+        print(f"ascend_ms_dir: {ascend_ms_dir}")
+        prof_dir = glob.glob(os.path.join(ascend_ms_dir, "PROF_*"))
+        if not prof_dir:
+            logger.error(f"No PROF_* directory found in {ascend_ms_dir}")
+            return
+
+        # get device_id and rank_id from ascend_ms_dir
+        device_id = cls.get_device_id(prof_dir[0])
+        rank_id = cls.get_rank_id(ascend_ms_dir)
+
+        prof_ctx = ProfilerContext()
+        prof_path_mgr = ProfilerPathManager()
+        prof_info = ProfilerInfo()
+
+        # set PROF_XXX path
+        prof_ctx.ascend_ms_dir = ascend_ms_dir
+        prof_ctx.msprof_profile_path = prof_dir[0]
+        prof_info.load_time_parameters(
+            prof_ctx.msprof_profile_path,
+            prof_ctx.msprof_profile_host_path
+        )
+        prof_ctx.rank_id = rank_id
+        prof_ctx.device_id = device_id
+        prof_path_mgr.clean_analysis_cache()
+        prof_path_mgr.create_output_path()
+
+        prof_info.load_info(ascend_ms_dir, prof_ctx.rank_id)
+        prof_ctx.load_offline_profiler_params(prof_info.profiler_parameters)
+        TimeConverter.init_parameters(**prof_info.time_parameters)
+
+    @classmethod
+    def _run_tasks(cls, **kwargs) -> None:
+        print(f"kwargs: {json.dumps(kwargs, indent=4, sort_keys=True, default=str)}")
+        task_mgr = TaskManager()
+        task_mgr.create_flow(
             AscendMsprofParser(**kwargs),
             FrameworkParser(**kwargs).register_post_hook(
                 MsDatasetViewer(**kwargs).save
             ),
-            FrameworkCannRelationParser(**kwargs)
+            FrameworkCannRelationParser()
             .register_post_hook(AscendTimelineViewer(**kwargs).save)
+            .register_post_hook(AscendKernelDetailsViewer(**kwargs).save)
             .register_post_hook(AscendStepTraceTimeViewer(**kwargs).save)
-            .register_post_hook(AscendKernelDetailsViewer(**kwargs).save),
+            .register_post_hook(AscendIntegrateViewer(**kwargs).save),
             flow_name="cann_flow",
             show_process=True,
         )
 
         enable_data_process = kwargs.get("data_process", False)
         if enable_data_process:
-            cls._task_mgr.create_flow(
+            task_mgr.create_flow(
                 MindDataParser(**kwargs)
                 .register_post_hook(MindDataPipelineRawViewer(**kwargs).save)
                 .register_post_hook(MindDataPiplineSummaryViewer(**kwargs).save),
@@ -182,6 +226,53 @@ class NPUProfilerAnalysis:
                 show_process=False,
             )
 
-        cls._task_mgr.run()
+        task_mgr.run()
+        print(json.dumps(task_mgr.cost_time, indent=4, ensure_ascii=False))
 
-        return cls._task_mgr.cost_time
+    @staticmethod
+    def get_rank_id(ascend_ms_dir: str) -> str:
+        """
+        Function Description:
+            Get rank id from profiler_info_*.json
+        Parameter:
+            ascend_ms_dir: the directory path of profiler data, eg: xxx_ascend_ms
+        Return:
+            str type rank id
+        """
+        prof_info_path = os.path.join(ascend_ms_dir, "profiler_info_*.json")
+        prof_info_path = glob.glob(prof_info_path)
+        if not prof_info_path:
+            raise ValueError(f"Cannot find profiler_info.json in the {ascend_ms_dir}")
+
+        pattern = r"profiler_info_(\d+)\.json$"
+        match = re.search(pattern, prof_info_path[0])
+        rank_id = match.group(1) if match else None
+
+        if rank_id is None:
+            raise ValueError(f"Cannot find rank id in {prof_info_path[0]}")
+
+        return rank_id
+
+    @staticmethod
+    def get_device_id(prof_dir: str) -> str:
+        """
+        Function Description:
+            Get device id from PROF_XXX dir
+        Parameter:
+            prof_dir: the directory path of PROF_XXX
+        Return:
+            str type device id
+        """
+        device_dir = os.path.join(prof_dir, "device_*")
+        device_dir = glob.glob(device_dir)
+        if not device_dir:
+            raise ValueError(f"Cannot find device_* directory in the {prof_dir}")
+
+        pattern = r"device_(\d+)$"
+        match = re.search(pattern, device_dir[0])
+        device_id = match.group(1) if match else None
+
+        if device_id is None:
+            raise ValueError(f"Cannot find device id in {device_dir[0]}")
+
+        return device_id

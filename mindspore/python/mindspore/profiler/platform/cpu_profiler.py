@@ -37,7 +37,7 @@ class CpuProfiler(BaseProfiler):
         """Start profiling."""
         logger.info("CpuProfiler start.")
         self._profiler.init(self._prof_ctx.framework_path)
-        print(f"CpuProfiler framework_path: {self._prof_ctx.framework_path}")
+        logger.info("CpuProfiler framework_path: %s", self._prof_ctx.framework_path)
         self._profiler.step_profiling_enable(True)
 
         if ProfilerActivity.CPU in self._prof_ctx.activities:

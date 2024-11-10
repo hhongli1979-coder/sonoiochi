@@ -25,7 +25,7 @@ from mindspore._checkparam import args_type_check
 from mindspore.profiler.common.path_manager import PathManager
 from mindspore.profiler.common.process_pool import ProfProcessPool
 from mindspore.profiler.profiler_interface import ProfilerInterface
-
+from mindspore.profiler.platform.npu_profiler import NPUProfilerAnalysis
 
 class RefactorProfiler:
     def __init__(self, **kwargs) -> None:
@@ -43,7 +43,7 @@ class RefactorProfiler:
             return
         ProfilerInterface.init()
         ProfilerInterface.start()
-        
+
     def stop(self) -> None:
         if self._has_started:
             self._has_started = False
@@ -51,19 +51,24 @@ class RefactorProfiler:
             logger.error("The profiler has not started. Do not turn off again in the closed state.")
             return
         ProfilerInterface.stop()
-        
+
     def analyse(self) -> None:
+        ProfilerInterface.stop()
         ProfilerInterface.analyse()
         ProfilerInterface.finalize()
+
+    @classmethod
+    def offline_analyse(cls, path: str) -> None:
+        NPUProfilerAnalysis.offline_analyse(path)
 
     def step(self) -> None:
         pass
 
     def __enter__(self) -> None:
         pass
-    
+
     def __exit__(self, exc_type, exc_value, traceback) -> None:
-        pass 
+        pass
 
     def __del__(self):
         pass

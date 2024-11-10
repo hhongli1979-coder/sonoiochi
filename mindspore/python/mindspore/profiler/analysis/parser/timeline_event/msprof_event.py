@@ -12,58 +12,52 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================"""
+"""Msprof event classes for MindSpore profiling data."""
 
-from decimal import Decimal
 from typing import Dict, List, Optional
+from mindspore.profiler.analysis.parser.timeline_event.base_event import (
+    BaseEvent,
+    MetaEvent,
+    InstantEvent,
+    CompleteEvent,
+    CounterEvent
+)
 
-from mindspore.profiler.parser.ascend_analysis.constant import Constant
-from mindspore.profiler.analysis.parser.timeline_event.base_event import BaseEvent
 
-
-class MsporfEvent(BaseEvent):
-    """Msprof event class."""
+class MsprofCompleteEvent(CompleteEvent):
+    """Msprof Complete event class for representing complete operations with duration."""
+    _MINDSPORE_OP_KEY = "mindspore_op"
 
     def __init__(self, data: Dict):
+        """Initialize complete event with data and empty event references."""
         super().__init__(data)
-        self._pre: Optional[BaseEvent] = None
-        self._next: List[BaseEvent] = []
+        self._parent: Optional[BaseEvent] = None
+        self._children: List[BaseEvent] = []
 
     @property
-    def te(self) -> Decimal:
-        return self.ts + self.dur
+    def parent(self) -> BaseEvent:
+        """Get parent event reference."""
+        return self._parent
+
+    @parent.setter
+    def parent(self, event: BaseEvent) -> None:
+        """Set parent event and update mindspore_op argument."""
+        self._parent = event
+        self.args.update({self._MINDSPORE_OP_KEY: event.name})
 
     @property
-    def pre(self) -> BaseEvent:
-        return self._pre
+    def children(self) -> List[BaseEvent]:
+        """Get list of children event references."""
+        return self._children
 
-    @pre.setter
-    def pre(self, event: BaseEvent) -> None:
-        self._pre = event
 
-    @property
-    def next(self) -> List[BaseEvent]:
-        return self._next
+class MsprofInstantEvent(InstantEvent):
+    """Msprof Instant event class for representing instantaneous operations."""
 
-    @next.setter
-    def next(self, event: BaseEvent) -> None:
-        self._next.append(event)
 
-    def is_flow_start_event(self) -> bool:
-        return self._origin_data.get("cat") == Constant.HOST_TO_DEVICE and \
-            self._origin_data.get("ph") == Constant.START_FLOW
+class MsprofMetaEvent(MetaEvent):
+    """Msprof Meta event class for representing metadata information."""
 
-    def is_flow_end_event(self) -> bool:
-        return self._origin_data.get("cat") == Constant.HOST_TO_DEVICE and \
-            self._origin_data.get("ph") == Constant.END_FLOW
 
-    def is_m_event(self) -> bool:
-        return self._origin_data.get("ph") == Constant.META_EVENT
-
-    def is_x_event(self) -> bool:
-        return self._origin_data.get("ph") == Constant.COMPLETE_EVENT
-
-    def is_i_event(self) -> bool:
-        return self._origin_data.get("ph") == Constant.INSTANT_EVENT
-
-    def is_c_event(self) -> bool:
-        return self._origin_data.get("ph") == Constant.COUNTER_EVENT
+class MsprofCounterEvent(CounterEvent):
+    """Msprof Counter event class for representing counter-based metrics."""
