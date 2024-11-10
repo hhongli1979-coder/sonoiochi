@@ -1391,10 +1391,14 @@ AnfNodePtr PipelineTransformer::CreateZeroseOutput(const AnfNodePtr &node, size_
   }
   auto out_shape = out_shapes.at(index);
   if (std::count(out_shape.cbegin(), out_shape.cend(), DYNAMIC_DIM_VAL) > 0) {
-    MS_LOG_WITH_NODE(EXCEPTION, node)
-      << "it is not supported that loss is not a scalar in dynamic shape and pipeline parallel "
-         "scenarios, the output shape is "
-      << out_shape;
+    if (!is_train_) {
+      out_shape = {1};
+    } else {
+      MS_LOG_WITH_NODE(EXCEPTION, node)
+        << "it is not supported that loss is not a scalar in dynamic shape and pipeline parallel "
+            "scenarios, the output shape is "
+        << out_shape;
+    }
   }
 
   // Modify output dimension when enable data parallel since only the last stage enable VirtualOutput redistribution.
