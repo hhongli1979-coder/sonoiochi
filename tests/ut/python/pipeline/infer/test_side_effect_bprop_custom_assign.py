@@ -52,14 +52,14 @@ class Net(nn.Cell):
         self.op = CustomAssign()
 
     def construct(self, x, y):
-        assign(x, x * 2)
+        assign(y, x * 2)
         return self.op(x, y)
 
 class GradNet(nn.Cell):
     def __init__(self, net):
         super(GradNet, self).__init__()
         self.net = net
-        self.grad_op = ops.GradOperation(get_all=True)
+        self.grad_op = ops.GradOperation()
 
     def construct(self, x, y):
         out = self.net(x, y)
@@ -98,8 +98,8 @@ def test_side_effect_bprop():
     save_path = "./test_side_effect_bprop"
     context.set_context(mode=context.GRAPH_MODE, save_graphs=True, save_graphs_path=save_path)
 
-    x = Parameter(Tensor(1, dtype=ms.int32), name='para')
-    y = ms.Tensor(2, dtype=ms.int32)
+    x = Parameter(Tensor(1, dtype=ms.int32), name='para1')
+    y = Parameter(Tensor(2, dtype=ms.int32), name='para2')
     out = GradNet(Net())(x, y)
     print("out:", out)
 
