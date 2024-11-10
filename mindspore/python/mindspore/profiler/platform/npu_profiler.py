@@ -164,10 +164,8 @@ class NPUProfilerAnalysis:
             FrameworkParser(**kwargs).register_post_hook(
                 MsDatasetViewer(**kwargs).save
             ),
-            FrameworkCannRelationParser(**kwargs)
-            .register_post_hook(AscendTimelineViewer(**kwargs).save)
-            .register_post_hook(AscendStepTraceTimeViewer(**kwargs).save)
-            .register_post_hook(AscendKernelDetailsViewer(**kwargs).save),
+            FrameworkCannRelationParser()
+            .register_post_hook(AscendTimelineViewer(**kwargs).save),
             flow_name="cann_flow",
             show_process=True,
         )

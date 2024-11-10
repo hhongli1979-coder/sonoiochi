@@ -35,7 +35,7 @@ class AscendTimelineViewer(BaseViewer):
 
     def save(self, data: Dict) -> None:
         """Get the input data and save the timeline data."""
-        timeline_data = data["trace_view"]
+        timeline_data = data["trace_view_container"].get_trace_view()
         self._save_data(timeline_data)
 
     def _save_data(self, timeline_data: List[Dict]) -> None:

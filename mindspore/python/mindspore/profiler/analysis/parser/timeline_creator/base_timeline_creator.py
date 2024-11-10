@@ -12,30 +12,30 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-
+"""Base class for timeline event creators."""
 from abc import ABC, abstractmethod
 from typing import List, Dict, Any
 
-from mindspore.profiler.analysis.parser.timeline_event.timeline_event_recorder import TimelineProcessEvents
+from mindspore.profiler.analysis.parser.timeline_event.timeline_event_pool import TimelineEventPool
 
 
-class BaseTimelineAnalyser(ABC):
-    """Base class for all trace analysers."""
+class BaseTimelineCreator(ABC):
+    """Base class for creating timeline event pools."""
 
     def __init__(self):
-        self.process_events: Dict[int, TimelineProcessEvents] = {}
+        self.event_pools: Dict[int, TimelineEventPool] = {}
 
     @abstractmethod
-    def analyse(self, data: Any) -> None:
-        """Analyse the input data and populate the events list."""
-        pass
+    def create(self, data: Any) -> None:
+        """Create timeline event pools from input data."""
 
-    def get_chrome_trace_events(self) -> List[Dict]:
-        """Return the chrome trace events."""
-        if not self.process_events:
+    def get_chrome_trace_data(self) -> List[Dict]:
+        """Get all events in chrome trace format."""
+        if not self.event_pools:
             return []
-        for process in self.process_events.values():
-            return process.get_all_events_by_timeline_format()
+        for pool in self.event_pools.values():
+            return pool.get_all_events_with_trace_format()
 
-    def get_process_event(self) -> Dict[int, TimelineProcessEvents]:
-        return self.process_events
+    def get_event_pools(self) -> Dict[int, TimelineEventPool]:
+        """Get all timeline event pools."""
+        return self.event_pools

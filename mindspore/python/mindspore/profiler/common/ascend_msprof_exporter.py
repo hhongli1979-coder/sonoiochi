@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-
+"""Exporter for Ascend MSPROF data."""
 import os
 import glob
 from collections import defaultdict
@@ -21,8 +21,7 @@ from typing import Dict, List, Optional
 from mindspore import log as logger
 from mindspore.profiler.common.path_manager import PathManager
 from mindspore.profiler.common.file_manager import FileManager
-from mindspore.profiler.common.msprof_cmd_tool import MsprofCmdTool
-from mindspore.profiler.common.profiler_context import ProfilerContext
+from mindspore.profiler.common.ascend_msprof_tool import MsprofCmdTool
 
 
 class AscendMsprofExporter:
@@ -34,11 +33,10 @@ class AscendMsprofExporter:
     _STEP_TRACE_ITERATION_ID_INDEX = 1
 
     def __init__(self, **kwargs):
-        self._prof_context = ProfilerContext()
+        """Initialize AscendMsprofExporter."""
         self._msprof_profile_output_path = kwargs.get("msprof_profile_output_path")
         self._msprof_profile_path = kwargs.get("msprof_profile_path")
         self._model_iteration_dict = kwargs.get("model_iteration_dict")
-
         self._msprof_tool = MsprofCmdTool(self._msprof_profile_path)
 
     def export(self) -> None:
@@ -50,18 +48,11 @@ class AscendMsprofExporter:
             self._all_export()
         self._msprof_tool.run_ms_analyze_cmd()
 
-    def _single_export(
-        self, model_iteration_dict: Optional[Dict[int, List[int]]]
-    ) -> None:
-        """
-        Perform single export for each model and iteration.
-
-        If model_iteration_dict is None, generate step trace to determine export iterations.
-        This allows for all-export using msprof.py script, even when the driver
-        doesn't support all-export.
+    def _single_export(self, model_iteration_dict: Optional[Dict[int, List[int]]]) -> None:
+        """Perform single export for each model and iteration.
 
         Args:
-            model_iteration_dict: A dictionary mapping model IDs to lists of iteration IDs.
+            model_iteration_dict (Optional[Dict[int, List[int]]]): Model IDs to iteration IDs mapping.
         """
         if not model_iteration_dict:
             model_iteration_dict = self._generate_step_trace()
@@ -75,7 +66,11 @@ class AscendMsprofExporter:
         self._msprof_tool.run_ms_export_cmd()
 
     def _check_drv_version(self) -> bool:
-        """Check if the driver version supports all-export."""
+        """Check if the driver version supports all-export.
+
+        Returns:
+            bool: True if driver version supports all-export, False otherwise.
+        """
         msprof_info = self._msprof_tool.get_msprof_info()
         status = msprof_info.get("status", 1)
         drv_version = (
@@ -93,17 +88,18 @@ class AscendMsprofExporter:
         return False
 
     def _generate_step_trace(self) -> Optional[Dict[int, List[int]]]:
-        """
-        Generate step trace by exporting data, parsing the step trace file, and cleaning up temporary files.
+        """Generate step trace data.
 
         Returns:
-            A dictionary mapping model IDs to lists of iteration IDs, or None if no step trace file is found.
+            Optional[Dict[int, List[int]]]: Model IDs to iteration IDs mapping, or None if failed.
         """
         try:
             # step1: run msprof command
             self._msprof_tool.run_ms_export_cmd()
             step_trace_file = glob.glob(
-                os.path.join(self._msprof_profile_output_path, self._STEP_TRACE_FILE_PATTERN)
+                os.path.join(
+                    self._msprof_profile_output_path, self._STEP_TRACE_FILE_PATTERN
+                )
             )
             if not step_trace_file:
                 logger.warning(
@@ -117,18 +113,17 @@ class AscendMsprofExporter:
             return model_iteration_dict
 
         except RuntimeError as err:
-            logger.warning(f"Failed to get step trace data. ERROR:{err}")
+            logger.warning(f"Failed to get step trace data. Error: {str(err)}")
             return None
 
     def _parse_step_trace_file(self, file_path: str) -> Dict[int, List[int]]:
-        """
-        Parse the step trace file to extract model and iteration information.
+        """Parse the step trace file to extract model and iteration information.
 
         Args:
-            file_path: The path to the step trace file.
+            file_path (str): Path to the step trace file.
 
         Returns:
-            A dictionary mapping model IDs to lists of iteration IDs.
+            Dict[int, List[int]]: Model IDs to iteration IDs mapping.
         """
         model_iteration_dict = defaultdict(list)
         step_trace_data = FileManager.read_csv_file(file_path)

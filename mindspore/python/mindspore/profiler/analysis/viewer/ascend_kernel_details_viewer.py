@@ -19,7 +19,7 @@ from mindspore import log as logger
 from mindspore.profiler.analysis.viewer.base_viewer import BaseViewer
 from mindspore.profiler.common.file_manager import FileManager
 from mindspore.profiler.common.constant import OpSummaryHeaders
-from mindspore.profiler.common.constant import TimelineLayer
+from mindspore.profiler.common.constant import TimelineLayerName
 
 
 class AscendKernelDetailsViewer(BaseViewer):
@@ -92,7 +92,7 @@ class AscendKernelDetailsViewer(BaseViewer):
     def _update_kernel_name(self):
         dev_kernels = (
             self.timeline_trace.get_process_data_by_name(
-                TimelineLayer.ASCEND_HARDWARE.value
+                TimelineLayerName.ASCEND_HARDWARE.value
             )
             .get_cross_pid_flow_event()
             .values()

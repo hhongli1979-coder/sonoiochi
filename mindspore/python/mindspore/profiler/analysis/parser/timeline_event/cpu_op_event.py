@@ -12,36 +12,36 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================"""
-
+"""CPU event class."""
 from decimal import Decimal
 
-from mindspore.profiler.parser.ascend_analysis.constant import Constant
-from mindspore.profiler.analysis.parser.timeline_event.base_event import BaseEvent
-from mindspore.profiler.analysis.parser.timeline_event.timeline_format_creator import TraceFormatCreator
+from mindspore.profiler.common.constant import TimeConstant, EventConstant
+from mindspore.profiler.analysis.parser.timeline_event.base_event import CompleteEvent, MetaEvent
 
 
-class CpuOpEvent(BaseEvent):
-    """CPU event class."""
+class CpuOpCompleteEvent(CompleteEvent):
+    """CPU Complete(X) event class for representing CPU operations."""
 
     @property
     def ts(self) -> Decimal:
-        return Decimal(self._origin_data.get("ts", 0)).quantize(Decimal('0.000')) * Decimal('0.001')
+        """Get timestamp in microseconds, converting from nanoseconds."""
+        return (Decimal(self._origin_data.get("ts", 0)) * Decimal(TimeConstant.NS_TO_US)).quantize(Decimal('0.000'))
 
     @property
     def dur(self) -> Decimal:
-        return Decimal(self._origin_data.get("dur", 0)).quantize(Decimal('0.000')) * Decimal('1000')
-
-    @property
-    def te(self) -> Decimal:
-        return self.ts + self.dur
+        """Get duration in microseconds, converting from milliseconds."""
+        return (Decimal(self._origin_data.get("dur", 0)) * Decimal(TimeConstant.MS_TO_US)).quantize(Decimal('0.000'))
 
     @property
     def pid(self) -> int:
-        return int(Constant.CPU_OP_PID)
+        """Get CPU operation process ID."""
+        return int(EventConstant.CPU_OP_PID)
+
+
+class CpuOpMetaEvent(MetaEvent):
+    """CPU Meta(M) event class for CPU operation metadata."""
 
     @property
-    def ph(self) -> str:
-        return Constant.COMPLETE_EVENT
-
-    def to_trace_format(self) -> dict:
-        return TraceFormatCreator.create_x_event(self)
+    def pid(self) -> int:
+        """Get CPU operation process ID."""
+        return int(EventConstant.CPU_OP_PID)

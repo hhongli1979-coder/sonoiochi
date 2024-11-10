@@ -12,32 +12,42 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================"""
+"""Scope event class for representing scope layer operations in profiling data."""
 
 from decimal import Decimal
 
-from mindspore.profiler.parser.ascend_analysis.constant import Constant
-from mindspore.profiler.analysis.parser.timeline_event.base_event import BaseEvent
-from mindspore.profiler.analysis.parser.timeline_event.timeline_format_creator import TraceFormatCreator
+from mindspore.profiler.common.constant import EventConstant
+from mindspore.profiler.analysis.parser.timeline_event.base_event import CompleteEvent, MetaEvent
 
 
-class ScopeLayerEvent(BaseEvent):
-    """Scope event class."""
+class ScopeLayerCompleteEvent(CompleteEvent):
+    """Scope layer complete event class for representing scope operations with duration."""
 
-    @BaseEvent.te.setter
-    def te(self, value: Decimal):
-        self._origin_data["te"] = value
+    def __init__(self, data: dict):
+        """Initialize scope layer event with data and duration."""
+        super().__init__(data)
+        self._dur = Decimal(data.get('dur', 0))
 
     @property
     def dur(self) -> Decimal:
-        return self.te - self.ts
+        """Get scope operation duration."""
+        return self._dur
+
+    @dur.setter
+    def dur(self, value: Decimal):
+        """Set scope operation duration."""
+        self._dur = value
 
     @property
     def pid(self) -> int:
-        return int(Constant.SCOPE_LAYER_PID)
+        """Get scope layer process ID."""
+        return int(EventConstant.SCOPE_LAYER_PID)
+
+
+class ScopeLayerMetaEvent(MetaEvent):
+    """Scope layer meta event class for scope layer metadata."""
 
     @property
-    def ph(self) -> str:
-        return Constant.COMPLETE_EVENT
-
-    def to_trace_format(self) -> dict:
-        return TraceFormatCreator.create_x_event(self)
+    def pid(self) -> int:
+        """Get scope layer process ID."""
+        return int(EventConstant.SCOPE_LAYER_PID)

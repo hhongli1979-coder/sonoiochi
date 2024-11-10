@@ -18,7 +18,7 @@ import numpy as np
 from mindspore import log as logger
 from mindspore.profiler.analysis.viewer.base_viewer import BaseViewer
 from mindspore.profiler.common.file_manager import FileManager
-from mindspore.profiler.common.constant import TimelineLayer, OverlapAnalysisTidName
+from mindspore.profiler.common.constant import TimelineLayerName, OverlapAnalysisTidName
 
 
 class AscendStepTraceTimeViewer(BaseViewer):
@@ -61,7 +61,7 @@ class AscendStepTraceTimeViewer(BaseViewer):
         if self.timeline_trace is None:
             raise ValueError("trace is empty")
         
-        self.overlap_data = self.timeline_trace.get_process_data_by_name(TimelineLayer.OVERLAP_ANALYSIS.value)
+        self.overlap_data = self.timeline_trace.get_process_data_by_name(TimelineLayerName.OVERLAP_ANALYSIS.value)
         print(f"overlap_data = {self.overlap_data}")
         self.computing_data = self.overlap_data.get_events_by_name(OverlapAnalysisTidName.COMPUTING.value)
         print(f"computing_data = {self.computing_data}")

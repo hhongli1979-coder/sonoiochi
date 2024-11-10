@@ -105,15 +105,15 @@ class BaseParser:
             p = Process(target=hook, args=(res,))
             p.start()
             processes.append(p)
-        
+
         for p in processes:
             p.join()
         # with ProcessPoolExecutor() as executor:
         #     future_to_hook = {
-        #         executor.submit(hook, res): hook.__name__ 
+        #         executor.submit(hook, res): hook.__name__
         #         for hook in self._post_hooks
         #     }
-            
+
         #     for future in as_completed(future_to_hook):
         #         hook_name = future_to_hook[future]
         #         try:
