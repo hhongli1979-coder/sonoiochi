@@ -1345,6 +1345,8 @@ std::pair<bool, std::vector<ValueNode *>> MindGraphAnalyzer::AnalyzeRecursive(Gr
 
 namespace {
 bool IsLoadDeref(const ValueNode *node) { return node->GetOpcode() == LOAD_ATTR && node->GetName() == "cell_contents"; }
+
+std::string GetFileName(const ValueNode *node) { return Utils::GetPyName(node->GetGraph()->GetCodeObj()->co_filename); }
 }  // namespace
 
 bool MindGraphAnalyzer::AnalyzeSubGraphAliveLocals(Graph *sub_graph, const std::vector<ValueNode *> &alive_nodes,
@@ -1445,7 +1447,8 @@ bool MindGraphAnalyzer::AnalyzeSubGraphAliveLocals(Graph *sub_graph, const std::
       // todo do not throw exception
       MS_EXCEPTION_IF_CHECK_FAIL(false, "Subgraph bci reset error!");
     }
-    MS_LOG(INFO) << "Reset subgraph break bci: " << new_break_bci;
+    MS_LOG(INFO) << "Reset subgraph break bci: " << node->ToString() << ", file: \"" << GetFileName(node) << ":"
+                 << node->GetLineNo() << "\"";
     sub_graph->StopTraceAt(new_break_bci, StopTraceReason::kStopTraceDataDependsOnGraphOut);
     finish = false;
     break;
