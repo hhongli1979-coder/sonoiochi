@@ -62,6 +62,6 @@ bool ChunkAscend::Launch(const std::vector<KernelTensor *> &inputs, const std::v
   return true;
 }
 
-MS_ACLNN_KERNEL_FACTORY_REG(Chunk, ChunkAscend);
+// MS_ACLNN_KERNEL_FACTORY_REG(Chunk, ChunkAscend);
 }  // namespace kernel
 }  // namespace mindspore

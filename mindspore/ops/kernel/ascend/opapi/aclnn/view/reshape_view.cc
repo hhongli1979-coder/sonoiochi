@@ -24,6 +24,14 @@ namespace kernel {
 
 void ReshapeView::UpdateOutputTensorInfo(const std::vector<KernelTensor *> &inputs,
                                          const std::vector<KernelTensor *> &outputs) {
+  // If input is not contiguous, framework will make the input contiguous in launch.
+  auto ori_storage_info = inputs[0]->tensor_storage_info();
+  if (ori_storage_info && !ori_storage_info->is_contiguous) {
+    MS_LOG(WARNING) << "For Reshape, the input is not contiguous. It is suggested to call Contiguous "
+                       "explicitly.";
+    is_input_not_contigupus_ = true;
+    return;
+  }
   ops::OldTensorInfoPtr old_info = GetOldTensorInfo(inputs[kIndex0]);
   auto shape = inputs[kIndex1]->GetValueWithCheck<std::vector<int64_t>>();
   if (std::any_of(shape.begin(), shape.end(), [](const int &shape_i) { return shape_i < -1; })) {
@@ -41,9 +49,18 @@ void ReshapeView::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
 
 bool ReshapeView::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                          const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
+  if (is_input_not_contigupus_) {
+    auto status = CALL_ASCEND_API(aclrtMemcpyAsync, outputs[0]->device_ptr(), outputs[0]->size(),
+                                  inputs[0]->device_ptr(), inputs[0]->size(), ACL_MEMCPY_DEVICE_TO_DEVICE, stream_ptr);
+    if (status != ACL_ERROR_NONE) {
+      MS_LOG(EXCEPTION) << "Memcpy failed, ret = 0x" << status;
+    }
+    auto contiguous_tensor_info = inputs[0]->tensor_storage_info();
+    outputs[0]->set_tensor_storage_info(contiguous_tensor_info);
+  }
   return true;
 }
 
-MS_ACLNN_KERNEL_FACTORY_REG(ReshapeView, ReshapeView);
+MS_ACLNN_KERNEL_FACTORY_REG(Reshape, ReshapeView);
 }  // namespace kernel
 }  // namespace mindspore

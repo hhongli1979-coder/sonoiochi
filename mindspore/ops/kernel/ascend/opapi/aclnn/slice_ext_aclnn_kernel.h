@@ -27,16 +27,20 @@ namespace kernel {
 
 class SliceExtAscend : public AclnnKernelMod {
  public:
-  SliceExtAscend() : AclnnKernelMod(std::move("aclnnSliceView")) {}
+  SliceExtAscend() : AclnnKernelMod(std::move("aclnnSlice")) {}
   ~SliceExtAscend() = default;
   bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
               const std::vector<KernelTensor *> &outputs, void *stream_ptr) override;
 
   void GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
-  void UpdateOutputTensorInfo(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs);
 
  private:
-  mindspore::TensorStorageInfoPtrList info_;
+  DEFINE_GET_WORKSPACE_FOR_RESIZE()
+  std::vector<int64_t> shape_;
+  int64_t dim_;
+  int64_t start_;
+  int64_t end_;
+  int64_t step_;
 };
 }  // namespace kernel
 }  // namespace mindspore

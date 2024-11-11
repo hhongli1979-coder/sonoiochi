@@ -35,6 +35,7 @@ class ReshapeView : public AclnnKernelMod {
 
  private:
   mindspore::TensorStorageInfoPtrList info_;
+  bool is_input_not_contigupus_{true};
 };
 }  // namespace kernel
 }  // namespace mindspore
