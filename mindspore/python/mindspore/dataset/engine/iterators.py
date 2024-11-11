@@ -17,7 +17,9 @@ from abc import abstractmethod
 from copy import deepcopy
 import json
 import os
+import queue
 import signal
+import threading
 import weakref
 from functools import wraps
 import numpy as np
@@ -95,7 +97,7 @@ class Iterator:
         dataset: Dataset to be iterated over
     """
 
-    def __init__(self, dataset, num_epochs=-1, output_numpy=False, do_copy=True):
+    def __init__(self, dataset, num_epochs=-1, output_numpy=False, do_copy=True, enable_convert_thread=False):
         self._col_names = None
 
         # create a copy of tree and work on it.
@@ -134,6 +136,11 @@ class Iterator:
 
         ITERATORS_LIST.append(weakref.ref(self))
         _unset_iterator_cleanup()
+        self.tick = 0
+        self.thread_convert = None
+        self.thread_queue = queue.Queue()
+        self.enable_convert_thread = enable_convert_thread
+        self.thread_event = None
 
     def __iter__(self):
         return self
@@ -171,23 +178,37 @@ class Iterator:
     def _get_next(self):
         raise RuntimeError("Calling base class Iterator's get_next is invalid.")
 
+    @abstractmethod
+    def _get_data(self):
+        raise RuntimeError("Calling base class Iterator's get_data is invalid.")
+
     def __next__(self):
-        if not self._runtime_context:
-            logger.warning("Iterator does not have a running C++ pipeline." +
-                           "It might because Iterator stop() had been called, or C++ pipeline crashed silently.")
-            raise RuntimeError("Iterator does not have a running C++ pipeline.")
+        if self.enable_convert_thread:
+            if self.tick == 0:
+                self.thread_event = threading.Event()
+                self.thread_convert = threading.Thread(target=self._get_data, name="Get_next_data", daemon=True)
+                self.thread_convert.start()
+            self.tick += 1
+            if self.thread_event.is_set() and self.thread_queue.qsize() == 0:
+                raise StopIteration
+            data = self.thread_queue.get()
+            return data
+        else:
+            if not self._runtime_context:
+                logger.warning("Iterator does not have a running C++ pipeline." +
+                               "It might because Iterator stop() had been called, or C++ pipeline crashed silently.")
+                raise RuntimeError("Iterator does not have a running C++ pipeline.")
 
-        # Note offload is applied inside _get_next() if applicable since get_next converts to output format
-        data = self._get_next()
-        if not data:
-            if self.__index == 0:
-                logger.warning("No records available.")
-            if self.__ori_dataset.dataset_size is None:
-                self.__ori_dataset.dataset_size = self.__index
-            raise StopIteration
-        self.__index += 1
-
-        return data
+            # Note offload is applied inside _get_next() if applicable since get_next converts to output format
+            data = self._get_next()
+            if not data:
+                if self.__index == 0:
+                    logger.warning("No records available.")
+                if self.__ori_dataset.dataset_size is None:
+                    self.__ori_dataset.dataset_size = self.__index
+                raise StopIteration
+            self.__index += 1
+            return data
 
     def __deepcopy__(self, memo):
         return self
@@ -311,12 +332,15 @@ class TupleIterator(Iterator):
     The derived class of Iterator with list type.
     """
 
-    def __init__(self, dataset, columns=None, num_epochs=-1, output_numpy=False, do_copy=True):
+    def __init__(self, dataset, columns=None, num_epochs=-1, output_numpy=False, do_copy=True,
+                 enable_convert_thread=False):
         if columns is not None:
             if not isinstance(columns, list):
                 columns = [columns]
             dataset = dataset.project(columns)
-        super().__init__(dataset, num_epochs, output_numpy, do_copy)
+        self.index = 0
+        self.dataset_size = dataset.get_dataset_size()
+        super().__init__(dataset, num_epochs, output_numpy, do_copy, enable_convert_thread)
 
     def _get_next(self):
         """
@@ -332,6 +356,26 @@ class TupleIterator(Iterator):
         if data:
             data = offload.apply_offload_iterators(data, self.offload_model)
         return [self._transform_tensor_to_output(t) for t in data]
+    
+    def _get_data(self):
+        """
+        Returns the next record in the dataset as a list
+
+        Returns:
+            List, the next record in the dataset.
+        """
+        while self.index < self.dataset_size:
+            if self.offload_model is None:
+                self.thread_queue.put([self._transform_md_to_output(t) for t in self._iterator.GetNextAsList()])
+                self.index += 1
+                continue
+
+            data = [self._transform_md_to_tensor(t) for t in self._iterator.GetNextAsList()]
+            if data:
+                data = offload.apply_offload_iterators(data, self.offload_model)
+            self.thread_queue.put([self._transform_tensor_to_output(t) for t in data])
+            self.index += 1
+        self.thread_event.set()
 
 
 class DummyIterator:
