@@ -1260,9 +1260,61 @@ def _load_into_param_dict(ckpt_file_name, parameter_dict, specify_prefix, filter
                                        "failed to load the checkpoint file {}.".format(ckpt_file_name)) from e
 
 
+def _net_param_broadcast(net, remove_redundancy):
+    """"""
+    if remove_redundancy:
+        parallel_mode = context.get_auto_parallel_context("parallel_mode")
+        if parallel_mode == "stand_alone":
+            raise TypeError(f"The deduplication feature for loading checkpoint can only be used "
+                            f"in parallel scenarios, but got {parallel_mode}.")
+        if not net.compile_cache and not net.parameter_layout_dict:
+            raise ValueError("When loading a parameter dict that has removed redundancy, "
+                             "the network should be compiled.")
+        param_layout = net.parameter_layout_dict
+        rank_id = get_rank()
+        device_num = _get_device_num()
+        stage_num = _get_auto_parallel_context("pipeline_stages")
+        chunk_size = device_num // stage_num
+        initial_rank = (rank_id // chunk_size) * chunk_size
+        _single_parameter_broadcast(net, param_layout, rank_id, initial_rank)
+
+
+def _load_ckpt_into_net_in_low_memory(net, ckpt_file_name, strict_load, remove_redundancy, format):
+    """"""
+    ckpt_file_name = _check_ckpt_file_name(ckpt_file_name, format)
+    strict_load = Validator.check_bool(strict_load)
+    remove_redundancy = Validator.check_isinstance('remove_redundancy', remove_redundancy, bool)
+    logger.info("Execute the process of loading parameters into net.")
+
+    param_not_load = []
+    with safe_open(ckpt_file_name, framework="np") as f:
+        ckpt_not_load = list(f.keys())
+        for _, param in net.parameters_and_names():
+            if param.name in ckpt_not_load:
+                new_param = Parameter(f.get_tensor(param.name))
+                _update_param(param, new_param, strict_load)
+                ckpt_not_load.remove(param.name)
+            else:
+                param_not_load.append(param.name)
+
+    logger.info("Loading parameters into net is finished.")
+    if param_not_load:
+        logger.warning("For load_checkpoint with low memory usage, "
+                       "{} parameters in the 'net' are not loaded, because they are not in the "
+                       "'parameter_dict', please check whether the network structure is consistent "
+                       "when training and loading checkpoint. Another possibility is that "
+                       "the redundant loading is not enabled, but the loaded checkpoint is saved with "
+                       "redundancy removed. ".format(len(param_not_load)))
+        logger.warning("{} are not loaded.".format(param_not_load))
+
+    _net_param_broadcast(net, remove_redundancy)
+
+    return None
+
+
 def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=None,
                     dec_key=None, dec_mode="AES-GCM", specify_prefix=None, choice_func=None,
-                    crc_check=False, remove_redundancy=False, format="ckpt"):
+                    crc_check=False, remove_redundancy=False, format="ckpt", low_memory_usage=False):
     """
     Load checkpoint info from a specified file.
 
@@ -1353,6 +1405,10 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
     logger.info("Execute the process of loading checkpoint files.")
 
     parameter_dict = {}
+
+    if low_memory_usage and format == "safetensors" and net is not None:
+        _load_ckpt_into_net_in_low_memory(net, ckpt_file_name, strict_load, remove_redundancy, format)
+        return parameter_dict
 
     if os.getenv("AITURBO") == "1":
         rank_id = get_rank()
@@ -1714,21 +1770,8 @@ def load_param_into_net(net, parameter_dict, strict_load=False, remove_redundanc
                        "the redundant loading is not enabled, but the loaded checkpoint is saved with "
                        "redundancy removed. ".format(len(param_not_load)))
         logger.warning("{} are not loaded.".format(param_not_load))
-    if remove_redundancy:
-        parallel_mode = context.get_auto_parallel_context("parallel_mode")
-        if parallel_mode == "stand_alone":
-            raise TypeError(f"The deduplication feature for loading checkpoint can only be used "
-                            f"in parallel scenarios, but got {parallel_mode}.")
-        if not net.compile_cache and not net.parameter_layout_dict:
-            raise ValueError("When loading a parameter dict that has removed redundancy, "
-                             "the network should be compiled.")
-        param_layout = net.parameter_layout_dict
-        rank_id = get_rank()
-        device_num = _get_device_num()
-        stage_num = _get_auto_parallel_context("pipeline_stages")
-        chunk_size = device_num // stage_num
-        initial_rank = (rank_id // chunk_size) * chunk_size
-        _single_parameter_broadcast(net, param_layout, rank_id, initial_rank)
+
+    _net_param_broadcast(net, remove_redundancy)
 
     return param_not_load, ckpt_not_load
 
