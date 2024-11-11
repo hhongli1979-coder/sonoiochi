@@ -20,6 +20,7 @@ namespace mindspore::ops {
 namespace  {
 std::vector<GeneralInferParam> prepare_params() {
     GeneralInferParamGenerator generator;
+    // static
     generator
         .FeedInputArgs({InferInfoParam{ShapeVector{2,3}, kNumberTypeFloat32},
             InferInfoParam{ShapeVector{2,3}, kNumberTypeFloat32},
@@ -27,6 +28,29 @@ std::vector<GeneralInferParam> prepare_params() {
             InferInfoParam{ShapeVector{}, kNumberTypeFloat32, CreateScalar<float>(1.0)}
             })
         .FeedExpectedOutput({{2,3}}, {kNumberTypeFloat32});
+    // dynamic shape
+    generator
+        .FeedInputArgs({InferInfoParam{ShapeVector{2,-1}, kNumberTypeFloat32},
+            InferInfoParam{ShapeVector{2,-1}, kNumberTypeFloat32},
+            InferInfoParam{ShapeVector{2,-1}, kNumberTypeFloat32},
+            InferInfoParam{ShapeVector{}, kNumberTypeFloat32, CreateScalar<float>(1.0)}
+            })
+        .FeedExpectedOutput({{2,-1}}, {kNumberTypeFloat32});
+    generator
+        .FeedInputArgs({InferInfoParam{ShapeVector{-1,-1}, kNumberTypeFloat32},
+            InferInfoParam{ShapeVector{-1,-1}, kNumberTypeFloat32},
+            InferInfoParam{ShapeVector{-1,-1}, kNumberTypeFloat32},
+            InferInfoParam{ShapeVector{}, kNumberTypeFloat32, CreateScalar<float>(1.0)}
+            })
+        .FeedExpectedOutput({{2,3}}, {kNumberTypeFloat32});
+    //dynamic rank
+    generator
+        .FeedInputArgs({InferInfoParam{ShapeVector{-2}, kNumberTypeFloat32},
+            InferInfoParam{ShapeVector{-2}, kNumberTypeFloat32},
+            InferInfoParam{ShapeVector{-2}, kNumberTypeFloat32},
+            InferInfoParam{ShapeVector{}, kNumberTypeFloat32, CreateScalar<float>(1.0)}
+            })
+        .FeedExpectedOutput({{-2}}, {kNumberTypeFloat32});
     return generator.Generate();
 }
 } 
