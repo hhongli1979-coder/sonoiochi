@@ -42,7 +42,7 @@ std::vector<GeneralInferParam> prepare_params() {
             InferInfoParam{ShapeVector{-1,-1}, kNumberTypeFloat32},
             InferInfoParam{ShapeVector{}, kNumberTypeFloat32, CreateScalar<float>(1.0)}
             })
-        .FeedExpectedOutput({{2,3}}, {kNumberTypeFloat32});
+        .FeedExpectedOutput({{-1,-1}}, {kNumberTypeFloat32});
     //dynamic rank
     generator
         .FeedInputArgs({InferInfoParam{ShapeVector{-2}, kNumberTypeFloat32},
