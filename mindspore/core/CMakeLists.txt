@@ -89,9 +89,9 @@ if(ENABLE_SECURITY)
     list(REMOVE_ITEM CORE_SRC_LIST ${_INFER_SUMMARY_FILES})
 endif()
 
-file(GLOB_RECURSE PROTO_FILE RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "proto/*.proto")
+#file(GLOB_RECURSE PROTO_FILE RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "proto/*.proto")
 
-ms_protobuf_generate_py(PROTO_SRCS PY_HDRS PY_PYS ${PROTO_FILE})
+#ms_protobuf_generate_py(PROTO_SRCS PY_HDRS PY_PYS ${PROTO_FILE})
 
 if(CMAKE_SYSTEM_NAME MATCHES "Windows")
   if(NOT MSVC)
@@ -111,10 +111,10 @@ set_property(SOURCE ${SYMBOLIC_SHAPE_SRC_LIST} PROPERTY COMPILE_DEFINITIONS
   SUBMODULE_ID=mindspore::SubModuleId::SM_SYMBOLIC_SHAPE)
 set(CORE_SRC_LIST ${CORE_SRC_LIST} ${SYMBOLIC_SHAPE_SRC_LIST})
 
-if(NOT TARGET_AOS_ARM AND NOT ANDROID_NDK)
-    add_library(core_proto_obj OBJECT ${PROTO_SRCS})
-    list(APPEND CORE_OBJECT_LIST $<TARGET_OBJECTS:core_proto_obj>)
-endif()
+#if(NOT TARGET_AOS_ARM AND NOT ANDROID_NDK)
+#    add_library(core_proto_obj OBJECT ${PROTO_SRCS})
+#    list(APPEND CORE_OBJECT_LIST $<TARGET_OBJECTS:core_proto_obj>)
+#endif()
 src_separate_compile(
     OBJECT_NAME core_obj
     OBJECT_SIZE CORE_OBJECT_COUNT
@@ -122,7 +122,7 @@ src_separate_compile(
 foreach(number RANGE 1 ${CORE_OBJECT_COUNT})
     list(APPEND CORE_OBJECT_LIST $<TARGET_OBJECTS:core_obj_${number}>)
     if(NOT TARGET_AOS_ARM)
-        add_dependencies(core_obj_${number} core_proto_obj)
+        add_dependencies(core_obj_${number} proto_input)
     endif()
 endforeach()
 set(CORE_OBJECT_COUNT "${CORE_OBJECT_COUNT}" PARENT_SCOPE)
@@ -138,7 +138,7 @@ add_library(mindspore_core SHARED ${CORE_OBJECT_LIST})
 if(ENABLE_NATIVE_PROTOBUF)
     target_link_libraries(mindspore_core PRIVATE ${PROTOBUF_LIB})
 elseif(NOT TARGET_AOS_ARM AND NOT ANDROID_NDK)
-    target_link_libraries(mindspore_core PRIVATE mindspore::protobuf)
+    target_link_libraries(mindspore_core PRIVATE proto_input mindspore::protobuf)
 endif()
 
 target_link_libraries(mindspore_core PRIVATE securec)
