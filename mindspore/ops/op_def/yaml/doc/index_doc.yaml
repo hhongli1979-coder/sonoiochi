@@ -2,6 +2,9 @@ index:
     description: |
         Index the Tensor using an `indices`.
 
+        .. warning::
+            This is an experimental optimizer API that is subject to change.
+
         Args:
             input (Tensor): The input Tensor.
             indices (tuple[Tensor], list[Tensor]): the indices of type is bool, uint8, int32 or int64, used to index into the `input`.

@@ -8,7 +8,7 @@ inplace_index_put:
             type_cast: list[tensor]
         values:
             dtype: tensor
-        accaccumulate:
+        accumulate:
             dtype: bool
             default: False
     returns:

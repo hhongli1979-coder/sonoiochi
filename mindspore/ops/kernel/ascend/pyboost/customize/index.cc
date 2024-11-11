@@ -15,8 +15,9 @@
  */
 
 #include "kernel/ascend/pyboost/customize/index.h"
-#include "kernel/ascend/pyboost/auto_generate/non_zero.h"
+#include "kernel/ascend/pyboost/auto_generate/inner_non_zero.h"
 #include "kernel/ascend/pyboost/auto_generate/select_ext.h"
+#include "kernel/ascend/pyboost/auto_generate/inner_index.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "kernel/common/pyboost/op_register.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
@@ -59,10 +60,10 @@ std::vector<BaseTensorPtr> GetNewTensor(const std::shared_ptr<OpRunner> &op, con
                                    << " at index " << srcIdx;
         }
       }
-      auto nonzero_op = CREATE_PYBOOST_OP(NonZero, device_name);
+      auto nonzero_op = CREATE_PYBOOST_OP(InnerNonZero, device_name);
       auto nonzero_tensor = nonzero_op->Call(tensor);
       for (int64_t j = 0; j < rank; j++) {
-        const auto dim = std::make_shared<Int64Imm>(kIndex1);
+        const auto dim = std::make_shared<Int64Imm>(kIndex0);
         const auto index = std::make_shared<Int64Imm>(j);
         auto select_op = CREATE_PYBOOST_OP(SelectExt, device_name);
         auto select_tensor = select_op->Call(nonzero_tensor, dim, index);
@@ -84,55 +85,22 @@ std::vector<BaseTensorPtr> GetNewTensor(const std::shared_ptr<OpRunner> &op, con
   }
   return result;
 }
-
-std::vector<BaseTensorPtr> ConvertEmptyTensor(const std::vector<BaseTensorPtr> &tensors) {
-  // It is temporarily used: when the shape is 9 zeros, similar to ":" in x[(1,2,..), :, (..),].
-  std::vector<BaseTensorPtr> result;
-  for (const auto &tensor : tensors) {
-    auto shape = tensor->shape();
-    if (shape.size() == 9 && std::all_of(shape.begin(), shape.end(), [](int i) { return i == 0; })) {
-      auto type_id = tensor->data_type();
-      std::vector<int64_t> empty_shape({0});
-      result.push_back(std::make_shared<tensor::BaseTensor>(type_id, empty_shape));
-    } else {
-      result.push_back(tensor);
-    }
-  }
-  return result;
-}
 }  // namespace
 
 tensor::BaseTensorPtr IndexAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                            const ValueTuplePtr &indices_tensor_list) {
   MS_LOG(DEBUG) << "Index Ascend start";
-
   std::vector<BaseTensorPtr> indices_tensor_vector = ConvertValueTupleToVector<BaseTensorPtr>(indices_tensor_list);
   auto new_indices_tensor_vector = GetNewTensor(op, input_tensor, indices_tensor_vector);
-  // Infer
   ValueTuplePtr new_indices_tensor_list = PyBoostUtils::ConvertTensorVectorToTuple(new_indices_tensor_vector);
-  OpRunner::InferOpOutput(op, input_tensor, new_indices_tensor_list);
 
-  // Process shape of 9 zeros
-  new_indices_tensor_vector = ConvertEmptyTensor(new_indices_tensor_vector);
-
-  // Set address
-  PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor, new_indices_tensor_vector);
-  PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
-
-  // Async
-  PyBoostUtils::DispatchRun(
-    std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, new_indices_tensor_vector]() {
-      MS_LOG(DEBUG) << "Run device task Index start";
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, input_tensor, new_indices_tensor_vector);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
-      LAUNCH_ACLNN(aclnnIndex, device_context, op->stream_id(), input_tensor, new_indices_tensor_vector, outputs[0]);
-      MS_LOG(DEBUG) << "Run device task Index end";
-    }));
-  return op->output(0);
+  auto device_context = op->device_context();
+  const auto &device_name = device_context->device_context_key_.device_name_;
+  auto inner_index_op = CREATE_PYBOOST_OP(InnerIndex, device_name);
+  auto index_out = inner_index_op->Call(input_tensor, new_indices_tensor_list);
+  op->set_outputs(inner_index_op->outputs());
+  MS_LOG(DEBUG) << "Index Ascend end";
+  return index_out;
 }
 }  // namespace pyboost
 }  // namespace kernel
