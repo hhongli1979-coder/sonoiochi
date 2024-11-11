@@ -31,7 +31,7 @@ void SliceExtView::UpdateOutputTensorInfo(const std::vector<KernelTensor *> &inp
   const auto end = inputs[kIndex3]->GetValueWithCheck<int64_t>();
   const auto step = inputs[kIndex4]->GetValueWithCheck<int64_t>();
   info_ = ops::SliceExtStridesCalc(old_info, dim, start, end, step);
-  info_[0]->ori_size = inputs[0]->size();
+  info_[0]->ori_size = outputs[0]->size();
   outputs[kIndex0]->set_tensor_storage_info(info_[0]);
   GEN_EXECUTOR_FOR_VIEW(op_type_, inputs, outputs);
 }
@@ -46,6 +46,6 @@ bool SliceExtView::Launch(const std::vector<KernelTensor *> &inputs, const std::
   return true;
 }
 
-MS_ACLNN_KERNEL_FACTORY_REG(SliceExtView, SliceExtView);
+MS_ACLNN_KERNEL_FACTORY_REG(SliceExt, SliceExtView);
 }  // namespace kernel
 }  // namespace mindspore

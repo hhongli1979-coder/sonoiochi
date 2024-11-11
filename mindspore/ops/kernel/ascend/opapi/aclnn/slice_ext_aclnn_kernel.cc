@@ -22,36 +22,55 @@
 #include "ir/tensor.h"
 #include "transform/acl_ir/acl_helper.h"
 #include "transform/acl_ir/op_api_convert.h"
-#include "kernel/ascend/opapi/aclnn/view/view_utils.h"
-#include "mindspore/ops/view/slice_ext_strides_calc.h"
 #include "abstract/ops/primitive_infer_map.h"
 
 namespace mindspore {
 namespace kernel {
 
-void SliceExtAscend::UpdateOutputTensorInfo(const std::vector<KernelTensor *> &inputs,
-                                            const std::vector<KernelTensor *> &outputs) {
-  ops::OldTensorInfoPtr old_info = GetOldTensorInfo(inputs[kIndex0]);
-  const auto dim = inputs[kIndex1]->GetValueWithCheck<int64_t>();
-  const auto start = inputs[kIndex2]->GetValueWithCheck<int64_t>();
-  const auto end = inputs[kIndex3]->GetValueWithCheck<int64_t>();
-  const auto step = inputs[kIndex4]->GetValueWithCheck<int64_t>();
-  info_ = ops::SliceExtStridesCalc(old_info, dim, start, end, step);
-  info_[0]->ori_size = inputs[0]->size();
-  outputs[kIndex0]->set_tensor_storage_info(info_[0]);
-  GEN_EXECUTOR_FOR_VIEW(op_type_, inputs, outputs);
-}
-
 void SliceExtAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                       const std::vector<KernelTensor *> &outputs) {
-  UpdateOutputTensorInfo(inputs, outputs);
+  dim_ = transform::ConvertKernelTensor<int64_t>(inputs[kIndex1]);
+  start_ = transform::ConvertKernelTensor<int64_t>(inputs[kIndex2]);
+  end_ = transform::ConvertKernelTensor<int64_t>(inputs[kIndex3]);
+  step_ = transform::ConvertKernelTensor<int64_t>(inputs[kIndex4]);
+
+  shape_ = inputs[0]->GetShapeVector();
+  int shape_size = SizeToLong(shape_.size());
+
+  dim_ = dim_ < 0 ? dim_ + shape_size : dim_;
+
+  auto dim_value = shape_[dim_];
+  start_ = start_ < 0 ? start_ + dim_value : start_;
+  end_ = end_ < 0 ? end_ + dim_value : end_;
+
+  if (start_ < 0) {
+    start_ = 0;
+  } else if (start_ > dim_value) {
+    start_ = dim_value;
+  }
+
+  if (end_ < start_) {
+    end_ = start_;
+  } else if (end_ > dim_value) {
+    end_ = dim_value;
+  }
+
+  GetWorkspaceForResize(inputs[kIndex0], dim_, start_, end_, step_, outputs[kIndex0]);
 }
 
 bool SliceExtAscend::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                             const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
+  MS_EXCEPTION_IF_NULL(stream_ptr);
+  if (start_ == end_) {
+    auto output_shape = shape_;
+    output_shape[dim_] = 0;
+    outputs[kIndex0]->SetShapeVector(output_shape);
+  } else {
+    RunOp(stream_ptr, workspace, inputs[kIndex0], dim_, start_, end_, step_, outputs[kIndex0]);
+  }
   return true;
 }
 
-MS_ACLNN_KERNEL_FACTORY_REG(SliceExt, SliceExtAscend);
+// MS_ACLNN_KERNEL_FACTORY_REG(SliceExt, SliceExtAscend);
 }  // namespace kernel
 }  // namespace mindspore

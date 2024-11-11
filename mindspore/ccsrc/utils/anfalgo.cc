@@ -2091,9 +2091,7 @@ AnfNodePtr AnfAlgo::GetTupleIndexes(const AnfNodePtr &node, std::vector<size_t> 
 }
 
 bool AnfAlgo::IsNopNode(const AnfNodePtr &node) {
-  static mindspore::HashSet<std::string> nop_nodes = {prim::kPrimReshape->name(),
-                                                      kExpandDimsOpName,
-                                                      prim::kPrimSqueeze->name(),
+  static mindspore::HashSet<std::string> nop_nodes = {prim::kPrimSqueeze->name(),
                                                       prim::kPrimFlatten->name(),
                                                       kFlattenGradOpName,
                                                       prim::kPrimReformat->name(),

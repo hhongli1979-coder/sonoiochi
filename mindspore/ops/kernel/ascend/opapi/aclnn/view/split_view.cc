@@ -30,7 +30,11 @@ void SplitView::UpdateOutputTensorInfo(const std::vector<KernelTensor *> &inputs
   auto output_num = inputs[kIndex2]->GetValueWithCheck<int64_t>();
 
   info_ = ops::SplitProcess(old_info, axis, output_num);
-  for (int64_t i = 0; i < output_num; ++i) {
+  size_t type_size = GetTypeByte(TypeIdToType(outputs[0]->dtype_id()));
+  for (size_t i = 0; i < outputs.size(); i++) {
+    auto out_shape = outputs[i]->GetShapeVector();
+    info_[i]->ori_size =
+      LongToSize(std::accumulate(out_shape.begin(), out_shape.end(), 1, std::multiplies<int64_t>())) * type_size;
     outputs[i]->set_tensor_storage_info(info_[i]);
   }
   GEN_EXECUTOR_FOR_VIEW(op_type_, inputs, outputs);
@@ -46,6 +50,6 @@ bool SplitView::Launch(const std::vector<KernelTensor *> &inputs, const std::vec
   return true;
 }
 
-MS_ACLNN_KERNEL_FACTORY_REG(SplitView, SplitView);
+MS_ACLNN_KERNEL_FACTORY_REG(Split, SplitView);
 }  // namespace kernel
 }  // namespace mindspore

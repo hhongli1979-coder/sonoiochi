@@ -172,11 +172,12 @@ void MakeRefPairForViewNode(const CNodePtr &view_node, const CNodePtr &origin_no
   }
 }
 
-void MakeRefPairForNode(const CNodePtr &origin_node, const KernelGraphPtr &kg) {
+void MakeRefPairForNode(const CNodePtr &origin_node) {
   auto output_num = AnfUtils::GetOutputTensorNum(origin_node);
+  auto kernel_info = dynamic_cast<device::KernelInfo *>(origin_node->kernel_info());
+  MS_EXCEPTION_IF_NULL(kernel_info);
   for (size_t i = 0; i < output_num; ++i) {
-    auto origin_pair = common::AnfAlgo::VisitKernel(common::AnfAlgo::GetInputNode(origin_node, 0), 0);
-    kg->AddRefCorrespondPairs(std::make_pair(origin_node, i), origin_pair);
+    kernel_info->AddRefMap(i, 0);
   }
 }
 
@@ -185,6 +186,8 @@ bool GraphViewReplacePass::Run(const FuncGraphPtr &func_graph) {
   std::vector<AnfNodePtr> node_list = TopoSort(func_graph->get_return());
   auto manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
+  auto kernel_graph = func_graph->cast<KernelGraphPtr>();
+  MS_EXCEPTION_IF_NULL(kernel_graph);
   for (auto &node : node_list) {
     MS_EXCEPTION_IF_NULL(node);
     if (!node->cast<CNodePtr>()) {
@@ -199,10 +202,9 @@ bool GraphViewReplacePass::Run(const FuncGraphPtr &func_graph) {
       continue;
     }
     MS_LOG(WARNING) << "Process view for " << kernel_name;
-    auto kernel_graph = func_graph->cast<KernelGraphPtr>();
-    MS_EXCEPTION_IF_NULL(kernel_graph);
+
     if (IsViewOp(kernel_name)) {
-      MakeRefPairForNode(cnode, kernel_graph);
+      MakeRefPairForNode(cnode);
       continue;
     }
     // For concat and split

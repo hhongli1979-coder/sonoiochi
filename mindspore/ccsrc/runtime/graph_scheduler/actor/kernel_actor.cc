@@ -327,6 +327,10 @@ void KernelActor::MakeInputContiguous(OpContext<DeviceTensor> *const context) {
   for (size_t i = 0; i < input_device_tensors_.size(); ++i) {
     const auto &old_storage_info = input_device_tensors_[i]->GetTensorStorageInfo();
     if (old_storage_info) {
+      if (AnfUtils::GetCNodeName(kernel_) == "Reshape" && old_storage_info->is_contiguous) {
+        // For Reshape, do not need make contiguous when input is contiguous.
+        continue;
+      }
       // Make new device tensor and run InplaceCopy to make contiguous.
       auto stream_id = device_contexts_[0]->device_res_manager_->GetCurrentStreamId();
       MS_EXCEPTION_IF_NULL(old_storage_info);

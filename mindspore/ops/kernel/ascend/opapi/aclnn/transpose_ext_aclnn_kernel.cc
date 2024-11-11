@@ -53,6 +53,6 @@ bool TransposeExtAscend::Launch(const std::vector<KernelTensor *> &inputs, const
   return true;
 }
 
-MS_ACLNN_KERNEL_FACTORY_REG(TransposeExt, TransposeExtAscend);
+// MS_ACLNN_KERNEL_FACTORY_REG(TransposeExt, TransposeExtAscend);
 }  // namespace kernel
 }  // namespace mindspore
