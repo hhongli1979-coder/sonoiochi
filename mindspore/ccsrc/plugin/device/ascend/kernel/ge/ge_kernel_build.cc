@@ -37,7 +37,6 @@ static const char kAlreadyCompile[] = "AlreadyCompile";
 
 KernelModPtr GeOpBuild(const AnfNodePtr &anf_node) {
   MS_EXCEPTION_IF_NULL(anf_node);
-  MS_EXCEPTION_IF_NULL(graph_executor);
 
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
