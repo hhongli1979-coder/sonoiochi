@@ -96,7 +96,6 @@ class GeGraphExecutor : public GraphExecutor {
 
   static FuncGraphPtr BuildDFGraph(const FuncGraphPtr &anf_graph, const transform::TensorOrderMap &init_inputs_map,
                                    bool export_air);
-  void PreprocessBeforeRun(const KernelGraphPtr &graph);
   size_t GetGraphFeatureMemory(const FuncGraphPtr &graph) const override;
   void InitGraphInfo(const FuncGraphPtr &graph) override;
 
@@ -153,9 +152,6 @@ class GeGraphExecutor : public GraphExecutor {
   void RunInitGraph(const std::string &graph_name);
   void AddRefCorrespondPairs(const KernelGraphPtr &graph, const std::vector<std::pair<uint32_t, uint32_t>> &io_indexes);
   bool BuildGraph(const KernelGraphPtr &graph, const transform::TensorOrderMap &tensor_order_map);
-  DeviceAddressPtr CreateOutputDeviceAddress(const KernelGraphPtr &kernel_graph,
-                                             const KernelWithIndex &output_with_index,
-                                             size_t need_alloc_output_cnt) const;
   void DoAsyncCkpt(const FuncGraphPtr &graph);
   void SetFlagIgnoreDevicePtr(const FuncGraphPtr &graph);
   mindspore::HashMap<session::KernelGraph *, GeInputData> input_datas_;

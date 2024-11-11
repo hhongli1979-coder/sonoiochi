@@ -575,14 +575,6 @@ GeDeviceResManager *GeGraphExecutor::ResManager() const {
   return res_manager;
 }
 
-void GeGraphExecutor::PreprocessBeforeRun(const KernelGraphPtr &graph) {
-  auto ret = CompileGraph(graph, {});
-  if (!ret) {
-    MS_LOG(EXCEPTION) << "Compile graph fail, graph id: " << graph->graph_id();
-  }
-  InitGEFixMemory(graph, 0);
-}
-
 bool GeGraphExecutor::BuildGraph(const KernelGraphPtr &graph, const transform::TensorOrderMap &tensor_order_map) {
   auto &compile_cache_context = CompileCacheContext::GetInstance();
   auto use_compile_cache = compile_cache_context.UseCompileCache();
