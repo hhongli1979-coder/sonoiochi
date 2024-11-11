@@ -247,12 +247,11 @@ void GeDeviceContext::Initialize() {
   SetAclOpDebugOption(ms_context);
 
   MS_EXCEPTION_IF_NULL(GetKernelExecutor(false));
-  GetKernelExecutor(false)->Initialize();
+  MS_EXCEPTION_IF_NULL(GetKernelExecutor(true));
   // DynamicKernelExecutor and KernenlExecutor should be equal for GE
   MS_EXCEPTION_IF_CHECK_FAIL(GetKernelExecutor(true) == GetKernelExecutor(false),
                              "GE dynamic KernelExecutor and KernenlExecutor is not Equal.");
-  MS_EXCEPTION_IF_NULL(GetKernelExecutor(true));
-  GetKernelExecutor(true)->Initialize();
+  GetKernelExecutor(false)->Initialize();
 
   InitDump();
   if (ms_context->EnableAoeOnline()) {
