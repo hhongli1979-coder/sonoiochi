@@ -1502,9 +1502,10 @@ void GeGraphExecutor::Initialize() {
   auto graph_runner = transform::GetGraphRunner();
   MS_EXCEPTION_IF_NULL(graph_runner);
   if (IsEnableRefMode()) {
-    ge_allocator_ = std::make_shared<GeAllocator>(device_res_manager_.get());
+    auto red_manager = ResManager();
+    ge_allocator_ = std::make_shared<GeAllocator>(red_manager);
     transform::Status ret = transform::RegisterExternalAllocator(
-      graph_runner, dynamic_cast<GeDeviceResManager *>(device_res_manager_.get())->GetStream(), ge_allocator_);
+      graph_runner, red_manager->GetStream(), ge_allocator_);
     if (ret != transform::Status::SUCCESS) {
       MS_LOG(EXCEPTION) << "RegisterExternalAllocator failed";
     }
