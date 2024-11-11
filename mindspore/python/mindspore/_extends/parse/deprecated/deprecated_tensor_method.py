@@ -212,7 +212,7 @@ deprecated_tensor_method_map = {
     # 97 sort
     "sort": "deprecated_tensor_sort",
     # 98 split
-
+    "split": "deprecated_tensor_split",
     # 99 sqrt
 
     # 100 square
@@ -240,7 +240,7 @@ deprecated_tensor_method_map = {
     # 111 transpose
 
     # 112 tril
-
+    "tril": "deprecated_tensor_tril",
     # 113 trunc
 
     # 114 type
