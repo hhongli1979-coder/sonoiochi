@@ -569,6 +569,9 @@ def tensor_logical_or(input, other):
 # 62 masked_fill
 
 # 63 masked_select
+def tensor_masked_select(tensor, mask):
+    return F.masked_select(tensor, mask)
+
 
 # 64 matmul
 
