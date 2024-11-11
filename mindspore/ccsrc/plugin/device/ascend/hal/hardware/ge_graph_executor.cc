@@ -1507,8 +1507,7 @@ void GeGraphExecutor::Initialize() {
   if (IsEnableRefMode()) {
     auto red_manager = ResManager();
     ge_allocator_ = std::make_shared<GeAllocator>(red_manager);
-    transform::Status ret = transform::RegisterExternalAllocator(
-      graph_runner, red_manager->GetStream(), ge_allocator_);
+    transform::Status ret = transform::RegisterExternalAllocator(graph_runner, red_manager->GetStream(), ge_allocator_);
     if (ret != transform::Status::SUCCESS) {
       MS_LOG(EXCEPTION) << "RegisterExternalAllocator failed";
     }
@@ -1722,12 +1721,16 @@ void GeGraphExecutor::SetDumpOptions(std::map<std::string, std::string> *ge_opti
 }
 
 void GeGraphExecutor::Finalize() {
+  if (!initialized_) {
+    return;
+  }
   // Free GeTensorMemory before device_res_manager_ Destroy
   FreeGeTensorMemory();
   if (ge_allocator_ != nullptr) {
     dynamic_cast<GeAllocator *>(ge_allocator_.get())->ResetResManager();
   }
   (void)FinalizeGe();
+  initialized_ = false;
 }
 
 bool GeGraphExecutor::FinalizeGe() {

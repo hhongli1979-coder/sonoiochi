@@ -35,8 +35,18 @@ namespace {
 static const char kAlreadyCompile[] = "AlreadyCompile";
 }  // namespace
 
-KernelModPtr GeOpBuild(const AnfNodePtr &anf_node, device::ascend::GeGraphExecutor *graph_executor) {
+KernelModPtr GeOpBuild(const AnfNodePtr &anf_node) {
   MS_EXCEPTION_IF_NULL(anf_node);
+  MS_EXCEPTION_IF_NULL(graph_executor);
+
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  std::string device_name = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  uint32_t device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  const auto &device_context =
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name, device_id});
+  MS_EXCEPTION_IF_NULL(device_context);
+  auto graph_executor = dynamic_cast<GeGraphExecutor *>(device_context->graph_executor_.get());
   MS_EXCEPTION_IF_NULL(graph_executor);
 
   if (!common::AnfAlgo::CheckPrimitiveType(anf_node, prim::kPrimGEGraphOp)) {

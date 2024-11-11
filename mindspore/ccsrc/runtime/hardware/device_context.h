@@ -444,12 +444,10 @@ class BACKEND_EXPORT KernelExecutor {
   };
   // Unify the MindIR, the default behavior uses the common unified MindIR.
   virtual void UnifyMindIR(const KernelGraphPtr &graph) const;
-  virtual void AddMindIRPass(const KernelGraphPtr &graph) const {};
+  virtual void AddMindIRPass(const KernelGraphPtr &graph) const {}
 
   // Get rank id for distributed training.
   virtual uint32_t GetRankID() const { return 0; }
-
-  virtual void AllocGraphFixedMemory() const {}
 
   void SetDeviceContext(DeviceContext *device_context) { device_context_ = device_context; }
 

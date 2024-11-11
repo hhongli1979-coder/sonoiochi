@@ -21,7 +21,7 @@
 
 namespace mindspore {
 namespace kernel {
-KernelModPtr GeOpBuild(const AnfNodePtr &anf_node, device::ascend::GeGraphExecutor *graph_executor);
+KernelModPtr GeOpBuild(const AnfNodePtr &anf_node);
 }  // namespace kernel
 }  // namespace mindspore
 

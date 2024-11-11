@@ -93,7 +93,7 @@ std::string GetKernelTypeStr(const KernelType &kernel_type) {
 
 kernel::KernelModPtr GenerateAkgKernelMod(const CNodePtr &kernel);
 
-bool GenerateKernelMod(const std::vector<CNodePtr> &kernels, GeGraphExecutor *graph_executor = nullptr) {
+bool GenerateKernelMod(const std::vector<CNodePtr> &kernels) {
   for (const auto &kernel : kernels) {
     MS_EXCEPTION_IF_NULL(kernel);
     if (AnfAlgo::GetKernelMod(kernel)) {
@@ -120,7 +120,7 @@ bool GenerateKernelMod(const std::vector<CNodePtr> &kernels, GeGraphExecutor *gr
     } else if (kernel_type == KernelType::INTERNAL_KERNEL) {
       kernel_mod_ptr = kernel::InternalKernelBuild(kernel);
     } else if (kernel_type == KernelType::GE_KERNEL) {
-      kernel_mod_ptr = kernel::GeOpBuild(kernel, graph_executor);
+      kernel_mod_ptr = kernel::GeOpBuild(kernel);
     } else {
       MS_LOG_WITH_NODE(EXCEPTION, kernel)
         << "The kernel: " << kernel->fullname_with_scope()
@@ -871,7 +871,6 @@ void GeKernelExecutor::Initialize() {
   MS_EXCEPTION_IF_NULL(device_context_);
   res_manager_ = device_context_->device_res_manager_.get();
   MS_EXCEPTION_IF_NULL(res_manager_);
-  graph_executor_ = dynamic_cast<GeGraphExecutor *>(device_context_->graph_executor_.get());
   SetAclDebugKernel();
   // not check graph executor, may use in ascend device context
   SetAclOpPrecisionMode();
@@ -884,7 +883,6 @@ void GeKernelExecutor::Destroy() {
     return;
   }
   res_manager_ = nullptr;
-  graph_executor_ = nullptr;
   initialized_ = false;
 }
 
@@ -940,7 +938,7 @@ void GeKernelExecutor::CreateKernel(const std::vector<CNodePtr> &nodes) const {
   MS_LOG(DEBUG) << "Status record: start create kernel.";
   uint64_t start_time = profiler::GetClockSyscnt();
   SetKernelInfoBeforeCreateKernel(nodes);
-  auto ret = GenerateKernelMod(nodes, graph_executor_);
+  auto ret = GenerateKernelMod(nodes);
   if (!ret) {
     MS_LOG(EXCEPTION) << "Kernel build error.";
   }
@@ -1035,8 +1033,6 @@ void GeKernelExecutor::OptimizeExecutionOrder(const FuncGraphPtr &graph) const {
   PROF_END(OptimizeExecutionOrder);
 }
 
-void GeKernelExecutor::AllocGraphFixedMemory() const { graph_executor_->AllocGEFixMemory(); }
-
 namespace {
 void InitGeMemory(const KernelGraphPtr &kernel_graph) {
   auto execution_order = kernel_graph->execution_order();
@@ -1077,17 +1073,6 @@ void GeKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
     const auto &all_nodes = TopoSort(graph->get_return());
     std::cout << "The size of execution order: " << nodes.size() << std::endl;
     std::cout << "The size of all node: " << all_nodes.size() << std::endl;
-  }
-  // use GE
-  if (kernel_graph->is_graph_run_mode() && IsEnableRefMode()) {
-    if (AnfAlgo::IsNoRealKernelGraph(kernel_graph)) {
-      return;
-    }
-    MS_EXCEPTION_IF_NULL(graph_executor_);
-    graph_executor_->PreprocessBeforeRun(kernel_graph);
-    (void)profiler::CollectHostInfo("Ascend", "PreprocessBeforeRun", "GePreprocess", start_time,
-                                    profiler::GetClockSyscnt(), 1);
-    return;
   }
 
   // nop op -> memcpy

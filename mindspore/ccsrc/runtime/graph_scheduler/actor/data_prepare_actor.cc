@@ -648,7 +648,7 @@ void DataPrepareActor::PrepareDataForDeviceTensorStore(const std::vector<std::ve
     const auto &graph = graph_compiler_info_->graphs_[i];
     const auto &device_context = graph_compiler_info_->device_contexts_[i];
     // alloc graph fixed memory
-    device_context->GetKernelExecutor(false)->AllocGraphFixedMemory();
+    device_context->graph_executor_->AllocGEFixMemory();
     MS_EXCEPTION_IF_NULL(graph);
     MS_LOG(DEBUG) << "prepare data for graph:" << graph->ToString();
     // Prepare the data of device tensor store(value nodes of graph).
