@@ -22,6 +22,8 @@ from mindspore.ops.auto_generate import clamp_tensor, clamp_scalar, erf, exp, ta
 from mindspore.ops.function.math_func import mean, ceil, cos, eq
 from mindspore.ops.function.array_func import argmax
 from mindspore.ops.function.array_func import max as max_func
+from mindspore.ops.auto_generate import select_ext, copy_ext, index, index_put_, expand_dims
+from mindspore.ops.auto_generate.gen_ops_prim import slice_ext_op
 
 
 def tensor_clamp_tensor(input, min=None, max=None):
@@ -86,3 +88,31 @@ def tensor_exp(input):
 
 def tensor_tanh(input):
     return tanh(input)
+
+
+def tensor_select_ext(input, dim, indice):
+    return select_ext(input, dim, index)
+
+
+def slice_ext(input, dim, start, end, step):
+    return slice_ext_op(input, dim, start, end, step)
+
+
+def tensor_slice_ext(input, dim, start, end, step):
+    return slice_ext(input, dim, start, end, step)
+
+
+def tensor_index(input, value):
+    return index(input, value)
+
+
+def tensor_copy_ext(input, value):
+    return copy_ext(input, value)
+
+
+def tensor_inplace_index_put(input, indices, value):
+    return index_put_(input, indices, value)
+
+
+def tensor_expand_dims(input, axis):
+    return expand_dims(input, axis)
