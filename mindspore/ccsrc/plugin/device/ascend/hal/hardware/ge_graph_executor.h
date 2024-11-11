@@ -89,7 +89,7 @@ class GeGraphExecutor : public GraphExecutor {
  public:
   ~GeGraphExecutor() override = default;
   void Initialize() override;
-  void Finalize();
+  void Finalize() override;
   bool CompileGraph(const FuncGraphPtr &graph, const std::map<string, string> &compile_options) override;
   bool RunGraph(const FuncGraphPtr &graph, const std::vector<tensor::TensorPtr> &inputs,
                 std::vector<tensor::TensorPtr> *outputs, const std::map<string, string> &compile_options) override;
