@@ -29,7 +29,8 @@ void MatmulAllReduceAddRmsNormAscendCustomize(const std::shared_ptr<OpRunner> &o
                                               const BaseTensorPtr &x2_tensor, const BaseTensorPtr &bias_tensor,
                                               const BaseTensorPtr &residual_tensor, const BaseTensorPtr &gamma_tensor,
                                               const FP32ImmPtr &epsilon, const StringImmPtr &group,
-                                              const StringImmPtr &reduceOp, const Int64ImmPtr &commTurn, const Int64ImmPtr &streamMode);
+                                              const StringImmPtr &reduceOp, const Int64ImmPtr &commTurn,
+                                              const Int64ImmPtr &streamMode);
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

@@ -23,7 +23,8 @@ namespace mindspore {
 namespace opt {
 class MatMulAllReduceAddRmsNormFusion : public PatternProcessPass {
  public:
-  explicit MatMulAllReduceAddRmsNormFusion(bool multigraph = true, const string &pass_name = "matmul_allreduce_add_rmsnorm_fusion")
+  explicit MatMulAllReduceAddRmsNormFusion(bool multigraph = true,
+                                           const string &pass_name = "matmul_allreduce_add_rmsnorm_fusion")
       : PatternProcessPass(pass_name, multigraph) {
         x1_ = std::make_shared<Var>();
         x2_ = std::make_shared<Var>();
@@ -47,7 +48,8 @@ class MatMulAllReduceAddRmsNormFusion : public PatternProcessPass {
   const std::string kAttrNameOp = "op";
 
  private:
-  virtual CNodePtr CreateMatMulAllReduceAddRmsNormNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node, const EquivPtr &equiv) const;  
+  virtual CNodePtr CreateMatMulAllReduceAddRmsNormNode(const FuncGraphPtr &func_graph,
+                                                       const AnfNodePtr &node, const EquivPtr &equiv) const;
 };
 
 }  // namespace opt

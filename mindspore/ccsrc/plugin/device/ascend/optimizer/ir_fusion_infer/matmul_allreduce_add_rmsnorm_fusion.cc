@@ -69,7 +69,6 @@ CNodePtr MatMulAllReduceAddRmsNormFusion::CreateMatMulAllReduceAddRmsNormNode(co
   MS_EXCEPTION_IF_NULL(allreduce_cnode);
   auto allreduce_prim = GetCNodePrimitive(allreduce_cnode);
   auto group_ptr = allreduce_prim->GetAttr(kAttrNameGroup);
-  auto group_str = GetValue<std::string>(group_ptr);
   auto reduceOp_ptr = allreduce_prim->GetAttr(kAttrNameOp);
   auto group = CreateValueNodeWithKernelInfo(func_graph, group_ptr);
   auto reduceOp = CreateValueNodeWithKernelInfo(func_graph, reduceOp_ptr);
@@ -114,7 +113,7 @@ const AnfNodePtr MatMulAllReduceAddRmsNormFusion::Process(const FuncGraphPtr &gr
   MS_EXCEPTION_IF_NULL(tensor_add);
   auto rms_norm = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(rms_norm);
-  
+
   auto x_dtype = common::AnfAlgo::GetPrevNodeOutputInferDataType(tensor_add, 0);
   auto residual_dtype = common::AnfAlgo::GetPrevNodeOutputInferDataType(tensor_add, 1);
   if (x_dtype != residual_dtype) {
@@ -143,7 +142,7 @@ const AnfNodePtr MatMulAllReduceAddRmsNormFusion::Process(const FuncGraphPtr &gr
     types.push_back(common::AnfAlgo::GetOutputInferDataType(node, i));
     shapes.push_back(AnfAlgo::GetOutputDetailShape(node, i));
   }
-  
+
   common::AnfAlgo::SetOutputTypeAndDetailShape(types, shapes, matmulallreduceaddrmsnorm_cnode.get());
   matmulallreduceaddrmsnorm_cnode->set_scope(node->scope());
   auto build_info = GenerateKernelBuildInfo(matmulallreduceaddrmsnorm_cnode);

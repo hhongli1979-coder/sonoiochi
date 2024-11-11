@@ -61,7 +61,7 @@ class Matmul_AllReduce_Add_RmsNormNet(nn.Cell):
         allreduceout = self.allreduce(mmout)
         y = allreduceout + residual
         rmsnormout = self.rmsnorm(y, gamma)
-        return y, rmsnormout[0]        
+        return y, rmsnormout[0]
 
 class MatmulAllReduceAddRmsNormNet(nn.Cell):
     def __init__(self):
@@ -71,13 +71,18 @@ class MatmulAllReduceAddRmsNormNet(nn.Cell):
     def construct(self, x1, x2, bias, residual, gamma, epsilon, group,
                   reduceOp='sum', commTurn=0, streamMode=1):
         y, normOut = self.matmul_allreduce_addrmsnorm(x1, x2, bias, residual, gamma, epsilon, group,
-                                                        reduceOp, commTurn, streamMode)
+                                                      reduceOp, commTurn, streamMode)
         return y, normOut
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('tensor_type', [mstype.float16, mstype.bfloat16])
 @pytest.mark.parametrize('mode', [context.PYNATIVE_MODE, context.GRAPH_MODE])
 def test_matmul_allreduce_addrmsnorm_forward(mode, tensor_type):
+    """
+    Feature: test MatmulAllReduceAddRmsNorm forward
+    Description: test in kbk and pynative mode with dtype float16 and bfloat16
+    Expectation: the result is the same with the expect output
+    """
     context.set_context(device_target="Ascend", mode=mode)
     D.init()
 
@@ -100,7 +105,8 @@ def test_matmul_allreduce_addrmsnorm_forward(mode, tensor_type):
     if mode == context.GRAPH_MODE:
         matmulallreduceaddrmsnormnet.set_jit_config(JitConfig(jit_level="O0", infer_boost="on"))
     expect_output = generate_expect_output(x1, x2, bias, residual, gamma, epsilon)
-    output = matmulallreduceaddrmsnormnet(x1_tensor, x2_tensor, bias_tensor, residual_tensor, gamma_tensor, epsilon, group)
+    output = matmulallreduceaddrmsnormnet(x1_tensor, x2_tensor, bias_tensor,
+                                          residual_tensor, gamma_tensor, epsilon, group)
 
     # compare
     assert np.allclose(output[0].float().asnumpy(), expect_output[0], rtol=5e-3, atol=5e-3)
@@ -111,6 +117,11 @@ def test_matmul_allreduce_addrmsnorm_forward(mode, tensor_type):
 @pytest.mark.parametrize('tensor_type', [mstype.float16, mstype.bfloat16])
 @pytest.mark.parametrize('mode', [context.PYNATIVE_MODE, context.GRAPH_MODE])
 def test_matmul_allreduce_addrmsnorm_forward_dynamic_shape(mode, tensor_type):
+    """
+    Feature: test MatmulAllReduceAddRmsNorm forward with dynamic shape input
+    Description: test in kbk and pynative mode with dtype float16 and bfloat16
+    Expectation: the result is the same with the expect output
+    """
     context.set_context(device_target="Ascend", mode=mode)
     D.init()
 
@@ -138,25 +149,31 @@ def test_matmul_allreduce_addrmsnorm_forward_dynamic_shape(mode, tensor_type):
     bias_dyn = Tensor(shape=bias_dyn_shape, dtype=tensor_type)
     residual_dyn = Tensor(shape=residual_dyn_shape, dtype=tensor_type)
     gamma_dyn = Tensor(shape=gamma_dyn_shape, dtype=tensor_type)
-    
+
     # calculate
     matmulallreduceaddrmsnormnet = MatmulAllReduceAddRmsNormNet()
     if mode == context.GRAPH_MODE:
         matmulallreduceaddrmsnormnet.set_jit_config(JitConfig(jit_level="O0", infer_boost="on"))
     expect_output = generate_expect_output(x1, x2, bias, residual, gamma, epsilon)
     matmulallreduceaddrmsnormnet.set_inputs(x1_dyn, x2_dyn, bias_dyn, residual_dyn, gamma_dyn, epsilon, group)
-    output = matmulallreduceaddrmsnormnet(x1_tensor, x2_tensor, bias_tensor, residual_tensor, gamma_tensor, epsilon, group)
+    output = matmulallreduceaddrmsnormnet(x1_tensor, x2_tensor, bias_tensor,
+                                          residual_tensor, gamma_tensor, epsilon, group)
 
     # compare
     assert np.allclose(output[0].float().asnumpy(), expect_output[0], rtol=5e-3, atol=5e-3)
     assert np.allclose(output[1].float().asnumpy(), expect_output[1], rtol=5e-3, atol=5e-3)
-    
+
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('tensor_type', [mstype.float16, mstype.bfloat16])
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE])
 def test_matmul_allreduce_addrmsnorm_forward_fusion(mode, tensor_type):
-    context.set_context(device_target="Ascend", mode=mode, save_graphs=True, save_graphs_path="/home/liux/ir_matmul_allreduce_add_rmsnorm_fusion")
+    """
+    Feature: test MatmulAllReduceAddRmsNorm forward ir fusion pass
+    Description: test in kbk mode with dtype float16 and bfloat16
+    Expectation: the result is the same with the expect output
+    """
+    context.set_context(device_target="Ascend", mode=mode)
     D.init()
 
     x1 = np.ones((2, 2))
@@ -164,7 +181,7 @@ def test_matmul_allreduce_addrmsnorm_forward_fusion(mode, tensor_type):
     bias = np.array([1., 1.], np.float32)
     residual = np.ones((1, 2, 2)) * 2
     gamma = np.array([2., 2.], np.float32)
-    
+
     x1_tensor = Tensor(x1, dtype=tensor_type)
     x2_tensor = Tensor(x2, dtype=tensor_type)
     bias_tensor = Tensor(bias, dtype=tensor_type)
@@ -176,7 +193,8 @@ def test_matmul_allreduce_addrmsnorm_forward_fusion(mode, tensor_type):
     matmul_allreduce_add_rmsnormnet = Matmul_AllReduce_Add_RmsNormNet(epsilon)
     matmul_allreduce_add_rmsnormnet.set_jit_config(JitConfig(jit_level="O0", infer_boost="on"))
     expect_output = generate_expect_output(x1, x2, bias, residual, gamma, epsilon)
-    output = matmul_allreduce_add_rmsnormnet(x1_tensor, x2_tensor, bias_tensor, residual_tensor, gamma_tensor)
+    output = matmul_allreduce_add_rmsnormnet(x1_tensor, x2_tensor, bias_tensor,
+                                             residual_tensor, gamma_tensor)
 
     # compare
     assert np.allclose(output[0].float().asnumpy(), expect_output[0], rtol=5e-3, atol=5e-3)

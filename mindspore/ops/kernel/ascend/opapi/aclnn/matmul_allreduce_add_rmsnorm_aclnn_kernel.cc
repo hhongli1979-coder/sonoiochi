@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <vector>
 #include <memory>
+#include <string>
 #include <functional>
 #include "ir/tensor.h"
 #include "runtime/device/kernel_runtime.h"
@@ -25,7 +26,7 @@
 
 namespace mindspore {
 namespace kernel {
-void MatmulAllReduceAddRmsNormAscend::InitInputAttributes(const std::vector<KernelTensor *> &inputs, 
+void MatmulAllReduceAddRmsNormAscend::InitInputAttributes(const std::vector<KernelTensor *> &inputs,
                                                           const std::vector<KernelTensor *> &outputs) {
   auto eps_dtype_id = inputs[kIndex5]->dtype_id();
   eps_ = (eps_dtype_id == kNumberTypeFloat32) ? static_cast<double>(inputs[kIndex5]->GetValueWithCheck<float>())
@@ -35,7 +36,7 @@ void MatmulAllReduceAddRmsNormAscend::InitInputAttributes(const std::vector<Kern
   reduceOp_ = inputs[kIndex7]->GetValueWithCheck<std::string>();
   commTurn_ = inputs[kIndex8]->GetValueWithCheck<int64_t>();
   streamMode_ = inputs[kIndex9]->GetValueWithCheck<int64_t>();
-  
+
   // check whether bias is empty tensor
   auto bias_shape_vector = inputs[kIndex2]->GetShapeVector();
   is_bias_empty_ = std::any_of(bias_shape_vector.begin(), bias_shape_vector.end(),
@@ -65,7 +66,7 @@ bool MatmulAllReduceAddRmsNormAscend::Launch(const std::vector<KernelTensor *> &
   } else {
     RunOp(stream_ptr, workspace, inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], inputs[kIndex3], inputs[kIndex4],
         eps_, commName_, reduceOp_, commTurn_, streamMode_, outputs[kIndex0], outputs[kIndex1]);
-  }     
+  }
   return true;
 }
 

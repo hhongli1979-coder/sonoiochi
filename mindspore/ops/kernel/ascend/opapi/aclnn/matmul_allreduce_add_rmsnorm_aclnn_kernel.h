@@ -17,6 +17,7 @@
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_MATMUL_ALLREDUCE_ADD_RMSNORM_ACLNN_KERNEL_MOD_H_
 #include <vector>
 #include <utility>
+#include <string>
 #include "ops/base_operator.h"
 #include "kernel/ascend/opapi/aclnn_kernel_mod.h"
 #include "transform/acl_ir/acl_convert.h"
