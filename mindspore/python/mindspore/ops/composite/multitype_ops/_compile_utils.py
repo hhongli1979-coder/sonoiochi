@@ -17,7 +17,7 @@
 from __future__ import absolute_import
 from enum import IntEnum
 
-
+from mindspore._c_expression import Tensor as Tensor_
 from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
 from mindspore.ops import functional as F
 from mindspore.ops import operations as P
@@ -49,6 +49,12 @@ setitem_tensor_index_info = SetitemTensorIndexInfo(const_utils.is_ascend())
 
 select_view = SelectView()
 copy_with_slice = CopyWithSlice()
+
+tensor_1d = Tensor([0], dtype=mstype.int64)
+empty_tensor_1d = Tensor_(shape=(0,), dtype=mstype.int64)
+empty_tensor_9d = Tensor_(shape=(0,)*9, dtype=mstype.int64)
+
+
 
 def strided_slice(data, begin_strides, end_strides, step_strides, begin_mask=0, end_mask=0, ellipsis_mask=0,
                   new_axis_mask=0, shrink_axis_mask=0):
@@ -220,13 +226,6 @@ def _tensor_setitem(self, index, value):
     return output
 
 
-def _empty_tensor(dim_num=1):
-    """Create an empty tensor"""
-    init_func = Zero()
-    init_func.__enable_zero_dim__ = True
-    return Tensor(shape=(0,)*dim_num, dtype=mstype.int64, init=init_func)
-
-
 def _record_tensor_index(index, remain_indexes, dim):
     """Record indexes remained to be used by aclnnIndex/aclnnIndexPut"""
     if len(remain_indexes) > dim:
@@ -235,7 +234,7 @@ def _record_tensor_index(index, remain_indexes, dim):
 
     while dim > len(remain_indexes):
         # use empty_tensor with dim_num 9 to indicate unused dim
-        remain_indexes.append(_empty_tensor(9))
+        remain_indexes.append(empty_tensor_9d)
 
     remain_indexes.append(index)
     return remain_indexes
@@ -255,16 +254,16 @@ def _count_indexed_dims(indexes):
     return count
 
 
-def _do_select(self: Tensor, dim: int, index: int, real_dim: int):
+def _do_select(self: Tensor, dim: int, index: int, dim_index: int, self_shape: list):
     """call select view operator"""
-    dim_size = self.shape[dim]
+    dim_size = self_shape[dim]
     if index >= dim_size or index < -dim_size:
-        raise IndexError(f"Index {index} is out of bounds for dimension {real_dim} with size {dim_size}")
+        raise IndexError(f"Index {index} is out of bounds for dimension {dim_index} with size {dim_size}")
     index = index + dim_size if index < 0 else index
     return select_ext_op(self, dim, index)
 
 
-def _do_slice(self: Tensor, dim: int, index: slice, real_dim: int):
+def _do_slice(self: Tensor, dim: int, index: slice, self_shape: list):
     """call slice view operator"""
     def _get_index(index, default):
         if index is None:
@@ -272,65 +271,84 @@ def _do_slice(self: Tensor, dim: int, index: slice, real_dim: int):
         if isinstance(index, Tensor):
             return index.__index__()
         return index
+
+    def _count_slice(start, end, step):
+        if start >= end:
+            return 0
+        count = (end - start) // step
+        if (end - start) % step != 0:
+            count += 1
+        return count
+
     step = _get_index(index.step, 1)
     if step <= 0:
         raise ValueError("slice step must be positive")
     start = _get_index(index.start, 0)
-    end = _get_index(index.stop, self.shape[dim])
-    if start == 0 and end == self.shape[dim] and step == 1:
-        return self
-    return slice_ext_op(self, dim, start, end, step)
+    end = _get_index(index.stop, self_shape[dim])
+    count = _count_slice(start, end, step)
+    if start == 0 and end == self_shape[dim] and step == 1:
+        return self, count
+    return slice_ext_op(self, dim, start, end, step), count
 
 
-def _process_dim_in_multi_dim_index(prev_result, orig_tensor, index, dim, indexed_dims, real_dim, remain_indexes):
+def _process_dim_in_multi_dim_index(prev_result, orig_tensor, index, dim, indexed_dims, dim_index, remain_indexes,
+                                    prev_shape):
     """Process dim in multi dim index"""
     if isinstance(index, bool):
-        result = F.expand_dims(prev_result, dim[0])
-        index_for_bool = Tensor([0], dtype=mstype.int64) if index else _empty_tensor()
-        _record_tensor_index(index_for_bool, remain_indexes, dim[0])
-        dim[0] += 1
-        return result
+        result = F.expand_dims(prev_result, dim)
+        index_for_bool = tensor_1d if index else empty_tensor_1d
+        _record_tensor_index(index_for_bool, remain_indexes, dim)
+        prev_shape.insert(dim, 1)
+        dim += 1
+        return result, dim, remain_indexes, prev_shape
     if isinstance(index, int):
-        return _do_select(prev_result, dim[0], index, real_dim)
+        result = _do_select(prev_result, dim, index, dim_index, prev_shape)
+        del prev_shape[dim]
+        return result, dim, remain_indexes, prev_shape
     if isinstance(index, slice):
-        result = _do_slice(prev_result, dim[0], index, real_dim)
-        dim[0] += 1
-        return result
+        result, count = _do_slice(prev_result, dim, index, prev_shape)
+        prev_shape[dim] = count
+        dim += 1
+        return result, dim, remain_indexes, prev_shape
     if isinstance(index, type(...)):
-        dim[0] += (orig_tensor.ndim - indexed_dims)
-        return prev_result
+        dim += (orig_tensor.ndim - indexed_dims)
+        return prev_result, dim, remain_indexes, prev_shape
     if index is None:
-        result = F.expand_dims(prev_result, dim[0])
-        dim[0] += 1
-        return result
+        result = F.expand_dims(prev_result, dim)
+        prev_shape.insert(dim, 1)
+        dim += 1
+        return result, dim, remain_indexes, prev_shape
     if isinstance(index, Tensor):
         result = prev_result
         if index.ndim == 0 and index.dtype in mstype.int_type + mstype.uint_type + (mstype.bool_,):
             if index.dtype in mstype.int_type + mstype.uint_type:
-                # TODO: item() here call asnumpy, prim need to support Tensor
-                return _do_select(prev_result, dim[0], index.item(), real_dim)
+                result = _do_select(prev_result, dim, index.item(), dim_index, prev_shape)
+                del prev_shape[dim]
+                return result, dim, remain_indexes, prev_shape
             # process index with Tensor bool type
-            result = F.expand_dims(prev_result, dim[0])
-            index_for_bool = Tensor([0], dtype=mstype.int64) if index else _empty_tensor()
-            _record_tensor_index(index_for_bool, remain_indexes, dim[0])
-            dim[0] += 1
-            return result
-        _record_tensor_index(index, remain_indexes, dim[0])
-        dim[0] += 1
-        return result
+            result = F.expand_dims(prev_result, dim)
+            index_for_bool = tensor_1d if index else empty_tensor_1d
+            _record_tensor_index(index_for_bool, remain_indexes, dim)
+            prev_shape.insert(dim, 1)
+            dim += 1
+            return result, dim, remain_indexes, prev_shape
+        _record_tensor_index(index, remain_indexes, dim)
+        dim += 1
+        return result, dim, remain_indexes, prev_shape
     raise IndexError(f"Invalid tensor index type {index}")
 
 
 def _process_multi_dim_index(self, indexes, remain_indexes, indexed_dims):
     """Process indexes in tuple"""
     self_viewed = self
-    # put dim in list to support inplace update
-    dim = [0]
+    self_viewed_shape = list(self.shape)
+    dim = 0
     for i, index in enumerate(indexes):
         if isinstance(index, (list, tuple)):
             index = Tensor(index)
-        self_viewed = _process_dim_in_multi_dim_index(self_viewed, self, index, dim, indexed_dims, i, remain_indexes)
-    return self_viewed
+        self_viewed, dim, remain_indexes, self_viewed_shape = _process_dim_in_multi_dim_index(
+            self_viewed, self, index, dim, indexed_dims, i, remain_indexes, self_viewed_shape)
+    return self_viewed, remain_indexes
 
 
 def _wrap_index_to_tuple(index):
@@ -347,12 +365,13 @@ def _tensor_getitem_refactor(self, index):
     """Handle tensor getitem"""
     if isinstance(index, bool):
         self_viewed = F.expand_dims(self, 0)
-        index_for_bool = Tensor([0], dtype=mstype.int64) if index else _empty_tensor()
+        index_for_bool = tensor_1d if index else empty_tensor_1d
         return index_op(self_viewed, [index_for_bool,])
     if isinstance(index, int):
-        return _do_select(self, 0, index, 0)
+        return _do_select(self, 0, index, 0, list(self.shape))
     if isinstance(index, slice):
-        return _do_slice(self, 0, index, 0)
+        result, _ = _do_slice(self, 0, index, list(self.shape))
+        return result
     if index is None:
         return F.expand_dims(self, 0)
     if isinstance(index, type(...)):
@@ -362,7 +381,7 @@ def _tensor_getitem_refactor(self, index):
     if self.ndim < indexed_dims:
         raise IndexError(f"too many indices for tensor with dimension size {self.ndim}")
     remain_indexes = []
-    self_viewed = _process_multi_dim_index(self, indexes, remain_indexes, indexed_dims)
+    self_viewed, remain_indexes = _process_multi_dim_index(self, indexes, remain_indexes, indexed_dims)
     if not remain_indexes:
         return self_viewed
     return index_op(self_viewed, remain_indexes)
@@ -386,11 +405,11 @@ def _tensor_setitem_refactor(self, index, value):
         copy_ext_op(self_viewed, value)
         return self
     if isinstance(index, int):
-        self_viewed = _do_select(self, 0, index, 0)
+        self_viewed = _do_select(self, 0, index, 0, list(self.shape))
         copy_ext_op(self_viewed, value)
         return self
     if isinstance(index, slice):
-        self_viewed = _do_slice(self, 0, index, 0)
+        self_viewed, _ = _do_slice(self, 0, index, list(self.shape))
         copy_ext_op(self_viewed, value)
         return self
     indexes = _wrap_index_to_tuple(index)
@@ -398,7 +417,7 @@ def _tensor_setitem_refactor(self, index, value):
     if self.ndim < indexed_dims:
         raise IndexError(f"too many indices for tensor with dimension size {self.ndim}")
     remain_indexes = []
-    self_viewed = _process_multi_dim_index(self, indexes, remain_indexes, indexed_dims)
+    self_viewed, remain_indexes = _process_multi_dim_index(self, indexes, remain_indexes, indexed_dims)
     if not remain_indexes:
         copy_ext_op(self_viewed, value)
         return self
