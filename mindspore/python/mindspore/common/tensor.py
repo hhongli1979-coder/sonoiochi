@@ -4334,6 +4334,13 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         source = tensor_operator_registry.get('__mul__')(source, alpha)
         return tensor_operator_registry.get('index_add')(self, indices=index, y=source, axis=dim)
 
+    def index_add_(self, dim, index, source, *, alpha=1):
+        r"""
+        For details, please refer to :func:`mindspore.ops.index_add`.
+        """
+        return tensor_operator_registry.get('index_add_')(self, dim, index,
+                                                          source, alpha)
+
     def greater(self, other):
         r"""
         For details, please refer to :func:`mindspore.ops.greater`.
