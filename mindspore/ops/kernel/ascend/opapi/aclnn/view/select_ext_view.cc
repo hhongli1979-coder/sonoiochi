@@ -44,6 +44,6 @@ bool SelectExtAscend::Launch(const std::vector<KernelTensor *> &inputs, const st
   return true;
 }
 
-MS_ACLNN_KERNEL_FACTORY_REG(SelectExt, SelectExtAscend);
+MS_ACLNN_KERNEL_FACTORY_REG(SelectExtView, SelectExtAscend);
 }  // namespace kernel
 }  // namespace mindspore

@@ -18,32 +18,29 @@
 #include "kernel/ascend/opapi/aclnn/view/view_utils.h"
 #include "mindspore/ops/view/reshape_strides_calc.h"
 #include "runtime/device/kernel_runtime.h"
+#include "transform/acl_ir/acl_helper.h"
+#include "transform/acl_ir/op_api_convert.h"
+#include "abstract/ops/primitive_infer_map.h"
 
 namespace mindspore {
 namespace kernel {
 
 void ReshapeView::UpdateOutputTensorInfo(const std::vector<KernelTensor *> &inputs,
-                                         const std::vector<KernelTensor *> &outputs) {
-  ops::OldTensorInfoPtr old_info = GetOldTensorInfo(inputs[kIndex0]);
-  auto shape = inputs[kIndex1]->GetValueWithCheck<std::vector<int64_t>>();
-  if (std::any_of(shape.begin(), shape.end(), [](const int &shape_i) { return shape_i < -1; })) {
-    MS_EXCEPTION(ValueError) << "ReshapeView the component of shape can't be less than -1, but got " << shape;
-  }
-  info_ = ops::ReshapeCalcImpl(old_info, shape);
-  outputs[kIndex0]->set_tensor_storage_info(info_[0]);
-  GEN_EXECUTOR_FOR_VIEW(op_type_, inputs, outputs);
-}
+                                         const std::vector<KernelTensor *> &outputs) {}
 
 void ReshapeView::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
-                                   const std::vector<KernelTensor *> &outputs) {
-  UpdateOutputTensorInfo(inputs, outputs);
-}
+                                   const std::vector<KernelTensor *> &outputs) {}
 
 bool ReshapeView::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                          const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
+  auto status = CALL_ASCEND_API(aclrtMemcpyAsync, outputs[0]->device_ptr(), outputs[0]->size(), inputs[0]->device_ptr(),
+                                inputs[0]->size(), ACL_MEMCPY_DEVICE_TO_DEVICE, stream_ptr);
+  if (status != ACL_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "Reshape launch error " << status;
+  }
   return true;
 }
 
-MS_ACLNN_KERNEL_FACTORY_REG(ReshapeView, ReshapeView);
+MS_ACLNN_KERNEL_FACTORY_REG(Reshape, ReshapeView);
 }  // namespace kernel
 }  // namespace mindspore

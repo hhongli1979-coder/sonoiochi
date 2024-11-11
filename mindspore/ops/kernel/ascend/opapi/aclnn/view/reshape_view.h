@@ -26,7 +26,7 @@ namespace kernel {
 
 class ReshapeView : public AclnnKernelMod {
  public:
-  ReshapeView() : AclnnKernelMod("reshapeView") {}
+  ReshapeView() : AclnnKernelMod("aclnnInplaceCopy") {}
   ~ReshapeView() = default;
   bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
               const std::vector<KernelTensor *> &outputs, void *stream_ptr) override;
@@ -34,7 +34,7 @@ class ReshapeView : public AclnnKernelMod {
   void UpdateOutputTensorInfo(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs);
 
  private:
-  mindspore::TensorStorageInfoPtrList info_;
+  DEFINE_GET_WORKSPACE_FOR_RESIZE();
 };
 }  // namespace kernel
 }  // namespace mindspore
