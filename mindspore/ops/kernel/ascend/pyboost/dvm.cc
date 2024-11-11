@@ -63,6 +63,22 @@ std::pair<bool, T> GetScalarValue(const ScalarPtr &s) {
   return std::make_pair(false, T(0));
 }
 
+ShapeVector GetReduceDim(const std::optional<ValueTuplePtr> &dim, size_t rank) {
+  ShapeVector dim_value;
+  dim_value.reserve(rank);
+  if (dim.has_value()) {
+    auto dim_data = dim.value()->value();
+    for (const auto &dim_item : dim_data) {
+      dim_value.push_back(dim_item->cast<Int64ImmPtr>()->value());
+    }
+  } else {
+    for (int64_t i = 0; i < static_cast<int64_t>(rank); ++i) {
+      dim_value.push_back(i);
+    }
+  }
+  return dim_value;
+}
+
 template <typename F, typename... Args>
 void DvmCall(OpRunner *op, const F &func, const Args &... inputs) {
   size_t stream = op->stream_id();
@@ -632,14 +648,7 @@ tensor::BaseTensorPtr SumExtAscendDvm::Call(const BaseTensorPtr &input_tensor, c
     this,
     [&](DvmKernelAscend *k) -> BaseTensorPtr {
       auto input_obj = k->kernel_.Cast(k->Input(input_tensor), dvm::DType::kFloat32);
-      ShapeVector dim_value;
-      if (dim.has_value()) {
-        auto dim_data = dim.value()->value();
-        dim_value.reserve(dim_data.size());
-        for (const auto &dim_item : dim_data) {
-          dim_value.push_back(dim_item->cast<Int64ImmPtr>()->value());
-        }
-      }
+      auto dim_value = GetReduceDim(dim, input_tensor->shape().size());
       auto reduce_obj =
         k->kernel_.Reduce(dvm::ReduceOpType::kSum, input_obj, k->GetShapeRef(dim_value), keepdim->value());
       auto output_type = input_tensor->data_type();
@@ -712,6 +721,49 @@ tensor::BaseTensorPtr TileAscendDvm::Call(const BaseTensorPtr &input_tensor, con
   return outputs_.front();
 }
 MS_REG_PYBOOST_DVM_OP(Ascend, Tile);
+
+tensor::BaseTensorPtr NormAscendDvm::Call(const BaseTensorPtr &input_tensor, const FP32ImmPtr &p,
+                                          const std::optional<ValueTuplePtr> &dim, const BoolImmPtr &keepdim,
+                                          const std::optional<Int64ImmPtr> &dtype) {
+  auto input_type = input_tensor->data_type();
+  auto output_type =
+    dtype.has_value() ? static_cast<TypeId>(GetValue<int64_t>(dtype.value())) : input_tensor->data_type();
+  if (!IsSupportType(input_type) || !IsSupportType(output_type)) {
+    return NormAscend::Call(input_tensor, p, dim, keepdim, dtype);
+  }
+  MS_LOG(DEBUG) << op_name() << " call start";
+  auto k = static_cast<DvmKernelAscend *>(DvmKernelManager::Instance().Get(device_context_, stream_id_));
+  if (!k->HasTensor(input_tensor)) {
+    // current reduce op can not fuse with its input, flush here to avoid generating a huge dvm kernel(e.g. global norm)
+    DvmKernelFlush();
+  }
+  DvmCall(
+    this,
+    [&](DvmKernelAscend *k) -> BaseTensorPtr {
+      auto dim_value = GetReduceDim(dim, input_tensor->shape().size());
+      auto input_obj = k->kernel_.Cast(k->Input(input_tensor), dvm::DType::kFloat32);
+      dvm::NDObject *out_obj = nullptr;
+      auto p_value = p->value();
+      if (p_value == 2.0f) {
+        auto x_square = k->kernel_.Binary(dvm::BinaryOpType::kMul, input_obj, input_obj);
+        auto x_sum = k->kernel_.Reduce(dvm::ReduceOpType::kSum, x_square, k->GetShapeRef(dim_value), keepdim->value());
+        out_obj = k->kernel_.Unary(dvm::UnaryOpType::kSqrt, x_sum);
+      } else {
+        auto x_abs = k->kernel_.Unary(dvm::UnaryOpType::kAbs, input_obj);
+        auto x_pow = k->kernel_.Binary(dvm::BinaryOpType::kPow, x_abs, p_value);
+        auto x_sum = k->kernel_.Reduce(dvm::ReduceOpType::kSum, x_pow, k->GetShapeRef(dim_value), keepdim->value());
+        out_obj = k->kernel_.Binary(dvm::BinaryOpType::kPow, x_sum, 1.0f / p_value);
+      }
+      if (input_type != kNumberTypeBFloat16) {
+        out_obj = k->kernel_.Cast(out_obj, k->TransType(input_type));
+      }
+      return k->Output(out_obj, output_type, k->GetShape(out_obj));
+    },
+    input_tensor);
+  MS_LOG(DEBUG) << op_name() << " call end";
+  return outputs_.front();
+}
+MS_REG_PYBOOST_DVM_OP(Ascend, Norm);
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

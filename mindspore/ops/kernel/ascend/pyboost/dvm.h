@@ -55,6 +55,7 @@
 #include "kernel/ascend/pyboost/auto_generate/less_equal.h"
 #include "kernel/ascend/pyboost/auto_generate/add_ext.h"
 #include "kernel/ascend/pyboost/auto_generate/tile.h"
+#include "kernel/ascend/pyboost/auto_generate/norm.h"
 
 namespace mindspore {
 namespace kernel {
@@ -379,6 +380,16 @@ class TileAscendDvm : public TileAscend {
       : TileAscend(std::move(primitive), device_context) {}
   ~TileAscendDvm() = default;
   tensor::BaseTensorPtr Call(const BaseTensorPtr &input_tensor, const ValueTuplePtr &dims) override;
+};
+
+class NormAscendDvm : public NormAscend {
+ public:
+  NormAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
+      : NormAscend(std::move(primitive), device_context) {}
+  ~NormAscendDvm() = default;
+  tensor::BaseTensorPtr Call(const BaseTensorPtr &input_tensor, const FP32ImmPtr &p,
+                             const std::optional<ValueTuplePtr> &dim, const BoolImmPtr &keepdim,
+                             const std::optional<Int64ImmPtr> &dtype) override;
 };
 }  // namespace pyboost
 }  // namespace kernel

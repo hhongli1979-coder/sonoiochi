@@ -83,6 +83,8 @@ class DvmKernelAscend : public DvmKernel {
     return store.dev_addr->GetMutablePtr();
   }
 
+  bool HasTensor(const BaseTensorPtr &x);
+
   dvm::Kernel kernel_;
 
  private:
