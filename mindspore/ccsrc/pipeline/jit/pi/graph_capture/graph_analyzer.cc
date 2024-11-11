@@ -1201,16 +1201,22 @@ void MindGraphAnalyzer::UseDefAnalyze() {
 
 static CallNode *FindBreakAtCall(Graph *graph) {
   const int break_bci = graph->GetStopTraceBci();
-  auto it = std::find_if(graph->GetTracedNodes().rbegin(), graph->GetTracedNodes().rend(),
-                         [break_bci](ValueNode *node) { return node->bci() == break_bci; });
-  if (it != graph->GetTracedNodes().rend() && (*it)->GetType() == AbstractNode::Call) {
-    auto *call_node = static_cast<CallNode *>(*it);
-    MS_EXCEPTION_IF_NULL(call_node);
-    if (call_node->GetSubGraph() != nullptr) {
-      return call_node;
-    }
-  }
-  return nullptr;
+  const auto &traced_nodes = graph->GetTracedNodes();
+  auto it = std::find_if(traced_nodes.rbegin(), traced_nodes.rend(), [break_bci](ValueNode *node) {
+    return node->bci() == break_bci && node->GetType() == AbstractNode::Call &&
+           (static_cast<CallNode *>(node))->GetSubGraph() != nullptr;
+  });
+  return it != traced_nodes.rend() ? static_cast<CallNode *>(*it) : nullptr;
+  //  auto it = std::find_if(graph->GetTracedNodes().rbegin(), graph->GetTracedNodes().rend(),
+  //                         [break_bci](ValueNode *node) { return node->bci() == break_bci; });
+  //  if (it != graph->GetTracedNodes().rend() && (*it)->GetType() == AbstractNode::Call) {
+  //    auto *call_node = static_cast<CallNode *>(*it);
+  //    MS_EXCEPTION_IF_NULL(call_node);
+  //    if (call_node->GetSubGraph() != nullptr) {
+  //      return call_node;
+  //    }
+  //  }
+  //  return nullptr;
 }
 
 static bool TryAddSubGraphOutput(CallNode *call_node, Graph *parent_graph, Graph *sub_graph) {
