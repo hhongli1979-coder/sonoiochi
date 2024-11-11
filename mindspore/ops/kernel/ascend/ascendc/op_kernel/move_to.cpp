@@ -23,112 +23,80 @@ class MoveTo {
  public:
   __aicore__ explicit MoveTo() {}
 
-  __aicore__ inline void setTiling(uint32_t core_num_in, uint64_t buffer_num_in, uint64_t buffer_size_in, uint64_t big_core_num_in,
-                                   uint64_t big_core_loop_count,
-                                   uint64_t big_core_copy_count, uint64_t big_core_tail_copy_count,
-                                   uint64_t small_core_loop_count,
-                                   uint64_t small_core_copy_count, uint64_t small_core_tail_copy_count,
-                                   uint64_t small_core_block_num_in) {
-    core_idx = GetBlockIdx();
+  __aicore__ inline void setTiling(uint32_t core_num_in, uint64_t buffer_num_in, uint64_t buffer_size_in,
+                                   uint64_t big_core_num_in, uint64_t small_core_data_length_in) {
     this->core_num = core_num_in;
     this->buffer_num = buffer_num_in;
     this->buffer_size = buffer_size_in;
     this->big_core_num = big_core_num_in;
-    if (core_idx < big_core_num) {
-      this->loop_count = big_core_loop_count;
-      this->copy_count = big_core_copy_count;
-      this->tail_copy_count = big_core_tail_copy_count;
-    } else {
-      this->loop_count = small_core_loop_count;
-      this->copy_count = small_core_copy_count;
-      this->tail_copy_count = small_core_tail_copy_count;
-    }
-    this->small_core_block_num = small_core_block_num_in;
+    this->small_core_data_length = small_core_data_length_in;
+  }
+
+  __aicore__ inline void Init(GM_ADDR in, GM_ADDR out) {
+    core_idx = GetBlockIdx();
+    this->data_length = core_idx < big_core_num ? this->small_core_data_length + 32 : this->small_core_data_length;
+
+    const uint64_t pre_big_core_num = this->core_idx < big_core_num ? core_idx : big_core_num;
+    const uint64_t offset = this->core_idx * this->small_core_data_length + pre_big_core_num * 32;
+
+    this->loop_count = data_length / this->buffer_size;
+    this->tail_size = data_length % this->buffer_size;
+
+    this->in_addr = (__gm__ int8_t*)in + offset;
+    this->out_addr = (__gm__ int8_t*)out + offset;
   }
 
   __aicore__ inline void Process() {
     if (core_idx >= core_num) {
       return;
     }
-    int32_t i = 0;
+    __ubuf__ int64_t *ub_buffer = (__ubuf__ int64_t *)get_imm(0);
+    uint32_t i = 0
     for (; i < loop_count; ++i) {
-      CopyIn(i, copy_count);
-      Compute(i, copy_count);
-      CopyOut(i, copy_count);
+      copy_gm_to_ubuf_align_b16(ub_buffer, (__ubuf__ int64_t *)in_addr + i * this->buffer_size, 0, 1, this->buffer_size, 0, 0, 0, 0);
+      set_flag(PIPE_MTE2, PIPE_MTE3, EVENT_ID0);
+      wait_flat(PIPE_MTE2, PIPE_MTE3, EVENT_ID0);
+      copy_ubuf_to_gm_align_b16((__ubuf__ int64_t *)out_addr + i * this->buffer_size, ub_buffer, 0, 1, this->buffer_size, 0, 0, 0, 0);
+      set_flag(PIPE_MTE3, PIPE_MTE2, EVENT_ID1);
+      wait_flat(PIPE_MTE3, PIPE_MTE2, EVENT_ID1);
     }
-    CopyIn(i, tail_copy_count);
-    Compute(i, tail_copy_count);
-    CopyOut(i, tail_copy_count);
-  }
-
-  __aicore__ inline void Init(GM_ADDR in, GM_ADDR out) {
-    const uint64_t pre_big_core_num = this->core_idx < big_core_num ? core_idx : big_core_num;
-    const uint64_t offset = this->core_idx * this->small_core_block_num + pre_big_core_num;
-    const uint64_t block_size =  this->core_idx < big_core_num ? small_core_block_num + 1 : small_core_block_num;
-    inGm.SetGlobalBuffer((__gm__ float *)in + offset, block_size);
-    outGm.SetGlobalBuffer((__gm__ float *)out + offset, block_size);
-
-    pipe.InitBuffer(inQue, BUFFER_NUM, buffer_size);
-    pipe.InitBuffer(outQue, BUFFER_NUM, buffer_size);
+    if (this->tail_size == 0) {
+      return;
+    }
+    copy_gm_to_ubuf_align_b16(ub_buffer, (__ubuf__ int64_t *)in_addr + i * this->buffer_size, 0, 1, this->buffer_size, 0, 0, 0, 0);
+    set_flag(PIPE_MTE2, PIPE_MTE3, EVENT_ID0);
+    wait_flat(PIPE_MTE2, PIPE_MTE3, EVENT_ID0);
+    copy_ubuf_to_gm_align_b16((__ubuf__ int64_t *)out_addr + i * this->buffer_size, ub_buffer, 0, 1, this->buffer_size, 0, 0, 0, 0);
+    set_flag(PIPE_MTE3, PIPE_MTE2, EVENT_ID1);
+    wait_flat(PIPE_MTE3, PIPE_MTE2, EVENT_ID1);
   }
 
 private:
-  __aicore__ inline void CopyIn(uint32_t idx, uint64_t count) {
-    LocalTensor<float> in_local = inQue.AllocTensor<float>();
-    DataCopy(in_local, inGm[idx * count], count);
-    inQue.EnQue(in_local);
-  }
-
-  __aicore__ inline void CopyOut(uint32_t idx, uint64_t count) {
-    LocalTensor<float> in_local = inQue.DeQue<float>();
-    LocalTensor<float> out_local = outQue.AllocTensor<float>();
-    DataCopy(out_local, in_local, count);
-    outQue.EnQue<float>(out_local);
-    inQue.FreeTensor();
-  }
-
-  __aicore__ inline void Compute(uint32_t idx, uint64_t count) {
-    LocalTensor<float> out_local = outQue.DeQue<float>();
-    DataCopy(outGm[idx * count], out_local, count);
-    outQue.FreeTensor(out_local);
-  }
-
-  AscendC::TPipe pipe;
-  AscendC::TQue<AscendC::QuePosition::VECIN, BUFFER_NUM> inQue;
-  AscendC::TQue<AscendC::QuePosition::VECOUT, BUFFER_NUM> outQue;
-  AscendC::GlobalTensor<float> inGm;
-  AscendC::GlobalTensor<float> outGm;
-
-  uint32_t core_idx{0};
-  uint32_t core_num{0};
-  uint32_t big_core_num{0};
-
+  // Tiling data
+  uint64_t core_num{0};
   uint64_t buffer_num{0};
   uint64_t buffer_size{0};
+  uint64_t big_core_num{0};
+  uint64_t small_core_data_length{0};
+
+  // Calculated in Init().
+  uint32_t core_idx{0};
+  uint64_t data_length{0};
   uint64_t loop_count{0};
-  uint64_t copy_count{0};
-  uint64_t tail_copy_count{0};
-  uint64_t small_core_block_num{0};
+  uint64_t tail_size{0};
+  __gm__ int8_t *in_addr{nullptr};
+  __gm__ int8_t *out_addr{nullptr};
 };
 
 extern "C" __global__ __aicore__ void move_to(GM_ADDR in, GM_ADDR out, GM_ADDR workspace, GM_ADDR tiling) {
-  GET_TILING_DATA(tiling_data, tiling)
-  const uint64_t core_num = tiling_data.core_num;
-  const uint64_t buffer_num = tiling_data.buffer_num;
-  const uint64_t buffer_size = tiling_data.buffer_size;
-  const uint64_t big_core_num = tiling_data.big_core_num;
-  const uint64_t big_core_loop_count = tiling_data.big_core_loop_count;
-  const uint64_t big_core_copy_count = tiling_data.big_core_copy_count;
-  const uint64_t big_core_tail_copy_count = tiling_data.big_core_tail_copy_count;
-  const uint64_t small_core_loop_count = tiling_data.small_core_loop_count;
-  const uint64_t small_core_copy_count = tiling_data.small_core_copy_count;
-  const uint64_t small_core_tail_copy_count = tiling_data.small_core_tail_copy_count;
-  const uint64_t small_core_block_num = tiling_data.small_core_block_num;
+  const uint64_t core_num = (*(__gm__ uint64_t *)tiling_data + 0));
+  const uint64_t buffer_num = (*(__gm__ uint64_t *)tiling_data + 1));
+  const uint64_t buffer_size = (*(__gm__ uint64_t *)tiling_data + 2));
+  const uint64_t big_core_num = (*(__gm__ uint64_t *)tiling_data + 3));
+  const uint64_t small_core_data_length = (*(__gm__ uint64_t *)tiling_data + 4));
 
   MoveTo op;
-  op.setTiling(core_num, buffer_num, buffer_size, big_core_num, big_core_loop_count, big_core_copy_count,
-               big_core_tail_copy_count, small_core_loop_count, small_core_copy_count,
-               small_core_tail_copy_count, small_core_block_num);
+  op.setTiling(core_num, buffer_num, buffer_size, big_core_num, small_core_data_length);
   op.Init(in, out);
   op.Process();
 }

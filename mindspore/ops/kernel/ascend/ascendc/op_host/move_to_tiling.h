@@ -20,23 +20,11 @@
 namespace optiling
 {
   BEGIN_TILING_DATA_DEF(MoveToTilingData)
-    TILING_DATA_FIELD_DEF(uint32_t, core_num);
+    TILING_DATA_FIELD_DEF(uint64_t, core_num);
     TILING_DATA_FIELD_DEF(uint64_t, buffer_num);
     TILING_DATA_FIELD_DEF(uint64_t, buffer_size);
     TILING_DATA_FIELD_DEF(uint64_t, big_core_num);
-    TILING_DATA_FIELD_DEF(uint64_t, big_core_loop_count);
-    TILING_DATA_FIELD_DEF(uint64_t, big_core_copy_len);
-    TILING_DATA_FIELD_DEF(uint64_t, big_core_copy_count);
-    TILING_DATA_FIELD_DEF(uint64_t, big_core_tail_copy_size);
-    TILING_DATA_FIELD_DEF(uint64_t, big_core_tail_copy_len);
-    TILING_DATA_FIELD_DEF(uint64_t, big_core_tail_copy_count);
-    TILING_DATA_FIELD_DEF(uint64_t, small_core_loop_count);
-    TILING_DATA_FIELD_DEF(uint64_t, small_core_copy_len);
-    TILING_DATA_FIELD_DEF(uint64_t, small_core_copy_count);
-    TILING_DATA_FIELD_DEF(uint64_t, small_core_tail_copy_size);
-    TILING_DATA_FIELD_DEF(uint64_t, small_core_tail_copy_len);
-    TILING_DATA_FIELD_DEF(uint64_t, small_core_tail_copy_count);
-    TILING_DATA_FIELD_DEF(uint64_t, small_core_block_num);
+    TILING_DATA_FIELD_DEF(uint64_t, small_core_data_length);
   END_TILING_DATA_DEF;
 
   REGISTER_TILING_DATA_CLASS(MoveTo, MoveToTilingData);

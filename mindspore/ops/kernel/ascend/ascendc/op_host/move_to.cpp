@@ -22,58 +22,8 @@
 
 namespace {
 constexpr int kIndex0 = 0;
-constexpr uint64_t kInputOutputSize = 2;
-constexpr uint64_t kBufferNum = 2;
-constexpr uint64_t kMaxBlockLen = 65535;
-constexpr uint64_t kMaxBlockCount = 4095;
-constexpr uint64_t kBlockByteSize = 32;
-constexpr uint64_t kMaxDataCopySize = kMaxBlockCount * kMaxBlockLen * kBlockByteSize;
-
-struct CopyParameters {
-  uint64_t loop_count_;
-  uint64_t copy_count_;
-  uint64_t tail_copy_count_;
-};
-
-/*
-std::pair<uint64_t, uint64_t> GetBlockLenAndCount(uint64_t block_num, uint64_t max_block_len = kMaxBlockLen) {
-  // Factorization.
-  std::queue<uint64_t> factors;
-  uint64_t i = 2;
-  while (i * i < block_num) {
-    if (block_num % i == 0) {
-      block_num /= i;
-      factors.push(i);
-    } else {
-      i += 1;
-    }
-  }
-  if (block_num > 1) {
-    factors.push(block_num);
-  }
-
-  // Accumulate the factors into block_count or block_len.
-  uint64_t block_len = 1;
-  while (!factors.empty()) {
-    if (block_len * factors.front() <= max_block_len) {
-      block_len *= factors.front();
-      factors.pop();
-    } else {
-      break;
-    }
-  }
-  uint64_t block_count = block_num / block_len;
-  return {block_len, block_count};
-}
-*/
-
-CopyParameters GetCopyParameters(uint64_t data_block_num, uint64_t buffer_block_num) {
-  CopyParameters copy_parameters;
-  copy_parameters.loop_count_ = data_block_num / buffer_block_num;
-  copy_parameters.copy_count_ = buffer_block_num;
-  copy_parameters.tail_copy_count_ = data_block_num % buffer_block_num;
-  return copy_parameters;
-}
+constexpr uint64_t kBufferNum = 1;
+constexpr uint64_t kAlignSize = 32;
 } // namespace
 
 namespace optiling {
@@ -83,39 +33,26 @@ static ge::graphStatus TilingFunc(gert::TilingContext *context) {
   const auto dtype = input->GetDataType();
   const auto type_size = ge::GetSizeByDataType(dtype);
   const auto input_length = type_size * input_num;
-  const auto input_length_algin_block = (((input_length + kBlockByteSize - 1) / kBlockByteSize) * kBlockByteSize);
+  const auto aligned_input_length = (input_length + kAlignSize - 1) / kAlignSize * kAlignSize;
 
   const auto platform = platform_ascendc::PlatformAscendC(context->GetPlatformInfo());
-  auto core_num = platform.GetCoreNum();
+  uint64_t core_num = platform.GetCoreNum();
   uint64_t ub_size = 0;
   platform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ub_size);
-  const uint64_t buffer_size = ub_size / kBlockByteSize / kInputOutputSize / kBufferNum;
+  uint64_t buffer_size = (ub_size / kBufferNum) / kAlignSize * kAlignSize;
 
-  const auto input_block_num = input_length_algin_block / kBlockByteSize;
-  core_num = (core_num < input_block_num) ? core_num : input_block_num;
-  // Block number need to copy by each core
-  const auto small_core_block_num = input_block_num / core_num;
-  // Some big cores need handle the block number remainder.
-  const auto big_core_num = input_block_num % core_num;
-  // Every big core handle one more block.
-  const auto big_core_block_num = small_core_block_num + 1;
-
-  CopyParameters small_copy_parameter = GetCopyParameters(small_core_block_num, buffer_size);
-  CopyParameters big_copy_parameter = GetCopyParameters(big_core_block_num, buffer_size);
+  core_num = core_num < aligned_input_length / kAlignSize ? core_num : aligned_input_length / kAlignSize;
+  const auto small_core_data_length = aligned_input_length / kAlignSize / core_num * kAlignSize;
+  const auto big_core_num = aligned_input_length / kAlignSize % core_num;
 
   MoveToTilingData tiling;
   tiling.set_core_num(core_num);
   tiling.set_buffer_num(kBufferNum);
-  tiling.set_buffer_size(buffer_size * kBlockByteSize);
+  tiling.set_buffer_size(buffer_size);
   tiling.set_big_core_num(big_core_num);
-  tiling.set_big_core_loop_count(big_copy_parameter.loop_count_);
-  tiling.set_big_core_copy_count(big_copy_parameter.copy_count_);
-  tiling.set_big_core_tail_copy_size(big_copy_parameter.tail_copy_count_);
-  tiling.set_small_core_loop_count(small_copy_parameter.loop_count_);
-  tiling.set_small_core_copy_count(small_copy_parameter.copy_count_);
-  tiling.set_small_core_tail_copy_size(small_copy_parameter.tail_copy_count_);
-  tiling.set_small_core_block_num(small_core_block_num);
+  tiling.set_small_core_data_length(small_core_data_length);
   tiling.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
+  context->SetBlockDim(core_num);
   context->GetRawTilingData()->SetDataSize(tiling.GetDataSize());
 
   return ge::GRAPH_SUCCESS;
@@ -139,15 +76,6 @@ static ge::graphStatus CheckSupported(const ge::Operator &op, ge::AscendString &
     resultStr =
       R"({"ret_code": "1", "reason": "input dim is not supported, valid_seq_len, batch_index, seq_len_axis,
       new_max_seq_len and cur_max_seq_len dim must be 1."})";
-    result = ge::AscendString(resultStr.c_str());
-    return ge::GRAPH_FAILED;
-  }
-
-  const auto dtype = op.GetInputDesc(kIndex0).GetDataType();
-  const auto type_size = ge::GetSizeByDataType(dtype);
-  const auto input_length = type_size * input_num;
-  if (input_length % kBlockByteSize != 0) {
-    resultStr = R"({"ret_code": "1", "reason": "input length can not divide by 32 bytes without remainder."})";
     result = ge::AscendString(resultStr.c_str());
     return ge::GRAPH_FAILED;
   }

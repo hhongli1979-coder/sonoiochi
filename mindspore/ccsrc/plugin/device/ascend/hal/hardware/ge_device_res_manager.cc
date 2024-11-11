@@ -256,7 +256,6 @@ void GeDeviceResManager::FreeMemory(DeviceAddress *const &address) const {
     if (hete_info != nullptr) {
       if (hete_info->host_ptr() != nullptr) {
         if (hete_info->host_mem_->host_mapped_) {
-          const auto device_id = device_context_->device_context_key_.device_id_;
           (void)UnregisterHost(hete_info->host_ptr());
           hete_info->host_mem_->host_mapped_ = false;
           address->set_ptr(nullptr);
