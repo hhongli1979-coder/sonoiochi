@@ -18,7 +18,7 @@ from __future__ import division
 
 import numpy as np
 
-from mindspore import context
+from mindspore import context,ops
 from mindspore.nn.cell import Cell
 from mindspore.ops import operations as P
 from mindspore.ops.operations.comm_ops import AllGather
@@ -26,6 +26,8 @@ from mindspore.communication import GlobalComm
 from mindspore.common import jit
 from mindspore.communication import create_group
 from mindspore.train._utils import get_parameter_redundancy, remove_param_redundancy
+from collections import defaultdict
+from mindspore.common.parameter import Parameter
 
 _ALLGATHER_CELL = None
 
@@ -170,7 +172,31 @@ def _single_parameter_broadcast(net, layout, cur_rank=0, initial_rank=0):
             allreduce_input.append(real_param)
         if not allreduce_input:
             continue
-        communicator = SingleCommunicator(str(group))
+        merge_group_param=defaultdict(list)
         for real_param in allreduce_input:
-            real_param.set_data(communicator(real_param), real_param.sliced)
+            merge_group_param[str(real_param.shape)+'+'+str(real_param.dtype)].append(real_param.name)
+        merge_allreduce_input=[]
+        for shape,list_name in merge_group_param.items():
+            if shape.split("+")[0]!='()':
+                merge_data=[]
+                for param in list_name:
+                    merge_data.append(net_param_dict[param].data.asnumpy())
+                merge_tensor=Tensor.from_numpy(np.concatenate(merge_data))
+                merge_parameter=Parameter(merge_tensor,param+"_merge_"+shape,False)
+                merge_allreduce_input.append(merge_parameter)
+            else:
+                for param in list_name:
+                    merge_allreduce_input.append(net_param_dict[param])
+        communicator = SingleCommunicator(str(group))
+        for real_params in merge_allreduce_input:
+            new_data=communicator(real_params)
+            if "_merge" in real_params.name:
+                list_params=merge_group_param[real_params.name.split("_merge_")[-1]]
+                slice_shape=new_data.shape[0]//len(list_params)
+                for i,param in enumerate(list_params):
+                    real_param=net_param_dict[param]
+                    real_param.set_data(new_data[i*slice_shape:(i+1)*slice_shape],real_param.sliced)
+            else:
+                real_params=net_param_dict[real_param.name]
+                real_param.set_data(new_data,real_param.sliced)
     _restore_parallel_context(origin_parallel_mode, origin_dataset_strategy)
