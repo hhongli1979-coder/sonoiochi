@@ -1352,6 +1352,41 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             ret = tensor_operator_registry.get("add_")(self, other, alpha)
         return ret
 
+    def sub_(self, other, *, alpha=1):
+        """
+        inplace update self by following compute:
+            self = self - other * alpha.
+
+        .. warning::
+            This is an experimental API that is subject to change or deletion.
+            The `other` tensor must be broadcastable with the `self` tensor. It may be of a different data type.
+
+        Args:
+            other (Tensor): the source tensor to subtract from self Tensor.
+            alpha (Number): the multiplier for other.
+
+        Returns:
+            Return self Tensor.
+
+        Supported Platforms:
+            ``Ascend``
+
+        Examples:
+            >>> import numpy as np
+            >>> from mindspore import Tensor
+            >>> a = Tensor(np.ones((2,3)).astype("float32") * 3)
+            >>> b = Tensor(np.ones((2,3)).astype("float32"))
+            >>> a.sub_(b)
+            >>> print(a)
+            [[2. 2. 2.]
+            [2. 2. 2.]]
+        """
+        if isinstance(other, (int, float)):
+            ret = tensor_operator_registry.get("sub_scalar_")(self, other, alpha)
+        else:
+            ret = tensor_operator_registry.get("sub_tensor_")(self, other, alpha)
+        return ret
+        
     def subtract(self, other, *, alpha=1):
         r"""
         For details, please refer to :func:`mindspore.ops.subtract`.
