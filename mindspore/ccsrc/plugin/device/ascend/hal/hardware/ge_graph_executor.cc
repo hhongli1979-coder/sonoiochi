@@ -66,6 +66,7 @@ const std::set<std::string> kIgnoreGEShapeOps = {kSoftMarginLossOpName};
 mindspore::HashMap<std::string, size_t> feature_memorys;
 mindspore::HashMap<std::string, size_t> streams;
 constexpr size_t kNeedRecycleOutput = 5;
+constexpr char kGeDumpMode[3][7] = {"all", "input", "output"};
 
 void GetMeRetDataType(const AbstractBasePtr &cnode_data, std::vector<TypeId> *me_types) {
   MS_EXCEPTION_IF_NULL(cnode_data);

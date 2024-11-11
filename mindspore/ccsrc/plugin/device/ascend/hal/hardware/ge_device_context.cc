@@ -48,7 +48,6 @@ namespace device {
 namespace ascend {
 namespace {
 constexpr auto kOpDebugConfigFile = "ge_op_debug_config.ini";
-constexpr char kGeDumpMode[3][7] = {"all", "input", "output"};
 constexpr auto kSaturationMode = "Saturation";
 constexpr auto kINFNANMode = "INFNAN";
 
