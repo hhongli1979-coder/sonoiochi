@@ -244,6 +244,9 @@ void GeDeviceContext::Initialize() {
     graph_executor_->Initialize();
   }
 
+  // should be called after ge initialize.
+  SetAclOpDebugOption(ms_context);
+
   MS_EXCEPTION_IF_NULL(GetKernelExecutor(false));
   GetKernelExecutor(false)->Initialize();
   // DynamicKernelExecutor and KernenlExecutor should be equal for GE

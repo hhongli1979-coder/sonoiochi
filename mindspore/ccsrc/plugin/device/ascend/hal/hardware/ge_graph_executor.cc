@@ -1497,8 +1497,6 @@ void GeGraphExecutor::Initialize() {
       MS_LOG(EXCEPTION) << "Initialize GE failed!";
     }
   }
-  // should be called after ge initialize.
-  SetAclOpDebugOption(ms_context);
 
   GeDeviceResManager::CreateSessionAndGraphRunner();
   auto graph_runner = transform::GetGraphRunner();
