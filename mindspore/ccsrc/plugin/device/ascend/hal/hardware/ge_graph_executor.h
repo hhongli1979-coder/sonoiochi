@@ -88,6 +88,8 @@ class GeMessageManager {
 class GeGraphExecutor : public GraphExecutor {
  public:
   ~GeGraphExecutor() override = default;
+  void Initialize() override;
+  void Finalize();
   bool CompileGraph(const FuncGraphPtr &graph, const std::map<string, string> &compile_options) override;
   bool RunGraph(const FuncGraphPtr &graph, const std::vector<tensor::TensorPtr> &inputs,
                 std::vector<tensor::TensorPtr> *outputs, const std::map<string, string> &compile_options) override;
@@ -120,6 +122,19 @@ class GeGraphExecutor : public GraphExecutor {
   void RunCheckpointGraph(const KernelGraphPtr &graph) override;
 
  private:
+  // for ge_init
+  bool initialized_ = false;
+  transform::GeAllocatorPtr ge_allocator_;
+  void GetGeOptions(const std::shared_ptr<MsContext> &inst_context, std::map<std::string, std::string> *ge_options);
+  void SetHcclOptions(const std::shared_ptr<MsContext> &inst_context, std::map<std::string, std::string> *ge_options);
+  void SetAscendConfig(const std::shared_ptr<MsContext> &ms_context_ptr,
+                       std::map<std::string, std::string> *ge_options) const;
+  void SetDumpOptions(std::map<std::string, std::string> *ge_options) const;
+  void SetAscendHF32Config(const std::shared_ptr<MsContext> &ms_context_ptr,
+                           std::map<std::string, std::string> *ge_options) const;
+  // for ge_finalize
+  bool FinalizeGe();
+
   bool RunGraphRefMode(const FuncGraphPtr &graph, const std::vector<tensor::TensorPtr> &inputs);
   bool RunGraphRefModeInnner(const FuncGraphPtr &graph, const std::vector<GeTensor> &inputs,
                              std::vector<GeTensor> *outputs, void *stream);
