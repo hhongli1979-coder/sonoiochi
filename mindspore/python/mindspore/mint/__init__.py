@@ -389,6 +389,9 @@ from mindspore.ops.function.array_func import meshgrid_ext as meshgrid
 # 695
 from mindspore.ops.auto_generate import count_nonzero
 
+# 708
+from mindspore.ops.function.math_func import std_ext as std
+
 #1007
 from mindspore.ops.auto_generate import t_ext as t
 
@@ -2114,6 +2117,9 @@ __all__ = [
 
     # 695
     'count_nonzero',
+
+    # 708
+    'std',
 
     # 1007
     't',
