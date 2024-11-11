@@ -643,9 +643,9 @@ constexpr auto kKernelGroup = "KernelGroup";
 constexpr auto kGraphGroup = "GraphGroup";
 
 // dump execute order
-constexpr auto kExecuteOrderFileName = "execute_order.csv";
-constexpr auto kCommExecuteOrderFileName = "comm_execute_order.csv";
-constexpr auto kCommExecuteOrderInfoFileName = "comm_execute_order_info.csv";
+constexpr auto kExecuteOrderFileName = "execute_order/execute_order.csv";
+constexpr auto kCommExecuteOrderFileName = "execute_order/comm_execute_order.csv";
+constexpr auto kCommExecuteOrderInfoFileName = "execute_order/comm_execute_order_info.csv";
 
 // compile cache
 constexpr auto kUniqueCacheName = "UniqueCacheName";

@@ -13,13 +13,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "include/common/debug/common.h"
 #include "include/backend/kernel_graph.h"
+
 #include <algorithm>
 #include <exception>
 #include <iomanip>
 #include <queue>
 #include <set>
+#include "include/common/debug/common.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "backend/common/session/exec_order_builder.h"
 #include "include/backend/anf_runtime_algorithm.h"
@@ -1019,17 +1020,10 @@ std::vector<CNodePtr> KernelGraph::FindNodeByPrimitive(const std::vector<Primiti
 }
 
 void KernelGraph::PrintGraphExecuteOrder() const {
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  bool save_graph = context_ptr->get_param<int>(MS_CTX_SAVE_GRAPHS_FLAG);
+  std::string execute_order_path;
+  bool should_dump_execute_order = Common::ShouldDumpExecuteOrder(&execute_order_path);
 
-  std::string dry_run_output_path = common::GetEnv(kSimulationOutputPath);
-  bool is_dry_run = !common::GetEnv(kSimulationLevel).empty();
-
-  // save graph or dry run
-  bool should_dump_execute_order = (save_graph || is_dry_run || !dry_run_output_path.empty());
-
-  // not info and not save execute order
+  //  not info and not save execute order
   if (!(IS_OUTPUT_ON(mindspore::kInfo)) && !should_dump_execute_order) {
     return;
   }
@@ -1043,11 +1037,11 @@ void KernelGraph::PrintGraphExecuteOrder() const {
   std::string comm_execute_order_info_real_path;
 
   if (should_dump_execute_order) {
-    execute_order_real_path = OpenExecuteOrderPath(kExecuteOrderFileName, ofs_execute_order, dry_run_output_path);
+    execute_order_real_path = OpenExecuteOrderPath(kExecuteOrderFileName, ofs_execute_order, execute_order_path);
     comm_execute_order_real_path =
-      OpenExecuteOrderPath(kCommExecuteOrderFileName, ofs_comm_execute_order, dry_run_output_path);
+      OpenExecuteOrderPath(kCommExecuteOrderFileName, ofs_comm_execute_order, execute_order_path);
     comm_execute_order_info_real_path =
-      OpenExecuteOrderPath(kCommExecuteOrderInfoFileName, ofs_comm_execute_order_info, dry_run_output_path);
+      OpenExecuteOrderPath(kCommExecuteOrderInfoFileName, ofs_comm_execute_order_info, execute_order_path);
   }
 
   MS_LOG(INFO) << "Graph " << graph_id_ << " execution order:";
@@ -1170,7 +1164,12 @@ std::vector<uint32_t> KernelGraph::GetCommRanks(const std::string &group_name) c
   std::vector<uint32_t> comm_ranks;
   // all rank communication
   if (group_name == "hccl_world_group") {
-    uint32_t rank_size = distributed::collective::CollectiveManager::instance()->global_rank_size();
+    uint32_t rank_size = 1;
+
+#if !defined(BUILD_LITE)
+    rank_size = distributed::collective::CollectiveManager::instance()->global_rank_size();
+#endif
+
     comm_ranks.resize(rank_size);
     std::iota(comm_ranks.begin(), comm_ranks.end(), 0);
   } else {
@@ -1179,10 +1178,15 @@ std::vector<uint32_t> KernelGraph::GetCommRanks(const std::string &group_name) c
     if (it != comm_rank_cache_.end()) {
       comm_ranks = it->second;
     } else {
+#if !defined(BUILD_LITE)
       comm_ranks = distributed::collective::CollectiveManager::instance()->GetGroupRanks(group_name);
+#else
+      comm_ranks = {0};
+#endif
       comm_rank_cache_[group_name] = comm_ranks;
     }
   }
+
   return comm_ranks;
 }
 

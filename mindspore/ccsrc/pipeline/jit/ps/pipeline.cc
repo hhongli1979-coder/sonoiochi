@@ -1665,16 +1665,11 @@ void SaveGraphForReadability(const std::string &action_name, const FuncGraphPtr 
 
 void Pipeline::Run() {
   MS_LOG(INFO) << "Pipeline run";
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  bool save_graph = context_ptr->get_param<int>(MS_CTX_SAVE_GRAPHS_FLAG);
 
-  std::string dry_run_output_path = common::GetEnv(kSimulationOutputPath);
-  bool is_dry_run = !common::GetEnv(kSimulationLevel).empty();
-
-  bool should_dump_execute_order = (save_graph || is_dry_run || !dry_run_output_path.empty());
+  std::string execute_order_path;
+  bool should_dump_execute_order = Common::ShouldDumpExecuteOrder(&execute_order_path);
   if (should_dump_execute_order) {
-    CreateDumpExecuteOrderPath(dry_run_output_path);
+    CreateDumpExecuteOrderPath(execute_order_path);
   }
   MS_EXCEPTION_IF_NULL(resource_);
   FuncGraphPtr user_graph = nullptr;

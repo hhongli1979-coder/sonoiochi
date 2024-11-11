@@ -25,7 +25,6 @@
 #endif
 #include "include/common/visible.h"
 #include "include/common/utils/contract.h"
-#include "include/common/utils/utils.h"
 #include "utils/ms_context.h"
 #include "include/common/utils/comm_manager.h"
 #include "utils/system/base.h"
@@ -64,6 +63,7 @@ class COMMON_EXPORT Common {
   static void DebugTerminate(bool val, bool exit_success);
   static bool CheckInterval();
   static bool CheckIfPrintIrPass(const std::string &pass_name);
+  static bool ShouldDumpExecuteOrder(std::string *execute_output_path);
 
   // Get time stamp since epoch in microseconds
   static uint64_t GetTimeStamp();
