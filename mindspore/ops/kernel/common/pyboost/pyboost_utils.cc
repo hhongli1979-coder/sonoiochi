@@ -31,6 +31,7 @@
 #include "mindspore/ops/kernel/cpu/cpu_kernel.h"
 #include "kernel/common/pyboost/auto_generate/cast.h"
 #include "mindspore/ops/op_def/array_ops.h"
+#include "runtime/pynative/dvm_kernel.h"
 
 namespace mindspore {
 namespace kernel {
