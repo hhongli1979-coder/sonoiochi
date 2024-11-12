@@ -9,8 +9,8 @@ import traceback
 import os
 from mindspore.context import get_context
 
-def dryrun_mock(mock_val, *args):
-    if os.environ.get('MS_SIMULATION_LEVEL') != None and get_context('mode') == 1:
+def mock(mock_val, *args):
+    if os.environ.get('MS_SIMULATION_LEVEL') != None:
         return mock_val
     if len(args) == 1:
         if isinstance(args[0], types.MethodType):
@@ -20,7 +20,7 @@ def dryrun_mock(mock_val, *args):
 
 def inject_traceback(method):
     def new_method(*args, **kwargs):
-        if os.environ.get('MS_SIMULATION_LEVEL') != None and get_context('mode') == 1:
+        if os.environ.get('MS_SIMULATION_LEVEL') != None:
             stack_str = traceback.format_list(traceback.extract_stack())
             logger.warning("In dryrun mode, you cannot obtain real tensor value, and the traceback is {%s}", stack_str)
         return method(*args, **kwargs)
