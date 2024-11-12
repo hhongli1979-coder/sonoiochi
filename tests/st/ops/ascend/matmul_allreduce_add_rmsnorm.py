@@ -20,7 +20,6 @@ from mindspore.ops import operations as P
 from mindspore.ops.operations import _infer_ops as infer_ops
 from mindspore import nn, Tensor, context, JitConfig, ops
 import mindspore.communication.management as D
-from tests.mark_utils import arg_mark
 
 def generate_random_input(seed, b, s, k, n, dtype):
     np.random.seed(seed)
