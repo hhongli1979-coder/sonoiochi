@@ -1298,6 +1298,87 @@ void PrimitiveFunctionEvaluator::CheckArgsSizeAndType(const AbstractBasePtrList 
     }
   }
 }
+AbstractBasePtr ConvertTensorToRef(const AbstractBasePtr &abs) {
+  MS_EXCEPTION_IF_NULL(abs);
+  if (abs->isa<abstract::AbstractRefTensor>()) {
+    return abs;
+  }
+  auto tensor_abs = dyn_cast<abstract::AbstractTensor>(abs);
+  MS_EXCEPTION_IF_NULL(tensor_abs);
+  std::stringstream ss;
+  ss << tensor_abs.get();
+  return std::make_shared<abstract::AbstractRefTensor>(tensor_abs, std::make_shared<RefKey>(ss.str()));
+}
+
+void AttachInfoToViewOpsAbstract(const AbstractBasePtr &res, const AbstractBasePtrList &args) {
+  MS_EXCEPTION_IF_NULL(res);
+  if (!res->isa<abstract::AbstractTensor>() && !res->isa<abstract::AbstractTuple>()) {
+    MS_LOG(EXCEPTION) << "The abstract of view operation is exception: " << res->ToString();
+  }
+
+  // Update the abstract of first input of view operation.
+  auto arg0_tensor = dyn_cast<abstract::AbstractTensor>(args[0]);
+  auto new_input_view_abs = ConvertTensorToRef(arg0_tensor);
+  args[0]->set_view_abstract(new_input_view_abs);
+
+  // Update the abstract of view operation.
+  AbstractBasePtr new_res = res;
+  if (res->isa<abstract::AbstractTensor>()) {
+    // The output of the view operator shares the same address with the first input of the operator.
+    new_res = ConvertTensorToRef(res);
+    MS_LOG(DEBUG) << "The new abstract of view operation is: " << new_res->ToString();
+  } else if (res->isa<abstract::AbstractTuple>()) {
+    // Update the elements of output.
+    AbstractBasePtrList output_list;
+    auto res_args = res->cast<abstract::AbstractTuplePtr>()->elements();
+    for (size_t i = 0; i < res_args.size(); ++i) {
+      auto ele = res_args[i];
+      MS_EXCEPTION_IF_NULL(ele);
+      if (ele->isa<abstract::AbstractRefTensor>()) {
+        (void)output_list.emplace_back(ele);
+        continue;
+      }
+      if (!ele->isa<abstract::AbstractTensor>()) {
+        MS_LOG(EXCEPTION) << "The abstract of view operation is exception: " << res->ToString();
+      }
+      auto ele_abs = dyn_cast<abstract::AbstractTensor>(ele);
+      auto new_ele_abs = ConvertTensorToRef(ele_abs);
+      (void)output_list.emplace_back(new_ele_abs);
+    }
+    new_res = std::make_shared<abstract::AbstractTuple>(output_list);
+    MS_LOG(DEBUG) << "The new abstract of view operation is: " << new_res->ToString();
+  }
+  res->set_view_abstract(new_res);
+  res->set_view_original_input_abstract(args[0]);
+}
+
+void UpdateViewOpsAbsatrctInInpalce(const AbstractBasePtrList &args, const std::vector<size_t> &rw_write_indexes) {
+  // Process the view operation in inplace operation.
+  for (auto index : rw_write_indexes) {
+    auto view_input_abstract = args[index]->view_original_input_abstract();
+    if (view_input_abstract == nullptr) {
+      continue;
+    }
+    MS_LOG(DEBUG) << "view_input_abstract: " << view_input_abstract->ToString();
+    auto view_input_ref_abs = view_input_abstract->view_abstract();
+    MS_EXCEPTION_IF_NULL(view_input_ref_abs);
+    MS_LOG(DEBUG) << "view_input_ref_abs: " << view_input_ref_abs->ToString();
+    view_input_abstract->set_inplace_abstract(view_input_ref_abs);
+
+    // The input of Inplace may be TupleGetItem operation which the first input is View.
+    // %0 = View(input, xx)
+    // %1 = TupleGetItem(%0, index)
+    // %2 = Inplace(%1)
+    auto real_view_input_abs = view_input_abstract->view_original_input_abstract();
+    if (real_view_input_abs != nullptr) {
+      MS_LOG(DEBUG) << "real_view_input_abs: " << real_view_input_abs->ToString();
+      auto real_view_input_abs_ref = real_view_input_abs->view_abstract();
+      MS_EXCEPTION_IF_NULL(real_view_input_abs_ref);
+      MS_LOG(DEBUG) << "real_view_input_abs_ref: " << real_view_input_abs_ref->ToString();
+      real_view_input_abs->set_inplace_abstract(real_view_input_abs_ref);
+    }
+  }
+}
 
 AbstractBasePtr PrimitiveFunctionEvaluator::CheckAndInfer(const AbstractBasePtrList &args) {
   if (op_def_ != nullptr) {
@@ -1315,8 +1396,23 @@ AbstractBasePtr PrimitiveFunctionEvaluator::CheckAndInfer(const AbstractBasePtrL
       auto type = op_def_->func_impl_.InferType(prim_func_, args);
       auto shape = op_def_->func_impl_.InferShape(prim_func_, args);
       auto res = MakeAbstract(shape, type);
+
+      if (op_def_->is_view_) {
+        MS_LOG(DEBUG) << "View prim infer.";
+        AttachInfoToViewOpsAbstract(res, args);
+        return res;
+      }
+
       if (prim_func_->inplace_prim()) {
-        MS_LOG(DEBUG) << "Inplace prim infer";
+        MS_LOG(DEBUG) << "Inplace prim infer.";
+        std::vector<size_t> rw_write_indexes;
+        auto prim_sigs = prim_func_->signatures();
+        for (size_t i = 0; i < prim_sigs.size(); ++i) {
+          if (prim_sigs[i].rw == SignatureEnumRW::kRWWrite) {
+            (void)rw_write_indexes.emplace_back(i);
+          }
+        }
+        UpdateViewOpsAbsatrctInInpalce(args, rw_write_indexes);
         auto tensor_abs = dyn_cast<abstract::AbstractTensor>(res);
         MS_EXCEPTION_IF_NULL(tensor_abs);
         std::stringstream ss;
@@ -1394,6 +1490,16 @@ EvalResultPtr StandardPrimEvaluator::EvalPrim(const AnalysisEnginePtr &engine, c
   }
   abs_base = eval_impl_.InferShapeAndType(nullptr, prim_, args);
   MS_EXCEPTION_IF_NULL(abs_base);
+
+  // Process TupleGetItem which the first input is view operation.
+  if (prim_->name() == "TupleGetItem") {
+    if (args[0]->view_abstract() != nullptr) {
+      auto view_abs = ConvertTensorToRef(abs_base);
+      abs_base->set_view_abstract(view_abs);
+      abs_base->set_view_original_input_abstract(args[0]);
+    }
+  }
+
   prim_->EndRecordAddAttr();
   const auto &added_attrs = prim_->evaluate_added_attrs();
   return std::make_shared<EvalResult>(abs_base, std::make_shared<AttrValueMap>(added_attrs));

@@ -253,6 +253,12 @@ class MS_CORE_API AbstractBase : public Base {
   AbstractBasePtr inplace_abstract() const;
   void set_inplace_abstract(const AbstractBasePtr &inplace_abstract);
 
+  AbstractBasePtr view_abstract() const;
+  void set_view_abstract(const AbstractBasePtr &view_abstract);
+
+  AbstractBasePtr view_original_input_abstract() const;
+  void set_view_original_input_abstract(const AbstractBasePtr &view_original_input_abstract);
+
  protected:
   /// \brief Build a value when value is not set.
   ///
@@ -269,6 +275,8 @@ class MS_CORE_API AbstractBase : public Base {
 
  private:
   AbstractBasePtr inplace_abstract_{nullptr};  // Cover *this abstract for inplace primitive.
+  AbstractBasePtr view_abstract_{nullptr};
+  AbstractBasePtr view_original_input_abstract_{nullptr};
 };
 
 /// \brief Class AbstractScalar describes a scalar's type and value.
