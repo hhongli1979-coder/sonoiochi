@@ -32,6 +32,6 @@ bool BroadcastToAclnnKernelMod::Launch(const std::vector<KernelTensor *> &inputs
   return true;
 }
 
-MS_ACLNN_KERNEL_FACTORY_REG(BroadcastTo, BroadcastToAclnnKernelMod);
+// MS_ACLNN_KERNEL_FACTORY_REG(BroadcastTo, BroadcastToAclnnKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

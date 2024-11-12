@@ -33,6 +33,7 @@ void TransposeView::UpdateOutputTensorInfo(const std::vector<KernelTensor *> &in
     MS_LOG(EXCEPTION) << "DIMS should be same with shape size which is " << dims << " ,and shape " << shape;
   }
   info_ = ops::TransposeStridesCalc(old_info, dims);
+  info_[0]->ori_size = inputs[0]->size();
   outputs[kIndex0]->set_tensor_storage_info(info_[0]);
   GEN_EXECUTOR_FOR_VIEW(op_type_, inputs, outputs);
 }
@@ -47,6 +48,6 @@ bool TransposeView::Launch(const std::vector<KernelTensor *> &inputs, const std:
   return true;
 }
 
-MS_ACLNN_KERNEL_FACTORY_REG(TransposeView, TransposeView);
+MS_ACLNN_KERNEL_FACTORY_REG(Transpose, TransposeView);
 }  // namespace kernel
 }  // namespace mindspore

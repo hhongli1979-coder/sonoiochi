@@ -147,9 +147,6 @@ class BACKEND_EXPORT DeviceAddressUtils {
                                                       const tensor::BaseTensorPtr &tensor,
                                                       const ShapeVector &real_shape, const size_t &stream_id);
 
-  // Convert tensor to contiguous tensor.
-  static void ConvertContiguousTensorSync(const tensor::BaseTensorPtr &tensor);
-
   // Convert old_device_address to contiguous device address.
   static device::DeviceAddressPtr ConvertContiguousDeviceAddress(const DeviceContext *device_context,
                                                                  const device::DeviceAddressPtr &old_device_address,

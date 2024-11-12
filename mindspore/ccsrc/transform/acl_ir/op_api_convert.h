@@ -273,7 +273,7 @@ inline aclTensor *ConvertType(const mindspore::kernel::KernelTensor *tensor) {
   return acl_tensor;
 }
 
-inline aclTensor *ConvertType(const device::DeviceAddressPtr &device_address) {
+inline aclTensor *ConvertType(device::DeviceAddress *device_address) {
   static const auto aclCreateTensor = GET_OP_API_FUNC(aclCreateTensor);
   if (aclCreateTensor == nullptr) {
     return nullptr;
@@ -325,6 +325,10 @@ inline aclTensor *ConvertType(const device::DeviceAddressPtr &device_address) {
   return acl_tensor;
 }
 
+inline aclTensor *ConvertType(const device::DeviceAddressPtr &device_address) {
+  return ConvertType(device_address.get());
+}
+
 inline aclTensor *ConvertType(mindspore::kernel::KernelTensor *tensor) {
   return ConvertType(reinterpret_cast<const mindspore::kernel::KernelTensor *>(tensor));
 }
@@ -373,7 +377,7 @@ inline aclTensor *ConvertType(std::pair<mindspore::kernel::KernelTensor *, bool>
     acl_tensor = aclCreateTensor(shape.data(), shape_size, acl_data_type, strides.data(), 0, format, shape.data(),
                                  shape.size(), tensor->device_ptr());
   } else {
-    auto &strides = storage_info->strides;
+    auto strides = storage_info->strides;
     const auto &storage_shape = storage_info->ori_shape;
     // Check if shape need transpose.
     if (trans) {
@@ -637,6 +641,8 @@ inline std::vector<void *> GetAddr(const tensor::BaseTensorPtr &tensor) {
 inline std::vector<void *> GetAddr(const device::DeviceAddressPtr &device_address) {
   return {device_address->GetMutablePtr()};
 }
+
+inline std::vector<void *> GetAddr(device::DeviceAddress *device_address) { return {device_address->GetMutablePtr()}; }
 
 inline std::vector<void *> GetAddr(const std::pair<tensor::BaseTensorPtr, bool> &tensor_pair) {
   MS_EXCEPTION_IF_NULL(tensor_pair.first);
