@@ -6,7 +6,7 @@ def dump_json_from_dict(structure, file_name):
         json.dump(structure, fp)
 
 if __name__ == '__main__':
-    # iterate over DIRECTORY
+    # iterate over DIRECTORY ll
     DIRECTORY = os.path.dirname(os.path.realpath(__file__)) + "/original"
     PARENT_DIR = os.path.dirname(DIRECTORY)
     i = -1
