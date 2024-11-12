@@ -2132,7 +2132,9 @@ AnfNodePtr Parser::ParseAttribute(const FunctionBlockPtr &block, const py::objec
       ret_node = ProcessAttributeWithClassMember(block, node);
       (void)getattr_nodes_map_["self"][attr_str].emplace_back(ret_node);
     }
-    ret_node->set_user_data<py::object>("__getattr__", std::make_shared<py::object>(getattr_obj));
+    if (!py::hasattr(getattr_obj, attr_str.c_str())) {
+      ret_node->set_user_data<py::object>("__getattr__", std::make_shared<py::object>(getattr_obj));
+    }
     return ret_node;
   }
   // If not self.xx, process the obj, eg: obj.xx
@@ -2212,7 +2214,9 @@ AnfNodePtr Parser::ParseAttribute(const FunctionBlockPtr &block, const py::objec
       // if getting attr from other obj, but did not find setattr before getattr, convert getattr later
       (void)getattr_nodes_map_[location->expr_src()][attr_str].emplace_back(attr_cnode);
     }
-    attr_cnode->set_user_data<py::object>("__getattr__", std::make_shared<py::object>(getattr_obj));
+    if (!py::hasattr(getattr_obj, attr_str.c_str())) {
+      attr_cnode->set_user_data<py::object>("__getattr__", std::make_shared<py::object>(getattr_obj));
+    }
   }
   return attr_cnode;
 }
