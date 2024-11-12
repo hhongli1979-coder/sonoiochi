@@ -24,7 +24,7 @@ def test_matmul_allreduce_addrmsnorm_forward():
     Expectation: the result is the same with the expect output
     """
     ret = os.system("msrun --worker_num=1 --local_worker_num=1 --join=True --log_dir=msrun_log pytest -s --disable-warnings "
-                    "matmul_allreduce_add_rmsnrom.py::test_matmul_allreduce_addrmsnorm_forward > log_msrun 2>&1 &")
+                    "matmul_allreduce_add_rmsnorm.py::test_matmul_allreduce_addrmsnorm_forward > log_msrun 2>&1 &")
     assert ret == 0
 
 
@@ -36,7 +36,7 @@ def test_matmul_allreduce_addrmsnorm_forward_dynamic_shape():
     Expectation: the result is the same with the expect output
     """
     ret = os.system("msrun --worker_num=1 --local_worker_num=1 --join=True pytest -s --disable-warnings "
-                    "matmul_allreduce_add_rmsnrom.py::test_matmul_allreduce_addrmsnorm_forward_dynamic_shape")
+                    "matmul_allreduce_add_rmsnorm.py::test_matmul_allreduce_addrmsnorm_forward_dynamic_shape")
     assert ret == 0
 
 
@@ -48,7 +48,7 @@ def test_matmul_allreduce_addrmsnorm_forward_fusion():
     Expectation: the result is the same with the expect output
     """
     ret = os.system("msrun --worker_num=1 --local_worker_num=1 --join=True pytest -s --disable-warnings "
-                    "matmul_allreduce_add_rmsnrom.py::test_matmul_allreduce_addrmsnorm_forward_fusion")
+                    "matmul_allreduce_add_rmsnorm.py::test_matmul_allreduce_addrmsnorm_forward_fusion")
     assert ret == 0
 
 
