@@ -673,8 +673,9 @@ def tensor_permute(input, axis):
     return permute(input, axis)
 
 
-def deprecated_tensor_permute(input, dims):
-    return permute(input, dims)
+def deprecated_tensor_permute(input, *axis):
+    perm = validator.check_transpose_axis(axis, input.ndim)
+    return permute(input, perm)
 
 
 # 82 pow
