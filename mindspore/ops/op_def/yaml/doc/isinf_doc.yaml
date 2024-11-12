@@ -25,7 +25,7 @@ isinf:
             TypeError: If `input` is not a Tensor.
 
         Supported Platforms:
-            ``Ascend``
+            ``Ascend`` ``CPU`` ``GPU``
 
         Examples:
             >>> import mindspore
