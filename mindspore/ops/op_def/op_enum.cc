@@ -167,6 +167,9 @@ REG_STRING_TO_ENUM_COMMON(group, StrToEnumMap{{"SYNC_BN_GROUP0", Group::SYNC_BN_
 REG_STRING_TO_ENUM_COMMON(interpolation_mode, StrToEnumMap{{"BILINEAR", InterpolationMode::BILINEAR},
                                                            {"NEAREST", InterpolationMode::NEAREST}})
 
+// indexing
+REG_STRING_TO_ENUM_COMMON(indexing, StrToEnumMap{{"IJ", Indexing::IJ}, {"XY", Indexing::XY}})
+
 // NormMode
 StrToEnumMap StrToNormModeMap = {
   {"BACKWARD", NormMode::BACKWARD}, {"FORWARD", NormMode::FORWARD}, {"ORTHO", NormMode::ORTHO}};
@@ -190,7 +193,8 @@ REG_STRING_TO_ENUM_COMMON(fas_input_layout_mode, StrToEnumMap{{"BSH", FASInputLa
                                                               {"TND", FASInputLayoutMode::TND},
                                                               {"TH", FASInputLayoutMode::TH},
                                                               {"NSD", FASInputLayoutMode::NSD},
-                                                              {"SH", FASInputLayoutMode::SH}})
+                                                              {"SH", FASInputLayoutMode::SH},
+                                                              {"BNSD_BSND", FASInputLayoutMode::BNSD_BSND}})
 
 // DriverName
 REG_STRING_TO_ENUM_COMMON(driver_name, StrToEnumMap{{"GELS", DriverName::GELS},

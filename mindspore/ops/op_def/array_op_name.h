@@ -21,7 +21,6 @@ namespace mindspore {
 // Arrays
 constexpr auto kTopKOpName = "TopK";
 constexpr auto kLeftShiftOpName = "LeftShift";
-constexpr auto kCountNonZeroOpName = "CountNonZero";
 constexpr auto kFillDiagonalOpName = "FillDiagonal";
 constexpr auto kSegmentMaxOpName = "SegmentMax";
 constexpr auto kSegmentSumOpName = "SegmentSum";
@@ -117,6 +116,7 @@ constexpr auto kDiagDOpName = "DiagD";
 constexpr auto kDynamicGRUV2OpName = "DynamicGRUV2";
 constexpr auto kDynamicRNNOpName = "DynamicRNN";
 constexpr auto kExpandOpName = "Expand";
+constexpr auto kExpandAsOpName = "ExpandAs";
 constexpr auto kExpandDOpName = "ExpandD";
 constexpr auto kExpandDimsOpName = "ExpandDims";
 constexpr auto kExtractImagePatchesOpName = "ExtractImagePatches";
