@@ -190,8 +190,9 @@ def _jit_trace_begin(fn_name, *args):
 
     # Generate phase for compile pipeline.
     key = _graph_executor.generate_arguments_key(None, args, dict(), False)
-
     phase = fn_name + '.' + str(key)
+    if _pynative_executor.requires_grad():
+        phase = phase + ".grad"
     logger.debug(f'phase: {phase}')
     # Compiled before, just run.
     if not _compile_only and phase in _trace_compile_cache:
