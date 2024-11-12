@@ -1075,6 +1075,18 @@ void GeKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
     std::cout << "The size of all node: " << all_nodes.size() << std::endl;
   }
 
+  // use GE, delete when delete disable_ge_kernel
+  if (kernel_graph->is_graph_run_mode() && IsEnableRefMode()) {
+    if (AnfAlgo::IsNoRealKernelGraph(kernel_graph)) {
+      return;
+    }
+    MS_EXCEPTION_IF_NULL(graph_executor_);
+    dynamic_cast<GeGraphExecutor *>(device_context_->graph_executor_.get())->CompileGraph(kernel_graph, {});
+    (void)profiler::CollectHostInfo("Ascend", "PreprocessBeforeRun", "GePreprocess", start_time,
+                                    profiler::GetClockSyscnt(), 1);
+    return;
+  }
+
   // nop op -> memcpy
   for (const auto &node : nodes) {
     auto op_name = common::AnfAlgo::GetCNodeName(node);
