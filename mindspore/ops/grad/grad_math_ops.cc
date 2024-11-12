@@ -3526,6 +3526,22 @@ REG_BPROP_BUILDER("InplaceIndexAdd").SetUnusedInputs({i0, i2, i3}).SetBody(BODYF
   return {dout, ib->OutZeros(indices), ib->Gather(dout, indices, ib->EmitValue(ib->GetAttr("axis")))};
 });
 
+REG_BPROP_BUILDER("InplaceIndexAddExt").SetUnusedInputs({i0, i5}).SetBody(BODYFUNC(ib) {
+  auto dim = ib->GetInput(kIndex1);
+  auto index = ib->GetInput(kIndex2);
+  auto source = ib->GetInput(kIndex3);
+  auto alpha = ib->GetInput(kIndex4);
+  auto dout = ib->GetInput(kIndex6);
+  NodePtr dsource;
+  if (ib->GetShape(source).size() > 0) {
+    dsource = ib->Emit("ExpandAs", {ib->Emit("IndexSelect", {dout, dim, index}), source});
+  } else {
+    ShapeVector axis{0};
+    dsource = ib->Emit("IndexSelect", {dout, dim, ib->Squeeze(index, MakeValue(axis))});
+  }
+  return {dout, ib->OutZeros(dim), ib->OutZeros(index), dsource, ib->OutZeros(alpha)};
+});
+
 REG_BPROP_BUILDER("Addmm").SetUnusedInputs({i5}).SetBody(BODYFUNC(ib) {
   auto input = ib->GetInput(kIndex0);
   auto mat1 = ib->GetInput(kIndex1);
