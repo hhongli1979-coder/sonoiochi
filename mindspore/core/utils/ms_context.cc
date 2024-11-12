@@ -616,7 +616,6 @@ void MsContext::InitBoolTypeDefaultValue() {
   set_param<bool>(MS_CTX_ENABLE_GRAPH_KERNEL, false);
   set_param<bool>(MS_CTX_ENABLE_PARALLEL_SPLIT, false);
   set_param<bool>(MS_CTX_ENABLE_INFER_OPT, false);
-  set_param<bool>(MS_CTX_GRAD_FOR_SCALAR, false);
   set_param<bool>(MS_CTX_ENABLE_MINDRT, false);
   set_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE, false);
   set_param<bool>(MS_CTX_ENABLE_PYNATIVE_OP_GRAPH_CACHE, true);
@@ -638,7 +637,6 @@ void MsContext::InitBoolTypeDefaultValue() {
   set_param<bool>(MS_CTX_ENABLE_CONCAT_ELIMINATE_OPT, false);
   set_param<bool>(MS_CTX_ENABLE_FUSED_CAST_ADD_OPT, false);
   set_param<bool>(MS_CTX_ENABLE_PROFILING, false);
-  set_param<bool>(MS_CTX_CHECK_BPROP_FLAG, false);
   set_param<bool>(MS_CTX_CONV_ALLOW_TF32, true);
   set_param<bool>(MS_CTX_MATMUL_ALLOW_TF32, false);
   set_param<bool>(MS_CTX_NEED_CKPT, false);
