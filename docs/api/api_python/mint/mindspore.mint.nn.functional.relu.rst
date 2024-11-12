@@ -1,7 +1,7 @@
 mindspore.mint.nn.functional.relu
 =================================
 
-.. py:function:: mindspore.mint.nn.functional.relu(input)
+.. py:function:: mindspore.mint.nn.functional.relu(input, inplace=False)
 
     对输入Tensor逐元素计算线性修正单元激活函数（Rectified Linear Unit）值。
 
@@ -15,8 +15,12 @@ mindspore.mint.nn.functional.relu
     .. image:: ../images/ReLU.png
         :align: center
 
+    .. warning::
+        这是一个实验性API，后续可能修改或删除。
+
     参数：
         - **input** (Tensor) - 输入Tensor。
+        - **inplace** (bool, 可选) - 是否采用原地更新模式，默认值为 ``False``。
 
     返回：
         Tensor，其shape和数据类型与输入一致。
