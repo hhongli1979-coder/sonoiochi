@@ -26,6 +26,7 @@
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "include/common/utils/config_manager.h"
 #include "include/backend/debug/profiler/profiling.h"
+#include "include/common/profiler.h"
 #include "utils/file_utils.h"
 #include "debug/data_dump/data_dumper.h"
 #ifndef ENABLE_SECURITY
@@ -144,18 +145,73 @@ void GEBackend::ConstructInputs(const KernelGraphPtr &func_graph, const VectorRe
 
     if (IsEnableRefMode()) {
       // refmode, host->device
+      bool is_need_sync = true;
       auto host_tensor_address =
         std::dynamic_pointer_cast<mindspore::device::DeviceAddress>(args_tensor[i]->device_address());
       if (host_tensor_address != device_tensor) {
-        host_tensor_address = device_tensor;
-        args_tensor[i]->set_device_address(host_tensor_address);
+        if (host_tensor_address == nullptr) {
+          // nullptr -> set
+          host_tensor_address = device_tensor;
+          args_tensor[i]->set_device_address(host_tensor_address);
+          is_need_sync = true;
+        } else if (host_tensor_address->GetDeviceType() != device_tensor->GetDeviceType()) {
+          // device_type not same -> sync_to_host & copy_to_device
+          args_tensor[i]->data_sync();
+          host_tensor_address = device_tensor;
+          args_tensor[i]->set_device_address(device_tensor);
+          is_need_sync = true;
+        } else if (device_tensor->is_ptr_persisted() ||
+                   !AnfAlgo::IsEquivalentFormat(host_tensor_address->format(), device_tensor->format())) {
+          // device_tensor persisted or format not same -> device_copy
+          if (!Copy(device_tensor.get(), host_tensor_address.get())) {
+            MS_LOG(EXCEPTION) << "Sync data error.";
+          }
+          host_tensor_address = device_tensor;
+          args_tensor[i]->set_device_address(device_tensor);
+          is_need_sync = false;
+        } else {
+          // others: set host_tensor_address's ref_point to node device address, do not exchange device_address because
+          // InitGraphInfo
+          host_tensor_address->set_flag(device_tensor->flag());
+          device_tensor->set_pointer_ref_count(host_tensor_address->pointer_ref_count());
+          is_need_sync = false;
+        }
       }
       MS_EXCEPTION_IF_NULL(host_tensor_address);
-      SyncTensorData(args_tensor[i], device_tensor, input_nodes[i]);
+      if (is_need_sync) {
+        SyncTensorData(args_tensor[i], device_tensor, input_nodes[i]);
+      }
     } else {
       // not refmode, just the host input tensor exclude weight
       inputs_tensor->emplace_back(args_tensor[i]);
     }
+  }
+}
+
+bool GEBackend::Copy(const mindspore::device::DeviceAddress *dst_device_tensor,
+                     const mindspore::device::DeviceAddress *src_device_tensor) {
+  MS_EXCEPTION_IF_NULL(dst_device_tensor);
+  MS_EXCEPTION_IF_NULL(src_device_tensor);
+  if (src_device_tensor->GetSize() != dst_device_tensor->GetSize()) {
+    MS_LOG(INFO) << "Copy size is not equal, input size:" << src_device_tensor->GetSize()
+                 << ", output size:" << dst_device_tensor->GetSize();
+  }
+
+  // Exist the size alignment in some device, so get the min device size.
+  size_t copy_size = std::min(src_device_tensor->GetSize(), dst_device_tensor->GetSize());
+
+  if (dst_device_tensor->GetDeviceType() == src_device_tensor->GetDeviceType()) {
+    return dst_device_tensor->SyncDeviceToDevice(src_device_tensor);
+  } else if (src_device_tensor->GetDeviceType() == device::DeviceType::kCPU) {
+    // CPU device tensor copy to other device tensor.
+    return dst_device_tensor->SyncHostToDevice(copy_size, src_device_tensor->GetPtr());
+  } else if (dst_device_tensor->GetDeviceType() == device::DeviceType::kCPU) {
+    // Other device tensor copy to CPU device tensor.
+    return src_device_tensor->SyncDeviceToHost(copy_size, dst_device_tensor->GetMutablePtr());
+  } else {
+    MS_LOG(ERROR) << "Invalid device type, src device type: " << src_device_tensor->GetDeviceType()
+                  << ", dst device type: " << dst_device_tensor->GetDeviceType();
+    return false;
   }
 }
 
@@ -232,6 +288,8 @@ void GEBackend::ConstructOutputs(const KernelGraphPtr &func_graph, std::vector<t
 void GEBackend::RunGraph(const std::string &graph_info, const device::DeviceContext *device_context,
                          const VectorRef &args, std::vector<tensor::TensorPtr> *outputs) {
   MS_LOG(INFO) << "Status record: start run graph: " << graph_info;
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kGraphLaunch,
+                                     graph_info);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(outputs);
   // is_run_save_graph

@@ -37,6 +37,7 @@ class BACKEND_EXPORT GEBackend {
                 std::vector<tensor::TensorPtr> *outputs);
 
  private:
+  // map<graph_info, KernelGraphPtr>
   mindspore::HashMap<std::string, KernelGraphPtr> graph_map_;
   // if param init in device, for refmode
   mindspore::HashMap<ParameterPtr, bool> is_weight_init_;
@@ -44,20 +45,19 @@ class BACKEND_EXPORT GEBackend {
   mindspore::HashMap<KernelGraphPtr, uint32_t> graph_run_iter_;
 
   std::string GenerateGraphInfo(GraphId graph_id) { return "kernel_graph_" + std::to_string(graph_id); }
-  // alloc input & weight memory
-  // void AllocParameterMemory(const FuncGraphPtr &func_graph);
-  // void CalArgsToGraphInputIndexMap(const KernelGraphPtr &func_graph);
+  // for run graph
   void ConstructInputs(const KernelGraphPtr &func_graph, const VectorRef &args,
                        std::vector<tensor::TensorPtr> *inputs_tensor);
   void SyncTensorData(const tensor::TensorPtr &host_tensor, const std::shared_ptr<device::DeviceAddress> &device_tensor,
                       const AnfNodePtr &node);
   void ConstructOutputs(const KernelGraphPtr &func_graph, std::vector<tensor::TensorPtr> *outputs);
-#ifndef ENABLE_SECURITY
+  bool Copy(const mindspore::device::DeviceAddress *dst_device_tensor,
+            const mindspore::device::DeviceAddress *src_device_tensor);
+
   // for acl dump
   bool DebugOnStepBegin(const KernelGraphPtr &func_graph);
   bool ACLDump(uint32_t device_id, const KernelGraphPtr &graph);
   void DebugOnStepEnd(const KernelGraphPtr &graph, const device::DeviceContext *device_context, bool dump_flag);
-#endif
 
   // for profiling
   bool ProfilerOnStepBegin(const KernelGraphPtr &graph, const device::DeviceContext *device_context);

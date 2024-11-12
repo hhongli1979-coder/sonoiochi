@@ -692,6 +692,9 @@ void GeGraphExecutor::AllocGEWorkspaceMemory(const KernelGraphPtr &graph) {
 }
 
 void GeGraphExecutor::AllocGEInputOutputMemory(const KernelGraphPtr &graph) const {
+  if (!IsEnableRefMode()) {
+    return;
+  }
   MS_LOG(INFO) << "Start Alloc GE input and output Memory";
   auto res_manager = ResManager();
 
@@ -715,7 +718,10 @@ void GeGraphExecutor::AllocGEInputOutputMemory(const KernelGraphPtr &graph) cons
       UpdateTracker("AllocInputs", need_update_input[i].first.lock()->fullname_with_scope(), graph->ToString(),
                     mem_type, input_address);
       if (!res_manager->AllocateMemory(input_address, kDefaultStreamIndex)) {
-        MS_LOG(EXCEPTION) << "Alloc memory failed, size: " << input_address->GetSize();
+        MS_LOG(EXCEPTION) << "#umsg#Memory not enough:#umsg#Device(id:"
+                          << device_context_->device_context_key().device_id_
+                          << ") memory isn't enough and alloc failed, kernel name: Split tuple outputs, alloc size: "
+                          << input_address->GetSize() << "B.";
       }
     }
   }
@@ -735,7 +741,10 @@ void GeGraphExecutor::AllocGEInputOutputMemory(const KernelGraphPtr &graph) cons
       UpdateTracker("AllocOutputs", graph_outputs[i].first.lock()->fullname_with_scope(), graph->ToString(),
                     device::tracker::MemType::kGraphOutput, output_address);
       if (!res_manager->AllocateMemory(output_address, kDefaultStreamIndex)) {
-        MS_LOG(EXCEPTION) << "Alloc memory failed, size: " << output_address->GetSize();
+        MS_LOG(EXCEPTION) << "#umsg#Memory not enough:#umsg#Device(id:"
+                          << device_context_->device_context_key().device_id_
+                          << ") memory isn't enough and alloc failed, kernel name: Split tuple outputs, alloc size: "
+                          << output_address->GetSize() << "B.";
       }
     }
   }

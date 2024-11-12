@@ -1080,8 +1080,8 @@ void GeKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
     if (AnfAlgo::IsNoRealKernelGraph(kernel_graph)) {
       return;
     }
-    MS_EXCEPTION_IF_NULL(graph_executor_);
-    dynamic_cast<GeGraphExecutor *>(device_context_->graph_executor_.get())->CompileGraph(kernel_graph, {});
+    MS_EXCEPTION_IF_NULL(device_context_->graph_executor_);
+    dynamic_cast<GeGraphExecutor *>(device_context_->graph_executor_.get())->CompileGraph(graph, {});
     (void)profiler::CollectHostInfo("Ascend", "PreprocessBeforeRun", "GePreprocess", start_time,
                                     profiler::GetClockSyscnt(), 1);
     return;
