@@ -4,6 +4,8 @@ BatchMatMulExt: 'aclnnBatchMatMul'
 Concat: 'aclnnCat'
 SiLU: 'aclnnSilu'
 Pow: 'aclnnPowTensorTensor'
+PowScalarTensor: 'aclnnPowScalarTensor'
+PowTensorScalar: 'aclnnPowTensorScalar'
 Embedding: 'aclnnEmbedding'
 EmbeddingDenseGrad: 'aclnnEmbeddingDenseGrad'
 MatMulExt: 'aclnnMatmul'
@@ -74,6 +76,7 @@ StackExt: 'aclnnStack'
 TopkExt: 'aclnnTopk'
 WeightQuantBatchMatmul: 'aclnnWeightQuantBatchMatmulV2'
 TraceExt: 'aclnnTrace'
+PromptFlashAttention: 'aclnnPromptFlashAttentionV3'
 IncreFlashAttention: 'aclnnIncreFlashAttentionV4'
 AdaptiveAvgPool2DExt: 'aclnnAdaptiveAvgPool2d'
 AdaptiveAvgPool2DGradExt: 'aclnnAdaptiveAvgPool2dBackward'
@@ -98,7 +101,7 @@ LogSoftmaxGrad: 'aclnnLogSoftmaxBackward'
 PReLU: 'aclnnPrelu'
 PReLUGrad: 'aclnnPreluBackward'
 # 10
-
+ArgSort: 'aclnnArgsort'
 # 11
 
 # 12
@@ -319,9 +322,13 @@ MedianExt: 'aclnnMedian'
 # 267
 MishExt: 'aclnnMish'
 MishGradExt: 'aclnnMishBackward'
-
+# 294
+SmoothL1LossGrad: 'aclnnSmoothL1LossBackward'
 # 301
 TrilExt: 'aclnnTril'
+
+# 520
+BincountExt: 'aclnnBincount'
 
 # 538
 HistcExt: 'aclnnHistc'
@@ -333,6 +340,12 @@ LogAddExp: 'aclnnLogAddExp'
 LogSigmoid: 'aclnnLogSigmoidForward'
 LogSigmoidGrad: 'aclnnLogSigmoidBackward'
 
+# 557
+LogSumExp: 'aclnnLogSumExp'
+
 # 679
 Swiglu: 'aclnnSwiGlu'
 SwigluGrad: 'aclnnSwiGluGrad'
+
+# 1039
+InplaceFloor: 'aclnnInplaceFloor'

@@ -57,10 +57,17 @@ install(
 )
 
 install(
-    TARGETS mindspore_core mindspore_ops mindspore_common mindspore_backend mindspore_np_dtype
+    TARGETS mindspore_core mindspore_ops mindspore_common mindspore_backend
     DESTINATION ${INSTALL_LIB_DIR}
     COMPONENT mindspore
 )
+
+if(ENABLE_TESTCASES)
+    install(
+        TARGETS proto_input
+        DESTINATION ${INSTALL_LIB_DIR}
+        COMPONENT mindspore)
+endif()
 
 if(ENABLE_D)
     install(

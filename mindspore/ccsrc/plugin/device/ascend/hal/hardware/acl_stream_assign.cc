@@ -65,41 +65,68 @@ void SetForSwitchInline(const NotNull<KernelGraphPtr> &kernel_graph, const CNode
                 << " for kernel graph:" << kernel_graph->ToString();
 }
 
-void AddStreamIdForCommunicationOp(const AnfNodePtr &node, bool is_pp_interleave) {
-  MS_EXCEPTION_IF_NULL(node);
+void AddStreamIdForSendRecv(const AnfNodePtr &node, bool is_pp_interleave) {
   static const auto enable_less_mem_vpp = common::GetEnv("ENABLE_LESS_MEM_VPP");
   if (!is_pp_interleave || enable_less_mem_vpp != "1") {
-    AnfAlgo::SetStreamId(kWorldGroupStreamIndex, node.get());
-    common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kWorldGroupStreamIndex), node);
-  } else {
-    auto cnode = node->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(cnode);
-    if (IsPrimitiveCNode(node, std::make_shared<Primitive>(kSendOpName))) {
-      if (cnode->HasPrimalAttr(kPrimalAttrForwardNodeName)) {
-        AnfAlgo::SetStreamId(kBackwardSendStreamIndex, node.get());
-        common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kBackwardSendStreamIndex), node);
-      } else {
-        AnfAlgo::SetStreamId(kForwardSendStreamIndex, node.get());
-        common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kForwardSendStreamIndex), node);
-      }
-    } else if (IsPrimitiveCNode(node, std::make_shared<Primitive>(kReceiveOpName))) {
-      if (cnode->HasPrimalAttr(kPrimalAttrForwardNodeName)) {
-        AnfAlgo::SetStreamId(kBackwardReceiveStreamIndex, node.get());
-        common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kBackwardReceiveStreamIndex), node);
-      } else {
-        AnfAlgo::SetStreamId(kForwardReceiveStreamIndex, node.get());
-        common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kForwardReceiveStreamIndex), node);
-      }
-    } else {
-      AnfAlgo::SetStreamId(kWorldGroupStreamIndex, node.get());
-      common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kWorldGroupStreamIndex), node);
-    }
+    return;
   }
+  MS_EXCEPTION_IF_NULL(node);
+  auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  if (IsPrimitiveCNode(node, std::make_shared<Primitive>(kSendOpName))) {
+    if (cnode->HasPrimalAttr(kPrimalAttrForwardNodeName)) {
+      AnfAlgo::SetStreamId(kBackwardSendStreamIndex, node.get());
+      common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kBackwardSendStreamIndex), node);
+    } else {
+      AnfAlgo::SetStreamId(kForwardSendStreamIndex, node.get());
+      common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kForwardSendStreamIndex), node);
+    }
+    MS_LOG(INFO) << "Set stream id for vpp send op " << node->fullname_with_scope()
+                 << ", stream id: " << AnfAlgo::GetStreamId(node);
+  } else if (IsPrimitiveCNode(node, std::make_shared<Primitive>(kReceiveOpName))) {
+    if (cnode->HasPrimalAttr(kPrimalAttrForwardNodeName)) {
+      AnfAlgo::SetStreamId(kBackwardReceiveStreamIndex, node.get());
+      common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kBackwardReceiveStreamIndex), node);
+    } else {
+      AnfAlgo::SetStreamId(kForwardReceiveStreamIndex, node.get());
+      common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kForwardReceiveStreamIndex), node);
+    }
+    MS_LOG(INFO) << "Set stream id for vpp recv op " << node->fullname_with_scope()
+                 << ", stream id: " << AnfAlgo::GetStreamId(node);
+  }
+}
+
+void AddStreamIdForCommunicationOp(const AnfNodePtr &node, bool is_pp_interleave) {
+  MS_EXCEPTION_IF_NULL(node);
+  AnfAlgo::SetStreamId(kWorldGroupStreamIndex, node.get());
+  common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kWorldGroupStreamIndex), node);
+  AddStreamIdForSendRecv(node, is_pp_interleave);
+}
+
+void AddStreamIdByGroup(const AnfNodePtr &node, bool is_pp_interleave, DeviceResManager *device_res_manager) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (!node->isa<CNode>()) {
+    MS_LOG(EXCEPTION) << "Node is not a cnode: " << node->DebugString();
+  }
+  auto cnode = node->cast<CNodePtr>();
+  if (!common::AnfAlgo::HasNodeAttr(kAttrGroup, cnode)) {
+    AnfAlgo::SetStreamId(kDefaultStreamIndex, node.get());
+    common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kDefaultStreamIndex), node);
+  } else {
+    auto group_name = common::AnfAlgo::GetNodeAttr<std::string>(cnode, kAttrGroup);
+    size_t comm_stream_id = device_res_manager->GetCommunicationStreamIDByGroup(group_name);
+    AnfAlgo::SetStreamId(comm_stream_id, node.get());
+    common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(comm_stream_id), node);
+    MS_LOG(INFO) << "Set stream id by group " << comm_stream_id << " for node " << node->fullname_with_scope()
+                 << ", group: " << group_name;
+  }
+  AddStreamIdForSendRecv(node, is_pp_interleave);
 }
 }  // namespace
 
 void AclStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &kernel_graph,
-                                   const std::vector<std::pair<CNodePtr, CNodePtr>> &sched_events) {
+                                   const std::vector<std::pair<CNodePtr, CNodePtr>> &sched_events,
+                                   DeviceResManager *device_res_manager) {
   auto kernels = kernel_graph->execution_order();
   if (kernels.empty()) {
     return;
@@ -132,11 +159,15 @@ void AclStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &kernel_graph,
     auto parallel_context = parallel::ParallelContext::GetInstance();
     MS_EXCEPTION_IF_NULL(parallel_context);
     auto is_pp_interleave = parallel_context->pipeline_interleave();
-    if (common::AnfAlgo::IsCommunicationOp(node) && !common::AnfAlgo::IsLcclCommunicationOp(node)) {
-      AddStreamIdForCommunicationOp(node, is_pp_interleave);
+    if (common::GetConfigValue(common::kRuntimeConf, common::kRuntimeMultiStream) == "group") {
+      AddStreamIdByGroup(node, is_pp_interleave, device_res_manager);
     } else {
-      AnfAlgo::SetStreamId(kDefaultStreamIndex, node.get());
-      common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kDefaultStreamIndex), node);
+      if (common::AnfAlgo::IsCommunicationOp(node) && !common::AnfAlgo::IsLcclCommunicationOp(node)) {
+        AddStreamIdForCommunicationOp(node, is_pp_interleave);
+      } else {
+        AnfAlgo::SetStreamId(kDefaultStreamIndex, node.get());
+        common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kDefaultStreamIndex), node);
+      }
     }
     stream_ids.insert(AnfAlgo::GetStreamId(node));
   }
@@ -645,6 +676,91 @@ void AclStreamAssign::GenEventsForParallelOp(const NotNull<KernelGraphPtr> &kern
   MS_LOG(DEBUG) << "Finish GenEventsForParallelOp.";
 }
 
+std::pair<CNodePtr, CNodePtr> AclStreamAssign::CreateSendRecvEventsPair(const NotNull<KernelGraphPtr> &kernel_graph,
+                                                                        size_t send_stream_id, size_t wait_stream_id) {
+  AscendStreamMng &resource_manager = AscendStreamMng::GetInstance();
+  uint32_t event_id = resource_manager.ApplyNewEvent();
+  auto event = resource_manager.ApplyRtEvent();
+  auto event_generate_id = ++event_generate_id_;
+
+  auto send_cnode = CreateSendApplyKernel(kernel_graph, event_id, send_stream_id, event_generate_id);
+  common::AnfAlgo::SetNodeAttr(kAttrRecordEvent, MakeValue(reinterpret_cast<uintptr_t>(event)), send_cnode);
+
+  auto recv_cnode = CreateRecvApplyKernel(kernel_graph, event_id, send_stream_id, wait_stream_id, event_generate_id);
+  common::AnfAlgo::SetNodeAttr(kAttrWaitEvent, MakeValue(reinterpret_cast<uintptr_t>(event)), recv_cnode);
+
+  return std::make_pair(send_cnode, recv_cnode);
+}
+
+void AclStreamAssign::UpdateGPTOEventsToExecutionOrder(const NotNull<KernelGraphPtr> &kernel_graph,
+                                                       const std::vector<std::pair<CNodePtr, CNodePtr>> &sched_events) {
+  std::unordered_map<CNodePtr, std::pair<std::vector<CNodePtr>, std::vector<CNodePtr>>> gpto_events;
+  std::vector<CNodePtr> new_exec_order;
+  auto exec_order_list = kernel_graph->execution_order();
+
+  // Find all streams to protect between graphs
+  std::set<size_t> streams_set;
+  for (auto &kernel : exec_order_list) {
+    auto process_stream_id = AnfAlgo::GetStreamId(kernel);
+    if (process_stream_id != kDefaultStreamIndex) {
+      streams_set.insert(process_stream_id);
+    }
+  }
+
+  // Add stream events at the beginning of the graph
+  for (const auto &stream : streams_set) {
+    std::pair<CNodePtr, CNodePtr> send_recv_nodes = CreateSendRecvEventsPair(kernel_graph, kDefaultStreamIndex, stream);
+    new_exec_order.push_back(send_recv_nodes.first);
+    new_exec_order.push_back(send_recv_nodes.second);
+  }
+
+  for (auto pair : sched_events) {
+    const auto &node_before_send = pair.first;
+    auto send_stream_id = AnfAlgo::GetStreamId(node_before_send);
+    const auto &node_after_recv = pair.second;
+    auto recv_stream_id = AnfAlgo::GetStreamId(node_after_recv);
+
+    // Create necessary events computed by GPTO
+    std::pair<CNodePtr, CNodePtr> events_pair = CreateSendRecvEventsPair(kernel_graph, send_stream_id, recv_stream_id);
+
+    if (gpto_events.find(node_before_send) == gpto_events.end()) {
+      gpto_events[node_before_send] = {{events_pair.first}, {}};
+    } else {
+      gpto_events[node_before_send].first.push_back(events_pair.first);
+    }
+    if (gpto_events.find(node_after_recv) == gpto_events.end()) {
+      gpto_events[node_after_recv] = {{}, {events_pair.second}};
+    } else {
+      gpto_events[node_after_recv].second.push_back(events_pair.second);
+    }
+  }
+
+  // Compute the new execution order list for the current graph
+  for (auto &kernel : exec_order_list) {
+    bool has_events = gpto_events.find(kernel) != gpto_events.end();
+    auto &send_event_nodes = gpto_events[kernel].first;
+    auto &recv_event_nodes = gpto_events[kernel].second;
+    // Insert recv events nodes to the exec order list
+    if (has_events && recv_event_nodes.size() > 0) {
+      (void)std::copy(recv_event_nodes.begin(), recv_event_nodes.end(), std::back_inserter(new_exec_order));
+    }
+    new_exec_order.push_back(kernel);
+    // Insert send events nodes to the exec order list
+    if (has_events && send_event_nodes.size() > 0) {
+      (void)std::copy(send_event_nodes.begin(), send_event_nodes.end(), std::back_inserter(new_exec_order));
+    }
+  }
+
+  // Add stream events at the end of the graph
+  for (const auto &stream : streams_set) {
+    std::pair<CNodePtr, CNodePtr> send_recv_nodes = CreateSendRecvEventsPair(kernel_graph, stream, kDefaultStreamIndex);
+    new_exec_order.push_back(send_recv_nodes.first);
+    new_exec_order.push_back(send_recv_nodes.second);
+  }
+
+  kernel_graph->set_execution_order(new_exec_order);
+}
+
 void AclStreamAssign::InsertEventForNonTaskSink(const NotNull<KernelGraphPtr> &kernel_graph,
                                                 const std::vector<std::pair<CNodePtr, CNodePtr>> &sched_events) {
   mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> kernel_send;
@@ -654,17 +770,10 @@ void AclStreamAssign::InsertEventForNonTaskSink(const NotNull<KernelGraphPtr> &k
 
   if (sched_events.empty()) {
     GenEventsForParallelOp(kernel_graph, &kernel_send, &kernel_recv, &producer_streams);
+    UpdateEventsToExecutionOrder(kernel_graph, kernel_send, kernel_recv, producer_streams);
   } else {
-    // Simple logic should be this, but there seem to be many exceptions tackled in function
-    // GenEventsForParallelOp()
-    for (auto event : sched_events) {
-      const auto &send = event.first;
-      const auto &recv = event.second;
-      InsertEvents(kernel_graph, send, send, &kernel_send, &kernel_recv, recv);
-    }
+    UpdateGPTOEventsToExecutionOrder(kernel_graph, sched_events);
   }
-
-  UpdateEventsToExecutionOrder(kernel_graph, kernel_send, kernel_recv, producer_streams);
 }
 }  // namespace ascend
 }  // namespace device

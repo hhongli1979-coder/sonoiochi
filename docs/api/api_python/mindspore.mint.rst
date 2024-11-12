@@ -10,6 +10,8 @@ mint接口当前是实验性接口，在图编译模式为O0和PyNative模式下
 
     from mindspore import mint
 
+MindSpore中 `mindspore.mint` 接口与上一版本相比，新增、删除和支持平台的变化信息请参考 `mindspore.mint API接口变更 <https://gitee.com/mindspore/docs/blob/master/resource/api_updates/mint_api_updates_cn.md>`_ 。
+
 Tensor
 ---------------
 
@@ -50,7 +52,6 @@ Tensor
     mindspore.mint.nonzero
     mindspore.mint.tile
     mindspore.mint.tril
-    mindspore.mint.triu
     mindspore.mint.stack
     mindspore.mint.where
 
@@ -62,6 +63,7 @@ Tensor
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.mint.multinomial
     mindspore.mint.normal
     mindspore.mint.rand_like
     mindspore.mint.rand
@@ -112,12 +114,12 @@ Tensor
     mindspore.mint.floor
     mindspore.mint.log
     mindspore.mint.log1p
-    mindspore.mint.logaddexp
     mindspore.mint.logical_and
     mindspore.mint.logical_not
     mindspore.mint.logical_or
     mindspore.mint.logical_xor
     mindspore.mint.mul
+    mindspore.mint.nan_to_num
     mindspore.mint.neg
     mindspore.mint.negative
     mindspore.mint.pow
