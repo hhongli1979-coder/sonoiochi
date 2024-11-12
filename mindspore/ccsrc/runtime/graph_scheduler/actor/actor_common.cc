@@ -474,6 +474,14 @@ KernelTransformType FetchKernelTransformType(const AnfNodePtr &node, const Kerne
   auto real_node = common::AnfAlgo::FetchRealNodeSkipMonadControl({node, 0}).first;
   MS_EXCEPTION_IF_NULL(real_node);
 
+  // hlj 新增逻辑, 理论上，这里可以直接完全覆盖后面的IsHostQueueDSActor 流程。。。
+  if (EnableInputOptimize()) {
+    if (common::AnfAlgo::IsParameterWeight(real_node->cast<ParameterPtr>()) ||
+        IsHostQueueDSActor(real_node, kernel_graph, host_parameters, strategy)) {
+      type = KernelTransformType::kGraphParameterStore;
+    }
+  }
+
   if (IsDeviceQueueDSActor(real_node, strategy)) {
     type = KernelTransformType::kDeviceDataSourceActor;
   } else if (IsHostQueueDSActor(real_node, kernel_graph, host_parameters, strategy)) {
@@ -525,6 +533,9 @@ std::string FetchActorName(KernelTransformType kernel_type, const std::string &a
     case KernelTransformType::kHostDataSourceActor:
       actor_name = actor_set_name + kHostDSActorNameSuffix;
       break;
+    // hlj 新的link入口适配
+    case KernelTransformType::kGraphParameterStore:
+      actor_name = actor_set_name + kReplaceDSActorStore;
     case KernelTransformType::kCustomActor:
       MS_EXCEPTION_IF_NULL(real_node);
       actor_name = AnfUtils::GetCustomActorName(real_node);
@@ -631,13 +642,13 @@ void MemoryTraceManager::AddKernelMemoryTraceBlock(const KernelMemoryTraceBlockP
   (*kernel_memory_trace_blocks_)[device_context].emplace_back(block);
 }
 
-const std::shared_ptr<std::map<const DeviceContext *, std::vector<MemoryTraceBlockPtr>>>
-  &MemoryTraceManager::GetMergeBlocks() {
+const std::shared_ptr<std::map<const DeviceContext *, std::vector<MemoryTraceBlockPtr>>> &
+MemoryTraceManager::GetMergeBlocks() {
   return merged_memory_trace_blocks_;
 }
 
-const std::shared_ptr<mindspore::HashMap<CNodePtr, std::vector<KernelMemoryTraceBlockPtr>>>
-  &MemoryTraceManager::GetAllKernelBlocksnfo() {
+const std::shared_ptr<mindspore::HashMap<CNodePtr, std::vector<KernelMemoryTraceBlockPtr>>> &
+MemoryTraceManager::GetAllKernelBlocksnfo() {
   return kernel_to_block_;
 }
 

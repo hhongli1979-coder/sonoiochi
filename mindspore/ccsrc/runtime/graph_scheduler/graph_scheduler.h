@@ -117,6 +117,12 @@ class BACKEND_EXPORT GraphScheduler {
   // Optimize the actor DAG. For example, erase invalid data arrow, etc.
   void Optimize(const ActorSetPtr &actor_set, const GraphCompilerInfo &graph_compiler_info) const;
 
+  // hlj 这里直接通过parameterStore单例获取到当前处理的图，然后内部逻辑大部分复用BuildDataSourceActor，一部分更改。
+  // 这里主要就做一件事情，构建parameter_device_tensors_。原先的device_contexts_, data_node_position_map_, 都不要
+  // 保存的是DeviceTensorPtr。这里从node上 getmutabledeviceaddress可以直接拿到device_address_ptr，但是，
+  // 要拷贝一份，拷贝的才放到store里面，不能直接用node上的DeviceAddressPtr,这是个共享指针，同时持有不好释放。这里拷贝操作参考ReleaseData
+  void BuildGraphParameterStore(const GraphCompilerInfo &graph_compiler_info);
+
   // The processing of actors build.
   std::vector<DataSourceActorPtr> BuildDataSourceActor(const GraphCompilerInfo &graph_compiler_info,
                                                        const HostTensorQueuePtr &host_queue);
@@ -125,6 +131,9 @@ class BACKEND_EXPORT GraphScheduler {
   std::vector<SuperKernelActorPtr> BuildSuperKernelActor(const GraphCompilerInfo &graph_compiler_info);
   LoopCountActorPtr BuildLoopCountActor(const GraphCompilerInfo &graph_compiler_info);
   OutputActorPtr BuildOutputActor(const GraphCompilerInfo &graph_compiler_info) const;
+  // hlj 新的BuildDataPrepareActor接口，老接口是往里面放一个data source actor，这里直接放chosen graph parameter
+  // store这个对象。
+  DataPrepareActorPtr BuildDataPrepareActorForGraphParameterStore(const GraphCompilerInfo &graph_compiler_info);
   DataPrepareActorPtr BuildDataPrepareActor(const GraphCompilerInfo &graph_compiler_info,
                                             const std::vector<DataSourceActorPtr> &data_source_actors,
                                             const HostTensorQueuePtr &host_queue);
@@ -168,6 +177,13 @@ class BACKEND_EXPORT GraphScheduler {
   void LinkDataArrowForDeviceTensorStore(AbstractActor *const from_actor, AbstractActor *const to_actor,
                                          const KernelWithIndex &from_kernel_with_output_idx,
                                          const KernelWithIndex &to_kernel_with_input_idx, const KernelGraphPtr &graph);
+  // hlj
+  // 新增接口,这里没有数据边连接,只有引用计数的计算,原始from_actor的数据直接调用单例的GetGraphParameterStore获取.
+  void LinkDataArrowForGraphParameterStore(AbstractActor *const from_actor, AbstractActor *const to_actor,
+                                           const KernelWithIndex &from_kernel_with_output_idx,
+                                           const KernelWithIndex &to_kernel_with_input_idx,
+                                           const KernelGraphPtr &graph);
+
   void LinkDataArrowForHostDSActor(AbstractActor *const from_actor, AbstractActor *const to_actor,
                                    const KernelWithIndex &from_kernel_with_output_idx,
                                    const KernelWithIndex &to_kernel_with_input_idx, const KernelGraphPtr &graph);
@@ -219,6 +235,8 @@ class BACKEND_EXPORT GraphScheduler {
   void LinkOutputResultArrowForOutputActor(OutputActor *to_actor, const GraphCompilerInfo &graph_compiler_info) const;
 
   void LinkKernelActorsForSubGraphExecute(const ActorSet *actor_set) const;
+
+  void LinkControlArrowForLastDataPrepareActor(const ActorSet *actor_set) const;
 
   // Persist device tensors of graph's some nodes(such as weights and value nodes).
   void PersistDeviceTensor(const GraphCompilerInfo &graph_compiler_info) const;

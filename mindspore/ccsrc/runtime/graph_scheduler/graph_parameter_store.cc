@@ -128,5 +128,30 @@ void GraphParameterStore::ReleaseNonWeightInput() {
     }
   }
 }
+
+void GraphParameterStore::SupplyDeviceTensors(std::vector<DeviceTensorPtr> &device_tensors) {
+  for (size_t i = 0; i < param_weight_idx_map.size(); ++i) {
+    size_t outer_idx = param_weight_idx_map[i].first;
+    size_t inner_idx = param_weight_idx_map[i].second;
+    if (parameter_device_tensors_[outer_idx][inner_idx].first != nullptr) {
+      device_tensors.push_back(parameter_device_tensors_[outer_idx][inner_idx].first);
+    }
+    if (heter_device_tensors_[outer_idx][inner_idx].first != nullptr) {
+      device_tensors.push_back(heter_device_tensors_[outer_idx][inner_idx].first);
+    }
+  }
+}
+
+void GraphParameterStore::Push(size_t outer_index, size_t inner_index) {
+  param_weight_idx_map.push_back(std::make_pair(outer_index, inner_index));
+}
+
+bool GraphParameterStore::HasDeviceAddress(size_t outer_index, size_t inner_index) {
+  if (parameter_device_tensors_[outer_index][inner_index].first == nullptr) {
+    return false;
+  }
+  return true;
+}
+
 }  // namespace runtime
 }  // namespace mindspore

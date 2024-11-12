@@ -148,6 +148,25 @@ class BACKEND_EXPORT GraphParameterStore {
     return iter->second;
   }
 
+  // hlj 构建前端节点的map
+  void BuildFrontNodeIdxMap(const std::vector<AnfNodePtr> &origin_parameter_order_) {
+    for (size_t i = 0; i < origin_parameter_order_.size(); ++i) {
+      AnfNode *raw_pointer = origin_parameter_order_[i].get();
+      front_node_to_index_[raw_pointer] = i;
+    }
+  }
+
+  // hlj Build阶段辅助去重,先判断parameter_device_tensors里面是type一致，
+  bool IsNeedPush(size_t outer_idx, size_t inner_idx, DeviceTensorType value_type) {
+    if (parameter_device_tensors_[outer_idx][inner_idx].first->GetDeviceType() == value_type) {
+      return false;
+    }
+    if (heter_device_tensors_[outer_idx][inner_idx].first != nullptr) {
+      return false;
+    }
+    return true;
+  }
+
   void insert_non_weight_ref_max_inputs(size_t outer_index, size_t inner_index) {
     CheckIndexValid(outer_index, inner_index);
     non_weight_ref_max_inputs_.emplace(outer_index, inner_index);
@@ -175,6 +194,14 @@ class BACKEND_EXPORT GraphParameterStore {
   // Release non weight input data at the end of run graph.
   void ReleaseNonWeightInput();
 
+  // hlj 适配monad
+  void SupplyDeviceTensors(std::vector<DeviceTensorPtr> &device_tensors);
+
+  // hlj for monad
+  void Push(size_t outer_index, size_t inner_index);
+
+  bool HasDeviceAddress(size_t outer_index, size_t inner_index);
+
   void Clear() {
     std::unique_lock<std::shared_mutex> lock(param_mutex_);
     parameter_device_tensors_.clear();
@@ -200,6 +227,9 @@ class BACKEND_EXPORT GraphParameterStore {
   std::map<AnfNode *, size_t> front_node_to_index_;
   // Read/Write lock for map.
   mutable std::shared_mutex param_mutex_;
+
+  // hlj parameter-weight outer-inner-idx-map for monad
+  std::vector<std::pair<size_t, size_t>> param_weight_idx_map;
 };
 }  // namespace runtime
 }  // namespace mindspore

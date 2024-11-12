@@ -33,6 +33,8 @@
 #include "runtime/graph_scheduler/optimizer/invalid_data_arrow_elimination.h"
 #include "runtime/graph_scheduler/optimizer/batch_data_arrow_fusion.h"
 #include "runtime/graph_scheduler/optimizer/multi_actor_fusion.h"
+#include "runtime/graph_scheduler/parameter_store.h"
+#include "runtime/graph_scheduler/graph_parameter_store.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "include/common/profiler.h"
 #include "actor/actormgr.h"
@@ -558,6 +560,9 @@ void GraphScheduler::Initialize() {
   init_ = true;
 
   BindNumaNode();
+  // hlj 这里加新接口？
+  (void)kKernelTypeToLinkFunc.emplace(KernelTransformType::kGraphParameterStore,
+                                      &GraphScheduler::LinkDataArrowForGraphParameterStore);
   (void)kKernelTypeToLinkFunc.emplace(KernelTransformType::kDeviceDataSourceActor,
                                       &GraphScheduler::LinkDataArrowForBaseActor);
   (void)kKernelTypeToLinkFunc.emplace(KernelTransformType::kHostDataSourceActor,
@@ -1239,8 +1244,23 @@ ActorSetPtr GraphScheduler::Build(const GraphCompilerInfo &graph_compiler_info) 
   TryEnableKbkSubGraphExecMode(graph_compiler_info, actor_set.get());
   TryEnableInputOptimize(graph_compiler_info, actor_set.get());
 
-  auto host_queue = std::make_shared<HostTensorQueue>();
-  actor_set->data_source_actors_ = BuildDataSourceActor(graph_compiler_info, host_queue);
+  // hlj 新逻辑，创建当前图的graph paramter store
+  if (EnableInputOptimize()) {
+    // hlj 获取单例，根据name调用insert函数，函数内部自动创建对象。
+    ParameterStore &parameterStore = ParameterStore::GetInstance();
+    parameterStore.Insert(graph_compiler_info.name_);
+    BuildGraphParameterStore(graph_compiler_info);
+    actor_set->data_prepare_actor_ = BuildDataPrepareActorForGraphParameterStore(graph_compiler_info);
+
+  } else {
+    auto host_queue = std::make_shared<HostTensorQueue>();
+    actor_set->data_source_actors_ = BuildDataSourceActor(graph_compiler_info, host_queue);
+    actor_set->data_prepare_actor_ =
+      BuildDataPrepareActor(graph_compiler_info, actor_set->data_source_actors_, host_queue);
+  }
+
+  // auto host_queue = std::make_shared<HostTensorQueue>();
+  // actor_set->data_source_actors_ = BuildDataSourceActor(graph_compiler_info, host_queue);
   actor_set->custom_actors_ = BuildCustomActor(graph_compiler_info);
   actor_set->kernel_actors_ = BuildKernelActor(graph_compiler_info);
   actor_set->super_kernel_actors_ = BuildSuperKernelActor(graph_compiler_info);
@@ -1248,8 +1268,8 @@ ActorSetPtr GraphScheduler::Build(const GraphCompilerInfo &graph_compiler_info) 
     any_type_graph_scheduler_.Build(graph_compiler_info, memory_manager_aid_, debug_aid_);
   actor_set->loop_count_actor_ = BuildLoopCountActor(graph_compiler_info);
   actor_set->output_actor_ = BuildOutputActor(graph_compiler_info);
-  actor_set->data_prepare_actor_ =
-    BuildDataPrepareActor(graph_compiler_info, actor_set->data_source_actors_, host_queue);
+  // actor_set->data_prepare_actor_ =
+  //   BuildDataPrepareActor(graph_compiler_info, actor_set->data_source_actors_, host_queue);
   actor_set->control_actors_ = control_node_scheduler_.Build(graph_compiler_info, memory_manager_aid_);
   actor_set->swap_actors_ = swap_node_scheduler_.Build(graph_compiler_info, recorder_aid_);
 
@@ -1483,7 +1503,16 @@ void GraphScheduler::Link(ActorSet *actor_set, const GraphCompilerInfo &graph_co
   // Need to call after all link task finish, because all kernel actor of super kernel actor will be initialized and
   // need to known the graph output(ref count: SIZE_MAX)
   LinkKernelActorsForSubGraphExecute(actor_set);
+  // LinkControlArrowForLastDataPrepareActor(actor_set);
 }
+
+// void LinkControlArrowForLastDataPrepareActor(const ActorSet *actor_set) {
+//   for (auto actor : actor_set->all_actors_) {
+//     if (actor->input_data_arrow_aids.size() == 0 && actor->input_control_arrow_aids_.size() == 0) {
+//       AddControlArrow(actor_set->data_prepare_actor_.get(), actor.get());
+//     }
+//   }
+// }
 
 void GraphScheduler::ProcessContinuousMemoryInfo(const ActorSetPtr &actor_set,
                                                  const GraphCompilerInfo &graph_compiler_info) {
@@ -1572,6 +1601,98 @@ void GraphScheduler::Optimize(const ActorSetPtr &actor_set, const GraphCompilerI
   optimizer->Optimize(actor_set);
   control_node_scheduler_.Optimize(actor_set, graph_compiler_info);
   any_type_graph_scheduler_.Optimize(actor_set, graph_output_to_actor_);
+}
+
+// hlj 遍历，找到一样的type则不需要再push元素了。
+
+bool NeedCopyActor(const DeviceTensorPtr cur_device_tensor,
+                   const std::vector<DeviceTensorPtr> check_device_tensor_list) {
+  auto cur_device_type = cur_device_tensor->GetDeviceType();
+  for (auto check_device_tensor : check_device_tensor_list) {
+    if (check_device_tensor->GetDeviceType() == cur_device_type) {
+      return false;
+    }
+  }
+  return true;
+}
+
+// hlj change
+void GraphScheduler::BuildGraphParameterStore(const GraphCompilerInfo &graph_compiler_info) {
+  std::map<KernelWithIndex, size_t> front_node_position_temp_map;
+  ParameterStore &parameterStore = ParameterStore::GetInstance();
+  // 通过单例拿到当前正在处理的graph parameter store整个对象
+  auto cur_graph_parameter_store = parameterStore.GetGraphParameterStore();
+  // 构建前端节点和对应的索引映射关系
+  cur_graph_parameter_store->BuildFrontNodeIdxMap(graph_compiler_info.origin_parameters_order_);
+  // 初始化内外两层
+  cur_graph_parameter_store->Init(graph_compiler_info.origin_parameters_order_.size());
+  for (size_t i = 0; i < graph_compiler_info.origin_parameters_order_.size(); ++i) {
+    auto inner_size =
+      common::AnfAlgo::GetOutputNumByAbstract(graph_compiler_info.origin_parameters_order_[i]->abstract());
+    cur_graph_parameter_store->InitInner(i, inner_size);
+  }
+
+  for (size_t i = 0; i < graph_compiler_info.graphs_.size(); ++i) {
+    const auto &graph = graph_compiler_info.graphs_[i];
+    // const auto &graph_device_context = graph_compiler_info.device_contexts_[i];
+    MS_EXCEPTION_IF_NULL(graph);
+    // Build host queue data source actor.
+    const std::vector<AnfNodePtr> &input_nodes = graph->input_nodes();
+    const auto &root_parameters = graph_compiler_info.origin_parameters_order_;
+
+    for (size_t j = 0; j < input_nodes.size(); j++) {
+      const auto &input_node = input_nodes[j];
+      MS_EXCEPTION_IF_NULL(input_node);
+      // const auto &device_context = device::FetchRealDeviceContext(input_node, graph_device_context);
+      // MS_EXCEPTION_IF_NULL(device_context);
+      // hlj 直接先判断是不是parameter-weight，是的话直接往下走。
+      bool isParam = common::AnfAlgo::IsParameterWeight(input_node->cast<ParameterPtr>());
+      if (isParam || IsHostQueueDSActor(input_node, graph, root_parameters, graph_compiler_info.strategy_)) {
+        // In control flow, parameters from subgraph need not init in data source actor.
+        MS_EXCEPTION_IF_NULL(graph_compiler_info.control_node_parser_);
+        if (graph_compiler_info.control_node_parser_->IsInited()) {
+          auto node_with_index = graph->GetElementInTupleBackendFrontIndexMap(input_node);
+          if ((node_with_index.first != nullptr) && node_with_index.first->isa<Parameter>() &&
+              (find(root_parameters.begin(), root_parameters.end(), node_with_index.first) == root_parameters.end())) {
+            continue;
+          }
+        }
+        KernelWithIndex front_node_with_index = graph->GetElementInTupleBackendFrontIndexMap(input_node);
+        if (front_node_with_index.first == nullptr) {
+          front_node_with_index = {AnfAlgo::FetchFrontNodeByBackendNode(input_node, *graph), 0};
+          MS_LOG(DEBUG) << "Init backend input node:" << input_node->DebugString() << " for host data source actor.";
+        }
+        MS_EXCEPTION_IF_NULL(front_node_with_index.first);
+        graph_compiler_info.origin_parameters_to_backend_parameters_[front_node_with_index.first].emplace_back(
+          std::make_pair(front_node_with_index, KernelWithIndex(input_node, 0)));
+
+        auto cur_device_tensor = AnfAlgo::GetMutableOutputAddr(input_node, 0, false);
+        // hlj 这个索引应该是所有数据结构共用的，前端，后端，后面的控制流，还有这里的去重。
+        size_t real_outer_idx = cur_graph_parameter_store->get_front_node_to_index(front_node_with_index.first.get());
+        // hlj 适配tuple展平的情况。
+        size_t real_inner_idx = front_node_with_index.second;
+        auto cur_device_type = cur_device_tensor->GetDeviceType();
+        if (front_node_position_temp_map.count(front_node_with_index) > 0 &&
+            !cur_graph_parameter_store->IsNeedPush(real_outer_idx, real_inner_idx, cur_device_type)) {
+          continue;
+        }
+        // 将拷贝的新的device_address_ptr存入当前的graph_parameter_store里面。
+        // 这里要获取当前的index以及当前的type。
+        // 这里要分情况讨论，如果front_node_position_temp_map里面没有前端节点，这里存的是一个新元素，
+        (void)cur_graph_parameter_store->Push(real_outer_idx, real_inner_idx, cur_device_tensor, cur_device_type, 0);
+        // for monad
+        (void)cur_graph_parameter_store->Push(real_outer_idx, real_inner_idx);
+        MS_LOG(DEBUG) << "Insert data source parameter:" << input_node->DebugString()
+                      << " for front node:" << front_node_with_index.first->DebugString()
+                      << " index:" << front_node_with_index.second << " position:" << real_outer_idx;
+        (void)front_node_position_temp_map.emplace(front_node_with_index, real_outer_idx);
+      }
+    }
+  }
+  // hlj 这里也要适配！！！ 里面做的事情和data_source_actor差不多，往graph_parameter_store里面放就完事。
+  // control_node_scheduler_.BuildDataSourceActorForControlNode(graph_compiler_info, host_queue, host_queue_ds_actor,
+  //                                                            memory_manager_aid_, &data_source_actors);
+  // return data_source_actors;
 }
 
 std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(const GraphCompilerInfo &graph_compiler_info,
@@ -1848,6 +1969,18 @@ OutputActorPtr GraphScheduler::BuildOutputActor(const GraphCompilerInfo &graph_c
   MS_EXCEPTION_IF_NULL(output_actor);
   InsertActor(output_actor.get());
   return output_actor;
+}
+
+// hlj 新的prepare,适配graph parameter store.
+DataPrepareActorPtr GraphScheduler::BuildDataPrepareActorForGraphParameterStore(
+  const GraphCompilerInfo &graph_compiler_info) {
+  auto actor_name = graph_compiler_info.name_ + kDataPrepareActorNameSuffix;
+  auto data_prepare_actor = std::make_shared<DataPrepareActor>(actor_name, memory_manager_aid_, debug_aid_,
+                                                               profiler_aid_, &graph_compiler_info, nullptr, nullptr);
+  MS_LOG(INFO) << "Create data prepare actor: " << actor_name;
+  MS_EXCEPTION_IF_NULL(data_prepare_actor);
+  InsertActor(data_prepare_actor.get());
+  return data_prepare_actor;
 }
 
 DataPrepareActorPtr GraphScheduler::BuildDataPrepareActor(const GraphCompilerInfo &graph_compiler_info,
@@ -2284,6 +2417,54 @@ void GraphScheduler::LinkDataArrowForInternalParameter(AbstractActor *const, Abs
   (this->*kKernelTypeToLinkFunc[kernel_type])(real_from_actor, to_actor, real_from_kernel_with_output_idx,
                                               to_kernel_with_input_idx, graph);
 }
+
+// hlj link主体流程
+void GraphScheduler::LinkDataArrowForGraphParameterStore(AbstractActor *const from_actor, AbstractActor *const to_actor,
+                                                         const KernelWithIndex &from_kernel_with_output_idx,
+                                                         const KernelWithIndex &to_kernel_with_input_idx,
+                                                         const KernelGraphPtr &graph) {
+  // 从后端节点拿到对应的前端节点
+  auto front_node_with_idx = GetFrontNodeByKernelGraph(from_kernel_with_output_idx.first, graph.get());
+  ParameterStore &parameterStore = ParameterStore::GetInstance();
+  // 通过单例拿到当前正在处理的graph parameter store整个对象
+  auto cur_graph_parameter_store = parameterStore.GetGraphParameterStore();
+  // 查表，拿到前端节点 original_param_node的索引
+  size_t real_outer_idx = cur_graph_parameter_store->get_front_node_to_index(front_node_with_idx.first.get());
+  // 前端节点自带的索引就是tuple展平后的索引
+  size_t real_inner_idx = front_node_with_idx.second;
+  // 通过当前索引以及vector里面存放的情况拿到真正要添加的索引位置。
+  auto cur_device_tensor = AnfAlgo::GetMutableOutputAddr(from_kernel_with_output_idx.first, 0, false);
+  // auto real_inner_idx = GetIdxByDeviceType(cur_device_tensor, cur_graph_parameter_store->FetchInput(real_outer_idx));
+  // 计算引用计数。
+  auto real_node = common::AnfAlgo::FetchRealNodeSkipMonadControl({from_kernel_with_output_idx.first, 0}).first;
+  MS_EXCEPTION_IF_NULL(real_node);
+  // 如果当前节点是parameter-weight, 设为max
+  if (real_node->isa<Parameter>() && common::AnfAlgo::IsParameterWeight(real_node->cast<ParameterPtr>())) {
+    cur_graph_parameter_store->set_user_cnt(real_outer_idx, real_inner_idx, SIZE_MAX,
+                                            cur_device_tensor->GetDeviceType());
+  } else {
+    cur_graph_parameter_store->increase_user_cnt(real_outer_idx, real_inner_idx, cur_device_tensor->GetDeviceType());
+  }
+  // 将to_actor需要的信息放入对应数据体中
+  ParameterInfo cur_param_info{front_node_with_idx, real_outer_idx};
+  to_actor->Push(to_kernel_with_input_idx.second, cur_param_info);
+  MS_EXCEPTION_IF_NULL(from_kernel_with_output_idx.first);
+  // 直接拦截。。。。。。
+  // LinkDataArrowForBaseActor(from_actor, to_actor, from_kernel_with_output_idx, to_kernel_with_input_idx, graph);
+}
+
+// hlj 辅助计算引用计数，计算内层索引
+// size_t GetIdxByDeviceType(const DeviceTensorPtr cur_device_tensor,
+//                           const std::vector<DeviceTensorPtr> check_device_tensor_list) {
+//   auto cur_device_type = cur_device_tensor->GetDeviceType();
+//   for (int i = 0; i < check_device_tensor_list.size(); ++i) {
+//     if (check_device_tensor_list[i]->GetDeviceType() == cur_device_type) {
+//       return i;
+//     }
+//   }
+//   // hlj 可能存在找不到的风险？
+//   return 0;
+// }
 
 void GraphScheduler::LinkDataArrowForBaseActor(AbstractActor *const from_actor, AbstractActor *const to_actor,
                                                const KernelWithIndex &from_kernel_with_output_idx,
@@ -3001,10 +3182,13 @@ void GraphScheduler::LinkControlArrowForDataPrepareActor(DataPrepareActor *data_
   MS_EXCEPTION_IF_NULL(actor_set);
   MS_EXCEPTION_IF_NULL(parser);
 
-  // Data prepare actor --> data source actor.
-  for (auto &data_source_actor : actor_set->data_source_actors_) {
-    MS_EXCEPTION_IF_NULL(data_source_actor);
-    SchedulerHelper::AddControlArrow(data_prepare_actor, data_source_actor.get());
+  // hlj 这里不使能，才走老流程。这里控制边，我理解新流程直接不走就行？
+  if (!EnableInputOptimize()) {
+    // Data prepare actor --> data source actor.
+    for (auto &data_source_actor : actor_set->data_source_actors_) {
+      MS_EXCEPTION_IF_NULL(data_source_actor);
+      SchedulerHelper::AddControlArrow(data_prepare_actor, data_source_actor.get());
+    }
   }
 
   // In control flow, control arrow of no input kernel actor needs to be connected to the corresponding entrance actor.
@@ -3176,8 +3360,18 @@ void GraphScheduler::LinkDeviceTensorStoreForAutoMonadActor(const std::vector<Ab
   const size_t kNeedUpdateDeviceTensorStoreNum = 2;
   for (auto &auto_monad_actor : auto_monad_actors) {
     MS_EXCEPTION_IF_NULL(auto_monad_actor);
+    // hlj
+    // 目前理解的monad唯一适配点，这里我现在有俩端侧，我需要都遍历一遍，然后判断其中是否是权重，
+    // 是的话push到device_tensors里面？感觉这操作很慢。。。
     for (auto &auto_monad_device_tensor_store : auto_monad_actor->auto_monad_device_tensor_stores_) {
       auto device_tensors = DeviceTensorStore::GetInstance().Fetch(auto_monad_device_tensor_store.get());
+      // hlj 新流程。。。device_tensors，把权重push进去，这里异构的应该都要放进去，所以要遍历俩vector
+      if (EnableInputOptimize()) {
+        ParameterStore &parameterStore = ParameterStore::GetInstance();
+        auto cur_graph_parameter_store = parameterStore.GetGraphParameterStore();
+        // device_tensors 传引用，在graph_parameter_store里面定义函数来做。
+        cur_graph_parameter_store->SupplyDeviceTensors(device_tensors);
+      }
       if (device_tensors.size() < kNeedUpdateDeviceTensorStoreNum) {
         continue;
       }
@@ -3303,7 +3497,7 @@ void GraphScheduler::PersistDeviceTensorForValueNode(const AnfNodePtr &value_nod
   MS_EXCEPTION_IF_NULL(device_tensor);
   const auto &front_node = AnfAlgo::FetchFrontNodeByBackendNode(value_node, *graph);
   device_tensor->SetNodeIndex(value_node, 0);
-  SchedulerHelper::AddDeviceTensorStore(front_node.get(), device_tensor);
+  SchedulerHelper::AddDeviceTensorStore(front_node, device_tensor);
 
   // If the device tensor store of this device type is not exist, then create the new device tensor of this type.
   if (DeviceTensorStore::GetInstance().Fetch(front_node.get(), device_context->GetDeviceType()) == nullptr) {
@@ -3322,7 +3516,7 @@ void GraphScheduler::PersistDeviceTensorForValueNode(const AnfNodePtr &value_nod
     other_type_device_tensor->set_from_persistent_mem(true);
     MS_LOG(DEBUG) << "Create device tensor:" << other_type_device_tensor
                   << " type:" << other_type_device_tensor->type_id();
-    SchedulerHelper::AddDeviceTensorStore(front_node.get(), other_type_device_tensor);
+    SchedulerHelper::AddDeviceTensorStore(front_node, other_type_device_tensor);
   }
 }
 
@@ -3352,7 +3546,7 @@ void GraphScheduler::PersistDeviceTensorForParameter(const AnfNodePtr &parameter
   MS_EXCEPTION_IF_NULL(device_tensor);
   if (IsPersistentDeviceTensor(parameter) || device_tensor->is_ptr_persisted()) {
     device_tensor->SetNodeIndex(parameter, 0);
-    SchedulerHelper::AddDeviceTensorStore(front_node.get(), device_tensor);
+    SchedulerHelper::AddDeviceTensorStore(front_node, device_tensor);
   }
 
   // If the device tensor store of this device type is not exist, then create the new device tensor of this type.
@@ -3377,7 +3571,7 @@ void GraphScheduler::PersistDeviceTensorForParameter(const AnfNodePtr &parameter
     other_type_device_tensor->set_from_persistent_mem(true);
     MS_LOG(DEBUG) << "Create device tensor:" << other_type_device_tensor
                   << " type:" << other_type_device_tensor->type_id();
-    SchedulerHelper::AddDeviceTensorStore(front_node.get(), other_type_device_tensor);
+    SchedulerHelper::AddDeviceTensorStore(front_node, other_type_device_tensor);
   }
 }
 
@@ -3433,10 +3627,22 @@ void GraphScheduler::PersistDeviceTensorForRootGraphControlNode(const GraphCompi
     new_device_tensor->set_is_ptr_persisted(sub_device_tensor->is_ptr_persisted());
     new_device_tensor->set_from_persistent_mem(true);
     new_device_tensor->set_user_data(sub_device_tensor->user_data());
-    SchedulerHelper::AddDeviceTensorStore(root_graph_parameter.get(), new_device_tensor);
-    MS_LOG(INFO) << "Add device tensor store by root graph parameter:" << root_graph_parameter->fullname_with_scope()
-                 << ", backend node:" << backend_node->DebugString() << ", type:" << device_context->GetDeviceType()
-                 << " device_tensor:" << new_device_tensor;
+    // hlj 新流程
+    if (EnableInputOptimize()) {
+      ParameterStore &parameterStore = ParameterStore::GetInstance();
+      // 通过单例拿到当前正在处理的graph parameter store整个对象
+      auto cur_graph_parameter_store = parameterStore.GetGraphParameterStore();
+      size_t real_outer_idx = cur_graph_parameter_store->get_front_node_to_index(root_graph_parameter.get());
+      // 权重不会有tuple,不支持
+      size_t real_inner_idx = 0;
+      auto cur_device_type = new_device_tensor->GetDeviceType();
+      (void)cur_graph_parameter_store->Push(real_outer_idx, real_inner_idx, new_device_tensor, cur_device_type, 0);
+    } else {
+      SchedulerHelper::AddDeviceTensorStore(root_graph_parameter, new_device_tensor);
+      MS_LOG(INFO) << "Add device tensor store by root graph parameter:" << root_graph_parameter->fullname_with_scope()
+                   << ", backend node:" << backend_node->DebugString() << ", type:" << device_context->GetDeviceType()
+                   << " device_tensor:" << new_device_tensor;
+    }
   }
 }
 
