@@ -46,7 +46,9 @@ AbstractBase::AbstractBase(const AbstractBase &other)
       shape_(other.shape_),
       value_desc_(other.value_desc_),
       name_(other.name_),
-      inplace_abstract_(other.inplace_abstract_) {
+      inplace_abstract_(other.inplace_abstract_),
+      view_abstract_(other.view_abstract_),
+      view_original_input_abstract_(other.view_original_input_abstract_) {
   user_data_ = other.user_data_;
 }
 
@@ -59,6 +61,8 @@ AbstractBase &AbstractBase::operator=(const AbstractBase &other) {
     this->value_desc_ = other.value_desc_;
     this->name_ = other.name_;
     this->inplace_abstract_ = other.inplace_abstract_;
+    this->view_abstract_ = other.view_abstract_;
+    this->view_original_input_abstract_ = other.view_original_input_abstract_;
   }
   return *this;
 }
@@ -254,6 +258,16 @@ AbstractBasePtr AbstractBase::inplace_abstract() const { return inplace_abstract
 
 void AbstractBase::set_inplace_abstract(const AbstractBasePtr &inplace_abstract) {
   inplace_abstract_ = inplace_abstract;
+}
+
+AbstractBasePtr AbstractBase::view_abstract() const { return view_abstract_; }
+
+void AbstractBase::set_view_abstract(const AbstractBasePtr &view_abstract) { view_abstract_ = view_abstract; }
+
+AbstractBasePtr AbstractBase::view_original_input_abstract() const { return view_original_input_abstract_; }
+
+void AbstractBase::set_view_original_input_abstract(const AbstractBasePtr &view_original_input_abstract) {
+  view_original_input_abstract_ = view_original_input_abstract;
 }
 
 ValuePtr AbstractBase::RealBuildValue() const { return kValueAny; }
