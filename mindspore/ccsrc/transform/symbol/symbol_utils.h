@@ -111,8 +111,10 @@ namespace transform {
 #define HAS_ASCEND_API(func_name) HasAscendApi(mindspore::transform::func_name##_)
 
 std::string GetAscendPath();
+std::string GetDriverPath();
 void *GetLibHandler(const std::string &lib_path);
 void LoadAscendApiSymbols();
+void LoadHalSymbols();
 void LoadSimulationApiSymbols();
 }  // namespace transform
 }  // namespace mindspore

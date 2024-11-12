@@ -359,17 +359,28 @@ struct AddressCommon {
 };
 using AddressCommonPtr = std::shared_ptr<AddressCommon>;
 
-enum class NeedAllocateHeteRes : int64_t { NoNeedHeteRes = 0, NeedHostMem = 1, NeedDiskFile = 2 };
+enum class NeedAllocateHeteRes : int64_t { NoNeedHeteRes = 0, NeedHostMem = 1, NeedDiskFile = 2, NeedRegisterHost = 3 };
+
+struct SharedHostMem {
+  explicit SharedHostMem(void *host_ptr) {
+    host_ptr_ = host_ptr;
+  }
+  void * host_ptr_;
+  // Whether the host memory mapped to device ptr.
+  bool host_mapped_{false};
+};
 
 struct HeterogeneousInfo {
   // Address on cpu ddr when the KernelTensor is stored on CPU.
-  void *host_ptr_;
+  std::shared_ptr<SharedHostMem> host_mem_;
   // File name when the KernelTensor is stored on Disk.
   std::string file_name_;
   // Token for unfinished async io.
   std::optional<size_t> aio_token_;
   // Mark which heterogeneous resource should be allocated.
   NeedAllocateHeteRes need_alloc_hete_res_{NeedAllocateHeteRes::NoNeedHeteRes};
+
+  void *host_ptr() { return host_mem_ == nullptr ? nullptr : host_mem_->host_ptr_; }
 };
 using HeterogeneousInfoPtr = std::shared_ptr<HeterogeneousInfo>;
 

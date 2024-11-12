@@ -81,8 +81,6 @@ device::StorageInfo GetStorageInfo(const TensorPtr &host_tensor, const DeviceTen
     const auto &offload_file = host_tensor->GetOffloadFilePath();
     if (!offload_file.empty()) {
       return {nullptr, offload_file};
-    } else if (host_tensor->Size() > kPinMemThreshold) {
-      host_tensor->PinMemory(swap_manager->GetPinMemPool());
     }
     return {host_tensor->data_c(), ""};
   }
@@ -111,8 +109,27 @@ void SetStorageInfo(const TensorPtr &host_tensor, const DeviceTensorPtr &device_
     device_tensor->SetStorageInfo(storage_info);
   } else {
     MS_LOG(INFO) << "No need sync for heterogeneous device tensor, node name: " << node->fullname_with_scope();
-    hete_info->host_ptr_ = storage_info.host_ptr_;
+    hete_info->host_mem_ = std::make_shared<kernel::SharedHostMem>(storage_info.host_ptr_);
     hete_info->file_name_ = storage_info.file_name_;
+    MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
+    auto swap_manager = device_context->device_res_manager_->swap_manager();
+    MS_EXCEPTION_IF_NULL(swap_manager);
+    if (hete_info->need_alloc_hete_res_ == kernel::NeedAllocateHeteRes::NeedRegisterHost) {
+      MS_EXCEPTION_IF_NULL(hete_info->host_ptr());
+      const auto mem_size = device_tensor->GetSize();
+      auto pin_mem = device_context->device_res_manager_->swap_manager()->AllocHostMemory(mem_size);
+      std::memcpy(pin_mem, hete_info->host_ptr(), mem_size);
+      hete_info->host_mem_->host_ptr_ = pin_mem;
+      void *mapped_addr;
+      if (!device_context->device_res_manager_->RegisterHost(pin_mem, device_tensor->GetSize(), &mapped_addr)) {
+        MS_LOG(EXCEPTION) << "RegisterHost for " << node->fullname_with_scope() << " failed";
+      }
+      MS_EXCEPTION_IF_NULL(mapped_addr);
+      hete_info->host_mem_->host_mapped_ = true;
+      device_tensor->set_ptr(mapped_addr);
+    } else {
+      host_tensor->PinMemory(swap_manager->GetPinMemPool());
+    }
   }
 }
 

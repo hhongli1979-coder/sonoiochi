@@ -30,7 +30,7 @@ namespace opt {
 constexpr auto kMoveToNpuStr = "NPU";
 constexpr auto kMoveToCpuStr = "CPU";
 constexpr auto kMoveToDiskStr = "Disk";
-constexpr auto kParamterDiskUserDataName = "parameter_device";
+constexpr auto kParamterDeviceUserDataName = "parameter_device";
 
 bool InsertMoveTo::Run(const FuncGraphPtr &graph) {
   auto ms_context = MsContext::GetInstance();
@@ -75,7 +75,7 @@ void InsertMoveTo::CollectOffloadedParameter() {
       if (meta_tensor == nullptr) {
         continue;
       }
-      const auto &user_data = meta_tensor->user_data<tensor::TensorPy::TensorPyUserData>(kParamterDiskUserDataName);
+      const auto &user_data = meta_tensor->user_data<tensor::TensorPy::TensorPyUserData>(kParamterDeviceUserDataName);
       if (user_data == nullptr) {
         continue;
       }
@@ -83,7 +83,10 @@ void InsertMoveTo::CollectOffloadedParameter() {
         continue;
       }
       std::string device_str = py::cast<std::string>(user_data->obj);
-      if (device_str.empty() || device_str == "Npu") {
+      if (device_str.empty() || (device_str != kToCpu && device_str != kToDisk)) {
+        if (device_str == kRegisteredCpu) {
+          MS_LOG(INFO) << "Offloaded paramter is set registerd cpu, no need to insert MoveTo for it";
+        }
         continue;
       }
       const auto is_side_effect = common::AnfAlgo::HasNodeAttr(GRAPH_FLAG_SIDE_EFFECT_MEM, cnode) &&
