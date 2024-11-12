@@ -21,6 +21,7 @@ from mindspore.ops import composite as C
 from mindspore.ops import operations as P
 from tests.ut.python.ops.test_math_ops import VirtualLoss
 from parallel.utils.utils import ParallelValidator, compile_net
+import os
 
 
 def setup_function():
@@ -74,10 +75,18 @@ class Net(nn.Cell):
 
 def compile_graph(net, device_num, parallel_mode, x, y):
     context.set_auto_parallel_context(device_num=device_num, global_rank=0, parallel_mode=parallel_mode)
+
+    os.environ['MS_DEV_DUMP_PARALLEL_DETAIL_IR']='1'
     net.set_train()
     phase = compile_net(net, x, y)
+    os.environ['MS_DEV_DUMP_PARALLEL_DETAIL_IR']=''
+
     validator = ParallelValidator(net, phase)
     assert validator.check_node_inputs('ReLU-0', ['Gather-0'])
+    assert validator.check_node_attrs('Gather-0',{'inputs_tensor_map': '((1, 0), (2))', 'device_map': '(4, 1, 2)', 'outputs_tensor_map': '((2, 0))'},0) 
+    assert validator.check_node_attrs('ReLU-0',{'inputs_tensor_map': '((1, 0))', 'device_map': '(4, 2)', 'outputs_tensor_map': '((1, 0))'}, 0)
+    assert validator.check_node_attrs('Mul-0', {'inputs_tensor_map': '((1, 0), (1, 0))', 'device_map': '(4, 2)', 'outputs_tensor_map': '((1, 0))'},0)
+
 
 
 def test_gather_2x0():
@@ -100,6 +109,7 @@ def test_gather_2x1():
     Description: gather net with strategy in semi auto parallel, gather axis is 0.
     Expectation: compile done without error.
     """
+    context.set_auto_parallel_context(device_num=device_num, global_rank=0, parallel_mode=parallel_mode)
     strategy1 = ((1, 2), (4,))
     strategy2 = ((4, 2), (4, 2))
     net = GradWrap(NetWithLoss(Net(shape=(8,), axis=0, strategy1=strategy1, strategy2=strategy2)))

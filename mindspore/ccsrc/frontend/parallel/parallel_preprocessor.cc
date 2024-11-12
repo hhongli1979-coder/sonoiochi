@@ -1245,6 +1245,28 @@ void ParallelPreprocessor::SetOperatorInfo() {
     // semi: extract shape and strategy, set operator_info
     // auto: create opInfo for step parallel generated op and reset cnode for existing ones
     ExtractInformation(all_nodes);
+
+    // print IR information at semi, auto & sharding_propagation mode
+    // control by 'MS_PARALLEL_DETAILED_IR',defalut unset MS_PARALLEL_DETAILED_IR
+    char *env_var = std::getenv("MS_DEV_DUMP_PARALLEL_DETAIL_IR");
+    if (env_var != nullptr && *env_var == '1') {
+      for (const auto node : all_nodes) {
+        if (node->has_user_data<OperatorInfo>()) {
+          auto operator_info = node->user_data<OperatorInfo>();
+
+          TensorMaps inputs_tensor_map = operator_info->inputs_tensor_map();
+          TensorMaps outputs_tensor_map = operator_info->outputs_tensor_map();
+          Shape device_matrix = operator_info->dev_matrix_shape();
+
+          auto prim = GetCNodePrimitive(node);
+          MS_EXCEPTION_IF_NULL(prim);
+
+          prim->set_attr("inputs_tensor_map", MakeValue(inputs_tensor_map));
+          prim->set_attr("outputs_tensor_map", MakeValue(outputs_tensor_map));
+          prim->set_attr("device_map", MakeValue(device_matrix));
+        }
+      }
+    }
   }
   StrategyLoader::SaveStrategyToFile(all_nodes);
 }
