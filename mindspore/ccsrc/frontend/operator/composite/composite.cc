@@ -1353,6 +1353,7 @@ FuncGraphPtr GradOperation::GenerateFuncGraph(const AbstractBasePtrList &args_ab
     k_child = GetGrad(j, weights, position, forward_graph->parameters(),
                       forward_graph->has_flag("enable_tuple_grad_first"), is_weights_empty_or_none);
     k_child->set_flag(FUNC_GRAPH_FLAG_ARGS_NO_EXPAND, true);
+    k_child->set_flag(FUNC_GRAPH_FLAG_CHECK_INPLACE_GRAD, true);
   }
   grad_fg->set_output(NewValueNode(k_child));
 
