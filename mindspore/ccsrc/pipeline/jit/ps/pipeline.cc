@@ -1696,7 +1696,6 @@ void Pipeline::Run() {
         }
 #endif
 #endif
-        ResetId(resource_);
       }
       FuncGraphPtr graph = resource_->func_graph();
 #ifdef ENABLE_DUMP_IR
@@ -1711,6 +1710,9 @@ void Pipeline::Run() {
 #ifdef ENABLE_TIMELINE
       dump_time.Record(action.first, GetTime(), false);
 #endif
+      if (action.first == last_compile_action) {
+        ResetId(resource_);
+      }
     }
   });
 
