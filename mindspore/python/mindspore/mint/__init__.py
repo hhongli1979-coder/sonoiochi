@@ -395,6 +395,9 @@ from mindspore.ops.function.math_func import std_ext as std
 #1007
 from mindspore.ops.auto_generate import t_ext as t
 
+#1023
+from mindspore.ops.function.array_func import unbind_ext as unbind
+
 def add(input, other, *, alpha=1):
     r"""
     Adds scaled other value to input Tensor.
@@ -2123,6 +2126,9 @@ __all__ = [
 
     # 1007
     't',
+
+    # 1023
+    'unbind',
 
     # 1100
     'diff',
