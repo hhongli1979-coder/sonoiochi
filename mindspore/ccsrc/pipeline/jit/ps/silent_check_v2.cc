@@ -33,6 +33,7 @@
 #include "include/backend/optimizer/helper.h"
 #include "include/common/utils/utils.h"
 #include "ir/anf.h"
+#include "ir/core_ops_name.h"
 #include "ir/dtype/number.h"
 #include "ir/func_graph.h"
 #include "ir/param_info.h"
@@ -568,6 +569,19 @@ AnfNodePtr SilentCheckV2::CreateSlientCheckNode(const FuncGraphPtr &func_graph, 
   check_node->set_abstract(std::make_shared<abstract::AbstractTuple>(
     AbstractBasePtrList{out_input_grad_abs, out_sfda_abs, out_step_abs, out_result_abs}));
   check_node->set_scope(node->scope());
+
+  if (common::GetEnv("ENABLE_DEPEND") != "1") {
+    // create tuple_getitem
+    auto zero =
+      CreateValueNode(func_graph, std::make_shared<Int64Imm>(0), kNumberTypeInt64, kernel::KernelObjectType::SCALAR);
+    std::vector<AnfNodePtr> tuple_getitem_inputs = {NewValueNode(std::make_shared<Primitive>(kTupleGetItemOpName)),
+                                                    check_node, zero};
+    auto tuple_getitem_node = func_graph->NewCNode(tuple_getitem_inputs);
+    MS_EXCEPTION_IF_NULL(tuple_getitem_node);
+    tuple_getitem_node->set_abstract(dout->abstract());
+    tuple_getitem_node->set_scope(node->scope());
+    return tuple_getitem_node;
+  }
 
   // create Depend node
   std::vector<AnfNodePtr> depend_inputs = {NewValueNode(std::make_shared<Primitive>(kDependOpName)),
