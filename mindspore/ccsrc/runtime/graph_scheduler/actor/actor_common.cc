@@ -465,6 +465,12 @@ KernelTransformType FetchKernelTransformType(const AnfNodePtr &node, const Kerne
   auto real_node = common::AnfAlgo::FetchRealNodeSkipMonadControl({node, 0}).first;
   MS_EXCEPTION_IF_NULL(real_node);
 
+  if (EnableInputOptimize()) {
+    if ((real_node->isa<Parameter>()) || IsHostQueueDSActor(real_node, kernel_graph, host_parameters, strategy)) {
+      return KernelTransformType::kGraphParameterStore;
+    }
+  }
+
   if (IsDeviceQueueDSActor(real_node, strategy)) {
     type = KernelTransformType::kDeviceDataSourceActor;
   } else if (IsHostQueueDSActor(real_node, kernel_graph, host_parameters, strategy)) {
@@ -515,6 +521,9 @@ std::string FetchActorName(KernelTransformType kernel_type, const std::string &a
       break;
     case KernelTransformType::kHostDataSourceActor:
       actor_name = actor_set_name + kHostDSActorNameSuffix;
+      break;
+    case KernelTransformType::kGraphParameterStore:
+      actor_name = actor_set_name + kReplaceDSActorStore;
       break;
     case KernelTransformType::kCustomActor:
       MS_EXCEPTION_IF_NULL(real_node);
