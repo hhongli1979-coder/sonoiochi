@@ -446,7 +446,7 @@ bool CPUKernelRuntime::Run(const session::KernelGraph &kernel_graph, bool) {
 
 #ifndef ENABLE_SECURITY
   auto &dump_json_parser = DumpJsonParser::GetInstance();
-  bool iter_dump_flag = dump_json_parser.GetIterDumpFlag();
+  // bool iter_dump_flag = dump_json_parser.GetIterDumpFlag();
   uint32_t graph_id = kernel_graph.graph_id();
 #endif
 #ifdef ENABLE_DUMP_IR
@@ -499,9 +499,9 @@ bool CPUKernelRuntime::Run(const session::KernelGraph &kernel_graph, bool) {
       MS_LOG(EXCEPTION) << e.what() << trace::DumpSourceLines(kernel);
     }
 #ifndef ENABLE_SECURITY
-    if (iter_dump_flag) {
-      CPUE2eDump::DumpCNodeData(kernel, graph_id);
-    }
+    // if (iter_dump_flag) {
+    //   CPUE2eDump::DumpCNodeData(kernel, graph_id);
+    // }
     profiler_inst->OpDataProducerEnd();
 #endif
     if (!ret) {
@@ -517,10 +517,10 @@ bool CPUKernelRuntime::Run(const session::KernelGraph &kernel_graph, bool) {
     }
   }
 #ifndef ENABLE_SECURITY
-  if (iter_dump_flag) {
-    CPUE2eDump::DumpParameters(&kernel_graph, graph_id);
-    CPUE2eDump::DumpConstants(&kernel_graph, graph_id);
-  }
+  // if (iter_dump_flag) {
+  //   CPUE2eDump::DumpParameters(&kernel_graph, graph_id);
+  //   CPUE2eDump::DumpConstants(&kernel_graph, graph_id);
+  // }
   if (graph_id == 0) {
     dump_json_parser.UpdateDumpIter();
   }

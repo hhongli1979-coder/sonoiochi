@@ -146,16 +146,16 @@ void DebugActor::DebugPostLaunch(const AnfNodePtr &node, const std::vector<Devic
 #endif
   } else if (device_context->GetDeviceType() == device::DeviceType::kCPU) {
 #ifndef ENABLE_SECURITY
-    if (DumpJsonParser::GetInstance().op_debug_mode() == DumpJsonParser::DUMP_LITE_EXCEPTION) {
-      MS_LOG(WARNING) << "Abnormal dump is not supported on CPU backend.";
-      return;
-    }
-    if (DumpJsonParser::GetInstance().GetIterDumpFlag()) {
-      auto kernel_graph = std::dynamic_pointer_cast<session::KernelGraph>(cnode->func_graph());
-      MS_EXCEPTION_IF_NULL(kernel_graph);
-      CPUE2eDump::DumpCNodeData(cnode, kernel_graph->graph_id());
-      CPUE2eDump::DumpRunIter(kernel_graph);
-    }
+    // if (DumpJsonParser::GetInstance().op_debug_mode() == DumpJsonParser::DUMP_LITE_EXCEPTION) {
+    //   MS_LOG(WARNING) << "Abnormal dump is not supported on CPU backend.";
+    //   return;
+    // }
+    // if (DumpJsonParser::GetInstance().GetIterDumpFlag()) {
+    //   auto kernel_graph = std::dynamic_pointer_cast<session::KernelGraph>(cnode->func_graph());
+    //   MS_EXCEPTION_IF_NULL(kernel_graph);
+    //   CPUE2eDump::DumpCNodeData(cnode, kernel_graph->graph_id());
+    //   CPUE2eDump::DumpRunIter(kernel_graph);
+    // }
 #endif
   } else if (device_context->GetDeviceType() == device::DeviceType::kGPU) {
 #ifdef ENABLE_DEBUGGER
