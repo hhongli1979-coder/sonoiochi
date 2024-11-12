@@ -25,6 +25,7 @@ constexpr auto kVmapOpName = "Vmap";
 constexpr auto kTaylorOpName = "Taylor";
 constexpr auto kEnvironCreateOpName = "EnvironCreate";
 constexpr auto kLoadOpName = "Load";
+constexpr auto kToRefOpName = "ToRef";
 constexpr auto kIsInstanceOpName = "isinstance";
 constexpr auto kUpdateStateOpName = "UpdateState";
 constexpr auto kReturnOpName = "Return";

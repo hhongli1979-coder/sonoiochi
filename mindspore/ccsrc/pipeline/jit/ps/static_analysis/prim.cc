@@ -4882,6 +4882,46 @@ class RaiseEvaluator : public TransitionPrimEvaluator {
   }
 };
 
+class ToRefEvaluator : public TransitionPrimEvaluator {
+public:
+  ToRefEvaluator() : TransitionPrimEvaluator("ToRefEvaluator") {}
+  ~ToRefEvaluator() override = default;
+  MS_DECLARE_PARENT(ToRefEvaluator, TransitionPrimEvaluator);
+  EvalResultPtr EvalPrim(const AnalysisEnginePtr &, const AbstractBasePtrList &args_abs_list, const ConfigPtr &,
+                         const AnfNodeConfigPtr &out_conf) override {
+    MS_EXCEPTION_IF_NULL(out_conf);
+    auto to_ref_node = out_conf->node();
+    MS_LOG(ERROR) << "to_ref_node:" << to_ref_node->DebugString();
+
+    for (auto arg : args_abs_list) {
+      MS_LOG(ERROR) << "arg:" << arg->ToString();
+    }
+    constexpr auto kRefKey = "ref_key";
+
+    if (to_ref_node->has_user_data(kRefKey)) {
+      auto ref_key_str = to_ref_node->user_data<std::string>(kRefKey);
+      MS_LOG(ERROR) << "ref_key_str:" << *ref_key_str;
+      RefKeyPtr ref_key = std::make_shared<RefKey>(std::string(*ref_key_str));
+      auto abs_tensor = args_abs_list[0]->cast<abstract::AbstractTensorPtr>();
+      MS_EXCEPTION_IF_NULL(abs_tensor);
+      auto ref_abs = std::make_shared<abstract::AbstractRefTensor>(abs_tensor, ref_key);
+      MS_LOG(ERROR) << "ref_abs:" << ref_abs->ToString();
+      auto infer_result = std::make_shared<EvalResult>(ref_abs, std::make_shared<AttrValueMap>());
+      evaluator_cache_mgr_->SetValue(args_abs_list, infer_result);
+      return infer_result;
+    }
+    std::string ref_key_str = "None";
+    auto ref_key = std::make_shared<RefKey>(ref_key_str);
+    auto abs_tensor = args_abs_list[0]->cast<abstract::AbstractTensorPtr>();
+    MS_EXCEPTION_IF_NULL(abs_tensor);
+    auto ref_abs = std::make_shared<abstract::AbstractRefTensor>(abs_tensor, ref_key);
+    MS_LOG(ERROR) << "ref_abs:" << ref_abs->ToString();
+    auto infer_result = std::make_shared<EvalResult>(ref_abs, std::make_shared<AttrValueMap>());
+    evaluator_cache_mgr_->SetValue(args_abs_list, infer_result);
+    return infer_result;
+  }
+};
+
 class WithEnterEvaluator : public TransitionPrimEvaluator {
  public:
   WithEnterEvaluator() : TransitionPrimEvaluator("WithEnterEvaluator") {}
@@ -5279,6 +5319,7 @@ void InitPrimEvaluatorConstructors() {
   constructor[prim::kPrimWhileLoop] = std::make_shared<WhileLoopEvaluator>();
   constructor[prim::kPrimScan] = std::make_shared<ScanEvaluator>();
   constructor[prim::kPrimForiLoop] = std::make_shared<ForiLoopEvaluator>();
+  constructor[prim::kPrimToRef] = std::make_shared<ToRefEvaluator>();
 }
 
 void InitBuiltinPrimEvaluatorConstructors() {

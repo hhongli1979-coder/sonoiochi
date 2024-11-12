@@ -62,6 +62,7 @@ const char kCombineLikeGraphs[] = "combine_like_graphs";
 const char kGraphReusing[] = "graph_reusing";
 const char kPreCConv[] = "pre_cconv";
 const char kTypeInference[] = "type_inference";
+const char kTensorRef[] = "tensor_ref";
 const char kAutoMonad[] = "auto_monad";
 const char kInline[] = "inline";
 const char kPreAutoParallel[] = "pre_auto_parallel";

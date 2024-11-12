@@ -57,6 +57,22 @@ BaseShapePtr AssignAddFuncImpl::InferShape(const PrimitivePtr &primitive,
 TypePtr AssignAddFuncImpl::InferType(const PrimitivePtr &primitive,
                                      const std::vector<AbstractBasePtr> &input_args) const {
   auto variable_type_ptr = input_args[kIndex0]->GetType();
-  return variable_type_ptr->Clone();
+  auto res = variable_type_ptr->Clone();
+  if (variable_type_ptr->isa<RefType>()) {
+    auto rek_key_value = variable_type_ptr->cast_ptr<RefType>()->ref_key_value();
+    if (rek_key_value != nullptr) {
+      res->cast<RefTypePtr>()->set_ref_key_value(rek_key_value);
+    } else {
+      MS_LOG(DEBUG) << "rek_key_value is nullptr.";
+    }
+//  } else {
+//    auto subtype = dyn_cast_ptr<TensorType>(res);
+//    MS_EXCEPTION_IF_NULL(subtype);
+//    auto ref_type = std::make_shared<RefType>(subtype);
+//    auto ref_key = std::make_shared<RefKey>("None");
+//    ref_type->set_ref_key_value(ref_key);
+//    return ref_type;
+  }
+  return res;
 }
 }  // namespace mindspore::ops

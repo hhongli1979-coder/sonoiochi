@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2023 Huawei Technologies Co., Ltd
+ * Copyright 2020-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -35,6 +35,7 @@
 #include "frontend/optimizer/irpass/inline.h"
 #include "frontend/optimizer/irpass/updatestate_eliminate.h"
 #include "frontend/optimizer/irpass/load_eliminate.h"
+#include "frontend/optimizer/irpass/toref_eliminate.h"
 #include "frontend/optimizer/irpass/stopgrad_eliminate.h"
 #include "frontend/optimizer/irpass/incorporate_call.h"
 #include "frontend/optimizer/irpass/item_tuple_or_list_eliminate.h"
@@ -240,6 +241,9 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
 
   // Load eliminate
   load_eliminater_ = MakeSubstitution(std::make_shared<LoadEliminater>(), "load_eliminater", prim::kPrimLoad);
+
+  // ToRef eliminate
+  toref_eliminater_ = MakeSubstitution(std::make_shared<ToRefEliminater>(), "toref_eliminater", prim::kPrimToRef);
 
   // StopGradient eliminate
   stopgrad_eliminater_ =

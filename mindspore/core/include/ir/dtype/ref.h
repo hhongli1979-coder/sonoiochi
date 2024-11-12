@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -49,6 +49,8 @@ class MS_CORE_API RefType final : public TensorType {
   /// \brief Default constructor for RefType.
   RefType() : TensorType() {}
 
+  explicit RefType(const ValuePtr &ref_key_value) { ref_key_value_ = ref_key_value; }
+
   /// \brief Constructor for RefType.
   ///
   /// \param[in] subtype Define the TensorType for RefType object to refer to.
@@ -66,6 +68,13 @@ class MS_CORE_API RefType final : public TensorType {
   TypePtr DeepCopy() const override;
   std::string ToString() const override;
   std::string DumpText() const override;
+  ValuePtr ref_key_value() const { return ref_key_value_; }
+
+  void set_ref_key_value(const ValuePtr &ref_key_value) { ref_key_value_ = ref_key_value; }
+
+ private:
+  // ref_key_value is the reference key of AbstractRef, the value can be a string value or kValueAny
+  ValuePtr ref_key_value_;
 };
 using RefTypePtr = std::shared_ptr<RefType>;
 
