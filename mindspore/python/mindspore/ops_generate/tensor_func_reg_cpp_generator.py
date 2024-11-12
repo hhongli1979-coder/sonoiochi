@@ -115,7 +115,7 @@ class TensorFuncRegCppGenerator(BaseGenerator):
                                 "to_dilations": "tuple[int]|list[int]|int",
                                 "to_output_padding": "int|tuple[int]|list[int]",
                                 "to_rates": "int|tuple[int]|list[int]"}
-        self.input_args_name = {"input", "x", "input_x"}
+        self.input_args_name = {"input", "x", "input_x", "variable"}
 
     def generate(self, work_path, func_protos_data, alias_func_mapping):
         """

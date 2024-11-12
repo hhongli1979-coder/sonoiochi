@@ -229,7 +229,6 @@ BuiltInTypeMap &GetMethodMap() {
        {"masked_fill", std::string("masked_fill")},                        // masked_fill()
        {"masked_select", std::string("masked_select")},                    // masked_select()
        {"nonzero", std::string("nonzero")},                                // nonzero()
-       {"expand_dims", std::string("expand_dims")},                        // P.expand_dims()
        {"squeeze", std::string("squeeze")},                                // P.squeeze()
        {"unbind", std::string("unbind")},                                  // P.Unstack()
        {"unsqueeze", std::string("unsqueeze")},                            // P.expand_dims()
