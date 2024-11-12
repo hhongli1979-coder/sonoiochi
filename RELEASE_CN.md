@@ -517,16 +517,19 @@
   <tr>
   <td><pre>
   def all_to_all_single_with_output_shape(output_shape,
-                                          tensor, output_split_sizes=None,
+                                          tensor,
+                                          output_split_sizes=None,
                                           input_split_sizes=None,
                                           group=None)->Tensor
   </pre>
   </td>
   <td><pre>
   def all_to_all_single_with_output_shape(output_shape,
-                                          tensor, output_split_sizes=None,
+                                          tensor,
+                                          output_split_sizes=None,
                                           input_split_sizes=None,
-                                          group=None, async_op=False)->
+                                          group=None,
+                                          async_op=False)->
                                           tuple(Tensor, CommHandle)
   </pre>
   </td>
@@ -851,7 +854,7 @@ emmmmtang,熊攀
 - [BETA] Profiling通信算子耗时矩阵，用户通过分析通信算子耗时矩阵，找出集群通信性能瓶颈。
 - [BETA] 提高昇腾环境解析Profiling数据的性能。
 - [BETA] 支持离线解析Profiling生成的数据，用户可以先采集数据，然后根据需要再解析数据。
-- [BETA] 支持采集HBM、PCIe、l2_cache性能数据，丰富性能分析指标。
+- [BETA] 支持采集片上内存、PCIe、l2_cache性能数据，丰富性能分析指标。
 
 #### Dump
 
