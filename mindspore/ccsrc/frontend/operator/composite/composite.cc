@@ -796,7 +796,7 @@ bool EnableGradFirstForTuple(const AbstractTuplePtr &tuple_arg, bool enable_tupl
 }
 
 bool EnableGradForScalar(const AbstractBasePtr &abs) {
-  return MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR) && abs->BuildType() != nullptr &&
+  return common::GetCompileConfig("GRAD_FOR_SCALAR") == "1" && abs->BuildType() != nullptr &&
          abs->BuildType()->isa<Number>();
 }
 

@@ -92,7 +92,7 @@ bool ExistControlFlow(const FuncGraphPtr &func_graph) {
 
 bool EnableGradForScalar(const abstract::AbstractBasePtr &abs) {
   MS_EXCEPTION_IF_NULL(abs);
-  return MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR) && abs->BuildType() != nullptr &&
+  return common::GetCompileConfig("GRAD_FOR_SCALAR") == "1" && abs->BuildType() != nullptr &&
          abs->BuildType()->isa<Number>();
 }
 

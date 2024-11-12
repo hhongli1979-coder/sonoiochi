@@ -97,7 +97,6 @@ void RegMsContextDefs(const py::module *m) {
 // Note: exported python enum variables beginning with '_' are for internal use
 void RegMsContext(const py::module *m) {
   (void)py::enum_<MsCtxParam>(*m, "ms_ctx_param", py::arithmetic())
-    .value("check_bprop", MsCtxParam::MS_CTX_CHECK_BPROP_FLAG)
     .value("enable_dump", MsCtxParam::MS_CTX_ENABLE_DUMP)
     .value("enable_graph_kernel", MsCtxParam::MS_CTX_ENABLE_GRAPH_KERNEL)
     .value("enable_reduce_precision", MsCtxParam::MS_CTX_ENABLE_REDUCE_PRECISION)
@@ -133,7 +132,6 @@ void RegMsContext(const py::module *m) {
     .value("max_call_depth", MsCtxParam::MS_CTX_MAX_CALL_DEPTH)
     .value("env_config_path", MsCtxParam::MS_CTX_ENV_CONFIG_PATH)
     .value("graph_kernel_flags", MsCtxParam::MS_CTX_GRAPH_KERNEL_FLAGS)
-    .value("grad_for_scalar", MsCtxParam::MS_CTX_GRAD_FOR_SCALAR)
     .value("pynative_synchronize", MsCtxParam::MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE)
     .value("disable_format_transform", MsCtxParam::MS_CTX_DISABLE_FORMAT_TRANSFORM)
     .value("memory_offload", MsCtxParam::MS_CTX_ENABLE_MEM_OFFLOAD)
