@@ -32,7 +32,8 @@ from mindspore import context
 from mindspore._c_expression import init_pipeline, update_func_graph_hyper_params, Cell_, FuncGraph, MixedPrecisionType
 from mindspore import _checkparam as Validator
 from mindspore.common import dtype as mstype
-from mindspore.common.api import _cell_graph_executor, _pynative_executor, _get_args_for_run, cells_compile_cache, _no_grad
+from mindspore.common.api import _cell_graph_executor, _pynative_executor, _get_args_for_run, cells_compile_cache, \
+    _no_grad
 from mindspore.common.api import _generate_branch_control_input, _convert_python_data, _get_args_for_run_predict
 from mindspore.common.api import _process_dyn_args, _generate_dyn_compile_args
 from mindspore.common.parameter import Parameter, ParameterTuple
@@ -44,6 +45,7 @@ from mindspore.parallel.shard import Shard
 from mindspore._check_jit_forbidden_api import jit_forbidden_register
 from mindspore.common._decorator import deprecated
 from mindspore.common._register_for_recompute import recompute_registry
+
 
 class Cell(Cell_):
     """
@@ -109,34 +111,32 @@ class Cell(Cell_):
     def __init__(self, auto_prefix=True, flags=None):
         Cell_.__init__(self, self._cell_tag)
         Cell.total_instance_count += 1
-        self.instance_count = Cell.total_instance_count
-        self._params = OrderedDict()
-        self._cells = OrderedDict()
-        self._params_list = OrderedDict()
-        self._primitives = OrderedDict()
-        self.training = False
-        self.requires_grad = False
-        self.pynative = False
-        self._attr_synced = False
-        self._param_prefix = ''
-        self._auto_prefix = auto_prefix
-        self._scope = None
-        self._phase = 'train'
-        self._parameter_layout_dict = {}
-        self._parallel_parameter_name_list = ()
-        self._parallel_parameter_merge_net_dict = {}
-        self._create_time = int(time.time() * 1e9)
-        self.arguments_key = ""
-        self.compile_cache = set()
-        self.phase_cache = dict()
-        cells_compile_cache[id(self)] = self.compile_cache
-        self.parameter_broadcast_done = False
-        self._id = 1
-        self.exist_names = set("")
-        self.exist_objs = set()
-        self._recompute_cell = None
-        self.mixed_precision_type = None
-        self.sig = inspect.signature(self.construct)
+        super().__setattr__("_params", OrderedDict())
+        super().__setattr__("_cells", OrderedDict())
+        super().__setattr__("_params_list", OrderedDict())
+        super().__setattr__("_primitives", None)
+        super().__setattr__("training", False)
+        super().__setattr__("requires_grad", False)
+        super().__setattr__("pynative", False)
+        super().__setattr__("_attr_synced", False)
+        super().__setattr__("_param_prefix", '')
+        super().__setattr__("_auto_prefix", auto_prefix)
+        super().__setattr__("_scope", None)
+        super().__setattr__("_phase", 'train')
+        super().__setattr__("_parameter_layout_dict", None)
+        super().__setattr__("_parallel_parameter_name_list", None)
+        super().__setattr__("_parallel_parameter_merge_net_dict", None)
+        super().__setattr__("_create_time", int(time.time() * 1e9))
+        super().__setattr__("arguments_key", "")
+        super().__setattr__("_compile_cache", None)
+        super().__setattr__("_phase_cache", None)
+        super().__setattr__("parameter_broadcast_done", False)
+        super().__setattr__("_id", 1)
+        super().__setattr__("_exist_names", None)
+        super().__setattr__("_exist_objs", None)
+        super().__setattr__("_recompute_cell", None)
+        super().__setattr__("mixed_precision_type", None)
+        super().__setattr__("_sig", None)
         init_pipeline()
 
         # call gc to release GE session resources used by non-used cell objects
@@ -148,29 +148,28 @@ class Cell(Cell_):
         self._bprop_debug = False
 
         # hook
-        self._forward_pre_hook = OrderedDict()
-        self._forward_hook = OrderedDict()
-        self._backward_pre_hook = OrderedDict()
-        self._cell_backward_pre_hook = None
-        self._backward_hook = OrderedDict()
-        self._cell_backward_hook = None
-        self._is_recursion_hook = False
-
-        self.cell_type = None
-        self.cast = Cast()
-        self._has_config_recompute = False
-        self._user_parameters = []
-        self._dynamic_shape_inputs = None
-        self._compile_args = None
-        self.saved_dynamic_shape = None
-        self._jit_config_dict = dict()
-        self.grad_ops_label = False
-        self.ge_sync_data = False
-        self._is_check_and_refresh = False
-        self._amp_level = ""
-        self._init_flag = False
-        self._shard_fn = None
-        self.has_bprop = False
+        super().__setattr__("_forward_pre_hook", None)
+        super().__setattr__("_forward_hook", None)
+        super().__setattr__("_backward_pre_hook", None)
+        super().__setattr__("_cell_backward_pre_hook", None)
+        super().__setattr__("_backward_hook", None)
+        super().__setattr__("_cell_backward_hook", None)
+        super().__setattr__("_is_recursion_hook", False)
+        super().__setattr__("_cast", None)
+        super().__setattr__("cell_type", None)
+        super().__setattr__("_has_config_recompute", False)
+        super().__setattr__("_user_parameters", None)
+        super().__setattr__("_dynamic_shape_inputs", None)
+        super().__setattr__("_compile_args", None)
+        super().__setattr__("saved_dynamic_shape", None)
+        super().__setattr__("_jit_config_dict", None)
+        super().__setattr__("grad_ops_label", False)
+        super().__setattr__("ge_sync_data", False)
+        super().__setattr__("_is_check_and_refresh", False)
+        super().__setattr__("_amp_level", "")
+        super().__setattr__("_init_flag", False)
+        super().__setattr__("_shard_fn", None)
+        super().__setattr__("has_bprop", False)
         if hasattr(self, "bprop"):
             self.has_bprop = True
 
@@ -186,6 +185,91 @@ class Cell(Cell_):
 
     def __bool__(self):
         return True
+
+    @property
+    def compile_cache(self):
+        if self._compile_cache is None:
+            super().__setattr__("_compile_cache", set())
+            cells_compile_cache[id(self)] = self.compile_cache
+        return self._compile_cache
+
+    @property
+    def phase_cache(self):
+        if self._phase_cache is None:
+            super().__setattr__("_phase_cache", dict())
+        return self._phase_cache
+
+    @property
+    def exist_objs(self):
+        if self._exist_objs is None:
+            super().__setattr__("_exist_objs", set())
+        return self._exist_objs
+
+    @property
+    def primitives(self):
+        if self._primitives is None:
+            super().__setattr__("_primitives", OrderedDict())
+        return self._primitives
+
+    @property
+    def exist_names(self):
+        if self._exist_names is None:
+            super().__setattr__("_exist_names", set(""))
+        return self._exist_names
+
+    @property
+    def sig(self):
+        if self._sig is None:
+            super().__setattr__("_sig", inspect.signature(self.construct))
+        return self._sig
+
+    @property
+    def forward_pre_hook(self):
+        if self._forward_pre_hook is None:
+            super().__setattr__("_forward_pre_hook", OrderedDict())
+        return self._forward_pre_hook
+
+    @property
+    def forward_hook(self):
+        if self._forward_hook is None:
+            super().__setattr__("_forward_hook", OrderedDict())
+        return self._forward_hook
+
+    @property
+    def backward_pre_hook(self):
+        if self._backward_pre_hook is None:
+            super().__setattr__("_backward_pre_hook", OrderedDict())
+        return self._backward_pre_hook
+
+    @property
+    def backward_hook(self):
+        if self._backward_hook is None:
+            super().__setattr__("_backward_hook", OrderedDict())
+        return self._backward_hook
+
+    @property
+    def user_parameters(self):
+        if self._user_parameters is None:
+            super().__setattr__("_user_parameters", [])
+        return self._user_parameters
+
+    @user_parameters.setter
+    def user_parameters(self, value):
+        # pylint: disable=E0203
+        if not isinstance(value, list):
+            raise TypeError(
+                f"For 'Cell', the property '_user_parameters' must be list type, but got type {type(value)}.")
+        self._user_parameters = value
+
+    @property
+    def cast(self):
+        if self._cast is None:
+            self._cast = Cast()
+        return self._cast
+
+    @cast.setter
+    def cast(self, value):
+        self._cast = value
 
     @property
     def _cell_tag(self):
@@ -298,6 +382,8 @@ class Cell(Cell_):
         `parameter_layout_dict` represents the tensor layout of a parameter, which is inferred by shard strategy and
         distributed operator information.
         """
+        if self._parameter_layout_dict is None:
+            self._parameter_layout_dict = {}
         return self._parameter_layout_dict
 
     @property
@@ -313,6 +399,8 @@ class Cell(Cell_):
 
     @property
     def parallel_parameter_name_list(self):
+        if self._parallel_parameter_name_list is None:
+            self._parallel_parameter_name_list = []
         return self._parallel_parameter_name_list
 
     @parallel_parameter_name_list.setter
@@ -369,6 +457,8 @@ class Cell(Cell_):
 
     @property
     def parallel_parameter_merge_net_dict(self):
+        if self._parallel_parameter_merge_net_dict is None:
+            self._parallel_parameter_merge_net_dict = {}
         return self._parallel_parameter_merge_net_dict
 
     @parallel_parameter_merge_net_dict.setter
@@ -380,7 +470,16 @@ class Cell(Cell_):
 
     @property
     def jit_config_dict(self):
+        if self._jit_config_dict is None:
+            self._jit_config_dict = dict()
         return self._jit_config_dict
+
+    @jit_config_dict.setter
+    def jit_config_dict(self, value):
+        if not isinstance(value, dict):
+            raise TypeError(
+                f"For 'Cell', the property 'jit_config_dict' must be dict type, but got type {type(value)}.")
+        self._jit_config_dict = value
 
     @property
     def enable_backward_hook(self):
@@ -426,41 +525,8 @@ class Cell(Cell_):
             object.__delattr__(self, name)
         self._attr_synced = False
 
-    def _cast_mixed_precision_inputs(self, inputs, dst_type):
-        """Cast input for mixed precision"""
-        res = list()
-        for item in inputs:
-            if isinstance(item, tuple):
-                res.append(self._cast_mixed_precision_inputs(item, dst_type))
-            elif isinstance(item, float):
-                res.append(self.cast(item, dst_type))
-            elif hasattr(item, "dtype") and item.dtype in \
-                    {mstype.float16, mstype.float32, mstype.float64, mstype.bfloat16} and item.dtype != dst_type:
-                res.append(self.cast(item, dst_type))
-            else:
-                res.append(item)
-        return tuple(res)
-
-    def cast_inputs(self, inputs, dst_type):
-        """
-        Cast inputs to specified type.
-
-        Args:
-            inputs (tuple[Tensor]): The cell inputs.
-            dst_type (mindspore.dtype): The specified data type.
-
-        returns:
-            tuple[Tensor], the result with destination data type.
-        """
-        res = list()
-        for item in inputs:
-            if isinstance(item, tuple):
-                res.append(self.cast_inputs(item, dst_type))
-            else:
-                res.append(self.cast(item, dst_type))
-        return tuple(res)
-
     def _do_parameter_broadcast(self):
+        # pylint: disable=E0203
         if context.get_auto_parallel_context("parallel_mode") == ParallelMode.DATA_PARALLEL:
             if not self.parameter_broadcast_done:
                 _pynative_executor.parameter_broadcast(self, self.phase)
@@ -487,10 +553,10 @@ class Cell(Cell_):
 
     def _run_construct(self, *inputs, **kwargs):
         """Run the construct function"""
-        if self._forward_pre_hook:
+        if self.forward_pre_hook:
             inputs = self._run_forward_pre_hook(inputs)
 
-        if self._backward_hook:
+        if self.backward_hook:
             output = self._backward_hook_construct(*inputs, **kwargs)
         elif self._shard_fn is not None:
             output = self._shard_fn(*inputs, **kwargs)
@@ -501,10 +567,10 @@ class Cell(Cell_):
         else:
             output = self.construct(*inputs, **kwargs)
 
-        if self._forward_hook:
+        if self.forward_hook:
             output = self._run_forward_hook(inputs, output)
 
-        if self._backward_pre_hook:
+        if self.backward_pre_hook:
             output = self._run_backward_pre_hook(output)
 
         return output
@@ -543,8 +609,9 @@ class Cell(Cell_):
     def _hook_fn_registered(self):
         '''Hook function in graph mode'''
         # Check super().__init__() in graph mode.
+        # pylint: disable=E0203
         try:
-            if self._forward_pre_hook or self._forward_hook or self._backward_pre_hook or self._backward_hook:
+            if self.forward_pre_hook or self.forward_hook or self.backward_pre_hook or self.backward_hook:
                 return True
         except AttributeError as e:
             raise AttributeError(f"The '{type(self).__name__}' object does not inherit attribute from 'cell'. "
@@ -558,7 +625,7 @@ class Cell(Cell_):
 
     def _get_prims_recursively(self):
         all_prims = list()
-        for _, value in self._primitives.items():
+        for _, value in self.primitives.items():
             if value:
                 all_prims.append(value)
 
@@ -657,27 +724,6 @@ class Cell(Cell_):
         self._shard_fn = fn
         return fn
 
-    def auto_cast_inputs(self, inputs):
-        """
-        Auto cast inputs in mixed precision scenarios.
-
-        Args:
-            inputs (tuple): the inputs of construct.
-
-        Returns:
-            Tuple, the inputs after data type cast.
-        """
-        msg = f"'auto_cast_inputs' is deprecated from version 2.0 and will be removed in a future version."
-        logger.warning(msg)
-        cast_inputs = inputs
-        mixed_type = self.get_mixed_precision_type()
-        if mixed_type == MixedPrecisionType.FP16:
-            cast_inputs = self._cast_mixed_precision_inputs(inputs, mstype.float16)
-        if mixed_type == MixedPrecisionType.FP32:
-            cast_inputs = self._cast_mixed_precision_inputs(inputs, mstype.float32)
-
-        return cast_inputs
-
     def _init_check(self):
         for param in self.get_parameters(expand=False):
             if param.has_init:
@@ -685,6 +731,7 @@ class Cell(Cell_):
         self._init_flag = True
 
     def _self_check(self):
+        # pylint: disable=E0203
         if not self._is_check_and_refresh:
             self.check_names_and_refresh_name()
             self._is_check_and_refresh = True
@@ -726,7 +773,7 @@ class Cell(Cell_):
             self._self_check()
 
         if not (self.requires_grad or self._dynamic_shape_inputs or self.mixed_precision_type):
-            if not (self._forward_pre_hook or self._forward_hook or self._backward_pre_hook or self._backward_hook or
+            if not (self.forward_pre_hook or self.forward_hook or self.backward_pre_hook or self.backward_hook or
                     self._shard_fn or self._recompute_cell or (self.has_bprop and _pynative_executor.requires_grad())):
                 return self.construct(*args, **kwargs)
 
@@ -740,7 +787,7 @@ class Cell(Cell_):
         """
         self._call_pre_process(*args, **kwargs)
 
-        if not (self._forward_pre_hook or self._forward_hook or self._backward_pre_hook or self._backward_hook or
+        if not (self.forward_pre_hook or self.forward_hook or self.backward_pre_hook or self.backward_hook or
                 self._shard_fn or self._recompute_cell or self.has_bprop):
             output = self.construct(*args, **kwargs)
         else:
@@ -922,7 +969,7 @@ class Cell(Cell_):
         else:
             if isinstance(value, Primitive):
                 value.set_prim_instance_name(name)
-                self._primitives[name] = value
+                self.primitives[name] = value
             object.__setattr__(self, name, value)
         if name not in Cell.IGNORE_LIST:
             self._attr_synced = False
@@ -1119,7 +1166,7 @@ class Cell(Cell_):
         """
         self._compile_args = self._get_compile_args(args)
         _cell_graph_executor.compile(self, *self._compile_args, phase=self.phase,
-                                     jit_config_dict=self._jit_config_dict, **kwargs)
+                                     jit_config_dict=self.jit_config_dict, **kwargs)
 
     def compile_and_run(self, *args, **kwargs):
         """
@@ -1459,7 +1506,7 @@ class Cell(Cell_):
 
         Validator.check_str_by_regular(prefix)
         for name, param in self.parameters_and_names(expand=recurse):
-            if name in self._user_parameters:
+            if name in self.user_parameters:
                 continue
             if prefix != '':
                 param.is_init = False
@@ -2041,10 +2088,10 @@ class Cell(Cell_):
             >>> jitconfig = ms.JitConfig()
             >>> net.set_jit_config(jitconfig)
         """
-        if self._jit_config_dict:
+        if self.jit_config_dict:
             logger.warning("For Cell, jit config can only be set once, ignore this setting.")
         else:
-            self._jit_config_dict = jit_config.jit_config_dict
+            self.jit_config_dict = jit_config.jit_config_dict
 
     def flatten_weights(self, fusion_size=0):
         """
@@ -2124,8 +2171,8 @@ class Cell(Cell_):
             return HookHandle()
         if not check_hook_fn("register_forward_pre_hook", hook_fn):
             return HookHandle()
-        handle = HookHandle(self._forward_pre_hook)
-        self._forward_pre_hook[handle.handle_id] = hook_fn
+        handle = HookHandle(self.forward_pre_hook)
+        self.forward_pre_hook[handle.handle_id] = hook_fn
         return handle
 
     def _run_forward_pre_hook(self, inputs):
@@ -2142,7 +2189,7 @@ class Cell(Cell_):
         ``Ascend`` ``GPU`` ``CPU``
         """
         forward_pre_hook_inputs = inputs
-        for fn in self._forward_pre_hook.values():
+        for fn in self.forward_pre_hook.values():
             ret = fn(self, forward_pre_hook_inputs)
             if ret is not None:
                 if not isinstance(ret, tuple):
@@ -2222,8 +2269,8 @@ class Cell(Cell_):
             return HookHandle()
         if not check_hook_fn("register_forward_hook", hook_fn):
             return HookHandle()
-        handle = HookHandle(self._forward_hook)
-        self._forward_hook[handle.handle_id] = hook_fn
+        handle = HookHandle(self.forward_hook)
+        self.forward_hook[handle.handle_id] = hook_fn
         return handle
 
     def _run_forward_hook(self, inputs, output):
@@ -2241,7 +2288,7 @@ class Cell(Cell_):
         ``Ascend`` ``GPU`` ``CPU``
         """
         forward_hook_output = output
-        for fn in self._forward_hook.values():
+        for fn in self.forward_hook.values():
             ret = fn(self, inputs, forward_hook_output)
             if ret is not None:
                 forward_hook_output = ret
@@ -2309,16 +2356,17 @@ class Cell(Cell_):
             >>> print(output)
             (Tensor(shape=[1], dtype=Float32, value= [ 2.00000000e+00]),)
         """
+        # pylint: disable=E0203
         if context._get_mode() == context.GRAPH_MODE:
             return HookHandle()
         if not check_hook_fn("register_backward_pre_hook", hook_fn):
             return HookHandle()
-        handle = HookHandle(self._backward_pre_hook)
-        self._backward_pre_hook[handle.handle_id] = hook_fn
+        handle = HookHandle(self.backward_pre_hook)
+        self.backward_pre_hook[handle.handle_id] = hook_fn
         if self._cell_backward_pre_hook is None:
             # Generate a CellBackwardHook prim, and add function for it
             self._cell_backward_pre_hook = inner.CellBackwardHook(self.cls_name + "(" + str(id(self)) + ")",
-                                                                  self, self._backward_pre_hook)
+                                                                  self, self.backward_pre_hook)
             self._cell_backward_pre_hook.register_backward_pre_hook()
         return handle
 
@@ -2402,16 +2450,17 @@ class Cell(Cell_):
             >>> print(output)
             (Tensor(shape=[1], dtype=Float32, value= [ 2.00000000e+00]),)
         """
+        # pylint: disable=E0203
         if context._get_mode() == context.GRAPH_MODE:
             return HookHandle()
         if not check_hook_fn("register_backward_hook", hook_fn):
             return HookHandle()
-        handle = HookHandle(self._backward_hook)
-        self._backward_hook[handle.handle_id] = hook_fn
+        handle = HookHandle(self.backward_hook)
+        self.backward_hook[handle.handle_id] = hook_fn
         if self._cell_backward_hook is None:
             # Generate a CellBackwardHook prim, and add function for it
             self._cell_backward_hook = inner.CellBackwardHook(self.cls_name + "(" + str(id(self)) + ")",
-                                                              self, self._backward_hook)
+                                                              self, self.backward_hook)
             self._cell_backward_hook.register_backward_hook()
         return handle
 
@@ -2512,7 +2561,7 @@ class Cell(Cell_):
         """
         Set the model parallel communication in cell recomputed.
         """
-        for _, value in self._primitives.items():
+        for _, value in self.primitives.items():
             if value:
                 value.add_prim_attr("recompute_comm_op", mp_comm_recompute)
         for cell in self.cells():
@@ -2529,7 +2578,7 @@ class Cell(Cell_):
         """
         Slice the cell output which would remains in memory.
         """
-        for _, value in self._primitives.items():
+        for _, value in self.primitives.items():
             if value:
                 value.add_prim_attr("slice_activation", slice_activation)
         for cell in self.cells():
@@ -2539,6 +2588,7 @@ class Cell(Cell_):
         """
         Set the cell recomputed.
         """
+        # pylint: disable=E0203
         Validator.check_bool(mode)
         Validator.check_bool(output_recompute)
         if not self._has_config_recompute:
@@ -2666,24 +2716,11 @@ class Cell(Cell_):
         for op in all_ops:
             op.place(role, rank_id)
 
-    def _mixed_precision_cast(self, inputs):
-        mixed_type = self.get_mixed_precision_type()
-        if mixed_type == MixedPrecisionType.NOTSET:
-            return inputs
-        if mixed_type == MixedPrecisionType.FP16:
-            cast_type = mstype.float16
-        elif mixed_type == MixedPrecisionType.BF16:
-            cast_type = mstype.bfloat16
-        else:
-            cast_type = mstype.float32
-        cast_inputs = self._cast_mixed_precision_inputs(inputs, cast_type)
-        return cast_inputs
-
     def _get_attr_from_cell(self, network):
         if not isinstance(network, Cell):
             return
         if hasattr(network, "jit_config_dict"):
-            self._jit_config_dict = network.jit_config_dict
+            self.jit_config_dict = network.jit_config_dict
         if hasattr(network, "_amp_level"):
             self._amp_level = getattr(network, "_amp_level")
 

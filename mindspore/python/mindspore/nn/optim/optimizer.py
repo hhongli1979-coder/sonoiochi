@@ -280,7 +280,7 @@ class Optimizer(Cell):
                 break
         # set user's parameters as local parameters
         for param in self._parameters:
-            self._user_parameters.append(param.name)
+            self.user_parameters.append(param.name)
         ps_filter = lambda x: x.is_param_ps
         self.ps_parameters = tuple(ps_filter(x) for x in self._parameters)
         cache_filter = lambda x: x.cache_enable
