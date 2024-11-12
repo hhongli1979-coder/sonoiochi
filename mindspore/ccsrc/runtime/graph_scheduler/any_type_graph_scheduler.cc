@@ -419,7 +419,7 @@ void AnyTypeGraphScheduler::FixDeviceTensorStoreKeyInActor(const std::vector<Abs
             MS_LOG(DEBUG) << "Add device tensor store for front node:" << front_node->DebugString()
                           << " by node:" << pair.second->DebugString() << " device tensor:" << device_tensor
                           << " for actor:" << actor->GetAID();
-            SchedulerHelper::AddDeviceTensorStore(front_node.get(), device_tensor);
+            SchedulerHelper::AddDeviceTensorStore(front_node, device_tensor);
             PrepareDataForValueNode(pair.second, actor->device_contexts_[0]);
           } else {
             MS_LOG(WARNING) << "Failed to get device tensor store by front node:" << front_node->DebugString()
@@ -592,7 +592,7 @@ void AnyTypeGraphScheduler::Optimize(const ActorSetPtr &actor_set,
                       << " device type:" << device_context->GetDeviceType()
                       << " type:" << other_type_device_tensor->type_id()
                       << " for actor:" << any_type_kernel_actor->GetAID();
-        SchedulerHelper::AddDeviceTensorStore(backend_node_with_index.first.get(), other_type_device_tensor);
+        SchedulerHelper::AddDeviceTensorStore(backend_node_with_index.first, other_type_device_tensor);
       }
 
       MS_LOG(INFO) << "Get backend:" << backend_node_with_index.first->DebugString()

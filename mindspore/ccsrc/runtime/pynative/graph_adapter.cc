@@ -299,7 +299,7 @@ void GraphAdapter::HandleBackoffValueNode(const ValueNodePtr &value_node, const 
     new_device_tensor->set_from_persistent_mem(true);
     MS_LOG(DEBUG) << "Create backoff device tensor:" << new_device_tensor << " type:" << new_device_tensor->type_id()
                   << " for ValueNode " << value_node->ToString();
-    runtime::SchedulerHelper::AddDeviceTensorStore(front_node.get(), new_device_tensor);
+    runtime::SchedulerHelper::AddDeviceTensorStore(front_node, new_device_tensor);
   }
 }
 

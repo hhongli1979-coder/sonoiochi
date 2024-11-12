@@ -157,5 +157,6 @@ void GraphParameterStore::FillBuffer(size_t idx, const std::vector<TensorPtr> &t
   }
   buffers_[idx] = tensors;
 }
+
 }  // namespace runtime
 }  // namespace mindspore
