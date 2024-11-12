@@ -1,0 +1,7 @@
+__abs__:
+  description: |
+    __abs__(self) -> Tensor
+    
+    Alias for :func:`mindspore.Tensor.abs`.
+    
+    For details, please refer to func `mindspore.Tensor.abs`.
