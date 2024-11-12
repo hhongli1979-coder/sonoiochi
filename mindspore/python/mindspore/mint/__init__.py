@@ -41,7 +41,8 @@ from mindspore.ops.function.math_func import roll
 # 2
 from mindspore.ops.function.math_func import sin
 # 3
-from mindspore.ops.function.clip_func import clamp
+from mindspore.mint.functional_overload import clamp
+from mindspore.mint.functional_overload import clip
 # 4
 from mindspore.ops.auto_generate import sinc
 from mindspore.ops.auto_generate import sinh
