@@ -32,7 +32,8 @@ from mindspore import context
 from mindspore._c_expression import init_pipeline, update_func_graph_hyper_params, Cell_, FuncGraph, MixedPrecisionType
 from mindspore import _checkparam as Validator
 from mindspore.common import dtype as mstype
-from mindspore.common.api import _cell_graph_executor, _pynative_executor, _get_args_for_run, cells_compile_cache, _no_grad
+from mindspore.common.api import _cell_graph_executor, _pynative_executor, _get_args_for_run, cells_compile_cache, \
+    _no_grad
 from mindspore.common.api import _generate_branch_control_input, _convert_python_data, _get_args_for_run_predict
 from mindspore.common.api import _process_dyn_args, _generate_dyn_compile_args
 from mindspore.common.parameter import Parameter, ParameterTuple
@@ -44,6 +45,7 @@ from mindspore.parallel.shard import Shard
 from mindspore._check_jit_forbidden_api import jit_forbidden_register
 from mindspore.common._decorator import deprecated
 from mindspore.common._register_for_recompute import recompute_registry
+
 
 class Cell(Cell_):
     """
@@ -113,7 +115,7 @@ class Cell(Cell_):
         self._params = OrderedDict()
         self._cells = OrderedDict()
         self._params_list = OrderedDict()
-        self._primitives = OrderedDict()
+        self._primitives = None
         self.training = False
         self.requires_grad = False
         self.pynative = False
@@ -122,21 +124,20 @@ class Cell(Cell_):
         self._auto_prefix = auto_prefix
         self._scope = None
         self._phase = 'train'
-        self._parameter_layout_dict = {}
-        self._parallel_parameter_name_list = ()
-        self._parallel_parameter_merge_net_dict = {}
+        self._parameter_layout_dict = None
+        self._parallel_parameter_name_list = None
+        self._parallel_parameter_merge_net_dict = None
         self._create_time = int(time.time() * 1e9)
         self.arguments_key = ""
-        self.compile_cache = set()
-        self.phase_cache = dict()
-        cells_compile_cache[id(self)] = self.compile_cache
+        self._compile_cache = None
+        self._phase_cache = None
         self.parameter_broadcast_done = False
         self._id = 1
-        self.exist_names = set("")
-        self.exist_objs = set()
+        self._exist_names = None
+        self._exist_objs = None
         self._recompute_cell = None
         self.mixed_precision_type = None
-        self.sig = inspect.signature(self.construct)
+        self._sig = None
         init_pipeline()
 
         # call gc to release GE session resources used by non-used cell objects
@@ -163,7 +164,7 @@ class Cell(Cell_):
         self._dynamic_shape_inputs = None
         self._compile_args = None
         self.saved_dynamic_shape = None
-        self._jit_config_dict = dict()
+        self._jit_config_dict = None
         self.grad_ops_label = False
         self.ge_sync_data = False
         self._is_check_and_refresh = False
@@ -186,6 +187,43 @@ class Cell(Cell_):
 
     def __bool__(self):
         return True
+
+    @property
+    def compile_cache(self):
+        if self._compile_cache is None:
+            self._compile_cache = set()
+            cells_compile_cache[id(self)] = self.compile_cache
+        return self._compile_cache
+
+    @property
+    def phase_cache(self):
+        if self._phase_cache is None:
+            self._phase_cache = dict()
+        return self._phase_cache
+
+    @property
+    def exist_objs(self):
+        if self._exist_objs is None:
+            self._exist_objs = set()
+        return self._exist_objs
+
+    @property
+    def primitives(self):
+        if self._primitives is None:
+            self._primitives = OrderedDict()
+        return self._primitives
+
+    @property
+    def exist_names(self):
+        if self._exist_names is None:
+            self._exist_names = set("")
+        return self._exist_names
+
+    @property
+    def sig(self):
+        if self._sig is None:
+            self._sig = inspect.signature(self.construct)
+        return self._sig
 
     @property
     def _cell_tag(self):
@@ -298,6 +336,8 @@ class Cell(Cell_):
         `parameter_layout_dict` represents the tensor layout of a parameter, which is inferred by shard strategy and
         distributed operator information.
         """
+        if self._parameter_layout_dict is None:
+            self._parameter_layout_dict = {}
         return self._parameter_layout_dict
 
     @property
@@ -313,6 +353,8 @@ class Cell(Cell_):
 
     @property
     def parallel_parameter_name_list(self):
+        if self._parallel_parameter_name_list is None:
+            self._parallel_parameter_name_list = []
         return self._parallel_parameter_name_list
 
     @parallel_parameter_name_list.setter
@@ -369,6 +411,8 @@ class Cell(Cell_):
 
     @property
     def parallel_parameter_merge_net_dict(self):
+        if self._parallel_parameter_merge_net_dict is None:
+            self._parallel_parameter_merge_net_dict = {}
         return self._parallel_parameter_merge_net_dict
 
     @parallel_parameter_merge_net_dict.setter
@@ -380,7 +424,16 @@ class Cell(Cell_):
 
     @property
     def jit_config_dict(self):
+        if self._jit_config_dict is None:
+            self._jit_config_dict = dict()
         return self._jit_config_dict
+
+    @jit_config_dict.setter
+    def jit_config_dict(self, value):
+        if not isinstance(value, dict):
+            raise TypeError(
+                f"For 'Cell', the property 'jit_config_dict' must be dict type, but got type {type(value)}.")
+        self._jit_config_dict = value
 
     @property
     def enable_backward_hook(self):
@@ -558,7 +611,7 @@ class Cell(Cell_):
 
     def _get_prims_recursively(self):
         all_prims = list()
-        for _, value in self._primitives.items():
+        for _, value in self.primitives.items():
             if value:
                 all_prims.append(value)
 
@@ -922,7 +975,7 @@ class Cell(Cell_):
         else:
             if isinstance(value, Primitive):
                 value.set_prim_instance_name(name)
-                self._primitives[name] = value
+                self.primitives[name] = value
             object.__setattr__(self, name, value)
         if name not in Cell.IGNORE_LIST:
             self._attr_synced = False
@@ -1119,7 +1172,7 @@ class Cell(Cell_):
         """
         self._compile_args = self._get_compile_args(args)
         _cell_graph_executor.compile(self, *self._compile_args, phase=self.phase,
-                                     jit_config_dict=self._jit_config_dict, **kwargs)
+                                     jit_config_dict=self.jit_config_dict, **kwargs)
 
     def compile_and_run(self, *args, **kwargs):
         """
@@ -2041,10 +2094,10 @@ class Cell(Cell_):
             >>> jitconfig = ms.JitConfig()
             >>> net.set_jit_config(jitconfig)
         """
-        if self._jit_config_dict:
+        if self.jit_config_dict:
             logger.warning("For Cell, jit config can only be set once, ignore this setting.")
         else:
-            self._jit_config_dict = jit_config.jit_config_dict
+            self.jit_config_dict = jit_config.jit_config_dict
 
     def flatten_weights(self, fusion_size=0):
         """
@@ -2512,7 +2565,7 @@ class Cell(Cell_):
         """
         Set the model parallel communication in cell recomputed.
         """
-        for _, value in self._primitives.items():
+        for _, value in self.primitives.items():
             if value:
                 value.add_prim_attr("recompute_comm_op", mp_comm_recompute)
         for cell in self.cells():
@@ -2529,7 +2582,7 @@ class Cell(Cell_):
         """
         Slice the cell output which would remains in memory.
         """
-        for _, value in self._primitives.items():
+        for _, value in self.primitives.items():
             if value:
                 value.add_prim_attr("slice_activation", slice_activation)
         for cell in self.cells():
@@ -2683,7 +2736,7 @@ class Cell(Cell_):
         if not isinstance(network, Cell):
             return
         if hasattr(network, "jit_config_dict"):
-            self._jit_config_dict = network.jit_config_dict
+            self.jit_config_dict = network.jit_config_dict
         if hasattr(network, "_amp_level"):
             self._amp_level = getattr(network, "_amp_level")
 

@@ -1746,9 +1746,9 @@ class SymbolTree(Observer, Observable, NodeManager):
             new_net.insert_child_to_cell(c, self._origin_network.name_cells()[c])
         # merge primitives
         # pylint: disable=protected-access
-        primitives = self._cal_difference_set(self._origin_network._primitives.keys(), new_net._primitives.keys())
+        primitives = self._cal_difference_set(self._origin_network.primitives.keys(), new_net.primitives.keys())
         for p in primitives:
-            new_net._primitives[p] = self._origin_network._primitives[p] # pylint: disable=protected-access
+            new_net.primitives[p] = self._origin_network.primitives[p] # pylint: disable=protected-access
 
     def _process_duplicate_name_modules(self, module_ast: ast.Module):
         """Adjust names of imported modules with same name and different import path."""
