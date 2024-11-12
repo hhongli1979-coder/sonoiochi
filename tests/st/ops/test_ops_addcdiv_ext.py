@@ -53,7 +53,7 @@ def test_ops_addcdiv_ext_normal(mode):
     Expectation: expect correct result.
     """
     x1, x2, x3 = generate_random_input([1,3],[3,1],[1,3],np.float32)
-    value = 1
+    value = 1.0
     if mode == 'pynative':
         ms.context.set_context(mode=ms.PYNATIVE_MODE)
         output = addcdiv_ext_forward_func(ms.Tensor(x1), ms.Tensor(x2), ms.Tensor(x3), value=value)
