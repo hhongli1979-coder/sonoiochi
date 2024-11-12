@@ -68,6 +68,9 @@ std::vector<size_t> CheckRealOutput(const std::string &node_name, const size_t &
   if (node_name == "BatchNorm") {
     MS_LOG(INFO) << "loading node named " << node_name;
     (void)real_outputs.insert(real_outputs.cend(), {0, 3, 4});
+  } else if (node_name == "FlashAttentionScore") {
+    MS_LOG(INFO) << "loading node named " << node_name;
+    (void)real_outputs.insert(real_outputs.cend(), {0, 1, 3});
   } else {
     // by default, TensorLoader will load all outputs
     for (size_t j = 0; j < output_size; ++j) {
@@ -432,9 +435,16 @@ device::DeviceAddressPtr HandleOverflow(const std::vector<TensorInfoForDump> &te
 
   std::vector<KernelTensor *> kernel_tensors;
   for (const auto &tensor_info : tensor_info_list) {
-    if (tensor_info.io == kOutput) {
+	// modified by hank
+	#if 1
+	if (tensor_info.io == kInput) {
+		kernel_tensors.push_back(tensor_info.device_tensor->kernel_tensor().get());
+	}
+	#else
+	if (tensor_info.io == kOutput) {
       kernel_tensors.push_back(tensor_info.device_tensor->kernel_tensor().get());
     }
+	#endif
   }
   return datadump::CalCheckOverflowAsync(device_context, kernel_tensors, stream_id);
 }
