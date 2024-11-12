@@ -1119,9 +1119,9 @@ def einsum(equation, *operands):
     _equation, _operands = _einsum_convert_sublist(equation, *operands)
     _einsum_check_inputargs(_equation, _operands)
 
-    for operand in _operands:
-        if ops.is_sequence_shape_unknown(operand.shape) or ops.is_sequence_value_unknown(operand.shape):
-            raise ValueError(f"For einsum, the element of 'operands' can't be dynamic shape or dynamic rank.")
+    # for operand in _operands:
+    #     if ops.is_sequence_shape_unknown(operand.shape) or ops.is_sequence_value_unknown(operand.shape):
+    #         raise ValueError(f"For einsum, the element of 'operands' can't be dynamic shape or dynamic rank.")
 
     return _einsum(_equation, _operands)
 
