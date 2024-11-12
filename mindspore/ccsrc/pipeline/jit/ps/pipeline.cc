@@ -1242,7 +1242,7 @@ bool GraphExecutorPy::CompileInner(const py::object &source, const py::tuple &ar
   phase_ = py::cast<std::string>(phase);
   PhaseManager::GetInstance().set_phase(phase_);
   obj_desc_ = GetObjDesc(source);
-  MS_LOG(INFO) << "Start compiling, phase: " << phase_;
+  MS_LOG(INFO) << " compiling, phase: " << phase_;
 
   auto root_func_name = obj_desc_;
   std::replace(root_func_name.begin(), root_func_name.end(), '.', '_');
