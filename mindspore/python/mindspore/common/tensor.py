@@ -1668,6 +1668,34 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return self.abs()
 
+    def floor_(self):
+        r"""
+        Rounds a tensor down to the closest integer element-wise.
+
+        .. math::
+            out_i = \lfloor input_i \rfloor
+
+        .. warning::
+
+            This is an experimental API that is subject to change or deletion.
+
+        Returns:
+            Return a tensor with the same shape of input.
+
+        Supported Platforms:
+            ``Ascend``
+
+        Examples:
+            >>> import numpy as np
+            >>> import mindspore
+            >>> from mindspore import Tensor
+            >>> x = Tensor(np.array([1.1, 2.5, -1.5], mindspore.float32)
+            >>> x.floor_()
+            >>> print(x)
+            [1. 2. -2.]
+        """
+        return tensor_operator_registry.get('floor_')(self)
+
     def floor_divide(self, other):
         """
         For details, please refer to :func:`mindspore.ops.floor_divide`.
@@ -2322,6 +2350,11 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get("copy_")(self, src)
 
+    def clone(self):
+        """
+        For details, please refer to :func:`mindspore.ops.clone`.
+        """
+        return tensor_operator_registry.get("clone")(self)
 
     def scatter_add(self, indices, updates):
         """
@@ -2496,6 +2529,65 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
         return self.max(axis, keepdims) - self.min(axis, keepdims)
 
+    def clamp_(self, min=None, max=None):
+        r"""
+        Clamps tensor values between the specified minimum value and maximum value.
+
+        Limits the value of :math:`input` to a range, whose lower limit is `min` and upper limit is `max` .
+
+        .. warning::
+
+            This is an experimental API that is subject to change or deletion.
+
+        .. math::
+
+            out_i= \left\{
+            \begin{array}{align}
+                max & \text{ if } input_i\ge max \\
+                input_i & \text{ if } min \lt input_i \lt max \\
+                min & \text{ if } input_i \le min \\
+            \end{array}\right.
+
+        Note:
+            - `min` and `max` cannot be None at the same time;
+            - When `min` is None and `max` is not None, the elements in Tensor larger than `max` will become `max`;
+            - When `min` is not None and `max` is None, the elements in Tensor smaller than `min` will become `min`;
+            - If `min` is greater than `max`, the value of all elements in Tensor will be set to `max`;
+            - The data type of `input`, `min` and `max` should support implicit type conversion and cannot be bool type.
+
+        Args:
+            input (Tensor): Input data, which type is Tensor. Tensors of arbitrary dimensions are supported.
+            min (Union(Tensor, float, int), optional): The minimum value. Default: ``None`` .
+            max (Union(Tensor, float, int), optional): The maximum value. Default: ``None`` .
+
+        Returns:
+            Tensor, a clipped Tensor.
+            The data type and shape are the same as input.
+
+        Raises:
+            ValueError: If both `min` and `max` are None.
+            TypeError: If the type of `input` is not in Tensor.
+            TypeError: If the type of `min` is not in None, Tensor, float or int.
+            TypeError: If the type of `max` is not in None, Tensor, float or int.
+
+        Supported Platforms:
+            ``Ascend``
+
+        Examples:
+            >>> # case 1: the data type of input is Tensor
+            >>> import mindspore
+            >>> from mindspore import Tensor, ops
+            >>> import numpy as np
+            >>> min_value = Tensor(5, mindspore.float32)
+            >>> max_value = Tensor(20, mindspore.float32)
+            >>> input = Tensor(np.array([[1., 25., 5., 7.], [4., 11., 6., 21.]]), mindspore.float32)
+            >>> input.clamp_(min_value, max_value)
+            >>> print(input)
+            [[ 5. 20.  5.  7.]
+            [ 5. 11.  6. 20.]]
+        """
+        return tensor_operator_registry.get('clamp_')(self, min, max)
+
     def init_data(self, slice_index=None, shape=None, opt_shard_group=None):
         """
         Get the tensor format data of this Tensor.
@@ -2545,8 +2637,13 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             self.slice_shape_of_persistent_data_ = data_shape
             self.slice_num_of_persistent_data_ = slice_num_of_persistent_data
 
+        from mindspore.common.initializer import Zero as ZeroInitializer
+
         try:
-            data = np.ndarray(data_shape, dtype=mstype.dtype_to_nptype(self.dtype))
+            if isinstance(self.init, ZeroInitializer):
+                data = np.zeros(data_shape, dtype=mstype.dtype_to_nptype(self.dtype))
+            else:
+                data = np.ndarray(data_shape, dtype=mstype.dtype_to_nptype(self.dtype))
         except ValueError as e:
             msg = "Error shape={}".format(shape)
             logger.critical(msg)
@@ -2581,9 +2678,10 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
                     np.random.seed(self._np_seed)
                     self.init.seed, _ = self.seed
 
-        with seed_context(self.init):
-            if slice_num_of_persistent_data == 1:
-                self.init(data)
+        if not isinstance(self.init, ZeroInitializer):
+            with seed_context(self.init):
+                if slice_num_of_persistent_data == 1:
+                    self.init(data)
         self.init = None
 
         # At embedding cache scenes. When size of tensor is out of range, we store data to persistent storage
@@ -3997,7 +4095,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('mvlgamma')(self, p)
 
-
     def inner(self, other):
         r"""
         For details, please refer to :func:`mindspore.ops.inner`.
@@ -4031,8 +4128,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         For details, please refer to :func:`mindspore.ops.msort`.
         """
         return tensor_operator_registry.get('msort')(self)
-
-
 
     def new_zeros(self, size, dtype=None):
         r"""
@@ -4439,15 +4534,13 @@ def _check_tensor_input(input_data=None, dtype=None, shape=None, init=None):
         raise ValueError("init, dtype and shape must have values at the same time.")
 
     if input_data is not None:
-        if isinstance(input_data, np.ndarray) and input_data.ndim >= 1 and input_data.size == 0:
-            raise ValueError("input_data can not contain zero dimension.")
         if isinstance(input_data, (tuple, list)):
-            _check_sequence_shape(input_data)
-            if np.array(input_data).ndim >= 1 and np.array(input_data).size == 0:
-                raise ValueError("input_data can not contain zero dimension.")
-
-    if shape is not None and not (hasattr(init, "__enable_zero_dim__") and init.__enable_zero_dim__) and 0 in shape:
-        raise ValueError("Shape can not contain zero value.")
+            try:
+                _ = np.array(input_data)
+            except ValueError as e:
+                if "The requested array has an inhomogeneous shape" in str(e):
+                    raise TypeError(f"For Tensor, the input_data is {input_data} that contain unsupported element.")
+                raise
 
 
 def _check_tensor_dynamic_shape(dtype=None, shape=None, init=None):

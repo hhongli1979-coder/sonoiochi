@@ -53,9 +53,31 @@
 namespace mindspore {
 namespace device {
 namespace ascend {
+namespace {
+Format GetFormat(const tensor::TensorPtr &tensor) {
+  MS_EXCEPTION_IF_NULL(tensor);
+  auto format = Format::DEFAULT_FORMAT;
+  if (tensor->device_address() != nullptr) {
+    const auto temp_device_address = tensor->device_address();
+    auto const device_address = std::dynamic_pointer_cast<const DeviceAddress>(temp_device_address);
+    MS_EXCEPTION_IF_NULL(device_address);
+    if (device_address->device_name() != "CPU") {
+      auto const src_device_address = std::dynamic_pointer_cast<const AscendDeviceAddress>(temp_device_address);
+      MS_EXCEPTION_IF_NULL(src_device_address);
+      format = FromStrToEnum(src_device_address->format());
+    } else {
+      tensor->data_sync();
+      tensor->set_device_address(nullptr);
+    }
+  }
+  return format;
+}
+}  // namespace
+
 using DeviceMemInfo = std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>;
 
 ::ge::MemBlock *GeAllocator::Malloc(size_t size) {
+  MS_EXCEPTION_IF_NULL(res_manager_);
   auto addr = res_manager_->AllocateMemory(size);
   MS_LOG(DEBUG) << "GE Allocator malloc addr: " << addr << " size: " << size;
   if (addr == nullptr) {
@@ -67,8 +89,10 @@ using DeviceMemInfo = std::unordered_map<device::DeviceMemPtr, std::unordered_ma
 }
 
 void GeAllocator::Free(::ge::MemBlock *block) {
-  res_manager_->FreeMemory(block->GetAddr());
-  MS_LOG(DEBUG) << "GE Allocator free addr: " << block->GetAddr();
+  if (res_manager_) {
+    res_manager_->FreeMemory(block->GetAddr());
+    MS_LOG(DEBUG) << "GE Allocator free addr: " << block->GetAddr();
+  }
   delete block;
 }
 
@@ -580,10 +604,11 @@ size_t GeDeviceResManager::DefaultStream() const {
 
 std::pair<vector<size_t>, vector<size_t>> GeDeviceResManager::AllocDeviceMemoryForTensorList(
   const std::vector<tensor::TensorPtr> &tensor_list, bool enable_mem_align) {
+  MS_LOG(INFO) << "Start AllocDeviceMemoryForTensorList";
   MS_EXCEPTION_IF_NULL(mem_manager_);
   std::vector<size_t> before_padding_sizes = GetUniqueTensorListSize(tensor_list);
   if (enable_mem_align == false) {
-    size_t total_size = std::accumulate(before_padding_sizes.begin(), before_padding_sizes.end(), 0);
+    size_t total_size = std::accumulate(before_padding_sizes.begin(), before_padding_sizes.end(), IntToSize(0));
     auto stream_id = DefaultStream();
     auto total_align_size = device::MemoryManager::GetCommonAlignSize(total_size);
     auto device_ptr = mem_manager_->MallocMemFromMemPool(total_align_size, false, false, stream_id);
@@ -599,10 +624,12 @@ std::pair<vector<size_t>, vector<size_t>> GeDeviceResManager::AllocDeviceMemoryF
     char *ptr = reinterpret_cast<char *>(device_ptr);
     for (size_t i = 0; i < tensor_list.size(); ++i) {
       const auto &tensor = tensor_list[i];
+      auto format = GetFormat(tensor);
       auto device_address = CreateDeviceAddress(reinterpret_cast<void *>(ptr), before_padding_sizes[i], tensor->shape(),
-                                                Format::ND, tensor->data_type(), device_name, device_id, stream_id);
-      MS_LOG(DEBUG) << "Create DeviceAddress, ptr:" << ptr << ", size:" << before_padding_sizes[i]
-                    << ", shape:" << tensor->shape() << ", data_type:" << TypeIdToString(tensor->data_type());
+                                                format, tensor->data_type(), device_name, device_id, stream_id);
+      MS_LOG(DEBUG) << "Create DeviceAddress, ptr:" << reinterpret_cast<void *>(ptr)
+                    << ", size:" << before_padding_sizes[i] << ", shape:" << tensor->shape()
+                    << ", data_type:" << TypeIdToString(tensor->data_type());
       MS_EXCEPTION_IF_NULL(device_address);
       if (tensor->device_address() == nullptr) {
         device_address->SyncHostToDevice(before_padding_sizes[i], tensor->data_c());
@@ -643,7 +670,8 @@ std::pair<vector<size_t>, vector<size_t>> GeDeviceResManager::AllocDeviceMemoryF
   for (size_t i = 0; i < tensor_list.size(); ++i) {
     const auto &tensor = tensor_list[i];
     const auto &ptr = device_ptr_list[i];
-    auto device_address = CreateDeviceAddress(ptr, before_padding_sizes[i], tensor->shape(), Format::ND,
+    auto format = GetFormat(tensor);
+    auto device_address = CreateDeviceAddress(ptr, before_padding_sizes[i], tensor->shape(), format,
                                               tensor->data_type(), device_name, device_id, stream_id);
     MS_LOG(DEBUG) << "Create DeviceAddress, ptr:" << ptr << ", size:" << before_padding_sizes[i]
                   << ", shape:" << tensor->shape() << ", data_type:" << TypeIdToString(tensor->data_type());
@@ -824,6 +852,9 @@ void GeDeviceResManager::UceMemRepair(int32_t device_id) {
 
 void GeDeviceResManager::StopDevice(int32_t device_id) {
   UCEException::GetInstance().set_force_stop_flag(true);
+  // Wait 1 s to avoid stop device and suspension occur at the same time.
+  const int64_t kTimeToWait = 1;
+  std::this_thread::sleep_for(std::chrono::seconds(kTimeToWait));
   MS_LOG(INFO) << "Device id [" << device_id << "] stop device.";
   uint32_t timeout = 0;
   auto ret = CALL_ASCEND_API(aclrtDeviceTaskAbort, device_id, timeout);

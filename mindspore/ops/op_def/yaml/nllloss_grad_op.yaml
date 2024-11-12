@@ -27,4 +27,7 @@ nllloss_grad:
         name: NLLLossGrad
     function:
         disable: True
+    dispatch:
+        enable: True
+        Ascend: NLLLossGradAscend
 
