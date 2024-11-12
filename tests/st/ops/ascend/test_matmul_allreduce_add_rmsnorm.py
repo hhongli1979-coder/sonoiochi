@@ -50,9 +50,3 @@ def test_matmul_allreduce_addrmsnorm_forward_fusion():
     ret = os.system("msrun --worker_num=1 --local_worker_num=1 --join=True pytest -s --disable-warnings "
                     "matmul_allreduce_add_rmsnorm.py::test_matmul_allreduce_addrmsnorm_forward_fusion")
     assert ret == 0
-
-
-if __name__ == "__main__":
-    test_matmul_allreduce_addrmsnorm_forward()
-    test_matmul_allreduce_addrmsnorm_forward_dynamic_shape()
-    test_matmul_allreduce_addrmsnorm_forward_fusion()
