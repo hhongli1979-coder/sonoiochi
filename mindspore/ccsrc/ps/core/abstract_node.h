@@ -32,7 +32,6 @@
 #include "ps/core/node.h"
 #include "ps/core/node_info.h"
 #include "ps/core/recovery_base.h"
-#include "utils/ms_exception.h"
 
 namespace mindspore {
 namespace ps {

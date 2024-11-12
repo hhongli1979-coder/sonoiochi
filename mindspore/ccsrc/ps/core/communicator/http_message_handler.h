@@ -33,10 +33,8 @@
 #include <memory>
 #include <vector>
 #include "ps/core/comm_util.h"
-#include "utils/log_adapter.h"
 #include "ps/core/communicator/request_process_result_code.h"
 #include "nlohmann/json.hpp"
-#include "include/backend/distributed/ps/constants.h"
 
 namespace mindspore {
 namespace ps {

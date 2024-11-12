@@ -23,9 +23,6 @@
 #include <mutex>
 
 #include "actor/msg.h"
-#include "distributed/rpc/tcp/connection.h"
-#include "distributed/rpc/tcp/connection_pool.h"
-#include "distributed/rpc/tcp/event_loop.h"
 
 namespace mindspore {
 namespace distributed {

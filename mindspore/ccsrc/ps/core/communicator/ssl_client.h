@@ -31,9 +31,7 @@
 #include <condition_variable>
 #include <mutex>
 #include <atomic>
-#include "utils/log_adapter.h"
 #include "ps/core/comm_util.h"
-#include "include/backend/distributed/ps/constants.h"
 #include "ps/core/file_configuration.h"
 #include "include/backend/distributed/ps/ps_context.h"
 

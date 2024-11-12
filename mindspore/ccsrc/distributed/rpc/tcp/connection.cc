@@ -21,7 +21,6 @@
 
 #include "distributed/rpc/tcp/tcp_socket_operation.h"
 #include "distributed/rpc/tcp/ssl_socket_operation.h"
-#include "distributed/rpc/tcp/connection_pool.h"
 
 namespace mindspore {
 namespace distributed {

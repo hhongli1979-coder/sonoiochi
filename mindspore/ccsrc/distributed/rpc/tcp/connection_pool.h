@@ -23,7 +23,6 @@
 #include <mutex>
 
 #include "include/backend/distributed/rpc/tcp/constants.h"
-#include "distributed/rpc/tcp/connection.h"
 
 namespace mindspore {
 namespace distributed {

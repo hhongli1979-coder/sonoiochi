@@ -27,9 +27,7 @@
 #include <mutex>
 #include <unordered_map>
 
-#include "utils/hash_map.h"
 #include "include/common/utils/json_operation_utils.h"
-#include "include/backend/distributed/ps/constants.h"
 #include "utils/log_adapter.h"
 #include "ps/core/comm_util.h"
 #include "ps/core/configuration.h"

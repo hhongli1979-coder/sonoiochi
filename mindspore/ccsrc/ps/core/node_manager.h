@@ -33,8 +33,6 @@
 #include <deque>
 #include <algorithm>
 #include "ps/core/node.h"
-#include "utils/log_adapter.h"
-#include "utils/convert_utils_base.h"
 #include "ps/core/cluster_metadata.h"
 
 namespace mindspore {

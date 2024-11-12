@@ -25,7 +25,6 @@
 #include "ps/core/communicator/task_executor.h"
 #include "ps/core/communicator/communicator_base.h"
 #include "ps/core/communicator/http_msg_handler.h"
-#include "utils/ms_exception.h"
 
 namespace mindspore {
 namespace ps {
