@@ -50,6 +50,10 @@ FrontendOpRunInfoPtr GetOpRunInfo(const py::object &out, const py::args &args, c
   PyNativeAlgo::PyParser::ParseOpInputByPythonObj(op_run_info, args);
   // Set input abs
   const auto &original_params = jit_forward_graph->parameters();
+  if (op_run_info->input_size > original_params.size()) {
+    MS_LOG(EXCEPTION) << "The number of inputs: " << op_run_info->input_size
+                      << " should not greater than the number of parameters,which is : " << original_params.size();
+  }
   for (size_t i = 0; i < op_run_info->input_size; ++i) {
     op_run_info->op_grad_info->input_abs[i] = original_params[i]->abstract();
   }
@@ -599,13 +603,18 @@ py::object Jit::GradJit(const py::object &out, const py::args &args) {
     graph_phase_.clear();
     return ret;
   }
-
+  auto iter = jit_compile_info_.find(graph_phase_);
+  if (iter == jit_compile_info_.end()) {
+    MS_LOG(EXCEPTION) << "Cannot find graph phase: " << graph_phase_;
+  } else {
+    compile_info_ = iter->second;
+  }
   ValuePtr added_out_v = nullptr;
   const auto &op_run_info =
     GetOpRunInfo(out, args, graph_phase_, jit_forward_graph->modify_output(), jit_forward_graph, &added_out_v);
   PyNativeAlgo::Common::DumpGraphIR("jit_forward_graph.ir", jit_forward_graph);
   auto jit_grad_graph = executor->GetJitGradGraph(graph_phase_);
-  if (jit_compile_info_.at(graph_phase_).is_dynamic_shape_) {
+  if (compile_info_.is_dynamic_shape_) {
     grad_executor->set_use_dynamic_shape_process(true);
   }
 
