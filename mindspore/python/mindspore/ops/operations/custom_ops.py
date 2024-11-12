@@ -25,6 +25,7 @@ import inspect
 import importlib
 import platform
 import subprocess
+from abc import ABC, abstractmethod
 import numpy as np
 import mindspore as ms
 from mindspore._c_expression import Oplib, typing
@@ -40,6 +41,8 @@ from mindspore.communication.management import get_rank, GlobalComm
 from ._ms_kernel import determine_variable_usage
 from ._custom_grad import autodiff_bprop
 from ._pyfunc_registry import add_pyfunc
+from ._custom_ops_utils import load as load_custom_module
+from ._custom_ops_utils import CustomOpMuduleWrapper
 
 if platform.system() != "Windows":
     import fcntl
@@ -1127,3 +1130,55 @@ class Custom(ops.PrimitiveWithInfer):
             return output
         # pylint: disable=protected-access
         return ops.primitive._run_op(self, self.name, args)
+
+
+class CustomOpBuilder(ABC):
+    """CustomOpBuilder"""
+    _mindspore_path = None
+    _loaded_ops = {}
+
+    def __init__(self, name):
+        self.name = name
+        if CustomOpBuilder._mindspore_path is None:
+            CustomOpBuilder._mindspore_path = os.path.dirname(os.path.abspath(ms.__file__))
+
+    @abstractmethod
+    def sources(self):
+        """source files"""
+        raise NotImplementedError("the method \"source\" is not implemented.")
+
+    def include_paths(self):
+        """include paths"""
+        include_list = []
+        include_list.append(os.path.join(CustomOpBuilder._mindspore_path, "include"))
+        include_list.append(os.path.join(CustomOpBuilder._mindspore_path, "include", "third_party"))
+        return include_list
+
+    def cxx_args(self):
+        """cxx args"""
+        args = ['-fstack-protector-all', '-Wl,-z,relro,-z,now,-z,noexecstack', '-fPIC', '-pie',
+                '-Wl,--disable-new-dtags,--rpath', '-s']
+        return args
+
+    def extra_ldflags(self):
+        """extra ld flags"""
+        flags = [
+            '-L' + os.path.join(CustomOpBuilder._mindspore_path, 'lib'),
+            '-lmindspore_core',
+            '-lmindspore_backend'
+        ]
+        return flags
+
+    def load(self, verbose=True):
+        """load module"""
+        if self.name in CustomOpBuilder._loaded_ops:
+            return CustomOpBuilder._loaded_ops[self.name]
+
+        op_module = load_custom_module(name=self.name,
+                                       sources=self.sources(),
+                                       extra_include_paths=self.include_paths(),
+                                       extra_cflags=self.cxx_args(),
+                                       extra_ldflags=self.extra_ldflags(),
+                                       verbose=verbose)
+        mod = CustomOpBuilder._loaded_ops[self.name] = CustomOpMuduleWrapper(op_module)
+        return mod

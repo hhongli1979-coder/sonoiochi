@@ -29,6 +29,7 @@
 #include "runtime/pynative/op_executor.h"
 #include "runtime/pipeline/pipeline.h"
 #include "include/backend/mbuf_device_address.h"
+#include "kernel/include/custom/tensor.h"
 #include "pybind_api/ir/tensor_func_reg.h"
 
 namespace mindspore {
@@ -1094,6 +1095,9 @@ void RegMetaTensor(const py::module *m) {
         return TensorPy::MakeTensor(t[0].cast<py::array>());
       }));
   RegTensorFunc(&tensor_class);
+  (void)py::class_<mt::Tensor>(*m, "_MtTensor")
+    .def(py::init([](const TensorPtr &tensor) { return mt::Tensor(tensor); }), py::arg("input"))
+    .def("impl", &mt::Tensor::impl);
 }
 
 template <typename T>
