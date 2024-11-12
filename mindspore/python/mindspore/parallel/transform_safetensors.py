@@ -1051,6 +1051,10 @@ def _load_parallel_checkpoint(file_info):
     if len(file_list) == 1:
         logger.info("There is only one weight file in the directory, which will be automatically mapped.")
         file_name = os.path.join(total_safetensors_dir, file_list[0])
+        is_file = os.path.isfile(file_name)
+        if not is_file:
+            raise ValueError(f"For 'load_parallel_checkpoint', weight files must be included "
+                             f"in the `dst_safetensors_dir`.")
         with safe_open(file_name, framework="np") as f:
             keys = f.keys()
             values = len(keys) * [file_list[0]]
