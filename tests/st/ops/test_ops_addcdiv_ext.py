@@ -23,9 +23,9 @@ from tests.mark_utils import arg_mark
 ms.context.set_context(device_target="Ascend")
 
 def generate_random_input(shape1, shape2, shape3, dtype):
-    x1 = np.random.normal(0, 10, shape1).astype(dtype)
-    x2 = np.random.normal(0, 10, shape2).astype(dtype)
-    x3 = np.random.normal(0, 10, shape3).astype(dtype)
+    x1 = np.random.normal(0, 10, size=shape1).astype(dtype)
+    x2 = np.random.normal(0, 10, size=shape2).astype(dtype)
+    x3 = np.random.normal(0, 10, size=shape3).astype(dtype)
     return x1, x2, x3
 
 def generate_expect_forward_output(x1, x2, x3, value = 1):
