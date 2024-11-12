@@ -37,7 +37,7 @@ def generate_random_input(seed, b, s, k, n, dtype):
 
 def generate_expect_output(x1, x2, bias, residual, gamma, epsilon):
     mm_out = np.dot(x1, x2) + bias
-    allreduce_out = 2 * mm_out
+    allreduce_out = mm_out
     y = allreduce_out + residual
     d = y.size
     rms_y = np.sqrt(np.sum(y ** 2) / d + epsilon)
