@@ -34,7 +34,7 @@ tensor::BaseTensorPtr AddcdivExtAscendCustomize(const std::shared_ptr<OpRunner> 
   // Async
   PyBoostUtils::DispatchRun(
   std::make_shared<runtime::PyBoostDeviceTask>(
-    [op, input_tensor, tensor1_tensor, tensor2_tensor, value]() {
+    [op, input_tensor, tensor1_tensor, tensor2_tensor, value_imm]() {
       auto device_context = op->device_context();
       const auto &outputs = op->outputs();
       // Malloc for input tensors
