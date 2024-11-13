@@ -48,7 +48,6 @@ class AllToAllAllGatherBatchMatMulFusion : public NodePass {
                     const AnfNodeIndexList &bias_add_other_users, bool output_y2_flag, bool output_y3_flag);
 
   CNodePtr reshape_before_batch_matmul_cnode_;
-  CNodePtr first_concat_user_cnode_;
   CNodePtr alltoall_cnode_;
   CNodePtr allgather_cnode_;
   CNodePtr batch_matmul_cnode_;
