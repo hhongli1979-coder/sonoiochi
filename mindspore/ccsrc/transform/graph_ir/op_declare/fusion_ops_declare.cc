@@ -190,6 +190,14 @@ ATTR_MAP(GroupedMatmul) = EMPTY_ATTR_MAP;
 DYN_OUTPUT_MAP(GroupedMatmul) = {{0, DYN_OUTPUT_DESC(y)}};
 REG_ADPT_DESC(GroupedMatmul, kNameGroupedMatmul, ADPT_DESC(GroupedMatmul))
 
+// MoeInitRouting
+INPUT_MAP(MoeInitRouting) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(row_idx)}, {3, INPUT_DESC(expert_idx)}};
+ATTR_MAP(MoeInitRouting) = EMPTY_ATTR_MAP;
+INPUT_ATTR_MAP(MoeInitRouting) = {{4, ATTR_DESC(active_num, AnyTraits<int64_t>())}};
+OUTPUT_MAP(MoeInitRouting) = {
+  {0, OUTPUT_DESC(expanded_x)}, {1, OUTPUT_DESC(expanded_row_idx)}, {2, OUTPUT_DESC(expanded_expert_idx)}};
+REG_ADPT_DESC(MoeInitRouting, kNameMoeInitRouting, ADPT_DESC(MoeInitRouting))
+
 // MoeFinalizeRouting
 INPUT_MAP(MoeFinalizeRouting) = {{1, INPUT_DESC(expanded_x)},
                                  {2, INPUT_DESC(x1)},
@@ -208,6 +216,14 @@ INPUT_ATTR_MAP(MoeComputeExpertTokens) = {{2, ATTR_DESC(num_experts, AnyTraits<i
 ATTR_MAP(MoeComputeExpertTokens) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(MoeComputeExpertTokens) = {{0, OUTPUT_DESC(total_rows_before_expert)}};
 REG_ADPT_DESC(MoeComputeExpertTokens, kNameMoeComputeExpertTokens, ADPT_DESC(MoeComputeExpertTokens))
+
+// MoeGatingTopKSoftmax
+INPUT_MAP(MoeGatingTopKSoftmax) = {{kIndex1, INPUT_DESC(x)}, {kIndex2, INPUT_DESC(finished)}};
+ATTR_MAP(MoeGatingTopKSoftmax) = EMPTY_ATTR_MAP;
+INPUT_ATTR_MAP(MoeGatingTopKSoftmax) = {{kIndex3, ATTR_DESC(k, AnyTraits<int64_t>())}};
+OUTPUT_MAP(MoeGatingTopKSoftmax) = {
+  {kIndex0, OUTPUT_DESC(y)}, {kIndex1, OUTPUT_DESC(expert_idx)}, {kIndex2, OUTPUT_DESC(row_idx)}};
+REG_ADPT_DESC(MoeGatingTopKSoftmax, kNameMoeGatingTopKSoftmax, ADPT_DESC(MoeGatingTopKSoftmax))
 
 // GeGluV2
 INPUT_MAP(GeGluV2) = {{1, INPUT_DESC(x)}};
