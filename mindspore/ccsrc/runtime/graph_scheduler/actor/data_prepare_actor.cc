@@ -51,8 +51,6 @@ constexpr size_t kMapTensorStatusIndex = 2;
 constexpr size_t kPinMemThreshold = 1024 << 10;
 
 void hzk_timer(const std::string& timer_name, int indent_level, bool is_start) {
-  double tt = GetTime();
-
   std::string temp = "-";
   std::string indent;
   for (int i = 0; i < indent_level; ++i) {
