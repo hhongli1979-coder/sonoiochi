@@ -37,6 +37,7 @@
 #include "runtime/graph_scheduler/rpc_node_scheduler.h"
 #include "runtime/graph_scheduler/embedding_cache_scheduler.h"
 #endif
+#include "utils/profile.h"
 
 namespace mindspore {
 namespace runtime {
