@@ -23,6 +23,7 @@ from mindspore.common.api import _cell_graph_executor
 from mindspore.nn.wrap.cell_wrapper import _TrainGradAccuStepCell
 from tests.ut.python.ops.test_math_ops import VirtualLoss
 from parallel.utils.utils import ParallelValidator, compile_net
+import os
 
 
 def setup_function():
@@ -53,10 +54,20 @@ class GradWrap(nn.Cell):
 
 
 class Net(nn.Cell):
-    def __init__(self, shape, axis=0, strategy1=None, strategy2=None, batch_dims=0, gather_out_strategy=None,
-                 weight_shape=None):
+    def __init__(
+            self,
+            shape,
+            axis=0,
+            strategy1=None,
+            strategy2=None,
+        batch_dims=0,
+        gather_out_strategy=None,
+        weight_shape=None,
+    ):
         super().__init__()
-        self.gatherv2 = P.Gather(batch_dims=batch_dims).shard(strategy1, out_strategy=gather_out_strategy)
+        self.gatherv2 = P.Gather(batch_dims=batch_dims).shard(
+            strategy1, out_strategy=gather_out_strategy
+        )
         self.mul = P.Mul().shard(strategy2)
         self.relu = P.ReLU()
         if strategy2:
@@ -69,7 +80,9 @@ class Net(nn.Cell):
         self.axis = axis
         self.weight_shape = weight_shape
         if self.weight_shape is not None:
-            self.weight = Parameter(Tensor(np.ones(self.weight_shape), dtype=ms.float32), name="weight")
+            self.weight = Parameter(
+                Tensor(np.ones(self.weight_shape), dtype=ms.float32), name="weight"
+            )
 
     def construct(self, x, y):
         out = self.gatherv2(x, self.index, self.axis)
@@ -81,11 +94,44 @@ class Net(nn.Cell):
 
 
 def compile_graph(net, device_num, parallel_mode, x, y):
-    context.set_auto_parallel_context(device_num=device_num, global_rank=0, parallel_mode=parallel_mode)
+    context.set_auto_parallel_context(
+        device_num=device_num, global_rank=0, parallel_mode=parallel_mode
+    )
+
+    os.environ["MS_DEV_DUMP_PARALLEL_DETAIL_IR"] = "1"
     net.set_train()
     phase = compile_net(net, x, y)
+    os.environ["MS_DEV_DUMP_PARALLEL_DETAIL_IR"] = ""
+
     validator = ParallelValidator(net, phase)
-    assert validator.check_node_inputs('ReLU-0', ['Gather-0'])
+    assert validator.check_node_inputs("ReLU-0", ["Gather-0"])
+    assert validator.check_node_attrs(
+        "Gather-0",
+        {
+            "inputs_tensor_map": "((1, 0), (2))",
+            "device_map": "(4, 1, 2)",
+            "outputs_tensor_map": "((2, 0))",
+        },
+        0,
+    )
+    assert validator.check_node_attrs(
+        "ReLU-0",
+        {
+            "inputs_tensor_map": "((1, 0))",
+            "device_map": "(4, 2)",
+            "outputs_tensor_map": "((1, 0))",
+        },
+        0,
+    )
+    assert validator.check_node_attrs(
+        "Mul-0",
+        {
+            "inputs_tensor_map": "((1, 0), (1, 0))",
+            "device_map": "(4, 2)",
+            "outputs_tensor_map": "((1, 0))",
+        },
+        0,
+    )
 
 
 def test_gather_2x0():
@@ -96,7 +142,9 @@ def test_gather_2x0():
     """
     strategy1 = ((1, 8), ())
     strategy2 = ((8,), (8,))
-    net = GradWrap(NetWithLoss(Net(shape=(), axis=0, strategy1=strategy1, strategy2=strategy2)))
+    net = GradWrap(
+        NetWithLoss(Net(shape=(), axis=0, strategy1=strategy1, strategy2=strategy2))
+    )
     x = Tensor(np.ones([32, 64]), dtype=ms.float32)
     y = Tensor(np.ones([64]), dtype=ms.float32)
     compile_graph(net, 8, "semi_auto_parallel", x, y)
@@ -108,9 +156,12 @@ def test_gather_2x1():
     Description: gather net with strategy in semi auto parallel, gather axis is 0.
     Expectation: compile done without error.
     """
+    context.set_context(save_graphs=True, save_graphs_path="./graphs")
     strategy1 = ((1, 2), (4,))
     strategy2 = ((4, 2), (4, 2))
-    net = GradWrap(NetWithLoss(Net(shape=(8,), axis=0, strategy1=strategy1, strategy2=strategy2)))
+    net = GradWrap(
+        NetWithLoss(Net(shape=(8,), axis=0, strategy1=strategy1, strategy2=strategy2))
+    )
     x = Tensor(np.ones([32, 64]), dtype=ms.float32)
     y = Tensor(np.ones([8, 64]), dtype=ms.float32)
     compile_graph(net, 8, "semi_auto_parallel", x, y)
@@ -124,7 +175,11 @@ def test_gather_2x2():
     """
     strategy1 = ((1, 2), (1, 4))
     strategy2 = ((1, 4, 2), (1, 4, 2))
-    net = GradWrap(NetWithLoss(Net(shape=(8, 16), axis=0, strategy1=strategy1, strategy2=strategy2)))
+    net = GradWrap(
+        NetWithLoss(
+            Net(shape=(8, 16), axis=0, strategy1=strategy1, strategy2=strategy2)
+        )
+    )
     x = Tensor(np.ones([32, 64]), dtype=ms.float32)
     y = Tensor(np.ones([8, 16, 64]), dtype=ms.float32)
     compile_graph(net, 8, "semi_auto_parallel", x, y)
@@ -138,15 +193,21 @@ def test_gather_2x2_sp():
     """
     strategy1 = ((2, 1), (2, 2))
     strategy2 = ((1, 4, 2), (1, 4, 2))
-    net = GradWrap(NetWithLoss(Net(shape=(8, 16), axis=0, strategy1=strategy1, strategy2=strategy2)))
+    net = GradWrap(
+        NetWithLoss(
+            Net(shape=(8, 16), axis=0, strategy1=strategy1, strategy2=strategy2)
+        )
+    )
     x = Tensor(np.ones([32, 64]), dtype=ms.float32)
     y = Tensor(np.ones([8, 16, 64]), dtype=ms.float32)
-    context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel")
+    context.set_auto_parallel_context(
+        device_num=8, global_rank=0, parallel_mode="semi_auto_parallel"
+    )
     net.set_train()
     phase = compile_net(net, x, y)
     validator = ParallelValidator(net, phase)
-    rank_list = {"rank_list": '(0, 1)'}
-    assert validator.check_node_attrs('AllReduce-0', rank_list)
+    rank_list = {"rank_list": "(0, 1)"}
+    assert validator.check_node_attrs("AllReduce-0", rank_list)
 
 
 def test_gather_2x2_sp_grad_accu():
@@ -166,15 +227,23 @@ def test_gather_2x2_sp_grad_accu():
 
     strategy1 = ((2, 1), (2, 2))
     strategy2 = ((1, 4, 2), (1, 4, 2))
-    net = Net(shape=(8, 16), axis=0, strategy1=strategy1, strategy2=strategy2, weight_shape=(8, 16, 64))
+    net = Net(
+        shape=(8, 16),
+        axis=0,
+        strategy1=strategy1,
+        strategy2=strategy2,
+        weight_shape=(8, 16, 64),
+    )
     x = Tensor(np.ones([32, 64]), dtype=ms.float32)
     y = Tensor(np.ones([16, 16, 64]), dtype=ms.float32)
-    context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel")
+    context.set_auto_parallel_context(
+        device_num=8, global_rank=0, parallel_mode="semi_auto_parallel"
+    )
     parallel_net = nn.GradAccumulationCell(net, 2)
     phase, out_net = compile_net_grad_accu(parallel_net, x, y)
     validator = ParallelValidator(out_net, phase)
-    inputs_node = ['Load-0', 'accu_grads.weight']
-    assert validator.check_node_inputs_has('_VirtualAssignAdd-2', inputs_node)
+    inputs_node = ["Load-0", "accu_grads.weight"]
+    assert validator.check_node_inputs_has("_VirtualAssignAdd-2", inputs_node)
 
 
 def test_gather_2x2_sp_reducescatter():
@@ -185,16 +254,27 @@ def test_gather_2x2_sp_reducescatter():
     """
     strategy1 = ((2, 1), (2, 2))
     strategy2 = ((1, 4, 2), (1, 4, 2))
-    net = GradWrap(NetWithLoss(
-        Net(shape=(8, 16), axis=0, strategy1=strategy1, strategy2=strategy2, gather_out_strategy=((4, 2, 1),))))
+    net = GradWrap(
+        NetWithLoss(
+            Net(
+                shape=(8, 16),
+                axis=0,
+                strategy1=strategy1,
+                strategy2=strategy2,
+                gather_out_strategy=((4, 2, 1),),
+            )
+        )
+    )
     x = Tensor(np.ones([32, 64]), dtype=ms.float32)
     y = Tensor(np.ones([8, 16, 64]), dtype=ms.float32)
-    context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel")
+    context.set_auto_parallel_context(
+        device_num=8, global_rank=0, parallel_mode="semi_auto_parallel"
+    )
     net.set_train()
     phase = compile_net(net, x, y)
     validator = ParallelValidator(net, phase)
-    rank_list = {"rank_list": '(0, 1)'}
-    assert validator.check_node_attrs('ReduceScatter-0', rank_list)
+    rank_list = {"rank_list": "(0, 1)"}
+    assert validator.check_node_attrs("ReduceScatter-0", rank_list)
 
 
 def test_gather_2x2_sp_dynamic():
@@ -209,7 +289,9 @@ def test_gather_2x2_sp_dynamic():
             super().__init__()
             self.gather = P.Gather().shard(strategy)
             self.relu = P.ReLU()
-            self.weight = Parameter(Tensor(np.ones([4, 2, 2]), dtype=ms.float32), name="weight")
+            self.weight = Parameter(
+                Tensor(np.ones([4, 2, 2]), dtype=ms.float32), name="weight"
+            )
             self.mul = P.Mul()
 
         def construct(self, x, index):
@@ -227,7 +309,9 @@ def test_gather_2x2_sp_dynamic():
         context.reset_auto_parallel_context()
         return phase, train_net
 
-    context.set_auto_parallel_context(device_num=8, global_rank=0, parallel_mode="semi_auto_parallel")
+    context.set_auto_parallel_context(
+        device_num=8, global_rank=0, parallel_mode="semi_auto_parallel"
+    )
     s1 = Symbol(divisor=2)
     s2 = Symbol(divisor=2)
     strategy = ((2, 1), (2, 2))
@@ -236,9 +320,8 @@ def test_gather_2x2_sp_dynamic():
     index = Tensor(shape=[s1, s2], dtype=ms.int32)
     phase, train_net = compile_net_dynamic(net, x, index)
     validator = ParallelValidator(train_net, phase)
-    rank_list = {"rank_list": '(0, 1)'}
-    assert validator.check_node_attrs('AllReduce-0', rank_list)
-
+    rank_list = {"rank_list": "(0, 1)"}
+    assert validator.check_node_attrs("AllReduce-0", rank_list)
 
 
 def test_gather_2x3():
@@ -249,7 +332,11 @@ def test_gather_2x3():
     """
     strategy1 = ((1, 2), (2, 1, 2))
     strategy2 = ((2, 1, 2, 2), (2, 1, 2, 2))
-    net = GradWrap(NetWithLoss(Net(shape=(8, 16, 4), axis=0, strategy1=strategy1, strategy2=strategy2)))
+    net = GradWrap(
+        NetWithLoss(
+            Net(shape=(8, 16, 4), axis=0, strategy1=strategy1, strategy2=strategy2)
+        )
+    )
     x = Tensor(np.ones([32, 64]), dtype=ms.float32)
     y = Tensor(np.ones([8, 16, 4, 64]), dtype=ms.float32)
     compile_graph(net, 8, "semi_auto_parallel", x, y)
@@ -263,7 +350,11 @@ def test_gather_3x3_axis_1():
     """
     strategy1 = ((1, 1, 2), (2, 1, 2))
     strategy2 = ((1, 2, 1, 2, 2), (1, 2, 1, 2, 2))
-    net = GradWrap(NetWithLoss(Net(shape=(8, 16, 4), axis=1, strategy1=strategy1, strategy2=strategy2)))
+    net = GradWrap(
+        NetWithLoss(
+            Net(shape=(8, 16, 4), axis=1, strategy1=strategy1, strategy2=strategy2)
+        )
+    )
     x = Tensor(np.ones([32, 64, 16]), dtype=ms.float32)
     y = Tensor(np.ones([32, 8, 16, 4, 16]), dtype=ms.float32)
     compile_graph(net, 8, "semi_auto_parallel", x, y)
@@ -277,7 +368,17 @@ def test_gather_2x2_batch_dims_1():
     """
     strategy1 = ((2, 1), (2, 4))
     strategy2 = ((2, 4), (2, 4))
-    net = GradWrap(NetWithLoss(Net(shape=(8, 16), axis=1, strategy1=strategy1, strategy2=strategy2, batch_dims=1)))
+    net = GradWrap(
+        NetWithLoss(
+            Net(
+                shape=(8, 16),
+                axis=1,
+                strategy1=strategy1,
+                strategy2=strategy2,
+                batch_dims=1,
+            )
+        )
+    )
     x = Tensor(np.ones([8, 32]), dtype=ms.float32)
     y = Tensor(np.ones([8, 16]), dtype=ms.float32)
     compile_graph(net, 8, "semi_auto_parallel", x, y)
@@ -291,7 +392,17 @@ def test_gather_2x2_batch_dims_1_gen_batch_strategy():
     """
     strategy1 = None
     strategy2 = None
-    net = GradWrap(NetWithLoss(Net(shape=(8, 16), axis=1, strategy1=strategy1, strategy2=strategy2, batch_dims=1)))
+    net = GradWrap(
+        NetWithLoss(
+            Net(
+                shape=(8, 16),
+                axis=1,
+                strategy1=strategy1,
+                strategy2=strategy2,
+                batch_dims=1,
+            )
+        )
+    )
     x = Tensor(np.ones([8, 32]), dtype=ms.float32)
     y = Tensor(np.ones([8, 16]), dtype=ms.float32)
     compile_graph(net, 8, "semi_auto_parallel", x, y)
@@ -305,7 +416,17 @@ def test_gather_2x3_batch_dims_1():
     """
     strategy1 = ((2, 1), (2, 2, 2))
     strategy2 = ((2, 2, 2), (2, 2, 2))
-    net = GradWrap(NetWithLoss(Net(shape=(8, 16, 32), axis=1, strategy1=strategy1, strategy2=strategy2, batch_dims=1)))
+    net = GradWrap(
+        NetWithLoss(
+            Net(
+                shape=(8, 16, 32),
+                axis=1,
+                strategy1=strategy1,
+                strategy2=strategy2,
+                batch_dims=1,
+            )
+        )
+    )
     x = Tensor(np.ones([8, 64]), dtype=ms.float32)
     y = Tensor(np.ones([8, 16, 32]), dtype=ms.float32)
     compile_graph(net, 8, "semi_auto_parallel", x, y)
@@ -319,8 +440,17 @@ def test_gather_4x4_batch_dims_2():
     """
     strategy1 = ((2, 2, 1, 2), (2, 2, 2, 2))
     strategy2 = ((2, 2, 2, 2, 2), (2, 2, 2, 2, 2))
-    net = GradWrap(NetWithLoss(Net(shape=(4, 8, 16, 32), axis=2, strategy1=strategy1, strategy2=strategy2,
-                                   batch_dims=2)))
+    net = GradWrap(
+        NetWithLoss(
+            Net(
+                shape=(4, 8, 16, 32),
+                axis=2,
+                strategy1=strategy1,
+                strategy2=strategy2,
+                batch_dims=2,
+            )
+        )
+    )
     x = Tensor(np.ones([4, 8, 4, 64]), dtype=ms.float32)
     y = Tensor(np.ones([4, 8, 16, 32, 64]), dtype=ms.float32)
     compile_graph(net, 32, "semi_auto_parallel", x, y)
