@@ -197,6 +197,10 @@ class InlinerBase : public AnfVisitor {
         fg->stub()) {
       return false;
     }
+    // If exist inplace in grad, delay the inline until the inplace reverse check is complete.
+    if (fg->has_flag(FUNC_GRAPH_FLAG_CHECK_INPLACE_GRAD)) {
+      return false;
+    }
     // Defer inlining in the case of pipeline.
     auto stage_num = parallel::ParallelContext::GetInstance()->pipeline_stage_split_num();
     if (fg->stage() != -1 && stage_num > 1) {

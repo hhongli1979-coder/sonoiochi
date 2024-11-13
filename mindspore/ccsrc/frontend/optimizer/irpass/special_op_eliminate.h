@@ -305,6 +305,7 @@ class ResetDeferInline : public AnfVisitor {
         fg->erase_flag(FUNC_GRAPH_NOT_RECOMPUTE_K_GRAPH);
         fg->erase_flag(FUNC_GRAPH_OUTPUT_NO_RECOMPUTE);
       }
+      fg->erase_flag(FUNC_GRAPH_FLAG_CHECK_INPLACE_GRAD);
     }
     return nullptr;
   }
