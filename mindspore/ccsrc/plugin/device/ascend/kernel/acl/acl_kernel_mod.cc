@@ -20,6 +20,7 @@
 #include <set>
 #include <functional>
 #include "ir/tensor.h"
+#include "op_def/conv_pool_ops.h"
 #include "runtime/device/kernel_runtime.h"
 #include "transform/acl_ir/acl_helper.h"
 #include "transform/acl_ir/acl_adapter_info.h"
@@ -28,6 +29,9 @@
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "mindspore/ccsrc/include/transform/graph_ir/utils.h"
 #include "runtime/device/ms_device_shape_transfer.h"
+#include "mindspore/ops/kernel/ascend/pyboost/customize/silent_check_v3.h"
+#include "utils/log_adapter.h"
+#include "utils/ms_utils.h"
 
 namespace mindspore {
 namespace kernel {
@@ -254,6 +258,11 @@ bool AclKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const std::
   MS_LOG(DEBUG) << converter_->DebugString();
   // release gil before run
   GilReleaseWithCheck release_gil;
+  if (common::GetEnv("ENABLE_SILENT_CHECK_V3") == "1" &&
+      primitive_->name() == prim::kPrimConv2DBackpropFilter->name()) {
+    MS_VLOG(50005) << "Insert silent check for " << primitive_->name();
+    silentcheck::SilentChecker::GetInstance().ExecuteCheck(this, inputs[0], stream_ptr);
+  }
   try {
     converter_->Run(stream_ptr);
   } catch (const std::exception &e) {

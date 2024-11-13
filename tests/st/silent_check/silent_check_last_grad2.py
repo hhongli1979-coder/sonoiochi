@@ -15,7 +15,7 @@
 
 import mindspore as ms
 from mindspore import nn
-from mindspore.train import Model
+from mindspore.train import Model, LossMonitor
 import mindspore.dataset as ds
 from mindspore.common.initializer import Normal
 from mindspore.ops import operations as P
@@ -101,4 +101,4 @@ if __name__ == '__main__':
     loss_scale_manager = ms.FixedLossScaleManager(1024., False)
     optim = nn.Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)
     model = Model(net, loss_fn=loss, optimizer=optim, metrics=None, loss_scale_manager=loss_scale_manager)
-    model.train(1, dataset, dataset_sink_mode=True, sink_size=1)
+    model.train(5, dataset, dataset_sink_mode=True, sink_size=1, callbacks=[LossMonitor()])
