@@ -49,6 +49,16 @@
 #define OPS_VAR_DEF(type, name, value) OPS_API inline const type name = value;
 #endif
 
+#if (defined(_WIN32) || defined(__WIN32__) || defined(WIN32) || defined(__CYGWIN__))
+#ifdef BACKEND_DLL
+#define BACKEND_API __declspec(dllexport)
+#else
+#define BACKEND_API __declspec(dllimport)
+#endif
+#else
+#define BACKEND_API __attribute__((visibility("default")))
+#endif
+
 #ifdef _MSC_VER
 #define NO_RETURN
 #define ALWAYS_INLINE
