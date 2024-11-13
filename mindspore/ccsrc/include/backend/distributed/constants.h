@@ -20,6 +20,7 @@
 #include <set>
 #include <map>
 #include <chrono>
+#include <thread>
 #include <string>
 #include <vector>
 #include <utility>
@@ -149,6 +150,52 @@ using MemAllocateCallback = std::function<void *(size_t size)>;
  * @return {bool}: Whether the memory is successfully released.
  */
 using MemFreeCallback = std::function<bool(void *data)>;
+
+// Default retry interval 3 seconds.
+static const uint32_t kExecuteInterval = 3;
+// Default retry interval 100 milliseconds.
+static const uint32_t kExecuteIntervalM = 100;
+
+// If cluster has greater than 1024 workers, consider it as a large-scale cluster.
+static const uint32_t kClusterScaleBound = 1024;
+
+// Sleep for a duration according to cluster scale. The input 'interval_sec' is used only when this is a
+// large-scale cluster.
+inline void SleepBasedOnScale(size_t interval_sec) {
+  // Get cluster size by MS_WORKER_NUM env. If it's not set, consider cluster has 1024 workers by default.
+  static uint32_t cluster_size = 0;
+  if (cluster_size == 0) {
+    if (common::GetEnv(kEnvWorkerNum).empty()) {
+      cluster_size = kClusterScaleBound;
+    } else {
+      cluster_size = std::stoi(common::GetEnv(kEnvWorkerNum));
+    }
+  }
+  // If this is a large-scale cluster, sleep for a duration in a range of seconds.
+  // Otherwise sleep for 100 ms.
+  if (cluster_size > kClusterScaleBound) {
+    std::this_thread::sleep_for(std::chrono::seconds(interval_sec));
+  } else {
+    std::this_thread::sleep_for(std::chrono::milliseconds(kExecuteIntervalM));
+  }
+}
+
+#define EXECUTE_WITH_RETRY(func, retry, interval, err_msg)                     \
+  do {                                                                         \
+    bool success = false;                                                      \
+    for (size_t i = 1; i <= retry; ++i) {                                      \
+      success = func();                                                        \
+      if (!success) {                                                          \
+        MS_LOG(WARNING) << err_msg << ", retry(" << i << "/" << retry << ")."; \
+        SleepBasedOnScale(interval);                                           \
+      } else {                                                                 \
+        break;                                                                 \
+      }                                                                        \
+    }                                                                          \
+    if (!success) {                                                            \
+      return false;                                                            \
+    }                                                                          \
+  } while (false)
 }  // namespace distributed
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_DISTRIBUTED_CONSTANTS_H_
