@@ -21,9 +21,10 @@ def test_matmul_allreduce_addrmsnorm_forward():
     """
     Feature: Test MatmulAllReduceAddRmsNorm forward.
     Description: Test in kbk and pynative mode with dtype float16 and bfloat16
-    Expectation: the result is the same with the expect output
+    Expectation: Run success
     """
-    ret = os.system("msrun --worker_num=1 --local_worker_num=1 --join=True pytest -s --disable-warnings "
+    ret = os.system("msrun --worker_num=1 --local_worker_num=1 --join=True --master_port=8221 "
+                    "pytest -s --disable-warnings "
                     "matmul_allreduce_add_rmsnorm.py::test_matmul_allreduce_addrmsnorm_forward")
     assert ret == 0
 
@@ -31,11 +32,12 @@ def test_matmul_allreduce_addrmsnorm_forward():
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_matmul_allreduce_addrmsnorm_forward_dynamic_shape():
     """
-    Feature: test MatmulAllReduceAddRmsNorm forward with dynamic shape input
-    Description: test in kbk and pynative mode with dtype float16 and bfloat16
-    Expectation: the result is the same with the expect output
+    Feature: Test MatmulAllReduceAddRmsNorm forward with dynamic shape input
+    Description: Test in kbk and pynative mode with dtype float16 and bfloat16
+    Expectation: Run success
     """
-    ret = os.system("msrun --worker_num=1 --local_worker_num=1 --join=True pytest -s --disable-warnings "
+    ret = os.system("msrun --worker_num=1 --local_worker_num=1 --join=True --master_port=8222 "
+                    "pytest -s --disable-warnings "
                     "matmul_allreduce_add_rmsnorm.py::test_matmul_allreduce_addrmsnorm_forward_dynamic_shape")
     assert ret == 0
 
@@ -43,10 +45,11 @@ def test_matmul_allreduce_addrmsnorm_forward_dynamic_shape():
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_matmul_allreduce_addrmsnorm_forward_fusion():
     """
-    Feature: test MatmulAllReduceAddRmsNorm forward ir fusion pass
-    Description: test in kbk mode with dtype float16 and bfloat16
-    Expectation: the result is the same with the expect output
+    Feature: Test MatmulAllReduceAddRmsNorm forward ir fusion pass
+    Description: Test in kbk mode with dtype float16 and bfloat16
+    Expectation: Run success
     """
-    ret = os.system("msrun --worker_num=1 --local_worker_num=1 --join=True pytest -s --disable-warnings "
+    ret = os.system("msrun --worker_num=1 --local_worker_num=1 --join=True --master_port=8223 "
+                    "pytest -s --disable-warnings "
                     "matmul_allreduce_add_rmsnorm.py::test_matmul_allreduce_addrmsnorm_forward_fusion")
     assert ret == 0

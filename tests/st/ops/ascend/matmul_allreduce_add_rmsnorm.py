@@ -77,9 +77,9 @@ class MatmulAllReduceAddRmsNormNet(nn.Cell):
 @pytest.mark.parametrize('mode', [context.PYNATIVE_MODE, context.GRAPH_MODE])
 def test_matmul_allreduce_addrmsnorm_forward(mode, tensor_type):
     """
-    Feature: test MatmulAllReduceAddRmsNorm forward
-    Description: test in kbk and pynative mode with dtype float16 and bfloat16
-    Expectation: the result is the same with the expect output
+    Feature: Test MatmulAllReduceAddRmsNorm forward.
+    Description: Test in kbk and pynative mode with dtype float16 and bfloat16
+    Expectation: Run success
     """
     context.set_context(device_target="Ascend", mode=mode)
     D.init()
@@ -115,9 +115,9 @@ def test_matmul_allreduce_addrmsnorm_forward(mode, tensor_type):
 @pytest.mark.parametrize('mode', [context.PYNATIVE_MODE, context.GRAPH_MODE])
 def test_matmul_allreduce_addrmsnorm_forward_dynamic_shape(mode, tensor_type):
     """
-    Feature: test MatmulAllReduceAddRmsNorm forward with dynamic shape input
-    Description: test in kbk and pynative mode with dtype float16 and bfloat16
-    Expectation: the result is the same with the expect output
+    Feature: Test MatmulAllReduceAddRmsNorm forward with dynamic shape input
+    Description: Test in kbk and pynative mode with dtype float16 and bfloat16
+    Expectation: Run success
     """
     context.set_context(device_target="Ascend", mode=mode)
     D.init()
@@ -165,9 +165,9 @@ def test_matmul_allreduce_addrmsnorm_forward_dynamic_shape(mode, tensor_type):
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE])
 def test_matmul_allreduce_addrmsnorm_forward_fusion(mode, tensor_type):
     """
-    Feature: test MatmulAllReduceAddRmsNorm forward ir fusion pass
-    Description: test in kbk mode with dtype float16 and bfloat16
-    Expectation: the result is the same with the expect output
+    Feature: Test MatmulAllReduceAddRmsNorm forward ir fusion pass
+    Description: Test in kbk mode with dtype float16 and bfloat16
+    Expectation: Run success
     """
     context.set_context(device_target="Ascend", mode=mode)
     D.init()
