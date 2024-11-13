@@ -163,3 +163,20 @@ def test_method_max_keyword_any():
     x = ms.Tensor([1, 2, 3, 4, 5])
     y = ms.Tensor(False)
     assert func(x, y).asnumpy() == ms.Tensor(5).asnumpy()
+
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_method_reshape():
+    """
+    Feature: Functional.
+    Description: Test functional feature with Tensor.reshape.
+    Expectation: Run success
+    """
+    @ms.jit
+    def func(x):
+        return x.reshape(1, 2, 3)
+
+    x = ms.Tensor([[[1], [2]], [[3], [4]], [[5], [6]]])
+    out = func(x)
+    expect = ms.Tensor([[[1, 2, 3], [4, 5, 6]]])
+    assert np.all(out.asnumpy() == expect.asnumpy())
