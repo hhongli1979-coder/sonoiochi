@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "plugin/device/ascend/hal/hardware/ge_graph_executor.h"
+#include "plugin/device/ascend/hal/hardware/ge/ge_graph_executor.h"
 #include <tuple>
 #include <functional>
 #include <algorithm>
@@ -36,7 +36,7 @@
 #include "plugin/device/ascend/optimizer/ge_optimization.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "plugin/device/ascend/hal/hardware/ge_device_res_manager.h"
-#include "plugin/device/ascend/hal/hardware/ge_memory_allocator.h"
+#include "plugin/device/ascend/hal/hardware/ge/ge_memory_allocator.h"
 #include "plugin/device/ascend/hal/hardware/ge_utils.h"
 #include "plugin/device/ascend/hal/device/ascend_memory_adapter.h"
 #include "plugin/device/ascend/hal/device/ascend_device_address.h"

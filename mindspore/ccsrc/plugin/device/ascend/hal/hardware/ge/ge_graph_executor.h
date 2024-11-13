@@ -27,7 +27,7 @@
 #include "include/transform/graph_ir/types.h"
 #include "plugin/device/ascend/hal/hardware/ge_device_res_manager.h"
 #include "plugin/device/ascend/hal/hardware/ge_summary.h"
-#include "plugin/device/ascend/hal/hardware/ge_memory_manager.h"
+#include "plugin/device/ascend/hal/hardware/ge/ge_memory_manager.h"
 #include "plugin/device/ascend/hal/hardware/ascend_collective_comm/ascend_collective_comm_lib.h"
 
 namespace mindspore {
