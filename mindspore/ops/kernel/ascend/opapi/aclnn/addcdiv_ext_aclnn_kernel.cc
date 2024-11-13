@@ -28,37 +28,37 @@ namespace kernel {
 
 void AddcdivExtAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                         const std::vector<KernelTensor *> &outputs) {
-  auto value = inputs[kIndex3]->dtype_id();
-  switch (value)
-  {
-    case kNumberTypeFloat16: {
-      auto alpha_value = inputs[kIndex2]->GetValueWithCheck<float16>();
-      MAKE_SCALAR(alpha_value, alpha_dtype_id, alpha_);
-      break;
+    auto value_dtype_id = inputs[kIndex3]->dtype_id();
+    switch (value_dtype_id)
+    {
+      case kNumberTypeFloat16: {
+        auto value_value = inputs[kIndex2]->GetValueWithCheck<float16>();
+        MAKE_SCALAR(value_value, value_dtype_id, value);
+        break;
+      }
+      case kNumberTypeFloat32: {
+        auto value_value = inputs[kIndex2]->GetValueWithCheck<float>();
+        MAKE_SCALAR(value_value, value_dtype_id, value);
+        break;
+      }
+      case kNumberTypeFloat64: {
+        auto value_value = inputs[kIndex2]->GetValueWithCheck<double>();
+        MAKE_SCALAR(value_value, value_dtype_id, value);
+        break;
+      }
+      case kNumberTypeInt64: {
+        auto value_value = inputs[kIndex2]->GetValueWithCheck<int64_t>();
+        MAKE_SCALAR(value_value, value_dtype_id, value);
+        break;
+      }
+      // case kNumberTypeBFloat16: {
+      //   auto value_value = inputs[kIndex2]->GetValueWithCheck<kBFloat16>();
+      //   MAKE_SCALAR(value_value, alpha_dtype_id, alpha_);
+      //   break;
+      // }
+      default:
+        MS_LOG(EXCEPTION) << "AddcdivExt only support float16, float32, float64 , bfloat16 , int64, but got " << value_dtype_id;
     }
-    case kNumberTypeFloat32: {
-      auto alpha_value = inputs[kIndex2]->GetValueWithCheck<float>();
-      MAKE_SCALAR(alpha_value, alpha_dtype_id, alpha_);
-      break;
-    }
-    case kNumberTypeFloat64: {
-      auto alpha_value = inputs[kIndex2]->GetValueWithCheck<double>();
-      MAKE_SCALAR(alpha_value, alpha_dtype_id, alpha_);
-      break;
-    }
-    case kNumberTypeInt64: {
-      auto alpha_value = inputs[kIndex2]->GetValueWithCheck<int64_t>();
-      MAKE_SCALAR(alpha_value, alpha_dtype_id, alpha_);
-      break;
-    }
-    // case kNumberTypeBFloat16: {
-    //   auto alpha_value = inputs[kIndex2]->GetValueWithCheck<kBFloat16>();
-    //   MAKE_SCALAR(alpha_value, alpha_dtype_id, alpha_);
-    //   break;
-    // }
-    default:
-      MS_LOG(EXCEPTION) << "AddcdivExt only support float16, float32, float64 , bfloat16 , int64, but got " << alpha_dtype_id;
-  }
 
   GetWorkspaceForResize(inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], value, outputs[kIndex0]);
 }
