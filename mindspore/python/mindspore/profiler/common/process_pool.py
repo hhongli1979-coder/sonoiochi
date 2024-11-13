@@ -15,7 +15,9 @@
 """Analyze profiling data asynchronously by asynchronous process"""
 import atexit
 from typing import List
+import multiprocessing
 from multiprocessing import Process
+from multiprocessing.pool import Pool
 
 from mindspore.profiler.common.singleton import Singleton
 
@@ -39,3 +41,23 @@ class MultiProcessPool:
         for process in self.porcess_list:
             process.join()
         self.porcess_list = []
+
+
+class ProfProcess(multiprocessing.Process):
+    @property
+    def daemon(self):
+        return False
+
+    @daemon.setter
+    def daemon(self, val):
+        return
+
+
+class ProfContext(type(multiprocessing.get_context())):
+    Process = ProfProcess
+
+
+class ProfProcessPool(Pool):
+    def __init__(self, *args, **kwargs):
+        kwargs['context'] = ProfContext()
+        super(ProfProcessPool, self).__init__(*args, **kwargs)

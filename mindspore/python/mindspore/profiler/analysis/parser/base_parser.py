@@ -98,20 +98,15 @@ class BaseParser:
         """
         if not self._post_hooks:
             return
+        from multiprocessing import Process
+        processes = []
+        for hook in self._post_hooks:
+            p = Process(target=hook, args=(res,))
+            p.start()
+            processes.append(p)
 
-        with ProcessPoolExecutor() as executor:
-            future_to_hook = {
-                executor.submit(hook, res): hook.__name__
-                for hook in self._post_hooks
-            }
-
-            for future in as_completed(future_to_hook):
-                hook_name = future_to_hook[future]
-                try:
-                    future.result()
-                    logger.info("Hook %s executed successfully", hook_name)
-                except Exception as exc: # pylint: disable=W0703
-                    logger.error("Hook %s executed failed: %s", hook_name, exc)
+        for p in processes:
+            p.join()
 
     def _parse(self, data: Any) -> Any:
         """

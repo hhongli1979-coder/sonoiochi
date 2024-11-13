@@ -17,6 +17,7 @@ import os
 import re
 import glob
 import json
+from typing import List, Optional
 
 from mindspore import context
 from mindspore import log as logger
@@ -144,6 +145,12 @@ class NPUProfilerAnalysis:
         cls._run_tasks(**ProfilerContext().to_dict())
 
     @classmethod
+    def offline_analyse(cls, path: str, pretty: bool, step_list: Optional[List[int]], data_simplification: bool) -> None:
+        """Analyze profiling data in offline mode."""
+        cls._pre_analyse_offline(path, pretty, step_list, data_simplification)
+        cls._run_tasks(**ProfilerContext().to_dict())
+
+    @classmethod
     def _pre_analyse_online(cls):
         """
         Pre-process for online analysis
@@ -162,6 +169,42 @@ class NPUProfilerAnalysis:
             prof_ctx.msprof_profile_host_path
         )
         TimeConverter.init_parameters(**ProfilerInfo().time_parameters)
+
+    @classmethod
+    def _pre_analyse_offline(cls, ascend_ms_dir: str, pretty: bool, step_list: Optional[List[int]],
+                             data_simplification: bool) -> None:
+        """Pre-process profiling data for offline analysis."""
+        prof_dir = glob.glob(os.path.join(ascend_ms_dir, "PROF_*"))
+        if not prof_dir:
+            logger.error(f"No PROF_* directory found in {ascend_ms_dir}")
+            return
+
+        # get device_id and rank_id from ascend_ms_dir
+        device_id = cls.get_device_id(prof_dir[0])
+        rank_id = cls.get_rank_id(ascend_ms_dir)
+
+        prof_ctx = ProfilerContext()
+        prof_path_mgr = ProfilerPathManager()
+        prof_info = ProfilerInfo()
+
+        # set PROF_XXX path
+        prof_ctx.ascend_ms_dir = ascend_ms_dir
+        prof_ctx.msprof_profile_path = prof_dir[0]
+        prof_info.load_time_parameters(
+            prof_ctx.msprof_profile_path,
+            prof_ctx.msprof_profile_host_path
+        )
+        prof_ctx.rank_id = rank_id
+        prof_ctx.device_id = device_id
+        prof_ctx.pretty = pretty
+        prof_ctx.step_list = step_list
+        prof_ctx.data_simplification = data_simplification
+        prof_path_mgr.clean_analysis_cache()
+        prof_path_mgr.create_output_path()
+
+        prof_info.load_info(ascend_ms_dir, prof_ctx.rank_id)
+        prof_ctx.load_offline_profiler_params(prof_info.profiler_parameters)
+        TimeConverter.init_parameters(**prof_info.time_parameters)
 
     @classmethod
     def _run_tasks(cls, **kwargs) -> None:

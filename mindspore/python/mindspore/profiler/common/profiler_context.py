@@ -52,7 +52,8 @@ class ProfilerContext:
         self._rank_id: Optional[str] = None
         self._device_target: Optional[str] = None
         self._dynamic_status: Optional[bool] = None
-        self._model_iteration_dict: Optional[Dict[int, int]] = None
+        self._step_list: Optional[int] = None
+        self._pretty: bool = False
 
         self._init_device_target()
         self._init_device_id()
@@ -73,7 +74,7 @@ class ProfilerContext:
             "rank_id": self._rank_id,
             "device_target": self._device_target,
             "dynamic_status": self._dynamic_status,
-            "model_iteration_dict": self._model_iteration_dict,
+            "step_list": self._step_list,
         }
 
     def load_offline_profiler_params(self, profiler_parameters: Dict[str, Any]) -> None:
@@ -92,6 +93,8 @@ class ProfilerContext:
                     value = AicoreMetrics(profiler_parameters[param])
                 elif param == "activities":
                     value = [ProfilerActivity(activity) for activity in profiler_parameters[param]]
+                elif param == "schedule":
+                    continue
                 else:
                     value = profiler_parameters[param]
 
@@ -244,6 +247,15 @@ class ProfilerContext:
         """Get the data simplification from ProfilerParameters."""
         return self._profiler_params_mgr.data_simplification
 
+    @data_simplification.setter
+    def data_simplification(self, value: bool) -> None:
+        """Set data simplification value."""
+        if not isinstance(value, bool):
+            logger.warning(f"For profiler, the type of data_simplification should be bool, "
+                           f"but got {type(value)}, reset to True.")
+            value = True
+        self._profiler_params_mgr.data_simplification = value
+
     @property
     def device_target(self) -> str:
         """Get device target."""
@@ -285,16 +297,41 @@ class ProfilerContext:
         return self._dynamic_status
 
     @property
-    def model_iteration_dict(self) -> Dict[int, int]:
-        """Get model iteration dict."""
-        return self._model_iteration_dict
+    def step_list(self) -> Optional[List[int]]:
+        """Get step list."""
+        return self._step_list
 
-    @model_iteration_dict.setter
-    def model_iteration_dict(self, value: Dict[int, int]):
-        """Set the model iteration dict."""
-        if not isinstance(value, dict):
-            raise ValueError("model_iteration_dict must be a dictionary")
-        self._model_iteration_dict = value
+    @step_list.setter
+    def step_list(self, value: Optional[List[int]]) -> None:
+        """Set step list for profiling."""
+        if value is not None and not isinstance(value, list):
+            logger.error(f"For profiler, the parameter step_list must be a list, "
+                         f"but got type {type(value)}, step_list reset to None.")
+            return
+        if value:
+            if not all(isinstance(step_id, int) for step_id in value):
+                logger.error(f"For profiler, the elements of the parameter step_list "
+                             "must be integers, step_list reset to None.")
+                return
+            value.sort()
+            if value[-1] - value[0] != len(value) - 1:
+                logger.error(f"For profiler, the elements of the parameter step_list "
+                             "must be continuous integers, step_list reset to None.")
+                return
+        self._step_list = value
+
+    @property
+    def pretty(self) -> bool:
+        return self._pretty
+
+    @pretty.setter
+    def pretty(self, value: bool) -> None:
+        """Set pretty print value."""
+        if not isinstance(value, bool):
+            logger.warning(f"For profiler, the parameter pretty must be bool, "
+                           f"but got {type(value)}, reset to False.")
+            value = False
+        self._pretty = value
 
     def _init_device_target(self) -> None:
         """

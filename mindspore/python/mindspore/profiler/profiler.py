@@ -13,7 +13,9 @@
 # limitations under the License.
 # ============================================================================
 """Profiling api file."""
+import os
 from typing import Optional as Opt
+import multiprocessing
 
 from mindspore.profiler.common.constant import ProfilerStepNameConstant
 from mindspore.profiler.common.profiler_context import ProfilerContext
@@ -23,7 +25,8 @@ from mindspore.profiler.platform.npu_profiler import NPUProfilerAnalysis
 from mindspore.profiler.profiler_action_controller import ProfilerActionController
 from mindspore.profiler.profiler_interface import ProfilerInterface
 from mindspore.profiler.schedule import _default_schedule_fn, ProfilerAction
-
+from mindspore.profiler.common.path_manager import PathManager
+from mindspore.profiler.common.process_pool import ProfProcessPool
 from mindspore import log as logger
 
 
@@ -148,6 +151,59 @@ class RefactorProfiler:
         self._step_rec_fn = RecordFunction(ProfilerStepNameConstant.PROFILER_STEP + str(self.step_num))
         self._step_rec_fn.start()
         self._schedule_no_use_step = False
+
+    @classmethod
+    def offline_analyse(cls, path: str, pretty=False, step_list=None, data_simplification=False) -> None:
+        """
+        Analyze training performance data offline, which is invoked after performance data collection is completed.
+
+        Args:
+            path (str): The profiling data path which need to be analyzed offline.
+                There needs to be a profiler directory in this path.
+            pretty (bool, optional): Whether to pretty json files. Default: ``False``.
+            step_list (list, optional): A list of steps that need to be analyzed. Default: ``None``.
+                By default, all steps will be analyzed.
+            data_simplification (bool, optional): Whether to enable data simplification. Default: ``True``.
+
+        Examples:
+            1. Single-device scenario:
+            {path}
+            ├── ASCEND_PROFILER_OUTPUT/
+            ├── FRAMEWORK/
+            └── PROF_{timestamp}/
+
+            2. Multi-device scenario (rank 0 and rank 1):
+            {path}
+            ├── {}_ascend_ms/  # rank 0
+            │   ├── ASCEND_PROFILER_OUTPUT/
+            │   ├── FRAMEWORK/
+            │   └── PROF_{}/
+            └── {}_ascend_ms/  # rank 1
+
+        >>> from mindspore import Profiler
+        >>> Profiler.offline_analyse("./profiling_path")
+        """
+        real_path = PathManager.get_abs_path(path)
+        PathManager.check_input_directory_path(real_path)
+        ascend_ms_path_list = PathManager.get_ascend_ms_path_list(real_path)
+
+        if not ascend_ms_path_list:
+            msg = (f"Invalid path: {real_path}. Expected a *_ascend_ms_* directory "
+                   "or a parent directory of multiple *_ascend_ms_*")
+            logger.error(msg)
+            return
+
+        # Multiprocess Parsing
+        multiprocessing.set_start_method("fork", force=True)
+        process_number = min(os.cpu_count() // 2, len(ascend_ms_path_list))
+        pool = ProfProcessPool(processes=process_number)
+        for ascend_ms_path in ascend_ms_path_list:
+            pool.apply_async(
+                NPUProfilerAnalysis.offline_analyse,
+                args=(ascend_ms_path, pretty, step_list, data_simplification)
+            )
+        pool.close()
+        pool.join()
 
     def __enter__(self) -> None:
         self.start()
