@@ -372,6 +372,9 @@ from mindspore.ops import triu
 # 308
 from mindspore.ops.auto_generate import mm_ext as mm
 
+# 502
+from mindspore.ops.function.math_func import addmm_ext as addmm
+
 # 526
 from mindspore.ops.auto_generate import dot
 
@@ -2155,6 +2158,9 @@ __all__ = [
 
     # 406
     'allclose',
+
+    # 502
+    'addmm',
 
     # 520
     'bincount',
