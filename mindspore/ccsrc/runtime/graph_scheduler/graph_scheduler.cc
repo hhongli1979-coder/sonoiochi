@@ -688,7 +688,9 @@ ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info
   CacheGraphOutputToActor(graph_compiler_info);
   UpdateDeviceAddressByRefInternalParameter(graph_compiler_info);
   start_time_1 = profiler::GetClockSyscnt();
+  PROF_START(GraphSchedulerLink);
   Link(actor_set.get(), graph_compiler_info);
+  PROF_END(GraphSchedulerLink);
 
   // Process continuous memory and set flag for data prepare actor.
   ProcessContinuousMemoryInfo(actor_set, graph_compiler_info);
@@ -888,29 +890,89 @@ void CheckUceBeforeGraphRun(ActorSet *const actor_set) {
   }
 }
 
-void ProcessUceError(ActorSet *const actor_set) {
+void ClearControlActorDataForUce(ActorSet *const actor_set) {
+  MS_LOG(INFO) << "Start to clean control actors data.";
+  if (actor_set->control_actors_ != nullptr) {
+    for (auto &entrance_actor : actor_set->control_actors_->entrance_actors_) {
+      if (entrance_actor == nullptr) {
+        continue;
+      }
+      entrance_actor->ResetState();
+    }
+    for (auto &gather_actor : actor_set->control_actors_->gather_actors_) {
+      if (gather_actor == nullptr) {
+        continue;
+      }
+      gather_actor->ResetState();
+    }
+    for (auto &switch_actor : actor_set->control_actors_->switch_actors_) {
+      if (switch_actor == nullptr) {
+        continue;
+      }
+      switch_actor->ResetState();
+    }
+    for (auto &stack_actor : actor_set->control_actors_->stack_actors_) {
+      if (stack_actor == nullptr) {
+        continue;
+      }
+      stack_actor->ResetState();
+    }
+  }
+  MS_LOG(INFO) << "End to clean control actors data.";
+}
+
+void ClearKernelActorDataForUce(ActorSet *const actor_set) {
+  MS_LOG(INFO) << "Start to clean kernel actors data.";
+  for (auto &kernel_actor : actor_set->kernel_actors_) {
+    if (kernel_actor == nullptr) {
+      continue;
+    }
+    for (auto output_device_tensor : kernel_actor->GetOutputDeviceTensors()) {
+      MS_EXCEPTION_IF_NULL(output_device_tensor);
+      output_device_tensor->ResetRefCount();
+    }
+    kernel_actor->ResetState();
+  }
+  for (auto &super_kernel_actor : actor_set->super_kernel_actors_) {
+    if (super_kernel_actor == nullptr) {
+      continue;
+    }
+    for (auto &kernel_actor : super_kernel_actor->kernel_actors()) {
+      if (kernel_actor == nullptr) {
+        continue;
+      }
+      for (auto output_device_tensor : kernel_actor->GetOutputDeviceTensors()) {
+        MS_EXCEPTION_IF_NULL(output_device_tensor);
+        output_device_tensor->ResetRefCount();
+      }
+      kernel_actor->ResetState();
+    }
+  }
+  MS_LOG(INFO) << "End to clean kernel actors data.";
+}
+
+void GraphScheduler::ProcessUceError(ActorSet *const actor_set) {
   if (!UCEException::GetInstance().enable_uce()) {
     return;
   }
 
   if (UCEException::GetInstance().get_has_throw_error()) {
-    MS_LOG(WARNING) << "There is a UCE error or ForceStop error, reset the actor state.";
-    for (auto &kernel_actor : actor_set->kernel_actors_) {
-      for (auto output_device_tensor : kernel_actor->GetOutputDeviceTensors()) {
-        output_device_tensor->ResetRefCount();
-      }
+    if (UCEException::GetInstance().get_force_stop_flag()) {
+      MS_LOG(WARNING) << "There is a ForceStop error, reset the actor state.";
     }
-    for (auto &super_kernel_actor : actor_set->super_kernel_actors_) {
-      for (auto &kernel_actor : super_kernel_actor->kernel_actors()) {
-        for (auto output_device_tensor : kernel_actor->GetOutputDeviceTensors()) {
-          output_device_tensor->ResetRefCount();
-        }
-      }
+    if (UCEException::GetInstance().get_uce_flag()) {
+      MS_LOG(WARNING) << "There is a UCE error, reset the actor state.";
     }
+    MS_LOG(WARNING) << "Clear state start.";
+    ClearKernelActorDataForUce(actor_set);
+    ClearControlActorDataForUce(actor_set);
+
     actor_set->loop_count_actor_->ResetState();
     actor_set->output_actor_->ResetState();
     actor_set->is_execution_failed_ = false;
+    ClearActorData(actor_set);
     MsException::Instance().ResetException();
+    MS_LOG(WARNING) << "Clear state end.";
   }
 
   if (UCEException::GetInstance().get_uce_flag()) {
@@ -1330,7 +1392,9 @@ void GraphScheduler::Link(ActorSet *actor_set, const GraphCompilerInfo &graph_co
     }
 
     if (graph->is_graph_run_mode() || graph->is_any_type_input()) {
+      PROF_START(GraphSchedulerLinkSinkMode);
       LinkDataArrowInSinkMode(graph, graph_compiler_info, &auto_monad_actors);
+      PROF_END(GraphSchedulerLinkSinkMode);
     } else {
       // In the control flow, the communication nodes need to be guaranteed to be executed in order. The order
       // within the kernel graph group needs to add control arrows between the communication nodes, and the order
@@ -1338,8 +1402,10 @@ void GraphScheduler::Link(ActorSet *actor_set, const GraphCompilerInfo &graph_co
       // grouped by group name. And this is not required in non-control flow, the default unified group name is used.
       std::vector<CNodePtr> communication_nodes;
       const auto &group_name = (parser->IsInited() ? parser->FetchGroupNameByKernelGraph(graph) : default_group_name);
+      PROF_START(GraphSchedulerLinkNoSinkMode);
       LinkDataArrowInNonSinkMode(graph, graph_compiler_info, &auto_monad_actors, &communication_nodes,
                                  is_include_rpc(graph_compiler_info));
+      PROF_END(GraphSchedulerLinkNoSinkMode);
       (void)group_name_to_communication_nodes[group_name].first.insert(
         group_name_to_communication_nodes[group_name].first.end(), communication_nodes.begin(),
         communication_nodes.end());

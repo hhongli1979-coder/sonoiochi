@@ -145,6 +145,7 @@ constexpr auto kAttrFpBpEnd = "fpbp_end";
 constexpr auto kAttrFusion = "fusion";
 constexpr auto kAttrCommInputDepend = "comm_input_depend";
 constexpr auto kAttrRecomputeCommDepend = "recompute_comm_depend";
+constexpr auto kAttrEagerDepend = "eager_depend";
 constexpr auto kAttrNotDelayFusion = "not_delay_fusion";
 constexpr auto kAttrGroup = "group";
 constexpr auto kAttrRankList = "rank_list";
@@ -849,6 +850,7 @@ static inline double GetCurrentUSec() {
       std::cout << oss.str() << std::endl;                                                                     \
     }                                                                                                          \
     MS_LOG(INFO) << oss.str();                                                                                 \
+    MS_VLOG(VL_FLOW) << oss.str();                                                                             \
   } while (0)
 
 #define PROF_MULTI_DEFINE(stage)       \

@@ -118,6 +118,16 @@ bool ClusterContext::Finalize(uint32_t timeout) {
   return true;
 }
 
+void ClusterContext::StopThreadsOnException() {
+  if (node_role_ != kEnvRoleOfScheduler) {
+    auto cgn = std::dynamic_pointer_cast<topology::ComputeGraphNode>(node_base_);
+    if (cgn == nullptr) {
+      return;
+    }
+    cgn->StopHeartBeatThread();
+  }
+}
+
 bool ClusterContext::IsScheduler() { return node_role_ == kEnvRoleOfScheduler; }
 
 const std::shared_ptr<topology::NodeBase> &ClusterContext::node() const { return node_base_; }
@@ -168,6 +178,7 @@ void ClusterContext::InitClusterConfig() {
 }
 
 bool ClusterContext::BuildCluster() {
+  PROF_START(BuildCluster);
   // Get node_id from environment configuration or uuid generator.
   node_id_ = common::GetEnv(kNodeId);
   if (node_id_.length() == 0) {
@@ -192,9 +203,12 @@ bool ClusterContext::BuildCluster() {
   };
   size_t retry_num = node_base_->topo_timeout() / topology::kExecuteInterval;
   EXECUTE_WITH_RETRY(check_func, retry_num, topology::kExecuteInterval, "Topology build timed out.");
-
+  PROF_END(BuildCluster);
   MS_LOG(WARNING) << "Cluster is successfully initialized.";
+
+  PROF_START(PostBuildCluster);
   PostProcess();
+  PROF_END(PostBuildCluster);
   return true;
 }
 

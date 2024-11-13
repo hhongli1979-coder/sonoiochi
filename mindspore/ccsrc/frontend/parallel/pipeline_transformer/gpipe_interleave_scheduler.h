@@ -36,24 +36,15 @@ class GpipeInterleavedScheduler : public PipelineScheduler {
                             int64_t stage_num)
       : PipelineScheduler(manager, root, stage, stage_num) {}
   virtual ~GpipeInterleavedScheduler() = default;
-
-  void GetBorderNode() override;
   void Reorder() override;
 
  private:
   std::vector<BorderPair> SortBetweenMicro(const std::vector<Border> &borders, bool is_backward);
   void GetBackwardBorderNode(const CNodePtr &cnode);
   void ForwardReorder(size_t bias, int64_t flag);
+  void GetChunkNum(const std::vector<AnfNodePtr> &all_nodes);
   AbstractBasePtr GenerateTupleAbstract(const std::vector<AnfNodePtr> &nodes);
   void OptimizerShardCommReorder();
-  std::vector<Border> fwd_begin_;
-  std::vector<Border> fwd_end_;
-  std::vector<Border> bwd_begin_;
-  std::vector<Border> bwd_end_;
-  std::vector<Border> fwd_cell_;
-  std::vector<Border> bwd_cell_;
-  std::vector<Border> fwd_params_;
-  std::vector<Border> bwd_params_;
 };
 }  // namespace parallel
 }  // namespace mindspore

@@ -591,6 +591,7 @@ void InitPynativeNoShardParams(const FuncGraphPtr &root) {
 
 void AutoParallelPostProcess(const FuncGraphPtr &root) {
   auto parameters = root->parameters();
+  auto enable_param_init_prof = common::GetEnv("MS_DEV_PARAM_INIT_PROF_COLLECT");
   for (auto &param : parameters) {
     if (ParameterIsCloned(param)) {
       continue;
@@ -601,7 +602,20 @@ void AutoParallelPostProcess(const FuncGraphPtr &root) {
     if (!param_ptr->has_default()) {
       continue;
     }
+    if (layout != nullptr && !enable_param_init_prof.empty()) {
+      auto slice_shape = layout->base_slice_shape().array();
+      std::string opt_shard_group = layout->opt_shard_group();
+      if (!opt_shard_group.empty()) {
+        slice_shape = layout->opt_shard_slice_shape();
+      }
+      auto full_shape = layout->tensor_shape().array();
+      MS_LOG(WARNING) << "Slice start: " << param_ptr->name() << ", full_shape: " << full_shape
+                      << ", slice_shape: " << slice_shape;
+    }
     SliceParameterObj(param_ptr, layout);
+    if (layout != nullptr && !enable_param_init_prof.empty()) {
+      MS_LOG(WARNING) << "Slice finish: " << param_ptr->name();
+    }
   }
 }
 
@@ -667,7 +681,7 @@ void SetClonedTensorShapeForOptimizer(const FuncGraphPtr &root) {
       MS_EXCEPTION_IF_NULL(cloned_abstract);
       // from pipeline or grad accumulation
       if (param_name.find(ACCU_GRADS) != std::string::npos) {
-        auto slice_shape = cloned_from_parameter->user_data<TensorLayout>()->slice_shape().array();
+        auto slice_shape = cloned_from_parameter->user_data<TensorLayout>()->base_slice_shape().array();
         auto opt_shard_group = tensor_layout->opt_shard_group();
         auto opt_shard_shape = cloned_from_parameter->user_data<TensorLayout>()->opt_shard_slice_shape();
         std::shared_ptr<abstract::BaseShape> parallel_shape = nullptr;

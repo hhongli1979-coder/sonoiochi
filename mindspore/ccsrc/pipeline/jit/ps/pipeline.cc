@@ -1104,6 +1104,9 @@ void GraphExecutorPy::InitCompileCacheInfo(const ResourcePtr &resource, const st
     MS_EXCEPTION_IF_NULL(resource);
     resource->GetCompileCacheResource(compile_cache_dep_files_, weights_, queue_name_, idx++,
                                       &compile_cache_consistent_, has_python_script);
+    if (resource->func_graph() != nullptr) {
+      ResetId(resource);
+    }
   }
 }
 
@@ -1299,15 +1302,19 @@ bool GraphExecutorPy::CompileInner(const py::object &source, const py::tuple &ar
   opt::SavePassesConfig(root_func_name);
   // Save the compiled graph to MsPipeLine.
   SaveCompiledGraph(phase_);
+  PROF_START(ParallelPostProcess);
   if (is_parallel_mode) {
     ParallelPostProcess(phase_, use_compile_cache);
   }
+  PROF_END(ParallelPostProcess);
 #ifdef ENABLE_DUMP_IR
   mindspore::RDR::Snapshot();
 #endif
+  PROF_START(CleanCompileRes);
   CleanCompileRes(resource);
   EventMessage::PrintCompileEndMsg(phase_, obj_desc_);
   PhaseManager::GetInstance().ClearPhase();
+  PROF_END(CleanCompileRes);
   MS_LOG(INFO) << "Finish compiling.";
   PROF_END(compile_graph);
   return true;
@@ -2777,6 +2784,8 @@ void FinalizeCluster() {
       // Finalize MindSpore cluster only when this process exits without any exception.
       (void)distributed::cluster::ClusterContext::instance()->Finalize(UINT32_MAX);
       MS_LOG(INFO) << "End finalize the cluster instance.";
+    } else {
+      (void)distributed::cluster::ClusterContext::instance()->StopThreadsOnException();
     }
   }
 #endif
