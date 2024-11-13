@@ -5,18 +5,18 @@ rsqrt:
         Computes reciprocal of square root of self tensor element-wise.
 
         .. math::
-        
-            out_{i} =  \frac{1}{\sqrt{input_{i}}}
-    
+
+            out_{i} = \frac{1}{\sqrt{input_{i}}}
+
         Returns:
             Tensor, has the same shape and dtype as the `self`.
-    
+
         Raises:
             TypeError: If `self` is not a Tensor.
-    
+
         Supported Platforms:
             ``Ascend`` ``GPU`` ``CPU``
-    
+
         Examples:
             >>> import mindspore as ms
             >>> from mindspore import Tensor, ops
