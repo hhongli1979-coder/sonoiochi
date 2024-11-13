@@ -49,16 +49,6 @@ constexpr size_t kMapTensorValueIndex = 1;
 constexpr size_t kMapTensorStatusIndex = 2;
 constexpr size_t kPinMemThreshold = 1024 << 10;
 
-bool IsEmptySequenceTensor(const TensorPtr &tensor) {
-  MS_EXCEPTION_IF_NULL(tensor);
-  if (tensor->base_shape_ptr() == nullptr || (!tensor->base_shape_ptr()->isa<abstract::SequenceShape>())) {
-    return false;
-  }
-  const auto &sequence_shape = tensor->base_shape_ptr()->cast<abstract::SequenceShapePtr>();
-  MS_EXCEPTION_IF_NULL(sequence_shape);
-  return sequence_shape->size() == 0;
-}
-
 bool IsDataTakenOverByMemOffload(const DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(device_context);
   if (device_context->GetDeviceType() == device::DeviceType::kCPU) {
@@ -572,35 +562,7 @@ TensorPtr DataPrepareActor::FetchInputTensor(const std::vector<TensorPtr> &tenso
   }
   auto arg_index = iter - graph_compiler_info_->origin_parameters_order_.begin();
   auto tensor = FetchInputTensorByArg(args, arg_index, front_node);
-  // The tensor needs to be converted to contiguous before being given to the actors.
-  // After the view feature is supported in the graph mode, the following code will be deleted.
-  DeviceAddressUtils::ConvertContiguousTensorSync(tensor);
-  runtime::DeviceAddressUtils::CreateKernelTensor(tensor);
-  return tensor;
-}
-
-TensorPtr DataPrepareActor::FetchInputTensorByArg(const VectorRef &args, size_t arg_index,
-                                                  const KernelWithIndex &front_node) const {
-  if (arg_index >= args.size()) {
-    MS_LOG(INFO) << "Arg index out of args range, index is " << arg_index << " and args size is " << args.size();
-    return nullptr;
-  }
-
-  std::vector<tensor::TensorPtr> flatten_tensors;
-  AnfAlgo::FlattenInputArg(args[arg_index], front_node.first, &flatten_tensors);
-  auto input_tensor_index = FetchInputTensorIndex(front_node);
-  if (input_tensor_index >= flatten_tensors.size()) {
-    MS_LOG(INFO) << "Input tensor index out of args range, index is " << input_tensor_index << " and tensors size is "
-                 << flatten_tensors.size();
-    return nullptr;
-  }
-
-  auto tensor = flatten_tensors[input_tensor_index];
-  // The tensor needs to be converted to contiguous before being given to the actors.
-  // After the view feature is supported in the graph mode, the following code will be deleted.
-  DeviceAddressUtils::ConvertContiguousTensorSync(tensor);
-  runtime::DeviceAddressUtils::CreateKernelTensor(tensor);
-
+  // The tensor needs to be updated if modified.
   if (tensor != nullptr && tensor->update_value_callback() == nullptr && tensor->is_parameter()) {
     static auto callback = [](const tensor::Tensor *tensor) { tensors_need_reprepare_.insert(tensor); };
     tensor->set_update_value_callback(callback);
@@ -611,22 +573,11 @@ TensorPtr DataPrepareActor::FetchInputTensorByArg(const VectorRef &args, size_t 
     MS_LOG(DEBUG) << "Erase " << erased_num << " tensor which is reprepared.";
   }
 
+  // The tensor needs to be converted to contiguous before being given to the actors.
+  // After the view feature is supported in the graph mode, the following code will be deleted.
+  DeviceAddressUtils::ConvertContiguousTensorSync(tensor);
+  runtime::DeviceAddressUtils::CreateKernelTensor(tensor);
   return tensor;
-}
-
-size_t DataPrepareActor::FetchInputTensorIndex(const KernelWithIndex &front_node) const {
-  MS_EXCEPTION_IF_NULL(front_node.first);
-  if (common::AnfAlgo::IsDynamicSequence(front_node.first)) {
-    return 0;
-  }
-
-  const auto &abs = front_node.first->abstract();
-  MS_EXCEPTION_IF_NULL(abs);
-  if (abs->isa<abstract::AbstractSequence>()) {
-    return front_node.second;
-  }
-
-  return 0;
 }
 
 void DataPrepareActor::PrepareDataForDeviceTensorStore(const std::vector<std::vector<TensorPtr>> &input_tensors,

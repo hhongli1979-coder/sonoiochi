@@ -83,8 +83,6 @@ class DataPrepareActor : public DebugAwareActor {
   // Fetch the input info.
   TensorPtr FetchInputTensor(const std::vector<TensorPtr> &tensors, size_t tensor_index, const VectorRef &args,
                              const KernelWithIndex &front_node) const;
-  TensorPtr FetchInputTensorByArg(const VectorRef &args, size_t arg_index, const KernelWithIndex &front_node) const;
-  size_t FetchInputTensorIndex(const KernelWithIndex &front_node) const;
 
   void PrepareDataForDeviceTensorStore(const std::vector<std::vector<TensorPtr>> &input_tensors, const VectorRef &args,
                                        OpContext<DeviceTensor> *const context);

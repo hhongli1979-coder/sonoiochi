@@ -43,6 +43,7 @@ namespace runtime {
 using mindspore::session::KernelWithIndex;
 using tensor::TensorPtr;
 using DeviceTensor = mindspore::device::DeviceAddress;
+using DeviceTensorPtr = std::shared_ptr<DeviceTensor>;
 using mindspore::device::DeviceContext;
 using mindspore::device::KernelInfo;
 using CompileFunc = std::function<KernelGraphPtr(
@@ -364,6 +365,11 @@ class ActorDispatcher {
   }
   static bool enable_use_trace_memory() { return enable_use_trace_memory_; }
 
+  static void set_enable_input_optimize_for_cur_actor_set(bool enable_input_optimize) {
+    enable_input_optimize_for_cur_actor_set_ = enable_input_optimize;
+  }
+  static bool enable_input_optimize_for_cur_actor_set() { return enable_input_optimize_for_cur_actor_set_; }
+
   // The first five executions are for warm-up, the next five executions are statistics of multi thread execution
   // time, and the next next five executions are statistics of single thread execution time. The first 30 step which
   // do search if there are cpu kernels.
@@ -402,6 +408,7 @@ class ActorDispatcher {
   static bool enable_sub_graph_execute_for_cur_actor_set_;
   static bool enable_trace_dynamic_memory_;
   static bool enable_use_trace_memory_;
+  static bool enable_input_optimize_for_cur_actor_set_;
 };
 
 bool IsRunningFailed(const OpContext<DeviceTensor> *context);
@@ -451,6 +458,10 @@ void ResetPipelineAndTraceMemoryStatus();
 // super kernel actor directly.
 bool EnableKbkSubGraphExecute();
 
+// Input optimization is to distribute the data prepare process to operators.
+// Graph sink and any type are not supported.
+bool EnableInputOptimize();
+
 // Whether enable async launch kernel or infer->resize->launch pipeline.
 // Set ture will enable async launch, and also enable infer->resize->launch pipeline if actor set contains dynamic
 // shape kernel.
@@ -495,6 +506,11 @@ mindspore::HashMap<size_t, size_t> GetRepeatDeviceAddressIndexPair(const std::ve
 
 // Check a graph is from inference phase.
 bool IsInferPhase(const std::string &phase);
+TensorPtr FetchInputTensorByArg(const VectorRef &args, size_t arg_index, const KernelWithIndex &front_node);
+DeviceTensorPtr FetchParameter(const std::pair<KernelWithIndex, size_t> &parameter_index,
+                               OpContext<DeviceTensor> *const context, const DeviceContext *device_context,
+                               const AID &from_aid);
+bool IsEmptySequenceTensor(const TensorPtr &tensor);
 }  // namespace runtime
 }  // namespace mindspore
 
