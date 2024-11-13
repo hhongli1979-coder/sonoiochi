@@ -159,6 +159,28 @@ void AbstractActor::FetchInputByTensorStore(
   }
 }
 
+void AbstractActor::FetchParameterByTensorStore(
+  std::vector<DeviceTensor *> *const input_device_tensors, std::vector<KernelTensor *> *const input_kernel_tensors,
+  std::vector<abstract::AbstractBasePtr> *const input_kernel_tensors_for_infer,
+  std::vector<DeviceTensor *> *const memory_free_tensors, OpContext<DeviceTensor> *const context) {
+  ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kInputProcess, "FetchParameter", true);
+  for (const auto &parameter_index : parameter_indexs_) {
+    auto device_tensor = FetchParameter(parameter_index.second, context, device_contexts_[0], GetAID());
+    MS_EXCEPTION_IF_NULL(device_tensor);
+    if ((*input_device_tensors)[parameter_index.first] != device_tensor.get()) {
+      (*input_device_tensors)[parameter_index.first] = device_tensor.get();
+      (*memory_free_tensors)[parameter_index.first] = device_tensor.get();
+    }
+    // Collect the input kernel tensor.
+    const auto &kernel_tensor = (*input_device_tensors)[parameter_index.first]->kernel_tensor();
+    if (input_kernel_tensors && input_kernel_tensors_for_infer &&
+        ((*input_kernel_tensors)[parameter_index.first] != kernel_tensor.get())) {
+      (*input_kernel_tensors)[parameter_index.first] = kernel_tensor.get();
+      (*input_kernel_tensors_for_infer)[parameter_index.first] = kernel_tensor;
+    }
+  }
+}
+
 void AbstractActor::InitOutputData() {
   mindspore::HashMap<std::string, size_t> batch_op_count;
   for (auto &data_arrow : output_data_arrows_) {
