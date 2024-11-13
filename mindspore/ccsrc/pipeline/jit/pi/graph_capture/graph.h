@@ -19,6 +19,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 #include "pipeline/jit/pi/graph_capture/cfg.h"
@@ -205,7 +206,7 @@ class Graph {
   // collect alive node, output bitmap
   std::vector<ValueNode *> CollectAliveNode(int bci, std::vector<int> * = nullptr, BitMap * = nullptr,
                                             bool collect_side_effect = true) const;
-  std::vector<ValueNode *> CollectSideEffectAliveNodes(int bci) const;
+  std::unordered_set<ValueNode *> CollectSideEffectAliveNodes(int bci) const;
   std::vector<ValueNode *> CollectSideEffectRecords(int bci) const;
 
   // collect alive node, clear the bit if alive local is unbound

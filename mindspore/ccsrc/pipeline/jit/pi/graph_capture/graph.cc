@@ -489,17 +489,17 @@ void CollectAllSubGraphs(const Graph *root, int bci, std::unordered_set<const Gr
 }
 }  // namespace
 
-std::vector<ValueNode *> Graph::CollectSideEffectAliveNodes(int bci) const {
+std::unordered_set<ValueNode *> Graph::CollectSideEffectAliveNodes(int bci) const {
   std::unordered_set<const Graph *> graphs;
   CollectAllSubGraphs(this, bci, &graphs);
 
-  std::vector<ValueNode *> result;
+  std::unordered_set<ValueNode *> result;
   for (const auto &pair : side_effect_->nodes()) {
     ValueNode *node = pair.first;
     if ((node->GetGraph() == this && (bci == -1 || node->bci() < bci)) ||
         graphs.find(node->GetGraph()) != graphs.end()) {
       auto alive_nodes = side_effect_->GetKeepAlive(node);
-      result.insert(result.end(), alive_nodes.begin(), alive_nodes.end());
+      result.insert(alive_nodes.begin(), alive_nodes.end());
     }
   }
   for (auto *node : result) {
@@ -541,7 +541,7 @@ std::vector<ValueNode *> Graph::CollectAliveNode(int bci, std::vector<int> *ids,
   if (collect_side_effect && !GetSideEffect()->IsEmpty()) {
     auto side_effect_nodes = CollectSideEffectAliveNodes(bci);
     result.insert(result.end(), side_effect_nodes.begin(), side_effect_nodes.end());
-    MS_LOG(DEBUG) << "Has " << side_effect_nodes.size() << " side-effect nodes";
+    MS_LOG(DEBUG) << "Has " << side_effect_nodes.size() << " side-effect alive nodes";
   }
   // alive locals must be original node
   for (auto &node : result) {

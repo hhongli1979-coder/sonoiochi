@@ -1158,10 +1158,14 @@ void MindGraphAnalyzer::CollectCapturedAndInterpret() {
       const std::vector<ValueNode *> &alive_nodes = graph->GetAliveNodes();
       std::copy(alive_nodes.begin(), alive_nodes.end(), std::back_inserter(GetCaptureInfo().interpret_.outputs));
     }
-    for (Graph *graph : graphs_list_) {
-      const auto &nodes = graph->CollectSideEffectAliveNodes(graph->GetStopTraceBci());
-      std::copy(nodes.begin(), nodes.end(), std::back_inserter(info_.interpret_.outputs));
-    }
+    auto &side_effect_nodes = graph_->GetSideEffect()->GetRequiredNodes();
+    std::copy(side_effect_nodes.begin(), side_effect_nodes.end(), std::back_inserter(info_.interpret_.outputs));
+    //    std::unordered_set<ValueNode *> side_effect_nodes;
+    //    for (Graph *graph : graphs_list_) {
+    //      const auto &nodes = graph->CollectSideEffectAliveNodes(graph->GetStopTraceBci());
+    //      side_effect_nodes.insert(nodes.begin(), nodes.end());
+    //    }
+    //    std::copy(side_effect_nodes.begin(), side_effect_nodes.end(), std::back_inserter(info_.interpret_.outputs));
   } else {
     int break_bci = graph_->GetStopTraceBci();
     std::vector<ValueNode *> alive_nodes = graph_->CollectAliveNode(break_bci, &alive_locals_);
