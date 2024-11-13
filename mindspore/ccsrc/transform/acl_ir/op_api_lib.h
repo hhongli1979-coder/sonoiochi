@@ -20,10 +20,10 @@
 #include <vector>
 #include <string>
 #include <utility>
-#include "include/backend/visible.h"
+#include "mindapi/base/macros.h"
 
 namespace mindspore::transform {
-class BACKEND_EXPORT OpApiLib {
+class BACKEND_API OpApiLib {
  public:
   static OpApiLib &GetInstance();
   void *GetOpApiFunc(const char *api_name);

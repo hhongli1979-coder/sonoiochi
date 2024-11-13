@@ -51,7 +51,7 @@ void CustomUtils::FreeMemory(void *ptr) {
   return device_context->device_res_manager_->FreeMemory(ptr);
 }
 
-aclTensor *CustomUtils::ConvertTensorImpl(const api::TensorPtr &api_tensor) {
+aclTensor *CustomUtils::ConvertTensorImpl(const TensorPtr &api_tensor) {
   MS_EXCEPTION_IF_NULL(api_tensor);
   auto tensor = std::dynamic_pointer_cast<tensor::Tensor>(api_tensor->impl());
   MS_EXCEPTION_IF_NULL(tensor);
@@ -88,40 +88,9 @@ aclTensor *CustomUtils::ConvertTensorImpl(const api::TensorPtr &api_tensor) {
   return acl_tensor;
 }
 
-// TODO(jiaorui) delete
-aclTensor *CustomUtils::ConvertTensorImpl(const tensor::BaseTensorPtr &tensor) {
-  MS_EXCEPTION_IF_NULL(tensor);
-  static const auto aclCreateTensor = GET_OP_API_FUNC(aclCreateTensor);
-  if (aclCreateTensor == nullptr) {
-    return nullptr;
+void CustomUtils::CheckCustom(bool result, std::string msg) {
+  if (!result) {
+    MS_LOG(EXCEPTION) << msg;
   }
-  auto shape = tensor->shape();
-  const auto shape_size = shape.size();
-  aclFormat format = ACL_FORMAT_ND;
-  switch (shape_size) {
-    case kDim3:
-      format = ACL_FORMAT_NCL;
-      break;
-    case kDim4:
-      format = ACL_FORMAT_NCHW;
-      break;
-    case kDim5:
-      format = ACL_FORMAT_NCDHW;
-      break;
-    default:
-      format = ACL_FORMAT_ND;
-  }
-  auto acl_data_type = transform::AclConverter::ConvertType(tensor->data_type());
-  auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
-  if (device_address->GetMutablePtr() == nullptr) {
-    MS_LOG(EXCEPTION) << "The device memory is null, please allocate the device memory for tensor "
-                      << tensor->ToString();
-  }
-  auto [view_shape, strides, offset, ori_dev_shape] =
-    transform::AclHelper::GetViewShapeAndStride(tensor, device_address);
-  auto acl_tensor = aclCreateTensor(view_shape.data(), view_shape.size(), acl_data_type, strides.data(), offset, format,
-                                    ori_dev_shape.data(), ori_dev_shape.size(), device_address->GetMutablePtr());
-  return acl_tensor;
 }
-
 }  // namespace mindspore::transform::custom
