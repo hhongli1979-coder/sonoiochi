@@ -1054,7 +1054,7 @@ def _load_parallel_checkpoint(file_info):
         is_file = os.path.isfile(file_name)
         if not is_file:
             raise ValueError(f"For 'load_parallel_checkpoint', weight files must be included "
-                             f"in the `dst_safetensors_dir`.")
+                             f"in the `unified_safetensors_dir`.")
         with safe_open(file_name, framework="np") as f:
             keys = f.keys()
             values = len(keys) * [file_list[0]]
