@@ -34,9 +34,9 @@ from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_util
 from mindspore.ops.operations._sequence_ops import TensorToList
 from mindspore.ops.auto_generate import OnesLikeExt, ZerosLikeExt, FillScalar, FillTensor, Arange, Chunk, UniqueDim, \
     Unique2, SortExt, NonZero, NonZeroExt, Scatter, ScatterValue
-from mindspore.ops.auto_generate.gen_ops_prim import SplitTensor
+from mindspore.ops.auto_generate.gen_ops_prim import SplitTensor, Meshgrid
 from mindspore.ops.auto_generate.gen_ops_prim import SplitWithSize, RepeatInterleaveInt, RepeatInterleaveTensor
-from mindspore.ops.auto_generate.pyboost_inner_prim import _PyboostSearchSortedPrim
+from mindspore.ops.auto_generate.pyboost_inner_prim import _PyboostSearchSortedPrim, meshgrid_impl
 from mindspore.ops.operations.array_ops import (
     UniqueConsecutive,
     MatrixDiagV3,
@@ -65,9 +65,10 @@ from mindspore.ops._utils.utils import ms_arrange
 
 from mindspore.ops.auto_generate import cat, range, scatter_nd, deepcopy, masked_fill, diagonal, expand_dims, \
     flip, transpose, triu, unsorted_segment_sum, diag, gather, gather_d, gather_nd, reshape, masked_select, \
-    broadcast_to, strided_slice, ones, zeros, max_, min_, select, zero_
+    broadcast_to, strided_slice, ones, zeros, max_, min_, select, zero_, view_as, type_as, inplace_fill_tensor, \
+    inplace_fill_scalar, expand_as
 from mindspore.ops.auto_generate import tensor_scatter_elements as tensor_scatter_elements_ext
-from mindspore.ops.auto_generate.gen_ops_prim import scatter_add_ext_op, slice_ext_op, gather_d_op
+from mindspore.ops.auto_generate.gen_ops_prim import scatter_add_ext_op, gather_d_op
 from mindspore.ops.operations.manually_defined import tile, rank, scalar_cast
 from mindspore.ops.auto_generate.pyboost_inner_prim import _PyboostOneHotExtPrim, tril_ext_impl
 
@@ -761,6 +762,50 @@ def fill(type, shape, value):  # pylint: disable=redefined-outer-name
     return fillv2_(shape, value)
 
 
+def fill_(input, value):
+    """
+    Fills `input` tensor with the specified `value` .
+
+    Args:
+        input (Tensor): The tensor to be filled.
+        value (Union(Tensor, number.Number, bool)): Value to fill the `input` .
+
+    Returns:
+        Tensor.
+
+    Raises:
+        TypeError: The `input` is not a tensor.
+        RunTimeError: The data type of `input` or `value` is not supported.
+        RunTimeError: When the `value` is Tensor, it should be 0-D Tensor or 1-D Tensor with shape=[1].
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore import ops
+        >>> x = ops.zeros((3, 3))
+        >>> print(x)
+        [[0. 0. 0.]
+         [0. 0. 0.]
+         [0. 0. 0.]]
+        >>> output = ops.fill_(x, 1.0)
+        >>> print(output)
+        [[1. 1. 1.]
+         [1. 1. 1.]
+         [1. 1. 1.]]
+        >>> print(x)
+        [[1. 1. 1.]
+         [1. 1. 1.]
+         [1. 1. 1.]]
+    """
+    if isinstance(value, (int, float, bool)):
+        return inplace_fill_scalar(input, value)
+    if isinstance(value, Tensor):
+        return inplace_fill_tensor(input, value)
+    raise TypeError(f"For 'ops.fill_', 'value' must be a number or Tensor, but got {type(value)}.")
+
+
 def full(size, fill_value, *, dtype=None):  # pylint: disable=redefined-outer-name
     """
     Create a Tensor of the specified shape and fill it with the specified value.
@@ -1312,6 +1357,8 @@ def unique_with_pad(x, pad_num):
 
     .. warning::
         :func:`mindspore.ops.unique_with_pad` is deprecated from version 2.4 and will be removed in a future version.
+        Please use the :func:`mindspore.ops.unique` combined with :func:`mindspore.ops.pad` to realize
+        the same function.
 
     Args:
         x (Tensor): The tensor need to be unique. Must be 1-D vector with types: int32, int64.
@@ -3985,6 +4032,91 @@ def matrix_set_diag(x, diagonal, k=0, align="RIGHT_LEFT"):  # pylint: disable=re
         k = cast_(k, mstype.int32)
     return matrix_set_diag_v3_op(x, diagonal, k)
 
+def meshgrid_ext(*tensors, indexing='ij'):
+    """
+    Generates coordinate matrices from given coordinate tensors.
+
+    Given N one-dimensional coordinate tensors, returns a tuple outputs of N N-D
+    coordinate tensors for evaluating expressions on an N-D grid.
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
+    Args:
+        tensors (List[Tensor]): List of 1-D tensors.
+            The length of tensors should be greater than 1. The data type is Number.
+
+    Keyword Args:
+        indexing (str, optional): Cartesian ('xy', default) or
+            matrix ('ij') indexing of output. Valid options: xy' or ``'ij'``. In the 2-D case with
+            inputs of length `M` and `N`, for ``'xy'`` indexing, the shape of outputs is :math:`(N, M)`
+            for ``'ij'`` indexing, the shape of outputs is :math:`(M, N)`. In the 3-D
+            case with inputs of length `M`, `N` and `P`, for ``'xy'`` indexing, the shape of outputs is
+            :math:`(N, M, P)` and for ``'ij'`` indexing, the shape of outputs is :math:`(M, N, P)`.
+            Default: ``'ij'`` .
+
+    Returns:
+        Tensors, a Tuple of N N-D Tensor objects. The data type is the same with the Inputs.
+
+    Raises:
+        TypeError: If `indexing` is not a str or `tensors` is not a tuple.
+        ValueError: If `indexing` is neither ``'xy'`` nor ``'ij'``.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>> from mindspore import ops
+        >>> x = Tensor(np.array([1, 2, 3, 4]).astype(np.int32))
+        >>> y = Tensor(np.array([5, 6, 7]).astype(np.int32))
+        >>> z = Tensor(np.array([8, 9, 0, 1, 2]).astype(np.int32))
+        >>> output = ops.meshgrid(x, y, z, indexing='xy')
+        >>> print(output)
+        (Tensor(shape=[3, 4, 5], dtype=Int32, value=
+         [[[1, 1, 1, 1, 1],
+           [2, 2, 2, 2, 2],
+           [3, 3, 3, 3, 3],
+           [4, 4, 4, 4, 4]],
+          [[1, 1, 1, 1, 1],
+           [2, 2, 2, 2, 2],
+           [3, 3, 3, 3, 3],
+           [4, 4, 4, 4, 4]],
+          [[1, 1, 1, 1, 1],
+           [2, 2, 2, 2, 2],
+           [3, 3, 3, 3, 3],
+           [4, 4, 4, 4, 4]]]),
+         Tensor(shape=[3, 4, 5], dtype=Int32, value=
+         [[[5, 5, 5, 5, 5],
+           [5, 5, 5, 5, 5],
+           [5, 5, 5, 5, 5],
+           [5, 5, 5, 5, 5]],
+          [[6, 6, 6, 6, 6],
+           [6, 6, 6, 6, 6],
+           [6, 6, 6, 6, 6],
+           [6, 6, 6, 6, 6]],
+          [[7, 7, 7, 7, 7],
+           [7, 7, 7, 7, 7],
+           [7, 7, 7, 7, 7],
+           [7, 7, 7, 7, 7]]]),
+         Tensor(shape=[3, 4, 5], dtype=Int32, value=
+         [[[8, 9, 0, 1, 2],
+           [8, 9, 0, 1, 2],
+           [8, 9, 0, 1, 2],
+           [8, 9, 0, 1, 2]],
+          [[8, 9, 0, 1, 2],
+           [8, 9, 0, 1, 2],
+           [8, 9, 0, 1, 2],
+           [8, 9, 0, 1, 2]],
+          [[8, 9, 0, 1, 2],
+           [8, 9, 0, 1, 2],
+           [8, 9, 0, 1, 2],
+           [8, 9, 0, 1, 2]]]))
+    """
+    if indexing is None:
+        indexing = 'ij'
+    return meshgrid_impl(tensors, indexing)
 
 def meshgrid(*inputs, indexing='xy'):
     """
@@ -4065,7 +4197,7 @@ def meshgrid(*inputs, indexing='xy'):
            [8, 9, 0, 1, 2],
            [8, 9, 0, 1, 2]]]))
     """
-    meshgrid_op = _get_cache_prim(P.Meshgrid)(indexing)
+    meshgrid_op = _get_cache_prim(Meshgrid)(indexing)
     return meshgrid_op(inputs)
 
 
@@ -5680,48 +5812,6 @@ def narrow(input, axis, start, length):
     sizes[axis] = length
     return tensor_slice(input, begins, sizes)
 
-
-def narrow_ext(input, dim, start, length):
-    """
-    Returns a narrowed tensor from input tensor, and
-    the dimension axis is input from start to start + length.
-
-    Args:
-        input (Tensor): the tensor to narrow.
-        dim (int): dimension  along which to narrow.
-        start (int): the starting dimension.
-        length (int): the distance to the ending dimension.
-
-    Returns:
-        Tensor.
-
-    Raises:
-        ValueError: If dim is out of range [-input.ndim, input.ndim).
-        ValueError: If start is out of range [-input.shape[dim], input.shape[dim]].
-        ValueError: It length is out of range [0, input.shape[dim]-start].
-
-    Supported Platforms:
-        ``Ascend``
-
-    Examples:
-        >>> import mindspore
-        >>> from mindspore import ops
-        >>> from mindspore import Tensor
-        >>> x = Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]], mindspore.int32)
-        >>> output = ops.narrow(x, 0, 0, 2)
-        >>> print(output)
-        [[ 1 2 3]
-         [ 4 5 6]]
-        >>> output = ops.narrow(x, 1, 1, 2)
-        >>> print(output)
-        [[ 2 3]
-         [ 5 6]
-         [ 8 9]]
-    """
-    validator.check_value_type("input", input, Tensor, "narrow")
-    return slice_ext_op(input, dim, start, start + length, 1)
-
-
 def topk(input, k, dim=None, largest=True, sorted=True):
     r"""
     Finds values and indices of the `k` largest or smallest entries along a given dimension.
@@ -7222,5 +7312,8 @@ __all__ = [
     'top_k',
     'deepcopy',
     'flip',
+    'view_as',
+    'type_as',
+    'expand_as',
 ]
 __all__.sort()

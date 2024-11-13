@@ -95,6 +95,7 @@ constexpr auto kToNHWCFormatPass = "ToNHWCFormat";
 constexpr auto kToNCHWFormatPass = "ToNCHWFormat";
 constexpr auto kInferShapePass = "InferShapePass";
 constexpr auto kConstFoldPass = "ConstFoldPass";
+constexpr auto kAdjustCol2imPass = "AdjustCol2imPass";
 constexpr auto kRemoveRedundantOpPass = "RemoveRedundantOpPass";
 constexpr auto kAdjustMatmulPass = "AdjustMatmulPass";
 constexpr auto kAdjustQuantMatmulPass = "AdjustQuantMatmulPass";
@@ -123,8 +124,9 @@ constexpr auto kOpsTransPose = "Transpose";
 /* 1. For compatibility reasons (on MindIRs with old primitives), ResizeBilinear op still needs to be processed.
    2. ResizeBilinear in core/ops is deprecated, avoid using name string defined in core/ops. */
 constexpr auto kNameResizeBilinear = "ResizeBilinear";
-const std::set<std::string> kSocVersionForAscendCFA = {"Ascend910B1", "Ascend910B2", "Ascend910B2C",
-                                                       "Ascend910B3", "Ascend910B4", "Ascend310P3"};
+const std::set<std::string> kSocVersionForAscendCFA = {
+  "Ascend910B1",    "Ascend910B2",    "Ascend910B2C",   "Ascend910B3",    "Ascend910B4",    "Ascend310P3",
+  "Ascend910_9391", "Ascend910_9381", "Ascend910_9392", "Ascend910_9382", "Ascend910_9372", "Ascend910_9361"};
 
 STATUS ModifyCNodeFormat(const FuncGraphPtr &func_graph, Format format) {
   CHECK_NULL_RETURN(func_graph);
@@ -601,37 +603,6 @@ STATUS AclPassImpl::MakeListToMakeTuple(const FuncGraphPtr &func_graph) {
   return lite::RET_OK;
 }
 
-void AclPassImpl::AdjustDuplicateNodeName(const FuncGraphPtr &func_graph) {
-  std::set<std::string> nodes_name;
-  auto nodes_list = TopoSort(func_graph->get_return());
-  int index = 0;
-  for (auto &node : nodes_list) {
-    if (node == nullptr) {
-      continue;
-    }
-    auto name = node->fullname_with_scope();
-    if (nodes_name.find(name) == nodes_name.end()) {
-      (void)nodes_name.insert(name);
-      continue;
-    }
-    auto sole_name = name + "_" + std::to_string(index);
-    while (nodes_name.find(sole_name) != nodes_name.end()) {
-      ++index;
-      sole_name = name + "_" + std::to_string(index);
-    }
-    ++index;
-    if (utils::isa<CNode>(node)) {
-      node->cast<CNodePtr>()->set_fullname_with_scope(sole_name);
-      (void)nodes_name.insert(sole_name);
-      continue;
-    }
-    if (utils::isa<Parameter>(node)) {
-      node->cast<ParameterPtr>()->set_name(sole_name);
-      (void)nodes_name.insert(sole_name);
-    }
-  }
-}
-
 // this macro is used to reduce Cyclomatic complexity
 #define RUN_OPT_PASS(func_graph, config_name, pass_name)                                                   \
   if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), #config_name) != plugin_custom_ops.end()) { \
@@ -708,8 +679,8 @@ STATUS AclPassImpl::RunLiteInnerPass(const FuncGraphPtr &func_graph) {
     MS_CHECK_TRUE_MSG(lite::RunOptimizerPass(func_graph, {kAdjustMatmulPass}), lite::RET_ERROR,
                       "BMM2MM op pass failed.");
   }
-  if (!lite::RunOptimizerPass(func_graph, {kAdjustResizeDimsPass})) {
-    MS_LOG(ERROR) << "AdjustResizeDimsPass failed!";
+  if (!lite::RunOptimizerPass(func_graph, {kAdjustResizeDimsPass, kAdjustCol2imPass})) {
+    MS_LOG(ERROR) << "AdjustResizeDimsPass or AdjustCol2imPass failed!";
     return lite::RET_ERROR;
   }
   return lite::RET_OK;
@@ -751,7 +722,7 @@ STATUS AclPassImpl::PreProcGraph(const FuncGraphPtr &func_graph) {
       return lite::RET_ERROR;
     }
   }
-  AdjustDuplicateNodeName(func_graph);
+  lite::AdjustDuplicateNodeName(func_graph);
   MS_LOG(DEBUG) << "Pre proc graph success.";
   return lite::RET_OK;
 }

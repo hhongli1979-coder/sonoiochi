@@ -10,6 +10,8 @@ The module import method is as follows:
 
     from mindspore import mint
 
+Compared with the previous version, the added, deleted and supported platforms change information of `mindspore.mint` operators in MindSpore, please refer to the link `mindspore.mint API Interface Change <https://gitee.com/mindspore/docs/blob/master/resource/api_updates/mint_api_updates_en.md>`_ .
+
 Tensor
 ---------------
 
@@ -50,7 +52,6 @@ Indexing, Slicing, Joining, Mutating Operations
     mindspore.mint.nonzero
     mindspore.mint.tile
     mindspore.mint.tril
-    mindspore.mint.triu
     mindspore.mint.stack
     mindspore.mint.where
 
@@ -62,6 +63,7 @@ Random Sampling
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.mint.multinomial
     mindspore.mint.normal
     mindspore.mint.rand_like
     mindspore.mint.rand
@@ -112,12 +114,12 @@ Pointwise Operations
     mindspore.mint.floor
     mindspore.mint.log
     mindspore.mint.log1p
-    mindspore.mint.logaddexp
     mindspore.mint.logical_and
     mindspore.mint.logical_not
     mindspore.mint.logical_or
     mindspore.mint.logical_xor
     mindspore.mint.mul
+    mindspore.mint.nan_to_num
     mindspore.mint.neg
     mindspore.mint.negative
     mindspore.mint.pow

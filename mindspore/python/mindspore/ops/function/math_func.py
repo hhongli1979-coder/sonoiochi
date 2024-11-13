@@ -47,11 +47,12 @@ from mindspore.ops.auto_generate import (minimum, maximum, mul, sin, sinc, sinh,
                                          matrix_exp, sqrt, rsqrt, square, trace, nextafter, abs, acos, acosh, angle,
                                          asin, asinh, atan, atan2, atanh, ceil, equal, erf, erfc, erfinv, exp, expm1,
                                          floor, floor_divide, floor_mod, gcd, greater, greater_equal, less, less_equal,
-                                         log, log1p, neg, not_equal, pow, round_op, isfinite, argmax_ext, mean_ext_op,
+                                         log, log1p, neg, not_equal, round_op, isfinite, argmax_ext, mean_ext_op,
                                          sum_ext_op, prod_ext_op, all, matrix_inverse_ext, atan2_ext, sign, acos_ext,
                                          acosh_ext, asin_ext, asinh_ext, atan_ext, tan, median_ext_op, median_dim_op,
-                                         xlogy_op, xlogy_scalar_other_op, xlogy_scalar_self_op, trunc, histc_ext)
-
+                                         xlogy_op, xlogy_scalar_other_op, xlogy_scalar_self_op, trunc, histc_ext,
+                                         bincount_ext, rotated_iou_op, cat, narrow, var_op, pow, pow_scalar_tensor_op,
+                                         pow_tensor_scalar_op)
 
 
 from mindspore.ops.auto_generate.gen_ops_def import add_ext, sub_ext, bmm_ext
@@ -143,7 +144,7 @@ transpose_ = P.Transpose()
 xdivy_ = P.Xdivy()
 tensor_div_ = P.Div()
 tensor_divmod_ = DivMod()
-generator_step_ = Tensor(10, mstype.int64)
+generator_step_ = Tensor(12, mstype.int64)
 
 #####################################
 # Private Operation Functions.
@@ -448,7 +449,6 @@ def bincount(input, weights=None, minlength=0):
             raise ValueError('for bincount `input` and `weights` must have the same length')
         idx_mapping *= weights
     return reduce_sum_(idx_mapping.astype(mstype.float32), 1).ravel()
-
 
 def bucketize(input, boundaries, *, right=False):
     r"""
@@ -913,7 +913,7 @@ def logdet(input):
     Calculates log determinant of one or a batch of square matrices.
 
     Args:
-        input (Tensor): Tensor of shape :math:`(*, n, n)` where :math:`*` means zero or more batch dimensions.
+        input (Tensor): Tensor of shape :math:`(*, N, N)` where :math:`*` means zero or more batch dimensions.
 
     Returns:
         Tensor, the log determinant of `input`. If the matrix determinant is smaller than 0, nan will be returned. If
@@ -1813,26 +1813,23 @@ def polar(abs, angle):  # pylint: disable=redefined-outer-name
         y_{i} =  abs_{i} * \cos(angle_{i}) + abs_{i} * \sin(angle_{i}) * j
 
     Args:
-        abs (Tensor): Radial distance. The shape of tensor is
-          :math:`(N,*)` where :math:`N` means the batchsize of the input tensor,
-          :math:`*` means, any number of additional dimensions.
-          Must be one of the following types: float32, float64.
-        angle (Tensor):  Polar angle. It has the same shape and dtype as `abs`.
+        abs (Tensor, float): Radial distance. Tensor of any dimension,
+            with dtype required to be float32.
+
+        angle (Tensor, float): Polar angle. It has the same shape and dtype as `abs`.
 
     Returns:
-        Tensor, has the same shape as `abs`.
+        Tensor, with the same shape as `abs` and the dtype is complex64.
 
-        - If the inputs are float32, data type must be complex64.
-        - If the inputs are float64, data type must be complex128.
 
     Raises:
         TypeError: If neither `abs` nor `angle` is a Tensor.
-        TypeError: If the dtype of input is not one of: float32, float64.
+        TypeError: If the dtype of input is not one of: float32.
         TypeError: If the dtypes of `abs` and `angle` are not the same.
         ValueError: If `abs`'s shape is not the same as `angle`.
 
     Supported Platforms:
-        ``GPU`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
@@ -1845,6 +1842,61 @@ def polar(abs, angle):  # pylint: disable=redefined-outer-name
         [ 6.12323400e-17+1.j         -1.41421356e+00-1.41421356j]
     """
     return polar_(abs, angle)
+
+
+def pow_ext(input, exponent):
+    """
+    Calculates the `exponent` power of each element in `input`.
+
+    When `exponent` is a Tensor, the shapes of `input` and `exponent` must be broadcastable.
+
+    .. math::
+
+        out_{i} = input_{i} ^{ exponent_{i}}
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
+    Args:
+        input (Union[Tensor, Number]): The first input is a Number or a tensor whose data type is
+            `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_ or
+            `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_.
+        exponent (Union[Tensor, Number]): The second input is a Number or a tensor whose data type is
+            `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_ or
+            `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_.
+
+    Returns:
+        Tensor, the shape is the same as the one after broadcasting,
+        and the data type is the one with higher precision or higher digits among the two inputs.
+
+    Raises:
+        TypeError: If types of `input` and `exponent` are bool.
+        TypeError: The `input` is tensor and of type int or bool, while the `exponent` is negative int.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> input = Tensor(np.array([1.0, 2.0, 4.0]), mindspore.float32)
+        >>> exponent = 3.0
+        >>> output = ops.pow(input, exponent)
+        >>> print(output)
+        [ 1.  8. 64.]
+        >>>
+        >>> input = Tensor(np.array([1.0, 2.0, 4.0]), mindspore.float32)
+        >>> exponent = Tensor(np.array([2.0, 4.0, 3.0]), mindspore.float32)
+        >>> output = ops.pow(input, exponent)
+        >>> print(output)
+        [ 1. 16. 64.]
+    """
+    if isinstance(input, Tensor) and isinstance(exponent, numbers.Number):
+        return pow_tensor_scalar_op(input, exponent)
+    if isinstance(input, numbers.Number) and isinstance(exponent, Tensor):
+        return pow_scalar_tensor_op(input, exponent)
+    return pow(input, exponent)
 
 
 def arccos(input):
@@ -2760,6 +2812,9 @@ def linspace_ext(start, end, steps, *, dtype=None):
         &step = (end - start)/(steps - 1)\\
         &output = [start, start+step, start+2*step, ... , end]
         \end{aligned}
+
+    .. warning::
+        Atlas training series does not support int16 dtype currently.
 
     Args:
         start (Union[float, int]): Start value of interval.
@@ -4371,6 +4426,65 @@ def vander(x, N=None):
     exponent = F.expand_dims(exponent, 0)
     return F.tensor_pow(x, exponent)
 
+def var_ext(input, dim=None, *, correction=1, keepdim=False):
+    r"""
+    Calculates the variance over the dimensions specified by `dim`. `dim` can be a single dimension, list of
+    dimensions, or None to reduce over all dimensions.
+
+    The variance (:math:`\delta ^2`) is calculated as:
+
+    .. math::
+        \delta ^2 = \frac{1}{\max(0, N - \delta N)}\sum^{N - 1}_{i = 0}(x_i - \bar{x})^2
+
+    where :math:`x` is the sample set of elements, :math:`\bar{x}` is the sample mean, :math:`N` is the number
+    of samples and :math:`\delta N` is the `correction`.
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
+    Args:
+        input (Tensor): The tensor used to calculate the variance.
+        dim (None or int or tuple of ints, optional): The dimension or dimensions to reduce. Defaults to ``None``.
+            If ``None``, all dimensions are reduced.
+
+    Keyword Args:
+        correction (int, optional): The difference between the sample size and sample degrees of freedom. Defaults
+            to Bessel’s correction. Defaults to ``1``.
+        keepdim (bool, optional): Whether the output tensor has dim retained or not. If ``True`` , keep these
+            reduced dimensions and the length is 1. If ``False``, don't keep these dimensions. Defaults to ``False``.
+
+    Returns:
+        Tensor, the variance.
+        Suppose the shape of `input` is :math:`(x_0, x_1, ..., x_R)`:
+
+        - If `dim` is () and `keepdim` is set to ``False`` , returns a 0-D Tensor, indicating the variance of all
+          elements in `input`.
+        - If `dim` is int, e.g. ``1`` and `keepdim` is set to ``False`` , then the returned Tensor has shape
+          :math:`(x_0, x_2, ..., x_R)`.
+        - If `dim` is tuple(int) or list(int), e.g. ``(1, 2)`` and `keepdim` is set to ``False`` , then the returned
+          Tensor has shape :math:`(x_0, x_3, ..., x_R)`.
+
+    Raises:
+        TypeError: If `input` is not a Tensor.
+        TypeError: If `input` is not in bfloat16, float16, flaot32.
+        TypeError: If `dim` is not one of the followings: None, int, tuple.
+        TypeError: If `correction` is not an int.
+        TypeError: If `keepdim` is not a bool.
+        ValueError: If `dim` is out of range :math:`[-input.ndim, input.ndim)`.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor, ops
+        >>> input = Tensor([[8, 2, 1], [5, 9, 3], [4, 6, 7]], mindspore.float32)
+        >>> output = ops.var_ext(input, dim=0, correction=1, keepdim=True)
+        >>> print(output)
+        [[ 4.333333, 12.333333, 9.333333]]
+    """
+    return var_op(input, dim, correction, keepdim)
+
 
 def var(input, axis=None, ddof=0, keepdims=False):
     r"""
@@ -5946,6 +6060,108 @@ def diff(x, n=1, axis=-1, prepend=None, append=None):
     a2 = x.gather(TupleToTensor()(a[1:], mstype.int64), axis)
     return a2 - a1
 
+def _diff_is_scalar_or_scalar_tensor(value):
+    """judge the value"""
+    if isinstance(value, int):
+        return True
+
+    if isinstance(value, ms.Tensor) and value.shape == ():
+        return True
+
+    return False
+
+def _diff_check(input, n, dim):
+    """judge the input n and dim"""
+    if not isinstance(input, Tensor):
+        raise TypeError("For 'diff', 'input' must be a tensor")
+
+    if not _diff_is_scalar_or_scalar_tensor(n):
+        raise TypeError("For 'diff', 'n' must be a int scalar or int scalar tensor")
+
+    if not _diff_is_scalar_or_scalar_tensor(dim):
+        raise TypeError("For 'diff', 'dim' must be a scalar or scalar tensor")
+
+    if input.dtype in (mstype.complex64, mstype.complex128, mstype.float64, mstype.int16):
+        raise TypeError("For 'diff', 'input' do not support complex64/complex128/float64/int16")
+
+def _diff_helper(input, n, dim):
+    """calculate the forward difference"""
+    out_len = input.shape[dim] - 1
+    is_bool = (input.dtype == mstype.bool_)
+    result = input
+
+    for i in range(n):  # pylint: disable=unused-variable
+        if is_bool:
+            result = logical_xor(narrow(result, dim, 1, out_len), narrow(result, dim, 0, out_len))
+        else:
+            result = sub_ext(narrow(result, dim, 1, out_len), narrow(result, dim, 0, out_len))
+
+        if out_len == 0:
+            break
+        out_len -= 1
+
+    return result
+
+def _diff_prepend_append_on_dim(input, prepend, append, dim):
+    """append tensor on dim"""
+    if prepend is not None and append is None:
+        return cat((prepend, input), dim)
+
+    if prepend is None and append is not None:
+        return cat((input, append), dim)
+
+    return cat((prepend, input, append), dim)
+
+def diff_ext(input, n=1, dim=-1, prepend=None, append=None):
+    r"""
+    Computes the n-th forward difference along the given dimension.
+
+    The first-order differences are given by :math:`out[i] = input[i+1] - input[i]`. Higher-order differences are
+    calculated by using `torch.diff()` recursively.
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
+    Args:
+        input (Tensor): the tensor to compute the differences on.
+        n (int, optional): the number of times to recursively compute the difference.
+            Default: ``1`` .
+        dim (Tensor, optional): the dimension to compute the difference along.
+            Default is the last dimension. Default: ``0`` .
+        prepend (Tensor, optional): values to prepend or append to `input` along `dim`
+            before computing the difference. Their dimensions must be equivalent to that of input,
+            and their shapes must match input's shape except on `dim`. Default: ``None`` .
+        append (Tensor, optional): values to prepend or append to `input` along `dim`
+            before computing the difference. Their dimensions must be equivalent to that of input,
+            and their shapes must match input's shape except on `dim`. Default: ``None`` .
+
+    Returns:
+        Tensor, the result of n-th forward difference computation.
+
+    Raises:
+        TypeError: If `input` is not a tensor.
+        TypeError: If `n` is not a scalar or scalar tensor.
+        TypeError: If `dim` is not a scalar or scalar tensor.
+        TypeError: If `input` type is complex64, complex128, float64, int16.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> from mindspore import Tensor, ops
+        >>> x = Tensor([1, 3, -1, 0, 4])
+        >>> out = ops.diff_ext(x)
+        >>> print(out.asnumpy())
+        [ 2 -4  1  4]
+    """
+    _diff_check(input, n, dim)
+
+    if (prepend is None and append is None) or n == 0:
+        return _diff_helper(input, n, dim)
+
+    input = _diff_prepend_append_on_dim(input, prepend, append, dim)
+    return _diff_helper(input, n, dim)
+
 
 def tril_indices(row, col, offset=0, *, dtype=mstype.int64):
     r"""
@@ -7518,7 +7734,7 @@ def norm_ext(input, p='fro', dim=None, keepdim=False, *, dtype=None):
         This is an experimental API that is subject to change or deletion.
 
     Args:
-        input (Tensor): The input of LogSigmoid with data type of bfloat16, float16 or float32.
+        input (Tensor): The input of norm with data type of bfloat16, float16 or float32.
             The shape is :math:`(*)` where :math:`*` means, any number of additional dimensions.
         p (Union[int, float, inf, -inf, 'fro', 'nuc'], optional): norm's mode. refer to the table above for
             behavior. Default: ``fro`` .
@@ -7554,6 +7770,9 @@ def norm_ext(input, p='fro', dim=None, keepdim=False, *, dtype=None):
         >>> print(ops.function.math_func.norm_ext(x, 2.0))
         38.327538
     """
+    if not isinstance(input, (Tensor, Tensor_)):
+        raise TypeError(f"For `norm_ext`, the `input` must be Tensor!, but get {type(input)}.")
+
     if (dim is not None) or keepdim or (dtype is not None):
         raise ValueError(f"For `norm_ext`, the value of `dim`, `keepdim` and `dtype` must be default value currently.")
 
@@ -11947,6 +12166,77 @@ def round(input, *, decimals=0):
     """
     return round_op(input, decimals)
 
+def rotated_iou(boxes, query_boxes, trans=False, mode=0, is_cross=True, v_threshold=0.0, e_threshold=0.0):
+    r"""
+    Calculate the overlap area between rotated rectangles.
+
+    .. note::
+        The input data types supported by the Ascend platform include
+        bfloat16, float16, float32.
+
+    Args:
+        boxes (Tensor): The first set of rectangles which has a
+            shape of :math:`(B, N, 5)`.
+        query_boxes (Tensor): The second set of rectangles which
+            has a shape of :math:`(B, K, 5)`.
+        trans (bool): Distinguish the rectangles representations
+            of boxes and query_boxes. If ``True``, the format of boxes
+            and query_boxes is ``'xyxyt'``, else the format is ``'xywht'``.
+            The default value is ``False``.
+        mode (int): Distinguish the calculation mode. If the value
+            is ``1``, the calculation mode is ``'iof'``, else the
+            calculation mode is ``'iou'``. The default value is ``0``.
+        is_cross (bool): If ``True``, use cross-calculation, else use
+            one-to-one calculation. The default value is ``True``.
+        v_threshold (float): Provide condition relaxation for
+            intersection calculation. The default value is ``0.0``.
+        e_threshold (float): Provide condition relaxation for
+            intersection calculation. The default value is ``0.0``.
+
+    Returns:
+        Tensor, the shape is :math:`(B, N, K)`.
+
+    Raises:
+        TypeError: If `boxes` is not a Tensor.
+        TypeError: If `query_boxes` is not a Tensor.
+        ValueError: If `boxes` and `query_boxes` do not has same first dim.
+        ValueError: If the third dimension of `boxes` or `query_boxes` is not ``5``.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> a = np.random.uniform(0,1,(2,2,5)).astype(np.float16)
+        >>> b = np.random.uniform(0,1,(2,3,5)).astype(np.float16)
+        >>> box1 = Tensor(a)
+        >>> box2 = Tensor(b)
+        >>> output = ops.rotated_iou(box1, box2, trans=False, mode=0, is_cross=True)
+    """
+    origin_dtype = boxes.dtype
+    if (origin_dtype != mstype.float16 and origin_dtype != mstype.float32
+            and origin_dtype != mstype.bfloat16):
+        raise ValueError(f"input boxes type is illegal.")
+
+    if (query_boxes.dtype != mstype.float16 and query_boxes.dtype != mstype.float32
+            and query_boxes.dtype != mstype.bfloat16):
+        raise ValueError(f"input query_boxes type is illegal.")
+
+    boxes_perm = (0, 2, 1)
+    boxes_cp = permute(boxes, boxes_perm)
+    if boxes_cp.dtype == mstype.float16 or boxes_cp.dtype == mstype.bfloat16:
+        boxes_cp = cast_(boxes_cp, mstype.float32)
+
+    query_boxes_perm = (0, 2, 1)
+    query_boxes_cp = permute(query_boxes, query_boxes_perm)
+    if query_boxes_cp.dtype == mstype.float16 or query_boxes_cp.dtype == mstype.bfloat16:
+        query_boxes_cp = cast_(query_boxes_cp, mstype.float32)
+
+    iou = rotated_iou_op(boxes_cp, query_boxes_cp, trans, mode, is_cross, v_threshold, e_threshold)
+    return cast_(iou, origin_dtype)
+
 
 __all__ = [
     'addn',
@@ -12140,6 +12430,7 @@ __all__ = [
     'atleast_1d',
     'dstack',
     'diff',
+    'diff_ext',
     'atleast_2d',
     'cartesian_prod',
     'atleast_3d',
@@ -12170,6 +12461,7 @@ __all__ = [
     'signbit',
     'accumulate_n',
     'iou',
+    'rotated_iou',
     'baddbmm',
     'baddbmm_ext',
     'bmm',
