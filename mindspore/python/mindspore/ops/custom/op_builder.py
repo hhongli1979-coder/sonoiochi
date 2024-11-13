@@ -77,6 +77,8 @@ class CustomOpBuilder(ABC):
         include_list = []
         include_list.append(os.path.join(CustomOpBuilder._mindspore_path, "include"))
         include_list.append(os.path.join(CustomOpBuilder._mindspore_path, "include", "third_party"))
+        #TODO(jiaorui): adapt
+        include_list.append("/home/jiaorui/cann/20241014/latest/include")
         return include_list
 
     def cxx_args(self):

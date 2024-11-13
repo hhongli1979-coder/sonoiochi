@@ -455,7 +455,7 @@ if(ENABLE_D)
         ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/transform/acl_ir/custom_extension.h
         ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/transform/acl_ir/op_api_lib.h
         ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/transform/acl_ir/convert_utils.h
-        DESTINATION ${INSTALL_ASCEND_DIR}/transform/acl_ir/
+        DESTINATION ${INSTALL_BASE_DIR}/include/transform/acl_ir/
         COMPONENT mindspore
     )
 endif()
