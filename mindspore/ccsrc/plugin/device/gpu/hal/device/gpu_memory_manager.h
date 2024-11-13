@@ -49,10 +49,8 @@ class BACKEND_EXPORT GPUMemoryManager : public MemoryManager {
   size_t GetReservedMemPeakStatistics() const override;
   std::unordered_map<std::string, std::size_t> GetBlockCountsStatistics() const override;
   std::unordered_map<std::string, std::size_t> GetBlockUnitSizeStatistics() const override;
-  std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>> GetCommonMemBlocksInfoStatistics()
-    const override;
-  std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
-  GetPersistentMemBlocksInfoStatistics() const override;
+  DeviceMemBlockInfo GetCommonMemBlocksInfoStatistics() const override;
+  DeviceMemBlockInfo GetPersistentMemBlocksInfoStatistics() const override;
   void ResetMaxMemoryReserved() override;
   void ResetMaxMemoryAllocated() override;
 

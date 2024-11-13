@@ -74,8 +74,6 @@ Format GetFormat(const tensor::TensorPtr &tensor) {
 }
 }  // namespace
 
-using DeviceMemInfo = std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>;
-
 ::ge::MemBlock *GeAllocator::Malloc(size_t size) {
   MS_EXCEPTION_IF_NULL(res_manager_);
   auto addr = res_manager_->AllocateMemory(size);
@@ -314,12 +312,12 @@ std::unordered_map<std::string, std::size_t> GeDeviceResManager::GetBlockUnitSiz
   return mem_manager_->GetBlockUnitSizeStatistics();
 }
 
-DeviceMemInfo GeDeviceResManager::GetCommonMemBlocksInfoStatistics() const {
+DeviceMemBlockInfo GeDeviceResManager::GetCommonMemBlocksInfoStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   return mem_manager_->GetCommonMemBlocksInfoStatistics();
 }
 
-DeviceMemInfo GeDeviceResManager::GetPersistentMemBlocksInfoStatistics() const {
+DeviceMemBlockInfo GeDeviceResManager::GetPersistentMemBlocksInfoStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   return mem_manager_->GetPersistentMemBlocksInfoStatistics();
 }

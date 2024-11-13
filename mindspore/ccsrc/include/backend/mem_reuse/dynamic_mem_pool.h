@@ -85,6 +85,8 @@ using DynamicMemBlockPtr = std::shared_ptr<DynamicMemBlock>;
 struct MemStatusManager;
 using MemStatusManagerPtr = std::shared_ptr<MemStatusManager>;
 
+using DeviceMemBlockInfo = std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>;
+
 // Help class for unordered_map, pair has no hash method, need override it.
 struct pair_hash {
   template <class L, class R>
@@ -177,10 +179,8 @@ class BACKEND_EXPORT DynamicMemPool {
   virtual size_t ActualPeakStatistics() const = 0;
   virtual std::unordered_map<std::string, std::size_t> BlockCountsStatistics() const = 0;
   virtual std::unordered_map<std::string, std::size_t> BlockUnitSizeStatistics() const = 0;
-  virtual std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
-  CommonMemBlocksInfoStatistics() const = 0;
-  virtual std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
-  PersistentMemBlocksInfoStatistics() const = 0;
+  virtual DeviceMemBlockInfo CommonMemBlocksInfoStatistics() const = 0;
+  virtual DeviceMemBlockInfo PersistentMemBlocksInfoStatistics() const = 0;
   virtual void ResetMaxMemReserved() = 0;
   virtual void ResetMaxMemAllocated() = 0;
 
