@@ -33,6 +33,7 @@ class MatmulElemFusion : public PatternProcessPass {
   const AnfNodePtr Process(const FuncGraphPtr &graph, const AnfNodePtr &node, const EquivPtr &equiv) const override;
 
  private:
+  std::string GetElemwiseType(const CNodePtr &elemwise_node) const;
   std::vector<std::string> MustExistPrimitiveName() const override;
 };
 }  // namespace opt

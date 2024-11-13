@@ -47,6 +47,16 @@ bool IsElemNode(const BaseRef &ref) {
 }
 }  // namespace
 
+std::string MatmulElemFusion::GetElemwiseType(const CNodePtr &elemwise_node) const {
+  static const std::map<std::string, std::string> kOpElemiseTypeMap = {
+    {prim::kPrimBiasAdd->name(), "bias_add"},
+    {prim::kPrimAdd->name(), "bias_add"},
+    {prim::kPrimReLU->name(), "relu"},
+    {prim::kPrimGeLU->name(), "gelu"}
+  };
+  return kOpElemiseTypeMap.at(common::AnfAlgo::GetCNodeName(elemwise_node));
+}
+
 std::vector<std::string> MatmulElemFusion::MustExistPrimitiveName() const {
   std::vector<std::string> ret{prim::kPrimMatMul->name()};
   return ret;
@@ -111,8 +121,8 @@ const AnfNodePtr MatmulElemFusion::Process(const FuncGraphPtr &func_graph, const
   }
   MS_CHECK_TRUE_RET(matmul_elemwise_prim, {});
 
-  std::string elemwise_type = common::AnfAlgo::GetCNodeName(elemwise_node);
-  const std::string bias_add_str = prim::kPrimBiasAdd->name();
+  std::string elemwise_type = GetElemwiseType(elemwise_node);
+  const std::string bias_add_str = "bias_add";
   if (elemwise_type == bias_add_str && common::AnfAlgo::GetOutputInferDataType(node, 0) != kFloat16->type_id()) {
     return nullptr;
   }
