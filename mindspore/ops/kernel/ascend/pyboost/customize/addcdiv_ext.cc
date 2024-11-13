@@ -26,6 +26,7 @@ namespace pyboost {
 tensor::BaseTensorPtr AddcdivExtAscendCustomize(const std::shared_ptr<OpRunner> &op ,const BaseTensorPtr &input_tensor, 
   const BaseTensorPtr &tensor1_tensor, const BaseTensorPtr &tensor2_tensor, const ScalarPtr &value) {
   OpRunner::InferOpOutput(op, input_tensor, tensor1_tensor, tensor2_tensor, value);
+  auto vlaue_imm = GetValueWithCheck<int64_t>(value);
 
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor, tensor1_tensor, tensor2_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
@@ -42,7 +43,7 @@ tensor::BaseTensorPtr AddcdivExtAscendCustomize(const std::shared_ptr<OpRunner> 
       PyBoostUtils::MallocOpOutputs(device_context, outputs);
   
       MS_LOG(DEBUG) <<"Call Addcdiv start ";
-      LAUNCH_ACLNN(aclnnAddcdivExt, device_context, op->stream_id(), input_tensor, tensor1_tensor, tensor2_tensor, value, outputs[0]);
+      LAUNCH_ACLNN(aclnnAddcdivExt, device_context, op->stream_id(), input_tensor, tensor1_tensor, tensor2_tensor, vlaue_imm, outputs[0]);
       MS_LOG(DEBUG) <<"Launch Addcdiv end ";
     }
   )
