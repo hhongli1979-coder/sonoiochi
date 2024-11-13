@@ -916,6 +916,10 @@ void DynamicOpRunner::RunSingleOpGraph(const session::BackendOpRunInfoPtr &op_ru
     const size_t stream_id = op_run_info->base_op_run_info.stream_id;
     auto stream = device_context->device_res_manager_->GetStream(stream_id);
     static auto no_simu = common::GetEnv(kSimulationLevel).empty();
+    // if (no_simu && common::GetEnv("ENABLE_SILENT_CHECK") == "1" &&
+    //     kernel_mod->primitive()->name() == "Conv2DBackpropFilter") {
+    //   InsertSilentCheckOp(input_kernel_tensors[0]);
+    // }
     if (no_simu &&
         !device_context->GetKernelExecutor(true)->LaunchKernel(kernel, input_kernel_tensors, workspace_kernel_tensors,
                                                                output_kernel_tensors, kernel_mod, stream)) {
