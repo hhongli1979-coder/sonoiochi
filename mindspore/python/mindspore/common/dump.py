@@ -121,7 +121,7 @@ def set_dump(target, enabled=True):
         for cell in target.cells():
             set_dump(cell, enabled)
 
-        primitives = getattr(target, "_primitives", {})
+        primitives = target.primitives if target.primitives else {}
         for value in primitives.values():
             if value and "dump" in value.attrs:
                 set_dump(value, enabled)
