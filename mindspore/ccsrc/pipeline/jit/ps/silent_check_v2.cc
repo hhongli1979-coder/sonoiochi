@@ -206,6 +206,10 @@ bool HasFloat16Type(const abstract::AbstractBasePtr &abs_base) {
 }  // namespace
 
 bool IsNpuAsdEnable() {
+  if (common::GetEnv("ENABLE_SILENT_CHECK_V3") == "1") {
+    MS_LOG(WARNING) << "NPU asd is disabled, for ENABLE_SILENT_CHECK_V3=1";
+    return false;
+  }
   auto ctx = MsContext::GetInstance();
   auto device_target = ctx->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   if (device_target != kAscendDevice) {
