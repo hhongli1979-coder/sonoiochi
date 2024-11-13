@@ -257,7 +257,7 @@ from mindspore.ops.operations.manually_defined import tile
 # 110 topk
 
 # 111 transpose
-
+from mindspore.ops.auto_generate import transpose, transpose_ext
 # 112 tril
 from mindspore.ops.function.array_func import tril
 # 113 trunc
@@ -673,8 +673,9 @@ def tensor_permute(input, axis):
     return permute(input, axis)
 
 
-def deprecated_tensor_permute(input, dims):
-    return permute(input, dims)
+def deprecated_tensor_permute(input, *axis):
+    perm = validator.check_transpose_axis(axis, input.ndim)
+    return permute(input, perm)
 
 
 # 82 pow
@@ -782,6 +783,14 @@ def tensor_tile(input, dims):
 # 110 topk
 
 # 111 transpose
+def tensor_transpose_ext(input, dim0, dim1):
+    return transpose_ext(input, dim0, dim1)
+
+
+def deprecated_tensor_transpose(input, *axes):
+    perm = validator.check_transpose_axis(axes, input.ndim)
+    return transpose(input, perm)
+
 
 # 112 tril
 def deprecated_tensor_tril(input, diagonal=0):
