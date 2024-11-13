@@ -60,7 +60,7 @@ class MsDatasetViewer(BaseViewer):
         for data in fwk_tlv_data:
             if (data[FileConstant.FIX_SIZE_DATA][OpRangeStructField.START_NS.value] <
                     data[FileConstant.FIX_SIZE_DATA][OpRangeStructField.END_NS.value]):  # dur > 0
-                name = fwk_tlv_data.get(FwkArgsDecoder.TLV_TYPES.get(EventConstant.OP_NAME), "")
+                name = data.get(FwkArgsDecoder.TLV_TYPES.get(EventConstant.OP_NAME), "")
                 if name.split('::')[0] == self._DATASET_OP_PREFIX:
                     dataset_op_data.append(FwkCompleteEvent(data))
 

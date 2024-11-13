@@ -24,7 +24,7 @@ from mindspore.profiler.common.constant import OpSummaryHeaders
 from mindspore.profiler.common.path_manager import PathManager
 from mindspore.profiler.common.constant import TimelineLayerName
 
-from mindspore.python.mindspore.profiler.common.constant import ProfilerStepNameConstant
+from mindspore.profiler.common.constant import ProfilerStepNameConstant
 
 
 class AscendKernelDetailsViewer(BaseViewer):

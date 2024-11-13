@@ -37,8 +37,14 @@ class ProfilerPathManager:
 
         # initialize ascend_ms_dir
         self._prof_ctx.ascend_ms_dir = self._get_ascend_ms_dir()
-        # msprof intermediate cache
-        self._intermediate_cache = [
+
+    def clean_analysis_cache(self):
+        """
+        Clean the profiler analysis cache.
+        """
+        ANALYSIS_CACHE = (
+            # ASEND_PROFILER_OUTPUT_PATH
+            self._prof_ctx.ascend_profiler_output_path,
             # PROF_XXX/mindstudio_profiler_output
             self._prof_ctx.msprof_profile_output_path,
             # PROF_XXX/mindstudio_profiler_log
@@ -51,27 +57,9 @@ class ProfilerPathManager:
             os.path.join(self._prof_ctx.msprof_profile_device_path, "sqlite"),
             # PROF_XXX/device_x/data/all_file.complete
             os.path.join(self._prof_ctx.msprof_profile_device_path, "data", "all_file.complete"),
-        ]
+        )
 
-    def clean_analysis_cache(self):
-        """
-        Clean the profiler analysis cache.
-        """
-        analysis_cache = self._intermediate_cache + [
-            # ASEND_PROFILER_OUTPUT_PATH
-            self._prof_ctx.ascend_profiler_output_path
-        ]
-        for cache_path in analysis_cache:
-            if os.path.isfile(cache_path):
-                PathManager.remove_file_safety(cache_path)
-            elif os.path.isdir(cache_path):
-                PathManager.remove_path_safety(cache_path)
-
-    def simplify_data(self):
-        """
-        Profiler simplify data.
-        """
-        for cache_path in self._intermediate_cache:
+        for cache_path in ANALYSIS_CACHE:
             if os.path.isfile(cache_path):
                 PathManager.remove_file_safety(cache_path)
             elif os.path.isdir(cache_path):
