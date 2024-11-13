@@ -14,7 +14,6 @@
 # ============================================================================
 
 import numpy as np
-import os
 import pytest
 from tests.mark_utils import arg_mark
 
@@ -99,7 +98,6 @@ def test_getitem_refactor(mode):
     Expectation: success
     """
     ms.set_context(mode=mode)
-    os.environ["TENSOR_INDEX_REFACTOR"] = "1"
     np_x = np.arange(2*3*4).reshape(2, 3, 4)
     ms_x = Tensor(np_x)
     # basic index
@@ -174,8 +172,6 @@ def test_getitem_refactor(mode):
     ms_y = ms_x[Tensor([0, 1]), ..., Tensor([0, 1])]
     assert np.allclose(np_y, ms_y.asnumpy()), f"y:{np_y} {np_y.shape}, ms_y:{ms_y} {ms_y.shape}"
 
-    del os.environ["TENSOR_INDEX_REFACTOR"]
-
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE,])
@@ -186,7 +182,6 @@ def test_getitem_refactor_v2(mode):
     Expectation: success
     """
     ms.set_context(mode=mode)
-    os.environ["TENSOR_INDEX_REFACTOR"] = "1"
     np_x = np.arange(2 * 3 * 4 * 5).reshape((2, 3, 4, 5))
     ms_x = Tensor(np_x)
 
@@ -288,8 +283,6 @@ def test_getitem_refactor_v2(mode):
     ms_y = ms_x[0:1, ..., None]
     assert np.allclose(np_y, ms_y.asnumpy()), f"y:{np_y} {np_y.shape}, ms_y:{ms_y} {ms_y.shape}"
 
-    del os.environ["TENSOR_INDEX_REFACTOR"]
-
 
 class Net_getitem_index_grad1(nn.Cell):
     def construct(self, x, index1, index2, index3):
@@ -307,7 +300,6 @@ def test_getitem_refactor_grad1(mode):
     Expectation: success
     """
     ms.set_context(mode=mode)
-    os.environ["TENSOR_INDEX_REFACTOR"] = "1"
 
     x_np = np.arange(2 * 3 * 4).reshape((2, 3, 4)).astype(np.float32)
     index1_np = -1
@@ -328,8 +320,6 @@ def test_getitem_refactor_grad1(mode):
 
     assert np.allclose(pt_x_grad_np, ms_grad.asnumpy()
                        ), f"pt_x_grad_np:{pt_x_grad_np} {pt_x_grad_np.shape}, ms_grads:{ms_grad} {ms_grad.shape}"
-
-    del os.environ["TENSOR_INDEX_REFACTOR"]
 
 
 class Net_getitem_index_grad2(nn.Cell):
@@ -647,7 +637,6 @@ def test_getitem_refactor_grad2(mode):
     Expectation: success
     """
     ms.set_context(mode=mode)
-    os.environ["TENSOR_INDEX_REFACTOR"] = "1"
 
     k = len(pt_results)
     for i in range(k):
@@ -663,8 +652,6 @@ def test_getitem_refactor_grad2(mode):
         err_msg = f"i:{i}, pt_x.grad:{pt_results[i]} {pt_results[i].shape}, ms_grads:{ms_grad} {ms_grad.shape}"
         assert np.allclose(pt_results[i], ms_grad.asnumpy()), err_msg
 
-    del os.environ["TENSOR_INDEX_REFACTOR"]
-
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE,])
@@ -675,7 +662,6 @@ def test_getitem_refactor_exception(mode):
     Expectation: success
     """
     ms.set_context(mode=mode)
-    os.environ["TENSOR_INDEX_REFACTOR"] = "1"
 
     np_x = np.arange(2 * 3 * 4).reshape((2, 3, 4)).astype(np.float32)
     ms_x = Tensor(np_x)
@@ -695,5 +681,3 @@ def test_getitem_refactor_exception(mode):
     with pytest.raises(ValueError) as exc:
         _ = ms_x[0:3:-1]
     assert "slice step must be positive" in str(exc.value)
-
-    del os.environ["TENSOR_INDEX_REFACTOR"]
