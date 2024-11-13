@@ -25,6 +25,7 @@
 #include "utils/ms_utils.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/distributed/ps/ps_context.h"
+#include "include/backend/mem_reuse/mem_tracker.h"
 #ifndef BUILD_LITE
 #include "runtime/graph_scheduler/parameter_store.h"
 #include "include/backend/distributed/recovery/recovery_context.h"
@@ -113,10 +114,20 @@ bool IsHostQueueDSActor(const AnfNodePtr &node, const KernelGraphPtr &graph,
 bool IsGraphRootParameter(const AnfNodePtr &node, const KernelGraphPtr &graph,
                           const std::vector<AnfNodePtr> &host_parameters, GraphExecutionStrategy strategy) {
   MS_EXCEPTION_IF_NULL(node);
-
-  bool is_parameter_data = node->isa<Parameter>();
-  if (!is_parameter_data) {
-    return false;
+  KernelWithIndex front_node_with_idx{nullptr, 0};
+  if (IsInternalParameter(node, graph)) {
+    front_node_with_idx = graph->GetFrontNodeByInternalParameter(node);
+  } else {
+    front_node_with_idx = graph->GetElementInTupleBackendFrontIndexMap(node);
+    if (front_node_with_idx.first == nullptr) {
+      front_node_with_idx = {AnfAlgo::FetchFrontNodeByBackendNode(node, *graph), 0};
+    }
+  }
+  auto front_node = front_node_with_idx.first;
+  MS_EXCEPTION_IF_NULL(front_node);
+  bool is_parameter_data = front_node->isa<Parameter>();
+  if (is_parameter_data) {
+    return true;
   }
   // Need to be updated every step.
   if (node->has_user_data(kForwardOutput)) {
@@ -133,7 +144,6 @@ bool IsGraphRootParameter(const AnfNodePtr &node, const KernelGraphPtr &graph,
   }
 
   // In control flow, only the parameters of the root funcgraph are in the host data source.
-  const auto &front_node = graph->GetFrontAnfByBackendAnf(node);
   bool is_host = ((front_node == nullptr) ||
                   find(host_parameters.begin(), host_parameters.end(), front_node) != host_parameters.end());
 
@@ -848,6 +858,9 @@ TensorPtr FetchInputTensorByArg(const VectorRef &args, size_t arg_index, const K
   }
 
   auto tensor = flatten_tensors[input_tensor_index];
+  // The tensor needs to be converted to contiguous before being given to the actors.
+  // After the view feature is supported in the graph mode, the following code will be deleted.
+  DeviceAddressUtils::ConvertContiguousTensorSync(tensor);
   runtime::DeviceAddressUtils::CreateKernelTensor(tensor);
 
   return tensor;
@@ -903,6 +916,9 @@ void SyncHostToDeviceForParameter(size_t outer_index, size_t inner_index, tensor
   MS_EXCEPTION_IF_NULL(context);
   auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
   auto device_tensors = graph_parameter_store->Fetch(outer_index, inner_index);
+  if (device::tracker::MemTrackerManager::GetInstance().IsEnabled()) {
+    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, from_aid.Name(), from_aid.Name(), "");
+  }
   for (const auto device_tensor : device_tensors) {
     // Update dynamic shape and size.
     MS_EXCEPTION_IF_NULL(device_tensor);
@@ -947,6 +963,10 @@ DeviceTensor *PrepareParameter(const std::pair<KernelWithIndex, size_t> &paramet
   try {
     // Prepare data if got tensor address.
     if (tensor_address != nullptr) {
+      // New kernel tensor if has no one.
+      if (tensor_address->kernel_tensor() == nullptr) {
+        DeviceAddressUtils::CreateKernelTensor(tensor_address, tensor);
+      }
       if (tensor_address->GetPtr() == nullptr) {
         MS_LOG(EXCEPTION) << "Tensor address is not null, but got device ptr null.";
       }
@@ -970,10 +990,6 @@ DeviceTensor *PrepareParameter(const std::pair<KernelWithIndex, size_t> &paramet
         graph_parameter_store->Push(outer_index, inner_index, tensor_address, tensor_address->GetDeviceType(),
                                     SIZE_MAX);
         device_tensor = tensor_address;
-      }
-
-      if (tensor_address->kernel_tensor() == nullptr) {
-        DeviceAddressUtils::CreateKernelTensor(tensor_address, tensor);
       }
 
       if (tensor_address->GetDeviceType() != device_tensor->GetDeviceType()) {

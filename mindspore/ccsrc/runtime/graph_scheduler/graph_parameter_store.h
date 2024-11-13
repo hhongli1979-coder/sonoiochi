@@ -120,11 +120,15 @@ class BACKEND_EXPORT GraphParameterStore {
     auto is_heter = CheckDeviceTensorHeter(outer_idx, inner_idx, value_type);
     if (!is_heter) {
       auto &device_tensor_with_info = parameter_device_tensors_[outer_idx][inner_idx];
-      device_tensor_with_info.second.first++;
+      if (device_tensor_with_info.second.first != SIZE_MAX) {
+        device_tensor_with_info.second.first++;
+      }
       return;
     }
-    auto &device_tensor_with_info = heter_device_tensors_[outer_idx][inner_idx];
-    device_tensor_with_info.second++;
+    auto &heter_device_tensor_with_info = heter_device_tensors_[outer_idx][inner_idx];
+    if (heter_device_tensor_with_info.second != SIZE_MAX) {
+      heter_device_tensor_with_info.second++;
+    }
   }
 
   size_t GetUserCnt(size_t outer_idx, size_t inner_idx, DeviceTensorType value_type) {
@@ -145,6 +149,7 @@ class BACKEND_EXPORT GraphParameterStore {
       iter->second = index;
     }
     front_node_to_index_.emplace(node, index);
+    index_to_front_node_.emplace(index, node);
   }
   size_t GetFrontNodeToIndex(AnfNode *node) {
     MS_EXCEPTION_IF_NULL(node);
@@ -225,6 +230,7 @@ class BACKEND_EXPORT GraphParameterStore {
   std::set<std::pair<size_t, size_t>> non_weight_ref_max_inputs_;
 
   std::map<AnfNode *, size_t> front_node_to_index_;
+  std::map<size_t, AnfNode *> index_to_front_node_;
   // Store tensor from args.
   std::vector<std::vector<TensorPtr>> buffers_;
   // Record the ref map of device tensor in store.

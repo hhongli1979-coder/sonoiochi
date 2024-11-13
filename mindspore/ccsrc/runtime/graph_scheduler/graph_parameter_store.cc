@@ -61,8 +61,13 @@ DeviceTensorPtr GraphParameterStore::FetchMutableAddr(size_t outer_index, size_t
   const auto &device_tensor = device_tensor_with_info.first;
   const auto &heter_device_tensor_with_info = heter_device_tensors_[outer_index][inner_index];
   const auto &heter_device_tensor = heter_device_tensor_with_info.first;
+  // Record non weight parameter ref map.
   if (device_tensor != nullptr && heter_device_tensor != nullptr) {
-    DeviceTensorCopyStore::GetInstance().Insert(device_tensor.get(), heter_device_tensor.get());
+    const auto &iter = index_to_front_node_.find(outer_index);
+    if (iter != index_to_front_node_.end() && iter->second->isa<Parameter>() &&
+        !common::AnfAlgo::IsParameterWeight(iter->second->cast<ParameterPtr>())) {
+      DeviceTensorCopyStore::GetInstance().Insert(device_tensor.get(), heter_device_tensor.get());
+    }
   }
 
   if (device_tensor != nullptr && device_tensor->GetDeviceType() == value_type) {
@@ -81,8 +86,22 @@ DeviceTensorPtr GraphParameterStore::FetchMutableAddr(size_t outer_index, size_t
 }
 
 DeviceTensor *GraphParameterStore::Fetch(size_t outer_index, size_t inner_index, DeviceTensorType value_type) {
-  const auto &device_tensor = FetchMutableAddr(outer_index, inner_index, value_type);
-  if (device_tensor != nullptr) {
+  CheckIndexValid(outer_index, inner_index);
+  std::shared_lock<std::shared_mutex> lock(param_mutex_);
+  const auto &device_tensor_with_info = parameter_device_tensors_[outer_index][inner_index];
+  const auto &device_tensor = device_tensor_with_info.first;
+  if (device_tensor != nullptr && device_tensor->GetDeviceType() == value_type) {
+    return device_tensor.get();
+  }
+
+  const auto &heter_device_tensor_with_info = heter_device_tensors_[outer_index][inner_index];
+  const auto &heter_device_tensor = heter_device_tensor_with_info.first;
+  if (heter_device_tensor != nullptr && heter_device_tensor->GetDeviceType() == value_type) {
+    return heter_device_tensor.get();
+  }
+
+  // The parameter and actor input is heterogeneous, kernel actor will use copy input device tensor.
+  if (heter_device_tensor == nullptr && device_tensor != nullptr) {
     return device_tensor.get();
   }
   return nullptr;
