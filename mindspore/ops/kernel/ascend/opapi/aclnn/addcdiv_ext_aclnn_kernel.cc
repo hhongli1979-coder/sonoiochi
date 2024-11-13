@@ -28,28 +28,27 @@ namespace kernel {
 
 void AddcdivExtAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                         const std::vector<KernelTensor *> &outputs) {
-    auto value = transform::ConvertKernelTensor<ScalarPtr>(inputs[kIndex3]);
     auto value_dtype_id = inputs[kIndex3]->dtype_id();
     switch (value_dtype_id)
     {
       case kNumberTypeFloat16: {
         auto value_value = inputs[kIndex2]->GetValueWithCheck<float16>();
-        MAKE_SCALAR(value_value, value_dtype_id, value);
+        MAKE_SCALAR(value_value, value_dtype_id, value_);
         break;
       }
       case kNumberTypeFloat32: {
         auto value_value = inputs[kIndex2]->GetValueWithCheck<float>();
-        MAKE_SCALAR(value_value, value_dtype_id, value);
+        MAKE_SCALAR(value_value, value_dtype_id, value_);
         break;
       }
       case kNumberTypeFloat64: {
         auto value_value = inputs[kIndex2]->GetValueWithCheck<double>();
-        MAKE_SCALAR(value_value, value_dtype_id, value);
+        MAKE_SCALAR(value_value, value_dtype_id, value_);
         break;
       }
       case kNumberTypeInt64: {
         auto value_value = inputs[kIndex2]->GetValueWithCheck<int64_t>();
-        MAKE_SCALAR(value_value, value_dtype_id, value);
+        MAKE_SCALAR(value_value, value_dtype_id, value_);
         break;
       }
       // case kNumberTypeBFloat16: {
@@ -61,7 +60,7 @@ void AddcdivExtAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &input
         MS_LOG(EXCEPTION) << "AddcdivExt only support float16, float32, float64 , bfloat16 , int64, but got " << value_dtype_id;
     }
 
-  GetWorkspaceForResize(inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], value, outputs[kIndex0]);
+  GetWorkspaceForResize(inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], value_, outputs[kIndex0]);
 }
 
 bool AddcdivExtAscend::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
