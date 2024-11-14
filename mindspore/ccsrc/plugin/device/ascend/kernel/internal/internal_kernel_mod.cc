@@ -198,6 +198,10 @@ bool InternalKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const 
                                const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   for (auto iter = inputsIdxMap_.begin(); iter != inputsIdxMap_.end(); ++iter) {
     inputs_[iter->second]->data = inputs[iter->first]->device_ptr();
+    if (op_type_ == "ReshapeAndCache") {
+      MS_LOG(ERROR) << "InternalKernelMod::Launch, ReshapeAndCache" << inputs[iter->first]->device_ptr()
+                    << inputs[iter->first]->GetShapeVector() << inputs_[iter->second];
+    }
   }
   impl_->SetInputs(inputs_);
   impl_->SetStream(stream_ptr);
