@@ -3501,6 +3501,77 @@ void GraphScheduler::DumpFinalActor(const ActorSet *actor_set, const GraphCompil
   ChangeFileMode(realpath.value(), S_IRUSR);
 }
 
+void DumpParameterTensor(const GraphCompilerInfo &graph_compiler_info, const KernelGraphPtr &graph,
+                         std::ofstream &ofs) {
+  if (EnableInputOptimize()) {
+    ofs << "[Graph parameter stores]\n";
+    const auto &root_parameters = graph_compiler_info.origin_parameters_order_;
+    std::vector<bool> dump_already(root_parameters.size(), false);
+    auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
+    MS_EXCEPTION_IF_NULL(graph_parameter_store);
+    for (auto &input_node : graph->input_nodes()) {
+      MS_EXCEPTION_IF_NULL(input_node);
+      const auto &front_node = AnfAlgo::FetchFrontNodeByBackendNode(input_node, *graph);
+      if (front_node == nullptr ||
+          find(root_parameters.begin(), root_parameters.end(), front_node) == root_parameters.end()) {
+        continue;
+      }
+
+      auto index = graph_parameter_store->get_front_node_to_index(front_node.get());
+      if (index >= dump_already.size()) {
+        MS_LOG(INFO) << "Dump index is larger than the size of parameter device tensor.";
+        continue;
+      }
+      if (dump_already[index]) {
+        continue;
+      }
+      dump_already[index] = true;
+
+      auto unfold_output_num = common::AnfAlgo::GetOutputNumByAbstract(front_node->abstract());
+      for (size_t i = 0; i < unfold_output_num; ++i) {
+        const auto device_tensors = graph_parameter_store->Fetch(index, i);
+        MS_EXCEPTION_IF_NULL(front_node);
+        ofs << "\t\tgraph parameter front node:" << front_node->fullname_with_scope() << "\tunfold index:" << i << "\n"
+            << "\tvalue size:" << device_tensors.size() << "\n";
+        for (const auto &device_tensor : device_tensors) {
+          MS_EXCEPTION_IF_NULL(device_tensor);
+          ofs << "\t\t\tdevice tensor value:" << device_tensor << "\tptr:" << device_tensor->GetPtr()
+              << "\tsize:" << device_tensor->GetSize() << "\toriginal_ref_count:" << device_tensor->original_ref_count()
+              << "\tdynamic_ref_count:" << device_tensor->dynamic_ref_count() << "\tflag:" << device_tensor->flag()
+              << "\tdevice_type:" << device_tensor->GetDeviceType()
+              << "\tis_ptr_persisted:" << device_tensor->is_ptr_persisted() << "\n ";
+        }
+      }
+    }
+    return;
+  }
+
+  for (auto &input_node : graph->input_nodes()) {
+    MS_EXCEPTION_IF_NULL(input_node);
+    if (!IsPersistentDeviceTensor(input_node)) {
+      continue;
+    }
+    const auto &front_node = AnfAlgo::FetchFrontNodeByBackendNode(input_node, *graph);
+    const auto &root_parameters = graph_compiler_info.origin_parameters_order_;
+    if (front_node == nullptr ||
+        find(root_parameters.begin(), root_parameters.end(), front_node) == root_parameters.end()) {
+      continue;
+    }
+    const auto device_tensors = DeviceTensorStore::GetInstance().Fetch(front_node.get());
+    MS_EXCEPTION_IF_NULL(front_node);
+    ofs << "\t\tdevice tensor key:" << front_node->fullname_with_scope() << "\tvalue size:" << device_tensors.size()
+        << "\n";
+    for (const auto &device_tensor : device_tensors) {
+      MS_EXCEPTION_IF_NULL(device_tensor);
+      ofs << "\t\t\tdevice tensor value:" << device_tensor << "\tptr:" << device_tensor->GetPtr()
+          << "\tsize:" << device_tensor->GetSize() << "\toriginal_ref_count:" << device_tensor->original_ref_count()
+          << "\tdynamic_ref_count:" << device_tensor->dynamic_ref_count() << "\tflag:" << device_tensor->flag()
+          << "\tdevice_type:" << device_tensor->GetDeviceType()
+          << "\tis_ptr_persisted:" << device_tensor->is_ptr_persisted() << "\n ";
+    }
+  }
+}
+
 void GraphScheduler::DumpDeviceTensorStore(const GraphCompilerInfo &graph_compiler_info, std::ofstream &ofs) const {
   ofs << "[Device tensor stores]\n";
 
@@ -3532,30 +3603,8 @@ void GraphScheduler::DumpDeviceTensorStore(const GraphCompilerInfo &graph_compil
       }
     }
 
-    for (auto &input_node : graph->input_nodes()) {
-      MS_EXCEPTION_IF_NULL(input_node);
-      if (!IsPersistentDeviceTensor(input_node)) {
-        continue;
-      }
-      const auto &front_node = AnfAlgo::FetchFrontNodeByBackendNode(input_node, *graph);
-      const auto &root_parameters = graph_compiler_info.origin_parameters_order_;
-      if (front_node == nullptr ||
-          find(root_parameters.begin(), root_parameters.end(), front_node) == root_parameters.end()) {
-        continue;
-      }
-      const auto device_tensors = DeviceTensorStore::GetInstance().Fetch(front_node.get());
-      MS_EXCEPTION_IF_NULL(front_node);
-      ofs << "\t\tdevice tensor key:" << front_node->fullname_with_scope() << "\tvalue size:" << device_tensors.size()
-          << "\n";
-      for (const auto &device_tensor : device_tensors) {
-        MS_EXCEPTION_IF_NULL(device_tensor);
-        ofs << "\t\t\tdevice tensor value:" << device_tensor << "\tptr:" << device_tensor->GetPtr()
-            << "\tsize:" << device_tensor->GetSize() << "\toriginal_ref_count:" << device_tensor->original_ref_count()
-            << "\tdynamic_ref_count:" << device_tensor->dynamic_ref_count() << "\tflag:" << device_tensor->flag()
-            << "\tdevice_type:" << device_tensor->GetDeviceType()
-            << "\tis_ptr_persisted:" << device_tensor->is_ptr_persisted() << "\n ";
-      }
-    }
+    DumpParameterTensor(graph_compiler_info, graph, ofs);
+
     ofs << "\n";
 
     for (auto &backend_front_map : graph->backend_front_anf_map()) {
