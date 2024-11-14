@@ -394,6 +394,46 @@ from mindspore.ops.function.math_func import std_ext as std
 
 #1007
 from mindspore.ops.auto_generate import t_ext as t
+from mindspore.ops.auto_generate.gen_ops_prim import fmod_tensor_op, fmod_scalar_op
+
+
+def fmod(input, other):
+    """
+    Computes the floating-point remainder of the division operation input/other.
+
+    .. math::
+
+        out = input - n * other
+
+    Where :math:`n` is :math:`input/other` with its fractional part truncated.
+    The returned value has the same sign as `input` and is less than `other` in magnitude.
+
+    Args:
+        input (Tensor): the dividend.
+        other (Union[Tensor, Number]): the divisor.
+
+    Returns:
+        Tensor, the shape is the same as the one after broadcasting,
+        and the data type is the one with higher precision or higher digits among the two inputs.
+
+    Raises:
+        TypeError: If neither `input` nor `other` is a Tensor.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, mint
+        >>> input = Tensor(np.array([-4., -3.5, 0, 3.5, 4]), mindspore.float32)
+        >>> output = mint.fmod(input, 2.5)
+        >>> print(output)
+        [-1.5 -1.   0.   1.   1.5]
+    """
+    if not isinstance(other, Tensor):
+        return fmod_scalar_op(input, other)
+    return fmod_tensor_op(input, other)
 
 def add(input, other, *, alpha=1):
     r"""
