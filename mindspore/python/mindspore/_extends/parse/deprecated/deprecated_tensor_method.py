@@ -186,7 +186,7 @@ deprecated_tensor_method_map = {
     # 84 reciprocal
 
     # 85 remainder
-
+    "remainder": "tensor_remainder",
     # 86 repeat
 
     # 87 repeat_interleave
