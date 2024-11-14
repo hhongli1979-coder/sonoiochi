@@ -305,6 +305,41 @@ void DoDisasterRecovery(const std::string &actor_set_name) {
 }
 #endif
 
+// Check whether this graph could optimize input data prepare.
+bool CheckInputOptimizeCondition(const std::vector<KernelGraphPtr> &graphs) {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if (!ms_context->IsKByKExecutorMode()) {
+    return false;
+  }
+
+  for (const auto &graph : graphs) {
+    MS_EXCEPTION_IF_NULL(graph);
+    // Do not support any type currently.
+    if (graph->is_any_type_input()) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+void UpdateInputOptimizeForCurActorSet(const ActorSet *actor_set) {
+  MS_EXCEPTION_IF_NULL(actor_set);
+  ActorDispatcher::set_enable_input_optimize_for_cur_actor_set(actor_set->enable_input_optimize_);
+}
+
+// Try to enable input optimize.
+void TryEnableInputOptimize(const GraphCompilerInfo &graph_compiler_info, ActorSet *const actor_set) {
+  MS_EXCEPTION_IF_NULL(actor_set);
+
+  actor_set->enable_input_optimize_ = CheckInputOptimizeCondition(graph_compiler_info.graphs_);
+  UpdateInputOptimizeForCurActorSet(actor_set);
+  if (EnableInputOptimize()) {
+    MS_LOG(INFO) << "Enable input optimize for actor set: " << actor_set->name_;
+  }
+}
+
 // Check whether this graph could be executed as kbk graph mode which disable kernel actor message mechanism.
 bool CheckKbkSubGraphExecConditon(const std::vector<KernelGraphPtr> &graphs) {
   auto ms_context = MsContext::GetInstance();
@@ -418,6 +453,9 @@ void GraphScheduler::Clear(const ActorInfo &actor_info, const std::vector<Kernel
       return;
     }
     auto actor_set = actors_[actor_info];
+    if (EnableInputOptimize()) {
+      ParameterStore::GetInstance().Remove(actor_set->name_);
+    }
     const auto &base_actors = actor_set->all_actors_;
     for (auto &base_actor : base_actors) {
       MS_EXCEPTION_IF_NULL(base_actor);
@@ -485,9 +523,13 @@ void GraphScheduler::ClearActorData(const ActorSet *actor_set) {
     actor_set->output_actor_->outputs_.resize(actor_set->output_actor_->outputs_num_);
   }
 
-  for (auto &data_source_actor : actor_set->data_source_actors_) {
-    MS_EXCEPTION_IF_NULL(data_source_actor);
-    data_source_actor->ReleaseData();
+  if (EnableInputOptimize()) {
+    ParameterStore::GetInstance().GetGraphParameterStore()->ReleaseNonWeightInput();
+  } else {
+    for (auto &data_source_actor : actor_set->data_source_actors_) {
+      MS_EXCEPTION_IF_NULL(data_source_actor);
+      data_source_actor->ReleaseData();
+    }
   }
 
   for (auto &super_kernel_actor : actor_set->super_kernel_actors_) {
@@ -822,8 +864,6 @@ void GraphScheduler::Schedule(const ActorSet *actor_set) {
     }
   }
 
-  // Check whether UCE is enabled.
-  UCEException::GetInstance().CheckUceEnv();
 #ifdef ENABLE_RPC_ACTOR
   // Build physical connections in 'RpcNodeScheduler::Schedule()' method. This costs some time.
   MS_EXCEPTION_IF_NULL(rpc_node_scheduler_);
@@ -975,6 +1015,14 @@ void GraphScheduler::ProcessUceError(ActorSet *const actor_set) {
   }
 }
 
+void RefreshGraphParameterStore(ActorSet *const actor_set, const VectorRef &args) {
+  ParameterStore::GetInstance().SetChosenGraphName(actor_set->name_);
+  auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
+  MS_EXCEPTION_IF_NULL(graph_parameter_store);
+  graph_parameter_store->set_input_args(args);
+  UpdateInputOptimizeForCurActorSet(actor_set);
+}
+
 void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<std::vector<TensorPtr>> &input_tensors,
                          const VectorRef &args, GraphExecutionStrategy strategy) {
   MS_EXCEPTION_IF_NULL(actor_set);
@@ -1012,6 +1060,8 @@ void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<std::vecto
   MS_EXCEPTION_IF_NULL(op_context_setter);
 #endif
 
+  // Store step parameter input.
+  RefreshGraphParameterStore(actor_set, args);
   // Trigger data prepare actor running.
   MS_EXCEPTION_IF_NULL(ActorMgr::GetActorMgrRef());
   auto thread_pool = ActorMgr::GetActorMgrRef()->GetActorThreadPool();
@@ -1180,12 +1230,15 @@ ActorSet *GraphScheduler::Fetch(const ActorInfo &actor_info) const {
 }
 
 ActorSetPtr GraphScheduler::Build(const GraphCompilerInfo &graph_compiler_info) {
+  // Check whether UCE is enabled.
+  UCEException::GetInstance().CheckUceEnv();
   auto actor_set = std::make_shared<ActorSet>(graph_compiler_info.name_);
   MS_EXCEPTION_IF_NULL(actor_set);
   actor_set->graph_phase_ = graph_compiler_info.graph_phase_;
   (void)actors_.emplace(actor_set->name_, actor_set);
 
   TryEnableKbkSubGraphExecMode(graph_compiler_info, actor_set.get());
+  TryEnableInputOptimize(graph_compiler_info, actor_set.get());
 
   auto host_queue = std::make_shared<HostTensorQueue>();
   actor_set->data_source_actors_ = BuildDataSourceActor(graph_compiler_info, host_queue);
