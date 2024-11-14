@@ -33,6 +33,8 @@ class AddcdivExtAscend : public AclnnKernelMod {
   
 
  private:
+ private:
+  ScalarPtr value_ = nullptr;
   DEFINE_GET_WORKSPACE_FOR_RESIZE()
 };
 }  // namespace kernel

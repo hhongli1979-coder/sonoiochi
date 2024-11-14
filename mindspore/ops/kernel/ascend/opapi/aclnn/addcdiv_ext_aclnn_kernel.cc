@@ -28,19 +28,19 @@ namespace kernel {
 
 void AddcdivExtAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                         const std::vector<KernelTensor *> &outputs) {
-    // auto value = transform::ConvertKernelTensor<int64_t>(inputs[kIndex3]);
-    auto value = GetValueWithCheck<int64_t>(inputs[kIndex3]);
+    auto value = transform::ConvertKernelTensor<int64_t>(inputs[kIndex3]);
+    MAKE_SCALAR(value,int64_t,value_)
 
-  GetWorkspaceForResize(inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], value, outputs[kIndex0]);
+  GetWorkspaceForResize(inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], value_, outputs[kIndex0]);
 }
 
 bool AddcdivExtAscend::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                               const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
-     // auto value = transform::ConvertKernelTensor<int64_t>(inputs[kIndex3]);
-    auto value = GetValueWithCheck<int64_t>(inputs[kIndex3]);
+  auto value = transform::ConvertKernelTensor<int64_t>(inputs[kIndex3]);
+   MAKE_SCALAR(value,int64_t,value_)
 
-  RunOp(stream_ptr, workspace, inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], value, outputs[kIndex0]);
+  RunOp(stream_ptr, workspace, inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], value_, outputs[kIndex0]);
   return true;
 }
 
