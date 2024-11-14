@@ -60,26 +60,26 @@ bool AddcdivExtAscend::Launch(const std::vector<KernelTensor *> &inputs, const s
                               const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
   ScalarPtr value = nullptr;
-    auto value_dtype_id = inputs[kIndex3]->dtype_id();
+    auto value_dtype_id = inputs[kIndex0]->dtype_id();
     switch (value_dtype_id)
     {
       case kNumberTypeInt64:{
-        auto value_dtype_value = inputs[kIndex3]->GetValueWithCheck(int64_t);
+        auto value_dtype_value = inputs[kIndex3]->GetValueWithCheck<int64_t>();
         MAKE_SCALAR(value_dtype_value, kNumberTypeInt64, value);
         break;
       }
       case kNumberTypeFloat64:{
-        auto value_dtype_value = inputs[kIndex3]->GetValueWithCheck(double);
+        auto value_dtype_value = inputs[kIndex3]->GetValueWithCheck<double>();
         MAKE_SCALAR(value_dtype_value, kNumberTypeFloat64, value);
         break;
       }
       case kNumberTypeFloat32:{
-        auto value_dtype_value = inputs[kIndex3]->GetValueWithCheck(float);
+        auto value_dtype_value = inputs[kIndex3]->GetValueWithCheck<float>();
         MAKE_SCALAR(value_dtype_value, kNumberTypeFloat32, value);
         break;
       }
       case kNumberTypeFloat16:{
-        auto value_dtype_value = inputs[kIndex3]->GetValueWithCheck(float16);
+        auto value_dtype_value = inputs[kIndex3]->GetValueWithCheck<float16>();
         MAKE_SCALAR(value_dtype_value, kNumberTypeFloat16, value);
         break;
       }
