@@ -64,6 +64,11 @@ DeviceTensorPtr GraphParameterStore::Fetch(size_t outer_index, size_t inner_inde
   if (heter_device_tensor != nullptr && heter_device_tensor->GetDeviceType() == value_type) {
     return heter_device_tensor;
   }
+
+  // The parameter and actor input is heterogeneous, kernel actor will use copy input device tensor.
+  if (heter_device_tensor == nullptr && device_tensor != nullptr) {
+    return device_tensor;
+  }
   return nullptr;
 }
 
