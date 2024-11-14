@@ -312,7 +312,7 @@ bool GPUDeviceAddress::AsyncDeviceToHost(size_t size, void *host_ptr) const {
 
 bool GPUDeviceAddress::AsyncHostToDevice(size_t size, TypeId type, const tensor::TensorDataPtr &tensor_data,
                                          const std::string &format) const {
-  return AsyncHostToDevice(size, tensor_data->data());
+  return SyncHostToDevice(GetShapeVector(), size, type, tensor_data->data(), format);
 }
 
 bool GPUDeviceAddress::AsyncHostToDevice(const ShapeVector &, size_t size, TypeId, const void *host_ptr,
