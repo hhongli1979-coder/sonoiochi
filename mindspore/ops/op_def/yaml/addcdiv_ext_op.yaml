@@ -16,6 +16,6 @@ addcdiv_ext:
     disable: True
   dispatch:
     enable: True
-    Ascend: AddcdivExtAscend
+    # Ascend: AddcdivExtAscend
   class:
     name: AddcdivExt
