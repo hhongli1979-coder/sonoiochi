@@ -23,6 +23,7 @@
 #include <string>
 #include <vector>
 #include <utility>
+#include <map>
 
 #include "utils/hash_map.h"
 #include "frontend/parallel/ops_info/operator_info.h"
@@ -129,6 +130,10 @@ class ReshapeInfo : public OperatorInfo {
   bool interleaved_parallel_ = false;
   std::string pre_operator_name_;
   std::string next_operator_name_;
+
+  static std::map<std::pair<TensorLayout, TensorLayout>, CostPtr> cost_cache_;
+  bool FindCostInCache(const TensorLayout &from, const TensorLayout &to, CostPtr *result);
+  void SaveCostToCache(const TensorLayout &from, const TensorLayout &to, const CostPtr &result);
 };
 }  // namespace parallel
 }  // namespace mindspore
