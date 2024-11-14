@@ -370,7 +370,7 @@ def addcdiv_ext(input, tensor1, tensor2, value=1):
         >>> print(y)
         [1.25      1.6666667 2.5       5.       ]
     """
-    return addcdiv_(input, tensor1, tensor2, Tensor(value))
+    return addcdiv_ext_(input, tensor1, tensor2, Tensor(value))
 
 def addcmul(input, tensor1, tensor2, value=1):
     r"""
