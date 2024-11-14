@@ -5,6 +5,9 @@ mindspore.Tensor.to
 
     执行Tensor类型的转换。
 
+    .. note::
+        当将复数转换为布尔类型时，复数的虚部不被考虑。只要实部非零，它就返回True；否则，返回False。
+
     参数：
         - **dtype** (Number) - 输出Tensor的有效数据类型，只允许常量值。
 
