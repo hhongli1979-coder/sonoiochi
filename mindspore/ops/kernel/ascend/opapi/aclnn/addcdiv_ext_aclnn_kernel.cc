@@ -28,15 +28,62 @@ namespace kernel {
 
 void AddcdivExtAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                         const std::vector<KernelTensor *> &outputs) {
-    auto value = transform::ConvertKernelTensor<int64_t>(inputs[kIndex3]);
-
+    ScalarPtr value = nullptr;
+    auto value_dtype_id = inputs[kIndex3]->dtype_id();
+    switch (value_dtype_id)
+    {
+      case kNumberTypeInt64:{
+        auto value_dtype_value = inputs[kIndex3]->GetValueWithCheck(int64_t);
+        MAKE_SCALAR(value_dtype_value, kNumberTypeInt64, value);
+        break;
+      }
+      case kNumberTypeFloat64:{
+        auto value_dtype_value = inputs[kIndex3]->GetValueWithCheck(double);
+        MAKE_SCALAR(value_dtype_value, kNumberTypeFloat64, value);
+        break;
+      }
+      case kNumberTypeFloat32:{
+        auto value_dtype_value = inputs[kIndex3]->GetValueWithCheck(float);
+        MAKE_SCALAR(value_dtype_value, kNumberTypeFloat32, value);
+        break;
+      }
+      case kNumberTypeFloat16:{
+        auto value_dtype_value = inputs[kIndex3]->GetValueWithCheck(float16);
+        MAKE_SCALAR(value_dtype_value, kNumberTypeFloat16, value);
+        break;
+      }
+    }
   GetWorkspaceForResize(inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], value, outputs[kIndex0]);
 }
 
 bool AddcdivExtAscend::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                               const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
-    auto value = transform::ConvertKernelTensor<int64_t>(inputs[kIndex3]);
+  ScalarPtr value = nullptr;
+    auto value_dtype_id = inputs[kIndex3]->dtype_id();
+    switch (value_dtype_id)
+    {
+      case kNumberTypeInt64:{
+        auto value_dtype_value = inputs[kIndex3]->GetValueWithCheck(int64_t);
+        MAKE_SCALAR(value_dtype_value, kNumberTypeInt64, value);
+        break;
+      }
+      case kNumberTypeFloat64:{
+        auto value_dtype_value = inputs[kIndex3]->GetValueWithCheck(double);
+        MAKE_SCALAR(value_dtype_value, kNumberTypeFloat64, value);
+        break;
+      }
+      case kNumberTypeFloat32:{
+        auto value_dtype_value = inputs[kIndex3]->GetValueWithCheck(float);
+        MAKE_SCALAR(value_dtype_value, kNumberTypeFloat32, value);
+        break;
+      }
+      case kNumberTypeFloat16:{
+        auto value_dtype_value = inputs[kIndex3]->GetValueWithCheck(float16);
+        MAKE_SCALAR(value_dtype_value, kNumberTypeFloat16, value);
+        break;
+      }
+    }
 
   RunOp(stream_ptr, workspace, inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], value, outputs[kIndex0]);
   return true;
