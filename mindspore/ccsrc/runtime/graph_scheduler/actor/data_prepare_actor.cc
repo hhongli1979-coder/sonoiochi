@@ -39,6 +39,15 @@
 #endif
 #include "utils/profile.h"
 
+#include <chrono>
+#include <iostream>
+
+long long GetCurrentMillis() {
+  auto now = std::chrono::steady_clock::now();
+  auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch());
+  return duration.count();
+}
+
 namespace mindspore {
 namespace runtime {
 using distributed::recovery::RecoveryContext;
@@ -50,7 +59,7 @@ constexpr size_t kMapTensorValueIndex = 1;
 constexpr size_t kMapTensorStatusIndex = 2;
 constexpr size_t kPinMemThreshold = 1024 << 10;
 
-void hzk_timer(const std::string& timer_name, int indent_level, bool is_start) {
+inline void hzk_timer(const std::string& timer_name, int indent_level, bool is_start) {
   std::string temp = "-";
   std::string indent;
   for (int i = 0; i < indent_level; ++i) {
@@ -59,7 +68,7 @@ void hzk_timer(const std::string& timer_name, int indent_level, bool is_start) {
 
   std::string start_or_end = is_start ? "S" : "E";
 
-  MS_LOG(WARNING) << "*****|" << indent << "|" << start_or_end << "|" << timer_name << "|" << GetTime();
+  MS_LOG(WARNING) << "*****|" << indent << "|" << start_or_end << "|" << timer_name << "|" << GetCurrentMillis();
 }
 
 bool IsEmptySequenceTensor(const TensorPtr &tensor) {
