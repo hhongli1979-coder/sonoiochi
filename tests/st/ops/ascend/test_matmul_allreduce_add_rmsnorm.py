@@ -23,7 +23,7 @@ def test_matmul_allreduce_addrmsnorm_forward():
     Description: Test in kbk and pynative mode with dtype float16 and bfloat16
     Expectation: Run success
     """
-    ret = os.system("msrun --worker_num=1 --local_worker_num=1 --join=True --master_port=8221 "
+    ret = os.system("msrun --worker_num=4 --local_worker_num=4 --join=True --master_port=8221 "
                     "pytest -s --disable-warnings "
                     "matmul_allreduce_add_rmsnorm.py::test_matmul_allreduce_addrmsnorm_forward")
     assert ret == 0
@@ -36,7 +36,7 @@ def test_matmul_allreduce_addrmsnorm_forward_dynamic_shape():
     Description: Test in kbk and pynative mode with dtype float16 and bfloat16
     Expectation: Run success
     """
-    ret = os.system("msrun --worker_num=1 --local_worker_num=1 --join=True --master_port=8222 "
+    ret = os.system("msrun --worker_num=4 --local_worker_num=4 --join=True --master_port=8222 "
                     "pytest -s --disable-warnings "
                     "matmul_allreduce_add_rmsnorm.py::test_matmul_allreduce_addrmsnorm_forward_dynamic_shape")
     assert ret == 0
@@ -49,7 +49,7 @@ def test_matmul_allreduce_addrmsnorm_forward_fusion():
     Description: Test in kbk mode with dtype float16 and bfloat16
     Expectation: Run success
     """
-    ret = os.system("msrun --worker_num=1 --local_worker_num=1 --join=True --master_port=8223 "
+    ret = os.system("msrun --worker_num=4 --local_worker_num=4 --join=True --master_port=8223 "
                     "pytest -s --disable-warnings "
                     "matmul_allreduce_add_rmsnorm.py::test_matmul_allreduce_addrmsnorm_forward_fusion")
     assert ret == 0
