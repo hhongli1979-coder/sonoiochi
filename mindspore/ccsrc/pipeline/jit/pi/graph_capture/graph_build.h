@@ -339,10 +339,10 @@ class MindGraphBuilder : public GraphBuilder {
   MindGraphBuilder(GraphBuilder *r, GraphBuilder *p, PyCodeObject *co, PyObject *globals);
   bool trace_flag() override { return true; }
   mindspore::FuncGraphBuilderPtr FGBuilder() const { return graph_->func_graph_builder(); }
-  void FGAddNode(CallNode *call_node, const py::object &callable_info, const AbstractWrapperPtrList &args,
-                 StopTraceReason *stop_reason);
-  void FGAddNode(CallNode *call_node, const ValuePtr &callable_value, const AbstractWrapperPtrList &args,
-                 StopTraceReason *stop_reason);
+  AbstractWrapperPtr FGAddNode(CallNode *call_node, const py::object &callable_info, const AbstractWrapperPtrList &args,
+                               StopTraceReason *stop_reason);
+  AbstractWrapperPtr FGAddNode(CallNode *call_node, const ValuePtr &callable_value, const AbstractWrapperPtrList &args,
+                               StopTraceReason *stop_reason);
   void FGAddNodeWithAst(CallNode *call_node, const py::object &callable_info, const std::vector<ValueNode *> &args,
                         StopTraceReason *stop_reason);
   StopTraceReason BuildSubGraph(CallNode *call_node, int depth, const py::object &func,

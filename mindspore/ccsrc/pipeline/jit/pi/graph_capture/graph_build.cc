@@ -2773,6 +2773,8 @@ FuncGraphPtr MindGraphBuilder::BuildSubFuncGraph(const MindGraphBuilderPtr &subg
   return succ ? sub_graph : nullptr;
 }
 
+static std::map<std::string, std::map<std::string, AbstractWrapperPtr>> attribute_map_;
+
 bool MindGraphBuilder::HandleSubGraphOutput(const AbstractWrapperPtr &output,
                                             const MindGraphBuilderPtr &subgraph_builder, CallNode *call_node) {
   if (subgraph_builder->FGBuilder()->GetOutputSize() == 1) {
@@ -2793,6 +2795,13 @@ bool MindGraphBuilder::HandleSubGraphOutput(const AbstractWrapperPtr &output,
       if (side_effect_output == nullptr) {
         return false;
       }
+
+      auto node = subgraph_builder->FGBuilder()->GetNodeByWrapper(subgraph_builder->side_effect_outputs_[i]->abstract_wrapper())->cast<CNodePtr>();
+      const auto &node_inputs = node->inputs();
+      const auto &key = node_inputs[1]->cast<CNodePtr>()->input(1)->abstract()->BuildValue()->cast<StringImmPtr>()->value();
+      const auto &attr_name = node_inputs[2]->abstract()->BuildValue()->cast<StringImmPtr>()->value();
+      attribute_map_[key][attr_name] = side_effect_output;
+
       // Build the mapping from sub-graph's ValueNode to parent-graph's AnfNode.
       AnfNodePtr side_effect_anf_node = FGBuilder()->ReadLocalVariable(side_effect_output);
       MS_EXCEPTION_IF_NULL(side_effect_anf_node);
@@ -4347,20 +4356,22 @@ void UpdateNodeInfo(const AbstractWrapperPtr &res, CallNode *call_node, StopTrac
   }
 }
 
-void MindGraphBuilder::FGAddNode(CallNode *call_node, const py::object &callable_info,
-                                 const AbstractWrapperPtrList &args, StopTraceReason *stop_reason) {
+AbstractWrapperPtr MindGraphBuilder::FGAddNode(CallNode *call_node, const py::object &callable_info,
+                                               const AbstractWrapperPtrList &args, StopTraceReason *stop_reason) {
   MS_LOG(INFO) << "Try add node: " << py::str(callable_info);
   TraceGuard trace_guard(GetLocation(call_node));
   auto res = FGBuilder()->AddNode(callable_info, args);
   UpdateNodeInfo(res, call_node, stop_reason);
+  return res;
 }
 
-void MindGraphBuilder::FGAddNode(CallNode *call_node, const ValuePtr &callable_value,
-                                 const AbstractWrapperPtrList &args, StopTraceReason *stop_reason) {
+AbstractWrapperPtr MindGraphBuilder::FGAddNode(CallNode *call_node, const ValuePtr &callable_value,
+                                               const AbstractWrapperPtrList &args, StopTraceReason *stop_reason) {
   MS_LOG(INFO) << "Try add node: " << callable_value->ToString();
   TraceGuard trace_guard(GetLocation(call_node));
   auto res = FGBuilder()->AddNode(callable_value, args);
   UpdateNodeInfo(res, call_node, stop_reason);
+  return res;
 }
 
 std::vector<ValueNode *> MindGraphBuilder::GetNewArgs(CallNode *call_node, AObject *vobj,
@@ -4869,6 +4880,78 @@ py::object MindGraphBuilder::HandleMSCallable(CallNode *call_node, const py::obj
     const auto &call_node_inputs = call_node->getInputs();
     (void)std::copy(call_node_inputs.begin() + 1, call_node_inputs.end(), std::back_inserter(args));
   }
+
+  const std::string setattr_prefix = "Prim[RealSetattr]";
+  std::string cur_str = py::str(callable_info).cast<std::string>();
+  if (cur_str.substr(0, setattr_prefix.size()) == setattr_prefix) {
+    const auto &args_wrapper = HandleInputArgs(args);
+    auto object_abstract = args_wrapper[0]->abstract();
+    auto object = object_abstract->BuildValue()->cast_ptr<parse::PyObjectWrapper>()->obj();
+    MS_LOG(ERROR) << "##### current object for setattr: " << object.ptr();
+
+    std::stringstream ss;
+    ss << object.ptr();
+    const std::string key = ss.str();
+    py::module mod = python_adapter::GetPyModule("mindspore.common._jit_fallback_utils");
+    constexpr auto set_local_variable = "setattr_set_local_variable";
+    (void)python_adapter::CallPyModFn(mod, set_local_variable, key, object);
+
+    auto key_wrapper = FGBuilder()->AddLocalVariable(py::str(key));
+    AbstractWrapperPtrList get_py_obj_inputs = {key_wrapper};
+    auto get_py_obj_wrapper = FGBuilder()->AddNode(prim::kPrimGetPyObj, get_py_obj_inputs);
+
+    AbstractWrapperPtrList new_ret;
+    new_ret.push_back(get_py_obj_wrapper);
+    new_ret.push_back(args_wrapper[1]);
+    new_ret.push_back(args_wrapper[2]);
+    auto ret = FGAddNode(call_node, callable_info, new_ret, stop_reason);
+
+    // Update attribute_map
+    const auto &attr_name = args_wrapper[1]->abstract()->BuildValue()->cast<StringImmPtr>()->value();
+    std::map<string, AbstractWrapperPtr> inner_map;
+    inner_map[attr_name] = ret;
+    attribute_map_[key] = inner_map;
+    MS_LOG(ERROR) << "Add key: " << key << ", attr_name: " << attr_name << ", wrapper: " << ret->ToString();
+
+    side_effect_outputs_.push_back(call_node);
+
+    // TODO: Do not need to isolated node.
+    //auto ret_node = FGBuilder()->GetNodeByWrapper(ret);
+    //FGBuilder()->AddIsolatedNode(ret_node);
+    return py::object();
+  }
+
+  const std::string getattr_prefix = "Prim[RealGetattr]";
+  if (cur_str.substr(0, setattr_prefix.size()) == getattr_prefix) {
+    const auto &args_wrapper = HandleInputArgs(args);
+    auto object_abstract = args_wrapper[0]->abstract();
+    auto object = object_abstract->BuildValue()->cast_ptr<parse::PyObjectWrapper>()->obj();
+
+
+    MS_LOG(ERROR) << "##### current object for getattr: " << object.ptr();
+    std::stringstream ss;
+    ss << object.ptr();
+    const std::string key = ss.str();
+    py::module mod = python_adapter::GetPyModule("mindspore.common._jit_fallback_utils");
+    constexpr auto set_local_variable = "setattr_set_local_variable";
+    (void)python_adapter::CallPyModFn(mod, set_local_variable, key, object);
+
+    auto key_wrapper = FGBuilder()->AddLocalVariable(py::str(key));
+    AbstractWrapperPtrList get_py_obj_inputs = {key_wrapper};
+    auto get_py_obj_wrapper = FGBuilder()->AddNode(prim::kPrimGetPyObj, get_py_obj_inputs);
+
+    const auto &attr_name = args_wrapper[1]->abstract()->BuildValue()->cast<StringImmPtr>()->value();
+    auto prev_setattr_wrapper = attribute_map_[key][attr_name];
+    MS_LOG(ERROR) << "pre setattr wrapper: " << prev_setattr_wrapper->ToString();
+
+    AbstractWrapperPtrList new_ret;
+    new_ret.push_back(get_py_obj_wrapper);
+    new_ret.push_back(args_wrapper[1]);
+    new_ret.push_back(prev_setattr_wrapper);
+    FGAddNode(call_node, callable_info, new_ret, stop_reason);
+    return py::object();
+  }
+
   FGAddNode(call_node, callable_info, HandleInputArgs(args), stop_reason);
   return py::object();
 }

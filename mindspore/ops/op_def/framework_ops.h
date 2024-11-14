@@ -110,6 +110,20 @@ GVAR_DEF(PrimitivePtr, kPrimSetAttr,
          std::make_shared<Primitive>(kSetAttrOpName, mindspore::HashMap<std::string, ValuePtr>(
                                                        {{std::string(GRAPH_FLAG_SIDE_EFFECT_IO), MakeValue(true)}})));
 
+GVAR_DEF(PrimitivePtr, kPrimRealSetattr,
+         std::make_shared<Primitive>("RealSetattr", mindspore::HashMap<std::string, ValuePtr>(
+                                                    {{std::string(GRAPH_FLAG_SIDE_EFFECT_IO), MakeValue(true)},
+                                                     {std::string("primitive_target"), MakeValue("CPU")}})));
+
+GVAR_DEF(PrimitivePtr, kPrimRealGetattr,
+         std::make_shared<Primitive>("RealGetattr", mindspore::HashMap<std::string, ValuePtr>(
+                                                      {{std::string(GRAPH_FLAG_SIDE_EFFECT_IO), MakeValue(true)},
+                                                       {std::string("primitive_target"), MakeValue("CPU")}})));
+
+GVAR_DEF(PrimitivePtr, kPrimGetPyObj,
+         std::make_shared<Primitive>("GetPyObj", mindspore::HashMap<std::string, ValuePtr>(
+                                                   {{std::string("primitive_target"), MakeValue("CPU")}})));
+
 // Used to build graph which have keyword arguments
 
 // GraphKernel ops
