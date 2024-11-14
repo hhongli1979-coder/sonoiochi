@@ -150,6 +150,14 @@ class BACKEND_EXPORT GraphParameterStore {
     return iter->second;
   }
 
+  bool is_front_node_in_store(AnfNode *node) {
+    auto iter = front_node_to_index_.find(node);
+    if (iter == front_node_to_index_.end()) {
+      return false;
+    }
+    return true;
+  }
+
   // Build unflattened front notes and index mappings
   void build_origin_front_node_to_index(const std::vector<AnfNodePtr> &origin_parameter_order_) {
     for (size_t i = 0; i < origin_parameter_order_.size(); ++i) {
