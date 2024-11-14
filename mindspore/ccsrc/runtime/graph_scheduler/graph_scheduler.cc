@@ -1016,6 +1016,9 @@ void GraphScheduler::ProcessUceError(ActorSet *const actor_set) {
 }
 
 void RefreshGraphParameterStore(ActorSet *const actor_set, const VectorRef &args) {
+  if(!EnableInputOptimize()) {
+    return;
+  }
   ParameterStore::GetInstance().SetChosenGraphName(actor_set->name_);
   auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
   MS_EXCEPTION_IF_NULL(graph_parameter_store);

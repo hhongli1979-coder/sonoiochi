@@ -105,7 +105,7 @@ TensorPtr GraphParameterStore::FetchTensor(size_t args_index, const KernelWithIn
   static const bool enable_infer_boost = MsContext::GetInstance()->IsEnableInferBoost();
   if (enable_infer_boost && EnableKbkSubGraphExecute()) {
     auto &llm_manager = LLMManager::GetInstance();
-    llm_manager.add_graph_input(node.first->fullname_with_scope(), tensor->data_ptr());
+    llm_manager.add_graph_input(node.first->DebugString(), tensor->data_ptr());
   }
   return tensor;
 }

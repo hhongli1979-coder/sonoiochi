@@ -134,7 +134,7 @@ class BACKEND_EXPORT GraphParameterStore {
   void set_front_node_to_index(AnfNode *node, size_t index) {
     const auto &iter = front_node_to_index_.find(node);
     if (iter != front_node_to_index_.end()) {
-      MS_LOG(INFO) << "Update index for front node " << node->fullname_with_scope() << " in graph parameter store.";
+      MS_LOG(INFO) << "Update index for front node " << node->DebugString() << " in graph parameter store.";
       iter->second = index;
     }
     front_node_to_index_.emplace(node, index);
@@ -142,8 +142,7 @@ class BACKEND_EXPORT GraphParameterStore {
   size_t get_front_node_to_index(AnfNode *node) {
     auto iter = front_node_to_index_.find(node);
     if (iter == front_node_to_index_.end()) {
-      MS_LOG(EXCEPTION) << "Can not find index for front node " << node->fullname_with_scope()
-                        << " in graph parameter store.";
+      MS_LOG(EXCEPTION) << "Can not find index for front node " << node->DebugString() << " in graph parameter store.";
     }
     return iter->second;
   }
