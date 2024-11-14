@@ -25,6 +25,7 @@ import pytest
 
 class Net(ms.nn.Cell):
     def construct(self, x, mean=0, std=1, generator=None):
+        x = x * 1
         x.normal_(mean, std, generator=None)
         return x
 
