@@ -51,24 +51,24 @@ class MoveTo {
       return;
     }
     __ubuf__ int64_t *ub_buffer = (__ubuf__ int64_t *)get_imm(0);
-    uint32_t i = 0
+    uint32_t i = 0;
     for (; i < loop_count; ++i) {
-      copy_gm_to_ubuf_align_b16(ub_buffer, (__ubuf__ int64_t *)in_addr + i * this->buffer_size, 0, 1, this->buffer_size, 0, 0, 0, 0);
+      copy_gm_to_ubuf_align_b16(ub_buffer, (__gm__ int8_t *)in_addr + i * this->buffer_size, 0, 1, this->buffer_size, 0, 0, 0, 0);
       set_flag(PIPE_MTE2, PIPE_MTE3, EVENT_ID0);
-      wait_flat(PIPE_MTE2, PIPE_MTE3, EVENT_ID0);
-      copy_ubuf_to_gm_align_b16((__ubuf__ int64_t *)out_addr + i * this->buffer_size, ub_buffer, 0, 1, this->buffer_size, 0, 0, 0, 0);
+      wait_flag(PIPE_MTE2, PIPE_MTE3, EVENT_ID0);
+      copy_ubuf_to_gm_align_b16((__gm__ int8_t *)out_addr + i * this->buffer_size, ub_buffer, 0, 1, this->buffer_size, 0, 0, 0, 0);
       set_flag(PIPE_MTE3, PIPE_MTE2, EVENT_ID1);
-      wait_flat(PIPE_MTE3, PIPE_MTE2, EVENT_ID1);
+      wait_flag(PIPE_MTE3, PIPE_MTE2, EVENT_ID1);
     }
     if (this->tail_size == 0) {
       return;
     }
-    copy_gm_to_ubuf_align_b16(ub_buffer, (__ubuf__ int64_t *)in_addr + i * this->buffer_size, 0, 1, this->buffer_size, 0, 0, 0, 0);
+    copy_gm_to_ubuf_align_b16(ub_buffer, (__gm__ int8_t *)in_addr + i * this->buffer_size, 0, 1, this->tail_size, 0, 0, 0, 0);
     set_flag(PIPE_MTE2, PIPE_MTE3, EVENT_ID0);
-    wait_flat(PIPE_MTE2, PIPE_MTE3, EVENT_ID0);
-    copy_ubuf_to_gm_align_b16((__ubuf__ int64_t *)out_addr + i * this->buffer_size, ub_buffer, 0, 1, this->buffer_size, 0, 0, 0, 0);
+    wait_flag(PIPE_MTE2, PIPE_MTE3, EVENT_ID0);
+    copy_ubuf_to_gm_align_b16((__gm__ int8_t *)out_addr + i * this->buffer_size, ub_buffer, 0, 1, this->tail_size, 0, 0, 0, 0);
     set_flag(PIPE_MTE3, PIPE_MTE2, EVENT_ID1);
-    wait_flat(PIPE_MTE3, PIPE_MTE2, EVENT_ID1);
+    wait_flag(PIPE_MTE3, PIPE_MTE2, EVENT_ID1);
   }
 
 private:
@@ -89,11 +89,11 @@ private:
 };
 
 extern "C" __global__ __aicore__ void move_to(GM_ADDR in, GM_ADDR out, GM_ADDR workspace, GM_ADDR tiling) {
-  const uint64_t core_num = (*(__gm__ uint64_t *)tiling_data + 0));
-  const uint64_t buffer_num = (*(__gm__ uint64_t *)tiling_data + 1));
-  const uint64_t buffer_size = (*(__gm__ uint64_t *)tiling_data + 2));
-  const uint64_t big_core_num = (*(__gm__ uint64_t *)tiling_data + 3));
-  const uint64_t small_core_data_length = (*(__gm__ uint64_t *)tiling_data + 4));
+  const uint64_t core_num = *((__gm__ uint64_t *)tiling_data + 0));
+  const uint64_t buffer_num = *((__gm__ uint64_t *)tiling_data + 1));
+  const uint64_t buffer_size = *((__gm__ uint64_t *)tiling_data + 2));
+  const uint64_t big_core_num = *((__gm__ uint64_t *)tiling_data + 3));
+  const uint64_t small_core_data_length = *((__gm__ uint64_t *)tiling_data + 4));
 
   MoveTo op;
   op.setTiling(core_num, buffer_num, buffer_size, big_core_num, small_core_data_length);
