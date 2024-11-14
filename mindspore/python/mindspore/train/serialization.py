@@ -80,6 +80,7 @@ from mindspore.common.generator import Generator
 from safetensors.numpy import save_file
 from safetensors import safe_open
 from ..ops.operations._opaque_predicate_registry import add_opaque_predicate, clean_funcs
+from mindspore.train.callback._checkpoint import AsyncCheckpointSaver
 
 tensor_to_ms_type = {"Int8": mstype.int8, "UInt8": mstype.uint8, "Int16": mstype.int16, "UInt16": mstype.uint16,
                      "Int32": mstype.int32, "UInt32": mstype.uint32, "Int64": mstype.int64, "UInt64": mstype.uint64,
@@ -605,11 +606,12 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
     global_step_num = kwargs.get('global_step_num', None)
     _check_format_and_other_params(format, enc_key, enc_mode, crc_check, async_save, map_param_inc, global_step_num)
 
-    if append_dict and "__exception_save__" in append_dict:
+    if (append_dict and "__exception_save__" in append_dict) or (os.environ.get("MS_ENABLE_CKPT_D2H_ASYNC") == "1"):
         s1 = mindspore.hal.Stream()
         with mindspore.hal.StreamCtx(s1):
             save_obj = _convert_save_obj_to_param_list(save_obj, integrated_save, append_dict, choice_func)
         s1.synchronize()
+        AsyncCheckpointSaver.notify()
     else:
         save_obj = _convert_save_obj_to_param_list(save_obj, integrated_save, append_dict, choice_func)
 

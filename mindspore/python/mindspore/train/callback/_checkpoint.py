@@ -21,6 +21,7 @@ import time
 import threading
 
 import mindspore.context as context
+import mindspore.ops as ops
 from mindspore import log as logger
 from mindspore import nn
 from mindspore import _checkparam as Validator
@@ -38,6 +39,8 @@ from mindspore.common.parameter import Parameter
 from mindspore.common.generator import Generator
 from mindspore.common.api import _cell_graph_executor
 from mindspore._c_expression import collect_host_info, get_clock_syscnt
+from mindspore.common.api import _pynative_executor
+from mindspore.profiler.common.singleton import Singleton
 
 _cur_dir = os.getcwd()
 SAVE_DIR = _cur_dir
@@ -812,3 +815,20 @@ class CheckpointManager:
             if mv_file == oldest_file:
                 continue
             self.remove_ckpoint_file(mv_file)
+
+
+@Singleton
+class AsyncCheckpointSaver:
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.barrier = ops.Barrier()
+
+    def wait_async_finished(self):
+        self.barrier()
+        _pynative_executor.sync()
+        self.lock.acquire()
+
+    def notify(self):
+        self.lock.release()
+    
