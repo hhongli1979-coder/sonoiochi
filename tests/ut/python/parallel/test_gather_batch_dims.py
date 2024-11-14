@@ -60,9 +60,9 @@ class Net(nn.Cell):
             axis=0,
             strategy1=None,
             strategy2=None,
-        batch_dims=0,
-        gather_out_strategy=None,
-        weight_shape=None,
+            batch_dims=0,
+            gather_out_strategy=None,
+            weight_shape=None,
     ):
         super().__init__()
         self.gatherv2 = P.Gather(batch_dims=batch_dims).shard(
