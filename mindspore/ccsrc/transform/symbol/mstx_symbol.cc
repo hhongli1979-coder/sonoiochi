@@ -23,18 +23,17 @@ mstxMarkAFunObj mstxMarkA_ = nullptr;
 mstxRangeStartAFunObj mstxRangeStartA_ = nullptr;
 mstxRangeEndFunObj mstxRangeEnd_ = nullptr;
 
-void LoadMstxApiSymbol(const std::string &ascend_path)
-{
-    std::string mstx_plugin_path = ascend_path + "lib64/libms_tools_ext.so";
-    auto handler = GetLibHandler(mstx_plugin_path);
-    if (handler == nullptr) {
-        MS_LOG(WARNING) << "Dlopen" << mstx_plugin_path << "failed!" << dlerror();
-        return;
-    }
-    mstxMarkA_ = DlsymAscendFuncObj(mstxMarkA, handler);
-    mstxRangeStartA_ = DlsymAscendFuncObj(mstxRangeStartA, handler);
-    mstxRangeEnd_ = DlsymAscendFuncObj(mstxRangeEnd, handler);
-    MS_LOG(INFO) << "Load mstx api success!";
+void LoadMstxApiSymbol(const std::string &ascend_path) {
+  std::string mstx_plugin_path = ascend_path + "lib64/libms_tools_ext.so";
+  auto handler = GetLibHandler(mstx_plugin_path);
+  if (handler == nullptr) {
+    MS_LOG(WARNING) << "Dlopen" << mstx_plugin_path << "failed!" << dlerror();
+    return;
+  }
+  mstxMarkA_ = DlsymAscendFuncObj(mstxMarkA, handler);
+  mstxRangeStartA_ = DlsymAscendFuncObj(mstxRangeStartA, handler);
+  mstxRangeEnd_ = DlsymAscendFuncObj(mstxRangeEnd, handler);
+  MS_LOG(INFO) << "Load mstx api success!";
 }
 
 } // namespace transform

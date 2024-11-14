@@ -34,8 +34,8 @@ class MstxMgr {
   void Mark(const char *message, const aclrtStream stream);
   int RangeStart(const char *message, const aclrtStream stream);
   void RangeEnd(int id);
- private:
   bool isMstxEnable();
+
  private:
   std::atomic<int> msRangeId_{1};
   std::unordered_set<int> ptRangeIdsWithStream_;
