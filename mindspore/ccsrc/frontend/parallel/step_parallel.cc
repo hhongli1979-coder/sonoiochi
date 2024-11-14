@@ -66,6 +66,7 @@
 #include "mindspore/ops/op_def/nn_ops.h"
 #include "mindspore/ops/infer/ops_func_impl/flash_attention_score.h"
 #include "mindspore/ccsrc/frontend/parallel/step_parallel_utils.h"
+#include "mindspore/ccsrc/frontend/parallel/ops_info/operator_info.h"
 
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "include/backend/distributed/ps/util.h"
@@ -147,57 +148,7 @@ void ForwardCommunicationForMultiOut(OperatorVector forward_op, const CNodePtr &
   // For GMM, its out always be tuplegetitem, so we need to find the real user of GMM
   std::vector<CNodePtr> node_to_insert = {};
   for (auto &uses_pair : uses_set) {
-    auto uses_cnode = uses_pair.first->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(uses_cnode);
-    if (!IsValueNode<Primitive>(uses_cnode->input(0))) {
-      break;
-    }
-    PrimitivePtr value_node_prim = GetValueNode<PrimitivePtr>(uses_cnode->input(0));
-    MS_EXCEPTION_IF_NULL(value_node_prim);
-    if (value_node_prim->name() == prim::kPrimTupleGetItem->name()) {
-      node_to_insert.push_back(uses_cnode);
-    }
-  }
-  if (node_to_insert.empty()) {
-    MS_LOG(ERROR) << "The output of " << node->DebugString()
-                  << "does not have a tuplegetitem node. Forward communication can not be inserted, the correctness of "
-                     "current op can not be ensured.";
-    return;
-  }
-  std::reverse(forward_op.begin(), forward_op.end());
-
-  // step2:traverse op_list and insert node
-  for (size_t index = 0; index < forward_op.size(); ++index) {
-    std::string instance_name_base = FORWARD_OP;
-    std::string instance_name = instance_name_base + "_" + CreateInstanceName(node, index);
-    std::vector<AnfNodePtr> forward_input = CreateInput(forward_op[index], node_to_insert[index], instance_name);
-    SetAllReduceRecomputeFlag(forward_input, node_to_insert[index]);
-    CNodePtr forward_node = func_graph->NewCNode(forward_input);  // using NewCNode to create anfnode
-    MS_EXCEPTION_IF_NULL(forward_node);
-    ScopePtr scope = node->scope();
-    MS_EXCEPTION_IF_NULL(scope);
-    forward_node->set_scope(scope);
-    forward_node->set_in_forward_flag(true);
-    forward_node->AddPrimalAttr(kPrimalAttrForwardCommNodeUniqueId, MakeValue<std::string>(forward_node->UniqueId()));
-    if (node_to_insert[index]->HasPrimalAttr(MICRO)) {
-      forward_node->AddPrimalAttr(MICRO, node_to_insert[index]->GetPrimalAttr(MICRO));
-    }
-    forward_input[0]->set_scope(scope);
-    (void)manager->Replace(node_to_insert[index], forward_node);  // using Replace function to insert node
-  }
-}
-
-void ForwardCommunication(OperatorVector forward_op, const CNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node);
-  if (dyn_cast<abstract::SequenceShape>(node->Shape()) != nullptr) {
-    // For Ops like GMM has multiple output
-    MS_LOG(INFO) << "The input node " << node->DebugString()
-                 << " has multiple output, enter ForwardCommunicationForMultiOut";
-    ForwardCommunicationForMultiOut(forward_op, node);
-    return;
-  }
-  // step1:get graph manager distribute_operator
-  FuncGraphPtr func_graph = node->func_graph();
+    auto uses_cnode = uses_pair.first->cast<CNodePtr>(); MS_EXCEPTION_IF_NULL(uses_cnode); if (!IsValueNode<Primitive>(uses_cnode->input(0))) { break; } PrimitivePtr value_node_prim = GetValueNode<PrimitivePtr>(uses_cnode->input(0)); MS_EXCEPTION_IF_NULL(value_node_prim); if (value_node_prim->name() == prim::kPrimTupleGetItem->name()) { node_to_insert.push_back(uses_cnode); } } if (node_to_insert.empty()) { MS_LOG(ERROR) << "The output of " << node->DebugString() << "does not have a tuplegetitem node. Forward communication can not be inserted, the correctness of " "current op can not be ensured."; return; } std::reverse(forward_op.begin(), forward_op.end()); // step2:traverse op_list and insert node for (size_t index = 0; index < forward_op.size(); ++index) { std::string instance_name_base = FORWARD_OP; std::string instance_name = instance_name_base + "_" + CreateInstanceName(node, index); std::vector<AnfNodePtr> forward_input = CreateInput(forward_op[index], node_to_insert[index], instance_name); SetAllReduceRecomputeFlag(forward_input, node_to_insert[index]); CNodePtr forward_node = func_graph->NewCNode(forward_input);  // using NewCNode to create anfnode MS_EXCEPTION_IF_NULL(forward_node); ScopePtr scope = node->scope(); MS_EXCEPTION_IF_NULL(scope); forward_node->set_scope(scope); forward_node->set_in_forward_flag(true); forward_node->AddPrimalAttr(kPrimalAttrForwardCommNodeUniqueId, MakeValue<std::string>(forward_node->UniqueId())); if (node_to_insert[index]->HasPrimalAttr(MICRO)) { forward_node->AddPrimalAttr(MICRO, node_to_insert[index]->GetPrimalAttr(MICRO)); } forward_input[0]->set_scope(scope); (void)manager->Replace(node_to_insert[index], forward_node);  // using Replace function to insert node } } void ForwardCommunication(OperatorVector forward_op, const CNodePtr &node) { MS_EXCEPTION_IF_NULL(node); if (dyn_cast<abstract::SequenceShape>(node->Shape()) != nullptr) { // For Ops like GMM has multiple output MS_LOG(INFO) << "The input node " << node->DebugString() << " has multiple output, enter ForwardCommunicationForMultiOut"; ForwardCommunicationForMultiOut(forward_op, node); return; } // step1:get graph manager distribute_operator FuncGraphPtr func_graph = node->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
   FuncGraphManagerPtr manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
@@ -256,9 +207,7 @@ static CNodePtr InsertMakeTuple(const AnfNodePtr &prev, uint64_t num, const Func
     make_tuple_inputs.push_back(tuple_get_item);
   }
   auto make_tuple = func_graph->NewCNode(make_tuple_inputs);
-  MS_EXCEPTION_IF_NULL(make_tuple);
-  FuncGraphManagerPtr manager = func_graph->manager();
-  MS_EXCEPTION_IF_NULL(manager);
+  MS_EXCEPTION_IF_NULL(make_tuple); FuncGraphManagerPtr manager = func_graph->manager(); MS_EXCEPTION_IF_NULL(manager);
   (void)manager->Replace(prev, make_tuple);
   return make_tuple;
 }
@@ -4167,6 +4116,32 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
     // semi: extract shape and strategy, set operator_info
     // auto: create opInfo for step parallel generated op and reset cnode for existing ones
     ExtractInformation(all_nodes);
+
+    // print Dump IR parallel detail
+    // add by l00575993 at 2024/11/11
+    MS_LOG(ERROR) << "Error message start, parallel_preprocecessor.cc";
+
+    char *env_var = std::getenv("MS_DEV_DUMP_IR_PARALLEL_DETAIL");
+    if (env_var != nullptr && *env_var == '1') {
+      for (const auto node : all_nodes) {
+        if (node->has_user_data<OperatorInfo>()) {
+          auto operator_info = node->user_data<OperatorInfo>();
+
+          TensorMaps inputs_tensor_map = operator_info->inputs_tensor_map();
+          TensorMaps outputs_tensor_map = operator_info->outputs_tensor_map();
+          Shape device_matrix = operator_info->dev_matrix_shape();
+
+          auto prim = GetCNodePrimitive(node);
+          MS_EXCEPTION_IF_NULL(prim);
+
+          prim->set_attr("inputs_tensor_map", MakeValue(inputs_tensor_map));
+          prim->set_attr("outputs_tensor_map", MakeValue(outputs_tensor_map));
+          prim->set_attr("device_map", MakeValue(device_matrix));
+
+          MS_LOG(ERROR) << "Error message end1, parallel_preprocecessor.cc";
+        }
+      }
+    }
   }
   SaveStrategyToFile(all_nodes);
 
