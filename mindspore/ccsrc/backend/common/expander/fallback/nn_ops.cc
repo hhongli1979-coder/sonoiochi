@@ -99,7 +99,7 @@ REG_FALLBACK_BUILDER("SiLU").SetBody(BODYFUNC(ib) {
   auto s = ib->Emit("Sigmoid", {ib->GetInput(kIndex0)});
   return {ib->Mul(input_x, s)};
 });
-
+/*
 DEF_PURE_SHAPE_CALC(g_transpose_ext_shape_cal)
   .SetCalc([](const ShapeArray &inputs) -> ShapeArray {
     auto input_shape = inputs.at(kIndex0);
@@ -131,7 +131,7 @@ REG_FALLBACK_BUILDER("TransposeExt").SetBody(BODYFUNC(ib) {
   auto out = ib->Transpose(input, perm);
   return {out};
 });
-
+*/
 REG_FALLBACK_BUILDER("SiLUGrad").SetBody(BODYFUNC(ib) {
   auto dout = ib->GetInput(kIndex0);
   auto x = ib->GetInput(kIndex1);

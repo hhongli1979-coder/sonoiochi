@@ -671,11 +671,35 @@ inline std::pair<size_t, size_t> GroupedMatmulBackwardParamsCheck(const NodePtr 
   return std::make_pair(num_x, num_w);
 }
 
+DEF_PURE_SHAPE_CALC(g_transpose_ext_shape_cal)
+  .SetCalc([](const ShapeArray &inputs) -> ShapeArray {
+    auto input_shape = inputs.at(kIndex0);
+    auto input_rank = SizeToLong(input_shape.size());
+    auto dim0 = inputs.at(kIndex1).at(0);
+    auto dim1 = inputs.at(kIndex2).at(0);
+    dim0 = dim0 < 0 ? input_rank + dim0 : dim0;
+    dim1 = dim1 < 0 ? dim1 + input_rank : dim1;
+    std::vector<int64_t> perm(input_rank);
+    std::iota(perm.begin(), perm.end(), 0);
+    if (dim0 != dim1) {
+      std::swap(perm[dim0], perm[dim1]);
+    }
+    return {perm};
+  })
+  .SetInfer([](const ShapeArray &inputs, const HashSet<size_t> &) -> std::vector<int64_t> {
+    auto input_shape = inputs.at(kIndex0);
+    if (IsDynamicRank(input_shape)) {
+      return {-1};
+    }
+    return {SizeToLong(input_shape.size())};
+  });
+
 inline NodePtr ForEachTransposeLastTwoDim(BpropBuilder *ib, const NodePtr &node, size_t num) {
   std::vector<NodePtr> new_tensors;
   for (size_t i = 0; i < num; ++i) {
     auto tensor_i = ib->TupleGetItem(node, i);
-    auto tensor_i_t = ib->Transpose(tensor_i, -1, -2);
+    auto perm = ib->ShapeCalc(g_transpose_ext_shape_cal, {tensor_i, ib->Value<int64_t>(-1), ib->Value<int64_t>(-2)}, {1, 2})[0];
+    auto tensor_i_t = ib->Transpose(tensor_i, perm);
     new_tensors.emplace_back(tensor_i_t);
   }
   return ib->MakeTuple(new_tensors);
@@ -763,8 +787,7 @@ REG_BPROP_BUILDER("GroupedMatmul").SetUnusedInputs({i2, i10}).SetBody(BODYFUNC(i
           ib->OutZeros(group_list),
           ib->OutZeros(split_item),
           ib->OutZeros(group_type)};
- );
-
+});
 
 REG_BPROP_BUILDERS_BEGIN(GradMathOps)
 REG_BPROP_BUILDER("MatMul").FreeUselessValues(FreeTensorsOfMul).SetBody(BODYFUNC(ib) {
