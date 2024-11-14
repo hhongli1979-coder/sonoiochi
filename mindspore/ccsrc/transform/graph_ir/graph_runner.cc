@@ -35,6 +35,8 @@
 #endif
 #include "utils/ms_context.h"
 #include "include/common/utils/scoped_long_running.h"
+#include "graph/graph_buffer.h"
+#include "graph/graph.h"
 
 #ifndef ENABLE_LITE_ACL
 namespace py = pybind11;
