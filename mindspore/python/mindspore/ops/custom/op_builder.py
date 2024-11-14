@@ -77,8 +77,6 @@ class CustomOpBuilder(ABC):
         include_list = []
         include_list.append(os.path.join(CustomOpBuilder._mindspore_path, "include"))
         include_list.append(os.path.join(CustomOpBuilder._mindspore_path, "include", "third_party"))
-        #TODO(jiaorui): adapt
-        include_list.append("/home/jiaorui/cann/20241014/latest/include")
         return include_list
 
     def cxx_args(self):
@@ -109,3 +107,28 @@ class CustomOpBuilder(ABC):
                          verbose=verbose)
         mod = CustomOpBuilder._loaded_ops[self.name] = _CustomOpMuduleWrapper(op_module)
         return mod
+
+
+class CustomOpBuilderAscend(CustomOpBuilder):
+    """CustomOpBuilder"""
+
+    def __init__(self, name):
+        super(CustomOpBuilderAscend, self).__init__(name)
+
+    def include_paths(self):
+        """include paths"""
+        include_list = []
+        include_list.append(os.path.join(CustomOpBuilder._mindspore_path, "include"))
+        include_list.append(os.path.join(CustomOpBuilder._mindspore_path, "include", "third_party"))
+        # TODO(jiaorui): adapt
+        include_list.append("/home/jiaorui/cann/20241014/latest/include")
+        return include_list
+
+    def extra_ldflags(self):
+        """extra ld flags"""
+        flags = [
+            '-L' + os.path.join(CustomOpBuilder._mindspore_path, 'lib'),
+            '-lmindspore_core',
+            '-lmindspore_backend'
+        ]
+        return flags

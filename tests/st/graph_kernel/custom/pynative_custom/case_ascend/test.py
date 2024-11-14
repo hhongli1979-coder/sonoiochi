@@ -16,14 +16,16 @@
 import numpy as np
 import mindspore
 from mindspore import ops
+
+
 # from tests.mark_utils import arg_mark
 
 
-class CpuOpBuilder(ops.CustomOpBuilder):
+class AscendOpBuilder(ops.CustomOpBuilderAscend):
     OP_NAME = "custom_op_ascend"
 
     def __init__(self):
-        super(CpuOpBuilder, self).__init__(self.OP_NAME)
+        super(AscendOpBuilder, self).__init__(self.OP_NAME)
 
     def sources(self):
         return ['custom_op_ascend.cpp']
@@ -33,7 +35,7 @@ class MyCell(mindspore.nn.Cell):
     def __init__(self):
         super(MyCell, self).__init__()
         self.mul = ops.Mul()
-        op_builder = CpuOpBuilder()
+        op_builder = AscendOpBuilder()
         self.custom_mul = op_builder.load().custom_mul
 
     def construct(self, x, w):

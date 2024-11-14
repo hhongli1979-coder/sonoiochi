@@ -17,6 +17,6 @@
 Custom op builder
 """
 
-from .op_builder import CustomOpBuilder
+from .op_builder import CustomOpBuilder, CustomOpBuilderAscend
 
-__all__ = ['CustomOpBuilder']
+__all__ = ['CustomOpBuilder', 'CustomOpBuilderAscend']
