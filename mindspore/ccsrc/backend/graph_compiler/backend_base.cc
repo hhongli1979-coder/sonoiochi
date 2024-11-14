@@ -812,6 +812,24 @@ bool ExportCompileCacheKBK(const FuncGraphPtr &func_graph, const device::DeviceT
 }
 }  // namespace
 
+FuncGraphPtr MindRTBackendBase::BuildDFGraph(const FuncGraphPtr &anf_graph, const pybind11::dict &init_params) {
+  if (device_name_ != kAscendDevice) {
+    MS_LOG(INFO) << "BuildDFGraph only support in ascend.";
+    return nullptr;
+  }
+  MS_EXCEPTION_IF_NULL(anf_graph);
+  reutrn ge_backend_->BuildDFGraph(anf_graph, init_params);
+}
+
+string MindRTBackendBase::ExportDFGraph(const std::string &file_name, const FuncGraphPtr &anf_graph, bool is_save_to_file) {
+  if (device_name_ != kAscendDevice) {
+    MS_LOG(INFO) << "ExportDFGraph only support in ascend.";
+    return nullptr;
+  }
+  MS_EXCEPTION_IF_NULL(anf_graph);
+  reutrn ge_backend_->ExportDFGraph(file_name, anf_graph,  is_save_to_file);
+}
+
 const ActorInfo MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph) {
   WaitTaskFinish();
   MS_EXCEPTION_IF_NULL(graph_compiler_);

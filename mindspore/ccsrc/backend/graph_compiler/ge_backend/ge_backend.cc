@@ -365,7 +365,7 @@ void GEBackend::RunGraph(const std::string &graph_info, const device::DeviceCont
   MS_LOG(INFO) << "Status record: end run graph: " << graph_info;
   return;
 
-  // 释放内存和其它资源
+  // free resource
 }
 
 bool GEBackend::DebugOnStepBegin(const KernelGraphPtr &func_graph) {
@@ -489,5 +489,68 @@ void GEBackend::ProfilerOnStepEnd(const device::DeviceContext *device_context, b
   MS_LOG(INFO) << "Dot step end timestamp.";
   profiler->StepStop();
   device_context->device_res_manager_->SyncAllStreams();
+}
+
+FuncGraphPtr GEBackend::BuildDFGraph(const FuncGraphPtr &func_graph, const pybind11::dict &init_params) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  transform::TensorOrderMap init_tensors{};
+  ConvertObjectToTensors(init_params, &init_tensors, func_graph);
+  return device_context->graph_executor_->BuildDFGraph(func_graph, init_tensors, true);
+}
+
+void GEBackend::ConvertObjectToTensors(const py::dict &dict, transform::TensorOrderMap *const tensors,
+                                       const FuncGraphPtr &anf_graph) {
+  const auto &infer_need_update_parameter_names =
+    Singleton<InferNeedUpdateParaNames>::Instance().GetInferParameterNames();
+  bool infer = false;
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  bool enable_ge = context_ptr->backend_policy() == "ge";
+  bool is_train = false;
+  if (anf_graph->has_attr("phase")) {
+    std::string phase = anf_graph->get_attr("phase")->ToString();
+    is_train = phase == "train";
+  }
+  if (enable_ge && !is_train) {
+    infer = true;
+  }
+  for (auto item : dict) {
+    if ((!py::isinstance<py::str>(item.first))) {
+      MS_LOG(WARNING) << "Type of key of py_dict is not string, ignore it.";
+      continue;
+    }
+    std::shared_ptr<tensor::Tensor> tensor;
+    std::string name = py::cast<std::string>(item.first);
+
+    if (infer && infer_need_update_parameter_names.find(name) == infer_need_update_parameter_names.end() &&
+        !IsEnableRefMode()) {
+      continue;
+    }
+    if (py::isinstance<py::float_>(item.second.attr("data"))) {
+      // convert float to tensor with shape([1])
+      tensor = std::make_shared<tensor::Tensor>(kNumberTypeFloat32, std::vector<int64_t>({1}));
+      *(static_cast<float *>(tensor->data_c())) = py::cast<float>(item.second.attr("data"));
+    } else if (py::isinstance<py::int_>(item.second.attr("data"))) {
+      // convert int64_t to tensor with shape([1])
+      tensor = std::make_shared<tensor::Tensor>(kNumberTypeInt32, std::vector<int64_t>({1}));
+      *(static_cast<float *>(tensor->data_c())) = py::cast<float>(item.second.attr("data"));
+    } else if (py::isinstance<tensor::Tensor>(item.second.attr("data"))) {
+      // cast tensor
+      tensor = py::cast<std::shared_ptr<tensor::Tensor>>(item.second.attr("data"));
+    } else if (IsStubTensor(item.second.attr("data"))) {
+      // cast stub_tensor
+      tensor = ConvertStubTensor(item.second.attr("data"));
+    }
+
+    if (tensor == nullptr) {
+      MS_LOG(EXCEPTION) << "Get default value for " << name << " failed";
+    }
+    (void)tensors->emplace(name, tensor);
+  }
+}
+
+string GEBackend::ExportDFGraph(const std::string &file_name, const FuncGraphPtr &anf_graph, bool is_save_to_file) {
+  auto graph_name = anf_graph->ToString();
+  return transform::ExportDFGraph(file_name, graph_name, bool is_save_to_file);
 }
 }  // namespace mindspore::compile

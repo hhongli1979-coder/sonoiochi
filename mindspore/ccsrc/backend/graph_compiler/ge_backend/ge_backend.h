@@ -36,6 +36,9 @@ class BACKEND_EXPORT GEBackend {
   void RunGraph(const std::string &graph_info, const device::DeviceContext *device_context, const VectorRef &args,
                 std::vector<tensor::TensorPtr> *outputs);
 
+  FuncGraphPtr BuildDFGraph(const FuncGraphPtr &anf_graph, const pybind11::dict &init_params);
+  string ExportDFGraph(const std::string &file_name, const FuncGraphPtr &anf_graph, bool is_save_to_file);
+
  private:
   // map<graph_info, KernelGraphPtr>
   mindspore::HashMap<std::string, KernelGraphPtr> graph_map_;
@@ -62,6 +65,10 @@ class BACKEND_EXPORT GEBackend {
   // for profiling
   bool ProfilerOnStepBegin(const KernelGraphPtr &graph, const device::DeviceContext *device_context);
   void ProfilerOnStepEnd(const device::DeviceContext *device_context, bool profile_started);
+
+  // for buildDfGraph
+  void ConvertObjectToTensors(const py::dict &dict, transform::TensorOrderMap *const tensors,
+                              const FuncGraphPtr &anf_graph);
 };
 using GEBackendPtr = std::shared_ptr<GEBackend>;
 }  // namespace mindspore::compile

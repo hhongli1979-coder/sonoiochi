@@ -1920,18 +1920,11 @@ FuncGraphPtr GraphExecutorPy::BuildGraph(const py::dict &init_params, const std:
   if (info_.count(phase) == 0) {
     MS_LOG(INTERNAL_EXCEPTION) << "No phase in executor: " << GetPhasePrefix(phase);
   }
-  DeviceContext *device_context = nullptr;
-  try {
-    auto ms_context = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(ms_context);
-    auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-    device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({kAscendDevice, device_id});
-  } catch (const std::exception &) {
-    return nullptr;
-  }
-  MS_EXCEPTION_IF_NULL(device_context);
-  MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
-  return device_context->GetDeprecatedInterface()->BuildDFGraph(info_.at(phase)->func_graph, init_params);
+
+  auto backend = resource->GetBackend();
+  const auto &mindrt_backend = std::dynamic_pointer_cast<compile::MindRTBackend>(backend);
+  MS_EXCEPTION_IF_NULL(mindrt_backend);
+  return mindrt_backend->BuildDFGraph(info_.at(phase)->func_graph, init_params);
 }
 
 void GraphExecutorPy::UpdataParamNodeDefaultInput(
@@ -2223,11 +2216,43 @@ void GraphExecutorPy::ExportGraph(const std::string &file_name, const std::strin
   } catch (const std::exception &) {
     MS_EXCEPTION(ValueError) << "Only support export file in 'AIR' format with Ascend backend.";
   }
-  MS_EXCEPTION_IF_NULL(device_context);
-  MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
+
+  bool is_save_to_file = true;
+  if (key != nullptr) {
+    if (py::isinstance<py::none()>(encrypt)) {
+      MS_LOG(ERROR) << "ERROR: encrypt is not a function";
+      return;
+    }
+    is_save_to_file = false;
+  }
+  auto backend = resource->GetBackend();
+  const auto &mindrt_backend = std::dynamic_pointer_cast<compile::MindRTBackend>(backend);
+  MS_EXCEPTION_IF_NULL(mindrt_backend);
   FuncGraphPtr func_graph = info_[phase]->func_graph;
   MS_EXCEPTION_IF_NULL(func_graph);
-  device_context->GetDeprecatedInterface()->ExportDFGraph(file_name, func_graph->ToString(), encrypt, key);
+
+  string save_str = mindrt_backend->ExportDFGraph(file_name, func_graph, bool is_save_to_file);
+  if (is_save_to_file) {
+    return;
+  }
+  // save_to_mem in GE & save to file use encrypt
+  py::bytes model_bytes(save_str);
+  py::bytes key_bytes(key);
+
+  // call python encrypt func
+  py::bytes encrypted_model_stream = encrypt(model_bytes, key_bytes);
+  if (encrypted_model_stream == py::none()) {
+    MS_LOG(ERROR) << "ERROR: Model encrypt fail";
+    return;
+  }
+  // save to file
+  std::ofstream ofs(file_name);
+  if (!ofs.is_open()) {
+    MS_LOG(ERROR) << "ERROR: Open File '" << file_name << "' failed!";
+    return;
+  }
+  ofs << std::string(encrypted_model_stream);
+  ofs.close();
 }
 
 FuncGraphPtr LoadMindIR(const std::string &file_name, const char *dec_key, const size_t key_len,
