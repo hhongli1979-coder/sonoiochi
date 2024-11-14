@@ -19,6 +19,7 @@
 #include <memory>
 #include <vector>
 #include <string>
+#include <map>
 #include "include/backend/optimizer/optimizer.h"
 #include "mindspore/ops/op_def/math_ops.h"
 
