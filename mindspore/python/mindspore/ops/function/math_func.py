@@ -50,7 +50,7 @@ from mindspore.ops.auto_generate import (minimum, maximum, mul, sin, sinc, sinh,
                                          log, log1p, neg, not_equal, pow, round_op, isfinite, argmax_ext, mean_ext_op,
                                          sum_ext_op, prod_ext_op, all, matrix_inverse_ext, atan2_ext, sign, acos_ext,
                                          acosh_ext, asin_ext, asinh_ext, atan_ext, tan, median_ext_op, median_dim_op,
-                                         xlogy_op, xlogy_scalar_other_op, xlogy_scalar_self_op, trunc, histc_ext)
+                                         xlogy_op, xlogy_scalar_other_op, xlogy_scalar_self_op, trunc, histc_ext, grouped_matmul, transpose_ext)
 
 
 
@@ -11953,6 +11953,34 @@ def round(input, *, decimals=0):
     """
     return round_op(input, decimals)
 
+def gmm(x, weight, *, bias=None, group_list=None, group_type=-1):
+    return grouped_matmul(x, weight, bias=bias, group_list=group_list, split_item=3, group_type=group_type)
+
+
+def _for_each_transpose(inputs):
+    inputs_t = []
+    for input_i in inputs:
+        input_i_t = transpose_ext(input_i, -1, -2)
+        inputs_t.append(input_i_t)
+    return inputs_t
+
+
+def gmm_backward(grad, x, weight, *, group_list=None):
+    num_w = len(weight)
+
+    xt = _for_each_transpose(x)
+    wt = _for_each_transpose(weight)
+    
+    dx = gmm(grad, wt, bias=None, group_list=group_list, group_type=0)
+    dw = gmm(xt, grad, bias=None, group_list=group_list, group_type=2)
+    dw_output = []
+    for i in range(num_w):
+        dw_i_tensor = dw[i].reshape(weight[i].shape)
+        dw_output.append(dw_i_tensor)
+    
+    db = []
+
+    return dx, dw_output, db
 
 __all__ = [
     'addn',
@@ -12230,5 +12258,7 @@ __all__ = [
     'dot',
     'batch_dot',
     'eps',
+    'gmm',
+    'gmm_backward',
 ]
 __all__.sort()
