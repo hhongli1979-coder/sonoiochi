@@ -27,4 +27,9 @@ fi
 project_path=$1
 unset ASCEND_CUSTOM_OPP_PATH
 cd ${project_path}
+
+# unable install custom run
+sed -i 's|\./cust.*\.run|#\./cust.*\.run|g' build.sh
+
+
 bash build.sh
