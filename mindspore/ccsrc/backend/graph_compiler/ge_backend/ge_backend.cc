@@ -365,7 +365,7 @@ void GEBackend::RunGraph(const std::string &graph_info, const device::DeviceCont
   MS_LOG(INFO) << "Status record: end run graph: " << graph_info;
   return;
 
-  // 释放内存和其它资源
+  // free resource
 }
 
 bool GEBackend::DebugOnStepBegin(const KernelGraphPtr &func_graph) {
@@ -489,5 +489,20 @@ void GEBackend::ProfilerOnStepEnd(const device::DeviceContext *device_context, b
   MS_LOG(INFO) << "Dot step end timestamp.";
   profiler->StepStop();
   device_context->device_res_manager_->SyncAllStreams();
+}
+
+FuncGraphPtr GEBackend::BuildDFGraph(const device::DeviceContext *device_context, const FuncGraphPtr &func_graph,
+                                     const std::map<std::string, std::shared_ptr<tensor::Tensor>> &init_tensors) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  return device_context->graph_executor_->BuildDFGraph(func_graph, init_tensors, true);
+}
+
+string GEBackend::ExportDFGraph(const device::DeviceContext *device_context, const std::string &file_name,
+                                const FuncGraphPtr &anf_graph, bool is_save_to_file) {
+  return device_context->graph_executor_->ExportDFGraph(file_name, anf_graph, is_save_to_file);
+}
+
+std::unordered_set<std::string> &GEBackend::GetInferParameterNames(const device::DeviceContext *device_context) {
+  return device_context->graph_executor_->GetInferParameterNames();
 }
 }  // namespace mindspore::compile

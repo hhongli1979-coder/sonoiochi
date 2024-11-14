@@ -21,6 +21,7 @@
 #include <map>
 #include <vector>
 #include <string>
+#include <unordered_set>
 #include "include/backend/visible.h"
 #include "ir/tensor.h"
 #include "backend/common/session/kernel_graph_mgr.h"
@@ -35,6 +36,12 @@ class BACKEND_EXPORT GEBackend {
 
   void RunGraph(const std::string &graph_info, const device::DeviceContext *device_context, const VectorRef &args,
                 std::vector<tensor::TensorPtr> *outputs);
+
+  FuncGraphPtr BuildDFGraph(const device::DeviceContext *device_context, const FuncGraphPtr &anf_graph,
+                            const std::map<std::string, std::shared_ptr<tensor::Tensor>> &init_tensors);
+  string ExportDFGraph(const device::DeviceContext *device_context, const std::string &file_name,
+                       const FuncGraphPtr &anf_graph, bool is_save_to_file);
+  std::unordered_set<std::string> &GetInferParameterNames(const device::DeviceContext *device_context);
 
  private:
   // map<graph_info, KernelGraphPtr>

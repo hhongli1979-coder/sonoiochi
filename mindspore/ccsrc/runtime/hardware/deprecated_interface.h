@@ -32,12 +32,6 @@ class DeprecatedInterface {
   virtual ~DeprecatedInterface() = default;
 
   // ge
-  virtual void ExportDFGraph(const std::string &file_name, const std::string &phase, const pybind11::object &encrypt,
-                             char *key) {}
-
-  virtual FuncGraphPtr BuildDFGraph(const FuncGraphPtr &anf_graph, const pybind11::dict &init_params) {
-    return nullptr;
-  }
   virtual void ClearGraphWrapper() {}
   virtual void ClearOpAdapterMap() {}
   virtual void UnregisterExternalAllocator() {}

@@ -168,6 +168,9 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
                     bool use_vm);
   py::object RunInner(const py::tuple &args, const py::object &phase);
   void ClearRunArgumentsResource(size_t input_arg_size, VectorRef *arg_list);
+  void ConvertObjectToTensors(const std::shared_ptr<compile::MindRTBackend> &backend, const py::dict &dict,
+                              std::map<std::string, std::shared_ptr<tensor::Tensor>> *const tensors,
+                              const FuncGraphPtr &anf_graph) const;
 
   std::map<std::string, ExecutorInfoPtr> info_;
   static std::shared_ptr<GraphExecutorPy> executor_;

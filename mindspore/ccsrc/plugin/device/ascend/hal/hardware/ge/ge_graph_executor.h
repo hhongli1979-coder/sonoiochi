@@ -21,6 +21,7 @@
 #include <utility>
 #include <map>
 #include <set>
+#include <unordered_set>
 #include "runtime/hardware/device_context.h"
 #include "runtime/device/memory_manager.h"
 #include "utils/ms_context.h"
@@ -94,8 +95,10 @@ class GeGraphExecutor : public GraphExecutor {
   bool RunGraph(const FuncGraphPtr &graph, const std::vector<tensor::TensorPtr> &inputs,
                 std::vector<tensor::TensorPtr> *outputs, const std::map<string, string> &compile_options) override;
 
-  static FuncGraphPtr BuildDFGraph(const FuncGraphPtr &anf_graph, const transform::TensorOrderMap &init_inputs_map,
-                                   bool export_air);
+  FuncGraphPtr BuildDFGraph(const FuncGraphPtr &anf_graph,
+                            const std::map<std::string, std::shared_ptr<tensor::Tensor>> &init_inputs_map,
+                            bool export_air) override;
+  string ExportDFGraph(const std::string &file_name, const FuncGraphPtr &anf_graph, bool is_save_to_file) override;
   size_t GetGraphFeatureMemory(const FuncGraphPtr &graph) const override;
   void InitGraphInfo(const FuncGraphPtr &graph) override;
 
@@ -119,6 +122,8 @@ class GeGraphExecutor : public GraphExecutor {
   void AllocGEWorkspaceMemory(const KernelGraphPtr &graph);
 
   void RunCheckpointGraph(const KernelGraphPtr &graph) override;
+
+  std::unordered_set<std::string> &GetInferParameterNames() override;
 
  private:
   // for ge_init

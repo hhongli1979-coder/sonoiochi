@@ -23,7 +23,7 @@
 #include <vector>
 #include <unordered_map>
 #include <utility>
-
+#include <unordered_set>
 #include "include/backend/device_type.h"
 #include "include/backend/device_address.h"
 #include "runtime/device/gsm/swap_manager.h"
@@ -397,6 +397,16 @@ class GraphExecutor {
   virtual void AllocGEFixMemory() const { return; }
   virtual void RunCheckpointGraph(const KernelGraphPtr &graph) { return; }
   virtual void AllocGEWorkspaceMemory(const KernelGraphPtr &graph) { return; }
+  virtual FuncGraphPtr BuildDFGraph(const FuncGraphPtr &anf_graph,
+                                    const std::map<std::string, std::shared_ptr<tensor::Tensor>> &init_inputs_map,
+                                    bool export_air) {
+    return nullptr;
+  }
+  virtual string ExportDFGraph(const std::string &file_name, const FuncGraphPtr &anf_graph, bool is_save_to_file) {
+    return "";
+  }
+
+  virtual std::unordered_set<std::string> &GetInferParameterNames() = 0;
 
  protected:
   DeviceContext *device_context_{nullptr};

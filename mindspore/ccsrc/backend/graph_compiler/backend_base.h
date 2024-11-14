@@ -23,7 +23,7 @@
 #include <set>
 #include <utility>
 #include <vector>
-
+#include <unordered_set>
 #include "utils/hash_map.h"
 #include "ir/anf.h"
 #include "backend/common/session/session_basic.h"
@@ -33,6 +33,7 @@
 #include "include/common/profiler.h"
 #include "include/backend/py_execute_utils.h"
 #include "backend/graph_compiler/ge_backend/ge_backend.h"
+
 
 namespace mindspore {
 namespace compile {
@@ -90,6 +91,11 @@ class BACKEND_EXPORT MindRTBackendBase : public Backend {
 
   // Run Graph in the graph mode.
   void RunGraph(const ActorInfo &actor_info, const VectorRef &args, VectorRef *outputs);
+
+  FuncGraphPtr BuildDFGraph(const FuncGraphPtr &anf_graph,
+                            const std::map<std::string, std::shared_ptr<tensor::Tensor>> &init_params);
+  string ExportDFGraph(const std::string &file_name, const FuncGraphPtr &anf_graph, bool is_save_to_file);
+  std::unordered_set<std::string> &GetInferParameterNames();
 
 #ifdef ENABLE_DEBUGGER
   void SetDebuggerInit() const;

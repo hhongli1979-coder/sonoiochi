@@ -812,6 +812,42 @@ bool ExportCompileCacheKBK(const FuncGraphPtr &func_graph, const device::DeviceT
 }
 }  // namespace
 
+FuncGraphPtr MindRTBackendBase::BuildDFGraph(
+  const FuncGraphPtr &anf_graph, const std::map<std::string, std::shared_ptr<tensor::Tensor>> &init_tensors) {
+  if (device_name_ != kAscendDevice) {
+    MS_LOG(INFO) << "BuildDFGraph only support in ascend.";
+    return nullptr;
+  }
+  const auto &device_context =
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name_, device_id_});
+  MS_EXCEPTION_IF_NULL(device_context);
+  device_context->Initialize();
+  MS_EXCEPTION_IF_NULL(anf_graph);
+  return ge_backend_->BuildDFGraph(device_context, anf_graph, init_tensors);
+}
+
+string MindRTBackendBase::ExportDFGraph(const std::string &file_name, const FuncGraphPtr &anf_graph,
+                                        bool is_save_to_file) {
+  if (device_name_ != kAscendDevice) {
+    MS_LOG(EXCEPTION) << "Only support export file in 'AIR' format with Ascend backend.";
+    return nullptr;
+  }
+  const auto &device_context =
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name_, device_id_});
+  MS_EXCEPTION_IF_NULL(device_context);
+  device_context->Initialize();
+  MS_EXCEPTION_IF_NULL(anf_graph);
+  return ge_backend_->ExportDFGraph(device_context, file_name, anf_graph, is_save_to_file);
+}
+
+std::unordered_set<std::string> &MindRTBackendBase::GetInferParameterNames() {
+  const auto &device_context =
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name_, device_id_});
+  MS_EXCEPTION_IF_NULL(device_context);
+  device_context->Initialize();
+  return ge_backend_->GetInferParameterNames(device_context);
+}
+
 const ActorInfo MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph) {
   WaitTaskFinish();
   MS_EXCEPTION_IF_NULL(graph_compiler_);

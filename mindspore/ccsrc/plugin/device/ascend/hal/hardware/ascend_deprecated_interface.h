@@ -37,9 +37,6 @@ class AscendDeprecatedInterface : public DeprecatedInterface {
   ~AscendDeprecatedInterface() override = default;
 
   // for ge
-  void ExportDFGraph(const std::string &file_name, const std::string &phase, const pybind11::object &encrypt,
-                     char *key) override;
-  FuncGraphPtr BuildDFGraph(const FuncGraphPtr &anf_graph, const pybind11::dict &init_params) override;
   void ClearGraphWrapper() override;
   void ClearOpAdapterMap() override;
   void DumpProfileParallelStrategy(const FuncGraphPtr &func_graph) override;

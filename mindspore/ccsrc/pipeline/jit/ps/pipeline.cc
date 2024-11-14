@@ -1920,18 +1920,73 @@ FuncGraphPtr GraphExecutorPy::BuildGraph(const py::dict &init_params, const std:
   if (info_.count(phase) == 0) {
     MS_LOG(INTERNAL_EXCEPTION) << "No phase in executor: " << GetPhasePrefix(phase);
   }
-  DeviceContext *device_context = nullptr;
-  try {
-    auto ms_context = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(ms_context);
-    auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-    device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({kAscendDevice, device_id});
-  } catch (const std::exception &) {
-    return nullptr;
+
+  auto iter = info_.find(phase);
+  if (iter == info_.end()) {
+    MS_LOG(INTERNAL_EXCEPTION) << "Phase " << phase << " must compile.";
   }
-  MS_EXCEPTION_IF_NULL(device_context);
-  MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
-  return device_context->GetDeprecatedInterface()->BuildDFGraph(info_.at(phase)->func_graph, init_params);
+  MS_EXCEPTION_IF_NULL(iter->second);
+  MS_EXCEPTION_IF_NULL(iter->second->resource);
+  auto &resource = iter->second->resource;
+
+  auto backend = resource->GetBackend();
+  const auto &mindrt_backend = std::dynamic_pointer_cast<compile::MindRTBackend>(backend);
+  MS_EXCEPTION_IF_NULL(mindrt_backend);
+  std::map<std::string, std::shared_ptr<Tensor>> init_tensors{};
+  ConvertObjectToTensors(mindrt_backend, init_params, &init_tensors, info_.at(phase)->func_graph);
+  return mindrt_backend->BuildDFGraph(info_.at(phase)->func_graph, init_tensors);
+}
+
+void GraphExecutorPy::ConvertObjectToTensors(const std::shared_ptr<compile::MindRTBackend> &backend,
+                                             const py::dict &dict,
+                                             std::map<std::string, std::shared_ptr<Tensor>> *const tensors,
+                                             const FuncGraphPtr &anf_graph) const {
+  const auto &infer_need_update_parameter_names = backend->GetInferParameterNames();
+  bool infer = false;
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  bool enable_ge = context_ptr->backend_policy() == "ge";
+  bool is_train = false;
+  if (anf_graph->has_attr("phase")) {
+    std::string phase = anf_graph->get_attr("phase")->ToString();
+    is_train = phase == "train";
+  }
+  if (enable_ge && !is_train) {
+    infer = true;
+  }
+  for (auto item : dict) {
+    if ((!py::isinstance<py::str>(item.first))) {
+      MS_LOG(WARNING) << "Type of key of py_dict is not string, ignore it.";
+      continue;
+    }
+    std::shared_ptr<Tensor> tensor;
+    std::string name = py::cast<std::string>(item.first);
+
+    if (infer && infer_need_update_parameter_names.find(name) == infer_need_update_parameter_names.end() &&
+        !IsEnableRefMode()) {
+      continue;
+    }
+    if (py::isinstance<py::float_>(item.second.attr("data"))) {
+      // convert float to tensor with shape([1])
+      tensor = std::make_shared<Tensor>(kNumberTypeFloat32, std::vector<int64_t>({1}));
+      *(static_cast<float *>(tensor->data_c())) = py::cast<float>(item.second.attr("data"));
+    } else if (py::isinstance<py::int_>(item.second.attr("data"))) {
+      // convert int64_t to tensor with shape([1])
+      tensor = std::make_shared<Tensor>(kNumberTypeInt32, std::vector<int64_t>({1}));
+      *(static_cast<float *>(tensor->data_c())) = py::cast<float>(item.second.attr("data"));
+    } else if (py::isinstance<Tensor>(item.second.attr("data"))) {
+      // cast tensor
+      tensor = py::cast<std::shared_ptr<Tensor>>(item.second.attr("data"));
+    } else if (IsStubTensor(item.second.attr("data"))) {
+      // cast stub_tensor
+      tensor = ConvertStubTensor(item.second.attr("data"));
+    }
+
+    if (tensor == nullptr) {
+      MS_LOG(EXCEPTION) << "Get default value for " << name << " failed";
+    }
+    (void)tensors->emplace(name, tensor);
+  }
 }
 
 void GraphExecutorPy::UpdataParamNodeDefaultInput(
@@ -2214,20 +2269,50 @@ uint32_t GetHcclRankSize() {
 
 void GraphExecutorPy::ExportGraph(const std::string &file_name, const std::string &phase, const py::object encrypt,
                                   char *key) {
-  DeviceContext *device_context = nullptr;
-  try {
-    auto ms_context = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(ms_context);
-    auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-    device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({kAscendDevice, device_id});
-  } catch (const std::exception &) {
-    MS_EXCEPTION(ValueError) << "Only support export file in 'AIR' format with Ascend backend.";
+  bool is_save_to_file = true;
+  if (key != nullptr) {
+    if (py::isinstance<py::none()>(encrypt)) {
+      MS_LOG(ERROR) << "ERROR: encrypt is not a function";
+      return;
+    }
+    is_save_to_file = false;
   }
-  MS_EXCEPTION_IF_NULL(device_context);
-  MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
+  auto iter = info_.find(phase);
+  if (iter == info_.end()) {
+    MS_LOG(ERROR) << "Phase " << phase << " must compile.";
+    return;
+  }
+  MS_EXCEPTION_IF_NULL(iter->second);
+  MS_EXCEPTION_IF_NULL(iter->second->resource);
+  auto &resource = iter->second->resource;
+  auto backend = resource->GetBackend();
+  const auto &mindrt_backend = std::dynamic_pointer_cast<compile::MindRTBackend>(backend);
+  MS_EXCEPTION_IF_NULL(mindrt_backend);
   FuncGraphPtr func_graph = info_[phase]->func_graph;
   MS_EXCEPTION_IF_NULL(func_graph);
-  device_context->GetDeprecatedInterface()->ExportDFGraph(file_name, func_graph->ToString(), encrypt, key);
+
+  string save_str = mindrt_backend->ExportDFGraph(file_name, func_graph, is_save_to_file);
+  if (is_save_to_file) {
+    return;
+  }
+  // save_to_mem in GE & save to file use encrypt
+  py::bytes model_bytes(save_str);
+  py::bytes key_bytes(key);
+
+  // call python encrypt func
+  py::bytes encrypted_model_stream = encrypt(model_bytes, key_bytes);
+  if (encrypted_model_stream == py::none()) {
+    MS_LOG(ERROR) << "ERROR: Model encrypt fail";
+    return;
+  }
+  // save to file
+  std::ofstream ofs(file_name);
+  if (!ofs.is_open()) {
+    MS_LOG(ERROR) << "ERROR: Open File '" << file_name << "' failed!";
+    return;
+  }
+  ofs << std::string(encrypted_model_stream);
+  ofs.close();
 }
 
 FuncGraphPtr LoadMindIR(const std::string &file_name, const char *dec_key, const size_t key_len,

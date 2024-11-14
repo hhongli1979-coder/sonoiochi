@@ -54,6 +54,7 @@
 #include "utils/phase.h"
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "utils/file_utils.h"
+#include "utils/singleton.h"
 using InputNameAndType = std::vector<std::pair<std::string, bool>>;
 using Data = ::ge::op::Data;
 using RefData = ::ge::op::RefData;
@@ -198,8 +199,8 @@ void RunGEInitGraph(const FuncGraphPtr &anf_graph) {
       MS_LOG(DEBUG) << "Exec broadcast graph success.";
     }
   }
-  // auto &infer_need_update_parameter_names = Singleton<InferNeedUpdateParaNames>::Instance().GetInferParameterNames();
-  // infer_need_update_parameter_names.clear();
+  auto &infer_need_update_parameter_names = Singleton<InferNeedUpdateParaNames>::Instance().GetInferParameterNames();
+  infer_need_update_parameter_names.clear();
 }
 
 void UpdateOutputNodeShape(const AnfNodePtr &node, size_t index, TypeId output_type, const ShapeVector &output_shape) {
@@ -1320,8 +1321,9 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
   return true;
 }
 
-FuncGraphPtr GeGraphExecutor::BuildDFGraph(const FuncGraphPtr &anf_graph,
-                                           const transform::TensorOrderMap &init_inputs_map, bool export_air) {
+FuncGraphPtr GeGraphExecutor::BuildDFGraph(
+  const FuncGraphPtr &anf_graph, const std::map<std::string, std::shared_ptr<tensor::Tensor>> &init_inputs_map,
+  bool export_air) {
   MS_EXCEPTION_IF_NULL(anf_graph);
 #ifdef ENABLE_DUMP_IR
   auto context = MsContext::GetInstance();
@@ -1349,6 +1351,13 @@ FuncGraphPtr GeGraphExecutor::BuildDFGraph(const FuncGraphPtr &anf_graph,
 #endif
 
   return anf_graph;
+}
+
+string GeGraphExecutor::ExportDFGraph(const std::string &file_name, const FuncGraphPtr &anf_graph,
+                                      bool is_save_to_file) {
+  MS_EXCEPTION_IF_NULL(anf_graph);
+  auto graph_name = GetGraphName(anf_graph);
+  return transform::ExportDFGraph(file_name, graph_name, is_save_to_file);
 }
 
 static inline std::string GetNodeInfo(const AnfNodeWeakPtr &node) {
@@ -1760,6 +1769,10 @@ bool GeGraphExecutor::FinalizeGe() {
                  << ms_context->get_param<uint32_t>(MS_CTX_GE_REF) << ".";
   }
   return true;
+}
+
+std::unordered_set<std::string> &GeGraphExecutor::GetInferParameterNames() {
+  return Singleton<InferNeedUpdateParaNames>::Instance().GetInferParameterNames();
 }
 }  // namespace ascend
 }  // namespace device
