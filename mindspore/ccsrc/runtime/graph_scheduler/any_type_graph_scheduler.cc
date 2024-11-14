@@ -492,6 +492,12 @@ std::vector<AbstractActorPtr> AnyTypeGraphScheduler::Transform(const KernelGraph
   for (const auto &graph : graph_compiler_info->graphs_) {
     graph->set_enable_kbk_sub_graph_execute(false);
   }
+
+  // Input optimize do not support fallback currently.
+  model_graph->set_enable_input_optimize(false);
+  for (const auto &graph : graph_compiler_info->graphs_) {
+    graph->set_enable_input_optimize(false);
+  }
   auto actor_set = GraphScheduler::GetInstance().Transform(*graph_compiler_info);
   MS_EXCEPTION_IF_NULL(actor_set);
   MS_LOG(INFO) << "End transform for model graph:" << model_graph->ToString()

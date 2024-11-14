@@ -53,12 +53,20 @@ class BACKEND_EXPORT ParameterStore {
     }
   }
 
-  void Clear() { graph_parameter_stores_.clear(); }
+  void Clear() {
+    for (const auto &iter : graph_parameter_stores_) {
+      auto graph_parameter_store = iter.second;
+      MS_EXCEPTION_IF_NULL(graph_parameter_store);
+      graph_parameter_store->Clear();
+    }
+    graph_parameter_stores_.clear();
+  }
+
   void SetChosenGraphName(const std::string &graph_name) {
     chosen_graph_name_ = graph_name;
     const auto &iter = graph_parameter_stores_.find(graph_name);
     if (iter == graph_parameter_stores_.end()) {
-      MS_LOG(WARNING) << "Parameter stores have no graph " << graph_name;
+      MS_LOG(EXCEPTION) << "Parameter stores have no graph " << graph_name;
       return;
     }
     chosen_graph_parameter_store_ = graph_parameter_stores_[chosen_graph_name_];

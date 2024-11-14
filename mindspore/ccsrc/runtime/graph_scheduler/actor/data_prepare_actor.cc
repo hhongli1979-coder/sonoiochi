@@ -355,7 +355,7 @@ void DataPrepareActor::Init() {
 
 void DataPrepareActor::UpdateDynamicShapeAndSize(const AnfNodePtr &input_node, const TensorPtr &input_tensor) const {
   MS_EXCEPTION_IF_NULL(input_node);
-  if (input_tensor == nullptr || IsEmptySequenceTensor(input_tensor)) {
+  if (input_tensor == nullptr || IsEmptySequenceTensor(input_tensor.get())) {
     return;
   }
   if (!input_node->isa<Parameter>()) {
@@ -454,6 +454,30 @@ void DataPrepareActor::SetInitTensorsIfNeeded(const std::vector<std::vector<Tens
   }
 }
 
+void DataPrepareActor::PrepareDataBeforeInputOptimize(const std::vector<std::vector<TensorPtr>> &input_tensors,
+                                                      const VectorRef &args, OpContext<DeviceTensor> *const context,
+                                                      uint64_t start_time) {
+  ParameterStore::GetInstance().GetGraphParameterStore()->ResetPrepareState();
+  if (first_step_) {
+    PrepareDataForDeviceTensorStore(input_tensors, args, context);
+  }
+  first_step_ = false;
+  // Debug actor is blocked, must wait debug actor callback message to process continue.
+  if (debug_aid_ != nullptr && strategy_ == GraphExecutionStrategy::kPipeline) {
+    SendDebugReq(context);
+    return;
+  }
+
+  if (profiler_aid_ != nullptr && strategy_ == GraphExecutionStrategy::kPipeline) {
+    SendProfilerReq(context);
+    return;
+  }
+
+  PROFILER_END(start_time, runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kPreLaunch, GetAID().Name(),
+               false);
+  PostRun(context);
+}
+
 void DataPrepareActor::PrepareData(const std::vector<std::vector<TensorPtr>> &input_tensors, const VectorRef &args,
                                    OpContext<DeviceTensor> *const context, GraphExecutionStrategy real_strategy) {
   MS_EXCEPTION_IF_NULL(context);
@@ -472,6 +496,11 @@ void DataPrepareActor::PrepareData(const std::vector<std::vector<TensorPtr>> &in
     MsException::Instance().SetException();
     std::string error_info = e.what();
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(real_strategy_, (*context), error_info);
+  }
+
+  if (enable_input_optimize_) {
+    PrepareDataBeforeInputOptimize(input_tensors, args, context, start_time);
+    return;
   }
 
   MS_LOG(DEBUG) << "Data prepare actor(" << GetAID().Name() << ") prepares data.";
@@ -639,6 +668,14 @@ void DataPrepareActor::PrepareDataForDeviceTensorStore(const std::vector<std::ve
                     << " backend is weight:" << IsPersistentDeviceTensor(input_node)
                     << " front is weight:" << parser->IsRootGraphPersistentDeviceTensor(front_node);
       if (IsPersistentDeviceTensor(input_node) && parser->IsRootGraphPersistentDeviceTensor(front_node)) {
+        if (enable_input_optimize_) {
+          auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
+          MS_EXCEPTION_IF_NULL(graph_parameter_store);
+          auto outer_idx = graph_parameter_store->GetFrontNodeToIndex(front_node.get());
+          (void)FetchParameter(std::make_pair(std::make_pair(front_node, 0), outer_idx), context, real_device_context,
+                               GetAID());
+          continue;
+        }
         std::vector<TensorPtr> graph_tensors = input_tensors.empty() ? std::vector<TensorPtr>() : input_tensors[i];
         TensorPtr input_tensor = FetchInputTensor(graph_tensors, j, args, {front_node, 0});
         PrepareDataForWeightNode(input_node, front_node, input_tensor, real_device_context, context);
@@ -1267,6 +1304,14 @@ void DataPrepareActor::PrepareDeviceTensorStoreForControlNode(const ControlNodeP
     auto &front_parameter = control_node_parameters[i].first;
     MS_EXCEPTION_IF_NULL(front_parameter);
     if (!control_node_parser->IsRootGraphPersistentDeviceTensor(front_parameter)) {
+      continue;
+    }
+
+    if (enable_input_optimize_) {
+      auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
+      MS_EXCEPTION_IF_NULL(graph_parameter_store);
+      auto outer_idx = graph_parameter_store->GetFrontNodeToIndex(front_parameter.get());
+      (void)FetchParameter(std::make_pair(control_node_parameters[i], outer_idx), context, nullptr, GetAID());
       continue;
     }
 

@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 #include "runtime/graph_scheduler/graph_parameter_store.h"
+
+#include <algorithm>
+#include "runtime/graph_scheduler/device_tensor_copy_store.h"
 #include "runtime/graph_scheduler/actor/actor_common.h"
 #include "utils/ms_context.h"
 #include "utils/llm_manager.h"
@@ -50,24 +53,42 @@ void GraphParameterStore::ResetAddrRefCount(size_t outer_index, size_t inner_ind
   }
 }
 
-DeviceTensorPtr GraphParameterStore::Fetch(size_t outer_index, size_t inner_index, DeviceTensorType value_type) {
+DeviceTensorPtr GraphParameterStore::FetchMutableAddr(size_t outer_index, size_t inner_index,
+                                                      DeviceTensorType value_type) {
   CheckIndexValid(outer_index, inner_index);
   std::shared_lock<std::shared_mutex> lock(param_mutex_);
   const auto &device_tensor_with_info = parameter_device_tensors_[outer_index][inner_index];
   const auto &device_tensor = device_tensor_with_info.first;
+  const auto &heter_device_tensor_with_info = heter_device_tensors_[outer_index][inner_index];
+  const auto &heter_device_tensor = heter_device_tensor_with_info.first;
+  if (device_tensor != nullptr && heter_device_tensor != nullptr) {
+    DeviceTensorCopyStore::GetInstance().Insert(device_tensor.get(), heter_device_tensor.get());
+  }
+
   if (device_tensor != nullptr && device_tensor->GetDeviceType() == value_type) {
     return device_tensor;
   }
 
-  const auto &heter_device_tensor_with_info = heter_device_tensors_[outer_index][inner_index];
-  const auto &heter_device_tensor = heter_device_tensor_with_info.first;
   if (heter_device_tensor != nullptr && heter_device_tensor->GetDeviceType() == value_type) {
     return heter_device_tensor;
+  }
+
+  // The parameter and actor input is heterogeneous, kernel actor will use copy input device tensor.
+  if (heter_device_tensor == nullptr && device_tensor != nullptr) {
+    return device_tensor;
   }
   return nullptr;
 }
 
-std::vector<DeviceTensorPtr> GraphParameterStore::Fetch(size_t outer_index, size_t inner_index) {
+DeviceTensor *GraphParameterStore::Fetch(size_t outer_index, size_t inner_index, DeviceTensorType value_type) {
+  const auto &device_tensor = FetchMutableAddr(outer_index, inner_index, value_type);
+  if (device_tensor != nullptr) {
+    return device_tensor.get();
+  }
+  return nullptr;
+}
+
+std::vector<DeviceTensorPtr> GraphParameterStore::FetchMutableAddr(size_t outer_index, size_t inner_index) {
   CheckIndexValid(outer_index, inner_index);
   std::shared_lock<std::shared_mutex> lock(param_mutex_);
   std::vector<DeviceTensorPtr> input_list;
@@ -82,6 +103,15 @@ std::vector<DeviceTensorPtr> GraphParameterStore::Fetch(size_t outer_index, size
   if (heter_device_tensor != nullptr) {
     input_list.push_back(heter_device_tensor);
   }
+  return input_list;
+}
+
+std::vector<DeviceTensor *> GraphParameterStore::Fetch(size_t outer_index, size_t inner_index) {
+  const auto &device_tensors = FetchMutableAddr(outer_index, inner_index);
+  std::vector<DeviceTensor *> input_list;
+  std::transform(device_tensors.begin(), device_tensors.end(), std::back_inserter(input_list),
+                 [](const auto &device_tensor) { return device_tensor.get(); });
+
   return input_list;
 }
 
@@ -101,7 +131,7 @@ void GraphParameterStore::Push(size_t outer_index, size_t inner_index, const Dev
   heter_device_tensor_with_info.second = cnt;
 }
 
-TensorPtr GraphParameterStore::FetchTensor(size_t args_index, const KernelWithIndex &node) const {
+Tensor *GraphParameterStore::FetchTensor(size_t args_index, const KernelWithIndex &node) const {
   if (args_index >= buffers_.size()) {
     MS_LOG(EXCEPTION) << "Index " << args_index << " is out of buffers range " << buffers_.size() << ".";
   }
@@ -121,10 +151,11 @@ TensorPtr GraphParameterStore::FetchTensor(size_t args_index, const KernelWithIn
     auto &llm_manager = LLMManager::GetInstance();
     llm_manager.add_graph_input(node.first->fullname_with_scope(), tensor->data_ptr());
   }
-  return tensor;
+  return tensor.get();
 }
 
-void GraphParameterStore::ReleaseNonWeightInput() {
+void GraphParameterStore::ReleaseData() {
+  ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kReleaseResource, "GraphParameterStore");
   for (auto index : non_weight_ref_max_inputs_) {
     CheckIndexValid(index.first, index.second);
     auto &device_tensor_with_info = parameter_device_tensors_[index.first][index.second];
@@ -146,6 +177,8 @@ void GraphParameterStore::ReleaseNonWeightInput() {
     buffer.clear();
   }
   buffers_.clear();
+
+  input_args_ = nullptr;
 }
 
 void GraphParameterStore::FillBuffer(size_t idx, const std::vector<TensorPtr> &tensors) {
