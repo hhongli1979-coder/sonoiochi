@@ -28,19 +28,17 @@ namespace kernel {
 
 void AddcdivExtAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                         const std::vector<KernelTensor *> &outputs) {
-    auto value = transform::ConvertKernelTensor<float>(inputs[kIndex3]);
-    double value_d = static_cast<double>(value);
+    auto value = transform::ConvertKernelTensor<ScalarPtr>(inputs[kIndex3]);
 
-  GetWorkspaceForResize(inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], value_d, outputs[kIndex0]);
+  GetWorkspaceForResize(inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], value, outputs[kIndex0]);
 }
 
 bool AddcdivExtAscend::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                               const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
-  auto value = transform::ConvertKernelTensor<float>(inputs[kIndex3]);
-  double value_d = static_cast<double>(value);
+    auto value = transform::ConvertKernelTensor<ScalarPtr>(inputs[kIndex3]);
 
-  RunOp(stream_ptr, workspace, inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], value_d, outputs[kIndex0]);
+  RunOp(stream_ptr, workspace, inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], value, outputs[kIndex0]);
   return true;
 }
 
