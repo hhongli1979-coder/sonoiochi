@@ -198,7 +198,19 @@ std::vector<ValueNode *> SideEffect::GetKeepAlive(const Entry &e) const {
   return alive;
 }
 
+std::vector<ValueNode *> SideEffect::GetKeepAlive(ValueNode *node) const {
+  auto it = nodes_.find(node);
+  MS_EXCEPTION_IF_CHECK_FAIL(it != nodes_.end(), "Is not side-effect node! " + node->ToString());
+  return GetKeepAlive(it->second);
+}
+
 void SideEffect::ResetRecord(const std::set<ValueNode *> &nodes_set) {
+  if (nodes_set.empty()) {
+    keep_alive_.clear();
+    nodes_.clear();
+    data_->ClearCache();
+    return;
+  }
   // remove if record not find in final node set
   auto size = nodes_.size();
   for (auto iter = nodes_.begin(), end = nodes_.end(); iter != end;) {

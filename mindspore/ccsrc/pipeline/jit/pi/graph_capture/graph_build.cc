@@ -659,9 +659,12 @@ bool GraphBuilder::DoCellAccess(const Instr &instr) {
     push(frame_.Closure(oparg));
   } else if (opcode == LOAD_DEREF) {
     MS_EXCEPTION_IF_NULL(frame_.Closure(oparg)->GetValue());
-    // This ValueNode was pre-created in the GraphBuilder constructor, with its bci set to 0.
-    // As far as we know, there's no need to modify the ValueNode's bci to be current bytecode's bci.
     push(frame_.Closure(oparg)->GetValue());
+    //    auto aobj = frame_.Closure(oparg)->GetValue()->GetVobj();
+    //    MS_EXCEPTION_IF_NULL(aobj);
+    //    node = NewValueNode(aobj, opcode, oparg);
+    //    node->SetLineNo(instr.line());
+    //    push(node);
   } else if (opcode == STORE_DEREF) {
     value = pop();
     bool is_same = value->GetOpcode() == LOAD_DEREF && frame_.Closure(oparg) == frame_.Closure(value->GetOparg());
@@ -1873,7 +1876,9 @@ bool GraphBuilder::DoByteCode(const Instr &instr) {
     return false;
   }
   if (!infer_succ) {
-    MS_LOG(INFO) << "Function " << graph_->GetCodeName() << " break graph at: " << instr.ToString();
+    auto fname = Utils::GetPyName(graph_->GetCodeObj()->co_filename);
+    MS_LOG(WARNING) << "Function " << graph_->GetCodeName() << " break graph at: " << instr.ToString() << ", file \""
+                    << fname << ":" << instr.line() << "\"";
     return false;
   }
 
@@ -2678,12 +2683,18 @@ StopTraceReason MindGraphBuilder::BuildSubGraph(CallNode *call_node, int depth, 
   auto reason = sg->TraceRun();
   MS_LOG(INFO) << "new subgraph->TraceRun end: " << py::str(func);
 
+  sg->GetGraph()->set_graph_builder(sg);
+  sg->GetGraph()->set_func_graph_args(HandleInputArgs(args));
+  if (root_ == this) {
+    graph_->set_graph_builder(shared_from_this());
+  }
+
   call_node->SetSubGraph(sg->GetGraph());
   sg->CollectSideEffectOutputs();
   auto sub_ret = sg->GetGraph()->GetRetVal();
   if (sub_ret == nullptr) {
     MS_LOG(INFO) << "Subgraph ret value is NULL!";
-    sg->RollbackSideEffectRecords();
+    //    sg->RollbackSideEffectRecords();
   } else if (!CheckBuildSubGraph(sub_ret->GetVobj()->GetPyObject()) && sg->side_effect_outputs_.empty()) {
     // If there are side effect outputs, we need to build sub-graph and add these nodes as graph outputs.
     MS_LOG(INFO) << "Subgraph ret value is const type, will not build subgraph";
@@ -2699,7 +2710,7 @@ StopTraceReason MindGraphBuilder::BuildSubGraph(CallNode *call_node, int depth, 
 
     const FuncGraphPtr &sub_graph = BuildSubFuncGraph(sg, args, call_node);
     if (sub_graph == nullptr) {
-      sg->RollbackSideEffectRecords();
+      //      sg->RollbackSideEffectRecords();
       return StopTraceReason::kTrace_Fail;
     }
     auto callable_obj = GetPyObject(call_node->input(0));
@@ -3234,6 +3245,8 @@ bool GraphBuilder::HandleCallParameters(const py::object &func_info, CallNode *c
       cell_node->AddCellOper(n);
       cell_node->SetValue(arg_node);
       Py_XSETREF(PyCell_GET(cell), cell_contents);
+      MS_LOG(DEBUG) << "cell2arg: cell[" << i << "] -> arg[" << arg_index
+                    << "]: " << (arg_node != nullptr ? arg_node->ToString() : "NULL");
       // cell variable is eliminate
       // call_node->AddParam(n);
     }
@@ -3407,8 +3420,10 @@ void GraphBuilder::ResolveClosure(const py::object &func_info, CallNode *call_no
         auto cell_contents_node = TrackExtraAttrArgs(freevar, "cell_contents");
         MS_EXCEPTION_IF_NULL(cell_contents_node->GetVobj()->GetPyObject().ptr());
         freevar->SetValue(cell_contents_node);
+        MS_LOG(DEBUG) << "Closure[" << (ncells + i) << "] cell_contents: " << cell_contents_node->ToString();
       }
       frame->SetClosure(ncells + i, freevar);
+      MS_LOG(DEBUG) << "Set closure[" << (ncells + i) << "]: " << freevar->ToString();
     }
   }
 }
@@ -4229,7 +4244,7 @@ void MindGraphBuilder::FGAddTopInputs() {
     }
     auto ret = FGBuilder()->AddTopGraphArgInput(cur_object);
     if (ret == nullptr) {
-      MS_LOG(INFO) << "erased arguments";
+      MS_LOG(INFO) << "Erased argument: " << cur->ToString();
       graph_->GuardValueNode(cur, GuardLevel::GDeduce);
       return;
     }
@@ -4286,11 +4301,11 @@ bool MindGraphBuilder::FGAddInputs(const std::vector<ValueNode *> &args) {
   for (size_t i = 0; i < args_wrapper.size(); ++i) {
     auto ret_abstract_wrapper = FGBuilder()->AddSubGraphInput(args_wrapper[i]);
     if (ret_abstract_wrapper == nullptr) {
-      MS_LOG(INFO) << "Add input fail for input: " << args[i]->ToString();
+      MS_LOG(INFO) << "Add input fail for input[" << i << "]: " << args[i]->ToString();
       return false;
     }
     args[i]->set_abstract_wrapper(ret_abstract_wrapper);
-    MS_LOG(INFO) << "Add input success for input: " << args[i]->ToString();
+    MS_LOG(INFO) << "Add input success for input[" << i << "]: " << args[i]->ToString();
   }
   return true;
 }

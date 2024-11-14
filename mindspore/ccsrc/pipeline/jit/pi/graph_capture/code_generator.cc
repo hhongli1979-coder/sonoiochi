@@ -735,17 +735,9 @@ py::object CodeBreakGenerator::MakeCapturedCode(std::vector<std::unique_ptr<Inst
   code_gen.set_missing_value_to_undefine(true);
   code_gen.SetGlobals(GetGlobals());
   code_gen.Init();
-  if (side_effect_handler_->IsEmpty()) {
-    code_gen.AddInstrs(std::move(load_oper));
-    code_gen.Build();
-    code_gen.GenReturn();
-  } else {
-    // If side effect nodes exist, we can't generate bytecode successfully. We will implement it later
-    code_gen.AddInstr(std::make_unique<Instr>(LOAD_GLOBAL, 0, "Exception"));
-    code_gen.AddInstr(std::make_unique<Instr>(LOAD_CONST, 0, py::str("Dummy bytecode, shouldn't reach here!")));
-    code_gen.AddInstr(std::make_unique<Instr>(CALL_FUNCTION, 1));
-    code_gen.AddInstr(std::make_unique<Instr>(RAISE_VARARGS, 1));
-  }
+  code_gen.AddInstrs(std::move(load_oper));
+  code_gen.Build();
+  code_gen.GenReturn();
 
   unsigned flags = co_->co_flags & ~(CO_VARARGS | CO_VARKEYWORDS);
   code_gen.SetArgsInfo(argc, 0);
@@ -766,7 +758,7 @@ py::object CodeBreakGenerator::MakeCapturedCode(std::vector<std::unique_ptr<Inst
 }
 
 void CodeBreakGenerator::CallCapturedCode(CodeGenerator *code_gen) {
-  if (captured_.operations.empty()) {
+  if (captured_.operations.empty()) {  // todo why not captured.outputs?
     return;
   }
   GraphParameterBuilder param_info;
@@ -892,7 +884,7 @@ py::object CodeBreakGenerator::MakeUntrackedCode(int untracked_bci, int untracke
   std::vector<std::unique_ptr<Instr>> list = std::move(ld);
   std::move(st.rbegin(), st.rend(), std::back_inserter(list));
   std::vector<std::unique_ptr<Instr>> untracked = CodeGenerator::CopyInstr(GetCFG()->instr_pool(), untracked_bci);
-  int first_line = untracked[0]->bci();
+  int first_line = untracked[0]->line();
   std::move(untracked.begin(), untracked.end(), std::back_inserter(list));
 
   int nlocals = GetCFG()->GetLocalCount();
