@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "mindspore/ops/kernel/ascend/opapi/aclnn_auto_gen/addcdiv_ext_aclnn_kernel.h"
+#include "mindspore/ops/kernel/ascend/opapi/aclnn/addcdiv_ext_aclnn_kernel.h"
 #include <algorithm>
 #include <vector>
 #include <memory>
