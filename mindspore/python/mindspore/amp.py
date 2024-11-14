@@ -80,8 +80,11 @@ def _enable_all_finite():
         return False
 
     if global_jit_config:
-        logger.debug("Current global jit config is: {}".format(global_jit_config["jit_level"]))
-        return global_jit_config["jit_level"] == "O0" or global_jit_config["jit_level"] == "O1"
+        runtime_jit_level = MSContext.get_instance().get_jit_level()
+        global_jit_level = global_jit_config["jit_level"]
+        logger.debug(
+            "Current global jit config is: {}, runtime jit level: {}".format(global_jit_level, runtime_jit_level))
+        return (global_jit_level in {"O0", "O1"}) and (runtime_jit_level in {"O0", "O1"})
     return False
 
 
