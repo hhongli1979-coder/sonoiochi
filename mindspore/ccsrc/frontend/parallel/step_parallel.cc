@@ -66,6 +66,7 @@
 #include "mindspore/ops/op_def/nn_ops.h"
 #include "mindspore/ops/infer/ops_func_impl/flash_attention_score.h"
 #include "mindspore/ccsrc/frontend/parallel/step_parallel_utils.h"
+#include "mindspore/ccsrc/frontend/parallel/ops_info/operator_info.h"
 
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "include/backend/distributed/ps/util.h"
@@ -4188,6 +4189,27 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
     // semi: extract shape and strategy, set operator_info
     // auto: create opInfo for step parallel generated op and reset cnode for existing ones
     ExtractInformation(all_nodes);
+
+    // print DumpIR detail of tensor_map and device_matrix
+    char *env_var = std::getenv("MS_DEV_DUMP_IR_PARALLEL_DETAIL");
+    if (env_var != nullptr && *env_var == '1') {
+      for (const auto node : all_nodes) {
+        if (node->has_user_data<OperatorInfo>()) {
+          auto operator_info = node->user_data<OperatorInfo>();
+
+          TensorMaps inputs_tensor_map = operator_info->inputs_tensor_map();
+          TensorMaps outputs_tensor_map = operator_info->outputs_tensor_map();
+          Shape device_matrix = operator_info->dev_matrix_shape();
+
+          auto prim = GetCNodePrimitive(node);
+          MS_EXCEPTION_IF_NULL(prim);
+
+          prim->set_attr("inputs_tensor_map", MakeValue(inputs_tensor_map));
+          prim->set_attr("outputs_tensor_map", MakeValue(outputs_tensor_map));
+          prim->set_attr("device_matrix", MakeValue(device_matrix));
+        }
+      }
+    }
   }
   SaveStrategyToFile(all_nodes);
 
