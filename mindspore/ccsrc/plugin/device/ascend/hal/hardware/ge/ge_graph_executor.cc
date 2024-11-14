@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "plugin/device/ascend/hal/hardware/ge_graph_executor.h"
+#include "plugin/device/ascend/hal/hardware/ge/ge_graph_executor.h"
 #include <tuple>
 #include <functional>
 #include <algorithm>
@@ -36,7 +36,7 @@
 #include "plugin/device/ascend/optimizer/ge_optimization.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "plugin/device/ascend/hal/hardware/ge_device_res_manager.h"
-#include "plugin/device/ascend/hal/hardware/ge_memory_allocator.h"
+#include "plugin/device/ascend/hal/hardware/ge/ge_memory_allocator.h"
 #include "plugin/device/ascend/hal/hardware/ge_utils.h"
 #include "plugin/device/ascend/hal/device/ascend_memory_adapter.h"
 #include "plugin/device/ascend/hal/device/ascend_device_address.h"
@@ -52,6 +52,8 @@
 #include "pybind_api/gil_scoped_long_running.h"
 #include "include/common/utils/compile_cache_context.h"
 #include "utils/phase.h"
+#include "include/backend/debug/data_dump/dump_json_parser.h"
+#include "utils/file_utils.h"
 using InputNameAndType = std::vector<std::pair<std::string, bool>>;
 using Data = ::ge::op::Data;
 using RefData = ::ge::op::RefData;
@@ -64,6 +66,7 @@ const std::set<std::string> kIgnoreGEShapeOps = {kSoftMarginLossOpName};
 mindspore::HashMap<std::string, size_t> feature_memorys;
 mindspore::HashMap<std::string, size_t> streams;
 constexpr size_t kNeedRecycleOutput = 5;
+constexpr char kGeDumpMode[3][7] = {"all", "input", "output"};
 
 void GetMeRetDataType(const AbstractBasePtr &cnode_data, std::vector<TypeId> *me_types) {
   MS_EXCEPTION_IF_NULL(cnode_data);
@@ -166,14 +169,14 @@ void RunGEInitGraph(const FuncGraphPtr &anf_graph) {
   MS_EXCEPTION_IF_NULL(anf_graph);
 
   transform::RunOptions run_options;
-  run_options.name = "init_subgraph." + anf_graph->ToString();
+  run_options.name = "init_subgraph." + GetGraphName(anf_graph);
 
   auto graph_runner = transform::CheckAndGetGraphRunner(run_options);
   if (graph_runner == nullptr) {
     return;
   }
 
-  std::vector<transform::GeTensorPtr> ge_tensors;
+  std::vector<transform::GeTensorPtr> ge_tensors = GetInputTensors(anf_graph);
   std::vector<transform::GeTensorPtr> ge_outputs;
   {
     // Release GIL before calling into (potentially long-running) C++ code
@@ -188,7 +191,6 @@ void RunGEInitGraph(const FuncGraphPtr &anf_graph) {
     if ((ConfigManager::GetInstance().parallel_strategy() == ParallelStrategy::DISTRIBUTION) &&
         (transform::GetGraphByName(BROADCAST_GRAPH_NAME) != nullptr)) {
       run_options.name = BROADCAST_GRAPH_NAME;
-      ge_tensors = GetInputTensors(anf_graph);
       ret = transform::RunGraph(graph_runner, run_options, ge_tensors, &ge_outputs);
       if (ret != transform::Status::SUCCESS) {
         MS_LOG(EXCEPTION) << "Exec BROADCAST_GRAPH_NAME failed.";
@@ -196,6 +198,8 @@ void RunGEInitGraph(const FuncGraphPtr &anf_graph) {
       MS_LOG(DEBUG) << "Exec broadcast graph success.";
     }
   }
+  // auto &infer_need_update_parameter_names = Singleton<InferNeedUpdateParaNames>::Instance().GetInferParameterNames();
+  // infer_need_update_parameter_names.clear();
 }
 
 void UpdateOutputNodeShape(const AnfNodePtr &node, size_t index, TypeId output_type, const ShapeVector &output_shape) {
@@ -448,6 +452,13 @@ void SetDynamicOutputsForKernel(const std::vector<GeTensor> &ge_outputs,
     ++index_ge;
   }
 }
+
+void UpdateTracker(const std::string &task_name, const std::string &node_name, const std::string &graph_str,
+                   device::tracker::MemType mem_type, DeviceAddress *device_tensor) {
+  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, task_name, node_name, graph_str);
+  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, task_name, mem_type, device_tensor->GetSize(),
+                                                 device_tensor);
+}
 }  // namespace
 
 void GeGraphExecutor::SetFlagIgnoreDevicePtr(const FuncGraphPtr &graph) {
@@ -564,20 +575,13 @@ GeDeviceResManager *GeGraphExecutor::ResManager() const {
   return res_manager;
 }
 
-void GeGraphExecutor::PreprocessBeforeRun(const KernelGraphPtr &graph) {
-  auto ret = CompileGraph(graph, {});
-  if (!ret) {
-    MS_LOG(EXCEPTION) << "Compile graph fail, graph id: " << graph->graph_id();
-  }
-  InitGEFixMemory(graph, 0);
-}
-
 bool GeGraphExecutor::BuildGraph(const KernelGraphPtr &graph, const transform::TensorOrderMap &tensor_order_map) {
   auto &compile_cache_context = CompileCacheContext::GetInstance();
   auto use_compile_cache = compile_cache_context.UseCompileCache();
+  auto init_compile_cache = compile_cache_context.init_compile_cache();
   auto name = GetGraphName(graph);
   bool has_cache = CacheFileExists(name);
-  if (use_compile_cache && has_cache) {
+  if (use_compile_cache && init_compile_cache && has_cache) {
     MS_LOG(INFO) << "Use ge compile cache, and skip specific optimization and ge_adapter execution";
     if (!BuildFakeGraph(graph)) {
       return false;
@@ -592,21 +596,10 @@ bool GeGraphExecutor::CompileGraph(const KernelGraphPtr &graph,
                                    const std::map<string, string> & /* compile_options */) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_LOG(INFO) << "ge graph executor compile graph " << graph->ToString();
-  auto &compile_cache_context = CompileCacheContext::GetInstance();
-  auto use_compile_cache = compile_cache_context.UseCompileCache();
   std::map<std::string, ShapeVector> origin_shape;
   const auto &tensor_order_map = GetDefaultParams(graph, &origin_shape);
-  auto name = GetGraphName(graph);
-  auto init_compile_cache = compile_cache_context.init_compile_cache();
-  bool has_cache = CacheFileExists(name);
-  if (use_compile_cache && init_compile_cache && has_cache) {
-    MS_LOG(INFO) << "Use ge compile cache, and skip specific optimization and ge_adapter execution";
-    if (!BuildFakeGraph(graph)) {
-      return false;
-    }
-  } else {
-    (void)BuildGraph(graph, tensor_order_map);
-  }
+  (void)BuildGraph(graph, tensor_order_map);
+
   SetDynamicShapeAttr(graph);
   transform::RunOptions run_options;
   run_options.name = GetGraphName(graph);
@@ -614,8 +607,9 @@ bool GeGraphExecutor::CompileGraph(const KernelGraphPtr &graph,
   if (graph_runner == nullptr) {
     MS_LOG(EXCEPTION) << "Can not found GraphRunner.";
   }
-  // create loop var
+  // create loop var, must run before compile_graph, otherwise sink_size not take effort
   RunInitGraph(run_options.name);
+
   if (graph->is_dynamic_shape()) {
     // Release GIL before calling into (potentially long-running) C++ code
     GilReleaseWithCheck gil_release;
@@ -683,6 +677,77 @@ size_t GeGraphExecutor::GetGraphWorkSpaceMemory(const std::string &graph_name) c
   }
   auto summary = ge_message_manager_.GetSummary(graph_name);
   return summary.workspace_memory_size;
+}
+
+void GeGraphExecutor::AllocGEWorkspaceMemory(const KernelGraphPtr &graph) {
+  MS_LOG(INFO) << "Start AllocGEWorkspaceMemory";
+  auto graph_name = GetGraphName(graph);
+  size_t size = GetGraphWorkSpaceMemory(graph_name);
+  if (size == 0) {
+    return;
+  }
+  auto res_manager = ResManager();
+  auto device_ptr = res_manager->AllocateStaticMemory(size);
+  SetGraphWorkspaceMemory(graph, device_ptr, size);
+}
+
+void GeGraphExecutor::AllocGEInputOutputMemory(const KernelGraphPtr &graph) const {
+  if (!IsEnableRefMode()) {
+    return;
+  }
+  MS_LOG(INFO) << "Start Alloc GE input and output Memory";
+  auto res_manager = ResManager();
+
+  // input
+  std::vector<DeviceAddress *> input_datas;
+  std::vector<std::pair<AnfNodeWeakPtr, size_t>> need_update_input;
+  auto in_iter = input_datas_.find(graph.get());
+  if (in_iter != input_datas_.end()) {
+    input_datas = in_iter->second.device_addrs;
+    need_update_input = in_iter->second.need_update_input;
+  }
+
+  for (size_t i = 0; i < input_datas.size(); ++i) {
+    auto input_address = input_datas[i];
+    if (input_address->GetPtr() == nullptr) {
+      auto mem_type = device::tracker::MemType::kKernel;
+      if (need_update_input[i].first.lock()->isa<Parameter>() &&
+          need_update_input[i].first.lock()->cast<ParameterPtr>()->has_default()) {
+        mem_type = device::tracker::MemType::kWeight;
+      }
+      UpdateTracker("AllocInputs", need_update_input[i].first.lock()->fullname_with_scope(), graph->ToString(),
+                    mem_type, input_address);
+      if (!res_manager->AllocateMemory(input_address, kDefaultStreamIndex)) {
+        MS_LOG(EXCEPTION) << "#umsg#Memory not enough:#umsg#Device(id:"
+                          << device_context_->device_context_key().device_id_
+                          << ") memory isn't enough and alloc failed, kernel name: Split tuple outputs, alloc size: "
+                          << input_address->GetSize() << "B.";
+      }
+    }
+  }
+
+  // output
+  std::vector<DeviceAddress *> output_datas;
+  std::vector<std::pair<AnfNodeWeakPtr, size_t>> graph_outputs;
+  auto out_iter = output_datas_.find(graph.get());
+  if (out_iter != output_datas_.end()) {
+    output_datas = out_iter->second.device_addrs;
+    graph_outputs = out_iter->second.graph_outputs;
+  }
+
+  for (size_t i = 0; i < output_datas.size(); ++i) {
+    auto output_address = output_datas[i];
+    if (output_address->GetPtr() == nullptr) {
+      UpdateTracker("AllocOutputs", graph_outputs[i].first.lock()->fullname_with_scope(), graph->ToString(),
+                    device::tracker::MemType::kGraphOutput, output_address);
+      if (!res_manager->AllocateMemory(output_address, kDefaultStreamIndex)) {
+        MS_LOG(EXCEPTION) << "#umsg#Memory not enough:#umsg#Device(id:"
+                          << device_context_->device_context_key().device_id_
+                          << ") memory isn't enough and alloc failed, kernel name: Split tuple outputs, alloc size: "
+                          << output_address->GetSize() << "B.";
+      }
+    }
+  }
 }
 
 void GeGraphExecutor::AllocGEFixMemory() const {
@@ -834,6 +899,7 @@ bool GeGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<str
   ContextReset reset_context(device_context_);
   KernelGraphPtr kg = std::dynamic_pointer_cast<session::KernelGraph>(graph);
   MS_EXCEPTION_IF_NULL(kg);
+  is_init_graph_run_[graph] = false;
 
   if (IsEnableRefMode()) {
     auto ret = CompileGraph(kg, compile_options);
@@ -847,22 +913,8 @@ bool GeGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<str
     ResManager()->SetCPUMemManager();
     std::map<std::string, ShapeVector> origin_shape;
     const auto &tensor_order_map = GetDefaultParams(graph, &origin_shape);
-    auto &compile_cache_context = CompileCacheContext::GetInstance();
-    auto use_compile_cache = compile_cache_context.UseCompileCache();
-    auto init_compile_cache = compile_cache_context.init_compile_cache();
-    auto name = GetGraphName(graph);
-    bool has_cache = CacheFileExists(name);
-    if (use_compile_cache && init_compile_cache && has_cache) {
-      MS_LOG(INFO) << "Use ge compile cache, and skip specific optimization and ge_adapter execution";
+    (void)BuildGraph(kg, tensor_order_map);
 
-      if (!BuildFakeGraph(kg)) {
-        (void)profiler::CollectHostInfo("Ascend", "CompileGraph", "GeCompileGraph_" + graph_name, start_time,
-                                        profiler::GetClockSyscnt(), 1);
-        return false;
-      }
-    } else {
-      (void)BuildGraph(kg, tensor_order_map);
-    }
     SetDynamicShapeAttr(kg);
     GEMemoryAllocator::AllocInputHostMemory(kg, device_context_);
     GEMemoryAllocator::AllocOutputHostMemory(kg, device_context_);
@@ -870,8 +922,7 @@ bool GeGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<str
     if (ConfigManager::GetInstance().dataset_mode() == DatasetMode::DS_SINK_MODE) {
       kg->set_is_loop_count_sink(true);
     }
-    // copy init weight to device
-    RunGEInitGraph(kg);
+
     RevertOriginShape(kg, origin_shape);
     (void)profiler::CollectHostInfo("Ascend", "CompileGraph", "GeCompileGraph_" + graph_name, start_time,
                                     profiler::GetClockSyscnt(), 1);
@@ -916,7 +967,6 @@ bool GeGraphExecutor::RunGraphRefModeInnner(const FuncGraphPtr &graph, const std
                                             std::vector<GeTensor> *ge_outputs, void *stream) {
   MS_EXCEPTION_IF_NULL(graph);
   auto graph_name = GetGraphName(graph);
-  RunInitGraph(graph_name);
   MS_LOG(INFO) << "GE run graph start in ref mode, graph: " << graph_name << ".";
   (void)ResManager()->BindDeviceToCurrentThread(false);
 
@@ -965,7 +1015,7 @@ bool GeGraphExecutor::RunGraphRefModeInnner(const FuncGraphPtr &graph, const std
   return true;
 }
 
-bool GeGraphExecutor::RunGraphRefMode(const FuncGraphPtr &graph, const std::vector<tensor::Tensor> &inputs) {
+bool GeGraphExecutor::RunGraphRefMode(const FuncGraphPtr &graph, const std::vector<tensor::TensorPtr> &inputs) {
   MS_EXCEPTION_IF_NULL(graph);
   auto graph_name = GetGraphName(graph);
   MS_LOG(INFO) << "Run graph begin, inputs size is: " << inputs.size() << ", " << graph_name;
@@ -1144,8 +1194,31 @@ void GeGraphExecutor::DoAsyncCkpt(const FuncGraphPtr &graph) {
   }
 }
 
-bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tensor::Tensor> &inputs,
-                               std::vector<tensor::Tensor> *outputs,
+void GeGraphExecutor::RunCheckpointGraph(const KernelGraphPtr &graph) {
+  transform::RunOptions run_options;
+  run_options.name = "save." + GetGraphName(graph);
+  auto graph_runner = transform::GetGraphRunner();
+  if (graph_runner == nullptr) {
+    MS_LOG(ERROR) << "Can not found GraphRunner";
+    return;
+  }
+
+  {
+    std::vector<transform::GeTensorPtr> ge_inputs;
+    std::vector<transform::GeTensorPtr> ge_outputs;
+    auto ret = transform::RunGraph(graph_runner, run_options, ge_inputs, &ge_outputs);
+    if (ret == transform::Status::NOT_FOUND) {
+      MS_LOG(INFO) << "Exec graph:" << run_options.name << "not found, skip.";
+      return;
+    } else if (ret != transform::Status::SUCCESS) {
+      MS_LOG(WARNING) << "Exec graph:" << run_options.name << " failed";
+      return;
+    }
+  }
+}
+
+bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tensor::TensorPtr> &inputs,
+                               std::vector<tensor::TensorPtr> *outputs,
                                const std::map<string, string> & /* compile_options */) {
   MS_EXCEPTION_IF_NULL(graph);
   auto graph_name = GetGraphName(graph);
@@ -1157,24 +1230,35 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
                                       profiler::GetClockSyscnt(), 1);
       return false;
     }
+
   } else {
     MS_LOG(INFO) << "GE run graph start, graph: " << graph_name << ".";
     (void)ResManager()->BindDeviceToCurrentThread(false);
-    // copy input from device to host
-    const auto &cur_inputs = graph->get_inputs();
-    std::vector<tensor::TensorPtr> input_tensors;
-    for (const auto &input : cur_inputs) {
-      MS_EXCEPTION_IF_NULL(input);
-      auto output_addr = AnfAlgo::GetMutableOutputAddr(input, 0);
-      auto shapes = trans::GetRuntimePaddingShape(input, 0);
-      auto host_type = common::AnfAlgo::GetOutputInferDataType(input, 0);
-      auto tensor = std::make_shared<tensor::Tensor>(host_type, shapes);
-      MS_EXCEPTION_IF_NULL(tensor);
-      tensor->set_device_address(output_addr, false);
-      tensor->data_sync();
-      (void)input_tensors.emplace_back(std::move(tensor));
+    if (!is_init_graph_run_[graph]) {
+      RunGEInitGraph(graph);
+      is_init_graph_run_[graph] = true;
     }
-    auto ge_inputs = transform::ConvertInputTensors(input_tensors, kOpFormat_NCHW);
+
+    std::vector<transform::GeTensorPtr> ge_inputs;
+    if (!inputs.empty()) {
+      ge_inputs = transform::ConvertInputTensors(inputs, kOpFormat_NCHW);
+    } else {
+      // copy input from device to host
+      std::vector<tensor::TensorPtr> input_tensors;
+      const auto &cur_inputs = graph->get_inputs();
+      for (const auto &input : cur_inputs) {
+        MS_EXCEPTION_IF_NULL(input);
+        auto output_addr = AnfAlgo::GetMutableOutputAddr(input, 0);
+        auto shapes = trans::GetRuntimePaddingShape(input, 0);
+        auto host_type = common::AnfAlgo::GetOutputInferDataType(input, 0);
+        auto tensor = std::make_shared<tensor::Tensor>(host_type, shapes);
+        MS_EXCEPTION_IF_NULL(tensor);
+        tensor->set_device_address(output_addr, false);
+        tensor->data_sync();
+        (void)input_tensors.emplace_back(std::move(tensor));
+      }
+      ge_inputs = transform::ConvertInputTensors(input_tensors, kOpFormat_NCHW);
+    }
 
     // call ge rungraph
     KernelGraphPtr kg = std::dynamic_pointer_cast<session::KernelGraph>(graph);
@@ -1390,6 +1474,292 @@ void GeGraphExecutor::RunInitGraph(const std::string &graph_name) {
     }
     MS_LOG(INFO) << "Exec " << run_options.name << " graph success.";
   }
+}
+
+void GeGraphExecutor::Initialize() {
+  if (initialized_) {
+    return;
+  }
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+
+  if (ms_context->get_param<bool>(MS_CTX_IS_PYNATIVE_GE_INIT)) {
+    return;
+  }
+
+  if (static_cast<bool>(ms_context->get_param<uint32_t>(MS_CTX_GE_REF))) {
+    ms_context->increase_param<uint32_t>(MS_CTX_GE_REF);
+    return;
+  }
+
+  std::map<std::string, std::string> ge_options;
+  GetGeOptions(ms_context, &ge_options);
+  {
+    // Release GIL before calling into (potentially long-running) C++ code
+    GilReleaseWithCheck gil_release;
+    if (::ge::GEInitialize(ge_options) != ::ge::GRAPH_SUCCESS) {
+      MS_LOG(EXCEPTION) << "Initialize GE failed!";
+    }
+  }
+
+  GeDeviceResManager::CreateSessionAndGraphRunner();
+  auto graph_runner = transform::GetGraphRunner();
+  MS_EXCEPTION_IF_NULL(graph_runner);
+  if (IsEnableRefMode()) {
+    auto red_manager = ResManager();
+    ge_allocator_ = std::make_shared<GeAllocator>(red_manager);
+    transform::Status ret = transform::RegisterExternalAllocator(graph_runner, red_manager->GetStream(), ge_allocator_);
+    if (ret != transform::Status::SUCCESS) {
+      MS_LOG(EXCEPTION) << "RegisterExternalAllocator failed";
+    }
+    MS_LOG(INFO) << "Create session and graphrunner successful.";
+  }
+
+  ms_context->increase_param<uint32_t>(MS_CTX_GE_REF);
+  MS_LOG(INFO) << "Init ge successful, ge reference = " << ms_context->get_param<uint32_t>(MS_CTX_GE_REF) << ".";
+  initialized_ = true;
+  return;
+}
+
+void GeGraphExecutor::GetGeOptions(const std::shared_ptr<MsContext> &ms_context_ptr,
+                                   std::map<std::string, std::string> *ge_options) {
+  MS_EXCEPTION_IF_NULL(ms_context_ptr);
+  MS_EXCEPTION_IF_NULL(ge_options);
+
+  SetHcclOptions(ms_context_ptr, ge_options);
+  auto enable_ge_dump = common::GetEnv("ENABLE_MS_GE_DUMP");
+  if (enable_ge_dump == "1") {
+    SetDumpOptions(ge_options);
+  }
+  (*ge_options)["ge.exec.jobId"] = "0";
+  MS_LOG(INFO) << "Set ge.exec.jobId to default value 0";
+
+  auto proto_lib_path = common::GetEnv("OPTION_PROTO_LIB_PATH");
+  if (!proto_lib_path.empty()) {
+    char real_path[PATH_MAX] = {0};
+    if (realpath(proto_lib_path.c_str(), real_path)) {
+      proto_lib_path = real_path;
+      (*ge_options)["ge.opsProtoLibPath"] = proto_lib_path;
+    }
+  } else {
+    MS_LOG(INFO) << "Got empty proto lib path, cannot set ge.opsProtoLibPath.";
+  }
+
+  SetAscendConfig(ms_context_ptr, ge_options);
+
+  auto op_debug_level = common::GetEnv("MS_COMPILER_OP_LEVEL");
+  if (!op_debug_level.empty()) {
+    (*ge_options)["ge.opDebugLevel"] = op_debug_level;
+    MS_LOG(INFO) << "Use MS_COMPILER_OP_LEVEL, op debug level:" << op_debug_level;
+  }
+
+  // Enable the global variable acc may cause accuracy problems in train+eval
+  (*ge_options)["ge.exec.variable_acc"] = "0";
+
+  // ge heterogeneous mode
+  if (ms_context_ptr->get_param<bool>(MS_CTX_ENABLE_GE_HETEROGENOUS)) {
+    (*ge_options)["ge.socVersion"] = "Ascend310P3";
+  }
+
+  // enable overflow detection
+  (*ge_options)["ge.exec.overflow"] = "1";
+  // enable deterministic
+  (*ge_options)[::ge::DETERMINISTIC] = ms_context_ptr->get_param<std::string>(MS_CTX_DETERMINISTIC) == "ON" ? "1" : "0";
+  MS_LOG(INFO) << "Set ge::DETERMINISTIC to " << (*ge_options)[::ge::DETERMINISTIC];
+
+  SetPassthroughGeOptions(true, ge_options);
+}
+
+void GeGraphExecutor::SetAscendConfig(const std::shared_ptr<MsContext> &ms_context_ptr,
+                                      std::map<std::string, std::string> *ge_options) const {
+  MS_EXCEPTION_IF_NULL(ms_context_ptr);
+  MS_EXCEPTION_IF_NULL(ge_options);
+
+  std::string topo_sorting_mode = "0";
+  if (ms_context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
+    topo_sorting_mode = "2";
+  }
+  (*ge_options)["ge.topoSortingMode"] = topo_sorting_mode;
+  // disable RemoveSameConstPass, it will be caused the communication failed on multi-card.
+  (*ge_options)["ge.disableOptimizations"] = "RemoveSameConstPass";
+
+  (*ge_options)["ge.exec.memoryOptimizationPolicy"] = "MemoryPriority";
+  MS_LOG(INFO) << "Set GE topo mode to memory-priority.";
+
+  (*ge_options)["ge.exec.staticMemoryPolicy"] = "2";
+  MS_LOG(INFO) << "Set staticMemoryPolicy to default mode 2.";
+
+  if (ms_context_ptr->get_param<std::string>(MS_CTX_ENABLE_JIT_COMPILE) != "") {
+    (*ge_options)["ge.jit_compile"] = ms_context_ptr->get_param<std::string>(MS_CTX_ENABLE_JIT_COMPILE);
+    MS_LOG(INFO) << "Set jit_compile " << ms_context_ptr->get_param<std::string>(MS_CTX_ENABLE_JIT_COMPILE) << ".";
+  } else {
+    (*ge_options)["ge.jit_compile"] = "2";
+    MS_LOG(INFO) << "The default value of jit_compile is set to 2.";
+  }
+
+  auto ge_exception_dump = ms_context_ptr->get_param<std::string>(MS_CTX_ENABLE_EXCEPTION_DUMP);
+  (*ge_options)["ge.exec.enable_exception_dump"] = ge_exception_dump;
+
+  SetAscendHF32Config(ms_context_ptr, ge_options);
+
+  if (ms_context_ptr->get_param<std::string>(MS_CTX_OP_PRECISION_MODE) != "") {
+    (*ge_options)["ge.exec.op_precision_mode"] = ms_context_ptr->get_param<std::string>(MS_CTX_OP_PRECISION_MODE);
+    MS_LOG(INFO) << "Set op_precision_mode " << ms_context_ptr->get_param<std::string>(MS_CTX_OP_PRECISION_MODE) << ".";
+  }
+}
+
+// ge.exec.allow_hf32 default value is "10"(enable Conv, disable Matmul) set by CANN
+void GeGraphExecutor::SetAscendHF32Config(const std::shared_ptr<MsContext> &ms_context_ptr,
+                                          std::map<std::string, std::string> *ge_options) const {
+  MS_EXCEPTION_IF_NULL(ms_context_ptr);
+  std::string allow_matmul_hf32 = ms_context_ptr->get_param<std::string>(MS_CTX_MATMUL_ALLOW_HF32);
+  std::string allow_conv_hf32 = ms_context_ptr->get_param<std::string>(MS_CTX_CONV_ALLOW_HF32);
+  if (allow_matmul_hf32.empty() && allow_conv_hf32.empty()) {
+    MS_LOG(INFO) << "The default value of allow_matmul_hf32 and allow_conv_hf32 are set by CANN.";
+  } else if (allow_matmul_hf32.empty() && !allow_conv_hf32.empty()) {
+    (*ge_options)["ge.exec.allow_hf32"] = allow_conv_hf32 + std::string("0");
+  } else if (!allow_matmul_hf32.empty() && allow_conv_hf32.empty()) {
+    (*ge_options)["ge.exec.allow_hf32"] = std::string("1") + allow_matmul_hf32;
+  } else {
+    (*ge_options)["ge.exec.allow_hf32"] = allow_conv_hf32 + allow_matmul_hf32;
+  }
+
+  MS_LOG(INFO) << "allow_matmul_hf32: " << allow_matmul_hf32 << ", allow_conv_hf32: " << allow_conv_hf32;
+}
+
+void GeGraphExecutor::SetHcclOptions(const std::shared_ptr<MsContext> &inst_context,
+                                     std::map<std::string, std::string> *ge_options) {
+  MS_EXCEPTION_IF_NULL(inst_context);
+  MS_EXCEPTION_IF_NULL(ge_options);
+  auto env_table_file = common::GetEnv("MINDSPORE_HCCL_CONFIG_PATH");
+  if (env_table_file.empty()) {
+    env_table_file = common::GetEnv("RANK_TABLE_FILE");
+  }
+  auto simulation_level = common::GetEnv(kSimulationLevel);
+  if (!simulation_level.empty()) {
+    env_table_file = "";
+  }
+  auto env_rank_id = common::GetEnv("RANK_ID");
+  auto env_device_id = std::to_string(inst_context->get_param<uint32_t>(MS_CTX_DEVICE_ID));
+  auto env_cluster_info = common::GetEnv("HELP_CLUSTER");
+  auto enable_hccl = inst_context->get_param<bool>(MS_CTX_ENABLE_HCCL);
+  auto escluster_config_path = common::GetEnv("ESCLUSTER_CONFIG_PATH");
+
+  MS_LOG(INFO) << "Values for hccl options: env_table_file[" << env_table_file << "], simulation_level["
+               << simulation_level << "], env_rank_id[" << env_rank_id << "], env_device_id[" << env_device_id
+               << "], enable_hccl[" << enable_hccl << "], UseDynamicCluster[" << common::UseDynamicCluster() << "].";
+  if (enable_hccl &&
+      (!(env_table_file.empty() || env_rank_id.empty()) || !(env_cluster_info.empty() || env_rank_id.empty()) ||
+       hccl::HcclAdapter::GetInstance().UseHcclCM()) &&
+      !(common::UseDynamicCluster() && !env_table_file.empty())) {
+    MS_LOG(INFO) << "Initialize Ge for distribute parameter";
+    if (!env_table_file.empty()) {
+      MS_LOG(INFO) << "Use hccl, make sure hccl lib is set in OPTION_EXEC_EXTERN_PLUGIN_PATH.";
+      (*ge_options)["ge.exec.rankTableFile"] = env_table_file;
+    } else if (hccl::HcclAdapter::GetInstance().UseHcclCM()) {
+      hccl::HcclAdapter::AddCMEnvToHcclOption(ge_options);
+    }
+
+    (*ge_options)["ge.exec.isUseHcom"] = "1";
+    (*ge_options)["ge.exec.deviceId"] = env_device_id;
+    (*ge_options)["ge.exec.rankId"] = env_rank_id;
+    (*ge_options)["ge.exec.podName"] = env_rank_id;
+  } else if (!escluster_config_path.empty()) {
+    (*ge_options)["ge.exec.deviceId"] = env_device_id;
+    (*ge_options)["ge.exec.rankTableFile"] = env_table_file;
+    (*ge_options)["ge.exec.rankId"] = env_rank_id;
+  } else {
+    // device id is still needed for non-distribute case
+    (*ge_options)["ge.exec.deviceId"] = env_device_id;
+    MS_LOG(INFO) << "No hccl mode. If use hccl, make sure [RANK_TABLE_FILE,RANK_ID,DEVICE_ID] all be set in ENV.";
+  }
+}
+
+void GeGraphExecutor::SetDumpOptions(std::map<std::string, std::string> *ge_options) const {
+  MS_EXCEPTION_IF_NULL(ge_options);
+  // set up dump options
+  auto &dump_parser = DumpJsonParser::GetInstance();
+  dump_parser.Parse();
+  if (dump_parser.async_dump_enabled()) {
+    (*ge_options)["ge.exec.enableDump"] = std::to_string(static_cast<int>(dump_parser.async_dump_enabled()));
+    auto dump_path = FileUtils::CreateNotExistDirs(dump_parser.path());
+    if (!dump_path.has_value()) {
+      MS_LOG(EXCEPTION) << "Invalid dump path: " << dump_parser.path();
+    }
+    (*ge_options)["ge.exec.dumpPath"] = dump_path.value();
+    // Parse() make sure that input_output is less than 3.
+    (*ge_options)["ge.exec.dumpMode"] = kGeDumpMode[dump_parser.input_output()];
+    // DumpStep is set to "all" by default
+    if (dump_parser.iteration_string() != "all") {
+      (*ge_options)["ge.exec.dumpStep"] = dump_parser.iteration_string();
+    }
+    if (dump_parser.dump_mode() == 1) {
+      (*ge_options)["ge.exec.dumpLayer"] = dump_parser.dump_layer();
+      MS_LOG(INFO) << "Set dumplayer to: " << (*ge_options)["ge.exec.dumpLayer"];
+    }
+    if (dump_parser.op_debug_mode() > 0) {
+      (*ge_options)["ge.exec.enableDump"] = "0";
+      (*ge_options)["ge.exec.enableDumpDebug"] = "1";
+      switch (dump_parser.op_debug_mode()) {
+        case 1:
+          (*ge_options)["ge.exec.dumpDebugMode"] = "aicore_overflow";
+          break;
+        case 2:
+          (*ge_options)["ge.exec.dumpDebugMode"] = "atomic_overflow";
+          break;
+        case 3:
+          (*ge_options)["ge.exec.dumpDebugMode"] = "all";
+          break;
+        default:
+          break;
+      }
+    }
+
+    MS_LOG(INFO) << "The enable dump state is " << (*ge_options)["ge.exec.enableDump"] << ", save dump path is "
+                 << (*ge_options)["ge.exec.dumpPath"] << ", dump mode is " << kGeDumpMode[dump_parser.input_output()]
+                 << ", dump step is " << dump_parser.iteration_string() << ".";
+  }
+}
+
+void GeGraphExecutor::Finalize() {
+  if (!initialized_) {
+    return;
+  }
+  // Free GeTensorMemory before device_res_manager_ Destroy
+  FreeGeTensorMemory();
+  if (ge_allocator_ != nullptr) {
+    dynamic_cast<GeAllocator *>(ge_allocator_.get())->ResetResManager();
+  }
+  (void)FinalizeGe();
+  initialized_ = false;
+}
+
+bool GeGraphExecutor::FinalizeGe() {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if (ms_context->get_param<uint32_t>(MS_CTX_GE_REF) == 0) {
+    return true;
+  }
+  ms_context->decrease_param<uint32_t>(MS_CTX_GE_REF);
+  if (ms_context->get_param<uint32_t>(MS_CTX_GE_REF) == 0) {
+    ms_context->set_param<uint32_t>(MS_CTX_GE_REF, 0);
+    try {
+      transform::ClearGeSessionAndRunner();
+    } catch (const std::exception &e) {
+      MS_LOG(ERROR) << "Error occurred when deleting GE graph runner and session fail. Error: " << e.what();
+    } catch (...) {
+      std::string exName(abi::__cxa_current_exception_type()->name());
+      MS_LOG(ERROR) << "Error occurred when deleting GE graph runner and session fail. Exception name: " << exName;
+    }
+    if (::ge::GEFinalize() != ::ge::GRAPH_SUCCESS) {
+      MS_LOG(WARNING) << "Finalize GE failed!";
+    }
+    ms_context->set_param<bool>(MS_CTX_IS_PYNATIVE_GE_INIT, false);
+  } else {
+    MS_LOG(INFO) << "Ge is used, no need to finalize, tsd reference = "
+                 << ms_context->get_param<uint32_t>(MS_CTX_GE_REF) << ".";
+  }
+  return true;
 }
 }  // namespace ascend
 }  // namespace device

@@ -821,13 +821,13 @@ void GraphExecutorPy::SetJitGradGraph(const FuncGraphPtr &grad_graph, const std:
   it->second->jit_grad_graph = grad_graph;
 }
 
-compile::VmEvalFuncPtr GraphExecutorPy::GetVmEvalFunc(const std::string &phase) {
+compile::VmEvalFuncPtr GraphExecutorPy::GetVmEvalFunc(const std::string &phase, const std::string &kind) {
   ResourcePtr res = GetResource(phase);
   MS_EXCEPTION_IF_NULL(res);
-  if (res->HasResult(kOutput) && res->GetResult(kOutput).is<compile::VmEvalFuncPtr>()) {
-    return res->GetResult(kOutput).cast<compile::VmEvalFuncPtr>();
+  if (res->HasResult(kind) && res->GetResult(kind).is<compile::VmEvalFuncPtr>()) {
+    return res->GetResult(kind).cast<compile::VmEvalFuncPtr>();
   }
-  MS_LOG(ERROR) << "GetVmEvalFunc vm model can't find kOutput:" << kOutput;
+  MS_LOG(ERROR) << "GetVmEvalFunc vm model can't find kind:" << kind;
   return nullptr;
 }
 
@@ -1820,20 +1820,6 @@ py::object GraphExecutorPy::Run(const py::tuple &args, const py::object &phase) 
   return res;
 }
 
-#ifdef WITH_BACKEND
-void GraphExecutorPy::GeFirstInitParams() {
-  static bool inited = false;
-  if (!inited) {
-    MS_LOG(INFO) << "Start init params.";
-    const auto &init_params = GetParams(phase_);
-    auto ret = InitParams(init_params, phase_);
-    if (ret) {
-      inited = true;
-    }
-  }
-}
-#endif
-
 void GraphExecutorPy::ClearRunArgumentsResource(size_t input_arg_size, VectorRef *arg_list) {
   for (std::size_t i = 0; i < input_arg_size; ++i) {
     (*arg_list)[i] = nullptr;
@@ -1865,22 +1851,15 @@ py::object GraphExecutorPy::RunInner(const py::tuple &args, const py::object &ph
   }
 #ifdef WITH_BACKEND
   if (ms_context->backend_policy() == "ge") {
-    if (!IsEnableRefMode()) {
-      GeFirstInitParams();
-    }
-
     if (phase_prefix == "save") {
-      auto pos = phase.find('.');
-      std::string origin_phase = phase.substr(pos + 1);
-      FuncGraphPtr func_graph = info_["train." + origin_phase]->func_graph;
-      MS_EXCEPTION_IF_NULL(func_graph);
-      MS_EXCEPTION_IF_NULL(MsContext::GetInstance());
-      auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-        {MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET),
-         MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
-      MS_EXCEPTION_IF_NULL(device_context);
-      MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
-      device_context->GetDeprecatedInterface()->DoExecNonInputGraph("save." + func_graph->ToString());
+      phase.erase(0, 5);
+      compile::VmEvalFuncPtr run = GetVmEvalFunc("train." + phase, kCkptOutput);
+      if (run == nullptr) {
+        MS_LOG(INTERNAL_EXCEPTION) << "Can't find run graph func for " << phase;
+      }
+
+      VectorRef ckpt_args;
+      (void)(*run)(ckpt_args);
       ConfigManager::GetInstance().ResetConfig();
       return py::none();
     }
@@ -1936,42 +1915,16 @@ py::object GraphExecutorPy::RunInner(const py::tuple &args, const py::object &ph
   return res;
 }  // namespace pipeline
 
-bool GraphExecutorPy::InitParams(const py::dict &init_params, const std::string &phase) const {
-  MS_LOG(INFO) << "Init params when ge backend, phase = " << phase;
-  if (info_.count(phase) == 0) {
-    MS_LOG(INTERNAL_EXCEPTION) << "No phase in executor: " << GetPhasePrefix(phase);
-  }
-  DeviceContext *device_context = nullptr;
-  try {
-    auto ms_context = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(ms_context);
-    auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-    device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({kAscendDevice, device_id});
-  } catch (const std::exception &) {
-    return false;
-  }
-  MS_EXCEPTION_IF_NULL(device_context);
-  MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
-  return device_context->GetDeprecatedInterface()->RunInitGraph(info_.at(phase)->func_graph, init_params);
-}
-
 FuncGraphPtr GraphExecutorPy::BuildGraph(const py::dict &init_params, const std::string &phase) const {
   MS_LOG(INFO) << "Start build df graph, phase = " << phase;
   if (info_.count(phase) == 0) {
     MS_LOG(INTERNAL_EXCEPTION) << "No phase in executor: " << GetPhasePrefix(phase);
   }
-  DeviceContext *device_context = nullptr;
-  try {
-    auto ms_context = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(ms_context);
-    auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-    device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({kAscendDevice, device_id});
-  } catch (const std::exception &) {
-    return nullptr;
-  }
-  MS_EXCEPTION_IF_NULL(device_context);
-  MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
-  return device_context->GetDeprecatedInterface()->BuildDFGraph(info_.at(phase)->func_graph, init_params);
+
+  auto backend = resource->GetBackend();
+  const auto &mindrt_backend = std::dynamic_pointer_cast<compile::MindRTBackend>(backend);
+  MS_EXCEPTION_IF_NULL(mindrt_backend);
+  return mindrt_backend->BuildDFGraph(info_.at(phase)->func_graph, init_params);
 }
 
 void GraphExecutorPy::UpdataParamNodeDefaultInput(
@@ -2263,11 +2216,43 @@ void GraphExecutorPy::ExportGraph(const std::string &file_name, const std::strin
   } catch (const std::exception &) {
     MS_EXCEPTION(ValueError) << "Only support export file in 'AIR' format with Ascend backend.";
   }
-  MS_EXCEPTION_IF_NULL(device_context);
-  MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
+
+  bool is_save_to_file = true;
+  if (key != nullptr) {
+    if (py::isinstance<py::none()>(encrypt)) {
+      MS_LOG(ERROR) << "ERROR: encrypt is not a function";
+      return;
+    }
+    is_save_to_file = false;
+  }
+  auto backend = resource->GetBackend();
+  const auto &mindrt_backend = std::dynamic_pointer_cast<compile::MindRTBackend>(backend);
+  MS_EXCEPTION_IF_NULL(mindrt_backend);
   FuncGraphPtr func_graph = info_[phase]->func_graph;
   MS_EXCEPTION_IF_NULL(func_graph);
-  device_context->GetDeprecatedInterface()->ExportDFGraph(file_name, func_graph->ToString(), encrypt, key);
+
+  string save_str = mindrt_backend->ExportDFGraph(file_name, func_graph, bool is_save_to_file);
+  if (is_save_to_file) {
+    return;
+  }
+  // save_to_mem in GE & save to file use encrypt
+  py::bytes model_bytes(save_str);
+  py::bytes key_bytes(key);
+
+  // call python encrypt func
+  py::bytes encrypted_model_stream = encrypt(model_bytes, key_bytes);
+  if (encrypted_model_stream == py::none()) {
+    MS_LOG(ERROR) << "ERROR: Model encrypt fail";
+    return;
+  }
+  // save to file
+  std::ofstream ofs(file_name);
+  if (!ofs.is_open()) {
+    MS_LOG(ERROR) << "ERROR: Open File '" << file_name << "' failed!";
+    return;
+  }
+  ofs << std::string(encrypted_model_stream);
+  ofs.close();
 }
 
 FuncGraphPtr LoadMindIR(const std::string &file_name, const char *dec_key, const size_t key_len,

@@ -26,7 +26,7 @@
 #include "include/transform/graph_ir/types.h"
 #include "plugin/device/ascend/hal/hardware/ascend_collective_comm/ascend_collective_comm_lib.h"
 #include "plugin/device/ascend/hal/hardware/ge_kernel_executor.h"
-#include "plugin/device/ascend/hal/hardware/ge_graph_executor.h"
+#include "plugin/device/ascend/hal/hardware/ge/ge_graph_executor.h"
 #include "plugin/device/ascend/hal/hardware/ge_device_res_manager.h"
 
 namespace mindspore {
@@ -63,13 +63,6 @@ class GeDeviceContext : public DeviceInterface<GeGraphExecutor, GeKernelExecutor
  private:
   DISABLE_COPY_AND_ASSIGN(GeDeviceContext);
 
-  void InitGe(const std::shared_ptr<MsContext> &inst_context);
-  bool FinalizeGe(const std::shared_ptr<MsContext> &inst_context);
-  void GetGeOptions(const std::shared_ptr<MsContext> &inst_context, std::map<std::string, std::string> *ge_options);
-  void SetHcclOptions(const std::shared_ptr<MsContext> &inst_context, std::map<std::string, std::string> *ge_options);
-  void SetAscendConfig(const std::shared_ptr<MsContext> &ms_context_ptr,
-                       std::map<std::string, std::string> *ge_options) const;
-  void SetDumpOptions(std::map<std::string, std::string> *ge_options) const;
   void InitDump() const;
   void FinalizeDump() const;
 
