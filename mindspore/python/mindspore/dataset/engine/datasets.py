@@ -1579,7 +1579,8 @@ class Dataset:
         del api_tree
 
     @check_tuple_iterator
-    def create_tuple_iterator(self, columns=None, num_epochs=-1, output_numpy=False, do_copy=True):
+    def create_tuple_iterator(self, columns=None, num_epochs=-1, output_numpy=False, do_copy=True,
+                              enable_convert_thread=True):
         """
         Create an iterator over the dataset that yields samples of type list, whose elements are
         the data for each column.
@@ -1617,10 +1618,11 @@ class Dataset:
 
         if Dataset._noop_mode():
             return DummyIterator(self, 'tuple', output_numpy)
-        return TupleIterator(self, columns, num_epochs, output_numpy, do_copy)
+        return TupleIterator(self, columns, num_epochs, output_numpy, do_copy, enable_convert_thread)
 
     @check_dict_iterator
-    def create_dict_iterator(self, num_epochs=-1, output_numpy=False, do_copy=True):
+    def create_dict_iterator(self, num_epochs=-1, output_numpy=False, do_copy=True,
+                             enable_convert_thread=True):
         """
         Create an iterator over the dataset that yields samples of type dict,
         while the key is the column name and the value is the data.
@@ -1656,7 +1658,7 @@ class Dataset:
 
         if Dataset._noop_mode():
             return DummyIterator(self, 'dict', output_numpy)
-        return DictIterator(self, num_epochs, output_numpy, do_copy)
+        return DictIterator(self, num_epochs, output_numpy, do_copy, enable_convert_thread)
 
     def __iter__(self):
         """Create an iterator over the dataset."""

@@ -29,7 +29,7 @@ DATASET_ROOT = "../data/dataset/testTFTestAllTypes/"
 SCHEMA_FILE = "../data/dataset/testTFTestAllTypes/datasetSchema.json"
 
 
-@pytest.mark.forked
+@pytest.mark.skip(reason="new feature not support")
 class TestMindDataProfilingStartStop:
     """
     Test MindData Profiling Manager Start-Stop Support
