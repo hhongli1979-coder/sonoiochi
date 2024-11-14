@@ -949,7 +949,7 @@ def unified_safetensors(src_dir, src_strategy_file, dst_dir, merge_with_redundan
     with open(map_file, 'w') as f:
         f.write(json_str)
 
-    max_process = min(split_num, 100)
+    max_process = min(split_num, 40)
     res = [i for i in range(split_num)]
     res = _split_list(res, max_process)
     processes = []
