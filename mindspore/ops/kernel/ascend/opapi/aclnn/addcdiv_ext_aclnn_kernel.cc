@@ -33,22 +33,22 @@ void AddcdivExtAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &input
     switch (value_dtype_id)
     {
       case kNumberTypeInt64:{
-        auto value_dtype_value = inputs[kIndex3]->GetValueWithCheck(int64_t);
+        auto value_dtype_value = inputs[kIndex3]->GetValueWithCheck<int64_t>();
         MAKE_SCALAR(value_dtype_value, kNumberTypeInt64, value);
         break;
       }
       case kNumberTypeFloat64:{
-        auto value_dtype_value = inputs[kIndex3]->GetValueWithCheck(double);
+        auto value_dtype_value = inputs[kIndex3]->GetValueWithCheck<double>();
         MAKE_SCALAR(value_dtype_value, kNumberTypeFloat64, value);
         break;
       }
       case kNumberTypeFloat32:{
-        auto value_dtype_value = inputs[kIndex3]->GetValueWithCheck(float);
+        auto value_dtype_value = inputs[kIndex3]->GetValueWithCheck<float>();
         MAKE_SCALAR(value_dtype_value, kNumberTypeFloat32, value);
         break;
       }
       case kNumberTypeFloat16:{
-        auto value_dtype_value = inputs[kIndex3]->GetValueWithCheck(float16);
+        auto value_dtype_value = inputs[kIndex3]->GetValueWithCheck<float16>();
         MAKE_SCALAR(value_dtype_value, kNumberTypeFloat16, value);
         break;
       }
