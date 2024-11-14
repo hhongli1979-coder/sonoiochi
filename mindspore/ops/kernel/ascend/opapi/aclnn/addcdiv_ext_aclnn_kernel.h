@@ -25,7 +25,7 @@ namespace kernel {
 
 class AddcdivExtAscend : public AclnnKernelMod {
  public:
-  AddcdivExtAscend() : AclnnKernelMod(std::move("aclnnAddcdivExt")) {}
+  AddcdivExtAscend() : AclnnKernelMod(std::move("aclnnAddcdiv")) {}
   ~AddcdivExtAscend() = default;
   bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
               const std::vector<KernelTensor *> &outputs, void *stream_ptr) override;
