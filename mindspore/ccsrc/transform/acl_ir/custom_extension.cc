@@ -51,9 +51,8 @@ void CustomUtils::FreeMemory(void *ptr) {
   return device_context->device_res_manager_->FreeMemory(ptr);
 }
 
-aclTensor *CustomUtils::ConvertTensorImpl(const TensorPtr &api_tensor) {
-  MS_EXCEPTION_IF_NULL(api_tensor);
-  auto tensor = std::dynamic_pointer_cast<tensor::Tensor>(api_tensor->impl());
+aclTensor *CustomUtils::ConvertTensorImpl(const Tensor &api_tensor) {
+  auto tensor = std::dynamic_pointer_cast<tensor::Tensor>(api_tensor.impl());
   MS_EXCEPTION_IF_NULL(tensor);
   static const auto aclCreateTensor = GET_OP_API_FUNC(aclCreateTensor);
   if (aclCreateTensor == nullptr) {
