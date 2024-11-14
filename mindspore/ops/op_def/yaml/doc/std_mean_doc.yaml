@@ -9,7 +9,7 @@ std_mean:
 
             \sigma = \sqrt{\frac{1}{N - \delta N} \sum_{j=0}^{N-1} \left(self_{ij} - \overline{x_{i}}\right)^{2}}
 
-        where is :math:`x` the sample set of elements, :math:`\bar{x}` is the sample mean,
+        where :math:`x` is the sample set of elements, :math:`\bar{x}` is the sample mean,
         :math:`N` is the number of samples and :math:`\delta N` is the `correction` .
 
         .. warning::
@@ -42,7 +42,7 @@ std_mean:
         Examples:
             >>> import mindspore as ms
             >>> input = ms.Tensor([[1, 2, 3, 4], [-1, 1, 4, -10]], ms.float32)
-            >>> output_std, output_mean = ms.mint.std_mean(input, 1, 2, True)
+            >>> output_std, output_mean = ms.mint.std_mean(input, 1, correction=2, keepdim=True)
             >>> print(output_std)
             [[1.5811388]
              [7.3824115]]
