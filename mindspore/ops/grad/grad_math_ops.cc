@@ -2891,6 +2891,30 @@ REG_BPROP_BUILDER("Addcdiv").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) { return
 
 REG_BPROP_BUILDER("Addcmul").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) { return BpropAddcCommon(ib, "Addcmul"); });
 
+REG_BPROP_BUILDER("AddcmulExt").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) { 
+  auto input_data = ib->GetInput(kIndex0);
+  auto x1 = ib->GetInput(kIndex1);
+  auto x2 = ib->GetInput(kIndex2);
+  auto value = ib->GetInput(kIndex3);
+  auto dout = ib->GetInput(kIndex5);
+  auto dinput_data = dout;
+  auto dout_typeptr = ib->GetDtype(dout);
+  NodePtr inner_out = ib->Add((ib->Mul((ib->Mul(x1, x2)), ib->ScalarToTensor(value))), input_data);
+  if (input_data->need_compute_grad_out()) {
+    auto tmp_dinput_data = BinopGradCommon(ib, inner_out, input_data, dout, dinput_data);
+    dinput_data = tmp_dinput_data[1];
+  }else {
+      dinput_data = ib->OutZeros(input_data);
+  }
+  auto dx1 = x1->need_compute_grad_out()
+                       ? BinopGradCommon(ib, inner_out, x1, dout, ib->Mul(dout, ib->Mul(ib->ScalarToTensor(value), x2)))[1]
+                       : ib->OutZeros(x1);
+  auto dx2 = x2->need_compute_grad_out()
+                       ? BinopGradCommon(ib, inner_out, x2, dout, ib->Mul(dout, ib->Mul(ib->ScalarToTensor(value), x1)))[1]
+                       : ib->OutZeros(x2);
+  return {dinput_data, dx1, dx2, ib->OutZeros(value)};
+});
+
 REG_BPROP_BUILDER("LpNorm").SetBody(BODYFUNC(ib) {
   auto p = GetValue<int64_t>(ib->GetAttr("p"));
   auto keep_dims = GetValue<bool>(ib->GetAttr("keep_dims"));

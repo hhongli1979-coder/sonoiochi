@@ -36,7 +36,7 @@ from mindspore.ops.auto_generate import Cummin, BatchMatMul, BernoulliExt, lin_s
     BitwiseAndTensor, BitwiseOrScalar, BitwiseOrTensor, BitwiseXorScalar, BitwiseXorTensor, RemainderTensorTensor,\
     RemainderTensorScalar, RemainderScalarTensor
 from mindspore.ops import auto_generate
-from mindspore.ops.operations.math_ops import STFT
+from mindspore.ops.operations.math_ops import STFT, AddcmulExt
 from mindspore.ops.operations.math_ops import LuUnpack
 from mindspore.ops.auto_generate.pyboost_inner_prim import roll_impl, cross_impl
 from mindspore.ops.operations.math_ops import Ormqr
@@ -152,6 +152,7 @@ accumulate_ = P.AccumulateNV2()
 acos_ = P.ACos()
 acosh_ = P.Acosh()
 addcdiv_ = P.Addcdiv()
+addcmul_ext_ = AddcmulExt()
 addcuml_ = P.Addcmul()
 addn_ = P.AddN()
 angle_ = Angle()
@@ -382,6 +383,44 @@ def addcmul(input, tensor1, tensor2, value=1):
          [ 4.  7. 10.]]
     """
     return addcuml_(input, tensor1, tensor2, Tensor(value))
+
+
+def addcmul_ext(input, tensor1, tensor2, *, value=1):
+    r"""
+    Performs the element-wise product of tensor tensor1 and tensor tensor2,
+    multiply the result by the scalar value and add it to input data.
+    
+    .. math::
+        output[i] = input[i] + value * (tensor1[i] * tensor2[i])
+
+    Args:
+        input (Tensor): The tensor to be added.
+        tensor1 (Tensor): The tensor to be multiplied.
+        tensor2 (Tensor): The tensor to be multiplied.
+
+    Keyword Args:
+        value (Number): The multiplier for tensor1*tensor2. Default: ``1`` .
+
+    Returns:
+        Tensor, has the same shape and dtype as tensor1*tensor2.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> input_data = Tensor(np.array([1, 1, 1]), mindspore.float32)
+        >>> x1 = Tensor(np.array([[1], [2], [3]]), mindspore.float32)
+        >>> x2 = Tensor(np.array([[1, 2, 3]]), mindspore.float32)
+        >>> y = ops.addcmul(input_data, x1, x2, value = 1)
+        >>> print(y)
+        [[ 2.  3.  4.]
+         [ 3.  5.  7.]
+         [ 4.  7. 10.]]
+    """
+    return addcmul_ext_(input, tensor1, tensor2, value = value)
 
 
 def bincount(input, weights=None, minlength=0):
