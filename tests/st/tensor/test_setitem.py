@@ -1046,3 +1046,36 @@ def test_setitem_refactor_grad2(mode):
             )), f"i:{i}, pt_x.grad:{pt_result2[i]} {pt_result2[i].shape}, ms_grad:{ms_grad} {ms_grad.shape}"
 
     del os.environ["TENSOR_INDEX_REFACTOR"]
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE,])
+def test_setitem_refactor_exception(mode):
+    """
+    Feature: tensor setitem
+    Description: Verify the result of tensor setitem exception with refactor codes
+    Expectation: success
+    """
+    ms.set_context(mode=mode)
+    os.environ["TENSOR_INDEX_REFACTOR"] = "1"
+
+    np_x = np.arange(2 * 3 * 4).reshape((2, 3, 4)).astype(np.float32)
+    ms_x = Tensor(np_x)
+
+    with pytest.raises(IndexError) as exc:
+        ms_x[2, 0, 0] = -1
+    assert "is out of bounds for dimension" in str(exc.value)
+
+    with pytest.raises(IndexError) as exc:
+        ms_x[0, 0, 0, 0] = -1
+    assert "too many indices for tensor with dimension size" in str(exc.value)
+
+    with pytest.raises(IndexError) as exc:
+        ms_x[0, 't'] = -1
+    assert "Invalid tensor index type" in str(exc.value)
+
+    with pytest.raises(ValueError) as exc:
+        ms_x[0:3:-1] = -1
+    assert "slice step must be positive" in str(exc.value)
+
+    del os.environ["TENSOR_INDEX_REFACTOR"]
