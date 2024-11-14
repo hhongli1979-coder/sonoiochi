@@ -114,11 +114,25 @@ py::object GetSliceByPaddingShapeHandle(const py::object &object, size_t start, 
   return ValueToPyData(res_tensor);
 }
 
+void ReuseDataPtr(const py::object &dst, const py::object &src, size_t offset) {
+  auto device_ctx = GetDeviceCtx();
+  auto dst_value = ConvertPyObjectToCTensor(dst);
+  auto src_value = ConvertPyObjectToCTensor(src);
+  const auto &dst_tensor = dst_value->cast<tensor::TensorPtr>();
+  const auto &src_tensor = src_value->cast<tensor::TensorPtr>();
+
+  MS_EXCEPTION_IF_NULL(dst_tensor);
+  MS_EXCEPTION_IF_NULL(src_tensor);
+
+  device_ctx->device_res_manager_->ReuseDataPtr(dst_tensor, src_tensor, offset);
+}
+
 void RegUtils(py::module *m) {
   (void)m->def("combine_tensor_list_contiguous", &mindspore::hal::AllocDeviceMemoryForTensorList,
                "Alloc contiguous memory");
   (void)m->def("slice_by_tensor_index", &mindspore::hal::GetSliceByTensorListIndexHandle, "Slice By TensorList Index");
   (void)m->def("slice_by_padding_shape", &mindspore::hal::GetSliceByPaddingShapeHandle, "Slice By Padding Shape");
+  (void)m->def("reuse_data_ptr", &mindspore::hal::ReuseDataPtr, "Reuse src tensor's device ptr by dst tensor");
 }
 }  // namespace hal
 }  // namespace mindspore

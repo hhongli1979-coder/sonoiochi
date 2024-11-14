@@ -160,6 +160,8 @@ class GeDeviceResManager : public DeviceResManager {
                                             size_t end) override;
   TensorPtr GetSliceByPaddingShapeHandle(const tensor::TensorPtr &first_tensor, size_t start, size_t end) override;
 
+  void ReuseDataPtr(const tensor::TensorPtr &dst, const tensor::TensorPtr &src, size_t offset) override;
+
   int StressDetect() const override;
 
   int SendRecv(const std::vector<tensor::TensorPtr> &params, int src_rank, int dst_rank) const override;

@@ -737,6 +737,42 @@ TensorPtr GeDeviceResManager::GetSliceByPaddingShapeHandle(const tensor::TensorP
   return tensor;
 }
 
+void GeDeviceResManager::ReuseDataPtr(const tensor::TensorPtr &dst, const tensor::TensorPtr &src, size_t offset) {
+  // get context meta
+  auto stream_id = DefaultStream();
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  const auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+
+  // create src device address if null
+  if (src->device_address() == nullptr) {
+    auto device_ptr = mem_manager_->MallocMemFromMemPool(src->Size(), true, false, stream_id);
+    auto src_device_address = CreateDeviceAddress(reinterpret_cast<void *>(device_ptr), src->Size(), src->shape(),
+                                                  Format::ND, src->data_type(), device_name, device_id, stream_id);
+    MS_LOG(DEBUG) << "Create DeviceAddress, ptr:" << reinterpret_cast<void *>(device_ptr) << ", size:" << src->Size()
+                  << ", shape:" << src->shape() << ", data_type:" << TypeIdToString(src->data_type());
+    MS_EXCEPTION_IF_NULL(src_device_address);
+
+    src_device_address->SyncHostToDevice(src->Size(), src->data_c());
+    src->set_device_address(src_device_address);
+  }
+
+  // create device address with src ptr
+  char *ptr = reinterpret_cast<char *>(src->device_address()->GetMutablePtr());
+  auto offset_size = offset * UnitSizeInBytes(dst->data_type());
+
+  auto dst_device_address = CreateDeviceAddress(reinterpret_cast<void *>(ptr + offset_size), dst->Size(), dst->shape(),
+                                                Format::ND, dst->data_type(), device_name, device_id, stream_id);
+  MS_LOG(DEBUG) << "Create DeviceAddress, ptr:" << reinterpret_cast<void *>(ptr + offset_size)
+                << ", size:" << dst->Size() << ", shape:" << dst->shape()
+                << ", data_type:" << TypeIdToString(dst->data_type());
+  MS_EXCEPTION_IF_NULL(dst_device_address);
+
+  // set device address to dst
+  dst->set_device_address(dst_device_address);
+}
+
 int GeDeviceResManager::StressDetect() const {
   if (!BindDeviceToCurrentThread(false)) {
     MS_LOG(ERROR) << "Bind context to current thread failed";

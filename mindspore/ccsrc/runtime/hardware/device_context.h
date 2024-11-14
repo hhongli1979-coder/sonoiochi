@@ -351,6 +351,11 @@ class BACKEND_EXPORT DeviceResManager {
                                                          size_t end) {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
+
+  virtual void ReuseDataPtr(const tensor::TensorPtr &dst, const tensor::TensorPtr &src, size_t offset) {
+    MS_LOG(EXCEPTION) << "Unimplemented interface.";
+  }
+
   virtual bool GetMemUceInfo(int32_t device_id) { return false; }
   virtual void UceMemRepair(int32_t device_id) { MS_LOG(EXCEPTION) << "Uce repair device is not supported."; }
   virtual void StopDevice(int32_t device_id) { MS_LOG(EXCEPTION) << "Uce stop device is not supported."; }

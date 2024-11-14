@@ -258,6 +258,10 @@ tensor::TensorPtr CPUDeviceResManager::GetSliceByPaddingShapeHandle(const tensor
   return tensor;
 }
 
+void CPUDeviceResManager::ReuseDataPtr(const tensor::TensorPtr &dst, const tensor::TensorPtr &src, size_t offset) {
+  MS_LOG(EXCEPTION) << "Unimplemented interface. Only supported on Ascend, got CPU";
+}
+
 namespace {
 // Create user data content(such as CPU hash table) and set user data reference into device_address.
 void FillUserData(const UserDataPtr &user_data, DeviceAddress *device_address) {
