@@ -16,7 +16,7 @@
 import os
 from tests.mark_utils import arg_mark
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='allcards', essential_mark='essential')
 def test_matmul_allreduce_addrmsnorm_forward():
     """
     Feature: Test MatmulAllReduceAddRmsNorm forward.
@@ -29,7 +29,7 @@ def test_matmul_allreduce_addrmsnorm_forward():
     assert ret == 0
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='allcards', essential_mark='essential')
 def test_matmul_allreduce_addrmsnorm_forward_dynamic_shape():
     """
     Feature: Test MatmulAllReduceAddRmsNorm forward with dynamic shape input
@@ -42,7 +42,7 @@ def test_matmul_allreduce_addrmsnorm_forward_dynamic_shape():
     assert ret == 0
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='allcards', essential_mark='essential')
 def test_matmul_allreduce_addrmsnorm_forward_fusion():
     """
     Feature: Test MatmulAllReduceAddRmsNorm forward ir fusion pass
