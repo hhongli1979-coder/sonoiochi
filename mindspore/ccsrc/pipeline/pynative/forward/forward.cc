@@ -32,10 +32,8 @@
 #include "pipeline/pynative/predict_out_type_map.h"
 #include "include/common/utils/stub_tensor.h"
 #include "runtime/pynative/op_executor.h"
-#ifndef ENABLE_SECURITY
 #include "include/backend/debug/profiler/profiling.h"
 using mindspore::profiler::ProfilerManager;
-#endif
 #include "frontend/operator/ops_front_infer_function.h"
 #include "runtime/pipeline/pipeline.h"
 #include "runtime/device/device_address_utils.h"
@@ -582,14 +580,7 @@ void ForwardExecutor::RunOpFrontend(const FrontendOpRunInfoPtr &op_run_info) {
   }
 #endif
 
-  if (op_run_info->is_view_op) {
-    // Some special inputs cannot run view op, so need continuous inputs firstly, and set flag to false.
-    for (size_t i = 0; i < op_run_info->op_grad_info->input_value.size(); i++) {
-      op_run_info->op_grad_info->input_value[i] = PyNativeAlgo::Common::ConvertToContiguousValue(
-        op_run_info->op_grad_info->input_value[i], op_run_info->requires_grad);
-    }
-    op_run_info->is_view_op = false;
-  }
+  op_run_info->is_view_op = false;
 
   // Infer output abstract
   InferOutputAbstract(op_run_info);

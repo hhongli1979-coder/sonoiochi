@@ -49,10 +49,13 @@
 #include "ir/param_info.h"
 #include "ir/tensor.h"
 #include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/structure_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "mindspore/ops/op_def/math_ops.h"
 #include "mindspore/ops/op_def/other_ops.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/conv_pool_ops.h"
+#include "mindspore/ops/op_def/nn_ops.h"
 #include "pipeline/jit/ps/pipeline_split.h"
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
@@ -156,9 +159,6 @@ bool StepAutoParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
     return changes;
   }
   MS_LOG(INFO) << "search_mode: " << strategy_search_mode;
-
-  // tag dynamic shape graph
-  parallel::TagDynamicShapeFuncGraph(root);
 
 #ifdef ENABLE_DUMP_IR
   auto context = MsContext::GetInstance();

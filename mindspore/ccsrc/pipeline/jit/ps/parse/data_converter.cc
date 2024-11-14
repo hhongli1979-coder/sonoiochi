@@ -758,6 +758,7 @@ static const std::vector<DataConvertFuncPtr> &GetDataConvertFuncs() {
     std::make_shared<ByTypeDataConvertFunc<Type>>(ObjCast<TypePtr>),
     std::make_shared<ByTypeDataConvertFunc<UMonad>>(ObjCast<UMonadPtr>),
     std::make_shared<ByTypeDataConvertFunc<IOMonad>>(ObjCast<IOMonadPtr>),
+    std::make_shared<ByTypeDataConvertFunc<Functional>>(ObjCast<FunctionalPtr>),
     std::make_shared<ByAttrDataConvertFunc>(ConvertNameSpace, PYTHON_CLASS_MEMBER_NAMESPACE),
     std::make_shared<ByTypeDataConvertFunc<py::dict>>(ConvertDict),
     std::make_shared<ByAttrDataConvertFunc>(ConvertDict, PYTHON_CELL_AS_DICT),
@@ -1146,6 +1147,12 @@ inline ValuePtr ConvertPythonFloatToScalarValue(double value) {
 
 ValuePtr ConvertBool(const py::object &obj) {
   if (!py::isinstance<py::bool_>(obj)) {
+    // The mutable _Bool class inherits from int, because base class 'bool' is a marked final.
+    if (py::isinstance<py::int_>(obj) && py::hasattr(obj, "__ms_mutable_bool__")) {
+      auto obj_int64 = py::cast<int64_t>(obj);
+      bool obj_bool = obj_int64 != 0;
+      return std::make_shared<BoolImm>(obj_bool);
+    }
     return nullptr;
   }
   return PyCast<BoolImm, bool>(obj);

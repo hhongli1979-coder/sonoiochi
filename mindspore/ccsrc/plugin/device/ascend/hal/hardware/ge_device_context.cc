@@ -214,7 +214,7 @@ void GeDeviceContext::Initialize() {
     return;
   }
 
-  MS_LOG(INFO) << "Start initialize...";
+  MS_LOG(INFO) << "Start initializing device context.";
   if (UseSimulationApi()) {
     transform::LoadSimulationApiSymbols();
   }
@@ -238,6 +238,8 @@ void GeDeviceContext::Initialize() {
   MS_EXCEPTION_IF_NULL(device_res_manager_);
   device_res_manager_->Initialize();
 
+  ge_allocator_ = std::make_shared<GeAllocator>(device_res_manager_.get());
+
   // set MS_CTX_ENABLE_GE_HETEROGENOUS true according to  heterogeneous mode
   ms_context->set_param<bool>(MS_CTX_ENABLE_GE_HETEROGENOUS, false);
   if (!UseSimulationApi()) {
@@ -260,6 +262,7 @@ void GeDeviceContext::Initialize() {
     transform::EnableAoeOffline();
   }
   initialized_ = true;
+  MS_LOG(INFO) << "End initializing device context.";
 }
 
 void GeDeviceContext::Destroy() {
@@ -269,8 +272,13 @@ void GeDeviceContext::Destroy() {
     transform::DestroyAoeUtil();
   }
   FinalizeDump();
+  // Free GeTensorMemory before device_res_manager_ Destroy
+  dynamic_cast<GeGraphExecutor *>(graph_executor_.get())->FreeGeTensorMemory();
   // Device resource manager must be destroyed before 'FinalizeGe' unless some runtime APIs will throw exception.
   device_res_manager_->Destroy();
+  if (initialized_) {
+    dynamic_cast<GeAllocator *>(ge_allocator_.get())->ResetResManager();
+  }
   (void)FinalizeGe(ms_context);
   if (hccl::HcclAdapter::GetInstance().Inited()) {
     (void)hccl::HcclAdapter::GetInstance().FinalizeHccl();
@@ -293,6 +301,8 @@ void GeDeviceContext::InitGe(const std::shared_ptr<MsContext> &inst_context) {
     return;
   }
 
+  MS_LOG(INFO) << "Start initializing ge.";
+  MS_VLOG(VL_FLOW) << "Start initializing ge.";
   std::map<std::string, std::string> ge_options;
   GetGeOptions(inst_context, &ge_options);
   {
@@ -310,8 +320,7 @@ void GeDeviceContext::InitGe(const std::shared_ptr<MsContext> &inst_context) {
   MS_EXCEPTION_IF_NULL(graph_runner);
   if (IsEnableRefMode()) {
     transform::Status ret = transform::RegisterExternalAllocator(
-      graph_runner, dynamic_cast<GeDeviceResManager *>(device_res_manager_.get())->GetStream(),
-      dynamic_cast<GeDeviceResManager *>(device_res_manager_.get())->GetAllocator());
+      graph_runner, dynamic_cast<GeDeviceResManager *>(device_res_manager_.get())->GetStream(), ge_allocator_);
     if (ret != transform::Status::SUCCESS) {
       MS_LOG(EXCEPTION) << "RegisterExternalAllocator failed";
     }
@@ -319,7 +328,10 @@ void GeDeviceContext::InitGe(const std::shared_ptr<MsContext> &inst_context) {
   }
 
   inst_context->increase_param<uint32_t>(MS_CTX_GE_REF);
-  MS_LOG(INFO) << "Init ge successful, ge reference = " << inst_context->get_param<uint32_t>(MS_CTX_GE_REF) << ".";
+  MS_VLOG(VL_FLOW) << "End initializing ge successfully, ge reference = "
+                   << inst_context->get_param<uint32_t>(MS_CTX_GE_REF) << ".";
+  MS_LOG(INFO) << "End initializing ge successfully, ge reference = "
+               << inst_context->get_param<uint32_t>(MS_CTX_GE_REF) << ".";
   return;
 }
 

@@ -23,7 +23,7 @@
 #include "kernel/kernel.h"
 #include "acme/include/acme.h"
 #include "acme/tiling_mem_mgr.h"
-#include "plugin/factory/ms_factory.h"
+#include "include/common/factory/ms_factory.h"
 
 #include "plugin/device/ascend/kernel/internal/acme/acme_tiling_cache.h"
 #include "plugin/device/ascend/kernel/internal/acme/acme_spinlock.h"
@@ -40,7 +40,7 @@ class AcmeKernelMod : public KernelMod {
     MS_EXCEPTION_IF_NULL(ascend_profiler_);
   }
 
-  virtual ~AcmeKernelMod();
+  virtual ~AcmeKernelMod() = default;
 
   bool Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
   int Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;

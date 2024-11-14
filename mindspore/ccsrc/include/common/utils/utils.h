@@ -128,6 +128,7 @@ constexpr auto kAttrNodeInfo = "node_info";
 constexpr auto kAttrNodeName = "node_name";
 constexpr auto kAttrDynInput = "dynamic";
 constexpr auto kAttrDynInputSizes = "dyn_input_sizes";
+constexpr auto kAttrDynOutputSizes = "dyn_output_sizes";
 constexpr auto kAttrChannelName = "channel_name";
 constexpr auto kAttrTupleInputStructural = "tuple_input_structural";
 constexpr auto kAttrListStartIndex = "list_start_index";
@@ -540,12 +541,6 @@ constexpr auto kSwitchCondIndex = 1;
 constexpr auto kSwitchTrueBranchIndex = 2;
 constexpr auto kSwitchFalseBranchIndex = 3;
 constexpr auto kSwitchBranchesNum = 2;
-
-// index define of GridSampler & GridSamplerGrad
-constexpr int kGridSamplerInputNum = 5;
-constexpr int kGridSamplerOutputNum = 1;
-constexpr int kGridSamplerGradInputNum = 6;
-constexpr int kGridSamplerGradOutputNum = 2;
 
 // index define of switch_layer
 constexpr auto kSwitchLayerInputSize = 3;

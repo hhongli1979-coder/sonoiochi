@@ -52,6 +52,8 @@ constexpr auto kNameFAFormatBSH = "BSH";
 constexpr auto kNameFAFormatBNSDBSND = "BNSD_BSND";
 constexpr auto kNamePadNodeSuffix = "_fa_pad";
 constexpr auto kSocVersionAscend310P = "Ascend310P3";
+constexpr auto kPFAAscendC = "ascendc";
+constexpr auto kPFATik = "tik";
 constexpr size_t high_inner_precise = 0;
 constexpr size_t high_performance = 1;
 constexpr size_t kNumIndex0 = 0;
@@ -69,6 +71,7 @@ constexpr int kNumMultiple16 = 16;
 constexpr int64_t kNumDValue = 40;
 constexpr int64_t kNumPadSize = 8;
 constexpr int kNumPowerTwo = 2;
+constexpr int kNumSparseMode10 = 10;
 constexpr float kNumPowerHalf = 0.5;
 
 bool IsDivNode(const BaseRef &n) {
@@ -1357,7 +1360,6 @@ CNodePtr FlashAttentionFusion::CreateTikFlashAttentionCnodeForBNSD(const FuncGra
   }
   CNodePtr tik_flash_attention_cnode = nullptr;
   tik_flash_attention_cnode = func_graph->NewCNode(fa_prim_c, {q1, k, v});
-
   if (tik_flash_attention_cnode == nullptr) {
     MS_LOG(ERROR) << "new cnode failed.";
     return nullptr;
@@ -2884,7 +2886,7 @@ std::shared_ptr<FlashAttentionParm> FlashAttentionFusion::ParseFAParam() const {
         }
       } else if (attr.first == "implement_mode") {
         std::transform(attr_value.begin(), attr_value.end(), attr_value.begin(), ::tolower);
-        if (checkBinaryInputValidString(attr_value, "ascendc", "tik")) {
+        if (checkBinaryInputValidString(attr_value, kPFAAscendC, kPFATik)) {
           MS_LOG(INFO) << "Use user config, FA implement_mode is: " << attr_value;
           fa_param.implement_mode = attr_value;
         } else {
@@ -2898,7 +2900,7 @@ std::shared_ptr<FlashAttentionParm> FlashAttentionFusion::ParseFAParam() const {
           return nullptr;
         }
         int sparse_mode = std::atoi(attr_value.c_str());
-        if (std::to_string(sparse_mode) == attr_value && (checkBinaryInputValidInt(sparse_mode, 0, 10))) {
+        if (std::to_string(sparse_mode) == attr_value && (checkBinaryInputValidInt(sparse_mode, 0, kNumSparseMode10))) {
           MS_LOG(INFO) << "Use user config, FA sparse_mode is: " << attr_value;
           fa_param.inner_precise = sparse_mode;
         } else {
