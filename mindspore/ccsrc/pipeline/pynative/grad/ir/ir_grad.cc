@@ -370,12 +370,6 @@ CNodePtr IrGrad::GetBPropCNode(const GradParamPtr &grad_param, const AnfNodePtrL
                                const FuncGraphPtr &bprop_graph, bool cache_hit, AnfNodePtr *const tape_dout) {
   AnfNodePtrList bprop_inputs(args.begin(), args.end());
   bool is_jit_dynamic_shape = grad_param->is_jit_graph && grad_param->use_dynamic_shape_process;
-  // Save replace info in first time
-  if (!cache_hit && is_jit_dynamic_shape && grad_param->has_added_v) {
-    const auto &jit = PyNativeExecutor::grad_executor()->jit();
-    jit->SaveForwardOutputTensorInfoInBpropGraph(bprop_graph, grad_param->graph_cache_key);
-  }
-
   // Call by tape_
   MS_EXCEPTION_IF_NULL(tape_dout);
   *tape_dout =
@@ -417,9 +411,7 @@ CNodePtr IrGrad::GetBpropGraphCNode(const GradParamPtr &grad_param, const AnfNod
                                     AnfNodePtr *const tape_dout) {
   MS_EXCEPTION_IF_NULL(grad_param);
   auto [cache_hit, bprop_graph] = ir_bprop_->GetBpropGraph(grad_param);
-  if (grad_param->is_control_flow || grad_param->is_jit_self_dynamic_shape) {
-    need_do_manager_replace_ = true;
-  }
+  need_do_manager_replace_ = true;
   return GetBPropCNode(grad_param, args, bprop_graph, cache_hit, tape_dout);
 }
 

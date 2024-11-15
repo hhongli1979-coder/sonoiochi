@@ -18,6 +18,7 @@
 #include <string>
 #include <vector>
 #include <memory>
+#include <algorithm>
 #include "pipeline/pynative/pynative_utils.h"
 #include "pipeline/pynative/grad/grad_utils.h"
 #include "include/common/utils/primitive_utils.h"
@@ -27,6 +28,10 @@
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "mindspore/ops/op_def/structure_ops.h"
 #include "mindspore/ops/op_def/other_ops.h"
+#include "pipeline/jit/ps/pipeline.h"
+#include "pipeline/pynative/grad/jit/jit_adgrad.h"
+#include "frontend/optimizer/ad/grad.h"
+#include "mindspore/ops/kernel/cpu/pyexecute/py_execute_cpu_kernel.h"
 
 namespace mindspore::pynative::autograd {
 namespace {
@@ -37,33 +42,8 @@ const mindspore::HashSet<std::string> kMetaFuncGraphOp{
   kAttrMutableOpName,
   kMakeDictOpName,
 };
-mindspore::HashMap<std::string, FuncGraphPtr> pass_grad_graph_;
-
-FuncGraphPtr OptimizeBpropBuilder(const FuncGraphPtr &bprop_func_graph, const GradParamPtr &grad_param) {
-  PyNativeAlgo::Common::DumpGraphIR("bprop_builder_before_opt.ir", bprop_func_graph);
-  pipeline::ResourcePtr resource = std::make_shared<pipeline::Resource>();
-  resource->set_func_graph(bprop_func_graph);
-  auto manager = resource->manager();
-  MS_EXCEPTION_IF_NULL(manager);
-  manager->AddFuncGraph(bprop_func_graph);
-  auto after_opt_bg = pipeline::JitBpropGraphPass(resource, true);
-  auto is_dynamic_shape_control_flow =
-    grad_param->is_jit_graph && grad_param->use_dynamic_shape_process && grad_param->is_control_flow;
-  if (is_dynamic_shape_control_flow) {
-    for (const auto &g : manager->func_graphs()) {
-      g->set_flag(kFlagJitCallGraph, true);
-    }
-  }
-  auto abs_seq = after_opt_bg->parameters().empty()
-                   ? nullptr
-                   : after_opt_bg->parameters().back()->abstract()->cast<abstract::AbstractSequencePtr>();
-  if (abs_seq != nullptr && !abs_seq->dynamic_len() && grad_param->is_jit_graph &&
-      grad_param->use_dynamic_shape_process) {
-    PyNativeAlgo::Common::ProcessTupleParam(after_opt_bg, after_opt_bg->parameters().size() - kIndex1);
-  }
-  PyNativeAlgo::Common::DumpGraphIR("bprop_builder_after_opt.ir", after_opt_bg);
-  return after_opt_bg;
-}
+mindspore::HashMap<std::string, std::pair<FuncGraphPtr, FuncGraphPtr>> pass_grad_graph_;
+mindspore::HashMap<std::string, pipeline::ResourcePtr> jit_forward_resource;
 
 bool ProcessMonadNode(const PrimitivePtr &prim, const CNodePtr &cnode, const GradParamPtr &grad_param) {
   MS_EXCEPTION_IF_NULL(prim);
@@ -145,29 +125,93 @@ void PlantFuncGradBpropGraphDout(const GradParamPtr &grad_param, const FuncGraph
     return;
   }
   // Plant dout tuple or dict
-  if (graph->parameters().back()->abstract()->isa<abstract::AbstractSequence>()) {
-    PyNativeAlgo::Common::ProcessTupleParam(graph, grad_param->input_size);
-  } else if (graph->parameters().back()->abstract()->isa<abstract::AbstractDictionary>()) {
-    PyNativeAlgo::Common::ProcessDictParam(graph, grad_param->input_size);
+  // Parameters for bprop graph: {original_inputs, dout, (reused_forward_node)}
+  auto dout_index = grad_param->input_size;
+  if (graph->parameters()[dout_index]->abstract()->isa<abstract::AbstractSequence>()) {
+    PyNativeAlgo::Common::ProcessTupleParam(graph, dout_index);
+  } else if (graph->parameters()[dout_index]->abstract()->isa<abstract::AbstractDictionary>()) {
+    PyNativeAlgo::Common::ProcessDictParam(graph, dout_index);
   }
+}
+
+void PostProcessBpropBuilder(const FuncGraphPtr &bprop_func_graph, const GradParamPtr &grad_param) {
+  pipeline::ResourcePtr resource = std::make_shared<pipeline::Resource>();
+  resource->set_func_graph(bprop_func_graph);
+  auto manager = resource->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  manager->AddFuncGraph(bprop_func_graph);
+  auto is_dynamic_shape_control_flow =
+    grad_param->is_jit_graph && grad_param->use_dynamic_shape_process && grad_param->is_control_flow;
+  if (is_dynamic_shape_control_flow) {
+    for (const auto &g : manager->func_graphs()) {
+      g->set_flag(kFlagJitCallGraph, true);
+    }
+  }
+  PlantFuncGradBpropGraphDout(grad_param, bprop_func_graph);
+}
+
+BaseRef GetGraphResult(const FuncGraphPtr &fg, const VectorRef &arg_list, bool cache_hit,
+                       const std::string &cache_key) {
+  pipeline::ResourcePtr resource;
+  const auto &it = jit_forward_resource.find(cache_key);
+  if (it == jit_forward_resource.end()) {
+    if (cache_hit) {
+      MS_LOG(WARNING) << "Can not find cached resource for func graph: " << fg->ToString();
+    }
+    resource = std::make_shared<pipeline::Resource>();
+    resource->set_func_graph(fg);
+    auto manager = resource->manager();
+    manager->AddFuncGraph(resource->func_graph(), true);
+    resource->SetBackendAsync([]() { return compile::CreateBackend(); });
+    (void)TaskEmitAction(resource);
+    (void)ExecuteAction(resource);
+    jit_forward_resource[cache_key] = resource;
+  } else {
+    resource = it->second;
+  }
+  compile::VmEvalFuncPtr run = resource->GetResult(pipeline::kOutput).cast<compile::VmEvalFuncPtr>();
+  auto result = (*run)(arg_list);
+  MS_LOG(INFO) << "Finish running funcgraph: " << fg->ToString() << " , result: " << result.ToString();
+  return result;
+}
+
+bool JitOutputHasDict(const abstract::AbstractBasePtr &abs) {
+  MS_EXCEPTION_IF_NULL(abs);
+  if (abs->isa<abstract::AbstractDictionary>()) {
+    return true;
+  }
+  if (abs->isa<abstract::AbstractSequence>()) {
+    const auto &abs_sequence = abs->cast<abstract::AbstractSequencePtr>();
+    return std::any_of(abs_sequence->elements().begin(), abs_sequence->elements().end(),
+                       [](const abstract::AbstractBasePtr &item) { return JitOutputHasDict(item); });
+  }
+  return false;
 }
 }  // namespace
 
 void ClearAutoGradCache() {
   pass_grad_graph_.clear();
+  jit_forward_resource.clear();
   bprop_pass::ClearCache();
   PyNativeAlgo::AutoGradUtil::ClearAutoGradStaticCache();
+}
+
+void ClearFuncGraphCNodeAbstract(const FuncGraphPtr &func_graph) {
+  std::vector<AnfNodePtr> nodes = TopoSort(func_graph->get_return(), SuccDeeperSimple);
+  for (const auto &node : nodes) {
+    if (node == nullptr || node->isa<Parameter>() || node->isa<mindspore::ValueNode>()) {
+      continue;
+    }
+    node->set_abstract(nullptr);
+    MS_LOG(DEBUG) << "Abstract of node " << node->DebugString() << " is set to nullptr";
+  }
 }
 
 std::pair<bool, FuncGraphPtr> IrBprop::GetBpropGraph(const GradParamPtr &grad_param) {
   MS_EXCEPTION_IF_NULL(grad_param);
   const auto it = pass_grad_graph_.find(grad_param->graph_cache_key);
   bool cache_hit = (it != pass_grad_graph_.end());
-  if (grad_param->is_control_flow || grad_param->is_jit_self_dynamic_shape) {
-    MS_LOG(DEBUG) << "Get control flow graph or dynamic shape";
-    return std::make_pair(cache_hit, GetBpropGraphFromFprop(grad_param));
-  }
-  return std::make_pair(cache_hit, GetBpropGraphFromExpander(grad_param));
+  return std::make_pair(cache_hit, GetBpropGraphFromFprop(grad_param));
 }
 
 void IrBprop::BuildCustomBpropCNode(const CNodePtr &cnode, const PrimitivePtr &prim, std::vector<CNodePtr> *outputs) {
@@ -449,147 +493,82 @@ AbstractBasePtr IrBprop::BuildForwardLastNode() {
 FuncGraphPtr IrBprop::GetBpropGraphFromFprop(const GradParamPtr &grad_param) {
   MS_EXCEPTION_IF_NULL(grad_param);
   FuncGraphPtr after_opt_fg = nullptr;
-  // Find ad graph in cache
+  FuncGraphPtr forward_fg = nullptr;
+  JitAdGradPtr jit_adgrad_processer = nullptr;
+
+  // Determine if forward result is needed, eg: second grad for high grad no need
+  const bool need_forward_result = (grad_param->op_grad_info->out_value == nullptr);
+  // Determine if forward node reuse is needed, first grad for high grad is ir_grad, no need reuse forward node
+  const bool need_reuse_forward_node = need_forward_result && grad_param->is_func_grad;
+  MS_LOG(INFO) << "Get Bprop from fprop, need forward result: " << need_forward_result
+               << " , need reuse forward node: " << need_reuse_forward_node
+               << " , is func grad: " << grad_param->is_func_grad;
+
+  // Check cache for existing graphs
   const auto it = pass_grad_graph_.find(grad_param->graph_cache_key);
-  bool cache_hit = (it != pass_grad_graph_.end());
+  bool cache_hit = it != pass_grad_graph_.end();
   if (cache_hit) {
     MS_LOG(DEBUG) << "Get ad grad graph by cache";
-    after_opt_fg = BasicClone(it->second);
+    forward_fg = it->second.first;
+    after_opt_fg = it->second.second;
   } else {
-    auto bprop_builder = std::make_shared<FuncGraph>();
-    bprop_builder->debug_info()->set_name("bprop_builder");
+    auto primal_graph = grad_param->fg;
+    pipeline::ResourcePtr resource = std::make_shared<pipeline::Resource>();
+    (void)primal_graph->transforms().erase(ops::kGrad);
+    auto opt = opt::Optimizer::MakeEmptyOptimizer(resource);
+    opt->set_is_first_order_j(grad_param->is_first_order_grad);
+    auto grad_graph = ad::Grad(primal_graph, opt);
+    MS_EXCEPTION_IF_NULL(grad_graph);
+    // Generate new forward and bprop graphs
+    jit_adgrad_processer = std::make_shared<JitAdGrad>(grad_graph, grad_param->op_grad_info->input_abs,
+                                                       grad_param->op_grad_info->input_value,
+                                                       grad_param->op_grad_info->out_abs, need_reuse_forward_node);
+    forward_fg = jit_adgrad_processer->GenerateForwardGraph(grad_param->source_fg);
+    PyNativeAlgo::Common::DumpGraphIR("opt_forward.ir", forward_fg);
+  }
 
-    AnfNodePtrList fprop_app_inputs{NewValueNode(grad_param->fg)};
-    for (const auto &abs : grad_param->op_grad_info->input_abs) {
-      auto param = bprop_builder->add_parameter();
-      param->set_abstract(abs);
-      (void)fprop_app_inputs.emplace_back(param);
+  // Prepare argument list for graph execution
+  VectorRef arg_list;
+  std::transform(grad_param->op_grad_info->input_value.begin(), grad_param->op_grad_info->input_value.end(),
+                 std::back_inserter(arg_list), [](const ValuePtr &value) { return value; });
+  grad_param->args = arg_list;
+  grad_param->added_args.clear();
+  // Execute forward graph if needed
+  if (need_forward_result) {
+    auto forward_result = GetGraphResult(forward_fg, grad_param->args, cache_hit, grad_param->graph_cache_key);
+    py::object res = pipeline::BaseRefToPyDataWithUserData(forward_result, forward_fg->output()->abstract());
+    MS_LOG(DEBUG) << "Run forward graph get result: " << py::str(res);
+    py::object forward_data = res;
+    if (need_reuse_forward_node) {
+      auto vector_result = utils::cast<VectorRef>(forward_result);
+      forward_result = vector_result[kIndex0];
+      forward_data = py::cast<py::tuple>(forward_data)[0];
+      VectorRef added_args(vector_result.begin() + 1, vector_result.end());
+      grad_param->added_args = added_args;
     }
-    auto fprop_app = bprop_builder->NewCNode(fprop_app_inputs);
-    // Get bprop from fprop_fg, it is 2th output of fprop_fg
-    auto get_bprop = bprop_builder->NewCNode(
-      {NewValueNode(prim::kPrimTupleGetItem), fprop_app, NewValueNode(static_cast<int64_t>(kIndex1))});
+    grad_param->op_grad_info->out_value = PyNativeAlgo::DataConvert::PyObjToValue(forward_data);
+  }
+  MS_EXCEPTION_IF_NULL(grad_param->op_grad_info->out_value);
+  grad_param->jit_out_has_dict = JitOutputHasDict(grad_param->op_grad_info->out_value->ToAbstract());
+  if (grad_param->jit_out_has_dict || grad_param->source_fg->output()->abstract()->isa<abstract::AbstractAny>()) {
+    MS_LOG(INFO) << "Forward output has dict, may need reset dout abstract.";
+    grad_param->op_grad_info->out_abs =
+      PyNativeAlgo::Common::SetAbstractValueToAnyValue(grad_param->op_grad_info->out_value->ToAbstract());
+  }
 
-    AnfNodePtrList node_list{get_bprop};
-    auto dout = bprop_builder->add_parameter();
-    dout->set_abstract(grad_param->op_grad_info->out_abs);
-    (void)node_list.emplace_back(dout);
-    auto call_bprop = bprop_builder->NewCNode(node_list);
-
-    AnfNodePtrList actual_out{NewValueNode(prim::kPrimMakeTuple)};
-    for (size_t i = 0; i < grad_param->input_size; ++i) {
-      // Index 0 env, skip
-      auto out =
-        bprop_builder->NewCNode({NewValueNode(prim::kPrimTupleGetItem), call_bprop, NewValueNode(SizeToLong(i + 1))});
-      (void)actual_out.emplace_back(out);
-    }
-    bprop_builder->set_output(bprop_builder->NewCNode(actual_out));
-    // Call pass for optimize graph, such as inline
-    after_opt_fg = OptimizeBpropBuilder(bprop_builder, grad_param);
-    PlantFuncGradBpropGraphDout(grad_param, after_opt_fg);
+  if (!cache_hit) {
+    jit_adgrad_processer->set_forward_output_abs(grad_param->op_grad_info->out_abs);
+    after_opt_fg = jit_adgrad_processer->GenerateBpropGraph();
+    PostProcessBpropBuilder(after_opt_fg, grad_param);
     if (grad_param->is_func_grad && grad_param->is_control_flow) {
       after_opt_fg = LiftingClone(after_opt_fg);
     }
     if (grad_param->is_jit_graph || !grad_param->use_dynamic_shape_process) {
-      pass_grad_graph_[grad_param->graph_cache_key] = BasicClone(after_opt_fg);
+      pass_grad_graph_[grad_param->graph_cache_key] = {forward_fg, after_opt_fg};
     }
   }
+  PyNativeAlgo::Common::DumpGraphIR("opt_backward.ir", after_opt_fg);
   return after_opt_fg;
-}
-
-FuncGraphPtr IrBprop::GetBpropGraphFromExpander(const GradParamPtr &grad_param) {
-  // Find ad graph in cache
-  if (grad_param->is_jit_graph || !grad_param->use_dynamic_shape_process) {
-    const auto it = pass_grad_graph_.find(grad_param->graph_cache_key);
-    if (it != pass_grad_graph_.end()) {
-      MS_LOG(DEBUG) << "Get ad grad graph by cache";
-      return BasicClone(it->second);
-    }
-  } else {
-    pass_grad_graph_.clear();
-  }
-
-  // Create new ad param for graph ad
-  PyNativeAlgo::Common::DumpGraphIR("ad_input_graph.ir", grad_param->fg);
-  auto current_ad_param = ad_param_;
-  ad_param_ = std::make_shared<AdParam>();
-  if (ad_param_->tape_->debug_info() != nullptr) {
-    ad_param_->tape_->debug_info()->set_name("ad_graph");
-  }
-  bprop_graph_run_by_single_op_ = bprop_graph_run_by_single_op_ || grad_param->use_dynamic_shape_process;
-
-  GradGraphByExpander(grad_param);
-
-  if (ad_param_->last_node_ != nullptr) {
-    // Set dout parameter
-    const auto last_prim = GetCNodePrimitive(ad_param_->last_node_);
-    if (kMonadOp.find(last_prim->name()) != kMonadOp.end()) {
-      ad_param_->last_node_ = common::AnfAlgo::VisitKernelWithReturnType(
-                                ad_param_->last_node_, 0, false, {prim::kPrimTupleGetItem, prim::kPrimMakeTuple})
-                                .first;
-    }
-    if (ad_param_->anfnode_to_variable_adjoint_.count(ad_param_->last_node_) == 0) {
-      MS_LOG(EXCEPTION) << "Can not find last node" << ad_param_->last_node_->DebugString();
-    }
-    ad_param_->last_variable_ = ad_param_->anfnode_to_variable_adjoint_[ad_param_->last_node_];
-    auto ad_graph_dout = ad_param_->tape_->add_parameter();
-    ad_graph_dout->set_abstract(ad_param_->last_node_->abstract());
-    ad_param_->last_variable_->ir_function_node()->UpdateAccumulativeDout(ad_graph_dout);
-    (void)BackPropagate();
-  } else {
-    // Just have a return node
-    auto ad_graph_dout = ad_param_->tape_->add_parameter();
-    ad_graph_dout->set_abstract(grad_param->fg->output()->abstract());
-    if (ad_graph_dout->debug_info() != nullptr) {
-      ad_graph_dout->debug_info()->set_name("sens");
-    }
-    ad_param_->sens_value_ = grad_param->op_grad_info->out_value;
-    (void)BuildForwardLastNode();
-    // Update dout
-    MS_EXCEPTION_IF_NULL(ad_param_->last_variable_);
-    if (ad_param_->last_variable_->is_need_grad()) {
-      ad_param_->last_variable_->ir_function_node()->UpdateAccumulativeDout(ad_graph_dout);
-    }
-    (void)BackPropagate();
-  }
-
-  AnfNodePtrList outputs{NewValueNode(prim::kPrimMakeTuple)};
-  abstract::AbstractBasePtrList out_abs_list;
-  for (const auto &node : grad_param->fg->parameters()) {
-    (void)outputs.emplace_back(ad_param_->anfnode_to_variable_adjoint_.at(node)->RealDout());
-    (void)out_abs_list.emplace_back(outputs.back()->abstract());
-  }
-  auto ad_graph_out = ad_param_->tape_->FuncGraph::NewCNode(outputs);
-  ad_graph_out->set_abstract(std::make_shared<abstract::AbstractTuple>(out_abs_list));
-  ad_param_->tape_->set_output(ad_graph_out);
-  auto ad_graph = ad_param_->tape_;
-  auto abs_seq = ad_graph->parameters().empty()
-                   ? nullptr
-                   : ad_graph->parameters().back()->abstract()->cast<abstract::AbstractSequencePtr>();
-  if (abs_seq != nullptr && !abs_seq->dynamic_len() && grad_param->is_jit_graph &&
-      grad_param->use_dynamic_shape_process) {
-    auto manager = MakeManager();
-    MS_EXCEPTION_IF_NULL(manager);
-    manager->AddFuncGraph(ad_graph);
-    PyNativeAlgo::Common::ProcessTupleParam(ad_graph, ad_graph->parameters().size() - kIndex1);
-  }
-  PyNativeAlgo::Common::DumpGraphIR("ad_output_graph.ir", ad_graph);
-
-  // Plant dout tuple
-  PlantFuncGradBpropGraphDout(grad_param, ad_graph);
-
-  // Save ad graph in cache
-  if (grad_param->is_jit_graph || !grad_param->use_dynamic_shape_process) {
-    pass_grad_graph_[grad_param->graph_cache_key] = BasicClone(ad_graph);
-  }
-  // Replace cnode with valuenode for reduce compute
-  bool jit_by_value = grad_param->is_jit_graph && grad_by_value_;
-  if (jit_by_value) {
-    PyNativeAlgo::Common::ReplaceCNodeWithValueNode(ad_graph);
-  }
-  // Restore ad param
-  ad_param_ = current_ad_param;
-  return ad_graph;
 }
 
 void IrBprop::Replace(const AnfNodePtr &old_node, const AnfNodePtr &new_node, expander::bprop::UserType *user,
