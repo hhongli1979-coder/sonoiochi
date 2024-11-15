@@ -710,10 +710,6 @@ bool IsEnableAclnn(const KernelGraphPtr &kernel_graph, const AnfNodePtr &node) {
     }
   }
 
-  if (kernel_graph->is_from_single_op()) {
-    return false;
-  }
-
   static bool special_format = GetFormatMode() == "0";
   if (special_format && !kernel_graph->is_dynamic_shape()) {
     return false;
