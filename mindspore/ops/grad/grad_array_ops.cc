@@ -1704,6 +1704,34 @@ REG_BPROP_BUILDER("IndexFill").SetUnusedInputs({i0, i4}).SetBody(BODYFUNC(ib) {
   return {x_grad, ib->OutZeros(dim), ib->OutZeros(indices), zero_value};
 });
 
+REG_BPROP_BUILDER("IndexFillScalar").SetUnusedInputs({i0, i4}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto dim = ib->GetInput(kIndex1);
+  auto indices = ib->GetInput(kIndex2);
+  auto value = ib->GetInput(kIndex3);
+  auto dout = ib->GetInput(kIndex5);
+  auto zero_value = ib->ZerosLike(value);
+  auto x_grad = ib->Emit("IndexFillScalar", {dout, dim, indices, zero_value});
+  return {x_grad, ib->OutZeros(dim), ib->OutZeros(indices), ib->OutZeros(value)};
+});
+
+REG_BPROP_BUILDER("IndexFillTensor").SetUnusedInputs({i0, i4}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto dim = ib->GetInput(kIndex1);
+  auto indices = ib->GetInput(kIndex2);
+  auto value = ib->GetInput(kIndex3);
+  auto dout = ib->GetInput(kIndex5);
+  auto zero_value = ib->ZerosLike(value);
+  auto false_value = ib->Value(false);
+
+  auto index_unsorted = ib->Unique2(indices, false_value, false_value, false_value);
+  auto index_unsorted_first = ib->TupleGetItem(index_unsorted, kIndex0);
+  auto index_select_answer = ib->Emit("IndexSelect", {dout, dim, index_unsorted_first});
+  auto index_sum = ib->SumExt(index_select_answer, ib->EmitValue(kNone), ib->Value(false), ib->EmitValue(kNone));
+  auto x_grad = ib->Emit("IndexFillScalar", {dout, dim, indices, ib->Value<int64_t>(0)});
+  return {x_grad, ib->OutZeros(dim), ib->OutZeros(indices), index_sum};
+});
+
 REG_BPROP_BUILDER("UnsortedSegmentSum").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib) {
   auto segment_ids = ib->GetInput(kIndex1);
   auto num_segments = ib->GetInput(kIndex2);
