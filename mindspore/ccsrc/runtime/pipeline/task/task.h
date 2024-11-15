@@ -20,6 +20,7 @@
 #include <cstdint>
 #include <exception>
 #include "include/backend/visible.h"
+#include "mindspore/core/include/utils/log_adapter.h"
 
 namespace mindspore {
 namespace runtime {
@@ -41,7 +42,7 @@ enum class KernelTaskType { kNORMAL_VIEW_TASK = 0, kCONTIGUOUS_TASK, kCOPY_TASK 
 
 class BACKEND_EXPORT AsyncTask {
  public:
-  explicit AsyncTask(TaskType task_type) : task_type_(task_type) {}
+  explicit AsyncTask(TaskType task_type) : task_type_(task_type), trace_id_(mindspore::tl_trace_info.trace_id()) {}
   virtual ~AsyncTask() = default;
   virtual void Run() = 0;
   virtual bool RunWithRet() { return false; }
@@ -50,11 +51,13 @@ class BACKEND_EXPORT AsyncTask {
   TaskType task_type() const { return task_type_; }
   uint64_t task_id() const { return task_id_; }
   void set_task_id(uint64_t task_id) { task_id_ = task_id; }
+  uint32_t trace_id() { return trace_id_; }
   static uint64_t MakeId();
 
  protected:
   TaskType task_type_;
   uint64_t task_id_{MakeId()};
+  uint64_t trace_id_{0};
 };
 
 class ExitTask : public AsyncTask {
