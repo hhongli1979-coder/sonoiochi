@@ -846,16 +846,14 @@ void GradExecutor::SetForwardLastNodeInfo(const ValuePtr &v) const {
     auto coo_tensorptr = v->cast<tensor::COOTensorPtr>();
     value = coo_tensorptr->GetValues();
   }
-  // Set last output abstract and will be used for sens
-  auto fake_v = PyNativeAlgo::Common::CreateFakeValueWithoutDeviceAddress(value);
-  (void)PyNativeAlgo::Common::SetValueGradInfo(fake_v, InputType::kOpOutput);
-  top_cell()->SetLastOutputValueForwardOutputFlag(fake_v);
+  (void)PyNativeAlgo::Common::SetValueGradInfo(value, InputType::kOpOutput);
+  top_cell()->SetLastOutputValueForwardOutputFlag(value);
   if (forward()->enable_async()) {
     auto auto_grad_cell_ptr = top_cell()->auto_grad_cell_ptr();
-    auto task = [auto_grad_cell_ptr, fake_v]() { auto_grad_cell_ptr->UpdateOutputNodeOfTopCell(fake_v); };
+    auto task = [auto_grad_cell_ptr, value]() { auto_grad_cell_ptr->UpdateOutputNodeOfTopCell(value); };
     DispatchGradQueueTask(std::move(task));
   } else {
-    top_cell()->auto_grad_cell_ptr()->UpdateOutputNodeOfTopCell(fake_v);
+    top_cell()->auto_grad_cell_ptr()->UpdateOutputNodeOfTopCell(value);
   }
 }
 
