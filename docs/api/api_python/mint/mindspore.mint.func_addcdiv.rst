@@ -17,7 +17,7 @@ mindspore.mint.addcdiv
         - **value** (Union[Tensor, Number]) - tensor1 / tensor2的乘数。默认值： 1 
 
     返回：
-        Tensor，具有与 `tensor1`/ `tensor2`相同的shape和dtype。
+        Tensor，具有与 `tensor1`/ `tensor2` 相同的shape和dtype。
 
     异常：
         - **TypeError** - 如果 `tensor1` 、 `tensor2`、 `input` 不是Tensor。

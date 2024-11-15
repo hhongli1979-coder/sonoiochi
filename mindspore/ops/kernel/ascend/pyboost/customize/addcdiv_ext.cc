@@ -23,13 +23,12 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr AddcdivExtAscendCustomize(const std::shared_ptr<OpRunner> &op ,const BaseTensorPtr &input_tensor, 
+tensor::BaseTensorPtr AddcdivExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
   const BaseTensorPtr &tensor1_tensor, const BaseTensorPtr &tensor2_tensor, const ScalarPtr &value) {
   OpRunner::InferOpOutput(op, input_tensor, tensor1_tensor, tensor2_tensor, value);
 
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor, tensor1_tensor, tensor2_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
-  
   // Async
   PyBoostUtils::DispatchRun(
   std::make_shared<runtime::PyBoostDeviceTask>(
@@ -40,12 +39,10 @@ tensor::BaseTensorPtr AddcdivExtAscendCustomize(const std::shared_ptr<OpRunner> 
       PyBoostUtils::MallocOpInputs(device_context, input_tensor, tensor1_tensor, tensor2_tensor);
       // Malloc for output tensors
       PyBoostUtils::MallocOpOutputs(device_context, outputs);
-  
       MS_LOG(DEBUG) <<"Call Addcdiv start ";
-      LAUNCH_ACLNN(aclnnAddcdiv, device_context, op->stream_id(), input_tensor, tensor1_tensor, tensor2_tensor, value, outputs[0]);
+      LAUNCH_ACLNN(aclnnAddcdiv, device_context, op->stream_id(), input_tensor, tensor1_tensor,tensor2_tensor, value, outputs[0]);
       MS_LOG(DEBUG) <<"Launch Addcdiv end ";
-    }
-  )
+    })
   );
   op->CreateOutputSimpleInfoForView();
   return op->output(0);
