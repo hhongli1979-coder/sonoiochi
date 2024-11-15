@@ -1663,12 +1663,13 @@ void KernelGraphMgr::CacheKernelGraph(const std::vector<KernelGraphPtr> &kgs) {
   // cache root graph and subgraph id
   const std::string &backinfo_json_path = cache_path + kControlNodeJsonSuffix;
   MS_LOG(DEBUG) << "Backinfo json path:" << backinfo_json_path;
+  MS_LOG(ERROR) << "--------------Backinfo json: " << backinfo_json_path;
   nlohmann::json new_data_json;
   nlohmann::json backinfo_json;
-  std::vector<std::string> graph_ids;
-  graph_ids.push_back(std::to_string(kg->graph_id()));
+  std::vector<GraphId> graph_ids;
+  graph_ids.push_back(kg->graph_id());
   for (const auto &graph : child_graphs) {
-    graph_ids.push_back(std::to_string(graph->graph_id()));
+    graph_ids.push_back(graph->graph_id());
   }
   new_data_json[kRootGraphForSingleCache] = graph_ids;
   backinfo_json[kRootToSubGraphs] = new_data_json;

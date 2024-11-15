@@ -534,16 +534,21 @@ bool MindRTBackendBase::CacheCompileGraphs() {
     }
     MS_LOG(INFO) << "Status record: Start cache backend kernel graph.";
     graph_compiler_->CacheGraphKbk(graphs);
+    MS_LOG(ERROR) << "---------------";
     bool is_dump_control_node_cache = DumpBackendInfo();
     if (is_dump_control_node_cache) {
+      MS_LOG(ERROR) << "---------------";
       MS_LOG(INFO) << "Dump control node cache success.";
     } else {
+      MS_LOG(ERROR) << "---------------";
       MS_LOG(INFO) << "Dump control node cache failed.";
       return false;
     }
+    MS_LOG(ERROR) << "---------------";
     MS_LOG(INFO) << "Status record: End cache backend kernel graph.";
     return true;
   } catch (std::exception &e) {
+    MS_LOG(ERROR) << "---------------";
     MS_LOG(WARNING) << "Fail to dump backend compile cache, error info:" << e.what();
     return false;
   }
@@ -562,20 +567,25 @@ bool MindRTBackendBase::DumpBackendInfo() {
   auto cache_path = context.GetBackendGraphCachePath(func_graph);
   auto backinfo_json_path = cache_path + kControlNodeJsonSuffix;
   MS_LOG(DEBUG) << "Json path:" << backinfo_json_path;
+  MS_LOG(ERROR) << "--------------Backinfo json: " << backinfo_json_path;
   std::ifstream backinfo_json_stream(backinfo_json_path);
   nlohmann::json backinfo_json;
   if (!backinfo_json_stream.good()) {
+    MS_LOG(ERROR) << "--------------";
     MS_LOG(INFO) << "Backinfo json: " << backinfo_json_path << " does not exist. So make new Backinfo json file.";
   } else {
     if (!backinfo_json_stream.is_open()) {
+      MS_LOG(ERROR) << "--------------Backinfo json: " << backinfo_json_path;
       MS_LOG(ERROR) << "Load backinfo json file: " << backinfo_json_path << " error, backend graph cache missed.";
       return false;
     }
     backinfo_json_stream >> backinfo_json;
+    MS_LOG(ERROR) << "--------------";
     MS_LOG(INFO) << "Load backinfo json file: " << backinfo_json_path << " succeed.";
     backinfo_json_stream.close();
+    MS_LOG(ERROR) << "--------------";
   }
-
+  MS_LOG(ERROR) << "--------------";
   nlohmann::json new_data_json;
   std::vector<nlohmann::json> kernel_graph_to_device_context_json;
   // Save graph_id_to_device_context_;
@@ -646,6 +656,7 @@ bool MindRTBackendBase::DumpBackendInfo() {
   new_data_json[kMsExcutionMode] = ms_execution_mode_;
   backinfo_json[kControlNodeCache] = new_data_json;
   context.Clear();
+  MS_LOG(ERROR) << "-------------- backinfo_json_path" << backinfo_json_path;
   return Common::SaveStringToFile(backinfo_json_path, backinfo_json.dump());
 }
 
@@ -660,7 +671,7 @@ bool MindRTBackendBase::LoadBackendInfo() {
   auto cache_path = context.GetBackendGraphCachePath(func_graph);
   auto json_path = cache_path + kControlNodeJsonSuffix;
   MS_LOG(DEBUG) << "Json path: " << json_path;
-
+  MS_LOG(ERROR) << "---------------load json file: " << json_path;
   nlohmann::json data_json;
   std::ifstream json_stream(json_path);
   if (!json_stream.is_open()) {
@@ -898,6 +909,7 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
   }
 
   if (ExportCompileCacheKBK(func_graph, device_context->GetDeviceType(), run_mode) && !load_compile_cache) {
+    MS_LOG(ERROR) << "--------------";
     PROF_START(save_backend_compile_cache);
     bool is_success = CacheCompileGraphs();
     PROF_END(save_backend_compile_cache);
