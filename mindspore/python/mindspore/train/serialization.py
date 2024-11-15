@@ -1196,13 +1196,16 @@ def obfuscate_model(obf_config, **kwargs):
 
 
 def _load_into_param_dict(ckpt_file_name, parameter_dict, specify_prefix, filter_prefix, choice_func, dec_key,
-                          dec_mode, crc_check, format):
+                          dec_mode, crc_check, format, low_mem_usage):
     """load parameter into parameter_dict"""
     ckpt_file_name = _check_ckpt_file_name(ckpt_file_name, format)
     if format == "safetensors":
         with safe_open(ckpt_file_name, framework='np') as f:
             for k in f.keys():
-                parameter_dict[k] = Parameter(f.get_tensor(k))
+                if low_mem_usage:
+                    parameter_dict[k] = f.get_slice(k)
+                else:
+                    parameter_dict[k] = Parameter(f.get_tensor(k))
         return
     checkpoint_list = _parse_ckpt_proto(ckpt_file_name, dec_key, dec_mode, crc_check)
     try:
@@ -1263,9 +1266,28 @@ def _load_into_param_dict(ckpt_file_name, parameter_dict, specify_prefix, filter
                                        "failed to load the checkpoint file {}.".format(ckpt_file_name)) from e
 
 
+def _net_param_broadcast(net, remove_redundancy):
+    """"""
+    if remove_redundancy:
+        parallel_mode = context.get_auto_parallel_context("parallel_mode")
+        if parallel_mode == "stand_alone":
+            raise TypeError(f"The deduplication feature for loading checkpoint can only be used "
+                            f"in parallel scenarios, but got {parallel_mode}.")
+        if not net.compile_cache and not net.parameter_layout_dict:
+            raise ValueError("When loading a parameter dict that has removed redundancy, "
+                             "the network should be compiled.")
+        param_layout = net.parameter_layout_dict
+        rank_id = get_rank()
+        device_num = _get_device_num()
+        stage_num = _get_auto_parallel_context("pipeline_stages")
+        chunk_size = device_num // stage_num
+        initial_rank = (rank_id // chunk_size) * chunk_size
+        _single_parameter_broadcast(net, param_layout, rank_id, initial_rank)
+
+
 def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=None,
                     dec_key=None, dec_mode="AES-GCM", specify_prefix=None, choice_func=None,
-                    crc_check=False, remove_redundancy=False, format="ckpt"):
+                    crc_check=False, remove_redundancy=False, format="ckpt", low_mem_usage=False):
     """
     Load checkpoint info from a specified file.
 
@@ -1302,13 +1324,18 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
             Redundancy removal refers to eliminating redundant data in data parallelism mode. Default: ``False`` , means
             redundant-free loading is not enabled.
         format (str): Format of the input file, can be "ckpt" or "safetensors". Default: "ckpt".
+        low_mem_usage (bool, optional): Whether to enable memory optimization. Memory optimization only takes effect for
+            Safetensors files. After enabling memory optimization, the value of the return value will be of
+            the `PySafeSlice` type from Safetensors, and the actual value of the parameter cannot be obtained.
+            Default: False, meaning memory optimization is not enabled.
 
     Returns:
         Dict, key is parameter name, value is a Parameter or string. When the `append_dict` parameter of
         :func:`mindspore.save_checkpoint` and the `append_info` parameter of :class:`mindspore.train.CheckpointConfig`
         are used to save the checkpoint, `append_dict` and `append_info` are dict types, and their value are string,
         then the return value obtained by loading checkpoint is string, and in other cases the return value is
-        Parameter.
+        Parameter. After enabling memory optimization, the return value can only be used in the context of
+        loading models with the :func:`mindspore.load_param_into_net` .
 
     Raises:
         ValueError: Checkpoint file's format is incorrect.
@@ -1379,7 +1406,7 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
                 parameter_dict[key] = Parameter(Tensor(value[0]), name=key)
     else:
         _load_into_param_dict(ckpt_file_name, parameter_dict, specify_prefix, filter_prefix, choice_func, dec_key,
-                              dec_mode, crc_check, format)
+                              dec_mode, crc_check, format, low_mem_usage)
 
     if not parameter_dict:
         raise ValueError(f"The loaded parameter dict is empty after filter or specify, please check whether "
@@ -1677,7 +1704,8 @@ def load_param_into_net(net, parameter_dict, strict_load=False, remove_redundanc
     """
     _check_load_param_into_net(net, parameter_dict)
     for key, value in parameter_dict.items():
-        if not isinstance(key, str) or not isinstance(value, (Parameter, str, list)):
+        if not isinstance(key, str) or not (
+                isinstance(value, (Parameter, str, list)) or str(type(value)) == "<class 'builtins.PySafeSlice'>"):
             logger.critical("Load parameters into net failed.")
             msg = ("For 'parameter_dict', the element in the argument 'parameter_dict' should be a "
                    "'str' and 'Parameter' , but got {} and {}.".format(type(key), type(value)))
@@ -1699,10 +1727,13 @@ def load_param_into_net(net, parameter_dict, strict_load=False, remove_redundanc
             if isinstance(param, MapParameter):
                 param.import_data(parameter_dict[param.name])
                 continue
-            # Add has attr protection when load server checkpoint file on worker.
-            if not hasattr(parameter_dict[param.name], "data"):
+            if str(type(parameter_dict[param.name])) == "<class 'builtins.PySafeSlice'>":
+                new_param = Parameter(parameter_dict[param.name][:])
+            elif not hasattr(parameter_dict[param.name], "data"):
+                # Add has attr protection when load server checkpoint file on worker.
                 continue
-            new_param = parameter_dict[param.name]
+            else:
+                new_param = parameter_dict[param.name]
             _update_param(param, new_param, strict_load)
             ckpt_not_load.remove(param.name)
         else:
@@ -1720,21 +1751,8 @@ def load_param_into_net(net, parameter_dict, strict_load=False, remove_redundanc
                        "the redundant loading is not enabled, but the loaded checkpoint is saved with "
                        "redundancy removed. ".format(len(param_not_load)))
         logger.warning("{} are not loaded.".format(param_not_load))
-    if remove_redundancy:
-        parallel_mode = context.get_auto_parallel_context("parallel_mode")
-        if parallel_mode == "stand_alone":
-            raise TypeError(f"The deduplication feature for loading checkpoint can only be used "
-                            f"in parallel scenarios, but got {parallel_mode}.")
-        if not net.compile_cache and not net.parameter_layout_dict:
-            raise ValueError("When loading a parameter dict that has removed redundancy, "
-                             "the network should be compiled.")
-        param_layout = net.parameter_layout_dict
-        rank_id = get_rank()
-        device_num = _get_device_num()
-        stage_num = _get_auto_parallel_context("pipeline_stages")
-        chunk_size = device_num // stage_num
-        initial_rank = (rank_id // chunk_size) * chunk_size
-        _single_parameter_broadcast(net, param_layout, rank_id, initial_rank)
+
+    _net_param_broadcast(net, remove_redundancy)
 
     return param_not_load, ckpt_not_load
 
