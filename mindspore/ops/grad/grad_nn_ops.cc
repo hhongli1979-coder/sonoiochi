@@ -528,6 +528,8 @@ REG_BPROP_BUILDER("MaxPool").SetBody(BODYFUNC(ib) {
   return {dx};
 });
 
+REG_BPROP_BUILDER("Generator").SetBody(ReturnZeros);
+
 REG_BPROP_BUILDER("Embedding").SetUnusedInputs({i3, i4, i6}).SetBody(BODYFUNC(ib) {
   auto input = ib->GetInput(kIndex0);
   auto weight = ib->GetInput(kIndex1);
