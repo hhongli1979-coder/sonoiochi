@@ -40,49 +40,6 @@ uint64_t ElewiseBinary::GenTilingCacheKey(const std::vector<KernelTensor *> &inp
                                                          inputs[kIndex1]->dtype_id());
 }
 
-class InternalAdd : public ElewiseBinary {
- public:
-  InternalAdd() : ElewiseBinary("Add") {}
-  ~InternalAdd() = default;
-
- protected:
-  void SetComputeType(internal::OpParamPtr param_ptr) override {}
-  internal::OpParamPtr CreateOpParam(const std::vector<KernelTensor *> &inputs,
-                                     const std::vector<KernelTensor *> &outputs) override {
-    auto param_ptr = std::make_shared<internal::AddParam>();
-    param_ptr->opId = internal::OpId::Add;
-    param_ptr->input1_dtype_ = InternalKernelUtils::ToInternalDType(inputs[kIndex0]->dtype_id());
-    param_ptr->input2_dtype_ = InternalKernelUtils::ToInternalDType(inputs[kIndex1]->dtype_id());
-    param_ptr->input1_dims_ = internal::VecToSVec<int64_t>(inputs[kIndex0]->GetShapeVector());
-    param_ptr->input2_dims_ = internal::VecToSVec<int64_t>(inputs[kIndex1]->GetShapeVector());
-    internal::ElewiseParam op_param;
-    op_param.elewiseType = internal::ElewiseParam::ELEWISE_ADD;
-    param_ptr->specificParam = op_param;
-    return std::static_pointer_cast<internal::OpParam>(param_ptr);
-  }
-};
-
-class InternalSub : public ElewiseBinary {
- public:
-  InternalSub() : ElewiseBinary("Sub") {}
-  ~InternalSub() = default;
-
- protected:
-  void SetComputeType(internal::OpParamPtr param_ptr) override {}
-  internal::OpParamPtr CreateOpParam(const std::vector<KernelTensor *> &inputs,
-                                     const std::vector<KernelTensor *> &outputs) override {
-    auto param_ptr = std::make_shared<internal::SubParam>();
-    param_ptr->opId = internal::OpId::Sub;
-    internal::ElewiseParam op_param;
-    op_param.elewiseType = internal::ElewiseParam::ELEWISE_SUB;
-    param_ptr->specificParam = op_param;
-    param_ptr->input1_dims_ = internal::VecToSVec<int64_t>(inputs[kIndex0]->GetShapeVector());
-    param_ptr->input2_dims_ = internal::VecToSVec<int64_t>(inputs[kIndex1]->GetShapeVector());
-
-    return std::static_pointer_cast<internal::OpParam>(param_ptr);
-  }
-};
-
 class InternalEqual : public ElewiseBinary {
  public:
   InternalEqual() : ElewiseBinary("Equal") {}
@@ -145,17 +102,12 @@ REG_MS_TO_INTERNAL_OUT_TENSOR_IDX_MAP(Add, OUTPUT_NUM_1, INDEX_0);
 MS_INTERNAL_KERNEL_FACTORY_REG(Sub, InternalSub);
 REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(Sub, INPUT_NUM_2, INDEX_0, INDEX_1);
 REG_MS_TO_INTERNAL_OUT_TENSOR_IDX_MAP(Sub, OUTPUT_NUM_1, INDEX_0);
+
 MS_INTERNAL_KERNEL_FACTORY_REG(Equal, InternalEqual);
 REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(Equal, INPUT_NUM_2, INDEX_0, INDEX_1);
 REG_MS_TO_INTERNAL_OUT_TENSOR_IDX_MAP(Equal, OUTPUT_NUM_1, INDEX_0);
 MS_INTERNAL_KERNEL_FACTORY_REG(Less, InternalLess);
 REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(Less, INPUT_NUM_2, INDEX_0, INDEX_1);
 REG_MS_TO_INTERNAL_OUT_TENSOR_IDX_MAP(Less, OUTPUT_NUM_1, INDEX_0);
-MS_INTERNAL_KERNEL_FACTORY_REG(Mul, InternalMul);
-REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(Mul, INPUT_NUM_2, INDEX_0, INDEX_1);
-REG_MS_TO_INTERNAL_OUT_TENSOR_IDX_MAP(Mul, OUTPUT_NUM_1, INDEX_0);
-MS_INTERNAL_KERNEL_FACTORY_REG(RealDiv, InternalRealDiv);
-REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(RealDiv, INPUT_NUM_2, INDEX_0, INDEX_1);
-REG_MS_TO_INTERNAL_OUT_TENSOR_IDX_MAP(RealDiv, OUTPUT_NUM_1, INDEX_0);
 }  // namespace kernel
 }  // namespace mindspore
