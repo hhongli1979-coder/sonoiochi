@@ -169,8 +169,6 @@ class BACKEND_EXPORT MemTracker {
                           const std::string &file_name, size_t line_num) = 0;
   virtual void AddCompileTimeMemInfo(const std::string &task_name, size_t size, DeviceMemPtr device_ptr,
                                      MemType mem_type, const std::string &file_name, size_t line_num) = 0;
-  virtual void UpdateMemInfo(const DeviceAddress *device_address, MemType mem_type, const std::string &file_name,
-                             size_t line_num) = 0;
   virtual void AllocMemBlock(DeviceMemPtr device_addr, size_t size, const std::string &pool_name,
                              size_t actual_peak_memory, size_t in_used_size, size_t total_size, uint32_t stream_id) = 0;
   virtual void FreeMemBlock(DeviceMemPtr device_addr, size_t in_used_size, size_t total_size) = 0;
@@ -205,8 +203,6 @@ class BACKEND_EXPORT MemoryTrackerEnabled : public MemTracker {
                   const std::string &file_name, size_t line_num) override;
   void AddCompileTimeMemInfo(const std::string &task_name, size_t size, DeviceMemPtr device_ptr, MemType mem_type,
                              const std::string &file_name, size_t line_num) override;
-  void UpdateMemInfo(const DeviceAddress *device_address, MemType mem_type, const std::string &file_name,
-                     size_t line_num) override;
   void AllocMemBlock(DeviceMemPtr device_addr, size_t size, const std::string &pool_name, size_t actual_peak_memory,
                      size_t in_used_size, size_t total_size, uint32_t stream_id) override;
   void FreeMemBlock(DeviceMemPtr device_addr, size_t in_used_size, size_t total_size) override;
@@ -276,8 +272,6 @@ class BACKEND_EXPORT MemoryTrackerDisabled : public MemTracker {
                   const std::string &file_name, const size_t line_num) override {}
   void AddCompileTimeMemInfo(const std::string &task_name, size_t size, DeviceMemPtr device_ptr, MemType mem_type,
                              const std::string &file_name, size_t line_num) override {}
-  void UpdateMemInfo(const DeviceAddress *device_address, MemType mem_type, const std::string &file_name,
-                     size_t line_num) override {}
   void AllocMemBlock(DeviceMemPtr device_addr, size_t size, const std::string &pool_name, size_t actual_peak_memory,
                      size_t in_used_size, size_t total_size, uint32_t stream_id) override {}
   void FreeMemBlock(DeviceMemPtr device_addr, size_t in_used_size, size_t total_size) override {}

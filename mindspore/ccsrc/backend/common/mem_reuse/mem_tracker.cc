@@ -372,23 +372,6 @@ void MemoryTrackerEnabled::AddMemInfo(const std::string &task_name, MemType type
   }
 }
 
-void MemoryTrackerEnabled::UpdateMemInfo(const DeviceAddress *device_address, MemType mem_type,
-                                         const std::string &file_name, size_t line_num) {
-  std::lock_guard lock(mutex_);
-  if (device_address->GetDeviceType() == DeviceType::kCPU) {
-    return;
-  }
-  auto kernel_tensor = device_address->kernel_tensor().get();
-  auto iter = kernel_tensor_mem_map.find(kernel_tensor);
-  if (iter == kernel_tensor_mem_map.end()) {
-    MS_LOG(ERROR) << "MemoryTracker UpdateMemInfoMemType failed, kernel_tensor:" << kernel_tensor << " not found";
-    return;
-  }
-  iter->second->type = mem_type;
-  iter->second->file_name = file_name;
-  iter->second->line_num = line_num;
-}
-
 void MemoryTrackerEnabled::AddCompileTimeMemInfo(const std::string &task_name, size_t size, DeviceMemPtr device_ptr,
                                                  MemType mem_type, const std::string &file_name, size_t line_num) {
   std::lock_guard lock(mutex_);
