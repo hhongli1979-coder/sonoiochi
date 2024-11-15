@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -322,6 +322,18 @@ class MS_CORE_API Primitive : public Named {
   /// \param inplace_prim The flag of primitive to be set.
   void set_inplace_prim(bool inplace_prim) { inplace_prim_ = inplace_prim; }
 
+  /// \brief Set inplace input index for primitive.
+  ///
+  /// \param inplace_input_indexes The const input index of the primitive to be set.
+  void set_inplace_input_indexes(const std::vector<size_t> &inplace_input_indexes) {
+    inplace_input_indexes_ = inplace_input_indexes;
+  }
+
+  /// \brief Inplace input index of the primitive.
+  ///
+  /// \return  Inplace input indexes of the primitive.
+  const std::vector<size_t> &inplace_input_indexes() const { return inplace_input_indexes_; }
+
   /// \brief Enable primitive read/write lock.
   void EnableSharedMutex() {
     if (shared_mutex_ == nullptr) {
@@ -350,6 +362,7 @@ class MS_CORE_API Primitive : public Named {
   bool const_prim_;
   bool inplace_prim_;
   std::vector<size_t> const_input_indexes_;
+  std::vector<size_t> inplace_input_indexes_;
   uint64_t id_{0};
   std::shared_ptr<std::shared_mutex> shared_mutex_{nullptr};
 };

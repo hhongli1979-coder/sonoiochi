@@ -1312,25 +1312,38 @@ AbstractBasePtr ConvertTensorToRef(const AbstractBasePtr &abs) {
   return std::make_shared<abstract::AbstractRefTensor>(tensor_abs, std::make_shared<RefKey>(ss.str()));
 }
 
+std::vector<int64_t> PrimitiveFunctionEvaluator::output_ref_indexes() const {
+  MS_EXCEPTION_IF_NULL(op_def_);
+  size_t output_size = op_def_->returns_.size();
+  std::vector<int64_t> indexes;
+  for (size_t index = 0; index < output_size; ++index) {
+    auto ref_index = op_def_->returns_[index].inplace_input_index_;
+    (void)indexes.emplace_back(ref_index);
+  }
+  return indexes;
+}
+
 AbstractBasePtr PrimitiveFunctionEvaluator::AddRefKeyForArgs(const AbstractBasePtr &output_abs,
                                                              const AbstractBasePtrList &input_args) {
   if (output_abs == nullptr) {
     return output_abs;
   }
   // Convert input tensor to ref if this tensor is rw_write.
-  auto prim_sigs = prim_func_->signatures();
-  for (size_t i = 0; i < prim_sigs.size(); ++i) {
-    if (prim_sigs[i].rw == SignatureEnumRW::kRWWrite && !input_args[i]->isa<AbstractRefTensor>()) {
+  for (size_t i = 0; i < prim_func_->inplace_input_indexes().size(); ++i) {
+    if (!input_args[i]->isa<AbstractRefTensor>()) {
       auto ref_tensor = ConvertTensorToRef(input_args[i]);
       input_args[i]->set_inplace_abstract(ref_tensor);
     }
   }
   // If output is a tensor.
   if (output_abs->isa<AbstractTensor>()) {
-    auto inplace_index = op_def_->returns_[0].inplace_input_index_;
-    if (inplace_index != -1) {
-      return input_args[inplace_index]->isa<AbstractRefTensor>() ? input_args[inplace_index]
-                                                                 : input_args[inplace_index]->inplace_abstract();
+    const auto &ref_indexes = output_ref_indexes();
+    if (ref_indexes.size() != 1) {
+      MS_LOG(EXCEPTION) << "The abstract of operation is exception:" << output_abs->ToString();
+    }
+    if (ref_indexes[0] != -1) {
+      auto res_abs = input_args[ref_indexes[0]];
+      return res_abs->isa<AbstractRefTensor>() ? res_abs : res_abs->inplace_abstract();
     }
     return output_abs;
   }
@@ -1339,12 +1352,16 @@ AbstractBasePtr PrimitiveFunctionEvaluator::AddRefKeyForArgs(const AbstractBaseP
   if (output_abs->isa<AbstractSequence>()) {
     // Get outputs after infer.
     const auto &output_args = output_abs->cast<AbstractSequencePtr>()->elements();
+    const auto &ref_indexes = output_ref_indexes();
+    if (output_args.size() != ref_indexes.size()) {
+      MS_LOG(EXCEPTION) << "The abstract of operation is exception:" << output_abs->ToString();
+    }
+
     for (size_t i = 0; i < output_args.size(); ++i) {
-      auto inplace_index = op_def_->returns_[i].inplace_input_index_;
-      if (inplace_index != -1) {
-        auto outi_arg = input_args[inplace_index]->isa<AbstractRefTensor>()
-                          ? input_args[inplace_index]
-                          : input_args[inplace_index]->inplace_abstract();
+      auto ref_index = ref_indexes[i];
+      if (ref_index != -1) {
+        const auto &input_arg = input_args[ref_index];
+        auto outi_arg = input_arg->isa<AbstractRefTensor>() ? input_arg : input_arg->inplace_abstract();
         (void)output_list.emplace_back(outi_arg);
       } else {
         (void)output_list.emplace_back(output_args[i]);
@@ -1404,11 +1421,11 @@ AbstractBasePtr PrimitiveFunctionEvaluator::CheckAndInfer(const AbstractBasePtrL
     MS_LOG(DEBUG) << "prim_func_: " << prim_func_->ToString();
     if (op_def_->func_impl_.GeneralInferRegistered()) {
       auto res = ops::DoGeneralInfer(prim_func_, args, frontend_func_impl_);
-      if (op_def_->is_graph_view_) {
+      if (graph_view_prim()) {
         MS_LOG(DEBUG) << "View prim infer.";
         return UpdateViewOpsAbstract(res, args);
       }
-      return prim_func_->inplace_prim() ? AddRefKeyForArgs(res, args) : res;
+      return inplace_prim() ? AddRefKeyForArgs(res, args) : res;
     } else {
       (void)op_def_->func_impl_.CheckValidation(prim_func_, args);
       if (frontend_func_impl_ != nullptr) {
@@ -1420,11 +1437,11 @@ AbstractBasePtr PrimitiveFunctionEvaluator::CheckAndInfer(const AbstractBasePtrL
       auto type = op_def_->func_impl_.InferType(prim_func_, args);
       auto shape = op_def_->func_impl_.InferShape(prim_func_, args);
       auto res = MakeAbstract(shape, type);
-      if (op_def_->is_graph_view_) {
+      if (graph_view_prim()) {
         MS_LOG(DEBUG) << "View prim infer.";
         return UpdateViewOpsAbstract(res, args);
       }
-      return prim_func_->inplace_prim() ? AddRefKeyForArgs(res, args) : res;
+      return inplace_prim() ? AddRefKeyForArgs(res, args) : res;
     }
   }
   MS_LOG(INTERNAL_EXCEPTION) << "Find infer function failed, primitive: " << prim_func_->ToString();
