@@ -2894,7 +2894,7 @@ REG_BPROP_BUILDER("AddcdivExt").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) {
   auto tensor1 = ib->GetInput(kIndex1);
   auto tensor2 = ib->GetInput(kIndex2);
   auto value = ib->GetInput(kIndex3);
-  auto dout = ib->GetInput(kIndex5);
+  auto dout = ib->GetInput(kIndex4);
   
   auto bc_dinput = dout;
   NodePtr inner_out = ib->Add((ib->Mul((ib->Div(tensor1,tensor2)), ib->ScalarToTensor(value))),input);
