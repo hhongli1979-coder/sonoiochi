@@ -11,7 +11,10 @@ file(GLOB_RECURSE KERNEL_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
     "oplib/*.cc"
     "environ_manager.cc"
     "kernel_mod_cache.cc"
+    custom/*.cc
 )
+
+include_directories(${CMAKE_CURRENT_SOURCE_DIR}/include)
 
 if(NOT BUILD_LITE)
     file(GLOB_RECURSE PYBOOST_SRC_LIST ${MS_OPS_KERNEL_DIR}/common/pyboost/*.cc)
