@@ -29,7 +29,7 @@ def test_es_ascend():
         os.system(f"echo '\n**************** ES Log ****************'")
         os.system(f"grep -E 'ERROR|Error|error' ./es.log")
     assert return_code == 0
-
+ 
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='allcards', essential_mark='unessential')
 def test_es_external_api_ascend():
