@@ -15,6 +15,7 @@
  */
 
 #include "plugin/device/ascend/hal/hardware/ascend_collective_comm/ascend_collective_comm_lib.h"
+#include "include/common/utils/utils.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
 #include "runtime/hardware/device_context_manager.h"
@@ -263,11 +264,6 @@ bool AscendCollectiveCommLib::CreateCommunicationGroup(const std::string &group_
   AscendCommunicationGroupPtr group = std::make_shared<AscendCommunicationGroup>(
     group_name, group_ranks, global_rank_id_, local_group_rank, local_group_size);
   CHECK_IF_NULL(group);
-  if (group_name != kHCCLGlobalGroupName) {
-    auto global_comm = HcclCommunicator(kHCCLGlobalGroupName);
-    MS_EXCEPTION_IF_NULL(global_comm);
-    group->SetGlobalComm(global_comm);
-  }
   groups_[group_name] = group;
 
   // If using hccl CM, we reuse rank table launching interfaces.
@@ -279,6 +275,9 @@ bool AscendCollectiveCommLib::CreateCommunicationGroup(const std::string &group_
 }
 
 HcclComm AscendCollectiveCommLib::HcclCommunicator(const std::string &group_name) {
+  if (!common::GetEnv(kSimulationLevel).empty()) {
+    return nullptr;
+  }
   if (!common::UseHostCollective() || hccl::HcclAdapter::GetInstance().UseHcclCM()) {
     return hccl::HcclAdapter::GetInstance().get_hccl_comm();
   }
