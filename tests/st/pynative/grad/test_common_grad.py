@@ -173,6 +173,69 @@ def test_jit_network_with_dict_output():
           level_mark='level0',
           card_mark='onecard',
           essential_mark='essential')
+def test_jit_network_with_multi_output_contain_dict():
+    class DicNet(nn.Cell):
+        def __init__(self):
+            super().__init__()
+            self.relu = P.ReLU()
+
+        @jit
+        def construct(self, x):
+            y = self.relu(x)
+            out = {'a': y}
+            return out, y
+
+    x = np.array([[0.8, 0.6, 0.2], [1.8, 1.3, 1.1]])
+    ms_net = DicNet()
+    # No sens
+    ms_grad = GradOfFirstInput(ms_net, False)
+    grad_out = ms_grad(Tensor(x))
+    assert np.allclose(2*np.ones_like(x), grad_out.asnumpy())
+
+    # Have sens
+    ms_net = DicNet()
+    out = ms_net(Tensor(x))
+    ms_grad = GradOfFirstInput(ms_net, True)
+    grad_out = ms_grad(Tensor(x), out)
+    assert np.allclose(2*x, grad_out.asnumpy())
+
+
+@arg_mark(plat_marks=['cpu_linux'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_jit_network_with_dict_output_has_constant_value():
+    
+    class DicNet(nn.Cell):
+        def __init__(self):
+            super().__init__()
+            self.relu = P.ReLU()
+
+        @jit
+        def construct(self, x):
+            y = self.relu(x)
+            out = {'a': y, 'b': 2}
+            return out
+
+    x = np.array([[0.8, 0.6, 0.2], [1.8, 1.3, 1.1]])
+    ms_net = DicNet()
+    # No sens
+    ms_grad = GradOfFirstInput(ms_net, False)
+    grad_out = ms_grad(Tensor(x))
+    assert np.allclose(np.ones_like(x), grad_out.asnumpy())
+
+    # Have sens
+    ms_net = DicNet()
+    out = ms_net(Tensor(x))
+    ms_grad = GradOfFirstInput(ms_net, True)
+    grad_out = ms_grad(Tensor(x), out)
+    assert np.allclose(x, grad_out.asnumpy())
+
+
+@arg_mark(plat_marks=['cpu_linux'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
 def test_jit_network_with_list_output():
     """
     Feature: Test list in jit

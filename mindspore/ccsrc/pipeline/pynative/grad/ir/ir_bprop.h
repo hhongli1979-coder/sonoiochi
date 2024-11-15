@@ -108,9 +108,6 @@ class IrBprop {
   // Get bprop graph by ad::grad
   FuncGraphPtr GetBpropGraphFromFprop(const GradParamPtr &grad_param);
 
-  // Get Bprop by expander
-  FuncGraphPtr GetBpropGraphFromExpander(const GradParamPtr &grad_param);
-
   // Use topo grad for every cnode
   void GradGraphByExpander(const GradParamPtr &grad_param);
 
