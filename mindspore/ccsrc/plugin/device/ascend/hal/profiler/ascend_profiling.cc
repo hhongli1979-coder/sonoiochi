@@ -24,6 +24,7 @@
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "plugin/device/ascend/hal/profiler/memory_profiling.h"
+#include "plugin/device/ascend/hal/profiler/mstx_mgr.h"
 #include "plugin/device/ascend/hal/profiler/parallel_strategy_profiling.h"
 #include "common/debug/profiler/profiling_framework_data.h"
 #include "runtime/hardware/device_context_manager.h"
@@ -131,6 +132,9 @@ void AscendProfiler::Init(const std::string &profiling_path, uint32_t device_id,
   } else {
     with_stack_ = false;
   }
+  if (options["mstx"] == "on") {
+    MstxMgr::GetInstance().EnableMstx();
+  }
   uint32_t device_list[1] = {device_id_};
   uint32_t device_num = 1;
   aclprofAicoreMetrics aic_metrics = GetAicMetrics();
@@ -185,6 +189,9 @@ uint64_t AscendProfiler::GetOptionsMask(aclprofAicoreMetrics aic_metrics) const 
   }
   if (options_json["profile_memory"] == "on") {
     mask |= ACL_PROF_TASK_MEMORY;
+  }
+  if (options_json["mstx"] == "on") {
+    mask | = ACL_PROF_MSPROFTX;
   }
   return mask;
 }
@@ -241,6 +248,7 @@ void AscendProfiler::Start() {
     PythonTracer::call(Command::kStartOne, rank_id_);
   }
   StepProfilingEnable(true);
+  MstxMgr::GetInstance().Mark("prof start", nullptr);
 }
 
 void AscendProfiler::Stop() {
@@ -258,6 +266,8 @@ void AscendProfiler::Stop() {
   }
 
   MemoryProfiling::GetInstance().StopMemoryProfiling();
+  MstxMgr::GetInstance().Mark("prof stop", nullptr);
+  MstxMgr::GetInstance().DisableMstx();
 
   if (enable_prof_mem_) {
     std::string csvPrefix = "operator_memory";
