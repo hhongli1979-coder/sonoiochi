@@ -796,6 +796,13 @@ namespace mindspore::ops {{"""
             is_view_s = "false"
         is_view_str = f"""{is_view_s}"""
 
+        is_graph_view = operator_data.get('graph_view')
+        if is_graph_view:
+            is_graph_view_s = "true"
+        else:
+            is_graph_view_s = "false"
+        is_graph_view_str = f"""{is_graph_view_s}"""
+
         gen_include += f"""\n#include "{K.MS_OPS_FUNC_IMPL_PATH}/{operator_name}.h\""""
         cc_index_str = ''
         input_args_str = ''
@@ -837,7 +844,7 @@ namespace mindspore::ops {{"""
         op_def_cc = template.OP_PROTO_TEMPLATE.replace(class_name=class_name, input_args=input_args_str,
                                                        return_args=return_args_str, signatures=signature_code,
                                                        indexes=cc_index_str, enable_dispatch=enable_dispatch_str,
-                                                       is_view=is_view_str)
+                                                       is_view=is_view_str, is_graph_view=is_graph_view_str)
         gen_cc_code += op_def_cc
         if is_view:
             view_op_def = op_def_cc.replace(class_name, class_name + "View")
