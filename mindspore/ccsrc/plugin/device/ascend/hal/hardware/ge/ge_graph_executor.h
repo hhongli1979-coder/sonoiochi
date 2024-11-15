@@ -136,6 +136,9 @@ class GeGraphExecutor : public GraphExecutor {
   void SetDumpOptions(std::map<std::string, std::string> *ge_options) const;
   void SetAscendHF32Config(const std::shared_ptr<MsContext> &ms_context_ptr,
                            std::map<std::string, std::string> *ge_options) const;
+  void GeSetContextOptions(const std::shared_ptr<MsContext> &ms_context_ptr, transform::SessionOptions *options) const;
+  void CreateSessionAndGraphRunner() const;
+
   // for ge_finalize
   bool FinalizeGe();
 

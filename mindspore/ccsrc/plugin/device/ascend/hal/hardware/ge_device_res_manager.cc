@@ -396,54 +396,7 @@ DeviceAddressPtr GeDeviceResManager::CreateDeviceAddress(void *ptr, size_t size,
   }
 }
 
-void GeDeviceResManager::GeSetContextOptions(const std::shared_ptr<MsContext> &ms_context_ptr,
-                                             transform::SessionOptions *options) {
-  MS_EXCEPTION_IF_NULL(options);
-  if (ms_context_ptr->get_param<std::string>(MS_CTX_GRAPH_MEMORY_MAX_SIZE) != "0") {
-    (*options)["ge.graphMemoryMaxSize"] = ms_context_ptr->get_param<std::string>(MS_CTX_GRAPH_MEMORY_MAX_SIZE);
-  }
 
-  if (ms_context_ptr->get_param<std::string>(MS_CTX_VARIABLE_MEMORY_MAX_SIZE) != "0") {
-    (*options)["ge.variableMemoryMaxSize"] = ms_context_ptr->get_param<std::string>(MS_CTX_VARIABLE_MEMORY_MAX_SIZE);
-  }
-
-  auto atomic_clean_policy = ms_context_ptr->get_param<std::string>(MS_CTX_ATOMIC_CLEAN_POLICY);
-  if (atomic_clean_policy.empty()) {
-    atomic_clean_policy = "1";
-  }
-  (*options)["ge.exec.atomicCleanPolicy"] = atomic_clean_policy;
-  MS_LOG(INFO) << "Set GE atomic clean policy to " << atomic_clean_policy << ".";
-  (*options)["ge.graphRunMode"] = "1";
-}
-
-void GeDeviceResManager::CreateSessionAndGraphRunner() {
-  std::shared_ptr<::ge::Session> sess = transform::GetGeSession();
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  if (sess == nullptr) {
-    transform::SessionOptions options;
-    options["ge.enablePrintOpPass"] = "0";
-    GeSetContextOptions(ms_context, &options);
-    options["ge.constLifecycle"] = "graph";
-
-    options["ge.exec.formatMode"] = "0";
-    auto format_mode = common::GetEnv("MS_FORMAT_MODE");
-    if (format_mode == "1" || (format_mode.empty() && ms_context->ascend_soc_version() != "ascend910")) {
-      MS_LOG(INFO) << "Set GE option ge.exec.formatMode to 1.";
-      options["ge.exec.formatMode"] = "1";
-    }
-
-    SetPassthroughGeOptions(false, &options);
-
-    sess = transform::NewSession(options);
-    transform::SetGeSession(sess);
-  }
-
-  transform::GraphRunnerOptions options;
-  options.sess_ptr = sess;
-  auto graph_runner = transform::NewGraphRunner(options);
-  transform::SetGraphRunner(graph_runner);
-}
 
 bool GeDeviceResManager::LoadCollectiveCommLib() {
   // If this is simulation, load dummy collective communication library.

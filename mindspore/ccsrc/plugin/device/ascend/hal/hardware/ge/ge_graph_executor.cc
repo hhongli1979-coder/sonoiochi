@@ -1511,13 +1511,13 @@ void GeGraphExecutor::Initialize() {
     }
   }
 
-  GeDeviceResManager::CreateSessionAndGraphRunner();
+  CreateSessionAndGraphRunner();
   auto graph_runner = transform::GetGraphRunner();
   MS_EXCEPTION_IF_NULL(graph_runner);
   if (IsEnableRefMode()) {
-    auto red_manager = ResManager();
-    ge_allocator_ = std::make_shared<GeAllocator>(red_manager);
-    transform::Status ret = transform::RegisterExternalAllocator(graph_runner, red_manager->GetStream(), ge_allocator_);
+    auto res_manager = ResManager();
+    ge_allocator_ = std::make_shared<GeAllocator>(res_manager);
+    transform::Status ret = transform::RegisterExternalAllocator(graph_runner, res_manager->GetStream(), ge_allocator_);
     if (ret != transform::Status::SUCCESS) {
       MS_LOG(EXCEPTION) << "RegisterExternalAllocator failed";
     }
@@ -1728,6 +1728,55 @@ void GeGraphExecutor::SetDumpOptions(std::map<std::string, std::string> *ge_opti
                  << (*ge_options)["ge.exec.dumpPath"] << ", dump mode is " << kGeDumpMode[dump_parser.input_output()]
                  << ", dump step is " << dump_parser.iteration_string() << ".";
   }
+}
+
+void GeGraphExecutor::GeSetContextOptions(const std::shared_ptr<MsContext> &ms_context_ptr,
+                                          transform::SessionOptions *options) const {
+  MS_EXCEPTION_IF_NULL(options);
+  if (ms_context_ptr->get_param<std::string>(MS_CTX_GRAPH_MEMORY_MAX_SIZE) != "0") {
+    (*options)["ge.graphMemoryMaxSize"] = ms_context_ptr->get_param<std::string>(MS_CTX_GRAPH_MEMORY_MAX_SIZE);
+  }
+
+  if (ms_context_ptr->get_param<std::string>(MS_CTX_VARIABLE_MEMORY_MAX_SIZE) != "0") {
+    (*options)["ge.variableMemoryMaxSize"] = ms_context_ptr->get_param<std::string>(MS_CTX_VARIABLE_MEMORY_MAX_SIZE);
+  }
+
+  auto atomic_clean_policy = ms_context_ptr->get_param<std::string>(MS_CTX_ATOMIC_CLEAN_POLICY);
+  if (atomic_clean_policy.empty()) {
+    atomic_clean_policy = "1";
+  }
+  (*options)["ge.exec.atomicCleanPolicy"] = atomic_clean_policy;
+  MS_LOG(INFO) << "Set GE atomic clean policy to " << atomic_clean_policy << ".";
+  (*options)["ge.graphRunMode"] = "1";
+}
+
+void GeGraphExecutor::CreateSessionAndGraphRunner() const {
+  auto sess = transform::GetGeSession();
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if (sess == nullptr) {
+    transform::SessionOptions options;
+    options["ge.enablePrintOpPass"] = "0";
+    GeSetContextOptions(ms_context, &options);
+    options["ge.constLifecycle"] = "graph";
+
+    options["ge.exec.formatMode"] = "0";
+    auto format_mode = common::GetEnv("MS_FORMAT_MODE");
+    if (format_mode == "1" || (format_mode.empty() && ms_context->ascend_soc_version() != "ascend910")) {
+      MS_LOG(INFO) << "Set GE option ge.exec.formatMode to 1.";
+      options["ge.exec.formatMode"] = "1";
+    }
+
+    SetPassthroughGeOptions(false, &options);
+
+    sess = transform::NewSession(options);
+    transform::SetGeSession(sess);
+  }
+
+  transform::GraphRunnerOptions options;
+  options.sess_ptr = sess;
+  auto graph_runner = transform::NewGraphRunner(options);
+  transform::SetGraphRunner(graph_runner);
 }
 
 void GeGraphExecutor::Finalize() {

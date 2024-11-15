@@ -87,7 +87,6 @@ class GeDeviceResManager : public DeviceResManager {
                                        TypeId type_id, const std::string &device_name, uint32_t device_id,
                                        uint32_t stream_id) const override;
 
-  static void CreateSessionAndGraphRunner();
   void MoveTo(const tensor::TensorPtr &src_tensor, const tensor::TensorPtr &dst_tensor, const std::string &to,
               bool blocking, bool *return_self) override;
 
@@ -180,8 +179,6 @@ class GeDeviceResManager : public DeviceResManager {
 
  private:
   friend class GeGraphExecutor;
-  static void GeSetContextOptions(const std::shared_ptr<MsContext> &ms_context_ptr, transform::SessionOptions *options);
-  static void GeSetReuseOptions(const std::string &key, size_t num, transform::SessionOptions *options);
   KernelRuntime *runtime_instance_ = nullptr;
   // Only used in graph_mode with MS_DISABLE_REF_MODE, delete it when delete MS_DISABLE_REF_MODE
   bool is_use_cpu_memory_ = false;
