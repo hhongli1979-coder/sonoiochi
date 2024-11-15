@@ -6,10 +6,10 @@ le:
 
     .. math::
 
-        out_{i} =\begin{cases}
-            & \text{True,    if } self_{i}<=other_{i} \\
-            & \text{False,   if } self_{i}>other_{i}
-            \end{cases}
+        out_{i} = \begin{cases}
+                    & \text{True,    if } self_{i}<=other_{i} \\
+                    & \text{False,   if } self_{i}>other_{i}
+                  \end{cases}
 
     .. note::
         - Inputs of `self` and `other` comply with the implicit type conversion rules to make the data types
