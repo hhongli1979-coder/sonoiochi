@@ -183,6 +183,20 @@ size_t SuperKernelActor::FetchInputNodePosition(const AnfNodePtr &intput_node) {
   return iter - input_nodes.begin();
 }
 
+void SuperKernelActor::FreeNoUserDeviceTensor(size_t index, DeviceTensor *device_tensor) {
+  if (!EnableInputOptimize()) {
+    CorrectRefCount(index, device_tensor);
+  } else {
+    // Free memory for no user device tensor.
+    const auto &input_use_cnt = input_params_use_cnt_.at(index);
+    if (input_use_cnt == 0) {
+      if (device_tensor->original_ref_count() != SIZE_MAX) {
+        MemoryManagerActor::GetInstance()->FreeMemoryByRefCount(device_tensor, device_contexts_[0], GetAID().Name());
+      }
+    }
+  }
+}
+
 void SuperKernelActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *const context) {
   ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kPreLaunch, GetAID().Name());
   MS_EXCEPTION_IF_NULL(context);
@@ -228,7 +242,7 @@ void SuperKernelActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *const con
           (void)memory_free_list.emplace_back(input_data->data_);
         }
       } else {
-        CorrectRefCount(index, input_data->data_);
+        FreeNoUserDeviceTensor(index, input_data->data_);
       }
     }
     memory_free_lists_.push(memory_free_list);
@@ -527,6 +541,17 @@ void SuperKernelActor::UpdateOutputAddress(
   }
 }
 
+void FetchParameterInput(const KernelActorPtr &kernel_actor, OpContext<DeviceTensor> *const context) {
+  if (!EnableInputOptimize()) {
+    return;
+  }
+  for (const auto &parameter_index : kernel_actor->parameter_indexs()) {
+    auto device_tensor =
+      FetchParameter(parameter_index.second, context, kernel_actor->device_contexts()[0], kernel_actor->GetAID());
+    kernel_actor->SetInputDeviceTensor(device_tensor.get(), parameter_index.first);
+  }
+}
+
 bool SuperKernelActor::LaunchAllKernels(OpContext<DeviceTensor> *const context) {
   size_t kernel_num = kernel_actors_.size();
   for (size_t i = 0; i < kernel_num; i++) {
@@ -543,7 +568,16 @@ bool SuperKernelActor::LaunchAllKernels(OpContext<DeviceTensor> *const context) 
     const auto &iter = kernel_input_to_graph_input_indices_.find(kernel.get());
     if (iter != kernel_input_to_graph_input_indices_.end()) {
       std::vector<std::pair<size_t, size_t>> &input_to_graph_input_indices = iter->second;
+      FetchParameterInput(kernel_actor, context);
       for (const auto &item : input_to_graph_input_indices) {
+        if (EnableInputOptimize()) {
+          if (input_device_tensors_[item.second] == nullptr) {
+            input_device_tensors_[item.second] = kernel_actor->input_device_tensors_[item.first];
+          }
+          if (param_first_used_kernel_actors_.at(item.second) == kernel_actor) {
+            CorrectRefCount(item.second, input_device_tensors_[item.second]);
+          }
+        }
         kernel_actor->SetInputDeviceTensor(input_device_tensors_[item.second], item.first);
         kernel_actor->memory_free_list_[item.first] = input_device_tensors_[item.second];
         kernel_actor->CopyInputDeviceTensor(input_device_tensors_[item.second], item.first, context);
@@ -971,6 +1005,7 @@ void SuperKernelActor::BuildKernelActors() {
   const auto &execution_order = graph_->execution_order();
   size_t kernel_num = execution_order.size();
   kernel_actors_.resize(kernel_num);
+  param_first_used_kernel_actors_.resize(kernel_num);
 
   mindspore::HashMap<uint32_t, std::pair<KernelActorPtr, KernelActorPtr>> send_recv_nodes;
   // 1. Create kernel actor if need.
@@ -1133,6 +1168,16 @@ void SuperKernelActor::LinkKernelActors() {
   }
 }
 
+void SuperKernelActor::SetParamFirstUsedKernelActors(size_t input_index, const KernelActorPtr &kernel_actor) {
+  if (!EnableInputOptimize()) {
+    return;
+  }
+  MS_EXCEPTION_IF_NULL(kernel_actor);
+  if (param_first_used_kernel_actors_[input_index] != nullptr) {
+    param_first_used_kernel_actors_[input_index] = kernel_actor;
+  }
+}
+
 void SuperKernelActor::AnalyseNodesDependence(
   const HashMap<size_t, AnfNodePtr> &device_tensor_store_keys_map,
   const HashMap<AnfNodePtr, std::vector<size_t>> &output_node_to_actor_output_index) {
@@ -1174,6 +1219,7 @@ void SuperKernelActor::AnalyseNodesDependence(
             << "Can not find index for input node: " << input_node_with_idx.first->fullname_with_scope();
         }
         size_t input_node_idx = input_idx_iter->second;
+        SetParamFirstUsedKernelActors(input_node_idx, kernel_actors_[i]);
         if (!IsOnlyDependShape(kernel, j)) {
           ++(input_params_use_cnt_.at(input_node_idx));
         }

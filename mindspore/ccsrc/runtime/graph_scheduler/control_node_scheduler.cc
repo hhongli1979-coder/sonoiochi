@@ -163,6 +163,66 @@ std::vector<SwitchActorPtr> ControlNodeScheduler::BuildSwitchActor(const GraphCo
   return switch_actors;
 }
 
+// hlj
+void BuildGraphParameterStoreForControlNode(const GraphCompilerInfo &graph_compiler_info,
+                                            const AID &memory_manager_aid) {
+  ParameterStore &parameterStore = ParameterStore::GetInstance();
+  // 通过单例拿到当前正在处理的graph parameter store整个对象
+  auto cur_graph_parameter_store = parameterStore.GetGraphParameterStore();
+  const auto parser = graph_compiler_info.control_node_parser_;
+  MS_EXCEPTION_IF_NULL(parser);
+  MS_EXCEPTION_IF_NULL(cur_graph_parameter_store);
+  // control_node_parameters 是展平的，那么可以通过这个先确定在original_parameter_order里面的索引，拿到outer_idx
+  const auto &control_node_parameters = parser->control_node_parameters();
+  for (const auto &parameter_with_index : control_node_parameters) {
+    MS_EXCEPTION_IF_NULL(parameter_with_index.first);
+    graph_compiler_info.origin_parameters_to_backend_parameters_[parameter_with_index.first].emplace_back(
+      std::make_pair(parameter_with_index, parameter_with_index));
+
+    const auto &node_with_index_with_context =
+      parser->FetchBackendParameterWithContextByFrontParameter(parameter_with_index);
+    const auto &node_with_index = node_with_index_with_context.first;
+    const auto &device_context = node_with_index_with_context.second;
+    MS_EXCEPTION_IF_NULL(node_with_index.first);
+    MS_EXCEPTION_IF_NULL(device_context);
+    MS_LOG(DEBUG) << "Control node parameter front node:" << parameter_with_index.first->DebugString()
+                  << " index:" << parameter_with_index.second
+                  << " backend node:" << node_with_index.first->DebugString() << " index:" << node_with_index.second;
+    // 这里拿到的后端节点node_with_index应该在graph_parameter中。。。
+    size_t real_outer_idx = cur_graph_parameter_store->get_front_node_to_index(parameter_with_index.first.get());
+    size_t real_inner_idx = parameter_with_index.second;
+    // hlj 这里不涉及异构吧。。。。就只要任意一个device_tensor里面有就行
+    if (!cur_graph_parameter_store->HasDeviceAddress(real_outer_idx, real_inner_idx)) {
+      CreateBuildInfoForFrontNode(parameter_with_index, node_with_index.first);
+      // Create device tensor.
+      const auto &device_address = AnfAlgo::GetMutableOutputAddr(node_with_index.first, node_with_index.second, false);
+      MS_EXCEPTION_IF_NULL(device_address);
+      const auto &sub_abstract =
+        common::AnfAlgo::FetchAbstractByIndex(parameter_with_index.first->abstract(), parameter_with_index.second);
+      MS_EXCEPTION_IF_NULL(sub_abstract);
+      const auto &kernel_tensor = std::make_shared<kernel::KernelTensor>(
+        sub_abstract->BuildShape(), sub_abstract->BuildType(), nullptr, nullptr, device_address->GetSize(),
+        device_address->format(), device_address->type_id(), device_address->host_shape(),
+        device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+      MS_EXCEPTION_IF_NULL(kernel_tensor);
+      kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(parameter_with_index.first));
+      auto new_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
+      MS_EXCEPTION_IF_NULL(new_address);
+      MS_LOG(DEBUG) << "Create new address for node that has no corresponding backend node:"
+                    << parameter_with_index.first->DebugString() << " index:" << parameter_with_index.second
+                    << " addr:" << new_address << " size:" << device_address->GetSize()
+                    << ", type id:" << device_address->type_id()
+                    << " type:" << (kernel_tensor->GetType() == nullptr ? "null" : kernel_tensor->GetType()->ToString())
+                    << " shape:"
+                    << (kernel_tensor->GetShape() == nullptr ? "null" : kernel_tensor->GetShape()->ToString());
+      AnfAlgo::SetOutputAddr(new_address, parameter_with_index.second, parameter_with_index.first.get());
+
+      // hlj 最后把创建的device_address放进parameter_store里面。
+      cur_graph_parameter_store->Push(real_outer_idx, real_inner_idx, new_address, new_address->GetDeviceType(), 0);
+    }
+  }
+}
+
 void ControlNodeScheduler::BuildDataSourceActorForControlNode(
   const GraphCompilerInfo &graph_compiler_info, const HostTensorQueuePtr &host_queue,
   const HostQueueDSActorPtr &host_queue_ds_actor, const AID &memory_manager_aid,
@@ -190,6 +250,7 @@ void ControlNodeScheduler::BuildDataSourceActorForControlNode(
       (void)data_source_actors->emplace_back(control_node_ds_actor);
     }
 
+    // 已经被存了，问题是这个去重目前没了。
     auto &node_map = control_node_ds_actor->data_node_position_map_;
     if (node_map.find(parameter_with_index) != node_map.end()) {
       continue;
@@ -1486,12 +1547,26 @@ void ControlNodeScheduler::LinkArrowByParameter(const AnfNodePtr &parameter, Con
   MS_EXCEPTION_IF_NULL(parameter);
   MS_EXCEPTION_IF_NULL(to_actor);
   MS_EXCEPTION_IF_NULL(parser);
+
   MS_LOG(DEBUG) << "Link arrow by parameter:" << parameter->DebugString() << " indx:" << from_node_with_index.second
                 << " for actor:" << to_actor->GetAID();
+
   if (parser->IsRootGraphPersistentDeviceTensor(parameter)) {
-    (void)to_actor->device_tensor_store_keys_.emplace_back(to_node_with_index.second, parameter);
-    return;
+    if (EnableInputOptimize()) {
+      ParameterStore &parameterStore = ParameterStore::GetInstance();
+      // 通过单例拿到当前正在处理的graph parameter store整个对象
+      auto cur_graph_parameter_store = parameterStore.GetGraphParameterStore();
+      // auto front_node_with_idx = GetElementInTupleBackendFrontIndexMap(parameter);
+      auto real_outer_idx = cur_graph_parameter_store->get_front_node_to_index(parameter.get());
+      ParameterInfo cur_param_info{from_node_with_index, real_outer_idx};
+      to_actor->Push(to_node_with_index.second, cur_param_info);
+      return;
+    } else {
+      (void)to_actor->device_tensor_store_keys_.emplace_back(to_node_with_index.second, parameter);
+      return;
+    }
   }
+
   // Link arrow from entrance actor.
   const auto &func_graph = parameter->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
@@ -2369,32 +2444,55 @@ void ControlNodeScheduler::LinkArrowForRootGraphEntranceActor(const GraphCompile
   const auto &entrance_actor_name = root_graph->ToString() + kEntranceActorNameSuffix;
   auto to_actor = dynamic_cast<EntranceActor *>(FetchActor(entrance_actor_name));
   MS_EXCEPTION_IF_NULL(to_actor);
+  ParameterStore &parameterStore = ParameterStore::GetInstance();
+  // 通过单例拿到当前正在处理的graph parameter store整个对象
+  auto cur_graph_parameter_store = parameterStore.GetGraphParameterStore();
+  // 三件事情：1. 去处连边；2.需要的信息记录到新的数据体中；3.设置引用计数MAX
+  if (EnableInputOptimize()) {
+    for (size_t i = 0; i < to_actor->formal_parameters_.size(); ++i) {
+      const auto &formal_parameter = to_actor->formal_parameters_[i];
+      MS_EXCEPTION_IF_NULL(formal_parameter.first);
+      MS_LOG(DEBUG) << "Formal parameter:" << formal_parameter.first->DebugString()
+                    << " index:" << formal_parameter.second;
+      size_t real_outer_idx = cur_graph_parameter_store->get_front_node_to_index(formal_parameter.first.get());
+      // 权重不会有tuple,不支持
+      size_t real_inner_idx = formal_parameter.second;
+      auto device_tensors = cur_graph_parameter_store->Fetch(real_outer_idx, real_inner_idx);
+      auto cur_device_tensor = device_tensors[0];
+      // 信息记录
+      ParameterInfo cur_param_info{formal_parameter, real_outer_idx};
+      to_actor->Push(formal_parameter.second, cur_param_info);
+      // 计算引用计数
+      cur_graph_parameter_store->set_user_cnt(real_outer_idx, real_inner_idx, SIZE_MAX,
+                                              cur_device_tensor->GetDeviceType());
+    }
+  } else {
+    const auto &host_ds_actor_name = graph_compiler_info.name_ + kHostDSActorNameSuffix;
+    auto host_ds_actor = dynamic_cast<HostQueueDataSourceActor *>(FetchActor(host_ds_actor_name));
+    // No host data source actor scenario.
+    if (host_ds_actor == nullptr) {
+      const auto &data_prepare_actor_name = graph_compiler_info.name_ + kDataPrepareActorNameSuffix;
+      auto data_prepare_actor = FetchActor(data_prepare_actor_name);
+      MS_EXCEPTION_IF_NULL(data_prepare_actor);
+      SchedulerHelper::AddControlArrow(data_prepare_actor, to_actor);
+      return;
+    }
 
-  const auto &host_ds_actor_name = graph_compiler_info.name_ + kHostDSActorNameSuffix;
-  auto host_ds_actor = dynamic_cast<HostQueueDataSourceActor *>(FetchActor(host_ds_actor_name));
-  // No host data source actor scenario.
-  if (host_ds_actor == nullptr) {
-    const auto &data_prepare_actor_name = graph_compiler_info.name_ + kDataPrepareActorNameSuffix;
-    auto data_prepare_actor = FetchActor(data_prepare_actor_name);
-    MS_EXCEPTION_IF_NULL(data_prepare_actor);
-    SchedulerHelper::AddControlArrow(data_prepare_actor, to_actor);
-    return;
-  }
-
-  // The host data source actor sends all the input to the entrance actor of the root graph.
-  for (size_t i = 0; i < to_actor->formal_parameters_.size(); ++i) {
-    const auto &formal_parameter = to_actor->formal_parameters_[i];
-    MS_EXCEPTION_IF_NULL(formal_parameter.first);
-    MS_LOG(DEBUG) << "Formal parameter:" << formal_parameter.first->DebugString()
-                  << " index:" << formal_parameter.second;
-    const auto &iter = host_ds_actor->data_node_position_map_.find(formal_parameter);
-    if (iter != host_ds_actor->data_node_position_map_.end()) {
-      const auto &parameter_with_index = host_ds_actor->data_nodes()[iter->second];
-      SchedulerHelper::AddDataArrow(host_ds_actor, to_actor, parameter_with_index.second, i,
-                                    parameter_with_index.first);
-    } else {
-      MS_LOG(INFO) << "Invalid formal parameter:" << formal_parameter.first->DebugString()
-                   << " index:" << formal_parameter.second << " for actor:" << to_actor->GetAID();
+    // The host data source actor sends all the input to the entrance actor of the root graph.
+    for (size_t i = 0; i < to_actor->formal_parameters_.size(); ++i) {
+      const auto &formal_parameter = to_actor->formal_parameters_[i];
+      MS_EXCEPTION_IF_NULL(formal_parameter.first);
+      MS_LOG(DEBUG) << "Formal parameter:" << formal_parameter.first->DebugString()
+                    << " index:" << formal_parameter.second;
+      const auto &iter = host_ds_actor->data_node_position_map_.find(formal_parameter);
+      if (iter != host_ds_actor->data_node_position_map_.end()) {
+        const auto &parameter_with_index = host_ds_actor->data_nodes()[iter->second];
+        SchedulerHelper::AddDataArrow(host_ds_actor, to_actor, parameter_with_index.second, i,
+                                      parameter_with_index.first);
+      } else {
+        MS_LOG(INFO) << "Invalid formal parameter:" << formal_parameter.first->DebugString()
+                     << " index:" << formal_parameter.second << " for actor:" << to_actor->GetAID();
+      }
     }
   }
 }
