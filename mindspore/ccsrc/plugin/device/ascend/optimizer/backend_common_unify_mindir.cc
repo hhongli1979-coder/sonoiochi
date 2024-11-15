@@ -176,7 +176,6 @@ PassManagerPtr GetBackendFusionGroupPassManager() {
   pm->Add(std::make_shared<opt::ShapeReshapeFusion2>(), graphkernel::OptLevel_0);
   pm->Add(std::make_shared<opt::AddRmsNormQuantFusion>(), graphkernel::OptLevel_0);
   pm->Add(std::make_shared<opt::RmsNormQuantFusion>(), graphkernel::OptLevel_0);
-  pm->Add(std::make_shared<opt::AddRmsNormFusion>(), graphkernel::OptLevel_0);
   pm->Add(std::make_shared<opt::AddCastRmsNormCastFusion>(), graphkernel::OptLevel_0);
   pm->Add(std::make_shared<opt::MatMulAllReduceFusion>(), graphkernel::OptLevel_0);
   pm->Add(std::make_shared<opt::SplitConcatFusion>(), graphkernel::OptLevel_0);
@@ -186,6 +185,8 @@ PassManagerPtr GetBackendFusionGroupPassManager() {
   pm->Add(std::make_shared<opt::MatmulElemGeluFusion>(), graphkernel::OptLevel_0);
   pm->Add(std::make_shared<opt::QbmmAllReduceAddFusion>(), graphkernel::OptLevel_0);
 #endif  // ENABLE_INTERNAL_KERNELS
+
+  pm->Add(std::make_shared<opt::AddRmsNormFusion>(), graphkernel::OptLevel_0);
 
   auto passes = pm->Passes();
   std::ostringstream ss;
