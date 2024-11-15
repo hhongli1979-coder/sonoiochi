@@ -35,7 +35,7 @@ from mindspore import ops
 from mindspore.ops.primitive import _primexpr
 from mindspore import _checkparam as validator
 from mindspore.common._stub_tensor import _convert_stub
-from mindspore.ops.auto_generate.gen_ops_prim import select_ext_op, slice_ext_op, copy_ext_op, index_op, \
+from mindspore.ops.auto_generate.gen_ops_prim import select_ext_op, copy_ext_op, index_op, \
     inplace_index_put_op
 
 slice_get_item = SliceGetItem()
@@ -49,6 +49,7 @@ setitem_tensor_index_info = SetitemTensorIndexInfo(const_utils.is_ascend())
 
 select_view = SelectView()
 copy_with_slice = CopyWithSlice()
+strided_slice_op = P.StridedSlice()
 
 tensor_1d = Tensor([0], dtype=mstype.int64)
 empty_tensor_1d = Tensor_(shape=(0,), dtype=mstype.int64)
@@ -204,14 +205,14 @@ def value_update(transfer_types, args, data, value):
     return value
 
 
-def _tensor_getitem(self, index):
+def _tensor_getitem_origin(self, index):
     """Handle tensor getitem"""
     new_index, tensor_update_types, tensor_update_args = getitem_tensor_index_info(
         self, index)
     return data_update(tensor_update_types, tensor_update_args, self, new_index)
 
 
-def _tensor_setitem(self, index, value):
+def _tensor_setitem_origin(self, index, value):
     """Handle tensor setitem"""
     setitem_info = setitem_tensor_index_info(self, index, value)
     new_index = setitem_info[0]
@@ -224,6 +225,10 @@ def _tensor_setitem(self, index, value):
     if new_index == "view":
         return (self,)
     return output
+
+
+setattr(tensor_operator_registry, "_tensor_getitem_origin", _tensor_getitem_origin)
+setattr(tensor_operator_registry, "_tensor_setitem_origin", _tensor_setitem_origin)
 
 
 def _record_tensor_index(index, remain_indexes, dim):
@@ -288,7 +293,7 @@ def _do_slice(self: Tensor, dim: int, index: slice, self_shape: list):
     count = _count_slice(start, end, step)
     if start == 0 and end == self_shape[dim] and step == 1:
         return self, count
-    return slice_ext_op(self, dim, start, end, step), count
+    return strided_slice_op(self, [0] * dim + [start], self_shape[0:dim] + [end], [1] * dim + [step]), count
 
 
 def _process_dim_in_multi_dim_index(prev_result, orig_tensor, index, dim, indexed_dims, dim_index, remain_indexes,
@@ -361,7 +366,7 @@ def _wrap_index_to_tuple(index):
     return (index,)
 
 
-def _tensor_getitem_refactor(self, index):
+def _tensor_getitem(self, index):
     """Handle tensor getitem"""
     if isinstance(index, bool):
         self_viewed = F.expand_dims(self, 0)
@@ -387,10 +392,10 @@ def _tensor_getitem_refactor(self, index):
     return index_op(self_viewed, remain_indexes)
 
 
-def _tensor_setitem_refactor(self, index, value):
+def _tensor_setitem(self, index, value):
     """Handle tensor setitem"""
     if not isinstance(value, Tensor):
-        if isinstance(value, (bool, int, float, list, tuple)):
+        if isinstance(value, (bool, int, float)):
             value = Tensor(value, dtype=self.dtype)
         else:
             raise TypeError(f"Can't assign a {type(value)} to a {self.dtype}.")
@@ -425,11 +430,8 @@ def _tensor_setitem_refactor(self, index, value):
     return self
 
 
-setattr(tensor_operator_registry, "__getitem_refactor__", _tensor_getitem_refactor)
-setattr(tensor_operator_registry, "__setitem_refactor__", _tensor_setitem_refactor)
-
-setattr(tensor_operator_registry, "__getitem__", _tensor_getitem)
-setattr(tensor_operator_registry, "__setitem__", _tensor_setitem)
+setattr(tensor_operator_registry, "_tensor_getitem", _tensor_getitem)
+setattr(tensor_operator_registry, "_tensor_setitem", _tensor_setitem)
 
 
 def _tensor_add(self, other):
