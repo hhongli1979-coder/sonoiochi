@@ -13,10 +13,19 @@
 # limitations under the License.
 # ============================================================================
 """ test graph JIT Fallback runtime feature """
+import os
 import math
 import mindspore as ms
 from mindspore.ops import composite as C
 from tests.mark_utils import arg_mark
+
+
+def setup_module():
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
+
+
+def teardown_module():
+    os.unsetenv("MS_DEV_JIT_SYNTAX_LEVEL")
 
 
 class GradNet(ms.nn.Cell):

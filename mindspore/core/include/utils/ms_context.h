@@ -19,6 +19,7 @@
 #include <thread>
 #include <memory>
 #include <map>
+#include <unordered_map>
 #include <set>
 #include <string>
 #include <functional>
@@ -271,10 +272,11 @@ class MS_CORE_API MsContext {
   }
 
   template <typename T>
-  void set_param(MsCtxParam param, const T &value) {
+  void set_param(MsCtxParam param, const T &value, bool explicit_set = false) {
     CheckReadStatus<T>(param, value);
     MarkWriteStatus(param);
     set_param_inner<T>(param, value);
+    explicit_set_map_[param] = explicit_set;
   }
 
   template <typename T>
@@ -292,6 +294,14 @@ class MS_CORE_API MsContext {
     MS_LOG(EXCEPTION) << "Need to implement " << __FUNCTION__ << " for type " << typeid(T).name() << ".";
   }
 
+  bool IsSetExplicitly(MsCtxParam param) {
+    auto iter = explicit_set_map_.find(param);
+    if (iter == explicit_set_map_.end()) {
+      return false;
+    }
+    return iter->second;
+  }
+
   void ChildAfterFork();  // Reset ms context. Only called in child process after fork occurs.
   bool EnableAoeOnline() const;
   bool EnableAoeOffline() const;
@@ -307,6 +317,9 @@ class MS_CORE_API MsContext {
 
   void set_not_convert_jit(bool not_convert_jit) { not_convert_jit_ = not_convert_jit; }
   bool not_convert_jit() { return not_convert_jit_; }
+
+  void set_jit_running(bool jit_running) { jit_running_ = jit_running; }
+  bool jit_running() const { return jit_running_; }
 
  private:
   void RefreshExecutionMode();
@@ -346,6 +359,8 @@ class MS_CORE_API MsContext {
   static std::map<std::string, std::string> &PluginPathMap();
   enum CellReuseLevel cell_reuse_level_ = CellReuseLevel::kNoCellReuse;
   bool not_convert_jit_{false};
+  bool jit_running_{false};
+  std::unordered_map<MsCtxParam, bool> explicit_set_map_;
 
   std::optional<bool> enable_infer_boost_ = std::nullopt;
   std::set<std::string> ms_internal_enable_custom_kernel_list_;

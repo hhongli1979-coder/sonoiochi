@@ -14,6 +14,7 @@
 # ============================================================================
 """ test graph JIT Fallback runtime feature """
 import pytest
+import os
 import numpy as np
 import mindspore as ms
 from mindspore.common.initializer import TruncatedNormal
@@ -23,6 +24,14 @@ from mindspore.nn import Cell
 from tests.mark_utils import arg_mark
 
 ms.set_context(mode=ms.GRAPH_MODE)
+
+
+def setup_module():
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
+
+
+def teardown_module():
+    os.unsetenv("MS_DEV_JIT_SYNTAX_LEVEL")
 
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level2', card_mark='onecard',
@@ -1120,7 +1129,6 @@ def test_jitclass_grad():
         @jit
         def _mod_x(self):
             obj.x = -1*obj.x
-
 
     ms.set_context(mode=ms.PYNATIVE_MODE)
     ms_net = ModNet()

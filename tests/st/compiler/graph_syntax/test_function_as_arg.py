@@ -14,11 +14,20 @@
 # ============================================================================
 """ test graph function as input argument. """
 import pytest
+import os
 import numpy as np
 
 from mindspore import Tensor, jit, ops
 import mindspore as ms
 from tests.mark_utils import arg_mark
+
+
+def setup_module():
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
+
+
+def teardown_module():
+    os.unsetenv("MS_DEV_JIT_SYNTAX_LEVEL")
 
 
 class AnyCallable:

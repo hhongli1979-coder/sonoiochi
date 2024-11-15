@@ -29,7 +29,8 @@ from mindspore.common.parameter import PARAMETER_NAME_DEFAULT
 from mindspore.common.hook_handle import HookHandle
 from mindspore.context import ParallelMode
 from mindspore import context
-from mindspore._c_expression import init_pipeline, update_func_graph_hyper_params, Cell_, FuncGraph, MixedPrecisionType
+from mindspore._c_expression import init_pipeline, update_func_graph_hyper_params, Cell_, FuncGraph, \
+    MixedPrecisionType, MSContext
 from mindspore import _checkparam as Validator
 from mindspore.common import dtype as mstype
 from mindspore.common.api import _cell_graph_executor, _pynative_executor, _get_args_for_run, cells_compile_cache, _no_grad
@@ -708,6 +709,7 @@ class Cell(Cell_):
                 args = bound_arguments.args
                 kwargs = bound_arguments.kwargs
 
+            MSContext.get_instance().set_jit_running(True)
             predict_compiled, res = self._predict(*args, **kwargs)
             if predict_compiled:
                 return res
@@ -718,6 +720,7 @@ class Cell(Cell_):
                                f"function, please use context.set_context to set pynative mode.")
             self._self_check()
             out = self.compile_and_run(*args, **kwargs)
+            MSContext.get_instance().set_jit_running(False)
             return out
 
         # Run in PyNative mode.
@@ -1820,9 +1823,6 @@ class Cell(Cell_):
         if not hasattr(self, "_func_graph_flags"):
             self._func_graph_flags = {}
         self._func_graph_flags.update({**flags})
-        if context._get_mode() == context.PYNATIVE_MODE and self._func_graph_flags.get("output_no_recompute"):
-            raise TypeError("Recompute is not supported in PyNative mode currently, you can use "
-                            "'context.set_context(mode=context.GRAPH_MODE)' or @jit to set graph mode.")
         self.__dict__.update({**flags})
         self._add_mixed_precision_flag(**flags)
         return self
@@ -2585,7 +2585,6 @@ class Cell(Cell_):
         """
         if context.get_context("mode") == context.PYNATIVE_MODE:
             self._recompute_cell = recompute_registry.get()(self.construct)
-            return
         self._recompute()
         if 'mp_comm_recompute' in kwargs.keys():
             self._mp_comm_recompute(kwargs.get('mp_comm_recompute', False))

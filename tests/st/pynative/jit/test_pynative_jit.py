@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+import os
 import numpy as np
 import mindspore as ms
 import mindspore.nn as nn
@@ -605,6 +606,8 @@ def test_jit_pyexecute():
     Description: PyNative jit pyexecute.
     Expectation: Success.
     """
+    origin_jit_syntax_level = os.getenv('MS_DEV_JIT_SYNTAX_LEVEL')
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
 
     class Out1():
         def __init__(self):
@@ -642,6 +645,7 @@ def test_jit_pyexecute():
     grad = P.GradOperation(get_all=False, get_by_list=False, sens_param=False)
     out_grad = grad(net)()
     assert out_grad == ()
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = origin_jit_syntax_level if origin_jit_syntax_level else ""
 
 
 @arg_mark(plat_marks=['cpu_linux'],

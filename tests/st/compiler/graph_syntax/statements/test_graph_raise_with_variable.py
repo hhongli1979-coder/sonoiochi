@@ -14,6 +14,7 @@
 # ============================================================================
 """ test graph raise """
 # pylint: disable=R1705
+import os
 import pytest
 import numpy as np
 import mindspore as ms
@@ -26,6 +27,14 @@ from mindspore._extends.parse import compile_config
 from tests.mark_utils import arg_mark
 
 context.set_context(mode=context.GRAPH_MODE)
+
+
+def setup_module():
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
+
+
+def teardown_module():
+    os.unsetenv("MS_DEV_JIT_SYNTAX_LEVEL")
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')

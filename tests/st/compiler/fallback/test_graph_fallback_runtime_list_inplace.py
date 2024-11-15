@@ -14,6 +14,7 @@
 # ============================================================================
 """Test graph list inplace operation"""
 import pytest
+import os
 import numpy as np
 
 import mindspore.nn as nn
@@ -25,6 +26,15 @@ from collections import deque
 from tests.mark_utils import arg_mark
 
 context.set_context(mode=context.GRAPH_MODE)
+
+
+def setup_module():
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
+
+
+def teardown_module():
+    os.unsetenv("MS_DEV_JIT_SYNTAX_LEVEL")
+
 
 global_list_1 = [1, 2, 3, 4]
 

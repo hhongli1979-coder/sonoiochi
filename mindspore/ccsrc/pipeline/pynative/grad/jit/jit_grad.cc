@@ -24,6 +24,7 @@
 #include "pipeline/pynative/pynative_utils.h"
 #include "pipeline/pynative/grad/jit/jit_dfunctor.h"
 #include "pipeline/jit/ps/pipeline.h"
+#include "pipeline/jit/ps/pipeline_jit.h"
 #include "ir/func_graph_cloner.h"
 #include "frontend/expander/bprop/bprop.h"
 
@@ -468,7 +469,7 @@ void Jit::ProcessCnodeFromAdGrad(const CNodePtr &k_app, const CNodePtr &cnode_mo
 }
 
 bool Jit::GetJitGradGraph(const pipeline::ResourcePtr &resource) {
-  auto graph_executor = pipeline::GraphExecutorPy::GetInstance();
+  pipeline::ExecutorPyPtr graph_executor = pipeline::GetExecutor();
   MS_EXCEPTION_IF_NULL(graph_executor);
   graph_phase_ = graph_executor->phase();
   MS_LOG(DEBUG) << "The phase of current pipeline graph is: " << graph_phase_;
@@ -578,7 +579,7 @@ py::object Jit::GradJit(const py::object &out, const py::args &args) {
   }
   // Get forward graph
   MS_LOG(DEBUG) << "jit func graph phase: " << graph_phase_;
-  auto executor = pipeline::GraphExecutorPy::GetInstance();
+  pipeline::ExecutorPyPtr executor = pipeline::GetExecutor();
   MS_EXCEPTION_IF_NULL(executor);
   FuncGraphPtr jit_forward_graph = executor->GetFuncGraph(graph_phase_);
   MS_EXCEPTION_IF_NULL(jit_forward_graph);

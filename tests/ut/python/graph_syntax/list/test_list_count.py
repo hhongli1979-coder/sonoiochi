@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """ test_list_count """
+import os
 from mindspore import Tensor, jit, context
 
 
@@ -177,7 +178,10 @@ def test_list_count_11():
         res = x.count(30)
         return Tensor(res)
 
+    origin_jit_syntax_level = os.getenv('MS_DEV_JIT_SYNTAX_LEVEL')
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
     aa = Tensor(20)
     bb = Tensor(10)
     out = list_net_11(aa, bb)
     print(out)
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = origin_jit_syntax_level if origin_jit_syntax_level else ""

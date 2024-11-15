@@ -462,6 +462,12 @@ std::string GetPythonStackStr() {
   return ss.str();
 }
 
+bool IsRunInJit() {
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  return context_ptr->jit_running();
+}
+
 AnfNodeWeakPtrList SuccDeeperWithAttrGraph(const AnfNodePtr &node) {
   if (node == nullptr) {
     return {};

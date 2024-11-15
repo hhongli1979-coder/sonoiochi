@@ -14,6 +14,7 @@
 # ============================================================================
 """ test syntax for logic expression """
 
+import os
 import numpy as np
 import mindspore.nn as nn
 import mindspore
@@ -22,6 +23,14 @@ from mindspore.common.tensor import Tensor
 from tests.mark_utils import arg_mark
 
 context.set_context(mode=context.GRAPH_MODE)
+
+
+def setup_module():
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
+
+
+def teardown_module():
+    os.unsetenv("MS_DEV_JIT_SYNTAX_LEVEL")
 
 
 class Net(nn.Cell):

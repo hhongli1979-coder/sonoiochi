@@ -26,23 +26,23 @@ void MsCtxSetParameter(const std::shared_ptr<MsContext> &ctx, MsCtxParam param, 
   MS_LOG(DEBUG) << "set param(" << param << ") with value '" << py::str(value).cast<std::string>() << "' of type '"
                 << py::str(value.get_type()).cast<std::string>() << "'.";
   if (param >= MS_CTX_TYPE_BOOL_BEGIN && param < MS_CTX_TYPE_BOOL_END && py::isinstance<py::bool_>(value)) {
-    ctx->set_param<bool>(param, value.cast<bool>());
+    ctx->set_param<bool>(param, value.cast<bool>(), true);
     return;
   }
   if (param >= MS_CTX_TYPE_INT_BEGIN && param < MS_CTX_TYPE_INT_END && py::isinstance<py::int_>(value)) {
-    ctx->set_param<int>(param, value.cast<int>());
+    ctx->set_param<int>(param, value.cast<int>(), true);
     return;
   }
   if (param >= MS_CTX_TYPE_UINT32_BEGIN && param < MS_CTX_TYPE_UINT32_END && py::isinstance<py::int_>(value)) {
-    ctx->set_param<uint32_t>(param, value.cast<uint32_t>());
+    ctx->set_param<uint32_t>(param, value.cast<uint32_t>(), true);
     return;
   }
   if (param >= MS_CTX_TYPE_FLOAT_BEGIN && param < MS_CTX_TYPE_FLOAT_END && py::isinstance<py::float_>(value)) {
-    ctx->set_param<float>(param, value.cast<float>());
+    ctx->set_param<float>(param, value.cast<float>(), true);
     return;
   }
   if (param >= MS_CTX_TYPE_STRING_BEGIN && param < MS_CTX_TYPE_STRING_END && py::isinstance<py::str>(value)) {
-    ctx->set_param<std::string>(param, value.cast<std::string>());
+    ctx->set_param<std::string>(param, value.cast<std::string>(), true);
     return;
   }
 
@@ -91,7 +91,8 @@ void RegMsContextDefs(const py::module *m) {
          "Return whether this MindSpore package supports specified device.")
     .def("load_plugin_error", &mindspore::MsContext::GetLoadPluginErrorStr,
          "Return error message when loading plugins for this MindSpore package.")
-    .def("_set_not_convert_jit", &mindspore::MsContext::set_not_convert_jit, "Set not convert jit.");
+    .def("_set_not_convert_jit", &mindspore::MsContext::set_not_convert_jit, "Set not convert jit.")
+    .def("set_jit_running", &mindspore::MsContext::set_jit_running, "Set the jit running flag.");
 }
 
 // Note: exported python enum variables beginning with '_' are for internal use
