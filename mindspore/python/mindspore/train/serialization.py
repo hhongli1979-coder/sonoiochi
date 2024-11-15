@@ -1259,6 +1259,135 @@ def _load_into_param_dict(ckpt_file_name, parameter_dict, specify_prefix, filter
         raise ValueError(e.__str__() + "\nFor 'load_checkpoint', "
                                        "failed to load the checkpoint file {}.".format(ckpt_file_name)) from e
 
+dtype_size = {
+    "BOOL": 1,
+    "U8": 1,
+    "I8": 1,
+    "F8_E5M2": 1,
+    "F8_E4M3": 1,
+    "I16": 2,
+    "U16": 2,
+    "I32": 4,
+    "U32": 4,
+    "I64": 8,
+    "U64": 8,
+    "F16": 2,
+    "BF16": 2,
+    "F32": 4,
+    "F64": 8,
+}
+
+numpy_dtype = {
+    "BOOL": np.bool_,
+    "U8": np.uint8,
+    "I8": np.int8,
+    "F8_E5M2": 1,
+    "F8_E4M3": 1,
+    "I16": np.int16,
+    "U16": np.uint16,
+    "I32": np.int32,
+    "U32": np.uint32,
+    "I64": np.int64,
+    "U64": np.uint64,
+    "F16": np.float16,
+    "BF16": 2,
+    "F32": np.float32,
+    "F64": np.float64,
+}
+
+
+def _getSize(fileobject):
+    "get size"
+    fileobject.seek(0, 2)
+    size = fileobject.tell()
+    fileobject.seek(0)
+    return size
+
+
+def _read_metadata(buffer):
+    "read tensors_decs in safetensors farmat and return the corresponding location of the file"
+    buffer_len = _getSize(buffer)
+    if buffer_len < 8:
+        raise ValueError("SafeTensorError::HeaderTooSmall")
+    n = np.frombuffer(buffer.read(8), dtype=np.uint64).item()
+    stop = n + 8
+    if stop > buffer_len:
+        raise ValueError("SafeTensorError::InvalidHeaderLength")
+    tensors = json.loads(buffer.read(n), object_pairs_hook=OrderedDict)
+    metadata = tensors.pop("__metadata__", None)
+    buffer_end = _metadata_validate(tensors)
+    if buffer_end + 8 + n != buffer_len:
+        raise ValueError("SafeTensorError::MetadataIncompleteBuffer")
+    return stop, tensors, metadata
+
+
+def _metadata_validate(metadata):
+    "validate the the tensors_decs by the correct length"
+    start = 0
+    for key, info in metadata.items():
+        s, e = info["data_offsets"]
+        if s != start or e < s:
+            raise ValueError(f"SafeTensorError::InvalidOffset({key})")
+        start = e
+        nelements = np.prod(info["shape"])
+        nbytes = nelements * dtype_size[info["dtype"]]
+        if (e - s) != nbytes:
+            raise ValueError("SafeTensorError::TensorInvalidInfo")
+    return start
+
+def ensure_writable(filename):
+    """确保文件具有写权限，如果没有则添加写权限。"""
+    st = os.stat(filename)
+    if not st.st_mode & stat.S_IWUSR:
+        print(f"文件 '{filename}' 没有写权限，尝试添加写权限。")
+        os.chmod(filename, st.st_mode | stat.S_IWUSR)
+        print(f"已为文件 '{filename}' 添加写权限。")
+
+
+def append_tensor(filename, data, dtype="F32"):
+    "append a tensor for safetensors files"
+    ensure_writable(filename)
+    mode = "r+b"
+    with open(filename, mode=mode) as file:
+        data_np = np.array(data, dtype=numpy_dtype[dtype])
+        new_data_bytestream = data_np.tobytes()
+        base, tensors_decs, _ = _read_metadata(file)
+        data_start_offset = list(list(tensors_decs.values())[-1].values())[-1][1]
+        data_end_offset = data_start_offset + len(new_data_bytestream)
+        file.seek(base)
+        old_data_bytestream = file.read()
+        data_bytestream = old_data_bytestream + new_data_bytestream
+        file.seek(8)
+        existing_decs = file.read(base - 8).decode("utf-8")
+        if existing_decs:
+            new_tensor_decs = json.loads(existing_decs)
+        else:
+            new_tensor_decs = {}
+        new_key = f"tensor_{len(new_tensor_decs) + 1}"
+        new_info = OrderedDict(
+            [
+                ("shape", list(data_np.shape)),
+                ("dtype", dtype),
+                ("data_offsets", [data_start_offset, data_end_offset]),
+            ]
+        )
+        new_tensor_decs[new_key] = new_info
+        new_decs_bytes = json.dumps(new_tensor_decs, separators=(",", ":")).encode(
+            "utf-8"
+        )
+        new_decs_len = len(new_decs_bytes)
+        print(f"new_decs_len is {new_decs_len}")
+        new_decs_len_bytes = new_decs_len.to_bytes(8, byteorder="little", signed=False)
+        file.seek(0)
+        file.write(new_decs_len_bytes)
+        file.seek(8)
+        file.write(new_decs_bytes)
+        file.truncate()
+        print(f"tensors_decs add {new_key} with {new_info}")
+        print(f"new decs byte-stream is {new_decs_bytes}")
+        file.write(data_bytestream)
+        print(f"Write into the data_bytestream into file!It is {data_bytestream}")
+        file.flush()
 
 def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=None,
                     dec_key=None, dec_mode="AES-GCM", specify_prefix=None, choice_func=None,
