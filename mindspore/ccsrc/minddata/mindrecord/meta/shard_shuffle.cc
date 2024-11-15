@@ -206,9 +206,7 @@ Status ShardShuffle::Execute(ShardTaskList &tasks) {
     // just shuffle file names
     CHECK_FAIL_RETURN_UNEXPECTED_MR(
       GetShuffleMode() != dataset::ShuffleMode::kInfile && GetShuffleMode() != dataset::ShuffleMode::kFiles,
-      "The shuffle mode Shuffle.FILES and Shuffle.INFILE are not supported because "
-      "the number of samples in the dataset is greater than " +
-        std::to_string(SLOW_LOAD_THRESHOLD) + ".");
+      "The shuffle mode Shuffle.FILES and Shuffle.INFILE are not supported because it is partial shuffle currently.");
     auto shard_sample_count = GetShardSampleCount();
     std::vector<int32_t> file_ids;
     for (int32_t i = 0; i < shard_sample_count.size(); i++) {
