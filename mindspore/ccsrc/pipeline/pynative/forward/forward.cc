@@ -95,6 +95,11 @@ void CreateDeviceAddressForTensor(const FrontendOpRunInfoPtr &op_run_info, const
 
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "PyNative", op_run_info->base_op_run_info.op_name, "");
   runtime::DeviceAddressUtils::MallocForInput(device_context, tensor, false);
+  auto device_address = std::static_pointer_cast<device::DeviceAddress>(tensor->device_address());
+  MS_EXCEPTION_IF_NULL(device_address);
+  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(MarkTensorAsInput, "PyNative", device_address->GetPtr(),
+                                                 device_address->type_id(), device_address->GetShapeVector(),
+                                                 device_address->GetTensorStorageInfo());
 }
 #endif
 
