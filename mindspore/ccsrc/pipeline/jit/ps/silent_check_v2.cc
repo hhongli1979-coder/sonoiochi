@@ -54,6 +54,7 @@
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
 #include "utils/ms_utils.h"
+#include "frontend/parallel/ops_info/ops_utils.h"
 
 namespace mindspore {
 namespace pipeline {
@@ -151,7 +152,11 @@ bool NeedCheckCommOperator(const AnfNodePtr &node) {
     return false;
   }
   auto prim = GetValuePtr<Primitive>(node);
-  return common::AnfAlgo::IsCommunicationOp(prim->name());
+  if (!common::AnfAlgo::IsCommunicationOp(prim->name())) {
+    return false;
+  }
+  return prim->instance_name().find(parallel::REDISTRIBUTION_OP) != std::string::npos ||
+         prim->instance_name().find(parallel::FORWARD_OP) != std::string::npos;
 }
 
 ValueNodePtr CreateValueNode(const FuncGraphPtr &func_graph, const ValuePtr &value, TypeId dtype,
