@@ -116,6 +116,7 @@ class TensorPy {
   // param data_type [TypeId] Data type of the tensor.
   static TensorPtr MakeTensor(const py::array &input, const TypePtr &type_ptr = nullptr);
 
+  static py::object Item(const Tensor &tensor);
   // brief Create Tensor from a numpy array without copy.
   //
   // param input [py::array] Data value of the tensor.
