@@ -28,7 +28,7 @@ from mindspore import log as logger
 from mindspore.common.parameter import PARAMETER_NAME_DEFAULT
 from mindspore.common.hook_handle import HookHandle
 from mindspore.context import ParallelMode
-from mindspore import context
+from mindspore import context, hal
 from mindspore._c_expression import init_pipeline, update_func_graph_hyper_params, Cell_, FuncGraph, MixedPrecisionType
 from mindspore import _checkparam as Validator
 from mindspore.common import dtype as mstype
@@ -44,6 +44,7 @@ from mindspore.parallel.shard import Shard
 from mindspore._check_jit_forbidden_api import jit_forbidden_register
 from mindspore.common._decorator import deprecated
 from mindspore.common._register_for_recompute import recompute_registry
+from mindspore.common._register_for_asnycswap import asnycswap_registry
 
 class Cell(Cell_):
     """
@@ -135,6 +136,7 @@ class Cell(Cell_):
         self.exist_names = set("")
         self.exist_objs = set()
         self._recompute_cell = None
+        self._asnycswap_cell = None
         self.mixed_precision_type = None
         self.sig = inspect.signature(self.construct)
         init_pipeline()
@@ -496,6 +498,8 @@ class Cell(Cell_):
             output = self._shard_fn(*inputs, **kwargs)
         elif self._recompute_cell is not None:
             output = self._recompute_cell(*inputs, **kwargs)
+        elif self._asnycswap_cell is not None:
+            output = self._asnycswap_cell(*inputs, **kwargs)
         elif self.has_bprop and _pynative_executor.requires_grad():
             output = self._call_custom_bprop(*inputs, **kwargs)
         else:
@@ -727,7 +731,7 @@ class Cell(Cell_):
 
         if not (self.requires_grad or self._dynamic_shape_inputs or self.mixed_precision_type):
             if not (self._forward_pre_hook or self._forward_hook or self._backward_pre_hook or self._backward_hook or
-                    self._shard_fn or self._recompute_cell or (self.has_bprop and _pynative_executor.requires_grad())):
+                    self._shard_fn or self._recompute_cell or self._asnycswap_cell or (self.has_bprop and _pynative_executor.requires_grad())):
                 return self.construct(*args, **kwargs)
 
             return self._run_construct(*args, **kwargs)
@@ -741,7 +745,7 @@ class Cell(Cell_):
         self._call_pre_process(*args, **kwargs)
 
         if not (self._forward_pre_hook or self._forward_hook or self._backward_pre_hook or self._backward_hook or
-                self._shard_fn or self._recompute_cell or self.has_bprop):
+                self._shard_fn or self._recompute_cell or self._asnycswap_cell or self.has_bprop):
             output = self.construct(*args, **kwargs)
         else:
             output = self._run_construct(*args, **kwargs)
@@ -2443,6 +2447,11 @@ class Cell(Cell_):
                 outputs = self._recompute_cell(*outputs, **kwargs)
             else:
                 outputs = self._recompute_cell(outputs, **kwargs)
+        if self._asnycswap_cell is not None:
+            if is_need_unwrap:
+                outputs = self._asnycswap_cell(*outputs, **kwargs)
+            else:
+                outputs = self._asnycswap_cell(outputs, **kwargs)
         elif self.has_bprop:
             if is_need_unwrap:
                 outputs = self._call_custom_bprop(*outputs, **kwargs)
@@ -2605,6 +2614,11 @@ class Cell(Cell_):
                                  "the key kwargs must be 'mp_comm_recompute', "
                                  "'parallel_optimizer_comm_recompute', 'recompute_slice_activation'" % key)
 
+    def asnycswap(self, stream1, stream2, event):
+        self._asnycswap_cell = asnycswap_registry.get()(
+            self.construct, stream1, stream2, event)
+        return
+
     @deprecated("2.3", "infer_param_pipeline_stage")
     def infer_param_pipeline_stage(self):
         """
@@ -2686,6 +2700,22 @@ class Cell(Cell_):
             self._jit_config_dict = network.jit_config_dict
         if hasattr(network, "_amp_level"):
             self._amp_level = getattr(network, "_amp_level")
+
+    def AsnycSwapOut(self, stream, event):
+        with hal.StreamCtx(stream):
+            for param in self.get_parameters(expand=False):
+                if param.requires_grad:
+                    param.set_data(param.move_to("CPU", blocking=False))
+            event.record()
+
+    def AsnycSwapIn(self, stream, event):
+        with hal.StreamCtx(stream):
+            event.synchronize()
+            for param in self.get_parameters(expand=False):
+                if param.requires_grad:
+                    param.set_data(param.move_to("Ascend", blocking=False))
+        hal.synchronize()
+
 
 
 class GraphCell(Cell):
