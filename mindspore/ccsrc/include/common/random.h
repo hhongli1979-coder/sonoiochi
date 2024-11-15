@@ -25,6 +25,8 @@
 #include <vector>
 #include <optional>
 #include <algorithm>
+#include <chrono>
+#include <iomanip>
 #include <utility>
 #include "include/common/thread_pool.h"
 #include "include/common/utils/utils.h"
@@ -36,13 +38,31 @@ namespace mindspore::random {
 //
 template <typename T, typename Generator, typename Distribution, typename... Args>
 void GenerateRandoms(std::uint64_t seed, size_t skip, T *buf, size_t size, Args... args) {
+  MS_LOG(ERROR) << "GenerateRandoms start";
   MS_EXCEPTION_IF_NULL(buf);
   Generator gen{seed};
+  auto start = std::chrono::high_resolution_clock::now();
   gen.discard(skip);
+  auto discard_end = std::chrono::high_resolution_clock::now();
+  std::chrono::duration<double> elapsed1 = discard_end - start;
   Distribution dis{args...};
+  auto loop_start = std::chrono::high_resolution_clock::now();
+  double gen_duration = 0;
+  double assign_duration = 0;
   for (size_t i = 0; i < size; ++i) {
-    buf[i] = T(dis(gen));
+    auto gen_start = std::chrono::high_resolution_clock::now();
+    auto val = dis(gen);
+    auto gen_end = std::chrono::high_resolution_clock::now();
+    buf[i] = T(val);
+    auto assign_end = std::chrono::high_resolution_clock::now();
+    gen_duration += (gen_end - gen_start).count();
+    assign_duration += (assign_end - gen_end).count();
   }
+  auto loop_end = std::chrono::high_resolution_clock::now();
+  std::chrono::duration<double> elapsed2 = loop_end - loop_start;
+  MS_LOG(ERROR) << "GenerateRandoms finish, discard time: " << std::setprecision(6) << elapsed1.count()
+                << ", loop time: " << std::setprecision(6) << elapsed2.count() << ", gen time: " << gen_duration
+                << ", assign time: " << assign_duration;
 }
 
 // Compute number of task and batch size of each task.
@@ -72,7 +92,8 @@ void GenerateRandomsParallel(std::uint64_t input_seed, T *buf, size_t buf_size, 
   // Calculate number of tasks and batch size.
   auto &thread_pool = common::ThreadPool::GetInstance();
   auto [task_num, batch_size] = ComputeTaskNumSize(buf_size, thread_pool.GetSyncRunThreadNum());
-
+  MS_LOG(ERROR) << "buf_size=" << buf_size << ", thread_pool.GetSyncRunThreadNum=" << thread_pool.GetSyncRunThreadNum()
+                << ", task_num=" << task_num << ", batch_size=" << batch_size;
   // Generate random seed if required.
   std::uint64_t seed = input_seed;
   if (seed == 0) {
@@ -82,7 +103,9 @@ void GenerateRandomsParallel(std::uint64_t input_seed, T *buf, size_t buf_size, 
 
   if (task_num == 1) {
     // Use single thread for small data size.
+    MS_LOG(ERROR) << "before GenerateRandoms task=1";
     GenerateRandoms<T, Generator, Distribution>(seed, 0, buf, buf_size, args...);
+    MS_LOG(ERROR) << "after GenerateRandoms task=1";
     return;
   }
 
@@ -93,15 +116,19 @@ void GenerateRandomsParallel(std::uint64_t input_seed, T *buf, size_t buf_size, 
   size_t skip = 0;
   for (size_t i = 0; i < task_num; ++i) {
     const auto task_size = ((i == task_num - 1) ? (buf_size - (task_num - 1) * batch_size) : batch_size);
-    (void)tasks.emplace_back([seed, skip, task_buf, task_size, args...]() {
+    (void)tasks.emplace_back([seed, skip, task_buf, task_size, i, args...]() {
+      MS_LOG(ERROR) << "task id=" << i << " start, task_size=" << task_size;
       GenerateRandoms<T, Generator, Distribution>(seed, skip, task_buf, task_size, args...);
+      MS_LOG(ERROR) << "task id=" << i << " finish";
       return common::SUCCESS;
     });
     skip += task_size;
     task_buf += task_size;
   }
   // Parallel execute tasks by thread pool.
+  MS_LOG(ERROR) << "before thread_pool.SyncRun";
   (void)thread_pool.SyncRun(tasks);
+  MS_LOG(ERROR) << "after thread_pool.SyncRun";
 }
 
 //
