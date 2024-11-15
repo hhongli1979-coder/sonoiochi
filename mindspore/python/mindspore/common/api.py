@@ -613,9 +613,10 @@ class _JitExecutor:
             return None
 
         new_inputs = self._generate_run_args(args_list, kwargs)
-        output = self._graph_executor(tuple(new_inputs), phase)
         if context.get_context("mode") == context.PYNATIVE_MODE:
-            output = _pynative_executor.grad_jit(output, *new_inputs)
+            output = _pynative_executor.grad_jit(*new_inputs)
+        else:
+            output = self._graph_executor(tuple(new_inputs), phase)
 
         return output
 
@@ -866,9 +867,10 @@ def _get_hash_obj(options):
 
 
 def _check_options(options):
+    """check jit options"""
     deprecated_args = {'mode': 'capture_mode', 'input_signature': 'dynamic',
                        'jit_config': 'jit_level, fullgraph or options', 'compile_once': ''}
-    for key in deprecated_args.keys():
+    for key in deprecated_args:
         if key in options:
             log = f"For 'jit', the parameter '{key}' has been deprecated."
             value = deprecated_args.get(key)
@@ -969,7 +971,7 @@ def jit(
     infer_boost = options['infer_boost'] if 'infer_boost' in options else "off"
     exc_mode = options['exc_mode'] if 'exc_mode' in options else "auto"
     jit_config = JitConfig(jit_level=jit_level, exc_mode=exc_mode, jit_syntax_level=jit_syntax_level,
-                           infer_boost=infer_boost,  backend=backend, options=options_str)
+                           infer_boost=infer_boost, backend=backend, options=options_str)
 
     def wrap_func(func):
         nonlocal hash_obj
@@ -1391,18 +1393,18 @@ class _PyNativeExecutor:
         """
         self._executor.sync()
 
-    def grad_jit(self, output, *args):
+    def grad_jit(self, *args):
         """
         Building grad graph decorated by jit.
 
         Args:
-            output (tuple): The function or cell decorated by jit output object.
             args (tuple): Function or cell decorated by jit input arguments.
 
         Return:
-            None.
+            output: The output object of function or cell decorated by jit.
         """
-        return self._executor.grad_jit(output, *args)
+        output = self._executor.grad_jit(*args)
+        return output
 
     def call_custom_bprop(self, obj, output, *args, **kwargs):
         """
@@ -1953,4 +1955,4 @@ def flops_collection(phase='train'):
 _cell_graph_executor = _CellGraphExecutor()
 _pynative_executor = _PyNativeExecutor()
 
-__all__ = ['ms_function', 'ms_memory_recycle', 'ms_class', 'jit', 'jit_class', 'flops_collection']
+__all__ = ['ms_memory_recycle', 'jit', 'jit_class', 'flops_collection']

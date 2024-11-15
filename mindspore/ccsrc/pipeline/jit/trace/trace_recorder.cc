@@ -189,16 +189,12 @@ py::object TraceRecorder::RunGraph(const py::object &phase, const py::tuple &arg
                 << ", phase: " << phase;
   auto graph_executor = pipeline::GetExecutor();
   MS_EXCEPTION_IF_NULL(graph_executor);
-  py::object res = graph_executor->Run(args, phase);
-  if (IS_OUTPUT_ON(mindspore::kDebug)) {
-    SyncTensor(res);
-    MS_LOG(DEBUG) << "forward res: " << py::str(res);
-  }
+  py::object res;
   int mode = MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE);
   auto executor = pynative::PyNativeExecutor::GetInstance();
   if (mode == kPynativeMode && executor->grad_flag()) {
     executor->grad_executor()->jit()->set_graph_phase(py::cast<std::string>(phase));
-    executor->GradJit(res, args);
+    res = executor->GradJit(args);
     // Update forward graph with fprop graph.
     FuncGraphPtr jit_fg = graph_executor->GetFuncGraph(py::cast<std::string>(phase));
     MS_EXCEPTION_IF_NULL(jit_fg);
@@ -212,11 +208,9 @@ py::object TraceRecorder::RunGraph(const py::object &phase, const py::tuple &arg
       DumpIR("jit_trace_run_grad_" + grad_jit_fg->ToString() + ".ir", grad_jit_fg);
     }
 #endif
-    MS_LOG(DEBUG) << "jit_fg: " << jit_fg->ToString() << ", modify_output: " << jit_fg->modify_output()
-                  << ", grad_jit_fg: " << grad_jit_fg->ToString();
-    if (jit_fg->modify_output()) {
-      res = py::cast<py::tuple>(res)[0];
-    }
+    MS_LOG(DEBUG) << "jit_fg: " << jit_fg->ToString() << ", grad_jit_fg: " << grad_jit_fg->ToString();
+  } else {
+    res = graph_executor->Run(args, phase);
   }
   if (IS_OUTPUT_ON(mindspore::kDebug)) {
     SyncTensor(res);
