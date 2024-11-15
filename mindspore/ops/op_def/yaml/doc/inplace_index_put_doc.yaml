@@ -4,9 +4,9 @@ inplace_index_put:
             replace the value corresponding to the "self Tensor" with the value in `values`.
 
             Args:
-                indices (tuple[Tensor], list[Tensor]): the indices of type int32 or int64, used to index into the "self
-                    Tensor". The rank of tensors in indices should be 1-D, size of indices should <= "self Tensor".rank
-                    and the tensors in indices should be broadcastable.
+                indices (tuple[Tensor], list[Tensor]): the indices of type is bool, uint8, int32 or int64,
+                    used to index into the "self Tensor". The rank of tensors in indices should be 1-D,
+                    size of indices should <= "self Tensor".rank and the tensors in indices should be broadcastable.
                 values (Tensor): 1-D Tensor of the same type as "self Tensor". if size == 1 will be broadcast
                 accumulate (bool): If `accumulate` is True, the elements in values are added to "self Tensor",
                     else the elements in `values` replace the corresponding element in the "self Tensor".

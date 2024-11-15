@@ -16,7 +16,7 @@
 
 #include <functional>
 #include "kernel/ascend/pyboost/customize/inplace_index_put.h"
-#include "kernel/ascend/pyboost/auto_generate/non_zero.h"
+#include "kernel/ascend/pyboost/auto_generate/inner_non_zero.h"
 #include "kernel/ascend/pyboost/auto_generate/select_ext.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
@@ -52,7 +52,6 @@ std::vector<BaseTensorPtr> GetNewTensor(const std::shared_ptr<OpRunner> &op, con
         << "For 'InplaceIndexPut', tensors used as indices must be long, int, uint8, or bool tensors";
     }
     if (type_id == kNumberTypeBool || type_id == kNumberTypeUInt8) {
-      auto nonzero_op = CREATE_PYBOOST_OP(NonZero, device_name);
       auto shape = tensor->shape();
       auto rank = SizeToLong(shape.size());
       for (int64_t j = 0; j < rank; j++) {
@@ -63,9 +62,10 @@ std::vector<BaseTensorPtr> GetNewTensor(const std::shared_ptr<OpRunner> &op, con
                                    << input_shape << " at index " << srcIdx;
         }
       }
+      auto nonzero_op = CREATE_PYBOOST_OP(InnerNonZero, device_name);
       auto nonzero_tensor = nonzero_op->Call(tensor);
       for (int64_t j = 0; j < rank; j++) {
-        const auto dim = std::make_shared<Int64Imm>(kIndex1);
+        const auto dim = std::make_shared<Int64Imm>(kIndex0);
         const auto index = std::make_shared<Int64Imm>(j);
         auto select_op = CREATE_PYBOOST_OP(SelectExt, device_name);
         auto select_tensor = select_op->Call(nonzero_tensor, dim, index);
