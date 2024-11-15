@@ -107,7 +107,7 @@ bool Profiling::Init(const std::string &profiling_file, uint32_t device_id) {
   if (profiling_info["l2"] == "on") {
     profiling_mask_ |= ACL_PROF_L2CACHE;
   }
-  if (profiling_info["msprofix"] == "on") {
+  if (profiling_info["msproftx"] == "on") {
     profiling_mask_ |= ACL_PROF_MSPROFTX;
   }
   return true;
