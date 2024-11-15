@@ -65,7 +65,7 @@ inline void hzk_timer(const std::string& timer_name, bool is_start) {
 
   std::string temp = "-";
   std::string indent;
-  for (int i = 0; i < indent_level; ++i) {
+  for (int i = 0; i < hzk_level; ++i) {
       indent += temp;
   }
 
@@ -1285,7 +1285,7 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
   MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
   MS_EXCEPTION_IF_NULL(context);
 
-  hzk_tiemr("PrepareDataForWeightNode_param_node", true);
+  hzk_timer("PrepareDataForWeightNode_param_node", true);
   auto param_node = backend_node->cast<ParameterPtr>();
   if (param_node != nullptr) {
     auto param_info = param_node->param_info();
@@ -1300,9 +1300,9 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
     MS_LOG(WARNING) << "Host tensor is empty for node:" << backend_node->DebugString();
     return;
   }
-  hzk_tiemr("PrepareDataForWeightNode_param_node", false);
+  hzk_timer("PrepareDataForWeightNode_param_node", false);
 
-  hzk_tiemr("PrepareDataForWeightNode_tensor", true);
+  hzk_timer("PrepareDataForWeightNode_tensor", true);
   auto device_tensor = AnfAlgo::GetMutableOutputAddr(backend_node, 0, false);
   MS_EXCEPTION_IF_NULL(device_tensor);
   auto host_tensor_address = std::dynamic_pointer_cast<DeviceTensor>(tensor->device_address());
@@ -1363,30 +1363,30 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
       }
     }
   }
-  hzk_tiemr("PrepareDataForWeightNode_tensor", false);
+  hzk_timer("PrepareDataForWeightNode_tensor", false);
 
-  hzk_tiemr("PrepareDataForWeightNode_insert", true);
+  hzk_timer("PrepareDataForWeightNode_insert", true);
   // Maybe the same host_tensor_address corresponds to the different front_node in shared weight scene,
   // so need update the device tensor store always.
   MS_EXCEPTION_IF_NULL(host_tensor_address);
   host_tensor_address->SetNodeIndex(backend_node, 0);
   DeviceTensorStore::GetInstance().Insert(front_node.get(), host_tensor_address);
-  hzk_tiemr("PrepareDataForWeightNode_insert", false);
+  hzk_timer("PrepareDataForWeightNode_insert", false);
 
-  hzk_tiemr("PrepareDataForWeightNode_nullptr", true);
+  hzk_timer("PrepareDataForWeightNode_nullptr", true);
   // If the ptr of device tensor is not nullptr, it indicates that the device data has been prepared.
   if (is_need_sync || (!host_tensor_address->IsPtrValid())) {
     MS_LOG(INFO) << "Prepare device data for weight node:" << backend_node->DebugString()
                  << ", device type:" << host_tensor_address->GetDeviceType();
     SyncTensorData(tensor, host_tensor_address, backend_node, device_context, context, real_strategy_);
   }
-  hzk_tiemr("PrepareDataForWeightNode_nullptr", false);
+  hzk_timer("PrepareDataForWeightNode_nullptr", false);
 
 
-  hzk_tiemr("PrepareDataForWeightNode_copy", true);
+  hzk_timer("PrepareDataForWeightNode_copy", true);
   // Allocate another device memory and copy data from host tensor to another device(if exist).
   CopyDataFromDeviceTensorStore(front_node, backend_node, host_tensor_address, device_context, context);
-  hzk_tiemr("PrepareDataForWeightNode_copy", false);
+  hzk_timer("PrepareDataForWeightNode_copy", false);
 }
 
 void DataPrepareActor::PrepareDeviceTensorStoreForControlNode(const ControlNodeParserPtr &control_node_parser,
