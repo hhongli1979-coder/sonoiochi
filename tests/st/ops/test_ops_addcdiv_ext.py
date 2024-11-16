@@ -60,9 +60,9 @@ def test_ops_addcdiv_ext_normal(mode):
         output_grad = addcdiv_ext_backward_func(ms.Tensor(x1), ms.Tensor(x2), ms.Tensor(x3), value=value)
     else:
         output = (jit(addcdiv_ext_forward_func, jit_config=JitConfig(jit_level="O0")))(ms.Tensor(x1),
-                   ms.Tensor(x2), ms.Tensor(x3), value=value)
+        ms.Tensor(x2), ms.Tensor(x3), value=value)
         output_grad = (jit(addcdiv_ext_backward_func, jit_config=JitConfig(jit_level="O0")))(ms.Tensor(x1),
-                        ms.Tensor(x2), ms.Tensor(x3), value=value)
+        ms.Tensor(x2), ms.Tensor(x3), value=value)
     expect = generate_expect_forward_output(x1, x2, x3, value)
     print(output_grad)
     np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
@@ -75,7 +75,7 @@ def test_ops_addcdiv_ext_forwad_dynamic_shape():
     Description: call mint.argmin with valid input, dim and keepdim.
     Expectation: return the correct value.
     """
-    input1_x1, input1_x2, input1_x3 = generate_random_input([1,3 ], [3, 1], [1, 3], np.float32)
+    input1_x1, input1_x2, input1_x3 = generate_random_input([1, 3], [3, 1], [1, 3], np.float32)
     input2_x1, input2_x2, input2_x3 = generate_random_input([3, 1, 1], [3, 4, 1], [3, 1, 1], np.float32)
     TEST_OP(addcdiv_ext_forward_func,
             [[ms.Tensor(input1_x1), ms.Tensor(input1_x2), ms.Tensor(input1_x3), 1.0],

@@ -14,10 +14,10 @@
  * limitations under the License.
  */
 #include "infer/ops_func_impl/addcdiv_ext.h"
+#include <string>
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "ops/ops_func_impl/simple_infer.h"
 #include "mindspore/ccsrc/include/common/utils/utils.h"
-#include <string>
 
 namespace mindspore {
 namespace ops {

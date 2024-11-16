@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_PYBOOST_ADDCDIVEXT_ASCEND_H_
 #define MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_PYBOOST_ADDCDIVEXT_ASCEND_H_
 
+#include "kernel/common/pyboost/op_runner.h"
 #include "ir/tensor.h"
 #include "ir/scalar.h"
 #include <memory>
@@ -24,7 +25,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr AddcdivExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor, 
+  tensor::BaseTensorPtr AddcdivExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor, 
     const BaseTensorPtr &tensor1_tensor, const BaseTensorPtr &tensor2_tensor, const ScalarPtr &value);
 }  // namespace pyboost
 }  // namespace kernel
