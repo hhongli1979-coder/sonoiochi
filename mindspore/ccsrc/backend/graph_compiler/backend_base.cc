@@ -509,11 +509,13 @@ bool MindRTBackendBase::CompileGraphsByKbkCache(const FuncGraphPtr &func_graph, 
     PROF_START(CompileGraphForKernelRunModeUseCache);
 
     if (!graph_compiler_->CompileGraphForKernelRunModeUseCache(func_graph, device_context)) {
+      MS_LOG(ERROR) << "*************";
       return false;
     }
     PROF_END(CompileGraphForKernelRunModeUseCache);
     PROF_START(LoadBackendInfo);
     if (!LoadBackendInfo()) {
+      MS_LOG(ERROR) << "*************";
       return false;
     }
     PROF_END(LoadBackendInfo);
