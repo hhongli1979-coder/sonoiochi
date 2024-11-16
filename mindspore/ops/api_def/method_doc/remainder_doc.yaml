@@ -2,37 +2,28 @@ remainder:
   description: |
     remainder(self, divisor) -> Tensor
 
-    Computes the remainder of `self` divided by `other` element-wise. The result has the same sign as the divisor and
-    its absolute value is less than that of `other`.
+    Computes the remainder of `self` divided by `divisor` element-wise. The result has the same sign as the divisor and
+    its absolute value is less than that of `divisor`.
 
     Supports broadcasting to a common shape and implicit type promotion.
 
     .. math::
 
-        remainder(input, other) = input - input.div(other, rounding\_mode="floor") * other
-
-    Note:
-        Complex inputs are not supported. At least one input need to be tensor, but not both are bool tensors.
+        self.remainder(divisor) = self - self.div(divisor, rounding\_mode="floor") * divisor
 
     Args:
-        self (Union[Tensor, numbers.Number, bool]): The dividend is a numbers.Number or
-            a bool or a tensor whose data type is
-            `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_ or
-            `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_.
-        other (Union[Tensor, numbers.Number, bool]): The divisor is a numbers.Number or
-            a bool or a tensor whose data type is number or bool\_ when the dividend is a tensor.
-            When the dividend is Scalar, the divisor must be a Tensor whose data type is number or bool\_.
+        divisor (Union[Tensor, numbers.Number, bool]): The divisor is a numbers.Number or
+            a bool or a tensor whose data type is number or bool\_.
 
     Returns:
         Tensor, with dtype promoted and shape broadcasted.
 
     Raises:
-        TypeError: If `self` and `other` are not of types: (tensor, tensor), (tensor, number), (tensor, bool),
-            (number, tensor) or (bool, tensor).
-        ValueError: If `self` and `other` are not broadcastable.
+        TypeError: If `self` and `divisor` are not of types: (tensor, tensor), (tensor, number) or (tensor, bool).
+        ValueError: If `self` and `divisor` are not broadcastable.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import numpy as np
