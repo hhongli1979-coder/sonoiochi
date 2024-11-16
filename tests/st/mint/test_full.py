@@ -55,7 +55,7 @@ def full_backward_func(size, fill_value, dtype=None):
     return value_grad
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('mode', ['GE', 'pynative', 'KBK'])
 def test_full_forward_backward(mode):
     """

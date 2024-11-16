@@ -44,8 +44,8 @@ def moe_init_routing_forward_func(query, key, cos, sin, layout):
     return apply_rotary_pos_emb_(query, key, cos, sin, batch_valid_length, cos_format=layout)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0',
-          card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1',
+          card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('mode', ['GE'])
 def test_apply_rotary_pos_emb_case0(mode):
     """

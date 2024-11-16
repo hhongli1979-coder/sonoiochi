@@ -38,7 +38,7 @@ def bitwise_and_backward_func(x, y):
     return ops.grad(bitwise_and_forward_func, 0)(x, y)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize("mode", ['pynative', 'KBK'])
 def test_bitwise_and_forward_backward(mode):
     """
