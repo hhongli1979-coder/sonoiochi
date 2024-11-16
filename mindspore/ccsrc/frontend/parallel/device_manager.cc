@@ -447,7 +447,7 @@ Status DeviceManager::CreateGroup(const std::string &group_name,
 }
 
 // Create the group with only the given devices' ranks.
-Status DeviceManager::CreateGroup(const RankList &dev_ranks, Group *const comm_group) {
+Status DeviceManager::CreateGroup(const RankList &dev_ranks, Group *const comm_group, const GroupType group_type) {
   mindspore::HashSet<int64_t> rank_set(dev_ranks.begin(), dev_ranks.end());
   if (dev_ranks.size() != rank_set.size()) {
     MS_LOG(ERROR) << "Invalid dev ranks(" << dev_ranks << "), it has the Duplicate elements in list";
@@ -459,6 +459,7 @@ Status DeviceManager::CreateGroup(const RankList &dev_ranks, Group *const comm_g
   }
   std::string group_name = GenerateGroupNameByRanks(dev_ranks);
   auto dev_list = CreateDeviceListByRankList(dev_ranks);
+  SpecCommGroup::GetInstance->SetGroupType(group_name, group_type);
   return CreateGroup(group_name, dev_list, comm_group);
 }
 

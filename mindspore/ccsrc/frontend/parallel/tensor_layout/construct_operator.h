@@ -68,7 +68,7 @@ class ConstructOperator {
   bool is_dynamic_shape_ = false;
   int64_t virtual_rank_ = -1;
   bool check_group() { return virtual_rank_ < 0; }
-  Status CreateGroupByDim(size_t axis, std::vector<Group> *group);
+  Status CreateGroupByDim(size_t axis, std::vector<Group> *group, const GroupType group_type);
 };
 }  // namespace parallel
 }  // namespace mindspore

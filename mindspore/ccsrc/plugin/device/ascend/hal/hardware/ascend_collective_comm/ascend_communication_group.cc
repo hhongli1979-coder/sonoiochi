@@ -96,15 +96,29 @@ bool AscendCommunicationGroup::Initialize(void *root_info) {
       MS_LOG(INFO) << "End to initialize communicator by HcclCreateSubCommConfig for " << name_;
     }
   } else {
-    MS_LOG(INFO) << "Start to initialize communicator by HcclCommInitRootInfo for " << name_;
     unique_id_ = *(static_cast<HcclRootInfo *>(root_info));
-    if (HcclCommInitRootInfo(static_cast<uint32_t>(group_size), &unique_id_, static_cast<uint32_t>(group_rank),
-                             &comm_) != static_cast<int32_t>(HCCL_SUCCESS)) {
+
+    auto hccl_buffsize = SpecCommGroup::GetInstance->GetGroupHcclBuffsize(name_);
+    HcclResult init_ret = HCCL_SUCCESS;
+    std::string init_func_name = "";
+    if (hccl_buffsize > 0) {
+      MS_LOG(INFO) << "Start to initialize communicator by HcclCommInitRootInfoConfig for " << name_;
+      config_.hcclBuffsize = static_cast<uint32_t>(hccl_buffsize);
+      init_ret = HcclCommInitRootInfoConfig(static_cast<uint32_t>(group_size), &unique_id_,
+      static_cast<uint32_t>(group_rank), config_, &comm_);
+      init_func_name = "HcclCommInitRootInfoConfig";
+    } else {
+      MS_LOG(INFO) << "Start to initialize communicator by HcclCommInitRootInfo for " << name_;
+      init_ret = HcclCommInitRootInfo(static_cast<uint32_t>(group_size), &unique_id_,
+      static_cast<uint32_t>(group_rank), &comm_);
+      init_func_name = "HcclCommInitRootInfo";
+    }
+    if (init_ret != HCCL_SUCCESS) {
       const string &error_message = ErrorManagerAdapter::GetErrorMessage(true);
-      MS_LOG(ERROR) << "HcclCommInitRootInfo failed. " + error_message;
+      MS_LOG(ERROR) << init_func_name << " failed. " + error_message;
       return false;
     }
-    MS_LOG(INFO) << "End to initialize communicator by HcclCommInitRootInfo for " << name_;
+    MS_LOG(INFO) << "End to initialize communicator by " << init_func_name << " for " << name_;
   }
   // Get HCCL comm name which is used in graph sink mode for GE.
   if (HcclGetCommName(comm_, inner_comm_name_) != static_cast<int32_t>(HCCL_SUCCESS)) {

@@ -112,6 +112,7 @@ void PipelineInterleave::CreateSendReceiveGroup() {
   auto dev_list = g_device_manager->CreateDeviceListByRankList(rank_list);
   Group forward_send_group;
   auto forward_send_group_name = g_device_manager->GenerateGroupNameByRanks(rank_list) + SEND;
+  SpecCommGroup::GetInstance->SetGroupType(forward_send_group_name, GroupType::P2P);
   if (g_device_manager->CreateGroup(forward_send_group_name, dev_list, &forward_send_group) != SUCCESS) {
     MS_LOG(EXCEPTION) << "Create forward Send communication group failed, the rank list is: " << rank_list;
   }
@@ -119,6 +120,7 @@ void PipelineInterleave::CreateSendReceiveGroup() {
 
   Group backward_send_group;
   auto backward_send_group_name = forward_send_group.name() + BACKWARD;
+  SpecCommGroup::GetInstance->SetGroupType(backward_send_group_name, GroupType::P2P);
   if (g_device_manager->CreateGroup(backward_send_group_name, dev_list, &backward_send_group) != SUCCESS) {
     MS_LOG(EXCEPTION) << "Create backward Send communication group failed, the rank list is: " << rank_list;
   }
@@ -126,6 +128,7 @@ void PipelineInterleave::CreateSendReceiveGroup() {
 
   Group forward_recv_group;
   auto forward_recv_group_name = forward_send_group.name() + RECEIVE;
+  SpecCommGroup::GetInstance->SetGroupType(forward_recv_group_name, GroupType::P2P);
   if (g_device_manager->CreateGroup(forward_recv_group_name, dev_list, &forward_recv_group) != SUCCESS) {
     MS_LOG(EXCEPTION) << "Create forward Receive communication group failed, the rank list is: " << rank_list;
   }
@@ -133,6 +136,7 @@ void PipelineInterleave::CreateSendReceiveGroup() {
 
   Group backward_recv_group;
   auto backward_recv_group_name = forward_recv_group_name + BACKWARD;
+  SpecCommGroup::GetInstance->SetGroupType(backward_recv_group_name, GroupType::P2P);
   if (g_device_manager->CreateGroup(backward_recv_group_name, dev_list, &backward_recv_group) != SUCCESS) {
     MS_LOG(EXCEPTION) << "Create backward Receive communication group failed, the rank list is: " << rank_list;
   }
