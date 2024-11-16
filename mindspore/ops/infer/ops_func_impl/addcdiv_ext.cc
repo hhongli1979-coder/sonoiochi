@@ -24,19 +24,21 @@ namespace ops {
 ShapeArray AddcdivExtFuncImpl::InferShape(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const {
     MS_EXCEPTION_IF_NULL(input_infos[kInputIndex0]);
     auto output_shape = input_infos[kInputIndex0]->GetShape();
-    std::vector<std::string> input_names = {"input","tensor1", "tensor2"};
-    for(size_t i = 1; i < input_infos.size(); ++i){
+    std::vector<std::string> input_names = {"input", "tensor1", "tensor2"};
+    for (size_t i = 1; i < input_infos.size(); ++i) {
         auto input_shape = input_infos[i]->GetShape();
-        output_shape = CalBroadCastShape(output_shape, input_shape, primitive->name(), input_names[i - 1], input_names[i]);
+        output_shape = CalBroadCastShape(output_shape, input_shape, primitive->name(),
+        input_names[i - 1], input_names[i]);
     }
     return { output_shape };
 }
 
-std::vector<TypeId> AddcdivExtFuncImpl::InferType(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const {
+std::vector<TypeId> AddcdivExtFuncImpl::InferType(const PrimitivePtr &primitive,
+const InferInfoPtrList &input_infos) const {
     MS_EXCEPTION_IF_NULL(input_infos[kInputIndex0]);
     return { input_infos[kInputIndex0]->GetType() };
 }
 
 REGISTER_SIMPLE_INFER(kNameAddcdivExt, AddcdivExtFuncImpl)
-}// namespace ops
-}// namespace mindspore
+}  // namespace ops
+}  // namespace mindspore

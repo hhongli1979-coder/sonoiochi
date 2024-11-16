@@ -40,10 +40,10 @@ tensor::BaseTensorPtr AddcdivExtAscendCustomize(const std::shared_ptr<OpRunner> 
       // Malloc for output tensors
       PyBoostUtils::MallocOpOutputs(device_context, outputs);
       MS_LOG(DEBUG) <<"Call Addcdiv start ";
-      LAUNCH_ACLNN(aclnnAddcdiv, device_context, op->stream_id(), input_tensor, tensor1_tensor,tensor2_tensor, value, outputs[0]);
+      LAUNCH_ACLNN(aclnnAddcdiv, device_context, op->stream_id(),
+      input_tensor, tensor1_tensor, tensor2_tensor, value, outputs[0]);
       MS_LOG(DEBUG) <<"Launch Addcdiv end ";
-    })
-  );
+    }));
   op->CreateOutputSimpleInfoForView();
   return op->output(0);
 }

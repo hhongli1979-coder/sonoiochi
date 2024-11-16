@@ -45,5 +45,3 @@ bool AddcdivExtAscend::Launch(const std::vector<KernelTensor *> &inputs, const s
 MS_ACLNN_KERNEL_FACTORY_REG(AddcdivExt, AddcdivExtAscend);
 }  // namespace kernel
 }  // namespace mindspore
-
-    

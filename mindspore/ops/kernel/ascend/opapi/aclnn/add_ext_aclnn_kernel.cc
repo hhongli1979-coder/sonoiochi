@@ -16,7 +16,6 @@
 #include "kernel/ascend/opapi/aclnn/add_ext_aclnn_kernel.h"
 #include "ir/tensor.h"
 #include "runtime/device/kernel_runtime.h"
-#include <string>
 
 namespace mindspore {
 namespace kernel {
@@ -61,4 +60,3 @@ bool AddExtAscend::Launch(const std::vector<KernelTensor *> &inputs, const std::
 MS_ACLNN_KERNEL_FACTORY_REG(AddExt, AddExtAscend);
 }  // namespace kernel
 }  // namespace mindspore
-

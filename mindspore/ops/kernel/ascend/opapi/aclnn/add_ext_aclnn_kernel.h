@@ -20,7 +20,6 @@
 #include "ops/base_operator.h"
 #include "kernel/ascend/opapi/aclnn_kernel_mod.h"
 #include "transform/acl_ir/acl_convert.h"
-#include <utility>
 
 namespace mindspore {
 namespace kernel {
@@ -31,7 +30,8 @@ class AddExtAscend : public AclnnKernelMod {
   ~AddExtAscend() = default;
   bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
               const std::vector<KernelTensor *> &outputs, void *stream_ptr) override;
-  void GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
+  void GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;z
+
  private:
   DEFINE_GET_WORKSPACE_FOR_RESIZE()
 
