@@ -2825,6 +2825,103 @@ REG_BPROP_BUILDER("NextAfter").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   return {ib->Cast(dx1, dout_type), ib->Cast(dx2, dout_type)};
 });
 
+NodePtr VectorNormGrad(BpropBuilder *ib, NodePtr input, const NodePtr &p, NodePtr dim, const NodePtr &keepdim,
+                       NodePtr out, NodePtr dout) {
+  auto dim_type = dim->abstract()->BuildType();
+  if (dim_type->isa<TypeNone>()) {
+    dim = ib->Value<std::vector<int64_t>>({});
+  }
+  auto keepdim_value = GetScalarValue<bool>(keepdim->BuildValue());
+  float p_value = GetValue<float>(p->BuildValue());
+  auto tensor_zero = ib->Tensor(0, input->dtype());
+  auto input_shape = ib->GetShape(input);
+
+  if (!keepdim_value.has_value()) {
+    auto true_branch = [&](Emitter *e) -> NodePtrList {
+      return {GetUnsqueezeTensor(e, input, dim, true, {out, dout})};
+    };
+    auto false_branch = [&](Emitter *e) -> NodePtrList {
+      return {GetUnsqueezeTensor(e, input, dim, false, {out, dout})};
+    };
+    auto keepdim_true = ib->Equal(keepdim, ib->Value<bool>(true));
+    auto outputs = ib->Conditional(keepdim_true, true_branch, false_branch);
+    out = ib->TupleGetItem(outputs, 0);
+    dout = ib->TupleGetItem(outputs, 1);
+  } else {
+    auto out_dout = GetUnsqueezeTensor(ib, input, dim, keepdim_value.value(), {out, dout});
+    out = out_dout[0];
+    dout = out_dout[1];
+  }
+  if (p_value == 0.0) {
+    return ib->OutZeros(input);
+  }
+  if (p_value == 1.0) {
+    return ib->Mul(dout, ib->Sign(input));
+  }
+  if (p_value == 2.0) {
+    auto scale_v = ib->Div(dout, out);
+    auto equal_zero = ib->Equal(out, ib->Tensor(0, ib->GetDtype(out)));
+    scale_v = ib->MaskedFill(scale_v, equal_zero, ib->Tensor(0.0, ib->GetDtype(scale_v)));
+    return ib->Mul(input, scale_v);
+  }
+  if (std::isinf(p_value)) {
+    auto input_abs = ib->Abs(input);
+    auto input_sgn = ib->Sign(input);
+    auto input_typeid = ib->GetDtypeId(input);
+    // For Primitive 'IsNan', input's dtype cannot be bfloat16.
+    if (input_typeid == kNumberTypeBFloat16) {
+      input = ib->Cast(input, kFloat32);
+      out = ib->Cast(out, kFloat32);
+    }
+    auto input_nan = ib->Emit("IsNan", {input});
+    auto out_nan = ib->Emit("IsNan", {out});
+    auto input_and_out_nan = ib->LogicalAnd(input_nan, out_nan);
+    auto equal_max = ib->Cast(ib->LogicalOr(ib->Equal(input_abs, out), input_and_out_nan), input->dtype());
+    auto input_scaled = ib->Mul(input_sgn, equal_max);
+    auto max_cnt = ib->SumExt(ib->NotEqual(equal_max, tensor_zero), dim, ib->Value(false), ib->EmitValue(kNone));
+    max_cnt = GetUnsqueezeTensor(ib, input, dim, keepdim_value.value(), {max_cnt})[0];
+    auto scale_v = ib->Div(dout, max_cnt);
+    auto equal_zero = ib->Equal(input_scaled, tensor_zero);
+    scale_v = ib->MaskedFill(scale_v, equal_zero, tensor_zero);
+    auto grad_input = ib->Mul(input_scaled, scale_v);
+    if (input_typeid == kNumberTypeBFloat16) {
+      grad_input = ib->Cast(grad_input, kBFloat16);
+    }
+    return grad_input;
+  }
+  if (p_value < 2.0) {
+    auto input_abs = ib->Abs(input);
+    auto input_sgn = ib->Sign(input);
+    auto input_scaled = ib->Mul(ib->Pow(input_abs, ib->Tensor(p_value - 1, ib->GetDtype(input_abs))), input_sgn);
+    auto scale_v = ib->Div(dout, ib->Pow(out, ib->Tensor(p_value - 1, ib->GetDtype(out))));
+    auto equal_zero = ib->Equal(input_scaled, tensor_zero);
+    scale_v = ib->MaskedFill(scale_v, equal_zero, tensor_zero);
+    return ib->Mul(input_scaled, scale_v);
+  }
+  auto input_abs = ib->Abs(input);
+  auto input_scaled = ib->Mul(ib->Pow(input_abs, ib->Tensor(p_value - 2, ib->GetDtype(input_abs))), input);
+  auto scale_v = ib->Div(dout, ib->Pow(out, ib->Tensor(p_value - 1, ib->GetDtype(out))));
+  auto equal_zero = ib->Equal(input_scaled, tensor_zero);
+  scale_v = ib->MaskedFill(scale_v, equal_zero, tensor_zero);
+  return ib->Mul(input_scaled, scale_v);
+}
+
+REG_BPROP_BUILDER("LinalgVectorNorm").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto input_shape = ib->GetShape(input);
+  auto ord = ib->GetInput(kIndex1);
+  auto dim = ib->GetInput(kIndex2);
+  auto keepdim = ib->GetInput(kIndex3);
+  auto dtype = ib->GetInput(kIndex4);
+  auto out = ib->GetInput(kIndex5);
+  auto dout = ib->GetInput(kIndex6);
+  if (ord->BuildValue()->ContainsValueAny()) {
+    MS_EXCEPTION(ValueError) << "For gradient of `LinalgVectorNorm`, `ord` must be constant!";
+  }
+  auto grad_input = VectorNormGrad(ib, input, ord, dim, keepdim, out, dout);
+  return {grad_input, ib->OutZeros(ord), ib->OutZeros(dim), ib->OutZeros(keepdim), ib->OutZeros(dtype)};
+});
+
 REG_BPROP_BUILDER("Norm").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) {
   auto input = ib->GetInput(kIndex0);
   auto input_shape = ib->GetShape(input);
@@ -2834,40 +2931,10 @@ REG_BPROP_BUILDER("Norm").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) {
   auto dtype = ib->GetInput(kIndex4);
   auto out = ib->GetInput(kIndex5);
   auto dout = ib->GetInput(kIndex6);
-  NodePtr grad_input = nullptr;
   if (p->BuildValue()->ContainsValueAny()) {
-    MS_EXCEPTION(ValueError) << "For gradient of `Norm`, the `p` must be a constant!.";
+    MS_EXCEPTION(ValueError) << "For gradient of `Norm`, `p` must be constant!.";
   }
-  ShapeVector dim_value{};
-  auto dim_type = dim->abstract()->BuildType();
-  if (!dim_type->isa<TypeNone>()) {
-    dim_value = GetValue<ShapeVector>(dim->BuildValue());
-  }
-  auto keepdim_value = GetValue<bool>(keepdim->BuildValue());
-  if ((!keepdim_value) && (!input_shape.empty())) {
-    for (const auto &i : dim_value) {
-      dout = ib->ExpandDims(dout, i);
-      out = ib->ExpandDims(out, i);
-    }
-  }
-  float p_value = GetValue<float>(p->BuildValue());
-  if (p_value == 0.0) {
-    grad_input = ib->OutZeros(input);
-  } else if (p_value == 1.0) {
-    grad_input = ib->Mul(dout, (ib->Sign(input)));
-  } else if (p_value == 2.0) {
-    auto scale_v = ib->Div(dout, out);
-    auto equal_zero = ib->Equal(out, ib->Tensor(0, ib->GetDtype(out)));
-    scale_v = ib->MaskedFill(scale_v, equal_zero, ib->Tensor(0.0, ib->GetDtype(scale_v)));
-    grad_input = ib->Mul(input, scale_v);
-  } else {
-    auto input_abs = ib->Abs(input);
-    auto input_scaled = ib->Mul(ib->Pow(input_abs, ib->Tensor(p_value - 2, ib->GetDtype(input_abs))), input);
-    auto scale_v = ib->Div(dout, ib->Pow(out, ib->Tensor(p_value - 1, ib->GetDtype(out))));
-    auto equal_zero = ib->Equal(input_scaled, ib->Tensor(0, ib->GetDtype(input_scaled)));
-    scale_v = ib->MaskedFill(scale_v, equal_zero, ib->Tensor(0.0, ib->GetDtype(scale_v)));
-    grad_input = ib->Mul(input_scaled, scale_v);
-  }
+  auto grad_input = VectorNormGrad(ib, input, p, dim, keepdim, out, dout);
   return {grad_input, ib->OutZeros(p), ib->OutZeros(dim), ib->OutZeros(keepdim), ib->OutZeros(dtype)};
 });
 
@@ -2881,73 +2948,10 @@ REG_BPROP_BUILDER("LpNormV2").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) {
   auto out = ib->GetInput(kIndex5);
   auto dout = ib->GetInput(kIndex6);
   auto dim_type = dim->abstract()->BuildType();
-  if (p->BuildValue()->ContainsValueAny() || dim->BuildValue()->ContainsValueAny() ||
-      keepdim->BuildValue()->ContainsValueAny()) {
-    MS_EXCEPTION(ValueError) << "For gradient of `LpNormV2`, the `p`, `dim` and `keepdims` must be constant!.";
+  if (p->BuildValue()->ContainsValueAny()) {
+    MS_EXCEPTION(ValueError) << "For gradient of `LpNormV2`, `p` must be constant!";
   }
-  ShapeVector dim_value{};
-  if (!dim_type->isa<TypeNone>()) {
-    dim_value = GetValue<ShapeVector>(dim->BuildValue());
-  }
-  auto keepdim_value = GetValue<bool>(keepdim->BuildValue());
-  if ((!keepdim_value) && (!input_shape.empty())) {
-    for (const auto &i : dim_value) {
-      dout = ib->ExpandDims(dout, i);
-      out = ib->ExpandDims(out, i);
-    }
-  }
-  auto input_abs = ib->Abs(input);
-  auto input_sgn = ib->Sign(input);
-  auto tensor_zero = ib->Tensor(0, input->dtype());
-  NodePtr grad_input = nullptr;
-  float p_value = GetValue<float>(p->BuildValue());
-  if (p_value == 0.0) {
-    grad_input = ib->OutZeros(input);
-  } else if (p_value == 1.0) {
-    grad_input = ib->Mul(dout, input_sgn);
-  } else if (p_value == 2.0) {
-    auto scale_v = ib->Div(dout, out);
-    auto equal_zero = ib->Equal(out, ib->Tensor(0, ib->GetDtype(out)));
-    scale_v = ib->MaskedFill(scale_v, equal_zero, ib->Tensor(0.0, ib->GetDtype(scale_v)));
-    grad_input = ib->Mul(input, scale_v);
-  } else if (std::isinf(p_value)) {
-    auto input_typeid = ib->GetDtypeId(input);
-    // For Primitive 'IsNan', input's dtype cannot be bfloat16.
-    if (input_typeid == kNumberTypeBFloat16) {
-      input = ib->Cast(input, kFloat32);
-      out = ib->Cast(out, kFloat32);
-    }
-    auto input_nan = ib->Emit("IsNan", {input});
-    auto out_nan = ib->Emit("IsNan", {out});
-    auto input_and_out_nan = ib->LogicalAnd(input_nan, out_nan);
-    auto equal_max = ib->Cast(ib->LogicalOr(ib->Equal(input_abs, out), input_and_out_nan), input->dtype());
-    auto input_scaled = ib->Mul(input_sgn, equal_max);
-    auto max_cnt = ib->SumExt(ib->NotEqual(equal_max, tensor_zero), dim, ib->Value(false), ib->EmitValue(kNone));
-    if (!input_shape.empty()) {
-      for (const auto &i : dim_value) {
-        max_cnt = ib->ExpandDims(max_cnt, i);
-      }
-    }
-    auto scale_v = ib->Div(dout, max_cnt);
-    auto equal_zero = ib->Equal(input_scaled, tensor_zero);
-    scale_v = ib->MaskedFill(scale_v, equal_zero, tensor_zero);
-    grad_input = ib->Mul(input_scaled, scale_v);
-    if (input_typeid == kNumberTypeBFloat16) {
-      grad_input = ib->Cast(grad_input, kBFloat16);
-    }
-  } else if (p_value < 2.0) {
-    auto input_scaled = ib->Mul(ib->Pow(input_abs, ib->Tensor(p_value - 1, ib->GetDtype(input_abs))), input_sgn);
-    auto scale_v = ib->Div(dout, ib->Pow(out, ib->Tensor(p_value - 1, ib->GetDtype(out))));
-    auto equal_zero = ib->Equal(input_scaled, tensor_zero);
-    scale_v = ib->MaskedFill(scale_v, equal_zero, tensor_zero);
-    grad_input = ib->Mul(input_scaled, scale_v);
-  } else {
-    auto input_scaled = ib->Mul(ib->Pow(input_abs, ib->Tensor(p_value - 2, ib->GetDtype(input_abs))), input);
-    auto scale_v = ib->Div(dout, ib->Pow(out, ib->Tensor(p_value - 1, ib->GetDtype(out))));
-    auto equal_zero = ib->Equal(input_scaled, tensor_zero);
-    scale_v = ib->MaskedFill(scale_v, equal_zero, tensor_zero);
-    grad_input = ib->Mul(input_scaled, scale_v);
-  }
+  auto grad_input = VectorNormGrad(ib, input, p, dim, keepdim, out, dout);
   return {grad_input, ib->OutZeros(p), ib->OutZeros(dim), ib->OutZeros(keepdim), ib->OutZeros(epsilon)};
 });
 
