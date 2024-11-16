@@ -189,7 +189,7 @@ def test_map_replace_errors_failure():
 
 
 @pytest.mark.parametrize("my_num_workers, my_mp",
-                         [(1, False), (4, False), (3, True)])
+                         [(1, False), (4, False), (2, True)])
 def test_map_replace_errors_success1(my_num_workers, my_mp):
     """
     Feature: Process Error Samples
@@ -773,7 +773,7 @@ if __name__ == '__main__':
     test_map_replace_errors_success1(2, True)
     test_map_replace_errors_success2(True)
     test_map_replace_errors_success3(3, False)
-    test_map_skip_errors_success1(3, True)
+    test_map_skip_errors_success1(2, True)
     test_map_error_samples_imagefolder1_cop(ErrorSamplesMode.RETURN, 4, plot=True)
     test_map_error_samples_imagefolder1_pyop(ErrorSamplesMode.REPLACE, 3, True, plot=True)
     test_map_error_samples_imagefolder2(ErrorSamplesMode.REPLACE, 4, True)
