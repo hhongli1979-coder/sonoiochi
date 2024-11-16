@@ -22,6 +22,7 @@
 #include "plugin/device/ascend/kernel/internal/internal_kernel_in_out_map.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "acl/acl_rt.h"
+#include "include/common/profiler.h"
 
 namespace mindspore {
 namespace kernel {
@@ -136,6 +137,8 @@ bool InternalKernelMod::Init(const std::vector<KernelTensor *> &inputs, const st
 }
 
 int InternalKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime,
+                                     runtime::ProfilerEvent::kPreLaunch, kernel_name_ + "11111");
   auto ret = KernelMod::Resize(inputs, outputs);
   if (ret != 0) {
     MS_LOG(ERROR) << "op " << op_type_ << " invoke resize failed";
@@ -165,11 +168,16 @@ int InternalKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const s
     }
   }
 
-  if (op_type_ == "PagedAttention" || op_type_ == "MatMul" || op_type_ == "QuantBatchMatmul" ||
-      op_type_ == "QuantLinearSparse" || op_type_ == "FlashAttentionScore") {
-    MS_LOG(INFO) << "Create and update op param for Internal Op: " << op_type_;
-    auto param = CreateOpParam(inputs, outputs);
-    impl_->UpdateParam(param);
+  {
+    runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime,
+                                       runtime::ProfilerEvent::kPreLaunch, kernel_name_ + "22222");
+
+    if (op_type_ == "PagedAttention" || op_type_ == "MatMul" || op_type_ == "QuantBatchMatmul" ||
+        op_type_ == "QuantLinearSparse" || op_type_ == "FlashAttentionScore") {
+      MS_LOG(INFO) << "Create and update op param for Internal Op: " << op_type_;
+      auto param = CreateOpParam(inputs, outputs);
+      impl_->UpdateParam(param);
+    }
   }
 
   std::vector<internal::DIMS> input_shapes(inputs_.size());
