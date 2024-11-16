@@ -7,7 +7,6 @@ from mindspore._checkparam import is_stub_tensor
 import types
 import traceback
 import os
-from mindspore.context import get_context
 
 def mock(mock_val, *args):
     if os.environ.get('MS_SIMULATION_LEVEL') != None:
@@ -39,11 +38,7 @@ def no_inject_traceback_for_print(self):
 # for Tensor.__int__/Tensor.__float__/Tensor.__index__/Tensor.item/Tensor.tolist/Tensor.__bool__,
 # these func use asnumpy(), no repeat inject_traceback.
 Tensor.asnumpy = inject_traceback(Tensor.asnumpy)
-Tensor.flush_from_cache = inject_traceback(Tensor.flush_from_cache)
-Tensor.is_contiguous = inject_traceback(Tensor.is_contiguous)
 StubTensor.asnumpy = inject_traceback(StubTensor.asnumpy)
-StubTensor.flush_from_cache = inject_traceback(StubTensor.flush_from_cache)
-StubTensor.is_contiguous = inject_traceback(StubTensor.is_contiguous)
 
 Tensor.__str__ = no_inject_traceback_for_print
 StubTensor.__str__ = no_inject_traceback_for_print

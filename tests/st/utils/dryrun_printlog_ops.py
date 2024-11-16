@@ -11,15 +11,15 @@ def ops_use_dryrunmock(simulation_flag):
     b = ops.matmul(a, a)
     c = Tensor(np.random.randint(1, 100))
     test_ret = []
-    test_ret.append(dryrun.dryrun_mock(np.zeros((3,3), dtype=np.float32), a.asnumpy))
-    test_ret.append(dryrun.dryrun_mock(np.zeros((3,3), dtype=np.float32), b.asnumpy))
-    test_ret.append(dryrun.dryrun_mock(0.5, a[0][0]))
-    test_ret.append(dryrun.dryrun_mock(0.5, b[0, 0]))
-    test_ret.append(dryrun.dryrun_mock(True, b.is_contiguous))
-    test_ret.append(dryrun.dryrun_mock(50, int, c))
-    test_ret.append(dryrun.dryrun_mock(0.0, float, c))
-    test_ret.append(dryrun.dryrun_mock(np.zeros((3,3), dtype=np.float32), a.tolist))
-    test_ret.append(dryrun.dryrun_mock(np.zeros((3,3), dtype=np.float32), a.flush_from_cache))
+    test_ret.append(dryrun.mock(np.zeros((3,3), dtype=np.float32), a.asnumpy))
+    test_ret.append(dryrun.mock(np.zeros((3,3), dtype=np.float32), b.asnumpy))
+    test_ret.append(dryrun.mock(0.5, a[0][0]))
+    test_ret.append(dryrun.mock(0.5, b[0, 0]))
+    test_ret.append(dryrun.mock(True, b.is_contiguous))
+    test_ret.append(dryrun.mock(50, int, c))
+    test_ret.append(dryrun.mock(0.0, float, c))
+    test_ret.append(dryrun.mock(np.zeros((3,3), dtype=np.float32), a.tolist))
+    test_ret.append(dryrun.mock(np.zeros((3,3), dtype=np.float32), a.flush_from_cache))
 
     target_ret = []
     if simulation_flag:
