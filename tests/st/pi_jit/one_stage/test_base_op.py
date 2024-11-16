@@ -13,9 +13,9 @@
 # limitations under the License.
 # ============================================================================
 """Test basic operation with one stage"""
-import sys
 import pytest
 import numpy as np
+import mindspore
 import mindspore.nn as nn
 from mindspore import ops
 from mindspore import Tensor, Parameter
@@ -25,10 +25,6 @@ from mindspore.common.api import jit
 from tests.mark_utils import arg_mark
 from mindspore._c_expression import get_code_extra
 
-@pytest.fixture(autouse=True)
-def skip_if_python_version_too_high():
-    if sys.version_info >= (3, 11):
-        pytest.skip("Skipping tests on Python 3.11 and higher.")
 
 cfg = {
     "replace_nncell_by_construct": True,
@@ -837,6 +833,47 @@ def test_function_parse_by_ast():
     assert jcr["break_count_"] == 0
 
 
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
+def test_function_parse_by_ast_2():
+    """
+    Feature: One stage basic operation.
+    Description: Test one stage basic operation.
+    Expectation: No exception.
+    """
+    class Net(nn.Cell):
+        @jit(mode="PIJit")
+        def construct(self, x):
+            return ops.full_like(x, 1, dtype=mindspore.float32)
+
+    context.set_context(mode=context.PYNATIVE_MODE)
+    a = Tensor([[1, 2], [3, 4]])
+    net = Net()
+    net(a)
+    jcr = get_code_extra(Net.construct.__wrapped__)
+    assert jcr["break_count_"] == 0
+
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
+def test_function_parse_by_ast_3():
+    """
+    Feature: One stage basic operation.
+    Description: Test one stage basic operation.
+    Expectation: No exception.
+    """
+    class Net(nn.Cell):
+        @jit(mode="PIJit")
+        def construct(self, x, axis):
+            return x.permute(*axis)
+
+    context.set_context(mode=context.PYNATIVE_MODE)
+    a = Tensor([[[1, 2, 3], [4, 5, 6]], [[7, 8, 9], [10, 11, 12]]], mindspore.float32)
+    axis = (0, 2, 1)
+    net = Net()
+    net(a, axis)
+    jcr = get_code_extra(Net.construct.__wrapped__)
+    assert jcr["break_count_"] == 0
+
+
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
 def test_constant_flod_for_variable():
     """
@@ -859,3 +896,85 @@ def test_constant_flod_for_variable():
     net = Net()
     ret = net(a, b)
     assert np.all(ret.asnumpy() == np.array([4, 6, 8]))
+
+
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
+def test_attr_as_inputs():
+    """
+    Feature: One stage basic operation.
+    Description: Test one stage basic operation.
+    Expectation: No exception.
+    """
+    class Net(nn.Cell):
+        def __init__(self):
+            super(Net, self).__init__()
+            self.a = 1
+
+        @jit(mode="PIJit", jit_config={"pijit_attr_as_input": ["a"]})
+        def construct(self, x):
+            self.a = self.a + 1
+            return self.a + x
+
+    context.set_context(mode=context.PYNATIVE_MODE)
+    m = Tensor([1, 2, 3])
+    net = Net()
+    ret = net(m)
+    assert np.all(ret.asnumpy() == np.array([3, 4, 5]))
+    jcr = get_code_extra(Net.construct.__wrapped__)
+    assert jcr["break_count_"] == 0
+
+
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
+def test_attr_as_inputs_2():
+    """
+    Feature: One stage basic operation.
+    Description: Test one stage basic operation.
+    Expectation: No exception.
+    """
+    class Net(nn.Cell):
+        def __init__(self):
+            super(Net, self).__init__()
+            self.a = 1
+            self.b = Parameter(Tensor([1, 1, 1]), name='b')
+
+        @jit(mode="PIJit", jit_config={"pijit_attr_as_input": ["a"]})
+        def construct(self, x):
+            b = self.b
+            self.a = self.a + 1
+            return b + self.a + x
+
+    context.set_context(mode=context.PYNATIVE_MODE)
+    m = Tensor([1, 2, 3])
+    net = Net()
+    ret = net(m)
+    assert np.all(ret.asnumpy() == np.array([4, 5, 6]))
+    jcr = get_code_extra(Net.construct.__wrapped__)
+    assert jcr["break_count_"] == 0
+
+
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
+def test_attr_as_inputs_3():
+    """
+    Feature: One stage basic operation.
+    Description: Test one stage basic operation.
+    Expectation: No exception.
+    """
+    class Net(nn.Cell):
+        def __init__(self):
+            super(Net, self).__init__()
+            self.a = 1
+            self.b = Parameter(Tensor([1, 1, 1]), name='b')
+
+        @jit(mode="PIJit", jit_config={"pijit_attr_as_input": ["a"]})
+        def construct(self, x):
+            b = self.b
+            self.a = self.a + 1
+            return b + self.a + x
+
+    context.set_context(mode=context.PYNATIVE_MODE)
+    m = Parameter(Tensor([1, 2, 3]), name='m')
+    net = Net()
+    ret = net(m)
+    assert np.all(ret.asnumpy() == np.array([4, 5, 6]))
+    jcr = get_code_extra(Net.construct.__wrapped__)
+    assert jcr["break_count_"] == 0
