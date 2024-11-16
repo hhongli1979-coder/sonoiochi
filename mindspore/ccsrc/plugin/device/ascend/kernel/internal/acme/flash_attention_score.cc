@@ -34,8 +34,14 @@ acme::AcmeOpPtr AcmeFlashAttentionScore::CreateKernel(const acme::InputsImmutabl
   acme::FlashAttentionScoreParam param;
   param.mask_dtype = TransAcmeDataType(ms_inputs[kIndex6]->dtype_id());
   param.mask_dims = ms_inputs[kIndex6]->GetShapeVector();
-  param.q_seq_len = ConvertActualSeqLengthsToVector(ms_inputs[kIndex8]);
-  param.kv_seq_len = ConvertActualSeqLengthsToVector(ms_inputs[kIndex9]);
+  q_seq_len_ = ConvertActualSeqLengthsToVector(ms_inputs[kIndex8]);
+  kv_seq_len_ = ConvertActualSeqLengthsToVector(ms_inputs[kIndex9]);
+  for (const auto &item : q_seq_len_) {
+    (void)param.q_seq_len.emplace_back(item);
+  }
+  for (const auto &item : kv_seq_len_) {
+    (void)param.kv_seq_len.emplace_back(item);
+  }
   param.head_num = static_cast<int32_t>(ms_inputs[kIndex10]->GetValueWithCheck<int64_t>());
   param.tor = ms_inputs[kIndex12]->GetValueWithCheck<float>();
   param.pre_tokens = static_cast<int32_t>(ms_inputs[kIndex13]->GetValueWithCheck<int64_t>());
@@ -49,8 +55,17 @@ acme::AcmeOpPtr AcmeFlashAttentionScore::CreateKernel(const acme::InputsImmutabl
 
 bool AcmeFlashAttentionScore::IsNeedRecreate(const std::vector<KernelTensor *> &inputs,
                                              const std::vector<KernelTensor *> &outputs) {
-  // (todo) if q_seq_len_ or kv_seq_len_ changed , need to recreate
-  return true;
+  if (AcmeKernelMod::IsNeedRecreate(inputs, outputs)) {
+    return true;
+  }
+
+  std::vector<int32_t> new_q_seq_len = ConvertActualSeqLengthsToVector(inputs[kIndex8]);
+  std::vector<int32_t> new_kv_seq_len = ConvertActualSeqLengthsToVector(inputs[kIndex9]);
+
+  bool is_equal_q = std::equal(q_seq_len_.begin(), q_seq_len_.end(), new_q_seq_len.begin());
+  bool is_equal_kv = std::equal(kv_seq_len_.begin(), kv_seq_len_.end(), new_kv_seq_len.begin());
+
+  return !is_equal_q || !is_equal_kv;
 }
 
 MS_ACME_KERNEL_FACTORY_REG(FlashAttentionScore, acme::kAcmeFlashAttentionScoreOpName, AcmeFlashAttentionScore);

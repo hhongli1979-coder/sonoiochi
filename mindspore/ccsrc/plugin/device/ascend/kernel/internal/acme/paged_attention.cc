@@ -70,8 +70,19 @@ acme::AcmeOpPtr AcmePagedAttention::CreateKernel(const acme::InputsImmutableInfo
 
 bool AcmePagedAttention::IsNeedRecreate(const std::vector<KernelTensor *> &inputs,
                                         const std::vector<KernelTensor *> &outputs) {
-  // (todo) if q_seq_len_ or kv_seq_len_ changed , need to recreate
-  return true;
+  if (AcmeKernelMod::IsNeedRecreate(inputs, outputs)) {
+    return true;
+  }
+
+  std::vector<int32_t> new_q_seq_len;
+  std::vector<int32_t> new_kv_seq_len;
+  GetSeqLenFromGraphInputOrEnv(kernel_name_, "q_seq_lens", "MS_INTERNAL_Q_SEQ_LEN", &new_q_seq_len);
+  GetSeqLenFromGraphInputOrEnv(kernel_name_, "batch_valid_length", "MS_INTERNAL_KV_SEQ_LEN", &new_kv_seq_len);
+
+  bool is_equal_q = std::equal(q_seq_len_.begin(), q_seq_len_.end(), new_q_seq_len.begin());
+  bool is_equal_kv = std::equal(kv_seq_len_.begin(), kv_seq_len_.end(), new_kv_seq_len.begin());
+
+  return !is_equal_q || !is_equal_kv;
 }
 
 uint64_t AcmePagedAttention::GenerateTilingKey(const std::vector<KernelTensor *> &inputs) {
