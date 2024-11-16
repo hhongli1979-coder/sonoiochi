@@ -25,6 +25,12 @@ namespace common {
 constexpr size_t kYieldThreshold = 1000;
 
 ThreadPool::ThreadPool() {
+  auto env_thread_num = common::GetEnv("MS_DEV_THREAD_POOL_NUM");
+  if (!env_thread_num.empty()) {
+    this->max_thread_num_ = static_cast<size_t>(std::stoi(env_thread_num));
+    MS_LOG(WARNING) << "Set max_thread_num_ to " << this->max_thread_num_;
+    return;
+  }
   constexpr size_t LOWER_BOUND = 1;
   constexpr size_t UPPER_BOUND = 24;
   size_t cnt = std::thread::hardware_concurrency() / 8;
@@ -32,7 +38,7 @@ ThreadPool::ThreadPool() {
   cnt = (cnt > 1 && cnt % 2 != 0) ? cnt - 1 : cnt;
   cnt = std::max(cnt, LOWER_BOUND);
   this->max_thread_num_ = cnt;
-  MS_LOG(INFO) << "Set max_thread_num_ to " << this->max_thread_num_;
+  MS_LOG(WARNING) << "Set max_thread_num_ to " << this->max_thread_num_;
 }
 
 void ThreadPool::SyncRunLoop(const std::shared_ptr<ThreadContext> &context) {

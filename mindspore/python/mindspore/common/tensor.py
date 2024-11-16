@@ -2653,10 +2653,12 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         from mindspore.common.initializer import Zero as ZeroInitializer
 
         try:
+            logger.warning(f"before np.zeros: shape={data_shape}")
             if isinstance(self.init, ZeroInitializer):
                 data = np.zeros(data_shape, dtype=mstype.dtype_to_nptype(self.dtype))
             else:
                 data = np.ndarray(data_shape, dtype=mstype.dtype_to_nptype(self.dtype))
+            logger.warning(f"after np.zeros")
         except ValueError as e:
             msg = "Error shape={}".format(shape)
             logger.critical(msg)
