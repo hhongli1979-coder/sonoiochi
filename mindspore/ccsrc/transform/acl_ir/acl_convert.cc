@@ -542,7 +542,6 @@ void AclConverter::ConvertToAclOutput(const PrimitivePtr &prim, const std::vecto
 
   if (prim->HasAttr(kAttrDynOutputSizes)) {
     dyn_output_sizes = GetValue<std::vector<int64_t>>(prim->GetAttr(kAttrDynOutputSizes));
-
     if (dyn_output_sizes.empty()) {
       MS_LOG(EXCEPTION) << "Attribute " << kAttrDynOutputSizes << " of primitive " << prim->name() << " is "
                         << dyn_output_sizes << ", of which size is empty";
