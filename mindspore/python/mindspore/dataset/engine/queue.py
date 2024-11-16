@@ -20,6 +20,7 @@ but it will pass large data through shared memory.
 
 import errno
 import multiprocessing
+import pickle
 import platform
 import queue
 import types
@@ -28,7 +29,7 @@ import numpy as np
 
 from mindspore import log as logger
 import mindspore._c_dataengine as cde
-from ..transforms.py_transforms_util import ExceptionHandler
+from ..transforms.py_transforms_util import ExceptionHandler, HAS_DILL
 
 
 def get_total_size(data):
@@ -71,6 +72,9 @@ class _SharedQueue(multiprocessing.queues.Queue):
         # reading a buffer and also have a full queue of buffers in the meta-data queue
         self.num_seg = size + 2
 
+        self.dynamic_shm = True
+        self.fd_list = []
+        self.seg_size = 0
         if platform.system().lower() != 'windows' and max_rowsize == -1:
             self.dynamic_shm = True
             self.fd_list = []
@@ -88,6 +92,84 @@ class _SharedQueue(multiprocessing.queues.Queue):
                     raise
                 else:
                     self.shm_list.append(shared_array)
+
+    def __getstate__(self):
+        use_dill = False
+        try:
+            copy_out = pickle.dumps(self.copy_out)
+            min_shared_mem = pickle.dumps(self.min_shared_mem)
+            data_immediate = pickle.dumps(self.data_immediate)
+            data_shared = pickle.dumps(self.data_shared)
+            # cannot pickle 'mmap.mmap' object : self.count
+            print_error = pickle.dumps(self.print_error)
+            shm_list = pickle.dumps(self.shm_list)
+            seg_pos = pickle.dumps(self.seg_pos)
+            num_seg = pickle.dumps(self.num_seg)
+            dynamic_shm = pickle.dumps(self.dynamic_shm)
+            fd_list = pickle.dumps(self.fd_list)
+            seg_size = pickle.dumps(self.seg_size)
+            # multiprocessing attribute
+            _closed = pickle.dumps(self._closed)
+            super_variable = super().__getstate__()
+        except (TypeError, AttributeError):
+            if HAS_DILL:
+                import dill
+                copy_out = dill.dumps(self.copy_out)
+                min_shared_mem = dill.dumps(self.min_shared_mem)
+                data_immediate = dill.dumps(self.data_immediate)
+                data_shared = dill.dumps(self.data_shared)
+                # cannot dill 'mmap.mmap' object : self.count
+                print_error = dill.dumps(self.print_error)
+                shm_list = dill.dumps(self.shm_list)
+                seg_pos = dill.dumps(self.seg_pos)
+                num_seg = dill.dumps(self.num_seg)
+                dynamic_shm = dill.dumps(self.dynamic_shm)
+                fd_list = dill.dumps(self.fd_list)
+                seg_size = dill.dumps(self.seg_size)
+                # multiprocessing attribute
+                _closed = dill.dumps(self._closed)
+                super_variable = super().__getstate__()
+                use_dill = True
+            else:
+                raise RuntimeError("Serialize queue failed, " +
+                                   "the package 'dill' is not installed in the environment. " +
+                                   "You can run the command 'pip3 install dill' to " +
+                                   "solve this problem.")
+        return (copy_out, min_shared_mem, data_immediate, data_shared, print_error, shm_list,
+                seg_pos, num_seg, dynamic_shm, fd_list, seg_size, _closed, use_dill, super_variable)
+
+    def __setstate__(self, state):
+        copy_out, min_shared_mem, data_immediate, data_shared, print_error, shm_list, \
+            seg_pos, num_seg, dynamic_shm, fd_list, seg_size, _closed, use_dill, super_variable = state
+        if use_dill:
+            import dill
+            self.copy_out = dill.loads(copy_out)
+            self.min_shared_mem = dill.loads(min_shared_mem)
+            self.data_immediate = dill.loads(data_immediate)
+            self.data_shared = dill.loads(data_shared)
+            self.print_error = dill.loads(print_error)
+            self.shm_list = dill.loads(shm_list)
+            self.seg_pos = dill.loads(seg_pos)
+            self.num_seg = dill.loads(num_seg)
+            self.dynamic_shm = dill.loads(dynamic_shm)
+            self.fd_list = dill.loads(fd_list)
+            self.seg_size = dill.loads(seg_size)
+            self._closed = dill.loads(_closed)
+            super().__setstate__(super_variable)
+        else:
+            self.copy_out = pickle.loads(copy_out)
+            self.min_shared_mem = pickle.loads(min_shared_mem)
+            self.data_immediate = pickle.loads(data_immediate)
+            self.data_shared = pickle.loads(data_shared)
+            self.print_error = pickle.loads(print_error)
+            self.shm_list = pickle.loads(shm_list)
+            self.seg_pos = pickle.loads(seg_pos)
+            self.num_seg = pickle.loads(num_seg)
+            self.dynamic_shm = pickle.loads(dynamic_shm)
+            self.fd_list = pickle.loads(fd_list)
+            self.seg_size = pickle.loads(seg_size)
+            self._closed = pickle.loads(_closed)
+            super().__setstate__(super_variable)
 
     def put_until(self, data, timeout=None, exit_signal=None):
         """Put data into the queue. Block until timeout is reached or exit_signal is set."""
