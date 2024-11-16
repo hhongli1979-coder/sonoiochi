@@ -16,8 +16,8 @@
 #ifndef MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_ADDCDIV_EXT_H_
 #define MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_ADDCDIV_EXT_H_
 
-#include <vector>
 #include "ops/ops_func_impl/op_func_impl.h"
+#include <vector>
 
 namespace mindspore {
 namespace ops {

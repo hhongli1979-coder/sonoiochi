@@ -421,7 +421,7 @@ def add(input, other, *, alpha=1):
     """
     return ops.auto_generate.add_ext(input, other, alpha)
 
-def addcdiv_ext(input, tensor1, tensor2, * , value = 1):
+def addcdiv_ext(input, tensor1, tensor2, *, value = 1):
     
     return addcdiv_ext(input, tensor1, tensor2, value=value)
 
