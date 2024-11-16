@@ -39,8 +39,8 @@ tensor::BaseTensorPtr MoveToAscendCustomize(const std::shared_ptr<OpRunner> &op,
   auto to_value = GetValue<int64_t>(to);
   const auto &outputs = op->outputs();
   auto from = kCPU;
-  auto input_addr = std::dynamic_pointer_cast<device::DeviceAddressPtr>(input_tensor->device_address());
-  if (input_addr != nullptr && input_addr->GetDeviceType() == device::DeviceType::Ascend) {
+  auto input_addr = std::dynamic_pointer_cast<device::DeviceAddress>(input_tensor->device_address());
+  if (input_addr != nullptr && input_addr->GetDeviceType() == device::DeviceType::kAscend) {
     from = kAscned;
   }
   if (from == to_value) {
@@ -50,7 +50,7 @@ tensor::BaseTensorPtr MoveToAscendCustomize(const std::shared_ptr<OpRunner> &op,
   PyBoostUtils::PrepareOpOutputs(device_context, stream_id, outputs);
   auto output_tensor = outputs[0];
   MS_EXCEPTION_IF_NULL(output_tensor);
-  auto output_addr = std::dynamic_pointer_cast<device::DeviceAddressPtr>(output_tensor->device_address());
+  auto output_addr = std::dynamic_pointer_cast<device::DeviceAddress>(output_tensor->device_address());
   MS_EXCEPTION_IF_NULL(output_addr);
 
   MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
@@ -60,7 +60,7 @@ tensor::BaseTensorPtr MoveToAscendCustomize(const std::shared_ptr<OpRunner> &op,
   if (from == kCPU) {
     // Create Input DeviceAddress
     PyBoostUtils::PrepareOpInputs(device_context, stream_id, 0, input_tensor);
-    input_addr = std::dynamic_pointer_cast<device::DeviceAddressPtr>(input_tensor->device_address());
+    input_addr = std::dynamic_pointer_cast<device::DeviceAddress>(input_tensor->device_address());
     MS_EXCEPTION_IF_NULL(input_addr);
     // No need to set device address for BaseTensor. It is used to store a mapped device ptr which registered to CANN.
     input_tensor->set_device_address(nullptr);

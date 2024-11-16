@@ -89,11 +89,11 @@ private:
 };
 
 extern "C" __global__ __aicore__ void move_to(GM_ADDR in, GM_ADDR out, GM_ADDR workspace, GM_ADDR tiling) {
-  const uint64_t core_num = *((__gm__ uint64_t *)tiling_data + 0));
-  const uint64_t buffer_num = *((__gm__ uint64_t *)tiling_data + 1));
-  const uint64_t buffer_size = *((__gm__ uint64_t *)tiling_data + 2));
-  const uint64_t big_core_num = *((__gm__ uint64_t *)tiling_data + 3));
-  const uint64_t small_core_data_length = *((__gm__ uint64_t *)tiling_data + 4));
+  const uint64_t core_num = *((__gm__ uint64_t *)tiling + 0);
+  const uint64_t buffer_num = *((__gm__ uint64_t *)tiling + 1);
+  const uint64_t buffer_size = *((__gm__ uint64_t *)tiling + 2);
+  const uint64_t big_core_num = *((__gm__ uint64_t *)tiling + 3);
+  const uint64_t small_core_data_length = *((__gm__ uint64_t *)tiling + 4);
 
   MoveTo op;
   op.setTiling(core_num, buffer_num, buffer_size, big_core_num, small_core_data_length);
