@@ -40,11 +40,11 @@ uint64_t GetClockMonotonicRawNs() { MS_LOG(INTERNAL_EXCEPTION) << "profiler not 
 
 inline void EncodeStrData(uint16_t type, const std::string &data, const std::unique_ptr<std::vector<uint8_t>> &result) {
   for (size_t i = 0; i < sizeof(uint16_t); ++i) {
-    result->push_back((type >> (i * 8)) & 0xff);
+    result->emplace_back((type >> (i * 8)) & 0xff);
   }
   uint32_t length = data.size();
   for (size_t i = 0; i < sizeof(uint32_t); ++i) {
-    result->push_back((length >> (i * 8)) & 0xff);
+    result->emplace_back((length >> (i * 8)) & 0xff);
   }
   result->insert(result->end(), data.begin(), data.end());
 }
@@ -53,7 +53,7 @@ template <typename T>
 void EncodeFixedData(const std::vector<T> &data_list, const std::unique_ptr<std::vector<uint8_t>> &result) {
   for (auto data : data_list) {
     for (size_t i = 0; i < sizeof(T); ++i) {
-      result->push_back((static_cast<size_t>(data) >> (i * 8)) & 0xff);
+      result->emplace_back((static_cast<size_t>(data) >> (i * 8)) & 0xff);
     }
   }
 }
@@ -104,7 +104,7 @@ std::vector<uint8_t> OpRangeData::encode() {
   EncodeFixedData<int64_t>({start_ns, end_ns, sequence_number}, result);
   EncodeFixedData<uint64_t>({process_id, start_thread_id, end_thread_id, forward_thread_id, flow_id, step}, result);
   EncodeFixedData<int8_t>({level}, result);
-  result->push_back(is_async);
+  result->emplace_back(is_async);
   EncodeStrData(static_cast<uint16_t>(OpRangeDataType::NAME), name, result);
   if (!input_dtypes.empty()) {
     EncodeStrArrayData(static_cast<uint16_t>(OpRangeDataType::INPUT_DTYPES), input_dtypes, result);
@@ -124,11 +124,11 @@ std::vector<uint8_t> OpRangeData::encode() {
   std::vector<uint8_t> resultTLV;
   uint16_t dataType = static_cast<uint16_t>(OpRangeDataType::OP_RANGE_DATA);
   for (size_t i = 0; i < sizeof(uint16_t); ++i) {
-    resultTLV.push_back((dataType >> (i * 8)) & 0xff);
+    resultTLV.emplace_back((dataType >> (i * 8)) & 0xff);
   }
   uint32_t length = result->size();
   for (size_t i = 0; i < sizeof(uint32_t); ++i) {
-    resultTLV.push_back((length >> (i * 8)) & 0xff);
+    resultTLV.emplace_back((length >> (i * 8)) & 0xff);
   }
   resultTLV.insert(resultTLV.end(), result->cbegin(), result->cend());
   return resultTLV;
