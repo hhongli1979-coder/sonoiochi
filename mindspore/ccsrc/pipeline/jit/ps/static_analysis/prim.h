@@ -44,8 +44,13 @@ class PrimitiveFunctionEvaluator final : public TrivialPrimEvaluator {
 
  protected:
   bool inplace_prim() const override { return prim_func_->inplace_prim(); }
+  bool graph_view_prim() const {
+    MS_EXCEPTION_IF_NULL(op_def_);
+    return op_def_->is_graph_view_;
+  }
 
  private:
+  std::vector<int64_t> output_ref_indexes() const;
   AbstractBasePtr AddRefKeyForArgs(const AbstractBasePtr &output_abs, const AbstractBasePtrList &input_args);
   AbstractBasePtr CheckAndInfer(const AbstractBasePtrList &args);
   void CheckArgsSizeAndType(const AbstractBasePtrList &args);
