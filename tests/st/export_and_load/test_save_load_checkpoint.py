@@ -128,3 +128,20 @@ def test_load_checkpoint_async(mode):
     assert 'conv2.weight' in output_param_dict
     assert 'conv1.weight' not in output_param_dict
     assert 'fc1.bias' not in output_param_dict
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
+def test_load_checkpoint_low_mem_usage(mode):
+    """
+    Feature: mindspore.load_checkpoint
+    Description: Save checkpoint to a specified file.
+    Expectation: success
+    """
+    context.set_context(mode=mode)
+    net = LeNet5()
+    ms.save_checkpoint(net, "./lenet_low_mem_usage", format="safetensors")
+    output_param_dict = ms.load_checkpoint("./lenet_low_mem_usage.safetensors", net, format="safetensors",
+                                           low_mem_usage=True)
+    for _, param in output_param_dict.items():
+        assert str(type(param)) == "<class 'builtins.PySafeSlice'>"

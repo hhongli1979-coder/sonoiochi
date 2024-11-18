@@ -1,7 +1,7 @@
 mindspore.load_checkpoint
 ==========================
 
-.. py:function:: mindspore.load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=None, dec_key=None, dec_mode="AES-GCM", specify_prefix=None, choice_func=None, crc_check=False, remove_redundancy=False, format="ckpt")
+.. py:function:: mindspore.load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=None, dec_key=None, dec_mode="AES-GCM", specify_prefix=None, choice_func=None, crc_check=False, remove_redundancy=False, format="ckpt", low_mem_usage=False)
 
     加载checkpoint文件。
 
@@ -23,10 +23,11 @@ mindspore.load_checkpoint
         - **crc_check** (bool) - 是否在加载checkpoint时进行crc32校验。默认值： ``False`` 。
         - **remove_redundancy** (bool) - 是否开启加载去冗余保存的checkpoint。去冗余是指去除数据并行模式下的冗余数据。默认值： ``False``，不开启去冗余加载。
         - **format** (str) - 输入文件的格式，可以是 "ckpt" 或 "safetensors"。默认值：``"ckpt"``。
+        - **low_mem_usage** (bool, 可选) - 是否开启内存优化。内存优化仅对safetensors文件生效。开启内存优化后，返回值的value是safetensors的 `PySafeSlice` 类型，不能获取parameter的实际值。默认值：``False``，不开启内存优化。
 
     返回：
         字典，key是参数名称，value是Parameter类型。当使用 :func:`mindspore.save_checkpoint` 的 `append_dict` 参数和 :class:`mindspore.train.CheckpointConfig` 的 `append_info` 参数保存
-        checkpoint， `append_dict` 和 `append_info` 是dict类型，且它们的值value是string时，加载checkpoint得到的返回值是string类型，其他情况返回值均是Parameter类型。
+        checkpoint， `append_dict` 和 `append_info` 是dict类型，且它们的值value是string时，加载checkpoint得到的返回值是string类型，其他情况返回值均是Parameter类型。开启内存优化后，返回值仅能用于 :func:`mindspore.load_param_into_net` 加载模型的场景。
 
     异常：
         - **ValueError** - checkpoint文件格式不正确。
