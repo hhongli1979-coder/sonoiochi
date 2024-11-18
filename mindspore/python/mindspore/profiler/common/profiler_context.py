@@ -264,6 +264,11 @@ class ProfilerContext:
         self._profiler_params_mgr.data_simplification = value
 
     @property
+    def mstx(self) -> bool:
+        """Get the mstx from ProfilerParameters."""
+        return self._profiler_params_mgr.mstx
+
+    @property
     def device_target(self) -> str:
         """Get device target."""
         return self._device_target
