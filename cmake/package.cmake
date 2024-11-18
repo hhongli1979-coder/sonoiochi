@@ -387,6 +387,7 @@ install(
     DIRECTORY ${CMAKE_SOURCE_DIR}/include
     DESTINATION ${INSTALL_BASE_DIR}
     COMPONENT mindspore
+    PATTERN "OWNERS" EXCLUDE
 )
 
 ## Public header files for minddata
@@ -408,7 +409,21 @@ install(
         ${CMAKE_SOURCE_DIR}/mindspore/core/include/mindapi/base/format.h
         ${CMAKE_SOURCE_DIR}/mindspore/core/include/mindapi/base/type_id.h
         ${CMAKE_SOURCE_DIR}/mindspore/core/include/mindapi/base/types.h
+        ${CMAKE_SOURCE_DIR}/mindspore/core/include/mindapi/base/shape_vector.h
     DESTINATION ${INSTALL_BASE_DIR}/include/mindapi/base
+    COMPONENT mindspore)
+
+## custom files
+install(DIRECTORY ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/kernel/include/custom
+    DESTINATION ${INSTALL_BASE_DIR}/include
+    COMPONENT mindspore)
+install(FILES ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/kernel/include/ms_extension.h
+    DESTINATION ${INSTALL_BASE_DIR}/include
+    COMPONENT mindspore)
+
+## third_party header files
+install(DIRECTORY ${pybind11_INC}/pybind11
+    DESTINATION ${INSTALL_BASE_DIR}/include/third_party
     COMPONENT mindspore)
 
 ## config files
@@ -431,6 +446,15 @@ if(ENABLE_D)
         DIRECTORY
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/custom_compiler
         DESTINATION ${INSTALL_ASCEND_DIR}
+        COMPONENT mindspore
+    )
+
+    install(
+        FILES
+        ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/transform/acl_ir/custom_extension.h
+        ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/transform/acl_ir/op_api_lib.h
+        ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/transform/acl_ir/convert_utils.h
+        DESTINATION ${INSTALL_BASE_DIR}/include/transform/acl_ir/
         COMPONENT mindspore
     )
 endif()

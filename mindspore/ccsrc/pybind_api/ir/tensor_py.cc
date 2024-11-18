@@ -30,6 +30,7 @@
 #include "runtime/pynative/op_executor.h"
 #include "runtime/pipeline/pipeline.h"
 #include "include/backend/mbuf_device_address.h"
+#include "kernel/include/custom/tensor.h"
 
 namespace mindspore {
 namespace tensor {
@@ -1070,6 +1071,9 @@ void RegMetaTensor(const py::module *m) {
           /* Create a new C++ instance */
           return TensorPy::MakeTensor(t[0].cast<py::array>());
         }));
+  (void)py::class_<mt::Tensor>(*m, "_ApiTensor")
+    .def(py::init([](const TensorPtr &tensor) { return mt::Tensor(tensor); }), py::arg("input"))
+    .def("unpack", [](const mt::Tensor &t) { return t.impl()->cast<TensorPtr>(); });
 }
 
 template <typename T>
