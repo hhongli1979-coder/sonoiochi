@@ -324,7 +324,7 @@ Status ConstructOperator::AlltoAllOP(const Args &args) {
   }
 
   std::vector<Group> group_list;
-  if (CreateGroupByDim(dev_size_ - LongToSize(dev_dim) - 1, &group_list) != SUCCESS) {
+  if (CreateGroupByDim(dev_size_ - LongToSize(dev_dim) - 1, &group_list, GroupType::ALL2ALL) != SUCCESS) {
     MS_LOG(ERROR) << "AlltoAll op: create group failed";
     return FAILED;
   } else if (group_list.empty()) {  // this group only has one device, don't need do alltoall
@@ -348,7 +348,7 @@ Status ConstructOperator::AlltoAllOP(const Args &args) {
   return Status::SUCCESS;
 }
 
-Status ConstructOperator::CreateGroupByDim(size_t axis, std::vector<Group> *group) {
+Status ConstructOperator::CreateGroupByDim(size_t axis, std::vector<Group> *group, const GroupType group_type) {
   MS_EXCEPTION_IF_NULL(group);
   auto rank = ParallelContext::GetInstance()->global_rank();
   if (check_group()) {
@@ -379,7 +379,7 @@ Status ConstructOperator::CreateGroupByDim(size_t axis, std::vector<Group> *grou
     return g_device_manager->CheckDeviceList(group_devices);
   }
   Group g;
-  if (g_device_manager->CreateGroup(group_devices, &g) != SUCCESS) {
+  if (g_device_manager->CreateGroup(group_devices, &g, group_type) != SUCCESS) {
     MS_LOG(ERROR) << "Create communication group in redistribution failed, the rank_list is: " << group_devices;
     return FAILED;
   }

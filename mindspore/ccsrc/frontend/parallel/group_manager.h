@@ -31,7 +31,11 @@ namespace parallel {
 constexpr char HCCL_WORLD_GROUP[] = "hccl_world_group";
 constexpr char NCCL_WORLD_GROUP[] = "nccl_world_group";
 constexpr char UNDEFINED_WORLD_GROUP[] = "undefined_world_group";
-
+enum class GroupType {
+  DEFAULT;
+  ALL2ALL;
+  P2P;
+};
 // Devices that need communication should in the same group. These classes are used to
 // create and destroy group among devices.
 class Group {
@@ -50,6 +54,57 @@ class Group {
   std::string name_;
   std::vector<Device> devices_;
 };
+using SpecCommGroupPtr = std::shared<SpecCommGroup>;
+class SpecCommGroup {
+  public:
+    static SpecCommGroupPtr GetInstance() {
+      if (instance_ == nullptr) {
+        instance_ = std::make_shared<SpecCommGroup>();
+      }
+      return instance_;
+    }
+    void SetGroupType(const std::string &group_name, const GroupType group_type) {
+      group_map_[group_name] = group_type;
+    }
+    GroupType GetGroupType(const std::string &group_name) {
+      if (group_map_.find(group_name) == group_map_.end()) {
+        return GroupType::DEFAULT;
+      }
+      return group_map_[group_name];
+    }
+    int GetGroupHcclBuffsize(const std::string &group_name) {
+      int hccl_buffsize = -1;
+      if (group_map_.find(group_name) == group_map_.end()) {
+        return hccl_buffsize;
+      }
+      auto group_type = group_map_[group_name];
+      if (group_type == GroupType::ALL2ALL) {
+        return GetGroupHcclBuffsizeFromEnv("MS_ALL2ALL_HCCL_BUFFSIZE");
+      }
+      if (group_type == GroupType::P2P) {
+        return GetGroupHcclBuffsizeFromEnv("MS_P2P_HCCL_BUFFSIZE");
+      }
+      return hccl_buffsize;
+    }
+  private:
+    SpecCommGroupPtr instance_;
+    std::map<std::string, GroupType> group_map_;
+    int GetGroupHcclBuffsizeFromEnv(const std::string env_name) {
+      std::string hccl_buffsize_env = common::GetEnv(env_name);
+      int hccl_buffsize = -1;
+      if (hccl_buffsize_env.empty()) {
+        return hccl_buffsize;
+      }
+      try {
+        hccl_buffsize = stoi(hccl_buffsize_env);
+      }
+      catch(const std::exception& e) {
+        MS_LOG(EXCEPTION) << "Invalid argument: " << e.what() << " when parse " << hccl_buffsize_env;
+      }
+      return hccl_buffsize;
+    }
+    SpecCommGroup() {}
+}
 
 class GroupManager {
  public:
