@@ -548,7 +548,7 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
         overflow = self.logic_not(overall_finite)
         return overflow
 
-    @jit
+    # @jit
     def get_overflow_status(self, status, compute_output):
         """
         Get floating-point overflow status.
