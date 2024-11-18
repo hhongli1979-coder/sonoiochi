@@ -191,7 +191,7 @@ uint64_t AscendProfiler::GetOptionsMask(aclprofAicoreMetrics aic_metrics) const 
     mask |= ACL_PROF_TASK_MEMORY;
   }
   if (options_json["mstx"] == "on") {
-    mask | = ACL_PROF_MSPROFTX;
+    mask |= ACL_PROF_MSPROFTX;
   }
   return mask;
 }

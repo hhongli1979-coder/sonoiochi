@@ -28,7 +28,7 @@ static std::mutex g_rangeIdMapMtx;
 
 void MstxMgr::Mark(const char *message, const aclrtStream stream) {
   MS_LOG(INFO) << "Start to mstx mark";
-  if (!isMstxEnable()) {
+  if (!IsMstxEnable()) {
     return;
   }
   CALL_MSTX_API(mstxMarkA, message, stream);
@@ -36,7 +36,7 @@ void MstxMgr::Mark(const char *message, const aclrtStream stream) {
 
 int MstxMgr::RangeStart(const char *message, const aclrtStream stream) {
   MS_LOG(INFO) << "Start to mstx range start";
-  if (!isMstxEnable()) {
+  if (!IsMstxEnable()) {
     return 0;
   }
   int msRangeId = msRangeId_++;
@@ -55,7 +55,7 @@ int MstxMgr::RangeStart(const char *message, const aclrtStream stream) {
 
 void MstxMgr::RangeEnd(int msRangeId) {
   MS_LOG(INFO) << "Start to mstx range end, id: " << msRangeId;
-  if (msRangeId == 0 || !isMstxEnable()) {
+  if (msRangeId == 0 || !IsMstxEnable()) {
     return;
   }
   mstxRangeId id = 0;
@@ -84,15 +84,9 @@ void MstxMgr::RangeEnd(int msRangeId) {
   return;  // todo : launch tx task on stream
 }
 
-void MstxMgr::EnableMstx()
-{
-  isEnable_.store(true);
-}
+void MstxMgr::EnableMstx() { isEnable_.store(true); }
 
-void MstxMgr::DisableMstx()
-{
-  isEnable_.store(false);
-}
+void MstxMgr::DisableMstx() { isEnable_.store(false); }
 
 bool MstxMgr::IsMstxEnable() { return isEnable_.load(); }
 }  // namespace ascend
