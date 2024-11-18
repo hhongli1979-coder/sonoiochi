@@ -1357,6 +1357,8 @@ class Cell(Cell_):
         for _, cell in cells:
             params = cell._params.items()
             for param_name, param in params:
+                if hasattr(param, "init_param"):
+                    continue
                 if not auto_parallel_mode:
                     cell._params[param_name] = _updata(param)
                     continue
@@ -1368,6 +1370,8 @@ class Cell(Cell_):
                     param_tuple = cell_dict[key]
                     new_param_tuple = []
                     for param in param_tuple:
+                        if hasattr(param, "init_param"):
+                            continue
                         if not auto_parallel_mode:
                             new_param_tuple.append(_updata(param))
                             continue
@@ -1375,6 +1379,39 @@ class Cell(Cell_):
                             new_param_tuple.append(_updata(param))
                         else:
                             new_param_tuple.append(param)
+                    cell.__dict__[key] = ParameterTuple(new_param_tuple)
+        return replace
+
+    def _init_parameters_data_once(self):
+        """
+        Initialize all parameters and replace the original saved parameters in cell.
+        """
+        replace = dict()
+
+        def _updata(param):
+            if param in replace:
+                return replace.get(param)
+            new_p = param.init_data(None, set_sliced=False)
+            replace[param] = new_p
+            return new_p
+
+        # replace all original usage.
+        cells = self.cells_and_names()
+        for _, cell in cells:
+            params = cell._params.items()
+            for param_name, param in params:
+                if hasattr(param, "init_param") and not param.init_param:
+                    param.init_param = True
+                    cell._params[param_name] = _updata(param)
+            cell_dict = cell.__dict__
+            for key in cell_dict:
+                if isinstance(cell_dict[key], ParameterTuple):
+                    param_tuple = cell_dict[key]
+                    new_param_tuple = []
+                    for param in param_tuple:
+                        if hasattr(param, "init_param") and not param.init_param:
+                            param.init_param = True
+                            cell._params[param_name] = _updata(param)
                     cell.__dict__[key] = ParameterTuple(new_param_tuple)
         return replace
 
