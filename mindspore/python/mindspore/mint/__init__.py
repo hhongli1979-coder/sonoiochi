@@ -372,6 +372,9 @@ from mindspore.ops import triu
 # 308
 from mindspore.ops.auto_generate import mm_ext as mm
 
+# 526
+from mindspore.ops.auto_generate import dot
+
 # 538
 from mindspore.ops.function.math_func import histc_ext as histc
 
@@ -2155,7 +2158,8 @@ __all__ = [
 
     # 520
     'bincount',
-
+    # 526
+    'dot',
     # 538
     'histc',
 
