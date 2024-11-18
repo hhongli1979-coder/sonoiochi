@@ -41,15 +41,32 @@ class MstxMgr {
   int RangeStart(const char *message, const aclrtStream stream);
   void RangeEnd(int id);
 
-  void EnableMstx();
-  void DisableMstx();
-  bool IsMstxEnable();
+  void Enable();
+  void Disable();
+  bool IsEnable();
 
  private:
   std::atomic<bool> isEnable_{false};
   std::atomic<int> msRangeId_{1};
   std::unordered_set<int> ptRangeIdsWithStream_;
   std::mutex mtx_;
+};
+
+struct MstxRange {
+  int rangeId{0};
+  MstxRange(const std::string &message, aclrtStream stream)
+  {
+    if (MstxMgr::GetInstance().IsEnable()) {
+      rangeId = MstxMgr::GetInstance().RangeStart(message.c_str(), stream);
+    }
+  }
+
+  ~MstxRange()
+  {
+    if (MstxMgr::GetInstance().IsEnable()) {
+      MstxMgr::GetInstance().RangeEnd(rangeId);
+    }
+  }
 };
 }  // namespace ascend
 }  // namespace profiler

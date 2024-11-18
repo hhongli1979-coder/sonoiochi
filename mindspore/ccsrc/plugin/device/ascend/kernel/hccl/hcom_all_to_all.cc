@@ -39,6 +39,12 @@ bool HcomAllToAllKernel::Launch(const std::vector<KernelTensor *> &inputs, const
   params_.sendcount = count;
 
   auto output_device_ptr = outputs.empty() ? nullptr : outputs[0]->device_ptr();
+
+  mindspore::profiler::ascend::MstxRange range(GetMstxHcomMsg("AllToAll",
+                                                              static_cast<uint64_t>(params_.sendcount),
+                                                              data_type_),
+                                               stream_ptr);
+
   auto hccl_result = hccl::HcclAdapter::GetInstance().HcclAllToAll(inputs[0]->device_ptr(), output_device_ptr, params_,
                                                                    data_type_, stream_ptr, comm_);
   if (hccl_result != HCCL_SUCCESS) {

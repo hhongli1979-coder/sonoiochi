@@ -132,9 +132,6 @@ void AscendProfiler::Init(const std::string &profiling_path, uint32_t device_id,
   } else {
     with_stack_ = false;
   }
-  if (options["mstx"] == "on") {
-    MstxMgr::GetInstance().EnableMstx();
-  }
   uint32_t device_list[1] = {device_id_};
   uint32_t device_num = 1;
   aclprofAicoreMetrics aic_metrics = GetAicMetrics();
@@ -148,7 +145,7 @@ void AscendProfiler::Init(const std::string &profiling_path, uint32_t device_id,
   init_flag_ = true;
 }
 
-uint64_t AscendProfiler::GetOptionsMask(aclprofAicoreMetrics aic_metrics) const {
+uint64_t AscendProfiler::GetOptionsMask(aclprofAicoreMetrics aic_metrics) {
   uint64_t mask = ACL_PROF_ACL_API;
   nlohmann::json options_json;
   try {
@@ -192,6 +189,7 @@ uint64_t AscendProfiler::GetOptionsMask(aclprofAicoreMetrics aic_metrics) const 
   }
   if (options_json["mstx"] == "on") {
     mask |= ACL_PROF_MSPROFTX;
+    mstxEnable_.store(true);
   }
   return mask;
 }
@@ -218,6 +216,9 @@ void AscendProfiler::Start() {
   aclError aclRet = CALL_ASCEND_API(aclprofStart, acl_config_);
   if (aclRet != ACL_SUCCESS) {
     MS_LOG(EXCEPTION) << "Failed to call aclprofStart function. error_code : " << static_cast<int>(aclRet);
+  }
+  if (mstxEnable_.load()) {
+    MstxMgr::GetInstance().Enable();
   }
 
   MemoryProfiling::GetInstance().StartMemoryProfiling();
@@ -248,7 +249,6 @@ void AscendProfiler::Start() {
     PythonTracer::call(Command::kStartOne, rank_id_);
   }
   StepProfilingEnable(true);
-  MstxMgr::GetInstance().Mark("prof start", nullptr);
 }
 
 void AscendProfiler::Stop() {
@@ -259,15 +259,14 @@ void AscendProfiler::Stop() {
       << "Failed to stop profiling because of null aReportDatacl config.Please make sure call Profiler.Start function "
          "before call Profiler.Stop function.";
   }
-
+  mstxEnable_.store(false);
+  MstxMgr::GetInstance().Disable();
   aclError aclRet = CALL_ASCEND_API(aclprofStop, acl_config_);
   if (aclRet != ACL_SUCCESS) {
     MS_LOG(EXCEPTION) << "Failed to call aclprofStop function. error_code : " << static_cast<int>(aclRet);
   }
 
   MemoryProfiling::GetInstance().StopMemoryProfiling();
-  MstxMgr::GetInstance().Mark("prof stop", nullptr);
-  MstxMgr::GetInstance().DisableMstx();
 
   if (enable_prof_mem_) {
     std::string csvPrefix = "operator_memory";

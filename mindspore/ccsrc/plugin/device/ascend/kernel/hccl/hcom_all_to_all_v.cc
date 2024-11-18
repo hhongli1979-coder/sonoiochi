@@ -122,6 +122,12 @@ bool HcomAlltoAllVKernel::Launch(const std::vector<KernelTensor *> &inputs, cons
     recv_buf = recv_tensor->device_ptr();
     MS_EXCEPTION_IF_NULL(recv_buf);
   }
+
+  mindspore::profiler::ascend::MstxRange range(GetMstxHcomMsg("AlltoAllV",
+                                                              static_cast<uint64_t>(params_.sendcounts.size()),
+                                                              data_type_),
+                                               stream_ptr);
+
   auto hccl_result =
     hccl::HcclAdapter::GetInstance().HcclAlltoAllV(send_buf, recv_buf, params_, data_type_, stream_ptr, comm_);
   if (hccl_result != HCCL_SUCCESS) {

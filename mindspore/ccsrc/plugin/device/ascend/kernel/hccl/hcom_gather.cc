@@ -81,6 +81,9 @@ bool HcomGatherKernel::LaunchKernel(const std::vector<KernelTensor *> &inputs,
   MS_EXCEPTION_IF_NULL(outputs[kIndex0]);
   MS_EXCEPTION_IF_NULL(stream_ptr);
 
+  mindspore::profiler::ascend::MstxRange range(GetMstxHcomMsg("Gather", hccl_count_, hccl_data_type_list_[0]),
+                                               stream_ptr);
+
   auto input_size = inputs[0]->size();
   T *output_device_ptr = static_cast<T *>(outputs[0]->device_ptr());
   if (rank_id_ == dest_rank_) {

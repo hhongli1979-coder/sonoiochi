@@ -39,7 +39,7 @@ bool HcomAllGatherKernel::Init(const std::vector<KernelTensor *> &inputs, const 
 
 bool HcomAllGatherKernel::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &,
                                  const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
-  MS_LOG(DEBUG) << "HcomAllGather launch";
+  MS_LOG(ERROR) << "HcomAllGather launch";
   if (inputs.empty() || outputs.empty() || hccl_data_type_list_.empty()) {
     MS_LOG(ERROR) << "Invalid AllGather input, output or data type size(" << inputs.size() << ", " << outputs.size()
                   << ", " << hccl_data_type_list_.size() << ").";
@@ -48,6 +48,9 @@ bool HcomAllGatherKernel::Launch(const std::vector<KernelTensor *> &inputs, cons
   MS_EXCEPTION_IF_NULL(inputs[0]);
   MS_EXCEPTION_IF_NULL(outputs[0]);
   MS_EXCEPTION_IF_NULL(stream_ptr);
+
+  mindspore::profiler::ascend::MstxRange range(GetMstxHcomMsg("AllGather", hccl_count_, hccl_data_type_list_[0]),
+                                               stream_ptr);
 
 #ifdef ENABLE_INTERNAL_KERNELS
   if (use_lccl_) {

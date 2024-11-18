@@ -178,6 +178,10 @@ bool HcomSendKernel::Launch(const std::vector<KernelTensor *> &inputs, const std
   }
   MS_EXCEPTION_IF_NULL(inputs[0]);
   MS_EXCEPTION_IF_NULL(stream_ptr);
+
+  mindspore::profiler::ascend::MstxRange range(GetMstxHcomMsg("Send", hccl_count_, hccl_data_type_list_[0]),
+                                               stream_ptr);
+
   auto hccl_result = hccl::HcclAdapter::GetInstance().HcclSend(inputs[0]->device_ptr(), hccl_count_,
                                                                hccl_data_type_list_[0], dest_rank_, stream_ptr, comm_);
   if (hccl_result != HCCL_SUCCESS) {

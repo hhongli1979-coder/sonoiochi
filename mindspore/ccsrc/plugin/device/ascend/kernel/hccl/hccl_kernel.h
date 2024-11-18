@@ -25,6 +25,7 @@
 #include <utility>
 #include "kernel/kernel.h"
 #include "plugin/device/ascend/kernel/hccl/hcom_util.h"
+#include "plugin/device/ascend/hal/profiler/mstx_mgr.h"
 #include "hccl/hcom.h"
 #include "hccl/hccl_types.h"
 #include "utils/ms_utils.h"
@@ -77,6 +78,9 @@ class HcclKernel : public KernelMod {
   ulong loop_size_{0};
   bool is_graph_mode_{false};
   bool use_lccl_;
+
+ protected:
+ std::string GetMstxHcomMsg(const std::string &opName, uint64_t dataCnt, HcclDataType dataType);
 
 #ifdef ENABLE_INTERNAL_KERNELS
   // The LCCL collective communication library.

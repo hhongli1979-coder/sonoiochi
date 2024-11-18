@@ -80,6 +80,10 @@ bool HcomScatterKernel::LaunchKernel(const std::vector<KernelTensor *> &inputs,
   MS_EXCEPTION_IF_NULL(inputs[kIndex0]);
   MS_EXCEPTION_IF_NULL(outputs[kIndex0]);
   MS_EXCEPTION_IF_NULL(stream_ptr);
+
+  mindspore::profiler::ascend::MstxRange range(GetMstxHcomMsg("Scatter", hccl_count_, hccl_data_type_list_[0]),
+                                               stream_ptr);
+
   auto size = outputs[0]->size();
   T *input_device_ptr = static_cast<T *>(inputs[0]->device_ptr());
   if (rank_id_ == src_rank_) {

@@ -28,7 +28,7 @@ static std::mutex g_rangeIdMapMtx;
 
 void MstxMgr::Mark(const char *message, const aclrtStream stream) {
   MS_LOG(INFO) << "Start to mstx mark";
-  if (!IsMstxEnable()) {
+  if (!IsEnable()) {
     return;
   }
   CALL_MSTX_API(mstxMarkA, message, stream);
@@ -36,26 +36,29 @@ void MstxMgr::Mark(const char *message, const aclrtStream stream) {
 
 int MstxMgr::RangeStart(const char *message, const aclrtStream stream) {
   MS_LOG(INFO) << "Start to mstx range start";
-  if (!IsMstxEnable()) {
+  if (!IsEnable()) {
     return 0;
   }
   int msRangeId = msRangeId_++;
-  if (stream == nullptr) {
-    auto id = CALL_MSTX_API(mstxRangeStartA, message, stream);
-    std::lock_guard<std::mutex> lock(g_rangeIdMapMtx);
-    g_rangeIdMap.insert(std::make_pair(msRangeId, id));
+  auto id = CALL_MSTX_API(mstxRangeStartA, message, stream);
+  if (id == 0) {
+    return 0;
+  } else {
+    {
+      std::lock_guard<std::mutex> lock(g_rangeIdMapMtx);
+      g_rangeIdMap.insert(std::make_pair(msRangeId, id));
+    }
+    if (stream != nullptr) {
+      std::lock_guard<std::mutex> lock(mtx_);
+      ptRangeIdsWithStream_.insert(msRangeId);
+    }
     return msRangeId;
   }
-  {
-    std::lock_guard<std::mutex> lock(mtx_);
-    ptRangeIdsWithStream_.insert(msRangeId);
-  }
-  return msRangeId;  // todo : launch tx task on stream
 }
 
 void MstxMgr::RangeEnd(int msRangeId) {
   MS_LOG(INFO) << "Start to mstx range end, id: " << msRangeId;
-  if (msRangeId == 0 || !IsMstxEnable()) {
+  if (msRangeId == 0 || !IsEnable()) {
     return;
   }
   mstxRangeId id = 0;
@@ -68,27 +71,21 @@ void MstxMgr::RangeEnd(int msRangeId) {
     id = iter->second;
     g_rangeIdMap.erase(iter);
   }
-  bool rangeIdWithStream = false;
-  {
-    std::lock_guard<std::mutex> lock(mtx_);
-    auto iter = ptRangeIdsWithStream_.find(msRangeId);
-    if (iter != ptRangeIdsWithStream_.end()) {
-      rangeIdWithStream = true;
-      ptRangeIdsWithStream_.erase(iter);
-    }
-  }
 
-  if (!rangeIdWithStream) {
-    CALL_MSTX_API(mstxRangeEnd, id);
-  }
-  return;  // todo : launch tx task on stream
+  CALL_MSTX_API(mstxRangeEnd, id);
 }
 
-void MstxMgr::EnableMstx() { isEnable_.store(true); }
+void MstxMgr::Enable() {
+  MS_LOG(INFO) << "enable mstx";
+  isEnable_.store(true);
+}
 
-void MstxMgr::DisableMstx() { isEnable_.store(false); }
+void MstxMgr::Disable() {
+  MS_LOG(INFO) << "disable mstx";
+  isEnable_.store(false);
+}
 
-bool MstxMgr::IsMstxEnable() { return isEnable_.load(); }
+bool MstxMgr::IsEnable() { return isEnable_.load(); }
 }  // namespace ascend
 }  // namespace profiler
 }  // namespace mindspore
