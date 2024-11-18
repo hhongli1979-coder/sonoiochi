@@ -193,11 +193,27 @@ class Cell(Cell_):
             cells_compile_cache[id(self)] = self.compile_cache
         return self._compile_cache
 
+    @compile_cache.setter
+    def compile_cache(self, value):
+        # pylint: disable=E0203
+        if not isinstance(value, set):
+            raise TypeError(
+                f"For 'Cell', the property 'compile_cache' must be set type, but got type {type(value)}.")
+        self._compile_cache = value
+
     @property
     def phase_cache(self):
         if self._phase_cache is None:
             super().__setattr__("_phase_cache", dict())
         return self._phase_cache
+
+    @phase_cache.setter
+    def phase_cache(self, value):
+        # pylint: disable=E0203
+        if not isinstance(value, dict):
+            raise TypeError(
+                f"For 'Cell', the property 'phase_cache' must be dict type, but got type {type(value)}.")
+        self._phase_cache = value
 
     @property
     def exist_objs(self):
@@ -205,11 +221,27 @@ class Cell(Cell_):
             super().__setattr__("_exist_objs", set())
         return self._exist_objs
 
+    @exist_objs.setter
+    def exist_objs(self, value):
+        # pylint: disable=E0203
+        if not isinstance(value, set):
+            raise TypeError(
+                f"For 'Cell', the property 'exist_objs' must be set type, but got type {type(value)}.")
+        self._exist_objs = value
+
     @property
     def primitives(self):
         if self._primitives is None:
             super().__setattr__("_primitives", OrderedDict())
         return self._primitives
+
+    @primitives.setter
+    def primitives(self, value):
+        # pylint: disable=E0203
+        if not isinstance(value, OrderedDict):
+            raise TypeError(
+                f"For 'Cell', the property 'primitives' must be OrderedDict type, but got type {type(value)}.")
+        self._primitives = value
 
     @property
     def exist_names(self):
@@ -217,11 +249,24 @@ class Cell(Cell_):
             super().__setattr__("_exist_names", set(""))
         return self._exist_names
 
+    @exist_names.setter
+    def exist_names(self, value):
+        # pylint: disable=E0203
+        if not isinstance(value, set):
+            raise TypeError(
+                f"For 'Cell', the property 'exist_names' must be set type, but got type {type(value)}.")
+        self._exist_names = value
+
     @property
     def sig(self):
         if self._sig is None:
             super().__setattr__("_sig", inspect.signature(self.construct))
         return self._sig
+
+    @sig.setter
+    def sig(self, value):
+        # pylint: disable=E0203
+        self._sig = value
 
     @property
     def forward_pre_hook(self):
@@ -229,11 +274,27 @@ class Cell(Cell_):
             super().__setattr__("_forward_pre_hook", OrderedDict())
         return self._forward_pre_hook
 
+    @forward_pre_hook.setter
+    def forward_pre_hook(self, value):
+        # pylint: disable=E0203
+        if not isinstance(value, OrderedDict):
+            raise TypeError(
+                f"For 'Cell', the property 'forward_pre_hook' must be OrderedDict type, but got type {type(value)}.")
+        self._forward_pre_hook = value
+
     @property
     def forward_hook(self):
         if self._forward_hook is None:
             super().__setattr__("_forward_hook", OrderedDict())
         return self._forward_hook
+
+    @forward_hook.setter
+    def forward_hook(self, value):
+        # pylint: disable=E0203
+        if not isinstance(value, OrderedDict):
+            raise TypeError(
+                f"For 'Cell', the property 'forward_hook' must be OrderedDict type, but got type {type(value)}.")
+        self._forward_hook = value
 
     @property
     def backward_pre_hook(self):
@@ -241,11 +302,27 @@ class Cell(Cell_):
             super().__setattr__("_backward_pre_hook", OrderedDict())
         return self._backward_pre_hook
 
+    @backward_pre_hook.setter
+    def backward_pre_hook(self, value):
+        # pylint: disable=E0203
+        if not isinstance(value, OrderedDict):
+            raise TypeError(
+                f"For 'Cell', the property 'backward_pre_hook' must be OrderedDict type, but got type {type(value)}.")
+        self._backward_pre_hook = value
+
     @property
     def backward_hook(self):
         if self._backward_hook is None:
             super().__setattr__("_backward_hook", OrderedDict())
         return self._backward_hook
+
+    @backward_hook.setter
+    def backward_hook(self, value):
+        # pylint: disable=E0203
+        if not isinstance(value, OrderedDict):
+            raise TypeError(
+                f"For 'Cell', the property 'backward_hook' must be OrderedDict type, but got type {type(value)}.")
+        self._backward_hook = value
 
     @property
     def user_parameters(self):
@@ -263,6 +340,7 @@ class Cell(Cell_):
 
     @property
     def cast(self):
+        # pylint: disable=E0203
         if self._cast is None:
             self._cast = Cast()
         return self._cast
