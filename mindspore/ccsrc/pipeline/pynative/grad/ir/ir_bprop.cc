@@ -458,7 +458,7 @@ FuncGraphPtr IrBprop::GetBpropGraphFromFprop(const GradParamPtr &grad_param) {
     auto bprop_builder = std::make_shared<FuncGraph>();
     bprop_builder->debug_info()->set_name("bprop_builder");
 
-    AnfNodePtrList fprop_app_inputs{NewValueNode(grad_param->fg)};
+    AnfNodePtrList fprop_app_inputs{NewValueNode(BasicClone(grad_param->fg))};
     for (const auto &abs : grad_param->op_grad_info->input_abs) {
       auto param = bprop_builder->add_parameter();
       param->set_abstract(abs);
