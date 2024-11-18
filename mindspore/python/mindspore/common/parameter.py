@@ -56,7 +56,6 @@ PARAMETER_NAME_PREFIX_MAX_LEN = 1024
 # Global variable for parameter unique key.
 _GLOBAL_PARAMETER_KEY = -1
 
-
 @contextmanager
 def no_init_parameters():
     init_class = globals()["Parameter"]

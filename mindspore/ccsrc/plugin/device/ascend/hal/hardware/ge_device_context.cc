@@ -243,9 +243,9 @@ void GeDeviceContext::Initialize() {
 
   // set MS_CTX_ENABLE_GE_HETEROGENOUS true according to  heterogeneous mode
   ms_context->set_param<bool>(MS_CTX_ENABLE_GE_HETEROGENOUS, false);
-  if (!UseSimulationApi()) {
-    InitGe(ms_context);
-  }
+//  if (!UseSimulationApi()) {
+//    InitGe(ms_context);
+//  }
 
   MS_EXCEPTION_IF_NULL(GetKernelExecutor(false));
   GetKernelExecutor(false)->Initialize();

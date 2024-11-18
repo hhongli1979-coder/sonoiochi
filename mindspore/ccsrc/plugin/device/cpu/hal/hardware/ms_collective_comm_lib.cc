@@ -24,6 +24,7 @@
 namespace mindspore {
 namespace device {
 namespace cpu {
+using distributed::SleepBasedOnScale;
 using distributed::cluster::topology::kDefaultRetryInterLower;
 using distributed::cluster::topology::kDefaultRetryInterUpper;
 using distributed::cluster::topology::kEnvNodeTimeOut;
@@ -127,7 +128,8 @@ bool MsCollectiveCommLib::AllGatherHostHashName(size_t host_hash_name, std::vect
       auto sleep_time = rand_distrib_(gen);
       MS_LOG(WARNING) << "Retry to get hostname from the meta server node...Retry time: " << retry << "/"
                       << retry_count_ << ", sleep " << sleep_time;
-      (void)sleep(sleep_time);
+//      (void)sleep(sleep_time);
+      SleepBasedOnScale(sleep_time);
       continue;
     } else if (hostnames.size() > host_hash_names->size()) {
       MS_LOG(ERROR) << "Invalid number of hostnames, expected number of hostnames: " << host_hash_names->size()
@@ -195,7 +197,8 @@ bool MsCollectiveCommLib::SendUniqueID(const std::string &group_name, size_t roo
     if (!success) {
       MS_LOG(WARNING) << "Failed to send unique id for group " << group_name << ". Retry time: " << retry << "/"
                       << retry_count_;
-      (void)sleep(interval);
+//      (void)sleep(interval);
+      SleepBasedOnScale(interval);
     }
   }
   if (!success) {
@@ -230,7 +233,8 @@ bool MsCollectiveCommLib::QueryUniqueID(const std::string &group_name, size_t ro
       MS_LOG(WARNING) << "Retry to lookup the unique id for group " << group_name
                       << " from the meta server node...Retry time: " << retry << "/" << retry_count_ << ", sleep "
                       << sleep_time;
-      (void)sleep(sleep_time);
+//      (void)sleep(sleep_time);
+      SleepBasedOnScale(sleep_time);
     }
   }
   if (!success) {
