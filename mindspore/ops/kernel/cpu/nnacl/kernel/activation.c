@@ -20,6 +20,7 @@
 #include "nnacl/fp32/activation_fp32.h"
 #include "nnacl/kernel/default_kernel_base.h"
 #include "nnacl/tensor_c_utils.h"
+#include "nnacl/memory/mem_utils.h"
 #ifdef ENABLE_FP16
 #include "nnacl/fp16/activation_fp16.h"
 #endif
@@ -176,7 +177,7 @@ KernelBase *CreateActivation(OpParameter *param, int data_type) {
     }
   }
 
-  ActivationStruct *activation = (ActivationStruct *)malloc(sizeof(ActivationStruct));
+  ActivationStruct *activation = (ActivationStruct *)NNACLMemMalloc(sizeof(ActivationStruct));
   NNACL_MALLOC_CHECK_NULL_RETURN_NULL(activation);
   memset(activation, 0, sizeof(ActivationStruct));
 

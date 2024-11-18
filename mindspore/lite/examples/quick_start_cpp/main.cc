@@ -24,6 +24,7 @@
 #include "include/api/context.h"
 #include "include/api/status.h"
 #include "include/api/types.h"
+#include "include/api/allocator_register.h"
 namespace {
 constexpr int kNumPrintOfOutData = 50;
 }
@@ -113,6 +114,15 @@ int QuickStart(int argc, const char **argv) {
     std::cerr << "Model file must be provided.\n";
     return -1;
   }
+
+  std::cout << "before RegisterMSAllocator." << std::endl;
+  int ret_val = RegisterMSAllocator(nullptr, nullptr, nullptr, nullptr);
+  if (ret_val != 0) {
+    std::cerr << "RegisterMSAllocator failed." << std::endl;
+    return -1;
+  }
+  std::cout << "after RegisterMSAllocator." << std::endl;
+
   // Read model file.
   auto model_path = RealPath(argv[1]);
   if (model_path.empty()) {

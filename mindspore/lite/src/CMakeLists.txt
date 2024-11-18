@@ -87,6 +87,7 @@ file(GLOB CXX_API_SRCS
         ${CMAKE_CURRENT_SOURCE_DIR}/litert/cxx_api/model/*.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/litert/cxx_api/graph/*.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/litert/cxx_api/tensor/*.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/litert/cxx_api/memory/*.cc
         )
 if(MSLITE_ENABLE_PARALLEL_INFERENCE)
     set(CXX_API_SRCS
