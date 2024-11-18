@@ -3136,60 +3136,7 @@ std::vector<KernelGraphPtr> KernelGraphMgr::ConstructSingleKernelGraphByCache(
   return {all_out_graph->front()};
 }
 
-// std::tuple<std::map<GraphId, KernelGraphPtr>, vector<KernelGraphPtr>> LoadBackInfoForGraphIds() {
-//   MS_LOG(INFO) << "Use compile cache to load kernel graph ids from backInfo json.";
-//   auto &context = CompileCacheContext::GetInstance();
-//   auto func_graph = context.FrontGraph();
-//   MS_EXCEPTION_IF_NULL(func_graph);
-//   auto cache_path = context.GetBackendGraphCachePath(func_graph);
-//   // const std::string &backinfo_json_path = cache_path + "_backinfo.json";
-//   const std::string &backinfo_json_path = cache_path + kControlNodeJsonSuffix;
-//   MS_LOG(DEBUG) << "Backinfo Json path: " << backinfo_json_path;
-
-//   nlohmann::json data_json;
-//   std::ifstream json_stream(backinfo_json_path);
-//   if (!json_stream.is_open()) {
-//     MS_LOG(ERROR) << "Load Backinfo json file: " << backinfo_json_path << " error, backinfo json cache missed.";
-//   }
-//   json_stream >> data_json;
-//   if (!data_json.contains(kControlNodeCache) or !data_json.contains(kRootToSubGraphs)) {
-//     MS_LOG(WARNING) << "No control node info in control cache json file.";
-//   }
-
-//   auto control_node_json = data_json[kControlNodeCache];
-//   // Load kernel graph ids for mindir.
-//   std::map<GraphId, KernelGraphPtr> kernel_graph_ids_for_multi_cache;
-//   if (control_node_json.contains(kKernelGraphToDeviceContext)) {
-//     const auto &kernel_graph_json = control_node_json[kKernelGraphToDeviceContext];
-//     for (const auto &kernelgraph : kernel_graph_json) {
-//       const auto &graph_id = kernelgraph[kGraphId].get<GraphId>();
-//       auto temp_kernel_graph = std::make_shared<KernelGraph>();
-//       temp_kernel_graph->set_graph_id(graph_id);
-//       temp_kernel_graph->set_is_from_cache(true);
-//       kernel_graph_ids_for_multi_cache[graph_id] = temp_kernel_graph;
-//     }
-//   }
-//   MS_LOG(ERROR) << "Load backinfo for kernel_graph_ids_for_multi_cache success.";
-//   // Load root kernel and its subkernel graph ids for mindir
-//   const auto &graph_ids_json = data_json[kRootToSubGraphs];
-//   vector<KernelGraphPtr> kernel_graphs_for_single;
-//   if (graph_ids_json.contains(kRootGraphForSingleCache)) {
-//     const auto &ids_json = graph_ids_json[kRootGraphForSingleCache];
-//     for (const auto &graph_id : ids_json) {
-//       auto temp_kernel_graph = std::make_shared<KernelGraph>();
-//       temp_kernel_graph->set_graph_id(graph_id.get<GraphId>());
-//       temp_kernel_graph->set_is_from_cache(true);
-//       kernel_graphs_for_single.push_back(temp_kernel_graph);
-//       MS_LOG(ERROR) << "Load backinfo for kernel graph type:" << temp_kernel_graph->graph_id()
-//                     << temp_kernel_graph->type_name();
-//     }
-//   }
-//   MS_LOG(ERROR) << "Load backinfo for kernel_graphs_for_single success.";
-//   MS_LOG(INFO) << "Load kernel graph ids from backInfo json success.";
-//   return std::make_tuple(kernel_graph_ids_for_multi_cache, kernel_graphs_for_single);
-// }
-
-std::map<GraphId, KernelGraphPtr> LoadBackInfoForGraphIds() {
+std::tuple<std::map<GraphId, KernelGraphPtr>, int> LoadBackInfoForGraphIds() {
   MS_LOG(INFO) << "Use compile cache to load kernel graph ids from backInfo json.";
   auto &context = CompileCacheContext::GetInstance();
   auto func_graph = context.FrontGraph();
@@ -3223,9 +3170,10 @@ std::map<GraphId, KernelGraphPtr> LoadBackInfoForGraphIds() {
                     << temp_kernel_graph->type_name();
     }
   }
+  int single_cache_flag = data_json[kKernelGraphNum].get<int>();
   MS_LOG(ERROR) << "*******Load backinfo for kernel_graph_id_ptr success.";
   MS_LOG(INFO) << "Load kernel graph ids from backInfo json success.";
-  return kernel_graph_id_ptr;
+  return std::make_tuple(kernel_graph_id_ptr, single_cache_flag);
 }
 
 std::vector<KernelGraphPtr> KernelGraphMgr::ConstructKernelGraph(std::vector<KernelGraphPtr> *all_out_graph) {
@@ -3240,10 +3188,14 @@ std::vector<KernelGraphPtr> KernelGraphMgr::ConstructKernelGraph(std::vector<Ker
   std::map<GraphId, mindspore::HashMap<std::string, AnfNodePtr>> graph_ids_node_name;
   std::map<GraphId, KernelGraphPtr> kernel_graphids_for_mindir;
   // vector<KernelGraphPtr> kernel_graphs_for_single;
+  int single_cache_flag = 1;
   PROF_START(LoadBackInfoForGraphIds);
-  kernel_graphids_for_mindir = LoadBackInfoForGraphIds();
+  auto [loaded_kernel_graphids_for_mindir, loaded_single_cache_flag] = LoadBackInfoForGraphIds();
+  kernel_graphids_for_mindir = loaded_kernel_graphids_for_mindir;
+  single_cache_flag = loaded_single_cache_flag;
   PROF_END(LoadBackInfoForGraphIds);
   std::vector<FuncGraphPtr> graphs_for_load;
+  MS_LOG(ERROR) << "************* single_cache_flag:" << single_cache_flag;
   for (auto pair : kernel_graphids_for_mindir) {
     graphs_for_load.push_back(pair.second);
     MS_LOG(ERROR) << "************* id:" << pair.first << " graph:" << pair.second->ToString()
@@ -3251,10 +3203,6 @@ std::vector<KernelGraphPtr> KernelGraphMgr::ConstructKernelGraph(std::vector<Ker
   }
   for (auto item : graphs_for_load) {
     MS_LOG(ERROR) << "************* graph:" << item->ToString();
-  }
-  bool single_cache_flag = true;
-  if (all_out_graph->size() > 1) {
-    single_cache_flag = false;
   }
   nlohmann::json model_json;
   if (common::GetEnv("THREAD_MINDIR_JSON") == "True") {
@@ -3267,7 +3215,8 @@ std::vector<KernelGraphPtr> KernelGraphMgr::ConstructKernelGraph(std::vector<Ker
         for (auto item : graphs_for_load) {
           MS_LOG(ERROR) << "************* graph:" << item->ToString();
         }
-        if (single_cache_flag) {
+        if (single_cache_flag <= 1) {
+          MS_LOG(ERROR) << "************* single_cache_flag:" << single_cache_flag;
           mindspore::HashMap<std::string, AnfNodePtr> name_to_node;
           MS_LOG(ERROR) << "******************* single cache mindir_path " << mindir_path;
           mindir_path = cache_path + kMindIrSuffix;
@@ -3292,13 +3241,11 @@ std::vector<KernelGraphPtr> KernelGraphMgr::ConstructKernelGraph(std::vector<Ker
             MS_LOG(ERROR) << "************* graph:" << item->ToString();
           }
           for (auto pair : kernel_graphids_for_mindir) {
-            graphs_for_load.push_back(pair.second);
             MS_LOG(ERROR) << "************* id:" << pair.first << " graph:" << pair.second->ToString()
                           << " id:" << pair.second->graph_id();
           }
         } else {
           for (auto pair : kernel_graphids_for_mindir) {
-            graphs_for_load.push_back(pair.second);
             MS_LOG(ERROR) << "************* id:" << pair.first << " graph:" << pair.second->ToString()
                           << " id:" << pair.second->graph_id();
           }
@@ -3324,14 +3271,12 @@ std::vector<KernelGraphPtr> KernelGraphMgr::ConstructKernelGraph(std::vector<Ker
             graph_ids_node_name[kernel_graph->graph_id()] = name_to_node;
           }
           for (auto pair : kernel_graphids_for_mindir) {
-            graphs_for_load.push_back(pair.second);
             MS_LOG(ERROR) << "************* id:" << pair.first << " graph:" << pair.second->ToString()
                           << " id:" << pair.second->graph_id();
           }
         }
       });
     for (auto pair : kernel_graphids_for_mindir) {
-      graphs_for_load.push_back(pair.second);
       MS_LOG(ERROR) << "************* id:" << pair.first << " graph:" << pair.second->ToString()
                     << " id:" << pair.second->graph_id();
     }
@@ -3344,7 +3289,6 @@ std::vector<KernelGraphPtr> KernelGraphMgr::ConstructKernelGraph(std::vector<Ker
     loadmindir.join();
     PROF_END(Cache_thread_load_mindir);
     for (auto pair : kernel_graphids_for_mindir) {
-      graphs_for_load.push_back(pair.second);
       MS_LOG(ERROR) << "************* id:" << pair.first << " graph:" << pair.second->ToString()
                     << " id:" << pair.second->graph_id();
     }
@@ -3361,7 +3305,6 @@ std::vector<KernelGraphPtr> KernelGraphMgr::ConstructKernelGraph(std::vector<Ker
       model_json[kKernelGraphNum] > 1) {
     MS_LOG(INFO) << "Construct kernel graph by cache for multi graphs.";
     for (auto pair : kernel_graphids_for_mindir) {
-      graphs_for_load.push_back(pair.second);
       MS_LOG(ERROR) << "************* id:" << pair.first << " graph:" << pair.second->ToString()
                     << " id:" << pair.second->graph_id();
     }
@@ -3371,7 +3314,6 @@ std::vector<KernelGraphPtr> KernelGraphMgr::ConstructKernelGraph(std::vector<Ker
     return multi_graphs;
   }
   for (auto pair : kernel_graphids_for_mindir) {
-    graphs_for_load.push_back(pair.second);
     MS_LOG(ERROR) << "************* id:" << pair.first << " graph:" << pair.second->ToString()
                   << " id:" << pair.second->graph_id();
   }

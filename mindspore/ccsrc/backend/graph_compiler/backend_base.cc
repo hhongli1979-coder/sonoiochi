@@ -637,7 +637,8 @@ bool MindRTBackendBase::DumpBackendInfo() {
     sub_func_graph_id[kSubFuncGraphId] = pair.second;
     func_graph_to_kernel_graph_ids_json.push_back(sub_func_graph_id);
   }
-
+  backinfo_json[kKernelGraphNum] = func_graph_to_kernel_graph_ids_.begin()->second.size();
+  MS_LOG(ERROR) << "************* single_root:" << func_graph_to_kernel_graph_ids_.begin()->second.size();
   // Save control node.
   std::vector<nlohmann::json> control_node_json;
   for (const auto &control_node : control_nodes_) {
