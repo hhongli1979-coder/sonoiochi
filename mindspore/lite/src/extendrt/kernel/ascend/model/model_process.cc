@@ -585,6 +585,66 @@ bool ModelProcess::PrepareMutiModelShare(const void *om_data, size_t om_data_siz
   return true;
 }
 
+bool ModelProcess::ShareWeightspaceProcess(const size_t &work_size, AclModelMemInfo *acl_weight_mem_info,
+                                           AclModelMemInfo *acl_work_mem_info) {
+  MS_LOG(INFO) << "Share weight space.";
+  auto model_path = options_->model_path;
+  auto ret = AclMemManager::GetInstance().GetModelWeightMem(acl_weight_mem_info, model_path, device_id_);
+  MS_CHECK_TRUE_MSG(ret == lite::RET_OK, false, "Get weight mem failed!");
+  acl_work_mem_info->mem_size = work_size;
+  if (work_size == 0) {
+    acl_work_mem_info->mem_addr = nullptr;
+  } else {
+    auto acl_ret = CALL_ASCEND_API(aclrtMalloc, &(acl_work_mem_info->mem_addr), acl_work_mem_info->mem_size,
+                                   ACL_MEM_MALLOC_HUGE_FIRST);
+    if (acl_ret != ACL_ERROR_NONE) {
+      MS_LOG(ERROR) << "Call aclrtMalloc failed, err_code = " << acl_ret;
+      return lite::RET_ERROR;
+    }
+  }
+  return true;
+}
+
+bool ModelProcess::ShareWorkspaceProcess(const size_t &work_size, const size_t &weight_size,
+                                         AclModelMemInfo *acl_weight_mem_info, AclModelMemInfo *acl_work_mem_info) {
+  MS_LOG(INFO) << "Share work space.";
+  std::thread::id thread_id = std::this_thread::get_id();
+  if (work_size == 0) {
+    MS_LOG(WARNING) << "Dynamic input model not support share workspace.";
+    acl_work_mem_info->mem_addr = nullptr;
+  } else {
+    auto ret = AclMemManager::GetInstance().GetModelWorkMem(acl_work_mem_info, device_id_, thread_id);
+    MS_CHECK_TRUE_MSG(ret == lite::RET_OK, false, "Get work mem failed!");
+  }
+  acl_weight_mem_info->mem_size = weight_size;
+  auto acl_ret = CALL_ASCEND_API(aclrtMalloc, &(acl_weight_mem_info->mem_addr), acl_weight_mem_info->mem_size,
+                                 ACL_MEM_MALLOC_HUGE_FIRST);
+  if (acl_ret != ACL_ERROR_NONE) {
+    MS_LOG(ERROR) << "Call aclrtMalloc failed, err_code = " << acl_ret;
+    return false;
+  }
+  is_sharing_workspace_ = true;
+  return true;
+}
+
+bool ModelProcess::ShareWorkspaceAndWeightspaceProcess(const size_t &work_size, AclModelMemInfo *acl_weight_mem_info,
+                                                       AclModelMemInfo *acl_work_mem_info) {
+  MS_LOG(INFO) << "Share workspace and weight space.";
+  std::thread::id thread_id = std::this_thread::get_id();
+  auto model_path = options_->model_path;
+  auto ret = AclMemManager::GetInstance().GetModelWeightMem(acl_weight_mem_info, model_path, device_id_);
+  MS_CHECK_TRUE_MSG(ret == lite::RET_OK, false, "Get weight mem failed!");
+  if (work_size == 0) {
+    acl_work_mem_info->mem_addr = nullptr;
+    MS_LOG(WARNING) << "Dynamic input model not support share workspace.";
+  } else {
+    ret = AclMemManager::GetInstance().GetModelWorkMem(acl_work_mem_info, device_id_, thread_id);
+    MS_CHECK_TRUE_MSG(ret == lite::RET_OK, false, "Get work mem failed!");
+  }
+  is_sharing_workspace_ = true;
+  return true;
+}
+
 bool ModelProcess::Load(const void *om_data, size_t om_data_size) {
   if (loaded_) {
     MS_LOG(INFO) << "Model has been loaded";
@@ -601,7 +661,6 @@ bool ModelProcess::Load(const void *om_data, size_t om_data_size) {
   } else if (options_->multi_model_sharing_mem) {
     MS_CHECK_TRUE_MSG(options_->is_bundle_model == false, false, "Update weight model don't support mem share!");
     MS_LOG(INFO) << "using sharing mem by model group.";
-    std::thread::id thread_id = std::this_thread::get_id();
     size_t work_size = 0;
     size_t weight_size = 0;
     auto acl_ret = CALL_ASCEND_API(aclmdlQuerySizeFromMem, om_data, om_data_size, &work_size, &weight_size);
@@ -612,32 +671,20 @@ bool ModelProcess::Load(const void *om_data, size_t om_data_size) {
     AclModelMemInfo acl_work_mem_info;
     AclModelMemInfo acl_weight_mem_info;
     if (options_->share_workspace) {
-      auto ret = AclMemManager::GetInstance().GetModelWorkMem(&acl_work_mem_info, device_id_, thread_id);
-      MS_CHECK_TRUE_MSG(ret == lite::RET_OK, false, "Get work mem failed!");
-      acl_weight_mem_info.mem_size = weight_size;
-      acl_ret = CALL_ASCEND_API(aclrtMalloc, &(acl_weight_mem_info.mem_addr), acl_weight_mem_info.mem_size,
-                                ACL_MEM_MALLOC_HUGE_FIRST);
-      if (acl_ret != ACL_ERROR_NONE) {
-        MS_LOG(ERROR) << "Call aclrtMalloc failed, err_code = " << acl_ret;
-        return lite::RET_ERROR;
+      if (!ShareWorkspaceProcess(work_size, weight_size, &acl_weight_mem_info, &acl_work_mem_info)) {
+        MS_LOG(ERROR) << "ShareWorkspaceProcess failed! work_size:" << work_size;
+        return false;
       }
     } else if (options_->share_weightspace) {
-      auto model_path = options_->model_path;
-      auto ret = AclMemManager::GetInstance().GetModelWeightMem(&acl_weight_mem_info, model_path, device_id_);
-      MS_CHECK_TRUE_MSG(ret == lite::RET_OK, false, "Get weight mem failed!");
-      acl_work_mem_info.mem_size = work_size;
-      acl_ret = CALL_ASCEND_API(aclrtMalloc, &(acl_work_mem_info.mem_addr), acl_work_mem_info.mem_size,
-                                ACL_MEM_MALLOC_HUGE_FIRST);
-      if (acl_ret != ACL_ERROR_NONE) {
-        MS_LOG(ERROR) << "Call aclrtMalloc failed, err_code = " << acl_ret;
-        return lite::RET_ERROR;
+      if (!ShareWeightspaceProcess(work_size, &acl_weight_mem_info, &acl_work_mem_info)) {
+        MS_LOG(ERROR) << "ShareWeightspaceProcess failed! work_size:" << work_size;
+        return false;
       }
     } else if (options_->share_weightspace_workspace) {
-      auto model_path = options_->model_path;
-      auto ret = AclMemManager::GetInstance().GetModelWeightMem(&acl_weight_mem_info, model_path, device_id_);
-      MS_CHECK_TRUE_MSG(ret == lite::RET_OK, false, "Get weight mem failed!");
-      ret = AclMemManager::GetInstance().GetModelWorkMem(&acl_work_mem_info, device_id_, thread_id);
-      MS_CHECK_TRUE_MSG(ret == lite::RET_OK, false, "Get work mem failed!");
+      if (!ShareWorkspaceAndWeightspaceProcess(work_size, &acl_weight_mem_info, &acl_work_mem_info)) {
+        MS_LOG(ERROR) << "ShareWorkspaceAndWeightspaceProcess failed! work_size:" << work_size;
+        return false;
+      }
     } else {
       MS_LOG(ERROR) << "Please specify the sharing type!";
       return false;
@@ -646,10 +693,9 @@ bool ModelProcess::Load(const void *om_data, size_t om_data_size) {
                               work_size, acl_weight_mem_info.mem_addr, weight_size);
     if (acl_ret != ACL_ERROR_NONE) {
       MS_LOG(ERROR) << "Call aclmdlLoadFromMemWithMem failed, ret = " << acl_ret;
-      return lite::RET_ERROR;
+      return false;
     }
     infer_id_ = model_id_;
-    is_sharing_workspace_ = true;
   } else {
     if (options_->is_bundle_model) {
       auto acl_ret = CALL_ASCEND_API(aclmdlBundleLoadFromMem, om_data, om_data_size, &model_id_);

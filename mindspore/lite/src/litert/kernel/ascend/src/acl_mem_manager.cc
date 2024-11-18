@@ -145,6 +145,7 @@ STATUS AclMemManager::GetModelWorkMem(AclModelMemInfo *acl_work_mem_info, int32_
   auto &share_mem_info = work_mem_thread_info_map_.at(device_id).at(thread_id);
   if (share_mem_info.mem_info.mem_addr == nullptr) {
     if (share_mem_info.mem_info.mem_size == 0) {
+      MS_LOG(ERROR) << "The size of the work space of the model added by the ModelGroup.add_model is 0!";
       return lite::RET_ERROR;
     }
     auto acl_ret = CALL_ASCEND_API(aclrtMalloc, &(share_mem_info.mem_info.mem_addr), share_mem_info.mem_info.mem_size,
