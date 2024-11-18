@@ -565,13 +565,13 @@ bool SuperKernelActor::LaunchAllKernels(OpContext<DeviceTensor> *const context) 
                                                      kernel->fullname_with_scope(), kernel->func_graph()->ToString());
     }
     // 1. Prepare input data for kernel
+    FetchParameterInput(kernel_actor, context);
     const auto &iter = kernel_input_to_graph_input_indices_.find(kernel.get());
     if (iter != kernel_input_to_graph_input_indices_.end()) {
       std::vector<std::pair<size_t, size_t>> &input_to_graph_input_indices = iter->second;
-      FetchParameterInput(kernel_actor, context);
       for (const auto &item : input_to_graph_input_indices) {
         if (EnableInputOptimize()) {
-          if (input_device_tensors_[item.second] == nullptr) {
+          if (param_position_lists_[item.second]) {
             input_device_tensors_[item.second] = kernel_actor->input_device_tensors_[item.first];
           }
           if (param_first_used_kernel_actors_.at(item.second) == kernel_actor) {
@@ -1003,7 +1003,6 @@ void SuperKernelActor::BuildKernelActors() {
   const auto &execution_order = graph_->execution_order();
   size_t kernel_num = execution_order.size();
   kernel_actors_.resize(kernel_num);
-  param_first_used_kernel_actors_.resize(kernel_num);
 
   mindspore::HashMap<uint32_t, std::pair<KernelActorPtr, KernelActorPtr>> send_recv_nodes;
   // 1. Create kernel actor if need.
@@ -1112,6 +1111,8 @@ void SuperKernelActor::LinkKernelActors() {
   const auto &input_nodes = graph_->input_nodes();
   size_t input_num = input_nodes.size();
   param_node_to_input_idx_.reserve(input_num);
+  param_first_used_kernel_actors_.resize(input_num);
+  param_position_lists_.resize(input_num, false);
   for (size_t i = 0; i < input_num; i++) {
     param_node_to_input_idx_[input_nodes[i].get()] = i;
   }
@@ -1125,6 +1126,16 @@ void SuperKernelActor::LinkKernelActors() {
                 [&device_tensor_store_keys_map](const std::pair<size_t, AnfNodePtr> &item) {
                   device_tensor_store_keys_map.emplace(item.first, item.second);
                 });
+
+  HashMap<size_t, ParameterInfo> parameter_indexs_map;
+  parameter_indexs_map.reserve(parameter_indexs_.size());
+  for (const auto &iter : parameter_indexs_) {
+    parameter_indexs_map.emplace(iter.first, iter.second);
+    if (iter.first >= input_num) {
+      MS_LOG(EXCEPTION) << "Idx " << iter.first << " is out of range " << input_num;
+    }
+    param_position_lists_[iter.first] = true;
+  }
 
   // 2. Record output node -> output index, use to quickly find all output indices of the same output node.
   // Maybe there is same node in all output of graph.
@@ -1155,7 +1166,7 @@ void SuperKernelActor::LinkKernelActors() {
 
   // 4. Calculate original ref count of CNode and Parameter, prepare input and
   // heterogeneous output device address of all kernels.
-  AnalyseNodesDependence(device_tensor_store_keys_map, output_node_to_actor_output_index);
+  AnalyseNodesDependence(device_tensor_store_keys_map, parameter_indexs_map, output_node_to_actor_output_index);
 
   if (IS_OUTPUT_ON(MsLogLevel::kDebug)) {
     for (size_t i = 0; i < input_num; i++) {
@@ -1171,13 +1182,17 @@ void SuperKernelActor::SetParamFirstUsedKernelActors(size_t input_index, const K
     return;
   }
   MS_EXCEPTION_IF_NULL(kernel_actor);
-  if (param_first_used_kernel_actors_[input_index] != nullptr) {
+  if (input_index >= param_first_used_kernel_actors_.size()) {
+    MS_LOG(EXCEPTION) << "Index " << input_index << " is out of range size " << param_first_used_kernel_actors_.size();
+  }
+  if (param_first_used_kernel_actors_[input_index] == nullptr) {
     param_first_used_kernel_actors_[input_index] = kernel_actor;
   }
 }
 
 void SuperKernelActor::AnalyseNodesDependence(
   const HashMap<size_t, AnfNodePtr> &device_tensor_store_keys_map,
+  const HashMap<size_t, ParameterInfo> &parameter_indexs_map,
   const HashMap<AnfNodePtr, std::vector<size_t>> &output_node_to_actor_output_index) {
   const auto &execution_order = graph_->execution_order();
   size_t kernel_num = execution_order.size();
@@ -1228,6 +1243,14 @@ void SuperKernelActor::AnalyseNodesDependence(
           MS_EXCEPTION_IF_NULL(kernel_actor);
           (void)kernel_actor->device_tensor_store_keys_.emplace_back(j, device_tensor_store_key_iter->second);
         } else {
+          kernel_input_to_graph_input_indices_[kernel.get()].emplace_back(j, input_node_idx);
+        }
+
+        const auto &parameter_index_iter = parameter_indexs_map.find(input_node_idx);
+        if (parameter_index_iter != parameter_indexs_map.end()) {
+          auto &kernel_actor = kernel_actors_[i];
+          MS_EXCEPTION_IF_NULL(kernel_actor);
+          (void)kernel_actor->parameter_indexs_.emplace_back(j, parameter_index_iter->second);
           kernel_input_to_graph_input_indices_[kernel.get()].emplace_back(j, input_node_idx);
         }
 

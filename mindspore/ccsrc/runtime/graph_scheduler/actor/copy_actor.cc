@@ -126,8 +126,16 @@ void CopyActor::FetchParameterInput(OpContext<DeviceTensor> *const context) {
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
 
-    output_device_tensor_[0] =
-      FetchParameter(parameter_indexs_[0].second, context, device_contexts_[kOutputDeviceContextIndex], GetAID()).get();
+    // Get non-weight parameter addr.
+    MS_EXCEPTION_IF_NULL(output_);
+    output_device_tensor_[0] = output_.get();
+    if (output_device_tensor_[0] == nullptr) {
+      // Get weight parameter addr.
+      output_device_tensor_[0] =
+        FetchParameter(parameter_indexs_[0].second, context, device_contexts_[kOutputDeviceContextIndex], GetAID())
+          .get();
+    }
+
     if (output_device_tensor_[0] == nullptr) {
       std::string error_info =
         GetAID().Name() +
@@ -146,8 +154,6 @@ void CopyActor::FetchDeviceTensor(OpContext<DeviceTensor> *const context) {
   const auto &output_device_context = device_contexts_[kOutputDeviceContextIndex];
   MS_EXCEPTION_IF_NULL(input_device_context);
   MS_EXCEPTION_IF_NULL(output_device_context);
-
-  FetchParameterInput(context);
 
   if (device_tensor_store_keys_.size() > 0) {
     const auto &device_tensor_store_node = device_tensor_store_keys_[0].second;
@@ -172,16 +178,20 @@ void CopyActor::FetchDeviceTensor(OpContext<DeviceTensor> *const context) {
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
   } else {
-    const auto &data_iter = input_op_datas_.find(context->sequential_num_);
-    if (data_iter == input_op_datas_.end()) {
-      SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "No input data.");
-    }
-    const auto &input_data = data_iter->second[0];
-    MS_EXCEPTION_IF_NULL(input_data);
-    input_device_tensor_[0] = input_data->data_;
+    if (input_op_datas_.empty()) {
+      FetchParameterInput(context);
+    } else {
+      const auto &data_iter = input_op_datas_.find(context->sequential_num_);
+      if (data_iter == input_op_datas_.end()) {
+        SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "No input data.");
+      }
+      const auto &input_data = data_iter->second[0];
+      MS_EXCEPTION_IF_NULL(input_data);
+      input_device_tensor_[0] = input_data->data_;
 
-    MS_EXCEPTION_IF_NULL(output_);
-    output_device_tensor_[0] = output_.get();
+      MS_EXCEPTION_IF_NULL(output_);
+      output_device_tensor_[0] = output_.get();
+    }
   }
 
   if (!WaitRuntimePipelineFinish(context)) {

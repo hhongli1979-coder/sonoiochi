@@ -457,9 +457,6 @@ void DataPrepareActor::SetInitTensorsIfNeeded(const std::vector<std::vector<Tens
 void DataPrepareActor::PrepareDataBeforeInputOptimize(const std::vector<std::vector<TensorPtr>> &input_tensors,
                                                       const VectorRef &args, OpContext<DeviceTensor> *const context,
                                                       uint64_t start_time) {
-  if (!EnableInputOptimize()) {
-    return;
-  }
   ParameterStore::GetInstance().GetGraphParameterStore()->ResetPrepareState();
   if (first_step_) {
     PrepareDataForDeviceTensorStore(input_tensors, args, context);
@@ -495,11 +492,15 @@ void DataPrepareActor::PrepareData(const std::vector<std::vector<TensorPtr>> &in
   try {
     // Preprocess before prepare data for data prepare actor.
     PreprocessBeforePrepareData();
-    PrepareDataBeforeInputOptimize(input_tensors, args, context, start_time);
   } catch (const std::exception &e) {
     MsException::Instance().SetException();
     std::string error_info = e.what();
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(real_strategy_, (*context), error_info);
+  }
+
+  if (EnableInputOptimize()) {
+    PrepareDataBeforeInputOptimize(input_tensors, args, context, start_time);
+    return;
   }
 
   MS_LOG(DEBUG) << "Data prepare actor(" << GetAID().Name() << ") prepares data.";
@@ -665,7 +666,10 @@ void DataPrepareActor::PrepareDataForDeviceTensorStore(const std::vector<std::ve
                     << " front is weight:" << parser->IsRootGraphPersistentDeviceTensor(front_node);
       if (IsPersistentDeviceTensor(input_node) && parser->IsRootGraphPersistentDeviceTensor(front_node)) {
         if (EnableInputOptimize()) {
-          (void)FetchParameter(std::make_pair(std::make_pair(front_node, 0), j), context, real_device_context,
+          auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
+          MS_EXCEPTION_IF_NULL(graph_parameter_store);
+          auto outer_idx = graph_parameter_store->get_front_node_to_index(front_node.get());
+          (void)FetchParameter(std::make_pair(std::make_pair(front_node, 0), outer_idx), context, real_device_context,
                                GetAID());
           continue;
         }
@@ -1301,7 +1305,10 @@ void DataPrepareActor::PrepareDeviceTensorStoreForControlNode(const ControlNodeP
     }
 
     if (EnableInputOptimize()) {
-      (void)FetchParameter(std::make_pair(control_node_parameters[i], i), context, nullptr, GetAID());
+      auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
+      MS_EXCEPTION_IF_NULL(graph_parameter_store);
+      auto outer_idx = graph_parameter_store->get_front_node_to_index(front_parameter.get());
+      (void)FetchParameter(std::make_pair(control_node_parameters[i], outer_idx), context, nullptr, GetAID());
       continue;
     }
 

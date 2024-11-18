@@ -120,6 +120,10 @@ class BACKEND_EXPORT GraphScheduler {
   // Replace the original BuildDataSourceActor
   void BuildGraphParameterStore(const GraphCompilerInfo &graph_compiler_info);
 
+  CopyActor *CreateCopyActor(AbstractActor *const from_actor, AbstractActor *const to_actor,
+                             const KernelWithIndex &from_kernel_with_output_idx,
+                             const KernelWithIndex &to_kernel_with_input_idx);
+
   // The processing of actors build.
   std::vector<DataSourceActorPtr> BuildDataSourceActor(const GraphCompilerInfo &graph_compiler_info,
                                                        const HostTensorQueuePtr &host_queue);
@@ -179,6 +183,9 @@ class BACKEND_EXPORT GraphScheduler {
                                            const KernelWithIndex &from_kernel_with_output_idx,
                                            const KernelWithIndex &to_kernel_with_input_idx,
                                            const KernelGraphPtr &graph);
+  void InsertParameterIndexsForActor(AbstractActor *const to_actor, const KernelWithIndex &front_node_with_idx,
+                                     const KernelWithIndex &from_kernel_with_output_idx,
+                                     const KernelWithIndex &to_kernel_with_input_idx);
 
   void LinkDataArrowForHostDSActor(AbstractActor *const from_actor, AbstractActor *const to_actor,
                                    const KernelWithIndex &from_kernel_with_output_idx,
@@ -220,7 +227,8 @@ class BACKEND_EXPORT GraphScheduler {
   void LinkControlArrowByCommunicationNode(const std::vector<CNodePtr> &communication_nodes,
                                            const std::vector<KernelGraphPtr> &graphs,
                                            const GraphCompilerInfo &graph_compiler_info) const;
-  void LinkDeviceTensorStoreForAutoMonadActor(const std::vector<AbstractActor *> &auto_monad_actors);
+  void LinkDeviceTensorStoreForAutoMonadActor(const std::vector<AbstractActor *> &auto_monad_actors,
+                                              const GraphCompilerInfo &graph_compiler_info);
   void LinkControlArrowForDataPrepareActor(DataPrepareActor *data_prepare_actor, const ActorSet *actor_set,
                                            const ControlNodeParserPtr &parser) const;
   void LinkControlArrowForLoopCountActor(LoopCountActor *loop_count_actor, const ActorSet *actor_set,
@@ -232,7 +240,7 @@ class BACKEND_EXPORT GraphScheduler {
 
   void LinkKernelActorsForSubGraphExecute(const ActorSet *actor_set) const;
 
-  void LinkControlArrowForLastDataPrepareActor(const ActorSet *actor_set) const;
+  void LinkControlArrowForNoInputArrowActor(const ActorSet *actor_set);
 
   // Persist device tensors of graph's some nodes(such as weights and value nodes).
   void PersistDeviceTensor(const GraphCompilerInfo &graph_compiler_info) const;

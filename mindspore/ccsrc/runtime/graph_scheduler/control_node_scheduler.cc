@@ -163,8 +163,8 @@ std::vector<SwitchActorPtr> ControlNodeScheduler::BuildSwitchActor(const GraphCo
   return switch_actors;
 }
 
-void BuildGraphParameterStoreForControlNode(const GraphCompilerInfo &graph_compiler_info,
-                                            const AID &memory_manager_aid) {
+void ControlNodeScheduler::BuildGraphParameterStoreForControlNode(const GraphCompilerInfo &graph_compiler_info,
+                                                                  const AID &memory_manager_aid) const {
   ParameterStore &parameterStore = ParameterStore::GetInstance();
   auto cur_graph_parameter_store = parameterStore.GetGraphParameterStore();
   const auto parser = graph_compiler_info.control_node_parser_;
@@ -764,7 +764,7 @@ void ControlNodeScheduler::Link(ActorSet *const actor_set, const GraphCompilerIn
   LinkArrowForControlActor(actor_set->control_actors_.get(), graph_compiler_info);
 
   // Link arrows from host data source actor or data prepare actor to entrance actor of root graph.
-  LinkArrowForRootGraphEntranceActor(graph_compiler_info);
+  LinkArrowForRootGraphEntranceActor(actor_set, graph_compiler_info);
 
   // Link output data arrows from control actors to output actor.
   LinkDataArrowForOutputActor(actor_set, graph_compiler_info);
@@ -2435,7 +2435,8 @@ void ControlNodeScheduler::LinkDataArrowForOutputActor(ActorSet *const actor_set
   to_actor->device_contexts_ = iter->second;
 }
 
-void ControlNodeScheduler::LinkArrowForRootGraphEntranceActor(const GraphCompilerInfo &graph_compiler_info) const {
+void ControlNodeScheduler::LinkArrowForRootGraphEntranceActor(const ActorSet *actor_set,
+                                                              const GraphCompilerInfo &graph_compiler_info) const {
   MS_EXCEPTION_IF_NULL(graph_compiler_info.control_node_parser_);
   const auto &root_graph = graph_compiler_info.control_node_parser_->root_func_graph_;
   MS_EXCEPTION_IF_NULL(root_graph);
@@ -2445,6 +2446,21 @@ void ControlNodeScheduler::LinkArrowForRootGraphEntranceActor(const GraphCompile
   ParameterStore &parameterStore = ParameterStore::GetInstance();
   auto cur_graph_parameter_store = parameterStore.GetGraphParameterStore();
   if (EnableInputOptimize()) {
+    bool all_weights = true;
+    for (auto &node : graph_compiler_info.origin_parameters_order_) {
+      auto parameter = node->cast<ParameterPtr>();
+      MS_EXCEPTION_IF_NULL(parameter);
+      if (!common::AnfAlgo::IsParameterWeight(parameter)) {
+        all_weights = false;
+      }
+    }
+    if (all_weights) {
+      const auto &data_prepare_actor_name = graph_compiler_info.name_ + kDataPrepareActorNameSuffix;
+      auto data_prepare_actor = FetchActor(data_prepare_actor_name);
+      MS_EXCEPTION_IF_NULL(data_prepare_actor);
+      SchedulerHelper::AddControlArrow(data_prepare_actor, to_actor);
+      return;
+    }
     for (size_t i = 0; i < to_actor->formal_parameters_.size(); ++i) {
       const auto &formal_parameter = to_actor->formal_parameters_[i];
       MS_EXCEPTION_IF_NULL(formal_parameter.first);
@@ -2457,10 +2473,11 @@ void ControlNodeScheduler::LinkArrowForRootGraphEntranceActor(const GraphCompile
       // input but not parameter-weight won't be heter.
       auto cur_device_tensor = device_tensors[0];
       ParameterInfo cur_param_info{formal_parameter, real_outer_idx};
-      to_actor->insert_parameter_indexs(formal_parameter.second, cur_param_info);
+      to_actor->insert_parameter_indexs(i, cur_param_info);
       // cal ref count
       cur_graph_parameter_store->set_user_cnt(real_outer_idx, real_inner_idx, SIZE_MAX,
                                               cur_device_tensor->GetDeviceType());
+      SchedulerHelper::AddControlArrow(actor_set->data_prepare_actor_.get(), to_actor);
     }
   } else {
     const auto &host_ds_actor_name = graph_compiler_info.name_ + kHostDSActorNameSuffix;

@@ -592,12 +592,14 @@ void MindRTBackend::RunActorSet(const ActorInfo &actor_info, runtime::ActorSet *
     auto device_contexts = graph_compiler_info.device_contexts_;
     pynative::GraphAdapter::HandleHeterogeneousTensors(input_tensors, device_contexts, actor_set);
     CreateKernelTensor(input_tensors, device_contexts);
+    // Release GIL and run actor DAG.
+    GilReleaseWithCheck release_gil;
+    VectorRef empty_args;
+    runtime::GraphScheduler::GetInstance().Run(actor_set, input_tensors, empty_args);
+  } else {
+    GilReleaseWithCheck release_gil;
+    runtime::GraphScheduler::GetInstance().Run(actor_set, input_tensors, args);
   }
-
-  // Release GIL and run actor DAG.
-  GilReleaseWithCheck release_gil;
-  VectorRef empty_args;
-  runtime::GraphScheduler::GetInstance().Run(actor_set, input_tensors, empty_args);
 
   MS_EXCEPTION_IF_NULL(graph_compiler_);
   graph_compiler_->Summary(graph_compiler_info.graphs_);

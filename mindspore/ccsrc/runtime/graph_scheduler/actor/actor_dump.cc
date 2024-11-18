@@ -1055,6 +1055,8 @@ void FetchGraphParameterStore(const AbstractActor *const actor, ActorInputMap *a
   if (!EnableInputOptimize()) {
     return;
   }
+  auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
+  MS_EXCEPTION_IF_NULL(graph_parameter_store);
   MS_EXCEPTION_IF_NULL(actor);
   MS_EXCEPTION_IF_NULL(actor_inputs);
   std::string input_name = "%";
@@ -1068,7 +1070,10 @@ void FetchGraphParameterStore(const AbstractActor *const actor, ActorInputMap *a
                    << " same to:" << std::get<0>((*actor_inputs)[index]);
       return;
     }
-    auto device_tensor = FetchParameter(parameter_info, nullptr, actor->device_contexts()[0], actor->GetAID());
+    auto outer_idx = parameter_info.second;
+    auto inner_idx = parameter_info.first.second;
+    auto device_tensor =
+      graph_parameter_store->Fetch(outer_idx, inner_idx, actor->device_contexts()[0]->GetDeviceType());
     (*actor_inputs)[index] = {input_name, device_tensor};
   }
 }
