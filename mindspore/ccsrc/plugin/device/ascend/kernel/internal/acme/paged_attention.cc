@@ -20,6 +20,7 @@
 #include "kernel/kernel.h"
 #include "utils/llm_manager.h"
 #include "plugin/device/ascend/kernel/internal/internal_kernel_utils.h"
+#include "include/common/profiler.h"
 
 namespace mindspore {
 namespace kernel {
@@ -62,16 +63,35 @@ acme::AcmeOpPtr AcmePagedAttention::CreateKernel(const acme::InputsImmutableInfo
 
 bool AcmePagedAttention::IsNeedRecreate(const std::vector<KernelTensor *> &inputs,
                                         const std::vector<KernelTensor *> &outputs) {
-  MS_LOG(ERROR) << "==================== IsNeedRecreate ====================";
-  bool q_need_recreate = GetSeqLenFromGraphAndCheckUpadate(kernel_name_, "q_seq_lens", &param_.q_seq_len);
-  bool kv_need_recreate = GetSeqLenFromGraphAndCheckUpadate(kernel_name_, "batch_valid_length", &param_.kv_seq_len);
-  MS_LOG(ERROR) << "q_need_recreate: " << q_need_recreate;
-  MS_LOG(ERROR) << "kv_need_recreate: " << kv_need_recreate;
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kPreLaunch,
+                                     kernel_name_ + "3_0.IsNeedRecreate q_seq_len");
+  // MS_LOG(ERROR) << "==================== IsNeedRecreate ====================";
+  // MS_LOG(ERROR) << param_.q_seq_len;
+  bool q_need_recreate;
+  bool kv_need_recreate;
+  {
+    runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kPreLaunch,
+                                       kernel_name_ + "3_1.IsNeedRecreate q_seq_len");
+    q_need_recreate = GetSeqLenFromGraphAndCheckUpadate(kernel_name_, "q_seq_lens", &param_.q_seq_len);
+  }
+  // MS_LOG(ERROR) << param_.q_seq_len;
+  {
+    runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kPreLaunch,
+                                       kernel_name_ + "3_2.IsNeedRecreate kv_seq_len");
+    kv_need_recreate = GetSeqLenFromGraphAndCheckUpadate(kernel_name_, "batch_valid_length", &param_.kv_seq_len);
+  }
+  // MS_LOG(ERROR) << "q_need_recreate: " << q_need_recreate;
+  // MS_LOG(ERROR) << "kv_need_recreate: " << kv_need_recreate;
   if (q_need_recreate || kv_need_recreate) {
     return true;
   }
-  bool need_recreate = AcmeKernelMod::IsNeedRecreate(inputs, outputs);
-  MS_LOG(ERROR) << "need_recreate: " << need_recreate;
+  bool need_recreate;
+  {
+    runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kPreLaunch,
+                                       kernel_name_ + "3_3.IsNeedRecreate father");
+    need_recreate = AcmeKernelMod::IsNeedRecreate(inputs, outputs);
+  }
+  // MS_LOG(ERROR) << "need_recreate: " << need_recreate;
   return need_recreate;
 }
 

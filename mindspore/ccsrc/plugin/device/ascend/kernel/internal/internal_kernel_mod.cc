@@ -22,6 +22,7 @@
 #include "plugin/device/ascend/kernel/internal/internal_kernel_in_out_map.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "acl/acl_rt.h"
+#include "include/common/profiler.h"
 
 namespace mindspore {
 namespace kernel {
@@ -136,59 +137,83 @@ bool InternalKernelMod::Init(const std::vector<KernelTensor *> &inputs, const st
 }
 
 int InternalKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kPreLaunch,
+                                     kernel_name_ + "aaaaa");
   auto ret = KernelMod::Resize(inputs, outputs);
   if (ret != 0) {
     MS_LOG(ERROR) << "op " << op_type_ << " invoke resize failed";
     return KRET_RESIZE_FAILED;
   }
 
-  // update output_size_list_
-  for (size_t i = 0; i < output_size_list_.size(); ++i) {
-    if (outputs[i]->GetStringFormat() == kOpFormat_FRAC_NZ) {
-      auto &output = outputs[i];
-      MS_EXCEPTION_IF_NULL(output);
-      auto shape = output->GetShapeVector();
-      auto dev_shape = trans::TransShapeToDevice(shape, output->GetStringFormat(), output->dtype_id());
-      auto type_size = GetTypeByte(TypeIdToType(output->dtype_id()));
-      auto tensor_size = dev_shape.empty()
-                           ? std::accumulate(shape.begin(), shape.end(), type_size, std::multiplies<size_t>())
-                           : std::accumulate(dev_shape.begin(), dev_shape.end(), type_size, std::multiplies<size_t>());
-      output_size_list_[i] = tensor_size;
+  {
+    runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kPreLaunch,
+                                       kernel_name_ + "bbbbb");
+    // update output_size_list_
+    for (size_t i = 0; i < output_size_list_.size(); ++i) {
+      if (outputs[i]->GetStringFormat() == kOpFormat_FRAC_NZ) {
+        auto &output = outputs[i];
+        MS_EXCEPTION_IF_NULL(output);
+        auto shape = output->GetShapeVector();
+        auto dev_shape = trans::TransShapeToDevice(shape, output->GetStringFormat(), output->dtype_id());
+        auto type_size = GetTypeByte(TypeIdToType(output->dtype_id()));
+        auto tensor_size =
+          dev_shape.empty() ? std::accumulate(shape.begin(), shape.end(), type_size, std::multiplies<size_t>())
+                            : std::accumulate(dev_shape.begin(), dev_shape.end(), type_size, std::multiplies<size_t>());
+        output_size_list_[i] = tensor_size;
+      }
     }
   }
 
-  if (impl_ == nullptr) {
-    ret = Build(inputs, outputs);
-    if (ret != 0) {
-      MS_LOG(ERROR) << "op " << op_type_ << " build kernel failed";
-      return KRET_RESIZE_FAILED;
+  {
+    runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kPreLaunch,
+                                       kernel_name_ + "ccccc");
+    if (impl_ == nullptr) {
+      ret = Build(inputs, outputs);
+      if (ret != 0) {
+        MS_LOG(ERROR) << "op " << op_type_ << " build kernel failed";
+        return KRET_RESIZE_FAILED;
+      }
     }
   }
 
-  if (op_type_ == "PagedAttention" || op_type_ == "MatMul" || op_type_ == "QuantBatchMatmul" ||
-      op_type_ == "QuantLinearSparse" || op_type_ == "FlashAttentionScore") {
-    MS_LOG(INFO) << "Create and update op param for Internal Op: " << op_type_;
-    auto param = CreateOpParam(inputs, outputs);
-    impl_->UpdateParam(param);
+  {
+    runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kPreLaunch,
+                                       kernel_name_ + "ddddd");
+
+    if (op_type_ == "PagedAttention" || op_type_ == "MatMul" || op_type_ == "QuantBatchMatmul" ||
+        op_type_ == "QuantLinearSparse" || op_type_ == "FlashAttentionScore") {
+      MS_LOG(INFO) << "Create and update op param for Internal Op: " << op_type_;
+      auto param = CreateOpParam(inputs, outputs);
+      impl_->UpdateParam(param);
+    }
   }
 
-  std::vector<internal::DIMS> input_shapes(inputs_.size());
-  for (auto iter = inputsIdxMap_.begin(); iter != inputsIdxMap_.end(); iter++) {
-    InternalKernelUtils::ToInternalTensor(inputs_[iter->second], inputs[iter->first]);
-    input_shapes[iter->second] = inputs_[iter->second]->desc.dims;
+  {
+    runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kPreLaunch,
+                                       kernel_name_ + "eeeee");
+    std::vector<internal::DIMS> input_shapes(inputs_.size());
+    for (auto iter = inputsIdxMap_.begin(); iter != inputsIdxMap_.end(); iter++) {
+      InternalKernelUtils::ToInternalTensor(inputs_[iter->second], inputs[iter->first]);
+      input_shapes[iter->second] = inputs_[iter->second]->desc.dims;
+    }
+    impl_->SetInputs(inputs_);
+    for (auto iter = outputsIdxMap_.begin(); iter != outputsIdxMap_.end(); iter++) {
+      InternalKernelUtils::ToInternalTensor(outputs_[iter->second], outputs[iter->first]);
+    }
+    impl_->SetOutputs(outputs_);
   }
-  impl_->SetInputs(inputs_);
-  for (auto iter = outputsIdxMap_.begin(); iter != outputsIdxMap_.end(); iter++) {
-    InternalKernelUtils::ToInternalTensor(outputs_[iter->second], outputs[iter->first]);
-  }
-  impl_->SetOutputs(outputs_);
-  auto key = GenTilingCacheKey(inputs, outputs);
-  SetTilingInfo(key);
-  // update workspace_size list
-  auto workspace_size_list = impl_->GetWorkSpaceSize();
-  workspace_size_list_.resize(workspace_size_list.size());
-  for (size_t i = 0; i < workspace_size_list.size(); ++i) {
-    workspace_size_list_[i] = static_cast<size_t>(workspace_size_list[i]);
+
+  {
+    runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kPreLaunch,
+                                       kernel_name_ + "fffff");
+    auto key = GenTilingCacheKey(inputs, outputs);
+    SetTilingInfo(key);
+    // update workspace_size list
+    auto workspace_size_list = impl_->GetWorkSpaceSize();
+    workspace_size_list_.resize(workspace_size_list.size());
+    for (size_t i = 0; i < workspace_size_list.size(); ++i) {
+      workspace_size_list_[i] = static_cast<size_t>(workspace_size_list[i]);
+    }
   }
 
   return KRET_OK;
