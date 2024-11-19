@@ -23,7 +23,6 @@
 #include "abstract/ops/primitive_infer_map.h"
 #include "kernel/ascend/opapi/aclnn/index_fill_tensor_aclnn_kernel.h"
 #include "transform/acl_ir/acl_helper.h"
-#include "abstract/ops/primitive_infer_map.h"
 
 namespace mindspore {
 namespace kernel {
