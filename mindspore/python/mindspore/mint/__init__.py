@@ -253,7 +253,7 @@ from mindspore.ops.function.math_func import diff_ext as diff
 # 99
 
 # 100
-
+from mindspore.ops.auto_generate import index_copy
 # 101
 
 # 102
@@ -1874,7 +1874,7 @@ __all__ = [
     # 99
 
     # 100
-
+    'index_copy',
     # 101
 
     # 102
