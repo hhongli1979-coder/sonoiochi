@@ -501,6 +501,18 @@ class PopulationCountInfo : public ActivationOther {
       : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<ReLUCost>()) {}
   ~PopulationCountInfo() = default;
 };
+
+// swiglu(input, axis=-1)
+class SwigluInfo : public Softmax {
+ public:
+  SwigluInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
+             const PrimitiveAttrs &attrs)
+      : Softmax(name, inputs_shape, outputs_shape, attrs) {}
+  ~SwigluInfo() override = default;
+
+ protected:
+  Status GetAttrs() override;
+};
 }  // namespace parallel
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_FRONTEND_PARALLEL_OPS_INFO_ACTIVATION_INFO_H_
