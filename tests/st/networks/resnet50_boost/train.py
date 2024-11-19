@@ -69,17 +69,25 @@ def set_parameter():
     if target == "CPU":
         config.run_distribute = False
 
+    def transform_save_graphs(save_graphs):
+        if isinstance(save_graphs, bool):
+            return 2 if save_graphs is True else 0
+        return save_graphs
+
     # init context
     if config.mode_name == 'GRAPH':
         if target == "Ascend":
             rank_save_graphs_path = os.path.join(config.save_graphs_path, "soma", str(os.getenv('DEVICE_ID')))
-            context.set_context(mode=context.GRAPH_MODE, device_target=target, save_graphs=config.save_graphs,
-                                save_graphs_path=rank_save_graphs_path)
+            context.set_context(mode=context.GRAPH_MODE, device_target=target)
+            os.environ["MS_DEV_SAVE_GRAPHS"] = str(transform_save_graphs(config.save_graphs))
+            os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(rank_save_graphs_path)
         else:
-            context.set_context(mode=context.GRAPH_MODE, device_target=target, save_graphs=config.save_graphs)
+            context.set_context(mode=context.GRAPH_MODE, device_target=target)
+            os.environ["MS_DEV_SAVE_GRAPHS"] = str(transform_save_graphs(config.save_graphs))
         set_graph_kernel_context(target, config.net_name)
     else:
-        context.set_context(mode=context.PYNATIVE_MODE, device_target=target, save_graphs=False)
+        context.set_context(mode=context.PYNATIVE_MODE, device_target=target)
+        os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
 
     if config.parameter_server:
         context.set_ps_context(enable_ps=True)

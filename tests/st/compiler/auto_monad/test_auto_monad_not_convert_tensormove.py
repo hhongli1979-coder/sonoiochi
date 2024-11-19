@@ -15,7 +15,6 @@
 import os
 import re
 import shutil
-import pytest
 import numpy as np
 from mindspore.nn import Cell
 from mindspore import context, Tensor, Parameter
@@ -88,7 +87,8 @@ def test_load_not_convert_tensormove():
         # Do not covert tensormove, the result may be incorrect.
         os.environ['MS_DEV_SIDE_EFFECT_LOAD_ELIM'] = '3'
         save_path = "./test_load_not_convert_tensormove"
-        context.set_context(save_graphs=True, save_graphs_path=save_path)
+        os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+        os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(save_path)
         x = Tensor(np.array(1), ms.int32)
         with pytest.raises(RuntimeError) as info:
             graph_forword_net = ForwardNet()

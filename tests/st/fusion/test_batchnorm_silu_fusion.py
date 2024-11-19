@@ -55,7 +55,9 @@ SAVE_GRAPHS_PATH = "./ir_path"
 
 
 def ir_fusion_bn_silu(mode, check_ir):
-    ms.set_context(mode=mode, device_target="GPU", save_graphs=True, save_graphs_path=SAVE_GRAPHS_PATH)
+    ms.set_context(mode=mode, device_target="GPU")
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(SAVE_GRAPHS_PATH)
     clear_files(SAVE_GRAPHS_PATH + "/verbose_ir_files/*")
     net = BnSiluFusedNet()
     input_x = Tensor(np.arange(1, 24 * 24 * 24 + 1, 1).reshape(1, 24, 24, 24).astype(np.float32))
@@ -68,7 +70,9 @@ def ir_fusion_bn_silu(mode, check_ir):
 
 
 def ir_fusion_bn_silu_grad(mode, check_ir):
-    ms.set_context(mode=mode, device_target="GPU", save_graphs=True, save_graphs_path=SAVE_GRAPHS_PATH)
+    ms.set_context(mode=mode, device_target="GPU")
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(SAVE_GRAPHS_PATH)
     clear_files(SAVE_GRAPHS_PATH + "/verbose_ir_files/*")
     net = GradNet(BnSiluFusedNet())
     input_x = Tensor(np.arange(1, 24 * 24 * 24 + 1, 1).reshape(1, 24, 24, 24).astype(np.float32))

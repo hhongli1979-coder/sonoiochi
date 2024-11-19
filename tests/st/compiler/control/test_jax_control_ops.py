@@ -19,6 +19,7 @@ from mindspore.common import dtype as mstype
 from mindspore.ops import composite as C
 from mindspore import mutable
 import numpy as np
+import os
 
 grad_by_list = C.GradOperation(get_by_list=True)
 grad_all = C.GradOperation(get_all=True)
@@ -115,7 +116,9 @@ def test_grad_for_loop():
     Description: test gad of for_loop.
     Expectation: Null.
     """
-    context.set_context(mode=context.GRAPH_MODE, save_graphs=0, save_graphs_path="./ir")
+    context.set_context(mode=context.GRAPH_MODE)
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./ir")
     x = Tensor([1], mstype.int32)
     x = grad_for_loop(x)
     print(x)
@@ -129,7 +132,9 @@ def test_fori_loop():
     Description: test fori_loop.
     Expectation: Null.
     """
-    context.set_context(mode=context.GRAPH_MODE, save_graphs=0, save_graphs_path="./ir")
+    context.set_context(mode=context.GRAPH_MODE)
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./ir")
     x = Tensor([1], mstype.int32)
     x = call_fori_loop(x)
     print(x)
@@ -143,7 +148,9 @@ def test_scan():
     Description: test scap.
     Expectation: Null.
     """
-    context.set_context(mode=context.GRAPH_MODE, save_graphs=0, save_graphs_path="./ir")
+    context.set_context(mode=context.GRAPH_MODE)
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./ir")
     x = np.array([1, 2, 3, 5, 7, 11, 13, 17])
     x, _ = call_scan(x)
     print(x)
@@ -157,7 +164,9 @@ def test_while_loop():
     Description: test while_loop.
     Expectation: Null.
     """
-    context.set_context(mode=context.GRAPH_MODE, save_graphs=0, save_graphs_path="./ir")
+    context.set_context(mode=context.GRAPH_MODE)
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./ir")
     x = Tensor([1], mstype.int32)
     x = call_while_loop(x)
     print(x)
@@ -172,7 +181,9 @@ def test_grad_while_loop():
     Expectation: Null.
     """
 
-    context.set_context(mode=context.GRAPH_MODE, save_graphs=0, save_graphs_path="./ir")
+    context.set_context(mode=context.GRAPH_MODE)
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./ir")
     x = Tensor([1], mstype.int32)
     x = grad_while_loop(x)
     print(x)
@@ -199,7 +210,9 @@ def test_no_inline_fun():
     Description: test no inline function.
     Expectation: Null.
     """
-    context.set_context(mode=context.GRAPH_MODE, save_graphs=0, save_graphs_path="./ir")
+    context.set_context(mode=context.GRAPH_MODE)
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./ir")
     x = Tensor([1], mstype.int32)
     x = call_no_inline_fun(x)
     print(x)

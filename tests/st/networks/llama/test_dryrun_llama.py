@@ -145,7 +145,8 @@ def run_llama():
     parser.add_argument(
         '--test_mode', default="", type=str, help='test_mode.')
     args = parser.parse_args()
-    ms.set_context(save_graphs=True, save_graphs_path=f"./{args.test_mode}")
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(f"./{args.test_mode}")
     if args.test_mode == "pipeline":
         run_llama_pipeline()
     elif args.test_mode == "grad_accu":

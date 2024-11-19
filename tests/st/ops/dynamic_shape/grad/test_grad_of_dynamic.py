@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 import numpy as np
+import os
 
 from mindspore import ops, nn, context, Tensor
 from mindspore.ops.operations import _inner_ops as inner
@@ -134,8 +135,8 @@ class TestDynamicGrad:
 
         if is_save_graphs:
             graphs_dir = "dyn_shape" if not is_dynamic_rank else "dyn_rank"
-            context.set_context(save_graphs=True)
-            context.set_context(save_graphs_path="./{}_graphs".format(graphs_dir))
+            os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+            os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./{}_graphs".format(graphs_dir))
 
         dyn_grad_net = DynamicGradNet(self.net, is_dynamic_rank, self.skip_convert_in_ids, self.skip_convert_out_ids)
         dyn_outs = dyn_grad_net(*inputs)
