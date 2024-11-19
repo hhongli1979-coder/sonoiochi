@@ -27,29 +27,6 @@
 
 namespace mindspore::ops {
 
-static inline bool IsBoolType(TypeId t) { return t == kNumberTypeBool; }
-
-static inline bool IsIntegralType(TypeId t) {
-  return t == kNumberTypeInt8 || t == kNumberTypeInt16 || t == kNumberTypeInt32 || t == kNumberTypeInt64 ||
-         t == kNumberTypeUInt8 || t == kNumberTypeUInt16 || t == kNumberTypeUInt32 || t == kNumberTypeUInt64;
-}
-
-static inline bool IsFloatingType(TypeId t) {
-  return t == kNumberTypeFloat16 || t == kNumberTypeFloat32 || t == kNumberTypeFloat64 || t == kNumberTypeBFloat16;
-}
-
-static inline int TypeToLevel(TypeId t) {
-  if (IsBoolType(t)) {
-    return 0;
-  } else if (IsIntegralType(t)) {
-    return 1;
-  } else if (IsFloatingType(t)) {
-    return 2;
-  } else {
-    return 3;
-  }
-}
-
 ShapeArray MulsFuncImpl::InferShape(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const {
   return {input_infos[kInputIndex0]->GetShape()};
 }
