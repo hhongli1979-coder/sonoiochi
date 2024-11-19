@@ -3238,21 +3238,10 @@ REG_BPROP_BUILDER("AvgPool1D").SetBody((BODYFUNC(ib) {
   auto count_include_pad = ib->GetInput(kIndex5);
   auto divisor_override = ib->EmitValue(kNone);
 
-  auto expand_input = [&ib](NodePtr input_node_tr, int64_t expand_val) {
-    auto input_valptr = input_node_tr->BuildValue();
-    NodePtr output;
-    if (!input_valptr->ContainsValueAny()) {
-      auto val = GetValue<std::vector<int64_t>>(input_valptr)[0];
-      output = ib->EmitValue(MakeValue(std::vector<int64_t>{expand_val, val}));
-    } else {
-      output = input_node_tr;
-    }
-    return output;
-  };
-
-  auto expanded_kernel_size = expand_input(kernel_size, 1);
-  auto expanded_stride = expand_input(stride, 1);
-  auto expanded_padding = expand_input(padding, 0);
+  auto expanded_kernel_size =
+    ib->MakeTuple(std::vector<NodePtr>{ib->Value<int64_t>(1), ib->TupleGetItem(kernel_size, 0)});
+  auto expanded_stride = ib->MakeTuple(std::vector<NodePtr>{ib->Value<int64_t>(1), ib->TupleGetItem(stride, 0)});
+  auto expanded_padding = ib->MakeTuple(std::vector<NodePtr>{ib->Value<int64_t>(0), ib->TupleGetItem(padding, 0)});
 
   auto dout = ib->GetInput(kIndex7);
   auto dout_expand_dim = ib->ExpandDims(dout, -2);
@@ -3260,6 +3249,7 @@ REG_BPROP_BUILDER("AvgPool1D").SetBody((BODYFUNC(ib) {
 
   auto dx = ib->AvgPool2DGrad(dout_expand_dim, x_expand_dim, expanded_kernel_size, expanded_stride, expanded_padding,
                               ceil_mode, count_include_pad, divisor_override);
+
   auto res_shape = ib->ShapeCalc(g_avg_pool1d_squeeze, {dx});
   auto dx_squeeze = ib->Reshape(dx, res_shape[0]);
 

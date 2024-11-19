@@ -23,18 +23,30 @@
 
 namespace mindspore {
 namespace ops {
+
+static inline int64_t AvgPool1DOutputShapePadLR(int64_t input_size, int64_t kernel_size, int64_t stride, int64_t pad,
+                                                bool ceil_mode) {
+  auto output_size = (input_size + 2 * pad - kernel_size + (ceil_mode ? stride - 1 : 0)) / stride + 1;
+  // ensure that the last pooling starts inside the image needed to avoid problems in ceil mode
+  if (ceil_mode && ((output_size - 1) * stride >= input_size + pad)) {
+    --output_size;
+  }
+  return output_size;
+}
+
 ShapeArray AvgPool1DFuncImpl::InferShape(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const {
   const InferInfoPtr &x = input_infos[kInputIndex0];
-  const auto &input_shape = x->GetShape();
+  auto input_shape = x->GetShape();
 
   if (x->IsDynamicRank()) {
     return {input_shape};
   }
 
-  auto last_dim = input_shape.size() - 1;
-  ShapeVector output_shape(input_shape);
-  auto kernel_size_opt = input_infos[kInputIndex1]->GetArrayValue<int64_t>();
+  auto input_rank = input_shape.size();
+  auto last_dim_value = input_shape[input_rank - 1];
+  input_shape[input_rank - 1] = abstract::TensorShape::kShapeDimAny;
 
+  auto kernel_size_opt = input_infos[kInputIndex1]->GetArrayValue<int64_t>();
   std::optional<ArrayValue<int64_t>> stride_opt;
   if (input_infos[kInputIndex2]->IsNone()) {
     stride_opt = kernel_size_opt;
@@ -44,37 +56,48 @@ ShapeArray AvgPool1DFuncImpl::InferShape(const PrimitivePtr &primitive, const In
 
   auto padding_opt = input_infos[kInputIndex3]->GetArrayValue<int64_t>();
   auto ceil_mode_opt = input_infos[kInputIndex4]->GetScalarValue<bool>();
-
-  if (!(ceil_mode_opt.has_value() && kernel_size_opt.has_value() && stride_opt.has_value() &&
-                 padding_opt.has_value())) {
-    output_shape[last_dim] = -1;
-    return {output_shape};
+  if (MS_UNLIKELY(!(ceil_mode_opt.has_value() && kernel_size_opt.has_value() && stride_opt.has_value() &&
+                    padding_opt.has_value()))) {
+    return {input_shape};
   }
 
-  auto kernel_size = kernel_size_opt.value()[0];
-  if (!(kernel_size >= 1 && kernel_size <= 255)) {
+  auto kernel_size = kernel_size_opt.value();
+  auto stride = stride_opt.value();
+  auto padding = padding_opt.value();
+  if (MS_UNLIKELY(last_dim_value == abstract::TensorShape::kShapeDimAny || kernel_size.IsValueUnknown(0) ||
+                  stride.IsValueUnknown(0) || padding.IsValueUnknown(0))) {
+    return {input_shape};
+  }
+  auto kernel_size_val = kernel_size[0];
+  auto stride_val = stride[0];
+  auto padding_val = padding[0];
+
+  if (!(kernel_size_val >= 1 && kernel_size_val <= 255)) {
     MS_EXCEPTION(ValueError) << "Op " << primitive->name()
-                             << " has invalid input. kernel_size expected between 1-255 but got " << kernel_size
+                             << " has invalid input. kernel_size expected between 1-255 but got " << kernel_size_val
                              << " instead.";
   }
-  auto stride = stride_opt.value()[0];
-  if (!(stride >= 1 && stride <= 64)) {
+  if (!(stride_val >= 1 && stride_val <= 64)) {
     MS_EXCEPTION(ValueError) << "Op " << primitive->name()
-                             << " has invalid input. stride expected between 1-64 but got " << stride << " instead.";
+                             << " has invalid input. stride expected between 1-64 but got " << stride_val
+                             << " instead.";
   }
 
-  auto padding = padding_opt.value()[0];
-  auto ceil_mode = ceil_mode_opt.value();
-  auto last_dim_value = input_shape[last_dim];
-  int l_out;
-  if (ceil_mode) {
-    // ceil: (a+b-1)/b
-    l_out = (last_dim_value + 2 * padding - kernel_size + stride - 1) / stride + 1;
-  } else {
-    l_out = (last_dim_value + 2 * padding - kernel_size) / stride + 1;
+  const int64_t kNum2 = 2;
+  if (MS_UNLIKELY(kernel_size_val / kNum2 < padding_val)) {
+    MS_EXCEPTION(ValueError) << "For " << primitive->name()
+                             << ", pad should be at most half of kernel size, but got pad = " << padding_val
+                             << " and kernel_size = " << kernel_size_val;
   }
-  output_shape[last_dim] = l_out;
-  return {output_shape};
+
+  auto ceil_mode = ceil_mode_opt.value();
+  auto output_size = AvgPool1DOutputShapePadLR(last_dim_value, kernel_size_val, stride_val, padding_val, ceil_mode);
+  if (output_size <= 0) {
+    MS_EXCEPTION(ValueError) << "Op " << primitive->name() << ", output size should be > 0, but got " << output_size
+                             << ".";
+  }
+  input_shape[input_rank - 1] = output_size;
+  return {input_shape};
 }
 
 std::vector<TypeId> AvgPool1DFuncImpl::InferType(const PrimitivePtr &primitive,

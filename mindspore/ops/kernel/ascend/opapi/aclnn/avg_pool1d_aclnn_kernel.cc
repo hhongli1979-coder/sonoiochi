@@ -63,18 +63,30 @@ void SetTensorStorageInfo(T kernel_tensor, ShapeVector shape) {
 
 std::tuple<std::vector<int64_t>, std::vector<int64_t>, std::vector<int64_t>, std::tuple<bool, bool, int64_t, int8_t>>
 AvgPool1DGenerate(const std::vector<KernelTensor *> &inputs) {
-  auto kernel_size = inputs[kIndex1]->GetValueWithCheck<std::vector<int64_t>>()[0];
+  auto kernel_size_val = inputs[kIndex1]->GetValueWithCheck<std::vector<int64_t>>();
+  if (kernel_size_val.size() > 1) {
+    MS_EXCEPTION(ValueError) << "For Op AvgPool1d, kernel_size should contain one int but got " << kernel_size_val.size();
+  }
+
   auto stride_opt = inputs[kIndex2]->GetValue<std::vector<int64_t>>();
-  int64_t stride = stride_opt.has_value() ? stride_opt.value()[0] : kernel_size;
-  auto padding = inputs[kIndex3]->GetValueWithCheck<std::vector<int64_t>>()[0];
+  auto stride_val = stride_opt.has_value() ? stride_opt.value() : kernel_size_val;
+  if (stride_val.size() > 1) {
+    MS_EXCEPTION(ValueError) << "For Op AvgPool1d, stride should contain one int but got " << stride_val.size();
+  }
+
+  auto padding_val = inputs[kIndex3]->GetValueWithCheck<std::vector<int64_t>>();
+  if (padding_val.size() > 1) {
+    MS_EXCEPTION(ValueError) << "For Op AvgPool1d, padding should contain one int but got " << padding_val.size();
+  }
+
   bool ceil_mode = inputs[kIndex4]->GetValueWithCheck<bool>();
   bool count_include_pad = inputs[kIndex5]->GetValueWithCheck<bool>();
   int64_t divisor_override = 0;
   int8_t cube_math_type = OpApiUtil::GetCubeMathType();
   std::tuple<bool, bool, int64_t, int8_t> param =
     std::make_tuple(ceil_mode, count_include_pad, divisor_override, cube_math_type);
-  return std::make_tuple(std::vector<int64_t>{1, kernel_size}, std::vector<int64_t>{1, stride},
-                         std::vector<int64_t>{0, padding}, param);
+  return std::make_tuple(std::vector<int64_t>{1, kernel_size_val[0]}, std::vector<int64_t>{1, stride_val[0]},
+                         std::vector<int64_t>{0, padding_val[0]}, param);
 }
 }  // namespace
 
