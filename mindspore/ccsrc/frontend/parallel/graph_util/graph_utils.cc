@@ -991,9 +991,9 @@ Status UpdateTupleGetItemShapeValue(const CNodePtr &tuple_getitem, const TensorI
       MS_LOG(DEBUG) << "tuple_getitem_user is nullptr";
       continue;
     }
-    MS_LOG(INFO) << tuple_getitem->input(1)->fullname_with_scope() << "->" << tuple_getitem->fullname_with_scope()
-                 << "->ScalarMul(" << scalar << ")->" << next_node.first->fullname_with_scope() << "["
-                 << next_node.second << "]" << std::endl;
+    MS_LOG(ERROR) << tuple_getitem->input(1)->fullname_with_scope() << "->" << tuple_getitem->fullname_with_scope()
+                  << "->ScalarMul(" << scalar << ")->" << next_node.first->fullname_with_scope() << "["
+                  << next_node.second << "]" << std::endl;
     Operator scalar_mul_op = CreateScalarMulOp(scalar);
     (void)InsertNode(scalar_mul_op,                     // to be inserted op
                      tuple_getitem_user,                // current node
@@ -1115,13 +1115,15 @@ Status UpdateShapeNode(const CNodePtr &cnode, const FuncGraphPtr &func_graph) {
   }
   Map tensor_map = tensor_info.tensor_layout().tensor_map();
   Arrangement dev_arr = tensor_info.tensor_layout().device_arrangement();
-
+  MS_LOG(ERROR) << "input_cnode: " << input_cnode->fullname_with_scope() << ", tensor_map: " << tensor_map.array()
+                << ", dev_arr: " << dev_arr.array();
   // Step2. Get shape node users.
   auto node_users_map = func_graph->manager()->node_users();
   auto shape_node_users = node_users_map[cnode];
   for (const auto &node_user : shape_node_users) {
     MS_EXCEPTION_IF_NULL(node_user.first);
     auto shape_user = node_user.first->cast<CNodePtr>();
+    MS_LOG(ERROR) << "shape: " << cnode->fullname_with_scope() << "->" << shape_user->fullname_with_scope();
     if (IsReshapeOp(shape_user)) {
       std::vector<Shape> input_shapes = GetNodeShape(input_of_shape);
       if (input_shapes.size() != 1) {
