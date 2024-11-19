@@ -14,9 +14,12 @@ mindspore.train.FlopsUtilizationCollector
 
         - **full_flops** (bool) - 表示是否统计完整的模型信息，如果设置为True，会统计完整的模型信息，如果设置为False，将会统计对应每张卡的分片模型信息。默认值： ``True`` 。
 
+        - **verbose** (bool) - 表示是否打印flops信息。默认值： ``True`` 。
+
     异常：
         - **TypeError** - `data_size` 不是正整数。
         - **TypeError** - `full_flops` 不是布尔类型。
+        - **TypeError** - `verbose` 不是布尔类型。
         - **AssertionError** - 训练模式不是静态图或者不是静态shape。
 
     .. py:method:: step_begin(run_context)

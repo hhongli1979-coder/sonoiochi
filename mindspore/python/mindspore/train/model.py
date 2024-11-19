@@ -910,7 +910,7 @@ class Model:
         if os.environ.get("ENABLE_FLOPS_UTILIZATION_COLLECTOR") == "1" and \
             FlopsUtilizationCollector not in cb_params.list_callback:
             cb_params.list_callback.insert(0, FlopsUtilizationCollector(
-                cb_params.batch_num, full_flops=False))
+                cb_params.batch_num, verbose=False))
         if context.get_context("mode") == context.PYNATIVE_MODE:
             cb_params.list_callback.insert(0, _StepSync())
         callbacks = cb_params.list_callback
@@ -1782,7 +1782,7 @@ class Model:
         if os.environ.get("ENABLE_FLOPS_UTILIZATION_COLLECTOR") == "1" and \
             FlopsUtilizationCollector not in cb_params.list_callback:
             cb_params.list_callback.insert(0, FlopsUtilizationCollector(
-                cb_params.batch_num, full_flops=False))
+                cb_params.batch_num, verbose=False))
         cb_params.network = self._network
 
         self._clear_metrics()
