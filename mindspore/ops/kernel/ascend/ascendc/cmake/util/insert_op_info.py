@@ -6,6 +6,7 @@ Copyright (c) Huawei Technologies Co., Ltd. 2020-2021. All rights reserved.
 import json
 import os
 import sys
+import stat
 import const_var
 
 
@@ -15,13 +16,13 @@ if __name__ == '__main__':
         print('argv error, inert_op_info.py your_op_file lib_op_file')
         sys.exit(2)
 
-    with open(os.path.realpath(sys.argv[1]), 'r') as load_f:
+    with open(sys.argv[1], 'r') as load_f:
         insert_operator = json.load(load_f)
 
     all_operators = {}
     if os.path.exists(sys.argv[2]):
         if os.path.getsize(sys.argv[2]) != 0:
-            with open(os.path.realpath(sys.argv[2]), 'r') as load_f:
+            with open(sys.argv[2], 'r') as load_f:
                 all_operators = json.load(load_f)
 
     for k in insert_operator.keys():

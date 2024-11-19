@@ -1,14 +1,15 @@
 #!/usr/bin/env python
-# coding=utf-8
+# -*- coding: UTF-8 -*-
 """
 Function:
-The replay function entry
+The replay funtion entry
 Copyright Information:
 Huawei Technologies Co., Ltd. All Rights Reserved © 2020
 """
 
 import sys
 import os
+import stat
 import re
 import const_var
 
@@ -33,7 +34,7 @@ def gen_tiling(tiling_header_file: str, tiling_file_out: str):
             if (line.startswith('BEGIN_TILING_DATA_DEF')):
                 tiling_source += '#pragma pack(1)\n'
                 tiling_source += 'struct '
-                struct_def = re.findall(pattern, line)[0]
+                struct_def  = re.findall(pattern, line)[0]
                 tiling_source += struct_def + ' {\n'
             elif (line.startswith('TILING_DATA_FIELD_DEF_ARR')):
                 field_params = re.findall(pattern, line)[0]
@@ -70,6 +71,7 @@ def gen_tiling(tiling_header_file: str, tiling_file_out: str):
                 tiling_source += '}\n'
                 tiling_source += '#endif\n\n'
                 end_source = '''
+#undef GET_TILING_DATA
 #define GET_TILING_DATA(tiling_data, tiling_arg) \\
 {stru} tiling_data; \\
 Init{stru}(tiling_arg, &tiling_data)\n
