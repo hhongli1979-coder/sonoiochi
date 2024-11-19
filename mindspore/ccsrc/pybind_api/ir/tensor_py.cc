@@ -566,6 +566,46 @@ TensorPtr TensorPy::ConvertBytesToTensor(const py::bytes &bytes_obj, const py::t
   return tensor;
 }
 
+py::object TensorPy::Item(const Tensor &tensor) {
+  if (tensor.data().size() != 1) {
+    MS_LOG(EXCEPTION) << "For tensor.item, the size of tensor should be 1, but got " << tensor.data().size();
+  }
+  tensor.data_sync();
+  auto data_type = tensor.data_type();
+  switch (data_type) {
+    case TypeId::kNumberTypeInt8:
+      return py::cast(*static_cast<int8_t *>(tensor.data_c()));
+    case TypeId::kNumberTypeUInt8:
+      return py::cast(*static_cast<uint8_t *>(tensor.data_c()));
+    case TypeId::kNumberTypeInt16:
+      return py::cast(*static_cast<int16_t *>(tensor.data_c()));
+    case TypeId::kNumberTypeUInt16:
+      return py::cast(*static_cast<uint16_t *>(tensor.data_c()));
+    case TypeId::kNumberTypeInt:
+    case TypeId::kNumberTypeInt32:
+      return py::cast(*static_cast<int *>(tensor.data_c()));
+    case TypeId::kNumberTypeUInt32:
+      return py::cast(*static_cast<uint32_t *>(tensor.data_c()));
+    case TypeId::kNumberTypeInt64:
+      return py::cast(*static_cast<int64_t *>(tensor.data_c()));
+    case TypeId::kNumberTypeUInt64:
+      return py::cast(*static_cast<uint64_t *>(tensor.data_c()));
+    case TypeId::kNumberTypeFloat:
+    case TypeId::kNumberTypeFloat32:
+      return py::cast(*static_cast<float *>(tensor.data_c()));
+    case TypeId::kNumberTypeDouble:
+    case TypeId::kNumberTypeFloat64:
+      return py::cast(*static_cast<double *>(tensor.data_c()));
+    case TypeId::kNumberTypeBFloat16:
+      return py::cast(*static_cast<bfloat16 *>(tensor.data_c()));
+    case TypeId::kNumberTypeBool:
+      return py::cast(*static_cast<bool *>(tensor.data_c()));
+    default:
+      MS_LOG(ERROR) << "Not support tensor data type: " << data_type;
+      return py::none();
+  }
+}
+
 py::array TensorPy::SyncAsNumpy(const Tensor &tensor) {
   runtime::ProfilerStageRecorder recorder(runtime::ProfilerStage::kAsnumpy);
   // Asnumpy should be a read-only operation and should not modify the original Tensor.
@@ -854,6 +894,7 @@ void RegMetaTensor(const py::module *m) {
     .def("_get_flattened_tensors", Tensor::GetFlattenedTensors)
     .def("_get_fusion_size", Tensor::GetFusionSize)
     .def("_is_test_stub", Tensor::CheckStub)
+    .def("item", TensorPy::Item)
     .def("from_numpy", TensorPy::MakeTensorOfNumpy, R"mydelimiter(
                              Creates a Tensor from a numpy.ndarray without copy.
 
@@ -1059,17 +1100,17 @@ void RegMetaTensor(const py::module *m) {
     .def("_offload", &TensorPy::Offload)
     .def("set_device_address", &TensorPy::SetDeviceAddress, py::arg("addr"), py::arg("shape"), py::arg("dtype"))
     .def(py::pickle(
-        [](const Tensor &t) {  // __getstate__
-          /* Return a tuple that fully encodes the state of the object */
-          return py::make_tuple(TensorPy::SyncAsNumpy(t));
-        },
-        [](const py::tuple &t) {  // __setstate__
-          if (t.size() != 1) {
-            throw std::runtime_error("Invalid state!");
-          }
-          /* Create a new C++ instance */
-          return TensorPy::MakeTensor(t[0].cast<py::array>());
-        }));
+      [](const Tensor &t) {  // __getstate__
+        /* Return a tuple that fully encodes the state of the object */
+        return py::make_tuple(TensorPy::SyncAsNumpy(t));
+      },
+      [](const py::tuple &t) {  // __setstate__
+        if (t.size() != 1) {
+          throw std::runtime_error("Invalid state!");
+        }
+        /* Create a new C++ instance */
+        return TensorPy::MakeTensor(t[0].cast<py::array>());
+      }));
   RegTensorFunc(&tensor_class);
 }
 
