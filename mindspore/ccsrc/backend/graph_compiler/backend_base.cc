@@ -506,12 +506,19 @@ bool MindRTBackendBase::CompileGraphsByKbkCache(const FuncGraphPtr &func_graph, 
   MS_EXCEPTION_IF_NULL(graph_compiler_);
   try {
     MS_LOG(INFO) << "Status record: Start load backend kernel graph.";
+    PROF_START(CompileGraphForKernelRunModeUseCache);
+
     if (!graph_compiler_->CompileGraphForKernelRunModeUseCache(func_graph, device_context)) {
+      MS_LOG(ERROR) << "*************";
       return false;
     }
+    PROF_END(CompileGraphForKernelRunModeUseCache);
+    PROF_START(LoadBackendInfo);
     if (!LoadBackendInfo()) {
+      MS_LOG(ERROR) << "*************";
       return false;
     }
+    PROF_END(LoadBackendInfo);
     MS_LOG(INFO) << "Status record: End load backend kernel graph.";
     return true;
   } catch (std::exception &e) {
@@ -529,16 +536,21 @@ bool MindRTBackendBase::CacheCompileGraphs() {
     }
     MS_LOG(INFO) << "Status record: Start cache backend kernel graph.";
     graph_compiler_->CacheGraphKbk(graphs);
+    MS_LOG(ERROR) << "---------------";
     bool is_dump_control_node_cache = DumpBackendInfo();
     if (is_dump_control_node_cache) {
+      MS_LOG(ERROR) << "---------------";
       MS_LOG(INFO) << "Dump control node cache success.";
     } else {
+      MS_LOG(ERROR) << "---------------";
       MS_LOG(INFO) << "Dump control node cache failed.";
       return false;
     }
+    MS_LOG(ERROR) << "---------------";
     MS_LOG(INFO) << "Status record: End cache backend kernel graph.";
     return true;
   } catch (std::exception &e) {
+    MS_LOG(ERROR) << "---------------";
     MS_LOG(WARNING) << "Fail to dump backend compile cache, error info:" << e.what();
     return false;
   }
@@ -555,13 +567,29 @@ bool MindRTBackendBase::DumpBackendInfo() {
   }
 
   auto cache_path = context.GetBackendGraphCachePath(func_graph);
-  auto json_path = cache_path + kControlNodeJsonSuffix;
-  MS_LOG(DEBUG) << "Json path:" << json_path;
-
-  nlohmann::json json_stream;
+  auto backinfo_json_path = cache_path + kControlNodeJsonSuffix;
+  MS_LOG(DEBUG) << "Json path:" << backinfo_json_path;
+  MS_LOG(ERROR) << "--------------Backinfo json: " << backinfo_json_path;
+  std::ifstream backinfo_json_stream(backinfo_json_path);
+  nlohmann::json backinfo_json;
+  if (!backinfo_json_stream.good()) {
+    MS_LOG(ERROR) << "--------------";
+    MS_LOG(INFO) << "Backinfo json: " << backinfo_json_path << " does not exist. So make new Backinfo json file.";
+  } else {
+    if (!backinfo_json_stream.is_open()) {
+      MS_LOG(ERROR) << "--------------Backinfo json: " << backinfo_json_path;
+      MS_LOG(ERROR) << "Load backinfo json file: " << backinfo_json_path << " error, backend graph cache missed.";
+      return false;
+    }
+    backinfo_json_stream >> backinfo_json;
+    MS_LOG(ERROR) << "--------------";
+    MS_LOG(INFO) << "Load backinfo json file: " << backinfo_json_path << " succeed.";
+    backinfo_json_stream.close();
+    MS_LOG(ERROR) << "--------------";
+  }
+  MS_LOG(ERROR) << "--------------";
   nlohmann::json new_data_json;
   std::vector<nlohmann::json> kernel_graph_to_device_context_json;
-
   // Save graph_id_to_device_context_;
   for (const auto &graph_id_to_device_context : graph_id_to_device_context_) {
     nlohmann::json kernel_graph_json;
@@ -609,7 +637,8 @@ bool MindRTBackendBase::DumpBackendInfo() {
     sub_func_graph_id[kSubFuncGraphId] = pair.second;
     func_graph_to_kernel_graph_ids_json.push_back(sub_func_graph_id);
   }
-
+  backinfo_json[kKernelGraphNum] = func_graph_to_kernel_graph_ids_.begin()->second.size();
+  MS_LOG(ERROR) << "************* single_root:" << func_graph_to_kernel_graph_ids_.begin()->second.size();
   // Save control node.
   std::vector<nlohmann::json> control_node_json;
   for (const auto &control_node : control_nodes_) {
@@ -628,9 +657,10 @@ bool MindRTBackendBase::DumpBackendInfo() {
   new_data_json[kDeviceName] = device_name_;
   new_data_json[kDeviceId] = device_id_;
   new_data_json[kMsExcutionMode] = ms_execution_mode_;
-  json_stream[kControlNodeCache] = new_data_json;
+  backinfo_json[kControlNodeCache] = new_data_json;
   context.Clear();
-  return Common::SaveStringToFile(json_path, json_stream.dump());
+  MS_LOG(ERROR) << "-------------- backinfo_json_path" << backinfo_json_path;
+  return Common::SaveStringToFile(backinfo_json_path, backinfo_json.dump());
 }
 
 bool MindRTBackendBase::LoadBackendInfo() {
@@ -644,7 +674,7 @@ bool MindRTBackendBase::LoadBackendInfo() {
   auto cache_path = context.GetBackendGraphCachePath(func_graph);
   auto json_path = cache_path + kControlNodeJsonSuffix;
   MS_LOG(DEBUG) << "Json path: " << json_path;
-
+  MS_LOG(ERROR) << "---------------load json file: " << json_path;
   nlohmann::json data_json;
   std::ifstream json_stream(json_path);
   if (!json_stream.is_open()) {
@@ -882,6 +912,7 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
   }
 
   if (ExportCompileCacheKBK(func_graph, device_context->GetDeviceType(), run_mode) && !load_compile_cache) {
+    MS_LOG(ERROR) << "--------------";
     PROF_START(save_backend_compile_cache);
     bool is_success = CacheCompileGraphs();
     PROF_END(save_backend_compile_cache);
@@ -891,7 +922,9 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
   }
 
   // Construct the graph compiler info.
+  PROF_START(ConstructGraphCompilerInfo);
   auto graph_compiler_info = ConstructGraphCompilerInfo(root_graph);
+  PROF_END(ConstructGraphCompilerInfo);
   MS_LOG(INFO) << "Status record: construct the graph compiler info.";
   MS_EXCEPTION_IF_NULL(graph_compiler_info);
   if ((ms_execution_mode_ == kGraphMode ||
@@ -1515,7 +1548,7 @@ void MindRTBackendBase::WaitMultiStream(const GraphCompilerInfo &graph_compiler_
   for (auto device_context : graph_compiler_info.device_contexts_) {
     MS_EXCEPTION_IF_NULL(device_context);
     if (device_context->device_res_manager_->single_op_multi_stream_enable()) {
-      device::MultiStreamController::GetInstance()->WaitMultiStream(device_context, kDefaultStreamIndex);
+      device_context->device_res_manager_->SyncNotDefaultStreams();
     }
   }
 }
