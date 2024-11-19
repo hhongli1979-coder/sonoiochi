@@ -20,6 +20,7 @@
 #include "kernel/kernel.h"
 #include "utils/llm_manager.h"
 #include "plugin/device/ascend/kernel/internal/internal_kernel_utils.h"
+#include "include/common/profiler.h"
 
 namespace mindspore {
 namespace kernel {
@@ -60,20 +61,24 @@ acme::AcmeOpPtr AcmePagedAttention::CreateKernel(const acme::InputsImmutableInfo
   return acme::CreatePagedAttentionOp(inputs_ii, outputs_ii, param_, acme::kAcmePagedAttentionOpName);
 }
 
-bool AcmePagedAttention::IsNeedRecreate(const std::vector<KernelTensor *> &inputs,
-                                        const std::vector<KernelTensor *> &outputs) {
-  MS_LOG(ERROR) << "==================== IsNeedRecreate ====================";
+bool AcmePagedAttention::IsParamChanged() {
   bool q_need_recreate = GetSeqLenFromGraphAndCheckUpadate(kernel_name_, "q_seq_lens", &param_.q_seq_len);
   bool kv_need_recreate = GetSeqLenFromGraphAndCheckUpadate(kernel_name_, "batch_valid_length", &param_.kv_seq_len);
-  MS_LOG(ERROR) << "q_need_recreate: " << q_need_recreate;
-  MS_LOG(ERROR) << "kv_need_recreate: " << kv_need_recreate;
   if (q_need_recreate || kv_need_recreate) {
     return true;
   }
-  bool need_recreate = AcmeKernelMod::IsNeedRecreate(inputs, outputs);
-  MS_LOG(ERROR) << "need_recreate: " << need_recreate;
-  return need_recreate;
+  return false;
 }
+
+// bool AcmePagedAttention::IsNeedRecreate(const std::vector<KernelTensor *> &inputs,
+//                                         const std::vector<KernelTensor *> &outputs) {
+//   // bool q_need_recreate = GetSeqLenFromGraphAndCheckUpadate(kernel_name_, "q_seq_lens", &param_.q_seq_len);
+//   // bool kv_need_recreate = GetSeqLenFromGraphAndCheckUpadate(kernel_name_, "batch_valid_length", &param_.kv_seq_len);
+//   // if (q_need_recreate || kv_need_recreate) {
+//   //   return true;
+//   // }
+//   return AcmeKernelMod::IsNeedRecreate(inputs, outputs);
+// }
 
 uint64_t AcmePagedAttention::GenerateTilingKey(const std::vector<KernelTensor *> &inputs) {
   // User defined CacheKey, the inputs should include all the factors which will affect tiling result.
