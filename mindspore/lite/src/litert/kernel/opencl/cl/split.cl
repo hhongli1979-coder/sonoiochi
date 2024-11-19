@@ -18,6 +18,115 @@ __constant sampler_t smp_none = CLK_NORMALIZED_COORDS_FALSE | CLK_ADDRESS_CLAMP 
   int coordinate_y = Y * in_shape.w + Z;   \
   FLT4 result = READ_IMAGE(input, smp_none, (int2)(coordinate_y, coordinate_x));
 
+__kernel void split_out4_axis1(__read_only image2d_t input, __write_only image2d_t output1,
+                               __write_only image2d_t output2, __write_only image2d_t output3,
+                               __write_only image2d_t output4, __global int *split_sizes_, int4 in_shape,
+                               int4 out_shape1, int4 out_shape2, int4 out_shape3, int4 out_shape4) {
+  CHECK_IDX_ALIGN;
+  ARGS_ALIGN;
+  if (IH < split_sizes_[0]) {
+    coordinate_x = IN * out_shape1.y + IH;
+    coordinate_y = Y * out_shape1.w + Z;
+    WRITE_IMAGE(output1, (int2)(coordinate_y, coordinate_x), result);
+  } else if (IH < split_sizes_[0] + split_sizes_[1]) {
+    coordinate_x = IN * out_shape2.y + IH - split_sizes_[0];
+    coordinate_y = Y * out_shape2.w + Z;
+    WRITE_IMAGE(output2, (int2)(coordinate_y, coordinate_x), result);
+  } else if (IH < split_sizes_[0] + split_sizes_[1] + split_sizes_[2]) {
+    coordinate_x = IN * out_shape3.y + IH - split_sizes_[0] - split_sizes_[1];
+    coordinate_y = Y * out_shape3.w + Z;
+    WRITE_IMAGE(output3, (int2)(coordinate_y, coordinate_x), result);
+  } else {
+    coordinate_x = IN * out_shape4.y + IH - split_sizes_[0] - split_sizes_[1] - split_sizes_[2];
+    coordinate_y = Y * out_shape4.w + Z;
+    WRITE_IMAGE(output4, (int2)(coordinate_y, coordinate_x), result);
+  }
+}
+
+__kernel void split_out4_axis0(__read_only image2d_t input, __write_only image2d_t output1,
+                               __write_only image2d_t output2, __write_only image2d_t output3,
+                               __write_only image2d_t output4, __global int *split_sizes_,
+                               int4 in_shape, int4 out_shape1, int4 out_shape2, int4 out_shape3,
+                               int4 out_shape4) {
+  CHECK_IDX_ALIGN;
+  ARGS_ALIGN;
+  if (X < split_sizes_[0]) {
+    coordinate_x = X;
+    WRITE_IMAGE(output1, (int2)(coordinate_y, coordinate_x), result);
+  } else if (X < split_sizes_[0] + split_sizes_[1]) {
+    coordinate_x = X - split_sizes_[0];
+    WRITE_IMAGE(output2, (int2)(coordinate_y, coordinate_x), result);
+  } else if (X < split_sizes_[0] + split_sizes_[1] + split_sizes_[2]) {
+    coordinate_x = X - split_sizes_[0] - split_sizes_[1];
+    WRITE_IMAGE(output3, (int2)(coordinate_y, coordinate_x), result);
+  } else {
+    coordinate_x = X - split_sizes_[0] - split_sizes_[1] - split_sizes_[2];
+    WRITE_IMAGE(output4, (int2)(coordinate_y, coordinate_x), result);
+  }
+}
+
+__kernel void split_out3_axis3(__read_only image2d_t input, __write_only image2d_t output1,
+                               __write_only image2d_t output2, __write_only image2d_t output3,
+                               __global int *split_sizes_, int4 in_shape,
+                               int4 out_shape1, int4 out_shape2, int4 out_shape3) {
+  CHECK_IDX_ALIGN;
+  ARGS_ALIGN;
+  if (Z < split_sizes_[0]) {
+    coordinate_x = IN * out_shape1.y + IH;
+    coordinate_y = Y * out_shape1.w + Z;
+    WRITE_IMAGE(output1, (int2)(coordinate_y, coordinate_x), result);
+  } else if (Z < split_sizes_[0] + split_sizes_[1]) {
+    coordinate_x = IN * out_shape2.y + IH;
+    coordinate_y = Y * out_shape2.w + (Z - split_sizes_[0]);
+    WRITE_IMAGE(output2, (int2)(coordinate_y, coordinate_x), result);
+  } else {
+    coordinate_x = IN * out_shape3.y + IH;
+    coordinate_y = Y * out_shape3.w + (Z - split_sizes_[0] - split_sizes_[1]);
+    WRITE_IMAGE(output3, (int2)(coordinate_y, coordinate_x), result);
+  }
+}
+
+__kernel void split_out3_axis2(__read_only image2d_t input, __write_only image2d_t output1,
+                               __write_only image2d_t output2, __write_only image2d_t output3,
+                               __global int *split_sizes_, int4 in_shape,
+                               int4 out_shape1, int4 out_shape2, int4 out_shape3) {
+  CHECK_IDX_ALIGN;
+  ARGS_ALIGN;
+  int boundary = UP_DIV(split_sizes_[0], C4NUM);
+  if (Y < split_sizes_[0]) {
+    coordinate_x = IN * out_shape1.y + IH;
+    coordinate_y = Y * out_shape1.w + Z;
+    WRITE_IMAGE(output1, (int2)(coordinate_y, coordinate_x), result);
+  } else if (Y < split_sizes_[0] + split_sizes_[1]) {
+    coordinate_x = IN * out_shape2.y + IH;
+    coordinate_y = (Y - split_sizes_[0]) * out_shape2.w + Z;
+    WRITE_IMAGE(output2, (int2)(coordinate_y, coordinate_x), result);
+  } else {
+    coordinate_x = IN * out_shape3.y + IH;
+    coordinate_y = (Y - split_sizes_[0] - split_sizes_[1]) * out_shape3.w + Z;
+    WRITE_IMAGE(output3, (int2)(coordinate_y, coordinate_x), result);
+  }
+}
+
+__kernel void split_out3_axis0(__read_only image2d_t input, __write_only image2d_t output1,
+                               __write_only image2d_t output2, __write_only image2d_t output3,
+                               __global int *split_sizes_, int4 in_shape,
+                               int4 out_shape1, int4 out_shape2, int4 out_shape3) {
+  CHECK_IDX_ALIGN;
+  ARGS_ALIGN;
+  if (X < split_sizes_[0]) {
+    coordinate_x = X;
+    WRITE_IMAGE(output1, (int2)(coordinate_y, coordinate_x), result);
+  } else if (X < split_sizes_[0] + split_sizes_[1]) {
+    coordinate_x = X - split_sizes_[0];
+    WRITE_IMAGE(output2, (int2)(coordinate_y, coordinate_x), result);
+  } else {
+    coordinate_x = X - split_sizes_[0] - split_sizes_[1];
+    WRITE_IMAGE(output3, (int2)(coordinate_y, coordinate_x), result);
+  }
+}
+
+
 __kernel void split_out2_axis3(__read_only image2d_t input, __write_only image2d_t output1,
                                __write_only image2d_t output2, __global int *split_sizes_, int4 in_shape,
                                int4 out_shape1, int4 out_shape2) {

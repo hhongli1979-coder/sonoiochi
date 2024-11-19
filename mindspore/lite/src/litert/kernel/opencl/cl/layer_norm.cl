@@ -3,7 +3,59 @@ __constant sampler_t smp_none = CLK_NORMALIZED_COORDS_FALSE | CLK_ADDRESS_CLAMP 
 #define UP_DIV(x, y) (((x) + (y) - (1)) / (y))
 #define C4NUM 4
 
-__kernel void ComputeMeanVarAxis3NHWC4(__read_only image2d_t src_data, __global FLT *mean_, __global FLT *variance_,
+__kernel void ComputeMeanVarAxis3Dim4NHWC4(__read_only image2d_t src_data, __global FLT *mean_, __global FLT *variance_,
+                                       int4 in_shape, int normalized_shape_size) {
+  int X = get_global_id(0);  // n*h
+  int Y = get_global_id(1);  // w
+  if (X > in_shape.x * in_shape.y || Y > in_shape.z || in_shape.y == 0 || normalized_shape_size == 0) {
+    return;
+  }
+  int n = X / in_shape.y;
+  int h = X % in_shape.y;
+  int w = Y;
+  int ci4 = UP_DIV(in_shape.w, C4NUM);
+  int remainder = in_shape.w % C4NUM;
+  FLT4 mean_temp = {0.0f, 0.0f, 0.0f, 0.0f};
+  FLT4 var_temp = {0.0f, 0.0f, 0.0f, 0.0f};
+  FLT mean = 0.0f;
+  FLT var = 0.0f;
+
+  // compute mean
+  for (int i = 0; i < ci4; ++i) {
+    FLT4 result_temp = READ_IMAGE(src_data, smp_none, (int2)(w * ci4 + i, n * in_shape.y + h));
+    mean_temp += result_temp;
+  }
+  mean = (mean_temp.x + mean_temp.y + mean_temp.z + mean_temp.w) / normalized_shape_size;
+  mean_temp.x = mean_temp.y = mean_temp.z = mean_temp.w = mean;
+
+  // compute var
+  for (int i = 0; i < ci4; ++i) {
+    FLT4 result_temp = READ_IMAGE(src_data, smp_none, (int2)(w * ci4 + i, n * in_shape.y + h));
+    if ((i + 1) * C4NUM <= in_shape.w) {
+      var_temp += (result_temp - mean_temp) * (result_temp - mean_temp);
+    } else {
+      if (remainder == 1) {
+        mean_temp.x = mean;
+        mean_temp.y = mean_temp.z = mean_temp.w = 0.0f;
+      } else if (remainder == 2) {
+        mean_temp.x = mean_temp.y = mean;
+        mean_temp.z = mean_temp.w = 0.0f;
+      } else {
+        mean_temp.x = mean_temp.y = mean_temp.z = mean;
+        mean_temp.w = 0.0f;
+      }
+      var_temp += (result_temp - mean_temp) * (result_temp - mean_temp);
+    }
+  }
+  var = (var_temp.x + var_temp.y + var_temp.z + var_temp.w) / normalized_shape_size;
+
+  // write result to dst
+  int position = (n * in_shape.y + h) * in_shape.z + w;
+  mean_[position] = mean;
+  variance_[position] = var;
+}
+
+__kernel void ComputeMeanVarAxis1Dim2NHWC4(__read_only image2d_t src_data, __global FLT *mean_, __global FLT *variance_,
                                        int4 in_shape, int normalized_shape_size) {
   int X = get_global_id(0);  // n*h
   int Y = get_global_id(1);  // w
