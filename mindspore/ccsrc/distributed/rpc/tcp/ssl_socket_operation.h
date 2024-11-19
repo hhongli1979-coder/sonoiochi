@@ -18,7 +18,6 @@
 #define MINDSPORE_CCSRC_DISTRIBUTED_RPC_SSL_SSL_SOCKET_OPERATION_H_
 
 #include <openssl/ssl.h>
-#include "distributed/rpc/tcp/connection.h"
 #include "distributed/rpc/tcp/socket_operation.h"
 
 namespace mindspore {

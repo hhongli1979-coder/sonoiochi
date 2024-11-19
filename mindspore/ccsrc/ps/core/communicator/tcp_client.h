@@ -30,11 +30,9 @@
 #include <atomic>
 #include <condition_variable>
 #include "ps/core/cluster_config.h"
-#include "utils/convert_utils_base.h"
 #include "ps/core/comm_util.h"
 #include "ps/core/communicator/ssl_client.h"
 #include "ps/core/communicator/ssl_wrapper.h"
-#include "include/backend/distributed/ps/constants.h"
 #include "include/backend/distributed/ps/ps_context.h"
 #include "ps/core/communicator/tcp_message_handler.h"
 #include "ps/core/file_configuration.h"

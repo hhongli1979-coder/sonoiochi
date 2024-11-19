@@ -36,7 +36,6 @@
 #include "ps/core/node.h"
 #include "ps/core/communicator/request_process_result_code.h"
 #include "ps/core/communicator/http_message_handler.h"
-#include "include/backend/distributed/ps/constants.h"
 #include "ps/core/cluster_metadata.h"
 #include "ps/core/communicator/http_server.h"
 #include "ps/core/recovery_base.h"
