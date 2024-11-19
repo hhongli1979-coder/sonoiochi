@@ -342,6 +342,7 @@ from mindspore.ops.auto_generate import view_as
 # 143 values
 
 # 144 index_copy
+from mindspore.ops.auto_generate import index_copy
 
 # 145 element_size
 
@@ -1380,6 +1381,8 @@ def deprecated_tensor_view_as(input, other):
 # 143 values
 
 # 144 index_copy
+def tensor_index_copy(input, dim, index, source):
+    return index_copy(input, dim, index, source)
 
 # 145 element_size
 
