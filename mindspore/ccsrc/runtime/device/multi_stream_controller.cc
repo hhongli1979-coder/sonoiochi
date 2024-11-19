@@ -193,19 +193,14 @@ bool MultiStreamController::WaitMultiStream(const DeviceContext *device_context,
     MS_LOG(INTERNAL_EXCEPTION) << "device context has not initialized.";
   }
   auto &device_res_manager = device_context->device_res_manager_;
-  auto mem_manager = device_res_manager->mem_manager();
-  if (mem_manager != nullptr) {
-    auto stream_ids = device_res_manager->GetStreamIds();
-    auto &event_pool = iter->second;
-    auto event = event_pool->Get();
-    for (auto stream_id : stream_ids) {
-      if (stream_id != wait_stream_id) {
-        event->RecordEvent(stream_id);
-        event->WaitEvent(wait_stream_id);
-      }
+  auto stream_ids = device_res_manager->GetStreamIds();
+  auto &event_pool = iter->second;
+  auto event = event_pool->Get();
+  for (auto stream_id : stream_ids) {
+    if (stream_id != wait_stream_id) {
+      event->RecordEvent(stream_id);
+      event->WaitEvent(wait_stream_id);
     }
-  } else {
-    MS_LOG(ERROR) << "Memory manager is nullptr, please check logic.";
   }
   return true;
 }
