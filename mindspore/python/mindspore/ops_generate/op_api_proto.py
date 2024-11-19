@@ -14,7 +14,10 @@
 # ============================================================================
 
 """Tensor Func Proto module for defining tensor_py function prototypes and their arguments."""
+import os
 from collections import defaultdict
+import ast
+from template import WORK_PATH
 import gen_constants as K
 
 
@@ -27,15 +30,32 @@ class OpApiProto:
                  func_name,
                  op_proto,
                  py_method,
+                 kw_only_args,
                  ascend,
                  gpu,
                  cpu):
         self.func_name = func_name
         self.op_proto = op_proto
         self.py_method = py_method
+        self.kw_only_args = kw_only_args
         self.ascend = ascend
         self.gpu = gpu
         self.cpu = cpu
+
+
+def get_tensor_method_ast_dict():
+    """
+        Generates a dictionary mapping function names to their Abstract Syntax Tree (AST) nodes
+        for all functions defined in the 'tensor_method.py' file.
+    """
+    tensor_method_ast_dict = dict()
+    tensor_method_file = os.path.join(os.path.dirname(os.path.realpath(__file__)), '../ops/tensor_method.py')
+    with open(tensor_method_file, "r", encoding="utf-8") as file:
+        tree = ast.parse(file.read(), filename=tensor_method_file)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.FunctionDef):
+            tensor_method_ast_dict[node.name] = node
+    return tensor_method_ast_dict
 
 
 def load_api_protos_from_yaml(tensor_func_yaml_data, op_protos, deprecated_op_protos):
@@ -48,6 +68,7 @@ def load_api_protos_from_yaml(tensor_func_yaml_data, op_protos, deprecated_op_pr
     for deprecated_op_proto in deprecated_op_protos:
         op_protos_dict[deprecated_op_proto.op_name] = deprecated_op_proto
     tensor_method_protos = defaultdict(list)
+    tensor_method_def_ast_dict = get_tensor_method_ast_dict()
     mint_func_protos = defaultdict(list)
     alias_api_mapping = defaultdict(list)
     for func_name, tensor_func_data in tensor_func_yaml_data.items():
@@ -67,6 +88,10 @@ def load_api_protos_from_yaml(tensor_func_yaml_data, op_protos, deprecated_op_pr
             if py_method == '':
                 raise TypeError(
                     f'For generating tensor functions, py method should not be empty. Func name is {func_name}')
+            if py_method not in tensor_method_def_ast_dict:
+                raise TypeError(f"{py_method} is not defined in tensor_method.py.")
+            kw_only_args = func_data.get('kwonlyargs', None)
+            check_kw_only_args(kw_only_args, op_name, op_proto, py_method, tensor_method_def_ast_dict)
             ascend = func_data.get('Ascend', 'aclnn')
             gpu = func_data.get('GPU', 'aclnn')
             cpu = func_data.get('CPU', 'aclnn')
@@ -84,13 +109,31 @@ def load_api_protos_from_yaml(tensor_func_yaml_data, op_protos, deprecated_op_pr
                     f"'method, function', or 'function, method'. File name is {func_name}.yaml")
 
             proto = OpApiProto(func_name=func_name, op_proto=op_proto,
-                               py_method=py_method, ascend=ascend, gpu=gpu, cpu=cpu)
+                               py_method=py_method, kw_only_args=kw_only_args, ascend=ascend, gpu=gpu, cpu=cpu)
             if 'method' in interface:
                 tensor_method_protos[func_name].append(proto)
             if 'function' in interface:
                 mint_func_protos[func_name].append(proto)
 
     return tensor_method_protos, mint_func_protos, alias_api_mapping
+
+
+def check_kw_only_args(kw_only_args, op_name, op_proto, py_method, tensor_method_def_ast_dict):
+    if kw_only_args:
+        kw_only_args = kw_only_args.split(',')
+        op_args = op_proto.op_args
+        kw_args_start_idx = len(op_args) - len(kw_only_args)
+        node = tensor_method_def_ast_dict[py_method]
+        tensor_method_kwonlyarg = [arg.arg for arg in node.args.kwonlyargs]
+        if tensor_method_kwonlyarg != kw_only_args:
+            raise TypeError(f"The order of kwonlyargs in {py_method} should be consistent with the definition.")
+        for idx, kw_arg in enumerate(kw_only_args):
+            kw_args_idx = kw_args_start_idx + idx
+            if kw_args_idx > len(op_args) or kw_arg != op_args[kw_args_idx].arg_name:
+                raise TypeError(
+                    f"For generating tensor functions {op_name}, "
+                    f"the order of kwonlyargs should be consistent with the definition in the YAML. "
+                    f"The different position kwonlyargs is {kw_arg}")
 
 
 def _get_op_name_from_op_yaml(func_name: str, func_data: dict) -> str:
