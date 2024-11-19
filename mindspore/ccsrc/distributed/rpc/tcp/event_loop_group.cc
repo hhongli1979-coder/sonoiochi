@@ -34,7 +34,7 @@ constexpr size_t kOffset_2 = 2;
 constexpr size_t kOffset_4 = 4;
 constexpr size_t kOffset_8 = 8;
 constexpr size_t kOffset_16 = 16;
-constexpr size_t kEventLoopGroupMaxSize = 1024;
+constexpr size_t kEventLoopGroupDefaultSize = 8;
 static const char kEventLoopGroupNamePrefix[] = "ELGroup-";
 
 size_t CalcFloorSize(size_t size) {
@@ -47,23 +47,29 @@ size_t CalcFloorSize(size_t size) {
   return (ret + kOffset_1) >> kOffset_1;
 }
 
-size_t DetermininateGroupSize(size_t group_size) {
+size_t DeterminateGroupSize(size_t group_size) {
   auto max_size = std::thread::hardware_concurrency();
-  size_t size = 0;
-  if (group_size >= max_size || group_size == 0) {
-    MS_LOG(WARNING) << "Event loop group size is : " << group_size << ", change group size to cpu size : " << max_size
+  if (group_size == 0) {
+    MS_LOG(WARNING) << "Event loop group threads size is 0, change to default size : " << kEventLoopGroupDefaultSize
                     << ".";
-    group_size = max_size;
+    group_size = kEventLoopGroupDefaultSize;
   }
-  size = CalcFloorSize(group_size);
+
+  size_t size = CalcFloorSize(group_size);
+  if (size > max_size) {
+    MS_LOG(INTERNAL_EXCEPTION) << "The value of event loop threads size : " << size << " (group size : " << group_size
+                               << ") is exceeds the number of CPU cores : " << max_size
+                               << ", which is cause performance degradation. This configuration is not legal.";
+  }
+
   return size > kOffset_2 ? size : kOffset_2;
 }
 }  // namespace
 
 EventLoopGroup::EventLoopGroup(size_t group_size) {
-  group_size_ = DetermininateGroupSize(group_size);
-  MS_LOG(INFO) << "Event loop group constructed, real group size : " << group_size_ << ", input size : " << group_size
-               << ".";
+  group_size_ = DeterminateGroupSize(group_size);
+  MS_LOG(INFO) << "Event loop group constructed, real threads size : " << group_size_
+               << ", configured threads size : " << group_size << ".";
 }
 
 EventLoopGroup::~EventLoopGroup() {
