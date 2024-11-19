@@ -15,6 +15,7 @@
 
 '''test tensor index'''
 
+import os
 import mindspore as ms
 from mindspore import Tensor, ops, context, nn
 from mindspore.ops.composite import GradOperation
@@ -354,7 +355,8 @@ def _run_and_compare(test_func, data):
         return
 
     if RUN_MODE == DEBUG_GRAPH:
-        context.set_context(save_graphs=IR_LEVEL, save_graphs_path='./IR')
+        os.environ["MS_DEV_SAVE_GRAPHS"] = str(IR_LEVEL)
+        os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./IR")
         if DYNAMIC_LEVEL == 0:
             graph_out = ms.jit()(test_func)(data)
         elif DYNAMIC_LEVEL == 1:
@@ -372,7 +374,8 @@ def _run_and_compare(test_func, data):
     print("Running with pynative mode...")
     pynative_out = test_func(data)
     print("Running with graph mode...")
-    context.set_context(save_graphs=IR_LEVEL, save_graphs_path='./IR')
+    os.environ["MS_DEV_SAVE_GRAPHS"] = str(IR_LEVEL)
+    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./IR")
     dim_unknown_shape = ()
     for _ in data.shape:
         dim_unknown_shape += (None,)

@@ -8,7 +8,8 @@ from mindspore.common.initializer import TruncatedNormal
 from tests.mark_utils import arg_mark
 
 
-# context.set_context(save_graphs = True, save_graphs_path="./grahp_jit")
+# os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+# os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./graph_jit")
 def conv(in_channels, out_channels, kernel_size, stride=1, padding=0):
     """weight initial for conv layer"""
     weight = weight_variable()

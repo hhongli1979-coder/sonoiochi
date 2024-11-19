@@ -325,7 +325,8 @@ def test_resnet50_lazyinline():
     os.environ['MS_DEV_DUMP_IR_PASSES'] = "hwopt_d_after_stream_assign"
     context.set_context(mode=context.GRAPH_MODE, jit_config={"jit_level": "O2"})
     ir_path = os.path.split(os.path.realpath(__file__))[0] +"/ir"
-    context.set_context(save_graphs=2, save_graphs_path=ir_path)
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(ir_path)
     data = Tensor(np.ones([32, 3, 224, 224]).astype(np.float32) * 0.01)
     label = Tensor(np.ones([32]).astype(np.int32))
     net = resnet50(32, 10)

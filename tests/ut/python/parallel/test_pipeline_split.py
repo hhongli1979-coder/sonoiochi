@@ -542,8 +542,8 @@ def run_pipeline_split_function(pipeline_net, micro_batch_interleaved=1):
 class TestPipelineSplitWithNoOptimizer:
     def setup_method(self):
         self.output_path = './graphs' + self.__str__()
-        context.set_context(save_graphs=2,
-                            save_graphs_path=self.output_path)
+        os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+        os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(self.output_path)
 
     def teardown_method(self):
         shutil.rmtree(self.output_path)

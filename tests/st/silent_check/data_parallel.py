@@ -14,6 +14,7 @@
 # ============================================================================
 
 import sys
+import os
 import numpy as np
 import mindspore as ms
 import mindspore.dataset as ds
@@ -25,7 +26,8 @@ from mindspore.communication import init, get_rank, get_group_size
 
 ms.set_context(max_device_memory="2GB")
 ms.set_context(mode=ms.GRAPH_MODE, jit_level='O0')
-ms.set_context(save_graphs=True, save_graphs_path='ms_graphs')
+os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath('ms_graphs')
 ms.set_auto_parallel_context(parallel_mode=ms.ParallelMode.DATA_PARALLEL, gradients_mean=True)
 init()
 ms.set_seed(1)

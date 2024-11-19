@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 
+import os
 import numpy as np
 from tests.mark_utils import arg_mark
 import mindspore.context as context
@@ -46,7 +47,8 @@ class CustomNet(Cell):
 
 
 def get_output(i0, i1, i2, enable_graph_kernel=False):
-    context.set_context(enable_graph_kernel=enable_graph_kernel, save_graphs=False)
+    context.set_context(enable_graph_kernel=enable_graph_kernel)
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
     net = CustomNet()
     mx_a = i0
     mx_b1 = i1 * 3

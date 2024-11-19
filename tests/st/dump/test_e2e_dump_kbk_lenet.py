@@ -263,7 +263,9 @@ def test_ascend_kbk_lenet_op_fullname():
     Expectation: Op fullname in dump execution order file should be changeless.
     """
     context.set_context(jit_level='O0')
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", save_graphs=True, save_graphs_path="./irs")
+    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./irs")
     os.environ['GLOG_v'] = '1'
     run_trans_flag_execution_order("test_e2e_dump_lenet")
     del os.environ['GLOG_v']

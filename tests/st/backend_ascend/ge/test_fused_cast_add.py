@@ -26,10 +26,9 @@ before_opt_ge_prefix = "hwopt_d_before_opt_ge"
 last_ms_backend_graph_prefix = "anf_graph_after"
 cast_operator_keyword = "Cast("
 
-context.set_context(mode=context.GRAPH_MODE,
-                    device_target="Ascend",
-                    save_graphs=True,
-                    save_graphs_path=ir_dir)
+context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath(ir_dir)
 
 
 def check_file_exists(startswith, path=ir_dir):

@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+import os
 import mindspore as ms
 import mindspore.dataset as ds
 import mindspore.nn as nn
@@ -125,7 +126,8 @@ def create_dataset(dataset_path, do_train, batch_size=32, train_image_size=28, t
 
 def set_parameter():
     """set_parameter"""
-    ms.set_context(mode=ms.PYNATIVE_MODE, device_target=config.device_target, save_graphs=False)
+    ms.set_context(mode=ms.PYNATIVE_MODE, device_target=config.device_target)
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
     init()
     ms.set_auto_parallel_context(device_num=config.device_num,
                                  parallel_mode=ms.ParallelMode.DATA_PARALLEL,
