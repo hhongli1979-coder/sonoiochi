@@ -26,6 +26,7 @@
 #include "include/common/debug/anf_ir_dump.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_name.h"
 #include "mindspore/ops/op_def/math_ops.h"
+#include "mindspore/ops/op_def/other_ops.h"  // collective communication operations
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
 
 namespace mindspore {
@@ -45,6 +46,7 @@ enum OpType {
   OP_REDUCE,
   OP_SLICE,
   OP_MATMUL,
+  OP_COMM,
 };
 
 ShapeVector GetAxisList(const AnfNodePtr &axis_input) {
@@ -110,6 +112,7 @@ static std::unordered_map<std::string, std::pair<OpType, int>> op_type_map = {
   {"ReduceSum", {OP_REDUCE, dvm::ReduceOpType::kSum}},
   {"Slice", {OP_SLICE, 0}},
   {"StridedSlice", {OP_SLICE, 1}},
+  {"AllReduce", {OP_COMM, 0}},
   {ops::kNameMatMul, {OP_MATMUL, 0}},
   {ops::kNameBatchMatMul, {OP_MATMUL, 0}},
 };
@@ -260,6 +263,10 @@ class OpBuilder {
         HandlerMatMulOp(node, prim, prim_name);
         break;
       }
+      case OP_COMM: {
+        HandlerCollectiveCommOp(node);
+        break;
+      }
       default:
         MS_LOG(EXCEPTION) << op_type->second << " is unsupported op type.";
         break;
@@ -338,6 +345,13 @@ class OpBuilder {
       auto op = kernel_->Copy(GetInput(input, start_ref, size_ref));
       EmitOp(node, op);
     }
+  }
+
+  void HandlerCollectiveCommOp(const CNodePtr &node) {
+    MS_LOG(WARNING) << "====== HandlerCollectiveCommOp Start";
+    auto op = kernel_->AllReduce(GetInput(node->input(kIndex1)));
+    EmitOp(node, op);
+    MS_LOG(WARNING) << "====== HandlerCollectiveCommOp End";
   }
 
   void HandlerMatMulOp(const CNodePtr &node, const PrimitivePtr &prim, const std::string &prim_name) {
@@ -540,6 +554,24 @@ FuncGraphPtr GetNodeFuncGraph(const AnfNodePtr &node) {
   return func_graph;
 }
 
+bool HasCollectiveCommOp(const AnfNodePtrList &nodes, std::string &group_name) {
+  static const std::unordered_set<std::string> comm_ops = {
+    prim::kPrimAllGather->name(), prim::kPrimReduceScatter->name(), prim::kPrimAllReduce->name()};
+  for (const auto &node : nodes) {
+    if (!node->isa<CNode>()) {
+      continue;
+    }
+    auto prim = GetCNodePrimitive(node);
+    MS_EXCEPTION_IF_NULL(prim);
+    if (comm_ops.count(prim->name()) != 0) {
+      group_name = GetValue<std::string>(prim->GetAttr(kAttrGroup));
+      MS_LOG(WARNING) << "======= Group name: " << group_name;
+      return true;
+    }
+  }
+  return false;
+}
+
 class DvmKernelBuilder {
  public:
   DvmKernelBuilder(const AnfNodePtr &node, bool is_dynamic) : node_(node), is_dynamic_(is_dynamic) {
@@ -623,11 +655,16 @@ class SingleDvmKernelBuilder : public DvmKernelBuilder {
                    const std::vector<AnfNodePtr> &outputs) override {
     // Create kernel mod
     auto nodes = TopoSort(out_node);
+    std::string group_name;
+    bool has_comm_op = HasCollectiveCommOp(nodes, group_name);
     if (outputs.size() > 1) {
       nodes.pop_back();  // exclude maketuple
     }
     auto kernel_type = GetKernelType(&nodes);
     kernel_mod_ = std::make_shared<SingleDvmKernelMod>(kernel_type, kernel_name_, kernel_full_name_);
+    if (has_comm_op) {
+      kernel_mod_->InitCommInfo(group_name);
+    }
     auto inputs_type = AnfAlgo::GetAllInputDeviceTypes(node_);
     auto outputs_type = AnfAlgo::GetAllOutputDeviceTypes(node_);
     kernel_mod_->Initialize(inputs_type, outputs_type);
@@ -690,6 +727,13 @@ class ParallelDvmKernelBuilder : public DvmKernelBuilder {
     kernel_mod_->Initialize(inputs_type, outputs_type);
     const auto &output_groups = GetOutputGroups(sub_graph_count_, outputs);
     const auto &total_nodes = GetSubGraphs(output_groups);
+    std::string group_name = "";
+    bool has_comm_op = std::any_of(total_nodes.begin(), total_nodes.end(), [&group_name](const AnfNodePtrList &nodes) {
+      return HasCollectiveCommOp(nodes, group_name);
+    });
+    if (has_comm_op) {
+      MS_LOG(EXCEPTION) << "NOT SUPPORTED";
+    }
     std::vector<OpBuilder> builders;
     builders.reserve(sub_graph_count_);
     const auto &params = graph->parameters();
