@@ -27,7 +27,8 @@ from mindspore.common.initializer import initializer
 ms.set_context(mode=ms.GRAPH_MODE)
 ms.set_context(max_device_memory="2GB")
 if os.environ.get("MS_SAVE_GRAPHS") == "1":
-    ms.set_context(save_graphs=True, save_graphs_path='ms_graphs')
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath('ms_graphs')
 ms.set_auto_parallel_context(parallel_mode=ms.ParallelMode.SEMI_AUTO_PARALLEL)
 init()
 ms.set_seed(1)

@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """ test amp """
+import os
 import mindspore as ms
 from mindspore.train import amp
 from mindspore import nn, ops
@@ -146,7 +147,9 @@ def test_net_with_class_function():
     Description: Network has class function, check whether casts are inserted correctly.
     Expectation: Success.
     """
-    ms.set_context(mode=ms.GRAPH_MODE, save_graphs=True, save_graphs_path="./graphs")
+    ms.set_context(mode=ms.GRAPH_MODE)
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./graphs")
     network = NetWithClassFunction()
     x = ms.Tensor(np.ones([1, 1, 4, 4]), ms.float32)
     y = network(x)

@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 import pytest
+import os
 import numpy as np
 import mindspore as ms
 import mindspore.context as context
@@ -24,7 +25,8 @@ from tests.mark_utils import arg_mark
 # pylint: disable=not-callable
 
 def set_mode(mode):
-    context.set_context(device_target="Ascend", save_graphs=False)
+    context.set_context(device_target="Ascend")
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
     if mode == "GE":
         context.set_context(mode=context.GRAPH_MODE,
                             jit_config={"jit_level": "O2"})

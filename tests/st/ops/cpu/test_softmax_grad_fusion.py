@@ -14,8 +14,8 @@
 # ============================================================================
 from tests.mark_utils import arg_mark
 
+import os
 import numpy as np
-import pytest
 
 import mindspore as ms
 import mindspore.nn as nn
@@ -24,7 +24,8 @@ from mindspore import context
 from mindspore.ops import operations as P
 
 context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
-context.set_context(save_graphs=True, save_graphs_path='./SoftmaxGrad_ir/')
+os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath('./SoftmaxGrad_ir/')
 
 
 class OriginNet(nn.Cell):

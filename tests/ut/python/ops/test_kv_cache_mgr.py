@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """ test array ops """
+import os
 import numpy as np
 import mindspore as ms
 import mindspore.context as context
@@ -38,7 +39,9 @@ def test_kv_cache_mgr():
     Description: KVCacheMgr test.
     Expectation: Success.
     """
-    context.set_context(mode=context.GRAPH_MODE, save_graphs=True, save_graphs_path='./ir')
+    context.set_context(mode=context.GRAPH_MODE)
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "2"
+    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./ir")
     B, H, S, D = 8, 8, 1024, 128
     curr = Tensor(np.ones((B, H, 1, D)), ms.float16)
     index = Tensor([1, 2, 3, 4, 5, 6, 7, 8], ms.int32)

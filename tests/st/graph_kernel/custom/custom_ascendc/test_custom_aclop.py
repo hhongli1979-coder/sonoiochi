@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 
+import os
 import pytest
 from tests.mark_utils import arg_mark
 import numpy as np
@@ -59,7 +60,9 @@ def test_custom_add_aclop(context_mode):
     """
     context.set_context(jit_level='O0')
 
-    context.set_context(mode=context_mode, save_graphs=False, save_graphs_path="./graphs")
+    context.set_context(mode=context_mode)
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./graphs")
     x = np.ones([8, 2048]).astype(np.float16)
     y = np.ones([8, 2048]).astype(np.float16)
     z = np.random.rand(8, 2048)
@@ -79,7 +82,9 @@ def test_custom_add_aclop_dynamic(context_mode):
     """
     context.set_context(jit_level='O0')
 
-    context.set_context(mode=context_mode, save_graphs=False, save_graphs_path="./graphs")
+    context.set_context(mode=context_mode)
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./graphs")
     x = np.ones([8, 2048]).astype(np.float16)
     y = np.ones([8, 2048]).astype(np.float16)
     z = np.random.rand(8, 2048)
@@ -99,7 +104,9 @@ def test_custom_add_aclop_graph():
     Expectation: the result match with numpy result
     """
     context.set_context(jit_level='O2')
-    context.set_context(mode=context.GRAPH_MODE, save_graphs=False, save_graphs_path="./graphs")
+    context.set_context(mode=context.GRAPH_MODE)
+    os.environ["MS_DEV_SAVE_GRAPHS"] = "0"
+    os.environ["MS_DEV_SAVE_GRAPHS_PATH"] = os.path.realpath("./graphs")
     x = np.ones([8, 2048]).astype(np.float16)
     y = np.ones([8, 2048]).astype(np.float16)
     z = np.random.rand(8, 2048).astype(np.float16)
