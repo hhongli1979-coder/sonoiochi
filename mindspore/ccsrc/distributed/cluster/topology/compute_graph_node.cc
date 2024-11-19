@@ -312,6 +312,8 @@ bool ComputeGraphNode::Heartbeat() {
         auto nodes_num = resp_msg.nodes_num();
         auto abnormal_nodes_num = resp_msg.abnormal_nodes_num();
         if (abnormal_nodes_num > 0 && !recovery::IsEnableRecovery()) {
+          MS_LOG(WARNING) << "+++=== ComputeGraphNode::Heartbeat(),,recovery::IsEnableRecovery(): "
+                          << recovery::IsEnableRecovery();
           topo_state_ = TopoState::kFailed;
           if (abnormal_callback_ != nullptr) {
             (*abnormal_callback_)();
