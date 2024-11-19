@@ -24,14 +24,20 @@
 #include "include/common/utils/python_adapter.h"
 #include "mindspore/ccsrc/include/backend/distributed/embedding_cache/embedding_cache_utils.h"
 #include "pybind_api/ir/tensor_index_py.h"
-#include "pybind_api/ir/hook_py.h"
 #include "include/common/profiler.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "runtime/pynative/op_executor.h"
 #include "runtime/pipeline/pipeline.h"
 #include "include/backend/mbuf_device_address.h"
+#include "pybind_api/ir/tensor_func_reg.h"
 
 namespace mindspore {
+namespace pynative::autograd {
+struct RegisterHook {
+  uint64_t static RegisterTensorBackwardHook(const tensor::Tensor &tensor, const py::function &hook);
+  static void RemoveTensorBackwardHook(uint64_t id);
+};
+}  // namespace pynative::autograd
 namespace tensor {
 namespace {
 struct TensorToNumpyRegister {
@@ -694,6 +700,22 @@ py::array TensorPy::AsNumpyOfSlice(const Tensor &tensor, const int32_t param_key
   return data_numpy->py_array(owner);
 }
 
+py::object TensorPy::TensorGetItem(const py::object &self, const py::object &py_index) {
+  if (MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kAscendDevice ||
+      common::GetEnv("MS_PYNATIVE_CONFIG_STATIC_SHAPE") == "1") {
+    return self.attr("_getitem_origin")(py_index);
+  }
+  return self.attr("_getitem")(py_index);
+}
+
+py::object TensorPy::TensorSetItem(const py::object &self, const py::object &py_index, const py::object &py_value) {
+  if (MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kAscendDevice ||
+      common::GetEnv("MS_PYNATIVE_CONFIG_STATIC_SHAPE") == "1") {
+    return self.attr("_setitem_origin")(py_index, py_value);
+  }
+  return self.attr("_setitem")(py_index, py_value);
+}
+
 static ShapeVector GetShapeFromTuple(const py::tuple &tuple) {
   ShapeVector shape;
   const size_t size = tuple.size();
@@ -729,8 +751,8 @@ void RegMetaTensor(const py::module *m) {
   // Define python Tensor class.
   // dtype should define before Tensor, because Tensor init depend dtype
   (void)py::class_<BaseTensor, MetaTensor, std::shared_ptr<BaseTensor>>(*m, "BaseTensor");
-  (void)py::class_<Tensor, BaseTensor, std::shared_ptr<Tensor>>(*m, "Tensor")
-    .def(py::init([](const Tensor &tensor) { return std::make_shared<Tensor>(tensor); }), py::arg("input"))
+  auto tensor_class = py::class_<Tensor, BaseTensor, std::shared_ptr<Tensor>>(*m, "Tensor");
+  tensor_class.def(py::init([](const Tensor &tensor) { return std::make_shared<Tensor>(tensor); }), py::arg("input"))
     .def(py::init([](const Tensor &tensor, const TypePtr &type_ptr) {
            TypeId data_type = type_ptr ? type_ptr->type_id() : kTypeUnknown;
            if (data_type == kTypeUnknown || tensor.data_type() == data_type) {
@@ -849,6 +871,8 @@ void RegMetaTensor(const py::module *m) {
     .def("_flatten_tensors", Tensor::FlattenTensors, py::arg("fusion_size") = 0)
     .def("setitem_index_info", TensorIndex::SetItemIndexInfo)
     .def("getitem_index_info", TensorIndex::GetItemIndexInfo)
+    .def("__getitem__", TensorPy::TensorGetItem)
+    .def("__setitem__", TensorPy::TensorSetItem)
     .def("_is_flattened", Tensor::IsFlattened)
     .def("_get_flattened_tensors", Tensor::GetFlattenedTensors)
     .def("_get_fusion_size", Tensor::GetFusionSize)
@@ -1051,25 +1075,25 @@ void RegMetaTensor(const py::module *m) {
     .def("is_contiguous", &Tensor::is_contiguous)
     .def("stride", &Tensor::stride)
     .def("storage_offset", &Tensor::storage_offset)
-    .def("register_hook", &RegisterHook::RegisterTensorBackwardHook)
-    .def("remove_hook", &RegisterHook::RemoveTensorBackwardHook)
+    .def("register_hook", &pynative::autograd::RegisterHook::RegisterTensorBackwardHook)
+    .def("remove_hook", &pynative::autograd::RegisterHook::RemoveTensorBackwardHook)
     .def("__str__", &Tensor::ToString)
     .def("__repr__", &Tensor::ToStringRepr)
     .def("_offload", &TensorPy::Offload)
     .def("set_device_address", &TensorPy::SetDeviceAddress, py::arg("addr"), py::arg("shape"), py::arg("dtype"))
-    .def(
-      py::pickle(
-        [](const Tensor &t) {  // __getstate__
-          /* Return a tuple that fully encodes the state of the object */
-          return py::make_tuple(TensorPy::SyncAsNumpy(t));
-        },
-        [](const py::tuple &t) {  // __setstate__
-          if (t.size() != 1) {
-            throw std::runtime_error("Invalid state!");
-          }
-          /* Create a new C++ instance */
-          return TensorPy::MakeTensor(t[0].cast<py::array>());
-        }));
+    .def(py::pickle(
+      [](const Tensor &t) {  // __getstate__
+        /* Return a tuple that fully encodes the state of the object */
+        return py::make_tuple(TensorPy::SyncAsNumpy(t));
+      },
+      [](const py::tuple &t) {  // __setstate__
+        if (t.size() != 1) {
+          throw std::runtime_error("Invalid state!");
+        }
+        /* Create a new C++ instance */
+        return TensorPy::MakeTensor(t[0].cast<py::array>());
+      }));
+  RegTensorFunc(&tensor_class);
 }
 
 template <typename T>
