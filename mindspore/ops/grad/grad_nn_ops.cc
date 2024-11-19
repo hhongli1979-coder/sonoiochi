@@ -2856,6 +2856,29 @@ REG_BPROP_BUILDER("MaxUnpool2D").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   return {dx, dargmax};
 });
 
+REG_BPROP_BUILDER("MaxUnpool2DExt").SetUnusedInputs({i0, i2, i3, i4, i5, i6}).SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto indices = ib->GetInput(kIndex1);
+  auto kernel_size = ib->GetInput(kIndex2);
+  auto strides = ib->GetInput(kIndex3);
+  auto padding = ib->GetInput(kIndex4);
+  auto output_shape = ib->GetInput(kIndex5);
+  auto dout = ib->GetInput(kIndex7);
+  auto input_shape = ib->GetShape(input);
+  NodePtr dx;
+  if (input_shape.size() != 0) {
+    dx = ib->Emit("GatherD", {dout, ib->Value<int64_t>(-1), indices});
+  } else {
+    dx = ib->OutZeros(indices);
+  }
+  return {dx,
+          ib->OutZeros(indices),
+          ib->OutZeros(kernel_size),
+          ib->OutZeros(strides),
+          ib->OutZeros(padding),
+          ib->OutZeros(output_shape)};
+});
+
 REG_BPROP_BUILDER("MaxUnpool3D").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto argmax = ib->GetInput(kIndex1);

@@ -236,6 +236,8 @@ from mindspore.ops.function.nn_func import hardswish  # pylint: disable=W0611
 from mindspore.ops.auto_generate import mish_ext as mish  # pylint: disable=W0611
 # 238
 from mindspore.ops.auto_generate import l1_loss_ext as l1_loss  # pylint: disable=W0611
+#254
+from mindspore.ops.auto_generate import max_unpool2d_ext as max_unpool2d
 
 # 257
 
@@ -857,6 +859,9 @@ __all__ = [
 
     # 100
 
+    # 254
+    'max_unpool2d',
+
     # 323
 
     # 324
@@ -871,9 +876,7 @@ __all__ = [
     # 258
     'mse_loss',
     # 259
-
     'adaptive_avg_pool1d',
-
     'adaptive_avg_pool2d',
     # 393
     'dropout2d',
