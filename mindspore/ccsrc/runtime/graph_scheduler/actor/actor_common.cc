@@ -704,5 +704,9 @@ std::string GenerateActorIdByKernel(const AnfNodePtr &node) {
   actor_ids[node.get()] = id;
   return id;
 }
+
+bool IsInferPhase(const std::string &phase) {
+  return phase.find("prefill") != std::string::npos || phase.find("increment") != std::string::npos;
+}
 }  // namespace runtime
 }  // namespace mindspore
