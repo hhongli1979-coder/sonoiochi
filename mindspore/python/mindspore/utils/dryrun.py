@@ -16,14 +16,20 @@ def mock(mock_val, *args):
             return args[0]()
         return args[0]
     return args[0](*args[1:])
-
-def inject_traceback(method):
-    def new_method(*args, **kwargs):
-        if os.environ.get('MS_SIMULATION_LEVEL') != None:
-            stack_str = traceback.format_list(traceback.extract_stack())
-            logger.warning("In dryrun mode, you cannot obtain real tensor value, and the traceback is {%s}", stack_str)
-        return method(*args, **kwargs)
-    return new_method
+class InjectTraceBack():
+    def __init__(self):
+        self.stack_str_set = set()
+    def inject(method):
+        def new_method(self, *args, **kwargs):
+            if os.environ.get('MS_SIMULATION_LEVEL') != None:
+                stack_list = traceback.format_list(traceback.extract_stack())
+                stack_str = "".join(stack_list)
+                if "Parameter" not in stack_str and stack_str not in self.stack_str_set:
+                    self.stack_str_set.add(stack_str)
+                    logger.warning("In dryrun mode, you cannot obtain real tensor value, and the traceback is {%s}",
+                                   stack_list)
+            return method(*args, **kwargs)
+        return new_method
 
 def no_inject_traceback_for_print(self):
     if is_stub_tensor(self):
@@ -37,8 +43,9 @@ def no_inject_traceback_for_print(self):
 
 # for Tensor.__int__/Tensor.__float__/Tensor.__index__/Tensor.item/Tensor.tolist/Tensor.__bool__,
 # these func use asnumpy(), no repeat inject_traceback.
-Tensor.asnumpy = inject_traceback(Tensor.asnumpy)
-StubTensor.asnumpy = inject_traceback(StubTensor.asnumpy)
+obj = InjectTraceBack()
+Tensor.asnumpy = obj.inject(Tensor.asnumpy)
+StubTensor.asnumpy = obj.inject(StubTensor.asnumpy)
 
 Tensor.__str__ = no_inject_traceback_for_print
 StubTensor.__str__ = no_inject_traceback_for_print
