@@ -949,6 +949,41 @@ Status SortInfo::GetAttrs() {
 
 Status GeLUInfo::InferForwardCommunicationByLayout() { return SUCCESS; }
 
+// SwigluInfo(inputs, dim)
+Status SwigluInfo::GetAttrs() {
+  std::string op_name = GetPrimNameFromInfoName(this->name_);
+  std::optional<std::vector<int64_t>> axis_opt = GetArrayValueFromInputs<int64_t>(input_value_, op_name, DIM);
+
+  if (!axis_opt.has_value()) {
+    MS_LOG(ERROR) << name_ << " : has no axis value.";
+    return FAILED;
+  }
+
+  std::vector<int64_t> axis_val = axis_opt.value();
+  if (axis_val.empty()) {
+    MS_LOG(ERROR) << name_ << " axis doesn't have value.";
+    return FAILED;
+  }
+  axis_.swap(axis_val);
+  MS_LOG(INFO) << name_ << " : The axis is tuple, value is " << ListToString(axis_);
+
+  if (input_value_.size() != ops::GetOpInputsNum(op_name)) {
+    MS_LOG(ERROR) << name_ << " : Inputs shape size or outputs shape size is wrong.";
+    return FAILED;
+  }
+
+  // for example: tensor dimension is 4, then axis range [-4, 3]
+  int64_t dim = SizeToLong(inputs_shape_.at(0).size());
+  auto it =
+    std::find_if(axis_.begin(), axis_.end(), [dim](int64_t element) { return ((element >= dim) || (element < -dim)); });
+  if (it != axis_.end()) {
+    MS_LOG(ERROR) << name_ << " : The axis(" << *it << ") is out of range[" << (-dim) << ", " << (dim - 1) << "].";
+    return FAILED;
+  }
+
+  return SUCCESS;
+}
+
 REGISTER(ActivationInfo);
 REGISTER(GeLUInfo);
 REGISTER(ClampScalarInfo);
@@ -990,5 +1025,6 @@ REGISTER(L2LossInfo);
 REGISTER(ErfinvInfo);
 REGISTER(InvertInfo);           // has not bprop
 REGISTER(PopulationCountInfo);  // has not bprop
+REGISTER(SwigluInfo);
 }  // namespace parallel
 }  // namespace mindspore
