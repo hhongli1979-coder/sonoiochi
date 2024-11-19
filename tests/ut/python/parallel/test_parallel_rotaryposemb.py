@@ -18,9 +18,9 @@ import numpy as np
 from mindspore import Tensor, context
 from mindspore.nn import Cell
 from mindspore.ops.auto_generate import RotaryPositionEmbedding
+from mindspore.ops import operations as P
 import mindspore.common.dtype as mstype
 from parallel.utils.utils import compile_net
-from mindspore.ops import operations as P
 
 
 def setup_function():
@@ -45,7 +45,7 @@ class Net(Cell):
 
 def test_rotarypositionembedding_auto_parallel():
     """
-    Feature: test AddN auto parallel
+    Feature: test RotaryPosEmb auto parallel
     Description: auto parallel
     Expectation: compile success
     """
@@ -56,12 +56,16 @@ def test_rotarypositionembedding_auto_parallel():
     net = Net(strategy)
     compile_net(net, x_, sin_, cos_)
 
-
 def test_rotarypositionembedding_auto_parallel_strategy_error():
-    with pytest.raises(ValueError) as raise_info:
-        strategy = ((4, 1, 2, 1), (4, 1, 1, 1), (4, 1, 1, 1))
+    """
+    Feature: test RotaryPosEmb auto parallel
+    Description: auto parallel
+    Expectation: compile success
+    """
+    with pytest.raises(RuntimeError) as raise_info:
+        strategy = ((4, 1, 1, 2), (4, 1, 1, 2), (4, 1, 1, 2))
         context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8,
-                                        global_rank=0)
+                                          global_rank=0)
         net = Net(strategy)
         compile_net(net, x_, sin_, cos_)
-    assert "shard strategy must be: " in str(raise_info.value)
+    assert "RotaryPositionEmbedding init failed" in str(raise_info.value)
