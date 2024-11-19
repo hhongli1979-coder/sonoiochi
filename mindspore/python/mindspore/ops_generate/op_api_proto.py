@@ -70,24 +70,28 @@ def load_api_protos_from_yaml(tensor_func_yaml_data, op_protos, deprecated_op_pr
             ascend = func_data.get('Ascend', 'aclnn')
             gpu = func_data.get('GPU', 'aclnn')
             cpu = func_data.get('CPU', 'aclnn')
-            interface = func_data.get('interface')
-            if interface is None:
+            interface_raw = func_data.get('interface')
+            if interface_raw is None:
                 raise ValueError(
-                    f"For generating tensor or functional interfaces, field interface must exist. "
-                    f"Op name is {func_name}")
+                    f"For generating tensor or functional interfaces, field 'interface' must exist. "
+                    f"Op name is {func_name}"
+                )
 
-            interface = ', '.join(part.strip() for part in interface.split(','))
+            valid_interfaces = {'tensor', 'function'}
+            interfaces = set(part.strip() for part in interface_raw.split(','))
 
-            if interface not in {'method', 'function', 'method, function', 'function, method'}:
+            if not interfaces.issubset(valid_interfaces):
                 raise ValueError(
-                    f"The value of field 'interface' must be one of 'method', 'function', "
-                    f"'method, function', or 'function, method'. File name is {func_name}.yaml")
+                    f"The value of field 'interface' must be one of 'tensor', 'function', "
+                    f"'tensor, function', or 'function, tensor'. File name is {func_name}.yaml"
+                )
 
             proto = OpApiProto(func_name=func_name, op_proto=op_proto,
                                py_method=py_method, ascend=ascend, gpu=gpu, cpu=cpu)
-            if 'method' in interface:
+
+            if 'tensor' in interfaces:
                 tensor_method_protos[func_name].append(proto)
-            if 'function' in interface:
+            if 'function' in interfaces:
                 mint_func_protos[func_name].append(proto)
 
     return tensor_method_protos, mint_func_protos, alias_api_mapping
