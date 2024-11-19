@@ -1280,6 +1280,14 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('addcmul')(self, tensor1, tensor2, value)
 
+    def mul_(self, other):
+        r"""
+        For details, please refer to :func:`mindspore.ops.mul`.
+        """
+        if isinstance(other, (bool, int, float)):
+            return tensor_operator_registry.get("muls_")(self, other)
+        return tensor_operator_registry.get("mul_")(self, other)
+
     def addmm_(self, mat1, mat2, *, beta=1, alpha=1):
         r"""
         For details, please refer to :func:`mindspore.ops.addmm`.
