@@ -15,14 +15,9 @@
 """Checkpoint related classes and functions."""
 
 import os
-from mindspore.train.serialization import save_checkpoint
-from mindspore.parallel._utils import _get_device_num
-from mindspore import _checkparam as Validator
+from mindspore.availability import HATrainController, TrainPhase
 from mindspore.train.callback._callback import Callback
 from mindspore import context
-from mindspore.common.parameter import Parameter
-from mindspore.common.tensor import Tensor
-from mindspore.communication import get_rank, get_group_size
 from mindspore import log as logger
 from mindspore.train.serialization import _get_cur_rank_dp
 from mindspore._c_expression import _repair_device, _stop_device, _tft_sem_post
@@ -258,22 +253,11 @@ class TFTRegister(Callback):
         if device_target != "Ascend" or mode != context.GRAPH_MODE:
             raise ValueError("MindIO adataper only support on Ascend device with GRAPH Mode!")
 
-        # let it raise errors if not install mindio_tft package
         from mindio_ttp import framework_ttp as tft
         self.tft = tft
-        self.global_step = 0
-        Validator.check_non_negative_int(ctrl_port)
-        self.has_init_replica = False
-        self._controller_ip = ctrl_ip
-        self._controller_rank_id = ctrl_rank_id
-        self._controller_port = ctrl_port
-        self.cb_params = None
-        self.device_id = context.get_context("device_id")
-        self._init_tft()
-        self.ckpt_save_path = ckpt_save_path
-        self.assign = mindspore.ops.Assign()
-        self.g_one = Parameter(Tensor([1], dtype=mstype.int32))
-        self.s1 = mindspore.hal.Stream()
+        self.ha_mgr = HATrainController()
+        self.ha_mgr.init(controller_ip=ctrl_ip, controller_port=ctrl_port, ckpt_save_path=ckpt_save_path,
+                         controller_rank=ctrl_rank_id)
 
     def _is_params_consistent(self):
         for key, param in self.cb_params.train_network.parameters_and_names():
@@ -343,32 +327,43 @@ class TFTRegister(Callback):
             run_context (RunContext): Context of the train running. Refer to
                                       :class:`mindspore.train.RunContext` for detail.
         """
-        if self.has_init_replica is False:
-            self.has_init_replica = True
-            self._set_tft_optimizer_replica(run_context)
         cb_params = run_context.original_args()
-        logger.info("START Set optimizer finish step status to TFT. step: {}".format(cb_params.cur_step_num))
-        self.tft.tft_end_updating_os(cb_params.cur_step_num)
+        cur_step_num = cb_params.cur_step_num
+        cur_epoch_num = cb_params.cur_epoch_num
+        # this assign is not graceful, need to modify in feature.
+        self.ha_mgr.handlers.tft.ctx_params.net_outputs = cb_params.net_outputs
         if cb_params.optimizer is not None:
-            self.global_step = int(cb_params.optimizer.global_step.data)
-            self.assign(cb_params.optimizer.tft_g_one_flag, self.g_one)
+            global_step = int(cb_params.optimizer.global_step.data)
         else:
-            self.global_step = int(cb_params.network.optimizer.global_step.data)
-            self.assign(cb_params.network.optimizer.tft_g_one_flag, self.g_one)
-        logger.info("END Set optimizer finish step status to TFT.")
+            global_step = int(cb_params.network.optimizer.global_step.data)
+        self.ha_mgr.update_status(TrainPhase.OPT_UPDATE_END, cur_epoch_num=cur_epoch_num, cur_step_num=cur_step_num,
+                                  global_step=global_step)
 
 
     def on_train_begin(self, run_context):
+        """
+        Handle train begin callback
+
+        Args:
+            run_context (RunContext): Context of the train running. Refer to
+                                      :class:`mindspore.train.RunContext` for detail.
+        """
         cb_params = run_context.original_args()
         sink_size = cb_params.get("sink_size", 0)
         if sink_size > 1:
             raise ValueError("TFT feature doesn't support sink_size > 1.")
         logger.info("Set set args to TFT.")
-        self.tft.tft_set_step_args(cb_params)
-        self.cb_params = cb_params
+        train_network = cb_params.train_network
+        optimizer = cb_params.optimizer if cb_params.optimizer is not None else cb_params.network.optimizer
+        self.ha_mgr.update_status(TrainPhase.TRAIN_START, train_network=train_network, optimizer=optimizer,
+                                  batch_num=cb_params.batch_num)
 
     def end(self, run_context):
-        cur_rank = get_rank()
-        if cur_rank == self._controller_rank_id:
-            self.tft.tft_destroy_controller()
-        self.tft.tft_destroy_processor()
+        """
+        Handle end callback
+
+        Args:
+            run_context (RunContext): Context of the train running. Refer to
+                                      :class:`mindspore.train.RunContext` for detail.
+        """
+        self.ha_mgr.handle_exit()
