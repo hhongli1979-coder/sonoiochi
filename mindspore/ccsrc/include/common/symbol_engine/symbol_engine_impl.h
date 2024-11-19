@@ -71,7 +71,7 @@ class COMMON_EXPORT SymbolEngineImpl : public SymbolEngine {
   std::string ToString() const override { return "SymbolEngine_" + name_; }
   std::string DumpText() const override;
 
-  virtual void BuildSubgraphImpl(const CNodePtr &cnode, const FuncGraphPtr &sub_fg, size_t begin_input_index);
+  virtual void BuildSubgraphImpl(const AnfNodePtrList &inputs, const FuncGraphPtr &sub_fg, size_t begin_input_index);
   virtual void PreBuildQuerySubgraphDependStatus(const CNodePtr &cnode, const FuncGraphPtr &sub_fg,
                                                  size_t begin_input_index);
 
@@ -97,7 +97,8 @@ class COMMON_EXPORT SymbolEngineImpl : public SymbolEngine {
 
   void BuildNodesSymbol(const FuncGraphPtr &fg, const AnfNodePtrList &cnodes);
   void BuildCNodeSymbol(const CNodePtr &cnode);
-  bool SetParamSymbols(const CNodePtr &cnode, const FuncGraphPtr &sub_fg, size_t begin_input_index, size_t visit_cnt);
+  bool SetParamSymbols(const AnfNodePtrList &inputs, const FuncGraphPtr &sub_fg, size_t begin_input_index,
+                       size_t visit_cnt);
   bool HasAbstractAny(const AbstractBasePtrList &inputs, const AbstractBasePtr &output);
   bool GeneralizeParamShape(const AnfNodePtr &param, const AbstractBasePtr &input_abs);
   bool GeneralizeParamValue(const AnfNodePtr &param, const AbstractBasePtr &input_abs);

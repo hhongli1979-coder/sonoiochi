@@ -38,7 +38,7 @@ class MultiSymbolEngine : public SymbolEngineImpl {
   static void BuildSubEngine(const AnfNodePtr &node);
 
   std::string ToString() const override { return "MultiSymbolEngine_" + name_; }
-  void BuildSubgraphImpl(const CNodePtr &cnode, const FuncGraphPtr &sub_fg, size_t begin_input_index) override;
+  void BuildSubgraphImpl(const AnfNodePtrList &inputs, const FuncGraphPtr &sub_fg, size_t begin_input_index) override;
   void PreBuildQuerySubgraphDependStatus(const CNodePtr &cnode, const FuncGraphPtr &sub_fg,
                                          size_t begin_input_index) override;
 
@@ -46,7 +46,7 @@ class MultiSymbolEngine : public SymbolEngineImpl {
   void SaveInputParaMap(std::map<SymbolPtr, SymbolPtr> *input_para_map, const SymbolPtr &inp, const SymbolPtr &para);
   ListSymbolPtr BuildShapeWithInputHint(const AbstractBasePtr &para_abs, const std::vector<ListSymbolPtr> &inputs,
                                         std::map<SymbolPtr, SymbolPtr> *input_para_map);
-  void GenInputSymbols(const CNodePtr &cnode, const FuncGraphPtr &sub_fg, size_t begin_input_index);
+  void GenInputSymbols(const AnfNodePtrList &inputs, const FuncGraphPtr &sub_fg, size_t begin_input_index);
 };
 }  // namespace symshape
 using MultiSymbolEnginePtr = std::shared_ptr<symshape::MultiSymbolEngine>;
