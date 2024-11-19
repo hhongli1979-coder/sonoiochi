@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2023 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -491,6 +491,7 @@ constexpr auto kChannelNameNpuLog = "_npu_log";
 constexpr auto kCompilerCacheEnable = "MS_COMPILER_CACHE_ENABLE";
 constexpr auto kCompilerCachePath = "MS_COMPILER_CACHE_PATH";
 constexpr auto kSimulationLevel = "MS_SIMULATION_LEVEL";
+constexpr auto kSimulationOutputPath = "MS_SIMULATION_OUTPUT_PATH";
 constexpr auto kSimulationLevelCompileGraph = "0";
 constexpr auto kSimulationLevelCompileKernel = "1";
 
@@ -640,6 +641,10 @@ constexpr auto kKernelGraphTypeName = "KernelGraph";
 constexpr auto kDefaultGroup = "DefaultGroup";
 constexpr auto kKernelGroup = "KernelGroup";
 constexpr auto kGraphGroup = "GraphGroup";
+
+// dump execute order
+constexpr auto kExecuteOrderFileName = "execute_order/execute_order.csv";
+constexpr auto kCommExecuteOrderFileName = "execute_order/comm_execute_order.csv";
 
 // compile cache
 constexpr auto kUniqueCacheName = "UniqueCacheName";
