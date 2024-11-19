@@ -54,23 +54,6 @@ class InternalEqual : public ElewiseBinary {
   }
 };
 
-class InternalNotEqual : public ElewiseBinary {
- public:
-  InternalNotEqual() : ElewiseBinary("NotEqual") {}
-  ~InternalNotEqual() = default;
-
- protected:
-  void SetComputeType(internal::OpParamPtr param_ptr) override {}
-  internal::OpParamPtr CreateOpParam(const std::vector<KernelTensor *> &inputs,
-                                     const std::vector<KernelTensor *> &outputs) override {
-    auto param_ptr = std::make_shared<internal::CompareParam>();
-    param_ptr->opId = internal::OpId::NotEqual;
-    param_ptr->input1_dims_ = internal::VecToSVec<int64_t>(inputs[kIndex0]->GetShapeVector());
-    param_ptr->input2_dims_ = internal::VecToSVec<int64_t>(inputs[kIndex1]->GetShapeVector());
-    return std::static_pointer_cast<internal::OpParam>(param_ptr);
-  }
-};
-
 class InternalLess : public ElewiseBinary {
  public:
   InternalLess() : ElewiseBinary("Less") {}
@@ -85,9 +68,6 @@ class InternalLess : public ElewiseBinary {
   }
 };
 
-MS_INTERNAL_KERNEL_FACTORY_REG(NotEqual, InternalNotEqual);
-REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(NotEqual, INPUT_NUM_2, INDEX_0, INDEX_1);
-REG_MS_TO_INTERNAL_OUT_TENSOR_IDX_MAP(NotEqual, OUTPUT_NUM_1, INDEX_0);
 MS_INTERNAL_KERNEL_FACTORY_REG(Equal, InternalEqual);
 REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(Equal, INPUT_NUM_2, INDEX_0, INDEX_1);
 REG_MS_TO_INTERNAL_OUT_TENSOR_IDX_MAP(Equal, OUTPUT_NUM_1, INDEX_0);
