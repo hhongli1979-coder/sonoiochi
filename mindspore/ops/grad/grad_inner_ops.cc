@@ -363,5 +363,14 @@ REG_BPROP_BUILDER("MatrixDiagPart").SetUnusedInputs({i0, i1, i2}).SetBody(BODYFU
   auto assist = GetMatrixDiagPartAssit(ib, shape, dtype);
   return {ib->Emit("MatrixSetDiag", {ib->OutZeros(x), dout, assist}), ib->OutZeros(y)};
 });
+
+REG_BPROP_BUILDER("PoolAndTile").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
+  auto inputs = ib->GetInput(kIndex0);
+  auto length_map = ib->GetInput(kIndex1);
+  auto outputs_shape = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex4);
+  auto dx = ib->Emit("PoolingCellGrad", {dout, inputs, length_map});
+  return {dx, ib->OutZeros(length_map), ib->OutZeros(outputs_shape)};
+});
 REG_BPROP_BUILDERS_END
 }  // namespace mindspore::expander::bprop
