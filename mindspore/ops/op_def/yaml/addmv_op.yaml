@@ -1,0 +1,21 @@
+#operator addmv
+addmv:
+  args:
+    input:
+      dtype: tensor
+    mat:
+      dtype: tensor
+    vec:
+      dtype: tensor
+    beta:
+      dtype: number
+    alpha:
+      dtype: number
+  returns:
+    output:
+      dtype: tensor
+  function:
+    disable: True
+  dispatch:
+    enable: True
+    Ascend: AddmvAscend

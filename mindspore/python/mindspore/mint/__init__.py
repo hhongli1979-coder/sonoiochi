@@ -382,6 +382,9 @@ from mindspore.ops.function.math_func import addbmm_ext as addbmm
 # 502
 from mindspore.ops.function.math_func import addmm_ext as addmm
 
+# 505
+from mindspore.ops.function.math_func import addmv_ext as addmv
+
 # 526
 from mindspore.ops.auto_generate import dot
 
@@ -2182,6 +2185,9 @@ __all__ = [
 
     # 502
     'addmm',
+
+    # 505
+    'addmv',
 
     # 520
     'bincount',
