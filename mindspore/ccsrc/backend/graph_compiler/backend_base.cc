@@ -638,7 +638,7 @@ bool MindRTBackendBase::DumpBackendInfo() {
     func_graph_to_kernel_graph_ids_json.push_back(sub_func_graph_id);
   }
   backinfo_json[kKernelGraphNum] = func_graph_to_kernel_graph_ids_.begin()->second.size();
-  MS_LOG(ERROR) << "************* single_root:" << func_graph_to_kernel_graph_ids_.begin()->second.size();
+  MS_LOG(ERROR) << "************* one root:" << func_graph_to_kernel_graph_ids_.begin()->second.size();
   // Save control node.
   std::vector<nlohmann::json> control_node_json;
   for (const auto &control_node : control_nodes_) {
@@ -659,7 +659,7 @@ bool MindRTBackendBase::DumpBackendInfo() {
   new_data_json[kMsExcutionMode] = ms_execution_mode_;
   backinfo_json[kControlNodeCache] = new_data_json;
   context.Clear();
-  MS_LOG(ERROR) << "-------------- backinfo_json_path" << backinfo_json_path;
+  MS_LOG(ERROR) << "*************backinfo_json_path" << backinfo_json_path;
   return Common::SaveStringToFile(backinfo_json_path, backinfo_json.dump());
 }
 
