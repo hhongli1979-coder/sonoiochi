@@ -107,7 +107,7 @@ void RecoveryContext::Initialize() {
   }
 
   node_role_ = common::GetEnv(distributed::kEnvRole);
-  if (distributed::kValidRoleName.count(node_role_) == 0) {
+  if (!node_role.empty() && distributed::kValidRoleName.count(node_role_) == 0) {
     MS_LOG(EXCEPTION) << "Role name '" << node_role_ << "' is invalid. ";
   }
 
@@ -385,7 +385,7 @@ void RecoveryContext::CreatePersistentFile() {
 }
 
 void RecoveryContext::SetCkptPath(const std::string &path) {
-  if (node_role_ == distributed::kEnvRoleOfScheduler) {
+  if (node_role_.empty() || node_role_ == distributed::kEnvRoleOfScheduler) {
     return;
   }
 

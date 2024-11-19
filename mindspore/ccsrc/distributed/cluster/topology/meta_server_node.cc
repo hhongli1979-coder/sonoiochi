@@ -255,7 +255,7 @@ MessageBase *const MetaServerNode::ProcessRegister(MessageBase *const message) {
     return message.release();
   } else {
     if (!recovery::IsEnableRecovery()) {
-      MS_LOG(WARNING) << "Node " << node_id << " registered repeatedly. It's host ip is " << host_ip
+      MS_LOG(WARNING) << "+++=== Node " << node_id << " registered repeatedly. It's host ip is " << host_ip
                       << ". Reject this node.";
       RegistrationRespMessage reg_resp_msg;
       reg_resp_msg.set_success(false);
