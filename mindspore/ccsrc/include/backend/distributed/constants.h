@@ -155,8 +155,8 @@ using MemFreeCallback = std::function<bool(void *data)>;
 
 // Default retry interval 3 seconds.
 static const uint32_t kExecuteInterval = 3;
-// Default retry interval 100 milliseconds.
-static const uint32_t kExecuteIntervalM = 100;
+// Default retry interval 500 milliseconds.
+static const uint32_t kExecuteIntervalM = 500;
 
 // If cluster has greater than 1024 workers, consider it as a large-scale cluster.
 static const uint32_t kClusterScaleBound = 1024;

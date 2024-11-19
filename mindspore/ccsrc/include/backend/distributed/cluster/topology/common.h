@@ -93,7 +93,7 @@ static const size_t kDefaultTopoTimeOut = 30 * 60;
 
 // The timeout(second) window for heartbeat from compute graph node to meta server. Default: 15 seconds.
 constexpr char kEnvNodeTimeOut[] = "MS_NODE_TIMEOUT";
-static const size_t kDefaultNodeTimeout = 15;
+static const size_t kDefaultNodeTimeout = 30;
 
 constexpr char kEnvRetryIntervalLower[] = "MS_RETRY_INTERVAL_LOWER";
 static const size_t kDefaultRetryInterLower = 1;

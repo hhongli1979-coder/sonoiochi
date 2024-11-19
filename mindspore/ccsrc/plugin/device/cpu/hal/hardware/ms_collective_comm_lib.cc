@@ -24,6 +24,7 @@
 namespace mindspore {
 namespace device {
 namespace cpu {
+using distributed::kClusterScaleBound;
 using distributed::SleepBasedOnScale;
 using distributed::cluster::topology::kDefaultRetryInterLower;
 using distributed::cluster::topology::kDefaultRetryInterUpper;
@@ -49,7 +50,9 @@ bool MsCollectiveCommLib::Initialize(uint32_t global_rank, uint32_t global_rank_
   }
 
   // Only use AllReduceLauncher when this is CPU backend.
-  if (MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice) {
+  // Do not initialize AllReduceLauncher if this is a large-scale cluster.
+  if (MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice &&
+      global_rank_size <= kClusterScaleBound) {
     launcher_ = std::make_unique<AllReduceLauncher>();
     CHECK_IF_NULL(launcher_);
     if (!launcher_->Initialize()) {
