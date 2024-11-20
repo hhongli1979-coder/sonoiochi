@@ -127,6 +127,7 @@ class TensorPy {
   // param input [py::int_] slice num of data.
   static TensorPtr MakePersistentDataTensorOfNumpy(const py::array &input, const py::int_ slice_num);
 
+  static py::object Item(const Tensor &tensor);
   static py::bytes GetBytes(const Tensor &tensor);
 
   static py::buffer_info GetPyBufferFromPyArray(const py::array &input);
