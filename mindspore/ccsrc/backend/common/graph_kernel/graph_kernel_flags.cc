@@ -393,6 +393,8 @@ void GraphKernelFlags::RegisterFlags(std::map<std::string, std::string> *flag_ma
   reg.AddFlag("enable_packet_ops_only", &enable_packet_ops_only);
   reg.AddFlag("disable_packet_ops", &disable_packet_ops);
   reg.AddFlag("disable_matmul_post_fusion", &disable_matmul_post_fusion);
+  reg.AddFlag("enable_allreduce_prologue_fusion", &enable_allreduce_prologue_fusion);
+  reg.AddFlag("enable_allreduce_epilogue_fusion", &enable_allreduce_epilogue_fusion);
 
   if (enable_dynamic_shape_fusion && !is_ascend) {
     kernel_generator = "AKG_V2";
@@ -473,6 +475,7 @@ std::string GraphKernelFlags::DumpAllFlags() const {
   json["enable_packet_ops_only"] = enable_packet_ops_only;
   json["disable_packet_ops"] = disable_packet_ops;
   json["disable_matmul_post_fusion"] = disable_matmul_post_fusion;
+  json["enable_allreduce_prologue_fusion"] = enable_allreduce_prologue_fusion;
 
   return json.dump();
 }

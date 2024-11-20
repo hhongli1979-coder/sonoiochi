@@ -50,6 +50,11 @@ class DvmKernelMod : public KernelMod {
 
   bool Init(const std::vector<KernelTensor *> &, const std::vector<KernelTensor *> &) override { return true; }
 
+  /**
+   * @brief Initialize communication information required by collective communication operations
+   */
+  void InitCommInfo(const std::string &group_name);
+
   int Resize(const std::vector<KernelTensor *> &, const std::vector<KernelTensor *> &) override { return 0; }
 
   virtual void Initialize(const std::vector<TypeId> &inputs_type, const std::vector<TypeId> &outputs_type);
