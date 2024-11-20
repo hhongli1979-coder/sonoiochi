@@ -42,7 +42,7 @@ std_mean:
         Examples:
             >>> import mindspore as ms
             >>> input = ms.Tensor([[1, 2, 3, 4], [-1, 1, 4, -10]], ms.float32)
-            >>> output_std, output_mean = ms.mint.std_mean(input, 1, 2, True)
+            >>> output_std, output_mean = ms.mint.std_mean(input, 1, correction=2, keepdim=True)
             >>> print(output_std)
             [[1.5811388]
              [7.3824115]]
