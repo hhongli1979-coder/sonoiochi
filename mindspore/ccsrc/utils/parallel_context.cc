@@ -41,6 +41,7 @@ std::shared_ptr<ParallelContext> ParallelContext::GetInstance() {
 ParallelContext::ParallelContext() { Reset(); }
 
 void ParallelContext::Reset() {
+  MS_LOG(ERROR) << "ZWXXXXXXXXXX-----------Reset";
   gradients_mean_ = false;
   full_batch_ = false;
   full_batch_is_set_ = false;
@@ -107,6 +108,7 @@ void ParallelContext::set_device_num(int64_t device_num) {
 }
 
 void ParallelContext::set_is_dynamic_shape_parallel(bool flag) {
+  MS_LOG(ERROR) << "ZWXXXXXXXXXX-----------set_is_dynamic_shape_parallel";
   is_dynamic_shape_parallel_ = flag;
   dynamic_shape_parallel_flag_is_set_ = true;
 }

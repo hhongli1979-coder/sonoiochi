@@ -620,6 +620,7 @@ void AutoParallelPostProcess(const FuncGraphPtr &root) {
 }
 
 void SetClonedTensorShapeForOptimizer(const FuncGraphPtr &root) {
+  MS_LOG(ERROR) << "ZWXXXXXXXXXX-----------SetClonedTensorShapeForOptimizer";
   MS_EXCEPTION_IF_NULL(root);
   auto grad_accumulation_shard = ParallelContext::GetInstance()->grad_accumulation_shard();
   auto root_params = root->parameters();
@@ -1391,6 +1392,7 @@ void SetParamInfoSaveStrategy(ParameterPtr row_col_param) {
 void FindParamNodes(std::unordered_map<string, AnfNodePtr> *root_params_map_1,
                     std::unordered_map<AnfNodePtr, AnfNodePtrList> *root_params_map,
                     const AnfNodePtrList &root_params) {
+  MS_LOG(ERROR) << "ZWXXXXXXXXXX-----------FindParamNodes";
   AnfNodePtrList exp_root_params;
   std::string exp_row_name = EXP_AVG_SQ_ROW;
   std::string exp_col_name = EXP_AVG_SQ_COL;
@@ -1436,6 +1438,7 @@ void FindParamNodes(std::unordered_map<string, AnfNodePtr> *root_params_map_1,
 
 void HandleCameAndAdaFactorOpt(const FuncGraphPtr &root, const std::vector<AnfNodePtr> &all_nodes,
                                const FuncGraphManagerPtr &manager) {
+  MS_LOG(ERROR) << "ZWXXXXXXXXXX-----------HandleCameAndAdaFactorOpt";
   MS_LOG(INFO) << "Adafactor or Came optimizer process start";
   MS_EXCEPTION_IF_NULL(root);
   std::set<AnfNodePtr> origin_params;

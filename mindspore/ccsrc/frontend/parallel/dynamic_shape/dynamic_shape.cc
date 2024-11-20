@@ -214,6 +214,7 @@ void PrintSymbolInfo(const std::vector<symshape::SymbolInfoList> &symbol_infos) 
 }
 
 bool ForwardHasDynamicShape(const FuncGraphPtr &root) {
+  MS_LOG(ERROR) << "ZWXXXXXXXXXX-----------ForwardHasDynamicShape";
   MS_EXCEPTION_IF_NULL(root);
   auto ret = root->get_return();
   MS_EXCEPTION_IF_NULL(ret);
@@ -239,6 +240,7 @@ bool ForwardHasDynamicShape(const FuncGraphPtr &root) {
 }
 
 bool IsParallelDynamicShape(const FuncGraphPtr &func_graph) {
+  MS_LOG(ERROR) << "ZWXXXXXXXXXX-----------IsParallelDynamicShape";
   MS_EXCEPTION_IF_NULL(parallel::ParallelContext::GetInstance());
   std::string parallel_mode = parallel::ParallelContext::GetInstance()->parallel_mode();
   if (parallel_mode != parallel::kAutoParallel && parallel_mode != parallel::kSemiAutoParallel) {
