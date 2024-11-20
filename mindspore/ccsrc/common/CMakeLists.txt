@@ -13,6 +13,7 @@ else()
         "env_vars.cc"
         "thread_pool.cc"
         "fallback.cc"
+        "attribute.cc"
         "profiler.cc"
         "pynative/abstract_converter.cc"
     )

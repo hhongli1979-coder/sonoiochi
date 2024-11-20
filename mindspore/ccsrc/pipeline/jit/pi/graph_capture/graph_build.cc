@@ -1077,6 +1077,12 @@ bool GraphBuilder::DoLoadName(const mindspore::pijit::Instr &instr) {
   return false;
 }
 
+ValueNode *GraphBuilder::HandleSetattr(ValueNode *target_node, ValueNode *value_node, const Instr &instr) {
+  auto node = NewValueNode(nullptr, instr, {value_node, target_node});
+  graph_->GetSideEffect()->Record(node);
+  return node;
+}
+
 bool GraphBuilder::DoAttrAccess(const Instr &instr) {
   int opcode = instr.op();
   if (opcode == LOAD_METHOD || opcode == LOAD_ATTR) {
@@ -1102,10 +1108,9 @@ bool GraphBuilder::DoAttrAccess(const Instr &instr) {
       }
     }
   } else if (opcode == STORE_ATTR) {
-    auto o = pop();
-    auto v = pop();
-    auto node = NewValueNode(nullptr, instr, {v, o});
-    graph_->GetSideEffect()->Record(node);
+    auto target_node = pop();
+    auto value_node = pop();
+    (void)HandleSetattr(target_node, value_node, instr);
   } else if (opcode == DELETE_ATTR) {
     auto o = pop();
     auto node = NewValueNode(nullptr, instr, {o});
@@ -2791,6 +2796,16 @@ bool MindGraphBuilder::HandleSubGraphOutput(const AbstractWrapperPtr &output,
       if (side_effect_output == nullptr) {
         return false;
       }
+
+      auto cur_sub_output = subgraph_builder->side_effect_outputs_[i];
+      MS_EXCEPTION_IF_NULL(cur_sub_output);
+      auto cur_sub_output_wrapper = cur_sub_output->abstract_wrapper();
+      MS_EXCEPTION_IF_NULL(cur_sub_output_wrapper);
+      if (cur_sub_output_wrapper->HasSetattrInfo()) {
+        const auto &setattr_info = cur_sub_output_wrapper->GetSetattrInfo();
+        FGBuilder()->UpdateAttributeMap(setattr_info.first, setattr_info.second, side_effect_output, false);
+      }
+
       // Build the mapping from sub-graph's ValueNode to parent-graph's AnfNode.
       AnfNodePtr side_effect_anf_node = FGBuilder()->ReadLocalVariable(side_effect_output);
       MS_EXCEPTION_IF_NULL(side_effect_anf_node);
@@ -4345,20 +4360,22 @@ void UpdateNodeInfo(const AbstractWrapperPtr &res, CallNode *call_node, StopTrac
   }
 }
 
-void MindGraphBuilder::FGAddNode(CallNode *call_node, const py::object &callable_info,
-                                 const AbstractWrapperPtrList &args, StopTraceReason *stop_reason) {
+AbstractWrapperPtr MindGraphBuilder::FGAddNode(CallNode *call_node, const py::object &callable_info,
+                                               const AbstractWrapperPtrList &args, StopTraceReason *stop_reason) {
   MS_LOG(INFO) << "Try add node: " << py::str(callable_info);
   TraceGuard trace_guard(GetLocation(call_node));
   auto res = FGBuilder()->AddNode(callable_info, args);
   UpdateNodeInfo(res, call_node, stop_reason);
+  return res;
 }
 
-void MindGraphBuilder::FGAddNode(CallNode *call_node, const ValuePtr &callable_value,
-                                 const AbstractWrapperPtrList &args, StopTraceReason *stop_reason) {
+AbstractWrapperPtr MindGraphBuilder::FGAddNode(CallNode *call_node, const ValuePtr &callable_value,
+                                               const AbstractWrapperPtrList &args, StopTraceReason *stop_reason) {
   MS_LOG(INFO) << "Try add node: " << callable_value->ToString();
   TraceGuard trace_guard(GetLocation(call_node));
   auto res = FGBuilder()->AddNode(callable_value, args);
   UpdateNodeInfo(res, call_node, stop_reason);
+  return res;
 }
 
 std::vector<ValueNode *> MindGraphBuilder::GetNewArgs(CallNode *call_node, AObject *vobj,
@@ -5025,6 +5042,7 @@ py::object MindGraphBuilder::HandleMSCallable(CallNode *call_node, const py::obj
     const auto &call_node_inputs = call_node->getInputs();
     (void)std::copy(call_node_inputs.begin() + 1, call_node_inputs.end(), std::back_inserter(args));
   }
+
   FGAddNode(call_node, callable_info, HandleInputArgs(args), stop_reason);
   return py::object();
 }
@@ -5335,6 +5353,57 @@ static bool IsMutableAttribute(ValueNode *node) {
   return false;
 }
 
+bool MindGraphBuilder::CheckValidTargetNodeForSetattrOP(ValueNode *node) {
+  // Now, use whether the node has abstract wrapper to distinguish whether the object is generated in static graph.
+  // This will be changed after the refactor for value node.
+  if (node->has_abstract_wrapper()) {
+    if (!node->abstract_wrapper()->IsExternal()) {
+      return false;
+    }
+  }
+  return node->GetVobj() != nullptr && node->GetVobj()->GetPyObject().ptr() != nullptr;
+}
+
+ValueNode *MindGraphBuilder::HandleSetattr(ValueNode *target_node, ValueNode *value_node, const Instr &instr) {
+  if (CheckValidTargetNodeForSetattrOP(target_node)) {
+    const auto &target_object = target_node->GetVobj()->GetPyObject();
+    const auto &value_wrapper = value_node->abstract_wrapper();
+    const auto &attr_name = instr.name();
+    auto setattr_wrapper = FGBuilder()->BuildSetAttrNode(target_object, attr_name, value_wrapper);
+    if (setattr_wrapper != nullptr) {
+      auto res = NewValueNode(AObject::Convert(setattr_wrapper), instr, {value_node, target_node});
+      res->set_abstract_wrapper(setattr_wrapper);
+      side_effect_outputs_.push_back(res);
+      push(res);
+      AddGuardForNode(target_node);
+      return res;
+    }
+  }
+
+  auto node = NewValueNode(nullptr, instr, {value_node, target_node});
+  graph_->GetSideEffect()->Record(node);
+  return node;
+}
+
+void MindGraphBuilder::AddGuardForNode(ValueNode *node) {
+  if (node->GetVobj() == nullptr) {
+    return;
+  }
+  AObject::Type node_type = node->GetVobj()->GetType();
+  static const std::vector<AObject::Type> const_type = {AObject::kTypeInt,      AObject::kTypeFloat, AObject::kTypeBool,
+                                                        AObject::kTypeTuple,    AObject::kTypeList,  AObject::kTypeDict,
+                                                        AObject::kTypePrimitive};
+  // Need to check whether the guard is failed in the future.
+  if (std::any_of(const_type.begin(), const_type.end(),
+                  [node_type](const AObject::Type type) { return node_type == type; })) {
+    graph_->GuardValueNode(node, GuardLevel::GEqual);
+  } else if (node_type != AObject::kTypeFunction && node_type != AObject::kTypeBoundMethod &&
+             node_type != AObject::kTypeCFunction) {
+    graph_->GuardValueNode(node, GuardLevel::GDeduce);
+  }
+  return;
+}
+
 ValueNode *MindGraphBuilder::HandleGetattr(ValueNode *target_node, const Instr &instr) {
   if (IsNamedtupleGetElem(target_node, instr.name())) {
     return HandleNamedtupleGetElem(instr, target_node);
@@ -5350,6 +5419,18 @@ ValueNode *MindGraphBuilder::HandleGetattr(ValueNode *target_node, const Instr &
       ret->set_abstract_wrapper(ret_wrapper);
       return ret;
     }
+  }
+
+  auto target_object = target_node->GetVobj()->GetPyObject();
+  const auto &attr_name = instr.name();
+  auto prev_setattr_wrapper = FGBuilder()->GetWrapperFromAttributeMap(target_object, attr_name);
+  if (prev_setattr_wrapper != nullptr) {
+    auto getattr_wrapper = FGBuilder()->BuildGetAttrNode(target_object, attr_name);
+    auto ret = NewValueNode(AObject::Convert(getattr_wrapper), instr, {target_node});
+    ret->set_abstract_wrapper(getattr_wrapper);
+    AddGuardForNode(target_node);
+    MS_LOG(INFO) << "Build RealGetattr node for " << py::str(target_object) << " with attr_name: " << attr_name;
+    return ret;
   }
 
   if (IsMutableAttribute(attr_node) && root()->GetGraph()->PrepareParameter(attr_node)) {
@@ -5378,19 +5459,7 @@ ValueNode *MindGraphBuilder::HandleGetattr(ValueNode *target_node, const Instr &
     graph_->GuardValueNode(graph_attr_node, GuardLevel::GId);
     return graph_attr_node;
   }
-  // Add Guard for getattr node. For scalar/list/tuple/primitive, need to guard value. Otherwise, guard type and shape.
-  AObject::Type attr_type = graph_attr_node->GetVobj() ? graph_attr_node->GetVobj()->GetType() : AObject::kTypeAnyValue;
-  static const std::vector<AObject::Type> const_type = {AObject::kTypeInt,      AObject::kTypeFloat, AObject::kTypeBool,
-                                                        AObject::kTypeTuple,    AObject::kTypeList,  AObject::kTypeDict,
-                                                        AObject::kTypePrimitive};
-  // Need to check whether the guard is failed in the future.
-  if (std::any_of(const_type.begin(), const_type.end(),
-                  [attr_type](const AObject::Type type) { return attr_type == type; })) {
-    graph_->GuardValueNode(graph_attr_node, GuardLevel::GEqual);
-  } else if (attr_type != AObject::kTypeFunction && attr_type != AObject::kTypeBoundMethod &&
-             attr_type != AObject::kTypeCFunction) {
-    graph_->GuardValueNode(graph_attr_node, GuardLevel::GDeduce);
-  }
+  AddGuardForNode(graph_attr_node);
   return graph_attr_node;
 }
 

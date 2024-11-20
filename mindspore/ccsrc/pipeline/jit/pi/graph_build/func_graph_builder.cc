@@ -26,6 +26,7 @@
 #include "pipeline/jit/ps/parse/data_converter.h"
 #include "pipeline/jit/pi/pi_jit_config.h"
 #include "pipeline/jit/ps/parse/parse.h"
+#include "include/common/attribute.h"
 #include "mindspore/ops/op_def/arithmetic_ops.h"
 #include "mindspore/ops/op_def/structure_ops.h"
 #include "pipeline/jit/pi/graph_guard/infer.h"
@@ -207,6 +208,8 @@ void FuncGraphBuilder::SaveTensorRegisterHook(const py::object &obj, const AnfNo
   MS_LOG(INFO) << "Save Hook " << py::str(py::object(hook_list)) << " to " << node->DebugString();
   node->abstract()->set_user_data<py::tuple>(kRegisterHookKey, std::make_shared<py::tuple>(py::tuple(hook_list)));
 }
+
+std::map<std::string, std::map<std::string, AbstractWrapperPtr>> FuncGraphBuilder::attribute_map_;
 
 AnfNodePtr FuncGraphBuilder::ConvertParameterTupleToNode(const py::object &input_obj) {
   if (!IsParameterSequence(input_obj)) {
@@ -405,12 +408,15 @@ AnfNodePtr FuncGraphBuilder::FindNodeByWrapper(const AbstractWrapperPtr &abstrac
   return nullptr;
 }
 
-AnfNodePtr FuncGraphBuilder::GetNodeByWrapper(const AbstractWrapperPtr &abstract_wrapper) {
+AnfNodePtr FuncGraphBuilder::GetNodeByWrapper(const AbstractWrapperPtr &abstract_wrapper, bool enable_add_node) {
   auto res = FindNodeByWrapper(abstract_wrapper);
   if (res != nullptr) {
     return res;
   }
   if (abstract_wrapper == nullptr || abstract_wrapper->abstract() == nullptr) {
+    return nullptr;
+  }
+  if (!enable_add_node) {
     return nullptr;
   }
   MS_LOG(DEBUG) << "can't find the AnfNode of by wrapper(" << abstract_wrapper.get() << ")";
@@ -1191,10 +1197,14 @@ AbstractWrapperPtr FuncGraphBuilder::TryToAddNode(const ValuePtr &callable_value
     return nullptr;
   }
 
-  auto value = abs->BuildValue();
-  if (!value->ContainsValueAny()) {
-    MS_LOG(INFO) << "Build value node for node: " << new_node->DebugString() << " with abstract " << abs->ToString();
-    new_node = NewValueNode(value);
+  if (callable_value->isa<Primitive>()) {
+    auto prim = callable_value->cast<PrimitivePtr>();
+    if (!GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_IO) && !GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_MEM)) {
+      auto value = abs->BuildValue();
+      new_node = value->ContainsValueAny() ? new_node : NewValueNode(value);
+    } else if (new_node->isa<CNode>()) {
+      new_node->cast<CNodePtr>()->set_has_side_effect_node(true);
+    }
   }
 
   new_node->set_abstract(abs);
@@ -1261,6 +1271,129 @@ bool FuncGraphBuilder::AddOutput(const AbstractWrapperPtr &abstract_wrapper, boo
   return true;
 }
 
+AnfNodePtr FuncGraphBuilder::GenerateOutputNode() {
+  if (output_nodes_.size() == 1) {
+    return output_nodes_[0];
+  }
+  output_nodes_.insert(output_nodes_.begin(), NewValueNode(prim::kPrimMakeTuple));
+  AbstractBasePtrList abstract_list;
+  (void)std::transform(output_nodes_.begin() + 1, output_nodes_.end(), std::back_inserter(abstract_list),
+                       [](const AnfNodePtr &node) -> AbstractBasePtr { return node->abstract(); });
+  auto output_node = graph_->NewCNodeInOrder(output_nodes_);
+  auto fg_output_abs = std::make_shared<abstract::AbstractTuple>(abstract_list);
+  output_node->set_abstract(fg_output_abs);
+  return output_node;
+}
+
+AnfNodePtr FuncGraphBuilder::AttachIsolatedNode(const AnfNodePtr &node) const {
+  if (isolated_nodes_.empty()) {
+    MS_LOG(DEBUG) << "No isolated node.";
+    return node;
+  }
+  AnfNodePtr isolated_node;
+  if (isolated_nodes_.size() == 1) {
+    isolated_node = isolated_nodes_[0];
+  } else {
+    AnfNodePtrList isolated_node_inputs = {NewValueNode(prim::kPrimMakeTuple)};
+    (void)std::copy(isolated_nodes_.begin(), isolated_nodes_.end(), std::back_inserter(isolated_node_inputs));
+    isolated_node = graph_->NewCNodeInOrder(isolated_node_inputs);
+  }
+  auto stop_gradient_node = graph_->NewCNodeInOrder({NewValueNode(prim::kPrimStopGradient), isolated_node});
+  return graph_->NewCNodeInOrder({NewValueNode(prim::kPrimDepend), node, stop_gradient_node});
+}
+
+void FuncGraphBuilder::UpdateAttributeMap(const std::string &object_key, const std::string &attr_name,
+                                          const AbstractWrapperPtr &wrapper, bool enable_add) {
+  auto object_iter = attribute_map_.find(object_key);
+  if (object_iter == attribute_map_.end()) {
+    if (!enable_add) {
+      MS_LOG(EXCEPTION) << "When trying to update attribute map, failed to find value to object key: " << object_key;
+    }
+    std::map<string, AbstractWrapperPtr> new_attr_map = {{attr_name, wrapper}};
+    attribute_map_[object_key] = new_attr_map;
+    MS_LOG(INFO) << "Build new attr map for object key " << object_key;
+    return;
+  }
+  auto &target_map = object_iter->second;
+  auto wrapper_iter = target_map.find(attr_name);
+  if (wrapper_iter == target_map.end()) {
+    if (!enable_add) {
+      MS_LOG(EXCEPTION) << "When trying to update attribute map, failed to find value to attr name: "  << attr_name;
+    }
+    target_map[attr_name] = wrapper;
+    MS_LOG(INFO) << "Add new attribute for object key: " << object_key << ", attr_name: " << attr_name;
+    return;
+  }
+  wrapper_iter->second = wrapper;
+  MS_LOG(INFO) << "Update object " << object_key << ", attr_name: " << attr_name << " wrapper.";
+}
+
+AbstractWrapperPtr FuncGraphBuilder::GetWrapperFromAttributeMap(const py::object &object,
+                                                                const std::string &attr_name) {
+  const auto &object_key = attribute::PyObjectToString(object);
+  auto object_iter = attribute_map_.find(object_key);
+  if (object_iter == attribute_map_.end()) {
+    MS_LOG(INFO) << "Fail to find value to object key: " << object_key;
+    return nullptr;
+  }
+  auto target_map = object_iter->second;
+  auto wrapper_iter = target_map.find(attr_name);
+  if (wrapper_iter == target_map.end()) {
+    MS_LOG(INFO) << "Failed to find value to attr name: " << attr_name;
+    return nullptr;
+  }
+  return wrapper_iter->second;
+}
+
+AbstractWrapperPtr FuncGraphBuilder::BuildSetAttrNode(const py::object &object, const std::string &attr_name,
+                                                      const AbstractWrapperPtr &val_wrapper) {
+  MS_EXCEPTION_IF_NULL(val_wrapper);
+  if (!attribute::CheckAttributeAbstractValid(val_wrapper->abstract())) {
+    return nullptr;
+  }
+  const auto &key = attribute::PyObjectToString(object);
+  attribute::StoreToObjectMap(key, object);
+  auto get_py_obj_wrapper = GenerateGetPyObjectNode(key);
+  MS_EXCEPTION_IF_NULL(get_py_obj_wrapper);
+  AbstractWrapperPtrList ret_inputs_wrapper = {get_py_obj_wrapper};
+  (void)ret_inputs_wrapper.emplace_back(AddLocalVariable(py::str(attr_name)));
+  (void)ret_inputs_wrapper.emplace_back(val_wrapper);
+  auto ret = AddNode(prim::kPrimRealSetattr, ret_inputs_wrapper);
+  auto node = GetNodeByWrapper(ret, false);
+  MS_EXCEPTION_IF_NULL(node);
+  (void)isolated_nodes_.emplace_back(node);
+  ret->SetSetattrInfo(key, attr_name);
+  UpdateAttributeMap(key, attr_name, ret, true);
+  MS_LOG(INFO) << "Add RealSetattr node with wrapper: " << ret->ToString();
+  return ret;
+}
+
+AbstractWrapperPtr FuncGraphBuilder::BuildGetAttrNode(const py::object &object, const std::string &attr_name) {
+  const auto &key = attribute::PyObjectToString(object);
+  // To run real getattr, object should have been set attribute, so the key must in object map.
+  if (!attribute::CheckKeyInObjectMap(key)) {
+    MS_LOG(EXCEPTION) << "Object with key " << key << " is not in object map.";
+  }
+  auto get_py_obj_wrapper = GenerateGetPyObjectNode(key);
+  MS_EXCEPTION_IF_NULL(get_py_obj_wrapper);
+  AbstractWrapperPtrList ret_inputs_wrapper = {get_py_obj_wrapper};
+  (void)ret_inputs_wrapper.emplace_back(AddLocalVariable(py::str(attr_name)));
+  auto prev_setattr_wrapper = GetWrapperFromAttributeMap(object, attr_name);
+  MS_EXCEPTION_IF_NULL(prev_setattr_wrapper);
+  // Attach nearest setattr to help RealGetattr infer.
+  (void)ret_inputs_wrapper.emplace_back(prev_setattr_wrapper);
+  auto ret = AddNode(prim::kPrimRealGetattr, ret_inputs_wrapper);
+  MS_LOG(INFO) << "Add RealGetattr node with wrapper: " << ret->ToString();
+  return ret;
+}
+
+AbstractWrapperPtr FuncGraphBuilder::GenerateGetPyObjectNode(const std::string &key) {
+  MS_LOG(INFO) << "Generate GetPyOject node for key: " << key;
+  auto key_wrapper = AddLocalVariable(py::str(key));
+  AbstractWrapperPtrList get_py_obj_inputs = {key_wrapper};
+  return AddNode(prim::kPrimGetPyObj, get_py_obj_inputs);
+}
+
 FuncGraphPtr FuncGraphBuilder::graph(bool force) {
   if (has_set_output_ || force) {
     return graph_;
@@ -1275,20 +1408,11 @@ FuncGraphPtr FuncGraphBuilder::graph(bool force) {
     MS_LOG(INFO) << "All graph output is value node, no need to run graph.";
     return nullptr;
   }
-  // Single output case.
-  if (output_nodes_.size() == 1) {
-    graph_->set_output(output_nodes_[0]);
-    has_set_output_ = true;
-    return graph_;
-  }
-  // multiple output case.
-  output_nodes_.insert(output_nodes_.begin(), NewValueNode(prim::kPrimMakeTuple));
-  AbstractBasePtrList abstract_list;
-  (void)std::transform(output_nodes_.begin() + 1, output_nodes_.end(), std::back_inserter(abstract_list),
-                       [](const AnfNodePtr &node) -> AbstractBasePtr { return node->abstract(); });
-  auto output_node = graph_->NewCNodeInOrder(output_nodes_);
-  auto fg_output_abs = std::make_shared<abstract::AbstractTuple>(abstract_list);
-  output_node->set_abstract(fg_output_abs);
+
+  AnfNodePtr output_node = GenerateOutputNode();
+  MS_LOG(INFO) << "Output node before attach isolated node: " << output_node->DebugString();
+  output_node = AttachIsolatedNode(output_node);
+  MS_LOG(INFO) << "Output node after attach isolated node: " << output_node->DebugString();
 
   graph_->set_output(output_node);
   has_set_output_ = true;

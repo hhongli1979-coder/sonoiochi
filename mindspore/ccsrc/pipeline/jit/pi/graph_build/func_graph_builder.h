@@ -209,7 +209,7 @@ class FuncGraphBuilder {
 
   AnfNodePtr FindNodeByWrapper(const AbstractWrapperPtr &abstract_wrapper);
 
-  AnfNodePtr GetNodeByWrapper(const AbstractWrapperPtr &abstract_wrapper);
+  AnfNodePtr GetNodeByWrapper(const AbstractWrapperPtr &abstract_wrapper, bool enable_add_node = true);
 
   AbstractWrapperPtr AddAttributeInput(const py::object &object);
 
@@ -234,6 +234,19 @@ class FuncGraphBuilder {
   /// \param[in] obj The python object of tensor.
   /// \param[in] node The anf node in the func graph corresponding to Tensor.
   static void SaveTensorRegisterHook(const py::object &obj, const AnfNodePtr &node);
+
+  void AddIsolatedNode(const AnfNodePtr &node) { isolated_nodes_.push_back(node); }
+  // Function for setattr/getattr operations.
+  AbstractWrapperPtr BuildSetAttrNode(const py::object &object, const std::string &attr_name,
+                                      const AbstractWrapperPtr &val_wrapper);
+  AbstractWrapperPtr BuildGetAttrNode(const py::object &object, const std::string &attr_name);
+
+  static void UpdateAttributeMap(const std::string &object_key, const std::string &attr_name,
+                                 const AbstractWrapperPtr &wrapper, bool enable_add = true);
+
+  static AbstractWrapperPtr GetWrapperFromAttributeMap(const py::object &object, const std::string &attr_name);
+
+  static void ClearAttributeMap() { attribute_map_.clear(); }
 
  private:
   static bool CheckCallable(const ValuePtr &value, const AbstractBasePtr &abs);
@@ -277,13 +290,24 @@ class FuncGraphBuilder {
 
   void UpdateParameterFuncGraph(const AnfNodePtr &node);
 
+  AnfNodePtr AttachIsolatedNode(const AnfNodePtr &node) const;
+
+  AnfNodePtr GenerateOutputNode();
+
+  AbstractWrapperPtr GenerateGetPyObjectNode(const std::string &key);
+
   FuncGraphPtr graph_{nullptr};
   bool has_set_output_{false};
   HashMap<AbstractWrapperPtr, AnfNodePtr> key_to_node_;
   std::vector<AnfNodePtr> output_nodes_;
 
+  // Store all isolated nodes for graph which should be appended to the output of graph.
+  std::vector<AnfNodePtr> isolated_nodes_;
+
   // Store all previous builders for subgraph call and control flow.
   std::vector<FuncGraphBuilder *> prev_builders_;
+
+  static std::map<std::string, std::map<std::string, AbstractWrapperPtr>> attribute_map_;
 
   FuncGraphManagerPtr mng_;
   size_t origin_top_input_num_ = 0;

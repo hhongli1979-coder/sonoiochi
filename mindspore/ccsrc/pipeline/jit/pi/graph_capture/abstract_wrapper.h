@@ -40,6 +40,11 @@ class AbstractWrapper {
   std::string ToString() const;
   AbstractBasePtr abstract() const { return abstract_; }
   bool IsConstant() const;
+  bool IsExternal() const;
+
+  void SetSetattrInfo(const std::string &setattr_object_key, const std::string &setattr_attr_name);
+  std::pair<std::string, std::string> GetSetattrInfo() const;
+  bool HasSetattrInfo() const;
 
   static py::object ConvertToPyObject(const AbstractWrapperPtr &wrapper);
   static py::object ConvertToPyObject(const AbstractBasePtr &abstract);
@@ -48,6 +53,8 @@ class AbstractWrapper {
 
  private:
   AbstractBasePtr abstract_;
+  std::string setattr_object_key_;
+  std::string setattr_attr_name_;
 };
 }  // namespace mindspore
 
