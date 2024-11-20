@@ -12,7 +12,7 @@ to:
             dtype (dtype.Number): The valid data type of the output tensor. Only constant value is allowed.
 
         Returns:
-            Tensor, the shape of tensor is the same as `self`, :math:`(x_1, x_2, ..., x_R)`.
+            Tensor, the data type of the tensor is `dtype`.
 
         Raises:
             TypeError: If `dtype` is not a Number.
@@ -23,11 +23,11 @@ to:
         Examples:
             >>> import mindspore
             >>> import numpy as np
-            >>> from mindspore import Tensor, ops
+            >>> from mindspore import Tensor
             >>> input_np = np.random.randn(2, 3, 4, 5).astype(np.float32)
             >>> input = Tensor(input_np)
             >>> dtype = mindspore.int32
-            >>> output = ops.to(input, dtype)
+            >>> output = input.to(dtype)
             >>> print(output.dtype)
             Int32
             >>> print(output.shape)
