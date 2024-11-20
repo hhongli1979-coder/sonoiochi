@@ -322,6 +322,18 @@ class MS_CORE_API Primitive : public Named {
   /// \param inplace_prim The flag of primitive to be set.
   void set_inplace_prim(bool inplace_prim) { inplace_prim_ = inplace_prim; }
 
+  /// \brief Set inplace input index for primitive.
+  ///
+  /// \param inplace_input_indexes The const input index of the primitive to be set.
+  void set_rw_write_input_indexes(const std::vector<size_t> &rw_write_input_indexes) {
+    rw_write_input_indexes_ = rw_write_input_indexes;
+  }
+
+  /// \brief Inplace input index of the primitive.
+  ///
+  /// \return  Inplace input indexes of the primitive.
+  const std::vector<size_t> &rw_write_input_indexes() const { return rw_write_input_indexes_; }
+
   /// \brief Enable primitive read/write lock.
   void EnableSharedMutex() {
     if (shared_mutex_ == nullptr) {
@@ -350,6 +362,7 @@ class MS_CORE_API Primitive : public Named {
   bool const_prim_;
   bool inplace_prim_;
   std::vector<size_t> const_input_indexes_;
+  std::vector<size_t> rw_write_input_indexes_;
   uint64_t id_{0};
   std::shared_ptr<std::shared_mutex> shared_mutex_{nullptr};
 };
