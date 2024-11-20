@@ -28,6 +28,11 @@ from mindspore import _checkparam as validator
 from mindspore.common import dtype as mstype
 from mindspore.nn.cell import Cell
 from mindspore.nn.layer.normalization import LayerNormExt as LayerNorm
+from mindspore.communication import get_group_size
+from mindspore.communication._comm_helper import GlobalComm
+from mindspore.ops.function import batch_norm
+
+from ._functions import _SyncBatchNorm
 
 
 class _NormBase(Cell):
@@ -42,6 +47,7 @@ class _NormBase(Cell):
                  dtype=None
                  ) -> None:
         super(_NormBase, self).__init__()
+        self.set_train()
         self.shape = ops.Shape()
         self.num_features = num_features
         self.eps = eps
@@ -54,8 +60,6 @@ class _NormBase(Cell):
                 Tensor(np.empty(num_features), dtype=self.dtype), name="weight")
             self.bias = Parameter(
                 Tensor(np.empty(num_features), dtype=self.dtype), name="bias")
-            self.weight: Optional[Parameter]
-            self.bias: Optional[Parameter]
         else:
             self.weight = None
             self.bias = None
@@ -64,11 +68,8 @@ class _NormBase(Cell):
                                           requires_grad=False, name="running_mean")
             self.running_var = Parameter(Tensor(np.ones(num_features), dtype=self.dtype),
                                          requires_grad=False, name="running_var")
-            self.running_mean: Optional[Tensor]
-            self.running_var: Optional[Tensor]
             self.num_batches_tracked = Parameter(Tensor(0, dtype=ms.float32),
                                                  requires_grad=False, name="num_batches_tracked")
-            self.num_batches_tracked: Optional[Tensor]
         else:
             self.running_mean = None
             self.running_var = None
@@ -120,6 +121,7 @@ class _BatchNorm(_NormBase):
         super(_BatchNorm, self).__init__(num_features, eps, momentum, affine, track_running_stats,
                                          dtype)
         self.training = True
+
 
     def _check_input_dim(self, input):
         raise NotImplementedError
@@ -467,10 +469,173 @@ class GroupNorm(Cell):
         return output
 
 
+class SyncBatchNorm(_BatchNorm):
+    r"""
+    Sync Batch Normalization layer over a N-dimension input.
+
+    Sync Batch Normalization is cross device synchronized Batch Normalization. The implementation of Batch
+    Normalization only normalizes the data within each device. Sync Batch Normalization will normalize the input
+    within the group. It has been described in the paper `Batch Normalization: Accelerating Deep Network Training by
+    Reducing Internal Covariate Shift <https://arxiv.org/abs/1502.03167>`_. It rescales and recenters the
+    feature using a mini-batch of data and the learned parameters which can be described in the following formula.
+
+    .. math::
+        y = \frac{x - \mathrm{E}[x]}{\sqrt{\mathrm{Var}[x] + \epsilon}} * \gamma + \beta
+
+    .. warning::
+            This is an experimental API that is subject to change or deletion.
+
+    Args:
+        num_features (int): `C` from an expected input of size :math:`(N, C, +)`.
+        eps (float): :math:`\epsilon`, a value added to the denominator for numerical stability. Default: ``1e-5`` .
+        momentum (float): A floating hyperparameter of the momentum for the
+            running_mean and running_var computation. Default: ``0.1`` .
+        affine (bool): A bool value. When set to ``True`` , :math:`\gamma` and :math:`\beta` can be learned.
+            Default: ``True`` .
+        track_running_stats (bool, optional): a boolean value that when set to ``True``, this
+            cell tracks the running mean and variance, and when set to ``False``,
+            this cell does not track such statistics. And this cell always uses batch statistics
+            in both training and eval modes. Default: ``True`` .
+        process_group (:class:`mindspore.communication._comm_helper.GlobalComm`, optional): synchronization of stats
+            happen within each process group individually. Default behavior is synchronization across the whole world.
+        dtype (:class:`mindspore.dtype`, optional): Dtype of Parameters. Default: ``None`` .
+
+    Inputs:
+        - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, +)`.
+
+    Outputs:
+        Tensor, the normalized, scaled, offset tensor, of shape :math:`(N, C_{out}, +)`.
+
+    Raises:
+        TypeError: If `num_features` is not an int.
+        TypeError: If `eps` is not a float.
+        ValueError: If `num_features` is less than 1.
+        ValueError: If `momentum` is not in range [0, 1].
+        ValueError: If rank_id in `process_groups` is not in range [0, rank_size).
+
+    Supported Platforms:
+        ``Ascend``
+    """
+    def __init__(self,
+                 num_features: int,
+                 eps: float = 1e-5,
+                 momentum: float = 0.1,
+                 affine: bool = True,
+                 track_running_stats: bool = True,
+                 process_group: Optional[str] = None,
+                 dtype=None):
+        super(SyncBatchNorm, self).__init__(
+            num_features, eps, momentum, affine, track_running_stats, dtype
+        )
+
+        self.process_group = process_group if process_group else GlobalComm.WORLD_COMM_GROUP
+        self.world_size = get_group_size(self.process_group)
+        self.sync_batch_norm = _SyncBatchNorm(
+            self.num_features, self.world_size, self.dtype)
+
+    def _check_input_dim(self, input):
+        if input.ndim < 2:
+            raise ValueError(
+                "expected at least 2D input (got {}D input)".format(input.ndim)
+            )
+
+    def _check_non_zero_input_channels(self, input):
+        if input.shape[1] == 0:
+            raise ValueError(
+                "SyncBatchNorm number of input channels should be non-zero"
+            )
+
+    def construct(self, input: Tensor) -> Tensor:
+        # currently only GPU input is supported
+
+        self._check_input_dim(input)
+        self._check_non_zero_input_channels(input)
+
+        # exponential_average_factor is set to self.momentum
+        # (when it is available) only so that it gets updated
+        # in ONNX graph when this node is exported to ONNX.
+        if self.momentum is None:
+            exponential_average_factor = 0.0
+        else:
+            exponential_average_factor = self.momentum
+
+        if self.training and self.track_running_stats:
+            assert self.num_batches_tracked is not None
+            one_tensor = Tensor(1, dtype=ms.float32)
+            ops.assign_add(self.num_batches_tracked, one_tensor)
+            if self.momentum is None:  # use cumulative moving average
+                exponential_average_factor = 1.0 / self.num_batches_tracked.value()
+            else:  # use exponential moving average
+                exponential_average_factor = self.momentum
+
+        r"""
+        Decide whether the mini-batch stats should be used for normalization rather than the buffers.
+        Mini-batch stats are used in training mode, and in eval mode when buffers are None.
+        """
+        if self.training:
+            bn_training = True
+        else:
+            bn_training = (self.running_mean is None) and (
+                self.running_var is None)
+
+        r"""
+        Buffers are only updated if they are to be tracked and we are in training mode. Thus they only need to be
+        passed when the update should occur (i.e. in training mode when they are tracked), or when buffer stats are
+        used for normalization (i.e. in eval mode when buffers are not None).
+        """
+        # If buffers are not to be tracked, ensure that they won't be updated
+        running_mean = (
+            self.running_mean if not self.training or self.track_running_stats else None
+        )
+        running_var = (
+            self.running_var if not self.training or self.track_running_stats else None
+        )
+
+        # Don't sync batchnorm stats in inference mode (model.eval()).
+        need_sync = (bn_training and self.training)
+        if need_sync:
+            need_sync = self.world_size > 1
+
+        # fallback to framework BN when synchronization is not necessary
+        if not need_sync:
+            if self.weight is None:
+                weight = Tensor(np.ones(self.num_features), dtype=self.dtype)
+            else:
+                weight = self.weight
+            if self.bias is None:
+                bias = Tensor(np.zeros(self.num_features), dtype=self.dtype)
+            else:
+                bias = self.bias
+            if running_mean is None or running_var is None:
+                raise ValueError(
+                    "running mean or running var can\'t be none for batch_norm.")
+            return batch_norm(input,
+                              running_mean,
+                              running_var,
+                              weight,
+                              bias,
+                              bn_training,
+                              exponential_average_factor,
+                              self.eps)
+        else:
+            assert bn_training
+            output = self.sync_batch_norm(input,
+                                          self.weight,
+                                          self.bias,
+                                          running_mean,
+                                          running_var,
+                                          self.eps,
+                                          exponential_average_factor,
+                                          self.process_group,
+                                          self.world_size)
+            return output
+
+
 __all__ = [
     'GroupNorm',
     'BatchNorm1d',
     'BatchNorm2d',
     'BatchNorm3d',
     'LayerNorm',
+    'SyncBatchNorm',
 ]

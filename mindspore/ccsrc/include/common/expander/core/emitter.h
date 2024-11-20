@@ -25,7 +25,6 @@
 #include <vector>
 #include "include/common/expander/core/infer.h"
 #include "include/common/expander/core/node.h"
-#include "include/common/utils/utils.h"
 #include "ir/func_graph.h"
 #include "ir/functor.h"
 #include "mindspore/ops/op_def/array_op_name.h"
@@ -121,6 +120,9 @@ class COMMON_EXPORT Emitter {
   NodePtr MulNoNan(const NodePtr &lhs, const NodePtr &rhs) { return UnifyDtypeAndEmit("MulNoNan", lhs, rhs); }
   NodePtr Xdivy(const NodePtr &lhs, const NodePtr &rhs) { return UnifyDtypeAndEmit("Xdivy", lhs, rhs); }
   NodePtr Xlogy(const NodePtr &lhs, const NodePtr &rhs) { return UnifyDtypeAndEmit("Xlogy", lhs, rhs); }
+  NodePtr PowTensorScalar(const NodePtr &input, const NodePtr &exponent) {
+    return Emit("PowTensorScalar", {input, exponent});
+  }
 
   virtual NodePtr Select(const NodePtr &cond, const NodePtr &lhs, const NodePtr &rhs) {
     auto [a, b] = UnifyDtype(lhs, rhs);
@@ -177,7 +179,7 @@ class COMMON_EXPORT Emitter {
     return Emit("TensorScatterUpdate", {input_x, indices, updates});
   }
   NodePtr Slice(const NodePtr &x, const NodePtr &begin, const NodePtr &size) { return Emit("Slice", {x, begin, size}); }
-  NodePtr Squeeze(const NodePtr &x, const ValuePtr &axis) { return Emit("Squeeze", {x}, {{"axis", axis}}); }
+  NodePtr Squeeze(const NodePtr &x, const ValuePtr &axis) { return Emit("Squeeze", {x, EmitValue(axis)}); }
 
   NodePtr MatrixSetDiagV3(const NodePtr &x, const NodePtr &diagonal, const NodePtr &k, const ValuePtr &align) {
     const auto diag_max_length = 200000000;
@@ -272,6 +274,14 @@ class COMMON_EXPORT Emitter {
       return Emit("Zeros", {Shape(x), Value<int64_t>(x->dtype()->type_id())});
     }
     return ZerosLike(x);
+  }
+
+  virtual NodePtr InplaceCopy(const NodePtr &variable, const NodePtr &value) {
+    return Emit("InplaceCopy", {variable, value});
+  }
+  virtual NodePtr AsStrided(const NodePtr &input, const NodePtr &size, const NodePtr &stride,
+                            const NodePtr &storage_offset) {
+    return Emit("AsStrided", {input, size, stride, storage_offset});
   }
 
   /// \brief Emit a value node
