@@ -36,20 +36,14 @@ namespace mindspore {
 namespace opt {
 using mindspore::ops::op_enabled_aclnn;
 static const std::set<std::string> op_reverse = {kConcatOpName};
-static const std::set<std::string> multi_out = {kSplitOpName};
 constexpr size_t kAlignSize = 512;
+static const std::set<std::string> view_ops = {
+  "BroadcastTo", "Chunk",        "ExpandDims", "SelectExt", "SliceExt",          "SplitTensor", "SplitWithSize",
+  "Transpose",   "TransposeExt", "UnstackExt", "Squeeze",   "InnerStridedSlice", "Reshape",     "Narrow"};
 
 bool IsViewOp(const std::string &op_name) {
-  // Delete when squeeze op yaml added.
-  if (op_name == "Squeeze") {
-    return true;
-  }
-  mindspore::ops::OpDefPtr op_def = mindspore::ops::GetOpDef(op_name);
-  if (op_def == nullptr) {
-    MS_LOG(INFO) << op_name << " is not defined in opdef.";
-    return false;
-  }
-  return op_def->is_view_;
+  // Delete when all the view op is added.
+  return view_ops.count(op_name);
 }
 
 size_t GetOutputMemSize(const AnfNodePtr &node, size_t output_index) {
@@ -109,53 +103,6 @@ bool CheckReverseOp(const CNodePtr &cnode) {
   return true;
 }
 
-bool CheckMultiOut(const CNodePtr &cnode, const mindspore::FuncGraphManagerPtr &manager) {
-  auto kernel_name = AnfUtils::GetCNodeName(cnode);
-  if (!multi_out.count(kernel_name)) {
-    return true;
-  }
-  // not support dynamic shape
-  if (common::AnfAlgo::IsDynamicShape(cnode)) {
-    return false;
-  }
-  auto inputs = cnode->inputs();
-  if (inputs.empty()) {
-    return false;
-  }
-  // check axis is 0  Split(x, axis, out_num)
-  size_t axis_pos = inputs.size() - kIndex2;
-  if (axis_pos < 1) {
-    return false;
-  }
-  auto axis = GetValue<int64_t>(inputs[axis_pos]->cast<ValueNodePtr>()->value());
-  if (axis != 0) {
-    return false;
-  }
-  auto users = manager->node_users()[cnode];
-  // skip tuple getitem
-  for (auto out : users) {
-    auto out_node = out.first;
-    auto out_user = manager->node_users()[out_node];
-    // check out size aligned 512
-    size_t out_size = GetOutputMemSize(out_node, 0);
-    if (out_size % kAlignSize != 0) {
-      return false;
-    }
-    for (auto out_out : out_user) {
-      auto out_out_node = out_out.first;
-      if (!out_out_node->cast<CNodePtr>()) {
-        return false;
-      }
-      // need check optype when make it common : GetKernelType(out_out_node) != OPAPI_KERNEL
-      auto name = AnfUtils::GetCNodeName(out_out_node);
-      if (name != kMatMulOpName) {
-        return false;
-      }
-    }
-  }
-  return true;
-}
-
 void MakeRefPairForViewNode(const CNodePtr &view_node, const CNodePtr &origin_node, const KernelGraphPtr &kg,
                             bool need_reverse = false) {
   if (need_reverse) {
@@ -201,21 +148,31 @@ bool GraphViewReplacePass::Run(const FuncGraphPtr &func_graph) {
     if (!mindspore::common::IsEnableAclnnViewOp(kernel_name)) {
       continue;
     }
-    if (!IsViewOp(kernel_name) && !(multi_out.count(kernel_name) || op_reverse.count(kernel_name))) {
+    if (!IsViewOp(kernel_name) && !(op_reverse.count(kernel_name))) {
       continue;
     }
     MS_LOG(WARNING) << "Process view for " << kernel_name;
 
     if (IsViewOp(kernel_name)) {
-      cnode->AddAttr("enable_view", MakeValue(true));
-      MakeRefPairForNode(cnode);
+      auto ops = kernel_name.append("View");
+      auto inputs = cnode->inputs();
+      inputs[0] = NewValueNode(std::make_shared<Primitive>(ops));
+      auto view_node = func_graph->NewCNode(inputs);
+      // Copy attributes
+      common::AnfAlgo::CopyNodeAttrs(node, view_node);
+      // Set node abstract
+      view_node->set_abstract(node->abstract());
+      view_node->set_kernel_info(node->kernel_info_ptr());
+      const auto &kernel_build_info = AnfAlgo::GetSelectKernelBuildInfo(view_node);
+      kernel_build_info->set_kernel_type(OPAPI_KERNEL);
+      view_node->AddAttr("enable_view", MakeValue(true));
+      MakeRefPairForNode(view_node);
+      // Replace node
+      (void)manager->Replace(cnode, view_node);
       continue;
     }
     // For concat and split
     if (!CheckReverseOp(cnode)) {
-      continue;
-    }
-    if (!CheckMultiOut(cnode, manager)) {
       continue;
     }
     if (IsNodeBoundary(func_graph, node)) {

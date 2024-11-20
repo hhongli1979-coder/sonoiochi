@@ -47,6 +47,6 @@ bool SplitTensorView::Launch(const std::vector<KernelTensor *> &inputs, const st
   return true;
 }
 
-MS_ACLNN_KERNEL_FACTORY_REG(SplitTensor, SplitTensorView);
+MS_ACLNN_KERNEL_FACTORY_REG(SplitTensorView, SplitTensorView);
 }  // namespace kernel
 }  // namespace mindspore

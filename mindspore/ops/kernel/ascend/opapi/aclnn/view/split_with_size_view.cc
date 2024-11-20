@@ -47,6 +47,6 @@ bool SplitWithSizeView::Launch(const std::vector<KernelTensor *> &inputs, const 
   return true;
 }
 
-MS_ACLNN_KERNEL_FACTORY_REG(SplitWithSize, SplitWithSizeView);
+MS_ACLNN_KERNEL_FACTORY_REG(SplitWithSizeView, SplitWithSizeView);
 }  // namespace kernel
 }  // namespace mindspore

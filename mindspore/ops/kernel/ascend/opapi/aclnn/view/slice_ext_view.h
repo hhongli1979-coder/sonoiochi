@@ -20,7 +20,6 @@
 #include "ops/base_operator.h"
 #include "ir/tensor_storage_info.h"
 #include "kernel/ascend/opapi/aclnn_kernel_mod.h"
-#include "transform/acl_ir/acl_convert.h"
 
 namespace mindspore {
 namespace kernel {
@@ -36,13 +35,6 @@ class SliceExtView : public AclnnKernelMod {
 
  private:
   mindspore::TensorStorageInfoPtrList info_;
-  bool disable_view_ = common::IsDisableRuntimeConfig(common::kRuntimeView);
-  DEFINE_GET_WORKSPACE_FOR_RESIZE()
-  std::vector<int64_t> shape_;
-  int64_t dim_;
-  int64_t start_;
-  int64_t end_;
-  int64_t step_;
 };
 }  // namespace kernel
 }  // namespace mindspore

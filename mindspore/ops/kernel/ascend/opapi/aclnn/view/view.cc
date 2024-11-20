@@ -51,6 +51,6 @@ bool ViewView::Launch(const std::vector<KernelTensor *> &inputs, const std::vect
   return true;
 }
 
-MS_ACLNN_KERNEL_FACTORY_REG(View, ViewView);
+MS_ACLNN_KERNEL_FACTORY_REG(ViewView, ViewView);
 }  // namespace kernel
 }  // namespace mindspore

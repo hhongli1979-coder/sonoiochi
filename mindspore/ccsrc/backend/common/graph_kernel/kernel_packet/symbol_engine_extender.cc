@@ -263,32 +263,6 @@ void SymbolEngineExtender::ProcessNopNode(const FuncGraphPtr &fg, AnfNodePtrList
   }
 }
 
-void SymbolEngineExtender::ProcessViewNode(const FuncGraphPtr &fg, AnfNodePtrList *inputs) const {
-  auto real_node = fg->output()->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(real_node);
-  size_t idx = inputs->size();
-  auto attr = real_node->GetAttr("enable_view");
-  if (attr == nullptr) {
-    return;
-  }
-  if (real_node->input(1)->isa<Parameter>()) {
-    auto iter = std::find(fg->parameters().begin(), fg->parameters().end(), real_node->input(1));
-    if (iter == fg->parameters().end()) {
-      return;
-    }
-    idx = static_cast<size_t>(iter - fg->parameters().begin());
-  }
-  if (idx < inputs->size()) {
-    fg->set_attr("enable_view", MakeValue(true));
-    if (idx > 0) {
-      auto new_params = fg->parameters();
-      std::swap(new_params[idx], new_params[0]);
-      std::swap(inputs->at(idx), inputs->at(0));
-      fg->set_parameters(new_params);
-    }
-  }
-}
-
 void SymbolEngineExtender::ConstValueToParam(const FuncGraphPtr &fg, AnfNodePtrList *inputs) const {
   auto out_cnode = fg->output()->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(out_cnode);
@@ -327,7 +301,6 @@ bool SymbolEngineExtender::ExtendNode(const AnfNodePtr &node, const FuncGraphPtr
     return false;
   }
   ProcessNopNode(fg, &inputs);
-  ProcessViewNode(fg, &inputs);
   ConstValueToParam(fg, &inputs);
   auto symbol_engine = KernelPacketEngine::Build(fg);
   if (symbol_engine == nullptr || !symbol_engine->SupportInfer()) {

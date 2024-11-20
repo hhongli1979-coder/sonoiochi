@@ -46,6 +46,6 @@ bool UnstackExtView::Launch(const std::vector<KernelTensor *> &inputs, const std
   return true;
 }
 
-MS_ACLNN_KERNEL_FACTORY_REG(UnstackExt, UnstackExtView);
+MS_ACLNN_KERNEL_FACTORY_REG(UnstackExtView, UnstackExtView);
 }  // namespace kernel
 }  // namespace mindspore

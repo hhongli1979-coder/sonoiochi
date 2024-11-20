@@ -338,7 +338,7 @@ void KernelActor::MakeInputContiguous(OpContext<DeviceTensor> *const context) {
     }
     const auto &old_storage_info = input_device_tensors_[i]->GetTensorStorageInfo();
     if (old_storage_info) {
-      if (name == "Reshape" && old_storage_info->is_contiguous) {
+      if (name == "ReshapeView" && old_storage_info->is_contiguous) {
         // For Reshape, do not need make contiguous when input is contiguous.
         continue;
       }
@@ -375,7 +375,7 @@ void KernelActor::MakeInputContiguous(OpContext<DeviceTensor> *const context) {
       input_kernel_tensors_[i] = new_device_address->kernel_tensor().get();
       output_device_tensors_[0]->set_ref_count(SIZE_MAX);
       // Replace the output of reshape with new device address
-      if (name == "Reshape") {
+      if (name == "ReshapeView") {
         output_device_tensors_[0]->set_pointer_ref_count(new_device_address->pointer_ref_count());
         input_device_tensors_[0]->set_ref_count(SIZE_MAX);
         output_device_tensors_[0]->set_ref_count(SIZE_MAX);

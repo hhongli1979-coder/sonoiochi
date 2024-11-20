@@ -24,9 +24,6 @@ namespace kernel {
 
 void ExpandDimsView::UpdateOutputTensorInfo(const std::vector<KernelTensor *> &inputs,
                                             const std::vector<KernelTensor *> &outputs) {
-  if (disable_view_) {
-    return;
-  }
   ops::OldTensorInfoPtr old_info = GetOldTensorInfo(inputs[kIndex0]);
   auto axis = inputs[kIndex1]->GetValueWithCheck<int64_t>();
 
@@ -47,6 +44,6 @@ bool ExpandDimsView::Launch(const std::vector<KernelTensor *> &inputs, const std
   return true;
 }
 
-MS_ACLNN_KERNEL_FACTORY_REG(ExpandDims, ExpandDimsView);
+MS_ACLNN_KERNEL_FACTORY_REG(ExpandDimsView, ExpandDimsView);
 }  // namespace kernel
 }  // namespace mindspore

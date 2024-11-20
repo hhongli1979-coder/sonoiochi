@@ -23,8 +23,8 @@
 namespace mindspore {
 namespace kernel {
 
-void SelectExtAscend::UpdateOutputTensorInfo(const std::vector<KernelTensor *> &inputs,
-                                             const std::vector<KernelTensor *> &outputs) {
+void SelectExtViewAscend::UpdateOutputTensorInfo(const std::vector<KernelTensor *> &inputs,
+                                                 const std::vector<KernelTensor *> &outputs) {
   ops::OldTensorInfoPtr old_info = GetOldTensorInfo(inputs[kIndex0]);
   const auto dim = inputs[kIndex1]->GetValueWithCheck<int64_t>();
   const auto index = inputs[kIndex2]->GetValueWithCheck<int64_t>();
@@ -34,16 +34,17 @@ void SelectExtAscend::UpdateOutputTensorInfo(const std::vector<KernelTensor *> &
   GEN_EXECUTOR_FOR_VIEW(op_type_, inputs, outputs);
 }
 
-void SelectExtAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
-                                       const std::vector<KernelTensor *> &outputs) {
+void SelectExtViewAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
+                                           const std::vector<KernelTensor *> &outputs) {
   UpdateOutputTensorInfo(inputs, outputs);
 }
 
-bool SelectExtAscend::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
-                             const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
+bool SelectExtViewAscend::Launch(const std::vector<KernelTensor *> &inputs,
+                                 const std::vector<KernelTensor *> &workspace,
+                                 const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   return true;
 }
 
-MS_ACLNN_KERNEL_FACTORY_REG(SelectExt, SelectExtAscend);
+MS_ACLNN_KERNEL_FACTORY_REG(SelectExtView, SelectExtViewAscend);
 }  // namespace kernel
 }  // namespace mindspore

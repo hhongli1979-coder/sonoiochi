@@ -51,6 +51,6 @@ bool StridedSliceView::Launch(const std::vector<KernelTensor *> &inputs, const s
   return true;
 }
 
-MS_ACLNN_KERNEL_FACTORY_REG(InnerStridedSlice, StridedSliceView);
+MS_ACLNN_KERNEL_FACTORY_REG(InnerStridedSliceView, StridedSliceView);
 }  // namespace kernel
 }  // namespace mindspore

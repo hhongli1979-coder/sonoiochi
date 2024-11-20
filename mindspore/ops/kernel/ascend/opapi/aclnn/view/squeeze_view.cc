@@ -42,6 +42,6 @@ bool SqueezeView::Launch(const std::vector<KernelTensor *> &inputs, const std::v
   return true;
 }
 
-MS_ACLNN_KERNEL_FACTORY_REG(Squeeze, SqueezeView);
+MS_ACLNN_KERNEL_FACTORY_REG(SqueezeView, SqueezeView);
 }  // namespace kernel
 }  // namespace mindspore

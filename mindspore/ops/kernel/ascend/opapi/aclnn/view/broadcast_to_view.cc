@@ -24,9 +24,6 @@ namespace kernel {
 
 void BroadcastToView::UpdateOutputTensorInfo(const std::vector<KernelTensor *> &inputs,
                                              const std::vector<KernelTensor *> &outputs) {
-  if (disable_view_) {
-    return;
-  }
   ops::OldTensorInfoPtr old_info = GetOldTensorInfo(inputs[kIndex0]);
   auto shape = inputs[kIndex1]->GetValueWithCheck<std::vector<int64_t>>();
 
@@ -47,6 +44,6 @@ bool BroadcastToView::Launch(const std::vector<KernelTensor *> &inputs, const st
   return true;
 }
 
-MS_ACLNN_KERNEL_FACTORY_REG(BroadcastTo, BroadcastToView);
+MS_ACLNN_KERNEL_FACTORY_REG(BroadcastToView, BroadcastToView);
 }  // namespace kernel
 }  // namespace mindspore

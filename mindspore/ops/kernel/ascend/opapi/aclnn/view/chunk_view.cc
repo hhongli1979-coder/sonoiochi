@@ -50,6 +50,6 @@ bool ChunkView::Launch(const std::vector<KernelTensor *> &inputs, const std::vec
   return true;
 }
 
-MS_ACLNN_KERNEL_FACTORY_REG(Chunk, ChunkView);
+MS_ACLNN_KERNEL_FACTORY_REG(ChunkView, ChunkView);
 }  // namespace kernel
 }  // namespace mindspore

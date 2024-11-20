@@ -24,9 +24,6 @@ namespace kernel {
 
 void FlattenView::UpdateOutputTensorInfo(const std::vector<KernelTensor *> &inputs,
                                          const std::vector<KernelTensor *> &outputs) {
-  if (disable_view_) {
-    return;
-  }
   ops::OldTensorInfoPtr old_info = GetOldTensorInfo(inputs[kIndex0]);
   std::vector<int64_t> shape = {-1};
   info_ = ops::ReshapeCalcImpl(old_info, shape);
@@ -45,6 +42,6 @@ bool FlattenView::Launch(const std::vector<KernelTensor *> &inputs, const std::v
   return true;
 }
 
-MS_ACLNN_KERNEL_FACTORY_REG(Flatten, FlattenView);
+MS_ACLNN_KERNEL_FACTORY_REG(FlattenView, FlattenView);
 }  // namespace kernel
 }  // namespace mindspore

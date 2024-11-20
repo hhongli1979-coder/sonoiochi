@@ -1136,12 +1136,8 @@ bool CheckResizeCondition(const CNodePtr &node) {
 bool NeedCheckInputContiguous(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
   auto kernel_name = AnfUtils::GetCNodeName(cnode);
-  if (kernel_name == "Reshape" || kernel_name == "Reshape_packet") {
+  if (kernel_name == "ReshapeView") {
     return true;
-  }
-  if (common::AnfAlgo::HasNodeAttr(kAttrKernelPacketNode, cnode)) {
-    auto real_kernel = kernel::GetKernelPacketRealNode(cnode);
-    return NeedCheckInputContiguous(real_kernel);
   }
   auto kernel_type = AnfAlgo::GetKernelType(cnode);
   if (kernel_type != KernelType::OPAPI_KERNEL) {

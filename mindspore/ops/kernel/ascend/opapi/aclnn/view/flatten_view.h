@@ -35,7 +35,6 @@ class FlattenView : public AclnnKernelMod {
 
  private:
   mindspore::TensorStorageInfoPtrList info_;
-  bool disable_view_ = common::IsDisableRuntimeConfig(common::kRuntimeView);
 };
 }  // namespace kernel
 }  // namespace mindspore

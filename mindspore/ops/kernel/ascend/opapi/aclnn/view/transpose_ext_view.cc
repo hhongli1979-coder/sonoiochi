@@ -15,15 +15,6 @@
  */
 #include "kernel/ascend/opapi/aclnn/view/transpose_ext_view.h"
 
-#include <algorithm>
-#include <vector>
-#include <map>
-#include <memory>
-#include <functional>
-#include "ir/tensor.h"
-#include "transform/acl_ir/acl_helper.h"
-#include "transform/acl_ir/op_api_convert.h"
-#include "abstract/ops/primitive_infer_map.h"
 #include "kernel/ascend/opapi/aclnn/view/view_utils.h"
 #include "mindspore/ops/view/transpose_ext_strides_calc.h"
 #include "mindspore/ops/view/view_strides_calculator.h"
@@ -34,25 +25,6 @@ namespace kernel {
 
 void TransposeExtView::UpdateOutputTensorInfo(const std::vector<KernelTensor *> &inputs,
                                               const std::vector<KernelTensor *> &outputs) {
-  if (disable_view_) {
-    auto input_shape = inputs[kIndex0]->GetShape()->GetShapeVector();
-    if (input_shape.size() == 0) {
-      GetWorkspaceForResize(inputs[kIndex0], input_perm_, outputs[kIndex0]);
-      return;
-    }
-    auto dim0 = inputs[kIndex1]->GetValueWithCheck<int64_t>();
-    auto dim1 = inputs[kIndex2]->GetValueWithCheck<int64_t>();
-    auto rank = SizeToLong(input_shape.size());
-    dim0 = (dim0 < 0) ? (dim0 + rank) : dim0;
-    dim1 = (dim1 < 0) ? (dim1 + rank) : dim1;
-    input_perm_.resize(input_shape.size());
-    for (size_t i = 0; i < input_perm_.size(); i++) {
-      input_perm_[i] = i;
-    }
-    std::swap(input_perm_[dim0], input_perm_[dim1]);
-    GetWorkspaceForResize(inputs[kIndex0], input_perm_, outputs[kIndex0]);
-    return;
-  }
   ops::OldTensorInfoPtr old_info = GetOldTensorInfo(inputs[kIndex0]);
   const auto &dim0 = inputs[kIndex1]->GetValueWithCheck<int64_t>();
   const auto &dim1 = inputs[kIndex2]->GetValueWithCheck<int64_t>();
@@ -69,13 +41,9 @@ void TransposeExtView::GetWorkSpaceInfo(const std::vector<KernelTensor *> &input
 
 bool TransposeExtView::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                               const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
-  if (disable_view_) {
-    MS_EXCEPTION_IF_NULL(stream_ptr);
-    RunOp(stream_ptr, workspace, inputs[kIndex0], input_perm_, outputs[kIndex0]);
-  }
   return true;
 }
 
-MS_ACLNN_KERNEL_FACTORY_REG(TransposeExt, TransposeExtView);
+MS_ACLNN_KERNEL_FACTORY_REG(TransposeExtView, TransposeExtView);
 }  // namespace kernel
 }  // namespace mindspore

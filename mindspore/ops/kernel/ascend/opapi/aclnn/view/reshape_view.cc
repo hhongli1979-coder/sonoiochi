@@ -24,9 +24,6 @@ namespace kernel {
 
 void ReshapeView::UpdateOutputTensorInfo(const std::vector<KernelTensor *> &inputs,
                                          const std::vector<KernelTensor *> &outputs) {
-  if (disable_view_) {
-    return;
-  }
   // If input is not contiguous, framework will make the input contiguous in launch.
   auto ori_storage_info = inputs[0]->tensor_storage_info();
   if (ori_storage_info && !ori_storage_info->is_contiguous) {
@@ -71,6 +68,6 @@ bool ReshapeView::Launch(const std::vector<KernelTensor *> &inputs, const std::v
   return true;
 }
 
-MS_ACLNN_KERNEL_FACTORY_REG(Reshape, ReshapeView);
+MS_ACLNN_KERNEL_FACTORY_REG(ReshapeView, ReshapeView);
 }  // namespace kernel
 }  // namespace mindspore
