@@ -18,7 +18,11 @@ from mindspore._c_expression import _add_docstr as add_docstr
 
 
 def attach_docstr(method, docstr):
-    add_docstr(getattr(Tensor, method), docstr)
+    try:
+        add_docstr(getattr(Tensor, method), docstr)
+    except Exception as e:
+        print(f"{e}\n Check if there is duplicate Tensor.{method} in tensor.py.")
+        raise
 
 
 ${add_doc_statements}
