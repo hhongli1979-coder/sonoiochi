@@ -90,7 +90,7 @@ from mindspore.ops.function.math_func import mul_ext as mul
 # 22
 from mindspore.ops.functional import cumprod
 # 23
-
+from mindspore.ops.auto_generate import exp2
 # 24
 
 # 25
@@ -1858,7 +1858,7 @@ __all__ = [
     # 22
     'cumprod',
     # 23
-
+    'exp2',
     # 24
 
     # 25
