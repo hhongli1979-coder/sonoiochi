@@ -3,7 +3,7 @@ remainder:
   args:
     input:
       dtype: tensor
-    other:
+    divisor:
       dtype: tensor
       type_cast: number
   returns:

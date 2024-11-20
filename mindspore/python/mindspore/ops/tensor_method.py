@@ -691,6 +691,10 @@ def tensor_remainder(input, divisor):
     return remainder(input, divisor)
 
 
+def tensor_remainder_overload(input, other):
+    return remainder(input, other)
+
+
 # 86 repeat
 
 # 87 repeat_interleave
