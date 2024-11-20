@@ -167,7 +167,12 @@ void SyncTensorData(const TensorPtr &host_tensor, const DeviceTensorPtr &device_
   auto mem_type = node->isa<ValueNode>() ? device::tracker::MemType::kConstantValue : device::tracker::MemType::kWeight;
   if (need_alloc_memory) {
     UpdateTracker("SyncTensorData", node, graph_str, mem_type, device_tensor);
-    if (!device_context->device_res_manager_->AllocateMemory(device_tensor.get(), kDefaultStreamIndex)) {
+
+    hzk_timer("AllocateMemory", true);
+    auto ret_alloc = device_context->device_res_manager_->AllocateMemory(device_tensor.get(), kDefaultStreamIndex);
+    hzk_timer("AllocateMemory", false);
+
+    if (!ret_alloc) {
       SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(strategy, *context, *device_context, node->fullname_with_scope(),
                                                   device_tensor->GetSize());
     }
@@ -213,11 +218,17 @@ void SyncTensorData(const TensorPtr &host_tensor, const DeviceTensorPtr &device_
     if (node->isa<ValueNode>()) {
       host_shape = real_host_tensor->shape();
     }
+
+    hzk_timer("SyncHostToDevice", true);
+    auto ret_sync = device_tensor->SyncHostToDevice(host_shape, host_tensor_size, host_tensor_type, # NOTE arg host_tensor_size
+                                                real_host_tensor->device_info().host_format_,
+                                                real_host_tensor->data_ptr());
+    MS_LOG(WARNING) << "@@@|" << "@@@|" << "host_tensor_size=" << host_tensor_size;
+    hzk_timer("SyncHostToDevice", false);
+
     if (taken_over_by_swap_manager) {
       SetStorageInfo(real_host_tensor, device_tensor, device_context, node);
-    } else if (!device_tensor->SyncHostToDevice(host_shape, host_tensor_size, host_tensor_type,
-                                                real_host_tensor->device_info().host_format_,
-                                                real_host_tensor->data_ptr())) {
+    } else if (!ret_sync) {
       std::string error_info = "SyncHostToDevice failed, node name: " + node->fullname_with_scope() +
                                ", host tensor size: " + std::to_string(host_tensor_size) +
                                ", host tensor type: " + std::to_string(static_cast<int>(host_tensor_type)) +
