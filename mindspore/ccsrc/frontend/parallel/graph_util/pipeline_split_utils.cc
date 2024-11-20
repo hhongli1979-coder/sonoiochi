@@ -1097,6 +1097,9 @@ void BroadCastSeqChunk(const FuncGraphPtr &root) {
   }
 }
 
+// Add virtual_assign_kv_cache cnode between key/value and updating for kv_cache.
+// The input of virtual_assign_kv_cache is key/value, key_cache_grad/value_cache_grad, seq_chunk
+// Cache the kv_grad and return the updated grad for key/value
 void AddVirtualAssignKvCache(const FuncGraphPtr &root) {
   auto all_nodes = TopoSort(root->get_return(), SuccDeeperSimple);
   auto parameters = root->parameters();
@@ -1121,7 +1124,7 @@ void AddVirtualAssignKvCache(const FuncGraphPtr &root) {
     }
     AnfNodePtr kv_add_input = add_cnode->input(kIndex1);
     AnfNodePtr kv_equal = nullptr;
-    auto add_users = node_users.at(add_cnode);
+    auto &add_users = node_users.at(add_cnode);
     for (const auto &add_user_pair : add_users) {
       if (!IsPrimitiveCNode(add_user_pair.first, prim::kPrimSelect)) {
         continue;

@@ -90,6 +90,7 @@ class SeqpipeScheduler : public PipelineScheduler {
   size_t last_stage_pre_fetch_index_ = 0;
   size_t last_stage_pre_fetch_bp_index_ = 0;
   size_t last_stage_pre_fetched_bp_index_ = 0;
+  size_t fp_block_size_ = 0;
   std::vector<size_t> advanced_recv_indexs_;
   int64_t seq_chunk_size_ = 1;
 };
