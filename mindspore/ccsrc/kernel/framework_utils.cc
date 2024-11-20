@@ -25,7 +25,9 @@
 #include "kernel/common_utils.h"
 #include "kernel/format_utils.h"
 #include "kernel/oplib/oplib.h"
+#ifndef BUILD_LITE
 #include "kernel/graph_kernel/kernel_packet/kernel_packet_kernel_mod.h"
+#endif
 #include "mindapi/base/type_id.h"
 #include "mindspore/ccsrc/include/common/debug/common.h"
 #include "mindspore/ops/op_def/framework_ops.h"
@@ -1139,10 +1141,12 @@ bool NeedCheckInputContiguous(const CNodePtr &cnode) {
   if (kernel_name == "Reshape" || kernel_name == "Reshape_packet") {
     return true;
   }
+#ifndef BUILD_LITE
   if (common::AnfAlgo::HasNodeAttr(kAttrKernelPacketNode, cnode)) {
     auto real_kernel = kernel::GetKernelPacketRealNode(cnode);
     return NeedCheckInputContiguous(real_kernel);
   }
+#endif
   auto kernel_type = AnfAlgo::GetKernelType(cnode);
   if (kernel_type != KernelType::OPAPI_KERNEL) {
     return true;

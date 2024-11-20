@@ -36,20 +36,16 @@ namespace mindspore {
 namespace opt {
 using mindspore::ops::op_enabled_aclnn;
 static const std::set<std::string> op_reverse = {kConcatOpName};
-static const std::set<std::string> multi_out = {kSplitOpName};
+static const std::set<std::string> multi_out = {};
 constexpr size_t kAlignSize = 512;
+static const std::set<std::string> view_ops = {"BroadcastTo",       "Chunk",       "ExpandDims",    "SelectExt",
+                                               "SliceExt",          "SplitTensor", "SplitWithSize", "Transpose",
+                                               "TransposeExt",      "UnstackExt",  "Flatten",       "Squeeze",
+                                               "InnerStridedSlice", "Reshape",     "Split",         "Narrow"};
 
 bool IsViewOp(const std::string &op_name) {
-  // Delete when squeeze op yaml added.
-  if (op_name == "Squeeze") {
-    return true;
-  }
-  mindspore::ops::OpDefPtr op_def = mindspore::ops::GetOpDef(op_name);
-  if (op_def == nullptr) {
-    MS_LOG(INFO) << op_name << " is not defined in opdef.";
-    return false;
-  }
-  return op_def->is_view_;
+  // Delete when all the view op is added.
+  return view_ops.count(op_name);
 }
 
 size_t GetOutputMemSize(const AnfNodePtr &node, size_t output_index) {
