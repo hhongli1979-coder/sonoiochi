@@ -12326,26 +12326,26 @@ def multi_scale_deformable_attn_function(value, shape, offset, locations, weight
         Atlas training series products are not supported.
 
     Args:
-        value (Tensor): Feature tensor, the data type support float32 and float16.
+        value (Tensor): Feature tensor, the data type supports float32 and float16.
             The shape is :math:`(bs, num\_keys, num\_heads, embed\_dims)`. Among them, bs is the batch size,
             num_keys is the size of the feature map, num_heads is the number of heads, embed_dims is the
             dimension of the fearure map, where embed_dims needs to be a multiple of ``8``.
-        shape (Tensor): Shape of feature, the data type support int32 and int64. The shape is :math:`(num\_levels, 2)`.
+        shape (Tensor): Shape of feature, the data type supports int32 and int64. The shape is :math:`(num\_levels, 2)`.
             Among them, num_levels is the number of feature maps, and 2 represents H and W respectively.
-        offset (Tensor): Offset tensor, the data type support int32 and int64. The shape is :math:`(num\_levels)`.
-        locations (Tensor): Location tensor, the data type support float32 and float16.
+        offset (Tensor): Offset tensor, the data type supports int32 and int64. The shape is :math:`(num\_levels)`.
+        locations (Tensor): Location tensor, the data type supports float32 and float16.
             The shape is :math:`(bs, num\_queries, num\_heads, num\_levels, num\_points, 2)`. Among them,
             bs is the batch size, num_queries is the number of queries, num_heads is the number of heads,
             num_levels is the number of feature maps, num_points is the number of sampling points,
             and ``2`` represents x and y respectively.
-        weight (Tensor): Weight tensor, the data type support float32 and float16. The shape is
+        weight (Tensor): Weight tensor, the data type supports float32 and float16. The shape is
             :math:`(bs, num\_queries, num\_heads, num\_levels, num\_points)`. Among them, bs is the batch size,
             num_queries is the number of queries, num_heads is the number of heads, num_levels is the number
             of feature maps, num_points is the number of sampling points.
 
     Returns:
         Tensor, The fused feature tensor, the data type is float32 or float16.
-            The shape is :math:`(bs, num\_queries, num\_heads*embed\_dims)`.
+        The shape is :math:`(bs, num\_queries, num\_heads*embed\_dims)`.
 
     Raises:
         RuntimeError: If the data type of `value` is neither float32 nor float16.
@@ -12353,6 +12353,7 @@ def multi_scale_deformable_attn_function(value, shape, offset, locations, weight
         RuntimeError: If the data type of `offset` is neither int32 nor int64.
         RuntimeError: If the data type of `locations` is neither float32 nor float16.
         RuntimeError: If the data type of `weight` is neither float32 nor float16.
+        RuntimeError: `embed_dims` is not the multiples of ``8``.
 
     Supported Platforms:
         ``Ascend``
