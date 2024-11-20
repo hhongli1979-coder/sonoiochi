@@ -37,20 +37,12 @@ class AscendDeprecatedInterface : public DeprecatedInterface {
   ~AscendDeprecatedInterface() override = default;
 
   // for ge
-  void DoExecNonInputGraph(const std::string &phase) override;
-  bool RunInitGraph(const FuncGraphPtr &anf_graph, const pybind11::dict &init_params) override;
-  void ExportDFGraph(const std::string &file_name, const std::string &phase, const pybind11::object &encrypt,
-                     char *key) override;
-  FuncGraphPtr BuildDFGraph(const FuncGraphPtr &anf_graph, const pybind11::dict &init_params) override;
-  void ClearGraphWrapper() override;
-  void ClearOpAdapterMap() override;
   void DumpProfileParallelStrategy(const FuncGraphPtr &func_graph) override;
 
   bool OpenTsd(const std::shared_ptr<MsContext> &ms_context_ptr) override;
   bool CloseTsd(const std::shared_ptr<MsContext> &ms_context_ptr, bool force) override;
   bool IsTsdOpened(const std::shared_ptr<MsContext> &inst_context) override;
   bool CheckIsAscend910Soc() override;
-  void UnregisterExternalAllocator() override;
 
  private:
   GeDeviceContext *const ge_device_context_;

@@ -23,7 +23,7 @@
 #include "include/transform/graph_ir/types.h"
 #include "runtime/hardware/device_context.h"
 #include "plugin/device/ascend/hal/hardware/ge_device_res_manager.h"
-#include "plugin/device/ascend/hal/hardware/ge_summary.h"
+#include "plugin/device/ascend/hal/hardware/ge/ge_summary.h"
 
 namespace mindspore {
 namespace device {
