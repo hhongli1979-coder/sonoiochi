@@ -186,7 +186,6 @@ class BACKEND_EXPORT DynamicMemPool {
 
   virtual std::string GetMemoryPoolType() const { return "Other"; }
 
- protected:
   virtual const bool IsEnableEagerFree() const { return false; }
   virtual const bool IsEnableVmm() const { return false; }
   virtual const bool SyncAllStreams() { return false; }
