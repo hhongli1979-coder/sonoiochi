@@ -220,7 +220,7 @@ void SyncTensorData(const TensorPtr &host_tensor, const DeviceTensorPtr &device_
     }
 
     hzk_timer("SyncHostToDevice", true);
-    auto ret_sync = device_tensor->SyncHostToDevice(host_shape, host_tensor_size, host_tensor_type, # NOTE arg host_tensor_size
+    auto ret_sync = device_tensor->SyncHostToDevice(host_shape, host_tensor_size, host_tensor_type,
                                                 real_host_tensor->device_info().host_format_,
                                                 real_host_tensor->data_ptr());
     MS_LOG(WARNING) << "@@@|" << "@@@|" << "host_tensor_size=" << host_tensor_size;
