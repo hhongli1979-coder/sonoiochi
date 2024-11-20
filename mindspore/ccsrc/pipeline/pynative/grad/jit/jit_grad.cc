@@ -499,25 +499,23 @@ bool Jit::GetJitGradGraph(const pipeline::ResourcePtr &resource) {
     return true;
   }
 
+  // Using adgrad to generate fprop func graph for jit function in pynative mode
   MS_EXCEPTION_IF_NULL(resource);
   auto jit_forward_graph = resource->func_graph();
   MS_EXCEPTION_IF_NULL(jit_forward_graph);
   graph_executor->SetJitPrimalFuncGraph(BasicClone(jit_forward_graph), graph_phase_);
-  auto clone_graph = GetJitForwardGraphCNodeInfo(jit_forward_graph);
-  if (clone_graph != nullptr) {
-    graph_executor->SetJitGradGraph(clone_graph, graph_phase_);
-    return true;
-  }
 
   // Control flow doesn't eliminate forward
   auto is_control_flow = PyNativeAlgo::Common::IsControlFlowGraph(jit_forward_graph);
-  auto jit_output_has_dict = JitOutputHasDict(jit_forward_graph->output()->abstract());
-  set_eliminate_forward(!is_control_flow && !jit_output_has_dict);
+  set_eliminate_forward(false);
+  jit_compile_info_[graph_phase_].is_control_flow_ = is_control_flow;
+  jit_compile_info_[graph_phase_].is_dynamic_shape_ = IsGraphDynamic(jit_forward_graph);
   MS_LOG(DEBUG) << "Run ad grad eliminate_forward " << eliminate_forward_;
   auto grad_graph = ad::Grad(is_control_flow ? BasicClone(jit_forward_graph) : jit_forward_graph,
                              opt::Optimizer::MakeEmptyOptimizer(resource));
   MS_EXCEPTION_IF_NULL(grad_graph);
   graph_executor->SetJitGradGraph(grad_graph, graph_phase_);
+  // Append reused forward cnode in forward graph‘s output
   ModifyOutputNode(jit_forward_graph);
   jit_compile_info_[graph_phase_].has_added_v_ = jit_forward_graph->modify_output();
 
