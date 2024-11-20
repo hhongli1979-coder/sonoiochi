@@ -448,6 +448,7 @@ from .math_func import (
     tensor_dot,
     vecdot,
     dot,
+    isnan_ext,
     batch_dot,
     eps,
 )
@@ -536,6 +537,7 @@ from .nn_func import (
     sigmoid,
     logsigmoid,
     relu,
+    relu_,
     relu6,
     rrelu,
     conv3d,

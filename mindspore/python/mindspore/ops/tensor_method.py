@@ -42,7 +42,7 @@ from mindspore.ops.auto_generate import cast
 # 4 __abs__
 
 # 5 add
-from mindspore.ops.auto_generate import add
+
 # 6 all
 
 # 7 allclose
@@ -129,7 +129,7 @@ from mindspore.ops.function.array_func import index_select
 # 47 is_contiguous
 
 # 48 isclose
-from mindspore.ops.function.math_func import isclose
+
 # 49 isfinite
 from mindspore.ops.auto_generate import isfinite
 # 50 isnan
@@ -361,6 +361,8 @@ from mindspore.ops.function.array_func import where as where_func
 # 162
 
 ########################################functions########################################
+
+
 # 1 to
 def tensor_to(input, dtype):
     return cast(input, dtype)
@@ -376,9 +378,6 @@ def tensor_masked_fill(input_x, mask, value):
 # 4 __abs__
 
 # 5 add
-def tensor_add(input, other, alpha=1):
-    return add(input, other)
-
 
 # 6 all
 
@@ -518,9 +517,6 @@ def deprecated_tensor_index_select(input, axis, index):
 # 47 is_contiguous
 
 # 48 isclose
-def tensor_isclose(input, x2, rtol=1e-05, atol=1e-08, equal_nan=False):
-    return isclose(input, x2, rtol, atol, equal_nan)
-
 
 # 49 isfinite
 def tensor_isfinite(input):
@@ -740,6 +736,7 @@ def deprecated_tensor_sort(input_x, axis=-1, descending=False):
 def tensor_sort_ext(input, *, dim=-1, descending=False, stable=False):
     return sort_ext(input, dim=dim, descending=descending, stable=stable)
 
+
 # 98 split
 def deprecated_tensor_split(input, split_size_or_sections, axis=0):
     return split(input, split_size_or_sections, axis)
@@ -765,9 +762,14 @@ def deprecated_tensor_split(input, split_size_or_sections, axis=0):
 def tensor_tanh(input):
     return tanh(input)
 
+
 # 108 tile
 def tensor_tile(input, dims):
     return tile(input, dims)
+
+
+def deprecated_tensor_tile(input, reps):
+    return tile(input, reps)
 
 
 # 109 tolist

@@ -31,7 +31,6 @@ from mindspore.ops import composite as C
 from mindspore.ops import operations as P
 from mindspore.ops.operations.nn_ops import AllFinite
 from mindspore.common import dtype as mstype
-from mindspore.common.api import jit
 from mindspore._c_expression import MSContext
 from mindspore.run_check._check_version import AscendEnvChecker
 from mindspore import log as logger
@@ -377,7 +376,7 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
         self.loss_scaling_manager = None
         self._ascend_check_overflow_mode = os.environ.get('MS_ASCEND_CHECK_OVERFLOW_MODE')
 
-        self.enable_allfinite = False
+        self.enable_allfinite = True
         runtime_conf = os.environ.get('MS_DEV_RUNTIME_CONF')
         global_jit_config = context.get_jit_config()
         if runtime_conf is not None and ("all_finite:True" in runtime_conf or "all_finite:true" in runtime_conf):
@@ -548,7 +547,6 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
         overflow = self.logic_not(overall_finite)
         return overflow
 
-    @jit
     def get_overflow_status(self, status, compute_output):
         """
         Get floating-point overflow status.

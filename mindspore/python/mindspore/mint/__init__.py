@@ -227,7 +227,7 @@ from mindspore.ops.auto_generate import trunc
 # 89
 from mindspore.ops.auto_generate import argsort_ext as argsort
 # 90
-
+from mindspore.ops.auto_generate import isinf
 # 91
 
 # 92
@@ -399,8 +399,12 @@ from mindspore.ops.auto_generate import count_nonzero
 # 887
 from mindspore.ops.auto_generate import log2_ext as log2
 
+# 889
+from mindspore.ops.function.math_func import isnan_ext as isnan
+
 # 1007
 from mindspore.ops.auto_generate import t_ext as t
+from mindspore.ops.auto_generate.pyboost_inner_prim import squeeze_impl
 
 
 
@@ -757,6 +761,7 @@ def _einsum_convert_sublist_to_label(num, ell_num=False):
         return chr(num + ord('a') - 26)
     raise ValueError(f'For einsum, the number in sublist must be in range [0, 52), but got {num}')
 
+
 def _einsum_convert_label_to_index(label):
     """Convert label to index."""
     label_num = ord(label)
@@ -767,6 +772,7 @@ def _einsum_convert_label_to_index(label):
     if label_num == ord('.'):
         return 52
     raise ValueError(f'For einsum, the label in equation must be in [a-zA-Z] or ., but got {label}')
+
 
 def _einsum_convert_sublist(equation, *operands):
     """Convert the sublist to an equation operand if the received input is a sublist format."""
@@ -792,6 +798,7 @@ def _einsum_convert_sublist(equation, *operands):
         raise ValueError("For einsum, the 'operands' must have at least one operand.")
     return equation, operands
 
+
 def _einsum_check_inputargs(equation, operands):
     """Check equation and operands."""
     if not isinstance(equation, str):
@@ -799,6 +806,7 @@ def _einsum_check_inputargs(equation, operands):
     for operand in operands:
         if not isinstance(operand, Tensor):
             raise TypeError(f"For einsum, members of 'operands' must be Tensor, but got {type(operand)}.")
+
 
 @constexpr
 def _einsum_parse_equation(equation):
@@ -834,6 +842,7 @@ def _einsum_parse_equation(equation):
     r_equationlst = [_einsum_convert_label_to_index(label) for label in r_equation.replace('...', '.')]
 
     return l_equationlst, r_equationlst, ('->' in equation)
+
 
 def _einsum_parse_labels(l_equationlst, operands):
     """Parse left script of equation."""
@@ -872,6 +881,7 @@ def _einsum_parse_labels(l_equationlst, operands):
                              f"'operands[{idx}]'.")
     return labels2dimlst, labels_count, align_rank
 
+
 def _einsum_infer_output(r_equationlst, arrow_exist, labels2dimlst, labels_count):
     """Parse right script of equation and infer output shape."""
     idx = 0
@@ -908,6 +918,7 @@ def _einsum_infer_output(r_equationlst, arrow_exist, labels2dimlst, labels_count
             idx += 1
 
     return output_shape, labels_perm_idx
+
 
 def _einsum_adjust_operands(operands, l_equationlst, labels2dimlst, labels_perm_idx, align_rank):
     """Align operands to output as possible."""
@@ -953,6 +964,7 @@ def _einsum_adjust_operands(operands, l_equationlst, labels2dimlst, labels_perm_
         adjust_operands.append(operand)
     return adjust_operands
 
+
 def _einsum_find_dimlastop(align_rank, operands, adjust_operands):
     """Find dim last operand."""
     dim_last_op = [0 for _ in range(align_rank)]
@@ -971,6 +983,7 @@ def _einsum_find_dimlastop(align_rank, operands, adjust_operands):
                 broadcast_dim = other_dim
         has_zero_dim = has_zero_dim or broadcast_dim == 0
     return dim_last_op, has_zero_dim
+
 
 def _einsum_multiplication(sum_dims, l_tensor, r_tensor):
     """Compute bmm for einsum."""
@@ -1043,6 +1056,7 @@ def _einsum_multiplication(sum_dims, l_tensor, r_tensor):
 
     return reshape(output, output_squeeze_shape)
 
+
 def _einsum_squeeze(operand, dim):
     '''Will be replaced by mint.squeeze in the future'''
     operand_shape = operand.shape
@@ -1051,6 +1065,7 @@ def _einsum_squeeze(operand, dim):
         if idx != dim:
             squeeze_shape.append(operand_shape[idx])
     return reshape(operand, squeeze_shape)
+
 
 def _einsum(equation, operands):
     '''Einsum main process'''
@@ -1104,6 +1119,7 @@ def _einsum(equation, operands):
             _result = _einsum_multiplication(sum_dims, _result, operand)
 
     return _result
+
 
 def einsum(equation, *operands):
     r"""
@@ -1555,6 +1571,53 @@ def sqrt(input):
     return ops.auto_generate.sqrt(input)
 
 
+def squeeze(input, dim):
+    r"""
+    Return the Tensor after deleting the dimension of size 1 in the specified `axis`.
+
+    If :math:`dim=()`, it will remove all the dimensions of size 1.
+    If `dim` is specified, it will remove the dimensions of size 1 in the given `dim`.
+    For example, if the dimension is not specified :math:`dim=()`, input shape is (A, 1, B, C, 1, D),
+    then the shape of the output Tensor is (A, B, C, D). If the dimension is specified, the squeeze operation
+    is only performed in the specified dimension. If input shape is (A, 1, B), input Tensor will be changed
+    to (A, B) when :math:`dim=1`, but when :math:`dim=0` or :math:`dim=2`, an error will occur.
+
+    Note:
+        - Squeezing a dimension that is not 1 will raise an error.
+        - Please note that in dynamic graph mode, the output Tensor will share data with the input Tensor,
+          and there is no Tensor data copy process.
+        - The dimension index starts at 0 and must be in the range `[-input.ndim, input.ndim]`.
+
+    Args:
+        input (Tensor): The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+        dim (Union[int, tuple(int)]): Specifies the dimension indexes of shape to be removed, which will
+            remove all the dimensions of size 1 in the given dim parameter. If specified, it must be int32 or int64.
+
+    Returns:
+        Tensor, the shape of tensor is :math:`(x_1, x_2, ..., x_S)`.
+
+    Raises:
+        TypeError: If `input` is not a tensor.
+        TypeError: If `dim` is not an int, tuple.
+        TypeError: If `dim` is a tuple whose elements are not all int.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, mint
+        >>> input = Tensor(np.ones(shape=[3, 2, 1]), mindspore.float32)
+        >>> output = mint.squeeze(input, 2)
+        >>> print(output)
+        [[1. 1.]
+         [1. 1.]
+         [1. 1.]]
+    """
+    return squeeze_impl(input, dim)
+
+
 def sub(input, other, *, alpha=1):
     r"""
     Subtracts scaled other value from input Tensor.
@@ -1782,7 +1845,7 @@ __all__ = [
     "batch_norm_gather_stats_with_counts",
     "batch_norm_stats",
     # 9
-
+    'squeeze',
     # 10
     'ne',
     # 11
@@ -1954,7 +2017,7 @@ __all__ = [
     # 89
     'argsort',
     # 90
-
+    'isinf',
     # 91
 
     # 92
@@ -2135,6 +2198,9 @@ __all__ = [
 
     # 887
     'log2',
+
+    # 889
+    'isnan',
 
     # 1007
     't',
