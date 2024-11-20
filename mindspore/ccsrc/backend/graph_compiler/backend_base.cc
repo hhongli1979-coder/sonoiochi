@@ -123,6 +123,50 @@ void PushTupleTensor(const VectorRef &args, const std::vector<AnfNodePtr> &param
   MS_EXCEPTION_IF_NULL(tensor_input);
   input_tensors->push_back(tensor_input);
 }
+
+void PreBuildHcclKernel(runtime::ActorSet *actor_set) {
+  MS_EXCEPTION_IF_NULL(actor_set);
+  const PrimitiveSet prim_set{prim::kPrimSend, prim::kPrimReceive};
+  std::vector<std::tuple<runtime::KernelActorPtr, CNodePtr, runtime::KernelLaunchInfo>> pre_build_hccl_kernels;
+  for (const auto &kernel_actor : actor_set->kernel_actors_) {
+    MS_EXCEPTION_IF_NULL(kernel_actor);
+    auto kernel = kernel_actor->kernel();
+    if (IsOneOfPrimitiveCNode(kernel, prim_set)) {
+      pre_build_hccl_kernels.push_back(std::make_tuple(kernel_actor, node, kernel_actor->kernel_launch_info()));
+    }
+  }
+  auto sorted_func = [](const auto &a, const auto &b) -> bool {
+    return common::AnfAlgo::GetNodeAttr<std::string>(std::get<kIndex1>(a), kAttrGroup) <
+           common::AnfAlgo::GetNodeAttr<std::string>(std::get<kIndex1>(b), kAttrGroup);
+  };
+  std::sort(pre_build_hccl_kernels.begin(), pre_build_hccl_kernels.end(), sorted_func);
+
+  for (const auto &pre_build_hccl_kernel : pre_build_hccl_kernels) {
+    auto &kernel_actor = std::get<kIndex0>(pre_build_hccl_kernel);
+    auto &kernel = std::get<kIndex1>(pre_build_hccl_kernel);
+    auto &kernel_launch_info = std::get<kIndex2>(pre_build_hccl_kernel);
+    auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
+    MS_EXCEPTION_IF_NULL(kernel_mod);
+    std::vector<KernelTensor *> input_kernel_tensors = AnfAlgo::GetOrCreateAllInputKernelTensors(kernel);
+    std::vector<KernelTensor *> output_kernel_tensors = AnfAlgo::GetOrCreateAllOutputKernelTensors(kernel);
+
+    auto &device_context = kernel_actor->device_contexts()[kIndex0];
+    MS_EXCEPTION_IF_NULL(device_context);
+    auto stream_id = device_context->device_res_manager_->GetCurrentStreamId();
+    for (const auto &input_kernel_tensor : input_kernel_tensors) {
+      auto size = input_kernel_tensor->size();
+      auto device_ptr = device_context->device_res_manager_->AllocateMemory(size, stream_id);
+      input_kernel_tensor->set_device_ptr(device_ptr);
+    }
+    for (const auto &output_kernel_tensor : output_kernel_tensors) {
+      auto size = output_kernel_tensor->size();
+      auto device_ptr = device_context->device_res_manager_->AllocateMemory(size, stream_id);
+      output_kernel_tensor->set_device_ptr(device_ptr);
+    }
+    kernel_mod->Launch(input_kernel_tensors, kernel_launch_info.workspace_kernel_tensors_, output_kernel_tensors,
+                       kernel_launch_info.stream_);
+  }
+}
 }  // namespace
 
 bool GetTensorFromForwardOutputParameter(const AnfNodePtr &input_node, std::vector<tensor::TensorPtr> *input_tensors) {
@@ -1580,6 +1624,10 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
   // Run actor DAG.
   const auto &actor_set = runtime::GraphScheduler::GetInstance().Fetch(actor_info);
   MS_EXCEPTION_IF_NULL(actor_set);
+  if (!has_pre_build_hccl_) {
+    has_pre_build_hccl_ = true;
+    PreBuildHcclKernel(actor_set);
+  }
   runtime::GraphScheduler::GetInstance().Run(actor_set, input_tensors, args);
 
   {
