@@ -1225,6 +1225,8 @@ void ParallelPreprocessor::MarkAndModifyGraph() {
   MicroBatchPreProcess(root, manager, all_nodes);
   // mark the forward cnodes, parallel only care these nodes
   MarkForwardCNode(root);
+  // tag dynamic shape graph
+  TagDynamicShapeFuncGraph(root);
   UpdateMicroBatchInterleavedStatus(all_nodes);
   if (processor_context_->load_strategy || processor_context_->parallel_mode != kAutoParallel) {
     TOTAL_OPS = 0;
