@@ -15,8 +15,10 @@ std_mean:
             dtype: bool
             default: False
     returns:
-        output:
-            dtype: tuple[tensor]
+        std:
+            dtype: tensor
+        mean:
+            dtype: tensor
     class:
         name: StdMean
     function:
