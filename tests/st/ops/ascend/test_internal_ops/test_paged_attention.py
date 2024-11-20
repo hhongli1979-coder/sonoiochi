@@ -35,17 +35,15 @@ class PagedAttentionNet(Cell):
         self.net = PagedAttention(num_head, scale_value, kv_head)
 
     def construct(self, query, key_cache, value_cache, block_tables, batch_valid_length, antiquant_scale=None,
-                  antiquant_offset=None, attn_mask=None, q_seq_lens=None):
+                  antiquant_offset=None, attn_mask=None, q_seq_lens=None, alibi_mask=None):
         return self.net(query, key_cache, value_cache, block_tables, batch_valid_length, antiquant_scale,
-                        antiquant_offset, attn_mask, q_seq_lens)
+                        antiquant_offset, attn_mask, q_seq_lens, alibi_mask)
 
 
 class PagedAttentionTest(PagedAttentionBase):
     def __init__(self, i_test: dict, mode="gen"):
         super().__init__(i_test, mode)
         i_test["use_asdop"] = i_test.get("use_asdop", False)
-        if i_test["is_alibi"]:
-            raise Exception("[Error] alibi_mask can only be in PagedAttentionMaskTest")
         if i_test["layout"] == "TH":
             raise Exception("[Error] layout 'TH' can only be in Asdop kernel")
         self.calc_expect_func()
@@ -71,7 +69,8 @@ class PagedAttentionTest(PagedAttentionBase):
             "antiquant_scale": None,
             "antiquant_offset": None,
             "attn_mask": None,
-            "q_seq_lens": None
+            "q_seq_lens": None,
+            "alibi_mask": None
         }
         # query
         if self.i_test["layout"] == "BSH":
@@ -384,5 +383,95 @@ def test_paged_attention_asd_quant():
         "blk_sparse": 0,
         "use_asdop": True,
         "msprof": 0
+    }
+    PagedAttentionTest(i_test)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.env_onecard
+def test_paged_attention_alibi_bsh_256():
+    """
+    Feature: test PagedAttention op in kbk enabling infer_boost
+    Description: test PagedAttention op in BSH layout with alibi and head_dim 256.
+    Expectation: the result is correct
+    """
+    i_test = {
+        "type": "float16",
+        "layout": "BSH",
+        "b": 2,
+        "sq": 11,
+        "skv": "rand-1",
+        "max_skv": 1024,
+        "nq": 9,
+        "nkv": 3,
+        "d": 256,
+        "blk_sz": 16,
+        "drop_prop": 0.0,
+        "is_quant": False,
+        "is_alibi": True,
+        "is_amask": False,
+        "blk_sparse": 0,
+        "msprof": 0,
+    }
+    PagedAttentionTest(i_test)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.env_onecard
+def test_paged_attention_alibi_rand1():
+    """
+    Feature: test PagedAttention op in kbk enabling infer_boost
+    Description: test PagedAttention op with alibi and random sequence.
+    Expectation: the result is correct
+    """
+    i_test = {
+        "type": "float32",
+        "layout": "BSH",
+        "b": 2,
+        "sq": 17,
+        "skv": "rand-1",
+        "max_skv": 8192,
+        "nq": 9,
+        "nkv": 3,
+        "d": 128,
+        "blk_sz": 32,
+        "drop_prop": 0.0,
+        "is_quant": False,
+        "is_alibi": True,
+        "is_amask": False,
+        "blk_sparse": 0,
+        "msprof": 0,
+    }
+    PagedAttentionTest(i_test)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.env_onecard
+def test_paged_attention_alibi_fd_bsh_64():
+    """
+    Feature: test PagedAttention op in kbk enabling infer_boost
+    Description: test PagedAttention op with alibi mask and head_dim 64.
+    Expectation: the result is correct
+    """
+    i_test = {
+        "type": "float16",
+        "layout": "BSH",
+        "b": 2,
+        "sq": 5,
+        "skv": "max",
+        "max_skv": 6144,
+        "nq": 9,
+        "nkv": 3,
+        "d": 64,
+        "blk_sz": 64,
+        "drop_prop": 0.0,
+        "is_quant": False,
+        "is_alibi": True,
+        "is_amask": False,
+        "blk_sparse": 0,
+        "msprof": 0,
     }
     PagedAttentionTest(i_test)
