@@ -1,13 +1,13 @@
 remainder:
   - op_yaml: remainder_tensor_tensor_op.yaml
-    py_method: tensor_remainder
+    py_method: tensor_remainder_overload
     Ascend: pyboost
     CPU: py_method
     GPU: py_method
     interface: method, function
 
   - op_yaml: remainder_tensor_scalar_op.yaml
-    py_method: tensor_remainder
+    py_method: tensor_remainder_overload
     Ascend: pyboost
     CPU: py_method
     GPU: py_method
