@@ -378,6 +378,9 @@ from mindspore.ops.auto_generate import mm_ext as mm
 from mindspore.ops.auto_generate import dot
 
 # 538
+from mindspore.ops.function.math_func import addbmm_ext as addbmm
+
+# 538
 from mindspore.ops.function.math_func import histc_ext as histc
 
 # 553
@@ -2160,6 +2163,9 @@ __all__ = [
 
     # 406
     'allclose',
+
+    # 501
+    'addbmm',
 
     # 520
     'bincount',
