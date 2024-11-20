@@ -21,6 +21,7 @@
 #include "plugin/device/ascend/kernel/internal/acme/acme_helper.h"
 #include "plugin/device/ascend/kernel/internal/internal_kernel_in_out_map.h"
 #include "transform/acl_ir/op_api_cache.h"
+#include <chrono>
 
 namespace mindspore {
 namespace kernel {
@@ -85,6 +86,7 @@ bool AcmeKernelMod::Init(const std::vector<KernelTensor *> &inputs, const std::v
 bool AcmeKernelMod::IsNeedRecreate(const std::vector<KernelTensor *> &inputs,
                                    const std::vector<KernelTensor *> &outputs) {
   if (acme_op_ == nullptr) {
+    MS_LOG(ERROR) << "acme_op_ == nullptr";
     return true;
   }
   transform::g_hash_offset = 0;
@@ -93,30 +95,36 @@ bool AcmeKernelMod::IsNeedRecreate(const std::vector<KernelTensor *> &inputs,
     auto type = input->type_id();
     if (type == kObjectTypeNumber) {
       auto data_type = input->dtype_id();
+      MS_LOG(ERROR) << "data_type: " << data_type;
       switch (data_type) {
         case kNumberTypeBool: {
           auto value = input->GetValueWithCheck<bool>();
           transform::GatherHash(value);
+          MS_LOG(ERROR) << "bool";
           break;
         }
         case kNumberTypeInt32: {
           auto value = input->GetValueWithCheck<int32_t>();
           transform::GatherHash(value);
+          MS_LOG(ERROR) << "int32_t";
           break;
         }
         case kNumberTypeInt64: {
           auto value = input->GetValueWithCheck<int64_t>();
           transform::GatherHash(value);
+          MS_LOG(ERROR) << "int64_t";
           break;
         }
         case kNumberTypeFloat32: {
           auto value = input->GetValueWithCheck<float>();
           transform::GatherHash(value);
+          MS_LOG(ERROR) << "float";
           break;
         }
         case kNumberTypeFloat64: {
           auto value = input->GetValueWithCheck<double>();
           transform::GatherHash(value);
+          MS_LOG(ERROR) << "double";
           break;
         }
         default:
@@ -125,15 +133,18 @@ bool AcmeKernelMod::IsNeedRecreate(const std::vector<KernelTensor *> &inputs,
       }
     } else if (type == kObjectTypeTuple || type == kObjectTypeList) {
       auto data_type = input->dtype_id();
+      MS_LOG(ERROR) << "data_type: " << data_type;
       switch (data_type) {
         case kNumberTypeInt32: {
           auto value = input->GetValueWithCheck<std::vector<int32_t>>();
           transform::GatherHash(value);
+          MS_LOG(ERROR) << "int32_t";
           break;
         }
         case kNumberTypeInt64: {
           auto value = input->GetValueWithCheck<std::vector<int64_t>>();
           transform::GatherHash(value);
+          MS_LOG(ERROR) << "int64_t";
           break;
         }
         default:
@@ -142,6 +153,7 @@ bool AcmeKernelMod::IsNeedRecreate(const std::vector<KernelTensor *> &inputs,
       }
     } else if (type == kMetaTypeNone) {
       transform::GatherHash(type);
+      MS_LOG(ERROR) << "kMetaTypeNone";
     } else if (type != kObjectTypeTensorType) {
       MS_LOG(INTERNAL_EXCEPTION) << "Unsupported type: " << type << ", kenrel_name: " << kernel_name_
                                  << ", index: " << idx;
@@ -155,6 +167,7 @@ bool AcmeKernelMod::IsNeedRecreate(const std::vector<KernelTensor *> &inputs,
   auto hash_id = transform::calc_hash_id();
   if (hash_id != last_key_) {
     last_key_ = hash_id;
+    MS_LOG(ERROR) << "hash_id != last_key_: " << last_key_ << " " << hash_id;
     return true;
   }
   return false;
@@ -213,7 +226,10 @@ void AcmeKernelMod::GetOrGenerateTiling(const std::vector<KernelTensor *> &input
 
 void AcmeKernelMod::GetAcmeKernel(const std::vector<KernelTensor *> &inputs,
                                   const std::vector<KernelTensor *> &outputs) {
+  auto end1 = std::chrono::steady_clock::now();
   if (IsNeedRecreate(inputs, outputs)) {
+    MS_LOG(ERROR) << "IsNeedRecreate is true " << kernel_name_;
+    auto end2 = std::chrono::steady_clock::now();
     acme::InputsImmutableInfoList inputs_ii;
     acme::OutputsImmutableInfoList outputs_ii;
     for (size_t i = 0; i < acme_to_ms_input_indices_mapper_.size(); i++) {
@@ -229,23 +245,38 @@ void AcmeKernelMod::GetAcmeKernel(const std::vector<KernelTensor *> &inputs,
       auto format = TransAcmeFormat(outputs[ms_index]->format());
       outputs_ii.emplace_back(dtype, format);
     }
+
+    auto end3 = std::chrono::steady_clock::now();
     acme_op_ = CreateKernel(inputs_ii, outputs_ii, inputs, outputs);
+    auto end4 = std::chrono::steady_clock::now();
     MS_EXCEPTION_IF_NULL(acme_op_);
     auto status = acme_op_->Init();
     if (status != acme::kAcmeOk) {
       acme_op_ = nullptr;
       MS_LOG(ERROR) << "Init AcmeKernel failed, kenrel_name: " << kernel_name_;
     }
+    auto end5 = std::chrono::steady_clock::now();
+
+    auto duration1 = std::chrono::duration_cast<std::chrono::microseconds>(end2 - end1);
+    auto duration2 = std::chrono::duration_cast<std::chrono::microseconds>(end3 - end2);
+    auto duration3 = std::chrono::duration_cast<std::chrono::microseconds>(end4 - end3);
+    auto duration4 = std::chrono::duration_cast<std::chrono::microseconds>(end5 - end4);
+    MS_LOG(ERROR) << "2_1. IsNeedRecreate: " << duration1.count();
+    MS_LOG(ERROR) << "2_2. TransAcmeDataType: " << duration2.count();
+    MS_LOG(ERROR) << "2_3. CreateKernel: " << duration3.count();
+    MS_LOG(ERROR) << "2_4. Init: " << duration4.count();
   }
 }
 
 int AcmeKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
+  MS_LOG(ERROR) << "Resize start=======================================================";
   auto ret = KernelMod::Resize(inputs, outputs);
   if (ret != KRET_OK) {
     MS_LOG(ERROR) << "Kernel " << kernel_name_ << " Resize failed";
     return ret;
   }
-
+  static int64_t count_resize = 0;
+  auto end1 = std::chrono::steady_clock::now();
   // update NZ format output output_size
   for (size_t i = 0; i < nz_output_indices_.size(); ++i) {
     auto index = nz_output_indices_[i];
@@ -259,11 +290,15 @@ int AcmeKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const std::
                          : std::accumulate(dev_shape.begin(), dev_shape.end(), type_size, std::multiplies<size_t>());
     output_size_list_[index] = tensor_size;
   }
+  auto end2 = std::chrono::steady_clock::now();
 
   GetAcmeKernel(inputs, outputs);
+  MS_LOG(ERROR) << "Resize acme_op_: " << &acme_op_;
+  MS_LOG(ERROR) << "Resize this: " << this;
   if (acme_op_ == nullptr) {
     return KRET_RESIZE_FAILED;
   }
+  auto end3 = std::chrono::steady_clock::now();
 
   for (size_t i = 0; i < acme_to_ms_input_indices_mapper_.size(); i++) {
     auto ms_index = acme_to_ms_input_indices_mapper_[i];
@@ -282,14 +317,34 @@ int AcmeKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const std::
     }
     acme_outputs_shape_[i] = std::move(shape);
   }
+  auto end4 = std::chrono::steady_clock::now();
 
   auto acme_ret = acme_op_->UpdateShape(acme_inputs_shape_, acme_outputs_shape_);
   if (acme_ret != acme::kAcmeOk) {
     MS_LOG(ERROR) << "AcmeKernel UpdateShape failed, kernel_name: " << kernel_name_;
     return KRET_RESIZE_FAILED;
   }
+  auto end5 = std::chrono::steady_clock::now();
 
   GetOrGenerateTiling(inputs, outputs);
+  auto end6 = std::chrono::steady_clock::now();
+
+  auto duration1 = std::chrono::duration_cast<std::chrono::microseconds>(end2 - end1);
+  auto duration2 = std::chrono::duration_cast<std::chrono::microseconds>(end3 - end2);
+  auto duration3 = std::chrono::duration_cast<std::chrono::microseconds>(end4 - end3);
+  auto duration4 = std::chrono::duration_cast<std::chrono::microseconds>(end5 - end4);
+  auto duration5 = std::chrono::duration_cast<std::chrono::microseconds>(end6 - end5);
+  auto duration6 = std::chrono::duration_cast<std::chrono::microseconds>(end6 - end1);
+
+  MS_LOG(ERROR) << "count_resize: " << count_resize;
+  MS_LOG(ERROR) << "1. nz ouput: " << duration1.count();
+  MS_LOG(ERROR) << "2. GetAcmeKernel: " << duration2.count();
+  MS_LOG(ERROR) << "3. TransAcmeShape: " << duration3.count();
+  MS_LOG(ERROR) << "4. UpdateShape: " << duration4.count();
+  MS_LOG(ERROR) << "5. GetOrGenerateTiling: " << duration5.count();
+  MS_LOG(ERROR) << "6. total: " << duration6.count();
+  ++count_resize;
+  MS_LOG(ERROR) << "Resize end=======================================================";
   return KRET_OK;
 }
 
