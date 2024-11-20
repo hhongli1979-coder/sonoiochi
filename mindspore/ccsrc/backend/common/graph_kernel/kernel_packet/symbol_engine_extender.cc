@@ -263,6 +263,32 @@ void SymbolEngineExtender::ProcessNopNode(const FuncGraphPtr &fg, AnfNodePtrList
   }
 }
 
+void SymbolEngineExtender::ProcessViewNode(const FuncGraphPtr &fg, AnfNodePtrList *inputs) const {
+  auto real_node = fg->output()->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(real_node);
+  size_t idx = inputs->size();
+  auto attr = real_node->GetAttr("enable_view");
+  if (attr == nullptr) {
+    return;
+  }
+  if (real_node->input(1)->isa<Parameter>()) {
+    auto iter = std::find(fg->parameters().begin(), fg->parameters().end(), real_node->input(1));
+    if (iter == fg->parameters().end()) {
+      return;
+    }
+    idx = static_cast<size_t>(iter - fg->parameters().begin());
+  }
+  if (idx < inputs->size()) {
+    fg->set_attr("enable_view", MakeValue(true));
+    if (idx > 0) {
+      auto new_params = fg->parameters();
+      std::swap(new_params[idx], new_params[0]);
+      std::swap(inputs->at(idx), inputs->at(0));
+      fg->set_parameters(new_params);
+    }
+  }
+}
+
 void SymbolEngineExtender::ConstValueToParam(const FuncGraphPtr &fg, AnfNodePtrList *inputs) const {
   auto out_cnode = fg->output()->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(out_cnode);
@@ -301,6 +327,7 @@ bool SymbolEngineExtender::ExtendNode(const AnfNodePtr &node, const FuncGraphPtr
     return false;
   }
   ProcessNopNode(fg, &inputs);
+  ProcessViewNode(fg, &inputs);
   ConstValueToParam(fg, &inputs);
   auto symbol_engine = KernelPacketEngine::Build(fg);
   if (symbol_engine == nullptr || !symbol_engine->SupportInfer()) {
@@ -311,6 +338,14 @@ bool SymbolEngineExtender::ExtendNode(const AnfNodePtr &node, const FuncGraphPtr
   if (!common::AnfAlgo::IsDynamicShape(new_cnode)) {
     MS_LOG(DEBUG) << "The node " << new_cnode->DebugString() << " is not dynamic shape";
     return false;
+  }
+  if (fg->has_attr("enable_view")) {
+    auto inner_kernel_info = fg->output()->kernel_info();
+    MS_EXCEPTION_IF_NULL(inner_kernel_info);
+    auto out_in = dynamic_cast<device::KernelInfo *>(inner_kernel_info)->out_in_ref_map();
+    MS_EXCEPTION_IF_NULL(new_cnode->kernel_info());
+    auto new_node_kernel_info = dynamic_cast<device::KernelInfo *>(new_cnode->kernel_info());
+    new_node_kernel_info->set_ref_map(false, out_in);
   }
   auto fuse_op_name = GkUtils::ExtractGraphKernelName(nodes, "", "packet");
   fg->set_attr(kAttrKernelPacketNode, MakeValue(fuse_op_name));

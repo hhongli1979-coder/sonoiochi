@@ -77,6 +77,6 @@ bool SplitTensorAscend::Launch(const std::vector<KernelTensor *> &inputs, const 
   return true;
 }
 
-MS_ACLNN_KERNEL_FACTORY_REG(SplitTensor, SplitTensorAscend);
+// MS_ACLNN_KERNEL_FACTORY_REG(SplitTensor, SplitTensorAscend);
 }  // namespace kernel
 }  // namespace mindspore

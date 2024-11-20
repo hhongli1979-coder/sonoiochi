@@ -689,6 +689,9 @@ int64_t AclHelper::GetFracZGroupFromAttr(const PrimitivePtr &primitive) {
 
 bool AclHelper::IsNopNode(const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
+  if (node->HasAttr("enable_view")) {
+    return false;
+  }
   static mindspore::HashSet<std::string> nop_nodes = {prim::kPrimReshape->name(), prim::kPrimExpandDims->name(),
                                                       prim::kPrimSqueeze->name(), prim::kPrimFlatten->name(),
                                                       prim::kPrimFlattenGrad->name()};
