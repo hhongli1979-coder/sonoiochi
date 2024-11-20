@@ -444,6 +444,7 @@ FuncGraphPtr CompileCacheManager::GetCachedFuncGraph(const FuncGraphManagerPtr &
   // Determine whether to load parallel information.
   std::string parallel_mode = parallel::ParallelContext::GetInstance()->parallel_mode();
   bool has_parallel_info = false;
+  MS_VLOG(VL_PARALLEL) << "Start creating parallel groups.";
   if ((parallel_mode == parallel::kAutoParallel) || (parallel_mode == parallel::kSemiAutoParallel)) {
     if (!CreateParallelGroupsByCkptFile(compile_cache_id_)) {
       MS_LOG(WARNING) << "Failed to create the parallel groups info. Execute all the compilation actions.";
@@ -451,12 +452,15 @@ FuncGraphPtr CompileCacheManager::GetCachedFuncGraph(const FuncGraphManagerPtr &
     }
     has_parallel_info = true;
   }
+  MS_VLOG(VL_PARALLEL) << "End creating parallel groups.";
   // Load the compilation cache file.
+  MS_VLOG(VL_PARALLEL) << "Start loading function graph from mindir";
   auto pair = LoadFuncGraphFromMindIR(weights, has_parallel_info, compile_cache_id_);
   if (pair.first == nullptr) {
     MS_LOG(WARNING) << "Failed to load the compilation cache file. Execute all the compilation actions.";
     return nullptr;
   }
+  MS_VLOG(VL_PARALLEL) << "End loading function graph from mindir";
   auto fg = pair.first;
   layout_map_ = pair.second;
 
