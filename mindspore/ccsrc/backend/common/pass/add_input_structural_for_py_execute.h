@@ -16,9 +16,9 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_PASS_ADD_INPUT_STRUCTURAL_OF_PY_EXECUTE_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_PASS_ADD_INPUT_STRUCTURAL_OF_PY_EXECUTE_H_
 
-#include "ir/anf.h"
 #include <vector>
 #include <string>
+#include "ir/anf.h"
 #include "include/backend/optimizer/optimizer.h"
 
 namespace mindspore {

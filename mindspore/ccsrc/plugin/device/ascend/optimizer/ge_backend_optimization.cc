@@ -32,7 +32,6 @@
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/common/debug/dump_proto.h"
 #include "include/backend/optimizer/optimizer.h"
-#include "backend/common/pass/add_parallel_group_id_attr.h"
 #include "include/common/utils/parallel_context.h"
 #include "include/backend/debug/profiler/profiling.h"
 #include "plugin/device/ascend/optimizer/backend_common_unify_mindir.h"

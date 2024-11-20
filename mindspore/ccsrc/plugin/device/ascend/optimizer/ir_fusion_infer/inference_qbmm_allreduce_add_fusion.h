@@ -19,7 +19,6 @@
 #include "plugin/device/ascend/optimizer/ir_fusion_infer/inference_qbmm_fusion_base.h"
 #include <vector>
 #include <string>
-#include "plugin/device/ascend/optimizer/ir_fusion/inference_qbmm_fusion_base.h"
 
 namespace mindspore {
 namespace opt {
