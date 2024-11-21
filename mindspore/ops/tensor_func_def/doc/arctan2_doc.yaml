@@ -1,0 +1,7 @@
+arctan2:
+  description: |
+    arctan2(self, other) -> Tensor
+    
+    Alias for :func:`mindspore.Tensor.atan2`.
+
+    For details, please refer to func:`mindspore.Tensor.atan2`.
