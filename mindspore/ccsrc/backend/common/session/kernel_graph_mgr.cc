@@ -1647,7 +1647,7 @@ void KernelGraphMgr::CacheKernelGraph(const std::vector<KernelGraphPtr> &kgs) {
   MS_LOG(ERROR) << "*********Backinfo json path:" << backinfo_json_path;
   nlohmann::json backinfo_json;
   std::vector<GraphId> graph_ids_single_cache;
-  graph_ids_single_cache.push_back(kg->graph_id());
+  // graph_ids_single_cache.push_back(kg->graph_id());
   MS_LOG(ERROR) << "***root graph id:" << kg->graph_id();
   for (const auto &graph : child_graphs) {
     graph_ids_single_cache.push_back(graph->graph_id());
@@ -3050,7 +3050,8 @@ std::vector<KernelGraphPtr> KernelGraphMgr::ConstructSingleKernelGraphByCache(
     KernelGraphPtr kernel_graph = nullptr;
     if (common::GetEnv("THREAD_MINDIR_JSON") == "True") {
       for (auto pair : sub_graph_ids_map_single) {
-        MS_LOG(ERROR) << "****root graph id:" << pair.first << " name:" << pair.second->ToString();
+        MS_LOG(ERROR) << "***sub_graph_ids_map_single name:" << pair.second->ToString()
+                      << " return:" << (pair.second->get_return() == nullptr) << " ptr:" << pair.second;
       }
       MS_LOG(ERROR) << "******graph id from model_json" << iter.value()[kGraphId];
       auto kernel_graph_iter = sub_graph_ids_map_single.find(iter.value()[kGraphId]);
@@ -3064,6 +3065,10 @@ std::vector<KernelGraphPtr> KernelGraphMgr::ConstructSingleKernelGraphByCache(
       MS_EXCEPTION_IF_NULL(kernel_graph);
       graphs_[graph_sum_++] = kernel_graph;
       MS_LOG(ERROR) << "*******thread kernel_graph:" << kernel_graph->ToString();
+      for (auto pair : sub_graph_ids_map_single) {
+        MS_LOG(ERROR) << "***sub_graph_ids_map_single name:" << pair.second->ToString()
+                      << " return:" << (pair.second->get_return() == nullptr) << " ptr:" << pair.second;
+      }
     } else {
       kernel_graph = NewKernelGraph();
       kernel_graph->set_is_from_cache(true);
@@ -3145,6 +3150,10 @@ std::vector<KernelGraphPtr> KernelGraphMgr::ConstructSingleKernelGraphByCache(
   PROF_END(Cache_single_ResetGetNextSharedName);
   MS_LOG(ERROR) << "*******************";
   PROF_START(Cachesingle_ParseKernelGraphNodesAndAttrs);
+  for (auto pair : sub_graph_ids_map_single) {
+    MS_LOG(ERROR) << "***sub_graph_ids_map_single name:" << pair.second->ToString()
+                  << " return:" << (pair.second->get_return() == nullptr) << " ptr:" << pair.second;
+  }
   if (!ParseKernelGraphNodesAndAttrs(model_json)) {
     MS_LOG(ERROR) << "*******************";
     MS_LOG(EXCEPTION) << "Parse kernel graph nodes and attrs failed.";
@@ -3264,6 +3273,7 @@ std::vector<KernelGraphPtr> KernelGraphMgr::ConstructKernelGraph(std::vector<Ker
       MS_LOG(ERROR) << "***single cache root_graph_ids_map_multi root graph:" << root_graph->ToString();
       graphs_for_load.push_back(root_graph->cast<FuncGraphPtr>());
       for (auto pair : sub_graph_ids_map_single) {
+        MS_LOG(ERROR) << "***single cache sub_graph_ids_map_single sub graph:" << pair.second->ToString();
         graphs_for_load.push_back(pair.second->cast<FuncGraphPtr>());
       }
       MS_LOG(ERROR) << "***single cache push done ";
@@ -3351,8 +3361,21 @@ std::vector<KernelGraphPtr> KernelGraphMgr::ConstructKernelGraph(std::vector<Ker
   }
   MS_LOG(ERROR) << "************* single_cache_flag:" << single_cache_flag;
   MS_LOG(INFO) << "Construct kernel graph by cache for single graph.";
+  for (auto pair : root_graph_ids_map_multi) {
+    MS_LOG(ERROR) << "***root_graph_ids_map_multi name:" << pair.second->ToString()
+                  << " return:" << (pair.second->get_return() == nullptr) << " ptr:" << pair.second;
+  }
   for (auto pair : sub_graph_ids_map_single) {
-    MS_LOG(ERROR) << "***sub_graph_ids_map_single id:" << pair.first << " name:" << pair.second->ToString();
+    MS_LOG(ERROR) << "***origin sub_graph_ids_map_single name:" << pair.second->ToString()
+                  << " return:" << (pair.second->get_return() == nullptr) << " ptr:" << pair.second;
+  }
+  MS_LOG(ERROR) << "***push root graph to sub_graph_ids_map_single. graph id:"
+                << root_graph_ids_map_multi.begin()->first
+                << " name:" << root_graph_ids_map_multi.begin()->second->ToString();
+  sub_graph_ids_map_single[root_graph_ids_map_multi.begin()->first] = root_graph_ids_map_multi.begin()->second;
+  for (auto pair : sub_graph_ids_map_single) {
+    MS_LOG(ERROR) << "***new sub_graph_ids_map_single name:" << pair.second->ToString()
+                  << " return:" << (pair.second->get_return() == nullptr) << " ptr:" << pair.second;
   }
   PROF_START(Cache_ConstructSingleKernelGraphByCache);
   auto single_graphs =
