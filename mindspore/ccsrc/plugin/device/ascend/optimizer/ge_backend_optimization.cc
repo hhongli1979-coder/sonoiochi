@@ -272,7 +272,7 @@ void GEBackendOptimizeACLAfterKernelSelect(const KernelGraphPtr &kernel_graph) {
     opt_acl_after_kernel_select_pm->AddPass(std::make_shared<opt::ShapeReshapeFusion2>());
     opt_acl_after_kernel_select_pm->AddPass(std::make_shared<opt::ShapeReshapeDirectFusion>());
   }
-  if (!common::IsDisableRuntimeConfig(common::kRuntimeView)) {
+  if (!common::IsDisableRuntimeConfig(common::kRuntimeView) && !context_ptr->IsEnableInferBoost()) {
     opt_acl_after_kernel_select_pm->AddPass(std::make_shared<opt::GraphViewReplacePass>());
   }
   optimizer->AddPassManager(opt_acl_after_kernel_select_pm);
