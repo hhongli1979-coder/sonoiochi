@@ -33,7 +33,10 @@ namespace mindspore::opt {
 namespace {
 using AnfNodeIndex = std::pair<AnfNodePtr, int>;
 using AnfNodeIndexList = std::vector<AnfNodeIndex>;
-
+constexpr int64_t kSplitTwo = 2;
+constexpr int64_t kSplitFour = 4;
+constexpr int64_t kSplitEight = 6;
+constexpr int64_t kSplitSixteen = 16;
 bool IsForwardNode(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   if (!node->isa<CNode>()) {
@@ -154,14 +157,16 @@ bool BatchMatMulReduceScatterAllToAllFusion::IsValidAllToAll(const AnfNodePtr &n
     return false;
   }
 
+  auto input_dtype = common::AnfAlgo::GetPrevNodeOutputInferDataType(node, 0);
+  if (input_dtype != kNumberTypeFloat16 && input_dtype != kNumberTypeBFloat16) {
+    return false;
+  }
+
   auto split_dim_attr = prim->GetAttr(kAttrSplitDim);
   auto concat_dim_attr = prim->GetAttr(kAttrConcatDim);
   MS_EXCEPTION_IF_NULL(split_dim_attr);
   MS_EXCEPTION_IF_NULL(concat_dim_attr);
-  // MS_LOG(ERROR) << "GetValue<int64_t>(split_dim_attr): "<< GetValue<int64_t>(split_dim_attr);
-  // MS_LOG(ERROR) << "GetValue<int64_t>(concat_dim_attr): "<< GetValue<int64_t>(concat_dim_attr);
   return GetValue<int64_t>(split_dim_attr) == GetValue<int64_t>(concat_dim_attr) + 1;
-  // return true;
 }
 
 void BatchMatMulReduceScatterAllToAllFusion::ClearAttr() {
@@ -182,6 +187,10 @@ bool BatchMatMulReduceScatterAllToAllFusion::InferInputDimAndSplitConcatDimByAll
   split_dim_ = GetValue<int64_t>(GetCNodePrimitive(alltoall_cnode_)->GetAttr(kAttrSplitDim));
   concat_dim_ = GetValue<int64_t>(GetCNodePrimitive(alltoall_cnode_)->GetAttr(kAttrConcatDim));
   ep_world_size_ = GetValue<int64_t>(GetCNodePrimitive(alltoall_cnode_)->GetAttr(kAttrSplitCount));
+  if (ep_world_size_ != kSplitTwo && ep_world_size_ != kSplitFour && ep_world_size_ != kSplitEight &&
+      ep_world_size_ != kSplitSixteen) {
+    return false;
+  }
   auto input_shape = common::AnfAlgo::GetOutputInferShape(alltoall_cnode_->input(kIndex1), kIndex0);
   hidden_size_ = input_shape.back();
   return true;
@@ -217,6 +226,11 @@ CNodePtr BatchMatMulReduceScatterAllToAllFusion::PreProcessAndCreateBatchMatMulR
   auto reducescatter_prim = GetCNodePrimitive(reducescatter_cnode_);
   MS_EXCEPTION_IF_NULL(reducescatter_prim);
   tp_world_size_ = GetValue<int64_t>(GetCNodePrimitive(reducescatter_cnode_)->GetAttr(kAttrRankSize));
+  if (tp_world_size_ != kSplitTwo && tp_world_size_ != kSplitFour && tp_world_size_ != kSplitEight &&
+      tp_world_size_ != kSplitSixteen) {
+    return nullptr;
+  }
+
   prim->AddAttr(kAttrGroupEp, alltoall_prim->GetAttr(kAttrGroup));
   prim->AddAttr(kAttrGroupTp, reducescatter_prim->GetAttr(kAttrGroup));
   prim->AddAttr(kAttrEpWorldSize, MakeValue<int64_t>(ep_world_size_));
@@ -247,7 +261,9 @@ CNodePtr BatchMatMulReduceScatterAllToAllFusion::PreProcessAndCreateBatchMatMulR
 
 // BatchMatMul -> Reshape -> Transpose -> ReduceScatter -> Transpose ->  StridedSlice -> AllToAll ok
 // BatchMatMul -> Reshape -> Transpose -> ReduceScatter -> Transpose -> Reshape ->  StridedSlice -> Reshape -> AllToAll
-// ok BatchMatMul -> Reshape -> Transpose -> ReduceScatter -> Transpose ->  Reshape -> BiasAdd -> Reshape ->
+// BatchMatMul -> Reshape -> Transpose -> ReduceScatter -> Transpose -> Reshape ->  StridedSlice -> AllToAll
+// BatchMatMul -> Reshape -> Transpose -> ReduceScatter -> Transpose -> Reshape ->  StridedSlice -> StridedSlice ->
+// AllToAll ok BatchMatMul -> Reshape -> Transpose -> ReduceScatter -> Transpose ->  Reshape -> BiasAdd -> Reshape ->
 // StridedSlice -> AllToAll BatchMatMul -> StridedSliceGrad -> Split -> TupleGetItem -> MakeTuple ->  Concat ->
 // ReduceScatter -> StridedSliceGrad -> AllToAll ok
 //                                          -> TupleGetItem ->
@@ -274,6 +290,11 @@ AnfNodePtr BatchMatMulReduceScatterAllToAllFusion::Run(const FuncGraphPtr &func_
                         &reducescatter) &&
       !GetExpectedInput(alltoall_cnode_, prim::kPrimReduceScatter,
                         {prim::kPrimReshape, prim::kPrimStridedSlice, prim::kPrimReshape, prim::kPrimTranspose},
+                        &reducescatter) &&
+      !GetExpectedInput(alltoall_cnode_, prim::kPrimReduceScatter,
+                        {prim::kPrimStridedSlice, prim::kPrimReshape, prim::kPrimTranspose}, &reducescatter) &&
+      !GetExpectedInput(alltoall_cnode_, prim::kPrimReduceScatter,
+                        {prim::kPrimStridedSlice, prim::kPrimStridedSlice, prim::kPrimReshape, prim::kPrimTranspose},
                         &reducescatter) &&
       !GetExpectedInput(alltoall_cnode_, prim::kPrimReduceScatter, {prim::kPrimStridedSliceGrad},
                         &reducescatter)  // grad
