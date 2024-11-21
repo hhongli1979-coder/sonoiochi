@@ -65,10 +65,12 @@ std::string GEBackend::CompileGraph(const FuncGraphPtr &func_graph, const device
   }
 
   // Unify the MindIR, must be before of the graph optimization.
-  auto kernel_executor = device_context->GetKernelExecutor(false);
-  MS_EXCEPTION_IF_NULL(kernel_executor);
+  // auto kernel_executor = device_context->GetKernelExecutor(false);
+  // MS_EXCEPTION_IF_NULL(kernel_executor);
   // kernel_executor->AddMindIRPass(root_graph);
-  opt::GEUnifyMindIR(root_graph);
+  // device::ascend::GEGraphOptimization::GetInstance().GEMindIRPass(graph);
+  // opt::GEUnifyMindIR(root_graph);
+  device_context->graph_executor_->OptimizeBeforeCompileGraph(root_graph);
 
   auto manager = MakeManager();
   MS_EXCEPTION_IF_NULL(manager);
@@ -80,8 +82,8 @@ std::string GEBackend::CompileGraph(const FuncGraphPtr &func_graph, const device
     graph->SetInputNodes();
   }
   root_graph->SetInputNodes();
-  std::set<KernelGraphPtr> memo;
-  device::ascend::GEGraphOptimization::GetInstance().OptimizeGEGraph(root_graph, &memo);
+  // std::set<KernelGraphPtr> memo;
+  // device::ascend::GEGraphOptimization::GetInstance().OptimizeGEGraph(root_graph, &memo);
   // kernel_executor->OptimizeGraph(root_graph);
   if (!device_context->graph_executor_->CompileGraph(root_graph, {})) {
     MS_LOG(EXCEPTION) << "Compile graph failed: " << root_graph->graph_id();

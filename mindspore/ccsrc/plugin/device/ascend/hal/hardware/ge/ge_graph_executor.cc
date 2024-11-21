@@ -937,6 +937,13 @@ bool GeGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<str
   }
 }
 
+void GeGraphExecutor::OptimizeBeforeCompileGraph(const KernelGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  device::ascend::GEGraphOptimization::GetInstance().GEMindIRPass(graph);
+  std::set<KernelGraphPtr> memo;
+  device::ascend::GEGraphOptimization::GetInstance().OptimizeGEGraph(graph, &memo);
+}
+
 size_t GeGraphExecutor::GetGraphFeatureMemory(const FuncGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
   auto graph_name = GetGraphName(graph);

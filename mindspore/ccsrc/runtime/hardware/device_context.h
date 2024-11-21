@@ -385,6 +385,7 @@ class GraphExecutor {
   virtual ~GraphExecutor() = default;
   virtual void Initialize() { return; }
   virtual void Finalize() { return; }
+  virtual void OptimizeBeforeCompileGraph(const KernelGraphPtr &graph) { return; }
   virtual bool CompileGraph(const FuncGraphPtr &graph, const std::map<string, string> &compile_options) { return true; }
   virtual bool RunGraph(const FuncGraphPtr &graph, const std::vector<tensor::TensorPtr> &inputs,
                         std::vector<tensor::TensorPtr> *outputs, const std::map<string, string> &compile_options) {
