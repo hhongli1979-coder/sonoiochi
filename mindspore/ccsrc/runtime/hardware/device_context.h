@@ -394,10 +394,12 @@ class GraphExecutor {
   virtual std::string GetRandomStatus(const std::vector<FuncGraphPtr> &graphs) { return ""; }
   virtual size_t GetGraphFeatureMemory(const FuncGraphPtr &graph) const { return 0; }
   virtual void InitGraphInfo(const FuncGraphPtr &graph) { return; }
+  virtual void InitGEFixMemory(const KernelGraphPtr &graph, size_t stream_id) const { return; }
   virtual void AllocGEInputOutputMemory(const KernelGraphPtr &graph) const { return; }
   virtual void AllocGEFixMemory() const { return; }
   virtual void RunCheckpointGraph(const KernelGraphPtr &graph) { return; }
-  virtual void AllocGEWorkspaceMemory(const KernelGraphPtr &graph) { return; }
+  virtual void AllocGERefreshableFeatureMemory(const KernelGraphPtr &graph) { return; }
+  virtual void FreeGERefreshableFeatureMemory(const KernelGraphPtr &graph) { return; }
   virtual FuncGraphPtr BuildDFGraph(const FuncGraphPtr &anf_graph,
                                     const std::map<std::string, std::shared_ptr<tensor::Tensor>> &init_inputs_map,
                                     bool export_air) {
