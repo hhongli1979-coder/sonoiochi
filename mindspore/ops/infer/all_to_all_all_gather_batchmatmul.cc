@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -192,4 +192,4 @@ class OPS_API AGAlltoAllAllGatherBatchMatMulInfer : public abstract::OpInferBase
 
 REGISTER_PRIMITIVE_OP_INFER_IMPL(AlltoAllAllGatherBatchMatMul, prim::kPrimAlltoAllAllGatherBatchMatMul, AGAlltoAllAllGatherBatchMatMulInfer, false);
 }  //namespace ops
-}  //namespace mindspore
+}  // namespace mindspore
