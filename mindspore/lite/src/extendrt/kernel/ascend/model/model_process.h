@@ -22,6 +22,7 @@
 #include <map>
 #include <set>
 #include <utility>
+#include <thread>
 #include <functional>
 #include <memory>
 #include "acl/acl.h"
@@ -32,6 +33,7 @@
 #include "kernel/kernel.h"
 #include "extendrt/kernel/ascend/options/acl_model_options.h"
 #include "extendrt/kernel/ascend/model/dyn_shape_process.h"
+#include "src/litert/kernel/ascend/src/acl_mem_manager.h"
 
 namespace mindspore::kernel {
 namespace acl {
@@ -107,6 +109,12 @@ class ModelProcess {
   bool InitUpdateWeightBuffer(const std::vector<KernelTensor *> &kernel_inputs);
   bool CreateWeightsInput(const std::vector<KernelTensor *> &inputs);
   void DestoryUpdateWeightBuffer();
+  bool ShareWeightspaceProcess(const size_t &work_size, AclModelMemInfo *acl_weight_mem_info,
+                               AclModelMemInfo *acl_work_mem_info);
+  bool ShareWorkspaceProcess(const size_t &work_size, const size_t &weight_size, AclModelMemInfo *acl_weight_mem_info,
+                             AclModelMemInfo *acl_work_mem_info);
+  bool ShareWorkspaceAndWeightspaceProcess(const size_t &work_size, AclModelMemInfo *acl_weight_mem_info,
+                                           AclModelMemInfo *acl_work_mem_info);
 
   AclModelOptionsPtr options_;
   uint32_t model_id_ = UINT32_MAX;

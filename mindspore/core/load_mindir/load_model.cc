@@ -801,7 +801,6 @@ bool MSANFModelParser::BuildParameterForFuncGraph(const ParameterPtr &node,
   tensor->set_param_info(param_info);
   node->set_default_param(tensor);
   node->set_abstract(tensor->ToAbstract());
-
   anfnode_build_map_[parameter_proto.name()] = node;
   return true;
 }
@@ -988,73 +987,76 @@ bool MSANFModelParser::GetTensorDataFromExternal(const mind_ir::TensorProto &ten
   if (!tensor_proto.has_external_data()) {
     return false;
   }
-  const unsigned char *data = nullptr;
-  auto it = tenor_data_.find(tensor_proto.external_data().location());
-  if (it != tenor_data_.end()) {
-    data = it->second.get();
-  } else {
-    std::string file = mindir_path_ + "/" + tensor_proto.external_data().location();
-    if (mindir_dec_key_ != nullptr) {
-      size_t plain_len;
-      auto plain_data =
-        Decrypt(&plain_len, file, mindir_dec_key_, mindir_key_size_, mindir_dec_mode_, mindir_dec_num_parallel_);
-      if (plain_data == nullptr) {
-        MS_LOG(ERROR) << "Decrypt MindIR file failed, please check the correctness of the dec_key or dec_mode.";
-        return false;
-      }
-      constexpr Byte is_little_endian = 1;
-      constexpr int byte_order_index = 0;
-      if ((plain_data[byte_order_index] == is_little_endian) ^ little_endian()) {
-        MS_LOG(ERROR) << "The byte order of export MindIr device and load MindIr device is not same!";
-        return false;
-      }
-      data = plain_data.get();
-      (void)tenor_data_.emplace(tensor_proto.external_data().location(), std::move(plain_data));
-    } else {
-      // Read file
-      std::basic_ifstream<char> fid(file, std::ios::in | std::ios::binary);
-      if (!fid) {
-        MS_LOG(EXCEPTION) << "Open file '" << file << "' failed, please check the correct of the file.";
-      }
-      (void)fid.seekg(0, std::ios_base::end);
-      size_t file_size = static_cast<size_t>(fid.tellg());
-      fid.clear();
-      (void)fid.seekg(0);
-      std::unique_ptr<char[]> plain_data(new (std::nothrow) char[file_size]);
-      if (plain_data == nullptr) {
-        MS_LOG(ERROR) << "Failed to create file buffer, file size: " << file_size << " bytes";
-        return false;
-      }
-      constexpr Byte is_little_endian = 1;
-      constexpr int byte_order_index = 0;
-      (void)fid.read(plain_data.get(), SizeToLong(file_size));
-      fid.close();
-      // if byte order is not same return false
-      if ((plain_data[byte_order_index] == is_little_endian) ^ little_endian()) {
-        MS_LOG(ERROR) << "The byte order of export MindIr device and load MindIr device is not same!";
-        return false;
-      }
-      data = reinterpret_cast<const unsigned char *>(plain_data.get());
-      (void)tenor_data_.emplace(tensor_proto.external_data().location(),
-                                std::unique_ptr<Byte[]>(reinterpret_cast<Byte *>(plain_data.release())));
+  // const unsigned char *data = nullptr;
+  // auto it = tenor_data_.find(tensor_proto.external_data().location());
+  // if (it != tenor_data_.end()) {
+  //   data = it->second.get();
+  // } else {
+  std::string file = mindir_path_ + "/" + tensor_proto.external_data().location();
+  if (mindir_dec_key_ != nullptr) {
+    size_t plain_len;
+    auto plain_data =
+      Decrypt(&plain_len, file, mindir_dec_key_, mindir_key_size_, mindir_dec_mode_, mindir_dec_num_parallel_);
+    if (plain_data == nullptr) {
+      MS_LOG(ERROR) << "Decrypt MindIR file failed, please check the correctness of the dec_key or dec_mode.";
+      return false;
     }
+    constexpr Byte is_little_endian = 1;
+    constexpr int byte_order_index = 0;
+    if ((plain_data[byte_order_index] == is_little_endian) ^ little_endian()) {
+      MS_LOG(ERROR) << "The byte order of export MindIr device and load MindIr device is not same!";
+      return false;
+    }
+    // auto data = plain_data.get();
+    // (void)tenor_data_.emplace(tensor_proto.external_data().location(), std::move(plain_data));
+  } else {
+    // Read file
+    std::basic_ifstream<char> fid(file, std::ios::in | std::ios::binary);
+    if (!fid) {
+      MS_LOG(EXCEPTION) << "Open file '" << file << "' failed, please check the correct of the file.";
+    }
+    (void)fid.seekg(0, std::ios_base::end);
+    size_t file_size = static_cast<size_t>(fid.tellg());
+    fid.clear();
+    (void)fid.seekg(tensor_proto.external_data().offset());
+    // std::unique_ptr<char[]> plain_data(new (std::nothrow) char[file_size]);
+    auto plain_data = reinterpret_cast<char *>(tensor_info->data_c());
+    if (plain_data == nullptr) {
+      MS_LOG(ERROR) << "Failed to create file buffer, file size: " << file_size << " bytes";
+      return false;
+    }
+    // constexpr Byte is_little_endian = 1;
+    // constexpr int byte_order_index = 0;
+    (void)fid.read(plain_data, SizeToLong(file_size) - tensor_proto.external_data().offset());
+    fid.close();
+    // if byte order is not same return false
+    // if ((plain_data[byte_order_index] == is_little_endian) ^ little_endian()) {
+    //   MS_LOG(ERROR) << "The byte order of export MindIr device and load MindIr device is not same!";
+    //   return false;
+    // }
+    // data = reinterpret_cast<const unsigned char *>(plain_data);
+    // (void)tenor_data_.emplace(tensor_proto.external_data().location(),
+    //                           std::unique_ptr<Byte[]>(reinterpret_cast<Byte *>(plain_data.release())));
   }
-  auto *tensor_data_buf = reinterpret_cast<uint8_t *>(tensor_info->data_c());
-  MS_EXCEPTION_IF_NULL(tensor_data_buf);
-  MS_EXCEPTION_IF_NULL(data);
+  // }
+  // auto *tensor_data_buf = reinterpret_cast<uint8_t *>(tensor_info->data_c());
+  // MS_EXCEPTION_IF_NULL(tensor_data_buf);
+  // MS_EXCEPTION_IF_NULL(data);
 
   if (tensor_info->data().nbytes() == 0 || tensor_proto.external_data().length() == 0) {
     // no need to copy data
     return true;
   }
+  // tensor_info->set_data(reinterpret_cast<void *>(data + tensor_proto.external_data().offset()));
+  // tensor_info->set_data(tensor_info->data_c() + tensor_proto.external_data().offset());
 
-  auto ret =
-    common::huge_memcpy(tensor_data_buf, tensor_info->data().nbytes(), data + tensor_proto.external_data().offset(),
-                        LongToSize(tensor_proto.external_data().length()));
-  if (ret != EOK) {
-    MS_LOG(ERROR) << "Build parameter occur memcpy_s error.";
-    return false;
-  }
+  // auto ret =
+  //   common::huge_memcpy(tensor_data_buf, tensor_info->data().nbytes(), data + tensor_proto.external_data().offset(),
+  //                       LongToSize(tensor_proto.external_data().length()));
+  // if (ret != EOK) {
+  //   MS_LOG(ERROR) << "Build parameter occur memcpy_s error.";
+  //   return false;
+  // }
   return true;
 }
 
