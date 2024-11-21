@@ -20,13 +20,8 @@
 #include <utility>
 #include "pybind11/pybind11.h"
 #include "pybind11/pytypes.h"
-#include "include/transform/graph_ir/types.h"
 #include "include/transform/graph_ir/utils.h"
-#include "transform/graph_ir/op_adapter_map.h"
 #include "plugin/device/ascend/hal/device/tensorprint_utils.h"
-#include "acl/acl_base.h"
-#include "graph/graph_buffer.h"
-#include "graph/graph.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "plugin/device/ascend/hal/profiler/parallel_strategy_profiling.h"
 #include "plugin/device/ascend/hal/device/tensorsummary_utils.h"
@@ -35,7 +30,6 @@
 #include "plugin/device/ascend/hal/device/mbuf_receive_manager.h"
 #include "transform/symbol/acl_base_symbol.h"
 #include "transform/symbol/acl_rt_symbol.h"
-#include "transform/symbol/symbol_utils.h"
 
 namespace mindspore {
 namespace device {
