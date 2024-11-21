@@ -55,6 +55,7 @@
 #include "include/common/utils/convert_utils.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "include/common/utils/python_utils.h"
+#include "include/backend/debug/execute_order_tracker/execute_order_tracker.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
 #include "utils/shape_utils.h"
@@ -2096,6 +2097,7 @@ bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batc
     return true;
   }
 #endif
+  PROF_START(InitExecDatasetVm);
   MS_LOG(INFO) << "Start InitDataSet Entry";
   mindspore::python_adapter::set_python_env_flag(true);
   ShapeVector int_input_indexes;
@@ -2181,6 +2183,7 @@ bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batc
     (void)(*fn)(args);
   }
   MS_LOG(DEBUG) << "InitDataSetVm End.";
+  PROF_END(InitExecDatasetVm);
   return true;
 }
 
@@ -2703,6 +2706,7 @@ void ClearSingleton() {
   device::DataQueueMgr::GetInstance().Clear();
   session::SessionFactory::Get().Clear();
   device::KernelRuntimeManager::Instance().Clear();
+  ExecuteOrderTracker::GetInstance().Clear();
   OpPrimPyRegister::GetInstance().Clear();
   DumpJsonParser::Finalize();
   AclDumpJsonWriter::Finalize();
