@@ -54,7 +54,3 @@ class BatchMatMulReduceScatterAlltoAllAscend : public AclnnKernelMod {
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_ALL_TO_ALL_ALL_GATHER_BATCHMATMUL_ACLNN_KERNEL_MOD_H
-/*
-1. 看一下InitializeCommunicationAttributes()如何使用的，以确定是否需要修改
-2. 入参是否正确，以及是否正确，再检查一下
-*/
