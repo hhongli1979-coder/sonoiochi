@@ -379,6 +379,9 @@ from mindspore.ops.auto_generate import mm_ext as mm
 # 526
 from mindspore.ops.auto_generate import dot
 
+# 533
+from mindspore.ops.function.math_func import frac_ext as frac
+
 # 538
 from mindspore.ops.function.math_func import addbmm_ext as addbmm
 
@@ -2175,6 +2178,10 @@ __all__ = [
     'bincount',
     # 526
     'dot',
+
+    # 533
+    'frac',
+
     # 538
     'histc',
 
