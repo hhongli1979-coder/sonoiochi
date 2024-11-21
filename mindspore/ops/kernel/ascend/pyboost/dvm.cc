@@ -863,24 +863,20 @@ std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr, tensor::BaseTensorPtr> 
   // real step is step + 1
   auto step_value = step_tensor->data_type() == var_type ? step_obj : k->kernel_.Cast(step_obj, k->TransType(var_type));
   step_value = k->kernel_.Binary(dvm::BinaryOpType::kAdd, step_value, 1.0f);
-  // var_t <-- var_t - (lr * m_t / (1 - beta1^t)) / (sqrt(v_t / (1 - beta2^t)) + eps)
-  auto scaled_m_t = k->kernel_.Binary(
-    dvm::BinaryOpType::kMul, m_t,
-    k->kernel_.Binary(dvm::BinaryOpType::kDiv, lr_imm,
-                      k->kernel_.Binary(dvm::BinaryOpType::kSub, 1.0f,
-                                        k->kernel_.Binary(dvm::BinaryOpType::kPow, beta1_imm, step_value))));
+  // var_t <-- var_t - (m_t * lr / (1 - beta1^t)) / (sqrt(max(max_v, v_t) / (1 - beta2^t)) + eps)
+  auto scale1 = k->kernel_.Binary(dvm::BinaryOpType::kDiv, lr_imm,
+                                  k->kernel_.Binary(dvm::BinaryOpType::kSub, 1.0f,
+                                                    k->kernel_.Binary(dvm::BinaryOpType::kPow, beta1_imm, step_value)));
+  auto m_t_scale = k->kernel_.Binary(dvm::BinaryOpType::kMul, m_t, scale1);
   auto v_t_used = amsgrad_imm ? k->kernel_.Binary(dvm::BinaryOpType::kMaximum, k->Input(max_v_tensor), v_t) : v_t;
-  auto v_t_scale = k->kernel_.Binary(
-    dvm::BinaryOpType::kDiv, 1.0f,
-    k->kernel_.Unary(dvm::UnaryOpType::kSqrt,
-                     k->kernel_.Binary(dvm::BinaryOpType::kSub, 1.0f,
-                                       k->kernel_.Binary(dvm::BinaryOpType::kPow, beta2_imm, step_value))));
-  auto scaled_v_t_sqrt =
-    k->kernel_.Binary(dvm::BinaryOpType::kMul, k->kernel_.Unary(dvm::UnaryOpType::kSqrt, v_t_used), v_t_scale);
-  var_t =
-    k->kernel_.Binary(dvm::BinaryOpType::kSub, var_t,
-                      k->kernel_.Binary(dvm::BinaryOpType::kDiv, scaled_m_t,
-                                        k->kernel_.Binary(dvm::BinaryOpType::kAdd, scaled_v_t_sqrt, epsilon_imm)));
+  auto scale2 = k->kernel_.Binary(dvm::BinaryOpType::kDiv, 1.0f,
+                                  k->kernel_.Binary(dvm::BinaryOpType::kSub, 1.0f,
+                                                    k->kernel_.Binary(dvm::BinaryOpType::kPow, beta2_imm, step_value)));
+  auto v_t_sqrt =
+    k->kernel_.Unary(dvm::UnaryOpType::kSqrt, k->kernel_.Binary(dvm::BinaryOpType::kMul, v_t_used, scale2));
+  var_t = k->kernel_.Binary(dvm::BinaryOpType::kSub, var_t,
+                            k->kernel_.Binary(dvm::BinaryOpType::kDiv, m_t_scale,
+                                              k->kernel_.Binary(dvm::BinaryOpType::kAdd, v_t_sqrt, epsilon_imm)));
   // update
   outputs_.push_back(var_tensor);
   k->Output(outputs_[kIndex0], var_t);
