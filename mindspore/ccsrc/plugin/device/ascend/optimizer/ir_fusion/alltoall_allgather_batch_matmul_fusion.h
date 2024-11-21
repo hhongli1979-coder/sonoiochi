@@ -41,6 +41,8 @@ class AllToAllAllGatherBatchMatMulFusion : public NodePass {
                                                                 bool output_y3_flag);
   void SetOutputTypeAndShapeForAllToAllAllGatherBatchMatMul(const AnfNodePtr &alltoall_allgather_batch_matmul_node,
                                                             bool output_y2_flag, bool output_y3_flag);
+  AnfNodePtr RunForwardFusion(const FuncGraphPtr &func_graph);
+  AnfNodePtr RunBackwardFusion(const FuncGraphPtr &func_graph);
   void InferInputDimByAllToAllCNode();
   bool IsValidAllToAll(const AnfNodePtr &node);
   void ReplaceGraph(const FuncGraphPtr &func_graph, const CNodePtr &fusion_cnode,
