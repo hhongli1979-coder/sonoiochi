@@ -19,6 +19,7 @@
 #include <tuple>
 #include <utility>
 #include "pybind11/pybind11.h"
+#include "pybind11/pytypes.h"
 #include "include/transform/graph_ir/types.h"
 #include "include/transform/graph_ir/utils.h"
 #include "transform/graph_ir/op_adapter_map.h"
