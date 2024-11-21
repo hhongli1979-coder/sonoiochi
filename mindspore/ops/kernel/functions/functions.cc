@@ -25,17 +25,22 @@
 #include "mindspore/ops/kernel/common/pyboost/auto_generate/matmul_ext.h"
 #include "mindspore/ops/kernel/common/pyboost/auto_generate/add.h"
 #include "mindspore/ops/kernel/common/pyboost/auto_generate/contiguous.h"
+#include "mindspore/ops/kernel/functions/auto_grad_guard.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-std::string GetDeviceTarget() { return MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET); }
+inline const std::string &GetDeviceTarget() {
+  return OpGlobalStatus::Get().device_target();
+}
 
-bool NeedAutoGrad() { return true; }
+inline bool NeedAutoGrad() {
+  return OpGlobalStatus::Get().RequireGrad();
+}
 
 tensor::BaseTensorPtr transpose(const tensor::BaseTensorPtr &input, const ValueTuplePtr &input_perm) {
   MS_LOG(DEBUG) << "In transpose function";
-  auto device_target = GetDeviceTarget();
+  const auto &device_target = GetDeviceTarget();
   auto op = CREATE_PYBOOST_OP(Transpose, device_target);
   auto output = op->Call(input, input_perm);
   if (NeedAutoGrad()) {
@@ -48,7 +53,7 @@ tensor::BaseTensorPtr transpose(const tensor::BaseTensorPtr &input, const ValueT
 tensor::BaseTensorPtr addmm(const tensor::BaseTensorPtr &input, const tensor::BaseTensorPtr &mat1,
                             const tensor::BaseTensorPtr &mat2, const ScalarPtr &beta, const ScalarPtr &alpha) {
   MS_LOG(DEBUG) << "In addmm function";
-  auto device_target = GetDeviceTarget();
+  const auto &device_target = GetDeviceTarget();
   auto op = CREATE_PYBOOST_OP(Addmm, device_target);
   auto output = op->Call(input, mat1, mat2, beta, alpha);
   if (NeedAutoGrad()) {
@@ -60,7 +65,7 @@ tensor::BaseTensorPtr addmm(const tensor::BaseTensorPtr &input, const tensor::Ba
 
 tensor::BaseTensorPtr reshape(const tensor::BaseTensorPtr &input_tensor, const ValueTuplePtr &shape) {
   MS_LOG(DEBUG) << "In reshape function";
-  auto device_target = GetDeviceTarget();
+  const auto &device_target = GetDeviceTarget();
   auto op = CREATE_PYBOOST_OP(Reshape, device_target);
   auto output = op->Call(input_tensor, shape);
   if (NeedAutoGrad()) {
@@ -72,7 +77,7 @@ tensor::BaseTensorPtr reshape(const tensor::BaseTensorPtr &input_tensor, const V
 
 tensor::BaseTensorPtr view(const tensor::BaseTensorPtr &input_tensor, const ValueTuplePtr &shape) {
   MS_LOG(DEBUG) << "In view function";
-  auto device_target = GetDeviceTarget();
+  const auto &device_target = GetDeviceTarget();
   auto op = CREATE_PYBOOST_OP(View, device_target);
   auto output = op->Call(input_tensor, shape);
   if (NeedAutoGrad()) {
@@ -84,7 +89,7 @@ tensor::BaseTensorPtr view(const tensor::BaseTensorPtr &input_tensor, const Valu
 
 tensor::BaseTensorPtr matmul_ext(const tensor::BaseTensorPtr &input_tensor, const tensor::BaseTensorPtr &mat2_tensor) {
   MS_LOG(DEBUG) << "In matmul_ext function";
-  auto device_target = GetDeviceTarget();
+  const auto &device_target = GetDeviceTarget();
   auto op = CREATE_PYBOOST_OP(MatMulExt, device_target);
   auto output = op->Call(input_tensor, mat2_tensor);
   if (NeedAutoGrad()) {
@@ -96,7 +101,7 @@ tensor::BaseTensorPtr matmul_ext(const tensor::BaseTensorPtr &input_tensor, cons
 
 tensor::BaseTensorPtr add(const tensor::BaseTensorPtr &input_tensor, const tensor::BaseTensorPtr &other_tensor) {
   MS_LOG(DEBUG) << "In add function";
-  auto device_target = GetDeviceTarget();
+  const auto &device_target = GetDeviceTarget();
   auto op = CREATE_PYBOOST_OP(Add, device_target);
   auto output = op->Call(input_tensor, other_tensor);
   if (NeedAutoGrad()) {
@@ -108,7 +113,7 @@ tensor::BaseTensorPtr add(const tensor::BaseTensorPtr &input_tensor, const tenso
 
 tensor::BaseTensorPtr contiguous(const tensor::BaseTensorPtr &input_tensor) {
   MS_LOG(DEBUG) << "In contiguous function";
-  auto device_target = GetDeviceTarget();
+  const auto &device_target = GetDeviceTarget();
   auto op = CREATE_PYBOOST_OP(Contiguous, device_target);
   auto output = op->Call(input_tensor);
   if (NeedAutoGrad()) {

@@ -47,6 +47,7 @@
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
 #include "include/common/pynative/abstract_converter.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
+#include "kernel/functions/auto_grad_guard.h"
 
 namespace mindspore {
 namespace pynative {
@@ -1611,7 +1612,7 @@ void PyBoost::MakeOutputValue(const FrontendOpRunInfoPtr &op_run_info, const ker
     MS_EXCEPTION_IF_CHECK_FAIL(size == kSizeOne, "The size is more than one!");
     if (op->output_abs() != nullptr || op->output_value_simple_info() != nullptr) {
       // Set auto grad meta data for op output
-      if (op_run_info->requires_grad) {
+      if (op_run_info->requires_grad && !kernel::pyboost::OpGlobalStatus::Get().RequireGrad()) {
         op->outputs()[0]->set_auto_grad_meta_data(std::make_shared<AutoGradMetaData>(
           Common::GetPyNativeExecutor()->grad_executor()->top_cell()->op_index(), InputType::kOpOutput));
       }
