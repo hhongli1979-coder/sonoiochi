@@ -18,6 +18,8 @@ from tests.mark_utils import arg_mark
 import mindspore as ms
 import mindspore.nn as nn
 from mindspore import Tensor
+from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
+from tests.st.utils import test_utils
 
 
 class Net(nn.Cell):
@@ -27,6 +29,11 @@ class Net(nn.Cell):
 
     def construct(self, *args, **kwargs):
         return self.x.matmul(*args, **kwargs)
+
+
+@test_utils.run_with_cell
+def matmul_forward_func(x, y):
+    return x.matmul(y)
 
 
 @arg_mark(
@@ -57,8 +64,26 @@ def test_tensor_matmul(mode):
 
     # test2: broadcast
     x = Tensor(np.ones([1, 2]), ms.float32)
-    other = Tensor(np.ones([2,]), ms.float32)
+    other = Tensor(np.ones([2, ]), ms.float32)
     net = Net(x)
     output_x = net(other)
     expect_x = Tensor(np.array([2]), ms.float32)
     assert np.allclose(output_x.asnumpy(), expect_x.asnumpy())
+
+
+@arg_mark(plat_marks=['platform_ascend', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
+          card_mark='onecard', essential_mark='unessential')
+def test_tensor_matmul_dynamic():
+    """
+    Feature: ops.extend.add
+    Description: dynamic shape and rank
+    Expectation: success
+    """
+
+    x1 = ms.Tensor(np.random.randn(3, 3).astype(np.float32))
+    y1 = ms.Tensor(np.random.randn(3, 3).astype(np.float32))
+    x2 = ms.Tensor(np.random.randn(4, 2, 5, 6).astype(np.float32))
+    y2 = ms.Tensor(np.random.randn(1, 2, 6, 5).astype(np.float32))
+
+    TEST_OP(matmul_forward_func, [[x1, y1], [x2, y2]], 'matmul_ext', disable_mode=['GRAPH_MODE'],
+            disable_yaml_check=True)

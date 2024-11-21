@@ -18,6 +18,8 @@ import mindspore as ms
 import mindspore.nn as nn
 from mindspore import Tensor
 from tests.mark_utils import arg_mark
+from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
+from tests.st.utils import test_utils
 
 
 class Net(nn.Cell):
@@ -43,6 +45,11 @@ class Net3(nn.Cell):
 class Net4(nn.Cell):
     def construct(self, x, input_indices, axis, batch_dims):
         return x.gather(input_indices, axis, batch_dims=batch_dims)
+
+
+@test_utils.run_with_cell
+def gather_forward_func(x, input_indices, axis, batch_dims):
+    return x.gather(input_indices, axis, batch_dims=batch_dims)
 
 
 @arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend'],
@@ -88,3 +95,22 @@ def test_gather_python(mode):
     expect_ouput1 = np.array([1., 3., 5., 3., 7.])
     assert np.allclose(net3(input_params1, input_indices1, axis1).asnumpy(), expect_ouput1)
     assert np.allclose(net4(input_params1, input_indices1, axis1, 0).asnumpy(), expect_ouput1)
+
+
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
+          card_mark='onecard', essential_mark='unessential')
+def test_tensor_gather_dynamic():
+    """
+    Feature: Test gather op.
+    Description: Test gather dynamic shape.
+    Expectation: the result match with expected result.
+    """
+    x1 = ms.Tensor(np.random.randn(4, 5, 6).astype(np.float32))
+    x2 = ms.Tensor(np.random.randn(6, 4, 8, 9).astype(np.float32))
+    indices1 = Tensor(np.array([0, 1, 2]), ms.int32)
+    indices2 = Tensor(np.array([3, 1, 2, 5]), ms.int32)
+    axis1 = 0
+    axis2 = 1
+    batch_dims = 0
+    TEST_OP(gather_forward_func, [[x1, indices1, axis1, batch_dims], [x2, indices2, axis2, batch_dims]], 'gather',
+            disable_mode=['GRAPH_MODE'])

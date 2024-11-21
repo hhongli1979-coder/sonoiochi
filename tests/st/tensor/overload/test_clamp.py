@@ -21,11 +21,18 @@ import mindspore as ms
 import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore.common.api import _pynative_executor
+from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
+from tests.st.utils import test_utils
 
 
 class ClampNet(nn.Cell):
     def construct(self, x, min_value, max_value):
         return x.clamp(min_value, max_value)
+
+
+@test_utils.run_with_cell
+def clamp_forward_func(x, min_value, max_value):
+    return x.clamp(min_value, max_value)
 
 
 @arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend'],
@@ -91,3 +98,39 @@ def test_clamp_with_input_value_error(mode):
         net(x, 5, True)
         _pynative_executor.sync()
     assert "For Clamp, the dtype of 'input', 'min' and 'max' must not be bool." in str(error_info.value)
+
+
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
+          card_mark='onecard', essential_mark='unessential')
+def test_tensor_clamp_scalar_dynamic():
+    """
+    Feature: Test clamp op.
+    Description: Test clamp dynamic shape.
+    Expectation: the result match with expected result.
+    """
+    x1 = Tensor(np.array([[1., 25., 5., 7.], [4., 11., 6., 21.]]), ms.float32)
+    min1 = 6
+    max1 = 21
+    x2 = Tensor(np.array([1., 25., 5., 7.]), ms.float32)
+    min2 = 5
+    max2 = 20
+    TEST_OP(clamp_forward_func, [[x1, min1, max1], [x2, min2, max2]], '', disable_mode=['GRAPH_MODE'],
+            disable_yaml_check=True)
+
+
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
+          card_mark='onecard', essential_mark='unessential')
+def test_tensor_clamp_tensor_dynamic():
+    """
+    Feature: Test clamp op.
+    Description: Test clamp dynamic shape.
+    Expectation: the result match with expected result.
+    """
+    x1 = Tensor(np.array([[1., 25., 5., 7.], [4., 11., 6., 21.]]), ms.float32)
+    min1 = Tensor(np.array([6], [7]), ms.float32)
+    max1 = Tensor(np.array([20]), ms.float32)
+    x2 = Tensor(np.array([1., 25., 5., 7.]), ms.float32)
+    min2 = Tensor(5, ms.float32)
+    max2 = Tensor(21, ms.float32)
+    TEST_OP(clamp_forward_func, [[x1, min1, max1], [x2, min2, max2]], '', disable_mode=['GRAPH_MODE'],
+            disable_yaml_check=True)
