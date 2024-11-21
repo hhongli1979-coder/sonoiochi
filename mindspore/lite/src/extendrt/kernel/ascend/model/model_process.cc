@@ -60,11 +60,12 @@ bool GetSizeByDtype(aclDataType data_type, size_t *size) {
 static TypeId TransToDataType(aclDataType data_type) {
   static const std::map<aclDataType, enum TypeId> data_type_map = {
     {ACL_FLOAT16, TypeId::kNumberTypeFloat16}, {ACL_FLOAT, TypeId::kNumberTypeFloat32},
-    {ACL_DOUBLE, TypeId::kNumberTypeFloat64},  {ACL_INT8, TypeId::kNumberTypeInt8},
-    {ACL_INT16, TypeId::kNumberTypeInt16},     {ACL_INT32, TypeId::kNumberTypeInt32},
-    {ACL_INT64, TypeId::kNumberTypeInt64},     {ACL_UINT8, TypeId::kNumberTypeUInt8},
-    {ACL_UINT16, TypeId::kNumberTypeUInt16},   {ACL_UINT32, TypeId::kNumberTypeUInt32},
-    {ACL_UINT64, TypeId::kNumberTypeUInt64},   {ACL_BOOL, TypeId::kNumberTypeBool},
+    {ACL_BF16, TypeId::kNumberTypeBFloat16},   {ACL_DOUBLE, TypeId::kNumberTypeFloat64},
+    {ACL_INT8, TypeId::kNumberTypeInt8},       {ACL_INT16, TypeId::kNumberTypeInt16},
+    {ACL_INT32, TypeId::kNumberTypeInt32},     {ACL_INT64, TypeId::kNumberTypeInt64},
+    {ACL_UINT8, TypeId::kNumberTypeUInt8},     {ACL_UINT16, TypeId::kNumberTypeUInt16},
+    {ACL_UINT32, TypeId::kNumberTypeUInt32},   {ACL_UINT64, TypeId::kNumberTypeUInt64},
+    {ACL_BOOL, TypeId::kNumberTypeBool},
   };
   auto it = data_type_map.find(data_type);
   if (it == data_type_map.end()) {
@@ -144,7 +145,6 @@ bool ModelProcess::PreInitModelResource() {
     data_input_num_ = input_infos_.size();
     return true;
   }
-
   data_input_num_ = input_infos_.size();
   if (IsDynamicShape() && data_input_num_ > 0) {
     data_input_num_ -= 1;
@@ -394,6 +394,7 @@ bool ModelProcess::InitInputsBuffer() {
       aclFormat input_format = CALL_ASCEND_API(aclmdlGetInputFormat, model_desc_, i);
       aclTensorDesc *desc = CALL_ASCEND_API(aclCreateTensorDesc, data_type, dims.dimCount, dims.dims, input_format);
       ret = CALL_ASCEND_API(aclmdlSetDatasetTensorDesc, inputs_, desc, i);
+      (void)CALL_ASCEND_API(aclDestroyTensorDesc, desc);
       if (ret != ACL_ERROR_NONE) {
         MS_LOG(ERROR) << "aclmdlSetDatasetTensorDesc failed, ret = " << ret;
         return false;
@@ -861,7 +862,7 @@ bool ModelProcess::ResizeDynamicInputShape(const std::vector<ShapeVector> &new_s
 
     aclTensorDesc *input_desc =
       CALL_ASCEND_API(aclCreateTensorDesc, ACL_FLOAT, new_shapes[i].size(), &new_shapes[i][0], ACL_FORMAT_NCHW);
-    auto ret = aclmdlSetDatasetTensorDesc(inputs_, input_desc, i);
+    auto ret = CALL_ASCEND_API(aclmdlSetDatasetTensorDesc, inputs_, input_desc, i);
     input_infos_[i].dynamic_acl_tensor_desc = input_desc;
     if (ret != ACL_ERROR_NONE) {
       MS_LOG(ERROR) << "Acl set dataset tensor desc failed";
@@ -896,6 +897,7 @@ bool ModelProcess::ResizeDynamicInputShapeRange(const std::vector<ShapeVector> &
     aclTensorDesc *input_desc =
       CALL_ASCEND_API(aclCreateTensorDesc, ACL_FLOAT, new_shapes[i].size(), &new_shapes[i][0], ACL_FORMAT_NCHW);
     auto ret = CALL_ASCEND_API(aclmdlSetDatasetTensorDesc, inputs_, input_desc, i);
+    (void)CALL_ASCEND_API(aclDestroyTensorDesc, input_desc);
     if (ret != ACL_ERROR_NONE) {
       MS_LOG(ERROR) << "Acl set dataset tensor desc failed";
       return false;
@@ -1463,6 +1465,7 @@ bool ModelProcess::InitUpdateWeightBuffer(const std::vector<KernelTensor *> &ker
     aclFormat input_format = CALL_ASCEND_API(aclmdlGetInputFormat, model_weight_desc_, i);
     aclTensorDesc *desc = CALL_ASCEND_API(aclCreateTensorDesc, data_type, shape.size(), shape.data(), input_format);
     acl_ret = CALL_ASCEND_API(aclmdlSetDatasetTensorDesc, weight_inputs_, desc, i);
+    (void)CALL_ASCEND_API(aclDestroyTensorDesc, desc);
     if (acl_ret != ACL_ERROR_NONE) {
       MS_LOG(ERROR) << "aclmdlSetDatasetTensorDesc failed, ret = " << acl_ret << "!";
       return false;

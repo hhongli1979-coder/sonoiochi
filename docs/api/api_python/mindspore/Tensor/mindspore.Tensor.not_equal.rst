@@ -1,6 +1,6 @@
 mindspore.Tensor.not_equal
 ===========================
 
-.. py:method:: mindspore.Tensor.not_equal(other)
+.. py:method:: Tensor.not_equal(other)
 
-    详情请参考 :func:`mindspore.ops.not_equal`。
+    :func:`Tensor.ne` 的别名。

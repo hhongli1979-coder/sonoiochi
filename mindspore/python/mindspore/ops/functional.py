@@ -19,7 +19,7 @@
 from mindspore.common._register_for_tensor import tensor_operator_registry
 from mindspore.ops import _constants
 from mindspore.ops.function import *
-from mindspore.ops.function.array_func import chunk_ext
+from mindspore.ops.function.array_func import chunk_ext, zero_
 from mindspore.ops.function.math_func import all, argmax_ext
 from mindspore.ops.function.random_func import uniform_ext
 from mindspore.ops import operations as P
@@ -227,6 +227,7 @@ setattr(tensor_operator_registry, 'vsplit', vsplit)
 setattr(tensor_operator_registry, 'hsplit', hsplit)
 setattr(tensor_operator_registry, 'dsplit', dsplit)
 setattr(tensor_operator_registry, 'zeros_like', zeros_like)
+setattr(tensor_operator_registry, 'zero_', zero_)
 setattr(tensor_operator_registry, 'scalar_to_tensor', scalar_to_tensor)
 setattr(tensor_operator_registry, 'stop_gradient', stop_gradient)
 setattr(tensor_operator_registry, 'masked_fill', masked_fill)
@@ -284,6 +285,7 @@ setattr(tensor_operator_registry, 'less_equal', less_equal)
 setattr(tensor_operator_registry, 'lcm', lcm)
 setattr(tensor_operator_registry, 'ldexp', ldexp)
 setattr(tensor_operator_registry, 'clamp', clamp)
+setattr(tensor_operator_registry, 'clamp_', clamp_)
 setattr(tensor_operator_registry, 'fold', fold)
 setattr(tensor_operator_registry, 'unfold', unfold)
 setattr(tensor_operator_registry, 'diagonal', diagonal)
@@ -299,6 +301,7 @@ setattr(tensor_operator_registry, 'qr', qr)
 setattr(tensor_operator_registry, 'ormqr', ormqr)
 setattr(tensor_operator_registry, 'masked_scatter', array_ops.MaskedScatter)
 setattr(tensor_operator_registry, 'index_put', array_ops.IndexPut)
+setattr(tensor_operator_registry, 'index_put_', auto_generate.index_put_)
 setattr(tensor_operator_registry, 'quantile', quantile)
 setattr(tensor_operator_registry, 'nanquantile', nanquantile)
 setattr(tensor_operator_registry, 'orgqr', orgqr)
@@ -344,6 +347,7 @@ setattr(tensor_operator_registry, 'log10', log10)
 setattr(tensor_operator_registry, 'log2', log2)
 setattr(tensor_operator_registry, 'lerp', lerp)
 setattr(tensor_operator_registry, 'floor', floor)
+setattr(tensor_operator_registry, 'floor_', auto_generate.floor_)
 setattr(tensor_operator_registry, 'floor_divide', floor_divide)
 # support sparse tensor operators
 setattr(tensor_operator_registry, 'csr_add', csr_add)
@@ -446,7 +450,10 @@ setattr(tensor_operator_registry, 'imag', imag)
 setattr(tensor_operator_registry, 'repeat_interleave', repeat_interleave)
 setattr(tensor_operator_registry, 'rad2deg', rad2deg)
 setattr(tensor_operator_registry, 'deg2rad', deg2rad)
-setattr(tensor_operator_registry, 'copy_', auto_generate.copy_ext)
+setattr(tensor_operator_registry, 'clone', auto_generate.clone)
+setattr(tensor_operator_registry, 'copy_', auto_generate.inplace_copy)
+setattr(tensor_operator_registry, 'add_', auto_generate.inplace_add_ext)
+setattr(tensor_operator_registry, 'adds_', auto_generate.inplace_adds_ext)
 setattr(tensor_operator_registry, 'copysign', copysign)
 setattr(tensor_operator_registry, 'roll', Roll)
 setattr(tensor_operator_registry, 'rot90', rot90)

@@ -31,7 +31,7 @@ from mindspore.context import get_auto_parallel_context
 from mindspore.communication.management import GlobalComm, get_rank, get_group_size, get_local_rank
 import mindspore._c_expression as c_expression
 import mindspore._c_dataengine as cde
-from mindspore._c_expression import _framework_profiler_enable_mi
+from mindspore._c_expression import _framework_profiler_enable_mi, _framework_profiler_disable_mi
 from mindspore.profiler.common.exceptions.exceptions import ProfilerFileNotFoundException, \
     ProfilerIOException, ProfilerException, ProfilerRawFileException, ProfilerParamTypeErrorException
 from mindspore.profiler.common.exceptions.exceptions import ProfilerPathErrorException
@@ -65,6 +65,8 @@ from mindspore.profiler.parser.ascend_integrate_generator import AscendIntegrate
 from mindspore.profiler.parser.ascend_analysis.file_manager import FileManager
 from mindspore.profiler.parser.ascend_analysis.path_manager import PathManager
 from mindspore.profiler.parser.ascend_analysis.constant import Constant
+from mindspore.profiler.common.util import timeit
+
 
 INIT_OP_NAME = 'Default/InitDataSetQueue'
 
@@ -207,6 +209,8 @@ class Profiler:
         output_path (str, optional): Output data path. Default: ``"./data"`` .
         profiler_level (ProfilerLevel, optional): (Ascend only) The level of profiling. Default: ``None``.
 
+            - None: Does not use ProfilerLevel to control the level of profiling data collection, used for
+              compatibility with older versions, it is recommended to configure ProfilerLevel as needed.
             - ProfilerLevel.Level0: Leanest level of profiling data collection, collects information about the elapsed
               time of the computational operators on the NPU and communication large operator information.
             - ProfilerLevel.Level1: Collect more CANN layer AscendCL data and AICore performance metrics and
@@ -241,8 +245,8 @@ class Profiler:
 
         l2_cache (bool, optional): (Ascend only) Whether to collect l2 cache data, collect when True.
             Default: ``False`` .
-        hbm_ddr (bool, optional): (Ascend only) Whether to collect HBM/DDR read and write rate data, collect when True.
-            Default: ``False`` .
+        hbm_ddr (bool, optional): (Ascend only) Whether to collect On-Chip Memory/DDR read and write rate data,
+            collect when True. Default: ``False`` .
         pcie (bool, optional): (Ascend only) Whether to collect PCIe bandwidth data, collect when True.
             Default: ``False`` .
         sync_enable (bool, optional): (GPU only) Whether the profiler collects operators in a synchronous way.
@@ -822,6 +826,10 @@ class Profiler:
             self._ascend_profiler.stop()
 
             self._stop_time = int(time.time() * 10000000)
+
+        if self._profile_framework:
+            _framework_profiler_disable_mi()
+
         ProfilerInfo.set_profiling_stop_time(time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()))
         self._init_profiler_info()
         ProfilerInfo.set_diff_time(self._start_time - self._monotonic_time)
@@ -1483,6 +1491,7 @@ class Profiler:
         else:
             MultiProcessPool().add_async_job(self._ascend_graph_analyse_inner)
 
+    @timeit("Profiler analyse done")
     def _ascend_graph_analyse_inner(self, offline_path=None):
         """Ascend graph mode analyse."""
         job_id = self._get_profiling_job_id(offline_path)

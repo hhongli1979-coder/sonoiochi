@@ -63,6 +63,10 @@ class FuncBuilder : public BpropBuilder {
   NodePtr LessEqual(const NodePtr &input, const NodePtr &other, const TypePtr &dst_type) override;
   NodePtr Less(const NodePtr &input, const NodePtr &other, const TypePtr &dst_type) override;
   NodePtr Concat(const NodePtr &tensors, const NodePtr &axis) override;
+  NodePtr InplaceCopy(const NodePtr &variable, const NodePtr &value) override;
+  NodePtr AsStrided(const NodePtr &input, const NodePtr &size, const NodePtr &stride,
+                    const NodePtr &storage_offset) override;
+
   // Here is auto generate.
   NodePtr Abs(const NodePtr &input) override;
   NodePtr AdamW(const NodePtr &var, const NodePtr &m, const NodePtr &v, const NodePtr &max_v, const NodePtr &gradient,
@@ -91,7 +95,8 @@ class FuncBuilder : public BpropBuilder {
                        const NodePtr &epsilon) override;
   NodePtr BatchNormGradExt(const NodePtr &dout, const NodePtr &input, const NodePtr &weight,
                            const NodePtr &running_mean, const NodePtr &running_var, const NodePtr &saved_mean,
-                           const NodePtr &saved_rstd, const NodePtr &training, const NodePtr &eps) override;
+                           const NodePtr &saved_rstd, const NodePtr &training, const NodePtr &eps,
+                           const NodePtr &output_mask) override;
   NodePtr BinaryCrossEntropyGrad(const NodePtr &input, const NodePtr &target, const NodePtr &grad_output,
                                  const NodePtr &weight, const NodePtr &reduction) override;
   NodePtr BinaryCrossEntropy(const NodePtr &input, const NodePtr &target, const NodePtr &weight,
@@ -167,15 +172,14 @@ class FuncBuilder : public BpropBuilder {
   NodePtr GatherD(const NodePtr &x, const NodePtr &dim, const NodePtr &index) override;
   NodePtr GeLUGrad(const NodePtr &dy, const NodePtr &x, const NodePtr &y) override;
   NodePtr GeLU(const NodePtr &input) override;
-  NodePtr Generator(const NodePtr &cmd, const NodePtr &inputs) override;
   NodePtr GridSampler2DGrad(const NodePtr &grad, const NodePtr &input_x, const NodePtr &grid,
                             const NodePtr &interpolation_mode, const NodePtr &padding_mode,
-                            const NodePtr &align_corners) override;
+                            const NodePtr &align_corners, const NodePtr &output_mask) override;
   NodePtr GridSampler2D(const NodePtr &input_x, const NodePtr &grid, const NodePtr &interpolation_mode,
                         const NodePtr &padding_mode, const NodePtr &align_corners) override;
   NodePtr GridSampler3DGrad(const NodePtr &grad, const NodePtr &input_x, const NodePtr &grid,
                             const NodePtr &interpolation_mode, const NodePtr &padding_mode,
-                            const NodePtr &align_corners) override;
+                            const NodePtr &align_corners, const NodePtr &output_mask) override;
   NodePtr GridSampler3D(const NodePtr &input_x, const NodePtr &grid, const NodePtr &interpolation_mode,
                         const NodePtr &padding_mode, const NodePtr &align_corners) override;
   NodePtr GroupNormGrad(const NodePtr &dy, const NodePtr &x, const NodePtr &mean, const NodePtr &rstd,
@@ -194,7 +198,8 @@ class FuncBuilder : public BpropBuilder {
   NodePtr LayerNormExt(const NodePtr &input, const NodePtr &normalized_shape, const NodePtr &weight,
                        const NodePtr &bias, const NodePtr &eps) override;
   NodePtr LayerNormGradExt(const NodePtr &dy, const NodePtr &x, const NodePtr &normalized_shape, const NodePtr &mean,
-                           const NodePtr &variance, const NodePtr &gamma, const NodePtr &beta) override;
+                           const NodePtr &variance, const NodePtr &gamma, const NodePtr &beta,
+                           const NodePtr &output_mask) override;
   NodePtr LeakyReLUExt(const NodePtr &input, const NodePtr &negative_slope) override;
   NodePtr LeakyReLUGradExt(const NodePtr &dy, const NodePtr &input, const NodePtr &negative_slope,
                            const NodePtr &is_result) override;

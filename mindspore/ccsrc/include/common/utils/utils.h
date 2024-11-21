@@ -128,6 +128,7 @@ constexpr auto kAttrNodeInfo = "node_info";
 constexpr auto kAttrNodeName = "node_name";
 constexpr auto kAttrDynInput = "dynamic";
 constexpr auto kAttrDynInputSizes = "dyn_input_sizes";
+constexpr auto kAttrDynOutputSizes = "dyn_output_sizes";
 constexpr auto kAttrChannelName = "channel_name";
 constexpr auto kAttrTupleInputStructural = "tuple_input_structural";
 constexpr auto kAttrListStartIndex = "list_start_index";
@@ -145,6 +146,7 @@ constexpr auto kAttrFpBpEnd = "fpbp_end";
 constexpr auto kAttrFusion = "fusion";
 constexpr auto kAttrCommInputDepend = "comm_input_depend";
 constexpr auto kAttrRecomputeCommDepend = "recompute_comm_depend";
+constexpr auto kAttrEagerDepend = "eager_depend";
 constexpr auto kAttrNotDelayFusion = "not_delay_fusion";
 constexpr auto kAttrGroup = "group";
 constexpr auto kAttrRankList = "rank_list";
@@ -540,12 +542,6 @@ constexpr auto kSwitchTrueBranchIndex = 2;
 constexpr auto kSwitchFalseBranchIndex = 3;
 constexpr auto kSwitchBranchesNum = 2;
 
-// index define of GridSampler & GridSamplerGrad
-constexpr int kGridSamplerInputNum = 5;
-constexpr int kGridSamplerOutputNum = 1;
-constexpr int kGridSamplerGradInputNum = 6;
-constexpr int kGridSamplerGradOutputNum = 2;
-
 // index define of switch_layer
 constexpr auto kSwitchLayerInputSize = 3;
 constexpr auto kSwitchLayerSelectIndex = 1;
@@ -849,6 +845,7 @@ static inline double GetCurrentUSec() {
       std::cout << oss.str() << std::endl;                                                                     \
     }                                                                                                          \
     MS_LOG(INFO) << oss.str();                                                                                 \
+    MS_VLOG(VL_FLOW) << oss.str();                                                                             \
   } while (0)
 
 #define PROF_MULTI_DEFINE(stage)       \

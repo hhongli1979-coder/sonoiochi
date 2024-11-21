@@ -46,9 +46,7 @@ class AscendKernelRuntime;
 class AscendRuntimeCore;
 class AscendMemoryManager;
 class AscendDeviceContext;
-#ifndef ENABLE_SECURITY
 class DataDumper;
-#endif
 namespace tasksink {
 class TaskGenerator;
 }  // namespace tasksink
@@ -174,6 +172,16 @@ class DeviceAddress : public mindspore::DeviceSync {
     } else {
       address_common_->pointer_ref_count_ = nullptr;
     }
+  }
+
+  virtual std::string PrintInfo() const {
+    std::ostringstream ofs;
+    ofs << this << " device type:" << GetDeviceType() << " kernel tensor:" << kernel_tensor_;
+    if (kernel_tensor_ != nullptr) {
+      ofs << " " << kernel_tensor_->PrintInfo();
+    }
+    ofs << " device address deleter:" << (deleter_ != nullptr);
+    return ofs.str();
   }
 
   virtual bool CopyDeviceToHostWithoutSyncStream(void *dst, size_t dst_size, const void *src, size_t src_size) {
@@ -532,9 +540,7 @@ class DeviceAddress : public mindspore::DeviceSync {
   friend class mindspore::device::ascend::AscendRuntimeCore;
   friend class mindspore::device::ascend::AscendMemoryManager;
   friend class mindspore::device::ascend::AscendDeviceContext;
-#ifndef ENABLE_SECURITY
   friend class mindspore::device::ascend::DataDumper;
-#endif
   friend class mindspore::SingleOpInferSession;
   friend class mindspore::RuntimeUtils;
 };

@@ -44,7 +44,6 @@
 #include "plugin/device/ascend/kernel/dvm/dvm_kernel_build.h"
 #endif
 
-#ifndef ENABLE_SECURITY
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "include/backend/optimizer/helper.h"
 #include "plugin/device/ascend/hal/device/kernel_select_ascend.h"
@@ -53,7 +52,7 @@
 #include "plugin/device/ascend/kernel/host/host_kernel_build.h"
 #include "plugin/device/ascend/kernel/host/host_kernel_metadata.h"
 #include "kernel/ascend/opapi/aclnn_kernel_mod.h"
-#include "plugin/factory/ms_factory.h"
+#include "include/common/factory/ms_factory.h"
 #include "kernel/kernel_build_info.h"
 #include "transform/acl_ir/acl_helper.h"
 #include "transform/acl_ir/op_api_util.h"
@@ -66,7 +65,6 @@
 #include "include/backend/debug/data_dump/overflow_dumper.h"
 #include "include/backend/debug/profiler/profiling.h"
 #include "utils/anf_utils.h"
-#endif
 
 namespace mindspore::device::ascend {
 namespace {
@@ -213,8 +211,9 @@ void SetAclOpPrecisionMode() {
   }
 }
 
-void SelectKernelInfo(const KernelGraphPtr &kernel_graph, const CNodePtr &kernel) {
-  auto [select_res, msg, etype] = device::ascend::SelectKernelInfoWithMsg(kernel_graph, kernel);
+void SelectKernelInfo(const KernelGraphPtr &kernel_graph, const CNodePtr &kernel,
+                      std::vector<size_t> *op_selected_num = nullptr) {
+  auto [select_res, msg, etype] = device::ascend::SelectKernelInfoWithMsg(kernel_graph, kernel, op_selected_num);
   if (!select_res) {
     MS_LOG(INFO) << "node is " << kernel->fullname_with_scope() << " should backoff";
     std::pair<std::string, ExceptionType> failure_info = std::make_pair(msg, etype);
@@ -222,7 +221,8 @@ void SelectKernelInfo(const KernelGraphPtr &kernel_graph, const CNodePtr &kernel
   }
 }
 
-void SelectKernel(const KernelGraphPtr &kernel_graph, std::set<KernelGraphPtr> *const memo) {
+void SelectKernel(const KernelGraphPtr &kernel_graph, std::set<KernelGraphPtr> *const memo,
+                  std::vector<size_t> *op_selected_num) {
   // select kernel
   MS_EXCEPTION_IF_NULL(memo);
   PROF_START(SelectKernel);
@@ -232,7 +232,7 @@ void SelectKernel(const KernelGraphPtr &kernel_graph, std::set<KernelGraphPtr> *
   memo->insert(kernel_graph);
   const auto &kernels = kernel_graph->execution_order();
   for (const auto &kernel : kernels) {
-    SelectKernelInfo(kernel_graph, kernel);
+    SelectKernelInfo(kernel_graph, kernel, op_selected_num);
   }
   if (!kernel_graph->is_from_single_op()) {
     kernel_graph->SetKernelObjectTypesForUnrealNodes();
@@ -241,9 +241,20 @@ void SelectKernel(const KernelGraphPtr &kernel_graph, std::set<KernelGraphPtr> *
     if (child_graph.lock()->has_flag(kFlagGeKernel)) {
       continue;
     }
-    SelectKernel(child_graph.lock(), memo);
+    SelectKernel(child_graph.lock(), memo, op_selected_num);
   }
   PROF_END(SelectKernel);
+}
+
+inline void PrintOpSelectedNum(const std::vector<size_t> &op_selected_num) {
+  MS_LOG(INFO) << "Number of GE_KERNEL, INTERNAL_KERNEL, OPAPI_KERNEL, ACL_KERNEL, HCCL_KERNEL, HOST_KERNEL:";
+  MS_VLOG(VL_FLOW) << "Number of GE_KERNEL, INTERNAL_KERNEL, OPAPI_KERNEL, ACL_KERNEL, HCCL_KERNEL, HOST_KERNEL:";
+  std::stringstream ss;
+  for (const auto num : op_selected_num) {
+    ss << num << " ";
+  }
+  MS_LOG(INFO) << ss.str();
+  MS_VLOG(VL_FLOW) << ss.str();
 }
 
 void InlineSubGraph(const KernelGraphPtr &graph, const KernelGraphPtr &sub_graph, CNodePtr kernel_cnode,
@@ -914,7 +925,9 @@ void GeKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
   std::set<KernelGraphPtr> memo;
   GEGraphOptimization::GetInstance().OptimizeACLGraph(kernel_graph, &memo);
   memo.clear();
-  SelectKernel(kernel_graph, &memo);
+  std::vector<size_t> op_selected_num(device::ascend::SelectedKernelType::NUM_KERNLE_TYPE, 0);
+  SelectKernel(kernel_graph, &memo, &op_selected_num);
+  PrintOpSelectedNum(op_selected_num);
   memo.clear();
   GEGraphOptimization::GetInstance().OptimizeACLGraphAfterKernelSelect(kernel_graph, &memo);
   memo.clear();
@@ -970,7 +983,7 @@ kernel::KernelModPtr GeKernelExecutor::CreateKernelMod(const std::string &op_nam
 }
 
 void GeKernelExecutor::DoStreamAssign(const KernelGraphPtr &kernel_graph,
-                                      const std::vector<std::pair<CNodePtr, CNodePtr>> &sched_events) {
+                                      const std::vector<std::pair<CNodePtr, CNodePtr>> &sched_events) const {
   MS_LOG(DEBUG) << "Status record: start stream assign.";
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
@@ -984,7 +997,7 @@ void GeKernelExecutor::DoStreamAssign(const KernelGraphPtr &kernel_graph,
   if (common::IsDisableRuntimeConfig(common::kRuntimeMultiStream)) {
     MS_LOG(INFO) << "Force single stream.";
   } else {
-    AclStreamAssign::GetInstance().AssignStream(NOT_NULL(kernel_graph), sched_events);
+    AclStreamAssign::GetInstance().AssignStream(NOT_NULL(kernel_graph), sched_events, res_manager_);
   }
 #ifdef ENABLE_DUMP_IR
   auto context_ptr = MsContext::GetInstance();
@@ -1169,28 +1182,33 @@ bool GeKernelExecutor::MemoryCopyAsync(const CNodePtr &node, const vector<Kernel
 }
 
 void GeKernelExecutor::DoAsyncCkpt(const CNodePtr &kernel) const {
-  MS_EXCEPTION_IF_NULL(kernel);
+  static std::string env = common::GetEnv("MS_ENABLE_CKPT_D2H_ASYNC");
+  if (env != "1") {
+    return;
+  }
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  auto env = common::GetEnv("MS_ENABLE_CKPT_D2H_ASYNC");
-  int execution_mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE);
-  if (env == "1" && ms_context->get_param<bool>(MS_CTX_NEED_CKPT) && (execution_mode != kPynativeMode)) {
-    auto kg = std::dynamic_pointer_cast<session::KernelGraph>(kernel->func_graph());
-    auto cur_step = ms_context->get_param<int>(MS_CTX_CUR_STEP_NUM);
-    auto save_steps = ms_context->get_param<int>(MS_CTX_SAVE_CKPT_STEPS);
-    auto last_triggered_step = ms_context->get_param<int>(MS_CTX_LAST_TRIGGERED_STEP);
-    MS_LOG(DEBUG) << "cur_step:" << cur_step << ", save_steps: " << save_steps
-                  << ", last_triggered_step:" << last_triggered_step;
-    if (cur_step >= (last_triggered_step + save_steps) && kg != nullptr) {
-      if (SkipOrResetCopyAction()) {
-        MS_LOG(INFO) << "Enable async d2h copy";
-        SavePrevStepWeight(kg->GetRootWeights(), AscendStreamMng::GetInstance().GetCopyStream());
-      }
-      if (common::AnfAlgo::HasNodeAttr(kFromRefGraph, kernel) &&
-          common::AnfAlgo::GetNodeAttr<bool>(kernel, kFromRefGraph) && SkipOrResetSyncAction()) {
-        MS_LOG(INFO) << "Ref op sync once action";
-        SyncCopyStream(AscendStreamMng::GetInstance().GetCopyStream());
-      }
+  auto execution_mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE);
+  auto need_async_ckpt = ms_context->get_param<bool>(MS_CTX_NEED_CKPT);
+  if (execution_mode == kPynativeMode || !need_async_ckpt) {
+    return;
+  }
+  MS_EXCEPTION_IF_NULL(kernel);
+  auto kg = std::dynamic_pointer_cast<session::KernelGraph>(kernel->func_graph());
+  auto cur_step = ms_context->get_param<int>(MS_CTX_CUR_STEP_NUM);
+  auto save_steps = ms_context->get_param<int>(MS_CTX_SAVE_CKPT_STEPS);
+  auto last_triggered_step = ms_context->get_param<int>(MS_CTX_LAST_TRIGGERED_STEP);
+  MS_LOG(DEBUG) << "cur_step:" << cur_step << ", save_steps: " << save_steps
+                << ", last_triggered_step:" << last_triggered_step;
+  if (cur_step >= (last_triggered_step + save_steps) && kg != nullptr) {
+    if (SkipOrResetCopyAction()) {
+      MS_LOG(INFO) << "Enable async d2h copy";
+      SavePrevStepWeight(kg->GetRootWeights(), AscendStreamMng::GetInstance().GetCopyStream());
+    }
+    if (common::AnfAlgo::HasNodeAttr(kFromRefGraph, kernel) &&
+        common::AnfAlgo::GetNodeAttr<bool>(kernel, kFromRefGraph) && SkipOrResetSyncAction()) {
+      MS_LOG(INFO) << "Ref op sync once action";
+      SyncCopyStream(AscendStreamMng::GetInstance().GetCopyStream());
     }
   }
 }
@@ -1201,11 +1219,6 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelT
   // launch kernel
   uint64_t start_time = 0;
   PROFILER_START(start_time);
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  if (ms_context->get_param<bool>(MS_CTX_ENABLE_HCCL_WATCHDOG)) {
-    MsException::Instance().CheckException();
-  }
   DoAsyncCkpt(kernel);
   if (nop_op_to_memcpy_.find(kernel) != nop_op_to_memcpy_.end()) {
     if (!MemoryCopyAsync(kernel, inputs, outputs)) {
@@ -1218,8 +1231,18 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelT
     bool ret = kernel_mod->Launch(inputs, workspace, outputs, stream);
     if (!ret) {
       MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
-      if (!UCEException::GetInstance().get_has_throw_error()) {
-        res_manager_->ResetStreamAndCtx();
+      if (UCEException::GetInstance().enable_uce()) {
+        auto rts_code = aclrt_get_last_error(thread_level);
+        MS_LOG(ERROR) << "Launch kernel failed, get last error is " << rts_code;
+        if (rts_code == ACL_ERROR_RT_DEVICE_MEM_ERROR && !UCEException::GetInstance().get_has_throw_error()) {
+          UCEException::GetInstance().set_uce_flag(true);
+        }
+        if (rts_code == ACL_ERROR_RT_DEVICE_TASK_ABORT) {
+          UCEException::GetInstance().set_force_stop_flag(true);
+        }
+        if (!UCEException::GetInstance().get_has_throw_error()) {
+          res_manager_->ResetStreamAndCtx();
+        }
       }
       return false;
     }

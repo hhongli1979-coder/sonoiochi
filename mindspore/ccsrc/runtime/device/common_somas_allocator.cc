@@ -17,7 +17,6 @@
 #include "runtime/device/common_somas_allocator.h"
 #include <utility>
 #include <string>
-#include "include/backend/optimizer/helper.h"
 #include "utils/ms_context.h"
 #ifdef ENABLE_DUMP_IR
 #include "debug/rdr/string_recorder.h"
@@ -42,9 +41,7 @@ bool CommonSomasAllocator::Assign(const session::KernelGraph &graph) {
     std::string name = "somas_allocate_info." + std::to_string(graph.graph_id());
     (void)mindspore::RDR::RecordString(module, name, somas_ptr->SomasInfo());
 #endif
-#ifndef ENABLE_SECURITY
     somas_ptr->ConvertToProfilingNode(graph.graph_id());
-#endif
   }
   return ret;
 }

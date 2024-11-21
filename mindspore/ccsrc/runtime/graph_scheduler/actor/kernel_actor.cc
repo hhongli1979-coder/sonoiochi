@@ -1,5 +1,5 @@
 /**
- * Copyright 2021-2023 Huawei Technologies Co., Ltd
+ * Copyright 2021-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -115,7 +115,10 @@ void KernelActor::Init() {
     data->data_ = output_device_tensors_[IntToSize(data_arrow->from_output_index_)];
     ++output_data_index;
   }
+  this->InitMultiStreamInfo();
+}
 
+void KernelActor::InitMultiStreamInfo() {
   auto device_context = device_contexts_[0];
   // cpu kernel does not need multi stream process, and gpu kernel has not adapt it currently.
   if (device_context->GetDeviceType() == device::DeviceType::kCPU ||
@@ -135,7 +138,14 @@ void KernelActor::Init() {
   if (cnode == nullptr) {
     return;
   }
-
+  constexpr char kRuntimeMc2Event[] = "mc2_event";
+  bool match_mc2_pattern = std::string::npos != kernel_->fullname_with_scope().find("_all_gather_matmul") ||
+                           std::string::npos != kernel_->fullname_with_scope().find("_matmul_reduce_scatter") ||
+                           std::string::npos != kernel_->fullname_with_scope().find("MatmulReduceScatter-") ||
+                           std::string::npos != kernel_->fullname_with_scope().find("AllGatherMatmul-") ||
+                           std::string::npos != kernel_->fullname_with_scope().find("MatMulAllReduce-");
+  is_mc2_kernel_ = (common::GetConfigValue(common::kRuntimeConf, common::kRuntimeMultiStream) != "group") &&
+                   !common::IsDisableRuntimeConfig(kRuntimeMc2Event) && match_mc2_pattern;
   // shape depend need kernel is cnode.
   InitShapeDependInfo();
 
@@ -367,6 +377,11 @@ void KernelActor::RunWithMultiPipeline(OpContext<DeviceTensor> *const context) {
   // 2. Push run task to pipeline.
   // Note: dynamic value or static shape also need push task into infer actor to make sure correct kernel execution
   // order.
+  if (IsRunningFailed(context)) {
+    MS_LOG(INFO) << "Run failed and early stop for kernel: " << kernel_->fullname_with_scope();
+    return;
+  }
+
   Async(kernel_async_infer_aid_, &KernelAsyncInferActor::InferShape, context, this);
 
   // The computed depend kernel should wait output shape update after kernel launch.
@@ -1104,6 +1119,10 @@ void KernelActor::ProcessMultiStreamBeforeKernelLaunch(OpContext<DeviceTensor> *
   // Update output_kernel_tensors_ with task id on stream.
   auto multi_stream_controller = device::MultiStreamController::GetInstance();
   auto task_id_on_stream = multi_stream_controller->LaunchTaskIdOnStream(device_context, stream_id);
+  // Adapter for mc2 kernel, need more process later.
+  if (is_mc2_kernel_) {
+    multi_stream_controller->DispatchRecordWaitEvent(device_context, kDefaultStreamIndex, kWorldGroupStreamIndex);
+  }
   MS_LOG(DEBUG) << "device context : " << device_context
                 << ", name : " << device_context->device_context_key().device_name_ << ", stream id : " << stream_id
                 << ", actor name : " << GetAID().Name() << ", task_id_on_stream : " << task_id_on_stream << ".";
@@ -1162,7 +1181,7 @@ void KernelActor::ProcessMultiStreamBeforeKernelLaunch(OpContext<DeviceTensor> *
       MS_LOG(DEBUG) << "Input kernel tensor device ptr is nullptr.";
       continue;
     }
-    (void)cross_stream_addresses_.emplace_back(input_kernel_tensor->stream_id(), input_kernel_tensor->device_ptr());
+    (void)cross_stream_addresses_.emplace_back(kDefaultStreamIndex, input_kernel_tensor->device_ptr());
     if (!is_multi_stream_safe_) {
       (void)cross_stream_kernel_tensors.emplace_back(input_kernel_tensor);
     }
@@ -1207,6 +1226,9 @@ void KernelActor::ProcessMultiStreamBeforeKernelLaunch(OpContext<DeviceTensor> *
 void KernelActor::ProcessMultiStreamAfterKernelLaunch(OpContext<DeviceTensor> *const context) {
   auto stream_id = kernel_info_->stream_id();
   if (stream_id != kDefaultStreamIndex) {
+    for (const auto &workspace_kernel_tensor : workspace_kernel_tensors_) {
+      cross_stream_addresses_.emplace_back(kDefaultStreamIndex, workspace_kernel_tensor->device_ptr());
+    }
     for (const auto &input_kernel_tensor : input_kernel_tensors_) {
       if (input_kernel_tensor->stream_id() == stream_id) {
         cross_stream_addresses_.emplace_back(kDefaultStreamIndex, input_kernel_tensor->device_ptr());
@@ -1320,5 +1342,36 @@ void KernelActor::SetInputDeviceTensor(DeviceTensor *input_device_tensor, size_t
   input_kernel_tensors_for_infer_[input_index] = input_device_tensor->kernel_tensor();
 }
 
+void KernelActor::ResetState() {
+  MS_EXCEPTION_IF_NULL(kernel_);
+  MS_LOG(INFO) << "Kernel actor " << kernel_->fullname_with_scope() << " start to reset state.";
+  auto device_context = const_cast<DeviceContext *>(device_contexts_[0]);
+  MS_LOG(INFO) << "Free output_device_tensor, list size: " << output_device_tensors_.size();
+  for (auto device_tensor : output_device_tensors_) {
+    if ((device_tensor->ref_count() == SIZE_MAX) && (device_tensor->dynamic_ref_count() == INT32_MAX)) {
+      continue;
+    }
+    if (device_tensor != nullptr && device_tensor->GetPtr() != nullptr) {
+      auto held_by_nodes = device_tensor->held_by_nodes();
+      if (held_by_nodes.empty()) {
+        FreeMemoryByDeviceContext(device_tensor, device_context);
+      } else {
+        FreeMemoryByValueNode(held_by_nodes, device_tensor);
+      }
+    }
+  }
+  MS_LOG(INFO) << "Free workspace_device_tensor, list size: " << workspace_device_tensors_.size();
+  for (auto device_tensor : workspace_device_tensors_) {
+    if (device_tensor != nullptr && device_tensor->GetPtr() != nullptr) {
+      auto held_by_nodes = device_tensor->held_by_nodes();
+      if (held_by_nodes.empty()) {
+        FreeMemoryByDeviceContext(device_tensor, device_context);
+      } else {
+        FreeMemoryByValueNode(held_by_nodes, device_tensor);
+      }
+    }
+  }
+  MS_LOG(INFO) << "Kernel actor " << kernel_->fullname_with_scope() << " end to reset state.";
+}
 }  // namespace runtime
 }  // namespace mindspore
