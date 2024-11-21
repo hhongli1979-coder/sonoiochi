@@ -3062,6 +3062,7 @@ std::vector<KernelGraphPtr> KernelGraphMgr::ConstructSingleKernelGraphByCache(
       }
       kernel_graph = kernel_graph_iter->second;
       MS_EXCEPTION_IF_NULL(kernel_graph);
+      graphs_[graph_sum_++] = kernel_graph;
       MS_LOG(ERROR) << "*******thread kernel_graph:" << kernel_graph->ToString();
     } else {
       kernel_graph = NewKernelGraph();
