@@ -17,6 +17,8 @@
 #include <memory>
 #include <algorithm>
 #include "plugin/device/ascend/optimizer/ir_fusion/alltoall_allgather_batch_matmul_fusion.h"
+#include "plugin/device/ascend/optimizer/common/gllo_utils.h"
+#include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/mc2_fusion.h"
 #include "include/common/utils/anfalgo.h"
 #include "utils/log_adapter.h"
@@ -48,6 +50,22 @@ ShapeVector GetShape(const AnfNodePtr &node) {
     return shape_ptr->shape();
   }
   return {};
+}
+
+bool IsKbkAclnnMode() {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+
+  bool is_k_by_k_mode = ms_context->IsKByKExecutorMode();
+  bool enable_lccl = device::ascend::EnableLccl();
+  return is_k_by_k_mode && !enable_lccl;
+}
+
+bool IsAscendVerison93() {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  const auto &soc_version = ms_context->ascend_soc_version();
+  return soc_version == "ascend910_93";
 }
 
 ValuePtr GetAttrFromCNodePrimitive(const AnfNodePtr &node, const std::string &attr_name) {
@@ -184,15 +202,12 @@ void LinkNewNodeToOldReshapeUsers(const FuncGraphPtr &func_graph, const CNodePtr
   auto manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
 
-  // 获取 reshape_before_batch_matmul_cnode 的用户列表
   const auto &reshape_users = manager->node_users()[reshape_before_batch_matmul_cnode];
 
-  // 遍历用户节点，更新其输入为 new_node
   for (const auto &user : reshape_users) {
     auto user_node = user.first;
     MS_EXCEPTION_IF_NULL(user_node);
 
-    // 确保用户节点是 CNodePtr 类型
     auto cnode_user = user_node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode_user);
 
@@ -244,8 +259,6 @@ void GetAllGatherLastNode(const CNodePtr &allgather_cnode, CNodePtr *last_cnode)
   auto manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
 
-  // After the fusion, there is no output of all_gather, only the concat output after all_gather, so all_gather cannot
-  // have other users
   const auto &user_list = manager->node_users()[allgather_cnode];
   if (user_list.size() > 1) {
     return;
@@ -283,21 +296,18 @@ std::vector<AnfNodePtr> GetNodeUsers(const FuncGraphPtr &func_graph, const AnfNo
 }
 
 CNodePtr FindReshapeBeforeBatchMatMul(const FuncGraphPtr &func_graph, const AnfNodePtr &concat_node) {
-  // 获取 concat_node 的用户列表
   auto concat_users = GetNodeUsers(func_graph, concat_node);
 
-  // 遍历用户节点
   for (const auto &user_node : concat_users) {
     if (IsPrimitiveCNode(user_node, prim::kPrimReshape)) {
       auto reshape_cnode = user_node->cast<CNodePtr>();
       if (GetNodeUsers(func_graph, reshape_cnode).size() > 1) {
-        return reshape_cnode;  // 返回找到的 Reshape 节点
+        return reshape_cnode;
       } else {
         return FindReshapeBeforeBatchMatMul(func_graph, user_node);  // 递归查找
       }
     }
 
-    // 若为 StridedSlice，递归继续查找
     if (IsPrimitiveCNode(user_node, prim::kPrimStridedSlice)) {
       return FindReshapeBeforeBatchMatMul(func_graph, user_node);
     }
@@ -307,21 +317,18 @@ CNodePtr FindReshapeBeforeBatchMatMul(const FuncGraphPtr &func_graph, const AnfN
 }
 
 CNodePtr FindReshapeAfterAllGatherBeforeBatchMatMul(const FuncGraphPtr &func_graph, const AnfNodePtr &all_gather_node) {
-  // 获取 all_gather_users 的用户列表
   auto all_gather_users = GetNodeUsers(func_graph, all_gather_node);
 
-  // 遍历用户节点
   for (const auto &user_node : all_gather_users) {
     if (IsPrimitiveCNode(user_node, prim::kPrimReshape)) {
       auto reshape_cnode = user_node->cast<CNodePtr>();
       if (GetNodeUsers(func_graph, reshape_cnode).size() > 1) {
-        return reshape_cnode;  // 返回找到的 Reshape 节点
+        return reshape_cnode;
       } else {
-        return FindReshapeAfterAllGatherBeforeBatchMatMul(func_graph, user_node);  // 递归查找
+        return FindReshapeAfterAllGatherBeforeBatchMatMul(func_graph, user_node);
       }
     }
 
-    // 若为 Transpose，递归继续查找
     if (IsPrimitiveCNode(user_node, prim::kPrimTranspose)) {
       return FindReshapeAfterAllGatherBeforeBatchMatMul(func_graph, user_node);
     }
@@ -333,12 +340,10 @@ CNodePtr FindReshapeAfterAllGatherBeforeBatchMatMul(const FuncGraphPtr &func_gra
 CNodePtr FindFirstNodeUser(const FuncGraphPtr &func_graph, const AnfNodePtr &node) {
   auto node_users = GetNodeUsers(func_graph, node);
 
-  // 返回第一个用户节点
   if (!node_users.empty()) {
     return node_users.front()->cast<CNodePtr>();
   }
 
-  // 如果没有用户，返回 nullptr
   return nullptr;
 }
 
@@ -357,11 +362,9 @@ CNodePtr CreateReshapeCNode(const FuncGraphPtr &func_graph, const AnfNodePtr &in
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(input_node);
   auto from_shape = common::AnfAlgo::GetOutputInferShape(input_node, kIndex0);
-  // 计算输入形状和目标形状的元素总数
   auto from_elements = std::accumulate(from_shape.begin(), from_shape.end(), int64_t{1}, std::multiplies<int64_t>());
   auto to_elements = std::accumulate(to_shape.begin(), to_shape.end(), int64_t{1}, std::multiplies<int64_t>());
 
-  // 检查元素总数是否一致
   if (from_elements != to_elements) {
     MS_LOG(EXCEPTION) << "Failed to insert reshape after " << input_node->fullname_with_scope()
                       << ". The total number of elements in from_shape (" << from_elements
@@ -456,38 +459,10 @@ void AllToAllAllGatherBatchMatMulFusion::SetOutputTypeAndShapeForAllToAllAllGath
     }
     return shape;
   };
-  /*
-    auto AdjustShaperTo3Dnew = [](ShapeVector shape) -> ShapeVector {
-      if(shape.size() == 5){
-      if (shape.size() > kSizeThree) {
-        int64_t first_dim_product = 1;
-        for (size_t i = 2; i < shape.size() - 1; ++i) {
-          first_dim_product *= shape[i];
-        }
 
-        return {shape[0]*shape[1], first_dim_product, shape[shape.size() - 1]};
-      }
-      return shape;
-      }
-      if (shape.size() > kSizeThree) {
-        int64_t first_dim_product = 1;
-        for (size_t i = 1; i < shape.size() - 1; ++i) {
-          first_dim_product *= shape[i];
-        }
-
-        return {shape[0], first_dim_product, shape[shape.size() - 1]};
-      }
-      return shape;
-
-    };
-  */
   auto shape_3d_batch_matmul = AdjustShaperTo3D(batch_matmul_shape);
 
-  // MS_LOG(ERROR) << "Try to fusion for all_gather_last_shape: " << all_gather_last_shape[0];
-  // MS_LOG(ERROR) << "Try to fusion for all_gather_last_shape: " << all_gather_last_shape[1];
-  // MS_LOG(ERROR) << "Try to fusion for all_gather_last_shape: " << all_gather_last_shape[2];
-
-  ShapeVector shape_3d_all_gather_last = {};  //= AdjustShaperTo3Dnew(all_gather_last_shape);
+  ShapeVector shape_3d_all_gather_last = {};
 
   std::vector<TypeId> output_types;
   std::vector<abstract::BaseShapePtr> output_shapes;
@@ -506,11 +481,8 @@ void AllToAllAllGatherBatchMatMulFusion::SetOutputTypeAndShapeForAllToAllAllGath
     output_shapes.push_back(std::make_shared<abstract::Shape>(shape_3d_batch_matmul));
     shape_3d_all_gather_last = shape_3d_batch_matmul;
   }
-  // MS_LOG(ERROR) << "Try to fusion for shape_3d_all_gather_last0: "<< shape_3d_all_gather_last[0];
-  // MS_LOG(ERROR) << "Try to fusion for shape_3d_all_gather_last1: "<< shape_3d_all_gather_last[1];
-  // MS_LOG(ERROR) << "Try to fusion for shape_3d_all_gather_last2: "<< shape_3d_all_gather_last[2];
+
   shape_3d_all_gather_last[2] = all_gather_last_shape[all_gather_last_shape.size() - 1];
-  // MS_LOG(ERROR) << "Try to fusion for shape_3d_all_gather_last2: "<< shape_3d_all_gather_last[2];
 
   // y2_out: The output of allgather_last.
   if (output_y2_flag) {
@@ -538,8 +510,23 @@ CNodePtr AllToAllAllGatherBatchMatMulFusion::PreProcessAndCreateAllToAllAllGathe
   auto prim = prim::kPrimAlltoAllAllGatherBatchMatMul->Clone();
   MS_EXCEPTION_IF_NULL(prim);
 
-  prim->AddAttr(kAttrGroupEp, GetAttrFromCNodePrimitive(alltoall_cnode_, kAttrGroup));
-  prim->AddAttr(kAttrGroupTp, GetAttrFromCNodePrimitive(allgather_cnode_, kAttrGroup));
+  auto group_ep_attr = GetAttrFromCNodePrimitive(alltoall_cnode_, kAttrGroup);
+  MS_CHECK_TRUE_RET(group_ep_attr != nullptr, nullptr);
+  auto group_ep = GetValue<std::string>(group_ep_attr);
+  MS_CHECK_TRUE_RET(!group_ep.empty() && group_ep.size() < 128, nullptr);
+
+  auto group_tp_attr = GetAttrFromCNodePrimitive(allgather_cnode_, kAttrGroup);
+  MS_CHECK_TRUE_RET(group_tp_attr != nullptr, nullptr);
+  auto group_tp = GetValue<std::string>(group_tp_attr);
+  MS_CHECK_TRUE_RET(!group_tp.empty() && group_tp.size() < 128, nullptr);
+
+  MS_CHECK_TRUE_RET(ep_world_size_ == 2 || ep_world_size_ == 4 || ep_world_size_ == 8 || ep_world_size_ == 16, nullptr);
+  MS_CHECK_TRUE_RET(tp_world_size_ == 2 || tp_world_size_ == 4 || tp_world_size_ == 8 || tp_world_size_ == 16, nullptr);
+
+  MS_CHECK_TRUE_RET(x_shard_type_ == 1, nullptr);
+
+  prim->AddAttr(kAttrGroupEp, group_ep_attr);
+  prim->AddAttr(kAttrGroupTp, group_tp_attr);
   prim->AddAttr(kAttrEpWorldSize, MakeValue<int64_t>(ep_world_size_));
   prim->AddAttr(kAttrTpWorldSize, MakeValue<int64_t>(tp_world_size_));
   prim->AddAttr(kAttrXShardType, MakeValue<int64_t>(x_shard_type_));
@@ -587,10 +574,22 @@ CNodePtr AllToAllAllGatherBatchMatMulFusion::PreProcessAndCreateAllToAllAllGathe
   auto x_reshape = InsertReshapeCNodeBefore(func_graph, alltoall_allgather_batch_matmul_cnode, expect_x_shape);
   MS_EXCEPTION_IF_NULL(x_reshape);
 
-  auto origin_weight_shape = common::AnfAlgo::GetOutputInferShape(weight, kIndex0);
+  MS_CHECK_TRUE_RET(expert_size_ >= 2 && expert_size_ <= 2048, nullptr);
+  MS_CHECK_TRUE_RET(expert_size_ % ep_world_size_ == 0, nullptr);  // 确保 ExpertSize 是 EpWorldSize 的整数倍
+
+  MS_CHECK_TRUE_RET(hidden_size_ >= 1 && hidden_size_ <= 65535, nullptr);
+
+  ShapeVector origin_weight_shape = common::AnfAlgo::GetOutputInferShape(weight, kIndex0);
   if (origin_weight_shape.size() != kSizeThree) {
     MS_LOG(EXCEPTION) << "The weight shape size is not 3";
   }
+
+  auto first_dim_size = origin_weight_shape[0];
+  MS_CHECK_TRUE_RET(first_dim_size > 0, nullptr);
+  MS_CHECK_TRUE_RET(expert_size_ % first_dim_size == 0, nullptr);
+
+  auto third_dim_size = origin_weight_shape[2];
+  MS_CHECK_TRUE_RET(third_dim_size >= 1 && third_dim_size <= 65535, nullptr);
 
   SetOutputTypeAndShapeForAllToAllAllGatherBatchMatMul(alltoall_allgather_batch_matmul_cnode, output_y2_flag,
                                                        output_y3_flag);
@@ -682,7 +681,6 @@ void AllToAllAllGatherBatchMatMulFusion::InferInputDimByAllToAllCNode() {
   hidden_size_ = input_shape.back();
 }
 
-// 辅助函数：替换计算图中的节点
 void AllToAllAllGatherBatchMatMulFusion::ReplaceGraph(const FuncGraphPtr &func_graph, const CNodePtr &fusion_cnode,
                                                       const AnfNodeIndexList &allgather_last_node_other_users,
                                                       const AnfNodeIndexList &bias_add_other_users, bool output_y2_flag,
@@ -690,19 +688,16 @@ void AllToAllAllGatherBatchMatMulFusion::ReplaceGraph(const FuncGraphPtr &func_g
   auto manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
 
-  // 处理 y1 输出
   auto last_cnode_users = manager->node_users()[last_cnode_];
   AnfNodeIndexList last_cnode_user_list(last_cnode_users.begin(), last_cnode_users.end());
   PostProcessForOutput(func_graph, fusion_cnode, kIndex0, last_cnode_, last_cnode_user_list, first_concat_user_cnode_,
                        reshape_before_batch_matmul_cnode_, is_grad_);
 
-  // 处理 y2 输出
   if (output_y2_flag) {
     PostProcessForOutput(func_graph, fusion_cnode, kIndex1, allgather_last_cnode_, allgather_last_node_other_users,
                          first_concat_user_cnode_, reshape_before_batch_matmul_cnode_, is_grad_);
   }
 
-  // 处理 y3 输出
   if (output_y3_flag) {
     PostProcessForOutput(func_graph, fusion_cnode, kIndex2, bias_add_cnode_, bias_add_other_users,
                          first_concat_user_cnode_, reshape_before_batch_matmul_cnode_, is_grad_);
@@ -735,187 +730,190 @@ AnfNodePtr AllToAllAllGatherBatchMatMulFusion::Run(const FuncGraphPtr &func_grap
   // Get the original E, C, H, etc. values of the first input of AllTOAll before fusion
   InferInputDimByAllToAllCNode();
 
-  // 1- 如果all_to_all后面跟着StrideSlice，则判断是否是AllToAll -> StrideSlice_useless -> AllGather -> Split -> multi
-  // TupleGetItem -> MakeTuple -> Concat -> StrideSlice_useless -> Reshape (with other_users) -> BatchMatMul
-  //
-  // 2- 如果all_to_all后面跟着StrideSliceGrad，则判断是否是AllToAll -> StrideSliceGrad ->Transpose -> AllGather ->
-  // Transpose -> Reshape(with other_users) ->  BatchMatMul
   if (!is_grad_) {
-    // 1.2 AllGather
-    AnfNodeIndex allgather_user;
-    AnfNodeIndexList alltoall_other_users;
-
-    // The output of alltoall is not saved after fusion, so it cannot be used by any other user except the all_gather in
-    // the fusion operator.
-    if (!GetExpectedUserAndOtherUserList(alltoall_cnode_, {prim::kPrimAllGather},
-                                         {prim::kPrimStridedSlice, prim::kPrimReshape}, false, &allgather_user,
-                                         &alltoall_other_users)) {
-      MS_LOG(DEBUG) << "Cannot find expect AllGather user";
-      return nullptr;
-    }
-    allgather_cnode_ = allgather_user.first->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(allgather_cnode_);
-    tp_world_size_ = GetValue<int64_t>(GetAttrFromCNodePrimitive(allgather_cnode_, kAttrRankSize));
-    GetAllGatherLastNode(allgather_cnode_, &allgather_last_cnode_);
-    MS_EXCEPTION_IF_NULL(allgather_last_cnode_);
-
-    //  Find the first user node after concat and the reshape node before batchMatmul, because this reshape will have
-    //  other users, and after fusion there is only the output of concat. In order for the final reshape user to be able
-    //  to establish a connection with the output of concat, it is necessary to save the chain between them.
-    reshape_before_batch_matmul_cnode_ = FindReshapeBeforeBatchMatMul(func_graph, allgather_last_cnode_);
-    first_concat_user_cnode_ = FindFirstNodeUser(func_graph, allgather_last_cnode_);
-
-    // 1.3 BatchMatMul and bias add
-    AnfNodeIndex batch_matmul_user;
-    AnfNodeIndexList allgather_last_node_other_users;
-    if (!GetExpectedUserAndOtherUserList(allgather_last_cnode_, {prim::kPrimBatchMatMul},
-                                         {prim::kPrimStridedSlice, prim::kPrimReshape}, true, &batch_matmul_user,
-                                         &allgather_last_node_other_users)) {
-      MS_LOG(DEBUG) << "Cannot find expect BatchMatMul user";
-      return nullptr;
-    }
-
-    batch_matmul_cnode_ = batch_matmul_user.first->cast<CNodePtr>();
-    AnfNodeIndex bias_add_user;
-    AnfNodeIndexList batch_matmul_other_users;
-    with_bias_add_ = GetExpectedUserAndOtherUserList(batch_matmul_cnode_, {prim::kPrimAdd}, {prim::kPrimReshape}, false,
-                                                     &bias_add_user, &batch_matmul_other_users);
-    bias_add_cnode_ = batch_matmul_cnode_;
-    if (with_bias_add_) {
-      bias_add_cnode_ = bias_add_user.first->cast<CNodePtr>();
-      MS_EXCEPTION_IF_NULL(bias_add_cnode_);
-    }
-    last_cnode_ = bias_add_cnode_;
-
-    // 1.4 Activation
-    AnfNodeIndex act_user;
-    AnfNodeIndexList bias_add_other_users;
-    with_act_calc_ = GetExpectedUserAndOtherUserList(bias_add_cnode_, valid_act_prim_list, {prim::kPrimReshape}, true,
-                                                     &act_user, &bias_add_other_users);
-    if (with_act_calc_) {
-      act_cnode_ = act_user.first->cast<CNodePtr>();
-      last_cnode_ = act_cnode_;
-      MS_EXCEPTION_IF_NULL(act_cnode_);
-    }
-
-    // 2. Create Fusion Node
-
-    // The output of y2 is the output of concat. If concat has multiple users, or the reshape after concat has other
-    // users, then the output of y2 is required.
-    auto output_y2_flag = !allgather_last_node_other_users.empty() || reshape_before_batch_matmul_cnode_ != nullptr;
-
-    // When there is a specific activation function, there should be an output of y3.
-    auto output_y3_flag = with_act_calc_;
-
-    auto alltoall_allgather_batch_matmul_cnode =
-      PreProcessAndCreateAllToAllAllGatherBatchMatMulCNode(func_graph, output_y2_flag, output_y3_flag);
-
-    // 3. Replace graph
-    ReplaceGraph(func_graph, alltoall_allgather_batch_matmul_cnode, allgather_last_node_other_users,
-                 bias_add_other_users, output_y2_flag, output_y3_flag);
-
-    MS_LOG(DEBUG) << "Process succeed. The new fusion node is "
-                  << alltoall_allgather_batch_matmul_cnode->fullname_with_scope();
-    return alltoall_allgather_batch_matmul_cnode;
+    return RunForwardFusion(func_graph);
   } else {
-    // 反向的融合
-    is_grad_ = true;
-    // 1.2 AllGather
-    AnfNodeIndex allgather_user;
-    AnfNodeIndexList alltoall_other_users;
-
-    // The output of all_to_all is not saved after fusion, so it cannot be used by any other user except the all_gather
-    // in the fusion operator.
-    if (!GetExpectedUserAndOtherUserList(alltoall_cnode_, {prim::kPrimAllGather},
-                                         {prim::kPrimReshape, prim::kPrimStridedSliceGrad, prim::kPrimTranspose}, false,
-                                         &allgather_user, &alltoall_other_users)) {
-      MS_LOG(DEBUG) << "Cannot find expect AllGather user";
-      return nullptr;
-    }
-    allgather_cnode_ = allgather_user.first->cast<CNodePtr>();
-    allgather_last_cnode_ = allgather_cnode_;
-    MS_EXCEPTION_IF_NULL(allgather_cnode_);
-    tp_world_size_ = GetValue<int64_t>(GetAttrFromCNodePrimitive(allgather_cnode_, kAttrRankSize));
-
-    // 找到all_gather之后，batch_matmul之前有多个使用者的reshape
-    reshape_before_batch_matmul_cnode_ = FindReshapeAfterAllGatherBeforeBatchMatMul(func_graph, allgather_cnode_);
-    first_concat_user_cnode_ = FindFirstNodeUser(func_graph, allgather_cnode_);
-
-    // 1.3 BatchMatMul and bias add
-    AnfNodeIndex batch_matmul_user;
-    AnfNodeIndexList allgather_node_other_users;
-    if (!GetExpectedUserAndOtherUserList(allgather_cnode_, {prim::kPrimBatchMatMul},
-                                         {prim::kPrimTranspose, prim::kPrimReshape}, true, &batch_matmul_user,
-                                         &allgather_node_other_users)) {
-      MS_LOG(DEBUG) << "Cannot find expect BatchMatMul user";
-      return nullptr;
-    }
-
-    batch_matmul_cnode_ = batch_matmul_user.first->cast<CNodePtr>();
-    AnfNodeIndex bias_add_user;
-    AnfNodeIndexList batch_matmul_other_users;
-    with_bias_add_ = GetExpectedUserAndOtherUserList(batch_matmul_cnode_, {prim::kPrimAdd}, {prim::kPrimReshape}, false,
-                                                     &bias_add_user, &batch_matmul_other_users);
-    bias_add_cnode_ = batch_matmul_cnode_;
-    if (with_bias_add_) {
-      bias_add_cnode_ = bias_add_user.first->cast<CNodePtr>();
-      MS_EXCEPTION_IF_NULL(bias_add_cnode_);
-    }
-    last_cnode_ = bias_add_cnode_;
-
-    // 1.4 Activation
-    AnfNodeIndex act_user;
-    AnfNodeIndexList bias_add_other_users;
-    with_act_calc_ = GetExpectedUserAndOtherUserList(bias_add_cnode_, valid_act_prim_list, {prim::kPrimReshape}, true,
-                                                     &act_user, &bias_add_other_users);
-    if (with_act_calc_) {
-      act_cnode_ = act_user.first->cast<CNodePtr>();
-      last_cnode_ = act_cnode_;
-      MS_EXCEPTION_IF_NULL(act_cnode_);
-    }
-
-    // 2. Create Fusion Node
-    // The output of y2 is the output of all_gather. If all_gather has multiple users, or the reshape after all_gather
-    // has other users, then the output of y2 is required.
-    auto output_y2_flag = !allgather_node_other_users.empty() || reshape_before_batch_matmul_cnode_ != nullptr;
-
-    // When there is a specific activation function, there should be an output of y3.
-    auto output_y3_flag = with_act_calc_;
-
-    auto alltoall_allgather_batch_matmul_cnode =
-      PreProcessAndCreateAllToAllAllGatherBatchMatMulCNode(func_graph, output_y2_flag, output_y3_flag);
-
-    // 3. Replace graph
-    ReplaceGraph(func_graph, alltoall_allgather_batch_matmul_cnode, allgather_node_other_users, bias_add_other_users,
-                 output_y2_flag, output_y3_flag);
-
-    MS_LOG(DEBUG) << "Process succeed. The new fusion node is "
-                  << alltoall_allgather_batch_matmul_cnode->fullname_with_scope();
-    return alltoall_allgather_batch_matmul_cnode;
+    return RunBackwardFusion(func_graph);
   }
 }
 
+AnfNodePtr AllToAllAllGatherBatchMatMulFusion::RunForwardFusion(const FuncGraphPtr &func_graph) {
+  // 1.2 AllGather
+  AnfNodeIndex allgather_user;
+  AnfNodeIndexList alltoall_other_users;
+
+  // The output of alltoall is not saved after fusion, so it cannot be used by any other user except the all_gather in
+  // the fusion operator.
+  if (!GetExpectedUserAndOtherUserList(alltoall_cnode_, {prim::kPrimAllGather},
+                                       {prim::kPrimStridedSlice, prim::kPrimReshape}, false, &allgather_user,
+                                       &alltoall_other_users)) {
+    MS_LOG(DEBUG) << "Cannot find expect AllGather user";
+    return nullptr;
+  }
+  allgather_cnode_ = allgather_user.first->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(allgather_cnode_);
+  tp_world_size_ = GetValue<int64_t>(GetAttrFromCNodePrimitive(allgather_cnode_, kAttrRankSize));
+  GetAllGatherLastNode(allgather_cnode_, &allgather_last_cnode_);
+  MS_EXCEPTION_IF_NULL(allgather_last_cnode_);
+
+  //  Find the first user node after concat and the reshape node before batchMatmul, because this reshape will have
+  //  other users, and after fusion there is only the output of concat. In order for the final reshape user to be able
+  //  to establish a connection with the output of concat, it is necessary to save the chain between them.
+  reshape_before_batch_matmul_cnode_ = FindReshapeBeforeBatchMatMul(func_graph, allgather_last_cnode_);
+  first_concat_user_cnode_ = FindFirstNodeUser(func_graph, allgather_last_cnode_);
+
+  // 1.3 BatchMatMul and bias add
+  AnfNodeIndex batch_matmul_user;
+  AnfNodeIndexList allgather_last_node_other_users;
+  if (!GetExpectedUserAndOtherUserList(allgather_last_cnode_, {prim::kPrimBatchMatMul},
+                                       {prim::kPrimStridedSlice, prim::kPrimReshape}, true, &batch_matmul_user,
+                                       &allgather_last_node_other_users)) {
+    MS_LOG(DEBUG) << "Cannot find expect BatchMatMul user";
+    return nullptr;
+  }
+
+  batch_matmul_cnode_ = batch_matmul_user.first->cast<CNodePtr>();
+  AnfNodeIndex bias_add_user;
+  AnfNodeIndexList batch_matmul_other_users;
+  with_bias_add_ = GetExpectedUserAndOtherUserList(batch_matmul_cnode_, {prim::kPrimAdd}, {prim::kPrimReshape}, false,
+                                                   &bias_add_user, &batch_matmul_other_users);
+  bias_add_cnode_ = batch_matmul_cnode_;
+  if (with_bias_add_) {
+    bias_add_cnode_ = bias_add_user.first->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(bias_add_cnode_);
+  }
+  last_cnode_ = bias_add_cnode_;
+
+  // 1.4 Activation
+  AnfNodeIndex act_user;
+  AnfNodeIndexList bias_add_other_users;
+  with_act_calc_ = GetExpectedUserAndOtherUserList(bias_add_cnode_, valid_act_prim_list, {prim::kPrimReshape}, true,
+                                                   &act_user, &bias_add_other_users);
+  if (with_act_calc_) {
+    act_cnode_ = act_user.first->cast<CNodePtr>();
+    last_cnode_ = act_cnode_;
+    MS_EXCEPTION_IF_NULL(act_cnode_);
+  }
+
+  // 2. Create Fusion Node
+
+  // The output of y2 is the output of concat. If concat has multiple users, or the reshape after concat has other
+  // users, then the output of y2 is required.
+  auto output_y2_flag = !allgather_last_node_other_users.empty() || reshape_before_batch_matmul_cnode_ != nullptr;
+
+  // When there is a specific activation function, there should be an output of y3.
+  auto output_y3_flag = with_act_calc_;
+
+  auto alltoall_allgather_batch_matmul_cnode =
+    PreProcessAndCreateAllToAllAllGatherBatchMatMulCNode(func_graph, output_y2_flag, output_y3_flag);
+  MS_CHECK_TRUE_RET(alltoall_allgather_batch_matmul_cnode != nullptr, nullptr);
+
+  // 3. Replace graph
+  ReplaceGraph(func_graph, alltoall_allgather_batch_matmul_cnode, allgather_last_node_other_users, bias_add_other_users,
+               output_y2_flag, output_y3_flag);
+
+  MS_LOG(DEBUG) << "Process succeed. The new fusion node is "
+                << alltoall_allgather_batch_matmul_cnode->fullname_with_scope();
+  return alltoall_allgather_batch_matmul_cnode;
+}
+
+AnfNodePtr AllToAllAllGatherBatchMatMulFusion::RunBackwardFusion(const FuncGraphPtr &func_graph) {
+  is_grad_ = true;
+  // 1.2 AllGather
+  AnfNodeIndex allgather_user;
+  AnfNodeIndexList alltoall_other_users;
+
+  // The output of all_to_all is not saved after fusion, so it cannot be used by any other user except the all_gather
+  // in the fusion operator.
+  if (!GetExpectedUserAndOtherUserList(alltoall_cnode_, {prim::kPrimAllGather},
+                                       {prim::kPrimReshape, prim::kPrimStridedSliceGrad, prim::kPrimTranspose}, false,
+                                       &allgather_user, &alltoall_other_users)) {
+    MS_LOG(DEBUG) << "Cannot find expect AllGather user";
+    return nullptr;
+  }
+  allgather_cnode_ = allgather_user.first->cast<CNodePtr>();
+  allgather_last_cnode_ = allgather_cnode_;
+  MS_EXCEPTION_IF_NULL(allgather_cnode_);
+  tp_world_size_ = GetValue<int64_t>(GetAttrFromCNodePrimitive(allgather_cnode_, kAttrRankSize));
+
+  // 找到all_gather之后，batch_matmul之前有多个使用者的reshape
+  reshape_before_batch_matmul_cnode_ = FindReshapeAfterAllGatherBeforeBatchMatMul(func_graph, allgather_cnode_);
+  first_concat_user_cnode_ = FindFirstNodeUser(func_graph, allgather_cnode_);
+
+  // 1.3 BatchMatMul and bias add
+  AnfNodeIndex batch_matmul_user;
+  AnfNodeIndexList allgather_node_other_users;
+  if (!GetExpectedUserAndOtherUserList(allgather_cnode_, {prim::kPrimBatchMatMul},
+                                       {prim::kPrimTranspose, prim::kPrimReshape}, true, &batch_matmul_user,
+                                       &allgather_node_other_users)) {
+    MS_LOG(DEBUG) << "Cannot find expect BatchMatMul user";
+    return nullptr;
+  }
+
+  batch_matmul_cnode_ = batch_matmul_user.first->cast<CNodePtr>();
+  AnfNodeIndex bias_add_user;
+  AnfNodeIndexList batch_matmul_other_users;
+  with_bias_add_ = GetExpectedUserAndOtherUserList(batch_matmul_cnode_, {prim::kPrimAdd}, {prim::kPrimReshape}, false,
+                                                   &bias_add_user, &batch_matmul_other_users);
+  bias_add_cnode_ = batch_matmul_cnode_;
+  if (with_bias_add_) {
+    bias_add_cnode_ = bias_add_user.first->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(bias_add_cnode_);
+  }
+  last_cnode_ = bias_add_cnode_;
+
+  // 1.4 Activation
+  AnfNodeIndex act_user;
+  AnfNodeIndexList bias_add_other_users;
+  with_act_calc_ = GetExpectedUserAndOtherUserList(bias_add_cnode_, valid_act_prim_list, {prim::kPrimReshape}, true,
+                                                   &act_user, &bias_add_other_users);
+  if (with_act_calc_) {
+    act_cnode_ = act_user.first->cast<CNodePtr>();
+    last_cnode_ = act_cnode_;
+    MS_EXCEPTION_IF_NULL(act_cnode_);
+  }
+
+  // 2. Create Fusion Node
+  // The output of y2 is the output of all_gather. If all_gather has multiple users, or the reshape after all_gather
+  // has other users, then the output of y2 is required.
+  auto output_y2_flag = !allgather_node_other_users.empty() || reshape_before_batch_matmul_cnode_ != nullptr;
+
+  // When there is a specific activation function, there should be an output of y3.
+  auto output_y3_flag = with_act_calc_;
+
+  auto alltoall_allgather_batch_matmul_cnode =
+    PreProcessAndCreateAllToAllAllGatherBatchMatMulCNode(func_graph, output_y2_flag, output_y3_flag);
+  MS_CHECK_TRUE_RET(alltoall_allgather_batch_matmul_cnode != nullptr, nullptr);
+
+  // 3. Replace graph
+  ReplaceGraph(func_graph, alltoall_allgather_batch_matmul_cnode, allgather_node_other_users, bias_add_other_users,
+               output_y2_flag, output_y3_flag);
+
+  MS_LOG(DEBUG) << "Process succeed. The new fusion node is "
+                << alltoall_allgather_batch_matmul_cnode->fullname_with_scope();
+  return alltoall_allgather_batch_matmul_cnode;
+}
+
 bool AllToAllAllGatherBatchMatMulFusion::Run(const FuncGraphPtr &func_graph) {
+  if (!IsKbkAclnnMode() || !IsAscendVerison93()) {
+    return false;
+  }
   MS_EXCEPTION_IF_NULL(func_graph);
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
 
-  // 获取 MC2 融合级别参数
   auto mc2_fusion_level = ms_context->get_param<int>(MS_CTX_COMPUTE_COMMUNICATE_FUSION_LEVEL);
 
-  // 如果融合级别为不融合，直接返回 false
   if (mc2_fusion_level == kMC2NotFusion) {
     MS_LOG(DEBUG) << "MC2 fusion level is 0, not enabling AllToAllAllGatherBatchMatMulFusion.";
     return false;
   }
 
-  // 检查融合级别是否为支持的值
   if (mc2_fusion_level == kMC2FusionForward || mc2_fusion_level == kMC2FusionBackward ||
       mc2_fusion_level == kMC2FusionFull) {
     return NodePass::Run(func_graph);
   } else {
-    // 不支持的融合级别，返回 false
     MS_LOG(DEBUG) << "MC2 fusion level is " << mc2_fusion_level
                   << ", not supporting AllToAllAllGatherBatchMatMulFusion.";
     return false;
