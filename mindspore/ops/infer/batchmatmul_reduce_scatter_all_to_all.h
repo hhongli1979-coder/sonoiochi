@@ -1,5 +1,5 @@
 /**
- * Copyright 2024 Huawei Technologies Co., Ltd
+ * Copyright 2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -33,12 +33,15 @@ class OPS_API BatchMatMulReduceScatterAlltoAll : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(BatchMatMulReduceScatterAlltoAll);
   /// \brief Constructor.
-  BatchMatMulReduceScatterAlltoAll() : BaseOperator(kNameBatchMatMulReduceScatterAlltoAll) { InitIOName({"x", "weight", "bias"}, {"y"}); }
+  BatchMatMulReduceScatterAlltoAll() : BaseOperator(kNameBatchMatMulReduceScatterAlltoAll) {
+    InitIOName({"x", "weight", "bias"}, {"y"});
+  }
 };
-AbstractBasePtr BatchMatMulReduceScatterAlltoAllInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+AbstractBasePtr BatchMatMulReduceScatterAlltoAllInfer(const abstract::AnalysisEnginePtr &,
+                                                      const PrimitivePtr &primitive,
                                                       const std::vector<AbstractBasePtr> &input_args);
 using BatchMatMulReduceScatterAlltoAllPtr = std::shared_ptr<BatchMatMulReduceScatterAlltoAll>;
-}  // namespece ops
+}  // namespace ops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_OPS_BATCHMATMUL_REDUCE_SCATTER_ALL_TO_ALL_H_
