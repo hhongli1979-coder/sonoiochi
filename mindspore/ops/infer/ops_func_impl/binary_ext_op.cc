@@ -20,15 +20,17 @@
 #include <string>
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "utils/check_convert_utils.h"
+#include "binary_ext_op.h"
 
-namespace mindspore::ops {
+namespace mindspore {
+namespace ops {
 static inline bool isIntegralType(TypeId t) {
   return t == kNumberTypeInt8 || t == kNumberTypeInt16 || t == kNumberTypeInt32 || t == kNumberTypeInt64 ||
          t == kNumberTypeUInt8 || t == kNumberTypeUInt16 || t == kNumberTypeUInt32 || t == kNumberTypeUInt64;
 }
 
-TypePtr BinaryExtOpFuncImpl::InferType(const PrimitivePtr &primitive,
-                                       const std::vector<AbstractBasePtr> &input_args) const {
+std::vector<TypeId> ops::BinaryExtOpFuncImpl::InferType(const PrimitivePtr &primitive,
+                                                        const InferInfoPtrList &input_infos) const {
   std::map<std::string, TypePtr> types;
   (void)types.emplace("x", input_args[kInputIndex0]->GetType());
   (void)types.emplace("y", input_args[kInputIndex1]->GetType());
@@ -56,8 +58,11 @@ TypePtr BinaryExtOpFuncImpl::InferType(const PrimitivePtr &primitive,
                              << "', boolean alpha need boolean input and other, but got " << dtype1->ToString()
                              << " and " << dtype2->ToString();
   }
-
-  return CheckAndConvertUtils::CheckMathBinaryOpTensorType(types, common_valid_types_with_complex_and_bool,
-                                                           primitive->name());
+    return MS_CHECK_VALUE(types.size() > 1,
+    CheckAndConvertUtils::CheckMathBinaryOpTensorType(types, common_valid_types_with_complex_and_bool, primitive->name()));
 }
-}  // namespace mindspore::ops
+
+REGISTER_SIMPLE_INFER(kNameBinaryExtOp, BinaryExtOpFuncImpl)
+}// namespace ops
+}  // namespace mindspore
+
