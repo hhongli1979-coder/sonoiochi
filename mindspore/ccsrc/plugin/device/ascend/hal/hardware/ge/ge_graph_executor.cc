@@ -46,6 +46,8 @@
 #include "utils/phase.h"
 #include "utils/singleton.h"
 #include "transform/graph_ir/op_adapter_map.h"
+#include "plugin/device/ascend/optimizer/ge_backend_optimization.h"
+#include "plugin/device/ascend/hal/hardware/ge_graph_optimization.h"
 
 namespace mindspore {
 namespace device {

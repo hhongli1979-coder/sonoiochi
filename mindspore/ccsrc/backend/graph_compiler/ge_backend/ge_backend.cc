@@ -19,10 +19,10 @@
 #include <algorithm>
 #include <set>
 #include "backend/common/optimizer/common_backend_optimization.h"
-#include "plugin/device/ascend/optimizer/ge_backend_optimization.h"
+// #include "plugin/device/ascend/optimizer/ge_backend_optimization.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "ir/manager.h"
-#include "plugin/device/ascend/hal/hardware/ge_graph_optimization.h"
+// #include "plugin/device/ascend/hal/hardware/ge_graph_optimization.h"
 #include "runtime/device/device_address_utils.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "include/common/utils/config_manager.h"
