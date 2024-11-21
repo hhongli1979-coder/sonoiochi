@@ -43,7 +43,6 @@
 #include "mindspore/ops/op_def/nn_op_name.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "include/common/utils/compile_cache_context.h"
-#include "utils/phase.h"
 #include "utils/singleton.h"
 #include "transform/graph_ir/op_adapter_map.h"
 #include "plugin/device/ascend/optimizer/ge_backend_optimization.h"
