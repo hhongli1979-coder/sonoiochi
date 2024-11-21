@@ -23,6 +23,7 @@ AsyncStatus GetAsyncStatuc() { return {}; }
 
 void DoGradTranspose(const kernel::pyboost::OpPtr &op, const tensor::BaseTensorPtr &input,
                      const ValueTuplePtr &input_perm, const tensor::BaseTensorPtr &output) {
+  MS_LOG(DEBUG) << "In DoGradTranspose";
   auto grad_info = std::make_shared<OpGradInfo>();
   grad_info->op_prim = prim::kPrimTranspose;
   grad_info->output_value_simple_info = op->output_value_simple_info();
@@ -33,11 +34,13 @@ void DoGradTranspose(const kernel::pyboost::OpPtr &op, const tensor::BaseTensorP
   output->set_auto_grad_meta_data(std::make_shared<AutoGradMetaData>(
     PyNativeAlgo::Common::GetPyNativeExecutor()->grad_executor()->top_cell()->op_index(), InputType::kOpOutput));
   PyNativeAlgo::PyBoost::DoGrad(op, grad_info, GetAsyncStatuc());
+  MS_LOG(DEBUG) << "Out DoGradTranspose";
 }
 
 void DoGradAddmm(const kernel::pyboost::OpPtr &op, const tensor::BaseTensorPtr &input,
                  const tensor::BaseTensorPtr &mat1, const tensor::BaseTensorPtr &mat2, const ScalarPtr &beta,
                  const ScalarPtr &alpha, const tensor::BaseTensorPtr &output) {
+  MS_LOG(DEBUG) << "In DoGradAddmm";
   auto grad_info = std::make_shared<OpGradInfo>();
   grad_info->op_prim = prim::kPrimAddmm;
   grad_info->output_value_simple_info = op->output_value_simple_info();
@@ -48,10 +51,12 @@ void DoGradAddmm(const kernel::pyboost::OpPtr &op, const tensor::BaseTensorPtr &
   output->set_auto_grad_meta_data(std::make_shared<AutoGradMetaData>(
     PyNativeAlgo::Common::GetPyNativeExecutor()->grad_executor()->top_cell()->op_index(), InputType::kOpOutput));
   PyNativeAlgo::PyBoost::DoGrad(op, grad_info, GetAsyncStatuc());
+  MS_LOG(DEBUG) << "Out DoGradAddmm";
 }
 
 void DoGradReshape(const kernel::pyboost::OpPtr &op, const tensor::BaseTensorPtr &input_tensor,
                    const ValueTuplePtr &shape, const tensor::BaseTensorPtr &output) {
+  MS_LOG(DEBUG) << "In DoGradReshape";
   auto grad_info = std::make_shared<OpGradInfo>();
   grad_info->op_prim = prim::kPrimReshape;
   grad_info->output_value_simple_info = op->output_value_simple_info();
@@ -62,10 +67,12 @@ void DoGradReshape(const kernel::pyboost::OpPtr &op, const tensor::BaseTensorPtr
   output->set_auto_grad_meta_data(std::make_shared<AutoGradMetaData>(
     PyNativeAlgo::Common::GetPyNativeExecutor()->grad_executor()->top_cell()->op_index(), InputType::kOpOutput));
   PyNativeAlgo::PyBoost::DoGrad(op, grad_info, GetAsyncStatuc());
+  MS_LOG(DEBUG) << "Out DoGradReshape";
 }
 
 void DoGradView(const kernel::pyboost::OpPtr &op, const tensor::BaseTensorPtr &input_tensor, const ValueTuplePtr &shape,
                 const tensor::BaseTensorPtr &output) {
+  MS_LOG(DEBUG) << "In DoGradView";
   auto grad_info = std::make_shared<OpGradInfo>();
   grad_info->op_prim = prim::kPrimView;
   grad_info->output_value_simple_info = op->output_value_simple_info();
@@ -76,12 +83,14 @@ void DoGradView(const kernel::pyboost::OpPtr &op, const tensor::BaseTensorPtr &i
   output->set_auto_grad_meta_data(std::make_shared<AutoGradMetaData>(
     PyNativeAlgo::Common::GetPyNativeExecutor()->grad_executor()->top_cell()->op_index(), InputType::kOpOutput));
   PyNativeAlgo::PyBoost::DoGrad(op, grad_info, GetAsyncStatuc());
+  MS_LOG(DEBUG) << "Out DoGradView";
 }
 
 void DoGradMatMulExt(const kernel::pyboost::OpPtr &op, const BaseTensorPtr &input_tensor,
                      const BaseTensorPtr &mat2_tensor, const tensor::BaseTensorPtr &output) {
+  MS_LOG(DEBUG) << "In DoGradMatMulExt";
   auto grad_info = std::make_shared<OpGradInfo>();
-  grad_info->op_prim = prim::kPrimView;
+  grad_info->op_prim = prim::kPrimMatMulExt;
   grad_info->output_value_simple_info = op->output_value_simple_info();
   MS_EXCEPTION_IF_NULL(grad_info->output_value_simple_info);
   grad_info->output_value_simple_info->is_tuple_output_ = false;
@@ -90,12 +99,14 @@ void DoGradMatMulExt(const kernel::pyboost::OpPtr &op, const BaseTensorPtr &inpu
   output->set_auto_grad_meta_data(std::make_shared<AutoGradMetaData>(
     PyNativeAlgo::Common::GetPyNativeExecutor()->grad_executor()->top_cell()->op_index(), InputType::kOpOutput));
   PyNativeAlgo::PyBoost::DoGrad(op, grad_info, GetAsyncStatuc());
+  MS_LOG(DEBUG) << "Out DoGradMatMulExt";
 }
 
 void DoGradAdd(const kernel::pyboost::OpPtr &op, const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor,
                const tensor::BaseTensorPtr &output) {
+  MS_LOG(DEBUG) << "In DoGradAdd";
   auto grad_info = std::make_shared<OpGradInfo>();
-  grad_info->op_prim = prim::kPrimView;
+  grad_info->op_prim = prim::kPrimAdd;
   grad_info->output_value_simple_info = op->output_value_simple_info();
   MS_EXCEPTION_IF_NULL(grad_info->output_value_simple_info);
   grad_info->output_value_simple_info->is_tuple_output_ = false;
@@ -104,6 +115,23 @@ void DoGradAdd(const kernel::pyboost::OpPtr &op, const BaseTensorPtr &input_tens
   output->set_auto_grad_meta_data(std::make_shared<AutoGradMetaData>(
     PyNativeAlgo::Common::GetPyNativeExecutor()->grad_executor()->top_cell()->op_index(), InputType::kOpOutput));
   PyNativeAlgo::PyBoost::DoGrad(op, grad_info, GetAsyncStatuc());
+  MS_LOG(DEBUG) << "Out DoGradAdd";
+}
+
+void DoGradContiguous(const kernel::pyboost::OpPtr &op, const BaseTensorPtr &input_tensor,
+                      const tensor::BaseTensorPtr &output) {
+  MS_LOG(DEBUG) << "In DoGradContiguous";
+  auto grad_info = std::make_shared<OpGradInfo>();
+  grad_info->op_prim = prim::kPrimContiguous;
+  grad_info->output_value_simple_info = op->output_value_simple_info();
+  MS_EXCEPTION_IF_NULL(grad_info->output_value_simple_info);
+  grad_info->output_value_simple_info->is_tuple_output_ = false;
+  grad_info->input_value = {input_tensor};
+  grad_info->out_value = output;
+  output->set_auto_grad_meta_data(std::make_shared<AutoGradMetaData>(
+    PyNativeAlgo::Common::GetPyNativeExecutor()->grad_executor()->top_cell()->op_index(), InputType::kOpOutput));
+  PyNativeAlgo::PyBoost::DoGrad(op, grad_info, GetAsyncStatuc());
+  MS_LOG(DEBUG) << "Out DoGradContiguous";
 }
 
 class TransposeRegister {
@@ -139,7 +167,7 @@ class ViewRegister {
   ViewRegister() {
     kernel::pyboost::ViewAutoGradReg::Register(
       [](const kernel::pyboost::OpPtr &op, const tensor::BaseTensorPtr &input_tensor, const ValueTuplePtr &shape,
-         const tensor::BaseTensorPtr &output) { DoGradReshape(op, input_tensor, shape, output); });
+         const tensor::BaseTensorPtr &output) { DoGradView(op, input_tensor, shape, output); });
   }
 };
 
@@ -161,10 +189,21 @@ class AddRegister {
   }
 };
 
+class ContiguousRegister {
+ public:
+  ContiguousRegister() {
+    kernel::pyboost::ContiguousAutoGradReg::Register(
+      [](const kernel::pyboost::OpPtr &op, const BaseTensorPtr &input_tensor, const tensor::BaseTensorPtr &output) {
+        DoGradContiguous(op, input_tensor, output);
+      });
+  }
+};
+
 static TransposeRegister transpose_register;
 static AddmmRegister addmm_register;
 static ReshapeRegister reshape_register;
 static ViewRegister view_register;
 static MatMulExtRegister mat_mul_ext_register;
 static AddRegister add_register;
+static ContiguousRegister contiguous_register;
 }  // namespace mindspore::pynative

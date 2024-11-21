@@ -17,7 +17,10 @@ class TransposeAutoGradReg {
                                           const ValueTuplePtr &, const tensor::BaseTensorPtr &)>;
   static void Register(const AutoGradFunc &auto_grad) { auto_grad_ = auto_grad; }
 
-  static const AutoGradFunc &auto_grad() { return auto_grad_; }
+  static const AutoGradFunc &auto_grad() {
+    MS_EXCEPTION_IF_NULL(auto_grad_);
+    return auto_grad_;
+  }
 
  private:
   inline static AutoGradFunc auto_grad_{nullptr};
@@ -30,7 +33,10 @@ class AddmmAutoGradReg {
                                           const ScalarPtr &, const ScalarPtr &, const tensor::BaseTensorPtr &)>;
   static void Register(const AutoGradFunc &auto_grad) { auto_grad_ = auto_grad; }
 
-  static const AutoGradFunc &auto_grad() { return auto_grad_; }
+  static const AutoGradFunc &auto_grad() {
+    MS_EXCEPTION_IF_NULL(auto_grad_);
+    return auto_grad_;
+  }
 
  private:
   inline static AutoGradFunc auto_grad_{nullptr};
@@ -42,7 +48,10 @@ class ReshapeAutoGradReg {
                                           const tensor::BaseTensorPtr &)>;
   static void Register(const AutoGradFunc &auto_grad) { auto_grad_ = auto_grad; }
 
-  static const AutoGradFunc &auto_grad() { return auto_grad_; }
+  static const AutoGradFunc &auto_grad() {
+    MS_EXCEPTION_IF_NULL(auto_grad_);
+    return auto_grad_;
+  }
 
  private:
   inline static AutoGradFunc auto_grad_{nullptr};
@@ -54,7 +63,10 @@ class ViewAutoGradReg {
                                           const tensor::BaseTensorPtr &)>;
   static void Register(const AutoGradFunc &auto_grad) { auto_grad_ = auto_grad; }
 
-  static const AutoGradFunc &auto_grad() { return auto_grad_; }
+  static const AutoGradFunc &auto_grad() {
+    MS_EXCEPTION_IF_NULL(auto_grad_);
+    return auto_grad_;
+  }
 
  private:
   inline static AutoGradFunc auto_grad_{nullptr};
@@ -66,7 +78,10 @@ class MatMulExtAutoGradReg {
                                           const tensor::BaseTensorPtr &)>;
   static void Register(const AutoGradFunc &auto_grad) { auto_grad_ = auto_grad; }
 
-  static const AutoGradFunc &auto_grad() { return auto_grad_; }
+  static const AutoGradFunc &auto_grad() {
+    MS_EXCEPTION_IF_NULL(auto_grad_);
+    return auto_grad_;
+  }
 
  private:
   inline static AutoGradFunc auto_grad_{nullptr};
@@ -78,7 +93,25 @@ class AddAutoGradReg {
                                           const tensor::BaseTensorPtr &)>;
   static void Register(const AutoGradFunc &auto_grad) { auto_grad_ = auto_grad; }
 
-  static const AutoGradFunc &auto_grad() { return auto_grad_; }
+  static const AutoGradFunc &auto_grad() {
+    MS_EXCEPTION_IF_NULL(auto_grad_);
+    return auto_grad_;
+  }
+
+ private:
+  inline static AutoGradFunc auto_grad_{nullptr};
+};
+
+class ContiguousAutoGradReg {
+ public:
+  using AutoGradFunc =
+    std::function<void(const kernel::pyboost::OpPtr &, const BaseTensorPtr &, const tensor::BaseTensorPtr &)>;
+  static void Register(const AutoGradFunc &auto_grad) { auto_grad_ = auto_grad; }
+
+  static const AutoGradFunc &auto_grad() {
+    MS_EXCEPTION_IF_NULL(auto_grad_);
+    return auto_grad_;
+  }
 
  private:
   inline static AutoGradFunc auto_grad_{nullptr};

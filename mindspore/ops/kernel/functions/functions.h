@@ -27,7 +27,9 @@ tensor::BaseTensorPtr addmm(const tensor::BaseTensorPtr &input, const tensor::Ba
                             const tensor::BaseTensorPtr &mat2, const ScalarPtr &beta, const ScalarPtr &alpha);
 tensor::BaseTensorPtr reshape(const tensor::BaseTensorPtr &input_tensor, const ValueTuplePtr &shape);
 tensor::BaseTensorPtr view(const tensor::BaseTensorPtr &input_tensor, const ValueTuplePtr &shape);
+tensor::BaseTensorPtr matmul_ext(const tensor::BaseTensorPtr &input_tensor, const tensor::BaseTensorPtr &mat2_tensor);
 tensor::BaseTensorPtr add(const tensor::BaseTensorPtr &input_tensor, const tensor::BaseTensorPtr &other_tensor);
+tensor::BaseTensorPtr contiguous(const tensor::BaseTensorPtr &input_tensor);
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore
