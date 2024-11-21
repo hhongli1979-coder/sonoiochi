@@ -1,0 +1,137 @@
+diff --git a/mindspore/ops/grad/grad_math_ops.cc b/mindspore/ops/grad/grad_math_ops.cc
+index 0df4b2958f7..723c7800406 100644
+--- a/mindspore/ops/grad/grad_math_ops.cc
++++ b/mindspore/ops/grad/grad_math_ops.cc
+@@ -2891,6 +2891,30 @@ REG_BPROP_BUILDER("Addcdiv").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) { return
+ 
+ REG_BPROP_BUILDER("Addcmul").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) { return BpropAddcCommon(ib, "Addcmul"); });
+ 
++REG_BPROP_BUILDER("AddcmulExt").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) { 
++  auto input_data = ib->GetInput(kIndex0);
++  auto x1 = ib->GetInput(kIndex1);
++  auto x2 = ib->GetInput(kIndex2);
++  auto value = ib->GetInput(kIndex3);
++  auto dout = ib->GetInput(kIndex5);
++  auto dinput_data = dout;
++  auto dout_typeptr = ib->GetDtype(dout);
++  NodePtr inner_out = ib->Add((ib->Mul((ib->Mul(x1, x2)), ib->ScalarToTensor(value))), input_data);
++  if (input_data->need_compute_grad_out()) {
++    auto tmp_dinput_data = BinopGradCommon(ib, inner_out, input_data, dout, dinput_data);
++    dinput_data = tmp_dinput_data[1];
++  }else {
++      dinput_data = ib->OutZeros(input_data);
++  }
++  auto dx1 = x1->need_compute_grad_out()
++                       ? BinopGradCommon(ib, inner_out, x1, dout, ib->Mul(dout, ib->Mul(ib->ScalarToTensor(value), x2)))[1]
++                       : ib->OutZeros(x1);
++  auto dx2 = x2->need_compute_grad_out()
++                       ? BinopGradCommon(ib, inner_out, x2, dout, ib->Mul(dout, ib->Mul(ib->ScalarToTensor(value), x1)))[1]
++                       : ib->OutZeros(x2);
++  return {dinput_data, dx1, dx2, ib->OutZeros(value)};
++});
++
+ REG_BPROP_BUILDER("LpNorm").SetBody(BODYFUNC(ib) {
+   auto p = GetValue<int64_t>(ib->GetAttr("p"));
+   auto keep_dims = GetValue<bool>(ib->GetAttr("keep_dims"));
+diff --git a/mindspore/python/mindspore/mint/__init__.py b/mindspore/python/mindspore/mint/__init__.py
+index 44cd1a66a76..99b55bf724f 100644
+--- a/mindspore/python/mindspore/mint/__init__.py
++++ b/mindspore/python/mindspore/mint/__init__.py
+@@ -293,6 +293,8 @@ from mindspore.ops.function.math_func import arccos_ext as arccos
+ from mindspore.ops.function.math_func import acosh_ext as acosh
+ from mindspore.ops.function.math_func import arccosh_ext as arccosh
+ # 172
++from mindspore.ops.function.math_func import addcmul_ext as addcmul
++
+ from mindspore.ops.function.math_func import asin_ext as asin
+ from mindspore.ops.function.math_func import arcsin_ext as arcsin
+ # 173
+diff --git a/mindspore/python/mindspore/ops/function/math_func.py b/mindspore/python/mindspore/ops/function/math_func.py
+index 9cb0900fe01..1e07ed533d8 100644
+--- a/mindspore/python/mindspore/ops/function/math_func.py
++++ b/mindspore/python/mindspore/ops/function/math_func.py
+@@ -36,7 +36,7 @@ from mindspore.ops.auto_generate import Cummin, BatchMatMul, BernoulliExt, lin_s
+     BitwiseAndTensor, BitwiseOrScalar, BitwiseOrTensor, BitwiseXorScalar, BitwiseXorTensor, RemainderTensorTensor,\
+     RemainderTensorScalar, RemainderScalarTensor
+ from mindspore.ops import auto_generate
+-from mindspore.ops.operations.math_ops import STFT
++from mindspore.ops.operations.math_ops import STFT, AddcmulExt
+ from mindspore.ops.operations.math_ops import LuUnpack
+ from mindspore.ops.auto_generate.pyboost_inner_prim import roll_impl, cross_impl
+ from mindspore.ops.operations.math_ops import Ormqr
+@@ -152,6 +152,7 @@ accumulate_ = P.AccumulateNV2()
+ acos_ = P.ACos()
+ acosh_ = P.Acosh()
+ addcdiv_ = P.Addcdiv()
++addcmul_ext_ = AddcmulExt()
+ addcuml_ = P.Addcmul()
+ addn_ = P.AddN()
+ angle_ = Angle()
+@@ -384,6 +385,44 @@ def addcmul(input, tensor1, tensor2, value=1):
+     return addcuml_(input, tensor1, tensor2, Tensor(value))
+ 
+ 
++def addcmul_ext(input, tensor1, tensor2, *, value=1):
++    r"""
++    Performs the element-wise product of tensor tensor1 and tensor tensor2,
++    multiply the result by the scalar value and add it to input data.
++    
++    .. math::
++        output[i] = input[i] + value * (tensor1[i] * tensor2[i])
++
++    Args:
++        input (Tensor): The tensor to be added.
++        tensor1 (Tensor): The tensor to be multiplied.
++        tensor2 (Tensor): The tensor to be multiplied.
++
++    Keyword Args:
++        value (Number): The multiplier for tensor1*tensor2. Default: ``1`` .
++
++    Returns:
++        Tensor, has the same shape and dtype as tensor1*tensor2.
++
++    Supported Platforms:
++        ``Ascend`` ``GPU`` ``CPU``
++
++    Examples:
++        >>> import mindspore
++        >>> import numpy as np
++        >>> from mindspore import Tensor, ops
++        >>> input_data = Tensor(np.array([1, 1, 1]), mindspore.float32)
++        >>> x1 = Tensor(np.array([[1], [2], [3]]), mindspore.float32)
++        >>> x2 = Tensor(np.array([[1, 2, 3]]), mindspore.float32)
++        >>> y = ops.addcmul(input_data, x1, x2, value = 1)
++        >>> print(y)
++        [[ 2.  3.  4.]
++         [ 3.  5.  7.]
++         [ 4.  7. 10.]]
++    """
++    return addcmul_ext_(input, tensor1, tensor2, value = value)
++
++
+ def bincount(input, weights=None, minlength=0):
+     """
+     Counts the number of occurrences of each value in `input`.
+diff --git a/mindspore/python/mindspore/ops/operations/math_ops.py b/mindspore/python/mindspore/ops/operations/math_ops.py
+index c59ee665a5b..d4aaaa3eec1 100644
+--- a/mindspore/python/mindspore/ops/operations/math_ops.py
++++ b/mindspore/python/mindspore/ops/operations/math_ops.py
+@@ -29,7 +29,7 @@ from mindspore.common.tensor import Tensor
+ from mindspore.ops._utils import get_broadcast_shape
+ from mindspore.ops.primitive import Primitive, PrimitiveWithInfer, PrimitiveWithCheck, prim_attr_register, _run_op
+ from mindspore._c_expression import Tensor as Tensor_
+-from ..auto_generate import (Add, Addcdiv, Addcmul, ReduceMean, ReduceSum, ReduceAll, ReduceAny,
++from ..auto_generate import (Add, Addcdiv, Addcmul, AddcmulExt, ReduceMean, ReduceSum, ReduceAll, ReduceAny,
+                              ReduceMax, ReduceMin, ReduceProd, Betainc, Neg, MatMul, BatchMatMul,
+                              Mul, Square, Rsqrt, Sqrt, Reciprocal, Pow, Exp,
+                              Logit, ReduceStd, Expm1, Log, Log1p, Erf, Erfc,
+diff --git a/mindspore/python/mindspore/ops_generate/aclnn_config.yaml b/mindspore/python/mindspore/ops_generate/aclnn_config.yaml
+index 9177ae8f9e2..e762a3b884e 100644
+--- a/mindspore/python/mindspore/ops_generate/aclnn_config.yaml
++++ b/mindspore/python/mindspore/ops_generate/aclnn_config.yaml
+@@ -1,4 +1,5 @@
+ AddExt: 'aclnnAdd'
++AddcmulExt: 'aclnnAddcmul'
+ Bmm: 'aclnnBatchMatMul'
+ BatchMatMulExt: 'aclnnBatchMatMul'
+ Concat: 'aclnnCat'
