@@ -29,13 +29,22 @@
 #include "mindspore/ops/op_def/math_op_name.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "mindspore/core/include/utils/ms_utils.h"
+#include "kernel/ascend/opapi/aclnn_kernel_build.h"
+#include "mindspore/core/include/ops/op_def.h"
 
 namespace mindspore {
 namespace opt {
 using mindspore::ops::op_enabled_aclnn;
 static const std::set<std::string> op_reverse = {kConcatOpName};
-static const std::set<std::string> multi_out = {kSplitOpName};
 constexpr size_t kAlignSize = 512;
+static const std::set<std::string> view_ops = {
+  "BroadcastTo", "Chunk",        "ExpandDims", "SelectExt", "SliceExt",          "SplitTensor", "SplitWithSize",
+  "Transpose",   "TransposeExt", "UnstackExt", "Squeeze",   "InnerStridedSlice", "Reshape",     "Narrow"};
+
+bool IsViewOp(const std::string &op_name) {
+  // Delete when all the view op is added.
+  return view_ops.count(op_name);
+}
 
 size_t GetOutputMemSize(const AnfNodePtr &node, size_t output_index) {
   MS_EXCEPTION_IF_NULL(node);
@@ -57,26 +66,6 @@ bool IsNodeBoundary(const FuncGraphPtr &func_graph, const AnfNodePtr &node) {
   const auto &outputs = common::AnfAlgo::GetAllOutput(func_graph->output());
   auto it = std::find(outputs.begin(), outputs.end(), node);
   return (it != outputs.end());
-}
-
-bool IsOutSuit(const AnfNodePtr &node, const mindspore::FuncGraphManagerPtr &manager) {
-  auto name = AnfUtils::GetCNodeName(node);
-  if (multi_out.count(name) || op_reverse.count(name)) {
-    return true;
-  }
-  auto users = manager->node_users()[node];
-  for (const auto user : users) {
-    auto out = user.first;
-    if (!out->cast<CNodePtr>()) {
-      return false;
-    }
-    // Out is not aclnn kernel: OPAPI_KERNEL
-    auto out_name = AnfUtils::GetCNodeName(out);
-    if (out_name != kMatMulOpName) {
-      return false;
-    }
-  }
-  return true;
 }
 
 bool CheckReverseOp(const CNodePtr &cnode) {
@@ -114,53 +103,6 @@ bool CheckReverseOp(const CNodePtr &cnode) {
   return true;
 }
 
-bool CheckMultiOut(const CNodePtr &cnode, const mindspore::FuncGraphManagerPtr &manager) {
-  auto kernel_name = AnfUtils::GetCNodeName(cnode);
-  if (!multi_out.count(kernel_name)) {
-    return true;
-  }
-  // not support dynamic shape
-  if (common::AnfAlgo::IsDynamicShape(cnode)) {
-    return false;
-  }
-  auto inputs = cnode->inputs();
-  if (inputs.empty()) {
-    return false;
-  }
-  // check axis is 0  Split(x, axis, out_num)
-  size_t axis_pos = inputs.size() - kIndex2;
-  if (axis_pos < 1) {
-    return false;
-  }
-  auto axis = GetValue<int64_t>(inputs[axis_pos]->cast<ValueNodePtr>()->value());
-  if (axis != 0) {
-    return false;
-  }
-  auto users = manager->node_users()[cnode];
-  // skip tuple getitem
-  for (auto out : users) {
-    auto out_node = out.first;
-    auto out_user = manager->node_users()[out_node];
-    // check out size aligned 512
-    size_t out_size = GetOutputMemSize(out_node, 0);
-    if (out_size % kAlignSize != 0) {
-      return false;
-    }
-    for (auto out_out : out_user) {
-      auto out_out_node = out_out.first;
-      if (!out_out_node->cast<CNodePtr>()) {
-        return false;
-      }
-      // need check optype when make it common : GetKernelType(out_out_node) != OPAPI_KERNEL
-      auto name = AnfUtils::GetCNodeName(out_out_node);
-      if (name != kMatMulOpName) {
-        return false;
-      }
-    }
-  }
-  return true;
-}
-
 void MakeRefPairForViewNode(const CNodePtr &view_node, const CNodePtr &origin_node, const KernelGraphPtr &kg,
                             bool need_reverse = false) {
   if (need_reverse) {
@@ -180,11 +122,22 @@ void MakeRefPairForViewNode(const CNodePtr &view_node, const CNodePtr &origin_no
   }
 }
 
+void MakeRefPairForNode(const CNodePtr &origin_node) {
+  auto output_num = AnfUtils::GetOutputTensorNum(origin_node);
+  auto kernel_info = dynamic_cast<device::KernelInfo *>(origin_node->kernel_info());
+  MS_EXCEPTION_IF_NULL(kernel_info);
+  for (size_t i = 0; i < output_num; ++i) {
+    kernel_info->AddRefMap(i, 0);
+  }
+}
+
 bool GraphViewReplacePass::Run(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
   std::vector<AnfNodePtr> node_list = TopoSort(func_graph->get_return());
   auto manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
+  auto kernel_graph = func_graph->cast<KernelGraphPtr>();
+  MS_EXCEPTION_IF_NULL(kernel_graph);
   for (auto &node : node_list) {
     MS_EXCEPTION_IF_NULL(node);
     if (!node->cast<CNodePtr>()) {
@@ -195,18 +148,38 @@ bool GraphViewReplacePass::Run(const FuncGraphPtr &func_graph) {
     if (!mindspore::common::IsEnableAclnnViewOp(kernel_name)) {
       continue;
     }
-    auto ops = op_enabled_aclnn.find(kernel_name);
-    if (ops == op_enabled_aclnn.end() || IsNodeBoundary(func_graph, node) || !IsOutSuit(node, manager)) {
+    if (!IsViewOp(kernel_name) && !(op_reverse.count(kernel_name))) {
       continue;
     }
+    MS_LOG(WARNING) << "Process view for " << kernel_name;
+
+    if (IsViewOp(kernel_name)) {
+      auto ops = kernel_name.append("View");
+      auto inputs = cnode->inputs();
+      inputs[0] = NewValueNode(std::make_shared<Primitive>(ops));
+      auto view_node = func_graph->NewCNode(inputs);
+      // Copy attributes
+      common::AnfAlgo::CopyNodeAttrs(node, view_node);
+      // Set node abstract
+      view_node->set_abstract(node->abstract());
+      view_node->set_kernel_info(node->kernel_info_ptr());
+      const auto &kernel_build_info = AnfAlgo::GetSelectKernelBuildInfo(view_node);
+      kernel_build_info->set_kernel_type(OPAPI_KERNEL);
+      view_node->AddAttr("enable_view", MakeValue(true));
+      MakeRefPairForNode(view_node);
+      // Replace node
+      (void)manager->Replace(cnode, view_node);
+      continue;
+    }
+    // For concat and split
     if (!CheckReverseOp(cnode)) {
       continue;
     }
-    if (!CheckMultiOut(cnode, manager)) {
+    if (IsNodeBoundary(func_graph, node)) {
       continue;
     }
-    MS_LOG(INFO) << "Process view for " << kernel_name;
     // Create view node
+    auto ops = op_enabled_aclnn.find(kernel_name);
     auto inputs = cnode->inputs();
     inputs[0] = NewValueNode(std::make_shared<Primitive>(ops->second));
     auto view_node = func_graph->NewCNode(inputs);
@@ -215,8 +188,6 @@ bool GraphViewReplacePass::Run(const FuncGraphPtr &func_graph) {
     view_node->AddAttr("enable_view", MakeValue(true));
     // Set node abstract
     view_node->set_abstract(node->abstract());
-    auto kernel_graph = func_graph->cast<KernelGraphPtr>();
-    MS_EXCEPTION_IF_NULL(kernel_graph);
 
     MakeRefPairForViewNode(view_node, cnode, kernel_graph, op_reverse.count(kernel_name));
 
