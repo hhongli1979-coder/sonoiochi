@@ -189,8 +189,3 @@ bool AlltoAllAllGatherBatchMatMulAscend::Launch(const std::vector<KernelTensor *
 MS_ACLNN_KERNEL_FACTORY_REG(AlltoAllAllGatherBatchMatMul, AlltoAllAllGatherBatchMatMulAscend);
 }  // namespace kernel
 }  // namespace mindspore
-/*
-1. #include部分相比于allgathermatmul，少一个，确认下是否需要补充
-2. 两个函数注意是否与接口对齐
-3. 输入是否调用std::pair
-*/
