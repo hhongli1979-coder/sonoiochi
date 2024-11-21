@@ -576,37 +576,38 @@ py::object TensorPy::Item(const Tensor &tensor) {
   auto data = tensor.data_c();
   switch (data_type) {
     case TypeId::kNumberTypeInt8:
-      return py::cast(*(static_cast<int8_t *>(data)));
+      return py::cast(*static_cast<int8_t *>(data));
     case TypeId::kNumberTypeUInt8:
-      return py::cast(*(static_cast<uint8_t *>(data)));
+      return py::cast(*static_cast<uint8_t *>(data));
     case TypeId::kNumberTypeInt16:
-      return py::cast(*(static_cast<int16_t *>(data)));
+      return py::cast(*static_cast<int16_t *>(data));
     case TypeId::kNumberTypeUInt16:
-      return py::cast(*(static_cast<uint16_t *>(data)));
+      return py::cast(*static_cast<uint16_t *>(data));
     case TypeId::kNumberTypeInt:
     case TypeId::kNumberTypeInt32:
-      return py::cast(*(static_cast<int *>(data)));
+      return py::cast(*static_cast<int *>(data));
     case TypeId::kNumberTypeUInt32:
-      return py::cast(*(static_cast<uint32_t *>(data)));
+      return py::cast(*static_cast<uint32_t *>(data));
     case TypeId::kNumberTypeInt64:
-      return py::cast(*(static_cast<int64_t *>(data)));
+      return py::cast(*static_cast<int64_t *>(data));
     case TypeId::kNumberTypeUInt64:
-      return py::cast(*(static_cast<uint64_t *>(data)));
+      return py::cast(*static_cast<uint64_t *>(data));
     case TypeId::kNumberTypeFloat:
     case TypeId::kNumberTypeFloat32:
-      return py::cast(*(static_cast<float *>(data)));
+      return py::cast(*static_cast<float *>(data));
     case TypeId::kNumberTypeDouble:
     case TypeId::kNumberTypeFloat64:
-      return py::cast(*(static_cast<double *>(data)));
+      return py::cast(*static_cast<double *>(data));
     case TypeId::kNumberTypeBFloat16:
-      return py::cast(*(static_cast<bfloat16 *>(data)));
+      return py::cast(*static_cast<bfloat16 *>(data));
     case TypeId::kNumberTypeBool:
-      return py::cast(*(static_cast<bool *>(data)));
+      return py::cast(*static_cast<bool *>(data));
     default:
       MS_LOG(ERROR) << "Not support tensor data type: " << data_type;
       return py::none();
   }
 }
+
 
 py::object TensorPy::Item(const Tensor &tensor, const int index) {
   auto tensor_element_count = tensor.data().size();
@@ -652,8 +653,13 @@ py::object TensorPy::Item(const Tensor &tensor, const int index) {
 }
 
 
-py::object TensorPy::Item(const Tensor &tensor, const Tuple &index) {
-  return py::none();
+py::object TensorPy::Item(const Tensor &tensor, const py::tuple &index) {
+  int flatten_index = 1;
+  const size_t size = index.size();
+  for (size_t i = 0; i < size; ++i) {
+    flatten_index *= (index[i].cast<int>() + 1);
+  }
+  return Item(tensor, flatten_index-1);
 }
 
 py::array TensorPy::SyncAsNumpy(const Tensor &tensor) {
@@ -944,12 +950,12 @@ void RegMetaTensor(const py::module *m) {
     .def("_get_flattened_tensors", Tensor::GetFlattenedTensors)
     .def("_get_fusion_size", Tensor::GetFusionSize)
     .def("_is_test_stub", Tensor::CheckStub)
-    .def("item", static_cast<py::object(TensorPy::*)(const Tensor &)>(&TensorPy::Item),
-         "get sacalar from tensor, index is None")
-    .def("item", static_cast<py::object(TensorPy::*)(const Tensor &, const int)>(&TensorPy::Item),
-         "get sacara from tensor, dtype of index is int")
-    .def("item", static_cast<py::object(TensorPy::*)(const Tensor &, const Tuple &)>(&TensorPy::Item),
-         "get sacara from tensor, dtype of index is tuple")
+    .def("item", static_cast<py::object(*)(const Tensor &)>(&TensorPy::Item),
+     "get sacalar from tensor, index is None")
+    .def("item", static_cast<py::object(*)(const Tensor &, const int)>(&TensorPy::Item),
+     "get sacara from tensor, dtype of index is int")
+    .def("item", static_cast<py::object(*)(const Tensor &, const py::tuple &)>(&TensorPy::Item),
+     "get sacara from tensor, dtype of index is tuple")
     .def("from_numpy", TensorPy::MakeTensorOfNumpy, R"mydelimiter(
                              Creates a Tensor from a numpy.ndarray without copy.
 
@@ -1240,5 +1246,6 @@ void RegRowTensor(const py::module *m) {
     .def("__str__", &RowTensor::ToString)
     .def("__repr__", &RowTensor::ToString);
 }
+
 }  // namespace tensor
 }  // namespace mindspore

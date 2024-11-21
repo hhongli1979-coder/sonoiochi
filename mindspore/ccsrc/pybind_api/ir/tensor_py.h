@@ -129,7 +129,7 @@ class TensorPy {
 
   static py::object Item(const Tensor &tensor);
   static py::object Item(const Tensor &tensor, const int index);
-  static py::object Item(const Tensor &tensor, const Tuple &index);
+  static py::object Item(const Tensor &tensor, const py::tuple &index);
 
   static py::bytes GetBytes(const Tensor &tensor);
 
@@ -194,6 +194,29 @@ class RowTensorPy {
  public:
   static py::tuple GetPyTupleShape(const RowTensor &row_tensor);
 };
+
+class TupleFlatten {
+  public:
+    // Method to sum the elements of a tuple
+    template <typename... Args>
+    static int flatten(const std::tuple<Args...>& t) {
+      return std::apply([](auto&&... args) { return sum_tuple(args...); }, t);
+    }
+
+  private:
+    // Base case for recursive sum when there's only one element
+    template <typename T>
+    static T sum_tuple(const T& value) {
+      return value + 1;  // Return the single value when there is only one element left
+    }
+
+    // Recursive case: sum the first element and recurse with the rest
+    template <typename T, typename... Args>
+    static T sum_tuple(const T& first, const Args&... rest) {
+      return (first + 1) * sum_tuple(rest...);  // Add the first element and recurse
+    }
+};
+
 }  // namespace tensor
 }  // namespace mindspore
 

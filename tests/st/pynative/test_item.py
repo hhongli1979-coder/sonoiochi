@@ -40,8 +40,8 @@ def test_tensor_item_int8():
     Description: Verify the result of item
     Expectation: success
     """
-    x = ms.Tensor(1, ms.int8)
     net = Net()
+    x = ms.Tensor(1, ms.int8)
     output = net(x)
     assert output == 1
 
