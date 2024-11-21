@@ -690,6 +690,7 @@ void GeGraphExecutor::FreeGERefreshableFeatureMemory(const KernelGraphPtr &graph
       graph_refreshable_feature_mem_[graph] == nullptr) {
     return;
   }
+  auto res_manager = ResManager();
   res_manager->FreeMemory(graph_refreshable_feature_mem_[graph]);
   graph_refreshable_feature_mem_[graph] = nullptr;
 }
