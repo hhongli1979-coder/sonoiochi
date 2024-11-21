@@ -552,7 +552,7 @@ FuncGraphPtr GetNodeFuncGraph(const AnfNodePtr &node) {
   return func_graph;
 }
 
-bool HasCollectiveCommOp(const AnfNodePtrList &nodes, const std::string &group_name) {
+bool HasCollectiveCommOp(const AnfNodePtrList &nodes, std::string &group_name) {
   static const std::unordered_set<std::string> comm_ops = {
     prim::kPrimAllGather->name(), prim::kPrimReduceScatter->name(), prim::kPrimAllReduce->name()};
   for (const auto &node : nodes) {
