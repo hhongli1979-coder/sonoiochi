@@ -381,7 +381,6 @@ bool GEBackend::DebugOnStepBegin(const KernelGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(context);
   auto profiler = profiler::Profiler::GetInstance(kAscendDevice);
   if (profiler == nullptr || !profiler->IsInitialized()) {
-    // &&device_ctx_->GetDeviceType() == device::DeviceType::kAscend) {
     auto device_id = context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
     if (common::GetEnv("ENABLE_MS_GE_DUMP") != "1") {
       return ACLDump(device_id, func_graph);

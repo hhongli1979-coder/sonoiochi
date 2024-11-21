@@ -946,7 +946,6 @@ const ActorInfo MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph)
     PROF_START(CompileSubGraph);
     if (all_support && run_mode == device::RunMode::kGraphMode &&
         pynative::GraphAdapter::PyNativeEnableTaskSink(func_graph)) {
-      // if (MsContext::GetInstance()->backend_policy() == "ge") {
       auto actor_info = ge_backend_->CompileGraph(func_graph, device_context);
       is_ge_backend_ = true;
       MS_LOG(INFO) << "Status record: end compile function graph: " << func_graph->ToString()
@@ -954,9 +953,6 @@ const ActorInfo MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph)
       PROF_END(CompileSubGraph);
       PROF_END(compile_backend_graph);
       return actor_info;
-      // }
-      // auto graph_id = graph_compiler_->CompileWholeGraphForGraphRunMode(func_graph, device_context);
-      // graph_id_to_device_context_[graph_id] = device_context;
     }
     if (NeedCheckMultiTarget(func_graph, ms_execution_mode_)) {
       ProcessNotSupportCnode(func_graph, device_context->GetDeviceType(), mindspore::device::DeviceType::kCPU);
