@@ -39,7 +39,7 @@ tensor::BaseTensorPtr transpose(const tensor::BaseTensorPtr &input, const ValueT
   auto op = CREATE_PYBOOST_OP(Transpose, device_target);
   auto output = op->Call(input, input_perm);
   if (NeedAutoGrad()) {
-    TransposeAutoGradReg::auto_grad()(op, input, input_perm, output);
+    TransposeAutoGradReg::Get().auto_grad()(op, input, input_perm, output);
   }
   MS_LOG(DEBUG) << "Out transpose function";
   return output;
@@ -52,7 +52,7 @@ tensor::BaseTensorPtr addmm(const tensor::BaseTensorPtr &input, const tensor::Ba
   auto op = CREATE_PYBOOST_OP(Addmm, device_target);
   auto output = op->Call(input, mat1, mat2, beta, alpha);
   if (NeedAutoGrad()) {
-    AddmmAutoGradReg::auto_grad()(op, input, mat1, mat2, beta, alpha, output);
+    AddmmAutoGradReg::Get().auto_grad()(op, input, mat1, mat2, beta, alpha, output);
   }
   MS_LOG(DEBUG) << "Out addmm function";
   return output;
@@ -64,7 +64,7 @@ tensor::BaseTensorPtr reshape(const tensor::BaseTensorPtr &input_tensor, const V
   auto op = CREATE_PYBOOST_OP(Reshape, device_target);
   auto output = op->Call(input_tensor, shape);
   if (NeedAutoGrad()) {
-    ReshapeAutoGradReg::auto_grad()(op, input_tensor, shape, output);
+    ReshapeAutoGradReg::Get().auto_grad()(op, input_tensor, shape, output);
   }
   MS_LOG(DEBUG) << "Out reshape function";
   return output;
@@ -76,7 +76,7 @@ tensor::BaseTensorPtr view(const tensor::BaseTensorPtr &input_tensor, const Valu
   auto op = CREATE_PYBOOST_OP(View, device_target);
   auto output = op->Call(input_tensor, shape);
   if (NeedAutoGrad()) {
-    ViewAutoGradReg::auto_grad()(op, input_tensor, shape, output);
+    ViewAutoGradReg::Get().auto_grad()(op, input_tensor, shape, output);
   }
   MS_LOG(DEBUG) << "Out view function";
   return output;
@@ -88,7 +88,7 @@ tensor::BaseTensorPtr matmul_ext(const tensor::BaseTensorPtr &input_tensor, cons
   auto op = CREATE_PYBOOST_OP(MatMulExt, device_target);
   auto output = op->Call(input_tensor, mat2_tensor);
   if (NeedAutoGrad()) {
-    MatMulExtAutoGradReg::auto_grad()(op, input_tensor, mat2_tensor, output);
+    MatMulExtAutoGradReg::Get().auto_grad()(op, input_tensor, mat2_tensor, output);
   }
   MS_LOG(DEBUG) << "Out matmul_ext function";
   return output;
@@ -100,7 +100,7 @@ tensor::BaseTensorPtr add(const tensor::BaseTensorPtr &input_tensor, const tenso
   auto op = CREATE_PYBOOST_OP(Add, device_target);
   auto output = op->Call(input_tensor, other_tensor);
   if (NeedAutoGrad()) {
-    AddAutoGradReg::auto_grad()(op, input_tensor, other_tensor, output);
+    AddAutoGradReg::Get().auto_grad()(op, input_tensor, other_tensor, output);
   }
   MS_LOG(DEBUG) << "Out add function";
   return output;
@@ -112,7 +112,7 @@ tensor::BaseTensorPtr contiguous(const tensor::BaseTensorPtr &input_tensor) {
   auto op = CREATE_PYBOOST_OP(Contiguous, device_target);
   auto output = op->Call(input_tensor);
   if (NeedAutoGrad()) {
-    ContiguousAutoGradReg::auto_grad()(op, input_tensor, output);
+    ContiguousAutoGradReg::Get().auto_grad()(op, input_tensor, output);
   }
   MS_LOG(DEBUG) << "Out contiguous function";
   return output;

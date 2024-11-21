@@ -134,76 +134,76 @@ void DoGradContiguous(const kernel::pyboost::OpPtr &op, const BaseTensorPtr &inp
   MS_LOG(DEBUG) << "Out DoGradContiguous";
 }
 
-class TransposeRegister {
+class TransposeAutoGradImplRegister {
  public:
-  TransposeRegister() {
-    kernel::pyboost::TransposeAutoGradReg::Register(
+  TransposeAutoGradImplRegister() {
+    kernel::pyboost::TransposeAutoGradReg::Get().Register(
       [](const kernel::pyboost::OpPtr &op, const tensor::BaseTensorPtr &input, const ValueTuplePtr &input_perm,
          const tensor::BaseTensorPtr &output) { DoGradTranspose(op, input, input_perm, output); });
   }
 };
 
-class AddmmRegister {
+class AddmmAutoGradImplRegister {
  public:
-  AddmmRegister() {
-    kernel::pyboost::AddmmAutoGradReg::Register(
+  AddmmAutoGradImplRegister() {
+    kernel::pyboost::AddmmAutoGradReg::Get().Register(
       [](const kernel::pyboost::OpPtr &op, const tensor::BaseTensorPtr &input, const tensor::BaseTensorPtr &mat1,
          const tensor::BaseTensorPtr &mat2, const ScalarPtr &beta, const ScalarPtr &alpha,
          const tensor::BaseTensorPtr &output) { DoGradAddmm(op, input, mat1, mat2, beta, alpha, output); });
   }
 };
 
-class ReshapeRegister {
+class ReshapeAutoGradImplRegister {
  public:
-  ReshapeRegister() {
-    kernel::pyboost::ReshapeAutoGradReg::Register(
+  ReshapeAutoGradImplRegister() {
+    kernel::pyboost::ReshapeAutoGradReg::Get().Register(
       [](const kernel::pyboost::OpPtr &op, const tensor::BaseTensorPtr &input_tensor, const ValueTuplePtr &shape,
          const tensor::BaseTensorPtr &output) { DoGradReshape(op, input_tensor, shape, output); });
   }
 };
 
-class ViewRegister {
+class ViewAutoGradImplRegister {
  public:
-  ViewRegister() {
-    kernel::pyboost::ViewAutoGradReg::Register(
+  ViewAutoGradImplRegister() {
+    kernel::pyboost::ViewAutoGradReg::Get().Register(
       [](const kernel::pyboost::OpPtr &op, const tensor::BaseTensorPtr &input_tensor, const ValueTuplePtr &shape,
          const tensor::BaseTensorPtr &output) { DoGradView(op, input_tensor, shape, output); });
   }
 };
 
-class MatMulExtRegister {
+class MatMulExtAutoGradImplRegister {
  public:
-  MatMulExtRegister() {
-    kernel::pyboost::MatMulExtAutoGradReg::Register(
+  MatMulExtAutoGradImplRegister() {
+    kernel::pyboost::MatMulExtAutoGradReg::Get().Register(
       [](const kernel::pyboost::OpPtr &op, const BaseTensorPtr &input_tensor, const BaseTensorPtr &mat2_tensor,
          const tensor::BaseTensorPtr &output) { DoGradMatMulExt(op, input_tensor, mat2_tensor, output); });
   }
 };
 
-class AddRegister {
+class AddAutoGradImplRegister {
  public:
-  AddRegister() {
-    kernel::pyboost::AddAutoGradReg::Register(
+  AddAutoGradImplRegister() {
+    kernel::pyboost::AddAutoGradReg::Get().Register(
       [](const kernel::pyboost::OpPtr &op, const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor,
          const tensor::BaseTensorPtr &output) { DoGradAdd(op, input_tensor, other_tensor, output); });
   }
 };
 
-class ContiguousRegister {
+class ContiguousAutoGradImplRegister {
  public:
-  ContiguousRegister() {
-    kernel::pyboost::ContiguousAutoGradReg::Register(
+  ContiguousAutoGradImplRegister() {
+    kernel::pyboost::ContiguousAutoGradReg::Get().Register(
       [](const kernel::pyboost::OpPtr &op, const BaseTensorPtr &input_tensor, const tensor::BaseTensorPtr &output) {
         DoGradContiguous(op, input_tensor, output);
       });
   }
 };
 
-static TransposeRegister transpose_register;
-static AddmmRegister addmm_register;
-static ReshapeRegister reshape_register;
-static ViewRegister view_register;
-static MatMulExtRegister mat_mul_ext_register;
-static AddRegister add_register;
-static ContiguousRegister contiguous_register;
+static TransposeAutoGradImplRegister transpose_register;
+static AddmmAutoGradImplRegister addmm_register;
+static ReshapeAutoGradImplRegister reshape_register;
+static ViewAutoGradImplRegister view_register;
+static MatMulExtAutoGradImplRegister mat_mul_ext_register;
+static AddAutoGradImplRegister add_register;
+static ContiguousAutoGradImplRegister contiguous_register;
 }  // namespace mindspore::pynative
