@@ -73,6 +73,49 @@ def test_logaddexp_forward_backward(mode):
     assert np.allclose(other_grad.asnumpy(), expect_other_grad)
 
 
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@pytest.mark.parametrize('mode', ['pynative', 'KBK'])
+def test_logaddexp_forward_backward_mixed(mode):
+    """
+    Feature: logaddexp
+    Description: test op LogAddExp
+    Expectation: expect correct result.
+    """
+
+    # logaddexp forward
+    input_x = Tensor(np.array([-100, -200, -300]), dtype=ms.float32)
+    other = Tensor(np.array([-1, -2, -3]), dtype=ms.float16)
+    expect = np.array([-1, -2, -3])
+    if mode == 'pynative':
+        context.set_context(mode=ms.PYNATIVE_MODE)
+        out = logaddexp_forward_func(input_x, other)
+    elif mode == 'KBK':
+        context.set_context(mode=ms.GRAPH_MODE)
+        out = (jit(logaddexp_forward_func, jit_config=JitConfig(jit_level="O0")))(input_x, other)
+    else:
+        context.set_context(mode=ms.GRAPH_MODE)
+        out = logaddexp_forward_func(input_x, other)
+    assert np.allclose(out.asnumpy(), expect)
+
+    # logaddexp backward
+    input_x = Tensor(np.array([-100, -200, -300]), dtype=ms.float16)
+    other = Tensor(np.array([-1, -2, -3]), dtype=ms.float32)
+    expect_input_grad = np.array([2.93874e-39, 2.93874e-39, 2.93874e-39])
+    expect_other_grad = np.array([1, 1, 1])
+    if mode == 'pynative':
+        context.set_context(mode=ms.PYNATIVE_MODE)
+        input_grad, other_grad = logaddexp_backward_func(input_x, other)
+    elif mode == 'KBK':
+        context.set_context(mode=ms.GRAPH_MODE)
+        input_grad, other_grad = \
+            (jit(logaddexp_backward_func, jit_config=JitConfig(jit_level="O0")))(input_x, other)
+    else:
+        context.set_context(mode=ms.GRAPH_MODE)
+        input_grad, other_grad = logaddexp_backward_func(input_x, other)
+    assert np.allclose(input_grad.asnumpy(), expect_input_grad)
+    assert np.allclose(other_grad.asnumpy(), expect_other_grad)
+
+
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_f_logaddexp_dynamic():
     """
