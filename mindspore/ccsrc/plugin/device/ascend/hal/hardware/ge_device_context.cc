@@ -313,7 +313,7 @@ void GeDeviceContext::FinalizeDump() const {
 DeprecatedInterface *GeDeviceContext::GetDeprecatedInterface() {
   // need lock when multi-threads
   if (deprecated_interface_ == nullptr) {
-    deprecated_interface_ = std::make_unique<AscendDeprecatedInterface>(this);
+    deprecated_interface_ = std::make_unique<AscendDeprecatedInterface>();
   }
   return deprecated_interface_.get();
 }

@@ -18,11 +18,9 @@
 #include <algorithm>
 #include <tuple>
 #include <utility>
-#include "mindspore/ccsrc/include/common/utils/convert_utils_py.h"
-#include "plugin/device/ascend/hal/hardware/ge_device_context.h"
+#include "pybind11/pybind11.h"
 #include "include/transform/graph_ir/types.h"
 #include "include/transform/graph_ir/utils.h"
-#include "include/common/utils/scoped_long_running.h"
 #include "transform/graph_ir/op_adapter_map.h"
 #include "plugin/device/ascend/hal/device/tensorprint_utils.h"
 #include "acl/acl_base.h"
@@ -30,8 +28,6 @@
 #include "graph/graph.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "plugin/device/ascend/hal/profiler/parallel_strategy_profiling.h"
-#include "utils/singleton.h"
-#include "utils/ms_context.h"
 #include "plugin/device/ascend/hal/device/tensorsummary_utils.h"
 #include "plugin/device/ascend/hal/device/tensordump_utils.h"
 #include "plugin/device/ascend/hal/device/tensorreport_utils.h"
@@ -39,16 +35,6 @@
 #include "transform/symbol/acl_base_symbol.h"
 #include "transform/symbol/acl_rt_symbol.h"
 #include "transform/symbol/symbol_utils.h"
-
-using mindspore::abstract::AbstractScalar;
-using mindspore::abstract::AbstractTensor;
-using mindspore::abstract::AbstractTuple;
-using mindspore::abstract::AbstractTuplePtr;
-using mindspore::transform::GeTensorPtr;
-using mindspore::transform::MeTensorPtr;
-using mindspore::transform::Status;
-
-namespace py = pybind11;
 
 namespace mindspore {
 namespace device {

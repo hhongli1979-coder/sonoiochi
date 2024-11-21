@@ -20,20 +20,15 @@
 #include <memory>
 #include <string>
 #include <map>
-#include "pybind11/pybind11.h"
-#include "pybind11/pytypes.h"
-#include "runtime/hardware/device_context.h"
-#include "runtime/device/memory_manager.h"
+#include "base/base.h"
 #include "utils/ms_context.h"
 
 namespace mindspore {
 namespace device {
 namespace ascend {
-class GeDeviceContext;
-
 class AscendDeprecatedInterface : public DeprecatedInterface {
  public:
-  explicit AscendDeprecatedInterface(GeDeviceContext *ge_device_context) : ge_device_context_(ge_device_context) {}
+  AscendDeprecatedInterface() = default;
   ~AscendDeprecatedInterface() override = default;
 
   // for ge
@@ -43,9 +38,6 @@ class AscendDeprecatedInterface : public DeprecatedInterface {
   bool CloseTsd(const std::shared_ptr<MsContext> &ms_context_ptr, bool force) override;
   bool IsTsdOpened(const std::shared_ptr<MsContext> &inst_context) override;
   bool CheckIsAscend910Soc() override;
-
- private:
-  GeDeviceContext *const ge_device_context_;
 };
 }  // namespace ascend
 }  // namespace device
