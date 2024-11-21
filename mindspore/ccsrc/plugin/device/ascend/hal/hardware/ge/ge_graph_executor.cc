@@ -673,15 +673,25 @@ size_t GeGraphExecutor::GetGraphWorkSpaceMemory(const KernelGraphPtr &graph) con
   return summary.workspace_memory_size;
 }
 
-void GeGraphExecutor::AllocGEWorkspaceMemory(const KernelGraphPtr &graph) {
-  MS_LOG(INFO) << "Start AllocGEWorkspaceMemory";
+void GeGraphExecutor::AllocGERefreshableFeatureMemory(const KernelGraphPtr &graph) {
+  MS_LOG(INFO) << "Start AllocGERefreshableFeatureMemory";
   size_t size = GetGraphWorkSpaceMemory(graph);
   if (size == 0) {
     return;
   }
   auto res_manager = ResManager();
-  auto device_ptr = res_manager->AllocateStaticMemory(size);
+  auto device_ptr = res_manager->AllocateMemory(size, kDefaultStreamIndex);
   SetGraphWorkspaceMemory(graph, device_ptr, size);
+  graph_refreshable_feature_mem_[graph] = device_ptr;
+}
+
+void GeGraphExecutor::FreeGERefreshableFeatureMemory(const KernelGraphPtr &graph) {
+  if (graph_refreshable_feature_mem_.find(graph) == graph_refreshable_feature_mem_.end() ||
+      graph_refreshable_feature_mem_[graph] == nullptr) {
+    return;
+  }
+  res_manager->FreeMemory(graph_refreshable_feature_mem_[graph]);
+  graph_refreshable_feature_mem_[graph] = nullptr;
 }
 
 void GeGraphExecutor::AllocGEInputOutputMemory(const KernelGraphPtr &graph) const {
@@ -914,7 +924,6 @@ bool GeGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<str
 
     (void)profiler::CollectHostInfo("Ascend", "CompileGraph", "GeCompileGraph_" + graph_name, start_time,
                                     profiler::GetClockSyscnt(), 1);
-    InitGEFixMemory(kg, 0);
     return ret;
   } else {
     // delete SetCPUMemManager when delete env MS_DISABLE_REF_MODE

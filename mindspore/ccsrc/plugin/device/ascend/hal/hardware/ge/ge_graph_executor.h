@@ -118,7 +118,8 @@ class GeGraphExecutor : public GraphExecutor {
 
   // for ge
   void AllocGEInputOutputMemory(const KernelGraphPtr &graph) const;
-  void AllocGEWorkspaceMemory(const KernelGraphPtr &graph);
+  void AllocGERefreshableFeatureMemory(const KernelGraphPtr &graph);
+  void FreeGERefreshableFeatureMemory(const KernelGraphPtr &graph);
 
   void RunCheckpointGraph(const KernelGraphPtr &graph) override;
 
@@ -163,6 +164,8 @@ class GeGraphExecutor : public GraphExecutor {
   bool disable_ge_kernel_ = IsDisableGeKernel();
   GeMessageManager ge_message_manager_;
   mindspore::HashMap<FuncGraphPtr, bool> is_init_graph_run_;
+  // <graph_ptr, refreshable_feature_mem_ptr>
+  std::map<KernelGraphPtr, void *> graph_refreshable_feature_mem_;
 };
 }  // namespace ascend
 }  // namespace device

@@ -82,6 +82,7 @@ std::string GEBackend::CompileGraph(const FuncGraphPtr &func_graph, const device
   device_context->graph_executor_->InitGraphInfo(root_graph);
 
   auto graph_info = GenerateGraphInfo(root_graph->graph_id());
+  device_context->graph_executor_->InitGEFixMemory(root_graph, kDefaultStreamIndex);
   graph_map_[graph_info] = root_graph;
   graph_run_iter_[root_graph] = 0;
   MS_LOG(INFO) << "Status record: end compile graph.";
@@ -329,10 +330,10 @@ void GEBackend::RunGraph(const std::string &graph_info, const device::DeviceCont
   }
   // alloc input, output device memory
   device_context->graph_executor_->AllocGEInputOutputMemory(func_graph);
-  // alloc fixed feature memory when enable gekernel | const memory alloc in compilegraph
+  // alloc fixed feature memory when enable gekernel, once | const memory alloc in compilegraph
   device_context->graph_executor_->AllocGEFixMemory();
-  // alloc workspace memory
-  device_context->graph_executor_->AllocGEWorkspaceMemory(func_graph);
+  // alloc refreshable feature memory
+  device_context->graph_executor_->AllocGERefreshableFeatureMemory(func_graph);
 
   // input, weight from host(args) to device(device_address in graph)
   std::vector<tensor::TensorPtr> inputs_tensor;
@@ -357,11 +358,12 @@ void GEBackend::RunGraph(const std::string &graph_info, const device::DeviceCont
   // for profiling
   ProfilerOnStepEnd(device_context, profile_started);
 
+  // free resource
+  device_context->graph_executor_->FreeGERefreshableFeatureMemory(func_graph);
+
   graph_run_iter_[func_graph]++;
   MS_LOG(INFO) << "Status record: end run graph: " << graph_info;
   return;
-
-  // free resource
 }
 
 bool GEBackend::DebugOnStepBegin(const KernelGraphPtr &func_graph) {
