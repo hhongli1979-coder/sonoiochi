@@ -765,6 +765,15 @@ Status MapOp::Launch() {
   return DatasetOp::Launch();
 }
 
+Status MapOp::Terminate() {
+  // Terminate python multiprocessing. This will stop the MP pool.
+  if (python_multiprocessing_runtime_) {
+    MS_LOG(INFO) << "Terminate Python Multiprocessing for MapOp:" << id();
+    python_multiprocessing_runtime_->terminate();
+  }
+  return Status::OK();
+}
+
 std::vector<int32_t> MapOp::GetMPWorkerPIDs() const {
   if (python_multiprocessing_runtime_ != nullptr) {
     return python_multiprocessing_runtime_->get_pids();

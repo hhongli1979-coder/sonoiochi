@@ -151,6 +151,10 @@ class MapOp : public ParallelOp<std::unique_ptr<MapWorkerJob>, TensorRow> {
 
   Status GetNextRowPullMode(TensorRow *const row) override;
 
+  /// Used by independent dataset mode to stop the subprocess
+  /// \return Status The status code returned
+  Status Terminate() override;
+
  private:
   // A helper function to create jobs for workers.
   Status GenerateWorkerJob(const std::unique_ptr<MapWorkerJob> *worker_job, int32_t worker_id);

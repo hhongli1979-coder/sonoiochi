@@ -33,6 +33,7 @@ from tests.mark_utils import arg_mark
 # W0212: protected-access
 
 
+input_apple_jpg = "/home/workspace/mindspore_dataset/910B_dvpp/apple.jpg"
 data_dir = "/home/workspace/mindspore_dataset/910B_dvpp/testImageNetData2/train"
 result_data_dir = "/home/workspace/mindspore_dataset/910B_dvpp/testAscend910BDvpp"
 
@@ -43,10 +44,6 @@ def test_map_with_pyfunc_with_multi_op_process_mode():
     Description: Test map with dvpp resize operation
     Expectation: The result is equal to the expected
     """
-    ms.set_context(device_target="Ascend")
-
-    # can resolve tbe error when map with pyfun in process mode
-    os.environ["MIN_COMPILE_RESOURCE_USAGE_CTRL"] = "ub_fusion,coretype_check,op_compile"
 
     print("Run testcase: " + sys._getframe().f_code.co_name)
 
@@ -54,8 +51,6 @@ def test_map_with_pyfunc_with_multi_op_process_mode():
     data2 = ds.ImageFolderDataset(dataset_dir=data_dir, shuffle=False)
 
     def pyfunc2(img_bytes):
-        ms.set_context(max_device_memory="2GB")
-
         length = len(img_bytes)
         print("image len: {}".format(length), flush=True)
 
@@ -83,7 +78,6 @@ def test_map_with_pyfunc_with_multi_op_thread_mode():
     Description: Test map with dvpp resize operation
     Expectation: The result is equal to the expected
     """
-    ms.set_context(device_target="Ascend")
 
     print("Run testcase: " + sys._getframe().f_code.co_name)
 
@@ -301,7 +295,6 @@ def test_map_with_dvpp_resize():
     Description: Test map with dvpp resize operation
     Expectation: The result is equal to the expected
     """
-    ms.set_context(device_target="Ascend")
 
     print("Run testcase: " + sys._getframe().f_code.co_name)
 
@@ -319,7 +312,6 @@ def test_map_with_dvpp_resize_mixed_op():
     Description: Test map with dvpp resize operation and mixed op
     Expectation: The result is equal to the expected
     """
-    ms.set_context(device_target="Ascend")
 
     print("Run testcase: " + sys._getframe().f_code.co_name)
 
@@ -409,7 +401,6 @@ def test_map_with_dvpp_resize_with_exception():
     Description: Test map with dvpp resize operation when exception
     Expectation: The result is equal to the expected
     """
-    ms.set_context(device_target="Ascend")
 
     print("Run testcase: " + sys._getframe().f_code.co_name)
 
@@ -633,7 +624,6 @@ def test_map_with_dvpp_decode():
     Description: Test map with dvpp decode operation
     Expectation: The result is equal to the expected
     """
-    ms.set_context(device_target="Ascend")
 
     print("Run testcase: " + sys._getframe().f_code.co_name)
 
@@ -651,7 +641,6 @@ def test_map_with_dvpp_decode_with_pre_pyfun():
     Description: Test map with dvpp decode operation and with pre pyfunc
     Expectation: The result is equal to the expected
     """
-    ms.set_context(device_target="Ascend")
 
     print("Run testcase: " + sys._getframe().f_code.co_name)
 
@@ -682,7 +671,6 @@ def test_map_with_dvpp_decode_mixed_op():
     Description: Test map with dvpp decode operation and mixed op
     Expectation: The result is equal to the expected
     """
-    ms.set_context(device_target="Ascend")
 
     print("Run testcase: " + sys._getframe().f_code.co_name)
 
@@ -773,7 +761,6 @@ def test_map_with_dvpp_decode_with_exception():
     Description: Test map with dvpp decode operation when exception
     Expectation: The result is equal to the expected
     """
-    ms.set_context(device_target="Ascend")
 
     print("Run testcase: " + sys._getframe().f_code.co_name)
 
@@ -1136,7 +1123,6 @@ def test_map_with_dvpp_normalize():
     Description: Test map with dvpp normalize operation
     Expectation: The result is equal to the expected
     """
-    ms.set_context(device_target="Ascend")
 
     print("Run testcase: " + sys._getframe().f_code.co_name)
 
@@ -1154,7 +1140,6 @@ def test_map_with_dvpp_normalize_mixed_op():
     Description: Test map with dvpp mixed operation
     Expectation: The result is equal to the expected
     """
-    ms.set_context(device_target="Ascend")
 
     print("Run testcase: " + sys._getframe().f_code.co_name)
 
@@ -1245,7 +1230,6 @@ def test_map_with_dvpp_normalize_exception():
     Description: Test map with dvpp normalize operation and exception
     Expectation: The result is equal to the expected
     """
-    ms.set_context(device_target="Ascend")
 
     print("Run testcase: " + sys._getframe().f_code.co_name)
 
@@ -1428,7 +1412,6 @@ def test_map_with_dvpp_horizontal_flip_with_exception():
     Description: Test map with dvpp horizontal flip operation when exception
     Expectation: The result is equal to the expected
     """
-    ms.set_context(device_target="Ascend")
 
     print("Run testcase: " + sys._getframe().f_code.co_name)
 
@@ -1503,7 +1486,6 @@ def test_map_with_dvpp_vertical_flip_with_exception():
     Description: Test map with dvpp vertical flip operation when exception
     Expectation: The result is equal to the expected
     """
-    ms.set_context(device_target="Ascend")
 
     print("Run testcase: " + sys._getframe().f_code.co_name)
 
@@ -1578,7 +1560,6 @@ def test_map_with_dvpp_resize_crop_with_exception():
     Description: Test map with dvpp resize crop operation when exception
     Expectation: The result is equal to the expected
     """
-    ms.set_context(device_target="Ascend")
 
     print("Run testcase: " + sys._getframe().f_code.co_name)
 
@@ -1653,7 +1634,6 @@ def test_map_with_dvpp_perspective_with_exception():
     Description: Test map with dvpp perspective operation when exception
     Expectation: The result is equal to the expected
     """
-    ms.set_context(device_target="Ascend")
 
     print("Run testcase: " + sys._getframe().f_code.co_name)
 
@@ -1733,7 +1713,6 @@ def test_map_with_dvpp_shape_and_type():
     Description: Test map with dvpp output_shapes and output_types
     Expectation: The result is equal to the expected
     """
-    ms.set_context(device_target="Ascend")
 
     data = np.random.randint(0, 255, size=(1, 100, 100, 3)).astype(np.uint8)
     resize_op = vision.Resize([100, 75], Inter.BICUBIC).device("Ascend")
@@ -1782,6 +1761,104 @@ def test_basic_transforms_pipeline():
     test_map_with_dvpp_shape_and_type()
 
 
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_map_with_dvpp_with_spawn():
+    """
+    Feature: Map op
+    Description: Test map with dvpp with multi process in spawn mode
+    Expectation: The result is equal to the expected
+    """
+    ds.config.set_multiprocessing_start_method("spawn")
+
+    try:
+        import dill
+        dill.dumps("abc")
+    except ModuleNotFoundError:
+        print("Package dill is not exist, skip the testcase.")
+        return
+
+    # Random-accessible object as input source
+    class RandomAccessDataset:
+        def __init__(self):
+            self._data = np.ones((100, 2))
+            self._label = np.zeros((100, 1))
+        def __getitem__(self, index):
+            image = np.fromfile(input_apple_jpg, dtype=np.uint8)
+            return image, self._label[index]
+        def __len__(self):
+            return len(self._data)
+
+    def decode_resize(data):
+        print("map worker pid: {}".format(os.getpid()), flush=True)
+        decode = vision.Decode()(data)
+        resized = vision.Resize((224, 224)).device("Ascend")(decode)
+        # resized = vision.Resize((224, 224))(decode)
+        return (resized,)
+
+    # map with multi process by spawn
+    loader3 = RandomAccessDataset()
+    dataset3 = ds.GeneratorDataset(source=loader3, column_names=["data", "label"])
+    dataset3 = dataset3.map(decode_resize, input_columns=["data"], python_multiprocessing=True,
+                            num_parallel_workers=2)
+
+    count = 0
+    for data in dataset3:
+        print(count, data[0].shape, flush=True)
+        count += 1
+    assert count == 100
+
+
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_map_with_dvpp_with_spawn_independent_mode():
+    """
+    Feature: Map op
+    Description: Test map with dvpp with multi process + spawn mode by independent mode
+    Expectation: The result is equal to the expected
+    """
+
+    os.environ['MS_INDEPENDENT_DATASET'] = "True"
+    ds.config.set_multiprocessing_start_method("spawn")
+
+    try:
+        import dill
+        dill.dumps("abc")
+    except ModuleNotFoundError:
+        print("Package dill is not exist, skip the testcase.")
+        return
+
+    # Random-accessible object as input source
+    class RandomAccessDataset:
+        def __init__(self):
+            self._data = np.ones((100, 2))
+            self._label = np.zeros((100, 1))
+        def __getitem__(self, index):
+            image = np.fromfile(input_apple_jpg, dtype=np.uint8)
+            return image, self._label[index]
+        def __len__(self):
+            return len(self._data)
+
+    def decode_resize(data):
+        print("map worker pid: {}".format(os.getpid()), flush=True)
+        decode = vision.Decode()(data)
+        resized = vision.Resize((224, 224)).device("Ascend")(decode)
+        # resized = vision.Resize((224, 224))(decode)
+        return (resized,)
+
+    # map with multi process by spawn
+    loader6 = RandomAccessDataset()
+    dataset6 = ds.GeneratorDataset(source=loader6, column_names=["data", "label"])
+    dataset6 = dataset6.map(decode_resize, input_columns=["data"], python_multiprocessing=True,
+                            num_parallel_workers=2)
+
+    count = 0
+    for data in dataset6:
+        print(count, data[0].shape, flush=True)
+        count += 1
+    assert count == 100
+
+    os.environ['MS_INDEPENDENT_DATASET'] = "False"
+
+
 if __name__ == '__main__':
     test_map_with_pyfunc_with_multi_op_process_mode()
     test_map_with_pyfunc_with_multi_op_thread_mode()
@@ -1800,3 +1877,5 @@ if __name__ == '__main__':
     test_map_with_dvpp_resize_crop_with_exception()
     test_map_with_dvpp_perspective_with_exception()
     test_map_with_dvpp_shape_and_type()
+    test_map_with_dvpp_with_spawn()
+    test_map_with_dvpp_with_spawn_independent_mode()
