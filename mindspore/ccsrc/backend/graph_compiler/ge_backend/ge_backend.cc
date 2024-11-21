@@ -80,7 +80,7 @@ std::string GEBackend::CompileGraph(const FuncGraphPtr &func_graph, const device
     graph->SetInputNodes();
   }
   root_graph->SetInputNodes();
-  // std::set<KernelGraphPtr> memo;
+  std::set<KernelGraphPtr> memo;
   device::ascend::GEGraphOptimization::GetInstance().OptimizeGEGraph(root_graph, &memo);
   // kernel_executor->OptimizeGraph(root_graph);
   if (!device_context->graph_executor_->CompileGraph(root_graph, {})) {
