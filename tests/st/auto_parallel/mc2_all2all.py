@@ -1,12 +1,14 @@
 import numpy as np
+import os
 import mindspore.common.dtype as mstype
 import mindspore.nn as nn
 import mindspore as ms
-from mindspore.ops import operations as P
 import mindspore.communication.management as D
 from mindspore.common.initializer import initializer, Tensor
 from mindspore import context, Parameter
 import mindspore.ops as ops
+
+os.environ["HCCL_OP_EXPANSION_MODE"] = "HOST"
 
 
 class Linear(nn.Cell):
@@ -69,7 +71,8 @@ class Linear(nn.Cell):
 
 
 class MoEFFNet(nn.Cell):
-    def __init__(self, hidden_size, ffn_hidden_size, expert_num, dp, ep, mp, sp=False, has_bias=False, transpose_b=False):
+    def __init__(self, hidden_size, ffn_hidden_size, expert_num, dp, ep, mp,
+                 sp=False, has_bias=False, transpose_b=False):
         super(MoEFFNet, self).__init__()
         input_size = hidden_size
         output_size = ffn_hidden_size
@@ -154,15 +157,15 @@ def test_mc2_alltoall():
     dp = 2
     ep = 2
     mp = 2
-    
-    x = Tensor(np.ones([expert_num, expert_num, channel, hidden_size]), dtype=ms.float16)
+
+    x = Tensor(np.ones([dp, ep, expert_num, channel, hidden_size]), dtype=ms.float16)
 
     net = MoEFFNet(hidden_size, ffn_hidden_size, expert_num, dp, ep, mp)
-    expect_out = net(x).numpy()
+    expect_out = net(x).asnumpy()
 
     context.set_context(ascend_config={"parallel_speed_up_json_path": "./parallel_speed_up_for_mc2.json"})
-    
+
     mc2_net = MoEFFNet(hidden_size, ffn_hidden_size, expert_num, dp, ep, mp)
-    mc2_out = mc2_net(x).numpy()
+    mc2_out = mc2_net(x).asnumpy()
 
     assert np.allclose(expect_out, mc2_out, 1e-1, 1e-1)
