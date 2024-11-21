@@ -22,6 +22,7 @@
 #include <map>
 #include "base/base.h"
 #include "utils/ms_context.h"
+#include "runtime/hardware/deprecated_interface.h"
 
 namespace mindspore {
 namespace device {
