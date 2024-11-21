@@ -37,10 +37,12 @@ void InsertCast(const FuncGraphPtr &graph, const AnfNodePtr &node, size_t i, con
   MS_EXCEPTION_IF_NULL(node);
   auto prim = std::make_shared<Primitive>(prim::kPrimCast->name());
   MS_EXCEPTION_IF_NULL(prim);
-  std::vector<AnfNodePtr> inputs = {NewValueNode(prim), common::AnfAlgo::GetInputNode(utils::cast<CNodePtr>(node), i)};
+  auto type_value = std::make_shared<Int64Imm>(static_cast<int64_t>(cast_type));
+  auto dst_type_node = NewValueNode(type_value);
+  std::vector<AnfNodePtr> inputs = {NewValueNode(prim), common::AnfAlgo::GetInputNode(utils::cast<CNodePtr>(node), i),
+                                    dst_type_node};
   auto cast = graph->NewCNode(inputs);
   MS_EXCEPTION_IF_NULL(cast);
-  common::AnfAlgo::SetNodeAttr(kAttrDstType, TypeIdToType(cast_type), cast);
   auto cast_shape = {AnfAlgo::GetPrevNodeOutputDetailShape(node, i)};
   common::AnfAlgo::SetOutputTypeAndDetailShape({cast_type}, cast_shape, cast.get());
   FuncGraphManagerPtr manager = graph->manager();

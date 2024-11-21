@@ -37,12 +37,11 @@ class CastCpuKernelMod : public NativeCpuKernelMod {
   int Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
   bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
               const std::vector<KernelTensor *> &outputs) override {
-    const size_t kCastInputsMinNum = 1;
-    const size_t kCastInputsMaxNum = 2;
+    const size_t kCastInputsNum = 2;
     const size_t kCastOutputsNum = 1;
-    if ((inputs.size() != kCastInputsMinNum) && (inputs.size() != kCastInputsMaxNum)) {
-      MS_LOG(EXCEPTION) << (kernel_name_) << " requires " << (kCastInputsMinNum) << " or " << (kCastInputsMaxNum)
-                        << " inputs, but got " << (inputs.size()) << ".";
+    if (inputs.size() != kCastInputsNum) {
+      MS_LOG(EXCEPTION) << (kernel_name_) << " requires " << (kCastInputsNum) << " inputs, but got " << (inputs.size())
+                        << ".";
     }
     CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kCastOutputsNum, kernel_name_);
     if (outputs[0]->size() == 0) {

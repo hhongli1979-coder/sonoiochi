@@ -28,16 +28,21 @@ CNodePtr AddCastOpNodeToGraph(const FuncGraphPtr &func_graph, const AnfNodePtr &
   MS_EXCEPTION_IF_NULL(origin_shape);
   std::string input_format = format;
   std::string output_format = format;
-  CNodePtr cast =
-    NewCNode({NewValueNode(std::make_shared<Primitive>(prim::kPrimCast->name())), input}, func_graph, {orig_node});
+
+  auto type_id_value = std::make_shared<Int64Imm>(static_cast<int64_t>(output_type));
+  auto kernel_graph = func_graph->cast<KernelGraphPtr>();
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  auto dst_type_node = kernel_graph->NewValueNode(type_id_value->ToAbstract(), type_id_value);
+  CNodePtr cast = NewCNode({NewValueNode(std::make_shared<Primitive>(prim::kPrimCast->name())), input, dst_type_node},
+                           func_graph, {orig_node});
   MS_EXCEPTION_IF_NULL(cast);
   // set kernel build info
   kernel::KernelBuildInfo::KernelBuildInfoBuilder builder;
-  builder.SetInputsFormat({input_format});
+  builder.SetInputsFormat({input_format, kOpFormat_DEFAULT});
   builder.SetOutputsFormat({output_format});
   builder.SetInputsReshapeType({reshape_type});
   builder.SetOutputsReshapeType({reshape_type});
-  builder.SetInputsDeviceType({input_type});
+  builder.SetInputsDeviceType({input_type, kNumberTypeInt64});
   builder.SetOutputsDeviceType({output_type});
   builder.SetInputsKernelObjectType({kernel::KernelObjectType::TENSOR});
   builder.SetOutputsKernelObjectType({kernel::KernelObjectType::TENSOR});
@@ -57,7 +62,6 @@ CNodePtr AddCastOpNodeToGraph(const FuncGraphPtr &func_graph, const AnfNodePtr &
     common::AnfAlgo::SetNodeAttr(kAttrInputIsDynamicShape, MakeValue(true), cast);
     common::AnfAlgo::SetNodeAttr(kAttrOutputIsDynamicShape, MakeValue(true), cast);
   }
-  common::AnfAlgo::SetNodeAttr(kAttrDstType, TypeIdToType(output_type), cast);
   AnfAlgo::SetSelectKernelBuildInfo(builder.Build(), cast.get());
   common::AnfAlgo::SetOutputTypeAndDetailShape({origin_type}, {origin_shape}, cast.get());
   common::AnfAlgo::SetNodeAttr(kIsBackendCast, MakeValue(true), cast);

@@ -718,7 +718,8 @@ CNodePtr AddCastNode(const FuncGraphPtr &func_graph, const TypeId dst_type, cons
                      const size_t input_index) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(node);
-  std::vector<AnfNodePtr> new_cast_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimCast->name()))};
+  std::vector<AnfNodePtr> new_cast_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimCast->name())),
+                                             NewValueNode(MakeValue(static_cast<int64_t>(dst_type)))};
   BaseShapePtr shape;
   if (is_input) {
     auto node_input = common::AnfAlgo::GetInputNode(node, input_index);
@@ -732,7 +733,6 @@ CNodePtr AddCastNode(const FuncGraphPtr &func_graph, const TypeId dst_type, cons
   MS_EXCEPTION_IF_NULL(new_cast);
   new_cast->set_scope(node->scope());
   new_cast->set_abstract(node->abstract());
-  common::AnfAlgo::SetNodeAttr(kAttrDstType, MakeValue(static_cast<size_t>(dst_type)), new_cast);
   common::AnfAlgo::SetOutputTypeAndDetailShape({dst_type}, {shape}, new_cast.get());
   return new_cast;
 }

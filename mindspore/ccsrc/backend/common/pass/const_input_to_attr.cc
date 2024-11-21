@@ -37,7 +37,6 @@
 namespace mindspore {
 namespace opt {
 ConstInputToAttrInfoRegistry::ConstInputToAttrInfoRegistry() {
-  Register(prim::kPrimCast->name(), {1});
   Register(prim::kPrimAvgPoolGradVm->name(), {0});
   Register(prim::kPrimAvgPool3DGrad->name(), {0});
   Register(kConv2DTransposeOpName, {2});

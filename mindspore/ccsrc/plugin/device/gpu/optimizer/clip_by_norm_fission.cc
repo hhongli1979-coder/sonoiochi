@@ -234,16 +234,14 @@ AnfNodePtr ClipByNormFission::CreateCastNode(const FuncGraphPtr &func_graph, con
     return inp;
   }
 
-  auto cast = CreateCNodeBase(func_graph, {inp}, kCastOpName, inp);
-  MS_EXCEPTION_IF_NULL(cast);
-  if (dst_type_id == kNumberTypeFloat16) {
-    common::AnfAlgo::SetNodeAttr(kAttrDstType, kFloat16, cast);
-  } else if (dst_type_id == kNumberTypeFloat32) {
-    common::AnfAlgo::SetNodeAttr(kAttrDstType, kFloat32, cast);
-  } else {
+  if (dst_type_id != kNumberTypeFloat16 || dst_type_id != kNumberTypeFloat32) {
     MS_EXCEPTION(TypeError) << "For '" << prim::kPrimClipByNorm->name()
                             << "`, the data type of input args only supports float16 or float32.";
   }
+  auto type_value = std::make_shared<Int64Imm>(static_cast<int64_t>(dst_type_id));
+  auto dst_type_node = NewValueNode(type_value);
+  auto cast = CreateCNodeBase(func_graph, {inp, dst_type_node}, kCastOpName, inp);
+  MS_EXCEPTION_IF_NULL(cast);
   common::AnfAlgo::SetNodeAttr(kIsBackendCast, MakeValue(true), cast);
   auto abs = std::make_shared<abstract::AbstractTensor>(TypeIdToType(dst_type_id), shape_vec);
   cast->set_abstract(abs);
