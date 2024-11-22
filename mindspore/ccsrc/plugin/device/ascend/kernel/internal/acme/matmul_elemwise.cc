@@ -24,6 +24,7 @@ namespace kernel {
 namespace {
 constexpr auto matmul_elemwise_fusion_relu_str = "relu";
 constexpr auto matmul_elemwise_fusion_gelu_str = "gelu";
+constexpr auto matmul_elemwise_fusion_fastgelu_str = "fastgelu";
 constexpr auto matmul_elemwise_fusion_biasadd_str = "bias_add";
 constexpr auto matmul_elemwise_fusion_biasadd_fastgelu_str = "bias_add_fastgelu";
 }  // namespace
@@ -46,6 +47,8 @@ acme::AcmeOpPtr AcmeFusedMatmulElemBase::CreateKernel(const acme::InputsImmutabl
     param.with_bias = true;
   } else if (elemwise_type == matmul_elemwise_fusion_biasadd_fastgelu_str) {
     param.with_bias_fastgelu = true;
+  } else if (elemwise_type == matmul_elemwise_fusion_fastgelu_str) {
+    param.with_fastgelu = true;
   }
   param.enable_shuffle = false;  // the real definition is in acme
   param.enable_dequant = false;
