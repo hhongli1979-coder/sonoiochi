@@ -15,24 +15,26 @@
  */
 
 #include "infer/ops_func_impl/silu.h"
-
-#include <vector>
-#include "utils/check_convert_utils.h"
-#include "utils/ms_context.h"
+#include <utility>
+#include <memory>
+#include "infer/ops_func_impl/reduce_arithmetic.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
+#include "ir/dtype.h"
+#include "mindspore/ops/op_def/op_name.h"
+#include "utils/check_convert_utils.h"
+#include "ops/ops_func_impl/simple_infer.h"
 
 namespace mindspore {
 namespace ops {
-BaseShapePtr SiLUFuncImpl::InferShape(const PrimitivePtr &primitive,
-                                      const std::vector<AbstractBasePtr> &input_args) const {
-  auto x_shape = input_args[kInputIndex0]->GetShape();
-  return x_shape->Clone();
+
+ShapeArray SiLUFuncImpl::InferShape(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const {
+  const auto &input = input_infos[kInputIndex0];
+  const auto input_shape = input->GetShape();
+  return {input_shape};
 }
 
-TypePtr SiLUFuncImpl::InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
-  auto x_type = input_args[kInputIndex0]->GetType();
-  return x_type->Clone();
+std::vector<TypeId> SiLUFuncImpl::InferType(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const {
+  return {input_infos[kInputIndex0]->GetType()};
 }
-
 }  // namespace ops
 }  // namespace mindspore

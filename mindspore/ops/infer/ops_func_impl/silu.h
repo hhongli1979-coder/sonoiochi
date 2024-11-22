@@ -18,16 +18,17 @@
 #define MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_SILU_H_
 
 #include <vector>
+#include <set>
+#include <memory>
 #include "ops/ops_func_impl/op_func_impl.h"
+#include "mindspore/ccsrc/include/common/utils/utils.h"
 
-namespace mindspore {
-namespace ops {
-class OPS_API SiLUFuncImpl : public OpFuncImpl {
+namespace mindspore::ops {
+class SiLUFuncImpl : public OpFuncImpl {
  public:
-  BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
-  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
+  ShapeArray InferShape(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const override;
+  std::vector<TypeId> InferType(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const override;
+  bool GeneralInferRegistered() const override { return true; };
 };
-}  // namespace ops
-}  // namespace mindspore
-
-#endif  // MINDSPORE_CORE_OPS_FUNC_IMPL_SILU_H_
+}  // namespace mindspore::ops
+#endif  // MINDSPORE_CORE_OPS_OP_FUNC_SILU_IMPL_H
