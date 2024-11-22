@@ -161,5 +161,14 @@ const VectorRef MatmulElemGeluFusion::DefineMatmulFusionPattern(const VectorRef 
 
   return gelu_matmul;
 }
+
+const VectorRef MatmulElemFastGeluFusion::DefineMatmulFusionPattern(const VectorRef &predecessor) const {
+  auto is_fast_gelu = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimFastGeLU>);
+  MS_CHECK_TRUE_RET(is_fast_gelu != nullptr, {});
+
+  auto fast_gelu_matmul = VectorRef({is_fast_gelu, predecessor});
+
+  return fast_gelu_matmul;
+}
 }  // namespace opt
 }  // namespace mindspore

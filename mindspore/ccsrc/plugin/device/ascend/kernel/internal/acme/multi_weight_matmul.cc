@@ -151,5 +151,28 @@ class AcmeMatmulBiasSplitSiluOut2 : public AcmeMultiWeightMatmulBase {
 MS_ACME_KERNEL_FACTORY_REG(MatmulBiasSplitSiluOut2, acme::kAcmeMultiWeightMatmulOpName, AcmeMatmulBiasSplitSiluOut2);
 REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(MatmulBiasSplitSiluOut2, INPUT_NUM_3, INDEX_0, INDEX_1, INDEX_3);
 REG_MS_TO_INTERNAL_OUT_TENSOR_IDX_MAP(MatmulBiasSplitSiluOut2, OUTPUT_NUM_2, INDEX_0, INDEX_1);
+
+// MatmulSplitSiluMulOut1
+class AcmeMatmulSplitSiluMulOut1 : public AcmeMultiWeightMatmulBase {
+ public:
+  AcmeMatmulSplitSiluMulOut1() : AcmeMultiWeightMatmulBase("AcmeMatmulSplitSiluMulOut1") {}
+  ~AcmeMatmulSplitSiluMulOut1() = default;
+};
+
+MS_ACME_KERNEL_FACTORY_REG(MatmulSplitSiluMulOut1, acme::kAcmeMultiWeightMatmulOpName, AcmeMatmulSplitSiluMulOut1);
+REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(MatmulSplitSiluMulOut1, INPUT_NUM_2, INDEX_0, INDEX_1);
+REG_MS_TO_INTERNAL_OUT_TENSOR_IDX_MAP(MatmulSplitSiluMulOut1, OUTPUT_NUM_1, INDEX_0);
+
+// MatmulSplitSiluFastgeluAddMulOut1
+class AcmeMatmulSplitSiluFastgeluAddMulOut1 : public AcmeMultiWeightMatmulBase {
+ public:
+  AcmeMatmulSplitSiluFastgeluAddMulOut1() : AcmeMultiWeightMatmulBase("AcmeMatmulSplitSiluFastgeluAddMulOut1") {}
+  ~AcmeMatmulSplitSiluFastgeluAddMulOut1() = default;
+};
+
+MS_ACME_KERNEL_FACTORY_REG(MatmulSplitSiluFastgeluAddMulOut1, acme::kAcmeMultiWeightMatmulOpName,
+                           AcmeMatmulSplitSiluFastgeluAddMulOut1);
+REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(MatmulSplitSiluFastgeluAddMulOut1, INPUT_NUM_2, INDEX_0, INDEX_1);
+REG_MS_TO_INTERNAL_OUT_TENSOR_IDX_MAP(MatmulSplitSiluFastgeluAddMulOut1, OUTPUT_NUM_1, INDEX_0);
 }  // namespace kernel
 }  // namespace mindspore

@@ -48,6 +48,7 @@ class InferenceMatmulSplitFusion : public Pass {
  private:
   bool CheckReshapeNode(const AnfNodePtr &node) const;
   std::string GetFusionPatternName(const CNodePtr &cnode) const;
+  std::string GetGatedFFNFusionPatternName(const CNodePtr &cnode) const;
   std::string GetSplitFusionPatternName(const CNodePtr &cnode) const;
   bool CheckMatMulDataFormat(const CNodePtr &matmul_cnode) const;
   size_t GetSplitSizeLen(const CNodePtr &split_cnode) const;
@@ -61,10 +62,16 @@ class InferenceMatmulSplitFusion : public Pass {
   CNodePtr CreateQuantbatchmatmulSplitNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                            const std::string &) const;
   CNodePtr CreateMatmulSplitSiluNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node, const std::string &) const;
+  CNodePtr CreateMatmulSplitSiluMulNode(const FuncGraphPtr &f_graph, const AnfNodePtr &node, const std::string &) const;
+  CNodePtr CreateMatmulSplitSiluFastgeluAddMulNode(const FuncGraphPtr &f_graph, const AnfNodePtr &node,
+                                                   const std::string &) const;
   CNodePtr CreateMatmulBiasAddSplitSiluNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                             const std::string &) const;
   CNodePtr CreateQuantbatchmatmulSplitSiluNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                                const std::string &) const;
+  std::string GetSiluMulPattern(const CNodePtr &mul_input0_node, const CNodePtr &mul_input1_node) const;
+  std::string GetSiluFastGeluAddMulPattern(const CNodePtr &mul_input0_node, const CNodePtr &mul_input1_node) const;
+
   bool enable_fusion_silu = false;
   mutable std::set<CNodePtr> visited_cnodes;
 
@@ -73,6 +80,8 @@ class InferenceMatmulSplitFusion : public Pass {
   const std::string kPrimNameMatmulSplitOut2 = "MatmulSplitOut2";
   const std::string kPrimNameMatmulSplitOut3 = "MatmulSplitOut3";
   const std::string kPrimNameMatmulSplitSiluOut2 = "MatmulSplitSiluOut2";
+  const std::string kPrimNameMatmulSplitSiluMulOut1 = "MatmulSplitSiluMulOut1";
+  const std::string kPrimNameMatmulSplitSiluFastgeluAddMulOut1 = "MatmulSplitSiluFastgeluAddMulOut1";
   const std::string kPrimNameMatmulBiasSplitOut2 = "MatmulBiasSplitOut2";
   const std::string kPrimNameMatmulBiasSplitOut3 = "MatmulBiasSplitOut3";
   const std::string kPrimNameMatmulBiasSplitSiluOut2 = "MatmulBiasSplitSiluOut2";
@@ -82,26 +91,27 @@ class InferenceMatmulSplitFusion : public Pass {
 
   const std::string kPatternNameMatMulSplit = "MatmulSplit";
   const std::string kPatternNameMatMulSplitSilu = "MatmulSplitSilu";
+  const std::string kPatternNameMatMulSplitSiluMul = "MatmulSplitSiluMul";
+  const std::string kPatternNameMatMulSplitSiluFastgeluAddMul = "MatmulSplitSiluFastgeluAddMul";
   const std::string kPatternNameMatMulBiasAddSplit = "MatmulBiasAddSplit";
   const std::string kPatternNameMatMulBiasAddSplitSilu = "MatmulBiasAddSplitSilu";
   const std::string kPatternNameQuantbatchmatmulSplit = "QuantbatchmatmulSplit";
   const std::string kPatternNameQuantbatchmatmulSplitSilu = "QuantbatchmatmulSplitSilu";
 
   std::map<size_t, std::map<std::string, std::string>> PatternPrimMap = {
-    {
-      kMatmulQkvSplitSizeLen,
-      {{kPatternNameMatMulSplit, kPrimNameMatmulSplitOut3},
-       {kPatternNameMatMulBiasAddSplit, kPrimNameMatmulBiasSplitOut3},
-       {kPatternNameQuantbatchmatmulSplit, kPrimNameQuantbatchmatmulSplitOut3}},
-    },
-
+    {kMatmulQkvSplitSizeLen,
+     {{kPatternNameMatMulSplit, kPrimNameMatmulSplitOut3},
+      {kPatternNameMatMulBiasAddSplit, kPrimNameMatmulBiasSplitOut3},
+      {kPatternNameQuantbatchmatmulSplit, kPrimNameQuantbatchmatmulSplitOut3},
+      {kPatternNameMatMulSplitSiluFastgeluAddMul, kPrimNameMatmulSplitSiluFastgeluAddMulOut1}}},
     {kMatmulFfnSplitSizeLen,
      {{kPatternNameMatMulSplit, kPrimNameMatmulSplitOut2},
       {kPatternNameMatMulSplitSilu, kPrimNameMatmulSplitSiluOut2},
       {kPatternNameMatMulBiasAddSplit, kPrimNameMatmulBiasSplitOut2},
       {kPatternNameMatMulBiasAddSplitSilu, kPrimNameMatmulBiasSplitSiluOut2},
       {kPatternNameQuantbatchmatmulSplit, kPrimNameQuantbatchmatmulSplitOut2},
-      {kPatternNameQuantbatchmatmulSplitSilu, kPrimNameQuantbatchmatmulSplitSiluOut2}}}};
+      {kPatternNameQuantbatchmatmulSplitSilu, kPrimNameQuantbatchmatmulSplitSiluOut2},
+      {kPatternNameMatMulSplitSiluMul, kPrimNameMatmulSplitSiluMulOut1}}}};
 };
 }  // namespace opt
 }  // namespace mindspore
