@@ -22,7 +22,7 @@
 #include "runtime/pynative/op_runner.h"
 #include "runtime/device/device_address_utils.h"
 
-namespace mindspore::mt {
+namespace ms {
 using TensorImpl = mindspore::tensor::Tensor;
 
 Tensor::Tensor(const std::shared_ptr<TensorImpl> &impl) : impl_(impl) { MS_EXCEPTION_IF_NULL(impl); }
@@ -49,14 +49,14 @@ size_t Tensor::Size() const { return impl_->Size(); }
 
 Tensor Tensor::Empty(TypeId dtype, const ShapeVector &shape) {
   auto impl = std::make_shared<TensorImpl>(dtype, shape);
-  auto context = MsContext::GetInstance();
+  auto context = mindspore::MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  auto device_target = context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  auto device_context = runtime::OpRunner::GetDeviceContext(device_target);
-  auto stream_id = kernel::pyboost::PyBoostUtils::cur_stream_id();
-  std::vector<tensor::BaseTensorPtr> base_tensor_vec{impl->cast<tensor::BaseTensorPtr>()};
-  runtime::DeviceAddressUtils::CreateOutputTensorAddress(device_context, stream_id, base_tensor_vec);
-  runtime::DeviceAddressUtils::MallocForOutputs(device_context, base_tensor_vec);
+  auto device_target = context->get_param<std::string>(mindspore::MS_CTX_DEVICE_TARGET);
+  auto device_context = mindspore::runtime::OpRunner::GetDeviceContext(device_target);
+  auto stream_id = mindspore::kernel::pyboost::PyBoostUtils::cur_stream_id();
+  std::vector<mindspore::tensor::BaseTensorPtr> base_tensor_vec{impl->cast<mindspore::tensor::BaseTensorPtr>()};
+  mindspore::runtime::DeviceAddressUtils::CreateOutputTensorAddress(device_context, stream_id, base_tensor_vec);
+  mindspore::runtime::DeviceAddressUtils::MallocForOutputs(device_context, base_tensor_vec);
   return Tensor(impl);
 }
-}  // namespace mindspore::mt
+}  // namespace ms

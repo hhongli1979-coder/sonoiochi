@@ -23,31 +23,21 @@ def random_input(shape, dtype):
     return np.array(np.random.randn(*shape), dtype=dtype)
 
 
-class CpuOpBuilder(ops.CustomOpBuilder):
-    OP_NAME = "custom_op_cpu"
-
-    def __init__(self):
-        super(CpuOpBuilder, self).__init__(self.OP_NAME)
-
-    def sources(self):
-        return ['aot_test_files/pybind_op_cpu.cpp']
-
-
 class MyCell(mindspore.nn.Cell):
     def __init__(self):
         super(MyCell, self).__init__()
         self.mul = ops.Mul()
-        op_builder = CpuOpBuilder()
-        self.op1 = op_builder.load().op1
-        self.op2 = op_builder.load().op2
-        self.op3 = op_builder.load().op3
+        my_ops = ops.CustomOpBuilder("custom_op_cpu", "aot_test_files/pybind_op_cpu.cpp", "CPU").load()
+        self.op1 = my_ops.op1
+        self.op2 = my_ops.op2
+        self.op3 = my_ops.op3
 
     def construct(self, x, w):
         out = self.mul(x, w)
         ret1 = self.op1(out, out, 10)
-        ret2 = self.op2(out, ret1, 3)
-        ret3 = self.op3(ret2, ret1)
-        return self.mul(ret3, ret3)
+        ret2 = self.op2(out, ret1, 3.5)
+        ret3_0, ret3_1 = self.op3(ret2, ret1)
+        return self.mul(ret3_0, ret3_1)
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level2', card_mark='onecard', essential_mark='unessential')
@@ -59,13 +49,14 @@ def test_cpu_case1():
     """
     def calc_np(x, w):
         out = x * w
-        ret1 = (out + out) * 10
-        ret2 = (out - ret1) * 3
-        ret3 = ret2 + ret1
-        return ret3 * ret3
+        ret1 = (out + out) * np.array([10], dtype=np.int32)
+        ret2 = (out - ret1) * np.array([3.5], dtype=np.float32)
+        ret3_0 = ret2 + ret1
+        ret3_1 = ret2 * ret1
+        return ret3_0 * ret3_1
     shape = (4, 5)
-    net = MyCell()
     mindspore.context.set_context(mode=mindspore.PYNATIVE_MODE, device_target="CPU")
+    net = MyCell()
     x = np.array(np.random.randn(*shape), dtype=np.float32)
     w = np.array(np.random.randn(*shape), dtype=np.float32)
     output = net(mindspore.tensor(x), mindspore.tensor(w))
