@@ -15,8 +15,10 @@ var_mean:
             dtype: bool
             default: False
     returns:
-        output:
-            dtype: tuple[tensor]
+        var:
+            dtype: tensor
+        mean:
+            dtype: tensor
     class:
         name: VarMean
     function:
