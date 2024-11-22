@@ -419,11 +419,22 @@ int QuickStart(int argc, const char **argv) {
   auto &device_list = context->MutableDeviceInfo();
 
 #ifdef ENABLE_ASCEND
+  uint32_t device_id = 0;
   auto device_info = std::make_shared<mindspore::AscendDeviceInfo>();
+  auto device_id_env = std::getenv("ASCEND_DEVICE_ID");
+  if (device_id_env != nullptr) {
+    try {
+      device_id = static_cast<uint32_t>(std::stoul(device_id_env));
+    } catch (std::invalid_argument &e) {
+      MS_LOG(WARNING) << "Invalid device id env:" << device_id_env << ". Set default device id 0.";
+    }
+    MS_LOG(INFO) << "Ascend device_id = " << device_id;
+  }
+  device_info->SetDeviceID(device_id);
 #else
   auto device_info = std::make_shared<mindspore::GPUDeviceInfo>();
-#endif
   device_info->SetDeviceID(0);
+#endif
   if (device_info == nullptr) {
     std::cerr << "New CPUDeviceInfo failed." << std::endl;
     return -1;
