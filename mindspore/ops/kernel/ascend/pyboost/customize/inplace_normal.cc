@@ -25,24 +25,20 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-namespace {
-double GetScalarValue(const std::shared_ptr<Scalar> &scalar, const string &scalar_name) {
-  if (scalar->isa<BoolImm>()) {
-    return GetValue<bool>(scalar);
-  } else if (scalar->isa<Int32Imm>()) {
-    return GetValue<int32_t>(scalar);
+float GetScalarValueToFloat(const std::shared_ptr<Scalar> &scalar, const string &scalar_name) {
+  if (scalar->isa<Int32Imm>()) {
+    return static_cast<float>(GetValue<int32_t>(scalar));
   } else if (scalar->isa<Int64Imm>()) {
-    return GetValue<int64_t>(scalar);
+    return static_cast<float>(GetValue<int64_t>(scalar));
+  } else if (scalar->isa<FP64Imm>()) {
+    return static_cast<float>(GetValue<double>(scalar));
   } else if (scalar->isa<FP32Imm>()) {
     return GetValue<float>(scalar);
-  } else if (scalar->isa<FP64Imm>()) {
-    return GetValue<double>(scalar);
   } else {
     MS_EXCEPTION(TypeError) << "For Pyboost InplaceNormal, the input " << scalar_name
                             << " does not support dtype: " << scalar->type_name();
   }
 }
-}  // namespace
 
 tensor::BaseTensorPtr InplaceNormalAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
                                                    const ScalarPtr &mean, const ScalarPtr &std,
@@ -55,8 +51,9 @@ tensor::BaseTensorPtr InplaceNormalAscendCustomize(const std::shared_ptr<OpRunne
     auto device_context = op->device_context();
     // Malloc for input tensors
     PyBoostUtils::MallocOpInputs(device_context, input);
-    double mean_value = GetScalarValue(mean, "mean");
-    double std_value = GetScalarValue(std, "std");
+    // For the aclnnInplacenormal operator, mean and std must be of the float type.
+    float mean_value = GetScalarValueToFloat(mean, "mean");
+    float std_value = GetScalarValueToFloat(std, "std");
     auto [seed_value, offset_value] = UpdateGeneratorState(seed, offset);
 
     MS_LOG(DEBUG) << "InplaceNormal launch start";
