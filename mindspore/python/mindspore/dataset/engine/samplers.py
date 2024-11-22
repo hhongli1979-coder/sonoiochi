@@ -72,7 +72,7 @@ def select_sampler(num_samples, input_sampler, shuffle, num_shards, shard_id):
             return DistributedSampler(num_shards, shard_id, shuffle=shuffle, num_samples=num_samples)
         # If shuffle is not specified, sharding disabled, use random sampler
         if num_samples is not None and num_samples != 0:
-            return RandomSampler(replacement=True, num_samples=num_samples)
+            return RandomSampler(replacement=False, num_samples=num_samples)
         return RandomSampler(num_samples=num_samples)
     if shuffle is True:
         if num_shards is not None:
@@ -80,7 +80,7 @@ def select_sampler(num_samples, input_sampler, shuffle, num_shards, shard_id):
             return DistributedSampler(num_shards, shard_id, shuffle=shuffle, num_samples=num_samples)
         # If shuffle enabled, sharding disabled, use random sampler
         if num_samples is not None:
-            return RandomSampler(replacement=True, num_samples=num_samples)
+            return RandomSampler(replacement=False, num_samples=num_samples)
         return RandomSampler(num_samples=num_samples)
     if num_shards is not None:
         # If shuffle disabled, sharding enabled, use distributed sequential sampler
