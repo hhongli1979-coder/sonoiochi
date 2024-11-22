@@ -3063,7 +3063,7 @@ REG_BPROP_BUILDER("AddcdivExt").SetBody(BODYFUNC(ib) {
   auto out = ib->GetInput(kIndex4);
   auto dout = ib->GetInput(kIndex5);
   
-  MS_LOG(DEBUG) << ib->GetType(value)
+  MS_LOG(DEBUG) << ib->GetDType(value);
 
   auto bc_dinput = dout;
 
