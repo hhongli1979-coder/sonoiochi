@@ -31,6 +31,7 @@
 #include "mindspore/ccsrc/runtime/hardware/device_context.h"
 #include "utils/anf_utils.h"
 #include "utils/ms_context.h"
+#include "utils/ms_utils.h"
 namespace mindspore {
 namespace compile {
 namespace {
@@ -928,7 +929,9 @@ std::vector<GraphSegmentPtr> GraphPartition::Partition(const FuncGraphPtr &graph
     } else if (node->isa<CNode>()) {
       std::string cur_target = GetCNodeTarget(node);
       std::string cur_graph_group = common::AnfAlgo::GetGraphSplitGroup(node);
-      ProcessNodeToSegments(cur_target, last_target, &segment_nodes, &segments, &node_to_segment);
+      if (!common::IsDisableRuntimeConfig(common::kRuntimeMultiTargetPartition)) {
+        ProcessNodeToSegments(cur_target, last_target, &segment_nodes, &segments, &node_to_segment);
+      }
       ProcessNodeToSegments(cur_graph_group, graph_group, &segment_nodes, &segments, &node_to_segment);
       graph_group = cur_graph_group;
       last_target = cur_target;

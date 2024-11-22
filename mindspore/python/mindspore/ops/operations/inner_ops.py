@@ -14,11 +14,12 @@
 # ============================================================================
 
 """inner_ops"""
-
+import os
 from mindspore import _checkparam as validator
 from mindspore.common import dtype as mstype
 from mindspore.ops.primitive import prim_attr_register, PrimitiveWithInfer, Primitive
 from mindspore.ops import signature as sig
+from mindspore.parallel.shard import Layout
 
 
 class Randperm(Primitive):
@@ -695,3 +696,16 @@ class KVCacheMgr(Primitive):
     def __init__(self):
         self.init_prim_io_names(inputs=['past', 'cur', 'index'], outputs=['past'])
         self.add_prim_attr('side_effect_mem', True)
+
+class DropoutExt(Primitive):
+    @prim_attr_register
+    def __init__(self):
+        self.add_prim_attr("side_effect_hidden", True)
+        parallel_config_str = os.getenv("MS_PARALLEL_CONFIG")
+        parallel_config = [int(num.strip()) for num in parallel_config_str.split(',')]
+        layout = Layout((parallel_config[0], parallel_config[1], parallel_config[2]), ("dp", "mp", "sp"))
+        self.shard(in_strategy=(layout("mp", "sp"), layout("None"), layout("None"), layout("None")), out_strategy=(layout("mp", "sp"), layout("mp")))
+        self.add_prim_attr("self_define_shard", True)
+
+    def __call__(self, input, p, seed, offset):
+        return _convert_stub(pyboost_dropout_ext(self, [input, p, seed, offset]))
