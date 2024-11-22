@@ -30,6 +30,7 @@ from mindspore.ops import functional as F
 from mindspore.ops.function.nn_func import interpolate_ext
 from mindspore.ops.auto_generate import unfold_ext
 from mindspore.ops.operations import _inner_ops as inner
+from mindspore.ops.operations import inner_ops as inner_op
 from mindspore.ops.primitive import constexpr, Primitive, _primexpr
 from mindspore.common.parameter import Parameter
 from mindspore._extends import cell_attr_register
@@ -265,6 +266,7 @@ class DropoutExt(Cell):
 
         seed, offset = default_generator._step(self.generator_step)  # pylint: disable=protected-access
         out, _ = dropout_ext_op(x, self.p, seed, offset)
+        out, _ = inner_op.DropoutExt()(x, self.p, seed, offset)
         return out
 
 
