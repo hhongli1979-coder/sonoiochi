@@ -128,8 +128,8 @@ class TensorPy {
   static TensorPtr MakePersistentDataTensorOfNumpy(const py::array &input, const py::int_ slice_num);
 
   static py::object Item(const Tensor &tensor);
-  static py::object Item(const Tensor &tensor, const int index);
-  static py::object Item(const Tensor &tensor, const py::tuple &index);
+  static py::object ItemWithIndex(const Tensor &tensor, const int index);
+  static py::object ItemWithTupleIndex(const Tensor &tensor, const py::tuple &index);
 
   static py::bytes GetBytes(const Tensor &tensor);
 

@@ -608,7 +608,7 @@ py::object TensorPy::Item(const Tensor &tensor) {
   }
 }
 
-py::object TensorPy::Item(const Tensor &tensor, const int index) {
+py::object TensorPy::ItemWithIndex(const Tensor &tensor, const int index) {
   auto tensor_element_count = tensor.data().size();
   if (tensor_element_count <= index) {
     MS_LOG(EXCEPTION) << "Out of the length of tensor. Tensor length is: " << tensor_element_count
@@ -651,7 +651,7 @@ py::object TensorPy::Item(const Tensor &tensor, const int index) {
   }
 }
 
-py::object TensorPy::Item(const Tensor &tensor, const py::tuple &index) {
+py::object TensorPy::ItemWithTupleIndex(const Tensor &tensor, const py::tuple &index) {
   int flatten_index = 0;
   ShapeVector shape = tensor.shape();
   const size_t shape_size = shape.size();
@@ -958,11 +958,9 @@ void RegMetaTensor(const py::module *m) {
     .def("_get_flattened_tensors", Tensor::GetFlattenedTensors)
     .def("_get_fusion_size", Tensor::GetFusionSize)
     .def("_is_test_stub", Tensor::CheckStub)
-    .def("item", static_cast<py::object (*)(const Tensor &)>(&TensorPy::Item), "get scalar from tensor, index is None")
-    .def("item", static_cast<py::object (*)(const Tensor &, const int)>(&TensorPy::Item),
-         "get scalar from tensor, dtype of index is int")
-    .def("item", static_cast<py::object (*)(const Tensor &, const py::tuple &)>(&TensorPy::Item),
-         "get scalar from tensor, dtype of index is tuple")
+    .def("item", &TensorPy::Item, "get scalar from tensor, index is None")
+    .def("item", &TensorPy::ItemWithIndex, "get scalar from tensor, dtype of index is int")
+    .def("item", &TensorPy::ItemWithTupleIndex, "get scalar from tensor, dtype of index is tuple")
     .def("from_numpy", TensorPy::MakeTensorOfNumpy, R"mydelimiter(
                              Creates a Tensor from a numpy.ndarray without copy.
 
