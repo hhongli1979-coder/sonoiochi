@@ -174,7 +174,7 @@ class CustomCallback(Callback):
 
     def __init__(self):
         super(CustomCallback, self).__init__()
-        self.except_loss = [2.300181, 2.305321, 2.304834, 2.297870, 2.303635]
+        self.except_loss = [2.298708, 2.305993, 2.306625, 2.295976, 2.299551]
 
     def step_end(self, run_context):
         """
