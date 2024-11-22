@@ -30,6 +30,7 @@ from mindspore.ops import functional as F
 from mindspore.ops.function.nn_func import interpolate_ext
 from mindspore.ops.auto_generate import unfold_ext
 from mindspore.ops.operations import _inner_ops as inner
+from mindspore.ops.operations import inner_ops as inner_op
 from mindspore.ops.primitive import constexpr, Primitive, _primexpr
 from mindspore.common.parameter import Parameter
 from mindspore._extends import cell_attr_register
@@ -258,13 +259,14 @@ class DropoutExt(Cell):
         super(DropoutExt, self).__init__()
         self.p = p
         self.generator_step = Tensor(1, mstype.int64)
+        self.prim_op = inner_op.DropoutExt()
 
     def construct(self, x):
         if not self.training or self.p == 0:
             return x
 
         seed, offset = default_generator._step(self.generator_step)  # pylint: disable=protected-access
-        out, _ = dropout_ext_op(x, self.p, seed, offset)
+        out, _ = self.prim_op(x, self.p, seed, offset)
         return out
 
 
@@ -1277,6 +1279,7 @@ class UnfoldExt(Cell):
         >>> print(output.shape)
         (4, 36, 900)
     """
+
     def __init__(self, kernel_size, dilation=1, padding=0, stride=1):
         super(UnfoldExt, self).__init__()
         self.kernel_size = kernel_size
@@ -1307,6 +1310,7 @@ class Fold(Cell):
         >>> print(output.shape)
         (16, 16, 8, 8)
     """
+
     def __init__(self, output_size, kernel_size, dilation=1, padding=0, stride=1):
         super(Fold, self).__init__()
         self.output_size = output_size
