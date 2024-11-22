@@ -43,7 +43,7 @@ from mindspore.ops.operations.math_ops import Ormqr
 from mindspore.ops.operations.math_ops import DivMod
 from mindspore.ops.operations.array_ops import MatrixSetDiagV3, Transpose
 from mindspore.ops.auto_generate import (minimum, maximum, mul, muls, sin, sinc, sinh, cummax, real, conj, add, sub, cos,
-                                         cosh, nan_to_num, norm_op, lp_norm_v2_op, addbmm_op, frac_ext,
+                                         cosh, nan_to_num, norm_op, lp_norm_v2_op, addbmm_op, addmm_op, frac_ext,
                                          matrix_exp, sqrt, rsqrt, square, trace, nextafter, abs, acos, acosh, angle,
                                          asin, asinh, atan, atan2, atanh, ceil, equal, erf, erfc, erfinv, exp, expm1,
                                          floor, floor_divide, floor_mod, gcd, greater, greater_equal, less, less_equal,
@@ -5133,6 +5133,52 @@ def addbmm_ext(input, batch1, batch2, *, beta=1, alpha=1):
          [1621. 1745. 1869.]]
     """
     return addbmm_op(input, batch1, batch2, beta, alpha)
+
+
+def addmm_ext(input, mat1, mat2, *, beta=1, alpha=1):
+    r"""
+    Performs a matrix multiplication of the 2-D matrices mat1 and mat2. The matrix input is added to the final result.
+    The formula is defined as follows:
+
+    .. math::
+        output = \beta input + \alpha (mat1 @ mat2)
+
+    warning:
+        This is an experimental API that is subject to change or deletion.
+
+    Args:
+        input (Tensor): matrix to be added, the shape must be broadcastable with mat1 @ mat2.
+        mat1 (Tensor): the first matrix to be matrix multiplied, must be 2-D Tensor, with the same shape of the input.
+        mat2 (Tensor): the second matrix to be matrix multiplied, must be 2-D Tensor, with the same shape of the input.
+
+    Keyword Args:
+        beta (Union[float, int], optional): multiplier for input. Default: ``1`` .
+        alpha (Union[float, int], optional): multiplier for :math:`mat1 @ mat2`. Default: ``1`` .
+
+    Returns:
+        Tensor, with the same dtype as `input` and the same shape as mat1 @ mat2.
+
+    Raises:
+        TypeError: If the type of `input`, `mat1` or `mat2` is not Tensor.
+        TypeError: If the types of `input`, `mat1`, `mat2` are different.
+        ValueError: If `mat1` and `mat2` are not 2-D tensors.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor, mint
+        >>> input = Tensor(np.ones([3, 3]).astype(np.float32))
+        >>> mat1 = Tensor(np.ones([3, 4]).astype(np.float32))
+        >>> mat2 = Tensor(np.ones([4, 3]).astype(np.float32))
+        >>> output =  ops.function.math_func.addmm_ext(input, mat1, mat2)
+        >>> print(output)
+        [[5. 5. 5.]
+         [5. 5. 5.]
+         [5. 5. 5.]]
+    """
+    return addmm_op(input, mat1, mat2, beta, alpha)
 
 
 def addmm(input, mat1, mat2, *, beta=1, alpha=1):
