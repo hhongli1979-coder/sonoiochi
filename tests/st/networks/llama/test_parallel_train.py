@@ -45,6 +45,7 @@ def test_train():
     Description: Test context parallel trainer for train.
     Expectation: AssertionError
     """
+    os.environ['MS_DEV_RUNTIME_CONF'] = "view:fasle"
     os.environ['ASCEND_HOME_PATH'] = "/usr/local/Ascend/latest"
     sh_path = os.path.split(os.path.realpath(__file__))[0]
     os.system(f"source {sh_path}/env.sh")
@@ -62,3 +63,4 @@ def test_train():
     with Pool(len(commands)) as pool:
         results = list(pool.imap(run_command, commands))
     check_results(commands, results)
+    os.environ.pop('MS_DEV_RUNTIME_CONF')

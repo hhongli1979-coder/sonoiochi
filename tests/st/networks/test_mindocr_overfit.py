@@ -234,13 +234,14 @@ def test_crnn_vgg7_1p():
     Description: Test crnn_vgg7 1p overfit training, check the start loss and end loss after 300 steps.
     Expectation: No exception.
     """
+    os.environ['MS_DEV_RUNTIME_CONF'] = "view:fasle"
     args, config = parse_args_and_config(
         [f"--config={workspace}/mindocr/configs/rec/crnn/crnn_vgg7.yaml"]
     )
     config = Dict(config)
 
     loss_start, loss_end, _, _ = main_test_process(args, config)
-
+    os.environ.pop('MS_DEV_RUNTIME_CONF')
     assert (
         71.89 <= loss_start <= 71.99
     ), f"Loss start should in [71.89, 71.99], but got {loss_start}"

@@ -2158,6 +2158,10 @@ bool AnfAlgo::IsNopNode(const AnfNodePtr &node) {
   if (!input0->isa<ValueNode>()) {
     return false;
   }
+  if (cnode->HasAttr("enable_view")) {
+    // Do not skip view node when enable_view.
+    return false;
+  }
   bool is_nop_node = false;
   if (AnfAlgo::HasNodeAttr(kAttrNopOp, cnode)) {
     is_nop_node = AnfAlgo::GetNodeAttr<bool>(cnode, kAttrNopOp);

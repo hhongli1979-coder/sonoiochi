@@ -312,6 +312,14 @@ bool SymbolEngineExtender::ExtendNode(const AnfNodePtr &node, const FuncGraphPtr
     MS_LOG(DEBUG) << "The node " << new_cnode->DebugString() << " is not dynamic shape";
     return false;
   }
+  if (fg->has_attr("enable_view")) {
+    auto inner_kernel_info = fg->output()->kernel_info();
+    MS_EXCEPTION_IF_NULL(inner_kernel_info);
+    auto out_in = dynamic_cast<device::KernelInfo *>(inner_kernel_info)->out_in_ref_map();
+    MS_EXCEPTION_IF_NULL(new_cnode->kernel_info());
+    auto new_node_kernel_info = dynamic_cast<device::KernelInfo *>(new_cnode->kernel_info());
+    new_node_kernel_info->set_ref_map(false, out_in);
+  }
   auto fuse_op_name = GkUtils::ExtractGraphKernelName(nodes, "", "packet");
   fg->set_attr(kAttrKernelPacketNode, MakeValue(fuse_op_name));
   fg->set_attr("only_depend_shape", FindOnlyDependShapeInputs(fg));
