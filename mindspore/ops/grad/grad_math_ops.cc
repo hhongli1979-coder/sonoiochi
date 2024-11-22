@@ -3062,7 +3062,7 @@ REG_BPROP_BUILDER("AddcdivExt").SetBody(BODYFUNC(ib) {
   auto value = ib->GetInput(kIndex3);
   auto out = ib->GetInput(kIndex4);
   auto dout = ib->GetInput(kIndex5);
-  auto value_value = value->value;
+  auto value_value = value->Value;
   auto bc_dinput = dout;
 
   if(input->need_compute_grad_out()){
