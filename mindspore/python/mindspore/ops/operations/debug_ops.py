@@ -13,13 +13,14 @@
 # limitations under the License.
 # ============================================================================
 """debug_ops"""
-import os
 import stat
+from pathlib import Path
 
 import numpy as np
 from mindspore import log as logger
 from mindspore._c_expression import security, HookType
 from mindspore._c_expression import Tensor as Tensor_
+from mindspore._c_dumpcontrol import _process_file
 from mindspore import _checkparam as validator
 from mindspore.common import dtype as mstype
 from mindspore.common.parameter import Parameter
@@ -30,7 +31,6 @@ from mindspore.ops import operations as P
 
 
 SUMMARY_TENSOR_CACHE = []
-TENSORDUMP_ID = 0
 
 
 def _cache_summary_data(op_name, define_name, tensor):
@@ -317,29 +317,26 @@ class TensorDump(Primitive):
         self.add_prim_attr("side_effect_io", True)
         self.add_prim_attr("channel_name", "ms_tensor_dump")
 
+    def _save_file(self, file, data):
+        file = Path(file)
+        if file.exists():
+            file.chmod(stat.S_IWUSR)
+        np.save(file, data)
+        file.chmod(stat.S_IRUSR)
+
     def __call__(self, file, input_x):
         validator.check_value_type('file', file, [str], self.__class__.__name__)
         if not file:
             raise ValueError("For 'TensorDump', the input argument[file] cannot be an empty string.")
         validator.check_value_type('input_x', input_x, [Tensor], self.__class__.__name__)
-        global TENSORDUMP_ID
-        npy_suffix = ".npy"
+
         dtype = input_x.dtype
+        file = _process_file(file, str(dtype))
+        if not file:
+            return
         if dtype == mstype.bfloat16:
             input_x = P.Cast()(input_x, mstype.float32)
-        directory, filename = os.path.split(file)
-        if directory and not os.path.exists(directory):
-            os.makedirs(directory, mode=0o700, exist_ok=True)
-        if filename.endswith(npy_suffix):
-            filename = filename[:-len(npy_suffix)]
-        new_filename = f"{filename}_{dtype}_{TENSORDUMP_ID}"
-        new_file = os.path.join(directory, new_filename)
-        new_file += npy_suffix
-        if os.path.exists(new_file):
-            os.chmod(new_file, stat.S_IWUSR)
-        np.save(new_file, input_x.asnumpy())
-        os.chmod(new_file, stat.S_IRUSR)
-        TENSORDUMP_ID += 1
+        self._save_file(file, input_x.asnumpy())
 
 
 class HistogramSummary(Primitive):

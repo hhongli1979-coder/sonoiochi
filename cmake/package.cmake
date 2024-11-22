@@ -51,7 +51,7 @@ install(
 )
 
 install(
-    TARGETS _data_dump
+    TARGETS _c_dumpcontrol
     DESTINATION ${INSTALL_BASE_DIR}
     COMPONENT mindspore
 )
