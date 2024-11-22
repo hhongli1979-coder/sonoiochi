@@ -37,12 +37,6 @@ bool MultiAscendCommunicationGroup::Initialize(void *root_info) {
     MS_LOG(INFO) << "Successfully initialize LCCL group " << name_;
   }
 #endif
-  if (device::ascend::EnableDvmComm() && dvm_group_ != nullptr) {
-    if (!dvm_group_->Initialize(root_info)) {
-      MS_LOG(ERROR) << "Failed to initialize LCCL group";
-      return false;
-    }
-  }
   if (!hccl_group_->Initialize(root_info)) {
     MS_LOG(ERROR) << "Failed to initialize HCCL group " << name_;
     return false;
@@ -61,12 +55,6 @@ bool MultiAscendCommunicationGroup::Finalize() {
     MS_LOG(INFO) << "Successfully finalize LCCL group " << name_;
   }
 #endif
-  if (device::ascend::EnableDvmComm() && dvm_group_ != nullptr) {
-    if (!dvm_group_->Finalize()) {
-      MS_LOG(ERROR) << "Failed to finalize LCCL group";
-      return false;
-    }
-  }
   if (!hccl_group_->Finalize()) {
     MS_LOG(ERROR) << "Failed to finalize HCCL group" << name_;
     return false;
