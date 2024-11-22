@@ -569,7 +569,8 @@ TensorPtr TensorPy::ConvertBytesToTensor(const py::bytes &bytes_obj, const py::t
 py::object TensorPy::Item(const Tensor &tensor) {
   auto tensor_element_count = tensor.data().size();
   if (tensor_element_count != 1) {
-    MS_LOG(EXCEPTION) << "For tensor.item, the size of tensor should be 1, but got " << tensor_element_count;
+    MS_LOG(EXCEPTION) << "For tensor.item, the size of tensor should be 1, but got "
+                      << tensor_element_count << ".";
   }
   tensor.data_sync();
   auto data_type = tensor.data_type();
@@ -603,7 +604,7 @@ py::object TensorPy::Item(const Tensor &tensor) {
     case TypeId::kNumberTypeBool:
       return py::cast(*static_cast<bool *>(data));
     default:
-      MS_LOG(ERROR) << "Not support tensor data type: " << data_type;
+      MS_LOG(ERROR) << "Not support tensor data type: " << data_type << ".";
       return py::none();
   }
 }
@@ -613,7 +614,7 @@ py::object TensorPy::Item(const Tensor &tensor, const int index) {
   auto tensor_element_count = tensor.data().size();
   if (tensor_element_count <= index) {
     MS_LOG(EXCEPTION) << "Out of the length of tensor.  Tensor lenght is: "
-                      << tensor_element_count << " but got index: " << index;
+                      << tensor_element_count << " but got index: " << index << ".";
   }
   tensor.data_sync();
   auto data_type = tensor.data_type();
@@ -647,19 +648,29 @@ py::object TensorPy::Item(const Tensor &tensor, const int index) {
     case TypeId::kNumberTypeBool:
       return py::cast(*(static_cast<bool *>(data) + index));
     default:
-      MS_LOG(ERROR) << "Not support tensor data type: " << data_type;
+      MS_LOG(ERROR) << "Not support tensor data type: " << data_type << ".";
       return py::none();
   }
 }
 
 
 py::object TensorPy::Item(const Tensor &tensor, const py::tuple &index) {
-  int flatten_index = 1;
-  const size_t size = index.size();
-  for (size_t i = 0; i < size; ++i) {
-    flatten_index *= (index[i].cast<int>() + 1);
+  int flatten_index = 0;
+  ShapeVector shape = tensor.shape();
+  const size_t shape_size = shape.size();
+  if(shape_size != index.size()) {
+    MS_LOG(ERROR) << "The shape of input index should be equal to the shape of tensor: "
+                  << shape_size << " But the shape of input index is: " << index.size() << ".";
   }
-  return Item(tensor, flatten_index-1);
+  vector<int> element_count_for_dim(shape_size, 0);
+  element_count_for_dim[shape_size-1] = 1;
+  for (int i = shape_size - 2; i >= 0; i--) {
+    element_count_for_dim[i] = shape[i+1] * element_count_for_dim[i+1];
+  }
+  for (size_t i = 0; i < shape_size; ++i) {
+    flatten_index += (index[i].cast<int>() * element_count_for_dim[i]);
+  }
+  return Item(tensor, flatten_index);
 }
 
 py::array TensorPy::SyncAsNumpy(const Tensor &tensor) {
