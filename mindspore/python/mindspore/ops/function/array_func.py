@@ -535,7 +535,7 @@ def reverse(x, axis):
 
 def empty(size, *, dtype=None, device=None):
     r"""
-    Creates a tensor with uninitialized data, whose shape, type and device are described by the argument `size`,
+    Creates a tensor with uninitialized data, whose shape, dtype and device are described by the argument `size`,
     `dtype` and `device` respectively.
 
     .. warning::
@@ -555,7 +555,7 @@ def empty(size, *, dtype=None, device=None):
         Tensor, whose dtype and size are defined by input.
 
     Raises:
-        TypeError: If `size` is neither an int nor an tuple or list of int.
+        TypeError: If `size` is neither an int nor a tuple or list of int.
 
     Supported Platforms:
         ``Ascend``
@@ -573,7 +573,7 @@ def empty(size, *, dtype=None, device=None):
 
 def empty_like(input, *, dtype=None, device=None):
     r"""
-    Returns an uninitialized Tensor with the same shape as the `input`. Its type is specified by `dtype` and its
+    Returns an uninitialized Tensor with the same shape as the `input`. Its dtype is specified by `dtype` and its
     device is specified by `device`.
 
     .. warning::
@@ -583,14 +583,14 @@ def empty_like(input, *, dtype=None, device=None):
         input (Tensor): Tensor of any dimension.
 
     Keyword Args:
-        dtype (class:`mindspore.dtype`, optional): The specified dtype of the output tensor. If `dtype = None`, the
+        dtype (:class:`mindspore.dtype`, optional): The specified dtype of the output tensor. If `dtype = None`, the
             tensor will have the same dtype as input `input`. Default ``None``.
         device (string, optional): The specified device of the output tensor. Support ``CPU`` and ``Ascend``. If
             `device = None`, the tensor will have the same device as input `input` and if the device of the input
             tensor is not defined, `mindspore.context.device_target` will be used. Default ``None``.
 
     Returns:
-        Tensor, has the same shape, type and device as `input` but with uninitialized data.
+        Tensor, has the same shape, type and device as `input` but with uninitialized data (May be a random value).
 
     Raises:
         TypeError: If `input` is not a Tensor.
