@@ -114,7 +114,10 @@ bool HcomUtil::GetHcomCount(const PrimitivePtr &primitive, const vector<HcclData
   size_t rank_size = 1;
 
   bool is_reduce_scatter =
-    primitive->name() == kReduceScatterOpName || primitive->name() == ops::kNameInnerCommReduceScatter;
+    primitive->name() == kReduceScatterOpName || primitive->name() == ops::kNameInnerCommReduceScatter ||
+    primitive->name() == ops::kNameDistCommReduceScatterTensor ||
+    primitive->name() == ops::kNameDistCommScatterTensor || primitive->name() == ops::kNameDistCommReduceScatter ||
+    primitive->name() == ops::kNameDistCommScatter;
   if (rank_size_opt.has_value()) {
     rank_size = LongToSize(rank_size_opt.value());
   } else if (is_reduce_scatter) {
