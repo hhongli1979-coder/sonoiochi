@@ -483,3 +483,29 @@ AnfNodeWeakPtrList SuccDeeperWithAttrGraph(const AnfNodePtr &node) {
   return {};
 }
 }  // namespace mindspore
+
+
+#include <chrono>
+long long hzk_GetCurrentMillis() {
+  auto now = std::chrono::steady_clock::now();
+  auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch());
+  return duration.count();
+}
+
+int hzk_level = 0;
+
+inline void hzk_timer(const std::string& timer_name, bool is_start) {
+  if (is_start == true) hzk_level += 1;
+
+  std::string temp = "-";
+  std::string indent;
+  for (int i = 0; i < hzk_level; ++i) {
+    indent += temp;
+  }
+
+  std::string start_or_end = is_start ? "^" : "V";
+
+  MS_LOG(WARNING) << "@@@|" << indent << "|" << start_or_end << "|" << timer_name << "|" << hzk_GetCurrentMillis();
+
+  if (is_start == false) hzk_level -= 1;
+}

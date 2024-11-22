@@ -30,6 +30,7 @@
 #include "utils/log_adapter.h"
 #include "utils/phase.h"
 #include "utils/llm_manager.h"
+#include "include/common/utils/utils.h"
 #include "include/common/utils/convert_utils.h"
 #include "include/backend/distributed/recovery/recovery_context.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
@@ -39,14 +40,8 @@
 #endif
 #include "utils/profile.h"
 
-#include <chrono>
 #include <iostream>
 
-long long GetCurrentMillis() {
-  auto now = std::chrono::steady_clock::now();
-  auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch());
-  return duration.count();
-}
 
 namespace mindspore {
 namespace runtime {
@@ -59,22 +54,7 @@ constexpr size_t kMapTensorValueIndex = 1;
 constexpr size_t kMapTensorStatusIndex = 2;
 constexpr size_t kPinMemThreshold = 1024 << 10;
 
-int hzk_level = 0;
-inline void hzk_timer(const std::string& timer_name, bool is_start) {
-  if (is_start == true) hzk_level += 1;
 
-  std::string temp = "-";
-  std::string indent;
-  for (int i = 0; i < hzk_level; ++i) {
-      indent += temp;
-  }
-
-  std::string start_or_end = is_start ? "^" : "V";
-
-  MS_LOG(WARNING) << "@@@|" << indent << "|" << start_or_end << "|" << timer_name << "|" << GetCurrentMillis();
-
-  if (is_start == false) hzk_level -= 1;
-}
 
 bool IsEmptySequenceTensor(const TensorPtr &tensor) {
   MS_EXCEPTION_IF_NULL(tensor);
