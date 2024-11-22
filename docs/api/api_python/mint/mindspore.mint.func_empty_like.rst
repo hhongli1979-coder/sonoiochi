@@ -19,7 +19,7 @@ mindspore.mint.empty_like
           默认值 ``None`` 。
 
     返回：
-        Tensor，具有与 `input` 相同的shape，但是数据内容没有初始化（可能是任意值）
+        Tensor，具有与 `input` 相同的shape，但是数据内容没有初始化（可能是任意值）。
 
     异常：
         - **TypeError** - `input` 不是Tensor。
