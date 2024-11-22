@@ -309,12 +309,12 @@ class PagedAttentionTest(PagedAttentionBase):
 
 
 description = {
-    "type": "Type of query/alibi_mask/attention_out. float16 or float32. If type is float32, kernel will caculate with bfloat16.",
+    "type": "Type of query/alibi_mask/attention_out. float16 or float32. If type is float32, kernel will calculate with bfloat16.",
     "layout": "BSH or BNSD. Where H = N * D",
     "b": "Batch size. int",
-    "sq": "Squence length of query. int or list[int]. If sq is int, query will has same squence length every batch. If sq is list[int], squence length of query will be list[idx] in batch[idx], length of list[int] must be equal with batch size.",
-    "skv": "Real Squence length of key_cache and value_cache. max/int/list[int]/rand-1/rand-b. If skv is string of max, skv will be same with max_skv. If skv is int/list[int], skv will be the numbers you set. If skv is string of rand-1/rand-b, skv will generated with random. If skv is int/rand-1, key_cache and value_cache will has same squence length every batch. If skv is list[int]/rand-b, squence length of key_cache and value_cache will be list[idx] in batch[idx], length of list[int] must be equal with batch size.",
-    "max_skv": "Max Squence length of key_cache and value_cache. int.",
+    "sq": "Sequence length of query. int or list[int]. If sq is int, query will has same sequence length every batch. If sq is list[int], sequence length of query will be list[idx] in batch[idx], length of list[int] must be equal with batch size.",
+    "skv": "Real Sequence length of key_cache and value_cache. max/int/list[int]/rand-1/rand-b. If skv is string of max, skv will be same with max_skv. If skv is int/list[int], skv will be the numbers you set. If skv is string of rand-1/rand-b, skv will generated with random. If skv is int/rand-1, key_cache and value_cache will has same sequence length every batch. If skv is list[int]/rand-b, sequence length of key_cache and value_cache will be list[idx] in batch[idx], length of list[int] must be equal with batch size.",
+    "max_skv": "Max Sequence length of key_cache and value_cache. int.",
     "nq": "Number head of query. int.",
     "nkv": "Number head of key_cache and value_cache. int.",
     "d": "Head dim size. int of 16/32/64/128/256.",
