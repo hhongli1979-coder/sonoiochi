@@ -3,11 +3,15 @@ if("${PYTHON_EXECUTABLE}" STREQUAL "")
 else()
     set(PYTHON_EXECUTABLE "${PYTHON_EXECUTABLE}")
 endif()
+set(ENABLE_D "OFF" CACHE STRING "enable ascend pyboost code generate")
+set(ENABLE_CPU "OFF" CACHE STRING "enable cpu pyboost code generate")
+set(ENABLE_GPU "OFF" CACHE STRING "enable gpu pyboost code generate")
 
 # generate operation definition code, include python/mindspore/ops/auto_generate/gen_ops_def.py
 # and ops/op_def/auto_generate/gen_ops_def.cc
 execute_process(COMMAND "${PYTHON_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/../../mindspore/python/mindspore/ops_generate/gen_ops.py"
+        --enable_ascend=${ENABLE_D} --enable_cpu=${ENABLE_CPU} --enable_gpu=${ENABLE_GPU}
         RESULT_VARIABLE STATUS)
 if(NOT STATUS EQUAL "0")
     message(FATAL_ERROR "Generate operator python/c++ definitions FAILED.")

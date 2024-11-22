@@ -15,6 +15,7 @@
 """
 Generate operator definition from ops.yaml
 """
+import argparse
 import copy
 import logging
 import os
@@ -175,7 +176,7 @@ def gen_functional_overload_py(work_path, mint_func_protos, alias_api_mapping):
     generator.generate(work_path, mint_func_protos, alias_api_mapping)
 
 
-def main():
+def main(args):
     current_path = os.path.dirname(os.path.realpath(__file__))
     work_path = os.path.join(current_path, '../../../../')
 
@@ -211,7 +212,8 @@ def main():
     # generate create prim instance helper file
     generate_create_instance_helper_file(work_path, op_protos_with_deprecated)
     # generate pyboost code
-    gen_pyboost_code(work_path, op_protos, doc_yaml_dict, tensor_method_protos, mint_func_protos, alias_api_mapping)
+    gen_pyboost_code(work_path, op_protos, doc_yaml_dict, tensor_method_protos, mint_func_protos, alias_api_mapping,
+                     args)
     # generate aclnn kernelmod register
     generate_aclnn_reg_file(work_path, op_protos)
     # generate tensor_py func code
@@ -276,9 +278,26 @@ def merge_ops_yaml(work_path):
     return doc_yaml_path, ops_yaml_path, deprecated_ops_yaml_path, ops_api_yaml_path, tensor_method_doc_yaml_path
 
 
+def str2bool(b):
+    if b.lower() not in ['on', 'off']:
+        raise Exception(f"Invalid Bool Value: {b}")
+    if b.lower() in ['off']:
+        return False
+    return True
+
+
+def parse_args():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--enable_ascend', default=False, type=str2bool, help='enable ascend')
+    parser.add_argument('--enable_cpu', default=False, type=str2bool, help='enable cpu')
+    parser.add_argument('--enable_gpu', default=False, type=str2bool, help='enable gpu')
+    return parser.parse_args()
+
+
 if __name__ == "__main__":
     try:
-        main()
+        arguments = parse_args()
+        main(arguments)
     # pylint: disable=broad-except
     except Exception as e:
         logging.critical("Auto generate failed, err info: %s", e)
