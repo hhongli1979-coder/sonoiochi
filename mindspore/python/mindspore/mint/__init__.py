@@ -376,14 +376,17 @@ from mindspore.ops import triu
 # 308
 from mindspore.ops.auto_generate import mm_ext as mm
 
+# 501
+from mindspore.ops.function.math_func import addbmm_ext as addbmm
+
+# 502
+from mindspore.ops.function.math_func import addmm_ext as addmm
+
 # 526
 from mindspore.ops.auto_generate import dot
 
 # 533
 from mindspore.ops.function.math_func import frac_ext as frac
-
-# 538
-from mindspore.ops.function.math_func import addbmm_ext as addbmm
 
 # 538
 from mindspore.ops.function.math_func import histc_ext as histc
@@ -2173,6 +2176,9 @@ __all__ = [
 
     # 501
     'addbmm',
+
+    # 502
+    'addmm',
 
     # 520
     'bincount',
