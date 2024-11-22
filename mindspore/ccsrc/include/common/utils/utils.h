@@ -880,9 +880,11 @@ static inline double GetCurrentUSec() {
 
 #define _STRING_COMPILE_OPT(x) #x
 #define STRING_COMPILE_OPT(x) _STRING_COMPILE_OPT(x)
+
+COMMON_EXPORT void hzk_timer(const std::string& timer_name, bool is_start);
+
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_UTILS_H_
 
 
-void hzk_timer(const std::string& timer_name, bool is_start);
 

@@ -482,8 +482,6 @@ AnfNodeWeakPtrList SuccDeeperWithAttrGraph(const AnfNodePtr &node) {
   }
   return {};
 }
-}  // namespace mindspore
-
 
 #include <chrono>
 long long hzk_GetCurrentMillis() {
@@ -509,3 +507,6 @@ inline void hzk_timer(const std::string& timer_name, bool is_start) {
 
   if (is_start == false) hzk_level -= 1;
 }
+
+}  // namespace mindspore
+
