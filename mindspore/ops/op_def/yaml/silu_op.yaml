@@ -3,11 +3,19 @@ silu:
     args:
         input:
             dtype: tensor
+    args_signature:
+        rw_write: input
     returns:
         output:
             dtype: tensor
+            inplace: input
+    labels:
+        side_effect_mem: True
     class:
         name: SiLU
+    function:
+        disable: False
     dispatch:
         enable: True
-        CPU: SiLUCPU
+        Ascend: SiLUAscend
+

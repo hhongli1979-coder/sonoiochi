@@ -117,9 +117,9 @@ from mindspore.ops.functional import group_norm
 # 45
 
 # 46
-from mindspore.ops.functional import silu
-# 47
 
+# 47
+from mindspore.ops.function.nn_func import silu
 # 48
 
 # 49
