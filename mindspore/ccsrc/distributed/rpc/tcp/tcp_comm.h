@@ -89,7 +89,7 @@ class TCPComm {
   Connection *CreateDefaultConn(const std::string &to);
 
   // Send a message.
-  static void SendExitMsg(const std::string &from, const std::string &to);
+  static void SendExitMsg(const std::string &src, const std::string &dst);
 
   // Called by ReadCallBack when new message arrived.
   static int ReceiveMessage(Connection *conn);
