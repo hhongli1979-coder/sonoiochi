@@ -190,7 +190,7 @@ class ConvertNetUtils:
 
         net.update_cell_prefix()
         self._convert_to_thor_net(net)
-        net.update_cell_type("second-order")
+        net.cell_type = "second-order"
 
 
 class ConvertModelUtils:
