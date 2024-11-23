@@ -95,6 +95,7 @@ def test_910A_Ascend_fold():
     Description: test train and eval
     Expectation: success
     """
+    # aclnnGather doesn't support non-contiguous input.
     context.set_context(mode=context.GRAPH_MODE,
                         device_target="Ascend",
                         memory_optimize_level="O1",
