@@ -33,10 +33,10 @@ std::vector<TypeId> BinaryExtOpFuncImpl::InferType(const PrimitivePtr &primitive
   auto dtype2 = input_infos[kInputIndex1]->GetType();
 
   std::map<std::string, TypePtr> types;
-  auto x = input_infos[kInputIndex0]->GetTypePtr();
-  auto y = input_infos[kInputIndex1]->GetTypePtr();
-  (void)types.emplace("x", dtype1);
-  (void)types.emplace("y", dtype2);
+  // auto x = input_infos[kInputIndex0]->GetTypePtr();
+  // auto y = input_infos[kInputIndex1]->GetTypePtr();
+  (void)types.emplace("x", dtype1.value());
+  (void)types.emplace("y", dtype2.value());
 
   auto alpha_type = input_infos[kInputIndex2]->GetType();
   if (alpha_type == kNumberTypeFloat32 && (isIntegralType(dtype1) || isIntegralType(dtype2))) {
