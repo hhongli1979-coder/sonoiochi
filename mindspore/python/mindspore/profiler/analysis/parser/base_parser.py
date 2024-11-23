@@ -68,9 +68,13 @@ class BaseParser:
         try:
             result = self._parse(data)
             self._execute_post_hooks(result)
+            return result
         except Exception as e: # pylint: disable=W0703
             logger.error("Parser %s error: %s", self.__class__.__name__, str(e))
-        return result
+            import traceback
+            error_stack = traceback.format_exc()
+            print("Error stack: %s", error_stack)
+
 
     def register_post_hook(self, hook: Callable[[Any], None]) -> "BaseParser":
         """
