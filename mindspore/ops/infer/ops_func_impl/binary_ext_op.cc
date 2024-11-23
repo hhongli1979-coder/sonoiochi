@@ -39,14 +39,14 @@ std::vector<TypeId> BinaryExtOpFuncImpl::InferType(const PrimitivePtr &primitive
   auto alpha_type = input_infos[kInputIndex2]->GetType();
   if (alpha_type == kNumberTypeFloat32 && (isIntegralType(dtype1) || isIntegralType(dtype2))) {
     MS_EXCEPTION(ValueError) << "For '" << primitive->name()
-                             << "', floating alpha need floating input and other, but got " << dtype1->ToString()
-                             << " and " << dtype2->ToString();
+                             << "', floating alpha need floating input and other, but got " << dtype1
+                             << " and " << dtype2;
   }
 
   if (alpha_type == kNumberTypeBool && (dtype1 != kNumberTypeBool || dtype2 != kNumberTypeBool)) {
     MS_EXCEPTION(ValueError) << "For '" << primitive->name()
-                             << "', boolean alpha need boolean input and other, but got " << dtype1->ToString()
-                             << " and " << dtype2->ToString();
+                             << "', boolean alpha need boolean input and other, but got " << dtype1
+                             << " and " << dtype2;
   }
   CheckAndConvertUtils::CheckMathBinaryOpTensorType(types, common_valid_types_with_complex_and_bool,
                                                            primitive->name());
