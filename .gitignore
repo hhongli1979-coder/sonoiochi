@@ -132,6 +132,7 @@ mindspore/ccsrc/pipeline/pynative/op_function/auto_generate/functional_map.cc
 mindspore/python/mindspore/common/_tensor_docs.py
 mindspore/python/mindspore/common/_tensor_cpp_method.py
 mindspore/ops/kernel/ascend/opapi/aclnn_auto_gen/
+mindspore/ccsrc/pybind_api/ir/tensor_api/
 
 # ascendc compile
 mindspore/ccsrc/plugin/device/ascend/kernel/ascendc/build_out/

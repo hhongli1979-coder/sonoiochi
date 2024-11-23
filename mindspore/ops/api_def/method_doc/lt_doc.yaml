@@ -1,5 +1,0 @@
-lt:
-  description: |
-    lt(other) -> Tensor
-
-    For more details, please refer to :func:`mindspore.Tensor.less`.

@@ -1,3 +1,0 @@
-divide:
-  description: |
-    For details, please refer to :func:'mindspore.Tensor.div'
