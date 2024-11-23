@@ -39,6 +39,30 @@
 #include "transform/symbol/acl_rt_symbol.h"
 #include "transform/symbol/symbol_utils.h"
 
+long long GetCurrentMillis_warm3() {
+  auto now = std::chrono::steady_clock::now();
+  auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch());
+  return duration.count();
+}
+
+int hzk_level_warm3 = 0;
+
+inline void hzk_timer_warm3(const std::string& timer_name, bool is_start) {
+  if (is_start == true) hzk_level_warm3 += 1;
+
+  std::string temp = "-";
+  std::string indent;
+  for (int i = 0; i < hzk_level_warm3; ++i) {
+    indent += temp;
+  }
+
+  std::string start_or_end = is_start ? "^" : "V";
+
+  MS_LOG(WARNING) << "@@@@@@@|" << indent << "|" << start_or_end << "|" << timer_name << "|" << GetCurrentMillis_warm3();
+
+  if (is_start == false) hzk_level_warm3 -= 1;
+}
+
 namespace py = pybind11;
 namespace mindspore {
 namespace device {
@@ -188,7 +212,11 @@ void AscendDeviceAddress::SyncMemory(void *dst, const void *src, uint64_t size, 
       MS_LOG(EXCEPTION) << "Sync stream error!";
     }
     if (!common::IsNeedProfileMemory()) {
+
+      hzk_timer_warm3("CALL_ASCEND_API", true);
       auto ret_rt_memcpy = CALL_ASCEND_API(aclrtMemcpy, dst, size, src, size, kind);
+      hzk_timer_warm3("CALL_ASCEND_API", false);
+
       if (ret_rt_memcpy != ACL_ERROR_NONE) {
         MS_EXCEPTION(DeviceProcessError) << "aclrtMemcpy failed";
       }
@@ -620,7 +648,11 @@ bool AscendDeviceAddress::SyncHostToDeviceImpl(const ShapeVector &shape, size_t 
         MS_LOG(ERROR) << "Trans data type failed.";
         return false;
       }
+
+      hzk_timer_warm3("CopyHostToDevice", true);
       CopyHostToDevice(host_tmp.data(), GetSize(), tensor_data);
+      hzk_timer_warm3("CopyHostToDevice", false);
+
     }
   } else {
     if (IsOpNeedTransFormat(DeviceAddress::format())) {
@@ -961,7 +993,9 @@ void AscendDeviceAddress::CopyHostToDevice(const void *src, uint64_t size,
                     << ", text=" << std::string(static_cast<const char *>(src), head.len)
                     << ", device_addr=" << GetDevicePtr();
     } else {
+      hzk_timer_warm3("SyncMemory", true);
       SyncMemory(GetDevicePtr(), src, size, ACL_MEMCPY_HOST_TO_DEVICE, tensor_data);
+      hzk_timer_warm3("SyncMemory", false);
     }
   }
 }
