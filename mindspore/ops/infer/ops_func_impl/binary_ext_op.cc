@@ -28,7 +28,7 @@ static inline bool isIntegralType(TypeId t) {
   return t == kNumberTypeInt8 || t == kNumberTypeInt16 || t == kNumberTypeInt32 || t == kNumberTypeInt64 ||
          t == kNumberTypeUInt8 || t == kNumberTypeUInt16 || t == kNumberTypeUInt32 || t == kNumberTypeUInt64;
 }
-td::vector<TypeId> BinaryExtOpFuncImpl::InferType(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const {
+std::vector<TypeId> BinaryExtOpFuncImpl::InferType(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const {
   std::map<std::string, TypePtr> types;
   (void)types.emplace("x", input_args[kInputIndex0]->GetType());
   (void)types.emplace("y", input_args[kInputIndex1]->GetType());
@@ -60,5 +60,5 @@ td::vector<TypeId> BinaryExtOpFuncImpl::InferType(const PrimitivePtr &primitive,
   return { input_args[kInputIndex0]->GetType() };
 }
 }
-REGISTER_SIMPLE_INFER(kNameBinary, BinaryExtOpFuncImpl)
+// REGISTER_SIMPLE_INFER(kNameBinary, BinaryExtOpFuncImpl)
 }  // namespace mindspore::ops
