@@ -27,7 +27,7 @@ static inline bool isIntegralType(TypeId t) {
          t == kNumberTypeUInt8 || t == kNumberTypeUInt16 || t == kNumberTypeUInt32 || t == kNumberTypeUInt64;
 }
 
-TypePtr BinaryExtOpFuncImpl::InferType(const PrimitivePtr &primitive,
+std::vector<TypeId> BinaryExtOpFuncImpl::InferType(const PrimitivePtr &primitive,
                                        const std::vector<AbstractBasePtr> &input_args) const {
   std::map<std::string, TypePtr> types;
   (void)types.emplace("x", input_args[kInputIndex0]->GetType());
@@ -37,11 +37,9 @@ TypePtr BinaryExtOpFuncImpl::InferType(const PrimitivePtr &primitive,
   auto dtype2 = input_args[kInputIndex1]->GetType();
 
   auto element1 = dtype1->cast<TensorTypePtr>()->element();
-  MS_EXCEPTION_IF_NULL(element1);
   auto type_id1 = element1->type_id();
 
   auto element2 = dtype2->cast<TensorTypePtr>()->element();
-  MS_EXCEPTION_IF_NULL(element2);
   auto type_id2 = element2->type_id();
 
   auto alpha_type = input_args[kInputIndex2]->GetType();
@@ -60,4 +58,5 @@ TypePtr BinaryExtOpFuncImpl::InferType(const PrimitivePtr &primitive,
   return CheckAndConvertUtils::CheckMathBinaryOpTensorType(types, common_valid_types_with_complex_and_bool,
                                                            primitive->name());
 }
+REGISTER_SIMPLE_INFER(kNameBinaryExtOp, BinaryExtOpFuncImpl)
 }  // namespace mindspore::ops

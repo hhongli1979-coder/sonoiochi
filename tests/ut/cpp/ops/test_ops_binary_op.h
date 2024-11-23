@@ -15,48 +15,94 @@
  */
 #include <vector>
 #include "ops/test_ops_cmp_utils.h"
+#include "ops/utils/general_infer_utils.h"
 #include "ir/dtype/number.h"
 
 #ifndef TESTS_UT_CPP_OPS_TEST_OPS_BINARY_OP_H_
 #define TESTS_UT_CPP_OPS_TEST_OPS_BINARY_OP_H_
-
-namespace mindspore {
-namespace ops {
-
-static std::vector<MultiInputOpParams> GetBinaryOpDefaultCases() {
-  std::vector<MultiInputOpParams> cases;
-  std::vector<TypePtr> input_dtypes = {kFloat16, kFloat16};
-  std::vector<TypePtr> output_dtypes = {kFloat16};
-  // these case is from the test_ops_dyn_cases.h:
-  std::vector<BroadcastOpShapeParams> BroadcastOpShapeTensorTensorCases = {
-    /* y is number */
-    BroadcastOpShapeParams{{10}, {}, {10}}, BroadcastOpShapeParams{{10, 1, 2}, {}, {10, 1, 2}},
-    BroadcastOpShapeParams{{10, 4, 2}, {}, {10, 4, 2}}, BroadcastOpShapeParams{{10, 1, -1}, {}, {10, 1, -1}},
-    BroadcastOpShapeParams{{-2}, {}, {-2}},
-    /* x is number */
-    BroadcastOpShapeParams{{}, {10}, {10}}, BroadcastOpShapeParams{{}, {10, 1, 2}, {10, 1, 2}},
-    BroadcastOpShapeParams{{}, {10, 4, 2}, {10, 4, 2}}, BroadcastOpShapeParams{{}, {10, 1, -1}, {10, 1, -1}},
-    BroadcastOpShapeParams{{}, {-2}, {-2}},
-    /* x and y both tensor */
-    BroadcastOpShapeParams{{4, 5}, {2, 3, 4, 5}, {2, 3, 4, 5}},
-    BroadcastOpShapeParams{{2, 1, 4, 5, 6, 9}, {9}, {2, 1, 4, 5, 6, 9}},
-    BroadcastOpShapeParams{{2, 3, 4, -1}, {2, 3, 4, 5}, {2, 3, 4, 5}},
-    BroadcastOpShapeParams{{2, 3, 4, -1}, {-1, -1, 4, 5}, {2, 3, 4, 5}},
-    BroadcastOpShapeParams{{2, 1, 4, -1}, {-1, -1, 4, 5}, {2, -1, 4, 5}},
-    BroadcastOpShapeParams{{2, 1, 4, 5, 6, 9}, {-2}, {-2}}, BroadcastOpShapeParams{{2, 1, 4, 5, -1, 9}, {-2}, {-2}},
-    BroadcastOpShapeParams{{-2}, {2, 1, 4, 5, 6, 9}, {-2}}, BroadcastOpShapeParams{{-2}, {2, 1, 4, 5, -1, 9}, {-2}},
-    BroadcastOpShapeParams{{-2}, {-2}, {-2}}};
-  for (const auto &broad_case : BroadcastOpShapeTensorTensorCases) {
-    cases.push_back(MultiInputOpParams{
-      {broad_case.x_shape, broad_case.y_shape}, input_dtypes, {broad_case.out_shape}, output_dtypes, {}});
-  }
-  return cases;
+namespace mindspore::ops {
+namespace  {
+std::vector<GeneralInferParam> prepare_params() {
+    GeneralInferParamGenerator generator;
+    // static
+    // y is number
+    generator
+        .FeedInputArgs({InferInfoParam{ShapeVector{2,3}, kNumberTypeFloat16},
+            InferInfoParam{ShapeVector{}, kNumberTypeFloat16, CreateScalar<float>(1.0)}
+            })
+        .FeedExpectedOutput({{2,3}}, {kNumberTypeFloat16});
+    // x is number
+    generator
+        .FeedInputArgs({InferInfoParam{ShapeVector{}, kNumberTypeFloat16, CreateScalar<float>(1.0)},
+            InferInfoParam{ShapeVector{2,3}, kNumberTypeFloat16}
+            })
+        .FeedExpectedOutput({{2,3}}, {kNumberTypeFloat16});
+    // x and y both tensor
+    generator
+        .FeedInputArgs({InferInfoParam{ShapeVector{2,3}, kNumberTypeFloat16},
+            {InferInfoParam{ShapeVector{2,3}, kNumberTypeFloat16}}
+            })
+        .FeedExpectedOutput({{2,3}}, {kNumberTypeFloat16});
+    // dynamic shape
+    // y is number
+    generator
+        .FeedInputArgs({InferInfoParam{ShapeVector{2, -1}, kNumberTypeFloat16},
+            InferInfoParam{ShapeVector{}, kNumberTypeFloat16, CreateScalar<float>(1.0)}
+            })
+        .FeedExpectedOutput({{2, -1}}, {kNumberTypeFloat16});
+    generator
+        .FeedInputArgs({InferInfoParam{ShapeVector{-1, -1}, kNumberTypeFloat16},
+            InferInfoParam{ShapeVector{}, kNumberTypeFloat16, CreateScalar<float>(1.0)}
+            })
+        .FeedExpectedOutput({{-1, -1}}, {kNumberTypeFloat16});
+    // x is number
+    generator
+        .FeedInputArgs({InferInfoParam{ShapeVector{}, kNumberTypeFloat16, CreateScalar<float>(1.0)},
+            InferInfoParam{ShapeVector{2, -1}, kNumberTypeFloat16}
+            })
+        .FeedExpectedOutput({{2, -1}}, {kNumberTypeFloat16});
+    generator
+        .FeedInputArgs({InferInfoParam{ShapeVector{}, kNumberTypeFloat16, CreateScalar<float>(1.0)},
+            InferInfoParam{ShapeVector{-1, -1}, kNumberTypeFloat16}
+            })
+        .FeedExpectedOutput({{-1, -1}}, {kNumberTypeFloat16});
+    // x and y both tensor
+    generator
+        .FeedInputArgs({InferInfoParam{ShapeVector{2,3}, kNumberTypeFloat16},
+            {InferInfoParam{ShapeVector{2,3}, kNumberTypeFloat16}}
+            })
+        .FeedExpectedOutput({{2,3}}, {kNumberTypeFloat16});
+    generator
+        .FeedInputArgs({InferInfoParam{ShapeVector{2, -1}, kNumberTypeFloat16}},
+            {InferInfoParam{ShapeVector{2,- 1}, kNumberTypeFloat16}
+            })
+        .FeedExpectedOutput({{2, -1}}, {kNumberTypeFloat16});
+    generator
+        .FeedInputArgs({InferInfoParam{ShapeVector{-1, -1}, kNumberTypeFloat16}},
+           {InferInfoParam{ShapeVector{-1, -1}, kNumberTypeFloat16}
+            })
+        .FeedExpectedOutput({{-1, -1}}, {kNumberTypeFloat16});
+    //dynamic rank
+    // y is number
+    generator
+        .FeedInputArgs({InferInfoParam{ShapeVector{-2}, kNumberTypeFloat16},
+            InferInfoParam{ShapeVector{}, kNumberTypeFloat16, CreateScalar<float>(1.0)}
+            })
+        .FeedExpectedOutput({{-2}}, {kNumberTypeFloat16});
+    // x is number
+    generator
+        .FeedInputArgs(InferInfoParam{ShapeVector{}, kNumberTypeFloat16, CreateScalar<float>(1.0)},
+            {InferInfoParam{ShapeVector{-2}, kNumberTypeFloat16},
+            })
+        .FeedExpectedOutput({{-2}}, {kNumberTypeFloat16});
+    // x and y both tensor
+    generator
+        .FeedInputArgs({InferInfoParam{ShapeVector{-2}, kNumberTypeFloat16},
+            {InferInfoParam{ShapeVector{-2}, kNumberTypeFloat16}
+            })
+        .FeedExpectedOutput({{-2}}, {kNumberTypeFloat16});
+    return generator.Generate();
 }
-
-#define BINARY_OP_FUNC_IMPL_TEST_WITH_DEFAULT_CASES(op_name) \
-  OP_FUNC_IMPL_TEST_DECLARE(op_name, MultiInputOpParams)     \
-  INSTANTIATE_TEST_CASE_P(Test##op_name, Test##op_name, testing::ValuesIn(GetBinaryOpDefaultCases()));
-}  // namespace ops
+} 
+INSTANTIATE_TEST_CASE_P(Binary, GeneralInferTest, testing::ValuesIn(prepare_params()));
 }  // namespace mindspore
-
-#endif  // TESTS_UT_CPP_OPS_TEST_OPS_BINARY_OP_H_
