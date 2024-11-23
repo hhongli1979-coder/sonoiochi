@@ -255,9 +255,10 @@ class AssignParser(Parser):
         """
         if func_scope != "self":
             return None
-        var_dict = self.stree.get_origin_network().__dict__
+        network = self.stree.get_origin_network()
+        primitives = network.primitives if network and network.primitives else {}
         # Instance is of type Primitive
-        for key, value in var_dict["_primitives"].items():
+        for key, value in primitives.items():
             if key == func_name:
                 return value
         # Instance is of other type.

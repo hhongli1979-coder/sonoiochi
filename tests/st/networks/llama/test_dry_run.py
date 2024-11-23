@@ -81,7 +81,7 @@ def run_command_compile(cmd, log_path, backend_time, compile_time):
         os.remove(log_path)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_train_compile():
     """
     Feature: Trainer.train()
@@ -92,7 +92,7 @@ def test_train_compile():
     run_command_compile(f"bash {sh_path}/dry_compile.sh compile", f"{sh_path}/compile.log", 70000, 200000)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_train_pipeline():
     """
     Feature: Trainer.train()
@@ -104,7 +104,7 @@ def test_train_pipeline():
                 f"{sh_path}/pipeline/rank_0", 4, 2, 10)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_train_grad_accu():
     """
     Feature: Trainer.train()
