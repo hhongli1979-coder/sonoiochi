@@ -224,13 +224,20 @@ void AscendDeviceAddress::SyncMemory(void *dst, const void *src, uint64_t size, 
   } else {
     if (tensor_data == nullptr) {
       // tensor_data is nullptr. Need to copy host first, then dispatch callbacks.
+      hzk_timer_warm3("SyncHostMemoryToDeviceWithCopySrc", true);
       SyncHostMemoryToDeviceWithCopySrc(dst, src, size, kind, runtime_instance);
+      hzk_timer_warm3("SyncHostMemoryToDeviceWithCopySrc", false);
+
       return;
     }
     if (tensor_data->is_from_numpy()) {
+      hzk_timer_warm3("SyncHostMemoryToDeviceForTensorFromNumpy", true);
       SyncHostMemoryToDeviceForTensorFromNumpy(dst, src, size, kind, runtime_instance);
+      hzk_timer_warm3("SyncHostMemoryToDeviceForTensorFromNumpy", false);
     } else {
+      hzk_timer_warm3("SyncHostMemoryToDeviceWithTensorData", true);
       SyncHostMemoryToDeviceWithTensorData(dst, src, size, kind, tensor_data, runtime_instance);
+      hzk_timer_warm3("SyncHostMemoryToDeviceWithTensorData", false);
     }
   }
 }
@@ -617,6 +624,10 @@ bool AscendDeviceAddress::SyncDeviceToHostAndConvertFormat(const ShapeVector &sh
 bool AscendDeviceAddress::SyncHostToDeviceImpl(const ShapeVector &shape, size_t size, mindspore::TypeId type,
                                                const void *host_ptr, const std::string &format,
                                                const tensor::TensorDataPtr &tensor_data) const {
+  hzk_timer_warm3("SyncHostToDeviceImpl", true);
+
+
+  hzk_timer_warm3("BindDevice", true);
   MS_LOG(DEBUG) << "SyncHostToDevice, Device(format:" << DeviceAddress::format()
                 << ", type_id:" << TypeIdLabel(type_id()) << ", size:" << GetSize() << "), Host(format:" << format
                 << ", type_id:" << TypeIdLabel(type) << ", size:" << size << ")";
@@ -632,14 +643,26 @@ bool AscendDeviceAddress::SyncHostToDeviceImpl(const ShapeVector &shape, size_t 
   if (host_shape.empty()) {
     (void)host_shape.emplace_back(1);
   }
+  hzk_timer_warm3("BindDevice", false);
+
   std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
   if (DeviceAddress::format() == format || basic_format.find(DeviceAddress::format()) != basic_format.end()) {
     if (type_id() == type) {
+
+      hzk_timer_warm3("CopyHostToDevice_type", true);
       CopyHostToDevice(host_ptr, size, tensor_data);
       sync_ok = true;
+      hzk_timer_warm3("CopyHostToDevice_type", false);
+
     } else if (type_id() == kNumberTypeFloat32 && type == kNumberTypeFloat64) {
+
+      hzk_timer_warm3("CopyHostToDevice_float", true);
       sync_ok = Float64ToFloatAndSyncHostToDevice(GetDevicePtr(), GetSize(), host_ptr, size, tensor_data);
+      hzk_timer_warm3("CopyHostToDevice_float", false);
+
     } else {
+
+      hzk_timer_warm3("CopyHostToDevice_else_trans", true);
       auto shape_size = abstract::ShapeSize(host_shape);
       const trans::TypeIdArgs type_args{host_ptr, shape_size, type, type_id(), size};
       auto host_tmp = std::vector<uint8_t>(GetSize());
@@ -648,19 +671,23 @@ bool AscendDeviceAddress::SyncHostToDeviceImpl(const ShapeVector &shape, size_t 
         MS_LOG(ERROR) << "Trans data type failed.";
         return false;
       }
+      hzk_timer_warm3("CopyHostToDevice_else_trans", false);
 
-      hzk_timer_warm3("CopyHostToDevice", true);
+      hzk_timer_warm3("CopyHostToDevice_else_impl", true);
       CopyHostToDevice(host_tmp.data(), GetSize(), tensor_data);
-      hzk_timer_warm3("CopyHostToDevice", false);
-
+      hzk_timer_warm3("CopyHostToDevice_else_impl", false);
     }
   } else {
+    hzk_timer_warm3("CopyHostToDevice_else_else", true);
     if (IsOpNeedTransFormat(DeviceAddress::format())) {
       sync_ok = ConvertFormatAndSyncHostToDevice(shape, size, type, host_ptr, tensor_data);
     } else {
       MS_LOG(INFO) << "Can not find format transfer function for :" << DeviceAddress::format();
     }
+    hzk_timer_warm3("CopyHostToDevice_else_else", false);
   }
+
+  hzk_timer_warm3("SyncHostToDeviceImpl", false);
   if (!sync_ok) {
     MS_LOG(ERROR) << "Unsupported trans, dev_format:" << DeviceAddress::format()
                   << ", dev_type:" << TypeIdLabel(type_id()) << ", host_type:" << TypeIdLabel(type);
@@ -961,6 +988,8 @@ void AscendDeviceAddress::CopyHostToDevice(const void *src, uint64_t size,
   MS_EXCEPTION_IF_NULL(src);
   const auto hete_info = kernel_tensor_ == nullptr ? nullptr : kernel_tensor_->heterogeneous_info();
   if (hete_info != nullptr) {
+
+    hzk_timer_warm3("CopyHostToDevice_SyncMemory_nullptr", true);
     if (hete_info->host_ptr_ == nullptr) {
       if (!hete_info->file_name_.empty()) {
         MS_LOG(EXCEPTION) << "Copy from host to file is not supported yet.";
@@ -969,6 +998,8 @@ void AscendDeviceAddress::CopyHostToDevice(const void *src, uint64_t size,
       }
     }
     SyncMemory(hete_info->host_ptr_, src, size, ACL_MEMCPY_HOST_TO_HOST, tensor_data);
+    hzk_timer_warm3("CopyHostToDevice_SyncMemory_nullptr", false);
+
   } else {
     MS_EXCEPTION_IF_NULL(GetDevicePtr());
     if (type_id() == kObjectTypeString) {
@@ -980,6 +1011,8 @@ void AscendDeviceAddress::CopyHostToDevice(const void *src, uint64_t size,
       // `size` include `ge::StringHead`
       // 2. method `PrepareDataForStringValue` in `data_prepare_actor.cc` passes a raw string, the parameter `size` does
       // not include `ge::StringHead`
+
+      hzk_timer_warm3("CopyHostToDevice_SyncMemory_string", true);
       if (size == GetSize() && size >= sizeof(ge::StringHead)) {
         size -= sizeof(ge::StringHead);
       }
@@ -992,10 +1025,11 @@ void AscendDeviceAddress::CopyHostToDevice(const void *src, uint64_t size,
       MS_LOG(DEBUG) << "Copy string info to device, ge::StringHead.len=" << head.len
                     << ", text=" << std::string(static_cast<const char *>(src), head.len)
                     << ", device_addr=" << GetDevicePtr();
+      hzk_timer_warm3("CopyHostToDevice_SyncMemory_string", false);
     } else {
-      hzk_timer_warm3("SyncMemory", true);
+      hzk_timer_warm3("CopyHostToDevice_SyncMemory_else", true);
       SyncMemory(GetDevicePtr(), src, size, ACL_MEMCPY_HOST_TO_DEVICE, tensor_data);
-      hzk_timer_warm3("SyncMemory", false);
+      hzk_timer_warm3("CopyHostToDevice_SyncMemory_else", false);
     }
   }
 }
