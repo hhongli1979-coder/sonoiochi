@@ -59,8 +59,8 @@ std::vector<TypeId> BinaryExtOpFuncImpl::InferType(const PrimitivePtr &primitive
   CheckAndConvertUtils::CheckMathBinaryOpTensorType(types, common_valid_types_with_complex_and_bool,
                                                            primitive->name());
 
-  return input_args[kInputIndex0]->GetType();
+  return { input_args[kInputIndex0]->GetType() };
 }
 }
-REGISTER_SIMPLE_INFER(kNameBinaryExtOp, BinaryExtOpFuncImpl)
+REGISTER_SIMPLE_INFER(kNameBinary, BinaryExtOpFuncImpl)
 }  // namespace mindspore::ops
