@@ -30,26 +30,20 @@ static inline bool isIntegralType(TypeId t) {
 }
 std::vector<TypeId> BinaryExtOpFuncImpl::InferType(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const {
   std::map<std::string, TypePtr> types;
-  (void)types.emplace("x", input_infos[kInputIndex0]->GetType());
-  (void)types.emplace("y", input_infos[kInputIndex1]->GetType());
-
   auto dtype1 = input_infos[kInputIndex0]->GetType();
   auto dtype2 = input_infos[kInputIndex1]->GetType();
 
-  auto element1 = dtype1->cast<TensorTypePtr>()->element();
-  auto type_id1 = element1->type_id();
-
-  auto element2 = dtype2->cast<TensorTypePtr>()->element();
-  auto type_id2 = element2->type_id();
+  (void)types.emplace("x", dtype1);
+  (void)types.emplace("y", dtype2);
 
   auto alpha_type = input_infos[kInputIndex2]->GetType();
-  if (alpha_type == kFloat32 && (isIntegralType(type_id1) || isIntegralType(type_id2))) {
+  if (alpha_type == kNumberTypeFloat32 && (isIntegralType(dtype1) || isIntegralType(dtype2))) {
     MS_EXCEPTION(ValueError) << "For '" << primitive->name()
                              << "', floating alpha need floating input and other, but got " << dtype1->ToString()
                              << " and " << dtype2->ToString();
   }
 
-  if (alpha_type == kBool && (type_id1 != kNumberTypeBool || type_id2 != kNumberTypeBool)) {
+  if (alpha_type == kNumberTypeBool && (dtype1 != kNumberTypeBool || dtype2 != kNumberTypeBool)) {
     MS_EXCEPTION(ValueError) << "For '" << primitive->name()
                              << "', boolean alpha need boolean input and other, but got " << dtype1->ToString()
                              << " and " << dtype2->ToString();
