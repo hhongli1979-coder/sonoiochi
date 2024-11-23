@@ -23,7 +23,7 @@
 
 namespace mindspore {
 namespace ops {
-class OPS_API BinaryExtOpFuncImpl : public BinaryOpFuncImpl {
+class OPS_API BinaryExtOpFuncImpl : public OpFuncImpl {
  public:
   std::vector<TypeId> InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
   bool GeneralInferRegistered() const override { return true; };

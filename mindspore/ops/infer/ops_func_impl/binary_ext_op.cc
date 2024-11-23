@@ -20,8 +20,10 @@
 #include <string>
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "utils/check_convert_utils.h"
+#include "ops/ops_func_impl/simple_infer.h"
 
-namespace mindspore::ops {
+namespace mindspore {
+namespace ops {
 static inline bool isIntegralType(TypeId t) {
   return t == kNumberTypeInt8 || t == kNumberTypeInt16 || t == kNumberTypeInt32 || t == kNumberTypeInt64 ||
          t == kNumberTypeUInt8 || t == kNumberTypeUInt16 || t == kNumberTypeUInt32 || t == kNumberTypeUInt64;
@@ -54,9 +56,11 @@ std::vector<TypeId> BinaryExtOpFuncImpl::InferType(const PrimitivePtr &primitive
                              << "', boolean alpha need boolean input and other, but got " << dtype1->ToString()
                              << " and " << dtype2->ToString();
   }
-
-  return CheckAndConvertUtils::CheckMathBinaryOpTensorType(types, common_valid_types_with_complex_and_bool,
+  CheckAndConvertUtils::CheckMathBinaryOpTensorType(types, common_valid_types_with_complex_and_bool,
                                                            primitive->name());
+
+  return input_args[kInputIndex0]->GetType();
+}
 }
 REGISTER_SIMPLE_INFER(kNameBinaryExtOp, BinaryExtOpFuncImpl)
 }  // namespace mindspore::ops
