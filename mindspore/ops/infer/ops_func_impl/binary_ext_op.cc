@@ -33,6 +33,8 @@ std::vector<TypeId> BinaryExtOpFuncImpl::InferType(const PrimitivePtr &primitive
   auto dtype1 = input_infos[kInputIndex0]->GetType();
   auto dtype2 = input_infos[kInputIndex1]->GetType();
 
+  auto x = input_infos[kInputIndex0]->GetValuePtr();
+  auto y = input_infos[kInputIndex1]->GetValuePtr();
   (void)types.emplace("x", dtype1);
   (void)types.emplace("y", dtype2);
 
