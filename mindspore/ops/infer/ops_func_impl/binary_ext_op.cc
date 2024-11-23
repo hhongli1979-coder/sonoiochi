@@ -30,11 +30,11 @@ static inline bool isIntegralType(TypeId t) {
 }
 std::vector<TypeId> BinaryExtOpFuncImpl::InferType(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const {
   std::map<std::string, TypePtr> types;
-  (void)types.emplace("x", input_args[kInputIndex0]->GetType());
-  (void)types.emplace("y", input_args[kInputIndex1]->GetType());
+  (void)types.emplace("x", input_infos[kInputIndex0]->GetType());
+  (void)types.emplace("y", input_infos[kInputIndex1]->GetType());
 
-  auto dtype1 = input_args[kInputIndex0]->GetType();
-  auto dtype2 = input_args[kInputIndex1]->GetType();
+  auto dtype1 = input_infos[kInputIndex0]->GetType();
+  auto dtype2 = input_infos[kInputIndex1]->GetType();
 
   auto element1 = dtype1->cast<TensorTypePtr>()->element();
   auto type_id1 = element1->type_id();
@@ -42,7 +42,7 @@ std::vector<TypeId> BinaryExtOpFuncImpl::InferType(const PrimitivePtr &primitive
   auto element2 = dtype2->cast<TensorTypePtr>()->element();
   auto type_id2 = element2->type_id();
 
-  auto alpha_type = input_args[kInputIndex2]->GetType();
+  auto alpha_type = input_infos[kInputIndex2]->GetType();
   if (alpha_type == kFloat32 && (isIntegralType(type_id1) || isIntegralType(type_id2))) {
     MS_EXCEPTION(ValueError) << "For '" << primitive->name()
                              << "', floating alpha need floating input and other, but got " << dtype1->ToString()
@@ -57,7 +57,7 @@ std::vector<TypeId> BinaryExtOpFuncImpl::InferType(const PrimitivePtr &primitive
   CheckAndConvertUtils::CheckMathBinaryOpTensorType(types, common_valid_types_with_complex_and_bool,
                                                            primitive->name());
 
-  return { input_args[kInputIndex0]->GetType() };
+  return { input_infos[kInputIndex0]->GetType() };
 }
 }
 // REGISTER_SIMPLE_INFER(kNameBinary, BinaryExtOpFuncImpl)
