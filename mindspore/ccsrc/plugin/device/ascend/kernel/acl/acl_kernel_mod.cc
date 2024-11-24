@@ -258,11 +258,11 @@ bool AclKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const std::
   MS_LOG(DEBUG) << converter_->DebugString();
   // release gil before run
   GilReleaseWithCheck release_gil;
-  if (common::GetEnv("ENABLE_SILENT_CHECK_V3") == "1" &&
-      primitive_->name() == prim::kPrimConv2DBackpropFilter->name()) {
-    MS_VLOG(50005) << "Insert silent check for " << primitive_->name();
-    silentcheck::SilentChecker::GetInstance().ExecuteCheck(this, inputs[0], stream_ptr);
-  }
+  // if (common::GetEnv("ENABLE_SILENT_CHECK_V3") == "1" &&
+  //     primitive_->name() == prim::kPrimConv2DBackpropFilter->name()) {
+  //   MS_VLOG(50005) << "Insert silent check for " << primitive_->name();
+  //   silentcheck::SilentChecker::GetInstance().ExecuteCheck(this, inputs[0], stream_ptr);
+  // }
   try {
     converter_->Run(stream_ptr);
   } catch (const std::exception &e) {

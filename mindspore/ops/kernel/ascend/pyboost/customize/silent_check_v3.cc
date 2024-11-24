@@ -25,6 +25,7 @@
 #include "ir/scalar.h"
 #include "kernel/kernel.h"
 #include "mindapi/base/shape_vector.h"
+#include "mindapi/base/type_id.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
@@ -197,7 +198,7 @@ void SilentChecker::InitializeCheck(const kernel::KernelModPtr &kernel_mod, cons
   }
   auto &state = iter->second;
   state->val = GenerateKernelTensor(dout->dtype_id(), ShapeVector{});
-  state->sfda = GenerateKernelTensor(dout->dtype_id(), ShapeVector{3});
+  state->sfda = GenerateKernelTensor(kNumberTypeFloat32, ShapeVector{3});
   state->step = GenerateKernelTensor(kNumberTypeInt64, ShapeVector{1});
   state->result = GenerateKernelTensor(kNumberTypeInt32, ShapeVector{1});
 }

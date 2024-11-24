@@ -43,6 +43,7 @@ using kernel::KernelTensor;
 using kernel::KernelTensorPtr;
 using mindspore::device::DeviceContext;
 using TensorPtr = tensor::TensorPtr;
+const char kAttrNeedSilentCheck[] = "need_silent_check";
 
 class CheckState {
  public:
