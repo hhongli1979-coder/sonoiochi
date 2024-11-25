@@ -152,6 +152,7 @@ void ProfilingFrameworkData::RecordHostProfile(std::shared_ptr<ProfilerData> dat
   } else {
     op_name = data->op_full_name_;
   }
+  MS_LOG(WARNING) << "RecordHostProfile op_name = " << op_name;
   auto &instance = runtime::ProfilerAnalyzer::GetInstance();
   std::unique_ptr<OpRangeData> report = std::make_unique<OpRangeData>(
     data->start_time_, data->end_time_, 0, 0, data->tid_, data->tid_, data->tid_, false, op_name, data->flow_id_,

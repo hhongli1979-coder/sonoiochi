@@ -77,7 +77,7 @@ ProfilerRecorder::ProfilerRecorder(ProfilerModule module, ProfilerEvent event, c
   if (!profiler.profiler_enable()) {
     return;
   }
-
+  MS_LOG(WARNING) << "ProfilerRecorder::ProfilerRecorder op_name = " << op_name;
   data_ = std::make_unique<Data>(module, event, op_name, profiler.GetBriefName(op_name), std::string(),
                                  profiler.GetTimeStamp(), flow_id, is_inner_event);
 }
@@ -90,6 +90,7 @@ ProfilerRecorder::~ProfilerRecorder() {
   if (data_ == nullptr) {
     return;
   }
+  MS_LOG(WARNING) << "ProfilerRecorder::~ProfilerRecorder make_shared";
   profiler.RecordData(std::make_shared<ProfilerData>(data_->module_, data_->event_, data_->op_full_name_,
                                                      data_->op_name_, data_->is_inner_event_, data_->start_time_,
                                                      profiler.GetTimeStamp(), data_->flow_id_, data_->py_stack_));
@@ -119,6 +120,7 @@ ProfilerStageRecorder::ProfilerStageRecorder(ProfilerStage stage) {
   if (!ProfilerAnalyzer::GetInstance().profiler_enable()) {
     return;
   }
+  MS_LOG(WARNING) << "ProfilerStageRecorder::ProfilerStageRecorder GetTimeStamp";
   start_time_ = ProfilerAnalyzer::GetInstance().GetTimeStamp();
   stage_ = stage;
 }
@@ -127,6 +129,7 @@ ProfilerStageRecorder::~ProfilerStageRecorder() {
   if (!ProfilerAnalyzer::GetInstance().profiler_enable()) {
     return;
   }
+  MS_LOG(WARNING) << "ProfilerStageRecorder::ProfilerStageRecorder RecordData";
   ProfilerAnalyzer::GetInstance().RecordData(
     std::make_shared<runtime::ProfilerData>(stage_, start_time_, ProfilerAnalyzer::GetInstance().GetTimeStamp()));
 }
@@ -208,6 +211,7 @@ void ProfilerAnalyzer::Clear() noexcept {
 }
 
 void ProfilerAnalyzer::EnableMiProfile() { mi_profiler_enable_ = true; }
+void ProfilerAnalyzer::DisableMiProfile() { mi_profiler_enable_ = false; }
 
 uint64_t ProfilerAnalyzer::GetTimeStamp() const noexcept {
   if (profiler_enable_) {
@@ -244,6 +248,7 @@ void ProfilerAnalyzer::RecordData(const ProfilerDataPtr &data) noexcept {
     profiler::ascend::ProfilingFrameworkData::RecordHostProfile(data);
 #endif
   }
+  MS_LOG(WARNING) << "ProfilerAnalyzer::RecordData";
 #endif
 }
 
