@@ -223,7 +223,9 @@ void SyncTensorData(const TensorPtr &host_tensor, const DeviceTensorPtr &device_
     auto ret_sync = device_tensor->SyncHostToDevice(host_shape, host_tensor_size, host_tensor_type,
                                                 real_host_tensor->device_info().host_format_,
                                                 real_host_tensor->data_ptr());
+    hzk_timer("SyncHostToDevice_param", true);
     MS_LOG(WARNING) << "@@@|" << "@@@|" << "host_tensor_size=" << host_tensor_size;
+    hzk_timer("SyncHostToDevice_param", false);
     hzk_timer("SyncHostToDevice", false);
 
     if (taken_over_by_swap_manager) {

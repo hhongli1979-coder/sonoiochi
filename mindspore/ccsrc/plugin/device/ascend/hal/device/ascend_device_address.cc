@@ -698,13 +698,22 @@ bool AscendDeviceAddress::SyncHostToDeviceImpl(const ShapeVector &shape, size_t 
 
 bool AscendDeviceAddress::SyncHostToDevice(const ShapeVector &shape, size_t size, mindspore::TypeId type,
                                            const void *host_ptr, const std::string &format) const {
-  return SyncHostToDeviceImpl(shape, size, type, host_ptr, format);
+  hzk_timer_warm3("SyncHostToDeviceImpl2", true);
+  auto temp = SyncHostToDeviceImpl(shape, size, type, host_ptr, format);
+  hzk_timer_warm3("SyncHostToDeviceImpl2", false);
+  return temp;
 }
 
 bool AscendDeviceAddress::SyncHostToDevice(const ShapeVector &shape, size_t size, TypeId type,
                                            const std::string &format, const tensor::TensorDataPtr &tensor_data) const {
+  hzk_timer_warm3("SyncHostToDevice_is_null", true);
   MS_EXCEPTION_IF_NULL(tensor_data);
-  return SyncHostToDeviceImpl(shape, size, type, tensor_data->data(), format, tensor_data);
+  hzk_timer_warm3("SyncHostToDevice_is_null", false);
+
+  hzk_timer_warm3("SyncHostToDevice_impl", true);
+  auto temp = SyncHostToDeviceImpl(shape, size, type, tensor_data->data(), format, tensor_data);
+  hzk_timer_warm3("SyncHostToDevice_impl", false);
+  return temp;
 }
 
 bool AscendDeviceAddress::SyncDeviceToDeviceWithDiffFormatType(const DeviceSync *src_device_addr) const {
