@@ -62,6 +62,8 @@ class BACKEND_EXPORT GEBackend {
   void ConstructOutputs(const KernelGraphPtr &func_graph, std::vector<tensor::TensorPtr> *outputs);
   bool Copy(const mindspore::device::DeviceAddress *dst_device_tensor,
             const mindspore::device::DeviceAddress *src_device_tensor);
+  void ConvertArgsToTensors(const KernelGraphPtr &func_graph, const VectorRef &args,
+                            std::vector<tensor::TensorPtr> *args_tensor);
 
   // for acl dump
   bool DebugOnStepBegin(const KernelGraphPtr &func_graph);

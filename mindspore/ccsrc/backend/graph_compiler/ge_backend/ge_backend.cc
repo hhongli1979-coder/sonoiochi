@@ -98,6 +98,18 @@ std::string GEBackend::CompileGraph(const FuncGraphPtr &func_graph, const device
   return graph_info;
 }
 
+void GEBackend::ConvertArgsToTensors(const KernelGraphPtr &func_graph, const VectorRef &args,
+                                     std::vector<tensor::TensorPtr> *args_tensor) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  auto input_nodes = func_graph->input_nodes();
+  for (size_t i = 0; i < args.size(); ++i) {
+    std::vector<tensor::TensorPtr> flatten_tensors;
+    const auto &front_node = AnfAlgo::FetchFrontNodeByBackendNode(inputs[i], *func_graph);
+    AnfAlgo::FlattenInputArg(args[i], front_node, &flatten_tensors);
+    args_tensor->insert(args_tensor->end(), flatten_tensors.begin(), flatten_tensors.end());
+  }
+}
+
 void GEBackend::ConstructInputs(const KernelGraphPtr &func_graph, const VectorRef &args,
                                 std::vector<tensor::TensorPtr> *inputs_tensor) {
   MS_EXCEPTION_IF_NULL(func_graph);
@@ -109,12 +121,7 @@ void GEBackend::ConstructInputs(const KernelGraphPtr &func_graph, const VectorRe
   auto input_nodes = func_graph->input_nodes();
   std::vector<tensor::TensorPtr> args_tensor;
   if (exist_flatten_concat_[func_graph]) {
-    for (size_t i = 0; i < args.size(); ++i) {
-      std::vector<tensor::TensorPtr> flatten_tensors;
-      const auto &front_node = AnfAlgo::FetchFrontNodeByBackendNode(inputs[i], *func_graph);
-      AnfAlgo::FlattenInputArg(args[i], front_node, &flatten_tensors);
-      args_tensor.insert(args_tensor.end(), flatten_tensors.begin(), flatten_tensors.end());
-    }
+    ConvertArgsToTensors(func_graph, args, &args_tensor);
     if (args_tensor.size() != input_nodes.size()) {
       MS_LOG(EXCEPTION) << "The args tensor size " << args_tensor.size() << " is not equal to graph input_nodes size "
                         << input_nodes.size();
