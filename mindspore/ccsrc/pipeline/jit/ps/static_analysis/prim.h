@@ -44,12 +44,12 @@ class PrimitiveFunctionEvaluator final : public TrivialPrimEvaluator {
 
  protected:
   bool inplace_prim() const override { return prim_func_->inplace_prim(); }
-  bool graph_view_prim() const {
+  bool graph_view_prim() const override {
     MS_EXCEPTION_IF_NULL(op_def_);
     return op_def_->is_graph_view_;
   }
-  std::vector<size_t> rw_write_input_indexes() const { return prim_func_->rw_write_input_indexes(); }
-  std::vector<int64_t> inplace_input_indexes() const {
+  std::vector<size_t> rw_write_input_indexes() const override { return prim_func_->rw_write_input_indexes(); }
+  std::vector<int64_t> inplace_input_indexes() const override {
     MS_EXCEPTION_IF_NULL(op_def_);
     size_t output_size = op_def_->returns_.size();
     std::vector<int64_t> indexes;
@@ -83,8 +83,8 @@ class StandardPrimEvaluator final : public TrivialPrimEvaluator {
 
  protected:
   bool inplace_prim() const override { return prim_->inplace_prim(); }
-  std::vector<size_t> rw_write_input_indexes() const { return prim_->rw_write_input_indexes(); }
-  std::vector<int64_t> inplace_input_indexes() const {
+  std::vector<size_t> rw_write_input_indexes() const override { return prim_->rw_write_input_indexes(); }
+  std::vector<int64_t> inplace_input_indexes() const override {
     auto input_names = prim_->GetAttr("input_names");
     auto output_names = prim_->GetAttr("output_names");
     std::vector<int64_t> inplace_indexes{};
@@ -133,6 +133,9 @@ class PythonPrimEvaluator final : public TrivialPrimEvaluator {
 
  protected:
   bool inplace_prim() const override { return dyn_cast<Primitive>(prim_py_)->inplace_prim(); }
+  std::vector<size_t> rw_write_input_indexes() const override {
+    return dyn_cast<Primitive>(prim_py_)->rw_write_input_indexes();
+  }
 
  private:
   PrimitivePyPtr prim_py_;
