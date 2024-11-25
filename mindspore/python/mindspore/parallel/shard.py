@@ -14,10 +14,11 @@
 # ============================================================================
 """shard"""
 
+import os
 import copy
 import mindspore as ms
 from mindspore import log as logger
-from mindspore._c_expression import Shard_
+from mindspore._c_expression import Shard_, AutoParallelContext
 
 
 class Layout:
@@ -479,3 +480,29 @@ def shard(fn, in_strategy, out_strategy=None, parameter_plan=None, device="Ascen
         logger.warning("'fn' is not a mindspore.nn.Cell, and its definition cannot involve Parameter; "
                        "otherwise, the result may be incorrect.")
     return Shard()(fn, in_strategy, out_strategy, parameter_plan, device, level)
+
+def set_ops_strategy_json_config(type="SAVE", path=""):
+    """
+    Set strategy json configuration. Experimental interface, may be changed in the future.
+
+    Args:
+        type (str): The parameter for choosing save or load .json file.
+        path (str): Path to save or load parallel strategy json.
+
+    Raises:
+        KeyError: When type is not 'SAVE' or 'LOAD'.
+        KeyError: When path does not end in '.json'.
+    """
+    _, file_type = os.path.splitext(path)
+    if file_type != ".json":
+        raise KeyError("File type must be .json")
+    dir_path = os.path.dirname(path)
+    if dir_path and not os.path.exists(dir_path):
+        os.makedirs(dir_path, mode=0o700, exist_ok=True)
+    check_type = ["SAVE", "LOAD"]
+    if type in check_type:
+        if AutoParallelContext.get_instance() is None:
+            raise ValueError("Get AutoParallelContext instance failed!!!")
+        AutoParallelContext.get_instance().set_ops_strategy_json_config(type, path, "all")
+    else:
+        raise KeyError("Type must be 'SAVE' or 'LOAD'")
