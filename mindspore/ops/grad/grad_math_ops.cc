@@ -3069,7 +3069,8 @@ REG_BPROP_BUILDER("AddcdivExt").SetBody(BODYFUNC(ib) {
   } else {
     bc_dinput = ib->OutZeros(input);
   }
-  auto bc_dtensor1 = tensor1->need_compute_grad_out() ? BinopGradCommon(ib, out, tensor1, dout, ib->Mul(dout, ib->Div(ib->FillScalar(tensor2, value, tensor2), tensor2)))[1] 
+  auto bc_dtensor1 = tensor1->need_compute_grad_out() ? BinopGradCommon(
+    ib, out, tensor1, dout, ib->Mul(dout, ib->Div(ib->FillScalar(MakeValue(ib->GetShape(tensor2)), value, MakeValue(ib->GetDtype(tensor2))), tensor2)))[1] 
                                                       : ib->OutZeros(tensor1);
   auto bc_dtensor2 = tensor2->need_compute_grad_out() ? BinopGradCommon(
     ib, out, tensor2, dout, ib->Neg(ib->Div(ib->Mul(dout, ib->Emit("Muls", {tensor1, value})), ib->Mul(tensor2, tensor2))))[1]
