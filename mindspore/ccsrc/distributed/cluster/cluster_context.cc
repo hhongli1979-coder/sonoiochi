@@ -27,6 +27,7 @@
 #include "include/backend/distributed/collective/collective_manager.h"
 #include "proto/topology.pb.h"
 #include "utils/ms_context.h"
+#include "nlohmann/json.hpp"
 #include "include/backend/distributed/ps/ps_context.h"
 #include "ps/core/comm_util.h"
 #include "ps/core/cluster_config.h"
@@ -94,6 +95,43 @@ bool ClusterContext::Initialize() {
     MS_EXCEPTION_IF_NULL(cgn);
     actor_route_table_proxy_ = std::make_shared<ActorRouteTableProxy>(cgn);
     MS_EXCEPTION_IF_NULL(actor_route_table_proxy_);
+  } else {
+    if (VL_DISTRIBUTED >= g_ms_vlog_level_from && VL_DISTRIBUTED <= g_ms_vlog_level_to) {
+      MS_VLOG(VL_DISTRIBUTED)
+        << "The environment variable 'VLOG_v' is set to " << common::GetEnv("VLOG_v") << " includes " << VL_DISTRIBUTED
+        << ", scheduler is now dumping workers' metadata information. In large-scale cluster scenarios, "
+           "this process may take some time, but it will not affect distributed tasks.";
+      auto msn = std::dynamic_pointer_cast<distributed::cluster::topology::MetaServerNode>(node_base_);
+      MS_EXCEPTION_IF_NULL(msn);
+      nlohmann::json servers = nlohmann::json::array();
+      std::unordered_map<std::string, nlohmann::json *> server_map;
+      for (auto &node : msn->GetComputeGraphNodes()) {
+        std::shared_ptr<topology::NodeInfo> &node_info = node.second;
+        nlohmann::json device;
+        device["role"] = node_info->role;
+        device["node_id"] = node_info->node_id;
+        device["device_id"] = node_info->device_id;
+        device["rank_id"] = node_info->rank_id;
+
+        auto it = server_map.find(node_info->host_ip);
+        if (it != server_map.end()) {
+          MS_VLOG(VL_DISTRIBUTED) << "+++=== test 111111";
+          it->second->at("device").push_back(device);
+          MS_VLOG(VL_DISTRIBUTED) << "+++=== test 222222";
+        } else {
+          nlohmann::json server;
+          server["device"] = nlohmann::json::array();
+          server["host_ip"] = node_info->host_ip;
+          server["host_name"] = node_info->host_name;
+          server["device"].push_back(device);
+          servers.push_back(server);
+          server_map[node_info->host_ip] = &servers.back();
+        }
+        MS_VLOG(VL_DISTRIBUTED) << "+++++==============================:\n" << servers.dump(4);
+        MS_VLOG(VL_DISTRIBUTED) << "+++++===========================================================================";
+      }
+      MS_VLOG(VL_DISTRIBUTED) << "Output metadata for compute graph nodes as json format:\n" << servers.dump(4);
+    }
   }
 
   inited_ = true;
@@ -201,9 +239,10 @@ bool ClusterContext::BuildCluster() {
     MsException::Instance().CheckException();
     return this->node_base_->Initialized();
   };
-  size_t retry_num = node_base_->topo_timeout() / topology::kExecuteInterval;
-  EXECUTE_WITH_RETRY(check_func, retry_num, topology::kExecuteInterval, "Topology build timed out.");
+  size_t retry_num = node_base_->topo_timeout() / kExecuteInterval;
+  EXECUTE_WITH_RETRY(check_func, retry_num, kExecuteInterval, "Topology build timed out.");
   PROF_END(BuildCluster);
+
   MS_LOG(WARNING) << "Cluster is successfully initialized.";
 
   PROF_START(PostBuildCluster);
@@ -268,13 +307,18 @@ void ClusterContext::PostProcess() {
     MS_LOG(INFO) << "Start post processing for computing graph nodes.";
 
     // 1. Get new rank id from meta server node because it may be reassigned.
-    std::string final_rank_id = cgn->GetMetadata(node_role_ + node_id_);
-    if (!final_rank_id.empty()) {
-      cgn->set_rank_id(static_cast<uint32_t>(std::atoi(final_rank_id.c_str())));
-      MS_LOG(WARNING) << "This node " << node_id_ << " rank id: " << final_rank_id;
-    } else {
-      MS_LOG(WARNING) << "This node could be redundant and is not successfully registered.";
+    auto node_id = common::GetEnv("MS_NODE_ID");
+    if (node_id.empty() || !common::IsStrNumeric(node_id) || !common::GetEnv("RANK_TABLE_FILE").empty()) {
+      MS_LOG(INFO) << "MS_NODE_ID set to this process is " << node_id
+                   << " and it's not numeric. Or ranktable file is set. Need to get reassigned rank id from scheduler.";
+      std::string final_rank_id = cgn->GetMetadata(node_role_ + node_id_);
+      if (!final_rank_id.empty()) {
+        cgn->set_rank_id(static_cast<uint32_t>(std::atoi(final_rank_id.c_str())));
+      } else {
+        MS_LOG(WARNING) << "This node could be redundant and is not successfully registered.";
+      }
     }
+    MS_LOG(WARNING) << "This node " << node_id_ << " rank id: " << cgn->rank_id();
 
     // 2. Set this node's client ip address in this cluster.
     const std::string &client_ip_in_cluster = cgn->client_ip();
@@ -282,16 +326,9 @@ void ClusterContext::PostProcess() {
     (void)common::SetEnv(kEnvWorkerIp, client_ip_in_cluster.c_str());
 
     // 3. Set port range of this node.
-    std::string port_range_pb = cgn->GetMetadata(kNodePortRange);
-    topology::NodePortRanges node_port_ranges;
-    (void)node_port_ranges.ParseFromArray(port_range_pb.c_str(), SizeToInt(port_range_pb.size()));
-    if (node_port_ranges.data().count(node_id_) != 0) {
-      auto port_range = node_port_ranges.data().at(node_id_);
-      port_range_.first = port_range.min_port();
-      port_range_.second = port_range.max_port();
-      MS_LOG(INFO) << "Port range assigned for this node " << node_id_ << " is " << port_range_.first << " to "
-                   << port_range_.second;
-    }
+    port_range_.first =
+      kStartPort + (kNodePortRangeNum / kMaxDeviceNumPerNode) * (cgn->rank_id() % kMaxDeviceNumPerNode);
+    port_range_.second = port_range_.first + (kNodePortRangeNum / kMaxDeviceNumPerNode) - 1;
   }
 }
 }  // namespace cluster

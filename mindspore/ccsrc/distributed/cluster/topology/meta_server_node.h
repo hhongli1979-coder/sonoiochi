@@ -159,6 +159,8 @@ class MetaServerNode : public NodeBase {
   bool RegisterMessageHandler(const std::string &name,
                               const std::shared_ptr<std::function<std::string(const std::string &)>> &handler);
 
+  std::map<std::string, std::shared_ptr<NodeInfo>> GetComputeGraphNodes() { return nodes_; }
+
  private:
   // Set metadata for this cluster.
   void SetMetaData();
@@ -232,6 +234,9 @@ class MetaServerNode : public NodeBase {
 
   // Stores the registered compute graph nodes.
   std::map<std::string, std::shared_ptr<NodeInfo>> nodes_;
+
+  // Hostnames hash of all nodes in the cluster.
+  NodeRoleToHostNames all_hostname_hash_;
 
   mutable std::shared_mutex nodes_mutex_;
 
