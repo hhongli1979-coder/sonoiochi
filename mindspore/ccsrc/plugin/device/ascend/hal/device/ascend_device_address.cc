@@ -689,13 +689,18 @@ bool AscendDeviceAddress::SyncHostToDeviceImpl(const ShapeVector &shape, size_t 
 
   hzk_timer_warm3("SyncHostToDeviceImpl", false);
   auto t2 = GetCurrentMillis_warm3();
-  MS_LOG(WARNING) << "###|" << "SyncHostToDeviceImpl_inter" << t2 - t1;
 
   if (!sync_ok) {
     MS_LOG(ERROR) << "Unsupported trans, dev_format:" << DeviceAddress::format()
                   << ", dev_type:" << TypeIdLabel(type_id()) << ", host_type:" << TypeIdLabel(type);
+
+    MS_LOG(WARNING) << "###|" << "SyncHostToDeviceImpl_inter" << t2 - t1;
+
     return false;
   }
+
+  MS_LOG(WARNING) << "###|" << "SyncHostToDeviceImpl_inter" << t2 - t1;
+
   return sync_ok;
 }
 
@@ -716,12 +721,18 @@ bool AscendDeviceAddress::SyncHostToDevice(const ShapeVector &shape, size_t size
   hzk_timer_warm3("SyncHostToDevice_impl", true);
 
   auto t1 = GetCurrentMillis_warm3();
-  auto temp = SyncHostToDeviceImpl(shape, size, type, tensor_data->data(), format, tensor_data);
+
+  auto t11 = GetCurrentMillis_warm3();
+  auto temp = tensor_data->data();
+  auto t12 = GetCurrentMillis_warm3();
+  MS_LOG(WARNING) << "###|" << "SyncHostToDeviceImpl_data|" << t12 - t11;
+
+  auto temp2 = SyncHostToDeviceImpl(shape, size, type, temp, format, tensor_data);
   auto t2 = GetCurrentMillis_warm3();
   MS_LOG(WARNING) << "###|" << "SyncHostToDeviceImpl_outer|" << t2 - t1;
 
   hzk_timer_warm3("SyncHostToDevice_impl", false);
-  return temp;
+  return temp2;
 }
 
 bool AscendDeviceAddress::SyncDeviceToDeviceWithDiffFormatType(const DeviceSync *src_device_addr) const {
