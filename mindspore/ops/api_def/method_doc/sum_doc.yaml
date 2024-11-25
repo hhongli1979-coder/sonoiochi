@@ -39,7 +39,7 @@ sum:
         >>> out = Tensor.sum(x)
         >>> print(out)
         270.0
-        >>> out = oTensorps.sum(x, dim=2)
+        >>> out = Tensor.sum(x, dim=2)
         >>> print(out)
         [[ 6. 12. 18.]
         [24. 30. 36.]
@@ -57,7 +57,8 @@ sum:
         [54.]]]
 
 
-    .. function:: sum(axis=None, dtype=None, keepdims=False, initial=None) -> Tensor
+    .. method:: Tensor.sum(axis=None, dtype=None, keepdims=False, initial=None) -> Tensor
+        :noindex:
 
     Return sum of tensor elements over a given axis.
 

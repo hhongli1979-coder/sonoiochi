@@ -1,9 +1,9 @@
 mindspore.Tensor.mean
 =====================
 
-.. py:method:: mindspore.Tensor.mean(axis=None, keep_dims=False, dtype=None)
+.. py:method:: Tensor.mean(axis=None, keep_dims=False, dtype=None)
 
-    默认情况下，移除输入所有维度，返回 x 中所有元素的平均值，也可仅缩小指定维度 `axis` 大小至1。 `keep_dims` 控制输出和输入的维度是否相同。
+    默认情况下，移除输入所有维度，返回 `input` 中所有元素的平均值，也可仅缩小指定维度 `axis` 大小至1。 `keep_dims` 控制输出和输入的维度是否相同。
 
     .. Note::
         Tensor类型的 `axis` 仅用作兼容旧版本，不推荐使用。
@@ -22,11 +22,11 @@ mindspore.Tensor.mean
         - 如果 `axis` 是一个一维Tensor，取值为[1, 2]，并且 `keep_dims` 设置 ``False`` ，则输出的shape为：:math:`(x_0, x_3, ..., x_R)` 。
 
     异常：
-        - **TypeError** - 如果 `x` 不是Tensor。
         - **TypeError** - 如果 `axis` 不是一下类型中的一种：int、tuple、list或者Tensor。
         - **TypeError** - 如果 `keep_dims` 不是bool。
         - **ValueError** - 如果 `axis` 超出取值范围。
 
-.. py:method:: mindspore.Tensor.mean(axis=None, keep_dims=False)
+    .. py:method:: Tensor.mean(axis=None, keep_dims=False)
+        :noindex:
 
     详情请参考 :func:`mindspore.ops.mean`。

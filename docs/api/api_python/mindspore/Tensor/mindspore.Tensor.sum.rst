@@ -1,7 +1,7 @@
 mindspore.Tensor.sum
 ====================
 
-.. py:method:: mindspore.Tensor.sum(dim=None, keepdim=False, *, dtype=None)
+.. py:method:: Tensor.sum(dim=None, keepdim=False, *, dtype=None)
 
     计算指定维度上Tensor元素的总和。
 
@@ -21,7 +21,8 @@ mindspore.Tensor.sum
         - **ValueError** - 如果 `dim` 没有在 :math:`[-self.ndim, self.ndim)` 范围中。
         - **TypeError** - 如果 `keepdim` 不是bool。
 
-.. py:method:: mindspore.Tensor.sum(axis=None, dtype=None, keepdims=False, initial=None)
+    .. py:method:: Tensor.sum(axis=None, dtype=None, keepdims=False, initial=None)
+        :noindex:
 
     返回指定维度上数组元素的总和。
 
@@ -39,7 +40,7 @@ mindspore.Tensor.sum
         Tensor。具有与输入相同shape的Tensor，删除了指定的 `axis` 。如果输入Tensor是零维数组，或 `axis` 为 ``None`` 时，返回一个标量。
 
     异常：
-        - **TypeError** - input不是Tensor， `axis` 不是整数、整数元组、整数列表或Tensor， `keepdims` 不是整数，或者 `initial` 不是标量。
+        - **TypeError** - input不是Tensor， `axis` 不是整数、整数元组、整数列表或Tensor，`keepdims` 不是整数，或者 `initial` 不是标量。
         - **ValueError** - 任意 `axis` 超出范围或存在重复的 `axis` 。
 
     其他API参考：
