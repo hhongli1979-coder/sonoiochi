@@ -42,6 +42,7 @@
 #include "frontend/parallel/parameter_manager.h"
 #include "frontend/parallel/step_parallel.h"
 #include "frontend/parallel/step_parallel_utils.h"
+#include "frontend/parallel/strategy_loader.h"
 #include "frontend/parallel/dynamic_shape/dynamic_shape.h"
 #include "frontend/parallel/strategy_checkpoint/parallel_strategy_checkpoint.h"
 #include "include/common/utils/parallel_context.h"
@@ -68,6 +69,12 @@ namespace mindspore {
 namespace parallel {
 void SearchParallelStrategy(const std::string &strategy_search_mode, const FuncGraphPtr &root,
                             const std::vector<AnfNodePtr> &all_nodes) {
+  if (StrategyCheckpoint::GetInstance().LoadAutoOpStrategyOn()) {
+    if (StrategyLoader::LoadStrategyFromFile(all_nodes) == SUCCESS) {
+      MS_LOG(INFO) << "Load strategies success, jump search strategy.";
+      return;
+    }
+  }
   if ((strategy_search_mode == kDynamicProgramming) || (strategy_search_mode == kShardingPropagation)) {
     if (ParallelStrategySearch(all_nodes, root) != SUCCESS) {
       MS_LOG(EXCEPTION) << "Auto-parallel strategy search failed when using " << strategy_search_mode
@@ -79,6 +86,9 @@ void SearchParallelStrategy(const std::string &strategy_search_mode, const FuncG
     }
   } else {
     MS_LOG(EXCEPTION) << "Auto-parallel strategy searching mode unexpected: " << strategy_search_mode;
+  }
+  if (StrategyCheckpoint::GetInstance().SaveAutoOpStrategyOn()) {
+    StrategyLoader::SaveStrategyToFile(all_nodes);
   }
 }
 
