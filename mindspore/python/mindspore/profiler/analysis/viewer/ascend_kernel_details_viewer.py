@@ -23,7 +23,7 @@ from mindspore.profiler.analysis.parser.timeline_assembly_factory.trace_view_con
 from mindspore.profiler.common.constant import OpSummaryHeaders
 from mindspore.profiler.common.path_manager import PathManager
 from mindspore.profiler.common.constant import TimelineLayerName
-from mindspore.profiler.common.constant import ProfilerStepNameConstant, JitLevel
+from mindspore.profiler.common.constant import ProfilerStepNameConstant, JitLevel, ProfilerActivity
 
 
 class AscendKernelDetailsViewer(BaseViewer):
@@ -48,6 +48,7 @@ class AscendKernelDetailsViewer(BaseViewer):
             self.KERNEL_DETAILS_FILE_NAME
         )
         self._is_set_schedule = kwargs.get("is_set_schedule")
+        self._activities = kwargs.get("activities")
         self._jit_level = kwargs.get("jit_level")
         self.op_summary_headers = None
         self.op_summary = None
@@ -113,6 +114,9 @@ class AscendKernelDetailsViewer(BaseViewer):
         """
         Update op summary op name to framework launch op name.
         """
+        if ProfilerActivity.CPU.value not in self._activities:
+            return
+
         dev_kernels = self.trace_container.hardware_op_event
         _generate_step_id_by_trace_container(self.trace_container)
 
