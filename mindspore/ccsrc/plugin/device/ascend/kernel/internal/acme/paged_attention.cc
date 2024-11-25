@@ -62,12 +62,17 @@ acme::AcmeOpPtr AcmePagedAttention::CreateKernel(const acme::InputsImmutableInfo
 
 bool AcmePagedAttention::IsNeedRecreate(const std::vector<KernelTensor *> &inputs,
                                         const std::vector<KernelTensor *> &outputs) {
+  MS_LOG(ERROR) << "==================== IsNeedRecreate ====================";
   bool q_need_recreate = GetSeqLenFromGraphAndCheckUpadate(kernel_name_, "q_seq_lens", &param_.q_seq_len);
   bool kv_need_recreate = GetSeqLenFromGraphAndCheckUpadate(kernel_name_, "batch_valid_length", &param_.kv_seq_len);
+  MS_LOG(ERROR) << "q_need_recreate: " << q_need_recreate;
+  MS_LOG(ERROR) << "kv_need_recreate: " << kv_need_recreate;
   if (q_need_recreate || kv_need_recreate) {
     return true;
   }
-  return AcmeKernelMod::IsNeedRecreate(inputs, outputs);
+  bool need_recreate = AcmeKernelMod::IsNeedRecreate(inputs, outputs);
+  MS_LOG(ERROR) << "need_recreate: " << need_recreate;
+  return need_recreate;
 }
 
 uint64_t AcmePagedAttention::GenerateTilingKey(const std::vector<KernelTensor *> &inputs) {
@@ -75,9 +80,10 @@ uint64_t AcmePagedAttention::GenerateTilingKey(const std::vector<KernelTensor *>
   return AcmeTilingCache::GenerateKey(kernel_name_, inputs, param_.q_seq_len, param_.kv_seq_len);
 }
 
-MS_ACME_KERNEL_FACTORY_REG(PagedAttention, acme::kAcmePagedAttentionOpName, AcmePagedAttention);
-REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(PagedAttention, INPUT_NUM_8, INDEX_0, INDEX_1, INDEX_2, INDEX_3, INDEX_4, INDEX_5,
-                                     INDEX_6, INDEX_7);
-REG_MS_TO_INTERNAL_OUT_TENSOR_IDX_MAP(PagedAttention, OUTPUT_NUM_1, INDEX_0);
+// MS_ACME_KERNEL_FACTORY_REG(PagedAttention, acme::kAcmePagedAttentionOpName, AcmePagedAttention);
+// REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(PagedAttention, INPUT_NUM_8, INDEX_0, INDEX_1, INDEX_2, INDEX_3, INDEX_4,
+// INDEX_5,
+//                                      INDEX_6, INDEX_7);
+// REG_MS_TO_INTERNAL_OUT_TENSOR_IDX_MAP(PagedAttention, OUTPUT_NUM_1, INDEX_0);
 }  // namespace kernel
 }  // namespace mindspore

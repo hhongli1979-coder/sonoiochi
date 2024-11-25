@@ -21,6 +21,7 @@
 #include "plugin/device/ascend/kernel/internal/acme/acme_helper.h"
 #include "plugin/device/ascend/kernel/internal/internal_kernel_in_out_map.h"
 #include "transform/acl_ir/op_api_cache.h"
+#include "include/common/profiler.h"
 
 namespace mindspore {
 namespace kernel {
@@ -240,56 +241,79 @@ void AcmeKernelMod::GetAcmeKernel(const std::vector<KernelTensor *> &inputs,
 }
 
 int AcmeKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kPreLaunch,
+                                     kernel_name_ + "11111");
   auto ret = KernelMod::Resize(inputs, outputs);
   if (ret != KRET_OK) {
     MS_LOG(ERROR) << "Kernel " << kernel_name_ << " Resize failed";
     return ret;
   }
 
-  // update NZ format output output_size
-  for (size_t i = 0; i < nz_output_indices_.size(); ++i) {
-    auto index = nz_output_indices_[i];
-    auto &output = outputs[index];
-    MS_EXCEPTION_IF_NULL(output);
-    auto shape = output->GetShapeVector();
-    auto dev_shape = trans::TransShapeToDevice(shape, kOpFormat_FRAC_NZ, output->dtype_id());
-    auto type_size = GetTypeByte(TypeIdToType(output->dtype_id()));
-    auto tensor_size = dev_shape.empty()
-                         ? std::accumulate(shape.begin(), shape.end(), type_size, std::multiplies<size_t>())
-                         : std::accumulate(dev_shape.begin(), dev_shape.end(), type_size, std::multiplies<size_t>());
-    output_size_list_[index] = tensor_size;
-  }
-
-  GetAcmeKernel(inputs, outputs);
-  if (acme_op_ == nullptr) {
-    return KRET_RESIZE_FAILED;
-  }
-
-  for (size_t i = 0; i < acme_to_ms_input_indices_mapper_.size(); i++) {
-    auto ms_index = acme_to_ms_input_indices_mapper_[i];
-    auto shape = TransAcmeShape(inputs[ms_index]->GetShapeVector());
-    if (inputs[ms_index]->dtype_id() == kMetaTypeNone) {
-      shape = {};
+  {
+    runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kPreLaunch,
+                                       kernel_name_ + "22222");
+    // update NZ format output output_size
+    for (size_t i = 0; i < nz_output_indices_.size(); ++i) {
+      auto index = nz_output_indices_[i];
+      auto &output = outputs[index];
+      MS_EXCEPTION_IF_NULL(output);
+      auto shape = output->GetShapeVector();
+      auto dev_shape = trans::TransShapeToDevice(shape, kOpFormat_FRAC_NZ, output->dtype_id());
+      auto type_size = GetTypeByte(TypeIdToType(output->dtype_id()));
+      auto tensor_size = dev_shape.empty()
+                           ? std::accumulate(shape.begin(), shape.end(), type_size, std::multiplies<size_t>())
+                           : std::accumulate(dev_shape.begin(), dev_shape.end(), type_size, std::multiplies<size_t>());
+      output_size_list_[index] = tensor_size;
     }
-    acme_inputs_shape_[i] = std::move(shape);
   }
 
-  for (size_t i = 0; i < acme_to_ms_output_indices_mapper_.size(); i++) {
-    auto ms_index = acme_to_ms_output_indices_mapper_[i];
-    auto shape = TransAcmeShape(outputs[ms_index]->GetShapeVector());
-    if (outputs[ms_index]->dtype_id() == kMetaTypeNone) {
-      shape = {};
+  {
+    runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kPreLaunch,
+                                       kernel_name_ + "33333");
+    GetAcmeKernel(inputs, outputs);
+    if (acme_op_ == nullptr) {
+      return KRET_RESIZE_FAILED;
     }
-    acme_outputs_shape_[i] = std::move(shape);
   }
 
-  auto acme_ret = acme_op_->UpdateShape(acme_inputs_shape_, acme_outputs_shape_);
-  if (acme_ret != acme::kAcmeOk) {
-    MS_LOG(ERROR) << "AcmeKernel UpdateShape failed, kernel_name: " << kernel_name_;
-    return KRET_RESIZE_FAILED;
+  {
+    runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kPreLaunch,
+                                       kernel_name_ + "44444");
+
+    for (size_t i = 0; i < acme_to_ms_input_indices_mapper_.size(); i++) {
+      auto ms_index = acme_to_ms_input_indices_mapper_[i];
+      auto shape = TransAcmeShape(inputs[ms_index]->GetShapeVector());
+      if (inputs[ms_index]->dtype_id() == kMetaTypeNone) {
+        shape = {};
+      }
+      acme_inputs_shape_[i] = std::move(shape);
+    }
+
+    for (size_t i = 0; i < acme_to_ms_output_indices_mapper_.size(); i++) {
+      auto ms_index = acme_to_ms_output_indices_mapper_[i];
+      auto shape = TransAcmeShape(outputs[ms_index]->GetShapeVector());
+      if (outputs[ms_index]->dtype_id() == kMetaTypeNone) {
+        shape = {};
+      }
+      acme_outputs_shape_[i] = std::move(shape);
+    }
   }
 
-  GetOrGenerateTiling(inputs, outputs);
+  {
+    runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kPreLaunch,
+                                       kernel_name_ + "55555");
+    auto acme_ret = acme_op_->UpdateShape(acme_inputs_shape_, acme_outputs_shape_);
+    if (acme_ret != acme::kAcmeOk) {
+      MS_LOG(ERROR) << "AcmeKernel UpdateShape failed, kernel_name: " << kernel_name_;
+      return KRET_RESIZE_FAILED;
+    }
+  }
+
+  {
+    runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kPreLaunch,
+                                       kernel_name_ + "66666");
+    GetOrGenerateTiling(inputs, outputs);
+  }
   return KRET_OK;
 }
 
