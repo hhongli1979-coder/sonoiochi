@@ -234,8 +234,8 @@ py::object TensorIndex::DeepList(const py::object &array_like, int64_t dim_size)
 }
 
 py::object TensorIndex::DeepTensorToNdArray(const py::object &array_like) {
-  if (py::isinstance<tensor::Tensor>(array_like) || IsStubTensor(array_like)) {
-    auto tensor_index = IsStubTensor(array_like) ? ConvertStubTensor(array_like) : py::cast<TensorPtr>(array_like);
+  if (IsPyObjectTensor(array_like) || IsStubTensor(array_like)) {
+    auto tensor_index = IsStubTensor(array_like) ? ConvertStubTensor(array_like) : ConvertPyObject2Tensor(array_like);
     MS_EXCEPTION_IF_NULL(tensor_index);
     return TensorPy::AsNumpy(*tensor_index);
   }
@@ -425,7 +425,7 @@ std::tuple<int64_t, py::object, ShapeVector> TensorIndex::GetValueTransferType(c
     if (IsStubTensor(TensorIndex::py_value_handle_)) {
       value_shape = GetStubTensorInfo(TensorIndex::py_value_handle_).first;
     } else {
-      auto value_ptr = TensorIndex::py_value_handle_.cast<TensorPtr>();
+      auto value_ptr = ConvertPyObject2Tensor(TensorIndex::py_value_handle_);
       MS_EXCEPTION_IF_NULL(value_ptr);
       value_shape = value_ptr->shape();
     }
@@ -440,8 +440,8 @@ std::tuple<int64_t, py::object, ShapeVector> TensorIndex::GetValueTransferType(c
       (void)value_shape.emplace_back(SizeToLong(py_value_list.size()));
       const py::object &first_py_ele = py_value_list[0];
       TensorPtr ele;
-      if (py::isinstance<Tensor>(first_py_ele) || IsStubTensor(first_py_ele)) {
-        ele = IsStubTensor(first_py_ele) ? ConvertStubTensor(first_py_ele) : py::cast<TensorPtr>(first_py_ele);
+      if (IsPyObjectTensor(first_py_ele) || IsStubTensor(first_py_ele)) {
+        ele = IsStubTensor(first_py_ele) ? ConvertStubTensor(first_py_ele) : ConvertPyObject2Tensor(first_py_ele);
       } else {
         ele = TensorPy::MakeTensor(py_value_list[0], data_type);
       }
@@ -1218,7 +1218,7 @@ py::object TensorIndex::SetitemByTupleWithTensor(const ShapeVector &data_shape, 
                           VectorToPyTuple<py::object>(*value_transfer_args), VectorToPyTuple<int>(tensor_update_types),
                           VectorToPyTuple<py::object>(tensor_update_args));
   }
-  return py::make_tuple(py::cast<TensorPtr>(output_index), VectorToPyTuple<int64_t>(*value_transfer_types),
+  return py::make_tuple(ConvertPyObject2Tensor(output_index), VectorToPyTuple<int64_t>(*value_transfer_types),
                         VectorToPyTuple<py::object>(*value_transfer_args), VectorToPyTuple<int>(tensor_update_types),
                         VectorToPyTuple<py::object>(tensor_update_args));
 }
@@ -1227,7 +1227,7 @@ ValuePtr GetStubTensorValue(const py::handle &obj) {
   auto py_stub = py::getattr(obj, stub::PY_ATTR_STUB);
   ValuePtr stub = py_stub.cast<stub::StubNodePtr>();
   if (stub == nullptr) {
-    auto tensor_ptr = py::getattr(obj, stub::PY_ATTR_TENSOR).cast<tensor::TensorPtr>();
+    auto tensor_ptr = ConvertPyObject2Tensor(py::getattr(obj, stub::PY_ATTR_TENSOR));
     MS_EXCEPTION_IF_NULL(tensor_ptr);
     stub = tensor_ptr;
   }
@@ -1243,8 +1243,7 @@ ValuePtr SqueezeRDataValue(const TensorPtr &tensor, const py::handle &py_value, 
   } else if (rdata_shape.size() == 1 && rdata_shape.at(0) == 1) {
     auto new_value = py::cast<py::list>(py_value);
     auto first_value = new_value[0];
-    ValuePtr result =
-      IsStubTensor(first_value) ? GetStubTensorValue(first_value) : first_value.cast<tensor::TensorPtr>();
+    ValuePtr result = IsStubTensor(first_value) ? GetStubTensorValue(first_value) : ConvertPyObject2Tensor(first_value);
     return result;
   }
   return rdata_value;
@@ -1276,8 +1275,8 @@ static inline py::object SetitemCopyView(std::vector<pynative::SliceOpInfoPtr> *
       auto tensor = ConvertStubTensor(py_value);
       rdata_value = SqueezeRDataValue(tensor, py_value, rdata_value);
     }
-  } else if (py::isinstance<Tensor>(py_value)) {
-    auto tensor = py_value.cast<TensorPtr>();
+  } else if (IsPyObjectTensor(py_value)) {
+    auto tensor = ConvertPyObject2Tensor(py_value);
     MS_EXCEPTION_IF_NULL(tensor);
     rdata_value = tensor;
     if (new_data_shape.size() == 0) {
@@ -1866,8 +1865,8 @@ py::object TensorIndex::GetItemIndexInfo(const py::object &py_data, const py::ob
     if (EnableView()) {
       data_value = value;
     }
-  } else if (py::isinstance<Tensor>(py_data)) {
-    auto tensor = py_data.cast<TensorPtr>();
+  } else if (IsPyObjectTensor(py_data)) {
+    auto tensor = ConvertPyObject2Tensor(py_data);
     MS_EXCEPTION_IF_NULL(tensor);
     if (EnableView()) {
       data_value = tensor;
@@ -2176,7 +2175,7 @@ py::object TensorIndex::SetItemBySlice(const ShapeVector &data_shape, const Type
 
 py::object TensorIndex::SetItemIndexInfo(const py::object &py_data, const py::object &py_index,
                                          const py::object &py_value, const py::bool_ &is_ascend) {
-  if (!py::isinstance<Tensor>(py_data) && !IsStubTensor(py_data)) {
+  if (!IsPyObjectTensor(py_data) && !IsStubTensor(py_data)) {
     MS_EXCEPTION(TypeError) << "First input of Tensor index must be tensor but got " << py_data;
   }
   ShapeVector data_shape;
@@ -2195,7 +2194,7 @@ py::object TensorIndex::SetItemIndexInfo(const py::object &py_data, const py::ob
       data_value = value;
     }
   } else {
-    TensorPtr data = py_data.cast<TensorPtr>();
+    TensorPtr data = ConvertPyObject2Tensor(py_data);
     MS_EXCEPTION_IF_NULL(data);
     if (EnableView(true)) {
       data_value = data;

@@ -17,6 +17,7 @@
 #include "pipeline/llm_boost/llm_boost_binder.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "include/common/factory/ms_factory.h"
+#include "pybind_api/ir/tensor_py.h"
 
 namespace mindspore {
 namespace pipeline {
@@ -41,7 +42,7 @@ std::vector<tensor::TensorPtr> LlmBoostBinder::Forward(const py::list &py_inputs
   MS_LOG(INFO) << "TransformerBoost forward";
   std::vector<tensor::TensorPtr> inputs;
   for (auto &obj : py_inputs) {
-    auto tensor = IsStubTensor(obj) ? ConvertStubTensor(obj) : obj.cast<tensor::TensorPtr>();
+    auto tensor = IsStubTensor(obj) ? ConvertStubTensor(obj) : tensor::ConvertPyObject2Tensor(obj);
     inputs.emplace_back(tensor);
   }
   return impl_->Forward(inputs, param);
@@ -52,11 +53,11 @@ int64_t LlmBoostBinder::SetKVCache(const py::list &py_kcache, const py::list &py
   std::vector<tensor::TensorPtr> msKCacheTensors;
   std::vector<tensor::TensorPtr> msVCacheTensors;
   for (auto &obj : py_kcache) {
-    auto tensor = IsStubTensor(obj) ? ConvertStubTensor(obj) : obj.cast<tensor::TensorPtr>();
+    auto tensor = IsStubTensor(obj) ? ConvertStubTensor(obj) : tensor::ConvertPyObject2Tensor(obj);
     msKCacheTensors.emplace_back(tensor);
   }
   for (auto &obj : py_vcache) {
-    auto tensor = IsStubTensor(obj) ? ConvertStubTensor(obj) : obj.cast<tensor::TensorPtr>();
+    auto tensor = IsStubTensor(obj) ? ConvertStubTensor(obj) : tensor::ConvertPyObject2Tensor(obj);
     msVCacheTensors.emplace_back(tensor);
   }
   return impl_->SetKVCache(msKCacheTensors, msVCacheTensors);
@@ -66,7 +67,7 @@ int64_t LlmBoostBinder::SetWeight(const py::list &py_weights) {
   MS_LOG(INFO) << "TransformerBoost set_weights";
   std::vector<tensor::TensorPtr> weights;
   for (auto &obj : py_weights) {
-    auto tensor = IsStubTensor(obj) ? ConvertStubTensor(obj) : obj.cast<tensor::TensorPtr>();
+    auto tensor = IsStubTensor(obj) ? ConvertStubTensor(obj) : tensor::ConvertPyObject2Tensor(obj);
     weights.emplace_back(tensor);
   }
   return impl_->SetWeight(weights);

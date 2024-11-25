@@ -27,6 +27,7 @@
 #include "pipeline/jit/pi/utils/utils.h"
 #include "pipeline/jit/pi/python_adapter/pydef.h"
 #include "pipeline/jit/pi/utils/opcode_declare.h"
+#include "pybind_api/ir/tensor_py.h"
 
 namespace mindspore {
 namespace pijit {
@@ -149,13 +150,19 @@ constexpr int64_t kMaxCalcDim = 1;
 constexpr int64_t kCompareDim = std::numeric_limits<int64_t>::max();
 
 static OptStrategy::CalcKind TensorComputable(PyObject *obj, ssize_t max_dim) {
-  if (py::isinstance<mindspore::tensor::Tensor>(obj) || py::isinstance<mindspore::tensor::MetaTensor>(obj)) {
-    auto tensor_ptr = py::cast<mindspore::tensor::MetaTensorPtr>(obj);
-    auto shape = tensor_ptr->shape();
-    if (!std::any_of(shape.begin(), shape.end(), [max_dim](const int64_t dim) { return dim > max_dim; })) {
-      return OptStrategy::CalcKind::kCalcValue;
-    }
+  ShapeVector shape;
+  if (tensor::IsPyObjectTensor(obj)) {
+    auto tensorPtr = tensor::ConvertPyObject2Tensor(obj);
+    shape = tensorPtr->shape();
+  } else if (py::isinstance<mindspore::tensor::MetaTensor>(obj)) {
+    auto tensorPtr = py::cast<mindspore::tensor::MetaTensorPtr>(obj);
+    shape = tensorPtr->shape();
   }
+
+  if (!std::any_of(shape.begin(), shape.end(), [max_dim](const int64_t dim) { return dim > max_dim; })) {
+    return OptStrategy::CalcKind::kCalcValue;
+  }
+
   return OptStrategy::CalcKind::kCalcShape;
 }
 
@@ -179,7 +186,8 @@ static OptStrategy::CalcKind StubTensorComputable(PyObject *obj, ssize_t max_dim
     obj = PyObject_GetAttrString(obj, "tensor");
     auto pyObj = py::cast<py::object>(obj);
     Py_DECREF(obj);
-    auto tensor_ptr = pyObj.cast<mindspore::tensor::TensorPtr>();
+    auto tensor_ptr = tensor::ConvertPyObject2Tensor(pyObj);
+    MS_EXCEPTION_IF_NULL(tensor_ptr);
     auto shape = tensor_ptr->shape();
     if (!std::any_of(shape.begin(), shape.end(), [max_dim](const int64_t dim) { return dim > max_dim; })) {
       return OptStrategy::CalcKind::kCalcValue;

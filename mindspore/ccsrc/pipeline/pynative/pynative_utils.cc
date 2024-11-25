@@ -25,6 +25,7 @@
 #include "pybind_api/ir/primitive_py.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "pybind_api/ir/hook_py.h"
+#include "pybind_api/ir/tensor_py.h"
 #include "utils/ms_context.h"
 #include "ir/cell.h"
 #include "include/common/utils/utils.h"
@@ -1132,6 +1133,10 @@ void AutoGrad::CheckAndSetAbstract(const OpGradInfoPtr &op_grad_info) {
 }
 
 std::string PyParser::GetIdByPyObj(const py::object &obj) {
+  if (tensor::IsPyObjectTensor(obj)) {
+    return tensor::ConvertPyObject2Tensor(obj)->id();
+  }
+
   if (py::isinstance<tensor::BaseTensor>(obj)) {
     return obj.cast<tensor::BaseTensorPtr>()->id();
   }
@@ -1214,7 +1219,7 @@ void PyParser::SetPrim(const FrontendOpRunInfoPtr &op_run_info, const py::object
 }
 
 std::string PyParser::BuilidPyInputTypeString(const py::object &obj) {
-  if (py::isinstance<mindspore::tensor::BaseTensor>(obj)) {
+  if (tensor::IsPyObjectTensor(obj) || py::isinstance<mindspore::tensor::BaseTensor>(obj)) {
     return "Tensor";
   }
   if (IsStubTensor(obj)) {

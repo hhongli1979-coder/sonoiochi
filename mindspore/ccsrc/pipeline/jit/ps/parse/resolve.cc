@@ -43,6 +43,7 @@
 #include "include/common/fallback.h"
 #include "include/common/debug/anf_dump_utils.h"
 #include "utils/log_adapter.h"
+#include "pybind_api/ir/tensor_py.h"
 
 namespace mindspore {
 namespace parse {
@@ -151,6 +152,9 @@ ValuePtr GetParameterValue(const py::object &param_obj) {
     MS_EXCEPTION_IF_NULL(param_info);
     map_tensor->set_param_info(param_info);
     return map_tensor;
+  }
+  if (tensor::IsPyObjectTensor(param_obj)) {
+    return tensor::ConvertPyObject2Tensor(param_obj);
   }
   return py::cast<tensor::MetaTensorPtr>(param_obj);
 }
@@ -424,7 +428,8 @@ AnfNodePtr ResolveObjectAndAddToManager(const FuncGraphManagerPtr &manager, cons
 }
 
 bool IsParameterObject(const py::object &obj) {
-  return py::hasattr(obj, "__parameter__") && py::isinstance<tensor::MetaTensor>(obj);
+  return py::hasattr(obj, "__parameter__") &&
+         (py::isinstance<tensor::MetaTensor>(obj) || tensor::IsPyObjectTensor(obj));
 }
 
 bool ContainsParameter(const py::object &obj) {
