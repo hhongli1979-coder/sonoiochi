@@ -55,12 +55,7 @@ static const std::unordered_map<std::string, std::vector<std::vector<size_t> > >
 // ATTENTION_INPUT_QKV: ms_nd_shape{b, s, h} need convert to {b * s, h}, then transform nz format
 // ATTENTION_INPUT_MASK: ms_nd_shape{b, 1, s, s} need convert to {b, 1, s, s}, then transform nz format
 static const std::unordered_map<std::string, std::unordered_map<size_t, int64_t> > kSpecialNzFormatOpsList = {
-  {kPagedAttentionOpName, {{0, internal::TransDataParam::ATTENTION_INPUT_QKV}}},
-  {kFlashAttentionScoreOpName,
-   {{0, internal::TransDataParam::ATTENTION_INPUT_QKV},
-    {1, internal::TransDataParam::ATTENTION_INPUT_QKV},
-    {2, internal::TransDataParam::ATTENTION_INPUT_QKV},
-    {6, internal::TransDataParam::ATTENTION_INPUT_MASK}}}};
+  {kPagedAttentionOpName, {{0, internal::TransDataParam::ATTENTION_INPUT_QKV}}}};
 
 bool IsAscend310PSoc() {
   const char *soc_name_c = aclrtGetSocName();
