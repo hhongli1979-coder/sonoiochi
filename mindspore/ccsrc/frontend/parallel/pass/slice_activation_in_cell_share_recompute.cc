@@ -180,6 +180,12 @@ void SliceReuseRecomputedActivationNodes(const FuncGraphPtr &graph) {
   if (!is_step_in()) {
     return;
   }
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto is_enable = ms_context->get_param<bool>(MS_CTX_SLICE_REUSE_RECOMPUTED_ACTIVATION);
+  if (!is_enable) {
+    return;
+  }
   MS_EXCEPTION_IF_NULL(graph);
   auto manager = graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
