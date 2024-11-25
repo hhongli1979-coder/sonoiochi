@@ -958,40 +958,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('chunk')(self, chunks, axis)
 
-    @item_mint
-    def item(self, index=None):
-        """
-        Get the item at the specified index of the tensor.
-
-        Args:
-            index (Union[None, int, tuple(int)]): The index in Tensor. Default: ``None``.
-
-        Returns:
-            A scalar, type is defined by the dtype of the Tensor.
-
-        Raises:
-            ValueError: If the length of the `index` is not equal to self.ndim.
-
-        Supported Platforms:
-            ``Ascend`` ``GPU`` ``CPU``
-
-        Examples:
-            >>> import mindspore as ms
-            >>> from mindspore import Tensor
-            >>> x = Tensor([[1, 2, 3], [4, 5, 6]], ms.float32)
-            >>> print(x.item((0, 1)))
-            2.0
-            >>> x = Tensor(1.2, ms.float32)
-            >>> print(x.item())
-            1.2
-        """
-
-        if index is not None:
-            output = self.asnumpy().item(index)
-        else:
-            output = self.asnumpy().item()
-        return output
-
     def itemset(self, *args):
         r"""
         Insert scalar into a tensor (scalar is cast to tensor's dtype, if possible).

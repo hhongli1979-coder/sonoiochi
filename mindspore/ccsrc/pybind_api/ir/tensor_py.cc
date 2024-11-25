@@ -571,7 +571,7 @@ TensorPtr TensorPy::ConvertBytesToTensor(const py::bytes &bytes_obj, const py::t
   return tensor;
 }
 
-py::object TensorPy::Item(const Tensor &tensor) {
+py::object Item1(const Tensor &tensor) {
   auto tensor_element_count = tensor.data().size();
   if (tensor_element_count != 1) {
     MS_LOG(EXCEPTION) << "For tensor.item, the size of tensor should be 1, but got "
@@ -615,7 +615,7 @@ py::object TensorPy::Item(const Tensor &tensor) {
 }
 
 
-py::object TensorPy::Item(const Tensor &tensor, const int index) {
+py::object Item2(const Tensor &tensor, const int index) {
   auto tensor_element_count = tensor.data().size();
   if (tensor_element_count <= index) {
     MS_LOG(EXCEPTION) << "Out of the length of tensor.  Tensor lenght is: "
@@ -659,7 +659,7 @@ py::object TensorPy::Item(const Tensor &tensor, const int index) {
 }
 
 
-py::object TensorPy::Item(const Tensor &tensor, const py::tuple &index) {
+py::object Item3(const Tensor &tensor, const py::tuple &index) {
   int flatten_index = 0;
   ShapeVector shape = tensor.shape();
   const size_t shape_size = shape.size();
@@ -675,7 +675,7 @@ py::object TensorPy::Item(const Tensor &tensor, const py::tuple &index) {
   for (size_t i = 0; i < shape_size; ++i) {
     flatten_index += (index[i].cast<int>() * element_count_for_dim[i]);
   }
-  return Item(tensor, flatten_index);
+  return Item2(tensor, flatten_index);
 }
 
 py::array TensorPy::SyncAsNumpy(const Tensor &tensor) {
@@ -986,12 +986,7 @@ void RegMetaTensor(const py::module *m) {
     .def("_get_flattened_tensors", Tensor::GetFlattenedTensors)
     .def("_get_fusion_size", Tensor::GetFusionSize)
     .def("_is_test_stub", Tensor::CheckStub)
-    .def("item", static_cast<py::object(*)(const Tensor &)>(&TensorPy::Item),
-     "get sacalar from tensor, index is None")
-    .def("item", static_cast<py::object(*)(const Tensor &, const int)>(&TensorPy::Item),
-     "get sacara from tensor, dtype of index is int")
-    .def("item", static_cast<py::object(*)(const Tensor &, const py::tuple &)>(&TensorPy::Item),
-     "get sacara from tensor, dtype of index is tuple")
+    .def("item", Item1, "get sacalar from tensor, index is None")
     .def("from_numpy", TensorPy::MakeTensorOfNumpy, R"mydelimiter(
                              Creates a Tensor from a numpy.ndarray without copy.
 
