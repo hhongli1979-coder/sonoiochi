@@ -43,10 +43,10 @@ tensor::BaseTensorPtr ConvolutionStrAscendCustomize(const std::shared_ptr<OpRunn
   auto padding_enum_imm = GetValue<int64_t>(padding_enum);
 
   BaseTensorPtr input_tensor_new = input_tensor;
-  std::vector<int64_t> pad_vector = {0, 0};
+  auto k = weight_tensor->data().ndim();
+  auto dim = static_cast<size_t>(k - 2);
+  std::vector<int64_t> pad_vector = std::vector<int64_t>(dim, 0);
   if (padding_enum_imm == PadMode::SAME) {
-    auto k = weight_tensor->data().ndim();
-    auto dim = static_cast<size_t>(k - 2);
     auto weight_sizes = weight_tensor->shape();
     auto input_sizes = input_tensor->shape();
 
@@ -75,8 +75,10 @@ tensor::BaseTensorPtr ConvolutionStrAscendCustomize(const std::shared_ptr<OpRunn
       }
     }
     if (symmetric_padding) {
+      MS_LOG(INFO) << "ConvolutionStr: symmetric padding is True.";
       pad_vector = padding_l;
     } else {
+      MS_LOG(INFO) << "ConvolutionStr: symmetric padding is False.";
       std::vector<ValuePtr> pad_nd(2 * dim, std::make_shared<Int64Imm>(0));
       for (size_t i = 0; i < dim; ++i) {
         // Apply padding by the difference, leaving only a symmetric padding
@@ -93,11 +95,15 @@ tensor::BaseTensorPtr ConvolutionStrAscendCustomize(const std::shared_ptr<OpRunn
       auto device_context = op->device_context();
       const auto &device_name = device_context->device_context_key_.device_name_;
       auto constant_pad_nd_op = CREATE_PYBOOST_OP(ConstantPadND, device_name);
-      input_tensor_new = constant_pad_nd_op->Call(input_tensor, std::make_shared<ValueTuple>(pad_nd), zero);
+      MS_LOG(INFO) << "ConvolutionStr: pad_nd is " << pad_nd;
+      input_tensor_new =
+        constant_pad_nd_op->Call(input_tensor, std::make_shared<ValueTuple>(pad_nd), zero);  // 注意是否可用
+
+      // auto output_padding(static_cast<size_t>(dim));
       pad_vector = padding_l;
     }
   } else if (padding_enum_imm == PadMode::VALID) {
-    pad_vector = {0, 0};
+    MS_LOG(INFO) << "For Primitive[ConvolutionStr], paddingmode is value.";
   } else {
     MS_LOG(EXCEPTION) << "Input padding string must be one of {'same', 'valid'}";
   }
@@ -116,6 +122,19 @@ tensor::BaseTensorPtr ConvolutionStrAscendCustomize(const std::shared_ptr<OpRunn
       // Malloc for input tensors
       PyBoostUtils::MallocOpInputs(op->device_context(), input_tensor_new, weight_tensor, bias_tensor);
       // Malloc for output tensors
+      MS_LOG(INFO) << "<<<<<<<<<<<<<<<<<";
+      MS_LOG(INFO) << "input_tensor shape: " << input_tensor_new->shape();
+      MS_LOG(INFO) << "weight_tensor shape: " << weight_tensor->shape();
+      if (bias_tensor.has_value()) {
+        MS_LOG(INFO) << "bias_tensor shape: " << bias_tensor.value()->shape();
+      }
+      MS_LOG(INFO) << "stride vector: " << stride_vector;
+      MS_LOG(INFO) << "pad vector: " << pad_vector;
+      MS_LOG(INFO) << "dilation_vector: " << dilation_vector;
+      MS_LOG(INFO) << "transposed_imm: " << transposed_imm;
+      MS_LOG(INFO) << "output_padding_vector: " << output_padding_vector;
+      MS_LOG(INFO) << "group_imm: " << group_imm;
+      MS_LOG(INFO) << "output_shape: " << outputs[0]->shape();
       PyBoostUtils::MallocOpOutputs(op->device_context(), op->outputs());
       LAUNCH_ACLNN(aclnnConvolution, device_context, op->stream_id(), input_tensor_new, weight_tensor, bias_tensor,
                    stride_vector, pad_vector, dilation_vector, transposed_imm, output_padding_vector, group_imm,

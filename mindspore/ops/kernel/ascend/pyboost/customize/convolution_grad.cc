@@ -60,15 +60,9 @@ std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr, tensor::BaseTensorPtr> 
       // Malloc for output tensors
       PyBoostUtils::MallocOpOutputs(op->device_context(), op->outputs());
 
-      const auto &dout_shape = dout_tensor->shape();
-      const size_t dout_dims = 4;
-      if (dout_shape.size() != dout_dims) {
-        MS_LOG(EXCEPTION) << "dout_shape must be 4, but got:" << dout_shape;
-      }
-
-      const size_t c_axis = 1;
-      // Only `NCHW` support in Ascend, so the index of `C` is 1.
-      std::vector<int64_t> bias_size = {dout_shape[c_axis]};
+      const auto &weight_shape = weight_tensor->shape();
+      const size_t c_axis = 0;
+      std::vector<int64_t> bias_size = {weight_shape[c_axis]};
       LAUNCH_ACLNN(aclnnConvolutionBackward, device_context, op->stream_id(), dout_tensor, input_tensor, weight_tensor,
                    bias_size, stride_vector, pad_vector, dilation_vector, transposed_imm, output_padding_vector,
                    group_imm, output_mask_u8_vec, GetCubeMathType(IsAllowConvHF32()), outputs[0], outputs[1],

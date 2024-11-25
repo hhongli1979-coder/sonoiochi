@@ -17,19 +17,19 @@ from __future__ import absolute_import
 
 import math
 
-from mindspore.ops.auto_generate.gen_ops_prim import Convolution, ConvolutionStr
+from mindspore.ops.auto_generate.gen_ops_prim import Convolution, ConvolutionStr, conv3d_ext_op, conv3d_padding_op
 from mindspore.ops.function.nn_func import pad_ext, conv_transpose2d
 from mindspore.ops.function.array_func import rank
 import mindspore.common.dtype as mstype
 from mindspore.common.parameter import Parameter
 from mindspore.common.initializer import initializer, HeUniform, Uniform, _calculate_fan_in_and_fan_out
 from mindspore import _checkparam as Validator
-from mindspore._checkparam import twice
+from mindspore._checkparam import twice, triple
 from mindspore._extends import cell_attr_register
 from mindspore.nn.cell import Cell
 from mindspore.ops.functional import isconstant
 
-__all__ = ['Conv2d', 'ConvTranspose2d']
+__all__ = ['Conv2d', 'ConvTranspose2d', 'Conv3d']
 
 
 class _Conv(Cell):
@@ -325,6 +325,43 @@ class Conv2d(_Conv):
         if is_batched:
             return output
         return output.squeeze(0)
+
+
+class Conv3d(_Conv):
+    @cell_attr_register
+    def __init__(self,
+                 in_channels,
+                 out_channels,
+                 kernel_size,
+                 stride=1,
+                 padding=0,
+                 dilation=1,
+                 groups=1,
+                 bias=True,
+                 padding_mode='zeros',
+                 dtype=None):
+        """Initialize Conv3d."""
+        kernel_size_ = triple(kernel_size)
+        stride_ = triple(stride)
+        padding_ = padding if isinstance(padding, str) else triple(padding)
+        dilation_ = triple(dilation)
+        if not dtype:
+            dtype = mstype.float32
+        super(Conv3d, self).__init__(in_channels, out_channels, kernel_size_, stride_, padding_, dilation_, False,
+                                     triple(0), groups, bias, padding_mode, dtype)
+        if isinstance(padding, str) and padding_mode == "zeros":
+            self.conv3d = conv3d_padding_op
+        else:
+            self.conv3d = conv3d_ext_op
+
+
+    def construct(self, input):
+        if self.padding_mode != "zeros":
+            output = self.conv3d(pad_ext(input, self._reversed_padding, mode=self.padding_mode), self.weight,
+                                 self.bias, self.stride, (0, 0, 0), self.dilation, self.groups)
+        else:
+            output = self.conv3d(input, self.weight, self.bias, self.stride, self.padding, self.dilation, self.groups)
+        return output
 
 
 def batchify(input, num_spatial_dims, ops_name):
