@@ -3064,7 +3064,7 @@ REG_BPROP_BUILDER("AddcdivExt").SetBody(BODYFUNC(ib) {
   auto dout = ib->GetInput(kIndex5);
 
   auto shape = ib->GetShape(tensor2);
-  auto dtype = ib->GetShape(tensor2);
+  auto dtype = ib->GetDtype(tensor2);
   auto bc_dinput = dout;
 
   if(input->need_compute_grad_out()){
