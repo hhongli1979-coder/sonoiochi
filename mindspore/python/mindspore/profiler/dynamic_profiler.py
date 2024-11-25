@@ -24,7 +24,7 @@ import multiprocessing
 
 from mindspore import log as logger
 from mindspore.train import Callback
-from mindspore.profiler import Profiler
+from mindspore.profiler import Profiler, tensor_board_trace_handler, schedule
 from mindspore.profiler import ProfilerLevel
 from mindspore.communication import get_rank
 from mindspore.profiler.parser.ascend_analysis.file_manager import FileManager
@@ -49,7 +49,7 @@ class DynamicProfilerArgs:
     """
     Data class for dynamic profile config.
     """
-    FMT = "iiiiii?????"
+    FMT = "iiiii????"
     SIZE = struct.calcsize(FMT)
 
     def __init__(self,
@@ -57,9 +57,7 @@ class DynamicProfilerArgs:
                  stop_step: int = -1,
                  aicore_metrics: int = -1,
                  profiler_level: int = -1,
-                 profile_framework: int = -1,
                  analyse_mode: int = -1,
-                 profile_communication: bool = False,
                  parallel_strategy: bool = False,
                  with_stack: bool = False,
                  data_simplification: bool = True,
@@ -69,9 +67,7 @@ class DynamicProfilerArgs:
         self._stop_step = stop_step
         self._aicore_metrics = aicore_metrics
         self._profiler_level = profiler_level
-        self._profile_framework = profile_framework
         self._analyse_mode = analyse_mode
-        self._profile_communication = profile_communication
         self._parallel_strategy = parallel_strategy
         self._with_stack = with_stack
         self._data_simplification = data_simplification
@@ -96,17 +92,9 @@ class DynamicProfilerArgs:
             logger.warning("profiler_level should be int type, profiler_level will be reset to -1.")
             self._profiler_level = -1
 
-        if not isinstance(self._profile_framework, int):
-            logger.warning("profile_framework should be int type, profile_framework will be reset to -1.")
-            self._profile_framework = -1
-
         if not isinstance(self._analyse_mode, int):
             logger.warning("analyse_mode should be int type, analyse_mode will be reset to -1.")
             self._analyse_mode = -1
-
-        if not isinstance(self._profile_communication, bool):
-            logger.warning("profile_communication should be bool type, profile_communication will be reset to False.")
-            self._profile_communication = False
 
         if not isinstance(self._parallel_strategy, bool):
             logger.warning("parallel_strategy should be bool type, parallel_strategy will be reset to False.")
@@ -163,7 +151,6 @@ class DynamicProfilerArgs:
     def args(self):
         """ get all args in DynamicProfilerArgs."""
         self._profiler_level = self._convert_profiler_level(self._profiler_level)
-        self._profile_framework = self._convert_profile_framework(self._profile_framework)
         not_supported_args = ['_start_step', '_stop_step', '_analyse_mode', '_is_valid']
         res = {}
         for key, value in self.__dict__.items():
@@ -202,14 +189,6 @@ class DynamicProfilerArgs:
             return ProfilerLevel.Level2
         return None
 
-    def _convert_profile_framework(self, profile_framework: int) -> str:
-        """ convert profile_framework to real args in Profiler."""
-        if profile_framework == 0:
-            return "time"
-        if profile_framework == 1:
-            return "all"
-        return None
-
 
 class DynamicProfilerMonitorBase(Callback):
     """
@@ -241,6 +220,8 @@ class DynamicProfilerMonitorBase(Callback):
         self._last_stop_step = None
         self._is_create_process = None
         self._is_started = False
+        self._start_step = None
+        self._stop_step = None
 
         self._init_cfg_json()
         self._create_shm()
@@ -317,6 +298,30 @@ class DynamicProfilerMonitorBase(Callback):
                 self._profiler = None
                 self._is_started = False
                 print_msg(f"Rank {self._rank_id} Dynamic profiler stop at step {step_num}")
+
+    def step(self):
+        """
+        Step the dynamic profiler.
+        """
+        prof_args = self._get_prof_args()
+        if not prof_args.is_valid:
+            return
+        if self._start_step != prof_args.start_step or self._stop_step != prof_args.stop_step:
+            self._start_step = prof_args.start_step
+            self._stop_step = prof_args.stop_step
+            if self._start_step >= 0 and 0 <= self._start_step < self._stop_step:
+                self._profiler = Profiler(
+                    schedule=schedule(wait=0, warm_up=0, active=self._stop_step - self._start_step + 1, repeat=0,
+                                      skip_first=self._start_step), on_trace_ready=tensor_board_trace_handler,
+                    **prof_args.args)
+            else:
+                self._profiler = None
+                logger.error("Both stop_step and start_step must be greater than zero, "
+                             "and stop_step must be greater than start_step!")
+
+        if self._profiler:
+            self._profiler.step()
+
 
     def on_train_end(self, run_context):
         """
@@ -430,6 +435,7 @@ def worker_func(loop_flag, poll_interval, shm, cfg_path):
 if sys.version_info >= (3, 8):
     from multiprocessing import shared_memory
     from unittest.mock import patch
+
 
     class DynamicProfilerMonitor(DynamicProfilerMonitorBase):
         r"""
@@ -550,6 +556,7 @@ if sys.version_info >= (3, 8):
 else:
     import mmap
     import stat
+
 
     class DynamicProfilerMonitor(DynamicProfilerMonitorBase):
         r"""
