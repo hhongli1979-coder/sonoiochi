@@ -20,6 +20,7 @@
 #include <sstream>
 #include <ostream>
 #include <iostream>
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace common {
@@ -158,5 +159,6 @@ bool IsEnableAclnnViewOp(const std::string &op) {
   }
   return false;
 }
+
 }  // namespace common
 }  // namespace mindspore

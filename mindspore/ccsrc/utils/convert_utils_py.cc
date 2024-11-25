@@ -370,6 +370,12 @@ static ValueNameToConverterVector value_name_to_converter = {
      tuple_container[0] = value->cast<tensor::MetaTensorPtr>();
      return tuple_container[0];
    }},
+  // StubNode: Tensor, Tuple/List, Scalar, String
+  {stub::StubNode::kTypeId,
+   [](const ValuePtr &value, const AbstractBasePtr &) -> py::object {
+     auto stub_node = value->cast<stub::StubNodePtr>();
+     return stub::StubNodeToPyObject(stub_node);
+   }},
   // CSRTensor
   {tensor::CSRTensor::kTypeId,
    [](const ValuePtr &value, const AbstractBasePtr &) -> py::object {

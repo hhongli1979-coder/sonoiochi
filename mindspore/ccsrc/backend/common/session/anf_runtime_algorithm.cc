@@ -49,6 +49,7 @@
 #ifndef BUILD_LITE
 #include "pybind_api/ir/base_ref_py.h"
 #endif
+#include "include/common/utils/stub_tensor.h"
 
 namespace mindspore::session {
 using abstract::AbstractTensor;
@@ -2307,6 +2308,12 @@ void AnfRuntimeAlgorithm::FlattenInputArg(const BaseRef &arg, const AnfNodePtr &
     (void)flatten_tensors->emplace_back(utils::cast<tensor::TensorPtr>(arg));
   } else if (utils::isa<tensor::BaseTensor>(arg)) {
     (void)flatten_tensors->emplace_back(std::make_shared<tensor::Tensor>(*utils::cast<tensor::BaseTensorPtr>(arg)));
+  } else if (utils::isa<stub::TensorNode>(arg)) {
+    auto tensor_stub = utils::cast<std::shared_ptr<stub::TensorNode>>(arg);
+    MS_EXCEPTION_IF_NULL(tensor_stub);
+    auto value = tensor_stub->WaitValue();
+    MS_EXCEPTION_IF_NULL(value);
+    FlattenInputArg(value, node, flatten_tensors);
   } else if (utils::isa<Scalar>(arg)) {
     (void)flatten_tensors->emplace_back(ScalarToTensor(utils::cast<ScalarPtr>(arg)));
   } else if (utils::isa<Monad>(arg)) {
