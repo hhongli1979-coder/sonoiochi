@@ -290,7 +290,7 @@ CNodePtr NewConcatNode(const AnfNodePtr &input_node, size_t concat_dim, const Sh
   MS_EXCEPTION_IF_NULL(concat->abstract());
   return concat;
 }
-
+/*
 CNodePtr NewCastNode(const AnfNodePtr &tensor_node, const TypeId &dtype) {
   MS_EXCEPTION_IF_NULL(tensor_node);
   auto type_node = NewValueNode(static_cast<int64_t>(dtype));
@@ -308,7 +308,7 @@ CNodePtr NewCastNode(const AnfNodePtr &tensor_node, const TypeId &dtype) {
   MS_EXCEPTION_IF_NULL(cast_node->abstract());
   return cast_node;
 }
-
+*/
 CNodePtr NewStridedSliceNode(const AnfNodePtr &tensor_node, const Shape &begin, const Shape &end, const Shape &strides,
                              const Shape &out_shape) {
   MS_EXCEPTION_IF_NULL(tensor_node);
@@ -340,6 +340,39 @@ CNodePtr NewStridedSliceNode(const AnfNodePtr &tensor_node, const Shape &begin, 
   stridedslice_node->set_scope(tensor_node->scope());
   MS_EXCEPTION_IF_NULL(stridedslice_node->abstract());
   return stridedslice_node;
+}
+
+CNodePtr NewTransposeNode(const AnfNodePtr &tensor_node, const AnfNodePtr &tuple, const Shape &output_shape) {
+  MS_EXCEPTION_IF_NULL(tensor_node);
+  MS_EXCEPTION_IF_NULL(tuple);
+  AnfNodePtr new_tuple = tuple;
+  common::AnfAlgo::SetOutputInferTypeAndShape({TypeId::kNumberTypeInt64}, {Shape{kDim4}}, new_tuple.get());
+  std::vector<AnfNodePtr> transpose_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimTranspose->name())),
+                                              tensor_node, new_tuple};
+  auto transpose_node = tensor_node->func_graph()->NewCNode(transpose_inputs);
+  MS_EXCEPTION_IF_NULL(transpose_node);
+
+  auto dtypes = {common::AnfAlgo::GetOutputInferDataType(tensor_node, 0)};
+  common::AnfAlgo::SetOutputInferTypeAndShape(dtypes, {output_shape}, transpose_node.get());
+  transpose_node->set_scope(tensor_node->scope());
+  return transpose_node;
+}
+
+CNodePtr NewReshapeNode(const AnfNodePtr &input_node, const ShapeVector &output_shape) {
+  MS_EXCEPTION_IF_NULL(input_node);
+  auto output_shape_node = NewValueNode(MakeValue(output_shape));
+  common::AnfAlgo::SetOutputInferTypeAndShape({TypeId::kNumberTypeInt64}, {Shape{kDim4}}, output_shape_node.get());
+  std::vector<AnfNodePtr> reshape_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimReshape->name())),
+                                            input_node, output_shape_node};
+  auto reshape = input_node->func_graph()->NewCNode(reshape_inputs);
+  MS_EXCEPTION_IF_NULL(reshape);
+
+  auto dtypes = {common::AnfAlgo::GetOutputInferDataType(input_node, 0)};
+  common::AnfAlgo::SetOutputInferTypeAndShape(dtypes, {output_shape}, reshape.get());
+
+  common::AnfAlgo::SetNodeAttr(kAttrShape, MakeValue(output_shape), reshape);
+  reshape->set_scope(input_node->scope());
+  return reshape;
 }
 
 CNodePtr NewSendNode(const AnfNodePtr &send_data, int64_t tag, int64_t dest_rank, const Shape &send_shape,
@@ -534,7 +567,7 @@ CNodePtr GetCurrentSendQKVNode(size_t pos, size_t step, size_t inner_step, size_
     if (pos + step + 1 >= sp_num) {  // send q
       if (inner_step == 0) {
         auto send_shape = q_shape;
-        send_shape[kIndex3] = kFAHeadSizeNum3 * send_shape[kIndex3] + kFAMax + kFASum;
+        //send_shape[kIndex3] = kFAHeadSizeNum3 * send_shape[kIndex3] + kFAMax + kFASum;
         auto query_tuple = NewMakeTupleNode(send_query_and_grads);
         auto query_concat = NewConcatNode(query_tuple, kIndex3, send_shape);
         cur_send_qkv_node = NewSendNode(CreateDepend(query_concat, pre_node, pre_node),
@@ -562,7 +595,7 @@ CNodePtr GetCurrentRecvQKVNode(size_t pos, size_t step, size_t inner_step, size_
     if (pos < step + kIndex1) {
       if (inner_step == kIndex0) {  // recv q
         auto recv_shape = q_shape;
-        recv_shape[kIndex3] = kFAHeadSizeNum3 * recv_shape[kIndex3] + kFAMax + kFASum;
+        //recv_shape[kIndex3] = kFAHeadSizeNum3 * recv_shape[kIndex3] + kFAMax + kFASum;
         cur_recv_qkv_node = NewReceiveNode(pre_node, GetSendRecvTag(recv_qkv_src_rank, pos, TagType::query),
                                            spRankList[recv_qkv_src_rank], recv_shape, output_type_id, qkv_group);
         cur_recv_qkv_node->AddPrimalAttr("recv_type", MakeValue<int64_t>(TagType::query));
@@ -626,56 +659,76 @@ void GetPreGradNode(const std::map<std::string, AnfNodePtr, FaGradCompareMethod>
     new_str = NextFlashIndex(new_str, sp_num);
   }
 }
+/*
+CNodePtr ChangeLayoutTND(const AnfNodePtr &src_node, const Shape &origin_shape, const Shape &out_shape) {
+  auto tnd_node = NewTransposeNode(src_node, parallel::CreateTuple({0, 2, 1, 3}), origin_shape);
+  tnd_node = NewReshapeNode(tnd_node, out_shape);
+  return tnd_node;
+}
 
-void ReplaceLocalInput(const FuncGraphPtr &graph, const std::vector<AnfNodePtr> &cur_query_and_grads,
-                       CNodePtr *grad_fa_node) {
+void ReplaceLocalInput(const FuncGraphPtr &graph, const std::shared_ptr<FlashAttentionScoreInfo> &fa_info,
+                       const std::vector<AnfNodePtr> &cur_query_and_grads,
+                       CNodePtr *grad_fa_node, bool last_step = false) {
   auto manager = graph->manager();
-  manager->SetEdge(*grad_fa_node, ops::FASGradInputIndex::kFASGradInputDyIndex + 1, cur_query_and_grads[kIndex1]);
-  manager->SetEdge(*grad_fa_node, ops::FASGradInputIndex::kFASGradInputSoftmaxMaxIndex + 1,
-                   cur_query_and_grads[kIndex3]);
-  manager->SetEdge(*grad_fa_node, ops::FASGradInputIndex::kFASGradInputSoftmaxSumIndex + 1,
-                   cur_query_and_grads[kIndex4]);
+  Shape q_shape;
+  Shape kv_shape;
+  GetQKVShape(fa_info, &q_shape, &kv_shape);
+  Shape permute_shape = {q_shape[0], q_shape[2], q_shape[1], q_shape[3]};
+  Shape tnd_shape = {q_shape[0] * q_shape[2], q_shape[1], q_shape[3]};
+  auto dout = last_step ? ChangeLayoutTND(cur_query_and_grads[kIndex1], permute_shape, tnd_shape) : cur_query_and_grads[kIndex1];
+  manager->SetEdge(*grad_fa_node, ops::FASGradInputIndex::kFASGradInputDyIndex + 1, dout);
+  auto attn_out = last_step ? ChangeLayoutTND(cur_query_and_grads[kIndex2], permute_shape, tnd_shape) : cur_query_and_grads[kIndex2];
+  manager->SetEdge(*grad_fa_node, ops::FASGradInputIndex::kFASGradInputAttentionInIndex + 1, attn_out);
+  permute_shape[3] = kFAMax;
+  tnd_shape[2] = kFAMax;
+  auto max_out = last_step ? ChangeLayoutTND(cur_query_and_grads[kIndex3], permute_shape, tnd_shape) : cur_query_and_grads[kIndex3];
+  manager->SetEdge(*grad_fa_node, ops::FASGradInputIndex::kFASGradInputSoftmaxMaxIndex + 1, max_out);
+  auto sum_out = last_step ? ChangeLayoutTND(cur_query_and_grads[kIndex4], permute_shape, tnd_shape) : cur_query_and_grads[kIndex4];
+  manager->SetEdge(*grad_fa_node, ops::FASGradInputIndex::kFASGradInputSoftmaxSumIndex + 1, sum_out);
   auto none_node = NewValueNode(std::make_shared<None>());
   MS_EXCEPTION_IF_NULL(none_node);
   none_node->set_abstract(std::make_shared<abstract::AbstractNone>());
   manager->SetEdge(*grad_fa_node, ops::FASGradInputIndex::kFASGradInputSoftmaxOutIndex + 1, none_node);
-  manager->SetEdge(*grad_fa_node, ops::FASGradInputIndex::kFASGradInputAttentionInIndex + 1,
-                   cur_query_and_grads[kIndex2]);
 }
-
+*/
 void GetFirstFAGradQKV(const std::map<std::string, AnfNodePtr, FaGradCompareMethod> &grad_fa_map,
                        const std::map<int64_t, AnfNodePtr> &dout_map,
                        const std::map<int64_t, AnfNodePtr> &softmax_max_map,
                        const std::map<int64_t, AnfNodePtr> &softmax_sum_map,
-                       const std::map<int64_t, AnfNodePtr> &attention_out_map, const string &flash_index,
+                       const std::map<int64_t, AnfNodePtr> &attention_out_map,
+                       const std::shared_ptr<FlashAttentionScoreInfo> &fa_info, const string &flash_index,
                        int64_t sp_num, std::vector<AnfNodePtr> *send_kv_nodes,
                        std::vector<AnfNodePtr> *send_query_and_grads) {
   // first grad fa, grad_fa_map has been sorted
-  auto first_flash_index = FirstFlashIndex(flash_index, sp_num);
+  Shape q_shape;
+  Shape kv_shape;
+  GetQKVShape(fa_info, &q_shape, &kv_shape);
+  auto first_flash_index = FirstFlashIndex(flash_index, 0);
   auto first_grad_fa = grad_fa_map.at(first_flash_index)->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(first_grad_fa);
   auto send_query_node = first_grad_fa->input(ops::FASGradInputIndex::kFASGradInputQueryIndex + 1);
   MS_EXCEPTION_IF_NULL(send_query_node);
-  size_t underscore_pos = flash_index.find('_');
-  std::string first_number_str = first_flash_index.substr(0, underscore_pos);
-  int first_number = std::stoi(first_number_str);
-  MS_EXCEPTION_IF_NULL(dout_map.find(first_number)->second);
-  auto dout_node = dout_map.find(first_number)->second->cast<CNodePtr>()->input(kIndex2);
-  auto softmax_max_node = softmax_max_map.find(first_number)->second;
-  auto softmax_sum_node = softmax_sum_map.find(first_number)->second;
-  auto attention_out_node = attention_out_map.find(first_number)->second;
-  MS_EXCEPTION_IF_NULL(dout_node);
-  MS_EXCEPTION_IF_NULL(softmax_max_node);
-  MS_EXCEPTION_IF_NULL(softmax_sum_node);
-  MS_EXCEPTION_IF_NULL(attention_out_node);
-  *send_query_and_grads = {send_query_node, dout_node, attention_out_node, softmax_max_node, softmax_sum_node};
+  MS_LOG(ERROR) << "send_query_node:" <<send_query_node->DebugString();
+  auto q_reshape = NewReshapeNode(send_query_node, {q_shape[0], q_shape[2], q_shape[1], q_shape[3]});
+  auto orig_q = NewTransposeNode(q_reshape, parallel::CreateTuple({0, 2, 1, 3}), {q_shape[0], q_shape[1], q_shape[2], q_shape[3]});
+  MS_EXCEPTION_IF_NULL(orig_q);
+  MS_LOG(ERROR) << "find orig_q:" << orig_q->DebugString();
+  *send_query_and_grads = {orig_q};
 
   auto key_node = first_grad_fa->input(ops::FASGradInputIndex::kFASGradInputKeyIndex + 1);
+  auto k_reshape = NewReshapeNode(key_node, {q_shape[0], q_shape[2], q_shape[1], q_shape[3]});
+  auto orig_k = NewTransposeNode(k_reshape, parallel::CreateTuple({0, 2, 1, 3}), {q_shape[0], q_shape[1], q_shape[2], q_shape[3]});
+  MS_EXCEPTION_IF_NULL(orig_k);
+  MS_LOG(ERROR) << "find orig_k:" << orig_k->DebugString();
   auto value_node = first_grad_fa->input(ops::FASGradInputIndex::kFASGradInputValueIndex + 1);
+  auto v_reshape = NewReshapeNode(value_node, {q_shape[0], q_shape[2], q_shape[1], q_shape[3]});
+  auto orig_v = NewTransposeNode(v_reshape, parallel::CreateTuple({0, 2, 1, 3}), {q_shape[0], q_shape[1], q_shape[2], q_shape[3]});
+  MS_EXCEPTION_IF_NULL(orig_v);
+  MS_LOG(ERROR) << "find orig_v:" << orig_v->DebugString();
   std::vector<AnfNodePtr> kv_a_nodes;
   std::vector<AnfNodePtr> kv_b_nodes;
-  SplitKVNode(&kv_a_nodes, &kv_b_nodes, key_node, value_node);
-  auto shape = common::AnfAlgo::GetOutputInferShape(key_node, 0);
+  SplitKVNode(&kv_a_nodes, &kv_b_nodes, orig_k, orig_v);
+  auto shape = common::AnfAlgo::GetOutputInferShape(orig_k, 0);
   auto kv_a_concat = NewConcatNode(NewMakeTupleNode(kv_a_nodes), kIndex2, shape);
   auto kv_b_concat = NewConcatNode(NewMakeTupleNode(kv_b_nodes), kIndex2, shape);
   *send_kv_nodes = {kv_a_concat, kv_b_concat};
@@ -688,24 +741,24 @@ void DismantleQueryAndGradsTensor(const AnfNodePtr &recv_query_and_grads, const 
   *query_node =
     NewStridedSliceNode(recv_query_and_grads, {0, 0, 0, 0},
                         {q_shape[0], q_shape[1], q_shape[kIndex2], q_shape[kIndex3]}, {1, 1, 1, 1}, out_shape);
-  *dout = NewStridedSliceNode(recv_query_and_grads, {0, 0, 0, q_shape[3]},
-                              {q_shape[0], q_shape[1], q_shape[kIndex2], kFAHeadSizeNum2 * q_shape[kIndex3]},
-                              {1, 1, 1, 1}, out_shape);
-  *cur_attn_out = NewStridedSliceNode(recv_query_and_grads, {0, 0, 0, kFAHeadSizeNum2 * q_shape[kIndex3]},
-                                      {q_shape[0], q_shape[1], q_shape[kIndex2], kFAHeadSizeNum3 * q_shape[kIndex3]},
-                                      {1, 1, 1, 1}, out_shape);
-  out_shape[kIndex3] = kIndex8;
-  *cur_softmax_max = NewCastNode(
-    NewStridedSliceNode(recv_query_and_grads, {0, 0, 0, kFAHeadSizeNum3 * q_shape[kIndex3]},
-                        {q_shape[0], q_shape[1], q_shape[kIndex2], kFAHeadSizeNum3 * q_shape[kIndex3] + kFAMax},
-                        {1, 1, 1, 1}, out_shape),
-    TypeId::kNumberTypeFloat32);
-  *cur_softmax_sum =
-    NewCastNode(NewStridedSliceNode(
-                  recv_query_and_grads, {0, 0, 0, kFAHeadSizeNum3 * q_shape[kIndex3] + kFAMax},
-                  {q_shape[0], q_shape[1], q_shape[kIndex2], kFAHeadSizeNum3 * q_shape[kIndex3] + kFAMax + kFASum},
-                  {1, 1, 1, 1}, out_shape),
-                TypeId::kNumberTypeFloat32);
+  //*dout = NewStridedSliceNode(recv_query_and_grads, {0, 0, 0, q_shape[3]},
+  //                            {q_shape[0], q_shape[1], q_shape[kIndex2], kFAHeadSizeNum2 * q_shape[kIndex3]},
+  //                            {1, 1, 1, 1}, out_shape);
+  //*cur_attn_out = NewStridedSliceNode(recv_query_and_grads, {0, 0, 0, kFAHeadSizeNum2 * q_shape[kIndex3]},
+  //                                    {q_shape[0], q_shape[1], q_shape[kIndex2], kFAHeadSizeNum3 * q_shape[kIndex3]},
+  //                                    {1, 1, 1, 1}, out_shape);
+  //out_shape[kIndex3] = kIndex8;
+  //*cur_softmax_max = NewCastNode(
+  //  NewStridedSliceNode(recv_query_and_grads, {0, 0, 0, kFAHeadSizeNum3 * q_shape[kIndex3]},
+  //                      {q_shape[0], q_shape[1], q_shape[kIndex2], kFAHeadSizeNum3 * q_shape[kIndex3] + kFAMax},
+  //                      {1, 1, 1, 1}, out_shape),
+  //  TypeId::kNumberTypeFloat32);
+  //*cur_softmax_sum =
+  //  NewCastNode(NewStridedSliceNode(
+  //                recv_query_and_grads, {0, 0, 0, kFAHeadSizeNum3 * q_shape[kIndex3] + kFAMax},
+  //                {q_shape[0], q_shape[1], q_shape[kIndex2], kFAHeadSizeNum3 * q_shape[kIndex3] + kFAMax + kFASum},
+  //                {1, 1, 1, 1}, out_shape),
+  //              TypeId::kNumberTypeFloat32);
 }
 
 void ReplaceGradQKV(const FuncGraphPtr &graph, const std::shared_ptr<FlashAttentionScoreInfo> &fa_info,
@@ -731,21 +784,21 @@ void ReplaceGradQKV(const FuncGraphPtr &graph, const std::shared_ptr<FlashAttent
     DismantleQueryAndGradsTensor(pre_grad_recv_qkv_node, q_shape, &query_node, &dout, &cur_attn_out, &cur_softmax_max,
                                  &cur_softmax_sum);
     MS_EXCEPTION_IF_NULL(query_node);
-    MS_EXCEPTION_IF_NULL(dout);
-    MS_EXCEPTION_IF_NULL(cur_attn_out);
-    MS_EXCEPTION_IF_NULL(cur_softmax_max);
-    MS_EXCEPTION_IF_NULL(cur_softmax_sum);
+    //MS_EXCEPTION_IF_NULL(dout);
+    //MS_EXCEPTION_IF_NULL(cur_attn_out);
+    //MS_EXCEPTION_IF_NULL(cur_softmax_max);
+    //MS_EXCEPTION_IF_NULL(cur_softmax_sum);
     query_node = CreateDepend(query_node, pre_grad_send_qkv_node, pre_grad_send_qkv_node);
     query_node = CreateDepend(query_node, pre_grad_fa_node, pre_grad_fa_node);
     manager->SetEdge(*grad_fa_node, ops::FASGradInputIndex::kFASGradInputQueryIndex + 1, query_node);
-    manager->SetEdge(*grad_fa_node, ops::FASGradInputIndex::kFASGradInputDyIndex + 1, dout);
-    manager->SetEdge(*grad_fa_node, ops::FASGradInputIndex::kFASGradInputSoftmaxMaxIndex + 1, cur_softmax_max);
-    manager->SetEdge(*grad_fa_node, ops::FASGradInputIndex::kFASGradInputSoftmaxSumIndex + 1, cur_softmax_sum);
-    auto none_node = NewValueNode(std::make_shared<None>());
-    MS_EXCEPTION_IF_NULL(none_node);
-    none_node->set_abstract(std::make_shared<abstract::AbstractNone>());
-    manager->SetEdge(*grad_fa_node, ops::FASGradInputIndex::kFASGradInputSoftmaxOutIndex + 1, none_node);
-    manager->SetEdge(*grad_fa_node, ops::FASGradInputIndex::kFASGradInputAttentionInIndex + 1, cur_attn_out);
+    //manager->SetEdge(*grad_fa_node, ops::FASGradInputIndex::kFASGradInputDyIndex + 1, dout);
+    //manager->SetEdge(*grad_fa_node, ops::FASGradInputIndex::kFASGradInputSoftmaxMaxIndex + 1, cur_softmax_max);
+    //manager->SetEdge(*grad_fa_node, ops::FASGradInputIndex::kFASGradInputSoftmaxSumIndex + 1, cur_softmax_sum);
+    //auto none_node = NewValueNode(std::make_shared<None>());
+    //MS_EXCEPTION_IF_NULL(none_node);
+    //none_node->set_abstract(std::make_shared<abstract::AbstractNone>());
+    //manager->SetEdge(*grad_fa_node, ops::FASGradInputIndex::kFASGradInputSoftmaxOutIndex + 1, none_node);
+    //manager->SetEdge(*grad_fa_node, ops::FASGradInputIndex::kFASGradInputAttentionInIndex + 1, cur_attn_out);
   } else {
     auto kv_split = NewSplitNode(pre_grad_recv_qkv_node, kIndex2, kIndex2);
     auto key_node = NewTupleGetItemNode(kv_split, kIndex0);
@@ -754,7 +807,7 @@ void ReplaceGradQKV(const FuncGraphPtr &graph, const std::shared_ptr<FlashAttent
     auto value_node = NewTupleGetItemNode(kv_split, kIndex1);
     manager->SetEdge(*grad_fa_node, kIndex2, key_node_new);
     manager->SetEdge(*grad_fa_node, kIndex3, value_node);
-    ReplaceLocalInput(graph, cur_query_and_grads, grad_fa_node);
+    //ReplaceLocalInput(graph, fa_info, cur_query_and_grads, grad_fa_node);
   }
 }
 
@@ -834,12 +887,15 @@ void AdjustCommNodeDependency(const FuncGraphPtr &graph, const CNodePtr &loss_no
   grad_first_comm_node_input = CreateDepend(grad_first_comm_node_input, pre_grad_recv_qkv_node, pre_grad_recv_qkv_node);
   grad_first_comm_node_input = CreateDepend(grad_first_comm_node_input, pre_grad_send_qkv_node, pre_grad_send_qkv_node);
   manager->SetEdge(*grad_first_comm_node, 1, grad_first_comm_node_input);
+  //manager->Replace(*grad_first_comm_node, CreateDepend(*grad_first_comm_node, *grad_fa_node, *grad_first_comm_node));
 
   // last comm node sort after first comm node
   if (*grad_first_comm_node != *grad_last_comm_node) {
     auto grad_last_comm_node_input = (*grad_last_comm_node)->input(1);
     manager->SetEdge(*grad_last_comm_node, 1,
                      CreateDepend(grad_last_comm_node_input, *grad_first_comm_node, *grad_first_comm_node));
+    //manager->Replace(*grad_last_comm_node, CreateDepend(*grad_last_comm_node, *grad_fa_node, *grad_last_comm_node));
+
   }
 }
 
@@ -890,7 +946,7 @@ bool OverlapGradFlashSP(const FuncGraphPtr &graph) {
   }
   auto fa_info = GetAttentionInfo(fa_map);
   MS_EXCEPTION_IF_NULL(fa_info);
-
+  MS_LOG(ERROR) << "start fagrad.";
   std::vector<AnfNodePtr> send_query_and_grads;
   std::vector<AnfNodePtr> send_kv_nodes;
   int step = 0;
@@ -903,16 +959,22 @@ bool OverlapGradFlashSP(const FuncGraphPtr &graph) {
     auto sp_num = GetValue<int64_t>(grad_fa_node->GetPrimalAttr("sp_num"));
     auto output_type_id = common::AnfAlgo::GetOutputInferDataType(grad_fa_node, 0);
     std::map<int64_t, CNodePtr> grad_comm_map;
+    MS_LOG(ERROR) << "start GetGradNode.";
     GetGradNode(&grad_send_qkv_map, &grad_recv_qkv_map, &grad_send_oml_map, &grad_recv_oml_map, &grad_comm_map,
                 it->first);
+    MS_LOG(ERROR) << "end GetGradNode.";
     CNodePtr pre_grad_comm_node;  // pre dkv comm node
     CNodePtr pre_grad_fa_node;    // pre fa grad
+    MS_LOG(ERROR) << "start GetPreGradNode.";
     GetPreGradNode(grad_fa_map, grad_send_qkv_map, grad_recv_qkv_map, grad_send_oml_map, grad_recv_oml_map, it->first,
                    sp_num, &pre_grad_fa_node, &pre_grad_comm_node);
+    MS_LOG(ERROR) << "end GetPreGradNode.";
 
     if (step == 0) {  // when num_layers > 1
-      GetFirstFAGradQKV(grad_fa_map, dout_map, softmax_max_map, softmax_sum_map, attention_out_map, it->first, sp_num,
+      MS_LOG(ERROR) << "start GetFirstFAGradQKV.";
+      GetFirstFAGradQKV(grad_fa_map, dout_map, softmax_max_map, softmax_sum_map, attention_out_map, fa_info, it->first, sp_num,
                         &send_kv_nodes, &send_query_and_grads);
+      MS_LOG(ERROR) << "end GetFirstFAGradQKV.";
       pre_grad_recv_qkv_node = nullptr;
       pre_grad_send_qkv_node = nullptr;
     }
@@ -928,9 +990,10 @@ bool OverlapGradFlashSP(const FuncGraphPtr &graph) {
       AdjustCommNodeDependency(graph, loss_node, pre_grad_comm_node, pre_grad_fa_node, pre_grad_send_qkv_node,
                                pre_grad_recv_qkv_node, &grad_first_comm_node, &grad_last_comm_node, &grad_fa_node);
     }
-    if (step == 0 || step == sp_num) {
-      ReplaceLocalInput(graph, send_query_and_grads, &grad_fa_node);
-    }
+    //if (step == 0 || step == sp_num) {
+    //if (step == sp_num) {
+    //    ReplaceLocalInput(graph, fa_info, send_query_and_grads, &grad_fa_node, step == sp_num);
+    //}
 
     int64_t outer_step = (sp_num - step) / kIndex2;
     int64_t inner_step = step == 0 ? 0 : (step + 1) % kIndex2;

@@ -650,33 +650,6 @@ void DynGenerateEodMask(int index, int64_t rank_id, int64_t sp_num, int64_t actu
   node_masks->emplace_back(node_logical);
 }
 
-tensor::TensorPtr make_start_mask_tensor(TypeId type_id, ShapeVector shape) {
-  tensor::TensorPtr mask_tensor = std::make_shared<mindspore::tensor::Tensor>(type_id, shape);
-  uint8_t *uint8_data = reinterpret_cast<uint8_t *>(mask_tensor->data_c());
-  auto k0 = shape[kIndex0] / 2;
-  auto k1 = shape[kIndex1] / 2;
-  for (int i = 0; i < shape[kIndex0]; ++i) {
-    for (int j = 0; j < shape[kIndex1]; ++j) {
-      if (i < k0 && j < k1) {
-        if (i >= j) {
-          uint8_data[i * shape[kIndex0] + j] = 0;
-        } else {
-          uint8_data[i * shape[kIndex0] + j] = 1;
-        }
-      } else if (i >= k0 && j >= k1) {
-        if (i >= j) {
-          uint8_data[i * shape[kIndex0] + j] = 0;
-        } else {
-          uint8_data[i * shape[kIndex0] + j] = 1;
-        }
-      } else {
-        uint8_data[i * shape[kIndex0] + j] = 1;
-      }
-    }
-  }
-  return mask_tensor;
-}
-
 AnfNodePtr dyn_make_start_mask_tensor(const AnfNodePtr &fa_s1, const AnfNodePtr &fa_s2) {
   CNodePtr fa_tuple_node =
     NewMakeTupleNode({NewScalarDivNode(fa_s1, NewValueNode(2)), NewScalarDivNode(fa_s2, NewValueNode(2))});
@@ -984,7 +957,20 @@ CNodePtr NewReceiveNode(const AnfNodePtr &parameter, int64_t tag, int64_t src_ra
 void UpdateAttentionOutput(CNodePtr *history_max, CNodePtr *history_sum, CNodePtr *acc_attention,
                            const CNodePtr &softmax_max, const CNodePtr &softmax_sum, const CNodePtr &attention_output,
                            int64_t fa_b, int64_t fa_s1, int64_t fa_n1, int64_t fa_h1, int64_t input_layout,
-                           int fa_index, int index, TypeId output_type_id, bool is_last_update = false) {
+                           int fa_index, int index, TypeId output_type_id, int is_last_update = 0) {
+  CNodePtr split_max_0, split_sum_0, split_attn_0;
+  if (is_last_update == 2) {
+    auto split_max = NewSplitNode(*history_max, kIndex2, kIndex2);
+    *history_max = NewTupleGetItemNode(split_max, kIndex1);
+    auto split_sum = NewSplitNode(*history_sum, kIndex2, kIndex2);
+    *history_sum = NewTupleGetItemNode(split_sum, kIndex1);
+    auto split_attn = NewSplitNode(*acc_attention, kIndex2, kIndex2);
+    *acc_attention = NewTupleGetItemNode(split_attn, kIndex1);
+
+    split_max_0 = NewTupleGetItemNode(split_max, kIndex0);
+    split_sum_0 = NewTupleGetItemNode(split_sum, kIndex0);
+    split_attn_0 = NewTupleGetItemNode(split_attn, kIndex0);
+  }
   auto temp_max = NewMaxNode(*history_max, softmax_max);
   auto m_h_sub_temp = NewSubNode(*history_max, temp_max);
   auto m_i_sub_temp = NewSubNode(softmax_max, temp_max);
@@ -1016,16 +1002,28 @@ void UpdateAttentionOutput(CNodePtr *history_max, CNodePtr *history_sum, CNodePt
   }
   auto weighted_history = NewMulNode(e_m_h_div_concat, *acc_attention);
   auto weighted_attention = NewMulNode(e_m_i_div_concat, attention_output);
-  if (is_last_update) {
-    weighted_attention->AddPrimalAttr(RING_ATTENTION_UPDATE_MUL, MakeValue<int>(fa_index));
-  }
+
   (*acc_attention) = NewAddNode(weighted_history, weighted_attention);
+  if (is_last_update == 2) {
+    auto merge_max = NewMakeTupleNode({split_max_0, temp_max});
+    temp_max = NewConcatNode(merge_max, kIndex2);
+
+    auto merge_sum = NewMakeTupleNode({split_sum_0, l});
+    l = NewConcatNode(merge_sum, kIndex2);
+
+    auto merge_attn = NewMakeTupleNode({split_attn_0, *acc_attention});
+    *acc_attention = NewConcatNode(merge_attn, kIndex2);
+  }
+  (*history_max) = temp_max;
+  *acc_attention = CreateDepend(*acc_attention, *history_max);
+  (*history_sum) = l;
+  *acc_attention = CreateDepend(*acc_attention, *history_sum);
   common::AnfAlgo::SetNodeAttr(kAttrAccumulatedAttention, MakeValue(1), *acc_attention);
   common::AnfAlgo::SetNodeAttr("FLASH_INDEX", MakeValue<std::string>(GetFlashIndexString(fa_index, index)),
                                *acc_attention);
-  (*history_max) = temp_max;
-  (*history_sum) = l;
   if (is_last_update) {
+    MS_LOG(ERROR) << "is_last_update is:" <<is_last_update;
+    weighted_attention->AddPrimalAttr(RING_ATTENTION_UPDATE_MUL, MakeValue<int>(fa_index));
     (*history_max)->AddPrimalAttr(RING_ATTENTION_UPDATE_MAX, MakeValue<int>(fa_index));
     (*history_sum)->AddPrimalAttr(RING_ATTENTION_UPDATE_SUM, MakeValue<int>(fa_index));
   }
@@ -1323,23 +1321,34 @@ void SplitKVNode(std::vector<AnfNodePtr> *kv_a_nodes, std::vector<AnfNodePtr> *k
 void GetCurrentQKVMask(const AnfNodePtr &kv_a_concat, const AnfNodePtr &kv_b_concat, const AnfNodePtr &recv_qkv_tensor,
                        const AnfNodePtr &query_node, const AnfNodePtr &key_node, const AnfNodePtr &value_node,
                        AnfNodePtr *cur_attn_mask, AnfNodePtr *cur_q, AnfNodePtr *cur_k, AnfNodePtr *cur_v,
-                       size_t actual_step, int64_t fa_s1, int64_t fa_s2, const std::vector<AnfNodePtr> &kv_a_nodes,
+                       size_t actual_step, int64_t fa_s1, int64_t fa_s2, int64_t fa_h1, int64_t fa_h2, int64_t fa_d,
+                       int64_t fa_b, const std::vector<AnfNodePtr> &kv_a_nodes,
                        const std::vector<AnfNodePtr> &kv_b_nodes, size_t pos, size_t sp_num, int64_t inner_step) {
   if (actual_step == 0) {
-    (*cur_attn_mask) = NewValueNode(MakeValue(make_start_mask_tensor(TypeId::kNumberTypeUInt8, {fa_s1, fa_s2})));
-    (*cur_q) = query_node;
-    (*cur_k) = key_node;
-    (*cur_v) = value_node;
+    (*cur_attn_mask) = NewValueNode(MakeValue(make_mask_tensor(TypeId::kNumberTypeUInt8, {2048, 2048}, 0, true)));
+    *cur_q = NewTransposeNode(query_node, parallel::CreateTuple({0, 2, 1, 3}));
+    *cur_q = NewReshapeNode(*cur_q, {fa_b * fa_s1, fa_h1 / fa_d, fa_d});
+    *cur_k = NewTransposeNode(key_node, parallel::CreateTuple({0, 2, 1, 3}));
+    *cur_k = NewReshapeNode(*cur_k, {fa_b * fa_s2, fa_h2 / fa_d, fa_d});
+    *cur_v = NewTransposeNode(value_node, parallel::CreateTuple({0, 2, 1, 3}));
+    *cur_v = NewReshapeNode(*cur_v, {fa_b * fa_s2, fa_h2 / fa_d, fa_d});
     (*cur_q) = CreateDepend((*cur_q), kv_a_concat);
     (*cur_q) = CreateDepend((*cur_q), kv_b_concat);
   } else if (actual_step == sp_num) {
-    (*cur_attn_mask) = NewValueNode(MakeValue(make_end_mask_tensor(TypeId::kNumberTypeUInt8, {fa_s1, fa_s2})));
-    (*cur_q) = query_node;
-    (*cur_k) = key_node;
-    (*cur_v) = value_node;
+    //(*cur_attn_mask) = NewValueNode(MakeValue(make_end_mask_tensor(TypeId::kNumberTypeUInt8, {fa_s1, fa_s2})));
+    //(*cur_q) = query_node;
+    //(*cur_k) = key_node;
+    //(*cur_v) = value_node;
+    auto split_q = NewSplitNode(query_node, kIndex2, kIndex2);
+    *cur_q = NewTupleGetItemNode(split_q, kIndex1);
+    auto split_k = NewSplitNode(key_node, kIndex2, kIndex2);
+    *cur_k = NewTupleGetItemNode(split_k, kIndex0);
+    auto split_v = NewSplitNode(value_node, kIndex2, kIndex2);
+    *cur_v = NewTupleGetItemNode(split_v, kIndex0);
+    *cur_attn_mask = NewValueNode(MakeValue(make_end_mask_tensor(TypeId::kNumberTypeUInt8, {fa_s1 / 2, fa_s2 / 2})));
   } else {
-    (*cur_attn_mask) =
-      NewValueNode(MakeValue(make_mask_tensor(TypeId::kNumberTypeUInt8, {fa_s1, fa_s2 / 2}, 0, false)));
+    //(*cur_attn_mask) =
+    //  NewValueNode(MakeValue(make_mask_tensor(TypeId::kNumberTypeUInt8, {fa_s1, fa_s2 / 2}, 0, false)));
     if (pos < (sp_num / kIndex2)) {
       if ((kIndex2 * pos < actual_step) && (actual_step < sp_num)) {  // recv_qkv_tensor is q, compute others oml
         (*cur_q) = recv_qkv_tensor;
@@ -1427,7 +1436,9 @@ void GetCurrentCommNode(int64_t rank_ring_index, CNodePtr *latest_send_qkv, CNod
                         const std::vector<CNodePtr> &send_kv_node, RankList spRankList,
                         const AnfNodePtr &send_softmax_max, const AnfNodePtr &send_softmax_sum,
                         const AnfNodePtr &send_attn_out, Shape q_shape, Shape kv_shape,
-                        const std::string &flash_index_str, AnfNodePtr *cur_q, TypeId output_type_id) {
+                        const std::string &flash_index_str, AnfNodePtr *cur_q, TypeId output_type_id,
+                        CNodePtr *return_send_qkv, CNodePtr *return_recv_qkv,
+                        CNodePtr *return_send_oml, CNodePtr *return_recv_oml) {
   std::stringstream comm_order;
   if (rank_ring_index % kIndex2 == 0) {  // send first
     auto cur_send_qkv_node =
@@ -1454,6 +1465,10 @@ void GetCurrentCommNode(int64_t rank_ring_index, CNodePtr *latest_send_qkv, CNod
     (*latest_recv_oml) = cur_recv_oml_node;
     (*latest_send_oml) = cur_send_oml_node;
     *cur_q = CreateDepends(*cur_q, {cur_send_qkv_node, cur_recv_qkv_node, cur_send_oml_node, cur_recv_oml_node});
+    *return_send_qkv = cur_send_qkv_node;
+    *return_recv_qkv = cur_recv_qkv_node;
+    *return_send_oml = cur_send_oml_node;
+    *return_recv_oml = cur_recv_oml_node;
     if (cur_send_qkv_node != nullptr) {
       comm_order << "0_";
     }
@@ -1491,6 +1506,10 @@ void GetCurrentCommNode(int64_t rank_ring_index, CNodePtr *latest_send_qkv, CNod
     (*latest_send_oml) = cur_send_oml_node;
     (*latest_recv_oml) = cur_recv_oml_node;
     *cur_q = CreateDepends(*cur_q, {cur_recv_qkv_node, cur_send_qkv_node, cur_send_oml_node, cur_recv_oml_node});
+    *return_send_qkv = cur_send_qkv_node;
+    *return_recv_qkv = cur_recv_qkv_node;
+    *return_send_oml = cur_send_oml_node;
+    *return_recv_oml = cur_recv_oml_node;
     if (cur_recv_qkv_node != nullptr) {
       comm_order << "1_";
     }
@@ -1528,10 +1547,10 @@ void HandleFAResult(size_t actual_step, CNodePtr *acc_attention, CNodePtr *histo
       *cur_softmax_sum = CreateDepend(*cur_softmax_sum, *latest_send_oml);
       *cur_attn_out = CreateDepend(*cur_attn_out, *latest_send_oml);
     }
-    bool need_update = *latest_recv_oml == nullptr ? true : false;
+    //bool need_update = *latest_recv_oml == nullptr ? true : false;
     UpdateAttentionOutput(history_max, history_sum, acc_attention, *cur_softmax_max, *cur_softmax_sum, *cur_attn_out,
                           fa_b, fa_s1, fa_n1, fa_h1, FASInputLayoutMode::BNSD, fa_index, actual_step, output_type_id,
-                          need_update);
+                          2);
     *latest_fa_op = *acc_attention;
     if ((*latest_recv_oml) != nullptr) {
       *latest_recv_oml = CreateDepend(*latest_recv_oml, *latest_fa_op);
@@ -1657,11 +1676,7 @@ bool IsDynamicShape(const CNodePtr &fa_score_node) {
 CNodePtr CreateReplaceFlashSPGraph(const FuncGraphManagerPtr &manager,
                                    const std::vector<CNodePtr> &origin_nodes_topological, const CNodePtr &fa_score_node,
                                    FSPInfo *fsp_info, int fa_index) {
-  std::vector<AnfNodePtr> fa_inputs, kv_a_nodes, kv_b_nodes;
-  for (size_t i = 0; i < ops::FlashAttentionScoreInputIndex::kFlashAttentionScoreInputsNum; ++i) {
-    MS_EXCEPTION_IF_NULL(fa_score_node->input(i + 1));
-    fa_inputs.push_back(fa_score_node->input(i + 1));
-  }
+  std::vector<AnfNodePtr> kv_a_nodes, kv_b_nodes;
   size_t sp_num = fsp_info->GetSPNum(), rank_id = fsp_info->GetRankId();
   std::shared_ptr<OperatorInfo> operator_info = fa_score_node->user_data<parallel::OperatorInfo>();
   auto q_shape = operator_info->inputs_tensor_info()[kIndex0].tensor_layout().base_slice_shape().array();
@@ -1692,6 +1707,7 @@ CNodePtr CreateReplaceFlashSPGraph(const FuncGraphManagerPtr &manager,
   CNodePtr send_oml_tensor, recv_oml_tensor, send_qkv_tensor, recv_qkv_tensor;
   CNodePtr history_max, history_sum, acc_attention, local_fa_node;
   CNodePtr latest_send_qkv, latest_recv_qkv, latest_send_oml, latest_recv_oml, latest_fa_op;
+  CNodePtr cur_send_qkv, cur_recv_qkv, cur_send_oml, cur_recv_oml;
 
   for (size_t step = kIndex0; step < (sp_num / kIndex2) + kIndex1; ++step) {
     for (size_t inner_step = kIndex0; inner_step < kIndex2; ++inner_step) {
@@ -1706,27 +1722,40 @@ CNodePtr CreateReplaceFlashSPGraph(const FuncGraphManagerPtr &manager,
           recv_qkv_tensor, {latest_fa_op, latest_send_qkv, latest_recv_qkv, latest_send_oml, latest_recv_oml});
       }
       GetCurrentQKVMask(kv_a_concat, kv_b_concat, recv_qkv_tensor, query_node, key_node, value_node, &cur_attn_mask,
-                        &cur_q, &cur_k, &cur_v, actual_step, fa_s1, fa_s2, kv_a_nodes, kv_b_nodes, pos, sp_num,
-                        inner_step);
+                        &cur_q, &cur_k, &cur_v, actual_step, fa_s1, fa_s2, fa_h1, fa_h2, fa_d, fa_b, kv_a_nodes,
+                        kv_b_nodes, pos, sp_num, inner_step);
       cur_q = CreateDepends(
-        cur_q, {latest_send_qkv, latest_recv_qkv, latest_send_oml, latest_recv_oml, latest_fa_op, cur_attn_mask});
+        cur_q, {latest_send_qkv, latest_recv_qkv, latest_send_oml, latest_recv_oml, latest_fa_op});
 
       std::string comm_order_str;
       std::string ss_result = GetFlashIndexString(fa_index, actual_step);
       GetCurrentCommNode(rank_ring_index, &latest_send_qkv, &latest_recv_qkv, &latest_send_oml, &latest_recv_oml,
                          &comm_order_str, pos, step, inner_step, sp_num, query_node, send_kv_node, spRankList,
                          send_softmax_max, send_softmax_sum, send_attn_out, q_shape, kv_shape, ss_result, &cur_q,
-                         output_type_id);
+                         output_type_id, &cur_send_qkv, &cur_recv_qkv, &cur_send_oml, &cur_recv_oml);
       if (latest_recv_qkv != nullptr) {
         recv_qkv_tensor = latest_recv_qkv;
       }
 
+      std::vector<AnfNodePtr> fa_inputs;
+      for (size_t i = 0; i < ops::FlashAttentionScoreInputIndex::kFlashAttentionScoreInputsNum; ++i) {
+        MS_EXCEPTION_IF_NULL(fa_score_node->input(i + 1));
+        fa_inputs.push_back(fa_score_node->input(i + 1));
+      }
       fa_inputs[ops::FlashAttentionScoreInputIndex::kFlashAttentionScoreInputQueryIndex] = cur_q;
       fa_inputs[ops::FlashAttentionScoreInputIndex::kFlashAttentionScoreInputKeyIndex] = cur_k;
       fa_inputs[ops::FlashAttentionScoreInputIndex::kFlashAttentionScoreInputValueIndex] = cur_v;
       fa_inputs[ops::FlashAttentionScoreInputIndex::kFlashAttentionScoreInputLayoutIndex] =
         NewValueNode<int64_t>(FASInputLayoutMode::BNSD);
-      fa_inputs[ops::FlashAttentionScoreInputIndex::kFlashAttentionScoreInputAttnMaskIndex] = cur_attn_mask;
+      if (actual_step == 0) {
+        fa_inputs[ops::FlashAttentionScoreInputIndex::kFlashAttentionScoreInputLayoutIndex] =
+          NewValueNode<int64_t>(FASInputLayoutMode::TND);
+        auto seq_length = parallel::CreateTuple({fa_b * fa_s1 / 2, fa_b * fa_s2 / 2 + fa_b * fa_s1 / 2});
+        fa_inputs[ops::FlashAttentionScoreInputIndex::kFlashAttentionScoreInputActualSeqQlenIndex] = seq_length;
+        fa_inputs[ops::FlashAttentionScoreInputIndex::kFlashAttentionScoreInputActualSeqKVlenIndex] = seq_length;
+        fa_inputs[ops::FlashAttentionScoreInputIndex::kFlashAttentionScoreInputSparseModeIndex] = CreatInt64Imm(3);
+        fa_inputs[ops::FlashAttentionScoreInputIndex::kFlashAttentionScoreInputAttnMaskIndex] = cur_attn_mask;
+      }
       local_fa_node = NewFlashAttentionScoreNode(fa_inputs, fa_index, actual_step, true);
       common::AnfAlgo::CopyNodeAttrs(fa_score_node, local_fa_node);
       local_fa_node->AddPrimalAttr("comm_order", MakeValue<std::string>(comm_order_str));
@@ -1734,9 +1763,30 @@ CNodePtr CreateReplaceFlashSPGraph(const FuncGraphManagerPtr &manager,
       local_fa_node->set_user_data<parallel::OperatorInfo>(operator_info);
       latest_fa_op = local_fa_node;
 
-      auto cur_softmax_max = NewTupleGetItemNode(local_fa_node, kIndex0);
-      auto cur_softmax_sum = NewTupleGetItemNode(local_fa_node, kIndex1);
-      auto cur_attn_out = NewTupleGetItemNode(local_fa_node, kIndex3);
+      CNodePtr cur_softmax_max, cur_softmax_sum, cur_attn_out;
+      if (actual_step == 0) {
+        cur_softmax_max = NewTupleGetItemNode(local_fa_node, kIndex0);
+        cur_softmax_max = NewReshapeNode(cur_softmax_max, {fa_b, fa_s1, fa_n1, 8});
+        cur_softmax_max = NewTransposeNode(cur_softmax_max, parallel::CreateTuple({0, 2, 1, 3}));
+
+        cur_softmax_sum = NewTupleGetItemNode(local_fa_node, kIndex1);
+        cur_softmax_sum = NewReshapeNode(cur_softmax_sum, {fa_b, fa_s1, fa_n1, 8});
+        cur_softmax_sum = NewTransposeNode(cur_softmax_sum, parallel::CreateTuple({0, 2, 1, 3}));
+
+        cur_attn_out = NewTupleGetItemNode(local_fa_node, kIndex3);
+        cur_attn_out = NewReshapeNode(cur_attn_out, {fa_b, fa_s1, fa_n1, fa_d});
+        cur_attn_out = NewTransposeNode(cur_attn_out, parallel::CreateTuple({0, 2, 1, 3}));
+        cur_softmax_max = CreateDepends(
+          cur_softmax_max, {cur_send_qkv, cur_recv_qkv, cur_send_oml, cur_recv_oml});
+        cur_softmax_sum = CreateDepends(
+          cur_softmax_sum, {cur_send_qkv, cur_recv_qkv, cur_send_oml, cur_recv_oml});
+        cur_attn_out = CreateDepends(
+          cur_attn_out, {cur_send_qkv, cur_recv_qkv, cur_send_oml, cur_recv_oml});
+      } else {
+        cur_softmax_max = NewTupleGetItemNode(local_fa_node, kIndex0);
+        cur_softmax_sum = NewTupleGetItemNode(local_fa_node, kIndex1);
+        cur_attn_out = NewTupleGetItemNode(local_fa_node, kIndex3);
+      }
       HandleFAResult(actual_step, &acc_attention, &history_max, &history_sum, &cur_attn_out, &cur_softmax_max,
                      &cur_softmax_sum, &send_softmax_max, &send_softmax_sum, &send_attn_out, &latest_send_oml,
                      &latest_recv_oml, &latest_fa_op, fa_b, fa_s1, fa_n1, fa_h1, fa_index, q_shape, pos, sp_num,
@@ -1827,7 +1877,7 @@ CNodePtr DynCreateReplaceFlashSPGraph(const FuncGraphManagerPtr &manager,
   CNodePtr send_oml_tensor, recv_oml_tensor, send_qkv_tensor, recv_qkv_tensor;
   CNodePtr history_max, history_sum, acc_attention, local_fa_node;
   CNodePtr latest_send_qkv, latest_recv_qkv, latest_send_oml, latest_recv_oml, latest_fa_op;
-
+  CNodePtr cur_send_qkv, cur_recv_qkv, cur_send_oml, cur_recv_oml;
   for (size_t step = kIndex0; step < (sp_num / kIndex2) + kIndex1; ++step) {
     for (size_t inner_step = kIndex0; inner_step < kIndex2; ++inner_step) {
       auto rank_ring_index = GetRankIndex(pos, step, sp_num);
@@ -1850,7 +1900,7 @@ CNodePtr DynCreateReplaceFlashSPGraph(const FuncGraphManagerPtr &manager,
       GetCurrentCommNode(rank_ring_index, &latest_send_qkv, &latest_recv_qkv, &latest_send_oml, &latest_recv_oml,
                          &comm_order_str, pos, step, inner_step, sp_num, query_node, send_kv_node, spRankList,
                          send_softmax_max, send_softmax_sum, send_attn_out, q_shape, kv_shape, ss_result, &cur_q,
-                         output_type_id);
+                         output_type_id, &cur_send_qkv, &cur_recv_qkv, &cur_send_oml, &cur_recv_oml);
       if (latest_recv_qkv != nullptr) {
         recv_qkv_tensor = latest_recv_qkv;
       }
