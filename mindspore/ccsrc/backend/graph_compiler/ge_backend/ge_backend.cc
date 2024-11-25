@@ -132,7 +132,8 @@ void GEBackend::ConstructInputs(const KernelGraphPtr &func_graph, const VectorRe
 
     // for weight
     auto parameter = input_nodes[i]->cast<ParameterPtr>();
-    if (parameter != nullptr && common::AnfAlgo::IsParameterWeight(parameter)) {
+    MS_EXCEPTION_IF_NULL(parameter);
+    if (common::AnfAlgo::IsParameterWeight(parameter)) {
       // for unrefmode, param init in a dependent graph, and no need to put it into inputs
       if (!IsEnableRefMode()) {
         continue;
@@ -155,8 +156,7 @@ void GEBackend::ConstructInputs(const KernelGraphPtr &func_graph, const VectorRe
       arg_tensor = flatten_tensors[0];
     }
     // in different backend object, but has init
-    if (parameter != nullptr && common::AnfAlgo::IsParameterWeight(parameter) &&
-        arg_tensor->device_address() == device_tensor) {
+    if (common::AnfAlgo::IsParameterWeight(parameter) && arg_tensor->device_address() == device_tensor) {
       continue;
     }
 
