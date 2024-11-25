@@ -53,6 +53,7 @@ class SeqpipeScheduler : public PipelineScheduler {
  private:
   void ExtractDataStruct();
   size_t GetOrderIndex(size_t seq_chunk, size_t micro, size_t chunk, bool is_bp, std::string type = "origin");
+  int64_t CurrentChunkSize(size_t recv_node_index);
   std::vector<std::vector<std::vector<BorderPair>>> BorderMap(const std::vector<Border> &borders);
   std::vector<Triplet> ExecuteOrder();
   std::vector<Triplet> FpBpExecuteOrder(bool is_bp);
@@ -89,6 +90,7 @@ class SeqpipeScheduler : public PipelineScheduler {
   size_t last_stage_pre_fetch_index_ = 0;
   size_t last_stage_pre_fetch_bp_index_ = 0;
   size_t last_stage_pre_fetched_bp_index_ = 0;
+  size_t fp_block_size_ = 0;
   std::vector<size_t> advanced_recv_indexs_;
   int64_t seq_chunk_size_ = 1;
 };
