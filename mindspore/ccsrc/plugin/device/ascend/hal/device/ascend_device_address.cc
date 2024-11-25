@@ -687,7 +687,6 @@ bool AscendDeviceAddress::SyncHostToDeviceImpl(const ShapeVector &shape, size_t 
   }
 
   hzk_timer_warm3("SyncHostToDeviceImpl", false);
-  auto t2 = GetCurrentMillis_warm3();
 
   if (!sync_ok) {
     MS_LOG(ERROR) << "Unsupported trans, dev_format:" << DeviceAddress::format()
