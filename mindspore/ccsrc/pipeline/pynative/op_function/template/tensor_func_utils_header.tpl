@@ -40,6 +40,21 @@ class StubTensorConverter {
   std::unique_ptr<StubTensorConverterImpl> impl_;
 };
 
+enum TensorPyboostMethod : int {
+  ${tensor_methods}
+};
+
+class TensorPyboostMethodRegister {
+ public:
+  using PyBoostOp = std::function<py::object(const py::list &args)>;
+  static void Register(const TensorPyboostMethod methodName, const PyBoostOp &op) { methods_[methodName] = op; }
+
+  static const PyBoostOp &GetOp(TensorPyboostMethod methodName) { return methods_[methodName]; }
+
+ private:
+  inline static std::unordered_map<TensorPyboostMethod, PyBoostOp> methods_;
+};
+
 inline py::object ToPython(const py::object &object) { return StubTensorConverter::GetInstance().ToPython(object); };
 
 }  // namespace tensor

@@ -48,6 +48,7 @@ class TensorFuncRegCppGenerator(BaseGenerator):
         self.TENSOR_FUNC_OVERLOAD_CALL_BODY = template.TENSOR_FUNC_OVERLOAD_CALL_BODY
         self.TENSOR_FUNC_HEADER = template.TENSOR_FUNC_HEADER
         self.TENSOR_FUNC_SOURCE = template.TENSOR_FUNC_SOURCE
+        self.TENSOR_FUNC_UTILS = template.TENSOR_FUNC_UTILS
         self.TENSOR_FUNC_UT_BODY = template.TENSOR_FUNC_UT_BODY
         self.TENSOR_FUNC_UT_OVERLOAD_BODY = template.TENSOR_FUNC_UT_OVERLOAD_BODY
         self.TENSOR_CPP_METHOD = template.TENSOR_CPP_METHOD
@@ -77,7 +78,8 @@ class TensorFuncRegCppGenerator(BaseGenerator):
         self.pyboost_return_template = Template(
             '${arg_handler_processor}\n'
             'MS_LOG(INFO) << "Call Tensor${class_name}";\n'
-            'return ToPython(Tensor${class_name}Register::GetOp()(arg_list));\n'
+            'return ToPython(TensorPyboostMethodRegister::'
+            'GetOp(tensor::TensorPyboostMethod::k${class_name})(arg_list));\n'
         )
         self.callback_python_template = Template(
             'MS_LOG(INFO) << "Callback python method: ${py_method}";\n'
@@ -133,15 +135,18 @@ class TensorFuncRegCppGenerator(BaseGenerator):
         all_op_func_data, single_op_func_data, overload_op_func_data = op_api_proto.categorize_func_data(
             func_protos_data)
 
-        self._creat_single_op_header_and_source_files(work_path, single_op_func_data)
-        self._creat_overload_op_header_and_source_files(work_path, overload_op_func_data)
+        tensor_method_list = []
+        self._creat_single_op_header_and_source_files(work_path, single_op_func_data, tensor_method_list)
+        self._creat_overload_op_header_and_source_files(work_path, overload_op_func_data, tensor_method_list)
 
         func_def_body_list, tensor_func_header_list, tensor_cpp_methods_list = self._get_sorted_func_def_body(
             all_op_func_data, alias_func_mapping)
         self._generate_func_name_for_stub_tensor(work_path, tensor_cpp_methods_list)
         func_cc_reg = self.TENSOR_FUNC_CC_REG.replace(func_def_body=func_def_body_list)
         func_header_reg = self.TENSOR_FUNC_HEADER_REG.replace(tensor_func_header_list=tensor_func_header_list)
+        tensor_methods = self.TENSOR_FUNC_UTILS.replace(tensor_methods=tensor_method_list)
 
+        save_file(os.path.join(work_path, K.TENSOR_FUNC_REGISTER_PATH), "tensor_func_utils.h", tensor_methods)
         save_file(os.path.join(work_path, K.TENSOR_FUNC_REGISTER_PATH), "tensor_func_reg.h", func_header_reg)
         save_file(os.path.join(work_path, K.TENSOR_FUNC_REGISTER_PATH), "tensor_func_reg.cc", func_cc_reg)
 
@@ -207,7 +212,7 @@ class TensorFuncRegCppGenerator(BaseGenerator):
                         tensor_cpp_methods_list.append(alias_func_name)
         return func_def_body_list, tensor_func_header_list, tensor_cpp_methods_list
 
-    def _creat_single_op_header_and_source_files(self, work_path, single_op_func_data):
+    def _creat_single_op_header_and_source_files(self, work_path, single_op_func_data, tensor_method_list):
         """
         Generates C++ strings for single operation function registrations.
 
@@ -217,10 +222,10 @@ class TensorFuncRegCppGenerator(BaseGenerator):
         Returns:
             tuple: Updated str list for generating C++ header and source files.
         """
-        self._create_single_op_header_files(work_path, single_op_func_data)
+        self._create_single_op_header_files(work_path, single_op_func_data, tensor_method_list)
         self._create_single_op_source_files(work_path, single_op_func_data)
 
-    def _creat_overload_op_header_and_source_files(self, work_path, overload_op_func_data):
+    def _creat_overload_op_header_and_source_files(self, work_path, overload_op_func_data, tensor_method_list):
         """
         Generates C++ strings for overloaded operation function registrations.
 
@@ -230,10 +235,10 @@ class TensorFuncRegCppGenerator(BaseGenerator):
         Returns:
             tuple: Updated str list for generating C++ header and source files.
         """
-        self._create_overload_op_header_files(work_path, overload_op_func_data)
+        self._create_overload_op_header_files(work_path, overload_op_func_data, tensor_method_list)
         self._create_overload_op_source_files(work_path, overload_op_func_data)
 
-    def _create_single_op_header_files(self, work_path, single_op_func_data):
+    def _create_single_op_header_files(self, work_path, single_op_func_data, tensor_method_list):
         """
         Generates the list of header body strings for single operation functions.
 
@@ -246,9 +251,9 @@ class TensorFuncRegCppGenerator(BaseGenerator):
         for _, func_proto in single_op_func_data.items():
             func_name = func_proto.func_name
             class_name = func_proto.op_proto.op_class.name
-            tensor_func_header_body = self.TENSOR_FUNC_HEADER_BODY.replace(class_name=class_name)
-            tensor_func_header = self.TENSOR_FUNC_HEADER.replace(tensor_func_header_body=tensor_func_header_body,
-                                                                 class_name=class_name)
+            macro_name = func_name.upper()
+            tensor_method_list.append(f"k{class_name},\n")
+            tensor_func_header = self.TENSOR_FUNC_HEADER.replace(class_name=class_name, macro_name=macro_name)
             save_file(os.path.join(work_path, K.TENSOR_FUNC_PATH), f"tensor_{func_name}.h",
                       tensor_func_header)
 
@@ -287,7 +292,7 @@ class TensorFuncRegCppGenerator(BaseGenerator):
             save_file(os.path.join(work_path, K.TENSOR_FUNC_PATH), f"tensor_{func_name}.cc",
                       tensor_func_source)
 
-    def _create_overload_op_header_files(self, work_path, overload_op_func_data):
+    def _create_overload_op_header_files(self, work_path, overload_op_func_data, tensor_method_list):
         """
         Generates the list of header body strings for overloaded operation functions.
 
@@ -299,11 +304,9 @@ class TensorFuncRegCppGenerator(BaseGenerator):
         """
         for func_api_name, func_protos in overload_op_func_data.items():
             formatted_class_name = pyboost_utils.format_func_api_name(func_api_name)
-            macro_name = formatted_class_name.upper()
-            overload_tensor_func_header_body = self._get_overload_tensor_func_header_body_str(func_protos)
-            tensor_func_header = self.TENSOR_FUNC_HEADER.replace(
-                tensor_func_header_body=overload_tensor_func_header_body,
-                class_name=formatted_class_name, macro_name=macro_name)
+            macro_name = func_api_name.upper()
+            self._create_overload_tensor_func_name(func_protos, tensor_method_list)
+            tensor_func_header = self.TENSOR_FUNC_HEADER.replace(class_name=formatted_class_name, macro_name=macro_name)
             save_file(os.path.join(work_path, K.TENSOR_FUNC_PATH), f"tensor_{func_api_name}.h",
                       tensor_func_header)
 
@@ -324,23 +327,20 @@ class TensorFuncRegCppGenerator(BaseGenerator):
             save_file(os.path.join(work_path, K.TENSOR_FUNC_PATH), f"tensor_{func_api_name}.cc",
                       tensor_func_source)
 
-    def _get_overload_tensor_func_header_body_str(self, func_protos):
+    def _create_overload_tensor_func_name(self, func_protos, tensor_method_list):
         """
-        Generates C++ header body string for overloaded tensor functions.
+        Create names for overloaded tensor functions based on function prototypes.
 
         Args:
-            func_protos (list): List of TensorFuncProto objects representing the function prototypes.
+            func_protos (list): A list of function prototypes.
+            tensor_method_list (list): A list to store the generated tensor method names.
 
-        Returns:
-            str: Generated header body string for the overloaded functions.
         """
-        overload_tensor_func_header_body_str = ''
         for tensor_proto in func_protos:
             if 'deprecated' in tensor_proto.op_proto.op_name:
                 continue
-            overload_tensor_func_header_body_str += self.TENSOR_FUNC_HEADER_BODY.replace(
-                class_name=tensor_proto.op_proto.op_class.name)
-        return overload_tensor_func_header_body_str
+            class_name = tensor_proto.op_proto.op_class.name
+            tensor_method_list.append(f"k{class_name},\n")
 
     def _get_overload_func_call_str(self, func_api_name, func_protos):
         """

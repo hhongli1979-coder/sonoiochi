@@ -25,8 +25,6 @@ namespace py = pybind11;
 namespace mindspore {
 namespace tensor {
 
-${tensor_func_header_body}
-
 py::object TensorMethod${class_name}(const py::object &self, const py::args &py_args, const py::kwargs &py_kwargs);
 
 }  // namespace tensor
