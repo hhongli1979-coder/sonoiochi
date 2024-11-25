@@ -50,6 +50,8 @@ class BACKEND_EXPORT GEBackend {
   mindspore::HashMap<ParameterPtr, bool> is_weight_init_;
   // graph running step
   mindspore::HashMap<KernelGraphPtr, uint32_t> graph_run_iter_;
+  // is graph exist flatten_concat op, same as schedule, for generate inputs speed
+  mindspore::HashMap<KernelGraphPtr, bool> exist_flatten_concat_;
 
   std::string GenerateGraphInfo(GraphId graph_id) { return "kernel_graph_" + std::to_string(graph_id); }
   // for run graph
