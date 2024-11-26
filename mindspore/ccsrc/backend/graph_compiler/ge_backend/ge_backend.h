@@ -59,7 +59,8 @@ class BACKEND_EXPORT GEBackend {
                        std::vector<tensor::TensorPtr> *inputs_tensor);
   void SyncTensorData(const tensor::TensorPtr &host_tensor, const std::shared_ptr<device::DeviceAddress> &device_tensor,
                       const AnfNodePtr &node);
-  void ConstructOutputs(const KernelGraphPtr &func_graph, std::vector<tensor::TensorPtr> *outputs);
+  void ConstructOutputs(const KernelGraphPtr &func_graph, std::vector<tensor::TensorPtr> *outputs,
+                        const device::DeviceContext *device_contextF);
   bool Copy(const mindspore::device::DeviceAddress *dst_device_tensor,
             const mindspore::device::DeviceAddress *src_device_tensor);
   void ConvertArgsToTensors(const KernelGraphPtr &func_graph, const VectorRef &args,

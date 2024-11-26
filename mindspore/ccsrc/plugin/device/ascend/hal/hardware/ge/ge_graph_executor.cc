@@ -728,6 +728,7 @@ void GeGraphExecutor::AllocGEInputOutputMemory(const KernelGraphPtr &graph) cons
         continue;
       }
       output_datas[io.second]->set_pointer_ref_count(input_datas[io.first]->pointer_ref_count());
+      output_datas[io.second]->set_is_ptr_persisted(input_datas[io.first]->is_ptr_persisted());
     }
   }
 
@@ -744,6 +745,50 @@ void GeGraphExecutor::AllocGEInputOutputMemory(const KernelGraphPtr &graph) cons
       }
     }
   }
+}
+
+void GeGraphExecutor::FreeInputOutputMemory(const KernelGraphPtr &graph) const {
+  if (!IsEnableRefMode()) {
+    return;
+  }
+  MS_LOG(INFO) << "Start Free GE input and output Memory";
+
+  // input, free memory not weight
+  std::vector<DeviceAddress *> input_datas;
+  auto in_iter = input_datas_.find(graph.get());
+  if (in_iter != input_datas_.end()) {
+    input_datas = in_iter->second.device_addrs;
+  }
+
+  for (size_t i = 0; i < input_datas.size(); ++i) {
+    auto input_address = input_datas[i];
+    if (input_address->GetPtr() != nullptr && !input_address->is_ptr_persisted()) {
+      ge_res_manager_->FreeMemory(input_address);
+    }
+  }
+
+  // output, free memory not persist(same address as input weight)
+  std::vector<DeviceAddress *> output_datas;
+  auto out_iter = output_datas_.find(graph.get());
+  if (out_iter != output_datas_.end()) {
+    output_datas = out_iter->second.device_addrs;
+  }
+
+  for (size_t i = 0; i < output_datas.size(); ++i) {
+    auto output_address = output_datas[i];
+    if (output_address->GetPtr() != nullptr && !output_address->is_ptr_persisted()) {
+      ge_res_manager_->FreeMemory(output_address);
+    }
+  }
+}
+
+DeviceAddressPtr GeGraphExecutor::CreateDeviceAddress(const KernelTensorPtr &kernel_tensor,
+                                                      bool is_need_alloc_mem) const {
+  auto address = ge_res_manager_->CreateDeviceAddress(kernel_tensor);
+  if (is_need_alloc_mem) {
+    ge_res_manager_->AllocateMemory(address.get(), kDefaultStreamIndex);
+  }
+  return address;
 }
 
 void GeGraphExecutor::AllocGEFixMemory() const {

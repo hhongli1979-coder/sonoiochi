@@ -47,6 +47,7 @@ class GeDeviceResManager {
   void *AllocateWorkSpaceMemory(size_t size) const;
   void FreeMemory(DeviceAddress *const &address) const;
   void FreeMemory(void *ptr) const;
+  DeviceAddressPtr CreateDeviceAddress(const KernelTensorPtr &kernel_tensor) const;
 
   size_t GetMaxUsedMemorySize() const;
   bool BindDeviceToCurrentThread(bool force_bind) const;
@@ -60,6 +61,7 @@ class GeDeviceResManager {
   bool initialized_ = false;
   KernelRuntime *runtime_instance_ = nullptr;
   std::shared_ptr<MemoryManager> mem_manager_{nullptr};
+  bool is_use_cpu_memory_ = false;
 };
 using GeDeviceResManagerPtr = std::shared_ptr<GeDeviceResManager>;
 

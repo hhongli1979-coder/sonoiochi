@@ -410,6 +410,10 @@ class GraphExecutor {
   }
 
   virtual std::unordered_set<std::string> GetInferParameterNames() { return {}; }
+  virtual DeviceAddressPtr CreateDeviceAddress(const KernelTensorPtr &kernel_tensor, bool is_need_alloc_mem) const {
+    return nullptr;
+  }
+  virtual void FreeInputOutputMemory(const KernelGraphPtr &graph) const { return; }
 
  protected:
   DeviceContext *device_context_{nullptr};

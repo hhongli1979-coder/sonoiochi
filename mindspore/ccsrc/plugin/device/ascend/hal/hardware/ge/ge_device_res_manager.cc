@@ -21,6 +21,9 @@
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "transform/symbol/acl_rt_symbol.h"
 #include "transform/symbol/symbol_utils.h"
+#include "plugin/device/ascend/hal/device/ascend_device_address.h"
+#include "plugin/device/ascend/hal/device/ascend_device_synchronizer.h"
+#include "plugin/device/cpu/hal/device/cpu_device_synchronizer.h"
 
 namespace mindspore {
 namespace device {
@@ -41,8 +44,10 @@ void GeDeviceResManager::Initialize() {
       MS_LOG(EXCEPTION) << "Kernel runtime init error.";
     }
     mem_manager_ = runtime_instance_->GetMemoryManager();
+    is_use_cpu_memory_ = false;
   } else {
     mem_manager_ = std::make_shared<cpu::CPUMemoryManager>();
+    is_use_cpu_memory_ = true;
   }
 
   if (ms_context->get_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD)) {
@@ -210,6 +215,27 @@ bool GeDeviceResManager::SyncCopyStream() const {
   MS_EXCEPTION_IF_NULL(runtime_instance_);
   auto copy_stream = runtime_instance_->copy_data_stream();
   return AscendStreamMng::GetInstance().SyncStream(copy_stream);
+}
+
+DeviceAddressPtr GeDeviceResManager::CreateDeviceAddress(const KernelTensorPtr &kernel_tensor) const {
+  MS_EXCEPTION_IF_NULL(kernel_tensor);
+  if (!is_use_cpu_memory_) {
+    if (kernel_tensor->device_name().empty()) {
+      kernel_tensor->set_device_name(kAscendDevice);
+      kernel_tensor->set_device_id(runtime_instance_->device_id());
+    }
+    auto device_address = std::make_shared<AscendDeviceAddress>(kernel_tensor);
+    device_address->set_device_synchronizer(std::make_shared<AscendDeviceSynchronizer>());
+    return device_address;
+  } else {
+    if (kernel_tensor->device_name().empty()) {
+      kernel_tensor->set_device_name(kCPUDevice);
+      kernel_tensor->set_device_id(0);
+    }
+    auto device_address = std::make_shared<cpu::CPUDeviceAddress>(kernel_tensor);
+    device_address->set_device_synchronizer(std::make_shared<cpu::CPUDeviceSynchronizer>());
+    return device_address;
+  }
 }
 
 ::ge::MemBlock *GeAllocator::Malloc(size_t size) {

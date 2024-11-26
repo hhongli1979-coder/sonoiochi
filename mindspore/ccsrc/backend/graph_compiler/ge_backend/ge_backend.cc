@@ -149,6 +149,7 @@ void GEBackend::ConstructInputs(const KernelGraphPtr &func_graph, const VectorRe
       }
 
       is_weight_init_[parameter] = true;
+      device_tensor->set_is_ptr_persisted(true);
     }
 
     tensor::TensorPtr arg_tensor;
@@ -287,7 +288,8 @@ void GEBackend::SyncTensorData(const tensor::TensorPtr &host_tensor,
   }
 }
 
-void GEBackend::ConstructOutputs(const KernelGraphPtr &func_graph, std::vector<tensor::TensorPtr> *outputs) {
+void GEBackend::ConstructOutputs(const KernelGraphPtr &func_graph, std::vector<tensor::TensorPtr> *outputs,
+                                 const device::DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(outputs);
   auto graph_outputs = common::AnfAlgo::GetAllOutputWithIndex(func_graph->output());
@@ -297,6 +299,9 @@ void GEBackend::ConstructOutputs(const KernelGraphPtr &func_graph, std::vector<t
       continue;
     }
     auto output_addr = AnfAlgo::GetMutableOutputAddr(output_node, idx, false);
+    const auto &output_kernel_tensor = AnfAlgo::GetOutputKernelTensor(output_node, idx);
+    MS_EXCEPTION_IF_NULL(output_kernel_tensor);
+    MS_EXCEPTION_IF_NULL(output_addr);
 
     // when output_addr exist, need gen fake output
     if (common::AnfAlgo::IsNoOuputNode(output_node) && output_addr == nullptr) {
@@ -305,7 +310,32 @@ void GEBackend::ConstructOutputs(const KernelGraphPtr &func_graph, std::vector<t
 
     auto out_tensor =
       std::make_shared<tensor::Tensor>(output_addr->type_id(), output_addr->kernel_tensor()->GetShapeVector());
-    out_tensor->set_device_address(output_addr);
+
+    auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
+      nullptr, output_addr->GetSize(), kernel::GetFormatFromStrToEnum(output_addr->format()), output_addr->type_id(),
+      output_addr->host_shape(), kAscendDevice, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID));
+    kernel_tensor->SetType(output_kernel_tensor->GetType());
+    kernel_tensor->SetShape(output_kernel_tensor->GetShape());
+    kernel_tensor->set_stream_id(output_addr->stream_id());
+    // SetShape will calculate a default size by host shape, need to set real device size for special format.
+    kernel_tensor->set_size(output_addr->GetSize());
+    auto tensor_device_address =
+      device_context->graph_executor_->CreateDeviceAddress(kernel_tensor, output_addr->is_ptr_persisted());
+    MS_EXCEPTION_IF_NULL(tensor_device_address);
+    MS_LOG(DEBUG) << "Create device tensor:" << tensor_device_address << ", size: " << kernel_tensor->size()
+                  << " type:" << tensor_device_address->type_id()
+                  << " output node:" << output_node->fullname_with_scope() << " output index:" << idx
+                  << ", origin output device tensor: " << output_addr;
+    if (output_addr->is_ptr_persisted()) {
+      // device_tensor persisted or format not same -> device_copy
+      if (!Copy(tensor_device_address.get(), output_addr.get())) {
+        MS_LOG(EXCEPTION) << "Sync data error.";
+      }
+    } else {
+      output_addr->Swap(tensor_device_address.get());
+    }
+    out_tensor->set_device_address(tensor_device_address);
+    out_tensor->set_need_release_device_mem(true);
     outputs->emplace_back(out_tensor);
   }
 }
@@ -383,7 +413,7 @@ void GEBackend::RunGraph(const std::string &graph_info, const device::DeviceCont
   }
 
   // output ->VectorRef *outputs
-  ConstructOutputs(func_graph, outputs);
+  ConstructOutputs(func_graph, outputs, device_context);
 
 // for data_dump
 #ifndef ENABLE_SECURITY
@@ -396,7 +426,10 @@ void GEBackend::RunGraph(const std::string &graph_info, const device::DeviceCont
   ProfilerOnStepEnd(device_context, profile_started);
 
   // free resource
-  device_context->graph_executor_->FreeGERefreshableFeatureMemory(func_graph);
+  if (IsEnableRefMode()) {
+    device_context->graph_executor_->FreeGERefreshableFeatureMemory(func_graph);
+    device_context->graph_executor_->FreeInputOutputMemory(func_graph);
+  }
 
   graph_run_iter_[func_graph]++;
   MS_LOG(INFO) << "Status record: end run graph: " << graph_info;
