@@ -1920,6 +1920,7 @@ bool SetMindIRGraphAction(const ResourcePtr &resource) {
 }
 
 static std::vector<ActionItem> CommonPipeline(bool trace_flag) {
+  // Just fot wheel.
   std::vector<ActionItem> actions;
   auto graph_executor = pipeline::GraphExecutorPy::GetInstance();
   MS_EXCEPTION_IF_NULL(graph_executor);
