@@ -19,7 +19,7 @@ from functools import reduce
 from mindspore.common.tensor import Tensor
 from mindspore.common.dtype import type_size_in_bytes
 from mindspore._c_expression import TensorNode, SequenceNode, NoneTypeNode, AnyTypeNode
-from mindspore._c_expression import Tensor as Tensor_
+from mindspore._c_expression import TensorPython as TensorPy_
 from mindspore.common.api import _convert_python_data
 
 
@@ -179,7 +179,7 @@ class StubTensor:
 def _init_stub_tensor_api():
     """adapt to python tensor and cpp tensor api"""
     need_init_func = set(dir(Tensor)) - set(dir(StubTensor))
-    cpp_tensor_func = dir(Tensor_)
+    cpp_tensor_func = dir(TensorPy_)
     for attr in need_init_func:
         func = inspect.getattr_static(Tensor, attr)
         if attr in cpp_tensor_func:

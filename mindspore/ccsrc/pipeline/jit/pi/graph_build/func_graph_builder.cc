@@ -32,6 +32,7 @@
 #include "ir/tensor.h"
 #include "ir/anf.h"
 #include "frontend/operator/composite/unpack_call.h"
+#include "pybind_api/ir/tensor_py.h"
 
 namespace mindspore {
 namespace {
@@ -79,7 +80,8 @@ bool Mutable(const py::object &obj, const ValuePtr &value = nullptr) {
 }
 
 bool IsParameter(const py::object &obj) {
-  return py::hasattr(obj, "__parameter__") && py::isinstance<tensor::MetaTensor>(obj);
+  return py::hasattr(obj, "__parameter__") &&
+         (tensor::IsPyObjectTensor(obj) || py::isinstance<tensor::MetaTensor>(obj));
 }
 
 bool TensorArgMutable(const py::object &obj, const ValuePtr &value) {
