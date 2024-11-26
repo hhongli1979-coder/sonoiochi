@@ -21,14 +21,12 @@
 #include <vector>
 #include <string>
 #include "plugin/device/ascend/kernel/hccl/hccl_kernel.h"
-#include "include/backend/distributed/rpc/rpc_client_base.h"
 
 namespace mindspore {
 namespace kernel {
 class HcomSendKernel : public HcclKernel {
  public:
   HcomSendKernel() = default;
-  ~HcomSendKernel() override;
 
   /* Inherit from kernelmod */
   bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
@@ -38,9 +36,8 @@ class HcomSendKernel : public HcclKernel {
  private:
   bool is_dynamic_shape_ = false;
   bool get_shape_attr_flag_ = false;
-  std::string server_url_;
-  std::unique_ptr<mindspore::distributed::rpc::RPCClientBase> client_ = nullptr;
-  int SendShapeForDynamic();
+
+  bool SendDynamicShapeByDevice();
 };
 
 MS_HCCL_REG_KERNEL(Send, HcomSendKernel);
