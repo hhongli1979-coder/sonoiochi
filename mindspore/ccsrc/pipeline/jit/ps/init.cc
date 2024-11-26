@@ -144,6 +144,23 @@ void RegLlmBoostBinder(const py::module *m) {
     .def("set_kvcache", &pipeline::LlmBoostBinder::SetKVCache, "set_kvcache")
     .def("set_weights", &pipeline::LlmBoostBinder::SetWeight, "set_weights");
 }
+void RegMstxMgr(const py::module *m) {
+    using mindspore::profiler::ascend::python::MstxMarkWrapper;
+    using mindspore::profiler::ascend::python::MstxRangeStartWrapper;
+    using mindspore::profiler::ascend::python::MstxRangeEndWrapper;
+
+    m->def("mstx_mark", &MstxMarkWrapper,
+           py::arg("message"), py::arg("stream") = py::none(),
+           "Mark a profiling point");
+
+    m->def("mstx_range_start", &MstxRangeStartWrapper,
+           py::arg("message"), py::arg("stream") = py::none(),
+           "Start a profiling range");
+
+    m->def("mstx_range_end", &MstxRangeEndWrapper,
+           py::arg("range_id"),
+           "End a profiling range");
+}
 
 void RegLlmBoostUtils(py::module *m) { m->def("_set_format", &pipeline::SetFormat, "set_format"); }
 }  // namespace profiler
@@ -195,6 +212,7 @@ void RegModule(py::module *m) {
   mindspore::profiler::RegHostProfile(m);
   mindspore::profiler::RegFrameworkProfiler(m);
   mindspore::profiler::RegFrameworkPythonProfileRecorder(m);
+  mindspore::profiler::RegMstxMgr(m);
 #endif
 #ifdef _MSC_VER
   mindspore::abstract::RegPrimitiveFrontEval();
