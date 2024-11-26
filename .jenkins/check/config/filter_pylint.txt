@@ -126,6 +126,7 @@
 "mindspore/mindspore/ops/kernel/ascend/ascendc/cmake/"                                               "singleton-comparison"
 "mindspore/mindspore/ops/kernel/ascend/ascendc/cmake/"                                               "inconsistent-return-statements"
 "mindspore/mindspore/ops/kernel/ascend/ascendc/cmake/"                                               "superfluous-parens"
+"mindspore/mindspore/python/mindspore/mint/nn/layer/conv.py"                                         "missing-docstring"
 
 
 # MindData
@@ -257,6 +258,7 @@
 "mindspore/tests/st/compiler/graph_syntax/operators/test_ops_signatures.py"                             "consider-iterating-dictionary"
 "mindspore/tests/st/ops/test_ops_erfc.py"                                                               "not-callable"
 "mindspore/tests/st/ops/test_ops_sinh.py"
+"mindspore/tests/st/nn/test_mint_conv3d_ext.py"
 
 #MindSpore Lite
 "mindspore/mindspore/ops/kernel/cpu/nnacl/experimental/HPC-generator/generator.py"                                         "redefined-builtin"

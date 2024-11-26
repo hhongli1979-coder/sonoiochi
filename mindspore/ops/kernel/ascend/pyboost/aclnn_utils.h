@@ -62,7 +62,7 @@ using CacheTuple = std::tuple<uint64_t, mindspore::transform::aclOpExecutor *, P
   });
 
 #define GET_EXECUTOR_FOR_PYBOOST(aclnn_api, ...)                                                  \
-  [](const std::string &api_str, const auto &... args) -> auto {                                  \
+  [](const std::string &api_str, const auto &...args) -> auto {                                   \
     uint64_t hash_id = mindspore::transform::AclnnHash(api_str, args...);                         \
     if (hash_id != 0 && hash_map_.count(hash_id) != 0) {                                          \
       hash_cache_.splice(hash_cache_.begin(), hash_cache_, hash_map_[hash_id]);                   \
@@ -98,8 +98,7 @@ using CacheTuple = std::tuple<uint64_t, mindspore::transform::aclOpExecutor *, P
         return std::make_tuple(ws_size, executor, cache, release_func, update_func);              \
       }                                                                                           \
     }                                                                                             \
-  }                                                                                               \
-  (aclnn_api, __VA_ARGS__)
+  }(aclnn_api, __VA_ARGS__)
 
 #define LAUNCH_ACLNN(aclnn_api, device_context, stream_id, ...)                                                     \
   do {                                                                                                              \
@@ -150,7 +149,7 @@ using CacheTuple = std::tuple<uint64_t, mindspore::transform::aclOpExecutor *, P
 
 #define LAUNCH_ACLNN_SYNC(aclnn_api, device_context, stream_id, ...)                                          \
   [](const std::string &aclnn_name, const device::DeviceContext *device_context, size_t real_stream_id,       \
-     auto &... args) -> auto {                                                                                \
+     auto &...args) -> auto {                                                                                 \
     static std::unordered_map<uint64_t, std::list<CacheTuple>::iterator> hash_map_;                           \
     static std::list<CacheTuple> hash_cache_;                                                                 \
     static const size_t capacity_{1024};                                                                      \
@@ -172,8 +171,7 @@ using CacheTuple = std::tuple<uint64_t, mindspore::transform::aclOpExecutor *, P
       MS_LOG(EXCEPTION) << "SyncStream failed for op " << aclnn_name;                                         \
     }                                                                                                         \
     return return_values;                                                                                     \
-  }                                                                                                           \
-  (#aclnn_api, device_context, stream_id, __VA_ARGS__)
+  }(#aclnn_api, device_context, stream_id, __VA_ARGS__)
 
 namespace mindspore {
 namespace kernel {
@@ -198,6 +196,8 @@ bool IsAllowConvHF32();
 
 std::pair<int64_t, int64_t> UpdateGeneratorState(const tensor::BaseTensorPtr &seed, const tensor::BaseTensorPtr &offset,
                                                  int64_t step = 12);
+
+bool ConvNDBatchify(const ShapeVector &input_shape, const int64_t num_spatial_dims, const std::string &func_name);
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore
