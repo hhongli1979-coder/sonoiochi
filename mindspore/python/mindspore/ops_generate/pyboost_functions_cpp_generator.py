@@ -47,6 +47,9 @@ class PyboostFunctionsGenerator(BaseGenerator):
         self.pyboost_func_include_header_template = Template(
             f'#include "{K.MS_COMMON_PYBOOST_KERNEL_PATH}/auto_generate/${{operator_name}}.h"\n'
         )
+        self.pyboost_functions_include_header_template = Template(
+            '#include "pipeline/pynative/op_function/auto_generate/pyboost_functions/${operator_name}.h"\n'
+        )
         self.convert_optional_to_value_template = Template(
             "auto ${output} = PyNativeAlgo::PyBoost::OptionalToValue(${input});\n"
         )
@@ -61,6 +64,8 @@ class PyboostFunctionsGenerator(BaseGenerator):
         self.convert_template = Template("auto $arg_name = converter.${convert_func}(args, $arg_index);\n")
 
         self.PYBOOST_FUNCTION_TEMPLATE = template.PYBOOST_FUNCTION_TEMPLATE
+        self.PYBOOST_FUNCTION_CC_TEMPLATE = template.PYBOOST_FUNCTION_CC_TEMPLATE
+        self.PYBOOST_FUNCTION_H_TEMPLATE = template.PYBOOST_FUNCTION_H_TEMPLATE
         self.PYBOOST_COMM_FUNCTION_TEMPLATE = template.PYBOOST_COMM_FUNCTION_TEMPLATE
         self.REGISTER_DEFINE_TEMPLATE = template.REGISTER_DEFINE_TEMPLATE
         self.REGISTER_TEMPLATE = template.REGISTER_TEMPLATE
@@ -105,7 +110,7 @@ class PyboostFunctionsGenerator(BaseGenerator):
             # communication operators have different func template
             function_tpl = self.PYBOOST_COMM_FUNCTION_TEMPLATE \
                 if op_proto.op_dispatch.is_comm_op else self.PYBOOST_FUNCTION_TEMPLATE
-            pyboost_func_str += function_tpl.replace(func_name=op_pyboost_func_name,
+            single_pyboost_func_str= function_tpl.replace(func_name=op_pyboost_func_name,
                                                      op_def_name=op_def_name_str,
                                                      type_num=type_num,
                                                      same_type=same_type,
@@ -120,24 +125,41 @@ class PyboostFunctionsGenerator(BaseGenerator):
                                                      cast_args=cast_args_str,
                                                      view_arg=view_arg_str,
                                                      is_multi=multi_ouptut_str)
-            pyboost_func_str = pyboost_func_str + template.NEW_LINE + template.NEW_LINE
+            self._gen_single_pyboost_function_file(op_proto, single_pyboost_func_str, work_path)
+
             pyboost_op_name = op_parser.get_pyboost_name()
             pyboost_func_name = op_parser.get_pyboost_func_name()
             pyboost_func_pybind_def += self.REGISTER_DEFINE_TEMPLATE.replace(
                 pyboost_op_name=pyboost_op_name,
                 pyboost_cfunc_name=pyboost_func_name,
                 class_name=op_proto.op_class.name)
-            pyboost_func_include_headers_str += self.pyboost_func_include_header_template.replace(
+            pyboost_func_include_headers_str += self.pyboost_functions_include_header_template.replace(
                 operator_name=op_proto.op_name)
+
         register_func_str = self.REGISTER_TEMPLATE.replace(register_func=pyboost_func_pybind_def)
         function_class_register = self._get_function_class_register(tensor_func_protos_data)
         pyboost_func_file = self.PYBOOST_HEADER_TEMPLATE.replace(include_op_header=pyboost_func_include_headers_str,
-                                                                 function_body=pyboost_func_str,
                                                                  register_function_body=register_func_str,
                                                                  function_class_register=function_class_register)
         save_path = os.path.join(work_path, K.PIPELINE_PYBOOST_FUNC_GEN_PATH)
         file_name = "pyboost_functions.cc"
         save_file(save_path, file_name, pyboost_func_file)
+
+    def _gen_single_pyboost_function_file(self, op_proto, single_pyboost_func_str, work_path):
+        pyboost_func_str = single_pyboost_func_str + template.NEW_LINE + template.NEW_LINE
+        single_pyboost_func_include_headers_str = self.pyboost_func_include_header_template.replace(
+            operator_name=op_proto.op_name)
+        pyboost_func_cc_file = self.PYBOOST_FUNCTION_CC_TEMPLATE.replace(
+            include_op_header=single_pyboost_func_include_headers_str,
+            function_body=pyboost_func_str)
+        save_path = os.path.join(work_path, K.PIPELINE_PYBOOST_FUNC_GEN_PATH, "pyboost_functions")
+        func_cc_file_name = f"{op_proto.op_name}.cc"
+        save_file(save_path, func_cc_file_name, pyboost_func_cc_file)
+
+        pyboost_func_h_file = self.PYBOOST_FUNCTION_H_TEMPLATE.replace(class_name=op_proto.op_class.name,
+                                                                       op_name=op_proto.op_function.name)
+        func_h_file_name = f"{op_proto.op_name}.h"
+        save_file(save_path, func_h_file_name, pyboost_func_h_file)
 
     def _get_function_class_register(self, tensor_func_protos_data) -> str:
         """
