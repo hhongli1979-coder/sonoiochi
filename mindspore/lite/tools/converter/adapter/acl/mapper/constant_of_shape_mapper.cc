@@ -82,8 +82,8 @@ STATUS ConstantOfShapeMapper::Mapper(const CNodePtr &cnode) {
     } break;
     case kNumberTypeFloat16: {
       if (values.size() == 1) {
-        value_param =
-          opt::BuildFloat16ValueParameterNode(func_graph, values[0], cnode->fullname_with_scope() + "_value", true);
+        value_param = opt::BuildFloat16ValueParameterNode(func_graph, static_cast<float16>(values[0]),
+                                                          cnode->fullname_with_scope() + "_value", true);
       }
     } break;
     default:
