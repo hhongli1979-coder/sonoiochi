@@ -99,6 +99,9 @@ set(CORE_SRC_LIST ${CORE_SRC_LIST} ${SYMBOLIC_SHAPE_SRC_LIST})
 
 if(NOT TARGET_AOS_ARM AND NOT ANDROID_NDK)
     add_library(core_proto_obj OBJECT ${PROTO_SRCS})
+    if(NOT MSVC)
+        target_compile_options(core_proto_obj PRIVATE "-fvisibility=default")
+    endif()
     list(APPEND CORE_OBJECT_LIST $<TARGET_OBJECTS:core_proto_obj>)
 endif()
 src_separate_compile(
@@ -124,7 +127,7 @@ add_library(mindspore_core SHARED ${CORE_OBJECT_LIST})
 if(ENABLE_NATIVE_PROTOBUF)
     target_link_libraries(mindspore_core PRIVATE ${PROTOBUF_LIB})
 elseif(NOT TARGET_AOS_ARM AND NOT ANDROID_NDK)
-    target_link_libraries(mindspore_core PRIVATE mindspore::protobuf)
+    target_link_libraries(mindspore_core PUBLIC mindspore::protobuf)
 endif()
 
 target_link_libraries(mindspore_core PRIVATE securec)
