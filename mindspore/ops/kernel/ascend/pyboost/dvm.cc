@@ -554,10 +554,18 @@ tensor::BaseTensorPtr SiLUAscendDvm::Call(const BaseTensorPtr &input_tensor) {
     op_name_, this,
     [&input_tensor](DvmKernelAscend *k) -> BaseTensorPtr {
       auto input_obj = k->Input(input_tensor);
+      auto input_type = k->kernel_.GetDType(input_obj);
+      auto need_cast = input_tensor->data_type() == kNumberTypeFloat16;
+      if (need_cast) {
+        input_obj = k->kernel_.Cast(input_obj, dvm::DType::kFloat32);
+      }
       auto neg_x = k->kernel_.Binary(dvm::BinaryOpType::kMul, input_obj, -1.0f);
       auto exp_neg_x = k->kernel_.Unary(dvm::UnaryOpType::kExp, neg_x);
       auto add_exp = k->kernel_.Binary(dvm::BinaryOpType::kAdd, exp_neg_x, 1.0f);
       auto obj = k->kernel_.Binary(dvm::BinaryOpType::kDiv, input_obj, add_exp);
+      if (need_cast) {
+        obj = k->kernel_.Cast(obj, input_type);
+      }
       return k->Output(obj, input_tensor->data_type(), input_tensor->shape());
     },
     input_tensor);
@@ -572,7 +580,14 @@ tensor::BaseTensorPtr SiLUGradAscendDvm::Call(const BaseTensorPtr &dout_tensor, 
   DvmCall(
     op_name_, this,
     [&dout_tensor, &x_tensor](DvmKernelAscend *k) -> BaseTensorPtr {
+      auto dout_obj = k->Input(dout_tensor);
       auto x_obj = k->Input(x_tensor);
+      auto x_type = k->kernel_.GetDType(x_obj);
+      auto need_cast = x_tensor->data_type() == kNumberTypeFloat16;
+      if (need_cast) {
+        x_obj = k->kernel_.Cast(x_obj, dvm::DType::kFloat32);
+        dout_obj = k->kernel_.Cast(dout_obj, dvm::DType::kFloat32);
+      }
       auto neg_x = k->kernel_.Binary(dvm::BinaryOpType::kMul, x_obj, -1.0f);
       auto exp_neg_x = k->kernel_.Unary(dvm::UnaryOpType::kExp, neg_x);
       auto add_exp = k->kernel_.Binary(dvm::BinaryOpType::kAdd, exp_neg_x, 1.0f);
@@ -581,7 +596,10 @@ tensor::BaseTensorPtr SiLUGradAscendDvm::Call(const BaseTensorPtr &dout_tensor, 
       auto sigmod_out0 = k->kernel_.Binary(dvm::BinaryOpType::kAdd, sigmod, out);
       auto sigmod_out1 = k->kernel_.Binary(dvm::BinaryOpType::kMul, sigmod, out);
       auto sub_res = k->kernel_.Binary(dvm::BinaryOpType::kSub, sigmod_out0, sigmod_out1);
-      auto obj = k->kernel_.Binary(dvm::BinaryOpType::kMul, sub_res, k->Input(dout_tensor));
+      auto obj = k->kernel_.Binary(dvm::BinaryOpType::kMul, sub_res, dout_obj);
+      if (need_cast) {
+        obj = k->kernel_.Cast(obj, x_type);
+      }
       return k->Output(obj, x_tensor->data_type(), x_tensor->shape());
     },
     dout_tensor, x_tensor);
