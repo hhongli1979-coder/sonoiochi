@@ -24,7 +24,7 @@ import subprocess
 import sys
 import sysconfig
 import collections
-from mindspore._c_expression import _MtTensor, Tensor
+from mindspore._c_expression import _MsTensor, Tensor
 from mindspore.common.api import _pynative_executor
 from mindspore.common._stub_tensor import StubTensor
 
@@ -420,13 +420,22 @@ class _CustomOpRunner:
         inputs = []
         for arg in args:
             if isinstance(arg, StubTensor):
-                inputs.append(_MtTensor(arg.stub_sync()))
+                inputs.append(_MsTensor(arg.stub_sync()))
             elif isinstance(arg, Tensor):
-                inputs.append(_MtTensor(arg))
+                inputs.append(_MsTensor(arg))
             else:
                 inputs.append(arg)
         ret = self.func(*inputs)
-        return ret.impl()
+        return self._convert_output(ret)
+
+    def _convert_output(self, out):
+        if isinstance(out, _MsTensor):
+            return out.impl()
+        if isinstance(out, tuple):
+            return tuple(self._convert_output(t) for t in out)
+        if isinstance(out, list):
+            return list(self._convert_output(t) for t in out)
+        return out
 
 
 class CustomOpMuduleWrapper:

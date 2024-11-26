@@ -26,7 +26,8 @@ namespace mindspore::tensor {
 class Tensor;
 }  // namespace mindspore::tensor
 
-namespace mindspore::mt {
+namespace ms {
+using mindspore::TypeId;
 /// \brief Tensor represents a multi-dimensional array of elements.
 class BACKEND_API Tensor {
  public:
@@ -89,5 +90,5 @@ class BACKEND_API Tensor {
  protected:
   std::shared_ptr<mindspore::tensor::Tensor> impl_;
 };
-}  // namespace mindspore::mt
+}  // namespace ms
 #endif  // MINDSPORE_CCSRC_KERNEL_CUSTOM_TENSOR_H_
