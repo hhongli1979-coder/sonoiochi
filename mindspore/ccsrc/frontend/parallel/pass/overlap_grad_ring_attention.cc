@@ -809,7 +809,7 @@ void PrepareFAGradInput(const FuncGraphPtr &graph,
     dout_node = dout_node->cast<CNodePtr>()->input(kIndex2);
     auto filter_func = [&](const CNodePtr &cnode) {
       bool filter = IsPrimitiveCNode(cnode, prim::kPrimSplit) || IsPrimitiveCNode(cnode, prim::kPrimTupleGetItem) ||
-                    IsPrimitiveCNode(cnode, prim::kPrimDepend);
+                    IsPrimitiveCNode(cnode, prim::kPrimDepend) || IsPrimitiveCNode(cnode, prim::kPrimCast);
       return std::make_pair(filter, 1);
     };
     auto full_dout_node = GetInputNodeWithFilter(dout_node, filter_func);
@@ -836,7 +836,8 @@ void PrepareFAGradInput(const FuncGraphPtr &graph,
       auto axis = input_layout == ops::FASInputLayoutMode::BSH ? kDim1 : kDim2;
       auto split_attn = NewSplitNode(attention_out_node, axis, kIndex2);
       cur_attn_out = NewTupleGetItemNode(split_attn, kIndex1);
-      cur_dout = dout_node;
+      auto split_dout = NewSplitNode(full_dout_node, axis, kIndex2);
+      cur_dout = NewTupleGetItemNode(split_dout, kIndex1);
     }
 
     MS_EXCEPTION_IF_NULL(cur_attn_out);
