@@ -121,8 +121,13 @@ void DvmKernelAscend::Flush() {
             MS_LOG(EXCEPTION) << "Allocate memory failed for dvm kernel output";
           }
         }
+        auto storage_info = device_address->GetTensorStorageInfo();
+        auto offset = storage_info == nullptr
+                        ? 0
+                        : storage_info->storage_offset * GetTypeByte(TypeIdToType(device_address->type_id()));
+        auto dev_mem = device_address->GetMutablePtr();
         auto dst_type = TransType(device_address->type_id());
-        kernel_.Store(device_address->GetMutablePtr(),
+        kernel_.Store(static_cast<void *>(static_cast<uint8_t *>(dev_mem) + offset),
                       dst_type != kernel_.GetDType(out.op) ? kernel_.Cast(out.op, dst_type) : out.op);
         has_store = true;
       }

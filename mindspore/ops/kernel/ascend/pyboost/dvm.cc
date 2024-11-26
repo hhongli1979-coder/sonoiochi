@@ -911,6 +911,26 @@ std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr, tensor::BaseTensorPtr> 
   return std::make_tuple(outputs_[kIndex0], outputs_[kIndex1], outputs_[kIndex2]);
 }
 MS_REG_PYBOOST_DVM_OP(Ascend, AdamW);
+
+tensor::BaseTensorPtr CopyExtAscendDvm::Call(const BaseTensorPtr &variable_tensor, const BaseTensorPtr &value_tensor) {
+  if (!InputCheck(variable_tensor) || !InputCheck(value_tensor) || value_tensor->shape() != variable_tensor->shape()) {
+    return CopyExtAscend::Call(variable_tensor, value_tensor);
+  }
+  auto k = static_cast<DvmKernelAscend *>(DvmKernelManager::Instance().Get(device_context_, stream_id_));
+  MS_LOG(DEBUG) << op_name() << " call start, kernel id is " << k->id();
+  ProfileMemoryInfo();
+  PyBoostUtils::PrepareOpInputs(device_context_, stream_id_, variable_tensor, value_tensor);
+  // copy value_tensor to variable_tensor
+  auto value_obj = k->Input(value_tensor);
+  outputs_.push_back(variable_tensor);
+  k->Output(outputs_[0], value_obj);
+  outputs_[0]->set_need_pipeline_sync(true);
+  CreateOutputSimpleInfoForView();
+  MS_LOG(DEBUG) << op_name() << " call end, kernel id is " << k->id();
+  DvmKernelFlush();
+  return outputs_[0];
+}
+MS_REG_PYBOOST_DVM_OP(Ascend, CopyExt);
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore
