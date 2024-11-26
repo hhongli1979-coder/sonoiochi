@@ -156,7 +156,7 @@ void GEBackend::ConstructInputs(const KernelGraphPtr &func_graph, const VectorRe
       arg_tensor = args_tensor[i];
     } else {
       std::vector<tensor::TensorPtr> flatten_tensors;
-      const auto &front_node = AnfAlgo::FetchFrontNodeByBackendNode(inputs[i], *func_graph);
+      const auto &front_node = AnfAlgo::FetchFrontNodeByBackendNode(input_nodes[i], *func_graph);
       AnfAlgo::FlattenInputArg(args[i], front_node, &flatten_tensors);
       arg_tensor = flatten_tensors[0];
     }
