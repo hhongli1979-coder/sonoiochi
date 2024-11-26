@@ -55,7 +55,7 @@ def swiglu_backward_func(x, dim):
 
 
 @arg_mark(plat_marks=['platform_ascend910b'],
-          level_mark='level0', card_mark='onecard', essential_mark='essential')
+          level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 @pytest.mark.parametrize('dim', [0, 2, -1])
 @test_utils.run_test_with_On

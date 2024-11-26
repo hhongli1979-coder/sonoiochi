@@ -14,9 +14,9 @@
 # ============================================================================
 import pytest
 import numpy as np
+import mindspore as ms
 from mindspore.mint.nn.functional import binary_cross_entropy_with_logits
 from mindspore.mint.nn import BCEWithLogitsLoss
-import mindspore as ms
 import tests.st.utils.test_utils as test_utils
 from tests.mark_utils import arg_mark
 from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
@@ -37,8 +37,8 @@ def binary_cross_entropy_with_logits_backward_func(inputx, target, weight=None, 
     return grad_op(inputx, target, weight, posWeight, reduction)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0',
-          card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
+          card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize("mode", ["pynative", "KBK", "graph"])
 @pytest.mark.parametrize("reduction", ["mean", "sum", "none"])
 def test_ops_binary_cross_entropy_with_logits_forward(mode, reduction):
