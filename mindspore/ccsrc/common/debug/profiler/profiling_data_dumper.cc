@@ -13,10 +13,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "common/debug/profiler/profiling_data_dumper.h"
 #include <algorithm>
-#include <mutex>
 #include <utility>
+#include <signal.h>
+#include <sys/prctl.h>
+#include <pthread.h>
+#include "common/debug/profiler/profiling_data_dumper.h"
 #include "kernel/kernel.h"
 #include "include/backend/debug/profiler/profiling.h"
 
@@ -121,13 +123,8 @@ bool Utils::CreateDumpFile(const std::string &path) {
   if (path.empty() || path.size() > PATH_MAX || !CreateDir(DirName(path))) {
     return false;
   }
-  std::ofstream output_file(path);
-  output_file.close();
-  if (chmod(path.c_str(), S_IRUSR | S_IWUSR) == -1) {
-    MS_LOG(WARNING) << "chmod failed, path: " << path;
-    return false;
-  }
-  return true;
+  int fd = creat(path.c_str(), S_IRUSR | S_IWUSR | S_IRGRP);
+  return (fd < 0 || close(fd) != 0) ? false : true;
 }
 
 bool Utils::IsSoftLink(const std::string &path) {
@@ -158,6 +155,7 @@ uint64_t Utils::GetPid() {
 template <typename T>
 void RingBuffer<T>::Init(size_t capacity) {
   capacity_ = capacity;
+  mask_ = capacity_ - 1;
   data_queue_.resize(capacity);
   is_inited_ = true;
   is_quit_ = false;
@@ -171,60 +169,119 @@ void RingBuffer<T>::UnInit() {
     write_index_ = 0;
     idle_write_index_ = 0;
     capacity_ = 0;
+    mask_ = 0;
     is_quit_ = true;
     is_inited_ = false;
+    auto final_cycles_exceed_cnt = cycles_exceed_cnt_.load(std::memory_order_relaxed);
+    if (final_cycles_exceed_cnt > 0) {
+      MS_LOG(INFO) << "RingBuffer cycles exceed times: " << final_cycles_exceed_cnt;
+      cycles_exceed_cnt_ = 0;
+    }
+    auto final_full_cnt = full_cnt_.load(std::memory_order_relaxed);
+    if (final_full_cnt > 0) {
+      MS_LOG(INFO) << "RingBuffer full times: " << final_full_cnt;
+      full_cnt_ = 0;
+    }
   }
 }
 
 template <typename T>
 size_t RingBuffer<T>::Size() {
-  size_t curr_read_index = read_index_.load(std::memory_order_acquire);
-  size_t curr_write_index = write_index_.load(std::memory_order_acquire);
-  if (curr_read_index >= curr_write_index) {
-    return 0;
+  size_t curr_read_index = read_index_.load(std::memory_order_relaxed);
+  size_t curr_write_index = write_index_.load(std::memory_order_relaxed);
+  if (curr_read_index > curr_write_index) {
+    return capacity_ - (curr_read_index & mask_) + (curr_write_index & mask_);
   }
   return curr_write_index - curr_read_index;
 }
 
 template <typename T>
-bool RingBuffer<T>::Full() {
-  size_t curr_write_index = write_index_.load(std::memory_order_acquire);
-  if (curr_write_index >= capacity_) {
-    return true;
-  } else {
-    return false;
-  }
-}
-
-template <typename T>
 bool RingBuffer<T>::Push(T data) {
+  size_t curr_read_index = 0;
   size_t curr_write_index = 0;
-  curr_write_index = write_index_.fetch_add(1, std::memory_order_acquire);
-  if (curr_write_index >= capacity_) {
-    return false;
-  }
-  data_queue_[curr_write_index] = std::move(data);
+  size_t next_write_index = 0;
+  size_t cycles = 0;
+  static const size_t cycle_limit = 1024;
+  do {
+    if (!is_inited_ || is_quit_) {
+      return false;
+    }
+    ++cycles;
+    if (cycles >= cycle_limit) {
+      cycles_exceed_cnt_.fetch_add(1, std::memory_order_relaxed);
+      return false;
+    }
+    curr_read_index = read_index_.load(std::memory_order_relaxed);
+    curr_write_index = idle_write_index_.load(std::memory_order_relaxed);
+    next_write_index = curr_write_index + 1;
+    if ((next_write_index & mask_) == (curr_read_index & mask_)) {
+      full_cnt_.fetch_add(1, std::memory_order_relaxed);
+      MS_LOG(INFO) << "Buffer is full, push failed";
+      return false;
+    }
+  } while (!idle_write_index_.compare_exchange_weak(curr_write_index, next_write_index));
+  size_t index = curr_write_index & mask_;
+  data_queue_[index] = std::move(data);
+  ++write_index_;
   return true;
 }
 
 template <typename T>
-T RingBuffer<T>::Pop() {
+bool RingBuffer<T>::Pop(T &data) {
   if (!is_inited_) {
-    return nullptr;
+    return false;
   }
-  size_t curr_read_index = read_index_.fetch_add(1, std::memory_order_acquire);
-  size_t curr_write_index = write_index_.load(std::memory_order_acquire);
-  if (curr_read_index >= curr_write_index || curr_read_index >= capacity_) {
-    return nullptr;
+  size_t curr_read_index = read_index_.load(std::memory_order_relaxed);
+  size_t curr_write_index = write_index_.load(std::memory_order_relaxed);
+  if ((curr_read_index & mask_) == (curr_write_index & mask_) && !is_quit_) {
+    return false;
   }
-  T data = std::move(data_queue_[curr_read_index]);
-  return data;
+  size_t index = curr_read_index & mask_;
+  data = std::move(data_queue_[index]);
+  read_index_++;
+  return true;
 }
 
-template <typename T>
-void RingBuffer<T>::Reset() {
-  write_index_ = 0;
-  read_index_ = 0;
+Thread::Thread() : is_alive_(false), pid_(0), thread_name_("NPUProfiler") {}
+
+Thread::~Thread() {
+  if (is_alive_) {
+    (void)pthread_cancel(pid_);
+    (void)pthread_join(pid_, nullptr);
+  }
+}
+
+void Thread::SetThreadName(const std::string &name) {
+  if (!name.empty()) {
+    thread_name_ = name;
+  }
+}
+
+std::string Thread::GetThreadName() {
+  return thread_name_;
+}
+
+int Thread::Start() {
+  int ret = pthread_create(&pid_, nullptr, Execute, (void*)this);
+  is_alive_ = (ret == 0) ? true : false;
+  return ret;
+}
+
+int Thread::Stop() {
+  return Join();
+}
+
+int Thread::Join() {
+  int ret = pthread_join(pid_, nullptr);
+  is_alive_ = (ret == 0) ? false : true;
+  return ret;
+}
+
+void* Thread::Execute(void *args) {
+  Thread *thr = (Thread *)args;
+  prctl(PR_SET_NAME, (unsigned long)thr->GetThreadName().data());
+  thr->Run();
+  return nullptr;
 }
 
 ProfilingDataDumper::ProfilingDataDumper() : path_(""), start_(false), init_(false) {}
@@ -236,10 +293,9 @@ ProfilingDataDumper &ProfilingDataDumper::GetInstance() {
   return instance;
 }
 
-void ProfilingDataDumper::Init(const std::string &path, int32_t rank_id, size_t capacity) {
+void ProfilingDataDumper::Init(const std::string &path, size_t capacity) {
   MS_LOG(INFO) << "init profiling data dumper, capacity: " << capacity;
   path_ = path;
-  rank_id_ = rank_id;
   data_chunk_buf_.Init(capacity);
   init_.store(true);
 }
@@ -247,6 +303,7 @@ void ProfilingDataDumper::Init(const std::string &path, int32_t rank_id, size_t 
 void ProfilingDataDumper::UnInit() {
   MS_LOG(INFO) << "uninit profiling data dumper.";
   if (init_.load()) {
+    data_chunk_buf_.UnInit();
     init_.store(false);
     start_.store(false);
     for (auto &f : fd_map_) {
@@ -261,7 +318,7 @@ void ProfilingDataDumper::UnInit() {
 
 void ProfilingDataDumper::Start() {
   MS_LOG(INFO) << "start profiling data dumper.";
-  if (!init_.load() || !Utils::CreateDir(path_)) {
+  if (!init_.load() || !Utils::CreateDir(path_) || !Thread::Start()) {
     MS_LOG(ERROR) << "init_.load() " << !init_.load() << !Utils::CreateDir(path_);
     return;
   }
@@ -272,16 +329,17 @@ void ProfilingDataDumper::Stop() {
   MS_LOG(INFO) << "stop profiling data dumper.";
   if (start_.load() == true) {
     start_.store(false);
+    Thread::Stop();
   }
   Flush();
 }
 
 void ProfilingDataDumper::GatherAndDumpData() {
-  std::map<std::string, std::vector<uint8_t>> dataMap;
+  std::unordered_map<std::string, std::vector<uint8_t>> dataMap;
   uint64_t batchSize = 0;
   while (batchSize < kBatchMaxLen) {
-    std::unique_ptr<BaseReportData> data = data_chunk_buf_.Pop();
-    if (data == nullptr) {
+    std::unique_ptr<BaseReportData> data{nullptr};
+    if (MS_UNLIKELY(!data_chunk_buf_.Pop(data) || data == nullptr)) {
       break;
     }
     std::vector<uint8_t> encodeData = data->encode();
@@ -299,49 +357,34 @@ void ProfilingDataDumper::GatherAndDumpData() {
   }
 }
 
-void ProfilingDataDumper::Flush() {
-  MS_LOG(INFO) << "data_chunk_buf_.Size: " << data_chunk_buf_.Size();
-  if (data_chunk_buf_.Size() == 0) {
-    return;
+void ProfilingDataDumper::Run() {
+  for (;;) {
+    if (!start_.load()) {
+      break;
+    }
+    if (data_chunk_buf_.Size() > kNotifyInterval) {
+      GatherAndDumpData();
+    } else {
+      usleep(kMaxWaitTimeUs);
+    }
   }
-  uint64_t start_time = profiler::GetClockSyscnt();
+}
 
-  while (data_chunk_buf_.Size() > 0) {
+void ProfilingDataDumper::Flush() {
+
+    while (data_chunk_buf_.Size() != 0) {
     GatherAndDumpData();
   }
-  data_chunk_buf_.Reset();
-  uint64_t end_time = profiler::GetClockSyscnt();
-  auto tid = LongToUlong(syscall(SYS_gettid));
-  std::unique_ptr<OpRangeData> save_data =
-    std::make_unique<OpRangeData>(start_time, end_time, tid, "Profiler_SaveDate", rank_id_);
-  data_chunk_buf_.Push(std::move(save_data));
-  GatherAndDumpData();
-  data_chunk_buf_.Reset();
 }
 
 void ProfilingDataDumper::Report(std::unique_ptr<BaseReportData> data) {
-  if (!start_.load() || data == nullptr) {
+  if (MS_UNLIKELY(!start_.load() || data == nullptr)) {
     return;
   }
-  int i = 0;
-  while (is_flush_.load() && i < 10) {
-    usleep(kMaxWaitTimeUs);
-    i++;
-  }
-  if (!data_chunk_buf_.Push(std::move(data))) {
-    is_flush_.store(true);
-    std::lock_guard<std::mutex> flush_lock_(flush_mutex_);
-    if (data_chunk_buf_.Full()) {
-      Flush();
-    }
-    is_flush_.store(false);
-    if (!data_chunk_buf_.Push(std::move(data))) {
-      MS_LOG(ERROR) << "profiling data Report failed.";
-    }
-  }
+  data_chunk_buf_.Push(std::move(data));
 }
 
-void ProfilingDataDumper::Dump(const std::map<std::string, std::vector<uint8_t>> &dataMap) {
+void ProfilingDataDumper::Dump(const std::unordered_map<std::string, std::vector<uint8_t>> &dataMap) {
   for (auto &data : dataMap) {
     FILE *fd = nullptr;
     const std::string dump_file = path_ + "/" + data.first;
@@ -397,6 +440,8 @@ bool Utils::IsSoftLink(const std::string &path) { MS_LOG(INTERNAL_EXCEPTION) << 
 uint64_t Utils::GetTid() { MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows."; }
 
 uint64_t Utils::GetPid() { MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows."; }
+
+uint64_t Utils::getClockSyscnt() { MS_LOG(INTERNAL_EXCEPTION) << "profiler not support cpu windows."; }
 
 template <typename T>
 void RingBuffer<T>::Init(size_t capacity) {

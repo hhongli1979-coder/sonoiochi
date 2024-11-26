@@ -27,22 +27,27 @@
 #include <fstream>
 #include <queue>
 #include <mutex>
+#include <new>
 #include <atomic>
 #include <vector>
 #include <map>
 #include <memory>
 #include <utility>
 #include <string>
+#include <thread>
+#include <unordered_map>
 #include "utils/ms_utils.h"
 #include "include/common/visible.h"
 
 namespace mindspore {
 namespace profiler {
 namespace ascend {
-constexpr uint32_t kDefaultRingBuffer = 2000 * 1000;
+constexpr uint32_t kDefaultRingBuffer = 2000 * 1024;
 constexpr uint32_t kBatchMaxLen = 5 * 1024 * 1024;  // 5 MB
 constexpr uint32_t kMaxWaitTimeUs = 100 * 1000;
-constexpr uint32_t kMaxWaitTimes = 10;
+//constexpr uint32_t kMaxWaitTimes = 10;
+constexpr uint32_t kNotifyInterval = 2 * 256;
+constexpr uint32_t CACHE_LINE_SIZE = 64;
 
 class COMMON_EXPORT Utils {
  public:
@@ -66,30 +71,39 @@ class COMMON_EXPORT RingBuffer {
   RingBuffer()
       : is_inited_(false),
         is_quit_(false),
+        capacity_(0),
+        mask_(0),
+        cycles_exceed_cnt_(0),
+        full_cnt_(0),
         read_index_(0),
         write_index_(0),
-        idle_write_index_(0),
-        capacity_(0),
-        mask_(0) {}
+        idle_write_index_(0) {}
 
   ~RingBuffer() { UnInit(); }
   void Init(size_t capacity);
   void UnInit();
   size_t Size();
   bool Push(T data);
-  T Pop();
-  bool Full();
-  void Reset();
+  bool Pop(T &data);
 
  private:
   bool is_inited_;
   volatile bool is_quit_;
-  std::atomic<size_t> read_index_;
-  std::atomic<size_t> write_index_;
-  std::atomic<size_t> idle_write_index_;
   size_t capacity_;
   size_t mask_;
   std::vector<T> data_queue_;
+  std::atomic<size_t> cycles_exceed_cnt_;
+  std::atomic<size_t> full_cnt_;
+#if defined(__cpp_lib_hardware_interference_size)
+  alignas(std::hardware_destructive_interference_size) std::atomic<size_t> read_index_;
+  alignas(std::hardware_destructive_interference_size) std::atomic<size_t> write_index_;
+  alignas(std::hardware_destructive_interference_size) std::atomic<size_t> idle_write_index_;
+#else
+  alignas(CACHE_LINE_SIZE) std::atomic<size_t> read_index_;
+  alignas(CACHE_LINE_SIZE) std::atomic<size_t> write_index_;
+  alignas(CACHE_LINE_SIZE) std::atomic<size_t> idle_write_index_;
+#endif
+
 };
 
 struct COMMON_EXPORT BaseReportData {
@@ -159,9 +173,29 @@ struct COMMON_EXPORT OpRangeData : BaseReportData {
   std::vector<uint8_t> encode();
 };
 
-class COMMON_EXPORT ProfilingDataDumper {
+class Thread {
+public:
+  Thread();
+  virtual ~Thread();
+  void SetThreadName(const std::string &name);
+  std::string GetThreadName();
+  int Start();
+  int Stop();
+  int Join();
+
+private:
+  static void* Execute(void *args);
+  virtual void Run() = 0;
+
+private:
+  bool is_alive_;
+  pthread_t pid_;
+  std::string thread_name_;
+};
+
+class COMMON_EXPORT ProfilingDataDumper : public Thread {
  public:
-  void Init(const std::string &path, int32_t rank_id, size_t capacity = kDefaultRingBuffer);
+  void Init(const std::string &path, size_t capacity = kDefaultRingBuffer);
   void UnInit();
   void Report(std::unique_ptr<BaseReportData> data);
   void Start();
@@ -171,7 +205,7 @@ class COMMON_EXPORT ProfilingDataDumper {
   static ProfilingDataDumper &GetInstance();
 
  private:
-  void Dump(const std::map<std::string, std::vector<uint8_t>> &dataMap);
+  void Dump(const std::unordered_map<std::string, std::vector<uint8_t>> &dataMap);
   void Run();
   void GatherAndDumpData();
 
@@ -180,13 +214,10 @@ class COMMON_EXPORT ProfilingDataDumper {
   virtual ~ProfilingDataDumper();
 
   std::string path_;
-  int32_t rank_id_{0};
   std::atomic<bool> start_;
   std::atomic<bool> init_;
-  std::atomic<bool> is_flush_{false};
   RingBuffer<std::unique_ptr<BaseReportData>> data_chunk_buf_;
-  std::map<std::string, FILE *> fd_map_;
-  std::mutex flush_mutex_;
+  std::unordered_map<std::string, FILE *> fd_map_;
   DISABLE_COPY_AND_ASSIGN(ProfilingDataDumper);
 };
 }  // namespace ascend
