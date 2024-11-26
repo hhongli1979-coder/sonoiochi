@@ -1,7 +1,7 @@
 mindspore.Tensor.sqrt
 =====================
 
-.. py:method:: Tensor.sqrt()
+.. py:method:: mindspore.Tensor.sqrt()
 
     逐元素计算 `self` 的平方根。
 

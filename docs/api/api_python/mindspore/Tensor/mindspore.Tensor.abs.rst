@@ -1,7 +1,7 @@
 mindspore.Tensor.abs
 ====================
 
-.. py:method:: Tensor.abs()
+.. py:method:: mindspore.Tensor.abs()
 
     逐元素计算 `self` 的绝对值。
 

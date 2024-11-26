@@ -1,7 +1,7 @@
 mindspore.Tensor.atan2
 ======================
 
-.. py:method:: Tensor.atan2(other)
+.. py:method:: mindspore.Tensor.atan2(other)
 
     逐元素计算self/other的反正切值。
 

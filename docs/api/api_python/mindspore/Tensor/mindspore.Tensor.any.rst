@@ -1,7 +1,7 @@
 mindspore.Tensor.any
 ====================
 
-.. py:method:: Tensor.any(axis=None, keep_dims=False)
+.. py:method:: mindspore.Tensor.any(axis=None, keep_dims=False)
 
     默认情况下，通过对维度中所有元素进行“逻辑或”来减少 `self` 的维度。也可以沿 `axis` 减少 `self` 的维度。通过控制 `keep_dims` 来确定输出和输入的维度是否相同。
 
