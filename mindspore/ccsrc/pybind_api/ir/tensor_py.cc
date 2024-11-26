@@ -1070,6 +1070,7 @@ void RegMetaTensor(const py::module *m) {
           /* Create a new C++ instance */
           return TensorPy::MakeTensor(t[0].cast<py::array>());
         }));
+  printf("test ci");      
   RegTensorFunc(&tensor_class);
 }
 
