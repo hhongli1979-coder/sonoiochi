@@ -799,6 +799,10 @@ class BACKEND_EXPORT KernelMod {
 
   virtual std::vector<KernelAttr> GetOpSupport() = 0;
 
+  virtual void LoadHcclLibrary() {
+    MS_LOG(EXCEPTION) << "The KernelMod[" << kernel_name_ << "] doesn't implement virtual function 'LoadHcclLibrary'";
+  }
+
   virtual bool Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
     MS_LOG(EXCEPTION) << "The KernelMod[" << kernel_name_ << "] doesn't implement virtual function 'Init'";
   }

@@ -473,6 +473,7 @@ void MindRTBackend::RunGraphByActors(const ActorInfo &actor_info, const GraphCom
                                      const VectorRef &args, VectorRef *outputs) {
   MS_LOG(INFO) << "Status record: begin run actor: " << actor_info;
   WaitTaskFinish();
+  MS_LOG(INFO) << "----WaitTaskFinish END--";
   MS_EXCEPTION_IF_NULL(graph_compiler_);
   auto graphs = graph_compiler_info.graphs_;
   auto device_contexts = graph_compiler_info.device_contexts_;

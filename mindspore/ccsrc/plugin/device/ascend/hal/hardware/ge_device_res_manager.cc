@@ -49,6 +49,7 @@
 #include "runtime/device/move_to.h"
 #include "acl/acl_rt.h"
 #include "runtime/device/tensor_array.h"
+#include "include/backend/distributed/collective/collective_manager.h"
 
 namespace mindspore {
 namespace device {
@@ -861,6 +862,36 @@ void GeDeviceResManager::StopDevice(int32_t device_id) {
   if (ret != ACL_ERROR_NONE) {
     MS_EXCEPTION(DeviceProcessError) << "Call aclrtDeviceTaskAbort failed, ret code: " << ret;
   }
+}
+
+void GeDeviceResManager::FinalizeCommunication() {
+  MS_LOG(WARNING) << "Try to finalize Communication.";
+  distributed::collective::CollectiveManager::instance()->Finalize();
+  MS_LOG(WARNING) << "Finalize Communication end.";
+}
+
+void GeDeviceResManager::RebuildCommunication() {
+  MS_LOG(WARNING) << "Try to rebuild Communication.";
+  while (!distributed::collective::CollectiveManager::instance()->Initialize()) {
+    MS_LOG(WARNING) << "Initialize Communication failed, retrying...";
+  }
+  MS_LOG(WARNING) << "Initialize Communication end.";
+}
+
+void GeDeviceResManager::ForceDestroyStreamAndCtx() {
+  MS_LOG(WARNING) << "Try to destroy stream and context.";
+  if (runtime_instance_ != nullptr) {
+    runtime_instance_->DestroyStreamAndCtx();
+  }
+  MS_LOG(WARNING) << "Destroy stream and context end.";
+}
+
+void GeDeviceResManager::RebuildStreamAndCtx() {
+  MS_LOG(WARNING) << "Try to reset stream and context.";
+  if (runtime_instance_ != nullptr) {
+    runtime_instance_->ResetStreamAndCtx();
+  }
+  MS_LOG(WARNING) << "Reset stream and context end.";
 }
 }  // namespace ascend
 }  // namespace device

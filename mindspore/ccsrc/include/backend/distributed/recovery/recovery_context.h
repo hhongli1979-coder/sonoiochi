@@ -38,6 +38,7 @@ constexpr char kEnvRecoveryPath[] = "MS_RECOVERY_PATH";
 constexpr char kEnvRecoveryInterval[] = "MS_RECOVERY_INTERVAL";
 
 bool IsEnableRecovery();
+bool IsEnableGpuRecovery();
 std::string RecoveryPath();
 
 // Used to save disaster recovery-related state quantities and provide disaster recovery-related
@@ -56,6 +57,7 @@ class BACKEND_EXPORT RecoveryContext {
 
   // Get whether enable recovery or not.
   bool enable_recovery() const { return enable_recovery_; }
+  bool enable_gpu_recovery() const { return common::GetEnv(kEnvEnableRecovery) == std::string("1"); }
 
   // Get the persistent directory.
   const std::string &recovery_path() const { return recovery_path_; }

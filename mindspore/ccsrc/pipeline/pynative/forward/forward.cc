@@ -859,6 +859,16 @@ void ForwardExecutor::Sync() {
 
   runtime::ProfilerStageRecorder recorder(runtime::ProfilerStage::kSyncStream);
   device::DeviceContextManager::GetInstance().SyncAllStreams();
+  try {
+    device::DeviceContextManager::GetInstance().SyncAllStreams();
+  } catch (const std::exception &ex) {
+    std::string error_msg(ex.what());
+    if (error_msg.find("UCEError") || error_msg.find("ForceStopError")) {
+      // TODO(fanrui): analyze and clean other necessary state of pynative_executor
+      runtime::OpExecutor::GetInstance().Reset();
+    }
+    MS_LOG(EXCEPTION) << "SyncAllStreams failed: exception: " << error_msg;
+  }
 }
 
 ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info,

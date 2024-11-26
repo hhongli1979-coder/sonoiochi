@@ -368,12 +368,13 @@ bool CollectiveManager::CreateCommunicationGroup(const std::string &group_name,
     // Step 4: Broadcast the device root information to all nodes on host side.
     PROF_START(BroadcastUniqueID);
     while (!ret) {
+      MS_LOG(INFO) << "try to broadcast unique id";
       RETURN_IF_FALSE_WITH_LOG(host_comm_lib_instance_->BroadcastUniqueID(group_name, root_info_size, root_info),
                                "Broadcast for device root info failed on the host side.");
       ret = true;
       // In disaster recovery scenarios, it is necessary to ensure that the unique id obtained from the Scheduler is a
       // newly generated one.
-      if (RecoveryContext::GetInstance()->enable_recovery()) {
+      if (RecoveryContext::GetInstance()->enable_gpu_recovery()) {
         ret = CheckUniqueIDLatest(group_name, root_info_size, root_info);
         if (!ret) {
           // The time interval for querying latest unique id from scheduler: 3 second.

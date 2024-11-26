@@ -232,8 +232,22 @@ class MindIOAdapter:
                 self.tft.tft_report_error(self.tft.ReportState.RS_UNKNOWN.value)
         return wrapper
 
-    def report_tft_status(self):
-        self.tft.tft_report_error(self.tft.ReportState.RS_UNKNOWN.value)
+    def get_states(self, error_type):
+        states = {
+            "UCEError": self.tft.ReportState.RS_UCE_HIGHLEVEL.value,
+            "ForceStopError": self.tft.ReportState.RS_NORMAL.value,
+            "ArfFinish": self.tft.ReportState.RS_PREREPAIR_FINISH.value,
+            "UNKNOWN": self.tft.ReportState.RS_UNKNOWN.value
+        }
+        ret = states.get(error_type)
+        if ret is None:
+            raise ValueError(f"Unknown error type: {error_type}")
+        return ret
+
+    def report_tft_status(self, status_type):
+        logger.warning(f"Try to report error: {status_type}")
+        states = self.get_states(status_type)
+        self.tft.tft_report_error(states)
 
     def _set_tft_optimizer_replica(self):
         """ set Mindio TFT optimizer replica info, used internal. """

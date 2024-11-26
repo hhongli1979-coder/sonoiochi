@@ -177,6 +177,10 @@ class GeDeviceResManager : public DeviceResManager {
   void UceMemRepair(int32_t device_id) override;
   void StopDevice(int32_t device_id) override;
   std::vector<std::pair<device::DeviceMemPtr, size_t>> GetMemUceAddr() override;
+  void FinalizeCommunication() override;
+  void RebuildCommunication() override;
+  void ForceDestroyStreamAndCtx() override;
+  void RebuildStreamAndCtx() override;
 
  private:
   friend class GeGraphExecutor;

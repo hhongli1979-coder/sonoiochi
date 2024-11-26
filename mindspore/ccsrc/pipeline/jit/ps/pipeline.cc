@@ -1144,6 +1144,12 @@ void GraphExecutorPy::ParallelPostProcess(const std::string &phase, bool use_com
 // Clean all resource not used in the future and cache generated during compiling.
 void GraphExecutorPy::CleanCompileRes(const ResourcePtr &resource) {
   MS_LOG(INFO) << "Clean compile resource start";
+  if (UCEException::GetInstance().enable_uce()) {
+    if (UCEException::GetInstance().get_force_stop_flag()) {
+      MS_LOG(INFO) << "Uce error:force stop no need clean compile cache";
+      return;
+    }
+  }
   parallel::ParallelContext::GetInstance()->set_dynamic_shape_parallel_flag(false);
   ProcessStatus::GetInstance().RecordStart(kPipelineClean);
   uint64_t start_time = profiler::GetClockSyscnt();
