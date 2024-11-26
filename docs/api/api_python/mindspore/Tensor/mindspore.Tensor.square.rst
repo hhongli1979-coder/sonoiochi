@@ -1,7 +1,7 @@
 mindspore.Tensor.square
 =======================
 
-.. py:method:: Tensor.square()
+.. py:method:: mindspore.Tensor.square()
 
     逐元素计算 `self` 的平方。
 
