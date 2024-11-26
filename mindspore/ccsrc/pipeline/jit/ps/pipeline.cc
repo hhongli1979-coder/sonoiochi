@@ -2210,7 +2210,7 @@ void InitHccl() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   ms_context->set_param<bool>(MS_CTX_ENABLE_HCCL, true);
-#ifdef WITH_BACKEND
+#ifndef ENABLE_TEST
   auto backend = ms_context->backend_policy();
   if (backend == "ge") {
     if (!mindspore::distributed::Initialize()) {
@@ -2232,7 +2232,7 @@ void InitHccl() {
 void FinalizeHccl() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-#ifdef WITH_BACKEND
+#ifndef ENABLE_TEST
   auto backend = ms_context->backend_policy();
   if (backend == "ge") {
     FinalizeBackend();
@@ -2517,7 +2517,7 @@ void InitPipeline() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   CompileConfigManager::GetInstance().CollectCompileConfig();
-#ifdef WITH_BACKEND
+#ifndef ENABLE_TEST
   auto backend = ms_context->backend_policy();
   auto device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   if (backend == "ge") {
