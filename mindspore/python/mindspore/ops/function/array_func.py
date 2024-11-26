@@ -18,7 +18,6 @@ from __future__ import absolute_import
 
 import builtins
 import operator
-import numbers
 import numpy as np
 
 import mindspore as ms
@@ -65,7 +64,7 @@ from mindspore.ops._utils.utils import ms_arrange
 
 from mindspore.ops.auto_generate import cat, range, scatter_nd, deepcopy, masked_fill, diagonal, expand_dims, \
     flip, transpose, triu, unsorted_segment_sum, diag, gather, gather_d, gather_nd, reshape, masked_select, \
-    broadcast_to, strided_slice, ones, zeros, max_, min_, select, zero_, view_as, type_as, \
+    broadcast_to, strided_slice, ones, zeros, select, zero_, view_as, type_as, \
     expand_as, unstack_ext_op, full_like_op, \
     index_fill_scalar, index_fill_tensor
 from mindspore.ops.auto_generate import tensor_scatter_elements as tensor_scatter_elements_ext
