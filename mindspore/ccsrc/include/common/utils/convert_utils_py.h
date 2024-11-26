@@ -56,9 +56,8 @@ py::object AnyToPyData(const Any &value);
 COMMON_EXPORT py::object BaseRefToPyData(const BaseRef &value, const AbstractBasePtr &abs = nullptr);
 COMMON_EXPORT py::object ValueToPyData(const ValuePtr &value, const AbstractBasePtr &abs = nullptr);
 COMMON_EXPORT bool IsStubTensor(const py::handle &obj);
-COMMON_EXPORT tensor::TensorPtr ConvertStubTensor(const py::handle &obj);
-COMMON_EXPORT tensor::TensorPtr ConvertTensor(const py::handle &obj);
-COMMON_EXPORT tensor::BaseTensorPtr ConvertBaseTensor(const py::handle &obj);
+COMMON_EXPORT tensor::TensorPtr ConvertStubTensor(const py::handle &obj, bool is_compiling = false);
+COMMON_EXPORT tensor::TensorPtr ConvertCompilingTensor(const py::handle &obj, bool is_compiling = false);
 COMMON_EXPORT ValuePtr PyStubNodeCast(const py::handle &obj);
 COMMON_EXPORT std::pair<ShapeVector, TypePtr> GetStubTensorInfo(const py::handle &obj);
 COMMON_EXPORT bool IsGraphOutputValueNodeOrParameter(const AnfNodePtr &output, const py::tuple &args,
@@ -71,9 +70,8 @@ COMMON_EXPORT std::string ConvertPyObjToString(const py::object &obj);
 COMMON_EXPORT py::tuple CheckBpropOut(const py::object &grads_obj, const py::tuple &py_args,
                                       const std::string &bprop_cls_name);
 bool IsStubTensor(const py::handle &obj);
-tensor::TensorPtr ConvertStubTensor(const py::handle &obj);
-tensor::TensorPtr ConvertTensor(const py::handle &obj);
-tensor::BaseTensorPtr ConvertBaseTensor(const py::handle &obj);
+tensor::TensorPtr ConvertStubTensor(const py::handle &obj, bool is_compiling);
+tensor::TensorPtr ConvertCompilingTensor(const py::handle &obj, bool is_compiling);
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_CONVERT_UTILS_PY_H_
