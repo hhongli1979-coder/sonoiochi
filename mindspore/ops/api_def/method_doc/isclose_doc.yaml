@@ -1,14 +1,13 @@
 isclose:
   description: |
-    isclose(input, other, rtol=1e-05, atol=1e-08, equal_nan=False) -> Tensor
+    isclose(other, rtol=1e-05, atol=1e-08, equal_nan=False) -> Tensor
 
-    Returns a tensor of Boolean values indicating whether each element of `input`
+    Returns a new Tensor with boolean elements representing if each element of `input`
     is "close" to the corresponding element of `other`. Closeness is defined as:
-    
-    .. math::
-        |input-other| <= atol + rtol * |other|
 
-    Refer to :func:`mindspore.ops.isclose` for more details.
+    .. math::
+
+        |input-other| <= atol + rtol * |other|
 
     Args:
         rtol(float, optional): Relative tolerance. Default: ``1e-05`` .
@@ -24,7 +23,7 @@ isclose:
     
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
-    
+
     Examples:
         >>> import mindspore
         >>> import numpy as np

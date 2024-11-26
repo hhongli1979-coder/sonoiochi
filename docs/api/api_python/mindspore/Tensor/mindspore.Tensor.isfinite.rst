@@ -1,7 +1,7 @@
 mindspore.Tensor.isfinite
 =========================
 
-.. py:method:: mindspore.Tensor.isfinite()
+.. py:method:: Tensor.isfinite()
 
     判断输入数据每个位置上的元素是否是有限数。如果某位置的元素不是 ``NaN`` ， ``-INF`` ， ``INF`` ，则该位置的元素被认为是有限数。
 
@@ -12,5 +12,5 @@ mindspore.Tensor.isfinite
           & \text{ if } x_{i} \ne \text{Finite},\ \ False
         \end{cases}
 
-    返回:
+    返回：
         Tensor。输出的shape与输入相同，数据类型为bool。
