@@ -54,6 +54,7 @@ class HcomReceiveKernel : public HcclKernel {
   int ReceiveShapeForDynamic();
   std::mutex mtx_;
   std::condition_variable cv_;
+  bool ReceiveDynamicShapeByDevice();
 };
 
 MS_HCCL_REG_KERNEL(Receive, HcomReceiveKernel);
