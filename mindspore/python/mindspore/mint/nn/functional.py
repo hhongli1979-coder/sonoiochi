@@ -56,7 +56,7 @@ from mindspore.ops.function.nn_func import relu_
 # 14
 from mindspore.ops.function.nn_func import dropout_ext as dropout
 # 15
-
+from mindspore.ops.function.nn_func import conv2d_ext as conv2d
 # 16
 from mindspore.ops.function.nn_func import log_softmax_ext as log_softmax
 # 18
@@ -66,7 +66,7 @@ from mindspore.ops.auto_generate import prelu
 # 20
 
 # 21
-
+from mindspore.ops.function.nn_func import conv3d_ext as conv3d
 # 22
 
 # 23
@@ -687,7 +687,7 @@ __all__ = [
     # 14
     'dropout',
     # 15
-
+    'conv2d',
     # 16
     'log_softmax',
     # 17
@@ -699,6 +699,7 @@ __all__ = [
     # 20
     'cross_entropy',
     # 21
+    'conv3d',
     'nll_loss',
     # 22
 
