@@ -45,9 +45,11 @@ from mindspore.ops.function.math_func import roll
 # 2
 from mindspore.ops.function.math_func import sin
 # 3
-from mindspore.ops.functional_overload import clamp, min, max
+from mindspore.ops.functional_overload import clamp
 from mindspore.ops.functional_overload import clip
 from mindspore.ops.functional_overload import fmod
+from mindspore.ops.functional_overload import max
+from mindspore.ops.functional_overload import min
 # 4
 from mindspore.ops.auto_generate import sinc
 from mindspore.ops.auto_generate import sinh
@@ -2416,6 +2418,7 @@ __all__ = [
 
     # 520
     'bincount',
+
     # 526
     'dot',
 
