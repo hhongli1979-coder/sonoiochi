@@ -376,6 +376,12 @@ AnfNodePtrList GeneratePrimitiveDefaultArgs(const std::string &op_name, const st
                                             const std::function<AbstractBasePtr(const AnfNodePtr &)> &eval_func,
                                             const FuncGraphPtr &graph);
 
+bool isMonad(const AnfNodePtr &input);
+
+std::map<std::string, AnfNodePtr> GetRefKeyMap(const AbstractBasePtr &input_abs,
+                                               const std::vector<ops::OpInputArg> &op_args, AnfNodePtr &input,
+                                               const FuncGraphPtr &graph, size_t *args_size);
+
 // Process the primitive's arguments (such as dtype auto-cast, add argument with default-value...),
 // then generate the primitive CNode and add it to graph.
 // (The returned CNode is without abstract, need to evaluate its abstract manually).
