@@ -18,6 +18,7 @@
 #define MINDSPORE_OPS_KERNEL_ASCEND_PYBOOST_DVM_H_
 
 #include <utility>
+#include <tuple>
 #include "plugin/device/ascend/kernel/dvm/dvm_kernel.h"
 #include "kernel/ascend/pyboost/auto_generate/abs.h"
 #include "kernel/ascend/pyboost/auto_generate/add.h"
@@ -56,6 +57,7 @@
 #include "kernel/ascend/pyboost/auto_generate/add_ext.h"
 #include "kernel/ascend/pyboost/auto_generate/tile.h"
 #include "kernel/ascend/pyboost/auto_generate/norm.h"
+#include "kernel/ascend/pyboost/auto_generate/adamw.h"
 
 namespace mindspore {
 namespace kernel {
@@ -390,6 +392,18 @@ class NormAscendDvm : public NormAscend {
   tensor::BaseTensorPtr Call(const BaseTensorPtr &input_tensor, const FP32ImmPtr &p,
                              const std::optional<ValueTuplePtr> &dim, const BoolImmPtr &keepdim,
                              const std::optional<Int64ImmPtr> &dtype) override;
+};
+
+class AdamWAscendDvm : public AdamWAscend {
+ public:
+  AdamWAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
+      : AdamWAscend(std::move(primitive), device_context) {}
+  ~AdamWAscendDvm() = default;
+  std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr, tensor::BaseTensorPtr> Call(
+    const BaseTensorPtr &var_tensor, const BaseTensorPtr &m_tensor, const BaseTensorPtr &v_tensor,
+    const BaseTensorPtr &max_v_tensor, const BaseTensorPtr &gradient_tensor, const BaseTensorPtr &step_tensor,
+    const FP32ImmPtr &lr, const FP32ImmPtr &beta1, const FP32ImmPtr &beta2, const FP32ImmPtr &decay,
+    const FP32ImmPtr &eps, const BoolImmPtr &amsgrad, const BoolImmPtr &maximize) override;
 };
 }  // namespace pyboost
 }  // namespace kernel

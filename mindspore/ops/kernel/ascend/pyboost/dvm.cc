@@ -17,6 +17,8 @@
 #include "kernel/ascend/pyboost/dvm.h"
 #include <memory>
 #include <vector>
+#include <string>
+#include <tuple>
 #include <unordered_set>
 #include "base/bfloat16.h"
 #include "infer/ops_func_impl/tile.h"
@@ -807,6 +809,90 @@ tensor::BaseTensorPtr NormAscendDvm::Call(const BaseTensorPtr &input_tensor, con
   return outputs_.front();
 }
 MS_REG_PYBOOST_DVM_OP(Ascend, Norm);
+
+std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr, tensor::BaseTensorPtr> AdamWAscendDvm::Call(
+  const BaseTensorPtr &var_tensor, const BaseTensorPtr &m_tensor, const BaseTensorPtr &v_tensor,
+  const BaseTensorPtr &max_v_tensor, const BaseTensorPtr &gradient_tensor, const BaseTensorPtr &step_tensor,
+  const FP32ImmPtr &lr, const FP32ImmPtr &beta1, const FP32ImmPtr &beta2, const FP32ImmPtr &decay,
+  const FP32ImmPtr &eps, const BoolImmPtr &amsgrad, const BoolImmPtr &maximize) {
+  auto var_type = var_tensor->data_type();
+  bool all_contiguous = var_tensor->is_contiguous() && m_tensor->is_contiguous() && v_tensor->is_contiguous() &&
+                        max_v_tensor->is_contiguous() && gradient_tensor->is_contiguous() &&
+                        step_tensor->is_contiguous();
+  const auto lr_imm = GetValue<float>(lr);
+  const auto beta1_imm = GetValue<float>(beta1);
+  const auto beta2_imm = GetValue<float>(beta2);
+  const auto decay_imm = GetValue<float>(decay);
+  const auto epsilon_imm = GetValue<float>(eps);
+  const auto amsgrad_imm = GetValue<bool>(amsgrad);
+  const auto maximize_imm = GetValue<bool>(maximize);
+  // input check
+  if (!all_contiguous || var_type != kNumberTypeFloat32 || m_tensor->data_type() != var_type ||
+      v_tensor->data_type() != var_type || (maximize_imm && max_v_tensor->data_type() != var_type) ||
+      gradient_tensor->data_type() != var_type) {
+    return AdamWAscend::Call(var_tensor, m_tensor, v_tensor, max_v_tensor, gradient_tensor, step_tensor, lr, beta1,
+                             beta2, decay, eps, amsgrad, maximize);
+  }
+  auto k = static_cast<DvmKernelAscend *>(DvmKernelManager::Instance().Get(device_context_, stream_id_));
+  MS_LOG(DEBUG) << op_name() << " call start, kernel id is " << k->id();
+  ProfileMemoryInfo();
+  if (amsgrad_imm) {
+    PyBoostUtils::PrepareOpInputs(device_context_, stream_id_, var_tensor, m_tensor, v_tensor, max_v_tensor,
+                                  gradient_tensor, step_tensor);
+  } else {
+    PyBoostUtils::PrepareOpInputs(device_context_, stream_id_, var_tensor, m_tensor, v_tensor, gradient_tensor,
+                                  step_tensor);
+  }
+  auto var_obj = k->Input(var_tensor);
+  auto m_obj = k->Input(m_tensor);
+  auto v_obj = k->Input(v_tensor);
+  auto gradient_obj = k->Input(gradient_tensor);
+  auto step_obj = k->Input(step_tensor);
+  auto grad = maximize_imm ? k->kernel_.Binary(dvm::BinaryOpType::kMul, gradient_obj, -1.0f) : gradient_obj;
+  // m_t <-- beta1 * m + (1 - beta1) * grad
+  auto m_t = k->kernel_.Binary(dvm::BinaryOpType::kAdd, k->kernel_.Binary(dvm::BinaryOpType::kMul, m_obj, beta1_imm),
+                               k->kernel_.Binary(dvm::BinaryOpType::kMul, grad, 1.0f - beta1_imm));
+  // v_t <-- beta2 * v + (1 - beta2) * grad^2
+  auto v_t =
+    k->kernel_.Binary(dvm::BinaryOpType::kAdd, k->kernel_.Binary(dvm::BinaryOpType::kMul, v_obj, beta2_imm),
+                      k->kernel_.Binary(dvm::BinaryOpType::kMul, k->kernel_.Binary(dvm::BinaryOpType::kMul, grad, grad),
+                                        1.0f - beta2_imm));
+  // var_t <-- var - lr * deday * var
+  auto var_t =
+    decay_imm == 0.0f ? var_obj : k->kernel_.Binary(dvm::BinaryOpType::kMul, var_obj, 1.0f - lr_imm * decay_imm);
+  // real step is step + 1
+  auto step_value = step_tensor->data_type() == var_type ? step_obj : k->kernel_.Cast(step_obj, k->TransType(var_type));
+  step_value = k->kernel_.Binary(dvm::BinaryOpType::kAdd, step_value, 1.0f);
+  // var_t <-- var_t - (m_t * lr / (1 - beta1^t)) / (sqrt(max(max_v, v_t) / (1 - beta2^t)) + eps)
+  auto scale1 = k->kernel_.Binary(dvm::BinaryOpType::kDiv, lr_imm,
+                                  k->kernel_.Binary(dvm::BinaryOpType::kSub, 1.0f,
+                                                    k->kernel_.Binary(dvm::BinaryOpType::kPow, beta1_imm, step_value)));
+  auto m_t_scale = k->kernel_.Binary(dvm::BinaryOpType::kMul, m_t, scale1);
+  auto v_t_used = amsgrad_imm ? k->kernel_.Binary(dvm::BinaryOpType::kMaximum, k->Input(max_v_tensor), v_t) : v_t;
+  auto scale2 = k->kernel_.Binary(dvm::BinaryOpType::kDiv, 1.0f,
+                                  k->kernel_.Binary(dvm::BinaryOpType::kSub, 1.0f,
+                                                    k->kernel_.Binary(dvm::BinaryOpType::kPow, beta2_imm, step_value)));
+  auto v_t_sqrt =
+    k->kernel_.Unary(dvm::UnaryOpType::kSqrt, k->kernel_.Binary(dvm::BinaryOpType::kMul, v_t_used, scale2));
+  var_t = k->kernel_.Binary(dvm::BinaryOpType::kSub, var_t,
+                            k->kernel_.Binary(dvm::BinaryOpType::kDiv, m_t_scale,
+                                              k->kernel_.Binary(dvm::BinaryOpType::kAdd, v_t_sqrt, epsilon_imm)));
+  // update
+  outputs_.push_back(var_tensor);
+  k->Output(outputs_[kIndex0], var_t);
+  outputs_.push_back(m_tensor);
+  k->Output(outputs_[kIndex1], m_t);
+  outputs_.push_back(v_tensor);
+  k->Output(outputs_[kIndex2], v_t);
+  for (const auto &output : outputs_) {
+    output->set_need_pipeline_sync(true);
+  }
+  CreateOutputSimpleInfoForView();
+  MS_LOG(DEBUG) << op_name() << " call end, kernel id is " << k->id();
+  DvmKernelFlush();
+  return std::make_tuple(outputs_[kIndex0], outputs_[kIndex1], outputs_[kIndex2]);
+}
+MS_REG_PYBOOST_DVM_OP(Ascend, AdamW);
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore
