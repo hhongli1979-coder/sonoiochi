@@ -19,11 +19,22 @@ import numpy as np
 import pytest
 
 from tests.mark_utils import arg_mark
+from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
+from tests.st.utils import test_utils
 
 
 class ReshapeNet(nn.Cell):
     def construct(self, x, shape):
         return x.reshape(shape)
+
+
+def generate_random_input(shape, dtype):
+    return np.random.randn(*shape).astype(dtype)
+
+
+@test_utils.run_with_cell
+def reshape_forward_func(x, shape):
+    return x.reshape(shape)
 
 
 @arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend'],
@@ -45,3 +56,20 @@ def test_method_reshape(mode):
                               [3.6, 0.4],
                               [0.5, -3.2]], dtype=np.float32)
     assert np.allclose(output.asnumpy(), expect_output)
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1',
+          card_mark='onecard', essential_mark='unessential')
+def test_tensor_reshape_dynamic():
+    """
+    Feature: Test mint.reshape with dynamic shape in pynative mode and KBK mode.
+    Description: call mint.reshape with valid shape.
+    Expectation: return the correct value.
+    """
+    ms_data1 = ms.Tensor(generate_random_input((2, 3, 4, 5), np.float32))
+    shape1 = (6, 4, 5)
+
+    ms_data2 = ms.Tensor(generate_random_input((5, 8, 7), np.float32))
+    shape2 = (5, 2, 4, 7)
+    TEST_OP(reshape_forward_func, [[ms_data1, shape1], [ms_data2, shape2]],
+            'reshape', disable_mode=['GRAPH_MODE'])

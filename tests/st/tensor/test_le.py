@@ -19,6 +19,9 @@ from tests.mark_utils import arg_mark
 import mindspore as ms
 import mindspore.nn as nn
 from mindspore import Tensor
+from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
+from tests.st.utils import test_utils
+
 
 class LeNet(nn.Cell):
     def construct(self, x, y):
@@ -28,6 +31,11 @@ class LeNet(nn.Cell):
 class LessEqualNet(nn.Cell):
     def construct(self, x, y):
         return x.less_equal(y)
+
+
+@test_utils.run_with_cell
+def le_forward_func(x, y):
+    return x.le(y)
 
 
 @arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend'],
@@ -51,6 +59,7 @@ def test_tensor_le(mode):
     output = net(x, y)
     assert np.allclose(output.asnumpy(), expect_output)
 
+
 @arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend'],
           level_mark='level0',
           card_mark='onecard',
@@ -71,3 +80,18 @@ def test_tensor_less_equal(mode):
     net = LessEqualNet()
     output = net(x, y)
     assert np.allclose(output.asnumpy(), expect_output)
+
+
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
+          card_mark='onecard', essential_mark='unessential')
+def test_tensor_le_dynamic():
+    """
+    Feature: Test le op.
+    Description: Test le dynamic shape.
+    Expectation: the result match with expected result.
+    """
+    x1 = ms.Tensor(np.random.randn(4, 5, 6).astype(np.float32))
+    y1 = ms.Tensor(np.random.randn(4, 5, 6).astype(np.float32))
+    x2 = ms.Tensor(np.random.randn(3, 2, 5, 1).astype(np.float32))
+    y2 = ms.Tensor(np.random.randn(3, 2, 5, 1).astype(np.float32))
+    TEST_OP(le_forward_func, [[x1, y1], [x2, y2]], 'le', disable_mode=['GRAPH_MODE'])

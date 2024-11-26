@@ -18,11 +18,18 @@ from tests.mark_utils import arg_mark
 import mindspore as ms
 import mindspore.nn as nn
 from mindspore import Tensor
+from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
+from tests.st.utils import test_utils
 
 
 class Net(nn.Cell):
     def construct(self, x):
         return x.neg()
+
+
+@test_utils.run_with_cell
+def neg_forward_func(x):
+    return x.neg()
 
 
 @arg_mark(
@@ -43,3 +50,16 @@ def test_tensor_neg(mode):
     output_x = net(x)
     expect_x = Tensor(np.array([-1, -2, 1, -2, 0, 3.5]), ms.float32)
     assert np.allclose(output_x.asnumpy(), expect_x.asnumpy())
+
+
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
+          card_mark='onecard', essential_mark='unessential')
+def test_tensor_neg_dynamic():
+    """
+    Feature: Test neg op.
+    Description: Test neg dynamic shape.
+    Expectation: the result match with expected result.
+    """
+    x1 = ms.Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
+    x2 = ms.Tensor(np.random.randn(3, 4).astype(np.float32))
+    TEST_OP(neg_forward_func, [[x1], [x2]], 'neg', disable_mode=['GRAPH_MODE'])
