@@ -47,6 +47,7 @@
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
 #include "include/common/pynative/abstract_converter.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
+#include "kernel/functions/auto_grad_guard.h"
 
 namespace mindspore {
 namespace pynative {
@@ -187,7 +188,10 @@ tensor::BaseTensorPtr GetContiguousTensor(const tensor::BaseTensorPtr &input_ten
     contiguous_run_info->input_size = 1;
     contiguous_run_info->base_op_run_info.op_name = ops::kNameContiguous;
     contiguous_run_info->op_grad_info->op_prim = prim::kPrimContiguous;
-    PyBoost::DoGrad(contiguous_op, contiguous_run_info, {input_tensor});
+
+    contiguous_run_info->op_grad_info->input_value = {input_tensor};
+    contiguous_run_info->op_grad_info->out_value = contiguous_run_info->real_out;
+    PyBoost::DoGrad(contiguous_op, contiguous_run_info->op_grad_info, contiguous_run_info->async_status);
   }
   return contiguous_tensor;
 }
@@ -1608,7 +1612,7 @@ void PyBoost::MakeOutputValue(const FrontendOpRunInfoPtr &op_run_info, const ker
     MS_EXCEPTION_IF_CHECK_FAIL(size == kSizeOne, "The size is more than one!");
     if (op->output_abs() != nullptr || op->output_value_simple_info() != nullptr) {
       // Set auto grad meta data for op output
-      if (op_run_info->requires_grad) {
+      if (op_run_info->requires_grad && !kernel::pyboost::OpGlobalStatus::Get().RequireGrad()) {
         op->outputs()[0]->set_auto_grad_meta_data(std::make_shared<AutoGradMetaData>(
           Common::GetPyNativeExecutor()->grad_executor()->top_cell()->op_index(), InputType::kOpOutput));
       }
@@ -1735,27 +1739,23 @@ void PyBoost::SetAnyValueForAbstract(const kernel::pyboost::OpPtr &op) {
   Common::SetAbstractValueToAnyValue(op->output_abs());
 }
 
-void PyBoost::DoGrad(const kernel::pyboost::OpPtr &op, const FrontendOpRunInfoPtr &op_run_info,
-                     ValuePtrList &&op_inputs) {
+void PyBoost::DoGrad(const kernel::pyboost::OpPtr &op, const OpGradInfoPtr &grad_info,
+                     const AsyncStatus &async_status) {
   static const std::string kDoGradName = "DoGrad";
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeFrontendTask,
                                      kDoGradName, false);
-  MS_EXCEPTION_IF_NULL(op);
-  // Update op grad info
-  op_run_info->op_grad_info->input_value = std::move(op_inputs);
-  op_run_info->op_grad_info->out_value = op_run_info->real_out;
 
   const auto &pynative_executor = Common::GetPyNativeExecutor();
   const auto &forward = pynative_executor->forward_executor();
   if (op->output_value_simple_info() == nullptr) {
-    op_run_info->op_grad_info->input_abs = op->input_abs();
-    op_run_info->base_op_run_info.abstract = op->output_abs();
+    MS_LOG(EXCEPTION) << "The simple info of " << op->primitive()->name() << " infer is null";
   }
+
   // Check and set input auto grad meta info and InputType
   if (MS_LIKELY(!forward->grad()->top_cell()->is_bprop_need_get_forward_graph())) {
-    MarkPyBoostInputs(op_run_info->op_grad_info, forward->grad()->top_cell());
+    MarkPyBoostInputs(grad_info, forward->grad()->top_cell());
   }
-  forward->ForwardOpGradImpl(op_run_info);
+  forward->ForwardOpGradImpl(grad_info, async_status);
 }
 
 void PyBoost::MarkPyBoostInputs(const OpGradInfoPtr &op_grad_info, const TopCellInfoPtr &top_cell) {
