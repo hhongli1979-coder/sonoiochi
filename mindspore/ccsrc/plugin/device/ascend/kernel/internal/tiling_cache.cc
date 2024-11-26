@@ -73,13 +73,14 @@ TilingInfo TilingCacheMgr::GetOrCreateTilingInfo(
   // Bind device to current thread.
   device_context_->device_res_manager_->BindDeviceToCurrentThread(false);
 
-  if (default_stream_ == nullptr) {
+  //if (default_stream_ == nullptr) {
     auto default_stream_id = device_context_->device_res_manager_->DefaultStream();
     default_stream_ = device_context_->device_res_manager_->GetStream(default_stream_id);
-  }
+  //}
   ret = InternalAscendAdapter::AscendMemcpyAsync(tiling_cache_elem.device_buf_.addr_,
                                                  tiling_cache_elem.device_buf_.size_, host_tiling_buf_.addr_,
                                                  host_tiling_buf_.size_, ACL_MEMCPY_HOST_TO_DEVICE, default_stream_);
+  MS_LOG(ERROR) << "default_stream_id: " << default_stream_id;
   if (ret != 0) {
     MS_LOG(EXCEPTION) << "ACL_MEMCPY_HOST_TO_DEVICE failed!";
   }

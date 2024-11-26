@@ -183,6 +183,7 @@ int InternalKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const s
   }
   impl_->SetOutputs(outputs_);
   auto key = GenTilingCacheKey(inputs, outputs);
+  MS_LOG(ERROR) << "op " << op_type_;
   SetTilingInfo(key);
   // update workspace_size list
   auto workspace_size_list = impl_->GetWorkSpaceSize();
