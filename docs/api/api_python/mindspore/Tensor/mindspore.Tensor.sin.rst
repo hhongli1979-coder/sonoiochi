@@ -1,7 +1,7 @@
 mindspore.Tensor.sin
 ====================
 
-.. py:method:: Tensor.sin()
+.. py:method:: mindspore.Tensor.sin()
 
     逐元素计算 `self` 的正弦。
 
