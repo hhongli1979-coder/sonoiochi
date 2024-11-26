@@ -1360,6 +1360,37 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             return tensor_operator_registry.get("sub_tensor_")(self, other, alpha)
         return tensor_operator_registry.get("sub_scalar_")(self, other, alpha)
 
+    def mul_(self, other):
+        """
+        inplace update self by following compute:
+            self = self * other.
+
+        .. warning::
+            This is an experimental API that is subject to change or deletion.
+            The `other` tensor must be broadcastable with the `self` tensor. It may be of a different data type.
+
+        Args:
+            other (Tensor, Number): the source tensor Mul to self Tensor.
+
+        Returns:
+            Return self Tensor.
+
+        Supported Platforms:
+            ``Ascend``
+
+        Examples:
+            >>> import numpy as np
+            >>> from mindspore import Tensor
+            >>> x = Tensor(np.array([2, 6, 9]).astype(np.float32))
+            >>> y = Tensor(np.array([4, 5, 6]).astype(np.float32))
+            >>> x.mul_(y)
+            >>> print(x)
+            [8. 30. 54.]
+        """
+        if isinstance(other, Tensor):
+            return tensor_operator_registry.get("mul_")(self, other)
+        return tensor_operator_registry.get("muls_")(self, other)
+
     def subtract(self, other, *, alpha=1):
         r"""
         For details, please refer to :func:`mindspore.ops.subtract`.
