@@ -25,7 +25,7 @@
 #include "runtime/hardware/device_context.h"
 #include "utils/ms_context.h"
 #include "include/transform/graph_ir/types.h"
-#include "plugin/device/ascend/hal/hardware/ge_device_res_manager.h"
+#include "plugin/device/ascend/hal/hardware/ge/ge_device_res_manager.h"
 #include "plugin/device/ascend/hal/hardware/ge/ge_summary.h"
 #include "plugin/device/ascend/hal/hardware/ge/ge_memory_manager.h"
 
@@ -166,6 +166,7 @@ class GeGraphExecutor : public GraphExecutor {
   mindspore::HashMap<FuncGraphPtr, bool> is_init_graph_run_;
   // <graph_ptr, refreshable_feature_mem_ptr>
   std::map<KernelGraphPtr, void *> graph_refreshable_feature_mem_;
+  std::shared_ptr<GeDeviceResManager> ge_res_manager_;
 };
 }  // namespace ascend
 }  // namespace device

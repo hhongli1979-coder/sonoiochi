@@ -46,34 +46,10 @@ struct MemUceInfo {
   size_t retSize = 0;
 };
 
-class GeHostAddress : public cpu::CPUDeviceAddress {
+class AscendDeviceResManager : public DeviceResManager {
  public:
-  GeHostAddress(void *ptr, size_t size, const std::string &format, TypeId type_id, const std::string &device_name,
-                uint32_t device_id)
-      : CPUDeviceAddress(ptr, size, format, type_id, device_name, device_id) {}
-  explicit GeHostAddress(const KernelTensorPtr &kernel_tensor) : CPUDeviceAddress(kernel_tensor) {}
-  DeviceType GetDeviceType() const override { return DeviceType::kAscend; }
-};
-
-class GeDeviceResManager;
-class GeAllocator : public ::ge::Allocator {
- public:
-  explicit GeAllocator(DeviceResManager *res_manager) : res_manager_(res_manager) {}
-  ~GeAllocator() { res_manager_ = nullptr; }
-  GeAllocator(const GeAllocator &) = delete;
-  GeAllocator &operator=(const GeAllocator &) = delete;
-  ::ge::MemBlock *Malloc(size_t size) override;
-  void Free(::ge::MemBlock *block) override;
-  void ResetResManager() { res_manager_ = nullptr; }
-
- private:
-  DeviceResManager *res_manager_{nullptr};
-};
-
-class GeDeviceResManager : public DeviceResManager {
- public:
-  GeDeviceResManager() {}
-  ~GeDeviceResManager() override = default;
+  AscendDeviceResManager() {}
+  ~AscendDeviceResManager() override = default;
 
   void Initialize() override;
 
@@ -133,8 +109,6 @@ class GeDeviceResManager : public DeviceResManager {
   GetPersistentMemBlocksInfoStatistics() const override;
   void ResetMaxMemoryReserved() override;
   void ResetMaxMemoryAllocated() override;
-
-  transform::GeAllocatorPtr GetAllocator() { return std::make_shared<GeAllocator>(this); }
 
   void SwapIn(const void *host_ptr, void *device_ptr, size_t mem_size, void *stream) override;
   void SwapOut(const void *device_ptr, void *host_ptr, size_t mem_size, void *stream) override;

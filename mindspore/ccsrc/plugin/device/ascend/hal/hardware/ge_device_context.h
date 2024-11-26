@@ -27,14 +27,14 @@
 #include "plugin/device/ascend/hal/hardware/ascend_collective_comm/ascend_collective_comm_lib.h"
 #include "plugin/device/ascend/hal/hardware/ge_kernel_executor.h"
 #include "plugin/device/ascend/hal/hardware/ge/ge_graph_executor.h"
-#include "plugin/device/ascend/hal/hardware/ge_device_res_manager.h"
+#include "plugin/device/ascend/hal/hardware/ascend_device_res_manager.h"
 
 namespace mindspore {
 namespace device {
 namespace ascend {
 class GeGraphExecutor;
 class GeKernelExecutor;
-class GeDeviceResManager;
+class AscendDeviceResManager;
 // The Ascend device properties defined by MindSpore because ACL does not have interface to get this info.
 struct AscendDeviceProperties {
   std::string name;
@@ -42,7 +42,7 @@ struct AscendDeviceProperties {
   size_t free_memory;
 };
 
-class GeDeviceContext : public DeviceInterface<GeGraphExecutor, GeKernelExecutor, GeDeviceResManager> {
+class GeDeviceContext : public DeviceInterface<GeGraphExecutor, GeKernelExecutor, AscendDeviceResManager> {
  public:
   explicit GeDeviceContext(const DeviceContextKey &device_context_key) : DeviceInterface(device_context_key) {}
   ~GeDeviceContext() override = default;
