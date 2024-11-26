@@ -62,6 +62,7 @@ class COMMON_EXPORT Common {
   static void DebugTerminate(bool val, bool exit_success);
   static bool CheckInterval();
   static bool CheckIfPrintIrPass(const std::string &pass_name);
+  static bool ShouldDumpExecuteOrder(std::string *execute_output_path);
 
   // Get time stamp since epoch in microseconds
   static uint64_t GetTimeStamp();

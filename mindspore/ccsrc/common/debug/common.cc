@@ -428,6 +428,19 @@ bool Common::CheckInterval() {
   return false;
 }
 
+bool Common::ShouldDumpExecuteOrder(std::string *execute_output_path) {
+  MS_EXCEPTION_IF_NULL(execute_output_path);
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  bool save_graph = context_ptr->get_param<int>(MS_CTX_SAVE_GRAPHS_FLAG);
+
+  *execute_output_path = common::GetEnv(kSimulationOutputPath);
+  bool is_dry_run = !common::GetEnv(kSimulationLevel).empty();
+
+  // save graph or dry run
+  return (save_graph || is_dry_run || !execute_output_path->empty());
+}
+
 bool Common::CheckIfPrintIrPass(const std::string &pass_name) {
   static const auto input_name = common::GetEnv("MS_DEV_DUMP_IR_PASSES");
   static std::set<std::string> tokens;
