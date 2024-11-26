@@ -28,8 +28,6 @@
 ${include_op_header}
 
 namespace mindspore::pynative {
-${function_body}
-
 ${register_function_body}
 
 ${function_class_register}
