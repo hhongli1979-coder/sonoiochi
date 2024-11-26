@@ -99,11 +99,11 @@ class Cell(Cell_):
         [Parameter (name=weight, shape=(240, 120, 4, 4), dtype=Float32, requires_grad=True)]
     """
 
-    IGNORE_LIST = ['_scope', '_cell_init_args', '_auto_prefix', '_cells', '_params', '_create_time',
+    IGNORE_LIST = {'_scope', '_cell_init_args', '_auto_prefix', '_cells', '_params', '_create_time',
                    '_func_graph_flags', '_parameter_layout_dict', '_params_list', '_phase', '_bprop_debug',
                    '_forward_pre_hook', '_forward_hook', '_backward_pre_hook', '_backward_hook',
                    '_cell_backward_pre_hook', '_cell_backward_hook', '_is_run', '_param_prefix',
-                   '_attr_synced', 'pynative', 'requires_grad', 'cell_type']
+                   'requires_grad', 'cell_type'}
     total_instance_count = 0
 
     def __init__(self, auto_prefix=True, flags=None):
@@ -116,8 +116,6 @@ class Cell(Cell_):
         self._primitives = OrderedDict()
         self.training = False
         self.requires_grad = False
-        self.pynative = False
-        self._attr_synced = False
         self._param_prefix = ''
         self._auto_prefix = auto_prefix
         self._scope = None
@@ -182,7 +180,6 @@ class Cell(Cell_):
         base, dict_ = state
         Cell_.__setstate__(self, base)
         self.__dict__ = dict_
-        self._attr_synced = False
 
     def __bool__(self):
         return True
@@ -424,7 +421,6 @@ class Cell(Cell_):
             del self._params_list[name]
         else:
             object.__delattr__(self, name)
-        self._attr_synced = False
 
     def _cast_mixed_precision_inputs(self, inputs, dst_type):
         """Cast input for mixed precision"""
@@ -792,8 +788,6 @@ class Cell(Cell_):
 
     def _sync_attr_for_compile(self):
         """Sync the attr to c++ object."""
-        if self._attr_synced:
-            return
         cells = self.__dict__.get('_cells')
         for key in cells:
             cell = cells[key]
@@ -812,12 +806,9 @@ class Cell(Cell_):
         for key in self.__dict__:
             value = self.__dict__[key]
             self._add_attr(key, value)
-        self._attr_synced = True
 
-    def _set_attr_for_parameter(self, name, value):
+    def _set_attr_for_parameter(self, name, value, cells, params):
         """Set attr for parameter."""
-        cells = self.__dict__.get('_cells')
-        params = self.__dict__.get('_params')
         if params is None:
             raise AttributeError("For 'Cell', can not assign params before Cell.__init__() is called.")
         if name in self.__dict__:
@@ -828,9 +819,8 @@ class Cell(Cell_):
             raise TypeError(f"For 'Cell', the {name} must be Cell, but got Parameter.")
         self.insert_param_to_cell(name, value)
 
-    def _set_attr_for_parameter_tuple(self, name, value):
+    def _set_attr_for_parameter_tuple(self, name, value, params):
         """Set attr for parameter in ParameterTuple."""
-        params = self.__dict__.get('_params')
         params_list = self.__dict__.get('_params_list')
         if params is None:
             raise AttributeError("For 'Cell', can not assign params before Cell.__init__() is called.")
@@ -877,10 +867,8 @@ class Cell(Cell_):
             self.exist_names.add(item.name)
         object.__setattr__(self, name, value)
 
-    def _set_attr_for_cell(self, name, value):
+    def _set_attr_for_cell(self, name, value, cells, params):
         """Set attr for cell."""
-        cells = self.__dict__.get('_cells')
-        params = self.__dict__.get('_params')
         if cells is None:
             raise AttributeError("For 'Cell', can not assign cells before Cell.__init__() is called.")
         if name in self.__dict__:
@@ -906,13 +894,13 @@ class Cell(Cell_):
         cells = self.__dict__.get('_cells')
         params = self.__dict__.get('_params')
         if isinstance(value, Parameter):
-            self._set_attr_for_parameter(name, value)
+            self._set_attr_for_parameter(name, value, cells, params)
         elif isinstance(value, ParameterTuple):
-            self._set_attr_for_parameter_tuple(name, value)
+            self._set_attr_for_parameter_tuple(name, value, cells)
         elif isinstance(value, (list, tuple)) and value and _check_param_list_tuple(value):
             self._set_attr_for_parameter_in_list_or_tuple(name, value)
         elif isinstance(value, Cell):
-            self._set_attr_for_cell(name, value)
+            self._set_attr_for_cell(name, value, cells, params)
         elif params and name in params:
             self._set_attr_for_params(name, value)
         elif cells and name in cells:
@@ -924,8 +912,6 @@ class Cell(Cell_):
                 value.set_prim_instance_name(name)
                 self._primitives[name] = value
             object.__setattr__(self, name, value)
-        if name not in Cell.IGNORE_LIST:
-            self._attr_synced = False
 
     def extend_repr(self):
         """
@@ -942,12 +928,12 @@ class Cell(Cell_):
         extra_str = self.extend_repr()
         info_str = self.__class__.__name__ + '<'
         if self._cells:
-            sub_str = '\n'
+            lines = ['\n']
             if extra_str:
-                sub_str += '{}\n'.format(self.extend_repr())
+                lines.append(f'{self.extend_repr()}\n')
             for key, value in self._cells.items():
-                sub_str += '({}): {}\n'.format(key, repr(value))
-            sub_str = sub_str.replace('\n', '\n  ') + '>'
+                lines.append(f'({key}): {repr(value)}\n')
+            sub_str = ''.join(lines).replace('\n', '\n  ') + '>'
             info_str += sub_str
         else:
             info_str += extra_str + '>'
@@ -2780,7 +2766,4 @@ def _check_param_list_tuple(value):
     :param value: list or tuple.
     :return: The types of all inputs are parameter.
     """
-    for item in value:
-        if not isinstance(item, Parameter):
-            return False
-    return True
+    return all(isinstance(item, Parameter) for item in value)
