@@ -45,13 +45,13 @@ std::vector<TypeId> BinaryExtOpFuncImpl::InferType(const PrimitivePtr &primitive
     auto alpha = input_infos[kInputIndex0]->GetType();
     if(alpha == kNumberTypeFloat32 && (isIntegralType(input) || isIntegralType(other))){
       MS_EXCEPTION(ValueError) << "For '" << primitive->name()
-                             << "', floating alpha need floating input and other, but got " << input->ToString()
-                             << " and " << other->ToString();
+                             << "', floating alpha need floating input and other, but got " << input
+                             << " and " << other;
     }
     if(alpha == kNumberTypeBool && (input != kNumberTypeBool || other != kNumberTypeBool)){
       MS_EXCEPTION(ValueError) << "For '" << primitive->name()
-                             << "', boolean alpha need boolean input and other, but got " << input->ToString()
-                             << " and " << other->ToString();
+                             << "', boolean alpha need boolean input and other, but got " << input
+                             << " and " << other;
     }
     return { input };
 }
