@@ -299,30 +299,6 @@ class DynamicProfilerMonitorBase(Callback):
                 self._is_started = False
                 print_msg(f"Rank {self._rank_id} Dynamic profiler stop at step {step_num}")
 
-    def step(self):
-        """
-        Step the dynamic profiler.
-        """
-        prof_args = self._get_prof_args()
-        if not prof_args.is_valid:
-            return
-        if self._start_step != prof_args.start_step or self._stop_step != prof_args.stop_step:
-            self._start_step = prof_args.start_step
-            self._stop_step = prof_args.stop_step
-            if self._start_step >= 0 and 0 <= self._start_step < self._stop_step:
-                self._profiler = Profiler(
-                    schedule=schedule(wait=0, warm_up=0, active=self._stop_step - self._start_step + 1, repeat=0,
-                                      skip_first=self._start_step), on_trace_ready=tensor_board_trace_handler,
-                    **prof_args.args)
-            else:
-                self._profiler = None
-                logger.error("Both stop_step and start_step must be greater than zero, "
-                             "and stop_step must be greater than start_step!")
-
-        if self._profiler:
-            self._profiler.step()
-
-
     def on_train_end(self, run_context):
         """
         Callback on trian end
@@ -553,6 +529,29 @@ if sys.version_info >= (3, 8):
             if try_times <= 0:
                 raise RuntimeError(f"Rank {self._rank_id} failed to create shared memory.")
 
+        def step(self):
+            """
+            Step the dynamic profiler.
+            """
+            prof_args = self._get_prof_args()
+            if not prof_args.is_valid:
+                return
+            if self._start_step != prof_args.start_step or self._stop_step != prof_args.stop_step:
+                self._start_step = prof_args.start_step
+                self._stop_step = prof_args.stop_step
+                if self._start_step >= 0 and 0 <= self._start_step < self._stop_step:
+                    self._profiler = Profiler(
+                        schedule=schedule(wait=0, warm_up=0, active=self._stop_step - self._start_step + 1, repeat=0,
+                                          skip_first=self._start_step), on_trace_ready=tensor_board_trace_handler,
+                        **prof_args.args)
+                else:
+                    self._profiler = None
+                    logger.error("Both stop_step and start_step must be greater than zero, "
+                                 "and stop_step must be greater than start_step!")
+
+            if self._profiler:
+                self._profiler.step()
+
 else:
     import mmap
     import stat
@@ -700,3 +699,26 @@ else:
 
             if try_times <= 0:
                 raise RuntimeError("Failed to create shared memory.")
+
+        def step(self):
+            """
+            Step the dynamic profiler.
+            """
+            prof_args = self._get_prof_args()
+            if not prof_args.is_valid:
+                return
+            if self._start_step != prof_args.start_step or self._stop_step != prof_args.stop_step:
+                self._start_step = prof_args.start_step
+                self._stop_step = prof_args.stop_step
+                if self._start_step >= 0 and 0 <= self._start_step < self._stop_step:
+                    self._profiler = Profiler(
+                        schedule=schedule(wait=0, warm_up=0, active=self._stop_step - self._start_step + 1, repeat=0,
+                                          skip_first=self._start_step), on_trace_ready=tensor_board_trace_handler,
+                        **prof_args.args)
+                else:
+                    self._profiler = None
+                    logger.error("Both stop_step and start_step must be greater than zero, "
+                                 "and stop_step must be greater than start_step!")
+
+            if self._profiler:
+                self._profiler.step()
