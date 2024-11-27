@@ -24,6 +24,7 @@
 namespace mindspore {
 namespace device {
 namespace cpu {
+using distributed::GetRetryNumBasedOnScale;
 using distributed::kClusterScaleBound;
 using distributed::SleepBasedOnScale;
 using distributed::cluster::topology::kDefaultRetryInterLower;
@@ -68,9 +69,9 @@ bool MsCollectiveCommLib::Initialize(uint32_t global_rank, uint32_t global_rank_
   std::string timeout_env = common::GetEnv(kEnvNodeTimeOut);
   if (!timeout_env.empty()) {
     MS_LOG(INFO) << "MS_NODE_TIMEOUT env set by user: " << timeout_env;
-    retry_count_ = IntToUint(std::stoi(timeout_env)) / kSizeNum3;
+    retry_count_ = GetRetryNumBasedOnScale(IntToUint(std::stoi(timeout_env)), kSizeNum3);
   } else {
-    retry_count_ = kMSCollectiveRetryTime / kSizeNum3;
+    retry_count_ = GetRetryNumBasedOnScale(kMSCollectiveRetryTime, kSizeNum3);
   }
   MS_LOG(INFO) << "Query retry count is " << retry_count_;
 

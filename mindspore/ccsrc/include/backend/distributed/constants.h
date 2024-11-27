@@ -158,13 +158,13 @@ static const uint32_t kExecuteInterval = 3;
 // Default retry interval 500 milliseconds.
 static const uint32_t kExecuteIntervalM = 500;
 
-// If cluster has greater than 1024 workers, consider it as a large-scale cluster.
-static const uint32_t kClusterScaleBound = 1024;
+// If cluster has greater than 128 workers, consider it as a large-scale cluster.
+static const uint32_t kClusterScaleBound = 128;
 
 // Sleep for a duration according to cluster scale. The input 'interval_sec' is used only when this is a
 // large-scale cluster.
 inline void SleepBasedOnScale(size_t interval_sec) {
-  // Get cluster size by MS_WORKER_NUM env. If it's not set, consider cluster has 1024 workers by default.
+  // Get cluster size by MS_WORKER_NUM env. If it's not set, consider cluster has 128 workers by default.
   static uint32_t cluster_size = 0;
   if (cluster_size == 0) {
     if (common::GetEnv(kEnvWorkerNum).empty()) {
@@ -179,6 +179,26 @@ inline void SleepBasedOnScale(size_t interval_sec) {
     std::this_thread::sleep_for(std::chrono::seconds(interval_sec));
   } else {
     std::this_thread::sleep_for(std::chrono::milliseconds(kExecuteIntervalM));
+  }
+}
+
+// Returns the retry number according to cluster scale. With same timeout window, the retry number of same logic could
+// be different for small and large scale clusters.
+inline size_t GetRetryNumBasedOnScale(size_t timeout_sec, size_t interval_sec) {
+  static uint32_t cluster_size = 0;
+  if (cluster_size == 0) {
+    if (common::GetEnv(kEnvWorkerNum).empty()) {
+      cluster_size = kClusterScaleBound;
+    } else {
+      cluster_size = std::stoi(common::GetEnv(kEnvWorkerNum));
+    }
+  }
+  if (cluster_size > kClusterScaleBound) {
+    return timeout_sec / interval_sec;
+  } else {
+    // For small-scale cluster, the retry number is timeout_sec / (kExecuteIntervalM / 1000), which is equal to
+    // timeout_sec * 2.
+    return timeout_sec * 2;
   }
 }
 
