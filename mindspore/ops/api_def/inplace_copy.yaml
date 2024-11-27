@@ -1,0 +1,7 @@
+inplace_copy:
+  op_yaml: inplace_copy_op.yaml
+  py_method: tensor_inplace_copy
+  Ascend: pyboost
+  CPU: py_method
+  GPU: py_method
+  interface: tensor

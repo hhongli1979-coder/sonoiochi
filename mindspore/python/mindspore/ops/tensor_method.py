@@ -368,7 +368,9 @@ from mindspore.ops.function.array_func import where as where_func
 from mindspore.ops.auto_generate import clone
 from mindspore.ops.function.array_func import new_ones
 from mindspore.ops.function.array_func import new_zeros
-
+from mindspore.ops.auto_generate.gen_ops_prim import select_ext_op, slice_ext_op, inplace_copy_op, \
+    index_op, inplace_index_put_op
+from mindspore.ops.auto_generate import expand_dims
 ########################################functions########################################
 
 
@@ -966,3 +968,27 @@ def tensor_new_ones(input, size, dtype=None):
 
 def tensor_new_zeros(input, size, dtype=None):
     return new_zeros(input, size, dtype=dtype)
+
+
+def tensor_select_ext(input, dim, indice):
+    return select_ext_op(input, dim, indice)
+
+
+def tensor_slice_ext(input, dim, start, end, step):
+    return slice_ext_op(input, dim, start, end, step)
+
+
+def tensor_index(input, value):
+    return index_op(input, value)
+
+
+def tensor_inplace_copy(input, value):
+    return inplace_copy_op(input, value)
+
+
+def tensor_inplace_index_put(input, indices, value):
+    return inplace_index_put_op(input, indices, value)
+
+
+def tensor_expand_dims(input, axis):
+    return expand_dims(input, axis)
