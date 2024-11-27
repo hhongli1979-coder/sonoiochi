@@ -1,5 +1,5 @@
 max:
-  - op_yaml: deprecated/max_op.yaml
+  - op_yaml: deprecated/max_method.yaml
     py_method: deprecated_tensor_max
     Ascend: py_method
     CPU: py_method
