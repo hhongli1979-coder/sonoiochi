@@ -188,7 +188,11 @@ void AscendDeviceAddress::SyncMemory(void *dst, const void *src, uint64_t size, 
       MS_LOG(EXCEPTION) << "Sync stream error!";
     }
     if (!common::IsNeedProfileMemory()) {
+
+      hzk_timer("CALL_ASCEND_API", true);
       auto ret_rt_memcpy = CALL_ASCEND_API(aclrtMemcpy, dst, size, src, size, kind);
+      hzk_timer("CALL_ASCEND_API", false);
+
       if (ret_rt_memcpy != ACL_ERROR_NONE) {
         MS_EXCEPTION(DeviceProcessError) << "aclrtMemcpy failed";
       }
@@ -620,7 +624,9 @@ bool AscendDeviceAddress::SyncHostToDeviceImpl(const ShapeVector &shape, size_t 
         MS_LOG(ERROR) << "Trans data type failed.";
         return false;
       }
+      hzk_timer("CopyHostToDevice", true);
       CopyHostToDevice(host_tmp.data(), GetSize(), tensor_data);
+      hzk_timer("CopyHostToDevice", false);
     }
   } else {
     if (IsOpNeedTransFormat(DeviceAddress::format())) {
@@ -961,7 +967,9 @@ void AscendDeviceAddress::CopyHostToDevice(const void *src, uint64_t size,
                     << ", text=" << std::string(static_cast<const char *>(src), head.len)
                     << ", device_addr=" << GetDevicePtr();
     } else {
+      hzk_timer("SyncMemory", true);
       SyncMemory(GetDevicePtr(), src, size, ACL_MEMCPY_HOST_TO_DEVICE, tensor_data);
+      hzk_timer("SyncMemory", false);
     }
   }
 }
