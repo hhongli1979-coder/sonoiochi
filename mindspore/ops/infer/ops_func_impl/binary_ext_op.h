@@ -18,7 +18,6 @@
 #define MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_BINARY_EXT_H_
 
 #include <vector>
-#include "mindapi/base/macros.h"
 #include "infer/ops_func_impl/binary_op.h"
 
 namespace mindspore {
