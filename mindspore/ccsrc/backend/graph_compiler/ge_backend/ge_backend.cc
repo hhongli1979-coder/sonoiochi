@@ -192,8 +192,9 @@ void GEBackend::ConstructInputsRefMode(const KernelGraphPtr &func_graph, const V
           host_tensor_address->set_flag(device_tensor->flag());
           device_tensor->set_pointer_ref_count(host_tensor_address->pointer_ref_count());
           is_need_sync = false;
+        } else {
+          is_need_sync = true;
         }
-        is_need_sync = true;
       }
       if (is_need_sync) {
         SyncTensorData(flatten_tensors[j], device_tensor, params[j]);
