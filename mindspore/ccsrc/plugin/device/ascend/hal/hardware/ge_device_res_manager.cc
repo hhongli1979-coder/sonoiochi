@@ -639,8 +639,9 @@ std::pair<vector<size_t>, vector<size_t>> GeDeviceResManager::AllocDeviceMemoryF
         device_address->SyncDeviceToDevice(tensor->device_address().get());
       }
       tensor->set_device_address(device_address);
-      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(MarkTensorAsOutput, "PyNative", device_ptr, tensor->data_type(),
-                                                     tensor->shape(), tensor->storage_info());
+      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(MarkTensorAsOutput, "PyNative", device_address->device_name(),
+                                                     device_ptr, tensor->data_type(), tensor->shape(),
+                                                     tensor->storage_info());
       ptr += before_padding_sizes[i];
     }
     std::vector<size_t> after_padding_sizes(before_padding_sizes.size());
@@ -688,8 +689,8 @@ std::pair<vector<size_t>, vector<size_t>> GeDeviceResManager::AllocDeviceMemoryF
     tensor->set_device_address(device_address);
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddCompileTimeMemInfo, "PyNative", before_padding_sizes[i], ptr,
                                                    device::tracker::MemType::kContinuousMemory);
-    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(MarkTensorAsOutput, "PyNative", ptr, tensor->data_type(),
-                                                   tensor->shape(), tensor->storage_info());
+    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(MarkTensorAsOutput, "PyNative", device_address->device_name(), ptr,
+                                                   tensor->data_type(), tensor->shape(), tensor->storage_info());
   }
   return std::make_pair(before_padding_sizes, after_padding_sizes);
 }

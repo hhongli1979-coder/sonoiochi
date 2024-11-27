@@ -35,6 +35,10 @@
 namespace mindspore {
 namespace device {
 namespace tracker {
+// keys
+const std::string kStreamId = "stream_id";
+const std::string kEvent = "event";
+
 enum class MemType : int {
   kWeight,
   kConstantValue,
@@ -74,6 +78,7 @@ struct TaskInfo {
   std::string graph_name;
   std::string task_name;
   int64_t time_stamp;
+  std::unordered_map<std::string, std::string> attrs;
   // The code location of task execution
   std::string file_name;
   size_t line_num;
@@ -95,6 +100,8 @@ struct MemBlockInfo {
   size_t actual_peak_memory;
   size_t size;
   std::string pool_name;
+  size_t last_write_stream_id;
+  size_t last_write_time_stamp;
 
   // Record mem info for profiling
   double real_start_time{-1};
@@ -111,7 +118,9 @@ struct MemBlockInfo {
         stream_id(0),
         actual_peak_memory(0),
         size(0),
-        pool_name() {}
+        pool_name(),
+        last_write_stream_id(0),
+        last_write_time_stamp(0) {}
 };
 
 using MemBlockInfoPtr = std::shared_ptr<MemBlockInfo>;
@@ -165,12 +174,13 @@ class BACKEND_EXPORT MemTracker {
   virtual void AddNestedTask(const std::string &task_name, const std::string &node_name, const std::string &graph_name,
                              const std::string &file_name, size_t line_num) = 0;
   virtual void DelNestedTask() = 0;
+  virtual void UpdateTask(const std::string &task_name, const std::unordered_map<std::string, std::string> &attrs) = 0;
+  virtual void CacheLastTask() = 0;
+  virtual void EmptyCache() = 0;
   virtual void AddMemInfo(const std::string &task_name, MemType type, size_t size, DeviceAddress *device_address,
                           const std::string &file_name, size_t line_num) = 0;
   virtual void AddCompileTimeMemInfo(const std::string &task_name, size_t size, DeviceMemPtr device_ptr,
                                      MemType mem_type, const std::string &file_name, size_t line_num) = 0;
-  virtual void UpdateMemInfo(const DeviceAddress *device_address, MemType mem_type, const std::string &file_name,
-                             size_t line_num) = 0;
   virtual void AllocMemBlock(DeviceMemPtr device_addr, size_t size, const std::string &pool_name,
                              size_t actual_peak_memory, size_t in_used_size, size_t total_size, uint32_t stream_id) = 0;
   virtual void FreeMemBlock(DeviceMemPtr device_addr, size_t in_used_size, size_t total_size) = 0;
@@ -178,11 +188,11 @@ class BACKEND_EXPORT MemTracker {
                            size_t line_num) = 0;
   virtual void BindDevicePtr(DeviceAddress *kernel_tensor, DeviceMemPtr device_ptr, const std::string &file_name,
                              size_t line_num) = 0;
-  virtual void MarkTensorAsInput(const std::string &task_name, DeviceMemPtr device_ptr, TypeId dtype,
-                                 const ShapeVector &shape, TensorStorageInfoPtr tensor_info,
+  virtual void MarkTensorAsInput(const std::string &task_name, const std::string &device_name, DeviceMemPtr device_ptr,
+                                 TypeId dtype, const ShapeVector &shape, TensorStorageInfoPtr tensor_info,
                                  const std::string &file_name, size_t line_num) = 0;
-  virtual void MarkTensorAsOutput(const std::string &task_name, DeviceMemPtr device_ptr, TypeId dtype,
-                                  const ShapeVector &shape, TensorStorageInfoPtr tensor_info,
+  virtual void MarkTensorAsOutput(const std::string &task_name, const std::string &device_name, DeviceMemPtr device_ptr,
+                                  TypeId dtype, const ShapeVector &shape, TensorStorageInfoPtr tensor_info,
                                   const std::string &file_name, size_t line_num) = 0;
 
   virtual void Dump() = 0;
@@ -201,12 +211,13 @@ class BACKEND_EXPORT MemoryTrackerEnabled : public MemTracker {
   void AddNestedTask(const std::string &task_name, const std::string &node_name, const std::string &graph_name,
                      const std::string &file_name, size_t line_num) override;
   void DelNestedTask() override;
+  void UpdateTask(const std::string &task_name, const std::unordered_map<std::string, std::string> &attrs) override;
+  void CacheLastTask() override;
+  void EmptyCache() override;
   void AddMemInfo(const std::string &task_name, MemType type, size_t size, DeviceAddress *device_address,
                   const std::string &file_name, size_t line_num) override;
   void AddCompileTimeMemInfo(const std::string &task_name, size_t size, DeviceMemPtr device_ptr, MemType mem_type,
                              const std::string &file_name, size_t line_num) override;
-  void UpdateMemInfo(const DeviceAddress *device_address, MemType mem_type, const std::string &file_name,
-                     size_t line_num) override;
   void AllocMemBlock(DeviceMemPtr device_addr, size_t size, const std::string &pool_name, size_t actual_peak_memory,
                      size_t in_used_size, size_t total_size, uint32_t stream_id) override;
   void FreeMemBlock(DeviceMemPtr device_addr, size_t in_used_size, size_t total_size) override;
@@ -217,10 +228,12 @@ class BACKEND_EXPORT MemoryTrackerEnabled : public MemTracker {
   void Dump() override;
   void UpdateProfilingPos() override;
   void DumpProfilingMemInfo(const std::string &path, const std::string &file_name) override;
-  void MarkTensorAsInput(const std::string &task_name, DeviceMemPtr device_ptr, TypeId dtype, const ShapeVector &shape,
-                         TensorStorageInfoPtr tensor_info, const std::string &file_name, size_t line_num) override;
-  void MarkTensorAsOutput(const std::string &task_name, DeviceMemPtr device_ptr, TypeId dtype, const ShapeVector &shape,
-                          TensorStorageInfoPtr tensor_info, const std::string &file_name, size_t line_num) override;
+  void MarkTensorAsInput(const std::string &task_name, const std::string &device_name, DeviceMemPtr device_ptr,
+                         TypeId dtype, const ShapeVector &shape, TensorStorageInfoPtr tensor_info,
+                         const std::string &file_name, size_t line_num) override;
+  void MarkTensorAsOutput(const std::string &task_name, const std::string &device_name, DeviceMemPtr device_ptr,
+                          TypeId dtype, const ShapeVector &shape, TensorStorageInfoPtr tensor_info,
+                          const std::string &file_name, size_t line_num) override;
 
   bool IsEnabled() override { return true; }
   std::tuple<std::string, std::string, std::string> GetPath();
@@ -245,6 +258,7 @@ class BACKEND_EXPORT MemoryTrackerEnabled : public MemTracker {
   bool has_dump = false;
   bool is_init_enable_hccl_ = false;
   bool enable_hccl_ = false;
+  TaskInfoPtr cache = nullptr;
   std::vector<TaskInfoPtr> task_list_;
   std::vector<MemInfoPtr> mem_info_list_;
   std::vector<MemBlockInfoPtr> mem_block_list_;
@@ -272,12 +286,13 @@ class BACKEND_EXPORT MemoryTrackerDisabled : public MemTracker {
   void AddNestedTask(const std::string &task_name, const std::string &node_name, const std::string &graph_name,
                      const std::string &file_name, size_t line_num) override {}
   void DelNestedTask() override {}
+  void UpdateTask(const std::string &task_name, const std::unordered_map<std::string, std::string> &attrs) override {};
+  void CacheLastTask() override {};
+  void EmptyCache() override {};
   void AddMemInfo(const std::string &task_name, MemType type, size_t size, DeviceAddress *device_address,
                   const std::string &file_name, const size_t line_num) override {}
   void AddCompileTimeMemInfo(const std::string &task_name, size_t size, DeviceMemPtr device_ptr, MemType mem_type,
                              const std::string &file_name, size_t line_num) override {}
-  void UpdateMemInfo(const DeviceAddress *device_address, MemType mem_type, const std::string &file_name,
-                     size_t line_num) override {}
   void AllocMemBlock(DeviceMemPtr device_addr, size_t size, const std::string &pool_name, size_t actual_peak_memory,
                      size_t in_used_size, size_t total_size, uint32_t stream_id) override {}
   void FreeMemBlock(DeviceMemPtr device_addr, size_t in_used_size, size_t total_size) override {}
@@ -285,10 +300,12 @@ class BACKEND_EXPORT MemoryTrackerDisabled : public MemTracker {
                    size_t line_num) override {}
   void BindDevicePtr(DeviceAddress *device_address, DeviceMemPtr device_ptr, const std::string &file_name,
                      size_t line_num) override {}
-  void MarkTensorAsInput(const std::string &task_name, DeviceMemPtr device_ptr, TypeId dtype, const ShapeVector &shape,
-                         TensorStorageInfoPtr tensor_info, const std::string &file_name, size_t line_num) override{};
-  void MarkTensorAsOutput(const std::string &task_name, DeviceMemPtr device_ptr, TypeId dtype, const ShapeVector &shape,
-                          TensorStorageInfoPtr tensor_info, const std::string &file_name, size_t line_num) override{};
+  void MarkTensorAsInput(const std::string &task_name, const std::string &device_name, DeviceMemPtr device_ptr,
+                         TypeId dtype, const ShapeVector &shape, TensorStorageInfoPtr tensor_info,
+                         const std::string &file_name, size_t line_num) override{};
+  void MarkTensorAsOutput(const std::string &task_name, const std::string &device_name, DeviceMemPtr device_ptr,
+                          TypeId dtype, const ShapeVector &shape, TensorStorageInfoPtr tensor_info,
+                          const std::string &file_name, size_t line_num) override{};
   void Dump() override {}
   void UpdateProfilingPos() override {}
   void DumpProfilingMemInfo(const std::string &path, const std::string &file_name) override {}
@@ -322,11 +339,19 @@ struct TrackerOperator {
   std::vector<TrackerTensorPtr> inputs;
   std::vector<TrackerTensorPtr> outputs;
   std::string ToString();
+  void ValidateMemoryUsage(const std::vector<std::vector<size_t>>& dep);
   std::string name();
   TaskInfoPtr task_info;
-  std::unordered_map<std::string, std::string> attrs;
 };
 using TrackerOperatorPtr = std::shared_ptr<TrackerOperator>;
+
+struct MultiStreamDependency {
+  std::vector<std::vector<size_t>> dependency;
+  std::map<std::string, std::vector<size_t>> event_map;
+  void Init(size_t stream_num);
+  void RecordEvent(size_t stream_id, const std::string& event_id, size_t time_stamp);
+  void WaitEvent(size_t stream_id, const std::string& event_id);
+};
 
 class BACKEND_EXPORT GraphTracker {
  public:
@@ -341,13 +366,18 @@ class BACKEND_EXPORT GraphTracker {
   void AddOperator(TaskInfoPtr task_info);
   TrackerOperatorPtr GetOperator(TaskInfoPtr task_info);
   void Dump(const std::string &graph_path);
+  void CacheLastTask();
+  void EmptyCache();
 
  private:
   GraphTracker() = default;
+  void InitStreamSize();
+  MultiStreamDependency dep_;
   std::mutex mutex_;
   std::vector<TrackerTensorPtr> tensors_;
   std::vector<TrackerOperatorPtr> operators_;
   std::unordered_map<TaskInfoPtr, TrackerOperatorPtr> task_operator_map_;
+  TrackerOperatorPtr cache = nullptr;
 };
 }  // namespace graph
 

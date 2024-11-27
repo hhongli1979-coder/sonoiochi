@@ -62,14 +62,16 @@ def test_dry_pynative_resnet50_ascend_8p():
     # real run
     os.system("GLOG_v=1 MS_ALLOC_CONF=\"acl_allocator:False,memory_tracker:True\" "\
               "msrun --worker_num=8 --local_worker_num=8 "\
-              "--master_addr=127.0.0.1  --master_port=10969 --join=True python test_pynative_resnet.py >stdout.log 2>&1")
+              "--master_addr=127.0.0.1  --master_port=10969 --join=True "\
+              "python test_pynative_resnet.py >stdout.log 2>&1")
     os.system("mkdir real_run")
     os.system("mv rank* real_run")
     os.system("mv *.log real_run")
     # dryrun
     os.system("GLOG_v=1 MS_ALLOC_CONF=\"acl_allocator:False,memory_tracker:True\"  MS_SIMULATION_LEVEL=1 "\
               "msrun --worker_num=8 --local_worker_num=8 --sim_level=1 "\
-              "--master_addr=127.0.0.1  --master_port=10969 --join=True python test_pynative_resnet.py >stdout.log 2>&1")
+              "--master_addr=127.0.0.1  --master_port=10969 --join=True "\
+              "python test_pynative_resnet.py >stdout.log 2>&1")
     os.system("mkdir dry_run")
     os.system("mv rank* dry_run")
     os.system("mv *.log dry_run")

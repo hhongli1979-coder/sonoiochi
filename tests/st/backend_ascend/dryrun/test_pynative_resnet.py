@@ -33,9 +33,8 @@ from mindspore.nn.layer.pooling import MaxPool2d
 from mindspore.nn.optim import Momentum
 from mindspore.ops import operations as P
 from mindspore.ops.operations import Add
-from mindspore.communication.management import init, get_rank
+from mindspore.communication.management import init
 from mindspore.parallel import set_algo_parameters
-from tests.mark_utils import arg_mark
 
 context.set_context(mode=context.PYNATIVE_MODE)
 
@@ -341,7 +340,9 @@ def train(num_classes=10, epoch=3, batch_size=1):
     import os
     device_id = int(os.getenv('DEVICE_ID', '0'))
     mindspore.set_context(device_id=device_id)
-    mindspore.set_auto_parallel_context(device_num=8, gradients_mean=True, parallel_mode=mindspore.ParallelMode.DATA_PARALLEL)
+    mindspore.set_auto_parallel_context(device_num=8,
+                                        gradients_mean=True,
+                                        parallel_mode=mindspore.ParallelMode.DATA_PARALLEL)
     set_algo_parameters(elementwise_op_strategy_follow=True)
     init()
     net = resnet50(num_classes)

@@ -17,8 +17,10 @@
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include <fstream>
 #include <memory>
+#include <mutex>
 #include <numeric>
 #include <string>
+#include <unordered_map>
 #include "frontend/parallel/group_manager.h"
 #include "include/backend/mem_reuse/dynamic_mem_pool.h"
 #include "ir/dtype.h"
@@ -77,6 +79,29 @@ bool IsPyNative() {
   // PythonStack is no need in graph mode.
   return is_pynative;
 }
+
+std::string SerializeMap(const std::unordered_map<std::string, std::string> &map,
+                         const std::string &pair_separator = ";", const std::string &key_value_separator = "=") {
+  std::ostringstream oss;
+  bool first = true;
+  for (const auto &pair : map) {
+    if (!first) {
+      oss << pair_separator;
+    }
+    oss << pair.first << key_value_separator << pair.second;
+    first = false;
+  }
+  return oss.str();
+}
+
+size_t GetTaskInfoStreamId(const TaskInfoPtr &task_info) {
+  auto iter = task_info->attrs.find(kStreamId);
+  if (iter == task_info->attrs.end()) {
+    MS_LOG(ERROR) << "Stream id is not found , task info: " << task_info->time_stamp;
+    return 0;
+  }
+  return std::stoul(iter->second);
+}
 }  // namespace
 
 namespace graph {
@@ -106,6 +131,39 @@ std::string TrackerOperator::name() {
   return task_info->node_name;
 }
 
+void TrackerOperator::ValidateMemoryUsage(const std::vector<std::vector<size_t>> &dep) {
+  MS_EXCEPTION_IF_NULL(task_info);
+  if (name() == "Reshape") {
+    return;
+  }
+  size_t stream_id = GetTaskInfoStreamId(task_info);
+  for (size_t i = 0; i < inputs.size(); i++) {
+    MS_EXCEPTION_IF_NULL(inputs[i]);
+    MS_EXCEPTION_IF_NULL(inputs[i]->mem_block);
+    if (inputs[i]->mem_block->end_time_stamp <= task_info->time_stamp) {
+      MS_LOG(WARNING) << "Vaild failed: Input tensor " << inputs[i]->ToString() << " is not valid for operator "
+                      << name() << ", task info: " << task_info->time_stamp;
+    }
+    auto last_write_time_stamp = inputs[i]->mem_block->last_write_time_stamp;
+    auto last_write_stream_id = inputs[i]->mem_block->last_write_stream_id;
+    if (last_write_stream_id != stream_id && last_write_time_stamp > dep[stream_id][last_write_stream_id]) {
+      MS_LOG(WARNING) << "Vaild failed: Input tensor " << inputs[i]->ToString() << " is not valid for operator "
+                      << name() << ", task info: " << task_info->time_stamp
+                      << ", maybe the input tensor is not ready by event.";
+    }
+  }
+  for (size_t i = 0; i < outputs.size(); i++) {
+    MS_EXCEPTION_IF_NULL(outputs[i]);
+    MS_EXCEPTION_IF_NULL(outputs[i]->mem_block);
+    if (outputs[i]->mem_block->end_time_stamp <= task_info->time_stamp) {
+      MS_LOG(WARNING) << "Vaild failed: Output tensor " << outputs[i]->ToString() << " is not valid for operator "
+                      << name() << ", task info: " << task_info->time_stamp;
+    }
+    outputs[i]->mem_block->last_write_time_stamp = task_info->time_stamp;
+    outputs[i]->mem_block->last_write_stream_id = stream_id;
+  }
+}
+
 std::string TrackerOperator::ToString() {
   MS_EXCEPTION_IF_NULL(task_info);
   std::ostringstream oss;
@@ -124,7 +182,8 @@ std::string TrackerOperator::ToString() {
       oss << ", ";
     }
   }
-  oss << "), task_info: " << task_info->time_stamp << "\n";
+  oss << "), task_info: " << task_info->time_stamp << ", ";
+  oss << "attrs {" << SerializeMap(task_info->attrs) << "} \n";
 
   oss << "    (";
   for (size_t i = 0; i < outputs.size(); i++) {
@@ -146,18 +205,81 @@ std::string TrackerOperator::ToString() {
   return str;
 }
 
+void MultiStreamDependency::Init(size_t stream_num) {
+  dependency.clear();
+  dependency.resize(stream_num);
+  for (size_t i = 0; i < stream_num; i++) {
+    dependency[i].resize(stream_num, 0);
+  }
+}
+
+void MultiStreamDependency::RecordEvent(size_t stream_id, const std::string &event_id, size_t time_stamp) {
+  if (stream_id >= dependency.size()) {
+    MS_LOG(ERROR) << "Stream id " << stream_id << " is out of range.";
+    return;
+  }
+  dependency[stream_id][stream_id] = time_stamp;
+  event_map[event_id] = dependency[stream_id];
+}
+
+void MultiStreamDependency::WaitEvent(size_t stream_id, const std::string &event_id) {
+  auto iter = event_map.find(event_id);
+  if (iter == event_map.end()) {
+    MS_LOG(ERROR) << "Event id " << event_id << " is not found.";
+    return;
+  }
+  if (stream_id >= dependency.size()) {
+    MS_LOG(ERROR) << "Stream id " << stream_id << " is out of range.";
+    return;
+  }
+  for (size_t i = 0; i < dependency[stream_id].size(); i++) {
+    dependency[stream_id][i] = std::max(dependency[stream_id][i], iter->second[i]);
+  }
+}
+
 void GraphTracker::Dump(const std::string &graph_path) {
   if (!IsPyNative()) {
     return;
   }
-  MS_LOG(INFO) << "Dump graph to file:" << graph_path;
+  MS_LOG(WARNING) << "Dump graph to file:" << graph_path;
   ChangeFileMode(graph_path, S_IWUSR | S_IRUSR);
   std::ofstream graph_file(graph_path);
+  InitStreamSize();
   // dump operators
   for (const auto &op : operators_) {
+    MS_EXCEPTION_IF_NULL(op);
+    op->ValidateMemoryUsage(dep_.dependency);
     graph_file << op->ToString() << std::endl;
+    MS_EXCEPTION_IF_NULL(op->task_info);
+    auto stream_id = GetTaskInfoStreamId(op->task_info);
+    if (op->task_info->node_name == "RecordEvent") {
+      auto iter = op->task_info->attrs.find(kEvent);
+      if (iter == op->task_info->attrs.end()) {
+        MS_LOG(ERROR) << "Event id is not found.";
+        continue;
+      }
+      dep_.RecordEvent(stream_id, iter->second, op->task_info->time_stamp);
+    } else if (op->task_info->node_name == "WaitEvent") {
+      auto iter = op->task_info->attrs.find(kEvent);
+      if (iter == op->task_info->attrs.end()) {
+        MS_LOG(ERROR) << "Event id is not found.";
+        continue;
+      }
+      dep_.WaitEvent(stream_id, iter->second);
+    }
   }
   graph_file.close();
+}
+
+void GraphTracker::InitStreamSize() {
+  size_t stream_num = 0;
+  for (const auto &op : operators_) {
+    MS_EXCEPTION_IF_NULL(op);
+    MS_EXCEPTION_IF_NULL(op->task_info);
+    size_t stream_id = GetTaskInfoStreamId(op->task_info);
+    stream_num = std::max(stream_num, stream_id);
+  }
+  dep_.Init(stream_num + 1);
 }
 
 TrackerTensorPtr GraphTracker::AddTensor(MemBlockInfoPtr mem_block, TypeId dtype, const ShapeVector &shape,
@@ -181,6 +303,25 @@ void GraphTracker::AddOperator(TaskInfoPtr task_info) {
   op->task_info = task_info;
   operators_.push_back(op);
   task_operator_map_[task_info] = op;
+}
+
+void GraphTracker::CacheLastTask() {
+  std::lock_guard<std::mutex> lock(mutex_);
+  if (operators_.empty()) {
+    cache = nullptr;
+    return;
+  }
+  cache = operators_.back();
+  operators_.pop_back();
+}
+
+void GraphTracker::EmptyCache() {
+  std::lock_guard<std::mutex> lock(mutex_);
+  if (cache == nullptr) {
+    return;
+  }
+  operators_.push_back(cache);
+  cache = nullptr;
 }
 
 TrackerOperatorPtr GraphTracker::GetOperator(TaskInfoPtr task_info) {
@@ -242,9 +383,44 @@ void MemoryTrackerEnabled::AddTask(const std::string &task_name, const std::stri
   task_info->line_num = line_num;
   task_info->time_stamp = time_stamp_;
   task_info->python_stack = python_stack;
+  task_info->attrs[kStreamId] = "0";
   task_map_[task_name] = task_info;
   task_list_.push_back(task_info);
   graph::GraphTracker::getInstance().AddOperator(task_info);
+}
+
+void MemoryTrackerEnabled::UpdateTask(const std::string &task_name,
+                                      const std::unordered_map<std::string, std::string> &attrs) {
+  std::lock_guard lock(mutex_);
+  auto iter = task_map_.find(task_name);
+  if (iter == task_map_.end()) {
+    MS_LOG(ERROR) << "MemoryTracker UpdateTask failed, task_name:" << task_name << " not found";
+    return;
+  }
+  for (const auto &attr : attrs) {
+    iter->second->attrs[attr.first] = attr.second;
+  }
+}
+
+void MemoryTrackerEnabled::CacheLastTask() {
+  std::lock_guard lock(mutex_);
+  if (task_list_.empty()) {
+    cache = nullptr;
+    return;
+  }
+  cache = task_list_.back();
+  task_list_.pop_back();
+  graph::GraphTracker::getInstance().CacheLastTask();
+}
+
+void MemoryTrackerEnabled::EmptyCache() {
+  std::lock_guard lock(mutex_);
+  if (cache == nullptr) {
+    return;
+  }
+  task_list_.push_back(cache);
+  cache = nullptr;
+  graph::GraphTracker::getInstance().EmptyCache();
 }
 
 void MemoryTrackerEnabled::AddNestedTask(const std::string &task_name, const std::string &node_name,
@@ -265,9 +441,13 @@ void MemoryTrackerEnabled::DelNestedTask() {
   nested_num_--;
 }
 
-void MemoryTrackerEnabled::MarkTensorAsInput(const std::string &task_name, DeviceMemPtr device_ptr, TypeId dtype,
-                                             const ShapeVector &shape, TensorStorageInfoPtr tensor_info,
-                                             const std::string &file_name, size_t line_num) {
+void MemoryTrackerEnabled::MarkTensorAsInput(const std::string &task_name, const std::string &device_name,
+                                             DeviceMemPtr device_ptr, TypeId dtype, const ShapeVector &shape,
+                                             TensorStorageInfoPtr tensor_info, const std::string &file_name,
+                                             size_t line_num) {
+  if (device_name == "CPU" || device_ptr == nullptr) {
+    return;
+  }
   UseMemBlock(task_name, device_ptr, file_name, line_num);
   std::lock_guard lock(mutex_);
   if (nested_num_ > 1) {
@@ -294,10 +474,14 @@ void MemoryTrackerEnabled::MarkTensorAsInput(const std::string &task_name, Devic
   op->inputs.push_back(input_tensor);
 }
 
-void MemoryTrackerEnabled::MarkTensorAsOutput(const std::string &task_name, DeviceMemPtr device_ptr, TypeId dtype,
-                                              const ShapeVector &shape, TensorStorageInfoPtr tensor_info,
-                                              const std::string &file_name, size_t line_num) {
+void MemoryTrackerEnabled::MarkTensorAsOutput(const std::string &task_name, const std::string &device_name,
+                                              DeviceMemPtr device_ptr, TypeId dtype, const ShapeVector &shape,
+                                              TensorStorageInfoPtr tensor_info, const std::string &file_name,
+                                              size_t line_num) {
   std::lock_guard lock(mutex_);
+  if (device_name == "CPU" || device_ptr == nullptr) {
+    return;
+  }
   if (nested_num_ > 1) {
     return;
   }
@@ -370,23 +554,6 @@ void MemoryTrackerEnabled::AddMemInfo(const std::string &task_name, MemType type
   } else {
     AddMemInfoForKernelTensor(task_name, type, size, device_address->kernel_tensor().get(), file_name, line_num);
   }
-}
-
-void MemoryTrackerEnabled::UpdateMemInfo(const DeviceAddress *device_address, MemType mem_type,
-                                         const std::string &file_name, size_t line_num) {
-  std::lock_guard lock(mutex_);
-  if (device_address->GetDeviceType() == DeviceType::kCPU) {
-    return;
-  }
-  auto kernel_tensor = device_address->kernel_tensor().get();
-  auto iter = kernel_tensor_mem_map.find(kernel_tensor);
-  if (iter == kernel_tensor_mem_map.end()) {
-    MS_LOG(ERROR) << "MemoryTracker UpdateMemInfoMemType failed, kernel_tensor:" << kernel_tensor << " not found";
-    return;
-  }
-  iter->second->type = mem_type;
-  iter->second->file_name = file_name;
-  iter->second->line_num = line_num;
 }
 
 void MemoryTrackerEnabled::AddCompileTimeMemInfo(const std::string &task_name, size_t size, DeviceMemPtr device_ptr,
@@ -715,8 +882,8 @@ void MemoryTrackerEnabled::Dump() {
   graph::GraphTracker::getInstance().Dump(graph_path_opt.value());
 
   MS_LOG(INFO) << "MemoryTracker Dump start";
-  MS_LOG(INFO) << "block csv path: " << block_csv_path_opt.value();
-  MS_LOG(INFO) << "task csv path: " << task_csv_path_opt.value();
+  MS_LOG(WARNING) << "block csv path: " << block_csv_path_opt.value();
+  MS_LOG(WARNING) << "task csv path: " << task_csv_path_opt.value();
   ChangeFileMode(block_csv_path_opt.value(), S_IWUSR | S_IRUSR);
   std::ofstream block_file(block_csv_path_opt.value());
   if (!block_file) {

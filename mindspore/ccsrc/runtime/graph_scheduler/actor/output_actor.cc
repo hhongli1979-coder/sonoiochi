@@ -437,11 +437,9 @@ void OutputActor::UpdateOutputDeviceAddress() {
       device_tensor->Swap(tensor_device_address.get());
       tensor_device_address->set_user_data(device_tensor->user_data());
     }
-    if (device_tensor->GetPtr() != nullptr) {
-      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(MarkTensorAsOutput, GetAID().Name(), device_tensor->GetPtr(),
-                                                     device_tensor->type_id(), device_tensor->GetShapeVector(),
-                                                     device_tensor->GetTensorStorageInfo());
-    }
+    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
+      MarkTensorAsOutput, GetAID().Name(), device_tensor->device_name(), device_tensor->GetPtr(),
+      device_tensor->type_id(), device_tensor->GetShapeVector(), device_tensor->GetTensorStorageInfo());
   }
 
   output_node_to_tensor_device_address_.clear();

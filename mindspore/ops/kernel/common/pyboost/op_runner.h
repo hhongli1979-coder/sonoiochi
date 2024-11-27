@@ -35,6 +35,7 @@
 #include "ops/infer_info/infer_info_utils.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "kernel/common/pyboost/comm_handle.h"
+#include "runtime/pipeline/pipeline.h"
 
 namespace mindspore {
 namespace tensor {
@@ -125,6 +126,8 @@ class BACKEND_EXPORT OpRunner : public std::enable_shared_from_this<OpRunner> {
     }
     skip_tracker_ = false;
     PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([primitive = primitive_]() {
+      // wait for event
+      runtime::Pipeline::Get().launch_stage()->Wait();
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddNestedTask, "PyNative", primitive->name(), "");
     }));
   }
@@ -151,12 +154,9 @@ class BACKEND_EXPORT OpRunner : public std::enable_shared_from_this<OpRunner> {
           MS_LOG(WARNING) << "Tracker: input tensor device ptr is nullptr, primitive: " << primitive->name();
           continue;
         }
-        if (device_address->device_name() == "CPU") {
-          continue;
-        }
-        device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(MarkTensorAsInput, "PyNative", device_address->GetPtr(),
-                                                       device_address->type_id(), device_address->GetShapeVector(),
-                                                       device_address->GetTensorStorageInfo());
+        device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
+          MarkTensorAsInput, "PyNative", device_address->device_name(), device_address->GetPtr(),
+          device_address->type_id(), device_address->GetShapeVector(), device_address->GetTensorStorageInfo());
       }
     }));
   }
@@ -264,12 +264,9 @@ class BACKEND_EXPORT OpRunner : public std::enable_shared_from_this<OpRunner> {
           MS_LOG(WARNING) << "Tracker: input tensor device ptr is nullptr, primitive: " << primitive->name();
           continue;
         }
-        if (device_address->device_name() == "CPU") {
-          continue;
-        }
-        device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(MarkTensorAsOutput, "PyNative", device_address->GetPtr(),
-                                                       device_address->type_id(), device_address->GetShapeVector(),
-                                                       device_address->GetTensorStorageInfo());
+        device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
+          MarkTensorAsOutput, "PyNative", device_address->device_name(), device_address->GetPtr(),
+          device_address->type_id(), device_address->GetShapeVector(), device_address->GetTensorStorageInfo());
       }
       device::tracker::CALL_MEMORY_TRACKER(DelNestedTask);
     }));
