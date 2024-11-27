@@ -20,7 +20,7 @@
 #include "ms_extension.h"
 #include "ms_npu_extension.h"
 
-using Tensor = mindspore::mt::Tensor;
+using Tensor = ms::Tensor;
 
 Tensor custom_mul(const Tensor &tensor_input_1, const Tensor &tensor_input_2) {
   auto tensor_output = Tensor::Empty(tensor_input_1.data_type(), tensor_input_1.shape());

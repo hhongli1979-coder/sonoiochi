@@ -57,7 +57,7 @@ from .comm_ops import (AllGather, AllReduce, Reduce, NeighborExchange, NeighborE
                        _HostAllGather, _HostReduceScatter, _MirrorMicroStepOperator, _MicroStepAllGather,
                        _VirtualPipelineEnd, AlltoAllV, ReduceScatter)
 from .control_ops import GeSwitch, Merge
-from .custom_ops import (Custom, CustomOpBuilder, CustomOpBuilderAscend)
+from .custom_ops import (Custom, CustomOpBuilder)
 from .debug_ops import (ImageSummary, InsertGradientOf, HookBackward, ScalarSummary,
                         TensorSummary, HistogramSummary, TensorDump, Print, Assert)
 from .image_ops import (CropAndResize, NonMaxSuppressionV3, HSVToRGB, AdjustHue, AdjustSaturation,
@@ -544,7 +544,6 @@ __all__ = [
     "Receive",
     "Custom",
     "CustomOpBuilder",
-    "CustomOpBuilderAscend",
     "LuSolve",
     "CholeskyInverse",
     "Cummax",

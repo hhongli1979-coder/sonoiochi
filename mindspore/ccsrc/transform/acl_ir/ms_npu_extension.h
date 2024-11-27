@@ -25,8 +25,8 @@
 #include "custom/visible.h"
 
 namespace mindspore::transform::custom {
-using TensorPtr = std::shared_ptr<mindspore::mt::Tensor>;
-using Tensor = mindspore::mt::Tensor;
+using TensorPtr = std::shared_ptr<ms::Tensor>;
+using Tensor = ms::Tensor;
 
 struct BACKEND_API MemBlock {
   explicit MemBlock(size_t size);
