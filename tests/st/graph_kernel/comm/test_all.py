@@ -23,10 +23,12 @@ def test_dvm_allreduce():
     Description: msrun dvm allreduce 8P case.
     Expectation: success
     """
+    os.environ["MS_ENABLE_DVM_COMM"] = "on"
     return_code = os.system(
         "msrun --worker_num=4 --local_worker_num=4 --join=True --log_dir=./output_allreduce "\
         "pytest -s test_dvm_allreduce.py"
     )
+    del os.environ["MS_ENABLE_DVM_COMM"]
     assert return_code == 0
 
 
@@ -37,9 +39,10 @@ def test_dvm_matmul_allreduce():
     Description: msrun dvm matmul + allreduce 8P case.
     Expectation: success
     """
+    os.environ["MS_ENABLE_DVM_COMM"] = "on"
     return_code = os.system(
         "msrun --worker_num=4 --local_worker_num=4 --join=True --log_dir=./output_matmul_allreduce "\
         "pytest -s test_dvm_matmul_allreduce.py"
     )
+    del os.environ["MS_ENABLE_DVM_COMM"]
     assert return_code == 0
-    # assert result.find("Loading LCCL because env MS_ENABLE_LCCL is set to on") != -1
