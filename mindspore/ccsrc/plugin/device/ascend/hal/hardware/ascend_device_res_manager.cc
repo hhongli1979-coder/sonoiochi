@@ -15,7 +15,7 @@
  */
 
 #include "plugin/device/ascend/hal/hardware/ascend_device_res_manager.h"
-#include "hal/device/mbuf_receive_manager.h"
+#include "plugin/device/ascend/hal/device/mbuf_receive_manager.h"
 #include "include/backend/data_queue/data_queue_mgr.h"
 #ifndef _WIN32
 #include <dlfcn.h>

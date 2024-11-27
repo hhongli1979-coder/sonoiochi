@@ -51,7 +51,7 @@ void GeDeviceResManager::Initialize() {
   }
 
   if (ms_context->get_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD)) {
-    MS_LOG(WARNING) << "mem offload is not supportted in ge.";
+    MS_LOG(WARNING) << "mem offload is not supported in ge.";
   }
   initialized_ = true;
 }

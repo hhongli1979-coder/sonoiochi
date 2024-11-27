@@ -81,16 +81,6 @@ std::string GEBackend::CompileGraph(const FuncGraphPtr &func_graph, const device
 
   device_context->graph_executor_->InitGraphInfo(root_graph);
 
-  // exist_flatten_concat_
-  exist_flatten_concat_[root_graph] = false;
-  auto &execution_order = root_graph->execution_order();
-  for (auto &kernel : execution_order) {
-    if (common::AnfAlgo::GetCNodeName(kernel) == kFlattenConcatOpName) {
-      exist_flatten_concat_[root_graph] = true;
-      break;
-    }
-  }
-
   auto graph_info = GenerateGraphInfo(root_graph->graph_id());
   graph_map_[graph_info] = root_graph;
   graph_run_iter_[root_graph] = 0;
@@ -98,115 +88,96 @@ std::string GEBackend::CompileGraph(const FuncGraphPtr &func_graph, const device
   return graph_info;
 }
 
-void GEBackend::ConvertArgsToTensors(const KernelGraphPtr &func_graph, const VectorRef &args,
-                                     std::vector<tensor::TensorPtr> *args_tensor) {
-  MS_EXCEPTION_IF_NULL(func_graph);
-  auto inputs = func_graph->inputs();
-  if (inputs.size() != args.size()) {
-    MS_LOG(EXCEPTION) << "The args size " << args.size() << " is not equal to graph inputs size " << inputs.size();
-  }
-  for (size_t i = 0; i < args.size(); ++i) {
-    std::vector<tensor::TensorPtr> flatten_tensors;
-    const auto &front_node = AnfAlgo::FetchFrontNodeByBackendNode(inputs[i], *func_graph);
-    AnfAlgo::FlattenInputArg(args[i], front_node, &flatten_tensors);
-    args_tensor->insert(args_tensor->end(), flatten_tensors.begin(), flatten_tensors.end());
-  }
-}
-
 void GEBackend::ConstructInputs(const KernelGraphPtr &func_graph, const VectorRef &args,
                                 std::vector<tensor::TensorPtr> *inputs_tensor) {
   MS_EXCEPTION_IF_NULL(func_graph);
-  auto input_nodes = func_graph->input_nodes();
-  std::vector<tensor::TensorPtr> args_tensor;
-  if (exist_flatten_concat_[func_graph]) {
-    ConvertArgsToTensors(func_graph, args, &args_tensor);
-    if (args_tensor.size() != input_nodes.size()) {
-      MS_LOG(EXCEPTION) << "The args tensor size " << args_tensor.size() << " is not equal to graph input_nodes size "
-                        << input_nodes.size();
-    }
-  }
-
-  for (size_t i = 0; i < input_nodes.size(); ++i) {
-    auto device_tensor = AnfAlgo::GetMutableOutputAddr(input_nodes[i], 0, false);
-    MS_EXCEPTION_IF_NULL(device_tensor);
-    // skip const input
-    if (TEST_FLAG(device_tensor->flag(), device::kDeviceAddressFlagIgnoreDevicePtr)) {
-      MS_LOG(INFO) << "The input[" << i << "] is convert to const op, skip.";
-      continue;
-    }
-
-    // for weight
-    auto parameter = input_nodes[i]->cast<ParameterPtr>();
-    MS_EXCEPTION_IF_NULL(parameter);
-    if (common::AnfAlgo::IsParameterWeight(parameter)) {
-      // for unrefmode, param init in a dependent graph, and no need to put it into inputs
-      if (!IsEnableRefMode()) {
-        continue;
-      }
-      // for refmode,  copy to device just once
-      if (is_weight_init_[parameter]) {
+  auto inputs = func_graph->inputs();
+  MS_EXCEPTION_IF_CHECK_FAIL(inputs.size() == args.size(), "The args size is not equal to graph inputs size.");
+  for (size_t i = 0; i < inputs.size(); ++i) {
+    MS_EXCEPTION_IF_NULL(inputs[i]);
+    std::vector<tensor::TensorPtr> flatten_tensors;
+    auto params = common::AnfAlgo::GetAllOutput(inputs[i]);
+    for (size_t j = 0; j < params.size(); ++j) {
+      auto device_tensor = AnfAlgo::GetMutableOutputAddr(params[j], 0, false);
+      MS_EXCEPTION_IF_NULL(device_tensor);
+      // skip const input
+      if (TEST_FLAG(device_tensor->flag(), device::kDeviceAddressFlagIgnoreDevicePtr)) {
+        MS_LOG(INFO) << "The input[" << i << "] is convert to const op, skip.";
         continue;
       }
 
-      is_weight_init_[parameter] = true;
-      device_tensor->set_is_ptr_persisted(true);
-    }
+      // for weight
+      auto parameter = params[j]->cast<ParameterPtr>();
+      MS_EXCEPTION_IF_NULL(parameter);
+      if (common::AnfAlgo::IsParameterWeight(parameter)) {
+        // for unrefmode, param init in a dependent graph, and no need to put it into inputs
+        if (!IsEnableRefMode()) {
+          continue;
+        }
+        // for refmode,  copy to device just once
+        if (is_weight_init_[parameter]) {
+          continue;
+        }
 
-    tensor::TensorPtr arg_tensor;
-    if (exist_flatten_concat_[func_graph]) {
-      arg_tensor = args_tensor[i];
-    } else {
-      std::vector<tensor::TensorPtr> flatten_tensors;
-      const auto &front_node = AnfAlgo::FetchFrontNodeByBackendNode(input_nodes[i], *func_graph);
-      AnfAlgo::FlattenInputArg(args[i], front_node, &flatten_tensors);
-      arg_tensor = flatten_tensors[0];
-    }
-    // in different backend object, but has init
-    if (common::AnfAlgo::IsParameterWeight(parameter) && arg_tensor->device_address() == device_tensor) {
-      continue;
-    }
+        is_weight_init_[parameter] = true;
+        device_tensor->set_is_ptr_persisted(true);
+      }
 
-    if (IsEnableRefMode()) {
-      // refmode, host->device
-      bool is_need_sync = true;
-      auto host_tensor_address =
-        std::dynamic_pointer_cast<mindspore::device::DeviceAddress>(arg_tensor->device_address());
-      if (host_tensor_address != device_tensor) {
-        if (host_tensor_address == nullptr) {
-          // nullptr -> set
-          host_tensor_address = device_tensor;
-          arg_tensor->set_device_address(host_tensor_address);
-          is_need_sync = true;
-        } else if (host_tensor_address->GetDeviceType() != device_tensor->GetDeviceType()) {
-          // device_type not same -> sync_to_host & copy_to_device
-          arg_tensor->data_sync();
-          host_tensor_address = device_tensor;
-          arg_tensor->set_device_address(device_tensor);
-          is_need_sync = true;
-        } else if (device_tensor->is_ptr_persisted() ||
-                   !AnfAlgo::IsEquivalentFormat(host_tensor_address->format(), device_tensor->format())) {
-          // device_tensor persisted or format not same -> device_copy
-          if (!Copy(device_tensor.get(), host_tensor_address.get())) {
-            MS_LOG(EXCEPTION) << "Sync data error.";
-          }
-          host_tensor_address = device_tensor;
-          arg_tensor->set_device_address(device_tensor);
-          is_need_sync = false;
-        } else {
-          // others: set host_tensor_address's ref_point to node device address, do not exchange device_address because
-          // InitGraphInfo
-          host_tensor_address->set_flag(device_tensor->flag());
-          device_tensor->set_pointer_ref_count(host_tensor_address->pointer_ref_count());
-          is_need_sync = false;
+      if (flatten_tensors.empty()) {
+        const auto &front_node = AnfAlgo::FetchFrontNodeByBackendNode(inputs[i], *func_graph);
+        AnfAlgo::FlattenInputArg(args[i], front_node, &flatten_tensors);
+        if (flatten_tensors.size() != params.size()) {
+          MS_LOG(EXCEPTION) << "The args[" << i << "] tensor number is not equal to inputs[" << i << "] number.";
         }
       }
-      MS_EXCEPTION_IF_NULL(host_tensor_address);
-      if (is_need_sync) {
-        SyncTensorData(arg_tensor, device_tensor, input_nodes[i]);
+
+      // in different backend object, but has init
+      if (common::AnfAlgo::IsParameterWeight(parameter) && flatten_tensors[j]->device_address() == device_tensor) {
+        continue;
       }
-    } else {
-      // not refmode, just the host input tensor exclude weight
-      inputs_tensor->emplace_back(arg_tensor);
+
+      if (IsEnableRefMode()) {
+        // refmode, host->device
+        bool is_need_sync = true;
+        auto host_tensor_address =
+          std::dynamic_pointer_cast<mindspore::device::DeviceAddress>(flatten_tensors[j]->device_address());
+        if (host_tensor_address != device_tensor) {
+          if (host_tensor_address == nullptr) {
+            // nullptr -> set
+            host_tensor_address = device_tensor;
+            flatten_tensors[j]->set_device_address(host_tensor_address);
+            is_need_sync = true;
+          } else if (host_tensor_address->GetDeviceType() != device_tensor->GetDeviceType()) {
+            // device_type not same -> sync_to_host & copy_to_device
+            flatten_tensors[j]->data_sync();
+            host_tensor_address = device_tensor;
+            flatten_tensors[j]->set_device_address(device_tensor);
+            is_need_sync = true;
+          } else if (device_tensor->is_ptr_persisted() ||
+                     !AnfAlgo::IsEquivalentFormat(host_tensor_address->format(), device_tensor->format())) {
+            // device_tensor persisted or format not same -> device_copy
+            if (!Copy(device_tensor.get(), host_tensor_address.get())) {
+              MS_LOG(EXCEPTION) << "Sync data error.";
+            }
+            host_tensor_address = device_tensor;
+            flatten_tensors[j]->set_device_address(device_tensor);
+            is_need_sync = false;
+          } else {
+            // others: set host_tensor_address's ref_point to node device address, do not exchange device_address
+            // because InitGraphInfo
+            host_tensor_address->set_flag(device_tensor->flag());
+            device_tensor->set_pointer_ref_count(host_tensor_address->pointer_ref_count());
+            is_need_sync = false;
+          }
+        }
+        MS_EXCEPTION_IF_NULL(host_tensor_address);
+        if (is_need_sync) {
+          SyncTensorData(flatten_tensors[j], device_tensor, params[j]);
+        }
+      } else {
+        // not refmode, just the host input tensor exclude weight
+        inputs_tensor->emplace_back(flatten_tensors[j]);
+      }
     }
   }
 }
