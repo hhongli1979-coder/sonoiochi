@@ -36,7 +36,7 @@ def inplace_sub_forward_func(x, y, alpha=1):
 def test_inplace_sub_std():
     """
     Feature: standard forward, backward features.
-    Description: test function copy.
+    Description: test function sub.
     Expectation: expect correct result.
     """
     x = generate_random_input((2, 3, 4), np.float32)
@@ -57,10 +57,10 @@ def test_inplace_sub_std():
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-def test_copy_dynamic_shape():
+def test_sub_dynamic_shape():
     """
     Feature: dynamic shape forward, backward features.
-    Description: test copy forward with dynamic shape.
+    Description: test sub forward with dynamic shape.
     Expectation: expect correct result.
     """
     tensor_x1 = ms.Tensor(generate_random_input((2, 3), np.float32))
@@ -75,10 +75,10 @@ def test_copy_dynamic_shape():
 
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-def test_copy_bfloat16():
+def test_sub_bfloat16():
     """
-    Feature: test copy functional API.
-    Description: testcase for copy functional API.
+    Feature: test sub functional API.
+    Description: testcase for sub functional API.
     Expectation: the result match with expected result.
     """
     x = generate_random_input((3, 4, 2), np.float32)
@@ -93,10 +93,10 @@ def test_copy_bfloat16():
 
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-def test_copy_bool():
+def test_sub_bool():
     """
-    Feature: test copy functional API.
-    Description: testcase for copy functional API.
+    Feature: test sub functional API.
+    Description: testcase for sub functional API.
     Expectation: the result match with expected result.
     """
     x = generate_random_input((3, 4, 2), np.bool_)

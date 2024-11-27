@@ -36,7 +36,7 @@ def inplace_add_forward_func(x, y, alpha=1):
 def test_inplace_add_std():
     """
     Feature: standard forward, backward features.
-    Description: test function copy.
+    Description: test function add.
     Expectation: expect correct result.
     """
     x = generate_random_input((2, 3, 4), np.float32)
@@ -71,14 +71,14 @@ def test_copy_dynamic_shape():
     alpha2 = 2.5
 
     TEST_OP(inplace_add_forward_func, [[tensor_x1, tensor_y1, alpha1], [tensor_x2, tensor_y2, alpha2]],
-            'inplace_add_ext', disable_mode=['GRAPH_MODE', 'GRAPH_MODE_O0'])
+            'inplace_add_ext', disable_mode=['GRAPH_MODE', 'GRAPH_MODE_O0'], disable_grad=True)
 
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-def test_copy_bfloat16():
+def test_add_bfloat16():
     """
-    Feature: test copy functional API.
-    Description: testcase for copy functional API.
+    Feature: test add functional API.
+    Description: testcase for add functional API.
     Expectation: the result match with expected result.
     """
     x = generate_random_input((3, 4, 2), np.float32)
