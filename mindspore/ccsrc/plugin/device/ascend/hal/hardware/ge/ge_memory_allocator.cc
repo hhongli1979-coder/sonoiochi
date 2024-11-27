@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "plugin/device/ascend/hal/hardware/ge_memory_allocator.h"
+#include "plugin/device/ascend/hal/hardware/ge/ge_memory_allocator.h"
 #include <tuple>
 #include <functional>
 #include <algorithm>
@@ -30,22 +30,14 @@
 #include "include/backend/kernel_graph.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "runtime/device/device_address_utils.h"
-#include "plugin/device/cpu/hal/device/cpu_memory_manager.h"
-#include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
-#include "plugin/device/ascend/optimizer/ge_optimization.h"
-#include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "plugin/device/ascend/hal/hardware/ge_device_res_manager.h"
-#include "plugin/device/ascend/hal/hardware/ge_memory_manager.h"
-#include "plugin/device/ascend/hal/hardware/ge_utils.h"
-#include "plugin/device/ascend/hal/device/ascend_memory_adapter.h"
+#include "plugin/device/ascend/hal/hardware/ge/ge_memory_manager.h"
 #include "plugin/device/ascend/hal/device/ascend_device_address.h"
-#include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "plugin/device/ascend/hal/device/ascend_device_synchronizer.h"
 #include "include/backend/debug/profiler/profiling.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "kernel/kernel_build_info.h"
 #include "ops/array_ops.h"
-#include "pybind_api/gil_scoped_long_running.h"
 
 namespace mindspore {
 namespace device {

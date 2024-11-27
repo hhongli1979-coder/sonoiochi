@@ -87,7 +87,6 @@ class GeDeviceResManager : public DeviceResManager {
                                        TypeId type_id, const std::string &device_name, uint32_t device_id,
                                        uint32_t stream_id) const override;
 
-  static void CreateSessionAndGraphRunner();
   void MoveTo(const tensor::TensorPtr &src_tensor, const tensor::TensorPtr &dst_tensor, const std::string &to,
               bool blocking, bool *return_self) override;
 
@@ -104,6 +103,8 @@ class GeDeviceResManager : public DeviceResManager {
     MS_EXCEPTION_IF_NULL(runtime_instance_);
     return runtime_instance_->copy_data_stream();
   }
+
+  bool SyncCopyStream() const;
 
   // Relevant function to allocate and free device memory of raw ptr.
   bool AllocateMemory(DeviceAddress *const &address, uint32_t stream_id = UINT32_MAX) const override;
@@ -179,14 +180,12 @@ class GeDeviceResManager : public DeviceResManager {
   std::vector<std::pair<device::DeviceMemPtr, size_t>> GetMemUceAddr() override;
 
  private:
-  friend class GeGraphExecutor;
-  static void GeSetContextOptions(const std::shared_ptr<MsContext> &ms_context_ptr, transform::SessionOptions *options);
-  static void GeSetReuseOptions(const std::string &key, size_t num, transform::SessionOptions *options);
   KernelRuntime *runtime_instance_ = nullptr;
   // Only used in graph_mode with MS_DISABLE_REF_MODE, delete it when delete MS_DISABLE_REF_MODE
   bool is_use_cpu_memory_ = false;
   MemUceInfo mem_uce_info_;
   std::mutex mem_uce_info_mutex_;
+  bool initialized_ = false;
 };
 }  // namespace ascend
 }  // namespace device
