@@ -50,6 +50,11 @@ bool HcomAllReduceScatterKernel::Launch(const std::vector<KernelTensor *> &input
   MS_EXCEPTION_IF_NULL(outputs[0]);
   MS_EXCEPTION_IF_NULL(stream_ptr);
 
+  mindspore::profiler::ascend::MstxRange range(GetMstxHcomMsg("AllReduceScatter",
+                                                              hccl_count_,
+                                                              hccl_data_type_list_[0]),
+                                               stream_ptr);
+
 #ifdef ENABLE_INTERNAL_KERNELS
   if (use_lccl_) {
     auto lccl_result = lccl_reduce_scatter_func_(lccl_ptr_, inputs[0]->device_ptr(), outputs[0]->device_ptr(),

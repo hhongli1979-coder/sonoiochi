@@ -35,6 +35,10 @@ bool HcomReduceKernel::Launch(const std::vector<KernelTensor *> &inputs, const s
   MS_EXCEPTION_IF_NULL(send_buf);
   MS_EXCEPTION_IF_NULL(recv_buf);
   MS_EXCEPTION_IF_NULL(stream_ptr);
+
+  mindspore::profiler::ascend::MstxRange range(GetMstxHcomMsg("Reduce", hccl_count_, hccl_data_type_list_[kIndex0]),
+                                               stream_ptr);
+
   auto hccl_result = hccl::HcclAdapter::GetInstance().HcclReduce(
     send_buf, recv_buf, hccl_count_, hccl_data_type_list_[kIndex0], op_type_, dest_rank_, stream_ptr, comm_);
   if (hccl_result != HCCL_SUCCESS) {

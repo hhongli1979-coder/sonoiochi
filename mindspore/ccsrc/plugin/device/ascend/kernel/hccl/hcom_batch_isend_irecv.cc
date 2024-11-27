@@ -97,6 +97,11 @@ bool HcomBatchISendIRecvKernel::Launch(const std::vector<KernelTensor *> &inputs
     info[i] = HcclSendRecvItem{hccl_type, buf, numel, hccl_dtype, rank};
   }
 
+  mindspore::profiler::ascend::MstxRange range(GetMstxHcomMsg("BatchISendIRecv",
+                                                              static_cast<uint64_t>(info[0].count),
+                                                              info[0].dataType),
+                                               stream_ptr);
+
   auto hccl_result = hccl::HcclAdapter::GetInstance().HcclBatchISendIRecv(info, kItem, comm_, stream_ptr);
   if (hccl_result != HCCL_SUCCESS) {
     MS_LOG(ERROR) << "HcclBatchISendIRecv failed, ret:" << hccl_result;

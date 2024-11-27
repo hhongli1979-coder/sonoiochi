@@ -41,13 +41,16 @@ bool HcomAllBroadCastKernel::Init(const std::vector<KernelTensor *> &inputs,
 
 bool HcomAllBroadCastKernel::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &,
                                     const std::vector<KernelTensor *> &, void *stream_ptr) {
-  MS_LOG(DEBUG) << "HcomAllBroadCast launch";
+  MS_LOG(ERROR) << "HcomAllBroadCast launch";
   if (inputs.empty() || hccl_data_type_list_.empty()) {
     MS_LOG(ERROR) << "BroadCast param is empty";
     return false;
   }
   MS_EXCEPTION_IF_NULL(inputs[0]);
   MS_EXCEPTION_IF_NULL(stream_ptr);
+
+  mindspore::profiler::ascend::MstxRange range(GetMstxHcomMsg("AllBroadCast", hccl_count_, hccl_data_type_list_[0]),
+                                               stream_ptr);
 
 #ifdef ENABLE_INTERNAL_KERNELS
   if (use_lccl_) {

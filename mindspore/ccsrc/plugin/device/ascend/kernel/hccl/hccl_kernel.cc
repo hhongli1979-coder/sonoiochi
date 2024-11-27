@@ -17,6 +17,7 @@
 #include "plugin/device/ascend/kernel/hccl/hccl_kernel.h"
 
 #include <map>
+#include <numeric>
 #include <set>
 #include <unordered_set>
 #include "mindspore/ops/op_def/ascend_op_name.h"
@@ -334,5 +335,41 @@ void HcclKernel::LoadLcclLibrary() {
   primitive_->set_attr(kAttrCollectiveCommLib, MakeValue<std::string>("LCCL"));
 }
 #endif
+
+std::string HcclKernel::GetMstxHcomMsg(const std::string &opName, size_t dataCnt, HcclDataType dataType) {
+  const static std::map<HcclDataType, std::string> dataTypes = {
+    {HCCL_DATA_TYPE_INT8, "int8"},
+    {HCCL_DATA_TYPE_INT16, "int16"},
+    {HCCL_DATA_TYPE_INT32, "int32"},
+    {HCCL_DATA_TYPE_FP16, "fp16"},
+    {HCCL_DATA_TYPE_FP32, "fp32"},
+    {HCCL_DATA_TYPE_INT64, "int64"},
+    {HCCL_DATA_TYPE_UINT64, "uint64"},
+    {HCCL_DATA_TYPE_UINT8, "uint8"},
+    {HCCL_DATA_TYPE_UINT16, "uint16"},
+    {HCCL_DATA_TYPE_UINT32, "uint32"},
+    {HCCL_DATA_TYPE_FP64, "fp64"},
+    {HCCL_DATA_TYPE_BFP16, "bfp16"}
+  };
+  if (!mindspore::profiler::ascend::MstxMgr::GetInstance().IsEnable()) {
+    return "";
+  }
+  std::vector<std::string> opDescVec;
+  opDescVec.push_back(opName);
+  opDescVec.push_back(group_);
+  auto iter = dataTypes.find(dataType);
+  if (iter != dataTypes.end()) {
+    opDescVec.push_back(iter->second);
+  } else {
+    opDescVec.push_back("na");
+  }
+  opDescVec.push_back(std::to_string(dataCnt));
+  std::string opDescMsg = std::accumulate(opDescVec.begin(), opDescVec.end(), std::string(""),
+                                          [](const std::string &a, const std::string &b) {
+                                            return a.empty() ? b : a + "," + b;
+                                          });
+  std::string hcomMsg = "comm:" + opDescMsg;
+  return hcomMsg;
+}
 }  // namespace kernel
 }  // namespace mindspore
