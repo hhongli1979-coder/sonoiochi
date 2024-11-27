@@ -25,6 +25,7 @@
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "plugin/device/ascend/hal/profiler/memory_profiling.h"
 #include "plugin/device/ascend/hal/profiler/parallel_strategy_profiling.h"
+#include "plugin/device/ascend/hal/profiler/mstx_mgr.h"
 #include "common/debug/profiler/profiling_framework_data.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "transform/symbol/acl_prof_symbol.h"
@@ -143,7 +144,7 @@ void AscendProfiler::Init(const std::string &profiling_path, uint32_t device_id,
   init_flag_ = true;
 }
 
-uint64_t AscendProfiler::GetOptionsMask(aclprofAicoreMetrics aic_metrics) const {
+uint64_t AscendProfiler::GetOptionsMask(aclprofAicoreMetrics aic_metrics) {
   uint64_t mask = ACL_PROF_ACL_API;
   nlohmann::json options_json;
   try {
@@ -185,6 +186,10 @@ uint64_t AscendProfiler::GetOptionsMask(aclprofAicoreMetrics aic_metrics) const 
   if (options_json["profile_memory"] == "on") {
     mask |= ACL_PROF_TASK_MEMORY;
   }
+  if (options_json["mstx"] == "on") {
+    mask |= ACL_PROF_MSPROFTX;
+    mstxEnable_ = true;
+  }
   return mask;
 }
 
@@ -210,6 +215,9 @@ void AscendProfiler::Start() {
   aclError aclRet = CALL_ASCEND_API(aclprofStart, acl_config_);
   if (aclRet != ACL_SUCCESS) {
     MS_LOG(EXCEPTION) << "Failed to call aclprofStart function. error_code : " << static_cast<int>(aclRet);
+  }
+  if (mstxEnable_) {
+    MstxMgr::GetInstance().Enable();
   }
 
   MemoryProfiling::GetInstance().StartMemoryProfiling();
@@ -250,6 +258,8 @@ void AscendProfiler::Stop() {
       << "Failed to stop profiling because of null aReportDatacl config.Please make sure call Profiler.Start function "
          "before call Profiler.Stop function.";
   }
+  mstxEnable_ = false;
+  MstxMgr::GetInstance().Disable();
 
   aclError aclRet = CALL_ASCEND_API(aclprofStop, acl_config_);
   if (aclRet != ACL_SUCCESS) {

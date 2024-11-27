@@ -47,7 +47,7 @@ class AscendProfiler : public Profiler {
   void StepStop() override;
   void StepProfilingEnable(const bool enable_flag) override;
   void OpDataProducerEnd() override { return; }
-  uint64_t GetOptionsMask(aclprofAicoreMetrics aic_metrics) const;
+  uint64_t GetOptionsMask(aclprofAicoreMetrics aic_metrics);
   void MsprofInitProfiler() const;
   void MsprofStopProfiler() const;
   aclprofAicoreMetrics GetAicMetrics() const;
@@ -66,6 +66,7 @@ class AscendProfiler : public Profiler {
   aclprofStepInfo *acl_prof_step_info_{nullptr};
   aclrtStream acl_stream_{nullptr};
   bool enable_prof_mem_{false};
+  bool mstxEnable_{false};
 };
 }  // namespace ascend
 }  // namespace profiler
