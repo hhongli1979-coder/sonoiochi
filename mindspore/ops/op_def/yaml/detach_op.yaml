@@ -1,0 +1,13 @@
+#operator detach
+detach:
+  args:
+    input:
+      dtype: tensor
+  returns:
+    output:
+      dtype: tensor
+  dispatch:
+    enable: True
+    Ascend: DetachAscend
+    GPU: DetachGPU
+    CPU: DetachCPU
