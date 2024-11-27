@@ -347,7 +347,7 @@ from mindspore.ops.auto_generate import log1p
 # 261
 from mindspore.ops.function.random_func import multinomial_ext as multinomial
 # 275
-from mindspore.ops.function.math_func import remainder_ext as remainder
+from mindspore.mint.functional_overload import remainder
 # 285
 from mindspore.ops.function.array_func import scatter_add_ext as scatter_add
 # 289
@@ -409,6 +409,9 @@ from mindspore.ops.auto_generate import t_ext as t
 from mindspore.ops.auto_generate.pyboost_inner_prim import squeeze_impl
 
 
+
+#1023
+from mindspore.ops.function.array_func import unbind_ext as unbind
 
 def add(input, other, *, alpha=1):
     r"""
@@ -751,6 +754,13 @@ def cummax(input, dim):
          [2 1 2 0]]
     """
     return ops.auto_generate.cummax(input, dim)
+
+
+def not_equal(input, other):
+    r"""
+    Alias of mint.ne().
+    """
+    return ne(input, other)
 
 
 def _einsum_convert_sublist_to_label(num, ell_num=False):
@@ -1852,6 +1862,7 @@ __all__ = [
     'squeeze',
     # 10
     'ne',
+    'not_equal',
     # 11
     'unsqueeze',
     # 12
@@ -2208,6 +2219,9 @@ __all__ = [
 
     # 1007
     't',
+
+    # 1023
+    'unbind',
 
     # 1100
     'diff',

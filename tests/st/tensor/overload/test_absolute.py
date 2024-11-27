@@ -1,4 +1,4 @@
-# Copyright 2022 Huawei Technologies Co., Ltd
+# Copyright 2024 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -12,44 +12,33 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-
 import numpy as np
 import pytest
 from tests.mark_utils import arg_mark
-
 import mindspore as ms
 import mindspore.nn as nn
 from mindspore import Tensor
 
 
 class Net(nn.Cell):
-    def construct(self, x, chunks, axis):
-        output = x.chunk(chunks, axis)
-        return output
+    def construct(self, x):
+        return x.absolute()
 
 
 @arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend'],
-          level_mark='level2',
+          level_mark='level0',
           card_mark='onecard',
           essential_mark='unessential')
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-def test_chunk_normal(mode):
+def test_tensor_absolute(mode):
     """
-    Feature: ops.chunk
-    Description: Verify the result of chunk
+    Feature: tensor.absolute
+    Description: Verify the result of absolute
     Expectation: success
     """
     ms.set_context(mode=mode)
+    x = Tensor(np.array([-1.0, 1.0, 0.0]), ms.float32)
     net = Net()
-    x = Tensor([[[[0, 1, 2, 3], [4, 5, 6, 7], [8, 9, 10, 11]], [[0, 1, 2, 3], [4, 5, 6, 7], [8, 9, 10, 11]]]])
-    chunks = 6
-    axis = 1
-    out = net(x, chunks, axis)
-    expect_out_1 = np.array([[[[0, 1, 2, 3],
-                               [4, 5, 6, 7],
-                               [8, 9, 10, 11]]]])
-    expect_out_2 = np.array([[[[0, 1, 2, 3],
-                               [4, 5, 6, 7],
-                               [8, 9, 10, 11]]]])
-    assert np.allclose(out[0].asnumpy(), expect_out_1)
-    assert np.allclose(out[1].asnumpy(), expect_out_2)
+    output = net(x)
+    expect_output = np.array([1., 1., 0.], dtype=np.float32)
+    assert np.allclose(output.asnumpy(), expect_output)

@@ -26,23 +26,23 @@ deprecated_tensor_method_map = {
     # 4 __abs__
 
     # 5 add
-
+    "add": "deprecated_tensor_add",
     # 6 all
 
     # 7 allclose
 
     # 8 any
-
+    "any": "tensor_any",
     # 9 arctan2
-
+    "arctan2": "tensor_arctan2",
     # 10 argmax
     "argmax": "deprecated_tensor_argmax",
     # 11 argmin
-
+    "argmin": "deprecated_tensor_argmin",
     # 12 argsort
 
     # 13 atan2
-
+    "atan2": "tensor_atan2",
     # 14 bfloat16
 
     # 15 bmm
@@ -56,7 +56,7 @@ deprecated_tensor_method_map = {
     # 19 ceil
 
     # 20 chunk
-
+    "chunk": "deprecated_tensor_chunk",
     # 21 clamp
 
     # 22 clip
@@ -66,7 +66,7 @@ deprecated_tensor_method_map = {
     # 24 cumprod
 
     # 25 cumsum
-
+    "cumsum": "deprecated_tensor_cumsum",
     # 26 dim
 
     # 27 div
@@ -84,7 +84,7 @@ deprecated_tensor_method_map = {
     # 33 expand_as
 
     # 34 flatten
-
+    "flatten": "deprecated_tensor_flatten",
     # 35 flip
 
     # 36 float
@@ -187,6 +187,7 @@ deprecated_tensor_method_map = {
     # 84 reciprocal
 
     # 85 remainder
+    "remainder": "deprecated_tensor_remainder",
 
     # 86 repeat
 
