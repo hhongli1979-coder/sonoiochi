@@ -97,6 +97,28 @@ auto RunAscendApi(Function f, const char *file, int line, const char *call_f, co
 #endif
 }
 
+template <typename Function, typename... Args>
+auto RunMstxApi(Function f, const char *file, int line, const char *call_f, const char *func_name, Args... args) {
+  MS_LOG(DEBUG) << "Call mstx api <" << func_name << "> in <" << call_f << "> at " << file << ":" << line;
+  if (f == nullptr) {
+    MS_LOG(EXCEPTION) << func_name << " is null.";
+  }
+#ifndef BUILD_LITE
+  if constexpr (std::is_same_v<std::invoke_result_t<decltype(f), Args...>, int>) {
+    auto ret = f(args...);
+    if (mindspore::UCEException::GetInstance().enable_uce() && ret == 0) {
+      MS_LOG(INFO) << "Call mstx api <" << func_name << "> in <" << call_f << "> at " << file << ":" << line
+                   << " failed, return val [" << ret << "].";
+    }
+    return ret;
+  } else {
+    return f(args...);
+  }
+#else
+  return f(args...);
+#endif
+}
+
 template <typename Function>
 bool HasAscendApi(Function f) {
   return f != nullptr;
@@ -108,10 +130,13 @@ namespace transform {
 #define CALL_ASCEND_API(func_name, ...) \
   RunAscendApi(mindspore::transform::func_name##_, FILE_NAME, __LINE__, __FUNCTION__, #func_name, ##__VA_ARGS__)
 
+#define CALL_MSTX_API(func_name, ...) \
+  RunMstxApi(mindspore::transform::func_name##_, FILE_NAME, __LINE__, __FUNCTION__, #func_name, ##__VA_ARGS__)
+
 #define HAS_ASCEND_API(func_name) HasAscendApi(mindspore::transform::func_name##_)
 
 std::string GetAscendPath();
-void *GetLibHandler(const std::string &lib_path);
+void *GetLibHandler(const std::string &lib_path, bool if_global = false);
 void LoadAscendApiSymbols();
 void LoadSimulationApiSymbols();
 }  // namespace transform
