@@ -877,45 +877,27 @@ py::object MakeCOOTensor(const VectorRef &value_list) {
 bool IsStubTensor(const py::handle &obj) { return py::hasattr(obj, stub::PY_ATTR_STUB); }
 
 tensor::TensorPtr ConvertStubTensor(const py::handle &obj) {
-  bool is_jit = JitRunning();
   auto py_stub = py::getattr(obj, stub::PY_ATTR_STUB);
   auto stub = py_stub.cast<stub::StubNodePtr>();
   if (stub == nullptr) {
     auto tensor = py::getattr(obj, stub::PY_ATTR_TENSOR).cast<tensor::TensorPtr>();
     MS_EXCEPTION_IF_NULL(tensor);
-    if (is_jit && tensor->device_address() != nullptr) {
-      tensor->data_sync();
-    }
     return tensor;
   }
   auto func_sync = obj.attr(stub::PY_ATTR_SYNC);
   auto res = func_sync();
   auto tensor = res.cast<tensor::TensorPtr>();
   MS_EXCEPTION_IF_NULL(tensor);
-  if (is_jit && tensor->device_address() != nullptr) {
-    tensor->data_sync();
-  }
   return tensor;
 }
 
-tensor::TensorPtr ConvertTensor(const py::handle &obj) {
+tensor::TensorPtr ConvertTensorAndSyncCompiling(const py::handle &obj) {
   auto tensor = py::cast<mindspore::tensor::TensorPtr>(obj);
   MS_EXCEPTION_IF_NULL(tensor);
-  bool is_jit = JitRunning();
-  if (is_jit && tensor->device_address() != nullptr) {
+  if (JitCompiling()) {
     tensor->data_sync();
   }
   return tensor;
-}
-
-tensor::BaseTensorPtr ConvertBaseTensor(const py::handle &obj) {
-  auto base_tensor = py::cast<mindspore::tensor::BaseTensorPtr>(obj);
-  MS_EXCEPTION_IF_NULL(base_tensor);
-  bool is_jit = JitRunning();
-  if (is_jit && base_tensor->device_address() != nullptr) {
-    base_tensor->data_sync();
-  }
-  return base_tensor;
 }
 
 ValuePtr PyStubNodeCast(const py::handle &obj) {

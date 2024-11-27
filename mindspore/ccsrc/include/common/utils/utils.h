@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2023 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -821,6 +821,11 @@ COMMON_EXPORT bool SkipOrResetSyncAction(bool need_reset = false);
 // Return vec<filename, line number, function name>
 COMMON_EXPORT std::vector<std::tuple<std::string, int, std::string>> GetPythonStack();
 COMMON_EXPORT std::string GetPythonStackStr();
+
+// Return whether it is jit.
+COMMON_EXPORT bool IsJit();
+// Return whether it is compiling in jit compilation.
+COMMON_EXPORT bool JitCompiling();
 // Return whether it is running in jit compilation.
 COMMON_EXPORT bool JitRunning();
 
