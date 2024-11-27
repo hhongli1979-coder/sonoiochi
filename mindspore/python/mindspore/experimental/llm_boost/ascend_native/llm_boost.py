@@ -41,7 +41,7 @@ class LLMBoost():
     def set_kvcache(self, k_caches=None, v_caches=None):
         return
 
-    def forward(self, input_ids, batch_valid_length, position_ids):
+    def forward(self, input_ids, batch_valid_length, position_ids=None):
         ret = self.binder.forward([input_ids, batch_valid_length], "nothing really")
         return Tensor(ret[0])
 
