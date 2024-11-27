@@ -23,8 +23,6 @@
 #include "kernel/kernel.h"
 #include "include/backend/device_address.h"
 #include "acme/src/ops/llama/llama_impl.h"
-#include "acme/src/ops/cast/cast_op.h"
-#include "acme/src/core/kernel_loader/so_kernel_loader.h"
 
 namespace mindspore {
 namespace kernel {
@@ -165,6 +163,7 @@ int64_t BoostModelAscendC::InitData(const llm_data &data) {
   param->ln_eps_ = data.rms_norm_eps;
   param->vocab_size_ = data.vocab_size;
   param->multiple_of_ = data.multiple_of;
+  param->paged_attention_ = False;
   param->page_num_ = data.page_num;
   param->page_size_ = data.page_size;
   llama_ = std::make_shared<acme::LlamaImpl>(param);
