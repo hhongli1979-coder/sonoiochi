@@ -20,33 +20,12 @@
 #include <memory>
 #include "mindspore/core/include/ir/tensor.h"
 #include "mindspore/core/include/ir/base_tensor.h"
-#include "utils/ms_context.h"
 #include "pybind11/pybind11.h"
+${tensor_func_header_list}
 
 namespace py = pybind11;
 namespace mindspore {
 namespace tensor {
-class StubTensorConverterImpl;
-
-class StubTensorConverter {
- public:
-  static StubTensorConverter &GetInstance();
-  py::object ToPython(const py::object &object);
-  void Clear();
-
- private:
-  StubTensorConverter() = default;
-  ~StubTensorConverter() = default;
-  DISABLE_COPY_AND_ASSIGN(StubTensorConverter);
-
-  std::unique_ptr<StubTensorConverterImpl> impl_;
-};
-
-${func_header_body}
-
-${func_def_list}
-
-inline py::object ToPython(const py::object &object) { return StubTensorConverter::GetInstance().ToPython(object); };
 
 void RegTensorFunc(py::class_<Tensor, BaseTensor, std::shared_ptr<Tensor>> *tensor_class);
 }  // namespace tensor

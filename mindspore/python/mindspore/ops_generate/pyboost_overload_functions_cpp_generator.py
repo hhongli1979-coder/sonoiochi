@@ -68,7 +68,8 @@ class PyboostOverloadFunctionsGenerator(BaseGenerator):
         self.pyboost_return_template = Template(
             '${arg_handler_processor}\n'
             'MS_LOG(INFO) << "Call Tensor${class_name}";\n'
-            'return mindspore::tensor::ToPython(${pyboost_base_func_name}_Base(${prim_name}, arg_list));\n'
+            'return mindspore::tensor::ToPython(tensor::TensorPyboostMethodRegister::'
+            'GetOp(tensor::TensorPyboostMethod::k${class_name})(arg_list));\n'
         )
         self.callback_python_template = Template(
             'MS_LOG(INFO) << "Callback python method: ${py_method}";\n'
