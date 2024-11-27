@@ -391,6 +391,12 @@ from mindspore.ops.auto_generate import sinc
 from mindspore.ops.auto_generate import sinh
 from mindspore.ops.function.array_func import unsqueeze
 
+# 164 detach
+from mindspore.ops.auto_generate import detach
+
+# 165 detach_
+from mindspore.ops.auto_generate import detach_
+
 # 204 erfc
 from mindspore.ops.auto_generate import erfc
 
@@ -1466,6 +1472,16 @@ def tensor_bitwise_not(input):
 # 162
 def tensor_log10(input):
     return log10(input)
+
+
+# 164 detach
+def tensor_detach(input):
+    return detach(input)
+
+
+# 165 detach_
+def tensor_detach_():
+    return detach_()
 
 
 # 501

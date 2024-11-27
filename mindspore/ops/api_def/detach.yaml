@@ -1,0 +1,7 @@
+detach:
+  op_yaml: detach_op.yaml
+  py_method: tensor_detach
+  Ascend: pyboost
+  CPU: pyboost
+  GPU: pyboost
+  interface: tensor
