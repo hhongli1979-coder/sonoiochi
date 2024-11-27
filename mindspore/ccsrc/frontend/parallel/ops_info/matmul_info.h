@@ -55,6 +55,7 @@ class MatMulBase : public OperatorInfo {
 
   bool three_d_tp_ = false;
   bool enable_nd_tp_ = false;
+  bool ndtp_split_y_ = false;
   bool candidate_flag_ = false;
   bool transpose_a_ = false;
   bool transpose_b_ = false;
