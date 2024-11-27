@@ -55,6 +55,10 @@ class BACKEND_EXPORT GEBackend {
   // for run graph
   void ConstructInputs(const KernelGraphPtr &func_graph, const VectorRef &args,
                        std::vector<tensor::TensorPtr> *inputs_tensor);
+  void ConstructInputsUnRefMode(const KernelGraphPtr &func_graph, const VectorRef &args,
+                                std::vector<tensor::TensorPtr> *inputs_tensor);
+  void ConstructInputsRefMode(const KernelGraphPtr &func_graph, const VectorRef &args,
+                              std::vector<tensor::TensorPtr> *inputs_tensor);
   void SyncTensorData(const tensor::TensorPtr &host_tensor, const std::shared_ptr<device::DeviceAddress> &device_tensor,
                       const AnfNodePtr &node);
   void ConstructOutputs(const KernelGraphPtr &func_graph, std::vector<tensor::TensorPtr> *outputs,
