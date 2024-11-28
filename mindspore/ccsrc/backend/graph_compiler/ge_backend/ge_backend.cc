@@ -429,7 +429,7 @@ void GEBackend::ConstructOutputs(const KernelGraphPtr &func_graph, std::vector<t
     } else if (output_node_tensor_map[output_addr->pointer_ref_count()] != nullptr) {
       // create new device_address because they may have same ptr but different shape
       auto device_address = output_node_tensor_map[output_addr->pointer_ref_count()];
-      tensor_device_address->SetDevicePtr(device_address->GetDevicePtr());
+      tensor_device_address->SetPtr(device_address->GetPtr());
       tensor_device_address->set_from_mem_pool(device_address->from_mem_pool());
       tensor_device_address->set_need_sync_user_data(device_address->need_sync_user_data());
     } else {
