@@ -953,6 +953,7 @@ void DeviceAddressUtils::MallocForInput(const DeviceContext *device_context, con
                                         bool is_view) {
   MS_EXCEPTION_IF_NULL(tensor);
   const auto &device_sync = tensor->device_address();
+  MS_LOG(DEBUG) << "aclnnSin tensor " << device_sync->GetMutablePtr();
   auto device_address = std::static_pointer_cast<device::DeviceAddress>(device_sync);
   MS_EXCEPTION_IF_NULL(device_address);
   device_address->set_is_view(is_view);
