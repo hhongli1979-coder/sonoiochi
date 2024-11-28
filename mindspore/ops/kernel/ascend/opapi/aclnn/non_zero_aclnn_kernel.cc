@@ -41,13 +41,17 @@ bool NonZeroAscend::Launch(const std::vector<KernelTensor *> &inputs, const std:
   RunOpSync(stream_ptr, workspace);
 
   // Update output shape.
-  outputs_shape_.resize(1);
+  size_t output_size = 1;
+  outputs_shape_.resize(output_size);
   outputs_shape_[kIndex0] = transform::UpdateOutputShape(all_tensor.get<kIndex1>());
   return true;
 }
 void NonZeroAscend::UpdateOutputShapeAndSize(const std::vector<KernelTensor *> &,
                                              const std::vector<KernelTensor *> &outputs) {
   outputs[kIndex0]->SetShapeVector(outputs_shape_[kIndex0]);
+  size_t type_size0 = UnitSizeInBytes(outputs[kIndex0]->dtype_id());
+  size_t size0 = SizeOf(outputs_shape_[kIndex0]) * type_size0;
+  outputs[kIndex0]->set_size(size0);
 }
 MS_ACLNN_KERNEL_FACTORY_REG(NonZero, NonZeroAscend);
 }  // namespace kernel
