@@ -5256,7 +5256,7 @@ std::pair<bool, py::object> MindGraphBuilder::ConvertCallableObject(const py::ob
     });
     if (match) {
       MS_LOG(INFO) << "Found object " << py::str(callable_info) << " with module name " << module_name
-                   << "should be parsed in ast.";
+                   << " should be parsed in ast.";
     }
     should_parse_in_ast = match;
   }
