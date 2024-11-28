@@ -1,7 +1,6 @@
 mindspore.Tensor.T
 ==================
 
-.. py:method:: mindspore.Tensor.T
-    :property:
+.. py:property:: mindspore.Tensor.T
 
     返回转置后的Tensor。

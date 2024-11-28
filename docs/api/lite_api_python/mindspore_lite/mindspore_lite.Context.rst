@@ -50,8 +50,7 @@ mindspore_lite.Context
                 [model_file]
                 mindir_path=[/home/user/model_graph.mindir]（大模型的存储路径）
 
-    .. py:method:: group_info_file
-        :property:
+    .. py:property:: group_info_file
 
         获取和设置分布式推理的通信分组信息。
 
@@ -59,8 +58,7 @@ mindspore_lite.Context
         [mindspore.set_auto_parallel_context](https://www.mindspore.cn/docs/zh-CN/master/api_python/mindspore/mindspore.set_auto_parallel_context.html)
         设置 `group_ckpt_save_file` 参数导出分组文件信息。另外，非Pipeline并行场景，如果存在通信算子涉及局部分组，同样需通过 `group_ckpt_save_file` 参数获取分组文件信息。
 
-    .. py:method:: target
-        :property:
+    .. py:property:: target
 
         获取Context的目标设备信息列表。
 

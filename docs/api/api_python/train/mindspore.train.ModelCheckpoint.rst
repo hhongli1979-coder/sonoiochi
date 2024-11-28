@@ -28,8 +28,7 @@ mindspore.train.ModelCheckpoint
         参数：
             - **run_context** (RunContext) - 包含模型的一些基本信息。详情请参考 :class:`mindspore.train.RunContext`。
 
-    .. py:method:: latest_ckpt_file_name
-        :property:
+    .. py:property:: latest_ckpt_file_name
 
         返回最新的checkpoint路径和文件名。
 

@@ -14,8 +14,7 @@ mindspore_lite.Tensor
     异常：
         - **TypeError** - `tensor` 既不是Tensor类型也不是 ``None`` 。
 
-    .. py:method:: data_size
-        :property:
+    .. py:property:: data_size
 
         获取Tensor的数据大小。
 
@@ -24,32 +23,28 @@ mindspore_lite.Tensor
         返回：
             int，Tensor的数据大小。
 
-    .. py:method:: device
-        :property:
+    .. py:property:: device
 
         获取Tensor的device信息。
 
         返回：
             str，Tensor的device信息。
 
-    .. py:method:: dtype
-        :property:
+    .. py:property:: dtype
 
         获取Tensor的数据类型。
 
         返回：
             DataType，Tensor的数据类型。
 
-    .. py:method:: element_num
-        :property:
+    .. py:property:: element_num
 
         获取Tensor的元素数。
 
         返回：
             int，Tensor数据的元素数。
 
-    .. py:method:: format
-        :property:
+    .. py:property:: format
 
         获取Tensor的格式。
 
@@ -63,8 +58,7 @@ mindspore_lite.Tensor
         返回：
             numpy.ndarray，Tensor数据中的numpy对象。
 
-    .. py:method:: name
-        :property:
+    .. py:property:: name
 
         获取Tensor的名称。
 
@@ -83,8 +77,7 @@ mindspore_lite.Tensor
             - **RuntimeError** - `numpy_obj` 的数据类型与Tensor的数据类型不等价。
             - **RuntimeError** - `numpy_obj` 的数据大小与Tensor的数据大小不相等。
 
-    .. py:method:: shape
-        :property:
+    .. py:property:: shape
 
         获取Tensor的shape。
 

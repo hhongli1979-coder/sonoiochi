@@ -53,8 +53,7 @@
         返回：
             Tuple类型，经过类型转换后的输入。
 
-    .. py:method:: bprop_debug
-        :property:
+    .. py:property:: bprop_debug
 
         在图模式下使用，用于标识是否使用自定义的反向传播函数。
 
@@ -265,13 +264,11 @@
         返回：
             Dict[String, Cell]，Cell中的所有子Cell及其名称。
 
-    .. py:method:: param_prefix
-        :property:
+    .. py:property:: param_prefix
 
         当前Cell的子Cell的参数名前缀。
 
-    .. py:method:: parameter_layout_dict
-        :property:
+    .. py:property:: parameter_layout_dict
 
         `parameter_layout_dict` 表示一个参数的张量layout，这种张量layout是由分片策略和分布式算子信息推断出来的。
 
@@ -311,8 +308,7 @@
         返回：
             OrderedDict类型，返回参数字典。
 
-    .. py:method:: pipeline_stage
-        :property:
+    .. py:property:: pipeline_stage
 
         `pipeline_stage` 表示当前Cell所在的stage。
 

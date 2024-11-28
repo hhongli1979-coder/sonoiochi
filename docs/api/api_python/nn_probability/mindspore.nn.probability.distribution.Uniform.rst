@@ -27,16 +27,14 @@ mindspore.nn.probability.distribution.Uniform
         - **ValueError** - `low` 大于等于 `high` 。
         - **TypeError** - `dtype` 不是float的子类。
 
-    .. py:method:: high
-        :property:
+    .. py:property:: high
 
         返回分布的上限。
 
         返回：
             Tensor，分布的上限值。
 
-    .. py:method:: low
-        :property:
+    .. py:property:: low
 
         返回分布的下限。
 

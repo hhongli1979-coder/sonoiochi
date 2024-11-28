@@ -27,16 +27,14 @@ mindspore.nn.probability.distribution.LogNormal
         - **ValueError** - `scale` 中元素小于0。
         - **TypeError** - `dtype` 不是float的子类。
 
-    .. py:method:: loc
-        :property:
+    .. py:property:: loc
 
         返回分布位置。
 
         返回：
             Tensor，分布的位置值。
 
-    .. py:method:: scale
-        :property:
+    .. py:property:: scale
 
         返回分布比例。
 

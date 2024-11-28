@@ -27,16 +27,14 @@ mindspore.nn.probability.distribution.Beta
         - **ValueError** - `concentration1` 或者 `concentration0` 中元素小于0。
         - **TypeError** - `dtype` 不是float的子类。
 
-    .. py:method:: concentration0
-        :property:
+    .. py:property:: concentration0
 
         返回concentration0（也称为 Beta 分布的 beta）。
 
         返回：
             Tensor，concentration0 的值。
 
-    .. py:method:: concentration1
-        :property:
+    .. py:property:: concentration1
 
         返回concentration1（也称为 Beta 分布的 alpha）。
 

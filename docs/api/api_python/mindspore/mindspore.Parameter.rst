@@ -61,13 +61,11 @@
         异常：
             - **TypeError** - 如果 `stage` 不是正整数。
 
-    .. py:method:: cache_enable
-        :property:
+    .. py:property:: cache_enable
 
         表示该参数是否开启缓存功能。
 
-    .. py:method:: cache_shape
-        :property:
+    .. py:property:: cache_shape
 
         如果使用缓存，则返回对应参数的缓存shape。
 
@@ -81,8 +79,7 @@
         返回：
             Parameter，返回克隆的新参数。
 
-    .. py:method:: comm_fusion
-        :property:
+    .. py:property:: comm_fusion
 
         获取此参数的通信算子的融合类型（int）。
 
@@ -95,8 +92,7 @@
         返回：
             Parameter，返回拷贝的新参数。
 
-    .. py:method:: data
-        :property:
+    .. py:property:: data
 
         返回参数对象。
 
@@ -124,39 +120,33 @@
             - **ValueError** - `layout` 长度小于6。
             - **TypeError** - `layout` 不是元组。
 
-    .. py:method:: inited_param
-        :property:
+    .. py:property:: inited_param
 
         用于调用 `init_data` 后，获取当前的Parameter。
 
         如果 `self` 是没有数据的Parameter，则默认返回为None；在调用 `init_data` 方法对Parameter初始化数据后，当前Parameter会被记录在此属性中。
 
-    .. py:method:: key
-        :property:
+    .. py:property:: key
 
         用于获取当前Parameter的唯一key值。
 
-    .. py:method:: layerwise_parallel
-        :property:
+    .. py:property:: layerwise_parallel
 
         获取此参数的逐层并行状态（bool）。
 
         在 `DATA_PARALLEL` 和 `HYBRID_PARALLEL` 模式下，如果 `layerwise_parallel` 为 ``True`` ，则广播和gradients通信将不会应用到参数。
 
-    .. py:method:: name
-        :property:
+    .. py:property:: name
 
         获取参数的名称。
 
-    .. py:method:: parallel_optimizer
-        :property:
+    .. py:property:: parallel_optimizer
 
         获取此参数的优化器并行状态（bool）。
 
         用于在 `AUTO_PARALLEL` 和 `SEMI_AUTO_PARALLEL` 模式下过滤权重切分操作。当在 `mindspore.set_auto_parallel_context()` 中启用优化器并行时，它才有效。
 
-    .. py:method:: parallel_optimizer_comm_recompute
-        :property:
+    .. py:property:: parallel_optimizer_comm_recompute
 
         获取此参数的优化器并行通信重计算状态（bool）。
 
@@ -166,8 +156,7 @@
             - 仅支持 `Graph` 模式。
             - 建议使用cell.recompute(parallel_optimizer_comm_recompute=True/False)去配置由优化器并行生成的 :class:`mindspore.ops.AllGather` 算子，而不是直接使用该接口。
 
-    .. py:method:: requires_grad
-        :property:
+    .. py:property:: requires_grad
 
         表示该参数是否需要求梯度进行更新。
 
@@ -197,13 +186,11 @@
             - `Parameter Server模式
               <https://www.mindspore.cn/docs/zh-CN/master/model_train/parallel/parameter_server_training.html>`_
 
-    .. py:method:: sliced
-        :property:
+    .. py:property:: sliced
 
         获取参数的切片状态。
 
-    .. py:method:: unique
-        :property:
+    .. py:property:: unique
 
         表示参数是否唯一。
 

@@ -18,8 +18,7 @@ mindspore.nn.probability.distribution.Categorical
     异常：
         - **ValueError** - `probs` 的秩为0或者其中所有元素的和不等于1。
 
-    .. py:method:: probs
-        :property:
+    .. py:property:: probs
 
         返回事件发生的概率。
 

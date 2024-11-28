@@ -1,7 +1,6 @@
 mindspore.Tensor.has_init
 =========================
 
-.. py:method:: mindspore.Tensor.has_init
-    :property:
+.. py:property:: mindspore.Tensor.has_init
 
     Tensor是否已经初始化。

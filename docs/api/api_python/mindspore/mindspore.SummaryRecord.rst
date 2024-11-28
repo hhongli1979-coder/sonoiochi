@@ -76,8 +76,7 @@ mindspore.SummaryRecord
 
         调用该函数以确保所有挂起事件都已写入到磁盘。
 
-    .. py:method:: log_dir
-        :property:
+    .. py:property:: log_dir
 
         获取日志文件的完整路径。
 

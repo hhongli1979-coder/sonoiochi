@@ -26,8 +26,7 @@ mindspore.nn.probability.bijector.PowerTransform
         - **ValueError** - `power` 中元素小于0或静态未知。
         - **TypeError** - `power` 中元素的数据类型不是float。
 
-    .. py:method:: power
-        :property:
+    .. py:property:: power
 
         返回指数。
 

@@ -1,8 +1,7 @@
 mindspore.Tensor.mH
 ====================
 
-.. py:method:: mindspore.Tensor.mH
-    :property:
+.. py:property:: mindspore.Tensor.mH
 
     访问此属性等价于调用self.adjoint()方法。
 

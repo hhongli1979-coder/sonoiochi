@@ -23,8 +23,7 @@ mindspore.nn.probability.distribution.Poisson
     异常：
         - **ValueError** - `rate` 中元素小于0。
 
-    .. py:method:: rate
-        :property:
+    .. py:property:: rate
 
         返回分布的 `rate` 参数。
 

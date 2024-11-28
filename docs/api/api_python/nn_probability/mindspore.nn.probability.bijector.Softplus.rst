@@ -21,8 +21,7 @@ mindspore.nn.probability.bijector.Softplus
     异常：
         - **TypeError** - sharpness中元素的数据类型不为float。
 
-    .. py:method:: sharpness
-        :property:
+    .. py:property:: sharpness
 
         返回映射的锐度因子。
 

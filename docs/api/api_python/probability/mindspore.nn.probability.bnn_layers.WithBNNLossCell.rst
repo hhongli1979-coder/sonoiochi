@@ -18,8 +18,7 @@ mindspore.nn.probability.bnn_layers.WithBNNLossCell
     输出：
         Tensor，任意 shape 的标量 Tensor。 
 
-    .. py:method:: backbone_network
-        :property:
+    .. py:property:: backbone_network
 
         返回backbone_network。
 

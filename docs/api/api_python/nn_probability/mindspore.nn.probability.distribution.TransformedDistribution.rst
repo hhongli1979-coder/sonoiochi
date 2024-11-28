@@ -25,32 +25,28 @@ mindspore.nn.probability.distribution.TransformedDistribution
         - **TypeError** - bijector不是Bijector类。
         - **TypeError** - distribution不是Distribution类。
 
-    .. py:method:: bijector
-        :property:
+    .. py:property:: bijector
 
         返回概率映射函数。
 
         返回：
             Bijector，概率映射函数。
 
-    .. py:method:: distribution
-        :property:
+    .. py:property:: distribution
 
         返回变化前的概率分布。
 
         返回：
             Distribution，变化前的概率分布。
 
-    .. py:method:: dtype
-        :property:
+    .. py:property:: dtype
 
         返回分布的数据类型。
 
         返回：
             mindspore.dtype，分布的数据类型。
 
-    .. py:method:: is_linear_transformation
-        :property:
+    .. py:property:: is_linear_transformation
 
         返回概率映射函数是否为线性映射。
 
