@@ -23,6 +23,7 @@
 #include "plugin/device/ascend/hal/device/ascend_gmem_adapter.h"
 #include "transform/symbol/acl_rt_symbol.h"
 #include "transform/symbol/symbol_utils.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace device {
@@ -287,14 +288,21 @@ bool AscendStreamMng::SyncStream(aclrtStream stream) const {
 }
 
 bool AscendStreamMng::SyncAllStreams() const {
-  for (size_t i = 0; i < streams_.size(); ++i) {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+    {kAscendDevice, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+  MS_EXCEPTION_IF_NULL(device_context);
+  device_context->device_res_manager_->CreateEventWithFlag(false, false);
+  for (size_t i = 1; i < streams_.size(); ++i) {
     const auto stream = streams_[i];
-    if (stream != nullptr && !SyncStream(stream)) {
-      MS_LOG(ERROR) << "SyncStream for stream id " << i << " failed.";
-      return false;
+    if (stream != nullptr) {
+      auto event = device_context->device_res_manager_->CreateEventWithFlag(false, false);
+      event->RecordEvent(i);
+      event->WaitEvent(kDefaultStreamIndex);
     }
   }
-  return true;
+  return SyncStream(kDefaultStreamIndex);
 }
 
 bool AscendStreamMng::SyncNotDefaultStreams() const {
