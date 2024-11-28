@@ -215,16 +215,16 @@ def test_pipeline_debug_mode_multi_epoch_cifar10_repeat_batch(my_debug_mode):
     epoch_count = 0
     sample_count = 0
     label_list = []
-    label_golden = [[0, 7, 8, 4, 9, 1, 9, 8, 6, 2, 7, 0, 2, 1, 7, 0],
-                    [1, 4, 4, 7, 9, 4, 7, 8, 3, 4, 3, 9, 4, 7, 3, 9],
-                    [0, 0, 5, 6, 6, 6, 5, 4, 7, 6, 9, 0, 3, 4, 3, 7],
-                    [2, 4, 0, 3, 1, 7, 7, 9, 9, 8, 7, 0, 6, 3, 7, 9],
-                    [0, 8, 7, 8, 1, 6, 4, 2, 6, 4, 9, 5, 3, 2, 5, 9],
-                    [2, 5, 3, 6, 2, 0, 7, 8, 3, 9, 6, 2, 4, 1, 5, 4],
-                    [5, 0, 9, 8, 6, 4, 9, 2, 0, 0, 0, 2, 7, 2, 6, 4],
-                    [6, 2, 7, 7, 2, 6, 9, 2, 8, 5, 7, 6, 6, 4, 6, 2],
-                    [0, 7, 2, 9, 8, 6, 7, 6, 0, 3, 2, 2, 6, 8, 8, 2],
-                    [4, 6, 6, 9, 8, 4, 6, 1, 0, 5, 5, 9, 2, 0, 8, 7]]
+    label_golden = [[8, 2, 5, 2, 9, 9, 8, 8, 7, 2, 2, 1, 9, 6, 9, 5],
+                    [6, 6, 8, 2, 4, 6, 9, 9, 3, 1, 5, 0, 6, 7, 7, 5],
+                    [1, 9, 8, 8, 8, 3, 9, 5, 7, 6, 4, 4, 7, 7, 1, 2],
+                    [4, 8, 8, 5, 3, 1, 8, 9, 6, 4, 9, 0, 3, 5, 1, 7],
+                    [2, 1, 5, 7, 6, 1, 6, 5, 5, 8, 6, 2, 0, 4, 8, 4],
+                    [8, 4, 0, 0, 3, 6, 3, 5, 0, 3, 7, 0, 6, 2, 9, 3],
+                    [9, 5, 4, 0, 7, 7, 9, 8, 9, 2, 6, 6, 3, 0, 5, 9],
+                    [0, 8, 7, 5, 5, 8, 0, 8, 6, 8, 8, 4, 9, 7, 9, 6],
+                    [1, 7, 4, 5, 9, 5, 3, 4, 8, 8, 8, 0, 6, 1, 1, 3],
+                    [5, 4, 3, 0, 2, 1, 1, 3, 1, 0, 8, 7, 9, 2, 4, 6]]
     for _ in range(num_epoch):
         row_count = 0
         label_list_per_epoch = []
@@ -394,18 +394,18 @@ def test_pipeline_debug_mode_multi_epoch_cifar10_zip_batch_repeat(my_debug_mode)
     epoch_count = 0
     sample_count = 0
     label_list = []
-    label_golden = [[5, 1, 3, 6, 2, 7, 5, 2, 1, 9],
-                    [3, 0, 9, 1, 1, 2, 5, 5, 6, 3],
-                    [5, 5, 8, 0, 8, 5, 4, 7, 2, 2],
-                    [2, 2, 4, 8, 1, 1, 3, 0, 5, 8],
-                    [1, 1, 0, 5, 5, 5, 8, 4, 4, 1],
-                    [8, 2, 9, 0, 8, 1, 6, 0, 1, 8],
-                    [7, 0, 6, 1, 6, 2, 7, 4, 2, 3],
-                    [9, 8, 0, 2, 7, 4, 1, 9, 8, 3],
-                    [7, 0, 2, 6, 2, 0, 2, 0, 7, 0],
-                    [4, 7, 7, 7, 6, 5, 3, 4, 5, 9],
-                    [1, 9, 7, 5, 7, 7, 2, 2, 9, 2],
-                    [8, 8, 5, 1, 4, 0, 5, 5, 6, 6]]
+    label_golden = [[0, 6, 6, 2, 5, 5, 6, 6, 6, 9],
+                    [7, 8, 6, 8, 9, 3, 4, 4, 7, 7],
+                    [7, 0, 3, 1, 9, 4, 4, 6, 1, 8],
+                    [2, 3, 9, 2, 4, 4, 5, 5, 9, 1],
+                    [4, 7, 4, 2, 0, 6, 1, 7, 5, 3],
+                    [0, 3, 9, 3, 7, 4, 4, 2, 9, 9],
+                    [9, 4, 7, 5, 8, 7, 9, 5, 9, 8],
+                    [0, 9, 9, 7, 5, 4, 3, 9, 1, 9],
+                    [9, 5, 7, 6, 8, 0, 5, 3, 9, 6],
+                    [8, 5, 2, 0, 2, 3, 9, 3, 4, 3],
+                    [0, 6, 0, 6, 7, 5, 2, 9, 5, 2],
+                    [7, 3, 6, 6, 8, 9, 1, 0, 7, 9]]
     for _ in range(num_epoch):
         row_count = 0
         label_list_per_epoch = []
@@ -523,7 +523,7 @@ def test_pipeline_debug_mode_multi_epoch_imagefolder_shuffle(my_debug_mode, my_s
         label_golden = list(range(0, 5)) * num_epoch
     else:
         # Random order is used, according to the seed value
-        label_golden = [2, 1, 3, 0, 4] + [3, 6, 2, 0, 3]
+        label_golden = [4, 3, 5, 0, 1] + [3, 2, 5, 1, 0]
     for _ in range(num_epoch):
         row_count = 0
         label_list_per_epoch = []
@@ -583,9 +583,9 @@ def test_pipeline_debug_mode_multi_epoch_imagefolder_repeat(my_debug_mode, plot=
     image_list = []
     label_list = []
     # Random order is used, according to the seed value
-    label_golden = [2, 1, 3, 0, 4] + [3, 6, 2, 0, 3] + \
-                   [5, 4, 0, 1, 0] + [0, 0, 1, 3, 5] + \
-                   [4, 5, 5, 2, 0] + [1, 2, 4, 4, 5]
+    label_golden = [4, 3, 5, 0, 1] + [3, 2, 5, 1, 0] + \
+                   [6, 0, 1, 2, 5] + [3, 4, 5, 1, 0] + \
+                   [3, 0, 4, 1, 6] + [0, 6, 3, 2, 5]
     for _ in range(num_epoch):
         row_count = 0
         label_list_per_epoch = []
@@ -695,7 +695,7 @@ def test_pipeline_debug_mode_multi_ep_im_batch_no_remainder(my_debug_mode, my_dr
     sample_count = 0
     image_list = []
     label_list = []
-    label_golden = [[2, 1], [3, 0], [4, 6]] + [[3, 6], [2, 0], [3, 5]] + [[5, 4], [0, 1], [0, 6]]
+    label_golden = [[4, 3], [5, 0], [1, 2]] + [[3, 2], [5, 1], [0, 6]] + [[6, 0], [1, 2], [5, 4]]
     for _ in range(num_epoch):
         row_count = 0
         label_list_per_epoch = []
@@ -756,7 +756,7 @@ def test_pipeline_debug_mode_multi_ep_im_batch_with_remainders(my_debug_mode, my
     sample_count = 0
     image_list = []
     label_list = []
-    label_golden = [[2, 1], [3, 0], [4, 6], [5]] + [[3, 6], [2, 0], [3, 5], [1]] + [[5, 4], [0, 1], [0, 6], [6]]
+    label_golden = [[4, 3], [5, 0], [1, 2], [6]] + [[3, 2], [5, 1], [0, 6], [4]] + [[6, 0], [1, 2], [5, 4], [3]]
     for _ in range(num_epoch):
         row_count = 0
         label_list_per_epoch = []
@@ -1044,10 +1044,10 @@ def test_pipeline_debug_mode_multi_epoch_cifar100_per_batch_map(my_debug_mode):
     epoch_count = 0
     sample_count = 0
     label_list = []
-    label_golden = [[30, 26, 59, 25], [51, 7, 89, 73], [50, 74, 56, 70],
-                    [23, 11, 3, 73], [96, 98, 31, 24], [9, 4, 86, 30],
-                    [35, 56, 59, 57], [43, 53, 87, 59], [58, 7, 95, 76],
-                    [27, 16, 69, 30], [21, 62, 67, 67], [78, 94, 58, 27]]
+    label_golden = [[13, 26, 73, 55], [7, 53, 14, 9], [93, 63, 76, 77],
+                    [83, 8, 20, 65], [86, 69, 26, 52], [14, 48, 77, 95],
+                    [58, 34, 52, 55], [40, 70, 29, 25], [13, 18, 76, 79],
+                    [59, 98, 66, 72], [91, 73, 24, 55], [34, 21, 89, 10]]
     for _ in range(num_epoch):
         row_count = 0
         label_list_per_epoch = []
