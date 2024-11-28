@@ -905,6 +905,12 @@ void AscendDeviceAddress::ClearDeviceMemory() {
 
 void AscendDeviceAddress::CopyDeviceToHost(void *dst, uint64_t size) const {
   MS_EXCEPTION_IF_NULL(dst);
+  void *real_addr = GetDevicePtr();
+  if (address_common_->tensor_storage_info_ != nullptr) {
+    auto offset_size = GetDataTypeSize(type_id()) * address_common_->tensor_storage_info_->storage_offset;
+    real_addr = static_cast<char *>(real_addr) + offset_size;
+    MS_LOG(DEBUG) << "DST offset size " << offset_size;
+  }
   const auto hete_info = kernel_tensor_ == nullptr ? nullptr : kernel_tensor_->heterogeneous_info();
   if (hete_info != nullptr) {
     if (hete_info->host_ptr_ == nullptr) {
@@ -917,7 +923,7 @@ void AscendDeviceAddress::CopyDeviceToHost(void *dst, uint64_t size) const {
     SyncMemory(dst, hete_info->host_ptr_, size, ACL_MEMCPY_HOST_TO_HOST);
   } else {
     MS_EXCEPTION_IF_NULL(GetDevicePtr());
-    SyncMemory(dst, GetDevicePtr(), size, ACL_MEMCPY_DEVICE_TO_HOST);
+    SyncMemory(dst, real_addr, size, ACL_MEMCPY_DEVICE_TO_HOST);
   }
 }
 

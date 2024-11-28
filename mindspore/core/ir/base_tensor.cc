@@ -251,6 +251,9 @@ void BaseTensor::ExecuteLazyTask() const {
   }
 
   if (contiguous_callback_ != nullptr && storage_info() != nullptr) {
+    if (data().size() == 1) {
+      return;
+    }
     device_sync_ = contiguous_callback_(device_address());
     device_sync_->set_original_ref_count(SIZE_MAX);
     device_sync_->ResetRefCount();
