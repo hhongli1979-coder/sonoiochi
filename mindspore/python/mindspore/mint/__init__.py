@@ -279,6 +279,7 @@ from mindspore.ops.auto_generate import argmin_ext as argmin
 # 115
 
 # 116
+from mindspore.ops.auto_generate import empty_like
 
 # 117
 
@@ -2079,6 +2080,7 @@ __all__ = [
     # 115
 
     # 116
+    'empty_like',
 
     # 117
 
