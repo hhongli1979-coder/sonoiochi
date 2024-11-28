@@ -73,6 +73,7 @@ const char kGetJitBpropGraph[] = "get_jit_bprop_graph";
 const char kRewriterAfterJitBprop[] = "rewriter_after_jit_bprop_graph";
 const char kEliminateSpecialOpNode[] = "eliminate_special_op_node";
 const char kValidate[] = "validate";
+const char kInitCommGroup[] = "init_comm_group";
 const char kLoadMindir[] = "load_mindir";
 const char kInferMindir[] = "infer_mindir";
 const char kModifyMindirGraph[] = "modify_mindir_graph";

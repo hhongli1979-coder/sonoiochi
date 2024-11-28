@@ -1853,6 +1853,10 @@ bool ValidateAction(const ResourcePtr &resource) {
   return res;
 }
 
+bool InitCommGroupAction(const ResourcePtr &resource) {
+  return InitCommGroupPass(resource);
+}
+
 bool SetMindIRGraphAction(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   resource->set_is_load(true);
@@ -2081,6 +2085,7 @@ std::vector<ActionItem> MindIRPipeline() {
   (void)actions.emplace_back(std::make_pair(kModifyMindirGraph, ModifyGraphGeneratedByMindIR));
   (void)actions.emplace_back(std::make_pair(kInferMindir, InferMindIR));
   (void)actions.emplace_back(std::make_pair(kValidate, ValidateAction));
+  (void)actions.emplace_back(std::make_pair(kInitCommGroup, InitCommGroupAction));
   return actions;
 }
 }  // namespace pipeline

@@ -204,6 +204,9 @@ bool CollectiveManager::Initialize() {
     RETURN_IF_FALSE_WITH_LOG(CreateCommunicationGroup(group_name, global_group_ranks_),
                              "Failed to create group " + group_name);
     PROF_END(CreateGlobalCommunicationGroup);
+
+    // step 5: init global communication group.
+    InitCommunicationGroup(group_name);
   }
   MS_LOG(INFO) << "Start initializing hccl watchdog on device side...";
   RETURN_IF_FALSE_WITH_LOG(
@@ -385,8 +388,34 @@ bool CollectiveManager::CreateCommunicationGroup(const std::string &group_name,
     }
     PROF_END(BroadcastUniqueID);
   }
-
+  PROF_END(distributed_create_group);
+  return ret;
+}
+bool CollectiveManager::InitCommunicationGroup(const std::string &group_name, int32_t hccl_buffsize) {
   // Step 5: Initialize communication group on the device side.
+  CommunicationGroupPtr group = device_comm_lib_instance_->GetGroup(group_name);
+
+  auto ascend_group = std::dynamic_cast<AscendCommunicationGroupPtr>(group);
+  if (ascend_group) {
+    if (hccl_buffsize > 0) {
+      ascend_group->SetHcclBuffsize(hccl_buffsize);
+    } else {
+      static std::string hccl_buffer_size_env = common::GetEnv("HCCL_BUFFSIZE");
+      if (!hccl_buffer_size_env.empty()) {
+        MS_LOG(INFO) << "The hccl buff size is: " << hccl_buffer_size_env;
+        int hccl_buffer_size = 0;
+        try {
+          hccl_buffer_size = stoi(hccl_buffer_size_env);
+        } catch (const std::exception &e) {
+          MS_LOG(EXCEPTION) << "Invalid argument: " << e.what() << " when parse " << hccl_buffer_size_env;
+        }
+        if (hccl_buffer_size < 0) {
+          MS_LOG(EXCEPTION) << "the value of `HCCL_BUFFSIZE` must be greater than zero.";
+        }
+        ascend_group->SetHcclBuffsize(hccl_buffer_size);
+      }
+    }
+  }
   std::function<bool()> init_device_comm_group_func = [&, this]() {
     MS_EXCEPTION_IF_NULL(device_ctx_);
     device_ctx_->Initialize();
@@ -398,14 +427,13 @@ bool CollectiveManager::CreateCommunicationGroup(const std::string &group_name,
   int64_t comm_init_timout = GetCommunicatorInitTimeout();
   PROF_START(InitDeviceCommunicator);
   // Initialize communication group on the device side in thread with timeout limit.
-  ret = ExecuteFuncInThread(init_device_comm_group_func, comm_init_timout, "init_device_comm_group_func",
+  bool ret = ExecuteFuncInThread(init_device_comm_group_func, comm_init_timout, "init_device_comm_group_func",
                             "to initialize communicator for group " + group_name);
   PROF_END(InitDeviceCommunicator);
   if (!ret) {
     MS_LOG(ERROR) << "Failed to create comm group on device side for " << group_name;
   }
 
-  PROF_END(distributed_create_group);
   MS_LOG(WARNING) << "End initialize communication group on the device side: " << group_name;
   return ret;
 }

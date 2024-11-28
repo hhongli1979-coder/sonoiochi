@@ -1214,6 +1214,49 @@ bool ValidatePass(const ResourcePtr &resource) {
   Validate(func_graph);
   return true;
 }
+bool InitCommGroupPass(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  auto func_graph = resource->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  auto nodes = TopoSort(func_graph);
+  std::map<std::string, std::vector<AnfNodePtr>> comm_ops_group;
+  for (auto node : nodes) {
+    if (node->isa<CNode>() && common::AnfAlgo::IsCommunication(node) &&
+        common::AnfAlgo::HasNodeAttr(kAttrGroup, node->cast<CNode>())) {
+      auto group_name = common::AnfAlgo::GetNodeAttr<std::string>(kAttrGroup, node->cast<CNode>())
+      if (comm_ops_group.find(group_name) == comm_ops_group.end()) {
+        comm_ops_group[group_name] = {node};
+      } else {
+        comm_ops_group[group_name].emplace_back(node);
+      }
+    }
+  }
+  int32_t p2p_buffsize = -1;
+  int32_t all2all_buffsize = -1;
+  auto instance = distributed::collective::CollectiveManager::instance();
+  auto init_order = instance->GetInitOrder();
+  for (auto group_name : init_order) {
+    bool is_p2p = true;
+    bool is_all2all = false;
+    for (auto comm_node : comm_ops_group[group_name]) {
+      auto node_name = AnfUtils::GetCNodeName(comm_node);
+      if (p2p_buffsize < 0 || (node_name != "Send" && node_name != "Receive")) {
+        is_p2p = false;
+      }
+      if (all2all_buffsize > 0 && node_name == "All2All") {
+        is_all2all = true;
+      }
+    }
+    if (is_p2p) {
+      instance->InitCommunicationGroup(group_name, p2p_buffsize);
+    } else if (is_all2all) {
+      instance->InitCommunicationGroup(group_name, all2all_buffsize);
+    } else {
+      instance->InitCommunicationGroup(group_name);
+    }
+  }
+  return true;
+}
 
 bool GradPartialTransformPass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
