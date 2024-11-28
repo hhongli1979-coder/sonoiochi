@@ -431,7 +431,6 @@ void GEBackend::ConstructOutputs(const KernelGraphPtr &func_graph, std::vector<t
       auto device_address = output_node_tensor_map[output_addr->pointer_ref_count()];
       tensor_device_address->set_pointer_ref_count(device_address->pointer_ref_count());
       tensor_device_address->set_need_sync_user_data(device_address->need_sync_user_data());
-      output_addr->SetDevicePtr(nullptr);
     } else {
       output_node_tensor_map[output_addr->pointer_ref_count()] = tensor_device_address;
       output_addr->Swap(tensor_device_address.get());
