@@ -722,6 +722,7 @@ void GeGraphExecutor::AllocGEInputOutputMemory(const KernelGraphPtr &graph) cons
     auto io_index = ge_message_manager_.GetSummary(graph_name).io_indexes;
 
     for (auto io : io_index) {
+      output_datas[io.second]->set_is_ptr_persisted(input_datas[io.first]->is_ptr_persisted());
       if (output_datas[io.second]->GetPtr() != nullptr) {
         if (output_datas[io.second]->GetPtr() != input_datas[io.first]->GetPtr()) {
           MS_LOG(INFO) << "The io_index[" << io.first << ", " << io.second << "] ptr is already exist and not same.";
@@ -730,7 +731,6 @@ void GeGraphExecutor::AllocGEInputOutputMemory(const KernelGraphPtr &graph) cons
       }
 
       output_datas[io.second]->set_pointer_ref_count(input_datas[io.first]->pointer_ref_count());
-      output_datas[io.second]->set_is_ptr_persisted(input_datas[io.first]->is_ptr_persisted());
     }
   }
 
