@@ -511,7 +511,8 @@ void MetaServerNode::UpdateTopoState() {
 
       nodes_mutex_.unlock();
       static const size_t interval = 3;
-      (void)sleep(interval);
+//      (void)sleep(interval);
+      SleepBasedOnScale(interval);
     }
   } catch (const std::exception &e) {
     nodes_mutex_.unlock();
