@@ -417,10 +417,7 @@ void GEBackend::ConstructOutputs(const KernelGraphPtr &func_graph, std::vector<t
     auto tensor_device_address =
       device_context->graph_executor_->CreateDeviceAddress(kernel_tensor, output_addr->is_ptr_persisted());
     MS_EXCEPTION_IF_NULL(tensor_device_address);
-    MS_LOG(DEBUG) << "Create device tensor:" << tensor_device_address << ", size: " << kernel_tensor->size()
-                  << " type:" << tensor_device_address->type_id()
-                  << " output node:" << output_node->fullname_with_scope() << " output index:" << idx
-                  << ", origin output device tensor: " << output_addr;
+
     if (output_addr->is_ptr_persisted()) {
       // device_tensor persisted or format not same -> device_copy
       if (!Copy(tensor_device_address.get(), output_addr.get())) {
@@ -435,6 +432,11 @@ void GEBackend::ConstructOutputs(const KernelGraphPtr &func_graph, std::vector<t
       output_node_tensor_map[output_addr->pointer_ref_count()] = tensor_device_address;
       output_addr->Swap(tensor_device_address.get());
     }
+
+    MS_LOG(DEBUG) << "Create device tensor:" << tensor_device_address << ", size: " << kernel_tensor->size()
+                  << ", type:" << tensor_device_address->type_id() << ", ptr: " << tensor_device_address->GetPtr()
+                  << ", output node:" << output_node->fullname_with_scope() << " output index:" << idx
+                  << ", origin output device tensor: " << output_addr;
 
     out_tensor->set_device_address(tensor_device_address);
     out_tensor->set_need_release_device_mem(true);
