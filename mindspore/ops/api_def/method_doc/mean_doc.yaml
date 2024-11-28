@@ -32,7 +32,6 @@ mean:
           the shape of output is :math:`(x_0, x_3, ..., x_R)`.
     
     Raises:
-        TypeError: If `x` is not a Tensor.
         TypeError: If `axis` is not one of the following: int, tuple, list or Tensor.
         TypeError: If `keep_dims` is not a bool.
         ValueError: If `axis` is out of range.
@@ -84,7 +83,7 @@ mean:
           [ 8.]
           [10.]]]
     
-    .. method:: Tensor.mean(self, axis=None, keep_dims=False) -> Tensor
+    .. method:: Tensor.mean(axis=None, keep_dims=False) -> Tensor
         :noindex:
     
     Reduces all dimension of a tensor by averaging all elements in the dimension, by default.
