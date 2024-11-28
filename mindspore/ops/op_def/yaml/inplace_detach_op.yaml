@@ -1,0 +1,16 @@
+#operator inplace_detach
+inplace_detach:
+  args:
+    input:
+      dtype: tensor
+  returns:
+    output:
+      dtype: tensor
+      inplace: input
+  function:
+    name: detach_
+  dispatch:
+    enable: True
+    Ascend: InplaceDetachAscend
+    GPU: InplaceDetachGPU
+    CPU: InplaceDetachCPU
