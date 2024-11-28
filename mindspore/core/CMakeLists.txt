@@ -121,10 +121,12 @@ set(CORE_SRC_LIST
         )
 add_library(mindspore_core SHARED ${CORE_OBJECT_LIST})
 
-if(ENABLE_NATIVE_PROTOBUF)
-    target_link_libraries(mindspore_core PRIVATE ${PROTOBUF_LIB})
-elseif(NOT TARGET_AOS_ARM AND NOT ANDROID_NDK)
-    target_link_libraries(mindspore_core PRIVATE mindspore::protobuf)
+if(NOT TARGET_AOS_ARM AND NOT ANDROID_NDK)
+    if(NOT ENABLE_NATIVE_PROTOBUF)
+        target_link_libraries(mindspore_core PRIVATE mindspore::protobuf)
+    elseif()
+        target_link_libraries(mindspore_core PRIVATE mindir_proto_mid ${PROTOBUF_LIB})
+    endif()
 endif()
 
 target_link_libraries(mindspore_core PRIVATE securec)

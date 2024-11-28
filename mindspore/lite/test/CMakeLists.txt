@@ -240,12 +240,12 @@ if(MSLITE_ENABLE_CONVERTER AND (NOT MSLITE_ENABLE_RUNTIME_CONVERT))
                 proto_mid
                 ccsrc_src_mid
                 converter_src_mid
-                mindspore::protobuf
+                ${PROTOBUF_LIB}
                 mindspore::json
                 -Wl,--whole-archive mindspore_core -Wl,--no-whole-archive
                 mindspore_ops
                 mindspore::glog
-                mindspore::flatbuffers
+                ${FLAT_BUFFERS}
                 preprocess_mid
                 config_parser_mid
                 coder_mid

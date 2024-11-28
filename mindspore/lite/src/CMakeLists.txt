@@ -563,16 +563,23 @@ if(MSLITE_ENABLE_RUNTIME_CONVERT)
             quantizer_mid fusion_mid proto_mid graph_pass_mid preprocess_mid
             cpu_kernel_mid ccsrc_src_mid converter_src_mid lite_exporter_mid
             config_parser_mid mslite_converter_plugin mindspore_core mindspore_ops coder_mid
-            mindir_serializer_mid mindspore::protobuf ${SECUREC_LIBRARY})
+            mindir_serializer_mid ${PROTOBUF_LIB} ${SECUREC_LIBRARY})
     target_link_libraries(mindspore-lite_static
             quantizer_mid fusion_mid proto_mid graph_pass_mid preprocess_mid
             cpu_kernel_mid ccsrc_src_mid converter_src_mid lite_exporter_mid
             config_parser_mid mslite_converter_plugin mindspore_core mindspore_ops coder_mid
-            mindir_serializer_mid mindspore::protobuf ${SECUREC_LIBRARY})
-    target_link_libraries(mindspore-lite
-            ccsrc_debug_common_mid_ mindir_proto_mid _mindspore_transform_express_ir_obj)
-    target_link_libraries(mindspore-lite_static
-            ccsrc_debug_common_mid_ mindir_proto_mid _mindspore_transform_express_ir_obj)
+            mindir_serializer_mid ${PROTOBUF_LIB} ${SECUREC_LIBRARY})
+    if(NOT ENABLE_NATIVE_PROTOBUF)
+        target_link_libraries(mindspore-lite
+                ccsrc_debug_common_mid_ mindir_proto_mid _mindspore_transform_express_ir_obj)
+        target_link_libraries(mindspore-lite_static
+                ccsrc_debug_common_mid_ mindir_proto_mid _mindspore_transform_express_ir_obj)
+    else()
+        target_link_libraries(mindspore-lite
+                ccsrc_debug_common_mid_ _mindspore_transform_express_ir_obj)
+        target_link_libraries(mindspore-lite_static
+                ccsrc_debug_common_mid_ _mindspore_transform_express_ir_obj)
+    endif()
 endif()
 
 if(SUPPORT_CUDA AND NOT (MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE))
