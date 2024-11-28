@@ -30,11 +30,9 @@ AscendNativeBoostBuilder::~AscendNativeBoostBuilder() {}
 void AscendNativeBoostBuilder::Initialize() {
   anb_lib_name_ = device::ascend::GetCurrentDir() + "/ascend/libms_ascend_native_boost.so";
 #ifndef _WIN32
-  dlopen("libms_kernels_internal.so", RTLD_GLOBAL | RTLD_LAZY);
   lib_ptr_ = dlopen(anb_lib_name_.c_str(), RTLD_GLOBAL | RTLD_LAZY);
   std::string err_msg = GetDlErrorMsg();
 #else
-  LoadLibrary("libms_kernels_internal.so");
   lib_ptr_ = LoadLibrary(anb_lib_name_.c_str());
   std::string err_msg = std::to_string(GetLastError());
 #endif
