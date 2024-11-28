@@ -758,8 +758,7 @@ static bool InferListAppend(CallNode *call_node, GraphBuilder *parent) {
   // update frame status and record side-effect
   bool is_referenced = false;
   parent->ReplaceAll(old_node, new_node, &is_referenced);
-  const auto &replace_map = parent->GetGraph()->GetSideEffect()->data()->modified_and_replaced_map();
-  bool is_new_var = self->GetOpcode() == BUILD_LIST && replace_map.find(self) == replace_map.end();
+  bool is_new_var = CheckNewVar(parent->GetGraph()->GetSideEffect()->GetSource(self));
   if (!is_new_var || is_referenced || self == new_element) {
     parent->GetGraph()->GetSideEffect()->data()->RecordModifiedAndReplacedNode(old_node, new_node);
     RecordBuiltinMethodSideEffect(parent->GetGraph(), call_node, "append", parent->trace_flag());
@@ -803,8 +802,7 @@ static bool InferListMethodWithSideEffect(CallNode *call_node, GraphBuilder *par
   auto old_node = self;
   bool is_referenced = false;
   parent->ReplaceAll(old_node, new_node, &is_referenced);
-  const auto &replace_map = parent->GetGraph()->GetSideEffect()->data()->modified_and_replaced_map();
-  bool is_new_var = self->GetOpcode() == BUILD_LIST && replace_map.find(self) == replace_map.end();
+  bool is_new_var = CheckNewVar(parent->GetGraph()->GetSideEffect()->GetSource(self));
   if (!is_new_var || is_referenced || !is_safe_replace(call_node, parent)) {
     parent->GetGraph()->GetSideEffect()->data()->RecordModifiedAndReplacedNode(old_node, new_node);
     RecordBuiltinMethodSideEffect(parent->GetGraph(), call_node, method_name, parent->trace_flag());
@@ -945,8 +943,7 @@ static bool InferDictPop(CallNode *call_node, GraphBuilder *parent) {
   // update frame status and record side-effect
   bool is_referenced = false;
   parent->ReplaceAll(old_node, new_node, &is_referenced);
-  const auto &replace_map = parent->GetGraph()->GetSideEffect()->data()->modified_and_replaced_map();
-  bool is_new_var = self->GetOpcode() == BUILD_MAP && replace_map.find(self) == replace_map.end();
+  bool is_new_var = CheckNewVar(parent->GetGraph()->GetSideEffect()->GetSource(self));
   if (!is_new_var || is_referenced) {
     parent->GetGraph()->GetSideEffect()->data()->RecordModifiedAndReplacedNode(old_node, new_node);
     RecordBuiltinMethodSideEffect(parent->GetGraph(), call_node, "pop", parent->trace_flag());
@@ -1030,8 +1027,12 @@ static void TensorAssignValue(CallNode *call_node, GraphBuilder *parent, ValueNo
   bool is_referenced = false;
   parent->ReplaceAll(old_node, new_node, &is_referenced);
   parent->ReplaceAll(call_node, new_node, &is_referenced);
-  parent->GetGraph()->GetSideEffect()->data()->RecordModifiedAndReplacedNode(old_node, new_node);
-  parent->GetGraph()->GetSideEffect()->Record(call_node, type, name);
+
+  bool is_new_var = CheckNewVar(parent->GetGraph()->GetSideEffect()->GetSource(old_node));
+  if (!is_new_var || is_referenced) {
+    parent->GetGraph()->GetSideEffect()->data()->RecordModifiedAndReplacedNode(old_node, new_node);
+    parent->GetGraph()->GetSideEffect()->Record(call_node, type, name);
+  }
 }
 
 bool InferTensorAssignValue(CallNode *call_node, GraphBuilder *parent) {

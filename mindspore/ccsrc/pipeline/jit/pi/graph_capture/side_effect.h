@@ -47,7 +47,6 @@ class SideEffectData {
   const auto &attr_cache() const { return attr_cache_; }
   const auto &global_cache() const { return global_cache_; }
   const auto &id_map() const { return id_map_; }
-  const auto &modified_and_replaced_map() const { return modified_and_replaced_map_; }
 
   // track object and nodes
   void Track(PyObject *ptr, ValueNode *node) { (ptr ? (void)id_map_[ptr].insert(node) : (void)0); }
@@ -76,9 +75,6 @@ class SideEffectData {
   // an unique map that record python object and nodes in the whole compilation
   // used to resolve object consistency
   std::map<PyObject *, std::set<ValueNode *>> id_map_;
-
-  // an unique map of new value(key) and old_value(value)
-  std::map<ValueNode *, ValueNode *> modified_and_replaced_map_;
 
   // optimization cache, record modified object
   // if record is reset, clean cache
