@@ -385,8 +385,9 @@ void GEBackend::ConstructOutputs(const KernelGraphPtr &func_graph, std::vector<t
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(outputs);
   auto graph_outputs = common::AnfAlgo::GetAllOutputWithIndex(func_graph->output());
-  // map of output_node device address and corresponding tensor, for condition two or more output is same
-  mindspore::HashMap<device::PointerRefCountPtr, tensor::TensorPtr> output_node_tensor_map;
+  // map of output_node ptr and corresponding tensor, for same output condition
+  // 1. same device_address; 2. io_index, same pointer_ref_count
+  mindspore::HashMap<PointerRefCountPtr, tensor::TensorPtr> output_node_tensor_map;
   for (size_t i = 0; i < graph_outputs.size(); ++i) {
     const auto &[output_node, idx] = common::AnfAlgo::FetchRealNodeSkipMonadControl(graph_outputs[i]);
     if (HasAbstractMonad(output_node)) {
