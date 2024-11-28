@@ -41,7 +41,7 @@
 namespace mindspore {
 namespace parse {
 extern bool ConvertData(const py::object &obj, mindspore::ValuePtr *data, bool use_signature,
-                        const mindspore::TypePtr &dtype, bool forbid_reuse);
+                        const mindspore::TypePtr &dtype, bool forbid_reuse, bool is_compiling);
 }
 
 namespace abstract {
@@ -390,7 +390,7 @@ mindspore::ValuePtr convertData(py::object param_obj, bool is_stub, ops::OpDef *
       return nullptr;
     }
   } else {
-    if (!mindspore::parse::ConvertData(param_obj, &converted, false, nullptr, false)) {
+    if (!mindspore::parse::ConvertData(param_obj, &converted, false, nullptr, false, true)) {
       MS_LOG(EXCEPTION) << "Fail to convert the " << i << "th argument, args[" << i << "]: " << py::str(param_obj);
       return nullptr;
     }

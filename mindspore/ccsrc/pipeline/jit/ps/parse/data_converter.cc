@@ -67,7 +67,8 @@ static constexpr int kBit64 = 64;
 
 class DataConvertFunc {
  public:
-  explicit DataConvertFunc(InstanceConvertFunc convert_func) : convert_func_(std::move(convert_func)) {}
+  explicit DataConvertFunc(InstanceConvertFunc convert_func, bool is_compiling = false)
+      : convert_func_(std::move(convert_func)), is_compiling_(is_compiling) {}
 
   virtual ~DataConvertFunc() = default;
 
@@ -83,6 +84,7 @@ class DataConvertFunc {
 
  private:
   InstanceConvertFunc convert_func_ = nullptr;
+  bool is_compiling_ = false;
 };
 
 using DataConvertFuncPtr = std::shared_ptr<DataConvertFunc>;
@@ -733,15 +735,15 @@ ValuePtr ObjCast(const py::object &obj) {
   return obj.cast<T>();
 }
 
-static const std::vector<DataConvertFuncPtr> &GetDataConvertFuncs() {
+static const std::vector<DataConvertFuncPtr> &GetDataConvertFuncs(bool is_compiling) {
   // Convert data by python object type.
   static const std::vector<DataConvertFuncPtr> data_convert_funcs{
     // AdapterTensor needs to be processed before Tensor because it inherits from Tensor.
     std::make_shared<ByFuncDataConvertFunc>(IsStubTensor, ConvertStubTensor),
     std::make_shared<ByFuncDataConvertFunc>(IsNamedTuple, ConvertNamedTuple),
-    std::make_shared<ByTypeDataConvertFunc<Tensor>>(ConvertTensor),
+    std::make_shared<ByTypeDataConvertFunc<Tensor>>(ConvertCompilingTensor),
     std::make_shared<ByAttrDataConvertFunc>(ConvertMsClass, PYTHON_MS_CLASS),
-    std::make_shared<ByTypeDataConvertFunc<BaseTensor>>(ConvertBaseTensor),
+    std::make_shared<ByTypeDataConvertFunc<BaseTensor>>(ObjCast<BaseTensorPtr>),
     std::make_shared<ByTypeDataConvertFunc<py::tuple>>(ConvertTuple),
     std::make_shared<ByTypeDataConvertFunc<py::list>>(ConvertList),
     std::make_shared<ByTypeDataConvertFunc<py::bool_>>(PyCast<BoolImm, bool>),
@@ -802,7 +804,8 @@ void RemoveRecomputeScope(const FuncGraphPtr &func_graph) {
 }
 }  // namespace
 
-bool ConvertData(const py::object &obj, ValuePtr *data, bool use_signature, const TypePtr &dtype, bool forbid_reuse) {
+bool ConvertData(const py::object &obj, ValuePtr *data, bool use_signature, const TypePtr &dtype, bool forbid_reuse,
+                 bool is_compiling) {
   // Check parameter valid
   if (data == nullptr) {
     MS_LOG(ERROR) << "The value pointer should not be null.";
@@ -810,7 +813,7 @@ bool ConvertData(const py::object &obj, ValuePtr *data, bool use_signature, cons
   }
   ValuePtr converted = nullptr;
   bool matched = false;
-  const auto &converters = GetDataConvertFuncs();
+  const auto &converters = GetDataConvertFuncs(is_compiling);
   for (auto &converter : converters) {
     if (converter->Matched(obj)) {
       converted = converter->ConvertPyObject(obj, use_signature, dtype);
@@ -1130,7 +1133,7 @@ void ClearObjectCache() {
 }  // namespace data_converter
 
 ValuePtr DataConverter::ConvertData(const py::object &obj) {
-  const auto &convert_funcs = GetDataConvertFuncs();
+  const auto &convert_funcs = GetDataConvertFuncs(true);
   for (auto &convert_func : convert_funcs) {
     if (convert_func->Matched(obj)) {
       return convert_func->ConvertPyObject(obj, use_signature_, dtype_, args_value_list_);
