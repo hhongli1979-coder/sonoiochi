@@ -25,6 +25,8 @@
 #include "op_def/auto_generate/gen_ops_def.h"
 #include "pybind_api/hal/comm_handle_py.h"
 #include "pybind_api/ir/tensor_func_reg.h"
+#include "frontend/expander/bprop/bprop_irbuilder.h"
+#include "mindspore/ops/kernel/functions/auto_grad_guard.h"
 ${include_op_header}
 
 namespace mindspore::pynative {
