@@ -257,6 +257,7 @@ void UpdateCreationType(const ValuePtrList &flatten_outputs) {
         return;
       }
       view_meta->set_creation_type(CreationType::kCustomBprop);
+      view_meta->set_version_attr(output_tensor->version().current_version());
     }
   }
 }
@@ -438,9 +439,6 @@ ValuePtrList HookBackwardNode::CallBackward(const ValuePtrList &grads) {
                                      name(), false);
   runtime::Pipeline::Get().WaitFrontend();
   MS_LOG(DEBUG) << "Begin HookBackwardNode CallBackward ";
-  if (check_func_ != nullptr) {
-    check_func_(name());
-  }
   auto gradient = ValueListToValue(grads, out_abstract_);
   const auto &device_target = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   // Python grad func can not process None, we need to convert None to zero tensor.
@@ -474,9 +472,6 @@ ValuePtrList GraphBackwardNode::CallBackward(const ValuePtrList &grads) {
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kRunExpanderFunc,
                                      name(), false);
   MS_LOG(DEBUG) << "Begin GraphBackwardNode CallBackward ";
-  if (check_func_ != nullptr) {
-    check_func_(name());
-  }
   MS_LOG(DEBUG) << PyNativeAlgo::Common::PrintDebugInfo(grads, "bprop cut input grads: ");
   auto graph_call_back =
     PyNativeAlgo::AutoGradUtil::CreateGraphCallBack(func_graph_, cache_key_, graph_call_condition_);
@@ -880,8 +875,11 @@ void FuncGrad::BackPropagate() {
     }
     auto gradient_out = fn->CallBackward(gradient_in);
     MS_LOG(DEBUG) << PyNativeAlgo::Common::PrintDebugInfo(gradient_out, "Begin print gradient out: ");
-    if (gradient_out.size() != fn->next_edges().size()) {
-      MS_LOG(EXCEPTION) << "Fn gradient size should be same as next edges size";
+    if (gradient_out.size() < fn->next_edges().size()) {
+      MS_LOG(EXCEPTION) << "Fn gradient size should larger than next edges size, but got " << gradient_out.size()
+                        << " vs " << fn->next_edges().size()
+                        << ". This may because your network has self defined bprop function which args of construct "
+                           "function not same as bprop function outputs, please check it";
     }
     for (size_t i = 0; i < fn->next_edges().size(); ++i) {
       const auto &next_edge = fn->next_edges()[i];

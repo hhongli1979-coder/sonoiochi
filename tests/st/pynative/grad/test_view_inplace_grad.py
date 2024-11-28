@@ -277,6 +277,14 @@ class MultiOutputViewCopyNet(nn.Cell):
         return view
 
 
+class MultiOutputViewCopyNet2(nn.Cell):
+    def construct(self, x, y):
+        view1 = mint.split(x, 2)
+        view2 = view1[0]
+        view2.copy_(y)
+        return view2
+
+
 class LeafViewCopyNet(nn.Cell):
     def construct(self, x, y):
         x.copy_(y)
@@ -287,6 +295,32 @@ class OverlapViewCopyNet(nn.Cell):
         x.copy_(y)
         return x
 
+class MsViewInplaceHasBprop(nn.Cell):
+    def construct(self, x, y):
+        z = x * 2
+        b = as_strided(z, (3, 3), (3, 1))
+        b.copy_(y)
+        return b
+
+    def bprop(self, x, y, out, dout):
+        a = Tensor([[2.0, 2.0, 2.0], [2.0, 2.0, 2.0], [2.0, 2.0, 2.0]])
+        b = Tensor([[2.0, 2.0, 2.0], [2.0, 2.0, 2.0], [2.0, 2.0, 2.0]])
+        return a, b
+
+
+class TorchViewInplaceHasBprop(torch.autograd.Function):
+    @staticmethod
+    def forward(ctx, x, y):
+        z = x*2
+        b = z.as_strided((3, 3), (3, 1))
+        b.copy_(y)
+        return b
+
+    @staticmethod
+    def backward(ctx, grad_output):
+        a = torch.tensor(np.array([[2.0, 2.0, 2.0], [2.0, 2.0, 2.0], [2.0, 2.0, 2.0]]).astype(np.float32))
+        b = torch.tensor(np.array([[2.0, 2.0, 2.0], [2.0, 2.0, 2.0], [2.0, 2.0, 2.0]]).astype(np.float32))
+        return a, b
 
 @arg_mark(plat_marks=['platform_ascend'],
           level_mark='level0',
@@ -579,6 +613,34 @@ def test_as_strided_overlap_grad():
           level_mark='level0',
           card_mark='onecard',
           essential_mark='essential')
+def test_view_inplace_with_bprop():
+    """
+    Feature: Test view inplace grad with bprop.
+    Description: test view copy grad with bprop.
+    Expectation: No exception.
+    """
+    x1_np = np.array([[1.0, 3.0, 4.0], [2.0, 2.0, 2.0], [2.0, 3.0, 4.0]]).astype(np.float32)
+    y1_np = np.array([[2.0, 2.0, 2.0], [2.0, 2.0, 2.0], [2.0, 2.0, 2.0]]).astype(np.float32)
+    x1_ms = Tensor(x1_np)
+    y1_ms = Tensor(y1_np)
+    sens = Tensor([[1., 1., 1.], [1., 1., 1.], [1., 1., 1.]])
+    net1 = MsViewInplaceHasBprop()
+    net1.set_inputs()
+    grad_fn1 = GradOfAllInputs(net1, sens_param=True)
+    grads1 = grad_fn1(x1_ms, y1_ms, sens)
+
+    x1_torch = torch.tensor(x1_np, requires_grad=True)
+    y1_torch = torch.tensor(x1_np, requires_grad=True)
+    out_torch = TorchViewInplaceHasBprop.apply(x1_torch, y1_torch)
+    out_torch.sum().backward()
+    np.testing.assert_almost_equal(grads1[0].asnumpy(), x1_torch.grad.numpy())
+    np.testing.assert_almost_equal(grads1[1].asnumpy(), y1_torch.grad.numpy())
+
+
+@arg_mark(plat_marks=['platform_ascend'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
 def test_view_inplace_grad_check_exception():
     """
     Feature: Test view inplace valid.
@@ -620,10 +682,19 @@ def test_view_inplace_grad_check_exception():
 
     x4 = Tensor([[2.], [2.], [3.]])
     y4 = Tensor([[1., 2.], [2., 2.], [1, 1]])
-    sens = Tensor([[1., 1.], [1., 1.], [1, 1]])
     z4 = mint.broadcast_to(x4, (3, 2))
     overlap_view_copy = OverlapViewCopyNet()
     with pytest.raises(RuntimeError) as err:
         overlap_view_copy.construct(z4, y4)
         _pynative_executor.sync()
     assert "This tensor has multi element reference to the same memory address" in str(err.value)
+
+    x5 = Tensor([[1., 2.], [2., 2.], [3., 3.], [1, 1.]])
+    y5 = Tensor([[1., 2.]])
+    sens = Tensor([[1., 1.]])
+    multi_output_view_net = MultiOutputViewCopyNet2()
+    grad_fn2 = GradOfAllInputs(multi_output_view_net, sens_param=True)
+    with pytest.raises(RuntimeError) as err:
+        grad_fn2(x5, y5, sens)
+        _pynative_executor.sync()
+    assert "This view is one of output for multi output operator" in str(err.value)
