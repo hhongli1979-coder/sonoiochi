@@ -1321,7 +1321,7 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
   auto host_tensor_address = std::dynamic_pointer_cast<DeviceTensor>(tensor->device_address());
 
   MS_LOG(WARNING) << "###|name=" << backend_node->DebugString()
-               << "|device_type=" << host_tensor_address->GetDeviceType() << "|addr=" << host_tensor_address;
+                  << "|addr=" << host_tensor_address;
 
   // Use the device address of host tensor to set device tensor.
   bool is_need_sync = IsNeedSync(tensor, &is_sub_data_);
