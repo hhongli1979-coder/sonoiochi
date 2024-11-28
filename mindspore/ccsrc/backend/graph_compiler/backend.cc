@@ -44,6 +44,7 @@
 #include "runtime/graph_scheduler/graph_compiler.h"
 #include "runtime/pynative/op_runner.h"
 #include "runtime/pynative/graph_adapter.h"
+#include "runtime/graph_scheduler/actor/actor_common.h"
 #include "kernel/common/pyboost/pyboost_utils.h"
 #include "runtime/pynative/op_function/pyboost_grad_functions.h"
 #include "include/backend/distributed/recovery/recovery_context.h"
@@ -496,13 +497,18 @@ void MindRTBackend::RunGraphByActors(const ActorInfo &actor_info, const GraphCom
     }
   }
 
-  auto input_tensors = GetRunGraphInputs(graph_compiler_info, args);
-  if (graphs.size() > input_tensors.size()) {
-    MS_LOG(EXCEPTION) << "The actor_set " << actor_info << " graphs size " << graphs.size()
-                      << " should less than or equal to inputs size " << input_tensors.size();
+  std::vector<std::vector<tensor::TensorPtr>> input_tensors;
+  if (!runtime::EnableInputOptimize()) {
+    input_tensors = GetRunGraphInputs(graph_compiler_info, args);
+    auto graphs = graph_compiler_info.graphs_;
+    if (graphs.size() > input_tensors.size()) {
+      MS_LOG(EXCEPTION) << "The actor_set " << actor_set->name_ << " graphs size " << graphs.size()
+                        << " should less than or equal to inputs size " << input_tensors.size();
+    }
+    auto device_contexts = graph_compiler_info.device_contexts_;
+    pynative::GraphAdapter::HandleHeterogeneousTensors(input_tensors, device_contexts, actor_set);
+    CreateKernelTensor(input_tensors, device_contexts);
   }
-  pynative::GraphAdapter::HandleHeterogeneousTensors(input_tensors, device_contexts, actor_set);
-  CreateKernelTensor(input_tensors, device_contexts);
 
   // Release GIL and run actor DAG.
   GilReleaseWithCheck release_gil;

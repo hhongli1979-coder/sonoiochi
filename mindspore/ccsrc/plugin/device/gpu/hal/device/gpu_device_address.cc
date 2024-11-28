@@ -293,6 +293,10 @@ bool GPUDeviceAddress::AsyncDeviceToHost(size_t size, void *host_ptr) const {
   return true;
 }
 
+bool GPUDeviceAddress::AsyncHostToDevice(const TensorPtr &tensor) const {
+  return AsyncHostToDevice(LongToSize(tensor->data().nbytes()), tensor->data_ptr()->data());
+}
+
 bool GPUDeviceAddress::AsyncHostToDevice(const ShapeVector &, size_t size, TypeId, const void *host_ptr,
                                          size_t stream_id) const {
   MS_ERROR_IF_NULL(host_ptr);

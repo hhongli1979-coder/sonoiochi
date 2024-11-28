@@ -769,6 +769,21 @@ bool AscendDeviceAddress::AsyncDeviceToDevice(const ShapeVector & /* shape */, s
   return ret;
 }
 
+bool AscendDeviceAddress::AsyncHostToDevice(const TensorPtr &tensor) const {
+  MS_LOG(DEBUG) << "Async host to device, size: " << LongToSize(tensor->data().nbytes())
+                << ", host ptr: " << tensor->data_ptr()->data() << ", device format: " << format()
+                << ", tensor format: " << tensor->device_info().host_format_
+                << ", device type id: " << TypeIdToString(type_id())
+                << ", tensor type id: " << TypeIdToString(tensor->data_type())
+                << ", device shape: " << GetShapeVector();
+  if (format() != tensor->device_info().host_format_ || type_id() != tensor->data_type()) {
+    return SyncHostToDeviceImpl(GetShapeVector(), LongToSize(tensor->data().nbytes()), tensor->data_type(),
+                                tensor->data_ptr()->data(), tensor->device_info().host_format_, tensor->data_ptr());
+  }
+
+  return AsyncHostToDevice(LongToSize(tensor->data().nbytes()), tensor->data_type(), tensor->data_ptr()->data());
+}
+
 bool AscendDeviceAddress::AsyncHostToDevice(size_t size, TypeId /* type */, const void *host_ptr) const {
   MS_ERROR_IF_NULL(host_ptr);
   BindDevice();

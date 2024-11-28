@@ -795,6 +795,10 @@ void KernelActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *const context)
   // Collect the inputs from device tensor store.
   FetchInputByTensorStore(&input_device_tensors_, &input_kernel_tensors_, &input_kernel_tensors_for_infer_,
                           &memory_free_list_, context);
+  if (EnableInputOptimize()) {
+    FetchParameterByTensorStore(&input_device_tensors_, &input_kernel_tensors_, &input_kernel_tensors_for_infer_,
+                                &memory_free_list_, context);
+  }
 }
 
 void KernelActor::FetchOutputDeviceTensor(OpContext<DeviceTensor> *const context) {

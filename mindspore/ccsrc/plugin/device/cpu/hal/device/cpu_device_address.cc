@@ -233,6 +233,11 @@ bool CPUDeviceAddress::SyncHostToDevice(const ShapeVector &, size_t size, TypeId
   return true;
 }
 
+bool CPUDeviceAddress::AsyncHostToDevice(const TensorPtr &tensor) const {
+  return SyncHostToDevice(GetShapeVector(), LongToSize(tensor->data().nbytes()), tensor->data_type(),
+                          tensor->data_ptr()->data(), tensor->device_info().host_format_);
+}
+
 bool CPUDeviceAddress::SyncDeviceToDevice(const DeviceSync *src_device_addr) const {
   MS_EXCEPTION_IF_NULL(src_device_addr);
   auto src_cpu_device = dynamic_cast<const CPUDeviceAddress *>(src_device_addr);

@@ -92,10 +92,13 @@ void CopyActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
   }
 
   {
-    ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kCopyData, GetAID().Name());
-    if (!Copy(output_device_tensor_[0], input_device_tensor_[0])) {
-      std::string error_info = "Copy device tensor failed: " + GetAID().Name();
-      SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+    // Device tensor already copy if input optimize.
+    if (!EnableInputOptimize() && parameter_indexs_.size() == 0) {
+      ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kCopyData, GetAID().Name());
+      if (!Copy(output_device_tensor_[0], input_device_tensor_[0])) {
+        std::string error_info = "Copy device tensor failed: " + GetAID().Name();
+        SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+      }
     }
     output_device_tensor_[0]->kernel_tensor()->SetType(input_device_tensor_[0]->kernel_tensor()->GetType());
     output_device_tensor_[0]->kernel_tensor()->SetShape(input_device_tensor_[0]->kernel_tensor()->GetShape());
@@ -110,6 +113,35 @@ void CopyActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
   PostRun(context);
 }
 
+void CopyActor::FetchParameterInput(OpContext<DeviceTensor> *const context) {
+  if (!EnableInputOptimize()) {
+    return;
+  }
+  if (parameter_indexs_.size() > 0) {
+    input_device_tensor_[0] =
+      FetchParameter(parameter_indexs_[0].second, context, device_contexts_[kInputDeviceContextIndex], GetAID()).get();
+    if (input_device_tensor_[0] == nullptr) {
+      std::string error_info =
+        GetAID().Name() +
+        " get graph parameter store failed: " + parameter_indexs_[0].second.first.first->fullname_with_scope() +
+        ", device type:" +
+        std::to_string(static_cast<int>(device_contexts_[kInputDeviceContextIndex]->GetDeviceType()));
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+    }
+
+    output_device_tensor_[0] =
+      FetchParameter(parameter_indexs_[0].second, context, device_contexts_[kOutputDeviceContextIndex], GetAID()).get();
+    if (output_device_tensor_[0] == nullptr) {
+      std::string error_info =
+        GetAID().Name() +
+        " get device tensor store failed: " + parameter_indexs_[0].second.first.first->fullname_with_scope() +
+        ", device type:" +
+        std::to_string(static_cast<int>(device_contexts_[kOutputDeviceContextIndex]->GetDeviceType()));
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+    }
+  }
+}
+
 void CopyActor::FetchDeviceTensor(OpContext<DeviceTensor> *const context) {
   ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kPreLaunch, GetAID().Name());
   MS_EXCEPTION_IF_NULL(context);
@@ -117,6 +149,8 @@ void CopyActor::FetchDeviceTensor(OpContext<DeviceTensor> *const context) {
   const auto &output_device_context = device_contexts_[kOutputDeviceContextIndex];
   MS_EXCEPTION_IF_NULL(input_device_context);
   MS_EXCEPTION_IF_NULL(output_device_context);
+
+  FetchParameterInput(context);
 
   if (device_tensor_store_keys_.size() > 0) {
     const auto &device_tensor_store_node = device_tensor_store_keys_[0].second;
