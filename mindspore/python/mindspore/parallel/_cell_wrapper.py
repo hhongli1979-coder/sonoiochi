@@ -15,9 +15,8 @@
 """Cell of auto parallel"""
 from __future__ import absolute_import
 from __future__ import division
-
+from collections import defaultdict
 import numpy as np
-
 from mindspore import context
 from mindspore.nn.cell import Cell
 from mindspore.ops import operations as P
@@ -26,7 +25,7 @@ from mindspore.communication import GlobalComm
 from mindspore.common import jit
 from mindspore.communication import create_group
 from mindspore.train._utils import get_parameter_redundancy, remove_param_redundancy
-from collections import defaultdict
+
 
 _ALLGATHER_CELL = None
 
@@ -132,12 +131,41 @@ def _restore_parallel_context(origin_parallel_mode, origin_dataset_strategy):
             context.set_auto_parallel_context(dataset_strategy=origin_dataset_strategy)
 
 
+def _merge_group_params(allreduce_input):
+    """Group parameters for merging based on shape and dtype."""
+    merge_group_param = defaultdict(list)
+    for real_param in allreduce_input:
+        merge_group_param[str(real_param.shape) + '+' + str(real_param.dtype)].append(real_param.name)
+    return merge_group_param
+
+
+def _broadcast_and_update_params(merge_allreduce_input, merge_flag, merge_group_param, net_param_dict, group):
+    """Perform broadcasting and update parameters after communication."""
+    SPLIT_SIZE = 1024 * 1024 * 1024
+    communicator = SingleCommunicator(str(group))
+    param_key = list(merge_group_param.keys())
+    for num, new_data in enumerate(merge_allreduce_input):
+        chunk_size = new_data.nbytes // SPLIT_SIZE + 1
+        step = new_data.shape[0] // chunk_size
+        for element in range(chunk_size - 1):
+            new_data[element * step:(element + 1) * step] = communicator(new_data[element * step:(element + 1) * step])
+        new_data[(chunk_size - 1) * step:] = communicator(new_data[(chunk_size - 1) * step:])
+        if merge_flag[num]:
+            list_params = merge_group_param[param_key[num]]
+            slice_shape = new_data.shape[0] // len(list_params)
+            for element, param in enumerate(list_params):
+                real_param = net_param_dict[param]
+                real_param.set_data(new_data[element * slice_shape:(element + 1) * slice_shape], real_param.sliced)
+        else:
+            real_param = net_param_dict[real_param.name]
+            real_param.set_data(new_data, real_param.sliced)
+
+
 def _single_parameter_broadcast(net, layout, cur_rank=0, initial_rank=0):
     """
     Broadcast single parameter to other rank in data parallel dimension.
     """
     from mindspore import Tensor
-    SPLIT_SIZE = 1024 * 1024 * 1024
     origin_parallel_mode = context.get_auto_parallel_context("parallel_mode")
     origin_dataset_strategy = context.get_auto_parallel_context("dataset_strategy")
     if layout:
@@ -168,20 +196,16 @@ def _single_parameter_broadcast(net, layout, cur_rank=0, initial_rank=0):
                 continue
             real_param = net_param_dict[param]
             if param not in single_params[cur_rank]:
-                real_param.set_data(Tensor(np.zeros(real_param.shape), dtype = real_param.dtype), real_param.sliced)
+                real_param.set_data(Tensor(np.zeros(real_param.shape), dtype=real_param.dtype), real_param.sliced)
             allreduce_input.append(real_param)
         if not allreduce_input:
             continue
-        merge_group_param = defaultdict(list)
-        for real_param in allreduce_input:
-            merge_group_param[str(real_param.shape)+'+'+str(real_param.dtype)].append(real_param.name)
+        merge_group_param = _merge_group_params(allreduce_input)
         merge_allreduce_input = []
         merge_flag = []
-        for shape,list_name in merge_group_param.items():
+        for shape, list_name in merge_group_param.items():
             if shape.split("+")[0] != '()':
-                merge_data = []
-                for param in list_name:
-                    merge_data.append(net_param_dict[param].data.asnumpy())
+                merge_data = [net_param_dict[param].data.asnumpy() for param in list_name]
                 merge_tensor = Tensor.from_numpy(np.concatenate(merge_data))
                 merge_allreduce_input.append(merge_tensor)
                 merge_flag.append(True)
@@ -189,21 +213,5 @@ def _single_parameter_broadcast(net, layout, cur_rank=0, initial_rank=0):
                 for param in list_name:
                     merge_allreduce_input.append(net_param_dict[param])
                     merge_flag.append(False)
-        communicator = SingleCommunicator(str(group))
-        param_key = list(merge_group_param.keys())
-        for num,new_data in enumerate(merge_allreduce_input):
-            chunk_size = new_data.nbytes//SPLIT_SIZE+1
-            step = new_data.shape[0]//chunk_size
-            for element in range(chunk_size-1):
-                new_data[element*step:(element+1)*step] = communicator(new_data[element*step:(element+1)*step])
-            new_data[(chunk_size-1)*step:] = communicator(new_data[(chunk_size-1)*step:])
-            if merge_flag[num]:
-                list_params = merge_group_param[param_key[num]]
-                slice_shape = new_data.shape[0]//len(list_params)
-                for element,param in enumerate(list_params):
-                    real_param = net_param_dict[param]
-                    real_param.set_data(new_data[element*slice_shape:(element+1)*slice_shape],real_param.sliced)
-            else:
-                real_param = net_param_dict[real_param.name]
-                real_param.set_data(new_data,real_param.sliced)
+        _broadcast_and_update_params(merge_allreduce_input, merge_flag, merge_group_param, net_param_dict, group)
     _restore_parallel_context(origin_parallel_mode, origin_dataset_strategy)
