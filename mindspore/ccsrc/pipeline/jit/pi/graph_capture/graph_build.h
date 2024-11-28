@@ -48,6 +48,10 @@ const std::vector<std::string> kAstFunctionList = {
 bool CheckSupportCreateInstance(CallNode *call_node);
 ValueNode *GetSelfFromMethod(ValueNode *method);
 class GraphBuilder {
+ protected:
+  using BindArgs = BindArgumentsHelper<ValueNode *>::BindArguments;
+  using CallArgs = PackCallStackHelper<ValueNode *>::Packed;
+
  public:
   static const char *ID___self__;
   static const char *ID___globals__;
@@ -131,62 +135,10 @@ class GraphBuilder {
   bool HandleSuper(const Instr &instr, AObject *super);
   AObject *BuildSuperObject(PyCodeObject *co);
 
-  /**
-   * Collect parameters of call stack and set it to frame
-   * \param func_info The function of call target
-   * \param call_node This calling information
-   * \param frame FrameStates to place parameters nodes
-   * \return false if parameters is illegal
-   */
+  std::unique_ptr<CallArgs> PackCallArgs(const std::vector<ValueNode *> &inputs, int opcode);
+  std::unique_ptr<BindArgs> BindFuncArgs(const py::object &func, const CallArgs &args);
+  bool HandleCallParametersHelper(const py::object &func, CallNode *call_node, FrameStates *frame);
   bool HandleCallParameters(const py::object &func_info, CallNode *call_node, FrameStates *frame);
-
-  bool UnpackDynamicLengthTupleByBytecode(std::vector<ValueNode *> *params, ValueNode *args_node, CallNode *call_node);
-
-  /**
-   * Unpack CALL_FUNCTION_EX parameters to stack
-   * \param[in] params the call stack
-   * \param[in] extra_local extra local index
-   * \param[out] extra_oper unpack operations by bytecode
-   * \param[out] has_kw this call has key-word arguments
-   * \return false if can't generate unpack operations
-   */
-  virtual bool UnpackCallExParams(std::vector<ValueNode *> *params, int extra_local, bool *has_kw, CallNode *call_node);
-
-  virtual bool UnpackCallExDict(std::vector<ValueNode *> *params, CallNode *call_node);
-
-  bool UnpackDynamicLengthDictByBytecode(std::vector<ValueNode *> *params, CallNode *call_node, ValueNode *dict_node);
-  // generate the general unpack operations of dict, return operations
-  std::vector<AbstractNode *> GenerateDictUnpack(ValueNode *kwargs_node);
-
-  /**
-   * Pack key-word parameters, generate kwvargs value node, check kw-defaults arguments
-   * \param[in] func The function of call target
-   * \param[in] params This calling stack
-   * \param[in] frame FrameStates to place parameters nodes
-   * \param[out] extra_oper the move operations to move parameters to locals
-   * \return false if parameters is illegal
-   */
-  virtual bool HandleKWParams(const py::object &func, std::vector<ValueNode *> *params, FrameStates *frame);
-
-  /**
-   * Pack key-word parameters to dict, unpack the position arguments by key from the dict.
-   * Set parameters to frame
-   * \param[in] func The function of call target
-   * \param[in] params This calling stack
-   * \param[in] frame FrameStates to place parameters nodes
-   * \param[out] dict_gen the move operations to move parameters to locals
-   * \param[out] dict_op the opcode of dict generation
-   * \return false if parameters is illegal
-   */
-  bool PackKwParams(const py::object &func, std::vector<ValueNode *> *params, FrameStates *frame,
-                    std::vector<ValueNode *> *kwvargs);
-
-  bool CheckAndSetDefaultParams(const py::object &func, FrameStates *frame, int pargc);
-
-  /**
-   * Use the call stack without key-word arguments to fill the frame locals
-   */
-  virtual bool HandlePositionParams(const py::object &func, std::vector<ValueNode *> *params, FrameStates *frame);
 
   // build subgraph, return stop trace reason
   virtual StopTraceReason BuildSubGraph(CallNode *call_node, int depth, const py::object &func,
@@ -365,11 +317,6 @@ class MindGraphBuilder : public GraphBuilder {
   bool DoLoadConst(const Instr &instr) override;
 
   ValueNode *HandleGetattr(ValueNode *target_node, const Instr &instr) override;
-  bool HandlePositionParams(const py::object &func, std::vector<ValueNode *> *params, FrameStates *frame) override;
-  bool UnpackCallExParams(std::vector<ValueNode *> *params, int extra_local, bool *has_kw,
-                          CallNode *call_node) override;
-  bool HandleKWParams(const py::object &func, std::vector<ValueNode *> *params, FrameStates *frame) override;
-  bool UnpackCallExDict(std::vector<ValueNode *> *params, CallNode *call_node) override;
   ValueNode *HandleCallClass(CallNode *call_node) override;
 
  private:
@@ -412,12 +359,12 @@ class MindGraphBuilder : public GraphBuilder {
   AbstractWrapperPtr HandleBuildOp(const Instr &instr, const std::vector<ValueNode *> &p);
   AbstractWrapperPtr HandleBuildStringOp(const PrimitivePtr &primitive, const AbstractWrapperPtrList &inputs_wrapper);
 
-  BindArgumentsHelper<ValueNode *> PackInputsForFunc(const py::object &obj, int op_code,
-                                                     const std::vector<ValueNode *> &inputs,
-                                                     ValueNode *self_node = nullptr, bool eliminate_sens = false);
-
-  std::pair<FuncGraphPtr, BindArgumentsHelper<ValueNode *>> BuildForwardGraph(CallNode *call_node);
-  AbstractWrapperPtrList HandleInputsForGrad(CallNode *call_node, BindArgumentsHelper<ValueNode *> forward_inputs);
+  std::unique_ptr<BindArgs> PackInputsForFunc(const py::object &obj, int op_code,
+                                              const std::vector<ValueNode *> &inputs, ValueNode *self_node = nullptr,
+                                              bool eliminate_sens = false);
+  std::pair<FuncGraphPtr, std::unique_ptr<BindArgs>> BuildForwardGraph(CallNode *call_node);
+  std::vector<AbstractWrapperPtr> HandleInputsForGrad(CallNode *call_node,
+                                                      const std::unique_ptr<BindArgs> &forward_inputs);
   void HandleCustomBProp(const FuncGraphPtr &graph, const py::object &obj) const;
   bool ConvertClassType(const py::object &callable_info, CallNode *call_node, StopTraceReason *stop_reason);
   std::pair<bool, py::object> ConvertBuiltInMethodOrFunction(const py::object &callable_info) const;
