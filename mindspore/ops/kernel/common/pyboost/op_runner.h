@@ -47,20 +47,18 @@ using BaseTensorPtr = tensor::BaseTensorPtr;
 // and it also contains several functional methods for the operator to run.
 class BACKEND_EXPORT OpRunner : public std::enable_shared_from_this<OpRunner> {
  public:
-  OpRunner(PrimitivePtr primitive, const DeviceContext *device_context)
-      : primitive_(std::move(primitive)), device_context_(device_context) {}
+  explicit OpRunner(const DeviceContext *device_context) : device_context_(device_context) {}
   virtual ~OpRunner() = default;
 
   // For users to implement custom call functions in the "customize" directory.
   std::shared_ptr<OpRunner> get_op() { return shared_from_this(); }
 
   // set and get methods for class member variables.
-  void set_primitive(const PrimitivePtr &primitive) { primitive_ = primitive; }
-  const PrimitivePtr &primitive() const { return primitive_; }
+  virtual void set_primitive(const PrimitivePtr &primitive) = 0;
+  virtual const PrimitivePtr &primitive() const = 0;
   const std::vector<AbstractBasePtr> &input_abs() const { return input_abs_; }
   const AbstractBasePtr &output_abs() const { return output_abs_; }
   const DeviceContext *device_context() const { return device_context_; }
-  const std::vector<pynative::DeviceAddressPromisePtr> &device_sync_promises() const { return device_sync_promises_; }
   const std::vector<tensor::BaseTensorPtr> &outputs() const { return outputs_; }
   void set_outputs(const std::vector<tensor::BaseTensorPtr> &outputs) { outputs_ = outputs; }
   void set_stream_id(size_t stream_id) { stream_id_ = stream_id; }
@@ -87,23 +85,24 @@ class BACKEND_EXPORT OpRunner : public std::enable_shared_from_this<OpRunner> {
   // Member function for Infer and creating output tensors.
   template <typename... T>
   void InferOutput(T &... args) {
+    static const std::string kEmptyOpName = std::string();
     runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyBoostInferOutput,
-                                       primitive_->name(), false);
-    if (output_value_simple_info_ = ops::DoGeneralInfer(primitive_, args...); output_value_simple_info_ != nullptr) {
-      MS_LOG(DEBUG) << "Op " << primitive_->name() << " infer by infer_info, get output "
+                                       kEmptyOpName, false);
+    const auto &prim = primitive();
+    if (output_value_simple_info_ = ops::DoGeneralInfer(prim, args...); output_value_simple_info_ != nullptr) {
+      MS_LOG(DEBUG) << "Op " << prim->name() << " infer by infer_info, get output "
                     << ValueSimpleInfoToString(*output_value_simple_info_);
       PyBoostUtils::CreateOutputTensor(output_value_simple_info_, &outputs_);
       return;
-    } else if (output_value_simple_info_ = ops::InferBySimple(primitive_, args...);
-               output_value_simple_info_ != nullptr) {
-      MS_LOG(DEBUG) << "Op " << primitive_->name() << " infer by simple, get output "
+    } else if (output_value_simple_info_ = ops::InferBySimple(prim, args...); output_value_simple_info_ != nullptr) {
+      MS_LOG(DEBUG) << "Op " << prim->name() << " infer by simple, get output "
                     << ValueSimpleInfoToString(*output_value_simple_info_);
       PyBoostUtils::CreateOutputTensor(output_value_simple_info_, &outputs_);
       return;
     }
 
     GenerateInputAbstract(args...);
-    output_abs_ = PyBoostUtils::InferByOpDef(primitive_, input_abs_);
+    output_abs_ = PyBoostUtils::InferByOpDef(prim, input_abs_);
     MS_EXCEPTION_IF_NULL(output_abs_);
     MS_LOG(DEBUG) << "PyBoost infer by abstract, get output " << output_abs_->ToString();
     PyBoostUtils::CreateOutputTensor(output_abs_, &outputs_);
@@ -122,7 +121,7 @@ class BACKEND_EXPORT OpRunner : public std::enable_shared_from_this<OpRunner> {
       return;
     }
 
-    PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([primitive = primitive_]() {
+    PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([primitive = primitive()]() {
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "PyNative", primitive->name(), "");
     }));
   }
@@ -134,7 +133,7 @@ class BACKEND_EXPORT OpRunner : public std::enable_shared_from_this<OpRunner> {
 
   void CreateOutputSimpleInfoForView() {
     if (output_value_simple_info_ != nullptr || output_abs_ != nullptr) {
-      MS_LOG(DEBUG) << "op:" << primitive_->name() << ", already have simple-info or output_abs.";
+      MS_LOG(DEBUG) << "op:" << primitive()->name() << ", already have simple-info or output_abs.";
       return;
     }
     output_value_simple_info_ = std::make_shared<ValueSimpleInfo>();
@@ -146,19 +145,18 @@ class BACKEND_EXPORT OpRunner : public std::enable_shared_from_this<OpRunner> {
   }
 
  protected:
-  // Op primitive, may delete latter.
-  PrimitivePtr primitive_{nullptr};
-  // Input and output abstracts for grad.
+  // To be deleted.
   std::vector<AbstractBasePtr> input_abs_{};
+  // To be deleted.
   AbstractBasePtr output_abs_{nullptr};
+  // To be deleted.
   CommHandlePtr comm_handle_{nullptr};
   // Forward output for grad.
   std::vector<tensor::BaseTensorPtr> outputs_{};
   const DeviceContext *device_context_{nullptr};
-  // Device address promise for multi-stage pipeline.
-  std::vector<pynative::DeviceAddressPromisePtr> device_sync_promises_;
   // Op stream id
   size_t stream_id_{kDefaultStreamIndex};
+  // To be deleted.
   ValueSimpleInfoPtr output_value_simple_info_;
   inline static pynative::AbstractConverter kAbstractConverter;
 };

@@ -26,7 +26,6 @@ py::object ME_EXPORT ${func_name}_Base(const PrimitivePtr &prim, const py::list 
 
           // Create op
           auto op = CREATE_PYBOOST_OP(${op_name}, op_run_info->base_op_run_info.device_target);
-          op->set_primitive(prim);
 
           // Do mixed precision and implicit cast
           static const std::vector<std::vector<size_t>> same_type_table{${same_type}};

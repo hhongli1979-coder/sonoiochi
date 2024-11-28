@@ -31,9 +31,12 @@ class BACKEND_EXPORT ${op_name} : public pyboost::OpRunner {
 
   virtual ${return_type} Call(${call_args}) = 0;
 
+  void set_primitive(const PrimitivePtr &primitive) override { primitive_ = primitive; }
+  const PrimitivePtr &primitive() const override { return primitive_; }
+
  protected:
   static const std::string &op_name() {return op_name_;}
-
+  inline static PrimitivePtr primitive_ = prim::kPrim${op_name};
   inline static std::string op_name_ = "${op_name}";
 };
 

@@ -582,7 +582,6 @@ std::optional<tensor::BaseTensorPtr> PyBoostUtils::CastTensor(const std::optiona
   }
   auto type_id64 = std::make_shared<Int64Imm>(static_cast<int64_t>(type_id));
   const auto &cast_op = CREATE_PYBOOST_OP(Cast, device_target);
-  cast_op->set_primitive(prim::kPrimCast);
   return cast_op->Call(tensor.value(), type_id64);
 }
 

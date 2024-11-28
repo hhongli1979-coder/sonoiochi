@@ -12,7 +12,6 @@ NodePtr NativeFunc::${func_name}(${call_args_with_type}) {
   if (is_kernel_register) {
     // Create op
     auto op = CREATE_PYBOOST_OP(${op_name}, device_target_);
-    op->set_primitive(prim::kPrim${op_name});
 
     // Run op
     ${convert_body}

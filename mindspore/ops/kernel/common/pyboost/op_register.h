@@ -62,11 +62,10 @@ class OpRegister {
   ~OpRegister() = default;
 };
 
-#define MS_REG_PYBOOST_OP(DEVICE, clazz)                                                                      \
-  static_assert(std::is_base_of<OpRunner, clazz>::value, " must be base of OpRunner");                        \
-  static const OpRegister<clazz> g_##clazz##DEVICE##_##_PyBoost_reg(#DEVICE, []() {                           \
-    return std::make_shared<clazz##DEVICE>(prim::kPrim##clazz, runtime::OpRunner::GetDeviceContext(#DEVICE)); \
-  });
+#define MS_REG_PYBOOST_OP(DEVICE, clazz)                                               \
+  static_assert(std::is_base_of<OpRunner, clazz>::value, " must be base of OpRunner"); \
+  static const OpRegister<clazz> g_##clazz##DEVICE##_##_PyBoost_reg(                   \
+    #DEVICE, []() { return std::make_shared<clazz##DEVICE>(runtime::OpRunner::GetDeviceContext(#DEVICE)); });
 
 #define CREATE_PYBOOST_OP(NAME, DEVICE)                                                  \
   mindspore::kernel::pyboost::OpFactory<mindspore::kernel::pyboost::NAME>::Get().Create( \
