@@ -538,6 +538,28 @@ void TreeAdapter::SubprocessExit(int exit_code) {
   }
   MS_LOG(INFO) << "[Independent Dataset Process] End waiting for all pipeline threads exit.";
 
+  // wait for python multiprocessing exit
+  for (auto itr = tree_->begin(); itr != tree_->end(); ++itr) {
+    if (itr->Name() == "GeneratorOp") {
+      auto generator_op = dynamic_cast<GeneratorOp *>(itr.get().get());
+      if (generator_op->Terminate() != Status::OK()) {
+        MS_LOG(ERROR) << "Terminate GeneratorOp python multiprocessing failed.";
+      }
+    }
+    if (itr->Name() == kMapOp) {
+      auto map_op = dynamic_cast<MapOp *>(itr.get().get());
+      if (map_op->Terminate() != Status::OK()) {
+        MS_LOG(ERROR) << "Terminate MapOp python multiprocessing failed.";
+      }
+    }
+    if (itr->Name() == kBatchOp) {
+      auto batch_op = dynamic_cast<BatchOp *>(itr.get().get());
+      if (batch_op->Terminate() != Status::OK()) {
+        MS_LOG(ERROR) << "Terminate BatchOp python multiprocessing failed.";
+      }
+    }
+  }
+
   // the message queue should be released in main process ReceiveBridgeOp, so just release the shared memory queue
   ret = shared_memmory_queue.ReleaseCurrentShm();
   if (ret != Status::OK()) {

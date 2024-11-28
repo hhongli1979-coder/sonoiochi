@@ -101,8 +101,19 @@ class TensorOperation:
             # remove the old transform which in executor and update the new transform
             executor.UpdateOperation(self.parse())
         else:
-            # create a new executor by process id and thread_id
-            executor = cde.Execute(self.parse())
+            try:
+                # create a new executor by process id and thread_id
+                executor = cde.Execute(self.parse())
+            except RuntimeError as e:
+                if "Create stream failed" in str(e):
+                    raise RuntimeError("Cannot reset NPU device in forked subprocess. To use NPU with multiprocessing, "
+                                       "you can use ds.config.set_multiprocessing_start_method('spawn').\n    "
+                                       "Note: the following two scenarios are not supported yet.\n    "
+                                       "1. GeneratorDataset with num_parallel_workers>1 and "
+                                       "python_multiprocessing=True.\n    2. Independent dataset mode (export "
+                                       "MS_INDEPENDENT_DATASET=True) with GeneratorDataset, map and batch in thread "
+                                       "mode.")
+                raise e
             # add the executor the global EXECUTORS_LIST
             EXECUTORS_LIST[key] = executor
 

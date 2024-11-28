@@ -319,6 +319,14 @@ class ConfigManager {
   // @notes This method is used for internal processing, using enum type
   ErrorSamplesMode error_samples_mode() const { return error_samples_mode_; }
 
+  // setter function
+  // @param start_method - Set the multiprocessing start method in ['fork', 'spawn']
+  void set_multiprocessing_start_method(std::string start_method) { start_method_ = start_method; }
+
+  // getter function
+  // @return - Indicate the multiprocessing start method
+  std::string get_multiprocessing_start_method() { return start_method_; }
+
  private:
   // Private helper function that takes a nlohmann json format and populates the settings
   // @param j - The json nlohmann json info
@@ -356,6 +364,7 @@ class ConfigManager {
   bool fast_recovery_{true};     // Used for failover scenario to recover quickly or produce same augmentations
   bool debug_mode_flag_{false};  // Indicator for debug mode
   ErrorSamplesMode error_samples_mode_{ErrorSamplesMode::kReturn};  // The method to process erroneous samples
+  std::string start_method_;                                        // fork or spawn
 };
 }  // namespace dataset
 }  // namespace mindspore

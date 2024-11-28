@@ -16,6 +16,7 @@
 Built-in py_transforms_utils functions.
 """
 import json
+import pickle
 import random
 from enum import IntEnum
 from types import FunctionType, MethodType
@@ -24,6 +25,19 @@ import numpy as np
 from mindspore import log as logger
 from ..core.py_util_helpers import is_numpy, ExceptionHandler
 from .. import transforms as t
+
+
+HAS_DILL = False
+try:
+    import dill
+    # XXX: By default, dill writes the Pickler dispatch table to inject its
+    # own logic there. This globally affects the behavior of the standard library
+    # pickler for any user who transitively depends on this module!
+    # Undo this extension to avoid altering the behavior of the pickler globally.
+    dill.extend(use_dill=False)
+    HAS_DILL = True
+except ImportError:
+    HAS_DILL = False
 
 
 class Implementation(IntEnum):
@@ -187,6 +201,7 @@ class FuncWrapper:
             raise ValueError("Input operations should be callable Python function, but got: " + str(transform))
         self.transform = transform
         self.implementation = Implementation.C
+        self.random = False
         try:
             if hasattr(self.transform, "random") and not self.transform.random:
                 self.random = False
@@ -210,6 +225,40 @@ class FuncWrapper:
                            " First element has type: " + str(result0_type)
                 logger.warning(warn_msg)
         return result
+
+    def __getstate__(self):
+        use_dill = False
+        try:
+            transform = pickle.dumps(self.transform)
+            implementation = pickle.dumps(self.implementation)
+            local_random = pickle.dumps(self.random)
+            logged_list_mixed_type_warning = pickle.dumps(self.logged_list_mixed_type_warning)
+        except (TypeError, AttributeError):
+            if HAS_DILL:
+                transform = dill.dumps(self.transform)
+                implementation = dill.dumps(self.implementation)
+                local_random = dill.dumps(self.random)
+                logged_list_mixed_type_warning = dill.dumps(self.logged_list_mixed_type_warning)
+                use_dill = True
+            else:
+                raise RuntimeError("Serialize map operation" + str(self.transform) + " failed, " +
+                                   "the package 'dill' is not installed in the environment. " +
+                                   "You can run the command 'pip3 install dill' to " +
+                                   "solve this problem.")
+        return (transform, implementation, local_random, logged_list_mixed_type_warning, use_dill)
+
+    def __setstate__(self, state):
+        transform, implementation, local_random, logged_list_mixed_type_warning, use_dill = state
+        if use_dill:
+            self.transform = dill.loads(transform)
+            self.implementation = dill.loads(implementation)
+            self.random = dill.loads(local_random)
+            self.logged_list_mixed_type_warning = dill.loads(logged_list_mixed_type_warning)
+        else:
+            self.transform = pickle.loads(transform)
+            self.implementation = pickle.loads(implementation)
+            self.random = pickle.loads(local_random)
+            self.logged_list_mixed_type_warning = pickle.loads(logged_list_mixed_type_warning)
 
     def to_json(self):
         """ Serialize to JSON format """
