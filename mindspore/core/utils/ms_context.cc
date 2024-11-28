@@ -24,6 +24,7 @@
 #include "utils/ms_utils.h"
 #include "utils/convert_utils_base.h"
 #include "utils/phase.h"
+#include "utils/profile.h"
 
 #if defined(_WIN32) || defined(_WIN64)
 #include <windows.h>
@@ -262,9 +263,11 @@ void MsContext::SetDefaultDeviceTarget() {
 }
 
 void MsContext::SetDeviceTargetFromInner(const std::string &device_target) {
+  double t1 = GetTime();
   if (seter_ != nullptr) {
     if (!InitFuncMap().empty()) {
       if (auto iter = InitFuncMap().find(device_target); iter == InitFuncMap().end()) {
+        MS_LOG(ERROR) << "SetDeviceTargetFromInner CheckEnv(device_target);";
         CheckEnv(device_target);
         std::string device_list = "[";
         for (auto citer = InitFuncMap().cbegin(); citer != InitFuncMap().cend(); ++citer) {
@@ -295,18 +298,28 @@ void MsContext::SetDeviceTargetFromInner(const std::string &device_target) {
                                       "current mindspore wheel package was built with \"-e "
                                    << device_target << "\".";
       } else {
+        double t11 = GetTime();
         iter->second(this);
+        double t22 = GetTime();
+
         SetEnv(device_target);
+        double t33 = GetTime();
+
+        MS_LOG(ERROR) << "SetDeviceTargetFromInner SetEnv(device_target)" << t22-t11 << "  " << t33-t22;
       }
     }
-    MS_LOG(INFO) << "ms set context device target:" << device_target;
+    MS_LOG(ERROR) << "ms set context device target:" << device_target;
     seter_(device_target);
   }
+  double t2 = GetTime();
   if (!CheckWriteStatus(MS_CTX_MEMORY_OPTIMIZE_LEVEL)) {
-    MS_LOG(INFO) << "Set memory_optimize_level to O0 as default on other device";
+    MS_LOG(ERROR) << "Set memory_optimize_level to O0 as default on other device";
     int_params_[MS_CTX_MEMORY_OPTIMIZE_LEVEL - MS_CTX_TYPE_INT_BEGIN] = kOptimizeO0;
   }
+  double t3 = GetTime();
   string_params_[MS_CTX_DEVICE_TARGET - MS_CTX_TYPE_STRING_BEGIN] = device_target;
+  double t4 = GetTime();
+  MS_LOG(ERROR) << "SetDeviceTargetFromInner total time: " << t2-t1 <<" "<< t3-t2 << " " << t4-t3;
 }
 
 void MsContext::SetDeviceTargetFromUser(const std::string &device_target) {
@@ -320,14 +333,24 @@ void MsContext::RegisterSetEnv(const EnvFunc &func) { set_env_ = func; }
 void MsContext::RegisterCheckEnv(const EnvFunc &func) { check_env_ = func; }
 
 void MsContext::SetEnv(const std::string &device) {
+  double t1 = GetTime();
+
   if (set_env_ == nullptr) {
     return;
   }
+  double t2 = GetTime();
 
   if (auto iter = PluginPathMap().find(device); iter != PluginPathMap().end()) {
+    double t3 = GetTime();
+
     const auto &library_path = iter->second;
     set_env_(device, library_path);
+    double t4 = GetTime();
+    MS_LOG(ERROR) << "MsContext::SetEnv t4-t3 " << t4-t3 <<"  " << t3-t2;
+
   }
+  MS_LOG(ERROR) << "MsContext::SetEnv  " << t2-t1  ;
+
 }
 
 void MsContext::CheckEnv(const std::string &device) {
