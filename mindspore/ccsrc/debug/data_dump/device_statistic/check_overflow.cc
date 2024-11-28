@@ -46,6 +46,9 @@ vector<KernelTensor *> CheckOverflowKernel::CheckInputs(vector<KernelTensor *> i
   return check_kernel_tensors;
 }
 
+//static unsigned long g_total_size = 0;
+//static unsigned long g_total_launch = 0;
+
 DeviceAddressPtr CheckOverflowKernel::LaunchKernelAsync(vector<KernelTensor *> inputs, const std::uint32_t stream_id) {
   stream_id_ = stream_id;
   vector<KernelTensor *> selected_inputs = CheckInputs(inputs);
@@ -53,6 +56,15 @@ DeviceAddressPtr CheckOverflowKernel::LaunchKernelAsync(vector<KernelTensor *> i
     return nullptr;
   }
 
+#if 0
+  // added by hank
+  for (auto& item : selected_inputs) {
+	g_total_size += item->size();
+  }
+  g_total_launch += 1;
+
+  MS_LOG(WARNING) << "CheckOverflowKernel::LaunchKernelAsync: g_total_size = " << g_total_size << ", g_total_launch = " << g_total_launch;
+#endif
   auto output_addr = GetOutputDeviceAddress(kNumberTypeBool);
   vector<KernelTensor *> outputs{output_addr->kernel_tensor().get()};
 

@@ -129,6 +129,16 @@ void DebugActor::DebugPostLaunch(const AnfNodePtr &node, const std::vector<Devic
                                  const std::vector<DeviceTensor *> &output_device_tensors,
                                  const DeviceContext *device_context, OpContext<DeviceTensor> *const op_context,
                                  const AID *) {
+  // modified by hank
+  //return;
+  
+  const auto &cnode = node->cast<CNodePtr>();
+#if 1
+  if (cnode->fullname_with_scope().find("AllReduce") == std::string::npos &&
+	  cnode->fullname_with_scope().find("ReduceScatter") == std::string::npos &&
+	  cnode->fullname_with_scope().find("AllGather") == std::string::npos)
+	  return;
+#endif
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(op_context);
@@ -137,7 +147,6 @@ void DebugActor::DebugPostLaunch(const AnfNodePtr &node, const std::vector<Devic
   if (!node->isa<CNode>()) {
     return;
   }
-  const auto &cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   MS_LOG(DEBUG) << "kernel by kernel debug for node: " << cnode->fullname_with_scope() << ".";
   if (device_context->GetDeviceType() == device::DeviceType::kAscend) {
