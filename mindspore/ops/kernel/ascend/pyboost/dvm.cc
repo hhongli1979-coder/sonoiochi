@@ -117,7 +117,6 @@ tensor::BaseTensorPtr CastAscendDvm::Call(const BaseTensorPtr &input_tensor, con
     input_tensor);
   return outputs_.front();
 }
-MS_REG_PYBOOST_DVM_OP(Ascend, Cast);
 
 tensor::BaseTensorPtr AbsAscendDvm::Call(const BaseTensorPtr &input_tensor) {
   if (!InputCheck(input_tensor)) {
@@ -132,7 +131,6 @@ tensor::BaseTensorPtr AbsAscendDvm::Call(const BaseTensorPtr &input_tensor) {
     input_tensor);
   return outputs_.front();
 }
-MS_REG_PYBOOST_DVM_OP(Ascend, Abs);
 
 tensor::BaseTensorPtr NegAscendDvm::Call(const BaseTensorPtr &input_tensor) {
   if (!InputCheck(input_tensor)) {
@@ -147,7 +145,6 @@ tensor::BaseTensorPtr NegAscendDvm::Call(const BaseTensorPtr &input_tensor) {
     input_tensor);
   return outputs_.front();
 }
-MS_REG_PYBOOST_DVM_OP(Ascend, Neg);
 
 tensor::BaseTensorPtr ExpAscendDvm::Call(const BaseTensorPtr &input_tensor) {
   if (!InputCheck(input_tensor)) {
@@ -162,7 +159,6 @@ tensor::BaseTensorPtr ExpAscendDvm::Call(const BaseTensorPtr &input_tensor) {
     input_tensor);
   return outputs_.front();
 }
-MS_REG_PYBOOST_DVM_OP(Ascend, Exp);
 
 tensor::BaseTensorPtr SqrtAscendDvm::Call(const BaseTensorPtr &x_tensor) {
   if (!InputCheck(x_tensor)) {
@@ -177,7 +173,6 @@ tensor::BaseTensorPtr SqrtAscendDvm::Call(const BaseTensorPtr &x_tensor) {
     x_tensor);
   return outputs_.front();
 }
-MS_REG_PYBOOST_DVM_OP(Ascend, Sqrt);
 
 tensor::BaseTensorPtr ReciprocalAscendDvm::Call(const BaseTensorPtr &x_tensor) {
   if (!InputCheck(x_tensor)) {
@@ -192,7 +187,6 @@ tensor::BaseTensorPtr ReciprocalAscendDvm::Call(const BaseTensorPtr &x_tensor) {
     x_tensor);
   return outputs_.front();
 }
-MS_REG_PYBOOST_DVM_OP(Ascend, Reciprocal);
 
 tensor::BaseTensorPtr LogicalNotAscendDvm::Call(const BaseTensorPtr &x_tensor) {
   if (!InputCheck(x_tensor)) {
@@ -207,7 +201,6 @@ tensor::BaseTensorPtr LogicalNotAscendDvm::Call(const BaseTensorPtr &x_tensor) {
     x_tensor);
   return outputs_.front();
 }
-MS_REG_PYBOOST_DVM_OP(Ascend, LogicalNot);
 
 tensor::BaseTensorPtr IsFiniteAscendDvm::Call(const BaseTensorPtr &x_tensor) {
   if (!InputCheck(x_tensor)) {
@@ -222,7 +215,6 @@ tensor::BaseTensorPtr IsFiniteAscendDvm::Call(const BaseTensorPtr &x_tensor) {
     x_tensor);
   return outputs_.front();
 }
-MS_REG_PYBOOST_DVM_OP(Ascend, IsFinite);
 
 tensor::BaseTensorPtr RoundAscendDvm::Call(const BaseTensorPtr &x_tensor, const Int64ImmPtr &decimals) {
   if (!InputCheck(x_tensor) || decimals->value() != 0) {
@@ -237,7 +229,6 @@ tensor::BaseTensorPtr RoundAscendDvm::Call(const BaseTensorPtr &x_tensor, const 
     x_tensor);
   return outputs_.front();
 }
-MS_REG_PYBOOST_DVM_OP(Ascend, Round);
 
 tensor::BaseTensorPtr CeilAscendDvm::Call(const BaseTensorPtr &x_tensor) {
   if (!InputCheck(x_tensor)) {
@@ -252,7 +243,6 @@ tensor::BaseTensorPtr CeilAscendDvm::Call(const BaseTensorPtr &x_tensor) {
     x_tensor);
   return outputs_.front();
 }
-MS_REG_PYBOOST_DVM_OP(Ascend, Ceil);
 
 tensor::BaseTensorPtr FloorAscendDvm::Call(const BaseTensorPtr &x_tensor) {
   if (!InputCheck(x_tensor)) {
@@ -267,7 +257,6 @@ tensor::BaseTensorPtr FloorAscendDvm::Call(const BaseTensorPtr &x_tensor) {
     x_tensor);
   return outputs_.front();
 }
-MS_REG_PYBOOST_DVM_OP(Ascend, Floor);
 
 tensor::BaseTensorPtr TruncAscendDvm::Call(const BaseTensorPtr &x_tensor) {
   if (!InputCheck(x_tensor)) {
@@ -282,7 +271,6 @@ tensor::BaseTensorPtr TruncAscendDvm::Call(const BaseTensorPtr &x_tensor) {
     x_tensor);
   return outputs_.front();
 }
-MS_REG_PYBOOST_DVM_OP(Ascend, Trunc);
 
 tensor::BaseTensorPtr EqualAscendDvm::Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) {
   if (!InputCheck(input_tensor) || !InputCheck(other_tensor)) {
@@ -297,7 +285,6 @@ tensor::BaseTensorPtr EqualAscendDvm::Call(const BaseTensorPtr &input_tensor, co
     input_tensor, other_tensor);
   return outputs_.front();
 }
-MS_REG_PYBOOST_DVM_OP(Ascend, Equal);
 
 tensor::BaseTensorPtr NotEqualAscendDvm::Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) {
   if (!InputCheck(input_tensor) || !InputCheck(other_tensor)) {
@@ -312,7 +299,6 @@ tensor::BaseTensorPtr NotEqualAscendDvm::Call(const BaseTensorPtr &input_tensor,
     input_tensor, other_tensor);
   return outputs_.front();
 }
-MS_REG_PYBOOST_DVM_OP(Ascend, NotEqual);
 
 tensor::BaseTensorPtr GreaterAscendDvm::Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) {
   if (!InputCheck(input_tensor) || !InputCheck(other_tensor)) {
@@ -327,7 +313,6 @@ tensor::BaseTensorPtr GreaterAscendDvm::Call(const BaseTensorPtr &input_tensor, 
     input_tensor, other_tensor);
   return outputs_.front();
 }
-MS_REG_PYBOOST_DVM_OP(Ascend, Greater);
 
 tensor::BaseTensorPtr GreaterEqualAscendDvm::Call(const BaseTensorPtr &input_tensor,
                                                   const BaseTensorPtr &other_tensor) {
@@ -343,7 +328,6 @@ tensor::BaseTensorPtr GreaterEqualAscendDvm::Call(const BaseTensorPtr &input_ten
     input_tensor, other_tensor);
   return outputs_.front();
 }
-MS_REG_PYBOOST_DVM_OP(Ascend, GreaterEqual);
 
 tensor::BaseTensorPtr LessAscendDvm::Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) {
   if (!InputCheck(input_tensor) || !InputCheck(other_tensor)) {
@@ -358,7 +342,6 @@ tensor::BaseTensorPtr LessAscendDvm::Call(const BaseTensorPtr &input_tensor, con
     input_tensor, other_tensor);
   return outputs_.front();
 }
-MS_REG_PYBOOST_DVM_OP(Ascend, Less);
 
 tensor::BaseTensorPtr LessEqualAscendDvm::Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) {
   if (!InputCheck(input_tensor) || !InputCheck(other_tensor)) {
@@ -373,7 +356,6 @@ tensor::BaseTensorPtr LessEqualAscendDvm::Call(const BaseTensorPtr &input_tensor
     input_tensor, other_tensor);
   return outputs_.front();
 }
-MS_REG_PYBOOST_DVM_OP(Ascend, LessEqual);
 
 tensor::BaseTensorPtr AddAscendDvm::Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) {
   if (!InputCheck(input_tensor) || !InputCheck(other_tensor)) {
@@ -388,7 +370,6 @@ tensor::BaseTensorPtr AddAscendDvm::Call(const BaseTensorPtr &input_tensor, cons
     input_tensor, other_tensor);
   return outputs_.front();
 }
-MS_REG_PYBOOST_DVM_OP(Ascend, Add);
 
 tensor::BaseTensorPtr MulAscendDvm::Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) {
   if (!InputCheck(input_tensor) || !InputCheck(other_tensor)) {
@@ -403,7 +384,6 @@ tensor::BaseTensorPtr MulAscendDvm::Call(const BaseTensorPtr &input_tensor, cons
     input_tensor, other_tensor);
   return outputs_.front();
 }
-MS_REG_PYBOOST_DVM_OP(Ascend, Mul);
 
 tensor::BaseTensorPtr SubAscendDvm::Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) {
   if (!InputCheck(input_tensor) || !InputCheck(other_tensor)) {
@@ -418,7 +398,6 @@ tensor::BaseTensorPtr SubAscendDvm::Call(const BaseTensorPtr &input_tensor, cons
     input_tensor, other_tensor);
   return outputs_.front();
 }
-MS_REG_PYBOOST_DVM_OP(Ascend, Sub);
 
 tensor::BaseTensorPtr DivAscendDvm::Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) {
   if (!InputCheck(input_tensor) || !InputCheck(other_tensor)) {
@@ -433,7 +412,6 @@ tensor::BaseTensorPtr DivAscendDvm::Call(const BaseTensorPtr &input_tensor, cons
     input_tensor, other_tensor);
   return outputs_.front();
 }
-MS_REG_PYBOOST_DVM_OP(Ascend, Div);
 
 tensor::BaseTensorPtr PowAscendDvm::Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) {
   if (!InputCheck(input_tensor) || !InputCheck(other_tensor)) {
@@ -448,7 +426,6 @@ tensor::BaseTensorPtr PowAscendDvm::Call(const BaseTensorPtr &input_tensor, cons
     input_tensor, other_tensor);
   return outputs_.front();
 }
-MS_REG_PYBOOST_DVM_OP(Ascend, Pow);
 
 tensor::BaseTensorPtr MaximumAscendDvm::Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) {
   if (!InputCheck(input_tensor) || !InputCheck(other_tensor)) {
@@ -463,7 +440,6 @@ tensor::BaseTensorPtr MaximumAscendDvm::Call(const BaseTensorPtr &input_tensor, 
     input_tensor, other_tensor);
   return outputs_.front();
 }
-MS_REG_PYBOOST_DVM_OP(Ascend, Maximum);
 
 tensor::BaseTensorPtr MinimumAscendDvm::Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) {
   if (!InputCheck(input_tensor) || !InputCheck(other_tensor)) {
@@ -478,7 +454,6 @@ tensor::BaseTensorPtr MinimumAscendDvm::Call(const BaseTensorPtr &input_tensor, 
     input_tensor, other_tensor);
   return outputs_.front();
 }
-MS_REG_PYBOOST_DVM_OP(Ascend, Minimum);
 
 tensor::BaseTensorPtr LogicalAndAscendDvm::Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) {
   if (!InputCheck(input_tensor) || !InputCheck(other_tensor)) {
@@ -493,7 +468,6 @@ tensor::BaseTensorPtr LogicalAndAscendDvm::Call(const BaseTensorPtr &input_tenso
     input_tensor, other_tensor);
   return outputs_.front();
 }
-MS_REG_PYBOOST_DVM_OP(Ascend, LogicalAnd);
 
 tensor::BaseTensorPtr LogicalOrAscendDvm::Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) {
   if (!InputCheck(input_tensor) || !InputCheck(other_tensor)) {
@@ -508,7 +482,6 @@ tensor::BaseTensorPtr LogicalOrAscendDvm::Call(const BaseTensorPtr &input_tensor
     input_tensor, other_tensor);
   return outputs_.front();
 }
-MS_REG_PYBOOST_DVM_OP(Ascend, LogicalOr);
 
 tensor::BaseTensorPtr SigmoidAscendDvm::Call(const BaseTensorPtr &input_tensor) {
   if (!InputCheck(input_tensor)) {
@@ -526,7 +499,6 @@ tensor::BaseTensorPtr SigmoidAscendDvm::Call(const BaseTensorPtr &input_tensor) 
     input_tensor);
   return outputs_.front();
 }
-MS_REG_PYBOOST_DVM_OP(Ascend, Sigmoid);
 
 tensor::BaseTensorPtr SigmoidGradAscendDvm::Call(const BaseTensorPtr &y_tensor, const BaseTensorPtr &dy_tensor) {
   if (!InputCheck(y_tensor) || !InputCheck(dy_tensor)) {
@@ -544,7 +516,6 @@ tensor::BaseTensorPtr SigmoidGradAscendDvm::Call(const BaseTensorPtr &y_tensor, 
     y_tensor, dy_tensor);
   return outputs_.front();
 }
-MS_REG_PYBOOST_DVM_OP(Ascend, SigmoidGrad);
 
 tensor::BaseTensorPtr SiLUAscendDvm::Call(const BaseTensorPtr &input_tensor) {
   if (!InputCheck(input_tensor)) {
@@ -571,7 +542,6 @@ tensor::BaseTensorPtr SiLUAscendDvm::Call(const BaseTensorPtr &input_tensor) {
     input_tensor);
   return outputs_.front();
 }
-MS_REG_PYBOOST_DVM_OP(Ascend, SiLU);
 
 tensor::BaseTensorPtr SiLUGradAscendDvm::Call(const BaseTensorPtr &dout_tensor, const BaseTensorPtr &x_tensor) {
   if (!InputCheck(x_tensor) || !InputCheck(dout_tensor)) {
@@ -605,7 +575,6 @@ tensor::BaseTensorPtr SiLUGradAscendDvm::Call(const BaseTensorPtr &dout_tensor, 
     dout_tensor, x_tensor);
   return outputs_.front();
 }
-MS_REG_PYBOOST_DVM_OP(Ascend, SiLUGrad);
 
 tensor::BaseTensorPtr GeLUAscendDvm::Call(const BaseTensorPtr &input_tensor) {
   if (!InputCheck(input_tensor)) {
@@ -643,7 +612,6 @@ tensor::BaseTensorPtr GeLUAscendDvm::Call(const BaseTensorPtr &input_tensor) {
     input_tensor);
   return outputs_.front();
 }
-MS_REG_PYBOOST_DVM_OP(Ascend, GeLU);
 
 tensor::BaseTensorPtr GeLUGradAscendDvm::Call(const BaseTensorPtr &dy_tensor, const BaseTensorPtr &x_tensor,
                                               const BaseTensorPtr &y_tensor) {
@@ -706,7 +674,6 @@ tensor::BaseTensorPtr GeLUGradAscendDvm::Call(const BaseTensorPtr &dy_tensor, co
     dy_tensor, x_tensor);
   return outputs_.front();
 }
-MS_REG_PYBOOST_DVM_OP(Ascend, GeLUGrad);
 
 tensor::BaseTensorPtr SumExtAscendDvm::Call(const BaseTensorPtr &input_tensor, const std::optional<ValueTuplePtr> &dim,
                                             const BoolImmPtr &keepdim, const std::optional<Int64ImmPtr> &dtype) {
@@ -736,7 +703,6 @@ tensor::BaseTensorPtr SumExtAscendDvm::Call(const BaseTensorPtr &input_tensor, c
     input_tensor);
   return outputs_.front();
 }
-MS_REG_PYBOOST_DVM_OP(Ascend, SumExt);
 
 tensor::BaseTensorPtr AddExtAscendDvm::Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor,
                                             const ScalarPtr &alpha) {
@@ -761,7 +727,6 @@ tensor::BaseTensorPtr AddExtAscendDvm::Call(const BaseTensorPtr &input_tensor, c
     input_tensor, other_tensor);
   return outputs_.front();
 }
-MS_REG_PYBOOST_DVM_OP(Ascend, AddExt);
 
 tensor::BaseTensorPtr TileAscendDvm::Call(const BaseTensorPtr &input_tensor, const ValueTuplePtr &dims) {
   if (!InputCheck(input_tensor)) {
@@ -785,7 +750,6 @@ tensor::BaseTensorPtr TileAscendDvm::Call(const BaseTensorPtr &input_tensor, con
     input_tensor);
   return outputs_.front();
 }
-MS_REG_PYBOOST_DVM_OP(Ascend, Tile);
 
 tensor::BaseTensorPtr NormAscendDvm::Call(const BaseTensorPtr &input_tensor, const FP32ImmPtr &p,
                                           const std::optional<ValueTuplePtr> &dim, const BoolImmPtr &keepdim,
@@ -826,7 +790,6 @@ tensor::BaseTensorPtr NormAscendDvm::Call(const BaseTensorPtr &input_tensor, con
     input_tensor);
   return outputs_.front();
 }
-MS_REG_PYBOOST_DVM_OP(Ascend, Norm);
 
 std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr, tensor::BaseTensorPtr> AdamWAscendDvm::Call(
   const BaseTensorPtr &var_tensor, const BaseTensorPtr &m_tensor, const BaseTensorPtr &v_tensor,
@@ -910,7 +873,6 @@ std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr, tensor::BaseTensorPtr> 
   DvmKernelFlush();
   return std::make_tuple(outputs_[kIndex0], outputs_[kIndex1], outputs_[kIndex2]);
 }
-MS_REG_PYBOOST_DVM_OP(Ascend, AdamW);
 
 tensor::BaseTensorPtr CopyExtAscendDvm::Call(const BaseTensorPtr &variable_tensor, const BaseTensorPtr &value_tensor) {
   if (!InputCheck(variable_tensor) || !InputCheck(value_tensor) || value_tensor->shape() != variable_tensor->shape()) {
@@ -930,6 +892,45 @@ tensor::BaseTensorPtr CopyExtAscendDvm::Call(const BaseTensorPtr &variable_tenso
   DvmKernelFlush();
   return outputs_[0];
 }
+
+MS_REG_PYBOOST_DVM_OP(Ascend, Cast);
+MS_REG_PYBOOST_DVM_OP(Ascend, Abs);
+MS_REG_PYBOOST_DVM_OP(Ascend, Neg);
+MS_REG_PYBOOST_DVM_OP(Ascend, Exp);
+MS_REG_PYBOOST_DVM_OP(Ascend, Sqrt);
+MS_REG_PYBOOST_DVM_OP(Ascend, Reciprocal);
+MS_REG_PYBOOST_DVM_OP(Ascend, LogicalNot);
+MS_REG_PYBOOST_DVM_OP(Ascend, IsFinite);
+MS_REG_PYBOOST_DVM_OP(Ascend, Round);
+MS_REG_PYBOOST_DVM_OP(Ascend, Ceil);
+MS_REG_PYBOOST_DVM_OP(Ascend, Floor);
+MS_REG_PYBOOST_DVM_OP(Ascend, Trunc);
+MS_REG_PYBOOST_DVM_OP(Ascend, Equal);
+MS_REG_PYBOOST_DVM_OP(Ascend, NotEqual);
+MS_REG_PYBOOST_DVM_OP(Ascend, Greater);
+MS_REG_PYBOOST_DVM_OP(Ascend, GreaterEqual);
+MS_REG_PYBOOST_DVM_OP(Ascend, Less);
+MS_REG_PYBOOST_DVM_OP(Ascend, LessEqual);
+MS_REG_PYBOOST_DVM_OP(Ascend, Add);
+MS_REG_PYBOOST_DVM_OP(Ascend, Mul);
+MS_REG_PYBOOST_DVM_OP(Ascend, Sub);
+MS_REG_PYBOOST_DVM_OP(Ascend, Div);
+MS_REG_PYBOOST_DVM_OP(Ascend, Pow);
+MS_REG_PYBOOST_DVM_OP(Ascend, Maximum);
+MS_REG_PYBOOST_DVM_OP(Ascend, Minimum);
+MS_REG_PYBOOST_DVM_OP(Ascend, LogicalAnd);
+MS_REG_PYBOOST_DVM_OP(Ascend, LogicalOr);
+MS_REG_PYBOOST_DVM_OP(Ascend, Sigmoid);
+MS_REG_PYBOOST_DVM_OP(Ascend, SigmoidGrad);
+MS_REG_PYBOOST_DVM_OP(Ascend, SiLU);
+MS_REG_PYBOOST_DVM_OP(Ascend, SiLUGrad);
+MS_REG_PYBOOST_DVM_OP(Ascend, GeLU);
+MS_REG_PYBOOST_DVM_OP(Ascend, GeLUGrad);
+MS_REG_PYBOOST_DVM_OP(Ascend, SumExt);
+MS_REG_PYBOOST_DVM_OP(Ascend, AddExt);
+MS_REG_PYBOOST_DVM_OP(Ascend, Tile);
+MS_REG_PYBOOST_DVM_OP(Ascend, Norm);
+MS_REG_PYBOOST_DVM_OP(Ascend, AdamW);
 MS_REG_PYBOOST_DVM_OP(Ascend, CopyExt);
 }  // namespace pyboost
 }  // namespace kernel
