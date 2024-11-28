@@ -384,6 +384,8 @@ void GEBackend::ConstructOutputs(const KernelGraphPtr &func_graph, std::vector<t
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(outputs);
   auto graph_outputs = common::AnfAlgo::GetAllOutputWithIndex(func_graph->output());
+  // map of output_node device address and corresponding tensor, for condition two or more output is same
+  mindspore::HashMap<DeviceAddressPtr, tensor::TensorPtr> output_node_tensor_map;
   for (size_t i = 0; i < graph_outputs.size(); ++i) {
     const auto &[output_node, idx] = common::AnfAlgo::FetchRealNodeSkipMonadControl(graph_outputs[i]);
     if (HasAbstractMonad(output_node)) {
@@ -393,6 +395,11 @@ void GEBackend::ConstructOutputs(const KernelGraphPtr &func_graph, std::vector<t
     const auto &output_kernel_tensor = AnfAlgo::GetOutputKernelTensor(output_node, idx);
     MS_EXCEPTION_IF_NULL(output_kernel_tensor);
     MS_EXCEPTION_IF_NULL(output_addr);
+
+    if (output_node_tensor_map[output_addr] != nullptr) {
+      outputs->emplace_back(output_node_tensor_map[output_addr]);
+      continue;
+    }
 
     // when output_addr exist, need gen fake output
     if (common::AnfAlgo::IsNoOuputNode(output_node) && output_addr == nullptr) {
@@ -428,6 +435,7 @@ void GEBackend::ConstructOutputs(const KernelGraphPtr &func_graph, std::vector<t
     out_tensor->set_device_address(tensor_device_address);
     out_tensor->set_need_release_device_mem(true);
     outputs->emplace_back(out_tensor);
+    output_node_tensor_map[output_addr] = out_tensor;
   }
 }
 
