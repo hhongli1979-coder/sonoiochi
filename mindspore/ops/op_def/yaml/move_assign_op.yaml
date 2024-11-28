@@ -1,0 +1,18 @@
+#operator move_assign
+move_assign:
+    args:
+        left_value:
+            dtype: tensor
+        right_value:
+            dtype: tensor
+        to:
+            dtype: int
+            default: "'Ascend'"
+            prim_init: True
+            arg_handler: str_to_enum
+    returns:
+        output:
+            dtype: tensor
+    dispatch:
+        enable: True
+        Ascend: MoveAssignAscend

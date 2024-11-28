@@ -177,11 +177,17 @@ class BACKEND_EXPORT DeviceResManager {
 
   virtual void SwapIn(const void *host_ptr, void *device_ptr, size_t mem_size, void *stream) {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
-    return;
   }
   virtual void SwapOut(const void *device_ptr, void *host_ptr, size_t mem_size, void *stream) {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
-    return;
+  }
+  virtual bool RegisterHost(void *host_ptr, size_t mem_size, void **mapped_addr) const {
+    MS_LOG(EXCEPTION) << "Unimplemented interface.";
+    return false;
+  }
+  virtual bool UnregisterHost(void *host_ptr) const {
+    MS_LOG(EXCEPTION) << "Unimplemented interface.";
+    return false;
   }
 
   // Relevant function to allocate and free device memory of DeviceAddress.

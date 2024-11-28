@@ -27,8 +27,9 @@
 #include "include/common/utils/utils.h"
 #include "ir/anf.h"
 #include "mindspore/ops/op_def/ascend_op_name.h"
-#include "mindspore/ops/op_def/framework_op_name.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
+#include "op_def/auto_generate/gen_ops_primitive.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 
 namespace mindspore {
@@ -176,7 +177,13 @@ void AclStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &kernel_graph,
       MS_LOG(INFO) << "Set stream id by no group for node " << node->fullname_with_scope();
       if (common::AnfAlgo::IsCommunicationOp(node) && !common::AnfAlgo::IsLcclCommunicationOp(node)) {
         AddStreamIdForCommunicationOp(node, is_pp_interleave);
-      } else {
+      } else if (IsPrimitiveCNode(node, prim::kPrimMoveTo)) {
+        AnfAlgo::SetStreamId(kSwapInStreamIndex, node.get());
+        common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kSwapInStreamIndex), node);
+      } else if (IsPrimitiveCNode(node, prim::kPrimMoveAssign)) {
+        AnfAlgo::SetStreamId(kSwapOutStreamIndex, node.get());
+        common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kSwapOutStreamIndex), node);
+      }  else {
         AnfAlgo::SetStreamId(kDefaultStreamIndex, node.get());
         common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kDefaultStreamIndex), node);
       }

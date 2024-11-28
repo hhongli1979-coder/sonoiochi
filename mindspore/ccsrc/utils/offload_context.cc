@@ -31,6 +31,7 @@ constexpr size_t kAioBlockSize = 1 << 20;
 constexpr size_t kAioQueueDepth = 1024;
 constexpr size_t kGBToByte = 1024 << 20;
 constexpr float kMemRetentionTate = 0.2f;
+constexpr size_t kDefaultHostMemAlignSize = 4096;
 }  // namespace
 std::shared_ptr<OffloadContext> OffloadContext::GetInstance() {
   static std::once_flag init_flag;
@@ -100,6 +101,8 @@ void OffloadContext::set_auto_offload(bool auto_offload) { auto_offload_ = auto_
 
 void OffloadContext::set_host_mem_block_size(size_t host_mem_block_size) { host_mem_block_size_ = host_mem_block_size; }
 
+void OffloadContext::set_host_mem_align_size(size_t host_mem_align_size) { host_mem_align_size_ = host_mem_align_size; }
+
 void OffloadContext::set_cpu_ratio(float cpu_ratio) { cpu_ratio_ = cpu_ratio; }
 
 void OffloadContext::set_hbm_ratio(float hbm_ratio) { hbm_ratio_ = hbm_ratio; }
@@ -120,8 +123,9 @@ OffloadContext::OffloadContext()
       enable_pinned_mem_(true),
       auto_offload_(false),
       host_mem_block_size_(kGBToByte),
+      host_mem_align_size_(kDefaultHostMemAlignSize),
       cpu_size_configured_(false),
       cpu_ratio_(1.0f),
       hbm_ratio_(1.0f),
-      specific_param_offload_(false) {}
+      specific_param_offload_(false){}
 }  // namespace mindspore

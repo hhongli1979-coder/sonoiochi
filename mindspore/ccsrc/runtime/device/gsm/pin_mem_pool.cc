@@ -27,7 +27,6 @@
 namespace mindspore {
 namespace device {
 namespace {
-constexpr size_t kMemPoolAlignSize = 512;
 constexpr char HCCL_WORLD_GROUP[] = "hccl_world_group";
 constexpr char NCCL_WORLD_GROUP[] = "nccl_world_group";
 size_t GetLocalRankSize() {
@@ -54,6 +53,29 @@ PinMemPool::PinMemPool() {
   pinned_mem_ = offload_context->enable_pinned_mem();
 }
 
+void PinMemPool::Init() {
+  std::lock_guard<std::mutex> lock(mutex_);
+  if (inited_) {
+    return;
+  }
+  const auto &offload_context = OffloadContext::GetInstance();
+  auto cpu_mem_size = offload_context->offload_cpu_size();
+  align_size_ = offload_context->host_mem_align_size();
+  if (!IsStandAlone() && !offload_context->cpu_size_configured()) {
+    auto local_rank_size = GetLocalRankSize();
+    if (local_rank_size == 0) {
+      MS_LOG(ERROR) << "Local rank size can not be 0, reset to 1.";
+      local_rank_size = 1;
+    }
+    cpu_mem_size = cpu_mem_size / local_rank_size;
+  }
+  max_size_ = cpu_mem_size;
+
+  SetMemPoolBlockSize(max_size_);
+  inited_ = true;
+  MS_LOG(INFO) << "PinMemPool init success.";
+}
+
 void *PinMemPool::AllocPinMem(size_t size) {
   if (!inited_) {
     Init();
@@ -66,47 +88,35 @@ size_t PinMemPool::AllocDeviceMem(size_t alloc_size, DeviceMemPtr *addr) {
     MS_LOG(EXCEPTION) << "The memory alloc size is 0.";
   }
 
+  auto aligned_size = alloc_size;
 #if defined(_WIN32) || defined(_WIN64)
-  *addr = malloc(alloc_size);
+  *addr = malloc(aligned_size);
 #else
-  if (!pinned_mem_) {
-    auto status = posix_memalign(addr, kMemPoolAlignSize, alloc_size);
-    if (status != 0) {
-      MS_LOG(ERROR) << "The PinMemPool posix_memalign failed, error code is " << status << ".";
-    }
-  } else {
-    PinnedMemAlloc(addr, alloc_size);
+  // if (pinned_mem_) {
+  //   aligned_size = ((alloc_size + align_size_ - 1 ) / align_size_) * align_size_;
+  // }
+  auto status = posix_memalign(addr, align_size_, aligned_size);
+  if (status != 0) {
+    MS_LOG(ERROR) << "The PinMemPool posix_memalign failed, error code is " << status << ".";
+  }
+  if (pinned_mem_) {
+    // const auto align_offset = aligned_size % align_size_;
+    // if (align_offset != 0) {
+    //   auto aligned_addr = static_cast<void *>(static_cast<char *>(*addr) + align_offset);
+    //   align_records_[aligned_addr] = *addr;
+    //   *addr = aligned_addr;
+    // }
+    RegisterPinnedMem(*addr,alloc_size);
   }
 #endif
   if (*addr == nullptr) {
     MS_LOG(ERROR) << "Malloc memory failed.";
     return 0;
   }
-  total_used_memory_ += alloc_size;
+  total_used_memory_ += aligned_size;
   MS_LOG(INFO) << "Current PinMemPool alloc size[" << alloc_size << "], total used size[" << total_used_memory_
                << "], available host mem size [" << max_size_ - total_used_memory_ << "].";
   return alloc_size;
-}
-
-void PinMemPool::Init() {
-  std::lock_guard<std::mutex> lock(mutex_);
-  if (inited_) {
-    return;
-  }
-  const auto &offload_context = OffloadContext::GetInstance();
-  auto cpu_mem_size = offload_context->offload_cpu_size();
-  if (!mindspore::IsStandAlone() && !offload_context->cpu_size_configured()) {
-    auto local_rank_size = GetLocalRankSize();
-    if (local_rank_size == 0) {
-      MS_LOG(ERROR) << "Local rank size can not be 0, reset to 1.";
-      local_rank_size = 1;
-    }
-    cpu_mem_size = cpu_mem_size / local_rank_size;
-  }
-  max_size_ = cpu_mem_size;
-  SetMemPoolBlockSize(max_size_);
-  inited_ = true;
-  MS_LOG(INFO) << "PinMemPool init success.";
 }
 
 void PinMemPool::SetMemPoolBlockSize(size_t available_pin_mem_size) {

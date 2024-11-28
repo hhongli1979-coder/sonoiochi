@@ -476,8 +476,12 @@ class MS_CORE_API CheckAndConvertUtils {
   static bool CheckPrimAttrConverted(const std::string &op_name);
 
   // ======================GeneralInfer=====================
+  static ShapeVector CheckShapeVectorSame(const std::map<std::string, ShapeVector> &shapes,
+                                          const ShapeVector &check_shape, const std::string &prim_name);
   static void CheckTypeIdValid(const std::string &arg_name, TypeId type, const std::set<TypeId> &valid_types,
                                const std::string &prim_name);
+  static void CheckTypeIdSame(const std::string &arg_name_1, const TypeId &type_id_1, const std::string &arg_name_2,
+                              const TypeId &type_id_2, const std::string &prim_name);
   static void CheckTypeIdsSame(const std::string &arg_name, const std::vector<TypeId> &types,
                                const std::string &prim_name);
   static bool IsEmptyTensorShape(const ShapeVector &shape);

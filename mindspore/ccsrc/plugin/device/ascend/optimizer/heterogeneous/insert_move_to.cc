@@ -30,7 +30,7 @@ namespace opt {
 constexpr auto kMoveToNpuStr = "NPU";
 constexpr auto kMoveToCpuStr = "CPU";
 constexpr auto kMoveToDiskStr = "Disk";
-constexpr auto kParamterDiskUserDataName = "parameter_device";
+constexpr auto kParamterDeviceUserDataName = "parameter_device";
 
 bool InsertMoveTo::Run(const FuncGraphPtr &graph) {
   auto ms_context = MsContext::GetInstance();
@@ -75,7 +75,7 @@ void InsertMoveTo::CollectOffloadedParameter() {
       if (meta_tensor == nullptr) {
         continue;
       }
-      const auto &user_data = meta_tensor->user_data<tensor::TensorPy::TensorPyUserData>(kParamterDiskUserDataName);
+      const auto &user_data = meta_tensor->user_data<tensor::TensorPy::TensorPyUserData>(kParamterDeviceUserDataName);
       if (user_data == nullptr) {
         continue;
       }
@@ -83,8 +83,11 @@ void InsertMoveTo::CollectOffloadedParameter() {
         continue;
       }
       std::string device_str = py::cast<std::string>(user_data->obj);
-      if (device_str.empty() || device_str == "Npu") {
-        continue;
+      if (device_str.empty() || (device_str != kToCpu && device_str != kToDisk)) {
+        if (device_str == kRegisteredCpu) {
+          MS_LOG(INFO) << "Offloaded paramter is set registerd cpu";
+        }
+        // continue;
       }
       const auto is_side_effect = common::AnfAlgo::HasNodeAttr(GRAPH_FLAG_SIDE_EFFECT_MEM, cnode) &&
                                   common::AnfAlgo::GetNodeAttr<bool>(cnode, GRAPH_FLAG_SIDE_EFFECT_MEM);
@@ -145,7 +148,12 @@ void InsertMoveTo::InsertParamMoveAssign(const ParameterPtr &parameter, const Of
   }
   MS_EXCEPTION_IF_NULL(next_node);
 
-  const MoveAssignInfo move_assign_info{info.offload_device_.c_str(), parameter, move_to, info.user_node_, next_node};
+  std::string to_str = info.offload_device_;
+  if (info.offload_device_ == kRegisteredCpu) {
+    to_str = kToCpu;
+  }
+
+  const MoveAssignInfo move_assign_info{to_str.c_str(), parameter, move_to, info.user_node_, next_node};
   const auto &move_assign_node = MoveToUtils::InsertMoveAssign(kernel_graph_, move_assign_info);
   MS_EXCEPTION_IF_NULL(move_assign_node);
 

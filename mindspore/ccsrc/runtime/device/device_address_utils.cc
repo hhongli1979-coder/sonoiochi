@@ -22,6 +22,7 @@
 #include <vector>
 #include <memory>
 #include "ops/op_def.h"
+#include "op_def/auto_generate/gen_ops_primitive.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "ir/tensor.h"
@@ -48,7 +49,7 @@ namespace mindspore {
 using tensor::TensorPtr;
 namespace runtime {
 namespace {
-constexpr auto kParamterDiskUserDataName = "parameter_device";
+constexpr auto kParamterDeviceUserDataName = "parameter_device";
 
 device::DeviceAddressPtr CreateDeviceAddressForScalarAndString(const DeviceContext *device_context,
                                                                const ValueNodePtr &value_node) {
@@ -105,7 +106,7 @@ void SetHeteInfoForParamDeviceAddress(const ParameterPtr &parameter, const Kerne
   if (meta_tensor == nullptr) {
     return;
   }
-  const auto &user_data = meta_tensor->user_data<tensor::TensorPy::TensorPyUserData>(kParamterDiskUserDataName);
+  const auto &user_data = meta_tensor->user_data<tensor::TensorPy::TensorPyUserData>(kParamterDeviceUserDataName);
   if (user_data == nullptr) {
     return;
   }
@@ -116,7 +117,10 @@ void SetHeteInfoForParamDeviceAddress(const ParameterPtr &parameter, const Kerne
   if (device_str.empty()) {
     return;
   }
-  if (device_str == kToCpu) {
+  if (device_str == kRegisteredCpu) {
+    kernel_tensor->set_heterogeneous_info(std::make_shared<kernel::HeterogeneousInfo>());
+    kernel_tensor->heterogeneous_info()->need_alloc_hete_res_ = kernel::NeedAllocateHeteRes::NeedRegisterHost;
+  } else if (device_str == kToCpu) {
     kernel_tensor->set_heterogeneous_info(std::make_shared<kernel::HeterogeneousInfo>());
     kernel_tensor->heterogeneous_info()->need_alloc_hete_res_ = kernel::NeedAllocateHeteRes::NeedHostMem;
   } else if (device_str == kToDisk) {
@@ -571,6 +575,8 @@ void DeviceAddressUtils::CreateKernelOutputDeviceAddress(const DeviceContext *de
           kernel_tensor->heterogeneous_info()->need_alloc_hete_res_ = kernel::NeedAllocateHeteRes::NeedHostMem;
         } else if (move_to == kToDisk) {
           kernel_tensor->heterogeneous_info()->need_alloc_hete_res_ = kernel::NeedAllocateHeteRes::NeedDiskFile;
+        } else if (move_to == kRegisteredCpu) {
+          kernel_tensor->heterogeneous_info()->need_alloc_hete_res_ = kernel::NeedAllocateHeteRes::NeedRegisterHost;
         }
       }
       auto device_address = real_device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
