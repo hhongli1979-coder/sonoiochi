@@ -19,8 +19,8 @@ def mock(mock_val, *args):
 class InjectTraceBack():
     def __init__(self):
         self.stack_str_set = set()
-    def inject(method):
-        def new_method(self, *args, **kwargs):
+    def inject(self, method):
+        def new_method(*args, **kwargs):
             if os.environ.get('MS_SIMULATION_LEVEL') != None:
                 stack_list = traceback.format_list(traceback.extract_stack())
                 stack_str = "".join(stack_list)
