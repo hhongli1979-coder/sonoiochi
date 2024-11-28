@@ -1,5 +1,5 @@
 /**
- * Copyright 2023 Huawei Technologies Co., Ltd
+ * Copyright 2023-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -138,16 +138,14 @@ STATUS SetGruAttr(PrimitivePtr src_prim, PrimitivePtr dst_prim) {
   }
 
   auto bidirectional_attr = src_prim->GetAttr("bidirectional");
-  if (bidirectional_attr == nullptr) {
-    MS_LOG(ERROR) << "bidirectional_attr is nullptr.";
-    return lite::RET_ERROR;
+  if (bidirectional_attr != nullptr) {
+    bool bidirectional = GetValue<bool>(bidirectional_attr);
+    if (!bidirectional) {
+      MS_LOG(ERROR) << "not support bidirectional is false.";
+      return lite::RET_ERROR;
+    }
+    dst_prim->SetAttrs({{"direction", MakeValue("bidirectional")}});
   }
-  bool bidirectional = GetValue<bool>(bidirectional_attr);
-  if (!bidirectional) {
-    MS_LOG(ERROR) << "not support bidirectional is false.";
-    return lite::RET_ERROR;
-  }
-  dst_prim->SetAttrs({{"direction", MakeValue("bidirectional")}});
 
   auto activation_alpha = src_prim->GetAttr("activation_alpha");
   if (activation_alpha != nullptr) {
