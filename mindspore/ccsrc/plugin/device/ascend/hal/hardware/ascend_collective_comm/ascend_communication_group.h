@@ -48,6 +48,7 @@ class AscendCommunicationGroup : public CommunicationGroup {
 
   // Set global communicator for sub communicator.
   void SetGlobalComm(HcclComm global_comm) { global_comm_ = global_comm; }
+  void SetHcclBuffsize(const uint32_t buffsize) { config_.hcclBufferSize = buffsize; }
 
   // Return communicator name maintained by HCCL. This is different from the group set by user.
   std::string inner_comm_name() const;

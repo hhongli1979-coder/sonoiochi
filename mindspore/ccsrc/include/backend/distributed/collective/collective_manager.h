@@ -61,7 +61,8 @@ class BACKEND_EXPORT CollectiveManager {
 
   // Create communication group.
   bool CreateCommunicationGroup(const std::string &group_name, const std::vector<uint32_t> &group_ranks);
-
+  bool InitCommunicationGroup(const std::string &group_name, const int32_t hccl_buffsize = -1);
+  std::vector<std::string> GetInitOrder() {return group_init_order_; }
   // Destroy the communication group.
   bool DestroyCommunicationGroup(const std::string &group_name);
 
@@ -189,6 +190,7 @@ class BACKEND_EXPORT CollectiveManager {
   // This member uses to assign local rank and size for each group.
   std::vector<size_t> all_host_hashs_;
   std::unordered_map<std::string, std::vector<uint32_t>> group_map_;
+  std::vector<std::string> group_init_order_;
 };
 
 // For scheduler node, CollectiveManager is not initialized. Return 0 as rank id.
