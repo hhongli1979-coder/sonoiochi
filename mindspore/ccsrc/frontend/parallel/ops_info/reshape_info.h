@@ -23,6 +23,7 @@
 #include <string>
 #include <vector>
 #include <utility>
+#include <map>
 
 #include "utils/hash_map.h"
 #include "frontend/parallel/ops_info/operator_info.h"
