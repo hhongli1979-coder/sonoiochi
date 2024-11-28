@@ -391,10 +391,6 @@ inline std::shared_ptr<TensorData> PrepareStatTensorData(mindspore::tensor::Tens
   tensor_data->SetTensor(out_tensor);
   tensor_data->SetDataPtr(static_cast<char *>(out_tensor->data_c()));
   auto byte_size = LongToSize(out_tensor->data().nbytes());
-  if (tensor_info.host_type == kNumberTypeInt4) {
-    uint32_t int4_nums_per_byte = 2;
-    byte_size = byte_size / int4_nums_per_byte;
-  }
   tensor_data->SetByteSize(byte_size);
   tensor_data->SetType(tensor_info.host_type);
   tensor_data->SetShape(out_tensor->shape());
@@ -405,6 +401,7 @@ inline std::shared_ptr<TensorData> PrepareStatTensorData(mindspore::tensor::Tens
 void DumpTensorToFile(std::string file_path, mindspore::tensor::TensorPtr out_tensor, TypeId host_type,
                       size_t host_size, ShapeVector host_shape) {
   if (host_type == kNumberTypeInt4) {
+    host_shape.back() *= 2;
     auto int8_tensor = std::make_shared<tensor::Tensor>(TypeId::kNumberTypeInt8, host_shape);
     bool split_succeed =
       SplitInt8ToInt4x2(out_tensor->data_c(), host_size, int8_tensor->data_c(), int8_tensor->DataSize());
@@ -493,6 +490,9 @@ void LaunchDumpCallback(const std::vector<TensorInfoForDump> &tensor_info_list, 
                               "." + type_str;
 
       auto host_shape = tensor_info.host_shape;
+      if (host_type == kNumberTypeInt4) {
+        host_shape.back() *= 2;
+      }
       mindspore::tensor::TensorPtr out_tensor = std::make_shared<tensor::Tensor>(host_type, host_shape);
       MS_EXCEPTION_IF_NULL(out_tensor);
       size_t host_size = LongToSize(out_tensor->data().nbytes());
@@ -501,10 +501,6 @@ void LaunchDumpCallback(const std::vector<TensorInfoForDump> &tensor_info_list, 
         continue;
       }
       size_t device_size = tensor_info.device_size;
-      if (host_type == kNumberTypeInt4) {
-        host_size /= 2;
-        device_size /= 2;
-      }
       if (host_size > device_size) {
         MS_LOG(ERROR) << "Dump host size " << host_size << " greater than device size " << device_size;
         continue;
