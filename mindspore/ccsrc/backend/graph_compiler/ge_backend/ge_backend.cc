@@ -387,7 +387,7 @@ void GEBackend::ConstructOutputs(const KernelGraphPtr &func_graph, std::vector<t
   auto graph_outputs = common::AnfAlgo::GetAllOutputWithIndex(func_graph->output());
   // map of output_node ptr and corresponding tensor, for same output condition
   // 1. same device_address; 2. io_index, same pointer_ref_count
-  mindspore::HashMap<PointerRefCountPtr, tensor::TensorPtr> output_node_tensor_map;
+  mindspore::HashMap<PointerRefCountPtr, device::DeviceAddressPtr> output_node_tensor_map;
   for (size_t i = 0; i < graph_outputs.size(); ++i) {
     const auto &[output_node, idx] = common::AnfAlgo::FetchRealNodeSkipMonadControl(graph_outputs[i]);
     if (HasAbstractMonad(output_node)) {
@@ -397,11 +397,6 @@ void GEBackend::ConstructOutputs(const KernelGraphPtr &func_graph, std::vector<t
     const auto &output_kernel_tensor = AnfAlgo::GetOutputKernelTensor(output_node, idx);
     MS_EXCEPTION_IF_NULL(output_kernel_tensor);
     MS_EXCEPTION_IF_NULL(output_addr);
-
-    if (output_node_tensor_map[output_addr->pointer_ref_count()] != nullptr) {
-      outputs->emplace_back(output_node_tensor_map[output_addr->pointer_ref_count()]);
-      continue;
-    }
 
     // when output_addr exist, need gen fake output
     if (common::AnfAlgo::IsNoOuputNode(output_node) && output_addr == nullptr) {
@@ -431,13 +426,20 @@ void GEBackend::ConstructOutputs(const KernelGraphPtr &func_graph, std::vector<t
       if (!Copy(tensor_device_address.get(), output_addr.get())) {
         MS_LOG(EXCEPTION) << "Sync data error.";
       }
+    } else if (output_node_tensor_map[output_addr->pointer_ref_count()] != nullptr) {
+      // create new device_address because they may have same ptr but different shape
+      auto device_address = output_node_tensor_map[output_addr->pointer_ref_count()];
+      tensor_device_address->SetDevicePtr(->GetDevicePtr(device_address));
+      tensor_device_address->set_from_mem_pool(device_address->from_mem_pool());
+      tensor_device_address->set_need_sync_user_data(device_address->need_sync_user_data());
     } else {
       output_addr->Swap(tensor_device_address.get());
     }
+
     out_tensor->set_device_address(tensor_device_address);
     out_tensor->set_need_release_device_mem(true);
     outputs->emplace_back(out_tensor);
-    output_node_tensor_map[output_addr->pointer_ref_count()] = out_tensor;
+    output_node_tensor_map[output_addr->pointer_ref_count()] = tensor_device_address;
   }
 }
 
