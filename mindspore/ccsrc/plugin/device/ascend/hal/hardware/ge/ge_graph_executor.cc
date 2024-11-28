@@ -722,29 +722,31 @@ void GeGraphExecutor::AllocGEInputOutputMemory(const KernelGraphPtr &graph) cons
     auto io_index = ge_message_manager_.GetSummary(graph_name).io_indexes;
 
     for (auto io : io_index) {
-      if (output_datas[io.second]->GetPtr() != nullptr &&
-          output_datas[io.second]->GetPtr() != input_datas[io.first]->GetPtr()) {
-        MS_LOG(INFO) << "The io_index[" << io.first << ", " << io.second << "] ptr is already exist and not same.";
+      if (output_datas[io.second]->GetPtr() != nullptr) {
+        if (output_datas[io.second]->GetPtr() != input_datas[io.first]->GetPtr()) {
+          MS_LOG(INFO) << "The io_index[" << io.first << ", " << io.second << "] ptr is already exist and not same.";
+        }
         continue;
       }
-      output_datas[io.second]->set_pointer_ref_count(input_datas[io.first]->pointer_ref_count());
-      output_datas[io.second]->set_is_ptr_persisted(input_datas[io.first]->is_ptr_persisted());
     }
+    output_datas[io.second]->set_pointer_ref_count(input_datas[io.first]->pointer_ref_count());
+    output_datas[io.second]->set_is_ptr_persisted(input_datas[io.first]->is_ptr_persisted());
   }
+}
 
-  for (size_t i = 0; i < output_datas.size(); ++i) {
-    auto output_address = output_datas[i];
-    if (output_address->GetPtr() == nullptr) {
-      UpdateTracker("AllocOutputs", graph_outputs[i].first.lock()->fullname_with_scope(), graph->ToString(),
-                    device::tracker::MemType::kGraphOutput, output_address);
-      if (!ge_res_manager_->AllocateMemory(output_address, kDefaultStreamIndex)) {
-        MS_LOG(EXCEPTION) << "#umsg#Memory not enough:#umsg#Device(id:"
-                          << device_context_->device_context_key().device_id_
-                          << ") memory isn't enough and alloc failed, kernel name: Split tuple outputs, alloc size: "
-                          << output_address->GetSize() << "B.";
-      }
+for (size_t i = 0; i < output_datas.size(); ++i) {
+  auto output_address = output_datas[i];
+  if (output_address->GetPtr() == nullptr) {
+    UpdateTracker("AllocOutputs", graph_outputs[i].first.lock()->fullname_with_scope(), graph->ToString(),
+                  device::tracker::MemType::kGraphOutput, output_address);
+    if (!ge_res_manager_->AllocateMemory(output_address, kDefaultStreamIndex)) {
+      MS_LOG(EXCEPTION) << "#umsg#Memory not enough:#umsg#Device(id:"
+                        << device_context_->device_context_key().device_id_
+                        << ") memory isn't enough and alloc failed, kernel name: Split tuple outputs, alloc size: "
+                        << output_address->GetSize() << "B.";
     }
   }
+}
 }
 
 void GeGraphExecutor::FreeInputOutputMemory(const KernelGraphPtr &graph) const {
