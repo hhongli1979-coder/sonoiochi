@@ -1,0 +1,7 @@
+put_:
+  op_yaml: inplace_put_op.yaml
+  py_method: tensor_inplace_put
+  Ascend: pyboost
+  CPU: pyboost
+  GPU: pyboost
+  interface: tensor
