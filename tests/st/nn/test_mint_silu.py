@@ -24,8 +24,8 @@ from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
 
 
 @test_utils.run_with_cell
-def SiLU_forward(x):
-    op = mint.nn.SiLU()
+def SiLU_forward(x, inplace=False):
+    op = mint.nn.SiLU(inplace)
     return op(x)
 
 
