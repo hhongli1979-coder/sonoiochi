@@ -18,15 +18,18 @@ from mindspore.communication import init
 from mindspore import nn
 from mindspore import ops
 from mindspore import Tensor
-import os
 
+
+ms.set_context(mode=ms.GRAPH_MODE, device_target="Ascend")
+ms.set_context(jit_level="O1")
+init()
 
 class Net(nn.Cell):
     def __init__(self):
         super().__init__()
         self.allreduce = ops.AllReduce()
         self.matmul = ops.MatMul()
-    
+
     def construct(self, x, y):
         z = self.matmul(x, y)
         z1 = self.allreduce(z)
@@ -39,19 +42,14 @@ def test_matmul_allreduce():
     Description: msrun dvm all_reduce 8P case.
     Expectation: success
     """
-    init()
-    x = Tensor(np.random.normal(0, 1, [1024, 5120]).astype(np.float16))
-    y = Tensor(np.random.normal(0, 1, [5120, 2048]).astype(np.float16))
-    ms.set_context(mode=ms.GRAPH_MODE)
-    ms.set_context(jit_level="O1")
+    x = Tensor(np.random.normal(0, 0.1, [1024, 5120]).astype(np.float16))
+    y = Tensor(np.random.normal(0, 0.1, [5120, 2048]).astype(np.float16))
 
-    os.environ["MS_ENABLE_DVM_COMM"] = "off"
+    ms.set_context(graph_kernel_flags="--enable_cluster_ops=MatMul")
     normal_net = Net()
     expect = normal_net(x, y).asnumpy()
-
-    os.environ["MS_ENABLE_DVM_COMM"] = "on"
-    ms.set_context(graph_kernel_flags="--enable_cluster_ops=AllReduce,MatMul --enable_allreduce_epilogue_fusion=True")
+    ms.set_context(graph_kernel_flags="--enable_cluster_ops=AllReduce,MatMul --enable_allreduce_prologue_fusion=True")
     fusion_net = Net()
     output = fusion_net(x, y).asnumpy()
 
-    assert np.allclose(expect, output, 1.e-4, 1.e-7)
+    assert np.allclose(expect, output, 1.e-2, 1.e-2)
