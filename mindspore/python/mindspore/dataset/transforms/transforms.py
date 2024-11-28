@@ -57,6 +57,23 @@ def clean_unused_executors():
     """
     key = str(os.getpid()) + "_" + str(threading.currentThread().ident)
     if key in EXECUTORS_LIST:
+        print("del key: {}, list: {}".format(key, EXECUTORS_LIST), flush=True)
+        EXECUTORS_LIST.pop(key)
+
+
+def clean_all_executors():
+    """
+    clean all the executors object which are executed in the process
+    """
+    key_prefix = str(os.getpid()) + "_"
+
+    need_to_release = []
+    for key in reversed(EXECUTORS_LIST):
+        if key.startswith(key_prefix):
+            need_to_release.append(key)
+
+    print("gzj key: {}, list: {}".format(need_to_release, EXECUTORS_LIST), flush=True)
+    for key in need_to_release:
         EXECUTORS_LIST.pop(key)
 
 

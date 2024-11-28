@@ -46,6 +46,7 @@ Status ComposeOp::Compute(const TensorRow &inputs, TensorRow *outputs) {
   CHECK_FAIL_RETURN_UNEXPECTED(!ops_.empty(), "Compose: transform list should not be empty.");
   TensorRow in_rows = inputs;
   for (auto &op : ops_) {
+    MS_LOG(ERROR) << "gzj --- op: " << op->Name();
     RETURN_IF_NOT_OK(op->Compute(in_rows, outputs));
     in_rows = std::move(*outputs);  // after move, *outputs become empty
   }

@@ -3273,11 +3273,12 @@ class _MPWorker(multiprocessing.Process):
 
     def close(self):
         try:
+            logger.error(f"gzj ---- Closing worker with PID: {self.pid}")
             if self.is_alive():
                 # release the eager executor which is used by current process
                 transforms.transforms.clean_unused_executors()
 
-                logger.info(f"Closing worker with PID: {self.pid}")
+                logger.error(f"Closing worker with PID: {self.pid}")
                 self.pipe.master_close()
 
                 process_dir = os.path.join('/proc', str(self.pid))
@@ -3620,6 +3621,7 @@ class _PythonMultiprocessing(cde.PythonMultiprocessingRuntime):
 
     def terminate(self):
         # close watch dog first and then close all the workers
+        logger.error("gzj ---- in terminate")
         self.abort_watchdog()
         self.close_all_workers()
         if hasattr(self, "warning_ctl"):
@@ -3760,6 +3762,7 @@ class _PythonMultiprocessing(cde.PythonMultiprocessingRuntime):
 
     def close_all_workers(self):
         """Close all the subprocess workers"""
+        logger.error("gzj ---- in close_all_workers")
         if hasattr(self, 'workers') and self.workers is not None:
             if self.start_method == "fork":
                 for w in self.workers:
@@ -3905,6 +3908,7 @@ class MapDataset(UnionBaseDataset):
         self.prepare_multiprocessing()
 
         callbacks = [cb.create_runtime_obj() for cb in self.callbacks]
+        print("gzj ---- self.process_pool: {}".format(self.process_pool), flush=True)
         return cde.MapNode(children[0], self.operations, self.input_columns, self.output_columns,
                            callbacks, OffloadToManualOffloadMode.get(self.offload), self.process_pool)
 

@@ -540,19 +540,24 @@ void TreeAdapter::SubprocessExit(int exit_code) {
 
   // wait for python multiprocessing exit
   for (auto itr = tree_->begin(); itr != tree_->end(); ++itr) {
+    MS_LOG(ERROR) << "stop the subprocess: " << itr->Name();
     if (itr->Name() == "GeneratorOp") {
+      MS_LOG(ERROR) << "stop the subprocess: " << itr->Name();
       auto generator_op = dynamic_cast<GeneratorOp *>(itr.get().get());
       if (generator_op->Terminate() != Status::OK()) {
         MS_LOG(ERROR) << "Terminate GeneratorOp python multiprocessing failed.";
       }
     }
     if (itr->Name() == kMapOp) {
+      MS_LOG(ERROR) << "stop the subprocess: " << itr->Name();
       auto map_op = dynamic_cast<MapOp *>(itr.get().get());
+      MS_LOG(ERROR) << "gzj ---- stop the subprocess: " << itr->Name();
       if (map_op->Terminate() != Status::OK()) {
         MS_LOG(ERROR) << "Terminate MapOp python multiprocessing failed.";
       }
     }
     if (itr->Name() == kBatchOp) {
+      MS_LOG(ERROR) << "stop the subprocess: " << itr->Name();
       auto batch_op = dynamic_cast<BatchOp *>(itr.get().get());
       if (batch_op->Terminate() != Status::OK()) {
         MS_LOG(ERROR) << "Terminate BatchOp python multiprocessing failed.";
@@ -560,11 +565,42 @@ void TreeAdapter::SubprocessExit(int exit_code) {
     }
   }
 
+  // clear all the executors which is executed in the map PyFunc
+  {
+    py::gil_scoped_acquire gil_acquire;
+    py::module::import("mindspore.dataset.transforms").attr("clean_all_executors")();
+  }
+
   // the message queue should be released in main process ReceiveBridgeOp, so just release the shared memory queue
   ret = shared_memmory_queue.ReleaseCurrentShm();
   if (ret != Status::OK()) {
     MS_LOG(ERROR) << ret.ToString();
   }
+
+#if !defined(BUILD_LITE) && defined(ENABLE_D)
+  auto ms_context = MsContext::GetInstance();
+  if (ms_context != nullptr) {
+    auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+    {ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET), ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+
+    MS_LOG(ERROR) << "gzj --- device_context";
+    // destroy the device context when independent dataset exit
+    if (device_context) {
+      MS_LOG(ERROR) << "gzj --- device_context->device_res_manager_";
+      if (device_context->device_res_manager_) {
+        // Destroy the device res manager
+        MS_LOG(ERROR) << "gzj --- device_context->device_res_manager_ destroy";
+        device_context->device_res_manager_->Destroy();
+      }
+      // Destroy the device context
+      device_context->Destroy();
+    }
+
+    sleep(3);
+  } else {
+    MS_LOG(ERROR) << "Get ms context failed by MsContext::GetInstance()";
+  }
+#endif
 
   // independent will exit
   _exit(exit_code);
@@ -690,6 +726,14 @@ Status TreeAdapter::Launch() {
 #if !defined(__APPLE__) && !defined(BUILD_LITE) && !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && \
   !defined(ANDROID)
   if (independent_dataset_) {
+    // If run the eager operations in main process before running the pipeline of an independent dataset process,
+    // here we need to clear the execute object [mindspore/dataset/transforms/transforms.py::clean_all_executors]
+    // in the main process.
+    {
+      py::gil_scoped_acquire gil_acquire;
+      py::module::import("mindspore.dataset.transforms").attr("clean_all_executors")();
+    }
+
     // move the send_tree_ to tree_ and launch it
     tree_ = std::move(send_tree_);
 
