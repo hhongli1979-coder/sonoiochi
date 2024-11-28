@@ -33,6 +33,7 @@ from lite_ops_cpp_generator import LiteOpsCcGenerator, LiteOpsHGenerator
 from ops_name_h_generator import OpsNameHGenerator
 from functional_map_cpp_generator import FunctionalMapCppGenerator
 from add_tensor_docs_generator import AddTensorDocsGenerator
+from add_mint_docs_generator import AddMintDocsGenerator
 
 from op_proto import OpProto
 from op_api_proto import load_api_protos_from_yaml
@@ -169,13 +170,18 @@ def gen_tensor_docs_code(work_path, tensor_docs_data):
     generator.generate(work_path, tensor_docs_data)
 
 
+def gen_mint_docs_code(work_path, tensor_docs_data):
+    generator = AddMintDocsGenerator()
+    generator.generate(work_path, tensor_docs_data)
+
+
 def main():
     current_path = os.path.dirname(os.path.realpath(__file__))
     work_path = os.path.join(current_path, '../../../../')
 
     # merge ops yaml
-    doc_yaml_path, ops_yaml_path, deprecated_ops_yaml_path, ops_api_yaml_path, tensor_method_doc_yaml_path \
-        = merge_ops_yaml(work_path)
+    (doc_yaml_path, ops_yaml_path, deprecated_ops_yaml_path, ops_api_yaml_path,
+     tensor_method_doc_yaml_path, mint_func_doc_yaml_path) = merge_ops_yaml(work_path)
 
     # make auto_generate dir
     cc_path = os.path.join(work_path, K.MS_OP_DEF_AUTO_GENERATE_PATH)
@@ -190,6 +196,7 @@ def main():
     deprecated_ops_yaml_dict = safe_load_yaml(deprecated_ops_yaml_path)
     ops_api_yaml_dict = safe_load_yaml(ops_api_yaml_path)
     tensor_method_doc_yaml_dict = safe_load_yaml(tensor_method_doc_yaml_path)
+    mint_function_doc_yaml_dict = safe_load_yaml(mint_func_doc_yaml_path)
 
     op_protos = load_op_protos_from_ops_yaml(ops_yaml_dict)
     deprecated_op_protos = load_deprecated_op_protos_from_ops_yaml(deprecated_ops_yaml_dict)
@@ -214,6 +221,8 @@ def main():
     gen_functional_map_code(work_path, tensor_method_protos, mint_func_protos, alias_api_mapping)
     # generate _tensor_docs.py that attaches docs to tensor func APIs when import mindspore
     gen_tensor_docs_code(work_path, tensor_method_doc_yaml_dict)
+    # generate _mint_docs.py that attaches docs to mint func APIs when import mindspore
+    gen_mint_docs_code(work_path, mint_function_doc_yaml_dict)
 
 
 def load_op_protos_from_ops_yaml(ops_yaml_data):
@@ -265,7 +274,12 @@ def merge_ops_yaml(work_path):
     tensor_method_doc_yaml_path = os.path.join(work_path, K.PY_OPS_GEN_PATH, 'tensor_method_doc.yaml')
     merge_files(tensor_method_doc_yaml_dir_path, tensor_method_doc_yaml_path, '*doc.yaml')
 
-    return doc_yaml_path, ops_yaml_path, deprecated_ops_yaml_path, ops_api_yaml_path, tensor_method_doc_yaml_path
+    mint_func_doc_yaml_dir_path = os.path.join(work_path, K.MS_MINT_FUNC_DOC_YAML_PATH)
+    mint_func_doc_yaml_path = os.path.join(work_path, K.PY_OPS_GEN_PATH, 'mint_func_doc.yaml')
+    merge_files(mint_func_doc_yaml_dir_path, mint_func_doc_yaml_path, '*doc.yaml')
+
+    return (doc_yaml_path, ops_yaml_path, deprecated_ops_yaml_path,
+            ops_api_yaml_path, tensor_method_doc_yaml_path, mint_func_doc_yaml_path)
 
 
 if __name__ == "__main__":

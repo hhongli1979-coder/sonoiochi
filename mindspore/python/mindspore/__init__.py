@@ -19,8 +19,6 @@ from mindspore.run_check import run_check
 from mindspore import common, dataset, mindrecord, train, log, amp
 from mindspore import profiler, communication, numpy, parallel, hal
 from mindspore.common import *
-from mindspore.common import _tensor_docs
-del _tensor_docs
 from mindspore.mindrecord import *
 from mindspore.ops import _op_impl, grad, value_and_grad, vjp, jvp, jacfwd, jacrev, vmap, get_grad, constexpr, reshard
 from mindspore.train import *
@@ -41,6 +39,10 @@ from mindspore._check_jit_forbidden_api import get_obj_module_and_name_info, is_
 from mindspore import _install_custom
 from mindspore import mint
 from mindspore.ops_generate import arg_dtype_cast, arg_handler
+
+from mindspore.common import _tensor_docs
+from mindspore.mint import _mint_docs
+del _tensor_docs, _mint_docs
 
 __all__ = ["run_check"]
 __all__.extend(__version__)

@@ -43,10 +43,8 @@ void assign_docstring(const char **target_doc, py::str doc_str) {
 }
 
 py::object add_docstr(py::object obj, py::str doc_str) {
-  // Check if the object is an instance method (PyInstanceMethod_Type)
   if (Py_TYPE(obj.ptr()) == &PyInstanceMethod_Type) {
     PyInstanceMethodObject *meth = reinterpret_cast<PyInstanceMethodObject *>(obj.ptr());
-    // The underlying function object
     PyObject *func_obj = meth->func;
     if (PyCFunction_Check(func_obj)) {
       PyCFunctionObject *func = reinterpret_cast<PyCFunctionObject *>(func_obj);
@@ -55,6 +53,9 @@ py::object add_docstr(py::object obj, py::str doc_str) {
       PyErr_Format(PyExc_TypeError, "Cannot add docstring to non-CFunction instance method");
       throw py::error_already_set();
     }
+  } else if (PyCFunction_Check(obj.ptr())) {
+    PyCFunctionObject *func = reinterpret_cast<PyCFunctionObject *>(obj.ptr());
+    assign_docstring(&func->m_ml->ml_doc, doc_str);
   } else {
     PyErr_Format(PyExc_TypeError, "Invalid type '%s' to add docstring", Py_TYPE(obj.ptr())->tp_name);
     throw py::error_already_set();
