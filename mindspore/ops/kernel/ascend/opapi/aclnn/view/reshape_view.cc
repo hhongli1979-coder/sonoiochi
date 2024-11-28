@@ -48,7 +48,9 @@ void ReshapeView::UpdateOutputTensorInfo(const std::vector<KernelTensor *> &inpu
   } else {
     info_ = ops::ReshapeCalcImpl(old_info, shape);
   }
+  info_[0]->ori_size = inputs[0]->size();
   outputs[kIndex0]->set_tensor_storage_info(info_[0]);
+  GEN_EXECUTOR_FOR_VIEW(op_type_, inputs, outputs);
 }
 
 void ReshapeView::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
