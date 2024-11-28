@@ -28,21 +28,13 @@ class Net(nn.Cell):
         return output
 
 
-@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu'],
-          level_mark='level1',
-          card_mark='onecard',
-          essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-def test_norm_normal(mode):
-    """
-    Feature: norm
-    Description: Verify the result of norm
-    Expectation: success
-    """
-    ms.set_context(mode=mode)
-    net = Net()
-    a = ops.arange(9, dtype=ms.float32) - 4
-    b = a.reshape((3, 3))
+class Net_Aclnn(nn.Cell):
+    def construct(self, input_tensor, p='fro', dim=None, keepdim=False, dtype=None):
+        output = input_tensor.norm(p=p, dim=dim, keepdim=keepdim, dtype=dtype)
+        return output
+
+
+def norm_test(net, a, b):
     output1 = net(a)
     expect_output1 = np.array(7.745967)
     assert np.allclose(output1.asnumpy(), expect_output1)
@@ -104,7 +96,7 @@ def test_norm_normal(mode):
     expect_output18 = np.array([3.7416575, 4.2426405])
     assert np.allclose(output18.asnumpy(), expect_output18)
 
-    output19 = net(c, norm_ord=1, dim=1)
+    output19 = net(c, 1, dim=1)
     expect_output19 = np.array([6., 6.])
     assert np.allclose(output19.asnumpy(), expect_output19)
 
@@ -118,9 +110,34 @@ def test_norm_normal(mode):
     expect_output21 = np.array([3.7416575, 11.224972])
     assert np.allclose(output21, expect_output21)
 
+    output5 = net(a, -float('inf'))
+    expect_output5 = np.array(0.0)
+    assert np.allclose(output5.asnumpy(), expect_output5)
 
-@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu'],
-          level_mark='level1',
+    output6 = net(b, -float('inf'))
+    expect_output6 = np.array(2.0)
+    assert np.allclose(output6.asnumpy(), expect_output6)
+
+
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend910b'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='unessential')
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+def test_norm_normal(mode):
+    """
+    Feature: norm
+    Description: Verify the result of norm
+    Expectation: success
+    """
+    ms.set_context(mode=mode, jit_config={"jit_level": 'O0'})
+    net = Net()
+    a = ops.arange(9, dtype=ms.float32) - 4
+    b = a.reshape((3, 3))
+    norm_test(net, a, b)
+
+@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'],
+          level_mark='level0',
           card_mark='onecard',
           essential_mark='unessential')
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
@@ -130,15 +147,8 @@ def test_norm_normal1(mode):
     Description: Verify the result of norm
     Expectation: success
     """
-    ms.set_context(mode=mode)
-    net = Net()
+    ms.set_context(mode=mode, jit_config={"jit_level": 'O0'})
+    net = Net_Aclnn()
     a = ops.arange(9, dtype=ms.float32) - 4
     b = a.reshape((3, 3))
-
-    output5 = net(a, -float('inf'))
-    expect_output5 = np.array(0.0)
-    assert np.allclose(output5.asnumpy(), expect_output5)
-
-    output6 = net(b, -float('inf'))
-    expect_output6 = np.array(2.0)
-    assert np.allclose(output6.asnumpy(), expect_output6)
+    norm_test(net, a, b)

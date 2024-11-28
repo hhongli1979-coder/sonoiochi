@@ -1,0 +1,16 @@
+norm:
+  - op_yaml: deprecated/norm_op.yaml
+    py_method: deprecated_tensor_norm
+    kwonlyargs: dtype
+    Ascend: py_method
+    CPU: py_method
+    GPU: py_method
+    interface: tensor
+
+  - op_yaml: deprecated/normext_op.yaml
+    py_method: tensor_norm
+    kwonlyargs: dtype
+    Ascend: py_method
+    CPU: py_method
+    GPU: py_method
+    interface: tensor
