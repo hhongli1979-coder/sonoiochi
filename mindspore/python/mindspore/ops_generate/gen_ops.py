@@ -199,6 +199,7 @@ def main():
 
     op_protos = load_op_protos_from_ops_yaml(ops_yaml_dict)
     deprecated_op_protos = load_deprecated_op_protos_from_ops_yaml(deprecated_ops_yaml_dict)
+
     tensor_method_protos, mint_func_protos, alias_api_mapping \
         = load_api_protos_from_yaml(ops_api_yaml_dict, op_protos, deprecated_op_protos)
     # for generate tensor method deprecated in graph mode
@@ -266,8 +267,8 @@ def merge_ops_yaml(work_path):
     merge_files(ops_api_yaml_dir_path, ops_api_yaml_path, '*.yaml')
 
     deprecated_ops_yaml_dir_path = os.path.join(work_path, K.MS_OP_DEPRECATED_DEF_YAML_PATH)
-    deprecated_ops_yaml_path = os.path.join(work_path, K.PY_OPS_GEN_PATH, 'deprecated_ops.yaml')
-    merge_files(deprecated_ops_yaml_dir_path, deprecated_ops_yaml_path, '*_op.yaml')
+    deprecated_ops_yaml_path = os.path.join(work_path, K.PY_OPS_GEN_PATH, 'deprecated_method.yaml')
+    merge_files(deprecated_ops_yaml_dir_path, deprecated_ops_yaml_path, '*_method.yaml')
 
     tensor_method_doc_yaml_dir_path = os.path.join(work_path, K.MS_TENSOR_METHOD_DOC_YAML_PATH)
     tensor_method_doc_yaml_path = os.path.join(work_path, K.PY_OPS_GEN_PATH, 'tensor_method_doc.yaml')

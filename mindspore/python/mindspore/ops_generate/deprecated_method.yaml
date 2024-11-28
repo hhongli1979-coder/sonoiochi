@@ -1,0 +1,333 @@
+#deprecated operator argmax
+argmax:
+  args:
+    input_x:
+      dtype: tensor
+    axis:
+      dtype: int
+      default: -1
+      prim_init: True
+    keepdims:
+      dtype: bool
+      default: False
+      prim_init: True
+  returns:
+    output:
+      dtype: tensor
+
+argmin:
+  args:
+    input:
+      dtype: tensor
+    axis:
+      dtype: int
+      default: None
+    keepdims:
+      dtype: bool
+      default: False
+  returns:
+    output:
+      dtype: tensor
+
+#deprecated chunk
+chunk:
+  args:
+    input:
+      dtype: tensor
+    chunks:
+      dtype: int
+    axis:
+      dtype: int
+      default: 0
+  returns:
+    y:
+      dtype: tuple[tensor]
+
+#deprecated cumsum
+cumsum:
+  args:
+    x:
+      dtype: tensor
+    axis:
+      dtype: int
+      arg_handler: dtype_to_type_id
+      default: None
+    dtype:
+      dtype: TypeId
+      arg_handler: dtype_to_type_id
+      default: None
+  returns:
+    output:
+      dtype: tensor
+
+#deprecated flatten
+flatten:
+  args:
+    input:
+      dtype: tensor
+    order:
+      dtype: str
+      default: "'C'"
+    start_dim:
+      dtype: int
+      default: 0
+    end_dim:
+      dtype: int
+      default: -1
+  returns:
+    output:
+      dtype: tensor
+
+#deprecated gather
+gather:
+  args:
+    input:
+      dtype: tensor
+    input_indices:
+      dtype: tensor
+    axis:
+      dtype: int
+      type_cast: tensor
+    batch_dims:
+      dtype: int
+      default: 0
+  returns:
+    outputs:
+      dtype: tensor
+
+#deprecated index_select
+index_select:
+    args:
+        input:
+            dtype: tensor
+        axis:
+            dtype: int
+        index:
+            dtype: tensor
+    returns:
+        output:
+            dtype: tensor
+    dispatch:
+        enable: True
+    function:
+        name: index_select_ext
+
+#operator logical_and
+logical_and:
+    args:
+        input:
+            dtype: tensor
+            type_cast: bool
+        other:
+            dtype: tensor
+            type_cast: bool
+    returns:
+        output:
+            dtype: tensor
+
+#operator logical_or
+logical_or:
+    args:
+        input:
+            dtype: tensor
+            type_cast: bool
+        other:
+            dtype: tensor
+            type_cast: bool
+    returns:
+        output:
+            dtype: tensor
+
+#deprecated matmul
+matmul:
+  args:
+    input:
+      dtype: tensor
+    tensor2:
+      dtype: tensor
+  returns:
+    output:
+      dtype: tensor
+
+#deprecated max
+max:
+  args:
+    input:
+      dtype: tensor
+    axis:
+      dtype: int
+      type_cast: list[int], tuple[int]
+      default: None
+    keepdims:
+      dtype: bool
+      default: False
+    initial:
+      dtype: number
+      default: None
+    where:
+      dtype: bool
+      type_cast: tensor
+      default: True
+    return_indices:
+      dtype: bool
+      default: False
+  returns:
+    value:
+      dtype: tensor
+      type_cast: number
+    indices:
+      dtype: tensor
+      type_cast: number
+
+#deprecated min
+min:
+  args:
+    input:
+      dtype: tensor
+    axis:
+      dtype: int
+      type_cast: list[int], tuple[int]
+      default: None
+    keepdims:
+      dtype: bool
+      default: False
+    initial:
+      dtype: number
+      default: None
+    where:
+      dtype: tensor
+      default: None
+    return_indices:
+      dtype: bool
+      default: False
+  returns:
+    value:
+      dtype: tensor
+      type_cast: number
+    indices:
+      dtype: tensor
+      type_cast: number
+
+#operator prod
+prod:
+    args:
+        input:
+            dtype: tensor
+        dim:
+            dtype: int
+            default: None
+        keepdim:
+            dtype: bool
+            default: False
+        dtype:
+            dtype: TypeId
+            arg_handler: dtype_to_type_id
+            default: None
+    returns:
+        output:
+            dtype: tensor
+
+#deprecated remainder
+remainder:
+  args:
+    input:
+      dtype: tensor
+    divisor:
+      dtype: tensor
+      type_cast: number
+  returns:
+    output:
+      dtype: tensor
+
+#deprecated repeat_interleave
+repeat_interleave:
+  args:
+    input:
+      dtype: tensor
+    repeats:
+      dtype: int
+      type_cast: tensor, list[int], tuple[int]
+    dim:
+      dtype: int
+      default: None
+  returns:
+    output:
+      dtype: tensor
+
+#deprecated where
+select:
+    args:
+        condition:
+            dtype: tensor
+        input:
+            dtype: tensor
+            type_cast: number
+        other:
+            dtype: tensor
+            type_cast: number
+    args_signature:
+        dtype_group: (input, other)
+    returns:
+        output:
+            dtype: tensor
+
+#deprecated sort
+sort:
+  args:
+    input:
+      dtype: tensor
+    axis:
+      dtype: int
+      default: -1
+    descending:
+      dtype: bool
+      default: False
+  returns:
+    output: 
+      dtype: tensor
+    indices:
+      dtype: tensor
+
+#deprecated split
+split:
+  args:
+    input:
+      dtype: tensor
+    split_size_or_sections:
+      dtype: tuple[int]
+      type_cast: int, list[int]
+    axis:
+      dtype: int
+      default: 0
+  returns:
+    output:
+      dtype: tuple[tensor]
+
+#operator tile
+tile:
+    args:
+        input:
+            dtype: tensor
+        reps:
+            dtype: tuple[int]
+            type_cast: tensor
+    returns:
+        output:
+            dtype: tensor
+
+#deprecated tril
+tril:
+  args:
+    input:
+      dtype: tensor
+    diagonal:
+      dtype: int
+      type_cast: tensor
+      prim_init: True
+      default: 0
+  returns:
+    output:
+      dtype: tensor
+  dispatch:
+    enable: True
+
