@@ -16,3 +16,9 @@ class ${class_name}Functional : public Functional {
   }
 };
 
+static std::shared_ptr<${class_name}Functional> mint_${func_name}_instance = std::make_shared<${class_name}Functional>();
+
+py::object ${func_name}_impl(const py::args &args, const py::kwargs &kwargs) {
+    return mint_${func_name}_instance->Call(args, kwargs);
+}
+

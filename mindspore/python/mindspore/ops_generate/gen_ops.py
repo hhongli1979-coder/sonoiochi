@@ -33,7 +33,6 @@ from lite_ops_cpp_generator import LiteOpsCcGenerator, LiteOpsHGenerator
 from ops_name_h_generator import OpsNameHGenerator
 from functional_map_cpp_generator import FunctionalMapCppGenerator
 from add_tensor_docs_generator import AddTensorDocsGenerator
-from functional_overload_py_generator import FunctionalOverloadPyGenerator
 
 from op_proto import OpProto
 from op_api_proto import load_api_protos_from_yaml
@@ -170,11 +169,6 @@ def gen_tensor_docs_code(work_path, tensor_docs_data):
     generator.generate(work_path, tensor_docs_data)
 
 
-def gen_functional_overload_py(work_path, mint_func_protos, alias_api_mapping):
-    generator = FunctionalOverloadPyGenerator()
-    generator.generate(work_path, mint_func_protos, alias_api_mapping)
-
-
 def main():
     current_path = os.path.dirname(os.path.realpath(__file__))
     work_path = os.path.join(current_path, '../../../../')
@@ -220,8 +214,6 @@ def main():
     gen_functional_map_code(work_path, tensor_method_protos, mint_func_protos, alias_api_mapping)
     # generate _tensor_docs.py that attaches docs to tensor func APIs when import mindspore
     gen_tensor_docs_code(work_path, tensor_method_doc_yaml_dict)
-    # generate functional_overload.py which init pybind mint APIs from cpp
-    gen_functional_overload_py(work_path, mint_func_protos, alias_api_mapping)
 
 
 def load_op_protos_from_ops_yaml(ops_yaml_data):
