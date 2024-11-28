@@ -189,11 +189,11 @@ def test_cdistfission():
     class Net(nn.Cell):
         def __init__(self):
             super().__init__()
-            self.op = ops.Cdist(p=2.0)
+            self.op = ops.Cdist()
             self.relu = ops.ReLU()
 
         def construct(self, x, y):
-            return self.op(self.relu(x), self.relu(y))
+            return self.op(self.relu(x), self.relu(y), p=2.0)
 
     cap = Capture('cdist_fission', 'Cdist')
     with capture(cap):
@@ -222,12 +222,12 @@ def test_cdistgrad_fission():
     class Net(nn.Cell):
         def __init__(self):
             super().__init__()
-            self.op = ops.Cdist(p=2.0)
+            self.op = ops.Cdist()
             self.relu = ops.ReLU()
             self.val = Tensor(np.array([[[1.0, 1.0], [2.0, 2.0]]]).astype(np.float32))
 
         def construct(self, x):
-            return self.relu(self.op(x, self.val))
+            return self.relu(self.op(x, self.val, p=2.0))
 
     cap = Capture('cdist_grad_fission', 'CdistGrad')
     with capture(cap):

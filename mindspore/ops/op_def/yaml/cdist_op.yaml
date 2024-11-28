@@ -1,0 +1,13 @@
+#operator cdist
+cdist:
+  args:
+    input_x:
+      dtype: tensor
+    input_y:
+      dtype: tensor
+    p:
+      dtype: float
+      default: 2.0
+  returns:
+    output:
+      dtype: tensor

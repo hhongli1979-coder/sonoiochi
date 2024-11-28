@@ -2012,11 +2012,6 @@ test_case_math_ops = [
                                   clip_norm=1.0, use_norm=None),
         'desc_inputs': [],
         'skip': ['backward']}),
-    ('Cdist', {
-        'block': P.Cdist(p=2.0),
-        'desc_inputs': [Tensor(np.array([[[1.0, 1.0], [2.0, 2.0]]]).astype(np.float32)),
-                        Tensor(np.array([[[3.0, 3.0], [3.0, 3.0]]]).astype(np.float32))],
-        'desc_bprop': [Tensor(np.array([[[1.0, 1.0], [2.0, 2.0]]]).astype(np.float32))]}),
     ('CholeskyInverse', {
         'block': P.CholeskyInverse(upper=False),
         'desc_inputs': [Tensor(np.array([[2.0, 0.0, 0.0], [4.0, 1.0, 0.0], [-8.0, 1.0, 2.0]]).astype(np.float32))],

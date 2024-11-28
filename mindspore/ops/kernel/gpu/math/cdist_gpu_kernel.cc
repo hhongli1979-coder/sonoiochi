@@ -28,6 +28,11 @@ bool CdistGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs, const st
     MS_LOG(ERROR) << "For '" << kernel_name_ << "' got empty inputs or outputs, which is invalid.";
     return false;
   }
+  return true;
+}
+
+int CdistGpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
+  ResetResource();
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
   if (!is_match) {
@@ -36,13 +41,7 @@ bool CdistGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs, const st
     return false;
   }
   kernel_func_ = func_list_[index].second;
-  batch_ = 0;
   unit_size_ = abstract::TypeIdSize(kernel_attr.GetInputAttr(kIndex0).dtype);
-  p_ = GetValue<float>(primitive_->GetAttr("p"));
-  return true;
-}
-
-int CdistGpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
   for (const auto &input : inputs) {
     // If any input shape contains -1, means input shape is dynamic, so just return do nothing.
     auto input_shape = input->GetShapeVector();
@@ -50,7 +49,7 @@ int CdistGpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const s
       return KRET_UNKNOWN_SHAPE;
     }
   }
-  ResetResource();
+  p_= inputs[2]->GetValueWithCheck<float>();
   std::vector<int64_t> in_shape_x = inputs[0]->GetShapeVector();
   std::vector<int64_t> in_shape_y = inputs[1]->GetShapeVector();
   std::vector<int64_t> output_shape = outputs[0]->GetShapeVector();
@@ -65,6 +64,15 @@ int CdistGpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const s
     MS_LOG(ERROR) << "invalid input shape, input_x shape size " << in_shape_size << ", input_y shape size "
                   << in_shape_y.size() << ", kernel_name_ " << kernel_name_;
     return KRET_RESIZE_FAILED;
+  }
+  for (size_t i = 0; i < in_shape_size - kTwo; i++) {
+    if (in_shape0[i] != in_shape1[i]) {
+      MS_LOG(ERROR) << "invalid input shape, the batch shape of input0 must be the same as the shape of input1 ,but "
+                       "got 'input0_shape["
+                    << i << "]': " << in_shape0[i] << " and 'input1_shape[" << i << "]': " << in_shape1[i]
+                    << ", kernel_name_ " << kernel_name_;
+      return KRET_RESIZE_FAILED;
+    }
   }
   for (size_t i = 0; i < in_shape_size - kTwo; i++) {
     batch_ += in_shape_x[i];
@@ -95,9 +103,17 @@ bool CdistGpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
 }
 
 std::vector<std::pair<KernelAttr, CdistGpuKernelMod::CdistFunc>> CdistGpuKernelMod::func_list_ = {
-  {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeFloat32)
+     .AddInputAttr(kNumberTypeFloat32)
+     .AddInputAttr(kObjectTypeNumber, kNumberTypeFloat32)
+     .AddOutputAttr(kNumberTypeFloat32),
    &CdistGpuKernelMod::LaunchKernel<float>},
-  {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeFloat64)
+     .AddInputAttr(kNumberTypeFloat64)
+     .AddInputAttr(kObjectTypeNumber, kNumberTypeFloat32)
+     .AddOutputAttr(kNumberTypeFloat64),
    &CdistGpuKernelMod::LaunchKernel<double>}};
 
 std::vector<KernelAttr> CdistGpuKernelMod::GetOpSupport() {

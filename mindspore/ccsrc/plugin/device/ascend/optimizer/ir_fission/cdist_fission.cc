@@ -27,8 +27,8 @@
 namespace mindspore {
 namespace opt {
 namespace {
-constexpr size_t kCdistInputNum = 2;
-constexpr size_t kCdistGradInputNum = 4;
+constexpr size_t kCdistInputNum = 3;
+constexpr size_t kCdistGradInputNum = 5;
 constexpr int64_t kInputXDimP = -1;
 constexpr int64_t kInputYDimR = -2;
 

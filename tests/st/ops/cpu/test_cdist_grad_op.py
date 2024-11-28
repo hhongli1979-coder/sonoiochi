@@ -21,18 +21,19 @@ import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore import context
 from mindspore.ops.operations import _grad_ops as G
+from mindspore.ops import auto_generate as gen
 from mindspore.ops.functional import vmap
 
 context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
 
 
 class CdistGradTEST(nn.Cell):
-    def __init__(self, p):
+    def __init__(self):
         super(CdistGradTEST, self).__init__()
-        self.cdist_grad = G.CdistGrad(p)
+        self.cdist_grad = gen.CdistGrad()
 
-    def construct(self, grad, x1, x2, dist):
-        return self.cdist_grad(grad, x1, x2, dist)
+    def construct(self, grad, x1, x2, dist, p):
+        return self.cdist_grad(grad, x1, x2, dist, p)
 
 
 @arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard',
@@ -43,12 +44,12 @@ def test_CdistGradP0_float32():
     Description: test the cdist p = 0.0.
     Expectation: the output[0] is same as numpy
     """
-    cdist_grad = CdistGradTEST(3.)
+    cdist_grad = CdistGradTEST()
     grad = Tensor(np.array([[[1.0, 1.0], [2.0, 2.0]]]).astype(np.float32))
     x1 = Tensor(np.array([[[1.0, 1.0], [2.0, 2.0]]]).astype(np.float32))
     x2 = Tensor(np.array([[[3.0, 3.0], [3.0, 3.0]]]).astype(np.float32))
     dist = Tensor(np.array([[[3.0, 3.0], [3.0, 3.0]]]).astype(np.float32))
-    output = cdist_grad(grad, x1, x2, dist)
+    output = cdist_grad(grad, x1, x2, dist, 3.)
     expect = np.array(
         [[[-0.8888889, -0.8888889], [-0.44444445, -0.44444445]]]).astype(np.float32)
     print(output)
@@ -65,7 +66,7 @@ def test_vmap():
     """
 
     def cal_cdist_grad(grad, x1, x2, dist):
-        return G.CdistGrad(3.0)(grad, x1, x2, dist)
+        return gen.CdistGrad()(grad, x1, x2, dist, 3.0)
 
     grad = Tensor(np.array([[[1.0, 1.0], [2.0, 2.0]], [[1.0, 1.0], [2.0, 2.0]]]).astype(np.float32))
     x1 = Tensor(np.array([[[1.0, 1.0], [2.0, 2.0]], [[1.0, 1.0], [2.0, 2.0]]]).astype(np.float32))
@@ -90,7 +91,7 @@ def test_vmap2():
     """
 
     def cal_cdist_grad(grad, x1, x2, dist):
-        return G.CdistGrad(3.0)(grad, x1, x2, dist)
+        return gen.CdistGrad()(grad, x1, x2, dist, 3.0)
 
     grad = Tensor(np.array([[[[1.0, 1.0], [2.0, 2.0]], [[1.0, 1.0], [2.0, 2.0]]],
                             [[[1.0, 1.0], [2.0, 2.0]], [[1.0, 1.0], [2.0, 2.0]]]]).astype(np.float32))

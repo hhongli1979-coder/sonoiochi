@@ -67,7 +67,7 @@ from mindspore.ops.function.math_func import cross
 # 10
 from mindspore.ops.function.math_func import ne
 # 11
-
+from mindspore.ops.function.math_func import cdist as cdist_
 # 12
 from mindspore.ops.function.array_func import repeat_interleave_ext as repeat_interleave
 # 13
@@ -1813,6 +1813,10 @@ def scatter(input, dim, index, src):
     return ops.function.array_func.scatter(input, dim, index, src)
 
 
+def cdist(x1, x2, p=2.0, compute_mode='use_mm_for_euclid_dist_if_necessary'):
+    return cdist_(x1, x2, p)
+
+
 __all__ = [
     'conv2d',
     'full',
@@ -1881,7 +1885,7 @@ __all__ = [
     # 23
     'exp2',
     # 24
-
+    'cdist',
     # 25
     'greater',
     'gt',
