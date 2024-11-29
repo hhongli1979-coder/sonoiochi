@@ -23,7 +23,7 @@ the necessary header files for the generated functions.
 import os
 
 import pyboost_utils
-from pyboost_utils import get_convert_type_str, is_optional_param, is_op_multi_output
+from pyboost_utils import get_convert_type_str, is_optional_param, is_op_multi_output, get_input_dtype
 import template
 from template import Template
 import gen_constants as K
@@ -97,11 +97,13 @@ class PyboostFunctionsGenerator(BaseGenerator):
             op_args_str = [op_arg.arg_name for op_arg in op_proto.op_args]
             convert_stub_str = self._get_convert_stub_str(op_proto)
             optional_to_value_str = self._get_optional_to_value_str(op_proto)
+            cast_optional_to_value_str = self._get_optional_to_value_str(op_proto, 'cast_')
             call_args_str = self._get_call_args_str(op_proto)
             grad_args_str = self._get_grad_args_str(op_proto)
             cast_args_str = self._get_cast_to_value_str(op_proto)
+            cast_args_with_type_str = self._get_cast_args_with_type_str(op_proto, cast_args_str)
             view_arg_str = self._get_view_str(op_proto.op_view, grad_args_str)
-            multi_ouptut_str = 'Multi' if is_op_multi_output(op_proto.op_returns) else ''
+            multi_output_str = 'Multi' if is_op_multi_output(op_proto.op_returns) else ''
             # communication operators have different func template
             function_tpl = self.PYBOOST_COMM_FUNCTION_TEMPLATE \
                 if op_proto.op_dispatch.is_comm_op else self.PYBOOST_FUNCTION_TEMPLATE
@@ -119,7 +121,9 @@ class PyboostFunctionsGenerator(BaseGenerator):
                                                      grad_args=grad_args_str,
                                                      cast_args=cast_args_str,
                                                      view_arg=view_arg_str,
-                                                     is_multi=multi_ouptut_str)
+                                                     is_multi=multi_output_str,
+                                                     cast_optional_to_value=cast_optional_to_value_str,
+                                                     forward_args_with_type=cast_args_with_type_str)
             pyboost_func_str = pyboost_func_str + template.NEW_LINE + template.NEW_LINE
             pyboost_op_name = op_parser.get_pyboost_name()
             pyboost_func_name = op_parser.get_pyboost_func_name()
@@ -138,6 +142,13 @@ class PyboostFunctionsGenerator(BaseGenerator):
         save_path = os.path.join(work_path, K.PIPELINE_PYBOOST_FUNC_GEN_PATH)
         file_name = "pyboost_functions.cc"
         save_file(save_path, file_name, pyboost_func_file)
+
+    def _get_cast_args_with_type_str(self, op_proto, cast_args_str):
+        args_with_type = []
+        for op_arg, cast_args_name in zip(op_proto.op_args, cast_args_str):
+            input_dtype = get_input_dtype(op_arg.arg_dtype, is_optional_param(op_arg))
+            args_with_type.append("const " + input_dtype + " &" + cast_args_name)
+        return list(args_with_type)
 
     def _get_function_class_register(self, tensor_func_protos_data) -> str:
         """
@@ -220,7 +231,7 @@ class PyboostFunctionsGenerator(BaseGenerator):
                                                                                  need_contiguous=need_contiguous)
         return convert_stub_str
 
-    def _get_optional_to_value_str(self, op_proto: OpProto):
+    def _get_optional_to_value_str(self, op_proto: OpProto, cast=''):
         """
         Generates the code for converting optional arguments to their corresponding values.
 
@@ -244,7 +255,7 @@ class PyboostFunctionsGenerator(BaseGenerator):
                         self.convert_optional_to_value_template.replace(input=cast_output,
                                                                         output=convert_optional_to_value_name)
                 else:
-                    call_arg = op_arg.arg_name
+                    call_arg = cast + op_arg.arg_name
                     convert_optional_to_value_name = op_arg.arg_name + '_value'
                     optional_to_value_str += \
                         self.convert_optional_to_value_template.replace(input=call_arg,
