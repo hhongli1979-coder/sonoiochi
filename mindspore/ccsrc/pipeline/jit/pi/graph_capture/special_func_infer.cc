@@ -720,13 +720,13 @@ bool InferTensorSetItem(CallNode *call_node, GraphBuilder *builder) {
 
   py::object method = FuncGraphBuilder::ConvertMethod("Tensor", "__setitem__");
   MS_EXCEPTION_IF_NULL(method.ptr());
-  auto fg = dynamic_cast<MindGraphBuilder *>(parent);
+  auto fg = dynamic_cast<GraphBuilder *>(builder);
   std::vector<ValueNode *> args = {self};
   for (size_t i = 1 + is_not_method; i < call_node->getInputs().size(); ++i) {
     args.push_back(call_node->input(i));
   }
   StopTraceReason stop_reason = StopTraceReason::kNonStopTrace;
-  fg->FGAddNodeAst(call_node, method, args, &stop_reason);
+  fg->FGAddNode(call_node, method, fg->HandleInputArgs(args), &stop_reason);
   if (!call_node->has_abstract_wrapper()) {
     MS_LOG(INFO) << "Tensor setitem infer failed";
     return false;
