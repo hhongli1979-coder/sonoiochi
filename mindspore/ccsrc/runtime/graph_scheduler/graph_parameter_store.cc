@@ -64,6 +64,11 @@ DeviceTensorPtr GraphParameterStore::Fetch(size_t outer_index, size_t inner_inde
   if (heter_device_tensor != nullptr && heter_device_tensor->GetDeviceType() == value_type) {
     return heter_device_tensor;
   }
+
+  // The parameter and actor input is heterogeneous, kernel actor will use copy input device tensor.
+  if (heter_device_tensor == nullptr && device_tensor != nullptr) {
+    return device_tensor;
+  }
   return nullptr;
 }
 
@@ -157,5 +162,30 @@ void GraphParameterStore::FillBuffer(size_t idx, const std::vector<TensorPtr> &t
   }
   buffers_[idx] = tensors;
 }
+
+void GraphParameterStore::SupplyDeviceTensors(std::vector<DeviceTensorPtr> &device_tensors, size_t outer_index) {
+  CheckIndexValid(outer_index, 0);
+  if (parameter_device_tensors_[outer_index][0].first != nullptr) {
+    device_tensors.push_back(parameter_device_tensors_[outer_index][0].first);
+  }
+  if (heter_device_tensors_[outer_index][0].first != nullptr) {
+    device_tensors.push_back(heter_device_tensors_[outer_index][0].first);
+  }
+}
+
+bool GraphParameterStore::HasDeviceAddress(size_t outer_index, size_t inner_index, DeviceTensorType value_type) {
+  CheckIndexValid(outer_index, inner_index);
+  if (parameter_device_tensors_[outer_index][inner_index].first == nullptr) {
+    return false;
+  }
+  if (parameter_device_tensors_[outer_index][inner_index].first->GetDeviceType() == value_type) {
+    return true;
+  }
+  if (heter_device_tensors_[outer_index][inner_index].first == nullptr) {
+    return false;
+  }
+  return true;
+}
+
 }  // namespace runtime
 }  // namespace mindspore
