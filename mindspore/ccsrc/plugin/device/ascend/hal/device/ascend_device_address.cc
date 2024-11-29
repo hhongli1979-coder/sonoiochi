@@ -179,14 +179,10 @@ void AscendDeviceAddress::SyncMemory(void *dst, const void *src, uint64_t size, 
   auto execution_mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE);
   auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id);
   MS_EXCEPTION_IF_NULL(runtime_instance);
-  runtime_instance->SetContext();
 
   // Only apply asynchronous copy in Pynative && ACL_MEMCPY_HOST_TO_DEVICE mode
   if (execution_mode != kPynativeMode || kind != ACL_MEMCPY_HOST_TO_DEVICE) {
-    auto ret = runtime_instance->SyncStream();
-    if (!ret) {
-      MS_LOG(EXCEPTION) << "Sync stream error!";
-    }
+    SyncStream();
     if (!common::IsNeedProfileMemory()) {
       auto ret_rt_memcpy = CALL_ASCEND_API(aclrtMemcpy, dst, size, src, size, kind);
       if (ret_rt_memcpy != ACL_ERROR_NONE) {
@@ -272,13 +268,8 @@ void AscendDeviceAddress::BindDevice() const {
 
 void AscendDeviceAddress::SyncStream() const {
   MS_LOG(DEBUG) << "SyncStream Start!";
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id);
-  MS_EXCEPTION_IF_NULL(runtime_instance);
-  auto ret = runtime_instance->SyncStream();
-  if (!ret) {
+  BindDevice();
+  if (!device::ascend::AscendStreamMng::GetInstance().SyncAllStreams()) {
     MS_LOG(EXCEPTION) << "Sync stream error!";
   }
   MS_LOG(DEBUG) << "SyncStream Finish!";
@@ -378,7 +369,6 @@ void AscendDeviceAddress::DeviceToDevice(void *dst, void *src, size_t size, size
 bool AscendDeviceAddress::SyncDeviceToHost(size_t size, void *const host_ptr) const {
   MS_EXCEPTION_IF_NULL(host_ptr);
   std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
-  BindDevice();
   SyncStream();
   if (!MoveToDevice(false)) {
     MS_LOG(WARNING) << "Move data to device failed, check previous log for details.";
@@ -405,7 +395,6 @@ bool AscendDeviceAddress::SyncDeviceToHost(const ShapeVector &shape, size_t size
   if (type_id() > kMonadTypeBegin && type_id() < kMonadTypeEnd) {
     return true;
   }
-  BindDevice();
   SyncStream();
   if (!MoveToDevice(false)) {
     MS_LOG(WARNING) << "Move data to device failed, check previous log for details.";
@@ -1115,7 +1104,6 @@ bool AscendDeviceAddress::DumpMemToFile(const std::string &filepath, const std::
     ret = DumpJsonParser::DumpToFile(path, out_tensor->data_c(), host_size, host_shape, host_type);
   } else {
     auto host_tmp = std::vector<uint8_t>(GetSize());
-    BindDevice();
     SyncStream();
     auto ret_rt_memcpy =
       CALL_ASCEND_API(aclrtMemcpy, host_tmp.data(), GetSize(), GetDevicePtr(), GetSize(), ACL_MEMCPY_DEVICE_TO_HOST);
