@@ -1,5 +1,5 @@
 /**
- * Copyright 2023 Huawei Technologies Co., Ltd
+ * Copyright 2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,33 +15,34 @@
  */
 
 #include "infer/ops_func_impl/floor_div.h"
+#include <set>
 #include "utils/check_convert_utils.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore {
 namespace ops {
-BaseShapePtr FloorDivFuncImpl::InferShape(const PrimitivePtr &primitive,
-                                          const std::vector<AbstractBasePtr> &input_args) const {
+ShapeArray FloorDivFuncImpl::InferShape(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const {
   auto prim_name = primitive->name();
-  auto input0_shape = input_args[kIndex0]->GetShape();
-  auto input1_shape = input_args[kIndex1]->GetShape();
-
-  const int64_t max_dim = 8;
-  MS_CHECK_VALUE(input0_shape->GetShapeVector().size() < max_dim,
-                 CheckAndConvertUtils::FormatCheckIntegerMsg("The dimension of FloorDiv input",
-                                                             SizeToLong(input0_shape->GetShapeVector().size()),
-                                                             kLessThan, max_dim, primitive));
-  MS_CHECK_VALUE(input1_shape->GetShapeVector().size() < max_dim,
-                 CheckAndConvertUtils::FormatCheckIntegerMsg("The dimension of FloorDiv input",
-                                                             SizeToLong(input1_shape->GetShapeVector().size()),
-                                                             kLessThan, max_dim, primitive));
-  return BroadCastInferShape(prim_name, input_args);
+  auto input_shape = input_infos[kInputIndex0]->GetShape();
+  auto other_shape = input_infos[kInputIndex1]->GetShape();
+  auto output_shape = CalBroadCastShape(input_shape, other_shape, prim_name, "input", "other");
+  return {output_shape};
 }
 
-TypePtr FloorDivFuncImpl::InferType(const PrimitivePtr &primitive,
-                                    const std::vector<AbstractBasePtr> &input_args) const {
-  return input_args[0]->GetType();
+std::vector<TypeId> FloorDivFuncImpl::InferType(const PrimitivePtr &primitive,
+                                                const InferInfoPtrList &input_infos) const {
+  const auto input_type = input_infos[kInputIndex0]->GetType();
+  const std::vector<TypeId> int_or_bool = {kNumberTypeUInt8,  kNumberTypeInt8,   kNumberTypeInt16,
+                                           kNumberTypeUInt16, kNumberTypeInt32,  kNumberTypeUInt32,
+                                           kNumberTypeInt64,  kNumberTypeUInt64, kNumberTypeBool};
+  bool is_int_or_bool = std::any_of(int_or_bool.begin(), int_or_bool.end(),
+                                    [&input_type](const TypeId &type_id) { return input_type == type_id; });
+  if (is_int_or_bool) {
+    return {kNumberTypeFloat32};
+  } else {
+    return {input_type};
+  }
 }
 }  // namespace ops
 }  // namespace mindspore
