@@ -15,6 +15,7 @@
 import mindspore as ms
 import mindspore.nn as nn
 from mindspore import Tensor, context
+from mindspore._checkparam import is_stub_tensor
 from mindspore.ops.auto_generate.gen_ops_prim import select_ext_op, inplace_copy_op
 from tests.mark_utils import arg_mark
 
@@ -31,7 +32,8 @@ def test_tensor_sync():
     class Net(nn.Cell):
         def __init__(self, x):
             super().__init__()
-            self.z = x * 2
+            y = x * 2
+            self.z = y.stub_sync() if is_stub_tensor(y) else y
             self.w = x
         def construct(self, input1, input2):
             if self.z > self.w:

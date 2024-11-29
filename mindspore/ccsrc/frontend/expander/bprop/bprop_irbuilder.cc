@@ -1,5 +1,5 @@
 /**
- * Copyright 2022-2023 Huawei Technologies Co., Ltd
+ * Copyright 2022-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -159,7 +159,7 @@ std::string BpropBuilder::GetTargetFromContext() const {
   return context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
 }
 
-bool BpropBuilder::IsGraphMode() const { return JitRunning(); }
+bool BpropBuilder::IsGraphMode() const { return IsJit(); }
 
 NodePtr BpropBuilder::TensorGetItem(const NodePtr &node, int64_t idx) {
   auto data_shape = GetShape(node);

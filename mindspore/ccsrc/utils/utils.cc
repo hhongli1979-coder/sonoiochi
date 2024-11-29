@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -462,10 +462,22 @@ std::string GetPythonStackStr() {
   return ss.str();
 }
 
+bool IsJit() {
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  return (context->JitStatus() == JitStatus::kJitCompiling) || (context->JitStatus() == JitStatus::kJitRunning);
+}
+
+bool JitCompiling() {
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  return context->JitStatus() == JitStatus::kJitCompiling;
+}
+
 bool JitRunning() {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  return context->jit_running();
+  return context->JitStatus() == JitStatus::kJitRunning;
 }
 
 AnfNodeWeakPtrList SuccDeeperWithAttrGraph(const AnfNodePtr &node) {
