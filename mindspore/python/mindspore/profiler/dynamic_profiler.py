@@ -542,7 +542,7 @@ if sys.version_info >= (3, 8):
                 self._stop_step = prof_args.stop_step
                 if self._start_step >= 0 and 0 <= self._start_step < self._stop_step:
                     self._step_profiler = Profiler(
-                        schedule=schedule(wait=0, warm_up=0, active=self._stop_step - self._start_step + 1, repeat=0,
+                        schedule=schedule(wait=0, warm_up=0, active=self._stop_step - self._start_step, repeat=0,
                                           skip_first=self._start_step), on_trace_ready=tensor_board_trace_handler,
                         **prof_args.args)
                 else:
@@ -713,7 +713,7 @@ else:
                 self._stop_step = prof_args.stop_step
                 if self._start_step >= 0 and 0 <= self._start_step < self._stop_step:
                     self._step_profiler = Profiler(
-                        schedule=schedule(wait=0, warm_up=0, active=self._stop_step - self._start_step + 1, repeat=0,
+                        schedule=schedule(wait=0, warm_up=0, active=self._stop_step - self._start_step, repeat=1,
                                           skip_first=self._start_step), on_trace_ready=tensor_board_trace_handler,
                         **prof_args.args)
                 else:
