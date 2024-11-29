@@ -1524,6 +1524,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('floor_')(self)
 
+<<<<<<< HEAD
     def floor_divide(self, other):
         """
         For details, please refer to :func:`mindspore.ops.floor_divide`.
@@ -1532,6 +1533,13 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             This is an experimental API that is subject to change or deletion.
         """
         return tensor_operator_registry.get('floor_divide')(self, other)
+=======
+    def lerp(self, end, weight):
+        """
+        For details, please refer to :func:`mindspore.ops.lerp`.
+        """
+        return tensor_operator_registry.get('lerp')(self, end, weight)
+>>>>>>> 0000ca7fc00 (add mint.floor_divide)
 
     # pylint: disable=redefined-builtin
     def norm(self, ord=None, dim=None, keepdim=False, *, dtype=None):
