@@ -50,7 +50,7 @@ void Gather(mindspore::kernel::KernelTensor *tensor) {
   }
 }
 
-void Gather(const device::DeviceAddressPtr &device_address) {
+void Gather(device::DeviceAddress *device_address) {
   if (device_address == nullptr) {
     MemcpyToBuf("None", kSizeFive);
     return;
@@ -79,6 +79,8 @@ void Gather(const device::DeviceAddressPtr &device_address) {
     MemcpyToBuf(storage_info->ori_shape.data(), static_cast<int64_t>(storage_info->ori_shape.size()) * sizeof(int64_t));
   }
 }
+
+void Gather(const device::DeviceAddressPtr &device_address) { Gather(device_address.get()); }
 
 void Gather(const mindspore::tensor::BaseTensorPtr &tensor) {
   if (tensor == nullptr) {
@@ -122,6 +124,11 @@ typedef void (*AddTensorAddrToCachedList)(void *addr);
 void GatherInfo(mindspore::kernel::KernelTensor *tensor) {
   Gather(tensor);
   RefreshAddr(tensor);
+}
+
+void GatherInfo(device::DeviceAddress *device_address) {
+  Gather(device_address);
+  RefreshAddr(device_address);
 }
 
 void GatherInfo(const std::pair<mindspore::kernel::KernelTensor *, bool> &tensor_and_trans) {
@@ -220,6 +227,22 @@ void RefreshAddr(mindspore::kernel::KernelTensor *tensor) {
   MS_EXCEPTION_IF_NULL(add_tensor_addr_to_cached_list_func);
 
   add_tensor_addr_to_cached_list_func(tensor->device_ptr());
+}
+
+void RefreshAddr(device::DeviceAddress *device_address) {
+  if (device_address == nullptr) {
+    return;
+  }
+
+  static const auto add_tensor_addr_to_cached_list = transform::GetOpApiFunc("AddTensorAddrToCachedList");
+  if (add_tensor_addr_to_cached_list == nullptr) {
+    MS_LOG(EXCEPTION) << "AddTensorAddrToCachedList not in " << transform::GetOpApiLibName() << ", please check!";
+  }
+  AddTensorAddrToCachedList add_tensor_addr_to_cached_list_func =
+    reinterpret_cast<AddTensorAddrToCachedList>(add_tensor_addr_to_cached_list);
+  MS_EXCEPTION_IF_NULL(add_tensor_addr_to_cached_list_func);
+
+  add_tensor_addr_to_cached_list_func(device_address->GetMutablePtr());
 }
 
 constexpr int g_rShift33Bits = 33;
@@ -403,6 +426,8 @@ uint64_t calc_hash_id() {
 void GatherHash(mindspore::kernel::KernelTensor *tensor) { Gather(tensor); }
 
 void GatherHash(const device::DeviceAddressPtr &device_address) { Gather(device_address); }
+
+void GatherHash(device::DeviceAddress *device_address) { Gather(device_address); }
 
 void GatherHash(const std::pair<mindspore::kernel::KernelTensor *, bool> &tensor_and_trans) {
   auto tensor = tensor_and_trans.first;

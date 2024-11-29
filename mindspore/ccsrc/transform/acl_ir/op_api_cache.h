@@ -82,6 +82,7 @@ inline void MemcpyToBuf(const void *data_expression, size_t size_expression) {
 BACKEND_EXPORT void GatherInfo(mindspore::kernel::KernelTensor *);
 BACKEND_EXPORT void GatherInfo(const std::pair<mindspore::kernel::KernelTensor *, bool> &);
 BACKEND_EXPORT void GatherInfo(const std::vector<mindspore::kernel::KernelTensor *> &);
+BACKEND_EXPORT void GatherInfo(device::DeviceAddress *);
 
 template <typename T>
 BACKEND_EXPORT void GatherInfo(const T &value) {
@@ -123,7 +124,7 @@ void RefreshAddr(mindspore::kernel::KernelTensor *);
 inline void RefreshAddr(const std::pair<mindspore::kernel::KernelTensor *, bool> &tensor_and_trans) {
   RefreshAddr(tensor_and_trans.first);
 }
-
+void RefreshAddr(device::DeviceAddress *device_address);
 inline void RefreshAddr(const std::vector<mindspore::kernel::KernelTensor *> &tensor_list) {
   for (auto tensor : tensor_list) {
     RefreshAddr(tensor);
@@ -216,6 +217,7 @@ BACKEND_EXPORT void GatherHash(const std::pair<mindspore::kernel::KernelTensor *
 BACKEND_EXPORT void GatherHash(const std::vector<mindspore::kernel::KernelTensor *> &);
 
 BACKEND_EXPORT void GatherHash(const device::DeviceAddressPtr &);
+BACKEND_EXPORT void GatherHash(device::DeviceAddress *);
 BACKEND_EXPORT void GatherHash(const mindspore::tensor::BaseTensorPtr &);
 BACKEND_EXPORT void GatherHash(const std::optional<tensor::BaseTensorPtr> &);
 BACKEND_EXPORT void GatherHash(const std::vector<tensor::BaseTensorPtr> &);
