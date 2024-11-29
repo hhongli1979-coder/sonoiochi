@@ -160,13 +160,17 @@ void GEBackend::ConstructInputsRefMode(const KernelGraphPtr &func_graph, const V
       auto host_tensor_address =
         std::dynamic_pointer_cast<mindspore::device::DeviceAddress>(flatten_tensors[j]->device_address());
 
+      // same deivce_address -> skip
+      if (host_tensor_address == device_tensor ||
+          (host_tensor_address != nullptr && host_tensor_address->GetPtr() == device_tensor->GetPtr())) {
+        continue;
+      }
+
       // in different backend object, but has init, skip
       if (common::AnfAlgo::IsParameterWeight(parameter)) {
         is_weight_init_[parameter] = true;
         device_tensor->set_is_ptr_persisted(true);
-        if (host_tensor_address == device_tensor) {
-          continue;
-        }
+
         if (host_tensor_address == nullptr) {
           // host is nullptr -> set & copy_to_device
           host_tensor_address = device_tensor;
@@ -188,13 +192,23 @@ void GEBackend::ConstructInputsRefMode(const KernelGraphPtr &func_graph, const V
           is_need_sync = false;
         }
       } else {
-        if (host_tensor_address != nullptr && host_tensor_address->GetDeviceType() == device_tensor->GetDeviceType()) {
-          // if host data in device, set ptr to device_tensor
-          host_tensor_address->set_flag(device_tensor->flag());
-          device_tensor->set_pointer_ref_count(host_tensor_address->pointer_ref_count());
-          // for keep device_address when finish run, if free it(here set nullptr), need sync_to_device in later use
-          host_tensor_address->set_is_ptr_persisted(true);
-          is_need_sync = false;
+        if (host_tensor_address->GetPtr() == nullptr) {
+          flatten_tensors[j]->set_device_address(nullptr);
+          host_tensor_address = nullptr;
+        }
+
+        if (host_tensor_address != nullptr) {
+          if (host_tensor_address->GetDeviceType() != device_tensor->GetDeviceType()) {
+            // device type not same: tensor sync to host & copy to device_tensor
+            host_tensor_address->data_sync();
+            is_need_sync = true;
+          } else {
+            // other not same: device copy
+            if (!Copy(device_tensor.get(), host_tensor_address.get())) {
+              MS_LOG(EXCEPTION) << "Sync data error.";
+            }
+            is_need_sync = false;
+          }
         } else {
           is_need_sync = true;
         }
