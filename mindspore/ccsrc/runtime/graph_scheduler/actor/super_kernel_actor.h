@@ -107,6 +107,7 @@ class SuperKernelActor : public DebugAwareActor {
   // of CNode and Parameter, prepare input and heterogeneous output device address of all kernels.
   void LinkKernelActors();
   void AnalyseNodesDependence(const HashMap<size_t, AnfNodePtr> &device_tensor_store_keys_map,
+                              const HashMap<size_t, ParameterInfo> &parameter_indexs_map,
                               const HashMap<AnfNodePtr, std::vector<size_t>> &output_node_to_actor_output_index);
 
   void LinkKernelActor(const CNodePtr &kernel, size_t input_index, const AnfNodePtr &input_node, size_t output_index);
@@ -139,6 +140,11 @@ class SuperKernelActor : public DebugAwareActor {
 
   void TrackInputMemory();
 
+  // Record each param first used kernel actors.
+  void SetParamFirstUsedKernelActors(size_t input_index, const KernelActorPtr &kernel_actor);
+
+  void FreeNoUserDeviceTensor(size_t index, DeviceTensor *device_tensor);
+
   friend class GraphScheduler;
   KernelGraphPtr graph_;
 
@@ -162,6 +168,11 @@ class SuperKernelActor : public DebugAwareActor {
 
   // Record the use count of all input nodes(parameter) of graph_, use to correct current ref count in runtime.
   std::vector<size_t> input_params_use_cnt_;
+
+  // Record every param first used kernel actor to correct the ref count.
+  std::vector<KernelActorPtr> param_first_used_kernel_actors_;
+  // Record parameter index to refresh graph input device tensor
+  std::vector<bool> param_position_lists_;
 
   // Record all parameter nodes of graph_ and their index positions in graph_'s input_nodes.
   mindspore::HashMap<AnfNode *, size_t> param_node_to_input_idx_;

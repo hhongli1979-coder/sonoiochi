@@ -78,6 +78,7 @@ const char kFusionActorNameSuffix[] = "_FusionActor";
 const char kMemoryAllocActorNameSuffix[] = "_MemoryAllocActor";
 const char kMemoryFreeActorNameSuffix[] = "_MemoryFreeActor";
 const char kCopyActorNameSignFromStore[] = "_device_tensor_store:";
+const char kReplaceDSActorStore[] = "_graph_parameter_store:";
 const char kMemSwapInActorNameSuffix[] = "_MemorySwapInActor";
 const char kMemSwapOutActorNameSuffix[] = "_MemorySwapOutActor";
 const char kMemSwapActorNamePrefix[] = "MemorySwapActor_";
@@ -101,6 +102,7 @@ enum class KernelTransformType {
   kLoopCountActor,
   kOutputActor,
   kDeviceTensorStore,
+  kGraphParameterStore,
   // Internal parameter is the output of previous kernel graph which is related to the input of next kernel graph.
   kInternalParameter,
   // Control flow actor type.
@@ -421,6 +423,10 @@ bool IsHostQueueDSActor(const AnfNodePtr &node, const KernelGraphPtr &graph = nu
                         const std::vector<AnfNodePtr> &host_parameters = {},
                         GraphExecutionStrategy strategy = GraphExecutionStrategy::kPipeline);
 
+bool IsGraphParameterStore(const AnfNodePtr &node, const KernelGraphPtr &graph = nullptr,
+                           const std::vector<AnfNodePtr> &host_parameters = {},
+                           GraphExecutionStrategy strategy = GraphExecutionStrategy::kPipeline);
+
 bool IsCustomActor(const AnfNodePtr &node);
 
 bool IsKernelActor(const AnfNodePtr &node, GraphExecutionStrategy strategy = GraphExecutionStrategy::kPipeline);
@@ -503,7 +509,6 @@ std::string GenerateActorIdByKernel(const AnfNodePtr &node);
 
 bool IsInferPhase(const std::string &phase);
 TensorPtr FetchInputTensorByArg(const VectorRef &args, size_t arg_index, const KernelWithIndex &front_node);
-void UpdateDynamicShapeAndSize(const AnfNodePtr &input_node, const TensorPtr &input_tensor);
 DeviceTensorPtr FetchParameter(const std::pair<KernelWithIndex, size_t> &parameter_index,
                                OpContext<DeviceTensor> *const context, const DeviceContext *device_context,
                                const AID &from_aid);
