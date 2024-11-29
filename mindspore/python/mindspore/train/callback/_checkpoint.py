@@ -527,7 +527,7 @@ class ModelCheckpoint(Callback):
         # get existing checkpoint files
         if self._aiturbo_init_flag:
             from aiturbo.checkpoint.aiturbo_mindspore_ckpt import CheckpointShmManager
-            self._manager = CheckpointShmManager()
+            self._manager = CheckpointShmManager(self._manager.format)
         else:
             self._manager = CheckpointManager(self._config.format)
         if not callable(directory) and not callable(prefix):
