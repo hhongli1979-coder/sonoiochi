@@ -310,6 +310,9 @@ class MS_CORE_API MsContext {
   void set_not_convert_jit(bool not_convert_jit) { not_convert_jit_ = not_convert_jit; }
   bool not_convert_jit() { return not_convert_jit_; }
 
+  void set_jit_running(bool jit_running) { jit_running_ = jit_running; }
+  bool jit_running() const { return jit_running_; }
+
  private:
   void RefreshExecutionMode();
   void RefreshMemoryOffload();
@@ -348,6 +351,7 @@ class MS_CORE_API MsContext {
   static std::map<std::string, std::string> &PluginPathMap();
   enum CellReuseLevel cell_reuse_level_ = CellReuseLevel::kNoCellReuse;
   bool not_convert_jit_{false};
+  bool jit_running_{false};
 
   std::optional<bool> enable_infer_boost_ = std::nullopt;
   std::set<std::string> ms_internal_enable_custom_kernel_list_;
@@ -356,11 +360,6 @@ class MS_CORE_API MsContext {
 // set method implementation for type bool/int/uint32_t/float/std::string
 template <>
 inline void MsContext::set_param_inner<bool>(MsCtxParam param, const bool &value) {
-#ifdef ENABLE_SECURITY
-  if (param == MS_CTX_SAVE_GRAPHS_FLAG) {
-    MS_EXCEPTION(ValueError) << "The save_graphs is not supported, please without '-s on' and recompile source.";
-  }
-#endif
   bool_params_[param - MS_CTX_TYPE_BOOL_BEGIN] = value;
 }
 
@@ -381,11 +380,6 @@ inline void MsContext::set_param_inner<float>(MsCtxParam param, const float &val
 
 template <>
 inline void MsContext::set_param_inner<std::string>(MsCtxParam param, const std::string &value) {
-#ifdef ENABLE_SECURITY
-  if (param == MS_CTX_SAVE_GRAPHS_PATH) {
-    MS_EXCEPTION(ValueError) << "The save_graphs is not supported, please without '-s on' and recompile source.";
-  }
-#endif
   if (param == MS_CTX_DEVICE_TARGET) {
     SetDeviceTargetFromUser(value);
   } else {

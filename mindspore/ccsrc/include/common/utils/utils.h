@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2023 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -128,6 +128,7 @@ constexpr auto kAttrNodeInfo = "node_info";
 constexpr auto kAttrNodeName = "node_name";
 constexpr auto kAttrDynInput = "dynamic";
 constexpr auto kAttrDynInputSizes = "dyn_input_sizes";
+constexpr auto kAttrDynOutputSizes = "dyn_output_sizes";
 constexpr auto kAttrChannelName = "channel_name";
 constexpr auto kAttrTupleInputStructural = "tuple_input_structural";
 constexpr auto kAttrListStartIndex = "list_start_index";
@@ -541,12 +542,6 @@ constexpr auto kSwitchTrueBranchIndex = 2;
 constexpr auto kSwitchFalseBranchIndex = 3;
 constexpr auto kSwitchBranchesNum = 2;
 
-// index define of GridSampler & GridSamplerGrad
-constexpr int kGridSamplerInputNum = 5;
-constexpr int kGridSamplerOutputNum = 1;
-constexpr int kGridSamplerGradInputNum = 6;
-constexpr int kGridSamplerGradOutputNum = 2;
-
 // index define of switch_layer
 constexpr auto kSwitchLayerInputSize = 3;
 constexpr auto kSwitchLayerSelectIndex = 1;
@@ -645,6 +640,10 @@ constexpr auto kKernelGraphTypeName = "KernelGraph";
 constexpr auto kDefaultGroup = "DefaultGroup";
 constexpr auto kKernelGroup = "KernelGroup";
 constexpr auto kGraphGroup = "GraphGroup";
+
+// dump execute order
+constexpr auto kExecuteOrderFileName = "execute_order/execute_order.csv";
+constexpr auto kCommExecuteOrderFileName = "execute_order/comm_execute_order.csv";
 
 // compile cache
 constexpr auto kUniqueCacheName = "UniqueCacheName";
@@ -826,6 +825,8 @@ COMMON_EXPORT bool SkipOrResetSyncAction(bool need_reset = false);
 // Return vec<filename, line number, function name>
 COMMON_EXPORT std::vector<std::tuple<std::string, int, std::string>> GetPythonStack();
 COMMON_EXPORT std::string GetPythonStackStr();
+// Return whether it is running in jit compilation.
+COMMON_EXPORT bool JitRunning();
 
 // The map between kernel's output and input ref relationship.
 // Key is the output index while the value is input index which will be used as the reference of output.

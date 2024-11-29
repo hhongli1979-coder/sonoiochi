@@ -10,6 +10,8 @@ The module import method is as follows:
 
     from mindspore import mint
 
+Compared with the previous version, the added, deleted and supported platforms change information of `mindspore.mint` operators in MindSpore, please refer to the link `mindspore.mint API Interface Change <https://gitee.com/mindspore/docs/blob/master/resource/api_updates/mint_api_updates_en.md>`_ .
+
 Tensor
 ---------------
 
@@ -50,7 +52,6 @@ Indexing, Slicing, Joining, Mutating Operations
     mindspore.mint.nonzero
     mindspore.mint.tile
     mindspore.mint.tril
-    mindspore.mint.triu
     mindspore.mint.stack
     mindspore.mint.where
 
@@ -62,6 +63,7 @@ Random Sampling
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.mint.multinomial
     mindspore.mint.normal
     mindspore.mint.rand_like
     mindspore.mint.rand
@@ -112,12 +114,12 @@ Pointwise Operations
     mindspore.mint.floor
     mindspore.mint.log
     mindspore.mint.log1p
-    mindspore.mint.logaddexp
     mindspore.mint.logical_and
     mindspore.mint.logical_not
     mindspore.mint.logical_or
     mindspore.mint.logical_xor
     mindspore.mint.mul
+    mindspore.mint.nan_to_num
     mindspore.mint.neg
     mindspore.mint.negative
     mindspore.mint.pow
@@ -180,6 +182,7 @@ Comparison Operations
     mindspore.mint.maximum
     mindspore.mint.minimum
     mindspore.mint.ne
+    mindspore.mint.not_equal
     mindspore.mint.topk
     mindspore.mint.sort
 
@@ -427,7 +430,6 @@ mindspore.mint.optim
     :nosignatures:
     :template: classtemplate.rst
 
-    mindspore.mint.optim.Adam
     mindspore.mint.optim.AdamW
 
 mindspore.mint.linalg
@@ -469,7 +471,30 @@ mindspore.mint.distributed
     :nosignatures:
     :template: classtemplate.rst
 
-    mindspore.mint.distributed.init_process_group
+    mindspore.mint.distributed.all_gather
+    mindspore.mint.distributed.all_gather_into_tensor
+    mindspore.mint.distributed.all_reduce
+    mindspore.mint.distributed.all_to_all
+    mindspore.mint.distributed.all_to_all_single
+    mindspore.mint.distributed.barrier
+    mindspore.mint.distributed.batch_isend_irecv
+    mindspore.mint.distributed.broadcast
     mindspore.mint.distributed.destroy_process_group
+    mindspore.mint.distributed.gather
+    mindspore.mint.distributed.get_backend
+    mindspore.mint.distributed.get_global_rank
+    mindspore.mint.distributed.get_group_rank
+    mindspore.mint.distributed.get_process_group_ranks
     mindspore.mint.distributed.get_rank
     mindspore.mint.distributed.get_world_size
+    mindspore.mint.distributed.init_process_group
+    mindspore.mint.distributed.irecv
+    mindspore.mint.distributed.isend
+    mindspore.mint.distributed.new_group
+    mindspore.mint.distributed.P2POp
+    mindspore.mint.distributed.recv
+    mindspore.mint.distributed.reduce
+    mindspore.mint.distributed.reduce_scatter
+    mindspore.mint.distributed.reduce_scatter_tensor
+    mindspore.mint.distributed.scatter
+    mindspore.mint.distributed.send

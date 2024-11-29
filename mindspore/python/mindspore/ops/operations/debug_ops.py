@@ -26,6 +26,7 @@ from mindspore.common.parameter import Parameter
 from mindspore.common.tensor import Tensor
 from mindspore.ops.primitive import prim_attr_register, Primitive, PrimitiveWithInfer
 from mindspore._checkparam import check_hook_fn
+from mindspore.ops import operations as P
 
 
 SUMMARY_TENSOR_CACHE = []
@@ -234,12 +235,9 @@ class TensorDump(Primitive):
     """
     Save the Tensor as an npy file in numpy format.
 
-    .. warning::
-        - If a large amount of data is stored within a short period, it may lead to memory overflow on the device side.
-          Consider slicing the data to reduce the data scale.
-        - Since data saving is processed asynchronously, when the amount of data is too large or the main process exits
-          too quickly, data loss may occur. You need to actively control the destruction time of the main process,
-          such as using sleep.
+    .. note::
+        In Ascend platform with graph mode, can set environment variables `MS_DUMP_SLICE_SIZE` and `MS_DUMP_WAIT_TIME`
+        to solve operator execution failure when outputting big tensor or outputting tensor intensively.
 
     Args:
         input_output (str, optional): Used to control Tensordump behavior.
@@ -257,17 +255,18 @@ class TensorDump(Primitive):
             - If the input_output is 'in', the dump data contains only OpB's input slice.
 
             For input_output is 'all' or 'in', the input slice npy file format is:
-            id_fileName_cNodeID_dumpMode_rankID.npy.
+            fileName_cNodeID_dumpMode_rankID_dtype_id.npy.
 
             For input_output is 'out' or 'all' the output slice npy file format is:
-            id_fileName.npy.
+            fileName_dtype_id.npy.
 
-            - id: An auto increment ID.
             - fileName: Value of the parameter file
               (if parameter file_name is a user-specified path, the value of fileName is the last level of the path).
             - cNodeID: The node ID of the Tensordump node in the step_parallel_end.ir file.
             - dumpMode: Value of the parameter input_output.
             - rankID: Logical device id.
+            - dtype: The original data type. Data of type bfloat16 stored in the .npy file will be converted to float32.
+            - id: An auto increment ID.
 
     Inputs:
         - **file** (str) - The path of the file to be saved.
@@ -305,7 +304,7 @@ class TensorDump(Primitive):
         >>> net = Net()
         >>> out = net(input_x)
         >>> time.sleep(0.5)
-        >>> add = np.load('0_add.npy')
+        >>> add = np.load('add_float32_0.npy')
         >>> print(add)
         [[2. 3. 4. 5.]
          [6. 7. 8. 9.]]
@@ -325,13 +324,18 @@ class TensorDump(Primitive):
         validator.check_value_type('input_x', input_x, [Tensor], self.__class__.__name__)
         global TENSORDUMP_ID
         npy_suffix = ".npy"
+        dtype = input_x.dtype
+        if dtype == mstype.bfloat16:
+            input_x = P.Cast()(input_x, mstype.float32)
+        dtype = str(dtype).lower()
         directory, filename = os.path.split(file)
         if directory and not os.path.exists(directory):
             os.makedirs(directory, mode=0o700, exist_ok=True)
-        new_filename = f"{TENSORDUMP_ID}_{filename}"
+        if filename.endswith(npy_suffix):
+            filename = filename[:-len(npy_suffix)]
+        new_filename = f"{filename}_{dtype}_{TENSORDUMP_ID}"
         new_file = os.path.join(directory, new_filename)
-        if not new_file.endswith(npy_suffix):
-            new_file += npy_suffix
+        new_file += npy_suffix
         if os.path.exists(new_file):
             os.chmod(new_file, stat.S_IWUSR)
         np.save(new_file, input_x.asnumpy())

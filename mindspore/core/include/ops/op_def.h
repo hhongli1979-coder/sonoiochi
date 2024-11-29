@@ -48,6 +48,7 @@ enum OP_DTYPE : int64_t {
   DT_LIST_STR,
   DT_LIST_ANY,
   DT_TYPE,
+  DT_NONE,
   DT_END,
 };
 
@@ -75,6 +76,7 @@ struct OpDef {
   OpFuncImpl &func_impl_;
   bool enable_dispatch_;
   bool is_view_;
+  bool is_graph_view_;
 };
 
 using OpDefPtr = OpDef *;
@@ -82,6 +84,7 @@ using OpDefPtr = OpDef *;
 MS_CORE_API OpDefPtr GetOpDef(const std::string &op_name);
 MS_CORE_API void AddOpDef(const std::string &op_name, const OpDefPtr op_def);
 MS_CORE_API bool IsPrimitiveFunction(const std::string &op_name);
+MS_CORE_API std::vector<OP_DTYPE> GetSourceDtypeByArgHandler(const std::string &arg_handler_func);
 
 class OpDefRegHelper {
  public:

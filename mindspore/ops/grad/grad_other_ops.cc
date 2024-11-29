@@ -27,6 +27,21 @@ REG_BPROP_BUILDER("Assign").SetUnusedInputs({i0, i1, i2}).SetBody(BODYFUNC(ib) {
   return {dout, ib->OutZeros(y)};
 });
 
+REG_BPROP_BUILDER("InplaceCopy").FreeUselessValues_IO({i0, i1}, {}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto y = ib->GetInput(kIndex1);
+  auto y_dtype = ib->GetDtype(y);
+  auto dout = ib->GetInput(kIndex3);
+  auto res = BinopGradCommon(ib, x, y, nullptr, dout);
+  return {ib->OutZeros(x), ib->Cast(res[1], y_dtype)};
+});
+
+REG_BPROP_BUILDER("InplaceZero").SetUnusedInputs({i0, i1, i2}).SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto res = ib->ZerosLikeExt(input, ib->Value(static_cast<int64_t>(ib->GetDtypeId(input))));
+  return {res};
+});
+
 REG_BPROP_BUILDER("InvertPermutation").SetUnusedInputs({i0, i1, i2}).SetBody(ReturnZeros);
 
 REG_BPROP_BUILDER("RandExt").SetUnusedInputs({i0, i1, i2, i3}).SetBody(ReturnZeros);
@@ -35,6 +50,7 @@ REG_BPROP_BUILDER("RandInt").SetUnusedInputs({i0, i1, i2, i3, i4, i5}).SetBody(R
 REG_BPROP_BUILDER("RandLikeExt").SetUnusedInputs({i0, i1, i2, i3}).SetBody(ReturnZeros);
 REG_BPROP_BUILDER("RandnLike").SetUnusedInputs({i0, i1, i2, i3}).SetBody(ReturnZeros);
 REG_BPROP_BUILDER("RandIntLike").SetUnusedInputs({i0, i1, i2, i3, i4, i5}).SetBody(ReturnZeros);
+REG_BPROP_BUILDER("Generator").SetBody(ReturnZeros);
 
 REG_BPROP_BUILDER("IOU").SetUnusedInputs({i0, i1, i2, i3}).SetBody(ReturnZeros);
 

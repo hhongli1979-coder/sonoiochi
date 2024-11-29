@@ -19,7 +19,6 @@
 #include <iomanip>
 #include <utility>
 #include "utils/file_utils.h"
-#include "include/common/utils/utils.h"
 #include "include/common/debug/common.h"
 #ifdef ENABLE_DEBUGGER
 #include "include/backend/debug/profiler/profiling.h"
@@ -207,7 +206,15 @@ void ProfilerAnalyzer::Clear() noexcept {
   init_ = false;
 }
 
-void ProfilerAnalyzer::EnableMiProfile() { mi_profiler_enable_ = true; }
+void ProfilerAnalyzer::EnableMiProfile() {
+  mi_profiler_enable_ = true;
+  MS_LOG(INFO) << "Enable mi profiler.";
+}
+
+void ProfilerAnalyzer::DisableMiProfile() {
+  mi_profiler_enable_ = false;
+  MS_LOG(INFO) << "Disable mi profiler.";
+}
 
 uint64_t ProfilerAnalyzer::GetTimeStamp() const noexcept {
   if (profiler_enable_) {

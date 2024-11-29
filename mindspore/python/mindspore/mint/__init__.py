@@ -33,6 +33,8 @@ from mindspore.ops.function.array_func import full_ext as full
 from mindspore.ops.function.array_func import zeros_like_ext as zeros_like
 from mindspore.ops.function.array_func import unique_ext as unique
 from mindspore.ops.function.array_func import chunk_ext as chunk
+from mindspore.ops.function.array_func import empty
+from mindspore.ops.function.array_func import empty_like
 from mindspore.ops.function.math_func import isclose
 from mindspore.ops.auto_generate import abs
 from mindspore.ops.auto_generate import clone
@@ -43,7 +45,8 @@ from mindspore.ops.function.math_func import roll
 # 2
 from mindspore.ops.function.math_func import sin
 # 3
-from mindspore.ops.function.clip_func import clamp
+from mindspore.mint.functional_overload import clamp
+from mindspore.mint.functional_overload import clip
 # 4
 from mindspore.ops.auto_generate import sinc
 from mindspore.ops.auto_generate import sinh
@@ -58,6 +61,9 @@ from mindspore.ops.auto_generate import stack_ext as stack
 from mindspore.ops.function.array_func import unsqueeze
 # 8
 from mindspore.ops.auto_generate import transpose_ext as transpose
+from mindspore.ops.auto_generate import batch_norm_elemt
+from mindspore.ops.auto_generate import batch_norm_gather_stats_with_counts
+from mindspore.ops.auto_generate import batch_norm_stats
 # 9
 from mindspore.ops.auto_generate import masked_select
 from mindspore.ops.function.math_func import cross
@@ -70,7 +76,7 @@ from mindspore.ops.function.array_func import repeat_interleave_ext as repeat_in
 # 13
 from mindspore.ops.functional import flip
 # 14
-
+from mindspore.ops.auto_generate import mv
 # 15
 from mindspore.ops.auto_generate import flatten_ext as flatten
 # 16
@@ -87,7 +93,7 @@ from mindspore.ops.functional import log
 # 21
 from mindspore.ops.functional import mul
 # 22
-
+from mindspore.ops.functional import cumprod
 # 23
 
 # 24
@@ -195,7 +201,7 @@ from mindspore.ops.function.array_func import sort_ext as sort
 # 75
 from mindspore.ops.functional import less, lt
 # 76
-from mindspore.ops.functional import pow
+from mindspore.ops.function.math_func import pow_ext as pow
 # 77
 
 # 78
@@ -209,7 +215,7 @@ from mindspore.ops.auto_generate import index_select_ext as index_select
 # 82
 from mindspore.ops.auto_generate import cummin_ext as cummin
 # 83
-from mindspore.ops.function.array_func import narrow_ext as narrow
+from mindspore.ops.auto_generate import narrow
 # 84
 
 # 85
@@ -221,19 +227,19 @@ from mindspore.ops.auto_generate import trunc
 # 88
 
 # 89
-
+from mindspore.ops.auto_generate import argsort_ext as argsort
 # 90
-
+from mindspore.ops.auto_generate import isinf
 # 91
 
 # 92
-
+from mindspore.ops.function.math_func import polar
 # 93
 
 # 94
 from mindspore.ops.function.math_func import tanh
 # 95
-
+from mindspore.ops.function.math_func import diff_ext as diff
 # 96
 
 # 97
@@ -283,10 +289,13 @@ from mindspore.ops.auto_generate import argmin_ext as argmin
 # 119
 
 # 120
-
+from mindspore.ops.auto_generate import isneginf_ext as isneginf
 # 121
 
 # 122
+
+# 123
+from mindspore.ops.function.math_func import var_ext as var
 
 # 151
 from mindspore.ops.function.math_func import acos_ext as acos
@@ -338,7 +347,7 @@ from mindspore.ops.auto_generate import log1p
 # 261
 from mindspore.ops.function.random_func import multinomial_ext as multinomial
 # 275
-from mindspore.ops.function.math_func import remainder_ext as remainder
+from mindspore.mint.functional_overload import remainder
 # 285
 from mindspore.ops.function.array_func import scatter_add_ext as scatter_add
 # 289
@@ -351,6 +360,7 @@ from mindspore.ops.function.math_func import tan
 
 # 303
 from mindspore.ops.auto_generate import trace_ext as trace
+from mindspore.ops.auto_generate import gcd
 
 from mindspore.ops.function.array_func import reshape
 
@@ -364,8 +374,14 @@ from mindspore.ops.function.math_func import bincount_ext as bincount
 # 305
 from mindspore.ops import triu
 
+# 308
+from mindspore.ops.auto_generate import mm_ext as mm
+
 # 538
 from mindspore.ops.function.math_func import histc_ext as histc
+
+# 552
+from mindspore.ops.auto_generate import log10_ext as log10
 
 # 553
 from mindspore.ops.auto_generate import logaddexp_ext as logaddexp
@@ -376,11 +392,29 @@ from mindspore.ops.auto_generate import logsumexp_ext as logsumexp
 # 610
 from mindspore.ops.function.math_func import nan_to_num
 
+# 664
+from mindspore.ops.function.array_func import meshgrid_ext as meshgrid
+
 # 695
 from mindspore.ops.auto_generate import count_nonzero
 
-#1007
+# 697
+from mindspore.ops.function.math_func import float_power_ext as float_power
+
+# 887
+from mindspore.ops.auto_generate import log2_ext as log2
+
+# 889
+from mindspore.ops.function.math_func import isnan_ext as isnan
+
+# 1007
 from mindspore.ops.auto_generate import t_ext as t
+from mindspore.ops.auto_generate.pyboost_inner_prim import squeeze_impl
+
+
+
+#1023
+from mindspore.ops.function.array_func import unbind_ext as unbind
 
 def add(input, other, *, alpha=1):
     r"""
@@ -725,6 +759,13 @@ def cummax(input, dim):
     return ops.auto_generate.cummax(input, dim)
 
 
+def not_equal(input, other):
+    r"""
+    Alias of mint.ne().
+    """
+    return ne(input, other)
+
+
 def _einsum_convert_sublist_to_label(num, ell_num=False):
     """Convert sublist to label."""
     if num == Ellipsis or ell_num and num == 52:
@@ -734,6 +775,7 @@ def _einsum_convert_sublist_to_label(num, ell_num=False):
     if 26 <= num < 52:
         return chr(num + ord('a') - 26)
     raise ValueError(f'For einsum, the number in sublist must be in range [0, 52), but got {num}')
+
 
 def _einsum_convert_label_to_index(label):
     """Convert label to index."""
@@ -745,6 +787,7 @@ def _einsum_convert_label_to_index(label):
     if label_num == ord('.'):
         return 52
     raise ValueError(f'For einsum, the label in equation must be in [a-zA-Z] or ., but got {label}')
+
 
 def _einsum_convert_sublist(equation, *operands):
     """Convert the sublist to an equation operand if the received input is a sublist format."""
@@ -770,6 +813,7 @@ def _einsum_convert_sublist(equation, *operands):
         raise ValueError("For einsum, the 'operands' must have at least one operand.")
     return equation, operands
 
+
 def _einsum_check_inputargs(equation, operands):
     """Check equation and operands."""
     if not isinstance(equation, str):
@@ -777,6 +821,7 @@ def _einsum_check_inputargs(equation, operands):
     for operand in operands:
         if not isinstance(operand, Tensor):
             raise TypeError(f"For einsum, members of 'operands' must be Tensor, but got {type(operand)}.")
+
 
 @constexpr
 def _einsum_parse_equation(equation):
@@ -813,12 +858,13 @@ def _einsum_parse_equation(equation):
 
     return l_equationlst, r_equationlst, ('->' in equation)
 
+
 def _einsum_parse_labels(l_equationlst, operands):
     """Parse left script of equation."""
     align_rank = 0
     max_labels = 53
     labels_count = [0] * max_labels
-    labels2dimlst = [None] * max_labels
+    labels2dimlst = [[-max_labels] for _ in range(max_labels)]
 
     if len(operands) != len(l_equationlst):
         raise ValueError(f"For einsum, 'operands' is not equal to specified in the 'equation', "
@@ -835,7 +881,7 @@ def _einsum_parse_labels(l_equationlst, operands):
             # Label is ellipsis
             if label == 52:
                 end_dim = len(operand_shape) - len(sub_equ) + label_num
-            if labels2dimlst[label] is None:
+            if labels2dimlst[label] == [-max_labels]:
                 labels2dimlst[label] = operand_shape[start_dim:end_dim]
                 align_rank += (end_dim - start_dim)
             else:
@@ -849,6 +895,7 @@ def _einsum_parse_labels(l_equationlst, operands):
             raise ValueError(f"For einsum, the numbers of labels specified in the 'equation' does not match "
                              f"'operands[{idx}]'.")
     return labels2dimlst, labels_count, align_rank
+
 
 def _einsum_infer_output(r_equationlst, arrow_exist, labels2dimlst, labels_count):
     """Parse right script of equation and infer output shape."""
@@ -886,6 +933,7 @@ def _einsum_infer_output(r_equationlst, arrow_exist, labels2dimlst, labels_count
             idx += 1
 
     return output_shape, labels_perm_idx
+
 
 def _einsum_adjust_operands(operands, l_equationlst, labels2dimlst, labels_perm_idx, align_rank):
     """Align operands to output as possible."""
@@ -931,9 +979,10 @@ def _einsum_adjust_operands(operands, l_equationlst, labels2dimlst, labels_perm_
         adjust_operands.append(operand)
     return adjust_operands
 
+
 def _einsum_find_dimlastop(align_rank, operands, adjust_operands):
     """Find dim last operand."""
-    dim_last_op = [0 for _ in range(align_rank)]
+    dim_last_op = [0] * align_rank
     has_zero_dim = False
     for dim in range(align_rank):
         broadcast_dim = adjust_operands[0].shape[dim]
@@ -949,6 +998,7 @@ def _einsum_find_dimlastop(align_rank, operands, adjust_operands):
                 broadcast_dim = other_dim
         has_zero_dim = has_zero_dim or broadcast_dim == 0
     return dim_last_op, has_zero_dim
+
 
 def _einsum_multiplication(sum_dims, l_tensor, r_tensor):
     """Compute bmm for einsum."""
@@ -1021,14 +1071,6 @@ def _einsum_multiplication(sum_dims, l_tensor, r_tensor):
 
     return reshape(output, output_squeeze_shape)
 
-def _einsum_squeeze(operand, dim):
-    '''Will be replaced by mint.squeeze in the future'''
-    operand_shape = operand.shape
-    squeeze_shape = []
-    for idx in range(len(operand_shape)):
-        if idx != dim:
-            squeeze_shape.append(operand_shape[idx])
-    return reshape(operand, squeeze_shape)
 
 def _einsum(equation, operands):
     '''Einsum main process'''
@@ -1050,7 +1092,7 @@ def _einsum(equation, operands):
     for dim in range(_output_rank, _align_rank):
         if _dim_last_op[dim] == 0:
             if _result.shape[_reduce_dim] == 1:
-                _result = _einsum_squeeze(_result, _reduce_dim)
+                _result = squeeze(_result, _reduce_dim)
             else:
                 _result = sum(_result, _reduce_dim)
         else:
@@ -1063,11 +1105,11 @@ def _einsum(equation, operands):
         sum_dims = []
         for j in range(_output_rank, _align_rank):
             if _dim_last_op[j] < i:
-                operand = _einsum_squeeze(operand, dim)
+                operand = squeeze(operand, dim)
             elif _dim_last_op[j] == i:
                 if _result.shape[dim] == 1:
                     operand = sum(operand, dim)
-                    _result = _einsum_squeeze(_result, dim)
+                    _result = squeeze(_result, dim)
                 else:
                     sum_dims.append(dim)
                     dim += 1
@@ -1083,6 +1125,7 @@ def _einsum(equation, operands):
 
     return _result
 
+
 def einsum(equation, *operands):
     r"""
     According to the Einstein summation Convention (Einsum),
@@ -1093,16 +1136,22 @@ def einsum(equation, *operands):
         The sublist format is also supported. For example, mint.einsum(op1, sublist1, op2, sublist2, ..., sublist_out).
         In this format, equation can be derived by the sublists which are made up of Python's Ellipsis and list of
         integers in [0, 52). Each operand is followed by a sublist and an output sublist is at the end.
+        Dynamic shape, dynamic rank input is not supported in `graph mode (mode=mindspore.GRAPH_MODE)
+        <https://www.mindspore.cn/docs/en/master/model_train/program_form/static_graph.html>`_.
 
     .. warning::
         This is an experimental API that is subject to change or deletion.
 
     Args:
         equation (str): Notation based on the Einstein summation convention, represent the operation you want to do.
-            the value can contain only letters, commas, ellipsis and arrow.
-            The letters represent input tensor dimension, commas represent separate tensors, ellipsis indicates
-            the tensor dimension that you do not care about, the left of the arrow indicates the input tensors,
-            and the right of it indicates the desired output dimension.
+            the value can contain only letters, commas, ellipsis and arrow. The letters(must be in [a-zA-Z]) represent
+            input tensor dimension, commas(,) represent separate tensors, ellipsis indicates the tensor dimension that
+            you do not care about, the left of the arrow indicates the input tensors, and the right of it indicates the
+            desired output dimension. If there are no arrows in the equation, the letters that appear exactly once in
+            the equation will be part of the output, sorted in increasing alphabetical order. The output is computed by
+            multiplying the input operands element-wise, with their dimensions aligned based on the letters, and then
+            summing out the dimensions whose letters are not part of the output. If there is one arrow in the equation,
+            the output letters must appear at least once for some input operand and at most once for the output.
         operands (Tensor): Input tensor used for calculation. The dtype of the tensor must be the same.
 
     Returns:
@@ -1533,6 +1582,53 @@ def sqrt(input):
     return ops.auto_generate.sqrt(input)
 
 
+def squeeze(input, dim):
+    r"""
+    Return the Tensor after deleting the dimension of size 1 in the specified `axis`.
+
+    If :math:`dim=()`, it will remove all the dimensions of size 1.
+    If `dim` is specified, it will remove the dimensions of size 1 in the given `dim`.
+    For example, if the dimension is not specified :math:`dim=()`, input shape is (A, 1, B, C, 1, D),
+    then the shape of the output Tensor is (A, B, C, D). If the dimension is specified, the squeeze operation
+    is only performed in the specified dimension. If input shape is (A, 1, B), input Tensor will be changed
+    to (A, B) when :math:`dim=1`, but when :math:`dim=0` or :math:`dim=2`, an error will occur.
+
+    Note:
+        - Squeezing a dimension that is not 1 will raise an error.
+        - Please note that in dynamic graph mode, the output Tensor will share data with the input Tensor,
+          and there is no Tensor data copy process.
+        - The dimension index starts at 0 and must be in the range `[-input.ndim, input.ndim]`.
+
+    Args:
+        input (Tensor): The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+        dim (Union[int, tuple(int)]): Specifies the dimension indexes of shape to be removed, which will
+            remove all the dimensions of size 1 in the given dim parameter. If specified, it must be int32 or int64.
+
+    Returns:
+        Tensor, the shape of tensor is :math:`(x_1, x_2, ..., x_S)`.
+
+    Raises:
+        TypeError: If `input` is not a tensor.
+        TypeError: If `dim` is not an int, tuple.
+        TypeError: If `dim` is a tuple whose elements are not all int.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, mint
+        >>> input = Tensor(np.ones(shape=[3, 2, 1]), mindspore.float32)
+        >>> output = mint.squeeze(input, 2)
+        >>> print(output)
+        [[1. 1.]
+         [1. 1.]
+         [1. 1.]]
+    """
+    return squeeze_impl(input, dim)
+
+
 def sub(input, other, *, alpha=1):
     r"""
     Subtracts scaled other value from input Tensor.
@@ -1733,6 +1829,8 @@ __all__ = [
     'erf',
     'where',
     'isclose',
+    'empty',
+    'empty_like',
     # 1
     'div',
     'divide',
@@ -1756,10 +1854,14 @@ __all__ = [
     # 8
     'transpose',
     'swapaxes',
+    "batch_norm_elemt",
+    "batch_norm_gather_stats_with_counts",
+    "batch_norm_stats",
     # 9
-
+    'squeeze',
     # 10
     'ne',
+    'not_equal',
     # 11
     'unsqueeze',
     # 12
@@ -1767,7 +1869,7 @@ __all__ = [
     # 13
     "flip",
     # 14
-
+    'mv',
     # 15
     'flatten',
     # 16
@@ -1784,7 +1886,7 @@ __all__ = [
     # 21
     'mul',
     # 22
-
+    'cumprod',
     # 23
 
     # 24
@@ -1927,13 +2029,13 @@ __all__ = [
     # 88
     'chunk',
     # 89
-
+    'argsort',
     # 90
-
+    'isinf',
     # 91
 
     # 92
-
+    'polar',
     # 93
 
     # 94
@@ -1989,10 +2091,13 @@ __all__ = [
     # 119
 
     # 120
-
+    'isneginf',
     # 121
 
     # 122
+
+    # 123
+    'var',
 
     # 151
     'acos',
@@ -2066,6 +2171,7 @@ __all__ = [
     'tan',
     # 303
     'trace',
+    'gcd',
     'reshape',
     'outer',
     # 304
@@ -2073,6 +2179,9 @@ __all__ = [
 
     # 305
     'triu',
+
+    # 308
+    'mm',
 
     # 406
     'allclose',
@@ -2083,6 +2192,9 @@ __all__ = [
     # 538
     'histc',
 
+    # 552
+    'log10',
+
     # 553
     'logaddexp',
 
@@ -2092,11 +2204,29 @@ __all__ = [
     # 610
     'nan_to_num',
 
+    # 664
+    'meshgrid',
+
     # 695
     'count_nonzero',
 
+    # 697
+    'float_power',
+
+    # 887
+    'log2',
+
+    # 889
+    'isnan',
+
     # 1007
     't',
+
+    # 1023
+    'unbind',
+
+    # 1100
+    'diff',
 ]
 
 setattr(tensor_operator_registry_for_mint, 'add', add)

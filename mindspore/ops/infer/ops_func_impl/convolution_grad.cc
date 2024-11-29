@@ -39,7 +39,7 @@ BaseShapePtr ConvolutionGradFuncImpl::InferShape(const PrimitivePtr &primitive,
   const auto &dout_shape = dout_shape_ptr->GetShapeVector();
 
   auto get_bias_grad_shape = [dout_shape]() {
-    if (IsDynamicRank(dout_shape)) {
+    if (IsDynamicRank(dout_shape) || IsDynamic(dout_shape)) {
       return abstract::Shape::kShapeDimAny;
     }
     if (dout_shape.size() != kConvolutionGradInputDims) {

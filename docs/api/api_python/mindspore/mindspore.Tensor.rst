@@ -31,6 +31,8 @@ mindspore.Tensor
     :toctree: Tensor
     :nosignatures:
 
+    mindspore.Tensor.__abs__
+    mindspore.Tensor.__add__
     mindspore.Tensor.abs
     mindspore.Tensor.absolute
     mindspore.Tensor.acos
@@ -167,6 +169,7 @@ mindspore.Tensor
     mindspore.Tensor.index_add
     mindspore.Tensor.index_fill
     mindspore.Tensor.index_put
+    mindspore.Tensor.index_put_
     mindspore.Tensor.index_select
     mindspore.Tensor.init_data
     mindspore.Tensor.inner

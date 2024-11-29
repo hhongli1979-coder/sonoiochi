@@ -55,6 +55,7 @@
 #include "include/common/utils/convert_utils.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "include/common/utils/python_utils.h"
+#include "include/backend/debug/execute_order_tracker/execute_order_tracker.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
 #include "utils/shape_utils.h"
@@ -99,11 +100,9 @@
 #include "load_mindir/infer_mindir.h"
 #include "pipeline/jit/ps/pass_config.h"
 
-#ifndef ENABLE_SECURITY
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "include/backend/debug/data_dump/acl_dump_json_writer.h"
 #include "abstract/abstract_value.h"
-#endif
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "include/backend/distributed/ps/constants.h"
 #include "include/backend/distributed/ps/util.h"
@@ -121,6 +120,7 @@
 
 #include "pybind_api/ir/log_adapter_py.h"  // Only include one-time in the whole project.
 #include "pybind_api/ir/py_execute_py.h"   // Only include one-time in the whole project.
+#include "pybind_api/ir/tensor_func_reg.h"
 #include "include/common/utils/compile_cache_context.h"
 
 namespace mindspore {
@@ -553,6 +553,12 @@ void CheckAbstractConsistency(const AbstractBasePtrList &compile_abstracts, cons
     }
   }
 }
+
+class JitRunningScope {
+ public:
+  JitRunningScope() { MsContext::GetInstance()->set_jit_running(true); }
+  ~JitRunningScope() { MsContext::GetInstance()->set_jit_running(false); }
+};
 }  // namespace
 
 std::string GetObjDesc(const py::object &source) {
@@ -1104,6 +1110,9 @@ void GraphExecutorPy::InitCompileCacheInfo(const ResourcePtr &resource, const st
     MS_EXCEPTION_IF_NULL(resource);
     resource->GetCompileCacheResource(compile_cache_dep_files_, weights_, queue_name_, idx++,
                                       &compile_cache_consistent_, has_python_script);
+    if (resource->func_graph() != nullptr) {
+      ResetId(resource);
+    }
   }
 }
 
@@ -1135,6 +1144,7 @@ void GraphExecutorPy::ParallelPostProcess(const std::string &phase, bool use_com
 // Clean all resource not used in the future and cache generated during compiling.
 void GraphExecutorPy::CleanCompileRes(const ResourcePtr &resource) {
   MS_LOG(INFO) << "Clean compile resource start";
+  parallel::ParallelContext::GetInstance()->set_dynamic_shape_parallel_flag(false);
   ProcessStatus::GetInstance().RecordStart(kPipelineClean);
   uint64_t start_time = profiler::GetClockSyscnt();
   abstract::AnalysisContext::ClearContext();
@@ -1159,6 +1169,7 @@ void GraphExecutorPy::CleanCompileRes(const ResourcePtr &resource) {
 
 bool GraphExecutorPy::CompileInner(const FuncGraphPtr &graph, const py::tuple &args, const py::dict &kwargs,
                                    const std::string &phase, bool use_vm, bool trace_flag) {
+  JitRunningScope jit_running_scope;
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   ms_context->SetCellReuseLevel(CellReuseLevel::kNoCellReuse);
@@ -1220,6 +1231,7 @@ bool GraphExecutorPy::CompileInner(const FuncGraphPtr &graph, const py::tuple &a
 
 bool GraphExecutorPy::CompileInner(const py::object &source, const py::tuple &args, const py::dict &kwargs,
                                    const py::object &phase, bool use_vm) {
+  JitRunningScope jit_running_scope;
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   ms_context->SetCellReuseLevel(CellReuseLevel::kNoCellReuse);
@@ -1619,7 +1631,6 @@ void RecordIR(const size_t action_index, const size_t action_size, const std::st
 }
 #endif
 
-#ifndef ENABLE_SECURITY
 void SaveGraphForReadability(const std::string &action_name, const FuncGraphPtr &graph, const ResourcePtr &resource) {
   if (graph != nullptr && action_name.find("optimize") != string::npos) {
 #ifdef ENABLE_DUMP_IR
@@ -1632,7 +1643,6 @@ void SaveGraphForReadability(const std::string &action_name, const FuncGraphPtr 
     resource->set_optimize_graph(graph);
   }
 }
-#endif
 
 void Pipeline::Run() {
   MS_LOG(INFO) << "Pipeline run";
@@ -1681,7 +1691,6 @@ void Pipeline::Run() {
       } else if (action.first == last_compile_action) {
         CheckInterpretNodeLineInfos();
         CacheFuncGraph(resource_);
-#ifndef ENABLE_SECURITY
 #ifdef WITH_BACKEND
         MS_EXCEPTION_IF_NULL(MsContext::GetInstance());
         if (MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
@@ -1692,7 +1701,6 @@ void Pipeline::Run() {
           device_context->GetDeprecatedInterface()->DumpProfileParallelStrategy(resource_->func_graph());
         }
 #endif
-#endif
         ResetId(resource_);
       }
       FuncGraphPtr graph = resource_->func_graph();
@@ -1701,9 +1709,7 @@ void Pipeline::Run() {
       RDRRecordGraph(i, actions_.size(), filename, graph);
       RecordIR(i, actions_.size(), action.first, graph, &user_graph);
 #endif
-#ifndef ENABLE_SECURITY
       SaveGraphForReadability(action.first, graph, resource_);
-#endif
       i++;
 #ifdef ENABLE_TIMELINE
       dump_time.Record(action.first, GetTime(), false);
@@ -1846,6 +1852,7 @@ void GraphExecutorPy::ClearRunArgumentsResource(size_t input_arg_size, VectorRef
 }
 
 py::object GraphExecutorPy::RunInner(const py::tuple &args, const py::object &phase_obj) {
+  JitRunningScope jit_running_scope;
   if (common::GetEnv(kSimulationLevel) == kSimulationLevelCompileGraph) {
     py::int_ ret = 0;
     return ret;
@@ -2568,7 +2575,7 @@ void ClearResPart1() {
   // When the python process exits, the kernels on the device may not have finished executing.
   device::KernelRuntimeManager::Instance().WaitTaskFinishOnDevice();
   device::DeviceContextManager::GetInstance().WaitTaskFinishOnDevice();
-
+  tensor::StubTensorConverter::GetInstance().Clear();
   RecordExitStatus();
 #ifdef ENABLE_DUMP_IR
   mindspore::RDR::Snapshot();
@@ -2707,11 +2714,10 @@ void ClearSingleton() {
   device::DataQueueMgr::GetInstance().Clear();
   session::SessionFactory::Get().Clear();
   device::KernelRuntimeManager::Instance().Clear();
+  ExecuteOrderTracker::GetInstance().Clear();
   OpPrimPyRegister::GetInstance().Clear();
-#ifndef ENABLE_SECURITY
   DumpJsonParser::Finalize();
   AclDumpJsonWriter::Finalize();
-#endif
   CommManager::Clear();
   expander::ClearAllCache();
 
@@ -2781,6 +2787,8 @@ void FinalizeCluster() {
       // Finalize MindSpore cluster only when this process exits without any exception.
       (void)distributed::cluster::ClusterContext::instance()->Finalize(UINT32_MAX);
       MS_LOG(INFO) << "End finalize the cluster instance.";
+    } else {
+      (void)distributed::cluster::ClusterContext::instance()->StopThreadsOnException();
     }
   }
 #endif

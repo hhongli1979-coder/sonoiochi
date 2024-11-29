@@ -4,6 +4,8 @@ BatchMatMulExt: 'aclnnBatchMatMul'
 Concat: 'aclnnCat'
 SiLU: 'aclnnSilu'
 Pow: 'aclnnPowTensorTensor'
+PowScalarTensor: 'aclnnPowScalarTensor'
+PowTensorScalar: 'aclnnPowTensorScalar'
 Embedding: 'aclnnEmbedding'
 EmbeddingDenseGrad: 'aclnnEmbeddingDenseGrad'
 MatMulExt: 'aclnnMatmul'
@@ -58,6 +60,8 @@ FFNExt: 'aclnnFFN'
 GroupNormGrad: 'aclnnGroupNormBackward'
 BatchNormExt: 'aclnnBatchNorm'
 BatchNormGradExt: 'aclnnBatchNormBackward'
+BatchNormReduceGrad: 'aclnnBatchNormReduceBackward'
+BatchNormElemtGrad: 'aclnnBatchNormElemtBackward'
 NotEqual: 'aclnnNeTensor'
 LayerNormExt: 'aclnnLayerNorm'
 LayerNormGradExt: 'aclnnLayerNormBackward'
@@ -99,7 +103,7 @@ LogSoftmaxGrad: 'aclnnLogSoftmaxBackward'
 PReLU: 'aclnnPrelu'
 PReLUGrad: 'aclnnPreluBackward'
 # 10
-
+ArgSort: 'aclnnArgsort'
 # 11
 
 # 12
@@ -111,7 +115,8 @@ PReLUGrad: 'aclnnPreluBackward'
 # 15
 
 # 16
-
+InplaceIndexPut: 'aclnnIndexPutImpl'
+InnerIndex: 'aclnnIndex'
 # 17
 
 # 18
@@ -155,6 +160,7 @@ Col2ImExt: 'aclnnIm2colBackward'
 
 # 37
 NonZero: 'aclnnNonzero'
+InnerNonZero: 'aclnnNonzeroV2'
 # 38
 
 # 39
@@ -277,7 +283,8 @@ LeakyReLUGradExt: 'aclnnLeakyReluBackward'
 # 97
 
 # 98
-
+ConvolutionStr: 'aclnnConvolution'
+ConvolutionStrGrad: 'aclnnConvolutionBackward'
 # 99
 
 # 100
@@ -320,7 +327,8 @@ MedianExt: 'aclnnMedian'
 # 267
 MishExt: 'aclnnMish'
 MishGradExt: 'aclnnMishBackward'
-
+# 294
+SmoothL1LossGrad: 'aclnnSmoothL1LossBackward'
 # 301
 TrilExt: 'aclnnTril'
 
@@ -343,3 +351,6 @@ LogSumExp: 'aclnnLogSumExp'
 # 679
 Swiglu: 'aclnnSwiGlu'
 SwigluGrad: 'aclnnSwiGluGrad'
+
+# 1039
+InplaceFloor: 'aclnnInplaceFloor'

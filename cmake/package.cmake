@@ -57,10 +57,17 @@ install(
 )
 
 install(
-    TARGETS mindspore_core mindspore_ops mindspore_common mindspore_backend mindspore_np_dtype
+    TARGETS mindspore_core mindspore_ops mindspore_common mindspore_backend
     DESTINATION ${INSTALL_LIB_DIR}
     COMPONENT mindspore
 )
+
+if(ENABLE_TESTCASES)
+    install(
+        TARGETS proto_input
+        DESTINATION ${INSTALL_LIB_DIR}
+        COMPONENT mindspore)
+endif()
 
 if(ENABLE_D)
     install(
@@ -430,9 +437,9 @@ if(ENABLE_D)
     install(
         DIRECTORY
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/custom_compiler
+        ${CMAKE_SOURCE_DIR}/mindspore/ops/kernel/ascend/ascendc/custom_ascendc_910
+        ${CMAKE_SOURCE_DIR}/mindspore/ops/kernel/ascend/ascendc/custom_ascendc_910b
         DESTINATION ${INSTALL_ASCEND_DIR}
         COMPONENT mindspore
     )
 endif()
-
-

@@ -25,10 +25,9 @@ from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_util
 from mindspore.common.seed import _get_graph_seed
 from mindspore.common.tensor import Tensor
 from mindspore.common.initializer import initializer, HeUniform, Uniform
+from mindspore import ops
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
-from mindspore.ops.function.nn_func import interpolate_ext
-from mindspore.ops.auto_generate import unfold_ext
 from mindspore.ops.operations import _inner_ops as inner
 from mindspore.ops.primitive import constexpr, Primitive, _primexpr
 from mindspore.common.parameter import Parameter
@@ -37,7 +36,6 @@ from mindspore import _checkparam as Validator
 from mindspore.nn.cell import Cell
 from mindspore.nn.layer.activation import get_activation
 from mindspore.common._decorator import deprecated
-from mindspore.ops.auto_generate import dropout_ext_op, fold_ext
 from mindspore.common.generator import default_generator
 
 __all__ = ['Dropout', 'Flatten', 'Dense', 'Linear', 'ClipByNorm', 'Norm', 'OneHot', 'Pad', 'Unfold', 'Tril', 'Triu',
@@ -140,6 +138,7 @@ class Dropout(Cell):
 
     Inputs:
         - **x** (Tensor) - The input of Dropout with data type of float16 or float32.
+          The shape of `x` cannot be less than 1.
 
     Outputs:
         Tensor, output tensor with the same shape as the `x`.
@@ -227,6 +226,7 @@ class DropoutExt(Cell):
     Args:
         p (float): The dropout rate of input neurons, E.g. `p` =0.9, dropping out 90% of input neurons.
             Default: ``0.5`` .
+        inplace (bool): If set to ``True`` , will do this operation in-place. Default: ``False`` .
 
     Inputs:
         - **x** (Tensor) - The input of Dropout.
@@ -253,18 +253,23 @@ class DropoutExt(Cell):
         (2, 2, 3)
     """
 
-    def __init__(self, p=0.5):
+    def __init__(self, p=0.5, inplace=False):
         """Initialize DropoutExt."""
         super(DropoutExt, self).__init__()
         self.p = p
-        self.generator_step = Tensor(1, mstype.int64)
+        self.inplace = inplace
+        self.generator_step = Tensor(12, mstype.int64)
 
     def construct(self, x):
         if not self.training or self.p == 0:
             return x
 
         seed, offset = default_generator._step(self.generator_step)  # pylint: disable=protected-access
-        out, _ = dropout_ext_op(x, self.p, seed, offset)
+        out, _ = ops.auto_generate.dropout_ext_op(x, self.p, seed, offset)
+
+        if self.inplace:
+            x.copy_(out)
+            return x
         return out
 
 
@@ -511,8 +516,8 @@ class UpsampleExt(Cell):
         self.recompute_scale_factor = recompute_scale_factor
 
     def construct(self, input):
-        out = interpolate_ext(input, self.size, self.scale_factor, self.mode,
-                              self.align_corners, self.recompute_scale_factor)
+        out = ops.function.nn_func.interpolate_ext(input, self.size, self.scale_factor, self.mode,
+                                                   self.align_corners, self.recompute_scale_factor)
         return out
 
 
@@ -1285,7 +1290,7 @@ class UnfoldExt(Cell):
         self.stride = stride
 
     def construct(self, input):
-        return unfold_ext(input, self.kernel_size, self.dilation, self.padding, self.stride)
+        return ops.auto_generate.unfold_ext(input, self.kernel_size, self.dilation, self.padding, self.stride)
 
 
 class Fold(Cell):
@@ -1316,8 +1321,8 @@ class Fold(Cell):
         self.stride = stride
 
     def construct(self, input):
-        return fold_ext(input, self.output_size, self.kernel_size,
-                        self.dilation, self.padding, self.stride)
+        return ops.auto_generate.fold_ext(input, self.output_size, self.kernel_size,
+                                          self.dilation, self.padding, self.stride)
 
 
 @_primexpr

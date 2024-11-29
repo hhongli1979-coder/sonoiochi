@@ -76,6 +76,10 @@ static std::unordered_map<std::string, std::pair<OpType, int>> op_type_map = {
   {"Exp", {OP_UNARY, dvm::UnaryOpType::kExp}},
   {"Log", {OP_UNARY, dvm::UnaryOpType::kLog}},
   {"Sqrt", {OP_UNARY, dvm::UnaryOpType::kSqrt}},
+  {"Round", {OP_UNARY, dvm::UnaryOpType::kRound}},
+  {"Floor", {OP_UNARY, dvm::UnaryOpType::kFloor}},
+  {"Ceil", {OP_UNARY, dvm::UnaryOpType::kCeil}},
+  {"Trunc", {OP_UNARY, dvm::UnaryOpType::kTrunc}},
   {"Neg", {OP_NEG, 0}},
   {"Cast", {OP_CAST, 0}},
   {"Add", {OP_BINARY, dvm::BinaryOpType::kAdd}},
@@ -107,6 +111,7 @@ static std::unordered_map<std::string, std::pair<OpType, int>> op_type_map = {
   {"Slice", {OP_SLICE, 0}},
   {"StridedSlice", {OP_SLICE, 1}},
   {ops::kNameMatMul, {OP_MATMUL, 0}},
+  {ops::kNameBatchMatMul, {OP_MATMUL, 0}},
 };
 
 TypeId GetValueNodeType(const AnfNodePtr &node) {

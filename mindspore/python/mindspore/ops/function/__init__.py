@@ -169,6 +169,7 @@ from .array_func import (
     arange_ext,
     view_as,
     type_as,
+    expand_as,
 )
 from .parameter_func import (
     assign,
@@ -381,6 +382,7 @@ from .math_func import (
     atleast_1d,
     dstack,
     diff,
+    diff_ext,
     atleast_2d,
     cartesian_prod,
     atleast_3d,
@@ -402,6 +404,7 @@ from .math_func import (
     remainder,
     remainder_ext,
     iou,
+    rotated_iou,
     bmm,
     trapz,
     cholesky,
@@ -445,6 +448,7 @@ from .math_func import (
     tensor_dot,
     vecdot,
     dot,
+    isnan_ext,
     batch_dot,
     eps,
 )
@@ -487,6 +491,7 @@ from .nn_func import (
     soft_shrink,
     is_floating_point,
     incre_flash_attention,
+    prompt_flash_attention,
     intopk,
     interpolate,
     upsample,
@@ -533,6 +538,7 @@ from .nn_func import (
     sigmoid,
     logsigmoid,
     relu,
+    relu_,
     relu6,
     rrelu,
     conv3d,
@@ -725,6 +731,7 @@ from .clip_func import (
     clip_by_value,
     clip_by_norm,
     clamp,
+    clamp_,
     clip,
     clip_by_global_norm,
 )

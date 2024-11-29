@@ -63,6 +63,12 @@ using CacheTuple = std::tuple<uint64_t, mindspore::transform::aclOpExecutor *, P
 
 #define GET_EXECUTOR_FOR_PYBOOST(aclnn_api, ...)                                                  \
   [](const std::string &api_str, const auto &... args) -> auto {                                  \
+    if (capacity_ == 0) {                                                                         \
+      auto [ws_size, executor, release_func] = GEN_EXECUTOR(api_str, args...);                    \
+      ProcessCache cache = nullptr;                                                               \
+      std::function<void()> update_func = nullptr;                                                \
+      return std::make_tuple(ws_size, executor, cache, release_func, update_func);                \
+    }                                                                                             \
     uint64_t hash_id = mindspore::transform::AclnnHash(api_str, args...);                         \
     if (hash_id != 0 && hash_map_.count(hash_id) != 0) {                                          \
       hash_cache_.splice(hash_cache_.begin(), hash_cache_, hash_map_[hash_id]);                   \
@@ -110,7 +116,14 @@ using CacheTuple = std::tuple<uint64_t, mindspore::transform::aclOpExecutor *, P
     static const std::string aclnn_name = #aclnn_api;                                                               \
     static std::unordered_map<uint64_t, std::list<CacheTuple>::iterator> hash_map_;                                 \
     static std::list<CacheTuple> hash_cache_;                                                                       \
-    static const size_t capacity_{1024};                                                                            \
+    static size_t capacity_{1024};                                                                                  \
+    static std::string capaticy_from_user = common::GetCacheCapaticy();                                             \
+    static bool not_set_capaticy = true;                                                                            \
+    if (!capaticy_from_user.empty() && not_set_capaticy) {                                                          \
+      capacity_ = std::stoull(capaticy_from_user);                                                                  \
+      not_set_capaticy = false;                                                                                     \
+      MS_LOG(INFO) << "Set aclnn cache queue length of pyboost to " << capacity_;                                   \
+    }                                                                                                               \
     runtime::ProfilerRecorder aclnn_profiler(runtime::ProfilerModule::kPynative,                                    \
                                              runtime::ProfilerEvent::kPyBoostLaunchAclnn, aclnn_name, false);       \
     auto stream_ptr = device_context->device_res_manager_->GetStream(stream_id);                                    \
@@ -127,8 +140,7 @@ using CacheTuple = std::tuple<uint64_t, mindspore::transform::aclOpExecutor *, P
       DISPATCH_LAUNCH_KERNEL(device_context, aclnn_name, work_ptr->ptr_, ws_size, executor_handle, stream_ptr,      \
                              release_function, update_function);                                                    \
     }                                                                                                               \
-    static auto sync = MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE) ||             \
-                       MsContext::GetInstance()->get_param<std::string>(MS_CTX_DETERMINISTIC) == "ON";              \
+    static auto sync = MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE);               \
     if (sync) {                                                                                                     \
       if (!device::ascend::AscendStreamMng::GetInstance().SyncAllStreams()) {                                       \
         MS_LOG(EXCEPTION) << "SyncStream failed for op " << aclnn_name;                                             \
@@ -197,7 +209,7 @@ bool IsAllowMatmulHF32();
 bool IsAllowConvHF32();
 
 std::pair<int64_t, int64_t> UpdateGeneratorState(const tensor::BaseTensorPtr &seed, const tensor::BaseTensorPtr &offset,
-                                                 int64_t step = 10);
+                                                 int64_t step = 12);
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

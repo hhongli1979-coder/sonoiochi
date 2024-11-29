@@ -20,6 +20,8 @@ from tests.st.utils import test_utils
 from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
 
 
+np.random.seed(0)
+
 def generate_random_input(shape, dtype):
     return np.random.randn(*shape).astype(dtype)
 
@@ -55,7 +57,7 @@ def lstsqv2_grad_forward_func(dx, a, b):
     return ops.auto_generate.lstsq_v2_grad_op(dx, a, b)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_arm_cpu

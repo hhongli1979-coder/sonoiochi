@@ -21,17 +21,16 @@
 
 namespace mindspore {
 namespace pynative {
-void TopCellInfo::GetOpInfo(const FrontendOpRunInfoPtr &op_run_info, bool is_jit_graph) const {
+void TopCellInfo::GetOpInfo(const OpGradInfoPtr &grad_info, const std::string &op_name, bool is_jit_graph) const {
   // Dynamic shape no need do value node replace
   if (use_dynamic_shape_process_ && !is_jit_graph) {
     MS_LOG(DEBUG) << "Current top cell is in dynamic process";
     ++op_index_;
     return;
   }
-  MS_EXCEPTION_IF_NULL(op_run_info);
-  op_run_info->op_grad_info->op_info.clear();
-  op_run_info->op_grad_info->op_index = op_index_;
-  op_run_info->op_grad_info->op_info += op_run_info->base_op_run_info.op_name + "-" + std::to_string(op_index_);
+  grad_info->op_info.clear();
+  grad_info->op_index = op_index_;
+  grad_info->op_info += op_name + "-" + std::to_string(op_index_);
   ++op_index_;
 }
 
@@ -92,7 +91,7 @@ void TopCellInfo::BackUpValueMetaGradInfo(const ValuePtr &value) {
   MS_EXCEPTION_IF_NULL(auto_grad_cell_ptr_);
   if (value->isa<tensor::BaseTensor>()) {
     auto tensor_value = value->cast<tensor::BaseTensorPtr>();
-    auto auto_grad_meta_data = tensor_value->auto_grad_meta_data();
+    auto auto_grad_meta_data = autograd::impl::get_autograd_meta_impl(tensor_value);
     if (auto_grad_meta_data != nullptr) {
       auto_grad_cell_ptr_->param_meta_grad_info()[tensor_value] = auto_grad_meta_data;
     }
@@ -112,8 +111,9 @@ void TopCellInfo::ClearValueMetaGradInfo(const ValuePtr &value) {
   MS_EXCEPTION_IF_NULL(value);
   if (value->isa<tensor::BaseTensor>()) {
     auto tensor_value = value->cast<tensor::BaseTensorPtr>();
+    auto auto_grad_meta = autograd::impl::get_autograd_meta_impl(tensor_value);
     // Hook register before op run
-    if (tensor_value->auto_grad_meta_data() != nullptr && tensor_value->auto_grad_meta_data()->is_register_hook()) {
+    if (auto_grad_meta != nullptr && auto_grad_meta->is_register_hook()) {
       return;
     }
     tensor_value->set_auto_grad_meta_data(nullptr);

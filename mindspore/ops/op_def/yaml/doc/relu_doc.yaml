@@ -16,6 +16,7 @@ relu:
 
         Args:
             input (Tensor): The input Tensor.
+            inplace (bool, optional): Whether to use inplace mode, Defaults to ``False``.
 
         Returns:
             Tensor, with the same dtype and shape as the `input`.
