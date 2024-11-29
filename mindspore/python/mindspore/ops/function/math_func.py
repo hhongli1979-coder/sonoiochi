@@ -5159,7 +5159,7 @@ def addr(x, vec1, vec2, *, beta=1, alpha=1):
     Raises:
         TypeError: If `x`, `vec1`, `vec2` is not a Tensor.
         TypeError: If inputs `vec1`, `vec2` are not the same dtype.
-        ValueError: If `vec1`, `vec2` is not a 1-D Tensor.
+        ValueError: If `x`, `vec1` or `vec2` contains zero dimension.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -5182,6 +5182,8 @@ def addr(x, vec1, vec2, *, beta=1, alpha=1):
         raise TypeError("For Addr, inputs must be all tensors.")
     if dtype_(vec1) != dtype_(vec2):
         raise TypeError("For Addr, the vec1 and vec2 should be the same dtype.")
+    if (x.ndim >= 1 and x.size == 0) or (vec1.ndim >= 1 and vec1.size == 0) or (vec2.ndim >= 1 and vec2.size == 0):
+        raise ValueError("input_data can not contain zero dimension.")
     _check_input_dtype("x", input_dtype,
                        [mstype.float16, mstype.float32, mstype.float64,
                         mstype.int16, mstype.int32, mstype.int64], "Addr")
