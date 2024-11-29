@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 
+import os
 import numpy as np
 import pytest
 from tests.mark_utils import arg_mark
@@ -95,7 +96,7 @@ def tensor_getitem_func(x):
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE,])
+@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
 def test_getitem_refactor(mode):
     """
     Feature: tensor getitem
@@ -179,7 +180,139 @@ def test_getitem_refactor(mode):
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE,])
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE])
+def test_getitem_refactor_graph(mode):
+    """
+    Feature: tensor getitem
+    Description: Verify the result of tensor getitem with refactor codes in graph mode
+    Expectation: success
+    """
+    @ms.jit(jit_config=ms.JitConfig(jit_level="O0"))
+    def tensor_getitem_func_graph(x):
+        return tensor_getitem_func(x)
+
+    os.environ["TENSOR_INDEX_REFACTOR"] = '1'
+    ms.set_context(mode=mode)
+    np_x = np.arange(2 * 3 * 4).reshape(2, 3, 4)
+    ms_x = Tensor(np_x)
+    # basic index
+    np_y = tensor_getitem_func(np_x)
+    ms_y = tensor_getitem_func_graph(ms_x)
+    for i in range(len(np_y)):
+        assert np.allclose(
+            np_y[i], ms_y[i].asnumpy()), f"idx:{i}, np_y:{np_y[i]} {np_y[i].shape}, ms_y:{ms_y[i]} {ms_y[i].shape}"
+    # tensor index
+    np_y = np_x[0]
+
+    @ms.jit(jit_config=ms.JitConfig(jit_level="O0"))
+    def func1(ms_x): ms_y = ms_x[Tensor(0)]; return ms_y
+    ms_y = func1(ms_x)
+    assert np.allclose(np_y, ms_y.asnumpy()), f"y:{np_y} {np_y.shape}, ms_y:{ms_y} {ms_y.shape}"
+    np_y = np_x[True]
+    @ms.jit(jit_config=ms.JitConfig(jit_level="O0"))
+    def func2(ms_x): ms_y = ms_x[Tensor(True)]; return ms_y
+    ms_y = func2(ms_x)
+    assert np.allclose(np_y, ms_y.asnumpy()), f"y:{np_y} {np_y.shape}, ms_y:{ms_y} {ms_y.shape}"
+    np_y = np_x[False]
+    @ms.jit(jit_config=ms.JitConfig(jit_level="O0"))
+    def func3(ms_x): ms_y = ms_x[Tensor(False)]; return ms_y
+    ms_y = func3(ms_x)
+    assert np.allclose(np_y, ms_y.asnumpy()), f"y:{np_y} {np_y.shape}, ms_y:{ms_y} {ms_y.shape}"
+    np_y = np_x[0:2]
+    @ms.jit(jit_config=ms.JitConfig(jit_level="O0"))
+    def func4(ms_x): ms_y = ms_x[Tensor(0):Tensor(2)]; return ms_y
+    ms_y = func4(ms_x)
+    assert np.allclose(np_y, ms_y.asnumpy()), f"y:{np_y} {np_y.shape}, ms_y:{ms_y} {ms_y.shape}"
+    np_y = np_x[[0, 1]]
+    @ms.jit(jit_config=ms.JitConfig(jit_level="O0"))
+    def func5(ms_x): ms_y = ms_x[Tensor([0, 1])]; return ms_y
+    ms_y = func5(ms_x)
+    assert np.allclose(np_y, ms_y.asnumpy()), f"y:{np_y} {np_y.shape}, ms_y:{ms_y} {ms_y.shape}"
+    # tuple index
+    np_y = np.array([[[0, 1, 2, 3]], [[4, 5, 6, 7]]])
+    @ms.jit(jit_config=ms.JitConfig(jit_level="O0"))
+    def func6(ms_x): ms_y = ms_x[0, 0:2, True]; return ms_y
+    ms_y = func6(ms_x)
+    assert np.allclose(np_y, ms_y.asnumpy()), f"y:{np_y} {np_y.shape}, ms_y:{ms_y} {ms_y.shape}"
+    np_y = np.array([[[0, 1, 2, 3], [4, 5, 6, 7], [8, 9, 10, 11]]])
+    @ms.jit(jit_config=ms.JitConfig(jit_level="O0"))
+    def func7(ms_x): ms_y = ms_x[[0, None, ...]]; return ms_y
+    ms_y = func7(ms_x)
+    assert np.allclose(np_y, ms_y.asnumpy()), f"y:{np_y} {np_y.shape}, ms_y:{ms_y} {ms_y.shape}"
+    # fancy index
+    np_y = np.array([[0, 1, 2, 3], [16, 17, 18, 19]])
+    @ms.jit(jit_config=ms.JitConfig(jit_level="O0"))
+    def func8(ms_x): ms_y = ms_x[[0, 1], [0, 1]]; return ms_y
+    ms_y = func8(ms_x)
+    assert np.allclose(np_y, ms_y.asnumpy()), f"y:{np_y} {np_y.shape}, ms_y:{ms_y} {ms_y.shape}"
+    @ms.jit(jit_config=ms.JitConfig(jit_level="O0"))
+    def func9(ms_x): ms_y = ms_x[Tensor([0, 1]), Tensor([0, 1])]; return ms_y
+    ms_y = func9(ms_x)
+    assert np.allclose(np_y, ms_y.asnumpy()), f"y:{np_y} {np_y.shape}, ms_y:{ms_y} {ms_y.shape}"
+
+    np_y = np.array([0, 13])
+    @ms.jit(jit_config=ms.JitConfig(jit_level="O0"))
+    def func10(ms_x): ms_y = ms_x[[0, 1], 0, [0, 1]]; return ms_y
+    ms_y = func10(ms_x)
+    assert np.allclose(np_y, ms_y.asnumpy()), f"y:{np_y} {np_y.shape}, ms_y:{ms_y} {ms_y.shape}"
+    @ms.jit(jit_config=ms.JitConfig(jit_level="O0"))
+    def func11(ms_x): ms_y = ms_x[Tensor([0, 1]), Tensor(0), Tensor([0, 1])]; return ms_y
+    ms_y = func11(ms_x)
+    assert np.allclose(np_y, ms_y.asnumpy()), f"y:{np_y} {np_y.shape}, ms_y:{ms_y} {ms_y.shape}"
+
+    np_y = np.array([0, 5])
+    @ms.jit(jit_config=ms.JitConfig(jit_level="O0"))
+    def func12(ms_x): ms_y = ms_x[0, [0, 1], [0, 1]]; return ms_y
+    ms_y = func12(ms_x)
+    assert np.allclose(np_y, ms_y.asnumpy()), f"y:{np_y} {np_y.shape}, ms_y:{ms_y} {ms_y.shape}"
+    @ms.jit(jit_config=ms.JitConfig(jit_level="O0"))
+    def func13(ms_x): ms_y = ms_x[Tensor(0), Tensor([0, 1]), Tensor([0, 1])]; return ms_y
+    ms_y = func13(ms_x)
+    assert np.allclose(np_y, ms_y.asnumpy()), f"y:{np_y} {np_y.shape}, ms_y:{ms_y} {ms_y.shape}"
+
+    np_y = np.array([[0, 4], [13, 17]])
+    @ms.jit(jit_config=ms.JitConfig(jit_level="O0"))
+    def func14(ms_x): ms_y = ms_x[[0, 1], 0:2, [0, 1]]; return ms_y
+    ms_y = func14(ms_x)
+    assert np.allclose(np_y, ms_y.asnumpy()), f"y:{np_y} {np_y.shape}, ms_y:{ms_y} {ms_y.shape}"
+    @ms.jit(jit_config=ms.JitConfig(jit_level="O0"))
+    def func15(ms_x): ms_y = ms_x[Tensor([0, 1]), 0:2, Tensor([0, 1])]; return ms_y
+    ms_y = func15(ms_x)
+    assert np.allclose(np_y, ms_y.asnumpy()), f"y:{np_y} {np_y.shape}, ms_y:{ms_y} {ms_y.shape}"
+
+    np_y = np.array([[0, 1, 2, 3], [16, 17, 18, 19]])
+    @ms.jit(jit_config=ms.JitConfig(jit_level="O0"))
+    def func16(ms_x): ms_y = ms_x[[0, 1], True, [0, 1]]; return ms_y
+    ms_y = func16(ms_x)
+    assert np.allclose(np_y, ms_y.asnumpy()), f"y:{np_y} {np_y.shape}, ms_y:{ms_y} {ms_y.shape}"
+    @ms.jit(jit_config=ms.JitConfig(jit_level="O0"))
+    def func17(ms_x): ms_y = ms_x[Tensor([0, 1]), Tensor(True), Tensor([0, 1])]; return ms_y
+    ms_y = func17(ms_x)
+    assert np.allclose(np_y, ms_y.asnumpy()), f"y:{np_y} {np_y.shape}, ms_y:{ms_y} {ms_y.shape}"
+
+    np_y = np.array([[[0, 1, 2, 3]], [[16, 17, 18, 19]]])
+    @ms.jit(jit_config=ms.JitConfig(jit_level="O0"))
+    def func18(ms_x): ms_y = ms_x[[0, 1], None, [0, 1]]; return ms_y
+    ms_y = func18(ms_x)
+    assert np.allclose(np_y, ms_y.asnumpy()), f"y:{np_y} {np_y.shape}, ms_y:{ms_y} {ms_y.shape}"
+    @ms.jit(jit_config=ms.JitConfig(jit_level="O0"))
+    def func19(ms_x): ms_y = ms_x[Tensor([0, 1]), None, Tensor([0, 1])]; return ms_y
+    ms_y = func19(ms_x)
+    assert np.allclose(np_y, ms_y.asnumpy()), f"y:{np_y} {np_y.shape}, ms_y:{ms_y} {ms_y.shape}"
+
+    np_y = np.array([[0, 4, 8], [13, 17, 21]])
+    @ms.jit(jit_config=ms.JitConfig(jit_level="O0"))
+    def func20(ms_x): ms_y = ms_x[[0, 1], ..., [0, 1]]; return ms_y
+    ms_y = func20(ms_x)
+    assert np.allclose(np_y, ms_y.asnumpy()), f"y:{np_y} {np_y.shape}, ms_y:{ms_y} {ms_y.shape}"
+    @ms.jit(jit_config=ms.JitConfig(jit_level="O0"))
+    def func21(ms_x): ms_y = ms_x[Tensor([0, 1]), ..., Tensor([0, 1])]; return ms_y
+    ms_y = func21(ms_x)
+    assert np.allclose(np_y, ms_y.asnumpy()), f"y:{np_y} {np_y.shape}, ms_y:{ms_y} {ms_y.shape}"
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE,])
 def test_getitem_refactor_v2(mode):
     """
     Feature: tensor getitem
@@ -297,7 +430,7 @@ class Net_getitem_index_grad1(nn.Cell):
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE,])
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE,])
 def test_getitem_refactor_grad1(mode):
     """
     Feature: tensor getitem grad
@@ -634,7 +767,7 @@ pt_results = [pt_y0_np, pt_y1_np, pt_y2_np, pt_y3_np, pt_y4_np, pt_y5_np, pt_y6_
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE,])
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE,])
 def test_getitem_refactor_grad2(mode):
     """
     Feature: tensor getitem grad
@@ -659,7 +792,7 @@ def test_getitem_refactor_grad2(mode):
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE,])
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE,])
 def test_getitem_refactor_exception(mode):
     """
     Feature: tensor getitem

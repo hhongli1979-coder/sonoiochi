@@ -51,10 +51,10 @@ setitem_tensor_index_info = SetitemTensorIndexInfo(const_utils.is_ascend())
 select_view = SelectView()
 copy_with_slice = CopyWithSlice()
 
-tensor_1d = Tensor([0], dtype=mstype.int64)
-empty_tensor_1d = Tensor_(shape=(0,), dtype=mstype.int64)
-empty_tensor_9d = Tensor_(shape=(0,)*9, dtype=mstype.int64)
-
+tensor_1d = Tensor([0], dtype=mstype.int64) # @jit.typing: () -> tensor_type[int64]
+empty_tensor_1d = Tensor_(shape=(0,), dtype=mstype.int64) # @jit.typing: () -> tensor_type[int64]
+empty_tensor_9d = Tensor_(shape=(0,)*9, dtype=mstype.int64) # @jit.typing: () -> tensor_type[int64]
+EllipsisType = type(...)
 
 
 def strided_slice(data, begin_strides, end_strides, step_strides, begin_mask=0, end_mask=0, ellipsis_mask=0,
@@ -231,18 +231,21 @@ setattr(tensor_operator_registry, "_tensor_getitem_origin", _tensor_getitem_orig
 setattr(tensor_operator_registry, "_tensor_setitem_origin", _tensor_setitem_origin)
 
 
-def _record_tensor_index(index, remain_indexes, dim):
+def _record_tensor_index(index, remain_indexes, dim, need_index_prim):
     """Record indexes remained to be used by aclnnIndex/aclnnIndexPut"""
+    need_index_prim = need_index_prim if index is None else True
+    index = empty_tensor_9d if index is None else index
+
     if len(remain_indexes) > dim:
         remain_indexes[dim] = index
-        return remain_indexes
+        return remain_indexes, need_index_prim
 
     while dim > len(remain_indexes):
         # use empty_tensor with dim_num 9 to indicate unused dim
         remain_indexes.append(empty_tensor_9d)
 
     remain_indexes.append(index)
-    return remain_indexes
+    return remain_indexes, need_index_prim
 
 
 def _count_indexed_dims(indexes):
@@ -254,7 +257,7 @@ def _count_indexed_dims(indexes):
                 count += index.ndim
             else:
                 count += 1
-        elif not isinstance(index, (type(None), type(...), bool)):
+        elif not isinstance(index, (type(None), EllipsisType, bool)):
             count += 1
     return count
 
@@ -292,49 +295,52 @@ def _do_slice(self: Tensor, dim: int, index: slice, self_shape: list):
 
 
 def _process_dim_in_multi_dim_index(prev_result, orig_tensor, index, dim, indexed_dims, dim_index, remain_indexes,
-                                    prev_shape):
+                                    prev_shape, need_index_prim):
     """Process dim in multi dim index"""
     if isinstance(index, bool):
         result = F.expand_dims(prev_result, dim)
         index_for_bool = tensor_1d if index else empty_tensor_1d
-        _record_tensor_index(index_for_bool, remain_indexes, dim)
         prev_shape.insert(dim, 1)
+        remain_indexes, need_index_prim = _record_tensor_index(index_for_bool, remain_indexes, dim, need_index_prim)
         dim += 1
-        return result, dim, remain_indexes, prev_shape
+        return result, dim, remain_indexes, prev_shape, need_index_prim
     if isinstance(index, int):
         result = _do_select(prev_result, dim, index, dim_index, prev_shape)
-        del prev_shape[dim]
-        return result, dim, remain_indexes, prev_shape
+        prev_shape = prev_shape[0:dim] + prev_shape[dim + 1:]
+        return result, dim, remain_indexes, prev_shape, need_index_prim
     if isinstance(index, slice):
         result = _do_slice(prev_result, dim, index, prev_shape)
         # current dim in prev_shape will not be used later, ignore it
         dim += 1
-        return result, dim, remain_indexes, prev_shape
-    if isinstance(index, type(...)):
+        return result, dim, remain_indexes, prev_shape, need_index_prim
+    if isinstance(index, EllipsisType):
         dim += (orig_tensor.ndim - indexed_dims)
-        return prev_result, dim, remain_indexes, prev_shape
+        return prev_result, dim, remain_indexes, prev_shape, need_index_prim
     if index is None:
         result = F.expand_dims(prev_result, dim)
         prev_shape.insert(dim, 1)
         dim += 1
-        return result, dim, remain_indexes, prev_shape
+        return result, dim, remain_indexes, prev_shape, need_index_prim
     if isinstance(index, Tensor):
         result = prev_result
         if index.ndim == 0 and index.dtype in mstype.int_type + mstype.uint_type + (mstype.bool_,):
             if index.dtype in mstype.int_type + mstype.uint_type:
-                result = _do_select(prev_result, dim, index.item(), dim_index, prev_shape)
-                del prev_shape[dim]
-                return result, dim, remain_indexes, prev_shape
+                # result = _do_select(prev_result, dim, index.item(), dim_index, prev_shape)
+                index_py = TensorToScalar()(index)
+                result = _do_select(prev_result, dim, index_py, dim_index, prev_shape)
+                prev_shape = prev_shape[0:dim] + prev_shape[dim + 1:]
+                remain_indexes, need_index_prim = _record_tensor_index(None, remain_indexes, dim, need_index_prim)
+                return result, dim, remain_indexes, prev_shape, need_index_prim
             # process index with Tensor bool type
             result = F.expand_dims(prev_result, dim)
             index_for_bool = tensor_1d if index else empty_tensor_1d
-            _record_tensor_index(index_for_bool, remain_indexes, dim)
+            remain_indexes, need_index_prim = _record_tensor_index(index_for_bool, remain_indexes, dim, need_index_prim)
             prev_shape.insert(dim, 1)
             dim += 1
-            return result, dim, remain_indexes, prev_shape
-        _record_tensor_index(index, remain_indexes, dim)
+            return result, dim, remain_indexes, prev_shape, need_index_prim
+        remain_indexes, need_index_prim = _record_tensor_index(index, remain_indexes, dim, need_index_prim)
         dim += 1
-        return result, dim, remain_indexes, prev_shape
+        return result, dim, remain_indexes, prev_shape, need_index_prim
     raise IndexError(f"Invalid tensor index type {index}")
 
 
@@ -343,6 +349,7 @@ def _process_multi_dim_index(self, indexes, remain_indexes, indexed_dims):
     self_viewed = self
     self_viewed_shape = list(self.shape)
     dim = 0
+    need_index_prim = False
     for i, index in enumerate(indexes):
         if isinstance(index, (list, tuple, np.ndarray)):
             index_np = np.array(index) if isinstance(index, (list, tuple)) else index
@@ -353,17 +360,24 @@ def _process_multi_dim_index(self, indexes, remain_indexes, indexed_dims):
                 index = Tensor(index_np, mstype.bool_)
             else:
                 raise TypeError(f"Index {index} contain unsupported elements")
-        self_viewed, dim, remain_indexes, self_viewed_shape = _process_dim_in_multi_dim_index(
-            self_viewed, self, index, dim, indexed_dims, i, remain_indexes, self_viewed_shape)
-    return self_viewed, remain_indexes
+        self_viewed, dim, remain_indexes, self_viewed_shape, need_index_prim = _process_dim_in_multi_dim_index(
+            self_viewed, self, index, dim, indexed_dims, i, remain_indexes, self_viewed_shape, need_index_prim)
+    return self_viewed, remain_indexes, need_index_prim
 
+
+def _check_type_of_list_index(index_list):
+    """Check type of element in list index"""
+    for index in index_list:
+        if isinstance(index, (Tensor, list, tuple, slice, type(None), EllipsisType)):
+            return True
+    return False
 
 def _wrap_index_to_tuple(index):
     """Wrap index to tuple"""
     if isinstance(index, tuple):
         return index
     if isinstance(index, list):
-        if len(index) < 32 and any(isinstance(i, (Tensor, list, tuple, slice, type(None), type(...))) for i in index):
+        if len(index) < 32 and _check_type_of_list_index(index):
             return tuple(index)
     return (index,)
 
@@ -381,15 +395,15 @@ def _tensor_getitem(self, index):
         return result
     if index is None:
         return F.expand_dims(self, 0)
-    if isinstance(index, type(...)):
+    if isinstance(index, EllipsisType):
         return self
     indexes = _wrap_index_to_tuple(index)
     indexed_dims = _count_indexed_dims(indexes)
     if self.ndim < indexed_dims:
         raise IndexError(f"too many indices for tensor with dimension size {self.ndim}")
     remain_indexes = []
-    self_viewed, remain_indexes = _process_multi_dim_index(self, indexes, remain_indexes, indexed_dims)
-    if not remain_indexes:
+    self_viewed, remain_indexes, need_index_prim = _process_multi_dim_index(self, indexes, remain_indexes, indexed_dims)
+    if not need_index_prim:
         return self_viewed
     return index_op(self_viewed, remain_indexes)
 
@@ -404,7 +418,7 @@ def _tensor_setitem(self, index, value):
 
     if isinstance(index, bool) and index is False:
         return self
-    if isinstance(index, type(...)):
+    if isinstance(index, EllipsisType):
         inplace_copy_op(self, value)
         return self
     if index is None or (isinstance(index, bool) and index is True):
@@ -424,8 +438,8 @@ def _tensor_setitem(self, index, value):
     if self.ndim < indexed_dims:
         raise IndexError(f"too many indices for tensor with dimension size {self.ndim}")
     remain_indexes = []
-    self_viewed, remain_indexes = _process_multi_dim_index(self, indexes, remain_indexes, indexed_dims)
-    if not remain_indexes:
+    self_viewed, remain_indexes, need_index_prim = _process_multi_dim_index(self, indexes, remain_indexes, indexed_dims)
+    if not need_index_prim:
         inplace_copy_op(self_viewed, value)
         return self
     inplace_index_put_op(self_viewed, remain_indexes, value)

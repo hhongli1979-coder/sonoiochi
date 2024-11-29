@@ -103,7 +103,7 @@ def tensor_setitem_func(x):
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE,])
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE,])
 def test_setitem_refactor(mode):
     """
     Feature: tensor setitem
@@ -232,7 +232,7 @@ def tensor_setitem_with_add_func(x):
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE,])
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE,])
 def test_setitem_with_add_refactor(mode):
     """
     Feature: tensor setitem
@@ -646,7 +646,7 @@ pt_result1 = [pt_y0_np, pt_y1_np, pt_y2_np, pt_y3_np, pt_y4_np, pt_y5_np, pt_y6_
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE,])
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE,])
 def test_setitem_refactor_grad1(mode):
     """
     Feature: tensor setitem grad
@@ -1019,7 +1019,7 @@ pt_result2 = [pt_yy0_np, pt_yy1_np, pt_yy2_np, pt_yy3_np, pt_yy4_np, pt_yy5_np, 
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE,])
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE,])
 def test_setitem_refactor_grad2(mode):
     """
     Feature: tensor setitem grad
@@ -1044,7 +1044,7 @@ def test_setitem_refactor_grad2(mode):
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE,])
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE,])
 def test_setitem_refactor_exception(mode):
     """
     Feature: tensor setitem
@@ -1091,7 +1091,7 @@ def test_setitem_refactor_exception(mode):
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize('mode', [ms.GRAPH_MODE,])
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.GRAPH_MODE,])
 def test_setitem_graph_mode(mode):
     """
     Feature: tensor setitem
