@@ -58,7 +58,7 @@
 #include "kernel/ascend/pyboost/auto_generate/tile.h"
 #include "kernel/ascend/pyboost/auto_generate/norm.h"
 #include "kernel/ascend/pyboost/auto_generate/adamw.h"
-#include "kernel/ascend/pyboost/auto_generate/copy_ext.h"
+#include "kernel/ascend/pyboost/auto_generate/inplace_copy.h"
 
 namespace mindspore {
 namespace kernel {
@@ -407,11 +407,11 @@ class AdamWAscendDvm : public AdamWAscend {
     const FP32ImmPtr &eps, const BoolImmPtr &amsgrad, const BoolImmPtr &maximize) override;
 };
 
-class CopyExtAscendDvm : public CopyExtAscend {
+class InplaceCopyAscendDvm : public InplaceCopyAscend {
  public:
-  CopyExtAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
-      : CopyExtAscend(std::move(primitive), device_context) {}
-  ~CopyExtAscendDvm() = default;
+  InplaceCopyAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
+      : InplaceCopyAscend(std::move(primitive), device_context) {}
+  ~InplaceCopyAscendDvm() = default;
   tensor::BaseTensorPtr Call(const BaseTensorPtr &variable_tensor, const BaseTensorPtr &value_tensor) override;
 };
 }  // namespace pyboost
