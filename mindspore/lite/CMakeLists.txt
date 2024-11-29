@@ -66,6 +66,8 @@ option(MSLITE_ENABLE_COVERAGE "enable code coverage" off)
 # third-party dependency source
 option(MSLITE_ENABLE_GITEE_MIRROR "enable download third_party from gitee mirror" off)
 
+option(MSLITE_USE_CXX_ABI "use cxx abi" off)
+
 # === part 2. device-only options ===
 
 # backends
@@ -320,6 +322,10 @@ endif()
 
 if(DEFINED ENV{MSLITE_ENABLE_MODEL_OBF})
     set(MSLITE_ENABLE_MODEL_OBF $ENV{MSLITE_ENABLE_MODEL_OBF})
+endif()
+
+if(DEFINED ENV{MSLITE_USE_CXX_ABI})
+    set(MSLITE_USE_CXX_ABI $ENV{MSLITE_USE_CXX_ABI})
 endif()
 
 if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
@@ -613,6 +619,7 @@ message(STATUS "\tMSLITE_EXPORT_COMPUTE_IR                   = \t${MSLITE_EXPORT
 message(STATUS "\tMSLITE_ENABLE_PACKAGE_WHEEL                = \t${MSLITE_ENABLE_PACKAGE_WHEEL}")
 message(STATUS "\tMSLITE_ENABLE_OPENCV                       = \t${MSLITE_ENABLE_OPENCV}")
 message(STATUS "\tMSLITE_TARGET_SITEAI                       = \t${MSLITE_TARGET_SITEAI}")
+message(STATUS "\tMSLITE_USE_CXX_ABI                         = \t${MSLITE_USE_CXX_ABI}")
 
 if(NOT MSLITE_TARGET_SITEAI)
     if((MSLITE_ENABLE_CONVERTER OR MSLITE_ENABLE_TESTCASES) AND (
@@ -891,9 +898,17 @@ if(MSLITE_GPU_BACKEND STREQUAL tensorrt)
     endif()
 endif()
 
+if(MSLITE_USE_CXX_ABI)
+    set(ENABLE_GLIBCXX on)
+else()
+    set(ENABLE_GLIBCXX off)
+endif()
+
 if(${CMAKE_SYSTEM_NAME} MATCHES "Linux")
     if(NOT ENABLE_GLIBCXX)
         add_compile_definitions(_GLIBCXX_USE_CXX11_ABI=0)
+    else()
+        add_compile_definitions(_GLIBCXX_USE_CXX11_ABI=1)
     endif()
 endif()
 
