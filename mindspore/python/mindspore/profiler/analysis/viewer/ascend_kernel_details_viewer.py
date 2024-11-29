@@ -207,16 +207,6 @@ def _generate_hardware_op_event_step_id(hardware_op_events_dict: dict, step_id_t
 def _get_step_id_by_ts(ts: Decimal, step_events_dict: dict):
     """
     Retrieves the step ID for a given timestamp from the step events dictionary.
-
-    Args:
-        ts (Decimal): The timestamp for which to find the step ID.
-        step_events_dict (dict): A dictionary mapping (start_ts, end_ts) to step ID.
-
-    Returns:
-        str: The step ID corresponding to the given timestamp, or None if not found.
-
-    Raises:
-        None
     """
     # Iterate through the step events dictionary to find the step ID for the given timestamp
     for step_id, (st, et) in step_events_dict.items():
