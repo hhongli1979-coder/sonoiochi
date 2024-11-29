@@ -348,9 +348,11 @@ from mindspore.ops.function.array_func import where as where_func
 
 # 151
 
-# 152
+# 152 detach
+from mindspore.ops.auto_generate import detach
 
-# 153
+# 153 detach_
+from mindspore.ops.auto_generate import detach_
 
 # 154
 
@@ -1026,10 +1028,13 @@ def tensor_inplace_scatter_value(input, dim, index, value):
 def tensor_inplace_scatter_value_reduce(input, dim, index, value, *, reduce):
     return inplace_scatter_value_reduce_op(input, dim, index, value, reduce=reduce)
 
+# 152 detach
+def tensor_detach(input):
+    return detach(input)
 
-# 152
-
-# 153
+# 153 detach_
+def tensor_detach_():
+    return detach_()
 
 # 154
 
