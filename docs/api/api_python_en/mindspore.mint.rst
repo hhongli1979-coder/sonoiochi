@@ -81,6 +81,7 @@ Pointwise Operations
 
     mindspore.mint.abs
     mindspore.mint.add
+    mindspore.mint.addcmul
     mindspore.mint.acos
     mindspore.mint.acosh
     mindspore.mint.arccos
