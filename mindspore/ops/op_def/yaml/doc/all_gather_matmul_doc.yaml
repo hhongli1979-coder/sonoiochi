@@ -1,0 +1,45 @@
+all_gather_matmul:
+    description: |
+        In the TP segmentation scenario, allgather and matmul are fused, and communication and computational pipelines are parallelized within the fusion operator.
+
+        .. warning::
+            This is an experimental API that is subject to change or deletion.
+
+        .. note::
+            When using this interface, please ensure that the driver firmware package and CANN package are both the matching 8.0.RC2 version or a higher version, otherwise an error will be reported, such as BUS ERROR.
+
+        Args:
+            input (Tensor): The dtype supports float16 and bfloat16, the shape supports 2 dimensions, and the data format supports ND.
+            x2 (Tensor): The dtype needs to be consistent with the input, the shape supports 2 dimensions, and the data format supports ND.
+            group (str): Communication group name, can be created by ``create_group`` method, or use the default group ``mindspore.communication.GlobalComm.WORLD_COMM_GROUP``.
+            world_size (int): The total number of ranks in the communication group, supporting 2, 4, and 8.
+
+        Keyword Args:
+            bias (Optional<Tensor>, optional): Defaults to None, and currently only None is supported.
+            gather_index (int, optional): Indicates the allgather operation object, 0: gather input, 1: gather x2. The default value is 0, and currently only 0 is supported.
+            gather_output (bool, optional): Indicates whether gather output is required. The default is True.
+            comm_turn (int, optional): Indicates the granularity of communication between ranks. The default value is 0, and currently only 0 is supported.
+            trans_input (bool, optional): Indicates whether the input is transposed. Defaults to False, currently only False is supported.
+            trans_x2 (bool, optional): Indicates whether x2 is transposed. Defaults to False.
+
+        Returns:
+            - output (Tensor): The result of allgather and matmul fusion calculations.
+            - gather_out (Tensor): The result of allgather. If gather_output is False, gather_out returns a tensor with shape 0.
+
+        .. note::
+            - The shape of input is (m, k), the shape of x2 is (k, n), k is required to be equal, and the value range of k is [256, 65535). The shape of output is (m * world_size, n), and the shape of gather_out is (m * world_size, k).
+            - The common fusion operators in a model only support the same communication group.
+
+        Raises:
+            TypeError: Any arg is of wrong type.
+            RuntimeError: The dtype of input and x2 is not float16 or bfloat16; the dtype of input and x2 is inconsistent; the shape of input and x2 is not 2D; the k of input shape and x2 shape are not equal; k is less than 256 or greater than or equal to 65535; bias is not None; group does not exist; world_size is inconsistent with the actual number of running cards; world_size is not equal to 2 / 4 / 8; gather_index is not 0; trans_input is True.
+
+        Supported Platforms:
+            ``Ascend``
+
+        Examples:
+
+            .. note::
+                .. include:: mindspore.ops.comm_note.rst
+
+                This example should be run with 2 devices.

@@ -3,8 +3,11 @@ build/
 mindspore/lib
 output
 *.ir
+*.log
 *.patch
 st_tests
+aclinit.json
+fusion_result.json
 kernel_meta/
 somas_meta/
 trace_code_graph_*
@@ -126,3 +129,4 @@ mindspore/ops/kernel/ascend/opapi/aclnn_auto_gen/
 
 # ascendc compile
 mindspore/ccsrc/plugin/device/ascend/kernel/ascendc/build_out/
+mindspore/ops/kernel/ascend/ascendc/build_out/

@@ -13,45 +13,47 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 #include <cstdint>
 #include <string>
 #include "include/common/utils/utils.h"
 #include "ir/tensor.h"
 #include "runtime/device/kernel_runtime.h"
 #include "kernel/ascend/opapi/aclnn/matmul_reduce_scatter_aclnn_kernel.h"
+#include "mindspore/ccsrc/transform/acl_ir/op_api_util.h"
+#include "mindspore/ops/common/index_enum.h"
+
 namespace mindspore {
 namespace kernel {
-void MatmulReduceScatterAscend::InitializeCommonAttributes() {
-  trans_a_ = GetRequiredAttr<bool>(kAttrIsTransA);
-  trans_b_ = GetRequiredAttr<bool>(kAttrIsTransB);
-  group_ = GetRequiredAttr<std::string>(kAttrGroup);
-  hccl_inner_comm_name_ = GetCommName(group_);
-  reduce_op_ = GetRequiredAttr<std::string>(kAttrReduceOp);
-  comm_turn_ = GetRequiredAttr<int64_t>(kAttrCommTurn);
+void MatmulReduceScatterAscend::InitializeInputs(const std::vector<KernelTensor *> &inputs) {
+  trans_input_ = inputs[mindspore::ops::common::kMatmulReduceScatterInputTransInputIndex]->GetValueWithCheck<bool>();
+  trans_x2_ = inputs[mindspore::ops::common::kMatmulReduceScatterInputTransX2Index]->GetValueWithCheck<bool>();
+  input_ =
+    std::pair<KernelTensor *, bool>(inputs[mindspore::ops::common::kMatmulReduceScatterInputInputIndex], trans_input_);
+  x2_ = std::pair<KernelTensor *, bool>(inputs[mindspore::ops::common::kMatmulReduceScatterInputX2Index], trans_x2_);
+  group_ = inputs[mindspore::ops::common::kMatmulReduceScatterInputGroupIndex]->GetValueWithCheck<std::string>();
+  hccl_inner_comm_name_ = mindspore::transform::OpApiUtil::GetCommName(group_);
+  reduce_op_ = inputs[mindspore::ops::common::kMatmulReduceScatterInputReduceOpIndex]->GetValueWithCheck<std::string>();
+  comm_turn_ = inputs[mindspore::ops::common::kMatmulReduceScatterInputCommTurnIndex]->GetValueWithCheck<int64_t>();
 }
 
 void MatmulReduceScatterAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                                  const std::vector<KernelTensor *> &outputs) {
   MS_EXCEPTION_IF_NULL(primitive_);
-
-  InitializeCommonAttributes();
-
-  // Support B matrix transposition
-  input_a_ = std::pair<KernelTensor *, bool>(inputs[kIndex0], trans_a_);
-  input_b_ = std::pair<KernelTensor *, bool>(inputs[kIndex1], trans_b_);
-  GetWorkspaceForResize(input_a_, input_b_, nullptr, hccl_inner_comm_name_, reduce_op_, comm_turn_, stream_mode_,
-                        outputs[kIndex0]);
+  InitializeInputs(inputs);
+  GetWorkspaceForResize(input_, x2_, nullptr, hccl_inner_comm_name_, reduce_op_, comm_turn_, stream_mode_,
+                        outputs[mindspore::ops::common::kMatmulReduceScatterOutputYIndex]);
 }
 
 bool MatmulReduceScatterAscend::Launch(const std::vector<KernelTensor *> &inputs,
                                        const std::vector<KernelTensor *> &workspace,
                                        const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
-
-  input_a_.first = inputs[kIndex0];
-  input_b_.first = inputs[kIndex1];
-  RunOp(stream_ptr, workspace, input_a_, input_b_, nullptr, hccl_inner_comm_name_, reduce_op_, comm_turn_, stream_mode_,
-        outputs[kIndex0]);
+  // The following two lines are nessisary; deleting them will cause an error: "Sync default stream failed."
+  input_.first = inputs[mindspore::ops::common::kMatmulReduceScatterInputInputIndex];
+  x2_.first = inputs[mindspore::ops::common::kMatmulReduceScatterInputX2Index];
+  RunOp(stream_ptr, workspace, input_, x2_, nullptr, hccl_inner_comm_name_, reduce_op_, comm_turn_, stream_mode_,
+        outputs[mindspore::ops::common::kMatmulReduceScatterOutputYIndex]);
   return true;
 }
 
