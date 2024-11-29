@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "runtime/graph_scheduler/graph_parameter_store.h"
+#include "runtime/graph_scheduler/device_tensor_copy_store.h"
 #include "runtime/graph_scheduler/actor/actor_common.h"
 #include "utils/ms_context.h"
 #include "utils/llm_manager.h"
@@ -55,12 +56,16 @@ DeviceTensorPtr GraphParameterStore::Fetch(size_t outer_index, size_t inner_inde
   std::shared_lock<std::shared_mutex> lock(param_mutex_);
   const auto &device_tensor_with_info = parameter_device_tensors_[outer_index][inner_index];
   const auto &device_tensor = device_tensor_with_info.first;
+  const auto &heter_device_tensor_with_info = heter_device_tensors_[outer_index][inner_index];
+  const auto &heter_device_tensor = heter_device_tensor_with_info.first;
+  if (device_tensor != nullptr && heter_device_tensor != nullptr) {
+    DeviceTensorCopyStore::GetInstance().Insert(device_tensor.get(), heter_device_tensor.get());
+  }
+
   if (device_tensor != nullptr && device_tensor->GetDeviceType() == value_type) {
     return device_tensor;
   }
 
-  const auto &heter_device_tensor_with_info = heter_device_tensors_[outer_index][inner_index];
-  const auto &heter_device_tensor = heter_device_tensor_with_info.first;
   if (heter_device_tensor != nullptr && heter_device_tensor->GetDeviceType() == value_type) {
     return heter_device_tensor;
   }

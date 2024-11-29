@@ -316,6 +316,10 @@ bool CheckInputOptimizeCondition(const GraphCompilerInfo &graph_compiler_info) {
     return false;
   }
 
+  if(ms_context->IsEnableInferBoost()) {
+    return false;
+  }
+
   const auto &parser = graph_compiler_info.control_node_parser_;
   if (parser != nullptr && (parser->IsInited())) {
     return false;
@@ -325,6 +329,42 @@ bool CheckInputOptimizeCondition(const GraphCompilerInfo &graph_compiler_info) {
     MS_EXCEPTION_IF_NULL(graph);
     // Do not support any type currently.
     if (graph->is_any_type_input() || !graph->enable_input_optimize()) {
+      return false;
+    }
+  }
+
+  auto IsMapTensorKernel = [](const CNodePtr &kernel) {
+    MS_EXCEPTION_IF_NULL(kernel);
+    return common::AnfAlgo::GetCNodeName(kernel) == "MapTensorGet" ||
+           common::AnfAlgo::GetCNodeName(kernel) == "MapTensorPut" ||
+           common::AnfAlgo::GetCNodeName(kernel) == "MapTensorErase";
+  };
+
+  auto IsVirtualSummaryKernel = [](const CNodePtr &kernel) {
+    MS_EXCEPTION_IF_NULL(kernel);
+    if (!AnfUtils::IsRealKernel(kernel)) {
+      auto name = common::AnfAlgo::GetCNodeName(kernel);
+      return name == "ScalarSummary" || name == "TensorSummary" || name == "ImageSummary" || name == "HistogramSummary";
+    }
+    return false;
+  };
+
+  auto IsKernelNotSupportKbkSubGraphMode = [&](const CNodePtr &kernel) {
+    MS_EXCEPTION_IF_NULL(kernel);
+    return IsMapTensorKernel(kernel) || IsVirtualSummaryKernel(kernel);
+  };
+
+  for (const auto &graph : graphs) {
+    MS_EXCEPTION_IF_NULL(graph);
+    auto topo_nodes = TopoSort(graph->get_return());
+    if (std::any_of(topo_nodes.begin(), topo_nodes.end(), [&](const AnfNodePtr &node) {
+          MS_EXCEPTION_IF_NULL(node);
+          if (!node->isa<CNode>()) {
+            return false;
+          }
+          auto kernel = node->cast<CNodePtr>();
+          return IsKernelNotSupportKbkSubGraphMode(kernel);
+        })) {
       return false;
     }
   }
@@ -346,30 +386,6 @@ void TryEnableInputOptimize(const GraphCompilerInfo &graph_compiler_info, ActorS
   if (EnableInputOptimize()) {
     MS_LOG(INFO) << "Enable input optimize for actor set: " << actor_set->name_;
   }
-}
-
-void InitGraphParameterStore(const GraphCompilerInfo &graph_compiler_info) {
-  auto enable_input_optimize = CheckInputOptimizeCondition(graph_compiler_info);
-  ActorDispatcher::set_enable_input_optimize_for_cur_actor_set(enable_input_optimize);
-  if (!enable_input_optimize) {
-    return;
-  }
-
-  ParameterStore::GetInstance().Insert(graph_compiler_info.name_);
-  auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
-  MS_EXCEPTION_IF_NULL(graph_parameter_store);
-  auto outer_size = graph_compiler_info.origin_parameters_order_.size();
-  graph_parameter_store->Init(outer_size);
-  MS_LOG(INFO) << "Init graph parameter store: " << graph_compiler_info.name_ << ", outer size: " << outer_size;
-  for (size_t i = 0; i < graph_compiler_info.origin_parameters_order_.size(); ++i) {
-    auto abstract = graph_compiler_info.origin_parameters_order_[i]->abstract();
-    MS_EXCEPTION_IF_NULL(abstract);
-    auto inner_size = common::AnfAlgo::GetOutputNumByAbstract(abstract);
-    graph_parameter_store->InitInner(i, inner_size);
-    MS_LOG(DEBUG) << "Init store inner: outer index: " << i << ", inner size: " << inner_size
-                  << ", parameter: " << graph_compiler_info.origin_parameters_order_[i]->DebugString();
-  }
-  graph_parameter_store->build_origin_front_node_to_index(graph_compiler_info.origin_parameters_order_);
 }
 
 // Check whether this graph could be executed as kbk graph mode which disable kernel actor message mechanism.
@@ -441,6 +457,32 @@ void TryEnableKbkSubGraphExecMode(const GraphCompilerInfo &graph_compiler_info, 
   if (EnableKbkSubGraphExecute()) {
     MS_LOG(INFO) << "Enable kbk subgraph execute mode for actor set: " << actor_set->name_;
   }
+}
+
+void InitGraphParameterStore(const GraphCompilerInfo &graph_compiler_info) {
+  auto enable_kbk_sub_graph_execute = CheckKbkSubGraphExecConditon(graph_compiler_info.graphs_);
+  ActorDispatcher::set_enable_sub_graph_execute_for_cur_actor_set(enable_kbk_sub_graph_execute);
+  auto enable_input_optimize = enable_kbk_sub_graph_execute && CheckInputOptimizeCondition(graph_compiler_info);
+  ActorDispatcher::set_enable_input_optimize_for_cur_actor_set(enable_input_optimize);
+  if (!enable_input_optimize) {
+    return;
+  }
+
+  ParameterStore::GetInstance().Insert(graph_compiler_info.name_);
+  auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
+  MS_EXCEPTION_IF_NULL(graph_parameter_store);
+  auto outer_size = graph_compiler_info.origin_parameters_order_.size();
+  graph_parameter_store->Init(outer_size);
+  MS_LOG(INFO) << "Init graph parameter store: " << graph_compiler_info.name_ << ", outer size: " << outer_size;
+  for (size_t i = 0; i < graph_compiler_info.origin_parameters_order_.size(); ++i) {
+    auto abstract = graph_compiler_info.origin_parameters_order_[i]->abstract();
+    MS_EXCEPTION_IF_NULL(abstract);
+    auto inner_size = common::AnfAlgo::GetOutputNumByAbstract(abstract);
+    graph_parameter_store->InitInner(i, inner_size);
+    MS_LOG(DEBUG) << "Init store inner: outer index: " << i << ", inner size: " << inner_size
+                  << ", parameter: " << graph_compiler_info.origin_parameters_order_[i]->DebugString();
+  }
+  graph_parameter_store->build_origin_front_node_to_index(graph_compiler_info.origin_parameters_order_);
 }
 
 void FetchContinuousMemoryInfo(const CNodePtr &node, bool is_input) {
@@ -2523,7 +2565,8 @@ void GraphScheduler::LinkDataArrowForInternalParameter(AbstractActor *const, Abs
 void GraphScheduler::InsertParameterIndexsForActor(AbstractActor *const to_actor,
                                                    const KernelWithIndex &front_node_with_idx,
                                                    const KernelWithIndex &from_kernel_with_output_idx,
-                                                   const KernelWithIndex &to_kernel_with_input_idx) {
+                                                   const KernelWithIndex &to_kernel_with_input_idx,
+                                                   const KernelGraphPtr &graph) {
   // Obtain the corresponding front node from back node.
   ParameterStore &parameterStore = ParameterStore::GetInstance();
   auto cur_graph_parameter_store = parameterStore.GetGraphParameterStore();
@@ -2536,6 +2579,11 @@ void GraphScheduler::InsertParameterIndexsForActor(AbstractActor *const to_actor
   auto real_node = common::AnfAlgo::FetchRealNodeSkipMonadControl({from_kernel_with_output_idx.first, 0}).first;
   MS_EXCEPTION_IF_NULL(real_node);
   if (real_node->isa<Parameter>() && common::AnfAlgo::IsParameterWeight(real_node->cast<ParameterPtr>())) {
+    cur_graph_parameter_store->set_user_cnt(real_outer_idx, real_inner_idx, SIZE_MAX,
+                                            cur_device_tensor->GetDeviceType());
+  } else if (graph->IsRefOutputMapValue(from_kernel_with_output_idx)) {
+    MS_LOG(INFO) << "Ref input: " << from_kernel_with_output_idx.first->DebugString()
+                 << ", index: " << from_kernel_with_output_idx.second;
     cur_graph_parameter_store->set_user_cnt(real_outer_idx, real_inner_idx, SIZE_MAX,
                                             cur_device_tensor->GetDeviceType());
   } else {
@@ -2696,11 +2744,18 @@ void GraphScheduler::LinkDataArrowForGraphParameterStore(AbstractActor *const, A
   if (is_need_copy_actor) {
     auto from_device_context = GetFromActorDeviceContext(data_prepare_actor, to_actor, from_kernel_with_output_idx);
     MS_EXCEPTION_IF_NULL(from_device_context);
-    auto copy_actor =
-      CreateCopyActor(data_prepare_actor, to_actor, from_kernel_with_output_idx, to_kernel_with_input_idx);
-    MS_EXCEPTION_IF_NULL(copy_actor);
-    InsertParameterIndexsForActor(copy_actor, front_node_with_idx, from_kernel_with_output_idx,
-                                  to_kernel_with_input_idx);
+    MS_EXCEPTION_IF_NULL(from_kernel_with_output_idx.first);
+    std::string name = "copy_from:" + data_prepare_actor->GetAID().Name() +
+                       "_node:" + from_kernel_with_output_idx.first->fullname_with_scope() +
+                       "_output_index:" + std::to_string(from_kernel_with_output_idx.second);
+    CopyActor *copy_actor = dynamic_cast<CopyActor *>(FetchActor(name));
+    if (copy_actor == nullptr) {
+      copy_actor = CreateCopyActor(data_prepare_actor, to_actor, from_kernel_with_output_idx, to_kernel_with_input_idx);
+      MS_EXCEPTION_IF_NULL(copy_actor);
+      InsertParameterIndexsForActor(copy_actor, front_node_with_idx, from_kernel_with_output_idx,
+                                    to_kernel_with_input_idx, graph);
+    }
+
     SchedulerHelper::AddDataArrow(copy_actor, to_actor, 0, to_kernel_with_input_idx.second, nullptr);
     copy_actor->output_->ClearFlag(device::kDeviceAddressFlagNotUsed);
     if (!EnableKbkSubGraphExecute() && (to_actor->type_ == KernelTransformType::kSuperKernelActor ||
@@ -2712,7 +2767,8 @@ void GraphScheduler::LinkDataArrowForGraphParameterStore(AbstractActor *const, A
     return;
   }
 
-  InsertParameterIndexsForActor(to_actor, front_node_with_idx, from_kernel_with_output_idx, to_kernel_with_input_idx);
+  InsertParameterIndexsForActor(to_actor, front_node_with_idx, from_kernel_with_output_idx, to_kernel_with_input_idx,
+                                graph);
 }
 
 void GraphScheduler::LinkDataArrowForBaseActor(AbstractActor *const from_actor, AbstractActor *const to_actor,

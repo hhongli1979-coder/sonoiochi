@@ -167,15 +167,15 @@ void OutputActor::FetchParameterInput(OpContext<DeviceTensor> *const context) {
       MS_LOG(EXCEPTION) << "Output node " << output_node->DebugString() << " is not in graph parameter store.";
     }
     auto outer_idx = graph_parameter_store->get_front_node_to_index(output_node.get());
-    auto tensor = graph_parameter_store->FetchTensor(outer_idx, {output_node, 0});
+    auto tensor = graph_parameter_store->FetchTensor(outer_idx, {output_node, front_node_with_idx.second});
     MS_EXCEPTION_IF_NULL(tensor);
 
     const auto new_tensor = std::make_shared<tensor::Tensor>(tensor->data_type(), tensor->shape());
     auto &device_context = device_contexts_[output_position];
     auto device_tensor = FetchParameter(parameter_index.second, context, device_context, GetAID());
     // Create the device address and put it into host tensor.
-    if (output_node_to_tensor_device_address_.count({output_node, 0}) > 0) {
-      new_tensor->set_device_address(output_node_to_tensor_device_address_[{output_node, 0}]);
+    if (output_node_to_tensor_device_address_.count({output_node, front_node_with_idx.second}) > 0) {
+      new_tensor->set_device_address(output_node_to_tensor_device_address_[{output_node, front_node_with_idx.second}]);
     } else {
       auto output_kernel_tensor = device_tensor->kernel_tensor();
       MS_EXCEPTION_IF_NULL(output_kernel_tensor);
@@ -194,13 +194,19 @@ void OutputActor::FetchParameterInput(OpContext<DeviceTensor> *const context) {
                     << " type:" << tensor_device_address->type_id()
                     << " output node:" << output_node->fullname_with_scope() << " output position:" << output_position
                     << ", origin output device tensor: " << device_tensor;
-      output_node_to_tensor_device_address_[{output_node, 0}] = tensor_device_address;
+      output_node_to_tensor_device_address_[{output_node, front_node_with_idx.second}] = tensor_device_address;
       new_tensor->set_device_address(tensor_device_address);
     }
 
     outputs_[output_position] = new_tensor;
     if (outputs_[output_position] == nullptr) {
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR(*context, "Create output tensor failed.");
+    }
+    if (!flatten_stub_nodes_.empty()) {
+      const auto &stub_node = flatten_stub_nodes_.at(output_position);
+      MS_EXCEPTION_IF_NULL(stub_node);
+      outputs_[output_position]->set_need_pipeline_sync(true);
+      stub_node->SetValue(outputs_[output_position]);
     }
     output_device_tensors_[output_position] = device_tensor.get();
     output_nodes_[output_position] = front_node_with_idx;
