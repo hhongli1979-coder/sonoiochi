@@ -60,10 +60,12 @@ class BACKEND_EXPORT GraphParameterStore {
 
   void CheckIndexValid(size_t outer_index, size_t inner_index) {
     if (outer_index >= parameter_device_tensors_.size()) {
-      MS_LOG(EXCEPTION) << "Outer index is larger than the size of parameter device tensors.";
+      MS_LOG(EXCEPTION) << "Outer index is larger than the size of parameter device tensors ["
+                        << parameter_device_tensors_.size() << "].";
     }
     if (inner_index >= parameter_device_tensors_[outer_index].size()) {
-      MS_LOG(EXCEPTION) << "inner index is larger than the size of parameter device tensors [" << outer_index << "].";
+      MS_LOG(EXCEPTION) << "inner index is larger than the size of parameter device tensors ["
+                        << parameter_device_tensors_[outer_index].size() << "].";
     }
   }
 

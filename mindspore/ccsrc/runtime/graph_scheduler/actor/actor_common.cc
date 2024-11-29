@@ -863,7 +863,7 @@ void UpdateDynamicShapeAndSize(const TensorPtr &input_tensor, const DeviceTensor
     return;
   }
 
-  if (!IsDynamic(device_tensor->host_shape())) {
+  if (!IsDynamic(device_tensor->host_shape()) && !IsDynamic(device_tensor->GetShapeVector())) {
     return;
   }
 
@@ -937,9 +937,13 @@ void PrepareParameter(const std::pair<KernelWithIndex, size_t> &parameter_index,
   try {
     // Prepare data if got tensor address.
     if (tensor_address != nullptr) {
+      if (tensor_address->GetPtr() == nullptr) {
+        MS_LOG(EXCEPTION) << "Tensor address is not null, but got device ptr null.";
+      }
+
       UpdateRefCount(tensor_address.get(), true);
       graph_parameter_store->set_device_tensor_prepared(outer_index, inner_index, true);
-      if (tensor_address->GetPtr() != nullptr && tensor_address == device_tensor) {
+      if (tensor_address == device_tensor) {
         return;
       }
       bool is_parameter_data = front_node.first->isa<Parameter>() &&
@@ -962,7 +966,7 @@ void PrepareParameter(const std::pair<KernelWithIndex, size_t> &parameter_index,
         DeviceAddressUtils::CreateKernelTensor(tensor_address, tensor);
       }
 
-      if (tensor_address->GetPtr() == nullptr || tensor_address->GetDeviceType() != device_tensor->GetDeviceType()) {
+      if (tensor_address->GetDeviceType() != device_tensor->GetDeviceType()) {
         SyncHostToDeviceForParameter(outer_index, inner_index, tensor, context, from_aid);
       }
       return;

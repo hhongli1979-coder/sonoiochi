@@ -329,6 +329,25 @@ bool CheckInputOptimizeCondition(const GraphCompilerInfo &graph_compiler_info) {
     }
   }
 
+  auto IsFallBackKernel = [](const CNodePtr &kernel) {
+    MS_EXCEPTION_IF_NULL(kernel);
+    return common::AnfAlgo::GetCNodeName(kernel) == "PyExecute";
+  };
+
+  // Note: Input optimize doesn't support 'RpcSend, RpcRecv, ConditionSwitch, ConditionGather, PyExecute' currently.
+  auto IsKernelNotSupportKbkSubGraphMode = [&](const CNodePtr &kernel) {
+    MS_EXCEPTION_IF_NULL(kernel);
+    return (IsRpcActor(kernel) || IsInnerControlFlowActor(kernel) || IsFallBackKernel(kernel));
+  };
+
+  for (const auto &graph : graphs) {
+    MS_EXCEPTION_IF_NULL(graph);
+    if (std::any_of(graph->execution_order().begin(), graph->execution_order().end(),
+                    [&](const CNodePtr &kernel) { return IsKernelNotSupportKbkSubGraphMode(kernel); })) {
+      return false;
+    }
+  }
+
   return true;
 }
 
@@ -2523,7 +2542,8 @@ void GraphScheduler::LinkDataArrowForInternalParameter(AbstractActor *const, Abs
 void GraphScheduler::InsertParameterIndexsForActor(AbstractActor *const to_actor,
                                                    const KernelWithIndex &front_node_with_idx,
                                                    const KernelWithIndex &from_kernel_with_output_idx,
-                                                   const KernelWithIndex &to_kernel_with_input_idx) {
+                                                   const KernelWithIndex &to_kernel_with_input_idx,
+                                                   const KernelGraphPtr &graph) {
   // Obtain the corresponding front node from back node.
   ParameterStore &parameterStore = ParameterStore::GetInstance();
   auto cur_graph_parameter_store = parameterStore.GetGraphParameterStore();
@@ -2536,6 +2556,11 @@ void GraphScheduler::InsertParameterIndexsForActor(AbstractActor *const to_actor
   auto real_node = common::AnfAlgo::FetchRealNodeSkipMonadControl({from_kernel_with_output_idx.first, 0}).first;
   MS_EXCEPTION_IF_NULL(real_node);
   if (real_node->isa<Parameter>() && common::AnfAlgo::IsParameterWeight(real_node->cast<ParameterPtr>())) {
+    cur_graph_parameter_store->set_user_cnt(real_outer_idx, real_inner_idx, SIZE_MAX,
+                                            cur_device_tensor->GetDeviceType());
+  } else if (graph->IsRefOutputMapValue(from_kernel_with_output_idx)) {
+    MS_LOG(INFO) << "Ref input: " << from_kernel_with_output_idx.first->DebugString()
+                 << ", index: " << from_kernel_with_output_idx.second;
     cur_graph_parameter_store->set_user_cnt(real_outer_idx, real_inner_idx, SIZE_MAX,
                                             cur_device_tensor->GetDeviceType());
   } else {
@@ -2696,11 +2721,18 @@ void GraphScheduler::LinkDataArrowForGraphParameterStore(AbstractActor *const, A
   if (is_need_copy_actor) {
     auto from_device_context = GetFromActorDeviceContext(data_prepare_actor, to_actor, from_kernel_with_output_idx);
     MS_EXCEPTION_IF_NULL(from_device_context);
-    auto copy_actor =
-      CreateCopyActor(data_prepare_actor, to_actor, from_kernel_with_output_idx, to_kernel_with_input_idx);
-    MS_EXCEPTION_IF_NULL(copy_actor);
-    InsertParameterIndexsForActor(copy_actor, front_node_with_idx, from_kernel_with_output_idx,
-                                  to_kernel_with_input_idx);
+    MS_EXCEPTION_IF_NULL(from_kernel_with_output_idx.first);
+    std::string name = "copy_from:" + data_prepare_actor->GetAID().Name() +
+                       "_node:" + from_kernel_with_output_idx.first->fullname_with_scope() +
+                       "_output_index:" + std::to_string(from_kernel_with_output_idx.second);
+    CopyActor *copy_actor = dynamic_cast<CopyActor *>(FetchActor(name));
+    if (copy_actor == nullptr) {
+      copy_actor = CreateCopyActor(data_prepare_actor, to_actor, from_kernel_with_output_idx, to_kernel_with_input_idx);
+      MS_EXCEPTION_IF_NULL(copy_actor);
+      InsertParameterIndexsForActor(copy_actor, front_node_with_idx, from_kernel_with_output_idx,
+                                    to_kernel_with_input_idx, graph);
+    }
+
     SchedulerHelper::AddDataArrow(copy_actor, to_actor, 0, to_kernel_with_input_idx.second, nullptr);
     copy_actor->output_->ClearFlag(device::kDeviceAddressFlagNotUsed);
     if (!EnableKbkSubGraphExecute() && (to_actor->type_ == KernelTransformType::kSuperKernelActor ||
@@ -2712,7 +2744,8 @@ void GraphScheduler::LinkDataArrowForGraphParameterStore(AbstractActor *const, A
     return;
   }
 
-  InsertParameterIndexsForActor(to_actor, front_node_with_idx, from_kernel_with_output_idx, to_kernel_with_input_idx);
+  InsertParameterIndexsForActor(to_actor, front_node_with_idx, from_kernel_with_output_idx, to_kernel_with_input_idx,
+                                graph);
 }
 
 void GraphScheduler::LinkDataArrowForBaseActor(AbstractActor *const from_actor, AbstractActor *const to_actor,
