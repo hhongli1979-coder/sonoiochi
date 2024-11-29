@@ -200,7 +200,7 @@ void GEBackend::ConstructInputsRefMode(const KernelGraphPtr &func_graph, const V
         if (host_tensor_address != nullptr) {
           if (host_tensor_address->GetDeviceType() != device_tensor->GetDeviceType()) {
             // device type not same: tensor sync to host & copy to device_tensor
-            host_tensor_address->data_sync();
+            flatten_tensors[j]->data_sync();
             is_need_sync = true;
           } else {
             // other not same: device copy
