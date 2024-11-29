@@ -3637,6 +3637,22 @@ REG_BPROP_BUILDER("Addbmm").SetUnusedInputs({}).SetBody(BODYFUNC(ib) {
   return {input_grad, batch1_grad, batch2_grad, ib->OutZeros(beta), ib->OutZeros(alpha)};
 });
 
+REG_BPROP_BUILDER("Addmv").SetUnusedInputs({i5}).SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto mat = ib->GetInput(kIndex1);
+  auto vec = ib->GetInput(kIndex2);
+  auto beta = ib->GetInput(kIndex3);
+  auto alpha = ib->GetInput(kIndex4);
+  auto dout = ib->GetInput(kIndex6);
+
+  auto input_type = ib->GetDtype(input);
+  auto input_grad = MaybeMultiply(ib, input_type, dout, beta, "beta");
+  auto dmat = MaybeMultiply(ib, input_type, ib->Emit("Outer", {dout, vec}), alpha, "alpha");
+  auto dvec = MaybeMultiply(ib, input_type, ib->Mv(ib->Transpose(mat, {1, 0}), dout), alpha, "alpha");
+
+  return {input_grad, dmat, dvec, ib->OutZeros(beta), ib->OutZeros(alpha)};
+});
+
 REG_BPROP_BUILDER("Baddbmm").SetUnusedInputs({}).SetBody(BODYFUNC(ib) {
   auto input = ib->GetInput(kIndex0);
   auto batch1 = ib->GetInput(kIndex1);
