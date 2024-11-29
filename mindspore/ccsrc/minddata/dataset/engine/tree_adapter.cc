@@ -581,7 +581,7 @@ void TreeAdapter::SubprocessExit(int exit_code) {
   auto ms_context = MsContext::GetInstance();
   if (ms_context != nullptr) {
     auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET), ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+      {ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET), ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
 
     MS_LOG(ERROR) << "gzj --- device_context";
     // destroy the device context when independent dataset exit

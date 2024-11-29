@@ -77,7 +77,7 @@ MapOp::MapOp(const std::vector<std::string> &in_col_names, const std::vector<std
 }
 
 MapOp::~MapOp() {
-	/*
+  /*
   MS_LOG(ERROR) << "gzj --- in MapOp::~MapOp.";
   auto ms_context = MsContext::GetInstance();
   if (ms_context == nullptr) {
@@ -430,7 +430,8 @@ Status MapOp::WorkerEntry(int32_t worker_id) {
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
   }
 
-  MS_LOG(ERROR) << "gzj --- in MapOp::WorkerEntry begin ReleaseResource, worker_entry_finish_sync_: " << worker_entry_finish_sync_;
+  MS_LOG(ERROR) << "gzj --- in MapOp::WorkerEntry begin ReleaseResource, worker_entry_finish_sync_: "
+                << worker_entry_finish_sync_;
 
   // map operation with PyFunc use global executor in Python Layer to run transform in eager mode
   // release the executor in the current thread when the thread is done
@@ -443,15 +444,15 @@ Status MapOp::WorkerEntry(int32_t worker_id) {
         MS_LOG(ERROR) << "Release stream id: " << stream_id << " failed.";
       }
       if (worker_id == 0) {
-      // Destroy the device res manager
-      device_context->device_res_manager_->Destroy();
-      MS_LOG(ERROR) << "gzj --- Destroy device resource manager.";
+        // Destroy the device res manager
+        device_context->device_res_manager_->Destroy();
+        MS_LOG(ERROR) << "gzj --- Destroy device resource manager.";
       }
     }
     if (worker_id == 0) {
-    // Destroy the device context
-    device_context->Destroy();
-    MS_LOG(ERROR) << "gzj --- Destroy device context.";
+      // Destroy the device context
+      device_context->Destroy();
+      MS_LOG(ERROR) << "gzj --- Destroy device context.";
     }
   }
 

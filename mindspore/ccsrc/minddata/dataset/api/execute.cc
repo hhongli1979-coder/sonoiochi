@@ -258,10 +258,10 @@ Execute::~Execute() {
         // Release the stream id
         if (device_context_->device_res_manager_->DestroyStream(stream_id_) == True) {
           MS_LOG(ERROR) << "Release stream id: " << stream_id_ << " failed.";
-	}
-	// Destroy the device res manager
+        }
+        // Destroy the device res manager
         device_context_->device_res_manager_->Destroy();
-	device_context_->device_res_manager_ = nullptr;
+        device_context_->device_res_manager_ = nullptr;
       }
       // Destroy the device context
       device_context_->Destroy();
