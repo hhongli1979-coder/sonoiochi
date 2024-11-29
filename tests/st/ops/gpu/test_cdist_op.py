@@ -23,26 +23,26 @@ from mindspore.ops.operations import math_ops as P
 
 
 class CdistNet(nn.Cell):
-    def __init__(self, p=2.0):
+    def __init__(self):
         super(CdistNet, self).__init__()
-        self.cdist = P.Cdist(p=p)
+        self.cdist = P.Cdist()
 
-    def construct(self, x1, x2):
-        return self.cdist(x1, x2)
+    def construct(self, x1, x2, p):
+        return self.cdist(x1, x2, p)
 
 
 def cdist_graph(x1, x2, p):
     context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
     print("cdist_graph")
-    net = CdistNet(p)
-    output_ms = net(x1, x2)
+    net = CdistNet()
+    output_ms = net(x1, x2, p)
     return output_ms
 
 
 def cdist_pynative(x1, x2, p):
     context.set_context(mode=context.PYNATIVE_MODE, device_target='GPU')
-    net = CdistNet(p)
-    output_ms = net(x1, x2)
+    net = CdistNet()
+    output_ms = net(x1, x2, p)
     return output_ms
 
 

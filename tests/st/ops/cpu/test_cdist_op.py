@@ -27,12 +27,12 @@ context.set_context(mode=context.GRAPH_MODE, device_target='CPU')
 
 
 class CdistNet(nn.Cell):
-    def __init__(self, p):
+    def __init__(self):
         super(CdistNet, self).__init__()
-        self.cdist = P.Cdist(p)
+        self.cdist = P.Cdist()
 
-    def construct(self, x1, x2):
-        return self.cdist(x1, x2)
+    def construct(self, x1, x2, p):
+        return self.cdist(x1, x2, p)
 
 
 @arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard',
@@ -43,10 +43,10 @@ def test_cdist_p_2_float32():
     Description: test the cdist p = 2.0.
     Expectation: the output[0] is same as numpy
     """
-    cdist = CdistNet(2.)
+    cdist = CdistNet()
     x1 = Tensor(np.array([[[1.0, 1.0], [2.0, 2.0]]]).astype(np.float32))
     x2 = Tensor(np.array([[[3.0, 3.0], [3.0, 3.0]]]).astype(np.float32))
-    output = cdist(x1, x2)
+    output = cdist(x1, x2, 2.)
     expect = np.array(
         [[[2.828427, 2.828427], [1.4142135, 1.4142135]]]).astype(np.float32)
     print(output)
@@ -61,10 +61,10 @@ def test_cdist_p_0_float32():
     Description: test the cdist p = 0.0.
     Expectation: the output[0] is same as numpy
     """
-    cdist = CdistNet(0.)
+    cdist = CdistNet()
     x1 = Tensor(np.array([[[1.0, 1.0], [2.0, 2.0]]]).astype(np.float32))
     x2 = Tensor(np.array([[[3.0, 3.0], [3.0, 3.0]]]).astype(np.float32))
-    output = cdist(x1, x2)
+    output = cdist(x1, x2, 0.)
     expect = np.array([[[2.0, 2.0], [2.0, 2.0]]]).astype(np.float32)
     print(output)
     np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
@@ -78,10 +78,10 @@ def test_cdist_p_1_float32():
     Description: test the cdist p = 1.0.
     Expectation: the output[0] is same as numpy
     """
-    cdist = CdistNet(1.)
+    cdist = CdistNet()
     x1 = Tensor(np.array([[[1.0, 1.0], [2.0, 2.0]]]).astype(np.float32))
     x2 = Tensor(np.array([[[3.0, 3.0], [3.0, 3.0]]]).astype(np.float32))
-    output = cdist(x1, x2)
+    output = cdist(x1, x2, 1.)
     expect = np.array([[[4.0, 4.0], [2.0, 2.0]]]).astype(np.float32)
     print(output)
     np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
@@ -95,10 +95,10 @@ def test_cdist_p_8_float32():
     Description: test the cdist p = 8.0.
     Expectation: the output[0] is same as numpy
     """
-    cdist = CdistNet(8.)
+    cdist = CdistNet()
     x1 = Tensor(np.array([[[1.0, 1.0], [2.0, 2.0]]]).astype(np.float32))
     x2 = Tensor(np.array([[[3.0, 3.0], [3.0, 3.0]]]).astype(np.float32))
-    output = cdist(x1, x2)
+    output = cdist(x1, x2, 8.)
     expect = np.array(
         [[[2.1810155, 2.1810155], [1.0905077, 1.0905077]]]).astype(np.float32)
     print(output)
@@ -113,10 +113,10 @@ def test_cdist_p_inf_float32():
     Description: test the cdist p = inf.
     Expectation: the output[0] is same as numpy
     """
-    cdist = CdistNet(float('inf'))
+    cdist = CdistNet()
     x1 = Tensor(np.array([[[1.0, 1.0], [2.0, 2.0]]]).astype(np.float32))
     x2 = Tensor(np.array([[[3.0, 3.0], [3.0, 3.0]]]).astype(np.float32))
-    output = cdist(x1, x2)
+    output = cdist(x1, x2, float('inf'))
     expect = np.array([[[2., 2.], [1., 1.]]]).astype(np.float32)
     print(output)
     np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
@@ -149,7 +149,7 @@ def test_vmap():
     """
 
     def cal_cdist(x, y):
-        return P.Cdist(2.0)(x, y)
+        return P.Cdist()(x, y, 2.0)
 
     x1 = Tensor(np.array([[[1.0, 1.0], [2.0, 2.0]], [[1.0, 1.0], [2.0, 2.0]],
                           [[1.0, 1.0], [2.0, 2.0]], [[1.0, 1.0], [2.0, 2.0]],
@@ -194,7 +194,7 @@ def test_vmap2():
     """
 
     def cal_cdist(x, y):
-        return P.Cdist(2.0)(x, y)
+        return P.Cdist()(x, y, 2.0)
 
     x1 = Tensor(np.array([[[[1.0, 1.0], [2.0, 2.0]], [[1.0, 1.0], [2.0, 2.0]],
                            [[1.0, 1.0], [2.0, 2.0]], [[1.0, 1.0], [2.0, 2.0]],

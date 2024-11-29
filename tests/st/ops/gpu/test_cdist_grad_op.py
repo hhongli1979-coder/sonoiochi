@@ -19,29 +19,29 @@ import pytest
 import mindspore.nn as nn
 import mindspore.context as context
 from mindspore import Tensor
-from mindspore.ops.operations import _grad_ops as P
+from mindspore.ops import auto_generate as gen
 
 
 class CdistGradNet(nn.Cell):
-    def __init__(self, p=2.0):
+    def __init__(self):
         super(CdistGradNet, self).__init__()
-        self.cdistgrad = P.CdistGrad(p=p)
+        self.cdistgrad = gen.CdistGrad()
 
-    def construct(self, grad, x1, x2, y):
-        return self.cdistgrad(grad, x1, x2, y)
+    def construct(self, grad, x1, x2, y, p):
+        return self.cdistgrad(grad, x1, x2, y, p)
 
 
 def cdist_grad_graph(grad, x1, x2, y, p):
     context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
-    net = CdistGradNet(p)
-    output_ms = net(grad, x1, x2, y)
+    net = CdistGradNet()
+    output_ms = net(grad, x1, x2, y, p)
     return output_ms
 
 
 def cdist_grad_pynative(grad, x1, x2, y, p):
     context.set_context(mode=context.PYNATIVE_MODE, device_target='GPU')
-    net = CdistGradNet(p)
-    output_ms = net(grad, x1, x2, y)
+    net = CdistGradNet()
+    output_ms = net(grad, x1, x2, y, p)
     return output_ms
 
 

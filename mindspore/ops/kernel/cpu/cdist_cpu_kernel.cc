@@ -24,8 +24,11 @@ namespace kernel {
 namespace {
 constexpr size_t kCdistInputDimsMin = 2;
 
-const std::vector<KernelAttr> kernel_attr = {
-  {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32)}};
+const std::vector<KernelAttr> kernel_attr = {{KernelAttr()
+                                                .AddInputAttr(kNumberTypeFloat32)
+                                                .AddInputAttr(kNumberTypeFloat32)
+                                                .AddInputAttr(kObjectTypeNumber, kNumberTypeFloat32)
+                                                .AddOutputAttr(kNumberTypeFloat32)}};
 }  // namespace
 
 void CdistCpuKernelMod::InitFunc(float p) {
@@ -43,7 +46,15 @@ void CdistCpuKernelMod::InitFunc(float p) {
 }
 
 bool CdistCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
-  p_ = GetValue<float>(primitive_->GetAttr(ops::kP));
+  return true;
+}
+
+int CdistCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
+  int ret = 0;
+  if ((ret = KernelMod::Resize(inputs, outputs)) != 0) {
+    return ret;
+  }
+  p_ = inputs[2]->GetValueWithCheck<float>();
   auto input_type_id = inputs[0]->dtype_id();
   switch (input_type_id) {
     case kNumberTypeFloat32:
@@ -53,14 +64,6 @@ bool CdistCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs, const st
       MS_LOG(ERROR) << "cdist kernel does not support " << TypeIdToString(input_type_id);
       return false;
   }
-  return true;
-}
-
-int CdistCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
-  int ret = 0;
-  if ((ret = KernelMod::Resize(inputs, outputs)) != 0) {
-    return ret;
-  }
   std::vector<int64_t> in_shape0 = inputs[0]->GetShapeVector();
   std::vector<int64_t> in_shape1 = inputs[1]->GetShapeVector();
   auto in_shape_size = in_shape0.size();
@@ -68,6 +71,15 @@ int CdistCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const s
     MS_LOG(ERROR) << "invalid input shape, input0 shape size " << in_shape_size << ", input1 shape size "
                   << in_shape1.size() << ", kernel_name_ " << kernel_name_;
     return KRET_RESIZE_FAILED;
+  }
+  for (size_t i = 0; i < in_shape_size - kCdistInputDimsMin; i++) {
+    if (in_shape0[i] != in_shape1[i]) {
+      MS_LOG(ERROR) << "invalid input shape, the batch shape of input0 must be the same as the shape of input1 ,but "
+                       "got 'input0_shape["
+                    << i << "]': " << in_shape0[i] << " and 'input1_shape[" << i << "]': " << in_shape1[i]
+                    << ", kernel_name_ " << kernel_name_;
+      return KRET_RESIZE_FAILED;
+    }
   }
   batch_ = 1;
   for (size_t i = 0; i < in_shape_size - kCdistInputDimsMin; i++) {

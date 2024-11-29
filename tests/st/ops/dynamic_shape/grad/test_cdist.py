@@ -24,12 +24,12 @@ from .test_grad_of_dynamic import TestDynamicGrad
 
 
 class NetCdist(nn.Cell):
-    def __init__(self, p):
+    def __init__(self):
         super(NetCdist, self).__init__()
-        self.cdist = P.Cdist(p)
+        self.cdist = P.Cdist()
 
     def construct(self, x1, x2):
-        return self.cdist(x1, x2)
+        return self.cdist(x1, x2, 2.)
 
 
 @arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1', card_mark='onecard',
@@ -41,7 +41,7 @@ def test_dynamic_shape_cdist():
     Expectation: success.
     """
     context.set_context(mode=context.PYNATIVE_MODE)
-    test_dynamic = TestDynamicGrad(NetCdist(2.))
+    test_dynamic = TestDynamicGrad(NetCdist())
     x1 = Tensor(np.array([[[1.0, 1.0], [2.0, 2.0]]]).astype(np.float32))
     x2 = Tensor(np.array([[[3.0, 3.0], [3.0, 3.0]]]).astype(np.float32))
     test_dynamic.test_dynamic_grad_net([x1, x2], False)
@@ -56,7 +56,7 @@ def test_dynamic_rank_cdist():
     Expectation: success.
     """
     context.set_context(mode=context.PYNATIVE_MODE)
-    test_dynamic = TestDynamicGrad(NetCdist(2.))
+    test_dynamic = TestDynamicGrad(NetCdist())
     x1 = Tensor(np.array([[[1.0, 1.0], [2.0, 2.0]]]).astype(np.float32))
     x2 = Tensor(np.array([[[3.0, 3.0], [3.0, 3.0]]]).astype(np.float32))
     test_dynamic.test_dynamic_grad_net([x1, x2], True)

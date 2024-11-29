@@ -24,7 +24,12 @@ namespace {
 constexpr size_t kCdistInputDimsMin = 2;
 
 const std::vector<KernelAttr> kernel_attr = {
-  {KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32)}};
+  {KernelAttr().AddInputAttr(kNumberTypeFloat32)
+     .AddInputAttr(kNumberTypeFloat32)
+     .AddInputAttr(kNumberTypeFloat32)
+     .AddInputAttr(kNumberTypeFloat32)
+     .AddInputAttr(kObjectTypeNumber, kNumberTypeFloat32)
+     .AddOutputAttr(kNumberTypeFloat32)}};
 }  // namespace
 
 inline float DistSign(float val) {
@@ -77,16 +82,6 @@ void CdistGradCpuKernelMod::InitFunc(float p) {
 
 bool CdistGradCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
                                  const std::vector<KernelTensor *> &outputs) {
-  p_ = GetValue<float>(primitive_->GetAttr(ops::kP));
-  auto input_type_id = inputs[0]->dtype_id();
-  switch (input_type_id) {
-    case kNumberTypeFloat32:
-      InitFunc(p_);
-      break;
-    default:
-      MS_LOG(ERROR) << "cdist grad kernel does not support " << TypeIdToString(input_type_id);
-      return false;
-  }
   return true;
 }
 
@@ -97,6 +92,16 @@ int CdistGradCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
     MS_LOG(WARNING) << "For " << kernel_name_ << " Resize failed. ret " << ret;
     return ret;
   }
+  p_ = inputs[4]->GetValueWithCheck<float>();
+  auto input_type_id = inputs[0]->dtype_id();
+  switch (input_type_id) {
+    case kNumberTypeFloat32:
+      InitFunc(p_);
+      break;
+    default:
+      MS_LOG(ERROR) << "cdist grad kernel does not support " << TypeIdToString(input_type_id);
+      return false;
+  }
   std::vector<int64_t> in_shape0 = inputs[1]->GetShapeVector();
   std::vector<int64_t> in_shape1 = inputs[2]->GetShapeVector();
   auto in_shape_size = in_shape0.size();
@@ -104,6 +109,15 @@ int CdistGradCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
     MS_LOG(ERROR) << "For " << kernel_name_ << ",invalid input shape, input0 shape size " << in_shape_size
                   << ", input1 shape size " << in_shape1.size();
     return KRET_RESIZE_FAILED;
+  }
+  for (size_t i = 0; i < in_shape_size - kCdistInputDimsMin; i++) {
+    if (in_shape0[i] != in_shape1[i]) {
+      MS_LOG(ERROR) << "invalid input shape, the batch shape of input0 must be the same as the shape of input1 ,but "
+                       "got 'input0_shape["
+                    << i << "]': " << in_shape0[i] << " and 'input1_shape[" << i << "]': " << in_shape1[i]
+                    << ", kernel_name_ " << kernel_name_;
+      return KRET_RESIZE_FAILED;
+    }
   }
   batch_ = 0;
   for (size_t i = 0; i < in_shape_size - kCdistInputDimsMin; i++) {

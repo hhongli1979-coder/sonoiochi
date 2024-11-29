@@ -19,6 +19,7 @@ from __future__ import absolute_import
 import mindspore.numpy as mnp
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
+from mindspore.ops import auto_generate as gen
 from mindspore.ops.auto_generate import MatMulExt
 from mindspore.ops.primitive import _primexpr
 from mindspore.common import Tensor
@@ -128,7 +129,7 @@ def get_addcxxx_vmap_rule(prim, axis_size):
     return vmap_rule
 
 
-@vmap_rules_getters.register(P.Cdist)
+@vmap_rules_getters.register(gen.Cdist)
 def get_cdist_vmap_rule(prim, axis_size):
     """VmapRule for `cdist` operation."""
     if hasattr(prim, 'batch_rank'):
@@ -136,20 +137,21 @@ def get_cdist_vmap_rule(prim, axis_size):
     else:
         batch_rank = 1
 
-    batch_prim = _vmap_clone_prim(prim)
+    batch_prim = gen.Cdist()
     batch_prim.add_prim_attr("batch_rank", batch_rank)
 
-    def vmap_rule(x_bdim, y_bdim):
+    def vmap_rule(x_bdim, y_bdim, p_bdim):
         x, x_dim = x_bdim
         y, y_dim = y_bdim
+        p, _ = p_bdim
 
         if x_dim is None and y_dim is None:
-            out = prim(x, y)
+            out = prim(x, y, p)
             return (out, None)
         x = _bdim_at_front(x, x_dim, axis_size)
         y = _bdim_at_front(y, y_dim, axis_size)
 
-        out = batch_prim(x, y)
+        out = batch_prim(x, y, p)
         return out, 0
 
     return vmap_rule
