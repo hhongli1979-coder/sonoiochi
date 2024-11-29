@@ -64,6 +64,7 @@
 "mindspore/mindspore/ccsrc/frontend/parallel/ops_info/fft_info.h"                                   "whitespace/indent"
 "mindspore/mindspore/ccsrc/plugin/device/ascend/llm_boost/atb/boost_model_atb.h"           "runtime/references"
 "mindspore/mindspore/ccsrc/pipeline/jit/pi/python_adapter/pycore.c"                                 "readability/casting"
+"mindspore/mindspore/ops/kernel/ascend/opapi/aclnn/conv3d_padding_aclnn_kernel.h"            "runtime/references"
 
 # Modelzoo
 "mindspore/model_zoo/official/cv/yolov4_tiny/infer/mxbase/src/Yolov4TinyDetection.h"                 "runtime/references"

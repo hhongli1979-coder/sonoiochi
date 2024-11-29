@@ -48,12 +48,12 @@ void ConvolutionStrAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &i
   output_padding_ = transform::ConvertKernelTensor<std::vector<int64_t>>(inputs[kIndex7]);
   groups_ = transform::ConvertKernelTensor<int64_t>(inputs[kIndex8]);
 
+  auto &input_sizes = inputs[kIndex0]->GetShape()->GetShapeVector();
+  auto &weight_sizes = inputs[kIndex1]->GetShape()->GetShapeVector();
+  auto k = SizeToLong(weight_sizes.size());
+  auto dim = static_cast<size_t>(k - 2);
+  pad_vector_ = std::vector<int64_t>(dim, 0);
   if (padding_ == PadMode::SAME) {
-    auto &input_sizes = inputs[kIndex0]->GetShape()->GetShapeVector();
-    auto &weight_sizes = inputs[kIndex1]->GetShape()->GetShapeVector();
-    auto k = SizeToLong(weight_sizes.size());
-    auto dim = static_cast<size_t>(k - 2);
-
     std::vector<int64_t> padding_l;
     std::vector<int64_t> padding_r;
     bool symmetric_padding = true;
@@ -100,6 +100,7 @@ void ConvolutionStrAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &i
       need_ConstantPadNd_ = true;
 
       //   infer outshape
+      pad_nd_shape_ = std::vector<int64_t>{};
       std::vector<int64_t> x_shape = inputs[kIndex0]->GetShapeVector();
       auto x_rank = x_shape.size();
       size_t kScaleNum = 2;
@@ -135,7 +136,6 @@ void ConvolutionStrAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &i
       }
     }
   } else if (padding_ == PadMode::VALID) {
-    pad_vector_ = {0, 0};
     GetWorkspaceForResizeConvolutionStr(inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], stride_, pad_vector_,
                                         dilation_, transposed_, output_padding_, groups_, outputs[kIndex0],
                                         OpApiUtil::GetCubeMathType(OpApiUtil::IsAllowConvHF32()));
