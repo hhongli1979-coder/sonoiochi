@@ -8,6 +8,9 @@ import types
 import traceback
 import os
 
+def enable():
+    os.environ["MS_SIMULATION_LEVEL"] = "1"
+
 def mock(mock_val, *args):
     if os.environ.get('MS_SIMULATION_LEVEL') != None:
         return mock_val
@@ -16,7 +19,7 @@ def mock(mock_val, *args):
             return args[0]()
         return args[0]
     return args[0](*args[1:])
-class InjectTraceBack():
+class TraceBack():
     def __init__(self):
         self.stack_str_set = set()
     def inject(self, method):
@@ -43,7 +46,7 @@ def no_inject_traceback_for_print(self):
 
 # for Tensor.__int__/Tensor.__float__/Tensor.__index__/Tensor.item/Tensor.tolist/Tensor.__bool__,
 # these func use asnumpy(), no repeat inject_traceback.
-obj = InjectTraceBack()
+obj = TraceBack()
 Tensor.asnumpy = obj.inject(Tensor.asnumpy)
 StubTensor.asnumpy = obj.inject(StubTensor.asnumpy)
 
