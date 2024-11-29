@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 
+import os
 import numpy as np
 import pytest
 from tests.mark_utils import arg_mark
@@ -103,13 +104,14 @@ def tensor_setitem_func(x):
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE,])
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE,])
 def test_setitem_refactor(mode):
     """
     Feature: tensor setitem
     Description: Verify the result of tensor setitem with refactor codes
     Expectation: success
     """
+    os.environ["TENSOR_INDEX_REFACTOR"] = '1'
     ms.set_context(mode=mode)
     np_x = np.arange(2 * 3 * 4).reshape(2, 3, 4)
     ms_x = Tensor(np.arange(2 * 3 * 4).reshape(2, 3, 4))
@@ -232,13 +234,14 @@ def tensor_setitem_with_add_func(x):
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE,])
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE,])
 def test_setitem_with_add_refactor(mode):
     """
     Feature: tensor setitem
     Description: Verify the result of tensor setitem with add with refactor codes
     Expectation: success
     """
+    os.environ["TENSOR_INDEX_REFACTOR"] = '1'
     ms.set_context(mode=mode)
     np_x = np.arange(2 * 3 * 4).reshape(2, 3, 4)
     ms_x = Tensor(np.arange(2 * 3 * 4).reshape(2, 3, 4))
@@ -646,13 +649,14 @@ pt_result1 = [pt_y0_np, pt_y1_np, pt_y2_np, pt_y3_np, pt_y4_np, pt_y5_np, pt_y6_
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE,])
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE,])
 def test_setitem_refactor_grad1(mode):
     """
     Feature: tensor setitem grad
     Description: Verify the result of tensor setitem grad1 with refactor cpp codes
     Expectation: success
     """
+    os.environ["TENSOR_INDEX_REFACTOR"] = '1'
     ms.set_context(mode=mode)
 
     k = 2
@@ -1019,13 +1023,14 @@ pt_result2 = [pt_yy0_np, pt_yy1_np, pt_yy2_np, pt_yy3_np, pt_yy4_np, pt_yy5_np, 
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE,])
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE,])
 def test_setitem_refactor_grad2(mode):
     """
     Feature: tensor setitem grad
     Description: Verify the result of tensor setitem grad2 with refactor cpp codes
     Expectation: success
     """
+    os.environ["TENSOR_INDEX_REFACTOR"] = '1'
     ms.set_context(mode=mode)
 
     k = len(pt_result2)
@@ -1044,13 +1049,14 @@ def test_setitem_refactor_grad2(mode):
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE,])
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE,])
 def test_setitem_refactor_exception(mode):
     """
     Feature: tensor setitem
     Description: Verify the result of tensor setitem exception with refactor codes
     Expectation: success
     """
+    os.environ["TENSOR_INDEX_REFACTOR"] = '1'
     ms.set_context(mode=mode)
 
     np_x = np.arange(2 * 3 * 4).reshape((2, 3, 4)).astype(np.float32)
@@ -1091,13 +1097,14 @@ def test_setitem_refactor_exception(mode):
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize('mode', [ms.GRAPH_MODE,])
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.GRAPH_MODE,])
 def test_setitem_graph_mode(mode):
     """
     Feature: tensor setitem
     Description: Verify the result of tensor setitem in graph mode
     Expectation: success
     """
+    os.environ["TENSOR_INDEX_REFACTOR"] = '1'
     ms.set_context(mode=mode)
     np_x = np.arange(2 * 3).reshape((2, 3)).astype(np.float32)
     ms_x = Tensor(np_x)

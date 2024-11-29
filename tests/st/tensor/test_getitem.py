@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 
+import os
 import numpy as np
 import pytest
 from tests.mark_utils import arg_mark
@@ -95,13 +96,14 @@ def tensor_getitem_func(x):
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE,])
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE,])
 def test_getitem_refactor(mode):
     """
     Feature: tensor getitem
     Description: Verify the result of tensor getitem with refactor codes
     Expectation: success
     """
+    os.environ["TENSOR_INDEX_REFACTOR"] = '1'
     ms.set_context(mode=mode)
     np_x = np.arange(2*3*4).reshape(2, 3, 4)
     ms_x = Tensor(np_x)
@@ -179,13 +181,14 @@ def test_getitem_refactor(mode):
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE,])
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE,])
 def test_getitem_refactor_v2(mode):
     """
     Feature: tensor getitem
     Description: Verify the result of tensor getitem v2 with refactor cpp codes
     Expectation: success
     """
+    os.environ["TENSOR_INDEX_REFACTOR"] = '1'
     ms.set_context(mode=mode)
     np_x = np.arange(2 * 3 * 4 * 5).reshape((2, 3, 4, 5))
     ms_x = Tensor(np_x)
@@ -297,13 +300,14 @@ class Net_getitem_index_grad1(nn.Cell):
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE,])
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE,])
 def test_getitem_refactor_grad1(mode):
     """
     Feature: tensor getitem grad
     Description: Verify the result of tensor getitem grad1 with refactor cpp codes
     Expectation: success
     """
+    os.environ["TENSOR_INDEX_REFACTOR"] = '1'
     ms.set_context(mode=mode)
 
     x_np = np.arange(2 * 3 * 4).reshape((2, 3, 4)).astype(np.float32)
@@ -634,13 +638,14 @@ pt_results = [pt_y0_np, pt_y1_np, pt_y2_np, pt_y3_np, pt_y4_np, pt_y5_np, pt_y6_
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE,])
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE,])
 def test_getitem_refactor_grad2(mode):
     """
     Feature: tensor getitem grad
     Description: Verify the result of tensor getitem grad2 with refactor cpp codes
     Expectation: success
     """
+    os.environ["TENSOR_INDEX_REFACTOR"] = '1'
     ms.set_context(mode=mode)
 
     k = len(pt_results)
@@ -659,13 +664,14 @@ def test_getitem_refactor_grad2(mode):
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE,])
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE,])
 def test_getitem_refactor_exception(mode):
     """
     Feature: tensor getitem
     Description: Verify the result of tensor getitem exception with refactor codes
     Expectation: success
     """
+    os.environ["TENSOR_INDEX_REFACTOR"] = '1'
     ms.set_context(mode=mode)
 
     np_x = np.arange(2 * 3 * 4).reshape((2, 3, 4)).astype(np.float32)
