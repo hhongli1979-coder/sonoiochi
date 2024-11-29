@@ -353,13 +353,13 @@ class _ProcessManager:
                         t -= 1
                         time.sleep(20)
                     logger.warning("--restart worker 1")
-                    file = r"/home/liubuyu/workspace/mindspore/tests/st/rebuilt_hccl/flag.json"
+                    file = r"/home/liubuyu/workspace/mindspore/tests/st/rebuilt_hccl/reboot_file.json"
                     with open(file, "w") as f:
                         f.write('{"reboot":1}')
                     self.start_single_worker(1)
-                    while True:
-                        time.sleep(5)
-                        logger.warning("--sleeping 5s")
+                    # while True:
+                    #     time.sleep(5)
+                    #     logger.warning("--sleeping 5s")
                     has_exception = False
                 continue
             elif len(success_cgn_processes) == len(self.cgn_processes):
@@ -369,7 +369,6 @@ class _ProcessManager:
                         logger.debug("Tial worker log process:{p_tail.pid} successfully exit!.")
                         p_tail.kill()
                 break
-
 
         if self.msn_process:
             self.msn_process.wait()

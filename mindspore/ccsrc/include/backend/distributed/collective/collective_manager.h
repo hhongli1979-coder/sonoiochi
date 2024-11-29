@@ -65,6 +65,10 @@ class BACKEND_EXPORT CollectiveManager {
   // Destroy the communication group.
   bool DestroyCommunicationGroup(const std::string &group_name);
 
+  // Destroy device communication group for resume training.
+  // TODO()进程级断点续训时，正常节点仅需要销毁device侧的通信域，host侧无需销毁
+  bool DestroyDeviceSideCommunicationGroup(const std::string &group_name);
+
   // Get the rank id of this process in the specified group.
   uint32_t GetRankId(const std::string &group_name);
 

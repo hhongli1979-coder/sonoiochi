@@ -411,6 +411,19 @@ bool CollectiveManager::CreateCommunicationGroup(const std::string &group_name,
   return ret;
 }
 
+bool CollectiveManager::DestroyDeviceSideCommunicationGroup(const std::string &group_name) {
+  MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
+  if (!need_host_collective_ || !common::GetEnv(kSimulationLevel).empty()) {
+    RETURN_IF_FALSE_WITH_LOG(device_comm_lib_instance_->DestroyDeviceCommunicationGroup(group_name),
+                             "Failed to destroy device communication group " + group_name);
+    return true;
+  }
+  RETURN_IF_FALSE_WITH_LOG(device_comm_lib_instance_->DestroyCommunicationGroup(group_name),
+                           "Failed to destroy device communication group " + group_name);
+  return true;
+}
+
+
 bool CollectiveManager::DestroyCommunicationGroup(const std::string &group_name) {
   MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
   if (!need_host_collective_ || !common::GetEnv(kSimulationLevel).empty()) {

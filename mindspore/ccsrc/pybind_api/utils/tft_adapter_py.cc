@@ -149,11 +149,11 @@ void StopDevice(int32_t device_id) {
 void FinalizeCommunication();
 void RebuildCommunication();
 
-
 void FinalizeCommunication() {
   MS_LOG(WARNING) << "Try to finalize communication";
   // Finalize HCCL_WORLD_GROUP
-  auto ret = distributed::collective::CollectiveManager::instance()->DestroyCommunicationGroup(kHcclWorldGroup);
+  auto ret =
+    distributed::collective::CollectiveManager::instance()->DestroyDeviceSideCommunicationGroup(kHcclWorldGroup);
   if (!ret) {
     MS_LOG(EXCEPTION) << "Destroy group:" << kHcclWorldGroup << " failed.";
   }
@@ -164,7 +164,7 @@ void FinalizeCommunication() {
     if (item.first == kHcclWorldGroup) {
       continue;
     }
-    if (!distributed::collective::CollectiveManager::instance()->DestroyCommunicationGroup(item.first)) {
+    if (!distributed::collective::CollectiveManager::instance()->DestroyDeviceSideCommunicationGroup(item.first)) {
       MS_LOG(EXCEPTION) << "Destroy group:" << item.first << " failed, ranks: " << item.second;
     }
   }

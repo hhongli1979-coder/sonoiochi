@@ -103,7 +103,7 @@ bool AscendCommunicationGroup::Finalize() {
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   (void)CALL_ASCEND_API(aclrtSetDevice, device_id);
-  //  TODO()销毁时卡死
+  //  TODO()销毁时卡死 ======>已解决, 先销毁通信域，再stop device。
   RETURN_IF_FALSE_WITH_LOG(HcclCommDestroy(comm_) == static_cast<int32_t>(HCCL_SUCCESS),
                            "Failed to destroy HCCL communicator.");
   (void)CALL_ASCEND_API(aclrtResetDevice, device_id);

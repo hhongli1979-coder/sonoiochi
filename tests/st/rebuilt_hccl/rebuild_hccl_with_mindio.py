@@ -215,8 +215,8 @@ def train_core(*args, **kwargs):
                 optimizer(grads)
             else:
                 optimizer(grads)
-            if cur_step % 20 == 0:
-                logger.warning(f"======epoch: {epoch + 1}----step in epoch :{cur_step}---loss:{loss_output.asnumpy()}")
+
+            logger.warning(f"======epoch: {epoch + 1}----step in epoch :{cur_step}---loss:{loss_output.asnumpy()}")
 
 
 def pre_train():
@@ -235,7 +235,7 @@ def pre_train():
     train_network = GradWrap(net_with_criterion)
     train_network.set_train()
     epochs = 100
-    dataset_helper = process_dataset(data_set, epochs, False)
+    dataset_helper = data_set # process_dataset(data_set, epochs, False)
     tft_env = os.getenv("MS_ENABLE_TFT")  # TODO(liubuyu) change env to config
 
     mean = _get_gradients_mean()
@@ -263,5 +263,7 @@ def pre_train():
         train_core(train_network, net_with_criterion, optimizer_wrapper, grad_reducer, **kwargs)
 
 
-if __name__ == "__main__":
-    main()
+main()
+
+# if __name__ == "__main__":
+#     main()

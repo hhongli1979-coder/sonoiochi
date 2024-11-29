@@ -22,6 +22,7 @@ from typing import Callable
 from mindspore import log as logger
 import mindspore.availability.tft.mindio_adapter as mindio_adapter
 from mindspore.availability.core.utils import TrainPhase, _CtxParam, SingletonBase
+from mindspore._c_expression import _rebuild_comm, _finalize_comm
 
 
 class HATrainController(metaclass=SingletonBase):
@@ -31,6 +32,8 @@ class HATrainController(metaclass=SingletonBase):
         """Used for HA Train init"""
         self.handlers = _CtxParam()
         self.batch_num = 1
+        self.cur_epoch = 0
+        self.cur_step = 0
 
     def init(self, **kwargs):
         """Used for HA Train init"""
@@ -41,12 +44,18 @@ class HATrainController(metaclass=SingletonBase):
         """Check if TFT is supported"""
         return True
 
+    def _check_start(self):
+        flag = False
+        while not flag:
+            logger.warning(f"----continue check restart flag, sleep 2s")
+            time.sleep(2)
+            if os.path.exists(restart_file):
+                flag = True
+
     def excption_handler(self, func: Callable):
         """Handle ha exceptions."""
         @wraps(func)
         def wrapper(*args, **kwargs):
-            key = "reboot"
-            restart = False
             while True:
                 try:
                     func(*args, **kwargs)
@@ -55,36 +64,26 @@ class HATrainController(metaclass=SingletonBase):
                     error_info = str(e)
                     if "UCEError" in error_info:
                         logger.warning(f"-----UCEError-------")
-                        self.handlers.tft.report_tft_status("UCEError")
+                        # self.handlers.tft.report_tft_status("UCEError")
                     elif "ForceStopError" in error_info:
                         logger.warning(f"--------ForceStopError---------")
-                        # _rebuild_comm()
-                        self.handlers.tft.report_tft_status("ForceStopError")
+                        _rebuild_comm()
+                        # self.handlers.tft.report_tft_status("ForceStopError")
                     elif "ARF FINISH" in error_info:
                         logger.warning(f"--------ARF FINISH-------")
                         with open(restart_file, "w") as f:
                             f.write('{"reboot":1}')
-                        self.handlers.tft.report_tft_status("ArfFinish")
+                        # self.handlers.tft.report_tft_status("ArfFinish")
                     else:
                         logger.warning(f"--------UNKNOWN--{error_info}---")
-                        self.handlers.tft.report_tft_status("UNKNOWN")
+                        # self.handlers.tft.report_tft_status("UNKNOWN")
                         raise e
                     # TODO()调试进程断点续训用，调试UCE时删除
-                    while not restart:
-                        logger.warning(f"continue check... sleep 1s")
-                        time.sleep(1)
-                        if os.path.exists(restart_file):
-                            with open(restart_file, "r") as f:
-                                try:
-                                    config_info = json.load(f)
-                                except json.JSONDecodeError as e:
-                                    logger.warning(f"Parse json file failed: {e}, please check json file: {restart_file}")
-                                    restart = False
-                                if key in config_info and config_info[key] == 1:
-                                    restart = True
+                    self._check_start()
+                    logger.warning(f"---------process restart success")
 
                     # TODO()重建子通信域 所有进程全部走到该位置
-                    repair_step = self.handlers.tft.tft_get_repair_step()
+                    repair_step = 0  # self.handlers.tft.tft_get_repair_step()
                     logger.info("uce wrapper caught repair finish REPAIR STEP: {} batch_num: {}".format(repair_step,
                                                                                                         self.batch_num))
                     initial_epoch = int(repair_step / self.batch_num)
@@ -100,7 +99,7 @@ class HATrainController(metaclass=SingletonBase):
 
                 except BaseException as e:
                     logger.info("uce wrapper caught BaseException error")
-                    self.handlers.tft.report_tft_status("UNKNOWN")
+                    # self.handlers.tft.report_tft_status("UNKNOWN")
                     raise e
         return wrapper
 
@@ -122,7 +121,7 @@ class HATrainController(metaclass=SingletonBase):
 
 # TODO() 当前仅方便调试 test case
 ms_handler: HATrainController = HATrainController()
-reboot_file = r"/home/liubuyu/workspace/mindspore/tests/st/rebuilt_hccl/flag.json"
+reboot_file = r"/home/liubuyu/workspace/mindspore/tests/st/rebuilt_hccl/reboot_file.json"
 restart_file = r"/home/liubuyu/workspace/mindspore/tests/st/rebuilt_hccl/restart_json.json"
 
 
@@ -130,19 +129,9 @@ restart_file = r"/home/liubuyu/workspace/mindspore/tests/st/rebuilt_hccl/restart
 @ms_handler.excption_handler
 def handle_core(*args, **kwargs):
     if os.path.exists(reboot_file):
-        need_arf = False
-        with open(reboot_file, "r") as f:
-            try:
-                config_info = json.load(f)
-            except json.JSONDecodeError as e:
-                logger.warning(f"Parse json file failed: {e}, please check json file: {reboot_file}")
-            if "reboot" in config_info and config_info["reboot"] == 1:
-                logger.warning(f"process reboot confirm")
-                need_arf = True
-        if need_arf:
-            with open(reboot_file, "w") as ff:
-                ff.write('{"reboot": 0}')
-            raise RuntimeError("ARF FINISH")
+        logger.warning(f"----------try raise ARF FINSH")
+        os.remove(reboot_file)
+        raise RuntimeError("ARF FINISH")
     # train_net, loss_func, optimizer, grad_reducer = args[0], args[1], args[2], args[3]
     train_core = kwargs.get("train_core")
     if train_core is None:

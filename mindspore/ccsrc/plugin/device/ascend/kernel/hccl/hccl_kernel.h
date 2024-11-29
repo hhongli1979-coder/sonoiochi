@@ -55,7 +55,7 @@ class HcclKernel : public KernelMod {
   std::vector<KernelAttr> GetOpSupport() override {
     MS_LOG(EXCEPTION) << "This interface is not support in hccl kernel module.";
   }
-  void LoadHcclLibrary();
+  void LoadHcclLibrary() override;
 
  protected:
   virtual HcclDataType GetHcclDataType() const;
