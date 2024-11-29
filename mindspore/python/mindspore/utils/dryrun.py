@@ -8,7 +8,7 @@ import types
 import traceback
 import os
 
-def enable():
+def set_simulation():
     os.environ["MS_SIMULATION_LEVEL"] = "1"
 
 def mock(mock_val, *args):
