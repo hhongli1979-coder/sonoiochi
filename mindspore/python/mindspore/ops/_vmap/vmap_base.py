@@ -30,7 +30,6 @@ from mindspore.ops.primitive import Primitive, _PrimitiveC
 from mindspore.ops.operations.random_ops import UniformCandidateSampler, RandomShuffle
 from mindspore.ops._grad_experimental.grad_base import BpropRegistry as VmapRuleRegistry
 from mindspore._c_expression import PrimitiveFunction_
-from mindspore.ops import auto_generate as gen
 
 
 vmap_rules_getters = VmapRuleRegistry()
@@ -513,8 +512,6 @@ _ops_vmap_clone_prim_dict = {
     "ApplyAdagradV2": P.ApplyAdagradV2,
     "UniformCandidateSampler": UniformCandidateSampler,
     "UniqueWithPad": P.UniqueWithPad,
-    "CdistGrad": gen.CdistGrad,
-    "Cdist": gen.Cdist,
     "STFT": math_ops.STFT,
     "Conv2D": P.Conv2D,
     "Conv3D": P.Conv3D,

@@ -137,7 +137,7 @@ def get_cdist_vmap_rule(prim, axis_size):
     else:
         batch_rank = 1
 
-    batch_prim = _vmap_clone_prim(prim)
+    batch_prim = gen.Cdist()
     batch_prim.add_prim_attr("batch_rank", batch_rank)
 
     def vmap_rule(x_bdim, y_bdim, p_bdim):

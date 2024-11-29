@@ -234,7 +234,7 @@ def get_cdist_grad_vmap_rule(prim, axis_size):
     else:
         batch_rank = 1
 
-    batch_prim = _vmap_clone_prim(prim)
+    batch_prim = gen.CdistGrad()
     batch_prim.add_prim_attr("batch_rank", batch_rank)
 
     def vmap_rule(grad_bdim, x_bdim, y_bdim, cdist_bdim, p_bdim):

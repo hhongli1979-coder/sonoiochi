@@ -26,20 +26,18 @@ namespace ops {
 constexpr size_t kCdistInputDimsMin = 2;
 
 static inline bool IsValidType(TypeId t) {
-  static const std::set<TypeId> valid_types = {
-    kNumberTypeFloat16, kNumberTypeFloat32, kNumberTypeFloat64};
+  static const std::set<TypeId> valid_types = {kNumberTypeFloat16, kNumberTypeFloat32, kNumberTypeFloat64};
   return valid_types.find(t) != valid_types.end();
 }
 
-ShapeArray CdistFuncImpl::InferShape(const PrimitivePtr &primitive,
-                                                 const InferInfoPtrList &input_infos) const {
+ShapeArray CdistFuncImpl::InferShape(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const {
   size_t batch_rank = 0;
   auto prim_name = primitive->name();
   if (primitive->HasAttr(kBatchRank)) {
     auto value_ptr = primitive->GetAttr(kBatchRank);
     batch_rank = GetValue<int64_t>(value_ptr);
   }
-  
+
   auto x_shape = input_infos[0]->GetShape();
   auto y_shape = input_infos[1]->GetShape();
   auto x_size = x_shape.size();
@@ -89,13 +87,12 @@ ShapeArray CdistFuncImpl::InferShape(const PrimitivePtr &primitive,
   return {out_shape};
 }
 
-std::vector<TypeId> CdistFuncImpl::InferType(const PrimitivePtr &primitive,
-                                                         const InferInfoPtrList &input_infos) const {
+std::vector<TypeId> CdistFuncImpl::InferType(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const {
   auto prim_name = primitive->name();
   const auto p_value = input_infos[2]->GetScalarValue<pyfloat>();
-  if (p_value < 0 || std::isnan(p_value.value()) ) {
+  if (p_value < 0 || std::isnan(p_value.value())) {
     MS_EXCEPTION(ValueError) << "For Primitive[" << prim_name << "], p must be a non-negative value, but got \n"
-                            << p_value.value() << ".";
+                             << p_value.value() << ".";
   }
   const auto input_x_type = input_infos[0]->GetType();
   const auto input_y_type = input_infos[1]->GetType();
@@ -105,9 +102,9 @@ std::vector<TypeId> CdistFuncImpl::InferType(const PrimitivePtr &primitive,
                             << "name:[input_y]:Tensor[" << TypeIdToString(input_y_type) << "].\n";
   }
   if (!IsValidType(input_x_type)) {
-    MS_EXCEPTION(TypeError)
-      << "For Primitive[" << prim_name << "], the type of the input_x tensor must be [Float16, Float32, Float64], but got "
-      << TypeIdToString(input_x_type) << "!";
+    MS_EXCEPTION(TypeError) << "For Primitive[" << prim_name
+                            << "], the type of the input_x tensor must be [Float16, Float32, Float64], but got "
+                            << TypeIdToString(input_x_type) << "!";
   }
   return {input_x_type};
 }

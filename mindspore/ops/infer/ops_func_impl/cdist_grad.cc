@@ -25,8 +25,7 @@ namespace ops {
 constexpr size_t kCdistGradInputDimsMin = 2;
 
 static inline bool IsValidType(TypeId t) {
-  static const std::set<TypeId> valid_types = {
-    kNumberTypeFloat16, kNumberTypeFloat32, kNumberTypeFloat64};
+  static const std::set<TypeId> valid_types = {kNumberTypeFloat16, kNumberTypeFloat32, kNumberTypeFloat64};
   return valid_types.find(t) != valid_types.end();
 }
 
@@ -88,7 +87,8 @@ ShapeArray CdistGradFuncImpl::InferShape(const PrimitivePtr &primitive, const In
   return {out_shape};
 }
 
-std::vector<TypeId> CdistGradFuncImpl::InferType(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const {
+std::vector<TypeId> CdistGradFuncImpl::InferType(const PrimitivePtr &primitive,
+                                                 const InferInfoPtrList &input_infos) const {
   auto prim_name = primitive->name();
   const auto grad_type = input_infos[0]->GetType();
   const auto input_x_type = input_infos[1]->GetType();

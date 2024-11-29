@@ -22,22 +22,22 @@ std::vector<GeneralInferParam> prepare_params() {
     generator
       .FeedInputArgs({InferInfoParam{ShapeVector{3, 3, 5}, kNumberTypeFloat32},
                       InferInfoParam{ShapeVector{3, 4, 5}, kNumberTypeFloat32},
-                      InferInfoParam{ShapeVector{}, kNumberTypeFloat32}})
+                      InferInfoParam{ShapeVector{}, kNumberTypeFloat32, CreateScalar<float>(2.)}})
       .FeedExpectedOutput({{3, 3, 4}}, {kNumberTypeFloat32});
     generator
       .FeedInputArgs({InferInfoParam{ShapeVector{1, 3, 5}, kNumberTypeFloat32},
                       InferInfoParam{ShapeVector{3, 4, 5}, kNumberTypeFloat32},
-                      InferInfoParam{ShapeVector{}, kNumberTypeFloat32}})
+                      InferInfoParam{ShapeVector{}, kNumberTypeFloat32, CreateScalar<float>(2.)}})
       .FeedExpectedOutput({{3, 3, 4}}, {kNumberTypeFloat32});
     generator
       .FeedInputArgs({InferInfoParam{ShapeVector{3, 3, 5}, kNumberTypeFloat32},
                       InferInfoParam{ShapeVector{1, 4, 5}, kNumberTypeFloat32},
-                      InferInfoParam{ShapeVector{}, kNumberTypeFloat32}})
+                      InferInfoParam{ShapeVector{}, kNumberTypeFloat32, CreateScalar<float>(2.)}})
       .FeedExpectedOutput({{3, 3, 4}}, {kNumberTypeFloat32});
     generator
       .FeedInputArgs({InferInfoParam{ShapeVector{3, 5}, kNumberTypeFloat32},
                       InferInfoParam{ShapeVector{4, 5}, kNumberTypeFloat32},
-                      InferInfoParam{ShapeVector{}, kNumberTypeFloat32}})
+                      InferInfoParam{ShapeVector{}, kNumberTypeFloat32, CreateScalar<float>(2.)}})
       .FeedExpectedOutput({{3, 4}}, {kNumberTypeFloat32});
     return generator.Generate();
 }
