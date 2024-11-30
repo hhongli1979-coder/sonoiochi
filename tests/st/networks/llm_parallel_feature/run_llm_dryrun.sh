@@ -19,7 +19,8 @@ BASE_PATH=$(cd "$(dirname $0)"; pwd)
 RANK_SIZE=$1
 CONFIG_FILE=$2
 OUTPUT_FILE=$3
-CELL_REUSE=${4:-None}
+CASE_NAME=$4
+CELL_REUSE=${5:-None}
 
 export MS_SIMULATION_LEVEL=1
 export RANK_SIZE="$RANK_SIZE"
@@ -34,4 +35,4 @@ if [ "$CELL_REUSE" = "no_pp" ]; then
   export ENABLE_LAZY_INLINE_NO_PIPELINE=1
 fi
 
-python ${BASE_PATH}/../mindformers/run_mindformer.py --config "$CONFIG_FILE" > "$OUTPUT_FILE" 2>&1
+python ${BASE_PATH}/"$CASE_NAME"/mindformers/run_mindformer.py --config "$CONFIG_FILE" > "$OUTPUT_FILE" 2>&1
