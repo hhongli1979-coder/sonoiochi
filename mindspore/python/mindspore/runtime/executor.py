@@ -14,3 +14,19 @@
 # ============================================================================
 
 """Executor manager interfaces."""
+from mindspore._c_expression import RuntimeConf
+
+def launch_blocking():
+    """
+    Control the execution mode of device operations.
+
+    Note:
+        - No parameters are required.
+        - By default, operations are executed asynchronously.
+        - Calling this function enables synchronous execution.
+
+    Examples:
+        >>> import mindspore.runtime as rt
+        >>> rt.launch_blocking()
+    """
+    return RuntimeConf.get_instance().launch_blocking()
