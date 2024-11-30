@@ -92,6 +92,7 @@ class AscendStreamMng {
   void SetCopyStream(aclrtStream stream) { copy_stream_ = stream; }
   aclrtStream GetCopyStream() const { return copy_stream_; }
 
+  
   void set_current_stream(size_t stream_id) { current_stream_id_ = stream_id; }
   size_t current_stream() const { return current_stream_id_; }
 
