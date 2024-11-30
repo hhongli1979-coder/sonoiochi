@@ -242,7 +242,7 @@ from mindspore.ops.function.math_func import diff_ext as diff
 # 97
 
 # 98
-
+from mindspore.ops.auto_generate import avg_pool1d_ext as avg_pool1d
 # 99
 
 # 100
@@ -2037,7 +2037,7 @@ __all__ = [
     # 97
 
     # 98
-
+    'avg_pool1d'
     # 99
 
     # 100
