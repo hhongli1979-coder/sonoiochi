@@ -13,4 +13,26 @@
 # limitations under the License.
 # ============================================================================
 
-"""Op precision interfaces."""
+from mindspore._c_expression import OpPrecisionConf
+
+class _op_precision:
+    """Op precision interfaces."""
+    _instance = None
+    _instance_lock = threading.Lock()
+
+    def __new__(cls, *args, **kwargs):
+        if cls._instance is None:
+            cls._instance_lock.acquire()
+            cls._instance = object.__new__(cls)
+            cls._instance_lock.release()
+        return cls._instance
+
+    def __init__(self):
+        self._op_precision_conf = OpPrecisionConf.get_instance()
+
+    def precision_mode(self, value):
+        self._op_precision_conf.set_precision_mode(value)
+
+def precision_mode(value):
+    op = _op_precision()
+    op.precision_mode(value)

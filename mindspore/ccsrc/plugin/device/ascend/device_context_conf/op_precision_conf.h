@@ -29,6 +29,8 @@ class OpPrecisionConf {
     return instance;
   }
 
+  void SetPrecisionMode(const std::string &value)
+
  private:
   OpPrecisionConf() = default;
   ~OpPrecisionConf() = default;
