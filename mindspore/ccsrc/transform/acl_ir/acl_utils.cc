@@ -159,6 +159,7 @@ void AclAttrMaker::SetAttr(const string &attr_name, const float value, aclopAttr
   }
 }
 
+// just test
 void AclAttrMaker::SetAttr(const string &attr_name, const std::string &value, aclopAttr *attr) {
   auto ret = CALL_ASCEND_API(aclopSetAttrString, attr, attr_name.c_str(), value.c_str());
   if (ret != ACL_SUCCESS) {
