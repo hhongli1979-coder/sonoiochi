@@ -336,6 +336,7 @@ Non-linear Activations (weighted sum, nonlinearity)
     :template: classtemplate.rst
 
     mindspore.mint.nn.ELU
+    mindspore.mint.nn.LeakyReLU
     mindspore.mint.nn.GELU
     mindspore.mint.nn.GLU
     mindspore.mint.nn.Hardshrink

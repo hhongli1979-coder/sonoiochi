@@ -56,7 +56,7 @@ from mindspore.nn.layer.basic import UpsampleExt as Upsample
 from mindspore.nn.layer import ReLU
 
 # 12
-
+from mindspore.nn.layer import LeakyReLU
 # 13
 
 # 14
@@ -1216,7 +1216,7 @@ __all__ = [
     'ReLU',
 
     # 12
-
+    'LeakyReLU',
     # 13
 
     # 14
