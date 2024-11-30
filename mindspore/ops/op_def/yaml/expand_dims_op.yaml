@@ -9,6 +9,10 @@ expand_dims:
   returns:
     output:
       dtype: tensor
+  labels:
+      side_effect_mem: True
+  graph_view: True
+  view: True
   view: True    
   dispatch:
     enable: True
