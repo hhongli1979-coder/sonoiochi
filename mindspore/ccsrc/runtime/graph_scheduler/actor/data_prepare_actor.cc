@@ -260,15 +260,6 @@ void UpdateDeviceAddressByRefInputNode(const std::vector<KernelGraphPtr> &graphs
       if (modified_input_nodes.count(input_pair.first.get()) == 0) {
         continue;
       }
-      // The output device tensor of ref node actor can't be changed in the running, and only the ptr of output device
-      // address can be modified. And need set `ref_count` to `SIZE_MAX` for avoiding clean. So only support the
-      // persistent device tensor.
-      if (!IsPersistentDeviceTensor(input_pair.first)) {
-        MS_LOG(INFO) << "The input parameter: " << input_pair.first->fullname_with_scope()
-                     << " isn't the ref parameter which used by the ref node: "
-                     << output_pair.first->fullname_with_scope();
-        continue;
-      }
 
       MS_LOG(INFO) << "Update the ptr of ref node: " << output_pair.first->fullname_with_scope()
                    << " by the modified ref input parameter: " << input_pair.first->fullname_with_scope();
@@ -285,7 +276,7 @@ void UpdateDeviceAddressByRefInputNode(const std::vector<KernelGraphPtr> &graphs
       MS_EXCEPTION_IF_NULL(input_addr);
       MS_EXCEPTION_IF_CHECK_FAIL((ref_node_output_addr->GetDeviceType() == input_addr->GetDeviceType()),
                                  "The device type of ref node is not equal.");
-      ref_node_output_addr->set_ptr(input_addr->GetMutablePtr());
+      ref_node_output_addr->set_pointer_ref_count(input_addr->pointer_ref_count());
       ref_node_output_addr->set_original_ref_count(SIZE_MAX);
       ref_node_output_addr->ResetRefCount();
     }
@@ -409,7 +400,8 @@ void DataPrepareActor::UpdateDynamicShapeAndSize(const AnfNodePtr &input_node, c
 void DataPrepareActor::UpdateDeviceAddressForDataNode(const AnfNodePtr &input_node, const TensorPtr &input_tensor) {
   MS_EXCEPTION_IF_NULL(input_tensor);
   MS_EXCEPTION_IF_NULL(input_node);
-
+  // Assign tensor address to input data node and set `ref_count` to `SIZE_MAX` for avoiding clean.
+  (void)address_modified_input_nodes_.insert(input_node.get());
   auto tensor_address = std::dynamic_pointer_cast<DeviceTensor>(input_tensor->device_address());
   if (tensor_address == nullptr) {
     return;
@@ -433,8 +425,6 @@ void DataPrepareActor::UpdateDeviceAddressForDataNode(const AnfNodePtr &input_no
     return;
   }
 
-  // Assign tensor address to input data node and set `ref_count` to `SIZE_MAX` for avoiding clean.
-  (void)address_modified_input_nodes_.insert(input_node.get());
   tensor_address->set_flag(device_address->flag());
   DeviceAddressUtils::UpdateDeviceAddressHostInfoByNode(tensor_address, input_node, 0);
   AnfAlgo::SetOutputAddr(tensor_address, 0, input_node.get());
@@ -556,9 +546,6 @@ TensorPtr DataPrepareActor::FetchInputTensor(const std::vector<TensorPtr> &tenso
   if (!tensors.empty()) {
     MS_EXCEPTION_IF_CHECK_FAIL((tensor_index < tensors.size()), "The tensor index is out of range.");
     auto tensor = tensors[tensor_index];
-    // The tensor needs to be converted to contiguous before being given to the actors.
-    // After the view feature is supported in the graph mode, the following code will be deleted.
-    DeviceAddressUtils::ConvertContiguousTensorSync(tensor);
     runtime::DeviceAddressUtils::CreateKernelTensor(tensor);
     return tensor;
   }
@@ -572,9 +559,6 @@ TensorPtr DataPrepareActor::FetchInputTensor(const std::vector<TensorPtr> &tenso
   }
   auto arg_index = iter - graph_compiler_info_->origin_parameters_order_.begin();
   auto tensor = FetchInputTensorByArg(args, arg_index, front_node);
-  // The tensor needs to be converted to contiguous before being given to the actors.
-  // After the view feature is supported in the graph mode, the following code will be deleted.
-  DeviceAddressUtils::ConvertContiguousTensorSync(tensor);
   runtime::DeviceAddressUtils::CreateKernelTensor(tensor);
   return tensor;
 }
@@ -596,9 +580,6 @@ TensorPtr DataPrepareActor::FetchInputTensorByArg(const VectorRef &args, size_t 
   }
 
   auto tensor = flatten_tensors[input_tensor_index];
-  // The tensor needs to be converted to contiguous before being given to the actors.
-  // After the view feature is supported in the graph mode, the following code will be deleted.
-  DeviceAddressUtils::ConvertContiguousTensorSync(tensor);
   runtime::DeviceAddressUtils::CreateKernelTensor(tensor);
 
   if (tensor != nullptr && tensor->update_value_callback() == nullptr && tensor->is_parameter()) {
