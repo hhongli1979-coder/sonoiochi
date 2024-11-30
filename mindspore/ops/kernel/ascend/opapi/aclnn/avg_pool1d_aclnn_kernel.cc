@@ -65,18 +65,19 @@ std::tuple<std::vector<int64_t>, std::vector<int64_t>, std::vector<int64_t>, std
 AvgPool1DGenerate(const std::vector<KernelTensor *> &inputs) {
   auto kernel_size_val = inputs[kIndex1]->GetValueWithCheck<std::vector<int64_t>>();
   if (kernel_size_val.size() > 1) {
-    MS_EXCEPTION(ValueError) << "For Op AvgPool1d, kernel_size should contain one int but got " << kernel_size_val.size();
+    MS_EXCEPTION(ValueError) << "For Op AvgPool1d, kernel_size should contain one value but got "
+                             << kernel_size_val.size();
   }
 
   auto stride_opt = inputs[kIndex2]->GetValue<std::vector<int64_t>>();
   auto stride_val = stride_opt.has_value() ? stride_opt.value() : kernel_size_val;
   if (stride_val.size() > 1) {
-    MS_EXCEPTION(ValueError) << "For Op AvgPool1d, stride should contain one int but got " << stride_val.size();
+    MS_EXCEPTION(ValueError) << "For Op AvgPool1d, stride should contain one value but got " << stride_val.size();
   }
 
   auto padding_val = inputs[kIndex3]->GetValueWithCheck<std::vector<int64_t>>();
   if (padding_val.size() > 1) {
-    MS_EXCEPTION(ValueError) << "For Op AvgPool1d, padding should contain one int but got " << padding_val.size();
+    MS_EXCEPTION(ValueError) << "For Op AvgPool1d, padding should contain one value but got " << padding_val.size();
   }
 
   bool ceil_mode = inputs[kIndex4]->GetValueWithCheck<bool>();

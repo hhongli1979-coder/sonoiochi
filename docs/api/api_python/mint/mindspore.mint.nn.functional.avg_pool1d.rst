@@ -1,7 +1,7 @@
-mindspore.mint.avg_pool1d
+mindspore.mint.nn.functional.avg_pool1d
 ========================
 
-.. py:function:: mindspore.mint.avg_pool1d(input_x, kernel_size, stride=None, padding=0, ceil_mode=False, count_include_pad=True)
+.. py:function:: mindspore.mint.nn.functional.avg_pool1d(input_x, kernel_size, stride=None, padding=0, ceil_mode=False, count_include_pad=True)
 
     在输入Tensor上应用1D平均池化，输入Tensor可以看作是由一系列1D平面组成的。
 

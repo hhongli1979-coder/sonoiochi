@@ -53,7 +53,7 @@ tensor::BaseTensorPtr AvgPool1DAscendCustomize(const std::shared_ptr<OpRunner> &
 
   auto kernel_size_val = ConvertValueTupleToVector<int64_t>(kernel_size);
   if (kernel_size_val.size() != 1) {
-    MS_EXCEPTION(ValueError) << "For Op AvgPool1d, kernel_size should contain one int but got "
+    MS_EXCEPTION(ValueError) << "For Op AvgPool1d, kernel_size should contain one value but got "
                              << kernel_size_val.size();
   }
   auto kernel_2d = std::make_shared<ValueTuple>(
@@ -62,14 +62,14 @@ tensor::BaseTensorPtr AvgPool1DAscendCustomize(const std::shared_ptr<OpRunner> &
   auto stride_val_tup = stride.value_or(kernel_size);
   auto stride_val = ConvertValueTupleToVector<int64_t>(stride_val_tup);
   if (stride_val.size() != 1) {
-    MS_EXCEPTION(ValueError) << "For Op AvgPool1d, stride should contain one int but got " << stride_val.size();
+    MS_EXCEPTION(ValueError) << "For Op AvgPool1d, stride should contain one value but got " << stride_val.size();
   }
   auto stride_2d = std::make_shared<ValueTuple>(
     std::vector<ValuePtr>{std::make_shared<Int64Imm>(1), std::make_shared<Int64Imm>(stride_val[0])});
 
   auto padding_val = ConvertValueTupleToVector<int64_t>(padding);
   if (padding_val.size() != 1) {
-    MS_EXCEPTION(ValueError) << "For Op AvgPool1d, padding should contain one int but got " << padding_val.size();
+    MS_EXCEPTION(ValueError) << "For Op AvgPool1d, padding should contain one value but got " << padding_val.size();
   }
   auto padding_2d = std::make_shared<ValueTuple>(
     std::vector<ValuePtr>{std::make_shared<Int64Imm>(0), std::make_shared<Int64Imm>(padding_val[0])});
