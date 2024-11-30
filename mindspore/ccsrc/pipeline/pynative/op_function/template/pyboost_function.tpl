@@ -59,7 +59,7 @@ py::object ME_EXPORT ${func_name}_Base(const PrimitivePtr &prim, const py::list 
           // Set output value to python
           PyNativeAlgo::PyBoost::UpdateStubOutput(op, op_run_info->stub_output, op->output_abs(), real_out);
           // Data sync in mix mode(Graph and PyNative)
-          PyNativeAlgo::PyBoost::DataSyncForGraph(op, {${grad_args}});
+          PyNativeAlgo::PyBoost::DataSyncForGraph(op);
           kernel::pyboost::PyBoostUtils::set_cur_stream_id(old_stream_id);
 
           MS_LOG(DEBUG) << "Run frontend task ${func_name} end";
