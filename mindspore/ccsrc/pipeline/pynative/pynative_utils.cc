@@ -1445,7 +1445,7 @@ void PyBoost::UpdateStubOutput(const kernel::pyboost::OpPtr &op, const stub::Stu
   stub_output->SetValue(real_out);
 }
 
-void PyBoost::DataSyncForGraph(const kernel::pyboost::OpPtr &op, ValuePtrList &&op_inputs) {
+void PyBoost::DataSyncForGraph(const kernel::pyboost::OpPtr &op) {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode &&
@@ -1459,16 +1459,6 @@ void PyBoost::DataSyncForGraph(const kernel::pyboost::OpPtr &op, ValuePtrList &&
       }
       runtime::DeviceAddressUtils::CreateKernelTensor(device_address, output);
       output->data_sync(true);
-    }
-    for (const auto &input : op_inputs) {
-      if (input->isa<tensor::BaseTensor>()) {
-        auto tensor = input->cast<tensor::BaseTensorPtr>();
-        auto device_address = std::static_pointer_cast<device::DeviceAddress>(tensor->device_address());
-        if (device_address == nullptr) {
-          continue;
-        }
-        runtime::DeviceAddressUtils::CreateKernelTensor(device_address, tensor);
-      }
     }
   }
 }
