@@ -53,7 +53,8 @@ MapOp::MapOp(const std::vector<std::string> &in_col_names, const std::vector<std
       tfuncs_(std::vector<TensorOpVector>(num_workers, TensorOpVector())),
       in_columns_(in_col_names),
       out_columns_(out_col_names),
-      python_multiprocessing_runtime_(nullptr) {
+      python_multiprocessing_runtime_(nullptr),
+      worker_entry_finish_sync_(0) {
   // Set connector size via config.
   // If caller didn't specify the out_col_names, assume they are same as the in_columns.
 
@@ -73,6 +74,30 @@ MapOp::MapOp(const std::vector<std::string> &in_col_names, const std::vector<std
   if (out_columns_.empty() || out_columns_[0].empty()) {
     out_columns_ = in_columns_;
   }
+}
+
+MapOp::~MapOp() {
+  /*
+  MS_LOG(ERROR) << "gzj --- in MapOp::~MapOp.";
+  auto ms_context = MsContext::GetInstance();
+  if (ms_context == nullptr) {
+    MS_LOG(ERROR) << "Get ms context failed by MsContext::GetInstance()";
+    return;
+  }
+
+  auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+    {ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET), ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+  if (device_context) {
+    if (device_context->device_res_manager_) {
+     // Destroy the device res manager
+      device_context->device_res_manager_->Destroy();
+      MS_LOG(ERROR) << "gzj --- Destroy device resource manager.";
+    }
+    // Destroy the device context
+    device_context->Destroy();
+    MS_LOG(ERROR) << "gzj --- Destroy device context.";
+  }
+  */
 }
 
 // A print method typically used for debugging
@@ -339,10 +364,12 @@ Status MapOp::WorkerEntry(int32_t worker_id) {
   }
 
 #if !defined(BUILD_LITE) && defined(ENABLE_D)
+  device_context_initialize_lock.lock();
   // init Ascend910B resource
   device::DeviceContext *device_context = nullptr;
   size_t stream_id = 0;
   RETURN_IF_NOT_OK(InitResource(tfuncs_, &device_context, &stream_id));
+  device_context_initialize_lock.unlock();
 #endif
 
   TensorRow in_row;
@@ -396,9 +423,38 @@ Status MapOp::WorkerEntry(int32_t worker_id) {
     start_time = GetSyscnt();
   }
 
+  MS_LOG(ERROR) << "gzj --- in MapOp::WorkerEntry finish, worker_entry_finish_sync_: " << worker_entry_finish_sync_;
+
+  worker_entry_finish_sync_++;
+  while (worker_entry_finish_sync_ != num_workers_) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+  }
+
+  MS_LOG(ERROR) << "gzj --- in MapOp::WorkerEntry begin ReleaseResource, worker_entry_finish_sync_: "
+                << worker_entry_finish_sync_;
+
   // map operation with PyFunc use global executor in Python Layer to run transform in eager mode
   // release the executor in the current thread when the thread is done
-  RETURN_IF_NOT_OK(ReleaseResource(worker_id));
+  // gzj RETURN_IF_NOT_OK(ReleaseResource(worker_id));
+
+  if (device_context) {
+    if (device_context->device_res_manager_) {
+      // Release the stream id
+      if (device_context->device_res_manager_->DestroyStream(stream_id) == True) {
+        MS_LOG(ERROR) << "Release stream id: " << stream_id << " failed.";
+      }
+      if (worker_id == 0) {
+        // Destroy the device res manager
+        device_context->device_res_manager_->Destroy();
+        MS_LOG(ERROR) << "gzj --- Destroy device resource manager.";
+      }
+    }
+    if (worker_id == 0) {
+      // Destroy the device context
+      device_context->Destroy();
+      MS_LOG(ERROR) << "gzj --- Destroy device context.";
+    }
+  }
 
   return Status::OK();
 }
@@ -753,22 +809,39 @@ Status MapOp::RemoveWorkers(int32_t num_workers) {
   return Status::OK();
 }
 void MapOp::SetPythonMp(std::shared_ptr<PythonMultiprocessingRuntime> python_multiprocessing_runtime) {
+  MS_LOG(ERROR) << "gzj ---- SetPythonMp";
   python_multiprocessing_runtime_ = std::move(python_multiprocessing_runtime);
 }
 
 Status MapOp::Launch() {
   // launch python multiprocessing. This will create the MP pool and shared memory if needed.
   if (python_multiprocessing_runtime_) {
-    MS_LOG(DEBUG) << "Launch Python Multiprocessing for MapOp:" << id();
+    MS_LOG(ERROR) << "Launch Python Multiprocessing for MapOp:" << id();
     python_multiprocessing_runtime_->launch(id());
   }
   return DatasetOp::Launch();
 }
 
+/*
+Status MapOp::Collector() {
+  MS_LOG(ERROR) << "gzj ---- in MapOp::Collector";
+  RETURN_IF_NOT_OK(ParallelOp::Collector());
+
+  MS_LOG(ERROR) << "gzj ---- out ParallelOp::Collector";
+  // map operation with PyFunc use global executor in Python Layer to run transform in eager mode
+  // release the executor in the current thread when the thread is done
+  RETURN_IF_NOT_OK(ReleaseResource(0));
+  MS_LOG(ERROR) << "gzj ---- after ReleaseResource";
+
+  return Status::OK();
+}
+*/
+
 Status MapOp::Terminate() {
   // Terminate python multiprocessing. This will stop the MP pool.
+  MS_LOG(ERROR) << "gzj ---- Terminate Python Multiprocessing for MapOp:" << id();
   if (python_multiprocessing_runtime_) {
-    MS_LOG(INFO) << "Terminate Python Multiprocessing for MapOp:" << id();
+    MS_LOG(ERROR) << "Terminate Python Multiprocessing for MapOp:" << id();
     python_multiprocessing_runtime_->terminate();
   }
   return Status::OK();

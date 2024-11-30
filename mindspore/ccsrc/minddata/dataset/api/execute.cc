@@ -239,6 +239,7 @@ Execute::Execute(const std::vector<TensorTransform *> &ops, MapTargetDevice devi
 }
 
 Execute::~Execute() {
+  MS_LOG(ERROR) << "gzj ---- Device resource release failed, device_type_: " << device_type_;
   if (device_type_ == MapTargetDevice::kAscend310) {
     if (device_resource_) {
       auto rc = device_resource_->FinalizeResource();
@@ -247,6 +248,24 @@ Execute::~Execute() {
       }
     } else {
       MS_LOG(ERROR) << "Device resource is nullptr which is illegal under case Ascend310";
+    }
+  }
+
+  // TODO: gzj core dump when independent dataset pipeline and eager operation
+  if (device_type_ == MapTargetDevice::kAscend910B) {
+    if (device_context_) {
+      if (device_context_->device_res_manager_) {
+        // Release the stream id
+        if (device_context_->device_res_manager_->DestroyStream(stream_id_) == True) {
+          MS_LOG(ERROR) << "Release stream id: " << stream_id_ << " failed.";
+        }
+        // Destroy the device res manager
+        device_context_->device_res_manager_->Destroy();
+        device_context_->device_res_manager_ = nullptr;
+      }
+      // Destroy the device context
+      device_context_->Destroy();
+      device_context_ = nullptr;
     }
   }
 }

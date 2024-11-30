@@ -44,6 +44,8 @@ MapNode::MapNode(std::shared_ptr<DatasetNode> child, std::vector<std::shared_ptr
       callbacks_(std::move(callbacks)),
       offload_(offload),
       python_multiprocessing_runtime_(std::move(python_multiprocessing_runtime)) {
+  MS_LOG(ERROR) << "gzj --- in MapNode::MapNode " << python_multiprocessing_runtime_;
+
   this->AddChild(std::move(child));
 }
 
@@ -55,10 +57,14 @@ MapNode::MapNode(std::vector<std::shared_ptr<TensorOperation>> operations, std::
       DatasetNode(nullptr),
       callbacks_({}),
       offload_(ManualOffloadMode::kUnspecified),
-      python_multiprocessing_runtime_(nullptr) {}
+      python_multiprocessing_runtime_(nullptr) {
+  MS_LOG(ERROR) << "gzj --- 222 in MapNode::MapNode " << python_multiprocessing_runtime_;
+}
 
 std::shared_ptr<DatasetNode> MapNode::Copy() {
   std::vector<std::shared_ptr<TensorOperation>> operations = operations_;
+
+  MS_LOG(ERROR) << "gzj --- 222 in MapNode::Copy" << python_multiprocessing_runtime_;
   auto node = std::make_shared<MapNode>(nullptr, operations, input_columns_, output_columns_, cache_, callbacks_,
                                         offload_, python_multiprocessing_runtime_);
   (void)node->SetNumWorkers(num_workers_);
@@ -125,6 +131,7 @@ Status MapNode::Build(std::vector<std::shared_ptr<DatasetOp>> *const node_ops) {
 
   map_op->SetTotalRepeats(GetTotalRepeats());
   map_op->SetNumRepeatsPerEpoch(GetNumRepeatsPerEpoch());
+  MS_LOG(ERROR) << "gzj --- begin map_op->SetPythonMp" << python_multiprocessing_runtime_;
   if (python_multiprocessing_runtime_ != nullptr) {
     map_op->SetPythonMp(python_multiprocessing_runtime_);
   }

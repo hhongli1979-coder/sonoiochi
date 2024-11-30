@@ -301,4 +301,5 @@ class FuncWrapper:
         # release the executor which is used by current thread/process when
         # use transform in eager mode in map op or batch op
         # this will be call in MapOp::WorkerEntry and BatchOp::WorkerEntry
+        print("gzj ---- in py_transforms_util.py::release_resource", flush=True)
         t.transforms.clean_unused_executors()

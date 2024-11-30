@@ -22,6 +22,7 @@
 #include <unordered_map>
 #include <utility>
 #include <vector>
+#include <mutex>
 
 #include "minddata/dataset/api/python/python_mp.h"
 #include "minddata/dataset/callback/ds_callback.h"
@@ -84,7 +85,8 @@ class MapOp : public ParallelOp<std::unique_ptr<MapWorkerJob>, TensorRow> {
         int32_t op_connector_size);
 
   // Destructor
-  ~MapOp() = default;
+  // gzj ~MapOp() = default;
+  ~MapOp();
 
   // A print method typically used for debugging
   // @param out The output stream to write output to
@@ -184,6 +186,11 @@ class MapOp : public ParallelOp<std::unique_ptr<MapWorkerJob>, TensorRow> {
 
   std::shared_ptr<PythonMultiprocessingRuntime> python_multiprocessing_runtime_;  // python multiprocessing instance
 
+  std::mutex device_context_initialize_lock;
+
+  // Wait until all threads are finished and wait synchronously.
+  std::atomic<int> worker_entry_finish_sync_;
+
   // Private function for worker/thread to loop continuously. It comprises the main
   // logic of MapOp: getting the data from previous Op, validating user specified column names,
   // applying a list of TensorOps to each of the data, process the results and then
@@ -236,6 +243,7 @@ class MapOp : public ParallelOp<std::unique_ptr<MapWorkerJob>, TensorRow> {
 
  protected:
   Status Launch() override;
+  // gzj Status Collector() override;
   Status AddNewWorkers(int32_t num_new_workers) override;
   Status RemoveWorkers(int32_t num_workers) override;
 
