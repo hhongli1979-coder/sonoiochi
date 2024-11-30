@@ -330,6 +330,7 @@ AbstractDynamicMemPool::AbstractDynamicMemPool() {}
 void AbstractDynamicMemPool::ReleaseDeviceRes() {
   LockGuard lock(lock_);
   DumpDynamicMemPoolStateInfo();
+  DumpDynamicMemPoolDebugInfo();
   for (const auto &iter : stream_pair_mem_bufs_) {
     auto size = iter.second.size();
     MS_LOG(INFO) << "Event referred stream_pair_mem_bufs_[" << iter.first.first << "-" << iter.first.second
@@ -765,8 +766,16 @@ bool AbstractDynamicMemPool::DoSyncAllEvents() {
 }
 
 void AbstractDynamicMemPool::DefragMemory() {
+  static const auto &value = common::GetConfigValue(common::kAllocConf, common::kAllocDefragMemoryStepFreq);
+  static bool enable_dump_memory = value.find("dump") != std::string::npos;
   MS_LOG(DEBUG) << "Try to defrag memory.";
   LockGuard lock(lock_);
+
+  MS_LOG(INFO) << "Defrag memory start, enable_dump_memory : " << enable_dump_memory << ".";
+  if (enable_dump_memory) {
+    DumpDynamicMemPoolDebugInfo();
+  }
+
   if (!enable_vmm_) {
     MS_LOG(DEBUG) << "Skip defrag memory since vmm is not enabled.";
     return;
@@ -782,7 +791,6 @@ void AbstractDynamicMemPool::DefragMemory() {
     return;
   }
 
-  MS_LOG(INFO) << "Defrag memory start.";
   if (!SyncAllStreams()) {
     MS_LOG(INTERNAL_EXCEPTION) << "Sync all streams failed.";
     return;
