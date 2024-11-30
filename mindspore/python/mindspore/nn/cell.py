@@ -35,6 +35,8 @@ from typing import (
 )
 
 import mindspore as ms
+import weakref
+
 from mindspore._checkparam import args_type_check, check_hook_fn
 from mindspore.common._auto_dynamic import is_auto_dynamic, convert_inputs_to_dynamic
 from mindspore import log as logger
@@ -166,6 +168,12 @@ class Cell(Cell_):
     total_instance_count = 0
     _buffers: Dict[str, Optional[Tensor]]
     _non_persistent_buffers_set: Set[str]
+    global_cells = weakref.WeakKeyDictionary()
+
+    def __new__(cls, *args, **kwargs):
+        this = Cell_.__new__(cls, *args, **kwargs)
+        Cell.global_cells[this] = (cls, args, kwargs)
+        return this
 
     def __init__(self, auto_prefix=True, flags=None):
         Cell_.__init__(self, self._cell_tag)
@@ -867,6 +875,7 @@ class Cell(Cell_):
         if hasattr(self, "compile_cache") and self.compile_cache:
             _cell_graph_executor.del_net_res(self, self.compile_cache)
         Cell.total_instance_count -= 1
+        Cell.global_cells.pop(self, None)
 
     def __delattr__(self, name):
         if name in self._params:
