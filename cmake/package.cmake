@@ -329,6 +329,7 @@ install(
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/multiprocessing
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/hal
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/utils
+        ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/runtime
     DESTINATION ${INSTALL_PY_DIR}
     COMPONENT mindspore
 )

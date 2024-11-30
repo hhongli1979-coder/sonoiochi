@@ -57,6 +57,10 @@ namespace initializer {
 void RegRandomNormal(py::module *m);
 }
 
+namespace runtime {
+BACKEND_EXPORT void RegRuntimeConf(py::module *m);
+}
+
 namespace pynative {
 void RegPyNativeExecutor(const py::module *m);
 void RegisterPyBoostFunction(py::module *m);
