@@ -34,20 +34,28 @@
 #include "op_def/nn_op_name.h"
 #include "acl/acl_base.h"
 #include "transform/acl_ir/acl_helper.h"
+#include "utils/phase.h"
 
 namespace mindspore::kernel {
 namespace {
 static const char k310PKey[] = "Ascend310P";
+const std::string kPhaseNameDecode = "decode";
+const std::string kQuantLinearSparseName = "QuantLinearSparse";
+const std::string kQuantBatchMatmulName = "QuantBatchMatmul";
+const int CONST_2 = 2;
+const int Align16 = 16;
+constexpr size_t kQuantLinearSparseBiasIdx = 5;  // primitve input weight deq_scale compress_idx bias
+constexpr size_t kMatMulWeightIdx = 2;           // primitve input weight ...
 
 // unordered_map value vector<vector<size_t>> mean:
 // the first vector is input_idx, the second is output_idx
-static const std::unordered_map<std::string, std::vector<std::vector<size_t> > > kNzFormatOpsList = {
-  {kMatMulOpName, {{0, 1}, {0}}},
-  {"QuantLinearSparse", {{0}, {0}}},
-  {"QuantBatchMatmul", {{0, 1}, {0}}},
-  {kPagedAttentionOpName, {{0, 1, 2, 7}, {0}}},
-  {kFlashAttentionScoreOpName, {{0, 1, 2, 6}, {3}}},
-  {kReshapeAndCacheOpName, {{2, 3}, {}}}};
+static const std::unordered_map<std::string, std::vector<std::vector<std::vector<size_t>>>> kNzFormatOpsList = {
+  {kMatMulOpName, {{{0, 1}, {}} /* prefill(default) */, {{1}, {}} /* decode */}},
+  {kQuantLinearSparseName, {{{0}, {}} /* prefill(default) */, {{}, {}} /* decode */}},
+  {kQuantBatchMatmulName, {{{1}, {}} /* prefill(default) */, {{1}, {}} /* decode */}},
+  {kPagedAttentionOpName, {{{0, 1, 2, 7}, {0}} /* prefill(default) */, {{0, 1, 2, 7}, {0}} /* decode */}},
+  {kFlashAttentionScoreOpName, {{{0, 1, 2, 6}, {3}} /* prefill(default) */, {{0, 1, 2, 6}, {3}} /* decode */}},
+  {kReshapeAndCacheOpName, {{{2, 3}, {}} /* prefill(default) */, {{2, 3}, {}} /* decode */}}};
 
 // unordered_map mean:
 // key is input_idx, value is special_format value
@@ -203,6 +211,28 @@ bool InternalKernelPlugin::IsRegisteredKernel(const AnfNodePtr &anf_node) {
   return false;
 }
 
+bool CheckMatMulWeightIsUnAlign(const AnfNodePtr &node) {
+  const auto op_name = AnfUtils::GetCNodeName(node);
+  if (op_name == kMatMulOpName || op_name == kQuantLinearSparseName || op_name == kQuantBatchMatmulName) {
+    auto cnode = node->cast<CNodePtr>();
+    auto &inputs = cnode->inputs();
+    // In QuantLinearSparse op, Shape of Weight is compressed, check unalign by bias.
+    auto idx = (op_name == kQuantLinearSparseName) ? kQuantLinearSparseBiasIdx : kMatMulWeightIdx;
+    auto base_shape_ptr = inputs[idx]->Shape();  // check weight
+    MS_EXCEPTION_IF_NULL(base_shape_ptr);
+    auto shape_ptr = base_shape_ptr->cast<abstract::ShapePtr>();
+    MS_EXCEPTION_IF_NULL(shape_ptr);
+    auto data_shape = shape_ptr->shape();
+    MS_LOG(INFO) << "data_shape = " << data_shape;
+    auto len = data_shape.size();
+    if ((len >= 1 && data_shape[len - 1] % Align16 != 0) ||
+        (len >= CONST_2 && data_shape[len - CONST_2] % Align16 != 0)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 void InternalKernelPlugin::GetValidKernelBuildInfoWithInternalFormat(const AnfNodePtr &node,
                                                                      std::vector<std::string> *input_formats,
                                                                      std::vector<std::string> *output_formats) {
@@ -216,11 +246,21 @@ void InternalKernelPlugin::GetValidKernelBuildInfoWithInternalFormat(const AnfNo
   }
 
   size_t input_num = common::AnfAlgo::GetInputTensorNum(node);
+  auto phase = PhaseManager::GetInstance().phase();
+  auto phase_idx = 0;
+  if (phase.rfind(kPhaseNameDecode) != std::string::npos) {
+    phase_idx = 1;
+  }
 
   auto format_idx_iter = kNzFormatOpsList.find(AnfUtils::GetCNodeName(node));
   if (format_idx_iter != kNzFormatOpsList.end()) {
-    auto input_nz_format_idx = format_idx_iter->second[0];
-    auto output_nz_format_idx = format_idx_iter->second[1];
+    auto input_nz_format_idx = format_idx_iter->second[phase_idx][0];
+    auto output_nz_format_idx = format_idx_iter->second[phase_idx][1];
+    if (CheckMatMulWeightIsUnAlign(node)) {
+      input_nz_format_idx.push_back(0);
+      output_nz_format_idx.push_back(0);
+    }
+
     for (const auto &input_idx : input_nz_format_idx) {
       input_formats->at(input_idx) = kOpFormat_FRAC_NZ;
     }
