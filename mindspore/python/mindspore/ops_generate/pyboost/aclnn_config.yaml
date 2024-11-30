@@ -285,6 +285,7 @@ AdamW: 'aclnnApplyAdamWV2'
 # 92
 LeakyReLUExt: 'aclnnLeakyRelu'
 LeakyReLUGradExt: 'aclnnLeakyReluBackward'
+InplaceLeakyReLU: 'aclnnInplaceLeakyRelu'
 # 93
 
 # 94

@@ -1,0 +1,21 @@
+#operator inplace_leaky_relu
+inplace_leaky_relu:
+  args:
+    input:
+      dtype: tensor
+    negative_slope:
+      dtype: number
+      default: 0.01
+  args_signature:
+    rw_write: input
+  returns:
+    out:
+      dtype: tensor
+      inplace: input
+  labels:
+    side_effect_mem: True
+  class:
+    name: InplaceLeakyReLU
+  dispatch:
+    enable: True
+    Ascend: InplaceLeakyReLUAscend
