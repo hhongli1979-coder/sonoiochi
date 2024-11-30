@@ -96,6 +96,30 @@ void DvmCall(const std::string &op_name, OpRunner *op, const F &func, const Args
   op->CreateOutputSimpleInfoForView();
   MS_LOG(DEBUG) << op_name << " call end, kernel id is " << k->id();
 }
+
+tensor::BaseTensorPtr NormCompute(DvmKernelAscend *k, const BaseTensorPtr &x_tensor, const FP32ImmPtr &ord,
+                                  const std::optional<ValueTuplePtr> &dim, const BoolImmPtr &keepdim,
+                                  TypeId output_type) {
+  auto dim_value = GetReduceDim(dim, x_tensor->shape().size());
+  auto input_obj = k->kernel_.Cast(k->Input(x_tensor), dvm::DType::kFloat32);
+  dvm::NDObject *out_obj = nullptr;
+  auto ord_value = ord->value();
+  if (ord_value == 2.0f) {
+    auto x_square = k->kernel_.Binary(dvm::BinaryOpType::kMul, input_obj, input_obj);
+    auto x_sum = k->kernel_.Reduce(dvm::ReduceOpType::kSum, x_square, k->GetShapeRef(dim_value), keepdim->value());
+    out_obj = k->kernel_.Unary(dvm::UnaryOpType::kSqrt, x_sum);
+  } else {
+    auto x_abs = k->kernel_.Unary(dvm::UnaryOpType::kAbs, input_obj);
+    auto x_pow = k->kernel_.Binary(dvm::BinaryOpType::kPow, x_abs, ord_value);
+    auto x_sum = k->kernel_.Reduce(dvm::ReduceOpType::kSum, x_pow, k->GetShapeRef(dim_value), keepdim->value());
+    out_obj = k->kernel_.Binary(dvm::BinaryOpType::kPow, x_sum, 1.0f / ord_value);
+  }
+  auto input_type = x_tensor->data_type();
+  if (input_type != kNumberTypeBFloat16) {
+    out_obj = k->kernel_.Cast(out_obj, k->TransType(input_type));
+  }
+  return k->Output(out_obj, output_type, k->GetShape(out_obj));
+}
 }  // namespace
 
 tensor::BaseTensorPtr CastAscendDvm::Call(const BaseTensorPtr &input_tensor, const Int64ImmPtr &dtype) {
@@ -767,27 +791,29 @@ tensor::BaseTensorPtr NormAscendDvm::Call(const BaseTensorPtr &input_tensor, con
   }
   DvmCall(
     op_name_, this,
-    [&](DvmKernelAscend *k) -> BaseTensorPtr {
-      auto dim_value = GetReduceDim(dim, input_tensor->shape().size());
-      auto input_obj = k->kernel_.Cast(k->Input(input_tensor), dvm::DType::kFloat32);
-      dvm::NDObject *out_obj = nullptr;
-      auto p_value = p->value();
-      if (p_value == 2.0f) {
-        auto x_square = k->kernel_.Binary(dvm::BinaryOpType::kMul, input_obj, input_obj);
-        auto x_sum = k->kernel_.Reduce(dvm::ReduceOpType::kSum, x_square, k->GetShapeRef(dim_value), keepdim->value());
-        out_obj = k->kernel_.Unary(dvm::UnaryOpType::kSqrt, x_sum);
-      } else {
-        auto x_abs = k->kernel_.Unary(dvm::UnaryOpType::kAbs, input_obj);
-        auto x_pow = k->kernel_.Binary(dvm::BinaryOpType::kPow, x_abs, p_value);
-        auto x_sum = k->kernel_.Reduce(dvm::ReduceOpType::kSum, x_pow, k->GetShapeRef(dim_value), keepdim->value());
-        out_obj = k->kernel_.Binary(dvm::BinaryOpType::kPow, x_sum, 1.0f / p_value);
-      }
-      if (input_type != kNumberTypeBFloat16) {
-        out_obj = k->kernel_.Cast(out_obj, k->TransType(input_type));
-      }
-      return k->Output(out_obj, output_type, k->GetShape(out_obj));
-    },
+    [&](DvmKernelAscend *k) -> BaseTensorPtr { return NormCompute(k, input_tensor, p, dim, keepdim, output_type); },
     input_tensor);
+  return outputs_.front();
+}
+
+tensor::BaseTensorPtr LinalgVectorNormAscendDvm::Call(const BaseTensorPtr &x_tensor, const FP32ImmPtr &ord,
+                                                      const std::optional<ValueTuplePtr> &dim,
+                                                      const BoolImmPtr &keepdim,
+                                                      const std::optional<Int64ImmPtr> &dtype) {
+  auto input_type = x_tensor->data_type();
+  auto output_type = dtype.has_value() ? static_cast<TypeId>(GetValue<int64_t>(dtype.value())) : x_tensor->data_type();
+  if (!IsSupportType(input_type) || !IsSupportType(output_type)) {
+    return LinalgVectorNormAscend::Call(x_tensor, ord, dim, keepdim, dtype);
+  }
+  auto k = static_cast<DvmKernelAscend *>(DvmKernelManager::Instance().Get(device_context_, stream_id_));
+  if (!k->HasTensor(x_tensor)) {
+    // current reduce op can not fuse with its input, flush here to avoid generating a huge dvm kernel(e.g. global norm)
+    DvmKernelFlush();
+  }
+  DvmCall(
+    op_name_, this,
+    [&](DvmKernelAscend *k) -> BaseTensorPtr { return NormCompute(k, x_tensor, ord, dim, keepdim, output_type); },
+    x_tensor);
   return outputs_.front();
 }
 
@@ -934,6 +960,7 @@ MS_REG_PYBOOST_DVM_OP(Ascend, SumExt);
 MS_REG_PYBOOST_DVM_OP(Ascend, AddExt);
 MS_REG_PYBOOST_DVM_OP(Ascend, Tile);
 MS_REG_PYBOOST_DVM_OP(Ascend, Norm);
+MS_REG_PYBOOST_DVM_OP(Ascend, LinalgVectorNorm);
 MS_REG_PYBOOST_DVM_OP(Ascend, AdamW);
 MS_REG_PYBOOST_DVM_OP(Ascend, InplaceCopy);
 }  // namespace pyboost

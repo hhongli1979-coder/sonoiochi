@@ -132,6 +132,7 @@ void DvmKernelAscend::Flush() {
         has_store = true;
       }
       if (!has_store) {
+        MS_LOG(DEBUG) << "Skip launch task dvm kernel, kernel id is " << id();
         Clear();
         return;
       }

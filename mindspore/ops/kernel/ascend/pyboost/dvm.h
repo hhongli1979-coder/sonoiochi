@@ -57,6 +57,7 @@
 #include "kernel/ascend/pyboost/auto_generate/add_ext.h"
 #include "kernel/ascend/pyboost/auto_generate/tile.h"
 #include "kernel/ascend/pyboost/auto_generate/norm.h"
+#include "kernel/ascend/pyboost/auto_generate/linalg_vector_norm.h"
 #include "kernel/ascend/pyboost/auto_generate/adamw.h"
 #include "kernel/ascend/pyboost/auto_generate/inplace_copy.h"
 
@@ -68,7 +69,6 @@ class CastAscendDvm : public CastAscend {
   CastAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
       : CastAscend(std::move(primitive), device_context) {}
   ~CastAscendDvm() = default;
-
   tensor::BaseTensorPtr Call(const BaseTensorPtr &input_tensor, const Int64ImmPtr &dtype) override;
 };
 
@@ -77,7 +77,6 @@ class AbsAscendDvm : public AbsAscend {
   AbsAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
       : AbsAscend(std::move(primitive), device_context) {}
   ~AbsAscendDvm() = default;
-
   tensor::BaseTensorPtr Call(const BaseTensorPtr &input_tensor) override;
 };
 
@@ -86,7 +85,6 @@ class NegAscendDvm : public NegAscend {
   NegAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
       : NegAscend(std::move(primitive), device_context) {}
   ~NegAscendDvm() = default;
-
   tensor::BaseTensorPtr Call(const BaseTensorPtr &input_tensor) override;
 };
 
@@ -95,7 +93,6 @@ class ExpAscendDvm : public ExpAscend {
   ExpAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
       : ExpAscend(std::move(primitive), device_context) {}
   ~ExpAscendDvm() = default;
-
   tensor::BaseTensorPtr Call(const BaseTensorPtr &input_tensor) override;
 };
 
@@ -104,7 +101,6 @@ class SqrtAscendDvm : public SqrtAscend {
   SqrtAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
       : SqrtAscend(std::move(primitive), device_context) {}
   ~SqrtAscendDvm() = default;
-
   tensor::BaseTensorPtr Call(const BaseTensorPtr &x_tensor) override;
 };
 
@@ -113,7 +109,6 @@ class ReciprocalAscendDvm : public ReciprocalAscend {
   ReciprocalAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
       : ReciprocalAscend(std::move(primitive), device_context) {}
   ~ReciprocalAscendDvm() = default;
-
   tensor::BaseTensorPtr Call(const BaseTensorPtr &x_tensor) override;
 };
 
@@ -122,7 +117,6 @@ class LogicalNotAscendDvm : public LogicalNotAscend {
   LogicalNotAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
       : LogicalNotAscend(std::move(primitive), device_context) {}
   ~LogicalNotAscendDvm() = default;
-
   tensor::BaseTensorPtr Call(const BaseTensorPtr &x_tensor) override;
 };
 
@@ -131,7 +125,6 @@ class IsFiniteAscendDvm : public IsFiniteAscend {
   IsFiniteAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
       : IsFiniteAscend(std::move(primitive), device_context) {}
   ~IsFiniteAscendDvm() = default;
-
   tensor::BaseTensorPtr Call(const BaseTensorPtr &x_tensor) override;
 };
 
@@ -140,7 +133,6 @@ class RoundAscendDvm : public RoundAscend {
   RoundAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
       : RoundAscend(std::move(primitive), device_context) {}
   ~RoundAscendDvm() = default;
-
   tensor::BaseTensorPtr Call(const BaseTensorPtr &input_tensor, const Int64ImmPtr &decimals) override;
 };
 
@@ -149,7 +141,6 @@ class CeilAscendDvm : public CeilAscend {
   CeilAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
       : CeilAscend(std::move(primitive), device_context) {}
   ~CeilAscendDvm() = default;
-
   tensor::BaseTensorPtr Call(const BaseTensorPtr &x_tensor) override;
 };
 
@@ -158,7 +149,6 @@ class FloorAscendDvm : public FloorAscend {
   FloorAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
       : FloorAscend(std::move(primitive), device_context) {}
   ~FloorAscendDvm() = default;
-
   tensor::BaseTensorPtr Call(const BaseTensorPtr &x_tensor) override;
 };
 
@@ -167,7 +157,6 @@ class TruncAscendDvm : public TruncAscend {
   TruncAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
       : TruncAscend(std::move(primitive), device_context) {}
   ~TruncAscendDvm() = default;
-
   tensor::BaseTensorPtr Call(const BaseTensorPtr &x_tensor) override;
 };
 
@@ -176,7 +165,6 @@ class EqualAscendDvm : public EqualAscend {
   EqualAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
       : EqualAscend(std::move(primitive), device_context) {}
   ~EqualAscendDvm() = default;
-
   tensor::BaseTensorPtr Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) override;
 };
 
@@ -185,7 +173,6 @@ class NotEqualAscendDvm : public NotEqualAscend {
   NotEqualAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
       : NotEqualAscend(std::move(primitive), device_context) {}
   ~NotEqualAscendDvm() = default;
-
   tensor::BaseTensorPtr Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) override;
 };
 
@@ -194,7 +181,6 @@ class GreaterAscendDvm : public GreaterAscend {
   GreaterAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
       : GreaterAscend(std::move(primitive), device_context) {}
   ~GreaterAscendDvm() = default;
-
   tensor::BaseTensorPtr Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) override;
 };
 
@@ -203,7 +189,6 @@ class GreaterEqualAscendDvm : public GreaterEqualAscend {
   GreaterEqualAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
       : GreaterEqualAscend(std::move(primitive), device_context) {}
   ~GreaterEqualAscendDvm() = default;
-
   tensor::BaseTensorPtr Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) override;
 };
 
@@ -212,7 +197,6 @@ class LessAscendDvm : public LessAscend {
   LessAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
       : LessAscend(std::move(primitive), device_context) {}
   ~LessAscendDvm() = default;
-
   tensor::BaseTensorPtr Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) override;
 };
 
@@ -221,7 +205,6 @@ class LessEqualAscendDvm : public LessEqualAscend {
   LessEqualAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
       : LessEqualAscend(std::move(primitive), device_context) {}
   ~LessEqualAscendDvm() = default;
-
   tensor::BaseTensorPtr Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) override;
 };
 
@@ -230,7 +213,6 @@ class AddAscendDvm : public AddAscend {
   AddAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
       : AddAscend(std::move(primitive), device_context) {}
   ~AddAscendDvm() = default;
-
   tensor::BaseTensorPtr Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) override;
 };
 
@@ -239,7 +221,6 @@ class MulAscendDvm : public MulAscend {
   MulAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
       : MulAscend(std::move(primitive), device_context) {}
   ~MulAscendDvm() = default;
-
   tensor::BaseTensorPtr Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) override;
 };
 
@@ -248,7 +229,6 @@ class SubAscendDvm : public SubAscend {
   SubAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
       : SubAscend(std::move(primitive), device_context) {}
   ~SubAscendDvm() = default;
-
   tensor::BaseTensorPtr Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) override;
 };
 
@@ -257,7 +237,6 @@ class DivAscendDvm : public DivAscend {
   DivAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
       : DivAscend(std::move(primitive), device_context) {}
   ~DivAscendDvm() = default;
-
   tensor::BaseTensorPtr Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) override;
 };
 
@@ -266,7 +245,6 @@ class PowAscendDvm : public PowAscend {
   PowAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
       : PowAscend(std::move(primitive), device_context) {}
   ~PowAscendDvm() = default;
-
   tensor::BaseTensorPtr Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) override;
 };
 
@@ -275,7 +253,6 @@ class MaximumAscendDvm : public MaximumAscend {
   MaximumAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
       : MaximumAscend(std::move(primitive), device_context) {}
   ~MaximumAscendDvm() = default;
-
   tensor::BaseTensorPtr Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) override;
 };
 class MinimumAscendDvm : public MinimumAscend {
@@ -283,7 +260,6 @@ class MinimumAscendDvm : public MinimumAscend {
   MinimumAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
       : MinimumAscend(std::move(primitive), device_context) {}
   ~MinimumAscendDvm() = default;
-
   tensor::BaseTensorPtr Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) override;
 };
 class LogicalAndAscendDvm : public LogicalAndAscend {
@@ -291,7 +267,6 @@ class LogicalAndAscendDvm : public LogicalAndAscend {
   LogicalAndAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
       : LogicalAndAscend(std::move(primitive), device_context) {}
   ~LogicalAndAscendDvm() = default;
-
   tensor::BaseTensorPtr Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) override;
 };
 
@@ -300,7 +275,6 @@ class LogicalOrAscendDvm : public LogicalOrAscend {
   LogicalOrAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
       : LogicalOrAscend(std::move(primitive), device_context) {}
   ~LogicalOrAscendDvm() = default;
-
   tensor::BaseTensorPtr Call(const BaseTensorPtr &input_tensor, const BaseTensorPtr &other_tensor) override;
 };
 
@@ -309,7 +283,6 @@ class SigmoidAscendDvm : public SigmoidAscend {
   SigmoidAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
       : SigmoidAscend(std::move(primitive), device_context) {}
   ~SigmoidAscendDvm() = default;
-
   tensor::BaseTensorPtr Call(const BaseTensorPtr &input_tensor) override;
 };
 
@@ -318,7 +291,6 @@ class SigmoidGradAscendDvm : public SigmoidGradAscend {
   SigmoidGradAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
       : SigmoidGradAscend(std::move(primitive), device_context) {}
   ~SigmoidGradAscendDvm() = default;
-
   tensor::BaseTensorPtr Call(const BaseTensorPtr &y_tensor, const BaseTensorPtr &dy_tensor) override;
 };
 
@@ -327,7 +299,6 @@ class SiLUAscendDvm : public SiLUAscend {
   SiLUAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
       : SiLUAscend(std::move(primitive), device_context) {}
   ~SiLUAscendDvm() = default;
-
   tensor::BaseTensorPtr Call(const BaseTensorPtr &input_tensor) override;
 };
 
@@ -336,7 +307,6 @@ class SiLUGradAscendDvm : public SiLUGradAscend {
   SiLUGradAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
       : SiLUGradAscend(std::move(primitive), device_context) {}
   ~SiLUGradAscendDvm() = default;
-
   tensor::BaseTensorPtr Call(const BaseTensorPtr &dout_tensor, const BaseTensorPtr &x_tensor) override;
 };
 
@@ -345,7 +315,6 @@ class GeLUAscendDvm : public GeLUAscend {
   GeLUAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
       : GeLUAscend(std::move(primitive), device_context) {}
   ~GeLUAscendDvm() = default;
-
   tensor::BaseTensorPtr Call(const BaseTensorPtr &input_tensor) override;
 };
 
@@ -354,7 +323,6 @@ class GeLUGradAscendDvm : public GeLUGradAscend {
   GeLUGradAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
       : GeLUGradAscend(std::move(primitive), device_context) {}
   ~GeLUGradAscendDvm() = default;
-
   tensor::BaseTensorPtr Call(const BaseTensorPtr &dy_tensor, const BaseTensorPtr &x_tensor,
                              const BaseTensorPtr &y_tensor) override;
 };
@@ -391,6 +359,16 @@ class NormAscendDvm : public NormAscend {
       : NormAscend(std::move(primitive), device_context) {}
   ~NormAscendDvm() = default;
   tensor::BaseTensorPtr Call(const BaseTensorPtr &input_tensor, const FP32ImmPtr &p,
+                             const std::optional<ValueTuplePtr> &dim, const BoolImmPtr &keepdim,
+                             const std::optional<Int64ImmPtr> &dtype) override;
+};
+
+class LinalgVectorNormAscendDvm : public LinalgVectorNormAscend {
+ public:
+  LinalgVectorNormAscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
+      : LinalgVectorNormAscend(std::move(primitive), device_context) {}
+  ~LinalgVectorNormAscendDvm() = default;
+  tensor::BaseTensorPtr Call(const BaseTensorPtr &x_tensor, const FP32ImmPtr &ord,
                              const std::optional<ValueTuplePtr> &dim, const BoolImmPtr &keepdim,
                              const std::optional<Int64ImmPtr> &dtype) override;
 };
