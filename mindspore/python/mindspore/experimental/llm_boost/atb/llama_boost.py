@@ -35,7 +35,11 @@ class LlamaBoost(AtbBoostBase):
             "ATB", "llama_parallel_DecoderModel")
 
     def init(self):
-        """set param"""
+        """
+        Initialize the object
+        returns True if object needs input manipulation by mindformers
+        """
+
         coder_param = {
             "rmsNormEps": self.config.rms_norm_eps,
             "numAttentionHeadsPerRank": self.config.num_heads // self.device_num,
@@ -75,6 +79,7 @@ class LlamaBoost(AtbBoostBase):
         }
         self.atb_encoder_operation.init(json.dumps({**encoder_param}))
         self.atb_decoder_operation.init(json.dumps({**decoder_param}))
+        return True
 
     def _prepare_inputs(
             self,
