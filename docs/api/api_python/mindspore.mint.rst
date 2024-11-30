@@ -260,6 +260,7 @@ mindspore.mint.nn
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.mint.nn.LeakyReLU
     mindspore.mint.nn.GELU
     mindspore.mint.nn.Hardshrink
     mindspore.mint.nn.Hardsigmoid
