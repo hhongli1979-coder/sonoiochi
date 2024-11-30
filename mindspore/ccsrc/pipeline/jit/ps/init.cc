@@ -166,6 +166,7 @@ void RegModule(py::module *m) {
   RegValues(m);
   mindspore::initializer::RegRandomNormal(m);
   RegMsContext(m);
+  RegDeviceCtxDefs(m);
   RegSecurity(m);
   RegForkUtils(m);
   RegNumpyTypes(m);
