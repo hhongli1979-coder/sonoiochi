@@ -27,6 +27,8 @@
 #ifdef ENABLE_DEBUGGER
 #include "include/backend/debug/debugger/debugger.h"
 #include "debug/debugger/debugger_utils.h"
+#endif
+#ifdef ENABLE_TOOL_HOOK
 #include "debug/hooker/hook_debugger.h"
 #endif
 #include "debug/data_dump/data_dumper.h"
@@ -251,8 +253,10 @@ void DebugActor::DebugOnStepBegin(const std::vector<KernelGraphPtr> &graphs,
     if (common::GetEnv("ENABLE_MS_GE_DUMP") != "1") {
       ACLDump(device_id, graphs, is_kbyk);
     }
+#ifdef ENABLE_TOOL_HOOK
     auto &hookDebugger = hooker::HookDebugger::GetInstance();
     hookDebugger.HookOnStepBegin(device_id, graphs, step_count_, is_kbyk);
+#endif
   }
   if (DumpJsonParser::GetInstance().e2e_dump_enabled() && !graphs.empty()) {
     // First graph is the dataset graph when dataset_sink_mode = True
@@ -328,7 +332,7 @@ void DebugActor::DebugOnStepEnd(OpContext<DeviceTensor> *const, const AID *, int
     }
     dump_flag_ = false;
   }
-#ifdef ENABLE_DEBUGGER
+#ifdef ENABLE_TOOL_HOOK
   auto &hookDebugger = hooker::HookDebugger::GetInstance();
   hookDebugger.HookOnStepEnd();
 #endif
