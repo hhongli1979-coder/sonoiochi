@@ -207,9 +207,9 @@ from mindspore.ops.auto_generate import avg_pool1d_ext as avg_pool1d
 # 90
 from mindspore.ops.function.nn_func import avg_pool2d_ext as avg_pool2d
 # 91
-
+from mindspore.ops.auto_generate import inplace_leaky_relu as leaky_relu_
 # 92
-from mindspore.ops.auto_generate import leaky_relu_ext as leaky_relu
+from mindspore.ops.auto_generate import leaky_relu_ext
 # 93
 from mindspore.ops.auto_generate import softplus_ext as softplus  # pylint: disable=W0611
 # 94
@@ -982,6 +982,48 @@ def adaptive_max_pool1d(input, output_size, return_indices=False):
     return ops.auto_generate.gen_ops_prim.adaptive_max_pool1d_op(input, output_size)[0]
 
 
+def leaky_relu(input, negative_slope=0.01, inplace=False):
+    r"""
+    Leaky ReLU activation function.
+
+    The activation function is defined as:
+
+    .. math::
+            \text{leaky_relu}(input) = \begin{cases}input, &\text{if } input \geq 0; \cr
+            \text{negative_slope} * input, &\text{otherwise.}\end{cases}
+
+    where :math:`negative\_slope` represents the `negative_slope` parameter.
+
+    For more details, see `Rectifier Nonlinearities Improve Neural Network Acoustic Models
+    <https://ai.stanford.edu/~amaas/papers/relu_hybrid_icml2013_final.pdf>`_.
+
+    .. warning::
+        This is an experimental optimizer API that is subject to change.
+
+    Args:
+        input (Tensor): input tensor of any shape.
+        negative_slope (Union[float, int], optional): Slope of the activation function at x < 0. Default: ``0.01`` .
+        inplace (bool, optional): Control whether to compute inplace.
+
+    Returns:
+        Tensor, has the same type and shape as the `input`.
+
+    Raises:
+        TypeError: If `negative_slope` is not a float or an int.
+        >>> from mindspore import Tensor, nn
+        >>> import numpy as np
+        >>> input = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
+        >>> output = leaky_relu(input)
+        >>> print(output)
+        [[-0.01  4.  -0.08]
+         [ 2.  -0.05.   9. ]]
+    """
+    op = leaky_relu_ext
+    if inplace is True:
+        op = leaky_relu_
+    return op(input, negative_slope)
+
+
 __all__ = [
     'conv_transpose2d',
     'max_pool2d',
@@ -1174,7 +1216,7 @@ __all__ = [
     # 92
     'leaky_relu',
     # 93
-
+    'leaky_relu_',
     # 94
     'tanh',
     # 95
