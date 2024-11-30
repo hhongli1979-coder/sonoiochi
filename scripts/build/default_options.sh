@@ -53,7 +53,6 @@ init_default_options()
   export ENABLE_VERBOSE="off"
   export ENABLE_GITEE="off"
   export ENABLE_MAKE_CLEAN="off"
-  export ENABLE_TOOL_HOOK="on"
   export X86_64_SIMD="off"
   export ARM_SIMD="off"
   export DEVICE_VERSION=""

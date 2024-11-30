@@ -50,9 +50,6 @@ build_mindspore()
     if [[ "X$ENABLE_DUMP2PROTO" = "Xon" ]]; then
         CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_DUMP_PROTO=ON"
     fi
-    if [[ "X$ENABLE_TOOL_HOOK" = "Xon" ]]; then
-        CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_TOOL_HOOK=ON"
-    fi
     if [[ "X$ENABLE_GITEE" = "Xon" ]]; then
         CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_GITEE=ON"
     fi

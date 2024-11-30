@@ -54,6 +54,7 @@ void HookDebugger::HookOnStepBegin(uint32_t device_id, const std::vector<KernelG
     registered_adapter->AdaptOnStepBegin(device_id, step_count_num, all_kernel_names, is_kbyk);
   } else {
     MS_LOG(WARNING) << "Ascend Adapter is not found! Hook Dump not validate!";
+    return;
   }
 }
 
@@ -67,6 +68,7 @@ void HookDebugger::HookOnStepEnd() {
     registered_adapter->AdaptOnStepEnd();
   } else {
     MS_LOG(WARNING) << "Ascend Adapter is not found! Hook Dump not validate!";
+    return;
   }
 }
 }  // namespace hooker
