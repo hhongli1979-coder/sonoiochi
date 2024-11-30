@@ -795,11 +795,8 @@ void InitVerboseLogLevel() {
 }
 
 void DispVerboseLogTags() {
-  MS_VLOG(VL_DISP_VLOG_TAGS) << VL_FLOW << ": start of end to end flow related log level";
-  MS_VLOG(VL_DISP_VLOG_TAGS) << VL_CORE << ": start of submodule log level";
-  MS_VLOG(VL_DISP_VLOG_TAGS) << VL_USER_CUSTOM << ": start of user defined log level";
-
   static std::map<int, std::string> used_tags = {
+    {VL_FLOW, "compile performance log"},
     {VL_ASCEND_KERNEL_SELECT, "ascend kernel select tag"},
     {VL_DISP_VLOG_TAGS, "log level for printing vlog tags already been used"},
     {VL_PRINT_DUMP_V0, "verbose level0 for print and tensordump, etc."},
