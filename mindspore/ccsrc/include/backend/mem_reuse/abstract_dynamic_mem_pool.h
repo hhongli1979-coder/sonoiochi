@@ -401,10 +401,8 @@ class BACKEND_EXPORT AbstractDynamicMemPool : virtual public DynamicMemPool {
   size_t ActualPeakStatistics() const override;
   std::unordered_map<std::string, std::size_t> BlockCountsStatistics() const override;
   std::unordered_map<std::string, std::size_t> BlockUnitSizeStatistics() const override;
-  std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>> CommonMemBlocksInfoStatistics()
-    const override;
-  std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>> PersistentMemBlocksInfoStatistics()
-    const override;
+  DeviceMemBlockInfo CommonMemBlocksInfoStatistics() const override;
+  DeviceMemBlockInfo PersistentMemBlocksInfoStatistics() const override;
   void ResetMaxMemReserved() override;
   void ResetMaxMemAllocated() override;
 
@@ -465,14 +463,8 @@ class BACKEND_EXPORT SimpleDynamicMemPool : public DynamicMemPool {
   size_t ActualPeakStatistics() const override { return 0; }
   std::unordered_map<std::string, std::size_t> BlockCountsStatistics() const override { return {}; }
   std::unordered_map<std::string, std::size_t> BlockUnitSizeStatistics() const override { return {}; }
-  std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>> CommonMemBlocksInfoStatistics()
-    const override {
-    return {};
-  }
-  std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>> PersistentMemBlocksInfoStatistics()
-    const override {
-    return {};
-  }
+  DeviceMemBlockInfo CommonMemBlocksInfoStatistics() const override { return {}; }
+  DeviceMemBlockInfo PersistentMemBlocksInfoStatistics() const override { return {}; }
   void ResetMaxMemReserved() override {}
   void ResetMaxMemAllocated() override {}
 };

@@ -24,7 +24,7 @@ namespace mindspore {
 using DeviceContext = mindspore::device::DeviceContext;
 using DeviceContextPtr = std::shared_ptr<DeviceContext>;
 using DeviceTensorStore = mindspore::runtime::DeviceTensorStore;
-using DeviceMemInfo = std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>;
+using DeviceMemBlockInfo = std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>;
 namespace {
 DeviceContextPtr GetDeviceCtx() {
   const auto &device_name = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
@@ -41,8 +41,8 @@ bool GetMemUceInfo(int32_t device_id) {
   return device_ctx->device_res_manager_->GetMemUceInfo(device_id);
 }
 
-bool GetUceLevelWithMemPoolForKbk(const DeviceMemInfo &persistent_mem_blocks_info,
-                                  const DeviceMemInfo &common_mem_blocks_info,
+bool GetUceLevelWithMemPoolForKbk(const DeviceMemBlockInfo &persistent_mem_blocks_info,
+                                  const DeviceMemBlockInfo &common_mem_blocks_info,
                                   const std::vector<std::pair<device::DeviceMemPtr, size_t>> &mem_uce_addr) {
   for (auto iter = persistent_mem_blocks_info.begin(); iter != persistent_mem_blocks_info.end(); ++iter) {
     void *persistent_block_start_addr = iter->first;
@@ -80,8 +80,8 @@ bool GetUceLevelWithMemPoolForKbk(const DeviceMemInfo &persistent_mem_blocks_inf
   return false;
 }
 
-std::string GetUceProcessStrategyForKbk(const DeviceMemInfo &persistent_mem_blocks_info,
-                                        const DeviceMemInfo &common_mem_blocks_info,
+std::string GetUceProcessStrategyForKbk(const DeviceMemBlockInfo &persistent_mem_blocks_info,
+                                        const DeviceMemBlockInfo &common_mem_blocks_info,
                                         const std::vector<std::pair<device::DeviceMemPtr, size_t>> &mem_uce_addr) {
   // Judge whether weights got uce error.
   MS_LOG(INFO) << "Start to get UCE process strategy for kbk.";

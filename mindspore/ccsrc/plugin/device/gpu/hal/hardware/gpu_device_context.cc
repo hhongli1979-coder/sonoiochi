@@ -445,13 +445,11 @@ std::unordered_map<std::string, std::size_t> GPUDeviceResManager::GetBlockUnitSi
   MS_EXCEPTION_IF_NULL(mem_manager_);
   return mem_manager_->GetBlockUnitSizeStatistics();
 }
-std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
-GPUDeviceResManager::GetCommonMemBlocksInfoStatistics() const {
+DeviceMemBlockInfo GPUDeviceResManager::GetCommonMemBlocksInfoStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   return mem_manager_->GetCommonMemBlocksInfoStatistics();
 }
-std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
-GPUDeviceResManager::GetPersistentMemBlocksInfoStatistics() const {
+DeviceMemBlockInfo GPUDeviceResManager::GetPersistentMemBlocksInfoStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   return mem_manager_->GetPersistentMemBlocksInfoStatistics();
 }

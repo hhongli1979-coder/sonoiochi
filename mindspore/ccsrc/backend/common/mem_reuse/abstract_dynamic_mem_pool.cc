@@ -1002,10 +1002,9 @@ std::unordered_map<std::string, std::size_t> AbstractDynamicMemPool::BlockUnitSi
   return block_units;
 }
 
-std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
-AbstractDynamicMemPool::CommonMemBlocksInfoStatistics() const {
+DeviceMemBlockInfo AbstractDynamicMemPool::CommonMemBlocksInfoStatistics() const {
   LockGuard lock(lock_);
-  std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>> block_infos;
+  DeviceMemBlockInfo block_infos;
   for (const auto &iter : stream_id_allocators_) {
     if (!iter.first.first) {
       const auto &mem_blocks = iter.second->mem_blocks_;
@@ -1013,17 +1012,16 @@ AbstractDynamicMemPool::CommonMemBlocksInfoStatistics() const {
         std::unordered_map<std::string, size_t> block_info;
         block_info[kBlockMemorySize] = mem_block->size_;
         block_info[kBlockStreamId] = mem_block->stream_id_;
-        block_infos[(std::string *)(mem_block->addr_)] = block_info;
+        block_infos[reinterpret_cast<char *>(mem_block->addr_)] = block_info;
       }
     }
   }
   return block_infos;
 }
 
-std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
-AbstractDynamicMemPool::PersistentMemBlocksInfoStatistics() const {
+DeviceMemBlockInfo AbstractDynamicMemPool::PersistentMemBlocksInfoStatistics() const {
   LockGuard lock(lock_);
-  std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>> block_infos;
+  DeviceMemBlockInfo block_infos;
   for (const auto &iter : stream_id_allocators_) {
     if (iter.first.first) {
       const auto &mem_blocks = iter.second->mem_blocks_;
@@ -1031,7 +1029,7 @@ AbstractDynamicMemPool::PersistentMemBlocksInfoStatistics() const {
         std::unordered_map<std::string, size_t> block_info;
         block_info[kBlockMemorySize] = mem_block->size_;
         block_info[kBlockStreamId] = mem_block->stream_id_;
-        block_infos[(std::string *)(mem_block->addr_)] = block_info;
+        block_infos[reinterpret_cast<char *>(mem_block->addr_)] = block_info;
       }
     }
   }
