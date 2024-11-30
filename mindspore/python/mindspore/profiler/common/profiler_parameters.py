@@ -46,6 +46,7 @@ class ProfilerParameters:
         "pcie": (bool, False),
         "sync_enable": (bool, True),
         "data_simplification": (bool, True),
+        "mstx": (bool, False),
         "schedule": (Schedule, Schedule(wait=0, active=1)),
         "on_trace_ready": (Optional[Callable[..., Any]], None)
     }
@@ -120,6 +121,9 @@ class ProfilerParameters:
             ),
             "with_stack": self._convert_bool_to_status(
                 self.with_stack and ProfilerActivity.CPU in self.activities
+            ),
+            "mstx": self._convert_bool_to_status(
+                self.mstx and ProfilerActivity.NPU in self.activities
             )
         }
 
