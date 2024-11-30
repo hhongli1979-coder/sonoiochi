@@ -55,7 +55,7 @@ update_submodule()
   fi
   git submodule update --init mstt
   if [[ "X$ENABLE_TOOL_HOOK" = "Xon" ]]; then
-    cp "${BASEPATH}/mstt/debug/accuracy_tools/msprobe/mindspore/dym_loader/*" "mindspore/ccsrc/debug/hooker/"
+    cp "${BASEPATH}/mstt/debug/accuracy_tools/msprobe/mindspore/dym_loader/"* "mindspore/ccsrc/debug/hooker/"
   fi
 }
 

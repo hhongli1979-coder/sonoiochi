@@ -54,6 +54,7 @@ if(NOT CMAKE_SYSTEM_NAME MATCHES "Windows")
             "${CMAKE_CURRENT_SOURCE_DIR}/hooker/acl_data_adapter.cc"
             "${CMAKE_CURRENT_SOURCE_DIR}/hooker/hook_dynamic_loader.cc"
             )
+    endif()
     file(GLOB_RECURSE _DEVICE_STATISTIC_LIST "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/device_statistic/*.cc")
 endif()
 
