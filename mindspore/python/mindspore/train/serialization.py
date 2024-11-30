@@ -523,10 +523,8 @@ def _check_save_obj_and_ckpt_file_name(save_obj, ckpt_file_name, format):
     return ckpt_file_name
 
 
-def _check_format_and_other_params(format, enc_key, enc_mode, crc_check=False, async_save=False, map_param_inc=False,
-                                   global_step_num=None):
-    param_not_default = (enc_key is not None or enc_mode != "AES-GCM" or crc_check or async_save
-                         or map_param_inc or global_step_num is not None)
+def _check_format_and_other_params(format, enc_key, enc_mode, crc_check=False, async_save=False, map_param_inc=False):
+    param_not_default = (enc_key is not None or enc_mode != "AES-GCM" or crc_check or async_save or map_param_inc)
     if format == "safetensors" and param_not_default:
         raise ValueError("For 'save_checkpoint', when format is 'safetensors', other param must be default.")
 
@@ -607,7 +605,7 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
     map_param_inc = kwargs.get('incremental', False)
     logger.info("Execute the process of saving checkpoint files.")
     global_step_num = kwargs.get('global_step_num', None)
-    _check_format_and_other_params(format, enc_key, enc_mode, crc_check, async_save, map_param_inc, global_step_num)
+    _check_format_and_other_params(format, enc_key, enc_mode, crc_check, async_save, map_param_inc)
 
     if append_dict and "__exception_save__" in append_dict:
         s1 = mindspore.hal.Stream()
@@ -689,7 +687,7 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
     if os.getenv("AITURBO") == "1":
         from aiturbo.checkpoint import aiturbo_mindspore as aiturbo
         ckpt_name = os.path.basename(ckpt_file_name)
-        aiturbo.save_ckpt(ckpt_name, global_step_num, data_list_np, crc_check)
+        aiturbo.save_ckpt(ckpt_name, global_step_num, data_list_np, crc_check, format=format)
     elif async_save:
         data_copy = copy.deepcopy(data_list)
         thr = Thread(target=_exec_save,
@@ -1368,7 +1366,7 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
         from aiturbo.checkpoint import aiturbo_mindspore as aiturbo
         ckpt_path = os.path.dirname(ckpt_file_name)
         ckpt_name = os.path.basename(ckpt_file_name)
-        np_dict = aiturbo.load_ckpt(ckpt_path, ckpt_name, rank_id, crc_check)
+        np_dict = aiturbo.load_ckpt(ckpt_path, ckpt_name, rank_id, crc_check, format=format)
         for key, value in np_dict.items():
             if crc_check and len(value) != 2:
                 raise ValueError(f"When loading a checkpoint from AITurbo, if CRC check is enabled, "
