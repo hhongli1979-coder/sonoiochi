@@ -93,11 +93,11 @@ from mindspore.ops.functional import log
 # 20
 
 # 21
-from mindspore.ops.functional import mul
+from mindspore.ops.function.math_func import mul_ext as mul
 # 22
 from mindspore.ops.functional import cumprod
 # 23
-
+from mindspore.ops.auto_generate import exp2
 # 24
 
 # 25
@@ -344,6 +344,8 @@ from mindspore.ops.function.random_func import randint_like_ext as randint_like
 from mindspore.ops.auto_generate import floor
 # 231
 from mindspore.ops.function.math_func import inverse_ext as inverse
+# 239
+from mindspore.ops.function.math_func import lerp_ext as lerp
 # 244
 from mindspore.ops.auto_generate import log1p
 # 261
@@ -1913,7 +1915,7 @@ __all__ = [
     # 22
     'cumprod',
     # 23
-
+    'exp2',
     # 24
 
     # 25
@@ -2043,7 +2045,6 @@ __all__ = [
     # 83
     'narrow',
     # 84
-
     'masked_select',
 
     # 86
@@ -2168,7 +2169,8 @@ __all__ = [
     'erfc',
     # 208
     'eye',
-
+    # 239
+    'lerp',
     # 256
     'median',
     'randperm',
@@ -2214,8 +2216,19 @@ __all__ = [
     # 406
     'allclose',
 
+    # 501
+    'addbmm',
+
+    # 502
+    'addmm',
+
     # 520
     'bincount',
+    # 526
+    'dot',
+
+    # 533
+    'frac',
 
     # 533
     'frac',

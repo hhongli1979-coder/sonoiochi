@@ -34,7 +34,7 @@ from mindspore.ops.primitive import constexpr, _primexpr
 from mindspore.ops.operations._inner_ops import TileSize
 from mindspore.ops.auto_generate import Cummin, BatchMatMul, BernoulliExt, lin_space_ext_op, BitwiseAndScalar,\
     BitwiseAndTensor, BitwiseOrScalar, BitwiseOrTensor, BitwiseXorScalar, BitwiseXorTensor, RemainderTensorTensor,\
-    RemainderTensorScalar, RemainderScalarTensor, std_mean_op, var_mean_op
+    RemainderTensorScalar, RemainderScalarTensor, std_mean_op, var_mean_op, InplaceErfinv
 from mindspore.ops import auto_generate
 from mindspore.ops.operations.math_ops import STFT
 from mindspore.ops.operations.math_ops import LuUnpack
@@ -187,7 +187,8 @@ dtype_ = P.DType()
 eps_ = P.Eps()
 erf_ = P.Erf()
 erfc_ = P.Erfc()
-erfinv_ = P.Erfinv()
+erfinv_ext_ = P.Erfinv()
+inplace_erfinv_ = InplaceErfinv()
 exp2_ = P.Pow()
 expand_dims_ = P.ExpandDims()
 fill_v2_ = P.FillV2()
@@ -201,6 +202,7 @@ invert_ = P.Invert()
 isnan_ = P.IsNan()
 lcm_ = Lcm()
 lerp_ = P.Lerp()
+lerp_scalar_ = P.LerpScalar()
 lgamma_ = P.Lgamma()
 linspace_ = P.LinSpace()
 log1p_ = P.Log1p()
@@ -2828,6 +2830,45 @@ def eps(x):
     return eps_(x)
 
 
+def erfinv_(input):
+    r"""
+    Update the `input` tensor in-place by computing the inverse error function with `input`, which is defined in the
+    range `(-1, 1)` as:
+
+    .. math::
+
+
+        erfinv(erf(input)) = input
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
+    Args:
+        input (Tensor): The input tensor to compute with.
+
+    Returns:
+
+        Tensor.
+
+    Raises:
+        TypeError: If `input` is not a Tensor.
+        TypeError: If `input.dtype` is not one of: bool, int8, int16, int32, int64, uint8, float16, float32, bfloat16.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> input = Tensor(np.array([0, 0.5, -0.9]), mindspore.float32)
+        >>> output = ops.erfinv_(input)
+        >>> print(output)
+        [ 0.          0.47693613 -1.1630869 ]
+    """
+    return inplace_erfinv_(input)
+
+
 def linspace(start, end, steps):
     r"""
     Returns a Tensor whose value is `steps` evenly spaced in the interval `start` and `end` (including `start` and
@@ -5156,6 +5197,103 @@ def addbmm(input, batch1, batch2, *, beta=1, alpha=1):
     return beta * input + alpha * (bmm_res.sum(axis=0))
 
 
+def addbmm_ext(input, batch1, batch2, *, beta=1, alpha=1):
+    r"""
+    Applies batch matrix multiplication to `batch1` and `batch2`, with a reduced add step and add `input` to the result.
+
+    The optional values `alpha` and `beta` are the matrix-matrix product between `batch1` and `batch2` and the scale
+    factor for the added tensor `input` respectively. If `beta` is 0, then `input` will be ignored.
+
+    .. math::
+        output = \beta input + \alpha (\sum_{i=0}^{b-1} {batch1_i @ batch2_i})
+
+    warning:
+        This is an experimental API that is subject to change or deletion.
+
+    Args:
+        input (Tensor): Tensor to be added.
+        batch1 (Tensor): The first batch of tensor to be multiplied.
+        batch2 (Tensor): The second batch of tensor to be multiplied.
+
+    Keyword Args:
+        beta (Union[int, float], optional): Multiplier for `input`. Default: ``1`` .
+        alpha (Union[int, float], optional): Multiplier for `batch1` @ `batch2`. Default: ``1`` .
+
+    Returns:
+        Tensor, has the same dtype as `input`.
+
+    Raises:
+        TypeError: If `alpha` or beta is not an int or float.
+        ValueError: If `batch1`, `batch2` cannot apply batch matrix multiplication.
+        ValueError: If `batch1` and `batch2` are not 3-D tensors.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> m = np.ones((3, 3)).astype(np.float32)
+        >>> arr1 = np.arange(24).astype(np.float32).reshape((2, 3, 4))
+        >>> arr2 = np.arange(24).astype(np.float32).reshape((2, 4, 3))
+        >>> a = Tensor(arr1)
+        >>> b = Tensor(arr2)
+        >>> c = Tensor(m)
+        >>> output = ops.addbmm_ext(c, a, b)
+        >>> print(output)
+        [[ 949. 1009. 1069.]
+         [1285. 1377. 1469.]
+         [1621. 1745. 1869.]]
+    """
+    return addbmm_op(input, batch1, batch2, beta, alpha)
+
+
+def addmm_ext(input, mat1, mat2, *, beta=1, alpha=1):
+    r"""
+    Performs a matrix multiplication of the 2-D matrices mat1 and mat2. The matrix input is added to the final result.
+    The formula is defined as follows:
+
+    .. math::
+        output = \beta input + \alpha (mat1 @ mat2)
+
+    warning:
+        This is an experimental API that is subject to change or deletion.
+
+    Args:
+        input (Tensor): matrix to be added, the shape must be broadcastable with mat1 @ mat2.
+        mat1 (Tensor): the first matrix to be matrix multiplied, must be 2-D Tensor, with the same shape of the input.
+        mat2 (Tensor): the second matrix to be matrix multiplied, must be 2-D Tensor, with the same shape of the input.
+
+    Keyword Args:
+        beta (Union[float, int], optional): multiplier for input. Default: ``1`` .
+        alpha (Union[float, int], optional): multiplier for :math:`mat1 @ mat2`. Default: ``1`` .
+
+    Returns:
+        Tensor, with the same dtype as `input` and the same shape as mat1 @ mat2.
+
+    Raises:
+        TypeError: If the type of `input`, `mat1` or `mat2` is not Tensor.
+        TypeError: If the types of `input`, `mat1`, `mat2` are different.
+        ValueError: If `mat1` and `mat2` are not 2-D tensors.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor, mint
+        >>> input = Tensor(np.ones([3, 3]).astype(np.float32))
+        >>> mat1 = Tensor(np.ones([3, 4]).astype(np.float32))
+        >>> mat2 = Tensor(np.ones([4, 3]).astype(np.float32))
+        >>> output =  ops.function.math_func.addmm_ext(input, mat1, mat2)
+        >>> print(output)
+        [[5. 5. 5.]
+         [5. 5. 5.]
+         [5. 5. 5.]]
+    """
+    return addmm_op(input, mat1, mat2, beta, alpha)
+
+
 def addmm(input, mat1, mat2, *, beta=1, alpha=1):
     r"""
     Multiplies matrix `mat1` and matrix `mat2`. The matrix `input` is added to the final result.
@@ -5495,6 +5633,56 @@ def lerp(input, end, weight):
         >>> print(output)
         [5.5 6. 6.5 7. ]
     """
+    return lerp_(input, end, weight)
+
+
+def lerp_ext(input, end, weight):
+    """
+    Does a linear interpolation of two tensors input and end based on a float or tensor weight.
+
+    If `weight` is a tensor, the shapes of three inputs need to be broadcast;
+    If `weight` is a float, the shapes of `input` and `end` need to be broadcast.
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
+    .. math::
+        output_{i} = input_{i} + weight_{i} * (end_{i} - input_{i})
+
+    Args:
+        input (Tensor): The tensor with the starting points. Data type must be float16 or float32.
+        end (Tensor): The tensor with the ending points. Data type must be the same as `input`.
+        weight (Union[float, Tensor]): The weight for the interpolation formula. Must be a float
+            or a scalar tensor with float16 or float32 data type.
+
+    Returns:
+        Tensor, has the same type and shape as input `input`.
+
+    Raises:
+        TypeError: If `input` or `end` is not a tensor.
+        TypeError: If `weight` is neither scalar(float) nor tensor.
+        TypeError: If dtype of `input` or `end` is neither float16 nor float32.
+        TypeError: If dtype of `weight` is neither float16 nor float32 when it is a tensor.
+        TypeError: If `input` and `end` have different data types.
+        TypeError: If `input`, `end` and `weight` have different data types when `weight` is a tensor.
+        ValueError: If `end` could not be broadcast to a tensor with shape of `input`.
+        ValueError: If `weight` could not be broadcast to tensors with shapes of `input` and `end` when it is a tensor.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> input = Tensor(np.array([1., 2., 3., 4.]), mindspore.float32)
+        >>> end = Tensor(np.array([10., 10., 10., 10.]), mindspore.float32)
+        >>> output = ops.lerp(input, end, 0.5)
+        >>> print(output)
+        [5.5 6. 6.5 7. ]
+    """
+    if isinstance(weight, float):
+        return lerp_scalar_(input, end, weight)
     return lerp_(input, end, weight)
 
 
@@ -12754,6 +12942,114 @@ def rotated_iou(boxes, query_boxes, trans=False, mode=0, is_cross=True, v_thresh
     iou = rotated_iou_op(boxes_cp, query_boxes_cp, trans, mode, is_cross, v_threshold, e_threshold)
     return cast_(iou, origin_dtype)
 
+def multi_scale_deformable_attn_function(value, shape, offset, locations, weight):
+    r"""
+    The multi-scale deformable attention mechanism fuses the feature maps of multiple perspectives.
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
+    .. note::
+        Atlas training series products are not supported.
+
+    Args:
+        value (Tensor): Feature tensor, the data type supports float32 and float16.
+            The shape is :math:`(bs, num\_keys, num\_heads, embed\_dims)`. Among them, bs is the batch size,
+            num_keys is the size of the feature map, num_heads is the number of heads, embed_dims is the
+            dimension of the fearure map, where embed_dims needs to be a multiple of ``8``.
+        shape (Tensor): Shape of feature, the data type supports int32 and int64. The shape is :math:`(num\_levels, 2)`.
+            Among them, num_levels is the number of feature maps, and 2 represents H and W respectively.
+        offset (Tensor): Offset tensor, the data type supports int32 and int64. The shape is :math:`(num\_levels)`.
+        locations (Tensor): Location tensor, the data type supports float32 and float16.
+            The shape is :math:`(bs, num\_queries, num\_heads, num\_levels, num\_points, 2)`. Among them,
+            bs is the batch size, num_queries is the number of queries, num_heads is the number of heads,
+            num_levels is the number of feature maps, num_points is the number of sampling points,
+            and ``2`` represents x and y respectively.
+        weight (Tensor): Weight tensor, the data type supports float32 and float16. The shape is
+            :math:`(bs, num\_queries, num\_heads, num\_levels, num\_points)`. Among them, bs is the batch size,
+            num_queries is the number of queries, num_heads is the number of heads, num_levels is the number
+            of feature maps, num_points is the number of sampling points.
+
+    Returns:
+        Tensor, The fused feature tensor, the data type is float32 or float16.
+        The shape is :math:`(bs, num\_queries, num\_heads*embed\_dims)`.
+
+    Raises:
+        RuntimeError: If the data type of `value` is neither float32 nor float16.
+        RuntimeError: If the data type of `shape` is neither int32 nor int64.
+        RuntimeError: If the data type of `offset` is neither int32 nor int64.
+        RuntimeError: If the data type of `locations` is neither float32 nor float16.
+        RuntimeError: If the data type of `weight` is neither float32 nor float16.
+        RuntimeError: `embed_dims` is not the multiples of ``8``.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore as ms
+        >>> import numpy as np
+        >>> value = Tensor(np.random.randn(2, 3, 4, 8), dtype=ms.float32)
+        >>> data = [[1, 2], [3, 4], [5, 6]]
+        >>> shape = ms.Tensor(data, dtype=ms.int32)
+        >>> data1 = [1, 2, 3]
+        >>> shape = ms.Tensor(data1, dtype=ms.int32)
+        >>> locations = ms.Tensor(np.random.randn(2, 3, 4, 3, 2, 2), dtype=ms.float32)
+        >>> weight = ms.Tensor(np.random.randn(2, 3, 4, 3, 2), dtype=ms.float32)
+        >>> out = ms.ops.multi_scale_deformable_attn_function(value, shape, offset, locations, weight)
+    """
+    return multi_scale_deformable_attn_op(value, shape, offset, locations, weight)
+
+def mul_ext(input, other):
+    r"""
+    Mul other value to input Tensor.
+
+    .. math::
+
+        out_{i} = input_{i} \times other_{i}
+
+    Note:
+        - When the two inputs have different shapes, they must be able to broadcast to a common shape.
+        - The two inputs comply with the implicit type conversion rules to make the data types
+          consistent.
+
+    Args:
+        input (Union[Tensor, number.Number, bool]): The first input is a number.Number or
+            a bool or a tensor whose data type is
+            `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_ or
+            `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_.
+        other (Union[Tensor, number.Number, bool]): The second input, is a number.Number or
+            a bool or a tensor whose data type is
+            `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_ or
+            `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_.
+
+    Returns:
+        Tensor with a shape that is the same as the broadcasted shape of the input `input` and `other`,
+        and the data type is the one with higher precision or higher digits among the two inputs.
+
+    Raises:
+        TypeError: If the type of `input`, `other` is not one of the following: Tensor, number.Number, bool.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import numpy as np
+        >>> import mindspore
+        >>> from mindspore import Tensor
+        >>> from mindspore import mint
+        >>> x = Tensor(np.array([2, 6, 9]).astype(np.int32))
+        >>> y = Tensor(np.array([4, 5, 6]).astype(np.float32))
+        >>> output = mint.mul(x, y)
+        >>> print(output)
+        [8. 30. 54.]
+        >>> # the data type of x is int32, the data type of y is float32,
+        >>> # and the output is the data format of higher precision float32.
+        >>> print(output.dtype)
+        Float32
+    """
+    if isinstance(other, (float, int, bool)) and isinstance(input, Tensor):
+        return muls(input, other)
+    return mul(input, other)
 
 __all__ = [
     'addn',
@@ -13034,5 +13330,6 @@ __all__ = [
     'dot',
     'batch_dot',
     'eps',
+    'multi_scale_deformable_attn_function',
 ]
 __all__.sort()

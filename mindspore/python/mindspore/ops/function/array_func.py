@@ -858,6 +858,9 @@ def fill_(input, value):
     """
     Fills `input` tensor with the specified `value` .
 
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
     Args:
         input (Tensor): The tensor to be filled.
         value (Union(Tensor, number.Number, bool)): Value to fill the `input` .
@@ -896,6 +899,58 @@ def fill_(input, value):
     if isinstance(value, Tensor):
         return inplace_fill_tensor(input, value)
     raise TypeError(f"For 'ops.fill_', 'value' must be a number or Tensor, but got {type(value)}.")
+
+
+def masked_fill_(input, mask, value):
+    """
+    Fills elements of Tensor with `value` where `mask` is True.
+    The shapes of `input` and `mask` need to be the same or broadcastable.
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
+    Args:
+        input (Tensor): The tensor to be filled.
+        mask (Tensor[bool]): The boolean mask.
+        value (Union[Number, Tensor]): Value to fill the `input` .
+
+    Returns:
+        Tensor.
+
+    Raises:
+        TypeError: If the `input` or the `mask` is not a tensor.
+        TypeError: If `value` is neither Number nor Tensor.
+        RunTimeError: If the data type of `input` or `value` is not supported.
+        RunTimeError: If the `value` is a tensor but not a 0-D tensor.
+        RunTimeError: If the shapes of input and mask could not be broadcast.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore import ops
+        >>> x = ops.zeros((3, 3))
+        >>> print(x)
+        [[0. 0. 0.]
+         [0. 0. 0.]
+         [0. 0. 0.]]
+        >>> mask = mindspore.Tensor([[True, False, False], [True, False, False], [True, False, False]])
+        >>> output = ops.masked_fill_(x, mask, 1.0)
+        >>> print(output)
+        [[1. 0. 0.]
+         [1. 0. 0.]
+         [1. 0. 0.]]
+        >>> print(x)
+        [[1. 0. 0.]
+         [1. 0. 0.]
+         [1. 0. 0.]]
+    """
+    if isinstance(value, (int, float, bool)):
+        return masked_fill_scalar_(input, mask, value)
+    if isinstance(value, Tensor):
+        return  masked_fill_tensor_(input, mask, value)
+    raise TypeError(f"For 'ops.masked_fill_', 'value' must be a number or Tensor, but got {type(value)}.")
 
 
 def full(size, fill_value, *, dtype=None):  # pylint: disable=redefined-outer-name
