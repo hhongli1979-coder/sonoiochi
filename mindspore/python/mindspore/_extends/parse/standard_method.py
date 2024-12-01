@@ -4102,6 +4102,16 @@ def erfinv(input):
     return F.erfinv(input)
 
 
+# def erfinv_(input):
+#     r"""
+#     For details, please refer to :func:`mindspore.Tensor.erfinv_`.
+#
+#     .. warning::
+#         This is an experimental API that is subject to change or deletion.
+#     """
+#     return F.erfinv_(input)
+
+
 def less_equal(input, other):
     r"""
     Computes the boolean value of :math:`input\_x <= other` element-wise.
@@ -4464,6 +4474,16 @@ def uniform(input, from_=0., to=1., generator=None):
     Generates random numbers in the half-open interval [from_, to).
     """
     return F.uniform_ext(input, from_, to, generator)
+
+
+# def uniform_(input, from_=0, to=1, generator=None):
+#     r"""
+#     For details, please refer to :func:`mindspore.Tensor.uniform_`.
+#
+#     .. warning::
+#         This is an experimental API that is subject to change or deletion.
+#     """
+#     return F.uniform_(input, from_, to, generator)
 
 
 def amin(input, axis=None, keep_dims=False):
