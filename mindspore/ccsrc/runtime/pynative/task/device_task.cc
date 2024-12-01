@@ -57,7 +57,7 @@ void DeviceLaunchTask::Run() {
 
 void PyBoostDeviceTask::Run() {
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeDeviceTask,
-                                     kProfilerNamePyboost, false, false, task_id_);
+                                     op_name_ + kProfilerNamePyboost, false, false, task_id_);
   if (run_func_) {
     run_func_();
   } else {

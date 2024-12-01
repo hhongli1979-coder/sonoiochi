@@ -21,6 +21,7 @@
 #include <vector>
 
 #include "common/kernel.h"
+#include "mindspore/ccsrc/pyboost/op_runner.h"
 
 namespace mindspore {
 namespace kernel {
@@ -28,6 +29,28 @@ KernelModPtr InternalKernelBuild(const AnfNodePtr &anf_node);
 void GetValidKernelBuildInfoWithInternalFormat(const AnfNodePtr &node, std::vector<std::string> *input_formats,
                                                std::vector<std::string> *output_formats);
 bool IsEnableInternalNode(const AnfNodePtr &node);
+void InternalKernelCall(const std::shared_ptr<pyboost::OpRunner> &op, const ValuePtrList input_values);
+
+template <typename T>
+ValuePtr ConvertValue(const std::optional<T> &t) {
+  if (t.has_value()) {
+    return t.value();
+  }
+  return mindspore::kNone;
+}
+
+template <typename T>
+ValuePtr ConvertValue(const T &t) {
+  return t;
+}
+
+template <typename... Args>
+void InternalAscendCall(const std::shared_ptr<pyboost::OpRunner> &op, const Args &...args) {
+  ValuePtrList input_values;
+  input_values.reserve(sizeof...(args));
+  (input_values.emplace_back(ConvertValue(args)), ...);
+  return InternalKernelCall(op, input_values);
+}
 }  // namespace kernel
 }  // namespace mindspore
 
