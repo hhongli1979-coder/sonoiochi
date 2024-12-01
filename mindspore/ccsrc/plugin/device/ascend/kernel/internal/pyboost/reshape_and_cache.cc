@@ -21,11 +21,11 @@
 
 namespace mindspore {
 namespace kernel {
-acme::AcmeOpPtr AcmeReshapeAndCache::CreateKernel(const acme::InputsImmutableInfoList &inputs_ii,
-                                                  const acme::OutputsImmutableInfoList &outputs_ii,
-                                                  const std::vector<KernelTensor *> &ms_inputs,
-                                                  const std::vector<KernelTensor *> &ms_outputs) {
-  return acme::CreateReshapeAndCacheOp(inputs_ii, outputs_ii, acme::kAcmeReshapeAndCacheOpName);
+acme::AcmeOpPtr AcmeReshapeAndCache::CreateKernel(const acme::InputsImmutableInfoList &inputs,
+                                                  const acme::OutputsImmutableInfoList &outputs,
+                                                  const std::vector<tensor::BaseTensorPtr> &ms_inputs,
+                                                  const std::vector<tensor::BaseTensorPtr> &ms_outputs) {
+  return acme::CreateReshapeAndCacheOp(inputs, outputs, acme::kAcmeReshapeAndCacheOpName);
 }
 MS_ACME_KERNEL_INFO_FACTORY_REG(ReshapeAndCache, acme::kAcmeReshapeAndCacheOpName, AcmeReshapeAndCache);
 }  // namespace kernel
