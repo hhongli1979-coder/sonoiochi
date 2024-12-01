@@ -200,6 +200,7 @@ from .math_func import (
     tensor_le,
     le,
     lerp,
+    lerp_ext,
     norm,
     vector_norm,
     matrix_norm,
@@ -451,6 +452,7 @@ from .math_func import (
     isnan_ext,
     batch_dot,
     eps,
+    multi_scale_deformable_attn_function,
 )
 from .nn_func import (
     adaptive_avg_pool1d,

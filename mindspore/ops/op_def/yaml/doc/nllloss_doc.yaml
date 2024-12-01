@@ -55,19 +55,14 @@ nllloss:
             - **total_weight** (Tensor) - The `total_weight` is a scalar. The data type is the same with that of `weight`.
        
         Supported Platforms:
-            ``Ascend`` ``GPU`` ``CPU``
+            ``Ascend``
     
         Examples:
             >>> import numpy as np
-            >>> from mindspore import Tensor, ops
-            >>> logits = Tensor(np.array([[0.5488135, 0.71518934],
+            >>> from mindspore import Tensor, mint
+            >>> input = Tensor(np.array([[0.5488135, 0.71518934],
             ...                           [0.60276335, 0.5448832],
             ...                           [0.4236548, 0.6458941]]).astype(np.float32))
-            >>> labels = Tensor(np.array([0, 0, 0]).astype(np.int32))
+            >>> target = Tensor(np.array([0, 0, 0]).astype(np.int32))
             >>> weight = Tensor(np.array([0.3834415, 0.79172504]).astype(np.float32))
-            >>> nll_loss = ops.NLLLoss(reduction="mean")
-            >>> loss, weight = nll_loss(logits, labels, weight)
-            >>> print(loss)
-            -0.52507716
-            >>> print(weight)
-            1.1503246
+            >>> output = mint.nn.functional.nll_loss(input, target, weight, ignore_index=-100, reduction="mean")

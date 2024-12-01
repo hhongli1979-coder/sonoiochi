@@ -14,23 +14,27 @@
  * limitations under the License.
  */
 
+mindspore/ops/infer/ops_func_impl/fmod_scalar.h
 #ifndef MINDSPORE_OPS_INFER_OPS_FUNC_IMPL_FMOD_SCALAR_H_
 #define MINDSPORE_OPS_INFER_OPS_FUNC_IMPL_FMOD_SCALAR_H_
 
 #include <vector>
+:mindspore/ops/infer/ops_func_impl/squeeze.h
 #include "ops/ops_func_impl/op_func_impl.h"
 
 namespace mindspore {
 namespace ops {
+:mindspore/ops/infer/ops_func_impl/fmod_scalar.h
 class OPS_API FmodScalarFuncImpl : public OpFuncImpl {
+:mindspore/ops/infer/ops_func_impl/squeeze.h
  public:
   BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
   TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
-  // simply infer
-  ShapeArray InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const override;
-  TypePtrList InferType(const PrimitivePtr &primitive, const ValuePtrList &input_values) const override;
 };
+class OPS_API SqueezeViewFuncImpl : public SqueezeFuncImpl {};
 }  // namespace ops
 }  // namespace mindspore
 
+:mindspore/ops/infer/ops_func_impl/fmod_scalar.h
 #endif  // MINDSPORE_OPS_INFER_OPS_FUNC_IMPL_FMOD_SCALAR_H_
+:mindspore/ops/infer/ops_func_impl/squeeze.h
