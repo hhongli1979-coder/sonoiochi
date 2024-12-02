@@ -52,6 +52,8 @@ class GroupedMatmulInfo : public OperatorInfo {
   size_t split_item_ = 3;
   size_t mat_x_dimension_ = 0;
   size_t mat_w_dimension_ = 0;
+  bool transpose_x_ = false;
+  bool transpose_w_ = false;
   Shape origin_dev_matrix_shape_;
 };
 using GroupedMatmulInfoPtr = std::shared_ptr<GroupedMatmulInfo>;

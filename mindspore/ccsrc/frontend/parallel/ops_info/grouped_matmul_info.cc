@@ -55,6 +55,8 @@ constexpr size_t kInputAntiquantOffset = 6;
 constexpr size_t kInputGroupList = 7;
 // attr
 constexpr size_t kInputSplitItem = 8;
+constexpr size_t kInputTransposeX = 10;
+constexpr size_t kInputTransposeWeight = 11;
 // output
 constexpr size_t kOutputY = 0;
 // TensorShape
@@ -87,6 +89,16 @@ Status GroupedMatmulInfo::GetAttrs() {
     return FAILED;
   }
 
+  ValuePtr transpose_x_ptr = input_value_.at(kInputTransposeX);
+  if (transpose_x_ptr != nullptr) {
+    transpose_x_ = GetValue<bool>(transpose_x_ptr);
+  }
+
+  ValuePtr transpose_w_ptr = input_value_.at(kInputTransposeWeight);
+  if (transpose_w_ptr != nullptr) {
+    transpose_w_ = GetValue<bool>(transpose_w_ptr);
+  }
+
   return SUCCESS;
 }
 
@@ -108,7 +120,9 @@ Status GroupedMatmulInfo::CheckStrategy(const StrategyPtr &strategy) {
       return FAILED;
     }
 
-    if (mat_x_strategy[i].back() != mat_w_strategy[i].at(SECOND_FROM_END(mat_w_size))) {
+    size_t x_dim = transpose_x_ ? SECOND_FROM_END(mat_x_size) : LAST_INDEX(mat_x_size);
+    size_t w_dim = transpose_w_ ? LAST_INDEX(mat_w_size) : SECOND_FROM_END(mat_w_size);
+    if (mat_x_strategy[i].at(x_dim) != mat_w_strategy[i].at(w_dim)) {
       // for example: mat_x_strategy[i]:[2,4,16], mat_w_strategy[i]:[8,16,32], [16] in the example
       MS_LOG(ERROR) << name_ << ": Invalid strategy for mat_x " << ShapeToString(mat_x_strategy[i]) << " and mat_w "
                     << ShapeToString(mat_w_strategy[i]) << ". The shard num of first input's column is "
@@ -133,14 +147,23 @@ Status GroupedMatmulInfo::InferDevMatrixShape() {
   // mat_x_strategy: [bs, N,  h] or [N, h]
   // mat_b_strategy: [E,  h, 4h] or [h, 4h]
   // cur dev_matrix_shape: [bs, N] or [N],  only use mat_x_stra
-  for (size_t i = 0; i < mat_x_size - 1; i++) {
+  for (size_t i = 0; i < SECOND_FROM_END(mat_x_size); i++) {
     common_shape.push_back(mat_x_strategy.at(i));  // [2] in the example
   }
 
-  // mat_x_strategy: [bs, N, h] or [N, h]   x   mat_b_strategy: [E, h, 4h] or [h, 4h]
-  // cur dev_matrix_shape: [bs, N, h, 4h] or [N, h, 4h]
-  common_shape.push_back(mat_w_strategy.at(SECOND_FROM_END(mat_w_size)));
-  common_shape.push_back(mat_w_strategy.back());
+  if (transpose_x_) {
+    common_shape.push_back(mat_x_strategy.back());
+    common_shape.push_back(mat_x_strategy.at(SECOND_FROM_END(mat_x_size)));
+  } else {
+    common_shape.push_back(mat_x_strategy.at(SECOND_FROM_END(mat_x_size)));  // [4] in the example
+    common_shape.push_back(mat_x_strategy.back());                           // [16] in the example
+  }
+
+  if (transpose_w_) {
+    common_shape.push_back(mat_w_strategy.at(SECOND_FROM_END(mat_w_size)));
+  } else {
+    common_shape.push_back(mat_w_strategy.back());  // [32] in the example
+  }
 
   dev_matrix_shape_ = common_shape;
   origin_dev_matrix_shape_ = dev_matrix_shape_;
@@ -185,8 +208,15 @@ Status GroupedMatmulInfo::InferTensorMap() {
 
   // x: [bs, N, h] or [N, h] --> {3, 2, 1} or {2, 1}
   Shape x_tensor_map_idx;
-  for (size_t i = size - 1; i >= 1; i--) {
+  for (size_t i = size - 1; i >= 3; i--) {
     x_tensor_map_idx.emplace_back(i);
+  }
+  if (transpose_x_) {
+    x_tensor_map_idx.emplace_back(1);
+    x_tensor_map_idx.emplace_back(2);
+  } else {
+    x_tensor_map_idx.emplace_back(2);
+    x_tensor_map_idx.emplace_back(1);
   }
   std::vector<ShapeBasePtr> x_tensorist_map_idx;
   for (size_t i = 0; i < inputs_shape_new_[kInputX]->size(); i++) {
@@ -199,8 +229,13 @@ Status GroupedMatmulInfo::InferTensorMap() {
   if (inputs_shape_new_[kInputWeight]->GetElement(0)->size() == gmmTensor3D) {
     weight_tensor_map_idx.emplace_back(-1);
   }
-  weight_tensor_map_idx.emplace_back(1);
-  weight_tensor_map_idx.emplace_back(0);
+  if (transpose_w_) {
+    weight_tensor_map_idx.emplace_back(0);
+    weight_tensor_map_idx.emplace_back(1);
+  } else {
+    weight_tensor_map_idx.emplace_back(1);
+    weight_tensor_map_idx.emplace_back(0);
+  }
   std::vector<ShapeBasePtr> weight_tensorlist_map_idx;
   for (size_t i = 0; i < inputs_shape_new_[kInputWeight]->size(); i++) {
     weight_tensorlist_map_idx.emplace_back(std::make_shared<ShapeValue>(weight_tensor_map_idx));

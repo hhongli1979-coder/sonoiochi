@@ -62,19 +62,29 @@ void GroupedMatmulAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &in
                          inputs.begin() + dyn_input_idx[kInputAntiquantScaleIdx]);
   antiquant_offset.assign(inputs.begin() + dyn_input_idx[kInputAntiquantScaleIdx],
                           inputs.begin() + dyn_input_idx[kInputAntiquantOffsetIdx]);
-  auto group_list_tensor = *(inputs.end() - kIndex3);
+  auto group_list_tensor = *(inputs.end() - kIndex5);
   MS_EXCEPTION_IF_NULL(group_list_tensor);
 
-  auto split_item_tensor = *(inputs.end() - kIndex2);
+  auto split_item_tensor = *(inputs.end() - kIndex4);
   MS_EXCEPTION_IF_NULL(split_item_tensor);
   int64_t split_item = split_item_tensor->GetValueWithCheck<int64_t>();
 
-  auto group_type_tensor = *(inputs.end() - kIndex1);
+  auto group_type_tensor = *(inputs.end() - kIndex3);
   MS_EXCEPTION_IF_NULL(group_type_tensor);
   int64_t group_type = group_type_tensor->GetValueWithCheck<int64_t>();
 
-  GetWorkspaceForResize(x, weight, bias, scale, offset, antiquant_scale, antiquant_offset, group_list_tensor,
-                        split_item, group_type, outputs);
+  auto transpose_x_tensor = *(inputs.end() - kIndex2);
+  MS_EXCEPTION_IF_NULL(transpose_x_tensor);
+  bool transpose_x = transpose_x_tensor->GetValueWithCheck<bool>();
+  input_x_ = std::pair<std::vector<KernelTensor *>, bool>(x, transpose_x);
+
+  auto transpose_weight_tensor = *(inputs.end() - kIndex1);
+  MS_EXCEPTION_IF_NULL(transpose_weight_tensor);
+  bool transpose_weight = transpose_weight_tensor->GetValueWithCheck<bool>();
+  input_weight_ = std::pair<std::vector<KernelTensor *>, bool>(weight, transpose_weight);
+
+  GetWorkspaceForResize(input_x_, input_weight_, bias, scale, offset, antiquant_scale, antiquant_offset,
+                        group_list_tensor, split_item, group_type, outputs);
 }
 
 bool GroupedMatmulAscend::Launch(const std::vector<KernelTensor *> &inputs,
@@ -108,19 +118,22 @@ bool GroupedMatmulAscend::Launch(const std::vector<KernelTensor *> &inputs,
                          inputs.begin() + dyn_input_idx[kInputAntiquantScaleIdx]);
   antiquant_offset.assign(inputs.begin() + dyn_input_idx[kInputAntiquantScaleIdx],
                           inputs.begin() + dyn_input_idx[kInputAntiquantOffsetIdx]);
-  auto group_list_tensor = *(inputs.end() - kIndex3);
+  auto group_list_tensor = *(inputs.end() - kIndex5);
   MS_EXCEPTION_IF_NULL(group_list_tensor);
 
-  auto split_item_tensor = *(inputs.end() - kIndex2);
+  auto split_item_tensor = *(inputs.end() - kIndex4);
   MS_EXCEPTION_IF_NULL(split_item_tensor);
   int64_t split_item = split_item_tensor->GetValueWithCheck<int64_t>();
 
-  auto group_type_tensor = *(inputs.end() - kIndex1);
+  auto group_type_tensor = *(inputs.end() - kIndex3);
   MS_EXCEPTION_IF_NULL(group_type_tensor);
   int64_t group_type = group_type_tensor->GetValueWithCheck<int64_t>();
 
-  RunOp(stream_ptr, workspace, x, weight, bias, scale, offset, antiquant_scale, antiquant_offset, group_list_tensor,
-        split_item, group_type, outputs);
+  input_x_.first = x;
+  input_weight_.first = weight;
+
+  RunOp(stream_ptr, workspace, input_x_, input_weight_, bias, scale, offset, antiquant_scale, antiquant_offset,
+        group_list_tensor, split_item, group_type, outputs);
   return true;
 }
 

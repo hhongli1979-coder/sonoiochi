@@ -39,12 +39,19 @@ class OPS_API GroupedMatmulFuncImpl : public OpFuncImpl {
   void CheckInputType(const std::vector<AbstractBasePtr> &input_args, const std::string &op_name,
                       const std::string &input_name, const size_t input_idx, const std::set<TypePtr> &check_list) const;
   void CheckXWShapeForSingle(const std::string &op_name, const std::vector<int64_t> &x_shape,
-                             const std::vector<int64_t> &w_shape) const;
+                             const std::vector<int64_t> &w_shape, bool transpose_x, bool transpose_w) const;
   void CheckXWShapeForMulti(const std::string &op_name, const std::vector<int64_t> &x_shape,
-                            const std::vector<int64_t> &w_shape, const size_t idx) const;
+                            const std::vector<int64_t> &w_shape, const size_t idx, bool transpose_x,
+                            bool transpose_w) const;
   int64_t GetInt64Attr(const std::vector<AbstractBasePtr> &input_args, const size_t idx, const std::string &op_name,
                        const string &attr_name) const;
   std::vector<std::vector<int64_t>> GetTupleShape(abstract::AbstractTuplePtr tuple_ptr) const;
+  std::vector<BaseShapePtr> InferShapeForSingle(const std::vector<ShapeVector> &tuple_x_shape,
+                                                const std::vector<ShapeVector> &tuple_w_shape, bool transpose_x,
+                                                bool transpose_weight, const std::string &op_name) const;
+  std::vector<BaseShapePtr> InferShapeForMulti(const std::vector<ShapeVector> &tuple_x_shape,
+                                               const std::vector<ShapeVector> &tuple_w_shape, bool transpose_x,
+                                               bool transpose_weight, const std::string &op_name) const;
 };
 }  // namespace ops
 }  // namespace mindspore

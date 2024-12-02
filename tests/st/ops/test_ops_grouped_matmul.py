@@ -38,6 +38,9 @@ from tests.mark_utils import arg_mark
 # 8.group_list:          Tensor
 # -----------------Attr-----------------
 # split_item:            int(0/1/2/3, current only support 0/3)
+# group_type:            int(-1/0/1/2, current only support -1/0)
+# transpose_x:           bool
+# transpose_weight:      bool
 # ------------------------------
 # y:                     TensorList ((N, 4h), ) or ((bs, N, 4h), )
 
@@ -77,9 +80,9 @@ def split_w(w):
 
 
 class GroupedMatmulNet(Cell):
-    def __init__(self, split_item=3, group_type=-1):
+    def __init__(self, split_item=3, group_type=-1, transpose_x=False, transpose_weight=False):
         super().__init__()
-        self.gmm = GroupedMatmul(split_item, group_type)
+        self.gmm = GroupedMatmul(split_item, group_type, transpose_x, transpose_weight)
 
     def construct(self, x, weight, bias=None, scale=None, offset=None, antiquant_scale=None, antiquant_offset=None,
                   group_list=None):
@@ -449,6 +452,104 @@ def test_grouped_matmul_x2d_w2d_splititem0_grouptypeneg1_none_a16w8_case6(mode):
     # compare
     np.testing.assert_allclose(except0, res[0].asnumpy(), atol=5e-3, rtol=5e-3)
     np.testing.assert_allclose(except1, res[1].asnumpy(), atol=5e-3, rtol=5e-3)
+
+
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@pytest.mark.parametrize('mode', ['GE', 'KBK', 'pynative'])
+def test_grouped_matmul_x6d_w2d_splititem0_grouptypeneg1_wt_none_case7(mode):
+    """
+    Feature: Test grouped_matmul
+    Description: semi_auto_parallel
+    Expectation: shape is as expected.
+    """
+    context.set_context(device_target="Ascend")
+    if mode == 'KBK':
+        ms.set_context(mode=ms.GRAPH_MODE)
+        ms.set_context(jit_level='O0')
+    elif mode == 'GE':
+        ms.context.set_context(mode=ms.GRAPH_MODE)
+        ms.set_context(jit_level='O2')
+    elif mode == 'pynative':
+        ms.set_context(mode=ms.PYNATIVE_MODE)
+    gmm_net = GroupedMatmulNet(split_item=0, group_type=-1, transpose_x=False, transpose_weight=True)
+
+    # (16, 256) * (256, 128)   (127, 88) * (88, 64)
+    M0 = 16
+    K0 = 256
+    N0 = 128
+
+    M1 = 127
+    K1 = 88
+    N1 = 64
+
+    # numpy calculate
+    np_x0 = np.random.uniform(0.1, 2, size=[2, 3, 4, 5, M0, K0]).astype(np.float16)
+    np_w0 = np.random.uniform(0.1, 1, size=[N0, K0]).astype(np.float16)
+
+    np_x1 = np.random.uniform(0.1, 2, size=[2, 3, 4, 5, M1, K1]).astype(np.float16)
+    np_w1 = np.random.uniform(0.1, 1, size=[N1, K1]).astype(np.float16)
+
+    except0 = np.matmul(np_x0, np_w0.T)
+    except1 = np.matmul(np_x1, np_w1.T)
+
+    # ms calculate
+    x = [ms.Tensor(np_x0), ms.Tensor(np_x1)]
+    w = [ms.Tensor(np_w0), ms.Tensor(np_w1)]
+
+    res = gmm_net(x, w)
+
+    # compare
+    np.testing.assert_allclose(except0, res[0].asnumpy(), rtol=1e-3)
+    np.testing.assert_allclose(except1, res[1].asnumpy(), rtol=1e-3)
+
+
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@pytest.mark.parametrize('mode', ['GE', 'KBK', 'pynative'])
+def test_grouped_matmul_x2d_w3d_b2d_splititem3_grouptype0_wt_none_case8(mode):
+    """
+    Feature: Test grouped_matmul
+    Description: semi_auto_parallel
+    Expectation: shape is as expected.
+    """
+    context.set_context(device_target="Ascend")
+    if mode == 'KBK':
+        ms.set_context(mode=ms.GRAPH_MODE)
+        ms.set_context(jit_level='O0')
+    elif mode == 'GE':
+        ms.context.set_context(mode=ms.GRAPH_MODE)
+        ms.set_context(jit_level='O2')
+    elif mode == 'pynative':
+        ms.set_context(mode=ms.PYNATIVE_MODE)
+    gmm_net = GroupedMatmulNet(split_item=3, group_type=0, transpose_x=False, transpose_weight=True)
+
+    M0 = 32
+    K0 = 256
+    N0 = 128
+    E0 = 8
+    group_list_np = [1, 3, 10, 14, 18, 22, 24, M0]
+
+    # numpy calculate
+    np_x_all = np.random.uniform(0.1, 2, size=[M0, K0]).astype(np.float16)
+    np_w_all = np.random.uniform(0.1, 1, size=[E0, N0, K0]).astype(np.float16)
+    np_b_all = np.random.uniform(0.1, 1, size=[E0, N0]).astype(np.float16)
+
+    np_x = split_x(np_x_all, group_list_np)  # use group_list split x. [(G0, N0), (G1, N0)....(GN, N0)]
+    np_w = split_w(np_w_all)  # [(K0, N0), (K0, N0)....(K0, N0)]
+    np_b = split_w(np_b_all)
+
+    res_np = [np.matmul(x0, w0.T) + b0 for x0, w0, b0 in zip(np_x, np_w, np_b)]
+    except_np = np.concatenate(res_np, axis=0)
+
+    # ms calculate
+    x = [ms.Tensor(np_x_all)]  # [M0, K0]
+    w = [ms.Tensor(np_w_all)]  # after cann update 0515, w should be a [3DTensor,]
+    b = [ms.Tensor(np_b_all)]
+
+    group_list = ms.Tensor(group_list_np, dtype=mstype.int64)
+
+    res = gmm_net(x, w, b, group_list=group_list)
+
+    np.testing.assert_allclose(except_np, res[0].asnumpy(), rtol=1e-3)
 
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')

@@ -177,6 +177,16 @@ void GatherInfo(const std::vector<mindspore::kernel::KernelTensor *> &tensor_lis
   }
 }
 
+void GatherInfo(const std::pair<std::vector<mindspore::kernel::KernelTensor *>, bool> &tensor_list_and_trans) {
+  auto tensor_list = tensor_list_and_trans.first;
+  auto trans = tensor_list_and_trans.second;
+  for (auto tensor : tensor_list) {
+    GatherInfo(tensor);
+  }
+  // trans
+  MemcpyToBuf(&trans, 1);
+}
+
 void GatherInfo(const ScalarPtr &scalar) {
   if (scalar == nullptr) {
     MemcpyToBuf("None", kSizeFive);
@@ -487,6 +497,16 @@ void GatherHash(const std::vector<mindspore::kernel::KernelTensor *> &tensor_lis
   for (auto tensor : tensor_list) {
     GatherHash(tensor);
   }
+}
+
+void GatherHash(const std::pair<std::vector<mindspore::kernel::KernelTensor *>, bool> &tensor_list_and_trans) {
+  auto tensor_list = tensor_list_and_trans.first;
+  auto trans = tensor_list_and_trans.second;
+  for (auto tensor : tensor_list) {
+    GatherHash(tensor);
+  }
+  // trans
+  MemcpyToBuf(&trans, 1);
 }
 
 void GatherHash(const mindspore::tensor::TensorPtr &tensor) { Gather(tensor); }

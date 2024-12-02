@@ -31,7 +31,8 @@ void GroupedMatmulCPUCustomize(const std::shared_ptr<OpRunner> &op, const ValueT
                                const std::optional<ValueTuplePtr> &antiquant_scale_tensor_list,
                                const std::optional<ValueTuplePtr> &antiquant_offset_tensor_list,
                                const std::optional<BaseTensorPtr> &group_list, const Int64ImmPtr &split_item,
-                               const Int64ImmPtr &group_type) {
+                               const Int64ImmPtr &group_type, const BoolImmPtr &transpose_x,
+                               const BoolImmPtr &transpose_weight) {
   MS_LOG(DEBUG) << "Call start";
 
   MS_LOG(DEBUG) << "Launch end";

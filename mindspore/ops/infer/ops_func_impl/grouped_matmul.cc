@@ -45,6 +45,8 @@ constexpr size_t kGmmInputGroupList = 7;
 // attr
 constexpr size_t kGmmInputSplitItem = 8;
 constexpr size_t kGmmInputGroupType = 9;
+constexpr size_t kGMMInputTransposeX = 10;
+constexpr size_t kGMMInputTransposeWeight = 11;
 // TensorShape
 constexpr size_t gmmTensor2D = 2;
 constexpr size_t gmmTensor3D = 3;
@@ -83,7 +85,8 @@ void GroupedMatmulFuncImpl::CheckSplitItemAndGroupType(const std::string &op_nam
 }
 
 void GroupedMatmulFuncImpl::CheckXWShapeForSingle(const std::string &op_name, const ShapeVector &x_shape,
-                                                  const ShapeVector &w_shape) const {
+                                                  const ShapeVector &w_shape, bool transpose_x,
+                                                  bool transpose_w) const {
   if (x_shape.size() != gmmTensor2D) {
     MS_EXCEPTION(ValueError) << "For '" << op_name
                              << "', when split_item is 3, the x[0] must be 2D Tensor. But x[0] shape :" << x_shape;
@@ -92,14 +95,17 @@ void GroupedMatmulFuncImpl::CheckXWShapeForSingle(const std::string &op_name, co
     MS_EXCEPTION(ValueError) << "For '" << op_name
                              << "', when split_item is 3, the w[0] must be 3D Tensor. But w[0] shape :" << w_shape;
   }
-  if (x_shape[1] != w_shape[1]) {
+  size_t x_dim = transpose_x ? kDim0 : kDim1;
+  size_t w_dim = transpose_w ? kDim2 : kDim1;
+  if (x_shape[x_dim] != w_shape[w_dim]) {
     MS_EXCEPTION(ValueError) << "For '" << op_name << "', x[0] shape should be (m, n), w[0] shape show be(e, n, k)."
                              << "But x[0] shape: " << x_shape << ", w[0] shape: " << w_shape;
   }
 }
 
 void GroupedMatmulFuncImpl::CheckXWShapeForMulti(const std::string &op_name, const ShapeVector &x_shape,
-                                                 const ShapeVector &w_shape, const size_t idx) const {
+                                                 const ShapeVector &w_shape, const size_t idx, bool transpose_x,
+                                                 bool transpose_w) const {
   if (x_shape.size() < gmmTensor2D || x_shape.size() > gmmTensor6D) {
     MS_EXCEPTION(ValueError) << "For '" << op_name << "', when split_item is 0, the tensor in x must be 2-6D. But"
                              << idx << "th tensor in x, shape is : " << x_shape;
@@ -108,7 +114,9 @@ void GroupedMatmulFuncImpl::CheckXWShapeForMulti(const std::string &op_name, con
     MS_EXCEPTION(ValueError) << "For '" << op_name << "', when split_item is 0, the tensor in x must be 2-6D. But"
                              << idx << "th tensor in x, shape is : " << x_shape;
   }
-  if (x_shape.back() != w_shape[0]) {
+  size_t x_dim = transpose_x ? x_shape.size() - 2 : x_shape.size() - 1;
+  size_t w_dim = transpose_w ? kDim1 : kDim0;
+  if (x_shape[x_dim] != w_shape[w_dim]) {
     MS_EXCEPTION(ValueError) << "For '" << op_name
                              << "' The back in x[i] shape should be equal to the first in w[i] shape. But x[" << idx
                              << "] shape : " << x_shape << ", w[" << idx << "] shape : " << w_shape;
@@ -139,6 +147,7 @@ std::vector<ShapeVector> GroupedMatmulFuncImpl::GetTupleShape(abstract::Abstract
   }
   return tuple_shape;
 }
+
 int64_t GroupedMatmulFuncImpl::GetInt64Attr(const std::vector<AbstractBasePtr> &input_args, const size_t idx,
                                             const std::string &op_name, const string &attr_name) const {
   MS_EXCEPTION_IF_NULL(input_args[idx]);
@@ -154,6 +163,64 @@ int64_t GroupedMatmulFuncImpl::GetInt64Attr(const std::vector<AbstractBasePtr> &
   auto attr_value = static_cast<int64_t>(attr_opt.value());
   return attr_value;
 }
+
+std::vector<BaseShapePtr> GroupedMatmulFuncImpl::InferShapeForSingle(const std::vector<ShapeVector> &tuple_x_shape,
+                                                                     const std::vector<ShapeVector> &tuple_w_shape,
+                                                                     bool transpose_x, bool transpose_weight,
+                                                                     const std::string &op_name) const {
+  if (tuple_x_shape.size() != 1 || tuple_w_shape.size() != 1) {
+    MS_EXCEPTION(ValueError) << "For '" << op_name << "', when split_item is 3. the size of x or weight only be 1."
+                             << "But x size: " << tuple_x_shape.size() << ", weight size: " << tuple_w_shape.size();
+  }
+
+  ShapeVector x_shape = tuple_x_shape[0];
+  ShapeVector w_shape = tuple_w_shape[0];
+  if (IsDynamicRank(x_shape) || IsDynamicRank(w_shape)) {
+    auto any_shape =
+      std::make_shared<abstract::TensorShape>(std::vector<int64_t>{abstract::TensorShape::kShapeRankAny});
+    std::vector<BaseShapePtr> output_shapes = {any_shape};
+    return output_shapes;
+  }
+  CheckXWShapeForSingle(op_name, x_shape, w_shape, transpose_x, transpose_weight);
+  auto x_dim = transpose_x ? kDim1 : kDim0;
+  auto w_dim = transpose_weight ? kDim1 : kDim2;
+  std::vector<BaseShapePtr> outshape_merge = {};
+  ShapeVector res_shape = {x_shape[x_dim], w_shape[w_dim]};
+  (void)outshape_merge.emplace_back(std::make_shared<abstract::TensorShape>(res_shape));
+  return outshape_merge;
+}
+
+std::vector<BaseShapePtr> GroupedMatmulFuncImpl::InferShapeForMulti(const std::vector<ShapeVector> &tuple_x_shape,
+                                                                    const std::vector<ShapeVector> &tuple_w_shape,
+                                                                    bool transpose_x, bool transpose_weight,
+                                                                    const std::string &op_name) const {
+  if (tuple_x_shape.size() != tuple_w_shape.size()) {
+    MS_EXCEPTION(ValueError) << "For '" << op_name << "', when split_item is 0, x.size() == w.size()."
+                             << "But x size: " << tuple_x_shape.size() << ", weight size: " << tuple_w_shape.size();
+  }
+
+  std::vector<BaseShapePtr> outshape_list = {};
+  for (size_t i = 0; i < tuple_x_shape.size(); i++) {
+    ShapeVector x_shape = tuple_x_shape[i];
+    ShapeVector w_shape = tuple_w_shape[i];
+    if (IsDynamicRank(x_shape) || IsDynamicRank(w_shape)) {
+      auto any_shape =
+        std::make_shared<abstract::TensorShape>(std::vector<int64_t>{abstract::TensorShape::kShapeRankAny});
+      (void)outshape_list.emplace_back(any_shape);
+    } else {
+      CheckXWShapeForMulti(op_name, x_shape, w_shape, i, transpose_x, transpose_weight);
+      ShapeVector res_shape = x_shape;
+      if (transpose_x) {
+        std::swap(res_shape[x_shape.size() - 1], res_shape[x_shape.size() - 2]);
+      }
+      auto weight_dim = transpose_weight ? kDim0 : kDim1;
+      res_shape.back() = w_shape[weight_dim];  // x[a,b,c,m,n] * w[n,k] = out[a,b,c,m,k]
+      (void)outshape_list.emplace_back(std::make_shared<abstract::TensorShape>(res_shape));
+    }
+  }
+  return outshape_list;
+}
+
 BaseShapePtr GroupedMatmulFuncImpl::InferShape(const PrimitivePtr &primitive,
                                                const std::vector<AbstractBasePtr> &input_args) const {
   MS_EXCEPTION_IF_NULL(primitive);
@@ -167,6 +234,11 @@ BaseShapePtr GroupedMatmulFuncImpl::InferShape(const PrimitivePtr &primitive,
   CheckGroupType(op_name, group_type);
 
   CheckSplitItemAndGroupType(op_name, group_type, split_item);
+
+  auto transpose_x_ptr = GetScalarValue<bool>(input_args[kGMMInputTransposeX]->GetValue());
+  auto transpose_weight_ptr = GetScalarValue<bool>(input_args[kGMMInputTransposeWeight]->GetValue());
+  bool transpose_x = transpose_x_ptr.value();
+  bool transpose_weight = transpose_weight_ptr.value();
 
   // Get Shape
   std::vector<ShapeVector> tuple_x_shape;
@@ -219,48 +291,10 @@ BaseShapePtr GroupedMatmulFuncImpl::InferShape(const PrimitivePtr &primitive,
   }
   // calculate shape. split_item = 3, x[0](m, n) * w[0](e, n, k) = out(m, k)
   if (split_item == singleTensor) {
-    if (tuple_x_shape.size() == 1 && tuple_weight_shape.size() == 1) {
-      ShapeVector x_shape = tuple_x_shape[0];
-      ShapeVector w_shape = tuple_weight_shape[0];
-      if (IsDynamicRank(x_shape) || IsDynamicRank(w_shape)) {
-        auto any_shape =
-          std::make_shared<abstract::TensorShape>(std::vector<int64_t>{abstract::TensorShape::kShapeRankAny});
-        std::vector<BaseShapePtr> output_shapes = {any_shape};
-        return std::make_shared<abstract::TupleShape>(output_shapes);
-      }
-      CheckXWShapeForSingle(op_name, x_shape, w_shape);
-      std::vector<BaseShapePtr> outshape_merge = {};
-      ShapeVector res_shape = {x_shape[0], w_shape.back()};
-      (void)outshape_merge.emplace_back(std::make_shared<abstract::TensorShape>(res_shape));
-      return std::make_shared<abstract::TupleShape>(outshape_merge);
-    } else {
-      MS_EXCEPTION(ValueError) << "For '" << op_name << "', when split_item is 3. the size of x or weight only be 1."
-                               << "But x size: " << tuple_x_shape.size()
-                               << ", weight size: " << tuple_weight_shape.size();
-    }
+    auto output_shapes = InferShapeForSingle(tuple_x_shape, tuple_weight_shape, transpose_x, transpose_weight, op_name);
+    return std::make_shared<abstract::TupleShape>(output_shapes);
   }
-
-  if (tuple_x_shape.size() != tuple_weight_shape.size()) {
-    MS_EXCEPTION(ValueError) << "For '" << op_name << "', when split_item is 0, x.size() == w.size()."
-                             << "But x size: " << tuple_x_shape.size()
-                             << ", weight size: " << tuple_weight_shape.size();
-  }
-
-  std::vector<BaseShapePtr> outshape_list = {};
-  for (size_t i = 0; i < tuple_x_shape.size(); i++) {
-    ShapeVector x_shape = tuple_x_shape[i];
-    ShapeVector w_shape = tuple_weight_shape[i];
-    if (IsDynamicRank(x_shape) || IsDynamicRank(w_shape)) {
-      auto any_shape =
-        std::make_shared<abstract::TensorShape>(std::vector<int64_t>{abstract::TensorShape::kShapeRankAny});
-      (void)outshape_list.emplace_back(any_shape);
-    } else {
-      CheckXWShapeForMulti(op_name, x_shape, w_shape, i);
-      ShapeVector res_shape = x_shape;
-      res_shape.back() = w_shape[1];  // x[a,b,c,m,n] * w[n,k] = out[a,b,c,m,k]
-      (void)outshape_list.emplace_back(std::make_shared<abstract::TensorShape>(res_shape));
-    }
-  }
+  auto outshape_list = InferShapeForMulti(tuple_x_shape, tuple_weight_shape, transpose_x, transpose_weight, op_name);
   return std::make_shared<abstract::TupleShape>(outshape_list);
 }
 
