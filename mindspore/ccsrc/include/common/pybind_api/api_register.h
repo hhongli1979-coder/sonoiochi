@@ -20,6 +20,7 @@
 #include <vector>
 #include "pybind11/pybind11.h"
 #include "pybind11/stl.h"
+#include "include/backend/visible.h"
 
 namespace py = pybind11;
 namespace mindspore {
@@ -91,5 +92,9 @@ namespace ops {
 void RegOpEnum(py::module *m);
 }  // namespace ops
 }  // namespace mindspore
+
+namespace ms {
+BACKEND_EXPORT void RegCustomTensor(const py::module *m);
+}  // namespace ms
 
 #endif  // MINDSPORE_CCSRC_INCLUDE_COMMON_PYBIND_API_API_REGISTER_H_
