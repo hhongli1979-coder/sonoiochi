@@ -14,9 +14,6 @@ ValuePtr ${func_name}_forward(${forward_args_with_type}) {
   if (kernel::pyboost::OpGlobalStatus::Get().RequireGrad()) {
     auto grad_info = std::make_shared<OpGradInfo>();
     grad_info->op_prim = op->primitive();
-    grad_info->output_value_simple_info = op->output_value_simple_info();
-    MS_EXCEPTION_IF_NULL(grad_info->output_value_simple_info);
-    grad_info->output_value_simple_info->is_tuple_output_ = false;
     grad_info->input_value = {${grad_args}};
     grad_info->out_value = real_out;
     PyNativeAlgo::AutoGradUtil::SetInfer${is_multi}OutputToGrad(grad_info, op);
@@ -69,6 +66,8 @@ py::object ME_EXPORT ${func_name}_Base(const PrimitivePtr &prim, const py::list 
           auto real_out = ${func_name}_forward(${cast_args});
           auto op = kernel::pyboost::OpGlobalStatus::Get().GetLastOp();
 
+          // Tensor/tuple<Tensor> to ValuePtr
+          // auto real_out = PyNativeAlgo::PyBoost::${is_multi}OutputToValue(outputs);
           // Set output value to python
           PyNativeAlgo::PyBoost::UpdateStubOutput(op, op_run_info->stub_output, op->output_abs(), real_out);
           // Data sync in mix mode(Graph and PyNative)

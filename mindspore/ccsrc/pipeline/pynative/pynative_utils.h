@@ -211,6 +211,31 @@ struct PyBoost {
   static void DataSyncForGraph(const kernel::pyboost::OpPtr &op);
   static void MarkPyBoostInputs(const OpGradInfoPtr &op_grad_info, const TopCellInfoPtr &top_cell);
   static void BumpVersionAsync(const tensor::BaseTensorPtr &tensor);
+  static ValuePtr OutputToValue(const BaseTensorPtr &output) {
+    return output;
+  }
+  static ValuePtr MultiOutputToValue(const std::vector<BaseTensorPtr> &outputs) {
+    std::vector<ValuePtr> output_values(outputs.size());
+    return std::make_shared<ValueTuple>(output_values);
+  }
+  template<typename... Args>
+  static ValuePtr MultiOutputToValue(const std::tuple<Args...> &outputs) {
+    std::vector<ValuePtr> output_values = TupleToVector(outputs);
+    return std::make_shared<ValueTuple>(output_values);
+  }
+
+ private:
+  template<std::size_t... Is, typename Tuple>
+  static std::vector<typename std::tuple_element<0, Tuple>::type>
+  UnpackTuple(const Tuple &t, std::index_sequence<Is...>) {
+    return {std::get<Is>(t)...};
+  }
+
+  template<typename... Args>
+  static std::vector<typename std::tuple_element<0, std::tuple<Args...>>::type>
+  TupleToVector(const std::tuple<Args...> &t) {
+    return UnpackTuple(t, std::index_sequence_for<Args...>{});
+  }
 };
 
 // Some common functions used in both jit and PackFunc grad
