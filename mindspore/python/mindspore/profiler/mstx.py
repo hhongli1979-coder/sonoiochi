@@ -31,6 +31,7 @@ class mstx:
         """
         if stream:
             if isinstance(stream, mindspore.hal.Stream):
+                stream = stream.device_stream
                 c_expression.mstx_mark(message, stream)
             else:
                 logging.warning("Invalid stream for mstx.mark func. Please input valid stream.")
@@ -53,6 +54,7 @@ class mstx:
             return 0
         if stream:
             if isinstance(stream, mindspore.hal.Stream):
+                stream = stream.device_stream
                 return c_expression.mstx_range_start(message, stream)
             else:
                 logging.warning("Invalid stream for mstx.range_start func. Please input valid stream.")

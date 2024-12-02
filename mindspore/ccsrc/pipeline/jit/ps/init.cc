@@ -132,7 +132,7 @@ void RegFrameworkPythonProfileRecorder(py::module *m) {
     .def("record_end", &runtime::PythonProfilerRecorder::record_end, "record_end");
 }
 
-void RegMstxMgr(const py::module *m) {
+void RegMstxMgr(py::module *m) {
     m->def("mstx_mark", &ascend::MstxMarkWrapper,
            py::arg("message"), py::arg("stream") = py::none(),
            "Mark a profiling point");

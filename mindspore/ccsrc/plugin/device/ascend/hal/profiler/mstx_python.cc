@@ -27,22 +27,12 @@ namespace ascend {
 
 namespace py = pybind11;
 
-void MstxMarkWrapper(const std::string &message, 
-                    const std::shared_ptr<mindspore::hal::StreamPy> &stream = nullptr) {
-    aclrtStream stream_handle = nullptr;
-    if (stream != nullptr) {
-        stream_handle = static_cast<aclrtStream>(stream->stream());
-    }
-    MstxMgr::GetInstance().Mark(message.c_str(), stream_handle);
+void MstxMarkWrapper(const std::string &message, const aclrtStream stream) {
+    MstxMgr::GetInstance().Mark(message.c_str(), stream);
 }
 
-int MstxRangeStartWrapper(const std::string &message,
-                         const std::shared_ptr<mindspore::hal::StreamPy> &stream = nullptr) {
-    aclrtStream stream_handle = nullptr;
-    if (stream != nullptr) {
-        stream_handle = static_cast<aclrtStream>(stream->stream());
-    }
-    return MstxMgr::GetInstance().RangeStart(message.c_str(), stream_handle);
+int MstxRangeStartWrapper(const std::string &message, const aclrtStream stream) {
+    return MstxMgr::GetInstance().RangeStart(message.c_str(), stream);
 }
 
 void MstxRangeEndWrapper(int range_id) {

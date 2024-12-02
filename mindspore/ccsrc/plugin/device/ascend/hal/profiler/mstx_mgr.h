@@ -22,7 +22,6 @@
 #include <unordered_set>
 #include <unordered_map>
 #include "acl/acl_prof.h"
-#include "pybind_api/hal/stream_py.h"
 
 namespace mindspore {
 namespace profiler {
@@ -75,11 +74,9 @@ struct MstxRange {
   }
 };
 
-void MstxMarkWrapper(const std::string &message, 
-                    const std::shared_ptr<mindspore::hal::StreamPy> &stream = nullptr);
+void MstxMarkWrapper(const std::string &message, const aclrtStream stream = nullptr);
 
-int MstxRangeStartWrapper(const std::string &message,
-                         const std::shared_ptr<mindspore::hal::StreamPy> &stream = nullptr);
+int MstxRangeStartWrapper(const std::string &message, const aclrtStream stream = nullptr);
 
 void MstxRangeEndWrapper(int range_id);
 
