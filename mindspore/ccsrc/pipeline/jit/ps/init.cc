@@ -51,6 +51,7 @@
 
 #include "include/backend/debug/profiler/profiling.h"
 #include "include/common/profiler.h"
+#include "plugin/device/ascend/hal/profiler/mstx_mgr.h"
 
 #include "pipeline/jit/pi/external.h"
 #include "include/common/np_dtype/np_dtypes.h"
@@ -131,6 +132,20 @@ void RegFrameworkPythonProfileRecorder(py::module *m) {
     .def("record_end", &runtime::PythonProfilerRecorder::record_end, "record_end");
 }
 
+void RegMstxMgr(py::module *m) {
+    m->def("mstx_mark", &ascend::MstxMarkWrapper,
+           py::arg("message"), py::arg("stream") = py::none(),
+           "Mark a profiling point");
+
+    m->def("mstx_range_start", &ascend::MstxRangeStartWrapper,
+           py::arg("message"), py::arg("stream") = py::none(),
+           "Start a profiling range");
+
+    m->def("mstx_range_end", &ascend::MstxRangeEndWrapper,
+           py::arg("range_id"),
+           "End a profiling range");
+}
+
 void RegLlmBoostBinder(const py::module *m) {
   (void)py::class_<pipeline::LlmBoostBinder, std::shared_ptr<pipeline::LlmBoostBinder>>(*m, "LlmBoostBinder")
     .def(py::init<const std::string &, const std::string &>())
@@ -192,6 +207,7 @@ void RegModule(py::module *m) {
   mindspore::profiler::RegHostProfile(m);
   mindspore::profiler::RegFrameworkProfiler(m);
   mindspore::profiler::RegFrameworkPythonProfileRecorder(m);
+  mindspore::profiler::RegMstxMgr(m);
 #ifdef _MSC_VER
   mindspore::abstract::RegPrimitiveFrontEval();
 #endif
