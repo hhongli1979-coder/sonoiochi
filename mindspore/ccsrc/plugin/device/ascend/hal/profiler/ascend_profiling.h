@@ -67,6 +67,7 @@ class AscendProfiler : public Profiler {
   aclrtStream acl_stream_{nullptr};
   bool enable_prof_mem_{false};
   bool mstxEnable_{false};
+  std::string framework_data_path_;
 };
 }  // namespace ascend
 }  // namespace profiler
