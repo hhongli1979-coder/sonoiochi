@@ -100,6 +100,7 @@ class AscendStreamMng {
   aclrtStream GetForwardRecvStream() const { return forward_recv_stream_; }
   aclrtStream GetBackwardRecvStream() const { return backward_recv_stream_; }
 
+  
   void set_current_stream(size_t stream_id) { current_stream_id_ = stream_id; }
   size_t current_stream() const { return current_stream_id_; }
 
