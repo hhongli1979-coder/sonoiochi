@@ -26,6 +26,7 @@
 #include "ir/anf.h"
 #include "hccl/hccl_types.h"
 #include "kernel/kernel.h"
+#include "plugin/device/ascend/hal/profiler/mstx_mgr.h"
 
 using mindspore::kernel::KernelTensor;
 
@@ -137,6 +138,8 @@ class HcclAdapter {
   static std::string GetHcclModeString(HcclMode hccl_mode);
   string DoGetHcomGroup(const string &original_group, const std::vector<uint32_t> &rank_ids) const;
 
+  std::string GetMstxHcomMsg(const std::string &opName, uint64_t dataCnt, HcclDataType dataType, HcclComm comm) const;
+
   void *plugin_handle_ = nullptr;
 
   InitHcomGraphAdapterFunObj init_hcom_graph_adapter_ = nullptr;
@@ -175,6 +178,7 @@ class HcclAdapter {
   HcomGetLocalRankSizeFunObj hccl_get_local_rank_size_ = nullptr;
   HcomGetWorldRankFromGroupRankFunObj hccl_get_world_rank_by_group_rank_ = nullptr;
   HcomGetGroupRankFromWorldRankFunObj hccl_get_group_rank_by_world_rank_ = nullptr;
+  HcclGetCommNameFunObj hccl_get_comm_name_ = nullptr; 
 
   HcomExecInitializeFunObj hccl_exec_initialize_ = nullptr;
   HcomExecFinalizeFunObj hccl_exec_finalize_ = nullptr;
