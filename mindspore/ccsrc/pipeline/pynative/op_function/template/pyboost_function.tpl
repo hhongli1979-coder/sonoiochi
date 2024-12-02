@@ -65,11 +65,11 @@ py::object ME_EXPORT ${func_name}_Base(const PrimitivePtr &prim, const py::list 
                                       op_run_info->base_op_run_info.device_target));
           kernel::pyboost::RequireGradGuard require_grad_guard(op_run_info->requires_grad);
 
-          auto real_out = ${func_name}_forward(${cast_args});
+          auto outputs = ${func_name}_forward(${cast_args});
           auto op = kernel::pyboost::OpGlobalStatus::Get().GetLastOp();
 
           // Tensor/tuple<Tensor> to ValuePtr
-          // auto real_out = PyNativeAlgo::PyBoost::${is_multi}OutputToValue(outputs);
+          auto real_out = PyNativeAlgo::PyBoost::${is_multi}OutputToValue(outputs);
           // Set output value to python
           PyNativeAlgo::PyBoost::UpdateStubOutput(op, op_run_info->stub_output, op->output_abs(), real_out);
           // Data sync in mix mode(Graph and PyNative)
