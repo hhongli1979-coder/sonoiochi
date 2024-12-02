@@ -234,6 +234,17 @@ void HostQueueDataSourceActor::FillDataBuffer() {
     (void)device_tensors.emplace_back(device_address.get());
   }
 
+  for (const auto &pair : heter_index_pair_) {
+    if (pair.first >= device_tensors.size() || pair.second >= device_tensors.size()) {
+      MS_LOG(EXCEPTION) << "Invalid index:" << pair.first << " " << pair.second
+                        << " device tensor size:" << device_tensors.size() << " for data source actor.";
+    }
+    MS_LOG(DEBUG) << "Add device tensor copy store for device address:" << device_tensors[pair.second]
+                  << " type:" << device_tensors[pair.second]->GetDeviceType() << " and " << device_tensors[pair.first]
+                  << " type:" << device_tensors[pair.first]->GetDeviceType() << " for actor:" << GetAID();
+    DeviceTensorCopyStore::GetInstance().Insert(device_tensors[pair.second], device_tensors[pair.first]);
+  }
+
   buffers_.push(device_tensors);
 }
 
@@ -312,7 +323,7 @@ void HostQueueDataSourceActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *cons
   // Copy data from host tensor to device tensor.
   uint64_t start_time = 0;
   PROFILER_START(start_time);
-  auto enable_async_copy = ms_context->IsEnableInferBoost() || IsTwoPhaseInfer();
+  auto enable_async_copy = ms_context->IsEnableInferBoost() || is_infer_phase_;
   try {
     for (size_t i = 0; i < host_tensors.size(); ++i) {
       auto &host_tensor = host_tensors[i];
@@ -396,6 +407,8 @@ bool HostQueueDataSourceActor::IsSameDeviceType() const {
 }
 
 void HostQueueDataSourceActor::ReleaseData() {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kOutputProcess,
+                                     "DataSourceActorReleaseData");
   // The step end need free the host queue tensor.
   MS_EXCEPTION_IF_NULL(host_queue_);
   host_queue_->Pop();

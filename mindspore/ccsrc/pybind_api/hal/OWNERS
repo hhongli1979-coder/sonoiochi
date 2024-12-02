@@ -4,18 +4,12 @@ approvers:
 - liangzhibo
 - chujinjin
 - hwcaifubi
-- zjun3021
+- luochao60
 
 reviewers:
-- lanzhineng
-- lianliguang
-- Margaret_wangrui
-- irmo
-- huangbingjian
-- liangzhibo
-- Liangcan-Li
-- ligan15
-- wangch1009
+- propathee
+- yuanqi1104
+- nuohang
 
 options:
     no_parent_owners: true

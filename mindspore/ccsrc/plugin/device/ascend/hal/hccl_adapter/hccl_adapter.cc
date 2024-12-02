@@ -108,6 +108,7 @@ void HcclAdapter::InitPlugin() {
   launch_hccl_broadcast_ = DlsymFuncObj(HcclBroadcast, plugin_handle_);
   launch_hccl_all_reduce_ = DlsymFuncObj(HcclAllReduce, plugin_handle_);
   launch_hccl_reduce_ = DlsymFuncObj(HcclReduce, plugin_handle_);
+  launch_hccl_scatter_ = DlsymFuncObj(HcclScatter, plugin_handle_);
   launch_hccl_reduce_scatter_ = DlsymFuncObj(HcclReduceScatter, plugin_handle_);
   launch_hccl_all_gather_ = DlsymFuncObj(HcclAllGather, plugin_handle_);
   launch_hccl_send_ = DlsymFuncObj(HcclSend, plugin_handle_);
@@ -137,6 +138,8 @@ void HcclAdapter::FinalizePlugin() {
     return;
   }
   init_hcom_graph_adapter_ = nullptr;
+  init_hccl_global_comm_ranktable_ = nullptr;
+  init_hccl_sub_comm_ranktable_ = nullptr;
   finalize_hcom_graph_adapter_ = nullptr;
   get_hccl_kernel_info_store_ = nullptr;
   get_all_kernel_builder_ = nullptr;
@@ -145,6 +148,7 @@ void HcclAdapter::FinalizePlugin() {
   launch_hccl_broadcast_ = nullptr;
   launch_hccl_all_reduce_ = nullptr;
   launch_hccl_reduce_ = nullptr;
+  launch_hccl_scatter_ = nullptr;
   launch_hccl_reduce_scatter_ = nullptr;
   launch_hccl_all_gather_ = nullptr;
   launch_hccl_send_ = nullptr;
@@ -322,6 +326,11 @@ HcclResult HcclAdapter::HcclReduce(void *send_buf, void *recv_buf, uint64_t coun
   return launch_hccl_reduce_(send_buf, recv_buf, count, dataType, op, root, hccl_comm, stream);
 }
 
+HcclResult HcclAdapter::HcclScatter(void *send_buf, void *recv_buf, uint64_t count, HcclDataType dataType,
+                                    uint32_t root, HcclComm comm, aclrtStream stream) const {
+  return launch_hccl_scatter_(send_buf, recv_buf, count, dataType, root, comm, stream);
+}
+
 HcclResult HcclAdapter::HcclReduceScatter(void *send_buf, void *recv_buf, uint64_t count, HcclDataType dataType,
                                           const HcclReduceOp op, const aclrtStream stream, HcclComm hccl_comm) const {
   return launch_hccl_reduce_scatter_(send_buf, recv_buf, count, dataType, op, hccl_comm, stream);
@@ -430,6 +439,23 @@ bool HcclAdapter::FinalizeKernelInfoStore() {
   init_kernel_info_store_ = false;
   MS_LOG(INFO) << "Destroy hccl kernel info store success.";
   return true;
+}
+
+HcclResult HcclAdapter::HcclCommInitClusterInfoConfig(const char *rank_table, uint32_t rank_id, HcclCommConfig *config,
+                                                      HcclComm *hccl_comm) {
+  if (init_hccl_global_comm_ranktable_ == nullptr) {
+    init_hccl_global_comm_ranktable_ = DlsymFuncObj(HcclCommInitClusterInfoConfig, plugin_handle_);
+  }
+  return init_hccl_global_comm_ranktable_(rank_table, rank_id, config, hccl_comm);
+}
+
+HcclResult HcclAdapter::HcclCreateSubCommConfig(HcclComm *global_comm, uint32_t rank_size, uint32_t *rank_ids,
+                                                uint64_t comm_id, uint32_t rank_id, HcclCommConfig *config,
+                                                HcclComm *hccl_comm) {
+  if (init_hccl_sub_comm_ranktable_ == nullptr) {
+    init_hccl_sub_comm_ranktable_ = DlsymFuncObj(HcclCreateSubCommConfig, plugin_handle_);
+  }
+  return init_hccl_sub_comm_ranktable_(global_comm, rank_size, rank_ids, comm_id, rank_id, config, hccl_comm);
 }
 
 bool HcclAdapter::InitHcclComm(std::string_view rank_id, std::string_view rank_file) {

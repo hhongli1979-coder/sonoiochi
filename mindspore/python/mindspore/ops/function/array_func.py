@@ -33,7 +33,7 @@ from mindspore.ops.operations._sequence_ops import TupleToTensor
 from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
 from mindspore.ops.operations._sequence_ops import TensorToList
 from mindspore.ops.auto_generate import OnesLikeExt, ZerosLikeExt, FillScalar, FillTensor, Arange, Chunk, UniqueDim, \
-    Unique2, SortExt, NonZero, NonZeroExt, Scatter, ScatterValue
+    Unique2, SortExt, NonZero, NonZeroExt, Scatter, ScatterValue, NewOnes, NewZeros
 from mindspore.ops.auto_generate.gen_ops_prim import SplitTensor, Meshgrid
 from mindspore.ops.auto_generate.gen_ops_prim import SplitWithSize, RepeatInterleaveInt, RepeatInterleaveTensor
 from mindspore.ops.auto_generate.pyboost_inner_prim import _PyboostSearchSortedPrim, meshgrid_impl
@@ -66,11 +66,15 @@ from mindspore.ops._utils.utils import ms_arrange
 from mindspore.ops.auto_generate import cat, range, scatter_nd, deepcopy, masked_fill, diagonal, expand_dims, \
     flip, transpose, triu, unsorted_segment_sum, diag, gather, gather_d, gather_nd, reshape, masked_select, \
     broadcast_to, strided_slice, ones, zeros, max_, min_, select, zero_, view_as, type_as, inplace_fill_tensor, \
-    inplace_fill_scalar, expand_as
+    inplace_fill_scalar, expand_as, unstack_ext_op, full_like_op
 from mindspore.ops.auto_generate import tensor_scatter_elements as tensor_scatter_elements_ext
-from mindspore.ops.auto_generate.gen_ops_prim import scatter_add_ext_op, gather_d_op
+from mindspore.ops.auto_generate.gen_ops_prim import scatter_add_ext_op, gather_d_op, slice_op
 from mindspore.ops.operations.manually_defined import tile, rank, scalar_cast
 from mindspore.ops.auto_generate.pyboost_inner_prim import _PyboostOneHotExtPrim, tril_ext_impl
+from mindspore._c_expression import pyboost_empty
+from mindspore._c_expression import pyboost_empty_like
+from mindspore._c_expression import pyboost_new_empty
+from mindspore.common._stub_tensor import _convert_stub
 
 arg_max_with_value_ = ArgMaxWithValue()
 arg_min_with_value_ = ArgMinWithValue()
@@ -117,7 +121,7 @@ tensor_scatter_mul_ = P.TensorScatterMul()
 tensor_scatter_sub_ = P.TensorScatterSub()
 tensor_select_ = P.Select()
 tensor_shape_ = P.TensorShape()
-tensor_slice = P.Slice()
+tensor_slice = slice_op
 tile_ = P.Tile()
 transpose_ = P.Transpose()
 tuple_to_array_ = P.TupleToArray()
@@ -132,10 +136,12 @@ one_hot_ext_impl = _PyboostOneHotExtPrim()
 zeros_like_ = P.ZerosLike()
 ones_like_ext_ = OnesLikeExt()
 zeros_like_ext_ = ZerosLikeExt()
+new_ones_ = NewOnes()
+new_zeros_ = NewZeros()
 fill_scalar_ = FillScalar()
 fill_tensor_ = FillTensor()
 sort_ext_ = SortExt()
-scatter_ = Scatter()
+scatter_prim = Scatter()
 scatter_value_ = ScatterValue()
 arange_ = Arange()
 chunk_ = Chunk()
@@ -526,6 +532,92 @@ def reverse(x, axis):
     Please use :func:`mindspore.ops.flip` instead.
     """
     return flip(x, axis)
+
+
+def empty(size, *, dtype=None, device=None):
+    r"""
+    Creates a tensor with uninitialized data, whose shape, dtype and device are described by the argument `size`,
+    `dtype` and `device` respectively.
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
+    Args:
+        size (Union[tuple[int], list[int], int]): The specified shape of output tensor. Only positive integer or
+            tuple or list containing positive integers are allowed.
+
+    Keyword Args:
+        dtype (:class:`mindspore.dtype`, optional): The specified type of output tensor. If `dtype` is ``None`` ,
+            `mindspore.float32` will be used. Default: ``None`` .
+        device (string, optional): The specified device of the output tensor. Support ``CPU`` and ``Ascend``. If
+            `device = None`, `mindspore.context.device_target` will be used. Default ``None``.
+
+    Returns:
+        Tensor, whose dtype and size are defined by input.
+
+    Raises:
+        TypeError: If `size` is neither an int nor a tuple or list of int.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore import ops
+        >>> output = ops.empty((2, 3), dtype=mindspore.float32)
+        >>> print(output)
+        [[0. 0. 0.]
+         [0. 0. 0.]]
+    """
+
+    return _convert_stub(pyboost_empty([size, dtype, device]))
+
+def empty_like(input, *, dtype=None, device=None):
+    r"""
+    Returns an uninitialized Tensor with the same shape as the `input`. Its dtype is specified by `dtype` and its
+    device is specified by `device`.
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
+    Args:
+        input (Tensor): Tensor of any dimension.
+
+    Keyword Args:
+        dtype (:class:`mindspore.dtype`, optional): The specified dtype of the output tensor. If `dtype = None`, the
+            tensor will have the same dtype as input `input`. Default ``None``.
+        device (string, optional): The specified device of the output tensor. Support ``CPU`` and ``Ascend``. If
+            `device = None`, the tensor will have the same device as input `input` and if the device of the input
+            tensor is not defined, `mindspore.context.device_target` will be used. Default ``None``.
+
+    Returns:
+        Tensor, has the same shape, type and device as `input` but with uninitialized data (May be a random value).
+
+    Raises:
+        TypeError: If `input` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore import ops, Tensor
+        >>> x = Tensor([[1, 2, 3], [4, 5, 6]])
+        >>> output1 = ops.empty_like(x)
+        >>> print(output1)
+        [[0 0 0]
+         [0 0 0]]
+        >>> output2 = ops.empty_like(x, dtype=mindspore.float64)
+        >>> print(output2)
+        [[0. 0. 0.]
+         [0. 0. 0.]]
+    """
+
+    return _convert_stub(pyboost_empty_like([input, dtype, device]))
+
+
+def new_empty(input, size, dtype, device):
+    return _convert_stub(pyboost_new_empty([input, size, dtype, device]))
 
 
 def ravel(input):
@@ -935,6 +1027,50 @@ def full_like(input, fill_value, *, dtype=None):
     return full(input.shape, fill_value, dtype=dtype)
 
 
+def full_like_ext(input, fill_value, *, dtype=None):
+    """
+    Return a Tensor of the same shape as `input` and filled with `fill_value`.
+
+    .. warning::
+            This is an experimental API that is subject to change or deletion.
+
+    Args:
+        input (Tensor): input Tensor and the output Tensor have the same shape as `input`.
+        fill_value (Number): Value to fill the returned tensor. Complex numbers are not supported for now.
+
+    Keyword Args:
+        dtype (mindspore.dtype, optional): The specified type of output tensor. `bool_` and `number` are supported,
+            for details, please refer to :class:`mindspore.dtype` . Default: ``None`` .
+
+    Returns:
+        Tensor.
+
+    Raises:
+        TypeError: If `input` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor, mint
+        >>> input = Tensor([[0, 1], [2, 1]], dtype=mindspore.int32)
+        >>> output = mint.full_like(input, 1)
+        >>> print(output)
+        [[1 1]
+         [1 1]]
+        >>> input = Tensor([[0, 1, 1], [2, 1, 2], [1, 3, 4]], dtype=mindspore.int32)
+        >>> output = mint.full_like(input, 0, dtype=mindspore.float32)
+        >>> print(output)
+        [[0. 0. 0.]
+         [0. 0. 0.]
+         [0. 0. 0.]]
+    """
+    if dtype is None:
+        dtype = input.dtype
+    return full_like_op(input, fill_value, dtype)
+
+
 def chunk(input, chunks, axis=0):
     """
     Cut the input Tensor into `chunks` sub-tensors along the specified axis.
@@ -1210,6 +1346,82 @@ def zeros_like_ext(input, *, dtype=None):
          [0. 0.]]
     """
     return zeros_like_ext_(input, dtype)
+
+
+def new_ones(input, size, *, dtype=None):
+    """
+    Return a tensor of `size` filled with ones.
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
+    Args:
+        input (Tensor): Tensor of any dimension.
+        size (Union[int, tuple(int), list(int)]): An int, list or tuple of integers defining the output shape.
+
+    Keyword Args:
+        dtype (:class:`mindspore.dtype`, optional): The desired dtype of the output tensor. If None, the returned
+            tensor has the same dtype as `self`. Default: ``None``.
+
+    Returns:
+        Tensor, the shape and dtype is defined above and filled with ones.
+
+    Raises:
+        TypeError: If `input` is not a Tensor.
+        TypeError: If `size` is neither an int nor a tuple/list of int.
+        TypeError: If `dtype` is not a MindSpore dtype.
+        ValueError: If `size` contains negative values.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> from mindspore import Tensor, ops
+        >>> input = Tensor([1, 2, 3, 4], mindspore.int32)
+        >>> output = ops.function.array_func.new_ones(input, (2, 3))
+        >>> print(output)
+        [[1 1 1]
+         [1 1 1]]
+    """
+    return new_ones_(input, size, dtype)
+
+
+def new_zeros(input, size, *, dtype=None):
+    """
+    Return a tensor of `size` filled with zeros.
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
+    Args:
+        input (Tensor): Tensor of any dimension.
+        size (Union[int, tuple(int), list(int)]): An int, list or tuple of integers defining the output shape.
+
+    Keyword Args:
+        dtype (:class:`mindspore.dtype`, optional): The desired dtype of the output tensor. If None, the returned
+            tensor has the same dtype as `self`. Default: ``None``.
+
+    Returns:
+        Tensor, the shape and dtype is defined above and filled with zeros.
+
+    Raises:
+        TypeError: If `input` is not a Tensor.
+        TypeError: If `size` is neither an int nor a tuple/list of int.
+        TypeError: If `dtype` is not a MindSpore dtype.
+        ValueError: If `size` contains negative values.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> from mindspore import Tensor, ops
+        >>> input = Tensor([1, 2, 3, 4], mindspore.int32)
+        >>> output = ops.function.array_func.new_zeros(input, (2, 3))
+        >>> print(output)
+        [[0 0 0]
+         [0 0 0]]
+    """
+    return new_zeros_(input, size, dtype)
 
 
 ##############################
@@ -1971,6 +2183,44 @@ def unbind(input, dim=0):
     """
     _unstack = _get_cache_prim(P.Unstack)(dim)
     return _unstack(input)
+
+
+def unbind_ext(input, dim=0):
+    r"""
+    Unbind a tensor dimension in specified axis.
+
+    Given a tensor of shape :math:`(n_1, n_2, ..., n_R)` and unbinding it in the specified `dim`,
+    multiple tensors with shape :math:`(n_1, n_2, ..., n_{dim}, n_{dim+2}, ..., n_R)` are returned.
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
+    Args:
+        input (Tensor): The input tensor to unbind, with a shape of :math:`(n_1, n_2, ..., n_R)`.
+            The rank of the tensor must be greater than 0.
+        dim (int, optional): Dimension along which to unbind. The range is [-R, R). Default: ``0`` .
+
+    Returns:
+        A tuple of tensors, the shape of each objects is the same.
+
+    Raises:
+        TypeError: If `input` is not a Tensor.
+        TypeError: If `dim` is not an int.
+        ValueError: If `dim` is out of the range [-R, R).
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> input = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]))
+        >>> output = ops.unbind_ext(input, dim=0)
+        >>> print(output)
+        (Tensor(shape=[3], dtype=Int64, value=[1, 2, 3]), Tensor(shape=[3], dtype=Int64, value=[4, 5, 6]),
+        Tensor(shape=[3], dtype=Int64, value=[7, 8, 9]))
+    """
+    return unstack_ext_op(input, dim)
 
 
 def unsqueeze(input, dim):
@@ -3459,9 +3709,8 @@ def scatter(input, axis, index, src):
         [0. 0. 0. 0. 0.]]
     """
     if isinstance(src, Tensor):
-        return scatter_(input, axis, index, src)
+        return scatter_prim(input, axis, index, src)
     return scatter_value_(input, axis, index, src)
-
 
 def scatter_add_ext(input, dim, index, src):
     """
@@ -4043,8 +4292,9 @@ def meshgrid_ext(*tensors, indexing='ij'):
         This is an experimental API that is subject to change or deletion.
 
     Args:
-        tensors (List[Tensor]): List of 1-D tensors.
-            The length of tensors should be greater than 1. The data type is Number.
+        tensors (Union(tuple[Tensor], list[Tensor])): In GRAPH_MODE, a tuple of N 1-D Tensor objects and
+            the length of input should be greater than 1. In PYNATIVE_MODE, a tuple of N 0-D or 1-D Tensor objects
+            and the length of input should be greater than 0. The data type is Number.
 
     Keyword Args:
         indexing (str, optional): Cartesian ('xy', default) or
@@ -4126,8 +4376,9 @@ def meshgrid(*inputs, indexing='xy'):
     coordinate tensors for evaluating expressions on an N-D grid.
 
     Args:
-        inputs (List[Tensor]): List of 1-D tensors.
-            The length of inputs should be greater than 1. The data type is Number.
+        inputs (Union(tuple[Tensor], list[Tensor])): In GRAPH_MODE, a tuple of N 1-D Tensor objects and
+            the length of input should be greater than 1. In PYNATIVE_MODE, a tuple of N 0-D or 1-D Tensor objects
+            and the length of input should be greater than 0. The data type is Number.
 
     Keyword Args:
         indexing (str, optional): Cartesian ('xy', default) or

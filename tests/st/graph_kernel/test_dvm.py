@@ -54,8 +54,8 @@ class ComplexNet(nn.Cell):
         a_overflow = tensor_ascend_grad_overflow(a)
         b_overflow = tensor_ascend_grad_overflow(b)
         d_overflow = tensor_ascend_grad_overflow(d)
-        g = self.addn((a_overflow, b_overflow, d_overflow))
-        return f, d, g
+        g = self.addn((a_overflow, b_overflow))
+        return f, d, g, d_overflow
 
 
 def get_output(net, args, args_dyn=None, enable_graph_kernel=False):
@@ -88,7 +88,7 @@ def fuse(shape1, shape2, dtype):
     np.testing.assert_allclose(expects[2], outputs[2], 0, 0)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize("shape1, shape2", [((32, 1024), (32, 1024)), ((1, 32, 1), (256, 1, 64))])
 @pytest.mark.parametrize("dtype", [np.float16, np.float32])
 def test_easy_fuse_dvm(shape1, shape2, dtype):
@@ -261,7 +261,7 @@ class NetPow(nn.Cell):
         return y3
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_fuse_pow():
     """
     Feature: Pow fuse net

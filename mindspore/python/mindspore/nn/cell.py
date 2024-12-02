@@ -490,14 +490,17 @@ class Cell(Cell_):
         if self._forward_pre_hook:
             inputs = self._run_forward_pre_hook(inputs)
 
-        if self._backward_hook:
-            output = self._backward_hook_construct(*inputs, **kwargs)
-        elif self._shard_fn is not None:
+        if self._shard_fn is not None:
             output = self._shard_fn(*inputs, **kwargs)
-        elif self._recompute_cell is not None:
-            output = self._recompute_cell(*inputs, **kwargs)
-        elif self.has_bprop and _pynative_executor.requires_grad():
-            output = self._call_custom_bprop(*inputs, **kwargs)
+        elif _pynative_executor.requires_grad():
+            if self._backward_hook:
+                output = self._backward_hook_construct(*inputs, **kwargs)
+            elif self._recompute_cell is not None:
+                output = self._recompute_cell(*inputs, **kwargs)
+            elif self.has_bprop:
+                output = self._call_custom_bprop(*inputs, **kwargs)
+            else:
+                output = self.construct(*inputs, **kwargs)
         else:
             output = self.construct(*inputs, **kwargs)
 
@@ -2334,7 +2337,10 @@ class Cell(Cell_):
         Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
         """
-        ret = self._cell_backward_pre_hook(outputs)
+        if isinstance(outputs, tuple):
+            ret = self._cell_backward_pre_hook(*outputs)
+        else:
+            ret = self._cell_backward_pre_hook(outputs)
         if isinstance(outputs, tuple):
             if not isinstance(ret, tuple):
                 ret = (ret,)
@@ -2452,8 +2458,10 @@ class Cell(Cell_):
                 outputs = self.construct(*outputs, **kwargs)
             else:
                 outputs = self.construct(outputs, **kwargs)
-
-        outputs = self._cell_backward_hook(outputs)
+        if isinstance(outputs, tuple):
+            outputs = self._cell_backward_hook(*outputs)
+        else:
+            outputs = self._cell_backward_hook(outputs)
         return outputs
 
     def set_param_ps(self, recurse=True, init_in_server=False):

@@ -18,8 +18,6 @@
 
 namespace mindspore::transform {
 namespace {
-constexpr size_t kSize = 5;
-
 void Gather(mindspore::kernel::KernelTensor *tensor) {
   if (tensor == nullptr || tensor->type_id() == kMetaTypeNone) {
     MemcpyToBuf("None", kSizeFive);
@@ -52,7 +50,7 @@ void Gather(mindspore::kernel::KernelTensor *tensor) {
 
 void Gather(const device::DeviceAddressPtr &device_address) {
   if (device_address == nullptr) {
-    MemcpyToBuf("None", kSize);
+    MemcpyToBuf("None", kSizeFive);
     return;
   }
 
@@ -525,8 +523,6 @@ void GatherHash(const std::vector<tensor::BaseTensorPtr> &tensors) {
     GatherHash(tensor);
   }
 }
-
-void GatherHash(const std::vector<int64_t> &int_arrays) { MemcpyToBuf(&int_arrays, sizeof(void *)); }
 
 void GatherHash(const ScalarPtr &scalar) {
   if (scalar == nullptr) {

@@ -73,11 +73,16 @@ REG_EXPANDER_FUNC("AdamApplyOneWithDecayAssign").SetBody(BODYFUNC(ib) {
 
 REG_EXPANDER_FUNC("Sigmoid").SetBody(BODYFUNC(ib) {
   const auto &input_x = ib->input(kIndex0);
-  auto const_one = ib->Tensor(1.0, input_x->GetDtype());
-  auto neg_x = ib->Neg(input_x);
+  auto need_cast = input_x->GetDtype()->type_id() != kNumberTypeFloat32;
+  auto cast_x = need_cast ? ib->Cast(input_x, kFloat32) : input_x;
+  auto const_one = ib->Tensor(1.0, kFloat32);
+  auto neg_x = ib->Neg(cast_x);
   auto exp_neg_x = ib->Exp(neg_x);
   auto add_exp = ib->Add(exp_neg_x, const_one);
   auto result = ib->Div(const_one, add_exp);
+  if (need_cast && !ib->is_int_or_bool(input_x)) {
+    result = ib->Cast(result, input_x->GetDtype());
+  }
   return {result};
 });
 
@@ -215,30 +220,27 @@ REG_EXPANDER_FUNC("DropoutGrad").SetBody(BODYFUNC(ib) {
 });
 
 REG_EXPANDER_FUNC("BiasAdd").SetBody(BODYFUNC(ib) {
-  // Expand
+  if (!CheckAttrs(ib, {"data_format"})) {
+    return {};
+  }
   auto input_x = ib->input(0);
   auto input_y = ib->input(1);
   auto y_shape = input_y->GetShape();
-  if (IsDynamicRank(y_shape) || std::count_if(y_shape.begin(), y_shape.end(), [](int64_t sh) { return sh < 0; }) > 1) {
-    MS_LOG(DEBUG) << "Bias is dynamic shape";
+  if (IsDynamicRank(input_x->GetShape()) || IsDynamicShape(y_shape)) {
     return {};
   }
-  if (input_x->GetFormat() == kOpFormat_NCHW) {
-    auto target_shape = ExpandDimsInferShape(y_shape, {1, 2});
+  // default is NCHW
+  auto data_format = GetValue<std::string>(ib->attr("data_format"));
+  if (data_format != kOpFormat_DEFAULT && data_format != kOpFormat_NCHW && data_format != kOpFormat_NHWC) {
+    return {};
+  }
+  data_format = data_format != kOpFormat_NHWC ? kOpFormat_NCHW : kOpFormat_NHWC;
+  auto x_shape = input_x->GetShape();
+  size_t channel_idx = (data_format == kOpFormat_NHWC) ? x_shape.size() - 1 : 1;
+  std::vector<int64_t> axis((x_shape.size() - channel_idx) - 1, -1);
+  if (!axis.empty()) {
+    auto target_shape = ExpandDimsInferShape(y_shape, axis);
     input_y = ib->Reshape(input_y, target_shape);
-  } else if (input_x->GetFormat() == kOpFormat_DEFAULT) {
-    auto x_shape = input_x->GetShape();
-    if (IsDynamicRank(x_shape)) {
-      MS_LOG(DEBUG) << "Input is dynamic rank";
-      return {};
-    }
-    auto data_format = GetValue<std::string>(ib->attr("data_format"));
-    size_t channel_idx = (data_format == kOpFormat_NHWC) ? x_shape.size() - 1 : 1;
-    std::vector<int64_t> axis((x_shape.size() - channel_idx) - 1, -1);
-    if (!axis.empty()) {
-      auto target_shape = ExpandDimsInferShape(y_shape, axis);
-      input_y = ib->Reshape(input_y, target_shape);
-    }
   }
   auto result = ib->Add(input_x, input_y);
   return {result};

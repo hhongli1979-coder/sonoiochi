@@ -174,6 +174,16 @@ class DeviceAddress : public mindspore::DeviceSync {
     }
   }
 
+  virtual std::string PrintInfo() const {
+    std::ostringstream ofs;
+    ofs << this << " device type:" << GetDeviceType() << " kernel tensor:" << kernel_tensor_;
+    if (kernel_tensor_ != nullptr) {
+      ofs << " " << kernel_tensor_->PrintInfo();
+    }
+    ofs << " device address deleter:" << (deleter_ != nullptr);
+    return ofs.str();
+  }
+
   virtual bool CopyDeviceToHostWithoutSyncStream(void *dst, size_t dst_size, const void *src, size_t src_size) {
     return true;
   }
@@ -192,9 +202,7 @@ class DeviceAddress : public mindspore::DeviceSync {
     return true;
   }
   // Asynchronously copy device memory to device side.
-  virtual bool AsyncDeviceToDevice(const ShapeVector &, size_t, TypeId, const void *, const std::string &) const {
-    return true;
-  }
+  virtual bool AsyncDeviceToDevice(const DeviceAddress *) const { return true; }
   virtual bool CopyDeviceToHost(void *dst, const void *src, const size_t &size) const { return true; }
   virtual bool CopyHostToDevice(void *dst, const void *src, const size_t &size) const { return true; }
   virtual void DeviceSynchronizerInit() { MS_LOG(EXCEPTION) << "Not implemented."; }
@@ -480,6 +488,9 @@ class DeviceAddress : public mindspore::DeviceSync {
   void SetDevicePtr(void *ptr) const { address_common_->pointer_ref_count_->set_ptr(ptr); }
 
   void SetTypeId(TypeId type) const { address_common_->dtype_id_ = type; }
+  virtual bool AsyncDeviceToDevice(const ShapeVector &, size_t, TypeId, const void *, const std::string &) const {
+    return true;
+  }
 
   ShapeVector device_shape_{};
   // {node, out_index}

@@ -354,14 +354,6 @@ void DataPrepareActor::Init() {
     MS_LOG(EXCEPTION) << "The number of graphs is not equal to the number of device contexts.";
   }
 
-  size_t host_data_size = 0;
-  if (host_data_source_actor_ != nullptr) {
-    host_data_size = host_data_source_actor_->data_nodes().size();
-  }
-  has_parameter_input_ = graph_compiler_info_->inputs_num_ > host_data_size;
-  MS_LOG(INFO) << graph_compiler_info_->name_
-               << " has the parameter input num: " << graph_compiler_info_->inputs_num_ - host_data_size;
-
   for (const auto &graph : graph_compiler_info_->graphs_) {
     MS_EXCEPTION_IF_NULL(graph);
     if (graph->is_dynamic_shape()) {
@@ -866,7 +858,7 @@ void DataPrepareActor::PrepareDataForHostTensorQueueNew(const VectorRef &args, O
     if (has_dynamic_shape_) {
       ActorDispatcher::set_enable_static_shape(!isDyn);
 
-      const auto &phase = PhaseManager::GetInstance().phase();
+      const auto &phase = graph_compiler_info_->graph_phase_;
       bool is_increment_graph = (phase.find("increment") != std::string::npos);
       if (EnableTraceMemory() && is_increment_graph) {
         if (has_continuous_memory()) {

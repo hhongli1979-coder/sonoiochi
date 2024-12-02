@@ -36,11 +36,12 @@ from ..auto_generate import (Add, Addcdiv, Addcmul, ReduceMean, ReduceSum, Reduc
                              Minimum, RealDiv, FloorDiv, Floor, FloorMod, Ceil,
                              Acosh, Cosh, Asinh, Sinc, Sinh, Equal, NotEqual,
                              Greater, GreaterEqual, Gcd, LogicalNot, LogicalAnd, LogicalOr,
-                             LogicalXor, Cos, ACos, Sin, Asin, Abs, Round, Atan, Atanh, Atan2,
+                             LogicalXor, Cos, ACos, Sin, Asin, Abs, Round, Atan, Atanh, Atan2, AssignSub,
                              LinSpace, MatrixDeterminant, LogMatrixDeterminant, Erfinv, Conj,
                              Real, Complex, Angle, MatrixExp, CholeskyInverse, Trace, Cholesky, Cross,
                              FFTWithSize, NextAfter, NanToNum, Eig, Qr, Roll, Maximum, Div, DivMod, CumProd,
-                             CumSum, Less, LessEqual, AssignAdd, IsFinite, IsClose, TanhGrad, Xlogy, Trunc, Sign, Polar)
+                             CumSum, Less, LessEqual, AssignAdd, IsFinite, IsClose, TanhGrad, Xlogy, Trunc, Sign, Polar,
+                             IsInf, Lerp, LerpScalar)
 
 
 def _infer_shape_reduce(x, axis, keep_dims, prim_name):
@@ -248,58 +249,6 @@ class AddV2(Primitive):
     def __init__(self):
         """Initialize AddV2"""
         self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
-
-
-class AssignSub(Primitive):
-    """
-    Updates a `Parameter` by subtracting a value from it.
-
-    Refer to :func:`mindspore.ops.assign_sub` for more details.
-
-    Inputs:
-        - **variable** (Parameter) - The `Parameter`.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank be should be less than 8.
-        - **value** (Union[numbers.Number, Tensor]) - The value to be subtracted from the `variable`.
-          It must have the same shape as `variable` if it is a Tensor.
-
-    Outputs:
-        Tensor, has the same data type and shape as original `variable`.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops, nn
-        >>> from mindspore.common.initializer import initializer
-        >>> class Net(nn.Cell):
-        ...     def __init__(self):
-        ...         super(Net, self).__init__()
-        ...         self.AssignSub = ops.AssignSub()
-        ...         self.variable = mindspore.Parameter(initializer(1, [1], mindspore.int32), name="global_step")
-        ...
-        ...     def construct(self, x):
-        ...         self.AssignSub(self.variable, x)
-        ...         return self.variable
-        ...
-        >>> net = Net()
-        >>> value = Tensor(np.ones([1]).astype(np.int32)*100)
-        >>> output = net(value)
-        >>> print(net.variable.asnumpy())
-        [-99]
-    """
-
-    __mindspore_signature__ = (
-        sig.make_sig('val', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
-        sig.make_sig('value', dtype=sig.sig_dtype.T)
-    )
-
-    @prim_attr_register
-    def __init__(self):
-        """Initialize AssignSub"""
-        self.init_prim_io_names(inputs=['val', 'value'], outputs=['val'])
-        self.add_prim_attr('side_effect_mem', True)
 
 
 class _Reduce(PrimitiveWithCheck):
@@ -1907,41 +1856,6 @@ class EqualCount(PrimitiveWithInfer):
         self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
 
 
-class Lerp(Primitive):
-    """
-    Does a linear interpolation of two tensors start and end based on a float or tensor weight.
-
-    Refer to :func:`mindspore.ops.lerp` for more details.
-
-    Inputs:
-        - **start** (Tensor) - The tensor with the starting points. Data type must be float16, float32 or float64.
-        - **end** (Tensor) - The tensor with the ending points. Data type must be the same as `start`.
-        - **weight** (Union[float, Tensor]) - The weight for the interpolation formula. Must be a float
-          or a scalar tensor with float16 or float32 data type.
-
-    Outputs:
-        Tensor, has the same type and shape as input `start`.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> start = Tensor(np.array([1., 2., 3., 4.]), mindspore.float32)
-        >>> end = Tensor(np.array([10., 10., 10., 10.]), mindspore.float32)
-        >>> lerp = ops.Lerp()
-        >>> output = lerp(start, end, 0.5)
-        >>> print(output)
-        [5.5 6. 6.5 7. ]
-    """
-
-    @prim_attr_register
-    def __init__(self):
-        self.init_prim_io_names(inputs=['start', 'end', 'weight'], outputs=['output'])
-
-
 class IsNan(Primitive):
     r"""
     Determines which elements are NaN for each position.
@@ -1975,42 +1889,6 @@ class IsNan(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize IsNan"""
-        self.init_prim_io_names(inputs=['x'], outputs=['output'])
-
-
-class IsInf(Primitive):
-    r"""
-    Determines which elements are inf or -inf for each position.
-
-    Refer to :func:`mindspore.ops.isinf` for more details.
-
-    Inputs:
-        - **x** (Tensor) - The input tensor.
-
-    Outputs:
-        Tensor, has the same shape of input, and the dtype is bool.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> is_inf = ops.IsInf()
-        >>> x = Tensor(np.array([np.log(-1), 1, np.log(0)]), mindspore.float32)
-        >>> output = is_inf(x)
-        >>> print(output)
-        [False False True]
-        >>> x = Tensor(2.1, mindspore.float64)
-        >>> output = is_inf(x)
-        >>> print(output)
-        False
-    """
-
-    @prim_attr_register
-    def __init__(self):
-        """Initialize IsInf"""
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
 
 

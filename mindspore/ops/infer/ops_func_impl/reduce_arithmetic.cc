@@ -97,36 +97,33 @@ BaseShapePtr ReduceInferShape(const PrimitivePtr &primitive, const std::vector<A
   return std::make_shared<abstract::Shape>(out_shape);
 }
 
-BaseShapePtr NormInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
-  auto keep_dims_value = input_args[kInputIndex3]->GetValue();
-  auto keep_dims_opt = GetScalarValue<bool>(keep_dims_value);
-  if (MS_UNLIKELY(!keep_dims_opt.has_value())) {
-    return std::make_shared<abstract::Shape>(ShapeVector({abstract::Shape::kShapeRankAny}));
+ShapeArray NormInferShape(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) {
+  auto keepdim_opt = input_infos[kInputIndex3]->GetScalarValue<bool>();
+  if (MS_UNLIKELY(!keepdim_opt.has_value())) {
+    return {ShapeVector({abstract::Shape::kShapeRankAny})};
   }
-  auto keep_dims = keep_dims_opt.value();
-  auto x_shape = input_args[kInputIndex0]->GetShape()->GetShapeVector();
+  auto keepdim = keepdim_opt.value();
+  auto x_shape = input_infos[kInputIndex0]->GetShape();
 
   // If dim is None
-  if (input_args[kInputIndex2]->GetType()->isa<TypeNone>()) {
-    return keep_dims
-             ? std::make_shared<abstract::Shape>(IsDynamicRank(x_shape) ? x_shape : ShapeVector(x_shape.size(), 1))
-             : std::make_shared<abstract::Shape>(ShapeVector({}));
+  if (input_infos[kInputIndex2]->IsNone()) {
+    return {keepdim ? IsDynamicRank(x_shape) ? x_shape : ShapeVector(x_shape.size(), 1) : ShapeVector({})};
   }
 
   if (IsDynamicRank(x_shape)) {
-    return std::make_shared<abstract::Shape>(x_shape);
+    return {x_shape};
   }
-  auto dim_opt = GetArrayValue<int64_t>(input_args[kInputIndex2]);
+
+  auto dim_opt = input_infos[kInputIndex2]->GetArrayValue<int64_t>();
   if (dim_opt.has_value()) {
-    // If dim is empty tuple and keep_dims is False, return a zero-dimensional Tensor
-    if (dim_opt->size() == 0 && !keep_dims) {
-      return std::make_shared<abstract::Shape>(ShapeVector({}));
+    // If dim is empty tuple and keepdim is False, return a zero-dimensional Tensor
+    if (dim_opt->size() == 0 && !keepdim) {
+      return {ShapeVector({})};
     }
   }
   if (!dim_opt.has_value()) {
     // dim is dynamic.
-    return keep_dims ? std::make_shared<abstract::Shape>(ShapeVector(x_shape.size(), -1))
-                     : std::make_shared<abstract::Shape>(ShapeVector({abstract::Shape::kShapeRankAny}));
+    return {keepdim ? ShapeVector(x_shape.size(), -1) : ShapeVector({abstract::Shape::kShapeRankAny})};
   }
   auto x_shape_size = x_shape.size();
   auto dim = dim_opt.value();
@@ -137,16 +134,16 @@ BaseShapePtr NormInferShape(const PrimitivePtr &primitive, const std::vector<Abs
     (void)std::transform(
       dim_vec.begin(), dim_vec.end(), std::back_inserter(real_dim_vec),
       [&x_shape_size, &primitive](const int64_t &axis) { return CalRealAixs(axis, x_shape_size, primitive); });
-    auto out_shape = ReduceFuncCalShapeInferImpl(primitive, x_shape, real_dim_vec, keep_dims);
-    return std::make_shared<abstract::Shape>(out_shape);
+    auto out_shape = ReduceFuncCalShapeInferImpl(primitive, x_shape, real_dim_vec, keepdim);
+    return {out_shape};
   }
 
   // If the dim has unknown value, the reduction position will be any of the input dimensions.
-  if (!keep_dims) {
+  if (!keepdim) {
     MS_CHECK_VALUE(x_shape.size() >= dim_opt->size(),
-                   CheckAndConvertUtils::FormatCheckInRangeMsg("axis size", dim_opt->size(), kIncludeLeft,
+                   CheckAndConvertUtils::FormatCheckInRangeMsg("dim size", dim_opt->size(), kIncludeLeft,
                                                                {0, x_shape.size()}, primitive));
-    return std::make_shared<abstract::Shape>(ShapeVector(x_shape.size() - dim_opt->size(), -1));
+    return {ShapeVector(x_shape.size() - dim_opt->size(), -1)};
   }
   auto out_shape = ShapeVector(x_shape.size(), -1);
   for (size_t i = 0; i < dim.size(); ++i) {
@@ -155,7 +152,7 @@ BaseShapePtr NormInferShape(const PrimitivePtr &primitive, const std::vector<Abs
       out_shape[axis] = 1;
     }
   }
-  return std::make_shared<abstract::Shape>(out_shape);
+  return {out_shape};
 }
 
 BaseShapePtr ReduceExtandInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
@@ -356,6 +353,74 @@ ShapeArray ReduceGeneralInferShape(const PrimitivePtr &primitive, const InferInf
   }
   MS_LOG(DEBUG) << "Run ReduceExtandGeneralInferShape_" << primitive->name() << " end";
   return {out_shape};
+}
+
+ShapeArray ReduceGeneralInferShapeV2(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) {
+  MS_LOG(DEBUG) << "Run ReduceExtandGeneralInferShapeV2_" << primitive->name() << " start";
+  const auto &input = input_infos[kInputIndex0];
+  const auto input_shape = input->GetShape();
+  const auto input_shape_size = input_shape.size();
+
+  const auto keepdim_opt = input_infos[kInputIndex3]->GetScalarValue<bool>();
+  if (MS_UNLIKELY(!keepdim_opt.has_value())) {
+    return ShapeArray{ShapeVector({abstract::Shape::kShapeRankAny}), ShapeVector({abstract::Shape::kShapeRankAny})};
+  }
+  const auto keepdim = keepdim_opt.value();
+
+  const auto &dim = input_infos[kInputIndex1];
+  // If dim is None
+  if (dim->IsNone()) {
+    return keepdim ? ShapeArray{ShapeVector(input_shape_size, 1), ShapeVector(input_shape_size, 1)}
+                   : ShapeArray{ShapeVector({}), ShapeVector({})};
+  }
+
+  const auto &dim_opt = dim->GetArrayValue<int64_t>();
+  const auto dim_size = dim_opt->size();
+  if (dim_opt.has_value()) {
+    // If dim is empty tuple and keepdim is False, return a zero-dimensional Tensor
+    if (dim_size == 0 && !keepdim) {
+      return ShapeArray{ShapeVector({}), ShapeVector({})};
+    }
+  }
+
+  if (input->IsDynamicRank()) {
+    return {input_shape, input_shape};
+  }
+  if (!dim_opt.has_value()) {
+    // If dim is dynamic.
+    return keepdim
+             ? ShapeArray{ShapeVector(input_shape_size, -1), ShapeVector(input_shape_size, -1)}
+             : ShapeArray{ShapeVector({abstract::Shape::kShapeRankAny}), ShapeVector({abstract::Shape::kShapeRankAny})};
+  }
+
+  const auto dim_array = dim_opt.value();
+  // All values of the dim are known.
+  if (!dim_array.HasUnknownValue()) {
+    std::vector<int64_t> dim_vector = dim_array.ToVector();
+    std::vector<int64_t> real_dim_vector;
+    (void)std::transform(
+      dim_vector.begin(), dim_vector.end(), std::back_inserter(real_dim_vector),
+      [&input_shape_size, &primitive](const int64_t &dim) { return CalRealAixs(dim, input_shape_size, primitive); });
+    auto out_shape = ReduceFuncCalShapeInferImpl(primitive, input_shape, real_dim_vector, keepdim);
+    return {out_shape, out_shape};
+  }
+
+  // If the dim has unknown value, the reduction position will be any of the input dimensions.
+  if (!keepdim) {
+    MS_CHECK_VALUE(input_shape_size >= dim_size,
+                   CheckAndConvertUtils::FormatCheckInRangeMsg("dim size", dim_size, kIncludeLeft,
+                                                               {0, input_shape_size}, primitive));
+    return ShapeArray{ShapeVector(input_shape_size - dim_size, -1), ShapeVector(input_shape_size - dim_size, -1)};
+  }
+  auto out_shape = ShapeVector(input_shape_size, -1);
+  for (size_t i = 0; i < dim_array.size(); ++i) {
+    if (!dim_array.IsValueUnknown(i)) {
+      auto dim_i = CalRealAixs(dim_array[i], input_shape_size, primitive);
+      out_shape[dim_i] = 1;
+    }
+  }
+  MS_LOG(DEBUG) << "Run ReduceExtandGeneralInferShapeV2_" << primitive->name() << " end";
+  return {out_shape, out_shape};
 }
 }  // namespace ops
 }  // namespace mindspore

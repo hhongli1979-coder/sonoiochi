@@ -26,23 +26,23 @@ deprecated_tensor_method_map = {
     # 4 __abs__
 
     # 5 add
-
+    "add": "deprecated_tensor_add",
     # 6 all
 
     # 7 allclose
 
     # 8 any
-
+    "any": "tensor_any",
     # 9 arctan2
-
+    "arctan2": "tensor_arctan2",
     # 10 argmax
     "argmax": "deprecated_tensor_argmax",
     # 11 argmin
-
+    "argmin": "deprecated_tensor_argmin",
     # 12 argsort
 
     # 13 atan2
-
+    "atan2": "tensor_atan2",
     # 14 bfloat16
 
     # 15 bmm
@@ -56,7 +56,7 @@ deprecated_tensor_method_map = {
     # 19 ceil
 
     # 20 chunk
-
+    "chunk": "deprecated_tensor_chunk",
     # 21 clamp
 
     # 22 clip
@@ -66,7 +66,7 @@ deprecated_tensor_method_map = {
     # 24 cumprod
 
     # 25 cumsum
-
+    "cumsum": "deprecated_tensor_cumsum",
     # 26 dim
 
     # 27 div
@@ -84,7 +84,7 @@ deprecated_tensor_method_map = {
     # 33 expand_as
 
     # 34 flatten
-
+    "flatten": "deprecated_tensor_flatten",
     # 35 flip
 
     # 36 float
@@ -130,10 +130,11 @@ deprecated_tensor_method_map = {
     # 56 log2
 
     # 57 logical_and
-
+    "logical_and": "tensor_logical_and",
     # 58 logical_not
 
     # 59 logical_or
+    "logical_or": "tensor_logical_or",
 
     # 60 long
 
@@ -150,7 +151,7 @@ deprecated_tensor_method_map = {
     # 66 maximum
 
     # 67 mean
-
+    "mean": "deprecated_tensor_mean",
     # 68 min
     "min": "deprecated_tensor_min",
     # 69 minimum
@@ -186,11 +187,12 @@ deprecated_tensor_method_map = {
     # 84 reciprocal
 
     # 85 remainder
+    "remainder": "deprecated_tensor_remainder",
 
     # 86 repeat
 
     # 87 repeat_interleave
-    "repeat_interleave": "tensor_repeat_interleave",
+    "repeat_interleave": "deprecated_tensor_repeat_interleave",
     # 88 reshape
 
     # 89 round
@@ -202,7 +204,7 @@ deprecated_tensor_method_map = {
     # 92 scatter_add
 
     # 93 select
-
+    "select": "deprecated_tensor_select",
     # 94 sigmoid
 
     # 95 sin
@@ -222,9 +224,9 @@ deprecated_tensor_method_map = {
     # 102 std
 
     # 103 sub
-
+    "sub": "deprecated_tensor_sub",
     # 104 sum
-
+    "sum": "deprecated_tensor_sum",
     # 105 swapaxes
 
     # 106 t
@@ -232,11 +234,11 @@ deprecated_tensor_method_map = {
     # 107 tanh
 
     # 108 tile
-
+    "tile": "deprecated_tensor_tile",
     # 109 tolist
 
     # 110 topk
-
+    "topk": "deprecated_tensor_topk",
     # 111 transpose
 
     # 112 tril

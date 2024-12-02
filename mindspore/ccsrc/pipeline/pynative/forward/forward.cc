@@ -37,6 +37,7 @@ using mindspore::profiler::ProfilerManager;
 #include "frontend/operator/ops_front_infer_function.h"
 #include "runtime/pipeline/pipeline.h"
 #include "runtime/device/device_address_utils.h"
+#include "pipeline/pynative/grad/grad_utils.h"
 
 namespace mindspore {
 namespace pynative {
@@ -112,7 +113,11 @@ ValuePtr CopyTensorValueWithNewId(const FrontendOpRunInfoPtr &op_run_info, const
     auto new_tensor = std::make_shared<tensor::Tensor>(tensor->data_type(), tensor->shape(), tensor->data_ptr());
     new_tensor->set_need_pipeline_sync(true);
     new_tensor->set_device_address(tensor->device_address());
+    new_tensor->set_contiguous_callback(tensor->contiguous_callback());
     new_tensor->set_sync_status(tensor->sync_status());
+    if (op_run_info->requires_grad) {
+      PyNativeAlgo::AutoGradUtil::BuildViewAutoGradMeta(tensor, new_tensor, 0, autograd::CreationType::kCustomBprop);
+    }
     return new_tensor;
   }
   if (v->isa<ValueTuple>()) {
@@ -381,11 +386,10 @@ void ForwardExecutor::DispatchFrontendTask(const FrontendOpRunInfoPtr &op_run_in
   runtime::Pipeline::Get().frontend_stage()->Push(forward_task);
 }
 
-void ForwardExecutor::ForwardOpGradImpl(const FrontendOpRunInfoPtr &op_run_info) const {
-  // If jit is compiled in first step, op info will not be find in second training step
-  MS_LOG(DEBUG) << "Current custom bprop cell count " << op_run_info->async_status.custom_bprop_cell_count;
-  if (!op_run_info->async_status.is_jit_compiling && op_run_info->async_status.custom_bprop_cell_count <= 0) {
-    grad()->ProcessOpGradInfo(op_run_info);
+void ForwardExecutor::ForwardOpGradImpl(const OpGradInfoPtr &grad_info, const AsyncStatus &async_status) const {
+  MS_LOG(DEBUG) << "Current custom bprop cell count " << async_status.custom_bprop_cell_count;
+  if (!async_status.is_jit_compiling && async_status.custom_bprop_cell_count <= 0) {
+    grad()->ProcessOpGradInfo(grad_info);
   }
 }
 
@@ -426,7 +430,7 @@ void ForwardExecutor::CreateViewOpOutputs(const FrontendOpRunInfoPtr &op_run_inf
   for (size_t i = 0; i < storage_infos.size(); i++) {
     MS_LOG(DEBUG) << "View op " << op_run_info->base_op_run_info.op_name << ", i:" << i
                   << ", storage_info:" << storage_infos[i]->ToString();
-    CreateViewOutputTensor(op_run_info, view_input_tensor, storage_infos[i], task_type);
+    CreateViewOutputTensor(op_run_info, view_input_tensor, storage_infos[i], task_type, !is_single_tensor_output);
   }
 
   if (is_single_tensor_output) {
@@ -487,7 +491,9 @@ bool ForwardExecutor::ProcessViewOp(const FrontendOpRunInfoPtr &op_run_info,
   GilReleaseWithCheck release_gil;
   ForwardRunViewKernelTask(op_run_info, task_type, false);
   if (op_run_info->requires_grad) {
-    ForwardOpGradImpl(op_run_info);
+    op_run_info->op_grad_info->out_value = op_run_info->real_out;
+    op_run_info->op_grad_info->out_abs = op_run_info->base_op_run_info.abstract;
+    ForwardOpGradImpl(op_run_info->op_grad_info, op_run_info->async_status);
   }
   MS_LOG(DEBUG) << "End";
   return true;
@@ -546,7 +552,7 @@ ValuePtr ForwardExecutor::RunSliceOpFrontend(const std::vector<ValuePtr> &input_
       if (!strides_calc_info.first.has_value()) {
         MS_LOG(EXCEPTION) << "op:" << op_run_info->base_op_run_info.op_name << " is not view.";
       }
-      op_run_info->is_view_op = true;
+      op_run_info->op_grad_info->operator_type = OperatorType::kViewOp;
       PyNativeAlgo::Common::StubNodeToValue(op_run_info);
       if (!ProcessViewOp(op_run_info, strides_calc_info.first.value(), strides_calc_info.second)) {
         MS_EXCEPTION(ValueError) << "op:" << op_run_info->base_op_run_info.op_name << " inputs is not for view.";
@@ -565,7 +571,8 @@ void ForwardExecutor::RunOpFrontend(const FrontendOpRunInfoPtr &op_run_info) {
 #ifndef ENABLE_TEST
   auto strides_calc_info =
     ops::ViewStridesCalcFactory::GetInstance().GetStridesCalcFunc(op_run_info->base_op_run_info.op_name);
-  op_run_info->is_view_op = strides_calc_info.first.has_value();
+  op_run_info->op_grad_info->operator_type =
+    strides_calc_info.first.has_value() ? OperatorType::kViewOp : OperatorType::kDefault;
 #endif
 
   // Convert StubNode to Tensor and no need to concern about input StubNode anymore in this thread.
@@ -574,13 +581,13 @@ void ForwardExecutor::RunOpFrontend(const FrontendOpRunInfoPtr &op_run_info) {
   SetCastForInputs(op_run_info);
 
 #ifndef ENABLE_TEST
-  if (op_run_info->is_view_op &&
+  if (op_run_info->op_grad_info->operator_type == OperatorType::kViewOp &&
       ProcessViewOp(op_run_info, strides_calc_info.first.value(), strides_calc_info.second)) {
     return;
   }
 #endif
 
-  op_run_info->is_view_op = false;
+  op_run_info->op_grad_info->operator_type = OperatorType::kDefault;
 
   // Infer output abstract
   InferOutputAbstract(op_run_info);
@@ -611,8 +618,11 @@ void ForwardExecutor::RunOpBackendSync(const FrontendOpRunInfoPtr &op_run_info) 
     UpdateStubTensor(op_run_info);
     return;
   }
+
+  op_run_info->op_grad_info->out_value = op_run_info->real_out;
+  op_run_info->op_grad_info->out_abs = op_run_info->base_op_run_info.abstract;
   // Do op grad and record op info
-  ForwardOpGradImpl(op_run_info);
+  ForwardOpGradImpl(op_run_info->op_grad_info, op_run_info->async_status);
   // output is dynamic shape. Need to update abstract and value.
   UpdateStubTensor(op_run_info);
 }
@@ -776,11 +786,11 @@ ValuePtr ForwardExecutor::RunOpWithBackendPolicy(const FrontendOpRunInfoPtr &op_
 ValuePtr ForwardExecutor::RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) const {
   MS_LOG(DEBUG) << "RunOpInVM start";
   MS_EXCEPTION_IF_NULL(op_run_info);
-  op_run_info->run_in_vm = true;
+  op_run_info->op_grad_info->run_in_vm = true;
   if (op_run_info->requires_grad) {
     for (size_t i = 0; i < op_run_info->input_size; i++) {
       op_run_info->op_grad_info->input_value_grad_type[i] =
-        PyNativeAlgo::Common::SetValueGradInfo(op_run_info->op_grad_info->input_value[i], InputType::kConstant);
+        PyNativeAlgo::AutoGradUtil::SetValueGradInfo(op_run_info->op_grad_info->input_value[i], InputType::kConstant);
       (void)op_run_info->base_op_run_info.expanded_input_values.emplace_back(op_run_info->op_grad_info->input_value[i]);
     }
   }
@@ -790,9 +800,6 @@ ValuePtr ForwardExecutor::RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) con
       result[i] = CopyTensorValueWithNewId(op_run_info, op_run_info->op_grad_info->input_value[i]);
     }
     auto result_v = ConstructOutputInVM(result);
-    if (op_run_info->requires_grad) {
-      (void)PyNativeAlgo::Common::SetValueGradInfo(result_v, InputType::kOpOutput);
-    }
     MS_LOG(DEBUG) << "RunOpInVM end";
     return result_v;
   }
@@ -815,7 +822,7 @@ ValuePtr ForwardExecutor::RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) con
     result_v = std::make_shared<ValueTuple>(std::vector{result_v});
   }
   if (op_run_info->requires_grad) {
-    (void)PyNativeAlgo::Common::SetValueGradInfo(result_v, InputType::kOpOutput);
+    (void)PyNativeAlgo::AutoGradUtil::SetValueGradInfo(result_v, InputType::kOpOutput);
   }
   MS_LOG(DEBUG) << "RunOpInVM end";
   return result_v;
@@ -939,7 +946,7 @@ void ForwardExecutor::PrepareOpInputs(const FrontendOpRunInfoPtr &op_run_info) {
 void ForwardExecutor::CreateViewOutputTensor(const FrontendOpRunInfoPtr &op_run_info,
                                              const tensor::BaseTensorPtr &input_tensor,
                                              const TensorStorageInfoPtr &storage_info,
-                                             runtime::KernelTaskType task_type) {
+                                             runtime::KernelTaskType task_type, bool is_multi_output) {
   MS_EXCEPTION_IF_NULL(input_tensor);
   MS_EXCEPTION_IF_NULL(storage_info);
   auto output_tensor = std::make_shared<tensor::Tensor>(input_tensor->data_type(), storage_info->shape);
@@ -974,10 +981,12 @@ void ForwardExecutor::CreateViewOutputTensor(const FrontendOpRunInfoPtr &op_run_
 
   output_device_address->set_pointer_ref_count(input_device_address->pointer_ref_count());
   output_tensor->set_device_address(output_device_address);
-  if (op_run_info->requires_grad) {
-    output_tensor->set_auto_grad_meta_data(std::make_shared<AutoGradMetaData>());
-    output_tensor->auto_grad_meta_data()->set_input_type(InputType::kOpOutput);
-  }
+  autograd::CreationType creationType =
+    is_multi_output
+      ? autograd::CreationType::kMultiOutput
+      : (op_run_info->requires_grad ? autograd::CreationType::kDefault : autograd::CreationType::kNoGradMode);
+  size_t op_index = op_run_info->requires_grad ? grad()->top_cell()->op_index() : 0;
+  PyNativeAlgo::AutoGradUtil::BuildViewAutoGradMeta(input_tensor, output_tensor, op_index, creationType);
   (void)op_run_info->base_op_run_info.output_tensors.emplace_back(output_tensor);
 }
 
@@ -987,8 +996,8 @@ ValuePtr ForwardExecutor::RunOpInMsInner(const FrontendOpRunInfoPtr &op_run_info
   bool is_out_sequence = (op_run_info->base_op_run_info.abstract == nullptr ||
                           op_run_info->base_op_run_info.abstract->isa<abstract::AbstractSequence>());
   const auto &result_v =
-    PyNativeAlgo::DataConvert::VectorRefToValue(outputs, op_run_info->requires_grad, is_out_sequence,
-                                                op_run_info->requires_grad ? grad()->top_cell()->op_index() : 0);
+    PyNativeAlgo::AutoGradUtil::VectorRefToValue(outputs, op_run_info->requires_grad, is_out_sequence,
+                                                 op_run_info->requires_grad ? grad()->top_cell()->op_index() : 0);
   MS_LOG(DEBUG) << "RunOpInMs end";
   return result_v;
 }

@@ -109,7 +109,6 @@ function(__install_white_list_ops)
             ${TOP_DIR}/mindspore/ops/infer/space_to_depth.h
             ${TOP_DIR}/mindspore/ops/infer/sparse_softmax_cross_entropy_with_logits.h
             ${TOP_DIR}/mindspore/ops/infer/sparse_to_dense.h
-            ${TOP_DIR}/mindspore/ops/infer/squeeze.h
             ${TOP_DIR}/mindspore/ops/infer/squared_difference.h
             ${TOP_DIR}/mindspore/ops/infer/stack.h
             ${TOP_DIR}/mindspore/ops/infer/switch.h
@@ -898,8 +897,6 @@ else()
         if(MSLITE_GPU_BACKEND STREQUAL tensorrt)
             install(FILES ${TOP_DIR}/mindspore/lite/build/src/extendrt/delegate/tensorrt/libtensorrt_plugin.so
                 DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
-            install(FILES ${fast_transformers_LIBPATH}/libtransformer-shared.so DESTINATION ${RUNTIME_LIB_DIR}
-                COMPONENT ${RUNTIME_COMPONENT_NAME})
         endif()
     else()
         install(FILES ${TOP_DIR}/mindspore/lite/build/src/${MINDSPORE_LITE_LIB_NAME}.so DESTINATION ${RUNTIME_LIB_DIR}

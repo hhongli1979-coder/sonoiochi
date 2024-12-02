@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2023 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -501,6 +501,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"lu_solve", std::string("lu_solve")},                              // lu_solve()
        {"masked_scatter", std::string("masked_scatter")},                  // masked_scatter()
        {"index_put", std::string("index_put")},                            // index_input()
+       {"index_put_", std::string("index_put_")},                          // index_put_()
        {"aminmax", std::string("aminmax")},                                // aminmax()
        {"quantile", std::string("quantile")},                              // quantile()
        {"nanquantile", std::string("nanquantile")},                        // nanquantile()
@@ -690,6 +691,7 @@ void Resource::GetCompileCacheResource(const py::list &compile_cache_dep_files, 
       << "The env MS_DEV_FORCE_USE_COMPILE_CACHE has been set. It will force to use the compile cache without "
          "checking whether the network has been changed. Please note the correctness.";
   } else {
+    MsProfileStatGuard stat_guard("InitCompileCache", "compile_cache", true);
     MS_EXCEPTION_IF_NULL(compile_cache_consistent);
     if (!*compile_cache_consistent) {
       MS_LOG(WARNING) << "Check the consistency of dependency files hash failed. Execute all the compilation actions.";

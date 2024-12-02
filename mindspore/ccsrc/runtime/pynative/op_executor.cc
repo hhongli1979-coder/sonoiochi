@@ -57,12 +57,12 @@ void OpExecutor::WorkerJoin() {
   runtime::Pipeline::Get().launch_stage()->WorkerJoin();
 }
 
-void OpExecutor::DispatchLaunchTask(const std::function<void()> &func) {
+void OpExecutor::DispatchLaunchTask(std::function<void()> &&func) {
   if (NeedSync()) {
     runtime::Pipeline::Get().WaitForward();
     func();
   } else {
-    auto task = std::make_shared<runtime::DeviceLaunchTask>([=]() { func(); });
+    auto task = std::make_shared<runtime::DeviceLaunchTask>(std::move(func));
     runtime::ProfilerAnalyzer::GetInstance().RecordFlowData(task->task_id());
     runtime::Pipeline::Get().launch_stage()->Push(task);
   }
@@ -71,8 +71,7 @@ void OpExecutor::DispatchLaunchTask(const std::function<void()> &func) {
 bool OpExecutor::NeedSync() {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  static bool deterministic = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DETERMINISTIC) == "ON";
-  return context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE) || deterministic ||
+  return context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE) ||
          (context->get_param<int>(MS_CTX_EXECUTION_MODE) == mindspore::kGraphMode && !async_for_graph_);
 }
 

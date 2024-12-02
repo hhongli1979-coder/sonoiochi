@@ -360,6 +360,58 @@ NodePtrList FminFmaxGrad(BpropBuilder *ib, bool if_fmin) {
   return {brrx1, brrx2};
 }
 
+NodePtr StdGrad(BpropBuilder *ib, const NodePtr &input, const NodePtr &axis, const NodePtr &correction,
+                const NodePtr &keep_dims, const NodePtr &out, const NodePtr &dout) {
+  auto grad_var = ib->Emit("Div", {dout, ib->Emit("Muls", {out, ib->Value<float>(2.0)})});
+  auto equal_zero = ib->Equal(out, ib->Tensor(0, ib->GetDtype(out)));
+  grad_var = ib->MaskedFill(grad_var, equal_zero, ib->Tensor(0.0, ib->GetDtype(grad_var)));
+
+  auto grad = VarGrad(ib, input, axis, grad_var, correction, keep_dims);
+  return grad;
+}
+
+NodePtr MeanExtGrad(BpropBuilder *ib, const NodePtr &input, NodePtr axis, const NodePtr &keep_dims, const NodePtr &out,
+                    const NodePtr &dout) {
+  auto input_dtype_id = ib->GetDtypeId(input);
+  if (input_dtype_id == kNumberTypeComplex64 || input_dtype_id == kNumberTypeComplex128) {
+    MS_EXCEPTION(TypeError) << "For 'MeanExt', gradient not support for complex type currently.";
+  }
+
+  auto axis_type = axis->abstract()->BuildType();
+  MS_EXCEPTION_IF_NULL(axis_type);
+  if (axis_type->isa<TypeNone>()) {
+    axis = ib->Value<std::vector<int64_t>>({});
+  }
+
+  NodePtr grad;
+  auto keep_dims_opt = mindspore::GetScalarValue<bool>(keep_dims->BuildValue());
+  if (!keep_dims_opt.has_value()) {
+    auto true_branch = [&](Emitter *e) -> NodePtrList { return {SumGrad(e, input, axis, dout, true)}; };
+    auto false_branch = [&](Emitter *e) -> NodePtrList { return {SumGrad(e, input, axis, dout, false)}; };
+    auto keep_dims_true = ib->Equal(keep_dims, ib->Value<bool>(true));
+    grad = ib->Conditional(keep_dims_true, true_branch, false_branch);
+  } else {
+    grad = SumGrad(ib, input, axis, dout, keep_dims_opt.value());
+  }
+  grad = ib->Cast(grad, ib->GetDtype(input));
+
+  NodePtr div_shape_node;
+  if (IsDynamic(ib->GetShape(input)) || IsDynamic(ib->GetShape(out))) {
+    auto shape_out_sz = ib->DynSize(out, kFloat32);
+    auto div_shape = ib->DynSize(input, kFloat32) / shape_out_sz;
+    div_shape_node = ib->Cast(div_shape, ib->GetDtype(grad));
+  } else {
+    auto shape_out_sz = ib->GetSize(out);
+    if (shape_out_sz == 0) {
+      MS_EXCEPTION(ValueError) << "For 'MeanExt', out shape size can not be 0";
+    }
+    auto div_shape = ib->GetSize(input) / shape_out_sz;
+    div_shape_node = ib->Tensor(div_shape, ib->GetDtype(grad));
+  }
+  auto dx = ib->Div(grad, div_shape_node);
+  return dx;
+}
+
 DEF_PURE_SHAPE_CALC(g_fft_dct_axis2tuple)
   .SetCalc([](const ShapeArray &inputs) -> ShapeArray {
     constexpr int64_t input_num = 2;
@@ -837,7 +889,7 @@ REG_BPROP_BUILDER("Mm").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   return {dx, dw};
 });
 
-REG_BPROP_BUILDER("Add").SetUnusedInputs({i0, i1, i2}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("Add").FreeUselessValues_IO({}, {}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto y = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex3);
@@ -885,6 +937,39 @@ REG_BPROP_BUILDER("AddExt").FreeUselessValues_IO({i0, i1}, {}).SetBody(BODYFUNC(
   std::vector<NodePtr> ret = BinopGradCommon(ib, x, y, dx, dy);
   ret.emplace_back(ib->OutZeros(alpha));
   return ret;
+});
+
+REG_BPROP_BUILDER("InplaceAddsExt").SetUnusedInputs({i0, i1, i2, i3}).SetBody(ReturnZeros);
+
+REG_BPROP_BUILDER("InplaceAddExt").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto y = ib->GetInput(kIndex1);
+  auto alpha = ib->GetInput(kIndex2);
+  auto alpha_tensor = ib->ScalarToTensor(alpha, ib->GetDtype(x));
+  auto y_dtype = ib->GetDtype(y);
+
+  auto dout = ib->GetInput(kIndex4);
+  NodePtr dy = nullptr;
+
+  if (y->need_compute_grad_out()) {
+    dy = dout;
+    auto alpha_opt = GetAlpha(alpha);
+    if (!alpha_opt.has_value()) {
+      auto alpha_tensor = ib->ScalarToTensor(alpha, ib->GetDtype(x));
+      dy = ib->Mul(dy, alpha_tensor);
+    } else if (alpha_opt.value() != 1) {
+      if (ib->GetDtypeId(x) == kNumberTypeFloat16) {
+        auto alpha_tensor = ib->ScalarToTensor(alpha);
+        dy = ib->Mul(dy, alpha_tensor);
+      } else {
+        auto alpha_tensor = ib->Tensor(alpha_opt.value(), ib->GetDtype(x));
+        dy = ib->Mul(dy, alpha_tensor);
+      }
+    }
+  }
+
+  std::vector<NodePtr> ret = BinopGradCommon(ib, x, y, nullptr, dy);
+  return {ib->OutZeros(x), ib->Cast(ret[1], y_dtype), ib->OutZeros(alpha)};
 });
 
 REG_BPROP_BUILDER("SubExt").FreeUselessValues_IO({i0, i1}, {}).SetBody(BODYFUNC(ib) {
@@ -953,6 +1038,21 @@ REG_BPROP_BUILDER("Sub").FreeUselessValues_IO({i0, i1}, {}).SetBody(BODYFUNC(ib)
     dy = ib->Neg(dout);
   }
   return BinopGradCommon(ib, x, y, dx, dy);
+});
+
+REG_BPROP_BUILDER("FmodTensor").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto other = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  auto self_div = ib->DivMod(input, other, ops::RoundingMode::TRUNC);
+  auto other_dout = ib->Neg(ib->Mul(dout, self_div));
+  return BinopGradCommon(ib, input, other, dout, other_dout);
+});
+
+REG_BPROP_BUILDER("FmodScalar").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
+  auto other = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  return {dout, ib->OutZeros(other)};
 });
 
 REG_BPROP_BUILDER("Div").FreeUselessValues(FreeTensorsOfDiv).SetBody(BODYFUNC(ib) {
@@ -1430,10 +1530,9 @@ REG_BPROP_BUILDER("PowScalarTensor").SetBody(BODYFUNC(ib) {
   return {ib->OutZeros(input_x), dexponent};
 });
 
-REG_BPROP_BUILDER("PowTensorScalar").SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("PowTensorScalar").FreeUselessValues_O({}).SetBody(BODYFUNC(ib) {
   auto input_x = ib->GetInput(kIndex0);
   auto exponent = ib->GetInput(kIndex1);
-  auto out = ib->GetInput(kIndex2);
   auto dout = ib->GetInput(kIndex3);
   auto exponent_ptr = exponent->BuildValue();
   auto type_id = exponent_ptr->type()->type_id();
@@ -1461,7 +1560,7 @@ REG_BPROP_BUILDER("PowTensorScalar").SetBody(BODYFUNC(ib) {
   return {grad_input, ib->OutZeros(exponent)};
 });
 
-REG_BPROP_BUILDER("Exp").SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("Exp").FreeUselessValues_I({i0}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto g = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex2);
@@ -1473,8 +1572,7 @@ REG_BPROP_BUILDER("Exp").SetBody(BODYFUNC(ib) {
   return {dx};
 });
 
-REG_BPROP_BUILDER("Expm1").SetBody(BODYFUNC(ib) {
-  auto x = ib->GetInput(kIndex0);
+REG_BPROP_BUILDER("Expm1").FreeUselessValues_I({}).SetBody(BODYFUNC(ib) {
   auto out = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex2);
   TypeId exp_type = ib->GetDtypeId(out);
@@ -1509,7 +1607,7 @@ REG_BPROP_BUILDER("CumSum").SetUnusedInputs({i0, i4}).SetBody(BODYFUNC(ib) {
           ib->OutZeros(axis), ib->OutZeros(exclusive), ib->OutZeros(reverse)};
 });
 
-REG_BPROP_BUILDER("CumsumExt").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("CumsumExt").FreeUselessValues_IO({i0, i2}, {}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto x_shape = ib->GetShape(x);
   auto num_elements =
@@ -1718,6 +1816,46 @@ REG_BPROP_BUILDER("IndexAdd").SetUnusedInputs({i0, i2, i3}).SetBody(BODYFUNC(ib)
   auto axis = ib->EmitValue(ib->GetAttr(kAttrAxis));
   auto dy = ib->Gather(dout, indices, axis);
   return {dout, ib->OutZeros(indices), dy};
+});
+
+REG_BPROP_BUILDER("InplaceIndexPut").SetUnusedInputs({i0, i4}).SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto indices = ib->GetInput(kIndex1);
+  auto values = ib->GetInput(kIndex2);
+  auto accumulate = ib->GetInput(kIndex3);
+  auto dout = ib->GetInput(kIndex5);
+  auto accumulate_value = GetValue<bool>(accumulate->BuildValue());
+  auto zeros = ib->ZerosLikeExt(values, ib->Value(static_cast<int64_t>(ib->GetDtypeId(values))));
+  // Indices is tuple[tensor]
+  std::vector<ShapeVector> indices_shapes = indices->shapes();
+  auto indices_nums = indices_shapes.size();
+  NodePtrList indices_res;
+  for (size_t i = 0; i < indices_nums; ++i) {
+    indices_res.push_back(ib->OutZeros(ib->TupleGetItem(indices, i)));
+  }
+  NodePtr values_grad;
+  if (values->need_compute_grad_out()) {
+    values_grad = ib->Emit("Index", {dout, indices});
+    auto values_shape = ib->GetShape(values);
+    auto values_grad_shape = ib->GetShape(values_grad);
+    if (values_grad_shape != values_shape) {
+      auto bc_axis = ib->BroadcastGradientArgs(values, values_grad);
+      values_grad = ib->Reshape(
+        ib->Emit("SumExt", {values_grad, bc_axis[kIndex0], ib->Value(false), ib->EmitValue(kNone)}), values_shape);
+    }
+  } else {
+    values_grad = ib->OutZeros(values);
+  }
+  NodePtr dx;
+  if (input->need_compute_grad_out()) {
+    dx = dout;
+    if (!accumulate_value) {
+      dx = ib->Emit("InplaceIndexPut", {dx, indices, zeros, accumulate});
+    }
+  } else {
+    dx = ib->OutZeros(input);
+  }
+  return {dx, ib->MakeTuple(indices_res), values_grad, ib->OutZeros(accumulate)};
 });
 
 REG_BPROP_BUILDER("IndexSelect").SetBody(BODYFUNC(ib) {
@@ -1968,7 +2106,7 @@ REG_BPROP_BUILDER("FloorMod").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   return {BinopGradCommon(ib, x, y, bc_dx, bc_dy)};
 });
 
-REG_BPROP_BUILDER("RemainderTensorScalar").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("RemainderTensorScalar").FreeUselessValues_IO({}, {}).SetBody(BODYFUNC(ib) {
   auto other = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex3);
   return {dout, ib->OutZeros(other)};
@@ -2361,9 +2499,9 @@ REG_BPROP_BUILDER("Erfinv").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
   return {dx};
 });
 
-REG_BPROP_BUILDER("Bernoulli").SetUnusedInputs({i0, i1, i2, i3}).SetBody(ReturnZeros);
+REG_BPROP_BUILDER("Bernoulli").FreeUselessValues_IO({}, {}).SetBody(ReturnZeros);
 
-REG_BPROP_BUILDER("BernoulliExt").SetUnusedInputs({i3, i4}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("BernoulliExt").FreeUselessValues_IO({i1, i2}, {}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto seed = ib->GetInput(kIndex1);
   auto offset = ib->GetInput(kIndex2);
@@ -2676,6 +2814,19 @@ REG_BPROP_BUILDER("MatrixExp").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
   return {ib->Slice(meta_grad, begins, sizes)};
 });
 
+REG_BPROP_BUILDER("Mv").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto vec = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  ShapeVector perm = {1, 0};
+
+  // self: ger(dout, vec.conj())
+  auto dx = ib->Emit("Outer", {dout, vec});
+  // vec: self.conj().t().mv(grad) -> dvec = ib->Mv(x^T, dout)
+  auto dvec = ib->Mv(ib->Transpose(x, perm), dout);
+  return {dx, dvec};
+});
+
 REG_BPROP_BUILDER("Complex").SetUnusedInputs({i0, i1, i2}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto y = ib->GetInput(kIndex1);
@@ -2792,7 +2943,23 @@ REG_BPROP_BUILDER("NextAfter").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   return {ib->Cast(dx1, dout_type), ib->Cast(dx2, dout_type)};
 });
 
-REG_BPROP_BUILDER("Norm").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("LinalgVectorNorm").SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto input_shape = ib->GetShape(input);
+  auto ord = ib->GetInput(kIndex1);
+  auto dim = ib->GetInput(kIndex2);
+  auto keepdim = ib->GetInput(kIndex3);
+  auto dtype = ib->GetInput(kIndex4);
+  auto out = ib->GetInput(kIndex5);
+  auto dout = ib->GetInput(kIndex6);
+  if (ord->BuildValue()->ContainsValueAny()) {
+    MS_EXCEPTION(ValueError) << "For gradient of `LinalgVectorNorm`, `ord` must be constant!";
+  }
+  auto grad_input = VectorNormGrad(ib, input, ord, dim, keepdim, out, dout);
+  return {grad_input, ib->OutZeros(ord), ib->OutZeros(dim), ib->OutZeros(keepdim), ib->OutZeros(dtype)};
+});
+
+REG_BPROP_BUILDER("Norm").SetBody(BODYFUNC(ib) {
   auto input = ib->GetInput(kIndex0);
   auto input_shape = ib->GetShape(input);
   auto p = ib->GetInput(kIndex1);
@@ -2801,40 +2968,10 @@ REG_BPROP_BUILDER("Norm").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) {
   auto dtype = ib->GetInput(kIndex4);
   auto out = ib->GetInput(kIndex5);
   auto dout = ib->GetInput(kIndex6);
-  NodePtr grad_input = nullptr;
   if (p->BuildValue()->ContainsValueAny()) {
-    MS_EXCEPTION(ValueError) << "For gradient of `Norm`, the `p` must be a constant!.";
+    MS_EXCEPTION(ValueError) << "For gradient of `Norm`, `p` must be constant!.";
   }
-  ShapeVector dim_value{};
-  auto dim_type = dim->abstract()->BuildType();
-  if (!dim_type->isa<TypeNone>()) {
-    dim_value = GetValue<ShapeVector>(dim->BuildValue());
-  }
-  auto keepdim_value = GetValue<bool>(keepdim->BuildValue());
-  if ((!keepdim_value) && (!input_shape.empty())) {
-    for (const auto &i : dim_value) {
-      dout = ib->ExpandDims(dout, i);
-      out = ib->ExpandDims(out, i);
-    }
-  }
-  float p_value = GetValue<float>(p->BuildValue());
-  if (p_value == 0.0) {
-    grad_input = ib->OutZeros(input);
-  } else if (p_value == 1.0) {
-    grad_input = ib->Mul(dout, (ib->Sign(input)));
-  } else if (p_value == 2.0) {
-    auto scale_v = ib->Div(dout, out);
-    auto equal_zero = ib->Equal(out, ib->Tensor(0, ib->GetDtype(out)));
-    scale_v = ib->MaskedFill(scale_v, equal_zero, ib->Tensor(0.0, ib->GetDtype(scale_v)));
-    grad_input = ib->Mul(input, scale_v);
-  } else {
-    auto input_abs = ib->Abs(input);
-    auto input_scaled = ib->Mul(ib->Pow(input_abs, ib->Tensor(p_value - 2, ib->GetDtype(input_abs))), input);
-    auto scale_v = ib->Div(dout, ib->Pow(out, ib->Tensor(p_value - 1, ib->GetDtype(out))));
-    auto equal_zero = ib->Equal(input_scaled, ib->Tensor(0, ib->GetDtype(input_scaled)));
-    scale_v = ib->MaskedFill(scale_v, equal_zero, ib->Tensor(0.0, ib->GetDtype(scale_v)));
-    grad_input = ib->Mul(input_scaled, scale_v);
-  }
+  auto grad_input = VectorNormGrad(ib, input, p, dim, keepdim, out, dout);
   return {grad_input, ib->OutZeros(p), ib->OutZeros(dim), ib->OutZeros(keepdim), ib->OutZeros(dtype)};
 });
 
@@ -2848,73 +2985,10 @@ REG_BPROP_BUILDER("LpNormV2").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) {
   auto out = ib->GetInput(kIndex5);
   auto dout = ib->GetInput(kIndex6);
   auto dim_type = dim->abstract()->BuildType();
-  if (p->BuildValue()->ContainsValueAny() || dim->BuildValue()->ContainsValueAny() ||
-      keepdim->BuildValue()->ContainsValueAny()) {
-    MS_EXCEPTION(ValueError) << "For gradient of `LpNormV2`, the `p`, `dim` and `keepdims` must be constant!.";
+  if (p->BuildValue()->ContainsValueAny()) {
+    MS_EXCEPTION(ValueError) << "For gradient of `LpNormV2`, `p` must be constant!";
   }
-  ShapeVector dim_value{};
-  if (!dim_type->isa<TypeNone>()) {
-    dim_value = GetValue<ShapeVector>(dim->BuildValue());
-  }
-  auto keepdim_value = GetValue<bool>(keepdim->BuildValue());
-  if ((!keepdim_value) && (!input_shape.empty())) {
-    for (const auto &i : dim_value) {
-      dout = ib->ExpandDims(dout, i);
-      out = ib->ExpandDims(out, i);
-    }
-  }
-  auto input_abs = ib->Abs(input);
-  auto input_sgn = ib->Sign(input);
-  auto tensor_zero = ib->Tensor(0, input->dtype());
-  NodePtr grad_input = nullptr;
-  float p_value = GetValue<float>(p->BuildValue());
-  if (p_value == 0.0) {
-    grad_input = ib->OutZeros(input);
-  } else if (p_value == 1.0) {
-    grad_input = ib->Mul(dout, input_sgn);
-  } else if (p_value == 2.0) {
-    auto scale_v = ib->Div(dout, out);
-    auto equal_zero = ib->Equal(out, ib->Tensor(0, ib->GetDtype(out)));
-    scale_v = ib->MaskedFill(scale_v, equal_zero, ib->Tensor(0.0, ib->GetDtype(scale_v)));
-    grad_input = ib->Mul(input, scale_v);
-  } else if (std::isinf(p_value)) {
-    auto input_typeid = ib->GetDtypeId(input);
-    // For Primitive 'IsNan', input's dtype cannot be bfloat16.
-    if (input_typeid == kNumberTypeBFloat16) {
-      input = ib->Cast(input, kFloat32);
-      out = ib->Cast(out, kFloat32);
-    }
-    auto input_nan = ib->Emit("IsNan", {input});
-    auto out_nan = ib->Emit("IsNan", {out});
-    auto input_and_out_nan = ib->LogicalAnd(input_nan, out_nan);
-    auto equal_max = ib->Cast(ib->LogicalOr(ib->Equal(input_abs, out), input_and_out_nan), input->dtype());
-    auto input_scaled = ib->Mul(input_sgn, equal_max);
-    auto max_cnt = ib->SumExt(ib->NotEqual(equal_max, tensor_zero), dim, ib->Value(false), ib->EmitValue(kNone));
-    if (!input_shape.empty()) {
-      for (const auto &i : dim_value) {
-        max_cnt = ib->ExpandDims(max_cnt, i);
-      }
-    }
-    auto scale_v = ib->Div(dout, max_cnt);
-    auto equal_zero = ib->Equal(input_scaled, tensor_zero);
-    scale_v = ib->MaskedFill(scale_v, equal_zero, tensor_zero);
-    grad_input = ib->Mul(input_scaled, scale_v);
-    if (input_typeid == kNumberTypeBFloat16) {
-      grad_input = ib->Cast(grad_input, kBFloat16);
-    }
-  } else if (p_value < 2.0) {
-    auto input_scaled = ib->Mul(ib->Pow(input_abs, ib->Tensor(p_value - 1, ib->GetDtype(input_abs))), input_sgn);
-    auto scale_v = ib->Div(dout, ib->Pow(out, ib->Tensor(p_value - 1, ib->GetDtype(out))));
-    auto equal_zero = ib->Equal(input_scaled, tensor_zero);
-    scale_v = ib->MaskedFill(scale_v, equal_zero, tensor_zero);
-    grad_input = ib->Mul(input_scaled, scale_v);
-  } else {
-    auto input_scaled = ib->Mul(ib->Pow(input_abs, ib->Tensor(p_value - 2, ib->GetDtype(input_abs))), input);
-    auto scale_v = ib->Div(dout, ib->Pow(out, ib->Tensor(p_value - 1, ib->GetDtype(out))));
-    auto equal_zero = ib->Equal(input_scaled, tensor_zero);
-    scale_v = ib->MaskedFill(scale_v, equal_zero, tensor_zero);
-    grad_input = ib->Mul(input_scaled, scale_v);
-  }
+  auto grad_input = VectorNormGrad(ib, input, p, dim, keepdim, out, dout);
   return {grad_input, ib->OutZeros(p), ib->OutZeros(dim), ib->OutZeros(keepdim), ib->OutZeros(epsilon)};
 });
 
@@ -2923,48 +2997,34 @@ REG_BPROP_BUILDER("Lerp").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
   auto end = ib->GetInput(kIndex1);
   auto weight = ib->GetInput(kIndex2);
   auto dout = ib->GetInput(kIndex4);
-  dout = ib->Cast(dout, kFloat32);
   auto dout_type = ib->GetDtype(dout);
-  NodePtr sub_w, mul_w;
-  if (weight->input_type() == InputType::kConstant) {
-    auto v = weight->BuildValue();
-    MS_EXCEPTION_IF_NULL(v);
-    auto val = GetValue<float>(v);
-    sub_w = ib->Tensor(1.0 - val, dout_type);
-    mul_w = ib->Tensor(val, dout_type);
-  } else if (weight->input_type() == InputType::kParameter || weight->input_type() == InputType::kInput) {
-    auto v = weight->BuildValue();
-    MS_EXCEPTION_IF_NULL(v);
-    if (v->isa<Scalar>()) {
-      auto val = GetValue<float>(v);
-      sub_w = ib->Tensor(1.0 - val, dout_type);
-      mul_w = ib->Tensor(val, dout_type);
-    } else {
-      sub_w = ib->Sub(ib->Tensor(1.0, ib->GetDtype(weight)), weight);
-      mul_w = weight;
-    }
-  } else {
-    sub_w = ib->Sub(ib->Tensor(1.0, ib->GetDtype(weight)), weight);
-    mul_w = weight;
-  }
-  auto dstart = ib->Mul(dout, sub_w);
-  auto dend = ib->Mul(dout, mul_w);
-  auto dweight = ib->Mul(dout, ib->Sub(end, start));
+  NodePtr sub_w, dstart, dend, dweight;
+  dend = ib->Mul(dout, weight);
+  auto weight_shape = ib->GetShape(weight);
+  sub_w = ib->Sub(ib->Tensor(1.0, ib->GetDtype(weight)), weight);
+  dstart = ib->Mul(dout, sub_w);
+  dweight = ib->Mul(dout, ib->Sub(end, start));
   auto tmp = BinopGradCommon(ib, start, end, dstart, dend);
   dstart = tmp[0];
   dend = tmp[1];
-  if (weight->input_type() == InputType::kConstant) {
-    dweight = ib->OutZeros(weight);
-  } else {
-    auto tmp2 = BinopGradCommon(ib, start, weight, dstart, dweight);
-    dweight = tmp2[1];
-    if (ib->GetDtypeId(dweight) != ib->GetDtypeId(weight)) {
-      dweight = ib->Cast(dweight, ib->GetDtype(weight));
-    }
-  }
-  dstart = ib->Cast(dstart, ib->GetDtype(start));
-  dend = ib->Cast(dend, ib->GetDtype(end));
+  auto tmp2 = BinopGradCommon(ib, start, weight, dstart, dweight);
+  dweight = tmp2[1];
   return {dstart, dend, dweight};
+});
+
+REG_BPROP_BUILDER("LerpScalar").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
+  auto start = ib->GetInput(kIndex0);
+  auto end = ib->GetInput(kIndex1);
+  auto weight = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex4);
+  auto val = GetScalarValue<float>(weight->BuildValue());
+  NodePtr dstart = val.has_value() ? ib->Emit("Muls", {dout, ib->Value<float>(1.0 - static_cast<double>(val.value()))})
+                                   : ib->Emit("Muls", {dout, ib->ScalarSub(ib->Value<float>(1.0), weight)});
+  auto dend = ib->Emit("Muls", {dout, weight});
+  auto tmp = BinopGradCommon(ib, start, end, dstart, dend);
+  dstart = tmp[0];
+  dend = tmp[1];
+  return {dstart, dend, ib->OutZeros(weight)};
 });
 
 REG_BPROP_BUILDER("TridiagonalMatMul").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) {
@@ -3322,11 +3382,27 @@ REG_BPROP_BUILDER("BatchMatMul").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) {
   return ret;
 });
 
-REG_BPROP_BUILDER("BatchMatMulExt").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("BatchMatMulExt").FreeUselessValues_O({}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto w = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex3);
-  return {ib->BatchMatMul(dout, w, false, true), ib->BatchMatMul(x, dout, true, false)};
+  NodePtr dx;
+  NodePtr dw;
+  if (x->need_compute_grad_out()) {
+    ShapeVector perm_w = {0, 2, 1};
+    auto w_t = ib->Transpose(w, perm_w);
+    dx = ib->Emit("BatchMatMulExt", {dout, w_t});
+  } else {
+    dx = ib->OutZeros(x);
+  }
+  if (w->need_compute_grad_out()) {
+    ShapeVector perm_x = {0, 2, 1};
+    auto x_t = ib->Transpose(x, perm_x);
+    dw = ib->Emit("BatchMatMulExt", {x_t, dout});
+  } else {
+    dw = ib->OutZeros(w);
+  }
+  return {dx, dw};
 });
 
 REG_BPROP_BUILDER("Eps").SetUnusedInputs({i0, i1, i2}).SetBody(ReturnZeros);
@@ -3393,7 +3469,7 @@ REG_BPROP_BUILDER("MatrixTriangularSolve").SetUnusedInputs({i1}).SetBody(BODYFUN
   return {grad_matrix, grad_rhs};
 });
 
-REG_BPROP_BUILDER("NanToNum").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("NanToNum").FreeUselessValues_IO({i1, i2, i3}, {}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto nan = ib->GetInput(kIndex1);
   auto posinf = ib->GetInput(kIndex2);
@@ -3582,7 +3658,7 @@ REG_BPROP_BUILDER("Diagonal").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
   }
 });
 
-REG_BPROP_BUILDER("Polar").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("Polar").FreeUselessValues_I({}).SetBody(BODYFUNC(ib) {
   auto input_abs = ib->GetInput(kIndex0);
   auto input_angle = ib->GetInput(kIndex1);
   auto out = ib->GetInput(kIndex2);
@@ -4246,49 +4322,42 @@ REG_BPROP_BUILDER("IDCTN").SetBody(BODYFUNC(ib) {
 
 REG_BPROP_BUILDER("MeanExt").SetUnusedInputs({i0, i4}).SetBody(BODYFUNC(ib) {
   auto input = ib->GetInput(kIndex0);
-  auto input_dtype_id = ib->GetDtypeId(input);
-  if (input_dtype_id == kNumberTypeComplex64 || input_dtype_id == kNumberTypeComplex128) {
-    MS_EXCEPTION(TypeError) << "For 'MeanExt', gradient not support for complex type currently.";
-  }
   auto axis = ib->GetInput(kIndex1);
   auto keep_dims = ib->GetInput(kIndex2);
   auto dtype = ib->GetInput(kIndex3);
   auto out = ib->GetInput(kIndex4);
   auto dout = ib->GetInput(kIndex5);
 
-  auto axis_type = axis->abstract()->BuildType();
-  MS_EXCEPTION_IF_NULL(axis_type);
-  if (axis_type->isa<TypeNone>()) {
-    axis = ib->Value<std::vector<int64_t>>({});
-  }
-
-  NodePtr grad;
-  auto keep_dims_opt = mindspore::GetScalarValue<bool>(keep_dims->BuildValue());
-  if (!keep_dims_opt.has_value()) {
-    auto true_branch = [&](Emitter *e) -> NodePtrList { return {SumGrad(e, input, axis, dout, true)}; };
-    auto false_branch = [&](Emitter *e) -> NodePtrList { return {SumGrad(e, input, axis, dout, false)}; };
-    auto keep_dims_true = ib->Equal(keep_dims, ib->Value<bool>(true));
-    grad = ib->Conditional(keep_dims_true, true_branch, false_branch);
-  } else {
-    grad = SumGrad(ib, input, axis, dout, keep_dims_opt.value());
-  }
-  grad = ib->Cast(grad, ib->GetDtype(input));
-
-  NodePtr div_shape_node;
-  if (IsDynamic(ib->GetShape(input)) || IsDynamic(ib->GetShape(out))) {
-    auto shape_out_sz = ib->DynSize(out, kFloat32);
-    auto div_shape = ib->DynSize(input, kFloat32) / shape_out_sz;
-    div_shape_node = ib->Cast(div_shape, ib->GetDtype(grad));
-  } else {
-    auto shape_out_sz = ib->GetSize(out);
-    if (shape_out_sz == 0) {
-      MS_EXCEPTION(ValueError) << "For 'MeanExt', out shape size can not be 0";
-    }
-    auto div_shape = ib->GetSize(input) / shape_out_sz;
-    div_shape_node = ib->Tensor(div_shape, ib->GetDtype(grad));
-  }
-  auto dx = ib->Div(grad, div_shape_node);
+  auto dx = MeanExtGrad(ib, input, axis, keep_dims, out, dout);
   return {dx, ib->OutZeros(axis), ib->OutZeros(keep_dims), ib->OutZeros(dtype)};
+});
+
+REG_BPROP_BUILDER("Std").SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto axis = ib->GetInput(kIndex1);
+  auto correction = ib->GetInput(kIndex2);
+  auto keep_dims = ib->GetInput(kIndex3);
+  auto out = ib->GetInput(kIndex4);
+  auto dout = ib->GetInput(kIndex5);
+
+  auto grad = StdGrad(ib, input, axis, correction, keep_dims, out, dout);
+  return {grad, ib->OutZeros(axis), ib->OutZeros(correction), ib->OutZeros(keep_dims)};
+});
+
+REG_BPROP_BUILDER("Std").SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto axis = ib->GetInput(kIndex1);
+  auto correction = ib->GetInput(kIndex2);
+  auto keep_dims = ib->GetInput(kIndex3);
+  auto out = ib->GetInput(kIndex4);
+  auto dout = ib->GetInput(kIndex5);
+
+  auto grad_var = ib->Emit("Div", {dout, ib->Emit("Muls", {out, ib->Value<float>(2.0)})});
+  auto equal_zero = ib->Equal(out, ib->Tensor(0, ib->GetDtype(out)));
+  grad_var = ib->MaskedFill(grad_var, equal_zero, ib->Tensor(0.0, ib->GetDtype(grad_var)));
+
+  auto grad = VarGrad(ib, input, axis, grad_var, correction, keep_dims);
+  return {grad, ib->OutZeros(axis), ib->OutZeros(correction), ib->OutZeros(keep_dims)};
 });
 
 REG_BPROP_BUILDER("SumExt").SetUnusedInputs({i0, i4}).SetBody(BODYFUNC(ib) {
@@ -4316,6 +4385,75 @@ REG_BPROP_BUILDER("SumExt").SetUnusedInputs({i0, i4}).SetBody(BODYFUNC(ib) {
   }
 
   return {ib->Cast(dx, ib->GetDtype(input)), ib->OutZeros(axis), ib->OutZeros(keep_dims), ib->OutZeros(dtype)};
+});
+
+REG_BPROP_BUILDER("StdMean").SetUnusedInputs({}).SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto dim = ib->GetInput(kIndex1);
+  auto correction = ib->GetInput(kIndex2);
+  auto keepdim = ib->GetInput(kIndex3);
+  auto out = ib->GetInput(kIndex4);
+  auto dout = ib->GetInput(kIndex5);
+
+  auto std_out = ib->TupleGetItem(out, kIndex0);
+  auto std_dout = ib->TupleGetItem(dout, kIndex0);
+  auto std_grad = StdGrad(ib, input, dim, correction, keepdim, std_out, std_dout);
+
+  auto mean_out = ib->TupleGetItem(out, kIndex1);
+  auto mean_dout = ib->TupleGetItem(dout, kIndex1);
+  auto mean_grad = MeanExtGrad(ib, input, dim, keepdim, mean_out, mean_dout);
+
+  auto std_mean_grad = ib->Add(std_grad, mean_grad);
+  return {std_mean_grad, ib->OutZeros(dim), ib->OutZeros(correction), ib->OutZeros(keepdim)};
+});
+
+REG_BPROP_BUILDER("VarMean").SetUnusedInputs({}).SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto dim = ib->GetInput(kIndex1);
+  auto correction = ib->GetInput(kIndex2);
+  auto keepdim = ib->GetInput(kIndex3);
+  auto out = ib->GetInput(kIndex4);
+  auto dout = ib->GetInput(kIndex5);
+
+  auto var_out = ib->TupleGetItem(out, kIndex0);
+  auto var_dout = ib->TupleGetItem(dout, kIndex0);
+  auto var_grad = VarGrad(ib, input, dim, var_dout, correction, keepdim);
+
+  auto mean_out = ib->TupleGetItem(out, kIndex1);
+  auto mean_dout = ib->TupleGetItem(dout, kIndex1);
+  auto mean_grad = MeanExtGrad(ib, input, dim, keepdim, mean_out, mean_dout);
+
+  auto var_mean_grad = ib->Add(var_grad, mean_grad);
+  return {var_mean_grad, ib->OutZeros(dim), ib->OutZeros(correction), ib->OutZeros(keepdim)};
+});
+
+REG_BPROP_BUILDER("NanSum").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto axis = ib->GetInput(kIndex1);
+  auto keep_dims = ib->GetInput(kIndex2);
+  auto dtype = ib->GetInput(kIndex3);
+  auto dout = ib->GetInput(kIndex5);
+
+  auto axis_type = axis->abstract()->BuildType();
+  MS_EXCEPTION_IF_NULL(axis_type);
+  if (axis_type->isa<TypeNone>()) {
+    axis = ib->Value<std::vector<int64_t>>({});
+  }
+
+  NodePtr dx;
+  auto keep_dims_opt = mindspore::GetScalarValue<bool>(keep_dims->BuildValue());
+  if (!keep_dims_opt.has_value()) {
+    auto true_branch = [&](Emitter *e) -> NodePtrList { return {SumGrad(e, input, axis, dout, true)}; };
+    auto false_branch = [&](Emitter *e) -> NodePtrList { return {SumGrad(e, input, axis, dout, false)}; };
+    auto keep_dims_true = ib->Equal(keep_dims, ib->Value<bool>(true));
+    dx = ib->Conditional(keep_dims_true, true_branch, false_branch);
+  } else {
+    dx = SumGrad(ib, input, axis, dout, keep_dims_opt.value());
+  }
+
+  auto div_tensor = ib->Emit("LogicalNot", {ib->Emit("NotEqual", {input, input})});
+  dx = ib->Mul(dx, div_tensor);
+  return {dx, ib->OutZeros(axis), ib->OutZeros(keep_dims), ib->OutZeros(dtype)};
 });
 
 DEF_PURE_SHAPE_CALC(g_prod_ext)
@@ -4480,6 +4618,12 @@ REG_BPROP_BUILDER("Var").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) {
   auto grad = VarGrad(ib, input, dim, dout, correction, keepdim);
 
   return {grad, ib->OutZeros(dim), ib->OutZeros(correction), ib->OutZeros(keepdim)};
+});
+
+REG_BPROP_BUILDER("Frac").FreeUselessValues_IO({i0}, {}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto dout = ib->GetInput(kIndex2);
+  return {dout};
 });
 REG_BPROP_BUILDERS_END
 }  // namespace mindspore::expander::bprop

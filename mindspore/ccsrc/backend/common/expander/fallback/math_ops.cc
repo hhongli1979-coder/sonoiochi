@@ -41,6 +41,9 @@ REG_FALLBACK_BUILDER("AddExt").SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto y = ib->GetInput(kIndex1);
   auto alpha = ib->GetInput(kIndex2);
+  if (x->dtype()->type_id() == kNumberTypeBool) {
+    return {};
+  }
   auto alpha_tensor = ib->Cast(ib->ScalarToTensor(alpha, x->dtype()), y->dtype());
   return {x + y * alpha_tensor};
 });
@@ -49,6 +52,9 @@ REG_FALLBACK_BUILDER("SubExt").SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto y = ib->GetInput(kIndex1);
   auto alpha = ib->GetInput(kIndex2);
+  if (x->dtype()->type_id() == kNumberTypeBool) {
+    return {};
+  }
   auto alpha_tensor = ib->Cast(ib->ScalarToTensor(alpha, x->dtype()), y->dtype());
   return {x - y * alpha_tensor};
 });
@@ -388,6 +394,24 @@ REG_FALLBACK_BUILDER("EqualCount").SetBody(BODYFUNC(ib) {
     result = ib->Cast(result, dtype->type_id());
   }
   return {result};
+});
+
+REG_FALLBACK_BUILDER("PowTensorScalar").SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto exponent = ib->GetInput(kIndex1);
+
+  auto exp_tensor = ib->ScalarToTensor(exponent, exponent->dtype());
+  auto out = ib->Pow(input, exp_tensor);
+  return {out};
+});
+
+REG_FALLBACK_BUILDER("PowScalarTensor").SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto exponent = ib->GetInput(kIndex1);
+
+  auto input_tensor = ib->ScalarToTensor(input, input->dtype());
+  auto out = ib->Pow(input_tensor, exponent);
+  return {out};
 });
 }  // namespace expander
 }  // namespace mindspore
