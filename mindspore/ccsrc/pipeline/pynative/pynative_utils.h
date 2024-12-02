@@ -215,7 +215,10 @@ struct PyBoost {
     return output;
   }
   static ValuePtr MultiOutputToValue(const std::vector<BaseTensorPtr> &outputs) {
-    std::vector<ValuePtr> output_values(outputs.size());
+    std::vector<ValuePtr> output_values;
+    output_values.reserve(outputs.size());
+    (void)std::transform(outputs.begin(), outputs.end(), std::back_inserter(output_values),
+                         [](const BaseTensorPtr &value) -> ValuePtr { return value; });
     return std::make_shared<ValueTuple>(output_values);
   }
   template<typename... Args>
@@ -226,14 +229,12 @@ struct PyBoost {
 
  private:
   template<std::size_t... Is, typename Tuple>
-  static std::vector<typename std::tuple_element<0, Tuple>::type>
-  UnpackTuple(const Tuple &t, std::index_sequence<Is...>) {
+  static std::vector<ValuePtr> UnpackTuple(const Tuple &t, std::index_sequence<Is...>) {
     return {std::get<Is>(t)...};
   }
 
   template<typename... Args>
-  static std::vector<typename std::tuple_element<0, std::tuple<Args...>>::type>
-  TupleToVector(const std::tuple<Args...> &t) {
+  static std::vector<ValuePtr> TupleToVector(const std::tuple<Args...> &t) {
     return UnpackTuple(t, std::index_sequence_for<Args...>{});
   }
 };
