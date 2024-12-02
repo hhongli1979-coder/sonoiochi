@@ -23,6 +23,15 @@ paged_attention:
               :math:`(num\_tokens, max_context_lens)`.
             q_seq_lens (Tensor): The query length of each sequence with data type of int32. Default is None.
               :math:`(batch,)`.
+            head_num (int): The number of heads.
+            scale_value (float): The value is a scalar used to multiply the result of :math:`Q \times K`.
+              This value is typically the reciprocal of the square root of the head dimension, like
+              :math:`\frac{1}{\sqrt{\text{head\_dim}}}`
+            kv_head_num (int): The number of K, V heads.
+            kv_cache_quant_mode (str): The mode of K, V cache quant mode, Default is "DEFAULT". Shapes of 
+              antiquant_scale & antiquant_offset should be :math:`(2, num\_head * head\_dim,)` when
+              kv_cache_quant_mode is "DEFAULT"; Shapes of antiquant_scale & antiquant_offset should be 
+              :math:`(2, num\_blocks, block\_size,)` when kv_cache_quant_mode is "PERTOKEN".
 
         Outputs:
             attention output.
