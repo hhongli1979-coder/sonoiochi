@@ -50,9 +50,6 @@ bool InternalPagedAttention::Init(const std::vector<KernelTensor *> &inputs,
                     "is not supported. Switch to other impl.";
     enable_custom_pa_ = false;
   }
-  auto &llm_manager = LLMManager::GetInstance();
-  llm_manager.add_force_resize_kernel(kernel_name_);
-  MS_LOG(INFO) << "Force op '" << kernel_name_ << "' to be resized to update op param 'seq_len'";
   return InternalKernelMod::Init(inputs, outputs);
 }
 
