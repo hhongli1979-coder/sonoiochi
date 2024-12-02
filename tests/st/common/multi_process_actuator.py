@@ -1,29 +1,40 @@
-import os
 from concurrent.futures import ProcessPoolExecutor, as_completed
 import traceback
 
 
 def case_actuators(func, *args, **kwargs):
+    """
+    Feature: execute test case
+    Description: execute test case function.
+    Expectation: expect correct result which is bool.
+    """
+    flag_result = True
+    param = ""
+    for p in args:
+        param = param + str(p)
+    log_file_name = "%s_%s_error.log" % (func.__name__, param.replace(" ", ""))
     try:
         func(*args, **kwargs)
-        print(f"{func.__name__} pass")
     except (AssertionError, RuntimeError):
-        print(f"{func.__name__} fail \n")
-        with open(f"{func.__name__}_error.log", "a") as f:
+        flag_result = False
+        with open(log_file_name, "a") as f:
+            f.writelines(f"{func.__name__} fail {args} {kwargs}")
             traceback.print_exc(file=f)
-        traceback.print_exc()
-        return False
     except (IOError, ValueError, EnvironmentError, ZeroDivisionError) as e:
-        print(f"{func.__name__} fail \n {e}")
-        with open(f"{func.__name__}_error.log", "a") as f:
+        flag_result = False
+        with open(log_file_name, "a") as f:
+            f.writelines(f"{func.__name__} fail {args} {kwargs}")
             f.writelines(e)
-        return False
     except Exception as e:
-        print(f"{func.__name__} fail \n {e}")
-        with open(f"{func.__name__}_error.log", "a") as f:
+        flag_result = False
+        with open(log_file_name, "a") as f:
+            f.writelines(f"{func.__name__} fail {args} {kwargs}")
             f.writelines(e)
-        return False
-    return True
+    finally:
+        if not flag_result:
+            with open(log_file_name, "r") as f:
+                print(f.readlines())
+    return flag_result
 
 
 def run_cases_multi_process(test_case_list):
@@ -32,6 +43,6 @@ def run_cases_multi_process(test_case_list):
     Description: multiprocess function.
     Expectation: expect correct result list which members is bool.
     """
-    with ProcessPoolExecutor(max_workers=os.cpu_count()) as executor:
+    with ProcessPoolExecutor(max_workers=8) as executor:
         all_task = [executor.submit(case_actuators, *p) for p in test_case_list]
         return [future.result() for future in as_completed(all_task)]
