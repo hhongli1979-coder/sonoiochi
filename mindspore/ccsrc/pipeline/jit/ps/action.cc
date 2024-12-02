@@ -369,6 +369,7 @@ FuncGraphPtr Renormalize(const ResourcePtr &resource, const FuncGraphPtr &func_g
     res = ProgramSpecialize(engine, func_graph, result.context);
     resource->set_func_graph(res);
   }
+  parse::Parser::UpdateTopFuncGraph(res);
 
   MS_LOG(DEBUG) << "Renormalize end";
   return res;
