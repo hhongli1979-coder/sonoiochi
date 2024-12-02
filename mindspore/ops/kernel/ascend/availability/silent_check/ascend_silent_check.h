@@ -21,6 +21,7 @@
 #include <vector>
 #include <memory>
 #include <string>
+#include "ir/dtype/number.h"
 #include "ir/scalar.h"
 #include "ir/tensor.h"
 #include "ir/value.h"
@@ -36,7 +37,6 @@ using BaseTensor = tensor::BaseTensor;
 using BaseTensorPtr = tensor::BaseTensorPtr;
 using kernel::pyboost::OpRunner;
 
-const char kAttrNeedSilentCheck[] = "need_silent_check";
 using device::DeviceAddressPtr;
 using kernel::KernelTensor;
 using kernel::KernelTensorPtr;
@@ -131,7 +131,7 @@ class CheckState {
   ~CheckState() = default;
 
  public:
-  uint8_t is_first_;
+  bool is_first_call;
 
   KernelTensorPtr val = nullptr;
   KernelTensorPtr square = nullptr;
@@ -142,6 +142,10 @@ class CheckState {
   KernelTensorPtr step = nullptr;
   KernelTensorPtr result = nullptr;
 
+  KernelTensorPtr dst_size = nullptr;
+  KernelTensorPtr dst_stride = nullptr;
+  KernelTensorPtr dst_offset = nullptr;
+
   DeviceAddressPtr worspace_addr = nullptr;
 
   DeviceAddressPtr worspace_norm = nullptr;
@@ -150,6 +154,7 @@ class CheckState {
   DeviceAddressPtr worspace_masked_select = nullptr;
   DeviceAddressPtr worspace_median = nullptr;
   DeviceAddressPtr worspace_max = nullptr;
+  DeviceAddressPtr worspace_check = nullptr;
 };
 using CheckStatePtr = std::shared_ptr<CheckState>;
 
@@ -163,15 +168,16 @@ class SilentChecker {
   void UpdateDeviceContext(const DeviceContext *device_context) { device_context_ = device_context; }
 
  private:
-  SilentChecker(const DeviceContext *device_context);
+  explicit SilentChecker(const DeviceContext *device_context);
 
   void LaunchNormAsync(const KernelTensor *dout, const CheckStatePtr &state, void *stream_ptr);
-  void LaunchSilentCheckAsync(const KernelTensor *dout, const CheckStatePtr &state, void *stream_ptr);
+  void LaunchSilentCheckV2Async(const KernelTensor *dout, const CheckStatePtr &state, void *stream_ptr);
   void LaunchSquareAsync(const KernelTensor *dout, const CheckStatePtr &state, void *stream_ptr);
   void LaunchNotEqualAsync(const KernelTensor *dout, const CheckStatePtr &state, void *stream_ptr);
   void LaunchMaskedSelectAsync(const KernelTensor *dout, const CheckStatePtr &state, void *stream_ptr);
   void LaunchMedainAsync(const KernelTensor *dout, const CheckStatePtr &state, void *stream_ptr);
   void LaunchMaxAsync(const KernelTensor *dout, const CheckStatePtr &state, void *stream_ptr);
+  void LaunchSilentCheckV3Async(const KernelTensor *dout, const CheckStatePtr &state, void *stream_ptr);
 
   KernelTensorPtr GenerateKernelTensor(TypeId dtype_id, const ShapeVector &shape, const ValuePtr &value = nullptr);
 
@@ -180,12 +186,13 @@ class SilentChecker {
 
   // kernel modules for checking
   kernel::KernelModPtr kernel_norm_ = nullptr;
-  kernel::KernelModPtr kernel_silent_check_ = nullptr;
   kernel::KernelModPtr kernel_square_ = nullptr;
   kernel::KernelModPtr kernel_notequal_ = nullptr;
   kernel::KernelModPtr kernel_masked_select_ = nullptr;
   kernel::KernelModPtr kernel_median_ = nullptr;
   kernel::KernelModPtr kernel_max_ = nullptr;
+  // used by both SilentCheckV2 and SilentCheckV3
+  kernel::KernelModPtr kernel_silent_check_ = nullptr;
 
   // constants used by aclnnNorm
   KernelTensorPtr p_scalar_ = nullptr;
@@ -200,6 +207,7 @@ class SilentChecker {
   KernelTensorPtr c_coeff_l1_ = nullptr;
   KernelTensorPtr c_thresh_l2_ = nullptr;
   KernelTensorPtr c_coeff_l2_ = nullptr;
+  KernelTensorPtr beta1_ = nullptr;  // for silent check v3
   KernelTensorPtr npu_asd_detect_ = nullptr;
 };
 }  // namespace ascend
