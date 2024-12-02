@@ -1544,7 +1544,7 @@ void MindRTBackendBase::ConstructOutputs(runtime::ActorSet *actor_set, VectorRef
   }
 }
 
-void MindRTBackendBase::ContiguousArgs(const VectorRef &args, const GraphCompilerInfo &) {
+void MindRTBackendBase::ContiguousArgs(const VectorRef &args) {
   for (const auto &arg : args) {
     if (utils::isa<tensor::BaseTensorPtr>(arg)) {
       auto value = utils::cast<tensor::BaseTensorPtr>(arg);
@@ -1607,8 +1607,7 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
       device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name_, device_id_});
     MS_EXCEPTION_IF_NULL(device_context);
     device_context->device_res_manager_->SyncNotDefaultStreams();
-    GraphCompilerInfo graph_compiler_info;
-    ContiguousArgs(args, graph_compiler_info);
+    ContiguousArgs(args);
 
     std::vector<tensor::TensorPtr> output_tensors;
     ge_backend_->RunGraph(actor_info, device_context, args, &output_tensors);
@@ -1638,7 +1637,7 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
   if (ms_execution_mode_ == kPynativeMode && !pynative::GraphAdapter::IsPynativeGeGraphSink(root_graph_)) {
     // The tensor needs to be converted to contiguous before being given to the actors.
     // After the view feature is supported in the graph mode, the following code will be deleted.
-    ContiguousArgs(args, graph_compiler_info);
+    ContiguousArgs(args);
     RunGraphByCondition(actor_info, graph_compiler_info, args, outputs);
     return;
   }
