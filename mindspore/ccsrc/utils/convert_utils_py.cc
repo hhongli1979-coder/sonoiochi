@@ -41,6 +41,7 @@
 #include "include/common/utils/stub_tensor.h"
 #include "include/common/utils/convert_utils.h"
 #include "mindspore/ccsrc/include/common/utils/utils.h"
+#include "pybind_api/ir/tensor_py.h"
 
 namespace mindspore {
 namespace {
@@ -67,8 +68,8 @@ void check_bprop_input_grads(const py::tuple &py_args, const py::tuple &grads, c
                             << (py_args.size() - filter_args_size) << ", but got:" << grads.size() << ".";
   }
   for (size_t i = 0; i < grads.size(); i++) {
-    if (py::isinstance<tensor::Tensor>(py_args[i]) || IsStubTensor(py_args[i])) {
-      if (!py::isinstance<tensor::Tensor>(grads[i]) && !IsStubTensor(grads[i])) {
+    if (tensor::IsPyObjectTensor(py_args[i]) || IsStubTensor(py_args[i])) {
+      if (!tensor::IsPyObjectTensor(grads[i]) && !IsStubTensor(grads[i])) {
         MS_EXCEPTION(TypeError) << "For user defined method 'bprop' of net '" << bprop_cls_name << "', the " << i
                                 << "th return value(gradient of the " << i << "th argument) should be Tensor, but got "
                                 << py::cast<std::string>(grads[i].attr("__class__").attr("__name__"))
@@ -881,7 +882,7 @@ tensor::TensorPtr ConvertStubTensor(const py::handle &obj) {
   auto py_stub = py::getattr(obj, stub::PY_ATTR_STUB);
   auto stub = py_stub.cast<stub::StubNodePtr>();
   if (stub == nullptr) {
-    auto tensor = py::getattr(obj, stub::PY_ATTR_TENSOR).cast<tensor::TensorPtr>();
+     tensor::TensorPtr tensor = tensor::ConvertPyObject2Tensor(py::getattr(obj, stub::PY_ATTR_TENSOR));
     MS_EXCEPTION_IF_NULL(tensor);
     if (is_jit && tensor->device_address() != nullptr) {
       tensor->data_sync();
@@ -890,7 +891,7 @@ tensor::TensorPtr ConvertStubTensor(const py::handle &obj) {
   }
   auto func_sync = obj.attr(stub::PY_ATTR_SYNC);
   auto res = func_sync();
-  auto tensor = res.cast<tensor::TensorPtr>();
+  tensor::TensorPtr tensor = tensor::ConvertPyObject2Tensor(res);
   MS_EXCEPTION_IF_NULL(tensor);
   if (is_jit && tensor->device_address() != nullptr) {
     tensor->data_sync();
@@ -922,7 +923,7 @@ ValuePtr PyStubNodeCast(const py::handle &obj) {
   auto py_stub = py::getattr(obj, stub::PY_ATTR_STUB);
   auto stub = py_stub.cast<stub::StubNodePtr>();
   if (stub == nullptr) {
-    auto tensor = py::getattr(obj, stub::PY_ATTR_TENSOR).cast<tensor::TensorPtr>();
+    auto tensor = tensor::ConvertPyObject2Tensor(py::getattr(obj, stub::PY_ATTR_TENSOR));
     MS_EXCEPTION_IF_NULL(tensor);
     return tensor;
   }
@@ -934,9 +935,9 @@ std::pair<ShapeVector, TypePtr> GetStubTensorInfo(const py::handle &obj) {
   ValuePtr stub = py_stub.cast<stub::StubNodePtr>();
   AbstractBasePtr stub_abs;
   if (stub == nullptr) {
-    auto tensor_ptr = py::getattr(obj, stub::PY_ATTR_TENSOR).cast<tensor::TensorPtr>();
-    MS_EXCEPTION_IF_NULL(tensor_ptr);
-    stub_abs = tensor_ptr->ToAbstract();
+    auto tensor = tensor::ConvertPyObject2Tensor(py::getattr(obj, stub::PY_ATTR_TENSOR));
+    MS_EXCEPTION_IF_NULL(tensor);
+    stub_abs = tensor->ToAbstract();
   } else {
     stub_abs = stub->ToAbstract();
   }
@@ -972,8 +973,8 @@ ValuePtr ShallowCopyTensorValue(const ValuePtr &value) {
 
 ValuePtr ConvertPyObjectToCObject(const py::object &input_object) {
   ValuePtr output = nullptr;
-  if (py::isinstance<tensor::Tensor>(input_object)) {
-    output = py::cast<tensor::TensorPtr>(input_object);
+  if (tensor::IsPyObjectTensor(input_object)) {
+    output = tensor::ConvertPyObject2Tensor(input_object);
   } else if (IsStubTensor(input_object)) {
     output = ConvertStubTensor(input_object);
   } else if (py::isinstance<py::float_>(input_object)) {
@@ -1021,7 +1022,7 @@ void ConvertPyObjectToCTensor(const py::object &input_object, std::vector<ValueP
 }
 
 py::object ConvertCTensorToPyTensor(const py::object &input_arg) {
-  if (py::isinstance<tensor::BaseTensor>(input_arg)) {
+  if (tensor::IsPyObjectTensorPy(input_arg) || py::isinstance<tensor::BaseTensor>(input_arg)) {
     return python_adapter::CallPyFn(parse::PYTHON_MOD_PARSE_MODULE, parse::PYTHON_MOD_CONVERT_TO_MS_TENSOR, input_arg);
   }
   if (py::isinstance<tensor::CSRTensor>(input_arg)) {
