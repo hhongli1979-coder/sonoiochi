@@ -17,8 +17,42 @@ import os
 from tests.mark_utils import arg_mark
 
 @arg_mark(plat_marks=["platform_ascend"], level_mark="level0", card_mark="allcards", essential_mark="essential")
-def test_mc2_alltoall():
+def test_mc2_alltoall_allgather_batchmatmul_withoutsilu():
+    '''
+    Feature: MC2 fusion.
+    Description: Test alltoall-allgather-batchmatmul without silu fusion.
+    Expectation: Run success
+    '''
     ret = os.system(
-        f"msrun --worker_num=8 --local_worker_num=8 --log_dir=msrun_log --join=True pytest -s mc2_all2all.py::test_mc2_alltoall"
+        f"msrun --worker_num=8 --local_worker_num=8 --log_dir=msrun_log --join=True \
+            pytest -s mc2_all2all.py::test_mc2_alltoall_allgather_batchmatmul_withoutsilu"
+    )
+    assert ret == 0
+
+
+@arg_mark(plat_marks=["platform_ascend"], level_mark="level0", card_mark="allcards", essential_mark="essential")
+def test_mc2_alltoall_allgather_batchmatmul_withsilu():
+    '''
+    Feature: MC2 fusion.
+    Description: Test Test alltoall-allgather-batchmatmul with silu fusion.
+    Expectation: Run success
+    '''
+    ret = os.system(
+        f"msrun --worker_num=8 --local_worker_num=8 --log_dir=msrun_log --join=True \
+            pytest -s mc2_all2all.py::test_mc2_alltoall_allgather_batchmatmul_withsilu"
+    )
+    assert ret == 0
+
+
+@arg_mark(plat_marks=["platform_ascend"], level_mark="level0", card_mark="allcards", essential_mark="essential")
+def test_mc2_batchmatmul_reducescatter_alltoall():
+    '''
+    Feature: MC2 fusion.
+    Description: Test batchmatmul-reducescatter-alltoall fusion.
+    Expectation: Run success
+    '''
+    ret = os.system(
+        f"msrun --worker_num=8 --local_worker_num=8 --log_dir=msrun_log --join=True \
+            pytest -s mc2_all2all.py::test_mc2_batchmatmul_reducescatter_alltoall"
     )
     assert ret == 0

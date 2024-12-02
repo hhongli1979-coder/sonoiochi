@@ -35,7 +35,7 @@ using AnfNodeIndex = std::pair<AnfNodePtr, int>;
 using AnfNodeIndexList = std::vector<AnfNodeIndex>;
 constexpr int64_t kSplitTwo = 2;
 constexpr int64_t kSplitFour = 4;
-constexpr int64_t kSplitEight = 6;
+constexpr int64_t kSplitEight = 8;
 constexpr int64_t kSplitSixteen = 16;
 bool IsForwardNode(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
