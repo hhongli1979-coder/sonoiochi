@@ -13,3 +13,4 @@ swiglu_grad:
       dtype: tensor
   dispatch:
     enable: True
+    Ascend: SwigluGradAscend
