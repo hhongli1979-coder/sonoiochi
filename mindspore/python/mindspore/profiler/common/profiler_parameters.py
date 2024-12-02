@@ -196,6 +196,11 @@ class ProfilerParameters:
             self.data_process = False
             warnings.warn("When 'schedule' is set, 'data_process' will be set to False.")
 
+        if not self.__dict__.get('mstx') and self.__dict__.get('profiler_level') == ProfilerLevel.Level_none:
+            self.profiler_level = ProfilerLevel.Level0
+            warnings.warn("when 'mstx' is disabled, 'profiler_level' cannot be set to ProfilerLevel.Level_none, "
+                          "reset to ProfilerLevel.Level0.")
+
     def __getattr__(self, name):
         """
         Get attribute.
