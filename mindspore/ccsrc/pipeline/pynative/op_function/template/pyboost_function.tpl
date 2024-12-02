@@ -1,13 +1,10 @@
-ValuePtr ${func_name}_forward(${forward_args_with_type}) {
+${forward_return_types} ${func_name}_forward(${forward_args_with_type}) {
   // Create op
   auto op = CREATE_PYBOOST_OP(${op_name}, kernel::pyboost::OpGlobalStatus::Get().device_target());
 
   // Run op
-  (void)op->Call(${cast_args});
+  auto outputs = op->Call(${cast_args});
   ${cast_optional_to_value}
-
-  // Create output value
-  auto real_out = PyNativeAlgo::AutoGradUtil::Make${is_multi}Output(kernel::pyboost::OpGlobalStatus::Get().RequireGrad(), op, kernel::pyboost::OpGlobalStatus::Get().RequireGrad() ? PyNativeAlgo::Common::GetPyNativeExecutor()->grad_executor()->top_cell()->op_index() : 0${view_arg});
 
   // Do auto grad
   static auto op_type = PyNativeAlgo::Common::GetOpTypeFromOpdef(ops::${op_def_name});
@@ -15,14 +12,19 @@ ValuePtr ${func_name}_forward(${forward_args_with_type}) {
     auto grad_info = std::make_shared<OpGradInfo>();
     grad_info->op_prim = op->primitive();
     grad_info->input_value = {${grad_args}};
-    grad_info->out_value = real_out;
+    grad_info->out_value = PyNativeAlgo::AutoGradUtil::Make${is_multi}Output(
+      kernel::pyboost::OpGlobalStatus::Get().RequireGrad(),
+      op,
+      kernel::pyboost::OpGlobalStatus::Get().RequireGrad()
+        ? PyNativeAlgo::Common::GetPyNativeExecutor()->grad_executor()->top_cell()->op_index()
+        : 0${view_arg});
     PyNativeAlgo::AutoGradUtil::SetInfer${is_multi}OutputToGrad(grad_info, op);
     PyNativeAlgo::PyBoost::DoGrad(op, grad_info, GetAsyncStatus());
   } else if (op_type == OperatorType::kInplaceOp) {
     PyNativeAlgo::PyBoost::BumpVersionAsync(op->outputs()[0]);
   }
 
-  return real_out;
+  return outputs;
 }
 
 
