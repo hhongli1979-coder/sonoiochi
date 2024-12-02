@@ -57,8 +57,8 @@ def set_deterministic(deterministic):
         >>> import mindspore as ms
         >>> ms.set_deterministic(True)
     """
-    # Check the configuration environment whether valid.
-    _check_runtime_conf_env_valid()
+    # Check the configuration environment whether valid
+    check_runtime_conf_env_valid()
     if DeviceManagerConf.get_instance().is_deterministic_configured():
         raise RuntimeError("The 'mindspore.set_deterministic' can not be set repeatedly.")
 
@@ -88,7 +88,7 @@ def set_deterministic(deterministic):
 
     DeviceManagerConf.get_instance().set_deterministic(deterministic)
 
-def _check_runtime_conf_env_valid():
+def check_runtime_conf_env_valid():
     """
     Check whether the configuration environment of runtime is valid. If the environment is invalid, throw an exception.
     The two checks are as follows:
