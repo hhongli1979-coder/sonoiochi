@@ -293,7 +293,7 @@ int AcmeKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const std::
       return KRET_RESIZE_FAILED;
     }
   }
-
+  MS_LOG(ERROR) << "kernel_name: " << kernel_name_ << "acme_inputs_shape_: " << acme_inputs_shape_ << "acme_outputs_shape_: " << acme_outputs_shape_;
   auto acme_ret = acme_op_->UpdateShape(acme_inputs_shape_, acme_outputs_shape_);
   if (acme_ret != acme::kAcmeOk) {
     MS_LOG(ERROR) << "AcmeKernel UpdateShape failed, kernel_name: " << kernel_name_;
