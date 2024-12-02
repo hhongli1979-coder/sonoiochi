@@ -24,6 +24,7 @@ ${forward_return_types} ${func_name}_forward(${forward_args_with_type}) {
     PyNativeAlgo::PyBoost::BumpVersionAsync(op->outputs()[0]);
   }
 
+  kernel::pyboost::OpGlobalStatus::Get().SetLastOp(op);
   return outputs;
 }
 
