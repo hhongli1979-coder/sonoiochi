@@ -23,7 +23,7 @@ the necessary header files for the generated functions.
 import os
 
 import pyboost_utils
-from pyboost_utils import get_convert_type_str, is_optional_param, is_op_multi_output, get_input_dtype
+from pyboost_utils import get_convert_type_str, is_optional_param, is_op_multi_output, get_input_dtype, get_return_type
 import template
 from template import Template
 import gen_constants as K
@@ -102,6 +102,7 @@ class PyboostFunctionsGenerator(BaseGenerator):
             grad_args_str = self._get_grad_args_str(op_proto)
             cast_args_str = self._get_cast_to_value_str(op_proto)
             cast_args_with_type_str = self._get_cast_args_with_type_str(op_proto, cast_args_str)
+            forward_return_types_str = self._get_forward_return_types_str(op_proto)
             view_arg_str = self._get_view_str(op_proto.op_view, grad_args_str)
             multi_output_str = 'Multi' if is_op_multi_output(op_proto.op_returns) else ''
             # communication operators have different func template
@@ -123,7 +124,8 @@ class PyboostFunctionsGenerator(BaseGenerator):
                                                      view_arg=view_arg_str,
                                                      is_multi=multi_output_str,
                                                      cast_optional_to_value=cast_optional_to_value_str,
-                                                     forward_args_with_type=cast_args_with_type_str)
+                                                     forward_args_with_type=cast_args_with_type_str,
+                                                     forward_return_types=forward_return_types_str)
             pyboost_func_str = pyboost_func_str + template.NEW_LINE + template.NEW_LINE
             pyboost_op_name = op_parser.get_pyboost_name()
             pyboost_func_name = op_parser.get_pyboost_func_name()
@@ -149,6 +151,30 @@ class PyboostFunctionsGenerator(BaseGenerator):
             input_dtype = get_input_dtype(op_arg.arg_dtype, is_optional_param(op_arg))
             args_with_type.append("const " + input_dtype + " &" + cast_args_name)
         return list(args_with_type)
+
+
+    def _get_forward_return_types_str(self, op_proto):
+        returns_type = []
+        type_convert_to_base = {
+            'std::vector<tensor::TensorPtr>': 'std::vector<tensor::BaseTensorPtr>',
+            'tensor::TensorPtr': 'tensor::BaseTensorPtr'
+        }
+        for return_obj in op_proto.op_returns:
+            temp_return = get_return_type(return_obj.arg_dtype)
+            if temp_return in type_convert_to_base:
+                returns_type.append(type_convert_to_base[temp_return])
+            else:
+                raise Exception("Not return found")
+        if len(returns_type) == 1:
+            cpp_func_return = returns_type[0]
+        elif len(returns_type) > 1:
+            cpp_func_return = "std::tuple<"
+            cpp_func_return += ','.join(s for s in returns_type)
+            cpp_func_return += ">"
+        else:
+            raise Exception("Not return found")
+        return cpp_func_return
+
 
     def _get_function_class_register(self, tensor_func_protos_data) -> str:
         """
