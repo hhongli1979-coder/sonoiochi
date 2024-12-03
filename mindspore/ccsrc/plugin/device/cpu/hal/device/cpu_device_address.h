@@ -64,6 +64,8 @@ class BACKEND_EXPORT CPUDeviceAddress : public DeviceAddress {
                         const std::string &format) const override;
   bool SyncDeviceToDevice(const DeviceSync *src_device_addr) const override;
   bool AsyncDeviceToDevice(const DeviceAddress *src_device_addr) const override;
+  bool AsyncHostToDevice(size_t size, TypeId type, const tensor::TensorDataPtr &tensor_data,
+                         const std::string &format) const override;
   bool SyncDeviceToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *src_ptr,
                           const std::string &format) const override;
 

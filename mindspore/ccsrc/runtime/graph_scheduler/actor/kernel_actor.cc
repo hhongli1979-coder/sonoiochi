@@ -827,6 +827,10 @@ void KernelActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *const context)
   // Collect the inputs from device tensor store.
   FetchInputByTensorStore(&input_device_tensors_, &input_kernel_tensors_, &input_kernel_tensors_for_infer_,
                           &memory_free_list_, context);
+  if (EnableInputOptimize()) {
+    FetchParameterByTensorStore(&input_device_tensors_, &input_kernel_tensors_, &input_kernel_tensors_for_infer_,
+                                &memory_free_list_, context);
+  }
 }
 
 void KernelActor::FetchOutputDeviceTensor(OpContext<DeviceTensor> *const context) {
@@ -1341,6 +1345,37 @@ void KernelActor::RefreshDeviceTensorCopyStore(OpContext<DeviceTensor> *const co
       if (!Copy(new_device_tensor, input_device_tensor)) {
         std::string error_info = "Copy input device tensor failed: " + GetAID().Name();
         SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, *context, error_info);
+      }
+    }
+  }
+
+  if (EnableInputOptimize()) {
+    auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
+    MS_EXCEPTION_IF_NULL(graph_parameter_store);
+    for (const auto &output_index : modifiable_ref_output_indexes_) {
+      auto iter = kernel_info_->out_in_ref_map().find(output_index);
+      if (iter != kernel_info_->out_in_ref_map().end() && iter->second < input_device_tensors_.size() &&
+          output_index < output_device_tensors_.size()) {
+        auto ref_input_index = iter->second;
+        if (ref_input_index >= input_device_tensors_.size()) {
+          SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, *context, "The input index is of range.");
+        }
+        auto param_iter = std::find_if(parameter_indexs_.begin(), parameter_indexs_.end(),
+                                       [&ref_input_index](const std::pair<size_t, ParameterInfo> &parameter_index) {
+                                         return parameter_index.first == ref_input_index;
+                                       });
+        if (param_iter != parameter_indexs_.end()) {
+          const auto &device_tensors =
+            graph_parameter_store->Fetch(param_iter->second.second, param_iter->second.first.second);
+          for (const auto &device_tensor : device_tensors) {
+            MS_LOG(DEBUG) << "Add device tensor copy store for device address:" << device_tensor
+                          << " type:" << device_tensor->GetDeviceType() << " and "
+                          << output_device_tensors_[output_index]
+                          << " type:" << output_device_tensors_[output_index]->GetDeviceType()
+                          << " for copy actor:" << GetAID();
+            DeviceTensorCopyStore::GetInstance().Insert(device_tensor.get(), output_device_tensors_[output_index]);
+          }
+        }
       }
     }
   }
