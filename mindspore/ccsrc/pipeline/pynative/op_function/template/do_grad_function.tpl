@@ -1,7 +1,7 @@
 void DoGrad${class_name}(${grad_args_with_type}) {
   MS_LOG(DEBUG) << "In DoGrad${class_name}";
   auto grad_info = std::make_shared<OpGradInfo>();
-  grad_info->op_prim = prim::k${class_name};
+  grad_info->op_prim = prim::kPrim${class_name};
   grad_info->input_value = {${grad_input_args}};
   grad_info->out_value = PyNativeAlgo::AutoGradUtil::Make${is_multi}Output(
     kernel::pyboost::OpGlobalStatus::Get().RequireGrad(),

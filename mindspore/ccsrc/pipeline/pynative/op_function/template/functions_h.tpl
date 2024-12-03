@@ -24,6 +24,8 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+using BaseTensorPtr = std::shared_prt<tensor::BaseTensor>;
+
 ${op_call_with_grad}
 }  // namespace pyboost
 }  // namespace kernel

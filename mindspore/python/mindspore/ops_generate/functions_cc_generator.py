@@ -47,7 +47,7 @@ class FunctionsHeaderGenerator(BaseGenerator):
         args_list = []
         for op_arg in op_proto.op_args:
             input_dtype = get_input_dtype(op_arg.arg_dtype, is_optional_param(op_arg))
-            args_list.append("const tensor::" + input_dtype + " &" + op_arg.arg_name)
+            args_list.append("const " + input_dtype + " &" + op_arg.arg_name)
         return args_list
 
 
@@ -87,7 +87,7 @@ class FunctionsGenerator(BaseGenerator):
         for op_arg in op_proto.op_args:
             input_dtype = get_input_dtype(op_arg.arg_dtype, is_optional_param(op_arg))
             if has_type:
-                args_list.append("const tensor::" + input_dtype + " &" + op_arg.arg_name)
+                args_list.append("const " + input_dtype + " &" + op_arg.arg_name)
             else:
                 args_list.append(op_arg.arg_name)
         return args_list

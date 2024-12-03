@@ -19,6 +19,7 @@
 #include "mindspore/ops/kernel/common/pyboost/op_runner.h"
 #include "mindspore/ops/kernel/functions/auto_grad_guard.h"
 #include "frontend/expander/bprop/bprop_irbuilder.h"
+#include "pipeline/pynative/grad/grad_utils.h"
 
 namespace mindspore::pynative {
 AsyncStatus GetAsyncStatus() {

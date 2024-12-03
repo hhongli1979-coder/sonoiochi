@@ -67,9 +67,12 @@ class AutoGradImplGenerator(BaseGenerator):
         for op_arg in op_proto.op_args:
             input_dtype = get_input_dtype(op_arg.arg_dtype, is_optional_param(op_arg))
             if has_type:
-                args_list.append("const " + input_dtype + " &" + op_arg.arg_name + "_tensor")
+                args_list.append(f"const {input_dtype} &{op_arg.arg_name}_tensor")
             else:
-                args_list.append(op_arg.arg_name + "_tensor")
+                if is_optional_param(op_arg):
+                    args_list.append(f"PyNativeAlgo::PyBoost::OptionalToValue({op_arg.arg_name}_tensor)")
+                else:
+                    args_list.append(f"{op_arg.arg_name}_tensor")
         return args_list
 
 
