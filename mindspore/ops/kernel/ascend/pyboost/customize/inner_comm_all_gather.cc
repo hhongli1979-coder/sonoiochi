@@ -34,6 +34,7 @@ void InnerCommAllGatherAscendCustomize(const std::shared_ptr<OpRunner> &op, cons
   PyBoostUtils::PrepareOpOutputs(op->device_context(), kDefaultStreamIndex, op->outputs());
 
   auto run_func = [op, input_tensor, group]() {
+    MS_LOG(INFO) << "Start malloc";
     PyBoostUtils::MallocOpInputs(op->device_context(), input_tensor);
     PyBoostUtils::MallocOpOutputs(op->device_context(), op->outputs());
 
@@ -55,8 +56,15 @@ void InnerCommAllGatherAscendCustomize(const std::shared_ptr<OpRunner> &op, cons
   };
 
   if (runtime::OpExecutor::NeedSync()) {
+    MS_LOG(INFO) << "need sync";
+    auto context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(context);
+    MS_LOG(INFO) << "pynative sync " << context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE) << " graphmode " <<
+        (context->get_param<int>(MS_CTX_EXECUTION_MODE) == mindspore::kGraphMode) << " asyncgraph "
+        << runtime::OpExecutor::GetInstance().async_for_graph();
     run_func();
   } else {
+    MS_LOG(INFO) << "no need sync";
     runtime::OpExecutor::GetInstance().PushSimpleOpRunTask(std::make_shared<runtime::PassthroughDeviceTask>(run_func));
   }
 }
