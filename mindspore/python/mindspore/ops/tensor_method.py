@@ -357,7 +357,7 @@ from mindspore.ops.auto_generate import isneginf_ext
 # 155
 
 # 156
-
+from mindspore.ops.auto_generate import renorm_ext
 # 157
 
 # 158
@@ -1208,7 +1208,8 @@ def tensor_isneginf(input):
 # 155
 
 # 156
-
+def tensor_renorm(input, p, dim, maxnorm):
+    return renorm_ext(input, p, dim, maxnorm)
 # 157
 
 # 158
