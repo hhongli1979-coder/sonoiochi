@@ -24,12 +24,12 @@ def case_actuators(func, *args, **kwargs):
         flag_result = False
         with open(log_file_name, "a") as f:
             f.writelines(f"{func.__name__} fail {args} {kwargs}")
-            f.writelines(e)
+            f.writelines(str(e))
     except Exception as e:
         flag_result = False
         with open(log_file_name, "a") as f:
             f.writelines(f"{func.__name__} fail {args} {kwargs}")
-            f.writelines(e)
+            f.writelines(str(e))
     finally:
         if not flag_result:
             with open(log_file_name, "r") as f:
