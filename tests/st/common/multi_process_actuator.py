@@ -1,3 +1,4 @@
+import os
 from concurrent.futures import ProcessPoolExecutor, as_completed
 import traceback
 
@@ -43,6 +44,7 @@ def run_cases_multi_process(test_case_list):
     Description: multiprocess function.
     Expectation: expect correct result list which members is bool.
     """
-    with ProcessPoolExecutor(max_workers=8) as executor:
+    max_worker_cnt = os.getenv("MS_DEV_ST_PARALLEL_RUN_COUNT", 8)
+    with ProcessPoolExecutor(max_workers=max_worker_cnt) as executor:
         all_task = [executor.submit(case_actuators, *p) for p in test_case_list]
         return [future.result() for future in as_completed(all_task)]
