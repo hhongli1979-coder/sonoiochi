@@ -390,6 +390,7 @@ bool CollectiveManager::CreateCommunicationGroup(const std::string &group_name,
   std::function<bool()> init_device_comm_group_func = [&, this]() {
     MS_EXCEPTION_IF_NULL(device_ctx_);
     device_ctx_->Initialize();
+    host_comm_lib_instance_->GetGroup(group_name)->Initialize(root_info);
     return group->Initialize(root_info);
   };
   MS_LOG(WARNING) << "Begin initialize communication group on the device side: " << group_name;
