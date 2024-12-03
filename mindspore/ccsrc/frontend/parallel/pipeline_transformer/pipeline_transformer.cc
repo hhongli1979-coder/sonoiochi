@@ -1053,6 +1053,7 @@ std::pair<ValueListPtr, TypePtr> GetShapeType(const AnfNodePtr &node, const Shap
 AnfNodePtr PipelineTransformer::FindPipelineCareNode(const AnfNodePtr &node) const {
   MS_EXCEPTION_IF_NULL(node);
   auto real_node = GetRealKernelNode(node, -1).first;
+  MS_LOG(WARNING) << "for debug, find pipeline care node, node: " << node->DebugString() << ", real node: " << real_node->DebugString();
   if (!real_node->isa<CNode>()) {
     return real_node;
   }
@@ -1080,6 +1081,7 @@ SendAttr PipelineTransformer::InsertSend(const AnfNodePtr &parameter, int64_t us
   OperatorAttrs attrs = {attr_tag, attr_rank, attr_group, attr_group_back};
   AnfNodePtr care_node;
   bool is_param = true;
+  MS_LOG(WARNING) << "for debug, insert send, node: " << parameter->ToString();
   auto op_info_pair = GetOpInfoPair(parameter, parameter, &care_node, &is_param);
   MS_EXCEPTION_IF_NULL(op_info_pair.first);
   auto tensor_info = GetTensorInfo(op_info_pair, is_param);
@@ -1129,6 +1131,7 @@ AnfNodePtr PipelineTransformer::InsertReceive(const FuncGraphPtr &graph, const A
   Attr attr_rank = std::make_pair(SRC_RANK, MakeValue(src_rank));
   bool is_param = true;
   AnfNodePtr care_node;
+  MS_LOG(WARNING) << "for debug, insert receive, node: " << node->ToString() << ", user node: " << use_node->ToString();
   auto op_info_pair = GetOpInfoPair(node, graph_param, &care_node, &is_param);
   auto tensor_info = GetTensorInfo(op_info_pair, is_param);
   auto tensor_layout = tensor_info.tensor_layout();
@@ -1521,16 +1524,21 @@ AnfNodePtr PipelineTransformer::GenNewSendFromOld(const AnfNodePtr &node, const 
   std::vector<AnfNodePtr> send_input{input};
   auto send = CreateCNodeByInputsAndAttr(main_graph_, SEND, SEND, send_input, attrs);
   AnfNodePtr care_node;
-  bool is_param = true;
-  auto op_info_pair = GetOpInfoPair(input, input, &care_node, &is_param);
+
+  bool is_param = old->HasPrimalAttr(PIPELINE_END) ? false : true;
+  MS_LOG(WARNING) << "for debug, gen new send form old, input: " << input->DebugString() << ", node: " << node->DebugString();
+/*
+  auto op_info_pair = GetOpInfoPair(node, node, &care_node, &is_param);
   auto tensor_info = GetTensorInfo(op_info_pair, is_param);
   auto op_info = op_info_pair.first;
   auto index = op_info_pair.second;
   auto slice_shape = tensor_info.slice_shape();
   auto shape_type_pair = GetShapeType(input, slice_shape, 0);
+*/
   auto prim = GetCNodePrimitive(send);
-  prim->set_attr(SHAPE, shape_type_pair.first);
-  prim->set_attr(DTYPE, shape_type_pair.second);
+  auto old_prim = GetCNodePrimitive(old);
+  prim->set_attr(SHAPE, old_prim->GetAttr(SHAPE));
+  prim->set_attr(DTYPE, old_prim->GetAttr(DTYPE));
   if (!is_param) {
     if (old_is_pipeline_param) {
       MS_LOG_WITH_NODE(EXCEPTION, send) << "The old send is pipeline_param, but new send is not pipeline_param.";
@@ -1540,9 +1548,9 @@ AnfNodePtr PipelineTransformer::GenNewSendFromOld(const AnfNodePtr &node, const 
     if (!old_is_pipeline_param) {
       MS_LOG_WITH_NODE(EXCEPTION, send) << "The old send is not pipeline_param, but new send is pipeline_param.";
     }
-    send->AddPrimalAttr(PARAM_INDEX, MakeValue(index));
+    send->AddPrimalAttr(PARAM_INDEX, old->GetPrimalAttr(PARAM_INDEX));
     send->AddPrimalAttr(PIPELINE_PARAM, value);
-    send->set_user_data<OperatorInfo>(op_info);
+    send->set_user_data<OperatorInfo>(old->user_data<OperatorInfo>());
   }
   send->AddPrimalAttr(MICRO, value);
   auto abstract = input->abstract();
@@ -1582,12 +1590,15 @@ std::vector<AnfNodePtr> PipelineTransformer::FetchSend(const AnfNodePtr &node, b
     (void)(depends.emplace_back(GenNewSendFromOld(node, send_input, value)));
     return depends;
   }
+  MS_LOG(WARNING) << "for debug, FetchSend share cell users size: " << shared_cell_users_.size() << ", end_index: " << end_index
+	          << ", node: " << node->ToString();
   for (auto &user : shared_cell_users_) {
     auto cuser = user->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cuser);
     auto value = shared_cell_users_.size() > 1 ? cuser->GetPrimalAttr(MICRO) : MakeValue(int64_t(0));
     MS_EXCEPTION_IF_NULL(value);
     send_input = single_pipeline_end ? user : CreateTupleGetItemNode(main_graph_, user, end_index);
+    MS_LOG(WARNING) << "for debug, FetchSend send_input: " << send_input->DebugString() << ", value: " << value;
     (void)(depends.emplace_back(GenNewSendFromOld(node, send_input, value)));
   }
   return depends;
@@ -1596,6 +1607,9 @@ std::vector<AnfNodePtr> PipelineTransformer::FetchSend(const AnfNodePtr &node, b
 void PipelineTransformer::HandleGraphOutputs(const std::vector<AnfNodePtr> &nodes) {
   std::vector<AnfNodePtr> pipeline_params;
   std::vector<AnfNodePtr> pipeline_ends;
+  for (const auto &node : nodes) {
+    MS_LOG(WARNING) << "for debug, Handle graph outputs, node: " << node->DebugString();
+  }
   SeparateParamBorder(nodes, true, &pipeline_params, &pipeline_ends);
   std::vector<AnfNodePtr> sends;
   SetNodeAbstract(pipeline_ends);
@@ -1605,6 +1619,8 @@ void PipelineTransformer::HandleGraphOutputs(const std::vector<AnfNodePtr> &node
   auto zero_outputs = GetZeroOutputs(main_graph_);
   MS_EXCEPTION_IF_NULL(zero_outputs);
   size_t ends_size = pipeline_ends.size();
+  MS_LOG(WARNING) << "for debug, HandleGraphOutputs ends_size: " << ends_size;
+
   bool single_pipeline_end = ends_size == 1;
   if (single_pipeline_end) {
     auto &depend = pipeline_ends.front();
@@ -1907,6 +1923,7 @@ void PipelineTransformer::CutGraph() {
     (void)manager_->Replace(main_graph_->output(), out_node);
     return;
   }
+  MS_LOG(WARNING) << "for debug, send ops size: " << send_ops.size();
   if (!IsLastStage()) {
     HandleGraphOutputs(send_ops);
   }
