@@ -28,7 +28,7 @@ from pyboost_utils import is_optional_param, get_input_dtype, get_return_type
 class FunctionsHeaderGenerator(BaseGenerator):
     def __init__(self):
         self.FUNCTIONS_H_TEMPLATE = template.FUNCTIONS_H_TEMPLATE
-        self.function_interface_template = Template("tensor::BaseTensorPtr BACKEND_EXPORT ${op_name}(${input_args});")
+        self.function_interface_template = Template("${return_type} BACKEND_EXPORT ${op_name}(${input_args});")
 
 
     def generate(self, work_path, op_protos):
@@ -37,8 +37,10 @@ class FunctionsHeaderGenerator(BaseGenerator):
             if op_proto.op_dispatch is None or op_proto.op_dispatch.is_comm_op:
                 continue
             input_args_with_type_str = self._get_input_args(op_proto)
+            return_type_str = _get_return_type_str(op_proto)
             functions = self.function_interface_template.replace(op_name=op_proto.op_name,
-                                                                 input_args=input_args_with_type_str)
+                                                                 input_args=input_args_with_type_str,
+                                                                 return_type=return_type_str)
             functions_list.append(functions)
         pyboost_func_h_str = self.FUNCTIONS_H_TEMPLATE.replace(op_call_with_grad=functions_list)
         save_path = os.path.join(work_path, K.MS_OPS_KERNEL_FUNCTIONS_AUTO_GEN_PATH)
@@ -80,7 +82,7 @@ class FunctionsGenerator(BaseGenerator):
     def _get_function_body(self, op_proto):
         input_args = self._get_input_args(op_proto, False)
         input_args_with_type = self._get_input_args(op_proto, True)
-        return_type_str = self._get_return_type_str(op_proto)
+        return_type_str = _get_return_type_str(op_proto)
         return self.FUNCTION_BODY_TEMPLATE.replace(op_name=op_proto.op_name,
                                                    class_name=op_proto.op_class.name,
                                                    input_args=input_args,
@@ -98,25 +100,24 @@ class FunctionsGenerator(BaseGenerator):
         return args_list
 
 
-    def _get_return_type_str(self, op_proto):
-        returns_type = []
-        type_convert_to_base = {
-            'std::vector<tensor::TensorPtr>': 'std::vector<tensor::BaseTensorPtr>',
-            'tensor::TensorPtr': 'tensor::BaseTensorPtr'
-        }
-        for return_obj in op_proto.op_returns:
-            temp_return = get_return_type(return_obj.arg_dtype)
-            if temp_return in type_convert_to_base:
-                returns_type.append(type_convert_to_base[temp_return])
-            else:
-                raise Exception("Not return found")
-        if len(returns_type) == 1:
-            cpp_func_return = returns_type[0]
-        elif len(returns_type) > 1:
-            cpp_func_return = "std::tuple<"
-            cpp_func_return += ','.join(s for s in returns_type)
-            cpp_func_return += ">"
+def _get_return_type_str(op_proto):
+    returns_type = []
+    type_convert_to_base = {
+        'std::vector<tensor::TensorPtr>': 'std::vector<tensor::BaseTensorPtr>',
+        'tensor::TensorPtr': 'tensor::BaseTensorPtr'
+    }
+    for return_obj in op_proto.op_returns:
+        temp_return = get_return_type(return_obj.arg_dtype)
+        if temp_return in type_convert_to_base:
+            returns_type.append(type_convert_to_base[temp_return])
         else:
             raise Exception("Not return found")
-        return cpp_func_return
-
+    if len(returns_type) == 1:
+        cpp_func_return = returns_type[0]
+    elif len(returns_type) > 1:
+        cpp_func_return = "std::tuple<"
+        cpp_func_return += ', '.join(s for s in returns_type)
+        cpp_func_return += ">"
+    else:
+        raise Exception("Not return found")
+    return cpp_func_return
