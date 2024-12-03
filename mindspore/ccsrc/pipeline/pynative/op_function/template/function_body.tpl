@@ -6,7 +6,7 @@ tensor::BaseTensorPtr ${op_name}(${input_args_with_type}) {
 
   const auto &device_target = GetDeviceTarget();
   auto op = CREATE_PYBOOST_OP(${class_name}, device_target);
-  auto output = op->Call(input, input_perm);
+  auto output = op->Call(${input_args});
   if (NeedAutoGrad()) {
     static auto ${op_name}_grad_func = AutoGradFactory::Get().GetGradFunction<${class_name}GradFunc>(OpType::k${class_name});
     ${op_name}_grad_func(op, ${input_args}, output);

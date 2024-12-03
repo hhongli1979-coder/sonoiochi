@@ -51,7 +51,7 @@ def gen_pyboost_code(work_path, op_protos, doc_yaml_data, tensor_method_protos, 
     call_pyboost_native_grad_functions_generator(work_path, op_protos)
     call_pyboost_op_cpp_code_generator(work_path, op_protos)
     # op splice
-    # call_pyboost_auto_grad_cpp_code_generator(work_path, op_protos)
+    call_pyboost_auto_grad_cpp_code_generator(work_path, op_protos)
 
 
 def call_pyboost_auto_grad_cpp_code_generator(work_path, op_protos):
