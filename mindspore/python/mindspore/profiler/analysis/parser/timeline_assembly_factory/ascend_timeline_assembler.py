@@ -91,21 +91,23 @@ class AscendTimelineAssembler(BaseTimelineAssembler):
         if not fwk_pool:
             return
 
-        fwk_to_fwk_flows = self._create_fwk_to_fwk_flow(fwk_pool)
-        self.trace_view_container.add_trace_events(fwk_to_fwk_flows)
-
         # Collect kernel launch events
         for event in fwk_pool.get_complete_events():
             if any(keyword in event.name for keyword in EventConstant.KERNEL_LAUNCH_KEYWORDS):
                 self.trace_view_container.kernel_launch_op_event[event.tid].append(event)
 
-        hardware_pool = self.trace_view_container.get_pool_by_name(TimelineLayerName.ASCEND_HARDWARE.value)
-        if not hardware_pool:
-            return
-
         # Create and add flows
         fwk_to_hardware_flows = self._create_fwk_to_hardware_flow()
         self.trace_view_container.add_trace_events(fwk_to_hardware_flows)
+
+        fwk_to_fwk_flows = self._create_fwk_to_fwk_flow(fwk_pool)
+        self.trace_view_container.add_trace_events(fwk_to_fwk_flows)
+
+        mstx_pool = self.trace_view_container.get_pool_by_name(TimelineLayerName.MSTX.value)
+        if not mstx_pool:
+            return
+        fwk_to_mstx_flows = self._create_fwk_to_mstx_flow(mstx_pool, fwk_pool)
+        self.trace_view_container.add_trace_events(fwk_to_mstx_flows)
 
     def _create_fwk_to_hardware_flow(self) -> List[Dict]:
         """Create flow events between framework and hardware events."""
@@ -178,6 +180,39 @@ class AscendTimelineAssembler(BaseTimelineAssembler):
             )
 
         return fwk_to_fwk_flows
+
+    def _create_fwk_to_mstx_flow(self, mstx_pool: TimelineEventPool, fwk_pool: TimelineEventPool) -> List[Dict]:
+        """Create flow events between framework and mstx events."""
+        fwk_mstx_api_event = []
+        for event in fwk_pool.get_complete_events():
+            if EventConstant.MSTX_KEYWORD in event.name:
+                fwk_mstx_api_event.append(event)
+
+        fwk_to_mstx_flows = []
+        sorted_fwk_mstx_api_event = sorted(fwk_mstx_api_event, key=lambda x: x.ts)
+        sorted_mstx_events = sorted(mstx_pool.get_complete_events(), key=lambda x: x.ts)
+
+        index = 0
+        for mstx_event in sorted_mstx_events:
+            while index < len(sorted_fwk_mstx_api_event):
+                fwk_event = sorted_fwk_mstx_api_event[index]
+                if fwk_event.ts > mstx_event.ts:
+                    break
+                if mstx_event.ts <= fwk_event.te:
+                    mstx_event.parent = fwk_event
+                    fwk_event.children.append(mstx_event)
+                    fwk_to_mstx_flows.extend(
+                        self._create_flow_events(
+                            fwk_event,
+                            mstx_event,
+                            EventConstant.MSTX_FLOW_NAME,
+                            EventConstant.MSTX_FLOW_CAT,
+                        )
+                    )
+                    break
+                index += 1
+
+        return fwk_to_mstx_flows
 
     @staticmethod
     def _create_flow_events(start_event: BaseEvent, end_event: BaseEvent,

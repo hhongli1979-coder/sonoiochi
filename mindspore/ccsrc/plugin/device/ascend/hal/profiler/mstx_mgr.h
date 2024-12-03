@@ -73,6 +73,13 @@ struct MstxRange {
     }
   }
 };
+
+void MstxMarkWrapper(const std::string &message, const aclrtStream stream = nullptr);
+
+int MstxRangeStartWrapper(const std::string &message, const aclrtStream stream = nullptr);
+
+void MstxRangeEndWrapper(int range_id);
+
 }  // namespace ascend
 }  // namespace profiler
 }  // namespace mindspore
