@@ -138,7 +138,7 @@ void CopyActor::FetchParameterInput(OpContext<DeviceTensor> *const context) {
   }
   if (parameter_indexs_.size() > 0) {
     input_device_tensor_[0] =
-      FetchParameter(parameter_indexs_[0].second, context, device_contexts_[kInputDeviceContextIndex], GetAID()).get();
+      FetchParameter(parameter_indexs_[0].second, context, device_contexts_[kInputDeviceContextIndex], GetAID());
     if (input_device_tensor_[0] == nullptr) {
       std::string error_info =
         GetAID().Name() +
@@ -154,8 +154,7 @@ void CopyActor::FetchParameterInput(OpContext<DeviceTensor> *const context) {
     if (output_device_tensor_[0] == nullptr) {
       // Get weight parameter addr.
       output_device_tensor_[0] =
-        FetchParameter(parameter_indexs_[0].second, context, device_contexts_[kOutputDeviceContextIndex], GetAID())
-          .get();
+        FetchParameter(parameter_indexs_[0].second, context, device_contexts_[kOutputDeviceContextIndex], GetAID());
     }
 
     if (output_device_tensor_[0] == nullptr) {

@@ -208,7 +208,7 @@ void OutputActor::FetchParameterInput(OpContext<DeviceTensor> *const context) {
       outputs_[output_position]->set_need_pipeline_sync(true);
       stub_node->SetValue(outputs_[output_position]);
     }
-    output_device_tensors_[output_position] = device_tensor.get();
+    output_device_tensors_[output_position] = device_tensor;
     output_nodes_[output_position] = front_node_with_idx;
   }
 }

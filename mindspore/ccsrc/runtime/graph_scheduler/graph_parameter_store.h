@@ -181,16 +181,17 @@ class BACKEND_EXPORT GraphParameterStore {
   void ResetAddrRefCount(size_t outer_index, size_t inner_index, DeviceTensorType value_type);
 
   // Fetch device tensor with index from parameter_device_tensors_.
-  DeviceTensorPtr Fetch(size_t outer_index, size_t inner_index, DeviceTensorType value_type);
+  DeviceTensor *Fetch(size_t outer_index, size_t inner_index, DeviceTensorType value_type);
+  DeviceTensorPtr FetchMutableAddr(size_t outer_index, size_t inner_index, DeviceTensorType value_type);
 
-  std::vector<DeviceTensorPtr> Fetch(size_t outer_index, size_t inner_index);
+  std::vector<DeviceTensor *> Fetch(size_t outer_index, size_t inner_index);
 
   // Push the device tensor and user count to parameter_device_tensors_.
   void Push(size_t outer_index, size_t inner_index, const DeviceTensorPtr &value, DeviceTensorType value_type,
             size_t cnt);
 
   // Fetch Tensor with index from input_args_.
-  TensorPtr FetchTensor(size_t args_index, const KernelWithIndex &node) const;
+  Tensor *FetchTensor(size_t args_index, const KernelWithIndex &node) const;
 
   // Release non weight input data at the end of run graph.
   void ReleaseNonWeightInput();

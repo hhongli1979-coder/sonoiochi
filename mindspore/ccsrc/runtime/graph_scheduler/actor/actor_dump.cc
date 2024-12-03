@@ -1073,7 +1073,7 @@ void FetchGraphParameterStore(const AbstractActor *const actor, ActorInputMap *a
     auto outer_idx = parameter_info.second;
     auto inner_idx = parameter_info.first.second;
     auto device_tensor =
-      graph_parameter_store->Fetch(outer_idx, inner_idx, actor->device_contexts()[0]->GetDeviceType());
+      graph_parameter_store->FetchMutableAddr(outer_idx, inner_idx, actor->device_contexts()[0]->GetDeviceType());
     (*actor_inputs)[index] = {input_name, device_tensor};
   }
 }

@@ -355,7 +355,7 @@ void DataPrepareActor::Init() {
 
 void DataPrepareActor::UpdateDynamicShapeAndSize(const AnfNodePtr &input_node, const TensorPtr &input_tensor) const {
   MS_EXCEPTION_IF_NULL(input_node);
-  if (input_tensor == nullptr || IsEmptySequenceTensor(input_tensor)) {
+  if (input_tensor == nullptr || IsEmptySequenceTensor(input_tensor.get())) {
     return;
   }
   if (!input_node->isa<Parameter>()) {

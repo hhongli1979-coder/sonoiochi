@@ -51,7 +51,8 @@ void GraphParameterStore::ResetAddrRefCount(size_t outer_index, size_t inner_ind
   }
 }
 
-DeviceTensorPtr GraphParameterStore::Fetch(size_t outer_index, size_t inner_index, DeviceTensorType value_type) {
+DeviceTensorPtr GraphParameterStore::FetchMutableAddr(size_t outer_index, size_t inner_index,
+                                                      DeviceTensorType value_type) {
   CheckIndexValid(outer_index, inner_index);
   std::shared_lock<std::shared_mutex> lock(param_mutex_);
   const auto &device_tensor_with_info = parameter_device_tensors_[outer_index][inner_index];
@@ -77,20 +78,28 @@ DeviceTensorPtr GraphParameterStore::Fetch(size_t outer_index, size_t inner_inde
   return nullptr;
 }
 
-std::vector<DeviceTensorPtr> GraphParameterStore::Fetch(size_t outer_index, size_t inner_index) {
+DeviceTensor *GraphParameterStore::Fetch(size_t outer_index, size_t inner_index, DeviceTensorType value_type) {
+  const auto &device_tensor = FetchMutableAddr(outer_index, inner_index, value_type);
+  if (device_tensor != nullptr) {
+    return device_tensor.get();
+  }
+  return nullptr;
+}
+
+std::vector<DeviceTensor *> GraphParameterStore::Fetch(size_t outer_index, size_t inner_index) {
   CheckIndexValid(outer_index, inner_index);
   std::shared_lock<std::shared_mutex> lock(param_mutex_);
-  std::vector<DeviceTensorPtr> input_list;
+  std::vector<DeviceTensor *> input_list;
   const auto &device_tensor_with_info = parameter_device_tensors_[outer_index][inner_index];
   const auto &device_tensor = device_tensor_with_info.first;
   if (device_tensor != nullptr) {
-    input_list.push_back(device_tensor);
+    input_list.push_back(device_tensor.get());
   }
 
   const auto &heter_device_tensor_with_info = heter_device_tensors_[outer_index][inner_index];
   const auto &heter_device_tensor = heter_device_tensor_with_info.first;
   if (heter_device_tensor != nullptr) {
-    input_list.push_back(heter_device_tensor);
+    input_list.push_back(heter_device_tensor.get());
   }
   return input_list;
 }
@@ -111,7 +120,7 @@ void GraphParameterStore::Push(size_t outer_index, size_t inner_index, const Dev
   heter_device_tensor_with_info.second = cnt;
 }
 
-TensorPtr GraphParameterStore::FetchTensor(size_t args_index, const KernelWithIndex &node) const {
+Tensor *GraphParameterStore::FetchTensor(size_t args_index, const KernelWithIndex &node) const {
   if (args_index >= buffers_.size()) {
     MS_LOG(EXCEPTION) << "Index " << args_index << " is out of buffers range " << buffers_.size() << ".";
   }
@@ -131,7 +140,7 @@ TensorPtr GraphParameterStore::FetchTensor(size_t args_index, const KernelWithIn
     auto &llm_manager = LLMManager::GetInstance();
     llm_manager.add_graph_input(node.first->fullname_with_scope(), tensor->data_ptr());
   }
-  return tensor;
+  return tensor.get();
 }
 
 void GraphParameterStore::ReleaseNonWeightInput() {

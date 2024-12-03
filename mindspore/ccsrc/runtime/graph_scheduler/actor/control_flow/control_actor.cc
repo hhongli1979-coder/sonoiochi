@@ -247,7 +247,7 @@ void ControlActor::FetchParameterInput(OpContext<DeviceTensor> *const context) {
                                " for actor:" + GetAID().Name();
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
-    input_device_tensors_[parameter_index.first] = device_tensor.get();
+    input_device_tensors_[parameter_index.first] = device_tensor;
   }
 }
 

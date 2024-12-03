@@ -380,7 +380,7 @@ void CreateKernelTensor(const std::vector<std::vector<tensor::TensorPtr>> &input
         auto device_address = std::static_pointer_cast<device::DeviceAddress>(tensor->device_address());
         MS_EXCEPTION_IF_NULL(device_address);
         if (device_address->kernel_tensor() == nullptr) {
-          runtime::DeviceAddressUtils::CreateKernelTensor(device_address, tensor);
+          runtime::DeviceAddressUtils::CreateKernelTensor(device_address, tensor.get());
         }
       }
     }
@@ -393,7 +393,7 @@ void CreateKernelTensor(const BaseRef &arg) {
     MS_EXCEPTION_IF_NULL(tensor);
     auto device_address = std::static_pointer_cast<device::DeviceAddress>(tensor->device_address());
     if (device_address != nullptr) {
-      runtime::DeviceAddressUtils::CreateKernelTensor(device_address, tensor);
+      runtime::DeviceAddressUtils::CreateKernelTensor(device_address, tensor.get());
     }
   } else if (utils::isa<ValueSequencePtr>(arg)) {
     auto value_sequence = utils::cast<ValueSequencePtr>(arg);
@@ -411,7 +411,7 @@ void CreateKernelTensor(const BaseRef &arg) {
     MS_EXCEPTION_IF_NULL(tensor);
     auto device_address = std::static_pointer_cast<device::DeviceAddress>(tensor->device_address());
     if (device_address != nullptr) {
-      runtime::DeviceAddressUtils::CreateKernelTensor(device_address, tensor);
+      runtime::DeviceAddressUtils::CreateKernelTensor(device_address, tensor.get());
     }
   } else {
     MS_LOG(DEBUG) << "Only tensor need create KernelTensor";

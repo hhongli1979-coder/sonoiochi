@@ -123,7 +123,7 @@ void ConditionGatherActor::FetchParameterInput(size_t start_index, OpContext<Dev
         ", device type:" + std::to_string(static_cast<int>(device_contexts_[0]->GetDeviceType()));
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
-    input_device_tensors_[parameter_index.first - start_index] = device_tensor.get();
+    input_device_tensors_[parameter_index.first - start_index] = device_tensor;
   }
 }
 

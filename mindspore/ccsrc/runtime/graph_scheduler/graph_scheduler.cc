@@ -580,6 +580,9 @@ void GraphScheduler::Clear() {
   // Clear the member of DeviceTensorStore.
   DeviceTensorStore::GetInstance().Clear();
 
+  // Clear the member of ParameterStore.
+  ParameterStore::GetInstance().Clear();
+
   // Clear global maps.
   actors_.clear();
   ClearAllActors();

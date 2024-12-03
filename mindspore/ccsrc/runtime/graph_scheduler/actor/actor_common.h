@@ -513,10 +513,10 @@ mindspore::HashMap<size_t, size_t> GetRepeatDeviceAddressIndexPair(const std::ve
 // Check a graph is from inference phase.
 bool IsInferPhase(const std::string &phase);
 TensorPtr FetchInputTensorByArg(const VectorRef &args, size_t arg_index, const KernelWithIndex &front_node);
-DeviceTensorPtr FetchParameter(const std::pair<KernelWithIndex, size_t> &parameter_index,
-                               OpContext<DeviceTensor> *const context, const DeviceContext *device_context,
-                               const AID &from_aid);
-bool IsEmptySequenceTensor(const TensorPtr &tensor);
+DeviceTensor *FetchParameter(const std::pair<KernelWithIndex, size_t> &parameter_index,
+                             OpContext<DeviceTensor> *const context, const DeviceContext *device_context,
+                             const AID &from_aid);
+bool IsEmptySequenceTensor(tensor::Tensor *tensor);
 }  // namespace runtime
 }  // namespace mindspore
 
