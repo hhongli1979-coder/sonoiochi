@@ -24,14 +24,14 @@ from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
 
 
 @test_utils.run_with_cell
-def SiLU_forward(x):
-    op = mint.nn.SiLU()
+def SiLU_forward(x,inplace=False):
+    op = mint.nn.SiLU(inplace)
     return op(x)
 
 
 @test_utils.run_with_cell
-def SiLU_grad(x):
-    op = mint.nn.SiLU()
+def SiLU_grad(x, inplace=False):
+    op = mint.nn.SiLU(inplace)
     return ms.grad(op)(x)
 
 
@@ -58,7 +58,7 @@ def test_silu_net(mode):
     """
     x_np = np.random.randn(1, 2, 4, 4).astype(np.float32)
     x = Tensor(x_np, dtype=ms.float32)
-    output = SiLU_forward(x)
+    output = SiLU_forward(x, inplace=False)
     expect_output_shape = (1, 2, 4, 4)
     expect_output = np_silu(x_np)
     expect_output_grad = np_silu_grad(x_np)
@@ -66,14 +66,25 @@ def test_silu_net(mode):
 
     if mode == 'pynative':
         ms.context.set_context(mode=ms.PYNATIVE_MODE)
-        output = SiLU_forward(x)
-        out_grad = SiLU_grad(x)
+        x_np_f = np.random.randn(1, 2, 4, 4).astype(np.float32)
+        x_f = Tensor(x_np_f, dtype=ms.float32)
+        x_np_g = np.random.randn(1, 2, 4, 4).astype(np.float32)
+        x_g = Tensor(x_np_g, dtype=ms.float32)
+        output_f = SiLU_forward(x_f, inplace=False)
+        expect_output_shape = (1, 2, 4, 4)
+        assert np.allclose(expect_output_shape, output_f.shape)
+        expect_output = np_silu(x_np_f)
+        expect_output_grad = np_silu_grad(x_np_g)
+        output = SiLU_forward(x_f,inplace = True)
+        out_grad = SiLU_grad(x_g,inplace = False)
     elif mode == 'KBK':
-        output = (jit(SiLU_forward, jit_config=JitConfig(jit_level="O0")))(x)
-        out_grad = (jit(SiLU_grad, jit_config=JitConfig(jit_level="O0")))(x)
+        inplace = False
+        output = (jit(SiLU_forward, jit_config=JitConfig(jit_level="O0")))(x,inplace)
+        out_grad = (jit(SiLU_grad, jit_config=JitConfig(jit_level="O0")))(x,inplace)
     else:
-        output = (jit(SiLU_forward, jit_config=JitConfig(jit_level="O2")))(x)
-        out_grad = (jit(SiLU_grad, jit_config=JitConfig(jit_level="O2")))(x)
+        inplace = False
+        output = (jit(SiLU_forward, jit_config=JitConfig(jit_level="O2")))(x,inplace)
+        out_grad = (jit(SiLU_grad, jit_config=JitConfig(jit_level="O2")))(x,inplace)
 
     np.testing.assert_allclose(output.asnumpy(), expect_output, rtol=1e-3)
     np.testing.assert_allclose(out_grad.asnumpy(), expect_output_grad, rtol=1e-3)
