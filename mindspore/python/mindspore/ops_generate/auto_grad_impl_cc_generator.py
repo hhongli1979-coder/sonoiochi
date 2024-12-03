@@ -21,20 +21,62 @@ from template import Template
 import gen_constants as K
 from gen_utils import save_file
 from base_generator import BaseGenerator
+from pyboost_utils import is_optional_param, get_input_dtype, is_op_multi_output
 
 
 class AutoGradImplGenerator(BaseGenerator):
     def __init__(self):
         self.AUTO_GRAD_IMPL_CC_TEMPLATE = template.AUTO_GRAD_IMPL_CC_TEMPLATE
+        self.DO_GRAD_FUNCTION_BODY_TEMPLATE = template.DO_GRAD_FUNCTION_BODY_TEMPLATE
         self.auto_grad_reg_template = Template(
-            "MS_AUTO_GRAD_REG(kernel::pyboost::OpType::k${class_name}, DoGrad${class_name});")
+            "MS_AUTO_GRAD_REG(kernel::pyboost::OpType::k${class_name}, DoGrad${class_name});"
+        )
+        self.do_grad_op_args_with_type = Template(
+            "const kernel::pyboost::OpPtr &op, ${input_args_with_type}, const tensor::BaseTensorPtr &output"
+        )
+
 
     def generate(self, work_path, op_protos):
         auto_grad_reg_list = []
+        do_grad_op_list = []
         for op_proto in op_protos:
             auto_grad_reg_list.append(self.auto_grad_reg_template.replace(class_name=op_proto.op_class.name))
-        pyboost_func_h_str = self.AUTO_GRAD_IMPL_CC_TEMPLATE.replace(do_grad_op="",
+            do_grad_op_list.append(self._get_single_do_grad_op(op_proto))
+        pyboost_func_h_str = self.AUTO_GRAD_IMPL_CC_TEMPLATE.replace(do_grad_op=do_grad_op_list,
                                                                      auto_grad_reg=auto_grad_reg_list)
         save_path = os.path.join(work_path, K.MS_OPS_KERNEL_FUNCTIONS_AUTO_GEN_PATH)
         file_name = "auto_grad_impl.cc"
         save_file(save_path, file_name, pyboost_func_h_str)
+
+
+    def _get_single_do_grad_op(self, op_proto):
+        input_args_str = self._get_input_args(op_proto, False)
+        input_args_with_type_str = self._get_input_args(op_proto, True)
+        multi_output_str = 'Multi' if is_op_multi_output(op_proto.op_returns) else ''
+        view_arg_str = self._get_view_str(op_proto.op_view, input_args_str)
+        grad_args_with_type_str = self.do_grad_op_args_with_type.replace(input_args_with_type=input_args_with_type_str)
+        return self.DO_GRAD_FUNCTION_BODY_TEMPLATE.replace(class_name=op_proto.op_class.name,
+                                                           grad_args_with_type=grad_args_with_type_str,
+                                                           grad_input_args=input_args_str,
+                                                           is_multi=multi_output_str,
+                                                           view_arg=view_arg_str)
+
+
+    def _get_input_args(self, op_proto, has_type):
+        args_list = []
+        for op_arg in op_proto.op_args:
+            input_dtype = get_input_dtype(op_arg.arg_dtype, is_optional_param(op_arg))
+            if has_type:
+                args_list.append("const " + input_dtype + " &" + op_arg.arg_name + "_tensor")
+            else:
+                args_list.append(op_arg.arg_name + "_tensor")
+        return args_list
+
+
+    def _get_view_str(self, is_view_op: bool, grad_args: list):
+        view_arg_str = ''
+        for i, grad_arg in enumerate(grad_args):
+            if is_view_op and i == 0:
+                view_arg_str = ", " + grad_arg
+                break
+        return view_arg_str

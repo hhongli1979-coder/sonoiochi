@@ -21,7 +21,7 @@
 #include "frontend/expander/bprop/bprop_irbuilder.h"
 
 namespace mindspore::pynative {
-AsyncStatus GetAsyncStatuc() {
+AsyncStatus GetAsyncStatus() {
   const auto &op_status = kernel::pyboost::OpGlobalStatus::Get().op_status();
   AsyncStatus status = {
     op_status.disable_mix_precision,

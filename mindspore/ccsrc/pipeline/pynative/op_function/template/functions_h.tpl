@@ -28,4 +28,5 @@ ${op_call_with_grad}
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore
+
 #endif  // MINDSPORE_MINDSPORE_OPS_KERNEL_FUNCTIONS_FUNCTIONS_H_

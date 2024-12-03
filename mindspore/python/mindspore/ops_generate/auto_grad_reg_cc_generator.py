@@ -21,6 +21,7 @@ from template import Template
 import gen_constants as K
 from gen_utils import save_file
 from base_generator import BaseGenerator
+from pyboost_utils import is_optional_param, get_input_dtype
 
 
 class AutoGradRegHeaderGenerator(BaseGenerator):
@@ -28,6 +29,9 @@ class AutoGradRegHeaderGenerator(BaseGenerator):
         self.AUTO_GRAD_REG_H_TEMPLATE = template.AUTO_GRAD_REG_H_TEMPLATE
         self.op_type_enum_template = Template("k${class_name} = ${enum_val},\n")
         self.op_grad_func_template = Template("using ${class_name}GradFunc = void (*)(${grad_func_args})")
+        self.op_grad_func_args_template = Template(
+            "const kernel::pyboost::OpPtr &, ${input_tensor_prt_args}, const tensor::BaseTensorPtr &"
+        )
 
     def generate(self, work_path, op_protos):
         op_type_enum_list = []
@@ -35,14 +39,26 @@ class AutoGradRegHeaderGenerator(BaseGenerator):
         for index, op_proto in enumerate(op_protos):
             op_type_enum_list.append(self.op_type_enum_template.replace(class_name=op_proto.op_class.name,
                                                                         enum_val=index))
+            grad_func_args_with_type_str = self._get_grad_func_args_with_type_str(op_proto)
             op_grad_func_list.append(self.op_grad_func_template.replace(class_name=op_proto.op_class.name,
-                                                                        grad_func_args=""))
+                                                                        grad_func_args=grad_func_args_with_type_str))
 
         pyboost_func_h_str = self.AUTO_GRAD_REG_H_TEMPLATE.replace(op_enum=op_type_enum_list,
                                                                    op_grad_func=op_grad_func_list)
+
         save_path = os.path.join(work_path, K.MS_OPS_KERNEL_FUNCTIONS_AUTO_GEN_PATH)
         file_name = "auto_grad_reg.h"
         save_file(save_path, file_name, pyboost_func_h_str)
+
+
+    def _get_grad_func_args_with_type_str(self, op_proto):
+        input_tensor_prt_args_str = ""
+        for op_arg in op_proto.op_args:
+            is_optional = is_optional_param(op_arg)
+            input_dtype = get_input_dtype(op_arg.arg_dtype, is_optional)
+            input_tensor_prt_args_str += f"const {input_dtype} &, "
+
+        return self.op_grad_func_args_template.replace(input_tensor_prt_args=input_tensor_prt_args_str.rstrip(', '))
 
 
 class AutoGradRegGenerator(BaseGenerator):

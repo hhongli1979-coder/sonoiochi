@@ -12,13 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-"""
-This module defines the `PyboostFunctionsHeaderGenerator` class, which is responsible for generating
-the header file (`pyboost_functions.h`) for Pyboost function declarations.
 
-The class uses templates and operation prototypes to create function declarations based on the
-operation's primitive and arguments. The generated file is saved to the specified path.
-"""
 
 import os
 
@@ -27,8 +21,8 @@ import template
 from template import Template
 import gen_constants as K
 from gen_utils import save_file
-from op_template_parser import OpTemplateParser
 from base_generator import BaseGenerator
+from pyboost_utils import is_optional_param, get_input_dtype
 
 
 class FunctionsHeaderGenerator(BaseGenerator):
@@ -40,22 +34,60 @@ class FunctionsHeaderGenerator(BaseGenerator):
     def generate(self, work_path, op_protos):
         functions_list = []
         for op_proto in op_protos:
+            input_args_with_type_str = self._get_input_args(op_proto)
             functions = self.function_interface_template.replace(op_name=op_proto.op_name,
-                                                                 input_args="")
+                                                                 input_args=input_args_with_type_str)
             functions_list.append(functions)
         pyboost_func_h_str = self.FUNCTIONS_H_TEMPLATE.replace(op_call_with_grad=functions_list)
         save_path = os.path.join(work_path, K.MS_OPS_KERNEL_FUNCTIONS_AUTO_GEN_PATH)
         file_name = "functions.h"
         save_file(save_path, file_name, pyboost_func_h_str)
 
+    def _get_input_args(self, op_proto):
+        args_list = []
+        for op_arg in op_proto.op_args:
+            input_dtype = get_input_dtype(op_arg.arg_dtype, is_optional_param(op_arg))
+            args_list.append("const tensor::" + input_dtype + " &" + op_arg.arg_name)
+        return args_list
+
 
 class FunctionsGenerator(BaseGenerator):
     def __init__(self):
         self.FUNCTIONS_CC_TEMPLATE = template.FUNCTIONS_CC_TEMPLATE
+        self.FUNCTION_BODY_TEMPLATE = template.FUNCTION_BODY_TEMPLATE
+        self.pyboost_func_include_header_template = Template(
+            f'#include "{K.MS_COMMON_PYBOOST_KERNEL_PATH}/auto_generate/${{operator_name}}.h"\n'
+        )
 
     def generate(self, work_path, op_protos):
-        pyboost_func_h_str = self.FUNCTIONS_CC_TEMPLATE.replace(op_call_with_grad="",
-                                                                pyboost_op_header_include="")
+        func_include_headers_list = []
+        op_call_with_grad_list = []
+        for op_proto in op_protos:
+            func_include_headers_list.append(
+                self.pyboost_func_include_header_template.replace(operator_name=op_proto.op_name))
+            op_call_with_grad_list.append(self._get_function_body(op_proto))
+        pyboost_func_h_str = self.FUNCTIONS_CC_TEMPLATE.replace(op_call_with_grad=op_call_with_grad_list,
+                                                                pyboost_op_header_include=func_include_headers_list)
         save_path = os.path.join(work_path, K.MS_OPS_KERNEL_FUNCTIONS_AUTO_GEN_PATH)
         file_name = "functions.cc"
         save_file(save_path, file_name, pyboost_func_h_str)
+
+
+    def _get_function_body(self, op_proto):
+        input_args = self._get_input_args(op_proto, False)
+        input_args_with_type = self._get_input_args(op_proto, True)
+
+        return self.FUNCTION_BODY_TEMPLATE.replace(op_name=op_proto.op_name,
+                                                   class_name=op_proto.op_class.name,
+                                                   input_args=input_args,
+                                                   input_args_with_type=input_args_with_type)
+
+    def _get_input_args(self, op_proto, has_type):
+        args_list = []
+        for op_arg in op_proto.op_args:
+            input_dtype = get_input_dtype(op_arg.arg_dtype, is_optional_param(op_arg))
+            if has_type:
+                args_list.append("const tensor::" + input_dtype + " &" + op_arg.arg_name)
+            else:
+                args_list.append(op_arg.arg_name)
+        return args_list
