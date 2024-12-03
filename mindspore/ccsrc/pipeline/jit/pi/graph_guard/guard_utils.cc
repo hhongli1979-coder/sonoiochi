@@ -379,7 +379,7 @@ class ListData : public ItemData {
         if (recurseDepth > 0 || needSpecialize) {
           listVar_.push_back(CreateItem(item, needSpecialize, recurseDepth));
         } else {
-          listVar_.push_back(CreateItem(reinterpret_cast<PyObject *>(Py_TYPE(item)), false, false));
+          listVar_.push_back(CreateItem(item, false, recurseDepth));
         }
       }
     }
@@ -392,7 +392,7 @@ class ListData : public ItemData {
         if (recurseDepth > 0 || needSpecialize) {
           listVar_.push_back(CreateItem(item, needSpecialize, recurseDepth));
         } else {
-          listVar_.push_back(CreateItem(reinterpret_cast<PyObject *>(Py_TYPE(item)), false, false));
+          listVar_.push_back(CreateItem(item, false, recurseDepth));
         }
       }
     }
@@ -406,7 +406,7 @@ class ListData : public ItemData {
       if (recurseDepth > 0 || needSpecialize) {
         listVar_.push_back(CreateItem(item, needSpecialize, recurseDepth));
       } else {
-        listVar_.push_back(CreateItem(reinterpret_cast<PyObject *>(Py_TYPE(item)), false, false));
+        listVar_.push_back(CreateItem(item, false, recurseDepth));
       }
     }
     inOrder_ = false;
@@ -420,7 +420,7 @@ class ListData : public ItemData {
       if (recurseDepth > 0 || needSpecialize) {
         listVar_.push_back(CreateItem(item, needSpecialize, recurseDepth));
       } else {
-        listVar_.push_back(CreateItem(reinterpret_cast<PyObject *>(Py_TYPE(item)), false, false));
+        listVar_.push_back(CreateItem(item, false, recurseDepth));
       }
     }
     inOrder_ = false;
@@ -1210,6 +1210,9 @@ class TensorData : public MetaTensorData {
     if (is_stubtensor_ || other.is_stubtensor_) {
       return ret;
     }
+    if (!specialized_ || !other.specialized_) {
+      return ret;
+    }
     ret = ret && other.init_flag_ == init_flag_ && other.is_forward_output_ == is_forward_output_ &&
           other.graph_output_ == graph_output_ && other.specialized_ == specialized_ && IsBaseShapePtr(other) &&
           IsCastDtype(other) && other.compression_type_ == compression_type_ &&
@@ -1945,7 +1948,7 @@ class EqGuard : public GuardItem {
   bool operator==(const GuardItem &obj) const override {
     if (GuardItem::operator==(obj)) {
       auto other = static_cast<const EqGuard &>(obj);
-      return specialized_ == other.specialized_ && recurse_ == other.recurse_ && *dp_ == *(other.dp_);
+      return *dp_ == *(other.dp_);
     }
     return false;
   }
