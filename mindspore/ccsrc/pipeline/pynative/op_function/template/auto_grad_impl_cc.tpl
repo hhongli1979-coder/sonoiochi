@@ -22,6 +22,7 @@
 #include "pipeline/pynative/grad/grad_utils.h"
 
 namespace mindspore::pynative {
+namespace {
 AsyncStatus GetAsyncStatus() {
   const auto &op_status = kernel::pyboost::OpGlobalStatus::Get().op_status();
   AsyncStatus status = {
@@ -30,6 +31,7 @@ AsyncStatus GetAsyncStatus() {
     op_status.custom_bprop_cell_count,
   };
   return status;
+}
 }
 
 ${do_grad_op}
