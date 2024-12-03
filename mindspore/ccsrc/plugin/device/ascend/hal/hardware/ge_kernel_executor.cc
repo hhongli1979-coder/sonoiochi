@@ -1275,7 +1275,7 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelT
         std::replace(kernel_name_input.begin(), kernel_name_input.end(), '/', '-');
         kernel_name_input += "_" + TypeIdToType(inputs[i]->dtype_id())->ToString();
         std::string path_name = "./add_data/rank_" + std::to_string(global_rank_id) + "_" + kernel_name_input + "_in_" +
-                                std::to_string(i) + ".bin";
+                                std::to_string(i) + "_" + std::to_string(index) + ".bin";
         WriteToBinnnn(path_name, host_ptr, datatttsize);
         free(host_ptr);
       }
@@ -1311,7 +1311,7 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelT
         std::replace(kernel_name_output.begin(), kernel_name_output.end(), '/', '-');
         kernel_name_output += "_" + TypeIdToType(outputs[i]->dtype_id())->ToString();
         std::string path_name = "./add_data/rank_" + std::to_string(global_rank_id) + "_" + kernel_name_output +
-                                "_out_" + std::to_string(i) + ".bin";
+                                "_out_" + std::to_string(i) + "_" + std::to_string(index) + ".bin";
         WriteToBinnnn(path_name, host_ptr, datatttsize);
         free(host_ptr);
       }
