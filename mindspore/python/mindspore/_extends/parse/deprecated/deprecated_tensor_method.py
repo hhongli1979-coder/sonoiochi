@@ -347,8 +347,8 @@ deprecated_tensor_method_map = {
 
     # 155
     "isneginf": "deprecated_tensor_isneginf",
-    # 156
-
+    # 15 6renorm
+    "renorm": "deprecated_tensor_renorm",
     # 157
     "logaddexp": "deprecated_tensor_logaddexp",
 

@@ -1,0 +1,14 @@
+#renorm
+renorm:
+  args:
+    input:
+      dtype: tensor
+    p:
+      dtype: int
+    axis:
+      dtype: int
+    maxnorm:
+      dtype: number
+  returns:
+    output:
+      dtype: tensor
