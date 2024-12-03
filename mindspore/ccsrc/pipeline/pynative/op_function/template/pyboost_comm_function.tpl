@@ -96,9 +96,11 @@ class ${class_name}PrimAdapter: public PrimitiveFunctionAdapter {
    ${class_name}PrimAdapter() : PrimitiveFunctionAdapter() {}
    ~${class_name}PrimAdapter() = default;
    std::string name() override { return "${class_name}"; }
-   py::object Call(const py::list &args) {
+   py::object Call(const py::list &args) override {
      runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kRunOp,
                                         "${class_name}", false, true);
      return ${func_name}_Base(prim::kPrim${class_name}, args);
    }
 };
+
+MS_KERNEL_FACTORY_REG(PrimitiveFunctionAdapter, ${class_name}, ${class_name}PrimAdapter)
