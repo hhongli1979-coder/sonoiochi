@@ -93,7 +93,8 @@
       "mindspore/ops/ops_utils",
       "mindspore/ops/view",
       "mindspore/python",
-      "tests/st"
+      "tests/st",
+      "tests/mindspore_test_framework"
     ],
     "LLT": [
       "Smoke_CPU_Win_Level0"
@@ -311,7 +312,8 @@
       "mindspore/ops/ops_utils",
       "mindspore/ops/view",
       "mindspore/python",
-      "tests/st"
+      "tests/st",
+      "tests/mindspore_test_framework"
     ],
     "LLT": [
       "Smoke_Ascend",
@@ -395,7 +397,8 @@
       "mindspore/ops/ops_utils",
       "mindspore/ops/view",
       "mindspore/python",
-      "tests/st"
+      "tests/st",
+      "tests/mindspore_test_framework"
     ],
     "LLT": [
       "Smoke_GPU"
@@ -552,7 +555,8 @@
       "mindspore/ops/ops_utils",
       "mindspore/ops/view",
       "mindspore/python",
-      "tests/st"
+      "tests/st",
+      "tests/mindspore_test_framework"
     ],
     "LLT": [
       "Smoke_CPU_CentOS_Level0_Group1",
