@@ -120,7 +120,7 @@ std::string TensorDumpUtils::TensorNameToArrayName(const std::string &tensor_pat
     file_name = file_name.value().substr(0, file_name.value().length() - npy_suffix.length());
   }
   std::optional<std::string> new_file_name =
-    std::to_string(name_id++) + separator + file_name.value() + separator + data_type;
+    file_name.value() + separator + data_type + separator + std::to_string(name_id++);
   new_file_name.value() += npy_suffix;
   std::optional<std::string> new_file_path;
   FileUtils::ConcatDirAndFileName(&realpath, &new_file_name, &new_file_path);
@@ -147,6 +147,8 @@ void TensorDumpUtils::AsyncSaveDatasetToNpyFile(const ScopeAclTdtDataset &datase
     }
     auto tensor_ptr = std::get<mindspore::tensor::TensorPtr>(data_elem);
     std::string data_type = TypeIdToType(tensor_ptr->data_type())->ToString();
+    std::transform(data_type.begin(), data_type.end(), data_type.begin(),
+                   [](unsigned char c) { return std::tolower(c); });
     auto file_name = TensorNameToArrayName(tensor_name, data_type);
     file_writer.Submit(std::bind(SaveTensor2NPY, file_name, tensor_ptr));
   }

@@ -28,7 +28,8 @@ mindspore.Tensor.max
         - :func:`mindspore.Tensor.argmax` ：返回沿轴最大值的索引。
         - :func:`mindspore.Tensor.min` ：返回整个Tensor最小值或沿轴最小值。
 
-.. py:method:: mindspore.Tensor.max() -> Tensor
+    .. py:method:: mindspore.Tensor.max() -> Tensor
+        :noindex:
 
     返回自身张量 `self` 中所有元素的最大值。
 

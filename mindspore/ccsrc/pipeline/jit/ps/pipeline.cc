@@ -55,6 +55,7 @@
 #include "include/common/utils/convert_utils.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "include/common/utils/python_utils.h"
+#include "include/backend/debug/execute_order_tracker/execute_order_tracker.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
 #include "utils/shape_utils.h"
@@ -552,6 +553,12 @@ void CheckAbstractConsistency(const AbstractBasePtrList &compile_abstracts, cons
     }
   }
 }
+
+class JitRunningScope {
+ public:
+  JitRunningScope() { MsContext::GetInstance()->set_jit_running(true); }
+  ~JitRunningScope() { MsContext::GetInstance()->set_jit_running(false); }
+};
 }  // namespace
 
 std::string GetObjDesc(const py::object &source) {
@@ -1137,6 +1144,7 @@ void GraphExecutorPy::ParallelPostProcess(const std::string &phase, bool use_com
 // Clean all resource not used in the future and cache generated during compiling.
 void GraphExecutorPy::CleanCompileRes(const ResourcePtr &resource) {
   MS_LOG(INFO) << "Clean compile resource start";
+  parallel::ParallelContext::GetInstance()->set_dynamic_shape_parallel_flag(false);
   ProcessStatus::GetInstance().RecordStart(kPipelineClean);
   uint64_t start_time = profiler::GetClockSyscnt();
   abstract::AnalysisContext::ClearContext();
@@ -1161,6 +1169,7 @@ void GraphExecutorPy::CleanCompileRes(const ResourcePtr &resource) {
 
 bool GraphExecutorPy::CompileInner(const FuncGraphPtr &graph, const py::tuple &args, const py::dict &kwargs,
                                    const std::string &phase, bool use_vm, bool trace_flag) {
+  JitRunningScope jit_running_scope;
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   ms_context->SetCellReuseLevel(CellReuseLevel::kNoCellReuse);
@@ -1222,6 +1231,7 @@ bool GraphExecutorPy::CompileInner(const FuncGraphPtr &graph, const py::tuple &a
 
 bool GraphExecutorPy::CompileInner(const py::object &source, const py::tuple &args, const py::dict &kwargs,
                                    const py::object &phase, bool use_vm) {
+  JitRunningScope jit_running_scope;
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   ms_context->SetCellReuseLevel(CellReuseLevel::kNoCellReuse);
@@ -1842,6 +1852,7 @@ void GraphExecutorPy::ClearRunArgumentsResource(size_t input_arg_size, VectorRef
 }
 
 py::object GraphExecutorPy::RunInner(const py::tuple &args, const py::object &phase_obj) {
+  JitRunningScope jit_running_scope;
   if (common::GetEnv(kSimulationLevel) == kSimulationLevelCompileGraph) {
     py::int_ ret = 0;
     return ret;
@@ -2703,6 +2714,7 @@ void ClearSingleton() {
   device::DataQueueMgr::GetInstance().Clear();
   session::SessionFactory::Get().Clear();
   device::KernelRuntimeManager::Instance().Clear();
+  ExecuteOrderTracker::GetInstance().Clear();
   OpPrimPyRegister::GetInstance().Clear();
   DumpJsonParser::Finalize();
   AclDumpJsonWriter::Finalize();

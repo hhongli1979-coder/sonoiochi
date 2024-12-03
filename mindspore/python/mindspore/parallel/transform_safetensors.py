@@ -19,6 +19,7 @@ import os
 import glob
 import math
 import json
+import re
 from collections import defaultdict
 
 import time
@@ -534,6 +535,12 @@ def transform_safetensors_by_rank(rank_id, safetensor_files_map, save_safetensor
     save_file(transform_param_dict, save_safetensor_file_name)
 
 
+def _extrace_number(file_name):
+    """get file last two number"""
+    number_ls = re.findall(r'\d+', file_name)
+    number_ls = [int(i) for i in number_ls]
+    return number_ls[-2:]
+
 def _collect_safetensor_files(src_safetensors_dir, format='safetensors', file_suffix=None):
     """
     Collects all safetensors files from the specified directory and its subdirectories.
@@ -557,7 +564,7 @@ def _collect_safetensor_files(src_safetensors_dir, format='safetensors', file_su
         else:
             safetensor_file_name = os.path.join(safetensor_dir, f"*{file_suffix}.{format}")
         rank_ckpts = glob.glob(safetensor_file_name)
-        rank_ckpts.sort(key=os.path.getctime)
+        rank_ckpts.sort(key=_extrace_number)
         if rank_ckpts:
             all_safetensor_files_map[rank_id] = rank_ckpts[-1]
     return all_safetensor_files_map
@@ -840,7 +847,7 @@ def _process_hyper_params(file_list, total_safetensors_dir, name_map, total_para
             for key in f.keys():
                 cur_param_name = name_map.get(key) if name_map is not None and key in name_map else key
                 _check_name_map_value_is_str(cur_param_name)
-                total_param[cur_param_name] = ms.Parameter(f.get_tensor(key))
+                total_param[cur_param_name] = ms.Parameter(ms.Tensor.from_numpy(f.get_tensor(key)))
     return total_param
 
 
@@ -934,7 +941,7 @@ def _load_parallel_checkpoint(file_info):
             slice_param = sf_obj[:]
         cur_param_name = name_map.get(param_name) if name_map is not None and param_name in name_map else param_name
         _check_name_map_value_is_str(cur_param_name)
-        total_param[cur_param_name] = ms.Parameter(slice_param)
+        total_param[cur_param_name] = ms.Parameter(ms.Tensor.from_numpy(slice_param))
 
     total_param = _process_hyper_params(file_list, total_safetensors_dir, name_map, total_param)
     if net is not None:

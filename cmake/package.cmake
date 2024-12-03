@@ -326,6 +326,7 @@ install(
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/run_check
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/experimental
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/mint
+        ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/availability
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/multiprocessing
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/hal
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/utils
@@ -437,6 +438,8 @@ if(ENABLE_D)
     install(
         DIRECTORY
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/custom_compiler
+        ${CMAKE_SOURCE_DIR}/mindspore/ops/kernel/ascend/ascendc/custom_ascendc_910
+        ${CMAKE_SOURCE_DIR}/mindspore/ops/kernel/ascend/ascendc/custom_ascendc_910b
         DESTINATION ${INSTALL_ASCEND_DIR}
         COMPONENT mindspore
     )

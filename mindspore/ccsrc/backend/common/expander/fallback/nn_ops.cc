@@ -65,11 +65,11 @@ REG_FALLBACK_BUILDER("ArgMaxExt").SetBody(BODYFUNC(ib) {
   auto input_x = ib->GetInput(kIndex0);
   auto dim = ib->GetInput(kIndex1);
   auto keepdim = ib->GetInput(kIndex2);
-  if (input_x->dtype() == kBool) {
+  if (input_x->dtype()->type_id() == kBool->type_id()) {
     input_x = ib->Cast(input_x, kInt32);
   }
   bool is_dim_none = True;
-  auto dim_value = ib->Value(0);
+  auto dim_value = ib->Value<int64_t>(0);
   auto dim_value_ptr = dim->BuildValue();
   if (dim_value_ptr->isa<None>()) {
     input_x = ib->Reshape(input_x, {-1});
@@ -130,17 +130,11 @@ DEF_PURE_SHAPE_CALC(g_dense_shapecalc)
     ShapeVector reshape_x_shape = {-1, x_shape.back()};
     ShapeVector reshape_w_shape = {-1, w_shape.back()};
     ShapeVector reshape_ret_shape;
-    bool is_empty = std::any_of(x_shape.begin(), x_shape.end(), [](const int64_t shape) { return shape == 0; });
-    if (is_empty) {
-      reshape_x_shape[0] = 1;
-      reshape_w_shape[0] = 1;
-      return {reshape_x_shape, reshape_w_shape, reshape_ret_shape};
-    }
     reshape_ret_shape = x_shape;
     if (w_shape.size() == 1) {
       reshape_ret_shape.erase(reshape_ret_shape.end() - 1);
     } else {
-      reshape_ret_shape.back() = -1;
+      reshape_ret_shape.back() = w_shape[kIndex0];
     }
     return {reshape_x_shape, reshape_w_shape, reshape_ret_shape};
   })

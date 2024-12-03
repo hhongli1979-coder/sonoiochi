@@ -23,6 +23,7 @@ mindspore.Tensor.prod
         - **TypeError** - `keepdim` 不是bool类型。
         - **ValueError** - `dim` 超出范围。
 
-.. py:method:: mindspore.Tensor.prod(axis=None, keep_dims=False, dtype=None)
+    .. py:method:: mindspore.Tensor.prod(axis=None, keep_dims=False, dtype=None)
+        :noindex:
 
     详情请参考 :func:`mindspore.ops.prod`。
