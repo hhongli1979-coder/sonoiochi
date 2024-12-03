@@ -77,7 +77,7 @@ def test_rms_norm_forward(mode, input_dtype):
         y, rstd = rms_norm_forward_func(x, gamma, eps)
     elif mode == 'KBK':
         ms.context.set_context(mode=ms.GRAPH_MODE)
-        y, rstd = (jit(rms_norm_forward_func, jit_config=JitConfig(jit_level="O0")))(x, gamma, eps)
+        y, rstd = (jit(rms_norm_forward_func, jit_level="O0"))(x, gamma, eps)
     else:
         ms.context.set_context(mode=ms.GRAPH_MODE)
         y, rstd = rms_norm_forward_func(x, gamma, eps)
@@ -116,7 +116,7 @@ def test_rms_norm_backward(mode, input_dtype):
         x_grad, gamma_grad = rms_norm_backward_func(x, gamma, eps)
     elif mode == 'KBK':
         ms.context.set_context(mode=ms.GRAPH_MODE)
-        x_grad, gamma_grad = (jit(rms_norm_backward_func, jit_config=JitConfig(jit_level="O0")))(x, gamma, eps)
+        x_grad, gamma_grad = (jit(rms_norm_backward_func, jit_level="O0"))(x, gamma, eps)
     else:
         ms.context.set_context(mode=ms.GRAPH_MODE)
         x_grad, gamma_grad = rms_norm_backward_func(x, gamma, eps)
@@ -146,7 +146,7 @@ def test_rms_norm_backward_cmp_with_numpy(mode, input_dtype):
         x_grad, gamma_grad = rms_norm_backward_func(x, gamma, eps)
     elif mode == 'KBK':
         ms.context.set_context(mode=ms.GRAPH_MODE)
-        x_grad, gamma_grad = (jit(rms_norm_backward_func, jit_config=JitConfig(jit_level="O0")))(x, gamma, eps)
+        x_grad, gamma_grad = (jit(rms_norm_backward_func, jit_level="O0"))(x, gamma, eps)
     else:
         ms.context.set_context(mode=ms.GRAPH_MODE)
         x_grad, gamma_grad = rms_norm_backward_func(x, gamma, eps)
