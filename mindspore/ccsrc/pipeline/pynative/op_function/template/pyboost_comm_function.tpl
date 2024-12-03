@@ -103,4 +103,4 @@ class ${class_name}PrimAdapter: public PrimitiveFunctionAdapter {
    }
 };
 
-MS_KERNEL_FACTORY_REG(PrimitiveFunctionAdapter, ${class_name}, ${class_name}PrimAdapter)
+MS_KERNEL_FACTORY_REG(PrimitiveFunctionAdapter, ${class_name}, ${class_name}PrimAdapter);
