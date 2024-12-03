@@ -15,6 +15,7 @@ file(GLOB_RECURSE _PIPELINE_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
     "static_analysis/*.cc"
     "debug/*.cc"
     "load_mindir.cc"
+    "../../../plugin/device/ascend/hal/profiler/mstx_python.cc"
 )
 
 file(GLOB PIPELINE_SRC_FILES "*.cc")

@@ -17,6 +17,7 @@
 #include <dlfcn.h>
 #include <map>
 #include <algorithm>
+#include <numeric>
 #include <sstream>
 #define google ascend_private
 #include "common/opskernel/ops_kernel_info_store.h"
@@ -73,6 +74,7 @@ static std::map<std::string, std::string> GenHcclOptions(uint32_t device_id, std
 }
 
 namespace mindspore::hccl {
+using MstxRange = mindspore::profiler::ascend::MstxRange;
 namespace {
 const char kDefaultGroup[] = "__default_group";
 constexpr uint32_t kDeviceNumOfServer = 8;
@@ -123,6 +125,7 @@ void HcclAdapter::InitPlugin() {
   hccl_get_local_rank_size_ = DlsymFuncObj(HcomGetLocalRankSize, plugin_handle_);
   hccl_get_world_rank_by_group_rank_ = DlsymFuncObj(HcomGetWorldRankFromGroupRank, plugin_handle_);
   hccl_get_group_rank_by_world_rank_ = DlsymFuncObj(HcomGetGroupRankFromWorldRank, plugin_handle_);
+  hccl_get_comm_name_ = DlsymFuncObj(HcclGetCommName, plugin_handle_);
   hccl_exec_initialize_ = DlsymFuncObj(HcomExecInitialize, plugin_handle_);
   hccl_exec_finalize_ = DlsymFuncObj(HcomExecFinalize, plugin_handle_);
   hccl_exec_enqueue_op_ = DlsymFuncObj(HcomExecEnqueueOperation, plugin_handle_);
@@ -162,6 +165,7 @@ void HcclAdapter::FinalizePlugin() {
   hccl_get_local_rank_size_ = nullptr;
   hccl_get_world_rank_by_group_rank_ = nullptr;
   hccl_get_group_rank_by_world_rank_ = nullptr;
+  hccl_get_comm_name_ = nullptr;
   hccl_get_rank_size_ = nullptr;
   hccl_exec_initialize_ = nullptr;
   hccl_exec_finalize_ = nullptr;
@@ -313,16 +317,19 @@ bool HcclAdapter::FinalizeHccl() {
 
 HcclResult HcclAdapter::HcclBroadcast(void *buf, uint64_t count, HcclDataType dataType, uint32_t root,
                                       aclrtStream stream, HcclComm hccl_comm) const {
+  MstxRange range(GetMstxHcomMsg(__func__, count, dataType, hccl_comm), stream);
   return launch_hccl_broadcast_(buf, count, dataType, root, hccl_comm, stream);
 }
 
 HcclResult HcclAdapter::HcclAllReduce(void *send_buf, void *recv_buf, uint64_t count, HcclDataType dataType,
                                       const HcclReduceOp op, const aclrtStream stream, HcclComm hccl_comm) const {
+  MstxRange range(GetMstxHcomMsg(__func__, count, dataType, hccl_comm), stream);
   return launch_hccl_all_reduce_(send_buf, recv_buf, count, dataType, op, hccl_comm, stream);
 }
 
 HcclResult HcclAdapter::HcclReduce(void *send_buf, void *recv_buf, uint64_t count, HcclDataType dataType,
                                    HcclReduceOp op, uint32_t root, const aclrtStream stream, HcclComm hccl_comm) const {
+  MstxRange range(GetMstxHcomMsg(__func__, count, dataType, hccl_comm), stream);
   return launch_hccl_reduce_(send_buf, recv_buf, count, dataType, op, root, hccl_comm, stream);
 }
 
@@ -333,21 +340,25 @@ HcclResult HcclAdapter::HcclScatter(void *send_buf, void *recv_buf, uint64_t cou
 
 HcclResult HcclAdapter::HcclReduceScatter(void *send_buf, void *recv_buf, uint64_t count, HcclDataType dataType,
                                           const HcclReduceOp op, const aclrtStream stream, HcclComm hccl_comm) const {
+  MstxRange range(GetMstxHcomMsg(__func__, count, dataType, hccl_comm), stream);
   return launch_hccl_reduce_scatter_(send_buf, recv_buf, count, dataType, op, hccl_comm, stream);
 }
 
 HcclResult HcclAdapter::HcclAllGather(void *send_buf, void *recv_buf, uint64_t count, HcclDataType dataType,
                                       const aclrtStream stream, HcclComm hccl_comm) const {
+  MstxRange range(GetMstxHcomMsg(__func__, count, dataType, hccl_comm), stream);
   return launch_hccl_all_gather_(send_buf, recv_buf, count, dataType, hccl_comm, stream);
 }
 
 HcclResult HcclAdapter::HcclSend(void *send_buf, uint64_t count, HcclDataType dataType, uint32_t destRank,
                                  const aclrtStream stream, HcclComm hccl_comm) const {
+  MstxRange range(GetMstxHcomMsg(__func__, count, dataType, hccl_comm), stream);
   return launch_hccl_send_(send_buf, count, dataType, destRank, hccl_comm, stream);
 }
 
 HcclResult HcclAdapter::HcclRecv(void *recv_buf, uint64_t count, HcclDataType dataType, uint32_t srcRank,
                                  const aclrtStream stream, HcclComm hccl_comm) const {
+  MstxRange range(GetMstxHcomMsg(__func__, count, dataType, hccl_comm), stream);
   return launch_hccl_recv_(recv_buf, count, dataType, srcRank, hccl_comm, stream);
 }
 
@@ -357,6 +368,7 @@ HcclResult HcclAdapter::HcclBarrier(const aclrtStream stream, HcclComm hccl_comm
 
 HcclResult HcclAdapter::HcclBatchISendIRecv(HcclSendRecvItem *sendRecvInfo, uint32_t itemNum, HcclComm comm,
                                             aclrtStream stream) const {
+  MstxRange range(GetMstxHcomMsg(__func__, sendRecvInfo[0].count, sendRecvInfo[0].dataType, comm), stream);
   return launch_hccl_batch_isend_irecv_(sendRecvInfo, itemNum, comm, stream);
 }
 
@@ -626,6 +638,8 @@ HcclResult HcclAdapter::HcclAlltoAllV(void *send_buf, void *recv_buf, hccl::Hccl
   CheckExcutionMode();
   CHECK_SYMBOL_NULL(launch_hccl_all_to_allv_);
   MS_EXCEPTION_IF_NULL(hccl_comm);
+  MstxRange range(GetMstxHcomMsg(__func__, static_cast<uint64_t>(params.sendcounts.size()), dataType, hccl_comm),
+                  stream);
   return launch_hccl_all_to_allv_(send_buf, params.sendcounts.data(), params.sdispls.data(), dataType, recv_buf,
                                   params.recvcounts.data(), params.rdispls.data(), dataType, hccl_comm, stream);
 }
@@ -635,6 +649,7 @@ HcclResult HcclAdapter::HcclAllToAll(void *send_buf, void *recv_buf, hccl::HcclA
   CheckExcutionMode();
   CHECK_SYMBOL_NULL(launch_hccl_all_to_all_);
   MS_EXCEPTION_IF_NULL(hccl_comm);
+  MstxRange range(GetMstxHcomMsg(__func__, params.sendcount, dataType, hccl_comm), stream);
   return launch_hccl_all_to_all_(send_buf, params.sendcount, dataType, recv_buf, params.recvcount, dataType, hccl_comm,
                                  stream);
 }
@@ -716,5 +731,55 @@ void HcclAdapter::AddCMEnvToHcclOption(std::map<std::string, std::string> *hccl_
                << ", OPTION_EXEC_CM_CHIEF_DEVICE: " << hccl_opt_map->at(ge::OPTION_EXEC_CM_CHIEF_DEVICE)
                << ", OPTION_EXEC_CM_WORKER_SIZE: " << hccl_opt_map->at(ge::OPTION_EXEC_CM_WORKER_SIZE)
                << ", OPTION_EXEC_CM_WORKER_IP: " << hccl_opt_map->at(ge::OPTION_EXEC_CM_WORKER_IP);
+}
+
+std::string HcclAdapter::GetMstxHcomMsg(const std::string &opName, size_t dataCnt,
+                                        HcclDataType dataType, HcclComm comm) const {
+  const static std::map<HcclDataType, std::string> dataTypes = {
+    {HCCL_DATA_TYPE_INT8, "int8"},
+    {HCCL_DATA_TYPE_INT16, "int16"},
+    {HCCL_DATA_TYPE_INT32, "int32"},
+    {HCCL_DATA_TYPE_FP16, "fp16"},
+    {HCCL_DATA_TYPE_FP32, "fp32"},
+    {HCCL_DATA_TYPE_INT64, "int64"},
+    {HCCL_DATA_TYPE_UINT64, "uint64"},
+    {HCCL_DATA_TYPE_UINT8, "uint8"},
+    {HCCL_DATA_TYPE_UINT16, "uint16"},
+    {HCCL_DATA_TYPE_UINT32, "uint32"},
+    {HCCL_DATA_TYPE_FP64, "fp64"},
+    {HCCL_DATA_TYPE_BFP16, "bfp16"}
+  };
+  constexpr int64_t MAX_GROUP_NAME_LEN = 128;
+  static std::map<HcclComm, std::string> commNames;
+  if (!mindspore::profiler::ascend::MstxMgr::GetInstance().IsEnable()) {
+    return "";
+  }
+  std::vector<std::string> opDescVec;
+  opDescVec.push_back(opName);
+  auto commIter = commNames.find(comm);
+  if (commIter != commNames.end()) {
+    opDescVec.push_back(commIter->second);
+  } else if (hccl_get_comm_name_ == nullptr) {
+    opDescVec.push_back("na");
+  } else {
+    char commName[MAX_GROUP_NAME_LEN] = {0};
+    (void)hccl_get_comm_name_(comm, commName);
+    std::string name(commName);
+    opDescVec.push_back(name);
+    commNames.insert({comm, name});
+  }
+  auto iter = dataTypes.find(dataType);
+  if (iter != dataTypes.end()) {
+    opDescVec.push_back(iter->second);
+  } else {
+    opDescVec.push_back("na");
+  }
+  opDescVec.push_back(std::to_string(dataCnt));
+  std::string opDescMsg = std::accumulate(opDescVec.begin(), opDescVec.end(), std::string(""),
+                                          [](const std::string &a, const std::string &b) {
+                                            return a.empty() ? b : a + "," + b;
+                                          });
+  std::string hcomMsg = "comm:" + opDescMsg;
+  return hcomMsg;
 }
 }  // namespace mindspore::hccl

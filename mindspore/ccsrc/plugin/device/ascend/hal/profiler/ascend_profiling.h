@@ -98,6 +98,12 @@ class AscendProfiler : public Profiler {
   void StepStop() override;
   void StepProfilingEnable(const bool enable_flag) override;
   void OpDataProducerEnd() override { return; }
+  uint64_t GetOptionsMask(aclprofAicoreMetrics aic_metrics);
+  void MsprofInitProfiler() const;
+  void MsprofStopProfiler() const;
+  aclprofAicoreMetrics GetAicMetrics() const;
+  std::map<std::thread::id, uint32_t> last_tid_;
+  std::map<std::thread::id, uint32_t> last_streamid_;
 
  protected:
   void SaveProfileData() override { return; }
@@ -109,6 +115,15 @@ class AscendProfiler : public Profiler {
   }
 
  private:
+  uint32_t device_id_ = 0;
+  uint32_t rank_id_ = 0;
+  uint32_t max_op_taskid_limit_ = 65536;
+  aclprofConfig *acl_config_{nullptr};
+  aclprofStepInfo *acl_prof_step_info_{nullptr};
+  aclrtStream acl_stream_{nullptr};
+  bool enable_prof_mem_{false};
+  std::string framework_data_path_;
+  bool mstxEnable_{false};
   void InitAscendProfilerConfig(const std::string &profiling_path, uint32_t device_id,
                                 const std::string &profiling_options);
   void InitAclConfig();

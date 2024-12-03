@@ -46,6 +46,7 @@ class ProfilerParameters:
         "pcie": (bool, False),
         "sync_enable": (bool, True),
         "data_simplification": (bool, True),
+        "mstx": (bool, False),
         "schedule": (Schedule, Schedule(wait=0, active=1)),
         "on_trace_ready": (Optional[Callable[..., Any]], None)
     }
@@ -180,6 +181,11 @@ class ProfilerParameters:
         if hasattr(self, "schedule") and self.is_set_schedule and self.__dict__.get('data_process', False):
             self.data_process = False
             warnings.warn("When 'schedule' is set, 'data_process' will be set to False.")
+
+        if not self.__dict__.get('mstx') and self.__dict__.get('profiler_level') == ProfilerLevel.Level_none:
+            self.profiler_level = ProfilerLevel.Level0
+            warnings.warn("when 'mstx' is disabled, 'profiler_level' cannot be set to ProfilerLevel.Level_none, "
+                          "reset to ProfilerLevel.Level0.")
 
     def __getattr__(self, name):
         """

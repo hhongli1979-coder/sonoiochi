@@ -28,6 +28,8 @@
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "plugin/device/ascend/hal/profiler/memory_profiling.h"
 #include "plugin/device/ascend/hal/profiler/parallel_strategy_profiling.h"
+#include "plugin/device/ascend/hal/profiler/mstx_mgr.h"
+#include "common/debug/profiler/profiling_framework_data.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "transform/symbol/acl_prof_symbol.h"
 #include "transform/symbol/acl_rt_symbol.h"
@@ -128,6 +130,17 @@ void AscendProfiler::InitAclConfig() {
     }
   }
 
+  init_flag_ = true;
+}
+
+uint64_t AscendProfiler::GetOptionsMask(aclprofAicoreMetrics aic_metrics) {
+  uint64_t mask = ACL_PROF_ACL_API;
+  nlohmann::json options_json;
+  try {
+    options_json = nlohmann::json::parse(profiling_options_);
+  } catch (const std::exception &err) {
+    MS_LOG(ERROR) << "Failed to parse profiling options.";
+    return ACL_AICORE_NONE;
   if (config_.profileMemory) {
     auto msContext = MsContext::GetInstance();
     msContext->set_param<std::string>(MS_CTX_PROF_MEM_OUTPUT_PATH, config_.frameworkDataPath);
@@ -176,6 +189,10 @@ uint64_t AscendProfiler::GetAclProfMask(aclprofAicoreMetrics aicMetrics) {
     mask |= ACL_PROF_TASK_MEMORY;
     MS_LOG(INFO) << "profile_memory is enabled, mask is " << mask;
   }
+  if (options_json["mstx"] == "on") {
+    mask |= ACL_PROF_MSPROFTX;
+    mstxEnable_ = true;
+  }
   return mask;
 }
 
@@ -194,6 +211,9 @@ void AscendProfiler::Init(const std::string &profiling_path, uint32_t device_id,
   if (config_.npuTrace) {
     InitAclConfig();
     MS_LOG(INFO) << "npu_trace is enabled";
+  }
+  if (mstxEnable_) {
+    MstxMgr::GetInstance().Enable();
   }
   init_flag_ = true;
 }
@@ -253,6 +273,8 @@ void AscendProfiler::Stop() {
     }
     MS_LOG(INFO) << "Stop AscendProfiler npu trace";
   }
+  mstxEnable_ = false;
+  MstxMgr::GetInstance().Disable();
 
   if (config_.cpuTrace) {
     StopFwkMemProfiling();
