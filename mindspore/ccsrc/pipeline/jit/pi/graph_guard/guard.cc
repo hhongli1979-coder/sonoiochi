@@ -623,8 +623,39 @@ bool OptGuard::MatchShape(OptGuardPtr other) {
   }
   return true;
 }
+
+static bool MatchDynamicValue(GuardItemPtr item, const std::vector<GuardItemPtr> &list) {
+  auto trace_type = item->GetTrace()->GetTraceType();
+  auto guard_type = item->GetType();
+  if ((trace_type != TraceType::Deref && trace_type != TraceType::Param) || guard_type != GIType::GTEqual) {
+    return false;
+  }
+  for (auto other : list) {
+    if (item->MatchDynamicValue(other)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool OptGuard::MatchValue(std::shared_ptr<OptGuard> other) {
+  if (std::any_of(guardList_.begin(), guardList_.end(), [other](auto &item) {
+        return (!std::any_of(other->guardList_.begin(), other->guardList_.end(), [item](GuardItemPtr oi) {
+          return *item == *oi && item->GuardValue() == oi->GuardValue();
+        }) && !MatchDynamicValue(item, other->guardList_));
+      })) {
+    return false;
+  }
+  if (std::any_of(other->guardList_.begin(), other->guardList_.end(), [this](auto &item) {
+        return (!std::any_of(guardList_.begin(), guardList_.end(), [item](GuardItemPtr oi) { return *item == *oi; }));
+      })) {
+    return false;
+  }
+  return true;
+}
+
 #if IS_PYTHON_3_11_PLUS
-std::vector<PyObject *> OptGuard::ApplyDynamicShape(EvalFrameObject *f) {
+std::vector<PyObject *> OptGuard::ApplyDynamic(EvalFrameObject *f) {
   std::vector<PyObject *> ret;
   MS_LOG(ERROR) << "not implement in python3.11";
   return ret;
@@ -646,13 +677,13 @@ static PyObject *FindItem(const std::vector<GuardItemPtr> &guardList, int idx, T
   });
   if (iter != guardList.end()) {
     GuardItemPtr item = *iter;
-    return item->ApplyDynamicShape(obj);
+    return item->ApplyDynamic(obj);
   } else {
     return nullptr;
   }
 }
 
-std::vector<PyObject *> OptGuard::ApplyDynamicShape(EvalFrameObject *f) {
+std::vector<PyObject *> OptGuard::ApplyDynamic(EvalFrameObject *f) {
   std::vector<PyObject *> ret;
   int argc = f->f_code->co_argcount + f->f_code->co_kwonlyargcount;
   PyObject *vargs = NULL;

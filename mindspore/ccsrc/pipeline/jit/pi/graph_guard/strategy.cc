@@ -34,6 +34,7 @@ namespace pijit {
 static constexpr int64_t kDynamicShapeLimitCount = 3;
 static constexpr int64_t kMaxCalcCache = 1;
 static constexpr int64_t kCompareDim = std::numeric_limits<int64_t>::max();
+static constexpr int64_t kConstLimitCount = 3;
 
 OptStrategy::ExecKind OptStrategy::MakeExecStrategyByPerf(OptPerfPtr graph_perf, OptPerfPtr pynative_perf, int count,
                                                           double adj_coef) {
@@ -89,8 +90,41 @@ void ShrinkCodeSet(OptCodeSet *set, OptCodePtr target) {
   set->insert(set->end(), match.begin(), match.end());
 }
 
+void MatchCodeSet(OptCodeHubPtr hub, OptCodePtr target) {
+  std::vector<OptCodeSet> vec = hub->GetAllOptTarget();
+  for (auto set : vec) {
+    auto it = std::find(set.begin(), set.end(), target);
+    if (it == set.end()) {
+      continue;
+    }
+    if (set.size() < kConstLimitCount) {
+      break;
+    }
+    set.erase(it);
+    OptCodeSet match;
+    OptCodeSet mismatch;
+    auto guard_target = target->GetGuard();
+    for (size_t i = set.size(); i != 0;) {
+      i--;
+      auto item = set[i];
+      auto guard_item = item->GetGuard();
+      if (guard_target->MatchValue(guard_item)) {
+        match.insert(match.begin(), item);
+      } else {
+        mismatch.insert(mismatch.begin(), item);
+      }
+    }
+    for (auto item : match) {
+      hub->DelOptTarget(item);
+    }
+  }
+}
+
 void OptStrategy::MakeGCStrategy(OptCodeHubPtr hub, int limit_size, int limit_count, bool enable_dynamicshape,
-                                 OptCodePtr except) {
+                                 bool enable_dynamicvalue, OptCodePtr except) {
+  if (enable_dynamicvalue) {
+    MatchCodeSet(hub, except);
+  }
   if (limit_size <= 0 && limit_count <= 0) {
     if (!enable_dynamicshape) {
       return;

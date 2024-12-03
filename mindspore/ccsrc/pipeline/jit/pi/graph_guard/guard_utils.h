@@ -53,9 +53,11 @@ class GuardItem : public std::enable_shared_from_this<GuardItem> {
   virtual bool operator==(const GuardItem &obj) const;
   virtual GIType GetType() { return type_; }
   virtual bool MatchDynamicShape(std::shared_ptr<GuardItem> other) { return false; }
-  virtual PyObject *ApplyDynamicShape(PyObject *obj) { return nullptr; }
+  virtual bool MatchDynamicValue(std::shared_ptr<GuardItem> other) { return false; }
+  virtual PyObject *ApplyDynamic(PyObject *obj) { return nullptr; }
   virtual std::shared_ptr<GuardItem> Optimize();
   virtual std::shared_ptr<GuardItem> This() { return shared_from_this(); }
+  virtual bool GuardValue() { return false; }
 
  protected:
   TracePtr var_;

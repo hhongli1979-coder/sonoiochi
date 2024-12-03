@@ -84,7 +84,8 @@ class OptGuard : public std::enable_shared_from_this<OptGuard> {
   virtual void Pop();
   virtual bool IsEmpty() { return guardList_.size() == 0; }
   virtual bool MatchShape(std::shared_ptr<OptGuard> other);
-  virtual std::vector<PyObject *> ApplyDynamicShape(EvalFrameObject *frame);
+  virtual bool MatchValue(std::shared_ptr<OptGuard> other);
+  virtual std::vector<PyObject *> ApplyDynamic(EvalFrameObject *frame);
   virtual void RevertDynamicShape(EvalFrameObject *frame, const std::vector<PyObject *> &backup);
 
   std::string ToString() const;

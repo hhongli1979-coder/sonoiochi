@@ -62,6 +62,7 @@ class GraphJitConfig {
     kEnableGeneratorExpressionToTuple,
     kFeatureBreakAtInlinedFunction,
     kEnableDynamicShape,
+    kEnableDynamicValue,
     kEnableMsApiInfer,
     kEnableGuardAsyncLargeValue,
     kTraceFlag,

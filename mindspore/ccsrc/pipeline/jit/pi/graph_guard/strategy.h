@@ -39,7 +39,7 @@ class OptStrategy {
                                          double adj_coef = 0.1);
   static ExecKind MakeExecStrategyByComplex(PyCodeObject *code, int threshold);
   static void MakeGCStrategy(OptCodeHubPtr hub, int limit_size, int limit_count, bool enable_dynamicshape,
-                             OptCodePtr except);
+                             bool enable_dynamicvalue, OptCodePtr except);
   typedef enum {
     kCalcUnsupported = 0,
     kCalcShape,
