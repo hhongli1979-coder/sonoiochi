@@ -66,7 +66,7 @@ from mindspore.ops.auto_generate import prelu
 # 20
 
 # 21
-
+from mindspore.ops.function.nn_func import conv3d_ext as conv3d
 # 22
 
 # 23
@@ -250,6 +250,9 @@ from mindspore.ops.function.nn_func import mse_loss_ext as mse_loss
 
 # 324
 from mindspore.ops.auto_generate import elu_ext as elu
+
+# 421
+from mindspore.ops.auto_generate import flatten_ext as flatten
 
 # 426
 from mindspore.ops.function.clip_func import clamp
@@ -751,6 +754,7 @@ __all__ = [
     # 20
     'cross_entropy',
     # 21
+    'conv3d',
     'nll_loss',
     # 22
 
@@ -936,4 +940,6 @@ __all__ = [
     'adaptive_avg_pool2d',
     # 393
     'dropout2d',
+    # 421
+    'flatten'
 ]

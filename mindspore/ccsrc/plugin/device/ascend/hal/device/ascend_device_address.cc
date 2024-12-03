@@ -721,6 +721,19 @@ bool AscendDeviceAddress::SyncDeviceToDevice(const ShapeVector &shape, size_t si
   return true;
 }
 
+bool AscendDeviceAddress::AsyncDeviceToDevice(const DeviceAddress *src_device_addr) const {
+  MS_EXCEPTION_IF_NULL(src_device_addr);
+  if (format() == src_device_addr->format() && type_id() == src_device_addr->type_id()) {
+    return AsyncDeviceToDevice(ShapeVector(), src_device_addr->GetSize(), src_device_addr->type_id(),
+                               src_device_addr->GetPtr(), src_device_addr->format());
+  }
+  MS_LOG(INFO) << "Can not copy from device to device directly, format or type is different, src(format:"
+               << src_device_addr->format() << ", type_id:" << TypeIdLabel(src_device_addr->type_id())
+               << "), dst(format:" << format() << ", type_id:" << TypeIdLabel(type_id())
+               << ", use the intermediate Tensor copy instead.";
+  return SyncDeviceToDeviceWithDiffFormatType(src_device_addr);
+}
+
 bool AscendDeviceAddress::AsyncDeviceToDevice(const ShapeVector & /* shape */, size_t size, TypeId type,
                                               const void *src_ptr, const std::string &format) const {
   MS_LOG(DEBUG) << "AsyncDeviceToDevice, dst(format:" << DeviceAddress::format()
@@ -767,6 +780,19 @@ bool AscendDeviceAddress::AsyncDeviceToDevice(const ShapeVector & /* shape */, s
     MS_LOG(ERROR) << "MemcpyAsync failed!";
   }
   return ret;
+}
+
+bool AscendDeviceAddress::AsyncHostToDevice(size_t size, TypeId type, const tensor::TensorDataPtr &tensor_data,
+                                            const std::string &host_format) const {
+  MS_LOG(DEBUG) << "Async host to device, size: " << size << ", host ptr: " << tensor_data->data()
+                << ", device format: " << format() << ", tensor format: " << host_format
+                << ", device type id: " << TypeIdToString(type_id()) << ", tensor type id: " << TypeIdToString(type)
+                << ", device shape: " << GetShapeVector();
+  if (format() != host_format || type_id() != type) {
+    return SyncHostToDeviceImpl(GetShapeVector(), size, type, tensor_data->data(), host_format, tensor_data);
+  }
+
+  return AsyncHostToDevice(size, type, tensor_data->data());
 }
 
 bool AscendDeviceAddress::AsyncHostToDevice(size_t size, TypeId /* type */, const void *host_ptr) const {

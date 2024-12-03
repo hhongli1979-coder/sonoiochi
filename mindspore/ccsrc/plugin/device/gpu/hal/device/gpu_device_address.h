@@ -63,6 +63,7 @@ class GPUDeviceAddress : public LoadableDeviceAddress {
   bool SyncHostToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *host_ptr,
                         const std::string &format) const override;
   bool SyncDeviceToDevice(const DeviceSync *src_device_addr) const override;
+  bool AsyncDeviceToDevice(const DeviceAddress *src_device_addr) const override;
   bool SyncDeviceToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *src_ptr,
                           const std::string &format) const override;
   bool CopyDeviceToHost(void *dst, const void *src, const size_t &size) const override;
@@ -80,6 +81,8 @@ class GPUDeviceAddress : public LoadableDeviceAddress {
   // Asynchronously copy host memory to device side.
   bool AsyncHostToDevice(const ShapeVector &, size_t size, TypeId, const void *host_ptr,
                          size_t stream_id) const override;
+  bool AsyncHostToDevice(size_t size, TypeId type, const tensor::TensorDataPtr &tensor_data,
+                         const std::string &format) const override;
 
   // Asynchronously copy device memory to host side.
   bool AsyncDeviceToHost(const ShapeVector &, size_t size, TypeId, void *host_ptr, size_t stream_id) const override;
@@ -93,6 +96,8 @@ class GPUDeviceAddress : public LoadableDeviceAddress {
  protected:
   bool CopyDeviceToHost(void *dst, const void *src, size_t size, bool async, size_t stream_id) const override;
   bool CopyHostToDevice(void *dst, const void *src, size_t size, bool async, size_t stream_id) const override;
+  bool AsyncDeviceToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *src_ptr,
+                           const std::string &format) const override;
 
  private:
   bool CopyBetweenHostDevice(void *dst, const void *src, size_t size, bool async, size_t stream_id,

@@ -38,6 +38,7 @@ from mindspore.ops.function.array_func import empty_like
 from mindspore.ops.function.math_func import isclose
 from mindspore.ops.auto_generate import abs
 from mindspore.ops.auto_generate import clone
+from mindspore.ops.function.array_func import full_like_ext as full_like
 # 1
 from mindspore.ops.function.math_func import divide, div
 from mindspore.ops.auto_generate import topk_ext as topk
@@ -47,6 +48,7 @@ from mindspore.ops.function.math_func import sin
 # 3
 from mindspore.mint.functional_overload import clamp
 from mindspore.mint.functional_overload import clip
+from mindspore.mint.functional_overload import fmod
 # 4
 from mindspore.ops.auto_generate import sinc
 from mindspore.ops.auto_generate import sinh
@@ -342,6 +344,8 @@ from mindspore.ops.function.random_func import randint_like_ext as randint_like
 from mindspore.ops.auto_generate import floor
 # 231
 from mindspore.ops.function.math_func import inverse_ext as inverse
+# 239
+from mindspore.ops.function.math_func import lerp_ext as lerp
 # 244
 from mindspore.ops.auto_generate import log1p
 # 261
@@ -377,6 +381,12 @@ from mindspore.ops import triu
 # 308
 from mindspore.ops.auto_generate import mm_ext as mm
 
+# 382
+from mindspore.ops.function.math_func import dstack
+
+# 533
+from mindspore.ops.function.math_func import frac_ext as frac
+
 # 538
 from mindspore.ops.function.math_func import histc_ext as histc
 
@@ -389,8 +399,17 @@ from mindspore.ops.auto_generate import logaddexp_ext as logaddexp
 # 557
 from mindspore.ops.auto_generate import logsumexp_ext as logsumexp
 
+# 582
+from mindspore.ops.function.math_func import std_mean_ext as std_mean
+
+# 588
+from mindspore.ops.function.math_func import var_mean_ext as var_mean
+
 # 610
 from mindspore.ops.function.math_func import nan_to_num
+
+# 613
+from mindspore.ops.auto_generate import nansum
 
 # 664
 from mindspore.ops.function.array_func import meshgrid_ext as meshgrid
@@ -400,6 +419,9 @@ from mindspore.ops.auto_generate import count_nonzero
 
 # 697
 from mindspore.ops.function.math_func import float_power_ext as float_power
+
+# 708
+from mindspore.ops.function.math_func import std_ext as std
 
 # 887
 from mindspore.ops.auto_generate import log2_ext as log2
@@ -415,6 +437,7 @@ from mindspore.ops.auto_generate.pyboost_inner_prim import squeeze_impl
 
 #1023
 from mindspore.ops.function.array_func import unbind_ext as unbind
+
 
 def add(input, other, *, alpha=1):
     r"""
@@ -863,8 +886,8 @@ def _einsum_parse_labels(l_equationlst, operands):
     """Parse left script of equation."""
     align_rank = 0
     max_labels = 53
+    ellipsis_dimnum = 0
     labels_count = [0] * max_labels
-    labels2dimlst = [[-max_labels] for _ in range(max_labels)]
 
     if len(operands) != len(l_equationlst):
         raise ValueError(f"For einsum, 'operands' is not equal to specified in the 'equation', "
@@ -875,67 +898,70 @@ def _einsum_parse_labels(l_equationlst, operands):
         label_num = 0
         operand_shape = list(operands[idx].shape)
         for label in sub_equ:
+            dim_num = 1
             label_num += 1
             end_dim = start_dim + 1
 
             # Label is ellipsis
             if label == 52:
                 end_dim = len(operand_shape) - len(sub_equ) + label_num
-            if labels2dimlst[label] == [-max_labels]:
-                labels2dimlst[label] = operand_shape[start_dim:end_dim]
-                align_rank += (end_dim - start_dim)
-            else:
-                if labels2dimlst[label] != operand_shape[start_dim:end_dim]:
-                    raise ValueError(f"For einsum, one label in 'equation' can only represent the same dimension "
-                                     f"in 'operands', but '{_einsum_convert_sublist_to_label(label, True)}' "
-                                     f"represented different dimensions.")
+                dim_num = end_dim - start_dim
+                if ellipsis_dimnum != 0 and ellipsis_dimnum != dim_num:
+                    raise ValueError(f"For einsum, an ellipsis in 'equation' can only represent the same numbers of "
+                                     f"dimensions in 'operands'.")
+                ellipsis_dimnum = dim_num
+            if labels_count[label] == 0:
+                align_rank += dim_num
             labels_count[label] += 1
-            start_dim = end_dim
+            start_dim += dim_num
         if label_num != len(sub_equ) or start_dim != len(operand_shape):
             raise ValueError(f"For einsum, the numbers of labels specified in the 'equation' does not match "
                              f"'operands[{idx}]'.")
-    return labels2dimlst, labels_count, align_rank
+    return ellipsis_dimnum, labels_count, align_rank
 
 
-def _einsum_infer_output(r_equationlst, arrow_exist, labels2dimlst, labels_count):
+def _einsum_infer_output(r_equationlst, arrow_exist, ellipsis_dimnum, labels_count):
     """Parse right script of equation and infer output shape."""
     idx = 0
     idle_idx = -1
-    output_shape = []
+    output_rank = 0
     labels_perm_idx = [idle_idx] * 53
 
     if arrow_exist:
         for label in r_equationlst:
             if labels_count[label] != 0:
-                output_shape += labels2dimlst[label]
                 if labels_perm_idx[label] != idle_idx:
                     raise ValueError(f"For einsum, '{_einsum_convert_sublist_to_label(label, True)}' or {label} in "
                                      f"sublist format has appears more than once in output subscript.")
+                dimnum = 1
+                if label == 52:
+                    dimnum = ellipsis_dimnum
                 labels_perm_idx[label] = idx
-                idx += len(labels2dimlst[label])
+                output_rank += dimnum
+                idx += dimnum
             else:
                 raise ValueError(f"For einsum, the label to the right of arrow in the 'equation' must appear on "
                                  f"left, but '{_einsum_convert_sublist_to_label(label, True)}' does not.")
     else:
         if labels_count[52] != 0:
-            output_shape += labels2dimlst[52]
+            output_rank += ellipsis_dimnum
             labels_perm_idx[52] = idx
-            idx += len(labels2dimlst[52])
+            idx += ellipsis_dimnum
         for label, count in enumerate(labels_count):
             if count == 1:
-                output_shape += labels2dimlst[label]
+                output_rank += 1
                 labels_perm_idx[label] = idx
-                idx += len(labels2dimlst[label])
+                idx += 1
 
     for label, count in enumerate(labels_count):
         if count != 0 and labels_perm_idx[label] == idle_idx:
             labels_perm_idx[label] = idx
             idx += 1
 
-    return output_shape, labels_perm_idx
+    return output_rank, labels_perm_idx
 
 
-def _einsum_adjust_operands(operands, l_equationlst, labels2dimlst, labels_perm_idx, align_rank):
+def _einsum_adjust_operands(operands, l_equationlst, ellipsis_dimnum, labels_perm_idx, align_rank):
     """Align operands to output as possible."""
     # Unsqueeze miss dimensions to make all operands has same rank, compute diagonal if operand has same label.
     # Then use _labels_perm_idx to transpose all operands to align dimensions with output.
@@ -961,7 +987,7 @@ def _einsum_adjust_operands(operands, l_equationlst, labels2dimlst, labels_perm_
             else:
                 label_dims[label] = dim
                 if label == 52:
-                    for ell_idx in range(len(labels2dimlst[label])):
+                    for ell_idx in range(ellipsis_dimnum):
                         align_axis[labels_perm_idx[label] + ell_idx] = dim
                         dim += 1
                 else:
@@ -1075,17 +1101,19 @@ def _einsum_multiplication(sum_dims, l_tensor, r_tensor):
 def _einsum(equation, operands):
     '''Einsum main process'''
     _l_equationlst, _r_equationlst, _arrow_exist = _einsum_parse_equation(equation)
-    _labels2dimlst, _labels_count, _align_rank = _einsum_parse_labels(_l_equationlst, operands)
-    _output_shape, _labels_perm_idx = _einsum_infer_output(_r_equationlst, _arrow_exist, _labels2dimlst, _labels_count)
-    _output_rank = len(_output_shape)
-
-    _adjust_operands = _einsum_adjust_operands(operands, _l_equationlst, _labels2dimlst, _labels_perm_idx, _align_rank)
+    _ellipsis_dimnum, _labels_count, _align_rank = _einsum_parse_labels(_l_equationlst, operands)
+    _output_rank, _labels_perm_idx = _einsum_infer_output(_r_equationlst, _arrow_exist, _ellipsis_dimnum, _labels_count)
+    _adjust_operands = _einsum_adjust_operands(operands, _l_equationlst, _ellipsis_dimnum, _labels_perm_idx,
+                                               _align_rank)
     _dim_last_op, _has_zero_dim = _einsum_find_dimlastop(_align_rank, operands, _adjust_operands)
     _result = _adjust_operands[0]
 
     # Fast path if operands has zero dim.
     if _has_zero_dim:
-        return zeros(_output_shape, dtype=_result.dtype)
+        output_shape = []
+        for dim in range(_output_rank):
+            output_shape.append(_adjust_operands[_dim_last_op[dim]].shape[dim])
+        return zeros(output_shape, dtype=_result.dtype)
 
     # Sum or squeeze dimensions that is 1 for all rest operands.
     _reduce_dim = _output_rank
@@ -1831,6 +1859,7 @@ __all__ = [
     'isclose',
     'empty',
     'empty_like',
+    'full_like',
     # 1
     'div',
     'divide',
@@ -1841,6 +1870,7 @@ __all__ = [
     # 3
     'clamp',
     'xlogy',
+    'fmod',
     # 4
     'sinc',
     'sinh',
@@ -2018,7 +2048,6 @@ __all__ = [
     # 83
     'narrow',
     # 84
-
     'masked_select',
 
     # 86
@@ -2143,7 +2172,8 @@ __all__ = [
     'erfc',
     # 208
     'eye',
-
+    # 239
+    'lerp',
     # 256
     'median',
     'randperm',
@@ -2183,11 +2213,17 @@ __all__ = [
     # 308
     'mm',
 
+    # 382
+    'dstack',
+
     # 406
     'allclose',
 
     # 520
     'bincount',
+
+    # 533
+    'frac',
 
     # 538
     'histc',
@@ -2201,8 +2237,17 @@ __all__ = [
     # 557
     'logsumexp',
 
+    # 582
+    'std_mean',
+
+    # 588
+    'var_mean',
+
     # 610
     'nan_to_num',
+
+    # 613
+    'nansum',
 
     # 664
     'meshgrid',
@@ -2212,6 +2257,9 @@ __all__ = [
 
     # 697
     'float_power',
+
+    # 708
+    'std',
 
     # 887
     'log2',

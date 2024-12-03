@@ -564,7 +564,7 @@ void Common::ReplaceCNodeWithValueNode(const FuncGraphPtr &bprop_graph) {
   DumpGraphIR("replace_cnode_with_valuenode.ir", bprop_graph);
 }
 
-ValuePtr StubNodeToValueInner(const ValuePtr &v) {
+ValuePtr Common::StubNodeToValueInner(const ValuePtr &v) {
   MS_EXCEPTION_IF_NULL(v);
   if (utils::isa<stub::StubNode>(v)) {
     auto stub = utils::cast<stub::StubNodePtr>(v);
@@ -1456,6 +1456,7 @@ void PyBoost::DataSyncForGraph(const kernel::pyboost::OpPtr &op, ValuePtrList &&
         continue;
       }
       runtime::DeviceAddressUtils::CreateKernelTensor(device_address, output);
+      output->data_sync(true);
     }
     for (const auto &input : op_inputs) {
       if (input->isa<tensor::BaseTensor>()) {

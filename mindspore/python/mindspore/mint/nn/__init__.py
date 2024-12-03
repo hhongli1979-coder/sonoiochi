@@ -32,6 +32,12 @@ from mindspore.nn.layer.basic import Identity
 # 4
 
 # 5
+from mindspore.mint.nn.layer.padding import (
+    ConstantPad1d, ConstantPad2d, ConstantPad3d,
+    ZeroPad1d, ZeroPad2d, ZeroPad3d,
+    ReflectionPad1d, ReflectionPad2d, ReflectionPad3d,
+    ReplicationPad1d, ReplicationPad2d, ReplicationPad3d
+)
 
 # 6
 from mindspore.nn.layer.basic import UnfoldExt as Unfold
@@ -54,6 +60,7 @@ from mindspore.nn.layer import ReLU
 from mindspore.nn.layer.basic import DropoutExt as Dropout
 # 15
 from mindspore.mint.nn.layer.conv import Conv2d, ConvTranspose2d
+from mindspore.mint.nn.layer.conv import Conv3d
 # 16
 from mindspore.nn.layer import LogSoftmaxExt as LogSoftmax
 # 17
@@ -249,6 +256,15 @@ from mindspore.ops.function.nn_func import mse_loss_ext
 # 393
 from mindspore.mint.nn.layer.basic import Dropout2d
 
+# 406
+from mindspore.mint.nn.layer.activation import ELU
+
+# 407
+from mindspore.mint.nn.layer.basic import Flatten
+
+# 421
+from mindspore.mint.nn.layer.activation import Tanh
+
 # 674
 from mindspore.mint.nn.layer.normalization import BatchNorm1d
 
@@ -284,7 +300,7 @@ class NLLLoss(Cell):
     :math:`N` is the batch size, :math:`c` belonging to :math:`[0, C-1]` is class index,
     where :math:`C` is the number of classes.
 
-    If `reduction` is not ``'None'`` (default ``'mean'``), then
+    If `reduction` is not ``None`` (default ``'mean'``), then
 
     .. math::
 
@@ -312,7 +328,7 @@ class NLLLoss(Cell):
 
     Inputs:
         - **input** (Tensor) - :math:`(N)` or :math:`(N, C)` where `C = number of classes` or :math:`(N, C, H, W)`
-          in case of 2D Loss, or :math:`(N, C, d_1, d_2, ..., d_K)` (for high-dimensional data).
+          in case of 2D Loss, or :math:`(N, C, d_1, d_2, ..., d_K)`.
           `input` is expected to be log-probabilities, data type must be float16 or float32 or bfloat16(only supported
           by Atlas A2 training series products).
         - **target** (Tensor) - :math:`(N)` or :math:`(N, d_1, d_2, ..., d_K)` for
@@ -762,6 +778,18 @@ __all__ = [
     # 4
 
     # 5
+    'ConstantPad1d',
+    'ConstantPad2d',
+    'ConstantPad3d',
+    'ZeroPad1d',
+    'ZeroPad2d',
+    'ZeroPad3d',
+    'ReflectionPad1d',
+    'ReflectionPad2d',
+    'ReflectionPad3d',
+    'ReplicationPad1d',
+    'ReplicationPad2d',
+    'ReplicationPad3d',
 
     # 6
     'Fold',
@@ -791,7 +819,7 @@ __all__ = [
     # 18
     'PReLU',
     # 19
-
+    'Conv3d',
     # 20
 
     # 21
@@ -981,6 +1009,12 @@ __all__ = [
 
     # 393
     'Dropout2d',
+    # 406
+    'ELU',
+    # 407
+    'Flatten',
+    # 421
+    'Tanh',
     # 556
     'LogSigmoid',
     # 674

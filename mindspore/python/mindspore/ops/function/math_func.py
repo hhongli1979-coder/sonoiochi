@@ -34,7 +34,7 @@ from mindspore.ops.primitive import constexpr, _primexpr
 from mindspore.ops.operations._inner_ops import TileSize
 from mindspore.ops.auto_generate import Cummin, BatchMatMul, BernoulliExt, lin_space_ext_op, BitwiseAndScalar,\
     BitwiseAndTensor, BitwiseOrScalar, BitwiseOrTensor, BitwiseXorScalar, BitwiseXorTensor, RemainderTensorTensor,\
-    RemainderTensorScalar, RemainderScalarTensor
+    RemainderTensorScalar, RemainderScalarTensor, std_mean_op, var_mean_op
 from mindspore.ops import auto_generate
 from mindspore.ops.operations.math_ops import STFT
 from mindspore.ops.operations.math_ops import LuUnpack
@@ -43,7 +43,7 @@ from mindspore.ops.operations.math_ops import Ormqr
 from mindspore.ops.operations.math_ops import DivMod
 from mindspore.ops.operations.array_ops import MatrixSetDiagV3, Transpose
 from mindspore.ops.auto_generate import (minimum, maximum, mul, sin, sinc, sinh, cummax, real, conj, add, sub, cos,
-                                         cosh, nan_to_num, norm_op, lp_norm_v2_op, linalg_vector_norm_op,
+                                         cosh, nan_to_num, norm_op, lp_norm_v2_op, linalg_vector_norm_op, std_op,
                                          matrix_exp, sqrt, rsqrt, square, trace, nextafter, abs, acos, acosh, angle,
                                          asin, asinh, atan, atan2, atanh, ceil, equal, erf, erfc, erfinv, exp, expm1,
                                          floor, floor_divide, floor_mod, gcd, greater, greater_equal, less, less_equal,
@@ -52,7 +52,7 @@ from mindspore.ops.auto_generate import (minimum, maximum, mul, sin, sinc, sinh,
                                          acosh_ext, asin_ext, asinh_ext, atan_ext, tan, median_ext_op, median_dim_op,
                                          xlogy_op, xlogy_scalar_other_op, xlogy_scalar_self_op, trunc, histc_ext,
                                          bincount_ext, rotated_iou_op, cat, narrow, var_op, pow, pow_scalar_tensor_op,
-                                         pow_tensor_scalar_op, not_equal_op, isinf)
+                                         frac_ext, pow_tensor_scalar_op, not_equal_op, isinf)
 
 
 from mindspore.ops.auto_generate.gen_ops_def import add_ext, sub_ext, bmm_ext
@@ -201,6 +201,7 @@ invert_ = P.Invert()
 isnan_ = P.IsNan()
 lcm_ = Lcm()
 lerp_ = P.Lerp()
+lerp_scalar_ = P.LerpScalar()
 lgamma_ = P.Lgamma()
 linspace_ = P.LinSpace()
 log1p_ = P.Log1p()
@@ -894,7 +895,7 @@ def float_power_ext(input, exponent):
             to each other.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> from mindspore import Tensor, ops
@@ -4501,6 +4502,7 @@ def vander(x, N=None):
     exponent = F.expand_dims(exponent, 0)
     return F.tensor_pow(x, exponent)
 
+
 def var_ext(input, dim=None, *, correction=1, keepdim=False):
     r"""
     Calculates the variance over the dimensions specified by `dim`. `dim` can be a single dimension, list of
@@ -4559,6 +4561,66 @@ def var_ext(input, dim=None, *, correction=1, keepdim=False):
         [[ 4.333333, 12.333333, 9.333333]]
     """
     return var_op(input, dim, correction, keepdim)
+
+
+def std_ext(input, dim=None, *, correction=1, keepdim=False):
+    r"""
+    Calculates the standard deviation over the dimensions specified by `dim`. `dim` can be a single dimension, list of
+    dimensions, or None to reduce over all dimensions.
+
+    The standard deviation (:math:`\sigma`) is calculated as:
+
+    .. math::
+        \sigma =\sqrt{\frac{1}{N-\delta N}\sum_{j-1}^{N-1}\left(s e l f_{i j}-\overline{x_{i}}\right)^{2}}
+
+    where :math:`x` is the sample set of elements, :math:`\bar{x}` is the sample mean, :math:`N` is the number
+    of samples and :math:`\delta N` is the `correction`.
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
+    Args:
+        input (Tensor): The tensor used to calculate the standard deviation.
+        dim (None, int, tuple(int), optional): The dimension or dimensions to reduce. Defaults to ``None``.
+            If ``None``, all dimensions are reduced.
+
+    Keyword Args:
+        correction (int, optional): The difference between the sample size and sample degrees of freedom. Defaults
+            to Bessel’s correction. Defaults to ``1``.
+        keepdim (bool, optional): Whether the output tensor has dim retained or not. If ``True`` , keep these
+            reduced dimensions and the length is 1. If ``False``, don't keep these dimensions. Defaults to ``False``.
+
+    Returns:
+        Tensor, the standard deviation.
+        Suppose the shape of `input` is :math:`(x_0, x_1, ..., x_R)`:
+
+        - If `dim` is () and `keepdim` is set to ``False`` , returns a 0-D Tensor, indicating the standard deviation of
+          all elements in `input`.
+        - If `dim` is int, e.g. ``1`` and `keepdim` is set to ``False`` , then the returned Tensor has shape
+          :math:`(x_0, x_2, ..., x_R)`.
+        - If `dim` is tuple(int) or list(int), e.g. ``(1, 2)`` and `keepdim` is set to ``False`` , then the returned
+          Tensor has shape :math:`(x_0, x_3, ..., x_R)`.
+
+    Raises:
+        TypeError: If `input` is not a Tensor.
+        TypeError: If `input` is not in bfloat16, float16, float32.
+        TypeError: If `dim` is not one of the followings: None, int, tuple.
+        TypeError: If `correction` is not an int.
+        TypeError: If `keepdim` is not a bool.
+        ValueError: If `dim` is out of range :math:`[-input.ndim, input.ndim)`.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import numpy as np
+        >>> from mindspore import mint, Tensor
+        >>> input = Tensor(np.array([[1, 2, 3], [-1, 1, 4]]).astype(np.float32))
+        >>> output = ops.std_ext(input, dim=1, correction=1, keepdim=False)
+        >>> print(output)
+        [1.      2.5166113]
+    """
+    return std_op(input, dim, correction, keepdim)
 
 
 def var(input, axis=None, ddof=0, keepdims=False):
@@ -4811,6 +4873,116 @@ def std_mean(input, axis=None, ddof=0, keepdims=False):
         return _get_cache_prim(P.ReduceStd)(axis=axis, unbiased=bool(ddof), keep_dims=keepdims)(input)
     output = var_mean(input, axis, ddof, keepdims)
     return tensor_pow(output[0], 0.5), output[1]
+
+
+def std_mean_ext(input, dim=None, *, correction=1, keepdim=False):
+    r"""
+    By default, return the standard deviation and mean of each dimension in Tensor.
+    If dim is a dimension list, calculate the standard deviation and mean of the corresponding dimension.
+
+    The standard deviation (:math:`\sigma`) is calculated as:
+
+    .. math::
+
+        \sigma = \sqrt{\frac{1}{N - \delta N} \sum_{j=0}^{N-1} \left(self_{ij} - \overline{x_{i}}\right)^{2}}
+
+    where is :math:`x` the sample set of elements, :math:`\bar{x}` is the sample mean,
+    :math:`N` is the number of samples and :math:`\delta N` is the `correction` .
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
+    Args:
+        input (Tensor): The input tensor. Supported dtypes: float16, float32.
+        dim (Union[int, tuple(int), list(int)], optional):
+            Specify the dimensions for calculating standard deviation and mean. Default value: ``None``.
+
+    Keyword Args:
+        correction (int, optional): Difference between the sample size and sample degrees of freedom.
+            Defaults to Bessel's correction. Default: ``1``.
+        keepdim (bool, optional): Whether to preserve the dimensions of the output Tensor.
+            If True, retain the reduced dimension with a size of 1. Otherwise, remove the dimensions.
+            Default value: ``False``.
+
+    Returns:
+        A tuple of standard deviation and mean.
+
+    Raises:
+        TypeError: If `input` is not a Tensor.
+        TypeError: If `dim` is not one of the following data types: int, tuple, list, or Tensor.
+        TypeError: If `keepdim` is not a bool.
+        ValueError: If `dim` is out of range.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore as ms
+        >>> input = ms.Tensor([[1, 2, 3, 4], [-1, 1, 4, -10]], ms.float32)
+        >>> output_std, output_mean = ms.mint.std_mean(input, 1, correction=2, keepdim=True)
+        >>> print(output_std)
+        [[1.5811388]
+         [7.3824115]]
+        >>> print(output_mean)
+        [[ 2.5]
+         [-1.5]]
+    """
+    return std_mean_op(input, dim, correction, keepdim)
+
+
+def var_mean_ext(input, dim=None, *, correction=1, keepdim=False):
+    r"""
+    By default, return the variance and mean of each dimension in Tensor.
+    If dim is a dimension list, calculate the variance and mean of the corresponding dimension.
+
+    The variance (:math:`\sigma ^2`) is calculated as:
+
+    .. math::
+
+        \sigma ^2 = \frac{1}{N - \delta N} \sum_{j=0}^{N-1} \left(self_{ij} - \overline{x_{i}}\right)^{2}
+
+    where is :math:`x` the sample set of elements, :math:`\bar{x}` is the sample mean,
+    :math:`N` is the number of samples and :math:`\delta N` is the `correction` .
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
+    Args:
+        input (Tensor): The input tensor. Supported dtypes: float16, float32.
+        dim (Union[int, tuple(int), list(int)], optional):
+            Specify the dimensions for calculating variance and mean. Default value: ``None``.
+
+    Keyword Args:
+        correction (int, optional): Difference between the sample size and sample degrees of freedom.
+            Defaults to Bessel's correction. Default: ``1``.
+        keepdim (bool, optional): Whether to preserve the dimensions of the output Tensor.
+            If True, retain the reduced dimension with a size of 1. Otherwise, remove the dimensions.
+            Default value: ``False``.
+
+    Returns:
+        A tuple of variance and mean.
+
+    Raises:
+        TypeError: If `input` is not a Tensor.
+        TypeError: If `dim` is not one of the following data types: int, tuple, list, or Tensor.
+        TypeError: If `keepdim` is not a bool.
+        ValueError: If `dim` is out of range.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore as ms
+        >>> input = ms.Tensor([[1, 2, 3, 4], [-1, 1, 4, -10]], ms.float32)
+        >>> output_var, output_mean = ms.mint.var_mean(input, 1, correction=2, keepdim=True)
+        >>> print(output_var)
+        [[ 2.5]
+         [54.5]]
+        >>> print(output_mean)
+        [[ 2.5]
+         [-1.5]]
+    """
+    return var_mean_op(input, dim, correction, keepdim)
 
 
 def reciprocal(input):
@@ -5324,6 +5496,56 @@ def lerp(input, end, weight):
         >>> print(output)
         [5.5 6. 6.5 7. ]
     """
+    return lerp_(input, end, weight)
+
+
+def lerp_ext(input, end, weight):
+    """
+    Does a linear interpolation of two tensors input and end based on a float or tensor weight.
+
+    If `weight` is a tensor, the shapes of three inputs need to be broadcast;
+    If `weight` is a float, the shapes of `input` and `end` need to be broadcast.
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
+    .. math::
+        output_{i} = input_{i} + weight_{i} * (end_{i} - input_{i})
+
+    Args:
+        input (Tensor): The tensor with the starting points. Data type must be float16 or float32.
+        end (Tensor): The tensor with the ending points. Data type must be the same as `input`.
+        weight (Union[float, Tensor]): The weight for the interpolation formula. Must be a float
+            or a scalar tensor with float16 or float32 data type.
+
+    Returns:
+        Tensor, has the same type and shape as input `input`.
+
+    Raises:
+        TypeError: If `input` or `end` is not a tensor.
+        TypeError: If `weight` is neither scalar(float) nor tensor.
+        TypeError: If dtype of `input` or `end` is neither float16 nor float32.
+        TypeError: If dtype of `weight` is neither float16 nor float32 when it is a tensor.
+        TypeError: If `input` and `end` have different data types.
+        TypeError: If `input`, `end` and `weight` have different data types when `weight` is a tensor.
+        ValueError: If `end` could not be broadcast to a tensor with shape of `input`.
+        ValueError: If `weight` could not be broadcast to tensors with shapes of `input` and `end` when it is a tensor.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> input = Tensor(np.array([1., 2., 3., 4.]), mindspore.float32)
+        >>> end = Tensor(np.array([10., 10., 10., 10.]), mindspore.float32)
+        >>> output = ops.lerp(input, end, 0.5)
+        >>> print(output)
+        [5.5 6. 6.5 7. ]
+    """
+    if isinstance(weight, float):
+        return lerp_scalar_(input, end, weight)
     return lerp_(input, end, weight)
 
 
@@ -5996,7 +6218,7 @@ def atleast_1d(inputs):
     return tuple([_expand(arr, 1) for arr in inputs])
 
 
-def dstack(inputs):
+def dstack(tensors):
     r"""
     Stacks tensors along the third axis.
 
@@ -6004,7 +6226,7 @@ def dstack(inputs):
     2-D tensors :math:`(M,N)` should be reshaped to :math:`(M,N,1)` before concatenation.
 
     Args:
-        inputs (Union(List[Tensor], Tuple[Tensor])): A sequence of tensors.
+        tensors (Union(List[Tensor], Tuple[Tensor])): A sequence of tensors.
             The tensors must have the same shape along all but the third axis.
             1-D or 2-D tensors must have the same shape.
 
@@ -6013,8 +6235,8 @@ def dstack(inputs):
         The output shape is similar to the output of `numpy.dstack()` function.
 
     Raises:
-        TypeError: If `inputs` is not tuple or list.
-        ValueError: If `inputs` is empty.
+        TypeError: If `tensors` is not tuple or list.
+        ValueError: If `tensors` is empty.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -6033,24 +6255,24 @@ def dstack(inputs):
           [ 5. 11.]
           [ 6. 12.]]]
     """
-    if not isinstance(inputs, (tuple, list)):
-        raise TypeError(f"For 'dstack', 'inputs' must be list or tuple of tensors, but got {type(inputs)}")
-    if not inputs:
-        raise TypeError(f"For 'dstack', 'inputs' can not be empty.")
-    trans_inputs = ()
-    for tensor in inputs:
+    if not isinstance(tensors, (tuple, list)):
+        raise TypeError(f"For 'dstack', 'tensors' must be list or tuple of tensors, but got {type(tensors)}")
+    if not tensors:
+        raise TypeError(f"For 'dstack', 'tensors' can not be empty.")
+    trans_tensors = ()
+    for tensor in tensors:
         if not isinstance(tensor, Tensor):
-            raise TypeError(f"For 'dstack', each elements of 'inputs' must be Tensor, but got {type(tensor)}")
-        if tensor.size == 0:
-            raise TypeError(f"For 'dstack', each elements of 'inputs' can not be empty.")
-        if tensor.ndim <= 1:
-            tensor = _expand(tensor, 2)
-        if tensor.ndim == 2:
+            raise TypeError(f"For 'dstack', each elements of 'tensors' must be Tensor, but got {type(tensor)}")
+        if tensor.ndim == 0:
+            tensor = reshape_(tensor, (1, 1, 1))
+        elif tensor.ndim == 1:
+            tensor = expand_dims_(expand_dims_(tensor, 0), 2)
+        elif tensor.ndim == 2:
             tensor = expand_dims_(tensor, 2)
-        trans_inputs += (tensor,)
-    if not trans_inputs:
+        trans_tensors += (tensor,)
+    if not trans_tensors:
         raise ValueError("For 'dstack', at least one tensor is needed to concatenate.")
-    return _get_cache_prim(P.Concat)(2)(trans_inputs)
+    return _get_cache_prim(P.Concat)(2)(trans_tensors)
 
 
 @_primexpr

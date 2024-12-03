@@ -20,7 +20,7 @@ from mindspore.common._register_for_tensor import tensor_operator_registry
 from mindspore.ops import _constants
 from mindspore.ops.function import *
 from mindspore.ops.function.array_func import chunk_ext, zero_
-from mindspore.ops.function.math_func import all, argmax_ext
+from mindspore.ops.function.math_func import all, argmax_ext, float_power_ext
 from mindspore.ops.function.random_func import uniform_ext
 from mindspore.ops import operations as P
 from mindspore.ops.operations import array_ops
@@ -33,6 +33,7 @@ from mindspore.ops.operations.nn_ops import AdaptiveMaxPool2D
 from mindspore.ops.operations.math_ops import Roll
 from mindspore.ops.composite.math_ops import mm
 from mindspore.ops.function.math_func import dot
+from mindspore.ops.function.array_func import new_empty
 from mindspore.ops import auto_generate
 from mindspore.ops.auto_generate import cast
 from mindspore.ops_generate.gen_ops_inner_prim import DtypeToEnum
@@ -191,7 +192,7 @@ setattr(tensor_operator_registry, 'index_select', index_select)
 setattr(tensor_operator_registry, 'flip', flip)
 setattr(tensor_operator_registry, 'fliplr', fliplr)
 setattr(tensor_operator_registry, 'flipud', flipud)
-setattr(tensor_operator_registry, 'float_power', float_power)
+setattr(tensor_operator_registry, 'float_power', float_power_ext)
 setattr(tensor_operator_registry, 'fmax', fmax)
 setattr(tensor_operator_registry, 'fmin', fmin)
 setattr(tensor_operator_registry, 'fmod', fmod)
@@ -374,6 +375,7 @@ setattr(tensor_operator_registry, 'nanmedian', nanmedian)
 setattr(tensor_operator_registry, 'csr_to_coo', csr_to_coo)
 setattr(tensor_operator_registry, 'zeros', zeros)
 setattr(tensor_operator_registry, 'ones', ones)
+setattr(tensor_operator_registry, 'new_empty', new_empty)
 setattr(tensor_operator_registry, 'unsorted_segment_min', unsorted_segment_min)
 setattr(tensor_operator_registry, 'unsorted_segment_max', unsorted_segment_max)
 setattr(tensor_operator_registry, 'unsorted_segment_prod', unsorted_segment_prod)

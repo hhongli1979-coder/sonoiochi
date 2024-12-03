@@ -80,11 +80,12 @@ class AscendDeviceAddress : public LoadableDeviceAddress {
 
   bool AsyncDeviceToHost(size_t size, void *host_ptr) const override;
 
-  bool AsyncDeviceToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *src_ptr,
-                           const std::string &format) const override;
+  bool AsyncDeviceToDevice(const DeviceAddress *src_device_addr) const override;
   bool SyncDeviceToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *src_ptr,
                           const std::string &format) const override;
   bool AsyncHostToDevice(size_t size, TypeId /* type */, const void *host_ptr) const override;
+  bool AsyncHostToDevice(size_t size, TypeId type, const tensor::TensorDataPtr &tensor_data,
+                         const std::string &host_format) const override;
   bool SyncDeviceToDevice(const DeviceSync *src_device_addr) const override;
   bool CopyDeviceToHost(void *dst, const void *src, const size_t &size) const override;
   bool CopyHostToDevice(void *dst, const void *src, const size_t &size) const override;
@@ -122,6 +123,8 @@ class AscendDeviceAddress : public LoadableDeviceAddress {
   bool FileToDeviceDirectly(void *ptr, size_t size, const std::string &file_name, size_t stream_id) const override;
 
   void DeviceToDevice(void *dst, void *src, size_t size, size_t stream_id) const;
+  bool AsyncDeviceToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *src_ptr,
+                           const std::string &format) const override;
 
  private:
   bool SyncDeviceToHostAndConvertFormat(const ShapeVector &shape, size_t size, TypeId type, void *host_ptr) const;
