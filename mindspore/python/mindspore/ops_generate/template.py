@@ -471,9 +471,6 @@ ADD_TENSOR_DOCS_TEMPLATE = Template.load_from_file(
 AUTO_GRAD_IMPL_CC_TEMPLATE = Template.load_from_file(
     os.path.join(WORK_PATH, './mindspore/ccsrc/pipeline/pynative/op_function/template/auto_grad_impl_cc.tpl'))
 
-AUTO_GRAD_REG_CC_TEMPLATE = Template.load_from_file(
-    os.path.join(WORK_PATH, './mindspore/ccsrc/pipeline/pynative/op_function/template/auto_grad_reg_cc.tpl'))
-
 AUTO_GRAD_REG_H_TEMPLATE = Template.load_from_file(
     os.path.join(WORK_PATH, './mindspore/ccsrc/pipeline/pynative/op_function/template/auto_grad_reg_h.tpl'))
 

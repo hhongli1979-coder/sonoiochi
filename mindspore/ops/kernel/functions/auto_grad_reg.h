@@ -21,21 +21,11 @@
 #include <any>
 #include <unordered_map>
 #include "mindspore/ops/kernel/common/pyboost/op_runner.h"
+#include "mindspore/ops/kernel/functions/auto_generate/auto_grad_op_reg.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-enum class OpType {
-  kTranspose = 0,
-  kAddmm = 1,
-  kReshape = 2,
-  kView = 3,
-  kMatMulExt = 4,
-  kAdd = 5,
-  kContiguous = 6,
-  kDense = 7,
-};
-
 class BACKEND_EXPORT AutoGradFactory {
  public:
   static AutoGradFactory &Get();
@@ -71,24 +61,6 @@ class BACKEND_EXPORT AutoGradRegister {
 #define MS_AUTO_GRAD_REG(OP_TYPE, FUNC) \
   static const kernel::pyboost::AutoGradRegister g_##FUNC##_AutoGrad_register(OP_TYPE, FUNC);
 
-using TransposeGradFunc = void (*)(const kernel::pyboost::OpPtr &, const tensor::BaseTensorPtr &, const ValueTuplePtr &,
-                                   const tensor::BaseTensorPtr &);
-using AddmmGradFunc = void (*)(const kernel::pyboost::OpPtr &, const tensor::BaseTensorPtr &,
-                               const tensor::BaseTensorPtr &, const tensor::BaseTensorPtr &, const ScalarPtr &,
-                               const ScalarPtr &, const tensor::BaseTensorPtr &);
-using ReshapeGradFunc = void (*)(const kernel::pyboost::OpPtr &, const BaseTensorPtr &, const ValueTuplePtr &,
-                                 const tensor::BaseTensorPtr &);
-using ViewGradFunc = void (*)(const kernel::pyboost::OpPtr &, const BaseTensorPtr &, const ValueTuplePtr &,
-                              const tensor::BaseTensorPtr &);
-using MatMulExtGradFunc = void (*)(const kernel::pyboost::OpPtr &, const BaseTensorPtr &, const BaseTensorPtr &,
-                                   const tensor::BaseTensorPtr &);
-using AddGradFunc = void (*)(const kernel::pyboost::OpPtr &, const BaseTensorPtr &, const BaseTensorPtr &,
-                             const tensor::BaseTensorPtr &);
-using ContiguousGradFunc = void (*)(const kernel::pyboost::OpPtr &, const BaseTensorPtr &,
-                                    const tensor::BaseTensorPtr &);
-using DenseGradFunc = void (*)(const kernel::pyboost::OpPtr &, const tensor::BaseTensorPtr &,
-                               const tensor::BaseTensorPtr &, const std::optional<tensor::BaseTensorPtr> &,
-                               const tensor::BaseTensorPtr &);
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore
