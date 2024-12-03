@@ -443,6 +443,9 @@ from mindspore.ops.function.math_func import float_power_ext as float_power
 # 708
 from mindspore.ops.function.math_func import std_ext as std
 
+# 739
+from mindspore.ops.function.array_func import hstack
+
 # 887
 from mindspore.ops.auto_generate import log2_ext as log2
 
@@ -2564,6 +2567,9 @@ __all__ = [
 
     # 708
     'std',
+
+    # 739
+    'hstack',
 
     # 887
     'log2',
