@@ -30,7 +30,7 @@ class AutoGradRegHeaderGenerator(BaseGenerator):
         self.op_type_enum_template = Template("k${class_name} = ${enum_val},\n")
         self.op_grad_func_template = Template("using ${class_name}GradFunc = void (*)(${grad_func_args});")
         self.op_grad_func_args_template = Template(
-            "const kernel::pyboost::OpPtr &, ${input_tensor_prt_args}, const tensor::BaseTensorPtr &"
+            "const kernel::pyboost::OpPtr &, ${input_tensor_prt_args}"
         )
 
     def generate(self, work_path, op_protos):

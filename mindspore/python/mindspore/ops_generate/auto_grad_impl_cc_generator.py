@@ -32,7 +32,7 @@ class AutoGradImplGenerator(BaseGenerator):
             "MS_AUTO_GRAD_REG(kernel::pyboost::OpType::k${class_name}, DoGrad${class_name});"
         )
         self.do_grad_op_args_with_type = Template(
-            "const kernel::pyboost::OpPtr &op, ${input_args_with_type}, const tensor::BaseTensorPtr &output"
+            "const kernel::pyboost::OpPtr &op, ${input_args_with_type}"
         )
 
 
