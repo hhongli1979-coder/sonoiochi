@@ -245,5 +245,25 @@ AnfNodePtr GraphUtils::ConvertPythonObjectToAnfNode(const py::object &object) {
   return NewValueNode(value);
 }
 
+void GraphUtils::StoreParamInfo(AnfNodePtr param, int index) {
+  auto abs = param->abstract();
+  bool broaden = abs->BuildValue()->ContainsValueAny();
+  std::string name = std::to_string(index) + std::string("-") + std::to_string(broaden ? 1 : 0);
+  std::static_pointer_cast<Parameter>(param)->set_name(name);
+}
+
+void GraphUtils::LoadParamInfo(AnfNodePtr param, int *pindex, bool *pbroaden) {
+  std::string name = std::static_pointer_cast<Parameter>(param)->name();
+  size_t len_exclude_broaden = name.size() - 1;
+  bool broaden = name.at(len_exclude_broaden) == '1' ? true : false;
+  int index = name.substr(0, len_exclude_broaden - 1);
+  if (pindex != nullptr) {
+    *pindex = index;
+  }
+  if (pbroaden != nullptr) {
+    *pbroaden = broaden;
+  }
+}
+
 }  // namespace pijit
 }  // namespace mindspore

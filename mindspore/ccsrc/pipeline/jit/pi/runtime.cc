@@ -845,7 +845,9 @@ static bool JitCompile(PyThreadState *tstate, JitCompileResults *c) {
     GraphCompile(c, frame);
   }
 
-  c->code()->GetGuard()->Optimize(*(c->conf()), {});
+  c->code()->GetGuard()->Optimize(*(c->conf()), {[c](GuardItemPtr item) -> GuardItemPtr {
+    return AdjustGuardItemPass(item, c->code()->GetPhase());
+  }});
 
   CollectTraceBack(c, c->code()->GetPythonCode(), c->code()->GetNativeFunc() != nullptr);
 

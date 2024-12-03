@@ -244,6 +244,11 @@ CallableGraph Compiler::Compile(const PyFunctionObject &func, const PyFrameWrapp
   MarkArgumentMutable(args);
   try {
     SkipBoostInferScope skip_boost_infer_scope;
+    int inp = 0;
+    const auto &params = graph->parameters();
+    for (auto param : params) {
+      GraphUtils::StoreParamInfo(param, inp++);
+    }
     (void)graph_executor->CompileInner(graph, args, kwargs, phase, true);
   } catch (const std::exception &ex) {
     MS_LOG(ERROR) << "CompileInner failed for [" << std::string(py::str(name)) << "], error:" << ex.what();
@@ -318,9 +323,57 @@ CallableGraph MindCompiler::Compile(const FuncGraphPtr &func_graph, const py::tu
     func_graph->set_parameters(new_params);
   }
 
+  int inp = 0;
+  for (auto param : params) {
+    GraphUtils::StoreParamInfo(param, inp++);
+  }
   (void)graph_executor->CompileInner(func_graph, new_arg, kwargs, phase, true, true);
 
   return callable;
 }
+
+GuardItemPtr AdjustGuardItemPass(GuardItemPtr item, const std::string &phase) {
+  // check parameter
+  if (item->GetTrace()->GetTraceType() == TraceType::Param) {
+    RootTracePtr rt = std::static_pointer_cast<RootTrace>(item->GetTrace());
+    int index = -1;
+    std::string name;
+    std::string module_name;
+    rt->GetParam(&index, &name, &module_name);
+    auto graph_executor = pipeline::GraphExecutorPy::GetInstance();
+    MS_EXCEPTION_IF_NULL(graph_executor);
+    auto origin_fg = graph_executor->GetFuncGraph(phase);
+    const auto &params = origin_fg->parameters();
+    for (size_t i = 0; i < params.size(); ++i) {
+      int idx;
+      bool broaden;
+      GraphUtils::LoadParamInfo(params[i], &idx, &broaden);
+      if (index == idx) {
+        const AbstractBasePtr abs = params[i]->abstract();
+        if (broaden == item->GuardValue()) {
+          MS_LOG(WARNING) << "The type of guard item mismatch the parameter built in graph!";
+          auto ret = GuardEqual(rt, !item->GuardValue());
+          if (ret == nullptr) {
+            MS_LOG(WARNING) << "Cannot guard item by the type built in graph!";
+          } else {
+            return ret;
+          }
+        }
+        return item;
+      }
+    }
+    if (!item->GuardValue()) {
+      MS_LOG(WARNING) << "The type of guard item mismatch the parameter built in graph!";
+      auto ret = GuardEqual(rt, !item->GuardValue());
+      if (ret == nullptr) {
+        MS_LOG(WARNING) << "Cannot guard item by the type built in graph!";
+      } else {
+        return ret;
+      }
+    }
+  }
+  return item;
+}
+
 }  // namespace pijit
 }  // namespace mindspore
