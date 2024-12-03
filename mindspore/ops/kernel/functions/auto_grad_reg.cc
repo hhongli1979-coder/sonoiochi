@@ -18,7 +18,7 @@
 
 namespace mindspore {
 namespace kernel {
-namespace pyboost {
+namespace pyboost_test {
 AutoGradFactory &AutoGradFactory::Get() {
   static AutoGradFactory instance;
   return instance;

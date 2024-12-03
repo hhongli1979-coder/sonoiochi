@@ -23,7 +23,7 @@
 
 namespace mindspore {
 namespace kernel {
-namespace pyboost {
+namespace pyboost_test {
 tensor::BaseTensorPtr BACKEND_EXPORT transpose(const tensor::BaseTensorPtr &input, const ValueTuplePtr &input_perm);
 tensor::BaseTensorPtr BACKEND_EXPORT addmm(const tensor::BaseTensorPtr &input, const tensor::BaseTensorPtr &mat1,
                                            const tensor::BaseTensorPtr &mat2, const ScalarPtr &beta,

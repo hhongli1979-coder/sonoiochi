@@ -32,7 +32,7 @@
 
 namespace mindspore {
 namespace kernel {
-namespace pyboost {
+namespace pyboost_test {
 inline const std::string &GetDeviceTarget() { return OpGlobalStatus::Get().device_target(); }
 
 inline bool NeedAutoGrad() {

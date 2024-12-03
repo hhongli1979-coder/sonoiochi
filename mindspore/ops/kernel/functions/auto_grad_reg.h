@@ -24,7 +24,7 @@
 
 namespace mindspore {
 namespace kernel {
-namespace pyboost {
+namespace pyboost_test {
 enum class OpType {
   kTranspose = 0,
   kAddmm = 1,
