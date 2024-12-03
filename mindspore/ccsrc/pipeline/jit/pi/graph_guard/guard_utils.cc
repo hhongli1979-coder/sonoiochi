@@ -1145,8 +1145,12 @@ class TensorData : public MetaTensorData {
     PyObject *stubattr = GetAttrStubStr();
     PyObject *stub = PyObject_HasAttr(obj, stubattr) ? PyObject_GetAttr(obj, stubattr) : nullptr;
     if (stub != nullptr) {
-      if (stub != Py_None) {
-        specialized_ = false;
+      if (stub != Py_None && specialized_) {
+        if (!kPIJitConfigDefault.GetBoolConfig(GraphJitConfig::kEnableGuardAsyncLargeValue)) {
+          specialized_ = false;
+        } else {
+          MS_LOG(WARNING) << "It takes more time to guard value for StubTensor and will cause performance issue!";
+        }
       }
       if (specialized_) {
         auto pyObj = python_adapter::CallPyObjMethod(py::cast<py::object>(obj), kPyMethodStubSync);
@@ -1170,7 +1174,11 @@ class TensorData : public MetaTensorData {
     }
     if (tensor_ptr != nullptr) {
       if (OptStrategy::MakeCalcStrategyByShape(tensor_ptr->shape()) != OptStrategy::CalcKind::kCalcValue) {
-        specialized_ = false;
+        if (!kPIJitConfigDefault.GetBoolConfig(GraphJitConfig::kEnableGuardAsyncLargeValue)) {
+          specialized_ = false;
+        } else {
+          MS_LOG(WARNING) << "It takes more time to guard large value for Tensor and will cause performance issue!";
+        }
       }
       StoreTensor(tensor_ptr);
     } else {
@@ -1293,6 +1301,9 @@ class TensorData : public MetaTensorData {
     (*info) << uint64_t(quant_params_.size());
     for (auto qp : quant_params_) {
       (*info) << qp;
+    }
+    if (specialized_) {
+      (*info) << data_len_ << reinterpret_cast<void *>(data_ptr_.get());
     }
   }
 
@@ -1766,8 +1777,8 @@ static const std::vector<std::pair<CheckPyObjectFunc, CreatePyObjectFunc>> kFunc
   {[](PyObject *obj) -> bool { return py::isinstance<mindspore::tensor::MapTensor>(obj); },
    CreatePyData<MapTensorData>},
   {[](PyObject *obj) -> bool { return py::isinstance<mindspore::ParamInfo>(obj); }, CreatePyData<ParamInfoData>},
-  {[](PyObject *obj) -> bool { return CheckMetaTensorObject(obj); }, CreatePyData<MetaTensorData>},
   {[](PyObject *obj) -> bool { return CheckTensorObject(obj); }, CreatePyData<TensorData>},
+  {[](PyObject *obj) -> bool { return CheckMetaTensorObject(obj); }, CreatePyData<MetaTensorData>},
   {[](PyObject *obj) -> bool { return py::isinstance<mindspore::tensor::TensorData>(obj); },
    CreatePyData<TensorDataData>},
   {[](PyObject *obj) -> bool { return py::isinstance<mindspore::PrimitivePyAdapter>(obj); },

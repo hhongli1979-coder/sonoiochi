@@ -63,6 +63,7 @@ class GraphJitConfig {
     kFeatureBreakAtInlinedFunction,
     kEnableDynamicShape,
     kEnableMsApiInfer,
+    kEnableGuardAsyncLargeValue,
     kTraceFlag,
     kSkipException,
     kPIJitContextMode,
