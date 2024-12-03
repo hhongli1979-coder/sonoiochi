@@ -283,7 +283,7 @@ class BACKEND_EXPORT DynamicMemAllocatorDebugInfo {
 };
 
 using TaskIdOnStreamEvent = std::pair<int64_t, DeviceEventPtr>;
-struct EventBase {
+struct BACKEND_EXPORT EventBase {
   // Record event on mem buf.
   bool RecordEvent(int64_t task_id_on_stream, uint32_t user_stream_id, const DeviceEventPtr &event);
 
