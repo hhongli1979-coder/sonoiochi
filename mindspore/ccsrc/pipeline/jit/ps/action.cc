@@ -340,7 +340,7 @@ void SetMindIRLoadFlag(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(manager);
   FuncGraphPtr loaded_graph = nullptr;
   size_t loaded_graph_num = 0;
-  auto all_graphs = manager->func_graphs();
+  const auto all_graphs = manager->func_graphs();
   for (auto &graph : all_graphs) {
     MS_EXCEPTION_IF_NULL(graph);
     if (graph->has_attr("is_load")) {
@@ -766,7 +766,7 @@ void GenerateTopGraphParams(const FuncGraphPtr &fg, std::vector<AnfNodePtr> *par
   auto wrapper = dyn_cast_ptr<parse::PyObjectWrapper>(obj_value);
   MS_EXCEPTION_IF_NULL(wrapper);
   auto obj = wrapper->obj();
-  auto trainable_parameters = py::getattr(obj, "parameters_and_names", py::none())();
+  auto trainable_parameters = py::getattr(obj, parse::CELL_PARAMETERS_AND_NAMES, py::none())();
   for (auto tr : trainable_parameters) {
     auto item = py::cast<py::tuple>(tr);
     auto value = item[1];
