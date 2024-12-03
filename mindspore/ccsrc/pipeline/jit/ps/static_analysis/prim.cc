@@ -1365,22 +1365,23 @@ void PrimitiveFunctionEvaluator::CheckArgsSizeAndType(const AbstractBasePtrList 
   }
 }
 
-AbstractBasePtr UpdateViewOpsAbstract(const AbstractBasePtr &res, const AbstractBasePtrList &args) {
+void AttachInfoToViewOpsAbstract(const AbstractBasePtr &res, const AbstractBasePtrList &args) {
   MS_EXCEPTION_IF_NULL(res);
   if (!res->isa<abstract::AbstractTensor>() && !res->isa<abstract::AbstractTuple>()) {
-    MS_LOG(EXCEPTION) << "The abstract of view operation is exception:" << res->ToString();
+    MS_LOG(EXCEPTION) << "The abstract of view operation is exception: " << res->ToString();
   }
 
   // Update the abstract of first input of view operation.
   auto arg0_tensor = dyn_cast<abstract::AbstractTensor>(args[0]);
-  auto new_input_arg = ConvertTensorToRef(arg0_tensor);
-  args[0]->set_inplace_abstract(new_input_arg);
+  auto new_input_view_abs = ConvertTensorToRef(arg0_tensor);
+  args[0]->set_view_abstract(new_input_view_abs);
 
   // Update the abstract of view operation.
   AbstractBasePtr new_res = res;
   if (res->isa<abstract::AbstractTensor>()) {
     // The output of the view operator shares the same address with the first input of the operator.
     new_res = ConvertTensorToRef(res);
+    MS_LOG(DEBUG) << "The new abstract of view operation is: " << new_res->ToString();
   } else if (res->isa<abstract::AbstractTuple>()) {
     // Update the elements of output.
     AbstractBasePtrList output_list;
@@ -1393,17 +1394,45 @@ AbstractBasePtr UpdateViewOpsAbstract(const AbstractBasePtr &res, const Abstract
         continue;
       }
       if (!ele->isa<abstract::AbstractTensor>()) {
-        MS_LOG(EXCEPTION) << "The abstract of view operation is exception:" << res->ToString();
+        MS_LOG(EXCEPTION) << "The abstract of view operation is exception: " << res->ToString();
       }
       auto ele_abs = dyn_cast<abstract::AbstractTensor>(ele);
       auto new_ele_abs = ConvertTensorToRef(ele_abs);
       (void)output_list.emplace_back(new_ele_abs);
-      ele->set_inplace_abstract(new_ele_abs);
     }
     new_res = std::make_shared<abstract::AbstractTuple>(output_list);
+    MS_LOG(DEBUG) << "The new abstract of view operation is: " << new_res->ToString();
   }
-  MS_LOG(DEBUG) << "The new abstract of view operation is:" << new_res->ToString();
-  return new_res;
+  res->set_view_abstract(new_res);
+  res->set_view_original_input_abstract(args[0]);
+}
+
+void UpdateViewOpsAbstractInInplace(const AbstractBasePtrList &args, const std::vector<size_t> &rw_write_indexes) {
+  // Process the view operation in inplace operation.
+  for (auto index : rw_write_indexes) {
+    auto view_input_abstract = args[index]->view_original_input_abstract();
+    if (view_input_abstract == nullptr) {
+      continue;
+    }
+    MS_LOG(DEBUG) << "view_input_abstract: " << view_input_abstract->ToString();
+    auto view_input_ref_abs = view_input_abstract->view_abstract();
+    MS_EXCEPTION_IF_NULL(view_input_ref_abs);
+    MS_LOG(DEBUG) << "view_input_ref_abs: " << view_input_ref_abs->ToString();
+    view_input_abstract->set_inplace_abstract(view_input_ref_abs);
+
+    // The input of Inplace may be TupleGetItem operation which the first input is View.
+    // %0 = View(input, xx)
+    // %1 = TupleGetItem(%0, index)
+    // %2 = Inplace(%1)
+    auto real_view_input_abs = view_input_abstract->view_original_input_abstract();
+    if (real_view_input_abs != nullptr) {
+      MS_LOG(DEBUG) << "real_view_input_abs: " << real_view_input_abs->ToString();
+      auto real_view_input_abs_ref = real_view_input_abs->view_abstract();
+      MS_EXCEPTION_IF_NULL(real_view_input_abs_ref);
+      MS_LOG(DEBUG) << "real_view_input_abs_ref: " << real_view_input_abs_ref->ToString();
+      real_view_input_abs->set_inplace_abstract(real_view_input_abs_ref);
+    }
+  }
 }
 
 AbstractBasePtr PrimitiveFunctionEvaluator::CheckAndInfer(const AbstractBasePtrList &args) {
@@ -1415,9 +1444,14 @@ AbstractBasePtr PrimitiveFunctionEvaluator::CheckAndInfer(const AbstractBasePtrL
       auto res = ops::DoGeneralInfer(prim_func_, args, frontend_func_impl_);
       if (graph_view_prim()) {
         MS_LOG(DEBUG) << "View prim infer.";
-        return UpdateViewOpsAbstract(res, args);
+        AttachInfoToViewOpsAbstract(res, args);
+        return res;
       }
-      return inplace_prim() ? AddRefKeyForArgs(res, args, rw_write_indexes, inplace_indexes) : res;
+      if (inplace_prim()) {
+        res = AddRefKeyForArgs(res, args, rw_write_indexes, inplace_indexes);
+        UpdateViewOpsAbstractInInplace(args, rw_write_indexes);
+      }
+      return res;
     } else {
       (void)op_def_->func_impl_.CheckValidation(prim_func_, args);
       if (frontend_func_impl_ != nullptr) {
@@ -1431,9 +1465,14 @@ AbstractBasePtr PrimitiveFunctionEvaluator::CheckAndInfer(const AbstractBasePtrL
       auto res = MakeAbstract(shape, type);
       if (graph_view_prim()) {
         MS_LOG(DEBUG) << "View prim infer.";
-        return UpdateViewOpsAbstract(res, args);
+        AttachInfoToViewOpsAbstract(res, args);
+        return res;
       }
-      return inplace_prim() ? AddRefKeyForArgs(res, args, rw_write_indexes, inplace_indexes) : res;
+      if (inplace_prim()) {
+        res = AddRefKeyForArgs(res, args, rw_write_indexes, inplace_indexes);
+        UpdateViewOpsAbstractInInplace(args, rw_write_indexes);
+      }
+      return res;
     }
   }
   MS_LOG(INTERNAL_EXCEPTION) << "Find infer function failed, primitive: " << prim_func_->ToString();
@@ -1505,8 +1544,21 @@ EvalResultPtr StandardPrimEvaluator::EvalPrim(const AnalysisEnginePtr &engine, c
   auto output_abs = eval_impl_.InferShapeAndType(nullptr, prim_, args);
   const auto &rw_write_indexes = rw_write_input_indexes();
   const auto &inplace_indexes = inplace_input_indexes();
-  abs_base = inplace_prim() ? AddRefKeyForArgs(output_abs, args, rw_write_indexes, inplace_indexes) : output_abs;
+  if (inplace_prim()) {
+    abs_base = AddRefKeyForArgs(output_abs, args, rw_write_indexes, inplace_indexes);
+    UpdateViewOpsAbstractInInplace(args, rw_write_indexes);
+  } else {
+    abs_base = output_abs;
+  }
   MS_EXCEPTION_IF_NULL(abs_base);
+  // Process TupleGetItem which the first input is view operation.
+  if (prim_->name() == "TupleGetItem") {
+    if (args[0]->view_abstract() != nullptr) {
+      auto view_abs = ConvertTensorToRef(abs_base);
+      abs_base->set_view_abstract(view_abs);
+      abs_base->set_view_original_input_abstract(args[0]);
+    }
+  }
   prim_->EndRecordAddAttr();
   const auto &added_attrs = prim_->evaluate_added_attrs();
   return std::make_shared<EvalResult>(abs_base, std::make_shared<AttrValueMap>(added_attrs));
