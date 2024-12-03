@@ -16,22 +16,34 @@
 
 #include "include/mindtorch/fetch_pyboost_func_handler.h"
 
-#include "pybind11/pybind11.h"
 #include "include/common/factory/ms_factory.h"
 #include "pybind_api/ir/primitive_py.h"
 
-namespace py = pybind11;
 class PrimitiveFunctionAdapter;
 namespace mindspore::mindtorch {
-py::object CallEvalFunc(py::object key, const py::list &args) {
+
+inline py::object MSTensor2PTTensor(const py::list &args) { return {}; }
+
+inline py::object PTTensor2MSTensor(const py::list &args) { return {}; }
+
+inline py::object CallPrimFuncEvalFunc(const py::object &key, const py::list &args) {
+  static std::unordered_map<std::string, PrimitiveFunctionAdapterPtr> cache_func_adapter{};
   if (!py::isinstance<py::str>(key)) {
     MS_LOG(EXCEPTION) << "Get eval func need key is str.";
   }
-  std::string func_name = py::cast<std::string>(key);
-  auto func_adaper = kernel::Factory<mindspore::PrimitiveFunctionAdapter>::Instance().Create(func_name);
-  if(!func_adaper) {
+  auto func_name = py::cast<std::string>(key);
+  auto func_adaper_iter = cache_func_adapter.find(func_name);
+  if (func_adaper_iter != cache_func_adapter.end()) {
+    auto func_adaper = func_adaper_iter->second;
+    return func_adaper->Call(args);
+  }
+  auto func_adaper = kernel::Factory<PrimitiveFunctionAdapter>::Instance().Create(func_name);
+  if (!func_adaper) {
     MS_LOG(EXCEPTION) << "Get eval func from factory failed, fun_name_key: " << func_name;
   }
+  (void)cache_func_adapter.emplace(func_name, func_adaper);
   return func_adaper->Call(args);
 }
+
+py::object CallEvalFunc(const py::object &key, const py::list &args) { return CallPrimFuncEvalFunc(key, args); }
 }  // namespace mindspore::mindtorch

@@ -17,10 +17,10 @@
 #ifndef MINDSPORE_CCSRC_INCLUDE_MINDTORCH_FETCH_PYBOOST_FUNC_HANDLER_H_
 #define MINDSPORE_CCSRC_INCLUDE_MINDTORCH_FETCH_PYBOOST_FUNC_HANDLER_H_
 
+#include "pybind11/pybind11.h"
+namespace py = pybind11;
 namespace mindspore::mindtorch {
-class fetch_pyboost_func_handler {};
-
-py::object CallEvalFunc(py::object key, const py::list &args);
-
+// TODO this api can modify extern "c"
+py::object CallEvalFunc(const py::object& key, const py::list &args);
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_INCLUDE_MINDTORCH_FETCH_PYBOOST_FUNC_HANDLER_H_
