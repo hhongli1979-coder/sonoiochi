@@ -75,7 +75,7 @@ TENSOR_FUNC_REGISTER_PATH = "mindspore/ccsrc/pybind_api/ir/"
 ADD_TENSOR_DOCS_PY_PATH = "mindspore/python/mindspore/common"
 
 # yaml keys def
-OP_KEYS = {'args', 'args_signature', 'returns', 'function', 'class', 'view', 'dispatch', 'labels'}
+OP_KEYS = {'args', 'args_signature', 'returns', 'function', 'class', 'view', 'graph_view', 'dispatch', 'labels'}
 ARG_KEYS = {'dtype', 'default', 'prim_init', 'type_cast', 'arg_handler'}
 RETURN_KEYS = {'dtype', 'inplace', 'type_cast'}
 ARG_SIGNATURE_KEYS = {'rw_write', 'rw_read', 'rw_ref', 'dtype_group'}
