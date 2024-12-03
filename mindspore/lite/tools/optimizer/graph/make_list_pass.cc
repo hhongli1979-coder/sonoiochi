@@ -104,7 +104,7 @@ AnfNodePtr MakeListPass::ConvertMakeListPrimitiveCNode(const CNodePtr &cnode, co
   return nullptr;
 }
 
-static constexpr size_t kMaxSeqRecursiveDepth = 6;
+static constexpr size_t kMaxSeqRecursiveDepth = 20;
 ValuePtr MakeListPass::ConvertValueSequenceToValueTuple(const ValuePtr &value, size_t depth, bool *need_convert) {
   MS_EXCEPTION_IF_NULL(need_convert);
   MS_EXCEPTION_IF_NULL(value);
