@@ -375,6 +375,9 @@ from mindspore.ops.auto_generate import clone
 from mindspore.ops.function.array_func import new_ones
 from mindspore.ops.function.array_func import new_zeros
 
+# 543
+from mindspore.ops.auto_generate import put_
+
 ########################################functions########################################
 
 
@@ -1091,3 +1094,8 @@ def tensor_new_ones(input, size, dtype=None):
 
 def tensor_new_zeros(input, size, dtype=None):
     return new_zeros(input, size, dtype=dtype)
+
+
+# 543
+def tensor_inplace_put(input, index, source, accumulate=False):
+    return put_(input, index, source, accumulate)
