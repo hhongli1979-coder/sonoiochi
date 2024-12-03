@@ -46,6 +46,7 @@ class ProfilerParameters:
         "pcie": (bool, False),
         "sync_enable": (bool, True),
         "data_simplification": (bool, True),
+        "mstx": (bool, False),
         "schedule": (Schedule, Schedule(wait=0, active=1)),
         "on_trace_ready": (Optional[Callable[..., Any]], None)
     }
@@ -104,8 +105,9 @@ class ProfilerParameters:
             "profiler_level": self.profiler_level.value,
             "aicore_metrics": self.aicore_metrics.value,
             "with_stack": self.with_stack,
+            "mstx": self.mstx,
             "cpu_trace": ProfilerActivity.CPU in self.activities,
-            "npu_trace": ProfilerActivity.NPU in self.activities,
+            "npu_trace": ProfilerActivity.NPU in self.activities
         }
 
     def _check_params_type(self) -> None:

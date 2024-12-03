@@ -41,6 +41,7 @@ struct AscendProfilerConfig {
   bool parallelStrategy{false};
   bool cpuTrace{false};
   bool npuTrace{false};
+  bool mstx{false};
   std::string profilerLevel;
   std::string aicoreMetrics;
   std::string outputPath;
@@ -48,7 +49,7 @@ struct AscendProfilerConfig {
 
   AscendProfilerConfig() = default;
   AscendProfilerConfig(uint32_t deviceId, uint32_t rankId, bool profileMemory, bool l2Cache, bool hbmDdr, bool pcie,
-                       bool withStack, bool parallelStrategy, const std::string &profilerLevel,
+                       bool withStack, bool mstx, bool parallelStrategy, const std::string &profilerLevel,
                        const std::string &aicoreMetrics, const std::string &outputPath,
                        const std::string &frameworkDataPath)
       : deviceId(deviceId),
@@ -57,6 +58,7 @@ struct AscendProfilerConfig {
         l2Cache(l2Cache),
         hbmDdr(hbmDdr),
         pcie(pcie),
+        mstx(mstx),
         withStack(withStack),
         parallelStrategy(parallelStrategy),
         profilerLevel(profilerLevel),

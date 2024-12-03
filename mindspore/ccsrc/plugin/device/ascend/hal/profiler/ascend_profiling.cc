@@ -28,6 +28,7 @@
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "plugin/device/ascend/hal/profiler/memory_profiling.h"
 #include "plugin/device/ascend/hal/profiler/parallel_strategy_profiling.h"
+#include "plugin/device/ascend/hal/profiler/mstx_mgr.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "transform/symbol/acl_prof_symbol.h"
 #include "transform/symbol/acl_rt_symbol.h"
@@ -94,6 +95,7 @@ void AscendProfiler::InitAscendProfilerConfig(const std::string &profiling_path,
   config_.cpuTrace = options["cpu_trace"];
   config_.npuTrace = options["npu_trace"];
   config_.outputPath = profiling_path;
+  config_.mstx = options["mstx"];
 
   is_parallel_strategy = config_.parallelStrategy;
 }
@@ -176,6 +178,10 @@ uint64_t AscendProfiler::GetAclProfMask(aclprofAicoreMetrics aicMetrics) {
     mask |= ACL_PROF_TASK_MEMORY;
     MS_LOG(INFO) << "profile_memory is enabled, mask is " << mask;
   }
+  if (config_.mstx) {
+    mask |= ACL_PROF_MSPROFTX;
+    MS_LOG(INFO) << "mstx is enabled, mask is " << mask;
+  }
   return mask;
 }
 
@@ -227,7 +233,11 @@ void AscendProfiler::Start() {
     if (aclRet != ACL_SUCCESS) {
       MS_LOG(EXCEPTION) << "Failed call aclprofStart function. error_code : " << static_cast<int>(aclRet);
     }
+    if (config_.mstx) {
+      MstxMgr::GetInstance().Enable();
+    }
     MS_LOG(INFO) << "Start AscendProfiler npu trace";
+
   }
 
   if (config_.cpuTrace) {
@@ -247,6 +257,9 @@ void AscendProfiler::Stop() {
   MS_LOG(INFO) << "Stop AscendProfiler begin";
 
   if (config_.npuTrace) {
+    if (config_.mstx) {
+      MstxMgr::GetInstance().Disable();
+    }
     aclError aclRet = CALL_ASCEND_API(aclprofStop, aclConfig_);
     if (aclRet != ACL_SUCCESS) {
       MS_LOG(EXCEPTION) << "Failed call aclprofStop function. error_code : " << static_cast<int>(aclRet);
