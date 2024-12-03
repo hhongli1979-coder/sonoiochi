@@ -422,12 +422,16 @@ AnfNodePtr ResolveObjectAndAddToManager(const FuncGraphManagerPtr &manager, cons
   fallback::SetPyObjectToNode(resolved_node, obj);
   return resolved_node;
 }
+}  // namespace
 
 bool IsParameterObject(const py::object &obj) {
-  return py::hasattr(obj, "__parameter__") && py::isinstance<tensor::MetaTensor>(obj);
+  return obj.ptr() != nullptr && py::hasattr(obj, "__parameter__") && py::isinstance<tensor::MetaTensor>(obj);
 }
 
 bool ContainsParameter(const py::object &obj) {
+  if (obj.ptr() == nullptr) {
+    return false;
+  }
   if (IsParameterObject(obj) || py::hasattr(obj, "__parameter_tuple__")) {
     return true;
   }
@@ -453,7 +457,6 @@ bool ContainsParameter(const py::object &obj) {
   }
   return false;
 }
-}  // namespace
 
 bool ResolveObjectToNode(const AnfNodePtr &origin_node, const py::object &obj, AnfNodePtr *const node,
                          bool is_element_obj) {
