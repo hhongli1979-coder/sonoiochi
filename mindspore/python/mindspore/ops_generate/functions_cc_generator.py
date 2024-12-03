@@ -34,6 +34,8 @@ class FunctionsHeaderGenerator(BaseGenerator):
     def generate(self, work_path, op_protos):
         functions_list = []
         for op_proto in op_protos:
+            if op_proto.op_dispatch is None or op_proto.op_dispatch.is_comm_op:
+                continue
             input_args_with_type_str = self._get_input_args(op_proto)
             functions = self.function_interface_template.replace(op_name=op_proto.op_name,
                                                                  input_args=input_args_with_type_str)
@@ -63,6 +65,8 @@ class FunctionsGenerator(BaseGenerator):
         func_include_headers_list = []
         op_call_with_grad_list = []
         for op_proto in op_protos:
+            if op_proto.op_dispatch is None or op_proto.op_dispatch.is_comm_op:
+                continue
             func_include_headers_list.append(
                 self.pyboost_func_include_header_template.replace(operator_name=op_proto.op_name))
             op_call_with_grad_list.append(self._get_function_body(op_proto))

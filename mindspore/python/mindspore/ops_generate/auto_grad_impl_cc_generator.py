@@ -40,11 +40,13 @@ class AutoGradImplGenerator(BaseGenerator):
         auto_grad_reg_list = []
         do_grad_op_list = []
         for op_proto in op_protos:
+            if op_proto.op_dispatch is None or op_proto.op_dispatch.is_comm_op:
+                continue
             auto_grad_reg_list.append(self.auto_grad_reg_template.replace(class_name=op_proto.op_class.name))
             do_grad_op_list.append(self._get_single_do_grad_op(op_proto))
         pyboost_func_h_str = self.AUTO_GRAD_IMPL_CC_TEMPLATE.replace(do_grad_op=do_grad_op_list,
                                                                      auto_grad_reg=auto_grad_reg_list)
-        save_path = os.path.join(work_path, K.MS_OPS_KERNEL_FUNCTIONS_AUTO_GEN_PATH)
+        save_path = os.path.join(work_path, K.PYBOOST_AUTO_GRAD_FUNC_GEN_PATH)
         file_name = "auto_grad_impl.cc"
         save_file(save_path, file_name, pyboost_func_h_str)
 

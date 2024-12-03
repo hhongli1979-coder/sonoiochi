@@ -29,41 +29,6 @@ enum class OpType {
   ${op_enum}
 };
 
-class BACKEND_EXPORT AutoGradFactory {
- public:
-  static AutoGradFactory &Get();
-
-  void Register(OpType op_type, const std::any &grad_function) {
-    auto_grad_functions_[op_type] = grad_function;
-    MS_LOG(DEBUG) << "Register auto grad functions for " << op_type;
-  }
-
-  template <typename Func>
-  Func GetGradFunction(OpType op_type) {
-    auto iter = auto_grad_functions_.find(op_type);
-    if (iter == auto_grad_functions_.end()) {
-      MS_LOG(EXCEPTION) << "Not found auto grad functions for op " << op_type;
-    }
-    return std::any_cast<Func>(iter->second);
-  }
-
- private:
-  AutoGradFactory() = default;
-  ~AutoGradFactory() = default;
-  DISABLE_COPY_AND_ASSIGN(AutoGradFactory);
-
-  std::unordered_map<OpType, std::any> auto_grad_functions_{};
-};
-
-class BACKEND_EXPORT AutoGradRegister {
- public:
-  AutoGradRegister(OpType op_type, const std::any &func) { AutoGradFactory::Get().Register(op_type, func); }
-  ~AutoGradRegister() = default;
-};
-
-#define MS_AUTO_GRAD_REG(OP_TYPE, FUNC) \
-  static const kernel::pyboost::AutoGradRegister g_##FUNC##_AutoGrad_register(OP_TYPE, FUNC);
-
 ${op_grad_func}
 }  // namespace pyboost
 }  // namespace kernel

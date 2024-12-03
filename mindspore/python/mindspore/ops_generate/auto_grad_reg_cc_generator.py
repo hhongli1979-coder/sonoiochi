@@ -36,12 +36,16 @@ class AutoGradRegHeaderGenerator(BaseGenerator):
     def generate(self, work_path, op_protos):
         op_type_enum_list = []
         op_grad_func_list = []
-        for index, op_proto in enumerate(op_protos):
+        index = 0
+        for op_proto in op_protos:
+            if op_proto.op_dispatch is None or op_proto.op_dispatch.is_comm_op:
+                continue
             op_type_enum_list.append(self.op_type_enum_template.replace(class_name=op_proto.op_class.name,
                                                                         enum_val=index))
             grad_func_args_with_type_str = self._get_grad_func_args_with_type_str(op_proto)
             op_grad_func_list.append(self.op_grad_func_template.replace(class_name=op_proto.op_class.name,
                                                                         grad_func_args=grad_func_args_with_type_str))
+            index += 1
 
         pyboost_func_h_str = self.AUTO_GRAD_REG_H_TEMPLATE.replace(op_enum=op_type_enum_list,
                                                                    op_grad_func=op_grad_func_list)
@@ -59,14 +63,3 @@ class AutoGradRegHeaderGenerator(BaseGenerator):
             input_tensor_prt_args_str += f"const {input_dtype} &, "
 
         return self.op_grad_func_args_template.replace(input_tensor_prt_args=input_tensor_prt_args_str.rstrip(', '))
-
-
-class AutoGradRegGenerator(BaseGenerator):
-    def __init__(self):
-        self.AUTO_GRAD_REG_CC_TEMPLATE = template.AUTO_GRAD_REG_CC_TEMPLATE
-
-    def generate(self, work_path, op_protos):
-        pyboost_func_h_str = self.AUTO_GRAD_REG_CC_TEMPLATE.replace()
-        save_path = os.path.join(work_path, K.MS_OPS_KERNEL_FUNCTIONS_AUTO_GEN_PATH)
-        file_name = "auto_grad_reg.cc"
-        save_file(save_path, file_name, pyboost_func_h_str)

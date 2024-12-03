@@ -55,26 +55,16 @@ def gen_pyboost_code(work_path, op_protos, doc_yaml_data, tensor_method_protos, 
 
 
 def call_pyboost_auto_grad_cpp_code_generator(work_path, op_protos):
-    op_list = ["transpose", "addmm", "reshape", "view", "matmul_ext", "add", "contiguous", "dense"]
-    test_op_protos = []
-    for op_proto in op_protos:
-        if op_proto.op_name in op_list:
-            test_op_protos.append(op_proto)
-    call_auto_grad_impl_cc_generator(work_path, test_op_protos)
-    call_auto_grad_reg_cc_generator(work_path, test_op_protos)
-    call_auto_grad_reg_header_generator(work_path, test_op_protos)
-    call_functions_header_generator(work_path, test_op_protos)
-    call_functions_cc_generator(work_path, test_op_protos)
+    call_auto_grad_impl_cc_generator(work_path, op_protos)
+    call_auto_grad_reg_header_generator(work_path, op_protos)
+    call_functions_header_generator(work_path, op_protos)
+    call_functions_cc_generator(work_path, op_protos)
 
 
 def call_auto_grad_impl_cc_generator(work_path, op_protos):
     generator = AutoGradImplGenerator()
     generator.generate(work_path, op_protos)
 
-
-def call_auto_grad_reg_cc_generator(work_path, op_protos):
-    generator = AutoGradRegGenerator()
-    generator.generate(work_path, op_protos)
 
 def call_auto_grad_reg_header_generator(work_path, op_protos):
     generator = AutoGradRegHeaderGenerator()
