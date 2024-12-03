@@ -36,7 +36,7 @@ from pyboost_op_cpp_code_generator import (
 )
 from pyboost_overload_functions_cpp_generator import PyboostOverloadFunctionsGenerator
 from auto_grad_impl_cc_generator import AutoGradImplGenerator
-from auto_grad_reg_cc_generator import AutoGradRegGenerator, AutoGradRegHeaderGenerator
+from auto_grad_reg_cc_generator import AutoGradRegHeaderGenerator
 from functions_cc_generator import FunctionsGenerator, FunctionsHeaderGenerator
 
 
