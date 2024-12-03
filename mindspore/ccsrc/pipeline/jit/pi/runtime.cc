@@ -59,6 +59,7 @@ void AddGuardForParam(const PyFrameWrapper &f, OptGuardPtr guard, bool detach);
 void AddGuardForGlobals(const PyFrameWrapper &f, OptGuardPtr guard, bool detach);
 static void AddGradFlagForParam(const OptGuardPtr &guard, bool detach);
 static void CollectTraceBack(JitCompileResults *c, PyCodeObject *code, bool is_graph_mode);
+static void OptimizeGuard(JitCompileResults *c);
 
 class ByteCodeRunStatistic {
  public:
@@ -548,6 +549,16 @@ static void CollectTraceBack(JitCompileResults *c, PyCodeObject *code, bool is_g
   c->tbs()->PushTbs({name, changed_name, code_size, is_graph_mode});
 }
 
+static void OptimizeGuard(JitCompileResults *c) {
+  c->code()->GetGuard()->Optimize(*(c->conf()), {[c](GuardItemPtr item) -> GuardItemPtr {
+    if (c->code()->GetNativeFunc() != nullptr) {
+      return AdjustGuardItemPass(item, c->code()->GetPhase());
+    } else {
+      return item;
+    }
+  }});
+}
+
 std::string GetFuncGraphPhase(const PyFrameWrapper &frame, const OptCodePtr &oc) {
   PyCodeObject *co = frame.GetCode().ptr();
   const char *co_name = frame.GetCode().Name();
@@ -845,9 +856,7 @@ static bool JitCompile(PyThreadState *tstate, JitCompileResults *c) {
     GraphCompile(c, frame);
   }
 
-  c->code()->GetGuard()->Optimize(*(c->conf()), {[c](GuardItemPtr item) -> GuardItemPtr {
-    return AdjustGuardItemPass(item, c->code()->GetPhase());
-  }});
+  OptimizeGuard(c);
 
   CollectTraceBack(c, c->code()->GetPythonCode(), c->code()->GetNativeFunc() != nullptr);
 

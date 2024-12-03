@@ -48,5 +48,5 @@ def test_guard_for_const_value():
     c = func(a, b)
     match_array(c, Tensor([3,4]))
     update_pijit_default_config(enable_guard_async_large_value=False)
-    jcr = get_code_extra(func)
+    jcr = get_code_extra(func.__wrapped__)
     assert jcr["compile_count_"] == 3

@@ -349,7 +349,6 @@ GuardItemPtr AdjustGuardItemPass(GuardItemPtr item, const std::string &phase) {
       bool broaden;
       GraphUtils::LoadParamInfo(params[i], &idx, &broaden);
       if (index == idx) {
-        const AbstractBasePtr abs = params[i]->abstract();
         if (broaden == item->GuardValue()) {
           MS_LOG(WARNING) << "The type of guard item mismatch the parameter built in graph!";
           auto ret = GuardEqual(rt, !item->GuardValue());

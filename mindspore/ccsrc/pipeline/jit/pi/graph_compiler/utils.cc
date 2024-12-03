@@ -256,7 +256,7 @@ void GraphUtils::LoadParamInfo(AnfNodePtr param, int *pindex, bool *pbroaden) {
   std::string name = std::static_pointer_cast<Parameter>(param)->name();
   size_t len_exclude_broaden = name.size() - 1;
   bool broaden = name.at(len_exclude_broaden) == '1' ? true : false;
-  int index = name.substr(0, len_exclude_broaden - 1);
+  int index = std::stoi(name.substr(0, len_exclude_broaden - 1));
   if (pindex != nullptr) {
     *pindex = index;
   }
