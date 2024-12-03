@@ -22,7 +22,7 @@ from template import Template
 import gen_constants as K
 from gen_utils import save_file
 from base_generator import BaseGenerator
-from pyboost_utils import is_optional_param, get_input_dtype
+from pyboost_utils import is_optional_param, get_input_dtype, get_return_type
 
 
 class FunctionsHeaderGenerator(BaseGenerator):
@@ -80,11 +80,12 @@ class FunctionsGenerator(BaseGenerator):
     def _get_function_body(self, op_proto):
         input_args = self._get_input_args(op_proto, False)
         input_args_with_type = self._get_input_args(op_proto, True)
-
+        return_type_str = self._get_return_type_str(op_proto)
         return self.FUNCTION_BODY_TEMPLATE.replace(op_name=op_proto.op_name,
                                                    class_name=op_proto.op_class.name,
                                                    input_args=input_args,
-                                                   input_args_with_type=input_args_with_type)
+                                                   input_args_with_type=input_args_with_type,
+                                                   return_type=return_type_str)
 
     def _get_input_args(self, op_proto, has_type):
         args_list = []
@@ -95,3 +96,27 @@ class FunctionsGenerator(BaseGenerator):
             else:
                 args_list.append(op_arg.arg_name)
         return args_list
+
+
+    def _get_return_type_str(self, op_proto):
+        returns_type = []
+        type_convert_to_base = {
+            'std::vector<tensor::TensorPtr>': 'std::vector<tensor::BaseTensorPtr>',
+            'tensor::TensorPtr': 'tensor::BaseTensorPtr'
+        }
+        for return_obj in op_proto.op_returns:
+            temp_return = get_return_type(return_obj.arg_dtype)
+            if temp_return in type_convert_to_base:
+                returns_type.append(type_convert_to_base[temp_return])
+            else:
+                raise Exception("Not return found")
+        if len(returns_type) == 1:
+            cpp_func_return = returns_type[0]
+        elif len(returns_type) > 1:
+            cpp_func_return = "std::tuple<"
+            cpp_func_return += ','.join(s for s in returns_type)
+            cpp_func_return += ">"
+        else:
+            raise Exception("Not return found")
+        return cpp_func_return
+

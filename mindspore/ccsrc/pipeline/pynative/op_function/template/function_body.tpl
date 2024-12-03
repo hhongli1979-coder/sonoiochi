@@ -1,4 +1,4 @@
-tensor::BaseTensorPtr ${op_name}(${input_args_with_type}) {
+${return_type} ${op_name}(${input_args_with_type}) {
   MS_LOG(DEBUG) << "In ${op_name} function";
   static bool no_bprop_expander =
     expander::bprop::BpropIRBuilderFactory::Instance().GetBuilder(prim::kPrim${class_name}->name()) == nullptr;

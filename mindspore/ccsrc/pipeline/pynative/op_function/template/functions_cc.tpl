@@ -18,7 +18,7 @@
 #include "utils/ms_utils.h"
 #include "mindspore/ops/kernel/functions/auto_grad_reg.h"
 #include "mindspore/ops/kernel/functions/auto_grad_guard.h"
-#include "mindspore/ops/kernel/functions/functions.h"
+#include "mindspore/ops/kernel/functions/auto_generate/functions.h"
 #include "frontend/expander/bprop/bprop_irbuilder.h"
 ${pyboost_op_header_include}
 
