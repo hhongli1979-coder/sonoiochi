@@ -183,10 +183,7 @@ void AscendDeviceAddress::SyncMemory(void *dst, const void *src, uint64_t size, 
 
   // Only apply asynchronous copy in Pynative && ACL_MEMCPY_HOST_TO_DEVICE mode
   if (execution_mode != kPynativeMode || kind != ACL_MEMCPY_HOST_TO_DEVICE) {
-    auto ret = runtime_instance->SyncStream();
-    if (!ret) {
-      MS_LOG(EXCEPTION) << "Sync stream error!";
-    }
+    SyncStream(stream_id());
     if (!common::IsNeedProfileMemory()) {
       auto ret_rt_memcpy = CALL_ASCEND_API(aclrtMemcpy, dst, size, src, size, kind);
       if (ret_rt_memcpy != ACL_ERROR_NONE) {
@@ -379,7 +376,7 @@ bool AscendDeviceAddress::SyncDeviceToHost(size_t size, void *const host_ptr) co
   MS_EXCEPTION_IF_NULL(host_ptr);
   std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
   BindDevice();
-  SyncStream();
+  SyncStream(stream_id());
   if (!MoveToDevice(false)) {
     MS_LOG(WARNING) << "Move data to device failed, check previous log for details.";
   }
@@ -406,7 +403,7 @@ bool AscendDeviceAddress::SyncDeviceToHost(const ShapeVector &shape, size_t size
     return true;
   }
   BindDevice();
-  SyncStream();
+  SyncStream(stream_id());
   if (!MoveToDevice(false)) {
     MS_LOG(WARNING) << "Move data to device failed, check previous log for details.";
   }
@@ -501,7 +498,7 @@ bool AscendDeviceAddress::SyncDeviceToHostAndConvertFormatBasedOnTransData(const
     launch_transdata_->LaunchOpKernel();
   }
 
-  SyncStream();
+  SyncStream(stream_id());
   auto output_addr_vec = launch_transdata_->GetKernelOutputAddr();
   if (output_addr_vec.size() != 1) {
     launch_transdata_->FreeDeviceMem();
@@ -717,7 +714,7 @@ bool AscendDeviceAddress::SyncDeviceToDevice(const ShapeVector &shape, size_t si
   if (!ret) {
     return ret;
   }
-  SyncStream();
+  SyncStream(stream_id());
   return true;
 }
 
@@ -921,6 +918,12 @@ void AscendDeviceAddress::ClearDeviceMemory() {
 
 void AscendDeviceAddress::CopyDeviceToHost(void *dst, uint64_t size) const {
   MS_EXCEPTION_IF_NULL(dst);
+  void *real_addr = GetDevicePtr();
+  if (address_common_->tensor_storage_info_ != nullptr) {
+    auto offset_size = GetDataTypeSize(type_id()) * address_common_->tensor_storage_info_->storage_offset;
+    real_addr = static_cast<char *>(real_addr) + offset_size;
+    MS_LOG(DEBUG) << "DST offset size " << offset_size;
+  }
   const auto hete_info = kernel_tensor_ == nullptr ? nullptr : kernel_tensor_->heterogeneous_info();
   if (hete_info != nullptr) {
     if (hete_info->host_ptr_ == nullptr) {
@@ -933,7 +936,7 @@ void AscendDeviceAddress::CopyDeviceToHost(void *dst, uint64_t size) const {
     SyncMemory(dst, hete_info->host_ptr_, size, ACL_MEMCPY_HOST_TO_HOST);
   } else {
     MS_EXCEPTION_IF_NULL(GetDevicePtr());
-    SyncMemory(dst, GetDevicePtr(), size, ACL_MEMCPY_DEVICE_TO_HOST);
+    SyncMemory(dst, real_addr, size, ACL_MEMCPY_DEVICE_TO_HOST);
   }
 }
 
@@ -1129,7 +1132,7 @@ bool AscendDeviceAddress::DumpMemToFile(const std::string &filepath, const std::
   } else {
     auto host_tmp = std::vector<uint8_t>(GetSize());
     BindDevice();
-    SyncStream();
+    SyncStream(stream_id());
     auto ret_rt_memcpy =
       CALL_ASCEND_API(aclrtMemcpy, host_tmp.data(), GetSize(), GetDevicePtr(), GetSize(), ACL_MEMCPY_DEVICE_TO_HOST);
     if (ret_rt_memcpy != ACL_ERROR_NONE) {
