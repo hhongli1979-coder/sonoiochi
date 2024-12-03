@@ -24,12 +24,12 @@ import multiprocessing
 
 from mindspore import log as logger
 from mindspore.train import Callback
-from mindspore.profiler import Profiler
-from mindspore.profiler import ProfilerLevel
+from mindspore.profiler import Profiler, tensor_board_trace_handler, schedule
 from mindspore.communication import get_rank
 from mindspore.profiler.parser.ascend_analysis.file_manager import FileManager
 from mindspore.profiler.parser.ascend_analysis.path_manager import PathManager
 from mindspore.profiler.profiler_interface import ProfilerInterface
+from mindspore.profiler.common.constant import ProfilerActivity, ProfilerLevel
 
 
 def get_real_rank():
@@ -49,17 +49,16 @@ class DynamicProfilerArgs:
     """
     Data class for dynamic profile config.
     """
-    FMT = "iiiiii?????"
+    FMT = "iiiiii????"
     SIZE = struct.calcsize(FMT)
 
     def __init__(self,
                  start_step: int = -1,
                  stop_step: int = -1,
                  aicore_metrics: int = -1,
-                 profiler_level: int = -1,
-                 profile_framework: int = -1,
+                 profiler_level: int = 0,
                  analyse_mode: int = -1,
-                 profile_communication: bool = False,
+                 activities: int = 0,
                  parallel_strategy: bool = False,
                  with_stack: bool = False,
                  data_simplification: bool = True,
@@ -69,9 +68,8 @@ class DynamicProfilerArgs:
         self._stop_step = stop_step
         self._aicore_metrics = aicore_metrics
         self._profiler_level = profiler_level
-        self._profile_framework = profile_framework
         self._analyse_mode = analyse_mode
-        self._profile_communication = profile_communication
+        self._activities = activities
         self._parallel_strategy = parallel_strategy
         self._with_stack = with_stack
         self._data_simplification = data_simplification
@@ -93,24 +91,16 @@ class DynamicProfilerArgs:
             self._aicore_metrics = -1
 
         if not isinstance(self._profiler_level, int):
-            logger.warning("profiler_level should be int type, profiler_level will be reset to -1.")
-            self._profiler_level = -1
-
-        if not isinstance(self._profile_framework, int):
-            logger.warning("profile_framework should be int type, profile_framework will be reset to -1.")
-            self._profile_framework = -1
+            logger.warning("profiler_level should be int type, profiler_level will be reset to 0.")
+            self._profiler_level = 0
 
         if not isinstance(self._analyse_mode, int):
             logger.warning("analyse_mode should be int type, analyse_mode will be reset to -1.")
             self._analyse_mode = -1
 
-        if not isinstance(self._profile_communication, bool):
-            logger.warning("profile_communication should be bool type, profile_communication will be reset to False.")
-            self._profile_communication = False
-
-        if not isinstance(self._parallel_strategy, bool):
-            logger.warning("parallel_strategy should be bool type, parallel_strategy will be reset to False.")
-            self._parallel_strategy = False
+        if not isinstance(self._activities, int):
+            logger.warning("activities should be int type, activities will be reset to 0.")
+            self._activities = 0
 
         if not isinstance(self._with_stack, bool):
             logger.warning("with_stack should be bool type, with_stack will be reset to False.")
@@ -163,7 +153,7 @@ class DynamicProfilerArgs:
     def args(self):
         """ get all args in DynamicProfilerArgs."""
         self._profiler_level = self._convert_profiler_level(self._profiler_level)
-        self._profile_framework = self._convert_profile_framework(self._profile_framework)
+        self._activities = self._convert_activities(self._activities)
         not_supported_args = ['_start_step', '_stop_step', '_analyse_mode', '_is_valid']
         res = {}
         for key, value in self.__dict__.items():
@@ -200,15 +190,17 @@ class DynamicProfilerArgs:
             return ProfilerLevel.Level1
         if profiler_level == 2:
             return ProfilerLevel.Level2
-        return None
+        return ProfilerLevel.Level0
 
-    def _convert_profile_framework(self, profile_framework: int) -> str:
-        """ convert profile_framework to real args in Profiler."""
-        if profile_framework == 0:
-            return "time"
-        if profile_framework == 1:
-            return "all"
-        return None
+    def _convert_activities(self, activities: int) -> ProfilerLevel:
+        """ convert activities to real args in Profiler."""
+        if activities == 0:
+            return [ProfilerActivity.CPU, ProfilerActivity.NPU]
+        if activities == 1:
+            return [ProfilerActivity.CPU]
+        if activities == 2:
+            return [ProfilerActivity.NPU]
+        return [ProfilerActivity.CPU, ProfilerActivity.NPU]
 
 
 class DynamicProfilerMonitorBase(Callback):
@@ -241,6 +233,9 @@ class DynamicProfilerMonitorBase(Callback):
         self._last_stop_step = None
         self._is_create_process = None
         self._is_started = False
+        self._start_step = 0
+        self._stop_step = 0
+        self._step_num = 0
 
         self._init_cfg_json()
         self._create_shm()
@@ -317,6 +312,46 @@ class DynamicProfilerMonitorBase(Callback):
                 self._profiler = None
                 self._is_started = False
                 print_msg(f"Rank {self._rank_id} Dynamic profiler stop at step {step_num}")
+
+    def step(self):
+        """
+        Step the dynamic profiler.
+        """
+        self._step_num += 1
+        prof_args = self._get_prof_args()
+
+        if not prof_args.is_valid:
+            logger.error("Dynamic profile json is not valid, please check the json file.")
+            return
+
+        if prof_args.start_step == -1 or prof_args.stop_step == -1:
+            return
+
+        # Skips the number of steps less than start_step
+        if self._step_num < prof_args.start_step:
+            return
+
+        if self._start_step != prof_args.start_step or self._stop_step != prof_args.stop_step:
+            # Update new start_step and stop_step
+            self._start_step = prof_args.start_step
+            self._stop_step = prof_args.stop_step
+            if self._start_step >= 0 and 0 <= self._start_step < self._stop_step:
+                prof_path = os.path.join(self._output_path,
+                                         f"rank{self._rank_id}_start{self._start_step}_stop{self._stop_step}")
+                self._profiler = Profiler(output_path=prof_path,
+                                          schedule=schedule(wait=0, warm_up=0,
+                                                            active=self._stop_step - self._start_step + 1,
+                                                            repeat=1,
+                                                            skip_first=1),
+                                          on_trace_ready=tensor_board_trace_handler,
+                                          **prof_args.args)
+            else:
+                self._profiler = None
+                logger.error("Both stop_step and start_step must be greater than zero, "
+                             "and stop_step must be greater than start_step!")
+
+        if self._profiler:
+            self._profiler.step()
 
     def on_train_end(self, run_context):
         """
@@ -431,6 +466,7 @@ if sys.version_info >= (3, 8):
     from multiprocessing import shared_memory
     from unittest.mock import patch
 
+
     class DynamicProfilerMonitor(DynamicProfilerMonitorBase):
         r"""
         This class to enable the dynamic profile monitoring of MindSpore neural networks.
@@ -494,7 +530,7 @@ if sys.version_info >= (3, 8):
             # stop profiler when stop_step over all train step
             if self._profiler:
                 self._profiler.stop()
-                self._profiler._ascend_profiler.finalize()
+                ProfilerInterface.finalize()
                 self._profiler = None
                 logger.warning("Rank %d Dynamic profiler stop at end of training", self._rank_id)
 
@@ -550,6 +586,7 @@ if sys.version_info >= (3, 8):
 else:
     import mmap
     import stat
+
 
     class DynamicProfilerMonitor(DynamicProfilerMonitorBase):
         r"""
@@ -623,7 +660,7 @@ else:
             # stop profiler when stop_step over all train step
             if self._profiler:
                 self._profiler.stop()
-                self._profiler._ascend_profiler.finalize()
+                ProfilerInterface.finalize()
                 self._profiler = None
                 logger.warning("Rank %d Dynamic profiler stop at end of training", self._rank_id)
 
