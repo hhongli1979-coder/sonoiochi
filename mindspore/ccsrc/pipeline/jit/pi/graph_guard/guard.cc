@@ -745,37 +745,50 @@ std::string OptGuard::ToString() const {
   return s.str();
 }
 
-OptGuardPtr OptGuard::Optimize() {
-  bool need_update = false;
-  for (size_t i = 0; i < guardList_.size(); ++i) {
-    auto old_item = guardList_[i];
-    auto new_item = old_item->Optimize();
-    if (new_item != nullptr) {
-      guardList_[i] = new_item;
-      guardMap_.erase(old_item->Info().Id());
-      guardMap_[new_item->Info().Id()] = new_item;
-      need_update = true;
-    }
-  }
-  if (need_update) {
-    info_ = nullptr;
-    Info();
-    return shared_from_this();
-  } else {
+static GuardItemPtr FilterConstItem(GuardItemPtr item) {
+  if (item->GetTrace()->IsConst()) {
     return nullptr;
+  } else {
+    return item;
   }
 }
 
-void OptGuard::FilterConstItem() {
-  for (size_t i = 0; i < guardList_.size();) {
-    auto item = guardList_[i];
-    if (item->GetTrace()->IsConst()) {
-      guardList_.erase(guardList_.begin() + i);
-      guardMap_.erase(item->Info().Id());
-    } else {
-      i++;
+static GuardItemPtr RelaxGuardItem(GuardItemPtr item, const GraphJitConfig &conf) {
+  if (conf.getIntConfig(GraphJitConfig::kGuardRelaxCount) > 0) {
+    auto new_item = item->Optimize();
+    if (new_item != nullptr) {
+      return new_item;
     }
   }
+  return item;
+}
+
+void OptGuard::Optimize(const GraphJitConfig &conf, const GuardOptPasses &passes) {
+  GuardOptPasses all_passes;
+  all_passes.push_back([&conf](GuardItemPtr item) -> GuardItemPtr { return RelaxGuardItem(item, conf); });
+  all_passes.insert(all_passes.end(), passes.begin(), passes.end());
+  all_passes.push_back(FilterConstItem);
+  for (auto pass : all_passes) {
+    for (size_t i = 0; i < guardList_.size();) {
+      auto orig_item = guardList_[i];
+      auto new_item = pass(orig_item);
+      if (new_item == nullptr) {
+        guardList_.erase(guardList_.begin() + i);
+        guardMap_.erase(orig_item->Info().Id());
+      } else if (new_item.get() != orig_item.get()) {
+        guardList_[i] = new_item;
+        guardMap_.erase(orig_item->Info().Id());
+        guardMap_[new_item->Info().Id()] = new_item;
+        i++;
+      } else {
+        guardMap_.erase(orig_item->Info().Id());
+        guardMap_[new_item->Info().Id()] = new_item;
+        i++;
+      }
+    }
+  }
+  info_ = nullptr;
+  Info();
 }
 
 }  // namespace pijit

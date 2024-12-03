@@ -843,13 +843,7 @@ static bool JitCompile(PyThreadState *tstate, JitCompileResults *c) {
     GraphCompile(c, frame);
   }
 
-  if (c->conf()->getIntConfig(GraphJitConfig::kGuardRelaxCount) > 0) {
-    auto guard = c->code()->GetGuard()->Optimize();
-    if (guard != nullptr) {
-      c->code()->SetGuard(guard);
-    }
-  }
-  c->code()->GetGuard()->FilterConstItem();
+  c->code()->GetGuard()->Optimize(*(c->conf()), {});
 
   CollectTraceBack(c, c->code()->GetPythonCode(), c->code()->GetNativeFunc() != nullptr);
 
