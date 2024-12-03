@@ -379,6 +379,8 @@ deprecated_tensor_method_map = {
     # 186
     "addcdiv": "deprecated_tensor_addcdiv",
 
+    # 187
+    "renorm": "deprecated_tensor_renorm",    
     # 501
     "addbmm": "deprecated_tensor_addbmm",
     # 931

@@ -1,0 +1,21 @@
+#renorm_ext
+renorm_ext:
+  args:
+    input:
+      dtype: tensor
+    p:
+      dtype: number
+    dim:
+      dtype: int
+    maxnorm:
+      dtype: number
+  returns:
+    output:
+      dtype: tensor
+  class:
+    name: RenormExt
+  function:
+    name: renorm_ext
+  dispatch:
+    enable: True
+    Ascend: RenormExtAscend
