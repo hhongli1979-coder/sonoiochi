@@ -27,7 +27,7 @@ namespace kernel {
 namespace pyboost {
 inline const std::string &GetDeviceTarget() { return OpGlobalStatus::Get().device_target(); }
 
-using BaseTensorPtr = std::shared_prt<tensor::BaseTensor>;
+using BaseTensorPtr = std::shared_ptr<tensor::BaseTensor>;
 
 inline bool NeedAutoGrad() {
   MS_LOG(DEBUG) << "require grad " << OpGlobalStatus::Get().RequireGrad() << " splice grad "
