@@ -361,7 +361,7 @@ from mindspore.ops.auto_generate import isneginf_ext
 from mindspore.ops.function.math_func import median
 
 # 156
-
+from mindspore.ops.auto_generate import renorm_ext
 # 157
 
 # 158
@@ -1412,7 +1412,8 @@ def tensor_median_dim(input, dim=-1, keepdim=False):
     return median(input, dim, keepdim)
 
 # 156
-
+def tensor_renorm(input, p, dim, maxnorm):
+    return renorm_ext(input, p, dim, maxnorm)
 # 157
 
 # 158

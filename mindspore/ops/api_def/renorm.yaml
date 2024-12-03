@@ -1,0 +1,7 @@
+renorm:
+  op_yaml: renorm_ext_op.yaml
+  py_method: tensor_renorm # callback to python function "def tensor_renorm"
+  Ascend: pyboost
+  CPU: pyboost
+  GPU: pyboost
+  interface: tensor

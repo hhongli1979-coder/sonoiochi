@@ -1,0 +1,16 @@
+#operator equal_scalar
+equal_scalar:
+  args:
+    input:
+      dtype: tensor
+    other:
+      dtype: number
+  returns:
+    output:
+      dtype: tensor
+  class:
+    name: EqualScalar
+  function:
+    disable: True
+  dispatch:
+    enable: True
