@@ -19,23 +19,33 @@ def case_actuators(func, *args, **kwargs):
     except (AssertionError, RuntimeError):
         flag_result = False
         with open(log_file_name, "a") as f:
-            f.writelines(f"{func.__name__} fail {args} {kwargs}")
+            f.writelines(f"{func.__name__} fail {args} {kwargs}\n")
             traceback.print_exc(file=f)
     except (IOError, ValueError, EnvironmentError, ZeroDivisionError) as e:
         flag_result = False
         with open(log_file_name, "a") as f:
-            f.writelines(f"{func.__name__} fail {args} {kwargs}")
+            f.writelines(f"{func.__name__} fail {args} {kwargs}\n")
             f.writelines(str(e))
     except Exception as e:
         flag_result = False
         with open(log_file_name, "a") as f:
-            f.writelines(f"{func.__name__} fail {args} {kwargs}")
+            f.writelines(f"{func.__name__} fail {args} {kwargs}\n")
             f.writelines(str(e))
     finally:
         if not flag_result:
             with open(log_file_name, "r") as f:
-                print(f.readlines())
+                print(f.read())
     return flag_result
+
+
+def get_max_worker():
+    """
+    Feature: get max workers number function.
+    Description: get max workers number function.
+    Expectation: expect correct result int.
+    """
+    max_worker_cnt = os.getenv("MS_DEV_ST_PARALLEL_RUN_COUNT", "8")
+    return int(max_worker_cnt)
 
 
 def run_cases_multi_process(test_case_list):
@@ -44,7 +54,7 @@ def run_cases_multi_process(test_case_list):
     Description: multiprocess function.
     Expectation: expect correct result list which members is bool.
     """
-    max_worker_cnt = os.getenv("MS_DEV_ST_PARALLEL_RUN_COUNT", 8)
+    max_worker_cnt = get_max_worker()
     with ProcessPoolExecutor(max_workers=max_worker_cnt) as executor:
         all_task = [executor.submit(case_actuators, *p) for p in test_case_list]
         return [future.result() for future in as_completed(all_task)]
