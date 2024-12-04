@@ -109,6 +109,7 @@ bool AscendCommunicationGroup::Finalize() {
 }
 
 bool AscendCommunicationGroup::InitializeByRootInfo(void *root_info, uint32_t group_size, uint32_t group_rank) {
+
   MS_LOG(INFO) << "Start to initialize communicator by HcclCommInitRootInfo for " << name_;
   unique_id_ = *(static_cast<HcclRootInfo *>(root_info));
   if (HcclCommInitRootInfo(static_cast<uint32_t>(group_size), &unique_id_, static_cast<uint32_t>(group_rank), &comm_) !=
