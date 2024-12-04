@@ -2395,6 +2395,9 @@ DfGraphConvertor &DfGraphConvertor::BuildGraph(const std::string &name) {
     if (IsInitDataSetQueueNode(it)) {
       is_initdata_graph = true;
     }
+    if (IsPrimitiveCNode(it, prim::kPrimCustom)) {
+      common::SetEnv("IGNORE_INFER_ERROR", "1");
+    }
   }
   auto manager = anf_graph_->manager();
   if (manager == nullptr) {
