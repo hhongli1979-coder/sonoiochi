@@ -334,6 +334,21 @@ void AscendProfiler::StepStop() {
   aclStream_ = nullptr;
 }
 
+void AscendProfiler::MstxMark(const std::string &message, void *stream) {
+    MS_LOG(INFO) << "Ascend mstx mark, message: " << message;
+    MstxMgr::GetInstance().Mark(message.c_str(), stream);
+}
+
+int AscendProfiler::MstxRangeStart(const std::string &message, void *stream) {
+    MS_LOG(INFO) << "Ascend mstx range start, message: " << message;
+    return MstxMgr::GetInstance().RangeStart(message.c_str(), stream);
+}
+
+void AscendProfiler::MstxRangeEnd(int range_id) {
+    MS_LOG(INFO) << "Ascend mstx range end, range_id: " << range_id;
+    MstxMgr::GetInstance().RangeEnd(range_id);
+}
+
 }  // namespace ascend
 }  // namespace profiler
 }  // namespace mindspore
