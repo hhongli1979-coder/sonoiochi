@@ -22,6 +22,7 @@
 #include <limits>
 #include <utility>
 #include <vector>
+#include <memory>
 #include "pybind11/numpy.h"
 #include "pybind11/pytypes.h"
 #include "ir/map_tensor.h"
@@ -589,9 +590,10 @@ class TensorIndex final {
   // This is the c++ version of get_stride_info_from_tuple in
   // "mindspore/python/mindspore/ops/composite/multitype_ops/_constexpr_utils.py"
   // Get stride info from a tuple
-  static py::tuple GenerateNonZeroIndex(const ShapeVector &data_shape, const TensorPyPtr &tensor_index, bool check_align);
+  static py::tuple GenerateNonZeroIndex(const ShapeVector &data_shape, const TensorPyPtr &tensor_index,
+                                        bool check_align);
   static std::vector<TensorPyPtr> GenerateNonZeroIndexTensorList(const ShapeVector &data_shape,
-                                                               const TensorPyPtr &tensor_index, bool check_align);
+                                                                 const TensorPyPtr &tensor_index, bool check_align);
   static std::tuple<std::vector<std::vector<int64_t>>, std::vector<int64_t>> GetStrideInfoFromTuple(
     const ShapeVector &data_shape, const std::vector<TensorIndex> &tuple_index);
   static bool TensorGetitemByTupleParseTensorIndex(const ShapeVector &data_shape, const TensorPyPtr &tensor_index,

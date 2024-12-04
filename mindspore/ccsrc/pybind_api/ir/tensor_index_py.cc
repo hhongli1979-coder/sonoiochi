@@ -15,13 +15,14 @@
  */
 
 #include "pybind_api/ir/tensor_index_py.h"
+
 #include <pybind11/stl.h>
-#include <memory>
 #include <string>
 #include <algorithm>
 #include <utility>
 #include <vector>
 #include <functional>
+
 #include "pybind11/pytypes.h"
 #include "pipeline/jit/ps/parse/parse_base.h"
 #include "utils/hash_set.h"

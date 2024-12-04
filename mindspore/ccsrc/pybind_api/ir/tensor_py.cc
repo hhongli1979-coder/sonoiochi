@@ -17,6 +17,7 @@
 #include "pybind_api/ir/tensor_py.h"
 
 #include <utility>
+#include <algorithm>
 
 #include "include/common/pybind_api/api_register.h"
 #include "abstract/abstract_value.h"
