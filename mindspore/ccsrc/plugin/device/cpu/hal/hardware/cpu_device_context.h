@@ -54,6 +54,8 @@ class CPUDeviceResManager : public DeviceResManager {
   tensor::TensorPtr GetSliceByPaddingShapeHandle(const tensor::TensorPtr &first_tensor, size_t start,
                                                  size_t end) override;
 
+  void ReuseDataPtr(const tensor::TensorPtr &dst, const tensor::TensorPtr &src, size_t offset) override;
+
   bool LoadCollectiveCommLib() override;
 
   void MoveTo(const tensor::TensorPtr &src_tensor, const tensor::TensorPtr &dst_tensor, const std::string &to,

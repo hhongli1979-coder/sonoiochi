@@ -412,6 +412,10 @@ tensor::TensorPtr GPUDeviceResManager::GetSliceByPaddingShapeHandle(const tensor
   return tensor;
 }
 
+void GPUDeviceResManager::ReuseDataPtr(const tensor::TensorPtr &dst, const tensor::TensorPtr &src, size_t offset) {
+  MS_LOG(EXCEPTION) << "Unimplemented interface. Only supported on Ascend, got GPU";
+}
+
 // Relevant function to manage memory statistics
 size_t GPUDeviceResManager::GetTotalMemStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);

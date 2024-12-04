@@ -29,6 +29,10 @@ py::object AllocDeviceMemoryForTensorList(const py::object &tensor_list, bool en
 py::object GetSliceByTensorListIndexHandle(const py::object &object, const py::object &before_size_obj,
                                            const py::object &after_size_obj, size_t start, size_t end);
 py::object GetSliceByPaddingShapeHandle(const py::object &object, size_t start, size_t end);
+
+// Reuse src tensor's device ptr by dst tensor
+void ReuseDataPtr(const py::object &dst, const py::object &src, size_t offset);
+
 }  // namespace hal
 }  // namespace mindspore
 
