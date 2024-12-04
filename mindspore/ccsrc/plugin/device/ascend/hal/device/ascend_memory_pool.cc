@@ -93,25 +93,36 @@ void FillTidAndPid(const std::unique_ptr<AscendMemoryTimeEvent> &ascend_mmemory_
 
 std::vector<uint8_t> AscendMemoryTimeEvent::encode() {
   std::vector<uint8_t> result;
-  EncodeIntoUInt8(device_id, &result);
-  EncodeIntoUInt8(memory_time_event_->created_at_, &result);
-  EncodeIntoUInt8(reinterpret_cast<size_t>(memory_time_event_->addr_), &result);
-  EncodeIntoUInt8(memory_time_event_->size_, &result);
-  EncodeIntoUInt8(memory_time_event_->from_persistent_, &result);
-  EncodeIntoUInt8(memory_time_event_->is_persistent_, &result);
-  EncodeIntoUInt8(memory_time_event_->stream_id_, &result);
-  EncodeIntoUInt8(memory_time_event_->run_mode_, &result);
-  EncodeIntoUInt8(memory_time_event_->used_size_, &result);
-  EncodeIntoUInt8(memory_time_event_->peak_size_, &result);
-  EncodeIntoUInt8(memory_time_event_->alloc_size_, &result);
-  EncodeIntoUInt8(memory_time_event_->used_by_event_size_, &result);
-  EncodeIntoUInt8(memory_time_event_->eager_free_size_, &result);
+  EncodeIntoUInt8<int32_t>(device_id, &result);
+  EncodeIntoUInt8<uint64_t>(tid_, &result);
+  EncodeIntoUInt8<uint64_t>(pid_, &result);
+  EncodeIntoUInt8<uint64_t>(memory_time_event_->created_at_, &result);
+  EncodeIntoUInt8<size_t>(reinterpret_cast<size_t>(memory_time_event_->addr_), &result);
+  EncodeIntoUInt8<size_t>(memory_time_event_->size_, &result);
+  EncodeIntoUInt8<size_t>(memory_time_event_->used_size_, &result);
+  EncodeIntoUInt8<size_t>(memory_time_event_->peak_size_, &result);
+  EncodeIntoUInt8<size_t>(memory_time_event_->alloc_size_, &result);
+  EncodeIntoUInt8<size_t>(memory_time_event_->used_by_event_size_, &result);
+  EncodeIntoUInt8<size_t>(memory_time_event_->eager_free_size_, &result);
+  EncodeIntoUInt8<size_t>(reinterpret_cast<size_t>(stream_ptr_), &result);
+  EncodeIntoUInt8<uint32_t>(memory_time_event_->stream_id_, &result);
+  EncodeIntoUInt8<uint8_t>(memory_time_event_->from_persistent_, &result);
+  EncodeIntoUInt8<uint8_t>(memory_time_event_->is_persistent_, &result);
+  EncodeIntoUInt8<uint8_t>(memory_time_event_->run_mode_, &result);
+  EncodeIntoUInt8<uint8_t>(memory_time_event_->alloc_type_, &result);
   EncodeStringIntoUInt8(memory_time_event_->owner_, &result);
-  EncodeIntoUInt8(memory_time_event_->alloc_type_, &result);
-  EncodeIntoUInt8(reinterpret_cast<size_t>(stream_ptr_), &result);
-  EncodeIntoUInt8(tid_, &result);
-  EncodeIntoUInt8(pid_, &result);
-  return result;
+
+  std::vector<uint8_t> tlv_result;
+  uint16_t data_type = static_cast<uint16_t>(profiler::ascend::OpRangeDataType::NAME);
+  for (size_t i = 0; i < sizeof(uint16_t); i++) {
+    (void)tlv_result.emplace_back(data_type >> (i * 8) & 0xff);
+  }
+  uint32_t length = result.size();
+  for (size_t i = 0; i < sizeof(uint32_t); i++) {
+    (void)tlv_result.emplace_back(length >> (i * 8) & 0xff);
+  }
+  tlv_result.insert(tlv_result.end(), result.cbegin(), result.cend());
+  return tlv_result;
 }
 
 DefaultEnhancedAscendMemoryPool::DefaultEnhancedAscendMemoryPool(const DefaultAscendMemoryPoolPtr &instance)
@@ -214,7 +225,8 @@ std::vector<DeviceMemPtr> DefaultEnhancedAscendMemoryPool::AllocContinuousTensor
 
 void DefaultEnhancedAscendMemoryPool::FreeTensorMem(const DeviceMemPtr &device_addr) {
   MS_LOG(DEBUG) << "Free tensor mem, device addr : " << device_addr << ".";
-  instance_->FreeTensorMem(device_addr);
+  LockGuard lock(instance_->lock());
+  DoFreeTensorMem(device_addr);
 }
 
 bool DefaultEnhancedAscendMemoryPool::DoFreeTensorMem(const DeviceMemPtr &device_addr) {
@@ -324,6 +336,40 @@ const std::pair<size_t, size_t> DefaultEnhancedAscendMemoryPool::FreeIdleMemsByE
   }
   return {eager_free_size, real_free_size};
 }
+
+bool DefaultEnhancedAscendMemoryPool::WaitEvent(int64_t task_id_on_stream, uint32_t user_stream_id,
+                                                uint32_t memory_stream_id) override {
+  LockGuard lock(lock());
+  auto key = std::make_pair(user_stream_id, memory_stream_id);
+  auto iter = stream_pair_mem_bufs().find(key);
+  if (iter == stream_pair_mem_bufs().end()) {
+    return false;
+  }
+
+  auto mem_bufs_ = iter->second;
+  for (const auto &mem_buf : mem_bufs_) {
+    mem_buf->WaitEvent(task_id_on_stream, user_stream_id);
+    // Remove event and try to free memory.
+    if (mem_buf->IsEventNotUsed()) {
+      (void)iter->second.erase(mem_buf);
+      mem_stat_.used_by_event_size_ -= mem_buf->size_;
+      if (mem_buf->status_ == DynamicMemBufStatus::kMemBufUsedByEvent) {
+        // Force clear all mem bufs.
+        for (auto &stream_pair_mem_bufs : stream_pair_mem_bufs()) {
+          (void)stream_pair_mem_bufs.second.erase(mem_buf);
+        }
+        (void)DoFreeTensorMem(mem_buf->addr_);
+      }
+    }
+  }
+  return true;
+}
+
+bool DefaultEnhancedAscendMemoryPool::WaitEvent(int64_t task_id_on_stream, uint32_t memory_stream_id) override {
+  return instance_->WaitEvent(task_id_on_stream, memory_stream_id);
+}
+
+bool DefaultEnhancedAscendMemoryPool::SyncAllEvents() override { return instance_->SyncAllEvents(); }
 
 BestFitAscendMemoryPool::BestFitAscendMemoryPool() {
   MS_LOG(WARNING) << "BestFitAscendMemoryPool constructed, older memory allocator is enabled.";
