@@ -72,7 +72,10 @@ class Linear(nn.Cell):
 
 class MoEFFNet(nn.Cell):
     def __init__(self, hidden_size, ffn_hidden_size, expert_num, dp, ep, mp,
-                 sp=False, has_bias=False, transpose_b=False):
+                 sp=False, has_bias=False, transpose_b=False,
+                 alltoallallgatherbatchmatmul_withoutsilu=False,
+                 alltoallallgatherbatchmatmul_withsilu=False,
+                 batchmatmulreducescatteralltoall=False):
         super(MoEFFNet, self).__init__()
         input_size = hidden_size
         output_size = ffn_hidden_size
@@ -83,6 +86,16 @@ class MoEFFNet(nn.Cell):
         outer_bs = dp
         if sp:
             outer_bs = dp * ep
+        if (not alltoallallgatherbatchmatmul_withoutsilu and
+                not alltoallallgatherbatchmatmul_withsilu and
+                not batchmatmulreducescatteralltoall):
+            raise ValueError("Have not chose any mc2_fusion pattern !!!")
+        self.alltoallallgatherbatchmatmul_withoutsilu = \
+            alltoallallgatherbatchmatmul_withoutsilu
+        self.alltoallallgatherbatchmatmul_withsilu = \
+            alltoallallgatherbatchmatmul_withsilu
+        self.batchmatmulreducescatteralltoall = \
+            batchmatmulreducescatteralltoall
         self.mapping = Linear(in_channels=input_size,
                               out_channels=output_size,
                               has_bias=has_bias,
@@ -124,12 +137,36 @@ class MoEFFNet(nn.Cell):
         self.stride_slice_ep_mp = ops.StridedSlice().shard(((dp, ep, 1, mp, 1),))
 
     def construct(self, x):
+        if self.alltoallallgatherbatchmatmul_withoutsilu:
+            output = self.construct_alltoallallgatherbatchmatmul_withoutsilu(x)
+        elif self.alltoallallgatherbatchmatmul_withsilu:
+            output = self.construct_alltoallallgatherbatchmatmul_withsilu(x)
+        elif self.batchmatmulreducescatteralltoall:
+            output = self.construct_batchmatmulreducescatteralltoall(x)
+        return output
+
+    def construct_alltoallallgatherbatchmatmul_withoutsilu(self, x):
         x_shape = self.shape(x)
         x = self.stride_slice_dp_mp(x, (0, 0, 0, 0, 0), x_shape, (1, 1, 1, 1, 1))
         x = self.stride_slice_ep_mp(x, (0, 0, 0, 0, 0), x_shape, (1, 1, 1, 1, 1))
         x = self.stride_slice_dp_ep(x, (0, 0, 0, 0, 0), x_shape, (1, 1, 1, 1, 1))
         hidden = self.mapping(x)
-        output = self.projection(hidden)
+        return hidden
+
+    def construct_alltoallallgatherbatchmatmul_withsilu(self, x):
+        x_shape = self.shape(x)
+        x = self.stride_slice_dp_mp(x, (0, 0, 0, 0, 0), x_shape, (1, 1, 1, 1, 1))
+        x = self.stride_slice_ep_mp(x, (0, 0, 0, 0, 0), x_shape, (1, 1, 1, 1, 1))
+        x = self.stride_slice_dp_ep(x, (0, 0, 0, 0, 0), x_shape, (1, 1, 1, 1, 1))
+        hidden = self.mapping(x)
+        hidden0, _ = ops.split(hidden, hidden.shape[0]//2)
+        hidden = ops.silu(hidden0)
+        return hidden
+
+    def construct_batchmatmulreducescatteralltoall(self, x):
+        x_shape = self.shape(x)
+        x = self.construct_alltoallallgatherbatchmatmul_withoutsilu(x)
+        output = self.projection(x)
         output1 = self.reshape(output, x_shape)
         output2 = self.stride_slice_dp_ep_mp(output1, (0, 0, 0, 0, 0), x_shape, (1, 1, 1, 1, 1))
         output2 = self.stride_slice_ep_mp(output2, (0, 0, 0, 0, 0), x_shape, (1, 1, 1, 1, 1))
@@ -138,7 +175,7 @@ class MoEFFNet(nn.Cell):
 
 
 
-def test_mc2_alltoall():
+def test_mc2_alltoall_allgather_batchmatmul_withoutsilu():
     ms.set_seed(seed=100)
 
     context.set_context(mode=context.GRAPH_MODE, device_target='Ascend')
@@ -160,12 +197,82 @@ def test_mc2_alltoall():
 
     x = Tensor(np.ones([dp, ep, expert_num, channel, hidden_size]), dtype=ms.float16)
 
-    net = MoEFFNet(hidden_size, ffn_hidden_size, expert_num, dp, ep, mp)
+    net = MoEFFNet(hidden_size, ffn_hidden_size, expert_num, dp, ep, mp,
+                   alltoallallgatherbatchmatmul_withoutsilu=True)
     expect_out = net(x).asnumpy()
 
     context.set_context(ascend_config={"parallel_speed_up_json_path": "./parallel_speed_up_for_mc2.json"})
 
-    mc2_net = MoEFFNet(hidden_size, ffn_hidden_size, expert_num, dp, ep, mp)
+    mc2_net = MoEFFNet(hidden_size, ffn_hidden_size, expert_num, dp, ep, mp,
+                       alltoallallgatherbatchmatmul_withoutsilu=True)
+    mc2_out = mc2_net(x).asnumpy()
+
+    assert np.allclose(expect_out, mc2_out, 1e-2, 1e-2)
+
+def test_mc2_alltoall_allgather_batchmatmul_withsilu():
+    ms.set_seed(seed=100)
+
+    context.set_context(mode=context.GRAPH_MODE, device_target='Ascend')
+    context.set_context(jit_config={"jit_level": "O0"}, save_graphs=True) # KBK
+    context.set_auto_parallel_context(
+        parallel_mode="semi_auto_parallel",
+        dataset_strategy="full_batch",
+        enable_alltoall=True
+    )
+    D.init()
+
+    hidden_size = 64
+    ffn_hidden_size = 4 * hidden_size
+    channel = 2256
+    expert_num = 16
+    dp = 2
+    ep = 2
+    mp = 2
+
+    x = Tensor(np.ones([dp, ep, expert_num, channel, hidden_size]), dtype=ms.float16)
+
+    net = MoEFFNet(hidden_size, ffn_hidden_size, expert_num, dp, ep, mp,
+                   alltoallallgatherbatchmatmul_withsilu=True)
+    expect_out = net(x).asnumpy()
+
+    context.set_context(ascend_config={"parallel_speed_up_json_path": "./parallel_speed_up_for_mc2.json"})
+
+    mc2_net = MoEFFNet(hidden_size, ffn_hidden_size, expert_num, dp, ep, mp,
+                       alltoallallgatherbatchmatmul_withsilu=True)
+    mc2_out = mc2_net(x).asnumpy()
+
+    assert np.allclose(expect_out, mc2_out, 1e-2, 1e-2)
+
+def test_mc2_batchmatmul_reducescatter_alltoall():
+    ms.set_seed(seed=100)
+
+    context.set_context(mode=context.GRAPH_MODE, device_target='Ascend')
+    context.set_context(jit_config={"jit_level": "O0"}, save_graphs=True) # KBK
+    context.set_auto_parallel_context(
+        parallel_mode="semi_auto_parallel",
+        dataset_strategy="full_batch",
+        enable_alltoall=True
+    )
+    D.init()
+
+    hidden_size = 64
+    ffn_hidden_size = 4 * hidden_size
+    channel = 2256
+    expert_num = 16
+    dp = 2
+    ep = 2
+    mp = 2
+
+    x = Tensor(np.ones([dp, ep, expert_num, channel, hidden_size]), dtype=ms.float16)
+
+    net = MoEFFNet(hidden_size, ffn_hidden_size, expert_num, dp, ep, mp,
+                   batchmatmulreducescatteralltoall=True)
+    expect_out = net(x).asnumpy()
+
+    context.set_context(ascend_config={"parallel_speed_up_json_path": "./parallel_speed_up_for_mc2.json"})
+
+    mc2_net = MoEFFNet(hidden_size, ffn_hidden_size, expert_num, dp, ep, mp,
+                       batchmatmulreducescatteralltoall=True)
     mc2_out = mc2_net(x).asnumpy()
 
     assert np.allclose(expect_out, mc2_out, 1e-1, 1e-1)
