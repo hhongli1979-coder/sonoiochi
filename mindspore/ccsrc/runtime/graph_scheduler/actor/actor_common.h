@@ -78,6 +78,7 @@ const char kFusionActorNameSuffix[] = "_FusionActor";
 const char kMemoryAllocActorNameSuffix[] = "_MemoryAllocActor";
 const char kMemoryFreeActorNameSuffix[] = "_MemoryFreeActor";
 const char kCopyActorNameSignFromStore[] = "_device_tensor_store:";
+const char kReplaceDSActorStore[] = "_graph_parameter_store:";
 const char kMemSwapInActorNameSuffix[] = "_MemorySwapInActor";
 const char kMemSwapOutActorNameSuffix[] = "_MemorySwapOutActor";
 const char kMemSwapActorNamePrefix[] = "MemorySwapActor_";
@@ -101,6 +102,7 @@ enum class KernelTransformType {
   kLoopCountActor,
   kOutputActor,
   kDeviceTensorStore,
+  kGraphParameterStore,
   // Internal parameter is the output of previous kernel graph which is related to the input of next kernel graph.
   kInternalParameter,
   // Control flow actor type.
