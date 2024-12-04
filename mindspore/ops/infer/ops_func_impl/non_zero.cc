@@ -29,6 +29,11 @@ constexpr int64_t kNonZeroInputMinDim = 1;
 
 BaseShapePtr NonZeroFuncImpl::InferShape(const PrimitivePtr &primitive,
                                          const std::vector<AbstractBasePtr> &input_args) const {
+  static auto simu = !common::GetEnv(kSimulationLevel).empty();
+  if (simu) {
+    MS_LOG(WARNING) << "The output shape of " << primitive->name()
+                    << " depends on the actual execution, and it will affect the accuracy of memory in dryrun mode.";
+  }
   const auto &x_shape = input_args[kInputIndex0]->GetShape()->GetShapeVector();
 
   MS_CHECK_VALUE(!IsDynamic(x_shape), primitive->name() + "error: shape should not has dynamic values");
@@ -56,6 +61,11 @@ int32_t NonZeroFuncImpl::CheckValidation(const PrimitivePtr &primitive,
 }
 
 ShapeArray NonZeroFuncImpl::InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
+  static auto simu = !common::GetEnv(kSimulationLevel).empty();
+  if (simu) {
+    MS_LOG(WARNING) << "The output shape of " << primitive->name()
+                    << " depends on the actual execution, and it will affect the accuracy of memory in dryrun mode.";
+  }
   const auto &x_tensor = input_values[kIndex0]->cast<tensor::BaseTensorPtr>();
   MS_EXCEPTION_IF_NULL(x_tensor);
   auto x_shape = x_tensor->shape();
