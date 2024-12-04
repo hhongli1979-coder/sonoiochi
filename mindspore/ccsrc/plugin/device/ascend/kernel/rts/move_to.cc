@@ -37,7 +37,7 @@ constexpr int64_t kNpuInt = 0;
 constexpr int64_t kCpuInt = 1;
 constexpr int64_t kDiskInt = 2;
 
-static const std::map<std::string, int64_t> ToStrMap{{kToNup, kNpuInt}, {kToCpu, kCpuInt}, {kToDisk, kDiskInt}};
+static const std::map<std::string, int64_t> ToStrMap{{kToNpu, kNpuInt}, {kToCpu, kCpuInt}, {kToDisk, kDiskInt}};
 
 std::map<std::pair<int64_t, int64_t>, MoveFunc> MoveTo::func_map_ = {
   {{kNpuInt, kCpuInt}, &MoveTo::MoveFromDToH},  {{kNpuInt, kDiskInt}, &MoveTo::MoveFromDToF},
