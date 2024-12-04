@@ -123,6 +123,7 @@ class PyboostFunctionsGenerator(BaseGenerator):
                                                      cast_args=cast_args_str,
                                                      view_arg=view_arg_str,
                                                      is_multi=multi_output_str,
+                                                     operator_name=op_proto.op_name,
                                                      cast_optional_to_value=cast_optional_to_value_str,
                                                      forward_args_with_type=cast_args_with_type_str,
                                                      forward_return_types=forward_return_types_str)

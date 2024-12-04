@@ -10,6 +10,8 @@ ${return_type} ${op_name}(${input_args_with_type}) {
   if (NeedAutoGrad()) {
     static auto ${op_name}_grad_func = AutoGradFactory::Get().GetGradFunction<${class_name}GradFunc>(OpType::k${class_name});
     ${op_name}_grad_func(op, ${input_args});
+  } else if (mindspore::pynative::PyNativeAlgo::Common::GetOpTypeFromOpdef(ops::${op_def_name}) == mindspore::pynative::OperatorType::kInplaceOp) {
+    mindspore::pynative::PyNativeAlgo::PyBoost::BumpVersionAsync(op->outputs()[0]);
   }
   MS_LOG(DEBUG) << "Out ${op_name} function";
   OpGlobalStatus::Get().SetLastOp(op);

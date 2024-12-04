@@ -66,7 +66,7 @@ py::object ME_EXPORT ${func_name}_Base(const PrimitivePtr &prim, const py::list 
                                       op_run_info->base_op_run_info.device_target));
           kernel::pyboost::RequireGradGuard require_grad_guard(op_run_info->requires_grad);
 
-          auto outputs = ${func_name}_forward(${cast_args});
+          auto outputs = kernel::pyboost::${operator_name}(${cast_args});
           auto op = kernel::pyboost::OpGlobalStatus::Get().GetLastOp();
 
           // Tensor/tuple<Tensor> to ValuePtr

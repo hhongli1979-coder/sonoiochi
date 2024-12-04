@@ -83,8 +83,10 @@ class FunctionsGenerator(BaseGenerator):
         input_args = self._get_input_args(op_proto, False)
         input_args_with_type = self._get_input_args(op_proto, True)
         return_type_str = _get_return_type_str(op_proto)
+        op_def_name_str = "g" + op_proto.op_class.name
         return self.FUNCTION_BODY_TEMPLATE.replace(op_name=op_proto.op_name,
                                                    class_name=op_proto.op_class.name,
+                                                   op_def_name=op_def_name_str,
                                                    input_args=input_args,
                                                    input_args_with_type=input_args_with_type,
                                                    return_type=return_type_str)
