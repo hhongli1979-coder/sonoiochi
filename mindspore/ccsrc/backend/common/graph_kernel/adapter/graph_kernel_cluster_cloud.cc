@@ -106,7 +106,7 @@ class DvmSupportChecker {
       }
       return false;
     };
-    
+
     // cast op
     check_func_["Cast"] = {cast_check};
     // reducesum op
