@@ -38,7 +38,7 @@ def case_actuators(func, *args, **kwargs):
             with open(log_file_name, "r") as f:
                 print(f.read())
     et = datetime.datetime.now()
-    print("=============%s # %s %s %s %s" %(args, func.__name__, et - st, st, et))
+    print("%s=============%s # %s %s %s %s" %(flag_result, args, func.__name__, et - st, st, et))
     return flag_result
 
 
