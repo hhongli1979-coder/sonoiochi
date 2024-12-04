@@ -94,6 +94,7 @@ MS_OPS_VIEW_PATH = "mindspore/ops/view"
 
 # kernel
 MS_OPS_KERNEL_PATH = "mindspore/ops/kernel"
+MS_OPS_KERNEL_FUNCTIONS_AUTO_GEN_PATH = "mindspore/ops/kernel/functions/auto_gen"
 MS_COMMON_PYBOOST_KERNEL_PATH = os.path.join(MS_OPS_KERNEL_PATH, "common/pyboost")
 
 MS_COMMON_PYBOOST_KERNEL_PATH = os.path.join(MS_OPS_KERNEL_PATH, "common/pyboost")

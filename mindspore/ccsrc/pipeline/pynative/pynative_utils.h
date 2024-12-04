@@ -169,8 +169,8 @@ struct PyBoost {
   static FrontendOpRunInfoPtr Init(const PrimitivePtr &prim, const py::list &args);
   static void DoGrad(const kernel::pyboost::OpPtr &op, const OpGradInfoPtr &grad_info, const AsyncStatus &async_status);
   static void SetAnyValueForAbstract(const kernel::pyboost::OpPtr &op);
-  static void UpdateStubOutput(const FrontendOpRunInfoPtr &op_run_info, const AbstractBasePtr &abstract,
-                               const kernel::pyboost::OpPtr &op);
+  static void UpdateStubOutput(const kernel::pyboost::OpPtr &op, const stub::StubNodePtr &stub_output,
+                               const AbstractBasePtr &abstract, const ValuePtr &real_out);
   static PrimitivePtr ConvertPrimitive(const py::object &obj);
   static py::object RunPyFunction(const PrimitivePtr &prim, const py::list &args);
   template <typename T>
@@ -208,7 +208,7 @@ struct PyBoost {
     }
     return ret;
   }
-  static void DataSyncForGraph(const kernel::pyboost::OpPtr &op, ValuePtrList &&op_inputs);
+  static void DataSyncForGraph(const kernel::pyboost::OpPtr &op);
   static void MarkPyBoostInputs(const OpGradInfoPtr &op_grad_info, const TopCellInfoPtr &top_cell);
   static void BumpVersionAsync(const tensor::BaseTensorPtr &tensor);
 };
