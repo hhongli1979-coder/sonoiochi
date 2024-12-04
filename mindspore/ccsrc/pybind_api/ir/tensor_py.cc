@@ -835,6 +835,58 @@ static ShapeVector GetShapeFromTuple(const py::tuple &tuple) {
   }
   return shape;
 }
+
+void TensorPy::ReuseDataPtr(const TensorPtr &dst, const TensorPtr &src, size_t offset) {
+  // get context meta
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  const auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  const auto device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+
+  // get device
+  auto device_ctx = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name, device_id});
+  MS_EXCEPTION_IF_NULL(device_ctx);
+  device_ctx->Initialize();
+
+  auto stream_id = device_ctx->device_res_manager_->DefaultStream();
+
+  // create src device address if null
+  if (src->device_address() == nullptr) {
+    // auto device_ptr = device_ctx->device_res_manager_->MallocMemFromMemPool(
+    //         src->Size(), true, false, stream_id);
+    auto device_ptr = device_ctx->device_res_manager_->AllocateMemory(src->Size(), stream_id);
+    auto src_device_address = device_ctx->device_res_manager_->CreateDeviceAddress(
+      reinterpret_cast<void *>(device_ptr), src->Size(), src->shape(), Format::DEFAULT_FORMAT, src->data_type(),
+      device_name, device_id, stream_id);
+
+    MS_LOG(DEBUG) << "Create DeviceAddress, ptr:" << reinterpret_cast<void *>(device_ptr) << ", size:" << src->Size()
+                  << ", shape:" << src->shape() << ", data_type:" << TypeIdToString(src->data_type());
+    MS_EXCEPTION_IF_NULL(src_device_address);
+
+    src_device_address->SyncHostToDevice(src->Size(), src->data_c());
+    src->set_device_address(src_device_address);
+  }
+
+  // create device address with src ptr
+  char *ptr = reinterpret_cast<char *>(src->device_address()->GetMutablePtr());
+  auto offset_size = offset * UnitSizeInBytes(dst->data_type());
+
+  if (offset_size >= src->Size()) {
+    MS_EXCEPTION(ValueError) << "Offset overflow. Expect offset in bytes less than " << src->Size() << ", got "
+                             << offset_size;
+  }
+
+  auto dst_device_address = device_ctx->device_res_manager_->CreateDeviceAddress(
+    reinterpret_cast<void *>(ptr + offset_size), dst->Size(), dst->shape(), Format::DEFAULT_FORMAT, dst->data_type(),
+    device_name, device_id, stream_id);
+  MS_LOG(DEBUG) << "Create DeviceAddress, ptr:" << reinterpret_cast<void *>(ptr) << ", size:" << dst->Size()
+                << ", shape:" << dst->shape() << ", data_type:" << TypeIdToString(dst->data_type());
+  MS_EXCEPTION_IF_NULL(dst_device_address);
+
+  // set device address to dst
+  dst->set_device_address(dst_device_address);
+}
+
 void RegMetaTensor(const py::module *m) {
   // Define python MetaTensor class.
   (void)py::class_<MetaTensor, std::shared_ptr<MetaTensor>>(*m, "MetaTensor")
@@ -1194,6 +1246,7 @@ void RegMetaTensor(const py::module *m) {
     .def("__repr__", &Tensor::ToStringRepr)
     .def("_offload", &TensorPy::Offload)
     .def("set_device_address", &TensorPy::SetDeviceAddress, py::arg("addr"), py::arg("shape"), py::arg("dtype"))
+    .def("_reuse_data_ptr", &TensorPy::ReuseDataPtr)
     .def(py::pickle(
       [](const Tensor &t) {  // __getstate__
         /* Return a tuple that fully encodes the state of the object */
