@@ -216,6 +216,40 @@ def check_node_strategy(graph_path, graph_name, check_pairs):
                     f"The strategy of {node_name} is not correct, expect {expected_value}, but got {real_value}")
 
 
+def check_node_dependency_backward_search(graph_path, graph_name, backward_lines, dependency_list):
+    # dependency_list = [start_unique_node, use_node_idx, use_node_idx, ..., end_node_name]
+    file_path = os.path.join(graph_path, graph_name)
+    start_node = dependency_list.pop(0)
+    matched_start_lines = subprocess.check_output(
+        [f"grep '{start_node}' {file_path} -B {backward_lines}"],
+        shell=True)
+    if not matched_start_lines:
+        raise ValueError(f"Failed to find {start_node} in {file_path}")
+    split_matched_start_lines = str(matched_start_lines, 'utf-8').strip().split("\n")
+
+    find_node_mark = re.findall(r"%\d+", split_matched_start_lines[-1])[0]
+    for line in reversed(split_matched_start_lines):
+        # find all %n mark in current node, remove the first one (self)
+        current_node_mark = re.findall(r"%\d+", line)
+        if len(current_node_mark) == 0:
+            continue
+        # match the first %n mark in current node, continue to search its use_node
+        if find_node_mark == current_node_mark[0]:
+            all_use_node_mark = current_node_mark[1:]
+            use_idx = dependency_list.pop(0)
+            # The last value of dependency_list is the end node name
+            if len(dependency_list) == 0:
+                # if the end node name is not in the last line, return False
+                assert use_idx in line, f"Failed to find {use_idx} in {line}"
+            else:
+                # find use node mark
+                find_node_mark = all_use_node_mark[use_idx]
+        else:
+            continue
+    if len(dependency_list) != 0:
+        raise ValueError(f"Failed to find all dependency nodes in {file_path}")
+
+
 def clear_directory(directory_path):
     """Delete all contents inside the specified directory."""
     for filename in os.listdir(directory_path):
