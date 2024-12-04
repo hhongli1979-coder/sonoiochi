@@ -1,3 +1,4 @@
+import os
 import test_ops_abs as opsabs
 from mindspore.ops import operations as P
 from tests.st.utils import test_utils
@@ -12,19 +13,22 @@ import test_ops_batchnormext as obat
 import test_mint_arange as tma
 import test_ops_dstack as tod
 import test_ops_expm1 as toe
+import test_ops_greater_equal as toge
+import test_ops_masked_fill as tomf
 import test_ops_bitwise_left_right_shift as toblrs
 from tests.mark_utils import arg_mark
 import mindspore.common.dtype as mstype
 from tests.st.common.multi_process_actuator import run_cases_multi_process
 import numpy as np
 import mindspore as ms
-from mindspore import Tensor
+from mindspore import Tensor, ops
 from mindspore import context
 from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
 from mindspore import mint, int32, int64, float32
 from tests.st.common.random_generator import generate_numpy_ndarray_by_randn
 from mindspore.mint.special import expm1 as special_expm1
 from mindspore.mint import expm1
+from mindspore.ops import masked_fill
 
 
 @test_utils.run_test_with_On
@@ -370,6 +374,261 @@ def abs_backward(mode):
     output = opsabs.abs_backward_func(x)
     assert np.allclose(output.asnumpy(), [1.0, 0, 0])
 
+def greater_equal_op(mode):
+    """
+    Feature: test greater equal op
+    Description: test greater equal run by pyboost
+    Expectation: expect correct forward result.
+    """
+    ms.set_context(mode=mode)
+    x = Tensor(np.array([1, 2]).astype(np.float32))
+    y = Tensor(np.array([2, 1]).astype(np.float32))
+    net = toge.GreaterEqualNet()
+    output = net(x, y)
+    assert np.allclose(output.asnumpy(), [False, True])
+
+    ## auto grad
+    x = Tensor(np.array([1, 2]).astype(np.float32))
+    y = Tensor(np.array([2, 1]).astype(np.float32))
+    net = toge.GreaterEqualNet()
+    grads = ms.grad(net)(x, y)
+    expect_out = np.array([0., 0., 0.]).astype(np.float32)
+    assert np.allclose(grads[0].asnumpy(), expect_out, rtol=1e-4)
+
+def greater_equal_op_vmap(mode):
+    """
+    Feature: test greater equal op
+    Description: test greater equal run by pyboost
+    Expectation: expect correct forward result.
+    """
+    ms.set_context(mode=mode)
+    x = Tensor(np.array([[1, 2, 3], [3, 2, 1]]).astype(np.float32))
+    y = Tensor(np.array([[2, 2, 2], [2, 2, 2]]).astype(np.float32))
+    net = toge.GreaterEqualNet()
+    out = ops.vmap(net, in_axes=0, out_axes=0)(x, y)
+    expect_out = np.array([[False, True, True], [True, True, False]]).astype(np.bool)
+    np.testing.assert_array_equal(out.asnumpy(), expect_out)
+
+
+def greater_equal_op_dynamic_shape(mode):
+    """
+    Feature: test greater equal op
+    Description: test greater equal run by pyboost
+    Expectation: expect correct forward result.
+    """
+    ms.context.set_context(mode=mode)
+    x_dyn = ms.Tensor(shape=[None], dtype=ms.float32)
+    y_dyn = ms.Tensor(shape=[None], dtype=ms.float32)
+    x = Tensor(np.array([1, 2, 4]).astype(np.float32))
+    y = Tensor(np.array([2, 4, 3]).astype(np.float32))
+    net = toge.GreaterEqualNet()
+    expect_out = net(x, y)
+    net.set_inputs(x_dyn, y_dyn)
+    output = net(x, y)
+    np.testing.assert_allclose(output.asnumpy(), expect_out.asnumpy(), rtol=1e-4)
+
+
+def greater_equal_op_dynamic_rank(mode):
+    """
+    Feature: test greater equal op
+    Description: test greater equal run by pyboost
+    Expectation: expect correct forward result.
+    """
+    ms.context.set_context(mode=mode)
+    x = Tensor(np.random.randn(10, 2, 20, 59, 19), ms.float32)
+    y = Tensor(np.random.randn(10, 2, 20, 59, 19), ms.float32)
+    x_dyn = Tensor(shape=None, dtype=x.dtype)
+    y_dyn = Tensor(shape=None, dtype=y.dtype)
+    net = toge.GreaterEqualNet()
+    expect_out = net(x, y)
+    net.set_inputs(x_dyn, y_dyn)
+    output = net(x, y)
+    np.testing.assert_allclose(output.asnumpy(), expect_out.asnumpy(), rtol=1e-4)
+
+
+def greater_equal_dynamic_shape():
+    """
+    Feature: Test greater equal with dynamic shape in graph mode.
+    Description: call ops.greater_equal with valid input and index.
+    Expectation: return the correct value.
+    """
+    ms_data1 = toge.GenInputData(np.float32, (3, 4, 5))
+    ms_data2 = toge.GenInputData(np.float32, (3, 4, 5))
+
+    ms_data3 = toge.GenInputData(np.float32, (5, 5, 5, 5))
+    ms_data4 = toge.GenInputData(np.float32, (5, 5, 5, 5))
+    TEST_OP(toge.call_ge, [[ms_data1, ms_data2], [ms_data3, ms_data4]], 'greater_equal', disable_grad=True)
+
+
+def ops_masked_fill_normal(context_mode):
+    """
+    Feature: pyboost function.
+    Description: test function masked_fill forward and backward.
+    Expectation: expect correct result.
+    """
+    ms.context.set_context(mode=context_mode)
+    input_shape = (77, 77)
+    input_x = np.random.randn(*input_shape).astype(np.float32)
+    mask_arry = np.random.choice([True, False], size=[77, 77])
+    mask = ms.Tensor(mask_arry, dtype=ms.bool_)
+    output = tomf.masked_fill_forward_func(ms.Tensor(input_x), mask, 0.0)
+    expect_output = tomf.np_masked_fill_forward_func(input_x, mask_arry, 0.0)
+    np.testing.assert_allclose(output.asnumpy(), expect_output, rtol=1e-3)
+
+    input_x1 = ms.Tensor(np.array([1., 2., 3., 4.]).astype(np.float32))
+    mask = ms.Tensor(np.array([True, True, False, True]).astype(np.bool_))
+    input_x_output, mask_output = tomf.masked_fill_backward_func(input_x1, mask, 0.5)
+    expect_input_x_output = np.asarray([0., 0., 1., 0.]).astype(np.float32)
+    np.testing.assert_allclose(input_x_output.asnumpy(), expect_input_x_output, rtol=1e-3)
+    expect_mask_output = np.asarray([0., 0., 0., 0.]).astype(np.float32)
+    np.testing.assert_allclose(mask_output.asnumpy(), expect_mask_output, rtol=1e-3)
+
+def ops_masked_fill_vmap(context_mode):
+    """
+    Feature: pyboost function.
+    Description: test function masked_fill vmap feature.
+    Expectation: expect correct result.
+    """
+    ms.context.set_context(mode=context_mode)
+    input_x = ms.Tensor(np.array([[[1., 2., 3., 4.]]]).astype(np.float32))
+    mask = ms.Tensor(np.array([[[True, True, False, True]]]).astype(np.bool_))
+    value = ms.Tensor(np.array([[0.5]]).astype(np.float32))
+    nest_vmap = ops.vmap(ops.vmap(tomf.masked_fill_forward_func, in_axes=(0, 0, 0)), in_axes=(0, 0, 0))
+    output = nest_vmap(input_x, mask, value)
+    expect_out = tomf.masked_fill_forward_func(input_x, mask, 0.5)
+    np.testing.assert_allclose(output.asnumpy(), expect_out.asnumpy(), rtol=1e-3)
+
+def ops_masked_fill_forward_dynamic_shape(context_mode):
+    """
+    Feature: pyboost function.
+    Description: test function masked_fill forward with dynamic shape.
+    Expectation: expect correct result.
+    """
+    ms.context.set_context(mode=context_mode)
+    input_x_dyn = ms.Tensor(shape=[None, None], dtype=ms.float32)
+    mask_dyn = ms.Tensor(shape=[None, None], dtype=ms.bool_)
+    test_cell = test_utils.to_cell_obj(tomf.masked_fill_forward_func)
+    test_cell.set_inputs(input_x_dyn, mask_dyn, 0.5)
+    input_x1 = ms.Tensor(np.array([[1.]]).astype(np.float32))
+    mask1 = ms.Tensor(np.array([[True]]).astype(np.bool_))
+    output1 = test_cell(input_x1, mask1, 0.5)
+    expect_output1 = np.asarray([[0.5]]).astype(np.float32)
+    np.testing.assert_allclose(output1.asnumpy(), expect_output1, rtol=1e-3)
+    input_x2 = ms.Tensor(np.array([[1, 2],
+                                   [3, 4]]).astype(np.float32))
+    mask2 = ms.Tensor(np.array([[True, True],
+                                [False, True]]).astype(np.bool_))
+    output2 = test_cell(input_x2, mask2, 0.5)
+    expect_output2 = np.asarray([[0.5, 0.5],
+                                 [3., 0.5]]).astype(np.float32)
+    np.testing.assert_allclose(output2.asnumpy(), expect_output2, rtol=1e-3)
+
+def ops_masked_fill_forward_dynamic_rank(context_mode):
+    """
+    Feature: pyboost function.
+    Description: test function masked_fill forward with dynamic rank.
+    Expectation: expect correct result.
+    """
+    ms.context.set_context(mode=context_mode)
+    input_x_dyn = ms.Tensor(shape=None, dtype=ms.float32)
+    mask_dyn = ms.Tensor(shape=None, dtype=ms.bool_)
+    test_cell = test_utils.to_cell_obj(tomf.masked_fill_forward_func)
+    test_cell.set_inputs(input_x_dyn, mask_dyn, 0.5)
+    input_x1 = ms.Tensor(np.array([1., 2., 3., 4.]).astype(np.float32))
+    mask1 = ms.Tensor(np.array([True, True, False, True]).astype(np.bool_))
+    output1 = test_cell(input_x1, mask1, 0.5)
+    expect_output1 = np.asarray([0.5, 0.5, 3., 0.5]).astype(np.float32)
+    np.testing.assert_allclose(output1.asnumpy(), expect_output1, rtol=1e-3)
+    input_x2 = ms.Tensor(np.array([[1, 2],
+                                   [3, 4]]).astype(np.float32))
+    mask2 = ms.Tensor(np.array([[True, True],
+                                [False, True]]).astype(np.bool_))
+    output2 = test_cell(input_x2, mask2, 0.5)
+    expect_output2 = np.asarray([[0.5, 0.5],
+                                 [3., 0.5]]).astype(np.float32)
+    np.testing.assert_allclose(output2.asnumpy(), expect_output2, rtol=1e-3)
+
+def ops_masked_fill_backward_dynamic_shape(context_mode):
+    """
+    Feature: pyboost function.
+    Description: test function masked_fill backward with dynamic shape.
+    Expectation: expect correct result.
+    """
+    ms.context.set_context(mode=context_mode)
+    if context_mode == ms.GRAPH_MODE and ms.context.get_context("device_target") == "Asecnd":
+        os.environ["MS_DISABLE_KERNEL_BACKOFF"] = "0"
+    input_x_dyn = ms.Tensor(shape=[None, None], dtype=ms.float32)
+    mask_dyn = ms.Tensor(shape=[None, None], dtype=ms.bool_)
+    test_cell = test_utils.to_cell_obj(tomf.masked_fill_backward_func)
+    test_cell.set_inputs(input_x_dyn, mask_dyn, 0.5)
+
+    input_x1 = ms.Tensor(np.array([[1.]]).astype(np.float32))
+    mask1 = ms.Tensor(np.array([[False]]).astype(np.bool_))
+    input_x_output1, mask_output1 = test_cell(input_x1, mask1, 0.5)
+    expect_input_x_output1 = np.asarray([[1.]]).astype(np.float32)
+    np.testing.assert_allclose(input_x_output1.asnumpy(), expect_input_x_output1, rtol=1e-3)
+    expect_mask_output1 = np.asarray([[0.]]).astype(np.float32)
+    np.testing.assert_allclose(mask_output1.asnumpy(), expect_mask_output1, rtol=1e-3)
+
+    input_x2 = ms.Tensor(np.array([[1, 2],
+                                   [3, 4]]).astype(np.float32))
+    mask2 = ms.Tensor(np.array([[True, True],
+                                [False, True]]).astype(np.bool_))
+    input_x_output2, mask_output2 = test_cell(input_x2, mask2, 0.5)
+    expect_input_x_output2 = np.asarray([[0., 0.], [1., 0.]]).astype(np.float32)
+    np.testing.assert_allclose(input_x_output2.asnumpy(), expect_input_x_output2, rtol=1e-3)
+    expect_mask_output2 = np.asarray([[0., 0.], [0., 0.]]).astype(np.float32)
+    np.testing.assert_allclose(mask_output2.asnumpy(), expect_mask_output2, rtol=1e-3)
+    if context_mode == ms.GRAPH_MODE and ms.context.get_context("device_target") == "Asecnd":
+        del os.environ["MS_DISABLE_KERNEL_BACKOFF"]
+
+def ops_masked_fill_backward_dynamic_rank(context_mode):
+    """
+    Feature: pyboost function.
+    Description: test function masked_fill backward with dynamic rank.
+    Expectation: expect correct result.
+    """
+    ms.context.set_context(mode=context_mode)
+    if context_mode == ms.GRAPH_MODE and ms.context.get_context("device_target") == "Asecnd":
+        os.environ["MS_DISABLE_KERNEL_BACKOFF"] = "0"
+    input_x_dyn = ms.Tensor(shape=None, dtype=ms.float32)
+    mask_dyn = ms.Tensor(shape=None, dtype=ms.bool_)
+    test_cell = test_utils.to_cell_obj(tomf.masked_fill_backward_func)
+    test_cell.set_inputs(input_x_dyn, mask_dyn, 0.5)
+
+    input_x1 = ms.Tensor(np.array([1., 2., 3., 4.]).astype(np.float32))
+    mask1 = ms.Tensor(np.array([True, True, False, True]).astype(np.bool_))
+    input_x_output1, mask_output1 = test_cell(input_x1, mask1, 0.5)
+    expect_input_x_output1 = np.asarray([0., 0., 1., 0.]).astype(np.float32)
+    np.testing.assert_allclose(input_x_output1.asnumpy(), expect_input_x_output1, rtol=1e-3)
+    expect_mask_output1 = np.asarray([0., 0., 0., 0.]).astype(np.float32)
+    np.testing.assert_allclose(mask_output1.asnumpy(), expect_mask_output1, rtol=1e-3)
+
+    input_x2 = ms.Tensor(np.array([[1, 2],
+                                   [3, 4]]).astype(np.float32))
+    mask2 = ms.Tensor(np.array([[True, True],
+                                [False, True]]).astype(np.bool_))
+    input_x_output2, mask_output2 = test_cell(input_x2, mask2, 0.5)
+    expect_input_x_output2 = np.asarray([[0., 0.], [1., 0.]]).astype(np.float32)
+    np.testing.assert_allclose(input_x_output2.asnumpy(), expect_input_x_output2, rtol=1e-3)
+    expect_mask_output2 = np.asarray([[0., 0.], [0., 0.]]).astype(np.float32)
+    np.testing.assert_allclose(mask_output2.asnumpy(), expect_mask_output2, rtol=1e-3)
+    if context_mode == ms.GRAPH_MODE and ms.context.get_context("device_target") == "Asecnd":
+        del os.environ["MS_DISABLE_KERNEL_BACKOFF"]
+
+def ops_masked_fill_forward_with_broadcast(context_mode, param_jit_level):
+    """
+    Feature: pyboost function.
+    Description: test function masked_fill forward.
+    Expectation: expect correct result.
+    """
+    ms.set_context(jit_level=param_jit_level)
+    ms.context.set_context(mode=context_mode)
+    input_x = ms.Tensor(np.array([[1., 2.]]).astype(np.float32))
+    mask = ms.Tensor(np.array([[False], [True]]).astype(np.bool_))
+    output = tomf.masked_fill_forward_func(input_x, mask, 0.5)
+    expect_output = np.asarray([[1, 2], [0.5, 0.5]]).astype(np.float32)
+    np.testing.assert_allclose(output.asnumpy(), expect_output, rtol=1e-3)
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_ops_log_normal():
@@ -381,13 +640,19 @@ def test_ops_log_normal():
     testcase_list = []
     for param in [1]:
         for func in [abs_backward, ops_forward, ops_all_forward, ops_argmax_ext_normal, arange_forward,
-                     left_shift_right_shift_normal, ops_expm1_vmap,ops_expm1_bf16, ops_expm1_normal]:
+                     left_shift_right_shift_normal, ops_expm1_vmap,ops_expm1_bf16, ops_expm1_normal,
+                     greater_equal_op_dynamic_rank,greater_equal_op_dynamic_shape,greater_equal_op_vmap,
+                     greater_equal_op,ops_masked_fill_normal, ops_masked_fill_backward_dynamic_rank,
+                     ops_masked_fill_backward_dynamic_shape,ops_masked_fill_forward_dynamic_rank,
+                     ops_masked_fill_forward_dynamic_shape,ops_masked_fill_vmap]:
             testcase_list.append((func, param))
+        for param1 in ["O2", "O0"]:
+            testcase_list.append((ops_masked_fill_forward_with_broadcast, param, param1))
 
     for param1 in [True, False]:
         for param2 in [context.GRAPH_MODE, context.PYNATIVE_MODE]:
             testcase_list.append((batchnormext_normal, param1, param2))
-    for func in [expm1_dynamic_shape,forward_dynamic_shape]:
+    for func in [expm1_dynamic_shape,forward_dynamic_shape,greater_equal_dynamic_shape]:
         testcase_list.append((func,))
     result = run_cases_multi_process(testcase_list)
     print(f"{result.count(True)} {len(result)}")
