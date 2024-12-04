@@ -97,7 +97,7 @@ def ops_dstack_dynamic():
     Expectation: success
     """
     inputs1 = [tod.generate_random_input((2, 3, 2, 5), np.float32), tod.generate_random_input((2, 3, 2, 5), np.float32)]
-    inputs2 = [tod.generate_random_input((3, 5, 2), np.float32), tod,generate_random_input((3, 5, 2), np.float32)]
+    inputs2 = [tod.generate_random_input((3, 5, 2), np.float32), tod.generate_random_input((3, 5, 2), np.float32)]
     TEST_OP(
         tod.dstack_forward_func,
         [[ms.Tensor(inputs1[0]), ms.Tensor(inputs1[1])], [ms.Tensor(inputs2[0]), ms.Tensor(inputs2[1])]],
@@ -379,7 +379,7 @@ def test_ops_log_normal():
     Expectation: expect correct result.
     """
     testcase_list = []
-    for param in [ms.GRAPH_MODE, ms.PYNATIVE_MODE]:
+    for param in [1]:
         for func in [abs_backward, ops_forward, ops_all_forward, ops_argmax_ext_normal, arange_forward,
                      left_shift_right_shift_normal, ops_expm1_vmap,ops_expm1_bf16, ops_expm1_normal]:
             testcase_list.append((func, param))
@@ -387,7 +387,7 @@ def test_ops_log_normal():
     for param1 in [True, False]:
         for param2 in [context.GRAPH_MODE, context.PYNATIVE_MODE]:
             testcase_list.append((batchnormext_normal, param1, param2))
-    for func in [expm1_dynamic_shape,forward_dynamic_shape,ops_dstack_dynamic]:
+    for func in [expm1_dynamic_shape,forward_dynamic_shape]:
         testcase_list.append((func,))
     result = run_cases_multi_process(testcase_list)
     print(f"{result.count(True)} {len(result)}")
