@@ -80,6 +80,9 @@ void RegMapTensor(const py::module *m);
 namespace profiler {
 void RegProfilerManager(const py::module *m);
 void RegProfiler(const py::module *m);
+namespace ascend {
+void RegMstxMgr(py::module *m);
+}  // namespace ascend
 }  // namespace profiler
 
 namespace dump {

@@ -192,6 +192,7 @@ void RegModule(py::module *m) {
   mindspore::profiler::RegHostProfile(m);
   mindspore::profiler::RegFrameworkProfiler(m);
   mindspore::profiler::RegFrameworkPythonProfileRecorder(m);
+  mindspore::profiler::ascend::RegMstxMgr(m);
 #ifdef _MSC_VER
   mindspore::abstract::RegPrimitiveFrontEval();
 #endif

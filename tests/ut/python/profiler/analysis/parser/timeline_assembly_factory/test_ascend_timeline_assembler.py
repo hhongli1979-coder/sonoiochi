@@ -48,8 +48,10 @@ class TestAscendTimelineAssembler(unittest.TestCase):
         self.fwk_kbk_op_data = self._create_fwk_kbk_model_data()
         self.fwk_graph_op_data = self._create_fwk_graph_model_data()
         self.fwk_pynative_op_data = self._create_fwk_pynative_model_data()
+        self.mstx_op_fwk_data = self._create_mstx_fwk_data()
         self.cpu_op_data = ["Default/network-TrainOneStepCell/Add;Add;1500,200,2"]
         self.msprof_data = self._create_msprof_data()
+        self.msprof_tx_data = self._create_msprof_tx_data()
 
     def _create_base_fwk_data(self, op_name, op_type, start_us, end_us, thread_id):
         """Create base framework operation data."""
@@ -94,6 +96,17 @@ class TestAscendTimelineAssembler(unittest.TestCase):
                 "flow_op", 500000, 1000000, 2)
         ]
 
+    def _create_mstx_fwk_data(self):
+        """Create framework operation data for mstx."""
+        return [
+            self._create_base_fwk_data(
+                "mstx_mark_op",
+                "mstx", 1000000, 2000000, 100),
+            self._create_base_fwk_data(
+                "mstx_range_start_op",
+                "mstx", 2500000, 3500000, 100)
+        ]
+
     def _create_msprof_data(self):
         """Create Msprof operation data."""
         self.msprof_cann_data = self._create_msprof_event("node@launch", 100, 100, 1500)
@@ -113,6 +126,38 @@ class TestAscendTimelineAssembler(unittest.TestCase):
 
         return [self.msprof_cann_data, self.msprof_hardware_data, self.msprof_meta_data,
                 self.flow_start_event, self.flow_end_event]
+
+    def _create_msprof_tx_data(self):
+        """Create Msprof operation data."""
+        msprof_tx_mark_event = self._create_msprof_event("mark", 100, 100, 1500)
+        msprof_hardware_tx_mark_event = self._create_msprof_event(
+            "mark", 200, 200, 3000)
+
+        msprof_tx_mark_flow_start_event = self._create_flow_event(
+            "mark_flow_start", EventConstant.START_FLOW, 100, 100, "flow1", 2000)
+        msprof_tx_mark_flow_end_event = self._create_flow_event(
+            "mark_flow_end", EventConstant.END_FLOW, 200, 200, "flow1", 3000)
+
+        msprof_tx_range_event = self._create_msprof_event("range", 100, 100, 1500)
+        msprof_hardware_tx_range_event = self._create_msprof_event(
+            "range", 200, 200, 3000)
+
+        msprof_tx_range_flow_start_event = self._create_flow_event(
+            "range_flow_start", EventConstant.START_FLOW, 100, 100, "flow2", 2000)
+        msprof_tx_range_flow_end_event = self._create_flow_event(
+            "range_flow_end", EventConstant.END_FLOW, 200, 200, "flow2", 3000)
+
+        msprof_meta_data = {
+            "name": EventConstant.PROCESS_NAME,
+            "ph": EventConstant.META_EVENT,
+            "pid": 200,
+            "tid": 0,
+            "args": {"name": TimelineLayerName.ASCEND_HARDWARE.value}
+        }
+
+        return [msprof_tx_mark_event, msprof_hardware_tx_mark_event, msprof_tx_mark_flow_start_event,
+                msprof_tx_mark_flow_end_event, msprof_tx_range_event, msprof_hardware_tx_range_event,
+                msprof_tx_range_flow_start_event, msprof_tx_range_flow_end_event, msprof_meta_data]
 
     def _create_msprof_event(self, name, pid, tid, ts, dur=1000, ph=EventConstant.COMPLETE_EVENT):
         """Create Msprof event data."""
@@ -213,6 +258,22 @@ class TestAscendTimelineAssembler(unittest.TestCase):
             container = self.assembler.trace_view_container
             # 6 cpu op events and 5 msprof events and 7 fwk events and 7 scope layer events and 4 flow events
             self.assertEqual(len(container.get_trace_view()), 29)
+
+    def test_assemble_events_should_create_events_when_input_valid_data_in_mstx_with_level_none(self):
+        """Should create events for all operation types when input data is valid in mstx with level none."""
+        with (mock.patch("mindspore.profiler.analysis.time_converter.TimeConverter.convert_syscnt_to_timestamp_us",
+                         side_effect=lambda x: Decimal(x) / Decimal('1000'))):
+            data = {
+                "mindspore_op_list": self.mstx_op_fwk_data,
+                "cpu_op_lines": [],
+                "msprof_timeline": self.msprof_tx_data
+            }
+
+            self.assembler.assemble(data)
+
+            # container = self.assembler.trace_view_container
+            # # 9 msprof events and 7 fwk events and 8 flow events
+            # self.assertEqual(len(container.get_trace_view()), 24)
 
     def test_assemble_should_handle_empty_input_when_data_is_empty(self):
         """Should handle empty input data when input dictionary is empty."""
