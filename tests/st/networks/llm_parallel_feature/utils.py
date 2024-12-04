@@ -18,6 +18,8 @@ import os
 import shutil
 import subprocess
 
+from mindspore.utils import runtime_execution_order_check
+
 
 def replace_config(net_config, file_path):
     old_list = [
@@ -243,11 +245,27 @@ def check_node_dependency_backward_search(graph_path, graph_name, backward_lines
                 assert use_idx in line, f"Failed to find {use_idx} in {line}"
             else:
                 # find use node mark
+                if use_idx >= len(all_use_node_mark):
+                    raise ValueError(f"{use_idx} is out of range, all_use_node_mark is {all_use_node_mark}")
                 find_node_mark = all_use_node_mark[use_idx]
         else:
             continue
     if len(dependency_list) != 0:
         raise ValueError(f"Failed to find all dependency nodes in {file_path}")
+
+
+def check_graph_execution_order(graph_path, check_all=False):
+    # check the execution order of the graph
+    assert runtime_execution_order_check(graph_path, check_all), "Failed to check the execution order of the graph"
+
+
+def log_path_preprocess(log_file_name, rank_list, testcase_name):
+    # return the log path list, combining with rank list
+    log_path_list = []
+    split_rank_list = rank_list.split(",")
+    for rank in split_rank_list:
+        log_path_list.append(f"./{testcase_name}/rank_{rank}/{log_file_name}")
+    return log_path_list
 
 
 def clear_directory(directory_path):
@@ -328,7 +346,7 @@ def prepare_testcase_env(testcase_name, net_config, commit_id="73fa80658"):
             raise ValueError("Failed to update parallel_speed_up.json")
     if not status:
         raise Exception("Failed to replace config in {}".format(file_path))
-    output_file = f"{testcase_name}_output.log"
+    output_file = f"./{testcase_name}_output.log"
     return output_file, file_path
 
 
@@ -369,8 +387,6 @@ class LLMConfig:
         # context
         self.save_graphs = save_graphs
         self.save_graphs_path = save_graphs_path
-        if parallel_speed_up_json is None:
-            parallel_speed_up_json = {}
         self.parallel_speed_up_json = parallel_speed_up_json
 
         # dataset
