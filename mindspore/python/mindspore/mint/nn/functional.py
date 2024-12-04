@@ -251,7 +251,8 @@ from mindspore.ops.function.nn_func import mse_loss_ext as mse_loss
 # 323
 
 # 324
-from mindspore.ops.auto_generate import elu_ext as elu
+from mindspore.ops.auto_generate import elu_ext
+from mindspore.ops.auto_generate import inplace_elu
 
 # 421
 from mindspore.ops.auto_generate import flatten_ext as flatten
@@ -277,53 +278,85 @@ from mindspore.ops.function.nn_func import cross_entropy_ext as cross_entropy
 from mindspore.ops.function.nn_func import nll_loss_ext as nll_loss
 
 
+def elu(input, alpha=1.0, inplace=False):
+    r"""
+    Applies the Exponential Linear Unit function element-wise.
+
+    .. warnings:
+        This is an experimental API that is subject to change or deletion.
+
+    Refer to :func:`mindspore.mint.nn.ELU` for more details.
+
+    Supported Platforms:
+        ``Ascend``
+    """
+    if inplace:
+        return inplace_elu(input, alpha)
+    return elu_ext(input, alpha)
+
+
+def elu_(input, alpha=1.0):
+    r"""
+    Applies the Exponential Linear Unit function element-wise inplace.
+
+    .. warnings:
+        This is an experimental API that is subject to change or deletion.
+
+    Refer to :func:`mindspore.mint.nn.ELU` for more details.
+
+    Supported Platforms:
+        ``Ascend``
+    """
+    return inplace_elu(input, alpha)
+
+
 def hardtanh(input, min_val=-1.0, max_val=1.0, inplace=False):
     r"""
-     Applies the hardtanh activation function element-wise. The activation function is defined as:
+    Applies the hardtanh activation function element-wise. The activation function is defined as:
 
-     .. math::
-         \text{hardtanh}(input) = \begin{cases}
-             max\_val, & \text{ if } input > max\_val \\
-             min\_val, & \text{ if } input < min\_val \\
-             input, & \text{ otherwise. }
-         \end{cases}
+    .. math::
+        \text{hardtanh}(input) = \begin{cases}
+            max\_val, & \text{ if } input > max\_val \\
+            min\_val, & \text{ if } input < min\_val \\
+            input, & \text{ otherwise. }
+        \end{cases}
 
-     Linear region range :math:`[min\_val, max\_val]` can be adjusted using `min_val` and `max_val`.
+    Linear region range :math:`[min\_val, max\_val]` can be adjusted using `min_val` and `max_val`.
 
-     Hardtanh Activation Function Graph:
+    Hardtanh Activation Function Graph:
 
-     .. image:: ../images/Hardtanh.png
-         :align: center
+    .. image:: ../images/Hardtanh.png
+        :align: center
 
     .. warning::
         This is an experimental optimizer API that is subject to change.
 
-     Args:
-         input (Tensor): Input Tensor.
-         min_val (Union[bool, int, float], optional): Minimum value of the linear region range. Default: ``-1.0`` .
-         max_val (Union[bool, int, float], optional): Maximum value of the linear region range. Default: ``1.0`` .
-         inplace (bool, optional): Whether to apply erasing inplace. Default: ``False``.
+    Args:
+        input (Tensor): Input Tensor.
+        min_val (Union[bool, int, float], optional): Minimum value of the linear region range. Default: ``-1.0`` .
+        max_val (Union[bool, int, float], optional): Maximum value of the linear region range. Default: ``1.0`` .
+        inplace (bool, optional): Whether to apply erasing inplace. Default: ``False``.
 
-     Returns:
-         Tensor, with the same dtype and shape as `input`.
+    Returns:
+        Tensor, with the same dtype and shape as `input`.
 
-     Raises:
-         TypeError: If `input` is not a Tensor.
-         TypeError: If dtype of `input` is not one of: int8, int16, int32, int64, uint8, float16, float32, bfloat16.
-         TypeError: If dtype of `min_val` is neither float nor int.
-         TypeError: If dtype of `max_val` is neither float nor int.
+    Raises:
+        TypeError: If `input` is not a Tensor.
+        TypeError: If dtype of `input` is not one of: int8, int16, int32, int64, uint8, float16, float32, bfloat16.
+        TypeError: If dtype of `min_val` is neither float nor int.
+        TypeError: If dtype of `max_val` is neither float nor int.
 
-     Supported Platforms:
-         ``Ascend``
+    Supported Platforms:
+        ``Ascend``
 
-     Examples:
-         >>> import mindspore
-         >>> from mindspore import Tensor, mint
-         >>> x = Tensor([-1, -2, 0, 2, 1], mindspore.float16)
-         >>> output = mint.nn.functional.hardtanh(x, min_val=-1.0, max_val=1.0, inplace=False)
-         >>> print(output)
-         [-1. -1.  0.  1.  1.]
-     """
+    Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor, mint
+        >>> x = Tensor([-1, -2, 0, 2, 1], mindspore.float16)
+        >>> output = mint.nn.functional.hardtanh(x, min_val=-1.0, max_val=1.0, inplace=False)
+        >>> print(output)
+        [-1. -1.  0.  1.  1.]
+    """
     if inplace:
         return hardtanh_(input, min_val, max_val)
     return hardtanh_op(input, min_val, max_val)
@@ -1126,6 +1159,7 @@ __all__ = [
 
     # 324
     'elu',
+    'elu_',
     # 325
 
     #556

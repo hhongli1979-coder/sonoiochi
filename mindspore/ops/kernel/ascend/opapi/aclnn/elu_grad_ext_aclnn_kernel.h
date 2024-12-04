@@ -37,6 +37,7 @@ class EluGradExtAscend : public AclnnKernelMod {
   ScalarPtr alpha_ = nullptr;
   ScalarPtr scale_ = nullptr;
   ScalarPtr input_scale_ = nullptr;
+  bool is_result_ = false;
 };
 }  // namespace kernel
 }  // namespace mindspore
