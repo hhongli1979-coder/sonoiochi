@@ -24,7 +24,7 @@ import subprocess
 import sys
 import sysconfig
 import collections
-from mindspore._c_expression import _MsTensor, Tensor
+from mindspore._c_expression import _MsTensor, BaseTensor
 from mindspore.common.api import _pynative_executor
 from mindspore.common._stub_tensor import StubTensor
 
@@ -421,7 +421,7 @@ class _CustomOpRunner:
         for arg in args:
             if isinstance(arg, StubTensor):
                 inputs.append(_MsTensor(arg.stub_sync()))
-            elif isinstance(arg, Tensor):
+            elif isinstance(arg, BaseTensor):
                 inputs.append(_MsTensor(arg))
             else:
                 inputs.append(arg)

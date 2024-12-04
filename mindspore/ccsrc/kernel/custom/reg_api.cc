@@ -22,7 +22,7 @@ namespace ms {
 void RegCustomTensor(const py::module *m) {
   // define ms::Tensor's api
   (void)py::class_<ms::Tensor>(*m, "_MsTensor")
-    .def(py::init([](const mindspore::tensor::TensorPtr &tensor) { return ms::Tensor(tensor); }), py::arg("input"))
+    .def(py::init([](const mindspore::tensor::BaseTensorPtr &tensor) { return ms::Tensor(tensor); }), py::arg("input"))
     .def("impl", &ms::Tensor::impl);
 }
 }  // namespace ms
