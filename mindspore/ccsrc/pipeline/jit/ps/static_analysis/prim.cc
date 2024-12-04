@@ -1480,6 +1480,11 @@ EvalResultPtr StandardPrimEvaluator::EvalPrim(const AnalysisEnginePtr &engine, c
       return res_abstract;
     }
   }
+  bool open_force_broaden = false;
+  if (engine != nullptr && GetPrimitiveFlag(prim_, "enable_force_broaden") && !engine->check_side_effect()) {
+    prim_->AddAttr("force_broaden", MakeValue(true));
+    open_force_broaden = true;
+  }
   if (prim_->prim_type() == PrimType::kPrimTypePyCheck) {
     return EvalPyCheckPrim(engine, args);
   }
@@ -1509,6 +1514,9 @@ EvalResultPtr StandardPrimEvaluator::EvalPrim(const AnalysisEnginePtr &engine, c
   MS_EXCEPTION_IF_NULL(abs_base);
   prim_->EndRecordAddAttr();
   const auto &added_attrs = prim_->evaluate_added_attrs();
+  if (open_force_broaden) {
+    prim_->EraseAttr("force_broaden");
+  }
   return std::make_shared<EvalResult>(abs_base, std::make_shared<AttrValueMap>(added_attrs));
 }
 

@@ -60,6 +60,39 @@ string_mul = Primitive("string_mul")
 string_getitem = Primitive("string_getitem")
 
 
+class RealSetattr(Primitive):
+    @prim_attr_register
+    def __init__(self):
+        self.add_prim_attr("side_effect_mem", True)
+        self.add_prim_attr("primitive_target", "CPU")
+
+
+class RealGetattr(Primitive):
+    @prim_attr_register
+    def __init__(self):
+        self.add_prim_attr("side_effect_backprop_mem", True)
+        self.add_prim_attr("primitive_target", "CPU")
+
+
+class GetPyObj(Primitive):
+    @prim_attr_register
+    def __init__(self):
+        self.add_prim_attr("primitive_target", "CPU")
+
+
+class StoreAttrGrad(Primitive):
+    @prim_attr_register
+    def __init__(self):
+        self.add_prim_attr("side_effect_mem", True)
+        self.add_prim_attr("primitive_target", "CPU")
+
+
+class GetAttrGrad(Primitive):
+    @prim_attr_register
+    def __init__(self):
+        self.add_prim_attr("primitive_target", "CPU")
+
+
 class Generator(Primitive):
     r"""
     Manage the state of random number generation.

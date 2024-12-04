@@ -23,6 +23,39 @@ from mindspore.ops.composite.multitype_ops.zeros_like_impl import zeros_like
 from mindspore.ops._grad_experimental.grad_base import bprop_getters
 
 
+@bprop_getters.register(inner.GetPyObj)
+def get_bprop_get_py_obj(self):
+    """Grad definition for `GetPyObj` operation."""
+
+    def bprop(x, out, dout):
+        return zeros_like(x)
+
+    return bprop
+
+
+@bprop_getters.register(inner.RealSetattr)
+def get_bprop_real_setattr(self):
+    """Grad definition for `RealSetattr` operation."""
+    get_attr_grad = inner.GetAttrGrad()
+
+    def bprop(object, attr_name, target, out, dout):
+        return zeros_like(object), zeros_like(attr_name), get_attr_grad(object, attr_name, target, dout)
+
+    return bprop
+
+
+@bprop_getters.register(inner.RealGetattr)
+def get_bprop_real_getattr(self):
+    """Grad definition for `RealGetattr` operation."""
+    store_attr_grad = inner.StoreAttrGrad()
+
+    def bprop(object, attr_name, prev_setattr, out, dout):
+        store_attr_grad(object, attr_name, dout)
+        return zeros_like(object), zeros_like(attr_name), zeros_like(prev_setattr)
+
+    return bprop
+
+
 @bprop_getters.register(inner.ParallelResizeBilinear)
 def get_bprop_parallel_resize_bilinear(self):
     """Grad definition for `ParallelResizeBilinear` operation."""

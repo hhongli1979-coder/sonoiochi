@@ -266,6 +266,7 @@ class GraphBuilder {
   bool DoGlobalAccess(const Instr &instr);
   bool DoAttrAccess(const Instr &instr);
   virtual ValueNode *HandleGetattr(ValueNode *target_node, const Instr &instr);
+  virtual ValueNode *HandleSetattr(ValueNode *target_node, ValueNode *value_node, const Instr &instr);
   virtual bool DoGetItem(const Instr &instr);
   virtual bool DoItemAccess(const Instr &instr);
   bool DoStackOp(const Instr &instr);
@@ -339,10 +340,10 @@ class MindGraphBuilder : public GraphBuilder {
   MindGraphBuilder(GraphBuilder *r, GraphBuilder *p, PyCodeObject *co, PyObject *globals);
   bool trace_flag() override { return true; }
   mindspore::FuncGraphBuilderPtr FGBuilder() const { return graph_->func_graph_builder(); }
-  void FGAddNode(CallNode *call_node, const py::object &callable_info, const AbstractWrapperPtrList &args,
-                 StopTraceReason *stop_reason);
-  void FGAddNode(CallNode *call_node, const ValuePtr &callable_value, const AbstractWrapperPtrList &args,
-                 StopTraceReason *stop_reason);
+  AbstractWrapperPtr FGAddNode(CallNode *call_node, const py::object &callable_info, const AbstractWrapperPtrList &args,
+                               StopTraceReason *stop_reason);
+  AbstractWrapperPtr FGAddNode(CallNode *call_node, const ValuePtr &callable_value, const AbstractWrapperPtrList &args,
+                               StopTraceReason *stop_reason);
   void FGAddNodeWithAst(CallNode *call_node, const py::object &callable_info, const std::vector<ValueNode *> &args,
                         StopTraceReason *stop_reason);
   StopTraceReason BuildSubGraph(CallNode *call_node, int depth, const py::object &func,
@@ -365,6 +366,7 @@ class MindGraphBuilder : public GraphBuilder {
   bool DoLoadConst(const Instr &instr) override;
 
   ValueNode *HandleGetattr(ValueNode *target_node, const Instr &instr) override;
+  ValueNode *HandleSetattr(ValueNode *target_node, ValueNode *value_node, const Instr &instr) override;
   bool HandlePositionParams(const py::object &func, std::vector<ValueNode *> *params, FrameStates *frame) override;
   bool UnpackCallExParams(std::vector<ValueNode *> *params, int extra_local, bool *has_kw,
                           CallNode *call_node) override;
@@ -421,6 +423,9 @@ class MindGraphBuilder : public GraphBuilder {
   void HandleCustomBProp(const FuncGraphPtr &graph, const py::object &obj) const;
   bool ConvertClassType(const py::object &callable_info, CallNode *call_node, StopTraceReason *stop_reason);
   std::pair<bool, py::object> ConvertCallableObject(const py::object &callable_info) const;
+
+  void AddGuardForNode(ValueNode *node);
+  bool CheckValidTargetNodeForSetattrOP(ValueNode *node);
 
   std::string co_name_;
   // Side effect outputs of this graph (including the side effect outputs of all its sub-graphs).

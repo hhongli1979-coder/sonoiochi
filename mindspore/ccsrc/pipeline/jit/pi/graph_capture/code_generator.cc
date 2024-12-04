@@ -1577,6 +1577,7 @@ void MindCodeBreakGenerator::Compile(const std::string &co_name, int co_argcount
   auto b = std::dynamic_pointer_cast<MindGraphBuilder>(builder_);
   MS_EXCEPTION_IF_NULL(b);
   FGBuilder()->ClearNodeAbstract();
+  FGBuilder()->ClearAttributeMap();
   FGBuilder()->SetGraphName(co_name);
   auto func_graph = FGBuilder()->graph();
   if (func_graph == nullptr) {

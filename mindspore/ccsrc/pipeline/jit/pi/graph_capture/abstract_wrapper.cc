@@ -366,4 +366,26 @@ bool AbstractWrapper::IsConstant() const {
   }
   return !abstract_->BuildValue()->ContainsValueAny();
 }
+
+bool AbstractWrapper::IsExternal() const {
+  if (abstract_ == nullptr) {
+    MS_LOG(DEBUG) << "Failed to find abstract in wrapper.";
+    return false;
+  }
+  auto type = abstract_->BuildType();
+  return type->isa<External>();
+}
+
+void AbstractWrapper::SetSetattrInfo(const std::string &setattr_object_key, const std::string &setattr_attr_name) {
+  setattr_object_key_ = setattr_object_key;
+  setattr_attr_name_ = setattr_attr_name;
+}
+
+std::pair<std::string, std::string> AbstractWrapper::GetSetattrInfo() const {
+  return std::pair<std::string, std::string>(setattr_object_key_, setattr_attr_name_);
+}
+
+bool AbstractWrapper::HasSetattrInfo() const {
+  return !setattr_object_key_.empty() && !setattr_attr_name_.empty();
+}
 }  // namespace mindspore
