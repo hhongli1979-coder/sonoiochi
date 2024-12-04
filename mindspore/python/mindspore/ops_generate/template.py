@@ -463,3 +463,6 @@ FUNCTIONAL_MAP_H_TEMPLATE = Template.load_from_file(
 
 ADD_TENSOR_DOCS_TEMPLATE = Template.load_from_file(
     os.path.join(WORK_PATH, './mindspore/ccsrc/pipeline/pynative/op_function/template/tensor_docs_py.tpl'))
+
+ADD_MINT_DOCS_TEMPLATE = Template.load_from_file(
+    os.path.join(WORK_PATH, './mindspore/ccsrc/pipeline/pynative/op_function/template/mint_docs_py.tpl'))
