@@ -123,8 +123,6 @@ class MS_CORE_API TensorPython {
   TensorPython(TypeId dataType, const ShapeVector &shape);
   ~TensorPython() = default;
 
-  TensorPtr InitTensor(const py::dict &input);
-
   bool IsInitFinished();
   bool IsConstArg();
   void SetConstArg(bool flag);
@@ -204,6 +202,13 @@ class MS_CORE_API TensorPython {
   py::object parentTensor{py::none()};
   py::object indexOfParent{py::none()};
   py::object symbolicShape{py::none()};
+  TensorPtr InitTensor(const py::dict &input);
+  void SetInitializerFromPython(const py::dict &input);
+  void SetConstArgFromPython(const py::dict &input);
+  void SetDeviceFromPython(const py::dict &input);
+  void SetSymbolicShapeFromPython(const py::dict &input);
+  const TypePtr SetDtypeFromPython(const py::dict &input);
+  const ShapeVector SetShapeFromPython(const py::dict &input);
 };
 
 using TensorPythonPtr = std::shared_ptr<TensorPython>;

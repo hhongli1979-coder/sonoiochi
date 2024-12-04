@@ -72,10 +72,32 @@ def _check_input_data_type(input_data):
             f"For Tensor, the input_data is {input_data} that contain unsupported element.")
 
 
-class _TensorMeta(type(TensorPy_), abc.ABCMeta):
-    """
-    Meta class for Tensor. Used internally.
-    """
+def _set_default_dtype(input_data, dtype):
+    """Set tensor default dtype"""
+    if isinstance(input_data, (float, list, tuple)):
+        if np.array(input_data).dtype == np.float64:
+            return mstype.float32
+    if isinstance(input_data, (int, list, tuple)):
+        if np.array(input_data).dtype in (np.int32, np.int64):
+            return mstype.int64
+    return dtype
+
+
+def _set_symbolic_shape(shape, symbolic_shape):
+    """Set symbolic_shape"""
+    if shape is None:
+        return
+
+    if isinstance(shape, numbers.Number):
+        shape = (shape,)
+    elif isinstance(shape, Symbol):
+        symbolic_shape = [shape]
+        shape = (None,)
+    elif isinstance(shape, (list, tuple)) and any(isinstance(s, Symbol) for s in shape):
+        symbolic_shape = [item.to_dict() if isinstance(item, Symbol) else item for item in shape]
+        shape_without_symbol = (None if isinstance(item, Symbol) else item for item in shape)
+        shape = list(shape_without_symbol) if isinstance(shape, list) else tuple(shape_without_symbol)
+
 
 def _init(input_data=None, dtype=None, shape=None, init=None, internal=False, const_arg=False, device=None):
     """
@@ -95,62 +117,43 @@ def _init(input_data=None, dtype=None, shape=None, init=None, internal=False, co
 
     if internal:
         if input_data is not None:
-            # Tensor_.__init__(self, input_data)
             return {"input_data": input_data, "init": init, "const_arg": const_arg, "device": device}
-    else:
-        if input_data is None and shape is None and init is None and dtype is not None:
-            validator.check_type_name('dtype', dtype, mstype.number_type +
-                                      (mstype.bool_, mstype.string), "Tensor")
-            # Tensor_.__init__(self, dtype, [-2])
-            logger.warning(f"For 'Tensor', if 'dtype' is not None, 'input_data', 'shape' "
-                           f"or 'init' must not be None.")
-            return {"dtype": dtype, "shape": [-2], "init": init, "const_arg": const_arg, "device": device}
+        return {"init": init, "const_arg": const_arg, "device": device}
 
-        # If input data is numpy number, convert it to np array
-        if isinstance(input_data, np_types):
-            input_data = np.array(input_data)
+    if input_data is None and shape is None and init is None and dtype is not None:
+        validator.check_type_name('dtype', dtype, mstype.number_type + (mstype.bool_, mstype.string), "Tensor")
+        logger.warning(f"For 'Tensor', if 'dtype' is not None, 'input_data', 'shape' or 'init' must not be None.")
+        return {"dtype": dtype, "shape": [-2], "init": init, "const_arg": const_arg, "device": device}
 
-        symbolic_shape = []
-        if shape is not None:
-            if isinstance(shape, numbers.Number):
-                shape = (shape,)
-            elif isinstance(shape, Symbol):
-                symbolic_shape = [shape]
-                shape = (None,)
-            elif isinstance(shape, (list, tuple)) and any(isinstance(s, Symbol) for s in shape):
-                symbolic_shape = [item.to_dict() if isinstance(item, Symbol) else item for item in shape]
-                shape_without_symbol = (None if isinstance(item, Symbol) else item for item in shape)
-                shape = list(shape_without_symbol) if isinstance(shape, list) else tuple(shape_without_symbol)
+    # If input data is numpy number, convert it to np array
+    if isinstance(input_data, np_types):
+        input_data = np.array(input_data)
 
-        _check_tensor_input(input_data, dtype, shape, init)
+    symbolic_shape = []
+    _set_symbolic_shape(shape, symbolic_shape)
+    _check_tensor_input(input_data, dtype, shape, init)
 
-        # If input_data is tuple/list/numpy.ndarray, it's support in check_type method.
-        if (isinstance(shape, (list, tuple)) and None in shape) or init is not None:
-            shape = _check_tensor_dynamic_shape(dtype, shape, init)
-            # Tensor_.__init__(self, dtype, shape)
-            return {"dtype": dtype, "shape": shape, "init": init, "const_arg": const_arg, "device": device,
-                    "symbolic_shape": symbolic_shape}
-
-        _check_input_data_type(input_data)
-        if dtype is not None:
-            validator.check_type_name('dtype', dtype, mstype.number_type +
-                                      (mstype.bool_, mstype.string), "Tensor")
-        else:
-            dtype = Tensor.set_default_dtype(input_data, dtype)
-
-        if isinstance(input_data, np.ndarray) and (not input_data.flags['FORC']):
-            input_data = np.ascontiguousarray(input_data)
-
-        if dtype is not None:
-            # Tensor_.__init__(self, input_data, dtype)
-            return {"input_data": input_data, "dtype": dtype,
-                    "init": init, "const_arg": const_arg, "device": device, "symbolic_shape": symbolic_shape}
-
-        # Tensor_.__init__(self, input_data)
-        return {"input_data": input_data, "init": init, "const_arg": const_arg, "device": device,
+    # If input_data is tuple/list/numpy.ndarray, it's support in check_type method.
+    if (isinstance(shape, (list, tuple)) and None in shape) or init is not None:
+        shape = _check_tensor_dynamic_shape(dtype, shape, init)
+        return {"dtype": dtype, "shape": shape, "init": init, "const_arg": const_arg, "device": device,
                 "symbolic_shape": symbolic_shape}
 
-    return {}
+    _check_input_data_type(input_data)
+    if dtype is not None:
+        validator.check_type_name('dtype', dtype, mstype.number_type + (mstype.bool_, mstype.string), "Tensor")
+    else:
+        dtype = _set_default_dtype(input_data, dtype)
+
+    if isinstance(input_data, np.ndarray) and (not input_data.flags['FORC']):
+        input_data = np.ascontiguousarray(input_data)
+
+    if dtype is not None:
+        return {"input_data": input_data, "dtype": dtype, "init": init, "const_arg": const_arg, "device": device,
+                "symbolic_shape": symbolic_shape}
+
+    return {"input_data": input_data, "init": init, "const_arg": const_arg, "device": device,
+            "symbolic_shape": symbolic_shape}
 
 
 def tensor(input_data=None, dtype=None, shape=None, init=None, internal=False, const_arg=False):
@@ -186,6 +189,12 @@ def tensor(input_data=None, dtype=None, shape=None, init=None, internal=False, c
         [1. 2. 3.]
     """
     return Tensor(input_data, dtype, shape, init, internal, const_arg)  # @jit.typing: () -> tensor_type[{dtype}]
+
+
+class _TensorMeta(type(TensorPy_), abc.ABCMeta):
+    """
+    Meta class for Tensor. Used internally.
+    """
 
 
 class Tensor(TensorPy_, metaclass=_TensorMeta):
@@ -293,17 +302,6 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
             if any("stub_sync" in s.__dict__ for s in sub.__mro__):
                 return True
         return NotImplemented
-
-    @staticmethod
-    def set_default_dtype(input_data, dtype):
-        """Set tensor default dtype"""
-        if isinstance(input_data, (float, list, tuple)):
-            if np.array(input_data).dtype == np.float64:
-                return mstype.float32
-        if isinstance(input_data, (int, list, tuple)):
-            if np.array(input_data).dtype in (np.int32, np.int64):
-                return mstype.int64
-        return dtype
 
     def __deepcopy__(self, memodict):
         new_obj = Tensor(self)
