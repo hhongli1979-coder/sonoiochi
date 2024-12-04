@@ -3,6 +3,7 @@
     "DIR_ARRAY": [
       ".jenkins",
       ".clang-format",
+      "setup.py",
       "docker",
       "docs",
       "scripts",
@@ -27,6 +28,7 @@
     "DIR_ARRAY": [
       ".gitattributes",
       "cmake",
+      "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/cmake",
@@ -109,6 +111,7 @@
     "DIR_ARRAY": [
       ".gitattributes",
       "cmake",
+      "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/optimizer",
@@ -152,6 +155,7 @@
     "DIR_ARRAY": [
       ".gitattributes",
       "cmake",
+      "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/cmake",
@@ -231,6 +235,7 @@
       ".gitattributes",
       "cmake",
       "mindspore/ccsrc/CMakeLists.txt",
+      "setup.py",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/cmake",
       "mindspore/ccsrc/backend/common/expander/fallback",
@@ -341,6 +346,7 @@
       ".gitattributes",
       "cmake",
       "mindspore/ccsrc/CMakeLists.txt",
+      "setup.py",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/cmake",
       "mindspore/ccsrc/backend/common/expander/fallback",
@@ -428,6 +434,7 @@
       ".gitattributes",
       "cmake",
       "mindspore/ccsrc/CMakeLists.txt",
+      "setup.py",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/cmake",
       "mindspore/ccsrc/backend/common/expander/fallback",
@@ -511,6 +518,7 @@
       ".gitattributes",
       "cmake",
       "mindspore/ccsrc/CMakeLists.txt",
+      "setup.py",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/cmake",
       "mindspore/ccsrc/backend/common/expander/fallback",
@@ -593,6 +601,8 @@
   },
   "Compile_UT": {
     "DIR_ARRAY": [
+      "cmake",
+      "setup.py",
       ".gitattributes",
       "cmake",
       "mindspore/ccsrc/CMakeLists.txt",
@@ -698,6 +708,7 @@
     "DIR_ARRAY": [
       ".gitattributes",
       "cmake",
+      "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/graph_kernel",
@@ -779,6 +790,7 @@
     "DIR_ARRAY": [
       ".gitattributes",
       "cmake",
+      "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/graph_kernel",
@@ -855,6 +867,7 @@
     "DIR_ARRAY": [
       ".gitattributes",
       "cmake",
+      "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/core/include",
       "mindspore/core/mindrt/src",
@@ -881,6 +894,7 @@
     "DIR_ARRAY": [
       ".gitattributes",
       "cmake",
+      "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/minddata/dataset/api",
       "mindspore/ccsrc/minddata/dataset/callback",
@@ -917,6 +931,7 @@
     "DIR_ARRAY": [
       ".gitattributes",
       "cmake",
+      "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/core/include",
       "mindspore/core/mindrt/src",
@@ -940,6 +955,7 @@
     "DIR_ARRAY": [
       ".gitattributes",
       "cmake",
+      "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/minddata/dataset/api",
       "mindspore/ccsrc/minddata/dataset/callback",
@@ -968,6 +984,7 @@
     "DIR_ARRAY": [
       ".gitattributes",
       "cmake",
+      "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/optimizer",
@@ -1017,6 +1034,7 @@
     "DIR_ARRAY": [
       ".gitattributes",
       "cmake",
+      "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/optimizer",
@@ -1095,6 +1113,7 @@
     "DIR_ARRAY": [
       ".gitattributes",
       "cmake",
+      "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/minddata/dataset/api",
       "mindspore/ccsrc/minddata/dataset/callback",
@@ -1131,6 +1150,7 @@
     "DIR_ARRAY": [
       ".gitattributes",
       "cmake",
+      "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
       "include/api",
       "mindspore/ccsrc/include",
@@ -1197,6 +1217,7 @@
     "DIR_ARRAY": [
       ".gitattributes",
       "cmake",
+      "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/minddata/dataset/api",
       "mindspore/ccsrc/minddata/dataset/callback",
@@ -1229,6 +1250,7 @@
     "DIR_ARRAY": [
       ".gitattributes",
       "cmake",
+      "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/optimizer",
@@ -1281,6 +1303,7 @@
     "DIR_ARRAY": [
       ".gitattributes",
       "cmake",
+      "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/optimizer",
@@ -1333,6 +1356,7 @@
     "DIR_ARRAY": [
       ".gitattributes",
       "cmake",
+      "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/optimizer",
@@ -1382,6 +1406,7 @@
     "DIR_ARRAY": [
       ".gitattributes",
       "cmake",
+      "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/core/include",
       "mindspore/core/mindrt/src/thread",
@@ -1408,6 +1433,7 @@
     "DIR_ARRAY": [
       ".gitattributes",
       "cmake",
+      "setup.py",
       "mindspore/ccsrc/CMakeLists.txt",
       "mindspore/ccsrc/include",
       "mindspore/ccsrc/backend/common/optimizer",
