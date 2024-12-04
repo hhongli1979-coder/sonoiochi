@@ -30,6 +30,7 @@
 #include "include/common/utils/stub_tensor.h"
 #include "utils/simple_info.h"
 #include "ops/op_def.h"
+#include "kernel/functions/base.h"
 #include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore {
@@ -67,11 +68,7 @@ struct AsyncStatus {
   size_t custom_bprop_cell_count{0};
 };
 
-enum class OperatorType {
-  kDefault = 0,
-  kViewOp,
-  kInplaceOp,
-};
+using OperatorType = kernel::pyboost::OperatorType;
 
 struct OpGradInfo {
   ~OpGradInfo() {

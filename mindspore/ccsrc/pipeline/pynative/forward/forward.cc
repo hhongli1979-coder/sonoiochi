@@ -38,6 +38,7 @@ using mindspore::profiler::ProfilerManager;
 #include "runtime/pipeline/pipeline.h"
 #include "runtime/device/device_address_utils.h"
 #include "pipeline/pynative/grad/grad_utils.h"
+#include "kernel/functions/auto_grad_reg.h"
 
 namespace mindspore {
 namespace pynative {
@@ -359,6 +360,9 @@ void ForwardExecutor::Init() {
   tensor::Tensor::RegisterLazyCallback([]() { runtime::Pipeline::Get().WaitAll(); });
   runtime::OpExecutor::GetInstance().RegisterCallbackForMemoryPool();
   op_backend_ = std::make_unique<compile::OpBackend>();
+  kernel::pyboost::BumpVersion::Get().Register([](const tensor::BaseTensorPtr &tensor){
+    PyNativeAlgo::PyBoost::BumpVersionAsync(tensor);
+  });
 }
 
 void ForwardExecutor::RefreshForwardCallback() {

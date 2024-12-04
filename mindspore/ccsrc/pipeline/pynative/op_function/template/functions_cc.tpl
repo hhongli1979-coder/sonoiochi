@@ -16,6 +16,7 @@
 
 #include <string>
 #include "utils/ms_utils.h"
+#include "mindspore/ops/kernel/functions/base.h"
 #include "mindspore/ops/kernel/functions/auto_grad_reg.h"
 #include "mindspore/ops/kernel/functions/auto_grad_guard.h"
 #include "mindspore/ops/kernel/functions/auto_generate/functions.h"
@@ -28,6 +29,7 @@ ${pyboost_op_header_include}
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+namespace {
 inline const std::string &GetDeviceTarget() { return OpGlobalStatus::Get().device_target(); }
 
 using BaseTensorPtr = std::shared_ptr<tensor::BaseTensor>;
@@ -36,6 +38,17 @@ inline bool NeedAutoGrad() {
   MS_LOG(DEBUG) << "require grad " << OpGlobalStatus::Get().RequireGrad() << " splice grad "
                 << OpGlobalStatus::Get().SpliceGrad();
   return OpGlobalStatus::Get().RequireGrad() && !OpGlobalStatus::Get().SpliceGrad();
+}
+
+inline OperatorType GetOpTypeFromOpdef(const ops::OpDef &op_def) {
+  if (op_def.is_view_) {
+    return OperatorType::kViewOp;
+  }
+  if (op_def.returns_[kIndex0].inplace_input_index_ == 0) {
+    return OperatorType::kInplaceOp;
+  }
+  return OperatorType::kDefault;
+}
 }
 
 ${op_call_with_grad}

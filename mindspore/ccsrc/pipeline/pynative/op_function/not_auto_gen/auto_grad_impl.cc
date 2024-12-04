@@ -160,13 +160,4 @@ void DoGradDense(const kernel::pyboost::OpPtr &op, const tensor::BaseTensorPtr &
   PyNativeAlgo::PyBoost::DoGrad(op, grad_info, GetAsyncStatuc());
   MS_LOG(DEBUG) << "Out DoGradDense";
 }
-
-MS_AUTO_GRAD_REG(kernel::pyboost::OpType::kTranspose, DoGradTranspose);
-MS_AUTO_GRAD_REG(kernel::pyboost::OpType::kAddmm, DoGradAddmm);
-MS_AUTO_GRAD_REG(kernel::pyboost::OpType::kReshape, DoGradReshape);
-MS_AUTO_GRAD_REG(kernel::pyboost::OpType::kView, DoGradView);
-MS_AUTO_GRAD_REG(kernel::pyboost::OpType::kMatMulExt, DoGradMatMulExt);
-MS_AUTO_GRAD_REG(kernel::pyboost::OpType::kAdd, DoGradAdd);
-MS_AUTO_GRAD_REG(kernel::pyboost::OpType::kContiguous, DoGradContiguous);
-MS_AUTO_GRAD_REG(kernel::pyboost::OpType::kDense, DoGradDense);
 }  // namespace mindspore::pynative

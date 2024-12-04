@@ -41,7 +41,11 @@ class BACKEND_EXPORT AutoGradFactory {
     if (iter == auto_grad_functions_.end()) {
       MS_LOG(EXCEPTION) << "Not found auto grad functions for op " << op_type;
     }
-    return std::any_cast<Func>(iter->second);
+    try {
+      return std::any_cast<Func>(iter->second);
+    } catch (std::bad_any_cast &e) {
+      MS_LOG(EXCEPTION) << "Cast grad function " << op_type << " failed, error message " << e.what();
+    }
   }
 
  private:
@@ -61,6 +65,25 @@ class BACKEND_EXPORT AutoGradRegister {
 #define MS_AUTO_GRAD_REG(OP_TYPE, FUNC) \
   static const kernel::pyboost::AutoGradRegister g_##FUNC##_AutoGrad_register(OP_TYPE, FUNC);
 
+class BACKEND_EXPORT BumpVersion {
+ public:
+  static BumpVersion &Get();
+
+  using BumpVersionFunc = std::function<void(const tensor::BaseTensorPtr &)>;
+
+  void Register(const BumpVersionFunc &bump_version) {
+    bump_version_ = bump_version;
+  }
+
+  const BumpVersionFunc &bump_version() { return bump_version_; }
+
+ private:
+  BumpVersion() = default;
+  ~BumpVersion() = default;
+  DISABLE_COPY_AND_ASSIGN(BumpVersion);
+
+  std::function<void(const tensor::BaseTensorPtr &)> bump_version_;
+};
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore
