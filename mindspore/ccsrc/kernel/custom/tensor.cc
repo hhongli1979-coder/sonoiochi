@@ -23,7 +23,7 @@
 #include "runtime/device/device_address_utils.h"
 
 namespace ms {
-using TensorImpl = mindspore::tensor::Tensor;
+using TensorImpl = mindspore::tensor::BaseTensor;
 
 Tensor::Tensor(const std::shared_ptr<TensorImpl> &impl) : impl_(impl) { MS_EXCEPTION_IF_NULL(impl); }
 
