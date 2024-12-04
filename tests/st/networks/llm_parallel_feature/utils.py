@@ -18,8 +18,6 @@ import os
 import shutil
 import subprocess
 
-from mindspore.utils import runtime_execution_order_check
-
 
 def replace_config(net_config, file_path):
     old_list = [
@@ -101,6 +99,13 @@ def replace_config(net_config, file_path):
             status, _ = subprocess.getstatusoutput(cmd)
             if status != 0:
                 print(f"Failed to execute cmd {cmd} in {file_path}")
+    # insert optimizer_weight_shard_size
+    if net_config.optimizer_weight_shard_size != -1:
+        insert_optimizer_weight_shard_size = (r"sed -i '/parallel_optimizer_config:/a\    optimizer_weight_shard_size: "
+                                              r"{}' {}").format(net_config.optimizer_weight_shard_size, file_path)
+        status, _ = subprocess.getstatusoutput(insert_optimizer_weight_shard_size)
+        if status != 0:
+            print(f"Failed to insert optimizer_weight_shard_size in {file_path}")
     return True
 
 
@@ -254,11 +259,6 @@ def check_node_dependency_backward_search(graph_path, graph_name, backward_lines
         raise ValueError(f"Failed to find all dependency nodes in {file_path}")
 
 
-def check_graph_execution_order(graph_path, check_all=False):
-    # check the execution order of the graph
-    assert runtime_execution_order_check(graph_path, check_all), "Failed to check the execution order of the graph"
-
-
 def log_path_preprocess(log_file_name, rank_list, testcase_name):
     # return the log path list, combining with rank list
     log_path_list = []
@@ -380,6 +380,7 @@ class LLMConfig:
                  pipeline_scheduler=None,
                  pp_interleave_num=-1,
                  parallel_speed_up_json=None,
+                 optimizer_weight_shard_size=-1,
                  **kwargs):
         # output dir
         self.output_dir = output_dir
@@ -407,6 +408,7 @@ class LLMConfig:
         self.vocab_emb_dp = vocab_emb_dp
         self.micro_batch_num = micro_batch_num
         self.use_seq_parallel = use_seq_parallel
+        self.optimizer_weight_shard_size = optimizer_weight_shard_size
 
         # model config
         self.num_layers = num_layers
