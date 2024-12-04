@@ -95,6 +95,18 @@ class DvmSupportChecker {
       auto node_output_type = GetNodeOutputType(node);
       return node_output_type == kNumberTypeFloat16 || node_output_type == kNumberTypeFloat32;
     };
+    auto collective_comm_op_check = [](const AnfNodePtr &node) {
+      const std::string &device_target = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+      auto comm_info = GraphKernelCommInfoManager::Instance().GetCommInfo(device_target);
+      if (comm_info == nullptr) {
+        return false;
+      }
+      if (comm_info->IsTargetCommOp(node)) {
+        return true;
+      }
+      return false;
+    };
+
     // cast op
     check_func_["Cast"] = {cast_check};
     // reducesum op
@@ -106,6 +118,7 @@ class DvmSupportChecker {
     check_func_["GreaterEqual"] = {compare_check};
     check_func_["Less"] = {compare_check};
     check_func_["LessEqual"] = {compare_check};
+    check_func_["IsFinite"] = {compare_check};
     // select op
     check_func_["Select"] = {DvmSupportChecker::DvmSelectSupported, [](const AnfNodePtr &node) {
                                return InputCheck(node, {2, 3});
@@ -128,6 +141,8 @@ class DvmSupportChecker {
     check_func_["BatchMatMul"] = {DvmSupportChecker::DvmMatMulSupported, input_check_all};
     // transpose op
     check_func_["Transpose"] = {transpose_op_check, input_check_all};
+    // collective comm op
+    check_func_["AllReduce"] = {collective_comm_op_check};
   }
 
   static TypeId GetNodeOutputType(const AnfNodePtr &node) {
@@ -230,8 +245,7 @@ class DvmSupportChecker {
     auto a_shape = GetShape(cnode->input(kIndex1));
     auto b_shape = GetShape(cnode->input(kIndex2));
     auto c_shape = GetShape(node);
-    if (a_shape.back() > MAX_GM_STRIDE || b_shape.back() > MAX_GM_STRIDE || c_shape.back() > MAX_GM_STRIDE ||
-        c_shape.back() == 1) {
+    if (a_shape.back() > MAX_GM_STRIDE || b_shape.back() > MAX_GM_STRIDE) {
       return false;
     }
     if (IsPrimitiveCNode(node, prim::kPrimBatchMatMul) && c_shape.size() > kSizeFour) {
@@ -274,48 +288,6 @@ class DvmSupportChecker {
 };
 
 bool DvmSupported(const AnfNodePtr &node) { return DvmSupportChecker::Instance().Check(node); }
-
-  // int op
-  static std::vector<PrimitivePtr> int_ops{
-    prim::kPrimAdd, prim::kPrimSub, prim::kPrimMul,    prim::kPrimMaximum, prim::kPrimMinimum,
-    prim::kPrimNeg, prim::kPrimAbs, prim::kPrimSelect, prim::kPrimAssign,  prim::kPrimBroadcastTo};
-  if (std::any_of(int_ops.begin(), int_ops.end(),
-                  [&node](const PrimitivePtr &prim) { return IsPrimitiveCNode(node, prim); })) {
-    return (dvm_float_types.find(node_output_type) != dvm_float_types.end() || node_output_type == kNumberTypeInt32);
-  }
-  // slice op
-  static std::vector<PrimitivePtr> slice_ops{prim::kPrimSlice, prim::kPrimStridedSlice};
-  if (std::any_of(slice_ops.begin(), slice_ops.end(),
-                  [&node](const PrimitivePtr &prim) { return IsPrimitiveCNode(node, prim); })) {
-    return DvmSliceSupported(node, node_output_type);
-  }
-  // matmul op
-  static std::vector<PrimitivePtr> matmul_ops{prim::kPrimMatMul, prim::kPrimBatchMatMul};
-  if (std::any_of(matmul_ops.begin(), matmul_ops.end(),
-                  [&node](const PrimitivePtr &prim) { return IsPrimitiveCNode(node, prim); })) {
-    return DvmMatMulSupported(node, node_output_type);
-  }
-  if (IsPrimitiveCNode(node, prim::kPrimTranspose)) {
-    // for bf16, extra cast will be inserted, to do: move ConvertBFloat16 after garph kernel split
-    return node_output_type == kNumberTypeFloat16 || node_output_type == kNumberTypeFloat32;
-  }
-  // collective communication op
-  static std::vector<PrimitivePtr> comm_ops{prim::kPrimAllReduce, prim::kPrimReduceScatter, prim::kPrimAllGather};
-  if (std::any_of(comm_ops.begin(), comm_ops.end(),
-                  [&node](const PrimitivePtr &prim) { return IsPrimitiveCNode(node, prim); })) {
-    const std::string &device_target = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-    auto comm_info = GraphKernelCommInfoManager::Instance().GetCommInfo(device_target);
-    if (comm_info == nullptr) {
-      return false;
-    }
-    if (comm_info->IsTargetCommOp(node)) {
-      return true;
-    }
-    return false;
-  }
-  // other op
-  return dvm_float_types.find(node_output_type) != dvm_float_types.end();
-}
 
 const std::vector<OpWithLevel> clusterable_ops_with_level = {
   // all target
