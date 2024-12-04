@@ -23,7 +23,7 @@ from mindspore import mutable
 from mindspore.common import dtype as mstype
 from mindspore.ops import auto_generate as P
 from mindspore.ops.function.nn_func import prompt_flash_attention, incre_flash_attention
-
+ 
 
 class PromptFlashAttention(nn.Cell):
     def __init__(self):
