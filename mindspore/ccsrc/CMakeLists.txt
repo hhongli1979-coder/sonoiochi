@@ -260,8 +260,6 @@ if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
     set_target_properties(_c_expression PROPERTIES INSTALL_RPATH "${CMAKE_INSTALL_RPATH}")
 endif()
 
-add_subdirectory(mindtorch)
-
 if(ENABLE_CPU)
     target_link_libraries(_c_expression PRIVATE mindspore::dnnl mindspore::mkldnn nnacl)
 endif()
@@ -277,4 +275,5 @@ endif()
 
 if(ENABLE_D)
     include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/ascend_compile_config.cmake)
+    add_subdirectory(pyfunc)
 endif()
