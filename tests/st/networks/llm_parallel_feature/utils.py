@@ -25,7 +25,8 @@ def replace_config(net_config, file_path):
         'full_batch: True', 'num_layers: 32', 'gradient_accumulation_steps: 8', 'batch_size: 1',
         'batch_size: 6', 'micro_batch_num: 1', 'data_parallel: 8', 'model_parallel: 1', 'pipeline_stage: 1',
         'epochs: 2', 'sink_size: 2', 'recompute: False', 'select_recompute: False', 'use_seq_parallel: False',
-        'offset: 0', "output_dir: './output'", 'save_graphs: False', 'save_graphs_path: "./graph"'
+        'offset: 0', "output_dir: './output'", 'save_graphs: False', 'save_graphs_path: "./graph"',
+        "parallel_mode: 1"
     ]
 
     new_list = [
@@ -39,7 +40,8 @@ def replace_config(net_config, file_path):
         f'epochs: {net_config.epochs}', f'sink_size: {net_config.sink_size}', f'recompute: {net_config.recompute}',
         f'select_recompute: {net_config.select_recompute}', f'use_seq_parallel: {net_config.use_seq_parallel}',
         f'offset: {net_config.offset}', f"output_dir: '{net_config.output_dir}'",
-        f'save_graphs: {net_config.save_graphs}', f'save_graphs_path: "{net_config.save_graphs_path}"'
+        f'save_graphs: {net_config.save_graphs}', f'save_graphs_path: "{net_config.save_graphs_path}"',
+        f"parallel_mode: {net_config.parallel_mode}"
     ]
 
     if len(old_list) != len(new_list):
@@ -381,6 +383,7 @@ class LLMConfig:
                  pp_interleave_num=-1,
                  parallel_speed_up_json=None,
                  optimizer_weight_shard_size=-1,
+                 parallel_mode=1,
                  **kwargs):
         # output dir
         self.output_dir = output_dir
@@ -401,6 +404,7 @@ class LLMConfig:
         self.pipeline_scheduler = pipeline_scheduler
 
         # parallel
+        self.parallel_mode = parallel_mode
         self.data_parallel = data_parallel
         self.model_parallel = model_parallel
         self.pipeline_stage = pipeline_stage
