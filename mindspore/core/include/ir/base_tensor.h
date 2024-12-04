@@ -520,6 +520,52 @@ class TensorDataImpl : public TensorData {
   std::unique_ptr<T[]> data_;
   std::string file_path_{""};
 };
+
+// Pinned memory TensorData implementation.
+template <typename T>
+class PinTensorData : public TensorData {
+ public:
+  using Deleter = std::function<void(void *)>;
+  PinTensorData() = delete;
+  ~PinTensorData() override {
+    if (data_ != nullptr) {
+      deleter_(data_);
+    }
+  }
+
+  PinTensorData(const ShapeVector &shape, void *data, const Deleter &deleter)
+      : ndim_(shape.size()), data_size_(SizeOf(shape)), data_(data), deleter_(deleter) {}
+
+  ssize_t size() const override { return static_cast<ssize_t>(data_size_); }
+
+  ssize_t itemsize() const override { return static_cast<ssize_t>(sizeof(T)); }
+
+  ssize_t nbytes() const override { return size() * itemsize(); }
+
+  ssize_t ndim() const override { return static_cast<ssize_t>(ndim_); }
+
+  bool is_sub_data() const override { return false; }
+
+  bool has_sub_data() const override { return false; }
+
+  void *data() override { return data_; }
+
+  const void *const_data() const override { return data_; }
+
+  std::string ToString(TypeId type, const ShapeVector &shape, bool use_comma) const override {
+    TensorStringifier<T> stringifier{static_cast<T *>(data_), data_size_, ndim_};
+    return stringifier.ToString(type, shape, use_comma);
+  }
+
+  bool is_pin_data() const override { return true; }
+
+ private:
+  size_t ndim_{0};
+  size_t data_size_{0};
+  void *data_;
+  Deleter deleter_;
+};
+
 template <template <class> class ImplClass = TensorDataImpl, typename... Args>
 TensorDataPtr MakeTensorData(TypeId data_type, Args &&... args) {
   switch (data_type) {

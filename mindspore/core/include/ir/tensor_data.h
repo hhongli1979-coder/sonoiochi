@@ -69,6 +69,11 @@ class MS_CORE_API TensorData {
   /// \return True if this tensor data has sub data, otherwise false.
   virtual bool has_sub_data() const = 0;
 
+  /// \brief Check whether this tensor data is pin tensor data.
+  ///
+  /// \return True if this tensor data is pin tensor data, otherwise false.
+  virtual bool is_pin_data() const { return false; }
+
   /// \brief Get whether this tensor data is from numpy.
   ///
   /// \return Whether this tensor data is from numpy.

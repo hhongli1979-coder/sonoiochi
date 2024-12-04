@@ -114,7 +114,7 @@ OffloadContext::OffloadContext()
       offload_checkpoint_(kOffloadParam),
       offload_cpu_size_(0),
       offload_disk_size_(0),
-      enable_aio_(true),
+      enable_aio_(false),
       aio_block_size_(kAioBlockSize),
       aio_queue_depth_(kAioQueueDepth),
       enable_pinned_mem_(true),
@@ -123,5 +123,5 @@ OffloadContext::OffloadContext()
       cpu_size_configured_(false),
       cpu_ratio_(1.0f),
       hbm_ratio_(1.0f),
-      specific_param_offload_(false) {}
+      specific_param_offload_(false){}
 }  // namespace mindspore
