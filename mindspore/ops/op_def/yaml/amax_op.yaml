@@ -1,0 +1,19 @@
+#operator amax
+amax:
+  args:
+    input:
+      dtype: tensor
+    dim:
+      dtype: tuple[int]
+      type_cast: int, list[int]
+      default: ()
+    keepdim:
+      dtype: bool
+      default: False
+  returns:
+    output:
+      dtype: tensor
+  function:
+    name: amax_ext
+  dispatch:
+    enable: True

@@ -632,6 +632,20 @@ NodePtr MinOrMaxGrad(BpropBuilder *ib, const NodePtr &x, const NodePtr &axis, co
   return indicators / num_selected * grad;
 }
 
+NodePtr AMinOrAMaxGrad(Emitter *ib, const NodePtr &input, const NodePtr &dim, bool keepdim, const NodePtr &out,
+                       const NodePtr &dout) {
+  auto y = out;
+  auto grad = dout;
+  if (!keepdim) {
+    auto output_shape_kept_dim = ib->ShapeCalc(std::make_shared<ReduceShapeShapeCalc>(), {input, dim}, {1})[0];
+    y = ib->Reshape(out, output_shape_kept_dim);
+    grad = ib->Reshape(dout, output_shape_kept_dim);
+  }
+  auto indicators = ib->Cast(ib->Equal(y, input), grad->dtype());
+  auto num_selected = ib->SumExt(indicators, dim, ib->Value(true));
+  return ib->Div(grad, num_selected) * indicators;
+}
+
 inline NodePtr ScatterZeroDim(Emitter *ib, const NodePtr &input, const NodePtr &dim, const NodePtr &index,
                               const NodePtr &src, const NodePtr &reduce) {
   // Scatter op: ZeroDim need to expand to OneDim
