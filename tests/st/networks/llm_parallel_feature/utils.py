@@ -84,6 +84,18 @@ def replace_config(net_config, file_path):
         status, _ = subprocess.getstatusoutput(insert_context_parallel)
         if status != 0:
             print(f"Failed to insert context parallel in {file_path}")
+            return False
+        # insert ring attention flag
+        if net_config.use_ring_attention:
+            insert_use_ring_attention = r"sed -i '/model_config:/a\    use_ring_attention: {}' {}".format(
+                net_config.use_ring_attention, file_path
+            )
+            status, _ = subprocess.getstatusoutput(insert_use_ring_attention)
+            if status != 0:
+                print(f"Failed to insert use_ring_attention in {file_path}")
+                return False
+
+
     # insert pipeline interleaved
     if net_config.pipeline_interleave:
         if net_config.pipeline_scheduler is None or net_config.pp_interleave_num == -1:
@@ -108,6 +120,7 @@ def replace_config(net_config, file_path):
         status, _ = subprocess.getstatusoutput(insert_optimizer_weight_shard_size)
         if status != 0:
             print(f"Failed to insert optimizer_weight_shard_size in {file_path}")
+
     return True
 
 
@@ -384,6 +397,7 @@ class LLMConfig:
                  parallel_speed_up_json=None,
                  optimizer_weight_shard_size=-1,
                  parallel_mode=1,
+                 use_ring_attention=False,
                  **kwargs):
         # output dir
         self.output_dir = output_dir
@@ -419,6 +433,7 @@ class LLMConfig:
         self.fine_grain_interleave = fine_grain_interleave
         self.offset = offset
         self.pp_interleave_num = pp_interleave_num
+        self.use_ring_attention = use_ring_attention
 
         # runner config
         self.batch_size = batch_size
