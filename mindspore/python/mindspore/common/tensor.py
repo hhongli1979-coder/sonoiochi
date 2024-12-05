@@ -83,8 +83,9 @@ def _set_default_dtype(input_data, dtype):
     return dtype
 
 
-def _set_symbolic_shape(shape, symbolic_shape):
+def _set_symbolic_shape(shape):
     """Set symbolic_shape"""
+    symbolic_shape = None
     if shape is None:
         return None, None
     if isinstance(shape, numbers.Number):
@@ -117,13 +118,26 @@ def _convert_numpy_array(input_data):
     return np.array(input_data)
 
 
+def _check_device(device):
+    """Check device"""
+    if device is not None and device != "CPU":
+        raise ValueError(f"Only 'CPU' is supported for device, but got {device}.")
+
+
+def _set_dtype(input_data, dtype):
+    """Set and check dtype"""
+    if dtype is not None:
+        validator.check_type_name('dtype', dtype, mstype.number_type + (mstype.bool_, mstype.string), "Tensor")
+        return dtype
+    return _set_default_dtype(input_data, dtype)
+
+
 def _init(input_data=None, dtype=None, shape=None, init=None, internal=False, const_arg=False, device=None):
     """
     Verifying parameters. Will sink to C++
     """
     validator.check_value_type('const_arg', const_arg, bool, 'Tensor')
-    if device is not None and device != "CPU":
-        raise ValueError(f"Only 'CPU' is supported for device, but got {device}.")
+    _check_device(device)
 
     if isinstance(input_data, (Tensor, Tensor_, TensorPy_)) and dtype is not None:
         logger.info("It is suggested to use 'Tensor.astype()' to convert the dtype of a Tensor.")
@@ -142,9 +156,8 @@ def _init(input_data=None, dtype=None, shape=None, init=None, internal=False, co
 
     # If input data is numpy number, convert it to np array
     input_data = _convert_numpy_array(input_data)
-
-    symbolic_shape = []
-    shape, symbolic_shape = _set_symbolic_shape(shape, symbolic_shape)
+    
+    shape, symbolic_shape = _set_symbolic_shape(shape)
     _check_tensor_input(input_data, dtype, shape, init)
 
     # If input_data is tuple/list/numpy.ndarray, it's support in check_type method.
@@ -159,10 +172,7 @@ def _init(input_data=None, dtype=None, shape=None, init=None, internal=False, co
                 "symbolic_shape": symbolic_shape}
 
     _check_input_data_type(input_data)
-    if dtype is not None:
-        validator.check_type_name('dtype', dtype, mstype.number_type + (mstype.bool_, mstype.string), "Tensor")
-    else:
-        dtype = _set_default_dtype(input_data, dtype)
+    dtype = _set_dtype(input_data, dtype)
 
     if isinstance(input_data, np.ndarray) and (not input_data.flags['FORC']):
         input_data = np.ascontiguousarray(input_data)
