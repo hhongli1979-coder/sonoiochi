@@ -958,7 +958,7 @@ DeviceTensor *PrepareParameter(const std::pair<KernelWithIndex, size_t> &paramet
         DeviceTensor *dst_addr = device_tensor == nullptr ? nullptr : device_tensor.get();
         MS_LOG(DEBUG) << "Refresh store device tensor, from: " << tensor_address.get() << ", to: " << dst_addr
                       << ", outer index: " << outer_index << ", inner index: " << inner_index
-                      << ", device type: " << GetDeviceNameByType(tensor_address->GetDeviceType());
+                      << ", device type: " << device::GetDeviceNameByType(tensor_address->GetDeviceType());
         graph_parameter_store->Push(outer_index, inner_index, tensor_address, tensor_address->GetDeviceType(),
                                     SIZE_MAX);
         device_tensor = tensor_address;
@@ -975,7 +975,18 @@ DeviceTensor *PrepareParameter(const std::pair<KernelWithIndex, size_t> &paramet
     }
 
     if (device_tensor == nullptr) {
-      MS_LOG(EXCEPTION) << "Device tensor in graph parameter store can not be null.";
+      auto abstract = tensor->ToAbstract();
+      MS_EXCEPTION_IF_NULL(abstract);
+      auto kernel_tensor =
+        std::make_shared<kernel::KernelTensor>(abstract->GetShape(), abstract->GetType(), abstract->GetValue());
+      kernel_tensor->set_size(LongToSize(tensor->data().nbytes()));
+      auto new_device_tensor = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
+      MS_LOG(DEBUG) << "Refresh store device tensor, from: " << new_device_tensor.get() << ", to null,"
+                    << ", outer index: " << outer_index << ", inner index: " << inner_index
+                    << ", device type: " << device::GetDeviceNameByType(new_device_tensor->GetDeviceType());
+      graph_parameter_store->Push(outer_index, inner_index, new_device_tensor, device_context->GetDeviceType(),
+                                  SIZE_MAX);
+      device_tensor = new_device_tensor;
     }
 
     // New kernel tensor if has no one.

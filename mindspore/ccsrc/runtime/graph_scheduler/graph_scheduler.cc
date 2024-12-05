@@ -4007,7 +4007,6 @@ void GraphScheduler::DumpFinalActor(const ActorSet *actor_set, const GraphCompil
 void DumpParameterTensor(const GraphCompilerInfo &graph_compiler_info, const KernelGraphPtr &graph,
                          std::ofstream &ofs) {
   if (EnableInputOptimize()) {
-    ofs << "[Graph parameter stores]\n";
     const auto &root_parameters = graph_compiler_info.origin_parameters_order_;
     std::vector<bool> dump_already(root_parameters.size(), false);
     auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
@@ -4034,7 +4033,7 @@ void DumpParameterTensor(const GraphCompilerInfo &graph_compiler_info, const Ker
       for (size_t i = 0; i < unfold_output_num; ++i) {
         const auto device_tensors = graph_parameter_store->Fetch(index, i);
         MS_EXCEPTION_IF_NULL(front_node);
-        ofs << "\t\tgraph parameter front node:" << front_node->fullname_with_scope() << "\tunfold index:" << i << "\n"
+        ofs << "\t\tgraph parameter front node:" << front_node->DebugString() << "\tunfold index:" << i << "\n"
             << "\tvalue size:" << device_tensors.size() << "\n";
         for (const auto &device_tensor : device_tensors) {
           MS_EXCEPTION_IF_NULL(device_tensor);
@@ -4106,8 +4105,6 @@ void GraphScheduler::DumpDeviceTensorStore(const GraphCompilerInfo &graph_compil
       }
     }
 
-    DumpParameterTensor(graph_compiler_info, graph, ofs);
-
     ofs << "\n";
 
     for (auto &backend_front_map : graph->backend_front_anf_map()) {
@@ -4117,6 +4114,15 @@ void GraphScheduler::DumpDeviceTensorStore(const GraphCompilerInfo &graph_compil
                     << ", backend node: " << backend_front_map.first->fullname_with_scope()
                     << ", front node: " << backend_front_map.second->DebugString();
     }
+  }
+
+  ofs << "[Graph parameter stores]\n";
+  for (const auto &graph : graph_compiler_info.graphs_) {
+    MS_EXCEPTION_IF_NULL(graph);
+    ofs << "\tgraph_id:" << graph->graph_id() << "\tis_graph_run_mode:" << graph->is_graph_run_mode()
+        << "\tis_loop_count_sink:" << graph->is_loop_count_sink()
+        << "\texecution_strategy:" << graph_compiler_info.strategy_ << "\n";
+    DumpParameterTensor(graph_compiler_info, graph, ofs);
   }
 }
 

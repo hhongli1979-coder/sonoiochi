@@ -564,9 +564,9 @@ void SuperKernelActor::FetchParameterInput(const KernelActorPtr &kernel_actor, O
   for (const auto &parameter_index : kernel_actor->parameter_indexs()) {
     auto device_tensor =
       FetchParameter(parameter_index.second, context, kernel_actor->device_contexts()[0], kernel_actor->GetAID());
+    MS_LOG(DEBUG) << "Actor: " << kernel_actor->GetAID().Name() << ", input index: " << parameter_index.first
+                  << ", device tensor: " << device_tensor;
     kernel_actor->SetInputDeviceTensor(device_tensor, parameter_index.first);
-    kernel_actor->memory_free_list_[parameter_index.first] = device_tensor;
-    kernel_actor->CopyInputDeviceTensor(device_tensor, parameter_index.first, context);
   }
 
   const auto &iter = kernel_actor_to_graph_parameters_map_.find(kernel_actor);
@@ -577,6 +577,12 @@ void SuperKernelActor::FetchParameterInput(const KernelActorPtr &kernel_actor, O
       CorrectRefCountByCondition(graph_input_idx, kernel_actor->input_device_tensors_[actor_input_idx],
                                  &memory_free_lists_.back());
     }
+  }
+
+  for (const auto &parameter_index : kernel_actor->parameter_indexs()) {
+    kernel_actor->memory_free_list_[parameter_index.first] = kernel_actor->input_device_tensors_[parameter_index.first];
+    kernel_actor->CopyInputDeviceTensor(kernel_actor->input_device_tensors_[parameter_index.first],
+                                        parameter_index.first, context);
   }
 }
 
