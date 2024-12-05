@@ -72,6 +72,7 @@ def test_llama2_dp4mp4pp1op_recompute():
     rank_list = "0"
     llama2_config = LLMConfig(data_parallel=4, model_parallel=4,
                               recompute=True, batch_size=2, vocab_emb_dp=False,
+                              save_graphs=True, save_graphs_path=graph_path,
                               parallel_speed_up_json={
                                   'enable_grad_comm_opt': 'true',
                                   'enable_opt_shard_comm_opt': 'true'})
@@ -79,6 +80,8 @@ def test_llama2_dp4mp4pp1op_recompute():
     sh_path = os.path.split(os.path.realpath(__file__))[0]
     os.system(f"bash {sh_path}/run_llm_dryrun.sh 16 {rank_list} {file_path} {output_file} {case_name}")
     check_pair = {"Training Over": 1}
+    real_graph_path = graph_path_preprocess(graph_path, rank_list)
+    graph_path = real_graph_path[0]
     real_log_path = log_path_preprocess(output_file, rank_list, case_name)
     for log_path in real_log_path:
         check_log(log_path, check_pair)
@@ -92,10 +95,11 @@ def test_llama2_cell_dp2mp4pp1op_grad_accu():
     Expectation: st pass
     """
     case_name = "llama2_cell_dp2mp4pp1op_grad_accu"
+    graph_path = f"{case_name}/graphs"
     rank_list = "0"
     llama2_config = LLMConfig(data_parallel=2, model_parallel=4,
                               gradient_accumulation_steps=4, batch_size=1,
-                              recompute=False,
+                              recompute=False, save_graphs=True, save_graphs_path=graph_path,
                               parallel_speed_up_json={
                                   'enable_grad_comm_opt': 'true',
                                   'enable_opt_shard_comm_opt': 'true'})
@@ -116,11 +120,13 @@ def test_llama2_cell_dp2mp4pp2vpp4op_1f1b():
     Expectation: st pass
     """
     case_name = "llama2_cell_dp2mp4pp2vpp4op_1f1b"
+    graph_path = f"{case_name}/graphs"
     rank_list = "0"
     llama2_config = LLMConfig(data_parallel=2, model_parallel=4, pipeline_stage=2,
                               micro_batch_num=2, batch_size=2, pp_interleave_num=4,
                               pipeline_interleave=True, pipeline_scheduler="1f1b",
                               num_layers=8, recompute=False,
+                              save_graphs=True, save_graphs_path=graph_path,
                               parallel_speed_up_json={
                                   'enable_grad_comm_opt': 'true',
                                   'enable_opt_shard_comm_opt': 'true'})
@@ -141,12 +147,14 @@ def test_llama2_cell_dp2mp1pp2vpp2cp4_1f1b_select_recompute():
     Expectation: st pass
     """
     case_name = "llama2_cell_dp2mp1pp2vpp2cp4_1f1b_select_recompute"
+    graph_path = f"{case_name}/graphs"
     rank_list = "0"
     llama2_config = LLMConfig(data_parallel=2, model_parallel=1, pipeline_stage=2,
                               micro_batch_num=4, batch_size=1, pp_interleave_num=2,
                               pipeline_interleave=True, pipeline_scheduler="1f1b",
                               num_layers=4, context_parallel=4, select_recompute=True,
                               recompute=True, enable_parallel_optimizer=False,
+                              save_graphs=True, save_graphs_path=graph_path,
                               parallel_speed_up_json={
                                   'enable_grad_comm_opt': 'true',
                                   'enable_opt_shard_comm_opt': 'true',
