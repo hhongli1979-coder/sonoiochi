@@ -279,10 +279,17 @@ class FuncGraphBuilder {
 
   static void SetParameterName(const ParameterPtr &param);
 
+  AnfNodePtr GenerateOutputNode();
+
+  AnfNodePtr AttachIsolatedNode(const AnfNodePtr &node) const;
+
   FuncGraphPtr graph_{nullptr};
   bool has_set_output_{false};
   HashMap<AbstractWrapperPtr, AnfNodePtr> key_to_node_;
   std::vector<AnfNodePtr> output_nodes_;
+
+  // Store all isolated nodes for graph which should be appended to the output of graph.
+  std::vector<AnfNodePtr> isolated_nodes_;
 
   // Store all previous builders for subgraph call and control flow.
   std::vector<FuncGraphBuilder *> prev_builders_;

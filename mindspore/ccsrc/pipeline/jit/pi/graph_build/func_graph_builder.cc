@@ -1232,10 +1232,20 @@ AbstractWrapperPtr FuncGraphBuilder::TryToAddNode(const ValuePtr &callable_value
     return nullptr;
   }
 
-  auto value = abs->BuildValue();
-  if (!value->ContainsValueAny()) {
-    MS_LOG(INFO) << "Build value node for node: " << new_node->DebugString() << " with abstract " << abs->ToString();
-    new_node = NewValueNode(value);
+  bool is_side_effect_node = false;
+  if (callable_value->isa<Primitive>()) {
+    auto prim = callable_value->cast<PrimitivePtr>();
+    if (!GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_IO) && !GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_MEM)) {
+      auto value = abs->BuildValue();
+      new_node = value->ContainsValueAny() ? new_node : NewValueNode(value);
+    } else if (new_node->isa<CNode>()) {
+      is_side_effect_node = true;
+      new_node->cast<CNodePtr>()->set_has_side_effect_node(true);
+    }
+  }
+
+  if (is_side_effect_node) {
+    (void)isolated_nodes_.emplace_back(new_node);
   }
 
   new_node->set_abstract(abs);
@@ -1303,6 +1313,37 @@ bool FuncGraphBuilder::AddOutput(const AbstractWrapperPtr &abstract_wrapper, boo
   return true;
 }
 
+AnfNodePtr FuncGraphBuilder::GenerateOutputNode() {
+  if (output_nodes_.size() == 1) {
+    return output_nodes_[0];
+  }
+  output_nodes_.insert(output_nodes_.begin(), NewValueNode(prim::kPrimMakeTuple));
+  AbstractBasePtrList abstract_list;
+  (void)std::transform(output_nodes_.begin() + 1, output_nodes_.end(), std::back_inserter(abstract_list),
+                       [](const AnfNodePtr &node) -> AbstractBasePtr { return node->abstract(); });
+  auto output_node = graph_->NewCNodeInOrder(output_nodes_);
+  auto fg_output_abs = std::make_shared<abstract::AbstractTuple>(abstract_list);
+  output_node->set_abstract(fg_output_abs);
+  return output_node;
+}
+
+AnfNodePtr FuncGraphBuilder::AttachIsolatedNode(const AnfNodePtr &node) const {
+  if (isolated_nodes_.empty()) {
+    MS_LOG(DEBUG) << "No isolated node.";
+    return node;
+  }
+  AnfNodePtr isolated_node;
+  if (isolated_nodes_.size() == 1) {
+    isolated_node = isolated_nodes_[0];
+  } else {
+    AnfNodePtrList isolated_node_inputs = {NewValueNode(prim::kPrimMakeTuple)};
+    (void)std::copy(isolated_nodes_.begin(), isolated_nodes_.end(), std::back_inserter(isolated_node_inputs));
+    isolated_node = graph_->NewCNodeInOrder(isolated_node_inputs);
+  }
+  auto stop_gradient_node = graph_->NewCNodeInOrder({NewValueNode(prim::kPrimStopGradient), isolated_node});
+  return graph_->NewCNodeInOrder({NewValueNode(prim::kPrimDepend), node, stop_gradient_node});
+}
+
 FuncGraphPtr FuncGraphBuilder::graph(bool force) {
   if (has_set_output_ || force) {
     return graph_;
@@ -1317,20 +1358,10 @@ FuncGraphPtr FuncGraphBuilder::graph(bool force) {
     MS_LOG(INFO) << "All graph output is value node, no need to run graph.";
     return nullptr;
   }
-  // Single output case.
-  if (output_nodes_.size() == 1) {
-    graph_->set_output(output_nodes_[0]);
-    has_set_output_ = true;
-    return graph_;
-  }
-  // multiple output case.
-  output_nodes_.insert(output_nodes_.begin(), NewValueNode(prim::kPrimMakeTuple));
-  AbstractBasePtrList abstract_list;
-  (void)std::transform(output_nodes_.begin() + 1, output_nodes_.end(), std::back_inserter(abstract_list),
-                       [](const AnfNodePtr &node) -> AbstractBasePtr { return node->abstract(); });
-  auto output_node = graph_->NewCNodeInOrder(output_nodes_);
-  auto fg_output_abs = std::make_shared<abstract::AbstractTuple>(abstract_list);
-  output_node->set_abstract(fg_output_abs);
+  AnfNodePtr output_node = GenerateOutputNode();
+  MS_LOG(INFO) << "Output node before attach isolated node: " << output_node->DebugString();
+  output_node = AttachIsolatedNode(output_node);
+  MS_LOG(INFO) << "Output node after attach isolated node: " << output_node->DebugString();
 
   graph_->set_output(output_node);
   has_set_output_ = true;
