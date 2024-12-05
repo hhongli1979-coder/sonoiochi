@@ -49,13 +49,9 @@ class BACKEND_EXPORT OpGlobalStatus {
 
   bool RequireGrad() const { return require_grad_; }
   void SetRequireGrad(bool require_grad) { require_grad_ = require_grad; }
-  bool SpliceGrad() const { return splice_grad_; }
-  void SetSpliceGrad(bool splice_grad) { splice_grad_ = splice_grad; }
   const std::string &device_target() const { return status_.device_target; }
 
   void ResetRequireGrad(bool require_grad) { require_grad_ = require_grad; }
-
-  void ResetSpliceGrad(bool splice_grad) { splice_grad_ = splice_grad; }
 
   void SetLastOp(const OpPtr &op) { last_op_ = op; }
 
@@ -68,7 +64,6 @@ class BACKEND_EXPORT OpGlobalStatus {
 
   OpStatus status_{};
   bool require_grad_{false};
-  bool splice_grad_{false};
   OpPtr last_op_{nullptr};
 };
 
@@ -82,18 +77,6 @@ class BACKEND_EXPORT RequireGradGuard {
 
  private:
   bool origin_require_grad_{false};
-};
-
-class BACKEND_EXPORT SpliceGradGuard {
- public:
-  explicit SpliceGradGuard(bool splice_grad) {
-    origin_splice_grad_ = OpGlobalStatus::Get().SpliceGrad();
-    OpGlobalStatus::Get().SetSpliceGrad(splice_grad);
-  }
-  ~SpliceGradGuard() { OpGlobalStatus::Get().ResetSpliceGrad(origin_splice_grad_); }
-
- private:
-  bool origin_splice_grad_{false};
 };
 }  // namespace pyboost
 }  // namespace kernel

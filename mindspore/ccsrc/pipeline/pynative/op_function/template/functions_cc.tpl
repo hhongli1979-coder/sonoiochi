@@ -35,9 +35,8 @@ inline const std::string &GetDeviceTarget() { return OpGlobalStatus::Get().devic
 using BaseTensorPtr = std::shared_ptr<tensor::BaseTensor>;
 
 inline bool NeedAutoGrad() {
-  MS_LOG(DEBUG) << "require grad " << OpGlobalStatus::Get().RequireGrad() << " splice grad "
-                << OpGlobalStatus::Get().SpliceGrad();
-  return OpGlobalStatus::Get().RequireGrad() && !OpGlobalStatus::Get().SpliceGrad();
+  MS_LOG(DEBUG) << "require grad " << OpGlobalStatus::Get().RequireGrad();
+  return OpGlobalStatus::Get().RequireGrad();
 }
 
 inline OperatorType GetOpTypeFromOpdef(const ops::OpDef &op_def) {
