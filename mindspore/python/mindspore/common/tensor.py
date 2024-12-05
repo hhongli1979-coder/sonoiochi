@@ -4306,7 +4306,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         index_put_ = tensor_operator_registry.get('index_put_')
         return index_put_(self, indices, values, accumulate)
 
-    def move_to(self, to, blocking=True):
+    def move_to(self, to, blocking=True, memory_transfer="aclrtMemcpy"):
         r"""
         Copy Tensor to target device synchronously or asynchronously, default synchronously. only support PyNative mode.
 
@@ -4314,6 +4314,8 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             to (str): a string type value, one of ``"Ascend"``, ``"GPU"``, ``"CPU"``.
             blocking (bool): a bool type value, using synchronous copy or asynchronous copy.
                 Default: ``True`` , synchronous copy.
+            memory_transfer (str): a string type value to specify the memory transfer method,
+                one of ``"aclrtMemcpy"``, ``"aclnnMoveTo"``.
 
         Returns:
             New Tensor, storged on target device which with the same type and shape as the "self Tensor".
@@ -4339,7 +4341,10 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         mode = context.get_context("mode")
         if mode != context.PYNATIVE_MODE:
             raise ValueError(f"The method of 'move_to' only supported in pynative mode, but got: {mode}.")
-        return Tensor_.move_to(self, to, blocking)
+        if memory_transfer == "aclnnMoveTo":
+            return Tensor(tensor_operator_registry.get('move_to')(self, to, blocking),
+                          device="CPU" if to == "CPU" else None)
+        return Tensor(Tensor_.move_to(self, to, blocking))
 
     def _offload(self):
         r"""
