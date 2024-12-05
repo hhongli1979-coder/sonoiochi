@@ -36,6 +36,7 @@ class BACKEND_EXPORT RuntimeConf {
   void set_launch_blocking() { launch_blocking_ = true; }
   bool launch_blocking() {
     auto ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
     return launch_blocking_ || ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE);
   }
 

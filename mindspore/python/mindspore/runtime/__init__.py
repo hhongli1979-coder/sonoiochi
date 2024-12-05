@@ -18,10 +18,14 @@ wait to supply
 """
 
 from mindspore.runtime.executor import launch_blocking
+from mindspore.runtime.stream import Stream, synchronize, set_cur_stream, current_stream, default_stream,\
+                                 communication_stream, StreamCtx
+from mindspore.runtime.event import Event
 from .executor import launch_blocking
 
 __all__ = [
-    "launch_blocking"
+    "launch_blocking", "Event", "communication_stream", "Stream", "synchronize",
+    "set_cur_stream", "current_stream", "default_stream", "StreamCtx"
 ]
 
 __all__.sort()

@@ -31,6 +31,7 @@
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "runtime/pynative/op_runtime_info.h"
 #include "runtime/device/kernel_runtime_manager.h"
+#include "runtime/runtime_conf/runtime_conf.h"
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "ir/value.h"
@@ -1446,9 +1447,7 @@ bool KernelRuntime::LaunchKernelWithPynativeProfiling(kernel::KernelMod *kernel_
 }
 
 void KernelRuntime::DebugStreamSync(const CNodePtr &kernel) {
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  auto enable_sync_run = ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE);
+  auto enable_sync_run = runtime::RuntimeConf::GetInstance()->launch_blocking();
   if (enable_sync_run) {
     if (!SyncStream()) {
       MS_LOG_WITH_NODE(EXCEPTION, kernel) << "Op " << kernel->fullname_with_scope() << " run failed!";
