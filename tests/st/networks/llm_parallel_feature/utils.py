@@ -137,7 +137,8 @@ def check_log(file_path, check_pairs=None):
                 ["grep -r '%s' %s | wc -l" % (key_word, file_path)],
                 shell=True)
             log_cnt = str(log_output, 'utf-8').strip()
-            assert log_cnt == str(value), f"Failed to find {key_word} in {file_path} or content is not correct"
+            assert log_cnt == str(value), (f"Failed to find {key_word} in {file_path} or content is not correct."
+                                           f"Expected occurrences: {value}, but got {log_cnt}")
 
 
 def check_graph(graph_path, graph_name, check_pairs):
@@ -149,7 +150,8 @@ def check_graph(graph_path, graph_name, check_pairs):
                 ["grep -r '%s' %s | wc -l" % (key_word, file_path)],
                 shell=True)
             log_cnt = str(log_output, 'utf-8').strip()
-            assert log_cnt == str(value), f"Failed to find {key_word} in {file_path} or content is not correct"
+            assert log_cnt == str(value), (f"Failed to find {key_word} in {file_path} or content is not correct."
+                                           f"Expected occurrences: {value}, but got {log_cnt}")
 
 
 def check_peak_memory(file_path, expected_peak_memory):
@@ -360,7 +362,7 @@ def prepare_testcase_env(testcase_name, net_config, commit_id="73fa80658"):
     new_path = f"../../../../../../../tests/st/networks/llm_parallel_feature/{testcase_name}/mindformers"
     os.system(f"sed -i 's#{old_path}#{new_path}#g' ./{testcase_name}/mindformers/.git/config")
     # 7. reset to specific commit id
-    os.system(f"cd ./{testcase_name}/mindformers && git fetch origin && git reset --hard {commit_id} && cd -")
+    os.system(f"cd ./{testcase_name}/mindformers && git reset --hard {commit_id} && cd -")
     # 6. replace config in yaml
     file_path = f'{sh_path}/{testcase_name}/mindformers/configs/llama2/pretrain_llama2_7b_bf16.yaml'
     status = replace_config(net_config, file_path)
