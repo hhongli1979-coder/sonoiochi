@@ -22,7 +22,7 @@
 #include "plugin/device/ascend/kernel/internal/internal_kernel_utils.h"
 #include "kernel/kernel.h"
 #include "include/backend/device_address.h"
-#include "acme/src/ops/llama/llama_impl.h"
+#include "acme/include/llm/llama_impl.h"
 
 namespace mindspore {
 namespace kernel {
