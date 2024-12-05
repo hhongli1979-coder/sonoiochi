@@ -59,6 +59,7 @@ py::object ME_EXPORT PyboostCustomExtBase(const PrimitivePtr &prim, const py::li
 
       // Create op
       auto op = CREATE_PYBOOST_OP(CustomExt, op_run_info->base_op_run_info.device_target);
+      op->set_primitive(prim);
       // Run op
       (void)op->Call(cast_tensors_tensor_list);
 
