@@ -51,8 +51,8 @@ constexpr size_t kMatMulWeightIdx = 2;           // primitve input weight ...
 // unordered_map value vector<vector<size_t>> mean:
 // the first vector is input_idx, the second is output_idx
 static const std::unordered_map<std::string, std::vector<std::vector<std::vector<size_t>>>> kNzFormatOpsList = {
-  {kMatMulOpName, {{{1}, {}} /* prefill(default) */, {{1}, {}} /* decode */}},
-  {kQuantLinearSparseName, {{{}, {}} /* prefill(default) */, {{}, {}} /* decode */}},
+  {kMatMulOpName, {{{0, 1}, {}} /* prefill(default) */, {{1}, {}} /* decode */}},
+  {kQuantLinearSparseName, {{{0}, {}} /* prefill(default) */, {{}, {}} /* decode */}},
   {kQuantBatchMatmulName, {{{1}, {}} /* prefill(default) */, {{1}, {}} /* decode */}},
   {kPagedAttentionOpName, {{{0, 1, 2, 7}, {0}} /* prefill(default) */, {{0, 1, 2, 7}, {0}} /* decode */}},
   {kFlashAttentionScoreOpName, {{{0, 1, 2, 6}, {3}} /* prefill(default) */, {{0, 1, 2, 6}, {3}} /* decode */}},
@@ -276,6 +276,7 @@ void InternalKernelPlugin::GetValidKernelBuildInfoWithInternalFormat(const AnfNo
     auto input_nz_format_idx = format_idx_iter->second[phase_idx][0];
     auto output_nz_format_idx = format_idx_iter->second[phase_idx][1];
     if (CheckMatMulWeightIsUnAlign(node)) {
+      input_nz_format_idx.push_back(0);
       output_nz_format_idx.push_back(0);
     }
 
