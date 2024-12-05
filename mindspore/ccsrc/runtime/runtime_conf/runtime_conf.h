@@ -17,33 +17,41 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_RUNTIME_CONF_RUNTIME_CONF_H_
 #define MINDSPORE_CCSRC_RUNTIME_RUNTIME_CONF_RUNTIME_CONF_H_
 
+#include <memory>
 #include <string>
+#include "utils/ms_context.h"
 #include "utils/ms_utils.h"
+#include "include/backend/visible.h"
 
 namespace mindspore {
 namespace runtime {
-class RuntimeConf {
+class BACKEND_EXPORT RuntimeConf {
  public:
-  static RuntimeConf &GetInstance() {
-    static RuntimeConf instance;
-    return instance;
+  RuntimeConf();
+  ~RuntimeConf();
+  RuntimeConf(const RuntimeConf &) = delete;
+  RuntimeConf &operator=(const RuntimeConf &) = delete;
+  static std::shared_ptr<RuntimeConf> GetInstance();
+
+  void set_launch_blocking() { launch_blocking_ = true; }
+  bool launch_blocking() {
+    auto ms_context = MsContext::GetInstance();
+    return launch_blocking_ || ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE);
   }
 
  private:
-  RuntimeConf() = default;
-  ~RuntimeConf() = default;
-  DISABLE_COPY_AND_ASSIGN(RuntimeConf);
+  static std::shared_ptr<RuntimeConf> inst_context_;
 
-  std::string device_target_{""};
-  uint32_t device_id_{0};
+  std::string device_target_;
+  uint32_t device_id_;
 
-  bool launch_blocking_{false};
-  uint32_t threads_num_{5};
+  bool launch_blocking_;
+  uint32_t threads_num_;
 
-  float mem_init_size_{2.0};
-  float mem_block_increase_size_{1.0};
-  float mem_max_size_{1024.0};
-  std::string mem_optimize_level_{"O0"};
+  float mem_init_size_;
+  float mem_block_increase_size_;
+  float mem_max_size_;
+  std::string mem_optimize_level_;
 };
 }  // namespace runtime
 }  // namespace mindspore
