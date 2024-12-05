@@ -325,7 +325,10 @@ def update_parallel_speed_up_json(case_name, net_config, yaml_path):
     sh_path = os.path.split(os.path.realpath(__file__))[0]
     file_path = f"{sh_path}/{case_name}/parallel_speed_up.json"
     for key, value in net_config.parallel_speed_up_json.items():
-        update_cmd = f"""sed -i 's#"{key}": false#"{key}": {value}#g' {file_path}"""
+        if isinstance(value, int):
+            update_cmd = f"""sed -i 's#"{key}": 0#"{key}": {value}#g' {file_path}"""
+        else:
+            update_cmd = f"""sed -i 's#"{key}": false#"{key}": {value}#g' {file_path}"""
         status, _ = subprocess.getstatusoutput(update_cmd)
         if status != 0:
             print(f"Failed to update {key} to {value} in {file_path}")

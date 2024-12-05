@@ -68,6 +68,7 @@ def test_llama2_dp4mp4pp1op_recompute():
     Expectation: st pass
     """
     case_name = "llama2_dp4mp4pp1op_recompute"
+    graph_path = f"{case_name}/graphs"
     rank_list = "0"
     llama2_config = LLMConfig(data_parallel=4, model_parallel=4,
                               recompute=True, batch_size=2, vocab_emb_dp=False,
@@ -278,7 +279,7 @@ def test_llama2_cell_dp2mp2pp1opcp2_fgi_grad_accu():
                                   'matmul_grad_comm_overlap': 'true',
                                   'enable_grad_comm_opt': 'true',
                                   'enable_opt_shard_comm_opt': 'true',
-                                  'dataset_broadcast_opt_level': '3'}, )
+                                  'dataset_broadcast_opt_level': 3}, )
     output_file, file_path = prepare_testcase_env(case_name, llama2_config, MF_COMMIT_ID)
     sh_path = os.path.split(os.path.realpath(__file__))[0]
     os.system(f"bash {sh_path}/run_llm_dryrun.sh 8 {rank_list} {file_path} {output_file} {case_name} no_pp")
@@ -309,7 +310,7 @@ def test_llama2_cell_dp2mp2pp2vpp4opcp2_1f1b_grad_accu():
                                   'matmul_grad_comm_overlap': 'true',
                                   'enable_grad_comm_opt': 'true',
                                   'enable_opt_shard_comm_opt': 'true',
-                                  'dataset_broadcast_opt_level': '3'},
+                                  'dataset_broadcast_opt_level': 3},
                               gradient_accumulation_steps=2,
                               recompute=False)
     output_file, file_path = prepare_testcase_env(case_name, llama2_config, MF_COMMIT_ID)
@@ -342,7 +343,7 @@ def test_llama2_dp2mp2pp2opcp2_fgi_grad_accu_select_recompute():
                                   'matmul_grad_comm_overlap': 'true',
                                   'enable_grad_comm_opt': 'true',
                                   'enable_opt_shard_comm_opt': 'true',
-                                  'dataset_broadcast_opt_level': '3'},
+                                  'dataset_broadcast_opt_level': 3},
                               gradient_accumulation_steps=4,
                               select_recompute=True)
     output_file, file_path = prepare_testcase_env(case_name, llama2_config, MF_COMMIT_ID)
@@ -376,7 +377,7 @@ def test_llama2_cell_dp2mp2pp2vpp4opcp2_1f1b():
                                   'matmul_grad_comm_overlap': 'true',
                                   'enable_grad_comm_opt': 'true',
                                   'enable_opt_shard_comm_opt': 'true',
-                                  'dataset_broadcast_opt_level': '3'},
+                                  'dataset_broadcast_opt_level': 3},
                               gradient_accumulation_steps=2)
     output_file, file_path = prepare_testcase_env(case_name, llama2_config, MF_COMMIT_ID)
     sh_path = os.path.split(os.path.realpath(__file__))[0]
@@ -409,7 +410,7 @@ def test_llama2_dp2mp2pp2cp2_fgi_grad_accu():
                                   'matmul_grad_comm_overlap': 'true',
                                   'enable_grad_comm_opt': 'true',
                                   'enable_opt_shard_comm_opt': 'true',
-                                  'dataset_broadcast_opt_level': '3'},
+                                  'dataset_broadcast_opt_level': 3},
                               gradient_accumulation_steps=4)
     output_file, file_path = prepare_testcase_env(case_name, llama2_config, MF_COMMIT_ID)
     sh_path = os.path.split(os.path.realpath(__file__))[0]
