@@ -195,7 +195,7 @@ class Slice final {
   }
 
   static inline bool InitByNone(const py::object &index) {
-     if (IsPyObjectTensor(index)) {
+    if (IsPyObjectTensor(index)) {
       auto tensor_index = ConvertPyObject2Tensor(index);
       MS_EXCEPTION_IF_NULL(tensor_index);
       return tensor_index->data_type() == kMetaTypeNone;
@@ -247,8 +247,8 @@ class TensorIndex final {
   explicit TensorIndex(const py::slice &py_slice)
       : TensorIndex(Slice(py_slice.attr("start"), py_slice.attr("stop"), py_slice.attr("step"))) {}
 
-  explicit TensorIndex(TensorPtr tensor) : tensorpy_(std::make_shared<TensorPython>(tensor)),
-                                           type_(TensorIndexType::Tensor) {}
+  explicit TensorIndex(TensorPtr tensor)
+      : tensorpy_(std::make_shared<TensorPython>(tensor)), type_(TensorIndexType::Tensor) {}
   explicit TensorIndex(TensorPyPtr tensorpy) : tensorpy_(std::move(tensorpy)), type_(TensorIndexType::Tensor) {}
   explicit TensorIndex(py::array py_array) : array_(std::move(py_array)), type_(TensorIndexType::Array) {}
 

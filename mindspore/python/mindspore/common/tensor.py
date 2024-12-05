@@ -98,6 +98,17 @@ def _set_symbolic_shape(shape, symbolic_shape):
         shape_without_symbol = (None if isinstance(item, Symbol) else item for item in shape)
         shape = list(shape_without_symbol) if isinstance(shape, list) else tuple(shape_without_symbol)
 
+def _convert_stub_tensor(input_data):
+    """Convert input to stub tensor"""
+    if is_stub_tensor(input_data):
+        input_data = input_data.stub_sync()
+
+
+def _convert_numpy_array(input_data):
+    """Convert inpyt to numpy array"""
+    if isinstance(input_data, np_types):
+        input_data = np.array(input_data)
+
 
 def _init(input_data=None, dtype=None, shape=None, init=None, internal=False, const_arg=False, device=None):
     """
@@ -112,13 +123,10 @@ def _init(input_data=None, dtype=None, shape=None, init=None, internal=False, co
         _cast = tensor_operator_registry.get("cast")
         input_data = _cast(input_data, dtype)
 
-    if is_stub_tensor(input_data):
-        input_data = input_data.stub_sync()
+    _convert_stub_tensor(input_data)
 
     if internal:
-        if input_data is not None:
-            return {"input_data": input_data, "init": init, "const_arg": const_arg, "device": device}
-        return {"init": init, "const_arg": const_arg, "device": device}
+        return {"input_data": input_data, "init": init, "const_arg": const_arg, "device": device}
 
     if input_data is None and shape is None and init is None and dtype is not None:
         validator.check_type_name('dtype', dtype, mstype.number_type + (mstype.bool_, mstype.string), "Tensor")
@@ -126,8 +134,7 @@ def _init(input_data=None, dtype=None, shape=None, init=None, internal=False, co
         return {"dtype": dtype, "shape": [-2], "init": init, "const_arg": const_arg, "device": device}
 
     # If input data is numpy number, convert it to np array
-    if isinstance(input_data, np_types):
-        input_data = np.array(input_data)
+    _convert_numpy_array(input_data)
 
     symbolic_shape = []
     _set_symbolic_shape(shape, symbolic_shape)
