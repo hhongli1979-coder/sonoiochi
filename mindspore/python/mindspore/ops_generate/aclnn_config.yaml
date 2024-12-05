@@ -35,6 +35,7 @@ Transpose: 'aclnnPermute'
 TransposeExt: 'aclnnPermute'
 ArgMaxExt: 'aclnnArgMax'
 Equal: 'aclnnEqTensor'
+EqualExt: 'aclnnEqual'
 Greater: 'aclnnGtTensor'
 ArgMaxWithValue: 'aclnnMaxDim'
 ArgMinWithValue: 'aclnnMinDim'
@@ -86,9 +87,9 @@ AdaptiveAvgPool2DGradExt: 'aclnnAdaptiveAvgPool2dBackward'
 # 1
 Xlogy: 'aclnnXLogYTensor'
 # 2
-
+IndexFillScalar: 'aclnnIndexFillTensor'
 # 3
-
+IndexFillTensor: 'aclnnIndexFillTensor'
 # 4
 CumminExt: 'aclnnCummin'
 # 5
@@ -336,7 +337,8 @@ TrilExt: 'aclnnTril'
 
 # 520
 BincountExt: 'aclnnBincount'
-
+#537
+HardtanhGrad: 'aclnnHardtanhBackward'
 # 538
 HistcExt: 'aclnnHistc'
 
