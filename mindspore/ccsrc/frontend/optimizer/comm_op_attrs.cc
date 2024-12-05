@@ -22,6 +22,7 @@
 #include <utility>
 #include <set>
 #include "frontend/optimizer/anal_comm_op_info.h"
+#include "frontend/optimizer/anal_ranktable_info.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "frontend/parallel/device_manager.h"
 #include "include/common/utils/anfalgo.h"
@@ -68,6 +69,14 @@ void CommOpAttrs(const FuncGraphPtr &graph) {
     ClassifyCommGrp();
     CalculateCommGrpVolume();
     GenerateAllRankAbstractCommGrp();
+  }
+  
+  std::unordered_map<std:string, std::vector<std::int>> pod_rankList_map;
+  if (!AnalyzeRankTableForReassign(pod_rankList_map)) {
+    MS_LOG(ERROR) << "analyze rankTable error.";
+    return;
+  } else {
+    // reassign_comm_group
   }
 }
 }  // namespace opt
