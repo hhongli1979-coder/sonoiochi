@@ -86,28 +86,35 @@ def _set_default_dtype(input_data, dtype):
 def _set_symbolic_shape(shape, symbolic_shape):
     """Set symbolic_shape"""
     if shape is None:
-        return
-
+        return None, None
     if isinstance(shape, numbers.Number):
         shape = (shape,)
-    elif isinstance(shape, Symbol):
+        symbolic_shape = None
+        return shape, symbolic_shape
+    if isinstance(shape, Symbol):
         symbolic_shape = [shape]
         shape = (None,)
-    elif isinstance(shape, (list, tuple)) and any(isinstance(s, Symbol) for s in shape):
+        return shape, symbolic_shape
+    if isinstance(shape, (list, tuple)) and any(isinstance(s, Symbol) for s in shape):
         symbolic_shape = [item.to_dict() if isinstance(item, Symbol) else item for item in shape]
         shape_without_symbol = (None if isinstance(item, Symbol) else item for item in shape)
         shape = list(shape_without_symbol) if isinstance(shape, list) else tuple(shape_without_symbol)
+        return shape, symbolic_shape
+    return shape, symbolic_shape
+
 
 def _convert_stub_tensor(input_data):
     """Convert input to stub tensor"""
-    if is_stub_tensor(input_data):
-        input_data = input_data.stub_sync()
+    if not is_stub_tensor(input_data):
+        return input_data
+    return input_data.stub_sync()
 
 
 def _convert_numpy_array(input_data):
     """Convert inpyt to numpy array"""
-    if isinstance(input_data, np_types):
-        input_data = np.array(input_data)
+    if not isinstance(input_data, np_types):
+        return input_data
+    return np.array(input_data)
 
 
 def _init(input_data=None, dtype=None, shape=None, init=None, internal=False, const_arg=False, device=None):
@@ -123,7 +130,7 @@ def _init(input_data=None, dtype=None, shape=None, init=None, internal=False, co
         _cast = tensor_operator_registry.get("cast")
         input_data = _cast(input_data, dtype)
 
-    _convert_stub_tensor(input_data)
+    input_data = _convert_stub_tensor(input_data)
 
     if internal:
         return {"input_data": input_data, "init": init, "const_arg": const_arg, "device": device}
@@ -134,10 +141,10 @@ def _init(input_data=None, dtype=None, shape=None, init=None, internal=False, co
         return {"dtype": dtype, "shape": [-2], "init": init, "const_arg": const_arg, "device": device}
 
     # If input data is numpy number, convert it to np array
-    _convert_numpy_array(input_data)
+    input_data = _convert_numpy_array(input_data)
 
     symbolic_shape = []
-    _set_symbolic_shape(shape, symbolic_shape)
+    shape, symbolic_shape = _set_symbolic_shape(shape, symbolic_shape)
     _check_tensor_input(input_data, dtype, shape, init)
 
     # If input_data is tuple/list/numpy.ndarray, it's support in check_type method.
