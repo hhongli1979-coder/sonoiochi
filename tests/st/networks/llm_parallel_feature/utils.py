@@ -374,6 +374,57 @@ def prepare_testcase_env(testcase_name, net_config, commit_id="73fa80658"):
     return output_file, file_path
 
 
+def check_compile_time(log_file, percentage):
+    keywords = ['pipeline_split', '.parallel', 'parallel_renormalize']
+    result = find_sums_in_log(log_file, keywords)
+    compile_time = 0
+    for value in result:
+        compile_time +=  float(value[:-1])
+    compile_time = round(compile_time, 2)
+    print('Parallel compilation time is : %s%%' %compile_time)
+    assert compile_time <= percentage, "Compile time is too long!"
+ 
+
+def find_sums_in_log(log_file, keywords):
+    with open(log_file, 'r') as file:
+        for line in file:
+            if 'Sums' in line:
+                return find_keyword_in_next_lines(file, keywords)
+    return None
+
+
+def find_keyword_in_next_lines(file, keywords):
+    result = []
+    for line in file:
+        for keyword in keywords:
+            if keyword in line:
+                result.append(line.split(":")[2].strip())
+                print('Compile_time %s' % line)
+                keywords.remove(keyword)
+                break
+    return result
+
+
+def check_comm_op_groups(graph_path, graph_name, check_pairs):
+    # check the group of comm_ops in the graph file
+    # check_pairs = {comm_ops_name: {key_words1: groups1, key_words2:groups2}}
+    file_path = os.path.join(graph_path, graph_name)
+    if check_pairs is None:
+        raise ValueError("check_pairs is None")
+    for node_name, sub_dict in check_pairs.items():
+        for key_word, expected_value in sub_dict.items():
+            grep_output = subprocess.check_output(
+                [f"grep '{node_name}' {file_path} | grep '{key_word}'"],
+                shell=True)
+            if not grep_output:
+                raise ValueError(f"Failed to find {node_name} in {file_path}")
+            split_grep_output = str(grep_output, 'utf-8').strip().split("\n")
+            for line in split_grep_output:
+                real_value = re.findall(r".*group_rank_ids: \((.*?)\)", line)[0]
+                assert real_value in expected_value, (
+                    f"The group_rank_ids of {node_name} is not correct, expect {expected_value}, but got {real_value}")
+
+
 class LLMConfig:
     # add default config for LLM
     def __init__(self,
