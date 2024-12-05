@@ -33,6 +33,8 @@
 namespace mindspore {
 namespace device {
 namespace ascend {
+class DefaultEnhancedAscendMemoryPool;
+
 class BACKEND_EXPORT DefaultAscendMemoryPool : public AbstractAscendMemoryPoolSupport, public AbstractDynamicMemPool {
  public:
   DefaultAscendMemoryPool();
@@ -51,6 +53,7 @@ class BACKEND_EXPORT DefaultAscendMemoryPool : public AbstractAscendMemoryPoolSu
   }
 
   const bool IsEnableEagerFree() const override { return AbstractAscendMemoryPoolSupport::IsEnableEagerFree(); }
+  friend DefaultEnhancedAscendMemoryPool;
 };
 
 class BACKEND_EXPORT DefaultEnhancedAscendMemoryPool : public AbstractAscendMemoryPoolSupport,
@@ -60,6 +63,8 @@ class BACKEND_EXPORT DefaultEnhancedAscendMemoryPool : public AbstractAscendMemo
   DefaultEnhancedAscendMemoryPool(const DefaultEnhancedAscendMemoryPool &) = delete;
   DefaultEnhancedAscendMemoryPool &operator=(const DefaultEnhancedAscendMemoryPool &) = delete;
   ~DefaultEnhancedAscendMemoryPool() override = default;
+
+  DefaultEnhancedAscendMemoryPool(const DefaultAscendMemoryPool *default_ascend_memory_pool);
 
   std::string GetMemoryPoolType() const override { return "DefaultEnhancedAscendMemoryPool"; }
 
@@ -151,6 +156,8 @@ class BACKEND_EXPORT AscendMemoryPool {
     // need trim laster
     return config_str;
   }
+
+  static bool EnableEnhancedMemoryPool();
 
  private:
   static std::shared_ptr<AbstractAscendMemoryPoolSupport> instance_;
