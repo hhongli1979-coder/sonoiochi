@@ -86,6 +86,12 @@ class BACKEND_EXPORT ComputeGraphNode : public NodeBase {
   // Return client ip of this cgn which is used for cluster building.
   const std::string &client_ip() const;
 
+  // Set whether enable cross cluster communication.
+  void set_enable_cross_cluster(bool enable_cross_cluster) { enable_cross_cluster_ = enable_cross_cluster; }
+
+  // Return whether enable cross cluster communication.
+  bool enable_cross_cluster() const { return enable_cross_cluster_; }
+
  private:
   // Send the register message to the meta server node when this node process startup.
   bool Register();
@@ -126,6 +132,9 @@ class BACKEND_EXPORT ComputeGraphNode : public NodeBase {
 
   // Indicate whether the heartbeat thread is running.
   std::atomic<bool> enable_hb_;
+
+  // Indicate whether enable cross cluster communication.
+  bool enable_cross_cluster_{false};
 
   // The device id of a single process.
   uint32_t device_id_;

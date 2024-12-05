@@ -26,6 +26,7 @@
 #include "include/backend/distributed/constants.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "include/backend/distributed/cluster/cluster_context.h"
+#include "include/backend/distributed/cluster/topology/compute_graph_node.h"
 #else
 #include "include/backend/distributed/cluster/dummy_cluster_context.h"
 #endif

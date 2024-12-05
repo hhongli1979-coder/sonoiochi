@@ -785,6 +785,11 @@ bool MetaServerNode::ReassignNodeRankFromRanktablefile() {
           }
         }
       }
+
+      if (rank_table_file_data.contains("cluster_list")) {
+        MS_LOG(INFO) << "Find the keyword 'cluster_list' in rank table, enable the cross cluster process.";
+        (void)metadata_.insert(std::make_pair("enable_cross_cluster", "true"));
+      }
     } catch (const std::exception &e) {
       MS_LOG(WARNING) << "Rank table file is incorrect. Won't reassign rank id based on rank table file. Json error: "
                       << e.what();
