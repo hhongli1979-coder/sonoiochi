@@ -387,6 +387,12 @@ from mindspore.ops.function.math_func import dstack
 # 505
 from mindspore.ops.function.math_func import addmv_ext as addmv
 
+# 510
+from mindspore.ops.auto_generate import amax_ext as amax
+
+# 511
+from mindspore.ops.auto_generate import amin_ext as amin
+
 # 533
 from mindspore.ops.function.math_func import frac_ext as frac
 
@@ -2321,6 +2327,12 @@ __all__ = [
 
     # 505
     'addmv',
+
+    # 510
+    'amax',
+
+    # 511
+    'amin',
 
     # 520
     'bincount',

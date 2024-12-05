@@ -2423,6 +2423,44 @@ REG_BPROP_BUILDER("Min").SetBody(BODYFUNC(ib) {
   return {dx};
 });
 
+REG_BPROP_BUILDER("AMax").SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto dim = ib->GetInput(kIndex1);
+  auto keepdim = ib->GetInput(kIndex2);
+  auto out = ib->GetInput(kIndex3);
+  auto dout = ib->GetInput(kIndex4);
+  NodePtr dx;
+  auto keepdim_opt = mindspore::GetScalarValue<bool>(keepdim->BuildValue());
+  if (!keepdim_opt.has_value()) {
+    auto true_branch = [&](Emitter *e) -> NodePtrList { return {AMinOrAMaxGrad(e, x, dim, true, out, dout)}; };
+    auto false_branch = [&](Emitter *e) -> NodePtrList { return {AMinOrAMaxGrad(e, x, dim, false, out, dout)}; };
+    auto keepdim_true = ib->Equal(keepdim, ib->Value<bool>(true));
+    dx = ib->Conditional(keepdim_true, true_branch, false_branch);
+  } else {
+    dx = AMinOrAMaxGrad(ib, x, dim, keepdim_opt.value(), out, dout);
+  }
+  return {dx, ib->OutZeros(dim), ib->OutZeros(keepdim)};
+});
+
+REG_BPROP_BUILDER("Amin").SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto dim = ib->GetInput(kIndex1);
+  auto keepdim = ib->GetInput(kIndex2);
+  auto out = ib->GetInput(kIndex3);
+  auto dout = ib->GetInput(kIndex4);
+  NodePtr dx;
+  auto keepdim_opt = mindspore::GetScalarValue<bool>(keepdim->BuildValue());
+  if (!keepdim_opt.has_value()) {
+    auto true_branch = [&](Emitter *e) -> NodePtrList { return {AMinOrAMaxGrad(e, x, dim, true, out, dout)}; };
+    auto false_branch = [&](Emitter *e) -> NodePtrList { return {AMinOrAMaxGrad(e, x, dim, false, out, dout)}; };
+    auto keepdim_true = ib->Equal(keepdim, ib->Value<bool>(true));
+    dx = ib->Conditional(keepdim_true, true_branch, false_branch);
+  } else {
+    dx = AMinOrAMaxGrad(ib, x, dim, keepdim_opt.value(), out, dout);
+  }
+  return {dx, ib->OutZeros(dim), ib->OutZeros(keepdim)};
+});
+
 REG_BPROP_BUILDER("MedianDim").SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto axis = ib->GetInput(kIndex1);
