@@ -423,6 +423,10 @@ bool IsHostQueueDSActor(const AnfNodePtr &node, const KernelGraphPtr &graph = nu
                         const std::vector<AnfNodePtr> &host_parameters = {},
                         GraphExecutionStrategy strategy = GraphExecutionStrategy::kPipeline);
 
+bool IsGraphRootParameter(const AnfNodePtr &node, const KernelGraphPtr &graph = nullptr,
+                          const std::vector<AnfNodePtr> &host_parameters = {},
+                          GraphExecutionStrategy strategy = GraphExecutionStrategy::kPipeline);
+
 bool IsCustomActor(const AnfNodePtr &node);
 
 bool IsKernelActor(const AnfNodePtr &node, GraphExecutionStrategy strategy = GraphExecutionStrategy::kPipeline);
@@ -509,10 +513,10 @@ mindspore::HashMap<size_t, size_t> GetRepeatDeviceAddressIndexPair(const std::ve
 // Check a graph is from inference phase.
 bool IsInferPhase(const std::string &phase);
 TensorPtr FetchInputTensorByArg(const VectorRef &args, size_t arg_index, const KernelWithIndex &front_node);
-DeviceTensorPtr FetchParameter(const std::pair<KernelWithIndex, size_t> &parameter_index,
-                               OpContext<DeviceTensor> *const context, const DeviceContext *device_context,
-                               const AID &from_aid);
-bool IsEmptySequenceTensor(const TensorPtr &tensor);
+DeviceTensor *FetchParameter(const std::pair<KernelWithIndex, size_t> &parameter_index,
+                             OpContext<DeviceTensor> *const context, const DeviceContext *device_context,
+                             const AID &from_aid);
+bool IsEmptySequenceTensor(tensor::Tensor *tensor);
 }  // namespace runtime
 }  // namespace mindspore
 
