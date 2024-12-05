@@ -12,11 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""
+This module provides a generator class for creating C++ implementation files for AutoGrad functionality.
+"""
 
 import os
 
 import template
-
 from template import Template
 import gen_constants as K
 from gen_utils import save_file
@@ -25,7 +27,14 @@ from pyboost_utils import is_optional_param, get_input_dtype, is_op_multi_output
 
 
 class AutoGradImplGenerator(BaseGenerator):
+    """
+    Generates C++ implementation files for the AutoGrad functionality based on operator prototypes.
+    """
+
     def __init__(self):
+        """
+        Initialize the AutoGrad implementation generator with templates for code generation.
+        """
         self.AUTO_GRAD_IMPL_CC_TEMPLATE = template.AUTO_GRAD_IMPL_CC_TEMPLATE
         self.DO_GRAD_FUNCTION_BODY_TEMPLATE = template.DO_GRAD_FUNCTION_BODY_TEMPLATE
         self.auto_grad_reg_template = Template(
@@ -35,8 +44,14 @@ class AutoGradImplGenerator(BaseGenerator):
             "const kernel::pyboost::OpPtr &op, ${input_args_with_type}"
         )
 
-
     def generate(self, work_path, op_protos):
+        """
+        Generate the AutoGrad implementation file.
+
+        Args:
+            work_path (str): The directory where the generated file should be saved.
+            op_protos (list): A list of operator prototypes used to generate the implementation.
+        """
         auto_grad_reg_list = []
         do_grad_op_list = []
         for op_proto in op_protos:
@@ -50,8 +65,16 @@ class AutoGradImplGenerator(BaseGenerator):
         file_name = "auto_grad_impl.cc"
         save_file(save_path, file_name, pyboost_func_h_str)
 
-
     def _get_single_do_grad_op(self, op_proto):
+        """
+        Generate the DoGrad function for a single operator prototype.
+
+        Args:
+            op_proto: The operator prototype for which the DoGrad function is generated.
+
+        Returns:
+            str: The generated DoGrad function string.
+        """
         input_args_str = self._get_input_args(op_proto, False)
         input_args_with_type_str = self._get_input_args(op_proto, True)
         multi_output_str = 'Multi' if is_op_multi_output(op_proto.op_returns) else ''
@@ -63,8 +86,17 @@ class AutoGradImplGenerator(BaseGenerator):
                                                            is_multi=multi_output_str,
                                                            view_arg=view_arg_str)
 
-
     def _get_input_args(self, op_proto, has_type):
+        """
+        Get the input arguments for the DoGrad function.
+
+        Args:
+            op_proto: The operator prototype.
+            has_type (bool): Whether to include type information for the arguments.
+
+        Returns:
+            list: A list of input arguments for the DoGrad function.
+        """
         args_list = []
         for op_arg in op_proto.op_args:
             input_dtype = get_input_dtype(op_arg.arg_dtype, is_optional_param(op_arg))
@@ -77,8 +109,17 @@ class AutoGradImplGenerator(BaseGenerator):
                     args_list.append(f"{op_arg.arg_name}_tensor")
         return args_list
 
-
     def _get_view_str(self, is_view_op: bool, grad_args: list):
+        """
+        Get the view argument string for a DoGrad function.
+
+        Args:
+            is_view_op (bool): Whether the operator is a view operator.
+            grad_args (list): A list of gradient arguments.
+
+        Returns:
+            str: The view argument string.
+        """
         view_arg_str = ''
         for i, grad_arg in enumerate(grad_args):
             if is_view_op and i == 0:

@@ -12,12 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-
+"""
+This module provides classes for generating C++ header and implementation files for backend functions based on operator prototypes.
+"""
 
 import os
 
 import template
-
 from template import Template
 import gen_constants as K
 from gen_utils import save_file
@@ -26,12 +27,25 @@ from pyboost_utils import is_optional_param, get_input_dtype, get_return_type
 
 
 class FunctionsHeaderGenerator(BaseGenerator):
+    """
+    Generates C++ header files for backend functions based on operator prototypes.
+    """
+
     def __init__(self):
+        """
+        Initialize the functions header generator with templates for code generation.
+        """
         self.FUNCTIONS_H_TEMPLATE = template.FUNCTIONS_H_TEMPLATE
         self.function_interface_template = Template("${return_type} BACKEND_EXPORT ${op_name}(${input_args});")
 
-
     def generate(self, work_path, op_protos):
+        """
+        Generate the header file for backend functions.
+
+        Args:
+            work_path (str): The directory where the generated file should be saved.
+            op_protos (list): A list of operator prototypes used to generate the header.
+        """
         functions_list = []
         for op_proto in op_protos:
             if op_proto.op_dispatch is None or op_proto.op_dispatch.is_comm_op:
@@ -48,6 +62,15 @@ class FunctionsHeaderGenerator(BaseGenerator):
         save_file(save_path, file_name, pyboost_func_h_str)
 
     def _get_input_args(self, op_proto):
+        """
+        Get the input arguments with type information for the function interface.
+
+        Args:
+            op_proto: The operator prototype.
+
+        Returns:
+            str: A string of input arguments with types.
+        """
         args_list = []
         for op_arg in op_proto.op_args:
             input_dtype = get_input_dtype(op_arg.arg_dtype, is_optional_param(op_arg))
@@ -56,7 +79,14 @@ class FunctionsHeaderGenerator(BaseGenerator):
 
 
 class FunctionsGenerator(BaseGenerator):
+    """
+    Generates C++ implementation files for backend functions based on operator prototypes.
+    """
+
     def __init__(self):
+        """
+        Initialize the functions generator with templates for code generation.
+        """
         self.FUNCTIONS_CC_TEMPLATE = template.FUNCTIONS_CC_TEMPLATE
         self.FUNCTION_BODY_TEMPLATE = template.FUNCTION_BODY_TEMPLATE
         self.pyboost_func_include_header_template = Template(
@@ -64,6 +94,13 @@ class FunctionsGenerator(BaseGenerator):
         )
 
     def generate(self, work_path, op_protos):
+        """
+        Generate the implementation file for backend functions.
+
+        Args:
+            work_path (str): The directory where the generated file should be saved.
+            op_protos (list): A list of operator prototypes used to generate the implementation.
+        """
         func_include_headers_list = []
         op_call_with_grad_list = []
         for op_proto in op_protos:
@@ -78,8 +115,16 @@ class FunctionsGenerator(BaseGenerator):
         file_name = "functions.cc"
         save_file(save_path, file_name, pyboost_func_h_str)
 
-
     def _get_function_body(self, op_proto):
+        """
+        Get the function body for a given operator prototype.
+
+        Args:
+            op_proto: The operator prototype.
+
+        Returns:
+            str: The generated function body.
+        """
         input_args = self._get_input_args(op_proto, False)
         input_args_with_type = self._get_input_args(op_proto, True)
         return_type_str = _get_return_type_str(op_proto)
@@ -94,6 +139,16 @@ class FunctionsGenerator(BaseGenerator):
                                                    has_derivative=has_derivative)
 
     def _get_input_args(self, op_proto, has_type):
+        """
+        Get the input arguments for the function body.
+
+        Args:
+            op_proto: The operator prototype.
+            has_type (bool): Whether to include type information for the arguments.
+
+        Returns:
+            str: A string of input arguments, with or without types.
+        """
         args_list = []
         for op_arg in op_proto.op_args:
             input_dtype = get_input_dtype(op_arg.arg_dtype, is_optional_param(op_arg))
@@ -105,6 +160,15 @@ class FunctionsGenerator(BaseGenerator):
 
 
 def _get_return_type_str(op_proto):
+    """
+    Get the return type string for the function.
+
+    Args:
+        op_proto: The operator prototype.
+
+    Returns:
+        str: The return type as a string.
+    """
     returns_type = []
     type_convert_to_base = {
         'std::vector<tensor::TensorPtr>': 'std::vector<tensor::BaseTensorPtr>',

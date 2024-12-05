@@ -12,11 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""
+This module provides a generator class for creating C++ header files for AutoGrad registration functionality.
+"""
 
 import os
 
 import template
-
 from template import Template
 import gen_constants as K
 from gen_utils import save_file
@@ -25,7 +27,14 @@ from pyboost_utils import is_optional_param, get_input_dtype
 
 
 class AutoGradRegHeaderGenerator(BaseGenerator):
+    """
+    Generates C++ header files for the AutoGrad registration functionality based on operator prototypes.
+    """
+
     def __init__(self):
+        """
+        Initialize the AutoGrad registration header generator with templates for code generation.
+        """
         self.AUTO_GRAD_REG_H_TEMPLATE = template.AUTO_GRAD_REG_H_TEMPLATE
         self.op_type_enum_template = Template("k${class_name} = ${enum_val},\n")
         self.op_grad_func_template = Template("using ${class_name}GradFunc = void (*)(${grad_func_args});")
@@ -34,6 +43,13 @@ class AutoGradRegHeaderGenerator(BaseGenerator):
         )
 
     def generate(self, work_path, op_protos):
+        """
+        Generate the AutoGrad registration header file.
+
+        Args:
+            work_path (str): The directory where the generated file should be saved.
+            op_protos (list): A list of operator prototypes used to generate the header.
+        """
         op_type_enum_list = []
         op_grad_func_list = []
         index = 0
@@ -54,8 +70,16 @@ class AutoGradRegHeaderGenerator(BaseGenerator):
         file_name = "auto_grad_op_reg.h"
         save_file(save_path, file_name, pyboost_func_h_str)
 
-
     def _get_grad_func_args_with_type_str(self, op_proto):
+        """
+        Get the gradient function arguments with type information.
+
+        Args:
+            op_proto: The operator prototype.
+
+        Returns:
+            str: A string of input tensor pointer arguments with types.
+        """
         input_tensor_prt_args_str = ""
         for op_arg in op_proto.op_args:
             is_optional = is_optional_param(op_arg)

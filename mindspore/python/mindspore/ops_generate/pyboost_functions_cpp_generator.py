@@ -97,12 +97,9 @@ class PyboostFunctionsGenerator(BaseGenerator):
             op_args_str = [op_arg.arg_name for op_arg in op_proto.op_args]
             convert_stub_str = self._get_convert_stub_str(op_proto)
             optional_to_value_str = self._get_optional_to_value_str(op_proto)
-            cast_optional_to_value_str = self._get_optional_to_value_str(op_proto, 'cast_')
             call_args_str = self._get_call_args_str(op_proto)
             grad_args_str = self._get_grad_args_str(op_proto)
             cast_args_str = self._get_cast_to_value_str(op_proto)
-            cast_args_with_type_str = self._get_cast_args_with_type_str(op_proto, cast_args_str)
-            forward_return_types_str = self._get_forward_return_types_str(op_proto)
             view_arg_str = self._get_view_str(op_proto.op_view, grad_args_str)
             multi_output_str = 'Multi' if is_op_multi_output(op_proto.op_returns) else ''
             # communication operators have different func template
@@ -123,10 +120,7 @@ class PyboostFunctionsGenerator(BaseGenerator):
                                                      cast_args=cast_args_str,
                                                      view_arg=view_arg_str,
                                                      is_multi=multi_output_str,
-                                                     operator_name=op_proto.op_name,
-                                                     cast_optional_to_value=cast_optional_to_value_str,
-                                                     forward_args_with_type=cast_args_with_type_str,
-                                                     forward_return_types=forward_return_types_str)
+                                                     operator_name=op_proto.op_name)
             pyboost_func_str = pyboost_func_str + template.NEW_LINE + template.NEW_LINE
             pyboost_op_name = op_parser.get_pyboost_name()
             pyboost_func_name = op_parser.get_pyboost_func_name()
@@ -256,7 +250,7 @@ class PyboostFunctionsGenerator(BaseGenerator):
                                                                                  need_contiguous=need_contiguous)
         return convert_stub_str
 
-    def _get_optional_to_value_str(self, op_proto: OpProto, cast=''):
+    def _get_optional_to_value_str(self, op_proto: OpProto):
         """
         Generates the code for converting optional arguments to their corresponding values.
 
@@ -280,7 +274,7 @@ class PyboostFunctionsGenerator(BaseGenerator):
                         self.convert_optional_to_value_template.replace(input=cast_output,
                                                                         output=convert_optional_to_value_name)
                 else:
-                    call_arg = cast + op_arg.arg_name
+                    call_arg = op_arg.arg_name
                     convert_optional_to_value_name = op_arg.arg_name + '_value'
                     optional_to_value_str += \
                         self.convert_optional_to_value_template.replace(input=call_arg,
